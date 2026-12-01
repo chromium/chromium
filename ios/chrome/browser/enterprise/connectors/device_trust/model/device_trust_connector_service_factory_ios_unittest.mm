@@ -4,7 +4,6 @@
 
 #import "ios/chrome/browser/enterprise/connectors/device_trust/model/device_trust_connector_service_factory_ios.h"
 
-#import <set>
 #import <utility>
 
 #import "base/test/task_environment.h"
@@ -72,6 +71,6 @@ TEST_F(DeviceTrustConnectorServiceFactoryIOSTest,
 
   EXPECT_TRUE(service->IsConnectorEnabled());
   EXPECT_EQ(service->Watches(GURL("https://example.com")),
-            std::set<DTCPolicyLevel>({DTCPolicyLevel::kUser}));
+            enterprise_connectors::DTCPolicyLevelSet({DTCPolicyLevel::kUser}));
   EXPECT_TRUE(service->Watches(GURL("https://other.com")).empty());
 }

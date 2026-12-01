@@ -207,7 +207,7 @@ DeviceTrustNavigationThrottle::AddHeadersIfNeeded() {
           device_signals::UserPermission::kGranted) {
     return PROCEED;
   }
-  const std::set<DTCPolicyLevel> levels = device_trust_service_->Watches(url);
+  const DTCPolicyLevelSet levels = device_trust_service_->Watches(url);
   if (levels.empty()) {
     return PROCEED;
   }
@@ -258,8 +258,7 @@ DeviceTrustNavigationThrottle::AddHeadersIfNeeded() {
         FROM_HERE,
         base::BindOnce(
             [](base::WeakPtr<DeviceTrustNavigationThrottle> throttler,
-               const std::string& challenge,
-               const std::set<DTCPolicyLevel>& levels,
+               const std::string& challenge, DTCPolicyLevelSet levels,
                DeviceTrustCallback resume_navigation_callback) {
               if (throttler) {
                 throttler->device_trust_service_->BuildChallengeResponse(

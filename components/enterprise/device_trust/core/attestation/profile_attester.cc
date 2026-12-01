@@ -23,10 +23,10 @@ ProfileAttester::ProfileAttester(
 
 ProfileAttester::~ProfileAttester() = default;
 
-void ProfileAttester::DecorateKeyInfo(const std::set<DTCPolicyLevel>& levels,
+void ProfileAttester::DecorateKeyInfo(DTCPolicyLevelSet levels,
                                       KeyInfo& key_info,
                                       base::OnceClosure done_closure) {
-  if (levels.find(DTCPolicyLevel::kUser) == levels.end()) {
+  if (!levels.Has(DTCPolicyLevel::kUser)) {
     std::move(done_closure).Run();
     return;
   }
@@ -42,7 +42,7 @@ void ProfileAttester::DecorateKeyInfo(const std::set<DTCPolicyLevel>& levels,
   std::move(done_closure).Run();
 }
 
-void ProfileAttester::SignResponse(const std::set<DTCPolicyLevel>& levels,
+void ProfileAttester::SignResponse(DTCPolicyLevelSet levels,
                                    const std::string& challenge_response,
                                    SignedData& signed_data,
                                    base::OnceClosure done_closure) {

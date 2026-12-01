@@ -27,10 +27,10 @@ DeviceAttester::DeviceAttester(
 
 DeviceAttester::~DeviceAttester() = default;
 
-void DeviceAttester::DecorateKeyInfo(const std::set<DTCPolicyLevel>& levels,
+void DeviceAttester::DecorateKeyInfo(DTCPolicyLevelSet levels,
                                      KeyInfo& key_info,
                                      base::OnceClosure done_closure) {
-  if (levels.find(DTCPolicyLevel::kBrowser) == levels.end()) {
+  if (!levels.Has(DTCPolicyLevel::kBrowser)) {
     std::move(done_closure).Run();
     return;
   }
@@ -54,11 +54,11 @@ void DeviceAttester::DecorateKeyInfo(const std::set<DTCPolicyLevel>& levels,
       std::ref(key_info), std::move(done_closure)));
 }
 
-void DeviceAttester::SignResponse(const std::set<DTCPolicyLevel>& levels,
+void DeviceAttester::SignResponse(DTCPolicyLevelSet levels,
                                   const std::string& challenge_response,
                                   SignedData& signed_data,
                                   base::OnceClosure done_closure) {
-  if (levels.find(DTCPolicyLevel::kBrowser) == levels.end()) {
+  if (!levels.Has(DTCPolicyLevel::kBrowser)) {
     std::move(done_closure).Run();
     return;
   }

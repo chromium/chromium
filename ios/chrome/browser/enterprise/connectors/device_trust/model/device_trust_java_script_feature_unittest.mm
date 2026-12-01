@@ -6,7 +6,6 @@
 
 #import <memory>
 #import <optional>
-#import <set>
 #import <string>
 #import <string_view>
 #import <utility>
@@ -264,8 +263,7 @@ TEST_F(DeviceTrustJavaScriptFeatureTest, DefaultRoutingReturnsUrlNotAllowed) {
   DeviceTrustChallengeTabHelper::CreateForWebState(web_state(), mock_service());
   ON_CALL(*mock_service(), IsEnabled()).WillByDefault(testing::Return(true));
   EXPECT_CALL(*mock_service(), Watches(GURL(kExampleUrl)))
-      .WillOnce(
-          testing::Return(std::set<enterprise_connectors::DTCPolicyLevel>()));
+      .WillOnce(testing::Return(enterprise_connectors::DTCPolicyLevelSet()));
   ResetReply();
   base::RunLoop run_loop;
   web::ScriptMessage message(
@@ -315,7 +313,7 @@ TEST_F(DeviceTrustJavaScriptFeatureTest,
 TEST_F(DeviceTrustJavaScriptFeatureTest, PendingRequestsLimitEnforced) {
   DeviceTrustChallengeTabHelper::CreateForWebState(web_state(), mock_service());
   ON_CALL(*mock_service(), IsEnabled()).WillByDefault(testing::Return(true));
-  const std::set<enterprise_connectors::DTCPolicyLevel> levels = {
+  const enterprise_connectors::DTCPolicyLevelSet levels = {
       enterprise_connectors::DTCPolicyLevel::kUser};
   ON_CALL(*mock_service(), Watches(testing::_))
       .WillByDefault(testing::Return(levels));
@@ -325,8 +323,7 @@ TEST_F(DeviceTrustJavaScriptFeatureTest, PendingRequestsLimitEnforced) {
               BuildChallengeResponse(testing::_, levels, testing::_))
       .Times(DeviceTrustChallengeTabHelper::kMaxPendingRequests)
       .WillRepeatedly(
-          [&](const std::string&,
-              const std::set<enterprise_connectors::DTCPolicyLevel>&,
+          [&](const std::string&, enterprise_connectors::DTCPolicyLevelSet,
               enterprise_connectors::DeviceTrustService::DeviceTrustCallback
                   callback) { held_callbacks.push_back(std::move(callback)); });
   // Send kMaxPendingRequests valid messages via ScriptMessageReceivedWithReply.
@@ -371,7 +368,7 @@ TEST_F(DeviceTrustJavaScriptFeatureTest,
   DeviceTrustChallengeTabHelper::CreateForWebState(second_web_state.get(),
                                                    mock_service());
   ON_CALL(*mock_service(), IsEnabled()).WillByDefault(testing::Return(true));
-  const std::set<enterprise_connectors::DTCPolicyLevel> levels = {
+  const enterprise_connectors::DTCPolicyLevelSet levels = {
       enterprise_connectors::DTCPolicyLevel::kUser};
   ON_CALL(*mock_service(), Watches(testing::_))
       .WillByDefault(testing::Return(levels));
@@ -381,8 +378,7 @@ TEST_F(DeviceTrustJavaScriptFeatureTest,
               BuildChallengeResponse(testing::_, levels, testing::_))
       .Times(DeviceTrustChallengeTabHelper::kMaxPendingRequests + 1)
       .WillRepeatedly(
-          [&](const std::string&,
-              const std::set<enterprise_connectors::DTCPolicyLevel>&,
+          [&](const std::string&, enterprise_connectors::DTCPolicyLevelSet,
               enterprise_connectors::DeviceTrustService::DeviceTrustCallback
                   callback) { held_callbacks.push_back(std::move(callback)); });
   // Fill the first WebState up to the pending requests limit.
@@ -425,15 +421,14 @@ TEST_F(DeviceTrustJavaScriptFeatureTest, DefaultRoutingResolvesSuccessPayload) {
   const url::Origin expected_origin = url::Origin::Create(GURL(kExampleUrl));
   const GURL expected_url(kAllowedUrl);
   ON_CALL(*mock_service(), IsEnabled()).WillByDefault(testing::Return(true));
-  const std::set<enterprise_connectors::DTCPolicyLevel> levels = {
+  const enterprise_connectors::DTCPolicyLevelSet levels = {
       enterprise_connectors::DTCPolicyLevel::kUser};
   EXPECT_CALL(*mock_service(), Watches(expected_url))
       .WillOnce(testing::Return(levels));
   EXPECT_CALL(*mock_service(),
               BuildChallengeResponse(kChallenge, levels, testing::_))
       .WillOnce(
-          [](const std::string&,
-             const std::set<enterprise_connectors::DTCPolicyLevel>&,
+          [](const std::string&, enterprise_connectors::DTCPolicyLevelSet,
              enterprise_connectors::DeviceTrustService::DeviceTrustCallback
                  callback) {
             enterprise_connectors::DeviceTrustResponse response;
@@ -465,14 +460,13 @@ TEST_F(DeviceTrustJavaScriptFeatureTest,
        DefaultRoutingRejectsWithAttestationErrorDetail) {
   DeviceTrustChallengeTabHelper::CreateForWebState(web_state(), mock_service());
   ON_CALL(*mock_service(), IsEnabled()).WillByDefault(testing::Return(true));
-  const std::set<enterprise_connectors::DTCPolicyLevel> levels = {
+  const enterprise_connectors::DTCPolicyLevelSet levels = {
       enterprise_connectors::DTCPolicyLevel::kUser};
   EXPECT_CALL(*mock_service(), Watches(GURL(kExampleUrl)))
       .WillOnce(testing::Return(levels));
   EXPECT_CALL(*mock_service(),
               BuildChallengeResponse(kChallenge, levels, testing::_))
-      .WillOnce([](const std::string&,
-                   const std::set<enterprise_connectors::DTCPolicyLevel>&,
+      .WillOnce([](const std::string&, enterprise_connectors::DTCPolicyLevelSet,
                    enterprise_connectors::DeviceTrustService::
                        DeviceTrustCallback callback) {
         enterprise_connectors::DeviceTrustResponse response;
@@ -505,14 +499,13 @@ TEST_F(DeviceTrustJavaScriptFeatureTest,
        DefaultRoutingRejectsWithoutDetailForSuccessAttestationResult) {
   DeviceTrustChallengeTabHelper::CreateForWebState(web_state(), mock_service());
   ON_CALL(*mock_service(), IsEnabled()).WillByDefault(testing::Return(true));
-  const std::set<enterprise_connectors::DTCPolicyLevel> levels = {
+  const enterprise_connectors::DTCPolicyLevelSet levels = {
       enterprise_connectors::DTCPolicyLevel::kUser};
   EXPECT_CALL(*mock_service(), Watches(GURL(kExampleUrl)))
       .WillOnce(testing::Return(levels));
   EXPECT_CALL(*mock_service(),
               BuildChallengeResponse(kChallenge, levels, testing::_))
-      .WillOnce([](const std::string&,
-                   const std::set<enterprise_connectors::DTCPolicyLevel>&,
+      .WillOnce([](const std::string&, enterprise_connectors::DTCPolicyLevelSet,
                    enterprise_connectors::DeviceTrustService::
                        DeviceTrustCallback callback) {
         enterprise_connectors::DeviceTrustResponse response;
@@ -543,7 +536,7 @@ TEST_F(DeviceTrustJavaScriptFeatureTest,
 TEST_F(DeviceTrustJavaScriptFeatureTest, DefaultRoutingTimesOut) {
   DeviceTrustChallengeTabHelper::CreateForWebState(web_state(), mock_service());
   ON_CALL(*mock_service(), IsEnabled()).WillByDefault(testing::Return(true));
-  const std::set<enterprise_connectors::DTCPolicyLevel> levels = {
+  const enterprise_connectors::DTCPolicyLevelSet levels = {
       enterprise_connectors::DTCPolicyLevel::kUser};
   EXPECT_CALL(*mock_service(), Watches(GURL(kExampleUrl)))
       .WillOnce(testing::Return(levels));
@@ -551,8 +544,7 @@ TEST_F(DeviceTrustJavaScriptFeatureTest, DefaultRoutingTimesOut) {
   EXPECT_CALL(*mock_service(),
               BuildChallengeResponse(testing::_, levels, testing::_))
       .WillOnce(
-          [&](const std::string&,
-              const std::set<enterprise_connectors::DTCPolicyLevel>&,
+          [&](const std::string&, enterprise_connectors::DTCPolicyLevelSet,
               enterprise_connectors::DeviceTrustService::DeviceTrustCallback
                   callback) { saved_callback = std::move(callback); });
   ResetReply();
@@ -852,7 +844,7 @@ TEST_F(DeviceTrustJavaScriptFeatureWebStateTest,
 TEST_F(DeviceTrustJavaScriptFeatureWebStateTest,
        GetAttestationResolvesSignedPayload) {
   const GURL page_url("https://chromium.test/");
-  const std::set<enterprise_connectors::DTCPolicyLevel> levels = {
+  const enterprise_connectors::DTCPolicyLevelSet levels = {
       enterprise_connectors::DTCPolicyLevel::kUser};
   ON_CALL(*mock_service(), IsEnabled()).WillByDefault(testing::Return(true));
   ON_CALL(*mock_service(), Watches(page_url))
@@ -860,8 +852,7 @@ TEST_F(DeviceTrustJavaScriptFeatureWebStateTest,
   EXPECT_CALL(*mock_service(),
               BuildChallengeResponse(kChallenge, levels, testing::_))
       .WillOnce(
-          [](const std::string&,
-             const std::set<enterprise_connectors::DTCPolicyLevel>&,
+          [](const std::string&, enterprise_connectors::DTCPolicyLevelSet,
              enterprise_connectors::DeviceTrustService::DeviceTrustCallback
                  callback) {
             enterprise_connectors::DeviceTrustResponse response;

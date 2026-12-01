@@ -93,7 +93,7 @@ class DeviceTrustServiceTest : public testing::Test,
   void SetUp() override {
     RegisterDeviceTrustConnectorProfilePrefs(prefs_.registry());
 
-    levels_.insert(DTCPolicyLevel::kBrowser);
+    levels_.Put(DTCPolicyLevel::kBrowser);
 
     if (is_policy_enabled()) {
       EnableServicePolicy();
@@ -161,7 +161,7 @@ class DeviceTrustServiceTest : public testing::Test,
   raw_ptr<MockAttestationService> mock_attestation_service_;
   raw_ptr<MockSignalsService> mock_signals_service_;
   base::HistogramTester histogram_tester_;
-  std::set<enterprise_connectors::DTCPolicyLevel> levels_;
+  enterprise_connectors::DTCPolicyLevelSet levels_;
 };
 
 // Tests that IsEnabled returns true only when the policy has some URLs.
@@ -193,7 +193,7 @@ TEST_P(DeviceTrustServiceTest, BuildChallengeResponse) {
                   GetSerializedSignedChallenge(kJsonChallenge), _, levels_, _))
       .WillOnce([&fake_display_name, &attestation_response](
                     const std::string& challenge, const base::DictValue signals,
-                    const std::set<DTCPolicyLevel> levels,
+                    const DTCPolicyLevelSet levels,
                     AttestationService::AttestationCallback callback) {
         EXPECT_EQ(
             signals.FindString(device_signals::names::kDisplayName)->c_str(),
@@ -239,7 +239,7 @@ TEST_P(DeviceTrustServiceTest, AttestationFailure) {
                   GetSerializedSignedChallenge(kJsonChallenge), _, levels_, _))
       .WillOnce([&attestation_response](
                     const std::string& challenge, const base::DictValue signals,
-                    const std::set<DTCPolicyLevel> levels,
+                    const DTCPolicyLevelSet levels,
                     AttestationService::AttestationCallback callback) {
         std::move(callback).Run(attestation_response);
       });
@@ -272,7 +272,7 @@ TEST_P(DeviceTrustServiceTest, BuildChallengeResponseCallbackCanDeleteService) {
               BuildChallengeResponseForVAChallenge(_, _, _, _))
       .WillOnce([&attestation_response](
                     const std::string&, const base::DictValue&,
-                    const std::set<DTCPolicyLevel>&,
+                    DTCPolicyLevelSet,
                     AttestationService::AttestationCallback callback) {
         std::move(callback).Run(attestation_response);
       });

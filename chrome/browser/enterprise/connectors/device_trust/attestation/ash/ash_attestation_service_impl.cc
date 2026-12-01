@@ -138,7 +138,7 @@ void AshAttestationServiceImpl::KeyPrepareCallback(
 void AshAttestationServiceImpl::BuildChallengeResponseForVAChallenge(
     const std::string& serialized_signed_challenge,
     base::DictValue signals,
-    const std::set<DTCPolicyLevel>& levels,
+    DTCPolicyLevelSet levels,
     AttestationCallback callback) {
   std::string signals_json;
   if (!base::JSONWriter::Write(signals, &signals_json)) {

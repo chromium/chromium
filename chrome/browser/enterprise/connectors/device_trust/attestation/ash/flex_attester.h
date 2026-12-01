@@ -20,10 +20,10 @@ class FlexAttester : public Attester {
   ~FlexAttester() override;
 
   // Attester:
-  void DecorateKeyInfo(const std::set<DTCPolicyLevel>& levels,
+  void DecorateKeyInfo(DTCPolicyLevelSet levels,
                        KeyInfo& key_info,
                        base::OnceClosure done_closure) override;
-  void SignResponse(const std::set<DTCPolicyLevel>& levels,
+  void SignResponse(DTCPolicyLevelSet levels,
                     const std::string& challenge_response,
                     SignedData& signed_data,
                     base::OnceClosure done_closure) override;

@@ -5,7 +5,6 @@
 #include "chrome/browser/enterprise/connectors/device_trust/attestation/ash/flex_attester.h"
 
 #include <memory>
-#include <set>
 #include <string>
 
 #include "base/functional/bind.h"
@@ -91,7 +90,7 @@ TEST_F(FlexAttesterTest, DecorateKeyInfo_EnterpriseManaged) {
 
   KeyInfo key_info;
   base::RunLoop run_loop;
-  flex_attester_->DecorateKeyInfo(std::set<DTCPolicyLevel>(), key_info,
+  flex_attester_->DecorateKeyInfo(DTCPolicyLevelSet(), key_info,
                                   run_loop.QuitClosure());
   run_loop.Run();
 
@@ -110,7 +109,7 @@ TEST_F(FlexAttesterTest, DecorateKeyInfo_UnmanagedWithUser) {
 
   KeyInfo key_info;
   base::RunLoop run_loop;
-  flex_attester_->DecorateKeyInfo(std::set<DTCPolicyLevel>(), key_info,
+  flex_attester_->DecorateKeyInfo(DTCPolicyLevelSet(), key_info,
                                   run_loop.QuitClosure());
   run_loop.Run();
 
@@ -128,7 +127,7 @@ TEST_F(FlexAttesterTest, DecorateKeyInfo_UnmanagedNoUser) {
 
   KeyInfo key_info;
   base::RunLoop run_loop;
-  flex_attester_->DecorateKeyInfo(std::set<DTCPolicyLevel>(), key_info,
+  flex_attester_->DecorateKeyInfo(DTCPolicyLevelSet(), key_info,
                                   run_loop.QuitClosure());
   run_loop.Run();
 
@@ -142,9 +141,8 @@ TEST_F(FlexAttesterTest, DecorateKeyInfo_UnmanagedNoUser) {
 TEST_F(FlexAttesterTest, SignResponse_NoSignature) {
   SignedData signed_data;
   base::RunLoop run_loop;
-  flex_attester_->SignResponse(std::set<DTCPolicyLevel>(),
-                               kFakeChallengeResponse, signed_data,
-                               run_loop.QuitClosure());
+  flex_attester_->SignResponse(DTCPolicyLevelSet(), kFakeChallengeResponse,
+                               signed_data, run_loop.QuitClosure());
   run_loop.Run();
 
   EXPECT_FALSE(signed_data.has_signature());

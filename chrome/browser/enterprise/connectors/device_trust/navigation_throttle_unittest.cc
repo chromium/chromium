@@ -78,7 +78,7 @@ constexpr char kPolicyLevelsHistogramName[] =
 constexpr char kResponseHeaderSizeHistogram[] =
     "Enterprise.DeviceTrust.Attestation.ResponseHeaderSize";
 
-const std::set<DTCPolicyLevel> kUserPolicyLevel = {DTCPolicyLevel::kUser};
+const DTCPolicyLevelSet kUserPolicyLevel = {DTCPolicyLevel::kUser};
 
 class MockDeviceTrustNavigationHandle : public content::MockNavigationHandle {
  public:
@@ -247,7 +247,7 @@ class DeviceTrustNavigationThrottleTest : public testing::Test {
         .WillOnce(
             [&response](
                 const std::string& serialized_challenge,
-                std::set<DTCPolicyLevel> levels,
+                DTCPolicyLevelSet levels,
                 test::MockDeviceTrustService::DeviceTrustCallback callback) {
               std::move(callback).Run(response);
             });
@@ -571,8 +571,7 @@ TEST_F(DeviceTrustNavigationThrottleTest, TestTimeout) {
               BuildChallengeResponse(kChallenge, kUserPolicyLevel, _))
       .WillOnce(
           [&captured_callback](
-              const std::string& serialized_challenge,
-              std::set<DTCPolicyLevel> levels,
+              const std::string& serialized_challenge, DTCPolicyLevelSet levels,
               test::MockDeviceTrustService::DeviceTrustCallback callback) {
             captured_callback = std::move(callback);
           });

@@ -35,7 +35,7 @@ class BrowserAttestationService : public AttestationService {
   void BuildChallengeResponseForVAChallenge(
       const std::string& challenge,
       base::DictValue signals,
-      const std::set<DTCPolicyLevel>& levels,
+      DTCPolicyLevelSet levels,
       AttestationCallback callback) override;
 
  private:
@@ -45,16 +45,16 @@ class BrowserAttestationService : public AttestationService {
 
   void OnChallengeValidated(const SignedData& signed_data,
                             base::DictValue signals,
-                            const std::set<DTCPolicyLevel>& levels,
+                            DTCPolicyLevelSet levels,
                             AttestationCallback callback,
                             bool is_va_challenge);
 
   void OnKeyInfoDecorated(const SignedData& signed_data,
-                          const std::set<DTCPolicyLevel>& levels,
+                          DTCPolicyLevelSet levels,
                           AttestationCallback callback,
                           std::unique_ptr<KeyInfo> key_info);
 
-  void OnResponseCreated(const std::set<DTCPolicyLevel>& levels,
+  void OnResponseCreated(DTCPolicyLevelSet levels,
                          AttestationCallback callback,
                          std::optional<std::string> encrypted_response);
 

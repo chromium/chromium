@@ -54,6 +54,7 @@ source_set("device_trust_connector_service") {
     "//base",
     "//components/device_signals/core/browser",
     "//components/keyed_service/core",
+    "//components/policy/core/common",
     "//components/prefs",
   ]
 }

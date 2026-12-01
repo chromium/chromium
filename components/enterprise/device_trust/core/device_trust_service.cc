@@ -73,22 +73,20 @@ bool DeviceTrustService::IsEnabled() const {
 
 void DeviceTrustService::BuildChallengeResponse(
     const std::string& serialized_challenge,
-    const std::set<DTCPolicyLevel>& levels,
+    DTCPolicyLevelSet levels,
     DeviceTrustCallback callback) {
   OnChallengeParsed(levels,
                     base::BindPostTaskToCurrentDefault(std::move(callback)),
                     ParseJsonChallenge(serialized_challenge));
 }
 
-const std::set<DTCPolicyLevel> DeviceTrustService::Watches(
-    const GURL& url) const {
-  return connector_ ? connector_->Watches(url) : std::set<DTCPolicyLevel>();
+DTCPolicyLevelSet DeviceTrustService::Watches(const GURL& url) const {
+  return connector_ ? connector_->Watches(url) : DTCPolicyLevelSet();
 }
 
-void DeviceTrustService::OnChallengeParsed(
-    const std::set<DTCPolicyLevel>& levels,
-    DeviceTrustCallback callback,
-    const std::string& challenge) {
+void DeviceTrustService::OnChallengeParsed(DTCPolicyLevelSet levels,
+                                           DeviceTrustCallback callback,
+                                           const std::string& challenge) {
   if (challenge.empty()) {
     // Failed to parse the challenge, fail early.
     std::move(callback).Run(
@@ -105,11 +103,10 @@ void DeviceTrustService::GetSignals(CollectSignalsCallback callback) {
   return signals_service_->CollectSignals(std::move(callback));
 }
 
-void DeviceTrustService::OnSignalsCollected(
-    const std::string& challenge,
-    const std::set<DTCPolicyLevel>& levels,
-    DeviceTrustCallback callback,
-    base::DictValue signals) {
+void DeviceTrustService::OnSignalsCollected(const std::string& challenge,
+                                            DTCPolicyLevelSet levels,
+                                            DeviceTrustCallback callback,
+                                            base::DictValue signals) {
   LogAttestationFunnelStep(DTAttestationFunnelStep::kSignalsCollected);
 
   attestation_service_->BuildChallengeResponseForVAChallenge(

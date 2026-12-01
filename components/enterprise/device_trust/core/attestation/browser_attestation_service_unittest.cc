@@ -32,15 +32,13 @@ class MockAttester : public Attester {
   // Attester:
   MOCK_METHOD(void,
               DecorateKeyInfo,
-              (const std::set<DTCPolicyLevel>&, KeyInfo&, base::OnceClosure),
+              (DTCPolicyLevelSet, KeyInfo&, base::OnceClosure),
               (override));
-  MOCK_METHOD(void,
-              SignResponse,
-              (const std::set<DTCPolicyLevel>&,
-               const std::string&,
-               SignedData&,
-               base::OnceClosure),
-              (override));
+  MOCK_METHOD(
+      void,
+      SignResponse,
+      (DTCPolicyLevelSet, const std::string&, SignedData&, base::OnceClosure),
+      (override));
 };
 
 // A sample VerifiedAccess v2 challenge.
@@ -144,13 +142,13 @@ class BrowserAttestationServiceTest : public testing::Test {
 
   void MockDecorateKeyInfo() {
     EXPECT_CALL(*mock_device_attester_, DecorateKeyInfo(_, _, _))
-        .WillOnce([](const std::set<DTCPolicyLevel>& levels, KeyInfo& key_info,
+        .WillOnce([](DTCPolicyLevelSet levels, KeyInfo& key_info,
                      base::OnceClosure done_closure) {
           std::move(done_closure).Run();
         });
 
     EXPECT_CALL(*mock_profile_attester_, DecorateKeyInfo(_, _, _))
-        .WillOnce([](const std::set<DTCPolicyLevel>& levels, KeyInfo& key_info,
+        .WillOnce([](DTCPolicyLevelSet levels, KeyInfo& key_info,
                      base::OnceClosure done_closure) {
           std::move(done_closure).Run();
         });
@@ -158,20 +156,19 @@ class BrowserAttestationServiceTest : public testing::Test {
 
   void MockSignResponse(bool add_browser_signature = true) {
     EXPECT_CALL(*mock_device_attester_, SignResponse(_, _, _, _))
-        .WillOnce([add_browser_signature](
-                      const std::set<DTCPolicyLevel>& levels,
-                      const std::string& challenge_response,
-                      SignedData& signed_data, base::OnceClosure done_closure) {
+        .WillOnce([add_browser_signature](DTCPolicyLevelSet levels,
+                                          const std::string& challenge_response,
+                                          SignedData& signed_data,
+                                          base::OnceClosure done_closure) {
           ASSERT_FALSE(challenge_response.empty());
-          if ((levels.find(DTCPolicyLevel::kBrowser) != levels.end()) &&
-              add_browser_signature) {
+          if (levels.Has(DTCPolicyLevel::kBrowser) && add_browser_signature) {
             signed_data.set_signature(kFakeSignature);
           }
           std::move(done_closure).Run();
         });
 
     EXPECT_CALL(*mock_profile_attester_, SignResponse(_, _, _, _))
-        .WillOnce([](const std::set<DTCPolicyLevel>& levels,
+        .WillOnce([](DTCPolicyLevelSet levels,
                      const std::string& challenge_response,
                      SignedData& signed_data, base::OnceClosure done_closure) {
           ASSERT_FALSE(challenge_response.empty());
@@ -203,8 +200,8 @@ class BrowserAttestationServiceTest : public testing::Test {
 // Test building the challenge response when the policy is enabled at both the
 // user and browser-level using a Dev VA Challenge.
 TEST_F(BrowserAttestationServiceTest, BuildChallengeResponseDev_Success) {
-  auto levels = std::set<DTCPolicyLevel>(
-      {DTCPolicyLevel::kBrowser, DTCPolicyLevel::kUser});
+  auto levels =
+      DTCPolicyLevelSet({DTCPolicyLevel::kBrowser, DTCPolicyLevel::kUser});
   base::CommandLine::ForCurrentProcess()->AppendSwitchASCII(
       switches::kUseVaDevKeys, "");
   MockDecorateKeyInfo();
@@ -221,8 +218,8 @@ TEST_F(BrowserAttestationServiceTest, BuildChallengeResponseDev_Success) {
 // Test building the challenge response when the policy is enabled at both the
 // user and browser-level using a Prod VA Challenge.
 TEST_F(BrowserAttestationServiceTest, BuildChallengeResponseProd_Success) {
-  auto levels = std::set<DTCPolicyLevel>(
-      {DTCPolicyLevel::kBrowser, DTCPolicyLevel::kUser});
+  auto levels =
+      DTCPolicyLevelSet({DTCPolicyLevel::kBrowser, DTCPolicyLevel::kUser});
   MockDecorateKeyInfo();
   MockSignResponse();
 
@@ -236,8 +233,8 @@ TEST_F(BrowserAttestationServiceTest, BuildChallengeResponseProd_Success) {
 
 // Test building the challenge response when the challenge is missing.
 TEST_F(BrowserAttestationServiceTest, BuildChallengeResponse_EmptyChallenge) {
-  auto levels = std::set<DTCPolicyLevel>(
-      {DTCPolicyLevel::kBrowser, DTCPolicyLevel::kUser});
+  auto levels =
+      DTCPolicyLevelSet({DTCPolicyLevel::kBrowser, DTCPolicyLevel::kUser});
 
   base::test::TestFuture<const AttestationResponse&> future;
   attestation_service_->BuildChallengeResponseForVAChallenge(
@@ -252,8 +249,8 @@ TEST_F(BrowserAttestationServiceTest, BuildChallengeResponse_EmptyChallenge) {
 // Test building the challenge response when the challenge is incorrect.
 TEST_F(BrowserAttestationServiceTest,
        BuildChallengeResponse_BadChallengeSource) {
-  auto levels = std::set<DTCPolicyLevel>(
-      {DTCPolicyLevel::kBrowser, DTCPolicyLevel::kUser});
+  auto levels =
+      DTCPolicyLevelSet({DTCPolicyLevel::kBrowser, DTCPolicyLevel::kUser});
   std::string challenge_not_from_va;
   base::Base64Decode(kEncodedChallengeNotFromVA, &challenge_not_from_va);
 
@@ -276,8 +273,7 @@ TEST_F(BrowserAttestationServiceTest, BuildChallengeResponse_BrowserOnly) {
   base::test::TestFuture<const AttestationResponse&> future;
   attestation_service_->BuildChallengeResponseForVAChallenge(
       GetSerializedSignedChallenge(), CreateSignals(),
-      std::set<DTCPolicyLevel>({DTCPolicyLevel::kBrowser}),
-      future.GetCallback());
+      DTCPolicyLevelSet({DTCPolicyLevel::kBrowser}), future.GetCallback());
 
   VerifyAttestationResponse(future.Get());
 }
@@ -292,8 +288,7 @@ TEST_F(BrowserAttestationServiceTest,
   base::test::TestFuture<const AttestationResponse&> future;
   attestation_service_->BuildChallengeResponseForVAChallenge(
       GetSerializedSignedChallenge(), CreateSignals(),
-      std::set<DTCPolicyLevel>({DTCPolicyLevel::kBrowser}),
-      future.GetCallback());
+      DTCPolicyLevelSet({DTCPolicyLevel::kBrowser}), future.GetCallback());
 
   VerifyAttestationResponse(future.Get(), /*has_signature=*/false);
 }
@@ -307,7 +302,7 @@ TEST_F(BrowserAttestationServiceTest, BuildChallengeResponse_ProfileOnly) {
   base::test::TestFuture<const AttestationResponse&> future;
   attestation_service_->BuildChallengeResponseForVAChallenge(
       GetSerializedSignedChallenge(), CreateSignals(),
-      std::set<DTCPolicyLevel>({DTCPolicyLevel::kUser}), future.GetCallback());
+      DTCPolicyLevelSet({DTCPolicyLevel::kUser}), future.GetCallback());
 
   VerifyAttestationResponse(future.Get(), /*has_signature=*/false);
 }
@@ -320,8 +315,8 @@ TEST_F(BrowserAttestationServiceTest,
 
   base::test::TestFuture<const AttestationResponse&> future;
   attestation_service_->BuildChallengeResponseForVAChallenge(
-      GetSerializedSignedChallenge(), CreateSignals(),
-      std::set<DTCPolicyLevel>(), future.GetCallback());
+      GetSerializedSignedChallenge(), CreateSignals(), DTCPolicyLevelSet(),
+      future.GetCallback());
 
   VerifyAttestationResponse(future.Get(), /*has_signature=*/false);
 }

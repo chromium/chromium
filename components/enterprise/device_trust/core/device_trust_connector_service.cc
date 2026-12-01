@@ -13,6 +13,19 @@
 
 namespace enterprise_connectors {
 
+namespace {
+
+policy::PolicyScope ToPolicyScope(DTCPolicyLevel policy_level) {
+  switch (policy_level) {
+    case DTCPolicyLevel::kUser:
+      return policy::POLICY_SCOPE_USER;
+    case DTCPolicyLevel::kBrowser:
+      return policy::POLICY_SCOPE_MACHINE;
+  }
+}
+
+}  // namespace
+
 DeviceTrustConnectorService::DeviceTrustConnectorService(
     PrefService* profile_prefs)
     : profile_prefs_(profile_prefs) {
@@ -42,16 +55,15 @@ DeviceTrustConnectorService::DeviceTrustConnectorService(
 DeviceTrustConnectorService::~DeviceTrustConnectorService() = default;
 
 bool DeviceTrustConnectorService::IsConnectorEnabled() const {
-  return !GetSignalsPolicyScope().empty();
+  return !GetEnabledPolicyLevels().empty();
 }
 
-const std::set<DTCPolicyLevel> DeviceTrustConnectorService::Watches(
-    const GURL& url) const {
-  std::set<DTCPolicyLevel> levels;
+DTCPolicyLevelSet DeviceTrustConnectorService::Watches(const GURL& url) const {
+  DTCPolicyLevelSet levels;
   for (auto const& policy_details : policy_details_map_) {
     if (policy_details.second.matcher &&
         !policy_details.second.matcher->MatchURL(url).empty()) {
-      levels.insert(policy_details.first);
+      levels.Put(policy_details.first);
     }
   }
 
@@ -70,16 +82,24 @@ void DeviceTrustConnectorService::AddObserver(
   }
 }
 
-const std::set<DTCPolicyLevel>
-DeviceTrustConnectorService::GetSignalsPolicyScope() const {
-  std::set<DTCPolicyLevel> levels;
+DTCPolicyLevelSet DeviceTrustConnectorService::GetEnabledPolicyLevels() const {
+  DTCPolicyLevelSet levels;
   for (auto const& policy_details : policy_details_map_) {
     if (policy_details.second.enabled) {
-      levels.insert(policy_details.first);
+      levels.Put(policy_details.first);
     }
   }
 
   return levels;
+}
+
+std::set<policy::PolicyScope>
+DeviceTrustConnectorService::GetSignalsPolicyScope() const {
+  std::set<policy::PolicyScope> policy_scopes;
+  for (DTCPolicyLevel level : GetEnabledPolicyLevels()) {
+    policy_scopes.insert(ToPolicyScope(level));
+  }
+  return policy_scopes;
 }
 
 DeviceTrustConnectorService::DTCPolicyDetails::DTCPolicyDetails(

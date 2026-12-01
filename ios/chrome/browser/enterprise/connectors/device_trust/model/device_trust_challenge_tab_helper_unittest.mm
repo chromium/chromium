@@ -6,7 +6,6 @@
 
 #import <memory>
 #import <optional>
-#import <set>
 #import <utility>
 #import <vector>
 
@@ -125,7 +124,7 @@ class DeviceTrustChallengeTabHelperTest : public PlatformTest {
         .WillByDefault([this](const GURL& url) {
           auto* connector = connector_service();
           return connector ? connector->Watches(url)
-                           : std::set<enterprise_connectors::DTCPolicyLevel>();
+                           : enterprise_connectors::DTCPolicyLevelSet();
         });
   }
 
@@ -173,9 +172,8 @@ class DeviceTrustChallengeTabHelperTest : public PlatformTest {
   void WatchAllUrls() {
     ON_CALL(*mock_service(), IsEnabled()).WillByDefault(testing::Return(true));
     ON_CALL(*mock_service(), Watches(testing::_))
-        .WillByDefault(
-            testing::Return(std::set<enterprise_connectors::DTCPolicyLevel>{
-                enterprise_connectors::DTCPolicyLevel::kUser}));
+        .WillByDefault(testing::Return(enterprise_connectors::DTCPolicyLevelSet{
+            enterprise_connectors::DTCPolicyLevel::kUser}));
   }
 
   // Makes the service reply synchronously with `response`.
@@ -184,8 +182,7 @@ class DeviceTrustChallengeTabHelperTest : public PlatformTest {
             BuildChallengeResponse(testing::_, testing::_, testing::_))
         .WillByDefault(
             [response](
-                const std::string&,
-                const std::set<enterprise_connectors::DTCPolicyLevel>&,
+                const std::string&, enterprise_connectors::DTCPolicyLevelSet,
                 enterprise_connectors::DeviceTrustService::DeviceTrustCallback
                     callback) { std::move(callback).Run(response); });
   }
@@ -434,8 +431,7 @@ TEST_F(DeviceTrustChallengeTabHelperTest,
        BuildChallengeResponseFailsWhenOriginNotWatched) {
   ON_CALL(*mock_service(), IsEnabled()).WillByDefault(testing::Return(true));
   EXPECT_CALL(*mock_service(), Watches(GURL(kExampleUrl)))
-      .WillOnce(
-          testing::Return(std::set<enterprise_connectors::DTCPolicyLevel>()));
+      .WillOnce(testing::Return(enterprise_connectors::DTCPolicyLevelSet()));
   base::RunLoop run_loop;
   AttestationResult response;
   int count = 0;
@@ -454,15 +450,14 @@ TEST_F(DeviceTrustChallengeTabHelperTest,
 // the signed payload.
 TEST_F(DeviceTrustChallengeTabHelperTest, BuildChallengeResponseSuccess) {
   ON_CALL(*mock_service(), IsEnabled()).WillByDefault(testing::Return(true));
-  const std::set<enterprise_connectors::DTCPolicyLevel> levels = {
+  const enterprise_connectors::DTCPolicyLevelSet levels = {
       enterprise_connectors::DTCPolicyLevel::kUser};
   EXPECT_CALL(*mock_service(), Watches(GURL(kExampleUrl)))
       .WillOnce(testing::Return(levels));
   EXPECT_CALL(*mock_service(),
               BuildChallengeResponse("my_challenge", levels, testing::_))
       .WillOnce(
-          [](const std::string&,
-             const std::set<enterprise_connectors::DTCPolicyLevel>&,
+          [](const std::string&, enterprise_connectors::DTCPolicyLevelSet,
              enterprise_connectors::DeviceTrustService::DeviceTrustCallback
                  callback) {
             enterprise_connectors::DeviceTrustResponse response;
@@ -484,7 +479,7 @@ TEST_F(DeviceTrustChallengeTabHelperTest,
   SetAllowlistPatterns({kExampleLoginUrl});
   const GURL request_url(kExampleLoginUrl);
   const url::Origin origin = url::Origin::Create(request_url);
-  const std::set<enterprise_connectors::DTCPolicyLevel> levels = {
+  const enterprise_connectors::DTCPolicyLevelSet levels = {
       enterprise_connectors::DTCPolicyLevel::kUser};
   // Verify that mock_service() delegates Watches() to the real policy matcher
   // and receives the expected argument.
@@ -495,8 +490,7 @@ TEST_F(DeviceTrustChallengeTabHelperTest,
   EXPECT_CALL(*mock_service(),
               BuildChallengeResponse("my_challenge", levels, testing::_))
       .WillOnce(
-          [](const std::string&,
-             const std::set<enterprise_connectors::DTCPolicyLevel>&,
+          [](const std::string&, enterprise_connectors::DTCPolicyLevelSet,
              enterprise_connectors::DeviceTrustService::DeviceTrustCallback
                  callback) {
             enterprise_connectors::DeviceTrustResponse response;
@@ -549,7 +543,7 @@ TEST_F(DeviceTrustChallengeTabHelperTest,
   SetAllowlistPatterns({kExampleUrl});
   const GURL request_url(kAttackerLoginUrl);
   const url::Origin origin = url::Origin::Create(GURL(kExampleUrl));
-  const std::set<enterprise_connectors::DTCPolicyLevel> levels = {
+  const enterprise_connectors::DTCPolicyLevelSet levels = {
       enterprise_connectors::DTCPolicyLevel::kUser};
   // Because the URL origin differs from the security origin, fallback to
   // origin.GetURL(). The real policy matcher matches origin.GetURL().
@@ -560,8 +554,7 @@ TEST_F(DeviceTrustChallengeTabHelperTest,
   EXPECT_CALL(*mock_service(),
               BuildChallengeResponse("my_challenge", levels, testing::_))
       .WillOnce(
-          [](const std::string&,
-             const std::set<enterprise_connectors::DTCPolicyLevel>&,
+          [](const std::string&, enterprise_connectors::DTCPolicyLevelSet,
              enterprise_connectors::DeviceTrustService::DeviceTrustCallback
                  callback) {
             enterprise_connectors::DeviceTrustResponse response;
@@ -582,7 +575,7 @@ TEST_F(DeviceTrustChallengeTabHelperTest,
   SetAllowlistPatterns({kExampleUrl});
   const GURL invalid_url;
   const url::Origin origin = url::Origin::Create(GURL(kExampleUrl));
-  const std::set<enterprise_connectors::DTCPolicyLevel> levels = {
+  const enterprise_connectors::DTCPolicyLevelSet levels = {
       enterprise_connectors::DTCPolicyLevel::kUser};
   // Because the URL is invalid, fallback to origin.GetURL(). The real policy
   // matcher matches origin.GetURL().
@@ -593,8 +586,7 @@ TEST_F(DeviceTrustChallengeTabHelperTest,
   EXPECT_CALL(*mock_service(),
               BuildChallengeResponse("my_challenge", levels, testing::_))
       .WillOnce(
-          [](const std::string&,
-             const std::set<enterprise_connectors::DTCPolicyLevel>&,
+          [](const std::string&, enterprise_connectors::DTCPolicyLevelSet,
              enterprise_connectors::DeviceTrustService::DeviceTrustCallback
                  callback) {
             enterprise_connectors::DeviceTrustResponse response;
@@ -614,7 +606,7 @@ TEST_F(DeviceTrustChallengeTabHelperTest,
        BuildChallengeResponseFallsBackWhenUrlIsNullopt) {
   SetAllowlistPatterns({kExampleUrl});
   const url::Origin origin = url::Origin::Create(GURL(kExampleUrl));
-  const std::set<enterprise_connectors::DTCPolicyLevel> levels = {
+  const enterprise_connectors::DTCPolicyLevelSet levels = {
       enterprise_connectors::DTCPolicyLevel::kUser};
   // Because request_url is std::nullopt, fallback to origin.GetURL(). The real
   // policy matcher matches origin.GetURL().
@@ -625,8 +617,7 @@ TEST_F(DeviceTrustChallengeTabHelperTest,
   EXPECT_CALL(*mock_service(),
               BuildChallengeResponse("my_challenge", levels, testing::_))
       .WillOnce(
-          [](const std::string&,
-             const std::set<enterprise_connectors::DTCPolicyLevel>&,
+          [](const std::string&, enterprise_connectors::DTCPolicyLevelSet,
              enterprise_connectors::DeviceTrustService::DeviceTrustCallback
                  callback) {
             enterprise_connectors::DeviceTrustResponse response;
@@ -705,7 +696,7 @@ TEST_F(DeviceTrustChallengeTabHelperTest,
 TEST_F(DeviceTrustChallengeTabHelperTest,
        BuildChallengeResponseForwardsServiceError) {
   ON_CALL(*mock_service(), IsEnabled()).WillByDefault(testing::Return(true));
-  const std::set<enterprise_connectors::DTCPolicyLevel> levels = {
+  const enterprise_connectors::DTCPolicyLevelSet levels = {
       enterprise_connectors::DTCPolicyLevel::kUser};
   ON_CALL(*mock_service(), Watches(testing::_))
       .WillByDefault(testing::Return(levels));
@@ -719,8 +710,7 @@ TEST_F(DeviceTrustChallengeTabHelperTest,
     EXPECT_CALL(*mock_service(),
                 BuildChallengeResponse("challenge", levels, testing::_))
         .WillOnce(
-            [&](const std::string&,
-                const std::set<enterprise_connectors::DTCPolicyLevel>&,
+            [&](const std::string&, enterprise_connectors::DTCPolicyLevelSet,
                 enterprise_connectors::DeviceTrustService::DeviceTrustCallback
                     callback) {
               enterprise_connectors::DeviceTrustResponse response;
@@ -743,7 +733,7 @@ TEST_F(DeviceTrustChallengeTabHelperTest,
 TEST_F(DeviceTrustChallengeTabHelperTest,
        BuildChallengeResponseBrowserSideTimeout) {
   ON_CALL(*mock_service(), IsEnabled()).WillByDefault(testing::Return(true));
-  const std::set<enterprise_connectors::DTCPolicyLevel> levels = {
+  const enterprise_connectors::DTCPolicyLevelSet levels = {
       enterprise_connectors::DTCPolicyLevel::kUser};
   ON_CALL(*mock_service(), Watches(testing::_))
       .WillByDefault(testing::Return(levels));
@@ -751,8 +741,7 @@ TEST_F(DeviceTrustChallengeTabHelperTest,
   EXPECT_CALL(*mock_service(),
               BuildChallengeResponse(testing::_, levels, testing::_))
       .WillOnce(
-          [&](const std::string&,
-              const std::set<enterprise_connectors::DTCPolicyLevel>&,
+          [&](const std::string&, enterprise_connectors::DTCPolicyLevelSet,
               enterprise_connectors::DeviceTrustService::DeviceTrustCallback
                   callback) { saved_callback = std::move(callback); });
   AttestationResult response;
@@ -786,7 +775,7 @@ TEST_F(DeviceTrustChallengeTabHelperTest,
 TEST_F(DeviceTrustChallengeTabHelperTest,
        BuildChallengeResponseEnforcesPendingRequestsLimit) {
   ON_CALL(*mock_service(), IsEnabled()).WillByDefault(testing::Return(true));
-  const std::set<enterprise_connectors::DTCPolicyLevel> levels = {
+  const enterprise_connectors::DTCPolicyLevelSet levels = {
       enterprise_connectors::DTCPolicyLevel::kUser};
   ON_CALL(*mock_service(), Watches(testing::_))
       .WillByDefault(testing::Return(levels));
@@ -796,8 +785,7 @@ TEST_F(DeviceTrustChallengeTabHelperTest,
               BuildChallengeResponse(testing::_, levels, testing::_))
       .Times(DeviceTrustChallengeTabHelper::kMaxPendingRequests)
       .WillRepeatedly(
-          [&](const std::string&,
-              const std::set<enterprise_connectors::DTCPolicyLevel>&,
+          [&](const std::string&, enterprise_connectors::DTCPolicyLevelSet,
               enterprise_connectors::DeviceTrustService::DeviceTrustCallback
                   callback) { callbacks.push_back(std::move(callback)); });
   std::vector<AttestationResult> pending_responses(
@@ -839,7 +827,7 @@ TEST_F(
     DeviceTrustChallengeTabHelperTest,
     BuildChallengeResponseWebStateDestroyedDropsRequestsAndIgnoresLateResponse) {
   ON_CALL(*mock_service(), IsEnabled()).WillByDefault(testing::Return(true));
-  const std::set<enterprise_connectors::DTCPolicyLevel> levels = {
+  const enterprise_connectors::DTCPolicyLevelSet levels = {
       enterprise_connectors::DTCPolicyLevel::kUser};
   ON_CALL(*mock_service(), Watches(testing::_))
       .WillByDefault(testing::Return(levels));
@@ -847,8 +835,7 @@ TEST_F(
   EXPECT_CALL(*mock_service(),
               BuildChallengeResponse(testing::_, levels, testing::_))
       .WillOnce(
-          [&](const std::string&,
-              const std::set<enterprise_connectors::DTCPolicyLevel>&,
+          [&](const std::string&, enterprise_connectors::DTCPolicyLevelSet,
               enterprise_connectors::DeviceTrustService::DeviceTrustCallback
                   callback) { saved_callback = std::move(callback); });
   AttestationResult response;
@@ -881,7 +868,7 @@ TEST_F(
 TEST_F(DeviceTrustChallengeTabHelperTest,
        BuildChallengeResponseDestructorDropsRequestsAndIgnoresLateResponse) {
   ON_CALL(*mock_service(), IsEnabled()).WillByDefault(testing::Return(true));
-  const std::set<enterprise_connectors::DTCPolicyLevel> levels = {
+  const enterprise_connectors::DTCPolicyLevelSet levels = {
       enterprise_connectors::DTCPolicyLevel::kUser};
   ON_CALL(*mock_service(), Watches(testing::_))
       .WillByDefault(testing::Return(levels));
@@ -889,8 +876,7 @@ TEST_F(DeviceTrustChallengeTabHelperTest,
   EXPECT_CALL(*mock_service(),
               BuildChallengeResponse(testing::_, levels, testing::_))
       .WillOnce(
-          [&](const std::string&,
-              const std::set<enterprise_connectors::DTCPolicyLevel>&,
+          [&](const std::string&, enterprise_connectors::DTCPolicyLevelSet,
               enterprise_connectors::DeviceTrustService::DeviceTrustCallback
                   callback) { saved_callback = std::move(callback); });
   AttestationResult response;
@@ -1047,8 +1033,7 @@ TEST_F(DeviceTrustChallengeTabHelperTest, TimeoutLogsHandshakeTimeout) {
   ON_CALL(*mock_service(),
           BuildChallengeResponse(testing::_, testing::_, testing::_))
       .WillByDefault(
-          [&](const std::string&,
-              const std::set<enterprise_connectors::DTCPolicyLevel>&,
+          [&](const std::string&, enterprise_connectors::DTCPolicyLevelSet,
               enterprise_connectors::DeviceTrustService::DeviceTrustCallback
                   callback) { saved_callback = std::move(callback); });
   helper()->BuildChallengeResponse(url::Origin::Create(GURL(kExampleUrl)),
@@ -1080,7 +1065,7 @@ TEST_F(DeviceTrustChallengeTabHelperTest,
             enterprise_connectors::DeviceTrustError::kInvalidOrigin);
   ON_CALL(*mock_service(), Watches(testing::_))
       .WillByDefault(
-          testing::Return(std::set<enterprise_connectors::DTCPolicyLevel>()));
+          testing::Return(enterprise_connectors::DTCPolicyLevelSet()));
   EXPECT_EQ(SendRequest(url::Origin::Create(GURL(kExampleUrl))).error,
             enterprise_connectors::DeviceTrustError::kUrlNotAllowed);
   histogram_tester_.ExpectTotalCount(kFunnelHistogram, 0);
@@ -1100,8 +1085,7 @@ TEST_F(DeviceTrustChallengeTabHelperTest,
   ON_CALL(*mock_service(),
           BuildChallengeResponse(testing::_, testing::_, testing::_))
       .WillByDefault(
-          [&](const std::string&,
-              const std::set<enterprise_connectors::DTCPolicyLevel>&,
+          [&](const std::string&, enterprise_connectors::DTCPolicyLevelSet,
               enterprise_connectors::DeviceTrustService::DeviceTrustCallback
                   callback) { callbacks.push_back(std::move(callback)); });
   for (size_t i = 0; i < DeviceTrustChallengeTabHelper::kMaxPendingRequests;
@@ -1130,7 +1114,7 @@ TEST_F(DeviceTrustChallengeTabHelperTest,
 TEST_F(DeviceTrustChallengeTabHelperTest,
        BuildChallengeResponseCommittedCrossDocumentNavigationDropsReply) {
   ON_CALL(*mock_service(), IsEnabled()).WillByDefault(testing::Return(true));
-  const std::set<enterprise_connectors::DTCPolicyLevel> levels = {
+  const enterprise_connectors::DTCPolicyLevelSet levels = {
       enterprise_connectors::DTCPolicyLevel::kUser};
   ON_CALL(*mock_service(), Watches(testing::_))
       .WillByDefault(testing::Return(levels));
@@ -1138,8 +1122,7 @@ TEST_F(DeviceTrustChallengeTabHelperTest,
   EXPECT_CALL(*mock_service(),
               BuildChallengeResponse(testing::_, levels, testing::_))
       .WillOnce(
-          [&](const std::string&,
-              const std::set<enterprise_connectors::DTCPolicyLevel>&,
+          [&](const std::string&, enterprise_connectors::DTCPolicyLevelSet,
               enterprise_connectors::DeviceTrustService::DeviceTrustCallback
                   callback) { saved_callback = std::move(callback); });
   AttestationResult response;
@@ -1177,7 +1160,7 @@ TEST_F(DeviceTrustChallengeTabHelperTest,
 TEST_F(DeviceTrustChallengeTabHelperTest,
        BuildChallengeResponseSameDocumentNavigationPreservesReply) {
   ON_CALL(*mock_service(), IsEnabled()).WillByDefault(testing::Return(true));
-  const std::set<enterprise_connectors::DTCPolicyLevel> levels = {
+  const enterprise_connectors::DTCPolicyLevelSet levels = {
       enterprise_connectors::DTCPolicyLevel::kUser};
   ON_CALL(*mock_service(), Watches(testing::_))
       .WillByDefault(testing::Return(levels));
@@ -1185,8 +1168,7 @@ TEST_F(DeviceTrustChallengeTabHelperTest,
   EXPECT_CALL(*mock_service(),
               BuildChallengeResponse(testing::_, levels, testing::_))
       .WillOnce(
-          [&](const std::string&,
-              const std::set<enterprise_connectors::DTCPolicyLevel>&,
+          [&](const std::string&, enterprise_connectors::DTCPolicyLevelSet,
               enterprise_connectors::DeviceTrustService::DeviceTrustCallback
                   callback) { saved_callback = std::move(callback); });
   AttestationResult response;
@@ -1217,7 +1199,7 @@ TEST_F(DeviceTrustChallengeTabHelperTest,
 TEST_F(DeviceTrustChallengeTabHelperTest,
        BuildChallengeResponseUncommittedNavigationPreservesReply) {
   ON_CALL(*mock_service(), IsEnabled()).WillByDefault(testing::Return(true));
-  const std::set<enterprise_connectors::DTCPolicyLevel> levels = {
+  const enterprise_connectors::DTCPolicyLevelSet levels = {
       enterprise_connectors::DTCPolicyLevel::kUser};
   ON_CALL(*mock_service(), Watches(testing::_))
       .WillByDefault(testing::Return(levels));
@@ -1225,8 +1207,7 @@ TEST_F(DeviceTrustChallengeTabHelperTest,
   EXPECT_CALL(*mock_service(),
               BuildChallengeResponse(testing::_, levels, testing::_))
       .WillOnce(
-          [&](const std::string&,
-              const std::set<enterprise_connectors::DTCPolicyLevel>&,
+          [&](const std::string&, enterprise_connectors::DTCPolicyLevelSet,
               enterprise_connectors::DeviceTrustService::DeviceTrustCallback
                   callback) { saved_callback = std::move(callback); });
   AttestationResult response;
@@ -1258,7 +1239,7 @@ TEST_F(DeviceTrustChallengeTabHelperTest,
 TEST_F(DeviceTrustChallengeTabHelperTest,
        BuildChallengeResponseAfterNavigationNewRequestAccepted) {
   ON_CALL(*mock_service(), IsEnabled()).WillByDefault(testing::Return(true));
-  const std::set<enterprise_connectors::DTCPolicyLevel> levels = {
+  const enterprise_connectors::DTCPolicyLevelSet levels = {
       enterprise_connectors::DTCPolicyLevel::kUser};
   ON_CALL(*mock_service(), Watches(testing::_))
       .WillByDefault(testing::Return(levels));
@@ -1269,8 +1250,7 @@ TEST_F(DeviceTrustChallengeTabHelperTest,
               BuildChallengeResponse(testing::_, levels, testing::_))
       .Times(DeviceTrustChallengeTabHelper::kMaxPendingRequests)
       .WillRepeatedly(
-          [&](const std::string&,
-              const std::set<enterprise_connectors::DTCPolicyLevel>&,
+          [&](const std::string&, enterprise_connectors::DTCPolicyLevelSet,
               enterprise_connectors::DeviceTrustService::DeviceTrustCallback
                   callback) { callbacks.push_back(std::move(callback)); });
   std::vector<AttestationResult> old_responses(
@@ -1293,8 +1273,7 @@ TEST_F(DeviceTrustChallengeTabHelperTest,
   EXPECT_CALL(*mock_service(),
               BuildChallengeResponse("new_challenge", levels, testing::_))
       .WillOnce(
-          [](const std::string&,
-             const std::set<enterprise_connectors::DTCPolicyLevel>&,
+          [](const std::string&, enterprise_connectors::DTCPolicyLevelSet,
              enterprise_connectors::DeviceTrustService::DeviceTrustCallback
                  callback) {
             enterprise_connectors::DeviceTrustResponse response;

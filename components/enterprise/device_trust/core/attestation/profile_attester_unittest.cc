@@ -31,7 +31,7 @@ class ProfileAttesterTest
         profile_attester_(std::make_unique<ProfileAttester>(
             &profile_id_service_,
             &mock_profile_cloud_policy_store_)) {
-    levels_.insert(DTCPolicyLevel::kUser);
+    levels_.Put(DTCPolicyLevel::kUser);
   }
 
   bool has_customer_id() { return std::get<0>(GetParam()); }
@@ -58,7 +58,7 @@ class ProfileAttesterTest
   policy::MockCloudPolicyStore mock_profile_cloud_policy_store_{
       policy::dm_protocol::GetChromeUserPolicyType()};
   std::unique_ptr<ProfileAttester> profile_attester_;
-  std::set<DTCPolicyLevel> levels_;
+  DTCPolicyLevelSet levels_;
 };
 
 // Tests that the correct device details are added when the profile attester
@@ -93,7 +93,7 @@ TEST_F(ProfileAttesterTest, DecorateKeyInfo_MissingUserCloudPolicyStore) {
 TEST_P(ProfileAttesterTest, DecorateKeyInfo__MissingUserPolicyLevel) {
   SetFakeUserPolicyData();
 
-  profile_attester_->DecorateKeyInfo(std::set<DTCPolicyLevel>(), key_info_,
+  profile_attester_->DecorateKeyInfo(DTCPolicyLevelSet(), key_info_,
                                      run_loop_.QuitClosure());
   run_loop_.Run();
 

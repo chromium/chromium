@@ -12,10 +12,6 @@
 #include "components/policy/core/common/policy_types.h"
 
 class GaiaId;
-namespace enterprise_connectors {
-enum class DTCPolicyLevel;
-}
-
 namespace device_signals {
 
 // Delegate representing the user that is currently logged-in to the browser
@@ -31,9 +27,8 @@ class UserDelegate {
 
     virtual ~SignalsDependencyDelegate() = default;
 
-    // Returns the policy levels the service is enabled for.
-    virtual const std::set<enterprise_connectors::DTCPolicyLevel>
-    GetSignalsPolicyScope() const = 0;
+    // Returns the policy scopes the service is enabled for.
+    virtual std::set<policy::PolicyScope> GetSignalsPolicyScope() const = 0;
   };
 
   virtual ~UserDelegate() = default;

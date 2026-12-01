@@ -5,7 +5,6 @@
 #include "components/enterprise/device_trust/core/attestation/browser_attestation_service.h"
 
 #include <memory>
-#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -154,7 +153,7 @@ TEST_F(BrowserAttestationServiceChromeOSTest, BuildChallengeResponse_Managed) {
   SetEnterpriseManaged(true);
   CreateService(VerifiedAccessFlow::ENTERPRISE_MACHINE);
 
-  auto levels = std::set<DTCPolicyLevel>({DTCPolicyLevel::kBrowser});
+  auto levels = DTCPolicyLevelSet({DTCPolicyLevel::kBrowser});
 
   base::test::TestFuture<const AttestationResponse&> future;
   attestation_service_->BuildChallengeResponseForVAChallenge(
@@ -172,7 +171,7 @@ TEST_F(BrowserAttestationServiceChromeOSTest,
   AddUser();
   CreateService(VerifiedAccessFlow::DEVICE_TRUST_CONNECTOR);
 
-  auto levels = std::set<DTCPolicyLevel>({DTCPolicyLevel::kUser});
+  auto levels = DTCPolicyLevelSet({DTCPolicyLevel::kUser});
 
   base::test::TestFuture<const AttestationResponse&> future;
   attestation_service_->BuildChallengeResponseForVAChallenge(

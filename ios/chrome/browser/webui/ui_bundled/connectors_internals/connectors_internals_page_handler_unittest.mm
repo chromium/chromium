@@ -5,7 +5,6 @@
 #import "ios/chrome/browser/webui/ui_bundled/connectors_internals/connectors_internals_page_handler.h"
 
 #import <memory>
-#import <set>
 #import <string>
 #import <utility>
 #import <vector>
@@ -120,7 +119,7 @@ class FakeAttestationService
   void BuildChallengeResponseForVAChallenge(
       const std::string& challenge,
       base::DictValue signals,
-      const std::set<enterprise_connectors::DTCPolicyLevel>& levels,
+      enterprise_connectors::DTCPolicyLevelSet levels,
       AttestationCallback callback) override {}
 };
 

@@ -7,27 +7,11 @@
 #import <utility>
 
 #import "base/check.h"
-#import "components/enterprise/device_trust/core/common_types.h"
 #import "components/policy/core/common/cloud/affiliation.h"
 #import "components/policy/core/common/policy_types.h"
 #import "components/signin/public/base/consent_level.h"
 #import "components/signin/public/identity_manager/identity_manager.h"
 #import "ios/chrome/browser/policy/model/profile_policy_connector.h"
-
-namespace {
-
-// Converts `policy_level` into its corresponding `policy::PolicyScope`.
-policy::PolicyScope GetPolicyScope(
-    enterprise_connectors::DTCPolicyLevel policy_level) {
-  switch (policy_level) {
-    case enterprise_connectors::DTCPolicyLevel::kUser:
-      return policy::POLICY_SCOPE_USER;
-    case enterprise_connectors::DTCPolicyLevel::kBrowser:
-      return policy::POLICY_SCOPE_MACHINE;
-  }
-}
-
-}  // namespace
 
 UserDelegateIOS::UserDelegateIOS(
     ProfilePolicyConnector* profile_policy_connector,
@@ -66,12 +50,8 @@ bool UserDelegateIOS::IsSameUser(const GaiaId& gaia_id) const {
 
 std::set<policy::PolicyScope> UserDelegateIOS::GetPolicyScopesNeedingSignals()
     const {
-  std::set<policy::PolicyScope> policy_scopes;
-  if (device_trust_connector_service_) {
-    for (const enterprise_connectors::DTCPolicyLevel policy_level :
-         device_trust_connector_service_->GetSignalsPolicyScope()) {
-      policy_scopes.insert(GetPolicyScope(policy_level));
-    }
+  if (!device_trust_connector_service_) {
+    return {};
   }
-  return policy_scopes;
+  return device_trust_connector_service_->GetSignalsPolicyScope();
 }

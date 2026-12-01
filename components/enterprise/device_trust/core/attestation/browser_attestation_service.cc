@@ -143,7 +143,7 @@ BrowserAttestationService::~BrowserAttestationService() = default;
 void BrowserAttestationService::BuildChallengeResponseForVAChallenge(
     const std::string& challenge,
     base::DictValue signals,
-    const std::set<DTCPolicyLevel>& levels,
+    DTCPolicyLevelSet levels,
     AttestationCallback callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
@@ -168,7 +168,7 @@ void BrowserAttestationService::BuildChallengeResponseForVAChallenge(
 void BrowserAttestationService::OnChallengeValidated(
     const SignedData& signed_data,
     base::DictValue signals,
-    const std::set<DTCPolicyLevel>& levels,
+    DTCPolicyLevelSet levels,
     AttestationCallback callback,
     bool is_va_challenge) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
@@ -207,7 +207,7 @@ void BrowserAttestationService::OnChallengeValidated(
 
 void BrowserAttestationService::OnKeyInfoDecorated(
     const SignedData& signed_data,
-    const std::set<DTCPolicyLevel>& levels,
+    DTCPolicyLevelSet levels,
     AttestationCallback callback,
     std::unique_ptr<KeyInfo> key_info) {
   std::string serialized_key_info;
@@ -228,7 +228,7 @@ void BrowserAttestationService::OnKeyInfoDecorated(
 }
 
 void BrowserAttestationService::OnResponseCreated(
-    const std::set<DTCPolicyLevel>& levels,
+    DTCPolicyLevelSet levels,
     AttestationCallback callback,
     std::optional<std::string> encrypted_response) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);

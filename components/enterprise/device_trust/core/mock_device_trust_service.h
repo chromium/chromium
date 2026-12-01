@@ -19,14 +19,9 @@ class MockDeviceTrustService : public DeviceTrustService {
   MOCK_METHOD(bool, IsEnabled, (), (const, override));
   MOCK_METHOD(void,
               BuildChallengeResponse,
-              (const std::string&,
-               const std::set<DTCPolicyLevel>&,
-               DeviceTrustCallback),
+              (const std::string&, DTCPolicyLevelSet, DeviceTrustCallback),
               (override));
-  MOCK_METHOD(const std::set<DTCPolicyLevel>,
-              Watches,
-              (const GURL&),
-              (const, override));
+  MOCK_METHOD(DTCPolicyLevelSet, Watches, (const GURL&), (const, override));
 };
 
 }  // namespace test

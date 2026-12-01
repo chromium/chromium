@@ -15,6 +15,7 @@
 #include "components/device_signals/core/browser/user_delegate.h"
 #include "components/enterprise/device_trust/core/common_types.h"
 #include "components/keyed_service/core/keyed_service.h"
+#include "components/policy/core/common/policy_types.h"
 #include "components/prefs/pref_change_registrar.h"
 
 class PrefService;
@@ -57,13 +58,16 @@ class DeviceTrustConnectorService
 
   // Returns the policy levels at which the current `url` navigation is being
   // watched for.
-  const std::set<DTCPolicyLevel> Watches(const GURL& url) const;
+  DTCPolicyLevelSet Watches(const GURL& url) const;
 
   // Adds `observer` to the list of owned policy observers.
   void AddObserver(std::unique_ptr<PolicyObserver> observer);
 
+  // Returns the policy levels the connector is enabled for.
+  DTCPolicyLevelSet GetEnabledPolicyLevels() const;
+
   // UserDelegate::SignalsDependencyDelegate::
-  const std::set<DTCPolicyLevel> GetSignalsPolicyScope() const override;
+  std::set<policy::PolicyScope> GetSignalsPolicyScope() const override;
 
  private:
   // Contains details relating to a policy.

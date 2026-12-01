@@ -10,7 +10,6 @@
 #include "chrome/browser/enterprise/util/affiliation.h"
 #include "chrome/browser/policy/profile_policy_connector.h"
 #include "chrome/browser/profiles/profile.h"
-#include "components/enterprise/device_trust/core/common_types.h"
 #include "components/policy/core/common/policy_types.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
@@ -24,21 +23,6 @@
 #endif  // BUILDFLAG(IS_ANDROID)
 
 namespace enterprise_signals {
-
-using DTCPolicyLevel = enterprise_connectors::DTCPolicyLevel;
-
-namespace {
-
-policy::PolicyScope ToPolicyScope(DTCPolicyLevel policy_level) {
-  switch (policy_level) {
-    case DTCPolicyLevel::kUser:
-      return policy::POLICY_SCOPE_USER;
-    case DTCPolicyLevel::kBrowser:
-      return policy::POLICY_SCOPE_MACHINE;
-  }
-}
-
-}  // namespace
 
 UserDelegateImpl::UserDelegateImpl(
     Profile* profile,
@@ -92,14 +76,10 @@ GaiaId UserDelegateImpl::GetPrimaryAccountGaiaId() const {
 
 std::set<policy::PolicyScope> UserDelegateImpl::GetPolicyScopesNeedingSignals()
     const {
-  std::set<policy::PolicyScope> policy_scopes;
-  if (signals_dependency_delegate_) {
-    for (const auto policy_level :
-         signals_dependency_delegate_->GetSignalsPolicyScope()) {
-      policy_scopes.insert(ToPolicyScope(policy_level));
-    }
+  if (!signals_dependency_delegate_) {
+    return {};
   }
-  return policy_scopes;
+  return signals_dependency_delegate_->GetSignalsPolicyScope();
 }
 
 }  // namespace enterprise_signals

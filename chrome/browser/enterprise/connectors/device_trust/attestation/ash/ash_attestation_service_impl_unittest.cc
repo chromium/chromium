@@ -194,7 +194,7 @@ class AshAttestationServiceImplTest : public testing::Test {
   content::BrowserTaskEnvironment task_environment_;
 
   TestingProfile test_profile_;
-  std::set<enterprise_connectors::DTCPolicyLevel> levels_;
+  enterprise_connectors::DTCPolicyLevelSet levels_;
 };
 
 namespace {

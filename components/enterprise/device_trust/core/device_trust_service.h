@@ -6,7 +6,6 @@
 #define COMPONENTS_ENTERPRISE_DEVICE_TRUST_CORE_DEVICE_TRUST_SERVICE_H_
 
 #include <memory>
-#include <set>
 #include <string>
 
 #include "base/functional/callback.h"
@@ -53,12 +52,12 @@ class DeviceTrustService : public KeyedService {
   // to its policy level. Returns the challenge response asynchronously via
   // `callback`.
   virtual void BuildChallengeResponse(const std::string& serialized_challenge,
-                                      const std::set<DTCPolicyLevel>& levels,
+                                      DTCPolicyLevelSet levels,
                                       DeviceTrustCallback callback);
 
   // Returns the policy levels at which the current `url` navigation is being
   // watched for.
-  virtual const std::set<DTCPolicyLevel> Watches(const GURL& url) const;
+  virtual DTCPolicyLevelSet Watches(const GURL& url) const;
 
   // Collects device trust signals and returns them via `callback`.
   void GetSignals(base::OnceCallback<void(base::DictValue)> callback);
@@ -68,11 +67,11 @@ class DeviceTrustService : public KeyedService {
   DeviceTrustService();
 
  private:
-  void OnChallengeParsed(const std::set<DTCPolicyLevel>& levels,
+  void OnChallengeParsed(DTCPolicyLevelSet levels,
                          DeviceTrustCallback callback,
                          const std::string& challenge);
   void OnSignalsCollected(const std::string& challenge,
-                          const std::set<DTCPolicyLevel>& levels,
+                          DTCPolicyLevelSet levels,
                           DeviceTrustCallback callback,
                           base::DictValue signals);
   void OnAttestationResponseReceived(

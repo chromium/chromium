@@ -31,7 +31,7 @@ FlexAttester::FlexAttester(Profile* profile) : profile_(profile) {
 }
 FlexAttester::~FlexAttester() = default;
 
-void FlexAttester::DecorateKeyInfo(const std::set<DTCPolicyLevel>& levels,
+void FlexAttester::DecorateKeyInfo(DTCPolicyLevelSet levels,
                                    KeyInfo& key_info,
                                    base::OnceClosure done_closure) {
   key_info.set_device_id(ash::InstallAttributes::Get()->GetDeviceId());
@@ -54,7 +54,7 @@ void FlexAttester::DecorateKeyInfo(const std::set<DTCPolicyLevel>& levels,
   std::move(done_closure).Run();
 }
 
-void FlexAttester::SignResponse(const std::set<DTCPolicyLevel>& levels,
+void FlexAttester::SignResponse(DTCPolicyLevelSet levels,
                                 const std::string& challenge_response,
                                 SignedData& signed_data,
                                 base::OnceClosure done_closure) {

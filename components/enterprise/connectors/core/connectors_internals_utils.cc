@@ -253,7 +253,7 @@ std::vector<std::string> GetPolicyEnabledLevels(
   std::vector<std::string> policy_enabled_levels;
   if (connector_service) {
     for (enterprise_connectors::DTCPolicyLevel level :
-         connector_service->GetSignalsPolicyScope()) {
+         connector_service->GetEnabledPolicyLevels()) {
       policy_enabled_levels.push_back(ConvertPolicyLevelToString(level));
     }
   }

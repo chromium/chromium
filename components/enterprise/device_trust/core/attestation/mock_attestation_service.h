@@ -26,7 +26,7 @@ class MockAttestationService : public AttestationService {
               BuildChallengeResponseForVAChallenge,
               (const std::string&,
                base::DictValue,
-               const std::set<DTCPolicyLevel>&,
+               DTCPolicyLevelSet,
                AttestationCallback),
               (override));
 };

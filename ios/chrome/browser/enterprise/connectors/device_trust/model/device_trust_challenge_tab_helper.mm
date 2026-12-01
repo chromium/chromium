@@ -110,7 +110,7 @@ void DeviceTrustChallengeTabHelper::BuildChallengeResponse(
   const GURL policy_check_url =
       DeterminePolicyCheckUrl(security_origin, request_url);
 
-  const std::set<enterprise_connectors::DTCPolicyLevel> levels =
+  const enterprise_connectors::DTCPolicyLevelSet levels =
       device_trust_service_->Watches(policy_check_url);
   if (levels.empty()) {
     PostError(std::move(callback),

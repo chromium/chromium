@@ -53,25 +53,19 @@ DTHandshakeResult ResponseToResult(const DeviceTrustResponse& response) {
   }
 }
 
-bool ContainsPolicyLevel(const std::set<DTCPolicyLevel>& levels,
-                         const DTCPolicyLevel& level) {
-  return levels.find(level) != levels.end();
-}
-
-DTAttestationPolicyLevel GetAttestationPolicyLevel(
-    const std::set<DTCPolicyLevel>& levels) {
+DTAttestationPolicyLevel GetAttestationPolicyLevel(DTCPolicyLevelSet levels) {
   if (levels.empty()) {
     return DTAttestationPolicyLevel::kNone;
   }
 
-  if (ContainsPolicyLevel(levels, DTCPolicyLevel::kBrowser)) {
-    if (ContainsPolicyLevel(levels, DTCPolicyLevel::kUser)) {
+  if (levels.Has(DTCPolicyLevel::kBrowser)) {
+    if (levels.Has(DTCPolicyLevel::kUser)) {
       return DTAttestationPolicyLevel::kUserAndBrowser;
     }
     return DTAttestationPolicyLevel::kBrowser;
   }
 
-  if (ContainsPolicyLevel(levels, DTCPolicyLevel::kUser)) {
+  if (levels.Has(DTCPolicyLevel::kUser)) {
     return DTAttestationPolicyLevel::kUser;
   }
 
@@ -87,7 +81,7 @@ void LogAttestationFunnelStep(DTAttestationFunnelStep step) {
   VLOG(1) << "Device Trust attestation step: " << static_cast<int>(step);
 }
 
-void LogAttestationPolicyLevel(const std::set<DTCPolicyLevel>& levels) {
+void LogAttestationPolicyLevel(DTCPolicyLevelSet levels) {
   static constexpr char kAttestationPolicyLevelHistogram[] =
       "Enterprise.DeviceTrust.Attestation.PolicyLevel";
   base::UmaHistogramEnumeration(kAttestationPolicyLevelHistogram,

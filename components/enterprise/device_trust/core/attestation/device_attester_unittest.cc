@@ -35,7 +35,7 @@ class DeviceAttesterTest : public testing::Test {
                          &mock_browser_cloud_policy_store_) {
     fake_dm_token_storage_.SetDMToken(kDmToken);
     fake_dm_token_storage_.SetClientId(kFakeDeviceId);
-    levels_.insert(DTCPolicyLevel::kBrowser);
+    levels_.Put(DTCPolicyLevel::kBrowser);
   }
 
   void SetFakeBrowserPolicyData() {
@@ -87,7 +87,7 @@ class DeviceAttesterTest : public testing::Test {
   KeyInfo key_info_;
   SignedData signed_data_;
   base::RunLoop run_loop_;
-  std::set<DTCPolicyLevel> levels_;
+  DTCPolicyLevelSet levels_;
 };
 
 // Tests that the correct device details are added when the device attester
@@ -187,7 +187,7 @@ TEST_F(DeviceAttesterTest, DecorateKeyInfo_FailedPublicKeyExport) {
 TEST_F(DeviceAttesterTest, DecorateKeyInfo_MissingBrowserPolicyLevel) {
   SetFakeBrowserPolicyData();
   EXPECT_CALL(mock_key_manager_, ExportPublicKeyAsync(_)).Times(0);
-  auto empty_policy_level = std::set<DTCPolicyLevel>();
+  auto empty_policy_level = DTCPolicyLevelSet();
 
   device_attester_.DecorateKeyInfo(empty_policy_level, key_info_,
                                    run_loop_.QuitClosure());
@@ -240,7 +240,7 @@ TEST_F(DeviceAttesterTest, SignResponse_NoSignature) {
 // browser level is not in the policy level set.
 TEST_F(DeviceAttesterTest, SignResponse_MissingBrowserPolicyLevel) {
   EXPECT_CALL(mock_key_manager_, SignStringAsync(_, _)).Times(0);
-  auto empty_policy_level = std::set<DTCPolicyLevel>();
+  auto empty_policy_level = DTCPolicyLevelSet();
 
   device_attester_.SignResponse(empty_policy_level, kFakeChallengeResponse,
                                 signed_data_, run_loop_.QuitClosure());

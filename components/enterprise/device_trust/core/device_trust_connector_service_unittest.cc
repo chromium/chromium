@@ -73,8 +73,8 @@ class DeviceTrustConnectorServiceTest : public testing::Test {
       : has_policy_value_(has_policy_value) {
     RegisterDeviceTrustConnectorProfilePrefs(prefs_.registry());
 
-    levels_.insert(DTCPolicyLevel::kBrowser);
-    levels_.insert(DTCPolicyLevel::kUser);
+    levels_.Put(DTCPolicyLevel::kBrowser);
+    levels_.Put(DTCPolicyLevel::kUser);
   }
 
   std::unique_ptr<DeviceTrustConnectorService> CreateService() {
@@ -88,7 +88,7 @@ class DeviceTrustConnectorServiceTest : public testing::Test {
   }
 
   void TestMatchesUpdateFlow(const std::string& pref,
-                             const std::set<DTCPolicyLevel> level) {
+                             const DTCPolicyLevelSet level) {
     auto service = CreateService();
 
     GURL url1(kExampleUrl1);
@@ -98,50 +98,50 @@ class DeviceTrustConnectorServiceTest : public testing::Test {
     EXPECT_EQ(level, service->Watches(url1));
     EXPECT_EQ(level, service->Watches(url2));
 
-    EXPECT_EQ(std::set<DTCPolicyLevel>(), service->Watches(url3));
+    EXPECT_EQ(DTCPolicyLevelSet(), service->Watches(url3));
 
     SetPolicy(&prefs_, pref, GetMoreOrigins());
 
     EXPECT_EQ(level, service->Watches(url1));
     EXPECT_EQ(level, service->Watches(url2));
     EXPECT_EQ(level, service->Watches(url3));
-    EXPECT_EQ(level, service->GetSignalsPolicyScope());
+    EXPECT_EQ(level, service->GetEnabledPolicyLevels());
   }
 
   void TestPolicyObserverFlow(
       const std::string& pref,
-      std::set<DTCPolicyLevel> levels,
-      std::set<DTCPolicyLevel> disabled_levels = std::set<DTCPolicyLevel>()) {
+      DTCPolicyLevelSet levels,
+      DTCPolicyLevelSet disabled_levels = DTCPolicyLevelSet()) {
     auto service = CreateService();
     auto observer = std::make_unique<testing::StrictMock<MockPolicyObserver>>();
     auto* observer_ptr = observer.get();
 
     // The policy currently has values and adding the observer will get
     // it invoked with an "enabled" notification.
-    for (const auto& level : levels) {
+    for (DTCPolicyLevel level : levels) {
       EXPECT_CALL(*observer_ptr, OnInlinePolicyEnabled(level));
     }
 
-    for (const auto& level : disabled_levels) {
+    for (DTCPolicyLevel level : disabled_levels) {
       EXPECT_CALL(*observer_ptr, OnInlinePolicyDisabled(level));
     }
     service->AddObserver(std::move(observer));
 
     // Updating the policy to new values will trigger an "enabled"
-    for (const auto& level : levels) {
+    for (DTCPolicyLevel level : levels) {
       EXPECT_CALL(*observer_ptr, OnInlinePolicyEnabled(level));
     }
     SetPolicy(&prefs_, pref, GetMoreOrigins());
 
     // Disabling the policy will trigger a "disabled" update.
-    for (const auto& level : levels) {
+    for (DTCPolicyLevel level : levels) {
       EXPECT_CALL(*observer_ptr, OnInlinePolicyDisabled(level));
     }
     SetPolicy(&prefs_, pref);
   }
 
   TestingPrefServiceSimple prefs_;
-  std::set<DTCPolicyLevel> levels_;
+  DTCPolicyLevelSet levels_;
   bool has_policy_value_ = true;
 };
 
@@ -150,7 +150,7 @@ class DeviceTrustConnectorServiceTest : public testing::Test {
 TEST_F(DeviceTrustConnectorServiceTest, UserPolicy_Matches_Update) {
   InitializePrefs(kUserContextAwareAccessSignalsAllowlistPref);
   TestMatchesUpdateFlow(kUserContextAwareAccessSignalsAllowlistPref,
-                        std::set<DTCPolicyLevel>({DTCPolicyLevel::kUser}));
+                        DTCPolicyLevelSet({DTCPolicyLevel::kUser}));
 }
 
 // Tests that the DTC policy levels set is enabled at the correct levels for the
@@ -158,7 +158,7 @@ TEST_F(DeviceTrustConnectorServiceTest, UserPolicy_Matches_Update) {
 TEST_F(DeviceTrustConnectorServiceTest, BrowserPolicy_Matches_Update) {
   InitializePrefs(kBrowserContextAwareAccessSignalsAllowlistPref);
   TestMatchesUpdateFlow(kBrowserContextAwareAccessSignalsAllowlistPref,
-                        std::set<DTCPolicyLevel>({DTCPolicyLevel::kBrowser}));
+                        DTCPolicyLevelSet({DTCPolicyLevel::kBrowser}));
 }
 
 // Tests that the DTC policy levels set is enabled at the correct levels when
@@ -178,7 +178,7 @@ TEST_F(DeviceTrustConnectorServiceTest,
 
   EXPECT_EQ(levels_, service->Watches(url1));
   EXPECT_EQ(levels_, service->Watches(url2));
-  EXPECT_EQ(std::set<DTCPolicyLevel>(), service->Watches(url3));
+  EXPECT_EQ(DTCPolicyLevelSet(), service->Watches(url3));
 
   // Updating the URLs.
   SetPolicy(&prefs_, kBrowserContextAwareAccessSignalsAllowlistPref,
@@ -189,7 +189,7 @@ TEST_F(DeviceTrustConnectorServiceTest,
   EXPECT_EQ(levels_, service->Watches(url1));
   EXPECT_EQ(levels_, service->Watches(url2));
   EXPECT_EQ(levels_, service->Watches(url3));
-  EXPECT_EQ(levels_, service->GetSignalsPolicyScope());
+  EXPECT_EQ(levels_, service->GetEnabledPolicyLevels());
 }
 
 // Tests that the DTC policy levels set is enabled at the correct levels when
@@ -198,9 +198,8 @@ TEST_F(DeviceTrustConnectorServiceTest,
 // with different policy values.
 TEST_F(DeviceTrustConnectorServiceTest,
        UserAndBrowserPolicy_DifferentURLsMatches_Update) {
-  auto user_policy_level = std::set<DTCPolicyLevel>({DTCPolicyLevel::kUser});
-  auto browser_policy_level =
-      std::set<DTCPolicyLevel>({DTCPolicyLevel::kBrowser});
+  auto user_policy_level = DTCPolicyLevelSet({DTCPolicyLevel::kUser});
+  auto browser_policy_level = DTCPolicyLevelSet({DTCPolicyLevel::kBrowser});
 
   InitializePrefs(kBrowserContextAwareAccessSignalsAllowlistPref);
   SetPolicy(&prefs_, kUserContextAwareAccessSignalsAllowlistPref,
@@ -227,7 +226,7 @@ TEST_F(DeviceTrustConnectorServiceTest,
   EXPECT_EQ(user_policy_level, service->Watches(url2));
   EXPECT_EQ(browser_policy_level, service->Watches(url3));
   EXPECT_EQ(browser_policy_level, service->Watches(url4));
-  EXPECT_EQ(levels_, service->GetSignalsPolicyScope());
+  EXPECT_EQ(levels_, service->GetEnabledPolicyLevels());
 }
 
 // Tests that the policy observer behaves as intended for the
@@ -236,9 +235,9 @@ TEST_F(DeviceTrustConnectorServiceTest, UserPolicy_PolicyObserver_Notified) {
   InitializePrefs(kUserContextAwareAccessSignalsAllowlistPref);
   TestPolicyObserverFlow(
       kUserContextAwareAccessSignalsAllowlistPref,
-      /*levels= */ std::set<DTCPolicyLevel>({DTCPolicyLevel::kUser}),
+      /*levels= */ DTCPolicyLevelSet({DTCPolicyLevel::kUser}),
       /*disabled_levels= */
-      std::set<DTCPolicyLevel>({DTCPolicyLevel::kBrowser}));
+      DTCPolicyLevelSet({DTCPolicyLevel::kBrowser}));
 }
 
 // Tests that the policy observer behaves as intended for the
@@ -247,8 +246,8 @@ TEST_F(DeviceTrustConnectorServiceTest, BrowserPolicy_PolicyObserver_Notified) {
   InitializePrefs(kBrowserContextAwareAccessSignalsAllowlistPref);
   TestPolicyObserverFlow(
       kBrowserContextAwareAccessSignalsAllowlistPref,
-      /*levels= */ std::set<DTCPolicyLevel>({DTCPolicyLevel::kBrowser}),
-      /*disabled_levels= */ std::set<DTCPolicyLevel>({DTCPolicyLevel::kUser}));
+      /*levels= */ DTCPolicyLevelSet({DTCPolicyLevel::kBrowser}),
+      /*disabled_levels= */ DTCPolicyLevelSet({DTCPolicyLevel::kUser}));
 }
 
 class DeviceTrustConnectorServiceFlagTest

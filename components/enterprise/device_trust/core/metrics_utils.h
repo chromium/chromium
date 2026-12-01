@@ -6,7 +6,6 @@
 #define COMPONENTS_ENTERPRISE_DEVICE_TRUST_CORE_METRICS_UTILS_H_
 
 #include <cstddef>
-#include <set>
 
 #include "base/time/time.h"
 #include "build/build_config.h"
@@ -63,7 +62,7 @@ enum class DTOrigin {
 
 void LogAttestationFunnelStep(DTAttestationFunnelStep step);
 
-void LogAttestationPolicyLevel(const std::set<DTCPolicyLevel>& levels);
+void LogAttestationPolicyLevel(DTCPolicyLevelSet levels);
 
 void LogAttestationResult(DTAttestationResult result);
 

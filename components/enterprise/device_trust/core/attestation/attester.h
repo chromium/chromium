@@ -5,7 +5,6 @@
 #ifndef COMPONENTS_ENTERPRISE_DEVICE_TRUST_CORE_ATTESTATION_ATTESTER_H_
 #define COMPONENTS_ENTERPRISE_DEVICE_TRUST_CORE_ATTESTATION_ATTESTER_H_
 
-#include <set>
 #include <string>
 
 #include "base/functional/callback_forward.h"
@@ -22,14 +21,14 @@ class Attester {
 
   // Decorates the `key_info` object based on the policy `levels`.
   // `done_closure` is invoked to indicate the completion of this action.
-  virtual void DecorateKeyInfo(const std::set<DTCPolicyLevel>& levels,
+  virtual void DecorateKeyInfo(DTCPolicyLevelSet levels,
                                KeyInfo& key_info,
                                base::OnceClosure done_closure) = 0;
 
   // Based on the policy `levels`, this signs the given `challenge_response` and
   // populates the `signed_data` with the produced signature. `done_closure` is
   // invoked to indicate the completion this action.
-  virtual void SignResponse(const std::set<DTCPolicyLevel>& levels,
+  virtual void SignResponse(DTCPolicyLevelSet levels,
                             const std::string& challenge_response,
                             SignedData& signed_data,
                             base::OnceClosure done_closure) = 0;
