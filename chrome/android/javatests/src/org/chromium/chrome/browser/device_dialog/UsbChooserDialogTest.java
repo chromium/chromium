@@ -30,7 +30,7 @@ import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DisabledTest;
 import org.chromium.chrome.R;
-import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
@@ -92,12 +92,11 @@ public class UsbChooserDialogTest {
     }
 
     private UsbChooserDialog createDialog() {
+        Profile profile = mActivityTestRule.getProfile(false);
         return ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     UsbChooserDialog dialog =
-                            new UsbChooserDialog(
-                                    JniRawPtr.createForTesting(42L),
-                                    ProfileManager.getLastUsedRegularProfile());
+                            new UsbChooserDialog(JniRawPtr.createForTesting(42L), profile);
                     dialog.show(
                             mActivityTestRule.getActivity(),
                             "https://origin.example.com/",
@@ -214,15 +213,15 @@ public class UsbChooserDialogTest {
                 .thenReturn(new WeakReference<>(mActivityTestRule.getActivity()));
         when(mockWindowAndroid.getModalDialogManager()).thenReturn(mockModalDialogManager);
 
-        UsbChooserDialog dialog;
-        dialog =
+        Profile profile = mActivityTestRule.getProfile(false);
+        UsbChooserDialog dialog =
                 ThreadUtils.runOnUiThreadBlocking(
                         () -> {
                             return UsbChooserDialog.create(
                                     mockWindowAndroid,
                                     "https://origin.example.com/",
                                     ConnectionSecurityLevel.SECURE,
-                                    ProfileManager.getLastUsedRegularProfile(),
+                                    profile,
                                     JniRawPtr.createForTesting(42L));
                         });
         Assert.assertNull(dialog);

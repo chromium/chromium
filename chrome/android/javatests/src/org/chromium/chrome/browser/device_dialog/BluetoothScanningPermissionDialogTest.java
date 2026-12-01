@@ -27,7 +27,7 @@ import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DisabledTest;
 import org.chromium.chrome.R;
-import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
@@ -83,6 +83,7 @@ public class BluetoothScanningPermissionDialogTest {
     }
 
     private BluetoothScanningPermissionDialog createDialog() {
+        Profile profile = mActivityTestRule.getProfile(false);
         return ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     mWindowAndroid = mActivityTestRule.getActivity().getWindowAndroid();
@@ -91,8 +92,7 @@ public class BluetoothScanningPermissionDialogTest {
                                     mWindowAndroid,
                                     "https://origin.example.com/",
                                     ConnectionSecurityLevel.SECURE,
-                                    new ChromeBluetoothScanningPromptAndroidDelegate(
-                                            ProfileManager.getLastUsedRegularProfile()),
+                                    new ChromeBluetoothScanningPromptAndroidDelegate(profile),
                                     JniRawPtr.createForTesting(42L));
                     return dialog;
                 });

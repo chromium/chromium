@@ -36,7 +36,7 @@ import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.MaxAndroidSdkLevel;
 import org.chromium.chrome.R;
-import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
@@ -126,14 +126,13 @@ public class SerialChooserDialogTest {
     }
 
     private SerialChooserDialog createDialog() {
+        Profile profile = mActivityTestRule.getProfile(false);
         return ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     mWindowAndroid = mActivityTestRule.getActivity().getWindowAndroid();
                     SerialChooserDialog dialog =
                             new SerialChooserDialog(
-                                    mWindowAndroid,
-                                    JniRawPtr.createForTesting(42L),
-                                    ProfileManager.getLastUsedRegularProfile());
+                                    mWindowAndroid, JniRawPtr.createForTesting(42L), profile);
                     dialog.show(
                             mActivityTestRule.getActivity(),
                             "https://origin.example.com/",
@@ -461,15 +460,15 @@ public class SerialChooserDialogTest {
         when(mockWindowAndroid.hasPermission(Manifest.permission.ACCESS_FINE_LOCATION))
                 .thenReturn(true);
 
-        SerialChooserDialog dialog;
-        dialog =
+        Profile profile = mActivityTestRule.getProfile(false);
+        SerialChooserDialog dialog =
                 ThreadUtils.runOnUiThreadBlocking(
                         () -> {
                             return SerialChooserDialog.create(
                                     mockWindowAndroid,
                                     "https://origin.example.com/",
                                     ConnectionSecurityLevel.SECURE,
-                                    ProfileManager.getLastUsedRegularProfile(),
+                                    profile,
                                     JniRawPtr.createForTesting(42L));
                         });
         Assert.assertNull(dialog);
