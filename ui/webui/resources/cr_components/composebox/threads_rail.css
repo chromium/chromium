@@ -31,11 +31,6 @@
   position: relative;
 }
 
-:host([suppress-pointer-hover_]) #rail,
-:host([suppress-pointer-hover_]) cr-icon-button {
-  pointer-events: none;
-}
-
 :host-context([dir='rtl']) #rail {
   cursor: w-resize;
 }
@@ -62,6 +57,7 @@ cr-icon-button {
   display: flex;
   justify-content: center;
   margin: 0;
+  pointer-events: var(--lhs-folded-pointer-events, auto);
 }
 
 #logoButton {

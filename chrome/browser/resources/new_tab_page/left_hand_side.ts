@@ -165,6 +165,10 @@ export class LeftHandSideElement extends CrLitElement {
       },
       isExpandedReady_: {type: Boolean},
       preloadStartTime_: {type: Number},
+      suppressFoldedPointerHover_: {
+        type: Boolean,
+        reflect: true,
+      },
       threadsRailPreloadDebounceMs_: {type: Number},
       view_: {
         type: String,
@@ -183,6 +187,7 @@ export class LeftHandSideElement extends CrLitElement {
   // it starts loading expandedLhsUrl_, or null while it is not stamped. Set
   // once ensureLazyLoaded() resolves on hover, focus, or expand.
   protected accessor preloadStartTime_: number|null = null;
+  protected accessor suppressFoldedPointerHover_: boolean = false;
   private accessor threadsRailPreloadDebounceMs_: number =
       loadTimeData.valueExists('threadsRailPreloadDebounceMs') ?
       loadTimeData.getInteger('threadsRailPreloadDebounceMs') :
@@ -229,11 +234,29 @@ export class LeftHandSideElement extends CrLitElement {
   override disconnectedCallback() {
     super.disconnectedCallback();
     this.eventTracker_.removeAll();
+    this.suppressFoldedPointerHover_ = false;
     this.cancelPreloadTimer_();
   }
 
   override willUpdate(changedProperties: PropertyValues<this>) {
     super.willUpdate(changedProperties);
+    const changedPrivateProperties =
+        changedProperties as Map<PropertyKey, unknown>;
+    if (changedPrivateProperties.has('isExpanded_')) {
+      this.unsuppressFoldedPointerHover_();
+      // Suppress pointer hit-testing on the folded rail when collapsing out of
+      // the expanded OOPIF until the next real pointer event, so Blink's
+      // post-layout hover recomputation at a stale pre-OOPIF mouse coordinate
+      // does not trigger :hover or native tooltips.
+      if (!this.isExpanded_ &&
+          changedPrivateProperties.get('isExpanded_') === true) {
+        this.suppressFoldedPointerHover_ = true;
+        this.eventTracker_.add(
+            window, 'pointermove', this.unsuppressFoldedPointerHover_);
+        this.eventTracker_.add(
+            window, 'pointerdown', this.unsuppressFoldedPointerHover_);
+      }
+    }
     this.view_ = this.getVisibleView_();
     this.hadFocusBeforeUpdate_ = this.shadowRoot.activeElement !== null;
   }
@@ -430,6 +453,12 @@ export class LeftHandSideElement extends CrLitElement {
       this.preloadTimerId_ = null;
     }
   }
+
+  private unsuppressFoldedPointerHover_ = () => {
+    this.eventTracker_.remove(window, 'pointermove');
+    this.eventTracker_.remove(window, 'pointerdown');
+    this.suppressFoldedPointerHover_ = false;
+  };
 
   private async preloadExpanded_() {
     if (this.preloadStartTime_ !== null) {
