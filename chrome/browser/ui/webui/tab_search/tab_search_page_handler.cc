@@ -940,10 +940,16 @@ void TabSearchPageHandler::TabRestoreServiceChanged(
 
   for (const auto& entry : service->entries()) {
     current_ids.insert(entry->id);
-    if (should_record && entry->type == sessions::tab_restore::Type::TAB &&
-        !entry->original_id.is_valid() &&
-        !existing_tab_restore_ids_.contains(entry->id)) {
+    if (!should_record || entry->original_id.is_valid() ||
+        existing_tab_restore_ids_.contains(entry->id)) {
+      continue;
+    }
+    if (entry->type == sessions::tab_restore::Type::TAB) {
       recently_closed_tab_restore_ids_.insert(entry->id);
+    } else {
+      // `TabsRemoved()` only carries recently closed tabs, so send the full
+      // profile data for other new entries such as tab groups and split views.
+      ScheduleDebounce();
     }
   }
   existing_tab_restore_ids_ = std::move(current_ids);

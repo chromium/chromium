@@ -854,6 +854,101 @@ IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerTest, RecentlyClosedTabGroup) {
 }
 
 IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerTest,
+                       ClosingTabGroupNotifiesTabsChanged) {
+  ASSERT_TRUE(browser()->tab_strip_model()->SupportsTabGroups());
+
+  AddTabWithTitle(browser1(), tab_url1_, kTabName1);
+  AddTabWithTitle(browser1(), tab_url2_, kTabName2);
+
+  TabStripModel* tab_strip_model = browser1()->tab_strip_model();
+  tab_groups::TabGroupId group = tab_strip_model->AddToNewGroup({0});
+  FireTimer();
+  ClearSetupExpectations();
+  ASSERT_FALSE(IsTimerRunning());
+
+  EXPECT_CALL(page_, TabUpdated(_)).Times(testing::AnyNumber());
+  EXPECT_CALL(page_, TabsRemoved(_)).Times(1);
+  EXPECT_CALL(
+      page_,
+      TabsChanged(Truly([](const tab_search::mojom::ProfileDataPtr& data) {
+        return data->recently_closed_tab_groups.size() == 1u;
+      })))
+      .Times(1);
+
+  sessions::TabRestoreService* tab_restore_service =
+      TabRestoreServiceFactory::GetForProfile(profile1());
+  tab_strip_model->CloseAllTabsInGroup(group);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return tab_restore_service->entries().size() == 1u; }));
+  page_.receiver_.FlushForTesting();
+
+  ASSERT_TRUE(IsTimerRunning());
+  FireTimer();
+  page_.receiver_.FlushForTesting();
+}
+
+IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerTest,
+                       ClosingSplitViewNotifiesTabsChanged) {
+  AddTabWithTitle(browser1(), tab_url1_, kTabName1);
+  AddTabWithTitle(browser1(), tab_url2_, kTabName2);
+
+  TabStripModel* tab_strip_model = browser1()->tab_strip_model();
+  tab_strip_model->AddToNewSplit(
+      {1},
+      split_tabs::SplitTabVisualData(split_tabs::SplitTabLayout::kStacked, 0.5),
+      split_tabs::SplitTabCreatedSource::kToolbarButton);
+  ASSERT_TRUE(tab_strip_model->GetTabAtIndex(0)->GetSplit().has_value());
+  ASSERT_TRUE(tab_strip_model->GetTabAtIndex(1)->GetSplit().has_value());
+  FireTimer();
+  ClearSetupExpectations();
+  ASSERT_FALSE(IsTimerRunning());
+
+  EXPECT_CALL(page_, TabUpdated(_)).Times(testing::AnyNumber());
+  EXPECT_CALL(page_, TabsRemoved(_)).Times(testing::AtLeast(1));
+  EXPECT_CALL(
+      page_,
+      TabsChanged(Truly([](const tab_search::mojom::ProfileDataPtr& data) {
+        return data->recently_closed_split_views.size() == 1u;
+      })))
+      .Times(1);
+
+  sessions::TabRestoreService* tab_restore_service =
+      TabRestoreServiceFactory::GetForProfile(profile1());
+  tab_strip_model->CloseSelectedTabs();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return tab_restore_service->entries().size() == 1u; }));
+  page_.receiver_.FlushForTesting();
+
+  ASSERT_TRUE(IsTimerRunning());
+  FireTimer();
+  page_.receiver_.FlushForTesting();
+}
+
+IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerTest,
+                       ClosingTabGroupDoesNotNotifyWhenWebUIIsHidden) {
+  ASSERT_TRUE(browser()->tab_strip_model()->SupportsTabGroups());
+
+  AddTabWithTitle(browser1(), tab_url1_, kTabName1);
+  AddTabWithTitle(browser1(), tab_url2_, kTabName2);
+
+  TabStripModel* tab_strip_model = browser1()->tab_strip_model();
+  tab_groups::TabGroupId group = tab_strip_model->AddToNewGroup({0});
+  FireTimer();
+  ClearSetupExpectations();
+  ASSERT_FALSE(IsTimerRunning());
+  HideWebContents();
+
+  sessions::TabRestoreService* tab_restore_service =
+      TabRestoreServiceFactory::GetForProfile(profile1());
+  tab_strip_model->CloseAllTabsInGroup(group);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return tab_restore_service->entries().size() == 1u; }));
+  page_.receiver_.FlushForTesting();
+
+  EXPECT_FALSE(IsTimerRunning());
+}
+
+IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerTest,
                        RecentlyClosedWindowWithGroupTabs) {
   ASSERT_TRUE(browser()->tab_strip_model()->SupportsTabGroups());
 

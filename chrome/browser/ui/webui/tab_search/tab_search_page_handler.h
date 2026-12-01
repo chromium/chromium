@@ -239,8 +239,8 @@ class TabSearchPageHandler
   // Notifies this when the browser window context changes.
   base::CallbackListSubscription browser_window_changed_subscription_;
 
-  // Tracks the SessionIDs of all entries currently in TabRestoreService so
-  // newly created tab entries can be identified on TabRestoreServiceChanged().
+  // Tracks the `SessionID`s of all entries currently in `TabRestoreService` so
+  // newly created entries can be identified on `TabRestoreServiceChanged()`.
   std::set<SessionID> existing_tab_restore_ids_;
 
   // Tracks the SessionIDs of newly created recently closed tab entries waiting
