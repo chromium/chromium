@@ -28,6 +28,7 @@ source_set("views") {
     "//chrome/browser/ui/color:mixers",
     "//chrome/browser/ui/webui/top_chrome",
     "//chrome/test/base:test_theme_provider",
+    "//chrome/test/base:testing_browser_process",
     "//components/color",
     "//content/test:test_support",
     "//ui/color",

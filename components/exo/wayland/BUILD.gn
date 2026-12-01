@@ -624,6 +624,7 @@ source_set("wayland_client_test_helper") {
     "//components/exo",
     "//components/exo:test_support",
     "//components/exo/wayland",
+    "//components/prefs:test_support",
     "//components/viz/test:test_support",
     "//mojo/core/embedder",
     "//ui/aura",

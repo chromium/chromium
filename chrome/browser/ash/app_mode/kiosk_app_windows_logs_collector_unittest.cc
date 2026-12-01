@@ -18,6 +18,7 @@
 #include "chrome/browser/extensions/extension_service_test_base.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/apps/chrome_app_delegate.h"
+#include "chrome/test/base/testing_browser_process.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/web_contents_tester.h"
 #include "extensions/browser/app_window/app_window.h"
@@ -112,7 +113,8 @@ class KioskAppWindowsLogsCollectorTest
 
   void SetUp() override {
     ash_test_helper_.SetUp(
-        {.users = ash::AshTestHelper::InitParams::DefaultUsers()});
+        {.users = ash::AshTestHelper::InitParams::DefaultUsers(),
+         .local_state = TestingBrowserProcess::GetGlobal()->local_state()});
 
     command_line_.GetProcessCommandLine()->AppendSwitch(
         ash::chrome_switches::kForceAppMode);

@@ -68,6 +68,7 @@ class KioskBrowserSessionBaseTest
     ASSERT_TRUE(temp_dir_.CreateUniqueTempDir());
     ash_test_helper_.SetUp(
         {.users = ash::AshTestHelper::InitParams::DefaultUsers(),
+         .local_state = TestingBrowserProcess::GetGlobal()->local_state(),
          .post_subsystems_teardown_callback =
              base::BindOnce(&KioskBrowserSessionBaseTest::OnSubsystemsTornDown,
                             base::Unretained(this))});

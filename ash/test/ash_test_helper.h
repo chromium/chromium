@@ -119,6 +119,11 @@ class AshTestHelper : public aura::test::AuraTestHelper {
 
     // If this is not set, a TestShellDelegate will be used automatically.
     std::unique_ptr<ShellDelegate> delegate;
+
+    // LocalState to be used. Must not be nullptr, and must outlive this
+    // instance. Typically, tests under //chrome should use the one of
+    // TestingBrowserProcess, and tests under //ash (e.g. via AshTestBase) or
+    // //components need to create and own it.
     raw_ptr<PrefService> local_state = nullptr;
 
     // Passed to `UserSessionTestEnvironment` created during `SetUp()`, e.g. to
@@ -162,8 +167,10 @@ class AshTestHelper : public aura::test::AuraTestHelper {
 
   ~AshTestHelper() override;
 
-  // Calls through to SetUp() below with `InitParams::DefaultUsers()` as
-  // `users`, see comments there.
+  // Not supported, because InitParams::local_state is required. Use
+  // SetUp(InitParams) below instead. Subclasses used via the
+  // aura::test::AuraTestHelper interface (e.g. by views::ViewsTestHelperAura)
+  // need to override this to give LocalState.
   void SetUp() override;
 
   // Tears down everything but the Screen instance, which some tests access

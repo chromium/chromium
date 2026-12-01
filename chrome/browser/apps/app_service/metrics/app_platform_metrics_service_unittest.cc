@@ -40,6 +40,7 @@
 #include "chrome/browser/metrics/usertype_by_devicetype_metrics_provider.h"
 #include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
 #include "chrome/test/base/chrome_ash_test_base.h"
+#include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chromeos/ash/components/login/session/session_termination_manager.h"
 #include "chromeos/components/mgs/managed_guest_session_test_utils.h"
@@ -1232,7 +1233,9 @@ class AppPlatformInputMetricsTest : public AppPlatformMetricsServiceTest {
   void PreSetUp() {
     if (!ash_test_helper_) {
       ash_test_helper_ = std::make_unique<ash::AshTestHelper>();
-      ash_test_helper_->SetUp();
+      ash_test_helper_->SetUp(
+          {.users = ash::AshTestHelper::InitParams::DefaultUsers(),
+           .local_state = TestingBrowserProcess::GetGlobal()->local_state()});
     }
   }
 

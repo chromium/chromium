@@ -47,6 +47,7 @@
 #include "chrome/browser/extensions/install_tracker_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/apps/chrome_app_delegate.h"
+#include "chrome/test/base/testing_browser_process.h"
 #include "chromeos/ash/components/policy/device_local_account/device_local_account_type.h"
 #include "chromeos/ash/components/settings/cros_settings_names.h"
 #include "components/account_id/account_id.h"
@@ -536,7 +537,9 @@ class StartupAppLauncherNoCreateTest
 
   // testing::Test:
   void SetUp() override {
-    ash_test_helper_.SetUp();
+    ash_test_helper_.SetUp(
+        {.users = AshTestHelper::InitParams::DefaultUsers(),
+         .local_state = TestingBrowserProcess::GetGlobal()->local_state()});
 
     command_line_.GetProcessCommandLine()->AppendSwitch(
         ash::chrome_switches::kForceAppMode);

@@ -117,7 +117,8 @@ class NetworkPortalSigninControllerTest : public testing::Test {
 
     // AshTestHelper is needed to call webui in one of the tests.
     ash_test_helper_.SetUp(
-        {.users = ash::AshTestHelper::InitParams::DefaultUsers()});
+        {.users = ash::AshTestHelper::InitParams::DefaultUsers(),
+         .local_state = TestingBrowserProcess::GetGlobal()->local_state()});
     task_environment_.RunUntilIdle();
 
     // Initialize ProfileHelper.

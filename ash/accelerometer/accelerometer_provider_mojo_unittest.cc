@@ -10,6 +10,7 @@
 
 #include "ash/accelerometer/accelerometer_constants.h"
 #include "ash/accelerometer/accelerometer_reader.h"
+#include "ash/public/cpp/ash_prefs.h"
 #include "ash/test/ash_test_helper.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
@@ -20,6 +21,7 @@
 #include "chromeos/components/sensors/ash/sensor_hal_dispatcher.h"
 #include "chromeos/components/sensors/fake_sensor_device.h"
 #include "chromeos/components/sensors/fake_sensor_hal_server.h"
+#include "components/prefs/testing_pref_service.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace ash {
@@ -62,7 +64,8 @@ class FakeObserver : public AccelerometerReader::Observer {
 class AccelerometerProviderMojoTest : public ::testing::Test {
  protected:
   void SetUp() override {
-    ash_test_helper_.SetUp(ash::AshTestHelper::InitParams());
+    RegisterLocalStatePrefs(local_state_.registry(), /*for_test=*/true);
+    ash_test_helper_.SetUp({.local_state = &local_state_});
 
     sensor_hal_server_ =
         std::make_unique<chromeos::sensors::FakeSensorHalServer>();
@@ -147,6 +150,7 @@ class AccelerometerProviderMojoTest : public ::testing::Test {
 
   base::test::TaskEnvironment task_environment{
       base::test::TaskEnvironment::MainThreadType::UI};
+  TestingPrefServiceSimple local_state_;
   ash::AshTestHelper ash_test_helper_;
 };
 

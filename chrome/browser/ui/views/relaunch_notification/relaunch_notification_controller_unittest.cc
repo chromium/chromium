@@ -6,6 +6,7 @@
 
 #include <memory>
 #include <optional>
+#include <tuple>
 #include <utility>
 
 #include "ash/public/cpp/update_types.h"
@@ -954,7 +955,8 @@ class RelaunchNotificationControllerPlatformImplTest : public ::testing::Test {
 
     // Set up Ash global instances.
     ash_test_helper_ = std::make_unique<ash::AshTestHelper>();
-    ash_test_helper_->SetUp(ash::AshTestHelper::InitParams());
+    ash_test_helper_->SetUp(
+        {.local_state = TestingBrowserProcess::GetGlobal()->local_state()});
 
     auto* session_manager = session_manager::SessionManager::Get();
     session_manager->OnUserManagerCreated(user_manager_.Get());
@@ -980,6 +982,12 @@ class RelaunchNotificationControllerPlatformImplTest : public ::testing::Test {
     ash::Shell::Get()->display_configurator()->SetDelegateForTesting(
         std::unique_ptr<display::NativeDisplayDelegate>(
             native_display_delegate_));
+    // Shell loads the display prefs from LocalState on its initialization,
+    // which schedules a display configuration. Run it now, so that the display
+    // power changes in tests are applied synchronously.
+    std::ignore = display::DisplayConfigurator::TestApi(
+                      ash::Shell::Get()->display_configurator())
+                      .TriggerConfigureTimeout();
   }
 
   void TearDown() override {

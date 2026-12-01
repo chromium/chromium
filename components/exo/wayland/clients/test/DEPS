@@ -1,4 +1,7 @@
 specific_include_rules = {
+  "wayland_client_test_helper\\.cc": [
+    "+components/prefs/testing_pref_service.h",
+  ],
   "wayland_client_test_server\\.h": [
     "+chromeos/ash/components/test",
   ],

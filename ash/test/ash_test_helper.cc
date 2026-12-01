@@ -45,6 +45,7 @@
 #include "ash/wm/tablet_mode/tablet_mode_controller.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/notimplemented.h"
+#include "base/notreached.h"
 #include "base/run_loop.h"
 #include "base/system/sys_info.h"
 #include "base/system/system_monitor.h"
@@ -174,7 +175,12 @@ AshTestHelper::~AshTestHelper() {
 }
 
 void AshTestHelper::SetUp() {
-  SetUp({.users = InitParams::DefaultUsers()});
+  // This overrides aura::test::AuraTestHelper::SetUp(), but cannot set up
+  // AshTestHelper, because InitParams::local_state is required and there is
+  // no LocalState available here. Callers should call SetUp(InitParams)
+  // instead, or subclasses (e.g. ones created via views::ViewsTestHelperAura)
+  // should override this to give LocalState.
+  NOTREACHED() << "Use SetUp(InitParams) with InitParams::local_state";
 }
 
 void AshTestHelper::TearDown() {
@@ -365,6 +371,7 @@ aura::client::CaptureClient* AshTestHelper::GetCaptureClient() {
 void AshTestHelper::SetUp(InitParams init_params) {
   CHECK(!is_set_up_);
   is_set_up_ = true;
+  CHECK(init_params.local_state) << "LocalState must be given";
 
   // --------------------------------------------------------------------------
   // Phase 1: Low-Level / Environment Setup

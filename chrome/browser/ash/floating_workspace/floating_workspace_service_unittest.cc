@@ -367,7 +367,8 @@ class FloatingWorkspaceServiceTest : public testing::Test {
     cros_settings_test_helper_ =
         std::make_unique<ScopedCrosSettingsTestHelper>();
     ash_test_helper_.SetUp(
-        {.users = ash::AshTestHelper::InitParams::DefaultUsers()});
+        {.users = ash::AshTestHelper::InitParams::DefaultUsers(),
+         .local_state = TestingBrowserProcess::GetGlobal()->local_state()});
     profile_manager_ = std::make_unique<TestingProfileManager>(
         TestingBrowserProcess::GetGlobal());
     ASSERT_TRUE(profile_manager_->SetUp());

@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "base/check.h"
+#include "base/check_deref.h"
 #include "base/containers/map_util.h"
 #include "components/session_manager/core/fake_session_manager_delegate.h"
 #include "components/session_manager/core/session_manager.h"
@@ -25,7 +26,7 @@ UserSessionTestEnvironment::UserSessionTestEnvironment(
     : delegate_(std::move(delegate)),
       user_manager_(std::make_unique<user_manager::UserManagerImpl>(
           std::make_unique<user_manager::FakeUserManagerDelegate>(),
-          local_state)),
+          &CHECK_DEREF(local_state))),
       session_manager_(std::make_unique<session_manager::SessionManager>(
           std::make_unique<session_manager::FakeSessionManagerDelegate>())) {
   session_manager_->OnUserManagerCreated(user_manager_.Get());

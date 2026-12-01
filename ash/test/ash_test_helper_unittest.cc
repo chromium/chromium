@@ -4,16 +4,28 @@
 
 #include "ash/test/ash_test_helper.h"
 
+#include "ash/public/cpp/ash_prefs.h"
 #include "ash/session/session_controller_impl.h"
 #include "ash/shell.h"
 #include "base/test/task_environment.h"
 #include "components/account_id/account_id.h"
+#include "components/prefs/testing_pref_service.h"
 #include "components/session_manager/session_manager_types.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/aura/window_event_dispatcher.h"
 #include "ui/views/widget/widget.h"
 
 namespace ash {
+
+namespace {
+
+std::unique_ptr<TestingPrefServiceSimple> CreateLocalState() {
+  auto local_state = std::make_unique<TestingPrefServiceSimple>();
+  RegisterLocalStatePrefs(local_state->registry(), /*for_test=*/true);
+  return local_state;
+}
+
+}  // namespace
 
 // Tests for AshTestHelper. Who will watch the watchers? And who will test
 // the tests?
@@ -27,7 +39,8 @@ class AshTestHelperTest : public testing::Test {
   ~AshTestHelperTest() override = default;
 
   void SetUp() override {
-    ash_test_helper_.SetUp();
+    ash_test_helper_.SetUp({.users = AshTestHelper::InitParams::DefaultUsers(),
+                            .local_state = local_state_.get()});
   }
 
   void TearDown() override { ash_test_helper_.TearDown(); }
@@ -38,6 +51,7 @@ class AshTestHelperTest : public testing::Test {
   base::test::TaskEnvironment task_environment_{
       base::test::TaskEnvironment::MainThreadType::UI};
 
+  std::unique_ptr<TestingPrefServiceSimple> local_state_ = CreateLocalState();
   AshTestHelper ash_test_helper_;
 };
 
@@ -65,10 +79,11 @@ TEST_F(AshTestHelperTest, AshTestHelper) {
 TEST(AshTestHelperInitParamsTest, EmptyUsers) {
   base::test::TaskEnvironment task_environment{
       base::test::TaskEnvironment::MainThreadType::UI};
+  auto local_state = CreateLocalState();
   AshTestHelper ash_test_helper;
 
   // No user is logged in by default.
-  ash_test_helper.SetUp(AshTestHelper::InitParams());
+  ash_test_helper.SetUp({.local_state = local_state.get()});
 
   EXPECT_EQ(0, Shell::Get()->session_controller()->NumberOfLoggedInUsers());
   EXPECT_EQ(session_manager::SessionState::LOGIN_PRIMARY,
@@ -80,9 +95,11 @@ TEST(AshTestHelperInitParamsTest, EmptyUsers) {
 TEST(AshTestHelperInitParamsTest, DefaultUsers) {
   base::test::TaskEnvironment task_environment{
       base::test::TaskEnvironment::MainThreadType::UI};
+  auto local_state = CreateLocalState();
   AshTestHelper ash_test_helper;
 
-  ash_test_helper.SetUp({.users = AshTestHelper::InitParams::DefaultUsers()});
+  ash_test_helper.SetUp({.users = AshTestHelper::InitParams::DefaultUsers(),
+                         .local_state = local_state.get()});
 
   EXPECT_EQ(1, Shell::Get()->session_controller()->NumberOfLoggedInUsers());
   EXPECT_EQ(session_manager::SessionState::ACTIVE,
@@ -94,6 +111,7 @@ TEST(AshTestHelperInitParamsTest, DefaultUsers) {
 TEST(AshTestHelperInitParamsTest, MultipleUsers) {
   base::test::TaskEnvironment task_environment{
       base::test::TaskEnvironment::MainThreadType::UI};
+  auto local_state = CreateLocalState();
   AshTestHelper ash_test_helper;
 
   const AccountId kUser1 = AccountId::FromUserEmail("user1@example.com");
@@ -102,6 +120,7 @@ TEST(AshTestHelperInitParamsTest, MultipleUsers) {
   AshTestHelper::InitParams init_params;
   init_params.users.push_back({.account_id = kUser1});
   init_params.users.push_back({.account_id = kUser2});
+  init_params.local_state = local_state.get();
   ash_test_helper.SetUp(std::move(init_params));
 
   auto* session_controller = Shell::Get()->session_controller();

@@ -8,6 +8,8 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/task/single_thread_task_runner.h"
 
+class TestingPrefServiceSimple;
+
 namespace ash {
 class AshTestHelper;
 }
@@ -50,6 +52,7 @@ class WaylandClientTestHelper {
 
   // Below objects can only be accessed from UI thread.
   std::unique_ptr<base::ScopedTempDir> xdg_temp_dir_;
+  std::unique_ptr<TestingPrefServiceSimple> local_state_;
   std::unique_ptr<ash::AshTestHelper> ash_test_helper_;
   std::unique_ptr<WMHelper> wm_helper_;
   std::unique_ptr<Display> display_;

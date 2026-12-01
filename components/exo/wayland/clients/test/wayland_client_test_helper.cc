@@ -8,6 +8,7 @@
 
 #include <memory>
 
+#include "ash/public/cpp/ash_prefs.h"
 #include "ash/session/session_controller_impl.h"
 #include "ash/shell.h"
 #include "ash/test/ash_test_helper.h"
@@ -25,6 +26,7 @@
 #include "components/exo/toast_surface_manager.h"
 #include "components/exo/wayland/server.h"
 #include "components/exo/wm_helper.h"
+#include "components/prefs/testing_pref_service.h"
 #include "ui/aura/window_tree_host.h"
 #include "ui/wm/core/cursor_manager.h"
 #include "ui/wm/core/wm_core_switches.h"
@@ -86,8 +88,12 @@ void WaylandClientTestHelper::SetUpOnUIThread(base::WaitableEvent* event) {
   // Disable window animation when running tests.
   command_line->AppendSwitch(wm::switches::kWindowAnimationsDisabled);
 
+  local_state_ = std::make_unique<TestingPrefServiceSimple>();
+  ash::RegisterLocalStatePrefs(local_state_->registry(), /*for_test=*/true);
   ash_test_helper_ = std::make_unique<ash::AshTestHelper>();
-  ash_test_helper_->SetUp();
+  ash_test_helper_->SetUp(
+      {.users = ash::AshTestHelper::InitParams::DefaultUsers(),
+       .local_state = local_state_.get()});
 
   wm_helper_ = std::make_unique<WMHelper>();
   display_ = std::make_unique<Display>(nullptr, nullptr, nullptr, nullptr);
@@ -111,6 +117,7 @@ void WaylandClientTestHelper::TearDownOnUIThread(base::WaitableEvent* event) {
   ash::Shell::Get()->session_controller()->NotifyChromeTerminating();
   ash_test_helper_->TearDown();
   ash_test_helper_.reset();
+  local_state_.reset();
   xdg_temp_dir_ = nullptr;
   event->Signal();
 }

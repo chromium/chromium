@@ -135,7 +135,9 @@ void LockScreenReauthManagerTest::SetUp() {
   FakeUserDataAuthClient::TestApi::Get()->AddExistingUser(
       std::move(account_id));
   SetCryptohomePassword(saml_login_account_id1_, kCryptohomeGaiaKeyLabel);
-  ash_test_helper_.SetUp();
+  ash_test_helper_.SetUp(
+      {.users = AshTestHelper::InitParams::DefaultUsers(),
+       .local_state = TestingBrowserProcess::GetGlobal()->local_state()});
 }
 
 void LockScreenReauthManagerTest::TearDown() {

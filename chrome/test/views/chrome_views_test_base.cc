@@ -17,14 +17,26 @@
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "ash/test/ash_test_helper.h"
+#include "chrome/test/base/testing_browser_process.h"
 #include "ui/views/test/views_test_helper_aura.h"
 #endif
 
 namespace {
 
 #if BUILDFLAG(IS_CHROMEOS)
+// AshTestHelper using LocalState of TestingBrowserProcess.
+class ChromeViewsAshTestHelper : public ash::AshTestHelper {
+ public:
+  // ash::AshTestHelper:
+  void SetUp() override {
+    ash::AshTestHelper::SetUp(
+        {.users = InitParams::DefaultUsers(),
+         .local_state = TestingBrowserProcess::GetGlobal()->local_state()});
+  }
+};
+
 std::unique_ptr<aura::test::AuraTestHelper> MakeTestHelper() {
-  return std::make_unique<ash::AshTestHelper>();
+  return std::make_unique<ChromeViewsAshTestHelper>();
 }
 #endif
 

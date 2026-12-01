@@ -2936,8 +2936,10 @@ class AccessibilityControllerSyncablePrefsOnSigninTest
          features::kOsSyncAccessibilitySettingsBatch3},
         {});
 
+    RegisterLocalStatePrefs(local_state_.registry(), /*for_test=*/true);
     ash_test_helper_ = std::make_unique<AshTestHelper>();
-    ash_test_helper_->SetUp({.destroy_screen = false});
+    ash_test_helper_->SetUp(
+        {.local_state = &local_state_, .destroy_screen = false});
 
     Shell::Get()->session_controller()->AddObserver(this);
   }
@@ -3096,6 +3098,7 @@ class AccessibilityControllerSyncablePrefsOnSigninTest
   static constexpr float kMagnifierScale = 4.3f;
 
  private:
+  TestingPrefServiceSimple local_state_;
   std::unique_ptr<AshTestHelper> ash_test_helper_;
   base::test::ScopedFeatureList scoped_feature_list_;
   base::test::TaskEnvironment task_environment_{
