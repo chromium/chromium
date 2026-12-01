@@ -7,6 +7,7 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <vector>
 
 #include "base/containers/span.h"
 #include "base/rand_util.h"
@@ -15,6 +16,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/types/optional_ref.h"
 #include "components/sync/protocol/webauthn_credential_specifics.pb.h"
+#include "components/trusted_vault/trusted_vault_key_and_version.h"
 #include "components/webauthn/core/browser/device_authorization/device_authorization_features.h"
 #include "components/webauthn/core/browser/device_authorization/device_authorization_types.h"
 #include "components/webauthn/core/browser/passkey_model.h"
@@ -31,10 +33,10 @@ using ::base::test::ScopedFeatureList;
 using ::webauthn::features::kDeviceAuthorizationPasskeyDecryption;
 using ::webauthn::features::kDeviceAuthorizationPasskeyEncryption;
 
-constexpr std::array<uint8_t, 32> kTestKey = {
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15};
-constexpr int32_t kTestKeyVersion = 23;
+const trusted_vault::TrustedVaultKeyAndVersion kTestKeyAndVersion(
+    {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+     0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15},
+    /*version=*/23);
 constexpr std::string_view kRpId = "example.com";
 static const PasskeyModel::UserEntity kTestUser(std::vector<uint8_t>{1, 2, 3},
                                                 "user@example.com",
@@ -64,11 +66,12 @@ DeviceAuthorizationKey CreateTestDeviceAuthorizationKey() {
   return key;
 }
 
-// A key that is neither `kTestKey` nor `kTestDeviceAuthorizationKey`.
+// A key that is neither `kTestKeyAndVersion.key` nor
+// `kTestDeviceAuthorizationKey`.
 constexpr std::array<uint8_t, 32> kWrongKey = {};
 
 // A `security_domain_encrypted` value with the `CreateTestSecrets()` secrets,
-// encrypted with `kTestKey` and `kTestDeviceAuthorizationKey`.
+// encrypted with `kTestKeyAndVersion.key` and `kTestDeviceAuthorizationKey`.
 constexpr auto kTestSecurityDomainEncrypted = base::span_from_cstring(
     "\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x9d\xc7\xde\xd0"
     "\x51\x65\x77\x76\x24\x8e\x64\x4d\x12\x10\xd5\x74\x30\x73\x44\xa1"
@@ -137,9 +140,10 @@ TEST(PasskeyModelUtilsTest, DecryptWebauthnCredentialSpecificsData_Encrypted) {
     sync_pb::WebauthnCredentialSpecifics in;
     in.set_encrypted({t.encrypted.begin(), t.encrypted.end() - 1});
     sync_pb::WebauthnCredentialSpecifics_Encrypted out;
-    EXPECT_EQ(DecryptWebauthnCredentialSpecificsData(
-                  kTestKey, /*device_authorization_key=*/{}, in, &out),
-              t.result);
+    EXPECT_EQ(
+        DecryptWebauthnCredentialSpecificsData(
+            kTestKeyAndVersion.key, /*device_authorization_key=*/{}, in, &out),
+        t.result);
     EXPECT_EQ(out.private_key(), t.expected.private_key);
     EXPECT_EQ(out.hmac_secret(), t.expected.hmac_secret);
     EXPECT_EQ(out.cred_blob(), t.expected.cred_blob);
@@ -175,9 +179,10 @@ TEST(PasskeyModelUtilsTest, DecryptWebauthnCredentialSpecificsData_PrivateKey) {
     sync_pb::WebauthnCredentialSpecifics in;
     in.set_private_key({t.encrypted.begin(), t.encrypted.end() - 1});
     sync_pb::WebauthnCredentialSpecifics_Encrypted out;
-    EXPECT_EQ(DecryptWebauthnCredentialSpecificsData(
-                  kTestKey, /*device_authorization_key=*/{}, in, &out),
-              t.result);
+    EXPECT_EQ(
+        DecryptWebauthnCredentialSpecificsData(
+            kTestKeyAndVersion.key, /*device_authorization_key=*/{}, in, &out),
+        t.result);
     EXPECT_EQ(out.private_key(), t.expected_private_key);
     EXPECT_FALSE(out.has_hmac_secret());
     EXPECT_FALSE(out.has_cred_blob());
@@ -190,7 +195,7 @@ TEST(PasskeyModelUtilsTest, DecryptWebauthnCredentialSpecificsData_NotSet) {
   sync_pb::WebauthnCredentialSpecifics in;
   sync_pb::WebauthnCredentialSpecifics_Encrypted out;
   EXPECT_FALSE(DecryptWebauthnCredentialSpecificsData(
-      kTestKey, /*device_authorization_key=*/{}, in, &out));
+      kTestKeyAndVersion.key, /*device_authorization_key=*/{}, in, &out));
 }
 
 TEST(PasskeyModelUtilsTest, EncryptWebauthnCredentialSpecificsData) {
@@ -202,12 +207,14 @@ TEST(PasskeyModelUtilsTest, EncryptWebauthnCredentialSpecificsData) {
   plain.set_large_blob_uncompressed_size(1u);
   sync_pb::WebauthnCredentialSpecifics encrypted;
   ASSERT_TRUE(EncryptWebauthnCredentialSpecificsData(
-      kTestKey, /*device_authorization_key=*/std::nullopt, plain, &encrypted));
+      kTestKeyAndVersion.key, /*device_authorization_key=*/std::nullopt, plain,
+      &encrypted));
   EXPECT_TRUE(encrypted.has_encrypted());
 
   sync_pb::WebauthnCredentialSpecifics_Encrypted decrypted;
   EXPECT_TRUE(DecryptWebauthnCredentialSpecificsData(
-      kTestKey, /*device_authorization_key=*/{}, encrypted, &decrypted));
+      kTestKeyAndVersion.key, /*device_authorization_key=*/{}, encrypted,
+      &decrypted));
   EXPECT_EQ(decrypted.private_key(), plain.private_key());
   EXPECT_EQ(decrypted.hmac_secret(), plain.hmac_secret());
   EXPECT_EQ(decrypted.cred_blob(), plain.cred_blob());
@@ -218,7 +225,7 @@ TEST(PasskeyModelUtilsTest, EncryptWebauthnCredentialSpecificsData) {
 
 TEST(PasskeyModelUtilsTest, GeneratePasskeyAndEncryptSecrets) {
   auto [passkey, public_key_spki_der] = GeneratePasskeyAndEncryptSecrets(
-      kRpId, kTestUser, kTestKey, kTestKeyVersion,
+      kRpId, kTestUser, kTestKeyAndVersion,
       /*device_authorization_key=*/std::nullopt, /*extension_input_data=*/{},
       /*extension_output_data=*/nullptr);
   EXPECT_EQ(passkey.sync_id().size(), 16u);
@@ -232,7 +239,7 @@ TEST(PasskeyModelUtilsTest, GeneratePasskeyAndEncryptSecrets) {
   EXPECT_FALSE(passkey.third_party_payments_support());
   EXPECT_EQ(passkey.last_used_time_windows_epoch_micros(), 0u);
   EXPECT_GT(passkey.creation_time(), 0u);
-  EXPECT_EQ(passkey.key_version(), kTestKeyVersion);
+  EXPECT_EQ(passkey.key_version(), kTestKeyAndVersion.version);
 
   // Filled in by the Sync model.
   EXPECT_TRUE(passkey.newly_shadowed_credential_ids().empty());
@@ -240,7 +247,8 @@ TEST(PasskeyModelUtilsTest, GeneratePasskeyAndEncryptSecrets) {
   EXPECT_TRUE(passkey.has_encrypted());
   sync_pb::WebauthnCredentialSpecifics_Encrypted encrypted_data;
   ASSERT_TRUE(DecryptWebauthnCredentialSpecificsData(
-      kTestKey, /*device_authorization_key=*/{}, passkey, &encrypted_data));
+      kTestKeyAndVersion.key, /*device_authorization_key=*/{}, passkey,
+      &encrypted_data));
   EXPECT_FALSE(encrypted_data.private_key().empty());
   auto ec_key = crypto::keypair::PrivateKey::FromPrivateKeyInfo(
       base::as_byte_span(encrypted_data.private_key()));
@@ -262,7 +270,7 @@ TEST(PasskeyModelUtilsTest, GeneratePasskeyWithPRFAndEncryptSecrets) {
       device::PRFInput::FromUnhashedInputs(prf_input1, std::nullopt));
   ExtensionOutputData extension_output_data;
   auto [passkey, public_key_spki_der] = GeneratePasskeyAndEncryptSecrets(
-      kRpId, kTestUser, kTestKey, kTestKeyVersion,
+      kRpId, kTestUser, kTestKeyAndVersion,
       /*device_authorization_key=*/std::nullopt, extension_input_data,
       &extension_output_data);
   EXPECT_EQ(passkey.sync_id().size(), 16u);
@@ -276,7 +284,7 @@ TEST(PasskeyModelUtilsTest, GeneratePasskeyWithPRFAndEncryptSecrets) {
   EXPECT_FALSE(passkey.third_party_payments_support());
   EXPECT_EQ(passkey.last_used_time_windows_epoch_micros(), 0u);
   EXPECT_GT(passkey.creation_time(), 0u);
-  EXPECT_EQ(passkey.key_version(), kTestKeyVersion);
+  EXPECT_EQ(passkey.key_version(), kTestKeyAndVersion.version);
 
   // Filled in by the Sync model.
   EXPECT_TRUE(passkey.newly_shadowed_credential_ids().empty());
@@ -284,7 +292,8 @@ TEST(PasskeyModelUtilsTest, GeneratePasskeyWithPRFAndEncryptSecrets) {
   EXPECT_TRUE(passkey.has_encrypted());
   sync_pb::WebauthnCredentialSpecifics_Encrypted encrypted_data;
   ASSERT_TRUE(DecryptWebauthnCredentialSpecificsData(
-      kTestKey, /*device_authorization_key=*/{}, passkey, &encrypted_data));
+      kTestKeyAndVersion.key, /*device_authorization_key=*/{}, passkey,
+      &encrypted_data));
   EXPECT_FALSE(encrypted_data.private_key().empty());
   auto ec_key = crypto::keypair::PrivateKey::FromPrivateKeyInfo(
       base::as_byte_span(encrypted_data.private_key()));
@@ -309,13 +318,14 @@ TEST(PasskeyModelUtilsTest, GeneratePasskeyWithPRFWithoutEval) {
                                           /*prf_input=*/std::nullopt);
   ExtensionOutputData extension_output_data;
   auto [passkey, public_key_spki_der] = GeneratePasskeyAndEncryptSecrets(
-      kRpId, kTestUser, kTestKey, kTestKeyVersion,
+      kRpId, kTestUser, kTestKeyAndVersion,
       /*device_authorization_key=*/std::nullopt, extension_input_data,
       &extension_output_data);
 
   sync_pb::WebauthnCredentialSpecifics_Encrypted encrypted_data;
   ASSERT_TRUE(DecryptWebauthnCredentialSpecificsData(
-      kTestKey, /*device_authorization_key=*/{}, passkey, &encrypted_data));
+      kTestKeyAndVersion.key, /*device_authorization_key=*/{}, passkey,
+      &encrypted_data));
   EXPECT_EQ(encrypted_data.hmac_secret().size(), 32u);
   EXPECT_TRUE(extension_output_data.prf_result.empty());
 }
@@ -331,7 +341,7 @@ TEST(PasskeyModelUtilsTest, PRFInputsEmptyVSMissing) {
       device::PRFInput::FromUnhashedInputs(prf_empty_input, std::nullopt);
   EXPECT_TRUE(input_data_0X.input1.empty());
   EXPECT_FALSE(input_data_0X.input2.has_value());
-  GeneratePasskeyAndEncryptSecrets(kRpId, kTestUser, kTestKey, kTestKeyVersion,
+  GeneratePasskeyAndEncryptSecrets(kRpId, kTestUser, kTestKeyAndVersion,
                                    /*device_authorization_key=*/std::nullopt,
                                    ExtensionInputData(input_data_0X),
                                    &extension_output_data);
@@ -342,7 +352,7 @@ TEST(PasskeyModelUtilsTest, PRFInputsEmptyVSMissing) {
       device::PRFInput::FromUnhashedInputs(prf_non_empty_input, std::nullopt);
   EXPECT_FALSE(input_data_1X.input1.empty());
   EXPECT_FALSE(input_data_1X.input2.has_value());
-  GeneratePasskeyAndEncryptSecrets(kRpId, kTestUser, kTestKey, kTestKeyVersion,
+  GeneratePasskeyAndEncryptSecrets(kRpId, kTestUser, kTestKeyAndVersion,
                                    /*device_authorization_key=*/std::nullopt,
                                    ExtensionInputData(input_data_1X),
                                    &extension_output_data);
@@ -354,7 +364,7 @@ TEST(PasskeyModelUtilsTest, PRFInputsEmptyVSMissing) {
   EXPECT_TRUE(input_data_00.input1.empty());
   EXPECT_TRUE(input_data_00.input2.has_value());
   EXPECT_TRUE(input_data_00.input2->empty());
-  GeneratePasskeyAndEncryptSecrets(kRpId, kTestUser, kTestKey, kTestKeyVersion,
+  GeneratePasskeyAndEncryptSecrets(kRpId, kTestUser, kTestKeyAndVersion,
                                    /*device_authorization_key=*/std::nullopt,
                                    ExtensionInputData(input_data_00),
                                    &extension_output_data);
@@ -366,7 +376,7 @@ TEST(PasskeyModelUtilsTest, PRFInputsEmptyVSMissing) {
   EXPECT_TRUE(input_data_01.input1.empty());
   EXPECT_TRUE(input_data_01.input2.has_value());
   EXPECT_FALSE(input_data_01.input2->empty());
-  GeneratePasskeyAndEncryptSecrets(kRpId, kTestUser, kTestKey, kTestKeyVersion,
+  GeneratePasskeyAndEncryptSecrets(kRpId, kTestUser, kTestKeyAndVersion,
                                    /*device_authorization_key=*/std::nullopt,
                                    ExtensionInputData(input_data_01),
                                    &extension_output_data);
@@ -378,7 +388,7 @@ TEST(PasskeyModelUtilsTest, PRFInputsEmptyVSMissing) {
   EXPECT_FALSE(input_data_10.input1.empty());
   EXPECT_TRUE(input_data_10.input2.has_value());
   EXPECT_TRUE(input_data_10.input2->empty());
-  GeneratePasskeyAndEncryptSecrets(kRpId, kTestUser, kTestKey, kTestKeyVersion,
+  GeneratePasskeyAndEncryptSecrets(kRpId, kTestUser, kTestKeyAndVersion,
                                    /*device_authorization_key=*/std::nullopt,
                                    ExtensionInputData(input_data_10),
                                    &extension_output_data);
@@ -390,7 +400,7 @@ TEST(PasskeyModelUtilsTest, PRFInputsEmptyVSMissing) {
   EXPECT_FALSE(input_data_11.input1.empty());
   EXPECT_TRUE(input_data_11.input2.has_value());
   EXPECT_FALSE(input_data_11.input2->empty());
-  GeneratePasskeyAndEncryptSecrets(kRpId, kTestUser, kTestKey, kTestKeyVersion,
+  GeneratePasskeyAndEncryptSecrets(kRpId, kTestUser, kTestKeyAndVersion,
                                    /*device_authorization_key=*/std::nullopt,
                                    ExtensionInputData(input_data_11),
                                    &extension_output_data);
@@ -505,11 +515,12 @@ TEST(PasskeyModelUtilsTest, IgnoresDeviceAuthorizationKeyForEncryptedCase) {
       CreateTestSecrets();
   sync_pb::WebauthnCredentialSpecifics passkey;
   ASSERT_TRUE(EncryptWebauthnCredentialSpecificsData(
-      kTestKey, /*device_authorization_key=*/std::nullopt, secrets, &passkey));
+      kTestKeyAndVersion.key, /*device_authorization_key=*/std::nullopt,
+      secrets, &passkey));
 
   sync_pb::WebauthnCredentialSpecifics_Encrypted out;
-  EXPECT_TRUE(DecryptWebauthnCredentialSpecificsData(kTestKey, kWrongKey,
-                                                     passkey, &out));
+  EXPECT_TRUE(DecryptWebauthnCredentialSpecificsData(kTestKeyAndVersion.key,
+                                                     kWrongKey, passkey, &out));
   EXPECT_THAT(out, EqualsProto(secrets));
 }
 
@@ -523,13 +534,14 @@ TEST(PasskeyModelUtilsTest, EncryptsAsEncryptedWithFeatureDisabled) {
       CreateTestSecrets();
   sync_pb::WebauthnCredentialSpecifics passkey;
   ASSERT_TRUE(EncryptWebauthnCredentialSpecificsData(
-      kTestKey, CreateTestDeviceAuthorizationKey(), secrets, &passkey));
+      kTestKeyAndVersion.key, CreateTestDeviceAuthorizationKey(), secrets,
+      &passkey));
   EXPECT_TRUE(passkey.has_encrypted());
   EXPECT_FALSE(passkey.has_device_authorization_key_version());
 
   sync_pb::WebauthnCredentialSpecifics_Encrypted out;
   EXPECT_TRUE(DecryptWebauthnCredentialSpecificsData(
-      kTestKey, /*device_authorization_key=*/{}, passkey, &out));
+      kTestKeyAndVersion.key, /*device_authorization_key=*/{}, passkey, &out));
   EXPECT_THAT(out, EqualsProto(secrets));
 }
 
@@ -541,7 +553,7 @@ TEST(PasskeyModelUtilsTest,
   feature_list.InitAndDisableFeature(kDeviceAuthorizationPasskeyDecryption);
   sync_pb::WebauthnCredentialSpecifics_Encrypted out;
   EXPECT_FALSE(DecryptWebauthnCredentialSpecificsData(
-      kTestKey, kTestDeviceAuthorizationKey,
+      kTestKeyAndVersion.key, kTestDeviceAuthorizationKey,
       CreatePasskeyWithSecurityDomainEncrypted(kTestSecurityDomainEncrypted),
       &out));
 }
@@ -569,14 +581,15 @@ TEST_F(PasskeyModelUtilsDeviceAuthorizationTest,
       CreateTestSecrets();
   sync_pb::WebauthnCredentialSpecifics passkey;
   ASSERT_TRUE(EncryptWebauthnCredentialSpecificsData(
-      kTestKey, CreateTestDeviceAuthorizationKey(), secrets, &passkey));
+      kTestKeyAndVersion.key, CreateTestDeviceAuthorizationKey(), secrets,
+      &passkey));
   EXPECT_TRUE(passkey.has_security_domain_encrypted());
   EXPECT_EQ(passkey.device_authorization_key_version(),
             kTestDeviceAuthorizationKeyVersion);
 
   sync_pb::WebauthnCredentialSpecifics_Encrypted out;
   EXPECT_TRUE(DecryptWebauthnCredentialSpecificsData(
-      kTestKey, kTestDeviceAuthorizationKey, passkey, &out));
+      kTestKeyAndVersion.key, kTestDeviceAuthorizationKey, passkey, &out));
   EXPECT_THAT(out, EqualsProto(secrets));
 }
 
@@ -586,8 +599,8 @@ TEST_F(PasskeyModelUtilsDeviceAuthorizationTest,
        EncryptionFailsWithoutDeviceAuthorizationKey) {
   sync_pb::WebauthnCredentialSpecifics passkey;
   EXPECT_FALSE(EncryptWebauthnCredentialSpecificsData(
-      kTestKey, /*device_authorization_key=*/std::nullopt, CreateTestSecrets(),
-      &passkey));
+      kTestKeyAndVersion.key, /*device_authorization_key=*/std::nullopt,
+      CreateTestSecrets(), &passkey));
   EXPECT_EQ(passkey.encrypted_data_case(),
             sync_pb::WebauthnCredentialSpecifics::ENCRYPTED_DATA_NOT_SET);
   EXPECT_FALSE(passkey.has_device_authorization_key_version());
@@ -598,7 +611,7 @@ TEST_F(PasskeyModelUtilsDeviceAuthorizationTest,
 TEST_F(PasskeyModelUtilsDeviceAuthorizationTest, DecryptsWithValidKeys) {
   sync_pb::WebauthnCredentialSpecifics_Encrypted out;
   EXPECT_TRUE(DecryptWebauthnCredentialSpecificsData(
-      kTestKey, kTestDeviceAuthorizationKey,
+      kTestKeyAndVersion.key, kTestDeviceAuthorizationKey,
       CreatePasskeyWithSecurityDomainEncrypted(kTestSecurityDomainEncrypted),
       &out));
   EXPECT_THAT(out, EqualsProto(CreateTestSecrets()));
@@ -610,7 +623,7 @@ TEST_F(PasskeyModelUtilsDeviceAuthorizationTest,
        DecryptionFailsWithoutDeviceAuthorizationKey) {
   sync_pb::WebauthnCredentialSpecifics_Encrypted out;
   EXPECT_FALSE(DecryptWebauthnCredentialSpecificsData(
-      kTestKey, /*device_authorization_key=*/{},
+      kTestKeyAndVersion.key, /*device_authorization_key=*/{},
       CreatePasskeyWithSecurityDomainEncrypted(kTestSecurityDomainEncrypted),
       &out));
 }
@@ -632,7 +645,7 @@ TEST_F(PasskeyModelUtilsDeviceAuthorizationTest,
        DecryptionFailsWithWrongDeviceAuthorizationKey) {
   sync_pb::WebauthnCredentialSpecifics_Encrypted out;
   EXPECT_FALSE(DecryptWebauthnCredentialSpecificsData(
-      kTestKey, kWrongKey,
+      kTestKeyAndVersion.key, kWrongKey,
       CreatePasskeyWithSecurityDomainEncrypted(kTestSecurityDomainEncrypted),
       &out));
 }
@@ -641,13 +654,14 @@ TEST_F(PasskeyModelUtilsDeviceAuthorizationTest,
 // a valid `SecurityDomainEncrypted` message.
 TEST_F(PasskeyModelUtilsDeviceAuthorizationTest,
        DecryptionFailsWithInvalidOuterProto) {
-  // An invalid message (a single `0xff` byte) encrypted with `kTestKey`.
+  // An invalid message (a single `0xff` byte) encrypted with
+  // `kTestKeyAndVersion.key`.
   static constexpr auto kSecurityDomainEncrypted = base::span_from_cstring(
       "\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x68\xee\xbe\xca"
       "\x68\x6c\xff\x93\x2e\xaa\x46\x61\xa0\x71\x2f\x30\x3c");
   sync_pb::WebauthnCredentialSpecifics_Encrypted out;
   EXPECT_FALSE(DecryptWebauthnCredentialSpecificsData(
-      kTestKey, kTestDeviceAuthorizationKey,
+      kTestKeyAndVersion.key, kTestDeviceAuthorizationKey,
       CreatePasskeyWithSecurityDomainEncrypted(kSecurityDomainEncrypted),
       &out));
 }
@@ -656,13 +670,14 @@ TEST_F(PasskeyModelUtilsDeviceAuthorizationTest,
 // `SecurityDomainEncrypted` message without `device_authorization_encrypted`.
 TEST_F(PasskeyModelUtilsDeviceAuthorizationTest,
        DecryptionFailsWithEmptyOuterProto) {
-  // An empty `SecurityDomainEncrypted` message encrypted with `kTestKey`.
+  // An empty `SecurityDomainEncrypted` message encrypted with
+  // `kTestKeyAndVersion.key`.
   static constexpr auto kSecurityDomainEncrypted = base::span_from_cstring(
       "\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\xdd\x7c\xdf\xef"
       "\x9d\x6f\x60\x19\xe5\xaa\x0a\xa0\x69\x90\x07\x98");
   sync_pb::WebauthnCredentialSpecifics_Encrypted out;
   EXPECT_FALSE(DecryptWebauthnCredentialSpecificsData(
-      kTestKey, kTestDeviceAuthorizationKey,
+      kTestKeyAndVersion.key, kTestDeviceAuthorizationKey,
       CreatePasskeyWithSecurityDomainEncrypted(kSecurityDomainEncrypted),
       &out));
 }
@@ -680,7 +695,7 @@ TEST_F(PasskeyModelUtilsDeviceAuthorizationTest,
       "\x94\x2d\x2c\xe4\x95\xe5\xcc\x20\x64\x84\x53");
   sync_pb::WebauthnCredentialSpecifics_Encrypted out;
   EXPECT_FALSE(DecryptWebauthnCredentialSpecificsData(
-      kTestKey, kTestDeviceAuthorizationKey,
+      kTestKeyAndVersion.key, kTestDeviceAuthorizationKey,
       CreatePasskeyWithSecurityDomainEncrypted(kSecurityDomainEncrypted),
       &out));
 }

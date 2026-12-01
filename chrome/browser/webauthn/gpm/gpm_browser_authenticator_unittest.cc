@@ -17,6 +17,7 @@
 #include "base/test/test_future.h"
 #include "components/sync/protocol/webauthn_credential_specifics.pb.h"
 #include "components/trusted_vault/trusted_vault_connection.h"
+#include "components/trusted_vault/trusted_vault_key_and_version.h"
 #include "components/webauthn/core/browser/passkey_model.h"
 #include "components/webauthn/core/browser/passkey_model_utils.h"
 #include "crypto/hash.h"
@@ -54,11 +55,14 @@ using GetAssertionFuture = base::test::TestFuture<
 
 constexpr char kRpId[] = "example.com";
 constexpr char kClientDataJson[] = R"({"type": "webauthn.test"})";
-constexpr int32_t kKeyVersion = 7;
 
 const std::vector<uint8_t> kUserId = {1, 2, 3, 4};
-const std::vector<uint8_t> kTrustedVaultKey1(32, 0x11);
-const std::vector<uint8_t> kTrustedVaultKey2(32, 0x22);
+const trusted_vault::TrustedVaultKeyAndVersion kTrustedVaultKey1(
+    std::vector<uint8_t>(32, 0x11),
+    /*version=*/7);
+const trusted_vault::TrustedVaultKeyAndVersion kTrustedVaultKey2(
+    std::vector<uint8_t>(32, 0x22),
+    /*version=*/8);
 const std::vector<uint8_t> kPrfInput1 = {'s', 'a', 'l', 't'};
 
 device::CtapMakeCredentialRequest MakeCredentialRequest() {
@@ -91,13 +95,14 @@ device::PRFInput MakePrfInput(
 }
 
 std::pair<sync_pb::WebauthnCredentialSpecifics, std::vector<uint8_t>>
-CreatePasskey(base::span<const uint8_t> trusted_vault_key,
+CreatePasskey(const trusted_vault::TrustedVaultKeyAndVersion& trusted_vault_key,
               bool with_prf = false) {
   return passkey_model_utils::GeneratePasskeyAndEncryptSecrets(
       kRpId,
       webauthn::PasskeyModel::UserEntity(kUserId, "user@example.com",
                                          "Example User"),
-      trusted_vault_key, kKeyVersion, /*device_authorization_key=*/std::nullopt,
+      trusted_vault_key,
+      /*device_authorization_key=*/std::nullopt,
       passkey_model_utils::ExtensionInputData(with_prf, std::nullopt),
       /*extension_output_data=*/nullptr);
 }
@@ -107,9 +112,7 @@ class GpmBrowserAuthenticatorTest : public testing::Test {
   GpmBrowserAuthenticatorRequest MakeCredentialUiRequest(
       bool user_verified = true,
       std::vector<std::vector<uint8_t>> existing_cred_ids = {}) {
-    GpmBrowserAuthenticatorRequest::MakeCredential make_data(
-        trusted_vault::TrustedVaultKeyAndVersion(kTrustedVaultKey2,
-                                                 kKeyVersion));
+    GpmBrowserAuthenticatorRequest::MakeCredential make_data(kTrustedVaultKey2);
     make_data.existing_cred_ids = std::move(existing_cred_ids);
     GpmBrowserAuthenticatorRequest request(std::move(make_data));
     request.user_verified = user_verified;
@@ -125,7 +128,7 @@ class GpmBrowserAuthenticatorTest : public testing::Test {
   GpmBrowserAuthenticatorRequest GetAssertionUiRequest(
       sync_pb::WebauthnCredentialSpecifics passkey,
       std::vector<std::vector<uint8_t>> trusted_vault_keys =
-          {kTrustedVaultKey1, kTrustedVaultKey2},
+          {kTrustedVaultKey1.key, kTrustedVaultKey2.key},
       bool user_verified = true) {
     GpmBrowserAuthenticatorRequest request(
         GpmBrowserAuthenticatorRequest::GetAssertion(
@@ -159,10 +162,10 @@ TEST_F(GpmBrowserAuthenticatorTest, MakeCredential) {
               base::span(kUserId));
     EXPECT_EQ(saved_passkey_->user_name(), "user@example.com");
     EXPECT_EQ(saved_passkey_->user_display_name(), "Example User");
-    EXPECT_EQ(saved_passkey_->key_version(), kKeyVersion);
+    EXPECT_EQ(saved_passkey_->key_version(), kTrustedVaultKey2.version);
     sync_pb::WebauthnCredentialSpecifics_Encrypted decrypted;
     EXPECT_TRUE(passkey_model_utils::DecryptWebauthnCredentialSpecificsData(
-        kTrustedVaultKey2, /*device_authorization_key=*/{}, *saved_passkey_,
+        kTrustedVaultKey2.key, /*device_authorization_key=*/{}, *saved_passkey_,
         &decrypted));
 
     const device::AuthenticatorData& authenticator_data =
@@ -256,7 +259,7 @@ TEST_F(GpmBrowserAuthenticatorTest, MakeCredentialWithPrf) {
   ASSERT_TRUE(saved_passkey_);
   sync_pb::WebauthnCredentialSpecifics_Encrypted decrypted;
   ASSERT_TRUE(passkey_model_utils::DecryptWebauthnCredentialSpecificsData(
-      kTrustedVaultKey2, /*device_authorization_key=*/{}, *saved_passkey_,
+      kTrustedVaultKey2.key, /*device_authorization_key=*/{}, *saved_passkey_,
       &decrypted));
   EXPECT_EQ(decrypted.hmac_secret().size(),
             passkey_model_utils::kHmacSecretSize);
@@ -348,7 +351,8 @@ TEST_F(GpmBrowserAuthenticatorTest, GetAssertion) {
     SCOPED_TRACE(user_verified);
     auto [passkey, public_key_spki] = CreatePasskey(kTrustedVaultKey2);
     GpmBrowserAuthenticator authenticator(GetAssertionUiRequest(
-        passkey, {kTrustedVaultKey1, kTrustedVaultKey2}, user_verified));
+        passkey, {kTrustedVaultKey1.key, kTrustedVaultKey2.key},
+        user_verified));
     device::CtapGetAssertionRequest request = GetAssertionRequest(passkey);
     const auto client_data_hash = request.client_data_hash;
     GetAssertionFuture future;
@@ -405,7 +409,7 @@ TEST_F(GpmBrowserAuthenticatorTest, GetAssertionWithOlderTrustedVaultKey) {
 TEST_F(GpmBrowserAuthenticatorTest, GetAssertionWrongTrustedVaultKey) {
   auto [passkey, public_key_spki] = CreatePasskey(kTrustedVaultKey1);
   GpmBrowserAuthenticator authenticator(GetAssertionUiRequest(
-      passkey, /*trusted_vault_keys=*/{kTrustedVaultKey2}));
+      passkey, /*trusted_vault_keys=*/{kTrustedVaultKey2.key}));
   GetAssertionFuture future;
   authenticator.GetAssertion(GetAssertionRequest(passkey),
                              device::CtapGetAssertionOptions(),

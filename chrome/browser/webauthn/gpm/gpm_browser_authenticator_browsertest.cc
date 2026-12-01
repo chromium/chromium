@@ -34,6 +34,7 @@
 #include "components/sync/protocol/webauthn_credential_specifics.pb.h"
 #include "components/trusted_vault/features.h"
 #include "components/trusted_vault/trusted_vault_client.h"
+#include "components/trusted_vault/trusted_vault_key_and_version.h"
 #include "components/trusted_vault/trusted_vault_server_constants.h"
 #include "components/trusted_vault/trusted_vault_service.h"
 #include "components/webauthn/core/browser/passkey_model.h"
@@ -664,11 +665,13 @@ IN_PROC_BROWSER_TEST_F(GpmBrowserAuthenticatorBrowserTest,
 
   const std::vector<uint8_t> kUserId1 = {1};
   const std::vector<uint8_t> kUserId2 = {2};
+  const trusted_vault::TrustedVaultKeyAndVersion kTrustedVaultKey(
+      base::ToVector(kSecurityDomainSecret), kSecretVersion);
   auto [passkey1, public_key1] =
       webauthn::passkey_model_utils::GeneratePasskeyAndEncryptSecrets(
           "www.example.com",
           webauthn::PasskeyModel::UserEntity(kUserId1, "ruby", "Ruby"),
-          kSecurityDomainSecret, kSecretVersion,
+          kTrustedVaultKey,
           /*device_authorization_key=*/std::nullopt,
           webauthn::passkey_model_utils::ExtensionInputData(),
           /*extension_output_data=*/nullptr);
@@ -676,7 +679,7 @@ IN_PROC_BROWSER_TEST_F(GpmBrowserAuthenticatorBrowserTest,
       webauthn::passkey_model_utils::GeneratePasskeyAndEncryptSecrets(
           "www.example.com",
           webauthn::PasskeyModel::UserEntity(kUserId2, "yang", "Yang"),
-          kSecurityDomainSecret, kSecretVersion,
+          kTrustedVaultKey,
           /*device_authorization_key=*/std::nullopt,
           webauthn::passkey_model_utils::ExtensionInputData(),
           /*extension_output_data=*/nullptr);

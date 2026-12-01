@@ -82,8 +82,8 @@ ArchivableCredential* TestPasskeyCredential(
               rp_id_str,
               webauthn::PasskeyModel::UserEntity(user_id, user_name_str,
                                                  user_name_str),
-              TrustedVaultKeys()[0].key,
-              /*trusted_vault_key_version=*/key_version.value_or(0),
+              trusted_vault::TrustedVaultKeyAndVersion(
+                  TrustedVaultKeys()[0].key, key_version.value_or(0)),
               /*device_authorization_key=*/std::nullopt,
               /*extension_input_data=*/{},
               /*extension_output_data=*/nullptr);

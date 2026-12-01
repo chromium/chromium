@@ -65,8 +65,10 @@ source_set("passkey_model") {
     "passkey_model_utils.cc",
     "passkey_model_utils.h",
   ]
-  public_deps =
-      [ "//components/webauthn/core/browser/device_authorization:types" ]
+  public_deps = [
+    "//components/trusted_vault:trusted_vault_key_and_version",
+    "//components/webauthn/core/browser/device_authorization:types",
+  ]
   deps = [
     "//base",
     "//components/cbor",
@@ -168,6 +170,7 @@ source_set("unit_tests") {
       ":signal_api_utils",
       ":test_support",
       "//components/sync/protocol",
+      "//components/trusted_vault:trusted_vault_key_and_version",
       "//components/webauthn/core/browser/device_authorization:features",
       "//crypto",
       "//device/fido/public",

@@ -221,7 +221,7 @@ PasskeyCreationOutput PerformPasskeyCreation(
           rp_id_str,
           webauthn::PasskeyModel::UserEntity(user_id, user_name_str,
                                              user_name_str),
-          trusted_vault_keys.back().key, trusted_vault_keys.back().version,
+          trusted_vault_keys.back(),
           /*device_authorization_key=*/std::nullopt, extension_input_data,
           &extension_output_data);
 

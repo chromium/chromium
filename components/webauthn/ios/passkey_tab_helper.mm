@@ -102,9 +102,8 @@ CreatePasskeyAndAttestationObject(
   passkey_model_utils::ExtensionOutputData extension_output_data;
   auto [passkey, public_key_spki_der] =
       passkey_model_utils::GeneratePasskeyAndEncryptSecrets(
-          rp_id, user_entity, trusted_vault_key.key, trusted_vault_key.version,
-          device_authorization_key, extension_input_data,
-          &extension_output_data);
+          rp_id, user_entity, trusted_vault_key, device_authorization_key,
+          extension_input_data, &extension_output_data);
 
   device::AttestationObject attestation_object =
       passkey_model_utils::MakeAttestationObjectForCreation(

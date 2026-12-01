@@ -196,12 +196,10 @@ ArchivableCredential* TestEncryptedPasskeyCredential() {
   webauthn::PasskeyModel::UserEntity user_entity(
       user_id, SysNSStringToUTF8(kDefaultUsername),
       SysNSStringToUTF8(kDefaultUserDisplayName));
-  const trusted_vault::TrustedVaultKeyAndVersion trusted_vault_key =
-      GetTestTrustedVaultKey();
   auto generated_passkey =
       webauthn::passkey_model_utils::GeneratePasskeyAndEncryptSecrets(
-          SysNSStringToUTF8(kDefaultRpId), user_entity, trusted_vault_key.key,
-          trusted_vault_key.version,
+          SysNSStringToUTF8(kDefaultRpId), user_entity,
+          GetTestTrustedVaultKey(),
           /*device_authorization_key=*/std::nullopt,
           /*extension_input_data=*/{}, /*extension_output_data=*/nullptr);
   return [[ArchivableCredential alloc] initWithFavicon:kDefaultFavicon
