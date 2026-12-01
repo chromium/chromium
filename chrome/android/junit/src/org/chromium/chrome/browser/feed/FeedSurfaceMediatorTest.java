@@ -35,6 +35,7 @@ import androidx.annotation.Px;
 import androidx.recyclerview.widget.DefaultItemAnimator;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+import androidx.recyclerview.widget.StaggeredGridLayoutManager;
 
 import org.junit.After;
 import org.junit.Before;
@@ -593,19 +594,14 @@ public class FeedSurfaceMediatorTest {
     @EnableFeatures(ChromeFeatureList.FEED_NULL_ITEM_ANIMATOR_ON_SCROLL_RESTORE)
     public void testScrollRestore_listChangesDuringRestore_leaveNoStaleViews() {
         when(mAnimationManagerJniMock.shouldAnimateBackForwardTransitions()).thenReturn(true);
-        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
-        FrameLayout root = new FrameLayout(activity);
-        activity.setContentView(root);
-        RecyclerView recyclerView = new RecyclerView(activity);
-        recyclerView.setLayoutManager(new LinearLayoutManager(activity));
-        TestAdapter adapter = new TestAdapter();
-        recyclerView.setAdapter(adapter);
+        RecyclerView recyclerView =
+                createLaidOutRecyclerView(
+                        new LinearLayoutManager(mActivity),
+                        /* visibleItemCount= */ 5,
+                        /* itemCount= */ 10);
+        TestAdapter adapter = (TestAdapter) recyclerView.getAdapter();
         RecyclerView.ItemAnimator originalAnimator = new DefaultItemAnimator();
         recyclerView.setItemAnimator(originalAnimator);
-        root.addView(
-                recyclerView, new FrameLayout.LayoutParams(400, 5 * TestAdapter.ITEM_HEIGHT_PX));
-        for (int i = 0; i < 10; i++) adapter.add(adapter.getItemCount(), "card" + i);
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(3));
 
         when(mFeedSurfaceCoordinator.getRecyclerView()).thenReturn(recyclerView);
         when(mFeedSurfaceCoordinator.getView()).thenReturn(recyclerView);
@@ -636,6 +632,122 @@ public class FeedSurfaceMediatorTest {
         assertEquals(new ArrayList<String>(), getStaleChildTags(recyclerView));
     }
 
+    @Test
+    public void testIsChildVisibleAtPosition_layoutRequested_childVisible() {
+        testIsChildVisibleAtPositionImpl(
+                /* layoutRequested= */ true,
+                /* scrollY= */ 0,
+                /* expectedVisible= */ true,
+                /* expectedScrollOffset= */ 0);
+    }
+
+    @Test
+    public void testIsChildVisibleAtPosition_layoutRequested_childPartiallyVisible() {
+        int scrollY = TestAdapter.ITEM_HEIGHT_PX / 2;
+        testIsChildVisibleAtPositionImpl(
+                /* layoutRequested= */ true,
+                scrollY,
+                /* expectedVisible= */ true,
+                /* expectedScrollOffset= */ scrollY);
+    }
+
+    @Test
+    public void testIsChildVisibleAtPosition_layoutRequested_childAboveViewport() {
+        testIsChildVisibleAtPositionImpl(
+                /* layoutRequested= */ true,
+                /* scrollY= */ 2 * TestAdapter.ITEM_HEIGHT_PX,
+                /* expectedVisible= */ false,
+                /* expectedScrollOffset= */ Integer.MIN_VALUE);
+    }
+
+    @Test
+    public void testIsChildVisibleAtPosition_noLayoutRequested_trustsListLayoutHelper() {
+        testIsChildVisibleAtPositionImpl(
+                /* layoutRequested= */ false,
+                /* scrollY= */ 0,
+                /* expectedVisible= */ false,
+                /* expectedScrollOffset= */ Integer.MIN_VALUE);
+    }
+
+    @Test
+    public void testIsChildVisibleAtPosition_staggeredLayoutReattached() {
+        when(mPrefService.getBoolean(Pref.ARTICLES_LIST_VISIBLE)).thenReturn(false);
+        when(mPrefService.getBoolean(Pref.ENABLE_SNIPPETS)).thenReturn(true);
+        when(mPrefService.getBoolean(Pref.ENABLE_SNIPPETS_BY_DSE)).thenReturn(true);
+        StaggeredGridLayoutManager layoutManager =
+                new StaggeredGridLayoutManager(
+                        /* spanCount= */ 1, StaggeredGridLayoutManager.VERTICAL);
+        RecyclerView recyclerView =
+                createLaidOutRecyclerView(
+                        layoutManager, /* visibleItemCount= */ 3, /* itemCount= */ 6);
+        when(mFeedSurfaceCoordinator.getRecyclerView()).thenReturn(recyclerView);
+        when(mListLayoutHelper.findFirstVisibleItemPosition())
+                .thenAnswer(
+                        invocation ->
+                                layoutManager.findFirstVisibleItemPositions(/* into= */ null)[0]);
+        when(mListLayoutHelper.findLastVisibleItemPosition())
+                .thenAnswer(
+                        invocation ->
+                                layoutManager.findLastVisibleItemPositions(/* into= */ null)[0]);
+        mFeedSurfaceMediator = createMediator();
+        mFeedSurfaceMediator.updateContent();
+        assertTrue(mFeedSurfaceMediator.isChildVisibleAtPosition(0));
+
+        // Switching tabs detaches the RecyclerView: the layout manager clears its spans and
+        // requests a layout, but the children stay attached.
+        ViewGroup root = (ViewGroup) recyclerView.getParent();
+        root.removeView(recyclerView);
+        root.addView(recyclerView);
+        assertEquals(
+                RecyclerView.NO_POSITION,
+                layoutManager.findFirstVisibleItemPositions(/* into= */ null)[0]);
+        assertTrue(mFeedSurfaceMediator.isChildVisibleAtPosition(0));
+
+        shadowOf(Looper.getMainLooper()).idle();
+        assertEquals(0, layoutManager.findFirstVisibleItemPositions(/* into= */ null)[0]);
+        assertTrue(mFeedSurfaceMediator.isChildVisibleAtPosition(0));
+    }
+
+    private void testIsChildVisibleAtPositionImpl(
+            boolean layoutRequested,
+            int scrollY,
+            boolean expectedVisible,
+            int expectedScrollOffset) {
+        when(mPrefService.getBoolean(Pref.ARTICLES_LIST_VISIBLE)).thenReturn(false);
+        when(mPrefService.getBoolean(Pref.ENABLE_SNIPPETS)).thenReturn(true);
+        when(mPrefService.getBoolean(Pref.ENABLE_SNIPPETS_BY_DSE)).thenReturn(true);
+        LinearLayoutManager layoutManager =
+                new LinearLayoutManager(mActivity) {
+                    @Override
+                    protected void calculateExtraLayoutSpace(
+                            RecyclerView.State state, int[] extraLayoutSpace) {
+                        // Keeps cards scrolled above the viewport attached, so that the viewport
+                        // check is reached for them.
+                        extraLayoutSpace[0] = 10 * TestAdapter.ITEM_HEIGHT_PX;
+                        extraLayoutSpace[1] = 0;
+                    }
+                };
+        RecyclerView recyclerView =
+                createLaidOutRecyclerView(
+                        layoutManager, /* visibleItemCount= */ 3, /* itemCount= */ 6);
+        when(mFeedSurfaceCoordinator.getRecyclerView()).thenReturn(recyclerView);
+        // The staggered ListLayoutHelper reports no visible items while its spans are cleared.
+        when(mListLayoutHelper.findFirstVisibleItemPosition()).thenReturn(RecyclerView.NO_POSITION);
+        when(mListLayoutHelper.findLastVisibleItemPosition()).thenReturn(RecyclerView.NO_POSITION);
+
+        mFeedSurfaceMediator = createMediator();
+        mFeedSurfaceMediator.updateContent();
+        recyclerView.scrollBy(0, scrollY);
+        assertNotNull(layoutManager.findViewByPosition(0));
+        if (layoutRequested) {
+            // Mirrors the layout requested by the staggered layout manager on detach.
+            recyclerView.requestLayout();
+        }
+
+        assertEquals(expectedVisible, mFeedSurfaceMediator.isChildVisibleAtPosition(0));
+        assertEquals(expectedScrollOffset, mFeedSurfaceMediator.getVerticalScrollOffset());
+    }
+
     /** Creates a mediator with a bound feed and a saved scroll position to restore. */
     private void createMediatorWithScrollStateToRestore(int position) {
         when(mPrefService.getBoolean(Pref.ARTICLES_LIST_VISIBLE)).thenReturn(true);
@@ -655,6 +767,24 @@ public class FeedSurfaceMediatorTest {
         recyclerView.setItemAnimator(itemAnimator);
         when(mFeedSurfaceCoordinator.getRecyclerView()).thenReturn(recyclerView);
         when(mFeedSurfaceCoordinator.getView()).thenReturn(recyclerView);
+        return recyclerView;
+    }
+
+    /** Returns a RecyclerView attached to a window and laid out with {@code itemCount} cards. */
+    private static RecyclerView createLaidOutRecyclerView(
+            RecyclerView.LayoutManager layoutManager, int visibleItemCount, int itemCount) {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        FrameLayout root = new FrameLayout(activity);
+        activity.setContentView(root);
+        RecyclerView recyclerView = new RecyclerView(activity);
+        recyclerView.setLayoutManager(layoutManager);
+        TestAdapter adapter = new TestAdapter();
+        recyclerView.setAdapter(adapter);
+        root.addView(
+                recyclerView,
+                new FrameLayout.LayoutParams(400, visibleItemCount * TestAdapter.ITEM_HEIGHT_PX));
+        for (int i = 0; i < itemCount; i++) adapter.add(adapter.getItemCount(), "card" + i);
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(3));
         return recyclerView;
     }
 

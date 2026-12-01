@@ -14,6 +14,7 @@ import android.view.View;
 import android.view.View.OnLayoutChangeListener;
 
 import androidx.annotation.VisibleForTesting;
+import androidx.recyclerview.widget.OrientationHelper;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.recyclerview.widget.RecyclerView.LayoutManager;
 import androidx.recyclerview.widget.RecyclerView.OnScrollListener;
@@ -725,10 +726,28 @@ public class FeedSurfaceMediator
         int lastItemPosition = layoutHelper.findLastVisibleItemPosition();
         if (firstItemPosition == RecyclerView.NO_POSITION
                 || lastItemPosition == RecyclerView.NO_POSITION) {
-            return false;
+            // The staggered layout manager behind ListLayoutHelper clears its spans on detach and
+            // requests a layout, while the children stay attached. Until that layout runs, check
+            // the attached child view instead.
+            return mCoordinator.getRecyclerView().isLayoutRequested()
+                    && isChildViewPartiallyVisible(position);
         }
 
         return firstItemPosition <= position && position <= lastItemPosition;
+    }
+
+    /** Returns whether the attached child view at {@code position} overlaps the viewport. */
+    private boolean isChildViewPartiallyVisible(int position) {
+        LayoutManager layoutManager = mCoordinator.getRecyclerView().getLayoutManager();
+        if (layoutManager == null) return false;
+
+        View child = layoutManager.findViewByPosition(position);
+        if (child == null) return false;
+
+        // Uses the same bounds as the staggered layout manager's own visibility checks.
+        OrientationHelper helper = OrientationHelper.createVerticalHelper(layoutManager);
+        return helper.getDecoratedEnd(child) > helper.getStartAfterPadding()
+                && helper.getDecoratedStart(child) < helper.getEndAfterPadding();
     }
 
     @Override
