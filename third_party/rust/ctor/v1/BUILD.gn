@@ -37,7 +37,7 @@ cargo_crate("lib") {
   cargo_pkg_name = "ctor"
   cargo_pkg_description = "Global, no_std-compatible constructors for all platforms that run before main (like C/C++ __attribute__((constructor)))"
   cargo_pkg_repository = "https://github.com/mmastrac/linktime"
-  cargo_pkg_version = "1.0.13"
+  cargo_pkg_version = "1.0.14"
 
   allow_unsafe = false
 
