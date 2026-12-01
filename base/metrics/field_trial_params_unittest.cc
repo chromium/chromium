@@ -4,6 +4,9 @@
 
 #include "base/metrics/field_trial_params.h"
 
+#include <stdint.h>
+
+#include <limits>
 #include <memory>
 
 #include "base/feature_list.h"
@@ -11,6 +14,7 @@
 #include "base/metrics/field_trial.h"
 #include "base/metrics/field_trial_param_associator.h"
 #include "base/metrics/metrics_hashes.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/test/gtest_util.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_entropy_provider.h"
@@ -314,6 +318,61 @@ TEST_F(FieldTrialParamsTest, FeatureParamInt_Disable) {
   static BASE_FEATURE(kFeature, "TestFeature", FEATURE_DISABLED_BY_DEFAULT);
   static const FeatureParam<int> a{&kFeature, "a", 123};
   EXPECT_EQ(123, a.Get());
+}
+
+TEST_F(FieldTrialParamsTest, FeatureParamSizeT) {
+  const std::string kTrialName = "GetFieldTrialParamsByFeature";
+  constexpr int kMaxInt = std::numeric_limits<int>::max();
+
+  static BASE_FEATURE(kFeature, "TestFeature", FEATURE_DISABLED_BY_DEFAULT);
+  static const FeatureParam<size_t> a{&kFeature, "a", 0};
+  static const FeatureParam<size_t> b{&kFeature, "b", 42};
+  static const FeatureParam<size_t> c{&kFeature, "c", 0};
+  static const FeatureParam<size_t> d{&kFeature, "d", 42};
+  static const FeatureParam<size_t> e{&kFeature, "e", 42};
+  static const FeatureParam<size_t> f{&kFeature, "f", 42};
+  static const FeatureParam<size_t> g{&kFeature, "g", 42};
+  static const FeatureParam<size_t> h{&kFeature, "h", 42};
+  static const FeatureParam<size_t> i{&kFeature, "i", 42};
+  static const FeatureParam<size_t> j{&kFeature, "j", 42};
+
+  FieldTrialParams params;
+  params["a"] = "1";
+  params["b"] = "0";
+  params["c"] = NumberToString(kMaxInt);
+  params["d"] = "-1";
+  params["e"] = NumberToString(std::numeric_limits<int>::min());
+  params["f"] = NumberToString(static_cast<int64_t>(kMaxInt) + 1);
+  params["g"] = "1.5";
+  params["h"] = "foo";
+  params["i"] = "";
+  // "j" is not registered.
+  AssociateFieldTrialParams(kTrialName, "A", params);
+  scoped_refptr<FieldTrial> trial(CreateFieldTrial(kTrialName, 100, "A"));
+
+  CreateFeatureWithTrial(kFeature, FeatureList::OVERRIDE_ENABLE_FEATURE,
+                         trial.get());
+
+  HistogramTester histogram_tester;
+  EXPECT_EQ(size_t{1}, a.Get());
+  EXPECT_EQ(size_t{0}, b.Get());
+  EXPECT_EQ(static_cast<size_t>(kMaxInt), c.Get());
+  EXPECT_EQ(size_t{42}, d.Get());  // negative
+  EXPECT_EQ(size_t{42}, e.Get());  // negative (INT_MIN)
+  EXPECT_EQ(size_t{42}, f.Get());  // overflow (> INT_MAX)
+  EXPECT_EQ(size_t{42}, g.Get());  // invalid
+  EXPECT_EQ(size_t{42}, h.Get());  // invalid
+  EXPECT_EQ(size_t{42}, i.Get());  // empty
+  EXPECT_EQ(size_t{42}, j.Get());  // empty
+  histogram_tester.ExpectUniqueSample(
+      "Variations.FieldTriamParamsLogInvalidValue",
+      static_cast<int>(HashFieldTrialName(kTrialName)), 5);
+}
+
+TEST_F(FieldTrialParamsTest, FeatureParamSizeT_Disable) {
+  static BASE_FEATURE(kFeature, "TestFeature", FEATURE_DISABLED_BY_DEFAULT);
+  static const FeatureParam<size_t> a{&kFeature, "a", 123};
+  EXPECT_EQ(size_t{123}, a.Get());
 }
 
 TEST_F(FieldTrialParamsTest, FeatureParamDouble) {

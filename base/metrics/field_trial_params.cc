@@ -29,44 +29,7 @@
 
 namespace base {
 
-namespace internal {
-
-bool IsFeatureParamWithCacheEnabled() {
-  return FeatureList::IsEnabled(features::kFeatureParamWithCache);
-}
-
-}  // namespace internal
-
-template <>
-bool FeatureParam<bool>::GetWithoutCache() const {
-  return GetFieldTrialParamByFeatureAsBool(*feature, name, default_value);
-}
-
-template <>
-int FeatureParam<int>::GetWithoutCache() const {
-  return GetFieldTrialParamByFeatureAsInt(*feature, name, default_value);
-}
-
-template <>
-size_t FeatureParam<size_t>::GetWithoutCache() const {
-  return checked_cast<size_t>(GetFieldTrialParamByFeatureAsInt(
-      *feature, name, checked_cast<int>(default_value)));
-}
-
-template <>
-double FeatureParam<double>::GetWithoutCache() const {
-  return GetFieldTrialParamByFeatureAsDouble(*feature, name, default_value);
-}
-
-template <>
-std::string FeatureParam<std::string>::GetWithoutCache() const {
-  return GetFieldTrialParamByFeatureAsString(*feature, name, default_value);
-}
-
-template <>
-base::TimeDelta FeatureParam<base::TimeDelta>::GetWithoutCache() const {
-  return GetFieldTrialParamByFeatureAsTimeDelta(*feature, name, default_value);
-}
+namespace {
 
 void LogInvalidValue(const Feature& feature,
                      const char* type,
@@ -100,6 +63,53 @@ void LogInvalidValue(const Feature& feature,
              << ". Falling back to default value of "
              << default_value_as_string;
   base::debug::DumpWithoutCrashing();
+}
+
+}  // namespace
+
+namespace internal {
+
+bool IsFeatureParamWithCacheEnabled() {
+  return FeatureList::IsEnabled(features::kFeatureParamWithCache);
+}
+
+}  // namespace internal
+
+template <>
+bool FeatureParam<bool>::GetWithoutCache() const {
+  return GetFieldTrialParamByFeatureAsBool(*feature, name, default_value);
+}
+
+template <>
+int FeatureParam<int>::GetWithoutCache() const {
+  return GetFieldTrialParamByFeatureAsInt(*feature, name, default_value);
+}
+
+template <>
+size_t FeatureParam<size_t>::GetWithoutCache() const {
+  int value = GetFieldTrialParamByFeatureAsInt(
+      *feature, name, checked_cast<int>(default_value));
+  if (value < 0) {
+    LogInvalidValue(*feature, "a size_t", name, base::NumberToString(value),
+                    base::NumberToString(default_value));
+    return default_value;
+  }
+  return checked_cast<size_t>(value);
+}
+
+template <>
+double FeatureParam<double>::GetWithoutCache() const {
+  return GetFieldTrialParamByFeatureAsDouble(*feature, name, default_value);
+}
+
+template <>
+std::string FeatureParam<std::string>::GetWithoutCache() const {
+  return GetFieldTrialParamByFeatureAsString(*feature, name, default_value);
+}
+
+template <>
+base::TimeDelta FeatureParam<base::TimeDelta>::GetWithoutCache() const {
+  return GetFieldTrialParamByFeatureAsTimeDelta(*feature, name, default_value);
 }
 
 std::string UnescapeValue(const std::string& value) {
