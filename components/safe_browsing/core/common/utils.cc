@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <string_view>
 
+#include "base/check_op.h"
 #include "base/feature_list.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/strcat.h"
@@ -179,26 +180,49 @@ std::string_view GetExtraMetricsSuffix(
 }
 // LINT.ThenChange(//tools/metrics/histograms/metadata/interstitial/histograms.xml:SecurityInterstitialSBWithSourceType)
 
-std::string_view GetExtraExtraMetricsSuffix(
-    security_interstitials::UnsafeResource unsafe_resource) {
+std::vector<std::string> GetExtraExtraMetricsSuffixes(
+    const security_interstitials::UnsafeResource& unsafe_resource) {
+  CHECK_EQ(unsafe_resource.threat_source,
+           safe_browsing::ThreatSource::CLIENT_SIDE_DETECTION);
+  std::vector<std::string> suffixes;
+  // LINT.IfChange(SecurityInterstitialSBWithSourceSubtype)
   switch (unsafe_resource.threat_subtype) {
     case safe_browsing::ThreatSubtype::SCAM_EXPERIMENT_VERDICT_1:
-      return "scam_experiment_verdict_1";
+      suffixes.push_back("scam_experiment_verdict_1");
+      break;
     case safe_browsing::ThreatSubtype::SCAM_EXPERIMENT_VERDICT_2:
-      return "scam_experiment_verdict_2";
+      suffixes.push_back("scam_experiment_verdict_2");
+      break;
     case safe_browsing::ThreatSubtype::SCAM_EXPERIMENT_VERDICT_3:
-      return "scam_experiment_verdict_3";
+      suffixes.push_back("scam_experiment_verdict_3");
+      break;
     case safe_browsing::ThreatSubtype::SCAM_EXPERIMENT_VERDICT_4:
-      return "scam_experiment_verdict_4";
+      suffixes.push_back("scam_experiment_verdict_4");
+      break;
     case safe_browsing::ThreatSubtype::SCAM_EXPERIMENT_CATCH_ALL_ENFORCEMENT:
-      return "scam_experiment_catch_all";
+      suffixes.push_back("scam_experiment_catch_all");
+      break;
     case safe_browsing::ThreatSubtype::SCAM_EXPERIMENT_VERDICT_BILLING:
-      return "scam_experiment_verdict_billing";
+      suffixes.push_back("scam_experiment_verdict_billing");
+      break;
     case safe_browsing::ThreatSubtype::UNKNOWN:
-      return "";
+      break;
   }
-  // Subtype is not always set.
-  return "";
+  // LINT.ThenChange(//tools/metrics/histograms/metadata/interstitial/histograms.xml:SecurityInterstitialSBWithSourceSubtype)
+
+  // LINT.IfChange(CsdNotificationWarningType)
+  // `CLIENT_SIDE_DETECTION` can also produce `SB_THREAT_TYPE_BILLING`
+  // (`interstitial.billing.*`), which does not split by notification prompt.
+  if (unsafe_resource.threat_type ==
+          safe_browsing::SBThreatType::
+              SB_THREAT_TYPE_URL_CLIENT_SIDE_PHISHING &&
+      unsafe_resource.is_from_notification_permission_prompt.has_value()) {
+    suffixes.push_back(*unsafe_resource.is_from_notification_permission_prompt
+                           ? "notification_permission_prompt"
+                           : "non_notification_permission_prompt");
+  }
+  // LINT.ThenChange(//tools/metrics/histograms/metadata/interstitial/histograms.xml:CsdNotificationWarningType)
+  return suffixes;
 }
 
 std::string GetThreatTypeStringForInterstitial(

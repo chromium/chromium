@@ -206,8 +206,11 @@ class ClientSideDetectionServiceBaseTest : public testing::Test {
 
   bool AtPhishingReportLimit() { return service_->AtPhishingReportLimit(); }
 
-  void AddCacheEntry(const GURL& url, bool is_phishing, base::Time timestamp) {
-    service_->AddCacheEntry(url, is_phishing, timestamp);
+  void AddCacheEntry(const GURL& url,
+                     bool is_phishing,
+                     base::Time timestamp,
+                     ClientSideDetectionType request_type) {
+    service_->AddCacheEntry(url, is_phishing, timestamp, request_type);
   }
 
   void SetURLLoaderFactoryForTesting(
@@ -341,12 +344,14 @@ TEST_F(ClientSideDetectionServiceBaseTest, CacheTest) {
   GURL url("http://first.url.com/");
   bool is_phishing = false;
 
-  EXPECT_FALSE(service_->GetValidCachedResult(url, &is_phishing));
+  EXPECT_FALSE(service_->GetValidCachedResult(url, &is_phishing,
+                                              /*request_type=*/nullptr));
 
   base::Time now = base::Time::Now();
 
   // 1. Positive cache entry (valid: created now)
-  AddCacheEntry(GURL("http://first.url.com/"), true, now);
+  AddCacheEntry(GURL("http://first.url.com/"), true, now,
+                ClientSideDetectionType::TRIGGER_MODELS);
 
   // 2. Expired negative cache entry (created 1 day + 1 hour ago)
   AddCacheEntry(
@@ -354,7 +359,8 @@ TEST_F(ClientSideDetectionServiceBaseTest, CacheTest) {
       now -
           base::Days(
               ClientSideDetectionServiceBase::kNegativeCacheIntervalDays) -
-          base::Hours(1));
+          base::Hours(1),
+      ClientSideDetectionType::TRIGGER_MODELS);
 
   // 3. Expired positive cache entry (created 35 minutes ago)
   AddCacheEntry(
@@ -362,7 +368,8 @@ TEST_F(ClientSideDetectionServiceBaseTest, CacheTest) {
       now -
           base::Minutes(
               ClientSideDetectionServiceBase::kPositiveCacheIntervalMinutes) -
-          base::Minutes(5));
+          base::Minutes(5),
+      ClientSideDetectionType::TRIGGER_MODELS);
 
   // 4. Valid positive cache entry (created 25 minutes ago)
   AddCacheEntry(
@@ -370,7 +377,8 @@ TEST_F(ClientSideDetectionServiceBaseTest, CacheTest) {
       now -
           base::Minutes(
               ClientSideDetectionServiceBase::kPositiveCacheIntervalMinutes) +
-          base::Minutes(5));
+          base::Minutes(5),
+      ClientSideDetectionType::TRIGGER_MODELS);
 
   // 5. Valid negative cache entry (created 23 hours 55 minutes ago)
   AddCacheEntry(
@@ -378,7 +386,8 @@ TEST_F(ClientSideDetectionServiceBaseTest, CacheTest) {
       now -
           base::Days(
               ClientSideDetectionServiceBase::kNegativeCacheIntervalDays) +
-          base::Minutes(5));
+          base::Minutes(5),
+      ClientSideDetectionType::TRIGGER_MODELS);
 
   // Call UpdateCache
   UpdateCache();
@@ -393,20 +402,81 @@ TEST_F(ClientSideDetectionServiceBaseTest, CacheTest) {
 
   // Retrieve results
   EXPECT_TRUE(service_->GetValidCachedResult(GURL("http://first.url.com/"),
-                                             &is_phishing));
+                                             &is_phishing,
+                                             /*request_type=*/nullptr));
   EXPECT_TRUE(is_phishing);
 
   // Third URL is in cache but is expired (> 30 minutes)
   EXPECT_FALSE(service_->GetValidCachedResult(GURL("http://third.url.com/"),
-                                              &is_phishing));
+                                              &is_phishing,
+                                              /*request_type=*/nullptr));
 
   EXPECT_TRUE(service_->GetValidCachedResult(GURL("http://fourth.url.com/"),
-                                             &is_phishing));
+                                             &is_phishing,
+                                             /*request_type=*/nullptr));
   EXPECT_TRUE(is_phishing);
 
   EXPECT_TRUE(service_->GetValidCachedResult(GURL("http://fifth.url.com/"),
-                                             &is_phishing));
+                                             &is_phishing,
+                                             /*request_type=*/nullptr));
   EXPECT_FALSE(is_phishing);
+}
+
+TEST_F(ClientSideDetectionServiceBaseTest,
+       GetValidCachedResultWithRequestType) {
+  service_ = ClientSideDetectionServiceBase::CreateForTesting(&prefs_, nullptr);
+  SetURLLoaderFactoryForTesting(test_shared_loader_factory_);
+  prefs_.SetBoolean(prefs::kSafeBrowsingEnabled, true);
+
+  GURL notification_url("http://notification.url.com/");
+  GURL trigger_model_url("http://triggermodel.url.com/");
+  GURL unspecified_url("http://unspecified.url.com/");
+  bool is_phishing = false;
+  std::optional<ClientSideDetectionType> cached_request_type;
+  EXPECT_FALSE(service_->GetValidCachedResult(notification_url, &is_phishing,
+                                              &cached_request_type));
+
+  ClientPhishingResponse response;
+  response.set_phishy(true);
+  SetClientReportPhishingResponse(response.SerializeAsString(), net::OK);
+  EXPECT_TRUE(SendClientReportPhishingRequest(
+      notification_url, 0.8f, /*access_token=*/"",
+      ClientSideDetectionType::NOTIFICATION_PERMISSION_PROMPT));
+  EXPECT_TRUE(service_->GetValidCachedResult(notification_url, &is_phishing,
+                                             &cached_request_type));
+  EXPECT_TRUE(is_phishing);
+  EXPECT_EQ(ClientSideDetectionType::NOTIFICATION_PERMISSION_PROMPT,
+            cached_request_type);
+
+  SetClientReportPhishingResponse(response.SerializeAsString(), net::OK);
+  EXPECT_TRUE(SendClientReportPhishingRequest(
+      trigger_model_url, 0.8f, /*access_token=*/"",
+      ClientSideDetectionType::TRIGGER_MODELS));
+  EXPECT_TRUE(service_->GetValidCachedResult(trigger_model_url, &is_phishing,
+                                             &cached_request_type));
+  EXPECT_TRUE(is_phishing);
+  EXPECT_EQ(ClientSideDetectionType::TRIGGER_MODELS, cached_request_type);
+
+  // Unspecified request type populates std::nullopt.
+  AddCacheEntry(
+      unspecified_url, /*is_phishing=*/true, base::Time::Now(),
+      ClientSideDetectionType::CLIENT_SIDE_DETECTION_TYPE_UNSPECIFIED);
+  EXPECT_TRUE(service_->GetValidCachedResult(unspecified_url, &is_phishing,
+                                             &cached_request_type));
+  EXPECT_TRUE(is_phishing);
+  EXPECT_EQ(std::nullopt, cached_request_type);
+
+  // Expired positive cache entry returns false.
+  GURL expired_url("http://expired.url.com/");
+  AddCacheEntry(
+      expired_url, /*is_phishing=*/true,
+      base::Time::Now() -
+          base::Minutes(
+              ClientSideDetectionServiceBase::kPositiveCacheIntervalMinutes) -
+          base::Minutes(1),
+      ClientSideDetectionType::NOTIFICATION_PERMISSION_PROMPT);
+  EXPECT_FALSE(service_->GetValidCachedResult(expired_url, &is_phishing,
+                                              &cached_request_type));
 }
 
 TEST_F(ClientSideDetectionServiceBaseTest, IsPrivateIPAddress) {
@@ -821,15 +891,16 @@ TEST_P(ClientSideDetectionServiceBaseLimitTest,
 
   // Only the first url should be in the cache.
   bool is_phishing;
-  EXPECT_TRUE(service_->GetValidCachedResult(url, &is_phishing));
+  EXPECT_TRUE(service_->GetValidCachedResult(url, &is_phishing,
+                                             /*request_type=*/nullptr));
   EXPECT_TRUE(is_phishing);
   bool is_second_url_phishing = false;
-  EXPECT_FALSE(
-      service_->GetValidCachedResult(second_url, &is_second_url_phishing));
+  EXPECT_FALSE(service_->GetValidCachedResult(
+      second_url, &is_second_url_phishing, /*request_type=*/nullptr));
   EXPECT_FALSE(is_second_url_phishing);
   bool is_third_url_phishing = false;
-  EXPECT_FALSE(
-      service_->GetValidCachedResult(third_url, &is_third_url_phishing));
+  EXPECT_FALSE(service_->GetValidCachedResult(third_url, &is_third_url_phishing,
+                                              /*request_type=*/nullptr));
   EXPECT_FALSE(is_third_url_phishing);
 }
 

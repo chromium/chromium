@@ -7,11 +7,13 @@
 #include <memory>
 #include <utility>
 
+#include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/metrics/histogram.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/user_metrics.h"
 #include "base/metrics/user_metrics_action.h"
+#include "base/strings/strcat.h"
 #include "base/time/time.h"
 #include "components/history/core/browser/history_service.h"
 #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
@@ -201,24 +203,27 @@ void MetricsHelper::RecordUserDecision(Decision decision) {
 void MetricsHelper::RecordUserDecisionToMetrics(
     Decision decision,
     const std::string& histogram_name) {
-  // Record the decision, and additionally |with extra_suffix|. If the
-  // |extra_suffix| is "from_client_side_detection", add an additional
-  // |subtype_suffix| if not empty.
+  // Record the decision, and additionally with `extra_suffix` and any
+  // `extra_extra_suffixes`.
   RecordSingleDecisionToMetrics(decision, histogram_name);
   if (!settings_.extra_suffix.empty()) {
     RecordSingleDecisionToMetrics(
-        decision, histogram_name + "." + settings_.extra_suffix);
-    if (!settings_.extra_extra_suffix.empty()) {
-      RecordSingleDecisionToMetrics(decision, histogram_name + "." +
-                                                  settings_.extra_suffix + "." +
-                                                  settings_.extra_extra_suffix);
+        decision, base::StrCat({histogram_name, ".", settings_.extra_suffix}));
+    for (const std::string& extra_extra_suffix :
+         settings_.extra_extra_suffixes) {
+      if (extra_extra_suffix.empty()) {
+        continue;
+      }
+      RecordSingleDecisionToMetrics(
+          decision, base::StrCat({histogram_name, ".", settings_.extra_suffix,
+                                  ".", extra_extra_suffix}));
     }
   }
   std::string has_page_shown_suffix =
       settings_.blocked_page_shown_timestamp.has_value() ? "after_page_shown"
                                                          : "before_page_shown";
-  RecordSingleDecisionToMetrics(decision,
-                                histogram_name + "." + has_page_shown_suffix);
+  RecordSingleDecisionToMetrics(
+      decision, base::StrCat({histogram_name, ".", has_page_shown_suffix}));
 }
 
 void MetricsHelper::RecordUserInteraction(Interaction interaction) {
@@ -227,18 +232,24 @@ void MetricsHelper::RecordUserInteraction(Interaction interaction) {
   RecordSingleInteractionToMetrics(interaction, histogram_name);
   if (!settings_.extra_suffix.empty()) {
     RecordSingleInteractionToMetrics(
-        interaction, histogram_name + "." + settings_.extra_suffix);
-    if (!settings_.extra_extra_suffix.empty()) {
+        interaction,
+        base::StrCat({histogram_name, ".", settings_.extra_suffix}));
+    for (const std::string& extra_extra_suffix :
+         settings_.extra_extra_suffixes) {
+      if (extra_extra_suffix.empty()) {
+        continue;
+      }
       RecordSingleInteractionToMetrics(
-          interaction, histogram_name + "." + settings_.extra_suffix + "." +
-                           settings_.extra_extra_suffix);
+          interaction,
+          base::StrCat({histogram_name, ".", settings_.extra_suffix, ".",
+                        extra_extra_suffix}));
     }
   }
   std::string has_page_shown_suffix =
       settings_.blocked_page_shown_timestamp.has_value() ? "after_page_shown"
                                                          : "before_page_shown";
   RecordSingleInteractionToMetrics(
-      interaction, histogram_name + "." + has_page_shown_suffix);
+      interaction, base::StrCat({histogram_name, ".", has_page_shown_suffix}));
 
   MaybeRecordInteractionAsAction(interaction, settings_.metric_prefix);
 }
@@ -260,18 +271,24 @@ void MetricsHelper::RecordInterstitialShowDelay() {
   base::UmaHistogramTimes(histogram_name, delay);
   base::UmaHistogramMediumTimes(histogram_name_long_range, delay);
   if (!settings_.extra_suffix.empty()) {
-    base::UmaHistogramTimes(histogram_name + "." + settings_.extra_suffix,
-                            delay);
+    base::UmaHistogramTimes(
+        base::StrCat({histogram_name, ".", settings_.extra_suffix}), delay);
     base::UmaHistogramMediumTimes(
-        histogram_name_long_range + "." + settings_.extra_suffix, delay);
-    if (!settings_.extra_extra_suffix.empty()) {
-      base::UmaHistogramTimes(histogram_name + "." + settings_.extra_suffix +
-                                  "." + settings_.extra_extra_suffix,
-                              delay);
-      base::UmaHistogramMediumTimes(histogram_name_long_range + "." +
-                                        settings_.extra_suffix + "." +
-                                        settings_.extra_extra_suffix,
-                                    delay);
+        base::StrCat({histogram_name_long_range, ".", settings_.extra_suffix}),
+        delay);
+    for (const std::string& extra_extra_suffix :
+         settings_.extra_extra_suffixes) {
+      if (extra_extra_suffix.empty()) {
+        continue;
+      }
+      base::UmaHistogramTimes(
+          base::StrCat({histogram_name, ".", settings_.extra_suffix, ".",
+                        extra_extra_suffix}),
+          delay);
+      base::UmaHistogramMediumTimes(
+          base::StrCat({histogram_name_long_range, ".", settings_.extra_suffix,
+                        ".", extra_extra_suffix}),
+          delay);
     }
   }
 }

@@ -228,6 +228,7 @@ class TestClientSideDetectionHostBase : public ClientSideDetectionHostBase {
               MaybeShowPhishingWarning,
               (bool is_from_cache,
                ClientSideDetectionType request_type,
+               std::optional<ClientSideDetectionType> cached_request_type,
                std::optional<bool> did_match_high_confidence_allowlist,
                GURL phishing_url,
                bool is_phishing,
@@ -242,10 +243,13 @@ class TestClientSideDetectionHostBase : public ClientSideDetectionHostBase {
       GURL phishing_url,
       bool is_phishing,
       std::optional<net::HttpStatusCode> response_code,
-      std::optional<IntelligentScanVerdict> intelligent_scan_verdict) {
+      std::optional<IntelligentScanVerdict> intelligent_scan_verdict,
+      std::optional<ClientSideDetectionType> cached_request_type =
+          std::nullopt) {
     ClientSideDetectionHostBase::MaybeShowPhishingWarning(
-        is_from_cache, request_type, did_match_high_confidence_allowlist,
-        phishing_url, is_phishing, response_code, intelligent_scan_verdict);
+        is_from_cache, request_type, cached_request_type,
+        did_match_high_confidence_allowlist, phishing_url, is_phishing,
+        response_code, intelligent_scan_verdict);
   }
 
   std::optional<double> GetSiteEngagementScore(const GURL& url) const override {
@@ -261,10 +265,12 @@ class TestClientSideDetectionHostBase : public ClientSideDetectionHostBase {
   void set_page_title(std::string page_title) {
     page_title_ = std::move(page_title);
   }
+
   MOCK_METHOD(void,
               ShowBlockingPage,
               (GURL phishing_url,
                ClientSideDetectionType request_type,
+               std::optional<ClientSideDetectionType> cached_request_type,
                std::optional<IntelligentScanVerdict> intelligent_scan_verdict,
                bool is_phishing,
                bool should_show_scam_warning),
@@ -727,6 +733,7 @@ TEST_F(ClientSideDetectionHostBaseTest, SendRequest) {
               MaybeShowPhishingWarning(
                   /*is_from_cache=*/false,
                   /*request_type=*/TRIGGER_MODELS,
+                  /*cached_request_type=*/testing::Eq(std::nullopt),
                   /*did_match_high_confidence_allowlist=*/Optional(false),
                   /*phishing_url=*/GURL("https://example.com/"),
                   /*is_phishing=*/true,
@@ -975,7 +982,9 @@ TEST_F(ClientSideDetectionHostBaseTest,
       IntelligentScanVerdict::INTELLIGENT_SCAN_VERDICT_SAFE);
 
   // FORCE_REQUEST with phishy = true does not schedule second request.
-  EXPECT_CALL(*host_, ShowBlockingPage(url, FORCE_REQUEST, _, true, false))
+  EXPECT_CALL(*host_,
+              ShowBlockingPage(url, FORCE_REQUEST, testing::Eq(std::nullopt), _,
+                               true, false))
       .Times(1);
   host_->CallMaybeShowPhishingWarning(
       /*is_from_cache=*/false, FORCE_REQUEST,
@@ -1418,10 +1427,10 @@ TEST_F(ClientSideDetectionHostBaseTest,
 
   // When is_phishing is true.
   EXPECT_CALL(*host_,
-              ShowBlockingPage(phishing_url,
-                               ClientSideDetectionType::UNFAMILIAR_LOGIN_PAGE,
-                               _, /*is_phishing=*/true,
-                               /*should_show_scam_warning=*/false))
+              ShowBlockingPage(
+                  phishing_url, ClientSideDetectionType::UNFAMILIAR_LOGIN_PAGE,
+                  testing::Eq(std::nullopt), _, /*is_phishing=*/true,
+                  /*should_show_scam_warning=*/false))
       .Times(1);
   host_->CallMaybeShowPhishingWarning(
       /*is_from_cache=*/false, ClientSideDetectionType::UNFAMILIAR_LOGIN_PAGE,

@@ -433,11 +433,15 @@ class ClientSideDetectionHostBase : public autofill::AutofillManager::Observer,
   // done. Display an interstitial if `is_phishing` is true.
   // Otherwise, we do nothing. Called in UI thread. `is_from_cache` indicates
   // whether the warning is being shown due to a cached verdict or from an
-  // actual server ping. `response_code` is cached so it can be included as
-  // debugging metadata in PhishGuard pings.
+  // actual server ping; when cached, `cached_request_type` carries the
+  // `ClientSideDetectionType` that originally populated the cache entry while
+  // `request_type` reflects the active navigation trigger (`TRIGGER_MODELS`).
+  // `response_code` is cached so it can be included as debugging metadata in
+  // PhishGuard pings.
   virtual void MaybeShowPhishingWarning(
       bool is_from_cache,
       ClientSideDetectionType request_type,
+      std::optional<ClientSideDetectionType> cached_request_type,
       std::optional<bool> did_match_high_confidence_allowlist,
       GURL phishing_url,
       bool is_phishing,
@@ -448,6 +452,7 @@ class ClientSideDetectionHostBase : public autofill::AutofillManager::Observer,
   virtual void ShowBlockingPage(
       GURL phishing_url,
       ClientSideDetectionType request_type,
+      std::optional<ClientSideDetectionType> cached_request_type,
       std::optional<IntelligentScanVerdict> intelligent_scan_verdict,
       bool is_phishing,
       bool should_show_scam_warning) = 0;

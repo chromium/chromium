@@ -7,6 +7,9 @@
 #ifndef COMPONENTS_SAFE_BROWSING_CORE_COMMON_UTILS_H_
 #define COMPONENTS_SAFE_BROWSING_CORE_COMMON_UTILS_H_
 
+#include <string>
+#include <vector>
+
 #include "base/time/time.h"
 #include "components/safe_browsing/core/browser/db/sb_protocol_manager_util.h"
 #include "components/safe_browsing/core/common/proto/csd.pb.h"
@@ -86,9 +89,10 @@ bool ErrorIsRetriable(int net_error, int http_error);
 std::string_view GetExtraMetricsSuffix(
     security_interstitials::UnsafeResource unsafe_resource);
 
-// We populate a parallel set of metrics to differentiate some threat subtypes.
-std::string_view GetExtraExtraMetricsSuffix(
-    security_interstitials::UnsafeResource unsafe_resource);
+// We populate a parallel set of metrics to differentiate some threat subtypes
+// and client-side detection trigger categories.
+std::vector<std::string> GetExtraExtraMetricsSuffixes(
+    const security_interstitials::UnsafeResource& unsafe_resource);
 
 // Return the threat_type string for unsafe site visits.
 std::string GetThreatTypeStringForInterstitial(

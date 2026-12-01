@@ -307,7 +307,8 @@ TEST_F(ClientSideDetectionServiceTest, CacheIntegration) {
   EXPECT_TRUE(SendClientReportPhishingRequest(url, "token"));
 
   bool is_phishing = false;
-  EXPECT_TRUE(csd_service_->GetValidCachedResult(url, &is_phishing));
+  EXPECT_TRUE(csd_service_->GetValidCachedResult(url, &is_phishing,
+                                                 /*request_type=*/nullptr));
   EXPECT_TRUE(is_phishing);
 }
 

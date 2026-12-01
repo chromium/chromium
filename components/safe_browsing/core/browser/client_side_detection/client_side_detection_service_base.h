@@ -155,8 +155,12 @@ class ClientSideDetectionServiceBase : public KeyedService {
   // SafeBrowsingMsg_StartPhishingDetection IPC.
   virtual bool IsPrivateIPAddress(const net::IPAddress& address) const;
 
-  // Returns true and sets is_phishing if url is in the cache and valid.
-  virtual bool GetValidCachedResult(const GURL& url, bool* is_phishing);
+  // Returns true and sets `is_phishing` (and `request_type`, if non-null) if
+  // `url` is in the cache and valid.
+  virtual bool GetValidCachedResult(
+      const GURL& url,
+      bool* is_phishing,
+      std::optional<ClientSideDetectionType>* request_type);
 
   // Returns true if we have sent at least kMaxReportsPerInterval phishing
   // reports in the last kReportsInterval.
@@ -238,6 +242,8 @@ class ClientSideDetectionServiceBase : public KeyedService {
     std::unique_ptr<network::SimpleURLLoader> loader;
     ClientReportPhishingRequestCallback callback;
     GURL phishing_url;
+    ClientSideDetectionType request_type =
+        ClientSideDetectionType::CLIENT_SIDE_DETECTION_TYPE_UNSPECIFIED;
   };
 
   // CacheState holds all information necessary to respond to a caller without
@@ -245,8 +251,9 @@ class ClientSideDetectionServiceBase : public KeyedService {
   struct CacheState {
     bool is_phishing;
     base::Time timestamp;
+    ClientSideDetectionType request_type;
 
-    CacheState(bool phish, base::Time time);
+    CacheState(bool phish, base::Time time, ClientSideDetectionType type);
   };
 
   static const char kClientReportPhishingUrl[];
@@ -305,7 +312,10 @@ class ClientSideDetectionServiceBase : public KeyedService {
                              const std::string& data);
 
   // Helper methods to allow subclasses to mutate the cache safely.
-  void AddCacheEntry(const GURL& url, bool is_phishing, base::Time timestamp);
+  void AddCacheEntry(const GURL& url,
+                     bool is_phishing,
+                     base::Time timestamp,
+                     ClientSideDetectionType request_type);
   void ClearCache();
 
   // Invalidate cache results which are no longer useful.

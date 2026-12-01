@@ -7,6 +7,7 @@
 
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "base/task/cancelable_task_tracker.h"
 #include "base/time/time.h"
@@ -30,9 +31,9 @@ namespace security_interstitials {
 //
 // If |extra_suffix| is not empty, MetricsHelper will append ".<extra_suffix>"
 // to generate an additional 2 or 4 more metrics.
-// If |extra_extra_Suffix| is ALSO not empty, MetricsHelper will append
-// ".<extra_extra_suffix>" to generate an additional metrics beyond what
-// |extra_suffix| will produce.
+// For each non-empty entry in |extra_extra_suffixes|, MetricsHelper will append
+// ".<extra_extra_suffix>" after ".<extra_suffix>" to generate additional
+// metrics beyond what |extra_suffix| produces. Empty entries are ignored.
 class MetricsHelper {
  public:
   // These enums are used for histograms.  Don't reorder, delete, or insert
@@ -72,6 +73,11 @@ class MetricsHelper {
   // extra_suffix: If not-empty, will generate second set of metrics by
   //               placing at the end of the metric name.  Examples:
   //               "from_datasaver", "from_device"
+  // extra_extra_suffixes: If `extra_suffix` is non-empty, each non-empty entry
+  //               generates an additional set of metrics by appending
+  //               ".<entry>" after `extra_suffix`. Empty entries are ignored.
+  //               Examples: "scam_experiment_verdict_1",
+  //               "notification_permission_prompt".
   // profile_mode_suffix: Optional suffix indicating the profile mode (e.g.,
   //               "regular", "incognito", or "guest") used to record
   //               interstitial.<metric_prefix>.decision.<profile_mode_suffix>.
@@ -87,7 +93,7 @@ class MetricsHelper {
     ~ReportDetails();
     std::string metric_prefix;
     std::string extra_suffix;
-    std::string extra_extra_suffix;
+    std::vector<std::string> extra_extra_suffixes;
     std::string profile_mode_suffix;
     std::optional<base::TimeTicks> blocked_page_shown_timestamp;
   };
@@ -126,6 +132,8 @@ class MetricsHelper {
   virtual void RecordExtraShutdownMetrics();
 
  private:
+  friend class MetricsHelperTest;
+
   // Used to query the HistoryService to see if the URL is in history.  It will
   // only be invoked if the constructor received |history_service|.
   void OnGotHistoryCount(history::VisibleVisitCountToHostResult result);

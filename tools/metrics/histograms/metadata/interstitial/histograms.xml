@@ -33,6 +33,17 @@ chromium-metrics-reviews@google.com.
       summary="for the trick-to-bill scam verdict"/>
 </variants>
 
+<!-- LINT.IfChange(CsdNotificationWarningType) -->
+
+<variants name="CsdNotificationWarningType">
+  <variant name=".non_notification_permission_prompt"
+      summary="a trigger other than a notification permission prompt"/>
+  <variant name=".notification_permission_prompt"
+      summary="a notification permission prompt"/>
+</variants>
+
+<!-- LINT.ThenChange(//components/safe_browsing/core/common/utils.cc:CsdNotificationWarningType) -->
+
 <variants name="IsPostCommitInterstitialSuffix">
   <variant name=".after_page_shown" summary="shown"/>
   <variant name=".before_page_shown" summary="not shown"/>
@@ -59,6 +70,8 @@ chromium-metrics-reviews@google.com.
   <variant name="phishing." summary=""/>
 </variants>
 
+<!-- LINT.IfChange(SecurityInterstitialSBWithSourceSubtype) -->
+
 <variants name="SecurityInterstitialSBWithSourceSubtype">
   <variant name=".scam_experiment_catch_all"/>
   <variant name=".scam_experiment_verdict_1"
@@ -72,6 +85,8 @@ chromium-metrics-reviews@google.com.
   <variant name=".scam_experiment_verdict_billing"
       summary="scam detection verdict for trick-to-bill scams"/>
 </variants>
+
+<!-- LINT.ThenChange(//components/safe_browsing/core/common/utils.cc:SecurityInterstitialSBWithSourceSubtype) -->
 
 <!-- LINT.IfChange(SecurityInterstitialSBWithSourceType) -->
 
@@ -241,6 +256,25 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram
+    name="interstitial.phishing.decision{RepeatVisit}.from_client_side_detection{CsdNotificationWarningType}"
+    enum="SecurityInterstitialDecision" expires_after="2027-11-25">
+  <owner>xinghuilu@chromium.org</owner>
+  <owner>chrome-counter-abuse-alerts@google.com</owner>
+  <summary>
+    User decision when presented with a phishing security
+    interstitial{RepeatVisit} triggered by client-side detection for
+    {CsdNotificationWarningType}. When a cached positive verdict is replayed on
+    a subsequent page-load (TRIGGER_MODELS) check, the warning is attributed to
+    the request type that originally populated the cache entry.
+  </summary>
+  <token key="CsdNotificationWarningType"
+      variants="CsdNotificationWarningType"/>
+  <token key="RepeatVisit" variants="RepeatVisit">
+    <variant name=""/>
+  </token>
+</histogram>
+
+<histogram
     name="interstitial.phishing.decision{RepeatVisit}.from_client_side_detection{SecurityInterstitialSBWithSourceSubtype}"
     enum="SecurityInterstitialDecision" expires_after="2027-04-11">
   <owner>nwokedi@chromium.org</owner>
@@ -257,6 +291,22 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram
+    name="interstitial.phishing.interaction.from_client_side_detection{CsdNotificationWarningType}"
+    enum="SecurityInterstitialInteraction" expires_after="2027-11-25">
+  <owner>xinghuilu@chromium.org</owner>
+  <owner>chrome-counter-abuse-alerts@google.com</owner>
+  <summary>
+    User interactions with a phishing security interstitial triggered by
+    client-side detection for {CsdNotificationWarningType}. When a cached
+    positive verdict is replayed on a subsequent page-load (TRIGGER_MODELS)
+    check, the warning is attributed to the request type that originally
+    populated the cache entry.
+  </summary>
+  <token key="CsdNotificationWarningType"
+      variants="CsdNotificationWarningType"/>
+</histogram>
+
+<histogram
     name="interstitial.phishing.interaction.from_client_side_detection{SecurityInterstitialSBWithSourceSubtype}"
     enum="SecurityInterstitialDecision" expires_after="2027-05-09">
   <owner>nwokedi@chromium.org</owner>
@@ -267,6 +317,27 @@ chromium-metrics-reviews@google.com.
   </summary>
   <token key="SecurityInterstitialSBWithSourceSubtype"
       variants="SecurityInterstitialSBWithSourceSubtype"/>
+</histogram>
+
+<histogram
+    name="interstitial.phishing.show_delay{TimeRange}.from_client_side_detection{CsdNotificationWarningType}"
+    units="ms" expires_after="2027-11-25">
+  <owner>xinghuilu@chromium.org</owner>
+  <owner>chrome-counter-abuse-alerts@google.com</owner>
+  <summary>
+    The time {TimeRange} between when the blocked page is shown and when the
+    phishing security interstitial is shown. 0 if the blocked page is not shown.
+    Recorded for interstitials triggered by client-side detection for
+    {CsdNotificationWarningType}. When a cached positive verdict is replayed on
+    a subsequent page-load (TRIGGER_MODELS) check, the warning is attributed to
+    the request type that originally populated the cache entry.
+  </summary>
+  <token key="TimeRange">
+    <variant name="" summary="(capped at 10 seconds)"/>
+    <variant name="_long_range" summary="(capped at 3 minutes)"/>
+  </token>
+  <token key="CsdNotificationWarningType"
+      variants="CsdNotificationWarningType"/>
 </histogram>
 
 <histogram

@@ -17,6 +17,10 @@ class MetricsHelperTest : public ::testing::Test {
         std::make_unique<MetricsHelper>(example_url_, report_details, nullptr);
   }
 
+  void SetNumVisits(int num_visits) {
+    metrics_helper_->num_visits_ = num_visits;
+  }
+
   void RecordUserDecision(MetricsHelper::Decision decision) {
     metrics_helper_->RecordUserDecision(decision);
   }
@@ -50,7 +54,7 @@ TEST_F(MetricsHelperTest, RecordUserDecisionTest) {
   MetricsHelper::ReportDetails report_details;
   report_details.metric_prefix = "phishing";
   report_details.extra_suffix = "from_client_side_detection";
-  report_details.extra_extra_suffix = "scam_experiment_verdict_1";
+  report_details.extra_extra_suffixes = {"scam_experiment_verdict_1"};
   SetMetricsHelper(/*report_details=*/report_details);
 
   RecordUserDecision(MetricsHelper::Decision::PROCEED);
@@ -59,6 +63,49 @@ TEST_F(MetricsHelperTest, RecordUserDecisionTest) {
       "interstitial.phishing.decision.from_client_side_detection",
       "interstitial.phishing.decision.from_client_side_detection.scam_"
       "experiment_verdict_1");
+}
+
+TEST_F(MetricsHelperTest, MultipleExtraExtraSuffixesTest) {
+  MetricsHelper::ReportDetails report_details;
+  report_details.metric_prefix = "phishing";
+  report_details.extra_suffix = "from_client_side_detection";
+  report_details.extra_extra_suffixes = {"scam_experiment_verdict_1",
+                                         "non_notification_permission_prompt"};
+  SetMetricsHelper(/*report_details=*/report_details);
+  SetNumVisits(1);
+
+  RecordUserDecision(MetricsHelper::Decision::PROCEED);
+  RecordUserInteraction(MetricsHelper::Interaction::SHOW_ADVANCED);
+  RecordInterstitialShowDelay();
+
+  histogram_tester_.ExpectUniqueSample(
+      "interstitial.phishing.decision.from_client_side_detection."
+      "scam_experiment_verdict_1",
+      MetricsHelper::Decision::PROCEED, 1);
+  histogram_tester_.ExpectUniqueSample(
+      "interstitial.phishing.decision.from_client_side_detection."
+      "non_notification_permission_prompt",
+      MetricsHelper::Decision::PROCEED, 1);
+  histogram_tester_.ExpectBucketCount(
+      "interstitial.phishing.decision.repeat_visit.from_client_side_detection."
+      "non_notification_permission_prompt",
+      MetricsHelper::Decision::SHOW, 1);
+  histogram_tester_.ExpectBucketCount(
+      "interstitial.phishing.decision.repeat_visit.from_client_side_detection."
+      "non_notification_permission_prompt",
+      MetricsHelper::Decision::PROCEED, 1);
+  histogram_tester_.ExpectUniqueSample(
+      "interstitial.phishing.interaction.from_client_side_detection."
+      "non_notification_permission_prompt",
+      MetricsHelper::Interaction::SHOW_ADVANCED, 1);
+  histogram_tester_.ExpectTotalCount(
+      "interstitial.phishing.show_delay.from_client_side_detection."
+      "non_notification_permission_prompt",
+      1);
+  histogram_tester_.ExpectTotalCount(
+      "interstitial.phishing.show_delay_long_range.from_client_side_detection."
+      "non_notification_permission_prompt",
+      1);
 }
 
 TEST_F(MetricsHelperTest, RecordUserDecisionWithProfileModeSuffixTest) {
@@ -80,7 +127,7 @@ TEST_F(MetricsHelperTest, RecordUserInteractionTest) {
   MetricsHelper::ReportDetails report_details;
   report_details.metric_prefix = "phishing";
   report_details.extra_suffix = "from_client_side_detection";
-  report_details.extra_extra_suffix = "scam_experiment_verdict_1";
+  report_details.extra_extra_suffixes = {"scam_experiment_verdict_1"};
   SetMetricsHelper(/*report_details=*/report_details);
 
   RecordUserInteraction(MetricsHelper::Interaction::SHOW_ADVANCED);
@@ -95,7 +142,7 @@ TEST_F(MetricsHelperTest, RecordInterstitialShowDelay) {
   MetricsHelper::ReportDetails report_details;
   report_details.metric_prefix = "phishing";
   report_details.extra_suffix = "from_client_side_detection";
-  report_details.extra_extra_suffix = "scam_experiment_verdict_1";
+  report_details.extra_extra_suffixes = {"scam_experiment_verdict_1"};
   SetMetricsHelper(/*report_details=*/report_details);
 
   RecordInterstitialShowDelay();

@@ -238,6 +238,9 @@ TEST_F(SafeBrowsingBlockingPageTest, RecordsClientSideDetectionSubtypeMetrics) {
   constexpr char kCsdSubtypeDecisionMetric[] =
       "interstitial.phishing.decision.from_client_side_detection."
       "scam_experiment_verdict_1";
+  constexpr char kCsdNonNotificationDecisionMetric[] =
+      "interstitial.phishing.decision.from_client_side_detection."
+      "non_notification_permission_prompt";
 
   GURL csd_url("http://www.csd.test");
   UnsafeResource csd_resource;
@@ -248,6 +251,7 @@ TEST_F(SafeBrowsingBlockingPageTest, RecordsClientSideDetectionSubtypeMetrics) {
       safe_browsing::ThreatSource::CLIENT_SIDE_DETECTION;
   csd_resource.threat_subtype =
       safe_browsing::ThreatSubtype::SCAM_EXPERIMENT_VERDICT_1;
+  csd_resource.is_from_notification_permission_prompt = false;
   csd_resource.weak_web_state = web_state_.GetWeakPtr();
   SafeBrowsingUrlAllowList::FromWebState(&web_state_)
       ->AddPendingUnsafeNavigationDecision(csd_url, csd_resource.threat_type);
@@ -262,6 +266,10 @@ TEST_F(SafeBrowsingBlockingPageTest, RecordsClientSideDetectionSubtypeMetrics) {
   histogram_tester_.ExpectBucketCount(kCsdSubtypeDecisionMetric,
                                       MetricsHelper::SHOW, 1);
   histogram_tester_.ExpectBucketCount(kCsdSubtypeDecisionMetric,
+                                      MetricsHelper::PROCEED, 1);
+  histogram_tester_.ExpectBucketCount(kCsdNonNotificationDecisionMetric,
+                                      MetricsHelper::SHOW, 1);
+  histogram_tester_.ExpectBucketCount(kCsdNonNotificationDecisionMetric,
                                       MetricsHelper::PROCEED, 1);
 }
 

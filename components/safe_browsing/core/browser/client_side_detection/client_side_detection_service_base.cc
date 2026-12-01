@@ -83,9 +83,11 @@ const int ClientSideDetectionServiceBase::kPositiveCacheIntervalMinutes = 30;
 const char ClientSideDetectionServiceBase::kClientReportPhishingUrl[] =
     "https://sb-ssl.google.com/safebrowsing/clientreport/phishing";
 
-ClientSideDetectionServiceBase::CacheState::CacheState(bool phish,
-                                                       base::Time time)
-    : is_phishing(phish), timestamp(time) {}
+ClientSideDetectionServiceBase::CacheState::CacheState(
+    bool phish,
+    base::Time time,
+    ClientSideDetectionType type)
+    : is_phishing(phish), timestamp(time), request_type(type) {}
 
 ClientSideDetectionServiceBase::ClientSideDetectionServiceBase(
     std::unique_ptr<Delegate> delegate,
@@ -422,8 +424,10 @@ void ClientSideDetectionServiceBase::UpdateCache() {
   }
 }
 
-bool ClientSideDetectionServiceBase::GetValidCachedResult(const GURL& url,
-                                                          bool* is_phishing) {
+bool ClientSideDetectionServiceBase::GetValidCachedResult(
+    const GURL& url,
+    bool* is_phishing,
+    std::optional<ClientSideDetectionType>* request_type) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   UpdateCache();
 
@@ -440,6 +444,13 @@ bool ClientSideDetectionServiceBase::GetValidCachedResult(const GURL& url,
           : cache_state.timestamp >
                 base::Time::Now() - base::Days(kNegativeCacheIntervalDays)) {
     *is_phishing = cache_state.is_phishing;
+    if (request_type) {
+      *request_type = cache_state.request_type ==
+                              ClientSideDetectionType::
+                                  CLIENT_SIDE_DETECTION_TYPE_UNSPECIFIED
+                          ? std::nullopt
+                          : std::make_optional(cache_state.request_type);
+    }
     return true;
   }
   return false;
@@ -506,11 +517,14 @@ bool ClientSideDetectionServiceBase::AddPhishingReport(base::Time timestamp) {
   return true;
 }
 
-void ClientSideDetectionServiceBase::AddCacheEntry(const GURL& url,
-                                                   bool is_phishing,
-                                                   base::Time timestamp) {
+void ClientSideDetectionServiceBase::AddCacheEntry(
+    const GURL& url,
+    bool is_phishing,
+    base::Time timestamp,
+    ClientSideDetectionType request_type) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  cache_[url] = std::make_unique<CacheState>(is_phishing, timestamp);
+  cache_[url] =
+      std::make_unique<CacheState>(is_phishing, timestamp, request_type);
 }
 
 void ClientSideDetectionServiceBase::ClearCache() {
@@ -780,6 +794,7 @@ void ClientSideDetectionServiceBase::SendClientReportPhishingRequest(
   info->loader = std::move(loader);
   info->callback = std::move(callback);
   info->phishing_url = GURL(verdict->url());
+  info->request_type = verdict->client_side_detection_type();
   client_phishing_reports_[loader_ptr] = std::move(info);
 
   DidSendClientReportPhishingRequest(std::move(verdict), access_token);
@@ -829,7 +844,8 @@ void ClientSideDetectionServiceBase::HandlePhishingVerdict(
   if (net_error == net::OK && response_code.has_value() &&
       net::HTTP_OK == response_code.value() && response.ParseFromString(data)) {
     // Cache response, possibly flushing an old one.
-    AddCacheEntry(info->phishing_url, response.phishy(), base::Time::Now());
+    AddCacheEntry(info->phishing_url, response.phishy(), base::Time::Now(),
+                  info->request_type);
     is_phishing = response.phishy();
     if (response.has_intelligent_scan_verdict()) {
       intelligent_scan_verdict = response.intelligent_scan_verdict();

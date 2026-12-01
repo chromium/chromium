@@ -1547,6 +1547,7 @@ void ClientSideDetectionHostBase::SendRequest(
       &ClientSideDetectionHostBase::MaybeShowPhishingWarning,
       base_weak_factory_.GetWeakPtr(),
       /*is_from_cache=*/false, verdict->client_side_detection_type(),
+      /*cached_request_type=*/std::nullopt,
       did_match_high_confidence_allowlist);
 
   base::WeakPtr<ClientSideDetectionServiceBase> csd_service =
@@ -2023,6 +2024,7 @@ void ClientSideDetectionHostBase::MaybeGetAccessToken(
 void ClientSideDetectionHostBase::MaybeShowPhishingWarning(
     bool is_from_cache,
     ClientSideDetectionType request_type,
+    std::optional<ClientSideDetectionType> cached_request_type,
     std::optional<bool> did_match_high_confidence_allowlist,
     GURL phishing_url,
     bool is_phishing,
@@ -2086,8 +2088,9 @@ void ClientSideDetectionHostBase::MaybeShowPhishingWarning(
           did_match_high_confidence_allowlist.value());
     }
 
-    ShowBlockingPage(phishing_url, request_type, intelligent_scan_verdict,
-                     is_phishing, should_show_scam_warning);
+    ShowBlockingPage(phishing_url, request_type, cached_request_type,
+                     intelligent_scan_verdict, is_phishing,
+                     should_show_scam_warning);
     CancelPendingRequests();
     return;
   }

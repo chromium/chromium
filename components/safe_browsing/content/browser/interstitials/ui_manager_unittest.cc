@@ -1060,6 +1060,7 @@ TEST(BaseBlockingPageReportingInfoTest, ClientSideDetectionBillingScamVerdict) {
   resource.threat_type = SBThreatType::SB_THREAT_TYPE_BILLING;
   resource.threat_source = ThreatSource::CLIENT_SIDE_DETECTION;
   resource.threat_subtype = ThreatSubtype::SCAM_EXPERIMENT_VERDICT_BILLING;
+  resource.is_from_notification_permission_prompt = false;
 
   security_interstitials::MetricsHelper::ReportDetails reporting_info =
       BaseBlockingPage::GetReportingInfo(
@@ -1069,8 +1070,44 @@ TEST(BaseBlockingPageReportingInfoTest, ClientSideDetectionBillingScamVerdict) {
   // histogram names.
   EXPECT_EQ(reporting_info.metric_prefix, "billing");
   EXPECT_EQ(reporting_info.extra_suffix, "from_client_side_detection");
-  EXPECT_EQ(reporting_info.extra_extra_suffix,
-            "scam_experiment_verdict_billing");
+  EXPECT_THAT(reporting_info.extra_extra_suffixes,
+              ::testing::ElementsAre("scam_experiment_verdict_billing"));
+}
+
+TEST(BaseBlockingPageReportingInfoTest,
+     ClientSideDetectionPhishingNotificationBreakdown) {
+  security_interstitials::UnsafeResource notification_resource;
+  notification_resource.url = GURL("https://example.test/");
+  notification_resource.threat_type =
+      SBThreatType::SB_THREAT_TYPE_URL_CLIENT_SIDE_PHISHING;
+  notification_resource.threat_source = ThreatSource::CLIENT_SIDE_DETECTION;
+  notification_resource.is_from_notification_permission_prompt = true;
+
+  security_interstitials::MetricsHelper::ReportDetails notification_info =
+      BaseBlockingPage::GetReportingInfo(
+          {notification_resource},
+          /*blocked_page_shown_timestamp=*/std::nullopt);
+  EXPECT_EQ(notification_info.metric_prefix, "phishing");
+  EXPECT_EQ(notification_info.extra_suffix, "from_client_side_detection");
+  EXPECT_THAT(notification_info.extra_extra_suffixes,
+              ::testing::ElementsAre("notification_permission_prompt"));
+
+  security_interstitials::UnsafeResource scam_resource;
+  scam_resource.url = GURL("https://example.test/");
+  scam_resource.threat_type =
+      SBThreatType::SB_THREAT_TYPE_URL_CLIENT_SIDE_PHISHING;
+  scam_resource.threat_source = ThreatSource::CLIENT_SIDE_DETECTION;
+  scam_resource.threat_subtype = ThreatSubtype::SCAM_EXPERIMENT_VERDICT_1;
+  scam_resource.is_from_notification_permission_prompt = false;
+
+  security_interstitials::MetricsHelper::ReportDetails scam_info =
+      BaseBlockingPage::GetReportingInfo(
+          {scam_resource}, /*blocked_page_shown_timestamp=*/std::nullopt);
+  EXPECT_EQ(scam_info.metric_prefix, "phishing");
+  EXPECT_EQ(scam_info.extra_suffix, "from_client_side_detection");
+  EXPECT_THAT(scam_info.extra_extra_suffixes,
+              ::testing::ElementsAre("scam_experiment_verdict_1",
+                                     "non_notification_permission_prompt"));
 }
 
 #if BUILDFLAG(IS_ANDROID)

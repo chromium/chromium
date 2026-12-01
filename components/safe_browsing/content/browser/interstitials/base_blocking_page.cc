@@ -242,8 +242,8 @@ BaseBlockingPage::GetReportingInfo(
   // define new histograms in xml file to represent the change.
   if (unsafe_resources[0].threat_source ==
       ThreatSource::CLIENT_SIDE_DETECTION) {
-    reporting_info.extra_extra_suffix =
-        GetExtraExtraMetricsSuffix(unsafe_resources[0]);
+    reporting_info.extra_extra_suffixes =
+        GetExtraExtraMetricsSuffixes(unsafe_resources[0]);
   }
 
   if (unsafe_resources[0].threat_subtype !=

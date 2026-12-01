@@ -49,11 +49,12 @@ std::unique_ptr<IOSBlockingPageMetricsHelper> CreateMetricsHelper(
   reporting_info.metric_prefix = GetUnsafeResourceMetricPrefix(resource);
   reporting_info.extra_suffix = safe_browsing::GetExtraMetricsSuffix(resource);
   // Match `BaseBlockingPage::GetReportingInfo()`: client side detection
-  // interstitials additionally log histograms suffixed by the threat subtype.
+  // interstitials additionally log histograms suffixed by threat subtype and
+  // notification-prompt trigger category.
   if (resource.threat_source ==
       safe_browsing::ThreatSource::CLIENT_SIDE_DETECTION) {
-    reporting_info.extra_extra_suffix =
-        safe_browsing::GetExtraExtraMetricsSuffix(resource);
+    reporting_info.extra_extra_suffixes =
+        safe_browsing::GetExtraExtraMetricsSuffixes(resource);
   }
   web::WebState* web_state = resource.weak_web_state.get();
   reporting_info.profile_mode_suffix =
