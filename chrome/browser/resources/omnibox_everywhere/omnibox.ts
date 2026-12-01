@@ -1240,6 +1240,16 @@ export class OmniboxEverywhereOmniboxElement extends
     }
   }
 
+  // Blink suppresses `focusout` when `blur()` runs after the window has already
+  // lost focus, so dismiss the dropdown and any in-flight query explicitly.
+  onDemoted() {
+    if (!this.dropdownIsVisible && this.activeQueryId === -1) {
+      return;
+    }
+    super.onInputWrapperFocusout(
+        new FocusEvent('focusout', {relatedTarget: null}));
+  }
+
   override onInputWrapperFocusout(e: FocusEvent) {
     // Native menus take focus from the WebContents while open; keep the
     // searchbox state (input, matches) intact until they close.

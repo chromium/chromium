@@ -5156,6 +5156,34 @@ suite('OmniboxEverywhereAppTest', () => {
     assertEquals(1, testProxy.handler.getCallCount('onEscapePressed'));
   });
 
+  test('onDemoted dismisses dropdown even without focusout', async () => {
+    const searchbox =
+        app.shadowRoot.querySelector('omnibox-everywhere-omnibox')!;
+    searchbox.activeQueryId = 0;
+    searchbox.lastQueriedInput = 'hello';
+    testProxy.page.autocompleteResultChanged(createAutocompleteResult({
+      queryId: 0,
+      input: 'hello',
+      matches: [
+        createSearchMatch({
+          allowedToBeDefaultMatch: true,
+          fillIntoEdit: 'hello',
+        }),
+      ],
+    }));
+    await testProxy.page.$.flushForTesting();
+    await microtasksFinished();
+    assertTrue(searchbox.dropdownIsVisible);
+
+    testEverywherePage.onDemoted();
+    await testEverywherePage.$.flushForTesting();
+    await microtasksFinished();
+
+    assertFalse(searchbox.dropdownIsVisible);
+    assertFalse(searchbox.hasAttribute('dropdown-is-visible'));
+    assertEquals(-1, searchbox.activeQueryId);
+  });
+
   test(
       'escape key with empty searchbox when FRE modal is showing calls ' +
           'onEscapePressed',
