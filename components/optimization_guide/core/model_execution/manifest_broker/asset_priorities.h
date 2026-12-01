@@ -20,9 +20,8 @@ enum class AssetPriority {
   // Evicted only when auto removal is enabled, otherwise retained on disk.
   kEvictable = 1,
   kRetain = 2,
-  kSpeculative = 3,
-  kBestEffort = 4,
-  kUserBlocking = 5,
+  kBestEffort = 3,
+  kUserBlocking = 4,
 };
 
 // Tracks the priority of assets in the manifest.

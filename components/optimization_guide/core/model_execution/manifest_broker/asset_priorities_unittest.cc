@@ -27,7 +27,6 @@ TEST(AssetPrioritiesTest, RaiseAndIsAtLeast) {
   priorities.Raise(AssetPriority::kUninstall, {"uninstall_asset"});
   priorities.Raise(AssetPriority::kEvictable, {"evictable_asset"});
   priorities.Raise(AssetPriority::kRetain, {"retain_asset"});
-  priorities.Raise(AssetPriority::kSpeculative, {"speculative_asset"});
   priorities.Raise(AssetPriority::kBestEffort, {"best_effort_asset"});
   priorities.Raise(AssetPriority::kUserBlocking, {"user_blocking_asset"});
 
@@ -43,29 +42,14 @@ TEST(AssetPrioritiesTest, RaiseAndIsAtLeast) {
   EXPECT_TRUE(priorities.IsAtLeast(AssetPriority::kEvictable, "retain_asset"));
   EXPECT_TRUE(priorities.IsAtLeast(AssetPriority::kRetain, "retain_asset"));
   EXPECT_FALSE(
-      priorities.IsAtLeast(AssetPriority::kSpeculative, "retain_asset"));
-  EXPECT_FALSE(
       priorities.IsAtLeast(AssetPriority::kBestEffort, "retain_asset"));
   EXPECT_FALSE(
       priorities.IsAtLeast(AssetPriority::kUserBlocking, "retain_asset"));
 
   EXPECT_TRUE(
-      priorities.IsAtLeast(AssetPriority::kEvictable, "speculative_asset"));
-  EXPECT_TRUE(
-      priorities.IsAtLeast(AssetPriority::kRetain, "speculative_asset"));
-  EXPECT_TRUE(
-      priorities.IsAtLeast(AssetPriority::kSpeculative, "speculative_asset"));
-  EXPECT_FALSE(
-      priorities.IsAtLeast(AssetPriority::kBestEffort, "speculative_asset"));
-  EXPECT_FALSE(
-      priorities.IsAtLeast(AssetPriority::kUserBlocking, "speculative_asset"));
-
-  EXPECT_TRUE(
       priorities.IsAtLeast(AssetPriority::kEvictable, "best_effort_asset"));
   EXPECT_TRUE(
       priorities.IsAtLeast(AssetPriority::kRetain, "best_effort_asset"));
-  EXPECT_TRUE(
-      priorities.IsAtLeast(AssetPriority::kSpeculative, "best_effort_asset"));
   EXPECT_TRUE(
       priorities.IsAtLeast(AssetPriority::kBestEffort, "best_effort_asset"));
   EXPECT_FALSE(
@@ -76,8 +60,6 @@ TEST(AssetPrioritiesTest, RaiseAndIsAtLeast) {
   EXPECT_TRUE(
       priorities.IsAtLeast(AssetPriority::kRetain, "user_blocking_asset"));
   EXPECT_TRUE(
-      priorities.IsAtLeast(AssetPriority::kSpeculative, "user_blocking_asset"));
-  EXPECT_TRUE(
       priorities.IsAtLeast(AssetPriority::kBestEffort, "user_blocking_asset"));
   EXPECT_TRUE(priorities.IsAtLeast(AssetPriority::kUserBlocking,
                                    "user_blocking_asset"));
@@ -86,10 +68,10 @@ TEST(AssetPrioritiesTest, RaiseAndIsAtLeast) {
   EXPECT_TRUE(priorities.IsAtLeast(AssetPriority::kEvictable, "unknown_asset"));
   EXPECT_FALSE(priorities.IsAtLeast(AssetPriority::kRetain, "unknown_asset"));
   EXPECT_FALSE(
-      priorities.IsAtLeast(AssetPriority::kSpeculative, "unknown_asset"));
+      priorities.IsAtLeast(AssetPriority::kBestEffort, "unknown_asset"));
 
   // Raising to a lower priority does not decrease existing priority.
-  priorities.Raise(AssetPriority::kSpeculative, {"user_blocking_asset"});
+  priorities.Raise(AssetPriority::kBestEffort, {"user_blocking_asset"});
   EXPECT_TRUE(priorities.IsAtLeast(AssetPriority::kUserBlocking,
                                    "user_blocking_asset"));
 
@@ -107,11 +89,9 @@ TEST(AssetPrioritiesTest, RaiseAndIsAtLeast) {
   EXPECT_TRUE(priorities.IsAtLeast(AssetPriority::kEvictable, "retain_asset"));
   EXPECT_FALSE(priorities.IsAtLeast(AssetPriority::kRetain, "retain_asset"));
   EXPECT_FALSE(
-      priorities.IsAtLeast(AssetPriority::kSpeculative, "speculative_asset"));
+      priorities.IsAtLeast(AssetPriority::kBestEffort, "best_effort_asset"));
   EXPECT_FALSE(
-      priorities.IsAtLeast(AssetPriority::kSpeculative, "best_effort_asset"));
-  EXPECT_FALSE(
-      priorities.IsAtLeast(AssetPriority::kSpeculative, "user_blocking_asset"));
+      priorities.IsAtLeast(AssetPriority::kBestEffort, "user_blocking_asset"));
 }
 
 TEST(AssetPrioritiesTest, ComputeFromManifestAndUsageTracker) {

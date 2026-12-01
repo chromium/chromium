@@ -15,9 +15,6 @@
 
 namespace optimization_guide {
 
-BASE_FEATURE(kOnDeviceModelBackgroundDownload,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
 BASE_FEATURE(kOnDeviceModelCachesDiskSpaceCheck,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
@@ -25,14 +22,6 @@ namespace {
 
 // TTL for disk space evaluation result.
 constexpr base::TimeDelta kDiskSpaceFreshnessThreshold = base::Seconds(10);
-
-base::ByteSize GetDiskSpaceRequiredForBackgroundOnDeviceModelInstall() {
-  return base::MiB(
-      base::saturated_cast<uint64_t>(base::GetFieldTrialParamByFeatureAsInt(
-          kOnDeviceModelBackgroundDownload,
-          "on_device_model_free_space_mb_required_to_background_install",
-          base::GiB(50).InMiB())));
-}
 
 }  // namespace
 
@@ -46,12 +35,6 @@ bool IsFreeDiskSpaceTooLowForOnDeviceModelCachesBuild(
                  kOnDeviceModelCachesDiskSpaceCheck,
                  "free_space_mb_required_to_build_caches",
                  base::GiB(10).InMiB()))) >= free_disk_space_bytes;
-}
-
-bool IsFreeDiskSpaceSufficientForBackgroundOnDeviceModelInstall(
-    base::ByteSize free_disk_space_bytes) {
-  return GetDiskSpaceRequiredForBackgroundOnDeviceModelInstall() <=
-         free_disk_space_bytes;
 }
 
 DiskSpaceStatus::DiskSpaceStatus(const ManifestMonitorDelegate& delegate)
@@ -85,12 +68,6 @@ bool DiskSpaceStatus::IsFresh() const {
 bool DiskSpaceStatus::IsSufficientForOnDemandInstall() const {
   return free_space_.has_value() &&
          IsFreeDiskSpaceSufficientForOnDeviceModelInstall(free_space_.value());
-}
-
-bool DiskSpaceStatus::IsSufficientForBackgroundInstall() const {
-  return free_space_.has_value() &&
-         IsFreeDiskSpaceSufficientForBackgroundOnDeviceModelInstall(
-             free_space_.value());
 }
 
 void DiskSpaceStatus::OnDiskSpaceEvaluated(

@@ -18,9 +18,6 @@
 
 namespace optimization_guide {
 
-// Whether on-device models are downloaded in background prior to feature usage.
-BASE_DECLARE_FEATURE(kOnDeviceModelBackgroundDownload);
-
 // Whether on-device model session creation is gated on sufficient disk space to
 // build execution caches.
 BASE_DECLARE_FEATURE(kOnDeviceModelCachesDiskSpaceCheck);
@@ -54,11 +51,6 @@ inline constexpr bool IsFreeDiskSpaceTooLowForOnDeviceModelInstall(
 bool IsFreeDiskSpaceTooLowForOnDeviceModelCachesBuild(
     base::ByteSize free_disk_space_bytes);
 
-// Whether there is enough free disk space to allow on-device model
-// installation proactively in background.
-bool IsFreeDiskSpaceSufficientForBackgroundOnDeviceModelInstall(
-    base::ByteSize free_disk_space_bytes);
-
 // Tracks the available free disk space, its freshness TTL, and pending
 // evaluation callbacks.
 class DiskSpaceStatus {
@@ -78,7 +70,6 @@ class DiskSpaceStatus {
   bool IsFresh() const;
   bool IsEvaluationPending() const { return evaluation_pending_; }
   bool IsSufficientForOnDemandInstall() const;
-  bool IsSufficientForBackgroundInstall() const;
   std::optional<base::ByteSize> free_space() const { return free_space_; }
 
  private:

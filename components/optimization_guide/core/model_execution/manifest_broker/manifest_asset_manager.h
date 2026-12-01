@@ -226,7 +226,6 @@ class ManifestAssetManager : public UsageTracker::Observer,
 
   // Policy predicates governing component installation, retention, and
   // foreground updates.
-  bool CanSupportProactiveDownload() const;
   // Assuming the component is already registered for (or has installed) the
   // target version, returns whether it should be retained rather than evicted.
   bool ShouldRetain(const ComponentContext& context) const;

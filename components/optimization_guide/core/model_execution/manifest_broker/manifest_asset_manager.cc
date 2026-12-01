@@ -21,12 +21,12 @@
 #include "base/metrics/field_trial_params.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
-#include "base/power_monitor/power_monitor.h"
 #include "base/sequence_checker.h"
 #include "base/strings/strcat.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/thread_annotations.h"
 #include "base/time/time.h"
+#include "base/trace_event/trace_event.h"
 #include "base/version.h"
 #include "build/branding_buildflags.h"
 #include "components/optimization_guide/core/model_execution/component_download_observer.h"
@@ -559,18 +559,6 @@ void ManifestAssetManager::MaybeRecordDemandedInstallStagingFreeDiskSpace(
       }));
 }
 
-bool ManifestAssetManager::CanSupportProactiveDownload() const {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (!base::FeatureList::IsEnabled(kOnDeviceModelBackgroundDownload)) {
-    return false;
-  }
-  if (!base::PowerMonitor::GetInstance()->IsInitialized() ||
-      base::PowerMonitor::GetInstance()->IsOnBatteryPower()) {
-    return false;
-  }
-  return disk_space_status_.IsSufficientForBackgroundInstall();
-}
-
 bool ManifestAssetManager::ShouldRetain(const ComponentContext& context) const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (!asset_priorities_.IsAtLeast(AssetPriority::kEvictable,
@@ -600,10 +588,7 @@ bool ManifestAssetManager::ShouldRegisterNewVersion(
     return false;
   }
   return asset_priorities_.IsAtLeast(AssetPriority::kBestEffort,
-                                     context.asset_id()) ||
-         (CanSupportProactiveDownload() &&
-          asset_priorities_.IsAtLeast(AssetPriority::kSpeculative,
-                                      context.asset_id()));
+                                     context.asset_id());
 }
 
 bool ManifestAssetManager::ShouldInstallOrRetain(

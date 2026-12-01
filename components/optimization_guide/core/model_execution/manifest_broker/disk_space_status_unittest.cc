@@ -80,7 +80,6 @@ TEST(DiskSpaceStatusTest, EvaluatesDeduplicatesAndExpiresAfterTtl) {
   EXPECT_TRUE(status.IsFresh());
   EXPECT_FALSE(status.IsEvaluationPending());
   EXPECT_TRUE(status.IsSufficientForOnDemandInstall());
-  EXPECT_FALSE(status.IsSufficientForBackgroundInstall());
   EXPECT_EQ(status.free_space(), base::GiB(25));
   EXPECT_EQ(events, (std::vector<std::string>{"cb1", "cb2"}));
 
@@ -115,19 +114,6 @@ TEST(DiskSpaceStatusTest, CachesBuildDiskSpaceCheckCustomParam) {
       IsFreeDiskSpaceTooLowForOnDeviceModelCachesBuild(base::MiB(2048)));
   EXPECT_FALSE(IsFreeDiskSpaceTooLowForOnDeviceModelCachesBuild(
       base::MiB(2048) + base::ByteSize(1)));
-}
-
-TEST(DiskSpaceStatusTest, BackgroundInstallDiskSpaceCheckCustomParam) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeatureWithParameters(
-      kOnDeviceModelBackgroundDownload,
-      {{"on_device_model_free_space_mb_required_to_background_install",
-        "10240"}});
-
-  EXPECT_FALSE(IsFreeDiskSpaceSufficientForBackgroundOnDeviceModelInstall(
-      base::MiB(10240) - base::ByteSizeDelta(1)));
-  EXPECT_TRUE(IsFreeDiskSpaceSufficientForBackgroundOnDeviceModelInstall(
-      base::MiB(10240)));
 }
 
 }  // namespace
