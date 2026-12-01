@@ -50,6 +50,13 @@ static_assert((kFilterableDataTypes &
               "kFilterableDataTypes must be a subset of "
               "chrome_browsing_data_remover::FILTERABLE_DATA_TYPES");
 
+// Device bound sessions protect cookies, so every cookie deletion through
+// this API deletes them as well, matching the Delete Browsing Data dialog and
+// the Clear-Site-Data header.
+constexpr uint64_t kCookiesRemovalMask =
+    content::BrowsingDataRemover::DATA_TYPE_COOKIES |
+    content::BrowsingDataRemover::DATA_TYPE_DEVICE_BOUND_SESSIONS;
+
 uint64_t MaskForKey(const char* key) {
   if (UNSAFE_TODO(
           strcmp(key, extension_browsing_data_api_constants::kCacheKey)) == 0) {
@@ -57,7 +64,7 @@ uint64_t MaskForKey(const char* key) {
   }
   if (UNSAFE_TODO(strcmp(
           key, extension_browsing_data_api_constants::kCookiesKey)) == 0) {
-    return content::BrowsingDataRemover::DATA_TYPE_COOKIES;
+    return kCookiesRemovalMask;
   }
   if (UNSAFE_TODO(strcmp(
           key, extension_browsing_data_api_constants::kDownloadsKey)) == 0) {
@@ -351,11 +358,11 @@ void BrowsingDataRemoverFunction::StartRemoving() {
   if (removal_mask_ & content::BrowsingDataRemover::DATA_TYPE_COOKIES &&
       !origins_.empty()) {
     pending_tasks_ += 1;
-    removal_mask_ &= ~content::BrowsingDataRemover::DATA_TYPE_COOKIES;
-    // Cookies are scoped more broadly than origins, so we expand the
-    // origin filter to registrable domains in order to match all cookies
-    // that could be applied to an origin. This is the same behavior as
-    // the Clear-Site-Data header.
+    removal_mask_ &= ~kCookiesRemovalMask;
+    // Cookies and device bound sessions are scoped more broadly than origins,
+    // so we expand the origin filter to registrable domains in order to match
+    // all cookies that could be applied to an origin. This is the same
+    // behavior as the Clear-Site-Data header.
     auto filter_builder = content::BrowsingDataFilterBuilder::Create(mode_);
     for (const auto& origin : origins_) {
       std::string domain = GetDomainAndRegistry(
@@ -365,10 +372,9 @@ void BrowsingDataRemoverFunction::StartRemoving() {
       }
       filter_builder->AddRegisterableDomain(domain);
     }
-    remover->RemoveWithFilterAndReply(
-        remove_since_, base::Time::Max(),
-        content::BrowsingDataRemover::DATA_TYPE_COOKIES, origin_type_mask_,
-        std::move(filter_builder), this);
+    remover->RemoveWithFilterAndReply(remove_since_, base::Time::Max(),
+                                      kCookiesRemovalMask, origin_type_mask_,
+                                      std::move(filter_builder), this);
   }
   if (removal_mask_) {
     pending_tasks_ += 1;
@@ -518,7 +524,7 @@ bool BrowsingDataRemoveCacheFunction::GetRemovalMask(uint64_t* removal_mask) {
 }
 
 bool BrowsingDataRemoveCookiesFunction::GetRemovalMask(uint64_t* removal_mask) {
-  *removal_mask = content::BrowsingDataRemover::DATA_TYPE_COOKIES;
+  *removal_mask = kCookiesRemovalMask;
   return true;
 }
 

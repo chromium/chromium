@@ -45,6 +45,11 @@ enum OriginTypeMask {
   EXTENSION = chrome_browsing_data_remover::ORIGIN_TYPE_EXTENSION
 };
 
+// Removing cookies through the API always removes device bound sessions too.
+constexpr uint64_t kCookiesRemovalMask =
+    content::BrowsingDataRemover::DATA_TYPE_COOKIES |
+    content::BrowsingDataRemover::DATA_TYPE_DEVICE_BOUND_SESSIONS;
+
 // TODO(http://crbug.com/40802227): appcache is a noop and should be removed.
 // TODO(http://crbug.com/420857719): webSQL is a noop and should be removed.
 const char kRemoveEverythingArguments[] =
@@ -339,7 +344,7 @@ TEST_F(BrowsingDataApiTest, RemoveBrowsingDataAll) {
       // via the browsing data API. https://crbug.com/41183097.
       // TODO(ramyasharma): implement clearing of external protocol data
       // via the browsing data API. https://crbug.com/40506819.
-      content::BrowsingDataRemover::DATA_TYPE_COOKIES |
+      kCookiesRemovalMask |
           (content::BrowsingDataRemover::DATA_TYPE_DOM_STORAGE &
            ~content::BrowsingDataRemover::DATA_TYPE_BACKGROUND_FETCH &
            ~content::BrowsingDataRemover::DATA_TYPE_EMBEDDER_DOM_STORAGE) |
@@ -381,8 +386,8 @@ TEST_F(BrowsingDataApiTest, BrowsingDataRemovalMask) {
       "cache", content::BrowsingDataRemover::DATA_TYPE_CACHE);
   RunBrowsingDataRemoveWithKeyAndCompareRemovalMask(
       "cacheStorage", content::BrowsingDataRemover::DATA_TYPE_CACHE_STORAGE);
-  RunBrowsingDataRemoveWithKeyAndCompareRemovalMask(
-      "cookies", content::BrowsingDataRemover::DATA_TYPE_COOKIES);
+  RunBrowsingDataRemoveWithKeyAndCompareRemovalMask("cookies",
+                                                    kCookiesRemovalMask);
   RunBrowsingDataRemoveWithKeyAndCompareRemovalMask(
       "downloads", content::BrowsingDataRemover::DATA_TYPE_DOWNLOADS);
   RunBrowsingDataRemoveWithKeyAndCompareRemovalMask(
@@ -404,8 +409,7 @@ TEST_F(BrowsingDataApiTest, BrowsingDataRemovalMask) {
 TEST_F(BrowsingDataApiTest, BrowsingDataRemovalMaskCombination) {
   RunBrowsingDataRemoveFunctionAndCompareRemovalMask(
       "{\"cookies\": true, \"history\": true}",
-      content::BrowsingDataRemover::DATA_TYPE_COOKIES |
-          chrome_browsing_data_remover::DATA_TYPE_HISTORY);
+      kCookiesRemovalMask | chrome_browsing_data_remover::DATA_TYPE_HISTORY);
 }
 
 // Make sure the remove() function accepts the format produced by settings().
@@ -455,7 +459,7 @@ TEST_F(BrowsingDataApiTest, ShortcutFunctionRemovalMask) {
   RunAndCompareRemovalMask<BrowsingDataRemoveCacheStorageFunction>(
       content::BrowsingDataRemover::DATA_TYPE_CACHE_STORAGE);
   RunAndCompareRemovalMask<BrowsingDataRemoveCookiesFunction>(
-      content::BrowsingDataRemover::DATA_TYPE_COOKIES);
+      kCookiesRemovalMask);
   RunAndCompareRemovalMask<BrowsingDataRemoveDownloadsFunction>(
       content::BrowsingDataRemover::DATA_TYPE_DOWNLOADS);
   RunAndCompareRemovalMask<BrowsingDataRemoveFileSystemsFunction>(
@@ -579,8 +583,7 @@ TEST_F(BrowsingDataApiTest, RemoveCookiesWithFilter) {
   auto filter_builder = content::BrowsingDataFilterBuilder::Create(
       content::BrowsingDataFilterBuilder::Mode::kPreserve);
   filter_builder->AddRegisterableDomain("example.com");
-  delegate()->ExpectCall(base::Time(), base::Time::Max(),
-                         content::BrowsingDataRemover::DATA_TYPE_COOKIES,
+  delegate()->ExpectCall(base::Time(), base::Time::Max(), kCookiesRemovalMask,
                          UNPROTECTED_WEB, filter_builder.get());
 
   auto function = base::MakeRefCounted<BrowsingDataRemoveFunction>();
@@ -598,8 +601,7 @@ TEST_F(BrowsingDataApiTest, RemoveCookiesAndStorageWithFilter) {
   auto filter_builder1 = content::BrowsingDataFilterBuilder::Create(
       content::BrowsingDataFilterBuilder::Mode::kDelete);
   filter_builder1->AddRegisterableDomain("example.com");
-  delegate()->ExpectCall(base::Time(), base::Time::Max(),
-                         content::BrowsingDataRemover::DATA_TYPE_COOKIES,
+  delegate()->ExpectCall(base::Time(), base::Time::Max(), kCookiesRemovalMask,
                          UNPROTECTED_WEB, filter_builder1.get());
 
   auto filter_builder2 = content::BrowsingDataFilterBuilder::Create(
