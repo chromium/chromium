@@ -408,11 +408,6 @@ BASE_FEATURE(kEGLDualGPURendering,
 BASE_FEATURE(kDefaultANGLEVulkan,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
-// Track current program's shaders at glUseProgram() call for crash report
-// purpose. Only effective on Windows because the attached shaders may only
-// be reliably retrieved with ANGLE backend.
-BASE_FEATURE(kTrackCurrentShaders, base::FEATURE_DISABLED_BY_DEFAULT);
-
 // Enable sharing Vulkan device queue with ANGLE's Vulkan backend.
 BASE_FEATURE(kVulkanFromANGLE,
              base::FEATURE_DISABLED_BY_DEFAULT);

@@ -179,8 +179,6 @@ component("gl") {
     "scoped_make_current_unsafe.h",
     "scoped_restore_texture.cc",
     "scoped_restore_texture.h",
-    "shader_tracking.cc",
-    "shader_tracking.h",
     "shared_gl_fence_egl.cc",
     "shared_gl_fence_egl.h",
     "sync_control_vsync_provider.cc",

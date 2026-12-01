@@ -49,8 +49,6 @@ extern GPU_CONFIG_EXPORT crash_reporter::CrashKeyString<32>
 // the GPU process, in KB.
 extern GPU_CONFIG_EXPORT crash_reporter::CrashKeyString<32>
     persistent_cache_db_kb;
-extern GPU_CONFIG_EXPORT crash_reporter::CrashKeyString<1024> current_shader_0;
-extern GPU_CONFIG_EXPORT crash_reporter::CrashKeyString<1024> current_shader_1;
 extern GPU_CONFIG_EXPORT crash_reporter::CrashKeyString<1024>
     gpu_gl_error_message;
 extern GPU_CONFIG_EXPORT crash_reporter::CrashKeyString<4>
