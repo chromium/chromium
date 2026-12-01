@@ -5,6 +5,7 @@
 import './toolbar_chip_button.js';
 import '/shared/icon_from_table.js';
 
+import {assertNotReachedCase} from '//resources/js/assert.js';
 import {TrackedElementManager} from '//resources/js/tracked_element/tracked_element_manager.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
@@ -191,8 +192,10 @@ export class ExtensionElement extends ExtensionElementBase {
         return 'start';
       case FlatEdge.kEnd:
         return 'end';
-      default:
+      case FlatEdge.kNone:
         return null;
+      default:
+        assertNotReachedCase(this.state.flatEdge);
     }
   }
 

@@ -259,8 +259,10 @@ export class LensUploadDialogElement extends LensUploadDialogElementBase {
         return this.i18n('lensSearchUploadDialogValidationErrorConformance');
       case LensErrorMessage.MULTIPLE_URLS:
         return this.i18n('lensSearchUploadDialogErrorMultipleUrls');
-      default:
+      case LensErrorMessage.NONE:
         return '';
+      default:
+        assertNotReachedCase(this.lensErrorMessage_);
     }
   }
 
@@ -397,8 +399,7 @@ export class LensUploadDialogElement extends LensUploadDialogElementBase {
         recordLensUploadDialogError(LensUploadDialogError.LENGTH_TOO_GREAT);
         break;
       default:
-        this.dialogState_ = DialogState.NORMAL;
-        this.lensErrorMessage_ = LensErrorMessage.NONE;
+        assertNotReachedCase(event.detail);
     }
   }
 

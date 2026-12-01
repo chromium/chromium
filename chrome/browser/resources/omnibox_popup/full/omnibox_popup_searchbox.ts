@@ -21,6 +21,7 @@ import {selectionIsNativelySupported, selectionsEqual} from '//resources/cr_comp
 import {afterNextPaint, markOnce, sanitizeTextForPaste, stripJavascriptSchemas} from '//resources/cr_components/searchbox/utils.js';
 import {I18nMixinLit} from '//resources/cr_elements/i18n_mixin_lit.js';
 import {WebUiListenerMixinLit} from '//resources/cr_elements/web_ui_listener_mixin_lit.js';
+import {assertNotReachedCase} from '//resources/js/assert.js';
 import {EventTracker} from '//resources/js/event_tracker.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
 import {isMac} from '//resources/js/platform.js';
@@ -891,8 +892,17 @@ export class OmniboxPopupSearchboxElement extends
         return this.getContextualChipElement()?.getA11yLabel() || '';
       case SelectionLineState.kFocusedButtonLensSearch:
         return this.showLensSearchIcon ? this.i18n('lensSearchHint') : '';
-      default:
+      case SelectionLineState.kNormal:
+      case SelectionLineState.kKeywordMode:
+      case SelectionLineState.kFocusedButtonAction:
+      case SelectionLineState.kFocusedButtonRemoveSuggestion:
+      case SelectionLineState.kFocusedButtonAim:
+      case SelectionLineState.kCtrlEnter:
+      case SelectionLineState.kFocusedButtonVoiceSearch:
+      case SelectionLineState.kFocusedButtonProfile:
         return super.getSelectionA11yLabel(match, selection);
+      default:
+        assertNotReachedCase(selection.state);
     }
   }
 
@@ -2467,8 +2477,9 @@ export class OmniboxPopupSearchboxElement extends
       case PlaceholderType.kAskOrTypeUrl:
         return this.i18n('omniboxAskOrTypeUrlPlaceholder', searchEngineName);
       case PlaceholderType.kNone:
-      default:
         return '';
+      default:
+        assertNotReachedCase(placeholderType);
     }
   }
 

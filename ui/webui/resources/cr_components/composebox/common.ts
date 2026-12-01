@@ -534,7 +534,7 @@ function getContextTypeString(type: ContextType): string {
     case ContextType.UNKNOWN:
       return 'Unknown';
     default:
-      return 'Unknown';
+      assertNotReachedCase(type);
   }
 }
 // LINT.ThenChange(//components/omnibox/common/omnibox_metrics_utils.cc:GetContextTypeString)
@@ -567,8 +567,19 @@ export function recordToolModeSelection(
     case ToolMode.kCanvas:
       contextType = ContextType.CANVAS;
       break;
-    default:
+    case ToolMode.kUnspecified:
+    case ToolMode.kGeminiPro:
+    case ToolMode.kDeepBrowse:
+    case ToolMode.kImageGenSelfie:
+    case ToolMode.kImageGenUpload:
+    case ToolMode.kDisableSuggest:
+    case ToolMode.kAim:
+    case ToolMode.kAimGenPrompt:
+    case ToolMode.kAgentTask:
+    case ToolMode.kSearchMore:
       break;
+    default:
+      assertNotReachedCase(mode);
   }
   recordContextualElementClickedMetric(
       composeboxSource, popupType, contextType);
@@ -587,8 +598,19 @@ export function recordToolModeShown(
     case ToolMode.kCanvas:
       contextType = ContextType.CANVAS;
       break;
-    default:
+    case ToolMode.kUnspecified:
+    case ToolMode.kGeminiPro:
+    case ToolMode.kDeepBrowse:
+    case ToolMode.kImageGenSelfie:
+    case ToolMode.kImageGenUpload:
+    case ToolMode.kDisableSuggest:
+    case ToolMode.kAim:
+    case ToolMode.kAimGenPrompt:
+    case ToolMode.kAgentTask:
+    case ToolMode.kSearchMore:
       break;
+    default:
+      assertNotReachedCase(mode);
   }
   recordContextualElementShownMetric(composeboxSource, popupType, contextType);
 }
@@ -609,8 +631,23 @@ export function recordModelModeSelection(
     case ModelMode.kGeminiProNoGenUi:
       contextType = ContextType.PRO_NO_GEN_UI_MODEL;
       break;
-    default:
+    case ModelMode.kUnspecified:
+    case ModelMode.kGeminiFlashLatest:
+    case ModelMode.kGeminiProLatest:
+    case ModelMode.kGeminiPreview:
+    case ModelMode.kAimModelAlfa:
+    case ModelMode.kAimModelBravo:
+    case ModelMode.kAimModelCharlie:
+    case ModelMode.kAimModelDelta:
+    case ModelMode.kAimModelEcho:
+    case ModelMode.kAimModelFoxtrot:
+    case ModelMode.kAimModelGolf:
+    case ModelMode.kAimModelHotel:
+    case ModelMode.kAimModelIndia:
+    case ModelMode.kAimModelJuliett:
       break;
+    default:
+      assertNotReachedCase(model);
   }
   recordContextualElementClickedMetric(
       composeboxSource, popupType, contextType);
@@ -632,8 +669,23 @@ export function recordModelModeShown(
     case ModelMode.kGeminiProNoGenUi:
       contextType = ContextType.PRO_NO_GEN_UI_MODEL;
       break;
-    default:
+    case ModelMode.kUnspecified:
+    case ModelMode.kGeminiFlashLatest:
+    case ModelMode.kGeminiProLatest:
+    case ModelMode.kGeminiPreview:
+    case ModelMode.kAimModelAlfa:
+    case ModelMode.kAimModelBravo:
+    case ModelMode.kAimModelCharlie:
+    case ModelMode.kAimModelDelta:
+    case ModelMode.kAimModelEcho:
+    case ModelMode.kAimModelFoxtrot:
+    case ModelMode.kAimModelGolf:
+    case ModelMode.kAimModelHotel:
+    case ModelMode.kAimModelIndia:
+    case ModelMode.kAimModelJuliett:
       break;
+    default:
+      assertNotReachedCase(model);
   }
   recordContextualElementShownMetric(composeboxSource, popupType, contextType);
 }
@@ -654,8 +706,10 @@ export function recordInputTypeShown(
     case InputType.kDrive:
       contextType = ContextType.DRIVE;
       break;
-    default:
+    case InputType.kUnspecified:
       break;
+    default:
+      assertNotReachedCase(type);
   }
   recordContextualElementShownMetric(composeboxSource, popupType, contextType);
 }
@@ -759,8 +813,16 @@ export function mapUploadErrorToProcessFilesError(errorType: ContextUploadErrorT
       return ProcessFilesError.MAX_IMAGES_EXCEEDED;
     case ContextUploadErrorType.kBrowserProcessingMaxPdfsExceededError:
       return ProcessFilesError.MAX_PDFS_EXCEEDED;
-    default:
+    case ContextUploadErrorType.kUnknown:
+    case ContextUploadErrorType.kBrowserProcessingError:
+    case ContextUploadErrorType.kNetworkError:
+    case ContextUploadErrorType.kServerError:
+    case ContextUploadErrorType.kServerSizeLimitExceeded:
+    case ContextUploadErrorType.kAborted:
+    case ContextUploadErrorType.kImageProcessingError:
       return ProcessFilesError.NONE;
+    default:
+      assertNotReachedCase(errorType);
   }
 }
 

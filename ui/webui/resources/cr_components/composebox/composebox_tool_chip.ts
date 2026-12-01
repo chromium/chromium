@@ -9,6 +9,7 @@ import './icons.html.js';
 import './searchbox_config_icons.html.js';
 
 import {I18nMixinLit} from '//resources/cr_elements/i18n_mixin_lit.js';
+import {assertNotReachedCase} from '//resources/js/assert.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 
 import {getLoadTimeBoolean} from './common.js';
@@ -62,8 +63,19 @@ export class ComposeboxToolChipElement extends I18nMixinLit
         return this.i18n('createImages');
       case ToolMode.kCanvas:
         return this.i18n('canvas');
-      default:
+      case ToolMode.kUnspecified:
+      case ToolMode.kGeminiPro:
+      case ToolMode.kDeepBrowse:
+      case ToolMode.kImageGenSelfie:
+      case ToolMode.kImageGenUpload:
+      case ToolMode.kDisableSuggest:
+      case ToolMode.kAim:
+      case ToolMode.kAimGenPrompt:
+      case ToolMode.kAgentTask:
+      case ToolMode.kSearchMore:
         return '';
+      default:
+        assertNotReachedCase(this.inputState.activeTool);
     }
   }
 
@@ -93,8 +105,19 @@ export class ComposeboxToolChipElement extends I18nMixinLit
                                      'composebox:nanoBanana-custom';
       case ToolMode.kCanvas:
         return 'composebox:draft-spark';
-      default:
+      case ToolMode.kUnspecified:
+      case ToolMode.kGeminiPro:
+      case ToolMode.kDeepBrowse:
+      case ToolMode.kImageGenSelfie:
+      case ToolMode.kImageGenUpload:
+      case ToolMode.kDisableSuggest:
+      case ToolMode.kAim:
+      case ToolMode.kAimGenPrompt:
+      case ToolMode.kAgentTask:
+      case ToolMode.kSearchMore:
         return '';
+      default:
+        assertNotReachedCase(this.inputState.activeTool);
     }
   }
 

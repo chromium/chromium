@@ -6,6 +6,7 @@ import '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
 
 import {createAutocompleteMatch} from '//resources/cr_components/search/autocomplete_match_utils.js';
 import {formattedStringToHtml} from '//resources/cr_components/search/formatted_string.js';
+import {assertNotReachedCase} from '//resources/js/assert.js';
 import {getUrlForCss, resolveSchemeRelativeUrl} from '//resources/js/icon.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
@@ -159,8 +160,12 @@ export class ComposeboxMatchElement extends CrLitElement {
             'rich-image' :
             'default';
       case SuggestStyle.kDefault:
-      default:
+      case SuggestStyle.kUnspecified:
+      case SuggestStyle.kEnriched:
+      case SuggestStyle.kAnnotated:
         return 'default';
+      default:
+        assertNotReachedCase(this.match.suggestTemplate.style);
     }
   }
 
@@ -214,8 +219,11 @@ export class ComposeboxMatchElement extends CrLitElement {
     switch (this.match.suggestTemplate.typeIconBadge) {
       case BadgeType.kDot:
         return 'dot';
-      default:
+      case BadgeType.kBadgeTypeUnspecified:
+      case null:
         return '';
+      default:
+        assertNotReachedCase(this.match.suggestTemplate.typeIconBadge);
     }
   }
 
@@ -225,8 +233,13 @@ export class ComposeboxMatchElement extends CrLitElement {
     switch (this.match.suggestTemplate.actionIcon) {
       case ActionIconType.kBlueDot:
         return 'blue-dot';
-      default:
+      case ActionIconType.kActionIconTypeUnspecified:
+      case ActionIconType.kQueryBuilding:
+      case ActionIconType.kNavigationArrow:
+      case null:
         return '';
+      default:
+        assertNotReachedCase(this.match.suggestTemplate.actionIcon);
     }
   }
 

@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 import type {Range} from '/tab_group_shared/search.js';
+import {assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {getFaviconForPageURL} from 'chrome://resources/js/icon.js';
 import {highlight} from 'chrome://resources/js/search_highlight_utils.js';
 
@@ -41,8 +42,24 @@ export function getMediaAlertImageClass(tab: Tab): string {
       return 'audio-muting';
     case TabAlertState.kGlicAccessing:
       return 'glic-accessing';
-    default:
+    case TabAlertState.kNone:
+    case TabAlertState.kBluetoothConnected:
+    case TabAlertState.kBluetoothScanActive:
+    case TabAlertState.kDesktopCapturing:
+    case TabAlertState.kActorAccessing:
+    case TabAlertState.kActorWaitingOnUser:
+    case TabAlertState.kGlicSharing:
+    case TabAlertState.kAiModeSharing:
+    case TabAlertState.kHidConnected:
+    case TabAlertState.kPipPlaying:
+    case TabAlertState.kSerialConnected:
+    case TabAlertState.kTabCapturing:
+    case TabAlertState.kUsbConnected:
+    case TabAlertState.kVrPresentingInHeadset:
+    case undefined:
       return '';
+    default:
+      assertNotReachedCase(alert);
   }
 }
 

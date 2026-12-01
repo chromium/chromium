@@ -124,7 +124,7 @@ import type {InsetsF, RectF} from '//resources/mojo/ui/gfx/geometry/mojom/geomet
 import {InputType, TextEntryMode} from '//resources/mojo/ui/webui/resources/js/tracked_element/tracked_element.mojom-webui.js';
 import type {TrackedElementHandlerInterface, TrackedElementIdentifier} from '//resources/mojo/ui/webui/resources/js/tracked_element/tracked_element.mojom-webui.js';
 
-import {assert} from '../assert.js';
+import {assert, assertNotReachedCase} from '../assert.js';
 import {isMac} from '../platform.js';
 import {debounceEnd, getDeepActiveElement} from '../util.js';
 
@@ -955,8 +955,7 @@ export class TrackedElementManager {
 
       case InputType.kTouch:
       case InputType.kMouse:
-      case InputType.kDontCare:
-      default: {
+      case InputType.kDontCare: {
         // For kMouse, kTouch, and kDontCare:
         // kDontCare explicitly defaults to mouse input simulation. Simulating
         // pointer events (pointerdown, pointerup, click) is the most reliable
@@ -1025,6 +1024,9 @@ export class TrackedElementManager {
         target.releasePointerCapture = oldPointerCapture.releasePointerCapture;
         return {success: true};
       }
+
+      default:
+        assertNotReachedCase(inputType);
     }
   }
 
@@ -1173,8 +1175,8 @@ export class TrackedElementManager {
         input.selectionStart = input.selectionEnd = start + text.length;
         break;
       default:
-        console.error(`TrackedElementManager: Invalid TextEntryMode: ${mode}`);
-        return {success: false};
+        assertNotReachedCase(
+            mode, `TrackedElementManager: Invalid TextEntryMode: ${mode}`);
     }
     input.dispatchEvent(new Event('input', {bubbles: true}));
     input.dispatchEvent(new Event('change', {bubbles: true}));

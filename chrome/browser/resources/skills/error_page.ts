@@ -6,7 +6,7 @@ import '//resources/cr_elements/cr_icon/cr_icon.js';
 import '//resources/cr_elements/icons.html.js';
 import '//resources/cr_elements/cr_button/cr_button.js';
 
-import {assert, assertNotReached} from '//resources/js/assert.js';
+import {assert, assertNotReachedCase} from '//resources/js/assert.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
 import {sanitizeInnerHtml} from '//resources/js/parse_html_subset.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
@@ -96,7 +96,7 @@ export class ErrorPageElement extends CrLitElement {
       case ErrorType.NO_SEARCH_RESULTS:
         return loadTimeData.getString('noSearchResultsTitle');
       default:
-        assertNotReached();
+        assertNotReachedCase(this.errorType);
     }
   }
 
@@ -117,7 +117,7 @@ export class ErrorPageElement extends CrLitElement {
       case ErrorType.REMOTE_AUTHORITY_UNREACHABLE:
         return loadTimeData.getString('remoteAuthorityUnreachableDescription');
       default:
-        assertNotReached();
+        assertNotReachedCase(this.errorType);
     }
   }
 

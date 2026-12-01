@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 import type {Range} from '/tab_group_shared/search.js';
+import {assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import type {Token} from 'chrome://resources/mojo/mojo/public/mojom/base/token.mojom-webui.js';
 
@@ -149,8 +150,25 @@ function titleAndAlertAriaLabel(tabData: TabData): string {
         return loadTimeData.getStringF('audioPlaying', tabTitle);
       case TabAlertState.kAudioMuting:
         return loadTimeData.getStringF('audioMuting', tabTitle);
-      default:
+      case TabAlertState.kNone:
+      case TabAlertState.kBluetoothConnected:
+      case TabAlertState.kBluetoothScanActive:
+      case TabAlertState.kDesktopCapturing:
+      case TabAlertState.kActorAccessing:
+      case TabAlertState.kActorWaitingOnUser:
+      case TabAlertState.kGlicAccessing:
+      case TabAlertState.kGlicSharing:
+      case TabAlertState.kAiModeSharing:
+      case TabAlertState.kHidConnected:
+      case TabAlertState.kPipPlaying:
+      case TabAlertState.kSerialConnected:
+      case TabAlertState.kTabCapturing:
+      case TabAlertState.kUsbConnected:
+      case TabAlertState.kVrPresentingInHeadset:
+      case undefined:
         return tabTitle;
+      default:
+        assertNotReachedCase(alert);
     }
   }
   return tabTitle;

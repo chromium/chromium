@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import {assertNotReachedCase} from '//resources/js/assert.js';
 import {sanitizeInnerHtml} from '//resources/js/parse_html_subset.js';
 import type {FormattedString, FormattedStringFragment} from '//resources/mojo/components/omnibox/browser/suggest_template_info.mojom-webui.js';
 import {ColorType} from '//resources/mojo/components/omnibox/browser/suggest_template_info.mojom-webui.js';
@@ -29,8 +30,23 @@ function getFragmentCssClasses(fragment: FormattedStringFragment): string[] {
     case ColorType.kSuggestActionHigh:
       classes.push('suggest-action-high');
       break;
-    default:
+    case ColorType.kUnknown:
+    case ColorType.kCanvas:
+    case ColorType.kSurface:
+    case ColorType.kPrimary:
+    case ColorType.kTertiary:
+    case ColorType.kOnTertiary:
+    case ColorType.kOnSurfaceLinkVisited:
+    case ColorType.kOnSurfaceDefault:
+    case ColorType.kOnSurfacePositive:
+    case ColorType.kOnSurfaceNegative:
+    case ColorType.kOnSurfaceEmphasis:
+    case ColorType.kOnSurfaceDeemphasis:
+    case ColorType.kOutlineDefault:
+    case ColorType.kSubtitleText:
       break;
+    default:
+      assertNotReachedCase(fragment.color);
   }
   if (fragment.isBolded) {
     classes.push('bolded');

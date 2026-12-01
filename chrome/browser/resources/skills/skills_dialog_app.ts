@@ -18,7 +18,7 @@ import './skills_emoji_picker.js';
 
 import { ColorChangeUpdater } from 'chrome://resources/cr_components/color_change_listener/colors_css_updater.js';
 import type { CrDialogElement } from 'chrome://resources/cr_elements/cr_dialog/cr_dialog.js';
-import { assert } from 'chrome://resources/js/assert.js';
+import {assert, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import { loadTimeData } from 'chrome://resources/js/load_time_data.js';
 import { CrLitElement } from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import type { PropertyValues } from 'chrome://resources/lit/v3_0/lit.rollup.js';
@@ -205,7 +205,7 @@ export class SkillsDialogAppElement extends CrLitElement {
               this.isAddDialog_ = false;
               break;
             default:
-              break;
+              assertNotReachedCase(initialDialogState.dialogType);
           }
         }
       });

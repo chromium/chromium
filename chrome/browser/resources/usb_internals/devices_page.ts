@@ -394,8 +394,12 @@ function initialInspectorPanel(
     case InspectorPanelType.TESTING_TOOL:
       descriptorPanel.initialTestingToolPanel();
       break;
-    default:
+    case InspectorPanelType.BOS_DESCRIPTOR:
+    case InspectorPanelType.CONFIGURATION_DESCRIPTOR:
+    case InspectorPanelType.DEVICE_DESCRIPTOR:
       break;
+    default:
+      assertNotReachedCase(panelType);
   }
 
   button.addEventListener('click', async () => {
@@ -417,8 +421,10 @@ function initialInspectorPanel(
         case InspectorPanelType.BOS_DESCRIPTOR:
           await descriptorPanel.getBosDescriptor();
           break;
-        default:
+        case InspectorPanelType.TESTING_TOOL:
           break;
+        default:
+          assertNotReachedCase(panelType);
       }
     }
   });

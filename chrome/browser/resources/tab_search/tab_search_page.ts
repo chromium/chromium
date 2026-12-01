@@ -628,7 +628,7 @@ export class TabSearchPageElement extends TabSearchSearchFieldBase {
         action = 'OpenRecentlyClosedEntry';
         break;
       default:
-        throw new Error('ItemData is of invalid type.');
+        assertNotReachedCase(itemData.type, 'ItemData is of invalid type.');
     }
     chrome.metricsPrivate.recordTime(
         `Tabs.TabSearch.WebUI.TimeTo${action}In${state}List`,

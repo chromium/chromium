@@ -15,7 +15,7 @@ import {MojoPluralStringProxy} from '//resources/cr_components/search/mojo_plura
 import {AnchorAlignment} from '//resources/cr_elements/cr_action_menu/cr_action_menu.js';
 import type {CrActionMenuElement, ShowAtPositionConfig} from '//resources/cr_elements/cr_action_menu/cr_action_menu.js';
 import {I18nMixinLit} from '//resources/cr_elements/i18n_mixin_lit.js';
-import {assert} from '//resources/js/assert.js';
+import {assert, assertNotReachedCase} from '//resources/js/assert.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
@@ -734,8 +734,19 @@ export class ContextualActionMenuElement extends
         return this.i18n('createImages');
       case ToolMode.kCanvas:
         return this.i18n('canvas');
-      default:
+      case ToolMode.kUnspecified:
+      case ToolMode.kGeminiPro:
+      case ToolMode.kDeepBrowse:
+      case ToolMode.kImageGenSelfie:
+      case ToolMode.kImageGenUpload:
+      case ToolMode.kDisableSuggest:
+      case ToolMode.kAim:
+      case ToolMode.kAimGenPrompt:
+      case ToolMode.kAgentTask:
+      case ToolMode.kSearchMore:
         return '';
+      default:
+        assertNotReachedCase(tool);
     }
   }
 
@@ -754,8 +765,24 @@ export class ContextualActionMenuElement extends
         return this.i18n('geminiModelAuto');
       case ModelMode.kGeminiPro:
         return this.i18n('geminiModelThinking');
-      default:
+      case ModelMode.kUnspecified:
+      case ModelMode.kGeminiProNoGenUi:
+      case ModelMode.kGeminiFlashLatest:
+      case ModelMode.kGeminiProLatest:
+      case ModelMode.kGeminiPreview:
+      case ModelMode.kAimModelAlfa:
+      case ModelMode.kAimModelBravo:
+      case ModelMode.kAimModelCharlie:
+      case ModelMode.kAimModelDelta:
+      case ModelMode.kAimModelEcho:
+      case ModelMode.kAimModelFoxtrot:
+      case ModelMode.kAimModelGolf:
+      case ModelMode.kAimModelHotel:
+      case ModelMode.kAimModelIndia:
+      case ModelMode.kAimModelJuliett:
         return '';
+      default:
+        assertNotReachedCase(model);
     }
   }
 
@@ -825,8 +852,10 @@ export class ContextualActionMenuElement extends
         return this.i18n('uploadFile');
       case InputType.kDrive:
         return this.i18n('addDriveFile');
-      default:
+      case InputType.kUnspecified:
         return '';
+      default:
+        assertNotReachedCase(inputType);
     }
   }
 
@@ -1430,8 +1459,22 @@ export class ContextualActionMenuElement extends
         return 'composebox:timer';
       case ModelMode.kGeminiFlashLatest:
         return 'composebox:bolt';
-      default:
+      case ModelMode.kUnspecified:
+      case ModelMode.kGeminiProLatest:
+      case ModelMode.kGeminiPreview:
+      case ModelMode.kAimModelAlfa:
+      case ModelMode.kAimModelBravo:
+      case ModelMode.kAimModelCharlie:
+      case ModelMode.kAimModelDelta:
+      case ModelMode.kAimModelEcho:
+      case ModelMode.kAimModelFoxtrot:
+      case ModelMode.kAimModelGolf:
+      case ModelMode.kAimModelHotel:
+      case ModelMode.kAimModelIndia:
+      case ModelMode.kAimModelJuliett:
         return undefined;
+      default:
+        assertNotReachedCase(mode);
     }
   }
 }

@@ -7,7 +7,7 @@ import './composebox_submit.js';
 
 import {AudioProcessor} from '//resources/cr_components/search/audio_processor.service.js';
 import {I18nMixinLit} from '//resources/cr_elements/i18n_mixin_lit.js';
-import {assert} from '//resources/js/assert.js';
+import {assert, assertNotReachedCase} from '//resources/js/assert.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
@@ -701,9 +701,13 @@ export class ComposeboxVoiceSearchElement extends
       case State.RESULT_RECEIVED:
         // Normal, expected states for processing results.
         break;
-      default:
+      case State.UNINITIALIZED:
+      case State.ERROR_RECEIVED:
+      case State.RESULT_FINAL:
         // Not expecting results in any other states.
         return;
+      default:
+        assertNotReachedCase(this.state_);
     }
     const results = e.results;
     if (results.length === 0) {
@@ -829,8 +833,7 @@ export class ComposeboxVoiceSearchElement extends
       case State.RESULT_FINAL:
         return;
       default:
-        this.onError_(VoiceSearchError.OTHER);
-        return;
+        assertNotReachedCase(this.state_);
     }
   }
 
@@ -1021,8 +1024,9 @@ export class ComposeboxVoiceSearchElement extends
       case VoiceSearchError.BAD_GRAMMAR:
       case VoiceSearchError.ABORTED:
       case VoiceSearchError.OTHER:
-      default:
         return loadTimeData.getString('otherError');
+      default:
+        assertNotReachedCase(error);
     }
   }
 

@@ -8,7 +8,7 @@ import './lhs_ghost_loader.js';
 import {COLOR_PROVIDER_CHANGED, ColorChangeUpdater} from 'chrome://resources/cr_components/color_change_listener/colors_css_updater.js';
 import type {ThreadsRailElement} from 'chrome://resources/cr_components/composebox/threads_rail.js';
 import {LhsClientAction} from 'chrome://resources/cr_components/composebox/threads_rail.js';
-import {assert} from 'chrome://resources/js/assert.js';
+import {assert, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {EventTracker} from 'chrome://resources/js/event_tracker.js';
 import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
@@ -322,7 +322,7 @@ export class LeftHandSideElement extends CrLitElement {
         break;
       }
       default:
-        break;
+        assertNotReachedCase(this.view_);
     }
   }
 

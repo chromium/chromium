@@ -547,9 +547,14 @@ export class ReadonlyOmniboxElement extends CrLitElement {
           activateDefaultSearch = true;
           break;
 
-        default:
+        case FocusRequestTarget.kUnspecified:
+        case FocusRequestTarget.kFirstFocusable:
+        case FocusRequestTarget.kAppMenu:
           // Not relevant here.
           return;
+
+        default:
+          assertNotReachedCase(target);
       }
 
       const wasAlreadyFocused = this.hasFocus();

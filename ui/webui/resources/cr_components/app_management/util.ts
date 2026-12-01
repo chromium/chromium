@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {assert, assertNotReached} from '//resources/js/assert.js';
+import {assert, assertNotReached, assertNotReachedCase} from '//resources/js/assert.js';
 
 import type {App, Permission} from './app_management.mojom-webui.js';
 import {AppType, PermissionType, TriState} from './app_management.mojom-webui.js';
@@ -134,8 +134,15 @@ function getUserActionHistogramNameForAppType(appType: AppType): string {
       return 'AppManagement.AppDetailViews.PluginVmApp';
     case AppType.kBorealis:
       return 'AppManagement.AppDetailViews.BorealisApp';
-    default:
+    case AppType.kUnknown:
+    case AppType.kCrostini:
+    case AppType.kRemote:
+    case AppType.kSystemWeb:
+    case AppType.kExtension:
+    case AppType.kBruschetta:
       assertNotReached();
+    default:
+      assertNotReachedCase(appType);
   }
 }
 

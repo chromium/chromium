@@ -5,6 +5,7 @@
 import '//resources/cr_elements/cr_icon/cr_icon.js';
 import './icons.js';
 
+import {assertNotReachedCase} from '//resources/js/assert.js';
 import {TrackedElementManager} from '//resources/js/tracked_element/tracked_element_manager.js';
 import {ensureTransitionEndEvent} from '//resources/js/util.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
@@ -251,8 +252,10 @@ export class PermissionChipElement extends PermissionChipElementBase {
         fgColor = 'var(--color-omnibox-chip-foreground-low-visibility)';
         break;
       case PermissionChipTheme.kNormalVisibility:
-      default:
+      case PermissionChipTheme.kUnspecified:
         break;
+      default:
+        assertNotReachedCase(this.chipState.theme);
     }
 
     // Apply native fallback color logic for foreground text and icon.
@@ -275,8 +278,10 @@ export class PermissionChipElement extends PermissionChipElementBase {
         case PermissionAction.kRevoked:
           fgColor = 'var(--color-omnibox-chip-foreground-low-visibility)';
           break;
-        default:
+        case PermissionAction.kUnspecified:
           break;
+        default:
+          assertNotReachedCase(this.chipState.userDecision);
       }
 
       if (this.chipState.shouldShowBlockedIcon) {

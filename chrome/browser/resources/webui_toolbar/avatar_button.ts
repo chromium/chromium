@@ -7,6 +7,7 @@ import '//resources/cr_elements/cr_icon/cr_icon.js';
 import '//resources/cr_elements/icons.html.js';
 import '/shared/icon_from_table.js';
 
+import {assertNotReachedCase} from '//resources/js/assert.js';
 import {TrackedElementManager} from '//resources/js/tracked_element/tracked_element_manager.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
@@ -310,9 +311,23 @@ export class AvatarButtonElement extends AvatarButtonElementBase {
         case AvatarToolbarButtonState.kIncognitoProfile:
           classes.push('highlight-incognito');
           break;
-        default:
+        case AvatarToolbarButtonState.kEnterpriseIsolatedProfile:
+        case AvatarToolbarButtonState.kExplicitTextShowing:
+        case AvatarToolbarButtonState.kOnSignin:
+        case AvatarToolbarButtonState.kShowIdentityName:
+        case AvatarToolbarButtonState.kSigninPending:
+        case AvatarToolbarButtonState.kSyncPaused:
+        case AvatarToolbarButtonState.kUpgradeClientError:
+        case AvatarToolbarButtonState.kPassphraseError:
+        case AvatarToolbarButtonState.kBookmarksLimitExceeded:
+        case AvatarToolbarButtonState.kPasskeysLockedError:
+        case AvatarToolbarButtonState.kPromo:
+        case AvatarToolbarButtonState.kManagement:
+        case AvatarToolbarButtonState.kNormal:
           classes.push('highlight-default');
           break;
+        default:
+          assertNotReachedCase(this.state.state);
       }
     }
     return classes.join(' ');

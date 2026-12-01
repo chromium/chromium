@@ -186,14 +186,14 @@ suite('IPH', function() {
 
   test('SplitTabsButton', async () => {
     await testIPH('split-tabs-button', (el) => {
-      el.state = {isCurrentTabSplit: false};
+      el.state = {...el.state, isCurrentTabSplit: false};
     });
   });
 
   test('SplitTabsButtonEngaged', async () => {
     // Native SplitTabsToolbarButton keeps the engaged color during the IPH.
     await testIPH('split-tabs-button', (el) => {
-      el.state = {isCurrentTabSplit: true};
+      el.state = {...el.state, isCurrentTabSplit: true};
     }, /*expectIconRecolor=*/ false);
   });
 

@@ -3027,8 +3027,12 @@ export const ComposeboxEmbedderMixin =
                 return ProcessFilesError.MAX_IMAGES_EXCEEDED;
               case InputType.kLensFile:
                 return ProcessFilesError.MAX_PDFS_EXCEEDED;
-              default:
+              case InputType.kUnspecified:
+              case InputType.kBrowserTab:
+              case InputType.kDrive:
                 return ProcessFilesError.MAX_FILES_EXCEEDED;
+              default:
+                assertNotReachedCase(inputType);
             }
           }
 

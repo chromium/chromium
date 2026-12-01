@@ -437,7 +437,7 @@ suite('ComposeboxDragAndDrop', () => {
 
     const contextEntrypoint = composeboxElement.$.contextEntrypoint;
     contextEntrypoint.dispatchEvent(new CustomEvent('tool-click', {
-      detail: {tool: ToolMode.kDeepSearch},
+      detail: {toolMode: ToolMode.kDeepSearch},
     }));
     await microtasksFinished();
 
@@ -477,7 +477,7 @@ suite('ComposeboxDragAndDrop', () => {
 
     const contextEntrypoint = composeboxElement.$.contextEntrypoint;
     contextEntrypoint.dispatchEvent(new CustomEvent('tool-click', {
-      detail: {tool: ToolMode.kImageGen},
+      detail: {toolMode: ToolMode.kImageGen},
     }));
     await microtasksFinished();
 
@@ -526,7 +526,7 @@ suite('ComposeboxDragAndDrop', () => {
 
     const contextEntrypoint = composeboxElement.$.contextEntrypoint;
     contextEntrypoint.dispatchEvent(new CustomEvent('tool-click', {
-      detail: {tool: ToolMode.kCanvas},
+      detail: {toolMode: ToolMode.kCanvas},
     }));
     await microtasksFinished();
 

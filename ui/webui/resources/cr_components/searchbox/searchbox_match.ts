@@ -8,6 +8,7 @@ import '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
 
 import {createAutocompleteMatch} from '//resources/cr_components/search/autocomplete_match_utils.js';
 import {formattedStringToHtml} from '//resources/cr_components/search/formatted_string.js';
+import {assertNotReachedCase} from '//resources/js/assert.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
@@ -504,8 +505,13 @@ export class SearchboxMatchElement extends CrLitElement {
     switch (this.match.suggestTemplate.actionIcon) {
       case ActionIconType.kBlueDot:
         return 'blue-dot';
-      default:
+      case ActionIconType.kActionIconTypeUnspecified:
+      case ActionIconType.kQueryBuilding:
+      case ActionIconType.kNavigationArrow:
+      case null:
         return '';
+      default:
+        assertNotReachedCase(this.match.suggestTemplate.actionIcon);
     }
   }
 }

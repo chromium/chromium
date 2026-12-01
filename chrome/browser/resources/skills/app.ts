@@ -15,7 +15,7 @@ import './sidebar.js';
 import {ColorChangeUpdater} from '//resources/cr_components/color_change_listener/colors_css_updater.js';
 import type {CrDrawerElement} from '//resources/cr_elements/cr_drawer/cr_drawer.js';
 import type {CrToolbarElement} from '//resources/cr_elements/cr_toolbar/cr_toolbar.js';
-import {assertNotReached} from '//resources/js/assert.js';
+import {assertNotReachedCase} from '//resources/js/assert.js';
 import {CrRouter} from '//resources/js/cr_router.js';
 import {EventTracker} from '//resources/js/event_tracker.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
@@ -197,7 +197,8 @@ export class SkillsAppElement extends CrLitElement {
         pageType = SkillsManagementPage.kYourSkills;
         break;
       default:
-        assertNotReached('Action for unknown page type');
+        assertNotReachedCase(
+            this.selectedPage_, 'Action for unknown page type');
     }
     this.proxy_.handler.recordSkillsManagementAction(
         pageType, SkillsManagementAction.kPageOpened);

@@ -9,7 +9,7 @@ import {getInstance as getAnnouncerInstance} from '//resources/cr_elements/cr_a1
 import type {CrIconButtonElement} from '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import type {CrInputElement} from '//resources/cr_elements/cr_input/cr_input.js';
 import {I18nMixinLit} from '//resources/cr_elements/i18n_mixin_lit.js';
-import {assert} from '//resources/js/assert.js';
+import {assertNotReachedCase} from '//resources/js/assert.js';
 import {isMac} from '//resources/js/platform.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 
@@ -186,9 +186,10 @@ export class CrShortcutInputElement extends CrShortcutInputElementBase {
         return this.i18n('shortcutTooManyModifiers');
       case ShortcutError.NEED_CHARACTER:
         return this.i18n('shortcutNeedCharacter');
-      default:
-        assert(this.error_ === ShortcutError.NO_ERROR);
+      case ShortcutError.NO_ERROR:
         return '';
+      default:
+        assertNotReachedCase(this.error_);
     }
   }
 

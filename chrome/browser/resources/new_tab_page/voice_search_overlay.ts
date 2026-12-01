@@ -6,7 +6,7 @@ import 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import 'chrome://resources/cr_elements/cr_page_selector/cr_page_selector.js';
 
 import {VoiceSearchQuerySource} from 'chrome://resources/cr_components/composebox/composebox_voice_search.js';
-import {assert} from 'chrome://resources/js/assert.js';
+import {assert, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import {I18nMixinLit, loadTimeData} from './i18n_setup.js';
@@ -123,8 +123,15 @@ function getErrorTimeout(error: Error): number {
     case Error.NOT_ALLOWED:
     case Error.NO_MATCH:
       return ERROR_TIMEOUT_LONG_MS;
-    default:
+    case Error.ABORTED:
+    case Error.BAD_GRAMMAR:
+    case Error.LANGUAGE_NOT_SUPPORTED:
+    case Error.NETWORK:
+    case Error.OTHER:
+    case Error.SERVICE_NOT_ALLOWED:
       return ERROR_TIMEOUT_SHORT_MS;
+    default:
+      assertNotReachedCase(error);
   }
 }
 
@@ -315,9 +322,13 @@ export class VoiceSearchOverlayElement extends VoiceSearchOverlayElementBase {
       case State.RESULT_RECEIVED:
         // Normal, expected states for processing results.
         break;
-      default:
+      case State.UNINITIALIZED:
+      case State.ERROR_RECEIVED:
+      case State.RESULT_FINAL:
         // Not expecting results in any other states.
         return;
+      default:
+        assertNotReachedCase(this.state_);
     }
 
     const results = e.results;
@@ -394,9 +405,11 @@ export class VoiceSearchOverlayElement extends VoiceSearchOverlayElementBase {
       case State.ERROR_RECEIVED:
       case State.RESULT_FINAL:
         return;
-      default:
+      case State.UNINITIALIZED:
         this.onError_(Error.OTHER);
         return;
+      default:
+        assertNotReachedCase(this.state_);
     }
   }
 
@@ -441,8 +454,10 @@ export class VoiceSearchOverlayElement extends VoiceSearchOverlayElementBase {
         return 'result';
       case State.ERROR_RECEIVED:
         return 'error';
-      default:
+      case State.UNINITIALIZED:
         return 'none';
+      default:
+        assertNotReachedCase(this.state_);
     }
   }
 
@@ -462,9 +477,12 @@ export class VoiceSearchOverlayElement extends VoiceSearchOverlayElementBase {
       case Error.NO_MATCH:
         return 'no-match';
       case Error.ABORTED:
+      case Error.BAD_GRAMMAR:
       case Error.OTHER:
-      default:
+      case null:
         return 'other';
+      default:
+        assertNotReachedCase(this.error_);
     }
   }
 
@@ -478,8 +496,15 @@ export class VoiceSearchOverlayElement extends VoiceSearchOverlayElementBase {
         return 'details';
       case Error.NO_MATCH:
         return 'try-again';
-      default:
+      case Error.ABORTED:
+      case Error.BAD_GRAMMAR:
+      case Error.LANGUAGE_NOT_SUPPORTED:
+      case Error.NETWORK:
+      case Error.OTHER:
+      case null:
         return 'none';
+      default:
+        assertNotReachedCase(this.error_);
     }
   }
 
@@ -490,8 +515,13 @@ export class VoiceSearchOverlayElement extends VoiceSearchOverlayElementBase {
       case State.SPEECH_RECEIVED:
       case State.RESULT_RECEIVED:
         return 'receiving';
-      default:
+      case State.UNINITIALIZED:
+      case State.STARTED:
+      case State.ERROR_RECEIVED:
+      case State.RESULT_FINAL:
         return '';
+      default:
+        assertNotReachedCase(this.state_);
     }
   }
 }

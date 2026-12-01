@@ -3,7 +3,7 @@
 // found in the LICENSE file.
 
 import {getInstance as getA11yAnnouncer} from '//resources/cr_elements/cr_a11y_announcer/cr_a11y_announcer.js';
-import {assertNotReached} from '//resources/js/assert.js';
+import {assertNotReachedCase} from '//resources/js/assert.js';
 import {RenderType, SideType} from '//resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
 import type {TimeTicks} from '//resources/mojo/mojo/public/mojom/base/time.mojom-webui.js';
 
@@ -30,7 +30,7 @@ export function sideTypeToClass(sideType: SideType): string {
     case SideType.kSecondary:
       return 'secondary-side';
     default:
-      assertNotReached('Unexpected side type');
+      assertNotReachedCase(sideType, 'Unexpected side type');
   }
 }
 
@@ -44,7 +44,7 @@ export function renderTypeToClass(renderType: RenderType): string {
     case RenderType.kGrid:
       return 'grid';
     default:
-      assertNotReached('Unexpected render type');
+      assertNotReachedCase(renderType, 'Unexpected render type');
   }
 }
 

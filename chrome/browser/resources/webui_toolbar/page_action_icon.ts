@@ -7,7 +7,7 @@ import './icons.js';
 import '//resources/cr_elements/cr_icon/cr_icon.js';
 import './toolbar_chip_button.js';
 
-import {assert} from '//resources/js/assert.js';
+import {assert, assertNotReachedCase} from '//resources/js/assert.js';
 import {skColorToRgba} from '//resources/js/color_utils.js';
 import {TrackedElementManager} from '//resources/js/tracked_element/tracked_element_manager.js';
 import {ensureTransitionEndEvent} from '//resources/js/util.js';
@@ -382,8 +382,17 @@ export class PageActionIconElement extends PageActionIconElementBase {
         return PageActionTrigger.kKeyboard;
       case MenuSourceType.kMouse:
         return PageActionTrigger.kMouse;
-      default:
+      case MenuSourceType.kNone:
+      case MenuSourceType.kTouchEditMenu:
+      case MenuSourceType.kLongPress:
+      case MenuSourceType.kLongTap:
+      case MenuSourceType.kTouchHandle:
+      case MenuSourceType.kStylus:
+      case MenuSourceType.kAdjustSelection:
+      case MenuSourceType.kAdjustSelectionReset:
         throw new Error('Unknown sourceType ' + sourceType);
+      default:
+        assertNotReachedCase(sourceType);
     }
   }
 

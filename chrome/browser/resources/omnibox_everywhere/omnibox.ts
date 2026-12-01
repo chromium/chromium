@@ -26,7 +26,7 @@ import {SearchboxMixin} from '//resources/cr_components/searchbox/searchbox_mixi
 import {SearchboxSelectionMixin} from '//resources/cr_components/searchbox/searchbox_selection_mixin.js';
 import {I18nMixinLit} from '//resources/cr_elements/i18n_mixin_lit.js';
 import {WebUiListenerMixinLit} from '//resources/cr_elements/web_ui_listener_mixin_lit.js';
-import {assert} from '//resources/js/assert.js';
+import {assert, assertNotReachedCase} from '//resources/js/assert.js';
 import {EventTracker} from '//resources/js/event_tracker.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
 import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
@@ -533,8 +533,17 @@ export class OmniboxEverywhereOmniboxElement extends
         return this.i18n('lensSearchButtonLabel');
       case SelectionLineState.kFocusedButtonProfile:
         return this.$.profileIcon.getA11yLabel();
-      default:
+      case SelectionLineState.kNormal:
+      case SelectionLineState.kKeywordMode:
+      case SelectionLineState.kFocusedButtonAction:
+      case SelectionLineState.kFocusedButtonRemoveSuggestion:
+      case SelectionLineState.kFocusedButtonAim:
+      case SelectionLineState.kFocusedButtonContextEntrypoint:
+      case SelectionLineState.kCtrlEnter:
+      case SelectionLineState.kFocusedButtonContextualChip:
         return super.getSelectionA11yLabel(match, selection);
+      default:
+        assertNotReachedCase(selection.state);
     }
   }
 

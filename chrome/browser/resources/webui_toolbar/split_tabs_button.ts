@@ -6,6 +6,7 @@ import '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import '/strings.m.js';
 import './icons.js';
 
+import {assertNotReachedCase} from '//resources/js/assert.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
 import {TrackedElementManager} from '//resources/js/tracked_element/tracked_element_manager.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
@@ -98,8 +99,10 @@ export class SplitTabsButtonElement extends SplitTabsButtonElementBase {
         case SplitTabActiveLocation.kBottom:
           iconName = 'split_scene_down';
           break;
-        default:
+        case SplitTabActiveLocation.kUnspecified:
           break;
+        default:
+          assertNotReachedCase(this.state.location);
       }
     }
     if (!roundedIconsEnabled()) {
@@ -129,9 +132,11 @@ export class SplitTabsButtonElement extends SplitTabsButtonElementBase {
       case SplitTabActiveLocation.kBottom:
         labelId = 'splitTabsButtonAccNameEnabledBottom';
         break;
-      default:
+      case SplitTabActiveLocation.kUnspecified:
         labelId = 'splitTabsButtonAccNamePinned';
         break;
+      default:
+        assertNotReachedCase(this.state.location);
     }
     return loadTimeData.getString(labelId);
   }

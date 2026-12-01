@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {assert, assertNotReached} from '//resources/js/assert.js';
+import {assert, assertNotReached, assertNotReachedCase} from '//resources/js/assert.js';
 import type {Options as TrackedElementOptions} from '//resources/js/tracked_element/tracked_element_manager.js';
 import type {InsetsF, RectF} from '//resources/mojo/ui/gfx/geometry/mojom/geometry.mojom-webui.js';
 
@@ -65,8 +65,12 @@ function reflectArrowPosition(position: HelpBubbleArrowPosition) {
     case HelpBubbleArrowPosition.RIGHT_BOTTOM:
       return HelpBubbleArrowPosition.LEFT_BOTTOM;
 
-    default:
+    case HelpBubbleArrowPosition.TOP_CENTER:
+    case HelpBubbleArrowPosition.BOTTOM_CENTER:
       return position;
+
+    default:
+      assertNotReachedCase(position);
   }
 }
 
