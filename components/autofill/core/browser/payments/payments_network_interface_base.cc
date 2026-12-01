@@ -400,6 +400,7 @@ void PaymentsNetworkInterfaceBase::SetOAuth2TokenAndStartRequest() {
             "Payments servers. User agent is sent to Google Payments servers "
             "to determine the platform and return the corresponding response."
           destination: GOOGLE_OWNED_SERVICE
+          legacy_api_url: "https://payments.google.com/"
           internal {
             contacts: {
                 email: "payments-autofill-team@google.com"
