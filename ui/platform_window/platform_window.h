@@ -192,6 +192,12 @@ class COMPONENT_EXPORT(PLATFORM_WINDOW) PlatformWindow
   // specifying the decoration insets.
   virtual bool CanSetDecorationInsets() const;
 
+  // Called when the client-side decoration insets returned by
+  // `PlatformWindowDelegate::CalculateInsetsInDIP()` changed without a window
+  // state or frame type change. Adjusts the window bounds so that the area
+  // inside the decorations keeps its size.
+  virtual void OnDecorationInsetsChanged();
+
   // Sets a hint for the compositor so it can avoid unnecessarily redrawing
   // occluded portions of windows.  If |region_px| is nullopt or empty, then any
   // existing region will be reset.

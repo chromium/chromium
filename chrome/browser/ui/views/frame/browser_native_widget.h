@@ -73,6 +73,10 @@ class BrowserNativeWidget {
   // Called when the tab drag kind for this frame changes.
   virtual void TabDraggingKindChanged(TabDragKind tab_drag_kind) {}
 
+  // Called when the frame insets changed without a frame type or window state
+  // change, e.g. when entering or leaving unframed mode.
+  virtual void FrameInsetsChanged();
+
   // Returns the insets of the parts of the widget that the platform does not
   // treat as part of the window, e.g. client-drawn shadows on Linux X11. If
   // `restored` is true, returns the insets for the restored window state.

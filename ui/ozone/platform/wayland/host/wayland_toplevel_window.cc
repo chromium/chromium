@@ -588,6 +588,27 @@ bool WaylandToplevelWindow::CanSetDecorationInsets() const {
   return connection()->SupportsSetWindowGeometry();
 }
 
+void WaylandToplevelWindow::OnDecorationInsetsChanged() {
+  if (!xdg_toplevel_) {
+    return;
+  }
+  // Keep the window geometry size and derive the bounds from it with the new
+  // insets. Otherwise the window geometry, which excludes the insets, would
+  // grow or shrink (crbug.com/40276143).
+  auto state = GetLatestRequestedState();
+  if (!ShouldSetBounds(state.window_state) ||
+      state.geometry_size_dip.IsEmpty()) {
+    return;
+  }
+  const gfx::Size bounds_size = GeometrySizeToBoundsSizeDIP(
+      state.geometry_size_dip, state.window_state, state.ui_scale);
+  if (bounds_size == state.bounds_dip.size()) {
+    return;
+  }
+  state.bounds_dip.set_size(bounds_size);
+  RequestStateFromClient(state);
+}
+
 void WaylandToplevelWindow::SetOpaqueRegion(
     std::optional<std::vector<gfx::Rect>> region_px) {
   opaque_region_px_ = region_px;
