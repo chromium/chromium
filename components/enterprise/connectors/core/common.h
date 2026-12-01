@@ -119,7 +119,11 @@ enum class EnterpriseReportingEventType {
   // sent by all managed browsers and profiles for auditing purposes.
   kBrowserLaunchEvent = 14,
 
-  kMaxValue = kBrowserLaunchEvent,
+  // Browser histogram event is not reported through reporting connector; it is
+  // controlled by Chrome Enterprise UMA metrics collection.
+  kBrowserHistogramEvent = 15,
+
+  kMaxValue = kBrowserHistogramEvent,
 };
 
 // Mapping from event name to UMA enum for logging histogram.
@@ -153,6 +157,8 @@ inline constexpr auto kEventNameToUmaEnumMap =
         {kKeyBrowserLaunchEvent,
          EnterpriseReportingEventType::kBrowserLaunchEvent},
 #endif
+        {kKeyBrowserHistogramEvent,
+         EnterpriseReportingEventType::kBrowserHistogramEvent},
     });
 
 // Struct holding the necessary data to tweak the behavior of the reporting

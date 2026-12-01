@@ -163,6 +163,7 @@ TEST_F(IOSRealtimeReportingClientTest,
   // Saas usage event is independent from reporting connector, so it is
   // neither enabled nor opt-in event.
   all_reporting_events.insert(kKeySaasUsageEvent);
+  all_reporting_events.insert(kKeyBrowserHistogramEvent);
 
   EXPECT_EQ(all_reporting_events.size(), kEventNameToUmaEnumMap.size());
   for (std::string eventName : all_reporting_events) {

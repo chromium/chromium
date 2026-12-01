@@ -47,6 +47,15 @@ class MockRealtimeReportingClient
                base::OnceCallback<void(policy::CloudPolicyClient::Result)>
                    upload_callback),
               (override));
+
+  MOCK_METHOD(void,
+              ReportBrowserHistogramEvent,
+              (::chrome::cros::reporting::proto::Event event,
+               bool is_per_profile,
+               const std::string& dm_token,
+               base::OnceCallback<void(policy::CloudPolicyClient::Result)>
+                   upload_callback),
+              (override));
 };
 
 // Base class for unit tests of real-time event uploaders.

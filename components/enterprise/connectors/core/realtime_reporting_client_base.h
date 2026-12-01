@@ -85,6 +85,18 @@ class RealtimeReportingClientBase : public KeyedService,
       base::OnceCallback<void(policy::CloudPolicyClient::Result)>
           upload_callback);
 
+  // Reports a browser histogram event to the reporting server. The
+  // `per_profile` parameter determines if the browser or profile client will be
+  // used. The `dm_token` parameter is used to validate and initialize the
+  // client if it is not already initialized. The `upload_callback` will be
+  // called with the upload result.
+  virtual void ReportBrowserHistogramEvent(
+      ::chrome::cros::reporting::proto::Event event,
+      bool per_profile,
+      const std::string& dm_token,
+      base::OnceCallback<void(policy::CloudPolicyClient::Result)>
+          upload_callback);
+
   // Return the user name associated with the profile.
   virtual std::string GetProfileUserName() = 0;
 
@@ -129,7 +141,6 @@ class RealtimeReportingClientBase : public KeyedService,
       EnterpriseReportingEventType event_type,
       base::TimeTicks upload_started_at,
       policy::CloudPolicyClient::Result upload_result) = 0;
-
 
   // Creates and returns an UploadEventsRequest proto with the Device, Browser
   // and Profile protos set.

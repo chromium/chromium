@@ -24,6 +24,7 @@
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/base/testing_profile_manager.h"
+#include "components/enterprise/browser/reporting/reporting_features.h"
 #include "components/enterprise/common/proto/connectors.pb.h"
 #include "components/enterprise/common/proto/synced_from_google3/chrome_reporting_entity.pb.h"
 #include "components/enterprise/connectors/core/common.h"
@@ -147,6 +148,20 @@ google::protobuf::RepeatedPtrField<SecurityAgent> GetSecurityAgents(
 }
 
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+
+const char* StandaloneEventCaseToString(Event::EventCase event_case) {
+  switch (event_case) {
+    case Event::kSaasUsageReportEvent:
+      return "SaasUsageReportEvent";
+    case Event::kBrowserLaunchEvent:
+      return "BrowserLaunchEvent";
+    case Event::kBrowserHistogramEvent:
+      return "BrowserHistogramEvent";
+    default:
+      return "UnknownEvent";
+  }
+}
+
 class RealtimeReportingClientTestBase : public testing::Test {
  public:
   RealtimeReportingClientTestBase()
@@ -406,10 +421,11 @@ TEST_F(RealtimeReportingClientTestBase,
                               kAllReportingEnabledEvents.end());
   all_reporting_events.insert(kAllReportingOptInEvents.begin(),
                               kAllReportingOptInEvents.end());
-  // Saas usage event and browser launch event are independent from reporting
-  // connector, so it is neither enabled nor opt-in event.
+  // Saas usage, browser launch, and browser histogram events are independent
+  // from reporting connector, so they are neither enabled nor opt-in events.
   all_reporting_events.insert(kKeySaasUsageEvent);
   all_reporting_events.insert(kKeyBrowserLaunchEvent);
+  all_reporting_events.insert(kKeyBrowserHistogramEvent);
 
   EXPECT_EQ(all_reporting_events.size(), kEventNameToUmaEnumMap.size());
   for (std::string eventName : all_reporting_events) {
@@ -705,12 +721,19 @@ INSTANTIATE_TEST_SUITE_P(
 class RealtimeReportingClientStandaloneTest
     : public RealtimeReportingClientTestBase,
       public testing::WithParamInterface<
-          std::tuple<bool, policy::DeviceManagementStatus>> {
+          std::tuple<Event::EventCase, bool, policy::DeviceManagementStatus>> {
  public:
-  bool is_profile_reporting() const { return std::get<0>(GetParam()); }
+  RealtimeReportingClientStandaloneTest() {
+    scoped_feature_list_.InitAndEnableFeature(
+        enterprise_reporting::kChromeEnterpriseUMAMetricsCollection);
+  }
+
+  Event::EventCase event_case() const { return std::get<0>(GetParam()); }
+
+  bool is_profile_reporting() const { return std::get<1>(GetParam()); }
 
   policy::DeviceManagementStatus dm_status() const {
-    return std::get<1>(GetParam());
+    return std::get<2>(GetParam());
   }
 
   bool should_succeed() const {
@@ -722,30 +745,46 @@ class RealtimeReportingClientStandaloneTest
     SetUpReportingClient(is_profile_reporting());
   }
 
-  void VerifyStandaloneMetrics(EnterpriseReportingEventType event_type,
-                               const std::string& success_metric,
-                               const std::string& failure_metric) {
+  void VerifyStandaloneMetrics() {
+    SCOPED_TRACE(std::string("Failed on ") +
+                 StandaloneEventCaseToString(event_case()));
+    EnterpriseReportingEventType event_type =
+        GetUmaEnumFromEventCase(event_case());
     if (should_succeed()) {
       histogram_.ExpectUniqueSample("Enterprise.ReportingEventUploadSuccess",
                                     event_type, 1);
       histogram_.ExpectTotalCount("Enterprise.ReportingEventUploadFailure", 0);
-      histogram_.ExpectTotalCount(success_metric, 1);
+      histogram_.ExpectTotalCount(
+          GetSuccessfulUploadDurationUmaMetricName(event_type), 1);
     } else {
       histogram_.ExpectUniqueSample("Enterprise.ReportingEventUploadFailure",
                                     event_type, 1);
       histogram_.ExpectTotalCount("Enterprise.ReportingEventUploadSuccess", 0);
-      histogram_.ExpectTotalCount(failure_metric, 1);
+      histogram_.ExpectTotalCount(
+          GetFailedUploadDurationUmaMetricName(event_type), 1);
     }
   }
+
+  base::test::ScopedFeatureList scoped_feature_list_;
 };
 
-using RealtimeReportingClientSaasTest = RealtimeReportingClientStandaloneTest;
-
-TEST_P(RealtimeReportingClientSaasTest, ReportSaasUsageEvent) {
+TEST_P(RealtimeReportingClientStandaloneTest, ReportStandaloneEvent) {
   SetUpStandaloneReportingClient();
 
   ::chrome::cros::reporting::proto::Event event;
-  event.mutable_saas_usage_report_event();
+  switch (event_case()) {
+    case Event::kSaasUsageReportEvent:
+      event.mutable_saas_usage_report_event();
+      break;
+    case Event::kBrowserLaunchEvent:
+      event.mutable_browser_launch_event();
+      break;
+    case Event::kBrowserHistogramEvent:
+      event.mutable_browser_histogram_event();
+      break;
+    default:
+      NOTREACHED();
+  }
 
   base::RunLoop run_loop;
   policy::CloudPolicyClient::Result captured_result(policy::DM_STATUS_SUCCESS);
@@ -755,32 +794,58 @@ TEST_P(RealtimeReportingClientSaasTest, ReportSaasUsageEvent) {
           [&](bool include_device_info,
               ::chrome::cros::reporting::proto::UploadEventsRequest&& request,
               policy::CloudPolicyClient::ResultCallback callback) {
-            EXPECT_EQ(request.events_size(), 1);
-            EXPECT_TRUE(request.events(0).has_saas_usage_report_event());
+            EXPECT_EQ(request.events_size(), 1)
+                << "Failed on " << StandaloneEventCaseToString(event_case());
+            EXPECT_EQ(request.events(0).event_case(), event_case())
+                << "Failed on " << StandaloneEventCaseToString(event_case());
             std::move(callback).Run(
                 policy::CloudPolicyClient::Result(dm_status()));
           });
 
-  reporting_client_->ReportSaasUsageEvent(
-      event, is_profile_reporting(), "fake-token",
+  auto upload_callback =
       base::BindLambdaForTesting([&](policy::CloudPolicyClient::Result result) {
         captured_result = std::move(result);
         run_loop.Quit();
-      }));
+      });
+  switch (event_case()) {
+    case Event::kSaasUsageReportEvent:
+      reporting_client_->ReportSaasUsageEvent(event, is_profile_reporting(),
+                                              "fake-token",
+                                              std::move(upload_callback));
+      break;
+    case Event::kBrowserLaunchEvent:
+      reporting_client_->ReportBrowserLaunchEvent(event, is_profile_reporting(),
+                                                  "fake-token",
+                                                  std::move(upload_callback));
+      break;
+    case Event::kBrowserHistogramEvent:
+      reporting_client_->ReportBrowserHistogramEvent(
+          event, is_profile_reporting(), "fake-token",
+          std::move(upload_callback));
+      break;
+    default:
+      NOTREACHED();
+  }
 
   run_loop.Run();
-  EXPECT_EQ(captured_result.IsSuccess(), should_succeed());
-  EXPECT_EQ(captured_result.GetDMServerError(), dm_status());
-  VerifyStandaloneMetrics(
-      EnterpriseReportingEventType::kSaasUsageReportEvent,
-      "Enterprise.ReportingEvent.SaasUsage.UploadSuccess.Duration",
-      "Enterprise.ReportingEvent.SaasUsage.UploadFailure.Duration");
+  EXPECT_EQ(captured_result.IsSuccess(), should_succeed())
+      << "Failed on " << StandaloneEventCaseToString(event_case());
+  EXPECT_EQ(captured_result.GetDMServerError(), dm_status())
+      << "Failed on " << StandaloneEventCaseToString(event_case());
+  VerifyStandaloneMetrics();
 }
 
 INSTANTIATE_TEST_SUITE_P(
     All,
-    RealtimeReportingClientSaasTest,
-    testing::Combine(testing::Bool(),  // is_profile_reporting
+    RealtimeReportingClientStandaloneTest,
+    testing::Combine(testing::Values(Event::kSaasUsageReportEvent,
+#if !BUILDFLAG(IS_CHROMEOS)
+                                     // Browser Launch reporting is a
+                                     // Desktop-only feature (Win/Mac/Linux).
+                                     Event::kBrowserLaunchEvent,
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+                                     Event::kBrowserHistogramEvent),
+                     testing::Bool(),  // is_profile_reporting
                      testing::Values(policy::DM_STATUS_SUCCESS,
                                      policy::DM_STATUS_REQUEST_FAILED)));
 
@@ -844,10 +909,10 @@ TEST_F(RealtimeReportingClientTestBase,
   // Interleave Safe Browsing (browser scope, device DM token) and SaaS Usage
   // (profile scope, user DM token) uploads.
   reporting_client_->ReportEvent(sb_event, settings);
-  reporting_client_->ReportSaasUsageEvent(saas_event, /*is_per_profile=*/true,
+  reporting_client_->ReportSaasUsageEvent(saas_event, /*per_profile=*/true,
                                           "user-dm-token", base::DoNothing());
   reporting_client_->ReportEvent(sb_event, settings);
-  reporting_client_->ReportSaasUsageEvent(saas_event, /*is_per_profile=*/true,
+  reporting_client_->ReportSaasUsageEvent(saas_event, /*per_profile=*/true,
                                           "user-dm-token", base::DoNothing());
 
   run_loop.Run();
@@ -855,56 +920,6 @@ TEST_F(RealtimeReportingClientTestBase,
   reporting_client_->SetBrowserCloudPolicyClientForTesting(nullptr);
   reporting_client_->SetProfileCloudPolicyClientForTesting(nullptr);
 }
-
-#if !BUILDFLAG(IS_CHROMEOS)
-using RealtimeReportingClientBrowserLaunchTest =
-    RealtimeReportingClientStandaloneTest;
-
-TEST_P(RealtimeReportingClientBrowserLaunchTest, ReportBrowserLaunchEvent) {
-  // Browser Launch reporting is a Desktop-only feature (Win/Mac/Linux).
-
-  SetUpStandaloneReportingClient();
-
-  ::chrome::cros::reporting::proto::Event event;
-  event.mutable_browser_launch_event();
-
-  base::RunLoop run_loop;
-  policy::CloudPolicyClient::Result captured_result(policy::DM_STATUS_SUCCESS);
-
-  EXPECT_CALL(*client_.get(), UploadSecurityEvent(_, _, _))
-      .WillOnce(
-          [&](bool include_device_info,
-              ::chrome::cros::reporting::proto::UploadEventsRequest&& request,
-              policy::CloudPolicyClient::ResultCallback callback) {
-            EXPECT_EQ(request.events_size(), 1);
-            EXPECT_TRUE(request.events(0).has_browser_launch_event());
-            std::move(callback).Run(
-                policy::CloudPolicyClient::Result(dm_status()));
-          });
-
-  reporting_client_->ReportBrowserLaunchEvent(
-      event, is_profile_reporting(), "fake-token",
-      base::BindLambdaForTesting([&](policy::CloudPolicyClient::Result result) {
-        captured_result = std::move(result);
-        run_loop.Quit();
-      }));
-
-  run_loop.Run();
-  EXPECT_EQ(captured_result.IsSuccess(), should_succeed());
-  EXPECT_EQ(captured_result.GetDMServerError(), dm_status());
-  VerifyStandaloneMetrics(
-      EnterpriseReportingEventType::kBrowserLaunchEvent,
-      "Enterprise.ReportingEvent.BrowserLaunch.UploadSuccess.Duration",
-      "Enterprise.ReportingEvent.BrowserLaunch.UploadFailure.Duration");
-}
-
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    RealtimeReportingClientBrowserLaunchTest,
-    testing::Combine(testing::Bool(),  // is_profile_reporting
-                     testing::Values(policy::DM_STATUS_SUCCESS,
-                                     policy::DM_STATUS_REQUEST_FAILED)));
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 TEST_F(RealtimeReportingClientTestBase, GetProfileUserNameInIsolatedMode) {
   enterprise_isolated_mode::ScopedIsolatedModeOverrideForTesting

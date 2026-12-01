@@ -50,6 +50,8 @@ inline constexpr auto kUmaEnumToStringMap =
          kSaasUsageUmaMetricName},
         {EnterpriseReportingEventType::kBrowserLaunchEvent,
          kBrowserLaunchUmaMetricName},
+        {EnterpriseReportingEventType::kBrowserHistogramEvent,
+         kBrowserHistogramUmaMetricName},
     });
 
 inline constexpr auto kEventCaseToUmaEnumMap =
@@ -81,6 +83,8 @@ inline constexpr auto kEventCaseToUmaEnumMap =
          EnterpriseReportingEventType::kSaasUsageReportEvent},
         {EventCase::kBrowserLaunchEvent,
          EnterpriseReportingEventType::kBrowserLaunchEvent},
+        {EventCase::kBrowserHistogramEvent,
+         EnterpriseReportingEventType::kBrowserHistogramEvent},
     });
 
 ContentAnalysisAcknowledgement::FinalAction RuleActionToAckAction(

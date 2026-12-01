@@ -2862,6 +2862,7 @@ chromium-metrics-reviews@google.com.
   <int value="12" label="Extension telemetry event"/>
   <int value="13" label="Saas usage report event"/>
   <int value="14" label="Browser launch event"/>
+  <int value="15" label="Browser histogram event"/>
 </enum>
 
 <enum name="EnterpriseReportingUploadResult">

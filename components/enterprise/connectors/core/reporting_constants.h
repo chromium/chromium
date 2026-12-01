@@ -141,6 +141,8 @@ inline constexpr char kSaasUsageUmaMetricName[] =
     "Enterprise.ReportingEvent.SaasUsage.";
 inline constexpr char kBrowserLaunchUmaMetricName[] =
     "Enterprise.ReportingEvent.BrowserLaunch.";
+inline constexpr char kBrowserHistogramUmaMetricName[] =
+    "Enterprise.ReportingEvent.BrowserHistogram.";
 inline constexpr char kUnknownUmaMetricName[] =
     "Enterprise.ReportingEvent.Unknown.";
 

@@ -8,10 +8,12 @@
 #include <ctime>
 
 #include "base/containers/to_value_list.h"
+#include "base/feature_list.h"
 #include "base/i18n/time_formatting.h"
 #include "base/logging.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/task/thread_pool.h"
+#include "components/enterprise/browser/reporting/reporting_features.h"
 #include "components/enterprise/connectors/core/common.h"
 #include "components/enterprise/connectors/core/net_utils.h"
 #include "components/enterprise/connectors/core/reporting_event_mappings.h"
@@ -232,6 +234,20 @@ void RealtimeReportingClientBase::ReportBrowserLaunchEvent(
   ReportStandaloneEvent(std::move(event),
                         EnterpriseReportingEventType::kBrowserLaunchEvent,
                         per_profile, dm_token, std::move(callback));
+}
+
+void RealtimeReportingClientBase::ReportBrowserHistogramEvent(
+    ::chrome::cros::reporting::proto::Event event,
+    bool per_profile,
+    const std::string& dm_token,
+    base::OnceCallback<void(policy::CloudPolicyClient::Result)> callback) {
+  if (base::FeatureList::IsEnabled(
+          enterprise_reporting::kChromeEnterpriseUMAMetricsCollection)) {
+    CHECK(event.has_browser_histogram_event());
+    ReportStandaloneEvent(std::move(event),
+                          EnterpriseReportingEventType::kBrowserHistogramEvent,
+                          per_profile, dm_token, std::move(callback));
+  }
 }
 
 void RealtimeReportingClientBase::ReportStandaloneEvent(

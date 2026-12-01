@@ -35,7 +35,8 @@ constexpr auto kEventCaseToUmaMetricNameMap =
          {EventCase::kExtensionTelemetryEvent,
           kExtensionTelemetryUmaMetricName},
          {EventCase::kSaasUsageReportEvent, kSaasUsageUmaMetricName},
-         {EventCase::kBrowserLaunchEvent, kBrowserLaunchUmaMetricName}});
+         {EventCase::kBrowserLaunchEvent, kBrowserLaunchUmaMetricName},
+         {EventCase::kBrowserHistogramEvent, kBrowserHistogramUmaMetricName}});
 
 // Mapping from event case to UMA metric name.
 constexpr auto kEventCaseToEventNameMap =
