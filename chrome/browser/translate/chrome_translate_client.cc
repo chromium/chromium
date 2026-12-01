@@ -387,6 +387,9 @@ bool ChromeTranslateClient::ShowTranslateUI(
     // The Automatic translation snackbar is only shown after translation
     // has completed. The translating step is a no-op with the Snackbar.
     if (step == translate::TRANSLATE_STEP_AFTER_TRANSLATE) {
+      if (web_contents()->GetVisibility() == content::Visibility::HIDDEN) {
+        return false;
+      }
       // An automatic translation has completed show the snackbar.
       if (!auto_translate_snackbar_controller_) {
         auto_translate_snackbar_controller_ =

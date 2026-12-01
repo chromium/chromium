@@ -6,14 +6,19 @@
 
 #include <memory>
 #include <string>
+#include <utility>
 
 #include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
+#include "base/functional/bind.h"
+#include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/task/sequenced_task_runner.h"
 #include "components/translate/core/browser/translate_manager.h"
 #include "components/translate/core/browser/translate_metrics_logger.h"
 #include "components/translate/core/common/translate_metrics.h"
+#include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -47,10 +52,14 @@ class BridgeImpl : public AutoTranslateSnackbarController::Bridge {
     if (!CanShowSnackbar()) {
       return;
     }
-    Java_AutoTranslateSnackbarController_show(
-        env, java_auto_translate_snackbar_controller_,
-        std::move(target_language));
+    // Set `is_showing_` before the JNI call, as showing the snackbar can
+    // synchronously dismiss an existing snackbar and destroy `this` (or
+    // synchronously dismiss this snackbar via `WasDismissed()`).
     is_showing_ = true;
+    jni_zero::ScopedJavaLocalRef<jobject> controller(
+        java_auto_translate_snackbar_controller_);
+    Java_AutoTranslateSnackbarController_show(env, controller,
+                                              std::move(target_language));
   }
 
   bool CanShowSnackbar() override {
@@ -108,12 +117,38 @@ AutoTranslateSnackbarController::AutoTranslateSnackbarController(
                                       std::make_unique<BridgeImpl>()) {}
 
 AutoTranslateSnackbarController::~AutoTranslateSnackbarController() {
+  weak_ptr_factory_.InvalidateWeakPtrs();
+  has_pending_show_ = false;
   JNIEnv* env = jni_zero::AttachCurrentThread();
   bridge_->DismissSnackbar(env);
 }
 
 void AutoTranslateSnackbarController::ShowSnackbar(
     const std::string& target_language) {
+  // Cancel any previously queued show request so only the latest target
+  // language is displayed.
+  weak_ptr_factory_.InvalidateWeakPtrs();
+  has_pending_show_ = true;
+
+  // Defer pushing onto Android's SnackbarManager to a separate UI task.
+  // SnackbarManager.showSnackbar() can synchronously evict an UndoBarController
+  // snackbar and commit a pending tab closure, destroying WebContents (along
+  // with ChromeTranslateClient and TranslateManager) while ShowTranslateUI() is
+  // still on the stack.
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE,
+      base::BindOnce(&AutoTranslateSnackbarController::ShowSnackbarInternal,
+                     weak_ptr_factory_.GetWeakPtr(), target_language));
+}
+
+void AutoTranslateSnackbarController::ShowSnackbarInternal(
+    std::string target_language) {
+  has_pending_show_ = false;
+  if (web_contents_ &&
+      web_contents_->GetVisibility() == content::Visibility::HIDDEN) {
+    return;
+  }
+
   JNIEnv* env = jni_zero::AttachCurrentThread();
   if (bridge_->IsSnackbarShowing()) {
     bridge_->DismissSnackbar(env);
@@ -128,11 +163,13 @@ void AutoTranslateSnackbarController::ShowSnackbar(
     // when the activity is being destroyed, so there is no Snackbar to show.
     return;
   }
-  bridge_->ShowSnackbar(env, target_language);
+  // Do not access `this` after this call; showing the snackbar can
+  // synchronously destroy WebContents.
+  bridge_->ShowSnackbar(env, std::move(target_language));
 }
 
 bool AutoTranslateSnackbarController::IsShowing() {
-  return bridge_->IsSnackbarShowing();
+  return has_pending_show_ || bridge_->IsSnackbarShowing();
 }
 
 void AutoTranslateSnackbarController::OnDismissNoAction() {
@@ -141,6 +178,12 @@ void AutoTranslateSnackbarController::OnDismissNoAction() {
 
 void AutoTranslateSnackbarController::OnUndoActionPressed(
     std::string target_language) {
+  weak_ptr_factory_.InvalidateWeakPtrs();
+  has_pending_show_ = false;
+  bridge_->WasDismissed();
+  if (!translate_manager_) {
+    return;
+  }
   ReportCompactInfobarEvent(InfobarEvent::INFOBAR_REVERT);
   translate_manager_->GetActiveTranslateMetricsLogger()->LogUIInteraction(
       UIInteraction::kRevert);
@@ -149,10 +192,11 @@ void AutoTranslateSnackbarController::OnUndoActionPressed(
                                       target_language,
                                       /* auto_translate */ false,
                                       /* triggered_from_menu */ false);
-  bridge_->WasDismissed();
 }
 
 void AutoTranslateSnackbarController::NativeDismissSnackbar() {
+  weak_ptr_factory_.InvalidateWeakPtrs();
+  has_pending_show_ = false;
   JNIEnv* env = jni_zero::AttachCurrentThread();
   bridge_->DismissSnackbar(env);
 }
