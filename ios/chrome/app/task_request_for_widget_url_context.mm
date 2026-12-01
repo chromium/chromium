@@ -126,9 +126,6 @@ std::optional<WidgetKitExtensionAction> ActionForWidgetURL(NSURL* url) {
   }
 
   WidgetKitExtensionAction action = actionOpt.value();
-  default_browser::NotifyStartWithWidget(
-      feature_engagement::TrackerFactory::GetForProfile(
-          sceneState.profileState.profile));
 
   GURL externalGURL;
   TabOpeningPostOpeningAction postOpeningAction =
@@ -171,9 +168,13 @@ std::optional<WidgetKitExtensionAction> ActionForWidgetURL(NSURL* url) {
 
     case WidgetKitExtensionAction::ACTION_SHORTCUTS_OPEN: {
       std::string URLQueryParam;
-      if (net::GetValueForKeyInQuery(net::GURLWithNSURL(url), "url",
-                                     &URLQueryParam)) {
-        externalGURL = GURL(URLQueryParam);
+      if (!net::GetValueForKeyInQuery(net::GURLWithNSURL(url), "url",
+                                      &URLQueryParam)) {
+        return;
+      }
+      externalGURL = GURL(URLQueryParam);
+      if (!externalGURL.is_valid() || !externalGURL.SchemeIsHTTPOrHTTPS()) {
+        return;
       }
       targetMode = ApplicationModeForTabOpening::UNDETERMINED;
       break;
@@ -191,6 +192,10 @@ std::optional<WidgetKitExtensionAction> ActionForWidgetURL(NSURL* url) {
           base::StringPrintf("%s://%s", kChromeUIScheme, kChromeUIDinoHost));
       break;
   }
+
+  default_browser::NotifyStartWithWidget(
+      feature_engagement::TrackerFactory::GetForProfile(
+          sceneState.profileState.profile));
 
   UrlLoadParams urlLoadParams = UrlLoadParams::InNewTab(externalGURL);
   urlLoadParams.from_widget_or_siri = YES;

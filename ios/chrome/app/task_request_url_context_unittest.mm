@@ -933,6 +933,69 @@ TEST_F(TaskRequestForURLContextTest, TestWidgetURLContextExecution) {
   EXPECT_TRUE(tab_opener.completionActionExecuted);
 }
 
+// Tests that Shortcuts widget open-URL commands open valid http(s) URLs.
+TEST_F(TaskRequestForURLContextTest, TestWidgetShortcutsOpenValidHTTPURL) {
+  NSURL* url = [NSURL URLWithString:@"chromewidgetkit://shortcuts-widget/open"
+                                    @"?url=https://www.example.com/"];
+  ASSERT_TRUE(url);
+  UIOpenURLContext* context = CreateMockURLContext(url);
+
+  TaskRequestForURLContext* request =
+      [TaskRequestForURLContext taskRequestWithURLContext:context
+                                               sceneState:scene_state_
+                                              isColdStart:YES];
+  ASSERT_TRUE(request);
+
+  TaskRequestURLContextTestTabOpener* tab_opener =
+      [[TaskRequestURLContextTestTabOpener alloc]
+          initWithSceneState:scene_state_];
+  scene_state_.controller = tab_opener;
+
+  [request execute];
+
+  EXPECT_TRUE(tab_opener.tabOpeningRequested);
+  EXPECT_EQ(tab_opener.targetMode, ApplicationModeForTabOpening::UNDETERMINED);
+  EXPECT_EQ(tab_opener.urlLoadParams.web_params.url,
+            GURL("https://www.example.com/"));
+  EXPECT_TRUE(tab_opener.urlLoadParams.from_widget_or_siri);
+  EXPECT_TRUE(tab_opener.dismissOmnibox);
+}
+
+// Tests that Shortcuts widget open-URL commands discard missing, invalid, or
+// non-http(s) URLs.
+TEST_F(TaskRequestForURLContextTest, TestWidgetShortcutsOpenInvalidURLIgnored) {
+  NSArray<NSString*>* invalid_urls = @[
+    @"chromewidgetkit://shortcuts-widget/open",
+    @"chromewidgetkit://shortcuts-widget/open?url=",
+    @"chromewidgetkit://shortcuts-widget/open?url=not-a-valid-url",
+    @"chromewidgetkit://shortcuts-widget/open?url=chrome://settings",
+    @"chromewidgetkit://shortcuts-widget/open?url=javascript:void",
+    @"chromewidgetkit://shortcuts-widget/open?url=file:///path/to/test.pdf",
+  ];
+
+  for (NSString* url_string in invalid_urls) {
+    SCOPED_TRACE(base::SysNSStringToUTF8(url_string));
+    NSURL* url = [NSURL URLWithString:url_string];
+    ASSERT_TRUE(url);
+    UIOpenURLContext* context = CreateMockURLContext(url);
+
+    TaskRequestForURLContext* request =
+        [TaskRequestForURLContext taskRequestWithURLContext:context
+                                                 sceneState:scene_state_
+                                                isColdStart:YES];
+    ASSERT_TRUE(request);
+
+    TaskRequestURLContextTestTabOpener* tab_opener =
+        [[TaskRequestURLContextTestTabOpener alloc]
+            initWithSceneState:scene_state_];
+    scene_state_.controller = tab_opener;
+
+    [request execute];
+
+    EXPECT_FALSE(tab_opener.tabOpeningRequested);
+  }
+}
+
 // Tests that a file URL execution loads the physical file URL and sets the
 // chrome://external-file/ virtual URL.
 TEST_F(TaskRequestForURLContextTest, TestFileURLContextExecution) {
