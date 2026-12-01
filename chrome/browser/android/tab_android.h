@@ -248,6 +248,8 @@ class TabAndroid : public tabs::TabInterface,
   void NotifyPinnedStateChanged(bool is_pinned);
   void NotifyTabGroupChanged(
       std::optional<tab_groups::TabGroupId> tab_group_id);
+  void NotifySplitTabChanged(
+      std::optional<split_tabs::SplitTabId> split_tab_id);
   bool IsDragging() const;
   void OnDraggingStateChanged(bool is_dragging);
   using DraggingChangedCallback =
@@ -374,6 +376,9 @@ class TabAndroid : public tabs::TabInterface,
   base::RepeatingCallbackList<void(TabInterface*,
                                    std::optional<tab_groups::TabGroupId>)>
       group_changed_callback_list_;
+  base::RepeatingCallbackList<void(TabInterface*,
+                                   std::optional<split_tabs::SplitTabId>)>
+      split_changed_callback_list_;
   base::RepeatingCallbackList<void(TabInterface*, bool)>
       dragging_changed_callback_list_;
   base::RepeatingCallbackList<void(TabInterface*)> did_activate_callback_list_;

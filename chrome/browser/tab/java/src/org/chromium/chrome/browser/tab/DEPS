@@ -23,6 +23,7 @@ include_rules = [
   "+components/find_in_page/android/java",
   "+components/navigation_interception/android/java",
   "+components/security_state/content/android/java",
+  "+components/split_tabs/android/java",
   "+components/tabs/public/android",
   "+components/tab_groups",
   "+content/public/android/java/src/org/chromium/content_public",

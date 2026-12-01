@@ -982,6 +982,10 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
                 || mTabIdToTabs.indexOfKey(tab.getId()) < 0) {
             return;
         }
+
+        // TODO(crbug.com/585322223): Unsplit in Java before detaching so per-tab observers are
+        // notified via Tab#onSplitTabIdChanged(null) while keeping TabModelObservers silent, and
+        // preserve Split View state across reparenting.
         detachTabInternal(tab, DetachReason.INSERT_INTO_OTHER_WINDOW);
         invalidateCache();
         if (mCurrentTabSupplier.get() == tab) {
@@ -1717,9 +1721,13 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
                 }
             }
 
+            // Notify TabModelObserver before TabObserver to match Windows/Mac/Linux behavior.
             List<Tab> splitTabs = List.copyOf(tabs);
             for (TabModelObserver obs : mTabModelObservers) {
                 obs.onSplitTabAdded(splitTabId, splitTabs, visualData);
+            }
+            for (Tab tab : splitTabs) {
+                tab.onSplitTabIdChanged(splitTabId);
             }
 
             return splitTabId;
@@ -2873,9 +2881,13 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
                         .unsplit(assertNonNull(mNativeTabCollectionTabModelImplPtr), splitTabId);
         if (unsplitTabs.isEmpty()) return;
 
+        // Notify TabModelObserver before TabObserver to match Windows/Mac/Linux behavior.
         List<Tab> removedTabs = List.copyOf(unsplitTabs);
         for (TabModelObserver obs : mTabModelObservers) {
             obs.onSplitTabRemoved(splitTabId, removedTabs);
+        }
+        for (Tab tab : removedTabs) {
+            tab.onSplitTabIdChanged(/* splitTabId= */ null);
         }
     }
 

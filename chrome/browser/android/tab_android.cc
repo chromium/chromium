@@ -862,6 +862,11 @@ void TabAndroid::NotifyTabGroupChanged(
   group_changed_callback_list_.Notify(this, tab_group_id);
 }
 
+void TabAndroid::NotifySplitTabChanged(
+    std::optional<split_tabs::SplitTabId> split_tab_id) {
+  split_changed_callback_list_.Notify(this, split_tab_id);
+}
+
 bool TabAndroid::IsDragging() const {
   JNIEnv* env = AttachCurrentThread();
   return Java_TabImpl_isDragging(env, GetJavaObject(env));
@@ -1010,11 +1015,9 @@ base::CallbackListSubscription TabAndroid::RegisterGroupChanged(
   return group_changed_callback_list_.Add(std::move(callback));
 }
 
-// Split tabs is currently desktop only.
 base::CallbackListSubscription TabAndroid::RegisterSplitChanged(
     SplitChangedCallback callback) {
-  NOTIMPLEMENTED();
-  return base::CallbackListSubscription();
+  return split_changed_callback_list_.Add(std::move(callback));
 }
 
 base::CallbackListSubscription TabAndroid::RegisterBlockedStateChanged(

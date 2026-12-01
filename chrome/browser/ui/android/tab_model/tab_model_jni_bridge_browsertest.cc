@@ -11,6 +11,7 @@
 
 #include "base/functional/bind.h"
 #include "base/scoped_observation.h"
+#include "base/test/mock_callback.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/android/flags/chrome_cached_flags.h"
 #include "chrome/browser/android/tab_android.h"
@@ -825,15 +826,35 @@ IN_PROC_BROWSER_TEST_F(TabModelJniBridgeTest,
       observation(&observer);
   observation.Observe(tab_list);
 
+  testing::StrictMock<
+      base::MockCallback<tabs::TabInterface::SplitChangedCallback>>
+      tab_a_split_callback;
+  testing::StrictMock<
+      base::MockCallback<tabs::TabInterface::SplitChangedCallback>>
+      tab_b_split_callback;
+  base::CallbackListSubscription tab_a_sub =
+      tab_a->RegisterSplitChanged(tab_a_split_callback.Get());
+  base::CallbackListSubscription tab_b_sub =
+      tab_b->RegisterSplitChanged(tab_b_split_callback.Get());
+
   const split_tabs::SplitTabVisualData expected_visual_data(
       split_tabs::SplitTabLayout::kSideBySide, /*split_ratio=*/0.4);
 
   std::optional<split_tabs::SplitTabId> observed_split_id;
+  std::optional<split_tabs::SplitTabId> tab_a_observed_split_id;
+  std::optional<split_tabs::SplitTabId> tab_b_observed_split_id;
   EXPECT_CALL(observer, OnTabMoved).Times(0);
-  EXPECT_CALL(observer, OnSplitTabAdded(testing::Ref(*tab_list), testing::_,
-                                        testing::ElementsAre(tab_a, tab_b),
-                                        expected_visual_data))
-      .WillOnce(testing::SaveArg<1>(&observed_split_id));
+  {
+    testing::InSequence seq;
+    EXPECT_CALL(observer, OnSplitTabAdded(testing::Ref(*tab_list), testing::_,
+                                          testing::ElementsAre(tab_a, tab_b),
+                                          expected_visual_data))
+        .WillOnce(testing::SaveArg<1>(&observed_split_id));
+    EXPECT_CALL(tab_a_split_callback, Run(tab_a, testing::_))
+        .WillOnce(testing::SaveArg<1>(&tab_a_observed_split_id));
+    EXPECT_CALL(tab_b_split_callback, Run(tab_b, testing::_))
+        .WillOnce(testing::SaveArg<1>(&tab_b_observed_split_id));
+  }
 
   // Act:
   std::optional<split_tabs::SplitTabId> split_id = tab_list->CreateSplit(
@@ -842,6 +863,8 @@ IN_PROC_BROWSER_TEST_F(TabModelJniBridgeTest,
   // Assert:
   ASSERT_TRUE(split_id.has_value());
   EXPECT_EQ(observed_split_id, split_id);
+  EXPECT_EQ(tab_a_observed_split_id, split_id);
+  EXPECT_EQ(tab_b_observed_split_id, split_id);
 }
 
 IN_PROC_BROWSER_TEST_F(TabModelJniBridgeTest,
@@ -872,10 +895,29 @@ IN_PROC_BROWSER_TEST_F(TabModelJniBridgeTest,
       observation(&observer);
   observation.Observe(tab_list);
 
+  testing::StrictMock<
+      base::MockCallback<tabs::TabInterface::SplitChangedCallback>>
+      tab_0_split_callback;
+  testing::StrictMock<
+      base::MockCallback<tabs::TabInterface::SplitChangedCallback>>
+      tab_1_split_callback;
+  testing::StrictMock<
+      base::MockCallback<tabs::TabInterface::SplitChangedCallback>>
+      tab_3_split_callback;
+  base::CallbackListSubscription tab_0_sub =
+      tab_0->RegisterSplitChanged(tab_0_split_callback.Get());
+  base::CallbackListSubscription tab_1_sub =
+      tab_1->RegisterSplitChanged(tab_1_split_callback.Get());
+  base::CallbackListSubscription tab_3_sub =
+      tab_3->RegisterSplitChanged(tab_3_split_callback.Get());
+
   const split_tabs::SplitTabVisualData expected_visual_data(
       split_tabs::SplitTabLayout::kStacked, /*split_ratio=*/0.6);
 
   std::optional<split_tabs::SplitTabId> observed_split_id;
+  std::optional<split_tabs::SplitTabId> tab_0_observed_split_id;
+  std::optional<split_tabs::SplitTabId> tab_3_observed_split_id;
+  EXPECT_CALL(tab_1_split_callback, Run).Times(0);
   {
     testing::InSequence seq;
     EXPECT_CALL(observer, OnTabMoved(testing::Ref(*tab_list), tab_3,
@@ -884,6 +926,10 @@ IN_PROC_BROWSER_TEST_F(TabModelJniBridgeTest,
                                           testing::ElementsAre(tab_0, tab_3),
                                           expected_visual_data))
         .WillOnce(testing::SaveArg<1>(&observed_split_id));
+    EXPECT_CALL(tab_0_split_callback, Run(tab_0, testing::_))
+        .WillOnce(testing::SaveArg<1>(&tab_0_observed_split_id));
+    EXPECT_CALL(tab_3_split_callback, Run(tab_3, testing::_))
+        .WillOnce(testing::SaveArg<1>(&tab_3_observed_split_id));
   }
 
   // Act:
@@ -893,6 +939,8 @@ IN_PROC_BROWSER_TEST_F(TabModelJniBridgeTest,
   // Assert:
   ASSERT_TRUE(split_id.has_value());
   EXPECT_EQ(observed_split_id, split_id);
+  EXPECT_EQ(tab_0_observed_split_id, split_id);
+  EXPECT_EQ(tab_3_observed_split_id, split_id);
 }
 
 IN_PROC_BROWSER_TEST_F(TabModelJniBridgeTest,
@@ -921,8 +969,27 @@ IN_PROC_BROWSER_TEST_F(TabModelJniBridgeTest,
       observation(&observer);
   observation.Observe(tab_list);
 
-  EXPECT_CALL(observer, OnSplitTabRemoved(testing::Ref(*tab_list), *split_id,
-                                          testing::ElementsAre(tab_a, tab_b)));
+  testing::StrictMock<
+      base::MockCallback<tabs::TabInterface::SplitChangedCallback>>
+      tab_a_split_callback;
+  testing::StrictMock<
+      base::MockCallback<tabs::TabInterface::SplitChangedCallback>>
+      tab_b_split_callback;
+  base::CallbackListSubscription tab_a_sub =
+      tab_a->RegisterSplitChanged(tab_a_split_callback.Get());
+  base::CallbackListSubscription tab_b_sub =
+      tab_b->RegisterSplitChanged(tab_b_split_callback.Get());
+
+  {
+    testing::InSequence seq;
+    EXPECT_CALL(observer,
+                OnSplitTabRemoved(testing::Ref(*tab_list), *split_id,
+                                  testing::ElementsAre(tab_a, tab_b)));
+    EXPECT_CALL(tab_a_split_callback,
+                Run(tab_a, std::optional<split_tabs::SplitTabId>()));
+    EXPECT_CALL(tab_b_split_callback,
+                Run(tab_b, std::optional<split_tabs::SplitTabId>()));
+  }
 
   // Act:
   tab_list->Unsplit(*split_id);
@@ -954,11 +1021,26 @@ IN_PROC_BROWSER_TEST_F(TabModelJniBridgeTest,
       observation(&observer);
   observation.Observe(tab_list);
 
+  testing::StrictMock<
+      base::MockCallback<tabs::TabInterface::SplitChangedCallback>>
+      tab_a_split_callback;
+  testing::StrictMock<
+      base::MockCallback<tabs::TabInterface::SplitChangedCallback>>
+      tab_b_split_callback;
+  base::CallbackListSubscription tab_a_sub =
+      tab_a->RegisterSplitChanged(tab_a_split_callback.Get());
+  base::CallbackListSubscription tab_b_sub =
+      tab_b->RegisterSplitChanged(tab_b_split_callback.Get());
+
   {
     testing::InSequence seq;
     EXPECT_CALL(observer,
                 OnSplitTabRemoved(testing::Ref(*tab_list), *split_id,
                                   testing::ElementsAre(tab_a, tab_b)));
+    EXPECT_CALL(tab_a_split_callback,
+                Run(tab_a, std::optional<split_tabs::SplitTabId>()));
+    EXPECT_CALL(tab_b_split_callback,
+                Run(tab_b, std::optional<split_tabs::SplitTabId>()));
     EXPECT_CALL(observer, OnTabRemoved(testing::Ref(*tab_list), tab_a,
                                        TabRemovedReason::kDeleted));
   }

@@ -32,6 +32,7 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
+import org.chromium.base.Callback;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.Token;
 import org.chromium.base.test.util.Batch;
@@ -49,6 +50,7 @@ import org.chromium.chrome.browser.layouts.LayoutTestUtils;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabGroupCollectionData;
 import org.chromium.chrome.browser.tab.TabLaunchType;
+import org.chromium.chrome.browser.tab.TabObserver;
 import org.chromium.chrome.browser.tab.TabSelectionType;
 import org.chromium.chrome.browser.tab.TabTestUtils;
 import org.chromium.chrome.browser.tab_ui.undo_tab_close_snackbar.UndoGroupSnackbarController;
@@ -67,6 +69,7 @@ import org.chromium.components.tab_groups.TabGroupsFeatureMap;
 import org.chromium.content_public.browser.LoadUrlParams;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -265,7 +268,7 @@ public class TabCollectionTabModelImplTest {
 
     @Test
     @MediumTest
-    public void testRemoveTab_TabInSplitView_UnsplitAndNotifyOnSplitTabRemoved() {
+    public void testRemoveTab_TabInSplitView_UnsplitAndNotifyObservers() {
         // Arrange:
         Tab tab1 = createTab();
         Tab tab2 = createTab();
@@ -278,8 +281,17 @@ public class TabCollectionTabModelImplTest {
         assertNotNull(splitTabId);
 
         var modelObserver = new TestTabModelObserver();
-        ThreadUtils.runOnUiThreadBlocking(() -> mRegularModel.addObserver(modelObserver));
+        var tab1Observer = new TestTabObserver(tab1);
+        var tab2Observer = new TestTabObserver(tab2);
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    mRegularModel.addObserver(modelObserver);
+                    tab1.addObserver(tab1Observer);
+                    tab2.addObserver(tab2Observer);
+                });
         assertTrue(modelObserver.mEvents.isEmpty());
+        assertTrue(tab1Observer.mSplitTabIdChanges.isEmpty());
+        assertTrue(tab2Observer.mSplitTabIdChanges.isEmpty());
 
         // Act:
         ThreadUtils.runOnUiThreadBlocking(() -> mCollectionModel.removeTab(tab1));
@@ -290,6 +302,8 @@ public class TabCollectionTabModelImplTest {
                         new TestTabModelObserver.SplitTabRemovedEvent(
                                 splitTabId, List.of(tab1, tab2))),
                 modelObserver.mEvents);
+        assertEquals(Collections.singletonList(null), tab1Observer.mSplitTabIdChanges);
+        assertEquals(Collections.singletonList(null), tab2Observer.mSplitTabIdChanges);
         assertNull(tab1.getSplitTabId());
         assertNull(tab2.getSplitTabId());
         assertTrue(ThreadUtils.runOnUiThreadBlocking(mRegularModel::listSplits).isEmpty());
@@ -299,8 +313,10 @@ public class TabCollectionTabModelImplTest {
         // Cleanup:
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    tab1.destroy();
                     mRegularModel.removeObserver(modelObserver);
+                    tab1.removeObserver(tab1Observer);
+                    tab2.removeObserver(tab2Observer);
+                    tab1.destroy();
                 });
     }
 
@@ -495,7 +511,7 @@ public class TabCollectionTabModelImplTest {
 
     @Test
     @MediumTest
-    public void testCloseTab_SingleTabInSplitView_NotifyOnSplitTabRemoved() {
+    public void testCloseTab_SingleTabInSplitView_NotifyObservers() {
         // Arrange:
         Tab tab1 = createTab();
         Tab tab2 = createTab();
@@ -508,8 +524,17 @@ public class TabCollectionTabModelImplTest {
         assertNotNull(splitTabId);
 
         var modelObserver = new TestTabModelObserver();
-        ThreadUtils.runOnUiThreadBlocking(() -> mRegularModel.addObserver(modelObserver));
+        var tab1Observer = new TestTabObserver(tab1);
+        var tab2Observer = new TestTabObserver(tab2);
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    mRegularModel.addObserver(modelObserver);
+                    tab1.addObserver(tab1Observer);
+                    tab2.addObserver(tab2Observer);
+                });
         assertTrue(modelObserver.mEvents.isEmpty());
+        assertTrue(tab1Observer.mSplitTabIdChanges.isEmpty());
+        assertTrue(tab2Observer.mSplitTabIdChanges.isEmpty());
 
         // Act:
         ThreadUtils.runOnUiThreadBlocking(
@@ -526,11 +551,18 @@ public class TabCollectionTabModelImplTest {
                         new TestTabModelObserver.SplitTabRemovedEvent(
                                 splitTabId, List.of(tab1, tab2))),
                 modelObserver.mEvents);
+        assertEquals(Collections.singletonList(null), tab1Observer.mSplitTabIdChanges);
+        assertEquals(Collections.singletonList(null), tab2Observer.mSplitTabIdChanges);
         assertNull(tab2.getSplitTabId());
         assertTrue(ThreadUtils.runOnUiThreadBlocking(mRegularModel::listSplits).isEmpty());
 
         // Cleanup:
-        ThreadUtils.runOnUiThreadBlocking(() -> mRegularModel.removeObserver(modelObserver));
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    mRegularModel.removeObserver(modelObserver);
+                    tab1.removeObserver(tab1Observer);
+                    tab2.removeObserver(tab2Observer);
+                });
     }
 
     @Test
@@ -4902,20 +4934,34 @@ public class TabCollectionTabModelImplTest {
 
     @Test
     @MediumTest
-    public void testCreateSplit_AdjacentTabs_CreateSplitAndNotifyOnSplitTabAdded() {
+    public void testCreateSplit_AdjacentTabs_CreateSplitAndNotifyObservers() {
         // Arrange:
         Tab tab1 = createTab();
         Tab tab2 = createTab();
+        Tab otherTab = createTab();
         var visualData =
                 new SplitTabVisualData(
                         SplitTabLayout.SIDE_BY_SIDE, SplitTabVisualData.DEFAULT_SPLIT_RATIO);
         assertNull(tab1.getSplitTabId());
         assertNull(tab2.getSplitTabId());
+        assertNull(otherTab.getSplitTabId());
         assertTrue(ThreadUtils.runOnUiThreadBlocking(mRegularModel::listSplits).isEmpty());
 
         var modelObserver = new TestTabModelObserver();
-        ThreadUtils.runOnUiThreadBlocking(() -> mRegularModel.addObserver(modelObserver));
+        var tab1Observer = new TestTabObserver(tab1);
+        var tab2Observer = new TestTabObserver(tab2);
+        var otherTabObserver = new TestTabObserver(otherTab);
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    mRegularModel.addObserver(modelObserver);
+                    tab1.addObserver(tab1Observer);
+                    tab2.addObserver(tab2Observer);
+                    otherTab.addObserver(otherTabObserver);
+                });
         assertTrue(modelObserver.mEvents.isEmpty());
+        assertTrue(tab1Observer.mSplitTabIdChanges.isEmpty());
+        assertTrue(tab2Observer.mSplitTabIdChanges.isEmpty());
+        assertTrue(otherTabObserver.mSplitTabIdChanges.isEmpty());
 
         // Act:
         SplitTabId splitTabId =
@@ -4926,6 +4972,7 @@ public class TabCollectionTabModelImplTest {
         assertNotNull(splitTabId);
         assertEquals(splitTabId, tab1.getSplitTabId());
         assertEquals(splitTabId, tab2.getSplitTabId());
+        assertNull(otherTab.getSplitTabId());
         assertEquals(
                 Set.of(splitTabId), ThreadUtils.runOnUiThreadBlocking(mRegularModel::listSplits));
 
@@ -4938,17 +4985,25 @@ public class TabCollectionTabModelImplTest {
                         new TestTabModelObserver.SplitTabAddedEvent(
                                 splitTabId, List.of(tab1, tab2), visualData)),
                 modelObserver.mEvents);
+        assertEquals(List.of(splitTabId), tab1Observer.mSplitTabIdChanges);
+        assertEquals(List.of(splitTabId), tab2Observer.mSplitTabIdChanges);
+        assertTrue(otherTabObserver.mSplitTabIdChanges.isEmpty());
 
         // Cleanup:
-        ThreadUtils.runOnUiThreadBlocking(() -> mRegularModel.removeObserver(modelObserver));
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    mRegularModel.removeObserver(modelObserver);
+                    tab1.removeObserver(tab1Observer);
+                    tab2.removeObserver(tab2Observer);
+                    otherTab.removeObserver(otherTabObserver);
+                });
     }
 
     @Test
     @MediumTest
-    public void
-            testCreateSplit_NonadjacentTabs_SecondTabIsAfterFirstTab_NotifyDidMoveTabAndOnSplitTabAdded() {
+    public void testCreateSplit_NonadjacentTabs_SecondTabIsAfterFirstTab_NotifyObservers() {
         // Arrange:
-        Tab tab0 = getTabAt(0);
+        Tab tab0 = getTabAt(/* index= */ 0);
         Tab tab1 = createTab();
         Tab tab2 = createTab();
         Tab tab3 = createTab();
@@ -4958,8 +5013,40 @@ public class TabCollectionTabModelImplTest {
                         SplitTabLayout.SIDE_BY_SIDE, SplitTabVisualData.DEFAULT_SPLIT_RATIO);
 
         var modelObserver = new TestTabModelObserver();
-        ThreadUtils.runOnUiThreadBlocking(() -> mRegularModel.addObserver(modelObserver));
+        Callback<@Nullable SplitTabId> tabObserverCallback =
+                splitId -> {
+                    // Both tabs are in the Split View when either is notified.
+                    assertNotNull(splitId);
+                    assertEquals(splitId, tab1.getSplitTabId());
+                    assertEquals(splitId, tab3.getSplitTabId());
+                    assertEquals(Set.of(splitId), mRegularModel.listSplits());
+                    assertEquals(
+                            new SplitTabData(splitId, List.of(tab1, tab3), visualData),
+                            mRegularModel.getSplitTabData(splitId));
+
+                    // Tabs are already in correct order when either tab in Split View is notified.
+                    assertTabsInOrderAre(List.of(tab0, tab1, tab3, tab2));
+
+                    // TabModelObserver was notified before TabObserver.
+                    assertEquals(
+                            List.of(
+                                    new TestTabModelObserver.DidMoveTabEvent(
+                                            tab3, /* newIndex= */ 2, /* oldIndex= */ 3),
+                                    new TestTabModelObserver.SplitTabAddedEvent(
+                                            splitId, List.of(tab1, tab3), visualData)),
+                            modelObserver.mEvents);
+                };
+        var tab1Observer = new TestTabObserver(tab1, tabObserverCallback);
+        var tab3Observer = new TestTabObserver(tab3, tabObserverCallback);
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    mRegularModel.addObserver(modelObserver);
+                    tab1.addObserver(tab1Observer);
+                    tab3.addObserver(tab3Observer);
+                });
         assertTrue(modelObserver.mEvents.isEmpty());
+        assertTrue(tab1Observer.mSplitTabIdChanges.isEmpty());
+        assertTrue(tab3Observer.mSplitTabIdChanges.isEmpty());
 
         // Act:
         SplitTabId splitTabId =
@@ -4983,17 +5070,23 @@ public class TabCollectionTabModelImplTest {
                         new TestTabModelObserver.SplitTabAddedEvent(
                                 splitTabId, List.of(tab1, tab3), visualData)),
                 modelObserver.mEvents);
+        assertEquals(List.of(splitTabId), tab1Observer.mSplitTabIdChanges);
+        assertEquals(List.of(splitTabId), tab3Observer.mSplitTabIdChanges);
 
         // Cleanup:
-        ThreadUtils.runOnUiThreadBlocking(() -> mRegularModel.removeObserver(modelObserver));
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    mRegularModel.removeObserver(modelObserver);
+                    tab1.removeObserver(tab1Observer);
+                    tab3.removeObserver(tab3Observer);
+                });
     }
 
     @Test
     @MediumTest
-    public void
-            testCreateSplit_NonadjacentTabs_SecondTabIsBeforeFirstTab_NotifyDidMoveTabAndOnSplitTabAdded() {
+    public void testCreateSplit_NonadjacentTabs_SecondTabIsBeforeFirstTab_NotifyObservers() {
         // Arrange:
-        Tab tab0 = getTabAt(0);
+        Tab tab0 = getTabAt(/* index= */ 0);
         Tab tab1 = createTab();
         Tab tab2 = createTab();
         Tab tab3 = createTab();
@@ -5003,8 +5096,17 @@ public class TabCollectionTabModelImplTest {
                         SplitTabLayout.STACKED, SplitTabVisualData.DEFAULT_SPLIT_RATIO);
 
         var modelObserver = new TestTabModelObserver();
-        ThreadUtils.runOnUiThreadBlocking(() -> mRegularModel.addObserver(modelObserver));
+        var tab3Observer = new TestTabObserver(tab3);
+        var tab1Observer = new TestTabObserver(tab1);
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    mRegularModel.addObserver(modelObserver);
+                    tab3.addObserver(tab3Observer);
+                    tab1.addObserver(tab1Observer);
+                });
         assertTrue(modelObserver.mEvents.isEmpty());
+        assertTrue(tab3Observer.mSplitTabIdChanges.isEmpty());
+        assertTrue(tab1Observer.mSplitTabIdChanges.isEmpty());
 
         // Act:
         SplitTabId splitTabId =
@@ -5028,9 +5130,16 @@ public class TabCollectionTabModelImplTest {
                         new TestTabModelObserver.SplitTabAddedEvent(
                                 splitTabId, List.of(tab3, tab1), visualData)),
                 modelObserver.mEvents);
+        assertEquals(List.of(splitTabId), tab3Observer.mSplitTabIdChanges);
+        assertEquals(List.of(splitTabId), tab1Observer.mSplitTabIdChanges);
 
         // Cleanup:
-        ThreadUtils.runOnUiThreadBlocking(() -> mRegularModel.removeObserver(modelObserver));
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    mRegularModel.removeObserver(modelObserver);
+                    tab3.removeObserver(tab3Observer);
+                    tab1.removeObserver(tab1Observer);
+                });
     }
 
     @Test
@@ -5090,8 +5199,17 @@ public class TabCollectionTabModelImplTest {
                 new SplitTabVisualData(
                         SplitTabLayout.SIDE_BY_SIDE, SplitTabVisualData.DEFAULT_SPLIT_RATIO);
         var modelObserver = new TestTabModelObserver();
-        ThreadUtils.runOnUiThreadBlocking(() -> incognitoModel.addObserver(modelObserver));
+        var tab1Observer = new TestTabObserver(incognitoTab1);
+        var tab2Observer = new TestTabObserver(incognitoTab2);
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    incognitoModel.addObserver(modelObserver);
+                    incognitoTab1.addObserver(tab1Observer);
+                    incognitoTab2.addObserver(tab2Observer);
+                });
         assertTrue(modelObserver.mEvents.isEmpty());
+        assertTrue(tab1Observer.mSplitTabIdChanges.isEmpty());
+        assertTrue(tab2Observer.mSplitTabIdChanges.isEmpty());
 
         // Act & Assert: createSplit
         SplitTabId splitTabId =
@@ -5117,6 +5235,8 @@ public class TabCollectionTabModelImplTest {
                         new TestTabModelObserver.SplitTabAddedEvent(
                                 splitTabId, List.of(incognitoTab1, incognitoTab2), visualData)),
                 modelObserver.mEvents);
+        assertEquals(List.of(splitTabId), tab1Observer.mSplitTabIdChanges);
+        assertEquals(List.of(splitTabId), tab2Observer.mSplitTabIdChanges);
 
         // Act & Assert: unsplit
         ThreadUtils.runOnUiThreadBlocking(() -> incognitoModel.unsplit(splitTabId));
@@ -5127,9 +5247,16 @@ public class TabCollectionTabModelImplTest {
                         new TestTabModelObserver.SplitTabRemovedEvent(
                                 splitTabId, List.of(incognitoTab1, incognitoTab2))),
                 modelObserver.mEvents);
+        assertEquals(Arrays.asList(splitTabId, null), tab1Observer.mSplitTabIdChanges);
+        assertEquals(Arrays.asList(splitTabId, null), tab2Observer.mSplitTabIdChanges);
 
         // Cleanup:
-        ThreadUtils.runOnUiThreadBlocking(() -> incognitoModel.removeObserver(modelObserver));
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    incognitoModel.removeObserver(modelObserver);
+                    incognitoTab1.removeObserver(tab1Observer);
+                    incognitoTab2.removeObserver(tab2Observer);
+                });
     }
 
     @Test
@@ -5157,7 +5284,7 @@ public class TabCollectionTabModelImplTest {
 
     @Test
     @MediumTest
-    public void testUnsplit_SeparateTabsInPlaceAndNotifyOnSplitTabRemoved() {
+    public void testUnsplit_SeparateTabsInPlaceAndNotifyObservers() {
         // Arrange:
         Tab tab0 = getTabAt(/* index= */ 0);
         Tab tab1 = createTab();
@@ -5173,8 +5300,36 @@ public class TabCollectionTabModelImplTest {
         assertTabsInOrderAre(List.of(tab0, tab1, tab3, tab2));
 
         var modelObserver = new TestTabModelObserver();
-        ThreadUtils.runOnUiThreadBlocking(() -> mRegularModel.addObserver(modelObserver));
+        Callback<@Nullable SplitTabId> tabObserverCallback =
+                splitId -> {
+                    // Neither tab is in the Split View when either is notified.
+                    assertNull(splitId);
+                    assertNull(tab1.getSplitTabId());
+                    assertNull(tab3.getSplitTabId());
+                    assertTrue(mRegularModel.listSplits().isEmpty());
+                    assertNull(mRegularModel.getSplitTabData(splitTabId));
+
+                    // TabModelObserver was notified before TabObserver.
+                    assertEquals(
+                            List.of(
+                                    new TestTabModelObserver.SplitTabRemovedEvent(
+                                            splitTabId, List.of(tab1, tab3))),
+                            modelObserver.mEvents);
+                };
+        var tab1Observer = new TestTabObserver(tab1, tabObserverCallback);
+        var tab3Observer = new TestTabObserver(tab3, tabObserverCallback);
+        var tab2Observer = new TestTabObserver(tab2);
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    mRegularModel.addObserver(modelObserver);
+                    tab1.addObserver(tab1Observer);
+                    tab3.addObserver(tab3Observer);
+                    tab2.addObserver(tab2Observer);
+                });
         assertTrue(modelObserver.mEvents.isEmpty());
+        assertTrue(tab1Observer.mSplitTabIdChanges.isEmpty());
+        assertTrue(tab3Observer.mSplitTabIdChanges.isEmpty());
+        assertTrue(tab2Observer.mSplitTabIdChanges.isEmpty());
 
         // Act & Assert:
         // Unsplitting a non-existent SplitTabId is a no-op and does not notify observers.
@@ -5184,6 +5339,9 @@ public class TabCollectionTabModelImplTest {
         assertEquals(
                 Set.of(splitTabId), ThreadUtils.runOnUiThreadBlocking(mRegularModel::listSplits));
         assertTrue(modelObserver.mEvents.isEmpty());
+        assertTrue(tab1Observer.mSplitTabIdChanges.isEmpty());
+        assertTrue(tab3Observer.mSplitTabIdChanges.isEmpty());
+        assertTrue(tab2Observer.mSplitTabIdChanges.isEmpty());
 
         // Unsplitting the existing Split View separates tabs in place and notifies observers.
         ThreadUtils.runOnUiThreadBlocking(() -> mRegularModel.unsplit(splitTabId));
@@ -5200,9 +5358,18 @@ public class TabCollectionTabModelImplTest {
                         new TestTabModelObserver.SplitTabRemovedEvent(
                                 splitTabId, List.of(tab1, tab3))),
                 modelObserver.mEvents);
+        assertEquals(Collections.singletonList(null), tab1Observer.mSplitTabIdChanges);
+        assertEquals(Collections.singletonList(null), tab3Observer.mSplitTabIdChanges);
+        assertTrue(tab2Observer.mSplitTabIdChanges.isEmpty());
 
         // Cleanup:
-        ThreadUtils.runOnUiThreadBlocking(() -> mRegularModel.removeObserver(modelObserver));
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    mRegularModel.removeObserver(modelObserver);
+                    tab1.removeObserver(tab1Observer);
+                    tab3.removeObserver(tab3Observer);
+                    tab2.removeObserver(tab2Observer);
+                });
     }
 
     @Test
@@ -5243,6 +5410,37 @@ public class TabCollectionTabModelImplTest {
         assertFalse(closedTab.isDestroyed());
         ThreadUtils.runOnUiThreadBlocking(() -> mRegularModel.cancelTabClosure(closedTab.getId()));
         assertTabsInOrderAre(List.of(tab0, tab1, tab2, closedTab));
+    }
+
+    private static final class TestTabObserver implements TabObserver {
+        /** Recorded {@link SplitTabId} values in invocation order. */
+        private final List<@Nullable SplitTabId> mSplitTabIdChanges = new ArrayList<>();
+
+        /** The {@link Tab} expected on every {@link #onSplitTabIdChanged} callback. */
+        private final Tab mExpectedTab;
+
+        /** Optional callback invoked during {@link #onSplitTabIdChanged} to assert live state. */
+        private final @Nullable Callback<@Nullable SplitTabId> mOnSplitTabIdChangedCallback;
+
+        TestTabObserver(Tab expectedTab) {
+            this(expectedTab, /* onSplitTabIdChangedCallback= */ null);
+        }
+
+        TestTabObserver(
+                Tab expectedTab,
+                @Nullable Callback<@Nullable SplitTabId> onSplitTabIdChangedCallback) {
+            mExpectedTab = expectedTab;
+            mOnSplitTabIdChangedCallback = onSplitTabIdChangedCallback;
+        }
+
+        @Override
+        public void onSplitTabIdChanged(Tab tab, @Nullable SplitTabId splitTabId) {
+            assertEquals(mExpectedTab, tab);
+            mSplitTabIdChanges.add(splitTabId);
+            if (mOnSplitTabIdChangedCallback != null) {
+                mOnSplitTabIdChangedCallback.onResult(splitTabId);
+            }
+        }
     }
 
     private static final class TestTabModelObserver implements TabModelObserver {

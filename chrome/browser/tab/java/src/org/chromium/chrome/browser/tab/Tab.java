@@ -13,6 +13,8 @@ import androidx.annotation.ColorInt;
 import androidx.annotation.IntDef;
 import androidx.annotation.VisibleForTesting;
 
+import com.google.errorprone.annotations.RestrictedApi;
+
 import org.chromium.base.Callback;
 import org.chromium.base.UserDataHost;
 import org.chromium.base.supplier.NonNullObservableSupplier;
@@ -571,6 +573,28 @@ public interface Tab extends TabLifecycle {
     /** Called when the tab is removed from a tab model. */
     void onRemovedFromTabModel(
             LookAheadObservableSupplier<Tab> currentTabSupplier, @DetachReason int detachReason);
+
+    /**
+     * Called when this tab's {@link SplitTabId} has changed.
+     *
+     * <p>Unlike single-tab properties such as pinned state or tab group ID, creating or removing a
+     * Split View updates multiple tabs together. Native {@code TabCollection} property sync updates
+     * each tab's cached {@link SplitTabId} one tab at a time, so {@code TabCollectionTabModelImpl}
+     * calls this method only after the Split View has been completely created or removed, {@code
+     * TabModel} caches are up to date, and {@code TabModelObserver} has been notified. This avoids
+     * exposing partially updated Split View state to {@link TabObserver}s and native {@code
+     * TabInterface::RegisterSplitChanged} callbacks.
+     *
+     * <p>No-op if the tab is destroyed. Otherwise, {@link #getSplitTabId()} must already match
+     * {@code splitTabId}.
+     *
+     * @param splitTabId The expected new {@link SplitTabId}, or {@code null} if no longer in a
+     *     Split View.
+     */
+    @RestrictedApi(
+            explanation = "Should only be called by TabCollectionTabModelImpl.",
+            allowedOnPath = ".*/TabCollectionTabModelImpl\\.java$")
+    void onSplitTabIdChanged(@Nullable SplitTabId splitTabId);
 
     /**
      * Returns whether the tab is in the multi-selection set (which implicitly includes the

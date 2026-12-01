@@ -15,6 +15,7 @@ import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider
 import org.chromium.chrome.browser.tab.Tab.LoadUrlResult;
 import org.chromium.components.find_in_page.FindMatchRectsDetails;
 import org.chromium.components.find_in_page.FindNotificationDetails;
+import org.chromium.components.split_tabs.SplitTabId;
 import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.components.tabs.TabAlert;
 import org.chromium.content_public.browser.LoadUrlParams;
@@ -476,6 +477,19 @@ public interface TabObserver {
      * @param tabGroupId The new tab group ID, may be null.
      */
     default void onTabGroupIdChanged(Tab tab, @Nullable TabGroupId tabGroupId) {}
+
+    /**
+     * Broadcast that {@link SplitTabId} on a {@link Tab} has changed.
+     *
+     * <p>Invoked only after the Split View has been completely created or removed (so all tabs in
+     * the Split View reflect the updated state) and after the corresponding {@code
+     * TabModelObserver#onSplitTabAdded()} or {@code TabModelObserver#onSplitTabRemoved()}
+     * notification has been dispatched. Observers must not mutate Split Views in this method.
+     *
+     * @param tab The {@link Tab} whose Split View ID has changed.
+     * @param splitTabId The new {@link SplitTabId}, or {@code null} if no longer in a Split View.
+     */
+    default void onSplitTabIdChanged(Tab tab, @Nullable SplitTabId splitTabId) {}
 
     /**
      * Called when the animation state for the back forward session history navigation has changed.
