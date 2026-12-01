@@ -29,11 +29,14 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.LaunchIntentDispatcher;
+import org.chromium.chrome.browser.actor.ActorTask;
+import org.chromium.chrome.browser.actor.foreground_service.ActorForegroundServiceController;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.firstrun.FirstRunFlowSequencer;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
+import org.chromium.chrome.browser.notifications.NotificationConstants;
 import org.chromium.chrome.browser.notifications.NotificationPlatformBridge;
 import org.chromium.chrome.browser.partnercustomizations.PartnerBrowserCustomizations;
 import org.chromium.chrome.browser.searchwidget.SearchActivity;
@@ -41,6 +44,8 @@ import org.chromium.chrome.browser.share.send_tab_to_self.OtherDevicesShortcutCo
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabId;
 import org.chromium.chrome.browser.tabwindow.TabWindowInfo;
+import org.chromium.chrome.browser.tabwindow.TabWindowManager;
+import org.chromium.chrome.browser.tabwindow.WindowId;
 import org.chromium.chrome.browser.webapps.WebappLauncherActivity;
 import org.chromium.webapk.lib.common.WebApkConstants;
 
@@ -194,15 +199,22 @@ public class ChromeLauncherActivity extends Activity {
 
         TabWindowInfo windowInfo =
                 TabWindowManagerSingleton.getInstance().getTabWindowInfoById(tabId);
-        if (windowInfo == null) {
+        @WindowId
+        int windowId =
+                windowInfo != null ? windowInfo.windowId : resolveActorIntentWindowId(intent);
+        if (windowId == TabWindowManager.INVALID_WINDOW_ID) {
             RecordHistogram.recordEnumeratedHistogram(
                     HISTOGRAM_BRING_TAB_TO_FRONT_RESULT,
                     BringTabToFrontResult.FAILED_WINDOW_INFO_NOT_FOUND,
                     BringTabToFrontResult.NUM_ENTRIES);
             return false;
         }
-
-        boolean success = MultiWindowUtils.launchIntentInInstance(intent, windowInfo.windowId);
+        boolean success = MultiWindowUtils.launchIntentInInstance(intent, windowId);
+        if (!success && windowInfo == null) {
+            MultiWindowUtils.finishPersistedAppTask(this, windowId);
+            intent.putExtra(IntentHandler.EXTRA_WINDOW_ID, windowId);
+            intent.addFlags(Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
+        }
         RecordHistogram.recordEnumeratedHistogram(
                 HISTOGRAM_BRING_TAB_TO_FRONT_RESULT,
                 success
@@ -210,6 +222,21 @@ public class ChromeLauncherActivity extends Activity {
                         : BringTabToFrontResult.FAILED_LAUNCH_IN_INSTANCE,
                 BringTabToFrontResult.NUM_ENTRIES);
         return success;
+    }
+
+    private static @WindowId int resolveActorIntentWindowId(Intent intent) {
+        if (!IntentHandler.isActorNotificationIntent(intent)) {
+            return TabWindowManager.INVALID_WINDOW_ID;
+        }
+        ActorTask task = ActorForegroundServiceController.resolveActorIntentTask(intent);
+        int taskId =
+                task != null
+                        ? task.getId()
+                        : IntentUtils.safeGetIntExtra(
+                                intent,
+                                NotificationConstants.EXTRA_ACTOR_TASK_ID,
+                                ActorTask.INVALID_TASK_ID);
+        return LaunchIntentDispatcher.resolveBackgroundActorWindowId(taskId);
     }
 
     @SuppressWarnings(value = "UnsafeImplicitIntentLaunch")

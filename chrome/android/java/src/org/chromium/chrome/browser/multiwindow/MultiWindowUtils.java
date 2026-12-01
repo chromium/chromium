@@ -1405,6 +1405,38 @@ public class MultiWindowUtils implements ActivityStateListener {
         return true;
     }
 
+    /**
+     * Finishes and removes the persisted {@link AppTask} for {@code windowId} when it is still in
+     * Recents without a live {@link Activity}, so a replacement task can be started for the same
+     * window without orphaning the old task or hitting the max-window limit.
+     *
+     * @param context The context used to query {@link ActivityManager} tasks.
+     * @param windowId The window ID whose stale persisted task should be finished.
+     */
+    public static void finishPersistedAppTask(Context context, @WindowId int windowId) {
+        if (!isMultiInstanceApi31Enabled() || windowId == INVALID_WINDOW_ID) return;
+        if (getActivityById(windowId) != null) return;
+        int persistedTaskId = ChromeMultiInstancePersistentStore.readTaskId(windowId);
+        if (persistedTaskId == INVALID_TASK_ID) return;
+        Activity activity = ContextUtils.activityFromContext(context);
+        if (activity != null && activity.getTaskId() == persistedTaskId) {
+            return;
+        }
+        AppTask appTask;
+        if (sAppTaskIdsForTesting != null) {
+            appTask =
+                    sAppTaskIdsForTesting.contains(persistedTaskId)
+                            ? AndroidTaskUtils.getAppTaskFromId(context, persistedTaskId)
+                            : null;
+        } else {
+            appTask = getAppTasksById(context).get(persistedTaskId);
+        }
+        if (appTask != null) {
+            appTask.finishAndRemoveTask();
+            ChromeMultiInstancePersistentStore.removeTaskId(windowId);
+        }
+    }
+
     private static boolean launchIntentViaAppTask(Intent launchIntent, AppTask appTask) {
         // Remove NEW_TASK to prevent the OS from spawning a duplicate instance,
         // and strictly target the existing activity class.
@@ -1809,10 +1841,11 @@ public class MultiWindowUtils implements ActivityStateListener {
     }
 
     /* package */ static Map<Integer, AppTask> getAppTasksById(Context context) {
+        Map<Integer, AppTask> results = new HashMap<>();
         ActivityManager activityManager =
                 (ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
+        if (activityManager == null) return results;
         List<AppTask> appTasks = activityManager.getAppTasks();
-        Map<Integer, AppTask> results = new HashMap<>();
         for (AppTask task : appTasks) {
             ActivityManager.RecentTaskInfo info = AndroidTaskUtils.getTaskInfoFromTask(task);
             if (info != null) results.put(info.taskId, task);

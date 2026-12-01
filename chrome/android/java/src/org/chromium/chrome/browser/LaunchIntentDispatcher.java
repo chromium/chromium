@@ -64,6 +64,7 @@ import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabId;
 import org.chromium.chrome.browser.tabwindow.TabWindowInfo;
 import org.chromium.chrome.browser.tabwindow.TabWindowManager;
+import org.chromium.chrome.browser.tabwindow.WindowId;
 import org.chromium.chrome.browser.util.AndroidTaskUtils;
 import org.chromium.components.embedder_support.util.UrlConstants;
 import org.chromium.components.externalauth.ExternalAuthUtils;
@@ -256,15 +257,16 @@ public class LaunchIntentDispatcher {
             return Action.FINISH_ACTIVITY;
         }
 
-        int targetWindowId = resolveTargetWindowId(task);
+        @WindowId int targetWindowId = resolveTargetWindowId(task);
         if (targetWindowId != TabWindowManager.INVALID_WINDOW_ID) {
-            bringToFrontIntent.putExtra(IntentHandler.EXTRA_WINDOW_ID, targetWindowId);
             if (MultiWindowUtils.launchIntentInInstance(bringToFrontIntent, targetWindowId)) {
                 currentActivity.setResult(Activity.RESULT_OK);
                 recordExternalTriggerDispatchResult(
                         ExternalTriggerDispatchResult.ROUTED_TASK_INTERRUPT);
                 return Action.FINISH_ACTIVITY;
             }
+            MultiWindowUtils.finishPersistedAppTask(currentActivity, targetWindowId);
+            bringToFrontIntent.putExtra(IntentHandler.EXTRA_WINDOW_ID, targetWindowId);
             // Without this the launch below targets whichever task is on top rather than the
             // one holding the resolved window.
             bringToFrontIntent.addFlags(Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
@@ -283,29 +285,40 @@ public class LaunchIntentDispatcher {
      * Returns the window that should handle the interrupt, or {@link
      * TabWindowManager#INVALID_WINDOW_ID} to let the launch decide.
      */
-    private static int resolveTargetWindowId(ActorTask task) {
-        // A window whose task is gone must not be resurrected, so both candidates below are
-        // checked against the instances Android still reports as active.
-        Set<Integer> activeWindowIds =
-                MultiWindowUtils.getUsableInstanceIds(PersistedInstanceType.ACTIVE);
-
+    private static @WindowId int resolveTargetWindowId(ActorTask task) {
         @TabId int targetTabId = task.getTargetTabId();
         if (targetTabId != Tab.INVALID_TAB_ID) {
             TabWindowInfo windowInfo =
                     TabWindowManagerSingleton.getInstance().getTabWindowInfoById(targetTabId);
-            if (windowInfo != null && activeWindowIds.contains(windowInfo.windowId)) {
-                return windowInfo.windowId;
+            if (windowInfo != null && windowInfo.windowId != TabWindowManager.INVALID_WINDOW_ID) {
+                Set<Integer> activeWindowIds =
+                        MultiWindowUtils.getUsableInstanceIds(PersistedInstanceType.ACTIVE);
+                if (activeWindowIds.contains(windowInfo.windowId)) {
+                    return windowInfo.windowId;
+                }
             }
         }
 
-        int backgroundWindowId =
-                ActorForegroundServiceController.get().getWindowIdForTask(task.getId());
-        if (backgroundWindowId != TabWindowManager.INVALID_WINDOW_ID
-                && activeWindowIds.contains(backgroundWindowId)) {
-            return backgroundWindowId;
-        }
+        return resolveBackgroundActorWindowId(task.getId());
+    }
 
-        return TabWindowManager.INVALID_WINDOW_ID;
+    /**
+     * Returns the active multi-window instance ID recorded for a background Actor task, or {@link
+     * TabWindowManager#INVALID_WINDOW_ID} if none is recorded or the window is no longer active.
+     */
+    public static @WindowId int resolveBackgroundActorWindowId(int taskId) {
+        if (taskId == ActorTask.INVALID_TASK_ID) {
+            return TabWindowManager.INVALID_WINDOW_ID;
+        }
+        int backgroundWindowId = ActorForegroundServiceController.get().getWindowIdForTask(taskId);
+        if (backgroundWindowId == TabWindowManager.INVALID_WINDOW_ID) {
+            return TabWindowManager.INVALID_WINDOW_ID;
+        }
+        Set<Integer> activeWindowIds =
+                MultiWindowUtils.getUsableInstanceIds(PersistedInstanceType.ACTIVE);
+        return activeWindowIds.contains(backgroundWindowId)
+                ? backgroundWindowId
+                : TabWindowManager.INVALID_WINDOW_ID;
     }
 
     private LaunchIntentDispatcher(Activity activity, Intent intent) {

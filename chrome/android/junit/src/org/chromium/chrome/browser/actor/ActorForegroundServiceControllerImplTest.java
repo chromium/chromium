@@ -519,6 +519,46 @@ public class ActorForegroundServiceControllerImplTest {
         ActorKeyedServiceFactory.setForTesting(null);
     }
 
+    @Test
+    public void testResolveActorIntentTask_PrefersConversationIdAndFallsBackToTaskId() {
+        assertNull(ActorForegroundServiceController.resolveActorIntentTask(null));
+
+        Profile profile = mock(Profile.class);
+        ProfileManager.setLastUsedProfileForTesting(profile);
+        ActorKeyedService actorKeyedService = mock(ActorKeyedService.class);
+        ActorKeyedServiceFactory.setForTesting(actorKeyedService);
+
+        ActorTask conversationTask = mock(ActorTask.class);
+        ActorTask taskIdTask = mock(ActorTask.class);
+
+        Intent bothExtrasIntent = new Intent(Intent.ACTION_VIEW);
+        bothExtrasIntent.putExtra(GlicIntentConstants.EXTRA_CONVERSATION_ID, "conv_active");
+        bothExtrasIntent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_ID, 123);
+
+        when(actorKeyedService.getTaskByConversationId("conv_active")).thenReturn(conversationTask);
+        assertSame(
+                "Conversation ID should take precedence over task ID.",
+                conversationTask,
+                ActorForegroundServiceController.resolveActorIntentTask(bothExtrasIntent));
+        verify(actorKeyedService, never()).getTask(123);
+
+        when(actorKeyedService.getTaskByConversationId("conv_active")).thenReturn(null);
+        when(actorKeyedService.getTask(123)).thenReturn(taskIdTask);
+        assertSame(
+                "Should fall back to task ID when conversation lookup returns null.",
+                taskIdTask,
+                ActorForegroundServiceController.resolveActorIntentTask(bothExtrasIntent));
+
+        Intent taskIdOnlyIntent = new Intent(Intent.ACTION_VIEW);
+        taskIdOnlyIntent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_ID, 123);
+        assertSame(
+                taskIdTask,
+                ActorForegroundServiceController.resolveActorIntentTask(taskIdOnlyIntent));
+        verify(actorKeyedService, never()).getTaskByConversationId(null);
+
+        ActorKeyedServiceFactory.setForTesting(null);
+    }
+
     // TODO(crbug.com/585092074): Move this test to a dedicated ActorTaskTest.
     @Test
     public void testActorTask_getTargetTabId() {

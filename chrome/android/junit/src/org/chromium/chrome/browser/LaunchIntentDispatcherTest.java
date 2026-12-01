@@ -1230,6 +1230,8 @@ public class LaunchIntentDispatcherTest {
                 /* url= */ "https://www.example.com",
                 /* tabCount= */ 1,
                 /* taskId= */ 57);
+        AppTask persistedAppTask = mock(AppTask.class);
+        AndroidTaskUtils.setAppTaskForTesting(persistedAppTask);
 
         Intent intent = createGlicInterruptIntent("conv_123");
         ActorTask task = setUpGlicInterrupt("conv_123", /* taskId= */ 456, Tab.INVALID_TAB_ID);
@@ -1240,6 +1242,7 @@ public class LaunchIntentDispatcherTest {
 
         assertEquals(LaunchIntentDispatcher.Action.FINISH_ACTIVITY, result);
         assertEquals(Activity.RESULT_OK, shadowOf(mActivity).getResultCode());
+        verify(persistedAppTask).finishAndRemoveTask();
         Intent launchedIntent = shadowOf(mActivity).getNextStartedActivity();
         assertEquals(
                 "The window recorded for the background task should be reused.",
@@ -1248,6 +1251,7 @@ public class LaunchIntentDispatcherTest {
                         launchedIntent,
                         IntentHandler.EXTRA_WINDOW_ID,
                         TabWindowManager.INVALID_WINDOW_ID));
+        assertTrue((launchedIntent.getFlags() & Intent.FLAG_ACTIVITY_MULTIPLE_TASK) != 0);
     }
 
     @Test
@@ -1305,7 +1309,8 @@ public class LaunchIntentDispatcherTest {
                 /* taskId= */ 57);
         MultiWindowUtils.setActivityByWindowIdForTesting(
                 3, Robolectric.buildActivity(ChromeTabbedActivity.class).get());
-        AndroidTaskUtils.setAppTaskForTesting(mock(AppTask.class));
+        AppTask appTask = mock(AppTask.class);
+        AndroidTaskUtils.setAppTaskForTesting(appTask);
 
         Intent intent = createGlicInterruptIntent("conv_123");
         ActorTask task = setUpGlicInterrupt("conv_123", /* taskId= */ 456, Tab.INVALID_TAB_ID);
@@ -1317,6 +1322,10 @@ public class LaunchIntentDispatcherTest {
         assertEquals(LaunchIntentDispatcher.Action.FINISH_ACTIVITY, result);
         assertEquals(Activity.RESULT_OK, shadowOf(mActivity).getResultCode());
         assertNull(shadowOf(mActivity).getNextStartedActivity());
+        ArgumentCaptor<Intent> intentCaptor = ArgumentCaptor.forClass(Intent.class);
+        verify(appTask).startActivity(any(), intentCaptor.capture(), any());
+        assertFalse(intentCaptor.getValue().hasExtra(IntentHandler.EXTRA_WINDOW_ID));
+        verify(appTask, never()).finishAndRemoveTask();
     }
 
     @Test
