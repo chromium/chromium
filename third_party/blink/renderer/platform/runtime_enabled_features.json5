@@ -4017,6 +4017,12 @@
       status: "stable",
     },
     {
+      // Kill switch for rejecting non-HTML (e.g. SVG/MathML) targets in
+      // <template for> DOM patching.
+      name: "HTMLPatchingOnlyHTMLTarget",
+      status: "stable",
+    },
+    {
       // Defers image loads triggered from
       // HTMLPlugInElement::CustomStyleForLayoutObject to a DOM manipulation
       // task instead of loading synchronously during style recalc.

@@ -13,6 +13,7 @@
 #include "third_party/blink/renderer/core/dom/active_template_mutation_scope.h"
 #include "third_party/blink/renderer/core/dom/container_node.h"
 #include "third_party/blink/renderer/core/dom/document.h"
+#include "third_party/blink/renderer/core/dom/document_fragment.h"
 #include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/dom/events/event.h"
 #include "third_party/blink/renderer/core/dom/mutation_observer_interest_group.h"
@@ -25,6 +26,7 @@
 #include "third_party/blink/renderer/core/event_type_names.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/html/cross_origin_attribute.h"
+#include "third_party/blink/renderer/core/html/html_element.h"
 #include "third_party/blink/renderer/core/html/html_template_element.h"
 #include "third_party/blink/renderer/core/html/parser/external_patch_loader.h"
 #include "third_party/blink/renderer/core/html/parser/html_construction_site.h"
@@ -37,6 +39,7 @@
 #include "third_party/blink/renderer/platform/loader/fetch/resource_fetcher.h"
 #include "third_party/blink/renderer/platform/loader/subresource_integrity.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
+#include "third_party/blink/renderer/platform/wtf/casting.h"
 #include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
 #include "third_party/blink/renderer/platform/wtf/text/text_encoding.h"
 
@@ -133,10 +136,37 @@ ProcessingInstruction* FindTargetMarker(
   return nullptr;
 }
 
+// <template> contents are tokenized and built in the HTML namespace, so
+// patching into non-HTML targets (such as SVG or MathML elements, or fragments
+// parsed with a non-HTML context element) is disallowed.
+bool IsAllowedPatchTarget(const ContainerNode* target,
+                          const Element* context_element) {
+  if (!RuntimeEnabledFeatures::HTMLPatchingOnlyHTMLTargetEnabled()) {
+    return true;
+  }
+  if (!target) {
+    return false;
+  }
+  if (const auto* element = DynamicTo<Element>(target)) {
+    return IsA<HTMLElement>(*element);
+  }
+  if (const auto* shadow_root = DynamicTo<ShadowRoot>(target)) {
+    return IsA<HTMLElement>(shadow_root->host());
+  }
+  if (const auto* fragment = DynamicTo<DocumentFragment>(target)) {
+    if (fragment->IsTemplateContent()) {
+      return true;
+    }
+    return !context_element || IsA<HTMLElement>(*context_element);
+  }
+  return false;
+}
+
 }  // namespace
 
 Patch* Patch::Prepare(
     ContainerNode* scope,
+    Element* context_element,
     const AtomicString& marker_name,
     HTMLTemplateElement* template_element,
     StreamingSanitizer* parent_sanitizer,
@@ -170,7 +200,9 @@ Patch* Patch::Prepare(
   ProcessingInstruction* processing_instruction =
       FindTargetMarker(*scope, marker_name, *kMarkerTarget, *kStartTarget,
                        fragment_patch_markers);
-  if (!processing_instruction) {
+  if (!processing_instruction ||
+      !IsAllowedPatchTarget(processing_instruction->parentNode(),
+                            context_element)) {
     return nullptr;
   }
 

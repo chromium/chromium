@@ -17,6 +17,7 @@
 namespace blink {
 class ActiveTemplateInvocation;
 class ContainerNode;
+class Element;
 class ExternalPatchLoader;
 class HTMLTemplateElement;
 class Node;
@@ -28,6 +29,7 @@ class StreamingSanitizer;
 class Patch : public GarbageCollected<Patch> {
  public:
   static Patch* Prepare(ContainerNode* scope,
+                        Element* context_element,
                         const AtomicString& target,
                         HTMLTemplateElement*,
                         StreamingSanitizer* parent_sanitizer,

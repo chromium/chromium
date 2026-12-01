@@ -273,6 +273,8 @@ class HTMLConstructionSite final {
   // and a Document in all other cases.
   Member<ContainerNode> attachment_root_;
 
+  Member<Element> context_element_;
+
   Member<ParserRootInsertionPoint> root_insertion_point_;
 
   // https://html.spec.whatwg.org/C/#head-element-pointer
