@@ -323,6 +323,7 @@ android_library("javatests") {
     "//chrome/test/android:chrome_java_transit",
     "//components/browser_ui/notifications/android:java",
     "//components/browser_ui/notifications/android:test_support_java",
+    "//components/embedder_support/android:context_menu_java",
     "//components/tab_groups:tab_groups_java",
     "//content/public/android:content_java",
     "//third_party/androidx:androidx_activity_activity_java",
