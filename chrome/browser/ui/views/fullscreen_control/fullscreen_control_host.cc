@@ -217,7 +217,9 @@ void FullscreenControlHost::OnTouchEvent(const ui::TouchEvent& event) {
     return;
   }
 
-  CHECK(IsVisible(), base::NotFatalUntil::M162);
+  // TODO(crbug.com/591059483): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(IsVisible());
 
   // Hide the popup if it is showing and the user touches outside of the popup.
   if (event.type() == ui::EventType::kTouchPressed && !IsAnimating()) {
