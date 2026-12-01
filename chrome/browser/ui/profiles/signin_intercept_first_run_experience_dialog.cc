@@ -33,7 +33,6 @@
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/base/signin_switches.h"
-#include "components/sync/base/features.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/base/page_transition_types.h"
@@ -91,9 +90,7 @@ SigninInterceptFirstRunExperienceDialog::
     InterceptHistorySyncOptinHelperDelegate::
         InterceptHistorySyncOptinHelperDelegate(
             base::WeakPtr<SigninInterceptFirstRunExperienceDialog> dialog)
-    : dialog_(std::move(dialog)) {
-  CHECK(base::FeatureList::IsEnabled(syncer::kUnoPhase2FollowUp));
-}
+    : dialog_(std::move(dialog)) {}
 
 SigninInterceptFirstRunExperienceDialog::
     InterceptHistorySyncOptinHelperDelegate::
@@ -258,10 +255,7 @@ SigninInterceptFirstRunExperienceDialog::
 
 void SigninInterceptFirstRunExperienceDialog::Show() {
   RecordDialogEvent(DialogEvent::kStart);
-  Step next_step = base::FeatureList::IsEnabled(syncer::kUnoPhase2FollowUp)
-                       ? Step::kStartHistorySyncOptin
-                       : Step::kWaitForSyncedTheme;
-  DoNextStep(Step::kStart, next_step);
+  DoNextStep(Step::kStart, Step::kStartHistorySyncOptin);
 }
 
 SigninInterceptFirstRunExperienceDialog::
@@ -307,11 +301,9 @@ void SigninInterceptFirstRunExperienceDialog::DoNextStep(
     case Step::kStart:
       NOTREACHED();
     case Step::kStartHistorySyncOptin:
-      CHECK(base::FeatureList::IsEnabled(syncer::kUnoPhase2FollowUp));
       DoStartHistorySync();
       return;
     case Step::kShowHistorySyncScreen:
-      CHECK(base::FeatureList::IsEnabled(syncer::kUnoPhase2FollowUp));
       DoShowHistorySyncOptin();
       return;
     case Step::kWaitForSyncedTheme:
