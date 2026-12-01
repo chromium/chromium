@@ -19,6 +19,7 @@ import android.os.Build;
 import android.provider.Browser;
 import android.text.TextUtils;
 
+import androidx.annotation.GuardedBy;
 import androidx.annotation.IntDef;
 import androidx.annotation.OptIn;
 import androidx.browser.customtabs.CustomTabsIntent;
@@ -52,6 +53,11 @@ public class MediaViewerUtils {
     private static final String MIMETYPE_IMAGE = "image";
     private static final String MIMETYPE_VIDEO = "video";
 
+    // Held across the flag read and the PackageManager writes that depend on it, so a
+    // background update can't write a state computed from a stale flag.
+    private static final Object sMediaLauncherLock = new Object();
+
+    @GuardedBy("sMediaLauncherLock")
     private static boolean sIsMediaLauncherActivityForceEnabledForTest;
 
     /**
@@ -253,6 +259,13 @@ public class MediaViewerUtils {
     }
 
     static void synchronousUpdateMediaLauncherActivityEnabled() {
+        synchronized (sMediaLauncherLock) {
+            synchronousUpdateMediaLauncherActivityEnabledLocked();
+        }
+    }
+
+    @GuardedBy("sMediaLauncherLock")
+    private static void synchronousUpdateMediaLauncherActivityEnabledLocked() {
         Context context = ContextUtils.getApplicationContext();
         PackageManager packageManager = context.getPackageManager();
         ComponentName mediaComponentName = new ComponentName(context, MediaLauncherActivity.class);
@@ -260,12 +273,14 @@ public class MediaViewerUtils {
                 new ComponentName(
                         context, "org.chromium.chrome.browser.media.AudioLauncherActivity");
 
+        boolean enableMedia = shouldEnableMediaLauncherActivityLocked();
+        boolean enableAudio = enableMedia && !SysUtils.isLowEndDevice();
         int newMediaState =
-                shouldEnableMediaLauncherActivity()
+                enableMedia
                         ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED
                         : PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
         int newAudioState =
-                shouldEnableAudioLauncherActivity()
+                enableAudio
                         ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED
                         : PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
         // This indicates that we don't want to kill Chrome when changing component enabled
@@ -313,24 +328,27 @@ public class MediaViewerUtils {
 
     /** Force MediaLauncherActivity to be enabled for testing. */
     public static void forceEnableMediaLauncherActivityForTest() {
-        sIsMediaLauncherActivityForceEnabledForTest = true;
-        // Synchronously update to avoid race conditions in tests.
-        synchronousUpdateMediaLauncherActivityEnabled();
+        synchronized (sMediaLauncherLock) {
+            sIsMediaLauncherActivityForceEnabledForTest = true;
+            // Synchronously update to avoid race conditions in tests.
+            synchronousUpdateMediaLauncherActivityEnabledLocked();
+        }
+        // Register outside sMediaLauncherLock to avoid lock-order inversion with
+        // ResettersForTesting, which holds its own lock while running resetters.
         ResettersForTesting.register(
                 () -> {
-                    sIsMediaLauncherActivityForceEnabledForTest = false;
-                    synchronousUpdateMediaLauncherActivityEnabled();
+                    synchronized (sMediaLauncherLock) {
+                        sIsMediaLauncherActivityForceEnabledForTest = false;
+                        synchronousUpdateMediaLauncherActivityEnabledLocked();
+                    }
                 });
     }
 
-    private static boolean shouldEnableMediaLauncherActivity() {
+    @GuardedBy("sMediaLauncherLock")
+    private static boolean shouldEnableMediaLauncherActivityLocked() {
         return sIsMediaLauncherActivityForceEnabledForTest
                 || SysUtils.isLowEndDevice()
                 || isEnterpriseManaged();
-    }
-
-    private static boolean shouldEnableAudioLauncherActivity() {
-        return shouldEnableMediaLauncherActivity() && !SysUtils.isLowEndDevice();
     }
 
     private static boolean isEnterpriseManaged() {
