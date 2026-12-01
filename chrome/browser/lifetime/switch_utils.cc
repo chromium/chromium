@@ -9,6 +9,10 @@
 #include "build/build_config.h"
 #include "chrome/common/chrome_switches.h"
 
+#if BUILDFLAG(IS_LINUX)
+#include "chrome/browser/lifetime/session_manager_client_linux.h"
+#endif
+
 #if BUILDFLAG(IS_WIN)
 #include "base/strings/string_util.h"
 #endif  // BUILDFLAG(IS_WIN)
@@ -36,6 +40,9 @@ constexpr const char* kSwitchesToRemoveOnAutorestart[] = {
     switches::kMakeDefaultBrowser,
     switches::kNoStartupWindow,
     switches::kRestoreLastSession,
+#if BUILDFLAG(IS_LINUX)
+    kSmClientIdSwitch,
+#endif
     switches::kWinJumplistAction};
 
 }  // namespace

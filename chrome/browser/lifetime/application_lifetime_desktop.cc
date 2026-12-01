@@ -429,6 +429,8 @@ void SaveWindowPlacement(BrowserWindowInterface* browser) {
   }
 }
 
+}  // namespace
+
 // Saves the placement of every browser window. Windows are saved from least to
 // most recently active, so that the most recently active window is the one
 // left in the per-profile placement pref used for new windows.
@@ -445,12 +447,6 @@ void SaveAllWindowPlacements() {
       SaveWindowPlacement(browser.get());
     }
   }
-}
-
-}  // namespace
-
-void SaveAllWindowPlacementsForTesting() {
-  SaveAllWindowPlacements();
 }
 
 void SessionEnding() {

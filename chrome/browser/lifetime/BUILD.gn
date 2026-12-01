@@ -213,6 +213,11 @@ source_set("impl") {
       "session_manager_client_linux.cc",
       "xsmp_api_linux.cc",
     ]
+    deps += [
+      "//chrome/browser:flags",
+      "//chrome/browser:shell_integration_linux",
+      "//chrome/browser/headless",
+    ]
   }
 
   if (is_linux && use_dbus) {
@@ -283,6 +288,13 @@ if (!is_android) {
       sources += [
         "session_manager_client_linux_unittest.cc",
         "xsmp_api_linux_unittest.cc",
+      ]
+      deps += [
+        "//chrome/browser:flags",
+        "//chrome/common:non_code_constants",
+        "//components/prefs:test_support",
+        "//components/webui/flags",
+        "//components/webui/flags:switches",
       ]
     }
     if (is_linux && use_dbus) {

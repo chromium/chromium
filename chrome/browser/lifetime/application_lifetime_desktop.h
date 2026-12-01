@@ -55,7 +55,7 @@ void SessionEnding();
 
 // Saves the bounds and show state of every browser window, as SessionEnding()
 // does before it terminates the process without closing windows.
-void SaveAllWindowPlacementsForTesting();
+void SaveAllWindowPlacements();
 
 // Called once the application is exiting.
 void OnAppExiting();

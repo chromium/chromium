@@ -14,6 +14,7 @@
 #include <string>
 #include <vector>
 
+#include "base/base_switches.h"
 #include "base/command_line.h"
 #include "base/compiler_specific.h"
 #include "base/files/file_descriptor_watcher_posix.h"
@@ -34,12 +35,23 @@
 #include "base/strings/string_util.h"
 #include "base/test/multiprocess_test.h"
 #include "base/test/task_environment.h"
+#include "chrome/browser/about_flags.h"
 #include "chrome/browser/lifetime/xsmp_api_linux.h"
+#include "chrome/common/chrome_switches.h"
+#include "components/prefs/pref_registry_simple.h"
+#include "components/prefs/testing_pref_service.h"
+#include "components/webui/flags/feature_entry_macros.h"
+#include "components/webui/flags/flags_state.h"
+#include "components/webui/flags/flags_ui_pref_names.h"
+#include "components/webui/flags/flags_ui_switches.h"
+#include "components/webui/flags/pref_service_flags_storage.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "testing/multiprocess_func_list.h"
 
 namespace {
 
+using ::testing::ElementsAre;
 using xsmp::IceConn;
 using xsmp::SmPointer;
 using xsmp::SmProp;
@@ -440,6 +452,50 @@ MULTIPROCESS_TEST_MAIN(XsmpTestServer) {
   return RunXsmpTestServer();
 }
 
+TEST(SessionManagerClientLinuxTest, GetRestartCommandLine) {
+  base::ScopedEnvironmentVariableOverride wrapper_env(
+      "CHROME_WRAPPER", "/opt/google/chrome/google-chrome");
+  base::CommandLine cmd(base::FilePath("chrome"));
+  cmd.AppendSwitchASCII(switches::kEnableFeatures, "UserFeature");
+  cmd.AppendSwitchASCII(switches::kUserDataDir, "/tmp/profile");
+  cmd.AppendSwitch(switches::kIncognito);
+  cmd.AppendSwitch(switches::kRestoreLastSession);
+  cmd.AppendSwitch(switches::kRestart);
+  cmd.AppendSwitchASCII(kSmClientIdSwitch, "old-id");
+  cmd.AppendArg("https://www.example.com");
+
+  TestingPrefServiceSimple prefs;
+  flags_ui::PrefServiceFlagsStorage flags_storage(&prefs);
+  prefs.registry()->RegisterListPref(flags_ui::prefs::kAboutFlagsEntries);
+  prefs.registry()->RegisterDictionaryPref(
+      flags_ui::prefs::kAboutFlagsOriginLists);
+  constexpr char kExperimentName[] = "exp-flag";
+  about_flags::testing::ScopedFeatureEntries scoped_feature_entries(
+      {{kExperimentName, "Exp", "description", static_cast<unsigned short>(-1),
+        ORIGIN_LIST_VALUE_TYPE("flag-switch", "")}});
+  about_flags::SetFeatureEntryEnabled(&flags_storage, kExperimentName,
+                                      /*enable=*/true);
+  about_flags::GetCurrentFlagsState()->ConvertFlagsToSwitches(
+      &flags_storage, &cmd, flags_ui::kAddSentinels, switches::kEnableFeatures,
+      switches::kDisableFeatures);
+  ASSERT_TRUE(cmd.HasSwitch(::switches::kFlagSwitchesBegin));
+
+  base::CommandLine clone_cmd =
+      SessionManagerClientLinux::GetCloneCommandLine(cmd);
+  EXPECT_THAT(clone_cmd.argv(), ElementsAre("/opt/google/chrome/google-chrome",
+                                            "--enable-features=UserFeature",
+                                            "--user-data-dir=/tmp/profile"));
+
+  base::CommandLine restart_cmd =
+      SessionManagerClientLinux::GetRestartCommandLine(cmd, "new-id-99");
+  EXPECT_THAT(
+      restart_cmd.argv(),
+      ElementsAre("/opt/google/chrome/google-chrome",
+                  "--enable-features=UserFeature",
+                  "--user-data-dir=/tmp/profile", "--restore-last-session",
+                  "--restart", "--sm-client-id=new-id-99"));
+}
+
 // libICE and libSM are not built in //third_party/instrumented_libs, so calling
 // into the uninstrumented system libraries triggers false-positive MSan errors.
 #if defined(MEMORY_SANITIZER)
@@ -505,9 +561,8 @@ TEST(SessionManagerClientLinuxTest, MAYBE_RegistersAndHandlesSessionLifecycle) {
   EXPECT_EQ("REGISTERED prev-id-7", reader.ReadLine());
   EXPECT_EQ(
       "PROPS /usr/bin/google-chrome-stable|0|"
-      "/usr/bin/google-chrome-stable,--sm-client-id=prev-id-7,"
-      "https://example.com|/usr/bin/google-chrome-stable,"
-      "--sm-client-id=prev-id-7,https://example.com",
+      "/usr/bin/google-chrome-stable,--restore-last-session,--restart,"
+      "--sm-client-id=test-client-id-42|/usr/bin/google-chrome-stable",
       reader.ReadLine());
 
   WriteAll(cmd_write.get(), "SAVE_YOURSELF\n");

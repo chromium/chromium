@@ -12,18 +12,29 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "base/command_line.h"
 #include "base/compiler_specific.h"
 #include "base/environment.h"
+#include "base/feature_list.h"
 #include "base/files/file_descriptor_watcher_posix.h"
+#include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
 #include "base/memory/ptr_util.h"
+#include "base/nix/xdg_util.h"
+#include "chrome/browser/about_flags.h"
+#include "chrome/browser/headless/headless_mode_util.h"
+#include "chrome/browser/lifetime/application_lifetime_desktop.h"
+#include "chrome/browser/lifetime/switch_utils.h"
 #include "chrome/browser/lifetime/xsmp_api_linux.h"
+#include "chrome/browser/shell_integration_linux.h"
+#include "chrome/common/chrome_switches.h"
+#include "content/public/common/content_switches.h"
 
 using xsmp::IceConn;
 using xsmp::SmcConn;
@@ -31,6 +42,8 @@ using xsmp::SmPointer;
 using xsmp::SmProp;
 using xsmp::SmPropValue;
 using xsmp::XsmpApi;
+
+BASE_FEATURE(kLinuxXsmpSessionManagement, base::FEATURE_ENABLED_BY_DEFAULT);
 
 namespace {
 
@@ -68,6 +81,61 @@ struct SessionManagerClientLinux::Callbacks {
   static void ShutdownCancelled(SmcConn /*smc_conn*/,
                                 SmPointer /*client_data*/) {}
 };
+
+// static
+std::unique_ptr<SessionManagerClientLinux> SessionManagerClientLinux::Create() {
+  if (!base::FeatureList::IsEnabled(kLinuxXsmpSessionManagement)) {
+    return nullptr;
+  }
+  const base::CommandLine& command_line =
+      *base::CommandLine::ForCurrentProcess();
+  if (command_line.HasSwitch(switches::kBrowserTest) ||
+      headless::IsHeadlessMode() ||
+      base::nix::GetAppSandbox() == base::nix::AppSandbox::kFlatpak) {
+    return nullptr;
+  }
+  return Connect(command_line,
+                 base::BindRepeating(&chrome::SaveAllWindowPlacements),
+                 base::BindOnce(&chrome::SessionEnding));
+}
+
+// static
+base::CommandLine SessionManagerClientLinux::GetCloneCommandLine(
+    const base::CommandLine& command_line) {
+  base::FilePath program = command_line.GetProgram();
+  if (base::nix::GetAppSandbox() == base::nix::AppSandbox::kSnap ||
+      !program.IsAbsolute()) {
+    base::FilePath exe_path =
+        shell_integration_linux::internal::GetChromeExePath();
+    if (!exe_path.empty()) {
+      program = std::move(exe_path);
+    }
+  }
+
+  base::CommandLine result(program);
+  base::CommandLine::SwitchMap switches = command_line.GetSwitches();
+  about_flags::RemoveFlagsSwitches(&switches);
+  switches::RemoveSwitchesForAutostart(&switches);
+  switches.erase(switches::kRestart);
+
+  for (const auto& [name, value] : switches) {
+    result.AppendSwitchNative(name, value);
+  }
+  return result;
+}
+
+// static
+base::CommandLine SessionManagerClientLinux::GetRestartCommandLine(
+    const base::CommandLine& command_line,
+    std::string_view client_id) {
+  base::CommandLine restart = GetCloneCommandLine(command_line);
+  restart.AppendSwitch(switches::kRestoreLastSession);
+  restart.AppendSwitch(switches::kRestart);
+  if (!client_id.empty()) {
+    restart.AppendSwitchASCII(kSmClientIdSwitch, client_id);
+  }
+  return restart;
+}
 
 // static
 DISABLE_CFI_DLSYM std::unique_ptr<SessionManagerClientLinux>
@@ -160,8 +228,9 @@ DISABLE_CFI_DLSYM void SessionManagerClientLinux::SetProperties(
     return;
   }
 
-  const base::CommandLine& clone_cmd = command_line;
-  const base::CommandLine& restart_cmd = command_line;
+  const base::CommandLine clone_cmd = GetCloneCommandLine(command_line);
+  const base::CommandLine restart_cmd =
+      GetRestartCommandLine(command_line, client_id_);
 
   std::string program = restart_cmd.GetProgram().value();
   std::string user_id = GetCurrentUserName();

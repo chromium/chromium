@@ -10,6 +10,7 @@
 #include "base/environment.h"
 #include "base/metrics/histogram_functions.h"
 #include "build/build_config.h"
+#include "chrome/browser/lifetime/session_manager_client_linux.h"
 #include "ui/linux/display_server_utils.h"
 
 namespace {
@@ -55,5 +56,11 @@ ChromeBrowserMainExtraPartsLinux::~ChromeBrowserMainExtraPartsLinux() = default;
 
 void ChromeBrowserMainExtraPartsLinux::PostBrowserStart() {
   RecordDisplayServerProtocolSupport();
+  session_manager_client_ = SessionManagerClientLinux::Create();
   ChromeBrowserMainExtraPartsOzone::PostBrowserStart();
+}
+
+void ChromeBrowserMainExtraPartsLinux::PostMainMessageLoopRun() {
+  session_manager_client_.reset();
+  ChromeBrowserMainExtraPartsOzone::PostMainMessageLoopRun();
 }

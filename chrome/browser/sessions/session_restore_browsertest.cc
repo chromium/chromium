@@ -1204,7 +1204,7 @@ IN_PROC_BROWSER_TEST_F(SessionRestoreTest, SessionEndingSavesMovedWindow) {
   Profile* profile = browser()->GetProfile();
   SessionServiceTestHelper helper(profile);
 
-  chrome::SaveAllWindowPlacementsForTesting();
+  chrome::SaveAllWindowPlacements();
   const std::optional<gfx::Rect> first_initial_bounds =
       GetSavedWindowPlacementPrefBounds(profile);
   ASSERT_TRUE(first_initial_bounds.has_value());
@@ -1219,11 +1219,11 @@ IN_PROC_BROWSER_TEST_F(SessionRestoreTest, SessionEndingSavesMovedWindow) {
   ASSERT_TRUE(second_initial_bounds.has_value());
 
   // Activate before moving: deactivating a window saves its placement, which
-  // would flush the moved bounds before SaveAllWindowPlacementsForTesting().
+  // would flush the moved bounds before SaveAllWindowPlacements().
   browser()->GetWindow()->Activate();
   views::DisableActivationChangeHandlingForTests();
 
-  chrome::SaveAllWindowPlacementsForTesting();
+  chrome::SaveAllWindowPlacements();
   const std::optional<gfx::Rect> initial_saved_bounds =
       GetSavedWindowPlacementPrefBounds(profile);
   ASSERT_TRUE(initial_saved_bounds.has_value());
@@ -1263,7 +1263,7 @@ IN_PROC_BROWSER_TEST_F(SessionRestoreTest, SessionEndingSavesMovedWindow) {
   const SessionID inactive_id =
       (first_is_active ? second_browser : browser())->GetSessionID();
 
-  chrome::SaveAllWindowPlacementsForTesting();
+  chrome::SaveAllWindowPlacements();
   EXPECT_EQ(active_expected, GetSavedWindowPlacementPrefBounds(profile));
 
   // SessionService receives SetWindowBounds commands from least to most

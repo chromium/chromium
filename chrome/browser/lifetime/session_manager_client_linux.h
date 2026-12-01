@@ -7,7 +7,9 @@
 
 #include <memory>
 #include <string>
+#include <string_view>
 
+#include "base/feature_list.h"
 #include "base/files/file_descriptor_watcher_posix.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
@@ -20,15 +22,27 @@ class CommandLine;
 
 struct _SmcConn;
 
+// Controls whether Chrome registers as an XSMP client when $SESSION_MANAGER is
+// set on Linux.
+BASE_DECLARE_FEATURE(kLinuxXsmpSessionManagement);
+
 // Command-line switch passing the XSMP client ID assigned in the previous
 // desktop session so the session manager can match the relaunched instance.
 inline constexpr char kSmClientIdSwitch[] = "sm-client-id";
 
 // Connects to the desktop session manager via the X11R6 Session Management
-// Protocol (XSMP) when $SESSION_MANAGER is set, registers the restart and clone
-// commands, and handles SaveYourself and Die messages during logout.
+// Protocol (XSMP) when $SESSION_MANAGER is set. Registers SmRestartCommand so
+// session managers such as KDE's ksmserver and xfce4-session relaunch Chrome
+// and restore the previous session on login, and handles SaveYourself and Die
+// messages during logout.
 class SessionManagerClientLinux {
  public:
+  // Connects using the current process command line, saving browser window
+  // placements on SaveYourself and calling chrome::SessionEnding() on Die.
+  // Returns nullptr if the feature is disabled, in browser tests, headless
+  // mode, or Flatpak, or if Connect() fails.
+  static std::unique_ptr<SessionManagerClientLinux> Create();
+
   // Connects to $SESSION_MANAGER, resuming the client ID passed via
   // `--sm-client-id` in `command_line` if any. Returns nullptr if
   // $SESSION_MANAGER is unset, libSM/libICE are not installed, or the
@@ -38,6 +52,17 @@ class SessionManagerClientLinux {
       const base::CommandLine& command_line,
       base::RepeatingClosure save_state_cb,
       base::OnceClosure die_cb);
+
+  // Builds the command line registered in SmRestartCommand, appending
+  // `--restore-last-session`, `--restart`, and `--sm-client-id=<client_id>`,
+  // while stripping URL arguments, about:flags sentinels, and one-off switches.
+  static base::CommandLine GetRestartCommandLine(
+      const base::CommandLine& command_line,
+      std::string_view client_id);
+
+  // Builds the command line registered in SmCloneCommand.
+  static base::CommandLine GetCloneCommandLine(
+      const base::CommandLine& command_line);
 
   SessionManagerClientLinux(const SessionManagerClientLinux&) = delete;
   SessionManagerClientLinux& operator=(const SessionManagerClientLinux&) =
