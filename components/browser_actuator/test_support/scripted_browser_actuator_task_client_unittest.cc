@@ -4,10 +4,12 @@
 
 #include "components/browser_actuator/test_support/scripted_browser_actuator_task_client.h"
 
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
@@ -257,21 +259,49 @@ TEST_F(ScriptedBrowserActuatorTaskClientTest,
 }
 
 TEST_F(ScriptedBrowserActuatorTaskClientTest, EveryNamedScenarioCompletes) {
-  for (std::string_view name :
-       ScriptedBrowserActuatorTaskClient::GetScenarioNames()) {
-    SCOPED_TRACE(name);
+  struct ExpectedOutcome {
+    std::string_view name;
+    CompletionStatus status;
+    std::optional<std::string_view> error_message;
+  };
+  constexpr ExpectedOutcome kExpectedOutcomes[] = {
+      {"success", CompletionStatus::kSucceeded, std::nullopt},
+      {"failure", CompletionStatus::kFailed, std::nullopt},
+      {"server-cancelled", CompletionStatus::kCancelled, std::nullopt},
+      {"start-failed", CompletionStatus::kFailed,
+       ScriptedBrowserActuatorTaskClient::kStartFailedErrorMessage},
+      {"session-dropped", CompletionStatus::kFailed,
+       ScriptedBrowserActuatorTaskClient::kSessionDroppedErrorMessage},
+      {"long-running", CompletionStatus::kSucceeded, std::nullopt},
+      {"hangs", CompletionStatus::kFailed,
+       FakeBrowserActuatorTaskClient::kIdleTimeoutErrorMessage},
+  };
+
+  const std::vector<std::string_view> names =
+      ScriptedBrowserActuatorTaskClient::GetScenarioNames();
+  ASSERT_EQ(names.size(), std::size(kExpectedOutcomes));
+
+  for (const ExpectedOutcome& expected : kExpectedOutcomes) {
+    SCOPED_TRACE(expected.name);
     std::optional<Scenario> scenario =
-        ScriptedBrowserActuatorTaskClient::GetScenario(name);
+        ScriptedBrowserActuatorTaskClient::GetScenario(expected.name);
     ASSERT_TRUE(scenario.has_value());
     ASSERT_THAT(*scenario, Not(IsEmpty()));
 
     testing::NiceMock<MockObserver> observer;
+    Result actual_result;
+    EXPECT_CALL(observer, OnTaskCompleted(_))
+        .WillOnce(testing::SaveArg<0>(&actual_result));
+
     ScriptedBrowserActuatorTaskClient client(*scenario);
     client.StartTask(UseCase::kAutoPasswordChange, MakePayload(), &observer);
     task_environment_.FastForwardUntilNoTasksRemain();
 
-    // "hangs" ends with the idle timeout.
     EXPECT_TRUE(client.fake().is_completed());
+    EXPECT_EQ(actual_result.status, expected.status);
+    if (expected.error_message.has_value()) {
+      EXPECT_EQ(actual_result.error_message, *expected.error_message);
+    }
   }
 }
 

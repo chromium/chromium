@@ -186,9 +186,6 @@ void ScriptedBrowserActuatorTaskClient::StartTask(
     Observer* observer) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   fake_.StartTask(use_case, feature_payload, observer);
-  if (is_shut_down_) {
-    return;
-  }
   ScheduleNextStep();
 }
 
@@ -202,7 +199,6 @@ void ScriptedBrowserActuatorTaskClient::Cancel() {
 
 void ScriptedBrowserActuatorTaskClient::SimulateShutdown() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  is_shut_down_ = true;
   StopScenario();
   fake_.SimulateShutdown();
 }

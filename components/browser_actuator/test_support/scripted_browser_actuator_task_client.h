@@ -106,7 +106,6 @@ class ScriptedBrowserActuatorTaskClient : public BrowserActuatorTaskClient {
   FakeBrowserActuatorTaskClient fake_ GUARDED_BY_CONTEXT(sequence_checker_);
   Scenario scenario_ GUARDED_BY_CONTEXT(sequence_checker_);
   size_t next_step_index_ GUARDED_BY_CONTEXT(sequence_checker_) = 0;
-  bool is_shut_down_ GUARDED_BY_CONTEXT(sequence_checker_) = false;
 
   // Invalidated by `StopScenario()` so posted steps never run after
   // cancellation, shutdown, or completion, and to detect destruction of `this`

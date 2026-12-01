@@ -40,6 +40,8 @@
 
 #if BUILDFLAG(ENABLE_BROWSER_ACTUATOR_FAKE_TASK_CLIENT)
 #include "base/command_line.h"
+#include "base/location.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/test/scoped_command_line.h"
 #include "components/browser_actuator/test_support/scripted_browser_actuator_task_client.h"  // nogncheck
 #endif
@@ -399,6 +401,12 @@ TEST_F(BrowserActuatorServiceFactoryTest,
   profile.reset();
   observer.reset();
   task_client->Cancel();
+  // Flush any posted cancellation callback before destroying `task_client` so a
+  // missed detach would run against the destroyed `observer`.
+  base::RunLoop run_loop;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, run_loop.QuitClosure());
+  run_loop.Run();
   task_client.reset();
 }
 
