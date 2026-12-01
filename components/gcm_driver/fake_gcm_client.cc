@@ -46,19 +46,6 @@ std::string FakeGCMClient::GenerateGCMRegistrationID(
   return registration_id;
 }
 
-// static
-std::string FakeGCMClient::GenerateInstanceIDToken(
-    const std::string& authorized_entity,
-    const std::string& scope) {
-  if (authorized_entity.find("error") != std::string::npos) {
-    return "";
-  }
-  std::string token(authorized_entity);
-  token += ",";
-  token += scope;
-  return token;
-}
-
 FakeGCMClient::FakeGCMClient(
     const scoped_refptr<base::SequencedTaskRunner>& ui_thread,
     const scoped_refptr<base::SequencedTaskRunner>& io_thread)
@@ -135,12 +122,6 @@ void FakeGCMClient::Register(
                      std::move(gcm_registration_info), registration_id));
 }
 
-bool FakeGCMClient::ValidateRegistration(
-    scoped_refptr<RegistrationInfo> registration_info,
-    const std::string& registration_id) {
-  return true;
-}
-
 void FakeGCMClient::Unregister(
     scoped_refptr<GCMRegistrationInfo> gcm_registration_info) {
   DCHECK(io_thread_->RunsTasksInCurrentSequence());
@@ -184,56 +165,12 @@ GCMClient::GCMStatistics FakeGCMClient::GetStatistics() const {
   return statistics;
 }
 
-void FakeGCMClient::AddInstanceIDData(const std::string& app_id,
-                                      const std::string& instance_id,
-                                      const std::string& extra_data) {
-  instance_id_data_[app_id] = make_pair(instance_id, extra_data);
-}
-
-void FakeGCMClient::RemoveInstanceIDData(const std::string& app_id) {
-  instance_id_data_.erase(app_id);
-}
-
-void FakeGCMClient::GetInstanceIDData(const std::string& app_id,
-                                      std::string* instance_id,
-                                      std::string* extra_data) {
-  auto iter = instance_id_data_.find(app_id);
-  if (iter == instance_id_data_.end()) {
-    instance_id->clear();
-    extra_data->clear();
-    return;
-  }
-
-  *instance_id = iter->second.first;
-  *extra_data = iter->second.second;
-}
-
-void FakeGCMClient::GetToken(scoped_refptr<InstanceIDTokenInfo> token_info,
-                             GetTokenCallback callback) {
-  DCHECK(io_thread_->RunsTasksInCurrentSequence());
-  CHECK(token_info);
-  CHECK(instance_id_data_.contains(token_info->app_id));
-
-  std::string token =
-      GenerateInstanceIDToken(token_info->authorized_entity, token_info->scope);
-  Result result = token.empty() ? SERVER_ERROR : SUCCESS;
-  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE, base::BindOnce(std::move(callback), std::move(token), result));
-}
-
-void FakeGCMClient::DeleteToken(scoped_refptr<InstanceIDTokenInfo> token_info,
-                                DeleteTokenCallback callback) {
-  DCHECK(io_thread_->RunsTasksInCurrentSequence());
-  CHECK(token_info);
-  CHECK(instance_id_data_.contains(token_info->app_id));
-  CHECK(callback);
-
-  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE, base::BindOnce(std::move(callback), SUCCESS));
-}
-
 void FakeGCMClient::WaitForInitialConnectionReady(base::OnceClosure callback) {
   NOTIMPLEMENTED();
+}
+
+GCMRegistrationManager* FakeGCMClient::GetRegistrationManager() {
+  return &registration_manager_;
 }
 
 void FakeGCMClient::PerformDelayedStart() {

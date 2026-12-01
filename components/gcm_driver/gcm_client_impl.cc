@@ -8,7 +8,6 @@
 
 #include <memory>
 #include <string_view>
-#include <tuple>
 #include <utility>
 
 #include "base/check_op.h"
@@ -338,51 +337,6 @@ void GCMClientImpl::ResetStore() {
                                      weak_ptr_factory_.GetWeakPtr()));
 }
 
-void GCMClientImpl::AddInstanceIDData(const std::string& app_id,
-                                      const std::string& instance_id,
-                                      const std::string& extra_data) {
-  DCHECK(io_task_runner_->RunsTasksInCurrentSequence());
-  CHECK(registration_manager_);
-  registration_manager_->AddInstanceIDData(app_id, instance_id, extra_data);
-}
-
-void GCMClientImpl::RemoveInstanceIDData(const std::string& app_id) {
-  DCHECK(io_task_runner_->RunsTasksInCurrentSequence());
-  CHECK(registration_manager_);
-  registration_manager_->RemoveInstanceIDData(app_id);
-}
-
-void GCMClientImpl::GetInstanceIDData(const std::string& app_id,
-                                      std::string* instance_id,
-                                      std::string* extra_data) {
-  CHECK(instance_id);
-  CHECK(extra_data);
-  CHECK(registration_manager_);
-  std::tie(*instance_id, *extra_data) =
-      registration_manager_->GetInstanceIDData(app_id);
-}
-
-void GCMClientImpl::GetToken(scoped_refptr<InstanceIDTokenInfo> token_info,
-                             GetTokenCallback callback) {
-  // TODO(crbug.com/589587357): Upgrade to `CHECK_EQ` once
-  // `GCMDriverDesktop::OnStoreReset()` re-gates `delayed_task_controller_`.
-  DCHECK_EQ(state_, READY);
-  DCHECK(io_task_runner_->RunsTasksInCurrentSequence());
-  CHECK(registration_manager_);
-  registration_manager_->GetToken(std::move(token_info), std::move(callback));
-}
-
-void GCMClientImpl::DeleteToken(scoped_refptr<InstanceIDTokenInfo> token_info,
-                                DeleteTokenCallback callback) {
-  // TODO(crbug.com/589587357): Upgrade to `CHECK_EQ` once
-  // `GCMDriverDesktop::OnStoreReset()` re-gates `delayed_task_controller_`.
-  DCHECK_EQ(state_, READY);
-  DCHECK(io_task_runner_->RunsTasksInCurrentSequence());
-  CHECK(registration_manager_);
-  registration_manager_->DeleteToken(std::move(token_info),
-                                     std::move(callback));
-}
-
 void GCMClientImpl::WaitForInitialConnectionReady(base::OnceClosure callback) {
   DCHECK(io_task_runner_->RunsTasksInCurrentSequence());
   // TODO(crbug.com/589587357): Upgrade to `CHECK_EQ(state_, READY)` once
@@ -564,6 +518,7 @@ void GCMClientImpl::ResetCache() {
   if (registration_manager_) {
     registration_manager_->SetDeviceCheckinInfo(device_checkin_info_);
     registration_manager_->CancelPendingRequests();
+    registration_manager_->OnStoreClosed();
   }
 }
 
@@ -612,16 +567,6 @@ void GCMClientImpl::OnRegisterFinished(
     Result result) {
   observers_.Notify(&Observer::OnRegisterFinished,
                     std::move(gcm_registration_info), registration_id, result);
-}
-
-bool GCMClientImpl::ValidateRegistration(
-    scoped_refptr<RegistrationInfo> registration_info,
-    const std::string& registration_id) {
-  DCHECK_EQ(state_, READY);
-  DCHECK(io_task_runner_->RunsTasksInCurrentSequence());
-  CHECK(registration_manager_);
-  return registration_manager_->ValidateRegistration(
-      std::move(registration_info), registration_id);
 }
 
 void GCMClientImpl::Unregister(
@@ -742,10 +687,11 @@ GCMClient::GCMStatistics GCMClientImpl::GetStatistics() const {
   }
 
   recorder_.CollectActivities(&stats.recorded_activities);
-
-  CHECK(registration_manager_);
-  stats.registered_app_ids = registration_manager_->GetRegisteredAppIds();
   return stats;
+}
+
+GCMRegistrationManager* GCMClientImpl::GetRegistrationManager() {
+  return registration_manager_.get();
 }
 
 void GCMClientImpl::OnActivityRecorded() {

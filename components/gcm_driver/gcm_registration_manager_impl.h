@@ -74,6 +74,10 @@ class GCMRegistrationManagerImpl : public GCMRegistrationManager {
   // Populates cached registration and Instance ID data from `load_result`.
   void OnRegistrationDataLoaded(const GCMStore::LoadResult& load_result);
 
+  // Marks cached store data as unloaded when the client stops or destroys the
+  // store.
+  void OnStoreClosed();
+
   // Returns true if at least one standalone app is registered for GCM.
   bool HasStandaloneRegisteredApp() const;
 
@@ -203,6 +207,13 @@ class GCMRegistrationManagerImpl : public GCMRegistrationManager {
 
   fcm::CheckinInfo device_checkin_info_;
   GServicesSettings gservices_settings_;
+
+  // True once registration and Instance ID data has been loaded from
+  // `gcm_store_` and until the store is closed.
+  // TODO(crbug.com/589587357): Upgrade `DCHECK(is_store_loaded_)` calls to
+  // `CHECK` once `GCMDriverDesktop::OnStoreReset()` re-gates
+  // `delayed_task_controller_`.
+  bool is_store_loaded_ = false;
 
   // Cached registration info.
   RegistrationInfoMap registrations_;

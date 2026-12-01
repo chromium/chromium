@@ -27,6 +27,7 @@
 #include "components/gcm_driver/fake_gcm_app_handler.h"
 #include "components/gcm_driver/fake_gcm_client.h"
 #include "components/gcm_driver/fake_gcm_client_factory.h"
+#include "components/gcm_driver/fake_gcm_registration_manager.h"
 #include "components/gcm_driver/gcm_app_handler.h"
 #include "components/gcm_driver/gcm_client_factory.h"
 #include "components/gcm_driver/instance_id/instance_id.h"
@@ -1015,7 +1016,7 @@ TEST_F(GCMDriverInstanceIDTest, GetToken) {
   AddInstanceIDData(kTestAppID1, kInstanceID1, "Foo");
 
   const std::string expected_token =
-      FakeGCMClient::GenerateInstanceIDToken(kUserID1, kScope);
+      FakeGCMRegistrationManager::GenerateInstanceIDToken(kUserID1, kScope);
   GetToken(kTestAppID1, kUserID1, kScope, GCMDriverTest::WAIT);
 
   EXPECT_EQ(expected_token, registration_id());
@@ -1064,7 +1065,7 @@ TEST_F(GCMDriverInstanceIDTest, DeleteToken) {
   AddInstanceIDData(kTestAppID1, kInstanceID1, "Foo");
 
   const std::string expected_token =
-      FakeGCMClient::GenerateInstanceIDToken(kUserID1, kScope);
+      FakeGCMRegistrationManager::GenerateInstanceIDToken(kUserID1, kScope);
   GetToken(kTestAppID1, kUserID1, kScope, GCMDriverTest::WAIT);
   EXPECT_EQ(expected_token, registration_id());
   EXPECT_EQ(GCMClient::SUCCESS, registration_result());
@@ -1128,7 +1129,7 @@ TEST_F(GCMDriverInstanceIDTest, StopClearsPendingTokenCallbacks) {
   PumpUILoop();
 
   const std::string expected_token =
-      FakeGCMClient::GenerateInstanceIDToken(kUserID1, kScope);
+      FakeGCMRegistrationManager::GenerateInstanceIDToken(kUserID1, kScope);
   GetToken(kTestAppID1, kUserID1, kScope, GCMDriverTest::WAIT);
   EXPECT_EQ(expected_token, registration_id());
   EXPECT_EQ(GCMClient::SUCCESS, registration_result());
@@ -1168,7 +1169,8 @@ TEST_F(GCMDriverInstanceIDTest,
                         /*time_to_live=*/base::TimeDelta(),
                         /*flags=*/{}, get_token_future.GetCallback());
   const auto& [token, result] = get_token_future.Get();
-  EXPECT_EQ(FakeGCMClient::GenerateInstanceIDToken(kUserID1, kScope), token);
+  EXPECT_EQ(FakeGCMRegistrationManager::GenerateInstanceIDToken(kUserID1, kScope),
+            token);
   EXPECT_EQ(InstanceID::SUCCESS, result);
 
   // Verify `GCMClient` now stores `generated_id`.

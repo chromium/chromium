@@ -114,8 +114,6 @@ class GCMClientImpl : public GCMClient,
   void Stop() override;
   void Register(
       scoped_refptr<GCMRegistrationInfo> gcm_registration_info) override;
-  bool ValidateRegistration(scoped_refptr<RegistrationInfo> registration_info,
-                            const std::string& registration_id) override;
   void Unregister(
       scoped_refptr<GCMRegistrationInfo> gcm_registration_info) override;
   void Send(const std::string& app_id,
@@ -126,18 +124,8 @@ class GCMClientImpl : public GCMClient,
   void SetRecording(bool recording) override;
   void ClearActivityLogs() override;
   GCMStatistics GetStatistics() const override;
-  void AddInstanceIDData(const std::string& app_id,
-                         const std::string& instance_id,
-                         const std::string& extra_data) override;
-  void RemoveInstanceIDData(const std::string& app_id) override;
-  void GetInstanceIDData(const std::string& app_id,
-                         std::string* instance_id,
-                         std::string* extra_data) override;
-  void GetToken(scoped_refptr<InstanceIDTokenInfo> token_info,
-                GetTokenCallback callback) override;
-  void DeleteToken(scoped_refptr<InstanceIDTokenInfo> token_info,
-                   DeleteTokenCallback callback) override;
   void WaitForInitialConnectionReady(base::OnceClosure callback) override;
+  GCMRegistrationManager* GetRegistrationManager() override;
 
   // GCMStatsRecorder::Delegate implemenation.
   void OnActivityRecorded() override;

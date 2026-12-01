@@ -163,7 +163,13 @@ void GCMRegistrationManagerImpl::OnRegistrationDataLoaded(
     }
   }
 
+  is_store_loaded_ = true;
   RemoveDeprecatedData();
+}
+
+void GCMRegistrationManagerImpl::OnStoreClosed() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  is_store_loaded_ = false;
 }
 
 bool GCMRegistrationManagerImpl::HasStandaloneRegisteredApp() const {
@@ -344,6 +350,7 @@ void GCMRegistrationManagerImpl::GetToken(
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   // TODO(crbug.com/589587357): Upgrade readiness `DCHECK`s to `CHECK`s once
   // `GCMDriverDesktop::OnStoreReset()` re-gates `delayed_task_controller_`.
+  DCHECK(is_store_loaded_);
   DCHECK(device_checkin_info_.IsValid());
   CHECK(token_info);
   CHECK(callback);
@@ -381,6 +388,7 @@ void GCMRegistrationManagerImpl::DeleteToken(
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   // TODO(crbug.com/589587357): Upgrade readiness `DCHECK`s to `CHECK`s once
   // `GCMDriverDesktop::OnStoreReset()` re-gates `delayed_task_controller_`.
+  DCHECK(is_store_loaded_);
   DCHECK(device_checkin_info_.IsValid());
   CHECK(token_info);
   CHECK(callback);
@@ -418,6 +426,7 @@ bool GCMRegistrationManagerImpl::ValidateRegistration(
     scoped_refptr<RegistrationInfo> registration_info,
     const std::string& registration_id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  DCHECK(is_store_loaded_);
 
   // Must have a cached registration.
   RegistrationInfoMap::const_iterator registrations_iter =
@@ -465,6 +474,7 @@ void GCMRegistrationManagerImpl::AddInstanceIDData(
     const std::string& instance_id,
     const std::string& extra_data) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  DCHECK(is_store_loaded_);
   // `InstanceIDImpl` re-sends the Instance ID before every token operation;
   // skip unchanged entries to avoid a synchronous LevelDB write on startup.
   auto iter = instance_id_data_.find(app_id);
@@ -484,6 +494,7 @@ void GCMRegistrationManagerImpl::AddInstanceIDData(
 void GCMRegistrationManagerImpl::RemoveInstanceIDData(
     const std::string& app_id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  DCHECK(is_store_loaded_);
   instance_id_data_.erase(app_id);
   // TODO(crbug.com/40691191): Implement proper error handling.
   gcm_store_->RemoveInstanceIDData(app_id, base::DoNothing());
@@ -492,6 +503,7 @@ void GCMRegistrationManagerImpl::RemoveInstanceIDData(
 std::pair<std::string, std::string>
 GCMRegistrationManagerImpl::GetInstanceIDData(const std::string& app_id) const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  DCHECK(is_store_loaded_);
   auto iter = instance_id_data_.find(app_id);
   if (iter == instance_id_data_.end()) {
     return {};

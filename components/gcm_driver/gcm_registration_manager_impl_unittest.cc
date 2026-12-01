@@ -93,6 +93,7 @@ class GCMRegistrationManagerImplTest : public testing::Test {
     clock_.SetNow(base::Time::Now());
     registration_manager_.SetDeviceCheckinInfo(
         fcm::CheckinInfo(kDeviceAndroidId, kDeviceSecurityToken));
+    registration_manager_.OnRegistrationDataLoaded(GCMStore::LoadResult());
   }
 
   FakeGCMStore& gcm_store() { return gcm_store_; }
@@ -868,5 +869,24 @@ TEST_F(GCMRegistrationManagerImplTest,
   EXPECT_EQ(0, url_loader_factory().NumPending());
   EXPECT_FALSE(delete_future.IsReady());
 }
+
+TEST_F(GCMRegistrationManagerImplTest, OnStoreClosedAndReload) {
+  registration_manager().OnStoreClosed();
+
+  scoped_refptr<GCMRegistrationInfo> gcm_info =
+      CreateGCMRegistrationInfo(kTestAppId, {kSenderId});
+  GCMStore::LoadResult load_result;
+  load_result.registrations[gcm_info->GetSerializedKey()] =
+      gcm_info->GetSerializedValue(kRegistrationId);
+  load_result.instance_id_data[kTestAppId] = "iid_1,extra_1";
+
+  registration_manager().OnRegistrationDataLoaded(load_result);
+
+  EXPECT_TRUE(
+      registration_manager().ValidateRegistration(gcm_info, kRegistrationId));
+  EXPECT_THAT(registration_manager().GetInstanceIDData(kTestAppId),
+              Pair(kInstanceId, kExtraData));
+}
+
 }  // namespace
 }  // namespace gcm
