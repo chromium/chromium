@@ -349,8 +349,7 @@ export class ReadAnythingToolbarElement extends ReadAnythingToolbarElementBase {
   }
 
   protected onAiPlaybackClick_() {
-    this.isAiPlaybackActive = !this.isAiPlaybackActive;
-    this.audioBrowserProxy_.onAiPlaybackStateChanged(this.isAiPlaybackActive);
+    this.fire(ToolbarEvent.AI_PLAYBACK_TOGGLE);
   }
 
   protected onMoreOptionsClick_(event: MouseEvent) {

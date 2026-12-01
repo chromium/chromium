@@ -40,6 +40,7 @@ export function getHtml(this: AppElement) {
         .lineFocusEnabled="${this.lineFocusEnabled_}"
         .lineFocusMovement="${this.lineFocusMovement_}"
         .isLineFocusShowing="${this.computeIsLineFocusShowing_()}"
+        .isAiPlaybackActive="${this.isAiPlaybackActive_}"
         @select-voice="${this.onSelectVoice_}"
         @select-candidate-voice="${this.onSelectCandidateVoice_}"
         @voice-language-toggle="${this.onVoiceLanguageToggle_}"
@@ -71,7 +72,8 @@ export function getHtml(this: AppElement) {
         @line-focus-movement-change="${this.onLineFocusMovementChange_}"
         @close-all-menus="${this.onCloseAllMenus_}"
         @settings-opened="${this.onSettingsOpened_}"
-        @settings-closed="${this.onSettingsClosed_}" translate="no"
+        @settings-closed="${this.onSettingsClosed_}"
+        @ai-playback-toggle="${this.onAiPlaybackToggle_}" translate="no"
         class="notranslate" id="toolbar">
     </read-anything-toolbar>
   </div>

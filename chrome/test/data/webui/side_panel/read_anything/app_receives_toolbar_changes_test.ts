@@ -10,6 +10,7 @@ import {assertArrayEquals, assertEquals, assertFalse, assertLT, assertNotEquals,
 import {keyDownOn} from 'chrome-untrusted://webui-test/keyboard_mock_interactions.js';
 import {hasStyle, microtasksFinished, whenCheck} from 'chrome-untrusted://webui-test/test_util.js';
 
+import type {AppTestFlags} from './common.js';
 import {assertFontsEqual, createAndSetVoices, createSpeechSynthesisVoice, emitEvent, getLineFocusPadding, setContent, setupAppTestEnvironment, setupBasicSpeech} from './common.js';
 import type {TestAudioBrowserProxy} from './test_audio_browser_proxy.js';
 import type {TestContentBrowserProxy} from './test_content_browser_proxy.js';
@@ -90,8 +91,8 @@ suite('AppReceivesToolbarChanges', () => {
     return microtasksFinished();
   }
 
-  setup(async () => {
-    const result = await setupAppTestEnvironment();
+  async function setupApp(flags?: AppTestFlags): Promise<void> {
+    const result = await setupAppTestEnvironment(flags);
     app = result.app;
     audioBrowserProxy = result.audioBrowserProxy;
     contentBrowserProxy = result.contentBrowserProxy;
@@ -104,7 +105,9 @@ suite('AppReceivesToolbarChanges', () => {
     speechController = result.speechController;
     visualBrowserProxy = result.visualBrowserProxy;
     voiceLanguageController = result.voiceLanguageController;
-  });
+  }
+
+  setup(() => setupApp());
 
   test('on letter spacing change container letter spacing updated', () => {
     for (let letterSpacingEnum = 0; letterSpacingEnum < 4;
@@ -1249,6 +1252,36 @@ suite('AppReceivesToolbarChanges', () => {
       emitEvent(app, ToolbarEvent.SEND_FEEDBACK);
 
       assertEquals(0, contentBrowserProxy.getCallCount('onSendFeedback'));
+    });
+  });
+
+  suite('ai playback toggle', () => {
+    test('ignores toggle with flag disabled', async () => {
+      emitEvent(app, ToolbarEvent.AI_PLAYBACK_TOGGLE);
+      await microtasksFinished();
+      assertFalse(app.$.toolbar.isAiPlaybackActive);
+      assertEquals(
+          0, audioBrowserProxy.getCallCount('onAiPlaybackStateChanged'));
+    });
+
+    suite('with flag enabled', () => {
+      setup(() => setupApp({experimentalPlaybackUiEnabled: true}));
+
+      test('updates toolbar state and notifies browser on toggle', async () => {
+        emitEvent(app, ToolbarEvent.AI_PLAYBACK_TOGGLE);
+        await microtasksFinished();
+
+        assertTrue(app.$.toolbar.isAiPlaybackActive);
+        assertTrue(
+            await audioBrowserProxy.whenCalled('onAiPlaybackStateChanged'));
+
+        audioBrowserProxy.resetResolver('onAiPlaybackStateChanged');
+        emitEvent(app, ToolbarEvent.AI_PLAYBACK_TOGGLE);
+        await microtasksFinished();
+        assertFalse(app.$.toolbar.isAiPlaybackActive);
+        assertFalse(
+            await audioBrowserProxy.whenCalled('onAiPlaybackStateChanged'));
+      });
     });
   });
 });

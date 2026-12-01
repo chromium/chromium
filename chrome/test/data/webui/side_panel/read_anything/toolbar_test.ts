@@ -335,24 +335,37 @@ suite('Toolbar', () => {
         aiPlaybackButton = button;
       });
 
-      test('click toggles active state and class', async () => {
-        assertFalse(aiPlaybackButton.classList.contains('active'));
+      test(
+          'click fires toggle event and reflects active property', async () => {
+            assertFalse(aiPlaybackButton.classList.contains('active'));
 
-        aiPlaybackButton.click();
-        await microtasksFinished();
+            const whenToggled =
+                eventToPromise(ToolbarEvent.AI_PLAYBACK_TOGGLE, toolbar);
+            aiPlaybackButton.click();
+            await whenToggled;
+            await microtasksFinished();
 
-        assertTrue(aiPlaybackButton.classList.contains('active'));
-        assertTrue(
-            await audioBrowserProxy.whenCalled('onAiPlaybackStateChanged'));
-        audioBrowserProxy.resetResolver('onAiPlaybackStateChanged');
+            assertFalse(toolbar.isAiPlaybackActive);
+            assertFalse(aiPlaybackButton.classList.contains('active'));
+            assertEquals(
+                0, audioBrowserProxy.getCallCount('onAiPlaybackStateChanged'));
 
-        aiPlaybackButton.click();
-        await microtasksFinished();
+            toolbar.isAiPlaybackActive = true;
+            await microtasksFinished();
+            assertTrue(aiPlaybackButton.classList.contains('active'));
 
-        assertFalse(aiPlaybackButton.classList.contains('active'));
-        assertFalse(
-            await audioBrowserProxy.whenCalled('onAiPlaybackStateChanged'));
-      });
+            const whenToggledOff =
+                eventToPromise(ToolbarEvent.AI_PLAYBACK_TOGGLE, toolbar);
+            aiPlaybackButton.click();
+            await whenToggledOff;
+            await microtasksFinished();
+
+            assertTrue(toolbar.isAiPlaybackActive);
+            assertTrue(aiPlaybackButton.classList.contains('active'));
+            toolbar.isAiPlaybackActive = false;
+            await microtasksFinished();
+            assertFalse(aiPlaybackButton.classList.contains('active'));
+          });
     });
   });
 

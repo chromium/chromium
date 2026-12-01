@@ -192,6 +192,7 @@ export enum ToolbarEvent {
   SETTINGS_CLOSED = 'settings-closed',
   TRANSLATION_REQUESTED = 'translation-requested',
   SEND_FEEDBACK = 'send-feedback',
+  AI_PLAYBACK_TOGGLE = 'ai-playback-toggle',
 }
 
 // The available menu items in Reading mode

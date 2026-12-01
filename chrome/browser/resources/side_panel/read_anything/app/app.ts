@@ -110,6 +110,7 @@ export class AppElement extends AppElementBase implements SpeechListener,
       hasValidSelection_: {type: Boolean},
       isReadAnythingPinned_: {type: Boolean},
       isHidingContentForTranslation_: {type: Boolean},
+      isAiPlaybackActive_: {type: Boolean},
     };
   }
 
@@ -122,6 +123,8 @@ export class AppElement extends AppElementBase implements SpeechListener,
 
   protected accessor hasValidSelection_: boolean = false;
   protected accessor isReadAnythingPinned_: boolean = false;
+  protected accessor isAiPlaybackActive_: boolean = false;
+  private readonly isAiPlaybackUiEnabled_: boolean;
   private isReadAnythingImprovedUiEnabled_: boolean = false;
 
   // Mirrors ContentController.isHidingContentForTranslation(): content is
@@ -218,6 +221,9 @@ export class AppElement extends AppElementBase implements SpeechListener,
         this.contentController_.isHidingContentForTranslation();
     this.isReadAnythingImprovedUiEnabled_ =
         this.visualBrowserProxy_.isReadAnythingImprovedUiEnabled();
+    this.isAiPlaybackUiEnabled_ =
+        this.visualBrowserProxy_
+            .isReadAnythingReadAloudExperimentalPlaybackUiEnabled();
   }
 
   override connectedCallback() {
@@ -809,6 +815,14 @@ export class AppElement extends AppElementBase implements SpeechListener,
     if (this.contentBrowserProxy_.isReadAnythingSendFeedbackEnabled()) {
       this.contentBrowserProxy_.onSendFeedback();
     }
+  }
+
+  protected onAiPlaybackToggle_() {
+    if (!this.isAiPlaybackUiEnabled_) {
+      return;
+    }
+    this.isAiPlaybackActive_ = !this.isAiPlaybackActive_;
+    this.audioBrowserProxy_.onAiPlaybackStateChanged(this.isAiPlaybackActive_);
   }
 
   protected onHighlightChange_(event: CustomEvent<{data: number}>) {
