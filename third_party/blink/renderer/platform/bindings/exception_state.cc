@@ -179,7 +179,7 @@ void ExceptionState::ThrowSyntaxError(const String& message) {
 
 void ExceptionState::RethrowV8Exception(v8::TryCatch& try_catch) {
 #if DCHECK_IS_ON()
-  DCHECK_AT(!assert_no_exceptions_, location_)
+  DCHECK_AT(!assert_no_exceptions_ || try_catch.HasTerminated(), location_)
       << "A V8 exception should not be thrown.";
 #endif
   SetExceptionInfo(

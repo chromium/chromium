@@ -441,8 +441,9 @@ ReadableStream* ReadableStream::CreateByteStream(
   // 1. Let stream be a new ReadableStream.
   auto* stream = MakeGarbageCollected<ReadableStream>(script_state);
 
-  // Construction of the byte stream cannot fail because the trivial start
-  // algorithm will not throw.
+  // Construction of the byte stream cannot fail with a JavaScript exception
+  // because the trivial start algorithm will not throw, though V8 execution
+  // termination can still interrupt setup.
   InitByteStream(script_state, stream, underlying_byte_source,
                  ASSERT_NO_EXCEPTION);
 
@@ -469,7 +470,9 @@ void ReadableStream::InitByteStream(
   InitByteStream(script_state, stream, controller,
                  CreateTrivialStartAlgorithm(), pull_algorithm,
                  cancel_algorithm, exception_state);
-  DCHECK(!exception_state.HadException());
+  if (exception_state.HadException()) {
+    return;
+  }
 
   pull_algorithm->SetController(controller);
 }
