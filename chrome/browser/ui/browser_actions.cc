@@ -196,6 +196,7 @@
 #include "chrome/browser/ui/web_applications/app_browser_controller.h"
 #include "chrome/browser/ui/web_applications/web_app_dialog_utils.h"
 #include "chrome/browser/ui/webid/account_selection_view.h"
+#include "chrome/browser/ui/webui/context_hub/context_hub.mojom-features.h"
 #include "chrome/browser/ui/webui/inspect/inspect_ui.h"
 #include "chrome/browser/ui/webui/side_panel/customize_chrome/customize_chrome_section.h"
 #include "chrome/browser/ui/webui/util/webui_util_desktop.h"
@@ -895,6 +896,22 @@ void BrowserActions::InitializeSidePanelActions() {
             IDS_SETTINGS_SIDE_PANEL_ALIGNMENT_GLIC, omnibox::kSparkIcon,
             kActionSidePanelShowGlic, bwi, false)
             .SetVisible(glic::GlicEnabling::ShouldShowGlicButton(profile))
+            .Build());
+  }
+
+  if (base::FeatureList::IsEnabled(
+          browser::context_hub::mojom::kRecordReplay)) {
+    root_action_item_->AddChild(
+        actions::ActionItem::Builder(
+            CreateToggleSidePanelActionCallback(
+                SidePanelEntryKey(SidePanelEntryId::kRecordReplay), bwi))
+            .SetActionId(kActionSidePanelShowRecordReplay)
+            .SetProperty(
+                actions::kActionItemPinnableKey,
+                static_cast<
+                    std::underlying_type_t<actions::ActionPinnableState>>(
+                    actions::ActionPinnableState::kNotPinnable))
+            .SetVisible(false)
             .Build());
   }
 }

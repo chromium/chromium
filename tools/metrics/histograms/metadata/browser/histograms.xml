@@ -72,6 +72,7 @@ chromium-metrics-reviews@google.com.
   <variant name="Performance" summary="performance"/>
   <variant name="ReadAnything" summary="read anything"/>
   <variant name="ReadingList" summary="reading list"/>
+  <variant name="RecordReplay" summary="record and replay"/>
   <variant name="ShoppingInsights" summary="shopping insights"/>
   <variant name="SidePanelDev" summary="side panel dev feature"/>
   <variant name="SideSearch" summary="side search"/>

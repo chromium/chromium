@@ -368,6 +368,7 @@ if (!is_android) {
       "//chrome/browser/ui/views/zoom",
       "//chrome/browser/ui/web_applications:launch_utils",
       "//chrome/browser/ui/webid",
+      "//chrome/browser/ui/webui/context_hub:mojo_bindings",
       "//chrome/browser/ui/webui/inspect",
       "//chrome/browser/ui/webui/omnibox_popup",
       "//chrome/browser/ui/webui/util",
