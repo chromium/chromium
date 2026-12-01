@@ -3527,7 +3527,7 @@ deps = {
     'packages': [
       {
         'package': 'chromeos_internal/apps/projector_app/app',
-        'version': 'm_Ug69TdCLEUkSsC1hYIcXLX-5BauAEFbLdPLQZeCboC',
+        'version': 'VNU4pEB3ZRWcu_FDMwiR7A2YDEJVLmqHxXoD-eE2krQC',
       },
     ],
     'condition': 'checkout_chromeos and checkout_src_internal',
