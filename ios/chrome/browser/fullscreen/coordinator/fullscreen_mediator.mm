@@ -322,9 +322,12 @@ inline base::PassKey<FullscreenMediatorPassKeyFactory> PassKey() {
     return;
   }
 
-  // Ignore programmatic scrolls (e.g. from inset updates). Only process scroll
-  // events that are actively driven by the user's touch or residual momentum.
+  // Ignore programmatic scrolls (e.g. from inset updates), except when content
+  // shrinks below the collapsed viewport and WebKit clamps `contentOffset`.
+  // Only process other scroll events when actively driven by the user's touch
+  // or residual momentum.
   if (!scrollView.isDragging && !scrollView.isDecelerating) {
+    [self exitFullscreenIfContentFitsCollapsedViewport];
     return;
   }
 
@@ -626,7 +629,7 @@ inline base::PassKey<FullscreenMediatorPassKeyFactory> PassKey() {
 }
 
 - (void)updateViewportInsetsWithInitialVelocity:(CGFloat)initialVelocity {
-  if (!self.webState || !_browserAgent) {
+  if (!self.webState) {
     return;
   }
 
@@ -745,7 +748,7 @@ inline base::PassKey<FullscreenMediatorPassKeyFactory> PassKey() {
 
 // Returns whether the content is tall enough to collapse the toolbar.
 - (BOOL)canCollapseToolbar {
-  if (!_scrollViewProxy || !_browserAgent) {
+  if (!_scrollViewProxy) {
     return NO;
   }
   CGFloat contentHeight = _scrollViewProxy.contentSize.height;
@@ -760,6 +763,45 @@ inline base::PassKey<FullscreenMediatorPassKeyFactory> PassKey() {
       (_browserAgent->max_insets().top - _browserAgent->min_insets().top) +
       (_browserAgent->max_insets().bottom - _browserAgent->min_insets().bottom);
   return contentHeight > viewportHeight + toolbarDelta;
+}
+
+// Exits fullscreen if content has shrunk smaller than the collapsed viewport.
+- (void)exitFullscreenIfContentFitsCollapsedViewport {
+  if (!_scrollViewProxy || !_browserAgent->IsEnabled() ||
+      _browserAgent->IsForceFullscreen() ||
+      _browserAgent->State() == FullscreenState::kUIExpanded) {
+    return;
+  }
+  CGFloat contentHeight = _scrollViewProxy.contentSize.height;
+  CGFloat frameHeight = _scrollViewProxy.frame.size.height;
+  if (contentHeight <= 0.0 || frameHeight <= 0.0) {
+    return;
+  }
+  CGFloat collapsedViewportHeight =
+      frameHeight -
+      (_browserAgent->min_insets().top + _browserAgent->min_insets().bottom);
+  if (!@available(iOS 26, *)) {
+    if (self.webState &&
+        web::IsContentTypePdf(self.webState->GetContentsMimeType())) {
+      // Below iOS 26, `CRWWebViewContentView` insets the PDF WebView's top
+      // frame edge by `max_insets().top` and leaves its bottom un-inset.
+      collapsedViewportHeight += _browserAgent->max_insets().top;
+    } else {
+      // Below iOS 26, `CRWWebViewContentView` insets the WebView's frame by
+      // `insets()`.
+      collapsedViewportHeight =
+          frameHeight +
+          (_browserAgent->insets().top - _browserAgent->min_insets().top) +
+          (_browserAgent->insets().bottom - _browserAgent->min_insets().bottom);
+    }
+  }
+  if (contentHeight >= collapsedViewportHeight) {
+    return;
+  }
+  _scrollTotal = 0;
+  _browserAgent->ExitFullscreen(PassKey(),
+                                FullscreenModeTransitionTrigger::kForcedByCode,
+                                /*animated=*/true);
 }
 
 // Returns whether the view is scrolled all the way to the bottom.

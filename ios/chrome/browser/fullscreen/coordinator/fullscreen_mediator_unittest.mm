@@ -93,14 +93,23 @@ class FullscreenMediatorTestObserver : public FullscreenBrowserAgentObserver {
   }
 
   void WillUpdateObscuredInsetRange(FullscreenBrowserAgent* agent) override {
-    agent->AddObscuredInsetRange(UIRectEdgeTop, 0, 50);
-    if (max_bottom_inset_ > 0) {
-      agent->AddObscuredInsetRange(UIRectEdgeBottom, 0, max_bottom_inset_);
+    agent->AddObscuredInsetRange(UIRectEdgeTop, min_top_inset_, 50);
+    if (max_bottom_inset_ > 0 || min_bottom_inset_ > 0) {
+      agent->AddObscuredInsetRange(UIRectEdgeBottom, min_bottom_inset_,
+                                   max_bottom_inset_);
     }
     will_update_obscured_inset_range_count_++;
   }
 
   void set_top_obscured_inset(CGFloat inset) { top_obscured_inset_ = inset; }
+
+  void set_min_top_inset(CGFloat min_top_inset) {
+    min_top_inset_ = min_top_inset;
+  }
+
+  void set_min_bottom_inset(CGFloat min_bottom_inset) {
+    min_bottom_inset_ = min_bottom_inset;
+  }
 
   void set_max_bottom_inset(CGFloat max_bottom_inset) {
     max_bottom_inset_ = max_bottom_inset;
@@ -110,6 +119,8 @@ class FullscreenMediatorTestObserver : public FullscreenBrowserAgentObserver {
   }
 
  private:
+  CGFloat min_top_inset_ = 0;
+  CGFloat min_bottom_inset_ = 0;
   CGFloat max_bottom_inset_ = 0;
   int will_update_obscured_inset_range_count_ = 0;
   CGFloat top_obscured_inset_ = 0;
@@ -823,4 +834,170 @@ TEST_F(FullscreenMediatorTest, KeyboardDidChangeFrameClearsStaleIPadInset) {
                       }];
   EXPECT_EQ(agent_->keyboard_obscured_inset(), 0.0);
   EXPECT_EQ(scroll_view.contentInset.bottom, 0.0);
+}
+
+// Tests that `FullscreenMediator` exits fullscreen when content shrinks
+// smaller than the collapsed viewport and clamps `contentOffset`.
+TEST_F(FullscreenMediatorTest,
+       ExitsFullscreenWhenContentShrinksBelowCollapsedViewport) {
+  constexpr CGFloat kMinTopInset = 20.0;
+  constexpr CGFloat kMinBottomInset = 10.0;
+  constexpr CGFloat kMaxBottomInset = 60.0;
+  // Scroll view frame height is 480.0; subtracting `kMinTopInset` (20.0) and
+  // `kMinBottomInset` (10.0) yields a collapsed viewport height of 450.0
+  // (expanded viewport height is 370.0).
+  constexpr CGFloat kShortContentHeight = 449.0;
+
+  observer_.set_min_top_inset(kMinTopInset);
+  observer_.set_min_bottom_inset(kMinBottomInset);
+  observer_.set_max_bottom_inset(kMaxBottomInset);
+  agent_->InvalidateInsetRange();
+
+  auto [scroll_view, scroll_view_proxy] = SetUpActiveWebStateWithScrollView();
+  scroll_view.isDraggingOverride = NO;
+
+  [mediator_ enterFullscreenWithTrigger:FullscreenModeTransitionTrigger::
+                                            kUserControlled
+                               animated:NO];
+  ASSERT_EQ(agent_->State(), FullscreenState::kUICollapsed);
+
+  base::HistogramTester histogram_tester;
+
+  // Shrink `contentSize` below `collapsedViewportHeight` (450.0) while still
+  // taller than the expanded viewport (370.0), and simulate WebKit clamping
+  // `contentOffset`.
+  scroll_view.contentSize =
+      CGSizeMake(scroll_view.frame.size.width, kShortContentHeight);
+  scroll_view.contentOffset = CGPointZero;
+
+  EXPECT_EQ(agent_->State(), FullscreenState::kUIExpanded);
+  histogram_tester.ExpectUniqueSample(
+      kExitFullscreenModeTransitionTriggerHistogram,
+      FullscreenModeTransitionTrigger::kForcedByCode, 1);
+}
+
+// Tests that `FullscreenMediator` stays in fullscreen when shrunk content still
+// fills the collapsed viewport, when `contentSize` is empty, or when frame
+// height is zero.
+TEST_F(FullscreenMediatorTest,
+       StaysFullscreenWhenShrunkContentStillFillsCollapsedViewport) {
+  constexpr CGFloat kMinTopInset = 20.0;
+  constexpr CGFloat kMinBottomInset = 10.0;
+  constexpr CGFloat kMaxBottomInset = 60.0;
+  // Scroll view frame height is 480.0; subtracting `kMinTopInset` (20.0) and
+  // `kMinBottomInset` (10.0) yields a collapsed viewport height of 450.0.
+  constexpr CGFloat kCollapsedViewportHeight = 450.0;
+  constexpr CGFloat kEmptyContentHeight = 0.0;
+  constexpr CGFloat kShortContentHeight = 200.0;
+  constexpr CGFloat kEmptyContentOffsetY = 10.0;
+  constexpr CGFloat kZeroFrameOffsetY = 20.0;
+
+  observer_.set_min_top_inset(kMinTopInset);
+  observer_.set_min_bottom_inset(kMinBottomInset);
+  observer_.set_max_bottom_inset(kMaxBottomInset);
+  agent_->InvalidateInsetRange();
+
+  auto [scroll_view, scroll_view_proxy] = SetUpActiveWebStateWithScrollView();
+  scroll_view.isDraggingOverride = NO;
+
+  [mediator_ enterFullscreenWithTrigger:FullscreenModeTransitionTrigger::
+                                            kUserControlled
+                               animated:NO];
+  ASSERT_EQ(agent_->State(), FullscreenState::kUICollapsed);
+
+  base::HistogramTester histogram_tester;
+
+  // Content matching the collapsed viewport height remains collapsed.
+  scroll_view.contentSize =
+      CGSizeMake(scroll_view.frame.size.width, kCollapsedViewportHeight);
+  scroll_view.contentOffset = CGPointZero;
+  EXPECT_EQ(agent_->State(), FullscreenState::kUICollapsed);
+
+  // Empty `contentSize` is ignored instead of prematurely exiting fullscreen.
+  scroll_view.contentSize =
+      CGSizeMake(scroll_view.frame.size.width, kEmptyContentHeight);
+  scroll_view.contentOffset = CGPointMake(0.0, kEmptyContentOffsetY);
+  EXPECT_EQ(agent_->State(), FullscreenState::kUICollapsed);
+
+  // Zero frame height is ignored instead of exiting fullscreen.
+  const CGFloat scroll_view_width = scroll_view.frame.size.width;
+  scroll_view.frame = CGRectZero;
+  scroll_view.contentSize = CGSizeMake(scroll_view_width, kShortContentHeight);
+  scroll_view.contentOffset = CGPointMake(0.0, kZeroFrameOffsetY);
+  EXPECT_EQ(agent_->State(), FullscreenState::kUICollapsed);
+
+  histogram_tester.ExpectTotalCount(
+      kExitFullscreenModeTransitionTriggerHistogram, 0);
+}
+
+// Tests that forced fullscreen does not exit when content shrinks below the
+// collapsed viewport.
+TEST_F(FullscreenMediatorTest, DoesNotExitForceFullscreenWhenContentShrinks) {
+  constexpr CGFloat kShortContentHeight = 200.0;
+
+  auto [scroll_view, scroll_view_proxy] = SetUpActiveWebStateWithScrollView();
+  scroll_view.isDraggingOverride = NO;
+
+  [mediator_ forceFullscreen:YES feature:ForceFullscreenFeature::kKeyboard];
+  ASSERT_EQ(agent_->State(), FullscreenState::kUICollapsed);
+
+  base::HistogramTester histogram_tester;
+
+  scroll_view.contentSize =
+      CGSizeMake(scroll_view.frame.size.width, kShortContentHeight);
+  scroll_view.contentOffset = CGPointZero;
+
+  EXPECT_EQ(agent_->State(), FullscreenState::kUICollapsed);
+  histogram_tester.ExpectTotalCount(
+      kExitFullscreenModeTransitionTriggerHistogram, 0);
+}
+
+// Tests that an active drag on content sized between the expanded and
+// collapsed viewports smoothly transitions toward fullscreen without
+// oscillating back to `kUIExpanded`.
+TEST_F(FullscreenMediatorTest,
+       DoesNotOscillateDuringActiveDragOnMediumHeightContent) {
+  constexpr CGFloat kTopInset = 50.0;
+  constexpr CGFloat kMediumContentHeight = 460.0;
+  constexpr CGFloat kInitialOffsetY = -50.0;
+  constexpr CGFloat kFirstDragOffsetY = -40.0;
+  constexpr CGFloat kSecondDragOffsetY = -30.0;
+  constexpr CGFloat kFirstPanTranslationY = -10.0;
+  constexpr CGFloat kSecondPanTranslationY = -20.0;
+
+  auto [scroll_view, scroll_view_proxy] = SetUpActiveWebStateWithScrollView();
+  scroll_view.isDraggingOverride = NO;
+  scroll_view.contentInset = UIEdgeInsetsMake(kTopInset, 0.0, 0.0, 0.0);
+  scroll_view.contentSize =
+      CGSizeMake(scroll_view.frame.size.width, kMediumContentHeight);
+  scroll_view.contentOffset = CGPointMake(0.0, kInitialOffsetY);
+  ASSERT_EQ(agent_->State(), FullscreenState::kUIExpanded);
+
+  base::HistogramTester histogram_tester;
+
+  scroll_view.isDraggingOverride = YES;
+  scroll_view.isTrackingOverride = YES;
+  id<CRWWebViewScrollViewProxyObserver> observer =
+      static_cast<id<CRWWebViewScrollViewProxyObserver>>(mediator_);
+  [observer webViewScrollViewWillBeginDragging:scroll_view_proxy];
+
+  // First downward drag tick starts collapsing toolbars.
+  [scroll_view.panGestureRecognizer
+      setTranslation:CGPointMake(0.0, kFirstPanTranslationY)
+              inView:scroll_view];
+  scroll_view.contentOffset = CGPointMake(0.0, kFirstDragOffsetY);
+  EXPECT_EQ(agent_->State(), FullscreenState::kInProgress);
+  CGFloat progress_after_first_drag = agent_->top_progress();
+  EXPECT_LT(progress_after_first_drag, 1.0);
+
+  // Second downward drag tick continues collapsing without triggering a
+  // fullscreen exit.
+  [scroll_view.panGestureRecognizer
+      setTranslation:CGPointMake(0.0, kSecondPanTranslationY)
+              inView:scroll_view];
+  scroll_view.contentOffset = CGPointMake(0.0, kSecondDragOffsetY);
+  EXPECT_EQ(agent_->State(), FullscreenState::kInProgress);
+  EXPECT_LT(agent_->top_progress(), progress_after_first_drag);
+  histogram_tester.ExpectTotalCount(
+      kExitFullscreenModeTransitionTriggerHistogram, 0);
 }
