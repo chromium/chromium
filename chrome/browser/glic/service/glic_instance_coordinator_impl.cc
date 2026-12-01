@@ -134,12 +134,13 @@ bool HasSpecialCaseWebFre(const GlicInvokeOptions& options) {
 }
 
 // Returns whether an invocation should open in native FRE mode.
-// Eligible profiles get the Android native FRE when no entry point or
-// experiment asked for a specific web FRE. An explicit `fre_override` (for
+// Unconsented, eligible profiles get the Android native FRE when no entry point
+// or experiment asked for a specific web FRE. An explicit `fre_override` (for
 // example kTrustFirstInline or kTrustFirstClick) is kept, so those entry
 // points keep their web FRE.
 bool CanUseNativeFre(const GlicInvokeOptions& options, Profile* profile) {
   return options.fre_override == mojom::FreOverride::kUnspecified &&
+         !GlicEnabling::HasConsentedForProfile(profile) &&
          !HasSpecialCaseWebFre(options) &&
          GlicEnabling::IsProfileEligibleForNativeFre(profile);
 }
@@ -1836,6 +1837,13 @@ void GlicInstanceCoordinatorImpl::MaybeStopListeningFloaty(
       mojom::MicrophoneStatus::kListening) {
     floaty_instance->host().StopMicrophone(base::DoNothing());
   }
+}
+
+// static
+bool GlicInstanceCoordinatorImpl::CanUseNativeFreForTesting(
+    const GlicInvokeOptions& options,
+    Profile* profile) {
+  return CanUseNativeFre(options, profile);
 }
 
 std::string GlicInstanceCoordinatorImpl::DescribeForTesting() {

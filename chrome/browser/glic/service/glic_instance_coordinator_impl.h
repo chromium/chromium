@@ -214,6 +214,10 @@ class GlicInstanceCoordinatorImpl
   GlicInstanceImpl* GetInstanceWithFloaty() const;
 
   // Testing support.
+  // Returns whether `options` and `profile` should route to the Android native
+  // FRE.
+  static bool CanUseNativeFreForTesting(const GlicInvokeOptions& options,
+                                        Profile* profile);
   void SetWarmingEnabledForTesting(bool warming_enabled);
   GlicWebContentsWarmingPool& GetWebContentsWarmingPoolForTesting();
   std::string DescribeForTesting();

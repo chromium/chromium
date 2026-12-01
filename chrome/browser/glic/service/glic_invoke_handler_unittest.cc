@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "build/build_config.h"
 #include "chrome/browser/glic/glic_enums.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/public/glic_invoke_options.h"
@@ -18,6 +19,23 @@
 #include "content/public/browser/global_routing_id.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+
+#if BUILDFLAG(IS_ANDROID)
+#include "base/command_line.h"
+#include "base/feature_list.h"
+#include "base/metrics/field_trial.h"
+#include "base/test/scoped_command_line.h"
+#include "base/test/scoped_feature_list.h"
+#include "chrome/browser/glic/glic_pref_names.h"
+#include "chrome/browser/glic/public/features.h"
+#include "chrome/browser/glic/public/glic_enabling.h"
+#include "chrome/browser/glic/service/glic_instance_coordinator_impl.h"
+#include "chrome/common/chrome_features.h"
+#include "chrome/common/chrome_switches.h"
+#include "chrome/test/base/testing_profile.h"
+#include "components/prefs/pref_service.h"
+#include "content/public/test/browser_task_environment.h"
+#endif  // BUILDFLAG(IS_ANDROID)
 
 namespace glic {
 
@@ -179,5 +197,48 @@ TEST(GlicInvokeHandlerDiagnosticTest, FormatInvokeDiagnosticInfo) {
             "stage=WAIT_FOR_CLIENT_READY;load_state_at_start=LOADING;"
             "load_error=OFFLINE");
 }
+
+#if BUILDFLAG(IS_ANDROID)
+TEST(GlicInstanceCoordinatorNativeFreTest, CanUseNativeFre_QueriesFeatureLast) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeaturesAndParameters(
+      {{features::kGlicNativeFreAndroid, {}}},
+      {features::kGlicMessageFirstFre, features::kGlicActionFirstFRE});
+  base::test::ScopedCommandLine scoped_command_line;
+  scoped_command_line.GetProcessCommandLine()->AppendSwitch(
+      ::switches::kGlicDev);
+  content::BrowserTaskEnvironment task_environment;
+  TestingProfile profile;
+  GlicEnabling::ScopedBypassEnablementChecksForTesting bypass_enablement;
+
+  base::FieldTrial* trial =
+      base::FeatureList::GetFieldTrial(features::kGlicNativeFreAndroid);
+  ASSERT_TRUE(trial);
+  ASSERT_FALSE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
+
+  GlicInvokeOptions options(mojom::InvocationSource::kOsButton);
+  profile.GetPrefs()->SetInteger(
+      prefs::kGlicCompletedFre, static_cast<int>(prefs::FreStatus::kCompleted));
+  EXPECT_FALSE(GlicInstanceCoordinatorImpl::CanUseNativeFreForTesting(
+      options, &profile));
+  EXPECT_FALSE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
+
+  profile.GetPrefs()->SetInteger(
+      prefs::kGlicCompletedFre,
+      static_cast<int>(prefs::FreStatus::kNotStarted));
+
+  GlicInvokeOptions override_options(mojom::InvocationSource::kOsButton);
+  override_options.fre_override = mojom::FreOverride::kTrustFirstInline;
+  EXPECT_FALSE(GlicInstanceCoordinatorImpl::CanUseNativeFreForTesting(
+      override_options, &profile));
+  EXPECT_FALSE(GlicInstanceCoordinatorImpl::CanUseNativeFreForTesting(
+      GlicInvokeOptions(mojom::InvocationSource::kUniversalCart), &profile));
+  EXPECT_FALSE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
+
+  EXPECT_TRUE(GlicInstanceCoordinatorImpl::CanUseNativeFreForTesting(options,
+                                                                     &profile));
+  EXPECT_TRUE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 
 }  // namespace glic
