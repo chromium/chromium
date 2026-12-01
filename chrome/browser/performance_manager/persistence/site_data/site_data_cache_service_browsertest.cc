@@ -166,10 +166,6 @@ class SiteDataCacheServiceBrowserTest : public InProcessBrowserTest {
     EXPECT_EQ(reader->UpdatesTitleInBackground(),
               expected_updates_title_in_background);
     EXPECT_EQ(writer->impl_for_testing()->is_dirty(), expected_is_dirty);
-
-    // The reader and writer must be destroyed on the graph sequence.
-    reader.reset();
-    writer.reset();
   }
 
   // Adapted from InProcessBrowserTest::AddTabAtIndex() to open a background

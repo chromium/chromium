@@ -122,9 +122,8 @@ void SessionRestoreStatsCollector::TrackTabs(
       tab_loader_stats_.grouped_tab_count++;
     }
 
-    // Look up background feature use in `site_data_reader` on the PM sequence,
-    // and post the result to OnTabUpdatesInBackground() on the current
-    // sequence, along with permissions info.
+    // Look up background feature use in `site_data_reader`, and pass the
+    // result to OnTabUpdatesInBackground(), along with permissions info.
     base::OnceCallback<bool(const SiteDataReader&)> on_site_data_ready =
         base::BindOnce([](const SiteDataReader& site_data_reader) {
           return site_data_reader.UpdatesFaviconInBackground() ==
@@ -139,7 +138,8 @@ void SessionRestoreStatsCollector::TrackTabs(
                        HasNotificationPermission(tab.contents()));
 
     performance_manager::WaitForSiteDataReader(
-        PerformanceManager::GetPrimaryPageNodeForWebContents(tab.contents()),
+        PerformanceManager::GetPrimaryPageNodeForWebContents(tab.contents())
+            .get(),
         std::move(on_site_data_ready)
             .Then(std::move(on_tab_updates_in_background)));
   }

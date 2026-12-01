@@ -174,9 +174,7 @@ SiteDataNodeData& GetSiteDataNodeDataFromPageNode(const PageNode* page_node) {
 }  // namespace
 
 SiteDataRecorder::SiteDataRecorder()
-    : heuristics_impl_(std::make_unique<DefaultHeuristics>()) {
-  DETACH_FROM_SEQUENCE(sequence_checker_);
-}
+    : heuristics_impl_(std::make_unique<DefaultHeuristics>()) {}
 
 SiteDataRecorder::~SiteDataRecorder() = default;
 
@@ -350,10 +348,10 @@ SiteDataReader* SiteDataRecorder::Data::GetReaderForPageNode(
 }
 
 void WaitForSiteDataReader(
-    base::WeakPtr<PageNode> page_node,
+    const PageNode* page_node,
     base::OnceCallback<void(const SiteDataReader&)> callback) {
   if (page_node) {
-    SiteDataReaderWaiter::WaitForSiteData(page_node.get(), std::move(callback));
+    SiteDataReaderWaiter::WaitForSiteData(page_node, std::move(callback));
   }
 }
 

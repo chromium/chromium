@@ -7,7 +7,6 @@
 
 #include <memory>
 
-#include "base/sequence_checker.h"
 #include "base/unguessable_token.h"
 #include "chrome/browser/ui/webui/discards/site_data.mojom.h"
 #include "components/performance_manager/public/graph/graph.h"

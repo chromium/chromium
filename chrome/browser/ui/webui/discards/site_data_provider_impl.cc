@@ -6,7 +6,6 @@
 
 #include "base/byte_size.h"
 #include "base/functional/callback_helpers.h"
-#include "base/sequence_checker.h"
 #include "components/performance_manager/persistence/site_data/site_data.pb.h"
 #include "components/performance_manager/persistence/site_data/site_data_cache.h"
 #include "components/performance_manager/persistence/site_data/site_data_cache_registry.h"
