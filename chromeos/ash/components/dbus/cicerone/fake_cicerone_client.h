@@ -355,6 +355,9 @@ class COMPONENT_EXPORT(CICERONE) FakeCiceroneClient : public CiceroneClient {
   int start_lxd_count() { return start_lxd_count_; }
   int add_file_watch_call_count() { return add_file_watch_call_count_; }
   int remove_file_watch_call_count() { return remove_file_watch_call_count_; }
+  int list_running_containers_call_count() const {
+    return list_running_containers_call_count_;
+  }
 
   // Additional functions to allow tests to trigger Signals.
   void NotifyLxdContainerCreated(
@@ -417,6 +420,7 @@ class COMPONENT_EXPORT(CICERONE) FakeCiceroneClient : public CiceroneClient {
   int start_lxd_count_ = 0;
   int add_file_watch_call_count_ = 0;
   int remove_file_watch_call_count_ = 0;
+  int list_running_containers_call_count_ = 0;
 
   vm_tools::cicerone::LxdContainerCreatedSignal_Status
       lxd_container_created_signal_status_ =

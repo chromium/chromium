@@ -403,6 +403,7 @@ void FakeCiceroneClient::ListRunningContainers(
     const vm_tools::cicerone::ListRunningContainersRequest& request,
     chromeos::DBusMethodCallback<
         vm_tools::cicerone::ListRunningContainersResponse> callback) {
+  ++list_running_containers_call_count_;
   base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE,
       base::BindOnce(std::move(callback), list_containers_response_));

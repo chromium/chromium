@@ -71,8 +71,17 @@ void GuestOsSessionTracker::OnListVms(
     }
     return;
   }
+  bool has_non_arc_vm = false;
   for (const auto& vm : response->vms()) {
     vms_[vm.name()] = vm.vm_info();
+    if (vm.vm_info().vm_type() != vm_tools::concierge::VmInfo::ARC_VM) {
+      has_non_arc_vm = true;
+    }
+  }
+  // Skip querying vm_cicerone unless a non-ARCVM guest VM is already running,
+  // avoiding unnecessary D-Bus activation of vm_cicerone at user login.
+  if (!has_non_arc_vm) {
+    return;
   }
   vm_tools::cicerone::ListRunningContainersRequest req;
   req.set_owner_id(owner_id_);

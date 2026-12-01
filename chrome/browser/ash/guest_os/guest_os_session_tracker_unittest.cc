@@ -181,6 +181,90 @@ TEST_F(GuestOsSessionTrackerTest, AlreadyRunningContainersTracked) {
   ASSERT_EQ(garcon_response.sftp_vsock_port(), info->sftp_vsock_port);
 }
 
+// Verifies that when no VMs are running at login, GuestOsSessionTracker does
+// not call CiceroneClient::ListRunningContainers (which would D-Bus-activate
+// vm_cicerone).
+TEST_F(GuestOsSessionTrackerTest, NoRunningVmsDoesNotQueryCicerone) {
+  // Explicitly return an empty ListVmsResponse (FakeConciergeClient defaults
+  // to std::nullopt, which would hit the error path instead).
+  vm_tools::concierge::ListVmsResponse list_vms_response;
+  list_vms_response.set_success(true);
+  FakeConciergeClient()->set_list_vms_response(list_vms_response);
+
+  GuestOsSessionTracker tracker{OwnerId()};
+  run_loop_.RunUntilIdle();
+
+  EXPECT_EQ(0, FakeCiceroneClient()->list_running_containers_call_count());
+}
+
+// Verifies that when only ARCVM is running at login, GuestOsSessionTracker
+// records ARCVM from ListVms without calling
+// CiceroneClient::ListRunningContainers, and still tracks a GuestOS VM and
+// container started later via signals.
+TEST_F(GuestOsSessionTrackerTest, ArcVmOnlyDoesNotQueryCicerone) {
+  vm_tools::concierge::ListVmsResponse list_vms_response;
+  auto* arc_vm = list_vms_response.add_vms();
+  arc_vm->set_owner_id(OwnerId());
+  arc_vm->set_name("arcvm");
+  arc_vm->mutable_vm_info()->set_vm_type(vm_tools::concierge::VmInfo::ARC_VM);
+  list_vms_response.set_success(true);
+  FakeConciergeClient()->set_list_vms_response(list_vms_response);
+
+  GuestOsSessionTracker tracker{OwnerId()};
+  run_loop_.RunUntilIdle();
+
+  EXPECT_NE(std::nullopt, tracker.GetVmInfo("arcvm"));
+  EXPECT_EQ(0, FakeCiceroneClient()->list_running_containers_call_count());
+
+  // Containers started later in the session should still be tracked via
+  // VmStarted and ContainerStarted signals after the early return.
+  FakeConciergeClient()->NotifyVmStarted(vm_started_signal_);
+  FakeCiceroneClient()->NotifyContainerStarted(container_started_signal_);
+
+  EXPECT_NE(std::nullopt, tracker.GetInfo(guest_id_));
+  EXPECT_EQ(guest_id_, tracker.GetGuestIdForToken(token_));
+}
+
+// Verifies that when ARCVM and a GuestOS VM (Termina) are both running at
+// login, GuestOsSessionTracker still queries CiceroneClient and tracks the
+// running container instead of returning early on ARCVM.
+TEST_F(GuestOsSessionTrackerTest, ArcVmAndTerminaTracksContainers) {
+  // Put ARC_VM before TERMINA so an accidental early return on ARC_VM in
+  // OnListVms would fail to discover the Termina container.
+  vm_tools::concierge::ListVmsResponse list_vms_response;
+  auto* arc_vm = list_vms_response.add_vms();
+  arc_vm->set_owner_id(OwnerId());
+  arc_vm->set_name("arcvm");
+  arc_vm->mutable_vm_info()->set_vm_type(vm_tools::concierge::VmInfo::ARC_VM);
+  auto* termina_vm = list_vms_response.add_vms();
+  termina_vm->set_owner_id(OwnerId());
+  termina_vm->set_name("vm_name");
+  termina_vm->mutable_vm_info()->set_vm_type(
+      vm_tools::concierge::VmInfo::TERMINA);
+  list_vms_response.set_success(true);
+  FakeConciergeClient()->set_list_vms_response(list_vms_response);
+
+  vm_tools::cicerone::ListRunningContainersResponse list_containers_response;
+  auto* container = list_containers_response.add_containers();
+  container->set_vm_name("vm_name");
+  container->set_container_name("penguin");
+  container->set_container_token(token_);
+  FakeCiceroneClient()->set_list_containers_response(list_containers_response);
+
+  vm_tools::cicerone::GetGarconSessionInfoResponse garcon_response;
+  garcon_response.set_status(
+      vm_tools::cicerone::GetGarconSessionInfoResponse::SUCCEEDED);
+  FakeCiceroneClient()->set_get_garcon_session_info_response(garcon_response);
+
+  GuestOsSessionTracker tracker{OwnerId()};
+  run_loop_.RunUntilIdle();
+
+  EXPECT_EQ(1, FakeCiceroneClient()->list_running_containers_call_count());
+  EXPECT_NE(std::nullopt, tracker.GetVmInfo("arcvm"));
+  EXPECT_NE(std::nullopt, tracker.GetInfo(guest_id_));
+  EXPECT_EQ(guest_id_, tracker.GetGuestIdForToken(token_));
+}
+
 TEST_F(GuestOsSessionTrackerTest, RunOnceContainerStartedAlreadyRunning) {
   FakeConciergeClient()->NotifyVmStarted(vm_started_signal_);
   FakeCiceroneClient()->NotifyContainerStarted(container_started_signal_);
