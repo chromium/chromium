@@ -32,6 +32,7 @@ constexpr net::NetworkTrafficAnnotationTag kGlicWebUITrafficAnnotation =
         "going to be used as context to provide better answers to the user's "
         "prompts."
       destination: GOOGLE_OWNED_SERVICE
+      legacy_api_url: "https://gemini.google.com/glic"
       internal {
         contacts {
           owners: "//chrome/browser/glic/OWNERS"

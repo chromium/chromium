@@ -56,6 +56,7 @@ constexpr net::NetworkTrafficAnnotationTag kTrafficAnnotation =
           "None, other than the access token of the primary account used for"
           "auth"
       destination: GOOGLE_OWNED_SERVICE
+      api_service_name: "geminiweb-pa.googleapis.com"
       internal {
         contacts {
           owners: "//chrome/browser/glic/OWNERS"

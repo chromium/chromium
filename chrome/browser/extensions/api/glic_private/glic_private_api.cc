@@ -306,6 +306,7 @@ void GetPromptFromId(Profile& profile,
             "internal extension triggered by Google websites."
           data: "Prompt ID and invocation source."
           destination: GOOGLE_OWNED_SERVICE
+          api_service_name: "confection.pa.googleapis.com"
           internal {
             contacts {
               email: "chrome-intelligence-core@google.com"
