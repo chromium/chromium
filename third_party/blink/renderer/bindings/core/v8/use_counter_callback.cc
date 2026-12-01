@@ -529,6 +529,9 @@ void UseCounterCallback(v8::Isolate* isolate,
     case v8::Isolate::kBigInt:
       blink_feature = WebFeature::kV8BigInt;
       break;
+    case v8::Isolate::kWasmWideArithmetic:
+      blink_feature = WebFeature::kV8WasmWideArithmetic;
+      break;
     default:
       // This can happen if V8 has added counters that this version of Blink
       // does not know about. It's harmless.
