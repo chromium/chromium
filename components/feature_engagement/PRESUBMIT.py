@@ -8,12 +8,8 @@ See http://dev.chromium.org/developers/how-tos/depottools/presubmit-scripts
 for more details about the presubmit API built into depot_tools.
 """
 
-_FEATURE_LIST_H_PATH = (
-    'components/feature_engagement/public/feature_list.h'
-)
-_FEATURE_LIST_CC_PATH = (
-    'components/feature_engagement/public/feature_list.cc'
-)
+_FEATURE_LIST_H_PATH = 'components/feature_engagement/public/feature_list.h'
+_FEATURE_LIST_CC_PATH = 'components/feature_engagement/public/feature_list.cc'
 _FEATURE_CONSTANTS_H_PATH = (
     'components/feature_engagement/public/feature_constants.h'
 )
@@ -21,51 +17,47 @@ _FEATURE_CONSTANTS_CC_PATH = (
     'components/feature_engagement/public/feature_constants.cc'
 )
 _FEATURE_CONSTANTS_PATH = (
-    'components/feature_engagement/public/android/java/src/org/chromium/components/feature_engagement/FeatureConstants.java'
+    'components/feature_engagement/public/android/java/src/org/chromium/'
+    'components/feature_engagement/FeatureConstants.java'
 )
 _EVENT_CONSTANTS_PATH = (
-    'components/feature_engagement/public/android/java/src/org/chromium/components/feature_engagement/EventConstants.java'
+    'components/feature_engagement/public/android/java/src/org/chromium/'
+    'components/feature_engagement/EventConstants.java'
 )
 _ENTERPRISE_POLICY_ALLOWLIST_PATH = (
-    'components/feature_engagement/internal/android/java/src/org/chromium/components/feature_engagement/internal/EnterprisePolicyBypassAllowlist.java'
+    'components/feature_engagement/internal/android/java/src/org/chromium/'
+    'components/feature_engagement/internal/'
+    'EnterprisePolicyBypassAllowlist.java'
 )
 _COOLDOWN_BYPASS_ALLOWLIST_PATH = (
-    'components/feature_engagement/internal/android/java/src/org/chromium/components/feature_engagement/internal/CooldownBypassAllowlist.java'
+    'components/feature_engagement/internal/android/java/src/org/chromium/'
+    'components/feature_engagement/internal/CooldownBypassAllowlist.java'
 )
 _TRACKER_IMPL_JAVA_PATH = (
-    'components/feature_engagement/internal/android/java/src/org/chromium/components/feature_engagement/internal/TrackerImpl.java'
+    'components/feature_engagement/internal/android/java/src/org/chromium/'
+    'components/feature_engagement/internal/TrackerImpl.java'
 )
 _UI_FORMAT_JAVA_PATH = (
-    'components/feature_engagement/public/android/java/src/org/chromium/components/feature_engagement/UiFormat.java'
+    'components/feature_engagement/public/android/java/src/org/chromium/'
+    'components/feature_engagement/UiFormat.java'
 )
 _FEATURE_PROPERTIES_JAVA_PATH = (
-    'components/feature_engagement/public/android/java/src/org/chromium/components/feature_engagement/FeatureProperties.java'
+    'components/feature_engagement/public/android/java/src/org/chromium/'
+    'components/feature_engagement/FeatureProperties.java'
 )
-_ACTIONS_XML_PATH = (
-    'tools/metrics/actions/actions.xml'
-)
+_ACTIONS_XML_PATH = 'tools/metrics/actions/actions.xml'
 _HISTOGRAMS_XML_PATH = (
     'tools/metrics/histograms/metadata/feature_engagement/histograms.xml'
 )
 
-_BYPASS_POLICY_TAG = (
-    '[UserEducation.BypassPolicyCheck]'
-)
-_BYPASS_POLICY_TAG_RE = (
-    r'^\s*\[UserEducation\.BypassPolicyCheck\]\s*=\s*\S.*$'
-)
-_BYPASS_COOLDOWN_TAG = (
-    '[UserEducation.BypassCooldownCheck]'
-)
+_BYPASS_POLICY_TAG = '[UserEducation.BypassPolicyCheck]'
+_BYPASS_POLICY_TAG_RE = r'^\s*\[UserEducation\.BypassPolicyCheck\]\s*=\s*\S.*$'
+_BYPASS_COOLDOWN_TAG = '[UserEducation.BypassCooldownCheck]'
 _BYPASS_COOLDOWN_TAG_RE = (
     r'^\s*\[UserEducation\.BypassCooldownCheck\]\s*=\s*\S.*$'
 )
-_NEW_UI_FORMAT_TAG = (
-    '[UserEducation.NewUiFormat]'
-)
-_NEW_UI_FORMAT_TAG_RE = (
-    r'^\s*\[UserEducation\.NewUiFormat\]\s*=\s*\S.*$'
-)
+_NEW_UI_FORMAT_TAG = '[UserEducation.NewUiFormat]'
+_NEW_UI_FORMAT_TAG_RE = r'^\s*\[UserEducation\.NewUiFormat\]\s*=\s*\S.*$'
 
 _USER_EDUCATION_JAVA_POLICY_OWNERS = (
     'jhimawan@google.com',
@@ -727,7 +719,11 @@ def _CheckUiFormatAdditions(input_api, output_api):
     intdef_text = intdef_match.group(1) if intdef_match else None
     # (path, label, minimum number of `case UiFormat.<NAME>:` labels).
     required_switches = (
-        (_FEATURE_PROPERTIES_JAVA_PATH, 'FeatureProperties.formatToString()', 1),
+        (
+            _FEATURE_PROPERTIES_JAVA_PATH,
+            'FeatureProperties.formatToString()',
+            1,
+        ),
         (
             _TRACKER_IMPL_JAVA_PATH,
             'TrackerImpl.getCooldownFeature() and '

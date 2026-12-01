@@ -1384,7 +1384,9 @@ class FeatureEngagementConstantsPresubmitTest(unittest.TestCase):
 
     def testUiFormatAdditions_MissingIntDefEntryBlocked(self):
         new_contents = [
-            line for line in self._UI_FORMAT_NEW if line != '    UiFormat.TOAST,'
+            line
+            for line in self._UI_FORMAT_NEW
+            if line != '    UiFormat.TOAST,'
         ]
         input_api = self._UiFormatAddition(new_contents=new_contents)
         results = PRESUBMIT.CheckChangeOnUpload(input_api, MockOutputApi())
@@ -1630,9 +1632,7 @@ class FeatureEngagementConstantsPresubmitTest(unittest.TestCase):
         results = PRESUBMIT.CheckChangeOnUpload(input_api, MockOutputApi())
         errors = [r for r in results if r.type == 'Error']
         self.assertEqual(1, len(errors))
-        self.assertIn(
-            'isAllowedToSkipBlockingCooldownGroup', errors[0].message
-        )
+        self.assertIn('isAllowedToSkipBlockingCooldownGroup', errors[0].message)
         self.assertIn('[UserEducation.BypassCooldownCheck]=', errors[0].message)
 
     def testCooldownBypass_UntaggedTrackerImplBothRemovalsBlocked(self):
@@ -1686,9 +1686,7 @@ class FeatureEngagementConstantsPresubmitTest(unittest.TestCase):
         errors = [r for r in results if r.type == 'Error']
         self.assertEqual(1, len(errors))
         self.assertIn('Do not return true', errors[0].message)
-        self.assertIn(
-            'isAllowedToSkipBlockingCooldownGroup', errors[0].message
-        )
+        self.assertIn('isAllowedToSkipBlockingCooldownGroup', errors[0].message)
 
     def testNoUnauthorizedTrackerJni_BlocksCustomBridge(self):
         input_api = MockInputApi()
