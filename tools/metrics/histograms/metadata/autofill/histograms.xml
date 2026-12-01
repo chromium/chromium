@@ -873,8 +873,6 @@ Called by update_autofill_enums.py. This is a manual comment.-->
 
 <variants name="AutofillServerCreditCardInfoBarSaveType">
   <variant name="" summary="aggregated across all situations"/>
-  <variant name=".LegalMessageLinesMentionPersonalization"
-      summary="When legal message mentions personalization"/>
   <variant name=".RequestingCardholderName"
       summary="explicitly requesting cardholder name"/>
   <variant name=".RequestingExpirationDate"
@@ -890,8 +888,6 @@ Called by update_autofill_enums.py. This is a manual comment.-->
 </variants>
 
 <variants name="AutofillServerSaveCardSituation">
-  <variant name="LegalMessageLinesMentionPersonalization"
-      summary="has a legal message that mentions personalization"/>
   <variant name="WithMultipleLegalLines"
       summary="has a legal message with multiple lines"/>
   <variant name="WithSameLastFourButDifferentExpiration"
@@ -928,8 +924,6 @@ Called by update_autofill_enums.py. This is a manual comment.-->
 
 <variants name="AutofillUploadSaveCardPromptOfferType">
   <variant name="" summary="aggregated across all situations"/>
-  <variant name=".LegalMessageLinesMentionPersonalization"
-      summary="When legal message mentions personalization"/>
   <variant name=".RequestingCardholderName"
       summary="explicitly requesting cardholder name"/>
   <variant name=".RequestingExpirationDate"

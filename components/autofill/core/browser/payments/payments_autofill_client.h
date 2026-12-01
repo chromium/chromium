@@ -211,11 +211,6 @@ class PaymentsAutofillClient : public RiskDataLoader {
       return *this;
     }
 
-    SaveCreditCardOptions& with_legal_lines_mention_personalization(bool b) {
-      legal_lines_mention_personalization = b;
-      return *this;
-    }
-
     SaveCreditCardOptions&
     with_same_last_four_as_server_card_but_different_expiration_date(bool b) {
       has_same_last_four_as_server_card_but_different_expiration_date = b;
@@ -250,7 +245,6 @@ class PaymentsAutofillClient : public RiskDataLoader {
     bool should_request_expiration_date_from_user = false;
     bool show_prompt = false;
     bool has_multiple_legal_lines = false;
-    bool legal_lines_mention_personalization = false;
     bool has_same_last_four_as_server_card_but_different_expiration_date =
         false;
     std::optional<int> num_strikes;

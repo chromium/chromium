@@ -169,30 +169,6 @@ TEST_P(AutofillSaveCardBottomSheetBridgeTest,
 }
 
 TEST_P(AutofillSaveCardBottomSheetBridgeTest,
-       LogsPromptShown_ForPromptWithLegalLinesMentioningPersonalization) {
-  if (!IsUploadSave()) {
-    GTEST_SKIP() << "Not applicable for local save, as legal lines are "
-                    "present only in server save scenarios";
-  }
-  base::test::ScopedFeatureList feature_list{
-      features::kAutofillParseLegalMessageLines};
-
-  base::HistogramTester histogram_tester;
-  autofill_save_card_bottom_sheet_bridge_->SetSaveCardDelegateForTesting(
-      GetDelegate(SaveCreditCardOptions()
-                      .with_legal_lines_mention_personalization(true)
-                      .with_show_prompt(true)
-                      .with_card_save_type(CardSaveType::kCardSaveOnly)));
-  autofill_save_card_bottom_sheet_bridge_->OnUiShown();
-  histogram_tester.ExpectUniqueSample(
-      GetBaseHistogramName(), autofill_metrics::SaveCardPromptOffer::kShown, 1);
-  histogram_tester.ExpectUniqueSample(
-      base::StrCat(
-          {GetBaseHistogramName(), ".LegalMessageLinesMentionPersonalization"}),
-      autofill_metrics::SaveCardPromptOffer::kShown, 1);
-}
-
-TEST_P(AutofillSaveCardBottomSheetBridgeTest,
        LogsPromptShown_ForCardWithSameLastFourButDifferentExpiration) {
   if (!IsUploadSave()) {
     GTEST_SKIP() << "Not applicable for local save, as the condition (same "
