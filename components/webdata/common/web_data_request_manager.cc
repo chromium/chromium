@@ -90,8 +90,12 @@ void WebDataRequestManager::CancelRequest(WebDataServiceBase::Handle h) {
   if (i == pending_requests_.end()) {
     return;
   }
-  i->second->MarkAsInactive();
+  // Erase the entry before marking the request inactive: once marked inactive,
+  // the DB sequence can destroy `request` without acquiring `pending_lock_`,
+  // which would leave the `raw_ptr` in `pending_requests_` dangling.
+  WebDataRequest* request = i->second;
   pending_requests_.erase(i);
+  request->MarkAsInactive();
 }
 
 void WebDataRequestManager::RequestCompleted(
@@ -112,10 +116,13 @@ void WebDataRequestManager::RequestCompleted(
 
 WebDataRequestManager::~WebDataRequestManager() {
   base::AutoLock l(pending_lock_);
-  for (auto& pending_request : pending_requests_) {
-    pending_request.second->MarkAsInactive();
+  // Erase entries before marking them inactive; see `CancelRequest()`.
+  while (!pending_requests_.empty()) {
+    auto it = pending_requests_.begin();
+    WebDataRequest* request = it->second;
+    pending_requests_.erase(it);
+    request->MarkAsInactive();
   }
-  pending_requests_.clear();
 }
 
 void WebDataRequestManager::RequestCompletedOnThread(
