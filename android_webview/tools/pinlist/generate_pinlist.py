@@ -5,7 +5,8 @@
 """Generates a pinlist for the WebView APK by analyzing its memory residency.
 
 The pinlist covers every range of the APK (native library, DEX, resources,
-assets, ...) that is resident after the startup workload.
+assets, ...) that is resident after running the WebView workloads in priority
+order.
 """
 
 import argparse
@@ -24,6 +25,14 @@ sys.path.append(str(_SRC_PATH / 'third_party/catapult/devil'))
 from devil.android import device_utils  # noqa: E402
 
 _MAX_INITIAL_RESIDENCY_PERCENTAGE = 3.0
+_WEBVIEW_SHELL_PACKAGE = 'org.chromium.webview_shell'
+
+# StartupTimeActivity targets in priority order: earlier workloads appear first
+# in the merged pinlist so they stay within Android's pinning quota.
+_WORKLOADS = (
+  ('startup', '6'),
+  ('load_about_blank', '3'),
+)
 
 # Android PinnerService format: big-endian (offset, length) int32 pairs.
 _PIN_RANGE = struct.Struct('>ii')
@@ -326,10 +335,6 @@ def _EnsureLowInitialResidency(device, webview_apk_path, max_retries=10):
         'Initial residency is %.2f%%, which is acceptable.',
         percentage_resident,
       )
-      # pintool reads the header of every APK entry while it enumerates the
-      # zip, so clear the page cache again to keep those pages out of the
-      # pinlist.
-      _ClearPageCache(device, webview_apk_path)
       return
     logging.warning(
       'Initial residency is %.2f%%, trying again (%d/%d)...',
@@ -342,23 +347,54 @@ def _EnsureLowInitialResidency(device, webview_apk_path, max_retries=10):
   )
 
 
-def _RunStartupWorkload(device):
-  """Runs the startup workload."""
-  logging.info('Running startup workload...')
+def _MergePinlists(pinlists, page_size=4096):
+  """Merges pinlists in priority order without duplicate pages.
+
+  Each pinlist is an iterable of (offset, length) ranges. Ranges are aligned
+  to |page_size| so pages pinned by an earlier workload are not charged to
+  Android's pinning quota a second time by a later workload.
+  """
+  merged = []
+  seen = set()
+  for ranges in pinlists:
+    new_pages = set()
+    for offset, length in ranges:
+      start = offset // page_size
+      end = (offset + length + page_size - 1) // page_size
+      new_pages.update(range(start, end))
+    new_pages -= seen
+    seen |= new_pages
+    workload_ranges = []
+    for page in sorted(new_pages):
+      offset = page * page_size
+      if workload_ranges and sum(workload_ranges[-1]) == offset:
+        prev_offset, prev_len = workload_ranges[-1]
+        workload_ranges[-1] = (prev_offset, prev_len + page_size)
+      else:
+        workload_ranges.append((offset, page_size))
+    merged.extend(workload_ranges)
+  return merged
+
+
+def _RunWorkload(device, workload_name, target):
+  """Runs a StartupTimeActivity workload."""
+  logging.info('Running %s workload (target=%s)...', workload_name, target)
   cmd = [
     'am',
     'start',
     '-n',
-    'org.chromium.webview_shell/.StartupTimeActivity',
+    f'{_WEBVIEW_SHELL_PACKAGE}/.StartupTimeActivity',
     '-a',
     'android.intent.action.VIEW',
     '--ei',
     'target',
-    '6',
+    target,
   ]
   device.RunShellCommand(cmd, check_return=True)
 
-  logging.info('Waiting 5 seconds for workload to complete...')
+  logging.info(
+    'Waiting 5 seconds for %s workload to complete...', workload_name
+  )
   time.sleep(5)
 
 
@@ -388,47 +424,81 @@ def _ValidatePinlist(data):
   )
 
 
-def _GeneratePinlist(device, apk_path, out_dir):
-  """Generates a pinlist with every APK range that is currently resident."""
+def _CapturePinlist(device, apk_path, workload_name):
+  """Captures all resident APK ranges as (offset, length) pairs."""
   pinlist_device_path = '/data/local/tmp/pinlist.meta'
-  pinlist_host_path = out_dir / 'pinlist.meta'
+  pintool_cmd = [
+    'pintool',
+    'file',
+    apk_path,
+    '--zip',
+    '--gen-probe',
+    '--dump',
+    '-o',
+    pinlist_device_path,
+  ]
+  logging.info(
+    'Capturing %s pinlist with: %s', workload_name, ' '.join(pintool_cmd)
+  )
+  device.RemovePath(pinlist_device_path, force=True, as_root=True)
   try:
-    logging.info('Generating pinlist...')
-    pintool_cmd = [
-      'pintool',
-      'file',
-      apk_path,
-      '--zip',
-      '--gen-probe',
-      '--dump',
-      '-o',
-      pinlist_device_path,
-    ]
-    logging.info('Running pintool command: %s', ' '.join(pintool_cmd))
     output = device.RunShellCommand(
       pintool_cmd, as_root=True, check_return=True, large_output=True
     )
     _LogResidentEntries(output)
-    logging.info('Pulling %s to %s', pinlist_device_path, pinlist_host_path)
-    device.adb.Pull(pinlist_device_path, str(pinlist_host_path))
+    data = device.ReadFile(
+      pinlist_device_path, as_root=True, force_pull=True, encoding=None
+    )
   finally:
-    logging.info('Cleaning up temporary files from device...')
     device.RemovePath(pinlist_device_path, force=True, as_root=True)
+  ranges = list(_PIN_RANGE.iter_unpack(data))
+  if not ranges:
+    raise RuntimeError(f'Captured empty pinlist for {workload_name} workload')
+  logging.info(
+    'Captured %s pinlist: %d ranges (%.2f MB)',
+    workload_name,
+    len(ranges),
+    sum(length for _, length in ranges) / (1024 * 1024),
+  )
+  return ranges
 
-  logging.info('Pinlist generated at %s', pinlist_host_path)
-  try:
-    _ValidatePinlist(pinlist_host_path.read_bytes())
-  except RuntimeError:
-    # Keep the builder from collecting an invalid pinlist.
-    pinlist_host_path.unlink()
-    raise
+
+def _GeneratePinlist(device, apk_path, out_dir):
+  """Runs workloads in priority order and writes a merged pinlist."""
+  page_size = int(
+    device.RunShellCommand(
+      ['getconf', 'PAGESIZE'], single_line=True, check_return=True
+    ).strip()
+  )
+  _EnsureLowInitialResidency(device, apk_path)
+  pinlists = []
+  for workload_name, target in _WORKLOADS:
+    # pintool reads the header of every APK entry after it probes residency,
+    # so clear the page cache to keep those pages out of the next pinlist.
+    _ClearPageCache(device, apk_path)
+    try:
+      _RunWorkload(device, workload_name, target)
+      pinlists.append(_CapturePinlist(device, apk_path, workload_name))
+    finally:
+      device.ForceStop(_WEBVIEW_SHELL_PACKAGE)
+
+  merged = _MergePinlists(pinlists, page_size=page_size)
+  data = b''.join(_PIN_RANGE.pack(*r) for r in merged)
+  _ValidatePinlist(data)
+  out_dir.mkdir(parents=True, exist_ok=True)
+  pinlist_host_path = out_dir / 'pinlist.meta'
+  pinlist_host_path.write_bytes(data)
+  logging.info(
+    'Wrote merged pinlist at %s: %d ranges (%.2f MB)',
+    pinlist_host_path,
+    len(merged),
+    sum(length for _, length in merged) / (1024 * 1024),
+  )
 
   pinlist_target_dir = _SRC_PATH / 'android_webview/pinlist'
   pinlist_target_dir.mkdir(parents=True, exist_ok=True)
   target_pinlist_path = pinlist_target_dir / 'pinlist.meta'
-  subprocess.run(
-    ['cp', str(pinlist_host_path), str(target_pinlist_path)], check=True
-  )
+  target_pinlist_path.write_bytes(data)
   logging.info('Copied %s to %s', pinlist_host_path, target_pinlist_path)
 
 
@@ -509,8 +579,6 @@ def main():
       device, webview_provider_package
     )
     _CompileWebView(device, webview_provider_package)
-    _EnsureLowInitialResidency(device, webview_apk_path)
-    _RunStartupWorkload(device)
     _GeneratePinlist(device, webview_apk_path, options.outputdir)
   finally:
     _RestoreWebViewCommandLineFlags(device, original_flags)
