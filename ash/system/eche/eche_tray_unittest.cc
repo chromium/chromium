@@ -74,6 +74,14 @@ class FakeConnectionStatusObserver
     return num_connection_status_for_ui_changed_calls_;
   }
 
+  size_t num_request_close_connection_calls() const {
+    return num_request_close_connection_calls_;
+  }
+
+  size_t num_connection_closed_calls() const {
+    return num_connection_closed_calls_;
+  }
+
   ConnectionStatus last_connection_changed_for_ui_status() const {
     return last_connection_changed_for_ui_status_;
   }
@@ -88,8 +96,16 @@ class FakeConnectionStatusObserver
     last_connection_changed_for_ui_status_ = connection_status;
   }
 
+  void OnRequestCloseConnection() override {
+    ++num_request_close_connection_calls_;
+  }
+
+  void OnConnectionClosed() override { ++num_connection_closed_calls_; }
+
  private:
   size_t num_connection_status_for_ui_changed_calls_ = 0;
+  size_t num_request_close_connection_calls_ = 0;
+  size_t num_connection_closed_calls_ = 0;
   ConnectionStatus last_connection_changed_for_ui_status_ =
       ConnectionStatus::kConnectionStatusDisconnected;
 };
@@ -106,6 +122,9 @@ class EcheTrayTest : public AshTestBase {
   // AshTestBase:
   void SetUp() override {
     DCHECK(test_web_view_factory_.get());
+
+    ResetUnloadWebContent();
+    ResetWebContentGoBack();
 
     base::CommandLine::ForCurrentProcess()->AppendSwitch(
         keyboard::switches::kEnableVirtualKeyboard);
@@ -148,6 +167,15 @@ class EcheTrayTest : public AshTestBase {
         .num_connection_status_for_ui_changed_calls();
   }
 
+  size_t GetNumRequestCloseConnectionCalls() {
+    return fake_connection_status_observer_
+        .num_request_close_connection_calls();
+  }
+
+  size_t GetNumConnectionClosedCalls() {
+    return fake_connection_status_observer_.num_connection_closed_calls();
+  }
+
   ConnectionStatus GetLastConnectionChangedForUiStatus() {
     return fake_connection_status_observer_
         .last_connection_changed_for_ui_status();
@@ -155,6 +183,9 @@ class EcheTrayTest : public AshTestBase {
 
   EcheTray* eche_tray() { return eche_tray_; }
   PhoneHubTray* phone_hub_tray() { return phone_hub_tray_; }
+  eche_app::EcheConnectionStatusHandler* eche_connection_status_handler() {
+    return eche_connection_status_handler_.get();
+  }
 
   base::test::ScopedFeatureList feature_list_;
 
@@ -391,7 +422,6 @@ TEST_F(EcheTrayTest, EcheTrayMinimizeButtonClicked) {
 }
 
 TEST_F(EcheTrayTest, EcheTrayCloseButtonClicked) {
-  ResetUnloadWebContent();
   eche_tray()->SetGracefulCloseCallback(base::BindOnce(&UnloadWebContent));
   eche_tray()->LoadBubble(
       GURL("http://google.com"), CreateTestImage(), u"app 1", u"your phone",
@@ -405,7 +435,6 @@ TEST_F(EcheTrayTest, EcheTrayCloseButtonClicked) {
 }
 
 TEST_F(EcheTrayTest, EcheTrayBackButtonClicked) {
-  ResetWebContentGoBack();
   eche_tray()->SetGracefulGoBackCallback(
       base::BindRepeating(&WebContentGoBack));
   eche_tray()->LoadBubble(
@@ -451,7 +480,6 @@ TEST_F(EcheTrayTest, AcceleratorKeyHandled_Minimize) {
 }
 
 TEST_F(EcheTrayTest, AcceleratorKeyHandled_Ctrl_W) {
-  ResetUnloadWebContent();
   eche_tray()->SetGracefulCloseCallback(base::BindOnce(&UnloadWebContent));
   eche_tray()->LoadBubble(
       GURL("http://google.com"), CreateTestImage(), u"app 1", u"your phone",
@@ -470,7 +498,6 @@ TEST_F(EcheTrayTest, AcceleratorKeyHandled_Ctrl_W) {
 }
 
 TEST_F(EcheTrayTest, AcceleratorKeyHandled_BROWSER_BACK_KEY) {
-  ResetWebContentGoBack();
   eche_tray()->SetGracefulGoBackCallback(
       base::BindRepeating(&WebContentGoBack));
   eche_tray()->LoadBubble(
@@ -485,7 +512,6 @@ TEST_F(EcheTrayTest, AcceleratorKeyHandled_BROWSER_BACK_KEY) {
 }
 
 TEST_F(EcheTrayTest, AcceleratorKeyHandled_Esc) {
-  ResetUnloadWebContent();
   eche_tray()->SetGracefulCloseCallback(base::BindOnce(&UnloadWebContent));
   eche_tray()->LoadBubble(
       GURL("http://google.com"), CreateTestImage(), u"app 1", u"your phone",
@@ -603,8 +629,6 @@ TEST_F(EcheTrayTest, EcheTrayOnStreamOrientationChanged) {
 }
 
 TEST_F(EcheTrayTest, OnRequestBackgroundConnectionAttempt) {
-  ResetUnloadWebContent();
-
   EXPECT_FALSE(eche_tray()->is_active());
   EXPECT_FALSE(eche_tray()->get_initializer_webview_for_test());
 
@@ -631,6 +655,65 @@ TEST_F(EcheTrayTest, OnConnectionStatusChanged) {
       ConnectionStatus::kConnectionStatusConnected);
   EXPECT_EQ(GetNumConnectionStatusForUiChangedCalls(), 1u);
   EXPECT_TRUE(eche_tray()->get_initializer_webview_for_test());
+}
+
+// Regression test for observer list reentrancy when EcheTray calls back into
+// EcheConnectionStatusHandler from within OnConnectionStatusChanged().
+TEST_F(EcheTrayTest, OnConnectionStatusChangedViaHandler) {
+  eche_tray()->OnRequestBackgroundConnectionAttempt();
+
+  eche_connection_status_handler()->OnConnectionStatusChanged(
+      ConnectionStatus::kConnectionStatusConnecting);
+  EXPECT_EQ(GetNumConnectionStatusForUiChangedCalls(), 0u);
+  EXPECT_TRUE(eche_tray()->get_initializer_webview_for_test());
+
+  // Re-enters via SetConnectionStatusForUi() and
+  // StartGracefulCloseInitializer() -> NotifyRequestCloseConnection().
+  eche_connection_status_handler()->OnConnectionStatusChanged(
+      ConnectionStatus::kConnectionStatusConnected);
+  EXPECT_EQ(GetLastConnectionChangedForUiStatus(),
+            ConnectionStatus::kConnectionStatusConnected);
+  EXPECT_EQ(GetNumConnectionStatusForUiChangedCalls(), 1u);
+  EXPECT_EQ(GetNumRequestCloseConnectionCalls(), 1u);
+  EXPECT_EQ(GetNumConnectionClosedCalls(), 1u);
+
+  // Post-result disconnect clears the initializer webview without extra UI
+  // status or connection-closed notifications.
+  eche_connection_status_handler()->OnConnectionStatusChanged(
+      ConnectionStatus::kConnectionStatusDisconnected);
+  EXPECT_FALSE(eche_tray()->get_initializer_webview_for_test());
+  EXPECT_EQ(GetLastConnectionChangedForUiStatus(),
+            ConnectionStatus::kConnectionStatusConnected);
+  EXPECT_EQ(GetNumConnectionStatusForUiChangedCalls(), 1u);
+  EXPECT_EQ(GetNumRequestCloseConnectionCalls(), 1u);
+  EXPECT_EQ(GetNumConnectionClosedCalls(), 1u);
+
+  // Re-enters again on failure.
+  eche_tray()->OnRequestBackgroundConnectionAttempt();
+  eche_connection_status_handler()->OnConnectionStatusChanged(
+      ConnectionStatus::kConnectionStatusFailed);
+  EXPECT_EQ(GetLastConnectionChangedForUiStatus(),
+            ConnectionStatus::kConnectionStatusFailed);
+  EXPECT_EQ(GetNumConnectionStatusForUiChangedCalls(), 2u);
+  EXPECT_EQ(GetNumRequestCloseConnectionCalls(), 2u);
+  EXPECT_EQ(GetNumConnectionClosedCalls(), 2u);
+}
+
+TEST_F(EcheTrayTest,
+       OnConnectionStatusChangedViaHandler_DisconnectedBeforeResult) {
+  eche_tray()->OnRequestBackgroundConnectionAttempt();
+  EXPECT_TRUE(eche_tray()->get_initializer_webview_for_test());
+
+  // Re-enters via SetConnectionStatusForUi(kFailed) and
+  // NotifyConnectionClosed().
+  eche_connection_status_handler()->OnConnectionStatusChanged(
+      ConnectionStatus::kConnectionStatusDisconnected);
+  EXPECT_EQ(GetLastConnectionChangedForUiStatus(),
+            ConnectionStatus::kConnectionStatusFailed);
+  EXPECT_EQ(GetNumConnectionStatusForUiChangedCalls(), 1u);
+  EXPECT_EQ(GetNumRequestCloseConnectionCalls(), 0u);
+  EXPECT_EQ(GetNumConnectionClosedCalls(), 1u);
+  EXPECT_FALSE(eche_tray()->get_initializer_webview_for_test());
 }
 
 TEST_F(EcheTrayTest, AccessibleNames) {

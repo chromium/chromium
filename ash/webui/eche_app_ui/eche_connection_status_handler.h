@@ -106,7 +106,7 @@ class EcheConnectionStatusHandler : public mojom::ConnectionStatusObserver {
   FeatureStatus feature_status_ = FeatureStatus::kDisconnected;
   mojo::Receiver<mojom::ConnectionStatusObserver> connection_status_receiver_{
       this};
-  base::ObserverList<Observer> observer_list_;
+  base::ReentrantObserverList<Observer> observer_list_;
 };
 
 }  // namespace ash::eche_app
