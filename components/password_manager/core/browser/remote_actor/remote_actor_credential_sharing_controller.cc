@@ -86,7 +86,7 @@ void RemoteActorCredentialSharingController::Start(
 
   std::optional<url::Origin> origin =
       GetOriginFromDomainOrOrigin(domain_or_origin);
-  if (!client_ || !origin) {
+  if (!client_ || !origin || task_id.empty()) {
     LogResult(RemoteActorCredentialSharingResult::kOtherError);
     RespondWithError(RemoteActorCredentialSharingResult::kOtherError);
     return;

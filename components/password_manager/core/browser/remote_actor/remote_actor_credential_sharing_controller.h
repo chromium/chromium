@@ -89,7 +89,7 @@ class RemoteActorCredentialSharingController : public PasswordStoreConsumer {
   // identified by `gaia_id`, scoped to `task_id`. `domain_or_origin` may be a
   // bare host ("example.com"), in which case HTTPS is assumed, or a full origin
   // ("https://example.com"). Reports `kOtherError` if `domain_or_origin` does
-  // not form a valid origin. Must be called at most once.
+  // not form a valid origin or `task_id` is empty. Must be called at most once.
   void Start(std::string_view gaia_id,
              std::string_view domain_or_origin,
              std::string_view task_id,

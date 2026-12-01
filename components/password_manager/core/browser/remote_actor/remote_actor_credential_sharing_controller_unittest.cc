@@ -1091,6 +1091,22 @@ TEST_F(RemoteActorCredentialSharingControllerTest,
       RemoteActorCredentialSharingResult::kSharingServiceUnavailable, 1);
 }
 
+TEST_F(RemoteActorCredentialSharingControllerTest,
+       RequestWithEmptyTaskIdRejected) {
+  base::HistogramTester histograms;
+  SignIn("user@gmail.com");
+
+  base::test::TestFuture<RemoteActorCredentialSharingResult> result;
+  auto controller = CreateController();
+  controller->Start(account_info_.GetGaiaId().ToString(), "google.com",
+                    /*task_id=*/"", result.GetCallback());
+
+  EXPECT_EQ(result.Get(), RemoteActorCredentialSharingResult::kOtherError);
+  histograms.ExpectUniqueSample(
+      "PasswordManager.RemoteActorCredentialSharing.Result",
+      RemoteActorCredentialSharingResult::kOtherError, 1);
+}
+
 }  // namespace
 
 }  // namespace password_manager
