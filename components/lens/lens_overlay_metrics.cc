@@ -678,29 +678,6 @@ void RecordTimeToScreenshot(base::TimeDelta duration) {
                                 /*max=*/base::Minutes(10), /*buckets=*/50);
 }
 
-void RecordTimeToFetchBoundingBoxes(base::TimeDelta duration) {
-  // UMA unsliced TimeToFirstInteraction.
-  base::UmaHistogramCustomTimes("Lens.Overlay.TimeToFetchBoundingBoxes",
-                                duration,
-                                /*min=*/base::Milliseconds(1),
-                                /*max=*/base::Minutes(10), /*buckets=*/50);
-}
-
-void RecordTimeToFetchPdfPage(base::TimeDelta duration) {
-  // UMA unsliced TimeToFirstInteraction.
-  base::UmaHistogramCustomTimes("Lens.Overlay.TimeToFetchPdfPage", duration,
-                                /*min=*/base::Milliseconds(1),
-                                /*max=*/base::Minutes(10), /*buckets=*/50);
-}
-
-void RecordTimeToCheckPageContextEligibility(base::TimeDelta duration) {
-  // UMA unsliced TimeToFirstInteraction.
-  base::UmaHistogramCustomTimes(
-      "Lens.Overlay.TimeToCheckPageContextEligibility", duration,
-      /*min=*/base::Milliseconds(1),
-      /*max=*/base::Minutes(10), /*buckets=*/50);
-}
-
 void RecordTimeToCreateScreenshotBitmap(base::TimeDelta duration) {
   // UMA unsliced TimeToFirstInteraction.
   base::UmaHistogramCustomTimes("Lens.Overlay.TimeToCreateScreenshotBitmap",

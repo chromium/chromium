@@ -1221,16 +1221,6 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="Lens.Overlay.TimeToCheckPageContextEligibility" units="ms"
-    expires_after="2026-03-01">
-  <owner>dianaou@google.com</owner>
-  <owner>lens-chrome@google.com</owner>
-  <summary>
-    Recorded once when checking if the page context is eligible for Lens.
-    Measures the elapsed time to check for eligibility.
-  </summary>
-</histogram>
-
 <histogram name="Lens.Overlay.TimeToCloseOpenedSidePanel" units="ms"
     expires_after="2027-10-05">
   <owner>dianaou@google.com</owner>
@@ -1248,26 +1238,6 @@ chromium-metrics-reviews@google.com.
   <summary>
     Recorded once when a bitmap is created from a screenshot. Measures the
     elapsed time to create the screenshot bitmap.
-  </summary>
-</histogram>
-
-<histogram name="Lens.Overlay.TimeToFetchBoundingBoxes" units="ms"
-    expires_after="2026-03-01">
-  <owner>dianaou@google.com</owner>
-  <owner>lens-chrome@google.com</owner>
-  <summary>
-    Recorded once when the bounding boxes for images on the page are fetched.
-    Measures the elapsed time to fetch the bounding boxes.
-  </summary>
-</histogram>
-
-<histogram name="Lens.Overlay.TimeToFetchPdfPage" units="ms"
-    expires_after="2026-03-01">
-  <owner>dianaou@google.com</owner>
-  <owner>lens-chrome@google.com</owner>
-  <summary>
-    Recorded once when a PDF page is fetched for the Lens Overlay. Measures the
-    elapsed time to fetch the PDF page.
   </summary>
 </histogram>
 

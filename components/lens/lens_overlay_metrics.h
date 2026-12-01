@@ -262,15 +262,6 @@ void RecordTimeToCloseOpenedSidePanel(base::TimeDelta duration);
 // Records the time it takes to take a screenshot.
 void RecordTimeToScreenshot(base::TimeDelta duration);
 
-// Records the time it takes to fetch bounding boxes.
-void RecordTimeToFetchBoundingBoxes(base::TimeDelta duration);
-
-// Records the time it takes to fetch the PDF page.
-void RecordTimeToFetchPdfPage(base::TimeDelta duration);
-
-// Records the time it takes to check page context eligibility.
-void RecordTimeToCheckPageContextEligibility(base::TimeDelta duration);
-
 // Records the time it takes to create the screenshot bitmap.
 void RecordTimeToCreateScreenshotBitmap(base::TimeDelta duration);
 
