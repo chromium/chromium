@@ -36,19 +36,16 @@ using RawPtrReleaseFn = void (*)(uintptr_t);
 // when a JniRawPtr crosses the JNI boundary. Must be called exactly once,
 // before any JNI call can hand a JniRawPtr to Java; not thread-safe. Changing
 // the hooks while borrowed pointers are outstanding unbalances the refcount.
-JNI_ZERO_COMPONENT_BUILD_EXPORT void SetRawPtrHooks(RawPtrWrapFn wrap_fn,
-                                                    RawPtrReleaseFn release_fn);
+void SetRawPtrHooks(RawPtrWrapFn wrap_fn, RawPtrReleaseFn release_fn);
 
 // Commonly needed jclasses:
-extern JNI_ZERO_COMPONENT_BUILD_EXPORT jclass g_class_loader_class;
-extern JNI_ZERO_COMPONENT_BUILD_EXPORT jclass g_object_class;
-extern JNI_ZERO_COMPONENT_BUILD_EXPORT jclass g_string_class;
+extern jclass g_class_loader_class;
+extern jclass g_object_class;
+extern jclass g_string_class;
 // Singletons for empty things.
-extern JNI_ZERO_COMPONENT_BUILD_EXPORT LeakedJavaGlobalRef<jstring>
-    g_empty_string;
-extern JNI_ZERO_COMPONENT_BUILD_EXPORT LeakedJavaGlobalRef<jobject>
-    g_empty_list;
-extern JNI_ZERO_COMPONENT_BUILD_EXPORT LeakedJavaGlobalRef<jobject> g_empty_map;
+extern LeakedJavaGlobalRef<jstring> g_empty_string;
+extern LeakedJavaGlobalRef<jobject> g_empty_list;
+extern LeakedJavaGlobalRef<jobject> g_empty_map;
 
 }  // namespace jni_zero
 

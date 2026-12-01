@@ -7,8 +7,6 @@
 #ifndef JNI_ZERO_LOGGING_H_
 #define JNI_ZERO_LOGGING_H_
 
-#include "third_party/jni_zero/jni_export.h"
-
 #if defined(JNI_ZERO_BUILD_WITH_CHROMIUM)
 #include "base/immediate_crash.h"
 #endif
@@ -57,14 +55,9 @@ using LogMessageCallback = void (*)(LogMessageCallbackArgs);
 
 // This is not thread safe and must be called before using tracing from other
 // threads.
-JNI_ZERO_COMPONENT_BUILD_EXPORT void SetLogMessageCallback(
-    LogMessageCallback callback);
+void SetLogMessageCallback(LogMessageCallback callback);
 
-JNI_ZERO_COMPONENT_BUILD_EXPORT void LogMessage(LogLev,
-                                                const char* fname,
-                                                int line,
-                                                const char* fmt,
-                                                ...)
+void LogMessage(LogLev, const char* fname, int line, const char* fmt, ...)
     __attribute__((__format__(__printf__, 4, 5)));
 
 #if defined(JNI_ZERO_BUILD_WITH_CHROMIUM)

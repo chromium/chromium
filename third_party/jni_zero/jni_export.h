@@ -7,12 +7,6 @@
 #ifndef JNI_ZERO_JNI_EXPORT_H_
 #define JNI_ZERO_JNI_EXPORT_H_
 
-#if defined(COMPONENT_BUILD)
-#define JNI_ZERO_COMPONENT_BUILD_EXPORT __attribute__((visibility("default")))
-#else
-#define JNI_ZERO_COMPONENT_BUILD_EXPORT
-#endif
-
 #if defined(__i386__)
 // Dalvik JIT generated code doesn't guarantee 16-byte stack alignment on
 // x86 - use force_align_arg_pointer to realign the stack at the JNI

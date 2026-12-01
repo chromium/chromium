@@ -24,8 +24,8 @@
 
 namespace jni_zero::internal {
 
-extern JNI_ZERO_COMPONENT_BUILD_EXPORT RawPtrWrapFn g_raw_ptr_wrap_fn;
-extern JNI_ZERO_COMPONENT_BUILD_EXPORT RawPtrReleaseFn g_raw_ptr_release_fn;
+extern RawPtrWrapFn g_raw_ptr_wrap_fn;
+extern RawPtrReleaseFn g_raw_ptr_release_fn;
 
 inline jlong WrapRawPtr(jlong ptr) {
   if (ptr && g_raw_ptr_wrap_fn) {
@@ -34,9 +34,7 @@ inline jlong WrapRawPtr(jlong ptr) {
   return ptr;
 }
 
-JNI_ZERO_COMPONENT_BUILD_EXPORT ScopedJavaLocalRef<jobject> CreateJavaJniPtr(
-    JNIEnv* env,
-    jlong ptr);
+ScopedJavaLocalRef<jobject> CreateJavaJniPtr(JNIEnv* env, jlong ptr);
 
 // Generated glue wraps the description of the method that hands a pointer to
 // Java in this, so that leak reports can name it without the strings ending up
@@ -51,23 +49,20 @@ JNI_ZERO_COMPONENT_BUILD_EXPORT ScopedJavaLocalRef<jobject> CreateJavaJniPtr(
 // object. @CalledByNative glue sets it because the Java stack at creation time
 // ends at the outermost Java->native call rather than at the method that
 // received the pointer.
-JNI_ZERO_COMPONENT_BUILD_EXPORT ScopedJavaLocalRef<jobject>
-CreateJavaJniUniquePtr(JNIEnv* env,
-                       jlong ptr,
-                       jlong deleter,
-                       const char* creation_context = nullptr);
+ScopedJavaLocalRef<jobject> CreateJavaJniUniquePtr(
+    JNIEnv* env,
+    jlong ptr,
+    jlong deleter,
+    const char* creation_context = nullptr);
 
-JNI_ZERO_COMPONENT_BUILD_EXPORT ScopedJavaLocalRef<jobject> CreateJavaJniRawPtr(
+ScopedJavaLocalRef<jobject> CreateJavaJniRawPtr(
     JNIEnv* env,
     jlong ptr,
     const char* creation_context = nullptr);
 
-JNI_ZERO_COMPONENT_BUILD_EXPORT void ReleaseJavaJniPtr(
-    JNIEnv* env,
-    const JavaRef<jobject>& obj);
+void ReleaseJavaJniPtr(JNIEnv* env, const JavaRef<jobject>& obj);
 
-JNI_ZERO_COMPONENT_BUILD_EXPORT jlong
-GetJavaJniPtrRawValue(JNIEnv* env, const JavaRef<jobject>& obj);
+jlong GetJavaJniPtrRawValue(JNIEnv* env, const JavaRef<jobject>& obj);
 
 inline void HandleRegistrationError(JNIEnv* env,
                                     jclass clazz,
@@ -82,16 +77,14 @@ inline constexpr uint64_t kJniStackMarkerValue = 0xbdbdef1bebcade1b;
 // The method will initialize |atomic_class_id| to contain a global ref to the
 // class. And will return that ref on subsequent calls.
 // CHECKS that the class lookup succeeds.
-JNI_ZERO_COMPONENT_BUILD_EXPORT jclass
-LazyGetClass(JNIEnv* env,
-             const char* class_name,
-             std::atomic<jclass>* atomic_class_id);
+jclass LazyGetClass(JNIEnv* env,
+                    const char* class_name,
+                    std::atomic<jclass>* atomic_class_id);
 
-JNI_ZERO_COMPONENT_BUILD_EXPORT jclass GetClassInternal(JNIEnv* env,
-                                                        const char* class_name);
+jclass GetClassInternal(JNIEnv* env, const char* class_name);
 
 // This class is a wrapper for JNIEnv Get(Static)FieldID.
-class JNI_ZERO_COMPONENT_BUILD_EXPORT FieldID {
+class FieldID {
  public:
   enum Type {
     TYPE_STATIC,
@@ -160,7 +153,7 @@ inline jclass LazyGetClassMuxed(JNIEnv* env, uint16_t class_index) {
 
 // Context about the JNI call with exception checked to be stored in stack.
 template <bool checked>
-class JNI_ZERO_COMPONENT_BUILD_EXPORT JniJavaCallContext {
+class JniJavaCallContext {
  public:
   JNI_ZERO_ALWAYS_INLINE JniJavaCallContext() {
 // TODO(ssid): Implement for other architectures.

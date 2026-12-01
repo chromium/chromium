@@ -77,10 +77,6 @@ enabled.
 
 A wrapper around a `shared_library` that bundles a `generate_final_jni`.
 
-### component_with_jni
-
-Same as `shared_library` but for a `component`.
-
 ### generate_jar_jni_registration
 
 Generates a `RegisterNatives()` for a list of `.jar` files.

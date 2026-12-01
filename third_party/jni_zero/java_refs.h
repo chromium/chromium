@@ -17,7 +17,6 @@
 #include <vector>
 
 #include "third_party/jni_zero/compiler_specific.h"
-#include "third_party/jni_zero/jni_export.h"
 #include "third_party/jni_zero/logging.h"
 
 // Forward declaration of template class that contains @CalledByNative methods.
@@ -225,7 +224,7 @@ namespace jni_zero {
 // Creates a new local reference frame, in which at least a given number of
 // local references can be created. Note that local references already created
 // in previous local frames are still valid in the current local frame.
-class JNI_ZERO_COMPONENT_BUILD_EXPORT ScopedJavaLocalFrame {
+class ScopedJavaLocalFrame {
  public:
   explicit ScopedJavaLocalFrame(JNIEnv* env);
   ScopedJavaLocalFrame(JNIEnv* env, int capacity);
@@ -269,7 +268,7 @@ concept HasCalledByNatives =
 // other JavaRef<> template types. This allows you to e.g. pass
 // ScopedJavaLocalRef<jstring> into a function taking const JavaRef<jobject>&
 template <>
-class JNI_ZERO_COMPONENT_BUILD_EXPORT JNI_ZERO_TRIVIAL_ABI JavaRef<jobject> {
+class JNI_ZERO_TRIVIAL_ABI JavaRef<jobject> {
  public:
   // Initializes a null reference.
   constexpr JavaRef() {}
@@ -823,7 +822,7 @@ class JNI_ZERO_TRIVIAL_ABI ScopedJavaGlobalRef : public JavaRef<T> {
 };
 
 // Wrapper for working with weak references.
-class JNI_ZERO_COMPONENT_BUILD_EXPORT ScopedJavaGlobalWeakRef {
+class ScopedJavaGlobalWeakRef {
  public:
   ScopedJavaGlobalWeakRef() = default;
   ScopedJavaGlobalWeakRef(const ScopedJavaGlobalWeakRef& orig);
@@ -854,8 +853,7 @@ class JNI_ZERO_COMPONENT_BUILD_EXPORT ScopedJavaGlobalWeakRef {
 
 // A global JavaRef that will never be released.
 template <typename T = jobject>
-class JNI_ZERO_COMPONENT_BUILD_EXPORT JNI_ZERO_TRIVIAL_ABI LeakedJavaGlobalRef
-    : public JavaRef<T> {
+class JNI_ZERO_TRIVIAL_ABI LeakedJavaGlobalRef : public JavaRef<T> {
  public:
   constexpr LeakedJavaGlobalRef() = default;
   constexpr LeakedJavaGlobalRef(std::nullptr_t) {}

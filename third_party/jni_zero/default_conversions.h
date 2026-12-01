@@ -17,13 +17,13 @@
 
 namespace jni_zero {
 
-#define DECLARE_PRIMITIVE_ARRAY_CONVERSIONS(T)                                 \
-  template <>                                                                  \
-  JNI_ZERO_COMPONENT_BUILD_EXPORT std::vector<T> FromJniArray<std::vector<T>>( \
-      JNIEnv * env, const JavaRef<jobject>& j_object);                         \
-  template <>                                                                  \
-  JNI_ZERO_COMPONENT_BUILD_EXPORT ScopedJavaLocalRef<jarray>                   \
-  ToJniArray<std::vector<T>>(JNIEnv * env, const std::vector<T>& vec);
+#define DECLARE_PRIMITIVE_ARRAY_CONVERSIONS(T)           \
+  template <>                                            \
+  std::vector<T> FromJniArray<std::vector<T>>(           \
+      JNIEnv * env, const JavaRef<jobject>& j_object);   \
+  template <>                                            \
+  ScopedJavaLocalRef<jarray> ToJniArray<std::vector<T>>( \
+      JNIEnv * env, const std::vector<T>& vec);
 
 DECLARE_PRIMITIVE_ARRAY_CONVERSIONS(int64_t)
 DECLARE_PRIMITIVE_ARRAY_CONVERSIONS(uint64_t)

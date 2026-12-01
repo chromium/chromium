@@ -92,7 +92,7 @@ generate_jar_jni("system_jni_unchecked_exceptions") {
 }
 
 # This is the public target that we intend others to use.
-component("jni_zero") {
+static_library("jni_zero") {
   public = [
     "common_apis.h",
     "default_conversions.h",
