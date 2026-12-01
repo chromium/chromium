@@ -23,21 +23,30 @@
 #include "chrome/browser/metrics/critical_user_journeys/critical_user_journey_session.h"
 #include "chrome/browser/metrics/critical_user_journeys/features.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/sync/send_tab_to_self_sync_service_factory.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/browser_actions.h"
+#include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/chrome_pages.h"
 #include "chrome/browser/ui/hats/hats_service_factory.h"
 #include "chrome/browser/ui/hats/mock_hats_service.h"
+#include "chrome/browser/ui/qrcode_generator/qrcode_generator_bubble_controller.h"
+#include "chrome/browser/ui/send_tab_to_self/send_tab_to_self_sub_menu_model.h"
 #include "chrome/browser/ui/tabs/split_tab_menu_model.h"
 #include "chrome/browser/ui/tabs/split_tab_metrics.h"
 #include "chrome/browser/ui/tabs/split_view_cuj_controller.h"
+#include "chrome/browser/ui/tabs/tab_copy_links_helper.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/toolbar/app_menu_model.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
+#include "chrome/browser/ui/views/location_bar/location_bar_view.h"
+#include "chrome/browser/ui/views/omnibox/omnibox_view_views.h"
+#include "chrome/browser/ui/views/qrcode_generator/qrcode_generator_bubble.h"
+#include "chrome/browser/ui/views/send_tab_to_self/send_tab_to_self_bubble_controller.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
 #include "chrome/browser/ui/webui/test_support/webui_interactive_test_mixin.h"
 #include "chrome/common/chrome_paths.h"
@@ -47,6 +56,12 @@
 #include "chrome/test/interaction/interactive_browser_test.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "components/prefs/pref_service.h"
+#include "components/send_tab_to_self/fake_send_tab_to_self_model.h"
+#include "components/send_tab_to_self/features.h"
+#include "components/send_tab_to_self/metrics_util.h"
+#include "components/send_tab_to_self/stub_send_tab_to_self_sync_service.h"
+#include "components/sync_device_info/device_info.h"
+#include "components/sync_device_info/remote_device_info.h"
 #include "content/public/browser/download_manager.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/download_test_observer.h"
@@ -58,8 +73,10 @@
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/events/event_constants.h"
 #include "ui/events/keycodes/keyboard_codes.h"
+#include "ui/touch_selection/touch_editing_controller.h"
 #include "ui/views/controls/menu/menu_item_view.h"
 #include "ui/views/view_utils.h"
+#include "ui/views/widget/widget.h"
 
 #if !BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/ui/download/download_display.h"
@@ -371,7 +388,7 @@ class RealCriticalUserJourneyServiceInteractiveTest
     feature_list_.InitWithFeatures(
         {kCriticalUserJourneyService, kViewDownloadedFileJourney,
          kViewDownloadedFileFromAppMenuJourney, kClearBrowsingHistoryJourney,
-         kSplitViewJourney},
+         kShareUrlJourney, kSplitViewJourney},
         {});
   }
   ~RealCriticalUserJourneyServiceInteractiveTest() override = default;
@@ -735,6 +752,204 @@ IN_PROC_BROWSER_TEST_F(ChroMenuSearchJourneyInteractiveTest,
   histograms.ExpectTotalCount(HistogramName("Step1ToStep2Duration"), 1);
   histograms.ExpectTotalCount(HistogramName("Step2ToStep3Duration"), 1);
   histograms.ExpectTotalCount(HistogramName("OverallDuration"), 1);
+}
+
+IN_PROC_BROWSER_TEST_F(RealCriticalUserJourneyServiceInteractiveTest,
+                       ShareUrlViaCopyLinkControls) {
+  const GURL url = embedded_test_server()->GetURL("/title1.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+
+  base::HistogramTester histograms;
+  const std::string step_reached =
+      base::StrCat({GetMetricJourneyPrefix(kShareUrlJourney), ".StepReached"});
+  const std::string result =
+      base::StrCat({GetMetricJourneyPrefix(kShareUrlJourney), ".Result"});
+
+  // Dedicated Copy Link command (`IDC_COPY_URL` -> `chrome::CopyURL`).
+  ASSERT_TRUE(chrome::ExecuteCommand(browser(), IDC_COPY_URL));
+
+  // Tab context menu Copy Links helper (`tabs::CopyLinks`).
+  content::WebContents* web_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  std::vector<content::WebContents*> tabs_to_copy = {web_contents};
+  EXPECT_EQ(tabs::CopyLinks(browser(), tabs_to_copy), 1u);
+
+  histograms.ExpectBucketCount(
+      step_reached, static_cast<int>(ShareUrlJourneySteps::kUrlCopied), 2);
+  histograms.ExpectUniqueSample(
+      result, CriticalUserJourneySession::JourneyResult::kCompleted, 2);
+}
+
+IN_PROC_BROWSER_TEST_F(RealCriticalUserJourneyServiceInteractiveTest,
+                       ShareUrlViaOmniboxCopyExcludesSearchQueries) {
+  const GURL url = embedded_test_server()->GetURL("/title1.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+
+  base::HistogramTester histograms;
+  const std::string step_reached =
+      base::StrCat({GetMetricJourneyPrefix(kShareUrlJourney), ".StepReached"});
+  const std::string result =
+      base::StrCat({GetMetricJourneyPrefix(kShareUrlJourney), ".Result"});
+
+  OmniboxViewViews* omnibox_view =
+      BrowserView::GetBrowserViewForBrowser(browser())
+          ->GetLocationBarView()
+          ->omnibox_view();
+  ASSERT_TRUE(omnibox_view);
+
+  // Copying the full current-tab URL completes the journey.
+  omnibox_view->SelectAll(false);
+  omnibox_view->ExecuteCommand(
+      std::to_underlying(ui::TouchEditable::MenuCommands::kCopy), 0);
+
+  histograms.ExpectBucketCount(
+      step_reached, static_cast<int>(ShareUrlJourneySteps::kOmniboxUrlCopied),
+      1);
+  histograms.ExpectUniqueSample(
+      result, CriticalUserJourneySession::JourneyResult::kCompleted, 1);
+
+  // Copying a typed search query does not complete the journey.
+  omnibox_view->SetUserText(u"how to bake bread");
+  omnibox_view->SelectAll(false);
+  omnibox_view->ExecuteCommand(
+      std::to_underlying(ui::TouchEditable::MenuCommands::kCopy), 0);
+
+  histograms.ExpectBucketCount(
+      step_reached, static_cast<int>(ShareUrlJourneySteps::kOmniboxUrlCopied),
+      1);
+  histograms.ExpectUniqueSample(
+      result, CriticalUserJourneySession::JourneyResult::kCompleted, 1);
+}
+
+class ShareUrlSendTabToSelfInteractiveTest
+    : public RealCriticalUserJourneyServiceInteractiveTest {
+ public:
+  ShareUrlSendTabToSelfInteractiveTest() {
+    stts_feature_list_.InitAndEnableFeature(
+        send_tab_to_self::kSendTabToSelfEnhancedDesktopUIv2);
+  }
+
+  void SetUpInProcessBrowserTestFixture() override {
+    RealCriticalUserJourneyServiceInteractiveTest::
+        SetUpInProcessBrowserTestFixture();
+    create_services_subscription_ =
+        BrowserContextDependencyManager::GetInstance()
+            ->RegisterCreateServicesCallbackForTesting(
+                base::BindRepeating([](content::BrowserContext* context) {
+                  SendTabToSelfSyncServiceFactory::GetInstance()
+                      ->SetTestingFactory(
+                          context,
+                          base::BindRepeating(
+                              [](content::BrowserContext*)
+                                  -> std::unique_ptr<KeyedService> {
+                                return std::make_unique<
+                                    send_tab_to_self::
+                                        StubSendTabToSelfSyncService>();
+                              }));
+                }));
+  }
+
+ private:
+  base::test::ScopedFeatureList stts_feature_list_;
+  base::CallbackListSubscription create_services_subscription_;
+};
+
+IN_PROC_BROWSER_TEST_F(ShareUrlSendTabToSelfInteractiveTest,
+                       ShareUrlViaSendTabToSelf) {
+  const GURL url = embedded_test_server()->GetURL("/title1.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+
+  auto* stub_service =
+      static_cast<send_tab_to_self::StubSendTabToSelfSyncService*>(
+          SendTabToSelfSyncServiceFactory::GetForProfile(
+              browser()->GetProfile()));
+  ASSERT_TRUE(stub_service);
+  stub_service->GetFakeSendTabToSelfModel()->SetTargetDeviceInfoSortedList(
+      {syncer::RemoteDeviceInfo(
+          "My Phone", "device-guid-1", syncer::DeviceInfo::FormFactor::kPhone,
+          syncer::DeviceInfo::OsType::kAndroid, base::Time::Now(),
+          /*has_high_precision_timestamp=*/false)});
+
+  content::WebContents* web_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+
+  base::HistogramTester histograms;
+  const std::string step_reached =
+      base::StrCat({GetMetricJourneyPrefix(kShareUrlJourney), ".StepReached"});
+  const std::string result =
+      base::StrCat({GetMetricJourneyPrefix(kShareUrlJourney), ".Result"});
+
+  // Submenu send for the current tab completes the journey.
+  auto tab_submenu =
+      send_tab_to_self::SendTabToSelfSubMenuModel::MaybeCreateForTab(
+          web_contents, send_tab_to_self::ShareEntryPoint::kContentMenu);
+  ASSERT_TRUE(tab_submenu);
+  tab_submenu->ExecuteCommand(IDC_CONTENT_CONTEXT_SEND_TAB_TO_SELF_DEVICE1, 0);
+
+  histograms.ExpectBucketCount(
+      step_reached, static_cast<int>(ShareUrlJourneySteps::kSendTabToSelfSent),
+      1);
+  histograms.ExpectUniqueSample(
+      result, CriticalUserJourneySession::JourneyResult::kCompleted, 1);
+
+  // Hyperlink context-menu sends must not count as current-tab URL sharing.
+  auto link_submenu =
+      send_tab_to_self::SendTabToSelfSubMenuModel::MaybeCreateForTab(
+          web_contents, send_tab_to_self::ShareEntryPoint::kLinkMenu,
+          GURL("https://example.com/other"), "Other Link");
+  ASSERT_TRUE(link_submenu);
+  link_submenu->ExecuteCommand(IDC_CONTENT_CONTEXT_SEND_TAB_TO_SELF_DEVICE1, 0);
+
+  histograms.ExpectBucketCount(
+      step_reached, static_cast<int>(ShareUrlJourneySteps::kSendTabToSelfSent),
+      1);
+  histograms.ExpectUniqueSample(
+      result, CriticalUserJourneySession::JourneyResult::kCompleted, 1);
+
+  // Bubble send also completes the journey.
+  send_tab_to_self::SendTabToSelfBubbleController::CreateForWebContents(
+      web_contents);
+  auto* bubble_controller =
+      send_tab_to_self::SendTabToSelfBubbleController::FromWebContents(
+          web_contents);
+  ASSERT_TRUE(bubble_controller);
+  bubble_controller->OnDeviceSelected("device-guid-1", "My Phone",
+                                      syncer::DeviceInfo::FormFactor::kPhone);
+
+  histograms.ExpectBucketCount(
+      step_reached, static_cast<int>(ShareUrlJourneySteps::kSendTabToSelfSent),
+      2);
+  histograms.ExpectUniqueSample(
+      result, CriticalUserJourneySession::JourneyResult::kCompleted, 2);
+}
+
+IN_PROC_BROWSER_TEST_F(RealCriticalUserJourneyServiceInteractiveTest,
+                       ShareUrlViaQrCodeDialogScanAndClose) {
+  const GURL url = embedded_test_server()->GetURL("/title1.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+
+  base::HistogramTester histograms;
+  const std::string step_reached =
+      base::StrCat({GetMetricJourneyPrefix(kShareUrlJourney), ".StepReached"});
+  const std::string result =
+      base::StrCat({GetMetricJourneyPrefix(kShareUrlJourney), ".Result"});
+
+  content::WebContents* web_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  auto* controller =
+      qrcode_generator::QRCodeGeneratorBubbleController::Get(web_contents);
+  ASSERT_TRUE(controller);
+  controller->ShowBubble(url);
+
+  auto* bubble_view = controller->qrcode_generator_bubble_view();
+  ASSERT_TRUE(bubble_view);
+  ASSERT_TRUE(bubble_view->GetWidget());
+  bubble_view->GetWidget()->CloseNow();
+
+  histograms.ExpectBucketCount(
+      step_reached, static_cast<int>(ShareUrlJourneySteps::kQrCodeShared), 1);
+  histograms.ExpectUniqueSample(
+      result, CriticalUserJourneySession::JourneyResult::kCompleted, 1);
 }
 
 }  // namespace metrics

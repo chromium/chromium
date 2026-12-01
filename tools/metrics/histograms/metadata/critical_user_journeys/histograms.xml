@@ -43,6 +43,7 @@ chromium-metrics-reviews@google.com.
       summary="Settings Sites Dashboard &amp; Permissions"/>
   <variant name="SettingsSuperchargedSearchJourney"
       summary="Settings Supercharged Search"/>
+  <variant name="ShareUrlJourney" summary="Share URL"/>
   <variant name="SplitViewJourney" summary="Split View"/>
   <variant name="TabSearchJourney" summary="Tab Search &amp; Switch Tab"/>
   <variant name="ViewDownloadedFileFromAppMenuJourney"/>
@@ -165,6 +166,16 @@ chromium-metrics-reviews@google.com.
   <summary>
     Recorded when a step is {StepAction} in the
     SettingsSuperchargedSearchJourney.
+  </summary>
+  <token key="StepAction" variants="CriticalUserJourneyStepAction"/>
+</histogram>
+
+<histogram name="CriticalUserJourney.ShareUrlJourney.{StepAction}"
+    enum="ShareUrlJourneySteps" expires_after="2027-05-09">
+  <owner>dljames@chromium.org</owner>
+  <owner>top-chrome-desktop-ui@google.com</owner>
+  <summary>
+    Recorded when a step is {StepAction} in the ShareUrlJourney.
   </summary>
   <token key="StepAction" variants="CriticalUserJourneyStepAction"/>
 </histogram>

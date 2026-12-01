@@ -5,7 +5,10 @@
 #include "chrome/browser/metrics/critical_user_journeys/critical_user_journey_service.h"
 
 #include <memory>
+#include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 #include "base/functional/bind.h"
 #include "base/run_loop.h"
@@ -582,6 +585,94 @@ TEST_F(CriticalUserJourneyChroMenuSearchTest, AbortsOnDismiss) {
       static_cast<int>(ChroMenuSearchJourneySteps::kAppMenuOpened), 1);
   histograms.ExpectTotalCount(
       "CriticalUserJourney.ChroMenuSearchJourney.OverallDuration", 0);
+}
+
+TEST_F(CriticalUserJourneyProductionJourneysTest,
+       ShareUrlJourneyCompletesOnAllEntryPoints) {
+  ASSERT_TRUE(CriticalUserJourneyServiceFactory::GetForProfile(&profile_));
+
+  base::HistogramTester histograms;
+  ui::test::TestElement test_element(kBrowserViewElementId, kTestContext);
+  test_element.Show();
+
+  auto* framework_delegate = ui::ElementTracker::GetFrameworkDelegate();
+  framework_delegate->NotifyCustomEvent(&test_element,
+                                        kOmniboxUrlCopiedEventId);
+  framework_delegate->NotifyCustomEvent(&test_element, kUrlCopiedEventId);
+  framework_delegate->NotifyCustomEvent(&test_element,
+                                        kSendTabToSelfSentEventId);
+  framework_delegate->NotifyCustomEvent(&test_element, kQrCodeSharedEventId);
+
+  histograms.ExpectUniqueSample(
+      "CriticalUserJourney.ShareUrlJourney.Result",
+      CriticalUserJourneySession::JourneyResult::kCompleted, 4);
+  histograms.ExpectBucketCount(
+      "CriticalUserJourney.ShareUrlJourney.StepReached",
+      static_cast<int>(ShareUrlJourneySteps::kOmniboxUrlCopied), 1);
+  histograms.ExpectBucketCount(
+      "CriticalUserJourney.ShareUrlJourney.StepReached",
+      static_cast<int>(ShareUrlJourneySteps::kUrlCopied), 1);
+  histograms.ExpectBucketCount(
+      "CriticalUserJourney.ShareUrlJourney.StepReached",
+      static_cast<int>(ShareUrlJourneySteps::kSendTabToSelfSent), 1);
+  histograms.ExpectBucketCount(
+      "CriticalUserJourney.ShareUrlJourney.StepReached",
+      static_cast<int>(ShareUrlJourneySteps::kQrCodeShared), 1);
+}
+
+TEST_F(CriticalUserJourneyProductionJourneysTest,
+       ShareUrlJourneyEntryPointsUsePlainEnglishStrings) {
+  CriticalUserJourneyRegistry registry;
+  registry.AddJourneys();
+
+  const CriticalUserJourney* share_url_journey = nullptr;
+  for (const auto& journey : registry.journeys()) {
+    if (std::string_view(journey->name()) == kShareUrlJourney.name) {
+      share_url_journey = journey.get();
+      break;
+    }
+  }
+  ASSERT_NE(share_url_journey, nullptr);
+  ASSERT_EQ(share_url_journey->steps().size(), 1u);
+
+  std::vector<std::string> entry_points;
+  for (const auto& branch : share_url_journey->steps()[0]->branches) {
+    ASSERT_EQ(branch->steps().size(), 1u);
+    const std::string& entry_point = branch->steps()[0]->hats_entry_point;
+    EXPECT_EQ(entry_point.find('-'), std::string::npos) << entry_point;
+    EXPECT_EQ(entry_point.find('_'), std::string::npos) << entry_point;
+    entry_points.push_back(entry_point);
+  }
+
+  EXPECT_THAT(entry_points,
+              testing::UnorderedElementsAre("omnibox", "copy link",
+                                            "send to your devices", "qr code"));
+}
+
+TEST(CriticalUserJourneyShareUrlDisabledTest,
+     DoesNotRecordWhenFeatureDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({kCriticalUserJourneyService},
+                                {kShareUrlJourney});
+  content::BrowserTaskEnvironment task_environment;
+  TestingProfile profile;
+  ASSERT_TRUE(CriticalUserJourneyServiceFactory::GetForProfile(&profile));
+
+  base::HistogramTester histograms;
+  ui::test::TestElement test_element(kBrowserViewElementId, kTestContext);
+  test_element.Show();
+
+  auto* framework_delegate = ui::ElementTracker::GetFrameworkDelegate();
+  framework_delegate->NotifyCustomEvent(&test_element,
+                                        kOmniboxUrlCopiedEventId);
+  framework_delegate->NotifyCustomEvent(&test_element, kUrlCopiedEventId);
+  framework_delegate->NotifyCustomEvent(&test_element,
+                                        kSendTabToSelfSentEventId);
+  framework_delegate->NotifyCustomEvent(&test_element, kQrCodeSharedEventId);
+
+  histograms.ExpectTotalCount("CriticalUserJourney.ShareUrlJourney.Result", 0);
+  histograms.ExpectTotalCount("CriticalUserJourney.ShareUrlJourney.StepReached",
+                              0);
 }
 
 }  // namespace metrics

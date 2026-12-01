@@ -86,6 +86,17 @@ enum class ReadAnythingJourneySteps {
 
 // These values are persisted to logs. Entries should not be renumbered and
 // numeric values should never be reused.
+// LINT.IfChange(ShareUrlJourneySteps)
+enum class ShareUrlJourneySteps {
+  kOmniboxUrlCopied = 1,
+  kUrlCopied = 2,
+  kSendTabToSelfSent = 3,
+  kQrCodeShared = 4,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/critical_user_journeys/enums.xml:ShareUrlJourneySteps)
+
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
 // LINT.IfChange(SplitViewJourneySteps)
 enum class SplitViewJourneySteps {
   kEnteredViaTabContextMenu = 1,

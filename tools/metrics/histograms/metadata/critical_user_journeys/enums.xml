@@ -148,6 +148,17 @@ This file defines enums used in Critical User Journey histograms.
 
 <!-- LINT.ThenChange(//chrome/browser/metrics/critical_user_journeys/critical_user_journey_registry.h:SettingsSuperchargedSearchJourneySteps) -->
 
+<!-- LINT.IfChange(ShareUrlJourneySteps) -->
+
+<enum name="ShareUrlJourneySteps">
+  <int value="1" label="Omnibox URL copied"/>
+  <int value="2" label="URL copied via Copy Link control"/>
+  <int value="3" label="Tab sent via Send to Your Devices"/>
+  <int value="4" label="QR code shared"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/metrics/critical_user_journeys/critical_user_journey_registry.h:ShareUrlJourneySteps) -->
+
 <!-- LINT.IfChange(SplitViewJourneySteps) -->
 
 <enum name="SplitViewJourneySteps">

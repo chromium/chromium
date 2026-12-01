@@ -227,6 +227,22 @@ void CriticalUserJourneyRegistry::AddJourneys() {
                    .Build());
   }
 
+  // Share URL
+  AddJourney(
+      CriticalUserJourney::Builder(&kShareUrlJourney)
+          .AddAnyOf(
+              {Branch(kOmniboxUrlCopiedEventId,
+                      ShareUrlJourneySteps::kOmniboxUrlCopied)
+                   .SetHatsEntryPoint("omnibox"),
+               Branch(kUrlCopiedEventId, ShareUrlJourneySteps::kUrlCopied)
+                   .SetHatsEntryPoint("copy link"),
+               Branch(kSendTabToSelfSentEventId,
+                      ShareUrlJourneySteps::kSendTabToSelfSent)
+                   .SetHatsEntryPoint("send to your devices"),
+               Branch(kQrCodeSharedEventId, ShareUrlJourneySteps::kQrCodeShared)
+                   .SetHatsEntryPoint("qr code")})
+          .Build());
+
   // ---------------------------------------------------------------------------
   // Settings Glow Up Journeys
   // ---------------------------------------------------------------------------
