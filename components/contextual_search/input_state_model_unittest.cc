@@ -2407,6 +2407,39 @@ TEST_F(InputStateModelDynamicAimTest, ImageGenWithImageStaysOnSrp) {
   EXPECT_EQ(ActiveModel(), omnibox::ModelMode::MODEL_MODE_GEMINI_REGULAR);
 }
 
+// Tests that attachments the SRP input mode allows can go to SRP even while
+// the composition is in AI Mode.
+TEST_F(InputStateModelDynamicAimTest, CanAttachmentsGoToSrpIgnoresAiMode) {
+  input_state_model_->EnableDynamicAimFulfillment();
+  SetInputs(/*images=*/1);
+
+  input_state_model_->SetActiveModel(
+      omnibox::ModelMode::MODEL_MODE_GEMINI_REGULAR);
+
+  EXPECT_TRUE(WillFulfillInAim());
+  EXPECT_TRUE(input_state_model_->CanAttachmentsGoToSrp());
+}
+
+// Tests that attachments the SRP input mode doesn't allow can't go to SRP.
+TEST_F(InputStateModelDynamicAimTest, CanAttachmentsGoToSrpFollowsInputMode) {
+  input_state_model_->EnableDynamicAimFulfillment();
+
+  SetInputs(/*images=*/2);
+  EXPECT_FALSE(input_state_model_->CanAttachmentsGoToSrp());
+
+  SetInputs(/*images=*/0, /*tabs=*/1);
+  EXPECT_FALSE(input_state_model_->CanAttachmentsGoToSrp());
+}
+
+// Tests that attachments can't go to SRP without dynamic AIM fulfillment, even
+// those the SRP input mode allows.
+TEST_F(InputStateModelDynamicAimTest,
+       CanAttachmentsGoToSrpFalseWithoutDynamicAimFulfillment) {
+  SetInputs(/*images=*/1);
+
+  EXPECT_FALSE(input_state_model_->CanAttachmentsGoToSrp());
+}
+
 TEST_F(InputStateModelDynamicAimTest, ServerSrpInputModeUsedByDefault) {
   input_state_model_->EnableDynamicAimFulfillment();
 

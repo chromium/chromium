@@ -147,6 +147,11 @@ class InputStateModel {
     return server_srp_input_mode_;
   }
 
+  // Returns whether the current attachments may go to SRP under the SRP input
+  // mode in effect, regardless of AI Mode, tools and models. Always false
+  // without dynamic AIM fulfillment.
+  bool CanAttachmentsGoToSrp() const;
+
   // Enters AI Mode without picking a model, e.g. for the Omnibox AI Mode
   // button. With dynamic AIM fulfillment, routing then shows the default model,
   // including once the models arrive or the model opts in later.
@@ -203,6 +208,13 @@ class InputStateModel {
   // Updates `state_.will_fulfill_in_aim`, `aim_mode_active_` and the shown
   // model. Called by `UpdateDisabledState()`.
   void RecomputeRouting();
+
+  // Returns the session's attachments counted by kind.
+  AttachmentCounts GetAttachmentCounts() const;
+
+  // Returns the server's SRP input mode if it's used, otherwise the
+  // `srp_input_mode` param.
+  SrpInputMode GetSrpInputMode() const;
 
   //  Helper method to update `disabled_tools` based on `rule_set_`.
   void UpdateDisabledTools();
