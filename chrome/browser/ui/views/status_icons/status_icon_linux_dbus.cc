@@ -492,8 +492,8 @@ void StatusIconLinuxDbus::OnHostRegisteredResponse(
                      weak_factory_.GetWeakPtr()));
   UpdateMenuImpl(delegate_->GetMenuModel(), false);
 
-  // Initialize properties map.
-  SetProperty<"b">(kPropertyItemIsMenu, false, false);
+  // Initialize properties map. `kPropertyItemIsMenu` is set by
+  // UpdateMenuImpl().
   SetProperty<"i">(kPropertyWindowId, 0, false);
   SetProperty<"o">(kPropertyMenu, dbus::ObjectPath(kPathDbusMenu), false);
   SetProperty<"s">(kPropertyAttentionIconName, "", false);
@@ -667,6 +667,13 @@ void StatusIconLinuxDbus::UpdateMenuImpl(ui::MenuModel* model,
       std::make_unique<ConcatMenuModel>(click_action_menu_.get(), model);
   menu_->SetModel(concat_menu_.get(), send_signal);
   menu_runner_.reset();
+
+  // Without a click action, Activate() does nothing, so ask the host to show
+  // the menu on a primary click instead. Like the click action item above,
+  // this assumes observers are added before the menu or tool tip is set, which
+  // holds for all callers.
+  SetProperty<"b">(kPropertyItemIsMenu, !delegate_->HasClickAction(),
+                   send_signal);
 }
 
 void StatusIconLinuxDbus::OnGetProperty(

@@ -39,7 +39,7 @@ namespace {
 class TestDelegate : public ui::StatusIconLinux::Delegate {
  public:
   void OnClick() override {}
-  bool HasClickAction() override { return false; }
+  bool HasClickAction() override { return has_click_action_; }
   const gfx::ImageSkia& GetImage() const override { return image_; }
   const gfx::VectorIcon* GetIcon() const override { return nullptr; }
   const std::u16string& GetToolTip() const override { return tool_tip_; }
@@ -53,8 +53,12 @@ class TestDelegate : public ui::StatusIconLinux::Delegate {
   int initialized_count() const { return initialized_count_; }
 
   void set_menu_model(ui::MenuModel* menu_model) { menu_model_ = menu_model; }
+  void set_has_click_action(bool has_click_action) {
+    has_click_action_ = has_click_action;
+  }
 
  private:
+  bool has_click_action_ = false;
   int failed_count_ = 0;
   int delayed_count_ = 0;
   int initialized_count_ = 0;
@@ -612,4 +616,63 @@ TEST_F(StatusIconLinuxDbusTest, RefreshSendsPropertiesNotLayout) {
   status_icon->RefreshPlatformContextMenu();
   EXPECT_EQ(menu_signals, std::vector<std::string>{"ItemsPropertiesUpdated"});
   EXPECT_NE(last_signal.find("New sub item"), std::string::npos);
+}
+
+// ItemIsMenu must be true when there is no click action, so that hosts show
+// the menu on a primary click instead of calling Activate().
+TEST_F(StatusIconLinuxDbusTest, ItemIsMenuWithoutClickAction) {
+  std::map<std::pair<std::string, std::string>,
+           dbus::ExportedObject::MethodCallCallback>
+      callbacks;
+  EXPECT_CALL(*exported_item_object_, ExportMethod(_, _, _, _))
+      .WillRepeatedly(
+          [&](const std::string& interface_name, const std::string& method_name,
+              dbus::ExportedObject::MethodCallCallback callback,
+              dbus::ExportedObject::OnExportedCallback on_exported_callback) {
+            callbacks[{interface_name, method_name}] = callback;
+            std::move(on_exported_callback)
+                .Run(interface_name, method_name, true);
+          });
+
+  TestDelegate delegate;
+  auto status_icon = base::MakeRefCounted<StatusIconLinuxDbus>(bus_);
+  status_icon->SetDelegate(&delegate);
+  ASSERT_TRUE(
+      base::test::RunUntil([&] { return delegate.initialized_count(); }));
+
+  auto get_callback = callbacks[{"org.freedesktop.DBus.Properties", "Get"}];
+  ASSERT_TRUE(get_callback);
+  auto get_item_is_menu = [&] {
+    dbus::MethodCall method_call("org.freedesktop.DBus.Properties", "Get");
+    method_call.SetSerial(1);
+    dbus::MessageWriter writer(&method_call);
+    writer.AppendString("org.kde.StatusNotifierItem");
+    writer.AppendString("ItemIsMenu");
+    base::test::TestFuture<std::unique_ptr<dbus::Response>> future;
+    get_callback.Run(&method_call, future.GetCallback());
+    std::unique_ptr<dbus::Response> response = future.Take();
+    EXPECT_TRUE(response);
+    bool value = false;
+    if (response) {
+      dbus::MessageReader reader(response.get());
+      EXPECT_TRUE(reader.PopVariantOfBool(&value));
+    }
+    return value;
+  };
+  EXPECT_TRUE(get_item_is_menu());
+
+  std::vector<std::string> property_signals;
+  EXPECT_CALL(*exported_item_object_, SendSignal(_))
+      .WillRepeatedly([&](dbus::Signal* signal) {
+        if (signal->GetMember() == "PropertiesChanged") {
+          property_signals.push_back(signal->ToString());
+        }
+      });
+
+  // Gaining a click action clears ItemIsMenu and notifies the host.
+  delegate.set_has_click_action(true);
+  status_icon->UpdatePlatformContextMenu(nullptr);
+  EXPECT_FALSE(get_item_is_menu());
+  ASSERT_FALSE(property_signals.empty());
+  EXPECT_NE(property_signals.back().find("ItemIsMenu"), std::string::npos);
 }
