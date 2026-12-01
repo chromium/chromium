@@ -18,6 +18,11 @@ void RunWorkerToplevelScriptForTesting(WorkerThread& worker_thread,
                                        const SecurityOrigin* security_origin,
                                        const String& source,
                                        const KURL& script_url) {
+  // Match WorkerGlobalScope::InitializeURL()'s invariant eagerly so mismatched
+  // test origins fail deterministically instead of racing worker shutdown.
+  CHECK(!security_origin || !security_origin->IsOpaque() ||
+        SecurityOrigin::Create(script_url)->IsOpaque());
+
   // We create `outside_settings_object` but this is (mostly) unused because
   // the off-the-main-thread worker script loading uses the
   // `WorkerMainScriptLoadParameters` members below.
