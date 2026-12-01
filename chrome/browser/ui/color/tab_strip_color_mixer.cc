@@ -133,6 +133,9 @@ void AddTabStripColorMixer(ui::ColorProvider* provider,
     }
   }
 
+  mixer[kColorDetachedTabBackgroundActiveFrameActive] = {
+      kColorTabBackgroundActiveFrameActive};
+
   // Fallbacks for ChromeRefresh2023, these colors dont exist in the
   // GM2TabStyleViews version of the tabstrip. They approximately replicate GM2
   // behavior. The main difference is that the tab hover color in GM2 depends on

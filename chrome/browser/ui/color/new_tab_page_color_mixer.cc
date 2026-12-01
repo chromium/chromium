@@ -472,6 +472,11 @@ void AddSearchboxColors(ui::ColorMixer& mixer,
   mixer[kColorSearchboxResultsUrl] = {gfx::kGoogleBlue700};
   mixer[kColorSearchboxResultsUrlSelected] = {gfx::kGoogleBlue700};
   mixer[kColorSearchboxSearchIconBackground] = {gfx::kGoogleGrey700};
+  mixer[kColorSearchboxLensVoiceIconBackground] = {gfx::kGoogleBlue600};
+  mixer[kColorSearchboxSelectionBackground] = {
+      kColorOmniboxSelectionBackground};
+  mixer[kColorSearchboxSelectionForeground] = {
+      kColorOmniboxSelectionForeground};
   mixer[kColorSearchboxResultsIcon] = {gfx::kGoogleGrey700};
   mixer[kColorSearchboxResultsIconFocusedOutline] = {gfx::kGoogleBlue600};
   mixer[kColorSearchboxShadow] =
