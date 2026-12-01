@@ -19,6 +19,7 @@
 #include "components/permissions/permission_prompt.h"
 #include "components/permissions/permission_request_manager.h"
 #include "components/permissions/permission_util.h"
+#include "components/permissions/resolvers/permission_prompt_options.h"
 #include "ui/views/view_tracker.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_observer.h"
@@ -141,7 +142,8 @@ class ChipController : public permissions::PermissionRequestManager::Observer,
   ContentSettingBubbleContents* GetContentSettingBubbleContentsForTesting();
 
   void ClosePermissionPrompt();
-  void PromptDecided(permissions::PermissionAction action);
+  void PromptDecided(permissions::PermissionAction action,
+                     const PromptOptions& prompt_options = std::monostate());
 
   PermissionPromptChipModel* permission_prompt_model() {
     return permission_prompt_model_.get();
@@ -246,7 +248,7 @@ class ChipController : public permissions::PermissionRequestManager::Observer,
 
   // Event handling.
   void ObservePromptBubble();
-  void OnPromptBubbleDismissed();
+  void OnPromptBubbleDismissed(const PromptOptions& prompt_options);
   void OnPromptExpired();
   void OnRequestChipButtonPressed();
 
@@ -318,6 +320,7 @@ class ChipController : public permissions::PermissionRequestManager::Observer,
 
   // Keep prompt's decision until the prompt's widget is removed.
   std::optional<permissions::PermissionAction> prompt_decision_;
+  PromptOptions prompt_options_ = std::monostate();
 
   base::ScopedClosureRunner disallowed_custom_cursors_scope_;
 

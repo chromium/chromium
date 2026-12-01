@@ -194,6 +194,7 @@ if (toolkit_views) {
 
     deps = [
       ":permissions",
+      "//chrome/app/vector_icons",
       "//chrome/browser/ui/passwords",
       "//chrome/browser/ui/permission_bubble:test_support",
       "//chrome/browser/ui/views:title_origin_label",
@@ -206,6 +207,7 @@ if (toolkit_views) {
       "//testing/gtest",
       "//ui/base",
       "//ui/color",
+      "//ui/events:test_support",
       "//ui/gfx",
       "//url",
     ]
@@ -227,6 +229,7 @@ if (toolkit_views) {
     deps = [
       ":permission_prompt_observer",
       ":permissions",
+      "//chrome/browser/content_settings:content_settings_factory",
       "//chrome/browser/custom_handlers",
       "//chrome/browser/permissions",
       "//chrome/browser/ui:browser_commands",
@@ -237,6 +240,8 @@ if (toolkit_views) {
       "//chrome/browser/ui/views/permissions/chip",
       "//chrome/test:test_support",
       "//chrome/test/permissions",
+      "//components/content_settings/core/browser",
+      "//services/device/public/cpp:test_support",
       "//ui/events:test_support",
       "//ui/gfx/geometry",
     ]

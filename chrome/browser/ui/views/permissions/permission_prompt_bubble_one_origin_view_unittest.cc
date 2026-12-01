@@ -4,31 +4,74 @@
 
 #include "chrome/browser/ui/views/permissions/permission_prompt_bubble_one_origin_view.h"
 
+#include <array>
+#include <memory>
+#include <optional>
+#include <utility>
+#include <variant>
+
 #include "base/containers/to_vector.h"
 #include "base/memory/raw_ptr.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/scoped_feature_list.h"
+#include "build/build_config.h"
+#include "chrome/app/vector_icons/vector_icons.h"
+#include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/views/permissions/permission_prompt_bubble_base_view.h"
 #include "chrome/browser/ui/views/permissions/permission_prompt_style.h"
 #include "chrome/grit/generated_resources.h"
+#include "chrome/test/base/testing_profile.h"
 #include "chrome/test/views/chrome_views_test_base.h"
+#include "components/content_settings/core/common/content_settings.h"
+#include "components/content_settings/core/common/features.h"
+#include "components/permissions/permission_decision.h"
+#include "components/permissions/permission_prompt_decision.h"
+#include "components/permissions/permission_request_data.h"
+#include "components/permissions/permission_request_enums.h"
 #include "components/permissions/permission_util.h"
 #include "components/permissions/request_type.h"
+#include "components/permissions/resolvers/geolocation_permission_resolver.h"
+#include "components/permissions/resolvers/permission_prompt_options.h"
 #include "components/permissions/test/mock_permission_request.h"
-#include "ui/base/l10n/l10n_util.h"
-#include "url/gurl.h"
-
-#if !BUILDFLAG(IS_CHROMEOS)
-#include "base/test/test_future.h"
-#include "chrome/test/base/testing_profile.h"
-#include "components/media_effects/test/fake_audio_service.h"
-#include "components/media_effects/test/fake_video_capture_service.h"
-#include "components/media_effects/test/scoped_media_device_info.h"
 #include "components/strings/grit/components_strings.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/web_contents_tester.h"
+#include "third_party/blink/public/mojom/permissions/permission.mojom.h"
+#include "ui/accessibility/ax_action_data.h"
+#include "ui/accessibility/ax_enums.mojom.h"
+#include "ui/accessibility/ax_node_data.h"
+#include "ui/base/l10n/l10n_util.h"
+#include "ui/base/models/image_model.h"
+#include "ui/color/color_provider_key.h"
+#include "ui/color/color_variant.h"
+#include "ui/events/keycodes/keyboard_codes.h"
+#include "ui/events/test/event_generator.h"
+#include "ui/gfx/color_palette.h"
+#include "ui/views/accessibility/view_accessibility.h"
+#include "ui/views/bubble/bubble_frame_view.h"
+#include "ui/views/controls/button/radio_button.h"
+#include "ui/views/controls/image_view.h"
+#include "ui/views/controls/label.h"
 #include "ui/views/controls/native/native_view_host.h"
+#include "ui/views/controls/theme_tracking_image_view.h"
+#include "ui/views/focus/focus_manager.h"
+#include "ui/views/interaction/element_tracker_views.h"
+#include "ui/views/layout/flex_layout_view.h"
+#include "ui/views/layout/layout_provider.h"
+#include "ui/views/view_class_properties.h"
+#include "ui/views/view_tracker.h"
+#include "ui/views/view_utils.h"
+#include "ui/views/widget/widget.h"
+#include "ui/views/window/dialog_client_view.h"
+#include "url/gurl.h"
+
+#if !BUILDFLAG(IS_CHROMEOS)
+#include "base/test/test_future.h"
+#include "components/media_effects/test/fake_audio_service.h"
+#include "components/media_effects/test/fake_video_capture_service.h"
+#include "components/media_effects/test/scoped_media_device_info.h"
 #endif
 
 using PermissionPromptBubbleOneOriginViewTest = ChromeViewsTestBase;
@@ -66,6 +109,23 @@ class TestDelegate : public permissions::PermissionPrompt::Delegate {
     InitializeRawRequests();
   }
 
+  TestDelegate(const GURL& origin,
+               permissions::RequestType request_type,
+               std::optional<permissions::GeolocationPromptType>
+                   geolocation_prompt_type) {
+    requests_.push_back(std::make_unique<permissions::MockPermissionRequest>(
+        origin, request_type,
+        permissions::PermissionRequestGestureType::GESTURE,
+        geolocation_prompt_type));
+    InitializeRawRequests();
+  }
+
+  explicit TestDelegate(
+      std::vector<std::unique_ptr<permissions::PermissionRequest>> requests)
+      : requests_(std::move(requests)) {
+    InitializeRawRequests();
+  }
+
   void InitializeRawRequests() {
     raw_requests_ = base::ToVector(
         requests_,
@@ -87,17 +147,38 @@ class TestDelegate : public permissions::PermissionPrompt::Delegate {
     return GURL("https://embedder.example.com");
   }
 
-  void Accept(const PromptOptions& prompt_options) override {}
-  void AcceptThisTime(const PromptOptions& prompt_options) override {}
-  void Deny(const PromptOptions& prompt_options) override {}
-  void Dismiss(const PromptOptions& prompt_options) override {}
+  void Accept(const PromptOptions& prompt_options) override {
+    last_action_ = permissions::PermissionAction::GRANTED;
+    last_prompt_options_ = prompt_options;
+  }
+  void AcceptThisTime(const PromptOptions& prompt_options) override {
+    last_action_ = permissions::PermissionAction::GRANTED_ONCE;
+    last_prompt_options_ = prompt_options;
+  }
+  void Deny(const PromptOptions& prompt_options) override {
+    last_action_ = permissions::PermissionAction::DENIED;
+    last_prompt_options_ = prompt_options;
+  }
+  void Dismiss(const PromptOptions& prompt_options) override {
+    last_action_ = permissions::PermissionAction::DISMISSED;
+    last_prompt_options_ = prompt_options;
+  }
   void Ignore(const PromptOptions& prompt_options) override {}
   GeolocationAccuracy GetInitialGeolocationAccuracySelection() const override {
-    NOTREACHED();
+    return initial_geolocation_accuracy_;
+  }
+  void SetInitialGeolocationAccuracySelection(GeolocationAccuracy accuracy) {
+    initial_geolocation_accuracy_ = accuracy;
   }
   std::optional<permissions::GeolocationPromptType> GetGeolocationPromptType()
       const override {
     return std::nullopt;
+  }
+  const PromptOptions& last_prompt_options() const {
+    return last_prompt_options_;
+  }
+  std::optional<permissions::PermissionAction> last_action() const {
+    return last_action_;
   }
   void FinalizeCurrentRequests() override {}
   void OpenHelpCenterLink(const ui::Event& event) override {}
@@ -133,6 +214,10 @@ class TestDelegate : public permissions::PermissionPrompt::Delegate {
  private:
   std::vector<std::unique_ptr<permissions::PermissionRequest>> requests_;
   std::vector<raw_ptr<permissions::PermissionRequest>> raw_requests_;
+  GeolocationAccuracy initial_geolocation_accuracy_ =
+      GeolocationAccuracy::kPrecise;
+  PromptOptions last_prompt_options_ = std::monostate();
+  std::optional<permissions::PermissionAction> last_action_;
   base::WeakPtrFactory<TestDelegate> weak_factory_{this};
 };
 
@@ -543,3 +628,619 @@ TEST_F(PermissionPromptBubbleOneOriginViewTestMediaPreview,
 }
 
 #endif
+
+class PermissionPromptBubbleOneOriginViewTestGeolocation
+    : public ChromeViewsTestBase {
+ public:
+  PermissionPromptBubbleOneOriginViewTestGeolocation() {
+    feature_list_.InitAndEnableFeature(
+        content_settings::features::kApproximateGeolocationPermission);
+  }
+
+ protected:
+  void SetUp() override {
+    ChromeViewsTestBase::SetUp();
+    anchor_widget_ =
+        CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+    anchor_widget_->SetContentsView(std::make_unique<views::View>());
+    anchor_widget_->SetBounds(gfx::Rect(0, 0, 800, 600));
+    anchor_widget_->Show();
+
+    web_contents_ =
+        content::WebContentsTester::CreateTestWebContents(&profile_, nullptr);
+    content::WebContentsTester::For(web_contents_.get())
+        ->NavigateAndCommit(GURL("https://test.origin"));
+    native_view_host_ = anchor_widget_->GetContentsView()->AddChildView(
+        std::make_unique<views::NativeViewHost>());
+    native_view_host_->Attach(web_contents_->GetNativeView());
+    native_view_host_->SetBoundsRect(gfx::Rect(0, 0, 800, 600));
+  }
+
+  void TearDown() override {
+    CloseBubble();
+    test_delegate_.reset();
+    if (native_view_host_) {
+      native_view_host_->Detach();
+      native_view_host_ = nullptr;
+    }
+    web_contents_.reset();
+    anchor_widget_.reset();
+    ChromeViewsTestBase::TearDown();
+  }
+
+  void CloseBubble() {
+    if (bubble_tracker_.view()) {
+      bubble_tracker_.view()->GetWidget()->CloseNow();
+    }
+  }
+
+  PermissionPromptBubbleOneOriginView* ShowBubbleForDelegate() {
+    CloseBubble();
+    auto* bubble = new PermissionPromptBubbleOneOriginView(
+        web_contents_.get(), test_delegate_->GetWeakPtr(),
+        PermissionPromptStyle::kBubbleOnly);
+    bubble->set_parent_window(anchor_widget_->GetNativeView());
+    views::BubbleDialogDelegateView::CreateBubble(bubble);
+    bubble->GetWidget()->Show();
+    bubble->GetDialogClientView()->ResetViewShownTimeStampForTesting();
+    bubble_tracker_.SetView(bubble);
+    return bubble;
+  }
+
+  PermissionPromptBubbleOneOriginView* InitializePermissionPrompt(
+      const std::vector<permissions::RequestType>& request_types,
+      GeolocationAccuracy initial_accuracy = GeolocationAccuracy::kPrecise) {
+    test_delegate_.emplace(GURL("https://test.origin"), request_types);
+    test_delegate_->SetInitialGeolocationAccuracySelection(initial_accuracy);
+    return ShowBubbleForDelegate();
+  }
+
+  PermissionPromptBubbleOneOriginView* InitializeGeolocationPromptWithType(
+      std::optional<permissions::GeolocationPromptType> prompt_type,
+      GeolocationAccuracy initial_accuracy = GeolocationAccuracy::kPrecise) {
+    test_delegate_.emplace(GURL("https://test.origin"),
+                           permissions::RequestType::kGeolocation, prompt_type);
+    test_delegate_->SetInitialGeolocationAccuracySelection(initial_accuracy);
+    return ShowBubbleForDelegate();
+  }
+
+  template <typename T>
+  T* FindDirectChildOfType(views::View* parent) {
+    for (views::View* child : parent->children()) {
+      if (auto* typed = views::AsViewClass<T>(child)) {
+        return typed;
+      }
+    }
+    return nullptr;
+  }
+
+  void ExpectSelectorHidden(PermissionPromptBubbleOneOriginView* bubble) {
+    EXPECT_EQ(bubble->GetPreciseRadioButtonForTesting(), nullptr);
+    EXPECT_EQ(bubble->GetApproximateRadioButtonForTesting(), nullptr);
+    EXPECT_TRUE(
+        std::holds_alternative<std::monostate>(bubble->GetPromptOptions()));
+  }
+
+  void ExpectLastDecision(permissions::PermissionAction expected_action,
+                          GeolocationAccuracy expected_accuracy) {
+    EXPECT_EQ(test_delegate_->last_action(), expected_action);
+    ASSERT_TRUE(std::holds_alternative<GeolocationPromptOptions>(
+        test_delegate_->last_prompt_options()));
+    EXPECT_EQ(std::get<GeolocationPromptOptions>(
+                  test_delegate_->last_prompt_options())
+                  .selected_accuracy,
+              expected_accuracy);
+  }
+
+  base::test::ScopedFeatureList feature_list_;
+  content::RenderViewHostTestEnabler rvh_test_enabler_;
+  TestingProfile profile_;
+  std::unique_ptr<views::Widget> anchor_widget_;
+  raw_ptr<views::NativeViewHost> native_view_host_ = nullptr;
+  std::unique_ptr<content::WebContents> web_contents_;
+  std::optional<TestDelegate> test_delegate_;
+  views::ViewTracker bubble_tracker_;
+};
+
+class PermissionPromptBubbleOneOriginViewTestGeolocationDisabled
+    : public PermissionPromptBubbleOneOriginViewTestGeolocation {
+ public:
+  PermissionPromptBubbleOneOriginViewTestGeolocationDisabled() {
+    feature_list_.Reset();
+    feature_list_.InitAndDisableFeature(
+        content_settings::features::kApproximateGeolocationPermission);
+  }
+};
+
+TEST_F(PermissionPromptBubbleOneOriginViewTestGeolocation,
+       DefaultPreciseAndAccept) {
+  auto* bubble = InitializeGeolocationPromptWithType(
+      permissions::GeolocationPromptType::kApproximateOrPrecise);
+
+  auto* precise_radio = bubble->GetPreciseRadioButtonForTesting();
+  auto* approx_radio = bubble->GetApproximateRadioButtonForTesting();
+  ASSERT_NE(precise_radio, nullptr);
+  ASSERT_NE(approx_radio, nullptr);
+  EXPECT_TRUE(precise_radio->GetChecked());
+  EXPECT_FALSE(approx_radio->GetChecked());
+
+  // Verify body top margin and subtitle styling match standard prompts.
+  constexpr int kExpectedPermissionBodyTopMargin = 10;
+  views::View* section_container = bubble->children()[0].get();
+  ASSERT_NE(section_container, nullptr);
+  const gfx::Insets* section_margins =
+      section_container->GetProperty(views::kMarginsKey);
+  ASSERT_NE(section_margins, nullptr);
+  EXPECT_EQ(section_margins->top(), kExpectedPermissionBodyTopMargin);
+
+  views::View* subtitle_row = section_container->children()[0].get();
+  ASSERT_EQ(subtitle_row->children().size(), 2u);
+  auto* subtitle_label =
+      views::AsViewClass<views::Label>(subtitle_row->children()[1].get());
+  ASSERT_NE(subtitle_label, nullptr);
+  EXPECT_EQ(subtitle_label->GetText(),
+            test_delegate_->Requests()[0]->GetMessageTextFragment());
+  EXPECT_TRUE(subtitle_label->GetMultiLine());
+  EXPECT_NE(subtitle_label->GetProperty(views::kFlexBehaviorKey), nullptr);
+  EXPECT_EQ(subtitle_label->GetRequestedEnabledColor(),
+            ui::ColorVariant(kColorPermissionPromptRequestText));
+
+  PromptOptions options = bubble->GetPromptOptions();
+  ASSERT_TRUE(std::holds_alternative<GeolocationPromptOptions>(options));
+  EXPECT_EQ(std::get<GeolocationPromptOptions>(options).selected_accuracy,
+            GeolocationAccuracy::kPrecise);
+
+  bubble->RunButtonCallback(static_cast<int>(
+      PermissionPromptBubbleBaseView::PermissionDialogButton::kAccept));
+  ExpectLastDecision(permissions::PermissionAction::GRANTED,
+                     GeolocationAccuracy::kPrecise);
+}
+
+TEST_F(PermissionPromptBubbleOneOriginViewTestGeolocation,
+       InitialSelectionApproximate) {
+  auto* bubble = InitializeGeolocationPromptWithType(
+      permissions::GeolocationPromptType::kApproximateOrPrecise,
+      GeolocationAccuracy::kApproximate);
+
+  ASSERT_NE(bubble->GetPreciseRadioButtonForTesting(), nullptr);
+  ASSERT_NE(bubble->GetApproximateRadioButtonForTesting(), nullptr);
+  EXPECT_FALSE(bubble->GetPreciseRadioButtonForTesting()->GetChecked());
+  EXPECT_TRUE(bubble->GetApproximateRadioButtonForTesting()->GetChecked());
+
+  PromptOptions options = bubble->GetPromptOptions();
+  ASSERT_TRUE(std::holds_alternative<GeolocationPromptOptions>(options));
+  EXPECT_EQ(std::get<GeolocationPromptOptions>(options).selected_accuracy,
+            GeolocationAccuracy::kApproximate);
+}
+
+TEST_F(PermissionPromptBubbleOneOriginViewTestGeolocation,
+       MouseClickOnIconLabelsRowAndRadioIndicator) {
+  auto* bubble = InitializeGeolocationPromptWithType(
+      permissions::GeolocationPromptType::kApproximateOrPrecise);
+
+  auto* precise_radio = bubble->GetPreciseRadioButtonForTesting();
+  auto* approx_radio = bubble->GetApproximateRadioButtonForTesting();
+  ASSERT_NE(precise_radio, nullptr);
+  ASSERT_NE(approx_radio, nullptr);
+  EXPECT_TRUE(precise_radio->GetCanProcessEventsWithinSubtree());
+  EXPECT_TRUE(approx_radio->GetCanProcessEventsWithinSubtree());
+
+  views::View* precise_row = precise_radio->parent();
+  views::View* approx_row = approx_radio->parent();
+  ASSERT_NE(precise_row, nullptr);
+  ASSERT_NE(approx_row, nullptr);
+
+  ui::test::EventGenerator generator(GetContext(),
+                                     bubble->GetWidget()->GetNativeWindow());
+
+  // Click the 40x40 icon of the Approximate row.
+  constexpr gfx::Size kExpectedAccuracyIconSize(40, 40);
+  auto* approx_icon = FindDirectChildOfType<views::ImageView>(approx_row);
+  ASSERT_NE(approx_icon, nullptr);
+  EXPECT_EQ(approx_icon->size(), kExpectedAccuracyIconSize);
+  generator.MoveMouseTo(approx_icon->GetBoundsInScreen().CenterPoint());
+  generator.ClickLeftButton();
+  EXPECT_TRUE(approx_radio->GetChecked());
+  EXPECT_FALSE(precise_radio->GetChecked());
+
+  // Click the title label inside text_col of the Precise row.
+  auto* precise_text_col =
+      FindDirectChildOfType<views::FlexLayoutView>(precise_row);
+  ASSERT_NE(precise_text_col, nullptr);
+  ASSERT_EQ(precise_text_col->children().size(), 2u);
+  generator.MoveMouseTo(
+      precise_text_col->children()[0]->GetBoundsInScreen().CenterPoint());
+  generator.ClickLeftButton();
+  EXPECT_TRUE(precise_radio->GetChecked());
+  EXPECT_FALSE(approx_radio->GetChecked());
+
+  // Click the description label of the Approximate row.
+  auto* approx_text_col =
+      FindDirectChildOfType<views::FlexLayoutView>(approx_row);
+  ASSERT_NE(approx_text_col, nullptr);
+  ASSERT_EQ(approx_text_col->children().size(), 2u);
+  generator.MoveMouseTo(
+      approx_text_col->children()[1]->GetBoundsInScreen().CenterPoint());
+  generator.ClickLeftButton();
+  EXPECT_TRUE(approx_radio->GetChecked());
+  EXPECT_FALSE(precise_radio->GetChecked());
+
+  // Click directly on the Precise RadioButton indicator.
+  generator.MoveMouseTo(precise_radio->GetBoundsInScreen().CenterPoint());
+  generator.ClickLeftButton();
+  EXPECT_TRUE(precise_radio->GetChecked());
+  EXPECT_FALSE(approx_radio->GetChecked());
+
+  // Click on the Approximate row background / bounds and directly on its radio.
+  generator.MoveMouseTo(approx_row->GetBoundsInScreen().CenterPoint());
+  generator.ClickLeftButton();
+  EXPECT_TRUE(approx_radio->GetChecked());
+  EXPECT_FALSE(precise_radio->GetChecked());
+
+  generator.MoveMouseTo(approx_radio->GetBoundsInScreen().CenterPoint());
+  generator.ClickLeftButton();
+  EXPECT_TRUE(approx_radio->GetChecked());
+  EXPECT_FALSE(precise_radio->GetChecked());
+
+  // Pressing on a row and releasing outside its bounds cancels selection.
+  generator.MoveMouseTo(precise_row->GetBoundsInScreen().CenterPoint());
+  generator.PressLeftButton();
+  generator.MoveMouseTo(approx_row->GetBoundsInScreen().CenterPoint());
+  generator.ReleaseLeftButton();
+  EXPECT_TRUE(approx_radio->GetChecked());
+  EXPECT_FALSE(precise_radio->GetChecked());
+
+#if !BUILDFLAG(IS_MAC)
+  // Touch tap on the Precise row selects it, and tap on Approximate restores
+  // Approximate before AcceptOnce.
+  generator.GestureTapAt(precise_row->GetBoundsInScreen().CenterPoint());
+  EXPECT_TRUE(precise_radio->GetChecked());
+  EXPECT_FALSE(approx_radio->GetChecked());
+
+  generator.GestureTapAt(approx_row->GetBoundsInScreen().CenterPoint());
+  EXPECT_TRUE(approx_radio->GetChecked());
+  EXPECT_FALSE(precise_radio->GetChecked());
+#endif
+
+  bubble->RunButtonCallback(static_cast<int>(
+      PermissionPromptBubbleBaseView::PermissionDialogButton::kAcceptOnce));
+  ExpectLastDecision(permissions::PermissionAction::GRANTED_ONCE,
+                     GeolocationAccuracy::kApproximate);
+}
+
+TEST_F(PermissionPromptBubbleOneOriginViewTestGeolocation,
+       KeyboardFocusTabArrowAndSpaceNavigation) {
+  auto* bubble = InitializeGeolocationPromptWithType(
+      permissions::GeolocationPromptType::kApproximateOrPrecise);
+
+  auto* precise_radio = bubble->GetPreciseRadioButtonForTesting();
+  auto* approx_radio = bubble->GetApproximateRadioButtonForTesting();
+  ASSERT_NE(precise_radio, nullptr);
+  ASSERT_NE(approx_radio, nullptr);
+  // RadioButton uses PlatformStyle::kDefaultFocusBehavior (ACCESSIBLE_ONLY on
+  // macOS), so check IsAccessibilityFocusable() instead of IsFocusable().
+  EXPECT_TRUE(precise_radio->GetViewAccessibility().IsAccessibilityFocusable());
+  EXPECT_TRUE(approx_radio->GetViewAccessibility().IsAccessibilityFocusable());
+
+  views::FocusManager* focus_manager = bubble->GetFocusManager();
+  ASSERT_NE(focus_manager, nullptr);
+  focus_manager->SetKeyboardAccessible(true);
+
+  // Tab traversal lands on the close button, then the checked radio button
+  // only (skipping the unchecked radio button), then the "Allow while visiting
+  // the site" button in GetExtraView().
+  focus_manager->ClearFocus();
+  focus_manager->AdvanceFocus(/*reverse=*/false);
+  EXPECT_EQ(focus_manager->GetFocusedView(),
+            bubble->GetBubbleFrameView()->close_button());
+  focus_manager->AdvanceFocus(/*reverse=*/false);
+  EXPECT_EQ(focus_manager->GetFocusedView(), precise_radio);
+
+  views::View* allow_always_button =
+      views::ElementTrackerViews::GetInstance()->GetFirstMatchingView(
+          PermissionPromptBubbleBaseView::kAllowButtonElementId,
+          views::ElementTrackerViews::GetContextForView(bubble));
+  ASSERT_NE(allow_always_button, nullptr);
+  focus_manager->AdvanceFocus(/*reverse=*/false);
+  EXPECT_EQ(focus_manager->GetFocusedView(), allow_always_button);
+
+  // Arrow keys toggle both selection and focus across the radio group.
+  focus_manager->SetFocusedView(precise_radio);
+  ui::test::EventGenerator generator(GetContext(),
+                                     bubble->GetWidget()->GetNativeWindow());
+
+  generator.PressKey(ui::VKEY_DOWN, ui::EF_NONE);
+  EXPECT_EQ(focus_manager->GetFocusedView(), approx_radio);
+  EXPECT_TRUE(approx_radio->GetChecked());
+  EXPECT_FALSE(precise_radio->GetChecked());
+
+  generator.PressKey(ui::VKEY_UP, ui::EF_NONE);
+  EXPECT_EQ(focus_manager->GetFocusedView(), precise_radio);
+  EXPECT_TRUE(precise_radio->GetChecked());
+  EXPECT_FALSE(approx_radio->GetChecked());
+
+  generator.PressKey(ui::VKEY_RIGHT, ui::EF_NONE);
+  EXPECT_EQ(focus_manager->GetFocusedView(), approx_radio);
+  EXPECT_TRUE(approx_radio->GetChecked());
+
+  generator.PressKey(ui::VKEY_LEFT, ui::EF_NONE);
+  EXPECT_EQ(focus_manager->GetFocusedView(), precise_radio);
+  EXPECT_TRUE(precise_radio->GetChecked());
+
+  // Clicking the sibling row while focused transfers focus so focus ring and
+  // checked state remain aligned.
+  auto* approx_icon =
+      FindDirectChildOfType<views::ImageView>(approx_radio->parent());
+  ASSERT_NE(approx_icon, nullptr);
+  generator.MoveMouseTo(approx_icon->GetBoundsInScreen().CenterPoint());
+  generator.ClickLeftButton();
+  EXPECT_TRUE(approx_radio->GetChecked());
+  EXPECT_EQ(focus_manager->GetFocusedView(), approx_radio);
+
+  // Focusing an unchecked radio button via accessibility action keeps it
+  // unchecked until Space activates it.
+  ui::AXActionData focus_action;
+  focus_action.action = ax::mojom::Action::kFocus;
+  EXPECT_TRUE(precise_radio->HandleAccessibleAction(focus_action));
+  EXPECT_EQ(focus_manager->GetFocusedView(), precise_radio);
+  EXPECT_FALSE(precise_radio->GetChecked());
+  EXPECT_TRUE(approx_radio->GetChecked());
+
+  generator.PressAndReleaseKey(ui::VKEY_SPACE, ui::EF_NONE);
+  EXPECT_TRUE(precise_radio->GetChecked());
+  EXPECT_FALSE(approx_radio->GetChecked());
+}
+
+TEST_F(PermissionPromptBubbleOneOriginViewTestGeolocation,
+       AccessibilityRolesNamesAndCheckedStates) {
+  auto* bubble = InitializeGeolocationPromptWithType(
+      permissions::GeolocationPromptType::kApproximateOrPrecise);
+
+  auto* precise_radio = bubble->GetPreciseRadioButtonForTesting();
+  auto* approx_radio = bubble->GetApproximateRadioButtonForTesting();
+  ASSERT_NE(precise_radio, nullptr);
+  ASSERT_NE(approx_radio, nullptr);
+
+  views::View* precise_row = precise_radio->parent();
+  views::View* approx_row = approx_radio->parent();
+  views::View* radio_container = precise_row->parent();
+  ASSERT_NE(radio_container, nullptr);
+
+  ui::AXNodeData group_data;
+  radio_container->GetViewAccessibility().GetAccessibleNodeData(&group_data);
+  EXPECT_EQ(group_data.role, ax::mojom::Role::kRadioGroup);
+  EXPECT_EQ(group_data.GetString16Attribute(ax::mojom::StringAttribute::kName),
+            test_delegate_->Requests()[0]->GetMessageTextFragment());
+
+  for (views::View* row : {precise_row, approx_row}) {
+    ui::AXNodeData row_data;
+    row->GetViewAccessibility().GetAccessibleNodeData(&row_data);
+    EXPECT_EQ(row_data.role, ax::mojom::Role::kGroup);
+    EXPECT_EQ(row_data.GetNameFrom(),
+              ax::mojom::NameFrom::kAttributeExplicitlyEmpty);
+    EXPECT_EQ(row_data.GetDefaultActionVerb(),
+              ax::mojom::DefaultActionVerb::kNone);
+    EXPECT_FALSE(row_data.HasState(ax::mojom::State::kFocusable));
+    EXPECT_FALSE(row_data.IsClickable());
+
+    auto* text_col = FindDirectChildOfType<views::FlexLayoutView>(row);
+    ASSERT_NE(text_col, nullptr);
+    ASSERT_EQ(text_col->children().size(), 2u);
+    EXPECT_TRUE(text_col->children()[0]->GetViewAccessibility().GetIsIgnored());
+    EXPECT_TRUE(text_col->children()[1]->GetViewAccessibility().GetIsIgnored());
+  }
+
+  ui::AXNodeData precise_data;
+  precise_radio->GetViewAccessibility().GetAccessibleNodeData(&precise_data);
+  EXPECT_EQ(precise_data.role, ax::mojom::Role::kRadioButton);
+  EXPECT_EQ(
+      precise_data.GetString16Attribute(ax::mojom::StringAttribute::kName),
+      l10n_util::GetStringUTF16(IDS_PERMISSION_ALLOW_PRECISE_GEO));
+  EXPECT_EQ(
+      precise_data.GetString16Attribute(
+          ax::mojom::StringAttribute::kDescription),
+      l10n_util::GetStringUTF16(IDS_PERMISSION_ALLOW_PRECISE_GEO_DESCRIPTION));
+  EXPECT_EQ(precise_data.GetIntAttribute(ax::mojom::IntAttribute::kPosInSet),
+            1);
+  EXPECT_EQ(precise_data.GetIntAttribute(ax::mojom::IntAttribute::kSetSize), 2);
+  EXPECT_EQ(precise_data.GetCheckedState(), ax::mojom::CheckedState::kTrue);
+
+  ui::AXNodeData approx_data;
+  approx_radio->GetViewAccessibility().GetAccessibleNodeData(&approx_data);
+  EXPECT_EQ(approx_data.role, ax::mojom::Role::kRadioButton);
+  EXPECT_EQ(approx_data.GetString16Attribute(ax::mojom::StringAttribute::kName),
+            l10n_util::GetStringUTF16(IDS_PERMISSION_ALLOW_APPROXIMATE_GEO));
+  EXPECT_EQ(approx_data.GetString16Attribute(
+                ax::mojom::StringAttribute::kDescription),
+            l10n_util::GetStringUTF16(
+                IDS_PERMISSION_ALLOW_APPROXIMATE_GEO_DESCRIPTION));
+  EXPECT_EQ(approx_data.GetIntAttribute(ax::mojom::IntAttribute::kPosInSet), 2);
+  EXPECT_EQ(approx_data.GetIntAttribute(ax::mojom::IntAttribute::kSetSize), 2);
+  EXPECT_EQ(approx_data.GetCheckedState(), ax::mojom::CheckedState::kFalse);
+
+  approx_radio->SetChecked(true);
+  ui::AXNodeData toggled_precise_data;
+  ui::AXNodeData toggled_approx_data;
+  precise_radio->GetViewAccessibility().GetAccessibleNodeData(
+      &toggled_precise_data);
+  approx_radio->GetViewAccessibility().GetAccessibleNodeData(
+      &toggled_approx_data);
+  EXPECT_EQ(toggled_precise_data.GetCheckedState(),
+            ax::mojom::CheckedState::kFalse);
+  EXPECT_EQ(toggled_approx_data.GetCheckedState(),
+            ax::mojom::CheckedState::kTrue);
+}
+
+TEST_F(PermissionPromptBubbleOneOriginViewTestGeolocation,
+       DenyAndClosingForwardSelectedAccuracy) {
+  auto* bubble = InitializeGeolocationPromptWithType(
+      permissions::GeolocationPromptType::kApproximateOrPrecise);
+  ASSERT_NE(bubble->GetApproximateRadioButtonForTesting(), nullptr);
+  bubble->GetApproximateRadioButtonForTesting()->SetChecked(true);
+
+  bubble->RunButtonCallback(static_cast<int>(
+      PermissionPromptBubbleBaseView::PermissionDialogButton::kDeny));
+  ExpectLastDecision(permissions::PermissionAction::DENIED,
+                     GeolocationAccuracy::kApproximate);
+
+  bubble->ClosingPermission();
+  ExpectLastDecision(permissions::PermissionAction::DISMISSED,
+                     GeolocationAccuracy::kApproximate);
+}
+
+TEST_F(PermissionPromptBubbleOneOriginViewTestGeolocation,
+       ApproximateOnlyPromptHidesSelectorAndAvoidsResolverCrash) {
+  auto* bubble = InitializeGeolocationPromptWithType(
+      permissions::GeolocationPromptType::kApproximateOnly);
+  ExpectSelectorHidden(bubble);
+
+  blink::mojom::PermissionDescriptor descriptor;
+  descriptor.name = blink::mojom::PermissionName::GEOLOCATION_APPROXIMATE;
+  permissions::GeolocationPermissionResolver resolver(descriptor);
+  PermissionSetting result = resolver.ComputePermissionDecisionResult(
+      GeolocationSetting{PermissionOption::kAsk, PermissionOption::kAsk},
+      permissions::PermissionPromptDecision{
+          .overall_decision = PermissionDecision::kAllow,
+          .prompt_options = bubble->GetPromptOptions(),
+          .is_final = true},
+      permissions::GeolocationPromptType::kApproximateOnly);
+  EXPECT_EQ(
+      std::get<GeolocationSetting>(result),
+      (GeolocationSetting{PermissionOption::kAllowed, PermissionOption::kAsk}));
+}
+
+TEST_F(PermissionPromptBubbleOneOriginViewTestGeolocation,
+       UpgradeToPreciseNulloptAndMultiRequestHideSelector) {
+  ExpectSelectorHidden(InitializeGeolocationPromptWithType(
+      permissions::GeolocationPromptType::kUpgradeToPrecise));
+
+  std::vector<std::unique_ptr<permissions::PermissionRequest>> nullopt_requests;
+  nullopt_requests.push_back(
+      std::make_unique<permissions::MockPermissionRequest>(
+          std::make_unique<permissions::PermissionRequestData>(
+              permissions::RequestType::kGeolocation, /*user_gesture=*/true,
+              GURL("https://test.origin"))));
+  ASSERT_EQ(nullopt_requests[0]->GetGeolocationPromptType(), std::nullopt);
+  test_delegate_.emplace(std::move(nullopt_requests));
+  ExpectSelectorHidden(ShowBubbleForDelegate());
+
+  TestDelegate multi_delegate(GURL("https://test.origin"),
+                              {permissions::RequestType::kGeolocation,
+                               permissions::RequestType::kNotifications});
+  auto multi_bubble = CreateBubble(&multi_delegate);
+  ExpectSelectorHidden(multi_bubble.get());
+}
+
+TEST_F(PermissionPromptBubbleOneOriginViewTestGeolocation,
+       AccuracyRowIconThemeCornerRadiusAndMultilineLabels) {
+  auto* bubble = InitializeGeolocationPromptWithType(
+      permissions::GeolocationPromptType::kApproximateOrPrecise);
+
+  auto* precise_radio = bubble->GetPreciseRadioButtonForTesting();
+  auto* approx_radio = bubble->GetApproximateRadioButtonForTesting();
+  ASSERT_NE(precise_radio, nullptr);
+  ASSERT_NE(approx_radio, nullptr);
+
+  views::View* precise_row = precise_radio->parent();
+  views::View* approx_row = approx_radio->parent();
+  ASSERT_NE(precise_row, nullptr);
+  ASSERT_NE(approx_row, nullptr);
+
+  const int expected_corner_radius =
+      views::LayoutProvider::Get()->GetCornerRadiusMetric(
+          views::Emphasis::kHigh);
+  for (views::View* row : {precise_row, approx_row}) {
+    auto* icon = FindDirectChildOfType<views::ImageView>(row);
+    ASSERT_NE(icon, nullptr);
+    EXPECT_EQ(icon->GetCornerRadius(), expected_corner_radius);
+
+    auto* text_col = FindDirectChildOfType<views::FlexLayoutView>(row);
+    ASSERT_NE(text_col, nullptr);
+    ASSERT_EQ(text_col->children().size(), 2u);
+    auto* title_label =
+        views::AsViewClass<views::Label>(text_col->children()[0].get());
+    auto* desc_label =
+        views::AsViewClass<views::Label>(text_col->children()[1].get());
+    ASSERT_NE(title_label, nullptr);
+    ASSERT_NE(desc_label, nullptr);
+    EXPECT_TRUE(title_label->GetMultiLine());
+    EXPECT_TRUE(desc_label->GetMultiLine());
+    EXPECT_EQ(title_label->GetHorizontalAlignment(), gfx::ALIGN_LEFT);
+    EXPECT_EQ(desc_label->GetHorizontalAlignment(), gfx::ALIGN_LEFT);
+
+    ASSERT_GT(row->width(), 0);
+    const int initial_row_height = row->GetHeightForWidth(row->width());
+    desc_label->SetText(
+        u"Long localized description text that exceeds the permission bubble "
+        u"width and wraps cleanly onto multiple lines");
+    EXPECT_GT(row->GetHeightForWidth(row->width()), initial_row_height);
+  }
+
+  auto* precise_icon =
+      FindDirectChildOfType<views::ThemeTrackingImageView>(precise_row);
+  auto* approx_icon =
+      FindDirectChildOfType<views::ThemeTrackingImageView>(approx_row);
+  ASSERT_NE(precise_icon, nullptr);
+  ASSERT_NE(approx_icon, nullptr);
+
+  constexpr int kExpectedAccuracyIconSize = 40;
+  const ui::ImageModel expected_precise_light = ui::ImageModel::FromVectorIcon(
+      kLocationPreciseCustomIcon, gfx::kPlaceholderColor,
+      kExpectedAccuracyIconSize);
+  const ui::ImageModel expected_precise_dark = ui::ImageModel::FromVectorIcon(
+      kLocationPreciseDarkCustomIcon, gfx::kPlaceholderColor,
+      kExpectedAccuracyIconSize);
+  const ui::ImageModel expected_approx_light = ui::ImageModel::FromVectorIcon(
+      kLocationApproximateCustomIcon, gfx::kPlaceholderColor,
+      kExpectedAccuracyIconSize);
+  const ui::ImageModel expected_approx_dark = ui::ImageModel::FromVectorIcon(
+      kLocationApproximateDarkCustomIcon, gfx::kPlaceholderColor,
+      kExpectedAccuracyIconSize);
+
+  bubble->GetWidget()->SetColorModeOverride(
+      ui::ColorProviderKey::ColorMode::kLight);
+  bubble->GetWidget()->ThemeChanged();
+  EXPECT_EQ(precise_icon->GetImageModel(), expected_precise_light);
+  EXPECT_EQ(approx_icon->GetImageModel(), expected_approx_light);
+
+  bubble->GetWidget()->SetColorModeOverride(
+      ui::ColorProviderKey::ColorMode::kDark);
+  bubble->GetWidget()->ThemeChanged();
+  EXPECT_EQ(precise_icon->GetImageModel(), expected_precise_dark);
+  EXPECT_EQ(approx_icon->GetImageModel(), expected_approx_dark);
+
+  bubble->GetWidget()->SetColorModeOverride(
+      ui::ColorProviderKey::ColorMode::kLight);
+  bubble->GetWidget()->ThemeChanged();
+  EXPECT_EQ(precise_icon->GetImageModel(), expected_precise_light);
+  EXPECT_EQ(approx_icon->GetImageModel(), expected_approx_light);
+}
+
+TEST_F(PermissionPromptBubbleOneOriginViewTestGeolocation,
+       NonGeolocationLayoutParity) {
+  constexpr std::array kRequestTypes = {
+      permissions::RequestType::kCameraStream,
+      permissions::RequestType::kNotifications};
+  std::array<gfx::Size, kRequestTypes.size()> enabled_sizes;
+  for (size_t i = 0; i < kRequestTypes.size(); ++i) {
+    auto* enabled_bubble = InitializePermissionPrompt({kRequestTypes[i]});
+    ExpectSelectorHidden(enabled_bubble);
+    enabled_sizes[i] = enabled_bubble->GetPreferredSize();
+    CloseBubble();
+  }
+
+  base::test::ScopedFeatureList disabled_feature;
+  disabled_feature.InitAndDisableFeature(
+      content_settings::features::kApproximateGeolocationPermission);
+  for (size_t i = 0; i < kRequestTypes.size(); ++i) {
+    auto* disabled_bubble = InitializePermissionPrompt({kRequestTypes[i]});
+    EXPECT_EQ(disabled_bubble->GetPreferredSize(), enabled_sizes[i]);
+    CloseBubble();
+  }
+}
+
+TEST_F(PermissionPromptBubbleOneOriginViewTestGeolocationDisabled,
+       FeatureDisabledHidesSelector) {
+  ExpectSelectorHidden(
+      InitializePermissionPrompt({permissions::RequestType::kGeolocation}));
+}

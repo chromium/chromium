@@ -13,6 +13,7 @@
 #include "chrome/browser/ui/views/permissions/permission_prompt_style.h"
 #include "components/permissions/permission_prompt.h"
 #include "components/permissions/permission_util.h"
+#include "components/permissions/resolvers/permission_prompt_options.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
 
@@ -86,6 +87,8 @@ class PermissionPromptBubbleBaseView : public PermissionPromptBaseView {
 
   // PermissionPromptBaseView:
   void RunButtonCallback(int button_id) override;
+
+  virtual PromptOptions GetPromptOptions() const;
 
   std::u16string GetPermissionFragmentForTesting() const;
 

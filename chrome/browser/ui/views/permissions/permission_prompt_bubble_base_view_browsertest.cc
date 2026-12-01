@@ -11,7 +11,9 @@
 #include "base/run_loop.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
+#include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
+#include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/custom_handlers/protocol_handler_registry_factory.h"
 #include "chrome/browser/download/download_permission_request.h"
 #include "chrome/browser/permissions/quiet_notification_permission_ui_config.h"
@@ -23,22 +25,33 @@
 #include "chrome/browser/ui/test/test_browser_dialog.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
+#include "chrome/browser/ui/views/location_bar/location_bar_view.h"
 #include "chrome/browser/ui/views/permissions/chip/chip_controller.h"
+#include "chrome/browser/ui/views/permissions/chip/permission_prompt_chip_model.h"
 #include "chrome/browser/ui/views/permissions/permission_prompt_bubble_base_view.h"
+#include "chrome/browser/ui/views/permissions/permission_prompt_bubble_one_origin_view.h"
 #include "chrome/browser/ui/views/permissions/permission_prompt_chip.h"
 #include "chrome/browser/ui/views/permissions/permission_prompt_observer.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "chrome/test/permissions/permission_request_manager_test_api.h"
+#include "components/content_settings/core/browser/host_content_settings_map.h"
+#include "components/content_settings/core/common/content_settings.h"
+#include "components/content_settings/core/common/content_settings_types.h"
+#include "components/content_settings/core/common/features.h"
 #include "components/custom_handlers/protocol_handler_registry.h"
 #include "components/custom_handlers/register_protocol_handler_permission_request.h"
 #include "components/permissions/constants.h"
 #include "components/permissions/permission_request.h"
+#include "components/permissions/permission_request_manager.h"
 #include "components/permissions/permission_util.h"
 #include "components/permissions/prediction_service/permission_ui_selector.h"
 #include "components/permissions/request_type.h"
+#include "components/permissions/resolvers/permission_prompt_options.h"
 #include "components/permissions/test/mock_permission_request.h"
 #include "components/permissions/test/mock_permission_ui_selector.h"
+#include "components/permissions/test/permission_request_observer.h"
+#include "components/strings/grit/components_strings.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/render_process_host_observer.h"
@@ -52,12 +65,25 @@
 #include "content/public/test/test_utils.h"
 #include "extensions/buildflags/buildflags.h"
 #include "net/dns/mock_host_resolver.h"
+#include "services/device/public/cpp/test/scoped_geolocation_overrider.h"
+#include "ui/base/accelerators/accelerator.h"
 #include "ui/base/cursor/cursor.h"
 #include "ui/base/cursor/mojom/cursor_type.mojom-shared.h"
+#include "ui/base/l10n/l10n_util.h"
+#include "ui/base/mojom/window_open_disposition.mojom-shared.h"
+#include "ui/events/base_event_utils.h"
+#include "ui/events/event.h"
+#include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/gfx/animation/animation.h"
 #include "ui/gfx/animation/animation_test_api.h"
+#include "ui/views/controls/button/button.h"
+#include "ui/views/controls/button/radio_button.h"
 #include "ui/views/controls/styled_label.h"
+#include "ui/views/interaction/element_tracker_views.h"
 #include "ui/views/test/ax_event_counter.h"
+#include "ui/views/test/button_test_api.h"
+#include "ui/views/views_switches.h"
+#include "ui/views/window/dialog_client_view.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 
@@ -901,4 +927,513 @@ IN_PROC_BROWSER_TEST_F(LongOriginPermissionPromptBubbleBaseViewBrowserTest,
 IN_PROC_BROWSER_TEST_F(LongOriginPermissionPromptBubbleBaseViewBrowserTest,
                        InvokeUi_multiple) {
   ShowAndVerifyUi();
+}
+
+class ApproximateGeolocationPermissionPromptBrowserTest
+    : public InProcessBrowserTest {
+ public:
+  ApproximateGeolocationPermissionPromptBrowserTest() {
+    feature_list_.InitAndEnableFeature(
+        content_settings::features::kApproximateGeolocationPermission);
+  }
+
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    InProcessBrowserTest::SetUpCommandLine(command_line);
+    command_line->AppendSwitch(
+        views::switches::kDisableInputEventActivationProtectionForTesting);
+  }
+
+  void SetUpOnMainThread() override {
+    InProcessBrowserTest::SetUpOnMainThread();
+    geolocation_overrider_ =
+        std::make_unique<device::ScopedGeolocationOverrider>(6.66, 9.99);
+    host_resolver()->AddRule("*", "127.0.0.1");
+    ASSERT_TRUE(embedded_test_server()->Start());
+  }
+
+  void TearDownOnMainThread() override {
+    geolocation_overrider_.reset();
+    InProcessBrowserTest::TearDownOnMainThread();
+  }
+
+ protected:
+  content::WebContents* active_web_contents() {
+    return browser()->GetTabStripModel()->GetActiveWebContents();
+  }
+
+  ChipController* GetChipController() {
+    return BrowserView::GetBrowserViewForBrowser(browser())
+        ->toolbar()
+        ->location_bar()
+        ->GetChipController();
+  }
+
+  HostContentSettingsMap* GetHostContentSettingsMap() {
+    return HostContentSettingsMapFactory::GetForProfile(
+        browser()->GetProfile());
+  }
+
+  GeolocationSetting GetStoredGeolocationSetting(const GURL& url) {
+    return std::get<GeolocationSetting>(
+        GetHostContentSettingsMap()->GetPermissionSetting(
+            url, url, ContentSettingsType::GEOLOCATION_WITH_OPTIONS));
+  }
+
+  std::string QueryGeolocationPermissionState(
+      content::WebContents* web_contents) {
+    return content::EvalJs(web_contents,
+                           "(async () => (await navigator.permissions.query("
+                           "{name: 'geolocation'})).state)()")
+        .ExtractString();
+  }
+
+  void WaitForChipBubbleToOpen() {
+    ChipController* chip_controller = GetChipController();
+    ASSERT_NE(chip_controller, nullptr);
+    ASSERT_TRUE(base::test::RunUntil([chip_controller]() {
+      if (chip_controller->IsAnimating()) {
+        chip_controller->chip()->ResetAnimation(
+            PermissionChipInterface::AnimationState::kExpanded);
+        chip_controller->OnExpandAnimationEnded();
+      }
+      return !chip_controller->is_waiting_for_anchor_for_testing() &&
+             chip_controller->IsBubbleShowing();
+    }));
+  }
+
+  PermissionPromptBubbleOneOriginView* TriggerGeolocationPromptAndGetBubble(
+      content::WebContents* web_contents) {
+    permissions::PermissionRequestObserver observer(web_contents);
+    EXPECT_EQ("requested",
+              content::EvalJs(web_contents, "geoStartWithSyncResponse()"));
+    observer.Wait();
+    WaitForChipBubbleToOpen();
+    return static_cast<PermissionPromptBubbleOneOriginView*>(
+        GetChipController()->GetPromptBubbleView());
+  }
+
+  void ClickOptionRow(views::View* row) {
+    ASSERT_NE(row, nullptr);
+    const gfx::Point center = row->GetLocalBounds().CenterPoint();
+    ui::MouseEvent press(ui::EventType::kMousePressed, center, center,
+                         ui::EventTimeForNow(), ui::EF_LEFT_MOUSE_BUTTON,
+                         ui::EF_LEFT_MOUSE_BUTTON);
+    ui::MouseEvent release(ui::EventType::kMouseReleased, center, center,
+                           ui::EventTimeForNow(), ui::EF_LEFT_MOUSE_BUTTON,
+                           ui::EF_LEFT_MOUSE_BUTTON);
+    ASSERT_TRUE(row->OnMousePressed(press));
+    row->OnMouseReleased(release);
+  }
+
+  void ClickDialogButton(PermissionPromptBubbleBaseView* bubble,
+                         ui::ElementIdentifier element_id) {
+    auto* button =
+        views::ElementTrackerViews::GetInstance()
+            ->GetFirstMatchingViewAs<views::Button>(
+                element_id,
+                views::ElementTrackerViews::GetContextForView(bubble));
+    ASSERT_NE(button, nullptr);
+    ui::MouseEvent click(ui::EventType::kMousePressed, gfx::Point(),
+                         gfx::Point(), ui::EventTimeForNow(),
+                         ui::EF_LEFT_MOUSE_BUTTON, ui::EF_LEFT_MOUSE_BUTTON);
+    views::test::ButtonTestApi(button).NotifyClick(click);
+  }
+
+  void SelectApproximateOption(PermissionPromptBubbleOneOriginView* bubble) {
+    ASSERT_NE(bubble, nullptr);
+    auto* approx_radio = bubble->GetApproximateRadioButtonForTesting();
+    ASSERT_NE(approx_radio, nullptr);
+    ClickOptionRow(approx_radio->parent());
+    ASSERT_TRUE(approx_radio->GetChecked());
+  }
+
+  void CloseActiveTabAndWaitForAskSetting(const GURL& url) {
+    int geo_tab_index = browser()->GetTabStripModel()->active_index();
+    ui_test_utils::NavigateToURLWithDisposition(
+        browser(), GURL("about:blank"),
+        ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+        ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
+    browser()->GetTabStripModel()->CloseWebContentsAt(
+        geo_tab_index, TabCloseTypes::CLOSE_NONE);
+    ASSERT_TRUE(base::test::RunUntil([&]() {
+      return GetStoredGeolocationSetting(url) ==
+             GeolocationSetting{PermissionOption::kAsk, PermissionOption::kAsk};
+    }));
+  }
+
+  void WaitForRequestResolved(content::WebContents* web_contents) {
+    auto* manager =
+        permissions::PermissionRequestManager::FromWebContents(web_contents);
+    ASSERT_NE(manager, nullptr);
+    ASSERT_TRUE(base::test::RunUntil(
+        [manager]() { return !manager->IsRequestInProgress(); }));
+  }
+
+  void WaitForGeolocationSuccess(content::WebContents* web_contents) {
+    ASSERT_TRUE(base::test::RunUntil([web_contents]() {
+      return content::EvalJs(web_contents, "Boolean(last_position)")
+          .ExtractBool();
+    }));
+    EXPECT_EQ("6.66",
+              content::EvalJs(web_contents, "geoGetLastPositionLatitude()"));
+    EXPECT_EQ("9.99",
+              content::EvalJs(web_contents, "geoGetLastPositionLongitude()"));
+  }
+
+  void WaitForGeolocationDeniedError(content::WebContents* web_contents) {
+    ASSERT_TRUE(base::test::RunUntil([web_contents]() {
+      return content::EvalJs(web_contents, "geoGetLastError()")
+                 .ExtractString() == "1";
+    }));
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+  const gfx::AnimationTestApi::RenderModeResetter disable_rich_animations_ =
+      gfx::AnimationTestApi::SetRichAnimationRenderMode(
+          gfx::Animation::RichAnimationRenderMode::FORCE_DISABLED);
+  std::unique_ptr<device::ScopedGeolocationOverrider> geolocation_overrider_;
+};
+
+IN_PROC_BROWSER_TEST_F(ApproximateGeolocationPermissionPromptBrowserTest,
+                       GrantPersistentPrecise_CUJ_1_1_1_And_1_1_2) {
+  base::HistogramTester histograms;
+  const GURL url = embedded_test_server()->GetURL("/geolocation/simple.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+
+  PermissionPromptBubbleOneOriginView* bubble =
+      TriggerGeolocationPromptAndGetBubble(active_web_contents());
+  ASSERT_NE(bubble, nullptr);
+  EXPECT_EQ(GetChipController()->permission_prompt_model()->GetChipText(),
+            l10n_util::GetStringUTF16(IDS_GEOLOCATION_PERMISSION_CHIP));
+
+  auto* precise_radio = bubble->GetPreciseRadioButtonForTesting();
+  auto* approx_radio = bubble->GetApproximateRadioButtonForTesting();
+  ASSERT_NE(precise_radio, nullptr);
+  ASSERT_NE(approx_radio, nullptr);
+  EXPECT_TRUE(precise_radio->GetChecked());
+  EXPECT_FALSE(approx_radio->GetChecked());
+
+  // Toggle Approximate -> Precise through the option rows.
+  ClickOptionRow(approx_radio->parent());
+  EXPECT_TRUE(approx_radio->GetChecked());
+  EXPECT_FALSE(precise_radio->GetChecked());
+  ClickOptionRow(precise_radio->parent());
+  EXPECT_TRUE(precise_radio->GetChecked());
+  EXPECT_FALSE(approx_radio->GetChecked());
+
+  ClickDialogButton(bubble,
+                    PermissionPromptBubbleBaseView::kAllowButtonElementId);
+  WaitForRequestResolved(active_web_contents());
+  WaitForGeolocationSuccess(active_web_contents());
+
+  EXPECT_EQ(GetStoredGeolocationSetting(url),
+            (GeolocationSetting{PermissionOption::kAllowed,
+                                PermissionOption::kAllowed}));
+  histograms.ExpectUniqueSample(
+      "Permissions.Prompt.Geolocation.Accepted.Accuracy",
+      GeolocationAccuracy::kPrecise, 1);
+
+  // Verify persistence across reload and new tab without re-prompting.
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+  EXPECT_EQ("granted", QueryGeolocationPermissionState(active_web_contents()));
+  EXPECT_EQ("requested", content::EvalJs(active_web_contents(),
+                                         "geoStartWithSyncResponse()"));
+  WaitForGeolocationSuccess(active_web_contents());
+  EXPECT_FALSE(permissions::PermissionRequestManager::FromWebContents(
+                   active_web_contents())
+                   ->IsRequestInProgress());
+
+  ui_test_utils::NavigateToURLWithDisposition(
+      browser(), url, ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
+  EXPECT_EQ("granted", QueryGeolocationPermissionState(active_web_contents()));
+  EXPECT_EQ("requested", content::EvalJs(active_web_contents(),
+                                         "geoStartWithSyncResponse()"));
+  WaitForGeolocationSuccess(active_web_contents());
+  EXPECT_FALSE(permissions::PermissionRequestManager::FromWebContents(
+                   active_web_contents())
+                   ->IsRequestInProgress());
+}
+
+IN_PROC_BROWSER_TEST_F(ApproximateGeolocationPermissionPromptBrowserTest,
+                       GrantOneTimePrecise_CUJ_1_1_3) {
+  base::HistogramTester histograms;
+  const GURL url = embedded_test_server()->GetURL("/geolocation/simple.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+
+  PermissionPromptBubbleOneOriginView* bubble =
+      TriggerGeolocationPromptAndGetBubble(active_web_contents());
+  ASSERT_NE(bubble, nullptr);
+  ASSERT_TRUE(bubble->GetPreciseRadioButtonForTesting()->GetChecked());
+
+  ClickDialogButton(bubble,
+                    PermissionPromptBubbleBaseView::kAllowOnceButtonElementId);
+  WaitForRequestResolved(active_web_contents());
+  WaitForGeolocationSuccess(active_web_contents());
+
+  EXPECT_EQ(GetStoredGeolocationSetting(url),
+            (GeolocationSetting{PermissionOption::kAllowed,
+                                PermissionOption::kAllowed}));
+  histograms.ExpectUniqueSample(
+      "Permissions.Prompt.Geolocation.AcceptedOnce.Accuracy",
+      GeolocationAccuracy::kPrecise, 1);
+
+  // Persists on same-tab reload.
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+  EXPECT_EQ(GetStoredGeolocationSetting(url),
+            (GeolocationSetting{PermissionOption::kAllowed,
+                                PermissionOption::kAllowed}));
+  EXPECT_EQ("requested", content::EvalJs(active_web_contents(),
+                                         "geoStartWithSyncResponse()"));
+  WaitForGeolocationSuccess(active_web_contents());
+
+  // Open a placeholder tab, close the granted tab, and verify re-prompt.
+  CloseActiveTabAndWaitForAskSetting(url);
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+  PermissionPromptBubbleOneOriginView* reprompt =
+      TriggerGeolocationPromptAndGetBubble(active_web_contents());
+  ASSERT_NE(reprompt, nullptr);
+  EXPECT_NE(reprompt->GetPreciseRadioButtonForTesting(), nullptr);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ApproximateGeolocationPermissionPromptBrowserTest,
+    GrantPersistentApproximateAndSuppressUpgradePrompt_CUJ_1_1_4) {
+  base::HistogramTester histograms;
+  const GURL url = embedded_test_server()->GetURL("/geolocation/simple.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+
+  PermissionPromptBubbleOneOriginView* bubble =
+      TriggerGeolocationPromptAndGetBubble(active_web_contents());
+  SelectApproximateOption(bubble);
+
+  ClickDialogButton(bubble,
+                    PermissionPromptBubbleBaseView::kAllowButtonElementId);
+  WaitForRequestResolved(active_web_contents());
+  WaitForGeolocationSuccess(active_web_contents());
+
+  EXPECT_EQ(GetStoredGeolocationSetting(url),
+            (GeolocationSetting{PermissionOption::kAllowed,
+                                PermissionOption::kDenied}));
+  EXPECT_EQ("granted", QueryGeolocationPermissionState(active_web_contents()));
+  histograms.ExpectUniqueSample(
+      "Permissions.Prompt.Geolocation.Accepted.Accuracy",
+      GeolocationAccuracy::kApproximate, 1);
+
+  // Reload and verify enableHighAccuracy: true resolves coordinates without
+  // showing an upgrade prompt.
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+  EXPECT_EQ("6.66,9.99",
+            content::EvalJs(
+                active_web_contents(),
+                "new Promise((resolve, reject) => "
+                "navigator.geolocation.getCurrentPosition("
+                "p => resolve(p.coords.latitude + ',' + p.coords.longitude), "
+                "e => reject(e.code), {enableHighAccuracy: true}))"));
+  EXPECT_FALSE(permissions::PermissionRequestManager::FromWebContents(
+                   active_web_contents())
+                   ->IsRequestInProgress());
+
+  // Verify persistence across a new tab.
+  ui_test_utils::NavigateToURLWithDisposition(
+      browser(), url, ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
+  EXPECT_EQ("granted", QueryGeolocationPermissionState(active_web_contents()));
+  EXPECT_EQ("requested", content::EvalJs(active_web_contents(),
+                                         "geoStartWithSyncResponse()"));
+  WaitForGeolocationSuccess(active_web_contents());
+  EXPECT_FALSE(permissions::PermissionRequestManager::FromWebContents(
+                   active_web_contents())
+                   ->IsRequestInProgress());
+}
+
+IN_PROC_BROWSER_TEST_F(ApproximateGeolocationPermissionPromptBrowserTest,
+                       GrantOneTimeApproximate_CUJ_1_1_5) {
+  base::HistogramTester histograms;
+  const GURL url = embedded_test_server()->GetURL("/geolocation/simple.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+
+  PermissionPromptBubbleOneOriginView* bubble =
+      TriggerGeolocationPromptAndGetBubble(active_web_contents());
+  SelectApproximateOption(bubble);
+
+  ClickDialogButton(bubble,
+                    PermissionPromptBubbleBaseView::kAllowOnceButtonElementId);
+  WaitForRequestResolved(active_web_contents());
+  WaitForGeolocationSuccess(active_web_contents());
+
+  EXPECT_EQ(GetStoredGeolocationSetting(url),
+            (GeolocationSetting{PermissionOption::kAllowed,
+                                PermissionOption::kDenied}));
+  histograms.ExpectUniqueSample(
+      "Permissions.Prompt.Geolocation.AcceptedOnce.Accuracy",
+      GeolocationAccuracy::kApproximate, 1);
+
+  // Persists on same-tab reload.
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+  EXPECT_EQ(GetStoredGeolocationSetting(url),
+            (GeolocationSetting{PermissionOption::kAllowed,
+                                PermissionOption::kDenied}));
+  EXPECT_EQ("requested", content::EvalJs(active_web_contents(),
+                                         "geoStartWithSyncResponse()"));
+  WaitForGeolocationSuccess(active_web_contents());
+
+  // Closing the tab revokes the one-time grant and re-prompts on revisit.
+  CloseActiveTabAndWaitForAskSetting(url);
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+  PermissionPromptBubbleOneOriginView* reprompt =
+      TriggerGeolocationPromptAndGetBubble(active_web_contents());
+  ASSERT_NE(reprompt, nullptr);
+  EXPECT_NE(reprompt->GetApproximateRadioButtonForTesting(), nullptr);
+}
+
+IN_PROC_BROWSER_TEST_F(ApproximateGeolocationPermissionPromptBrowserTest,
+                       NeverAllowBlocksLocation_CUJ_1_1_6) {
+  base::HistogramTester histograms;
+  const GURL url = embedded_test_server()->GetURL("/geolocation/simple.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+
+  PermissionPromptBubbleOneOriginView* bubble =
+      TriggerGeolocationPromptAndGetBubble(active_web_contents());
+  SelectApproximateOption(bubble);
+
+  ClickDialogButton(bubble,
+                    PermissionPromptBubbleBaseView::kBlockButtonElementId);
+  WaitForRequestResolved(active_web_contents());
+  WaitForGeolocationDeniedError(active_web_contents());
+
+  EXPECT_EQ(GetStoredGeolocationSetting(url),
+            (GeolocationSetting{PermissionOption::kDenied,
+                                PermissionOption::kDenied}));
+  EXPECT_EQ("denied", QueryGeolocationPermissionState(active_web_contents()));
+  histograms.ExpectUniqueSample(
+      "Permissions.Prompt.Geolocation.Denied.Accuracy",
+      GeolocationAccuracy::kApproximate, 1);
+
+  // No re-prompt on reload.
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+  EXPECT_EQ("requested", content::EvalJs(active_web_contents(),
+                                         "geoStartWithSyncResponse()"));
+  WaitForGeolocationDeniedError(active_web_contents());
+  EXPECT_FALSE(permissions::PermissionRequestManager::FromWebContents(
+                   active_web_contents())
+                   ->IsRequestInProgress());
+}
+
+IN_PROC_BROWSER_TEST_F(ApproximateGeolocationPermissionPromptBrowserTest,
+                       DismissViaCloseAndEscapeKeepsAskState_CUJ_1_1_7) {
+  base::HistogramTester histograms;
+  const GURL url = embedded_test_server()->GetURL("/geolocation/simple.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+
+  // First dismiss via the close button ("X").
+  PermissionPromptBubbleOneOriginView* bubble =
+      TriggerGeolocationPromptAndGetBubble(active_web_contents());
+  SelectApproximateOption(bubble);
+
+  bubble->GetWidget()->CloseWithReason(
+      views::Widget::ClosedReason::kCloseButtonClicked);
+  WaitForRequestResolved(active_web_contents());
+  WaitForGeolocationDeniedError(active_web_contents());
+
+  EXPECT_EQ(
+      GetStoredGeolocationSetting(url),
+      (GeolocationSetting{PermissionOption::kAsk, PermissionOption::kAsk}));
+  EXPECT_EQ("prompt", QueryGeolocationPermissionState(active_web_contents()));
+  histograms.ExpectUniqueSample(
+      "Permissions.Prompt.Geolocation.Dismissed.Accuracy",
+      GeolocationAccuracy::kApproximate, 1);
+
+  // Retry and dismiss via Escape key.
+  PermissionPromptBubbleOneOriginView* second_bubble =
+      TriggerGeolocationPromptAndGetBubble(active_web_contents());
+  SelectApproximateOption(second_bubble);
+
+  EXPECT_TRUE(second_bubble->GetDialogClientView()->AcceleratorPressed(
+      ui::Accelerator(ui::VKEY_ESCAPE, ui::EF_NONE)));
+  WaitForRequestResolved(active_web_contents());
+  WaitForGeolocationDeniedError(active_web_contents());
+
+  EXPECT_EQ(
+      GetStoredGeolocationSetting(url),
+      (GeolocationSetting{PermissionOption::kAsk, PermissionOption::kAsk}));
+  EXPECT_EQ("prompt", QueryGeolocationPermissionState(active_web_contents()));
+  histograms.ExpectUniqueSample(
+      "Permissions.Prompt.Geolocation.Dismissed.Accuracy",
+      GeolocationAccuracy::kApproximate, 2);
+}
+
+IN_PROC_BROWSER_TEST_F(ApproximateGeolocationPermissionPromptBrowserTest,
+                       ChipResetOnTabSwitchAndBubbleOnlyFallback) {
+  const GURL url = embedded_test_server()->GetURL("/geolocation/simple.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+
+  PermissionPromptBubbleOneOriginView* geo_bubble =
+      TriggerGeolocationPromptAndGetBubble(active_web_contents());
+  SelectApproximateOption(geo_bubble);
+
+  // Initiate an asynchronous chip decision and immediately switch tabs so
+  // ChipController resets prompt_decision_ and prompt_options_ before
+  // OnWidgetDestroyed runs.
+  ClickDialogButton(geo_bubble,
+                    PermissionPromptBubbleBaseView::kAllowButtonElementId);
+  const GURL second_url =
+      embedded_test_server()->GetURL("localhost", "/geolocation/simple.html");
+  ui_test_utils::NavigateToURLWithDisposition(
+      browser(), second_url,
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
+
+  // Trigger a non-geolocation (Notifications) prompt in the new tab and accept
+  // it through ChipController to confirm no stale GeolocationPromptOptions
+  // leak.
+  test::PermissionRequestManagerTestApi test_api(browser());
+  permissions::PermissionRequestObserver notif_observer(active_web_contents());
+  test_api.AddSimpleRequest(active_web_contents()->GetPrimaryMainFrame(),
+                            permissions::RequestType::kNotifications);
+  notif_observer.Wait();
+  WaitForChipBubbleToOpen();
+  PermissionPromptBubbleBaseView* notif_bubble =
+      GetChipController()->GetPromptBubbleView();
+  ASSERT_NE(notif_bubble, nullptr);
+  EXPECT_TRUE(
+      std::holds_alternative<std::monostate>(notif_bubble->GetPromptOptions()));
+  ClickDialogButton(notif_bubble,
+                    PermissionPromptBubbleBaseView::kAllowButtonElementId);
+  WaitForRequestResolved(active_web_contents());
+  EXPECT_EQ(
+      GetStoredGeolocationSetting(url),
+      (GeolocationSetting{PermissionOption::kAsk, PermissionOption::kAsk}));
+
+  // Verify kBubbleOnly fallback when LocationBarView is hidden.
+  if (!features::IsWebUIToolbarEnabled()) {
+    BrowserView* browser_view =
+        BrowserView::GetBrowserViewForBrowser(browser());
+    browser_view->GetLocationBarView()->SetVisible(false);
+
+    permissions::PermissionRequestObserver bubble_only_observer(
+        active_web_contents());
+    EXPECT_EQ("requested", content::EvalJs(active_web_contents(),
+                                           "geoStartWithSyncResponse()"));
+    bubble_only_observer.Wait();
+
+    views::Widget* prompt_widget = test_api.GetPromptWindow();
+    ASSERT_NE(prompt_widget, nullptr);
+    auto* bubble_only_view = static_cast<PermissionPromptBubbleOneOriginView*>(
+        prompt_widget->widget_delegate()->AsBubbleDialogDelegate());
+    SelectApproximateOption(bubble_only_view);
+
+    ClickDialogButton(bubble_only_view,
+                      PermissionPromptBubbleBaseView::kAllowButtonElementId);
+    WaitForRequestResolved(active_web_contents());
+    WaitForGeolocationSuccess(active_web_contents());
+    EXPECT_EQ(GetStoredGeolocationSetting(second_url),
+              (GeolocationSetting{PermissionOption::kAllowed,
+                                  PermissionOption::kDenied}));
+
+    browser_view->GetLocationBarView()->SetVisible(true);
+  }
 }

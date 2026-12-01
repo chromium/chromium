@@ -265,7 +265,7 @@ void PermissionPromptBubbleBaseView::ClosingPermission() {
   if (delegate_) {
     permissions::PermissionUmaUtil::RecordActionBrowserAlwaysActive(
         request_type(), "Dismissed", record_host_always_active_value());
-    delegate_->Dismiss(/*prompt_options=*/std::monostate());
+    delegate_->Dismiss(GetPromptOptions());
   }
 }
 
@@ -287,6 +287,7 @@ void PermissionPromptBubbleBaseView::RunButtonCallback(int button_id) {
   const bool is_deny_supported =
       request_type() != permissions::RequestTypeForUma::PERMISSION_SMART_CARD;
 #endif  // BUILDFLAG(ENABLE_SMART_CARD)
+  PromptOptions prompt_options = GetPromptOptions();
   LocationBar* location_bar =
       location_bar::GetLocationBarForWebContents(web_contents());
   ChipController* chip_controller =
@@ -295,52 +296,49 @@ void PermissionPromptBubbleBaseView::RunButtonCallback(int button_id) {
       chip_controller->IsBubbleShowing()) {
     switch (button) {
       case PermissionDialogButton::kAccept:
-        chip_controller->PromptDecided(permissions::PermissionAction::GRANTED);
+        chip_controller->PromptDecided(permissions::PermissionAction::GRANTED,
+                                       prompt_options);
         return;
 
       case PermissionDialogButton::kAcceptOnce:
         chip_controller->PromptDecided(
-            permissions::PermissionAction::GRANTED_ONCE);
+            permissions::PermissionAction::GRANTED_ONCE, prompt_options);
         return;
 
       case PermissionDialogButton::kDeny:
         chip_controller->PromptDecided(
 #if BUILDFLAG(ENABLE_SMART_CARD)
             is_deny_supported ? permissions::PermissionAction::DENIED
-                              : permissions::PermissionAction::DISMISSED
+                              : permissions::PermissionAction::DISMISSED,
 #else
-            permissions::PermissionAction::DENIED
+            permissions::PermissionAction::DENIED,
 #endif  // BUILDFLAG(ENABLE_SMART_CARD)
-        );
+            prompt_options);
         return;
     }
   }
 
-  // Approximate location is not implemented on desktop yet.
-  //
-  // TODO(crbug.com/465377568): Pass the appropriate PromptOptions below once we
-  // implement it.
-  CHECK_NE(delegate_->Requests().front()->GetContentSettingsType(),
-           ContentSettingsType::GEOLOCATION_WITH_OPTIONS);
-
   switch (button) {
     case PermissionDialogButton::kAccept:
-      delegate_->Accept(/*prompt_options=*/std::monostate());
+      delegate_->Accept(prompt_options);
       return;
     case PermissionDialogButton::kAcceptOnce:
-      delegate_->AcceptThisTime(/*prompt_options=*/std::monostate());
+      delegate_->AcceptThisTime(prompt_options);
       return;
     case PermissionDialogButton::kDeny:
 #if BUILDFLAG(ENABLE_SMART_CARD)
-      is_deny_supported
-          ? delegate_->Deny(/*prompt_options=*/std::monostate())
-          : delegate_->Dismiss(/*prompt_options=*/std::monostate());
+      is_deny_supported ? delegate_->Deny(prompt_options)
+                        : delegate_->Dismiss(prompt_options);
 #else
-      delegate_->Deny(/*prompt_options=*/std::monostate());
+      delegate_->Deny(prompt_options);
 #endif  // BUILDFLAG(ENABLE_SMART_CARD)
       return;
   }
   NOTREACHED();
+}
+
+PromptOptions PermissionPromptBubbleBaseView::GetPromptOptions() const {
+  return std::monostate();
 }
 
 std::u16string PermissionPromptBubbleBaseView::GetPermissionFragmentForTesting()
