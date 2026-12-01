@@ -234,8 +234,13 @@ class GlicApiBrowserTestMixin : public T {
                  // Shorten transition times.
                  {features::kGlicPreLoadingTimeMs.name, "20"},
                  {features::kGlicMinLoadingTimeMs.name, "40"},
-                 // Lengthen max loading time.
+    // Lengthen max loading time.
+#if defined(ADDRESS_SANITIZER) || defined(THREAD_SANITIZER) || \
+    defined(MEMORY_SANITIZER)
+                 {features::kGlicMaxLoadingTimeMs.name, "120000"},
+#else
                  {features::kGlicMaxLoadingTimeMs.name, "30000"},
+#endif
              }},
         },
         /*disabled_features=*/

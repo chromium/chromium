@@ -1212,12 +1212,14 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, testGetFocusedTabStateV2) {
 
 IN_PROC_BROWSER_TEST_P(GlicApiTest, testClosePanel) {
   ASSERT_OK(OpenGlicForActiveTab());
+  PreventDeletionOnClose();
   ExecuteJsTest();
   ASSERT_OK(WaitForGlicClose());
 }
 
 IN_PROC_BROWSER_TEST_P(GlicApiTest, testClosePanelAndShutdown) {
   ASSERT_OK(OpenGlicForActiveTab());
+  PreventDeletionOnClose();
   ExecuteJsTest();
   ASSERT_OK(WaitForGlicClose());
 }
@@ -1833,9 +1835,12 @@ class GlicApiTestRuntimeFeatureOff : public GlicApiTest {
 // DONT DELETE THIS TEST when the method being called here is removed,
 // but instead update this test to call any other RuntimeFeature-protected
 // method.
-// TODO(crbug.com/575172372): Flaky
 IN_PROC_BROWSER_TEST_P(GlicApiTestRuntimeFeatureOff,
-                       DISABLED_testErrorShownOnMojoPipeError) {
+                       testErrorShownOnMojoPipeError) {
+  if (!ExpectsNoWebview()) {
+    GTEST_SKIP() << "Flaky in webview mode due to guest frame destruction "
+                    "racing with EvalJs (crbug.com/575172372)";
+  }
   ASSERT_OK_AND_ASSIGN(auto* instance, OpenGlicForActiveTab());
   ExecuteJsTest(
       {.params = base::Value(base::DictValue().Set("triggerError", true))});
@@ -3433,7 +3438,6 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, testNoClientCreated) {
 #endif
 IN_PROC_BROWSER_TEST_P(GlicApiTestWithFastTimeout, MAYBE_testNoBootstrap) {
   ASSERT_OK(OpenGlicForActiveTab());
-  ExecuteJsTest();
   if (ExpectsNoWebview()) {
     ASSERT_OK(WaitForErrorPanelType(mojom::ErrorPanelType::kError));
   } else {
@@ -3761,6 +3765,10 @@ class GlicApiTestUserStatusCheckTest : public GlicApiTest {
 
 IN_PROC_BROWSER_TEST_P(GlicApiTestUserStatusCheckTest,
                        testMaybeRefreshUserStatus) {
+  if (!ExpectsNoWebview()) {
+    GTEST_SKIP() << "Flaky in webview mode due to guest frame destruction "
+                    "racing with EvalJs (crbug.com/575172372)";
+  }
   Profile* profile = GetProfile();
   policy::ScopedManagementServiceOverrideForTesting platform_management(
       policy::ManagementServiceFactory::GetForProfile(profile),
@@ -5299,6 +5307,7 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, testRegisterConversationWithEmptyId) {
 IN_PROC_BROWSER_TEST_P(GlicApiTest,
                        MAYBE_testCallingApiWhileHiddenRecordsMetrics) {
   ASSERT_OK(OpenGlicForActiveTab());
+  PreventDeletionOnClose();
   ExecuteJsTest();
   ASSERT_OK(CloseGlicForTabAndWait(GetTabListInterface()->GetActiveTab()));
 

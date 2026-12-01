@@ -1386,7 +1386,8 @@ void GlicNoWebviewContentsManager::SetVisibility(
     unconnected_hibernation_timer_.Stop();
   } else {
     unconnected_hibernation_timer_.Start(
-        FROM_HERE, kHibernateDisconnectedClientDelay, this,
+        FROM_HERE,
+        std::max(kHibernateDisconnectedClientDelay, GetMaxLoadingTime()), this,
         &GlicNoWebviewContentsManager::OnHibernationTimerExpired);
   }
 
