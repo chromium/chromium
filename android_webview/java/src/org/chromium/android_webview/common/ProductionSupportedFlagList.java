@@ -255,6 +255,10 @@ public final class ProductionSupportedFlagList {
                 "When enabled, fetches the Android AutofillManager again if it's disabled or"
                         + " after an app moves a WebView to a different Activity."),
         Flag.baseFeature(
+                "AndroidAutofillSkipPrefillKeyboardSuppression",
+                "When enabled, skips prefill bottom-sheet keyboard suppression on Android 16+ and"
+                        + " when the form has changed since the prefill request."),
+        Flag.baseFeature(
                 AndroidAutofillFeatures.ANDROID_AUTOFILL_SUPPRESS_OFFSCREEN_DATALIST_NAME,
                 "When enabled, datalist popups are suppressed when the field is outside the"
                         + " container view's visible bounds."),

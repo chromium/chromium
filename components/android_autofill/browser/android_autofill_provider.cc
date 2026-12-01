@@ -4,6 +4,7 @@
 
 #include "components/android_autofill/browser/android_autofill_provider.h"
 
+#include <algorithm>
 #include <memory>
 
 #include "base/android/android_info.h"
@@ -765,10 +766,25 @@ bool AndroidAutofillProvider::IntendsToShowBottomSheet(
       IntendsToShowCredMan(
           *found_field,
           GetRenderFrameHost(&manager, found_field->host_frame()));
+  // `AutofillManager.showAutofillDialog()` is deprecated in Android 16 and
+  // always returns false, so don't suppress the keyboard for prefill requests
+  // on Android 16+. Also skip suppression if the form's field IDs no longer
+  // match the cached form, since Java will not try to show the bottom sheet.
+  const bool skip_unneeded_suppression = base::FeatureList::IsEnabled(
+      features::kAndroidAutofillSkipPrefillKeyboardSuppression);
+  const bool should_suppress_for_prefill =
+      ArePrefillRequestsSupported() &&
+      (!skip_unneeded_suppression ||
+       base::android::android_info::sdk_int() <
+           base::android::android_info::SDK_VERSION_BAKLAVA);
   return intends_to_show_credman ||
-         (ArePrefillRequestsSupported() && !has_used_cached_form_ &&
+         (should_suppress_for_prefill && !has_used_cached_form_ &&
           cached_data_ && cached_data_->cached_form &&
-          form == cached_data_->cached_form->form().global_id());
+          form == cached_data_->cached_form->form().global_id() &&
+          (!skip_unneeded_suppression ||
+           std::ranges::equal(cached_data_->cached_form->form().fields(),
+                              form_data.fields(), {}, &FormFieldData::global_id,
+                              &FormFieldData::global_id)));
 }
 
 bool AndroidAutofillProvider::WasBottomSheetJustShown(

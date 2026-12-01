@@ -75,6 +75,13 @@ BASE_FEATURE(kAndroidAutofillIncludeSelectOptionValues,
 BASE_FEATURE(kAndroidAutofillRefetchManagerIfDisabled,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
+// If enabled, skips suppressing the keyboard for prefill bottom sheets on
+// Android 16+ (where `showAutofillDialog()` is deprecated and always returns
+// false) and when the form's field IDs no longer match the cached prefill
+// form. This is a kill switch.
+BASE_FEATURE(kAndroidAutofillSkipPrefillKeyboardSuppression,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 static int64_t JNI_AndroidAutofillFeatures_GetFeature(JNIEnv* env,
                                                       int32_t ordinal) {
   return reinterpret_cast<int64_t>(kFeaturesExposedToJava[ordinal]);
