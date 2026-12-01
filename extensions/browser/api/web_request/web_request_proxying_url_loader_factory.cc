@@ -713,7 +713,8 @@ void WebRequestProxyingURLLoaderFactory::InProgressRequest::OnHeadersReceived(
 
   auto parsed_headers = base::MakeRefCounted<net::HttpResponseHeaders>(headers);
 
-  if (WebRequestEventRouter::Get(factory_->browser_context_)
+  if (has_any_security_info_listeners_ &&
+      WebRequestEventRouter::Get(factory_->browser_context_)
           ->HasSecurityInfoListenerForRequest(factory_->browser_context_,
                                               &info_.value())) {
     info_->AddSslInfo(ssl_info);
