@@ -157,6 +157,7 @@
 #include "third_party/blink/renderer/core/page/spatial_navigation_controller.h"
 #include "third_party/blink/renderer/core/page/validation_message_client.h"
 #include "third_party/blink/renderer/core/paint/cull_rect_updater.h"
+#include "third_party/blink/renderer/core/paint/frame_paint_security_origin.h"
 #include "third_party/blink/renderer/core/paint/frame_painter.h"
 #include "third_party/blink/renderer/core/paint/paint_info.h"
 #include "third_party/blink/renderer/core/paint/paint_layer.h"
@@ -3521,6 +3522,10 @@ void LocalFrameView::PaintTree(
 
     // Draw the WebXR DOM overlay if present.
     if (PaintLayer* full_screen_layer = GetXROverlayLayer()) {
+      PaintController::ScopedFrameOrigin xr_frame_origin(
+          *paint_controller,
+          PaintFrameSecurityOriginForFrame(
+              *full_screen_layer->GetLayoutObject().GetFrame()));
       PaintLayerPainter(*full_screen_layer).Paint(graphics_context);
     } else {
       PaintFrame(graphics_context);

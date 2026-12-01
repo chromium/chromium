@@ -594,14 +594,26 @@ information.
         sensitive information (such as cross-origin iframe/image data, visited
         links, spelling markers, or system themes) is exposed during canvas
         drawing or invalidations.
-*   **Cross-origin defense-in-depth**: To guard against cross-origin image pixel
-    leaks even if `PaintFlag::kReadBackAllowedRendering` is bypassed (e.g., due
-    to a stale `Element::IsInCanvasSubtree()` bit), non-CORS-same-origin images,
-    cross-origin SVG images and masks, CSS Paint API images, and tainted
-    canvases mark their painted output with a read-back disallowed bit that
-    propagates through paint operations. `GetCanvasDrawablePaintRecord` omits
-    any read-back disallowed content before returning the recording to canvas
-    drawing APIs.
+*   **Cross-origin image defense-in-depth**: Even if
+    `PaintFlag::kReadBackAllowedRendering` is bypassed (for example, due to
+    stale canvas-subtree tracking), non-CORS-same-origin images, cross-origin
+    SVG images and masks, CSS Paint API images, and tainted canvases mark their
+    painted output as read-back disallowed, which propagates through paint
+    operations and is omitted by `GetCanvasDrawablePaintRecord`. The goal is
+    only to block image data not already readable by JavaScript (for example, an
+    image fetched same-origin in a same-origin frame and moved via
+    `adoptNode()` is already readable via `drawImage()`).
+*   **Cross-origin frame defense-in-depth**: Painted chunks and canvas drawables
+    record a `PaintFrameSecurityOrigin` identifying their same-origin frame
+    transitive closure (defined by `CanPaintSubframeForReadBack()`). Unlike
+    images, which can share a `PaintChunk` and `DrawingDisplayItem` and
+    therefore need `PaintOp`-level tracking, frame-origin changes force a new
+    `PaintChunk`, so mismatched chunks can be skipped directly during
+    `PaintChunksToCcLayer` conversion. `GetCanvasSnapshot` does not re-check
+    frame origins: cross-origin placeholders are already dropped with their
+    `PaintChunk`, and moving a canvas across frames after paint requires
+    existing script access, so there would be no security benefit to checking
+    origins again.
 *   **Non-drawable subtrees**: In `PaintLayerPainter::Paint`, self-painting
     layers inside a canvas subtree that are not in a `[drawable]` subtree
     (`!Effect().Unalias().IsInDrawableCanvasSubtree()`) skip painting their own

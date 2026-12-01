@@ -24,6 +24,7 @@ struct SameSizeAsPaintChunk {
   Member<RegionCaptureData> region_capture_data;
   Member<LayerSelectionData> layer_selection;
   Member<TrackedElementRects> tracked_element_rects;
+  Member<const PaintFrameSecurityOrigin> frame_origin;
   gfx::Rect bounds;
   gfx::Rect drawable_bounds;
   gfx::Rect rect_known_to_be_opaque;
@@ -43,6 +44,7 @@ bool PaintChunk::EqualsForUnderInvalidationChecking(
                                 other.region_capture_data) &&
          base::ValuesEquivalent(tracked_element_rects,
                                 other.tracked_element_rects) &&
+         base::ValuesEquivalent(frame_origin, other.frame_origin) &&
          drawable_bounds == other.drawable_bounds &&
          raster_effect_outset == other.raster_effect_outset &&
          hit_test_opaqueness == other.hit_test_opaqueness &&
@@ -89,6 +91,9 @@ static String ToStringImpl(const PaintChunk& c,
              c.properties.ToString(), c.rect_known_to_be_opaque.ToString(),
              cc::HitTestOpaquenessToString(c.hit_test_opaqueness),
              c.effectively_invisible, c.DrawsContent());
+    if (c.frame_origin) {
+      FormatTo(sb, " frame_origin={}", c.frame_origin->ToString());
+    }
     if (c.hit_test_data) {
       sb.Append(" hit_test_data=");
       sb.Append(c.hit_test_data->ToString());

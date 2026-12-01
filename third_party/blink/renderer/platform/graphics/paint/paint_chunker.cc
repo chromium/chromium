@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/platform/graphics/paint/paint_chunker.h"
 
+#include "base/memory/values_equivalent.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/renderer/platform/graphics/paint/drawing_display_item.h"
 #include "third_party/blink/renderer/platform/graphics/paint/foreign_layer_display_item.h"
@@ -58,7 +59,9 @@ void PaintChunker::AppendByMoving(PaintChunk&& chunk) {
 
 bool PaintChunker::WillCreateNewChunk() const {
   return will_force_new_chunk_ ||
-         current_properties_ != chunks_.back().properties;
+         current_properties_ != chunks_.back().properties ||
+         !base::ValuesEquivalent(current_frame_origin_,
+                                 chunks_.back().frame_origin.Get());
 }
 
 bool PaintChunker::EnsureCurrentChunk(const PaintChunk::Id& id,
@@ -80,7 +83,7 @@ bool PaintChunker::EnsureCurrentChunk(const PaintChunk::Id& id,
     MarkClientForValidation(next_chunk_id_->second);
     chunks_.emplace_back(begin, begin, next_chunk_id_->second,
                          next_chunk_id_->first, current_properties_,
-                         current_effectively_invisible_);
+                         current_frame_origin_, current_effectively_invisible_);
     next_chunk_id_ = std::nullopt;
     will_force_new_chunk_ = false;
     return true;

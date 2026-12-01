@@ -64,6 +64,8 @@ blink_core_sources_paint = [
   "fragment_data_iterator.h",
   "fragment_painter.cc",
   "fragment_painter.h",
+  "frame_paint_security_origin.cc",
+  "frame_paint_security_origin.h",
   "frame_painter.cc",
   "frame_painter.h",
   "frame_set_painter.cc",

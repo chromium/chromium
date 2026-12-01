@@ -28,13 +28,19 @@ class PLATFORM_EXPORT PaintRecordBuilder final {
   // Constructs a new builder for the resulting paint record. A transient
   // PaintController is created and will be used for the duration of the picture
   // building, which therefore has no caching. It also resets paint chunk state
-  // to PropertyTreeState::Root() before beginning to record.
-  PaintRecordBuilder();
+  // to PropertyTreeState::Root() before beginning to record. If
+  // `expected_frame_origin` is non-null, it is set as the initial frame origin
+  // on the transient PaintController and any paint chunks with a mismatched
+  // frame origin are omitted during EndRecording().
+  explicit PaintRecordBuilder(
+      const PaintFrameSecurityOrigin* expected_frame_origin = nullptr);
 
-  // Same as PaintRecordBulder() except that the properties of
+  // Same as PaintRecordBuilder() except that the properties of
   // |containing_context| such as device scale factor, printing, etc. are
   // propagated to this builder's internal context.
-  explicit PaintRecordBuilder(GraphicsContext& containing_context);
+  explicit PaintRecordBuilder(
+      GraphicsContext& containing_context,
+      const PaintFrameSecurityOrigin* expected_frame_origin = nullptr);
 
   GraphicsContext& Context() { return context_; }
 
@@ -53,6 +59,7 @@ class PLATFORM_EXPORT PaintRecordBuilder final {
  private:
   PaintController paint_controller_;
   GraphicsContext context_;
+  const PaintFrameSecurityOrigin* expected_frame_origin_ = nullptr;
 };
 
 }  // namespace blink

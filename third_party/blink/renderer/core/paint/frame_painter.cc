@@ -4,51 +4,34 @@
 
 #include "third_party/blink/renderer/core/paint/frame_painter.h"
 
-#include "base/unguessable_token.h"
+#include <optional>
+
+#include "base/check.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
 #include "third_party/blink/renderer/core/execution_context/agent.h"
-#include "third_party/blink/renderer/core/execution_context/security_context.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
 #include "third_party/blink/renderer/core/layout/layout_embedded_content.h"
 #include "third_party/blink/renderer/core/layout/layout_view.h"
 #include "third_party/blink/renderer/core/page/page.h"
+#include "third_party/blink/renderer/core/paint/frame_paint_security_origin.h"
 #include "third_party/blink/renderer/core/paint/paint_layer.h"
 #include "third_party/blink/renderer/core/paint/paint_layer_painter.h"
 #include "third_party/blink/renderer/core/paint/timing/frame_paint_timing.h"
 #include "third_party/blink/renderer/platform/graphics/graphics_context.h"
 #include "third_party/blink/renderer/platform/graphics/paint/drawing_recorder.h"
+#include "third_party/blink/renderer/platform/graphics/paint/paint_controller.h"
+#include "third_party/blink/renderer/platform/graphics/paint/paint_frame_security_origin.h"
 #include "third_party/blink/renderer/platform/graphics/paint/scoped_display_item_fragment.h"
-#include "third_party/blink/renderer/platform/weborigin/security_origin.h"
-#include "third_party/blink/renderer/platform/wtf/casting.h"
 
 namespace blink {
 
 bool FramePainter::in_paint_contents_ = false;
 
-// static
-bool FramePainter::CanPaintSubframeForReadBack(const LocalFrame& frame) {
-  const auto* parent = DynamicTo<LocalFrame>(frame.Tree().Parent());
-  if (!parent) {
-    return false;
-  }
-  const SecurityContext* security_context = frame.GetSecurityContext();
-  const SecurityOrigin* origin =
-      security_context ? security_context->GetSecurityOrigin() : nullptr;
-  const SecurityContext* parent_context = parent->GetSecurityContext();
-  const SecurityOrigin* parent_origin =
-      parent_context ? parent_context->GetSecurityOrigin() : nullptr;
-  if (!origin || !parent_origin) {
-    return false;
-  }
-  return origin->IsSameOriginWith(parent_origin) &&
-         !origin->AgentClusterId().is_empty() &&
-         origin->AgentClusterId() == parent_origin->AgentClusterId();
-}
-
 void FramePainter::Paint(GraphicsContext& context, PaintFlags paint_flags) {
+  const LocalFrame& frame = GetFrameView().GetFrame();
   if ((paint_flags & PaintFlag::kReadBackAllowedRendering) &&
-      !CanPaintSubframeForReadBack(GetFrameView().GetFrame())) {
+      !CanPaintSubframeForReadBack(frame)) {
     return;
   }
 
@@ -81,6 +64,17 @@ void FramePainter::Paint(GraphicsContext& context, PaintFlags paint_flags) {
   in_paint_contents_ = true;
 
   ScopedDisplayItemFragment display_item_fragment(context, 0u);
+  std::optional<PaintController::ScopedFrameOrigin> scoped_frame_origin;
+  PaintController& paint_controller = context.GetPaintController();
+  if (!paint_controller.CurrentFrameOrigin() ||
+      !CanPaintSubframeForReadBack(frame)) {
+    scoped_frame_origin.emplace(paint_controller,
+                                PaintFrameSecurityOriginForFrame(frame));
+  } else {
+    DCHECK(PaintFrameSecurityOrigin::CanReadBack(
+        paint_controller.CurrentFrameOrigin(),
+        PaintFrameSecurityOriginForFrame(frame)));
+  }
 
   PaintLayer* root_layer = layout_view->Layer();
 

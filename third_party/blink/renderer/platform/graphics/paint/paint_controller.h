@@ -18,6 +18,7 @@
 #include "third_party/blink/renderer/platform/graphics/paint/paint_artifact.h"
 #include "third_party/blink/renderer/platform/graphics/paint/paint_chunk.h"
 #include "third_party/blink/renderer/platform/graphics/paint/paint_chunker.h"
+#include "third_party/blink/renderer/platform/graphics/paint/paint_frame_security_origin.h"
 #include "third_party/blink/renderer/platform/graphics/paint/paint_under_invalidation_checker.h"
 #include "third_party/blink/renderer/platform/graphics/paint/region_capture_data.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
@@ -159,6 +160,30 @@ class PLATFORM_EXPORT PaintController {
   bool CurrentEffectivelyInvisible() const {
     return paint_chunker_.CurrentEffectivelyInvisible();
   }
+  void SetCurrentFrameOrigin(const PaintFrameSecurityOrigin* frame_origin) {
+    paint_chunker_.SetCurrentFrameOrigin(frame_origin);
+  }
+  const PaintFrameSecurityOrigin* CurrentFrameOrigin() const {
+    return paint_chunker_.CurrentFrameOrigin();
+  }
+  class ScopedFrameOrigin {
+    STACK_ALLOCATED();
+
+   public:
+    ScopedFrameOrigin(PaintController& paint_controller,
+                      const PaintFrameSecurityOrigin* frame_origin)
+        : paint_controller_(paint_controller),
+          previous_origin_(paint_controller.CurrentFrameOrigin()) {
+      paint_controller_.SetCurrentFrameOrigin(frame_origin);
+    }
+    ~ScopedFrameOrigin() {
+      paint_controller_.SetCurrentFrameOrigin(previous_origin_);
+    }
+
+   private:
+    PaintController& paint_controller_;
+    const PaintFrameSecurityOrigin* previous_origin_;
+  };
   void EnsureChunk();
 
   bool CurrentChunkIsNonEmptyAndTransparentToHitTest() const {

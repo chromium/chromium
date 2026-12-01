@@ -6,19 +6,23 @@
 
 #include "base/containers/span.h"
 #include "base/dcheck_is_on.h"
+#include "base/unguessable_token.h"
 #include "build/build_config.h"
 #include "components/viz/common/surfaces/tracked_element_rects.h"
 #include "testing/gmock/include/gmock/gmock.h"
+#include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/renderer/platform/graphics/graphics_context.h"
 #include "third_party/blink/renderer/platform/graphics/paint/display_item_cache_skipper.h"
 #include "third_party/blink/renderer/platform/graphics/paint/drawing_display_item.h"
 #include "third_party/blink/renderer/platform/graphics/paint/drawing_recorder.h"
+#include "third_party/blink/renderer/platform/graphics/paint/paint_frame_security_origin.h"
 #include "third_party/blink/renderer/platform/graphics/paint/scoped_display_item_fragment.h"
 #include "third_party/blink/renderer/platform/graphics/paint/scoped_paint_chunk_properties.h"
 #include "third_party/blink/renderer/platform/graphics/paint/subsequence_recorder.h"
 #include "third_party/blink/renderer/platform/graphics/paint/tracked_element_data.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/testing/paint_test_configurations.h"
+#include "third_party/blink/renderer/platform/weborigin/security_origin.h"
 #include "third_party/skia/include/core/SkPath.h"
 #include "third_party/skia/include/core/SkPathBuilder.h"
 
@@ -2333,5 +2337,57 @@ TEST_P(PaintControllerTest, DeletedClientInUnderInvalidatedSubsequence) {
 }
 
 #endif  // defined(GTEST_HAS_DEATH_TEST) && !BUILDFLAG(IS_ANDROID)
+
+TEST_P(PaintControllerTest, CachedSubsequenceWithChangedFrameOrigin) {
+  FakeDisplayItemClient& container =
+      *MakeGarbageCollected<FakeDisplayItemClient>("container");
+  FakeDisplayItemClient& content =
+      *MakeGarbageCollected<FakeDisplayItemClient>("content");
+  const base::UnguessableToken cluster = base::UnguessableToken::Create();
+  const auto* origin_a = MakeGarbageCollected<PaintFrameSecurityOrigin>(
+      SecurityOrigin::CreateFromString("https://a.example.com")
+          ->GetOriginForAgentCluster(cluster),
+      LocalFrameToken());
+  const auto* origin_b = MakeGarbageCollected<PaintFrameSecurityOrigin>(
+      SecurityOrigin::CreateFromString("https://b.example.com")
+          ->GetOriginForAgentCluster(cluster),
+      LocalFrameToken());
+
+  {
+    AutoCommitPaintController paint_controller(GetPersistentData());
+    GraphicsContext context(paint_controller);
+    InitRootChunk(paint_controller);
+    PaintController::ScopedFrameOrigin scoped_origin(paint_controller,
+                                                     origin_a);
+    SubsequenceRecorder r(context, container);
+    EXPECT_EQ(kPaintedNew, DrawRect(context, content, kBackgroundType,
+                                    gfx::Rect(100, 100, 100, 100)));
+  }
+  ASSERT_EQ(1u, GetPersistentData().GetPaintChunks().size());
+  EXPECT_TRUE(PaintFrameSecurityOrigin::CanReadBack(
+      origin_a, GetPersistentData().GetPaintChunks()[0].frame_origin.Get()));
+
+  // Re-painting under a different frame origin must not reuse the cached
+  // subsequence with its stale frame_origin (nor fail under-invalidation
+  // checking).
+  {
+    AutoCommitPaintController paint_controller(GetPersistentData());
+    GraphicsContext context(paint_controller);
+    InitRootChunk(paint_controller);
+    PaintController::ScopedFrameOrigin scoped_origin(paint_controller,
+                                                     origin_b);
+    bool used_cached_subsequence =
+        SubsequenceRecorder::UseCachedSubsequenceIfPossible(context, container);
+    EXPECT_FALSE(used_cached_subsequence);
+    if (!used_cached_subsequence) {
+      SubsequenceRecorder r(context, container);
+      EXPECT_EQ(kCached, DrawRect(context, content, kBackgroundType,
+                                  gfx::Rect(100, 100, 100, 100)));
+    }
+  }
+  ASSERT_EQ(1u, GetPersistentData().GetPaintChunks().size());
+  EXPECT_TRUE(PaintFrameSecurityOrigin::CanReadBack(
+      origin_b, GetPersistentData().GetPaintChunks()[0].frame_origin.Get()));
+}
 
 }  // namespace blink

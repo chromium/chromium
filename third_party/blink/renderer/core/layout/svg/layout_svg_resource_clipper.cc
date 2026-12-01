@@ -29,6 +29,7 @@
 #include "third_party/blink/renderer/core/layout/svg/transform_helper.h"
 #include "third_party/blink/renderer/core/layout/svg/transformed_hit_test_location.h"
 #include "third_party/blink/renderer/core/paint/clip_path_clipper.h"
+#include "third_party/blink/renderer/core/paint/frame_paint_security_origin.h"
 #include "third_party/blink/renderer/core/paint/paint_info.h"
 #include "third_party/blink/renderer/core/svg/svg_clip_path_element.h"
 #include "third_party/blink/renderer/core/svg/svg_geometry_element.h"
@@ -208,7 +209,7 @@ PaintRecord LayoutSVGResourceClipper::CreatePaintRecord(
   if (cached_paint_record_)
     return *cached_paint_record_;
 
-  PaintRecordBuilder builder;
+  PaintRecordBuilder builder(PaintFrameSecurityOriginForFrame(*GetFrame()));
   // Switch to a paint behavior where all children of this <clipPath> will be
   // laid out using special constraints:
   // - fill-opacity/stroke-opacity/opacity set to 1

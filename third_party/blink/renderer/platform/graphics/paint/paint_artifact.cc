@@ -22,10 +22,12 @@ size_t PaintArtifact::ApproximateUnsharedMemoryUsage() const {
   return total_size;
 }
 
-PaintRecord PaintArtifact::GetPaintRecord(const PropertyTreeState& replay_state,
-                                          const gfx::Rect* cull_rect) const {
+PaintRecord PaintArtifact::GetPaintRecord(
+    const PropertyTreeState& replay_state,
+    const gfx::Rect* cull_rect,
+    const PaintFrameSecurityOrigin* expected_frame_origin) const {
   return PaintChunksToCcLayer::Convert(PaintChunkSubset(*this), replay_state,
-                                       cull_rect);
+                                       cull_rect, expected_frame_origin);
 }
 
 void PaintArtifact::RecordDebugInfo(DisplayItemClientId client_id,

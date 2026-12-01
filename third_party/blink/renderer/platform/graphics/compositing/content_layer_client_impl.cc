@@ -7,6 +7,8 @@
 #include <memory>
 #include <optional>
 
+#include "base/check.h"
+#include "base/check_op.h"
 #include "base/trace_event/traced_value.h"
 #include "base/types/optional_util.h"
 #include "cc/paint/paint_flags.h"
@@ -20,6 +22,7 @@
 #include "third_party/blink/renderer/platform/graphics/paint/drawing_display_item.h"
 #include "third_party/blink/renderer/platform/graphics/paint/paint_artifact.h"
 #include "third_party/blink/renderer/platform/graphics/paint/paint_chunk_subset.h"
+#include "third_party/blink/renderer/platform/graphics/paint/paint_frame_security_origin.h"
 #include "third_party/blink/renderer/platform/graphics/paint/raster_invalidation_tracking.h"
 #include "third_party/blink/renderer/platform/graphics/paint/scroll_paint_property_node.h"
 #include "third_party/blink/renderer/platform/json/json_values.h"
@@ -116,6 +119,47 @@ void ContentLayerClientImpl::UpdateCcPictureLayer(
 
   auto layer_state = pending_layer.GetPropertyTreeState();
   auto [layer_offset, layer_bounds] = pending_layer.Bounds();
+
+  const auto* state = layer_state.Effect().canvas_drawable_paint_state();
+  CHECK_EQ(pending_layer.CanvasDrawableId() != kInvalidDOMNodeId,
+           state != nullptr);
+  if (state) {
+    DCHECK_NE(layer_state.Effect().BlendMode(), SkBlendMode::kDstIn);
+    canvas_drawable_paint_state_ =
+        std::make_unique<CanvasDrawablePaintState>(*state);
+
+    cc_picture_layer_->SetOffsetToTransformParent(layer_offset);
+    cc_picture_layer_->SetBounds(layer_bounds);
+    cc_picture_layer_->SetHitTestOpaqueness(
+        pending_layer.GetHitTestOpaqueness());
+
+    const PaintFrameSecurityOrigin* expected_origin = nullptr;
+    if (RuntimeEnabledFeatures::ReadBackDisallowedMitigationEnabled()) {
+      expected_origin = layer_state.Effect().canvas_drawable_frame_origin();
+      CHECK(expected_origin);
+    }
+
+    cc_display_item_list_ = base::MakeRefCounted<cc::DisplayItemList>();
+    PaintChunksToCcLayer::ConvertInto(
+        paint_chunks, property_state_for_paint, layer_offset,
+        /*under_invalidation_checking_params=*/nullptr, *cc_display_item_list_,
+        expected_origin);
+    cc_display_item_list_->Finalize();
+
+    // Canvas drawable layers are not rasterized by cc (Layer::
+    // PushDirtyPropertiesTo forces draws_content false on LayerImpl), so skip
+    // raster invalidation. Keep draws_content() updated on the main-thread
+    // cc::Layer and force a recording source update so PictureLayerImpl
+    // refreshes its DiscardableImageMap for animated images even when
+    // layer_bounds is unchanged.
+    cc_picture_layer_->SetIsDrawable(pending_layer.DrawsContent());
+    if (cc_picture_layer_->draws_content()) {
+      cc_picture_layer_->SetForceUpdateRecordingSource();
+    }
+    return;
+  }
+
+  DCHECK(!canvas_drawable_paint_state_);
   gfx::Size old_layer_bounds = raster_invalidator_->LayerBounds();
 
   bool is_mask_layer = layer_state.Effect().BlendMode() == SkBlendMode::kDstIn;
@@ -136,13 +180,6 @@ void ContentLayerClientImpl::UpdateCcPictureLayer(
         *raster_invalidator_->GetTracking(), gfx::Rect(layer_bounds),
         paint_chunks.GetPaintArtifact().ClientDebugName(
             paint_chunks[0].id.client_id));
-  }
-
-  if (const auto* state = layer_state.Effect().canvas_drawable_paint_state()) {
-    canvas_drawable_paint_state_ =
-        std::make_unique<CanvasDrawablePaintState>(*state);
-  } else {
-    canvas_drawable_paint_state_.reset();
   }
 
   // Note: cc::Layer API assumes the layer bounds start at (0, 0), but the

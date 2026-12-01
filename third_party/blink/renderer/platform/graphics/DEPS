@@ -86,6 +86,7 @@ include_rules = [
     "+third_party/blink/renderer/platform/transforms",
     "+third_party/blink/renderer/platform/waitable_event.h",
     "+third_party/blink/renderer/platform/weborigin/kurl.h",
+    "+third_party/blink/renderer/platform/weborigin/security_origin.h",
     "+third_party/blink/renderer/platform/web_task_runner.h",
     "+third_party/blink/renderer/platform/wtf",
 ]

@@ -244,8 +244,13 @@ sk_sp<PaintFilter> FEImage::CreateImageFilterForLayoutObject(
         .PaintResourceSubtree(builder.Context());
     builder.EndRecording(*canvas);
   }
-  return sk_make_sp<RecordPaintFilter>(
-      paint_recorder.finishRecordingAsPicture(), gfx::RectFToSkRect(cull_rect));
+  PaintRecord record = paint_recorder.finishRecordingAsPicture();
+  // Local-element <feImage> references always taint the filter origin and may
+  // paint cross-origin/sandboxed iframes via <foreignObject>. Disallow
+  // read-back rather than stripping chunks from normal rendering.
+  record.SetIsReadBackDisallowed();
+  return sk_make_sp<RecordPaintFilter>(std::move(record),
+                                       gfx::RectFToSkRect(cull_rect));
 }
 
 sk_sp<PaintFilter> FEImage::CreateImageFilter() {

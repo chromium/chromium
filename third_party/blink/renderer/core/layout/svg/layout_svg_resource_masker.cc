@@ -20,6 +20,7 @@
 #include "third_party/blink/renderer/core/layout/svg/layout_svg_resource_masker.h"
 
 #include "third_party/blink/renderer/core/dom/element_traversal.h"
+#include "third_party/blink/renderer/core/paint/frame_paint_security_origin.h"
 #include "third_party/blink/renderer/core/paint/svg_object_painter.h"
 #include "third_party/blink/renderer/core/svg/svg_animated_length.h"
 #include "third_party/blink/renderer/core/svg/svg_element.h"
@@ -59,7 +60,7 @@ PaintRecord LayoutSVGResourceMasker::CreatePaintRecord(PaintFlags paint_flags) {
   if (cached_paint_record_)
     return *cached_paint_record_;
 
-  PaintRecordBuilder builder;
+  PaintRecordBuilder builder(PaintFrameSecurityOriginForFrame(*GetFrame()));
   for (const SVGElement& child_element :
        Traversal<SVGElement>::ChildrenOf(*GetElement())) {
     const LayoutObject* layout_object = child_element.GetLayoutObject();

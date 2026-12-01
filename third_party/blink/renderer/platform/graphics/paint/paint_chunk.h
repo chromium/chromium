@@ -17,6 +17,7 @@
 #include "third_party/blink/renderer/platform/graphics/paint/drawing_display_item.h"
 #include "third_party/blink/renderer/platform/graphics/paint/hit_test_data.h"
 #include "third_party/blink/renderer/platform/graphics/paint/layer_selection_data.h"
+#include "third_party/blink/renderer/platform/graphics/paint/paint_frame_security_origin.h"
 #include "third_party/blink/renderer/platform/graphics/paint/property_tree_state.h"
 #include "third_party/blink/renderer/platform/graphics/paint/raster_invalidation_tracking.h"
 #include "third_party/blink/renderer/platform/graphics/paint/region_capture_data.h"
@@ -45,11 +46,13 @@ struct PLATFORM_EXPORT PaintChunk {
              const DisplayItemClient& client,
              const Id& id,
              const PropertyTreeStateOrAlias& properties,
+             const PaintFrameSecurityOrigin* frame_origin = nullptr,
              bool effectively_invisible = false)
       : begin_index(begin),
         end_index(end),
         id(id),
         properties(properties),
+        frame_origin(frame_origin),
         text_known_to_be_on_opaque_background(true),
         has_text(false),
         is_cacheable(client.IsCacheable()),
@@ -68,6 +71,7 @@ struct PLATFORM_EXPORT PaintChunk {
         region_capture_data(std::move(other.region_capture_data)),
         layer_selection_data(std::move(other.layer_selection_data)),
         tracked_element_rects(std::move(other.tracked_element_rects)),
+        frame_origin(other.frame_origin),
         bounds(other.bounds),
         drawable_bounds(other.drawable_bounds),
         rect_known_to_be_opaque(other.rect_known_to_be_opaque),
@@ -87,6 +91,7 @@ struct PLATFORM_EXPORT PaintChunk {
     visitor->Trace(region_capture_data);
     visitor->Trace(tracked_element_rects);
     visitor->Trace(layer_selection_data);
+    visitor->Trace(frame_origin);
   }
 
   wtf_size_t size() const {
@@ -166,6 +171,7 @@ struct PLATFORM_EXPORT PaintChunk {
   Member<RegionCaptureData> region_capture_data;
   Member<LayerSelectionData> layer_selection_data;
   Member<TrackedElementRects> tracked_element_rects;
+  Member<const PaintFrameSecurityOrigin> frame_origin;
 
   // The following fields depend on the display items in this chunk.
   // They are updated when a display item is added into the chunk.

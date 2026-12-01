@@ -9,10 +9,12 @@
 
 #include "base/dcheck_is_on.h"
 #include "base/memory/stack_allocated.h"
+#include "base/memory/values_equivalent.h"
 #include "cc/input/hit_test_opaqueness.h"
 #include "third_party/blink/renderer/platform/graphics/paint/display_item.h"
 #include "third_party/blink/renderer/platform/graphics/paint/paint_artifact.h"
 #include "third_party/blink/renderer/platform/graphics/paint/paint_chunk.h"
+#include "third_party/blink/renderer/platform/graphics/paint/paint_frame_security_origin.h"
 #include "third_party/blink/renderer/platform/graphics/paint/property_tree_state.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
 #include "third_party/blink/renderer/platform/platform_export.h"
@@ -123,6 +125,16 @@ class PLATFORM_EXPORT PaintChunker final {
     current_effectively_invisible_ = invisible;
   }
 
+  const PaintFrameSecurityOrigin* CurrentFrameOrigin() const {
+    return current_frame_origin_;
+  }
+  void SetCurrentFrameOrigin(const PaintFrameSecurityOrigin* frame_origin) {
+    if (!base::ValuesEquivalent(current_frame_origin_, frame_origin)) {
+      current_frame_origin_ = frame_origin;
+      next_chunk_id_ = std::nullopt;
+    }
+  }
+
  private:
   // Returns true if a new chunk is created.
   bool EnsureCurrentChunk(const PaintChunk::Id&, const DisplayItemClient&);
@@ -161,6 +173,7 @@ class PLATFORM_EXPORT PaintChunker final {
   bool will_force_new_chunk_ = true;
 
   bool current_effectively_invisible_ = false;
+  const PaintFrameSecurityOrigin* current_frame_origin_ = nullptr;
 
 #if DCHECK_IS_ON()
   bool finished_ = false;

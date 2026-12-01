@@ -55,8 +55,10 @@ class PLATFORM_EXPORT PaintArtifact final
   // shared with the embedder after copying to cc::DisplayItemList.
   size_t ApproximateUnsharedMemoryUsage() const;
 
-  PaintRecord GetPaintRecord(const PropertyTreeState& replay_state,
-                             const gfx::Rect* cull_rect = nullptr) const;
+  PaintRecord GetPaintRecord(
+      const PropertyTreeState& replay_state,
+      const gfx::Rect* cull_rect = nullptr,
+      const PaintFrameSecurityOrigin* expected_frame_origin = nullptr) const;
 
   void RecordDebugInfo(DisplayItemClientId, const String&, DOMNodeId);
   // Note that ClientDebugName() returns the debug name at the time the client

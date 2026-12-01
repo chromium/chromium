@@ -137,7 +137,7 @@ EmbeddedContentPainter::RemoveSvgFilterPaint(
     case mojom::blink::WebFeature::kSvgFilterPaintedOnLocalFrame:
       // We only care about restricted local frames. Inside read-back allowed
       // rendering (html-in-canvas), `FramePainter::Paint` already suppresses
-      // subframes that fail `FramePainter::CanPaintSubframeForReadBack`, and
+      // subframes that fail `CanPaintSubframeForReadBack`, and
       // `PaintPropertyTreeBuilder::SetupContextForFrame` skips filter stripping
       // only for subframes that pass `CanPaintSubframeForReadBack`.
       if (paint_info.IsReadBackAllowedRendering() ||

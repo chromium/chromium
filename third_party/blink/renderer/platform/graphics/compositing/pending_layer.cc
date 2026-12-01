@@ -199,6 +199,9 @@ bool PendingLayer::Matches(const PendingLayer& old_pending_layer) const {
   if (ChunkRequiresOwnLayer() &&
       compositing_type_ != old_pending_layer.compositing_type_)
     return false;
+  if (canvas_drawable_id_ != old_pending_layer.canvas_drawable_id_) {
+    return false;
+  }
   return FirstPaintChunk().Matches(old_pending_layer.FirstPaintChunk());
 }
 
@@ -697,8 +700,10 @@ void PendingLayer::UpdateContentLayer(
   }
   if (!content_layer_client_) {
     content_layer_client_ = MakeGarbageCollected<ContentLayerClientImpl>();
-    content_layer_client_->GetRasterInvalidator().SetTracksRasterInvalidations(
-        tracks_raster_invalidations);
+    if (canvas_drawable_id_ == kInvalidDOMNodeId) {
+      content_layer_client_->GetRasterInvalidator()
+          .SetTracksRasterInvalidations(tracks_raster_invalidations);
+    }
   }
   content_layer_client_->UpdateCcPictureLayer(*this, property_state_for_paint);
 }
@@ -827,9 +832,12 @@ void PendingLayer::UpdateCompositedLayerForRepaint(
       // call to |UpdateCcPictureLayer| when no repainting occurs for this
       // PendingLayer.
       if (chunks_unchanged) {
-        // See RasterInvalidator::SetOldPaintArtifact() for the reason for this.
-        content_layer_client_->GetRasterInvalidator().SetOldPaintArtifact(
-            Chunks().GetPaintArtifact());
+        if (canvas_drawable_id_ == kInvalidDOMNodeId) {
+          // See RasterInvalidator::SetOldPaintArtifact() for the reason for
+          // this.
+          content_layer_client_->GetRasterInvalidator().SetOldPaintArtifact(
+              Chunks().GetPaintArtifact());
+        }
       } else {
         content_layer_client_->UpdateCcPictureLayer(*this,
                                                     property_state_for_paint);
@@ -841,7 +849,7 @@ void PendingLayer::UpdateCompositedLayerForRepaint(
 }
 
 void PendingLayer::UpdateForRasterInducingScroll() {
-  if (content_layer_client_ &&
+  if (content_layer_client_ && canvas_drawable_id_ == kInvalidDOMNodeId &&
       content_layer_client_->HasRasterInducingScroll()) {
     content_layer_client_->GetRasterInvalidator().UpdateForRasterInducingScroll(
         Chunks());

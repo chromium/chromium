@@ -26,6 +26,7 @@
 #include "base/memory/ptr_util.h"
 #include "third_party/blink/renderer/core/layout/svg/svg_layout_support.h"
 #include "third_party/blink/renderer/core/layout/svg/svg_resources.h"
+#include "third_party/blink/renderer/core/paint/frame_paint_security_origin.h"
 #include "third_party/blink/renderer/core/paint/svg_object_painter.h"
 #include "third_party/blink/renderer/core/svg/svg_fit_to_view_box.h"
 #include "third_party/blink/renderer/core/svg/svg_pattern_element.h"
@@ -243,7 +244,8 @@ PaintRecord LayoutSVGResourcePattern::AsPaintRecord(
 
   SubtreeContentTransformScope content_transform_scope(tile_transform);
 
-  PaintRecordBuilder builder;
+  PaintRecordBuilder builder(
+      PaintFrameSecurityOriginForFrame(*pattern_layout_object->GetFrame()));
   for (LayoutObject* child = pattern_layout_object->FirstChild(); child;
        child = child->NextSibling()) {
     SVGObjectPainter(*child, nullptr)

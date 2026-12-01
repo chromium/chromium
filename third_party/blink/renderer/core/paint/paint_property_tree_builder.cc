@@ -71,7 +71,7 @@
 #include "third_party/blink/renderer/core/paint/cull_rect_updater.h"
 #include "third_party/blink/renderer/core/paint/find_paint_offset_needing_update.h"
 #include "third_party/blink/renderer/core/paint/find_properties_needing_update.h"
-#include "third_party/blink/renderer/core/paint/frame_painter.h"
+#include "third_party/blink/renderer/core/paint/frame_paint_security_origin.h"
 #include "third_party/blink/renderer/core/paint/object_paint_properties.h"
 #include "third_party/blink/renderer/core/paint/paint_layer.h"
 #include "third_party/blink/renderer/core/paint/paint_layer_scrollable_area.h"
@@ -95,6 +95,7 @@
 #include "third_party/blink/renderer/platform/graphics/compositing/paint_artifact_compositor.h"
 #include "third_party/blink/renderer/platform/graphics/paint/effect_paint_property_node.h"
 #include "third_party/blink/renderer/platform/graphics/paint/geometry_mapper.h"
+#include "third_party/blink/renderer/platform/graphics/paint/paint_frame_security_origin.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/transforms/affine_transform.h"
 #include "third_party/blink/renderer/platform/wtf/casting.h"
@@ -216,18 +217,17 @@ void PaintPropertyTreeBuilder::SetupContextForFrame(
   // deprecation counter for both local and remote frames).
   //
   // Inside a drawable canvas subtree, skip filter stripping for subframes that
-  // pass `FramePainter::CanPaintSubframeForReadBack` (e.g., same-origin
-  // subframes after a `document.domain` change) so `current_effect` does not
-  // escape the drawable canvas effect subtree and leak hidden canvas content
-  // onto the screen. Subframes that fail `CanPaintSubframeForReadBack` still
-  // strip reference filters here (protecting non-canvas paint paths such as
-  // `NodeImage` and `<feImage>`), while `FramePainter::Paint` suppresses them
-  // completely during canvas painting. Top-layer elements inside `<canvas>` are
-  // reparented under `LayoutView` and therefore have
-  // `is_in_drawable_canvas_subtree == false`.
+  // pass `CanPaintSubframeForReadBack` (e.g., same-origin subframes after a
+  // `document.domain` change) so `current_effect` does not escape the drawable
+  // canvas effect subtree and leak hidden canvas content onto the screen.
+  // Subframes that fail `CanPaintSubframeForReadBack` still strip reference
+  // filters here (protecting non-canvas paint paths such as `NodeImage` and
+  // `<feImage>`), while `FramePainter::Paint` suppresses them completely during
+  // canvas painting. Top-layer elements inside `<canvas>` are reparented under
+  // `LayoutView` and therefore have `is_in_drawable_canvas_subtree == false`.
   if (frame_view.GetFrame().IsCrossOriginToParentOrOuterDocument() &&
       !(context.is_in_drawable_canvas_subtree &&
-        FramePainter::CanPaintSubframeForReadBack(frame_view.GetFrame()))) {
+        CanPaintSubframeForReadBack(frame_view.GetFrame()))) {
     const blink::EffectPaintPropertyNode* candidate_effect =
         GetFirstParentEffectWithoutReferenceFilter(context.current_effect);
     if (candidate_effect) {
@@ -2151,6 +2151,8 @@ static void PopulateCanvasDrawableState(
   state.canvas_drawable_state =
       MakeGarbageCollected<EffectPaintPropertyNode::CanvasDrawableState>();
   state.canvas_drawable_state->id = object.GetNode()->GetDomNodeId();
+  state.canvas_drawable_state->frame_origin =
+      PaintFrameSecurityOriginForFrame(*canvas_object->GetFrame());
   state.canvas_drawable_state->paint_state.effective_zoom =
       object.Style().EffectiveZoom();
   state.canvas_drawable_state->paint_state.box_size = box_size;

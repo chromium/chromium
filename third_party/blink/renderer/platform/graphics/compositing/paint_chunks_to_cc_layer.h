@@ -25,6 +25,7 @@ namespace blink {
 class PaintChunkSubset;
 class PropertyTreeState;
 class RasterInvalidationTracking;
+struct PaintFrameSecurityOrigin;
 
 struct RasterUnderInvalidationCheckingParams {
   STACK_ALLOCATED();
@@ -58,16 +59,20 @@ class PLATFORM_EXPORT PaintChunksToCcLayer {
   // layer_state.Transform() * (layer_offset + (x, y)) on the screen. It is
   // equivalent to say that |layer_offset| is the layer origin in the space
   // of layer_state.Transform().
-  static void ConvertInto(const PaintChunkSubset&,
-                          const PropertyTreeState& layer_state,
-                          const gfx::Vector2dF& layer_offset,
-                          RasterUnderInvalidationCheckingParams*,
-                          cc::DisplayItemList&);
+  static void ConvertInto(
+      const PaintChunkSubset&,
+      const PropertyTreeState& layer_state,
+      const gfx::Vector2dF& layer_offset,
+      RasterUnderInvalidationCheckingParams*,
+      cc::DisplayItemList&,
+      const PaintFrameSecurityOrigin* expected_frame_origin = nullptr);
 
   // Similar to ConvertInto(), but returns a PaintRecord.
-  static PaintRecord Convert(const PaintChunkSubset&,
-                             const PropertyTreeState& layer_state,
-                             const gfx::Rect* cull_rect = nullptr);
+  static PaintRecord Convert(
+      const PaintChunkSubset&,
+      const PropertyTreeState& layer_state,
+      const gfx::Rect* cull_rect = nullptr,
+      const PaintFrameSecurityOrigin* expected_frame_origin = nullptr);
 
   static void UpdateLayerProperties(cc::Layer& layer,
                                     const PropertyTreeState& layer_state,

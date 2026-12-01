@@ -132,8 +132,12 @@ void PaintArtifactCompositor::Trace(Visitor* visitor) const {
 void PaintArtifactCompositor::SetTracksRasterInvalidations(bool should_track) {
   tracks_raster_invalidations_ = should_track || VLOG_IS_ON(3);
   for (auto& pending_layer : pending_layers_) {
-    if (auto* client = pending_layer.GetContentLayerClient())
-      client->GetRasterInvalidator().SetTracksRasterInvalidations(should_track);
+    if (pending_layer.CanvasDrawableId() == kInvalidDOMNodeId) {
+      if (auto* client = pending_layer.GetContentLayerClient()) {
+        client->GetRasterInvalidator().SetTracksRasterInvalidations(
+            should_track);
+      }
+    }
   }
 }
 

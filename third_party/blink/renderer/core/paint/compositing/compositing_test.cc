@@ -10,6 +10,8 @@
 #include "cc/layers/picture_layer.h"
 #include "cc/layers/recording_source.h"
 #include "cc/layers/surface_layer.h"
+#include "cc/paint/filter_operations.h"
+#include "cc/paint/paint_filter.h"
 #include "cc/paint/paint_op_buffer_iterator.h"
 #include "cc/trees/compositor_commit_data.h"
 #include "cc/trees/effect_node.h"
@@ -22,17 +24,21 @@
 #include "third_party/blink/renderer/core/dom/dom_node_ids.h"
 #include "third_party/blink/renderer/core/editing/frame_selection.h"
 #include "third_party/blink/renderer/core/editing/selection_template.h"
+#include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/execution_context/security_context.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
 #include "third_party/blink/renderer/core/frame/visual_viewport.h"
 #include "third_party/blink/renderer/core/frame/web_local_frame_impl.h"
+#include "third_party/blink/renderer/core/html/canvas/canvas_performance_monitor.h"
+#include "third_party/blink/renderer/core/html/canvas/html_canvas_element.h"
 #include "third_party/blink/renderer/core/html/html_element.h"
 #include "third_party/blink/renderer/core/html/html_iframe_element.h"
 #include "third_party/blink/renderer/core/layout/layout_box.h"
 #include "third_party/blink/renderer/core/layout/layout_view.h"
 #include "third_party/blink/renderer/core/page/focus_controller.h"
+#include "third_party/blink/renderer/core/paint/frame_paint_security_origin.h"
 #include "third_party/blink/renderer/core/paint/paint_layer.h"
 #include "third_party/blink/renderer/core/paint/paint_layer_scrollable_area.h"
 #include "third_party/blink/renderer/core/script/classic_script.h"
@@ -41,8 +47,10 @@
 #include "third_party/blink/renderer/core/testing/scoped_mock_overlay_scrollbars.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_request.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_test.h"
+#include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/graphics/compositing/paint_artifact_compositor.h"
 #include "third_party/blink/renderer/platform/graphics/compositor_element_id.h"
+#include "third_party/blink/renderer/platform/graphics/paint/paint_frame_security_origin.h"
 #include "third_party/blink/renderer/platform/testing/find_cc_layer.h"
 #include "third_party/blink/renderer/platform/testing/paint_test_configurations.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
@@ -5122,6 +5130,12 @@ TEST_P(CompositingSimTest, CanvasDrawElementDocumentDomainIsolation) {
   SkBitmap initial = playback_target();
   EXPECT_EQ(initial.getColor(10, 10), SkColorSetRGB(255, 0, 0));
   EXPECT_EQ(initial.getColor(10, 60), SkColorSetRGB(0, 0, 255));
+  EXPECT_TRUE(PaintFrameSecurityOrigin::CanReadBack(
+      PaintFrameSecurityOriginForFrame(*GetDocument().GetFrame()),
+      PaintFrameSecurityOriginForFrame(*same_doc->GetFrame())));
+  EXPECT_FALSE(PaintFrameSecurityOrigin::CanReadBack(
+      PaintFrameSecurityOriginForFrame(*GetDocument().GetFrame()),
+      PaintFrameSecurityOriginForFrame(*cross_doc->GetFrame())));
 
   // Relaxing `document.domain` only on the parent does not affect strict
   // HTML same-origin readback: `same` stays painted red (and is not spuriously
@@ -5132,6 +5146,12 @@ TEST_P(CompositingSimTest, CanvasDrawElementDocumentDomainIsolation) {
   SkBitmap asymmetric = playback_target();
   EXPECT_EQ(asymmetric.getColor(10, 10), SkColorSetRGB(255, 0, 0));
   EXPECT_EQ(asymmetric.getColor(10, 60), SkColorSetRGB(0, 0, 255));
+  EXPECT_TRUE(PaintFrameSecurityOrigin::CanReadBack(
+      PaintFrameSecurityOriginForFrame(*GetDocument().GetFrame()),
+      PaintFrameSecurityOriginForFrame(*same_doc->GetFrame())));
+  EXPECT_FALSE(PaintFrameSecurityOrigin::CanReadBack(
+      PaintFrameSecurityOriginForFrame(*GetDocument().GetFrame()),
+      PaintFrameSecurityOriginForFrame(*cross_doc->GetFrame())));
 
   // Relaxing `document.domain` on both subframes leaves `same` painted, while
   // `cross` (`b.example.com`) remains omitted despite `document.domain` access.
@@ -5143,6 +5163,12 @@ TEST_P(CompositingSimTest, CanvasDrawElementDocumentDomainIsolation) {
   SkBitmap both_relaxed = playback_target();
   EXPECT_EQ(both_relaxed.getColor(10, 10), SkColorSetRGB(255, 0, 0));
   EXPECT_EQ(both_relaxed.getColor(10, 60), SkColorSetRGB(0, 0, 255));
+  EXPECT_TRUE(PaintFrameSecurityOrigin::CanReadBack(
+      PaintFrameSecurityOriginForFrame(*GetDocument().GetFrame()),
+      PaintFrameSecurityOriginForFrame(*same_doc->GetFrame())));
+  EXPECT_FALSE(PaintFrameSecurityOrigin::CanReadBack(
+      PaintFrameSecurityOriginForFrame(*GetDocument().GetFrame()),
+      PaintFrameSecurityOriginForFrame(*cross_doc->GetFrame())));
 }
 
 TEST_P(CompositingSimTest, CanvasDrawElementSubframeAgentClusterIsolation) {
@@ -5179,18 +5205,256 @@ TEST_P(CompositingSimTest, CanvasDrawElementSubframeAgentClusterIsolation) {
   };
 
   EXPECT_EQ(target_color(), SkColorSetRGB(255, 0, 0));
+  EXPECT_TRUE(PaintFrameSecurityOrigin::CanReadBack(
+      PaintFrameSecurityOriginForFrame(*GetDocument().GetFrame()),
+      PaintFrameSecurityOriginForFrame(*same_doc->GetFrame())));
 
   // A same-origin subframe in a different agent cluster is omitted.
   same_doc->domWindow()->GetSecurityContext().SetSecurityOriginForTesting(
       same_doc->domWindow()
           ->GetMutableSecurityOrigin()
           ->GetOriginForAgentCluster(base::UnguessableToken::Create()));
+  EXPECT_FALSE(PaintFrameSecurityOrigin::CanReadBack(
+      PaintFrameSecurityOriginForFrame(*GetDocument().GetFrame()),
+      PaintFrameSecurityOriginForFrame(*same_doc->GetFrame())));
   same_doc->GetLayoutView()->InvalidatePaintForViewAndDescendants();
   To<LayoutBoxModelObject>(target->GetLayoutObject())
       ->Layer()
       ->SetNeedsRepaint();
   UpdateAllLifecyclePhases();
   EXPECT_EQ(target_color(), SkColorSetRGB(0, 0, 255));
+}
+
+TEST_P(CompositingSimTest, CanvasDrawElementCrossOrigin) {
+  ScopedCanvasDrawElementForTest forced_canvas_draw_element_feature(true);
+
+  SimRequest main_resource("https://example.com/test.html", "text/html");
+  LoadURL("https://example.com/test.html");
+  main_resource.Complete(R"HTML(
+    <!DOCTYPE html>
+    <style>body { margin: 0; }</style>
+    <canvas id="canvas" width="100" height="100" content=drawable>
+      <div id="target" drawable
+           style="width: 100px; height: 100px; background: rgb(0, 255, 0);
+                  filter: invert(0);">
+        <canvas id="nested_canvas" width="20" height="20"
+                style="display: block;"></canvas>
+        <div style="width: 20px; height: 20px; backdrop-filter: invert(1);"></div>
+      </div>
+    </canvas>
+    <script>
+      const ctx = document.getElementById('nested_canvas').getContext('2d');
+      ctx.fillStyle = 'rgb(255, 0, 0)';
+      ctx.fillRect(0, 0, 20, 20);
+    </script>
+  )HTML");
+  CanvasRenderingContext::GetCanvasPerformanceMonitor().ResetForTesting();
+  Compositor().BeginFrame();
+
+  auto* canvas = To<HTMLCanvasElement>(GetElementById("canvas"));
+  Element* target = GetElementById("target");
+  {
+    auto record = paint_artifact_compositor()->GetCanvasDrawablePaintRecord(
+        target->GetDomNodeId());
+    ASSERT_TRUE(record);
+    SkBitmap bitmap = PlaybackToBitmap(record->record, 100, 100);
+    EXPECT_EQ(bitmap.getColor(10, 10), SkColorSetRGB(255, 0, 0));
+    EXPECT_EQ(bitmap.getColor(60, 60), SkColorSetRGB(0, 255, 0));
+  }
+
+  // Flip the document's SecurityOrigin and update `target`'s drawable origin
+  // without repainting its chunks (simulating stale cross-origin chunks,
+  // nested canvas placeholders, filters, and backdrop-filters remaining in the
+  // drawable's layer): all mismatched chunks are omitted.
+  GetDocument()
+      .GetExecutionContext()
+      ->GetSecurityContext()
+      .SetSecurityOriginForTesting(SecurityOrigin::CreateUniqueOpaque());
+  target->GetLayoutBox()->SetNeedsPaintPropertyUpdate();
+  UpdateAllLifecyclePhasesExceptPaint();
+  MainFrame()
+      .GetFrameView()
+      ->GetLayoutView()
+      ->Layer()
+      ->ClearNeedsRepaintRecursively();
+  UpdateAllLifecyclePhases();
+  {
+    auto record = paint_artifact_compositor()->GetCanvasDrawablePaintRecord(
+        target->GetDomNodeId());
+    ASSERT_TRUE(record);
+    SkBitmap bitmap = PlaybackToBitmap(record->record, 100, 100);
+    EXPECT_EQ(bitmap.getColor(10, 10), SK_ColorTRANSPARENT);
+    EXPECT_EQ(bitmap.getColor(10, 30), SK_ColorTRANSPARENT);
+    EXPECT_EQ(bitmap.getColor(60, 60), SK_ColorTRANSPARENT);
+
+    DummyExceptionStateForTesting exception_state;
+    EXPECT_TRUE(canvas->captureElementImage(target, exception_state));
+    EXPECT_FALSE(exception_state.HadException());
+  }
+}
+
+TEST_P(CompositingSimTest,
+       CanvasDrawElementNestedSameOriginInCrossOriginFrame) {
+  ScopedCanvasDrawElementForTest forced_canvas_draw_element_feature(true);
+
+  SimRequest main_a1("https://example.com/a1.html", "text/html");
+  SimRequest in_canvas_b("https://crossorigin.example.org/in_canvas_b.html",
+                         "text/html");
+  SimRequest in_canvas_a2("https://example.com/in_canvas_a2.html", "text/html");
+  SimRequest cross_b("https://crossorigin.example.org/b.html", "text/html");
+  SimRequest nested_a2("https://example.com/a2.html", "text/html");
+  SimRequest nested_a3("https://example.com/a3.html", "text/html");
+
+  LoadURL("https://example.com/a1.html");
+  main_a1.Complete(R"HTML(
+    <!DOCTYPE html>
+    <style>body { margin: 0; }</style>
+    <iframe id="iframe_b" src="https://crossorigin.example.org/b.html"
+            style="display: block; width: 100px; height: 100px; border: none;"></iframe>
+    <canvas width="100" height="100" content=drawable>
+      <div id="a1_drawable" drawable
+           style="width: 100px; height: 100px; background: rgb(0, 255, 0);">
+        <iframe src="https://crossorigin.example.org/in_canvas_b.html"
+                style="display: block; width: 50px; height: 50px; border: none;"></iframe>
+      </div>
+    </canvas>
+  )HTML");
+  in_canvas_b.Complete(R"HTML(
+    <!DOCTYPE html>
+    <style>body { margin: 0; background: rgb(255, 0, 0); }</style>
+    <iframe src="https://example.com/in_canvas_a2.html"
+            style="display: block; width: 50px; height: 50px; border: none;"></iframe>
+  )HTML");
+  in_canvas_a2.Complete(R"HTML(
+    <!DOCTYPE html>
+    <style>body { margin: 0; background: rgb(255, 0, 0); }</style>
+  )HTML");
+  cross_b.Complete(R"HTML(
+    <!DOCTYPE html>
+    <style>body { margin: 0; background: rgb(255, 0, 0); }</style>
+    <iframe id="iframe_a2" src="https://example.com/a2.html"
+            style="display: block; width: 50px; height: 50px; border: none;"></iframe>
+  )HTML");
+  nested_a2.Complete(R"HTML(
+    <!DOCTYPE html>
+    <style>body { margin: 0; }</style>
+    <canvas width="50" height="50" content=drawable>
+      <div id="a2_drawable" drawable
+           style="width: 50px; height: 50px; background: rgb(255, 0, 255);">
+        <iframe src="https://example.com/a3.html"
+                style="display: block; width: 20px; height: 20px; border: none;"></iframe>
+      </div>
+    </canvas>
+  )HTML");
+  nested_a3.Complete(R"HTML(
+    <!DOCTYPE html>
+    <style>body { margin: 0; background: rgb(0, 0, 255); }</style>
+  )HTML");
+  Compositor().BeginFrame();
+
+  Element* a1_drawable = GetElementById("a1_drawable");
+  Document* b_doc =
+      To<HTMLIFrameElement>(GetElementById("iframe_b"))->contentDocument();
+  Document* a2_doc =
+      To<HTMLIFrameElement>(b_doc->getElementById(AtomicString("iframe_a2")))
+          ->contentDocument();
+  Element* a2_drawable = a2_doc->getElementById(AtomicString("a2_drawable"));
+
+  // `in_canvas_b` / `in_canvas_a2` (at 0,0..50,50) are omitted from `A1`.
+  {
+    auto a1_record = paint_artifact_compositor()->GetCanvasDrawablePaintRecord(
+        a1_drawable->GetDomNodeId());
+    ASSERT_TRUE(a1_record);
+    SkBitmap a1_bitmap = PlaybackToBitmap(a1_record->record, 100, 100);
+    EXPECT_EQ(a1_bitmap.getColor(10, 10), SkColorSetRGB(0, 255, 0));
+    EXPECT_EQ(a1_bitmap.getColor(60, 60), SkColorSetRGB(0, 255, 0));
+  }
+
+  // Painted chunks in `A2` are isolated from `A1` via
+  // `same_origin_root_frame_token_` despite sharing `https://example.com`.
+  PaintLayer* a2_drawable_layer = a2_drawable->GetLayoutBox()->Layer();
+  const PaintFrameSecurityOrigin* a2_chunk_origin = nullptr;
+  for (const auto& chunk :
+       GetDocument().View()->GetPaintArtifact().GetPaintChunks()) {
+    if (chunk.id.client_id == a2_drawable_layer->Id()) {
+      a2_chunk_origin = chunk.frame_origin.Get();
+      break;
+    }
+  }
+  ASSERT_TRUE(a2_chunk_origin);
+  EXPECT_FALSE(PaintFrameSecurityOrigin::CanReadBack(
+      PaintFrameSecurityOriginForFrame(*GetDocument().GetFrame()),
+      a2_chunk_origin));
+  EXPECT_TRUE(PaintFrameSecurityOrigin::CanReadBack(
+      PaintFrameSecurityOriginForFrame(*a2_doc->GetFrame()), a2_chunk_origin));
+
+  // Meanwhile, `A2`'s own drawable succeeds and includes same-origin child
+  // `A3`.
+  {
+    auto a2_record = paint_artifact_compositor()->GetCanvasDrawablePaintRecord(
+        a2_drawable->GetDomNodeId());
+    ASSERT_TRUE(a2_record);
+    SkBitmap a2_bitmap = PlaybackToBitmap(a2_record->record, 50, 50);
+    EXPECT_EQ(a2_bitmap.getColor(10, 10), SkColorSetRGB(0, 0, 255));
+    EXPECT_EQ(a2_bitmap.getColor(40, 40), SkColorSetRGB(255, 0, 255));
+  }
+}
+
+TEST_P(CompositingSimTest, CanvasDrawElementLocalFeImage) {
+  ScopedCanvasDrawElementForTest forced_canvas_draw_element_feature(true);
+
+  SimRequest main_resource("https://example.com/test.html", "text/html");
+  LoadURL("https://example.com/test.html");
+  main_resource.Complete(R"HTML(
+    <!DOCTYPE html>
+    <style>body { margin: 0; }</style>
+    <svg width="0" height="0" style="position: absolute;">
+      <defs>
+        <filter id="f" x="0" y="0" width="1" height="1">
+          <feImage href="#src"/>
+        </filter>
+        <rect id="src" width="50" height="50" fill="rgb(255, 0, 0)"/>
+      </defs>
+    </svg>
+    <div id="normal"
+         style="width: 50px; height: 50px; background: rgb(0, 255, 0);
+                filter: url(#f);"></div>
+    <canvas width="50" height="50" content=drawable>
+      <div id="target" drawable
+           style="width: 50px; height: 50px; background: rgb(0, 255, 0);
+                  filter: url(#f);"></div>
+    </canvas>
+  )HTML");
+  Compositor().BeginFrame();
+
+  // Normal rendering preserves the local-element <feImage> filter (displaying
+  // the red <rect>) while marking its PaintFilter read-back disallowed.
+  const auto* filter_effect = GetElementById("normal")
+                                  ->GetLayoutBox()
+                                  ->FirstFragment()
+                                  .PaintProperties()
+                                  ->Filter();
+  ASSERT_TRUE(filter_effect && filter_effect->Filter());
+  const cc::FilterOperations& cc_filters =
+      filter_effect->Filter()->AsCcFilterOperations();
+  ASSERT_EQ(cc_filters.size(), 1u);
+  ASSERT_TRUE(cc_filters.at(0).image_filter());
+  EXPECT_TRUE(
+      cc_filters.at(0).image_filter()->has_read_back_disallowed_content());
+
+  SkBitmap normal_bitmap =
+      PlaybackToBitmap(GetDocument().View()->GetPaintArtifact().GetPaintRecord(
+                           PropertyTreeState::Root()),
+                       50, 50);
+  EXPECT_EQ(normal_bitmap.getColor(10, 10), SkColorSetRGB(255, 0, 0));
+
+  // Read-back for the canvas drawable strips the local-element <feImage>
+  // filter, leaving only the drawable's own green background.
+  auto record = paint_artifact_compositor()->GetCanvasDrawablePaintRecord(
+      GetElementById("target")->GetDomNodeId());
+  ASSERT_TRUE(record);
+  SkBitmap drawable_bitmap = PlaybackToBitmap(record->record, 50, 50);
+  EXPECT_EQ(drawable_bitmap.getColor(10, 10), SkColorSetRGB(0, 255, 0));
 }
 
 }  // namespace blink
