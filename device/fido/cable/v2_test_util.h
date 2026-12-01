@@ -75,6 +75,14 @@ std::unique_ptr<Transaction> NewLateLinkingDevice(
     base::span<const uint8_t> qr_secret,
     base::span<const uint8_t, kP256X962Length> peer_identity);
 
+// NewPostHandshakeLinkingDevice returns a caBLEv2 device that includes linking
+// information directly in the post-handshake message.
+std::unique_ptr<Transaction> NewPostHandshakeLinkingDevice(
+    std::unique_ptr<Platform> platform,
+    NetworkContextFactory network_context_factory,
+    base::span<const uint8_t> qr_secret,
+    base::span<const uint8_t, kP256X962Length> peer_identity);
+
 // NewHandshakeErrorDevice returns a caBLEv2 device that produces an invalid
 // caBLEv2 handshake.
 std::unique_ptr<Transaction> NewHandshakeErrorDevice(

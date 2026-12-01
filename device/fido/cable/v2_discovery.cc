@@ -160,7 +160,11 @@ void Discovery::OnBLEAdvertSeen(base::span<const uint8_t, kAdvertSize> advert) {
     tunnels_pending_advert_.erase(i);
     device_committed_ = true;
     if (event_callback_) {
+      base::WeakPtr<Discovery> weak_this = weak_factory_.GetWeakPtr();
       event_callback_->Run(Event::kBLEAdvertReceived);
+      if (!weak_this) {
+        return;
+      }
     }
     AddDevice(std::move(device));
     return;
@@ -176,7 +180,11 @@ void Discovery::OnBLEAdvertSeen(base::span<const uint8_t, kAdvertSize> advert) {
       RecordEvent(CableV2DiscoveryEvent::kQRMatch);
       device_committed_ = true;
       if (event_callback_) {
+        base::WeakPtr<Discovery> weak_this = weak_factory_.GetWeakPtr();
         event_callback_->Run(Event::kBLEAdvertReceived);
+        if (!weak_this) {
+          return;
+        }
       }
       AddDevice(std::make_unique<FidoTunnelDevice>(
           network_context_factory_, pairing_callback_, event_callback_,

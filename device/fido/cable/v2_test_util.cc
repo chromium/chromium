@@ -498,7 +498,8 @@ class LateLinkingDevice : public authenticator::Transaction {
                     std::unique_ptr<Platform> platform,
                     NetworkContextFactory network_context_factory,
                     base::span<const uint8_t> qr_secret,
-                    base::span<const uint8_t, kP256X962Length> peer_identity)
+                    base::span<const uint8_t, kP256X962Length> peer_identity,
+                    bool send_linking_in_post_handshake = false)
       : ctap_error_(ctap_error),
         platform_(std::move(platform)),
         network_context_factory_(std::move(network_context_factory)),
@@ -511,7 +512,8 @@ class LateLinkingDevice : public authenticator::Transaction {
             {},
             device::cablev2::DerivedValueType::kEIDKey)),
         peer_identity_(base::ToArray(peer_identity)),
-        secret_(base::ToVector(qr_secret)) {
+        secret_(base::ToVector(qr_secret)),
+        send_linking_in_post_handshake_(send_linking_in_post_handshake) {
     websocket_client_ = std::make_unique<device::cablev2::WebSocketAdapter>(
         base::BindOnce(&LateLinkingDevice::OnTunnelReady,
                        base::Unretained(this)),
@@ -607,6 +609,9 @@ class LateLinkingDevice : public authenticator::Transaction {
 
         cbor::Value::MapValue post_handshake_msg;
         post_handshake_msg.emplace(1, BuildGetInfoResponse());
+        if (send_linking_in_post_handshake_) {
+          post_handshake_msg.emplace(2, BuildLinkingInfo());
+        }
 
         std::optional<std::vector<uint8_t>> post_handshake_msg_bytes =
             cbor::Writer::Write(cbor::Value(std::move(post_handshake_msg)));
@@ -661,9 +666,7 @@ class LateLinkingDevice : public authenticator::Transaction {
     }
   }
 
-  void SendLinkingUpdate() {
-    CHECK(state_ == State::kShutdownReceived);
-
+  cbor::Value BuildLinkingInfo() {
     std::vector<uint8_t> contact_id = {1, 2, 3, 4};
     std::array<uint8_t, kPairingIDSize> pairing_id = {5, 6, 7, 8};
     std::array<uint8_t, 32> paired_secret = {9, 10, 11, 12};
@@ -687,9 +690,14 @@ class LateLinkingDevice : public authenticator::Transaction {
     pairing.emplace(
         6, CalculatePairingSignature(identity_key.get(), peer_identity_,
                                      handshake_hash_));
+    return cbor::Value(std::move(pairing));
+  }
+
+  void SendLinkingUpdate() {
+    CHECK(state_ == State::kShutdownReceived);
 
     cbor::Value::MapValue update_msg;
-    update_msg.emplace(1, cbor::Value(std::move(pairing)));
+    update_msg.emplace(1, BuildLinkingInfo());
 
     std::optional<std::vector<uint8_t>> update_msg_bytes =
         cbor::Writer::Write(cbor::Value(std::move(update_msg)));
@@ -713,6 +721,7 @@ class LateLinkingDevice : public authenticator::Transaction {
   const std::array<uint8_t, kEIDKeySize> eid_key_;
   const std::array<uint8_t, kP256X962Length> peer_identity_;
   const std::vector<uint8_t> secret_;
+  const bool send_linking_in_post_handshake_;
   State state_ = State::kWaitingForConnection;
   std::unique_ptr<WebSocketAdapter> websocket_client_;
   std::unique_ptr<Crypter> crypter_;
@@ -843,6 +852,17 @@ std::unique_ptr<Transaction> NewLateLinkingDevice(
   return std::make_unique<LateLinkingDevice>(ctap_error, std::move(platform),
                                              std::move(network_context_factory),
                                              qr_secret, peer_identity);
+}
+
+std::unique_ptr<Transaction> NewPostHandshakeLinkingDevice(
+    std::unique_ptr<Platform> platform,
+    NetworkContextFactory network_context_factory,
+    base::span<const uint8_t> qr_secret,
+    base::span<const uint8_t, kP256X962Length> peer_identity) {
+  return std::make_unique<LateLinkingDevice>(
+      CtapDeviceResponseCode::kCtap2ErrOther, std::move(platform),
+      std::move(network_context_factory), qr_secret, peer_identity,
+      /*send_linking_in_post_handshake=*/true);
 }
 
 std::unique_ptr<Transaction> NewHandshakeErrorDevice(

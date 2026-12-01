@@ -239,7 +239,7 @@ class COMPONENT_EXPORT(DEVICE_FIDO) FidoTunnelDevice : public FidoDevice {
       WebSocketAdapter::ConnectSignalSupport connect_signal_support);
   void OnTunnelData(std::optional<base::span<const uint8_t>> data);
   void OnError();
-  bool ProcessConnectSignal(base::span<const uint8_t> data);
+  void ProcessConnectSignal(base::span<const uint8_t> data);
 
   State state_ = State::kConnecting;
   std::variant<QRInfo, PairedInfo> info_;

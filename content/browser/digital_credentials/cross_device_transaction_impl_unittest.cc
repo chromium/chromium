@@ -228,6 +228,58 @@ TEST_P(DigitalIdentityCrossDeviceTransactionTest,
   EXPECT_EQ(transaction_, nullptr);
 }
 
+TEST_P(DigitalIdentityCrossDeviceTransactionTest,
+       DestroyedInNeedPermissionEventCallback) {
+  class DeferredInitMockBluetoothAdapter
+      : public NiceMock<device::MockBluetoothAdapter> {
+   public:
+    bool IsInitialized() const override { return initialized_; }
+
+    void Initialize(base::OnceClosure callback) override {
+      init_callback_ = std::move(callback);
+    }
+
+    void CompleteInitialization() {
+      initialized_ = true;
+      std::move(init_callback_).Run();
+    }
+
+   protected:
+    ~DeferredInitMockBluetoothAdapter() override = default;
+
+   private:
+    bool initialized_ = false;
+    base::OnceClosure init_callback_;
+  };
+
+  auto deferred_adapter =
+      base::MakeRefCounted<DeferredInitMockBluetoothAdapter>();
+  EXPECT_CALL(*deferred_adapter, IsPresent).WillRepeatedly(Return(true));
+  EXPECT_CALL(*deferred_adapter, GetOsPermissionStatus)
+      .WillRepeatedly(
+          Return(device::BluetoothAdapter::PermissionStatus::kUndetermined));
+  EXPECT_CALL(*deferred_adapter, RequestSystemPermission).Times(0);
+  device::BluetoothAdapterFactory::SetAdapterForTesting(deferred_adapter);
+
+  bool need_permission_received = false;
+  transaction_ = Transaction::New(
+      RequestInfo(request_type(), origin(), request()), qr_generator_key(),
+      network_context_factory(), base::BindLambdaForTesting([&](Event event) {
+        if (event == Event(SystemEvent::kNeedPermission)) {
+          need_permission_received = true;
+          transaction_.reset();
+        }
+      }),
+      callback_.GetCallback());
+  ASSERT_NE(transaction_, nullptr);
+
+  deferred_adapter->CompleteInitialization();
+
+  EXPECT_TRUE(need_permission_received);
+  EXPECT_EQ(transaction_, nullptr);
+  EXPECT_FALSE(callback_.IsReady());
+}
+
 INSTANTIATE_TEST_SUITE_P(,
                          DigitalIdentityCrossDeviceTransactionTest,
                          ::testing::Values(RequestInfo::RequestType::kGet,

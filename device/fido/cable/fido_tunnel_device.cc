@@ -428,7 +428,11 @@ void FidoTunnelDevice::OnTunnelReady(
         FIDO_LOG(DEBUG) << GetId()
                         << ": tunnel server reports that contact ID is invalid";
         RecordEvent(CableV2TunnelEvent::kTunnelGone, tunnel_server_domain());
+        base::WeakPtr<FidoTunnelDevice> weak_this = weak_factory_.GetWeakPtr();
         std::move(info->pairing_is_invalid).Run();
+        if (!weak_this) {
+          return;
+        }
       } else {
         FIDO_LOG(ERROR) << GetId()
                         << ": server reported an invalid contact ID for an "
@@ -466,17 +470,9 @@ void FidoTunnelDevice::OnTunnelData(
 
     case State::kWaitingForConnectSignal:
     case State::kWaitingForEIDOrConnectSignal:
-      if (!ProcessConnectSignal(*data)) {
-        FIDO_LOG(ERROR) << GetId() << ": bad connection signal";
-        OnError();
-        return;
-      }
-      if (state_ == State::kWaitingForConnectSignal) {
-        state_ = State::kHandshakeSent;
-      } else {
-        state_ = State::kWaitingForEID;
-      }
-      break;
+      ProcessConnectSignal(*data);
+      // `this` may be invalid now.
+      return;
 
     case State::kHandshakeSent: {
       // This is the handshake response.
@@ -620,7 +616,12 @@ void FidoTunnelDevice::OnTunnelData(
 
           FIDO_LOG(DEBUG) << "Linking information processed from caBLE device";
           if (info->pairing_callback) {
+            base::WeakPtr<FidoTunnelDevice> weak_this =
+                weak_factory_.GetWeakPtr();
             info->pairing_callback->Run(std::move(*maybe_pairing));
+            if (!weak_this) {
+              return;
+            }
           }
         }
       } else {
@@ -631,15 +632,19 @@ void FidoTunnelDevice::OnTunnelData(
       FIDO_LOG(DEBUG) << GetId() << ": established v2." << protocol_revision;
       RecordEvent(CableV2TunnelEvent::kTunnelEstablished,
                   tunnel_server_domain());
-      state_ = State::kReady;
-      if (event_callback_) {
-        event_callback_->Run(Event::kReady);
-      }
-
       established_connection_ = base::MakeRefCounted<EstablishedConnection>(
           std::move(websocket_client_), GetId(), protocol_revision,
           std::move(crypter_), *handshake_hash_, tunnel_server_domain(),
           std::get_if<QRInfo>(&info_));
+      state_ = State::kReady;
+
+      if (event_callback_) {
+        base::WeakPtr<FidoTunnelDevice> weak_this = weak_factory_.GetWeakPtr();
+        event_callback_->Run(Event::kReady);
+        if (!weak_this) {
+          return;
+        }
+      }
 
       if (discover_callback_) {
         CHECK(features_.has_value());
@@ -674,15 +679,19 @@ void FidoTunnelDevice::OnError() {
   }
 }
 
-bool FidoTunnelDevice::ProcessConnectSignal(base::span<const uint8_t> data) {
+void FidoTunnelDevice::ProcessConnectSignal(base::span<const uint8_t> data) {
   if (data.size() != 1 || data[0] != 0) {
-    return false;
+    FIDO_LOG(ERROR) << GetId() << ": bad connection signal";
+    OnError();
+    return;
   }
   FIDO_LOG(DEBUG) << "caBLE authenticator has connected to the tunnel server.";
+  state_ = state_ == State::kWaitingForConnectSignal ? State::kHandshakeSent
+                                                     : State::kWaitingForEID;
   if (event_callback_) {
     event_callback_->Run(Event::kPhoneConnected);
+    // `this` may be invalid now.
   }
-  return true;
 }
 
 // g_num_established_connection_instances is incremented when an

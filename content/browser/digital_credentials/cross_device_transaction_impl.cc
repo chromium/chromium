@@ -161,14 +161,18 @@ void TransactionImpl::OnHaveAdapter(
   }
 
   switch (adapter_->GetOsPermissionStatus()) {
-    case device::BluetoothAdapter::PermissionStatus::kUndetermined:
+    case device::BluetoothAdapter::PermissionStatus::kUndetermined: {
       FIDO_LOG(EVENT) << "Need BLE permission.";
       waiting_for_permission_ = true;
+      base::WeakPtr<TransactionImpl> weak_this = weak_ptr_factory_.GetWeakPtr();
       event_callback_.Run(SystemEvent::kNeedPermission);
-      adapter_->RequestSystemPermission(
-          base::BindOnce(&TransactionImpl::OnHaveBluetoothPermission,
-                         weak_ptr_factory_.GetWeakPtr()));
+      if (!weak_this) {
+        return;
+      }
+      adapter_->RequestSystemPermission(base::BindOnce(
+          &TransactionImpl::OnHaveBluetoothPermission, std::move(weak_this)));
       return;
+    }
     case device::BluetoothAdapter::PermissionStatus::kDenied:
       FIDO_LOG(EVENT) << "BLE permission denied.";
       base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
