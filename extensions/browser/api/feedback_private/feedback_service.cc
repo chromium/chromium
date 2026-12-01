@@ -446,6 +446,7 @@ void FeedbackService::EncryptVariations(
             "not be fetched and variations will not be included in the "
             "feedback report."
           destination: GOOGLE_OWNED_SERVICE
+          static_content: true
           internal {
             contacts {
               email: "cros-feedback-app@google.com"

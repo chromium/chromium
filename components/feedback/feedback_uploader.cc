@@ -217,6 +217,7 @@ void FeedbackUploader::DispatchReport() {
             "information' prevents sending logs as well), the screenshot, or "
             "even his/her email address."
           destination: GOOGLE_OWNED_SERVICE
+          legacy_api_url: "https://www.google.com/tools/feedback/chrome/__submit"
           internal {
             contacts {
               email: "cros-device-enablement@google.com"
