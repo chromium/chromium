@@ -440,6 +440,12 @@ SmartCardService::SmartCardService(
 
 SmartCardService::~SmartCardService() {
   GetSmartCardDelegate().RemoveObserver(render_frame_host(), this);
+  // Destroy wrapped contexts and connections (closing backend pipes) before
+  // notifying observers that the last connection was lost.
+  context_wrappers_.clear();
+  if (active_connection_count_ > 0) {
+    GetSmartCardDelegate().NotifyLastConnectionLost(render_frame_host());
+  }
 }
 
 // static

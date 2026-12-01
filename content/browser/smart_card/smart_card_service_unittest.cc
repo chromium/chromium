@@ -170,6 +170,10 @@ class MockSmartCardDelegate : public SmartCardDelegate {
         });
   }
 
+  void RemoveTrackedObserver(PermissionObserver* observer) {
+    observers_.RemoveObserver(observer);
+  }
+
   void NotifyPermissionRevoked(const url::Origin& origin) {
     observers_.Notify(&PermissionObserver::OnPermissionRevoked, origin);
   }
@@ -694,6 +698,54 @@ TEST_F(SmartCardServiceTest,
   EXPECT_TRUE(backend_tx_disconnected.Wait());
 
   VerifyConnectionUsable(*connection, mock_connection, kReaderA);
+}
+
+TEST_F(SmartCardServiceTest,
+       ServiceDestructionNotifiesLastConnectionLostWhenConnectionOpen) {
+  mojo::Remote<SmartCardContext> context = CreateContext();
+  MockSmartCardConnection mock_connection;
+  mojo::Receiver<SmartCardConnection> connection_receiver(&mock_connection);
+  mojo::Remote<SmartCardConnection> connection =
+      ConnectReader(*context, kReaderA, connection_receiver);
+
+  TestFuture<void> backend_disconnected;
+  connection_receiver.set_disconnect_handler(
+      backend_disconnected.GetCallback());
+  TestFuture<void> renderer_disconnected;
+  connection.set_disconnect_handler(renderer_disconnected.GetCallback());
+
+  TestFuture<void> last_connection_lost;
+  {
+    testing::InSequence s;
+    EXPECT_CALL(delegate_, RemoveObserver);
+    EXPECT_CALL(delegate_, NotifyLastConnectionLost)
+        .WillOnce([&last_connection_lost] { last_connection_lost.SetValue(); });
+  }
+
+  service_.reset();
+
+  EXPECT_TRUE(last_connection_lost.Wait());
+  EXPECT_TRUE(backend_disconnected.Wait());
+  EXPECT_TRUE(renderer_disconnected.Wait());
+}
+
+TEST_F(SmartCardServiceTest,
+       ServiceDestructionDoesNotNotifyWhenNoConnectionOpen) {
+  mojo::Remote<SmartCardContext> context = CreateContext();
+
+  TestFuture<void> observer_removed;
+  EXPECT_CALL(delegate_, RemoveObserver)
+      .WillOnce([this, &observer_removed](
+                    RenderFrameHost&,
+                    SmartCardDelegate::PermissionObserver* observer) {
+        delegate_.RemoveTrackedObserver(observer);
+        observer_removed.SetValue();
+      });
+  EXPECT_CALL(delegate_, NotifyLastConnectionLost).Times(0);
+
+  service_.reset();
+
+  EXPECT_TRUE(observer_removed.Wait());
 }
 
 }  // namespace
