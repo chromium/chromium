@@ -94,10 +94,15 @@ class MockServiceWorkerResourceLoader : public ServiceWorkerResourceLoader {
       const net::RedirectInfo& redirect_info,
       const network::mojom::URLResponseHeadPtr& response_head) override {
     received_redirect_info_ = redirect_info;
+    received_redirect_head_ = response_head.Clone();
   }
 
   const std::optional<net::RedirectInfo>& received_redirect_info() const {
     return received_redirect_info_;
+  }
+
+  const network::mojom::URLResponseHeadPtr& received_redirect_head() const {
+    return received_redirect_head_;
   }
 
   const network::mojom::URLResponseHeadPtr& committed_response_head() const {
@@ -118,6 +123,7 @@ class MockServiceWorkerResourceLoader : public ServiceWorkerResourceLoader {
 
  private:
   network::mojom::URLResponseHeadPtr committed_response_head_;
+  network::mojom::URLResponseHeadPtr received_redirect_head_;
   OnCommitResponseCallback on_commit_response_;
   OnCompletedCallback on_commit_completed_;
   std::optional<net::RedirectInfo> received_redirect_info_;
@@ -710,6 +716,7 @@ TEST_F(ServiceWorkerRaceNetworkRequestURLLoaderClientTest,
       network::CreateURLResponseHead(net::HTTP_OK));
   head->load_timing_internal_info.emplace();
   head->ssl_info.emplace();
+  head->request_cookies.emplace_back("cookie_name", "cookie_value");
 
   base::RunLoop run_loop;
   client_for_fetch_handler()->SetOnReceiveResponseCallback(
@@ -725,6 +732,7 @@ TEST_F(ServiceWorkerRaceNetworkRequestURLLoaderClientTest,
                   ->committed_response_head()
                   ->load_timing_internal_info.has_value());
   EXPECT_TRUE(owner()->committed_response_head()->ssl_info.has_value());
+  EXPECT_EQ(owner()->committed_response_head()->request_cookies.size(), 1u);
 
   ASSERT_TRUE(client_for_fetch_handler()->received_response_head());
   EXPECT_FALSE(client_for_fetch_handler()
@@ -733,6 +741,9 @@ TEST_F(ServiceWorkerRaceNetworkRequestURLLoaderClientTest,
   EXPECT_FALSE(client_for_fetch_handler()
                    ->received_response_head()
                    ->ssl_info.has_value());
+  EXPECT_TRUE(client_for_fetch_handler()
+                  ->received_response_head()
+                  ->request_cookies.empty());
 }
 
 TEST_F(ServiceWorkerRaceNetworkRequestURLLoaderClientTest,
@@ -747,6 +758,7 @@ TEST_F(ServiceWorkerRaceNetworkRequestURLLoaderClientTest,
       network::CreateURLResponseHead(net::HTTP_MOVED_PERMANENTLY));
   head->load_timing_internal_info.emplace();
   head->ssl_info.emplace();
+  head->request_cookies.emplace_back("cookie_name", "cookie_value");
 
   base::RunLoop run_loop;
   client_for_fetch_handler()->SetOnReceiveRedirectCallback(
@@ -762,6 +774,16 @@ TEST_F(ServiceWorkerRaceNetworkRequestURLLoaderClientTest,
   EXPECT_FALSE(client_for_fetch_handler()
                    ->received_redirect_head()
                    ->ssl_info.has_value());
+  EXPECT_TRUE(client_for_fetch_handler()
+                  ->received_redirect_head()
+                  ->request_cookies.empty());
+
+  client()->CommitAndCompleteResponseIfDataTransferFinished();
+  ASSERT_TRUE(owner()->received_redirect_head());
+  EXPECT_TRUE(
+      owner()->received_redirect_head()->load_timing_internal_info.has_value());
+  EXPECT_TRUE(owner()->received_redirect_head()->ssl_info.has_value());
+  EXPECT_EQ(owner()->received_redirect_head()->request_cookies.size(), 1u);
 }
 
 TEST_F(ServiceWorkerRaceNetworkRequestURLLoaderClientTest,

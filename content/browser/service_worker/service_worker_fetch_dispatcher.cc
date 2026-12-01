@@ -82,8 +82,11 @@ void NotifyNavigationPreloadCompleted(
       worker_id.first, worker_id.second, request_id, status);
 }
 
-// The fetch handler observes the response as a subresource fetch and does not
-// require navigation-only internal timing or SSL info.
+// Omit navigation-only and browser-only fields before forwarding the response
+// head to the fetch handler. The fetch handler observes the response as a
+// subresource fetch and does not require internal timing or SSL info, and
+// `request_cookies` may contain `HttpOnly` cookies that must not be forwarded
+// to an untrusted renderer.
 void SanitizeResponseHeadForFetchHandler(
     network::mojom::URLResponseHeadPtr& head) {
   if (!head) {
@@ -91,6 +94,7 @@ void SanitizeResponseHeadForFetchHandler(
   }
   head->load_timing_internal_info.reset();
   head->ssl_info.reset();
+  head->request_cookies.clear();
 }
 
 // DelegatingURLLoaderClient is the URLLoaderClient for the navigation preload

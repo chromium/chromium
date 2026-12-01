@@ -107,9 +107,11 @@ void ServiceWorkerForwardedRaceNetworkRequestURLLoaderFactory::
     // delivery channel (outgoing from the network process to the renderer) and
     // does not expose any control methods that the renderer can use to drive
     // the network process. Note that
-    // ServiceWorkerRaceNetworkRequestURLLoaderClient omits navigation-only
-    // response head fields (such as load_timing_internal_info and ssl_info)
-    // before forwarding responses or redirects over this channel.
+    // ServiceWorkerRaceNetworkRequestURLLoaderClient strips navigation-only and
+    // browser-only response head fields (load_timing_internal_info, ssl_info,
+    // and request_cookies, which may contain HttpOnly cookies and must not be
+    // forwarded to an untrusted renderer) before forwarding responses or
+    // redirects over this channel.
     bool result =
         mojo::FusePipes(std::move(client_receiver_), std::move(client));
     CHECK(result) << resource_request.url;

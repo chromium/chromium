@@ -320,6 +320,7 @@ IN_PROC_BROWSER_TEST_F(ServiceWorkerFetchDispatcherBrowserTest,
     head->load_timing_internal_info->create_stream_delay =
         base::Milliseconds(10);
     head->ssl_info.emplace();
+    head->request_cookies.emplace_back("cookie_name", "cookie_value");
 
     delegating_client->OnReceiveResponse(
         std::move(head), mojo::ScopedDataPipeConsumerHandle(), std::nullopt);
@@ -329,6 +330,7 @@ IN_PROC_BROWSER_TEST_F(ServiceWorkerFetchDispatcherBrowserTest,
     EXPECT_FALSE(
         test_client.response_head()->load_timing_internal_info.has_value());
     EXPECT_FALSE(test_client.response_head()->ssl_info.has_value());
+    EXPECT_TRUE(test_client.response_head()->request_cookies.empty());
   }
 
   {
@@ -342,6 +344,7 @@ IN_PROC_BROWSER_TEST_F(ServiceWorkerFetchDispatcherBrowserTest,
     head->load_timing_internal_info->create_stream_delay =
         base::Milliseconds(15);
     head->ssl_info.emplace();
+    head->request_cookies.emplace_back("cookie_name", "cookie_value");
     net::RedirectInfo redirect_info;
 
     delegating_client->OnReceiveRedirect(redirect_info, std::move(head));
@@ -351,6 +354,7 @@ IN_PROC_BROWSER_TEST_F(ServiceWorkerFetchDispatcherBrowserTest,
     EXPECT_FALSE(
         test_client.response_head()->load_timing_internal_info.has_value());
     EXPECT_FALSE(test_client.response_head()->ssl_info.has_value());
+    EXPECT_TRUE(test_client.response_head()->request_cookies.empty());
   }
 }
 

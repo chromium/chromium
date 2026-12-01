@@ -82,9 +82,11 @@ enum class DataTransferCompletionResult {
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/service/enums.xml:RaceNetworkRequestDataTransferResult)
 
-// Omit navigation-only fields before forwarding the response head to the fetch
-// handler. The fetch handler observes the response as a subresource fetch and
-// does not require internal timing or SSL info.
+// Omit navigation-only and browser-only fields before forwarding the response
+// head to the fetch handler. The fetch handler observes the response as a
+// subresource fetch and does not require internal timing or SSL info, and
+// `request_cookies` may contain `HttpOnly` cookies that must not be forwarded
+// to an untrusted renderer.
 void SanitizeResponseHeadForFetchHandler(
     network::mojom::URLResponseHeadPtr& head) {
   if (!head) {
@@ -92,6 +94,7 @@ void SanitizeResponseHeadForFetchHandler(
   }
   head->load_timing_internal_info.reset();
   head->ssl_info.reset();
+  head->request_cookies.clear();
 }
 
 }  // namespace
