@@ -7,20 +7,20 @@
 
 #include <memory>
 
+#include "base/callback_list.h"
 #include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
 #include "chrome/browser/ui/browser_window/public/browser_collection_observer.h"
 #include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
-#include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
 #include "components/javascript_dialogs/tab_modal_dialog_manager_delegate.h"
+#include "components/tabs/public/tab_interface.h"
 
 class BrowserWindowInterface;
 
 class JavaScriptTabModalDialogManagerDelegateDesktop
     : public javascript_dialogs::TabModalDialogManagerDelegate,
-      public BrowserCollectionObserver,
-      public TabStripModelObserver {
+      public BrowserCollectionObserver {
  public:
   explicit JavaScriptTabModalDialogManagerDelegateDesktop(
       content::WebContents* web_contents);
@@ -52,36 +52,20 @@ class JavaScriptTabModalDialogManagerDelegateDesktop
   void OnBrowserActivated(BrowserWindowInterface* browser) override;
   void OnBrowserDeactivated(BrowserWindowInterface* browser) override;
 
-  // TabStripModelObserver:
-  void OnTabStripModelChanged(
-      TabStripModel* tab_strip_model,
-      const TabStripModelChange& change,
-      const TabStripSelectionChange& selection) override;
-
  private:
-  // Marks the tab as needing attention.
-  void SetTabNeedsAttentionImpl(bool attention,
-                                TabStripModel* tab_strip_model,
-                                tabs::TabInterface* tab);
-
-  // If this instance is observing a TabStripModel, then this member is not
-  // nullptr.
-  //
-  // This raw pointer is safe to use because the lifetime of this instance is
-  // tied to the corresponding WebContents, which is owned by the TabStripModel.
-  // Any time TabStripModel would give up ownership of the WebContents, it would
-  // first send either a TabStripModelChange::kRemoved or kReplaced
-  // via OnTabStripModelChanged() callback, which gives this instance the
-  // opportunity to stop observing the TabStripModel.
-  //
-  // A TabStripModel cannot be destroyed without first detaching all of its
-  // WebContents.
-  raw_ptr<TabStripModel> tab_strip_model_being_observed_ = nullptr;
+  void WillDiscardContents(tabs::TabInterface* tab,
+                           content::WebContents* old_contents,
+                           content::WebContents* new_contents);
+  void WillDetach(tabs::TabInterface* tab,
+                  tabs::TabInterface::DetachReason reason);
 
   // The WebContents for the tab over which the dialog will be modal. This may
   // be different from the WebContents that requested the dialog, such as with
   // Chrome app <webview>s.
   raw_ptr<content::WebContents> web_contents_;
+
+  base::CallbackListSubscription tab_will_discard_contents_subscription_;
+  base::CallbackListSubscription tab_will_detach_subscription_;
 
   base::ScopedObservation<ProfileBrowserCollection, BrowserCollectionObserver>
       browser_collection_observer_{this};
