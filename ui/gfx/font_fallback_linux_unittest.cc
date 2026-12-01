@@ -54,6 +54,31 @@ TEST_F(FontFallbackLinuxTest, GetFallbackFont) {
   EXPECT_EQ(fallback_font_khmer.GetFontName(), "Noto Sans Khmer");
 }
 
+TEST_F(FontFallbackLinuxTest, GetFallbackFontDecomposedAndIgnorable) {
+  Font base_font;
+
+  // U+FAD4 canonically decomposes to U+4039, which is covered by
+  // Noto Sans CJK JP even though U+FAD4 itself is not in its cmap.
+  Font fallback_font_decomposed;
+  EXPECT_TRUE(GetFallbackFont(base_font, kDefaultApplicationLocale, u"\ufad4",
+                              &fallback_font_decomposed));
+  EXPECT_EQ(fallback_font_decomposed.GetFontName(), "Noto Sans CJK JP");
+
+  // Default-ignorable joiners (U+200C, U+200D) must not skew glyph coverage
+  // away from the font covering the visible character.
+  Font fallback_font_ignorable;
+  EXPECT_TRUE(GetFallbackFont(base_font, kDefaultApplicationLocale,
+                              u"⻩\u200c\u200d", &fallback_font_ignorable));
+  EXPECT_EQ(fallback_font_ignorable.GetFontName(), "Noto Sans CJK JP");
+
+  // Explicit text presentation (VS-15, U+FE0E) must skip color-emoji fonts
+  // in favor of a monochrome fallback font.
+  Font fallback_font_vs15;
+  EXPECT_TRUE(GetFallbackFont(base_font, kDefaultApplicationLocale,
+                              u"\U0001f004\ufe0e", &fallback_font_vs15));
+  EXPECT_EQ(fallback_font_vs15.GetFontName(), "Noto Sans Symbols 2");
+}
+
 TEST_F(FontFallbackLinuxTest, GetFallbackFontCache) {
   EXPECT_EQ(0U, GetFallbackFontEntriesCacheSizeForTesting());
 

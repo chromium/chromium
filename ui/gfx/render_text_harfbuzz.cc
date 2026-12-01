@@ -1071,7 +1071,16 @@ internal::TextRunHarfBuzz::FontParams CreateFontParams(
   return font_params;
 }
 
-BASE_FEATURE(kRemoveFontLinkFallbacks, base::FEATURE_DISABLED_BY_DEFAULT);
+// On Linux and ChromeOS, GetFallbackFont() already queries FcFontSort() with
+// character coverage, whereas GetFallbackFonts() instantiates and shapes every
+// installed font family on the system when glyphs are missing.
+BASE_FEATURE(kRemoveFontLinkFallbacks,
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+             base::FEATURE_ENABLED_BY_DEFAULT
+#else
+             base::FEATURE_DISABLED_BY_DEFAULT
+#endif
+);
 
 bool IsRemoveFontLinkFallbacks() {
   return base::FeatureList::IsEnabled(kRemoveFontLinkFallbacks);

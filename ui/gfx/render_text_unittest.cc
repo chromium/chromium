@@ -88,6 +88,10 @@
 #include "base/mac/mac_util.h"
 #endif
 
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#include "ui/gfx/font_fallback_linux.h"
+#endif
+
 namespace gfx {
 
 namespace {
@@ -7964,6 +7968,27 @@ TEST_F(RenderTextTest, HarfBuzz_UnicodeFallback) {
 }
 #endif  // !BUILDFLAG(IS_LINUX) && !BUILDFLAG(IS_CHROMEOS) &&
         // !BUILDFLAG(IS_ANDROID)
+
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+TEST_F(RenderTextTest, HarfBuzz_MissingGlyphSkipsFallbackFontList) {
+  ClearAllFontFallbackCachesForTesting();
+  base::HistogramTester histograms;
+
+  RenderTextHarfBuzz* render_text = GetRenderText();
+  // U+1200 (Ethiopic Syllable HA) is an assigned Unicode character not covered
+  // by any font in third_party/test_fonts/test_fonts/ (the pinned Fontconfig
+  // set used by Linux/ChromeOS gfx_unittests), ensuring GetFallbackFont() fails
+  // and verifying the brute-force GetFallbackFonts() path is skipped.
+  render_text->SetText(u"\u1200");
+  const internal::TextRunList* run_list = GetHarfBuzzRunList();
+  ASSERT_EQ(1U, run_list->size());
+  EXPECT_EQ(1U, run_list->MissingGlyphCount());
+  EXPECT_EQ(0U, GetFallbackFontListCacheSizeForTesting());
+  histograms.ExpectTotalCount("RenderTextHarfBuzz.GetFallbackFontsTime", 0);
+  histograms.ExpectTotalCount(
+      "RenderTextHarfBuzz.ShapeRunsWithFallbackFontsTime", 0);
+}
+#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
 
 // Ensure that the fallback fonts offered by GetFallbackFont() support glyphs
 // for different languages.

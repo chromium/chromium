@@ -6,25 +6,35 @@
 
 #include <fontconfig/fontconfig.h>
 
+#include <algorithm>
 #include <map>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "base/compiler_specific.h"
 #include "base/containers/lru_cache.h"
+#include "base/containers/span.h"
 #include "base/files/file_path.h"
+#include "base/i18n/icubridge/icu_bridge.h"
+#include "base/i18n/icubridge/normalizer.h"
 #include "base/i18n/language_tag.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/no_destructor.h"
+#include "base/strings/string_util.h"
+#include "base/strings/utf_string_conversion_utils.h"
 #include "base/trace_event/trace_event.h"
 #include "skia/ext/font_utils.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 #include "third_party/icu/source/common/unicode/uchar.h"
 #include "third_party/icu/source/common/unicode/utf16.h"
 #include "third_party/skia/include/core/SkFontMgr.h"
+#include "third_party/skia/include/core/SkString.h"
+#include "third_party/skia/include/core/SkTypeface.h"
 #include "ui/gfx/font.h"
 #include "ui/gfx/font_fallback.h"
 #include "ui/gfx/linux/fontconfig_util.h"
@@ -36,6 +46,63 @@ namespace {
 
 const char kFontFormatTrueType[] = "TrueType";
 const char kFontFormatCFF[] = "CFF";
+
+// Variation Selector-15 (U+FE0E) requests text presentation per Unicode UTS
+// #51.
+constexpr UChar32 kVariationSelector15 = 0xFE0E;
+
+bool IsFontColor(FcPattern* pattern) {
+  FcBool fc_color = FcFalse;
+  return FcPatternGetBool(pattern, FC_COLOR, 0, &fc_color) == FcResultMatch &&
+         fc_color != FcFalse;
+}
+
+bool TypefaceMayRenderColorEmoji(SkTypeface* typeface) {
+  if (!typeface) {
+    return false;
+  }
+  static constexpr SkFontTableTag kCOLR = SkSetFourByteTag('C', 'O', 'L', 'R');
+  static constexpr SkFontTableTag kCBDT = SkSetFourByteTag('C', 'B', 'D', 'T');
+  static constexpr SkFontTableTag kSbix = SkSetFourByteTag('s', 'b', 'i', 'x');
+  if (typeface->getTableSize(kCOLR) > 0 || typeface->getTableSize(kCBDT) > 0 ||
+      typeface->getTableSize(kSbix) > 0) {
+    return true;
+  }
+  SkString family_name;
+  typeface->getFamilyName(&family_name);
+  return base::EqualsCaseInsensitiveASCII(family_name.c_str(),
+                                          "Noto Color Emoji");
+}
+
+// Returns the canonical NFD decomposition of `codepoint`, or an empty vector
+// when `codepoint` has no decomposition.
+std::vector<UChar32> UnicodeDecomposeCodepoint(UChar32 codepoint) {
+  // Characters below U+00C0 have no canonical decomposition.
+  if (codepoint < 0xC0 || !base::IsValidCodepoint(codepoint)) {
+    return {};
+  }
+
+  std::u16string codepoint_text;
+  base::WriteUnicodeCharacter(codepoint, &codepoint_text);
+  std::u16string decomposed_text =
+      base::i18n::IcuBridge::GetInstance().normalizer().Normalize(
+          base::i18n::IcuBridge::Normalizer::NormalizationForm::NFD,
+          codepoint_text);
+  if (decomposed_text == codepoint_text) {
+    return {};
+  }
+
+  std::vector<UChar32> decomposed;
+  base::span<const char16_t> decomposed_span(decomposed_text);
+  size_t offset = 0;
+  while (offset < decomposed_span.size()) {
+    UChar32 decomposed_codepoint = 0;
+    U16_NEXT(decomposed_span, offset, decomposed_span.size(),
+             decomposed_codepoint);
+    decomposed.push_back(decomposed_codepoint);
+  }
+  return decomposed;
+}
 
 bool IsValidFontFromPattern(FcPattern* pattern) {
   // Ignore any bitmap fonts users may still have installed from last
@@ -147,26 +214,44 @@ class FallbackFontEntry {
   FallbackFontEntry(const base::FilePath& font_path,
                     int ttc_index,
                     FontRenderParams font_params,
-                    FcCharSet* charset)
+                    FcCharSet* charset,
+                    bool is_color)
       : font_path_(font_path),
         ttc_index_(ttc_index),
         font_params_(font_params),
-        charset_(FcCharSetCopy(charset)) {}
+        charset_(FcCharSetCopy(charset)),
+        is_color_(is_color) {}
 
   FallbackFontEntry(const FallbackFontEntry& other)
       : font_path_(other.font_path_),
         ttc_index_(other.ttc_index_),
         font_params_(other.font_params_),
         charset_(FcCharSetCopy(other.charset_)),
+        is_color_(other.is_color_),
         font_(other.font_) {}
 
   FallbackFontEntry& operator=(const FallbackFontEntry&) = delete;
 
   ~FallbackFontEntry() { FcCharSetDestroy(charset_); }
 
+  bool is_color() const { return is_color_; }
+
   // Returns whether the fallback font support the codepoint.
   bool HasGlyphForCharacter(UChar32 c) const {
     return FcCharSetHasChar(charset_, static_cast<FcChar32>(c));
+  }
+
+  // Returns whether the fallback font supports the codepoint or all of its
+  // canonically decomposed codepoints.
+  bool HasGlyphForCodepoint(UChar32 c,
+                            base::span<const UChar32> decomposed) const {
+    if (HasGlyphForCharacter(c)) {
+      return true;
+    }
+    return !decomposed.empty() &&
+           std::ranges::all_of(decomposed, [this](UChar32 dc) {
+             return HasGlyphForCharacter(dc);
+           });
   }
 
   // Returns the font for this entry, or nullopt if the font file can't be
@@ -200,6 +285,9 @@ class FallbackFontEntry {
 
   // Font code points coverage.
   raw_ptr<FcCharSet> charset_;
+
+  // Whether Fontconfig reports color glyphs on this pattern.
+  bool is_color_;
 
   // The font returned by GetFont().
   std::optional<Font> font_;
@@ -311,8 +399,9 @@ bool GetFallbackFont(const Font& font,
         FontRenderParams font_params;
         GetFontRenderParamsFromFcPattern(current_font, &font_params);
 
-        fallback_font_entries.push_back(FallbackFontEntry(
-            font_path, font_ttc_index, font_params, char_set));
+        fallback_font_entries.emplace_back(font_path, font_ttc_index,
+                                           font_params, char_set,
+                                           IsFontColor(current_font));
       }
       FcFontSetDestroy(fonts);
     }
@@ -320,19 +409,52 @@ bool GetFallbackFont(const Font& font,
     cache_entry = cache->Put(key, std::move(fallback_font_entries));
   }
 
+  struct CodepointQuery {
+    UChar32 codepoint = 0;
+    std::vector<UChar32> decomposed;
+  };
+
+  // Mirror RenderTextHarfBuzz::ShapeRunsWithFont(), which rejects color-emoji
+  // typefaces only for explicit VS-15 (U+FE0E). Without VS-15, Fontconfig's
+  // default sort order is preserved (VS-16 and Emoji_Presentation=Yes routing
+  // happens earlier in RenderTextHarfBuzz::ShapeRuns()).
+  bool requests_text_presentation = false;
+  std::vector<CodepointQuery> queries;
+  base::span<const char16_t> text_span(text);
+  size_t offset = 0;
+  while (offset < text_span.size()) {
+    UChar32 c = 0;
+    U16_NEXT(text_span, offset, text_span.size(), c);
+    if (c == kVariationSelector15) {
+      requests_text_presentation = true;
+    }
+    // Do not count default-ignorable codepoints, as they are ignored by the
+    // shaping engine and should not skew fallback font selection.
+    if (u_hasBinaryProperty(c, UCHAR_DEFAULT_IGNORABLE_CODE_POINT)) {
+      continue;
+    }
+    queries.push_back({c, UnicodeDecomposeCodepoint(c)});
+  }
+
+  if (queries.empty()) {
+    return false;
+  }
+
   // Try each font in the cache to find the one with the highest coverage.
-  size_t fewest_missing_glyphs = text.length() + 1;
+  size_t fewest_missing_glyphs = queries.size() + 1;
   FallbackFontEntry* prefered_entry = nullptr;
+  std::optional<Font> preferred_font;
 
   for (auto& entry : cache_entry->second) {
+    if (requests_text_presentation && entry.is_color()) {
+      continue;
+    }
+
     // Validate that every character has a known glyph in the font.
     size_t missing_glyphs = 0;
     size_t matching_glyphs = 0;
-    size_t i = 0;
-    while (i < text.length()) {
-      UChar32 c = 0;
-      UNSAFE_TODO(U16_NEXT(text.data(), i, text.length(), c));
-      if (entry.HasGlyphForCharacter(c)) {
+    for (const auto& query : queries) {
+      if (entry.HasGlyphForCodepoint(query.codepoint, query.decomposed)) {
         ++matching_glyphs;
       } else {
         ++missing_glyphs;
@@ -340,28 +462,40 @@ bool GetFallbackFont(const Font& font,
     }
 
     if (matching_glyphs > 0 && missing_glyphs < fewest_missing_glyphs) {
+      if (requests_text_presentation || missing_glyphs == 0) {
+        std::optional<Font> candidate_font = entry.GetFont(font.GetFontSize());
+        if (!candidate_font ||
+            (requests_text_presentation &&
+             TypefaceMayRenderColorEmoji(candidate_font->platform_font()
+                                             ->GetNativeSkTypeface()
+                                             .get()))) {
+          continue;
+        }
+        preferred_font = std::move(candidate_font);
+      }
       fewest_missing_glyphs = missing_glyphs;
       prefered_entry = &entry;
+      // The font has coverage for the given text and is a valid fallback font.
+      if (missing_glyphs == 0) {
+        break;
+      }
     }
-
-    // The font has coverage for the given text and is a valid fallback font.
-    if (missing_glyphs == 0)
-      break;
   }
 
   // No fonts can be used as font fallback.
   if (!prefered_entry)
     return false;
 
-  std::optional<Font> fallback_font =
-      prefered_entry->GetFont(font.GetFontSize());
+  if (!preferred_font) {
+    preferred_font = prefered_entry->GetFont(font.GetFontSize());
+  }
   // The file can't be parsed (e.g. corrupt). This font can't be used as a
   // fallback font.
-  if (!fallback_font) {
+  if (!preferred_font) {
     return false;
   }
 
-  *result = *fallback_font;
+  *result = *preferred_font;
   return true;
 }
 
