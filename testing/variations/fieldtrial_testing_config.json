@@ -11805,7 +11805,7 @@
                     "params": {
                         "cooldown-days": "14",
                         "log_model_result_and_show_promo": "false",
-                        "opportunity_experiment_cohort": "1",
+                        "opportunity_experiment_cohort": "2",
                         "score_threshold": "0.10"
                     },
                     "enable_features": [
