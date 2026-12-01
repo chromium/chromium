@@ -9,6 +9,7 @@ source_set("proxy") {
     "//ios/web/public/proxy",
     "//ios/web/web_state/ui:wk_web_view_configuration_provider",
     "//net",
+    "//url",
   ]
 
   sources = [
@@ -28,6 +29,7 @@ source_set("unittests") {
     "//ios/web/web_state/ui:wk_web_view_configuration_provider",
     "//net",
     "//testing/gtest",
+    "//url",
   ]
 
   sources = [

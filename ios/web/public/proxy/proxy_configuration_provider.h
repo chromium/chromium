@@ -22,6 +22,8 @@
 #import "base/types/id_type.h"
 #import "ios/web/public/proxy/proxy_config.h"
 
+class GURL;
+
 namespace web {
 
 class BrowserState;
@@ -35,6 +37,17 @@ class ProxyConfigurationProvider : public base::SupportsUserData::Data {
   // Identifies an `UpdateProxyConfiguration()` call. Unique for a provider and
   // never null.
   using RequestId = base::IdTypeU64<ProxyConfigurationProvider>;
+
+  // Routes that WebKit takes to load a URL with the proxy configurations set on
+  // the `WKWebsiteDataStore`.
+  enum class ProxyRoute {
+    // No proxy configuration is set.
+    kNoProxyConfigurations,
+    // Through the proxy of a configuration.
+    kProxied,
+    // Without a proxy, as no configuration applies to the URL.
+    kDirect,
+  };
 
   // Callbacks get the ID of the `UpdateProxyConfiguration()` call whose
   // configurations are set on the `WKWebsiteDataStore`, and the number of
@@ -71,6 +84,23 @@ class ProxyConfigurationProvider : public base::SupportsUserData::Data {
   // by a newer call, so only the latest call is ever reported.
   base::CallbackListSubscription RegisterProxyConfigurationsAppliedCallback(
       ProxyConfigurationsAppliedCallbackList::CallbackType callback);
+
+  // Approximates the route that WebKit takes to load `url` with the proxy
+  // configurations set on the `WKWebsiteDataStore`: through a proxy if one of
+  // them applies to the host of `url`. Only HTTP(S) and WS(S) URLs can be
+  // proxied. Reads the configurations that WebKit keeps, creating the data
+  // store if needed. Slow with many configurations, as it iterates through
+  // their domains on each call, so it shouldn't be called often, e.g. for every
+  // subresource. Virtual for testing.
+  //
+  // Network.framework doesn't tell how it matches hosts, and only documents
+  // the domains of the configurations as suffixes to match hostnames against.
+  // So a configuration applies if one of its match domains matches the host,
+  // or it has none, and none of its excluded domains does. A domain matches
+  // itself and its subdomains, ignoring case, while `*.` followed by a domain
+  // only matches the subdomains, and `*` matches every host, as in the routing
+  // rules. A subnet matches no host.
+  virtual ProxyRoute GetProxyRoute(const GURL& url) const;
 
  protected:
   // Initializes the provider for `browser_state`. Protected to allow test
