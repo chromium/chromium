@@ -65,8 +65,8 @@ luci.bucket(
         luci.binding(
             roles = "role/buildbucket.creator",
             groups = [
-                "chromium-led-users",
                 "mdb/chrome-build-access-sphinx",
+                "mdb/chrome-ops-browser-build-team",
                 "mdb/chrome-troopers",
                 "mdb/foundry-x-team",
             ],
