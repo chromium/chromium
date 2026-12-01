@@ -16,6 +16,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
+#include "base/notreached.h"
 #include "base/time/time.h"
 #include "base/trace_event/trace_event.h"
 #include "ui/base/dragdrop/mojom/drag_drop_types.mojom.h"
@@ -204,17 +205,27 @@ WaylandEventSource::WaylandEventSource(wl_display* display,
                                        bool use_threaded_polling)
     : window_manager_(window_manager),
       connection_(connection),
+      old_synthesize_click_count_enabled_(
+          MouseEvent::IsSynthesizeClickCountEnabled()),
       event_watcher_(WaylandEventWatcher::CreateWaylandEventWatcher(
           display,
           event_queue,
           use_threaded_polling)) {
   CHECK(window_manager_, base::NotFatalUntil::M163);
 
+  // Disable click-count synthesizing in MouseEvent::InitializeNative(). On
+  // Wayland, pointer coordinates are surface-local, so WaylandEventSource
+  // computes repeat-click counts per window in UpdateMouseButtonRepeatCount().
+  MouseEvent::SetSynthesizeClickCountEnabled(false);
+
   // Observes remove changes to know when touch points can be removed.
   window_manager_->AddObserver(this);
 }
 
-WaylandEventSource::~WaylandEventSource() = default;
+WaylandEventSource::~WaylandEventSource() {
+  MouseEvent::SetSynthesizeClickCountEnabled(
+      old_synthesize_click_count_enabled_);
+}
 
 void WaylandEventSource::SetShutdownCb(base::OnceCallback<void()> shutdown_cb) {
   event_watcher_->SetShutdownCb(std::move(shutdown_cb));
@@ -797,7 +808,56 @@ void WaylandEventSource::SetTargetAndDispatchEvent(Event* event,
       }
     }
   }
+  if (event->IsMouseEvent()) {
+    UpdateMouseButtonRepeatCount(static_cast<WaylandWindow*>(target),
+                                 event->AsMouseEvent());
+  }
   DispatchEvent(event);
+}
+
+void WaylandEventSource::UpdateMouseButtonRepeatCount(
+    const WaylandWindow* window,
+    MouseEvent* event) {
+  CHECK(window);
+  CHECK(event);
+  if (event->type() != EventType::kMousePressed &&
+      event->type() != EventType::kMouseReleased) {
+    return;
+  }
+
+  const gfx::AcceleratedWidget widget = window->GetWidget();
+  if (widget != last_mouse_click_widget_) {
+    last_mouse_click_widget_ = gfx::kNullAcceleratedWidget;
+    last_mouse_click_event_.reset();
+  }
+
+  switch (event->type()) {
+    case EventType::kMousePressed: {
+      int click_count = 1;
+      if (last_mouse_click_event_ &&
+          MouseEvent::IsRepeatedClickEvent(*last_mouse_click_event_, *event)) {
+        click_count = std::min(3, last_mouse_click_event_->GetClickCount() + 1);
+      }
+
+      last_mouse_click_widget_ = widget;
+      last_mouse_click_event_ = std::make_unique<MouseEvent>(*event);
+      last_mouse_click_event_->SetClickCount(click_count);
+      event->SetClickCount(click_count);
+      break;
+    }
+    case EventType::kMouseReleased: {
+      int click_count = 1;
+      if (last_mouse_click_event_ &&
+          event->changed_button_flags() ==
+              last_mouse_click_event_->changed_button_flags()) {
+        click_count = last_mouse_click_event_->GetClickCount();
+      }
+      event->SetClickCount(click_count);
+      break;
+    }
+    default:
+      NOTREACHED();
+  }
 }
 
 void WaylandEventSource::SetTouchTargetAndDispatchTouchEvent(
@@ -1065,6 +1125,11 @@ void WaylandEventSource::OnDispatcherListChanged() {
 }
 
 void WaylandEventSource::OnWindowRemoved(WaylandWindow* window) {
+  if (window->GetWidget() == last_mouse_click_widget_) {
+    last_mouse_click_widget_ = gfx::kNullAcceleratedWidget;
+    last_mouse_click_event_.reset();
+  }
+
   // A window can be `swallowed` by another window during tab-dragging, which
   // results in OnWindowRemoved() being called.
   //

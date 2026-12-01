@@ -255,6 +255,62 @@ TEST(EventTest, SingleClickRightLeft) {
   MouseEvent::ResetLastClickForTest();
 }
 
+// Verifies that disabling click-count synthesis prevents
+// MouseEvent::InitializeNative() from overwriting click counts via the
+// process-global last_click_event_.
+TEST(EventTest, SynthesizeClickCountDisabled) {
+  const bool old_enabled = MouseEvent::IsSynthesizeClickCountEnabled();
+  absl::Cleanup restore_state = [old_enabled] {
+    MouseEvent::SetSynthesizeClickCountEnabled(old_enabled);
+    MouseEvent::ResetLastClickForTest();
+  };
+  MouseEvent::ResetLastClickForTest();
+  MouseEvent::SetSynthesizeClickCountEnabled(true);
+
+  const gfx::Point point(10, 10);
+  const base::TimeTicks time1 = base::TimeTicks::Now();
+  const base::TimeTicks time2 = time1 + base::Milliseconds(50);
+  const base::TimeTicks time3 = time2 + base::Milliseconds(50);
+
+  // When enabled, InitializeNative() synthesizes repeat click counts.
+  MouseEvent press1(EventType::kMousePressed, point, point, time1,
+                    EF_LEFT_MOUSE_BUTTON, EF_LEFT_MOUSE_BUTTON);
+  press1.InitializeNative();
+  EXPECT_EQ(1, press1.GetClickCount());
+
+  MouseEvent press2(EventType::kMousePressed, point, point, time2,
+                    EF_LEFT_MOUSE_BUTTON, EF_LEFT_MOUSE_BUTTON);
+  press2.InitializeNative();
+  EXPECT_EQ(2, press2.GetClickCount());
+
+  // When disabled, InitializeNative() preserves existing click counts even when
+  // `last_click_event_` holds a recent click at the same coordinates.
+  MouseEvent::SetSynthesizeClickCountEnabled(false);
+  EXPECT_FALSE(MouseEvent::IsSynthesizeClickCountEnabled());
+
+  MouseEvent press3(EventType::kMousePressed, point, point, time3,
+                    EF_LEFT_MOUSE_BUTTON, EF_LEFT_MOUSE_BUTTON);
+  press3.InitializeNative();
+  EXPECT_EQ(1, press3.GetClickCount());
+
+  const base::TimeTicks time4 = time3 + base::Seconds(2);
+  MouseEvent explicit_double(EventType::kMousePressed, point, point, time4,
+                             EF_LEFT_MOUSE_BUTTON, EF_LEFT_MOUSE_BUTTON);
+  explicit_double.SetClickCount(2);
+  explicit_double.InitializeNative();
+  EXPECT_EQ(2, explicit_double.GetClickCount());
+
+#if BUILDFLAG(IS_OZONE)
+  // Wrapping an existing Ozone MouseEvent via PlatformEvent preserves its click
+  // count when click-count synthesis is disabled.
+  MouseEvent wrapped_single(static_cast<PlatformEvent>(&press3));
+  EXPECT_EQ(1, wrapped_single.GetClickCount());
+
+  MouseEvent wrapped_double(static_cast<PlatformEvent>(&explicit_double));
+  EXPECT_EQ(2, wrapped_double.GetClickCount());
+#endif  // BUILDFLAG(IS_OZONE)
+}
+
 TEST(EventTest, KeyEvent) {
   ui::ScopedKeyboardLayout keyboard_layout(ui::KEYBOARD_LAYOUT_ENGLISH_US);
 

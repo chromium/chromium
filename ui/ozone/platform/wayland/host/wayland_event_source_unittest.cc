@@ -9,6 +9,7 @@
 #include <algorithm>
 
 #include "base/memory/raw_ptr.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/ozone/common/features.h"
 #include "ui/ozone/platform/wayland/host/wayland_seat.h"
@@ -749,6 +750,111 @@ TEST_P(WaylandEventSourceTest, TouchCancelDestroyWindowMidDispatch) {
     auto* const touch = server->seat()->touch()->resource();
     wl_touch_send_cancel(touch);
   });
+}
+
+// Verifies that clicking at identical surface-local coordinates on two
+// different WaylandWindows within the double-click interval does not synthesize
+// EF_IS_DOUBLE_CLICK across windows, while repeated clicks on the same window
+// still produce click counts 2 and 3 (and wrap back to 1 on the 4th click).
+TEST_P(WaylandEventSourceTest, ClicksAcrossWindowsDoNotSynthesizeDoubleClick) {
+  PostToServerAndWait([](wl::TestWaylandServerThread* server) {
+    wl_seat_send_capabilities(server->seat()->resource(),
+                              WL_SEAT_CAPABILITY_POINTER);
+  });
+  ASSERT_TRUE(connection_->seat()->pointer());
+
+  MockWaylandPlatformWindowDelegate other_delegate(connection_.get());
+  auto other_window = CreateWaylandWindowWithParams(
+      PlatformWindowType::kWindow, kDefaultBounds, &other_delegate);
+  ASSERT_TRUE(other_window);
+
+  std::vector<int> first_window_press_counts;
+  std::vector<int> first_window_release_counts;
+  std::vector<int> second_window_press_counts;
+  std::vector<int> second_window_release_counts;
+  EXPECT_CALL(delegate_, DispatchEvent(_)).WillRepeatedly([&](Event* event) {
+    if (event->type() == EventType::kMousePressed) {
+      first_window_press_counts.push_back(
+          event->AsMouseEvent()->GetClickCount());
+    } else if (event->type() == EventType::kMouseReleased) {
+      first_window_release_counts.push_back(
+          event->AsMouseEvent()->GetClickCount());
+    }
+  });
+  EXPECT_CALL(other_delegate, DispatchEvent(_))
+      .WillRepeatedly([&](Event* event) {
+        if (event->type() == EventType::kMousePressed) {
+          second_window_press_counts.push_back(
+              event->AsMouseEvent()->GetClickCount());
+        } else if (event->type() == EventType::kMouseReleased) {
+          second_window_release_counts.push_back(
+              event->AsMouseEvent()->GetClickCount());
+        }
+      });
+
+  PostToServerAndWait([first_id = window_->root_surface()->get_surface_id()](
+                          wl::TestWaylandServerThread* server) {
+    auto* const first_surface =
+        server->GetObject<wl::MockSurface>(first_id)->resource();
+    auto* const pointer = server->seat()->pointer()->resource();
+    wl_pointer_send_enter(pointer, server->GetNextSerial(), first_surface,
+                          wl_fixed_from_int(10), wl_fixed_from_int(10));
+    wl_pointer_send_frame(pointer);
+    wl_pointer_send_button(pointer, server->GetNextSerial(),
+                           server->GetNextTime(), BTN_LEFT,
+                           WL_POINTER_BUTTON_STATE_PRESSED);
+    wl_pointer_send_frame(pointer);
+    wl_pointer_send_button(pointer, server->GetNextSerial(),
+                           server->GetNextTime(), BTN_LEFT,
+                           WL_POINTER_BUTTON_STATE_RELEASED);
+    wl_pointer_send_frame(pointer);
+    wl_pointer_send_leave(pointer, server->GetNextSerial(), first_surface);
+    wl_pointer_send_frame(pointer);
+  });
+
+  // Advance mock time so EventTimeForNow() is distinct and within the 500ms
+  // double-click interval.
+  task_environment_.FastForwardBy(base::Milliseconds(50));
+
+  PostToServerAndWait(
+      [second_id = other_window->root_surface()->get_surface_id()](
+          wl::TestWaylandServerThread* server) {
+        auto* const second_surface =
+            server->GetObject<wl::MockSurface>(second_id)->resource();
+        auto* const pointer = server->seat()->pointer()->resource();
+        wl_pointer_send_enter(pointer, server->GetNextSerial(), second_surface,
+                              wl_fixed_from_int(10), wl_fixed_from_int(10));
+        wl_pointer_send_frame(pointer);
+        wl_pointer_send_button(pointer, server->GetNextSerial(),
+                               server->GetNextTime(), BTN_LEFT,
+                               WL_POINTER_BUTTON_STATE_PRESSED);
+        wl_pointer_send_frame(pointer);
+        wl_pointer_send_button(pointer, server->GetNextSerial(),
+                               server->GetNextTime(), BTN_LEFT,
+                               WL_POINTER_BUTTON_STATE_RELEASED);
+        wl_pointer_send_frame(pointer);
+      });
+
+  for (int i = 0; i < 3; ++i) {
+    task_environment_.FastForwardBy(base::Milliseconds(50));
+
+    PostToServerAndWait([](wl::TestWaylandServerThread* server) {
+      auto* const pointer = server->seat()->pointer()->resource();
+      wl_pointer_send_button(pointer, server->GetNextSerial(),
+                             server->GetNextTime(), BTN_LEFT,
+                             WL_POINTER_BUTTON_STATE_PRESSED);
+      wl_pointer_send_frame(pointer);
+      wl_pointer_send_button(pointer, server->GetNextSerial(),
+                             server->GetNextTime(), BTN_LEFT,
+                             WL_POINTER_BUTTON_STATE_RELEASED);
+      wl_pointer_send_frame(pointer);
+    });
+  }
+
+  EXPECT_THAT(first_window_press_counts, ::testing::ElementsAre(1));
+  EXPECT_THAT(first_window_release_counts, ::testing::ElementsAre(1));
+  EXPECT_THAT(second_window_press_counts, ::testing::ElementsAre(1, 2, 3, 1));
+  EXPECT_THAT(second_window_release_counts, ::testing::ElementsAre(1, 2, 3, 1));
 }
 
 INSTANTIATE_TEST_SUITE_P(

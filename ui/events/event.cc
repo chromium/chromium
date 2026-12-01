@@ -460,9 +460,24 @@ MouseEvent::MouseEvent(const MouseEvent& other) = default;
 
 MouseEvent::~MouseEvent() = default;
 
+// For compatibility, this is enabled by default.
+// static
+bool MouseEvent::synthesize_click_count_enabled_ = true;
+
+// static
+bool MouseEvent::IsSynthesizeClickCountEnabled() {
+  return synthesize_click_count_enabled_;
+}
+
+// static
+void MouseEvent::SetSynthesizeClickCountEnabled(bool enabled) {
+  synthesize_click_count_enabled_ = enabled;
+}
+
 void MouseEvent::InitializeNative() {
-  if (type() == EventType::kMousePressed ||
-      type() == EventType::kMouseReleased) {
+  if (synthesize_click_count_enabled_ &&
+      (type() == EventType::kMousePressed ||
+       type() == EventType::kMouseReleased)) {
     SetClickCount(GetRepeatCount(*this));
   }
 }

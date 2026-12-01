@@ -20,6 +20,7 @@
 #include "ui/events/pointer_details.h"
 #include "ui/events/types/event_type.h"
 #include "ui/gfx/geometry/point_f.h"
+#include "ui/gfx/native_ui_types.h"
 #include "ui/ozone/platform/wayland/common/wayland_util.h"
 #include "ui/ozone/platform/wayland/host/wayland_input_method_context.h"
 #include "ui/ozone/platform/wayland/host/wayland_keyboard.h"
@@ -263,6 +264,12 @@ class WaylandEventSource : public PlatformEventSource,
   // Set the target to the event, then dispatch the event.
   void SetTargetAndDispatchEvent(Event* event, EventTarget* target);
 
+  // Updates `event`'s click count using per-window repeat-click tracking so
+  // surface-local clicks at matching coordinates on different WaylandWindows do
+  // not synthesize double or triple clicks across windows.
+  void UpdateMouseButtonRepeatCount(const WaylandWindow* window,
+                                    MouseEvent* event);
+
   // Find and set the target for the touch event, then dispatch the event.
   void SetTouchTargetAndDispatchTouchEvent(TouchEvent* event);
 
@@ -311,6 +318,15 @@ class WaylandEventSource : public PlatformEventSource,
 
   // Status of fling.
   bool is_fling_active_ = false;
+
+  // Keeps the old value of MouseEvent::IsSynthesizeClickCountEnabled(), to
+  // restore it on destruction.
+  const bool old_synthesize_click_count_enabled_;
+
+  // Tracks the last mouse press and its target widget so surface-local clicks
+  // across different windows do not synthesize repeated clicks.
+  gfx::AcceleratedWidget last_mouse_click_widget_ = gfx::kNullAcceleratedWidget;
+  std::unique_ptr<MouseEvent> last_mouse_click_event_;
 
   // Map that keeps track of the current touch points, associating touch IDs to
   // to the surface/location where they happened.

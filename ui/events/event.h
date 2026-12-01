@@ -517,6 +517,12 @@ class EVENTS_EXPORT MouseEvent : public LocatedEvent {
   MouseEvent(const MouseEvent& copy);
   ~MouseEvent() override;
 
+  // Returns true if synthesizing click counts in InitializeNative() is enabled.
+  static bool IsSynthesizeClickCountEnabled();
+
+  // Sets whether to enable synthesizing click counts in InitializeNative().
+  static void SetSynthesizeClickCountEnabled(bool enabled);
+
   void InitializeNative();
 
   class DispatcherApi {
@@ -621,6 +627,11 @@ class EVENTS_EXPORT MouseEvent : public LocatedEvent {
 
   // The most recent user-generated MouseEvent, used to detect double clicks.
   static MouseEvent* last_click_event_;
+
+  // Whether InitializeNative() synthesizes repeat-click counts from
+  // `last_click_event_`. Disabled on platforms (e.g. Wayland) that compute
+  // click counts per window instead of using a process-global tracker.
+  static bool synthesize_click_count_enabled_;
 
   // Structure for holding pointer details for implementing PointerEvents API.
   PointerDetails pointer_details_;
