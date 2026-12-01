@@ -1394,6 +1394,10 @@ UrlLoadParams UpdateParamsForDinoGame(UrlLoadParams params) {
   if ([self changeProfileForContext:firstContextForAccountChange
                            contexts:contexts
                             openURL:NO]) {
+    // The launch URL contexts have been consumed by the account or profile
+    // change. Clear the connection options so that they are not replayed on
+    // later activations.
+    self.sceneState.connectionOptions = nil;
     return YES;
   }
 
