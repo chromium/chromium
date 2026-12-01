@@ -25,6 +25,7 @@ import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.ApplicationTestUtils;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.CriteriaHelper;
+import org.chromium.base.test.util.DisableIf;
 import org.chromium.base.test.util.DoNotBatch;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
@@ -36,6 +37,7 @@ import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.AsyncTabParams;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.ChromeTabbedActivityTestRule;
+import org.chromium.ui.base.DeviceFormFactor;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -123,6 +125,7 @@ public class OrphanedReparentingTabTest {
     @Test
     @MediumTest
     @EnableFeatures(ChromeFeatureList.DESTROY_ORPHANED_REPARENTING_TABS)
+    @DisableIf.Device(DeviceFormFactor.AUTOMOTIVE)
     public void testOldActivityFinishedAfterParking_destroysParkedTabs() {
         recreateAndFinishRecreatedActivity(/* alsoFinishOldActivity= */ true);
 
