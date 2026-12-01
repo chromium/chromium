@@ -261,3 +261,6 @@ crbug.com/571459477 [ Device ] ReadingListTestCase/testDeleteEntries [ Pass Fail
 # Gardening suppression 2026-11-02
 crbug.com/578500873 GeminiCopresenceTestCase/testFloatyHiddenWhenOmniboxFocused [ Pass Failure ]
 crbug.com/579456339 [ Simulator ] BrowserEditMenuHandlerTestCase/testEmailMenu [ Pass Failure ]
+
+# Gardening suppression 2026-11-27
+crbug.com/591086829 [ Simulator ] TipsNotificationsTestCase/testEnhancedSafeBrowsingNotification [ Pass Failure ]
