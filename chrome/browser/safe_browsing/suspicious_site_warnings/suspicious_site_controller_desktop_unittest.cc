@@ -23,8 +23,10 @@
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
+#include "components/history/core/browser/history_database_params.h"
 #include "components/history/core/browser/history_service.h"
 #include "components/history/core/test/history_service_test_util.h"
+#include "components/history/core/test/test_history_database.h"
 #include "components/keyed_service/core/service_access_type.h"
 #include "components/safe_browsing/content/browser/interstitials/base_ui_manager.h"
 #include "components/safe_browsing/content/browser/interstitials/ui_manager.h"
@@ -49,7 +51,10 @@ namespace {
 
 std::unique_ptr<KeyedService> BuildTestHistoryService(
     content::BrowserContext* context) {
-  return history::CreateHistoryService(context->GetPath(), /*create_db=*/true);
+  auto history_service = std::make_unique<history::HistoryService>();
+  history_service->Init(
+      history::TestHistoryDatabaseParamsForPath(context->GetPath()));
+  return history_service;
 }
 
 }  // namespace

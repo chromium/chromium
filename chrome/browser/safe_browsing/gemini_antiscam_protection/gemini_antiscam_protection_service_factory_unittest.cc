@@ -11,8 +11,9 @@
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/base/testing_profile_manager.h"
+#include "components/history/core/browser/history_database_params.h"
 #include "components/history/core/browser/history_service.h"
-#include "components/history/core/test/history_service_test_util.h"
+#include "components/history/core/test/test_history_database.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/safe_browsing/core/common/features.h"
 #include "components/safe_browsing/core/common/safe_browsing_prefs.h"
@@ -30,8 +31,10 @@ std::unique_ptr<KeyedService> BuildTestOptimizationGuideKeyedService(
 
 std::unique_ptr<KeyedService> BuildTestHistoryService(
     content::BrowserContext* browser_context) {
-  return history::CreateHistoryService(
-      Profile::FromBrowserContext(browser_context)->GetPath(), true);
+  auto history_service = std::make_unique<history::HistoryService>();
+  history_service->Init(
+      history::TestHistoryDatabaseParamsForPath(browser_context->GetPath()));
+  return history_service;
 }
 
 }  // namespace
