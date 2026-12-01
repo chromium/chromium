@@ -15,7 +15,7 @@ import("//third_party/harfbuzz/harfbuzz.gni")
 declare_args() {
   # Controls whether //ui/gfx uses HarfRust via harfrust_capi instead of
   # HarfBuzz. Only takes effect when `enable_harfrust` is also true.
-  enable_harfrust_gfx = false
+  enable_harfrust_gfx = true
 }
 
 _use_harfrust_gfx = enable_harfrust && enable_harfrust_gfx
