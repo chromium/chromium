@@ -206,6 +206,70 @@ class GenerateGrdTest(unittest.TestCase):
       output_files_base_dir='foo/bar',
     )
 
+  def testSuccessWithDuplicateManifestEntries(self):
+    self._run_test_(
+      'expected_grd.grd',
+      manifest_files=[
+        os.path.join(
+          pathToHere, 'tests', 'generate_grd', 'test_manifest_1.json'
+        ),
+        os.path.join(
+          pathToHere, 'tests', 'generate_grd', 'test_manifest_1.json'
+        ),
+        os.path.join(
+          pathToHere, 'tests', 'generate_grd', 'test_manifest_2.json'
+        ),
+      ],
+    )
+
+  def testConflictingDuplicateManifestEntriesFails(self):
+    with self.assertRaisesRegex(
+      AssertionError, r'Duplicate file test\.html with conflicting paths'
+    ):
+      self._run_test_(
+        'expected_grd.grd',
+        manifest_files=[
+          os.path.join(
+            pathToHere, 'tests', 'generate_grd', 'test_manifest_1.json'
+          ),
+          os.path.join(
+            pathToHere,
+            'tests',
+            'generate_grd',
+            'test_manifest_conflicting.json',
+          ),
+        ],
+      )
+
+  def testEntriesManifestWithImportPathPrefix(self):
+    self._run_test_(
+      'expected_grd_with_entries_manifest.grd',
+      manifest_files=[
+        os.path.join(
+          pathToHere, 'tests', 'generate_grd', 'test_manifest_1.json'
+        ),
+        os.path.join(
+          pathToHere, 'tests', 'generate_grd', 'test_manifest_entries.json'
+        ),
+      ],
+    )
+
+  def testManifestWithServePathPrefixFails(self):
+    with self.assertRaisesRegex(
+      AssertionError, r'Manifest entry with serve_path_prefix'
+    ):
+      self._run_test_(
+        'expected_grd.grd',
+        manifest_files=[
+          os.path.join(
+            pathToHere,
+            'tests',
+            'generate_grd',
+            'test_manifest_serve_path_prefix.json',
+          ),
+        ],
+      )
+
 
 if __name__ == '__main__':
   unittest.main()

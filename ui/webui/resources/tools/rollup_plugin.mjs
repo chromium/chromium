@@ -21,6 +21,11 @@ function joinPaths(a, b) {
   return normalizeSlashes(path.join(a, b));
 }
 
+function isBareModuleSpecifier(specifier) {
+  return !specifier.startsWith('/') && !specifier.startsWith('./') &&
+      !specifier.startsWith('../') && !specifier.includes('://');
+}
+
 /**
  * Determines the path to |source| from the root directory based on the origin
  * of the request for it. For example, if ../a/b.js is requested from
@@ -100,16 +105,29 @@ function getPathForUrl(source, origin, urlPrefix, urlSrcPath, excludes, isCss) {
  *     Used to support absolute "/" style imports that are excluded from
  *     the bundle.
  * @param excludes Imports that should be excluded from the bundle.
- * @param externalPaths Array of mappings from URLs to paths where the
- *     files imported from the URLs can be found, e.g.
+ * @param externalPaths Array of mappings from URLs or bare module specifiers
+ *     to paths where the imported files can be found, e.g.
  *     chrome://resources|gen/ui/webui/resources/tsc/
  */
 export default function plugin(
     rootPath, bundlePath, hostUrl, excludes, externalPaths) {
   const urlsToPaths = new Map();
+  const bareModulePaths = new Map();
   for (const externalPath of externalPaths) {
-    const [url, path] = externalPath.split('|', 2);
-    urlsToPaths.set(url, path);
+    const [url, filePath] = externalPath.split('|', 2);
+    if (isBareModuleSpecifier(url)) {
+      const normalizedPath = normalizeSlashes(filePath);
+      if (bareModulePaths.has(url)) {
+        assert.strictEqual(
+            bareModulePaths.get(url), normalizedPath,
+            `Conflicting external_paths entries for '${url}': ` +
+                `'${bareModulePaths.get(url)}' vs '${normalizedPath}'.`);
+      } else {
+        bareModulePaths.set(url, normalizedPath);
+      }
+    } else {
+      urlsToPaths.set(url, filePath);
+    }
   }
 
   const parentPath = '../';
@@ -130,6 +148,13 @@ export default function plugin(
       // Normalize origin paths to use forward slashes.
       if (origin) {
         origin = normalizeSlashes(origin);
+      }
+
+      if (bareModulePaths.has(source)) {
+        assert.ok(
+            !excludes.includes(source),
+            `Excluding bare module '${source}' is not supported.`);
+        return bareModulePaths.get(source);
       }
 
       for (const [url, path] of urlsToPaths) {

@@ -1,0 +1,9 @@
+{
+  "entries": [
+    {
+      "base_dir": "tests/mojo_bindings_webui_tsc",
+      "import_path_prefix": "chrome/foo",
+      "files": ["bar.mojom-webui.js"]
+    }
+  ]
+}

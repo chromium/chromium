@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "base_dir": "tests/bundle_js/external/mojo",
+      "import_path_prefix": "mojo",
+      "files": ["bindings.mojom-webui.js"]
+    },
+    {
+      "base_dir": "tests/bundle_js/external",
+      "files": ["shared/other.mojom-webui.js"]
+    }
+  ]
+}

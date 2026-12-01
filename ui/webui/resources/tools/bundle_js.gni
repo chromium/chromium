@@ -127,6 +127,19 @@ template("bundle_js") {
     }
     external_paths += [ "//resources/|$resources_path" ]
 
+    if (defined(invoker.external_paths_manifests) &&
+        invoker.external_paths_manifests != []) {
+      assert(
+          !defined(invoker.rollup_config),
+          "bundle_js() 'external_paths_manifests' cannot be used with 'rollup_config'.")
+      assert(
+          defined(invoker.deps) && invoker.deps != [],
+          "bundle_js() requires 'deps' when 'external_paths_manifests' is non-empty.")
+      inputs += invoker.external_paths_manifests
+      args += [ "--external_paths_manifests" ] +
+              rebase_path(invoker.external_paths_manifests, root_build_dir)
+    }
+
     args += [ "--external_paths" ] + external_paths
 
     args += [ "--js_module_in_files" ] + invoker.js_module_in_files

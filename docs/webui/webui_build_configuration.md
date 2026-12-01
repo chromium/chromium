@@ -393,6 +393,12 @@ external_paths: Mappings between absolute URLs and paths where files imported
                 Note: all absolute URLs must either be listed in |excludes| or
                 be mapped in |external_paths|, otherwise a build time error is
                 raised.
+external_paths_manifests: Optional parameter. List of manifest files whose
+                          entries are added to |external_paths| as bare
+                          module-specifier-to-file mappings during bundling
+                          (mapping each `<import_path_prefix>/<file>` or
+                          `<file>` to `<base_dir>/<file>`). Cannot be used if
+                          |rollup_config| is specified.
 out_folder: The location where bundled files will be placed in. Defaults to
             |target_gen_dir|.
 ```

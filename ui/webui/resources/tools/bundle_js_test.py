@@ -352,6 +352,71 @@ class BundleJsTest(unittest.TestCase):
       ['src/foo.js', 'resources/foo_style.css.js'], depfile_d
     )
 
+  def testBundleWithExternalPathsManifests(self):
+    manifest_path = os.path.join(
+      _HERE_DIR, 'tests', 'bundle_js', 'external_paths_manifest.json'
+    )
+    self._run_bundle(
+      [
+        '--host',
+        'fake-host',
+        '--js_module_in_files',
+        'entry_with_manifest.js',
+        '--external_paths_manifests',
+        manifest_path,
+        # Passing the same manifest twice should deduplicate cleanly.
+        manifest_path,
+      ]
+    )
+
+    self._check_bundle_output(
+      'entry_with_manifest.rollup.js', 'entry_with_manifest.rollup.js'
+    )
+    depfile_d = self._read_out_file('depfile.d')
+    self._check_dep_file(
+      [
+        'src/entry_with_manifest.js',
+        'external/mojo/bindings.mojom-webui.js',
+        'external/mojo/helper.js',
+        'external/shared/other.mojom-webui.js',
+      ],
+      depfile_d,
+    )
+
+    # Combining --rollup_config and --external_paths_manifests should fail.
+    with self.assertRaisesRegex(
+      AssertionError,
+      '--external_paths_manifests cannot be used with --rollup_config',
+    ):
+      self._run_bundle(
+        [
+          '--host',
+          'fake-host',
+          '--js_module_in_files',
+          'entry_with_manifest.js',
+          '--rollup_config',
+          os.path.join(_HERE_DIR, 'tests', 'bundle_js', 'dummy.config.mjs'),
+          '--external_paths_manifests',
+          manifest_path,
+        ]
+      )
+
+    # Conflicting bare module entry in --external_paths should fail.
+    with self.assertRaises(RuntimeError) as context:
+      self._run_bundle(
+        [
+          '--host',
+          'fake-host',
+          '--js_module_in_files',
+          'entry_with_manifest.js',
+          '--external_paths',
+          'mojo/bindings.mojom-webui.js|other/path/bindings.mojom-webui.js',
+          '--external_paths_manifests',
+          manifest_path,
+        ]
+      )
+    self.assertIn('Conflicting external_paths entries', str(context.exception))
+
 
 if __name__ == '__main__':
   unittest.main()

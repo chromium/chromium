@@ -188,24 +188,50 @@ def main(argv):
         )
 
     if args.manifest_files != None:  # noqa: E711
+      seen_files = {}
       for manifest_file in args.manifest_files:
         manifest_path = os.path.normpath(os.path.join(_CWD, manifest_file))
         with open(manifest_path, 'r', encoding='utf-8') as f:
           data = json.load(f)
-          base_dir = os.path.normpath(os.path.join(_CWD, data['base_dir']))
-          for filename in data['files']:
-            filepath = os.path.join(base_dir, filename)
-            rebased_path = os.path.relpath(filepath, args.root_gen_dir)
-            rebased_path = rebased_path.replace('\\', '/')
-            grd_file.write(
-              _generate_include_row(
-                args.grd_prefix,
-                filename,
-                '${root_gen_dir}/' + rebased_path,
-                resource_path_rewrites,
-                args.resource_path_prefix,
-              )
+          # Support both multi-entry Mojo manifests (`entries`) and standard
+          # single-directory manifests (`base_dir` + `files`).
+          entries = data['entries'] if 'entries' in data else [data]
+          for entry in entries:
+            assert not entry.get('serve_path_prefix'), (
+              f'Manifest entry with serve_path_prefix '
+              f'("{entry["serve_path_prefix"]}") cannot be packaged by '
+              f'generate_grd.py ({manifest_file}).'
             )
+            base_dir = os.path.normpath(os.path.join(_CWD, entry['base_dir']))
+            import_path_prefix = (
+              entry.get('import_path_prefix', '').replace('\\', '/').strip('/')
+            )
+            for filename in entry['files']:
+              filename = filename.replace('\\', '/').lstrip('/')
+              resource_name = (
+                f'{import_path_prefix}/{filename}'
+                if import_path_prefix
+                else filename
+              )
+              filepath = os.path.join(base_dir, filename)
+              rebased_path = os.path.relpath(filepath, args.root_gen_dir)
+              rebased_path = rebased_path.replace('\\', '/')
+              if resource_name in seen_files:
+                assert seen_files[resource_name] == rebased_path, (
+                  f'Duplicate file {resource_name} with conflicting paths: '
+                  f'{seen_files[resource_name]} vs {rebased_path}'
+                )
+                continue
+              seen_files[resource_name] = rebased_path
+              grd_file.write(
+                _generate_include_row(
+                  args.grd_prefix,
+                  resource_name,
+                  '${root_gen_dir}/' + rebased_path,
+                  resource_path_rewrites,
+                  args.resource_path_prefix,
+                )
+              )
 
     end_template = (
       GRDP_END_TEMPLATE if args.out_grd.endswith('.grdp') else GRD_END_TEMPLATE

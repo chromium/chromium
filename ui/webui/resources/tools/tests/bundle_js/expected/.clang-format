@@ -1,0 +1,3 @@
+# Rollup golden test outputs (e.g. //# sourceMappingURL=...) must not be
+# reformatted.
+DisableFormat: true
