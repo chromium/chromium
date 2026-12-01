@@ -24,7 +24,6 @@ static_library("pages") {
     "//ash/constants",
     "//ash/strings",
     "//build:branding_buildflags",
-    "//chrome/browser/apps/app_service",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/ui/webui/ash/settings/pages/a11y",
     "//chrome/browser/ui/webui/ash/settings/pages/about",

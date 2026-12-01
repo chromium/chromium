@@ -54,7 +54,7 @@ OsSettingsSections::OsSettingsSections(
     ArcAppListPrefs* arc_app_list_prefs,
     signin::IdentityManager* identity_manager,
     CupsPrintersManager* printers_manager,
-    apps::AppServiceProxy* app_service_proxy,
+    apps::AppService* app_service,
     eche_app::EcheAppManager* eche_app_manager) {
   CHECK(metrics_service_getter);
   CHECK(url_loader_factory);
@@ -90,9 +90,9 @@ OsSettingsSections::OsSettingsSections(
              std::make_unique<PersonalizationSection>(
                  profile, search_tag_registry, prefs));
 
-  AddSection(mojom::Section::kApps, std::make_unique<AppsSection>(
-                                        profile, search_tag_registry, prefs,
-                                        arc_app_list_prefs, app_service_proxy));
+  AddSection(mojom::Section::kApps,
+             std::make_unique<AppsSection>(profile, search_tag_registry, prefs,
+                                           arc_app_list_prefs, app_service));
 
   AddSection(
       mojom::Section::kPrivacyAndSecurity,

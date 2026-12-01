@@ -10,12 +10,12 @@
 #include "ash/constants/chrome_webui_url_constants.h"
 #include "ash/constants/url_constants.h"
 #include "ash/strings/grit/ash_strings.h"
+#include "base/check_deref.h"
 #include "base/containers/span.h"
 #include "base/feature_list.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/no_destructor.h"
 #include "base/strings/utf_string_conversions.h"
-#include "chrome/browser/apps/app_service/app_service_proxy.h"
 #include "chrome/browser/ash/arc/arc_util.h"
 #include "chrome/browser/ash/child_accounts/on_device_controls/app_controls_service_factory.h"
 #include "chrome/browser/ui/webui/ash/settings/pages/apps/android_apps_handler.h"
@@ -489,11 +489,11 @@ AppsSection::AppsSection(Profile* profile,
                          SearchTagRegistry* search_tag_registry,
                          PrefService* pref_service,
                          ArcAppListPrefs* arc_app_list_prefs,
-                         apps::AppServiceProxy* app_service_proxy)
+                         apps::AppService* app_service)
     : OsSettingsSection(profile, search_tag_registry),
       pref_service_(pref_service),
       arc_app_list_prefs_(arc_app_list_prefs),
-      app_service_proxy_(app_service_proxy),
+      app_service_(CHECK_DEREF(app_service)),
       is_arc_allowed_(arc::IsArcAllowedForProfile(profile)) {
   SearchTagRegistry::ScopedTagUpdater updater = registry()->StartUpdate();
   updater.AddSearchTags(GetAppsSearchConcepts());
@@ -660,7 +660,7 @@ void AppsSection::AddLoadTimeData(content::WebUIDataSource* html_source) {
 
 void AppsSection::AddHandlers(content::WebUI* web_ui) {
   web_ui->AddMessageHandler(
-      std::make_unique<AndroidAppsHandler>(profile(), app_service_proxy_));
+      std::make_unique<AndroidAppsHandler>(profile(), &app_service_.get()));
   if (arc::IsArcVmEnabled()) {
     web_ui->AddMessageHandler(std::make_unique<GuestOsHandler>(profile()));
   }

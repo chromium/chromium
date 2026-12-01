@@ -12,13 +12,16 @@
 #include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
-#include "chrome/browser/apps/app_service/app_service_proxy_forward.h"
 #include "chrome/browser/ui/webui/ash/settings/pages/os_settings_section.h"
 
 class ApplicationLocaleStorage;
 class ArcAppListPrefs;
 class PrefService;
 class Profile;
+
+namespace apps {
+class AppService;
+}  // namespace apps
 
 namespace metrics {
 class MetricsService;
@@ -72,8 +75,8 @@ class OsSettingsSections {
       base::RepeatingCallback<::metrics::MetricsService*()>;
 
   // `local_state`, `application_locale_storage`,
-  // `browser_policy_connector_ash`, and `timezone_resolver_manager` must be
-  // non-null and must outlive `this`.
+  // `browser_policy_connector_ash`, `timezone_resolver_manager` and
+  // `app_service` must be non-null and must outlive `this`.
   // `metrics_service_getter` and `url_loader_factory` must be non-null.
   OsSettingsSections(
       PrefService* local_state,
@@ -90,7 +93,7 @@ class OsSettingsSections {
       ArcAppListPrefs* arc_app_list_prefs,
       signin::IdentityManager* identity_manager,
       CupsPrintersManager* printers_manager,
-      apps::AppServiceProxy* app_service_proxy,
+      apps::AppService* app_service,
       eche_app::EcheAppManager* eche_app_manager);
   OsSettingsSections(const OsSettingsSections& other) = delete;
   OsSettingsSections& operator=(const OsSettingsSections& other) = delete;

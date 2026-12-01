@@ -7,13 +7,17 @@
 
 #include "ash/public/cpp/message_center_ash.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/values.h"
-#include "chrome/browser/apps/app_service/app_service_proxy_forward.h"
 #include "chrome/browser/ash/app_list/arc/arc_app_list_prefs.h"
 #include "chrome/browser/ui/webui/ash/settings/pages/os_settings_section.h"
 #include "components/prefs/pref_change_registrar.h"
 
 class PrefService;
+
+namespace apps {
+class AppService;
+}  // namespace apps
 
 namespace content {
 class WebUIDataSource;
@@ -28,11 +32,13 @@ class AppsSection : public OsSettingsSection,
                     public ArcAppListPrefs::Observer,
                     public MessageCenterAsh::Observer {
  public:
+  // `app_service` must not be null, and must outlive `this`. It is the
+  // AppService of the user of `profile`.
   AppsSection(Profile* profile,
               SearchTagRegistry* search_tag_registry,
               PrefService* pref_service,
               ArcAppListPrefs* arc_app_list_prefs,
-              apps::AppServiceProxy* app_service_proxy);
+              apps::AppService* app_service);
   ~AppsSection() override;
 
   // OsSettingsSection:
@@ -60,7 +66,8 @@ class AppsSection : public OsSettingsSection,
 
   raw_ptr<PrefService> pref_service_;
   raw_ptr<ArcAppListPrefs> arc_app_list_prefs_;
-  raw_ptr<apps::AppServiceProxy> app_service_proxy_;
+  // The AppService of the user of `profile()`. Passed to AndroidAppsHandler.
+  const raw_ref<apps::AppService> app_service_;
   PrefChangeRegistrar pref_change_registrar_;
   const bool is_arc_allowed_;
 };
