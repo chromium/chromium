@@ -29,7 +29,9 @@ MessageCenterStatsCollector::NotificationStats::~NotificationStats() = default;
 
 void MessageCenterStatsCollector::NotificationStats::CollectAction(
     NotificationActionType type) {
-  CHECK(!id_.empty(), base::NotFatalUntil::M163);
+  // TODO(crbug.com/589245029): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(!id_.empty());
 
   UMA_HISTOGRAM_ENUMERATION("Notifications.Actions", type,
                             NOTIFICATION_ACTION_COUNT);
