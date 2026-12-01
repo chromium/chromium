@@ -12,6 +12,11 @@ URL: https://github.com/google/bundletool
 Description:
 Bundletool is a tool to manipulate Android App Bundles.
 
+The CIPD package contains bundletool.jar as well as a GraalVM native-image
+executable of it (bundletool, for Linux x86_64 hosts), which is built by
+3pp/3pp.py with Oracle GraalVM, which is licensed under the GraalVM Free Terms
+and Conditions.
+
 Local Modifications:
 None
 
