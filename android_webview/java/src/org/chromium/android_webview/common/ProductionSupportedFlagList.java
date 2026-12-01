@@ -201,6 +201,9 @@ public final class ProductionSupportedFlagList {
                         + " back-pressure in this case. This can result in wasted work and "
                         + " contention, but should regularize the timing of client rendering."),
         Flag.baseFeature(
+                NetFeatures.ADDITIONAL_DELAY_MAIN_JOB,
+                "Adds an additional delay to the main job to increase HTTP/3 usage."),
+        Flag.baseFeature(
                 NetFeatures.ADDRESS_SORTER_CONNECT_CACHE,
                 "Enables caching the results of UDP connect() results in AddressSorterPosix."),
         Flag.baseFeature(

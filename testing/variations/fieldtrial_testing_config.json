@@ -1208,6 +1208,24 @@
             ]
         }
     ],
+    "AndroidWebViewDelayMainJobFollowup": [
+        {
+            "platforms": [
+                "android_webview"
+            ],
+            "experiments": [
+                {
+                    "name": "EnabledWith50ms_20261130",
+                    "params": {
+                        "AdditionalDelay": "50ms"
+                    },
+                    "enable_features": [
+                        "AdditionalDelayMainJob"
+                    ]
+                }
+            ]
+        }
+    ],
     "AndroidWebViewPreconnectManagerDirectFastPath": [
         {
             "platforms": [
