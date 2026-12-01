@@ -8,6 +8,7 @@
 #import <string>
 #import <vector>
 
+#import "base/apple/foundation_util.h"
 #import "base/test/scoped_feature_list.h"
 #import "components/feature_engagement/public/event_constants.h"
 #import "components/feature_engagement/public/feature_constants.h"
@@ -29,6 +30,7 @@
 #import "ios/chrome/browser/history/model/history_service_factory.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_service_factory.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
+#import "ios/chrome/browser/location_bar/ui_bundled/location_bar_constants.h"
 #import "ios/chrome/browser/location_bar/ui_bundled/location_bar_view_controller.h"
 #import "ios/chrome/browser/omnibox/ui/omnibox_focus_delegate.h"
 #import "ios/chrome/browser/search_engines/model/template_url_service_factory.h"
@@ -55,11 +57,14 @@
 #import "ios/chrome/browser/shared/public/commands/settings_commands.h"
 #import "ios/chrome/browser/shared/public/commands/tab_picker_commands.h"
 #import "ios/chrome/browser/shared/public/commands/toolbar_commands.h"
+#import "ios/chrome/browser/shared/public/features/features.h"
+#import "ios/chrome/browser/shared/ui/util/vertical_bar_util.h"
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/fullscreen/toolbars_size_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/fake_url_loading_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_notifier_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_params.h"
+#import "ios/chrome/test/app/uikit_test_util.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
@@ -479,6 +484,75 @@ TEST_F(LocationBarCoordinatorTest, URLInfoForView) {
   EXPECT_NSEQ(@"Test Title", url_info.title);
 
   [coordinator_ stop];
+}
+
+// Starts `coordinator` and shows its location bar, with voice search enabled,
+// in a window with compact width and height (iPhone Duo folded in landscape).
+// Returns the window, which the caller hides.
+UIWindow* ShowLocationBarInFoldedWindow(LocationBarCoordinator* coordinator) {
+  [coordinator start];
+  LocationBarViewController* view_controller =
+      base::apple::ObjCCastStrict<LocationBarViewController>(
+          coordinator.locationBarViewController);
+  view_controller.voiceSearchEnabled = YES;
+  // The location bar only gets the overridden size classes in a window.
+  UIWindow* window = [[UIWindow alloc]
+      initWithWindowScene:chrome_test_util::GetAnyWindowScene()];
+  window.traitOverrides.horizontalSizeClass = UIUserInterfaceSizeClassCompact;
+  window.traitOverrides.verticalSizeClass = UIUserInterfaceSizeClassCompact;
+  window.rootViewController = view_controller;
+  window.hidden = NO;
+  [window layoutIfNeeded];
+  return window;
+}
+
+// Checks that `coordinator`'s omnibox shows the share button instead of voice
+// search in the iPhone Duo folded layout, also in compact height (folded
+// landscape), and voice search again when unfolded.
+void ExpectShareButtonWhenDuoFolded(LocationBarCoordinator* coordinator) {
+  UIWindow* window = ShowLocationBarInFoldedWindow(coordinator);
+  UIView* view = window.rootViewController.view;
+
+  EXPECT_TRUE(
+      chrome_test_util::FindViewById(view, kOmniboxShareButtonIdentifier));
+  EXPECT_FALSE(chrome_test_util::FindViewById(
+      view, kOmniboxVoiceSearchButtonIdentifier));
+
+  // Unfolded, voice search comes back.
+  window.traitOverrides.horizontalSizeClass = UIUserInterfaceSizeClassRegular;
+  [window layoutIfNeeded];
+  EXPECT_TRUE(chrome_test_util::FindViewById(
+      view, kOmniboxVoiceSearchButtonIdentifier));
+  window.hidden = YES;
+  window.rootViewController = nil;
+}
+
+// Tests the omnibox's share button in the iPhone Duo folded layout with the
+// Legacy toolbar, whose share button is hidden for the vertical sidebar.
+TEST_F(LocationBarCoordinatorTest, ShowsShareButtonWhenDuoFolded) {
+  ScopedDuoVerticalBarSupportedForTesting duo_supported;
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(kChromeNextIa);
+  ExpectShareButtonWhenDuoFolded(coordinator_);
+}
+
+// Tests that the omnibox keeps voice search in the iPhone Duo folded layout
+// with the Next IA old design toolbar, which keeps its share button as the
+// vertical sidebar isn't shown in the Next IA yet.
+TEST_F(LocationBarCoordinatorTest,
+       ShowsVoiceSearchWhenDuoFoldedNextIaOldDesign) {
+  ScopedDuoVerticalBarSupportedForTesting duo_supported;
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures({kChromeNextIa, kNextOldDesign}, {});
+  UIWindow* window = ShowLocationBarInFoldedWindow(coordinator_);
+  UIView* view = window.rootViewController.view;
+
+  EXPECT_TRUE(chrome_test_util::FindViewById(
+      view, kOmniboxVoiceSearchButtonIdentifier));
+  EXPECT_FALSE(
+      chrome_test_util::FindViewById(view, kOmniboxShareButtonIdentifier));
+  window.hidden = YES;
+  window.rootViewController = nil;
 }
 
 }  // namespace

@@ -128,6 +128,20 @@ TEST_F(VerticalBarUtilTest, InactiveWithoutSystemBarEdge) {
       TraitsWithHorizontalSizeClass(UIUserInterfaceSizeClassCompact)));
 }
 
+// Tests that the frame set for testing replaces the column's, including no
+// column, and that the system's applies again after.
+TEST_F(VerticalBarUtilTest, ColumnFrameForTesting) {
+  UIView* view = [[UIView alloc] initWithFrame:kFoldedViewBounds];
+  const CGRect column = CGRectMake(382, 0, 84, 678);
+  {
+    ScopedVerticalBarColumnFrameForTesting column_frame(column);
+    EXPECT_TRUE(CGRectEqualToRect(column, VerticalBarColumnFrame(view)));
+    column_frame.SetFrame(CGRectNull);
+    EXPECT_TRUE(CGRectIsNull(VerticalBarColumnFrame(view)));
+  }
+  EXPECT_TRUE(CGRectIsNull(VerticalBarColumnFrame(view)));
+}
+
 // Tests that there's no column frame when the bar is inactive.
 TEST_F(VerticalBarUtilTest, NoColumnFrameWhenInactive) {
   UIView* view = [[UIView alloc] initWithFrame:kFoldedViewBounds];

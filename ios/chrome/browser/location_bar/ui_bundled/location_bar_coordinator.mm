@@ -541,6 +541,10 @@ struct AIHubBadgeActiveWindowsData : public base::SupportsUserData::Data {
   self.viewController.active = active;
 }
 
+- (void)updateShareButtonGuide {
+  [self.viewController updateShareButtonGuide];
+}
+
 - (void)setTopPosition:(BOOL)topPosition {
   self.mediator.topPosition = topPosition;
 }

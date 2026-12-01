@@ -59,9 +59,11 @@
 #import "ios/chrome/browser/shared/public/commands/text_zoom_commands.h"
 #import "ios/chrome/browser/shared/public/commands/toolbar_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
+#import "ios/chrome/browser/shared/ui/elements/vertical_sidebar_view.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
+#import "ios/chrome/browser/shared/ui/util/vertical_bar_util.h"
 #import "ios/chrome/browser/signin/model/authentication_service.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
 #import "ios/chrome/browser/signin/model/identity_manager_factory.h"
@@ -85,6 +87,7 @@
 #import "ios/chrome/browser/toolbar/ui/toolbar_constants.h"
 #import "ios/chrome/browser/toolbar/ui/toolbar_utils.h"
 #import "ios/chrome/browser/toolbar/ui/toolbar_view_controller.h"
+#import "ios/chrome/browser/toolbar/ui/vertical_sidebar_view_controller.h"
 #import "ios/chrome/browser/web/model/web_navigation_browser_agent.h"
 #import "ios/chrome/common/ui/util/constraints_ui_util.h"
 #import "ios/chrome/common/ui/util/ui_util.h"
@@ -233,10 +236,15 @@ inline LayoutStateToolbarPassKey PassKey() {
   /// Command handler for showing the IPH.
   id<HelpCommands> _helpHandler;
   /// Mediator for the state of the toolbars' control buttons, shared by the
-  /// toolbars.
+  /// surfaces showing them. Only used by the vertical sidebar in the Legacy
+  /// IA, so only created on iPhone Duo there.
   ToolbarButtonsMediator* _toolbarButtonsMediator;
-  /// Actions of the toolbars' control buttons, shared by the toolbars.
+  /// Actions of the toolbars' control buttons, shared by the surfaces showing
+  /// them.
   ToolbarButtonActions* _toolbarButtonActions;
+  /// Vertical sidebar showing the toolbars' control buttons in the system
+  /// vertical bar column (iPhone Duo folded), or nil elsewhere.
+  VerticalSidebarViewController* _verticalSidebarViewController;
   /// Top toolbar mediator.
   ToolbarMediator* _topToolbarMediator;
   /// Top toolbar view controller.
@@ -289,6 +297,7 @@ inline LayoutStateToolbarPassKey PassKey() {
   }
   // Set a default position, overridden by `setInitialOmniboxPosition` below.
   _omniboxPosition = ToolbarType::kPrimary;
+  const bool nextIAEnabled = IsChromeNextIaEnabled();
 
   Browser* browser = self.browser;
   _browserLayoutState = browser->GetBrowserLayoutState();
@@ -297,7 +306,7 @@ inline LayoutStateToolbarPassKey PassKey() {
       startDispatchingToTarget:self
                    forProtocol:@protocol(FakeboxFocuser)];
 
-  if (IsBestOfAppGuidedTourEnabled() && !IsChromeNextIaEnabled()) {
+  if (IsBestOfAppGuidedTourEnabled() && !nextIAEnabled) {
     [self.browser->GetCommandDispatcher()
         startDispatchingToTarget:self
                      forProtocol:@protocol(GuidedTourCommands)];
@@ -316,7 +325,7 @@ inline LayoutStateToolbarPassKey PassKey() {
                    forProtocol:@protocol(ReaderModeChipCommands)];
   BOOL isToolbarAtBottom = [self isToolbarPositionBottom];
 
-  if (IsChromeNextIaEnabled()) {
+  if (nextIAEnabled) {
     [self createToolbarButtonsMediatorAndActions];
     _topLocationBarCoordinator =
         [self createLocationBarCoordinatorActive:!isToolbarAtBottom
@@ -407,6 +416,17 @@ inline LayoutStateToolbarPassKey PassKey() {
     return;
   }
 
+  // On iPhone Duo, the vertical sidebar shows the control buttons whenever the
+  // device is folded, so it's part of the app for its whole lifetime. The
+  // Legacy toolbars have their own pipeline for their buttons, so only the
+  // sidebar needs this one in the Legacy IA.
+  // TODO(crbug.com/585168435): Also create the sidebar in the Next IA, once its
+  // toolbars hide their control buttons for it.
+  if (IsDuoVerticalBarSupported()) {
+    [self createToolbarButtonsMediatorAndActions];
+    _verticalSidebarViewController = [self createVerticalSidebarViewController];
+  }
+
   self.locationBarCoordinator =
       [[LocationBarCoordinator alloc] initWithBrowser:browser];
   self.locationBarCoordinator.delegate = self.omniboxFocusDelegate;
@@ -422,10 +442,8 @@ inline LayoutStateToolbarPassKey PassKey() {
       self.toolbarHeightDelegate;
   [self.secondaryToolbarCoordinator start];
 
-  if (!IsChromeNextIaEnabled()) {
-    self.orchestrator = [[OmniboxFocusOrchestrator alloc] init];
-    [self updateOrchestratorAnimatee];
-  }
+  self.orchestrator = [[OmniboxFocusOrchestrator alloc] init];
+  [self updateOrchestratorAnimatee];
 
   if (IsBottomOmniboxAvailable()) {
     [self.legacyToolbarMediator setInitialOmniboxPosition];
@@ -454,10 +472,12 @@ inline LayoutStateToolbarPassKey PassKey() {
     return;
   }
 
+  [_toolbarButtonsMediator disconnect];
+  _toolbarButtonsMediator = nil;
+  _toolbarButtonActions = nil;
+  _verticalSidebarViewController = nil;
+
   if (IsChromeNextIaEnabled()) {
-    [_toolbarButtonsMediator disconnect];
-    _toolbarButtonsMediator = nil;
-    _toolbarButtonActions = nil;
     [_topToolbarMediator disconnect];
     _topToolbarMediator = nil;
     [_topLocationBarCoordinator stop];
@@ -520,6 +540,10 @@ inline LayoutStateToolbarPassKey PassKey() {
   self.secondaryToolbarCoordinator.baseViewController = baseViewController;
 }
 
+- (UIViewController*)verticalSidebarViewController {
+  return _verticalSidebarViewController;
+}
+
 - (UIViewController*)primaryToolbarViewController {
   if (IsChromeNextIaEnabled()) {
     return _topToolbarViewController;
@@ -536,6 +560,38 @@ inline LayoutStateToolbarPassKey PassKey() {
 
 - (UIView*)shareButton {
   return self.primaryToolbarCoordinator.shareButton;
+}
+
+- (void)setVerticalSidebarActive:(BOOL)active {
+  // TODO(crbug.com/585168435): Hide the Next IA toolbars' control buttons.
+  CHECK(!IsChromeNextIaEnabled());
+  VerticalSidebarViewController* sidebar = _verticalSidebarViewController;
+  CHECK(sidebar);
+  if (sidebar.active == active) {
+    return;
+  }
+  // Only one button owns each named layout guide: the toolbars release them by
+  // hiding their buttons before the sidebar takes them, and the sidebar
+  // releases them before the toolbars show their buttons again.
+  if (active) {
+    [self setToolbarControlButtonsHiddenForVerticalSidebar:YES];
+    // The toolbar's hidden share button may have released the share guide,
+    // which the omnibox's share button, shown while folded, takes back.
+    [self.locationBarCoordinator updateShareButtonGuide];
+    // Activating the sidebar loads its view, so it must happen before the
+    // sidebar is synced as a consumer.
+    sidebar.active = YES;
+    [_toolbarButtonsMediator addConsumer:sidebar];
+  } else {
+    sidebar.active = NO;
+    [self setToolbarControlButtonsHiddenForVerticalSidebar:NO];
+    [_toolbarButtonsMediator removeConsumer:sidebar];
+  }
+}
+
+- (void)setVerticalSidebarOuterEdge:(UIRectEdge)outerEdge {
+  CHECK(_verticalSidebarViewController);
+  _verticalSidebarViewController.view.outerEdge = outerEdge;
 }
 
 // Public and in `ToolbarMediatorDelegate`.
@@ -854,6 +910,7 @@ inline LayoutStateToolbarPassKey PassKey() {
   for (id<ToolbarCoordinatee> coordinator in self.coordinators) {
     [coordinator.popupMenuUIUpdater updateUIForOverflowMenuIPHDisplayed];
   }
+  [_verticalSidebarViewController updateUIForOverflowMenuIPHDisplayed];
 }
 
 - (void)updateUIForIPHDismissed {
@@ -864,6 +921,7 @@ inline LayoutStateToolbarPassKey PassKey() {
   for (id<ToolbarCoordinatee> coordinator in self.coordinators) {
     [coordinator.popupMenuUIUpdater updateUIForIPHDismissed];
   }
+  [_verticalSidebarViewController updateUIForIPHDismissed];
 }
 
 - (void)setOverflowMenuBlueDot:(BOOL)hasBlueDot {
@@ -876,6 +934,7 @@ inline LayoutStateToolbarPassKey PassKey() {
   for (id<ToolbarCoordinatee> coordinator in self.coordinators) {
     [coordinator.popupMenuUIUpdater setOverflowMenuBlueDot:hasBlueDot];
   }
+  [_verticalSidebarViewController setOverflowMenuBlueDot:hasBlueDot];
 }
 
 #pragma mark - PrimaryToolbarViewControllerDelegate
@@ -1453,13 +1512,7 @@ inline LayoutStateToolbarPassKey PassKey() {
                                          topPosition:topPosition];
   toolbarViewController.layoutGuideCenter =
       LayoutGuideCenterForBrowser(browser);
-  ToolbarButtonFactory* toolbarButtonFactory =
-      [[ToolbarButtonFactory alloc] initWithIncognito:incognito];
-  if (!incognito) {
-    toolbarButtonFactory.geminiHandler =
-        HandlerForProtocol(browser->GetCommandDispatcher(), GeminiCommands);
-  }
-  toolbarViewController.buttonFactory = toolbarButtonFactory;
+  toolbarViewController.buttonFactory = [self createToolbarButtonFactory];
   toolbarViewController.buttonActions = _toolbarButtonActions;
   toolbarViewController.mutator = mediator;
   toolbarViewController.browserCoordinatorHandler =
@@ -1554,6 +1607,45 @@ inline LayoutStateToolbarPassKey PassKey() {
         HandlerForProtocol(dispatcher, ActorOverlayCommands);
   }
   _toolbarButtonsMediator.tabGridMenuConsumer = _toolbarButtonActions;
+}
+
+// Creates a factory for the buttons of the Next IA toolbars and of the vertical
+// sidebar. Outside incognito, the buttons hide the Gemini floaty while their
+// context menu shows.
+- (ToolbarButtonFactory*)createToolbarButtonFactory {
+  BOOL incognito = self.profile->IsOffTheRecord();
+  ToolbarButtonFactory* factory =
+      [[ToolbarButtonFactory alloc] initWithIncognito:incognito];
+  if (!incognito) {
+    factory.geminiHandler = HandlerForProtocol(
+        self.browser->GetCommandDispatcher(), GeminiCommands);
+  }
+  return factory;
+}
+
+// Creates the vertical sidebar, with the shared buttons' actions.
+- (VerticalSidebarViewController*)createVerticalSidebarViewController {
+  BOOL incognito = self.profile->IsOffTheRecord();
+  VerticalSidebarViewController* sidebar =
+      [[VerticalSidebarViewController alloc]
+          initWithButtonFactory:[self createToolbarButtonFactory]
+                        actions:_toolbarButtonActions
+              layoutGuideCenter:LayoutGuideCenterForBrowser(self.browser)];
+  if (incognito) {
+    sidebar.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+  }
+  return sidebar;
+}
+
+// Hides the toolbars' control buttons while the vertical sidebar shows them, or
+// shows them again.
+- (void)setToolbarControlButtonsHiddenForVerticalSidebar:(BOOL)hidden {
+  // The sidebar shows the secondary toolbar's buttons, which the primary
+  // toolbar also has when the toolbar isn't split (e.g. folded landscape).
+  [self.primaryToolbarCoordinator
+      setControlButtonsHiddenForVerticalSidebar:hidden];
+  [self.secondaryToolbarCoordinator
+      setControlButtonsHiddenForVerticalSidebar:hidden];
 }
 
 // Creates a new toolbar mediator.

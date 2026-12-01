@@ -51,6 +51,10 @@ class WebState;
 // Shows the animation when transitioning to a prerendered page.
 - (void)showPrerenderingAnimation;
 
+// Hides the control buttons while the vertical sidebar (iPhone Duo folded)
+// shows them, or lets them follow their usual visibility rules again.
+- (void)setControlButtonsHiddenForVerticalSidebar:(BOOL)hidden;
+
 @end
 
 #endif  // IOS_CHROME_BROWSER_TOOLBAR_LEGACY_UI_BUNDLED_ADAPTIVE_TOOLBAR_COORDINATOR_H_

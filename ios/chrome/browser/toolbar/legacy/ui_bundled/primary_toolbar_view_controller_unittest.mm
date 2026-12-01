@@ -11,9 +11,15 @@
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/buttons/legacy_toolbar_button_factory.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/buttons/toolbar_button_visibility_configuration.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/buttons/toolbar_style.h"
+#import "ios/chrome/browser/toolbar/legacy/ui_bundled/buttons/toolbar_tab_grid_button.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/primary_toolbar_view.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/public/toolbar_constants.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/public/toolbar_type.h"
+#import "ios/chrome/browser/toolbar/legacy/ui_bundled/secondary_toolbar_view.h"
+#import "ios/chrome/browser/toolbar/legacy/ui_bundled/secondary_toolbar_view_controller.h"
+#import "ios/chrome/browser/toolbar/ui/buttons/toolbar_button_actions.h"
+#import "ios/chrome/browser/toolbar/ui/buttons/toolbar_button_factory.h"
+#import "ios/chrome/browser/toolbar/ui/vertical_sidebar_view_controller.h"
 #import "ios/chrome/test/app/uikit_test_util.h"
 #import "testing/platform_test.h"
 
@@ -149,4 +155,55 @@ TEST_F(PrimaryToolbarViewControllerTest,
   [window_ layoutIfNeeded];
   EXPECT_GT(CGRectGetMinX(location_bar.frame),
             CGRectGetMinX(safe_area) + kExpandedLocationBarHorizontalMargin);
+}
+
+// Tests that the vertical sidebar's buttons own the named layout guides while
+// the toolbars' buttons are hidden for it, when the toolbar isn't split, and
+// that the primary toolbar's buttons own them again once the sidebar goes away.
+// The toolbars and the sidebar are updated in the order
+// `MainToolbarCoordinator` uses.
+TEST_F(PrimaryToolbarViewControllerTest, SidebarOwnsGuidesInCompactHeight) {
+  SecondaryToolbarViewController* secondary =
+      [[SecondaryToolbarViewController alloc] init];
+  secondary.buttonFactory = ButtonFactory(ToolbarType::kSecondary);
+  secondary.layoutGuideCenter = layout_guide_center_;
+  // In the window too, so that its own buttons get the window's size classes.
+  [window_ addSubview:secondary.view];
+  VerticalSidebarViewController* sidebar =
+      [[VerticalSidebarViewController alloc]
+          initWithButtonFactory:[[ToolbarButtonFactory alloc]
+                                    initWithIncognito:NO]
+                        actions:[[ToolbarButtonActions alloc] init]
+              layoutGuideCenter:layout_guide_center_];
+  [window_ addSubview:sidebar.view];
+
+  [view_controller_ setControlButtonsHiddenForVerticalSidebar:YES];
+  [secondary setControlButtonsHiddenForVerticalSidebar:YES];
+  sidebar.active = YES;
+  [window_ layoutIfNeeded];
+  // Later visibility updates of the hidden buttons don't take the guides back.
+  SecondaryToolbarView* secondary_view =
+      base::apple::ObjCCastStrict<SecondaryToolbarView>(secondary.view);
+  for (LegacyToolbarButton* button in [view_.allButtons
+           arrayByAddingObjectsFromArray:secondary_view.allButtons]) {
+    [button updateHiddenInCurrentSizeClass];
+  }
+  for (GuideName* guide in @[
+         kToolsMenuGuide, kTabSwitcherGuide, kBackButtonGuide,
+         kForwardButtonGuide
+       ]) {
+    EXPECT_TRUE([[layout_guide_center_ referencedViewUnderName:guide]
+        isDescendantOfView:sidebar.view])
+        << guide.UTF8String;
+  }
+
+  sidebar.active = NO;
+  [view_controller_ setControlButtonsHiddenForVerticalSidebar:NO];
+  [secondary setControlButtonsHiddenForVerticalSidebar:NO];
+  EXPECT_EQ(view_.toolsMenuButton,
+            [layout_guide_center_ referencedViewUnderName:kToolsMenuGuide]);
+  EXPECT_EQ(view_.tabGridButton,
+            [layout_guide_center_ referencedViewUnderName:kTabSwitcherGuide]);
+  EXPECT_EQ(view_.backButton,
+            [layout_guide_center_ referencedViewUnderName:kBackButtonGuide]);
 }

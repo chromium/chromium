@@ -62,6 +62,7 @@
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
+#import "ios/chrome/browser/shared/ui/util/vertical_bar_util.h"
 #import "ios/chrome/browser/sharing/ui_bundled/sharing_metrics.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/public/toolbar_type.h"
 #import "ios/chrome/common/NSString+Chromium.h"
@@ -335,10 +336,38 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
     return;
   }
 
-  BOOL shouldShowVoiceSearch = !IsCompactWidth(self) || IsCompactHeight(self);
+  // In the iPhone Duo folded layout, the share button moves from the toolbar
+  // into the omnibox, also in landscape (compact height). A width that isn't
+  // compact, including the unspecified one before the view is in a window,
+  // keeps voice search, so that Share isn't shown (and logged) spuriously.
+  // TODO(crbug.com/585168435): Also in the Next IA old design, once the
+  // vertical sidebar hides its toolbar's share button.
+  BOOL isDuoFoldedWithSidebar =
+      !IsChromeNextIaEnabled() && IsDuoFoldedLayout(self.traitCollection);
+  BOOL shouldShowVoiceSearch =
+      !IsCompactWidth(self) ||
+      (IsCompactHeight(self) && !isDuoFoldedWithSidebar);
 
   self.trailingButtonState =
       shouldShowVoiceSearch ? kVoiceSearchButton : kShareButton;
+}
+
+- (void)updateShareButtonGuide {
+  if (!self.viewLoaded || _textOnly) {
+    return;
+  }
+  BOOL isActive = self.active || !IsChromeNextIaEnabled();
+  BOOL isShareButtonActive =
+      isActive && self.trailingButtonState == kShareButton &&
+      !self.hideShareButtonWhileOnIncognitoNTP && self.shareButtonEnabled;
+  UIView* trailingButton = self.locationBarSteadyView.trailingButton;
+  if (isShareButtonActive) {
+    [self.layoutGuideCenter referenceView:trailingButton
+                                underName:kShareButtonGuide];
+  } else if ([self.layoutGuideCenter
+                 referencedViewUnderName:kShareButtonGuide] == trailingButton) {
+    [self.layoutGuideCenter referenceView:nil underName:kShareButtonGuide];
+  }
 }
 
 - (id<ContextualPanelEntrypointVisibilityDelegate>)
@@ -425,7 +454,6 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
   UIIndirectScribbleInteraction* scribbleInteraction =
       [[UIIndirectScribbleInteraction alloc] initWithDelegate:self];
   [_locationBarSteadyView addInteraction:scribbleInteraction];
-
 
   [self.view addSubview:self.locationBarSteadyView];
   self.locationBarSteadyView.translatesAutoresizingMaskIntoConstraints = NO;
@@ -999,26 +1027,6 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
         forControlEvents:UIControlEventTouchUpInside];
 }
 
-// Updates `kShareButtonGuide` to reference the trailing button when this
-// location bar is active and displaying an enabled Share button.
-- (void)updateShareButtonGuide {
-  if (!self.isViewLoaded || _textOnly) {
-    return;
-  }
-  BOOL isActive = _active || !IsChromeNextIaEnabled();
-  BOOL isShareButtonActive =
-      isActive && self.trailingButtonState == kShareButton &&
-      !self.hideShareButtonWhileOnIncognitoNTP && self.shareButtonEnabled;
-  UIView* trailingButton = self.locationBarSteadyView.trailingButton;
-  if (isShareButtonActive) {
-    [self.layoutGuideCenter referenceView:trailingButton
-                                underName:kShareButtonGuide];
-  } else if ([self.layoutGuideCenter
-                 referencedViewUnderName:kShareButtonGuide] == trailingButton) {
-    [self.layoutGuideCenter referenceView:nil underName:kShareButtonGuide];
-  }
-}
-
 // Updates the layout guides to point to the entrypoints in this toolbar.
 - (void)updateLayoutGuides {
   if (!self.isViewLoaded || _textOnly) {
@@ -1368,7 +1376,6 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
         });
       }));
 }
-
 
 /// Set the preferred omnibox position to `toolbarType`.
 - (void)moveOmniboxToToolbarType:(ToolbarType)toolbarType {

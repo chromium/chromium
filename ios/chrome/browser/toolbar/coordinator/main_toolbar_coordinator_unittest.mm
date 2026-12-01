@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/toolbar/coordinator/main_toolbar_coordinator.h"
 
+#import "base/apple/foundation_util.h"
 #import "base/memory/raw_ptr.h"
 #import "base/notreached.h"
 #import "base/test/metrics/user_action_tester.h"
@@ -57,13 +58,16 @@
 #import "ios/chrome/browser/shared/public/commands/text_zoom_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
+#import "ios/chrome/browser/shared/ui/util/vertical_bar_util.h"
 #import "ios/chrome/browser/toolbar/coordinator/buttons/toolbar_buttons_mediator.h"
 #import "ios/chrome/browser/toolbar/coordinator/toolbar_mediator.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/fullscreen/toolbars_size_browser_agent.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/legacy_toolbar_mediator.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/public/toolbar_type.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/public/toolbar_utils.h"
+#import "ios/chrome/browser/toolbar/ui/buttons/toolbar_button.h"
 #import "ios/chrome/browser/toolbar/ui/toolbar_constants.h"
+#import "ios/chrome/browser/toolbar/ui/vertical_sidebar_view_controller.h"
 #import "ios/chrome/browser/web/model/web_navigation_browser_agent.h"
 #import "ios/chrome/browser/web/model/web_view_proxy/web_view_proxy_tab_helper.h"
 #import "ios/chrome/grit/ios_strings.h"
@@ -558,4 +562,59 @@ TEST_F(MainToolbarCoordinatorTest,
 
   EXPECT_EQ([coordinator_ collapsedSecondaryToolbarHeight], 0.0);
   EXPECT_EQ([coordinator_ expandedSecondaryToolbarHeight], 0.0);
+}
+
+// Tests that there's no vertical sidebar on devices without the iPhone Duo
+// layout.
+TEST_F(MainToolbarCoordinatorTest, NoVerticalSidebarWithoutDuoSupport) {
+  if (IsDuoVerticalBarSupported()) {
+    GTEST_SKIP() << "Requires a non-Duo simulator.";
+  }
+  // The Next IA doesn't create the sidebar on any device yet.
+  feature_list_.InitAndDisableFeature(kChromeNextIa);
+  coordinator_ = [[MainToolbarCoordinator alloc] initWithBrowser:browser()];
+  [coordinator_ start];
+  EXPECT_FALSE(coordinator_.verticalSidebarViewController);
+}
+
+// Tests that the Next IA doesn't create the vertical sidebar yet, even on
+// iPhone Duo (crbug.com/585168435).
+TEST_F(MainToolbarCoordinatorTest, NoVerticalSidebarInNextIaYet) {
+  ScopedDuoVerticalBarSupportedForTesting duo_supported;
+  feature_list_.InitAndEnableFeature(kChromeNextIa);
+  coordinator_ = [[MainToolbarCoordinator alloc] initWithBrowser:browser()];
+  [coordinator_ start];
+  EXPECT_FALSE(coordinator_.verticalSidebarViewController);
+}
+
+// Tests that on iPhone Duo, the vertical sidebar exists as soon as the
+// coordinator starts, and that a tools menu blue dot and IPH highlight set
+// before its first activation show on it.
+TEST_F(MainToolbarCoordinatorTest, VerticalSidebarCreatedAtStartOnDuo) {
+  ScopedDuoVerticalBarSupportedForTesting duo_supported;
+  feature_list_.InitAndDisableFeature(kChromeNextIa);
+  coordinator_ = [[MainToolbarCoordinator alloc] initWithBrowser:browser()];
+  [coordinator_ start];
+  VerticalSidebarViewController* sidebar =
+      base::apple::ObjCCastStrict<VerticalSidebarViewController>(
+          coordinator_.verticalSidebarViewController);
+  ASSERT_TRUE(sidebar);
+  // The browser view loads the toolbars before the sidebar shows.
+  [coordinator_.primaryToolbarViewController loadViewIfNeeded];
+  [coordinator_.secondaryToolbarViewController loadViewIfNeeded];
+
+  [coordinator_ setOverflowMenuBlueDot:YES];
+  [coordinator_ updateUIForOverflowMenuIPHDisplayed];
+  [coordinator_ setVerticalSidebarActive:YES];
+  ToolbarButton* tools_menu_button =
+      chrome_test_util::FindViewById<ToolbarButton>(
+          sidebar.view, kToolbarToolsMenuButtonIdentifier);
+  ASSERT_TRUE(tools_menu_button);
+  EXPECT_TRUE(tools_menu_button.hasBlueDot);
+  EXPECT_TRUE(tools_menu_button.iphHighlighted);
+
+  // The browser view tells which screen edge the column is on.
+  [coordinator_ setVerticalSidebarOuterEdge:UIRectEdgeLeft];
+  EXPECT_EQ(UIRectEdgeLeft, sidebar.view.outerEdge);
+  [coordinator_ setVerticalSidebarActive:NO];
 }

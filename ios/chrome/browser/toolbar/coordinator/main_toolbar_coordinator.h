@@ -43,6 +43,12 @@
 /// Temporary storing the keyboard height here. Used when updating the bottom
 /// omnibox size while editing.
 @property(nonatomic, assign) CGFloat keyboardHeight;
+/// The vertical sidebar showing the toolbars' control buttons in the system
+/// vertical bar column (iPhone Duo folded), for the caller to host. Created
+/// when the coordinator starts on iPhone Duo, where it's part of the app for
+/// its whole lifetime, and nil elsewhere. Also nil in the Next IA for now
+/// (crbug.com/585168435).
+@property(nonatomic, readonly) UIViewController* verticalSidebarViewController;
 
 /// Initializes this coordinator with its `browser` and a nil base view
 /// controller.
@@ -59,6 +65,15 @@
 
 /// Returns the share button for the toolbars.
 - (UIView*)shareButton;
+
+/// Shows the toolbars' control buttons in `verticalSidebarViewController`
+/// instead of the toolbars, or in the toolbars again. Only supported in the
+/// Legacy IA for now (crbug.com/585168435).
+- (void)setVerticalSidebarActive:(BOOL)active;
+
+/// Sets the edge of the screen that `verticalSidebarViewController`'s column
+/// is on, `UIRectEdgeLeft` or `UIRectEdgeRight`.
+- (void)setVerticalSidebarOuterEdge:(UIRectEdge)outerEdge;
 
 /// Updates the toolbar's appearance.
 /// TODO(crbug.com/40842406): Remove this once toolbar coordinator owns focus

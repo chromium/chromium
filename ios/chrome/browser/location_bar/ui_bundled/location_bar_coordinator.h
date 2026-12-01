@@ -99,6 +99,10 @@
 // Sets whether this location bar is active or not.
 - (void)setLocationBarActive:(BOOL)active;
 
+// Makes `kShareButtonGuide` reference the omnibox's share button if it shows
+// one, e.g. after the toolbars hid theirs, which released the guide.
+- (void)updateShareButtonGuide;
+
 // Sets whether the location bar is at the top or bottom position. Only set when
 // `kChromeNextIa` is enabled.
 - (void)setTopPosition:(BOOL)topPosition;

@@ -239,6 +239,11 @@ enum class CustomLeadingViewType;
 // Sets `enabled` of the share button.
 - (void)setShareButtonEnabled:(BOOL)enabled;
 
+// Updates `kShareButtonGuide` to reference the share button when this location
+// bar shows an enabled one, e.g. after a hidden toolbar share button released
+// the guide.
+- (void)updateShareButtonGuide;
+
 // Whether the location bar is currently in a state where the large Contextual
 // Panel entrypoint can be shown (i.e. it is not hidden).
 - (BOOL)canShowLargeContextualPanelEntrypoint;

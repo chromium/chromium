@@ -33,6 +33,10 @@ namespace {
 // Whether `ScopedDuoVerticalBarSupportedForTesting` forces the support.
 bool g_duo_vertical_bar_supported_for_testing = false;
 
+// The frame that `ScopedVerticalBarColumnFrameForTesting` makes
+// `VerticalBarColumnFrame()` return, if any.
+std::optional<CGRect> g_vertical_bar_column_frame_for_testing;
+
 }  // namespace
 
 bool IsDuoVerticalBarSupported() {
@@ -96,10 +100,28 @@ CGRect VerticalBarColumnFrameForSafeArea(CGRect bounds,
 }
 
 CGRect VerticalBarColumnFrame(UIView* view) {
+  if (g_vertical_bar_column_frame_for_testing) {
+    return *g_vertical_bar_column_frame_for_testing;
+  }
   if (!IsVerticalBarActive(view.traitCollection)) {
     return CGRectNull;
   }
   return VerticalBarColumnFrameForSafeArea(view.bounds, view.safeAreaInsets);
+}
+
+ScopedVerticalBarColumnFrameForTesting::ScopedVerticalBarColumnFrameForTesting(
+    CGRect frame)
+    : previous_frame_for_testing_(g_vertical_bar_column_frame_for_testing) {
+  g_vertical_bar_column_frame_for_testing = frame;
+}
+
+ScopedVerticalBarColumnFrameForTesting::
+    ~ScopedVerticalBarColumnFrameForTesting() {
+  g_vertical_bar_column_frame_for_testing = previous_frame_for_testing_;
+}
+
+void ScopedVerticalBarColumnFrameForTesting::SetFrame(CGRect frame) {
+  g_vertical_bar_column_frame_for_testing = frame;
 }
 
 void UpdateVerticalBarConfiguration(UIViewController* view_controller) {

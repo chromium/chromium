@@ -169,6 +169,10 @@ using tab_groups::VersioningMessageController;
   [self.viewController showPrerenderingAnimation];
 }
 
+- (void)setControlButtonsHiddenForVerticalSidebar:(BOOL)hidden {
+  [self.viewController setControlButtonsHiddenForVerticalSidebar:hidden];
+}
+
 #pragma mark - AdaptiveToolbarViewControllerDelegate
 
 - (void)exitFullscreen:
