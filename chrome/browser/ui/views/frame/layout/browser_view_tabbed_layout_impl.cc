@@ -1717,7 +1717,8 @@ void BrowserViewTabbedLayoutImpl::DoPostLayoutVisualAdjustments(
         (top_corner == 0.0 && !params.leading_exclusion.IsEmpty())) {
       vertical_tabs_outline.top = true;
     }
-    if (animation.expand_on_hover_width > 0.0) {
+    if (animation.expand_on_hover_width > 0.0 &&
+        vertical_tabs_bottom_corner_amount > 0.0) {
       vertical_tabs_outline.bottom = true;
     }
     vertical_tabs_background->SetOutline(vertical_tabs_outline);
