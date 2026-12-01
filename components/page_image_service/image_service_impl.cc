@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <string>
+#include <string_view>
 
 #include "base/check_op.h"
 #include "base/feature_list.h"
@@ -13,8 +14,8 @@
 #include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
+#include "components/google/core/common/google_util.h"
 #include "components/omnibox/browser/autocomplete_scheme_classifier.h"
-#include "components/omnibox/browser/remote_suggestions_service.h"
 #include "components/optimization_guide/core/hints/hints_fetcher.h"
 #include "components/optimization_guide/core/hints/optimization_guide_decider.h"
 #include "components/optimization_guide/proto/common_types.pb.h"
@@ -25,7 +26,10 @@
 #include "components/page_image_service/suggest_entity_image_url_fetcher.h"
 #include "components/search_engines/search_engine_type.h"
 #include "components/search_engines/template_url.h"
+#include "components/search_engines/template_url_data.h"
 #include "components/search_engines/template_url_service.h"
+#include "components/search_engines/template_url_starter_pack_data.h"
+#include "url/url_constants.h"
 
 namespace page_image_service {
 
@@ -37,6 +41,65 @@ void FulfillAllCallbacks(std::vector<ImageService::ResultCallback> callbacks,
   for (auto& callback : callbacks) {
     std::move(callback).Run(result);
   }
+}
+
+// Returns true if `template_url` is an eligible search engine for Suggest
+// entity image lookups. Rejects built-in starter pack scopes (e.g. `@aimode`),
+// unconsented OSDD engines (`is_active == kUnspecified`, `prepopulate_id ==
+// 0`), and user-deactivated engines (`is_active == kFalse`), while allowing the
+// default search provider, active prepopulated engines, and user-activated
+// custom engines.
+bool IsEligibleForSuggestBackend(
+    const TemplateURL& template_url,
+    const TemplateURLService& template_url_service) {
+  if (template_url.starter_pack_id() !=
+      template_url_starter_pack_data::StarterPackId::kNone) {
+    return false;
+  }
+  if (&template_url == template_url_service.GetDefaultSearchProvider()) {
+    return true;
+  }
+  return template_url.is_active() != TemplateURLData::ActiveStatus::kFalse &&
+         template_url.CanBeUsedForKeywordMatching();
+}
+
+// Returns true if `url` is a valid standard-port HTTPS Google domain URL with
+// no non-`www` subdomain.
+bool IsGoogleHttpsUrl(const GURL& url) {
+  return url.is_valid() && url.SchemeIs(url::kHttpsScheme) &&
+         google_util::IsGoogleDomainUrl(
+             url, google_util::DISALLOW_SUBDOMAIN,
+             google_util::DISALLOW_NON_STANDARD_PORTS);
+}
+
+// Returns true if `template_url`'s concrete Suggest endpoint for `search_query`
+// is a Google HTTPS endpoint safe to send the user's search terms to.
+// `SuggestEntityImageURLFetcher::Start()` fetches this exact `EndpointUrl`, so
+// validating it blocks both spoofed templates and `{searchTerms}`
+// host-injection templates.
+bool IsGoogleSuggestEndpoint(const TemplateURL& template_url,
+                             const SearchTermsData& search_terms_data,
+                             std::u16string_view search_query) {
+  return IsGoogleHttpsUrl(SuggestEntityImageURLFetcher::EndpointUrl(
+      template_url, search_terms_data, search_query));
+}
+
+// Returns true if `search_metadata` represents an eligible Google SRP visit
+// whose Suggest endpoint is safe to query for entity images.
+bool CanUseSuggestBackend(
+    const TemplateURLService& template_url_service,
+    const TemplateURLService::SearchMetadata& search_metadata) {
+  const TemplateURL* template_url = search_metadata.template_url;
+  if (!template_url) {
+    return false;
+  }
+  const SearchTermsData& search_terms_data =
+      template_url_service.search_terms_data();
+  return template_url->GetEngineType(search_terms_data) ==
+             SEARCH_ENGINE_GOOGLE &&
+         IsEligibleForSuggestBackend(*template_url, template_url_service) &&
+         IsGoogleSuggestEndpoint(*template_url, search_terms_data,
+                                 search_metadata.search_terms);
 }
 
 }  // namespace
@@ -132,11 +195,11 @@ void ImageServiceImpl::OnConsentResult(mojom::ClientId client_id,
         template_url_service_->ExtractSearchMetadata(page_url);
     // Fetch entity-keyed images for Google SRP visits only, because only
     // Google SRP visits can expect to have a reasonable entity from Google
-    // Suggest.
-    if (search_metadata && search_metadata->template_url &&
-        search_metadata->template_url->GetEngineType(
-            template_url_service_->search_terms_data()) ==
-            SEARCH_ENGINE_GOOGLE) {
+    // Suggest. Also require an eligible engine and a Google HTTPS suggest
+    // endpoint so inactive/unconsented or spoofed engines cannot exfiltrate
+    // search queries.
+    if (search_metadata &&
+        CanUseSuggestBackend(*template_url_service_, *search_metadata)) {
       UmaHistogramEnumerationForClient(
           kBackendHistogramName, PageImageServiceBackend::kSuggest, client_id);
       return FetchSuggestImage(search_metadata->template_url,

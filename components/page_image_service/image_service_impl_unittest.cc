@@ -7,11 +7,12 @@
 #include <initializer_list>
 #include <memory>
 #include <string>
+#include <string_view>
 
-#include "base/location.h"
+#include "base/functional/callback_helpers.h"
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
-#include "base/task/sequenced_task_runner.h"
+#include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
@@ -34,6 +35,7 @@
 #include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_data.h"
 #include "components/search_engines/template_url_service.h"
+#include "components/search_engines/template_url_starter_pack_data.h"
 #include "components/sync/test/test_sync_service.h"
 #include "components/variations/scoped_variations_ids_provider.h"
 #include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
@@ -83,6 +85,7 @@ class ImageServiceImplTest : public testing::Test {
   ImageServiceImplTest() = default;
 
   void SetUp() override {
+    search_engines_test_environment_.template_url_service()->Load();
     remote_suggestions_service_ = std::make_unique<RemoteSuggestionsService>(
         /*document_suggestions_service=*/nullptr,
         /*enterprise_search_aggregator_suggestions_service=*/nullptr,
@@ -94,6 +97,45 @@ class ImageServiceImplTest : public testing::Test {
         search_engines_test_environment_.template_url_service(),
         remote_suggestions_service_.get(), test_opt_guide_.get(),
         test_sync_service_.get(), std::make_unique<TestSchemeClassifier>());
+  }
+
+  TemplateURL* AddCustomEngine(
+      std::string_view keyword,
+      const std::string& search_url,
+      const std::string& suggestions_url,
+      TemplateURLData::ActiveStatus is_active,
+      int prepopulate_id = 0,
+      template_url_starter_pack_data::StarterPackId starter_pack_id =
+          template_url_starter_pack_data::StarterPackId::kNone) {
+    TemplateURLData data;
+    data.SetShortName(u"Custom Google");
+    data.SetKeyword(base::ASCIIToUTF16(keyword));
+    data.SetURL(search_url);
+    data.suggestions_url = suggestions_url;
+    data.is_active = is_active;
+    data.prepopulate_id = prepopulate_id;
+    data.starter_pack_id = static_cast<int>(starter_pack_id);
+    return search_engines_test_environment_.template_url_service()->Add(
+        std::make_unique<TemplateURL>(data));
+  }
+
+  void ExpectSuggestSkippedWithOptimizationGuideFallback(const GURL& page_url) {
+    mojom::Options options;
+    options.suggest_images = true;
+    options.optimization_guide_images = true;
+
+    image_service_->FetchImageFor(mojom::ClientId::Journeys, page_url, options,
+                                  base::DoNothing());
+
+    EXPECT_EQ(test_url_loader_factory_.NumPending(), 0);
+    EXPECT_EQ(
+        histogram_tester_.GetBucketCount("PageImageService.Backend",
+                                         PageImageServiceBackend::kSuggest),
+        0);
+    EXPECT_EQ(histogram_tester_.GetBucketCount(
+                  "PageImageService.Backend",
+                  PageImageServiceBackend::kOptimizationGuide),
+              1);
   }
 
   PageImageServiceConsentStatus GetConsentStatusToFetchImageAwaitResult(
@@ -399,84 +441,170 @@ TEST_F(ImageServiceImplTest, SuggestCallbackCanDestroyService) {
       PageImageServiceResult::kNoImage, 1);
 }
 
-TEST_F(ImageServiceImplTest, DestructionBeforePostedSuggestCompletion) {
-  TemplateURLService* template_url_service =
-      search_engines_test_environment_.template_url_service();
-  template_url_service->Load();
-  TemplateURLData data;
-  data.SetShortName(u"Google without suggest");
-  data.SetKeyword(u"nosuggest");
-  data.SetURL("https://www.google.co.uk/search?q={searchTerms}");
-  ASSERT_TRUE(template_url_service->Add(std::make_unique<TemplateURL>(data)));
+// `IsGoogleSuggestEndpoint` rejects engines with an empty `suggestions_url`
+// before selecting Suggest, so requests either complete synchronously with
+// `kNoValidBackend` (when Optimization Guide is disabled) or fall back to
+// Optimization Guide (when enabled). The crbug.com/577867847 async `!loader_`
+// path is covered by
+// `SuggestEntityImageURLFetcherTest.NoSuggestionsUrlCompletesAsynchronously`.
+TEST_F(ImageServiceImplTest, SuggestBackendWithoutSuggestionsUrl) {
+  ASSERT_TRUE(AddCustomEngine(
+      "nosuggest", "https://www.google.co.uk/search?q={searchTerms}",
+      /*suggestions_url=*/"", TemplateURLData::ActiveStatus::kTrue));
+
+  const GURL page_url("https://www.google.co.uk/search?q=santa+monica");
 
   mojom::Options options;
   options.suggest_images = true;
-  int callback_count = 0;
+  options.optimization_guide_images = false;
+
+  GURL response("https://not-yet-responded.com");
   image_service_->FetchImageFor(
-      mojom::ClientId::Journeys,
-      GURL("https://www.google.co.uk/search?q=santa+monica"), options,
-      base::BindLambdaForTesting([&](const GURL&) { ++callback_count; }));
-  EXPECT_EQ(callback_count, 0);
-  // Confirm the request reached the no-suggestions-URL path before teardown.
-  histogram_tester_.ExpectUniqueSample(
-      "PageImageService.Backend.Suggest.Result",
-      PageImageServiceResult::kResponseMissing, 1);
+      mojom::ClientId::Journeys, page_url, options,
+      base::BindOnce(&StoreImageUrlResponse, &response));
 
-  image_service_.reset();
-  // Wait past the completion already posted on this sequence.
-  base::test::TestFuture<void> drained;
-  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE, drained.GetCallback());
-  ASSERT_TRUE(drained.Wait());
-
-  EXPECT_EQ(callback_count, 0);
+  EXPECT_EQ(response, GURL());
   EXPECT_EQ(test_url_loader_factory_.NumPending(), 0);
+  EXPECT_EQ(histogram_tester_.GetBucketCount("PageImageService.Backend",
+                                             PageImageServiceBackend::kSuggest),
+            0);
+  EXPECT_EQ(histogram_tester_.GetBucketCount(
+                "PageImageService.Backend.Journeys",
+                PageImageServiceBackend::kNoValidBackend),
+            1);
+
+  ExpectSuggestSkippedWithOptimizationGuideFallback(page_url);
 }
 
-// Regression test for crbug.com/577867847. If the TemplateURL matched for a
-// Google SRP has no suggestions URL (e.g. the AI Mode starter pack engine),
-// no Suggest request can be made, but the caller must still be notified.
-TEST_F(ImageServiceImplTest, SuggestBackendWithoutSuggestionsUrl) {
-  TemplateURLService* template_url_service =
-      search_engines_test_environment_.template_url_service();
-  template_url_service->Load();
+TEST_F(ImageServiceImplTest, SuggestBackendRejectsInactiveOsddEngine) {
+  ASSERT_TRUE(AddCustomEngine(
+      "google-de", "https://www.google.de/search?q={searchTerms}",
+      "https://www.google.com/complete/search?q={searchTerms}",
+      TemplateURLData::ActiveStatus::kUnspecified, /*prepopulate_id=*/0));
+  ExpectSuggestSkippedWithOptimizationGuideFallback(
+      GURL("https://www.google.de/search?q=santa+monica"));
+}
 
-  // Use a Google host not owned by any other engine, so this engine is the one
-  // matched for the SRP regardless of conflict-resolution ordering. It has no
-  // suggestions URL.
-  TemplateURLData data;
-  data.SetShortName(u"Google without suggest");
-  data.SetKeyword(u"nosuggest");
-  data.SetURL("https://www.google.co.uk/search?q={searchTerms}");
-  ASSERT_TRUE(template_url_service->Add(std::make_unique<TemplateURL>(data)));
+TEST_F(ImageServiceImplTest, SuggestBackendRejectsDeactivatedEngine) {
+  ASSERT_TRUE(AddCustomEngine(
+      "google-de", "https://www.google.de/search?q={searchTerms}",
+      "https://www.google.com/complete/search?q={searchTerms}",
+      TemplateURLData::ActiveStatus::kFalse, /*prepopulate_id=*/1));
+  ExpectSuggestSkippedWithOptimizationGuideFallback(
+      GURL("https://www.google.de/search?q=santa+monica"));
+}
+
+TEST_F(ImageServiceImplTest, SuggestBackendRejectsStarterPackEngine) {
+  ASSERT_TRUE(AddCustomEngine(
+      "@aimode", "https://www.google.de/search?q={searchTerms}",
+      "https://www.google.com/complete/search?q={searchTerms}",
+      TemplateURLData::ActiveStatus::kTrue, /*prepopulate_id=*/0,
+      template_url_starter_pack_data::StarterPackId::kAiMode));
+  ExpectSuggestSkippedWithOptimizationGuideFallback(
+      GURL("https://www.google.de/search?q=santa+monica"));
+}
+
+TEST_F(ImageServiceImplTest, SuggestBackendAllowsActiveCustomGoogleEngine) {
+  ASSERT_TRUE(AddCustomEngine(
+      "google-de", "https://www.google.de/search?q={searchTerms}",
+      "https://www.google.com/complete/search?q={searchTerms}",
+      TemplateURLData::ActiveStatus::kTrue, /*prepopulate_id=*/0));
 
   mojom::Options options;
   options.suggest_images = true;
   options.optimization_guide_images = true;
 
-  base::RunLoop loop;
-  GURL response("https://not-yet-responded.com");
   image_service_->FetchImageFor(
       mojom::ClientId::Journeys,
-      GURL("https://www.google.co.uk/search?q=santa+monica"), options,
-      base::BindOnce(&QuitLoopAndStoreImageUrlResponse, &loop, &response));
+      GURL("https://www.google.de/search?q=santa+monica"), options,
+      base::DoNothing());
 
-  // The Suggest backend must have been selected for this to cover the bug.
-  EXPECT_EQ(
-      histogram_tester_.GetBucketCount("PageImageService.Backend.Journeys",
-                                       PageImageServiceBackend::kSuggest),
-      1);
-  // The callback must be invoked asynchronously.
-  EXPECT_EQ(response, GURL("https://not-yet-responded.com"));
-
-  // The callback must still be invoked, with an empty result.
-  loop.Run();
-  EXPECT_EQ(response, GURL());
-  EXPECT_EQ(test_url_loader_factory_.NumPending(), 0);
-  EXPECT_EQ(histogram_tester_.GetBucketCount(
-                "PageImageService.Backend.Suggest.Result.Journeys",
-                PageImageServiceResult::kResponseMissing),
+  EXPECT_EQ(histogram_tester_.GetBucketCount("PageImageService.Backend",
+                                             PageImageServiceBackend::kSuggest),
             1);
+  ASSERT_EQ(test_url_loader_factory_.NumPending(), 1);
+  EXPECT_EQ(
+      test_url_loader_factory_.GetPendingRequest(0)->request.url.GetHost(),
+      "www.google.com");
+}
+
+TEST_F(ImageServiceImplTest,
+       SuggestBackendAllowsDefaultSearchProviderWithUnspecifiedStatus) {
+  TemplateURL* engine = AddCustomEngine(
+      "google-de", "https://www.google.de/search?q={searchTerms}",
+      "https://www.google.com/complete/search?q={searchTerms}",
+      TemplateURLData::ActiveStatus::kUnspecified, /*prepopulate_id=*/0);
+  ASSERT_TRUE(engine);
+  TemplateURLService* template_url_service =
+      search_engines_test_environment_.template_url_service();
+  template_url_service->SetUserSelectedDefaultSearchProvider(engine);
+  // SetUserSelectedDefaultSearchProvider() marks the engine active; reset it to
+  // kUnspecified so this test specifically covers the DSE branch.
+  engine->set_is_active(TemplateURLData::ActiveStatus::kUnspecified);
+  ASSERT_EQ(template_url_service->GetDefaultSearchProvider(), engine);
+  ASSERT_FALSE(engine->CanBeUsedForKeywordMatching());
+
+  mojom::Options options;
+  options.suggest_images = true;
+  options.optimization_guide_images = true;
+
+  image_service_->FetchImageFor(
+      mojom::ClientId::Journeys,
+      GURL("https://www.google.de/search?q=santa+monica"), options,
+      base::DoNothing());
+
+  EXPECT_EQ(histogram_tester_.GetBucketCount("PageImageService.Backend",
+                                             PageImageServiceBackend::kSuggest),
+            1);
+  ASSERT_EQ(test_url_loader_factory_.NumPending(), 1);
+  EXPECT_EQ(
+      test_url_loader_factory_.GetPendingRequest(0)->request.url.GetHost(),
+      "www.google.com");
+}
+
+TEST_F(ImageServiceImplTest, SuggestBackendRejectsNonGoogleSuggestUrl) {
+  ASSERT_TRUE(AddCustomEngine("google-de",
+                              "https://www.google.de/search?q={searchTerms}",
+                              "https://evil.example/suggest?q={searchTerms}",
+                              TemplateURLData::ActiveStatus::kTrue));
+  ExpectSuggestSkippedWithOptimizationGuideFallback(
+      GURL("https://www.google.de/search?q=santa+monica"));
+}
+
+TEST_F(ImageServiceImplTest, SuggestBackendRejectsHttpSuggestUrl) {
+  ASSERT_TRUE(AddCustomEngine(
+      "google-de", "https://www.google.de/search?q={searchTerms}",
+      "http://www.google.com/complete/search?q={searchTerms}",
+      TemplateURLData::ActiveStatus::kTrue));
+  ExpectSuggestSkippedWithOptimizationGuideFallback(
+      GURL("https://www.google.de/search?q=santa+monica"));
+}
+
+TEST_F(ImageServiceImplTest, SuggestBackendRejectsNonStandardPortSuggestUrl) {
+  ASSERT_TRUE(AddCustomEngine(
+      "google-de", "https://www.google.de/search?q={searchTerms}",
+      "https://www.google.com:8443/complete/search?q={searchTerms}",
+      TemplateURLData::ActiveStatus::kTrue));
+  ExpectSuggestSkippedWithOptimizationGuideFallback(
+      GURL("https://www.google.de/search?q=santa+monica"));
+}
+
+TEST_F(ImageServiceImplTest, SuggestBackendRejectsSubdomainSuggestUrl) {
+  ASSERT_TRUE(AddCustomEngine(
+      "google-de", "https://www.google.de/search?q={searchTerms}",
+      "https://evil.google.com/complete/search?q={searchTerms}",
+      TemplateURLData::ActiveStatus::kTrue));
+  ExpectSuggestSkippedWithOptimizationGuideFallback(
+      GURL("https://www.google.de/search?q=santa+monica"));
+}
+
+TEST_F(ImageServiceImplTest, SuggestBackendRejectsHostInjectionSuggestUrl) {
+  ASSERT_TRUE(AddCustomEngine("google-de",
+                              "https://www.google.de/search?q={searchTerms}",
+                              "https://www.google.com{searchTerms}",
+                              TemplateURLData::ActiveStatus::kTrue));
+  ExpectSuggestSkippedWithOptimizationGuideFallback(
+      GURL("https://www.google.de/search?q=.evil.example"));
 }
 
 // This also tests batching, because it's an integral part of how Optimization

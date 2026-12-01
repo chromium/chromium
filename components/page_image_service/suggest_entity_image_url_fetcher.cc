@@ -22,8 +22,21 @@
 #include "third_party/metrics_proto/omnibox_event.pb.h"
 #include "third_party/omnibox_proto/suggest_template_info.pb.h"
 #include "url/gurl.h"
+#include "url/url_constants.h"
 
 namespace page_image_service {
+
+namespace {
+
+TemplateURLRef::SearchTermsArgs BuildSearchTermsArgs(
+    std::u16string_view search_query) {
+  TemplateURLRef::SearchTermsArgs search_terms_args;
+  search_terms_args.page_classification = metrics::OmniboxEventProto::JOURNEYS;
+  search_terms_args.search_terms = base::i18n::ToLower(search_query);
+  return search_terms_args;
+}
+
+}  // namespace
 
 SuggestEntityImageURLFetcher::SuggestEntityImageURLFetcher(
     const AutocompleteSchemeClassifier& autocomplete_scheme_classifier,
@@ -37,6 +50,15 @@ SuggestEntityImageURLFetcher::SuggestEntityImageURLFetcher(
 
 SuggestEntityImageURLFetcher::~SuggestEntityImageURLFetcher() = default;
 
+// static
+GURL SuggestEntityImageURLFetcher::EndpointUrl(
+    const TemplateURL& template_url,
+    const SearchTermsData& search_terms_data,
+    std::u16string_view search_query) {
+  return RemoteSuggestionsService::EndpointUrl(
+      template_url, BuildSearchTermsArgs(search_query), search_terms_data);
+}
+
 void SuggestEntityImageURLFetcher::Start(
     const TemplateURL* template_url,
     const SearchTermsData& search_terms_data,
@@ -47,14 +69,10 @@ void SuggestEntityImageURLFetcher::Start(
   CHECK(!callback_);
   callback_ = std::move(callback);
 
-  TemplateURLRef::SearchTermsArgs search_terms_args;
-  search_terms_args.page_classification = metrics::OmniboxEventProto::JOURNEYS;
-  search_terms_args.search_terms = search_query_;
-
   // ImageServiceFactory does not create a service instance for OTR profiles.
   loader_ = remote_suggestions_service->StartSuggestionsRequest(
       RemoteRequestType::kImages, /*is_off_the_record=*/false, template_url,
-      search_terms_args, search_terms_data,
+      BuildSearchTermsArgs(search_query_), search_terms_data,
       base::BindOnce(&SuggestEntityImageURLFetcher::OnURLLoadComplete,
                      weak_factory_.GetWeakPtr()));
 
@@ -119,7 +137,7 @@ void SuggestEntityImageURLFetcher::OnURLLoadComplete(
     GURL url(result.suggest_template_info()
                  ? result.suggest_template_info()->image().url()
                  : "");
-    if (url.is_valid() &&
+    if (url.is_valid() && url.SchemeIs(url::kHttpsScheme) &&
         base::i18n::ToLower(result.match_contents()) == search_query_) {
       UmaHistogramEnumerationForClient(kBackendSuggestResultHistogramName,
                                        PageImageServiceResult::kSuccess,

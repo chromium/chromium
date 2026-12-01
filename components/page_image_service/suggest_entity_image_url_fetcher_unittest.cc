@@ -132,6 +132,31 @@ TEST_F(SuggestEntityImageURLFetcherTest, SkipsNonMatchingAndInvalidImages) {
                PageImageServiceResult::kSuccess);
 }
 
+TEST_F(SuggestEntityImageURLFetcherTest, RejectsHttpImageUrl) {
+  auto fetcher = Start();
+  Respond(MakeResponse({{"santa monica", "http://127.0.0.1:8080/admin.png"}}));
+  ExpectResult(GURL(), PageImageServiceResult::kNoImage);
+}
+
+TEST_F(SuggestEntityImageURLFetcherTest, RejectsDataImageUrl) {
+  auto fetcher = Start();
+  Respond(MakeResponse(
+      {{"santa monica",
+        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6"
+        "fptVAAAACklEQVR4nGMAAQAABQABDQottAAAAABJRU5ErkJggg=="}}));
+  ExpectResult(GURL(), PageImageServiceResult::kNoImage);
+}
+
+TEST_F(SuggestEntityImageURLFetcherTest,
+       SkipsNonHttpsImageAndSelectsHttpsMatch) {
+  auto fetcher = Start();
+  Respond(MakeResponse({{"santa monica", "http://127.0.0.1:8080/bad.png"},
+                        {"santa monica", "data:image/png;base64,AAAA"},
+                        {"santa monica", "https://example.com/good.png"}}));
+  ExpectResult(GURL("https://example.com/good.png"),
+               PageImageServiceResult::kSuccess);
+}
+
 TEST_F(SuggestEntityImageURLFetcherTest, NoMatchingImage) {
   auto fetcher = Start();
   Respond(MakeResponse({{"los angeles", "https://example.com/other.png"},

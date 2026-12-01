@@ -8,14 +8,15 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "base/functional/callback.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "components/page_image_service/mojom/page_image_service.mojom.h"
+#include "url/gurl.h"
 
 class AutocompleteSchemeClassifier;
-class GURL;
 class RemoteSuggestionsService;
 class SearchTermsData;
 class TemplateURL;
@@ -41,6 +42,13 @@ class SuggestEntityImageURLFetcher {
   SuggestEntityImageURLFetcher& operator=(const SuggestEntityImageURLFetcher&) =
       delete;
   ~SuggestEntityImageURLFetcher();
+
+  // Returns the concrete Suggest endpoint URL that `Start()` would fetch for
+  // `template_url` and `search_query`, or an invalid `GURL` if none can be
+  // built.
+  static GURL EndpointUrl(const TemplateURL& template_url,
+                          const SearchTermsData& search_terms_data,
+                          std::u16string_view search_query);
 
   // Calls `callback` with the matching image URL, or an empty URL on failure.
   // If no request can be started, posts the callback asynchronously. The
