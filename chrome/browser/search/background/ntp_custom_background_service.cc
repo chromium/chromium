@@ -476,6 +476,7 @@ void NtpCustomBackgroundService::FetchCustomBackgroundAndExtractBackgroundColor(
               "Page."
             data: "The only data sent is the URL to an image."
             destination: GOOGLE_OWNED_SERVICE
+            static_content: true
             internal {
               contacts {
                 email: "chrome-desktop-ntp@google.com"

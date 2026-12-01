@@ -233,6 +233,7 @@ void OneGoogleBarLoaderImpl::AuthenticatedURLLoader::Start() {
             "configured search provider."
           data: "Credentials if user is signed in."
           destination: GOOGLE_OWNED_SERVICE
+          legacy_api_url: "https://www.google.com/async/newtab_ogb"
         }
         policy {
           cookies_allowed: YES
