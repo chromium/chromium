@@ -11,11 +11,13 @@
 #include "base/json/json_reader.h"
 #include "base/types/expected_macros.h"
 #include "base/values.h"
+#include "build/build_config.h"
 #include "components/enterprise/connectors/core/connectors_prefs.h"
 #include "components/policy/core/browser/policy_error_map.h"
 #include "components/policy/core/common/policy_map.h"
 #include "components/policy/core/common/policy_types.h"
 #include "components/policy/core/common/schema.h"
+#include "components/policy/policy_constants.h"
 #include "components/prefs/pref_value_map.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -240,5 +242,102 @@ INSTANTIATE_TEST_SUITE_P(
                                      kOnFileTransferPref,
 #endif
                                      kOnSecurityEventPref)));
+
+#if !BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_FUCHSIA)
+TEST(EnterpriseConnectorsPolicyHandlerSchemaTest,
+     OnNetworkRequestEnterpriseConnectorValid) {
+  policy::Schema chrome_schema =
+      policy::Schema::Wrap(policy::GetChromeSchemaData());
+  ASSERT_TRUE(chrome_schema.valid());
+
+  constexpr char kValidNetworkRequestPolicy[] = R"([
+    {
+      "audit": {
+        "request_domain": ["google.com"]
+      },
+      "tags": ["dlp"]
+    },
+    {
+      "audit": {
+        "tab_domain": ["google.com"]
+      },
+      "tags": ["dlp"]
+    },
+    {
+      "audit": {
+        "request_domain": ["foo.com"],
+        "tab_domain": ["bar.org"]
+      },
+      "tags": ["dlp", "malware"]
+    }
+  ])";
+  auto policy_value = base::JSONReader::Read(kValidNetworkRequestPolicy,
+                                             base::JSON_ALLOW_TRAILING_COMMAS);
+  ASSERT_TRUE(policy_value.has_value());
+
+  policy::PolicyMap policy_map;
+  policy_map.Set(policy::key::kOnNetworkRequestEnterpriseConnector,
+                 policy::PolicyLevel::POLICY_LEVEL_MANDATORY,
+                 policy::PolicyScope::POLICY_SCOPE_USER,
+                 policy::PolicySource::POLICY_SOURCE_CLOUD,
+                 policy_value->Clone(), nullptr);
+
+  EnterpriseConnectorsPolicyHandler handler(
+      policy::key::kOnNetworkRequestEnterpriseConnector, kOnNetworkRequestPref,
+      kOnNetworkRequestScopePref, chrome_schema);
+
+  policy::PolicyErrorMap errors;
+  EXPECT_TRUE(handler.CheckPolicySettings(policy_map, &errors));
+  EXPECT_TRUE(errors.empty());
+  EXPECT_EQ(errors.GetErrorMessages(
+                policy::key::kOnNetworkRequestEnterpriseConnector,
+                policy::PolicyMap::MessageType::kWarning),
+            u"");
+
+  PrefValueMap prefs;
+  handler.ApplyPolicySettings(policy_map, &prefs);
+  base::Value* value_set_in_pref = nullptr;
+  ASSERT_TRUE(prefs.GetValue(kOnNetworkRequestPref, &value_set_in_pref));
+  EXPECT_EQ(*policy_value, *value_set_in_pref);
+}
+
+TEST(EnterpriseConnectorsPolicyHandlerSchemaTest,
+     OnNetworkRequestEnterpriseConnectorInvalidTagsInAudit) {
+  policy::Schema chrome_schema =
+      policy::Schema::Wrap(policy::GetChromeSchemaData());
+  ASSERT_TRUE(chrome_schema.valid());
+
+  constexpr char kInvalidNetworkRequestPolicy[] = R"([
+    {
+      "audit": {
+        "request_domain": ["google.com"],
+        "tags": ["dlp"]
+      }
+    }
+  ])";
+  auto policy_value = base::JSONReader::Read(kInvalidNetworkRequestPolicy,
+                                             base::JSON_ALLOW_TRAILING_COMMAS);
+  ASSERT_TRUE(policy_value.has_value());
+
+  policy::PolicyMap policy_map;
+  policy_map.Set(policy::key::kOnNetworkRequestEnterpriseConnector,
+                 policy::PolicyLevel::POLICY_LEVEL_MANDATORY,
+                 policy::PolicyScope::POLICY_SCOPE_USER,
+                 policy::PolicySource::POLICY_SOURCE_CLOUD,
+                 policy_value->Clone(), nullptr);
+
+  EnterpriseConnectorsPolicyHandler handler(
+      policy::key::kOnNetworkRequestEnterpriseConnector, kOnNetworkRequestPref,
+      kOnNetworkRequestScopePref, chrome_schema);
+
+  policy::PolicyErrorMap errors;
+  EXPECT_TRUE(handler.CheckPolicySettings(policy_map, &errors));
+  EXPECT_EQ(errors.GetErrorMessages(
+                policy::key::kOnNetworkRequestEnterpriseConnector,
+                policy::PolicyMap::MessageType::kWarning),
+            u"Error at OnNetworkRequestEnterpriseConnector[0].audit: Schema "
+            u"validation error: Unknown property: tags");
+}
+#endif  // !BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_FUCHSIA)
 
 }  // namespace enterprise_connectors

@@ -14,13 +14,13 @@ example_value:
 - audit:
     request_domain:
     - domain.to.be.audited
-    tags:
-    - dlp
+  tags:
+  - dlp
 - audit:
     tab_domain:
     - tab.to.be.audited
-    tags:
-    - dlp
+  tags:
+  - dlp
 features:
   cloud_only: true
   dynamic_refresh: true
@@ -48,9 +48,9 @@ schema:
             items:
               type: string
             type: array
-          tags:
-            items:
-              type: string
-            type: array
+      tags:
+        items:
+          type: string
+        type: array
 tags: []
 type: dict
