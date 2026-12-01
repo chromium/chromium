@@ -222,6 +222,7 @@ import org.chromium.chrome.browser.ntp_customization.NtpCustomizationSidePanel;
 import org.chromium.chrome.browser.ntp_customization.NtpCustomizationUtils;
 import org.chromium.chrome.browser.ntp_customization.policy.NtpCustomizationPolicyManager;
 import org.chromium.chrome.browser.ntp_customization.theme.NtpCustomizationPromoManager;
+import org.chromium.chrome.browser.ntp_customization.theme.NtpSyncedThemeManager;
 import org.chromium.chrome.browser.ntp_customization.theme.daily_refresh.NtpThemeDailyRefreshManager;
 import org.chromium.chrome.browser.ntp_customization.theme_sync.CrossDeviceThemeTracker;
 import org.chromium.chrome.browser.offlinepages.OfflinePageUtils;
@@ -4330,11 +4331,8 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
         }
 
         if (NtpCustomizationUtils.isNtpThemeCustomizationEnabledByPolicy()) {
-            NtpThemeDailyRefreshManager.getInstance()
-                    .maybeSaveDailyRefreshAndReset(
-                            this,
-                            ((TabbedRootUiCoordinator) mRootUiCoordinator)
-                                    ::onDailyRefreshThemeCollectionApplied);
+            NtpThemeDailyRefreshManager.getInstance().maybeSaveDailyRefreshAndReset(this);
+            NtpSyncedThemeManager.getInstance().maybeFetchNextThemeCollectionImage();
         }
 
         TipsUtils.scheduleOrCancelTipsNotification(getProfileProviderSupplier(), windowAndroid);

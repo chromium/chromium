@@ -769,8 +769,7 @@ public class NtpCustomizationConfigManagerUnitTest {
         mNtpCustomizationConfigManager.onBackgroundDataChanged(mContext, backgroundData);
         SharedPreferencesManager prefsManager = ChromeSharedPreferences.getInstance();
         assertFalse(prefsManager.contains(NTP_CUSTOMIZATION_LAST_DAILY_REFRESH_TIMESTAMP));
-        verify(mNtpSyncedThemeManager, never())
-                .fetchNextThemeCollectionImageAfterDailyRefreshApplied();
+        verify(mNtpSyncedThemeManager, never()).maybeFetchNextThemeCollectionImage();
 
         // Test case for daily refresh enabled.
         clearInvocations(mNtpSyncedThemeManager);
@@ -794,8 +793,7 @@ public class NtpCustomizationConfigManagerUnitTest {
         // Native reads the collection from prefs, so commit must happen before pre-fetching.
         InOrder inOrder = inOrder(mNtpSyncedThemeManager);
         inOrder.verify(mNtpSyncedThemeManager).onThemeCommitted(backgroundData);
-        inOrder.verify(mNtpSyncedThemeManager)
-                .fetchNextThemeCollectionImageAfterDailyRefreshApplied();
+        inOrder.verify(mNtpSyncedThemeManager).maybeFetchNextThemeCollectionImage();
     }
 
     @Test
@@ -2132,8 +2130,7 @@ public class NtpCustomizationConfigManagerUnitTest {
         manager.onSyncedThemeCollectionImageChanged(mContext, themeCollectionData);
         RobolectricUtil.runAllBackgroundAndUi();
         verify(mNtpThemeStateProvider, never()).notifyApplyThemeChanges();
-        verify(mNtpSyncedThemeManager, never())
-                .fetchNextThemeCollectionImageAfterDailyRefreshApplied();
+        verify(mNtpSyncedThemeManager, never()).maybeFetchNextThemeCollectionImage();
 
         manager.maybeApplyBackgroundUpdateFromDeviceSync(mContext);
 
@@ -2141,10 +2138,9 @@ public class NtpCustomizationConfigManagerUnitTest {
         verify(mNtpBackgroundDataManager)
                 .saveUserSelectedBackgroundTypeToSharedPreference(themeCollectionData);
         if (isDailyRefreshEnabled) {
-            verify(mNtpSyncedThemeManager).fetchNextThemeCollectionImageAfterDailyRefreshApplied();
+            verify(mNtpSyncedThemeManager).maybeFetchNextThemeCollectionImage();
         } else {
-            verify(mNtpSyncedThemeManager, never())
-                    .fetchNextThemeCollectionImageAfterDailyRefreshApplied();
+            verify(mNtpSyncedThemeManager, never()).maybeFetchNextThemeCollectionImage();
         }
     }
 

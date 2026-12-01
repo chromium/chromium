@@ -109,7 +109,7 @@ public class NtpSyncedThemeManagerUnitTest {
     }
 
     @Test
-    public void testFetchNextThemeCollectionImageAfterDailyRefreshApplied_dailyRefreshDisabled() {
+    public void testMaybeFetchNextThemeCollectionImage_dailyRefreshDisabled() {
         NtpCustomizationUtils.setNtpBackgroundTypeToSharedPreference(THEME_COLLECTION);
         CustomBackgroundInfo currentInfo =
                 new CustomBackgroundInfo(
@@ -120,12 +120,12 @@ public class NtpSyncedThemeManagerUnitTest {
         NtpCustomizationUtils.setCustomBackgroundInfoToSharedPreference(currentInfo);
 
         mNtpSyncedThemeManager = createInitializedManager();
-        mNtpSyncedThemeManager.fetchNextThemeCollectionImageAfterDailyRefreshApplied();
+        mNtpSyncedThemeManager.maybeFetchNextThemeCollectionImage();
         verify(mNatives, never()).fetchNextThemeCollectionImage(any());
     }
 
     @Test
-    public void testFetchNextThemeCollectionImageAfterDailyRefreshApplied_infoAlreadyExists() {
+    public void testMaybeFetchNextThemeCollectionImage_infoAlreadyExists() {
         NtpCustomizationUtils.setNtpBackgroundTypeToSharedPreference(THEME_COLLECTION);
         CustomBackgroundInfo currentInfo =
                 new CustomBackgroundInfo(
@@ -145,12 +145,49 @@ public class NtpSyncedThemeManagerUnitTest {
         NtpCustomizationUtils.setDailyRefreshCustomBackgroundInfoToSharedPreference(dailyInfo);
 
         mNtpSyncedThemeManager = createInitializedManager();
-        mNtpSyncedThemeManager.fetchNextThemeCollectionImageAfterDailyRefreshApplied();
+        mNtpSyncedThemeManager.maybeFetchNextThemeCollectionImage();
         verify(mNatives, never()).fetchNextThemeCollectionImage(any());
     }
 
     @Test
-    public void testFetchNextThemeCollectionImageAfterDailyRefreshApplied() {
+    public void testMaybeFetchNextThemeCollectionImage_syncedThemeStaged_skipsFetch() {
+        NtpSyncedThemeBridge bridge = initSyncedThemeManagerAndGetBridge();
+        stubNativeBackground(JUnitTestGURLs.URL_1, /* isDailyRefreshEnabled= */ true);
+        bridge.onThemeCollectionUpdated(/* isImageFromSync= */ true);
+        verify(mImageFetcher).fetchImage(any(), mBitmapCallbackCaptor.capture());
+        completeDownload(mBitmapCallbackCaptor.getValue());
+        assertFalse(mNtpSyncedThemeManager.isContinuousSyncedImageDownloading());
+        assertNotNull(mConfigManagerSpy.getSyncedNtpBackgroundData());
+
+        mNtpSyncedThemeManager.maybeFetchNextThemeCollectionImage();
+
+        verify(mNatives, never()).fetchNextThemeCollectionImage(any());
+    }
+
+    @Test
+    public void testMaybeFetchNextThemeCollectionImage_syncedImageDownloading_skipsFetch() {
+        setupImageDownloading();
+        setDailyRefreshThemeCollectionToSharedPreference();
+        assertNull(mConfigManagerSpy.getSyncedNtpBackgroundData());
+
+        mNtpSyncedThemeManager.maybeFetchNextThemeCollectionImage();
+
+        verify(mNatives, never()).fetchNextThemeCollectionImage(any());
+    }
+
+    @Test
+    public void testMaybeFetchNextThemeCollectionImage_prefetchImageDownloading_skipsFetch() {
+        setupDailyRefreshImageFetching();
+        setDailyRefreshThemeCollectionToSharedPreference();
+        assertNull(mConfigManagerSpy.getSyncedNtpBackgroundData());
+
+        mNtpSyncedThemeManager.maybeFetchNextThemeCollectionImage();
+
+        verify(mNatives, never()).fetchNextThemeCollectionImage(any());
+    }
+
+    @Test
+    public void testMaybeFetchNextThemeCollectionImage() {
         // 1. Set up preconditions.
         NtpCustomizationUtils.setNtpBackgroundTypeToSharedPreference(THEME_COLLECTION);
         CustomBackgroundInfo currentInfo =
@@ -167,7 +204,7 @@ public class NtpSyncedThemeManagerUnitTest {
         mNtpSyncedThemeManager = createInitializedManager();
 
         // 2. Call the method.
-        mNtpSyncedThemeManager.fetchNextThemeCollectionImageAfterDailyRefreshApplied();
+        mNtpSyncedThemeManager.maybeFetchNextThemeCollectionImage();
 
         // 3. Verify the fetch is requested from the profile's bridge.
         verify(mNatives).fetchNextThemeCollectionImage(mProfile);
@@ -281,7 +318,7 @@ public class NtpSyncedThemeManagerUnitTest {
         mNtpSyncedThemeManager =
                 new NtpSyncedThemeManager(NtpCustomizationConfigManager.getInstance());
 
-        mNtpSyncedThemeManager.fetchNextThemeCollectionImageAfterDailyRefreshApplied();
+        mNtpSyncedThemeManager.maybeFetchNextThemeCollectionImage();
         mNtpSyncedThemeManager.onThemeCommitted(/* data= */ null);
         mNtpSyncedThemeManager.onThemeCollectionImageAvailable(
                 info, /* primaryColor= */ null, /* isImageFromSync= */ true);

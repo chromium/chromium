@@ -163,10 +163,19 @@ public class NtpSyncedThemeManager
     }
 
     /**
-     * Pre-fetches the next image for a daily refresh theme collection if one hasn't been fetched
-     * yet. Called when the collection is applied or rotated.
+     * Pre-fetches the next image for a daily refresh theme collection if one has not been fetched
+     * yet. Called when a collection is applied and at deferred startup.
      */
-    public void fetchNextThemeCollectionImageAfterDailyRefreshApplied() {
+    public void maybeFetchNextThemeCollectionImage() {
+        // Skip if unattached, a theme image (synced or pre-fetched) is already downloading, or a
+        // synced theme is waiting to be applied. Applying the synced theme clears the next daily
+        // refresh image and fetches a new one if daily refresh is enabled.
+        if (mNtpSyncedThemeBridge == null
+                || mDownloadCallbackController != null
+                || mNtpCustomizationConfigManager.getSyncedNtpBackgroundData() != null) {
+            return;
+        }
+
         if (NtpCustomizationUtils.getNtpBackgroundType() != THEME_COLLECTION) {
             return;
         }
@@ -182,9 +191,7 @@ public class NtpSyncedThemeManager
             return;
         }
 
-        if (mNtpSyncedThemeBridge != null) {
-            mNtpSyncedThemeBridge.fetchNextThemeCollectionImage();
-        }
+        mNtpSyncedThemeBridge.fetchNextThemeCollectionImage();
     }
 
     /**

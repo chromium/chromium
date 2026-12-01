@@ -166,8 +166,8 @@ public class NtpThemeDailyRefreshManager {
     /**
      * Checks if daily refresh for a theme collection should be applied and updates the status if
      * needed. The refresh is only applied if the next image has been prefetched. The daily refresh
-     * info is only saved after the image file has been completely written. Otherwise, it is skipped
-     * and the next image is fetched again in {@link #maybeSaveDailyRefreshAndReset}.
+     * info is only saved after the image file has been completely written. Otherwise, the refresh
+     * is skipped and the next image is fetched at deferred startup.
      */
     @VisibleForTesting
     public void maybeApplyDailyRefreshForThemeCollection() {
@@ -265,11 +265,8 @@ public class NtpThemeDailyRefreshManager {
      *
      * @param context The Activity context used to build the theme history entry of a rotated Chrome
      *     color; theme colors mustn't be resolved with the application context. It isn't retained.
-     * @param onDailyRefreshThemeCollectionApplied Run if the background is a theme collection and a
-     *     daily refresh was applied or skipped, to fetch the image for the next daily refresh.
      */
-    public void maybeSaveDailyRefreshAndReset(
-            Context context, Runnable onDailyRefreshThemeCollectionApplied) {
+    public void maybeSaveDailyRefreshAndReset(Context context) {
         if ((!mIsDailyUpdateApplied && !mShouldSkipDailyRefreshForThemeCollection)
                 || !NtpCustomizationUtils.isNtpThemeCustomizationEnabledByPolicy()) {
             return;
@@ -280,15 +277,13 @@ public class NtpThemeDailyRefreshManager {
             maybeReplaceDailyRefreshChromeColorInHistory(context, mNtpThemeColorId);
         }
 
-        if (NtpCustomizationUtils.getNtpBackgroundTypeFromSharedPreference() == THEME_COLLECTION) {
-            // A skipped daily refresh has no prefetched image to commit. A stale daily refresh
-            // image file may exist, which mustn't replace the current image.
-            if (mIsDailyUpdateApplied) {
-                NtpCustomizationUtils.commitThemeCollectionDailyRefresh(
-                        NtpThemeDailyRefreshManager
-                                ::maybeReplaceDailyRefreshThemeCollectionInHistory);
-            }
-            onDailyRefreshThemeCollectionApplied.run();
+        // A skipped daily refresh has no prefetched image to commit. A stale daily refresh image
+        // file may exist, which mustn't replace the current image.
+        if (mIsDailyUpdateApplied
+                && NtpCustomizationUtils.getNtpBackgroundTypeFromSharedPreference()
+                        == THEME_COLLECTION) {
+            NtpCustomizationUtils.commitThemeCollectionDailyRefresh(
+                    NtpThemeDailyRefreshManager::maybeReplaceDailyRefreshThemeCollectionInHistory);
         }
 
         if (mLastDailyUpdateTimestamp != null) {

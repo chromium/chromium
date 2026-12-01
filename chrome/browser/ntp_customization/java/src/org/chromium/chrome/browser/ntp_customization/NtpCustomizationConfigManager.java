@@ -438,8 +438,7 @@ public class NtpCustomizationConfigManager {
                 && themeCollectionData.getCustomBackgroundInfo().isDailyRefreshEnabled) {
             // Pre-fetch the next image for a daily refresh collection. This must run after
             // onThemeCommitted() because native reads the collection from prefs.
-            NtpSyncedThemeManager.getInstance()
-                    .fetchNextThemeCollectionImageAfterDailyRefreshApplied();
+            NtpSyncedThemeManager.getInstance().maybeFetchNextThemeCollectionImage();
         }
     }
 

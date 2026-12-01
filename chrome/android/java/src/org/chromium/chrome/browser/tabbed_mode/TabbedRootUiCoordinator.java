@@ -3656,14 +3656,6 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
         }
     }
 
-    /**
-     * Called after a daily refresh theme collection has been applied to the NTP. Triggers fetching
-     * the next image for the theme collection to be used for the following day's refresh.
-     */
-    public void onDailyRefreshThemeCollectionApplied() {
-        NtpSyncedThemeManager.getInstance().fetchNextThemeCollectionImageAfterDailyRefreshApplied();
-    }
-
     private void waitForTrackerInit(Profile profile) {
         Tracker trackerForProfile = TrackerFactory.getTrackerForProfile(profile);
         if (trackerForProfile.isInitialized()) {
