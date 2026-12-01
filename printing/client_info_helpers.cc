@@ -4,10 +4,13 @@
 
 #include "printing/client_info_helpers.h"
 
-#include "base/no_destructor.h"
-#include "base/types/optional_util.h"
+#include <algorithm>
+#include <cstddef>
+#include <optional>
+#include <string_view>
+
+#include "base/strings/string_util.h"
 #include "printing/mojom/print.mojom.h"
-#include "third_party/re2/src/re2/re2.h"
 
 namespace printing {
 
@@ -18,23 +21,27 @@ bool ValidateClientType(mojom::IppClientInfo::ClientType type) {
          type <= mojom::IppClientInfo::ClientType::kMaxValue;
 }
 
-bool ValidateStringMember(const std::string* value, size_t max_length) {
-  static const base::NoDestructor<RE2> kStringRegex("[a-zA-Z0-9_.-]*");
-  return value == nullptr ||
-         (value->size() <= max_length && RE2::FullMatch(*value, *kStringRegex));
+bool IsValidChar(char c) {
+  return base::IsAsciiAlphaNumeric(c) || c == '_' || c == '.' || c == '-';
+}
+
+bool ValidateStringMember(std::optional<std::string_view> value,
+                          size_t max_length) {
+  return !value.has_value() || (value->size() <= max_length &&
+                                std::ranges::all_of(*value, IsValidChar));
 }
 
 }  // namespace
 
 bool ValidateClientInfoItem(const mojom::IppClientInfo& client_info) {
   return ValidateClientType(client_info.client_type) &&
-         ValidateStringMember(&client_info.client_name,
+         ValidateStringMember(client_info.client_name,
                               kClientInfoMaxNameLength) &&
-         ValidateStringMember(&client_info.client_string_version,
+         ValidateStringMember(client_info.client_string_version,
                               kClientInfoMaxStringVersionLength) &&
-         ValidateStringMember(base::OptionalToPtr(client_info.client_patches),
+         ValidateStringMember(client_info.client_patches,
                               kClientInfoMaxPatchesLength) &&
-         ValidateStringMember(base::OptionalToPtr(client_info.client_version),
+         ValidateStringMember(client_info.client_version,
                               kClientInfoMaxVersionLength);
 }
 

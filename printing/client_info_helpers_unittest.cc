@@ -33,6 +33,23 @@ TEST(ClientInfoHelpersTest, ValidateClientInfoItemValidWithMissingFields) {
   EXPECT_TRUE(ValidateClientInfoItem(client_info));
 }
 
+TEST(ClientInfoHelpersTest, ValidateClientInfoItemValidWithEmptyFields) {
+  mojom::IppClientInfo client_info(mojom::IppClientInfo::ClientType::kOther, "",
+                                   "", "", "");
+
+  EXPECT_TRUE(ValidateClientInfoItem(client_info));
+}
+
+TEST(ClientInfoHelpersTest, ValidateClientInfoItemValidBoundaryChars) {
+  mojom::IppClientInfo client_info(
+      mojom::IppClientInfo::ClientType::kOther, "09AZaz_.-",
+      std::string(kClientInfoMaxPatchesLength, 'z'),
+      std::string(kClientInfoMaxStringVersionLength, '9'),
+      std::string(kClientInfoMaxVersionLength, 'A'));
+
+  EXPECT_TRUE(ValidateClientInfoItem(client_info));
+}
+
 TEST(ClientInfoHelpersTest, ValidateClientInfoItemInvalidChars) {
   mojom::IppClientInfo valid_client_info(
       mojom::IppClientInfo::ClientType::kOther, "name", "patch", "version",
@@ -55,6 +72,15 @@ TEST(ClientInfoHelpersTest, ValidateClientInfoItemInvalidChars) {
   client_info = valid_client_info;
   client_info.client_string_version = "{";
   EXPECT_FALSE(ValidateClientInfoItem(client_info));
+
+  for (const std::string& invalid_value :
+       {std::string("/"), std::string(":"), std::string("@"), std::string("["),
+        std::string("`"), std::string("a\nb"), std::string({'a', '\0', 'b'}),
+        std::string("\x80"), std::string("\xC3\xA9")}) {
+    client_info = valid_client_info;
+    client_info.client_name = invalid_value;
+    EXPECT_FALSE(ValidateClientInfoItem(client_info)) << invalid_value;
+  }
 }
 
 TEST(ClientInfoHelpersTest, ValidateClientInfoItemInvalidRange) {
