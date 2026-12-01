@@ -576,11 +576,18 @@ IN_PROC_BROWSER_TEST_F(DefaultMemorySSLHostStateDelegateTest, AfterRestart) {
   EXPECT_EQ(content::SSLHostStateDelegate::ALLOWED,
             state->QueryPolicy(kWWWGoogleHost, *cert,
                                net::ERR_CERT_DATE_INVALID, storage_partition));
+  EXPECT_TRUE(
+      chrome_state->HasCertAllowException(kWWWGoogleHost, storage_partition));
 
   // Now simulate the clock advancing by one week, which is past the expiration
   // point.
   clock->Advance(
       base::Seconds(kDeltaOneWeekInSeconds - kDeltaOneDayInSeconds + 1));
+
+  // `HasCertAllowException()` should reflect expiration before `QueryPolicy()`
+  // revokes the stale setting.
+  EXPECT_FALSE(
+      chrome_state->HasCertAllowException(kWWWGoogleHost, storage_partition));
 
   // The cert should now be |DENIED| because the specified delta has passed.
   EXPECT_EQ(content::SSLHostStateDelegate::DENIED,

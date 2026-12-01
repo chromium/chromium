@@ -403,21 +403,27 @@ bool StatefulSSLHostStateDelegate::HasCertAllowException(
   }
 
   GURL url = GetSecureGURLForHost(host);
-  const ContentSettingsPattern pattern =
-      ContentSettingsPattern::FromURLNoWildcard(url);
-
-  const base::Value value(host_content_settings_map_->GetWebsiteSetting(
+  base::Value value(host_content_settings_map_->GetWebsiteSetting(
       url, url, ContentSettingsType::SSL_CERT_DECISIONS, nullptr));
 
-  if (!value.is_dict())
+  if (!value.is_dict()) {
     return false;
+  }
 
-  for (const auto pair : value.GetDict()) {
-    if (!pair.second.is_int())
+  base::DictValue* cert_error_dict = GetValidCertDecisionsDict(
+      DO_NOT_CREATE_DICTIONARY_ENTRIES, value.GetDict());
+  if (!cert_error_dict) {
+    return false;
+  }
+
+  for (const auto pair : *cert_error_dict) {
+    if (!pair.second.is_int()) {
       continue;
+    }
 
-    if (static_cast<CertJudgment>(pair.second.GetInt()) == ALLOWED)
+    if (static_cast<CertJudgment>(pair.second.GetInt()) == ALLOWED) {
       return true;
+    }
   }
 
   return false;
