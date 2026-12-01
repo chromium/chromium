@@ -68,9 +68,9 @@ NavigationCapturingSettingsCrosImpl::GetCapturingWebAppForUrl(const GURL& url) {
   return app_id;
 }
 
-// This is needed on ChromeOS to support the ChromeOsWebAppExperiments
-// code, see ChromeOsWebAppExperimentsNavigationBrowserTest for tests with
-// this on.
+// Turns the keep-same-container behavior on for auxiliary `about:blank`
+// contexts opened by ChromeOsWebAppExperiments apps. See
+// ChromeOsWebAppExperimentsNavigationBrowserTest for tests.
 bool NavigationCapturingSettingsCrosImpl::
     ShouldAuxiliaryContextsKeepSameContainer(
         const std::optional<webapps::AppId>& source_browser_app_id,

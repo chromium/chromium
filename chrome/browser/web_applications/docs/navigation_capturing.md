@@ -116,10 +116,8 @@ and feature flags:
   Handles the redirection phase of the navigation capturing flow, working in
   tandem with `NavigationCapturingProcess`.
 
-  - *Status*: **Enabled by default on Windows, Mac, and Linux** (via the
-    `kPwaNavigationCapturing` flag). **Disabled by default on ChromeOS** (the
-    default state is set to off, but can be enabled by user preference or
-    settings).
+  - *Status*: **Enabled by default on Windows, Mac, Linux, and ChromeOS** (via
+    the `kPwaNavigationCapturing` flag).
 
 - **[ChromeOsReimplNavigationCapturingThrottle](https://source.chromium.org/search?q=class:ChromeOsReimplNavigationCapturingThrottle)**:
   A ChromeOS-specific throttle that implements parts of the navigation capturing

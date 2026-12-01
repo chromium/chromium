@@ -27,9 +27,9 @@ const base::FeatureParam<bool> kEnableAuxContextKeepSameContainer{
 NavigationCapturingSettings::NavigationCapturingSettings(Profile& profile)
     : profile_(profile) {}
 
-// Keeping auxiliary contexts in an 'app' container was causing problems on
-// initial Canary testing, see https://crbug.com/379181271 for more information.
-// Either this will be rolled out separately or removed.
+// Auxiliary contexts opened from an app window stay in that app's container if
+// `url` is in the scope of the app. `kEnableAuxContextKeepSameContainer` can
+// turn this off, see https://crbug.com/379181271 for the history.
 bool NavigationCapturingSettings::ShouldAuxiliaryContextsKeepSameContainer(
     const std::optional<webapps::AppId>& source_browser_app_id,
     const GURL& opener_url,

@@ -369,8 +369,9 @@ void CreateAndAddChromeThrottlesForNavigation(
 
 #if !BUILDFLAG(IS_ANDROID)
 #if BUILDFLAG(IS_CHROMEOS)
-  // TODO(crbug.com/366547977): This currently does nothing and allows all
-  // navigations to proceed if v2 is enabled on ChromeOS. Implement.
+  // Handles the navigation capturing cases on ChromeOS that are not covered by
+  // `NavigationCapturingProcess`: ARC apps, the Projector System Web App, and
+  // ChromeOsWebAppExperiments apps.
   apps::ChromeOsReimplNavigationCapturingThrottle::MaybeCreateAndAdd(registry);
 #endif  // BUILDFLAG(IS_CHROMEOS)
 

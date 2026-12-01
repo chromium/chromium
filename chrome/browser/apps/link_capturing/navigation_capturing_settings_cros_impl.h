@@ -30,10 +30,11 @@ class NavigationCapturingSettingsCrosImpl : public NavigationCapturingSettings {
   std::optional<webapps::AppId> GetCapturingWebAppForUrl(
       const GURL& url) override;
 
-  // Allows ChromeOS to sometimes disable auxiliary browser context handling in
-  // the NavigationCapturingProcess, as ChromeOsWebAppExperiments has some
-  // custom handling for auxiliary `about:blank` urls that then redirect.
-  // Otherwise falls back to default implementation.
+  // Keeps auxiliary `about:blank` contexts in the app container when they are
+  // opened by a ChromeOsWebAppExperiments app from a page in that app's
+  // manifest scope, as ChromeOsWebAppExperiments has some custom handling for
+  // auxiliary `about:blank` urls that then redirect. Otherwise falls back to
+  // the default implementation.
   bool ShouldAuxiliaryContextsKeepSameContainer(
       const std::optional<webapps::AppId>& source_browser_app_id,
       const GURL& opener_url,

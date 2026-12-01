@@ -33,13 +33,13 @@ class NavigationCapturingSettings {
       const GURL& url) = 0;
 
   // Return if auxiliary contexts should be created in the same container (app
-  // or browser) that the navigation happened in. Due to breakage, this is
-  // disabled by default via feature flag, but is planned to be changed to
-  // always 'true'.
+  // or browser) that the navigation happened in. The default implementation
+  // returns true when the navigation happens in an app window and `url` is in
+  // the scope of that app. This can be turned off with the
+  // `aux_context_keep_same_container` param of `kPwaNavigationCapturing`.
   //
-  // In the meantime, on ChromeOS for <experiment class>, this is selectively
-  // enabled for certain cases to support that project, until we can ship the
-  // above change.
+  // ChromeOS additionally returns true for some ChromeOsWebAppExperiments
+  // cases, see `NavigationCapturingSettingsCrosImpl`.
   // `opener_url` is the last committed URL of the frame that opened the
   // auxiliary context.
   virtual bool ShouldAuxiliaryContextsKeepSameContainer(
