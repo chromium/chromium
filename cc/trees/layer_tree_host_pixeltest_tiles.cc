@@ -4,15 +4,25 @@
 
 #include <stddef.h>
 
+#include <memory>
+#include <utility>
+
 #include "build/build_config.h"
+#include "cc/animation/animation_host.h"
 #include "cc/layers/content_layer_client.h"
 #include "cc/layers/picture_layer.h"
+#include "cc/paint/deferred_value_generators.h"
+#include "cc/paint/deferred_values.h"
 #include "cc/paint/display_item_list.h"
 #include "cc/paint/paint_flags.h"
 #include "cc/paint/paint_op_buffer.h"
+#include "cc/test/animation_test_common.h"
+#include "cc/test/fake_content_layer_client.h"
 #include "cc/test/layer_tree_pixel_test.h"
 #include "cc/test/pixel_comparator.h"
+#include "cc/test/property_tree_test_utils.h"
 #include "cc/test/test_layer_tree_frame_sink.h"
+#include "cc/trees/layer_tree_impl.h"
 #include "components/viz/common/frame_sinks/copy_output_request.h"
 #include "components/viz/test/buildflags.h"
 #include "gpu/command_buffer/client/raster_interface.h"
@@ -409,6 +419,97 @@ TEST_P(LayerTreeHostTilesTestPartialInvalidationLowBitDepth,
       base::FilePath(FILE_PATH_LITERAL("blue_yellow_flipped_dither.png")));
 }
 #endif  // BUILDFLAG(ENABLE_GL_BACKEND_TESTS)
+
+// Updates a deferred corner color on impl and checks the re-rastered pixels.
+class LayerTreeHostTilesTestDeferredColor : public LayerTreeHostTilesPixelTest {
+ protected:
+  LayerTreeHostTilesTestDeferredColor() { SetUseLayerLists(); }
+
+  void SetupTree() override {
+    constexpr gfx::Size kLayerSize(100, 100);
+    constexpr gfx::Rect kCornerRect(50, 50, 50, 50);
+
+    // Paint a green layer with a deferred red corner (turns blue on impl).
+    client_.set_bounds(kLayerSize);
+
+    PaintFlags background_flags;
+    background_flags.setColor(SkColors::kGreen);
+    client_.add_draw_rect(gfx::Rect(kLayerSize), background_flags);
+
+    PaintFlags corner_flags;
+    corner_flags.setPaintColor({SkColors::kRed, kCornerKey});
+    client_.add_draw_rect(kCornerRect, corner_flags);
+
+    SetInitialRootBounds(kLayerSize);
+    LayerTreeHostTilesPixelTest::SetupTree();
+
+    scoped_refptr<PictureLayer> picture_layer = PictureLayer::Create(&client_);
+    picture_layer->SetBounds(kLayerSize);
+    picture_layer->SetIsDrawable(true);
+    Layer* root = layer_tree_host()->root_layer();
+    CopyProperties(root, picture_layer.get());
+    root->AddChild(picture_layer);
+  }
+
+  void BeginTest() override {
+    // Register a red-to-blue generator; frame 0 draws the painted red corner.
+    auto curve =
+        base::MakeRefCounted<TestColorCurve>(SkColors::kRed, SkColors::kBlue);
+    DeferredValueGenerators generators;
+    generators.Set(kCornerKey,
+                   std::make_unique<DeferredColorValueGenerator>(curve));
+
+    animation_host()->SetDeferredValueGenerators(generators);
+    LayerTreeHostTilesPixelTest::BeginTest();
+  }
+
+  void DrawLayersOnThread(LayerTreeHostImpl* host_impl) override {
+    LayerTreeHostTilesPixelTest::DrawLayersOnThread(host_impl);
+    if (updated_on_impl_) {
+      return;
+    }
+
+    // After frame 0 draws, advance the corner to blue on the impl thread.
+    updated_on_impl_ = true;
+    auto* impl_animation_host =
+        static_cast<AnimationHost*>(host_impl->mutator_host());
+    impl_animation_host->SetDeferredValueGeneratorProgress(kCornerKey, 1.f);
+    host_impl->SetNeedsOneBeginImplFrame();
+  }
+
+  void DidInvalidateContentOnImplSide(LayerTreeHostImpl* host_impl) override {
+    // Verify no second main-thread commit ran.
+    LayerTreeImpl* sync_tree = host_impl->sync_tree();
+    EXPECT_EQ(0, sync_tree->source_frame_number());
+
+    // Read back once after our impl-side update to compare with the golden.
+    if (!updated_on_impl_ || requested_readback_) {
+      return;
+    }
+    requested_readback_ = true;
+    auto request = CreateCopyOutputRequest();
+    request->set_result_task_runner(
+        task_runner_provider()->MainThreadTaskRunner());
+    sync_tree->property_trees()->effect_tree_mutable().AddCopyRequest(
+        kContentsRootPropertyNodeId, std::move(request));
+  }
+
+  static constexpr DeferredPropertyKey kCornerKey{
+      ElementId(1), DeferredPropertyType::kBackgroundColor};
+  FakeContentLayerClient client_;
+  bool updated_on_impl_ = false;
+  bool requested_readback_ = false;
+};
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         LayerTreeHostTilesTestDeferredColor,
+                         ::testing::ValuesIn(kTestCases),
+                         ::testing::PrintToStringParamName());
+
+TEST_P(LayerTreeHostTilesTestDeferredColor, ImplSideInvalidation) {
+  RunPixelTestWithLayerList(
+      base::FilePath(FILE_PATH_LITERAL("green_small_with_blue_corner.png")));
+}
 
 }  // namespace
 }  // namespace cc

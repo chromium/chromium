@@ -22,6 +22,7 @@
 #include "cc/layers/layer.h"
 #include "cc/layers/tile_based_layer_impl.h"
 #include "cc/layers/tile_size_calculator.h"
+#include "cc/paint/deferred_property_key.h"
 #include "cc/paint/discardable_image_map.h"
 #include "cc/paint/image_id.h"
 #include "cc/raster/lcd_text_disallowed_reason.h"
@@ -144,6 +145,11 @@ class CC_EXPORT PictureLayerImpl
   void InvalidateRasterInducingScrolls(
       const base::flat_set<ElementId>& scrolls_to_invalidate);
 
+  // Invalidates tiles and marks damage for any matching keys painted in this
+  // layer. Returns true if anything was invalidated.
+  bool InvalidateDeferredValues(
+      const base::flat_set<DeferredPropertyKey>& keys_to_invalidate);
+
   bool can_use_lcd_text() const {
     return lcd_text_disallowed_reason_ == LCDTextDisallowedReason::kNone;
   }
@@ -243,6 +249,7 @@ class CC_EXPORT PictureLayerImpl
   PictureLayerImpl* GetRecycledTwinLayer() const;
   bool ShouldDirectlyCompositeImage(float raster_scale) const;
   ScrollOffsetMap GetRasterInducingScrollOffsets() const;
+  DeferredValueMap GetDeferredValues() const;
 
   // Returns the raster scale that should be used for a directly composited
   // image. This takes into account the ideal contents scale to ensure we don't
