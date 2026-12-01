@@ -32,6 +32,7 @@ import org.chromium.build.annotations.MonotonicNonNull;
 import org.chromium.url.GURL;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
@@ -575,15 +576,21 @@ public class Profile {
 
     @UiThread
     public void configureIsolatedSites(@NonNull Set<String> sites) {
-        getInitializedState(StartupCallSite.PROFILE_CONFIGURE_ISOLATED_SITES)
-                .browserContext
-                .configureIsolatedSites(sites);
+        AwBrowserContext browserContext =
+                getInitializedState(StartupCallSite.PROFILE_CONFIGURE_ISOLATED_SITES)
+                        .browserContext;
+        if (!browserContext.canConfigureSiteIsolationPolicy()) {
+            throw new IllegalStateException(
+                    "Cannot configure isolated sites for this profile anymore.");
+        }
+        Objects.requireNonNull(sites);
+        browserContext.configureSiteIsolationPolicy(/* enablePartialSiteIsolation= */ false, sites);
     }
 
     @UiThread
     public boolean canConfigureIsolatedSites() {
         return getInitializedState(StartupCallSite.PROFILE_CAN_CONFIGURE_ISOLATED_SITES)
                 .browserContext
-                .canConfigureIsolatedSites();
+                .canConfigureSiteIsolationPolicy();
     }
 }

@@ -55,21 +55,26 @@ public class SelectedSiteIsolationTest {
 
     private void configureIsolatedSitesOnUiThread(Set<String> sites) {
         ThreadUtils.runOnUiThreadBlocking(
-                () -> mActivityTestRule.getAwBrowserContext().configureIsolatedSites(sites));
+                () ->
+                        mActivityTestRule
+                                .getAwBrowserContext()
+                                .configureSiteIsolationPolicy(
+                                        /* enablePartialSiteIsolation= */ false, sites));
     }
 
     private boolean canConfigureIsolatedSitesOnUiThread() {
         return ThreadUtils.runOnUiThreadBlocking(
-                () -> mActivityTestRule.getAwBrowserContext().canConfigureIsolatedSites());
+                () -> mActivityTestRule.getAwBrowserContext().canConfigureSiteIsolationPolicy());
     }
 
     private void assertConfigureIsolatedSitesAllowedOnUiThread() {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     AwBrowserContext context = mActivityTestRule.getAwBrowserContext();
-                    Assert.assertTrue(context.canConfigureIsolatedSites());
-                    context.configureIsolatedSites(Set.of("https://example.com"));
-                    Assert.assertFalse(context.canConfigureIsolatedSites());
+                    Assert.assertTrue(context.canConfigureSiteIsolationPolicy());
+                    context.configureSiteIsolationPolicy(
+                            /* enablePartialSiteIsolation= */ false, Set.of("https://example.com"));
+                    Assert.assertFalse(context.canConfigureSiteIsolationPolicy());
                 });
     }
 
@@ -77,11 +82,13 @@ public class SelectedSiteIsolationTest {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     AwBrowserContext context = mActivityTestRule.getAwBrowserContext();
-                    Assert.assertFalse(context.canConfigureIsolatedSites());
+                    Assert.assertFalse(context.canConfigureSiteIsolationPolicy());
                     Set<String> sites = Set.of("https://example.com");
                     Assert.assertThrows(
                             IllegalStateException.class,
-                            () -> context.configureIsolatedSites(sites));
+                            () ->
+                                    context.configureSiteIsolationPolicy(
+                                            /* enablePartialSiteIsolation= */ false, sites));
                 });
     }
 
@@ -91,7 +98,9 @@ public class SelectedSiteIsolationTest {
                     AwBrowserContext context = mActivityTestRule.getAwBrowserContext();
                     Assert.assertThrows(
                             IllegalArgumentException.class,
-                            () -> context.configureIsolatedSites(sites));
+                            () ->
+                                    context.configureSiteIsolationPolicy(
+                                            /* enablePartialSiteIsolation= */ false, sites));
                 });
     }
 
@@ -444,13 +453,6 @@ public class SelectedSiteIsolationTest {
     @Test
     @MediumTest
     @Feature({"AndroidWebView"})
-    public void testConfigureIsolatedSites_throwsOnEmptySet() {
-        assertInvalidSiteSetThrowsOnUiThread(Set.of());
-    }
-
-    @Test
-    @MediumTest
-    @Feature({"AndroidWebView"})
     public void testConfigureIsolatedSites_throwsOnMalformedSite() {
         assertInvalidSiteSetThrowsOnUiThread(Set.of(""));
         assertInvalidSiteSetThrowsOnUiThread(Set.of("*"));
@@ -515,6 +517,23 @@ public class SelectedSiteIsolationTest {
                         "https://example.com",
                         "http://127.0.0.1",
                         "http://[::1]"));
+    }
+
+    @Test
+    @MediumTest
+    @Feature({"AndroidWebView"})
+    public void testConfigureSiteIsolationPolicy_allowsExplicitNoIsolationAndLocksOut() {
+        Assert.assertTrue(canConfigureIsolatedSitesOnUiThread());
+        configureIsolatedSitesOnUiThread(Set.of());
+        assertConfigureIsolatedSitesLockedOutOnUiThread();
+    }
+
+    @Test
+    @MediumTest
+    @Feature({"AndroidWebView"})
+    public void testConfigureSiteIsolationPolicy_throwsOnInvalidSitesWithoutLockingOut() {
+        assertInvalidSiteSetThrowsOnUiThread(Set.of("https://example.com", "https://example.com/"));
+        assertConfigureIsolatedSitesAllowedOnUiThread();
     }
 
     @Test
@@ -611,7 +630,10 @@ public class SelectedSiteIsolationTest {
                     });
 
             CriteriaHelper.pollUiThread(
-                    () -> !mActivityTestRule.getAwBrowserContext().canConfigureIsolatedSites());
+                    () ->
+                            !mActivityTestRule
+                                    .getAwBrowserContext()
+                                    .canConfigureSiteIsolationPolicy());
 
             assertConfigureIsolatedSitesLockedOutOnUiThread();
         }

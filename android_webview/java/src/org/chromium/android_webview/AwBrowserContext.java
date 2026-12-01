@@ -552,17 +552,24 @@ public class AwBrowserContext implements BrowserContextHandle {
     }
 
     @UiThread
-    public void configureIsolatedSites(@NonNull Set<String> sites) {
+    public void configureSiteIsolationPolicy(
+            boolean enablePartialSiteIsolation, @NonNull Set<String> isolatedSites) {
         ThreadUtils.assertOnUiThread();
-        if (!canConfigureIsolatedSites()) {
-            throw new IllegalStateException(
-                    "Cannot configure isolated sites for this profile anymore.");
+        Objects.requireNonNull(isolatedSites);
+        if (enablePartialSiteIsolation) {
+            // TODO(crbug.com/580955938): Plumb enablePartialSiteIsolation to
+            // BrowserContext::EnableSiteIsolation once //content changes land.
+            throw new UnsupportedOperationException(
+                    "Partial site isolation is not yet implemented.");
         }
-        if (sites.isEmpty()) {
-            throw new IllegalArgumentException("At least one site must be provided.");
+        if (!canConfigureSiteIsolationPolicy()) {
+            throw new IllegalStateException(
+                    "Cannot configure site isolation policy for this profile anymore.");
         }
         List<String> invalidSites =
-                AwBrowserContextJni.get().configureIsolatedSites(mNativeAwBrowserContext, sites);
+                AwBrowserContextJni.get()
+                        .configureSiteIsolationPolicy(
+                                mNativeAwBrowserContext, enablePartialSiteIsolation, isolatedSites);
         if (!invalidSites.isEmpty()) {
             Collections.sort(invalidSites);
             throw new IllegalArgumentException(
@@ -571,9 +578,9 @@ public class AwBrowserContext implements BrowserContextHandle {
     }
 
     @UiThread
-    public boolean canConfigureIsolatedSites() {
+    public boolean canConfigureSiteIsolationPolicy() {
         ThreadUtils.assertOnUiThread();
-        return AwBrowserContextJni.get().canConfigureIsolatedSites(mNativeAwBrowserContext);
+        return AwBrowserContextJni.get().canConfigureSiteIsolationPolicy(mNativeAwBrowserContext);
     }
 
     @NativeMethods
@@ -650,11 +657,12 @@ public class AwBrowserContext implements BrowserContextHandle {
         List<String> getCrossOriginIsolatedAllowList(long nativeAwBrowserContext);
 
         @JniType("std::vector<std::string>")
-        List<String> configureIsolatedSites(
+        List<String> configureSiteIsolationPolicy(
                 long nativeAwBrowserContext,
-                @JniType("std::vector<std::string>") @NonNull Set<String> sites);
+                boolean enablePartialSiteIsolation,
+                @JniType("std::vector<std::string>") @NonNull Set<String> isolatedSites);
 
-        boolean canConfigureIsolatedSites(long nativeAwBrowserContext);
+        boolean canConfigureSiteIsolationPolicy(long nativeAwBrowserContext);
 
         JniRawPtr<AwHeaderInterceptorStore.Native> getHeaderInterceptorStoreFromJava(
                 long nativeAwBrowserContext);
