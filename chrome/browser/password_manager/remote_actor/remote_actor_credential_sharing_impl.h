@@ -15,6 +15,7 @@
 #include "chrome/common/password_manager/remote_actor_credential_sharing.mojom.h"
 #include "components/password_manager/core/browser/password_form.h"
 #include "components/password_manager/core/browser/remote_actor/remote_actor_config.h"
+#include "components/password_manager/core/browser/remote_actor/remote_actor_credential_saving_result.h"
 #include "components/password_manager/core/browser/remote_actor/remote_actor_credential_sharing_controller.h"
 #include "components/password_manager/core/browser/remote_actor/remote_actor_credential_sharing_result.h"
 #include "content/public/browser/document_user_data.h"
@@ -32,6 +33,7 @@ class Origin;
 
 namespace password_manager {
 
+class RemoteActorCredentialSavingController;
 class RemoteActorSelectionDialogController;
 
 class RemoteActorCredentialSharingImpl
@@ -122,6 +124,11 @@ class RemoteActorCredentialSharingImpl
   void OnShareCompleted(RequestAgentAuthenticationCallback callback,
                         RemoteActorCredentialSharingResult result);
 
+  // Callback triggered when the saving controller completes the operation.
+  void OnSaveCompleted(SaveAgentPasswordCallback callback,
+                       std::string gaia_id,
+                       RemoteActorCredentialSavingResult result);
+
   // Asynchronously posts a failure response to the Mojo callback.
   void RespondWithError(RequestAgentAuthenticationCallback callback);
 
@@ -140,6 +147,7 @@ class RemoteActorCredentialSharingImpl
 
   std::optional<RemoteActorConfig> actor_config_;
   std::unique_ptr<RemoteActorCredentialSharingController> controller_;
+  std::unique_ptr<RemoteActorCredentialSavingController> save_controller_;
   std::unique_ptr<RemoteActorSelectionDialogController> dialog_controller_;
 
   base::WeakPtrFactory<RemoteActorCredentialSharingImpl> weak_ptr_factory_{
