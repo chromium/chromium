@@ -464,6 +464,12 @@ chrome_internal_verifier(
     builder = "mac-rel-ready",
 )
 
+# Manual-only. Runs the model validation tests on an Android arm64 device. Add
+# it to risky changes, e.g. TFLite or cpuinfo rolls.
+chrome_internal_verifier(
+    builder = "model_validation-android-arm64",
+)
+
 chrome_internal_verifier(
     builder = "optimization_guide-ios-device",
 )
