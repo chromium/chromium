@@ -5221,12 +5221,34 @@ targets.bundle(
         ),
         targets.bundle(
             targets = [
-                "ios_eg2_tests_all",
                 "ios_web_shell_eg2tests_module",
             ],
             mixins = [
                 "xcodebuild_sim_runner",
                 "mac_26_vm_optional",
+            ],
+            variants = [
+                "SIM_IPAD_PRO_7TH_GEN_18_5",
+                "SIM_IPAD_PRO_7TH_GEN_26_5",
+                "SIM_IPAD_A16_27_0",
+                "SIM_IPHONE_15_18_5",
+                "SIM_IPHONE_16_26_5",
+                "SIM_IPHONE_16_27_0",
+            ],
+        ),
+        targets.bundle(
+            targets = [
+                "ios_eg2_tests_all",
+            ],
+            mixins = [
+                "xcodebuild_sim_runner",
+                "mac_26_vm_optional",
+                "ios_parallel_simulators",
+                targets.mixin(
+                    swarming = targets.swarming(
+                        shards = 46,
+                    ),
+                ),
             ],
             variants = [
                 "SIM_IPAD_PRO_7TH_GEN_18_5",
