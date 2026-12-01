@@ -252,6 +252,8 @@ class OmniboxPopupPresenterBase
 
   std::optional<FocusStateToRestore> TakeFocusStateToRestoreAfterModalDialog()
       override;
+  // Never defers. See `OmniboxPopupFullPresenter::DeferReshowPopup()`.
+  bool DeferReshowPopup() override;
 
   // Returns whether the WebUI content view receives focus.
   bool ShouldReceiveFocus() const override;

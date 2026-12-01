@@ -135,6 +135,10 @@ OmniboxPopupLocationBarHost::TakeFocusStateToRestoreAfterModalDialog() {
   return std::nullopt;
 }
 
+bool OmniboxPopupLocationBarHost::DeferReshowPopup() {
+  return false;
+}
+
 bool OmniboxPopupLocationBarHost::ShouldReceiveFocus() const {
   return true;
 }

@@ -60,6 +60,8 @@ class OmniboxPopupLocationBarHost : public OmniboxPopupHost,
   void DeactivateAndKillFocus() override;
   std::optional<FocusStateToRestore> TakeFocusStateToRestoreAfterModalDialog()
       override;
+  // Never defers: the content has no window of its own.
+  bool DeferReshowPopup() override;
 
   // OmniboxPopupContentDelegate:
   bool ShouldReceiveFocus() const override;
