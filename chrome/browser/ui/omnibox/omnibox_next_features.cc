@@ -136,6 +136,9 @@ BASE_FEATURE(kOmniboxEverywhereDeferStatusIcon, DISABLED);
 // dogfooders/teamfooders (targeted via g/loomnibox-dogfood and
 // g/loomnibox-teamfood).
 BASE_FEATURE(kOmniboxEverywhereDogfoodFeedback, DISABLED);
+// If enabled, Omnibox Everywhere lists the user's open desktop windows for
+// smart chips.
+BASE_FEATURE(kOmniboxEverywhereSmartChips, DISABLED);
 // If enabled, submitting a query with screenshots attached in Omnibox
 // Everywhere opens the result in a new browser window aligned with the
 // Omnibox Everywhere popup.

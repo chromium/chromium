@@ -28,6 +28,7 @@ class ScopedKeepAlive;
 
 namespace omnibox_everywhere {
 
+class DesktopWindowService;
 class OmniboxEverywhereBackgroundModeManager;
 
 // The source of the Omnibox Everywhere invocation.
@@ -87,6 +88,11 @@ class OmniboxEverywhereController
 
   OmniboxEverywhereBackgroundModeManager* background_mode_manager() {
     return background_mode_manager_.get();
+  }
+
+  // Null unless smart chips are enabled.
+  DesktopWindowService* desktop_window_service() {
+    return desktop_window_service_.get();
   }
 
   // Dismisses the Omnibox Everywhere widget according to the active persistence
@@ -204,6 +210,7 @@ class OmniboxEverywhereController
   std::unique_ptr<OmniboxEverywhereUIManager> ui_manager_;
   std::unique_ptr<OmniboxEverywhereBackgroundModeManager>
       background_mode_manager_;
+  std::unique_ptr<DesktopWindowService> desktop_window_service_;
   raw_ptr<Profile> target_profile_ = nullptr;
   base::ScopedObservation<ProfileManager, ProfileManagerObserver>
       profile_manager_observation_{this};
