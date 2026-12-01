@@ -599,6 +599,40 @@ DomSelection* TreeScope::GetSelection() const {
   return selection_.Get();
 }
 
+bool TreeScope::CanLookupUsingFindAnchor(const Element& el) const {
+  return el.HasID() || (el.HasTagName(html_names::kATag) && el.HasName());
+}
+
+bool TreeScope::AnchorNameMatches(const AtomicString& anchor_name,
+                                  const String& name) const {
+  if (anchor_name.empty() || name.empty()) {
+    return false;
+  }
+  if (anchor_name == name) {
+    return true;
+  }
+  // When the flag is disabled, fall back to case-insensitive matching in
+  // quirks mode for legacy compat. See https://crbug.com/40829784.
+  return !RuntimeEnabledFeatures::CaseSensitiveAnchorMatchingEnabled() &&
+         RootNode().GetDocument().InQuirksMode() &&
+         DeprecatedEqualIgnoringCase(anchor_name, name);
+}
+
+bool TreeScope::ElementMatchesAnchorName(const Element& el,
+                                         const String& name) const {
+  if (name.empty()) {
+    return false;
+  }
+  if (el.HasID() && el.GetIdAttribute() == name) {
+    return true;
+  }
+  if (const auto* anchor = DynamicTo<HTMLAnchorElement>(el);
+      anchor && anchor->HasName()) {
+    return AnchorNameMatches(anchor->GetName(), name);
+  }
+  return false;
+}
+
 Element* TreeScope::FindAnchorWithName(const String& name) {
   if (name.empty())
     return nullptr;
@@ -607,14 +641,7 @@ Element* TreeScope::FindAnchorWithName(const String& name) {
   // TODO(crbug.com/369219144): Should this be Traversal<HTMLAnchorElementBase>?
   for (HTMLAnchorElement& anchor :
        Traversal<HTMLAnchorElement>::StartsAfter(RootNode())) {
-    if (anchor.GetName() == name) {
-      return &anchor;
-    }
-    // When the flag is disabled, fall back to case-insensitive matching in
-    // quirks mode for legacy compat. See https://crbug.com/40829784.
-    if (!RuntimeEnabledFeatures::CaseSensitiveAnchorMatchingEnabled() &&
-        RootNode().GetDocument().InQuirksMode() &&
-        DeprecatedEqualIgnoringCase(anchor.GetName(), name)) {
+    if (AnchorNameMatches(anchor.GetName(), name)) {
       return &anchor;
     }
   }

@@ -237,6 +237,22 @@ void HTMLAnchorElementBase::AttributeChanged(
     const AttributeModificationParams& params) {
   HTMLElement::AttributeChanged(params);
 
+  if (params.name == html_names::kNameAttr) {
+    if (params.new_value == params.old_value ||
+        !IsA<HTMLAnchorElement>(*this) || !IsInDocumentTree() ||
+        !GetDocument().HasPendingExpectLinkElements()) {
+      return;
+    }
+    auto* manager = GetDocument().GetRenderBlockingResourceManager();
+    if (!params.old_value.empty()) {
+      manager->NotifyNamedAnchorChanged(params.old_value);
+    }
+    if (!params.new_value.empty() && IsFinishedParsingChildren()) {
+      manager->ReevaluatePendingExpectLinksForElement(*this);
+    }
+    return;
+  }
+
   if (params.reason != AttributeModificationReason::kDirectly)
     return;
   if (params.name != html_names::kHrefAttr)
@@ -266,10 +282,6 @@ void HTMLAnchorElementBase::ParseAttribute(
     }
     InvalidateCachedVisitedLinkHash();
     LogUpdateAttributeIfIsolatedWorldAndInDocument("a", params);
-  } else if (params.name == html_names::kNameAttr) {
-    ProcessElementRenderBlocking(params.new_value);
-  } else if (params.name == html_names::kTitleAttr) {
-    // Do nothing.
   } else if (params.name == html_names::kRelAttr) {
     link_relations_ =
         AnchorElementUtils::ParseRelAttribute(params.new_value, GetDocument());
@@ -308,16 +320,6 @@ bool HTMLAnchorElementBase::HasLegalLinkAttribute(
     const QualifiedName& name) const {
   return name == html_names::kHrefAttr ||
          HTMLElement::HasLegalLinkAttribute(name);
-}
-
-void HTMLAnchorElementBase::FinishParsingChildren() {
-  Element::FinishParsingChildren();
-  if (GetDocument().HasPendingExpectLinkElements()) {
-    DCHECK(GetDocument().GetRenderBlockingResourceManager());
-    GetDocument()
-        .GetRenderBlockingResourceManager()
-        ->RemovePendingParsingElement(GetNameAttribute(), this);
-  }
 }
 
 bool HTMLAnchorElementBase::CanStartSelection() const {
@@ -593,14 +595,25 @@ Node::InsertionNotificationRequest HTMLAnchorElementBase::InsertedInto(
     }
   }
 
-  if (FastHasAttribute(html_names::kNameAttr)) {
-    ProcessElementRenderBlocking(FastGetAttribute(html_names::kNameAttr));
+  if (IsA<HTMLAnchorElement>(*this) && IsInDocumentTree() &&
+      IsFinishedParsingChildren() && HasName() &&
+      GetDocument().HasPendingExpectLinkElements()) {
+    GetDocument()
+        .GetRenderBlockingResourceManager()
+        ->ReevaluatePendingExpectLinksForElement(*this);
   }
   return request;
 }
 
 void HTMLAnchorElementBase::RemovedFrom(ContainerNode& insertion_point) {
   HTMLElement::RemovedFrom(insertion_point);
+
+  if (IsA<HTMLAnchorElement>(*this) && insertion_point.IsInDocumentTree() &&
+      HasName() && GetDocument().HasPendingExpectLinkElements()) {
+    GetDocument()
+        .GetRenderBlockingResourceManager()
+        ->ReevaluatePendingExpectLinksForElement(*this);
+  }
 
   if (insertion_point.isConnected()) {
     if (auto* sender =

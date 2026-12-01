@@ -97,8 +97,6 @@ class CORE_EXPORT HTMLAnchorElementBase : public HTMLElement,
   void ParseAttribute(const AttributeModificationParams&) override;
   FocusableState SupportsFocus(UpdateBehavior update_behavior) const override;
 
-  void FinishParsingChildren() final;
-
  private:
   void AttributeChanged(const AttributeModificationParams&) override;
   FocusableState IsFocusableState(

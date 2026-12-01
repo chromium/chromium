@@ -1051,9 +1051,8 @@ TEST_F(RenderBlockingResourceManagerTest,
   LoadURL("https://example.com/");
   // The order matters here: the untargeted iframe must be parsed before
   // #target-div so that the expect link is still pending when the iframe
-  // finishes parsing. RemovePendingParsingElement is called for every element
-  // with an id while a link is pending, so this verifies that we only count
-  // elements which are actually targeted by a link.
+  // finishes parsing, verifying that we only count elements actually targeted
+  // by a link.
   main_resource.Complete(R"HTML(
     <!DOCTYPE html>
     <head>
@@ -1184,6 +1183,374 @@ TEST_F(RenderBlockingResourceManagerTest,
     </body>
   )HTML");
   EXPECT_TRUE(GetDocument().getElementById(AtomicString("last")));
+}
+
+// https://crbug.com/403162503
+TEST_F(RenderBlockingResourceManagerTest,
+       ExpectLinkUnblockedByScriptInsertedElement) {
+  SimRequest main_resource("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  main_resource.Write(R"HTML(
+    <!doctype html>
+    <head>
+      <link rel="expect" href="#target-id" blocking="render">
+    </head>
+    <body>
+  )HTML");
+
+  EXPECT_TRUE(GetDocument().HasRenderBlockingExpectLinkElements());
+  EXPECT_TRUE(Compositor().DeferMainFrameUpdate());
+
+  MainFrame().ExecuteScript(WebScriptSource(WebString::FromAscii(R"JS(
+    const div = document.createElement('div');
+    div.id = 'target-id';
+    document.body.appendChild(div);
+  )JS")));
+
+  EXPECT_FALSE(GetDocument().HasRenderBlockingExpectLinkElements());
+  EXPECT_FALSE(Compositor().DeferMainFrameUpdate());
+
+  main_resource.Finish();
+}
+
+TEST_F(RenderBlockingResourceManagerTest,
+       ExpectLinkUnblockedByElementInsertedByParserBlockingScript) {
+  SimRequest main_resource("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  main_resource.Write(R"HTML(
+    <!doctype html>
+    <head>
+      <link rel="expect" href="#target-id" blocking="render">
+    </head>
+    <body>
+      <script>
+        const div = document.createElement('div');
+        div.id = 'target-id';
+        document.body.appendChild(div);
+      </script>
+      <p>after</p>
+  )HTML");
+
+  EXPECT_FALSE(GetDocument().HasRenderBlockingExpectLinkElements());
+  EXPECT_FALSE(Compositor().DeferMainFrameUpdate());
+
+  main_resource.Finish();
+}
+
+TEST_F(RenderBlockingResourceManagerTest,
+       ExpectLinkStaysSatisfiedAfterTargetIdChanges) {
+  SimRequest main_resource("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  main_resource.Write(R"HTML(
+    <!doctype html>
+    <head>
+      <link rel="expect" href="#target-id" blocking="render">
+    </head>
+    <body>
+      <script>
+        const div = document.createElement('div');
+        div.id = 'target-id';
+        document.body.appendChild(div);
+        div.id = 'other-id';
+      </script>
+      <p>after</p>
+  )HTML");
+
+  EXPECT_FALSE(GetDocument().HasRenderBlockingExpectLinkElements());
+  EXPECT_FALSE(Compositor().DeferMainFrameUpdate());
+
+  main_resource.Finish();
+}
+
+TEST_F(RenderBlockingResourceManagerTest,
+       ExpectLinkWaitsForFirstElementWithDuplicateId) {
+  SimRequest main_resource("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  main_resource.Write(R"HTML(
+    <!doctype html>
+    <head>
+      <link rel="expect" href="#target-id" blocking="render">
+    </head>
+    <body>
+      <div id="target-id"><span id="target-id"></span>
+  )HTML");
+
+  // The link indicates the first element with the id, which is still open,
+  // even though a later element with the same id is complete.
+  EXPECT_TRUE(GetDocument().HasRenderBlockingExpectLinkElements());
+  EXPECT_TRUE(Compositor().DeferMainFrameUpdate());
+
+  main_resource.Write("</div><p>after</p>");
+
+  EXPECT_FALSE(GetDocument().HasRenderBlockingExpectLinkElements());
+  EXPECT_FALSE(Compositor().DeferMainFrameUpdate());
+
+  main_resource.Finish();
+}
+
+TEST_F(RenderBlockingResourceManagerTest,
+       ExpectLinkWaitsForEndTagOfParserInsertedElement) {
+  SimRequest main_resource("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  main_resource.Write(R"HTML(
+    <!doctype html>
+    <head>
+      <link rel="expect" href="#target-id" blocking="render">
+    </head>
+    <body>
+      <div id="target-id"><span>child</span>
+  )HTML");
+
+  // The target is in the document but still open, so it keeps blocking.
+  EXPECT_TRUE(GetElementById("target-id"));
+  EXPECT_TRUE(GetDocument().HasRenderBlockingExpectLinkElements());
+  EXPECT_TRUE(Compositor().DeferMainFrameUpdate());
+
+  main_resource.Write("</div><p>after</p>");
+
+  EXPECT_FALSE(GetDocument().HasRenderBlockingExpectLinkElements());
+  EXPECT_FALSE(Compositor().DeferMainFrameUpdate());
+
+  main_resource.Finish();
+}
+
+TEST_F(RenderBlockingResourceManagerTest,
+       ExpectLinkFollowsTargetWhenEarlierDuplicateIdChanges) {
+  SimRequest main_resource("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  main_resource.Write(R"HTML(
+    <!doctype html>
+    <head>
+      <link rel="expect" href="#target-id" blocking="render">
+    </head>
+    <body>
+      <div id="target-id"><span id="target-id"></span>
+  )HTML");
+
+  EXPECT_TRUE(GetDocument().HasRenderBlockingExpectLinkElements());
+
+  // Once the open element gives up the id, the link indicates the complete
+  // one.
+  MainFrame().ExecuteScript(WebScriptSource(
+      WebString::FromAscii("document.querySelector('div').id = 'other-id';")));
+
+  EXPECT_FALSE(GetDocument().HasRenderBlockingExpectLinkElements());
+  EXPECT_FALSE(Compositor().DeferMainFrameUpdate());
+
+  main_resource.Finish();
+}
+
+TEST_F(RenderBlockingResourceManagerTest,
+       ExpectLinkFollowsTargetWhenEarlierDuplicateIdRemoved) {
+  SimRequest main_resource("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  main_resource.Write(R"HTML(
+    <!doctype html>
+    <head>
+      <link rel="expect" href="#target-id" blocking="render">
+    </head>
+    <body>
+      <section>
+        <div id="target-id">open
+  )HTML");
+
+  // Insert a complete sibling after <section> with the same id, then remove the
+  // open <div> so the complete sibling becomes the indicated element.
+  MainFrame().ExecuteScript(WebScriptSource(WebString::FromAscii(R"JS(
+    const span = document.createElement('span');
+    span.id = 'target-id';
+    document.body.appendChild(span);
+  )JS")));
+  EXPECT_TRUE(GetDocument().HasRenderBlockingExpectLinkElements());
+
+  MainFrame().ExecuteScript(WebScriptSource(
+      WebString::FromAscii("document.querySelector('div').remove();")));
+
+  EXPECT_FALSE(GetDocument().HasRenderBlockingExpectLinkElements());
+  EXPECT_FALSE(Compositor().DeferMainFrameUpdate());
+
+  main_resource.Finish();
+}
+
+TEST_F(RenderBlockingResourceManagerTest,
+       ExpectLinkFollowsTargetWhenEarlierDuplicateNamedAnchorRemoved) {
+  SimRequest main_resource("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  main_resource.Write(R"HTML(
+    <!doctype html>
+    <head>
+      <link rel="expect" href="#target-name" blocking="render">
+    </head>
+    <body>
+      <section>
+        <a name="target-name">open
+  )HTML");
+
+  MainFrame().ExecuteScript(WebScriptSource(WebString::FromAscii(R"JS(
+    const second = document.createElement('a');
+    second.name = 'target-name';
+    document.body.appendChild(second);
+  )JS")));
+  EXPECT_TRUE(GetDocument().HasRenderBlockingExpectLinkElements());
+
+  MainFrame().ExecuteScript(WebScriptSource(
+      WebString::FromAscii("document.querySelector('a').remove();")));
+
+  EXPECT_FALSE(GetDocument().HasRenderBlockingExpectLinkElements());
+  EXPECT_FALSE(Compositor().DeferMainFrameUpdate());
+
+  main_resource.Finish();
+}
+
+TEST_F(RenderBlockingResourceManagerTest,
+       ExpectLinkUnblockedWhenAdoptionAgencyReplacesTarget) {
+  SimRequest main_resource("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  main_resource.Write(R"HTML(
+    <!doctype html>
+    <head>
+      <link rel="expect" href="#target-id" blocking="render">
+    </head>
+    <body>
+      <b><i id="target-id"><p>text
+  )HTML");
+
+  EXPECT_TRUE(GetDocument().HasRenderBlockingExpectLinkElements());
+  EXPECT_TRUE(Compositor().DeferMainFrameUpdate());
+
+  // The misnested end tag makes the parser replace <i> on the stack of open
+  // elements with a clone, so the original is no longer being parsed.
+  main_resource.Write("</b>after");
+
+  EXPECT_FALSE(GetDocument().HasRenderBlockingExpectLinkElements());
+  EXPECT_FALSE(Compositor().DeferMainFrameUpdate());
+
+  main_resource.Finish();
+}
+
+TEST_F(RenderBlockingResourceManagerTest,
+       ExpectLinkDoesNotBlockOnElementInsertedBeforeLink) {
+  SimRequest main_resource("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  main_resource.Write(R"HTML(
+    <!doctype html>
+    <head>
+      <script>
+        const meta = document.createElement('meta');
+        meta.id = 'target-id';
+        document.head.appendChild(meta);
+      </script>
+      <link rel="expect" href="#target-id" blocking="render">
+    </head>
+    <body>
+  )HTML");
+
+  EXPECT_TRUE(GetElementById("target-id"));
+  EXPECT_FALSE(GetDocument().HasRenderBlockingExpectLinkElements());
+  EXPECT_FALSE(Compositor().DeferMainFrameUpdate());
+
+  main_resource.Finish();
+}
+
+TEST_F(RenderBlockingResourceManagerTest, ExpectLinkIgnoresAreaName) {
+  SimRequest main_resource("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  main_resource.Write(R"HTML(
+    <!doctype html>
+    <head>
+      <link rel="expect" href="#target-name" blocking="render">
+    </head>
+    <body>
+      <map><area name="target-name"></map>
+      <p>after</p>
+  )HTML");
+
+  EXPECT_TRUE(GetDocument().HasRenderBlockingExpectLinkElements());
+  EXPECT_TRUE(Compositor().DeferMainFrameUpdate());
+
+  main_resource.Write("<a name=\"target-name\"></a><p>after</p>");
+
+  EXPECT_FALSE(GetDocument().HasRenderBlockingExpectLinkElements());
+  EXPECT_FALSE(Compositor().DeferMainFrameUpdate());
+
+  main_resource.Finish();
+}
+
+TEST_F(RenderBlockingResourceManagerTest,
+       ExpectLinkIdMatchIsCaseSensitiveInQuirksMode) {
+  SimRequest main_resource("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  // No doctype, so the document is in quirks mode.
+  main_resource.Write(R"HTML(
+    <head>
+      <link rel="expect" href="#target-id" blocking="render">
+    </head>
+    <body>
+      <div id="first"></div>
+  )HTML");
+  ASSERT_TRUE(GetDocument().InQuirksMode());
+
+  MainFrame().ExecuteScript(WebScriptSource(WebString::FromAscii(
+      "document.getElementById('first').id = 'TARGET-ID';")));
+
+  EXPECT_TRUE(GetDocument().HasRenderBlockingExpectLinkElements());
+  EXPECT_TRUE(Compositor().DeferMainFrameUpdate());
+
+  MainFrame().ExecuteScript(WebScriptSource(WebString::FromAscii(
+      "document.getElementById('TARGET-ID').id = 'target-id';")));
+
+  EXPECT_FALSE(GetDocument().HasRenderBlockingExpectLinkElements());
+  EXPECT_FALSE(Compositor().DeferMainFrameUpdate());
+
+  main_resource.Finish();
+}
+
+TEST_F(RenderBlockingResourceManagerTest,
+       ExpectLinkUnblockedByNonCanonicalPercentEncodedHref) {
+  SimRequest main_resource("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  main_resource.Write(R"HTML(
+    <!doctype html>
+    <head>
+      <meta charset="utf-8">
+      <link rel="expect" href="#%74arget" blocking="render">
+      <link rel="expect" href="#caf%c3%a9" blocking="render">
+    </head>
+    <body>
+      <div id="target"></div>
+  )HTML");
+
+  EXPECT_TRUE(GetDocument().HasRenderBlockingExpectLinkElements());
+  EXPECT_TRUE(Compositor().DeferMainFrameUpdate());
+
+  main_resource.Write("<div id=\"caf&#xE9;\"></div>");
+
+  EXPECT_FALSE(GetDocument().HasRenderBlockingExpectLinkElements());
+  EXPECT_FALSE(Compositor().DeferMainFrameUpdate());
+
+  main_resource.Finish();
+}
+
+TEST_F(RenderBlockingResourceManagerTest,
+       ExpectLinkBlocksUntilParseEndForEmptyFragment) {
+  SimRequest main_resource("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  main_resource.Write(R"HTML(
+    <!doctype html>
+    <head>
+      <link rel="expect" href="#" blocking="render">
+    </head>
+    <body>
+      <div id="content"></div>
+  )HTML");
+
+  EXPECT_TRUE(GetDocument().HasRenderBlockingExpectLinkElements());
+  EXPECT_TRUE(Compositor().DeferMainFrameUpdate());
+
+  main_resource.Finish();
+
+  EXPECT_FALSE(GetDocument().HasRenderBlockingExpectLinkElements());
+  EXPECT_FALSE(Compositor().DeferMainFrameUpdate());
 }
 
 }  // namespace blink

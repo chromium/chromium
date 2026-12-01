@@ -2417,8 +2417,6 @@ class CORE_EXPORT Element : public ContainerNode {
   void AttachPseudoElement(PseudoId, AttachContext&);
   void DetachPseudoElement(PseudoId, bool performing_reattach);
 
-  void ProcessElementRenderBlocking(const AtomicString& id_or_name);
-
   virtual bool SupportsBaseAppearanceInternal(BaseAppearanceValue) const {
     return false;
   }

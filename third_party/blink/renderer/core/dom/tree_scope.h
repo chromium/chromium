@@ -149,6 +149,10 @@ class CORE_EXPORT TreeScope : public GarbageCollectedMixin {
   // First searches for the raw fragment if not an SVG document, then searches
   // with the URL decoded fragment.
   Node* FindAnchor(const String& fragment);
+  bool CanLookupUsingFindAnchor(const Element& el) const;
+  bool AnchorNameMatches(const AtomicString& anchor_name,
+                         const String& name) const;
+  bool ElementMatchesAnchorName(const Element& el, const String& name) const;
 
   // Used by the basic DOM mutation methods (e.g., appendChild()).
   void AdoptIfNeeded(Node&);

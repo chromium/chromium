@@ -3881,17 +3881,6 @@ AtomicString Element::TrustedTypesCheckForAttribute(
                               std::get<2>(data), exception_state);
 }
 
-void Element::ProcessElementRenderBlocking(const AtomicString& id_or_name) {
-  if (!GetDocument().HasPendingExpectLinkElements() || !isConnected() ||
-      !IsFinishedParsingChildren() || id_or_name.IsNull() ||
-      id_or_name.empty()) {
-    return;
-  }
-  DCHECK(GetDocument().GetRenderBlockingResourceManager());
-  GetDocument().GetRenderBlockingResourceManager()->RemovePendingParsingElement(
-      id_or_name, this);
-}
-
 DISABLE_CFI_PERF
 void Element::AttributeChanged(const AttributeModificationParams& params) {
   ParseAttribute(params);
@@ -3911,17 +3900,6 @@ void Element::AttributeChanged(const AttributeModificationParams& params) {
         GetDocument().MarkOverscrollCommandTargetsDirty();
       }
     }
-
-    ProcessElementRenderBlocking(new_id);
-
-    if (GetDocument().HasPendingExpectLinkElements() &&
-        IsFinishedParsingChildren()) {
-      DCHECK(GetDocument().GetRenderBlockingResourceManager());
-      GetDocument()
-          .GetRenderBlockingResourceManager()
-          ->RemovePendingParsingElement(GetIdAttribute(), this);
-    }
-
   } else if (name == html_names::kClassAttr) {
     if (params.old_value == params.new_value &&
         params.reason != AttributeModificationReason::kByMoveToNewDocument &&
@@ -4429,8 +4407,6 @@ Node::InsertionNotificationRequest Element::InsertedInto(
         ad_monitor->EnsureStarted();
       }
     }
-
-    ProcessElementRenderBlocking(GetIdAttribute());
   }
 
   if (isConnected()) {
@@ -8498,11 +8474,12 @@ void Element::DidFinishParsingChildren() {
   CheckForSiblingStyleChanges(kFinishedParsingChildren, nullptr, lastChild(),
                               nullptr);
 
-  if (GetDocument().HasPendingExpectLinkElements()) {
+  if (GetDocument().HasPendingExpectLinkElements() && IsInDocumentTree() &&
+      GetDocument().CanLookupUsingFindAnchor(*this)) {
     DCHECK(GetDocument().GetRenderBlockingResourceManager());
     GetDocument()
         .GetRenderBlockingResourceManager()
-        ->RemovePendingParsingElement(GetIdAttribute(), this);
+        ->ReevaluatePendingExpectLinksForElement(*this);
   }
   GetDocument()
       .GetStyleEngine()
