@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "base/containers/flat_map.h"
+#include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/actor/actor_keyed_service_proto_wrapper.h"
@@ -107,6 +108,14 @@ class ActorKeyedServiceAdapter : public ActuationDelegate,
   static proto::ResumeTaskResponse BuildResumeTaskResponse(
       optimization_guide::proto::ActionsResult result,
       const proto::ObservationConfig* observation_config);
+
+  // Fails a task whose delegate request cannot be served over transport yet.
+  // Posts a task that runs `respond`, which runs the request's callback with a
+  // decline response so the requesting tool unwinds, and then stops the task
+  // with kChromeFailure. Posting keeps the requesting tool from being
+  // re-entered or destroyed while it is still on the stack.
+  void FailTaskForUnsupportedRequest(TaskId task_id, base::OnceClosure respond);
+  void RespondAndStopTask(TaskId task_id, base::OnceClosure respond);
 
   // ActorKeyedService and EnterprisePolicyChecker outlive this adapter.
   raw_ptr<ActorKeyedService> actor_service_;

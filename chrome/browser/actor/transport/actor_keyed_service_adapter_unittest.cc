@@ -8,9 +8,13 @@
 #include <memory>
 #include <optional>
 #include <utility>
+#include <vector>
 
+#include "base/callback_list.h"
+#include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/test/bind.h"
 #include "base/test/test_future.h"
 #include "chrome/browser/actor/actor_enterprise_policy_checker.h"
@@ -20,20 +24,26 @@
 #include "chrome/browser/actor/actor_surface_handle.h"
 #include "chrome/browser/actor/actor_surface_registry.h"
 #include "chrome/browser/actor/actor_task.h"
+#include "chrome/browser/actor/autofill_selection_dialog_event_handler.h"
 #include "chrome/browser/actor/execution_engine.h"
 #include "chrome/common/actor.mojom.h"
+#include "chrome/common/actor_webui.mojom.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/actor/core/task_id.h"
 #include "components/actor/core/task_source_info.h"
 #include "components/actor/transport/proto/actuation_transport.pb.h"
+#include "components/autofill/core/browser/integrators/actor/actor_form_filling_types.h"
 #include "components/optimization_guide/proto/features/actions_data.pb.h"
 #include "components/origin_gating/core/origin_gating_checker.h"
 #include "components/origin_gating/core/task_policy_config_slot.h"
+#include "components/password_manager/core/browser/actor_login/actor_login_types.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_renderer_host.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
+#include "url/origin.h"
 
 namespace actor {
 
@@ -78,6 +88,27 @@ class ActorKeyedServiceAdapterTest : public testing::Test {
         std::move(result), observation_config);
   }
 
+  // Starts a task through `adapter_`, which makes `adapter_` the task's
+  // ActorTaskDelegate, and records the task's stopped reason and state on every
+  // state change. A stopped task is removed from ActorKeyedService, so its
+  // final state can only be observed this way.
+  TaskId StartTransportTaskAndRecordStateChanges() {
+    recorded_stopped_reason_.reset();
+    recorded_state_.reset();
+    task_state_subscription_ = actor_service_->AddTaskStateChangedCallback(
+        base::BindRepeating(&ActorKeyedServiceAdapterTest::OnTaskStateChanged,
+                            base::Unretained(this)));
+    base::test::TestFuture<TaskId, proto::StartTaskResponse> future;
+    adapter_.StartTask(proto::StartTaskRequest(), future.GetCallback());
+    return std::get<0>(future.Get());
+  }
+
+  void ExpectTaskStoppedWithChromeFailure() {
+    EXPECT_EQ(recorded_stopped_reason_,
+              ActorTask::StoppedReason::kChromeFailure);
+    EXPECT_EQ(recorded_state_, ActorTask::State::kFailed);
+  }
+
  protected:
   content::BrowserTaskEnvironment task_environment_;
   // Lets ActorKeyedService::CreateHeadlessActorSurface() create a WebContents
@@ -87,6 +118,16 @@ class ActorKeyedServiceAdapterTest : public testing::Test {
   raw_ptr<ActorKeyedService> actor_service_;
   ActorEnterprisePolicyChecker enterprise_policy_checker_;
   ActorKeyedServiceAdapter adapter_;
+
+ private:
+  void OnTaskStateChanged(ActorTask& task) {
+    recorded_stopped_reason_ = task.stopped_reason();
+    recorded_state_ = task.GetState();
+  }
+
+  base::CallbackListSubscription task_state_subscription_;
+  std::optional<ActorTask::StoppedReason> recorded_stopped_reason_;
+  std::optional<ActorTask::State> recorded_state_;
 };
 
 namespace {
@@ -992,6 +1033,132 @@ TEST_F(ActorKeyedServiceAdapterTest,
   ASSERT_TRUE(response.observations(2).has_page_content_error());
   EXPECT_EQ(response.observations(2).page_content_error().code(),
             proto::ObservationError::CODE_FAILED);
+}
+
+// The dialog requests below cannot be served over transport yet. Each one must
+// run its callback with a decline response, so the requesting tool unwinds, and
+// stop the task with kChromeFailure, so the task fails instead of hanging. The
+// response is posted, so the requesting tool is never re-entered.
+
+TEST_F(ActorKeyedServiceAdapterTest,
+       CredentialSelectionDialogDeclinesAndStopsTask) {
+  TaskId task_id = StartTransportTaskAndRecordStateChanges();
+  base::test::TestFuture<webui::mojom::SelectCredentialDialogResponsePtr>
+      future;
+
+  adapter_.RequestToShowCredentialSelectionDialog(
+      task_id, /*icons=*/{}, std::vector<actor_login::Credential>(1),
+      future.GetCallback());
+  EXPECT_FALSE(future.IsReady());
+
+  ASSERT_TRUE(future.Wait());
+  webui::mojom::SelectCredentialDialogResponsePtr response = future.Take();
+  ASSERT_TRUE(response);
+  EXPECT_EQ(response->task_id, task_id.value());
+  EXPECT_FALSE(response->selected_credential_id.has_value());
+  ExpectTaskStoppedWithChromeFailure();
+}
+
+TEST_F(ActorKeyedServiceAdapterTest,
+       UserConfirmationDialogDeclinesAndStopsTask) {
+  for (bool for_blocklisted_origin : {false, true}) {
+    SCOPED_TRACE(for_blocklisted_origin);
+    TaskId task_id = StartTransportTaskAndRecordStateChanges();
+    base::test::TestFuture<webui::mojom::UserConfirmationDialogResponsePtr>
+        future;
+
+    adapter_.RequestToShowUserConfirmationDialog(
+        task_id, url::Origin::Create(GURL("https://example.com")),
+        for_blocklisted_origin, future.GetCallback());
+    EXPECT_FALSE(future.IsReady());
+
+    ASSERT_TRUE(future.Wait());
+    webui::mojom::UserConfirmationDialogResponsePtr response = future.Take();
+    ASSERT_TRUE(response);
+    ASSERT_TRUE(response->result->is_permission_granted());
+    EXPECT_FALSE(response->result->get_permission_granted());
+    ExpectTaskStoppedWithChromeFailure();
+  }
+}
+
+// Navigation confirmation is temporarily auto-approved so navigations can
+// complete: the callback gets permission granted and the task keeps running.
+TEST_F(ActorKeyedServiceAdapterTest,
+       ConfirmNavigationAutoApprovesWithoutStoppingTask) {
+  TaskId task_id = StartTransportTaskAndRecordStateChanges();
+  base::test::TestFuture<webui::mojom::NavigationConfirmationResponsePtr>
+      future;
+
+  adapter_.RequestToConfirmNavigation(
+      task_id, url::Origin::Create(GURL("https://example.com")),
+      future.GetCallback());
+  EXPECT_FALSE(future.IsReady());
+
+  ASSERT_TRUE(future.Wait());
+  webui::mojom::NavigationConfirmationResponsePtr response = future.Take();
+  ASSERT_TRUE(response);
+  ASSERT_TRUE(response->result->is_permission_granted());
+  EXPECT_TRUE(response->result->get_permission_granted());
+  EXPECT_TRUE(actor_service_->GetTask(task_id));
+}
+
+TEST_F(ActorKeyedServiceAdapterTest,
+       AutofillSuggestionsDialogDeclinesAndStopsTask) {
+  TaskId task_id = StartTransportTaskAndRecordStateChanges();
+  base::test::TestFuture<
+      webui::mojom::SelectAutofillSuggestionsDialogResponsePtr>
+      future;
+
+  adapter_.RequestToShowAutofillSuggestionsDialog(
+      task_id, std::vector<autofill::ActorFormFillingRequest>(1),
+      /*event_handler=*/nullptr, future.GetCallback());
+  EXPECT_FALSE(future.IsReady());
+
+  ASSERT_TRUE(future.Wait());
+  webui::mojom::SelectAutofillSuggestionsDialogResponsePtr response =
+      future.Take();
+  ASSERT_TRUE(response);
+  EXPECT_EQ(response->task_id, task_id.value());
+  ASSERT_TRUE(response->result->is_error_reason());
+  EXPECT_EQ(response->result->get_error_reason(),
+            webui::mojom::SelectAutofillSuggestionsDialogErrorReason::
+                kNoActorTaskDelegate);
+  ExpectTaskStoppedWithChromeFailure();
+}
+
+TEST_F(ActorKeyedServiceAdapterTest, GmailOtpOptInDialogDeclinesAndStopsTask) {
+  TaskId task_id = StartTransportTaskAndRecordStateChanges();
+  base::test::TestFuture<webui::mojom::GmailOtpOptInResultPtr> future;
+
+  adapter_.RequestToShowGmailOtpOptInDialog(task_id, future.GetCallback());
+  EXPECT_FALSE(future.IsReady());
+
+  ASSERT_TRUE(future.Wait());
+  webui::mojom::GmailOtpOptInResultPtr result = future.Take();
+  ASSERT_TRUE(result);
+  ASSERT_TRUE(result->is_error_reason());
+  EXPECT_EQ(result->get_error_reason(),
+            webui::mojom::GmailOtpErrorReason::kRequestPromiseNoSubscriber);
+  ExpectTaskStoppedWithChromeFailure();
+}
+
+TEST_F(ActorKeyedServiceAdapterTest,
+       GmailOtpConfirmationDialogDeclinesAndStopsTask) {
+  TaskId task_id = StartTransportTaskAndRecordStateChanges();
+  base::test::TestFuture<webui::mojom::GmailOtpConfirmationResultPtr> future;
+
+  adapter_.RequestToShowGmailOtpConfirmationDialog(
+      task_id, /*verification_code=*/"123456",
+      /*sender_address=*/"sender@example.com", future.GetCallback());
+  EXPECT_FALSE(future.IsReady());
+
+  ASSERT_TRUE(future.Wait());
+  webui::mojom::GmailOtpConfirmationResultPtr result = future.Take();
+  ASSERT_TRUE(result);
+  ASSERT_TRUE(result->is_error_reason());
+  EXPECT_EQ(result->get_error_reason(),
+            webui::mojom::GmailOtpErrorReason::kRequestPromiseNoSubscriber);
+  ExpectTaskStoppedWithChromeFailure();
 }
 
 }  // namespace
