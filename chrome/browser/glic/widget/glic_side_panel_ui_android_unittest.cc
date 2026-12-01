@@ -604,6 +604,19 @@ TEST_F(GlicSidePanelUiAndroidTest,
   EXPECT_THAT(delegate().activation_changes(), testing::ElementsAre(false));
 }
 
+TEST_F(GlicSidePanelUiAndroidTest, WindowActivatedNotifiesDelegate) {
+  AttachBrowserWindowToTab();
+  GlicSidePanelUi side_panel_ui(profile(), tab(), delegate(),
+                                instance_metrics());
+  delegate().ClearActivationChanges();
+
+  side_panel_ui.OnBrowserDeactivated(&browser_window());
+  side_panel_ui.OnBrowserActivated(&browser_window());
+
+  EXPECT_THAT(delegate().activation_changes(),
+              testing::ElementsAre(false, true));
+}
+
 // Leaving Chrome (e.g. for an incoming call) must ask the web client to stop
 // listening, since voice input is foreground only.
 TEST_F(GlicSidePanelUiAndroidTest, WindowDeactivatedStopsMicrophone) {

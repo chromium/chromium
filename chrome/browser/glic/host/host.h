@@ -285,6 +285,11 @@ class Host : public GlicSharingManagerProvider {
   // Signals the glic WebUI that the glic window will be shown soon.
   void NotifyWindowIntentToShow();
 
+  // Reloads the client if it is in a recoverable failure/crashed state when
+  // the host's active embedder window becomes active again (e.g. returning to
+  // Chrome after a background renderer kill).
+  void MaybeReloadOnReactivation();
+
   // Waits for the client load to finish, or runs `callback` immediately if
   // loading has already succeeded or failed.
   void WaitForLoad(base::OnceCallback<void(bool failed)> callback);

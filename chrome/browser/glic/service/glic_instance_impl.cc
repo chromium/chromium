@@ -1805,7 +1805,11 @@ void GlicInstanceImpl::ContextAccessIndicatorChanged(bool enabled) {
 }
 
 void GlicInstanceImpl::OnEmbedderWindowActivationChanged(bool has_focus) {
+  const bool was_active = is_active_;
   NotifyInstanceActivationChanged(has_focus);
+  if (!was_active && is_active_ && !is_in_show_ && HasActiveEmbedder()) {
+    host_.MaybeReloadOnReactivation();
+  }
 }
 
 void GlicInstanceImpl::UpdatePanelState() {

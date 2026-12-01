@@ -63,6 +63,10 @@
 #include "ui/base/l10n/l10n_util.h"
 #include "url/gurl.h"
 
+#if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/glic/widget/glic_floating_ui.h"
+#endif
+
 namespace glic {
 
 namespace {
@@ -976,6 +980,106 @@ IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
   ASSERT_TRUE(new_manager);
   EXPECT_FALSE(new_manager->ShouldReloadOnShow());
 }
+
+IN_PROC_BROWSER_TEST_F(
+    GlicNoWebviewContentsManagerBrowserTest,
+    ReactivatingWindowAfterBackgroundRendererKillReloadsHost) {
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  ASSERT_OK(WaitForGlicClient(instance));
+  RegisterConversation(instance, "test_conversation");
+  ASSERT_TRUE(instance->host().web_client_contents());
+  base::WeakPtr<content::WebContents> initial_guest =
+      instance->host().web_client_contents()->GetWeakPtr();
+
+  // Healthy deactivation and reactivation must not reload the host.
+  instance->OnEmbedderWindowActivationChanged(true);
+  instance->OnEmbedderWindowActivationChanged(false);
+  instance->OnEmbedderWindowActivationChanged(true);
+  EXPECT_EQ(initial_guest.get(), instance->host().web_client_contents());
+
+  // Simulate backgrounding the window/app and Android killing the background
+  // renderer process.
+  instance->OnEmbedderWindowActivationChanged(false);
+  EXPECT_FALSE(instance->IsActive());
+  {
+    content::ScopedAllowRendererCrashes scoped_allow_renderer_crashes;
+    content::CrashTab(initial_guest.get());
+  }
+  auto* manager = GetNoWebviewContentsManager(instance);
+  ASSERT_TRUE(manager);
+  ASSERT_OK(
+      RunUntilEqual([&]() { return instance->host().client_load_state(); },
+                    ClientLoadState::kError));
+  EXPECT_TRUE(manager->ShouldReloadOnShow());
+  EXPECT_EQ(manager->state(),
+            GlicNoWebviewContentsManager::DisplayState::kShowingOverlay);
+
+  // Returning to the window/app must reload the host and restore the
+  // conversation.
+  instance->OnEmbedderWindowActivationChanged(true);
+  EXPECT_TRUE(instance->IsActive());
+  ASSERT_OK(WaitForGlicClient(instance));
+  EXPECT_OK(
+      WaitForWebUiContentsVisibility(instance, content::Visibility::VISIBLE));
+  EXPECT_FALSE(initial_guest);
+  EXPECT_TRUE(instance->host().web_client_contents());
+  EXPECT_EQ(instance->conversation_id(), "test_conversation");
+
+  auto* new_manager = GetNoWebviewContentsManager(instance);
+  ASSERT_TRUE(new_manager);
+  EXPECT_FALSE(new_manager->ShouldReloadOnShow());
+}
+
+IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
+                       ReactivatingWindowDoesNotReloadForNonTransientError) {
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  ASSERT_OK(WaitForGlicClient(instance));
+  auto* manager = GetNoWebviewContentsManager(instance);
+  ASSERT_TRUE(manager);
+  content::WebContents* initial_guest = manager->guest_contents();
+  ASSERT_TRUE(initial_guest);
+
+  instance->OnEmbedderWindowActivationChanged(true);
+  instance->OnEmbedderWindowActivationChanged(false);
+  InvalidateAccount(GetProfile());
+  ASSERT_EQ(manager->error_type(), mojom::ErrorPanelType::kSignIn);
+  EXPECT_FALSE(manager->ShouldReloadOnShow());
+
+  instance->OnEmbedderWindowActivationChanged(true);
+  EXPECT_EQ(GetNoWebviewContentsManager(instance), manager);
+  EXPECT_EQ(manager->guest_contents(), initial_guest);
+  EXPECT_EQ(manager->error_type(), mojom::ErrorPanelType::kSignIn);
+}
+
+#if !BUILDFLAG(IS_ANDROID)
+IN_PROC_BROWSER_TEST_F(
+    GlicNoWebviewContentsManagerBrowserTest,
+    ReactivatingFloatingWindowAfterBackgroundRendererKillReloadsHost) {
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance,
+                       OpenGlicForActiveTabAndDetach());
+  ASSERT_OK(WaitForGlicClient(instance));
+  ASSERT_TRUE(instance->host().web_client_contents());
+  base::WeakPtr<content::WebContents> initial_guest =
+      instance->host().web_client_contents()->GetWeakPtr();
+
+  GlicFloatingUi* floating_ui = instance->GetFloatingUiForTesting();
+  ASSERT_TRUE(floating_ui);
+  floating_ui->OnWidgetActivationChanged(/*widget=*/nullptr, true);
+  floating_ui->OnWidgetActivationChanged(/*widget=*/nullptr, false);
+  {
+    content::ScopedAllowRendererCrashes scoped_allow_renderer_crashes;
+    content::CrashTab(initial_guest.get());
+  }
+  ASSERT_OK(
+      RunUntilEqual([&]() { return instance->host().client_load_state(); },
+                    ClientLoadState::kError));
+
+  floating_ui->OnWidgetActivationChanged(/*widget=*/nullptr, true);
+  ASSERT_OK(WaitForGlicClient(instance));
+  EXPECT_FALSE(initial_guest);
+  EXPECT_TRUE(instance->host().web_client_contents());
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 IN_PROC_BROWSER_TEST_F(GlicNoWebviewOverlayBrowserTest,
                        IneligibleAccountHelpClickOpensTab) {

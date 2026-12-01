@@ -454,6 +454,12 @@ void Host::NotifyWindowIntentToShow() {
   }
 }
 
+void Host::MaybeReloadOnReactivation() {
+  if (contents_ && contents_->ShouldReloadOnShow()) {
+    Reload();
+  }
+}
+
 void Host::WaitForLoad(base::OnceCallback<void(bool failed)> callback) {
   if (!contents_) {
     std::move(callback).Run(/*failed=*/true);
