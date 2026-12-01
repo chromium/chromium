@@ -1616,7 +1616,7 @@ std::wstring CreateValidFileNameFromTitle(const GURL& url,
     validated = title;
     base::i18n::ReplaceIllegalCharactersInPath(&validated, '-');
   }
-  static const wchar_t kExtension[] = L".url";
+  static constexpr std::wstring_view kExtension = L".url";
 
   // The value of kMaxFileNameLength was chosen to account for local file paths
   // that can cause total paths to be greater than MAX_PATH while still allowing
@@ -1627,7 +1627,7 @@ std::wstring CreateValidFileNameFromTitle(const GURL& url,
 
   // Maximum length of title after truncation.
   static constexpr size_t kMaxFileTitleLength =
-      kMaxFileNameLength - std::size(kExtension);
+      kMaxFileNameLength - kExtension.size();
 
   if (validated.size() > kMaxFileTitleLength) {
     validated.erase(kMaxFileTitleLength);
@@ -1635,7 +1635,7 @@ std::wstring CreateValidFileNameFromTitle(const GURL& url,
   validated += kExtension;
   if (base::IsReservedNameOnWindows(validated)) {
     validated.insert(validated.begin(), L'_');
-    if (validated.size() >= kMaxFileNameLength) {
+    if (validated.size() > kMaxFileNameLength) {
       validated.erase(kMaxFileTitleLength, 1);
     }
   }

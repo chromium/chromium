@@ -1265,9 +1265,17 @@ const URLShortcutFilenameTestCase kURLShortcutFilenameTestCases[] = {
     {"COMSuperscript1WithSpace", u"COM\u00b9 .x"},
     {"TruncatedCOM1", u"COM1" + std::u16string(MAX_PATH, u' ') + u"x",
      L"_COM1" +
-         std::wstring(MAX_PATH / 2 - std::wstring(L"_COM1.url").size() - 1,
-                      L' ') +
+         std::wstring(MAX_PATH / 2 - std::wstring(L"_COM1.url").size(), L' ') +
          L".url"},
+    // Reserve 10 characters for "_", "COM1.", and ".url".
+    {"ReservedFilenameAtLimit",
+     u"COM1." + std::u16string(MAX_PATH / 2 - 10, u'a')},
+    // Reserve four characters for ".url".
+    {"OrdinaryFilenameAtLimit", std::u16string(MAX_PATH / 2 - 4, u'a'),
+     std::wstring(MAX_PATH / 2 - 4, L'a') + L".url"},
+    // Reserve 3 characters so 4-character ".url" extension forces truncation.
+    {"TruncatedOrdinaryFilename", std::u16string(MAX_PATH / 2 - 3, u'a'),
+     std::wstring(MAX_PATH / 2 - 4, L'a') + L".url"},
     {"OrdinaryFilename", u"example", L"example.url"},
     {"COM1WithSuffix", u"COM1 x", L"COM1 x.url"},
     {"COM10WithSpace", u"COM10 .x", L"COM10 .x.url"},
@@ -1293,7 +1301,7 @@ TEST_P(OSExchangeDataWinURLShortcutTest, Filename) {
     ASSERT_EQ(1u, descriptor->cItems);
     const std::wstring filename(descriptor->fgd[0].cFileName);
     EXPECT_EQ(GetParam().expected_filename, filename);
-    EXPECT_LT(filename.size(), static_cast<size_t>(MAX_PATH / 2));
+    EXPECT_LE(filename.size(), static_cast<size_t>(MAX_PATH / 2));
   }
   ReleaseStgMedium(&medium);
 }
