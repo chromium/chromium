@@ -11,6 +11,7 @@
 #import "base/memory/scoped_refptr.h"
 #import "components/password_manager/core/browser/password_store/password_store_interface.h"
 #import "components/password_manager/core/browser/remote_actor/remote_actor_credential_sharing_result.h"
+#import "components/prefs/pref_service.h"
 #import "ios/chrome/browser/favicon/model/ios_chrome_favicon_loader_factory.h"
 #import "ios/chrome/browser/passwords/bottom_sheet/coordinator/remote_actor_credential_bottom_sheet_mediator.h"
 #import "ios/chrome/browser/passwords/bottom_sheet/ui/remote_actor_credential_bottom_sheet_view_controller.h"
@@ -96,6 +97,7 @@
       IOSChromeRemoteActorCredentialSharingServiceFactory::GetForProfile(
           profile);
 
+  const bool hasProvidedCredential = _request->has_new_credential_options();
   _mediator = [[RemoteActorCredentialBottomSheetMediator alloc]
       initWithIdentityManager:identityManager
                   syncService:syncService
@@ -103,21 +105,27 @@
          accountPasswordStore:accountPasswordStore.get()
                sharingService:sharingService
         passwordManagerClient:passwordManagerClient
+                  prefService:profile->GetPrefs()
                 faviconLoader:faviconLoader
                       request:std::move(*_request)];
   _request.reset();
   _mediator.delegate = self;
   [_mediator start];
 
-  _viewController =
-      [[RemoteActorCredentialBottomSheetViewController alloc] init];
-  _viewController.mutator = _mediator;
-  _viewController.sceneHandler =
-      HandlerForProtocol(self.browser->GetCommandDispatcher(), SceneCommands);
-  _mediator.consumer = _viewController;
-  [self.baseViewController presentViewController:_viewController
-                                        animated:YES
-                                      completion:nil];
+  // When `hasProvidedCredential` is `true`, no bottom sheet UI is presented;
+  // `[_mediator start]` immediately saves and shares the credential and
+  // notifies `mediator:didFinishWithResult:` on completion.
+  if (!hasProvidedCredential) {
+    _viewController =
+        [[RemoteActorCredentialBottomSheetViewController alloc] init];
+    _viewController.mutator = _mediator;
+    _viewController.sceneHandler =
+        HandlerForProtocol(self.browser->GetCommandDispatcher(), SceneCommands);
+    _mediator.consumer = _viewController;
+    [self.baseViewController presentViewController:_viewController
+                                          animated:YES
+                                        completion:nil];
+  }
 }
 
 - (void)stop {
