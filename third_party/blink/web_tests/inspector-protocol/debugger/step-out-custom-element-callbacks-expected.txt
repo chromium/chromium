@@ -1,0 +1,58 @@
+Tests stepping out from custom element callbacks.
+Set timer for test function.
+Call stack:
+FooElement at :12:12
+testFunction at :32:18
+--setTimeout--
+(anonymous) at :0:0
+
+Executing StepOut...
+Call stack:
+testFunction at :33:12
+--setTimeout--
+(anonymous) at :0:0
+
+Executing StepInto...
+Call stack:
+attributeChangedCallback at :25:12
+testFunction at :33:12
+--setTimeout--
+(anonymous) at :0:0
+
+Executing StepOut...
+Call stack:
+testFunction at :34:8
+--setTimeout--
+(anonymous) at :0:0
+
+Executing StepInto...
+Call stack:
+connectedCallback at :16:12
+testFunction at :34:22
+--setTimeout--
+(anonymous) at :0:0
+
+Executing StepOut...
+Call stack:
+testFunction at :35:12
+--setTimeout--
+(anonymous) at :0:0
+
+Executing StepInto...
+Call stack:
+disconnectedCallback at :19:12
+testFunction at :35:12
+--setTimeout--
+(anonymous) at :0:0
+
+Executing StepOut...
+Call stack:
+testFunction at :36:6
+--setTimeout--
+(anonymous) at :0:0
+
+[page] Invoked constructor.
+[page] Invoked attributeChangedCallback.
+[page] Invoked connectedCallback.
+[page] Invoked disconnectedCallback.
+
