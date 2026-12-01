@@ -1607,6 +1607,9 @@ component("net") {
       "proxy_resolution/proxy_chain_util_apple.h",
       "proxy_resolution/proxy_resolver_apple.cc",
       "proxy_resolution/proxy_resolver_apple.h",
+      "proxy_resolution/proxy_resolver_apple_request.cc",
+      "proxy_resolution/proxy_resolver_apple_request.h",
+      "proxy_resolution/proxy_resolver_apple_request_internal.h",
       "socket/socket_apple.cc",
       "socket/socket_apple.h",
     ]

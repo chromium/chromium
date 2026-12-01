@@ -46,6 +46,7 @@
 #include "net/proxy_resolution/proxy_list.h"
 #include "net/proxy_resolution/proxy_resolution_request.h"
 #include "net/proxy_resolution/proxy_resolver.h"
+#include "net/proxy_resolution/proxy_resolver_apple_request.h"
 #include "net/proxy_resolution/proxy_resolver_factory.h"
 #include "net/socket/socket_test_util.h"
 #include "net/socket/stream_socket.h"
