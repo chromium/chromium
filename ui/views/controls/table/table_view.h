@@ -251,13 +251,6 @@ class VIEWS_EXPORT TableView : public View, public ui::TableModelObserver {
   // Returns whether an active row and column have been set.
   bool GetHasFocusIndicator() const;
 
-  // These functions are deprecated. Favor calling the equivalent functions
-  // below.
-  void set_observer(TableViewObserver* observer) { observer_ = observer; }
-  TableViewObserver* observer() const { return observer_; }
-
-  // The following are equivalent to the above, but are named for compatibility
-  // with metadata properties and view builder.
   void SetObserver(TableViewObserver* observer);
   TableViewObserver* GetObserver() const;
 

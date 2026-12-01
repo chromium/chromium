@@ -288,7 +288,7 @@ void CertificateSelector::InitWithText(
                                                   views::TableType::kTextOnly,
                                                   true /* single_selection */);
   table_ = table.get();
-  table->set_observer(this);
+  table->SetObserver(this);
 
   AddChildView(views::TableView::CreateScrollViewWithTable(std::move(table)))
       ->SetPreferredSize(gfx::Size(kTableViewWidth, kTableViewHeight));

@@ -80,7 +80,7 @@ DeviceChooserContentView::DeviceChooserContentView(
       !chooser_controller_->AllowMultipleSelection() /* single_selection */);
   table_view_ = table_view.get();
   table_view->SetSelectOnRemove(false);
-  table_view->set_observer(table_view_observer);
+  table_view->SetObserver(table_view_observer);
   table_view->GetViewAccessibility().SetName(
       l10n_util::GetStringUTF16(
           IDS_DEVICE_CHOOSER_ACCNAME_COMPATIBLE_DEVICES_LIST),
@@ -157,7 +157,7 @@ DeviceChooserContentView::DeviceChooserContentView(
 
 DeviceChooserContentView::~DeviceChooserContentView() {
   chooser_controller_->set_view(nullptr);
-  table_view_->set_observer(nullptr);
+  table_view_->SetObserver(nullptr);
   table_view_->ClearModel();
 }
 

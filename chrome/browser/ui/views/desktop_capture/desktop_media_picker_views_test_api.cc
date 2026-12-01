@@ -69,7 +69,7 @@ void DesktopMediaPickerViewsTestApi::PressMouseOnSourceAtIndex(
     // to select.
     GetTableView()->Select(index);
     if (double_click) {
-      GetTableView()->observer()->OnDoubleClick();
+      GetTableView()->GetObserver()->OnDoubleClick();
     }
   }
 }
