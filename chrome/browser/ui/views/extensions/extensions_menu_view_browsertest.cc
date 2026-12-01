@@ -33,6 +33,7 @@
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/in_process_browser_test.h"
+#include "components/strings/grit/components_strings.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/test_utils.h"
 #include "extensions/browser/disable_reason.h"
@@ -44,9 +45,13 @@
 #include "extensions/common/extension_features.h"
 #include "extensions/test/test_extension_dir.h"
 #include "testing/gmock/include/gmock/gmock.h"
+#include "ui/base/l10n/l10n_util.h"
 #include "ui/events/base_event_utils.h"
+#include "ui/views/accessibility/view_accessibility.h"
+#include "ui/views/interaction/element_tracker_views.h"
 #include "ui/views/layout/animating_layout_manager_test_util.h"
 #include "ui/views/test/ax_event_counter.h"
+#include "ui/views/test/widget_test.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
 
@@ -510,4 +515,83 @@ IN_PROC_BROWSER_TEST_F(ExtensionsMenuViewBrowserTest, WindowTitle) {
   ExtensionsMenuView* const menu_view = extensions_menu();
   EXPECT_FALSE(menu_view->GetWindowTitle().empty());
   EXPECT_TRUE(menu_view->GetAccessibleWindowTitle().empty());
+}
+
+IN_PROC_BROWSER_TEST_F(ExtensionsMenuViewBrowserTest,
+                       BackButtonVisibilityAndNavigation) {
+  InstallExtension("Test Extension");
+
+  auto get_back_button = [this]() -> views::Button* {
+    if (!extensions_menu() || !extensions_menu()->GetWidget()) {
+      return nullptr;
+    }
+    return views::ElementTrackerViews::GetInstance()
+        ->GetUniqueViewAs<views::Button>(
+            ExtensionsMenuView::kBackButtonElementId,
+            views::ElementTrackerViews::GetContextForWidget(
+                extensions_menu()->GetWidget()));
+  };
+
+  // Default toolbar invocation does not show a back button.
+  LayoutMenuIfNecessary();
+  EXPECT_EQ(get_back_button(), nullptr);
+
+  // Clicking the toolbar button while the bubble is already closing due to
+  // focus loss must dismiss rather than reopen the menu.
+  views::Widget* initial_widget = extensions_menu()->GetWidget();
+  views::test::WidgetDestroyedWaiter initial_waiter(initial_widget);
+  initial_widget->CloseWithReason(views::Widget::ClosedReason::kLostFocus);
+  extensions_container()->GetExtensionsButton()->ToggleExtensionsMenu();
+  initial_waiter.Wait();
+  ASSERT_FALSE(ExtensionsMenuView::IsShowing());
+
+  // Providing a back callback renders the back button and closes the bubble +
+  // runs the callback once when clicked.
+  int back_click_count = 0;
+  auto back_callback =
+      base::BindRepeating([](int* count) { ++(*count); }, &back_click_count);
+  base::WeakPtr<views::Widget> first_widget =
+      ExtensionsMenuView::ShowBubble(
+          views::BubbleAnchor(extensions_container()->GetExtensionsButton()),
+          browser(), extensions_container()->GetToolbarViewModel(),
+          extensions_container(), back_callback)
+          ->GetWeakPtr();
+  ASSERT_NE(extensions_menu(), nullptr);
+  extensions_menu()->set_close_on_deactivate(false);
+  LayoutMenuIfNecessary();
+
+  views::Button* back_button = get_back_button();
+  ASSERT_NE(back_button, nullptr);
+  EXPECT_EQ(back_button->GetTooltipText(),
+            l10n_util::GetStringUTF16(IDS_ACCNAME_BACK));
+  EXPECT_EQ(back_button->GetViewAccessibility().GetCachedName(),
+            l10n_util::GetStringUTF16(IDS_ACCNAME_BACK));
+
+  // Rapid repeated clicks while closing asynchronously must only invoke the
+  // callback once.
+  ClickButton(back_button);
+  ClickButton(back_button);
+  EXPECT_EQ(back_click_count, 1);
+  EXPECT_TRUE(!first_widget || first_widget->IsClosed());
+
+  // Calling ShowBubble() again before asynchronous teardown finishes must
+  // synchronously close the closing widget (`CloseNow()`) and open the new
+  // bubble without hitting `CHECK(!g_extensions_dialog)`.
+  views::Widget* second_widget = ExtensionsMenuView::ShowBubble(
+      views::BubbleAnchor(extensions_container()->GetExtensionsButton()),
+      browser(), extensions_container()->GetToolbarViewModel(),
+      extensions_container(), back_callback);
+  EXPECT_FALSE(first_widget);
+  ASSERT_TRUE(ExtensionsMenuView::IsShowing());
+  ASSERT_NE(extensions_menu(), nullptr);
+  extensions_menu()->set_close_on_deactivate(false);
+  LayoutMenuIfNecessary();
+
+  back_button = get_back_button();
+  ASSERT_NE(back_button, nullptr);
+  views::test::WidgetDestroyedWaiter second_waiter(second_widget);
+  ClickButton(back_button);
+  EXPECT_EQ(back_click_count, 2);
+  second_waiter.Wait();
+  EXPECT_FALSE(ExtensionsMenuView::IsShowing());
 }

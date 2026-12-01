@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_UI_VIEWS_EXTENSIONS_EXTENSIONS_MENU_COORDINATOR_H_
 #define CHROME_BROWSER_UI_VIEWS_EXTENSIONS_EXTENSIONS_MENU_COORDINATOR_H_
 
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "chrome/browser/ui/extensions/extensions_container.h"
@@ -32,9 +33,12 @@ class ExtensionsMenuCoordinator : public views::ViewObserver {
       delete;
   ~ExtensionsMenuCoordinator() override;
 
-  // Displays the extensions menu under `anchor`.
+  // Displays the extensions menu under `anchor`. If `on_back_button_clicked`
+  // is non-null, renders a back button in the main page header;
+  // `ExtensionsMenuDelegateDesktop` closes the bubble before invoking it.
   void Show(views::BubbleAnchor anchor,
-            ExtensionsContainerViews* extensions_container_views);
+            ExtensionsContainerViews* extensions_container_views,
+            base::RepeatingClosure on_back_button_clicked = {});
 
   // Hides the currently-showing extensions menu, if it exists.
   void Hide();
@@ -55,11 +59,14 @@ class ExtensionsMenuCoordinator : public views::ViewObserver {
       ExtensionsContainerViews* extensions_container_views);
 
  private:
-  // Creates the bubble contents and returns its delegate.
+  // Creates the bubble contents and returns its delegate. If
+  // `on_back_button_clicked` is non-null, `ExtensionsMenuDelegateDesktop`
+  // closes the bubble before invoking it.
   std::unique_ptr<views::BubbleDialogDelegate>
   CreateExtensionsMenuBubbleDialogDelegate(
       views::BubbleAnchor anchor,
-      ExtensionsContainerViews* extensions_container_views);
+      ExtensionsContainerViews* extensions_container_views,
+      base::RepeatingClosure on_back_button_clicked = {});
 
   // views::ViewObserver
   void OnViewIsDeleting(views::View* observed_view) override;
