@@ -8,6 +8,9 @@
 #include <string>
 #include <vector>
 
+#include "base/functional/callback_helpers.h"
+#include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
@@ -31,7 +34,11 @@
 #include "components/live_caption/live_caption_bubble_settings.h"
 #include "components/live_caption/pref_names.h"
 #include "components/on_device_translation/buildflags/buildflags.h"
+#include "content/public/browser/document_user_data.h"
 #include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/weak_document_ptr.h"
+#include "content/public/browser/web_contents.h"
 #include "ui/views/controls/scroll_view.h"
 
 #if BUILDFLAG(ENABLE_ON_DEVICE_TRANSLATION)
@@ -43,6 +50,8 @@
 #include "components/soda/soda_installer.h"
 #include "components/strings/grit/components_strings.h"
 #include "content/public/test/browser_test.h"
+#include "content/public/test/browser_test_utils.h"
+#include "content/public/test/no_renderer_crashes_assertion.h"
 #include "content/public/test/scoped_accessibility_mode_override.h"
 #include "content/public/test/test_navigation_observer.h"
 #include "media/base/media_switches.h"
@@ -71,6 +80,8 @@
 #include "ui/views/view.h"
 #include "ui/views/view_class_properties.h"
 #include "ui/views/widget/widget.h"
+#include "url/gurl.h"
+#include "url/url_constants.h"
 
 #if defined(USE_AURA)
 #include "ui/aura/client/focus_client.h"
@@ -102,6 +113,40 @@ std::unique_ptr<views::Widget> MakeWebViewWidget(Profile* profile,
   widget->SetContentsView(std::move(web_view));
   return widget;
 }
+
+// Document-scoped owner for `CaptionBubbleContextBrowser`, matching how
+// `DocumentService` implementations tie context lifetime to `RenderFrameHost`.
+class DocumentCaptionContext final
+    : public content::DocumentUserData<DocumentCaptionContext> {
+ public:
+  ~DocumentCaptionContext() override {
+    controller_->OnAudioStreamEnd(&render_frame_host(), context_.get());
+  }
+
+  CaptionBubbleContext* context() { return context_.get(); }
+
+  base::WeakPtr<DocumentCaptionContext> GetWeakPtr() {
+    return weak_ptr_factory_.GetWeakPtr();
+  }
+
+ private:
+  friend class content::DocumentUserData<DocumentCaptionContext>;
+
+  DocumentCaptionContext(content::RenderFrameHost* rfh,
+                         CaptionBubbleControllerViews* controller)
+      : content::DocumentUserData<DocumentCaptionContext>(rfh),
+        controller_(controller),
+        context_(CaptionBubbleContextBrowser::Create(
+            content::WebContents::FromRenderFrameHost(rfh))) {}
+
+  raw_ptr<CaptionBubbleControllerViews> controller_;
+  std::unique_ptr<CaptionBubbleContextBrowser> context_;
+  base::WeakPtrFactory<DocumentCaptionContext> weak_ptr_factory_{this};
+
+  DOCUMENT_USER_DATA_KEY_DECL();
+};
+
+DOCUMENT_USER_DATA_KEY_IMPL(DocumentCaptionContext);
 
 }  // namespace
 
@@ -1479,6 +1524,62 @@ IN_PROC_BROWSER_TEST_P(CaptionBubbleControllerViewsTest,
   EXPECT_EQ(0, browser()->GetTabStripModel()->active_index());
   // TODO(crbug.com/40119836): Test that browser window is active. It works in
   // app but the tests aren't working.
+}
+
+IN_PROC_BROWSER_TEST_P(CaptionBubbleControllerViewsTest,
+                       BackToTabButtonReloadsInactiveTab) {
+  content::ScopedAllowRendererCrashes scoped_allow_renderer_crashes;
+  ASSERT_TRUE(embedded_test_server()->Start());
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), embedded_test_server()->GetURL("/title1.html")));
+
+  content::WebContents* first_tab =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(first_tab);
+  content::RenderFrameHost* first_rfh = first_tab->GetPrimaryMainFrame();
+  ASSERT_TRUE(first_rfh);
+
+  DocumentCaptionContext::CreateForCurrentDocument(first_rfh, GetController());
+  content::WeakDocumentPtr first_doc = first_rfh->GetWeakDocumentPtr();
+  base::ScopedClosureRunner cleanup_doc_context(base::BindOnce(
+      [](content::WeakDocumentPtr doc) {
+        if (content::RenderFrameHost* rfh = doc.AsRenderFrameHostIfValid()) {
+          DocumentCaptionContext::DeleteForCurrentDocument(rfh);
+        }
+      },
+      first_doc));
+
+  auto* doc_context = DocumentCaptionContext::GetForCurrentDocument(first_rfh);
+  ASSERT_TRUE(doc_context);
+  base::WeakPtr<DocumentCaptionContext> weak_doc_context =
+      doc_context->GetWeakPtr();
+
+  OnPartialTranscription("Sample caption text.", doc_context->context());
+  ASSERT_TRUE(IsWidgetVisible());
+
+  chrome::AddTabAt(browser(), GURL(url::kAboutBlankURL), -1, true);
+  ASSERT_EQ(1, browser()->GetTabStripModel()->active_index());
+  ASSERT_NE(first_rfh->GetProcess(), browser()
+                                         ->GetTabStripModel()
+                                         ->GetActiveWebContents()
+                                         ->GetPrimaryMainFrame()
+                                         ->GetProcess());
+
+  content::CrashTab(first_tab);
+  ASSERT_FALSE(first_tab->GetPrimaryMainFrame()->IsRenderFrameLive());
+  first_tab->GetController().SetNeedsReload();
+  ASSERT_TRUE(first_tab->GetController().NeedsReload());
+  ASSERT_TRUE(weak_doc_context);
+  ASSERT_TRUE(IsWidgetVisible());
+
+  content::TestNavigationObserver reload_observer(first_tab);
+  ClickButton(GetBackToTabButton());
+  EXPECT_FALSE(weak_doc_context);
+  EXPECT_EQ(0, browser()->GetTabStripModel()->active_index());
+  EXPECT_FALSE(IsWidgetVisible());
+
+  reload_observer.Wait();
+  EXPECT_TRUE(first_tab->GetPrimaryMainFrame()->IsRenderFrameLive());
 }
 
 IN_PROC_BROWSER_TEST_P(CaptionBubbleControllerViewsTest, LiveTranslateLabel) {
