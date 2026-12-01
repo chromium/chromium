@@ -16,6 +16,8 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/location.h"
+#include "base/memory/weak_ptr.h"
+#include "base/not_fatal_until.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
@@ -34,6 +36,7 @@
 #include "components/password_manager/core/browser/remote_actor/remote_actor_credential_sharing_service.h"
 #include "components/password_manager/core/browser/remote_actor/remote_actor_utils.h"
 #include "components/password_manager/core/browser/sync/password_proto_utils.h"
+#include "components/password_manager/core/common/remote_actor/remote_actor_features.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/sync/protocol/password_specifics.pb.h"
 #include "components/sync/service/sync_service.h"
@@ -42,6 +45,10 @@
 #include "url/origin.h"
 
 namespace password_manager {
+
+void RemoteActorCredentialSharingController::Delegate::OnAutoSharingCredential(
+    const PasswordForm& credential,
+    const url::Origin& origin) {}
 
 RemoteActorCredentialSharingController::RemoteActorCredentialSharingController(
     signin::IdentityManager* identity_manager,
@@ -107,6 +114,15 @@ void RemoteActorCredentialSharingController::SetActorParameters(
   actor_type_ = actor_type;
   actor_oauth_client_id_ = actor_oauth_client_id;
   task_namespace_id_ = task_namespace_id;
+}
+
+void RemoteActorCredentialSharingController::SetUserHasAlreadyConsented(
+    bool user_has_already_consented) {
+  CHECK(!IsActive(), base::NotFatalUntil::M163);
+  if (IsActive()) {
+    return;
+  }
+  user_has_already_consented_ = user_has_already_consented;
 }
 
 bool RemoteActorCredentialSharingController::IsActive() const {
@@ -203,6 +219,9 @@ void RemoteActorCredentialSharingController::OnAllLoginsRetrieved() {
     return;
   }
 
+  const bool user_has_already_consented =
+      std::exchange(user_has_already_consented_, false);
+
   std::vector<StoredCredential> best_matches =
       password_manager_util::FindBestMatches(credentials_);
   credentials_.clear();
@@ -211,6 +230,27 @@ void RemoteActorCredentialSharingController::OnAllLoginsRetrieved() {
     LogResult(RemoteActorCredentialSharingResult::kNoPasswordsFound);
     std::move(callback_).Run(
         RemoteActorCredentialSharingResult::kNoPasswordsFound);
+    return;
+  }
+
+  if (user_has_already_consented &&
+      features::RemoteActorCredentialSharingAlreadyConsentedEnabled() &&
+      best_matches.size() == 1 &&
+      !password_manager_util::IsCredentialWeakMatch(best_matches[0])) {
+    PasswordForm selected_form = ToPasswordForm(std::move(best_matches[0]));
+    // Since `delegate_` may own `this`, capture a weak pointer to confirm that
+    // `this` hasn't gone out of scope during `OnAutoSharingCredential()`.
+    base::WeakPtr<RemoteActorCredentialSharingController> weak_this =
+        weak_ptr_factory_.GetWeakPtr();
+    delegate_->OnAutoSharingCredential(selected_form, origin_);
+    if (!weak_this) {
+      return;
+    }
+#if BUILDFLAG(IS_IOS)
+    ProceedWithCredential(std::move(selected_form));
+#else
+    AuthenticateIfNeeded(std::move(selected_form));
+#endif
     return;
   }
 
