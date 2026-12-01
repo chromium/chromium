@@ -10,6 +10,7 @@
 #include "third_party/blink/renderer/bindings/core/v8/v8_union_file_formdata_usvstring.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_validity_state_flags.h"
 #include "third_party/blink/renderer/core/accessibility/ax_object_cache.h"
+#include "third_party/blink/renderer/core/css/css_selector.h"
 #include "third_party/blink/renderer/core/dom/node_lists_node_data.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/fileapi/file.h"
@@ -356,6 +357,14 @@ void ElementInternals::DidUpgrade() {
         lists->InvalidateCaches(nullptr);
     }
   }
+  // An in-place upgrade turns an already-connected element into a form
+  // control, so pseudo-classes gated on IsFormAssociatedCustomElement() may
+  // begin matching even though InsertedInto() skips self-invalidation under
+  // the assumption of a fresh DOM insertion.
+  Target().PseudoStateChanged(CSSSelector::kPseudoValid);
+  Target().PseudoStateChanged(CSSSelector::kPseudoInvalid);
+  Target().PseudoStateChanged(CSSSelector::kPseudoEnabled);
+  Target().PseudoStateChanged(CSSSelector::kPseudoDisabled);
   Target().GetDocument().EnsureFormController().RestoreControlStateOnUpgrade(
       *this);
 }
