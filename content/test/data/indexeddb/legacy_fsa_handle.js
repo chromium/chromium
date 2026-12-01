@@ -6,33 +6,25 @@ function openDatabase() {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open('legacy-fsa');
     request.onupgradeneeded = () => {
-      request.result.createObjectStore('handles');
+      request.transaction.abort();
+      reject(new Error('The persisted database must already exist'));
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
 }
 
-async function storeHandle() {
-  const [handle] = await showOpenFilePicker();
-  const db = await openDatabase();
-  const tx = db.transaction('handles', 'readwrite');
-  tx.objectStore('handles').put(handle, 'file');
-  await new Promise((resolve, reject) => {
-    tx.oncomplete = resolve;
-    tx.onabort = () => reject(tx.error);
-  });
-  db.close();
-}
-
-async function readFile() {
+async function readFile(platform) {
   const db = await openDatabase();
   const tx = db.transaction('handles');
   const handle = await new Promise((resolve, reject) => {
-    const request = tx.objectStore('handles').get('file');
+    const request = tx.objectStore('handles').get(platform);
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
   db.close();
+  if (handle.kind !== 'file' || handle.name !== 'legacy.txt') {
+    throw new Error('The persisted file handle did not round trip');
+  }
   return (await handle.getFile()).text();
 }

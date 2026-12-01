@@ -8590,6 +8590,8 @@ data/indexeddb/fill_quota.html
 data/indexeddb/fill_up_5k.html
 data/indexeddb/force_close_event.html
 data/indexeddb/force_close_event.js
+data/indexeddb/fsa_handle_v1.zip
+data/indexeddb/fsa_handle_with_origin_v1.zip
 data/indexeddb/get_all_chunking.html
 data/indexeddb/get_all_chunking.js
 data/indexeddb/get_all_large_values.html

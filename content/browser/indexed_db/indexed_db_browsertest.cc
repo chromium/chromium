@@ -53,14 +53,11 @@
 #include "components/services/storage/sandboxed_vfs_file_impl.h"
 #include "content/browser/blob_storage/chrome_blob_storage_context.h"
 #include "content/browser/browser_main_loop.h"
-#include "content/browser/file_system_access/file_system_access.pb.h"
-#include "content/browser/file_system_access/file_system_access_manager_impl.h"
 #include "content/browser/indexed_db/file_path_util.h"
 #include "content/browser/indexed_db/indexed_db_leveldb_coding.h"
 #include "content/browser/indexed_db/instance/bucket_context.h"
 #include "content/browser/indexed_db/instance/leveldb/backing_store.h"
 #include "content/browser/indexed_db/instance/sqlite/database_connection.h"
-#include "content/browser/storage_partition_impl.h"
 #include "content/browser/web_contents/web_contents_impl.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_task_traits.h"
@@ -90,6 +87,7 @@
 #include "sql/statement.h"
 #include "sql/test/test_helpers.h"
 #include "storage/browser/blob/blob_storage_context.h"
+#include "storage/browser/file_system/external_mount_points.h"
 #include "storage/browser/quota/quota_manager.h"
 #include "storage/browser/quota/quota_manager_proxy.h"
 #include "storage/browser/quota/quota_settings.h"
@@ -97,6 +95,7 @@
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "third_party/blink/public/common/switches.h"
+#include "third_party/zlib/google/zip.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 
@@ -1774,29 +1773,34 @@ IN_PROC_BROWSER_TEST_P(IndexedDBBrowserTest, BucketDeletionDuringCleanup) {
   SimpleTest(GetTestUrl("indexeddb", "bucket_deletion_during_cleanup.html"));
 }
 
-// Regression test for crbug.com/588328253: FSA handle stored without origin
-// remains usable.
-IN_PROC_BROWSER_TEST_F(IndexedDBBrowserTestWithSqlite, ReadLegacyFsaHandle) {
+class IndexedDBPersistedFsaHandleTest : public IndexedDBBrowserTestWithSqlite {
+ protected:
+  void ReadPersistedHandle(const char* database_archive);
+};
+
+void IndexedDBPersistedFsaHandleTest::ReadPersistedHandle(
+    const char* database_archive) {
   base::ScopedAllowBlockingForTesting allow_blocking;
   base::ScopedTempDir temp_dir;
   ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
   const base::FilePath test_file = temp_dir.GetPath().AppendASCII("legacy.txt");
   const std::string contents = "legacy file contents";
-  EXPECT_TRUE(base::WriteFile(test_file, contents));
+  ASSERT_TRUE(base::WriteFile(test_file, contents));
 
-  ASSERT_TRUE(embedded_test_server()->Start());
-  const GURL test_url =
-      embedded_test_server()->GetURL("/indexeddb/legacy_fsa_handle.html");
-  EXPECT_TRUE(NavigateToURL(shell(), test_url));
-  StoragePartitionImpl* partition =
-      static_cast<StoragePartitionImpl*>(shell()
-                                             ->web_contents()
-                                             ->GetBrowserContext()
-                                             ->GetDefaultStoragePartition());
-  partition->GetFileSystemAccessManager()->SetFilePickerResultForTesting(
-      PathInfo(test_file));
-  EXPECT_TRUE(ExecJs(shell(), "storeHandle()"));
+  // In order for the filepath pointed to by the FSA handle to be stable (given
+  // that the temp dir has a generated path), we have to place the file under a
+  // virtual file system.
+  storage::ExternalMountPoints* mounts =
+      storage::ExternalMountPoints::GetSystemInstance();
+  ASSERT_TRUE(mounts->RegisterFileSystem(
+      "idb-test", storage::kFileSystemTypeLocal,
+      storage::FileSystemMountOption(), temp_dir.GetPath()));
+  base::ScopedClosureRunner revoke_mount(base::BindOnce(
+      base::IgnoreResult(&storage::ExternalMountPoints::RevokeFileSystem),
+      base::Unretained(mounts), "idb-test"));
 
+  // Use a stable origin to match the origin-bound handle in the database.
+  const GURL test_url = GetTestUrl("indexeddb", "legacy_fsa_handle.html");
   const blink::StorageKey storage_key =
       blink::StorageKey::CreateFirstParty(url::Origin::Create(test_url));
   ASSERT_OK_AND_ASSIGN(
@@ -1805,45 +1809,36 @@ IN_PROC_BROWSER_TEST_F(IndexedDBBrowserTestWithSqlite, ReadLegacyFsaHandle) {
           storage::BucketInitParams::ForDefaultBucket(storage_key)));
   const base::FilePath database_path =
       DatabaseFilePath(bucket.ToBucketLocator(), u"legacy-fsa");
-  base::test::TestFuture<void> closed;
-  GetControl().ForceClose(bucket.id, closed.GetCallback());
-  EXPECT_TRUE(closed.Wait());
+  ASSERT_TRUE(base::CreateDirectory(database_path.DirName()));
+  ASSERT_TRUE(zip::Unzip(GetTestFilePath("indexeddb", database_archive),
+                         temp_dir.GetPath()));
+  ASSERT_TRUE(base::Move(temp_dir.GetPath().AppendASCII("fsa_handle_v1.sqlite"),
+                         database_path));
 
-  // Rewrite the persisted token in the format used before origins were stored.
-  {
-    sql::Database database(
-        sql::DatabaseOptions().set_wal_mode(true).set_enable_triggers(true),
-        sql::test::kTestTag);
-    ASSERT_TRUE(database.Open(database_path));
-    int64_t row_id;
-    std::string serialized_handle;
-    {
-      sql::Statement statement(
-          database.GetUniqueStatement("SELECT row_id, bytes FROM blobs"));
-      ASSERT_TRUE(statement.Step());
-      row_id = statement.ColumnInt64(0);
-      FileSystemAccessHandleData data;
-      ASSERT_TRUE(
-          data.ParseFromString(base::as_string_view(statement.ColumnBlob(1))));
-      ASSERT_TRUE(data.has_local());
-      EXPECT_TRUE(data.local().has_origin());
-      data.mutable_local()->clear_origin();
-      EXPECT_TRUE(data.SerializeToString(&serialized_handle));
-      EXPECT_FALSE(statement.Step());
-      EXPECT_TRUE(statement.Succeeded());
-    }
-    sql::Statement statement(database.GetUniqueStatement(
-        "UPDATE blobs SET bytes = ? WHERE row_id = ?"));
-    statement.BindBlob(0, serialized_handle);
-    statement.BindInt64(1, row_id);
-    EXPECT_TRUE(statement.Run());
-    EXPECT_EQ(database.GetLastChangeCount(), 1);
-  }
+  ASSERT_TRUE(NavigateToURL(shell(), test_url));
+  // The database actually contains two different rows with two different FSA
+  // handles, because FSA handles serialize differently across Windows and
+  // POSIX. The script part of the test only looks up the relevant row.
+#if BUILDFLAG(IS_WIN)
+  constexpr char kPlatform[] = "windows";
+#else
+  constexpr char kPlatform[] = "posix";
+#endif
+  EXPECT_EQ(contents, EvalJs(shell(), JsReplace("readFile($1)", kPlatform)));
+}
 
-  // Reload to discard renderer-side handles, and read the legacy token from
-  // disk through IndexedDB and the real File System Access deserializer.
-  EXPECT_TRUE(NavigateToURL(shell(), test_url));
-  EXPECT_EQ(contents, EvalJs(shell(), "readFile()"));
+// Read handles persisted before origin was added to FSA handle serialization
+// format in M158. Regression test for crbug.com/588328253.
+IN_PROC_BROWSER_TEST_F(IndexedDBPersistedFsaHandleTest,
+                       ReadPersistedFsaHandleM157) {
+  ReadPersistedHandle("fsa_handle_v1.zip");
+}
+
+// Read handles persisted after origin was added to FSA handle serialization
+// format in M158.
+IN_PROC_BROWSER_TEST_F(IndexedDBPersistedFsaHandleTest,
+                       ReadPersistedFsaHandleM158) {
+  ReadPersistedHandle("fsa_handle_with_origin_v1.zip");
 }
 
 // Regression test for https://crbug.com/576590782
