@@ -5,6 +5,8 @@
 package org.chromium.chrome.browser.recent_tabs;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
@@ -45,6 +47,7 @@ import org.chromium.chrome.browser.ui.favicon.FaviconHelperJni;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.chrome.browser.ui.signin.BottomSheetSigninAndHistorySyncCoordinator;
 import org.chromium.chrome.browser.ui.signin.SigninAndHistorySyncActivityLauncher;
+import org.chromium.chrome.browser.ui.signin.history_sync.HistorySyncHelper;
 import org.chromium.chrome.test.util.browser.signin.AccountManagerTestRule;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.signin.SigninFeatures;
@@ -96,6 +99,7 @@ public class RecentTabsManagerUnitTest {
     @Mock private SyncService mSyncService;
     @Mock private SigninAndHistorySyncActivityLauncher mSigninLauncher;
     @Mock private BottomSheetSigninAndHistorySyncCoordinator mSigninCoordinator;
+    @Mock private HistorySyncHelper mHistorySyncHelper;
     @Mock private ForeignSessionHelper.Natives mForeignSessionHelperJniMock;
     @Mock private FaviconHelper.Natives mFaviconHelperJniMock;
     @Mock private RecentTabsManager.UpdatedCallback mUpdatedCallback;
@@ -129,8 +133,6 @@ public class RecentTabsManagerUnitTest {
 
         IdentityServicesProvider.setSigninManagerForTesting(mSigninManager);
         IdentityServicesProvider.setAccountPreviewDataServiceForTesting(mAccountPreviewDataService);
-        when(mSigninManager.getIdentityManager())
-                .thenReturn(mAccountManagerTestRule.getIdentityManager());
         SyncServiceFactory.setInstanceForTesting(mSyncService);
         SigninAndHistorySyncActivityLauncherImpl.setLauncherForTest(mSigninLauncher);
         when(mSigninLauncher.createBottomSheetSigninCoordinatorAndObserveAddAccountResult(
@@ -178,53 +180,82 @@ public class RecentTabsManagerUnitTest {
     }
 
     @Test
-    public void testAccountAddedReloadsForeignSessions() {
+    public void testOnSignedInReloadsForeignSessions() {
         mManager = createManager();
         mManager.setUpdatedCallback(mUpdatedCallback);
         assertEquals(List.of(), mManager.getForeignSessions());
         mNativeForeignSessions.add(SESSION_1);
 
-        mAccountManagerTestRule.addAccount(TestAccounts.ACCOUNT1);
+        mManager.onSignedIn();
 
         assertEquals(List.of(SESSION_1), mManager.getForeignSessions());
         verify(mUpdatedCallback, atLeastOnce()).onUpdated();
     }
 
     @Test
-    public void testAccountRemovedReloadsForeignSessions() {
-        mAccountManagerTestRule.addAccount(TestAccounts.ACCOUNT1);
+    public void testOnSignedOutReloadsForeignSessions() {
         mNativeForeignSessions.add(SESSION_1);
         mManager = createManager();
         mManager.setUpdatedCallback(mUpdatedCallback);
         assertEquals(List.of(SESSION_1), mManager.getForeignSessions());
         mNativeForeignSessions.clear();
 
-        mAccountManagerTestRule.removeAccount(TestAccounts.ACCOUNT1.getId());
+        mManager.onSignedOut();
 
         assertEquals(List.of(), mManager.getForeignSessions());
         verify(mUpdatedCallback, atLeastOnce()).onUpdated();
     }
 
     @Test
-    public void testAccountUpdatedReloadsForeignSessions() {
-        mAccountManagerTestRule.addAccount(TestAccounts.ACCOUNT1);
+    public void testSyncStateChangedReloadsForeignSessions() {
+        mManager = createManager();
+        mManager.setUpdatedCallback(mUpdatedCallback);
+        assertEquals(List.of(), mManager.getForeignSessions());
+        mNativeForeignSessions.add(SESSION_1);
+
+        mManager.syncStateChanged();
+
+        assertEquals(List.of(SESSION_1), mManager.getForeignSessions());
+        verify(mUpdatedCallback, atLeastOnce()).onUpdated();
+    }
+
+    @Test
+    public void testPromoVisibilityUpdatedWhenAccountsLoaded() {
+        HistorySyncHelper.setInstanceForTesting(mHistorySyncHelper);
+        when(mHistorySyncHelper.shouldDisplayHistorySync()).thenReturn(true);
+        when(mSigninManager.isSigninAllowed()).thenReturn(true);
+        when(mSigninManager.didAccountsFetchSucceed()).thenReturn(true);
+
+        try (var ignored = mAccountManagerTestRule.blockGetAccountsUpdate()) {
+            mManager = createManager();
+            mManager.setUpdatedCallback(mUpdatedCallback);
+            assertFalse(mManager.shouldShowPromo());
+        }
+
+        assertTrue(mManager.shouldShowPromo());
+        verify(mUpdatedCallback, atLeastOnce()).onUpdated();
+    }
+
+    @Test
+    public void testDeviceAccountChangesDoNotReloadForeignSessions() {
         mNativeForeignSessions.add(SESSION_1);
         mManager = createManager();
         mManager.setUpdatedCallback(mUpdatedCallback);
         assertEquals(List.of(SESSION_1), mManager.getForeignSessions());
         mNativeForeignSessions.add(SESSION_2);
 
+        mAccountManagerTestRule.addAccount(TestAccounts.ACCOUNT1);
         AccountInfo updatedAccount =
                 new AccountInfo.Builder(TestAccounts.ACCOUNT1).fullName("Updated Name").build();
         mAccountManagerTestRule.updateAccount(updatedAccount);
+        mAccountManagerTestRule.removeAccount(TestAccounts.ACCOUNT1.getId());
 
-        assertEquals(List.of(SESSION_1, SESSION_2), mManager.getForeignSessions());
-        verify(mUpdatedCallback, atLeastOnce()).onUpdated();
+        assertEquals(List.of(SESSION_1), mManager.getForeignSessions());
+        verify(mUpdatedCallback, never()).onUpdated();
     }
 
     @Test
-    public void testDestroyStopsReloadingForeignSessions() {
-        mAccountManagerTestRule.addAccount(TestAccounts.ACCOUNT1);
+    public void testDestroyStopsUpdatesAndRemovesObservers() {
         mNativeForeignSessions.add(SESSION_1);
         mManager = createManager();
         mManager.setUpdatedCallback(mUpdatedCallback);
@@ -240,8 +271,9 @@ public class RecentTabsManagerUnitTest {
         verify(mFaviconHelperJniMock).destroy(NATIVE_FAVICON_HELPER);
 
         mNativeForeignSessions.add(SESSION_2);
-        mAccountManagerTestRule.addAccount(TestAccounts.ACCOUNT2);
-        mAccountManagerTestRule.removeAccount(TestAccounts.ACCOUNT1.getId());
+        manager.onSignedIn();
+        manager.onSignedOut();
+        manager.syncStateChanged();
 
         assertEquals(List.of(SESSION_1), manager.getForeignSessions());
         verify(mUpdatedCallback, never()).onUpdated();

@@ -21,9 +21,7 @@ import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.ForeignSession;
 import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.ForeignSessionTab;
 import org.chromium.chrome.browser.signin.SigninAndHistorySyncActivityLauncherImpl;
-import org.chromium.chrome.browser.signin.services.DisplayableProfileData;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
-import org.chromium.chrome.browser.signin.services.ProfileDataCache;
 import org.chromium.chrome.browser.signin.services.SigninManager;
 import org.chromium.chrome.browser.signin.services.SigninManager.SignInStateObserver;
 import org.chromium.chrome.browser.sync.SyncServiceFactory;
@@ -34,8 +32,6 @@ import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.chrome.browser.ui.signin.signin_promo.RecentTabsSigninPromoDelegate;
 import org.chromium.chrome.browser.ui.signin.signin_promo.SigninPromoCoordinator;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
-import org.chromium.components.signin.AccountManagerFacadeProvider;
-import org.chromium.components.signin.AccountsChangeObserver;
 import org.chromium.components.sync.SyncService;
 import org.chromium.ui.base.ActivityResultTracker;
 import org.chromium.ui.base.WindowAndroid;
@@ -50,10 +46,7 @@ import java.util.function.Supplier;
 /** Provides the domain logic and data for RecentTabsPage and RecentTabsRowAdapter. */
 @NullMarked
 public class RecentTabsManager
-        implements SyncService.SyncStateChangedListener,
-                SignInStateObserver,
-                ProfileDataCache.Observer,
-                AccountsChangeObserver {
+        implements SyncService.SyncStateChangedListener, SignInStateObserver {
     /** Implement this to receive updates when the page contents change. */
     interface UpdatedCallback {
         /** Called when the list of recently closed tabs or foreign sessions changes. */
@@ -74,7 +67,6 @@ public class RecentTabsManager
     private boolean mShouldShowPromo;
     private boolean mIsDestroyed;
 
-    private final ProfileDataCache mProfileDataCache;
     private final SyncService mSyncService;
     private final RecentlyClosedEntriesManager mRecentlyClosedEntriesManager;
 
@@ -122,9 +114,6 @@ public class RecentTabsManager
         mRecentlyClosedEntriesManager = recentlyClosedEntriesManager;
         mSignInManager = assumeNonNull(IdentityServicesProvider.get().getSigninManager(mProfile));
 
-        mProfileDataCache =
-                ProfileDataCache.createWithDefaultImageSize(
-                        activity, mSignInManager.getIdentityManager());
         mSigninPromoCoordinator =
                 new SigninPromoCoordinator(
                         windowAndroid,
@@ -152,8 +141,6 @@ public class RecentTabsManager
 
         mSyncService.addSyncStateChangedListener(this);
         mSignInManager.addSignInStateObserver(this);
-        mProfileDataCache.addObserver(this);
-        AccountManagerFacadeProvider.getInstance().addObserver(this);
         updatePromoState();
 
         SessionsInvalidationManager.get(mProfile).onRecentTabsPageOpened();
@@ -203,9 +190,6 @@ public class RecentTabsManager
 
         mSignInManager.removeSignInStateObserver(this);
         mSignInManager = null;
-
-        mProfileDataCache.removeObserver(this);
-        AccountManagerFacadeProvider.getInstance().removeObserver(this);
 
         mFaviconHelper.destroy();
         mFaviconHelper = null;
@@ -463,18 +447,6 @@ public class RecentTabsManager
 
     @Override
     public void onSignedOut() {
-        update();
-    }
-
-    // AccountsChangeObserver implementation.
-    @Override
-    public void onAccountsChanged() {
-        update();
-    }
-
-    // ProfileDataCache.Observer implementation.
-    @Override
-    public void onProfileDataUpdated(DisplayableProfileData profileData) {
         update();
     }
 
