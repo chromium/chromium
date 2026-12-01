@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_PERFORMANCE_MANAGER_PERSISTENCE_SITE_DATA_SITE_DATA_CACHE_FACADE_H_
-#define CHROME_BROWSER_PERFORMANCE_MANAGER_PERSISTENCE_SITE_DATA_SITE_DATA_CACHE_FACADE_H_
+#ifndef CHROME_BROWSER_PERFORMANCE_MANAGER_PERSISTENCE_SITE_DATA_SITE_DATA_CACHE_SERVICE_H_
+#define CHROME_BROWSER_PERFORMANCE_MANAGER_PERSISTENCE_SITE_DATA_SITE_DATA_CACHE_SERVICE_H_
 
 #include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
@@ -18,20 +18,20 @@ class BrowserContext;
 
 namespace performance_manager {
 
-// This class serves as an interface between a SiteDataCache living on the PM
-// sequence and the UI thread. This is meant to be used by a
-// BrowserContextKeyedServiceFactory to manage the lifetime of this cache.
+// Ties the lifetime of the SiteDataCache of a browser context to the lifetime
+// of that context, and clears site data from the cache when history is deleted.
+// See SiteDataCacheServiceFactory for an overview of the architecture.
 //
 // Instances of this class are expected to live on the UI thread.
-class SiteDataCacheFacade : public KeyedService,
-                            public history::HistoryServiceObserver {
+class SiteDataCacheService : public KeyedService,
+                             public history::HistoryServiceObserver {
  public:
-  explicit SiteDataCacheFacade(content::BrowserContext* browser_context);
+  explicit SiteDataCacheService(content::BrowserContext* browser_context);
 
-  SiteDataCacheFacade(const SiteDataCacheFacade&) = delete;
-  SiteDataCacheFacade& operator=(const SiteDataCacheFacade&) = delete;
+  SiteDataCacheService(const SiteDataCacheService&) = delete;
+  SiteDataCacheService& operator=(const SiteDataCacheService&) = delete;
 
-  ~SiteDataCacheFacade() override;
+  ~SiteDataCacheService() override;
 
   bool IsDataCacheRecordingForTesting();
 
@@ -60,4 +60,4 @@ class SiteDataCacheFacade : public KeyedService,
 
 }  // namespace performance_manager
 
-#endif  // CHROME_BROWSER_PERFORMANCE_MANAGER_PERSISTENCE_SITE_DATA_SITE_DATA_CACHE_FACADE_H_
+#endif  // CHROME_BROWSER_PERFORMANCE_MANAGER_PERSISTENCE_SITE_DATA_SITE_DATA_CACHE_SERVICE_H_

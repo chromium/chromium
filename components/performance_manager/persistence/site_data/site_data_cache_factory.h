@@ -21,7 +21,7 @@ namespace performance_manager {
 // This class is responsible for tracking the SiteDataCache instances associated
 // with each browser context. Instances of this class should be created and used
 // from the same sequence (this is enforced via a sequence checker). It is the
-// counterpart of the SiteDataCacheFacadeFactory living on the UI thread.
+// counterpart of the SiteDataCacheServiceFactory living on the UI thread.
 class SiteDataCacheFactory {
  public:
   SiteDataCacheFactory();

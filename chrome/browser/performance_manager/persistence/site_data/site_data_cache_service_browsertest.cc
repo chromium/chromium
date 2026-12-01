@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/performance_manager/persistence/site_data/site_data_cache_facade.h"
+#include "chrome/browser/performance_manager/persistence/site_data/site_data_cache_service.h"
 
 #include <memory>
 #include <optional>
@@ -16,7 +16,7 @@
 #include "base/scoped_observation.h"
 #include "base/strings/strcat.h"
 #include "base/strings/utf_string_conversions.h"
-#include "chrome/browser/performance_manager/persistence/site_data/site_data_cache_facade_factory.h"
+#include "chrome/browser/performance_manager/persistence/site_data/site_data_cache_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_observer.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -80,11 +80,11 @@ class ClearSiteDataOnProfileDestroyed final : public ProfileObserver {
   // exists, but it's too late to prevent its destruction.
   void OnProfileWillBeDestroyed(Profile* profile) final {
     profile_observation_.Reset();
-    auto* facade_factory = SiteDataCacheFacadeFactory::GetInstance();
-    ASSERT_TRUE(facade_factory);
-    auto* profile_facade = facade_factory->GetProfileFacadeForTesting(profile);
-    ASSERT_TRUE(profile_facade);
-    profile_facade->ClearAllSiteDataForTesting();
+    auto* service_factory = SiteDataCacheServiceFactory::GetInstance();
+    ASSERT_TRUE(service_factory);
+    auto* service = service_factory->GetForProfileForTesting(profile);
+    ASSERT_TRUE(service);
+    service->ClearAllSiteDataForTesting();
   }
 
  private:
@@ -115,11 +115,11 @@ class TestSiteDataRecorderHeuristics final : public SiteDataRecorderHeuristics {
   }
 };
 
-class SiteDataCacheFacadeBrowserTest : public InProcessBrowserTest {
+class SiteDataCacheServiceBrowserTest : public InProcessBrowserTest {
   using Super = InProcessBrowserTest;
 
  protected:
-  SiteDataCacheFacadeBrowserTest() = default;
+  SiteDataCacheServiceBrowserTest() = default;
 
   void SetUpOnMainThread() override {
     Super::SetUpOnMainThread();
@@ -220,7 +220,7 @@ class SiteDataCacheFacadeBrowserTest : public InProcessBrowserTest {
 // TODO(crbug.com/330771327): This test is consistently failing across multiple
 // builders. Pre-test: Sets up state before the main test by writing some
 // feature usage for a site.
-IN_PROC_BROWSER_TEST_F(SiteDataCacheFacadeBrowserTest,
+IN_PROC_BROWSER_TEST_F(SiteDataCacheServiceBrowserTest,
                        DISABLED_PRE_PRE_ClearAllSiteData) {
   // Should start from a clean profile.
   ExpectSiteData(kSiteA, SiteFeatureUsage::kSiteFeatureUsageUnknown,
@@ -238,7 +238,7 @@ IN_PROC_BROWSER_TEST_F(SiteDataCacheFacadeBrowserTest,
 // builders. Main test: clears the feature usage written in
 // PRE_PRE_ClearAllSiteData, to validate that the DB is updated when racing with
 // shutdown.
-IN_PROC_BROWSER_TEST_F(SiteDataCacheFacadeBrowserTest,
+IN_PROC_BROWSER_TEST_F(SiteDataCacheServiceBrowserTest,
                        DISABLED_PRE_ClearAllSiteData) {
   // Make sure the site DB was written before the browser restarted.
   ExpectSiteData(kSiteA, SiteFeatureUsage::kSiteFeatureInUse,
@@ -250,7 +250,7 @@ IN_PROC_BROWSER_TEST_F(SiteDataCacheFacadeBrowserTest,
 // TODO(crbug.com/330771327): This test is consistently failing across multiple
 // builders. Post-test: validates that PRE_ClearAllSiteData deleted the feature
 // usage written in PRE_PRE_ClearAllSiteData.
-IN_PROC_BROWSER_TEST_F(SiteDataCacheFacadeBrowserTest,
+IN_PROC_BROWSER_TEST_F(SiteDataCacheServiceBrowserTest,
                        DISABLED_ClearAllSiteData) {
   // Site data should have been deleted before browser exited.
   ExpectSiteData(kSiteA, SiteFeatureUsage::kSiteFeatureUsageUnknown,

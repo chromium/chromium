@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/performance_manager/persistence/site_data/site_data_cache_facade.h"
+#include "chrome/browser/performance_manager/persistence/site_data/site_data_cache_service.h"
 
 #include <memory>
 #include <set>
@@ -16,7 +16,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
 #include "base/test/bind.h"
-#include "chrome/browser/performance_manager/persistence/site_data/site_data_cache_facade_factory.h"
+#include "chrome/browser/performance_manager/persistence/site_data/site_data_cache_service_factory.h"
 #include "chrome/browser/performance_manager/persistence/site_data/unittest_utils.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/performance_manager/performance_manager_impl.h"
@@ -88,10 +88,10 @@ using MockSiteDataCache = ::testing::StrictMock<LenientMockSiteDataCacheImpl>;
 
 }  // namespace
 
-class SiteDataCacheFacadeTest : public testing::TestWithPerformanceManager {
+class SiteDataCacheServiceTest : public testing::TestWithPerformanceManager {
  public:
-  SiteDataCacheFacadeTest() = default;
-  ~SiteDataCacheFacadeTest() override = default;
+  SiteDataCacheServiceTest() = default;
+  ~SiteDataCacheServiceTest() override = default;
 
   void SetUp() override {
     testing::TestWithPerformanceManager::SetUp();
@@ -128,20 +128,20 @@ class SiteDataCacheFacadeTest : public testing::TestWithPerformanceManager {
   base::ScopedClosureRunner use_in_memory_db_for_testing_;
 };
 
-TEST_F(SiteDataCacheFacadeTest, IsDataCacheRecordingForTesting) {
-  SiteDataCacheFacade data_cache_facade(profile());
-  data_cache_facade.WaitUntilCacheInitializedForTesting();
-  EXPECT_TRUE(data_cache_facade.IsDataCacheRecordingForTesting());
+TEST_F(SiteDataCacheServiceTest, IsDataCacheRecordingForTesting) {
+  SiteDataCacheService service(profile());
+  service.WaitUntilCacheInitializedForTesting();
+  EXPECT_TRUE(service.IsDataCacheRecordingForTesting());
 
-  SiteDataCacheFacade off_record_data_cache_facade(
+  SiteDataCacheService off_record_service(
       profile()->GetPrimaryOTRProfile(/*create_if_needed=*/true));
-  EXPECT_FALSE(off_record_data_cache_facade.IsDataCacheRecordingForTesting());
+  EXPECT_FALSE(off_record_service.IsDataCacheRecordingForTesting());
 }
 
 // Verify that an origin is removed from the data cache (in memory and on disk)
 // when there are no more references to it in the history, after the history is
 // partially cleared.
-TEST_F(SiteDataCacheFacadeTest, OnURLsDeleted_Partial_OriginNotReferenced) {
+TEST_F(SiteDataCacheServiceTest, OnURLsDeleted_Partial_OriginNotReferenced) {
   const auto kOrigin1 = url::Origin::Create(GURL("http://www.a.com"));
   const auto kOrigin2 = url::Origin::Create(GURL("http://www.b.com"));
   history::URLRows urls_to_delete = {history::URLRow(kOrigin1.GetURL()),
@@ -153,19 +153,19 @@ TEST_F(SiteDataCacheFacadeTest, OnURLsDeleted_Partial_OriginNotReferenced) {
       {kOrigin2.GetURL(), {0, base::Time::Now()}},
   });
 
-  SiteDataCacheFacade data_cache_facade(profile());
-  data_cache_facade.WaitUntilCacheInitializedForTesting();
+  SiteDataCacheService service(profile());
+  service.WaitUntilCacheInitializedForTesting();
 
   auto* mock_cache_raw = SetUpMockCache();
   mock_cache_raw->SetClearSiteDataForOriginsExpectations({kOrigin1, kOrigin2});
-  data_cache_facade.OnHistoryDeletions(nullptr, deletion_info);
+  service.OnHistoryDeletions(nullptr, deletion_info);
   mock_cache_raw->WaitForExpectations();
 }
 
 // Verify that an origin is *not* removed from the data cache (in memory and on
 // disk) when there remain references to it in the history, after the history is
 // partially cleared.
-TEST_F(SiteDataCacheFacadeTest, OnURLsDeleted_Partial_OriginStillReferenced) {
+TEST_F(SiteDataCacheServiceTest, OnURLsDeleted_Partial_OriginStillReferenced) {
   const auto kOrigin1 = url::Origin::Create(GURL("http://www.a.com"));
   const auto kOrigin2 = url::Origin::Create(GURL("http://www.b.com"));
   history::URLRows urls_to_delete = {history::URLRow(kOrigin1.GetURL()),
@@ -177,27 +177,26 @@ TEST_F(SiteDataCacheFacadeTest, OnURLsDeleted_Partial_OriginStillReferenced) {
       {kOrigin2.GetURL(), {3, base::Time::Now()}},
   });
 
-  SiteDataCacheFacade data_cache_facade(profile());
-  data_cache_facade.WaitUntilCacheInitializedForTesting();
+  SiteDataCacheService service(profile());
+  service.WaitUntilCacheInitializedForTesting();
 
   auto* mock_cache_raw = SetUpMockCache();
   // |kOrigin2| shouldn't be removed as there's still some references to it
   // in the history.
   mock_cache_raw->SetClearSiteDataForOriginsExpectations({kOrigin1});
-  data_cache_facade.OnHistoryDeletions(nullptr, deletion_info);
+  service.OnHistoryDeletions(nullptr, deletion_info);
   mock_cache_raw->WaitForExpectations();
 }
 
 // Verify that origins are removed from the data cache (in memory and on disk)
 // when the history is completely cleared.
-TEST_F(SiteDataCacheFacadeTest, OnURLsDeleted_Full) {
-  SiteDataCacheFacade data_cache_facade(profile());
-  data_cache_facade.WaitUntilCacheInitializedForTesting();
+TEST_F(SiteDataCacheServiceTest, OnURLsDeleted_Full) {
+  SiteDataCacheService service(profile());
+  service.WaitUntilCacheInitializedForTesting();
 
   auto* mock_cache_raw = SetUpMockCache();
   mock_cache_raw->SetClearAllSiteDataExpectations();
-  data_cache_facade.OnHistoryDeletions(nullptr,
-                                       history::DeletionInfo::ForAllHistory());
+  service.OnHistoryDeletions(nullptr, history::DeletionInfo::ForAllHistory());
   mock_cache_raw->WaitForExpectations();
 }
 

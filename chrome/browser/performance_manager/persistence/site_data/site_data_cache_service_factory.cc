@@ -2,11 +2,11 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/performance_manager/persistence/site_data/site_data_cache_facade_factory.h"
+#include "chrome/browser/performance_manager/persistence/site_data/site_data_cache_service_factory.h"
 
 #include "base/no_destructor.h"
 #include "chrome/browser/history/history_service_factory.h"
-#include "chrome/browser/performance_manager/persistence/site_data/site_data_cache_facade.h"
+#include "chrome/browser/performance_manager/persistence/site_data/site_data_cache_service.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/performance_manager/performance_manager_impl.h"
 #include "components/performance_manager/persistence/site_data/site_data_cache_factory.h"
@@ -16,20 +16,20 @@
 
 namespace performance_manager {
 
-SiteDataCacheFacadeFactory* SiteDataCacheFacadeFactory::GetInstance() {
-  static base::NoDestructor<SiteDataCacheFacadeFactory> instance;
+SiteDataCacheServiceFactory* SiteDataCacheServiceFactory::GetInstance() {
+  static base::NoDestructor<SiteDataCacheServiceFactory> instance;
   return instance.get();
 }
 
-SiteDataCacheFacade* SiteDataCacheFacadeFactory::GetProfileFacadeForTesting(
+SiteDataCacheService* SiteDataCacheServiceFactory::GetForProfileForTesting(
     Profile* profile) {
-  return static_cast<SiteDataCacheFacade*>(
+  return static_cast<SiteDataCacheService*>(
       GetServiceForBrowserContext(profile, /*create=*/true));
 }
 
-SiteDataCacheFacadeFactory::SiteDataCacheFacadeFactory()
+SiteDataCacheServiceFactory::SiteDataCacheServiceFactory()
     : ProfileKeyedServiceFactory(
-          "SiteDataCacheFacadeFactory",
+          "SiteDataCacheService",
           ProfileSelections::Builder()
               .WithRegular(ProfileSelection::kOwnInstance)
               .WithGuest(ProfileSelection::kOwnInstance)
@@ -40,28 +40,28 @@ SiteDataCacheFacadeFactory::SiteDataCacheFacadeFactory()
   DependsOn(HistoryServiceFactory::GetInstance());
 }
 
-SiteDataCacheFacadeFactory::~SiteDataCacheFacadeFactory() = default;
+SiteDataCacheServiceFactory::~SiteDataCacheServiceFactory() = default;
 
 std::unique_ptr<KeyedService>
-SiteDataCacheFacadeFactory::BuildServiceInstanceForBrowserContext(
+SiteDataCacheServiceFactory::BuildServiceInstanceForBrowserContext(
     content::BrowserContext* context) const {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M163);
-  return std::make_unique<SiteDataCacheFacade>(context);
+  return std::make_unique<SiteDataCacheService>(context);
 }
 
-bool SiteDataCacheFacadeFactory::ServiceIsCreatedWithBrowserContext() const {
+bool SiteDataCacheServiceFactory::ServiceIsCreatedWithBrowserContext() const {
   // It's fine to initialize this service when the browser context
   // gets created so the database will be ready when we need it.
   return true;
 }
 
-bool SiteDataCacheFacadeFactory::ServiceIsNULLWhileTesting() const {
-  // Unit tests that need a SiteDataCacheFacade create it directly.
+bool SiteDataCacheServiceFactory::ServiceIsNULLWhileTesting() const {
+  // Unit tests that need a SiteDataCacheService create it directly.
   return true;
 }
 
-void SiteDataCacheFacadeFactory::OnBeforeFacadeCreated(
-    base::PassKey<SiteDataCacheFacade>) {
+void SiteDataCacheServiceFactory::OnBeforeServiceCreated(
+    base::PassKey<SiteDataCacheService>) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M163);
   if (service_instance_count_ == 0U) {
     CHECK(!cache_factory_, base::NotFatalUntil::M163);
@@ -70,11 +70,11 @@ void SiteDataCacheFacadeFactory::OnBeforeFacadeCreated(
   ++service_instance_count_;
 }
 
-void SiteDataCacheFacadeFactory::OnFacadeDestroyed(
-    base::PassKey<SiteDataCacheFacade>) {
+void SiteDataCacheServiceFactory::OnServiceDestroyed(
+    base::PassKey<SiteDataCacheService>) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M163);
   CHECK_GT(service_instance_count_, 0U, base::NotFatalUntil::M163);
-  // Destroy the cache factory if there's no more SiteDataCacheFacade needing
+  // Destroy the cache factory if there's no more SiteDataCacheService needing
   // it.
   if (--service_instance_count_ == 0) {
     cache_factory_ = nullptr;

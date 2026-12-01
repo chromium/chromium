@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/performance_manager/persistence/site_data/site_data_cache_facade.h"
+#include "chrome/browser/performance_manager/persistence/site_data/site_data_cache_service.h"
 
 #include <string>
 #include <utility>
@@ -12,7 +12,7 @@
 #include "base/run_loop.h"
 #include "base/types/pass_key.h"
 #include "chrome/browser/history/history_service_factory.h"
-#include "chrome/browser/performance_manager/persistence/site_data/site_data_cache_facade_factory.h"
+#include "chrome/browser/performance_manager/persistence/site_data/site_data_cache_service_factory.h"
 #include "chrome/browser/profiles/incognito_helpers.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/performance_manager/persistence/site_data/site_data_cache_factory.h"
@@ -24,13 +24,13 @@
 namespace performance_manager {
 
 class GraphImpl;
-using PassKey = base::PassKey<SiteDataCacheFacade>;
+using PassKey = base::PassKey<SiteDataCacheService>;
 
-SiteDataCacheFacade::SiteDataCacheFacade(
+SiteDataCacheService::SiteDataCacheService(
     content::BrowserContext* browser_context)
     : browser_context_(browser_context) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M163);
-  SiteDataCacheFacadeFactory::GetInstance()->OnBeforeFacadeCreated(PassKey());
+  SiteDataCacheServiceFactory::GetInstance()->OnBeforeServiceCreated(PassKey());
 
   std::optional<base::UnguessableToken> parent_context_id;
   if (browser_context->IsOffTheRecord()) {
@@ -40,7 +40,7 @@ SiteDataCacheFacade::SiteDataCacheFacade(
   }
 
   // Creates the real cache on the SiteDataCache's sequence.
-  SiteDataCacheFacadeFactory::GetInstance()
+  SiteDataCacheServiceFactory::GetInstance()
       ->cache_factory()
       ->OnBrowserContextCreated(browser_context->UniqueToken(),
                                 browser_context->GetPath(), parent_context_id);
@@ -48,32 +48,33 @@ SiteDataCacheFacade::SiteDataCacheFacade(
   history::HistoryService* history =
       HistoryServiceFactory::GetForProfileWithoutCreating(
           Profile::FromBrowserContext(browser_context_));
-  if (history)
+  if (history) {
     history_observation_.Observe(history);
+  }
 }
 
-SiteDataCacheFacade::~SiteDataCacheFacade() {
+SiteDataCacheService::~SiteDataCacheService() {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M163);
-  SiteDataCacheFacadeFactory::GetInstance()
+  SiteDataCacheServiceFactory::GetInstance()
       ->cache_factory()
       ->OnBrowserContextDestroyed(browser_context_->UniqueToken());
-  SiteDataCacheFacadeFactory::GetInstance()->OnFacadeDestroyed(PassKey());
+  SiteDataCacheServiceFactory::GetInstance()->OnServiceDestroyed(PassKey());
 }
 
-bool SiteDataCacheFacade::IsDataCacheRecordingForTesting() {
+bool SiteDataCacheService::IsDataCacheRecordingForTesting() {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M163);
-  return SiteDataCacheFacadeFactory::GetInstance()
+  return SiteDataCacheServiceFactory::GetInstance()
       ->cache_factory()
       ->IsDataCacheRecordingForTesting(  // IN-TEST
           browser_context_->UniqueToken());
 }
 
-void SiteDataCacheFacade::WaitUntilCacheInitializedForTesting() {
+void SiteDataCacheService::WaitUntilCacheInitializedForTesting() {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M163);
   base::RunLoop run_loop;
 
   auto* cache =
-      SiteDataCacheFacadeFactory::GetInstance()
+      SiteDataCacheServiceFactory::GetInstance()
           ->cache_factory()
           ->GetDataCacheForBrowserContext(browser_context_->UniqueToken());
   if (cache->IsRecording()) {
@@ -84,7 +85,7 @@ void SiteDataCacheFacade::WaitUntilCacheInitializedForTesting() {
   run_loop.Run();
 }
 
-void SiteDataCacheFacade::OnHistoryDeletions(
+void SiteDataCacheService::OnHistoryDeletions(
     history::HistoryService* history_service,
     const history::DeletionInfo& deletion_info) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M163);
@@ -111,7 +112,7 @@ void SiteDataCacheFacade::OnHistoryDeletions(
   }
 
   auto* cache =
-      SiteDataCacheFacadeFactory::GetInstance()
+      SiteDataCacheServiceFactory::GetInstance()
           ->cache_factory()
           ->GetDataCacheForBrowserContext(browser_context_->UniqueToken());
   if (cache->IsRecording()) {
@@ -120,7 +121,7 @@ void SiteDataCacheFacade::OnHistoryDeletions(
   }
 }
 
-void SiteDataCacheFacade::HistoryServiceBeingDeleted(
+void SiteDataCacheService::HistoryServiceBeingDeleted(
     history::HistoryService* history_service) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M163);
   CHECK(history_observation_.IsObservingSource(history_service),
@@ -128,11 +129,11 @@ void SiteDataCacheFacade::HistoryServiceBeingDeleted(
   history_observation_.Reset();
 }
 
-void SiteDataCacheFacade::ClearAllSiteData() {
+void SiteDataCacheService::ClearAllSiteData() {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M163);
 
   auto* cache =
-      SiteDataCacheFacadeFactory::GetInstance()
+      SiteDataCacheServiceFactory::GetInstance()
           ->cache_factory()
           ->GetDataCacheForBrowserContext(browser_context_->UniqueToken());
   if (cache->IsRecording()) {
