@@ -832,6 +832,20 @@ export class OmniboxPopupSearchboxElement extends
     return true;
   }
 
+  /**
+   * Results without matches (e.g. after moving the window stops autocomplete)
+   * don't change what the user typed, so keep the inline autocompletion the
+   * input shows if it's the previous results' default match, e.g.
+   * "exa[mple.com]" for the results for "exa". One left over from older results
+   * (e.g. while the user types its next character) is still removed.
+   */
+  override shouldKeepInlineAutocompletionWithoutMatches(
+      previousResult: AutocompleteResult|null): boolean {
+    const input = this.getInputElement().lastInput();
+    return !!input?.inline && previousResult?.input === input.text &&
+        previousResult.matches[0]?.inlineAutocompletion === input.inline;
+  }
+
   override shouldTabWaitForResults(): boolean {
     return this.virtualFocusEnabled;
   }

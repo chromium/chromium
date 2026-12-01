@@ -33,6 +33,7 @@
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_content_delegate.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_presenter_base.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_tab_selection_listener.h"
+#include "chrome/browser/ui/views/omnibox/omnibox_popup_view_full_webui.h"
 #include "chrome/browser/ui/views/omnibox/rounded_omnibox_results_frame.h"
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_ui.h"
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_web_contents_helper.h"
@@ -518,6 +519,9 @@ void OmniboxPopupWebUIBaseContent::AdvanceFocus(bool reverse) {
                         reverse);
   }
 
+  // Tabbing out keeps the user's draft, like `BlurOmnibox()`, e.g. an inline
+  // autocompletion that's still shown after the dropdown closed.
+  OmniboxPopupViewFullWebUI::AcceptDraftForBlur(*controller_->edit_model());
   const bool user_input_in_progress =
       controller_->edit_model()->user_input_in_progress();
   const std::u16string& user_text = controller_->edit_model()->user_text();

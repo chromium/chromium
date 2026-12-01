@@ -178,14 +178,15 @@ TEST_F(OmniboxPopupViewFullWebUITest, BlurOmniboxBlursInOrderAndCloses) {
             OmniboxPopupState::kFull);
 
   bool moved_focus = false;
-  OmniboxPopupViewFullWebUI::BlurOmnibox(*controller_, [&] {
-    // Unedited text is reverted and the WebUI is told before the host moves
-    // focus, and the edit model is blurred after.
-    EXPECT_FALSE(edit_model->user_input_in_progress());
-    EXPECT_FALSE(popup_view_->is_focused());
-    EXPECT_TRUE(edit_model->has_focus());
-    moved_focus = true;
-  });
+  OmniboxPopupViewFullWebUI::BlurOmnibox(
+      *controller_, /*is_window_active=*/true, [&] {
+        // Unedited text is reverted and the WebUI is told before the host moves
+        // focus, and the edit model is blurred after.
+        EXPECT_FALSE(edit_model->user_input_in_progress());
+        EXPECT_FALSE(popup_view_->is_focused());
+        EXPECT_TRUE(edit_model->has_focus());
+        moved_focus = true;
+      });
 
   EXPECT_TRUE(moved_focus);
   EXPECT_FALSE(edit_model->has_focus());
@@ -199,7 +200,8 @@ TEST_F(OmniboxPopupViewFullWebUITest, BlurOmniboxKeepsPopupOpenForDraft) {
                        /*show_full_url=*/false);
   controller_->edit_model()->SetUserText(u"draft");
 
-  OmniboxPopupViewFullWebUI::BlurOmnibox(*controller_, [] {});
+  OmniboxPopupViewFullWebUI::BlurOmnibox(*controller_,
+                                         /*is_window_active=*/true, [] {});
 
   EXPECT_FALSE(controller_->edit_model()->has_focus());
   EXPECT_EQ(controller_->popup_state_manager()->popup_state(),
@@ -221,7 +223,8 @@ TEST_F(OmniboxPopupViewFullWebUITest,
                                  KeywordState::kNone, std::u16string(), {});
   ASSERT_TRUE(edit_model->has_temporary_text());
 
-  OmniboxPopupViewFullWebUI::BlurOmnibox(*controller_, [] {});
+  OmniboxPopupViewFullWebUI::BlurOmnibox(*controller_,
+                                         /*is_window_active=*/true, [] {});
 
   EXPECT_FALSE(edit_model->has_temporary_text());
   EXPECT_TRUE(edit_model->user_input_in_progress());
@@ -232,6 +235,53 @@ TEST_F(OmniboxPopupViewFullWebUITest,
 }
 
 TEST_F(OmniboxPopupViewFullWebUITest,
+       BlurOmniboxAcceptsInlineAutocompletionWhenInputInProgress) {
+  TestOmniboxView view(controller_.get());
+  controller_->edit_model()->set_view(&view);
+  CreatePopupView();
+  popup_view_->OnFocus(/*query_zps=*/false, /*select_all=*/false,
+                       /*show_full_url=*/false);
+  OmniboxEditModel* edit_model = controller_->edit_model();
+  edit_model->SetUserText(u"exa");
+  edit_model->OnPopupDataChanged(std::u16string(), /*is_temporary_text=*/false,
+                                 u"mple.com", std::u16string(),
+                                 std::u16string(), KeywordState::kNone,
+                                 std::u16string(), {});
+  ASSERT_EQ(edit_model->user_text(), u"exa");
+
+  OmniboxPopupViewFullWebUI::BlurOmnibox(*controller_,
+                                         /*is_window_active=*/true, [] {});
+
+  EXPECT_TRUE(edit_model->user_input_in_progress());
+  EXPECT_EQ(edit_model->user_text(), u"example.com");
+  EXPECT_EQ(view.GetText(), u"example.com");
+  EXPECT_EQ(controller_->popup_state_manager()->popup_state(),
+            OmniboxPopupState::kFull);
+  edit_model->set_view(nullptr);
+}
+
+// Like `OmniboxViewViews::OnBlur()`, deactivating the window doesn't revert
+// unedited text, so that switching to another window and back doesn't change
+// the omnibox.
+TEST_F(OmniboxPopupViewFullWebUITest,
+       BlurOmniboxDoesNotRevertUneditedTextWhenWindowInactive) {
+  CreatePopupView();
+  popup_view_->OnFocus(/*query_zps=*/false, /*select_all=*/false,
+                       /*show_full_url=*/false);
+  OmniboxEditModel* edit_model = controller_->edit_model();
+  // The edited text equals the permanent text, which a blur within the window
+  // reverts (see `BlurOmniboxBlursInOrderAndCloses`).
+  edit_model->SetUserText(u"");
+  ASSERT_TRUE(edit_model->user_input_in_progress());
+
+  OmniboxPopupViewFullWebUI::BlurOmnibox(*controller_,
+                                         /*is_window_active=*/false, [] {});
+
+  EXPECT_TRUE(edit_model->user_input_in_progress());
+  EXPECT_FALSE(edit_model->has_focus());
+}
+
+TEST_F(OmniboxPopupViewFullWebUITest,
        BlurOmniboxWithoutPopupViewStillBlursAndCloses) {
   CreatePopupView();
   popup_view_->OnFocus(/*query_zps=*/false, /*select_all=*/false,
@@ -239,7 +289,8 @@ TEST_F(OmniboxPopupViewFullWebUITest,
   popup_host_ = nullptr;
   popup_view_.reset();
 
-  OmniboxPopupViewFullWebUI::BlurOmnibox(*controller_, [] {});
+  OmniboxPopupViewFullWebUI::BlurOmnibox(*controller_,
+                                         /*is_window_active=*/true, [] {});
 
   EXPECT_FALSE(controller_->edit_model()->has_focus());
   EXPECT_EQ(controller_->popup_state_manager()->popup_state(),

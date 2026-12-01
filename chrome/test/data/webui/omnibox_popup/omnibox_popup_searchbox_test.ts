@@ -786,6 +786,71 @@ suite('OmniboxPopupSearchboxTest', function() {
     assertFalse(searchbox.dropdownIsVisible);
   });
 
+  // Shows "exa[mple.com]", i.e. the results for "exa", whose default match
+  // inline autocompletes "mple.com".
+  async function showInlineAutocompletion() {
+    searchbox.lastQueriedInput = 'exa';
+    searchbox.activeQueryId = 0;
+    testProxy.page.autocompleteResultChanged(createAutocompleteResult({
+      input: 'exa',
+      matches: [
+        createSearchMatch({
+          allowedToBeDefaultMatch: true,
+          fillIntoEdit: 'example.com',
+          inlineAutocompletion: 'mple.com',
+        }),
+      ],
+    }));
+    await microtasksFinished();
+    assertTrue(searchbox.dropdownIsVisible);
+    assertEquals('example.com', searchbox.$.input.inputElement.value);
+    const lastInput = searchbox.$.input.lastInput();
+    assertTrue(!!lastInput);
+    assertEquals('mple.com', lastInput.inline);
+  }
+
+  test('ResultsWithoutMatchesKeepInlineAutocompletion', async () => {
+    await showInlineAutocompletion();
+
+    // Results without matches arrive, e.g. when moving the window stops
+    // autocomplete.
+    testProxy.page.autocompleteResultChanged(
+        createAutocompleteResult({input: 'exa', matches: []}));
+    await microtasksFinished();
+
+    // The dropdown closes, but the inline autocompletion is kept.
+    assertFalse(searchbox.dropdownIsVisible);
+    assertEquals('example.com', searchbox.$.input.inputElement.value);
+    const lastInput = searchbox.$.input.lastInput();
+    assertTrue(!!lastInput);
+    assertEquals('exa', lastInput.text);
+    assertEquals('mple.com', lastInput.inline);
+  });
+
+  test(
+      'ResultsWithoutMatchesRemoveInlineAutocompletionFromOlderResults',
+      async () => {
+        await showInlineAutocompletion();
+
+        // The user types the next character of the inline autocompletion,
+        // which keeps the rest of it until the results for "exam" arrive.
+        searchbox.$.input.setInput({text: 'exam', inline: 'ple.com'});
+        searchbox.lastQueriedInput = 'exam';
+        await microtasksFinished();
+
+        // Results without matches arrive for "exam". The inline
+        // autocompletion came from the results for "exa", so it's removed.
+        testProxy.page.autocompleteResultChanged(
+            createAutocompleteResult({input: 'exam', matches: []}));
+        await microtasksFinished();
+
+        assertFalse(searchbox.dropdownIsVisible);
+        assertEquals('exam', searchbox.$.input.inputElement.value);
+        const lastInput = searchbox.$.input.lastInput();
+        assertTrue(!!lastInput);
+        assertEquals('', lastInput.inline);
+      });
+
   test('SuppressesSelectionChangedDuringComposition', async () => {
     callbackRouter.setInputState(createDefaultOmniboxInputState({
       text: 'CJK text',

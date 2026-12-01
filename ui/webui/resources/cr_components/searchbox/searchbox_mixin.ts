@@ -417,6 +417,17 @@ export const SearchboxMixin = <T extends Constructor<CrLitElement>>(
       return false;
     }
 
+    /**
+     * Whether results without matches should keep the input's inline
+     * autocompletion. `previousResult` is the result the new one replaces.
+     * Otherwise, the inline autocompletion is removed, since there's no
+     * default match.
+     */
+    shouldKeepInlineAutocompletionWithoutMatches(
+        _previousResult: AutocompleteResult|null): boolean {
+      return false;
+    }
+
     isBackgroundTabNavigation(_e: KeyboardEvent|MouseEvent): boolean {
       return false;
     }
@@ -531,6 +542,7 @@ export const SearchboxMixin = <T extends Constructor<CrLitElement>>(
         this.activeQueryId = -1;
       }
 
+      const previousResult = this.result;
       this.result = result;
       const hasMatches = this.hasMatches();
       this.updateDropdownVisibility();
@@ -581,9 +593,13 @@ export const SearchboxMixin = <T extends Constructor<CrLitElement>>(
         } else {
           // Remove the selection and update the input.
           this.getDropdownElement().unselect();
-          this.getInputElement().setInput({
-            inline: '',
-          });
+          if (hasMatches ||
+              !this.shouldKeepInlineAutocompletionWithoutMatches(
+                  previousResult)) {
+            this.getInputElement().setInput({
+              inline: '',
+            });
+          }
         }
       }
 
@@ -1591,6 +1607,8 @@ export interface SearchboxMixinInterface extends
   shouldAppendDotComOnCtrlEnter(): boolean;
   shouldPreserveSelectionOnMatchDeletion(): boolean;
   shouldTabWaitForResults(): boolean;
+  shouldKeepInlineAutocompletionWithoutMatches(
+      previousResult: AutocompleteResult|null): boolean;
   updateInputForSelection(nextSelection: OmniboxPopupSelection, key: string):
       void;
 }

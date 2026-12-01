@@ -1848,9 +1848,14 @@ void LocationBarView::VisibilityChanged(views::View* starting_from,
       OmniboxPopupState::kNone) {
     return;
   }
+  // `OmniboxPopupViewFullWebUI::ReshowPopup()` only restores the edit model's
+  // user text, which doesn't include an inline autocompletion yet. Accept it
+  // into the user text now so the reopened popup still shows it.
+  OmniboxPopupViewFullWebUI::AcceptDraftForBlur(
+      *GetOmniboxController()->edit_model());
   // Close the popup, which also blurs the omnibox (see `OnPopupStateChanged()`)
-  // but keeps any draft in the edit model. `ReshowPopup()` reopens it for that
-  // draft.
+  // but keeps any draft in the edit model.
+  // `OmniboxPopupViewFullWebUI::ReshowPopup()` reopens it for that draft.
   const bool had_focus = GetOmniboxController()->edit_model()->has_focus();
   GetOmniboxController()->popup_state_manager()->SetPopupState(
       OmniboxPopupState::kNone);
