@@ -951,6 +951,17 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//third_party/blink/renderer/modules/credentialmanagement/authentication_credentials_container.cc:WebAuthenticationResidentKeyRequirement) -->
 
+<!-- LINT.IfChange(WebAuthenticationRpIdCanonicalForm) -->
+
+<enum name="WebAuthenticationRpIdCanonicalForm">
+  <int value="0" label="Canonical"/>
+  <int value="1" label="Canonical after ASCII lowercasing"/>
+  <int value="2" label="Non-canonical (e.g. Unicode or percent-encoded)"/>
+  <int value="3" label="Invalid host"/>
+</enum>
+
+<!-- LINT.ThenChange(//components/webauthn/core/browser/webauthn_security_utils.h:RpIdCanonicalForm) -->
+
 <!-- LINT.IfChange(WebAuthenticationUnexportableKeyProviderType) -->
 
 <enum name="WebAuthenticationUnexportableKeyProviderType">

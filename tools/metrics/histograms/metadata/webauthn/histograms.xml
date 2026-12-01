@@ -1179,6 +1179,17 @@ chromium-metrics-reviews@google.com.
   <summary>Records events related to GPM PIN renewals</summary>
 </histogram>
 
+<histogram name="WebAuthentication.RpIdCanonicalForm"
+    enum="WebAuthenticationRpIdCanonicalForm" expires_after="2027-06-30">
+  <owner>nsatragno@chromium.org</owner>
+  <owner>chrome-webauthn@google.com</owner>
+  <summary>
+    Records how the RP ID of a WebAuthn request compares to its canonical form,
+    i.e. the result of parsing it as a URL host. Recorded when validating the RP
+    ID of a WebAuthn request.
+  </summary>
+</histogram>
+
 <histogram
     name="WebAuthentication.SignalAllAcceptedCredentialsRemovedGPMPasskey"
     enum="SignalAllAcceptedCredentialsResult" expires_after="2027-04-11">

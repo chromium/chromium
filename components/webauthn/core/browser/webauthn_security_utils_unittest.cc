@@ -120,6 +120,36 @@ TEST(WebAuthnSecurityUtilsTest, OriginIsAllowedToClaimRelyingPartyId) {
   }
 }
 
+TEST(WebAuthnSecurityUtilsTest, GetRpIdCanonicalForm) {
+  struct TestCase {
+    const char* rp_id;
+    RpIdCanonicalForm expected_form;
+  } kTestCases[] = {
+      {"example.com", RpIdCanonicalForm::kCanonical},
+      {"localhost", RpIdCanonicalForm::kCanonical},
+      // The URL host parser keeps trailing dots.
+      {"example.com.", RpIdCanonicalForm::kCanonical},
+      // Punycode is the canonical form of an IDN.
+      {"xn--cigea-rta9e.com", RpIdCanonicalForm::kCanonical},
+      {"Example.com", RpIdCanonicalForm::kCanonicalAfterLowercasing},
+      {"XN--CIGEA-RTA9E.COM", RpIdCanonicalForm::kCanonicalAfterLowercasing},
+      // "cigüeña.com", whose canonical form is "xn--cigea-rta9e.com".
+      {"cig\u00fce\u00f1a.com", RpIdCanonicalForm::kNonCanonical},
+      // "CIGÜEÑA.com": ASCII-lowercasing doesn't change non-ASCII characters.
+      {"CIG\u00dcE\u00d1A.com", RpIdCanonicalForm::kNonCanonical},
+      // Percent-encoded "example.com".
+      {"exa%6Dple.com", RpIdCanonicalForm::kNonCanonical},
+      {"", RpIdCanonicalForm::kInvalid},
+      {"example.com:443", RpIdCanonicalForm::kInvalid},
+      {"[::1", RpIdCanonicalForm::kInvalid},
+  };
+
+  for (const auto& test_case : kTestCases) {
+    SCOPED_TRACE(test_case.rp_id);
+    EXPECT_EQ(GetRpIdCanonicalForm(test_case.rp_id), test_case.expected_form);
+  }
+}
+
 }  // namespace
 
 }  // namespace webauthn
