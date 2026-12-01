@@ -52,6 +52,18 @@ BASE_FEATURE(kAutofillReportFormSubmissionErrors,
 
 BASE_FEATURE(kAutofillStickyInfobarIos, base::FEATURE_ENABLED_BY_DEFAULT);
 
+BASE_FEATURE(kAutofillSubmissionDetectionFormSnapshotIos,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
+BASE_FEATURE(kAutofillSubmissionDetectionHiddenFormsIos,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
+BASE_FEATURE(kAutofillSubmissionDetectionIframesIos,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
+BASE_FEATURE(kAutofillSubmissionDetectionNavigationIos,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 BASE_FEATURE(kAutofillSuggestionPipelineIOS, base::FEATURE_DISABLED_BY_DEFAULT);
 
 constexpr base::FeatureParam<AutofillSuggestionPipelineStage>::Option

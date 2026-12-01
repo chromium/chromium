@@ -68,6 +68,19 @@ BASE_DECLARE_FEATURE(kAutofillReportFormSubmissionErrors);
 // timeout but will be dismissed once navigating from an explicit user gesture.
 BASE_DECLARE_FEATURE(kAutofillStickyInfobarIos);
 
+// Updates the last interacted form with fields that the page adds later.
+BASE_DECLARE_FEATURE(kAutofillSubmissionDetectionFormSnapshotIos);
+
+// Records a submission when the last interacted form becomes hidden.
+BASE_DECLARE_FEATURE(kAutofillSubmissionDetectionHiddenFormsIos);
+
+// Records a submission when an iframe with user edits unloads, and tracks
+// edits in tel, number, email, search, url and <select> fields.
+BASE_DECLARE_FEATURE(kAutofillSubmissionDetectionIframesIos);
+
+// Records a submission when a script navigates the page.
+BASE_DECLARE_FEATURE(kAutofillSubmissionDetectionNavigationIos);
+
 // Controls the progressive migration of Autofill and Password suggestion
 // pipelines to BrowserAutofillManager and PasswordAutofillManager on iOS.
 BASE_DECLARE_FEATURE(kAutofillSuggestionPipelineIOS);
