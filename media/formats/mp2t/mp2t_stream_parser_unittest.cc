@@ -232,6 +232,8 @@ class Mp2tStreamParserTest : public testing::Test {
   std::vector<scoped_refptr<StreamParserBuffer>> audio_buffer_capture_;
   std::vector<scoped_refptr<StreamParserBuffer>> video_buffer_capture_;
   bool capture_buffers;
+  bool fail_new_buffers_ = false;
+  int failed_new_buffers_calls_ = 0;
 
   void CreateNonStrictParser() {
     bool has_sbr = false;
@@ -338,6 +340,10 @@ class Mp2tStreamParserTest : public testing::Test {
   }
 
   bool OnNewBuffers(const StreamParser::BufferQueueMap& buffer_queue_map) {
+    if (fail_new_buffers_) {
+      ++failed_new_buffers_calls_;
+      return false;
+    }
     EXPECT_GT(config_count_, 0);
     // Ensure that track ids are properly assigned on all emitted buffers.
     for (const auto& [track_id, buffer] : buffer_queue_map) {
@@ -745,6 +751,71 @@ TEST_F(Mp2tStreamParserTest, HasUnparsedData) {
   EXPECT_TRUE(parser_->HasUnparsedData());
   parser_->Flush();
   EXPECT_FALSE(parser_->HasUnparsedData());
+}
+
+TEST_F(Mp2tStreamParserTest, MarkEndOfStreamFailureDropsRemainingBuffers) {
+  CreateNonStrictParser();
+  InitializeParser();
+
+  scoped_refptr<DecoderBuffer> data =
+      ReadTestDataFile("hls/hls_last_segment.ts");
+  ASSERT_TRUE(AppendAllDataThenParseInPieces(base::span(*data), 2048));
+
+  // Force NewBuffersCB to fail when MarkEndOfStream() flushes trapped frames.
+  fail_new_buffers_ = true;
+  EXPECT_FALSE(parser_->MarkEndOfStream());
+  EXPECT_EQ(failed_new_buffers_calls_, 1);
+
+  // Subsequent MarkEndOfStream() or Flush() calls must not re-emit the buffers
+  // that were already passed to NewBuffersCB.
+  int post_failure_frames = video_frame_count_ + audio_frame_count_;
+  fail_new_buffers_ = false;
+  EXPECT_TRUE(parser_->MarkEndOfStream());
+  parser_->Flush();
+  EXPECT_EQ(video_frame_count_ + audio_frame_count_, post_failure_frames);
+}
+
+TEST_F(Mp2tStreamParserTest, EmitFailurePreservesUnsentMidStreamConfig) {
+  CreateNonStrictParser();
+  InitializeParser();
+
+  scoped_refptr<DecoderBuffer> first = ReadTestDataFile("bear-1280x720.ts");
+  scoped_refptr<DecoderBuffer> second = ReadTestDataFile("hls/bear0.ts");
+
+  // Parse the beginning of bear-1280x720.ts (1280x720 H264 + AAC on PIDs
+  // 0x100/0x101) so the parser is initialized with its first config sent.
+  const size_t split =
+      (first->size() / 2 / TsPacket::kPacketSize) * TsPacket::kPacketSize;
+  ASSERT_TRUE(
+      AppendAllDataThenParseInPieces(base::span(*first).first(split), 2048));
+  ASSERT_EQ(config_count_, 1);
+
+  // Concatenate the remainder of bear-1280x720.ts and hls/bear0.ts (320x180
+  // H264 + AAC on the same PIDs 0x100/0x101) into one Parse() call so
+  // buffer_queue_chain_ holds both buffers for the already-sent config and a
+  // trailing unsent mid-stream config change.
+  std::vector<uint8_t> combined;
+  auto first_tail = base::span(*first).subspan(split);
+  auto second_span = base::span(*second);
+  combined.reserve(first_tail.size() + second_span.size());
+  combined.insert(combined.end(), first_tail.begin(), first_tail.end());
+  combined.insert(combined.end(), second_span.begin(), second_span.end());
+
+  fail_new_buffers_ = true;
+  ASSERT_TRUE(parser_->AppendToParseBuffer(combined));
+  EXPECT_EQ(parser_->Parse(static_cast<int>(combined.size())),
+            StreamParser::ParseStatus::kFailed);
+  EXPECT_EQ(failed_new_buffers_calls_, 1);
+  EXPECT_EQ(config_count_, 1);
+
+  // Flush() flushes trapped frames for the newer (unsent) config into the
+  // trailing entry of buffer_queue_chain_ and must drop them rather than
+  // emitting them without having sent their config.
+  int post_failure_frames = video_frame_count_ + audio_frame_count_;
+  fail_new_buffers_ = false;
+  parser_->Flush();
+  EXPECT_EQ(config_count_, 1);
+  EXPECT_EQ(video_frame_count_ + audio_frame_count_, post_failure_frames);
 }
 
 }  // namespace mp2t

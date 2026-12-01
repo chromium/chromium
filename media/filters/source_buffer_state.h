@@ -159,7 +159,7 @@ class MEDIA_EXPORT SourceBufferState {
   void Seek(base::TimeDelta seek_time);
   void CompletePendingReadIfPossible();
   void OnSetDuration(base::TimeDelta duration);
-  void MarkEndOfStream();
+  [[nodiscard]] bool MarkEndOfStream();
   void UnmarkEndOfStream();
   void Shutdown();
   // Sets the memory limit on each stream of a specific type.

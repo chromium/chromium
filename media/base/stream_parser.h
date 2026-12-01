@@ -144,7 +144,8 @@ class MEDIA_EXPORT StreamParser {
 
   // Called when the source buffer is marked as end-of-stream.
   // Allows the parser to drain/emit any remaining delayed frames.
-  virtual void MarkEndOfStream() {}
+  // Returns false if emitting remaining frames or configs failed.
+  [[nodiscard]] virtual bool MarkEndOfStream();
 
   // Returns the MSE byte stream format registry's "Generate Timestamps Flag"
   // for the byte stream corresponding to this parser.

@@ -22,6 +22,10 @@ bool StreamParser::ProcessChunks(std::unique_ptr<BufferQueue> buffer_queue) {
   return false;
 }
 
+bool StreamParser::MarkEndOfStream() {
+  return true;
+}
+
 bool StreamParser::HasUnparsedData() const {
   return false;
 }

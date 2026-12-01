@@ -454,7 +454,7 @@ bool SourceBufferState::HasUnparsedData() const {
   return stream_parser_ && stream_parser_->HasUnparsedData();
 }
 
-void SourceBufferState::MarkEndOfStream() {
+bool SourceBufferState::MarkEndOfStream() {
   if (stream_parser_) {
     base::TimeDelta temp_offset = timestamp_offset_;
     timestamp_offset_during_append_ = &temp_offset;
@@ -466,11 +466,17 @@ void SourceBufferState::MarkEndOfStream() {
     DCHECK(!new_configs_possible_);
     new_configs_possible_ = true;
 
-    stream_parser_->MarkEndOfStream();
+    bool result = stream_parser_->MarkEndOfStream();
 
     new_configs_possible_ = false;
     timestamp_offset_during_append_ = nullptr;
     parsing_media_segment_ = old_parsing_media_segment;
+
+    if (!result) {
+      MEDIA_LOG(ERROR, media_log_)
+          << __func__ << ": stream parsing failed at end of stream.";
+      return false;
+    }
   }
 
   for (const auto& it : audio_streams_) {
@@ -480,6 +486,8 @@ void SourceBufferState::MarkEndOfStream() {
   for (const auto& it : video_streams_) {
     it.second->MarkEndOfStream();
   }
+
+  return true;
 }
 
 void SourceBufferState::UnmarkEndOfStream() {

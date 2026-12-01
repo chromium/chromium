@@ -384,9 +384,9 @@ TEST_F(SourceBufferStateTest, MarkEndOfStreamFlushesParser) {
 
   // Verify that MarkEndOfStream triggers the end-of-stream action on
   // the stream parser.
-  EXPECT_CALL(*mock_stream_parser_, MarkEndOfStream());
+  EXPECT_CALL(*mock_stream_parser_, MarkEndOfStream()).WillOnce(Return(true));
 
-  sbs->MarkEndOfStream();
+  EXPECT_TRUE(sbs->MarkEndOfStream());
 }
 
 TEST_F(SourceBufferStateTest, SetAppendWindowUpdatesEndOfStreamBoundaries) {
@@ -406,8 +406,8 @@ TEST_F(SourceBufferStateTest, SetAppendWindowUpdatesEndOfStreamBoundaries) {
   EXPECT_EQ(end, sbs->append_window_end_for_testing());
 
   // Verify that MarkEndOfStream triggers MarkEndOfStream on mock parser.
-  EXPECT_CALL(*mock_stream_parser_, MarkEndOfStream());
-  sbs->MarkEndOfStream();
+  EXPECT_CALL(*mock_stream_parser_, MarkEndOfStream()).WillOnce(Return(true));
+  EXPECT_TRUE(sbs->MarkEndOfStream());
 }
 
 TEST_F(SourceBufferStateTest, MarkEndOfStreamAllowsNewConfigs) {
@@ -423,9 +423,21 @@ TEST_F(SourceBufferStateTest, MarkEndOfStreamAllowsNewConfigs) {
     EXPECT_FOUND_CODEC_NAME(Video, "vp8");
     EXPECT_CALL(*this, MediaTracksUpdatedMock(_));
     EXPECT_TRUE(new_config_cb_.Run(std::move(tracks)));
+    return true;
   });
 
-  sbs->MarkEndOfStream();
+  EXPECT_TRUE(sbs->MarkEndOfStream());
+}
+
+TEST_F(SourceBufferStateTest, MarkEndOfStreamPropagatesParserFailure) {
+  std::unique_ptr<SourceBufferState> sbs =
+      CreateAndInitSourceBufferState("vp8");
+
+  EXPECT_CALL(*mock_stream_parser_, MarkEndOfStream()).WillOnce(Return(false));
+  EXPECT_MEDIA_LOG(
+      testing::HasSubstr("stream parsing failed at end of stream"));
+
+  EXPECT_FALSE(sbs->MarkEndOfStream());
 }
 
 }  // namespace media

@@ -319,7 +319,9 @@ void MockCdmFactory::SetBeforeCreationCB(
   before_creation_cb_ = std::move(before_creation_cb);
 }
 
-MockStreamParser::MockStreamParser() = default;
+MockStreamParser::MockStreamParser() {
+  ON_CALL(*this, MarkEndOfStream()).WillByDefault(Return(true));
+}
 
 MockStreamParser::~MockStreamParser() = default;
 
