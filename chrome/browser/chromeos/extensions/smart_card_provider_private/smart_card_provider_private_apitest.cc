@@ -5,6 +5,7 @@
 #include <cstdint>
 
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/strings/stringprintf.h"
@@ -296,7 +297,9 @@ class SmartCardProviderPrivateApiTest : public ExtensionApiTest {
    private:
     void OnDisconnect() {
       ++times_disconnected_;
-      disconnect_future_.SetValue();
+      if (!disconnect_future_.IsReady()) {
+        disconnect_future_.SetValue();
+      }
     }
 
    private:
@@ -2213,6 +2216,161 @@ IN_PROC_BROWSER_TEST_F(SmartCardProviderPrivateApiTest,
   ASSERT_TRUE(end_result->is_error());
   EXPECT_EQ(end_result->get_error(),
             device::mojom::SmartCardError::kInvalidHandle);
+}
+
+IN_PROC_BROWSER_TEST_F(SmartCardProviderPrivateApiTest,
+                       ConnectionMojoDisconnectionAllowsHandleReuse) {
+  LoadFakeProviderExtension({kEstablishContextJs, kConnectJs,
+                             R"(
+      chrome.smartCardProviderPrivate.onDisconnectRequested.addListener(
+          disconnect);
+
+      function disconnect(requestId, scardHandle, disposition) {
+        if (scardHandle !== validHandle) {
+          chrome.smartCardProviderPrivate.reportPlainResult(requestId,
+            "INVALID_HANDLE");
+          return;
+        }
+        validHandle = 0;
+        chrome.smartCardProviderPrivate.reportPlainResult(requestId,
+          "SUCCESS");
+        chrome.test.notifyPass();
+      }
+      )"});
+
+  auto context_result = CreateContext();
+  ASSERT_TRUE(context_result->is_context());
+  mojo::Remote<device::mojom::SmartCardContext> context(
+      std::move(context_result->get_context()));
+
+  ResultCatcher result_catcher;
+  {
+    mojo::Remote<device::mojom::SmartCardConnection> connection =
+        CreateConnection(*context.get());
+    ASSERT_TRUE(connection.is_bound());
+  }
+  ASSERT_TRUE(result_catcher.GetNextResult()) << result_catcher.message();
+
+  // Reconnecting on the same context reuses handle 987 from kConnectJs.
+  mojo::Remote<device::mojom::SmartCardConnection> second_connection =
+      CreateConnection(*context.get());
+  EXPECT_TRUE(second_connection.is_bound());
+  EXPECT_TRUE(second_connection.is_connected());
+}
+
+IN_PROC_BROWSER_TEST_F(SmartCardProviderPrivateApiTest,
+                       BeginTransactionCompletesAfterConnectionPipeClosed) {
+  LoadFakeProviderExtension({kEstablishContextJs, kConnectJs,
+                             R"(
+      let pendingBeginTxRequestId = null;
+
+      chrome.smartCardProviderPrivate.onBeginTransactionRequested.addListener(
+          function(requestId, scardHandle) {
+            if (scardHandle !== validHandle) {
+              chrome.smartCardProviderPrivate.reportPlainResult(
+                  requestId, "INVALID_HANDLE");
+              return;
+            }
+            pendingBeginTxRequestId = requestId;
+            chrome.test.notifyPass();
+          });
+
+      function finishBeginTransaction() {
+        chrome.smartCardProviderPrivate.reportPlainResult(
+            pendingBeginTxRequestId, "SUCCESS");
+      }
+
+      chrome.smartCardProviderPrivate.onDisconnectRequested.addListener(
+          function(requestId, scardHandle, disposition) {
+            if (scardHandle !== validHandle) {
+              chrome.smartCardProviderPrivate.reportPlainResult(
+                  requestId, "INVALID_HANDLE");
+              return;
+            }
+            validHandle = 0;
+            chrome.smartCardProviderPrivate.reportPlainResult(
+                requestId, "SUCCESS");
+            chrome.test.notifyPass();
+          });
+      )"});
+
+  auto [context, connection] = CreateContextAndConnection();
+  ASSERT_TRUE(connection.is_bound());
+
+  {
+    ResultCatcher result_catcher;
+    connection->BeginTransaction(base::DoNothing());
+    ASSERT_TRUE(result_catcher.GetNextResult()) << result_catcher.message();
+  }
+
+  DisconnectObserver disconnect_observer;
+  ProviderAPI().SetDisconnectObserverForTesting(
+      disconnect_observer.GetClosure());
+  connection.reset();
+  disconnect_observer.Wait();
+  ProviderAPI().SetDisconnectObserverForTesting(base::RepeatingClosure());
+
+  ResultCatcher result_catcher;
+  BackgroundScriptExecutor::ExecuteScriptAsync(profile(), extension()->id(),
+                                               "finishBeginTransaction();");
+  ASSERT_TRUE(result_catcher.GetNextResult()) << result_catcher.message();
+}
+
+IN_PROC_BROWSER_TEST_F(SmartCardProviderPrivateApiTest,
+                       BeginTransactionCompletesAfterDisconnect) {
+  LoadFakeProviderExtension({kEstablishContextJs, kConnectJs,
+                             R"(
+      let pendingBeginTxRequestId = null;
+
+      chrome.smartCardProviderPrivate.onBeginTransactionRequested.addListener(
+          function(requestId, scardHandle) {
+            if (scardHandle !== validHandle) {
+              chrome.smartCardProviderPrivate.reportPlainResult(
+                  requestId, "INVALID_HANDLE");
+              return;
+            }
+            pendingBeginTxRequestId = requestId;
+            chrome.test.notifyPass();
+          });
+
+      function finishBeginTransaction() {
+        chrome.smartCardProviderPrivate.reportPlainResult(
+            pendingBeginTxRequestId, "SUCCESS");
+      }
+
+      chrome.smartCardProviderPrivate.onDisconnectRequested.addListener(
+          function(requestId, scardHandle, disposition) {
+            if (scardHandle !== validHandle) {
+              chrome.smartCardProviderPrivate.reportPlainResult(
+                  requestId, "INVALID_HANDLE");
+              return;
+            }
+            validHandle = 0;
+            chrome.smartCardProviderPrivate.reportPlainResult(
+                requestId, "SUCCESS");
+          });
+      )"});
+
+  auto [context, connection] = CreateContextAndConnection();
+  ASSERT_TRUE(connection.is_bound());
+
+  ResultCatcher result_catcher;
+  base::test::TestFuture<device::mojom::SmartCardTransactionResultPtr>
+      begin_result_future;
+  connection->BeginTransaction(begin_result_future.GetCallback());
+  ASSERT_TRUE(result_catcher.GetNextResult()) << result_catcher.message();
+
+  base::test::TestFuture<SmartCardResultPtr> disconnect_result_future;
+  connection->Disconnect(SmartCardDisposition::kLeave,
+                         disconnect_result_future.GetCallback());
+  connection.FlushForTesting();
+
+  BackgroundScriptExecutor::ExecuteScriptAsync(profile(), extension()->id(),
+                                               "finishBeginTransaction();");
+
+  EXPECT_THAT(begin_result_future.Take(),
+              IsError(SmartCardError::kInvalidHandle));
+  EXPECT_TRUE(disconnect_result_future.Take()->is_success());
 }
 
 }  // namespace extensions

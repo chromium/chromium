@@ -454,7 +454,8 @@ void SmartCardProviderPrivateAPI::OnMojoConnectionDisconnected() {
         FROM_HERE, disconnect_observer_);
   }
 
-  RemoveConnection(connection_receivers_.current_receiver());
+  const mojo::ReceiverId receiver_id = connection_receivers_.current_receiver();
+  RemoveConnection(receiver_id);
 
   auto callback =
       base::BindOnce(&SmartCardProviderPrivateAPI::OnScardHandleDisconnected,
@@ -469,6 +470,7 @@ void SmartCardProviderPrivateAPI::OnMojoConnectionDisconnected() {
   }
 
   ContextData& context_data = GetContextData(context_id);
+  context_data.connection_receiver_ids.erase(receiver_id);
 
   const auto handles_it = context_data.handles_map.find(handle);
 
@@ -485,6 +487,8 @@ void SmartCardProviderPrivateAPI::OnMojoConnectionDisconnected() {
         base::BindOnce(&SmartCardProviderPrivateAPI::OnEndTransactionDone,
                        weak_ptr_factory_.GetWeakPtr()));
   }
+
+  context_data.handles_map.erase(handle);
 
   RunOrQueueRequest(
       context_id,
@@ -1029,15 +1033,18 @@ SmartCardProviderPrivateAPI::CreateSmartCardTransaction(
     ContextId scard_context,
     Handle handle,
     ContextData& context_data) {
+  auto handles_it = context_data.handles_map.find(handle);
+  if (handles_it == context_data.handles_map.end()) {
+    return SmartCardTransactionResult::NewError(
+        device::mojom::SmartCardError::kInvalidHandle);
+  }
+
   mojo::PendingAssociatedRemote<device::mojom::SmartCardTransaction>
       transaction_remote;
   mojo::ReceiverId receiver_id = transaction_receivers_.Add(
       this, transaction_remote.InitWithNewEndpointAndPassReceiver(),
       {scard_context, handle});
 
-  auto handles_it = context_data.handles_map.find(handle);
-  // Entry must have been created already by SmartCardConnection
-  CHECK(handles_it != context_data.handles_map.end());
   // Only register an active transaction once the BeginTransaction
   // PC/SC call is known to have succeeded.
   handles_it->second = receiver_id;
