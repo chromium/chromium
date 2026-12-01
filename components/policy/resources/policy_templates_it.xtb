@@ -7087,6 +7087,15 @@ Gli account gestiti non sono idonei a far parte di un gruppo Famiglia o a crearl
 <translation id="532848608876725157">Attiva DNS over HTTPS con fallback non sicuro</translation>
 <translation id="5328965694451556034">Segnala accesso/uscita</translation>
 <translation id="5329018127554115226">La modalità ad alta efficienza verrà disattivata.</translation>
+<translation id="5329329053077644873">La policy consente di stabilire se le app web isolate (IWA) potranno aggiungere sotto-app per impostazione predefinita.
+
+Se la policy viene impostata su 1, le origini delle IWA possono aggiungere sotto-app e bypassare i requisiti relativi all'attivazione dall'utente o alla conferma dell'utente.
+
+Se la policy viene impostata su 2, le origini delle IWA non possono aggiungere sotto-app.
+
+Se la policy viene impostata su 3 o se non viene configurata, le origini delle app web isolate possono aggiungere sotto-app dopo la conferma dell'utente.
+
+È possibile fare l'override di questa policy per origini di app web isolate specifiche utilizzando le policy <ph name="SUB_APPS_WITHOUT_PROMPTS_ALLOWED_FOR_ORIGINS_POLICY_NAME" /> e <ph name="SUB_APPS_WITHOUT_PROMPTS_BLOCKED_FOR_ORIGINS_POLICY_NAME" />.</translation>
 <translation id="5331342092479819688">Consenti hash non sicuri in handshake TLS</translation>
 <translation id="5331746669335642668">La norma relativa al cloud <ph name="PRODUCT_NAME" /> esegue l'override della norma relativa alla piattaforma.</translation>
 <translation id="533287753294126753">Consenti Confronta schede e migliora i modelli di AI.</translation>

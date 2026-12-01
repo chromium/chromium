@@ -2,6 +2,7 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="ro">
 <translation id="1001534784610492198">Arhiva programului de instalare este deteriorată sau nevalidă. Descarcă din nou Google Chrome.</translation>
+<translation id="1003032879891166432">Pentru a folosi parolele salvate pe toate dispozitivele, scanează codul QR folosind camera telefonului ca să te conectezi la Chrome.</translation>
 <translation id="1006034097353797313">Continuă de unde ai rămas: Chrome restabilește filele de fiecare dată când repornești. Pentru a dezactiva opțiunea, accesează</translation>
 <translation id="1018937009655463387">Pentru a permite accesul la fereastră, permite înregistrarea ecranului pentru Chrome din Setări de sistem.</translation>
 <translation id="1026101648481255140">Reia instalarea</translation>
@@ -485,6 +486,7 @@ Dacă această pagină nu funcționează conform așteptărilor, încearcă să 
 <translation id="5947104538377036631">Comandă rapidă pentru Chrome</translation>
 <translation id="5960071705175224773">Setările au fost modificate de o aplicație necunoscută</translation>
 <translation id="5980111191913430208">Extensiile, aplicațiile și temele din surse necunoscute pot să dăuneze dispozitivului. Chrome recomandă să le instalezi numai din <ph name="IDS_EXTENSION_WEB_STORE_TITLE" /></translation>
+<translation id="5985355560468572884">Pentru a reveni întotdeauna la site-urile pe care le-ai marcat, scanează codul QR folosind camera telefonului ca să te conectezi la Chrome.</translation>
 <translation id="6004427865367382148">{COUNT,plural, =1{Administratorul solicită să relansezi Chrome pentru a aplica o actualizare. Există o fereastră incognito sau izolată deschisă. Nu se va redeschide după relansare.}few{Administratorul solicită să relansezi Chrome pentru a aplica o actualizare. Sunt deschise # ferestre incognito și izolate în toate profilurile. Nu se vor redeschide după relansare.}other{Administratorul solicită să relansezi Chrome pentru a aplica o actualizare. Sunt deschise # de ferestre incognito și izolate în toate profilurile. Nu se vor redeschide după relansare.}}</translation>
 <translation id="6009821354356307391">Pune altă întrebare</translation>
 <translation id="6014316319780893079">Cu <ph name="BEGIN_LINK" />instrumentele din Chrome<ph name="END_LINK" />, navighezi în siguranță și deții controlul</translation>

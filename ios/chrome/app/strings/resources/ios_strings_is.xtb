@@ -150,6 +150,7 @@
 <translation id="1408847409015257906">Ýttu á „Persónuvernd og öryggi“.</translation>
 <translation id="1411386976162024013">Myndleit Linsu</translation>
 <translation id="1414315029670184034">Ekki leyfa vefsvæðum að nota myndavélina</translation>
+<translation id="141484693809490782"><ph name="WEBSITE" /> vill sækja skrá og opna hana í veskinu þínu.</translation>
 <translation id="1426410128494586442">Já</translation>
 <translation id="1430915738399379752">Prenta</translation>
 <translation id="1433478348197382180">Lesstilling</translation>
@@ -2594,6 +2595,7 @@ Til að halda áfram í tölvunni skaltu skipta í <ph name="OTHER_EMAIL" />. Þ
 <translation id="8909459547399237818">Veldu „Aðgangsorðastjórnun“ og ýttu svo á „Bæta við græju“</translation>
 <translation id="891282356902782456">Þetta aðgangsorð er aðeins vistað í þessu tæki. Til að nota það í öðrum tækjum skaltu vista það á Google-reikningnum þínum, <ph name="EMAIL" />.</translation>
 <translation id="8915916167043355778">Loka öllu</translation>
+<translation id="8917404568798356367"><ph name="WEBSITE" /> vill sækja skrá og bæta henni við dagatalið hjá þér.</translation>
 <translation id="892185197271200809">Allir notendur munu umsvifalaust missa aðgang að flipahópnum „<ph name="GROUP_NAME" />“ og honum verður eytt úr öllum tækjum</translation>
 <translation id="8923178205567790913">Aðgangsorð</translation>
 <translation id="8926498511977337209">Skoðaðu netið í huliðsstillingu</translation>

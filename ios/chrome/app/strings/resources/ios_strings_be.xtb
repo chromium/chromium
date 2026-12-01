@@ -150,6 +150,7 @@
 <translation id="1408847409015257906">Націсніце Privacy &amp; Security ("Прыватнасць і бяспека").</translation>
 <translation id="1411386976162024013">Візуальны пошук з дапамогай Аб’ектыва</translation>
 <translation id="1414315029670184034">Не дазваляць сайтам выкарыстоўваць камеру</translation>
+<translation id="141484693809490782">Сайт "<ph name="WEBSITE" />" хоча спампаваць файл і адкрыць яго ў Кашальку.</translation>
 <translation id="1426410128494586442">Так</translation>
 <translation id="1430915738399379752">Друк</translation>
 <translation id="1433478348197382180">Рэжым чытання</translation>
@@ -2594,6 +2595,7 @@
 <translation id="8909459547399237818">Выберыце Менеджар пароляў і націсніце "Дадаць віджэт"</translation>
 <translation id="891282356902782456">Гэты пароль захаваны толькі на дадзенай прыладзе Каб выкарыстоўваць пароль на іншых прыладах, захавайце яго ў сваім Уліковым запісе Google (<ph name="EMAIL" />).</translation>
 <translation id="8915916167043355778">Закрыць усе</translation>
+<translation id="8917404568798356367">Сайт "<ph name="WEBSITE" />" хоча спампаваць файл і дадаць яго ў каляндар.</translation>
 <translation id="892185197271200809">Усе карыстальнікі адразу страцяць доступ да групы ўкладак "<ph name="GROUP_NAME" />", і яна будзе выдалена з усіх прылад</translation>
 <translation id="8923178205567790913">Паролі</translation>
 <translation id="8926498511977337209">Выкарыстанне рэжыму інкогніта</translation>

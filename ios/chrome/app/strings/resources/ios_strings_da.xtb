@@ -150,6 +150,7 @@
 <translation id="1408847409015257906">Tryk på "Sikkerhed og privatliv".</translation>
 <translation id="1411386976162024013">Visuel søgning med Lens</translation>
 <translation id="1414315029670184034">Tillad ikke, at websites anvender dit kamera</translation>
+<translation id="141484693809490782"><ph name="WEBSITE" /> vil gerne downloade en fil og åbne den i Wallet.</translation>
 <translation id="1426410128494586442">Ja</translation>
 <translation id="1430915738399379752">Udskriv</translation>
 <translation id="1433478348197382180">Læsetilstand</translation>
@@ -2594,6 +2595,7 @@ Du kan til enhver tid genstarte.</translation>
 <translation id="8909459547399237818">Vælg Adgangs­kode­admin­istrator, og tryk derefter på Tilføj widget</translation>
 <translation id="891282356902782456">Denne adgangskode gemmes kun på denne enhed. Hvis du vil bruge den på dine andre enheder, skal du gemme den på din Google-konto, <ph name="EMAIL" />.</translation>
 <translation id="8915916167043355778">Luk alle</translation>
+<translation id="8917404568798356367"><ph name="WEBSITE" /> vil gerne downloade en fil og føje den til din kalender.</translation>
 <translation id="892185197271200809">Alle mister øjeblikkeligt adgangen til fanegruppen "<ph name="GROUP_NAME" />", og den slettes fra alle enheder</translation>
 <translation id="8923178205567790913">Adgangskoder</translation>
 <translation id="8926498511977337209">Brug nettet i inkognitotilstand</translation>
