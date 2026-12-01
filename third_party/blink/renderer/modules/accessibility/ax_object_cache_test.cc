@@ -3062,4 +3062,145 @@ TEST_F(AccessibilityTest, DetachLayoutSubtreeRemovesCachedAXObjects) {
   EXPECT_EQ("Hidden Label", labelled_btn->ComputedName());
 }
 
+// Regression test for crbug.com/589615175: hiding a focused descendant with
+// `display: none` while setting `aria-hidden="true"` on an ancestor must fall
+// back `FocusedObject()` to the document root (not the `<ol>` wrapper) and must
+// not spuriously discard `aria-hidden` before Blink's async focus fixup runs.
+TEST_F(AccessibilityTest,
+       FocusedObjectFallsBackToRootWhenDisplayNoneAndAriaHidden) {
+  SetBodyInnerHTML(R"HTML(
+    <div id="wrapper">
+      <ol id="list">
+        <li id="item"><button id="btn">Suggestion</button></li>
+      </ol>
+    </div>
+  )HTML");
+
+  AXObjectCacheImpl& cache = GetAXObjectCache();
+  Element* wrapper = GetElementById("wrapper");
+  Element* item = GetElementById("item");
+  Element* btn = GetElementById("btn");
+  ASSERT_NE(nullptr, wrapper);
+  ASSERT_NE(nullptr, item);
+  ASSERT_NE(nullptr, btn);
+
+  btn->Focus();
+  UpdateAllLifecyclePhasesForTest();
+  ASSERT_EQ(btn, GetDocument().FocusedElement());
+  ASSERT_EQ(GetAXObjectByElementId("btn"), cache.FocusedObject());
+
+  item->setAttribute(html_names::kStyleAttr, AtomicString("display: none"));
+  wrapper->setAttribute(html_names::kAriaHiddenAttr, AtomicString("true"));
+  UpdateAllLifecyclePhasesForTest();
+
+  // DOM focus is still on `btn` until `ClearFocusedElementTimerFired()` runs.
+  ASSERT_EQ(btn, GetDocument().FocusedElement());
+  EXPECT_EQ(GetAXRootObject(), cache.FocusedObject());
+
+  AXObject* wrapper_ax = cache.Get(wrapper);
+  ASSERT_NE(nullptr, wrapper_ax);
+  EXPECT_FALSE(cache.HasBadAriaHidden(*wrapper_ax));
+  EXPECT_TRUE(wrapper_ax->IsAriaHidden());
+}
+
+TEST_F(AccessibilityTest,
+       FocusedObjectFallsBackToRootWhenDisplayNoneWithoutAriaHidden) {
+  SetBodyInnerHTML(R"HTML(
+    <ol id="list">
+      <li id="item"><button id="btn">Suggestion</button></li>
+    </ol>
+  )HTML");
+
+  AXObjectCacheImpl& cache = GetAXObjectCache();
+  Element* item = GetElementById("item");
+  Element* btn = GetElementById("btn");
+  ASSERT_NE(nullptr, item);
+  ASSERT_NE(nullptr, btn);
+
+  btn->Focus();
+  UpdateAllLifecyclePhasesForTest();
+  ASSERT_EQ(btn, GetDocument().FocusedElement());
+
+  item->setAttribute(html_names::kStyleAttr, AtomicString("display: none"));
+  UpdateAllLifecyclePhasesForTest();
+
+  ASSERT_EQ(btn, GetDocument().FocusedElement());
+  EXPECT_EQ(GetAXRootObject(), cache.FocusedObject());
+}
+
+TEST_F(AccessibilityTest, FocusedObjectFallsBackToRootWhenVisibilityHidden) {
+  SetBodyInnerHTML(R"HTML(
+    <ol id="list">
+      <li id="item"><button id="btn">Suggestion</button></li>
+    </ol>
+  )HTML");
+
+  AXObjectCacheImpl& cache = GetAXObjectCache();
+  Element* item = GetElementById("item");
+  Element* btn = GetElementById("btn");
+  ASSERT_NE(nullptr, item);
+  ASSERT_NE(nullptr, btn);
+
+  btn->Focus();
+  UpdateAllLifecyclePhasesForTest();
+  ASSERT_EQ(btn, GetDocument().FocusedElement());
+
+  item->setAttribute(html_names::kStyleAttr,
+                     AtomicString("visibility: hidden"));
+  UpdateAllLifecyclePhasesForTest();
+
+  ASSERT_EQ(btn, GetDocument().FocusedElement());
+  EXPECT_EQ(GetAXRootObject(), cache.FocusedObject());
+}
+
+TEST_F(AccessibilityTest, VisibleFocusedElementStillDiscardsBadAriaHidden) {
+  SetBodyInnerHTML(R"HTML(
+    <div id="wrapper">
+      <button id="btn">Visible</button>
+    </div>
+  )HTML");
+
+  AXObjectCacheImpl& cache = GetAXObjectCache();
+  Element* wrapper = GetElementById("wrapper");
+  Element* btn = GetElementById("btn");
+  ASSERT_NE(nullptr, wrapper);
+  ASSERT_NE(nullptr, btn);
+
+  btn->Focus();
+  UpdateAllLifecyclePhasesForTest();
+  ASSERT_EQ(btn, GetDocument().FocusedElement());
+
+  wrapper->setAttribute(html_names::kAriaHiddenAttr, AtomicString("true"));
+  UpdateAllLifecyclePhasesForTest();
+
+  AXObject* wrapper_ax = GetAXObjectByElementId("wrapper");
+  ASSERT_NE(nullptr, wrapper_ax);
+  EXPECT_TRUE(cache.HasBadAriaHidden(*wrapper_ax));
+  EXPECT_FALSE(wrapper_ax->IsAriaHidden());
+  EXPECT_EQ(GetAXObjectByElementId("btn"), cache.FocusedObject());
+}
+
+TEST_F(AccessibilityTest, DisabledFocusedButtonRetainsFocusedObject) {
+  SetBodyInnerHTML(R"HTML(
+    <button id="btn">Submit</button>
+  )HTML");
+
+  AXObjectCacheImpl& cache = GetAXObjectCache();
+  Element* btn = GetElementById("btn");
+  ASSERT_NE(nullptr, btn);
+
+  btn->Focus();
+  UpdateAllLifecyclePhasesForTest();
+  ASSERT_EQ(btn, GetDocument().FocusedElement());
+
+  btn->setAttribute(html_names::kDisabledAttr, g_empty_atom);
+  UpdateAllLifecyclePhasesForTest();
+
+  ASSERT_EQ(btn, GetDocument().FocusedElement());
+  AXObject* btn_ax = GetAXObjectByElementId("btn");
+  ASSERT_NE(nullptr, btn_ax);
+  EXPECT_TRUE(btn_ax->IsIncludedInTree());
+  EXPECT_EQ(btn_ax, cache.FocusedObject());
+}
+
 }  // namespace blink

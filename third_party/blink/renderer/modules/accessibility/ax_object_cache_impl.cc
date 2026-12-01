@@ -1096,6 +1096,16 @@ AXObject* AXObjectCacheImpl::FocusedObject() const {
   // The HTML element, for example, is focusable but has an AX object that is
   // not included in the tree.
   if (!obj->IsIncludedInTree()) {
+    if (!obj->CanSetFocusAttribute()) {
+      // If the DOM-focused element is excluded from the tree and no longer
+      // focusable (for example, `display: none` or `visibility: hidden` before
+      // Blink's async focus fixup clears DOM focus), fall back to the document
+      // root rather than an arbitrary included ancestor container.
+      DLOG(INFO)
+          << "The focus was excluded from the a11y tree and unfocusable: "
+          << FocusedNode();
+      return Get(document_);
+    }
     obj = obj->ParentObjectIncludedInTree();
   }
 
@@ -1107,16 +1117,24 @@ AXObject* AXObjectCacheImpl::EnsureFocusedObject() {
   AXObject* obj = Get(FocusedNode());
 
   if (obj) {
-    if (!obj->IsAriaHidden()) {
+    if (!obj->IsIncludedInTree() && !obj->CanSetFocusAttribute()) {
+      // The DOM-focused element is excluded from the tree and no longer
+      // focusable (for example, `display: none` before Blink's async focus
+      // fixup clears DOM focus). Avoid discarding `aria-hidden` on an ancestor
+      // for a stale focus target, and fall through to `FocusedObject()` so
+      // focus resolves to the document root rather than an unfocusable
+      // ancestor container.
+    } else if (!obj->IsAriaHidden()) {
       return obj;
+    } else {
+      // Repair illegal usage of aria-hidden: it should never contain the focus.
+      // The aria-hidden will be ignored when this occurs.
+      DiscardBadAriaHiddenBecauseOfFocus(*obj);
     }
-    // Repair illegal usage of aria-hidden: it should never contain the focus.
-    // The aria-hidden will be ignored when this occurs.
-    DiscardBadAriaHiddenBecauseOfFocus(*obj);
   }
 
-  // Now return the focused object of its included in the tree, otherwise
-  // return an included ancestor of the focus.
+  // Now return the focused object if it's included in the tree, otherwise
+  // return the fallback object (document root or an included ancestor).
   obj = FocusedObject();
   CHECK(obj) << "Object could not be recreated with aria-hidden off.";
   CHECK(!obj->IsAriaHidden())

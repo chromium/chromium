@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+<body>
+  <ol id="list">
+    <li id="item"><button id="btn">Suggestion</button></li>
+  </ol>
+  <div id="wrapper" tabindex="-1">
+    <ul>
+      <li>Result 1</li>
+    </ul>
+  </div>
+  <script>
+    const go_passes = [
+      () => {
+        document.getElementById('btn').focus();
+      },
+      () => {
+        const item = document.getElementById('item');
+        item.style.display = 'none';
+        item.setAttribute('aria-hidden', 'true');
+      },
+      () => {
+        document.getElementById('wrapper').focus();
+      },
+    ];
+    let current_pass = 0;
+    function go() {
+      go_passes[current_pass++].call();
+      return current_pass < go_passes.length;
+    }
+  </script>
+</body>
+</html>

@@ -1131,6 +1131,18 @@ public class WebContentsAccessibilityEventsTest {
 
     @Test
     @SmallTest
+    public void test_focusUnfocusableContainerFallback() {
+        performTestWithJavascriptMethod(
+                "focus-unfocusable-container-fallback.html",
+                "focus-unfocusable-container-fallback-expected-android.txt",
+                "go()",
+                /* shouldFilterTrivialEvents= */ true,
+                /* testServer= */ false,
+                /* shouldFocusOnPageLoad= */ true);
+    }
+
+    @Test
+    @SmallTest
     public void test_formDisabledChanged() {
         performTest(
                 "form-disabled-changed.html",

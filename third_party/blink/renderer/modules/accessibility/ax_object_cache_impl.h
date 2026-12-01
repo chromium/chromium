@@ -145,13 +145,20 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
   // root as the focus. This is more likely more likely in a fuzzer than in real
   // content (e.g. focus is inside of an unused image map's <area>).
   // * If the focus is on an AXObject that's not part of the included subtree
-  // that will be serialized, return the included ancestor. This is rare because
-  // focusable objects are generally part of the included subtree.
+  // that will be serialized, return the document root if the element cannot
+  // take focus (for example, `display: none` before Blink's async focus fixup
+  // clears DOM focus); otherwise return the included ancestor. The ancestor
+  // fallback is rare because focusable objects are generally part of the
+  // included subtree.
   AXObject* FocusedObject() const;
   // Always return a focused object, even if it's in an aria-hidden subtree.
   // Use this method if side effects are ok, otherwise use FocusedObject().
-  // * If the focus is inside an aria-hidden subtree, discard the illegal
-  // aria-hidden and restore the subtree, then return the new AXObject.
+  // * If the focused element is not in the included subtree and cannot take
+  // focus (for example, `display: none` before focus fixup), do not discard
+  // `aria-hidden` on an ancestor; return the document root instead.
+  // * Otherwise, if the focus is inside an aria-hidden subtree, discard the
+  // illegal `aria-hidden` and restore the subtree, then return the new
+  // AXObject.
   AXObject* EnsureFocusedObject();
 
   const ui::AXMode& GetAXMode() const override;

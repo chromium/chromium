@@ -3666,6 +3666,8 @@ data/accessibility/event/focus-listbox-multiselect-expected-uia-win.txt
 data/accessibility/event/focus-listbox-multiselect-expected-win.txt
 data/accessibility/event/focus-listbox-multiselect.html
 data/accessibility/event/focus-listbox.html
+data/accessibility/event/focus-unfocusable-container-fallback-expected-android.txt
+data/accessibility/event/focus-unfocusable-container-fallback.html
 data/accessibility/event/form-disabled-changed-expected-android.txt
 data/accessibility/event/form-disabled-changed-expected-mac.txt
 data/accessibility/event/form-disabled-changed-expected-win.txt
