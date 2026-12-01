@@ -90,6 +90,7 @@
 #include "third_party/blink/renderer/core/html/canvas/recording_test_utils.h"
 #include "third_party/blink/renderer/core/html/forms/html_button_element.h"
 #include "third_party/blink/renderer/core/html/html_image_element.h"
+#include "third_party/blink/renderer/core/html/media/html_video_element.h"
 #include "third_party/blink/renderer/core/html_names.h"
 #include "third_party/blink/renderer/core/imagebitmap/image_bitmap.h"
 #include "third_party/blink/renderer/core/layout/layout_box_model_object.h"
@@ -132,6 +133,7 @@
 #include "third_party/blink/renderer/platform/loader/fetch/resource_status.h"
 #include "third_party/blink/renderer/platform/scheduler/public/main_thread_scheduler.h"
 #include "third_party/blink/renderer/platform/scheduler/public/thread_scheduler.h"
+#include "third_party/blink/renderer/platform/testing/empty_web_media_player.h"
 #include "third_party/blink/renderer/platform/testing/paint_test_configurations.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
@@ -325,6 +327,9 @@ class CanvasRenderingContext2DTestBase : public ::testing::Test,
   void SetUp() override;
   virtual bool AllowsAcceleration() { return false; }
 
+  virtual frame_test_helpers::TestWebFrameClient* GetWebFrameClient() {
+    return nullptr;
+  }
   virtual void CreateContextProvider(SetIsContextLost set_context_lost) = 0;
   virtual void ConfigureContextProvider(
       viz::TestContextProvider& context_provider) {}
@@ -572,7 +577,7 @@ void CanvasRenderingContext2DTestBase::SetUp() {
   allow_accelerated_ =
       std::make_unique<ScopedAccelerated2dCanvasForTest>(AllowsAcceleration());
   web_view_helper_ = std::make_unique<frame_test_helpers::WebViewHelper>();
-  web_view_helper_->Initialize();
+  web_view_helper_->Initialize(GetWebFrameClient());
 
   // Default canvas size is 300x150, per the spec:
   // https://www.w3.org/TR/2012/WD-html5-author-20120329/the-canvas-element.html#the-canvas-element
@@ -4630,6 +4635,106 @@ TEST_P(CanvasRenderingContext2DFilterReentrancyTest,
   DrawImageFromSource();
   ASSERT_TRUE(ActionRan());
 
+  EXPECT_TRUE(CanvasElement().OriginClean());
+}
+
+namespace {
+
+class FakeTaintingWebMediaPlayer : public EmptyWebMediaPlayer {
+ public:
+  explicit FakeTaintingWebMediaPlayer(bool would_taint_origin)
+      : would_taint_origin_(would_taint_origin) {}
+
+  bool HasAvailableVideoFrame() const override { return true; }
+  gfx::Size NaturalSize() const override { return gfx::Size(10, 10); }
+  bool WouldTaintOrigin() const override { return would_taint_origin_; }
+
+ private:
+  bool would_taint_origin_;
+};
+
+class VideoTaintTestWebFrameClient
+    : public frame_test_helpers::TestWebFrameClient {
+ public:
+  void SetWouldTaintOrigin(bool would_taint_origin) {
+    would_taint_origin_ = would_taint_origin;
+  }
+
+  std::unique_ptr<WebMediaPlayer> CreateMediaPlayer(
+      const WebMediaPlayerSource&,
+      WebMediaPlayerClient*,
+      MediaInspectorContext*,
+      WebMediaPlayerEncryptedMediaClient*,
+      WebContentDecryptionModule*,
+      const WebString& sink_id,
+      const cc::LayerTreeSettings* settings,
+      scoped_refptr<base::TaskRunner> compositor_worker_task_runner) override {
+    return std::make_unique<FakeTaintingWebMediaPlayer>(would_taint_origin_);
+  }
+
+ private:
+  bool would_taint_origin_ = false;
+};
+
+}  // namespace
+
+class CanvasRenderingContext2DVideoTaintTest
+    : public CanvasRenderingContext2DTest {
+ protected:
+  frame_test_helpers::TestWebFrameClient* GetWebFrameClient() override {
+    return &frame_client_;
+  }
+
+  HTMLVideoElement* CreateDataUrlVideo(bool would_taint_origin) {
+    frame_client_.SetWouldTaintOrigin(would_taint_origin);
+    auto* video = MakeGarbageCollected<HTMLVideoElement>(GetDocument());
+    GetDocument().body()->appendChild(video);
+    video->SetSrc(AtomicString("data:video/webm,"));
+    test::RunPendingTasks();
+    return video;
+  }
+
+ private:
+  VideoTaintTestWebFrameClient frame_client_;
+};
+
+INSTANTIATE_PAINT_TEST_SUITE_P(CanvasRenderingContext2DVideoTaintTest);
+
+// Regression test for crbug.com/590196194: a data: URL in video.currentSrc
+// must not bypass the WebMediaPlayer's origin taint check when drawing or
+// creating a pattern from an HTMLVideoElement.
+TEST_P(CanvasRenderingContext2DVideoTaintTest,
+       DataUrlCurrentSrcDoesNotBypassTaintedVideoPlayer) {
+  CreateContext();
+  HTMLVideoElement* video = CreateDataUrlVideo(/*would_taint_origin=*/true);
+  ASSERT_TRUE(video->currentSrc().ProtocolIsData());
+  ASSERT_TRUE(video->WouldTaintOrigin());
+
+  CanvasPattern* pattern =
+      Context2D()->createPattern(video, "repeat", ASSERT_NO_EXCEPTION);
+  ASSERT_NE(pattern, nullptr);
+  EXPECT_FALSE(pattern->OriginClean());
+
+  ASSERT_TRUE(CanvasElement().OriginClean());
+  Context2D()->drawImage(video, 0, 0, 10, 10, 0, 0, 10, 10,
+                         ASSERT_NO_EXCEPTION);
+  EXPECT_FALSE(CanvasElement().OriginClean());
+}
+
+TEST_P(CanvasRenderingContext2DVideoTaintTest,
+       UntaintedDataUrlVideoRemainsOriginClean) {
+  CreateContext();
+  HTMLVideoElement* video = CreateDataUrlVideo(/*would_taint_origin=*/false);
+  ASSERT_TRUE(video->currentSrc().ProtocolIsData());
+  ASSERT_FALSE(video->WouldTaintOrigin());
+
+  CanvasPattern* pattern =
+      Context2D()->createPattern(video, "repeat", ASSERT_NO_EXCEPTION);
+  ASSERT_NE(pattern, nullptr);
+  EXPECT_TRUE(pattern->OriginClean());
+
+  Context2D()->drawImage(video, 0, 0, 10, 10, 0, 0, 10, 10,
+                         ASSERT_NO_EXCEPTION);
   EXPECT_TRUE(CanvasElement().OriginClean());
 }
 

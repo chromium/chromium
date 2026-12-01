@@ -141,7 +141,10 @@ class CORE_EXPORT HTMLVideoElement final
   bool WouldTaintOrigin() const override;
   gfx::SizeF ElementSize(const gfx::SizeF&,
                          const RespectImageOrientationEnum) const override;
-  const KURL& SourceURL() const override { return currentSrc(); }
+  // Intentionally do not override `SourceURL()`: the data: URL bypass in
+  // `WouldTaintCanvasOrigin()` only exists for SVG <foreignObject> images, and
+  // `currentSrc()` is not bound to the active `WebMediaPlayer`
+  // (crbug.com/590196194).
   bool IsHTMLVideoElement() const override { return true; }
   // Video elements currently always go through RAM when used as a canvas image
   // source.
