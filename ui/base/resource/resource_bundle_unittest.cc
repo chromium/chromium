@@ -20,9 +20,12 @@
 #include "base/check_op.h"
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
+#include "base/debug/dump_without_crashing.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/i18n/language_tag.h"
 #include "base/memory/ref_counted_memory.h"
 #include "base/numerics/byte_conversions.h"
@@ -420,19 +423,23 @@ class ResourceBundleImageTest : public ResourceBundleTest {
     ASSERT_TRUE(temp_dir_.CreateUniqueTempDir());
   }
 
+  // Returns resource bundle which uses `locale_path` for locale data.
+  ResourceBundle* CreateResourceBundleWithLocalePak(
+      const base::FilePath& locale_path) {
+    ui::ResourceBundle* resource_bundle = CreateResourceBundle(nullptr);
+    resource_bundle->LoadTestResources(base::FilePath(), locale_path);
+    return resource_bundle;
+  }
+
   // Returns resource bundle which uses an empty data pak for locale data.
   ResourceBundle* CreateResourceBundleWithEmptyLocalePak() {
     // Write an empty data pak for locale data.
-    const base::FilePath& locale_path = dir_path().Append(
-        FILE_PATH_LITERAL("locale.pak"));
+    const base::FilePath& locale_path =
+        dir_path().Append(FILE_PATH_LITERAL("locale.pak"));
     UNSAFE_TODO(EXPECT_TRUE(
         base::WriteFile(locale_path, {kEmptyPakContents, kEmptyPakSize})));
 
-    ui::ResourceBundle* resource_bundle = CreateResourceBundle(nullptr);
-
-    // Load the empty locale data pak.
-    resource_bundle->LoadTestResources(base::FilePath(), locale_path);
-    return resource_bundle;
+    return CreateResourceBundleWithLocalePak(locale_path);
   }
 
   // Returns the path of temporary directory to write test data packs into.
@@ -556,6 +563,35 @@ TEST_F(ResourceBundleImageTest, LoadLocalizedResourceString) {
   EXPECT_EQ("this is id 6", resource_bundle->LoadLocalizedResourceString(6));
   EXPECT_EQ("this is id 8", resource_bundle->LoadLocalizedResourceString(8));
   EXPECT_EQ("this is id 9", resource_bundle->LoadLocalizedResourceString(9));
+}
+
+// Regression test for b/585076655: intentionally empty string resources (such
+// as IDS_SYNC_EMPTY_STRING) are valid zero-length entries in a locale pak and
+// must not trigger DumpWithoutCrashing().
+TEST_F(ResourceBundleImageTest, GetLocalizedStringEmptyEntryDoesNotDump) {
+  base::FilePath locale_path =
+      dir_path().Append(FILE_PATH_LITERAL("locale.pak"));
+  std::map<uint16_t, std::string_view> resources = {
+      {1, ""},
+      {2, "non-empty"},
+  };
+  ASSERT_TRUE(DataPack::WritePack(locale_path, resources, DataPack::UTF8));
+
+  ResourceBundle* resource_bundle =
+      CreateResourceBundleWithLocalePak(locale_path);
+
+  static int dump_calls = 0;
+  dump_calls = 0;
+  base::debug::ResetDumpWithoutCrashingThrottlingForTesting();
+  base::debug::SetDumpWithoutCrashingFunction([] { ++dump_calls; });
+  base::ScopedClosureRunner reset_dump(base::BindOnce([] {
+    base::debug::SetDumpWithoutCrashingFunction(nullptr);
+    base::debug::ResetDumpWithoutCrashingThrottlingForTesting();
+  }));
+
+  EXPECT_EQ(u"", resource_bundle->GetLocalizedString(1));
+  EXPECT_EQ(u"non-empty", resource_bundle->GetLocalizedString(2));
+  EXPECT_EQ(0, dump_calls);
 }
 
 TEST_F(ResourceBundleImageTest, LoadDataResourceString) {

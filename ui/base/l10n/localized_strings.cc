@@ -9,6 +9,7 @@
 
 #include "base/check.h"
 #include "base/check_op.h"
+#include "base/debug/crash_logging.h"
 #include "base/i18n/message_formatter.h"
 #include "base/i18n/number_formatting.h"
 #include "base/i18n/rtl.h"
@@ -33,6 +34,25 @@ void AdjustParagraphDirectionality(std::u16string* paragraph) {
     paragraph->insert(0, 1, char16_t{base::i18n::kRightToLeftMark});
   }
 #endif
+}
+
+// Formats `format_string` (loaded for `message_id`) with `replacements`.
+// Attaches crash keys on the cold path when `FormatString()` is about to fail
+// its non-empty CHECK so crash reports identify the resource and locale (see
+// crbug.com/585076655).
+std::u16string FormatLocalizedString(
+    int message_id,
+    const std::u16string& format_string,
+    const std::vector<std::u16string>& replacements,
+    std::vector<size_t>* offsets) {
+  if (!replacements.empty() && format_string.empty()) {
+    SCOPED_CRASH_KEY_NUMBER("l10n_util", "empty_format_msg_id", message_id);
+    SCOPED_CRASH_KEY_STRING32(
+        "l10n_util", "empty_format_locale",
+        ui::ResourceBundle::GetSharedInstance().GetLoadedLocale());
+    return FormatString(format_string, replacements, offsets);
+  }
+  return FormatString(format_string, replacements, offsets);
 }
 
 }  // namespace
@@ -93,8 +113,9 @@ std::u16string GetStringFUTF16(int message_id,
   // with a std::string_view format string and std::u16string substitution
   // strings was possible. In practice, the strings should be relatively short.
   ui::ResourceBundle& rb = ui::ResourceBundle::GetSharedInstance();
-  const std::u16string& format_string = rb.GetLocalizedString(message_id);
-  return FormatString(format_string, replacements, offsets);
+  const std::u16string format_string = rb.GetLocalizedString(message_id);
+  return FormatLocalizedString(message_id, format_string, replacements,
+                               offsets);
 }
 
 std::string GetStringFUTF8(int message_id, const std::u16string& a) {
@@ -164,10 +185,29 @@ std::u16string GetStringFUTF16(int message_id,
                                const std::u16string& a,
                                size_t* offset) {
   CHECK(offset, base::NotFatalUntil::M163);
+  ui::ResourceBundle& rb = ui::ResourceBundle::GetSharedInstance();
+  const std::u16string format_string = rb.GetLocalizedString(message_id);
   std::vector<size_t> offsets;
   std::vector<std::u16string> replacements = {a};
-  std::u16string result = GetStringFUTF16(message_id, replacements, &offsets);
-  CHECK_EQ(1u, offsets.size(), base::NotFatalUntil::M163);
+  std::u16string result =
+      FormatLocalizedString(message_id, format_string, replacements, &offsets);
+  if (offsets.size() != 1u) {
+    // Attach diagnostic crash keys covering both the non-fatal CHECK_EQ dump
+    // and any subsequent out-of-bounds crash on `offsets[0]` (see
+    // crbug.com/585076655). `format_string` is the static resource template
+    // before substituting user-provided `a`.
+    SCOPED_CRASH_KEY_NUMBER("l10n_util", "message_id", message_id);
+    SCOPED_CRASH_KEY_NUMBER("l10n_util", "offsets_size", offsets.size());
+    SCOPED_CRASH_KEY_NUMBER("l10n_util", "format_string_len",
+                            format_string.size());
+    SCOPED_CRASH_KEY_STRING32("l10n_util", "loaded_locale",
+                              rb.GetLoadedLocale());
+    SCOPED_CRASH_KEY_STRING256("l10n_util", "format_string",
+                               base::UTF16ToUTF8(format_string));
+    CHECK_EQ(1u, offsets.size(), base::NotFatalUntil::M163);
+    *offset = offsets[0];
+    return result;
+  }
   *offset = offsets[0];
   return result;
 }
