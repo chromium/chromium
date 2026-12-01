@@ -1577,8 +1577,17 @@ public class WebContentsAccessibilityTreeTest {
 
     @Test
     @SmallTest
+    @DisableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_CLASS_NAMES)
     public void test_ariaApgPatternThirdPartyDisclosureCard() {
         performApgPatternThirdPartyTest("disclosure/examples/disclosure-card.html");
+    }
+
+    @Test
+    @SmallTest
+    @EnableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_CLASS_NAMES)
+    public void test_ariaApgPatternThirdPartyDisclosureCard_newClass() {
+        performApgPatternThirdPartyTest(
+                "disclosure/examples/disclosure-card.html", "disclosure-card-new-class-feature");
     }
 
     @Test
@@ -2531,8 +2540,18 @@ public class WebContentsAccessibilityTreeTest {
 
     @Test
     @SmallTest
+    @DisableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_CLASS_NAMES)
     public void test_headerInsideOtherSection() {
         performHtmlTest("header-inside-other-section.html");
+    }
+
+    @Test
+    @SmallTest
+    @EnableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_CLASS_NAMES)
+    public void test_headerInsideOtherSection_newClass() {
+        performHtmlTest(
+                "header-inside-other-section.html",
+                "header-inside-other-section-new-class-feature");
     }
 
     @Test

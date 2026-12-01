@@ -2939,6 +2939,13 @@ IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest,
   RunHtmlTest(FILE_PATH_LITERAL("header-inside-other-section.html"));
 }
 
+#if BUILDFLAG(IS_ANDROID)
+IN_PROC_BROWSER_TEST_P(NewClassNamesDumpAccessibilityTreeTest,
+                       AccessibilityHeaderInsideOtherSection) {
+  RunNewClassTest<kHtml>(FILE_PATH_LITERAL("header-inside-other-section.html"));
+}
+#endif  // BUILDFLAG(IS_ANDROID)
+
 IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest,
                        AccessibilityHeaderInsideSectionRoleGeneric) {
   RunRegressionTest(
@@ -5467,6 +5474,15 @@ IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest,
   RunApgPatternThirdPartyTest(
       FILE_PATH_LITERAL("disclosure/examples/disclosure-card.html"));
 }
+
+#if BUILDFLAG(IS_ANDROID)
+IN_PROC_BROWSER_TEST_P(NewClassNamesDumpAccessibilityTreeTest,
+                       AccessibilityApgPatternThirdPartyDisclosureCard) {
+  RunApgPatternThirdPartyTest(
+      FILE_PATH_LITERAL("disclosure/examples/disclosure-card.html"),
+      FILE_PATH_LITERAL("new-class-feature"));
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 
 IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest,
                        AccessibilityApgPatternThirdPartyDisclosureFaq) {

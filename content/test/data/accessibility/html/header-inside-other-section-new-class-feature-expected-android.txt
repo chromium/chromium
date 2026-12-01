@@ -1,0 +1,10 @@
+android.webkit.WebView focusable focused
+++android.view.View role_description='article'
+++++android.accessibility.role.SectionHeader
+++++++android.widget.TextView interesting name='Header inside article.'
+++android.view.View
+++++android.accessibility.role.SectionHeader
+++++++android.widget.TextView interesting name='Header inside section.'
+++android.view.View role_description='main'
+++++android.accessibility.role.SectionHeader
+++++++android.widget.TextView interesting name='Header inside main.'
