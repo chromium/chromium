@@ -244,6 +244,7 @@ if (!is_android) {
       ":tab_model",
       ":tab_strip_model_observer",
       ":tabs",
+      "//base:i18n",
       "//chrome/browser/favicon",
       "//chrome/browser/profiles:profile",
       "//chrome/browser/signin",

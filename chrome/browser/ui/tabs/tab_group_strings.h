@@ -9,6 +9,10 @@
 
 class TabGroup;
 
+namespace tabs {
+struct TabGroupData;
+}
+
 namespace tab_groups {
 
 // Returns a localized description of the group's contents, built from the
@@ -20,6 +24,20 @@ std::u16string GetGroupContentString(const TabGroup* tab_group);
 // Returns the title to show for the group: the title the user gave it, or
 // GetGroupContentString() when the group is unnamed.
 std::u16string GetGroupDisplayedTitle(const TabGroup* tab_group);
+
+// Returns the accessible name of a tab group header, built from the hover
+// card data of the group: whether it is shared, its title (or the number of
+// tabs when it is unnamed), the titles of its first tabs and whether it is
+// collapsed.
+std::u16string GetHoverCardAccessibilityText(const tabs::TabGroupData& data);
+
+// Like GetHoverCardAccessibilityText(), for a group that is in focus mode.
+std::u16string GetFocusedGroupAccessibilityText(const tabs::TabGroupData& data);
+
+// Like GetHoverCardAccessibilityText(), for an ephemeral group. The text
+// describes the focused tabs rather than a group.
+std::u16string GetEphemeralGroupAccessibilityText(
+    const tabs::TabGroupData& data);
 
 }  // namespace tab_groups
 
