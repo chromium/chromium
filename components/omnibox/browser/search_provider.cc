@@ -1004,7 +1004,10 @@ void SearchProvider::ConvertResultsToAutocompleteMatches() {
         /*navigational_intent=*/omnibox::NAV_INTENT_NONE, verbatim_relevance,
         relevance_from_server,
         /*input_text=*/trimmed_verbatim);
-    if (omnibox::IsComposebox(input_.current_page_classification())) {
+    // The sparkle shows that the query goes to AI Mode, so queries that go to
+    // the Search results page keep the plain loupe.
+    if (omnibox::IsComposebox(input_.current_page_classification()) &&
+        input_.input_state().will_fulfill_in_aim) {
       omnibox::SuggestTemplateInfo suggest_template;
       suggest_template.set_type_icon(
           omnibox::SuggestTemplateInfo_IconType_SEARCH_LOOP_WITH_SPARKLE);
