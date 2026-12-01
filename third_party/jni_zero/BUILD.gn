@@ -206,10 +206,12 @@ if (enable_java_templates && is_android) {
   group("jni_zero_tests") {
     testonly = true
     deps = [
-      "//third_party/jni_zero/benchmarks:jni_zero_benchmark_apk",
       "//third_party/jni_zero/sample:jni_zero_sample_apk_test",
       "//third_party/jni_zero/test:jni_zero_compile_check_apk",
       "//third_party/jni_zero/test:jni_zero_unittests",
     ]
+    if (build_with_chromium) {
+      deps += [ "//third_party/jni_zero/benchmarks:jni_zero_benchmark_apk" ]
+    }
   }
 }
