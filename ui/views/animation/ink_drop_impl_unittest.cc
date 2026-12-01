@@ -11,8 +11,10 @@
 #include "base/test/task_environment.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/compositor/layer.h"
+#include "ui/compositor/layer_not_drawn.h"
 #include "ui/gfx/animation/animation.h"
 #include "ui/gfx/animation/animation_test_api.h"
+#include "ui/gfx/geometry/transform.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
 #include "ui/native_theme/mock_os_settings_provider.h"
 #include "ui/native_theme/native_theme.h"
@@ -20,6 +22,7 @@
 #include "ui/views/animation/ink_drop_ripple.h"
 #include "ui/views/animation/test/ink_drop_impl_test_api.h"
 #include "ui/views/animation/test/test_ink_drop_host.h"
+#include "ui/views/controls/button/label_button.h"
 #include "ui/views/test/views_test_base.h"
 
 namespace views {
@@ -62,6 +65,13 @@ class InkDropImplTest : public ViewsTestBase {
   }
   InkDropHighlight* ink_drop_highlight() {
     return ink_drop()->highlight_.get();
+  }
+  const ui::Layer* ink_drop_root_layer() {
+    return ink_drop()->root_layer_.get();
+  }
+  static const ui::Layer* GetInkDropRootLayer(InkDropHost* host) {
+    return static_cast<const InkDropImpl*>(host->GetInkDrop())
+        ->root_layer_.get();
   }
   test::InkDropImplTestApi test_api() {
     return test::InkDropImplTestApi(ink_drop());
@@ -619,6 +629,49 @@ TEST_P(InkDropImplShowAutoHighlightTest,
 
   EXPECT_TRUE(test_api().IsHighlightFadingInOrVisible());
   EXPECT_FALSE(test_api().ShouldHighlight());
+}
+
+TEST_F(InkDropImplTest, HostTransformNotDuplicatedForDescendantLayer) {
+  auto* button = ink_drop_host()->AddChildView(std::make_unique<LabelButton>());
+  button->SetBounds(0, 0, 40, 40);
+  InkDropHost* button_host = InkDrop::Get(button);
+  button_host->SetMode(InkDropHost::InkDropMode::ON);
+  button_host->AnimateToState(InkDropState::ACTIVATED, nullptr);
+
+  button->SetPaintToLayer();
+  button->layer()->SetTransform(gfx::Transform::MakeTranslation(20, 0));
+  const ui::Layer* root_layer = GetInkDropRootLayer(button_host);
+  ASSERT_TRUE(button->layer()->Contains(root_layer));
+  EXPECT_TRUE(root_layer->transform().IsIdentity());
+}
+
+TEST_F(InkDropImplTest, LateAttachedDescendantLayerClearsStaleHostTransform) {
+  auto* button = ink_drop_host()->AddChildView(std::make_unique<LabelButton>());
+  button->SetBounds(0, 0, 40, 40);
+  InkDropHost* button_host = InkDrop::Get(button);
+  button_host->SetMode(InkDropHost::InkDropMode::ON);
+  // Create the ink drop before transforming so root_layer_ is still unparented.
+  ASSERT_NE(nullptr, button_host->GetInkDrop());
+
+  button->SetPaintToLayer();
+  button->layer()->SetTransform(gfx::Transform::MakeTranslation(20, 0));
+  button_host->AnimateToState(InkDropState::ACTIVATED, nullptr);
+  const ui::Layer* root_layer = GetInkDropRootLayer(button_host);
+  ASSERT_TRUE(button->layer()->Contains(root_layer));
+  EXPECT_TRUE(root_layer->transform().IsIdentity());
+}
+
+TEST_F(InkDropImplTest, SiblingRootLayerMirrorsHostTransform) {
+  const gfx::Transform translate = gfx::Transform::MakeTranslation(20, 0);
+  ink_drop_host()->SetPaintToLayer();
+  ink_drop_host()->layer()->SetTransform(translate);
+  ink_drop()->AnimateToState(InkDropState::ACTIVATED);
+  ASSERT_FALSE(ink_drop_host()->layer()->Contains(ink_drop_root_layer()));
+  EXPECT_EQ(translate, ink_drop_root_layer()->transform());
+
+  const gfx::Transform updated = gfx::Transform::MakeTranslation(40, 0);
+  ink_drop_host()->layer()->SetTransform(updated);
+  EXPECT_EQ(updated, ink_drop_root_layer()->transform());
 }
 
 }  // namespace views

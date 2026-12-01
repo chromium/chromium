@@ -9,12 +9,14 @@
 #include "base/auto_reset.h"
 #include "base/functional/bind.h"
 #include "base/timer/timer.h"
+#include "ui/compositor/layer.h"
 #include "ui/compositor/layer_not_drawn.h"
 #include "ui/views/animation/ink_drop_highlight.h"
 #include "ui/views/animation/ink_drop_host.h"
 #include "ui/views/animation/ink_drop_util.h"
 #include "ui/views/animation/square_ink_drop_ripple.h"
 #include "ui/views/style/platform_style.h"
+#include "ui/views/view.h"
 
 namespace views {
 
@@ -617,9 +619,13 @@ void InkDropImpl::HostViewThemeChanged() {
 }
 
 void InkDropImpl::HostTransformChanged(const gfx::Transform& new_transform) {
-  // If the host has a transform applied, the root and its children layers
-  // should be affected too.
-  root_layer_->SetTransform(new_transform);
+  // Skip mirroring when `root_layer_` is already a descendant of the host
+  // view's layer (e.g. inside `InkDropContainerView`) to avoid applying the
+  // host transform twice.
+  const ui::Layer* host_layer = ink_drop_host_->host_view()->layer();
+  root_layer_->SetTransform(
+      host_layer && host_layer->Contains(root_layer_.get()) ? gfx::Transform()
+                                                            : new_transform);
 }
 
 InkDropState InkDropImpl::GetTargetInkDropState() const {
@@ -763,6 +769,7 @@ void InkDropImpl::AddRootLayerToHostIfNeeded() {
   if (!root_layer_added_to_host_) {
     root_layer_added_to_host_ = true;
     ink_drop_host_->AddInkDropLayer(root_layer_.get());
+    HostTransformChanged(ink_drop_host_->host_view()->GetTransform());
   }
 }
 
