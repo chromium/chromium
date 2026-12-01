@@ -8,8 +8,10 @@
 #include <winternl.h>
 
 #include <ostream>
+#include <string>
 
 #include "base/check.h"
+#include "base/files/file_path.h"
 
 namespace base {
 
@@ -55,6 +57,26 @@ ProcessId GetParentProcessId(ProcessHandle process) {
   }
 
   return pid;
+}
+
+FilePath GetProcessExecutablePath(ProcessHandle process) {
+  std::wstring path(MAX_PATH, L'\0');
+  DWORD path_length = MAX_PATH;
+  if (!::QueryFullProcessImageNameW(process, 0, path.data(), &path_length)) {
+    if (::GetLastError() != ERROR_INSUFFICIENT_BUFFER) {
+      return FilePath();
+    }
+    // The path is longer than MAX_PATH. Retry with the longest path Windows
+    // supports.
+    // https://learn.microsoft.com/en-us/windows/win32/fileio/maximum-file-path-limitation
+    path.resize(UNICODE_STRING_MAX_CHARS + 1);
+    path_length = UNICODE_STRING_MAX_CHARS + 1;
+    if (!::QueryFullProcessImageNameW(process, 0, path.data(), &path_length)) {
+      return FilePath();
+    }
+  }
+  path.resize(path_length);
+  return FilePath(path);
 }
 
 }  // namespace base

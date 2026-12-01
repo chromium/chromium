@@ -115,8 +115,15 @@ BASE_EXPORT ProcessId GetProcId(ProcessHandle process);
 BASE_EXPORT ProcessId GetParentProcessId(ProcessHandle process);
 #endif  // !BUILDFLAG(IS_FUCHSIA)
 
-#if BUILDFLAG(IS_POSIX)
-// Returns the path to the executable of the given process.
+#if BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_WIN)
+// Returns the path to the executable of the given process, or an empty path on
+// failure. On Windows, `process` needs PROCESS_QUERY_LIMITED_INFORMATION
+// access.
+//
+// The returned path may differ from the one used to launch the process, e.g.
+// links in it may be resolved, and it may change if the executable is renamed
+// or moved while the process runs. Don't rely on it alone for security
+// decisions.
 BASE_EXPORT FilePath GetProcessExecutablePath(ProcessHandle process);
 #endif
 

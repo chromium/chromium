@@ -11,18 +11,15 @@
 #include <shlobj.h>
 #include <wrl/client.h>
 
-#include <iterator>
-#include <string>
 #include <string_view>
 #include <utility>
 
-#include "base/containers/span.h"
 #include "base/files/file_path.h"
 #include "base/no_destructor.h"
 #include "base/path_service.h"
 #include "base/process/process.h"
+#include "base/process/process_handle.h"
 #include "base/strings/string_util.h"
-#include "base/strings/string_view_util.h"
 #include "base/win/scoped_propvariant.h"
 #include "ui/gfx/win/hwnd_util.h"
 
@@ -63,17 +60,6 @@ base::Process OpenWindowProcess(HWND hwnd) {
   }
 
   return base::Process::OpenWithAccess(pid, kWindowProcessAccess);
-}
-
-std::wstring GetProcessImagePath(const base::Process& process) {
-  wchar_t buffer[MAX_PATH];
-  DWORD size = std::size(buffer);
-  if (!::QueryFullProcessImageNameW(process.Handle(), 0, buffer, &size)) {
-    return std::wstring();
-  }
-
-  // On success `size` is the length of the path, excluding the terminator.
-  return std::wstring(base::as_string_view(base::span(buffer).first(size)));
 }
 
 // Installs an out-of-context hook for a single `event`, scoped to `pid` when
@@ -294,7 +280,7 @@ base::Process SettingsWindowFinderWin::MatchSettingsWindow(HWND hwnd) const {
     return base::Process();
   }
 
-  std::wstring path = GetProcessImagePath(process);
+  const base::FilePath path = base::GetProcessExecutablePath(process.Handle());
   if (path.empty()) {
     return base::Process();
   }
@@ -305,7 +291,7 @@ base::Process SettingsWindowFinderWin::MatchSettingsWindow(HWND hwnd) const {
   }
 
   bool is_app_frame = base::FilePath::CompareEqualIgnoreCase(
-      path,
+      path.value(),
       system_dir.Append(FILE_PATH_LITERAL("ApplicationFrameHost.exe")).value());
   if (!is_app_frame) {
     return base::Process();

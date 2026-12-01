@@ -29,6 +29,9 @@
 #if BUILDFLAG(IS_WIN)
 #include <windows.h>
 
+#include "base/base_paths.h"
+#include "base/files/file_path.h"
+#include "base/path_service.h"
 #include "base/win/base_win_buildflags.h"
 #include "base/win/windows_version.h"
 #endif
@@ -314,6 +317,17 @@ TEST_F(ProcessTest, WaitForExitOrEventWithEventSet) {
   EXPECT_EQ(kDummyExitCode, exit_code);
 
   process.Terminate(kDummyExitCode, false);
+}
+
+TEST_F(ProcessTest, GetProcessExecutablePath) {
+  FilePath exe;
+  ASSERT_TRUE(PathService::Get(FILE_EXE, &exe));
+  const FilePath path = GetProcessExecutablePath(GetCurrentProcessHandle());
+  ASSERT_FALSE(path.empty());
+  // Compare base names only, because the full paths can differ in 8.3 short
+  // names or substituted drives.
+  EXPECT_TRUE(FilePath::CompareEqualIgnoreCase(path.BaseName().value(),
+                                               exe.BaseName().value()));
 }
 #endif  // BUILDFLAG(IS_WIN)
 

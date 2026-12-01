@@ -99,27 +99,6 @@ base::ProcessId GetUWPAppCoreWindowProcessId(HWND hwnd) {
   return main_process_id;
 }
 
-// Returns the executable's path for the given process handle.
-base::FilePath GetProcessExecutablePath(HANDLE process_handle) {
-  std::wstring image_path(MAX_PATH, L'\0');
-  DWORD path_length = image_path.size();
-  BOOL success = QueryFullProcessImageNameW(process_handle, 0,
-                                            image_path.data(), &path_length);
-  if (!success && GetLastError() == ERROR_INSUFFICIENT_BUFFER) {
-    // Process name is potentially greater than MAX_PATH, try larger max size.
-    // https://docs.microsoft.com/en-us/windows/win32/fileio/maximum-file-path-limitation
-    image_path.resize(UNICODE_STRING_MAX_CHARS);
-    path_length = image_path.size();
-    success = QueryFullProcessImageName(process_handle, 0, image_path.data(),
-                                        &path_length);
-    if (!success) {
-      return base::FilePath();
-    }
-  }
-
-  return base::FilePath(image_path);
-}
-
 // Finds the root process id of the application's
 // process tree. The root process of the tree is defined as the oldest ancestor
 // process that shares the same executable image with the process identified by
@@ -139,7 +118,7 @@ base::ProcessId GetGenericAppRootProcessId(
       PROCESS_QUERY_LIMITED_INFORMATION, /*bInheritHandle=*/FALSE, parent_id));
   while (parent_process_handle.is_valid()) {
     base::FilePath parent_path =
-        GetProcessExecutablePath(parent_process_handle.get());
+        base::GetProcessExecutablePath(parent_process_handle.get());
     if (parent_path.empty()) {
       return main_process_id_candidate;
     }
@@ -185,7 +164,8 @@ base::ProcessId GetAppMainProcessId(intptr_t window_id) {
   // ApplicationFrameHost.exe and the actual app window is a child window of the
   // top-level window. Therefore, in this situation, we need to look down in the
   // window hierarchy to find the correct process id.
-  base::FilePath app_path = GetProcessExecutablePath(process_handle.get());
+  base::FilePath app_path =
+      base::GetProcessExecutablePath(process_handle.get());
   base::ProcessId main_process_id = base::kNullProcessId;
   // Checks if process is a UWP app.
   if (IsUWPApp(app_path)) {

@@ -37,6 +37,7 @@
 #include "base/no_destructor.h"
 #include "base/notreached.h"
 #include "base/path_service.h"
+#include "base/process/process_handle.h"
 #include "base/scoped_native_library.h"
 #include "base/strings/cstring_view.h"
 #include "base/strings/string_number_conversions.h"
@@ -455,28 +456,6 @@ void MaybeBlockDynamicCodeForBrowserProcess() {
   }
 }
 
-base::expected<base::FilePath, DWORD> GetProcessExecutablePath(
-    const base::Process& process) {
-  std::wstring image_path(MAX_PATH, L'\0');
-  DWORD path_length = image_path.size();
-  BOOL success = ::QueryFullProcessImageNameW(process.Handle(), 0,
-                                              image_path.data(), &path_length);
-  if (!success && ::GetLastError() == ERROR_INSUFFICIENT_BUFFER) {
-    // Process name is potentially greater than MAX_PATH, try larger max size.
-    // https://docs.microsoft.com/en-us/windows/win32/fileio/maximum-file-path-limitation
-    image_path.resize(UNICODE_STRING_MAX_CHARS);
-    path_length = image_path.size();
-    success = ::QueryFullProcessImageNameW(process.Handle(), 0,
-                                           image_path.data(), &path_length);
-  }
-  if (!success) {
-    PLOG_IF(ERROR, ::GetLastError() != ERROR_GEN_FAILURE)
-        << "Failed to get process image path";
-    return base::unexpected(::GetLastError());
-  }
-  return base::FilePath(image_path);
-}
-
 void ReportParentProcessName() {
   base::ProcessId ppid =
       base::GetParentProcessId(base::GetCurrentProcessHandle());
@@ -485,12 +464,13 @@ void ReportParentProcessName() {
       base::Process::OpenWithAccess(ppid, PROCESS_QUERY_LIMITED_INFORMATION));
 
   if (process.IsValid()) {
-    auto result = GetProcessExecutablePath(process);
+    const base::FilePath path =
+        base::GetProcessExecutablePath(process.Handle());
 
-    if (result.has_value()) {
+    if (!path.empty()) {
       uint32_t hash = 0U;
       hash = variations::HashName(
-          base::ToLowerASCII(base::SysWideToUTF8(result->BaseName().value())));
+          base::ToLowerASCII(base::SysWideToUTF8(path.BaseName().value())));
       base::UmaHistogramSparse("Windows.ParentProcessNameHash", hash);
     }
   }
