@@ -14,10 +14,16 @@
 #include <vector>
 
 #include "base/memory/weak_ptr.h"
+#include "base/types/expected.h"
 #include "chrome/browser/actor/actor_surface_handle.h"
 #include "chrome/browser/actor/tools/file_upload_tool_request.h"
 #include "chrome/browser/actor/tools/tool.h"
 #include "components/actor/core/shared_types.h"
+#include "content/public/browser/weak_document_ptr.h"
+
+namespace content {
+class RenderFrameHost;
+}  // namespace content
 
 namespace network {
 class SimpleURLLoader;
@@ -86,6 +92,24 @@ class FileUploadTool : public Tool {
     std::string contents;
   };
 
+  base::expected<content::RenderFrameHost*, mojom::ActionResultPtr>
+  ResolveDomNodeTargetFrame(
+      const DomNode& node,
+      content::WebContents* web_contents,
+      const optimization_guide::proto::AnnotatedPageContent* last_observation)
+      const;
+  base::expected<content::RenderFrameHost*, mojom::ActionResultPtr>
+  ResolveCoordinateTargetFrame(
+      const gfx::Point& point,
+      content::WebContents* web_contents,
+      const optimization_guide::proto::AnnotatedPageContent* last_observation)
+      const;
+  base::expected<content::RenderFrameHost*, mojom::ActionResultPtr>
+  ResolveAndValidateTargetFrame(
+      const optimization_guide::proto::AnnotatedPageContent* last_observation)
+      const;
+  void RecordValidatedTargetFrame(content::RenderFrameHost& target_frame);
+
   void StartDownloads();
   // Calls OnDownloadFailed() once more than `max_file_size` bytes of
   // `files_[index]` have been received.
@@ -108,6 +132,7 @@ class FileUploadTool : public Tool {
   ActorSurfaceHandle actor_surface_handle_;
   PageTarget target_;
   std::vector<FileUploadSource> files_;
+  std::optional<content::WeakDocumentPtr> target_document_;
 
   DeprecatedToolCallback invoke_callback_;
 

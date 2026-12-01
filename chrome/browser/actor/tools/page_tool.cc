@@ -62,33 +62,6 @@ using ::tabs::TabHandle;
 
 namespace {
 
-// Perform validation based on APC hit test for coordinate based target to
-// compare the candidate frame with the target frame identified in last
-// observation.
-bool ValidateTargetFrameCandidate(
-    const PageTarget& target,
-    RenderFrameHost* candidate_frame,
-    WebContents& web_contents,
-    base::optional_ref<const TargetNodeInfo> target_node_info) {
-  // Frame validation is performed only when targeting using coordinates.
-  CHECK(std::holds_alternative<gfx::Point>(target));
-
-  if (!target_node_info) {
-    return false;
-  }
-
-  RenderFrameHost* apc_target_frame =
-      optimization_guide::GetRenderFrameForDocumentIdentifier(
-          web_contents,
-          target_node_info->document_identifier.serialized_token());
-
-  // Only return the candidate if its RenderWidgetHost matches the target
-  // and it's also a local root frame(i.e. has no parent or parent has
-  // a different RenderWidgetHost)
-  return apc_target_frame && apc_target_frame->GetRenderWidgetHost() ==
-                                 candidate_frame->GetRenderWidgetHost();
-}
-
 mojom::ActionResultPtr ValidateTargetInLastApc(
     const PageToolRequest& request,
     WebContents& web_contents,
@@ -182,32 +155,6 @@ std::optional<mojom::ObservedToolTargetPtr> ToMojoObservedToolTarget(
         *visible_box;
   }
   return observed_target;
-}
-
-// Returns the most specific frame targeted by `target`, which may be a
-// descendant of `local_root` rendered in the same process. For DOM node
-// targets this is the document named by the target; for coordinate targets it
-// is the document hit in the last observation, if that document is rendered by
-// `local_root`'s widget. Falls back to `local_root`.
-RenderFrameHost& GetMostSpecificTargetFrame(
-    const PageTarget& target,
-    RenderFrameHost& local_root,
-    WebContents& web_contents,
-    base::optional_ref<const TargetNodeInfo> observed_target_node_info) {
-  RenderFrameHost* frame = nullptr;
-  if (const DomNode* node = std::get_if<DomNode>(&target)) {
-    frame = optimization_guide::GetRenderFrameForDocumentIdentifier(
-        web_contents, node->document_identifier);
-  } else if (observed_target_node_info) {
-    frame = optimization_guide::GetRenderFrameForDocumentIdentifier(
-        web_contents,
-        observed_target_node_info->document_identifier.serialized_token());
-  }
-  if (!frame ||
-      frame->GetRenderWidgetHost() != local_root.GetRenderWidgetHost()) {
-    return local_root;
-  }
-  return *frame;
 }
 
 }  // namespace

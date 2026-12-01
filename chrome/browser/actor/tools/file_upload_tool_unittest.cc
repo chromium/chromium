@@ -16,6 +16,8 @@
 #include "chrome/browser/actor/site_policy.h"
 #include "chrome/browser/actor/tools/tools_test_util.h"
 #include "chrome/common/actor.mojom.h"
+#include "chrome/common/actor/actor_constants.h"
+#include "chrome/common/chrome_features.h"
 #include "components/actor/core/actor_features.h"
 #include "components/actor/core/aggregated_journal.h"
 #include "components/actor/core/task_id.h"
@@ -23,6 +25,7 @@
 #include "components/tabs/public/mock_tab_interface.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/gfx/geometry/point.h"
 #include "url/gurl.h"
 
 namespace actor {
@@ -108,6 +111,41 @@ TEST_F(FileUploadToolTest, TimeOfUseValidation_Succeeds) {
   FileUploadTool tool(TaskId(1), delegate(), actor_surface(),
                       DomNode{.node_id = 1, .document_identifier = "doc"},
                       {UrlSource()});
+
+  auto result = tool.TimeOfUseValidation(nullptr);
+  EXPECT_EQ(result->code, mojom::ActionResultCode::kOk);
+}
+
+TEST_F(FileUploadToolTest, TimeOfUseValidation_RejectsRootDomNode) {
+  FileUploadTool tool(
+      TaskId(1), delegate(), actor_surface(),
+      DomNode{.node_id = kRootElementDomNodeId, .document_identifier = "doc"},
+      {UrlSource()});
+
+  auto result = tool.TimeOfUseValidation(nullptr);
+  EXPECT_EQ(result->code, mojom::ActionResultCode::kArgumentsInvalid);
+}
+
+TEST_F(FileUploadToolTest,
+       TimeOfUseValidation_CoordinateRequiresObservationWhenToctouEnabled) {
+  base::test::ScopedFeatureList toctou_feature;
+  toctou_feature.InitAndEnableFeature(features::kGlicActorToctouValidation);
+
+  FileUploadTool tool(TaskId(1), delegate(), actor_surface(),
+                      gfx::Point(10, 10), {UrlSource()});
+
+  auto result = tool.TimeOfUseValidation(nullptr);
+  EXPECT_EQ(result->code,
+            mojom::ActionResultCode::kFrameLocationChangedSinceObservation);
+}
+
+TEST_F(FileUploadToolTest,
+       TimeOfUseValidation_CoordinateAllowsMissingObservationWhenDisabled) {
+  base::test::ScopedFeatureList toctou_feature;
+  toctou_feature.InitAndDisableFeature(features::kGlicActorToctouValidation);
+
+  FileUploadTool tool(TaskId(1), delegate(), actor_surface(),
+                      gfx::Point(10, 10), {UrlSource()});
 
   auto result = tool.TimeOfUseValidation(nullptr);
   EXPECT_EQ(result->code, mojom::ActionResultCode::kOk);

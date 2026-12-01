@@ -9,12 +9,15 @@
 #include <utility>
 #include <vector>
 
+#include "base/callback_list.h"
 #include "base/files/file_path.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "components/actor/core/actor_features.h"
+#include "components/password_manager/core/browser/actor_login/actor_login_types.h"
 #include "content/public/browser/back_forward_cache.h"
 #include "content/public/browser/file_select_listener.h"
 #include "content/public/browser/render_frame_host.h"
@@ -381,6 +384,99 @@ TEST_F(FilePickerInterceptorTest, DiscardsStagedFilesOnTimeout) {
   EXPECT_TRUE(IsRegistered(filesystem_id));
 
   task_environment()->FastForwardBy(base::Seconds(1));
+  EXPECT_FALSE(FilePickerInterceptor::FromWebContents(web_contents()));
+  EXPECT_FALSE(IsRegistered(filesystem_id));
+}
+
+class FakeActionSequenceDelegate : public actor_login::ActionSequenceDelegate {
+ public:
+  base::CallbackListSubscription RegisterActionSequenceEnded(
+      base::OnceCallback<void(bool /*success*/)> callback) override {
+    return callbacks_.Add(std::move(callback));
+  }
+  void OnFederatedLoginOutcome(actor_login::LoginStatusResult result) override {
+  }
+
+  void NotifyEnded(bool success) { callbacks_.Notify(success); }
+  base::WeakPtr<ActionSequenceDelegate> GetWeakPtr() {
+    return weak_ptr_factory_.GetWeakPtr();
+  }
+
+ private:
+  base::OnceCallbackList<void(bool)> callbacks_;
+  base::WeakPtrFactory<FakeActionSequenceDelegate> weak_ptr_factory_{this};
+};
+
+TEST_F(FilePickerInterceptorTest, DiscardsStagedFilesOnSequenceFailure) {
+  FakeActionSequenceDelegate sequence_delegate;
+  FilePickerInterceptor::StagedFile staged = Stage("report.txt");
+  const std::string filesystem_id = staged.filesystem_id();
+  std::vector<FilePickerInterceptor::StagedFile> files;
+  files.push_back(std::move(staged));
+  FilePickerInterceptor::Install(*main_rfh(), std::move(files), kStagingTimeout,
+                                 sequence_delegate.GetWeakPtr());
+
+  ASSERT_TRUE(FilePickerInterceptor::FromWebContents(web_contents()));
+  sequence_delegate.NotifyEnded(/*success=*/false);
+
+  EXPECT_FALSE(FilePickerInterceptor::FromWebContents(web_contents()));
+  EXPECT_FALSE(IsRegistered(filesystem_id));
+}
+
+TEST_F(FilePickerInterceptorTest, ShortensTimeoutOnSequenceSuccess) {
+  FakeActionSequenceDelegate sequence_delegate;
+  FilePickerInterceptor::StagedFile staged = Stage("report.txt");
+  const std::string filesystem_id = staged.filesystem_id();
+  std::vector<FilePickerInterceptor::StagedFile> files;
+  files.push_back(std::move(staged));
+  FilePickerInterceptor::Install(*main_rfh(), std::move(files), kStagingTimeout,
+                                 sequence_delegate.GetWeakPtr());
+
+  sequence_delegate.NotifyEnded(/*success=*/true);
+  // Still armed briefly for any in-flight `OpenFileChooser` IPC.
+  EXPECT_TRUE(FilePickerInterceptor::FromWebContents(web_contents()));
+
+  // Discarded well before the full `kStagingTimeout` (1 minute).
+  task_environment()->FastForwardBy(base::Milliseconds(500));
+  EXPECT_FALSE(FilePickerInterceptor::FromWebContents(web_contents()));
+  EXPECT_FALSE(IsRegistered(filesystem_id));
+}
+
+TEST_F(FilePickerInterceptorTest, DiscardsStagedFilesWhenSubframeNavigates) {
+  content::RenderFrameHost* subframe =
+      content::RenderFrameHostTester::For(main_rfh())->AppendChild("sub");
+  subframe = content::NavigationSimulator::NavigateAndCommitFromDocument(
+      GURL("https://sub.example.com/"), subframe);
+
+  FilePickerInterceptor::StagedFile staged = Stage("report.txt");
+  const std::string filesystem_id = staged.filesystem_id();
+  std::vector<FilePickerInterceptor::StagedFile> files;
+  files.push_back(std::move(staged));
+  FilePickerInterceptor::Install(*subframe, std::move(files), kStagingTimeout);
+
+  ASSERT_TRUE(FilePickerInterceptor::FromWebContents(web_contents()));
+  content::NavigationSimulator::NavigateAndCommitFromDocument(
+      GURL("https://evil.example.com/"), subframe);
+
+  EXPECT_FALSE(FilePickerInterceptor::FromWebContents(web_contents()));
+  EXPECT_FALSE(IsRegistered(filesystem_id));
+}
+
+TEST_F(FilePickerInterceptorTest, DiscardsStagedFilesWhenSubframeDeleted) {
+  content::RenderFrameHost* subframe =
+      content::RenderFrameHostTester::For(main_rfh())->AppendChild("sub");
+  subframe = content::NavigationSimulator::NavigateAndCommitFromDocument(
+      GURL("https://sub.example.com/"), subframe);
+
+  FilePickerInterceptor::StagedFile staged = Stage("report.txt");
+  const std::string filesystem_id = staged.filesystem_id();
+  std::vector<FilePickerInterceptor::StagedFile> files;
+  files.push_back(std::move(staged));
+  FilePickerInterceptor::Install(*subframe, std::move(files), kStagingTimeout);
+
+  ASSERT_TRUE(FilePickerInterceptor::FromWebContents(web_contents()));
+  content::RenderFrameHostTester::For(subframe)->Detach();
+
   EXPECT_FALSE(FilePickerInterceptor::FromWebContents(web_contents()));
   EXPECT_FALSE(IsRegistered(filesystem_id));
 }

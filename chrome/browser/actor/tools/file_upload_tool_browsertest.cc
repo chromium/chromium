@@ -12,6 +12,7 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/actor/actor_surface_handle.h"
 #include "chrome/browser/actor/actor_task.h"
@@ -20,6 +21,7 @@
 #include "chrome/browser/actor/tools/file_upload_tool_request.h"
 #include "chrome/browser/actor/tools/tool_request.h"
 #include "chrome/browser/actor/tools/tools_test_util.h"
+#include "chrome/common/chrome_features.h"
 #include "components/actor/core/actor_features.h"
 #include "components/actor/core/shared_types.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
@@ -28,9 +30,12 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "net/test/embedded_test_server/controllable_http_response.h"
 #include "net/test/embedded_test_server/default_handlers.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/choosers/file_chooser.mojom.h"
+#include "ui/gfx/geometry/point.h"
+#include "ui/gfx/geometry/point_f.h"
 #include "url/gurl.h"
 
 namespace actor {
@@ -427,5 +432,147 @@ IN_PROC_BROWSER_TEST_F(ActorFileUploadToolMaxFileSizeBrowserTest,
                    .ExtractInt());
 }
 
+// Fixture that registers slow controllable download endpoints before the HTTPS
+// test server starts accepting connections.
+class ActorFileUploadToolToctouBrowserTest
+    : public ActorFileUploadToolBrowserTest {
+ public:
+  ActorFileUploadToolToctouBrowserTest() {
+    toctou_feature_list_.InitAndEnableFeature(
+        features::kGlicActorToctouValidation);
+  }
+
+  void SetUpOnMainThread() override {
+    ActorToolsTest::SetUpOnMainThread();
+    net::test_server::RegisterDefaultHandlers(&embedded_https_test_server());
+    slow_race_response_ =
+        std::make_unique<net::test_server::ControllableHttpResponse>(
+            &embedded_https_test_server(), "/slow_race_payload.txt");
+    slow_overlay_response_ =
+        std::make_unique<net::test_server::ControllableHttpResponse>(
+            &embedded_https_test_server(), "/slow_overlay_payload.txt");
+    ASSERT_TRUE(embedded_https_test_server().Start());
+  }
+
+ protected:
+  std::unique_ptr<net::test_server::ControllableHttpResponse>
+      slow_race_response_;
+  std::unique_ptr<net::test_server::ControllableHttpResponse>
+      slow_overlay_response_;
+
+ private:
+  base::test::ScopedFeatureList toctou_feature_list_;
+};
+
+// Verifies coordinate TOCTOU validation before and after async download, and
+// ensures FilePickerInterceptor is removed immediately when the follow-up
+// ClickTool fails.
+IN_PROC_BROWSER_TEST_F(ActorFileUploadToolToctouBrowserTest,
+                       RejectsCoordinateToctouAndCleansUpInterceptor) {
+  ASSERT_TRUE(content::NavigateToURL(
+      web_contents(),
+      embedded_https_test_server().GetURL("example.com", kPageWithFileInput)));
+  GetPageApc();
+
+  const gfx::RectF input_rect =
+      GetBoundingClientRect(*main_frame(), "#fileinput");
+  const gfx::Point target_point(static_cast<int>(input_rect.CenterPoint().x()),
+                                static_cast<int>(input_rect.CenterPoint().y()));
+
+#if !BUILDFLAG(IS_CHROMEOS)
+  // 1. A cross-origin iframe sliding over `(x, y)` during the async download is
+  // rejected before `FilePickerInterceptor::Install()` runs.
+  const GURL subframe_url =
+      embedded_https_test_server().GetURL("bar.com", kPageWithFileInput);
+  ASSERT_TRUE(content::ExecJs(
+      web_contents(),
+      content::JsReplace(
+          "new Promise(resolve => {"
+          "  const f = document.createElement('iframe');"
+          "  f.id = 'evil_frame';"
+          "  f.style = 'position:fixed;left:400px;top:400px;width:200px;"
+          "height:200px;border:0;z-index:9999';"
+          "  f.onload = () => resolve(true);"
+          "  f.src = $1;"
+          "  document.body.appendChild(f);"
+          "});",
+          subframe_url)));
+
+  content::RenderFrameHost* subframe = content::ChildFrameAt(main_frame(), 0);
+  ASSERT_TRUE(subframe);
+  GetPageApc();
+
+  const GURL slow_race_url = embedded_https_test_server().GetURL(
+      "example.com", "/slow_race_payload.txt");
+  std::unique_ptr<ToolRequest> race_action =
+      std::make_unique<FileUploadToolRequest>(
+          ActorSurfaceHandle::From(active_tab()->GetHandle()),
+          PageTarget(target_point),
+          std::vector<FileUploadSource>{FileUploadSource(slow_race_url)});
+
+  ActResultFuture race_result;
+  actor_task().Act(ToRequestList(race_action), race_result.GetCallback());
+
+  slow_race_response_->WaitForRequest();
+  ASSERT_TRUE(content::ExecJs(web_contents(),
+                              "const f = document.getElementById('evil_frame');"
+                              "f.style.left = '0px'; f.style.top = '0px';"));
+
+  content::RenderWidgetHost* subframe_rwh = subframe->GetRenderWidgetHost();
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return web_contents()->FindWidgetAtPoint(gfx::PointF(target_point)) ==
+           subframe_rwh;
+  }));
+
+  slow_race_response_->Send(
+      "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n"
+      "Content-Length: 12\r\n\r\nprivate_data");
+  slow_race_response_->Done();
+
+  ExpectErrorResult(
+      race_result,
+      mojom::ActionResultCode::kFrameLocationChangedSinceObservation);
+  EXPECT_EQ(nullptr, FilePickerInterceptor::FromWebContents(web_contents()));
+  EXPECT_EQ(
+      0, EvalJs(subframe, "document.getElementById('fileinput').files.length")
+             .ExtractInt());
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+
+  // 2. Same-document overlay obscuring `#fileinput` causes the follow-up
+  // `ClickTool` to fail after `FilePickerInterceptor::Install()`, and
+  // sequence-failure cleanup immediately removes `FilePickerInterceptor`.
+  ASSERT_TRUE(content::NavigateToURL(
+      web_contents(),
+      embedded_https_test_server().GetURL("example.com", kPageWithFileInput)));
+  GetPageApc();
+
+  const GURL slow_overlay_url = embedded_https_test_server().GetURL(
+      "example.com", "/slow_overlay_payload.txt");
+  std::unique_ptr<ToolRequest> overlay_action =
+      std::make_unique<FileUploadToolRequest>(
+          ActorSurfaceHandle::From(active_tab()->GetHandle()),
+          PageTarget(target_point),
+          std::vector<FileUploadSource>{FileUploadSource(slow_overlay_url)});
+
+  ActResultFuture overlay_result;
+  actor_task().Act(ToRequestList(overlay_action), overlay_result.GetCallback());
+
+  slow_overlay_response_->WaitForRequest();
+  ASSERT_TRUE(content::ExecJs(
+      web_contents(),
+      "const d = document.createElement('div');"
+      "d.style = 'position:fixed;left:0;top:0;width:300px;height:300px;"
+      "background:white;z-index:9999';"
+      "document.body.appendChild(d);"));
+
+  slow_overlay_response_->Send(
+      "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n"
+      "Content-Length: 12\r\n\r\nprivate_data");
+  slow_overlay_response_->Done();
+
+  ExpectErrorResult(overlay_result,
+                    mojom::ActionResultCode::kObservedTargetElementChanged);
+  EXPECT_EQ(nullptr, FilePickerInterceptor::FromWebContents(web_contents()));
+}
 }  // namespace
 }  // namespace actor

@@ -8,6 +8,7 @@
 #include <optional>
 #include <string_view>
 
+#include "base/types/optional_ref.h"
 #include "chrome/browser/actor/actor_surface_handle.h"
 #include "components/actor/core/shared_types.h"
 #include "components/autofill/core/common/unique_ids.h"
@@ -16,6 +17,7 @@
 
 namespace content {
 class RenderFrameHost;
+class WebContents;
 }  // namespace content
 
 namespace optimization_guide::proto {
@@ -40,6 +42,25 @@ FindLastObservedNodeForActionTarget(
     const optimization_guide::proto::AnnotatedPageContent* apc,
     const PageTarget& target,
     ActorSurfaceHandle actor_surface_handle);
+
+// Validates that `candidate_frame` resolved for coordinate-based `target`
+// matches the frame hit in the last observed APC (`target_node_info`).
+bool ValidateTargetFrameCandidate(
+    const PageTarget& target,
+    content::RenderFrameHost* candidate_frame,
+    content::WebContents& web_contents,
+    base::optional_ref<const optimization_guide::TargetNodeInfo>
+        target_node_info);
+
+// Returns the most specific frame targeted by `target`, which may be a
+// descendant of `local_root` rendered in the same process. Falls back to
+// `local_root`.
+content::RenderFrameHost& GetMostSpecificTargetFrame(
+    const PageTarget& target,
+    content::RenderFrameHost& local_root,
+    content::WebContents& web_contents,
+    base::optional_ref<const optimization_guide::TargetNodeInfo>
+        observed_target_node_info);
 
 // Returns the `autofill::FieldGlobalId` for a `PageTarget` given the last
 // observed APC and `actor_surface_handle`.

@@ -12,8 +12,10 @@
 #include "base/memory/ptr_util.h"
 #include "base/strings/escape.h"
 #include "components/actor/core/actor_features.h"
+#include "components/password_manager/core/browser/actor_login/actor_login_types.h"
 #include "content/public/browser/document_user_data.h"
 #include "content/public/browser/file_select_listener.h"
+#include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/storage_partition.h"
 #include "content/public/browser/web_contents.h"
@@ -91,35 +93,53 @@ FilePickerInterceptor::FilePickerInterceptor(
     content::WebContents* web_contents,
     content::WeakDocumentPtr target_document,
     std::vector<StagedFile> files,
-    base::TimeDelta timeout)
+    base::TimeDelta timeout,
+    base::WeakPtr<actor_login::ActionSequenceDelegate> sequence_delegate)
     : content::WebContentsUserData<FilePickerInterceptor>(*web_contents),
       content::WebContentsObserver(web_contents),
       target_document_(std::move(target_document)),
       files_(std::move(files)) {
+  // `base::Unretained(this)` is safe because both `staging_timer_` and
+  // `sequence_ended_subscription_` are owned by `this` and cancel callbacks on
+  // destruction.
   staging_timer_.Start(FROM_HERE, timeout,
                        base::BindOnce(&FilePickerInterceptor::OnStagingTimeout,
                                       base::Unretained(this)));
+  if (sequence_delegate) {
+    sequence_ended_subscription_ =
+        sequence_delegate->RegisterActionSequenceEnded(
+            base::BindOnce(&FilePickerInterceptor::OnActionSequenceEnded,
+                           base::Unretained(this)));
+  }
 }
 
 FilePickerInterceptor::~FilePickerInterceptor() = default;
 
 // static
-void FilePickerInterceptor::Install(content::RenderFrameHost& target_frame,
-                                    std::vector<StagedFile> files,
-                                    base::TimeDelta timeout) {
+void FilePickerInterceptor::Install(
+    content::RenderFrameHost& target_frame,
+    std::vector<StagedFile> files,
+    base::TimeDelta timeout,
+    base::WeakPtr<actor_login::ActionSequenceDelegate> sequence_delegate) {
   content::WebContents* web_contents =
       content::WebContents::FromRenderFrameHost(&target_frame);
   // Only one staging can be active at a time; drop any previous one.
   Remove(*web_contents);
-  web_contents->SetUserData(UserDataKey(),
-                            base::WrapUnique(new FilePickerInterceptor(
-                                web_contents, target_frame.GetWeakDocumentPtr(),
-                                std::move(files), timeout)));
+  web_contents->SetUserData(
+      UserDataKey(),
+      base::WrapUnique(new FilePickerInterceptor(
+          web_contents, target_frame.GetWeakDocumentPtr(), std::move(files),
+          timeout, std::move(sequence_delegate))));
 }
 
 // static
 void FilePickerInterceptor::Remove(content::WebContents& web_contents) {
   web_contents.RemoveUserData(UserDataKey());
+}
+
+bool FilePickerInterceptor::IsStagedForDocument(
+    content::RenderFrameHost& render_frame_host) const {
+  return target_document_.AsRenderFrameHostIfValid() == &render_frame_host;
 }
 
 bool FilePickerInterceptor::HandleFileChooser(
@@ -196,11 +216,68 @@ void FilePickerInterceptor::OnStagingTimeout() {
   Remove(GetWebContents());
 }
 
+void FilePickerInterceptor::OnActionSequenceEnded(bool success) {
+  // If the follow-up click action or enclosing sequence failed or was canceled,
+  // discard staged files immediately rather than leaving them armed until
+  // timeout.
+  if (!success) {
+    Remove(GetWebContents());
+    return;
+  }
+  // Even on sequence success, cap the remaining lifetime to a brief grace
+  // window for any in-flight `OpenFileChooser` IPC from the click so staged
+  // credentialed files are not left armed if the click did not open a chooser.
+  constexpr base::TimeDelta kPostSuccessGracePeriod = base::Milliseconds(500);
+  if (staging_timer_.IsRunning() &&
+      staging_timer_.desired_run_time() - base::TimeTicks::Now() >
+          kPostSuccessGracePeriod) {
+    staging_timer_.Start(
+        FROM_HERE, kPostSuccessGracePeriod,
+        base::BindOnce(&FilePickerInterceptor::OnStagingTimeout,
+                       base::Unretained(this)));
+  }
+}
+
 void FilePickerInterceptor::PrimaryPageChanged(content::Page& page) {
   // The page was navigated away from before it opened a file chooser. Discard
   // the staged files so that they are not handed to the new page; `this` is
   // deleted.
   Remove(GetWebContents());
+}
+
+void FilePickerInterceptor::DidFinishNavigation(
+    content::NavigationHandle* navigation_handle) {
+  if (navigation_handle->HasCommitted() &&
+      !target_document_.AsRenderFrameHostIfValid()) {
+    Remove(GetWebContents());
+  }
+}
+
+void FilePickerInterceptor::RenderFrameHostChanged(
+    content::RenderFrameHost* old_host,
+    content::RenderFrameHost* new_host) {
+  content::RenderFrameHost* target_rfh =
+      target_document_.AsRenderFrameHostIfValid();
+  if (!target_rfh) {
+    Remove(GetWebContents());
+    return;
+  }
+  for (content::RenderFrameHost* host = target_rfh; host;
+       host = host->GetParentOrOuterDocument()) {
+    if (host == old_host) {
+      Remove(GetWebContents());
+      return;
+    }
+  }
+}
+
+void FilePickerInterceptor::RenderFrameDeleted(
+    content::RenderFrameHost* render_frame_host) {
+  content::RenderFrameHost* target_rfh =
+      target_document_.AsRenderFrameHostIfValid();
+  if (!target_rfh || target_rfh == render_frame_host) {
+    Remove(GetWebContents());
+  }
 }
 
 WEB_CONTENTS_USER_DATA_KEY_IMPL(FilePickerInterceptor);
