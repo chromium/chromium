@@ -37,16 +37,6 @@ class BrowserState;
 class NavigationItem;
 class NavigationManagerDelegate;
 
-// Feature flag controlling whether the logic to skip automatic navigation
-// history item during "back" and "forward" navigations is enabled.
-//
-// See https://crbug.com/464261378 for details.
-BASE_DECLARE_FEATURE(kSkipAutomaticNavigationInBackForwardListKillSwitch);
-
-// Helper function to check whether SkipAutomaticNavigationInBackForwardList
-// should be enabled or not.
-bool SkipAutomaticNavigationInBackForwardList();
-
 // Name of UMA histogram to log the number of items Navigation Manager was
 // requested to restore. 100 is logged when the number of navigation items is
 // greater than 100. This is just a requested count and actual number of
