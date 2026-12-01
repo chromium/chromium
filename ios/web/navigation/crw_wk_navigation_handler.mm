@@ -1054,6 +1054,12 @@ NSError* SanitizeNavigationError(
     return;
   }
 
+  // An observer of `OnNavigationFinished` may have closed the WebState. The
+  // navigation context can outlive it, so check the WebState separately.
+  if (!self.webStateImpl) {
+    return;
+  }
+
   const GURL& url = weakContext->GetUrl();
   if (!url.is_valid() || url.SchemeIs(url::kAboutScheme)) {
     return;
