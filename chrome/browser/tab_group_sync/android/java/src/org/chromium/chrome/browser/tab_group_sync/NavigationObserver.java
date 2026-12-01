@@ -71,27 +71,16 @@ public class NavigationObserver extends TabModelSelectorTabObserver {
         if (!isValidTabForSync(tab)) return;
 
         SavedTabGroup group = mTabGroupSyncService.getGroup(localTabGroupId);
-        boolean isFromSync =
-                mNavigationTracker.wasNavigationFromSync(navigationHandle.getUserDataHost());
         boolean isExtensionNavigationAllowed = (group == null) || (group.collaborationId == null);
-        boolean isSaveable =
-                !isFromSync
-                        && TabGroupSyncUtils.isSaveableNavigation(
-                                isExtensionNavigationAllowed, navigationHandle);
-
-        if (isSaveable
-                || (group != null
-                        && navigationHandle.hasCommitted()
-                        && !navigationHandle.isErrorPage()
-                        && !navigationHandle.isSameDocument()
-                        && (isFromSync
-                                || (navigationHandle.isRestore()
-                                        && !navigationHandle.isBack()
-                                        && !navigationHandle.isForward())))) {
-            TabGroupSyncUtils.updateTabRedirectChain(tab, navigationHandle);
+        if (!TabGroupSyncUtils.isSaveableNavigation(
+                isExtensionNavigationAllowed, navigationHandle)) {
+            return;
         }
 
-        if (!isSaveable) {
+        TabGroupSyncUtils.updateTabRedirectChain(tab, navigationHandle);
+
+        // Avoid loops if the navigation was initiated from sync.
+        if (mNavigationTracker.wasNavigationFromSync(navigationHandle.getUserDataHost())) {
             return;
         }
 

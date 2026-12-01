@@ -4,7 +4,6 @@
 
 package org.chromium.chrome.browser.tab_group_sync;
 
-import static org.junit.Assert.assertFalse;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -12,8 +11,6 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.spy;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -296,93 +293,6 @@ public class NavigationObserverUnitTest {
         verifyNoMoreInteractions(mTabGroupSyncService);
         verify(mTabGroupSyncUtilsJni)
                 .onDidFinishNavigation(any(), eq(LOCAL_TAB_GROUP_ID_1), eq(TAB_ID_1), anyLong());
-        verify(mTabGroupSyncUtilsJni, never())
-                .updateTabRedirectChain(any(), any(), anyInt(), anyLong());
-    }
-
-    @Test
-    public void testSyncInitiatedNavigationUpdatesRedirectChainWhenNotSaveable() {
-        mNavigationObserver.enableObservers(true);
-        when(mTabGroupSyncUtilsJni.isSaveableNavigation(anyBoolean(), anyLong())).thenReturn(false);
-        mockTab(
-                TAB_ID_1,
-                TOKEN_1,
-                mTestTitle,
-                mTestUrl,
-                /* isIncognito= */ false,
-                /* isGrouped= */ true);
-
-        NavigationHandle navigation =
-                spy(
-                        NavigationHandle.createForTesting(
-                                mTestUrl,
-                                /* isInPrimaryMainFrame= */ true,
-                                /* isSameDocument= */ false,
-                                /* isRendererInitiated= */ true,
-                                PageTransition.LINK,
-                                /* hasUserGesture= */ false,
-                                /* isReload= */ false));
-        doReturn(true).when(navigation).hasCommitted();
-        mNavigationTracker.setNavigationWasFromSync(navigation.getUserDataHost());
-        mNavigationObserver.onDidFinishNavigationInPrimaryMainFrame(mTab, navigation);
-
-        assertFalse(mNavigationTracker.wasNavigationFromSync(navigation.getUserDataHost()));
-        verify(mTabGroupSyncUtilsJni)
-                .updateTabRedirectChain(any(), eq(LOCAL_TAB_GROUP_ID_1), eq(TAB_ID_1), anyLong());
-        verify(mTabGroupSyncService).getGroup(LOCAL_TAB_GROUP_ID_1);
-        verifyNoMoreInteractions(mTabGroupSyncService);
-    }
-
-    @Test
-    public void testRestoreNavigationUpdatesRedirectChainWithoutSyncing() {
-        mNavigationObserver.enableObservers(true);
-        when(mTabGroupSyncUtilsJni.isSaveableNavigation(anyBoolean(), anyLong())).thenReturn(false);
-        mockTab(
-                TAB_ID_1,
-                TOKEN_1,
-                mTestTitle,
-                mTestUrl,
-                /* isIncognito= */ false,
-                /* isGrouped= */ true);
-
-        NavigationHandle errorRestore =
-                spy(
-                        NavigationHandle.createForTesting(
-                                mTestUrl,
-                                /* isInPrimaryMainFrame= */ true,
-                                /* isSameDocument= */ false,
-                                /* isRendererInitiated= */ false,
-                                PageTransition.RELOAD,
-                                /* hasUserGesture= */ false,
-                                /* isReload= */ false));
-        doReturn(true).when(errorRestore).hasCommitted();
-        doReturn(true).when(errorRestore).isRestore();
-        doReturn(true).when(errorRestore).isErrorPage();
-        mNavigationObserver.onDidFinishNavigationInPrimaryMainFrame(mTab, errorRestore);
-        doReturn(false).when(errorRestore).isErrorPage();
-        doReturn(true).when(errorRestore).isBack();
-        mNavigationObserver.onDidFinishNavigationInPrimaryMainFrame(mTab, errorRestore);
-        verify(mTabGroupSyncUtilsJni, never())
-                .updateTabRedirectChain(any(), any(), anyInt(), anyLong());
-
-        NavigationHandle navigation =
-                spy(
-                        NavigationHandle.createForTesting(
-                                mTestUrl,
-                                /* isInPrimaryMainFrame= */ true,
-                                /* isSameDocument= */ false,
-                                /* isRendererInitiated= */ false,
-                                PageTransition.RELOAD,
-                                /* hasUserGesture= */ false,
-                                /* isReload= */ false));
-        doReturn(true).when(navigation).hasCommitted();
-        doReturn(true).when(navigation).isRestore();
-        mNavigationObserver.onDidFinishNavigationInPrimaryMainFrame(mTab, navigation);
-
-        verify(mTabGroupSyncUtilsJni)
-                .updateTabRedirectChain(any(), eq(LOCAL_TAB_GROUP_ID_1), eq(TAB_ID_1), anyLong());
-        verify(mTabGroupSyncService, times(3)).getGroup(LOCAL_TAB_GROUP_ID_1);
-        verifyNoMoreInteractions(mTabGroupSyncService);
     }
 
     @Test
@@ -401,8 +311,6 @@ public class NavigationObserverUnitTest {
         verifyNoMoreInteractions(mTabGroupSyncService);
         verify(mTabGroupSyncUtilsJni)
                 .onDidFinishNavigation(any(), eq(LOCAL_TAB_GROUP_ID_1), eq(TAB_ID_1), anyLong());
-        verify(mTabGroupSyncUtilsJni, never())
-                .updateTabRedirectChain(any(), any(), anyInt(), anyLong());
     }
 
     @Test
