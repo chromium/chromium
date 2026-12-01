@@ -4,10 +4,12 @@
 
 #include "chrome/browser/ui/webui/settings/search/settings_section.h"
 
-#include <memory>
+#include <vector>
 
+#include "base/memory/raw_ptr.h"
 #include "chrome/browser/ui/webui/settings/search/mojom/setting_id.mojom.h"
 #include "chrome/browser/ui/webui/settings/search/settings_search_item.h"
+#include "chrome/browser/ui/webui/settings/search/settings_search_registry.h"
 #include "chrome/grit/generated_resources.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -46,49 +48,96 @@ TEST(SettingsSectionTest, GetSynonymsFromResource) {
                           u"url", u"shortcut"));
 }
 
-TEST(SettingsSectionTest, MakeSearchItemResolvesStrings) {
-  constexpr int kBreadcrumbIds[] = {IDS_SETTINGS_APPEARANCE,
-                                    IDS_SETTINGS_CUSTOMIZE_FONTS};
-  std::unique_ptr<SettingsSearchItem> item = MakeSearchItem(
-      mojom::SettingId::kShowHomeButton, "fonts", IDS_SETTINGS_SHOW_HOME_BUTTON,
-      kBreadcrumbIds, IDS_SETTINGS_TAG_SHOW_HOME_BUTTON);
+TEST(SettingsSectionTest, PageResolvesBreadcrumbsInOrder) {
+  constexpr int kBreadcrumbIds[] = {IDS_SETTINGS_PRIVACY, IDS_SETTINGS_SECURITY,
+                                    IDS_SETTINGS_SECURITY_KEYS_TITLE};
+  SettingsSearchRegistry registry;
+  SettingsSection::Page page(&registry, "securityKeys", kBreadcrumbIds);
+  page.Add(mojom::SettingId::kSecurityKeysPin,
+           IDS_SETTINGS_SECURITY_KEYS_SET_PIN);
 
-  EXPECT_EQ(mojom::SettingId::kShowHomeButton, item->id());
-  EXPECT_EQ("/fonts", item->route_path());
-  EXPECT_EQ(l10n_util::GetStringUTF16(IDS_SETTINGS_SHOW_HOME_BUTTON),
-            item->GetTitle());
+  std::vector<raw_ptr<SettingsSearchItem>> items = registry.GetItems();
+  ASSERT_EQ(1u, items.size());
+  EXPECT_EQ("/securityKeys", items[0]->route_path());
   EXPECT_THAT(
-      item->breadcrumbs(),
-      ElementsAre(l10n_util::GetStringUTF16(IDS_SETTINGS_APPEARANCE),
-                  l10n_util::GetStringUTF16(IDS_SETTINGS_CUSTOMIZE_FONTS)));
-  EXPECT_THAT(item->GetSynonyms(),
-              ElementsAre(u"house", u"icon", u"toolbar", u"homepage", u"start",
-                          u"url", u"shortcut"));
+      items[0]->breadcrumbs(),
+      ElementsAre(l10n_util::GetStringUTF16(IDS_SETTINGS_PRIVACY),
+                  l10n_util::GetStringUTF16(IDS_SETTINGS_SECURITY),
+                  l10n_util::GetStringUTF16(IDS_SETTINGS_SECURITY_KEYS_TITLE)));
 }
 
-TEST(SettingsSectionTest, MakeSearchItemWithoutBreadcrumbsOrSynonyms) {
-  std::unique_ptr<SettingsSearchItem> item =
-      MakeSearchItem(mojom::SettingId::kAppearance, "appearance",
-                     IDS_SETTINGS_APPEARANCE, /*breadcrumb_ids=*/{});
+TEST(SettingsSectionTest, PageWithoutBreadcrumbs) {
+  SettingsSearchRegistry registry;
+  SettingsSection::Page page(&registry, "appearance", /*breadcrumb_ids=*/{});
+  page.Add(mojom::SettingId::kAppearance, IDS_SETTINGS_APPEARANCE,
+           IDS_SETTINGS_TAG_APPEARANCE);
 
-  EXPECT_EQ(mojom::SettingId::kAppearance, item->id());
-  EXPECT_EQ("/appearance", item->route_path());
+  std::vector<raw_ptr<SettingsSearchItem>> items = registry.GetItems();
+  ASSERT_EQ(1u, items.size());
+  EXPECT_EQ(mojom::SettingId::kAppearance, items[0]->id());
+  EXPECT_EQ("/appearance", items[0]->route_path());
   EXPECT_EQ(l10n_util::GetStringUTF16(IDS_SETTINGS_APPEARANCE),
-            item->GetTitle());
-  EXPECT_THAT(item->breadcrumbs(), IsEmpty());
-  EXPECT_THAT(item->GetSynonyms(), IsEmpty());
+            items[0]->GetTitle());
+  EXPECT_THAT(items[0]->breadcrumbs(), IsEmpty());
+  EXPECT_THAT(items[0]->GetSynonyms(),
+              ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_APPEARANCE)));
 }
 
-// A page's own item has no breadcrumbs but can have synonyms, as the
-// Appearance page's item does.
-TEST(SettingsSectionTest, MakeSearchItemWithSynonymsButNoBreadcrumbs) {
-  std::unique_ptr<SettingsSearchItem> item = MakeSearchItem(
-      mojom::SettingId::kAppearance, "appearance", IDS_SETTINGS_APPEARANCE,
-      /*breadcrumb_ids=*/{}, IDS_SETTINGS_TAG_APPEARANCE);
+TEST(SettingsSectionTest, PageAddUsesPageRouteAndBreadcrumbs) {
+  constexpr int kBreadcrumbIds[] = {IDS_SETTINGS_APPEARANCE};
+  SettingsSearchRegistry registry;
+  SettingsSection::Page page(&registry, "appearance", kBreadcrumbIds);
+  page.Add(mojom::SettingId::kShowHomeButton, IDS_SETTINGS_SHOW_HOME_BUTTON,
+           IDS_SETTINGS_TAG_SHOW_HOME_BUTTON);
+  page.Add(mojom::SettingId::kFontSize, IDS_SETTINGS_FONT_SIZE_LABEL);
 
-  EXPECT_THAT(item->breadcrumbs(), IsEmpty());
-  EXPECT_THAT(item->GetSynonyms(),
-              ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_APPEARANCE)));
+  // The registry returns items ordered by id.
+  std::vector<raw_ptr<SettingsSearchItem>> items = registry.GetItems();
+  ASSERT_EQ(2u, items.size());
+  EXPECT_EQ(mojom::SettingId::kShowHomeButton, items[0]->id());
+  EXPECT_EQ("/appearance", items[0]->route_path());
+  EXPECT_EQ(l10n_util::GetStringUTF16(IDS_SETTINGS_SHOW_HOME_BUTTON),
+            items[0]->GetTitle());
+  EXPECT_THAT(items[0]->breadcrumbs(),
+              ElementsAre(l10n_util::GetStringUTF16(IDS_SETTINGS_APPEARANCE)));
+  EXPECT_THAT(items[0]->GetSynonyms(),
+              ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_SHOW_HOME_BUTTON)));
+
+  EXPECT_EQ(mojom::SettingId::kFontSize, items[1]->id());
+  EXPECT_EQ("/appearance", items[1]->route_path());
+  EXPECT_EQ(l10n_util::GetStringUTF16(IDS_SETTINGS_FONT_SIZE_LABEL),
+            items[1]->GetTitle());
+  EXPECT_EQ(items[0]->breadcrumbs(), items[1]->breadcrumbs());
+  EXPECT_THAT(items[1]->GetSynonyms(), IsEmpty());
+}
+
+TEST(SettingsSectionTest, PageAddLinkRoutesToSubpage) {
+  SettingsSearchRegistry registry;
+  SettingsSection::Page page(&registry, "appearance",
+                             {IDS_SETTINGS_APPEARANCE});
+  page.AddLink(mojom::SettingId::kCustomizeFonts, "fonts",
+               IDS_SETTINGS_CUSTOMIZE_FONTS);
+  page.AddLink(mojom::SettingId::kSafetyCheck, "safetyCheck",
+               IDS_SETTINGS_SAFETY_HUB, IDS_SETTINGS_TAG_SAFETY_HUB);
+
+  // The registry returns items ordered by id.
+  std::vector<raw_ptr<SettingsSearchItem>> items = registry.GetItems();
+  ASSERT_EQ(2u, items.size());
+  EXPECT_EQ(mojom::SettingId::kCustomizeFonts, items[0]->id());
+  EXPECT_EQ("/fonts", items[0]->route_path());
+  EXPECT_EQ(l10n_util::GetStringUTF16(IDS_SETTINGS_CUSTOMIZE_FONTS),
+            items[0]->GetTitle());
+  EXPECT_THAT(items[0]->breadcrumbs(),
+              ElementsAre(l10n_util::GetStringUTF16(IDS_SETTINGS_APPEARANCE)));
+  EXPECT_THAT(items[0]->GetSynonyms(), IsEmpty());
+
+  EXPECT_EQ(mojom::SettingId::kSafetyCheck, items[1]->id());
+  EXPECT_EQ("/safetyCheck", items[1]->route_path());
+  EXPECT_EQ(l10n_util::GetStringUTF16(IDS_SETTINGS_SAFETY_HUB),
+            items[1]->GetTitle());
+  EXPECT_EQ(items[0]->breadcrumbs(), items[1]->breadcrumbs());
+  EXPECT_THAT(items[1]->GetSynonyms(),
+              ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_SAFETY_HUB)));
 }
 
 }  // namespace

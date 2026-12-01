@@ -5,7 +5,6 @@
 #ifndef CHROME_BROWSER_UI_WEBUI_SETTINGS_SEARCH_SETTINGS_SECTION_H_
 #define CHROME_BROWSER_UI_WEBUI_SETTINGS_SEARCH_SETTINGS_SECTION_H_
 
-#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -17,7 +16,6 @@
 
 namespace settings_search {
 
-class SettingsSearchItem;
 class SettingsSearchRegistry;
 
 // Splits a comma-separated synonym list into individual search terms.
@@ -29,26 +27,48 @@ std::vector<std::u16string> SplitSynonyms(std::u16string_view synonyms);
 // `message_id` into individual search terms.
 std::vector<std::u16string> GetSynonyms(int message_id);
 
-// Makes an item for a control on the settings page or subpage `sub_page`, its
-// route path without the leading slash, e.g. chrome::kAppearanceSubPage.
-// Resolves its title, its breadcrumbs (the titles of the pages that contain
-// it, outermost first) and, if given, its synonyms from string resources.
-std::unique_ptr<SettingsSearchItem> MakeSearchItem(
-    mojom::SettingId id,
-    std::string_view sub_page,
-    int title_id,
-    base::span<const int> breadcrumb_ids,
-    std::optional<int> synonyms_id = std::nullopt);
-
-// Base class for one settings page. Subclasses register their initial
-// searchable settings in their constructors, and add or remove items as
-// runtime state changes (prefs, policy, sign-in). SettingsSearchItem takes
-// localized strings, so subclasses normally build items with MakeSearchItem(),
-// which resolves them; an item whose title needs substitutions is constructed
-// directly. Sections need not remove their items on destruction; the registry
-// is destroyed with them.
+// Base class for the searchable settings of one top-level settings page and
+// its subpages. Subclasses register their initial searchable settings in their
+// constructors, and add or remove items as runtime state changes (prefs,
+// policy, sign-in). SettingsSearchItem takes localized strings, so subclasses
+// add items through a Page, which resolves them from string resources.
+// Sections need not remove their items on destruction; the registry is
+// destroyed with them.
 class SettingsSection {
  public:
+  // Helper for adding items that share a route and breadcrumbs (pass empty
+  // `breadcrumb_ids` for a top-level page's own item).
+  class Page {
+   public:
+    // `registry` must be non-null and outlive `this`. `sub_page` is a route
+    // path without the leading slash (e.g. `chrome::kAppearanceSubPage`).
+    // `breadcrumb_ids` are string resource IDs for containing page titles,
+    // outermost first.
+    Page(SettingsSearchRegistry* registry,
+         std::string_view sub_page,
+         base::span<const int> breadcrumb_ids);
+    Page(const Page&) = delete;
+    Page& operator=(const Page&) = delete;
+    ~Page();
+
+    // Adds an item for a control on this page.
+    void Add(mojom::SettingId id,
+             int title_id,
+             std::optional<int> synonyms_id = std::nullopt);
+
+    // Adds an item for a row that opens `sub_page` (no leading slash), routing
+    // there while keeping this page's breadcrumbs.
+    void AddLink(mojom::SettingId id,
+                 std::string_view sub_page,
+                 int title_id,
+                 std::optional<int> synonyms_id = std::nullopt);
+
+   private:
+    const raw_ptr<SettingsSearchRegistry> registry_;
+    const std::string route_path_;
+    const std::vector<std::u16string> breadcrumbs_;
+  };
+
   // `registry` must outlive `this`.
   explicit SettingsSection(SettingsSearchRegistry* registry);
   SettingsSection(const SettingsSection&) = delete;

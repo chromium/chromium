@@ -4,17 +4,12 @@
 
 #include "chrome/browser/ui/webui/settings/search/appearance_section.h"
 
-#include <memory>
-#include <optional>
-#include <string_view>
-
 #include "base/check.h"
 #include "base/feature_list.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/tabs/organizer/organizer_panel_utils.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/webui/settings/search/mojom/setting_id.mojom.h"
-#include "chrome/browser/ui/webui/settings/search/settings_search_item.h"
 #include "chrome/browser/ui/webui/settings/search/settings_search_registry.h"
 #include "chrome/browser/ui/webui/settings/search/settings_section.h"
 #include "chrome/browser/ui/webui/settings/settings_utils.h"
@@ -38,19 +33,12 @@ using mojom::SettingId;
 
 constexpr int kAppearanceBreadcrumbs[] = {IDS_SETTINGS_APPEARANCE};
 
-// Makes an item for a control on the Appearance page, or on `sub_page`.
-std::unique_ptr<SettingsSearchItem> MakeItem(
-    SettingId id,
-    int title_id,
-    std::optional<int> synonyms_id = std::nullopt,
-    std::string_view sub_page = chrome::kAppearanceSubPage) {
-  return MakeSearchItem(id, sub_page, title_id, kAppearanceBreadcrumbs,
-                        synonyms_id);
-}
-
-std::unique_ptr<SettingsSearchItem> MakeColorSchemeModeItem() {
-  return MakeItem(SettingId::kColorSchemeMode, IDS_SETTINGS_COLOR_SCHEME_MODE,
-                  IDS_SETTINGS_TAG_COLOR_SCHEME_MODE);
+// Shared by non-Linux registration and Linux theme pref updates.
+void AddColorSchemeModeItem(SettingsSearchRegistry* registry) {
+  SettingsSection::Page appearance(registry, chrome::kAppearanceSubPage,
+                                   kAppearanceBreadcrumbs);
+  appearance.Add(SettingId::kColorSchemeMode, IDS_SETTINGS_COLOR_SCHEME_MODE,
+                 IDS_SETTINGS_TAG_COLOR_SCHEME_MODE);
 }
 
 }  // namespace
@@ -73,60 +61,53 @@ void AppearanceSection::RegisterSearchItems() {
     return;
   }
 #endif
-  SettingsSearchRegistry* registry = this->registry();
+  Page(registry(), chrome::kAppearanceSubPage, /*breadcrumb_ids=*/{})
+      .Add(SettingId::kAppearance, IDS_SETTINGS_APPEARANCE,
+           IDS_SETTINGS_TAG_APPEARANCE);
 
-  registry->AddItem(
-      MakeSearchItem(SettingId::kAppearance, chrome::kAppearanceSubPage,
-                     IDS_SETTINGS_APPEARANCE, /*breadcrumb_ids=*/{},
-                     IDS_SETTINGS_TAG_APPEARANCE));
-  registry->AddItem(MakeItem(SettingId::kCustomizeToolbar,
-                             IDS_SETTINGS_CUSTOMIZE_TOOLBAR,
-                             IDS_SETTINGS_TAG_CUSTOMIZE_TOOLBAR));
-  registry->AddItem(MakeItem(SettingId::kTabStripPosition,
-                             IDS_SETTINGS_TAB_STRIP_POSITION,
-                             IDS_SETTINGS_TAG_TAB_STRIP_POSITION));
-  registry->AddItem(MakeItem(SettingId::kShowTabSearchButton,
-                             IDS_SETTINGS_SHOW_TAB_SEARCH_BUTTON));
+  Page appearance(registry(), chrome::kAppearanceSubPage,
+                  kAppearanceBreadcrumbs);
+  appearance.Add(SettingId::kCustomizeToolbar, IDS_SETTINGS_CUSTOMIZE_TOOLBAR,
+                 IDS_SETTINGS_TAG_CUSTOMIZE_TOOLBAR);
+  appearance.Add(SettingId::kTabStripPosition, IDS_SETTINGS_TAB_STRIP_POSITION,
+                 IDS_SETTINGS_TAG_TAB_STRIP_POSITION);
+  appearance.Add(SettingId::kShowTabSearchButton,
+                 IDS_SETTINGS_SHOW_TAB_SEARCH_BUTTON);
   // Mirrors loadTimeData "showOrganizerPanelEnabled".
   if (!organizer_panel::IsOrganizerPanelFeatureEnabled()) {
-    registry->AddItem(MakeItem(SettingId::kShowSavedTabGroups,
-                               IDS_SETTINGS_SHOW_TAB_GROUPS_IN_BOOKMARKS_BAR));
-    registry->AddItem(MakeItem(SettingId::kAutoPinNewTabGroups,
-                               IDS_SETTINGS_AUTO_PIN_NEW_TAB_GROUPS));
+    appearance.Add(SettingId::kShowSavedTabGroups,
+                   IDS_SETTINGS_SHOW_TAB_GROUPS_IN_BOOKMARKS_BAR);
+    appearance.Add(SettingId::kAutoPinNewTabGroups,
+                   IDS_SETTINGS_AUTO_PIN_NEW_TAB_GROUPS);
   }
-  registry->AddItem(MakeItem(SettingId::kSidePanelPosition,
-                             IDS_SETTINGS_SIDE_PANEL_POSITION,
-                             IDS_SETTINGS_TAG_SIDE_PANEL_POSITION));
-  registry->AddItem(
-      MakeItem(SettingId::kFontSize, IDS_SETTINGS_FONT_SIZE_LABEL));
-  registry->AddItem(
-      MakeItem(SettingId::kCustomizeFonts, IDS_SETTINGS_CUSTOMIZE_FONTS,
-               /*synonyms_id=*/std::nullopt, chrome::kFontsSubPage));
-  registry->AddItem(MakeItem(SettingId::kSplitViewDragAndDrop,
-                             IDS_SETTINGS_ALLOW_SPLIT_VIEW_DRAG_AND_DROP));
+  appearance.Add(SettingId::kSidePanelPosition,
+                 IDS_SETTINGS_SIDE_PANEL_POSITION,
+                 IDS_SETTINGS_TAG_SIDE_PANEL_POSITION);
+  appearance.Add(SettingId::kFontSize, IDS_SETTINGS_FONT_SIZE_LABEL);
+  appearance.AddLink(SettingId::kCustomizeFonts, chrome::kFontsSubPage,
+                     IDS_SETTINGS_CUSTOMIZE_FONTS);
+  appearance.Add(SettingId::kSplitViewDragAndDrop,
+                 IDS_SETTINGS_ALLOW_SPLIT_VIEW_DRAG_AND_DROP);
 
   if (!is_guest) {
-    registry->AddItem(MakeItem(SettingId::kThemes, IDS_SETTINGS_THEMES,
-                               IDS_SETTINGS_TAG_THEME));
-    registry->AddItem(MakeItem(SettingId::kShowHomeButton,
-                               IDS_SETTINGS_SHOW_HOME_BUTTON,
-                               IDS_SETTINGS_TAG_SHOW_HOME_BUTTON));
+    appearance.Add(SettingId::kThemes, IDS_SETTINGS_THEMES,
+                   IDS_SETTINGS_TAG_THEME);
+    appearance.Add(SettingId::kShowHomeButton, IDS_SETTINGS_SHOW_HOME_BUTTON,
+                   IDS_SETTINGS_TAG_SHOW_HOME_BUTTON);
     // Mirrors loadTimeData "ntpSimplificationBookmarksBarEnabled".
-    registry->AddItem(MakeItem(SettingId::kShowBookmarksBar,
-                               base::FeatureList::IsEnabled(
-                                   ntp_features::kNtpSimplificationBookmarkBar)
-                                   ? IDS_SETTINGS_BOOKMARKS_BAR
-                                   : IDS_SETTINGS_SHOW_BOOKMARKS_BAR,
-                               IDS_SETTINGS_TAG_SHOW_BOOKMARKS_BAR));
+    appearance.Add(SettingId::kShowBookmarksBar,
+                   base::FeatureList::IsEnabled(
+                       ntp_features::kNtpSimplificationBookmarkBar)
+                       ? IDS_SETTINGS_BOOKMARKS_BAR
+                       : IDS_SETTINGS_SHOW_BOOKMARKS_BAR,
+                   IDS_SETTINGS_TAG_SHOW_BOOKMARKS_BAR);
     // Mirrors loadTimeData "showHoverCardImagesOption".
-    registry->AddItem(
-        MakeItem(SettingId::kTabHoverCard,
-                 base::FeatureList::IsEnabled(features::kTabHoverCardImages)
-                     ? IDS_SETTINGS_HOVER_CARD_TITLE
-                     : IDS_SETTINGS_SHOW_HOVER_CARD_MEMORY_USAGE_STANDALONE));
-    registry->AddItem(MakeItem(SettingId::kPageZoom,
-                               IDS_SETTINGS_PAGE_ZOOM_LABEL,
-                               IDS_SETTINGS_TAG_PAGE_ZOOM));
+    appearance.Add(SettingId::kTabHoverCard,
+                   base::FeatureList::IsEnabled(features::kTabHoverCardImages)
+                       ? IDS_SETTINGS_HOVER_CARD_TITLE
+                       : IDS_SETTINGS_SHOW_HOVER_CARD_MEMORY_USAGE_STANDALONE);
+    appearance.Add(SettingId::kPageZoom, IDS_SETTINGS_PAGE_ZOOM_LABEL,
+                   IDS_SETTINGS_TAG_PAGE_ZOOM);
   }
 
 #if BUILDFLAG(IS_LINUX)
@@ -134,8 +115,8 @@ void AppearanceSection::RegisterSearchItems() {
   if (ui::OzonePlatform::GetInstance()
           ->GetPlatformRuntimeProperties()
           .supports_server_side_window_decorations) {
-    registry->AddItem(MakeItem(SettingId::kShowWindowDecorations,
-                               IDS_SHOW_WINDOW_DECORATIONS));
+    appearance.Add(SettingId::kShowWindowDecorations,
+                   IDS_SHOW_WINDOW_DECORATIONS);
   }
   pref_change_registrar_.Init(profile_->GetPrefs());
   pref_change_registrar_.Add(
@@ -148,7 +129,7 @@ void AppearanceSection::RegisterSearchItems() {
                           base::Unretained(this)));
   UpdateColorSchemeModeItem();
 #else
-  registry->AddItem(MakeColorSchemeModeItem());
+  AddColorSchemeModeItem(registry());
 #endif
 }
 
@@ -169,7 +150,7 @@ void AppearanceSection::UpdateColorSchemeModeItem() {
     registry()->RemoveItem(SettingId::kColorSchemeMode);
     return;
   }
-  registry()->AddItem(MakeColorSchemeModeItem());
+  AddColorSchemeModeItem(registry());
 }
 #endif
 
