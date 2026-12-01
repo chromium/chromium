@@ -92,7 +92,8 @@ export class CrButtonElement extends CrButtonElementBase {
     this.timeoutIds_.clear();
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     if (!this.hasAttribute('role')) {
       this.setAttribute('role', 'button');
     }

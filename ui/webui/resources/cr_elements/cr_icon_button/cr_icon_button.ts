@@ -139,7 +139,8 @@ export class CrIconButtonElement extends CrIconbuttonElementBase {
     }
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     if (!this.hasAttribute('role')) {
       this.setAttribute('role', 'button');
     }

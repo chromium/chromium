@@ -51,7 +51,8 @@ export class CrCollapseElement extends CrLitElement {
     this.opened = false;
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     if (!this.hasAttribute('role')) {
       this.setAttribute('role', 'group');
     }

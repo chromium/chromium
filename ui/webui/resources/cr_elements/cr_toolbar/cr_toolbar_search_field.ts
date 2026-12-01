@@ -6,6 +6,7 @@ import '../cr_icon_button/cr_icon_button.js';
 import '../icons.html.js';
 
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
+import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 
 import type {CrIconButtonElement} from '../cr_icon_button/cr_icon_button.js';
 import {CrSearchFieldMixinLit} from '../cr_search_field/cr_search_field_mixin_lit.js';
@@ -91,7 +92,8 @@ export class CrToolbarSearchFieldElement extends
   accessor inputAriaDescription: string = '';
   accessor hideClearButton: boolean = false;
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.addEventListener('click', e => this.showSearch_(e));
   }
 

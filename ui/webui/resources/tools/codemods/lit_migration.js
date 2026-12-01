@@ -102,8 +102,21 @@ export default function transformer(file, api) {
   source = source.replaceAll(' accessor private ', ' private accessor ');
 
   // Step7: Update ready() callbacks.
-  source = source.replace('override ready() {', 'override firstUpdated() {');
-  source = source.replace(/\s+super.ready\(\);\n/, '');
+  if (source.includes('override ready() {')) {
+    const hasPropertyValuesImport = /\bPropertyValues\b/.test(source);
+    source = source.replace(
+        'override ready() {',
+        'override firstUpdated(changedProperties: PropertyValues<this>) {');
+    source = source.replace(
+        'super.ready();', 'super.firstUpdated(changedProperties);');
+    const LIT_IMPORT_END =
+        /'(chrome:)?\/\/resources\/lit\/v3_0\/lit\.rollup\.js';/;
+    if (!hasPropertyValuesImport) {
+      source = source.replace(
+          LIT_IMPORT_END,
+          match => `${match}\nimport type {PropertyValues} from ${match}`);
+    }
+  }
 
   // Secondly, perform more complex transformations that require a parser and a
   // proper AST representation.

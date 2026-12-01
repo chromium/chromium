@@ -70,7 +70,8 @@ export class SearchboxActionElement extends CrLitElement {
     }
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.addEventListener('click', (event) => this.onActionClick_(event));
     this.addEventListener('auxclick', (event) => this.onActionClick_(event));
     this.addEventListener('keydown', (event) => this.onActionKeyDown_(event));

@@ -8,6 +8,7 @@ import {I18nMixinLit} from '//resources/cr_elements/i18n_mixin_lit.js';
 import {isFaviconUrl, resolveSchemeRelativeUrl} from '//resources/js/icon.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
+import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 
 import {getCss} from './searchbox_compose_button.css.js';
 import {getHtml} from './searchbox_compose_button.html.js';
@@ -160,7 +161,8 @@ export class SearchboxComposeButtonElement extends
     this.$.composeButton?.blur();
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     if (this.$.glowAnimationWrapper) {
       if (this.isFuseboxEnabled_) {
         this.$.glowAnimationWrapper.addEventListener(

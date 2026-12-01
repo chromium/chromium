@@ -5,6 +5,7 @@
 import {CrRippleMixin} from '//resources/cr_elements/cr_ripple/cr_ripple_mixin.js';
 import {assert} from '//resources/js/assert.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
+import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 
 import type {SearchQuery} from './history_cluster_types.mojom-webui.js';
 import {browserProxyFactory, RelatedSearchAction} from './history_clusters.mojom-webui.js';
@@ -62,7 +63,8 @@ export class SearchQueryElement extends SearchQueryElementBase {
   // Event handlers
   //============================================================================
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.addEventListener('pointerdown', this.onPointerDown_.bind(this));
     this.addEventListener('pointercancel', this.onPointerCancel_.bind(this));
   }

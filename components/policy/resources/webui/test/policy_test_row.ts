@@ -111,7 +111,8 @@ export class PolicyTestRowElement extends CrLitElement {
     }
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     // Lit property bindings (e.g. .value) on <select> elements can be applied
     // before <option> children are rendered, causing the browser to reject
     // the value. Force-set them here once options are guaranteed to be in DOM.

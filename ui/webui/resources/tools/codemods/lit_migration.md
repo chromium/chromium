@@ -51,9 +51,12 @@ Replace
     ...
   }
 with
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     ...
   }
+
+Also adds a `PropertyValues` type import from `lit.rollup.js` when needed.
 
 6) Convert 'private' methods referred by the HTML template to 'protected'
 

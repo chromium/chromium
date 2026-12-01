@@ -94,7 +94,8 @@ export class CrCheckboxElement extends CrCheckboxElementBase {
     }
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.addEventListener('click', this.onClick_.bind(this));
     this.addEventListener('pointerup', this.hideRipple_.bind(this));
     this.$.labelContainer.addEventListener(

@@ -100,7 +100,8 @@ export class CrRadioGroupElement extends CrLitElement {
     }
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.addEventListener('keydown', e => this.onKeyDown_(e));
     this.addEventListener('click', e => this.onClick_(e));
 

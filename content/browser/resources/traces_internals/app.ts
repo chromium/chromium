@@ -10,6 +10,7 @@ import './trace_recorder.js';
 
 import {CrRouter} from '//resources/js/cr_router.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
+import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 
 import {getCss} from './app.css.js';
 import {getHtml} from './app.html.js';
@@ -57,7 +58,8 @@ export class TracesAppElement extends CrLitElement {
   protected accessor selected_: number = 0;
   protected accessor tabNames_: string[] = this.tabs.map(tab => tab.name);
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     const router = CrRouter.getInstance();
     this.pathChanged_(router.getPath());
     router.addEventListener(

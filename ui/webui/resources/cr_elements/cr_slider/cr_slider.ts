@@ -220,7 +220,8 @@ export class CrSliderElement extends CrSliderElementBase {
     }
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.setAttribute('role', 'slider');
 
     this.addEventListener('blur', this.hideRipple_);

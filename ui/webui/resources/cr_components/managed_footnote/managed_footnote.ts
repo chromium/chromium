@@ -18,6 +18,7 @@ import {I18nMixinLit} from '//resources/cr_elements/i18n_mixin_lit.js';
 import {WebUiListenerMixinLit} from '//resources/cr_elements/web_ui_listener_mixin_lit.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
+import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 
 import {getCss} from './managed_footnote.css.js';
 import {getHtml} from './managed_footnote.html.js';
@@ -79,7 +80,8 @@ export class ManagedFootnoteElement extends ManagedFootnoteElementBase {
   accessor showDeviceInfo: boolean = false;
   // </if>
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.addWebUiListener('is-managed-changed', (managed: boolean) => {
       loadTimeData.overrideValues({isManaged: managed});
       this.isManaged_ = managed;

@@ -209,7 +209,8 @@ export class CrInputElement extends CrLitElement {
     }
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     // Use inputTabindex instead.
     assert(!this.hasAttribute('tabindex'));
   }

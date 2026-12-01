@@ -53,7 +53,8 @@ export class CrToolbarSelectionOverlayElement extends CrLitElement {
   accessor cancelLabel: string = '';
   accessor selectionLabel: string = '';
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.setAttribute('role', 'toolbar');
   }
 

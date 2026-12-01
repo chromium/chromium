@@ -117,7 +117,8 @@ export class CrExpandButtonElement extends CrLitElement {
     }
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.addEventListener('click', this.toggleExpand_);
   }
 
