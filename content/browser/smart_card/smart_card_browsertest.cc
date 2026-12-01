@@ -387,6 +387,7 @@ IN_PROC_BROWSER_TEST_F(SmartCardTest, Disconnect) {
   MockSmartCardConnection mock_connection;
   mojo::Receiver<SmartCardConnection> connection_receiver(&mock_connection);
 
+  TestFuture<void> last_connection_lost;
   {
     InSequence s;
 
@@ -400,6 +401,9 @@ IN_PROC_BROWSER_TEST_F(SmartCardTest, Disconnect) {
           std::move(callback).Run(
               SmartCardResult::NewSuccess(SmartCardSuccess::kOk));
         });
+
+    EXPECT_CALL(GetFakeSmartCardDelegate(), NotifyLastConnectionLost)
+        .WillOnce([&last_connection_lost] { last_connection_lost.SetValue(); });
   }
 
   EXPECT_EQ(
@@ -425,6 +429,7 @@ IN_PROC_BROWSER_TEST_F(SmartCardTest, Disconnect) {
       return `second disconnect did not throw`;
     })())"));
 
+  EXPECT_TRUE(last_connection_lost.Wait());
   content::FetchHistogramsFromChildProcesses();
   histogram_tester_.ExpectUniqueSample(
       "SmartCard.ConnectionClosedReason",
@@ -440,8 +445,7 @@ IN_PROC_BROWSER_TEST_F(SmartCardTest, LastConnectionClosed) {
   MockSmartCardConnection mock_connection2;
   mojo::Receiver<SmartCardConnection> connection_receiver1(&mock_connection1);
   mojo::Receiver<SmartCardConnection> connection_receiver2(&mock_connection2);
-  mojo::Remote<device::mojom::SmartCardConnectionWatcher> watcher1;
-  mojo::Remote<device::mojom::SmartCardConnectionWatcher> watcher2;
+  TestFuture<void> last_connection_lost;
 
   {
     InSequence s;
@@ -449,60 +453,21 @@ IN_PROC_BROWSER_TEST_F(SmartCardTest, LastConnectionClosed) {
     auto& delegate = GetFakeSmartCardDelegate();
 
     delegate.ExpectHasReaderPermission(kFakeReader);
-    EXPECT_CALL(mock_context_factory,
-                Connect("Fake reader", SmartCardShareMode::kShared, _, _, _))
-        .WillOnce(WithArgs<3, 4>(
-            [&connection_receiver1, &watcher1](
-                mojo::PendingRemote<device::mojom::SmartCardConnectionWatcher>
-                    connection_watcher,
-                SmartCardContext::ConnectCallback callback) {
-              watcher1.Bind(std::move(connection_watcher));
-
-              auto success = device::mojom::SmartCardConnectSuccess::New(
-                  connection_receiver1.BindNewPipeAndPassRemote(),
-                  SmartCardProtocol::kT1);
-
-              std::move(callback).Run(
-                  device::mojom::SmartCardConnectResult::NewSuccess(
-                      std::move(success)));
-            }));
+    mock_context_factory.ExpectConnectFakeReaderSharedT1(connection_receiver1);
 
     delegate.ExpectHasReaderPermission(kFakeReader);
-    EXPECT_CALL(mock_context_factory,
-                Connect("Fake reader", SmartCardShareMode::kShared, _, _, _))
-        .WillOnce(WithArgs<3, 4>(
-            [&connection_receiver2, &watcher2](
-                mojo::PendingRemote<device::mojom::SmartCardConnectionWatcher>
-                    connection_watcher,
-                SmartCardContext::ConnectCallback callback) {
-              watcher2.Bind(std::move(connection_watcher));
-
-              auto success = device::mojom::SmartCardConnectSuccess::New(
-                  connection_receiver2.BindNewPipeAndPassRemote(),
-                  SmartCardProtocol::kT1);
-
-              std::move(callback).Run(
-                  device::mojom::SmartCardConnectResult::NewSuccess(
-                      std::move(success)));
-            }));
+    mock_context_factory.ExpectConnectFakeReaderSharedT1(connection_receiver2);
 
     EXPECT_CALL(mock_connection1, Disconnect(SmartCardDisposition::kEject, _))
-        .WillOnce(WithArg<1>(
-            [&watcher1](SmartCardConnection::DisconnectCallback callback) {
-              watcher1.reset();
-              std::move(callback).Run(
-                  SmartCardResult::NewSuccess(SmartCardSuccess::kOk));
-            }));
+        .WillOnce(RunOnceCallback<1>(
+            SmartCardResult::NewSuccess(SmartCardSuccess::kOk)));
 
     EXPECT_CALL(mock_connection2, Disconnect(SmartCardDisposition::kEject, _))
-        .WillOnce(WithArg<1>(
-            [&watcher2](SmartCardConnection::DisconnectCallback callback) {
-              watcher2.reset();
-              std::move(callback).Run(
-                  SmartCardResult::NewSuccess(SmartCardSuccess::kOk));
-            }));
+        .WillOnce(RunOnceCallback<1>(
+            SmartCardResult::NewSuccess(SmartCardSuccess::kOk)));
 
-    EXPECT_CALL(delegate, NotifyLastConnectionLost).Times(1);
+    EXPECT_CALL(delegate, NotifyLastConnectionLost)
+        .WillOnce([&last_connection_lost] { last_connection_lost.SetValue(); });
   }
 
   EXPECT_TRUE(ExecJs(shell(), R"(
@@ -520,6 +485,7 @@ IN_PROC_BROWSER_TEST_F(SmartCardTest, LastConnectionClosed) {
       await connection1.disconnect("eject");
       await connection2.disconnect("eject");
     })())"));
+  EXPECT_TRUE(last_connection_lost.Wait());
   content::FetchHistogramsFromChildProcesses();
   histogram_tester_.ExpectUniqueSample(
       "SmartCard.ConnectionClosedReason",
@@ -533,7 +499,7 @@ IN_PROC_BROWSER_TEST_F(SmartCardTest, NotifyConnectionUsed) {
       GetFakeSmartCardDelegate().mock_context_factory;
   MockSmartCardConnection mock_connection;
   mojo::Receiver<SmartCardConnection> connection_receiver(&mock_connection);
-  mojo::Remote<device::mojom::SmartCardConnectionWatcher> watcher;
+  TestFuture<void> last_connection_lost;
 
   {
     InSequence s;
@@ -541,45 +507,24 @@ IN_PROC_BROWSER_TEST_F(SmartCardTest, NotifyConnectionUsed) {
     auto& delegate = GetFakeSmartCardDelegate();
 
     delegate.ExpectHasReaderPermission(kFakeReader);
-    EXPECT_CALL(mock_context_factory,
-                Connect("Fake reader", SmartCardShareMode::kShared, _, _, _))
-        .WillOnce(WithArgs<3, 4>(
-            [&connection_receiver, &watcher](
-                mojo::PendingRemote<device::mojom::SmartCardConnectionWatcher>
-                    connection_watcher,
-                SmartCardContext::ConnectCallback callback) {
-              watcher.Bind(std::move(connection_watcher));
-
-              auto success = device::mojom::SmartCardConnectSuccess::New(
-                  connection_receiver.BindNewPipeAndPassRemote(),
-                  SmartCardProtocol::kT1);
-
-              std::move(callback).Run(
-                  device::mojom::SmartCardConnectResult::NewSuccess(
-                      std::move(success)));
-            }));
-
-    EXPECT_CALL(mock_connection, Transmit)
-        .WillOnce([&watcher](SmartCardProtocol protocol,
-                             const std::vector<uint8_t>& data,
-                             SmartCardConnection::TransmitCallback callback) {
-          ASSERT_TRUE(watcher.is_bound());
-          watcher->NotifyConnectionUsed();
-          std::move(callback).Run(
-              device::mojom::SmartCardDataResult::NewData({12u, 34u}));
-        });
-
+    mock_context_factory.ExpectConnectFakeReaderSharedT1(connection_receiver);
+    // From connect().
     EXPECT_CALL(delegate, NotifyConnectionUsed).Times(1);
 
-    EXPECT_CALL(mock_connection, Disconnect(SmartCardDisposition::kEject, _))
-        .WillOnce(WithArg<1>(
-            [&watcher](SmartCardConnection::DisconnectCallback callback) {
-              watcher.reset();
-              std::move(callback).Run(
-                  SmartCardResult::NewSuccess(SmartCardSuccess::kOk));
-            }));
+    // From transmit().
+    EXPECT_CALL(delegate, NotifyConnectionUsed).Times(1);
+    EXPECT_CALL(mock_connection, Transmit)
+        .WillOnce(RunOnceCallback<2>(
+            device::mojom::SmartCardDataResult::NewData({12u, 34u})));
 
-    EXPECT_CALL(delegate, NotifyLastConnectionLost).Times(1);
+    // From disconnect().
+    EXPECT_CALL(delegate, NotifyConnectionUsed).Times(1);
+    EXPECT_CALL(mock_connection, Disconnect(SmartCardDisposition::kEject, _))
+        .WillOnce(RunOnceCallback<1>(
+            SmartCardResult::NewSuccess(SmartCardSuccess::kOk)));
+
+    EXPECT_CALL(delegate, NotifyLastConnectionLost)
+        .WillOnce([&last_connection_lost] { last_connection_lost.SetValue(); });
   }
 
   EXPECT_TRUE(ExecJs(shell(), R"(
@@ -595,6 +540,55 @@ IN_PROC_BROWSER_TEST_F(SmartCardTest, NotifyConnectionUsed) {
 
       await connection.disconnect("eject");
     })())"));
+  EXPECT_TRUE(last_connection_lost.Wait());
+}
+
+IN_PROC_BROWSER_TEST_F(SmartCardTest, BackendDisconnectClosesConnection) {
+  ASSERT_TRUE(NavigateToURL(shell(), GetIsolatedContextUrl()));
+
+  MockSmartCardContextFactory& mock_context_factory =
+      GetFakeSmartCardDelegate().mock_context_factory;
+  MockSmartCardConnection mock_connection;
+  mojo::Receiver<SmartCardConnection> connection_receiver(&mock_connection);
+  TestFuture<void> last_connection_lost;
+
+  {
+    InSequence s;
+
+    auto& delegate = GetFakeSmartCardDelegate();
+    delegate.ExpectHasReaderPermission(kFakeReader);
+    mock_context_factory.ExpectConnectFakeReaderSharedT1(connection_receiver);
+    EXPECT_CALL(delegate, NotifyLastConnectionLost)
+        .WillOnce([&last_connection_lost] { last_connection_lost.SetValue(); });
+  }
+
+  EXPECT_TRUE(ExecJs(shell(), R"(
+    (async () => {
+      window.scContext = await navigator.smartCard.establishContext();
+      window.scConnection =
+        (await window.scContext.connect("Fake reader", "shared",
+          {preferredProtocols: ["t1"]})).connection;
+    })())"));
+
+  connection_receiver.reset();
+  EXPECT_TRUE(last_connection_lost.Wait());
+
+  EXPECT_EQ(
+      "InvalidStateError, Failed to execute 'status' on 'SmartCardConnection': "
+      "Is disconnected.",
+      EvalJs(shell(), R"(
+    (async () => {
+      try {
+        await window.scConnection.status();
+      } catch (e) {
+        return `${e.name}, ${e.message}`;
+      }
+      return "did not throw";
+    })())"));
+
+  histogram_tester_.ExpectUniqueSample(
+      "SmartCard.ConnectionClosedReason",
+      SmartCardConnectionClosedReason::kSmartCardConnectionClosedDisconnect, 1);
 }
 
 IN_PROC_BROWSER_TEST_F(SmartCardTest, ConcurrentDisconnect) {
@@ -1501,30 +1495,35 @@ IN_PROC_BROWSER_TEST_F(SmartCardTest, StartTransactionAborted) {
         });
   }
 
-  EXPECT_EQ("Exception: Error, Something", EvalJs(shell(), R"(
+  EXPECT_TRUE(ExecJs(shell(), R"(
     (async () => {
-      let context = await navigator.smartCard.establishContext();
+      window.scContext = await navigator.smartCard.establishContext();
 
-      let connection =
-        (await context.connect("Fake reader", "shared",
+      window.scConnection =
+        (await window.scContext.connect("Fake reader", "shared",
           {preferredProtocols: ["t1"]})).connection;
 
       let transaction = async () => {
         let apdu = new Uint8Array([0x03, 0x02, 0x01]);
-        await connection.transmit(apdu);
+        await window.scConnection.transmit(apdu);
         return "reset";
-      }
+      };
 
-      let abortController = new AbortController();
+      window.abortController = new AbortController();
 
-      let promise =
-          connection.startTransaction(transaction,
-              {signal: abortController.signal});
+      window.txPromise =
+          window.scConnection.startTransaction(transaction,
+              {signal: window.abortController.signal});
+    })())"));
 
-      abortController.abort(Error("Something"));
+  ASSERT_TRUE(begin_transaction_callback.Wait());
+
+  EXPECT_EQ("Exception: Error, Something", EvalJs(shell(), R"(
+    (async () => {
+      window.abortController.abort(Error("Something"));
 
       try {
-        await promise;
+        await window.txPromise;
         return "Success";
       } catch (e) {
         return `Exception: ${e.name}, ${e.message}`;
@@ -2046,14 +2045,13 @@ IN_PROC_BROWSER_TEST_F(SmartCardTest, EstablishContextDenied) {
      })())"));
 }
 
-IN_PROC_BROWSER_TEST_F(SmartCardTest, WatcherClosedWhenPermissionExpired) {
+IN_PROC_BROWSER_TEST_F(SmartCardTest, ConnectionClosedWhenPermissionExpired) {
   ASSERT_TRUE(NavigateToURL(shell(), GetIsolatedContextUrl()));
 
   MockSmartCardContextFactory& mock_context_factory =
       GetFakeSmartCardDelegate().mock_context_factory;
   MockSmartCardConnection mock_connection;
   mojo::Receiver<SmartCardConnection> connection_receiver(&mock_connection);
-  mojo::Remote<device::mojom::SmartCardConnectionWatcher> watcher;
   raw_ptr<content::SmartCardDelegate::PermissionObserver> observer_store =
       nullptr;
 
@@ -2064,23 +2062,7 @@ IN_PROC_BROWSER_TEST_F(SmartCardTest, WatcherClosedWhenPermissionExpired) {
 
     EXPECT_CALL(delegate, AddObserver).WillOnce(SaveArg<1>(&observer_store));
     delegate.ExpectHasReaderPermission(kFakeReader);
-    EXPECT_CALL(mock_context_factory,
-                Connect("Fake reader", SmartCardShareMode::kShared, _, _, _))
-        .WillOnce(WithArgs<3, 4>(
-            [&connection_receiver, &watcher](
-                mojo::PendingRemote<device::mojom::SmartCardConnectionWatcher>
-                    connection_watcher,
-                SmartCardContext::ConnectCallback callback) {
-              watcher.Bind(std::move(connection_watcher));
-
-              auto success = device::mojom::SmartCardConnectSuccess::New(
-                  connection_receiver.BindNewPipeAndPassRemote(),
-                  SmartCardProtocol::kT1);
-
-              std::move(callback).Run(
-                  device::mojom::SmartCardConnectResult::NewSuccess(
-                      std::move(success)));
-            }));
+    mock_context_factory.ExpectConnectFakeReaderSharedT1(connection_receiver);
     EXPECT_CALL(delegate, HasReaderPermission(_, "Fake reader"))
         .WillOnce(Return(false));
     EXPECT_CALL(delegate, NotifyLastConnectionLost(_));
@@ -2088,24 +2070,35 @@ IN_PROC_BROWSER_TEST_F(SmartCardTest, WatcherClosedWhenPermissionExpired) {
 
   EXPECT_TRUE(ExecJs(shell(), R"(
     (async () => {
-      let context = await navigator.smartCard.establishContext();
+      window.scContext = await navigator.smartCard.establishContext();
 
-      let connection =
-        (await context.connect("Fake reader", "shared",
+      window.scConnection =
+        (await window.scContext.connect("Fake reader", "shared",
           {preferredProtocols: ["t1"]})).connection;
     })())"));
 
-  TestFuture<void> watcher_closed;
-  ASSERT_TRUE(watcher.is_connected());
-  watcher.set_disconnect_handler(base::BindOnce(
-      [](TestFuture<void>* watcher_closed) { watcher_closed->SetValue(); },
-      &watcher_closed));
+  TestFuture<void> backend_disconnected;
+  ASSERT_TRUE(connection_receiver.is_bound());
+  connection_receiver.set_disconnect_handler(
+      backend_disconnected.GetCallback());
   ASSERT_TRUE(observer_store);
   auto& observer = CHECK_DEREF(observer_store.get());
 
   observer.OnPermissionRevoked(url::Origin::Create(GetIsolatedContextUrl()));
-  EXPECT_TRUE(watcher_closed.Wait());
-  ASSERT_FALSE(watcher.is_connected());
+  EXPECT_TRUE(backend_disconnected.Wait());
+
+  EXPECT_EQ(
+      "InvalidStateError, Failed to execute 'status' on 'SmartCardConnection': "
+      "Is disconnected.",
+      EvalJs(shell(), R"(
+    (async () => {
+      try {
+        await window.scConnection.status();
+      } catch (e) {
+        return `${e.name}, ${e.message}`;
+      }
+      return "did not throw";
+    })())"));
 
   content::FetchHistogramsFromChildProcesses();
   histogram_tester_.ExpectUniqueSample(

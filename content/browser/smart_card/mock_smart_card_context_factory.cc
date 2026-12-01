@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include "content/browser/smart_card/mock_smart_card_context_factory.h"
+
 #include "base/test/gmock_callback_support.h"
 
 using base::test::RunOnceCallback;
@@ -53,7 +54,7 @@ void MockSmartCardContextFactory::ExpectConnectFakeReaderSharedT1(
             EXPECT_FALSE(preferred_protocols->t0);
             EXPECT_TRUE(preferred_protocols->t1);
             EXPECT_FALSE(preferred_protocols->raw);
-
+            EXPECT_FALSE(connection_watcher.is_valid());
             auto success = device::mojom::SmartCardConnectSuccess::New(
                 connection_receiver.BindNewPipeAndPassRemote(),
                 SmartCardProtocol::kT1);
