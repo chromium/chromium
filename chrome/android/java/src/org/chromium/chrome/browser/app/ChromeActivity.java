@@ -2258,6 +2258,9 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
         int destroyed =
                 AsyncTabParamsManagerSingleton.getInstance()
                         .destroyParamsForRecreation(mRecreationToken);
+        // Record zero too, so that the share of recreations that orphan tabs can be computed.
+        RecordHistogram.recordCount1000Histogram(
+                "Tab.Android.OrphanedReparentingTabCount", destroyed);
         if (destroyed > 0) {
             Log.i(
                     TAG,

@@ -471,6 +471,23 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Tab.Android.OrphanedReparentingTabCount" units="tabs"
+    expires_after="2027-06-01">
+  <owner>jthiesen@chromium.org</owner>
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>clank-tab-dev@google.com</owner>
+  <summary>
+    [Android] Records the number of tabs that were parked for an activity
+    recreation and destroyed because no activity adopted them, for example
+    because the recreated activity was finished before it adopted its tabs.
+    Recorded each time an activity that was recreated, or that parked its tabs
+    for a recreation, is destroyed while finishing. Zero is recorded when no
+    tabs were orphaned, so that the share of such activities that orphan tabs
+    can be computed. Only recorded while the DestroyOrphanedReparentingTabs
+    feature is enabled.
+  </summary>
+</histogram>
+
 <histogram name="Tab.AndroidCrashUpload{AndroidCrashUploadTypes}"
     enum="BooleanSuccess" expires_after="M85">
   <owner>wnwen@chromium.org</owner>
