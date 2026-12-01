@@ -516,6 +516,10 @@ void ForwardNavigationConfirmation(
   if (!_webStateList || !_actorService) {
     return taskID;
   }
+  if (!_lastPromptedWebStateID.valid()) {
+    // No chat message was intercepted, so there is no tab to act on.
+    return taskID;
+  }
 
   // TODO(crbug.com/579485200): Resolve the tab across all Browser windows on
   // iPad in case the user drags the tab to another window before the task
@@ -524,11 +528,8 @@ void ForwardNavigationConfirmation(
       _webStateList,
       WebStateSearchCriteria{.identifier = _lastPromptedWebStateID});
   if (!targetWebState) {
-    // TODO(crbug.com/579485200): Update fallback behavior based on product
-    // decision.
-    targetWebState = _webStateList->GetActiveWebState();
-  }
-  if (!targetWebState) {
+    // The remembered tab was closed before the server created the task: the
+    // task is not created on another tab.
     return taskID;
   }
 
