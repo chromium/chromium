@@ -34,6 +34,10 @@ class BrowserNativeWidgetAuraLinux : public BrowserNativeWidgetAura {
 
   void set_host(BrowserDesktopWindowTreeHostLinux* host) { host_ = host; }
 
+  // Recomputes the window's WM_CLASS and Wayland app_id and updates the
+  // platform window if they changed.
+  void UpdateWindowClass();
+
  protected:
   ~BrowserNativeWidgetAuraLinux() override;
 
@@ -50,6 +54,8 @@ class BrowserNativeWidgetAuraLinux : public BrowserNativeWidgetAura {
   // The identity of the window for the window manager. See
   // ui::PlatformWindowInitProperties::wm_class_name and related fields.
   struct WindowClass {
+    friend bool operator==(const WindowClass&, const WindowClass&) = default;
+
     std::string wm_class_name;
     std::string wm_class_class;
     std::string wayland_app_id;
@@ -64,6 +70,8 @@ class BrowserNativeWidgetAuraLinux : public BrowserNativeWidgetAura {
 
   // Whether the custom Chrome frame preference is set.
   BooleanPrefMember use_custom_frame_pref_;
+
+  WindowClass window_class_;
 
   raw_ptr<BrowserDesktopWindowTreeHostLinux> host_ = nullptr;
 

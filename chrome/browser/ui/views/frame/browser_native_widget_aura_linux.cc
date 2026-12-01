@@ -13,15 +13,52 @@
 #include "chrome/browser/shell_integration_linux.h"
 #include "chrome/browser/ui/browser_init_state.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/views/frame/browser_desktop_window_tree_host_linux.h"
 #include "chrome/browser/ui/views/frame/browser_native_widget_factory.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/browser_widget.h"
 #include "chrome/browser/web_applications/web_app_helpers.h"
 #include "chrome/common/pref_names.h"
+#include "content/public/browser/web_contents.h"
+#include "extensions/browser/extension_registry.h"
+#include "extensions/common/constants.h"
+#include "extensions/common/extension.h"
 #include "ui/ozone/public/ozone_platform.h"
 #include "ui/platform_window/platform_window.h"
 #include "ui/views/widget/widget.h"
+#include "url/gurl.h"
+
+namespace {
+
+bool ShouldUseAppIdentity(BrowserWindowInterface& browser) {
+  if (browser.GetType() == BrowserWindowInterface::Type::TYPE_APP) {
+    return true;
+  }
+  if (browser.GetType() != BrowserWindowInterface::Type::TYPE_APP_POPUP) {
+    return false;
+  }
+  const std::string app_id = web_app::GetAppIdFromApplicationName(
+      BrowserInitState::From(&browser)->create_params().app_name);
+  const extensions::Extension* extension =
+      (!app_id.empty() && browser.GetProfile())
+          ? extensions::ExtensionRegistry::Get(browser.GetProfile())
+                ->GetInstalledExtension(app_id)
+          : nullptr;
+  if (extension && !extension->is_app()) {
+    content::WebContents* contents =
+        browser.GetTabStripModel()->GetActiveWebContents();
+    if (!contents) {
+      return false;
+    }
+    const GURL& url = contents->GetVisibleURL();
+    return url.SchemeIs(extensions::kExtensionScheme) &&
+           url.host() == extension->id();
+  }
+  return true;
+}
+
+}  // namespace
 
 BrowserNativeWidgetAuraLinux::BrowserNativeWidgetAuraLinux(
     BrowserWidget* browser_widget,
@@ -52,10 +89,10 @@ views::Widget::InitParams BrowserNativeWidgetAuraLinux::GetWidgetParams(
   views::Widget::InitParams params(ownership);
   params.native_widget = this;
 
-  const WindowClass window_class = GetWindowClass();
-  params.wm_class_name = window_class.wm_class_name;
-  params.wm_class_class = window_class.wm_class_class;
-  params.wayland_app_id = window_class.wayland_app_id;
+  window_class_ = GetWindowClass();
+  params.wm_class_name = window_class_.wm_class_name;
+  params.wm_class_class = window_class_.wm_class_class;
+  params.wayland_app_id = window_class_.wayland_app_id;
   const char kX11WindowRoleBrowser[] = "browser";
   const char kX11WindowRolePopup[] = "pop-up";
   params.wm_role_name = browser_view()->browser()->GetType() ==
@@ -74,10 +111,8 @@ BrowserNativeWidgetAuraLinux::GetWindowClass() const {
   // Set up a custom WM_CLASS for some sorts of window types. This allows
   // task switchers in X11 environments to distinguish between main browser
   // windows and e.g app windows.
-  const BrowserWindowInterface& browser = *browser_view()->browser();
-  const bool is_app =
-      browser.GetType() == BrowserWindowInterface::Type::TYPE_APP ||
-      browser.GetType() == BrowserWindowInterface::Type::TYPE_APP_POPUP;
+  BrowserWindowInterface& browser = *browser_view()->browser();
+  const bool is_app = ShouldUseAppIdentity(browser);
   window_class.wm_class_name =
       is_app ? shell_integration_linux::GetWMClassFromAppName(
                    BrowserInitState::From(&browser)->create_params().app_name)
@@ -124,6 +159,20 @@ BrowserNativeWidgetAuraLinux::GetWindowClass() const {
   return window_class;
 }
 
+void BrowserNativeWidgetAuraLinux::UpdateWindowClass() {
+  if (!host_ || !browser_view() || !browser_view()->browser()) {
+    return;
+  }
+  const WindowClass window_class = GetWindowClass();
+  if (window_class == window_class_) {
+    return;
+  }
+  window_class_ = window_class;
+  host_->platform_window()->SetWindowClass(window_class.wm_class_name,
+                                           window_class.wm_class_class,
+                                           window_class.wayland_app_id);
+}
+
 void BrowserNativeWidgetAuraLinux::OnPerProfileDesktopEntryChanged(
     const base::FilePath& profile_path) {
   const BrowserWindowInterface* browser =
@@ -136,10 +185,7 @@ void BrowserNativeWidgetAuraLinux::OnPerProfileDesktopEntryChanged(
   // was open, so switch the window to the identity new windows of the profile
   // get. When an entry is removed, this runs before the file is deleted, so
   // the window never refers to a missing entry.
-  const WindowClass window_class = GetWindowClass();
-  host_->platform_window()->SetWindowClass(window_class.wm_class_name,
-                                           window_class.wm_class_class,
-                                           window_class.wayland_app_id);
+  UpdateWindowClass();
 }
 
 bool BrowserNativeWidgetAuraLinux::UseCustomFrame() const {

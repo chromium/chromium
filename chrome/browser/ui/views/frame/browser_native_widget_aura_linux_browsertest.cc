@@ -2,15 +2,23 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <algorithm>
+#include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "base/command_line.h"
 #include "base/strings/string_split.h"
+#include "base/strings/stringprintf.h"
+#include "base/test/run_until.h"
+#include "chrome/browser/extensions/api/tabs/windows_api.h"
+#include "chrome/browser/extensions/chrome_test_extension_loader.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/shell_integration_linux.h"
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/views/frame/browser_native_widget.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/browser_widget.h"
@@ -21,10 +29,20 @@
 #include "chrome/common/chrome_switches.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/test/base/in_process_browser_test.h"
+#include "chrome/test/base/ui_test_utils.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/test/browser_test.h"
+#include "content/public/test/browser_test_utils.h"
+#include "extensions/browser/api_test_utils.h"
+#include "extensions/common/extension.h"
+#include "extensions/test/test_extension_dir.h"
+#include "net/test/embedded_test_server/embedded_test_server.h"
+#include "third_party/skia/include/core/SkBitmap.h"
+#include "third_party/skia/include/core/SkColor.h"
 #include "ui/aura/window.h"
 #include "ui/aura/window_tree_host.h"
+#include "ui/gfx/codec/png_codec.h"
+#include "ui/gfx/geometry/size.h"
 #include "ui/gfx/x/connection.h"
 #include "ui/gfx/x/xproto.h"
 #include "ui/ozone/public/ozone_platform.h"
@@ -148,6 +166,115 @@ IN_PROC_BROWSER_TEST_F(BrowserNativeWidgetAuraLinuxWebAppFrameTest,
     profile->GetPrefs()->SetBoolean(prefs::kUseCustomChromeFrame,
                                     use_custom_frame);
     EXPECT_EQ(native_widget->UseCustomFrame(), use_custom_frame);
+  }
+}
+
+std::vector<gfx::Size> GetNetWmIconSizes(BrowserWindowInterface* browser) {
+  const x11::Window window =
+      static_cast<x11::Window>(browser->GetWindow()
+                                   ->GetNativeWindow()
+                                   ->GetHost()
+                                   ->GetAcceleratedWidget());
+  std::vector<uint32_t> data;
+  if (!x11::Connection::Get()->GetArrayProperty(
+          window, x11::Connection::Get()->GetAtom("_NET_WM_ICON"), &data)) {
+    return {};
+  }
+  std::vector<gfx::Size> sizes;
+  for (size_t i = 0; i + 1 < data.size();) {
+    const uint32_t w = data[i];
+    const uint32_t h = data[i + 1];
+    if (w == 0 || h == 0 || i + 2 + size_t{w} * h > data.size()) {
+      break;
+    }
+    sizes.emplace_back(w, h);
+    i += 2 + size_t{w} * h;
+  }
+  return sizes;
+}
+
+BrowserWindowInterface* OpenExtensionPopup(
+    Profile* profile,
+    const extensions::Extension* extension,
+    const GURL& url) {
+  ui_test_utils::BrowserCreatedObserver browser_created_observer;
+  auto function = base::MakeRefCounted<extensions::WindowsCreateFunction>();
+  function->set_extension(extension);
+  const std::string args = base::StringPrintf(
+      R"([{"type": "popup", "url": "%s"}])", url.spec().c_str());
+  EXPECT_TRUE(extensions::api_test_utils::RunFunctionAndReturnSingleResult(
+      function.get(), args, profile));
+  BrowserWindowInterface* popup = browser_created_observer.Wait();
+  EXPECT_TRUE(content::WaitForLoadStop(
+      popup->GetTabStripModel()->GetActiveWebContents()));
+  return popup;
+}
+
+using BrowserNativeWidgetAuraLinuxExtensionPopupTest = InProcessBrowserTest;
+
+// Extension popups on chrome-extension://<ext_id>/... get the 128px manifest
+// icon and extension WM_CLASS, while external web popups keep browser identity
+// and page favicon (crbug.com/40805844, crbug.com/469000733).
+IN_PROC_BROWSER_TEST_F(BrowserNativeWidgetAuraLinuxExtensionPopupTest,
+                       ExtensionOriginOnlyIconAndIdentity) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  extensions::TestExtensionDir ext_dir;
+  SkBitmap icon128;
+  icon128.allocN32Pixels(128, 128);
+  icon128.eraseColor(SK_ColorGREEN);
+  std::optional<std::vector<uint8_t>> png_bytes =
+      gfx::PNGCodec::EncodeBGRASkBitmap(icon128,
+                                        /*discard_transparency=*/false);
+  ASSERT_TRUE(png_bytes.has_value());
+  ext_dir.WriteFile(FILE_PATH_LITERAL("icon128.png"),
+                    std::string(png_bytes->begin(), png_bytes->end()));
+  ext_dir.WriteFile(FILE_PATH_LITERAL("popup.html"),
+                    "<html><title>Ext Popup</title></html>");
+  ext_dir.WriteManifest(R"({
+    "name": "Test Shell Extension",
+    "version": "1.0",
+    "manifest_version": 3,
+    "icons": {"128": "icon128.png"}
+  })");
+
+  Profile* const profile = browser()->GetProfile();
+  scoped_refptr<const extensions::Extension> extension =
+      extensions::ChromeTestExtensionLoader(profile).LoadExtension(
+          ext_dir.UnpackedPath());
+  ASSERT_TRUE(extension);
+
+  BrowserWindowInterface* const ext_popup = OpenExtensionPopup(
+      profile, extension.get(), extension->GetResourceURL("popup.html"));
+  // The manifest icon loads asynchronously.
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return BrowserView::GetBrowserViewForBrowser(ext_popup)
+               ->GetWindowAppIcon()
+               .Size() == gfx::Size(128, 128);
+  }));
+
+  BrowserWindowInterface* const web_popup = OpenExtensionPopup(
+      profile, extension.get(), embedded_test_server()->GetURL("/title1.html"));
+  EXPECT_NE(BrowserView::GetBrowserViewForBrowser(web_popup)
+                ->GetWindowAppIcon()
+                .Size(),
+            gfx::Size(128, 128));
+
+  if (ui::OzonePlatform::GetPlatformNameForTest() == "x11") {
+    const std::string desktop_id =
+        shell_integration_linux::GetXdgAppIdForWebApp(
+            web_app::GenerateApplicationNameFromAppId(extension->id()),
+            profile->GetPath());
+    EXPECT_EQ(GetWmClass(ext_popup),
+              (std::vector<std::string>{desktop_id, desktop_id, ""}));
+    EXPECT_TRUE(base::test::RunUntil([&] {
+      return std::ranges::contains(GetNetWmIconSizes(ext_popup),
+                                   gfx::Size(128, 128));
+    }));
+    EXPECT_EQ(GetWmClass(web_popup),
+              (std::vector<std::string>{
+                  shell_integration_linux::GetProgramClassName(),
+                  shell_integration_linux::GetProgramClassClass(), ""}));
   }
 }
 

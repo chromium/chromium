@@ -110,6 +110,15 @@ void BrowserDesktopWindowTreeHostLinux::AddAdditionalInitProperties(
       linux_ui_theme && linux_ui_theme->PreferDarkTheme();
 }
 
+void BrowserDesktopWindowTreeHostLinux::SetWindowIcons(
+    const gfx::ImageSkia& window_icon,
+    const gfx::ImageSkia& app_icon) {
+  if (native_widget_) {
+    native_widget_->UpdateWindowClass();
+  }
+  views::DesktopWindowTreeHostLinux::SetWindowIcons(window_icon, app_icon);
+}
+
 views::DesktopWindowTreeHost*
 BrowserDesktopWindowTreeHostLinux::AsDesktopWindowTreeHost() {
   return this;
@@ -274,6 +283,9 @@ void BrowserDesktopWindowTreeHostLinux::Show(
     ui::mojom::WindowShowState show_state,
     const gfx::Rect& restore_bounds) {
   CHECK(browser_view_);
+  if (native_widget_) {
+    native_widget_->UpdateWindowClass();
+  }
   DesktopWindowTreeHostLinux::Show(show_state, restore_bounds);
 
   const std::string& startup_id =

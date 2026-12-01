@@ -2346,14 +2346,24 @@ source_set("browser_tests") {
       sources += [ "browser_native_widget_aura_linux_browsertest.cc" ]
       deps += [
         ":browser_native_widget",
+        ":browser_view_header",
         "//chrome/browser:shell_integration_linux",
+        "//chrome/browser/extensions",
+        "//chrome/browser/extensions:test_support",
         "//chrome/browser/profiles:profile",
         "//chrome/browser/ui:browser_window_header",
+        "//chrome/browser/ui/tabs:tab_strip",
         "//chrome/browser/ui/web_applications/test:test_support_ui",
         "//chrome/browser/web_applications",
         "//chrome/browser/web_applications:web_applications_test_support",
         "//chrome/common",
+        "//extensions:test_support",
+        "//extensions/browser:test_support",
+        "//extensions/common",
+        "//skia",
         "//ui/aura",
+        "//ui/gfx",
+        "//ui/gfx/codec",
         "//ui/gfx/x",
         "//url",
       ]
@@ -2677,10 +2687,15 @@ if (is_linux) {
       "//chrome/browser/profiles:profile",
       "//chrome/browser/ui:browser_init_state",
       "//chrome/browser/ui/browser_window",
+      "//chrome/browser/ui/tabs:tab_strip",
       "//chrome/browser/web_applications",
       "//chrome/common:constants",
+      "//content/public/browser",
+      "//extensions/browser",
+      "//extensions/common",
       "//ui/ozone",
       "//ui/views",
+      "//url",
     ]
   }
 

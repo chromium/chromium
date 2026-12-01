@@ -62,11 +62,8 @@ class AppTabHelper : public content::WebContentsObserver,
   // If an app extension has not been set, returns empty id.
   ExtensionId GetExtensionAppId() const;
 
-  // If an app extension has been explicitly set for this WebContents its icon
-  // is returned.
-  //
-  // NOTE: the returned icon is larger than 16x16 (its size is
-  // extension_misc::EXTENSION_ICON_SMALLISH).
+  // Returns the loaded extension icon for this WebContents, or nullptr if none
+  // is set.
   SkBitmap* GetExtensionAppIcon();
 
  private:
@@ -79,9 +76,9 @@ class AppTabHelper : public content::WebContentsObserver,
                            const Extension* extension,
                            UnloadedExtensionReason reason) override;
 
-  // Resets app_icon_ and if `extension` is non-null uses ImageLoader to load
-  // the extension's image asynchronously.
-  void UpdateExtensionAppIcon(const Extension* extension);
+  // Resets `extension_app_icon_` and if `extension` is non-null uses
+  // ImageLoader to load the extension's image at `icon_size` asynchronously.
+  void UpdateExtensionAppIcon(const Extension* extension, int icon_size);
 
   const Extension* GetExtension(const ExtensionId& extension_app_id);
 

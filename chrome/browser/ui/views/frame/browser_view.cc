@@ -48,6 +48,7 @@
 #include "chrome/browser/enterprise/data_protection/data_protection_overlay_view.h"
 #include "chrome/browser/enterprise/isolated_mode/isolated_mode_settings_service_factory.h"
 #include "chrome/browser/enterprise/watermark/settings.h"
+#include "chrome/browser/extensions/app_tab_helper.h"
 #include "chrome/browser/extensions/browser_extension_window_controller.h"
 #include "chrome/browser/extensions/extension_util.h"
 #include "chrome/browser/feature_engagement/tracker_factory.h"
@@ -3847,7 +3848,19 @@ bool BrowserView::ShouldShowWindowIcon() const {
 ui::ImageModel BrowserView::GetWindowAppIcon() {
   web_app::AppBrowserController* app_controller =
       web_app::AppBrowserController::From(browser());
-  return app_controller ? app_controller->GetWindowAppIcon() : GetWindowIcon();
+  if (app_controller) {
+    return app_controller->GetWindowAppIcon();
+  }
+  if (browser_->GetType() == BrowserWindowInterface::Type::TYPE_APP_POPUP) {
+    if (auto* tab_helper =
+            extensions::AppTabHelper::FromWebContents(GetActiveWebContents())) {
+      if (const SkBitmap* icon = tab_helper->GetExtensionAppIcon()) {
+        return ui::ImageModel::FromImageSkia(
+            gfx::ImageSkia::CreateFrom1xBitmap(*icon));
+      }
+    }
+  }
+  return GetWindowIcon();
 }
 
 ui::ImageModel BrowserView::GetWindowIcon() {

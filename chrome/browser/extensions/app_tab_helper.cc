@@ -37,6 +37,7 @@
 #include "extensions/browser/extension_util.h"
 #include "extensions/browser/extension_web_contents_observer.h"
 #include "extensions/browser/image_loader.h"
+#include "extensions/common/constants.h"
 #include "extensions/common/extension.h"
 #include "extensions/common/extension_resource.h"
 #include "extensions/common/extension_urls.h"
@@ -96,7 +97,7 @@ void AppTabHelper::SetExtensionApp(const Extension* extension) {
 
   extension_app_ = extension;
 
-  UpdateExtensionAppIcon(extension_app_);
+  UpdateExtensionAppIcon(extension_app_, extension_misc::EXTENSION_ICON_SMALL);
 
 #if BUILDFLAG(ENABLE_SESSION_SERVICE)
   if (extension_app_) {
@@ -156,10 +157,20 @@ void AppTabHelper::DidFinishNavigation(
     if (extension && AppLaunchInfo::GetFullLaunchURL(extension).is_valid()) {
       CHECK(extension->is_app(), base::NotFatalUntil::M161);
       SetExtensionApp(extension);
+    } else if (browser->GetType() ==
+               BrowserWindowInterface::Type::TYPE_APP_POPUP) {
+      const GURL& url = navigation_handle->GetURL();
+      const bool is_extension_page =
+          extension && enabled_extensions.Contains(extension->id()) &&
+          url.SchemeIs(extensions::kExtensionScheme) &&
+          url.host() == extension->id();
+      UpdateExtensionAppIcon(is_extension_page ? extension : nullptr,
+                             extension_misc::EXTENSION_ICON_LARGE);
     }
   } else {
     UpdateExtensionAppIcon(
-        enabled_extensions.GetExtensionOrAppByURL(navigation_handle->GetURL()));
+        enabled_extensions.GetExtensionOrAppByURL(navigation_handle->GetURL()),
+        extension_misc::EXTENSION_ICON_SMALL);
   }
 }
 
@@ -174,21 +185,23 @@ const Extension* AppTabHelper::GetExtension(
       extension_app_id);
 }
 
-void AppTabHelper::UpdateExtensionAppIcon(const Extension* extension) {
+void AppTabHelper::UpdateExtensionAppIcon(const Extension* extension,
+                                          int icon_size) {
   extension_app_icon_.reset();
   // Ensure previously enqueued callbacks are ignored.
   image_loader_ptr_factory_.InvalidateWeakPtrs();
 
   // Enqueue OnImageLoaded callback.
   if (extension) {
+    ExtensionResource icon_resource = IconsInfo::GetIconResource(
+        extension, icon_size, ExtensionIconSet::Match::kBigger);
+    if (icon_resource.empty()) {
+      icon_resource = IconsInfo::GetIconResource(
+          extension, icon_size, ExtensionIconSet::Match::kSmaller);
+    }
     ImageLoader* loader = ImageLoader::Get(profile_);
     loader->LoadImageAsync(
-        extension,
-        IconsInfo::GetIconResource(extension,
-                                   extension_misc::EXTENSION_ICON_SMALL,
-                                   ExtensionIconSet::Match::kBigger),
-        gfx::Size(extension_misc::EXTENSION_ICON_SMALL,
-                  extension_misc::EXTENSION_ICON_SMALL),
+        extension, icon_resource, gfx::Size(icon_size, icon_size),
         base::BindOnce(&AppTabHelper::OnImageLoaded,
                        image_loader_ptr_factory_.GetWeakPtr()));
   }
