@@ -700,6 +700,16 @@ bool IntersectionGeometry::ClipToRoot(const RootAndTarget& root_and_target,
 
   const LayoutObject* target = root_and_target.target;
 
+  // With object-fit, the child frame can extend past the embedded object's
+  // content box. Apply the object's overflow clip to the intersection rect,
+  // as we do when painting.
+  if (IsForFrameViewportIntersection() && target->IsEmbeddedObject() &&
+      target->ShouldClipOverflowAlongEitherAxis() &&
+      !unclipped_intersection_rect.InclusiveIntersect(
+          gfx::RectF(To<LayoutBox>(target)->OverflowClipRect()))) {
+    return false;
+  }
+
   const LayoutBox* local_ancestor = nullptr;
 
   bool ignore_local_clip_path = false;

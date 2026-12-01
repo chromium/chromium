@@ -139,6 +139,13 @@ void LayoutEmbeddedContent::PropagateZoomFactor(double zoom_factor) {
   }
 }
 
+bool LayoutEmbeddedContent::IsPointInEmbeddedContent(
+    const PhysicalOffset& point) const {
+  NOT_DESTROYED();
+  return PhysicalContentBoxRect().Contains(point) &&
+         ReplacedContentRect().Contains(point);
+}
+
 bool LayoutEmbeddedContent::NodeAtPointOverEmbeddedContentView(
     HitTestResult& result,
     const HitTestLocation& hit_test_location,
@@ -154,10 +161,8 @@ bool LayoutEmbeddedContent::NodeAtPointOverEmbeddedContentView(
   // content does not cover, or the resizer area).
   if ((inside || hit_test_location.IsRectBasedTest()) && !had_result &&
       result.InnerNode() == GetNode()) {
-    bool is_over_content_view =
-        PhysicalContentBoxRect().Contains(result.LocalPoint()) &&
-        ReplacedContentRect().Contains(result.LocalPoint()) &&
-        !result.IsOverResizer();
+    bool is_over_content_view = IsPointInEmbeddedContent(result.LocalPoint()) &&
+                                !result.IsOverResizer();
     result.SetIsOverEmbeddedContentView(is_over_content_view);
   }
   return inside;

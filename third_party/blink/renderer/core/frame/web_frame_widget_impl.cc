@@ -367,13 +367,13 @@ viz::FrameSinkId GetRemoteFrameSinkId(const HitTestResult& result) {
     return viz::FrameSinkId();
   }
 
-  LayoutObject* object = node->GetLayoutObject();
-  if (!object || !object->IsBox()) {
+  auto* embedded_content =
+      DynamicTo<LayoutEmbeddedContent>(node->GetLayoutObject());
+  if (!embedded_content) {
     return viz::FrameSinkId();
   }
 
-  PhysicalOffset local_point(ToRoundedPoint(result.LocalPoint()));
-  if (!To<LayoutBox>(object)->PhysicalContentBoxRect().Contains(local_point)) {
+  if (!embedded_content->IsPointInEmbeddedContent(result.LocalPoint())) {
     return viz::FrameSinkId();
   }
 
@@ -1052,18 +1052,19 @@ viz::FrameSinkId WebFrameWidgetImpl::GetFrameSinkIdAtPoint(
   viz::FrameSinkId remote_frame_sink_id = GetRemoteFrameSinkId(result);
   if (remote_frame_sink_id.is_valid()) {
     gfx::PointF local_point(result.LocalPoint());
-    LayoutObject* object = result_node->GetLayoutObject();
-    if (auto* box = DynamicTo<LayoutBox>(object)) {
-      local_point -= gfx::Vector2dF(box->PhysicalContentBoxRect().offset);
-    }
+    local_point -=
+        gfx::Vector2dF(To<LayoutEmbeddedContent>(result_node->GetLayoutObject())
+                           ->ReplacedContentRect()
+                           .offset);
 
     *local_point_in_dips = widget_base_->BlinkSpaceToDIPs(local_point);
     return remote_frame_sink_id;
   }
 
   // Return the FrameSinkId for the current widget if the point did not hit
-  // test to a remote frame, or the point is outside of the remote frame's
-  // content box, or the remote frame doesn't have a valid FrameSinkId yet.
+  // test to a remote frame, or the point is outside the part of the content
+  // box that the remote frame covers, or the remote frame doesn't have a valid
+  // FrameSinkId yet.
   return frame_sink_id_;
 }
 

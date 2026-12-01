@@ -8183,6 +8183,7 @@ data/frame_tree/frame-detached-in-animationstart-event-oopif.html
 data/frame_tree/frame-detached-in-animationstart-event-samesiteframe.html
 data/frame_tree/frame-detached-in-animationstart-event.html
 data/frame_tree/legacy_frameset.html
+data/frame_tree/object_fit_svg.html
 data/frame_tree/oopif_form_scroll_main.html
 data/frame_tree/oopif_hit_test_layer_squashing.html
 data/frame_tree/oopif_hit_test_watermark.html

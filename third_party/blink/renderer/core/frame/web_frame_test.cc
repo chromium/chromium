@@ -86,6 +86,7 @@
 #include "third_party/blink/public/mojom/frame/find_in_page.mojom-blink.h"
 #include "third_party/blink/public/mojom/frame/frame.mojom-blink.h"
 #include "third_party/blink/public/mojom/frame/frame_owner_properties.mojom-blink.h"
+#include "third_party/blink/public/mojom/frame/intrinsic_sizing_info.mojom-blink.h"
 #include "third_party/blink/public/mojom/frame/viewport_intersection_state.mojom-blink.h"
 #include "third_party/blink/public/mojom/page/draggable_region.mojom-blink.h"
 #include "third_party/blink/public/mojom/page_state/page_state.mojom-blink.h"
@@ -11980,6 +11981,58 @@ TEST_F(WebFrameTest, RotatedIframeViewportIntersection) {
   remote_frame->Detach();
 }
 
+TEST_F(WebFrameTest, RotatedFittedObjectViewportIntersection) {
+  frame_test_helpers::WebViewHelper web_view_helper;
+  web_view_helper.Initialize();
+  WebViewImpl* web_view = web_view_helper.GetWebView();
+  web_view->Resize(gfx::Size(800, 600));
+  InitializeWithHTML(*web_view->MainFrameImpl()->GetFrame(), R"HTML(
+<!DOCTYPE html>
+<style>
+  object {
+    position: absolute;
+    top: 200px;
+    left: 200px;
+    width: 100px;
+    height: 100px;
+    object-fit: contain;
+    transform: rotate(45deg);
+  }
+</style>
+<object type="text/html" data="about:blank"></object>
+  )HTML");
+  LocalFrameView* main_frame_view =
+      web_view->MainFrameImpl()->GetFrame()->View();
+  main_frame_view->UpdateAllLifecyclePhasesForTest();
+  RunPendingTasks();
+  TestViewportIntersection remote_frame_host;
+  WebRemoteFrameImpl* remote_frame = frame_test_helpers::CreateRemote();
+  frame_test_helpers::SwapRemoteFrame(
+      web_view_helper.LocalMainFrame()->FirstChild(), remote_frame,
+      remote_frame_host.BindNewAssociatedRemote());
+  // The child frame reports the natural dimensions of a 16x8 SVG document.
+  remote_frame->GetFrame()->IntrinsicSizingInfoOfChildChanged(
+      mojom::blink::IntrinsicSizingInfo::New(
+          gfx::SizeF(16, 8), gfx::SizeF(16, 8), /*has_width=*/true,
+          /*has_height=*/true, /*is_cleared=*/false));
+  main_frame_view->UpdateAllLifecyclePhasesForTest();
+  RunPendingTasks();
+
+  // The child frame is fitted to 100x50 in the center of the object.
+  gfx::Rect frame_rect(remote_frame->GetFrame()->View()->Size());
+  ASSERT_EQ(gfx::Rect(0, 0, 100, 50), frame_rect);
+  const auto& state = remote_frame_host.GetIntersectionState();
+  ASSERT_FALSE(state->viewport_intersection.IsEmpty());
+  EXPECT_TRUE(frame_rect.Contains(state->viewport_intersection));
+  ASSERT_FALSE(state->main_frame_intersection.IsEmpty());
+  EXPECT_TRUE(frame_rect.Contains(state->main_frame_intersection));
+  gfx::PointF frame_center =
+      state->main_frame_transform.MapPoint(gfx::PointF(50, 25));
+  EXPECT_NEAR(250, frame_center.x(), 1);
+  EXPECT_NEAR(250, frame_center.y(), 1);
+  remote_frame->Detach();
+}
+
 TEST_F(WebFrameTest, ImageDocumentLoadResponseEnd) {
   // Loading an image resource directly generates an ImageDocument with
   // the document loader feeding image data into the resource of a generated
@@ -15836,6 +15889,54 @@ TEST_F(WebFrameTest, LargeScaleRemoteFrameCompositingScaleFactor) {
   // The compositing scale factor is at most 5.0 irrespective of iframe scale.
   EXPECT_EQ(remote_frame->GetFrame()->View()->GetCompositingScaleFactor(),
             5.0f);
+}
+
+TEST_F(WebFrameTest, FittedObjectRemoteFrameCompositingScaleFactor) {
+  frame_test_helpers::WebViewHelper web_view_helper;
+  web_view_helper.Initialize();
+
+  WebViewImpl* web_view = web_view_helper.GetWebView();
+  web_view->Resize(gfx::Size(800, 800));
+  InitializeWithHTML(*web_view->MainFrameImpl()->GetFrame(), R"HTML(
+      <!DOCTYPE html>
+      <style>
+        object {
+          position: absolute;
+          top: 200px;
+          left: 200px;
+          width: 100px;
+          height: 100px;
+          object-fit: contain;
+          transform-origin: top left;
+          transform: perspective(200px) rotateX(45deg);
+        }
+      </style>
+      <object type="text/html" data="about:blank"></object>
+  )HTML");
+  LocalFrameView* main_frame_view =
+      web_view->MainFrameImpl()->GetFrame()->View();
+  main_frame_view->UpdateAllLifecyclePhasesForTest();
+  RunPendingTasks();
+
+  WebRemoteFrameImpl* remote_frame = frame_test_helpers::CreateRemote();
+  frame_test_helpers::SwapRemoteFrame(
+      web_view_helper.LocalMainFrame()->FirstChild(), remote_frame);
+  // The child frame reports the natural dimensions of a 16x8 SVG document.
+  remote_frame->GetFrame()->IntrinsicSizingInfoOfChildChanged(
+      mojom::blink::IntrinsicSizingInfo::New(
+          gfx::SizeF(16, 8), gfx::SizeF(16, 8), /*has_width=*/true,
+          /*has_height=*/true, /*is_cleared=*/false));
+
+  // The compositing scale factor is updated in RunPostLifecycleSteps().
+  main_frame_view->UpdateAllLifecyclePhasesForTest();
+  RunPendingTasks();
+
+  // The child frame is fitted to 100x50 at y=25 in the object. With a
+  // perspective transform, the compositing scale factor depends on the origin
+  // of the child frame.
+  ASSERT_EQ(gfx::Size(100, 50), remote_frame->GetFrame()->View()->Size());
+  EXPECT_NEAR(remote_frame->GetFrame()->View()->GetCompositingScaleFactor(),
+              1.10f, 0.01f);
 }
 
 TEST_F(WebFrameTest, VerticalRLScrollOffset) {

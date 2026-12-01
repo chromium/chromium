@@ -61,6 +61,12 @@ class CORE_EXPORT LayoutEmbeddedContent : public LayoutReplaced {
   PhysicalRect ReplacedContentRectFrom(
       const PhysicalRect& base_content_rect) const override;
 
+  // True if `point`, in the local coordinates of this box, is inside the
+  // embedded content. With object-fit, the embedded content is laid out in the
+  // replaced content rect, which can extend past the content box or cover only
+  // part of it, so the point must be inside both rects.
+  bool IsPointInEmbeddedContent(const PhysicalOffset& point) const;
+
   void UpdateOnEmbeddedContentViewChange();
   void UpdateGeometry(EmbeddedContentView&);
 

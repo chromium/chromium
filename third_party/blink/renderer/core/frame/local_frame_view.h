@@ -315,6 +315,8 @@ class CORE_EXPORT LocalFrameView final
   std::optional<NaturalSizingInfo> GetNaturalDimensions() const override;
   void ClearNaturalDimensions() override;
 
+  bool ContainsSVGDocument() const override;
+
   void Dispose();
   void ZoomFactorChanged(float zoom_factor) override;
   void InvalidateAllCustomScrollbarsOnActiveChanged();

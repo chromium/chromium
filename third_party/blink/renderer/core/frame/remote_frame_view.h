@@ -74,6 +74,8 @@ class CORE_EXPORT RemoteFrameView final
   void SetNaturalDimensions(const NaturalSizingInfo& size_info);
   void ClearNaturalDimensions() override;
 
+  bool ContainsSVGDocument() const override;
+
   bool CanThrottleRendering() const override;
   void VisibilityForThrottlingChanged() override;
   void VisibilityChanged(blink::mojom::FrameVisibility visibility) override;

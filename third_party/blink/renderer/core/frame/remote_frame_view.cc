@@ -192,7 +192,7 @@ gfx::Rect RemoteFrameView::ComputeCompositingRect() const {
   TransformState local_root_transform_state(
       TransformState::kApplyTransformDirection);
   local_root_transform_state.Move(
-      owner_layout_object->PhysicalContentBoxRect().offset);
+      owner_layout_object->ReplacedContentRect().offset);
   owner_layout_object->MapLocalToAncestor(
       nullptr, local_root_transform_state,
       {MapCoordinatesMode::kTraverseDocumentBoundaries});
@@ -260,7 +260,7 @@ void RemoteFrameView::UpdateCompositingScaleFactor() {
   TransformState local_root_transform_state(
       TransformState::kApplyTransformDirection);
   local_root_transform_state.Move(
-      owner_layout_object->PhysicalContentBoxRect().offset);
+      owner_layout_object->ReplacedContentRect().offset);
   owner_layout_object->MapLocalToAncestor(
       nullptr, local_root_transform_state,
       {MapCoordinatesMode::kTraverseDocumentBoundaries});
@@ -461,6 +461,14 @@ void RemoteFrameView::SetNaturalDimensions(const NaturalSizingInfo& size_info) {
 
 void RemoteFrameView::ClearNaturalDimensions() {
   natural_sizing_info_ = std::nullopt;
+}
+
+bool RemoteFrameView::ContainsSVGDocument() const {
+  // This frame's document is in another process, so its type cannot be
+  // checked here. Use a heuristic instead: an SVG document sends its natural
+  // sizing info to this frame, so the frame is assumed to contain an SVG
+  // document while it has that info.
+  return natural_sizing_info_.has_value();
 }
 
 uint32_t RemoteFrameView::Print(const gfx::Rect& rect,

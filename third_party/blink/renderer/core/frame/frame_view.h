@@ -41,6 +41,9 @@ class CORE_EXPORT FrameView : public EmbeddedContentView {
   virtual std::optional<NaturalSizingInfo> GetNaturalDimensions() const = 0;
   virtual void ClearNaturalDimensions() = 0;
 
+  // True if this frame contains an SVG document.
+  virtual bool ContainsSVGDocument() const = 0;
+
   // Returns true if this frame could potentially skip rendering and avoid
   // scheduling visual updates.
   virtual bool CanThrottleRendering() const = 0;

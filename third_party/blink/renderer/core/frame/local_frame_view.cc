@@ -1491,6 +1491,11 @@ void LocalFrameView::ClearNaturalDimensions() {
   needs_responsive_iframe_resize_ = false;
 }
 
+bool LocalFrameView::ContainsSVGDocument() const {
+  const Document* document = frame_->GetDocument();
+  return document && document->IsSVGDocument();
+}
+
 void LocalFrameView::UpdateGeometry() {
   LayoutEmbeddedContent* layout = GetLayoutEmbeddedContent();
   if (!layout)

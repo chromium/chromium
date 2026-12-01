@@ -170,10 +170,10 @@ void FrameView::UpdateViewportIntersection(
     // First transform to box coordinates of the iframe element...
     owner_layout_object->MapAncestorToLocal(
         nullptr, parent_frame_to_iframe_content_transform, map_flags);
-    // ... then apply content_box_offset to translate to the coordinate of the
-    // child frame.
+    // ... then apply the replaced content offset to translate to the
+    // coordinate of the child frame.
     parent_frame_to_iframe_content_transform.Move(
-        owner_layout_object->PhysicalContentBoxRect().offset);
+        owner_layout_object->ReplacedContentRect().offset);
     gfx::Transform matrix =
         parent_frame_to_iframe_content_transform.AccumulatedTransform()
             .InverseOrIdentity();
@@ -197,7 +197,7 @@ void FrameView::UpdateViewportIntersection(
       // content rect.
       // TODO(crbug.com/1266676): This should be
       //   viewport_intersection.Intersect(gfx::Rect(gfx::Point(),
-      //       owner_layout_object->PhysicalContentBoxRect().size));
+      //       owner_layout_object->ReplacedContentRect().size));
       // but it exposes a bug of incorrect origin of viewport_intersection in
       // multicol.
       gfx::Point origin = viewport_intersection.origin();
@@ -205,7 +205,7 @@ void FrameView::UpdateViewportIntersection(
       viewport_intersection.set_origin(origin);
       gfx::Size size = viewport_intersection.size();
       size.SetToMin(
-          ToRoundedSize(owner_layout_object->PhysicalContentBoxRect().size));
+          ToRoundedSize(owner_layout_object->ReplacedContentRect().size));
       viewport_intersection.set_size(size);
     }
 
@@ -223,7 +223,7 @@ void FrameView::UpdateViewportIntersection(
       }
       // TODO(crbug.com/1266676): This should be
       //   mainframe_intersection.Intersect(gfx::Rect(gfx::Point(),
-      //       owner_layout_object->PhysicalContentBoxRect().size));
+      //       owner_layout_object->ReplacedContentRect().size));
       // but it exposes a bug of incorrect origin of mainframe_intersection in
       // multicol.
       gfx::Point origin = mainframe_intersection.origin();
@@ -231,7 +231,7 @@ void FrameView::UpdateViewportIntersection(
       mainframe_intersection.set_origin(origin);
       gfx::Size size = mainframe_intersection.size();
       size.SetToMin(
-          ToRoundedSize(owner_layout_object->PhysicalContentBoxRect().size));
+          ToRoundedSize(owner_layout_object->ReplacedContentRect().size));
       mainframe_intersection.set_size(size);
     }
 
@@ -247,7 +247,7 @@ void FrameView::UpdateViewportIntersection(
     owner_layout_object->MapAncestorToLocal(nullptr, child_frame_to_root_frame,
                                             map_flags);
     child_frame_to_root_frame.Move(
-        owner_layout_object->PhysicalContentBoxRect().offset);
+        owner_layout_object->ReplacedContentRect().offset);
     main_frame_transform_matrix =
         child_frame_to_root_frame.AccumulatedTransform();
   }

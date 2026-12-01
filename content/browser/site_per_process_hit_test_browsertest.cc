@@ -21,6 +21,7 @@
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_future.h"
 #include "base/test/test_timeouts.h"
 #include "build/build_config.h"
 #include "components/input/cursor_manager.h"
@@ -6981,6 +6982,81 @@ IN_PROC_BROWSER_TEST_F(SitePerProcessHitTestBrowserTest, HitTestClippedFrame) {
 // Verify InputTargetClient works within an OOPIF process.
 IN_PROC_BROWSER_TEST_F(SitePerProcessHitTestBrowserTest, HitTestNestedFrames) {
   HitTestNestedFramesHelper(shell(), embedded_test_server());
+}
+
+class SitePerProcessObjectFitHitTestBrowserTest
+    : public SitePerProcessHitTestBrowserTest {
+ public:
+  SitePerProcessObjectFitHitTestBrowserTest() {
+    feature_list_.InitAndEnableFeature(
+        blink::features::kSVGEmbeddedAsReplacedElement);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+// Verify that InputTargetClient targets a cross-site SVG document in an
+// <object> at its replaced content rect, and maps points relative to it.
+IN_PROC_BROWSER_TEST_F(SitePerProcessObjectFitHitTestBrowserTest,
+                       HitTestFittedSvgObject) {
+  // A 100x50 <object> with 10px of padding and `object-fit: none` embeds a
+  // cross-site 90x90 SVG document, which is centered in the content box, at
+  // (15, -10) of the border box, and clipped to the content box.
+  GURL main_url(embedded_test_server()->GetURL(
+      "a.com", "/frame_tree/object_fit_svg.html"));
+  EXPECT_TRUE(NavigateToURL(shell(), main_url));
+
+  RenderFrameHostImpl* root = web_contents()->GetPrimaryMainFrame();
+  RenderFrameHostImpl* child = root->child_at(0)->current_frame_host();
+  ASSERT_TRUE(child->IsCrossProcessSubframe());
+
+  // The natural size of the SVG document reaches the parent asynchronously;
+  // wait until the child frame has been resized to it.
+  EXPECT_EQ(true, EvalJs(child, R"(new Promise(resolve => {
+        (function check() {
+          if (innerWidth == 90 && innerHeight == 90) {
+            resolve(true);
+          } else {
+            requestAnimationFrame(check);
+          }
+        })();
+      }))"));
+  WaitForHitTestData(child);
+
+  auto frame_sink_id = [](RenderFrameHostImpl* frame) {
+    return frame->GetRenderWidgetHost()->GetView()->GetFrameSinkId();
+  };
+  struct {
+    gfx::PointF point;
+    viz::FrameSinkId expected_id;
+    gfx::PointF expected_point;
+  } cases[] = {
+      // In the content box, left of the SVG document: the main frame.
+      {gfx::PointF(12, 35), frame_sink_id(root), gfx::PointF(12, 35)},
+      // In the SVG document: the child, relative to the document.
+      {gfx::PointF(60, 35), frame_sink_id(child), gfx::PointF(45, 45)},
+      // In the SVG document, under half a pixel from its right edge: the child.
+      {gfx::PointF(104.7, 35), frame_sink_id(child), gfx::PointF(89.7, 45)},
+      // In the padding, which the SVG document extends into but the content
+      // box clips: the main frame.
+      {gfx::PointF(60, 5), frame_sink_id(root), gfx::PointF(60, 5)},
+  };
+  for (const auto& test_case : cases) {
+    SCOPED_TRACE(test_case.point.ToString());
+    base::test::TestFuture<viz::FrameSinkId, gfx::PointF> future;
+    root->GetRenderWidgetHost()
+        ->GetRenderInputRouter()
+        ->input_target_client()
+        ->FrameSinkIdAt(
+            test_case.point, 0,
+            future.GetCallback<const viz::FrameSinkId&, const gfx::PointF&>());
+    EXPECT_EQ(test_case.expected_id, future.Get<0>());
+    EXPECT_NEAR(test_case.expected_point.x(), future.Get<1>().x(),
+                kHitTestLowTolerance);
+    EXPECT_NEAR(test_case.expected_point.y(), future.Get<1>().y(),
+                kHitTestLowTolerance);
+  }
 }
 
 IN_PROC_BROWSER_TEST_F(SitePerProcessHitTestBrowserTest,
