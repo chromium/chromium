@@ -59,7 +59,7 @@ INSTANTIATE_TEST_SUITE_P(
 IN_PROC_BROWSER_TEST_P(SingleClientPrintersSyncTest, NoPrinters) {
   ASSERT_TRUE(SetupSync());
   EXPECT_EQ(0, GetPrinterCount(0));
-  EXPECT_TRUE(ServerPrinterMatchChecker(IsEmpty()).Wait());
+  EXPECT_TRUE(ServerPrinterMatchChecker(GetFakeServer(), IsEmpty()).Wait());
 }
 
 IN_PROC_BROWSER_TEST_P(SingleClientPrintersSyncTest, SingleNewPrinter) {
@@ -68,9 +68,10 @@ IN_PROC_BROWSER_TEST_P(SingleClientPrintersSyncTest, SingleNewPrinter) {
   AddPrinter(GetPrinterStore(0), CreateTestPrinter(0));
   EXPECT_EQ(1, GetPrinterCount(0));
 
-  EXPECT_TRUE(ServerPrinterMatchChecker(
-                  ElementsAre(MatchesPrinter(CreateTestPrinter(0))))
-                  .Wait());
+  EXPECT_TRUE(
+      ServerPrinterMatchChecker(
+          GetFakeServer(), ElementsAre(MatchesPrinter(CreateTestPrinter(0))))
+          .Wait());
 }
 
 // Verify editing a printer updates the server entity.
@@ -78,9 +79,10 @@ IN_PROC_BROWSER_TEST_P(SingleClientPrintersSyncTest, EditPrinter) {
   ASSERT_TRUE(SetupSync());
 
   AddPrinter(GetPrinterStore(0), CreateTestPrinter(0));
-  ASSERT_TRUE(ServerPrinterMatchChecker(
-                  ElementsAre(MatchesPrinter(CreateTestPrinter(0))))
-                  .Wait());
+  ASSERT_TRUE(
+      ServerPrinterMatchChecker(
+          GetFakeServer(), ElementsAre(MatchesPrinter(CreateTestPrinter(0))))
+          .Wait());
 
   ASSERT_TRUE(
       EditPrinterDescription(GetPrinterStore(0), 0, "Updated description"));
@@ -90,7 +92,8 @@ IN_PROC_BROWSER_TEST_P(SingleClientPrintersSyncTest, EditPrinter) {
   chromeos::Printer expected_printer = CreateTestPrinter(0);
   expected_printer.set_description("Updated description");
   EXPECT_TRUE(
-      ServerPrinterMatchChecker(ElementsAre(MatchesPrinter(expected_printer)))
+      ServerPrinterMatchChecker(GetFakeServer(),
+                                ElementsAre(MatchesPrinter(expected_printer)))
           .Wait());
 }
 
@@ -100,13 +103,14 @@ IN_PROC_BROWSER_TEST_P(SingleClientPrintersSyncTest, RemovePrinter) {
 
   AddPrinter(GetPrinterStore(0), CreateTestPrinter(0));
   ASSERT_EQ(1, GetPrinterCount(0));
-  ASSERT_TRUE(ServerPrinterMatchChecker(
-                  ElementsAre(MatchesPrinter(CreateTestPrinter(0))))
-                  .Wait());
+  ASSERT_TRUE(
+      ServerPrinterMatchChecker(
+          GetFakeServer(), ElementsAre(MatchesPrinter(CreateTestPrinter(0))))
+          .Wait());
 
   RemovePrinter(GetPrinterStore(0), 0);
   EXPECT_EQ(0, GetPrinterCount(0));
-  EXPECT_TRUE(ServerPrinterMatchChecker(IsEmpty()).Wait());
+  EXPECT_TRUE(ServerPrinterMatchChecker(GetFakeServer(), IsEmpty()).Wait());
 }
 
 // Verify that merging data added before sync works.
@@ -117,9 +121,10 @@ IN_PROC_BROWSER_TEST_P(SingleClientPrintersSyncTest, AddBeforeSetup) {
   ASSERT_EQ(1, GetPrinterCount(0));
 
   ASSERT_TRUE(SetupSync());
-  EXPECT_TRUE(ServerPrinterMatchChecker(
-                  ElementsAre(MatchesPrinter(CreateTestPrinter(0))))
-                  .Wait());
+  EXPECT_TRUE(
+      ServerPrinterMatchChecker(
+          GetFakeServer(), ElementsAre(MatchesPrinter(CreateTestPrinter(0))))
+          .Wait());
 }
 
 // Verify that adding a print server printer retains the print server URI.

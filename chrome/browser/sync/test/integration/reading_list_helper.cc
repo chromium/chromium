@@ -54,8 +54,10 @@ std::unique_ptr<syncer::LoopbackServerEntity> CreateTestReadingListEntity(
 }
 
 ServerReadingListURLsEqualityChecker::ServerReadingListURLsEqualityChecker(
+    fake_server::FakeServer* fake_server,
     const std::set<GURL>& expected_urls)
-    : expected_urls_(std::move(expected_urls)) {}
+    : FakeServerMatchStatusChecker(fake_server),
+      expected_urls_(std::move(expected_urls)) {}
 
 ServerReadingListURLsEqualityChecker::~ServerReadingListURLsEqualityChecker() =
     default;
@@ -102,8 +104,10 @@ void LocalReadingListURLsEqualityChecker::ReadingListDidApplyChanges(
 }
 
 ServerReadingListTitlesEqualityChecker::ServerReadingListTitlesEqualityChecker(
+    fake_server::FakeServer* fake_server,
     std::set<std::string> expected_titles)
-    : expected_titles_(std::move(expected_titles)) {}
+    : FakeServerMatchStatusChecker(fake_server),
+      expected_titles_(std::move(expected_titles)) {}
 
 ServerReadingListTitlesEqualityChecker::
     ~ServerReadingListTitlesEqualityChecker() = default;

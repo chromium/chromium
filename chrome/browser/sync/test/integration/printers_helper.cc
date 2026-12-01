@@ -177,8 +177,10 @@ bool PrintersMatchChecker::IsExitConditionSatisfied(std::ostream* os) {
   return AllProfilesContainSamePrinters(profiles_, os);
 }
 
-ServerPrinterMatchChecker::ServerPrinterMatchChecker(const Matcher& matcher)
-    : matcher_(matcher) {}
+ServerPrinterMatchChecker::ServerPrinterMatchChecker(
+    fake_server::FakeServer* fake_server,
+    const Matcher& matcher)
+    : FakeServerMatchStatusChecker(fake_server), matcher_(matcher) {}
 
 ServerPrinterMatchChecker::~ServerPrinterMatchChecker() = default;
 

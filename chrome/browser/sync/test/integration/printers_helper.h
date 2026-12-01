@@ -25,6 +25,10 @@ namespace content {
 class BrowserContext;
 }
 
+namespace fake_server {
+class FakeServer;
+}  // namespace fake_server
+
 namespace syncer {
 class SyncServiceImpl;
 }  // namespace syncer
@@ -98,7 +102,9 @@ class ServerPrinterMatchChecker
  public:
   using Matcher = testing::Matcher<std::vector<sync_pb::PrinterSpecifics>>;
 
-  explicit ServerPrinterMatchChecker(const Matcher& matcher);
+  // `fake_server` must not be null and must outlive `this`.
+  ServerPrinterMatchChecker(fake_server::FakeServer* fake_server,
+                            const Matcher& matcher);
   ~ServerPrinterMatchChecker() override;
 
   // StatusChangeChecker implementation.

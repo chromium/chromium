@@ -126,7 +126,9 @@ IN_PROC_BROWSER_TEST_P(SingleClientReadingListSyncTest,
 
   EXPECT_TRUE(model()->NeedsExplicitUploadToSyncServer(kLocalUrl));
   EXPECT_FALSE(model()->NeedsExplicitUploadToSyncServer(kAccountUrl));
-  EXPECT_TRUE(ServerReadingListURLsEqualityChecker({{kAccountUrl}}).Wait());
+  EXPECT_TRUE(
+      ServerReadingListURLsEqualityChecker(GetFakeServer(), {{kAccountUrl}})
+          .Wait());
   EXPECT_TRUE(model()->NeedsExplicitUploadToSyncServer(kLocalUrl));
   EXPECT_FALSE(model()->NeedsExplicitUploadToSyncServer(kAccountUrl));
 }
@@ -147,7 +149,7 @@ IN_PROC_BROWSER_TEST_P(SingleClientReadingListSyncTest,
 
   model()->RemoveEntryByURL(kUrl, kLocation);
   ASSERT_THAT(model()->size(), Eq(0ul));
-  EXPECT_TRUE(ServerReadingListURLsEqualityChecker({}).Wait());
+  EXPECT_TRUE(ServerReadingListURLsEqualityChecker(GetFakeServer(), {}).Wait());
 
   EXPECT_THAT(GetFakeServer()->GetCommittedDeletionOrigins(
                   syncer::DataType::READING_LIST),
@@ -173,7 +175,7 @@ IN_PROC_BROWSER_TEST_P(SingleClientReadingListSyncTest,
 
   model()->DeleteAllEntries(kLocation);
   ASSERT_THAT(model()->size(), Eq(0ul));
-  EXPECT_TRUE(ServerReadingListURLsEqualityChecker({}).Wait());
+  EXPECT_TRUE(ServerReadingListURLsEqualityChecker(GetFakeServer(), {}).Wait());
 
   EXPECT_THAT(
       GetFakeServer()->GetCommittedDeletionOrigins(
@@ -266,7 +268,7 @@ IN_PROC_BROWSER_TEST_P(SingleClientReadingListSyncTest,
 
   // Verify that the server entries are updated.
   EXPECT_TRUE(ServerReadingListTitlesEqualityChecker(
-                  {{kNewAccountTitle, kNewCommonTitle}})
+                  GetFakeServer(), {{kNewAccountTitle, kNewCommonTitle}})
                   .Wait());
 
   GetClient(0)->SignOutPrimaryAccount();
@@ -301,19 +303,24 @@ IN_PROC_BROWSER_TEST_P(SingleClientReadingListSyncTest,
   if (GetParam() == SyncTest::SetupSyncMode::kSyncTheFeature) {
     // For full-sync, test that pre-existing local data is uploaded.
     ASSERT_TRUE(SetupSync());
-    EXPECT_TRUE(ServerReadingListURLsEqualityChecker({kUrlA, kUrlB}).Wait());
+    EXPECT_TRUE(
+        ServerReadingListURLsEqualityChecker(GetFakeServer(), {kUrlA, kUrlB})
+            .Wait());
   } else {
     // For transport-only, test that local data is uploaded only after explicit
     // instruction.
     ASSERT_TRUE(SetupSync());
 
     // In transport-only mode, local data should NOT be uploaded automatically.
-    EXPECT_TRUE(ServerReadingListURLsEqualityChecker({}).Wait());
+    EXPECT_TRUE(
+        ServerReadingListURLsEqualityChecker(GetFakeServer(), {}).Wait());
 
     // Trigger explicit upload.
     model()->MarkAllForUploadToSyncServerIfNeeded();
 
-    EXPECT_TRUE(ServerReadingListURLsEqualityChecker({kUrlA, kUrlB}).Wait());
+    EXPECT_TRUE(
+        ServerReadingListURLsEqualityChecker(GetFakeServer(), {kUrlA, kUrlB})
+            .Wait());
   }
 
   EXPECT_THAT(model()->size(), Eq(2ul));
@@ -356,9 +363,10 @@ IN_PROC_BROWSER_TEST_P(
   const GURL kUrl("http://url.com/");
   fake_server_->InjectEntity(CreateTestReadingListEntity(kUrl, "entry_title"));
 
-  ASSERT_TRUE(ServerReadingListURLsEqualityChecker(
-                  {kUrl, GURL("http://EntryWithCorruptId.com/")})
-                  .Wait());
+  ASSERT_TRUE(
+      ServerReadingListURLsEqualityChecker(
+          GetFakeServer(), {kUrl, GURL("http://EntryWithCorruptId.com/")})
+          .Wait());
   EXPECT_TRUE(LocalReadingListURLsEqualityChecker(model(), {kUrl}).Wait());
 
   EXPECT_THAT(model()->size(), Eq(1ul));
@@ -390,7 +398,9 @@ IN_PROC_BROWSER_TEST_P(
   const GURL kUrl("http://url.com/");
   fake_server_->InjectEntity(CreateTestReadingListEntity(kUrl, "entry_title"));
 
-  ASSERT_TRUE(ServerReadingListURLsEqualityChecker({kUrl, GURL("")}).Wait());
+  ASSERT_TRUE(
+      ServerReadingListURLsEqualityChecker(GetFakeServer(), {kUrl, GURL("")})
+          .Wait());
   EXPECT_TRUE(LocalReadingListURLsEqualityChecker(model(), {kUrl}).Wait());
 
   EXPECT_THAT(model()->size(), Eq(1ul));
@@ -424,7 +434,7 @@ IN_PROC_BROWSER_TEST_P(
   fake_server_->InjectEntity(CreateTestReadingListEntity(kUrl, "entry_title"));
 
   ASSERT_TRUE(ServerReadingListURLsEqualityChecker(
-                  {kUrl, GURL("http://CorruptEntry.com/")})
+                  GetFakeServer(), {kUrl, GURL("http://CorruptEntry.com/")})
                   .Wait());
   EXPECT_TRUE(LocalReadingListURLsEqualityChecker(model(), {kUrl}).Wait());
 
@@ -457,9 +467,9 @@ IN_PROC_BROWSER_TEST_P(
   const GURL kUrl("http://url.com/");
   fake_server_->InjectEntity(CreateTestReadingListEntity(kUrl, "entry_title"));
 
-  ASSERT_TRUE(
-      ServerReadingListURLsEqualityChecker({kUrl, GURL("CorruptEntryURL")})
-          .Wait());
+  ASSERT_TRUE(ServerReadingListURLsEqualityChecker(
+                  GetFakeServer(), {kUrl, GURL("CorruptEntryURL")})
+                  .Wait());
   EXPECT_TRUE(LocalReadingListURLsEqualityChecker(model(), {kUrl}).Wait());
 
   EXPECT_THAT(model()->size(), Eq(1ul));
@@ -500,7 +510,7 @@ IN_PROC_BROWSER_TEST_P(
   fake_server_->InjectEntity(CreateTestReadingListEntity(kUrl, "entry_title"));
 
   ASSERT_TRUE(ServerReadingListURLsEqualityChecker(
-                  {kUrl, kEntryWithCorruptRemoteUpdateId})
+                  GetFakeServer(), {kUrl, kEntryWithCorruptRemoteUpdateId})
                   .Wait());
   EXPECT_TRUE(LocalReadingListURLsEqualityChecker(
                   model(), {kUrl, kEntryWithCorruptRemoteUpdateId})
@@ -545,7 +555,9 @@ IN_PROC_BROWSER_TEST_P(
   const GURL kUrl("http://url.com/");
   fake_server_->InjectEntity(CreateTestReadingListEntity(kUrl, "entry_title"));
 
-  ASSERT_TRUE(ServerReadingListURLsEqualityChecker({kUrl, GURL("")}).Wait());
+  ASSERT_TRUE(
+      ServerReadingListURLsEqualityChecker(GetFakeServer(), {kUrl, GURL("")})
+          .Wait());
   EXPECT_TRUE(LocalReadingListURLsEqualityChecker(
                   model(), {kUrl, kEntryWithCorruptRemoteUpdateUrl})
                   .Wait());
@@ -591,7 +603,7 @@ IN_PROC_BROWSER_TEST_P(
   fake_server_->InjectEntity(CreateTestReadingListEntity(kUrl, "entry_title"));
 
   ASSERT_TRUE(ServerReadingListURLsEqualityChecker(
-                  {kUrl, kEntryWithCorruptRemoteUpdateId})
+                  GetFakeServer(), {kUrl, kEntryWithCorruptRemoteUpdateId})
                   .Wait());
   EXPECT_TRUE(LocalReadingListURLsEqualityChecker(
                   model(), {kUrl, kEntryWithCorruptRemoteUpdateId})
@@ -636,9 +648,9 @@ IN_PROC_BROWSER_TEST_P(
   const GURL kUrl("http://url.com/");
   fake_server_->InjectEntity(CreateTestReadingListEntity(kUrl, "entry_title"));
 
-  ASSERT_TRUE(
-      ServerReadingListURLsEqualityChecker({kUrl, GURL("CorruptUpdateURL")})
-          .Wait());
+  ASSERT_TRUE(ServerReadingListURLsEqualityChecker(
+                  GetFakeServer(), {kUrl, GURL("CorruptUpdateURL")})
+                  .Wait());
   EXPECT_TRUE(LocalReadingListURLsEqualityChecker(
                   model(), {kUrl, kEntryWithCorruptRemoteUpdateUrl})
                   .Wait());
@@ -728,7 +740,9 @@ IN_PROC_BROWSER_TEST_P(SingleClientReadingListSyncTest,
 
   GetSyncService(0)->TriggerLocalDataMigration({syncer::READING_LIST});
 
-  EXPECT_TRUE(ServerReadingListURLsEqualityChecker({kUrlA, kUrlB}).Wait());
+  EXPECT_TRUE(
+      ServerReadingListURLsEqualityChecker(GetFakeServer(), {kUrlA, kUrlB})
+          .Wait());
   EXPECT_THAT(model()->GetKeys(), ElementsAre(kUrlA, kUrlB));
 
   GetClient(0)->SignOutPrimaryAccount();
@@ -769,7 +783,8 @@ IN_PROC_BROWSER_TEST_P(SingleClientReadingListSyncTest,
   GetSyncService(0)->TriggerLocalDataMigrationForItems(
       {{syncer::DataType::READING_LIST, {kUrlA}}});
 
-  EXPECT_TRUE(ServerReadingListURLsEqualityChecker({kUrlA}).Wait());
+  EXPECT_TRUE(
+      ServerReadingListURLsEqualityChecker(GetFakeServer(), {kUrlA}).Wait());
   EXPECT_THAT(model()->GetKeys(), ElementsAre(kUrlA, kUrlB));
 
   GetClient(0)->SignOutPrimaryAccount();

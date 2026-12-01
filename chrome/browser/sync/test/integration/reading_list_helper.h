@@ -35,8 +35,9 @@ std::unique_ptr<syncer::LoopbackServerEntity> CreateTestReadingListEntity(
 class ServerReadingListURLsEqualityChecker
     : public fake_server::FakeServerMatchStatusChecker {
  public:
-  explicit ServerReadingListURLsEqualityChecker(
-      const std::set<GURL>& expected_urls);
+  // `fake_server` must not be null and must outlive `this`.
+  ServerReadingListURLsEqualityChecker(fake_server::FakeServer* fake_server,
+                                       const std::set<GURL>& expected_urls);
 
   ServerReadingListURLsEqualityChecker(
       const ServerReadingListURLsEqualityChecker&) = delete;
@@ -81,8 +82,9 @@ class LocalReadingListURLsEqualityChecker
 class ServerReadingListTitlesEqualityChecker
     : public fake_server::FakeServerMatchStatusChecker {
  public:
-  explicit ServerReadingListTitlesEqualityChecker(
-      std::set<std::string> expected_titles);
+  // `fake_server` must not be null and must outlive `this`.
+  ServerReadingListTitlesEqualityChecker(fake_server::FakeServer* fake_server,
+                                         std::set<std::string> expected_titles);
 
   ServerReadingListTitlesEqualityChecker(
       const ServerReadingListTitlesEqualityChecker&) = delete;
