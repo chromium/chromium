@@ -25,8 +25,9 @@ web::WebStatePolicyDecider::PolicyDecision CreateAllowDecision() {
 
 LookalikeUrlTabHelper::~LookalikeUrlTabHelper() = default;
 
-LookalikeUrlTabHelper::LookalikeUrlTabHelper(web::WebState* web_state)
-    : web::WebStatePolicyDecider(web_state) {}
+LookalikeUrlTabHelper::LookalikeUrlTabHelper(web::WebState* web_state,
+                                             const PrefService* pref_service)
+    : web::WebStatePolicyDecider(web_state), pref_service_(pref_service) {}
 
 void LookalikeUrlTabHelper::ShouldAllowResponse(
     NSURLResponse* response,
@@ -66,6 +67,13 @@ void LookalikeUrlTabHelper::ShouldAllowResponse(
   LookalikeUrlTabAllowList* allow_list =
       LookalikeUrlTabAllowList::FromWebState(web_state());
   if (allow_list->IsDomainAllowed(response_url.GetHost())) {
+    std::move(callback).Run(CreateAllowDecision());
+    return;
+  }
+
+  // If the host is allowlisted by enterprise policy, don't show any warning.
+  if (pref_service_ &&
+      lookalikes::IsAllowedByEnterprisePolicy(pref_service_, response_url)) {
     std::move(callback).Run(CreateAllowDecision());
     return;
   }

@@ -72,6 +72,7 @@
 //ios/chrome/test/data/policy/pref_mapping/IsolatedModeSettings.json
 //ios/chrome/test/data/policy/pref_mapping/LensCameraAssistedSearchEnabled.json
 //ios/chrome/test/data/policy/pref_mapping/LensOverlaySettings.json
+//ios/chrome/test/data/policy/pref_mapping/LookalikeWarningAllowlistDomains.json
 //ios/chrome/test/data/policy/pref_mapping/ManagedBookmarks.json
 //ios/chrome/test/data/policy/pref_mapping/ManagedClientCertificateForBrowserConfig.json
 //ios/chrome/test/data/policy/pref_mapping/ManagedClientCertificateForUserConfig.json

@@ -276,7 +276,7 @@ void AttachTabHelpers(web::WebState* web_state, TabHelperFilter filter_flags) {
       !attacher.IsForGeminiWebModal());
   attacher.Create<PageloadForegroundDurationTabHelper>();
 
-  attacher.Create<LookalikeUrlTabHelper>();
+  attacher.Create<LookalikeUrlTabHelper>(profile->GetPrefs());
   attacher.Create<LookalikeUrlTabAllowList>();
   attacher.Create<LookalikeUrlContainer>();
 

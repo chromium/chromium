@@ -1377,6 +1377,10 @@ bool IsAllowedByEnterprisePolicy(const PrefService* pref_service,
       pref_service->GetList(prefs::kLookalikeWarningAllowlistDomains);
 
   for (const auto& domain_val : list) {
+    // Policy list items are not validated before they reach this pref.
+    if (!domain_val.is_string()) {
+      continue;
+    }
     const std::string& domain = domain_val.GetString();
     if (check_url.DomainIs(domain)) {
       return true;

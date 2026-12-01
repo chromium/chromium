@@ -7,10 +7,14 @@
 #include "base/functional/bind.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/values.h"
 #include "build/build_config.h"
 #include "components/lookalikes/core/lookalike_test_psl-reversed-inc.cc"
 #include "components/lookalikes/core/safety_tip_test_utils.h"
 #include "components/lookalikes/core/safety_tips_config.h"
+#include "components/prefs/pref_registry_simple.h"
+#include "components/prefs/testing_pref_service.h"
+#include "components/security_interstitials/core/pref_names.h"
 #include "components/url_formatter/spoof_checks/common_words/common_words_test-inc.cc"
 #include "components/url_formatter/spoof_checks/common_words/common_words_util.h"
 #include "components/url_formatter/spoof_checks/idn_spoof_checker.h"
@@ -1007,4 +1011,46 @@ TEST_F(LookalikeUrlUtilTest, GetUrlForLookalikeChecks) {
       GURL("https://google.com/"),
       lookalikes::GetSuggestedURL(LookalikeUrlMatchType::kSkeletonMatchTop500,
                                   kLookalikeBlobUrl, "google.com"));
+}
+
+TEST_F(LookalikeUrlUtilTest, IsAllowedByEnterprisePolicy) {
+  TestingPrefServiceSimple prefs;
+  prefs.registry()->RegisterListPref(prefs::kLookalikeWarningAllowlistDomains);
+
+  EXPECT_FALSE(lookalikes::IsAllowedByEnterprisePolicy(
+      &prefs, GURL("https://example.com/")));
+
+  base::ListValue allowlist;
+  allowlist.Append("example.com");
+  prefs.SetManagedPref(prefs::kLookalikeWarningAllowlistDomains,
+                       std::move(allowlist));
+
+  EXPECT_TRUE(lookalikes::IsAllowedByEnterprisePolicy(
+      &prefs, GURL("https://example.com/")));
+  EXPECT_TRUE(lookalikes::IsAllowedByEnterprisePolicy(
+      &prefs, GURL("https://foo.example.com/bar")));
+  EXPECT_TRUE(lookalikes::IsAllowedByEnterprisePolicy(
+      &prefs, GURL("blob:https://example.com/1234")));
+  EXPECT_FALSE(lookalikes::IsAllowedByEnterprisePolicy(
+      &prefs, GURL("https://example.org/")));
+}
+
+TEST_F(LookalikeUrlUtilTest, IsAllowedByEnterprisePolicySkipsNonStringEntries) {
+  TestingPrefServiceSimple prefs;
+  prefs.registry()->RegisterListPref(prefs::kLookalikeWarningAllowlistDomains);
+
+  base::ListValue allowlist;
+  allowlist.Append(1);
+  allowlist.Append(true);
+  allowlist.Append(base::DictValue());
+  allowlist.Append(base::ListValue().Append("example.org"));
+  allowlist.Append("");
+  allowlist.Append("example.com");
+  prefs.SetManagedPref(prefs::kLookalikeWarningAllowlistDomains,
+                       std::move(allowlist));
+
+  EXPECT_TRUE(lookalikes::IsAllowedByEnterprisePolicy(
+      &prefs, GURL("https://example.com/")));
+  EXPECT_FALSE(lookalikes::IsAllowedByEnterprisePolicy(
+      &prefs, GURL("https://example.org/")));
 }

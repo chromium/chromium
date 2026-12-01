@@ -38,6 +38,7 @@
 #import "components/language/core/browser/language_prefs.h"
 #import "components/language/core/browser/pref_names.h"
 #import "components/lens/lens_overlay_permission_utils.h"
+#import "components/lookalikes/core/lookalike_url_util.h"
 #import "components/metrics/demographics/user_demographics.h"
 #import "components/metrics/metrics_pref_names.h"
 #import "components/metrics/metrics_reporting_choice_service.h"
@@ -541,6 +542,7 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   image_fetcher::ImageCache::RegisterProfilePrefs(registry);
   language::LanguagePrefs::RegisterProfilePrefs(registry);
   LevelUpService::RegisterProfilePrefs(registry);
+  lookalikes::RegisterProfilePrefs(registry);
   metrics::RegisterDemographicsProfilePrefs(registry);
   metrics::MetricsReportingChoiceService::RegisterProfilePrefs(registry);
   ntp_tiles::CustomLinksManagerImpl::RegisterProfilePrefs(registry);

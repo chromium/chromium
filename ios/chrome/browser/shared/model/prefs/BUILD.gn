@@ -59,6 +59,7 @@ source_set("browser_prefs") {
     "//components/image_fetcher/core/cache",
     "//components/language/core/browser",
     "//components/lens:enterprise_policy",
+    "//components/lookalikes/core",
     "//components/metrics",
     "//components/metrics/demographics",
     "//components/network_time",
