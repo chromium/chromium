@@ -57,6 +57,7 @@ split_tabs::SplitTabLayout SplitTabLayoutFromString(
 namespace sessions {
 
 // Identifier for commands written to file.
+// LINT.IfChange(SessionServiceCommandId)
 static const SessionCommand::id_type kCommandSetTabWindow = 0;
 // OBSOLETE Superseded by kCommandSetWindowBounds3.
 // static const SessionCommand::id_type kCommandSetWindowBounds = 1;
@@ -112,6 +113,7 @@ static const SessionCommand::id_type kCommandSetSplitTab = 36;
 static const SessionCommand::id_type kCommandSetSplitTabData = 37;
 
 // ID 255 is used by CommandStorageBackend.
+// LINT.ThenChange(//tools/metrics/histograms/metadata/session/enums.xml:SessionServiceCommandId)
 
 namespace {
 

@@ -181,6 +181,50 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//chrome/browser/sessions/session_restore_metrics.h:SessionRestoreOutcome) -->
 
+<!-- LINT.IfChange(SessionServiceCommandId) -->
+
+<enum name="SessionServiceCommandId">
+  <int value="0" label="SetTabWindow"/>
+  <int value="1" label="SetWindowBounds (Obsolete)"/>
+  <int value="2" label="SetTabIndexInWindow"/>
+  <int value="5" label="TabNavigationPathPrunedFromBack (Obsolete)"/>
+  <int value="6" label="UpdateTabNavigation"/>
+  <int value="7" label="SetSelectedNavigationIndex"/>
+  <int value="8" label="SetSelectedTabInIndex"/>
+  <int value="9" label="SetWindowType"/>
+  <int value="10" label="SetWindowBounds2 (Obsolete)"/>
+  <int value="11" label="TabNavigationPathPrunedFromFront (Obsolete)"/>
+  <int value="12" label="SetPinnedState"/>
+  <int value="13" label="SetExtensionAppID"/>
+  <int value="14" label="SetWindowBounds3"/>
+  <int value="15" label="SetWindowAppName"/>
+  <int value="16" label="TabClosed"/>
+  <int value="17" label="WindowClosed"/>
+  <int value="18" label="SetTabUserAgentOverride (Obsolete)"/>
+  <int value="19" label="SessionStorageAssociated"/>
+  <int value="20" label="SetActiveWindow"/>
+  <int value="21" label="LastActiveTime"/>
+  <int value="22" label="SetWindowWorkspace (Obsolete)"/>
+  <int value="23" label="SetWindowWorkspace2"/>
+  <int value="24" label="TabNavigationPathPruned"/>
+  <int value="25" label="SetTabGroup"/>
+  <int value="26" label="SetTabGroupMetadata (Obsolete)"/>
+  <int value="27" label="SetTabGroupMetadata2"/>
+  <int value="28" label="SetTabGuid"/>
+  <int value="29" label="SetTabUserAgentOverride2"/>
+  <int value="30" label="SetTabData"/>
+  <int value="31" label="SetWindowUserTitle"/>
+  <int value="32" label="SetWindowVisibleOnAllWorkspaces"/>
+  <int value="33" label="AddTabExtraData"/>
+  <int value="34" label="AddWindowExtraData"/>
+  <int value="35" label="SetPlatformSessionId"/>
+  <int value="36" label="SetSplitTab"/>
+  <int value="37" label="SetSplitTabData"/>
+  <int value="255" label="InitialStateMarker"/>
+</enum>
+
+<!-- LINT.ThenChange(//components/sessions/core/session_service_commands.cc:SessionServiceCommandId) -->
+
 <enum name="SmartRestartability">
   <int value="0" label="None"/>
   <int value="1" label="Incognito"/>
@@ -282,6 +326,30 @@ chromium-metrics-reviews@google.com.
 </enum>
 
 <!-- LINT.ThenChange(//chrome/browser/lifetime/smart_restart_policy.h:ExtendedExecutionOutcome) -->
+
+<!-- LINT.IfChange(TabRestoreCommandId) -->
+
+<enum name="TabRestoreCommandId">
+  <int value="1" label="UpdateTabNavigation"/>
+  <int value="2" label="RestoredEntry"/>
+  <int value="3" label="WindowDeprecated"/>
+  <int value="4" label="SelectedNavigationInTab"/>
+  <int value="5" label="PinnedState"/>
+  <int value="6" label="SetExtensionAppID"/>
+  <int value="7" label="SetWindowAppName"/>
+  <int value="8" label="SetTabUserAgentOverride (Deprecated)"/>
+  <int value="9" label="Window"/>
+  <int value="10" label="SetTabGroupData"/>
+  <int value="11" label="SetTabUserAgentOverride2"/>
+  <int value="12" label="SetWindowUserTitle"/>
+  <int value="13" label="CreateGroup"/>
+  <int value="14" label="AddTabExtraData"/>
+  <int value="15" label="CreateSplit"/>
+  <int value="16" label="SetTabSplitData"/>
+  <int value="255" label="InitialStateMarker"/>
+</enum>
+
+<!-- LINT.ThenChange(//components/sessions/core/tab_restore_service_impl.cc:TabRestoreCommandId) -->
 
 </enums>
 

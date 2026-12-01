@@ -113,6 +113,7 @@ enum LoadState {
 //   described).
 // . When the user restores an entry a command of type kCommandRestoredEntry
 //   is written.
+// LINT.IfChange(TabRestoreCommandId)
 const SessionCommand::id_type kCommandUpdateTabNavigation = 1;
 const SessionCommand::id_type kCommandRestoredEntry = 2;
 const SessionCommand::id_type kCommandWindowDeprecated = 3;
@@ -130,6 +131,7 @@ const SessionCommand::id_type kCommandCreateGroup = 13;
 const SessionCommand::id_type kCommandAddTabExtraData = 14;
 const SessionCommand::id_type kCommandCreateSplit = 15;
 const SessionCommand::id_type kCommandSetTabSplitData = 16;
+// LINT.ThenChange(//tools/metrics/histograms/metadata/session/enums.xml:TabRestoreCommandId)
 
 // Number of entries (not commands) before we clobber the file and write
 // everything.

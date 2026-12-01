@@ -120,12 +120,25 @@ class CommandStorageBackendTest : public testing::Test {
           }));
       run_loop.Run();
     }
+    return CreateBackendWithEncryptor(session_type, std::move(encryptor),
+                                      clock);
+  }
+
+  scoped_refptr<CommandStorageBackend> CreateBackendWithEncryptor(
+      const SessionType session_type,
+      scoped_refptr<os_crypt_async::Encryptor> encryptor,
+      base::Clock* clock = nullptr) {
     return MakeRefCounted<CommandStorageBackend>(
         task_environment_.GetMainThreadTaskRunner(), init_path_, session_type,
         std::move(encryptor), clock);
   }
 
   // Functions that call into private members of CommandStorageBackend.
+  WriteStatus AppendCommandToFile(CommandStorageBackend* backend,
+                                  base::File* file,
+                                  const SessionCommand& command) {
+    return backend->AppendCommandToFile(file, command);
+  }
   std::optional<CommandStorageBackend::SessionInfo> GetLastSessionInfo(
       CommandStorageBackend* backend) {
     // Force `last_session_info_` to be updated.
@@ -840,10 +853,13 @@ std::unique_ptr<SessionCommand> CreateCommandWithSize(size_type size) {
 }
 
 TEST_P(CommandStorageBackendParamTest, MaximumSizeCommandContents) {
+  base::HistogramTester histogram_tester;
   scoped_refptr<CommandStorageBackend> backend = CreateBackend();
   SessionCommands commands;
   commands.push_back(CreateCommandWithSize(SessionCommand::kMaxContentSize));
   backend->AppendCommands(std::move(commands), true, base::DoNothing());
+  histogram_tester.ExpectTotalCount(
+      GetHistogramName("AppendCommands", "", "TruncatedCommandId"), 0);
 
   // Read it back in.
   backend = nullptr;
@@ -860,13 +876,18 @@ TEST_P(CommandStorageBackendParamTest, MaximumSizeCommandContents) {
 }
 
 TEST_P(CommandStorageBackendParamTest, CommandContentsExceedMaximum) {
+  base::HistogramTester histogram_tester;
   scoped_refptr<CommandStorageBackend> backend = CreateBackend();
   SessionCommands commands;
   size_type exceeding_size =
       std::numeric_limits<SessionCommand::size_type>::max();
   ASSERT_GT(exceeding_size, SessionCommand::kMaxContentSize);
   commands.push_back(CreateCommandWithSize(exceeding_size));
+  const SessionCommand::id_type command_id = commands.back()->id();
   backend->AppendCommands(std::move(commands), true, base::DoNothing());
+  histogram_tester.ExpectUniqueSample(
+      GetHistogramName("AppendCommands", "", "TruncatedCommandId"), command_id,
+      1);
 
   // Read it back in.
   backend = nullptr;
@@ -881,6 +902,49 @@ TEST_P(CommandStorageBackendParamTest, CommandContentsExceedMaximum) {
   EXPECT_EQ(expected_command->id(), (commands[0])->id());
   EXPECT_EQ(expected_command->contents().first(SessionCommand::kMaxContentSize),
             (commands[0])->contents());
+}
+
+TEST_F(CommandStorageBackendTest,
+       TruncatedCommandIdNotRecordedWhenEncryptionUnavailable) {
+  base::HistogramTester histogram_tester;
+  scoped_refptr<CommandStorageBackend> backend = CreateBackendWithEncryptor(
+      SessionType::kSessionRestore,
+      os_crypt_async::GetTestEncryptorWithoutKeysForTesting());
+  SessionCommands commands;
+  const size_type exceeding_size =
+      std::numeric_limits<SessionCommand::size_type>::max();
+  commands.push_back(CreateCommandWithSize(exceeding_size));
+  backend->AppendCommands(std::move(commands), true, base::DoNothing());
+
+  histogram_tester.ExpectUniqueSample(
+      "Session.CommandStorageBackend.SessionRestore.Encrypted.AppendCommands."
+      "Truncate.Status",
+      WriteStatus::kEncryptionUnavailable, 1);
+  histogram_tester.ExpectTotalCount(
+      "Session.CommandStorageBackend.SessionRestore.Encrypted.AppendCommands."
+      "TruncatedCommandId",
+      0);
+}
+
+TEST_F(CommandStorageBackendTest,
+       TruncatedCommandIdNotRecordedOnFileWriteError) {
+  base::HistogramTester histogram_tester;
+  scoped_refptr<CommandStorageBackend> backend =
+      CreateBackend(SessionType::kSessionRestore, /*encrypted=*/false);
+  const size_type exceeding_size =
+      std::numeric_limits<SessionCommand::size_type>::max();
+  std::unique_ptr<SessionCommand> command =
+      CreateCommandWithSize(exceeding_size);
+  base::File read_only_file(init_path().AppendASCII("read_only_session_file"),
+                            base::File::FLAG_CREATE | base::File::FLAG_READ);
+  ASSERT_TRUE(read_only_file.IsValid());
+
+  EXPECT_EQ(WriteStatus::kFileWriteError,
+            AppendCommandToFile(backend.get(), &read_only_file, *command));
+  histogram_tester.ExpectTotalCount(
+      "Session.CommandStorageBackend.SessionRestore.Cleartext.AppendCommands."
+      "TruncatedCommandId",
+      0);
 }
 
 TEST_P(CommandStorageBackendParamTest, GetSessionFiles) {

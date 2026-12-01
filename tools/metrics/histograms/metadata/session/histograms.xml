@@ -97,6 +97,46 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram
+    name="Session.CommandStorageBackend.TabRestore.{EncryptedStatus}.AppendCommands.TruncatedCommandId"
+    enum="TabRestoreCommandId" expires_after="2027-11-09">
+  <owner>dljames@chromium.org</owner>
+  <owner>musalmaan@chromium.org</owner>
+  <summary>
+    Records the SessionCommand::id_type (0-255) in
+    CommandStorageBackend::AppendCommandToFile() for TabRestore sessions
+    ({EncryptedStatus}) when a command whose payload size exceeds
+    SessionCommand::kMaxContentSize (65534 bytes) is truncated on save and
+    successfully written to disk. Whenever AppendCommands() rebuilds the file
+    (truncate=true), any retained oversized command is written again and
+    re-emits this histogram, so counts reflect write occurrences rather than
+    unique commands.
+  </summary>
+  <token key="EncryptedStatus" variants="EncryptedStatus"/>
+</histogram>
+
+<histogram
+    name="Session.CommandStorageBackend.{SessionType}.{EncryptedStatus}.AppendCommands.TruncatedCommandId"
+    enum="SessionServiceCommandId" expires_after="2027-11-09">
+  <owner>dljames@chromium.org</owner>
+  <owner>musalmaan@chromium.org</owner>
+  <summary>
+    Records the SessionCommand::id_type (0-255) in
+    CommandStorageBackend::AppendCommandToFile() for {SessionType} sessions
+    ({EncryptedStatus}) when a command whose payload size exceeds
+    SessionCommand::kMaxContentSize (65534 bytes) is truncated on save and
+    successfully written to disk. Whenever AppendCommands() rebuilds the file
+    (truncate=true), any retained oversized command is written again and
+    re-emits this histogram, so counts reflect write occurrences rather than
+    unique commands.
+  </summary>
+  <token key="SessionType">
+    <variant name="AppRestore"/>
+    <variant name="SessionRestore"/>
+  </token>
+  <token key="EncryptedStatus" variants="EncryptedStatus"/>
+</histogram>
+
+<histogram
     name="Session.CommandStorageBackend.{SessionType}.{EncryptedStatus}.AppendCommands.{Slice}.Duration"
     units="ms" expires_after="2027-05-09">
   <owner>arichiv@google.com</owner>

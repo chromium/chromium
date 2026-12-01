@@ -778,6 +778,11 @@ CommandStorageBackend::WriteStatus CommandStorageBackend::AppendCommandToFile(
     DVLOG(1) << "error writing";
     return WriteStatus::kFileWriteError;
   }
+  if (command.contents().size() > SessionCommand::kMaxContentSize) {
+    base::UmaHistogramSparse(
+        GetHistogramName("AppendCommands", "", "TruncatedCommandId"),
+        command.id());
+  }
   return WriteStatus::kSuccess;
 }
 
