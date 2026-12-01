@@ -37,6 +37,7 @@
 #include "third_party/blink/public/web/web_form_control_element.h"
 #include "third_party/blink/public/web/web_form_element.h"
 #include "third_party/blink/public/web/web_local_frame.h"
+#include "third_party/blink/public/web/web_script_forbidden_scope.h"
 #include "third_party/blink/public/web/web_script_source.h"
 #include "v8/include/v8-container.h"
 #include "v8/include/v8-context.h"
@@ -471,7 +472,11 @@ void CustomFormControlScriptExecutor::CallFunction(
   v8::Isolate* isolate = frame->GetAgentGroupScheduler()->Isolate();
   // Fails while a previous call of this executor still waits for its promise.
   // `GetCallsAwaitingPromise()` has one such call for each executor (frame).
-  if (pending_call_ || manager_.IsEmpty()) {
+  // Also fails while Blink forbids scripts, e.g. during
+  // `RenderFrameObserver::DidDispatchDOMContentLoadedEvent()`, which may run
+  // synchronously inside scripts that call `document.close()`.
+  if (pending_call_ || manager_.IsEmpty() ||
+      blink::WebScriptForbiddenScope::IsForbidden()) {
     std::move(callback).Run(isolate, {}, {});
     return;
   }

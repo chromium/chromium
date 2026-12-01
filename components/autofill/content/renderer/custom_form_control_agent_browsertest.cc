@@ -723,5 +723,72 @@ TEST_F(CustomFormControlAgentTest,
   EXPECT_FALSE(extracted.Get());
 }
 
+// Regression test for crbug.com/592136429: Tests that the agent doesn't crash
+// if `detectCustomFormControls()` replaces the document with `document.open()`,
+// `document.write()` and `document.close()`. Custom form control scripts aren't
+// expected to do this, but the agent must be robust against it: closing the
+// document finishes parsing, which triggers a nested form extraction while
+// Blink forbids scripts, so the nested extraction must not call into the
+// script.
+TEST_F(CustomFormControlAgentTest, DetectToleratesDocumentRewrite) {
+  base::test::ScopedFeatureList feature_list{
+      features::kAutofillCustomFormControlExtraction};
+  LoadHTML(R"(<form><div id="state"></div><input id="input"></form>)");
+  WaitForFormsSeen();
+
+  Remote remote;
+  ASSERT_TRUE(Bind(remote));
+  ASSERT_TRUE(LoadUnsafeScript(remote, GetDocumentToken(), R"(
+    function createCustomFormControlManager() {
+      let did_rewrite = false;
+      return {
+        detectCustomFormControls() {
+          if (!did_rewrite) {
+            did_rewrite = true;
+            document.open();
+            document.write('<form><input id="rewritten"></form>');
+            document.close();
+          }
+          return [];
+        },
+      };
+    }
+  )"));
+  WaitForFormsSeen();
+
+  EXPECT_FALSE(
+      GetMainFrame()->GetDocument().GetElementById("rewritten").IsNull());
+}
+
+// Regression test for crbug.com/592136429: Like
+// `DetectToleratesDocumentRewrite`, but the page's own script (not the custom
+// form control script) rewrites the document after the custom form control
+// script was loaded. This is the more likely way to hit the crash.
+TEST_F(CustomFormControlAgentTest, ExtractionToleratesPageRewritingDocument) {
+  base::test::ScopedFeatureList feature_list{
+      features::kAutofillCustomFormControlExtraction};
+  LoadHTML(R"(<form><div id="state"></div><input id="input"></form>)");
+  WaitForFormsSeen();
+
+  Remote remote;
+  ASSERT_TRUE(Bind(remote));
+  ASSERT_TRUE(LoadUnsafeScript(remote, GetDocumentToken(), R"(
+    function createCustomFormControlManager() {
+      return {detectCustomFormControls: () => []};
+    }
+  )"));
+  WaitForFormsSeen();
+
+  ExecuteJavaScriptForTests(R"(
+    document.open();
+    document.write('<form><input id="rewritten"></form>');
+    document.close();
+  )");
+  WaitForFormsSeen();
+
+  EXPECT_FALSE(
+      GetMainFrame()->GetDocument().GetElementById("rewritten").IsNull());
+}
+
 }  // namespace
 }  // namespace autofill

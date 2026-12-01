@@ -137,6 +137,7 @@ class CustomFormControlScriptExecutor : public content::RenderFrameObserver {
   // - The promise that the method returned is rejected.
   // - Another `CallFunction()` call still waits for its promise. Calls to
   //   `CallFunction()` aren't queued.
+  // - Blink currently forbids scripts (`blink::WebScriptForbiddenScope`).
   // - The world's script context is released. This happens, for example, when
   //   the script detaches the frame or a new document is committed.
   // - `LoadScript()` replaces the manager while the call waits for its promise.
