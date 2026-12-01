@@ -59,6 +59,7 @@
 #include "chrome/browser/indigo/indigo_cue_target.h"
 #include "chrome/browser/indigo/indigo_page_action_controller.h"
 #include "chrome/browser/lens/google_search_prompt_endpoint.h"
+#include "chrome/browser/lens/google_search_suggestion_tool.h"
 #include "chrome/browser/lens/lens_suggestion_tool.h"
 #include "chrome/browser/loader/from_gws_navigation_and_keep_alive_request_observer.h"
 #include "chrome/browser/lookalikes/safety_tip_web_contents_observer.h"
@@ -732,6 +733,12 @@ void TabFeatures::Init(TabInterface& tab, Profile* profile) {
           base::FeatureList::IsEnabled(lens::kSmartSelectionGoogleSearch)) {
         glic_selection_overlay_controller_->RegisterPromptEndpoint(
             std::make_unique<lens::GoogleSearchPromptEndpoint>());
+        google_search_suggestion_tool_ =
+            std::make_unique<lens::GoogleSearchSuggestionTool>(
+                tab,
+                base::BindRepeating(
+                    &glic::SelectionOverlayController::InvokeFromSuggestion,
+                    glic_selection_overlay_controller_->GetWeakPtr()));
       }
       if (base::FeatureList::IsEnabled(features::kGlicWarmOnGeminiWeb)) {
         glic_gemini_web_warming_observer_ =

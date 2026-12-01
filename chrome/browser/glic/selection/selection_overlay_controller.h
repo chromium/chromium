@@ -144,6 +144,10 @@ class SelectionOverlayController
   void InvokeFromSuggestion(std::string prompt,
                             ::selection::mojom::PromptEndpointId endpoint_id);
 
+  base::WeakPtr<SelectionOverlayController> GetWeakPtr() {
+    return weak_factory_.GetWeakPtr();
+  }
+
   // Starts loading the overlay WebUI while idle, so a following
   // `ShowWithSelection()` with the same options can show it without waiting
   // for the WebUI to boot.

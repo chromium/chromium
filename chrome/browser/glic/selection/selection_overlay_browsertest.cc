@@ -1776,6 +1776,44 @@ IN_PROC_BROWSER_TEST_F(SelectionOverlayPromptBrowserTest,
   controller->Close();
 }
 
+IN_PROC_BROWSER_TEST_F(SelectionOverlayPromptBrowserTest,
+                       GoogleSearchSuggestionToolNotRegisteredByDefault) {
+  tabs::TabInterface* tab = CreateAndActivateTab(GetSimpleTestUrl());
+  content::WebContents* web_contents = tab->GetContents();
+
+  auto* suggestion_service = ::selection::SuggestionService::From(tab);
+  ASSERT_TRUE(suggestion_service);
+  // Register another tool so `SuggestionService` queries MES and processes the
+  // response rather than early-returning due to an empty tool list.
+  FakeSelectionSuggestionTool gemini_tool(tab);
+  ScopedToolRegistration registration(suggestion_service, &gemini_tool);
+  AddServerSuggestionsForTesting(
+      tab, {{optimization_guide::proto::SMART_SELECTION_TOOL_GOOGLE_SEARCH,
+             "Search this equation"},
+            {optimization_guide::proto::SMART_SELECTION_TOOL_GEMINI_IN_CHROME,
+             "Ask Gemini"}});
+
+  auto* controller =
+      SelectionOverlayController::FromTabWebContents(web_contents);
+  ASSERT_TRUE(controller);
+  gfx::Rect view_bounds = web_contents->GetViewBounds();
+  gfx::Rect selection_bounds(view_bounds.x() + 10, view_bounds.y() + 10, 100,
+                             50);
+  controller->ShowWithSelection(web_contents->GetPrimaryMainFrame(),
+                                selection_bounds,
+                                selection::InteractionOptions::New(),
+                                ::selection::EntryPoint::kContextMenuImage);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return controller->HasPageContextForTesting(); }));
+
+  TestSuggestedActionsListener listener;
+  controller->GetSuggestedActionsForTesting(listener.GetCallback());
+  listener.WaitForBatches(1);
+  ASSERT_EQ(listener.actions().size(), 1u);
+  EXPECT_EQ(listener.actions()[0]->title, "Ask Gemini");
+  controller->Close();
+}
+
 class SelectionOverlayGoogleSearchBrowserTest
     : public SelectionOverlayPromptBrowserTest {
  public:
@@ -1993,6 +2031,59 @@ IN_PROC_BROWSER_TEST_F(SelectionOverlayGoogleSearchBrowserTest,
   ASSERT_TRUE(panel_controller);
   EXPECT_TRUE(base::test::RunUntil(
       [&]() { return panel_controller->IsPanelOpenForContextualTask(); }));
+}
+
+IN_PROC_BROWSER_TEST_F(
+    SelectionOverlayGoogleSearchBrowserTest,
+    GoogleSearchSuggestionExecutesViaGoogleSearchPromptEndpoint) {
+  base::HistogramTester histogram_tester;
+  tabs::TabInterface* tab = CreateAndActivateTab(GetSimpleTestUrl());
+  content::WebContents* web_contents = tab->GetContents();
+  auto* controller =
+      SelectionOverlayController::FromTabWebContents(web_contents);
+  ASSERT_TRUE(controller);
+
+  AddServerSuggestionsForTesting(
+      tab, {{optimization_guide::proto::SMART_SELECTION_TOOL_GOOGLE_SEARCH,
+             "Search this equation"}});
+
+  gfx::Rect view_bounds = web_contents->GetViewBounds();
+  gfx::Rect selection_bounds(view_bounds.x() + 10, view_bounds.y() + 10, 100,
+                             50);
+  controller->ShowWithSelection(web_contents->GetPrimaryMainFrame(),
+                                selection_bounds,
+                                selection::InteractionOptions::New(),
+                                ::selection::EntryPoint::kContextMenuImage);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return controller->HasPageContextForTesting(); }));
+
+  TestSuggestedActionsListener listener;
+  controller->GetSuggestedActionsForTesting(listener.GetCallback());
+  listener.WaitForBatches(1);
+  const auto& actions = listener.actions();
+  ASSERT_EQ(actions.size(), 1u);
+  EXPECT_EQ(actions[0]->title, "Search this equation");
+  EXPECT_EQ(actions[0]->icon, selection::SuggestedActionIcon::kNone);
+  ASSERT_TRUE(actions[0]->action->is_handoff());
+
+  auto* handler =
+      static_cast<selection::SelectionOverlayPageHandler*>(controller);
+  handler->ExecuteSuggestedAction(actions[0]->id,
+                                  mojo::GenericPendingAssociatedReceiver());
+
+  EXPECT_EQ(controller->state(), SelectionOverlayController::State::kOff);
+  auto* panel_controller =
+      contextual_tasks::ContextualTasksPanelController::From(
+          tab->GetBrowserWindowInterface());
+  ASSERT_TRUE(panel_controller);
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return panel_controller->IsPanelOpenForContextualTask(); }));
+
+  histogram_tester.ExpectUniqueSample(
+      "SmartSelection.Suggestions.GoogleSearchShownCount", 1, 1);
+  histogram_tester.ExpectUniqueSample(
+      "SmartSelection.Suggestions.AcceptedSuggestionType",
+      optimization_guide::proto::SMART_SELECTION_TOOL_GOOGLE_SEARCH, 1);
 }
 
 IN_PROC_BROWSER_TEST_F(SelectionOverlayGoogleSearchBrowserTest,

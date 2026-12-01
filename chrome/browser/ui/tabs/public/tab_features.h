@@ -329,6 +329,7 @@ class RecordReplayClient;
 #endif
 
 namespace lens {
+class GoogleSearchSuggestionTool;
 class LensSuggestionTool;
 class TabContextualizationController;
 }  // namespace lens
@@ -605,6 +606,8 @@ class TabFeatures {
   std::unique_ptr<lens::LensSuggestionTool> lens_suggestion_tool_;
   std::unique_ptr<glic::SelectionOverlayController>
       glic_selection_overlay_controller_;
+  std::unique_ptr<lens::GoogleSearchSuggestionTool>
+      google_search_suggestion_tool_;
 
   std::unique_ptr<glic::GlicPageFeaturesManager> glic_page_features_manager_;
   std::unique_ptr<glic::GlicMarketingPageTabHelper>

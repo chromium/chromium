@@ -176,6 +176,21 @@ if (!is_android) {
     ]
   }
 
+  source_set("google_search_suggestion_tool") {
+    sources = [
+      "google_search_suggestion_tool.cc",
+      "google_search_suggestion_tool.h",
+    ]
+    public_deps = [
+      "//base",
+      "//chrome/browser/selection",
+    ]
+    deps = [
+      "//components/optimization_guide/proto:optimization_guide_proto",
+      "//components/tabs:public",
+    ]
+  }
+
   source_set("lens_suggestion_tool") {
     sources = [
       "lens_suggestion_tool.cc",
@@ -226,10 +241,12 @@ source_set("unit_tests") {
   if (!is_android) {
     sources += [
       "google_search_prompt_endpoint_unittest.cc",
+      "google_search_suggestion_tool_unittest.cc",
       "lens_suggestion_tool_unittest.cc",
     ]
     deps += [
       ":google_search_prompt_endpoint",
+      ":google_search_suggestion_tool",
       ":lens_suggestion_tool",
       "//chrome/browser/autocomplete:aim_eligibility_service",
       "//chrome/browser/contextual_search",
