@@ -223,7 +223,7 @@ using web::WebThread;
           // workaround consists in updating trustResult to
           // kSecTrustResultRecoverableTrustFailure to be sure we're not
           // trusting certificates that should not be trusted.
-          if (!isTrusted && trustResult == kSecTrustResultUnspecified &&
+          if (!isTrusted &&
               base::FeatureList::IsEnabled(
                   web::features::kCertVerificationWorkaroundKillSwitch)) {
             trustResult = kSecTrustResultRecoverableTrustFailure;
