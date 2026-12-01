@@ -772,6 +772,16 @@ public class WebContentsAccessibilityImpl extends AccessibilityNodeProviderCompa
         WebContentsAccessibilityImplJni.get().signalEndOfTestForTesting(mNativeObj);
     }
 
+    /**
+     * Returns whether all expected child accessibility trees (e.g., for iframes) are attached and
+     * finished loading.
+     */
+    public boolean areAllChildTreesLoadedForTesting() {
+        if (!isNativeInitialized()) return false;
+        return WebContentsAccessibilityImplJni.get()
+                .areAllChildTreesLoadedForTesting(mNativeObj); // IN-TEST
+    }
+
     public void resetEventStateForTesting() {
         mEventDispatcher.resetForTesting();
         mHistogramRecorder.resetForTesting();
@@ -3118,6 +3128,9 @@ public class WebContentsAccessibilityImpl extends AccessibilityNodeProviderCompa
         void signalEndOfTestForTesting(long nativeWebContentsAccessibilityBase);
 
         boolean hasScopedAXModeForTesting( // IN-TEST
+                long nativeWebContentsAccessibilityBase);
+
+        boolean areAllChildTreesLoadedForTesting( // IN-TEST
                 long nativeWebContentsAccessibilityBase);
 
         void setAllowImageDescriptions(

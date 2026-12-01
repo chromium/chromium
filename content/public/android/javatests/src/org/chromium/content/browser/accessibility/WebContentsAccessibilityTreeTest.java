@@ -65,18 +65,21 @@ public class WebContentsAccessibilityTreeTest {
             new AccessibilityContentShellActivityTestRule();
 
     /**
-     * Perform a single test which will:
-     *     1. Open the given HTML file
-     *     2. Generate the full AccessibilityNodeInfo tree
-     *     3. Generate the full AssistData tree
-     *     4. Read expectations file and compare both trees with results
+     * Perform a single test which will: 1. Open the given HTML file 2. Generate the full
+     * AccessibilityNodeInfo tree 3. Generate the full AssistData tree 4. Read expectations file and
+     * compare both trees with results
      *
      * @param inputFile HTML test input file
      * @param expectationFile TXT expectations file
      * @param expectationFilePath directory that holds the test files
      */
     private void performTest(String inputFile, String expectationFile, String expectationFilePath) {
-        performTest(inputFile, expectationFilePath, expectationFile, expectationFilePath);
+        performTest(
+                inputFile,
+                expectationFilePath,
+                expectationFile,
+                expectationFilePath,
+                /* waitForChildTrees= */ false);
     }
 
     private void performTest(
@@ -84,8 +87,25 @@ public class WebContentsAccessibilityTreeTest {
             String inputFilePath,
             String expectationFile,
             String expectationFilePath) {
+        performTest(
+                inputFile,
+                inputFilePath,
+                expectationFile,
+                expectationFilePath,
+                /* waitForChildTrees= */ false);
+    }
+
+    private void performTest(
+            String inputFile,
+            String inputFilePath,
+            String expectationFile,
+            String expectationFilePath,
+            boolean waitForChildTrees) {
         // Build page from given file and enable testing framework.
         mActivityTestRule.setupTestFromFile(inputFilePath + inputFile);
+        if (waitForChildTrees) {
+            mActivityTestRule.waitForAllChildTreesLoaded();
+        }
 
         // Create extra strings to print to logs along with potential error(s) for rebase tool.
         String accessibilityNodeInfoErrorPrefix =
@@ -216,6 +236,24 @@ public class WebContentsAccessibilityTreeTest {
 
     private void performHtmlTest(String inputFile, String expectationFile) {
         performTest(inputFile, expectationFile, BASE_HTML_FILE_PATH);
+    }
+
+    private void performAriaIframeTest(String input) {
+        performTest(
+                input,
+                BASE_ARIA_FILE_PATH,
+                removeHtmlSuffix(input),
+                BASE_ARIA_FILE_PATH,
+                /* waitForChildTrees= */ true);
+    }
+
+    private void performHtmlIframeTest(String input) {
+        performTest(
+                input,
+                BASE_HTML_FILE_PATH,
+                removeHtmlSuffix(input),
+                BASE_HTML_FILE_PATH,
+                /* waitForChildTrees= */ true);
     }
 
     private void performMathmlTest(String input) {
@@ -604,7 +642,7 @@ public class WebContentsAccessibilityTreeTest {
     @SmallTest
     @DisabledTest(message = "https://crbug.com/1286036")
     public void test_ariaHiddenIframe() {
-        performAriaTest("aria-hidden-iframe.html");
+        performAriaIframeTest("aria-hidden-iframe.html");
     }
 
     @Test
@@ -2545,7 +2583,7 @@ public class WebContentsAccessibilityTreeTest {
     @SmallTest
     @DisabledTest(message = "https://crbug.com/1286036")
     public void test_frameset() {
-        performHtmlTest("frameset.html");
+        performHtmlIframeTest("frameset.html");
     }
 
     @Test
@@ -2642,59 +2680,59 @@ public class WebContentsAccessibilityTreeTest {
     @SmallTest
     @DisabledTest(message = "https://crbug.com/1181596")
     public void test_iframeAriaHidden() {
-        performHtmlTest("iframe-aria-hidden.html");
+        performHtmlIframeTest("iframe-aria-hidden.html");
     }
 
     @Test
     @SmallTest
     @DisabledTest(message = "https://crbug.com/1286036")
     public void test_iframeCoordinatesCrossProcess() {
-        performHtmlTest("iframe-coordinates-cross-process.html");
+        performHtmlIframeTest("iframe-coordinates-cross-process.html");
     }
 
     @Test
     @SmallTest
     public void test_iframeCrossProcess() {
-        performHtmlTest("iframe-cross-process.html");
+        performHtmlIframeTest("iframe-cross-process.html");
     }
 
     @Test
     @SmallTest
     @DisabledTest(message = "https://crbug.com/1379850")
     public void test_iframeEmptyPositioned() {
-        performHtmlTest("iframe-empty-positioned.html");
+        performHtmlIframeTest("iframe-empty-positioned.html");
     }
 
     @Test
     @SmallTest
     public void test_iframeFocus() {
-        performHtmlTest("iframe-focus.html");
+        performHtmlIframeTest("iframe-focus.html");
     }
 
     @Test
     @SmallTest
     @DisabledTest(message = "https://crbug.com/1286036")
     public void test_iframePresentational() {
-        performHtmlTest("iframe-presentational.html");
+        performHtmlIframeTest("iframe-presentational.html");
     }
 
     @Test
     @SmallTest
     @DisabledTest(message = "https://crbug.com/1286036")
     public void test_iframeTransform() {
-        performHtmlTest("iframe-transform.html");
+        performHtmlIframeTest("iframe-transform.html");
     }
 
     @Test
     @SmallTest
     public void test_iframeTraversal() {
-        performHtmlTest("iframe-traversal.html");
+        performHtmlIframeTest("iframe-traversal.html");
     }
 
     @Test
     @SmallTest
     public void test_iframe() {
-        performHtmlTest("iframe.html");
+        performHtmlIframeTest("iframe.html");
     }
 
     @Test
@@ -3153,7 +3191,7 @@ public class WebContentsAccessibilityTreeTest {
     @Test
     @SmallTest
     public void test_offscreenIframe() {
-        performHtmlTest("offscreen-iframe.html");
+        performHtmlIframeTest("offscreen-iframe.html");
     }
 
     @Test
@@ -3273,7 +3311,7 @@ public class WebContentsAccessibilityTreeTest {
     @Test
     @SmallTest
     public void test_replacedNodeAcrossTrees() {
-        performHtmlTest("replaced-node-across-trees.html");
+        performHtmlIframeTest("replaced-node-across-trees.html");
     }
 
     @Test

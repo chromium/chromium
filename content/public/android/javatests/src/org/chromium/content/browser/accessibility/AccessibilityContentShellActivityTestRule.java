@@ -72,6 +72,8 @@ public class AccessibilityContentShellActivityTestRule extends ContentShellActiv
 
     protected static final String EVENT_WAITING_ERROR =
             "prepareToWaitForNextEvent must be called before waitForNextEventToFire";
+    protected static final String IFRAME_TIMEOUT_ERROR =
+            "Timed out waiting for all iframe child trees to load and attach.";
 
     // Member variables required for testing framework. Although they are the same object, we will
     // instantiate an object of type |AccessibilityNodeProvider| for convenience.
@@ -660,6 +662,17 @@ public class AccessibilityContentShellActivityTestRule extends ContentShellActiv
      */
     public String getTrackerResults() {
         return mTracker.results();
+    }
+
+    /**
+     * Polls native until all expected iframe/embedding child accessibility trees are attached and
+     * finished loading. Child frames serialize and stitch their AXTrees asynchronously relative to
+     * the main frame's kEndOfTest signal.
+     */
+    public void waitForAllChildTreesLoaded() {
+        CriteriaHelper.pollUiThread(
+                () -> mWcax.areAllChildTreesLoadedForTesting(), IFRAME_TIMEOUT_ERROR);
+        ThreadUtils.runOnUiThreadBlocking(() -> mWcax.clearNodeInfoCache());
     }
 
     /**

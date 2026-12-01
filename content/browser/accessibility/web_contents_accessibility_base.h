@@ -399,6 +399,8 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
 
   bool HasScopedAXModeForTesting(JNIEnv* env);
 
+  bool AreAllChildTreesLoadedForTesting(JNIEnv* env);
+
   // Helper methods to wrap strings with a JNI-friendly cache.
   // Note: This cache is only meant for common strings that might be shared
   //       across many nodes (e.g. role or role description), which have a
