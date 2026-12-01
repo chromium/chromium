@@ -61,9 +61,16 @@ class ComposeboxQueryControllerBridge
   // tool (image gen, deep search, etc). The input state will be polled for this
   // information. This reduces client side knowledge of how to use tools (and
   // soon models), as the information of what parameters to add is coming from
-  // the server.
+  // the server. With dynamic AIM fulfillment, the URL goes to AI Mode or the
+  // Search results page, as the input state model decides.
   void GetAimUrlFromInputState(GURL url,
                                base::OnceCallback<void(GURL)> callback);
+  // Sets where `request_info` goes (AIM or SRP) and its params from `model`.
+  // Without dynamic AIM fulfillment, it goes to AIM with the tool and model
+  // params, as before.
+  static void ApplyInputStateToRequest(
+      contextual_search::InputStateModel* model,
+      ComposeboxQueryController::CreateSearchUrlRequestInfo& request_info);
   void RemoveAttachment(const std::string& token);
   bool IsFuseboxEligible();
   bool IsPdfUploadEligible();
