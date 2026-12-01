@@ -1005,6 +1005,13 @@ bool InlineNode::SetTextWithOffset(LayoutText* layout_text,
   if (!layout_text->HasValidInlineItems() ||
       !layout_text->IsInLayoutNGInlineFormattingContext())
     return false;
+  if (layout_text->IsSVGInlineText() &&
+      RuntimeEnabledFeatures::InlineNodeSetTextSkipSvgEnabled()) {
+    // `LayoutSVGInlineText::TextDidChange()` normalizes whitespace after
+    // `InlineNode::SetTextWithOffset()` returns, which would desynchronize
+    // `InlineNodeData` from `LayoutText::TransformedText()`.
+    return false;
+  }
   const String old_text = layout_text->TransformedText();
   if (diff.offset == 0 && diff.old_size == old_text.length()) {
     // We'll run collect inline items since whole text of |layout_text| is

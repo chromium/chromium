@@ -4161,6 +4161,13 @@
       status: "stable",
     },
     {
+      // Skips InlineNode::SetTextWithOffset() for LayoutSVGInlineText because
+      // LayoutSVGInlineText::TextDidChange() normalizes whitespace afterward.
+      // https://crbug.com/591900986
+      name: "InlineNodeSetTextSkipSvg",
+      status: "stable",
+    },
+    {
       name: "InlineScriptCacheHint",
       status: "experimental",
     },
