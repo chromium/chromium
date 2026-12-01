@@ -4,7 +4,7 @@
 
 // clang-format off
 import {webUIListenerCallback} from 'chrome://resources/js/cr.js';
-import type {NtpExtension, OnStartupBrowserProxy, SettingsOnStartupPageElement} from 'chrome://settings/settings.js';
+import type {ControlledRadioButtonElement, NtpExtension, OnStartupBrowserProxy, SettingsOnStartupPageElement} from 'chrome://settings/settings.js';
 import {OnStartupBrowserProxyImpl, PrefsBrowserProxy, PrefService, PrefValues, StartupUrlsPageBrowserProxyImpl} from 'chrome://settings/settings.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
@@ -95,9 +95,8 @@ suite('OnStartupPage', function() {
         .from(
             testElement.shadowRoot.querySelectorAll('controlled-radio-button'))
         .find(
-            el => el.name ===
-                testElement.shadowRoot.querySelector('settings-radio-group')!
-                    .selected)!.label;
+            el =>
+                el.name === testElement.$.onStartupRadioGroup.selected)!.label;
   }
 
   setup(async function() {
@@ -138,6 +137,43 @@ suite('OnStartupPage', function() {
         'session.restore_on_startup', PrefValues.OPEN_SPECIFIC);
     assertEquals(
         'Open a specific page or set of pages', getSelectedOptionLabel());
+  });
+
+  test('click-radio-buttons', async function() {
+    const radioGroup = testElement.$.onStartupRadioGroup;
+
+    const openNewTabButton =
+        testElement.shadowRoot.querySelector<ControlledRadioButtonElement>(
+            `controlled-radio-button[name="${PrefValues.OPEN_NEW_TAB}"]`);
+    const openSpecificButton =
+        testElement.shadowRoot.querySelector<ControlledRadioButtonElement>(
+            `controlled-radio-button[name="${PrefValues.OPEN_SPECIFIC}"]`);
+    assertTrue(!!openNewTabButton);
+    assertTrue(!!openSpecificButton);
+
+    assertEquals(`${PrefValues.OPEN_NEW_TAB}`, radioGroup.selected);
+    assertTrue(openNewTabButton.checked);
+    assertFalse(openSpecificButton.checked);
+
+    openSpecificButton.click();
+    await microtasksFinished();
+    assertEquals(`${PrefValues.OPEN_SPECIFIC}`, radioGroup.selected);
+    assertTrue(openSpecificButton.checked);
+    assertFalse(openNewTabButton.checked);
+    assertEquals(
+        PrefValues.OPEN_SPECIFIC,
+        prefService.getPref<PrefValues>('session.restore_on_startup').value);
+
+    // OPEN_NEW_TAB is nested inside .settings-row-group; clicking it verifies
+    // nested-selectable works on settings-radio-group.
+    openNewTabButton.click();
+    await microtasksFinished();
+    assertEquals(`${PrefValues.OPEN_NEW_TAB}`, radioGroup.selected);
+    assertTrue(openNewTabButton.checked);
+    assertFalse(openSpecificButton.checked);
+    assertEquals(
+        PrefValues.OPEN_NEW_TAB,
+        prefService.getPref<PrefValues>('session.restore_on_startup').value);
   });
 
   // Test that loadStartupPages is called every time the "Open a specific page

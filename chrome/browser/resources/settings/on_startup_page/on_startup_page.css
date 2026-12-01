@@ -9,16 +9,26 @@
  * #css_wrapper_metadata_end */
 
 :host-context([settings-refresh-2026]) {
-  controlled-radio-button:not(:first-child),
-  extension-controlled-indicator {
+  settings-radio-group > :not(:first-child) {
     margin-top: 2px;
   }
 
   controlled-radio-button,
   extension-controlled-indicator {
     background-color: var(--color-settings-section-background);
-    border-radius: 4px;
+    border-radius: var(--settings-row-border-radius, 4px);
     min-height: 0;
     padding: 16px 20px;
+  }
+
+  #startupOptions:has(settings-startup-urls-page)
+      settings-radio-group > controlled-radio-button:last-child {
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  settings-startup-urls-page {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
   }
 }

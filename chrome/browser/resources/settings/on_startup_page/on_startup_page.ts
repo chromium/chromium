@@ -22,6 +22,7 @@ import {WebUiListenerMixinLit} from 'chrome://resources/cr_elements/web_ui_liste
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
+import type {SettingsRadioGroupElement} from '../controls/settings_radio_group.js';
 import {getSearchManager} from '../search_settings.js';
 import type {SettingsPlugin} from '../settings_main/settings_plugin.js';
 
@@ -36,6 +37,12 @@ export enum PrefValues {
   OPEN_NEW_TAB = 5,
   OPEN_SPECIFIC = 4,
   CONTINUE_AND_OPEN_SPECIFIC = 6,
+}
+
+export interface SettingsOnStartupPageElement {
+  $: {
+    onStartupRadioGroup: SettingsRadioGroupElement,
+  };
 }
 
 const SettingsOnStartupPageElementBase =

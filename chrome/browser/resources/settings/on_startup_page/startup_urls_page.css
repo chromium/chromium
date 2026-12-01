@@ -28,5 +28,10 @@
 :host-context([settings-refresh-2026]) {
   background-color: var(--color-settings-section-background);
   border-radius: 4px;
+  display: block;
   min-height: 0;
+
+  .list-frame {
+    background-color: transparent;
+  }
 }

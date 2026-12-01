@@ -60,81 +60,85 @@ export function getHtml(this: SettingsSystemPageElement) {
   ` : ''}
 </if>
 
-  <div id="proxy" class="cr-row" @click="${this.onProxyClick_}"
-      ?actionable="${this.isProxyDefault_}">
-    <div id="proxy-single-source-container"
-        ?hidden="${this.isProxyEnforcedByMultipleSources_}">
-      <div class="flex cr-row-text" ?hidden="${!this.isProxyDefault_}">
-        $i18n{proxySettingsLabel}
+  <div class="settings-row-group">
+    <div id="proxy" class="cr-row" @click="${this.onProxyClick_}"
+        ?actionable="${this.isProxyDefault_}">
+      <div id="proxy-single-source-container"
+          ?hidden="${this.isProxyEnforcedByMultipleSources_}">
+        <div class="flex cr-row-text" ?hidden="${!this.isProxyDefault_}">
+          $i18n{proxySettingsLabel}
+        </div>
+        <div class="flex cr-row-text"
+            ?hidden="${!this.proxyPref_?.extensionId}">
+          $i18n{proxySettingsExtensionLabel}
+        </div>
+        <div class="flex cr-row-text"
+            ?hidden="${!this.isProxyEnforcedByPolicy_}">
+          $i18n{proxySettingsPolicyLabel}
+        </div>
+        <cr-icon-button class="icon-external" ?hidden="${!this.isProxyDefault_}"
+            aria-label="$i18n{proxySettingsLabel}">
+        </cr-icon-button>
+        ${this.isProxyEnforcedByPolicy_ ? html`
+          <cr-policy-pref-indicator .pref="${this.proxyPref_}"
+              icon-aria-label="$i18n{proxySettingsLabel}">
+          </cr-policy-pref-indicator>
+        ` : ''}
       </div>
-      <div class="flex cr-row-text" ?hidden="${!this.proxyPref_?.extensionId}">
-        $i18n{proxySettingsExtensionLabel}
+      <div id="proxyMultipleSourcesLabel"
+          ?hidden="${!this.isProxyEnforcedByMultipleSources_}">
+        $i18n{proxySettingsMultipleSourcesLabel}
       </div>
-      <div class="flex cr-row-text" ?hidden="${!this.isProxyEnforcedByPolicy_}">
-        $i18n{proxySettingsPolicyLabel}
+    </div>
+    <div id="proxyMultipleSources"
+        ?hidden="${!this.isProxyEnforcedByMultipleSources_}">
+      <div id="proxyDeviceSettings" class="cr-row continuation"
+          ?hidden="${!this.isProxyDefault_}" @click="${this.onProxyClick_}"
+          ?actionable="${this.isProxyDefault_}">
+        <div class="flex cr-row-text proxy-multisource-padding">
+          $i18n{proxySettingsYourDevice}
+        </div>
+        <cr-icon-button class="icon-external" ?hidden="${!this.isProxyDefault_}"
+            aria-label="$i18n{proxySettingsLabel}">
+        </cr-icon-button>
       </div>
-      <cr-icon-button class="icon-external" ?hidden="${!this.isProxyDefault_}"
-          aria-label="$i18n{proxySettingsLabel}">
-      </cr-icon-button>
-      ${this.isProxyEnforcedByPolicy_ ? html`
-        <cr-policy-pref-indicator .pref="${this.proxyPref_}"
-            icon-aria-label="$i18n{proxySettingsLabel}">
-        </cr-policy-pref-indicator>
+      ${!this.proxyOverrideRulesPref_?.extensionId ? html`
+        <div class="cr-row continuation">
+          <div class="flex cr-row-text proxy-multisource-padding">
+            $i18n{proxySettingsYourOrganization}
+          </div>
+          <cr-policy-pref-indicator .pref="${this.proxyOverrideRulesPref_}"
+              icon-aria-label="$i18n{proxySettingsLabel}">
+          </cr-policy-pref-indicator>
+        </div>
+      ` : ''}
+      ${this.proxyOverrideRulesPref_?.extensionId ? html`
+        <div class="cr-row continuation">
+          <extension-controlled-indicator class="flex proxy-multisource-padding"
+              extension-id="${this.proxyOverrideRulesPref_.extensionId}"
+              extension-name="${this.proxyOverrideRulesPref_.controlledByName}"
+              ?extension-name-only-in-label="${
+                  this.isProxyEnforcedByMultipleSources_}"
+              ?extension-can-be-disabled="${
+                  !!this.proxyOverrideRulesPref_.extensionCanBeDisabled}">
+          </extension-controlled-indicator>
+        </div>
       ` : ''}
     </div>
-    <div id="proxyMultipleSourcesLabel"
-        ?hidden="${!this.isProxyEnforcedByMultipleSources_}">
-      $i18n{proxySettingsMultipleSourcesLabel}
-    </div>
-  </div>
-  <div id="proxyMultipleSources"
-      ?hidden="${!this.isProxyEnforcedByMultipleSources_}">
-    <div id="proxyDeviceSettings" class="cr-row continuation"
-        ?hidden="${!this.isProxyDefault_}" @click="${this.onProxyClick_}"
-        ?actionable="${this.isProxyDefault_}">
-      <div class="flex cr-row-text proxy-multisource-padding">
-        $i18n{proxySettingsYourDevice}
-      </div>
-      <cr-icon-button class="icon-external" ?hidden="${!this.isProxyDefault_}"
-          aria-label="$i18n{proxySettingsLabel}">
-      </cr-icon-button>
-    </div>
-    ${!this.proxyOverrideRulesPref_?.extensionId ? html`
+    ${this.proxyPref_?.extensionId ? html`
       <div class="cr-row continuation">
-        <div class="flex cr-row-text proxy-multisource-padding">
-          $i18n{proxySettingsYourOrganization}
-        </div>
-        <cr-policy-pref-indicator .pref="${this.proxyOverrideRulesPref_}"
-            icon-aria-label="$i18n{proxySettingsLabel}">
-        </cr-policy-pref-indicator>
-      </div>
-    ` : ''}
-    ${this.proxyOverrideRulesPref_?.extensionId ? html`
-      <div class="cr-row continuation">
-        <extension-controlled-indicator class="flex proxy-multisource-padding"
-            extension-id="${this.proxyOverrideRulesPref_.extensionId}"
-            extension-name="${this.proxyOverrideRulesPref_.controlledByName}"
+        <extension-controlled-indicator class="flex"
+            extension-id="${this.proxyPref_.extensionId}"
+            extension-name="${this.proxyPref_.controlledByName}"
             ?extension-name-only-in-label="${
                 this.isProxyEnforcedByMultipleSources_}"
             ?extension-can-be-disabled="${
-                !!this.proxyOverrideRulesPref_.extensionCanBeDisabled}">
+                !!this.proxyPref_.extensionCanBeDisabled}"
+            @disable-extension-click="${this.onDisableExtensionClick_}">
         </extension-controlled-indicator>
       </div>
     ` : ''}
   </div>
-  ${this.proxyPref_?.extensionId ? html`
-    <div class="cr-row continuation">
-      <extension-controlled-indicator class="flex"
-          extension-id="${this.proxyPref_.extensionId}"
-          extension-name="${this.proxyPref_.controlledByName}"
-          ?extension-name-only-in-label="${
-              this.isProxyEnforcedByMultipleSources_}"
-          ?extension-can-be-disabled="${
-              !!this.proxyPref_.extensionCanBeDisabled}"
-          @disable-extension-click="${this.onDisableExtensionClick_}">
-      </extension-controlled-indicator>
-    </div>
-  ` : ''}
 
   ${this.shouldShowRelaunchDialog ? html`
     <relaunch-confirmation-dialog @close="${this.onRelaunchDialogClose}">

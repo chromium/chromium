@@ -12,38 +12,45 @@ export function getHtml(this: SettingsOnStartupPageElement) {
 <settings-section page-title="$i18n{onStartup}"
     class="${
         this.settingsRefresh2026Enabled_ ? '' : 'cr-centered-card-container'}">
-  <div class="${this.settingsRefresh2026Enabled_ ? '' : 'cr-row first'}">
-    <settings-radio-group id="onStartupRadioGroup" class="flex"
-        pref-key="session.restore_on_startup"
-        group-aria-label="$i18n{onStartup}">
-      <controlled-radio-button name="${PrefValues.OPEN_NEW_TAB}"
+  <div id="startupOptions">
+    <div class="${this.settingsRefresh2026Enabled_ ? '' : 'cr-row first'}">
+      <settings-radio-group id="onStartupRadioGroup" class="flex"
           pref-key="session.restore_on_startup"
-          label="$i18n{onStartupOpenNewTab}" no-extension-indicator>
-      </controlled-radio-button>
-      ${this.ntpExtension_ ? html`
-        <extension-controlled-indicator .extensionId="${this.ntpExtension_.id}"
-            .extensionName="${this.ntpExtension_.name}"
-            .extensionCanBeDisabled="${this.ntpExtension_.canBeDisabled}">
-        </extension-controlled-indicator>
-      ` : ''}
-      <controlled-radio-button name="${PrefValues.CONTINUE}"
-          pref-key="session.restore_on_startup"
-          label="$i18n{onStartupContinue}">
-      </controlled-radio-button>
-      <controlled-radio-button name="${PrefValues.OPEN_SPECIFIC}"
-          pref-key="session.restore_on_startup"
-          label="$i18n{onStartupOpenSpecific}">
-      </controlled-radio-button>
-      <controlled-radio-button name="${PrefValues.CONTINUE_AND_OPEN_SPECIFIC}"
-          pref-key="session.restore_on_startup"
-          label="$i18n{onStartupContinueAndOpenSpecific}"
-          ?hidden="${!this.showContinueAndOpenSpecific_()}">
-      </controlled-radio-button>
-    </settings-radio-group>
+          group-aria-label="$i18n{onStartup}" nested-selectable>
+        <div class="settings-row-group">
+          <controlled-radio-button name="${PrefValues.OPEN_NEW_TAB}"
+              pref-key="session.restore_on_startup"
+              label="$i18n{onStartupOpenNewTab}" no-extension-indicator>
+          </controlled-radio-button>
+          ${this.ntpExtension_ ? html`
+            <extension-controlled-indicator
+                .extensionId="${this.ntpExtension_.id}"
+                .extensionName="${this.ntpExtension_.name}"
+                .extensionCanBeDisabled="${this.ntpExtension_.canBeDisabled}">
+            </extension-controlled-indicator>
+          ` : ''}
+        </div>
+        <controlled-radio-button name="${PrefValues.CONTINUE}"
+            pref-key="session.restore_on_startup"
+            label="$i18n{onStartupContinue}">
+        </controlled-radio-button>
+        <controlled-radio-button name="${PrefValues.OPEN_SPECIFIC}"
+            pref-key="session.restore_on_startup"
+            label="$i18n{onStartupOpenSpecific}">
+        </controlled-radio-button>
+        ${this.showContinueAndOpenSpecific_() ? html`
+          <controlled-radio-button
+              name="${PrefValues.CONTINUE_AND_OPEN_SPECIFIC}"
+              pref-key="session.restore_on_startup"
+              label="$i18n{onStartupContinueAndOpenSpecific}">
+          </controlled-radio-button>
+        ` : ''}
+      </settings-radio-group>
+    </div>
+    ${this.showStartupUrls_() ? html`
+      <settings-startup-urls-page></settings-startup-urls-page>
+    ` : ''}
   </div>
-  ${this.showStartupUrls_() ? html`
-    <settings-startup-urls-page></settings-startup-urls-page>
-  ` : ''}
 <if expr="is_win">
   ${this.isForegroundLaunchFeatureEnabled_ ? html`
     <settings-toggle-button class="hr" id="foregroundLaunchOnStartup"
