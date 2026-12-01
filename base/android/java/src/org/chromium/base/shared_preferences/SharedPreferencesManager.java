@@ -36,9 +36,12 @@ import java.util.Set;
 /**
  * Layer over android {@link SharedPreferences}.
  *
- * <p>Each instance is bound to one SharedPreferences file. {@link #getInstanceForRegistry} returns
- * the manager for the application-wide default file; {@link #getInstance(String,
- * PreferenceKeyRegistry)} returns a manager for an arbitrarily named file.
+ * <p>Each instance is bound to one SharedPreferences file. {@link
+ * #getInstanceForRegistry(PreferenceKeyRegistry)} returns the manager for the application-wide
+ * default file; {@link #getInstanceForRegistry(String, PreferenceKeyRegistry)} returns a manager
+ * for another named file. Both are files shared by multiple features, so keys are checked against a
+ * {@link PreferenceKeyRegistry} (in builds with asserts) and {@link
+ * SharedPreferences.Editor#clear()} is not allowed.
  */
 @JNINamespace("base::android")
 @SuppressWarnings("UseSharedPreferencesManagerFromChromeCheck")
@@ -129,8 +132,10 @@ public class SharedPreferencesManager {
 
         @Override
         public SharedPreferences.Editor clear() {
-            mWrappedEditor.clear();
-            return this;
+            throw new UnsupportedOperationException(
+                    "SharedPreferences.Editor.clear() is not allowed on SharedPreferences files"
+                            + " shared by multiple features; remove individual keys or prefixes"
+                            + " instead.");
         }
 
         @Override
@@ -171,8 +176,8 @@ public class SharedPreferencesManager {
     }
 
     /**
-     * @param registry registry of supported and deprecated preference keys. Should be null when
-     *     ENABLE_ASSERTS = false.
+     * @param registry registry of supported and deprecated preference keys. Must be non-null when
+     *     ENABLE_ASSERTS = true, and should be null when ENABLE_ASSERTS = false.
      * @return a {@link SharedPreferencesManager} over the application-wide default
      *     SharedPreferences file that operates on keys registered in the passed |registry|
      */
@@ -183,17 +188,19 @@ public class SharedPreferencesManager {
 
     /**
      * Returns a {@link SharedPreferencesManager} over the SharedPreferences file named |fileName|
-     * (as passed to {@link android.content.Context#getSharedPreferences}). The same instance is
-     * returned for the same file name (and, with asserts enabled, the same registry).
+     * (as passed to {@link android.content.Context#getSharedPreferences}), for a file shared by
+     * multiple features. The same instance is returned for the same file name (and, with asserts
+     * enabled, the same registry). Passing the default file name returns the same manager as {@link
+     * #getInstanceForRegistry(PreferenceKeyRegistry)}.
      *
      * <p>Code under //chrome should not call this directly; use the //chrome entry points that
      * decide which file a key belongs in.
      *
      * @param fileName name of the SharedPreferences file, without the ".xml" suffix.
-     * @param registry registry of supported and deprecated preference keys. Should be null when
-     *     ENABLE_ASSERTS = false.
+     * @param registry registry of supported and deprecated preference keys. Must be non-null when
+     *     ENABLE_ASSERTS = true, and should be null when ENABLE_ASSERTS = false.
      */
-    public static SharedPreferencesManager getInstance(
+    public static SharedPreferencesManager getInstanceForRegistry(
             String fileName, @Nullable PreferenceKeyRegistry registry) {
         assert !fileName.isEmpty();
         @Nullable String normalizedName =
@@ -203,6 +210,8 @@ public class SharedPreferencesManager {
 
     private static SharedPreferencesManager getOrCreateInstance(
             @Nullable String fileName, @Nullable PreferenceKeyRegistry registry) {
+        // Fail fast rather than caching a manager whose key checker throws on first use.
+        assert registry != null : "A PreferenceKeyRegistry is required when ENABLE_ASSERTS = true.";
         if (fileName == null && !BuildConfig.ENABLE_ASSERTS) {
             return assumeNonNull(sInstance);
         }

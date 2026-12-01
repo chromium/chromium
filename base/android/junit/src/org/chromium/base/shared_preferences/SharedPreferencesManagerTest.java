@@ -822,12 +822,15 @@ public class SharedPreferencesManagerTest {
     }
 
     @Test
-    public void testGetInstance_sameNameAndRegistryReturnsCachedInstance() {
+    public void testNamedFile_sameNameAndRegistryReturnsCachedInstance() {
         PreferenceKeyRegistry registry = registryWith("int_key");
 
-        SharedPreferencesManager first = SharedPreferencesManager.getInstance(FILE_A, registry);
-        SharedPreferencesManager second = SharedPreferencesManager.getInstance(FILE_A, registry);
-        SharedPreferencesManager other = SharedPreferencesManager.getInstance(FILE_B, registry);
+        SharedPreferencesManager first =
+                SharedPreferencesManager.getInstanceForRegistry(FILE_A, registry);
+        SharedPreferencesManager second =
+                SharedPreferencesManager.getInstanceForRegistry(FILE_A, registry);
+        SharedPreferencesManager other =
+                SharedPreferencesManager.getInstanceForRegistry(FILE_B, registry);
 
         assertSame(first, second);
         assertNotSame(first, other);
@@ -837,10 +840,11 @@ public class SharedPreferencesManagerTest {
     }
 
     @Test
-    public void testGetInstance_isDistinctFromDefaultFileManager() {
+    public void testNamedFile_isDistinctFromDefaultFileManager() {
         PreferenceKeyRegistry registry = registryWith("int_key");
 
-        SharedPreferencesManager named = SharedPreferencesManager.getInstance(FILE_A, registry);
+        SharedPreferencesManager named =
+                SharedPreferencesManager.getInstanceForRegistry(FILE_A, registry);
         SharedPreferencesManager defaultManager =
                 SharedPreferencesManager.getInstanceForRegistry(registry);
 
@@ -863,25 +867,25 @@ public class SharedPreferencesManagerTest {
     }
 
     @Test
-    public void testGetInstance_defaultFileNameReturnsGetInstanceForRegistryInstance() {
-        // Passing the default file name to getInstance() normalizes to the default-file manager.
+    public void testNamedFile_defaultFileNameReturnsDefaultFileManager() {
+        // Passing the default file name normalizes to the default-file manager.
         PreferenceKeyRegistry registry = registryWith("int_key");
 
         SharedPreferencesManager byRegistry =
                 SharedPreferencesManager.getInstanceForRegistry(registry);
         SharedPreferencesManager byName =
-                SharedPreferencesManager.getInstance(
+                SharedPreferencesManager.getInstanceForRegistry(
                         ContextUtils.getDefaultSharedPreferencesName(), registry);
 
         assertSame(byRegistry, byName);
     }
 
     @Test
-    public void testGetInstance_checksKeysAgainstRegistry() {
+    public void testNamedFile_checksKeysAgainstRegistry() {
         // Key checking only exists in builds with asserts enabled.
         Assume.assumeTrue(BuildConfig.ENABLE_ASSERTS);
         SharedPreferencesManager named =
-                SharedPreferencesManager.getInstance(FILE_A, registryWith("int_key"));
+                SharedPreferencesManager.getInstanceForRegistry(FILE_A, registryWith("int_key"));
 
         RuntimeException e =
                 assertThrows(RuntimeException.class, () -> named.writeInt("unregistered_key", 1));
@@ -889,13 +893,15 @@ public class SharedPreferencesManagerTest {
     }
 
     @Test
-    public void testGetInstance_twoRegistriesOnSameFileShareBackingPrefsAndEnforceOwnKeys() {
+    public void testNamedFile_twoRegistriesOnSameFileShareBackingPrefsAndEnforceOwnKeys() {
         Assume.assumeTrue(BuildConfig.ENABLE_ASSERTS);
         PreferenceKeyRegistry registry1 = registryWith("int_key", "shared_key");
         PreferenceKeyRegistry registry2 = registryWith("string_key", "shared_key");
 
-        SharedPreferencesManager manager1 = SharedPreferencesManager.getInstance(FILE_A, registry1);
-        SharedPreferencesManager manager2 = SharedPreferencesManager.getInstance(FILE_A, registry2);
+        SharedPreferencesManager manager1 =
+                SharedPreferencesManager.getInstanceForRegistry(FILE_A, registry1);
+        SharedPreferencesManager manager2 =
+                SharedPreferencesManager.getInstanceForRegistry(FILE_A, registry2);
 
         assertNotSame(manager1, manager2);
 
@@ -913,6 +919,33 @@ public class SharedPreferencesManagerTest {
     }
 
     @Test
+    public void testEditorClear_throwsOnDefaultAndNamedFiles() {
+        PreferenceKeyRegistry registry = registryWith("int_key");
+        SharedPreferences.Editor defaultEditor =
+                SharedPreferencesManager.getInstanceForRegistry(registry).getEditor();
+        UnsupportedOperationException e =
+                assertThrows(UnsupportedOperationException.class, defaultEditor::clear);
+        assertTrue(e.getMessage().contains("not allowed"));
+
+        SharedPreferences.Editor namedEditor =
+                SharedPreferencesManager.getInstanceForRegistry(FILE_A, registry).getEditor();
+        assertThrows(UnsupportedOperationException.class, namedEditor::clear);
+    }
+
+    @Test
+    public void testGetInstanceForRegistry_nullRegistryAsserts() {
+        Assume.assumeTrue(BuildConfig.ENABLE_ASSERTS);
+        assertThrows(
+                AssertionError.class,
+                () -> SharedPreferencesManager.getInstanceForRegistry(/* registry= */ null));
+        assertThrows(
+                AssertionError.class,
+                () ->
+                        SharedPreferencesManager.getInstanceForRegistry(
+                                FILE_A, /* registry= */ null));
+    }
+
+    @Test
     public void testGetDefaultSharedPreferencesName_matchesAppSharedPreferences() {
         String name = ContextUtils.getDefaultSharedPreferencesName();
         assertTrue(name.endsWith("_preferences"));
@@ -926,12 +959,13 @@ public class SharedPreferencesManagerTest {
         PreferenceKeyRegistry registry = registryWith("int_key");
         SharedPreferencesManager defaultManager =
                 SharedPreferencesManager.getInstanceForRegistry(registry);
-        SharedPreferencesManager named = SharedPreferencesManager.getInstance(FILE_A, registry);
+        SharedPreferencesManager named =
+                SharedPreferencesManager.getInstanceForRegistry(FILE_A, registry);
 
         SharedPreferencesManager.resetForTesting();
 
         assertSame(defaultManager, SharedPreferencesManager.getInstanceForRegistry(registry));
-        assertNotSame(named, SharedPreferencesManager.getInstance(FILE_A, registry));
+        assertNotSame(named, SharedPreferencesManager.getInstanceForRegistry(FILE_A, registry));
     }
 
     // Like ChromeSharedPreferences.REGISTRY, one registry instance shared by every test, so the
@@ -946,7 +980,7 @@ public class SharedPreferencesManagerTest {
      */
     private static void assertNamedManagerUsesCurrentTestPrefs() {
         SharedPreferencesManager manager =
-                SharedPreferencesManager.getInstance(FILE_A, SHARED_REGISTRY);
+                SharedPreferencesManager.getInstanceForRegistry(FILE_A, SHARED_REGISTRY);
         assertFalse(manager.contains("int_key"));
         manager.writeInt("int_key", 1);
         assertEquals(1, rawPrefs(FILE_A).getInt("int_key", 0));
@@ -1055,8 +1089,10 @@ public class SharedPreferencesManagerTest {
         assertEquals(7, defaultA.readInt("int_key"));
         defaultObserver.destroy();
 
-        SharedPreferencesManager namedA = SharedPreferencesManager.getInstance(FILE_A, registryA);
-        SharedPreferencesManager namedB = SharedPreferencesManager.getInstance(FILE_A, registryB);
+        SharedPreferencesManager namedA =
+                SharedPreferencesManager.getInstanceForRegistry(FILE_A, registryA);
+        SharedPreferencesManager namedB =
+                SharedPreferencesManager.getInstanceForRegistry(FILE_A, registryB);
         AtomicInteger namedCalls = new AtomicInteger();
         SharedPreferenceObserver namedObserver =
                 namedA.observe("int_key", namedCalls::incrementAndGet);
@@ -1094,7 +1130,7 @@ public class SharedPreferencesManagerTest {
 
         Assume.assumeTrue(BuildConfig.ENABLE_ASSERTS);
         SharedPreferencesManager strictManager =
-                SharedPreferencesManager.getInstance(FILE_A, registryWith("int_key"));
+                SharedPreferencesManager.getInstanceForRegistry(FILE_A, registryWith("int_key"));
         RuntimeException e =
                 assertThrows(
                         RuntimeException.class,

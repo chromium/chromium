@@ -42,6 +42,7 @@ android_library("java") {
     "java/src/org/chromium/chrome/browser/profiles/ProfileManagerUtils.java",
     "java/src/org/chromium/chrome/browser/profiles/ProfileProvider.java",
     "java/src/org/chromium/chrome/browser/profiles/ProfileResolver.java",
+    "java/src/org/chromium/chrome/browser/profiles/ProfileSharedPreferences.java",
     "java/src/org/chromium/chrome/browser/profiles/ProfileTokenUtils.java",
   ]
 }
@@ -67,6 +68,7 @@ robolectric_library("junit") {
     "java/src/org/chromium/chrome/browser/profiles/ProfileAttributesStorageTest.java",
     "java/src/org/chromium/chrome/browser/profiles/ProfileKeyedMapTest.java",
     "java/src/org/chromium/chrome/browser/profiles/ProfileManagerTest.java",
+    "java/src/org/chromium/chrome/browser/profiles/ProfileSharedPreferencesTest.java",
     "java/src/org/chromium/chrome/browser/profiles/ProfileTokenUtilsTest.java",
   ]
 
