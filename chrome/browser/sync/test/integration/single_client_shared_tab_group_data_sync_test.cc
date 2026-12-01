@@ -383,6 +383,7 @@ IN_PROC_BROWSER_TEST_P(SingleClientSharedTabGroupDataSyncTest,
 
   ASSERT_TRUE(
       ServerSavedTabGroupMatchChecker(
+          GetFakeServer(),
           UnorderedElementsAre(
               HasSpecificsSavedTabGroup(
                   "title", sync_pb::SavedTabGroup::SAVED_TAB_GROUP_COLOR_BLUE),
@@ -402,6 +403,7 @@ IN_PROC_BROWSER_TEST_P(SingleClientSharedTabGroupDataSyncTest,
   // TODO(crbug.com/374221675): test the case that title is from optimization
   // guide.
   EXPECT_TRUE(ServerSharedTabGroupMatchChecker(
+                  GetFakeServer(),
                   UnorderedElementsAre(
                       HasSpecificsSharedTabGroup("title",
                                                  sync_pb::SharedTabGroup::BLUE),
@@ -470,6 +472,7 @@ IN_PROC_BROWSER_TEST_P(SingleClientSharedTabGroupDataSyncTest,
 
   ASSERT_TRUE(
       ServerSavedTabGroupMatchChecker(
+          GetFakeServer(),
           UnorderedElementsAre(
               HasSpecificsSavedTabGroup(
                   "title", sync_pb::SavedTabGroup::SAVED_TAB_GROUP_COLOR_BLUE),
@@ -515,10 +518,11 @@ IN_PROC_BROWSER_TEST_P(SingleClientSharedTabGroupDataSyncTest,
       local_group_id, "New Title", tab_groups::TabGroupColorId::kGrey);
 
   // The shared tab group should be updated on the server.
-  EXPECT_TRUE(ServerSharedTabGroupMatchChecker(
-                  Contains(HasSpecificsSharedTabGroup(
-                      "New Title", sync_pb::SharedTabGroup::GREY)))
-                  .Wait());
+  EXPECT_TRUE(
+      ServerSharedTabGroupMatchChecker(
+          GetFakeServer(), Contains(HasSpecificsSharedTabGroup(
+                               "New Title", sync_pb::SharedTabGroup::GREY)))
+          .Wait());
 }
 
 IN_PROC_BROWSER_TEST_P(SingleClientSharedTabGroupDataSyncTest,

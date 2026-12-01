@@ -398,8 +398,9 @@ void TabOrderChecker::OnTabGroupUpdated(const SavedTabGroup& group,
 // --- ServerSavedTabGroupMatchChecker ---
 // =======================================
 ServerSavedTabGroupMatchChecker::ServerSavedTabGroupMatchChecker(
+    fake_server::FakeServer* fake_server,
     const Matcher& matcher)
-    : matcher_(matcher) {}
+    : FakeServerMatchStatusChecker(fake_server), matcher_(matcher) {}
 
 ServerSavedTabGroupMatchChecker::~ServerSavedTabGroupMatchChecker() = default;
 

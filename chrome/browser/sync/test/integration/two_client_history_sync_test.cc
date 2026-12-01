@@ -22,7 +22,6 @@
 #include "components/history/core/browser/history_service.h"
 #include "components/history/core/browser/history_types.h"
 #include "components/signin/public/base/signin_switches.h"
-#include "components/sync/protocol/history_specifics.pb.h"
 #include "components/sync/service/sync_service_impl.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
@@ -107,11 +106,6 @@ class TwoClientHistorySyncTest
                        ->GetController()
                        .GetLastCommittedEntry()
                        ->GetHttpStatusCode());
-  }
-
-  [[nodiscard]] bool WaitForServerHistory(
-      testing::Matcher<std::vector<sync_pb::HistorySpecifics>> matcher) {
-    return history_helper::ServerHistoryMatchChecker(matcher).Wait();
   }
 
   [[nodiscard]] bool WaitForLocalHistory(

@@ -107,8 +107,9 @@ bool AreServicesEqual(TabGroupSyncService* service_1,
 }  // namespace
 
 ServerSharedTabGroupMatchChecker::ServerSharedTabGroupMatchChecker(
+    fake_server::FakeServer* fake_server,
     const Matcher& matcher)
-    : matcher_(matcher) {}
+    : FakeServerMatchStatusChecker(fake_server), matcher_(matcher) {}
 
 ServerSharedTabGroupMatchChecker::~ServerSharedTabGroupMatchChecker() = default;
 

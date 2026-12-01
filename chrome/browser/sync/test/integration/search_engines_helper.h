@@ -21,6 +21,10 @@ class TemplateURL;
 
 using GUIDToTURLMap = std::map<std::string, const TemplateURL*>;
 
+namespace fake_server {
+class FakeServer;
+}  // namespace fake_server
+
 namespace search_engines_helper {
 
 // Used to access the search engines within a particular sync profile.
@@ -125,7 +129,9 @@ class HasSearchEngineChecker : public StatusChangeChecker,
 class FakeServerHasSearchEngineChecker
     : public fake_server::FakeServerMatchStatusChecker {
  public:
-  explicit FakeServerHasSearchEngineChecker(const std::string& keyword);
+  // `fake_server` must not be null and must outlive `this`.
+  FakeServerHasSearchEngineChecker(fake_server::FakeServer* fake_server,
+                                   const std::string& keyword);
 
  protected:
   // StatusChangeChecker overrides.

@@ -469,8 +469,10 @@ bool ForeignSessionsMatchChecker::IsExitConditionSatisfied(std::ostream* os) {
   return false;
 }
 
-SessionEntitiesChecker::SessionEntitiesChecker(const Matcher& matcher)
-    : matcher_(matcher) {}
+SessionEntitiesChecker::SessionEntitiesChecker(
+    fake_server::FakeServer* fake_server,
+    const Matcher& matcher)
+    : FakeServerMatchStatusChecker(fake_server), matcher_(matcher) {}
 
 SessionEntitiesChecker::~SessionEntitiesChecker() = default;
 

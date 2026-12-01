@@ -123,8 +123,9 @@ IN_PROC_BROWSER_TEST_P(SingleClientSearchEnginesSyncTest, Sanity) {
   ASSERT_TRUE(SetupSync());
   search_engines_helper::AddSearchEngine(/*profile_index=*/0,
                                          /*keyword=*/"test0");
-  EXPECT_TRUE(
-      search_engines_helper::FakeServerHasSearchEngineChecker("test0").Wait());
+  EXPECT_TRUE(search_engines_helper::FakeServerHasSearchEngineChecker(
+                  GetFakeServer(), "test0")
+                  .Wait());
 }
 
 IN_PROC_BROWSER_TEST_P(SingleClientSearchEnginesSyncTest,
@@ -416,8 +417,9 @@ IN_PROC_BROWSER_TEST_P(SingleClientSearchEnginesSyncTest,
   search_engines_helper::AddSearchEngine(/*profile_index=*/0, "key1");
 
   EXPECT_TRUE(HasSearchEngine(/*profile_index=*/0, "key1"));
-  EXPECT_TRUE(
-      search_engines_helper::FakeServerHasSearchEngineChecker("key1").Wait());
+  EXPECT_TRUE(search_engines_helper::FakeServerHasSearchEngineChecker(
+                  GetFakeServer(), "key1")
+                  .Wait());
 
   // Disable sync.
   ASSERT_TRUE(GetClient(0)->DisableSelectableType(
@@ -441,8 +443,9 @@ IN_PROC_BROWSER_TEST_P(SingleClientSearchEnginesSyncTest,
   // Update the short name and the url.
   search_engines_helper::EditSearchEngine(
       /*profile_index=*/0, "key1", u"short_name", "key1", "http://key1.com");
-  EXPECT_TRUE(
-      search_engines_helper::FakeServerHasSearchEngineChecker("key1").Wait());
+  EXPECT_TRUE(search_engines_helper::FakeServerHasSearchEngineChecker(
+                  GetFakeServer(), "key1")
+                  .Wait());
 
   // Disable sync.
   ASSERT_TRUE(GetClient(0)->DisableSelectableType(

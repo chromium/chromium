@@ -202,7 +202,8 @@ class SingleClientHistorySyncTest
 
   bool WaitForServerHistory(
       testing::Matcher<std::vector<sync_pb::HistorySpecifics>> matcher) {
-    return history_helper::ServerHistoryMatchChecker(matcher).Wait();
+    return history_helper::ServerHistoryMatchChecker(GetFakeServer(), matcher)
+        .Wait();
   }
 
   bool WaitForLocalHistory(

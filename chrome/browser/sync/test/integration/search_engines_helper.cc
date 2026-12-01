@@ -258,8 +258,9 @@ void HasSearchEngineChecker::OnTemplateURLServiceChanged() {
 }
 
 FakeServerHasSearchEngineChecker::FakeServerHasSearchEngineChecker(
+    fake_server::FakeServer* fake_server,
     const std::string& keyword)
-    : keyword_(keyword) {}
+    : FakeServerMatchStatusChecker(fake_server), keyword_(keyword) {}
 
 bool FakeServerHasSearchEngineChecker::IsExitConditionSatisfied(
     std::ostream* os) {

@@ -16,6 +16,10 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
 
+namespace fake_server {
+class FakeServer;
+}  // namespace fake_server
+
 namespace history {
 void PrintTo(const VisitRow& row, std::ostream* os);
 }  // namespace history
@@ -189,7 +193,9 @@ class ServerHistoryMatchChecker
  public:
   using Matcher = testing::Matcher<std::vector<sync_pb::HistorySpecifics>>;
 
-  explicit ServerHistoryMatchChecker(const Matcher& matcher);
+  // `fake_server` must not be null and must outlive `this`.
+  ServerHistoryMatchChecker(fake_server::FakeServer* fake_server,
+                            const Matcher& matcher);
   ~ServerHistoryMatchChecker() override;
   ServerHistoryMatchChecker(const ServerHistoryMatchChecker&) = delete;
   ServerHistoryMatchChecker& operator=(const ServerHistoryMatchChecker&) =

@@ -23,6 +23,10 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "url/gurl.h"
 
+namespace fake_server {
+class FakeServer;
+}  // namespace fake_server
+
 namespace tab_groups {
 
 MATCHER_P2(HasSpecificsSharedTabGroup, title, color, "") {
@@ -50,7 +54,9 @@ class ServerSharedTabGroupMatchChecker
   using Matcher =
       testing::Matcher<std::vector<sync_pb::SharedTabGroupDataSpecifics>>;
 
-  explicit ServerSharedTabGroupMatchChecker(const Matcher& matcher);
+  // `fake_server` must not be null and must outlive `this`.
+  ServerSharedTabGroupMatchChecker(fake_server::FakeServer* fake_server,
+                                   const Matcher& matcher);
   ~ServerSharedTabGroupMatchChecker() override;
 
   // fake_server::FakeServerMatchStatusChecker overrides.

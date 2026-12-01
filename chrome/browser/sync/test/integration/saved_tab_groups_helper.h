@@ -18,6 +18,10 @@
 #include "components/sync/base/data_type.h"
 #include "testing/gmock/include/gmock/gmock.h"
 
+namespace fake_server {
+class FakeServer;
+}  // namespace fake_server
+
 namespace sync_pb {
 class SavedTabGroupSpecifics;
 }  // namespace sync_pb
@@ -242,7 +246,9 @@ class ServerSavedTabGroupMatchChecker
   using Matcher =
       testing::Matcher<std::vector<sync_pb::SavedTabGroupSpecifics>>;
 
-  explicit ServerSavedTabGroupMatchChecker(const Matcher& matcher);
+  // `fake_server` must not be null and must outlive `this`.
+  ServerSavedTabGroupMatchChecker(fake_server::FakeServer* fake_server,
+                                  const Matcher& matcher);
   ~ServerSavedTabGroupMatchChecker() override;
 
   // fake_server::FakeServerMatchStatusChecker overrides.
