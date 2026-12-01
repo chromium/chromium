@@ -45,6 +45,7 @@
 #include "chrome/browser/prefs/session_startup_pref.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_io_data.h"
+#include "chrome/browser/screen_ai/screen_ai_dlc_installer.h"
 #include "chrome/browser/sessions/session_restore.h"
 #include "chrome/browser/sessions/session_service_utils.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
@@ -357,6 +358,12 @@ void BrowserProcessPlatformPart::InitializePrimaryProfileServices(
         DeviceInfoSyncServiceFactory::GetForProfile(primary_profile),
         session_manager_.get(), prefs);
   }
+
+  // Installs the Screen AI DLC when the library was used recently. Otherwise
+  // uninstalls it after a delay, if nothing asks for it until then. This has to
+  // run in every session, also in sessions that do not use Screen AI.
+  screen_ai::dlc_installer::ManageInstallation(
+      g_browser_process->local_state());
 }
 
 void BrowserProcessPlatformPart::ShutdownPrimaryProfileServices() {

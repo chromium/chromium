@@ -244,4 +244,16 @@ source_set("browser_tests") {
       "//services/metrics/public/cpp:metrics_cpp",
     ]
   }
+
+  if (is_chromeos) {
+    sources += [ "screen_ai_dlc_installer_browsertest.cc" ]
+    deps += [
+      ":prefs",
+      "//chrome/browser:browser_process",
+      "//chromeos/ash/components/dbus/dlcservice",
+      "//chromeos/ash/components/dbus/dlcservice:dlcservice_proto",
+      "//components/prefs",
+      "//content/test:test_support",
+    ]
+  }
 }

@@ -43,7 +43,6 @@
 #include "chrome/browser/net/nss_service_factory.h"
 #include "chrome/browser/net/server_certificate_database_service_factory.h"
 #include "chrome/browser/profiles/profile_manager.h"
-#include "chrome/browser/screen_ai/screen_ai_dlc_installer.h"
 #include "chrome/browser/ui/ash/birch/birch_keyed_service_factory.h"
 #include "chrome/browser/ui/ash/glanceables/glanceables_keyed_service_factory.h"
 #include "chrome/browser/ui/ash/holding_space/holding_space_keyed_service_factory.h"
@@ -302,8 +301,6 @@ void UserSessionInitializer::OnUserSessionStarted(bool is_primary_user) {
     // per user in a multiprofile session.
     BocaManagerFactory::GetInstance()->GetForProfile(profile);
   }
-
-  screen_ai::dlc_installer::ManageInstallation(&local_state_.get());
 
   if (is_primary_user) {
     CHECK_EQ(primary_profile_, profile, base::NotFatalUntil::M161);

@@ -938,6 +938,7 @@ if (is_chromeos) {
       "//chrome/browser/prefs:util",
       "//chrome/browser/profiles:profile",
       "//chrome/browser/profiles:profile_io_data",
+      "//chrome/browser/screen_ai:screen_ai_dlc_installer",
       "//chrome/browser/sessions",
       "//chrome/browser/sync",
       "//chrome/browser/ui:browser_window_header",
