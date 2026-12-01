@@ -204,6 +204,13 @@ std::optional<AudioDecoderConfig> CreateAudioDecoderConfig(
       GetCodecDelayFrames(codec, track.delay_frames, extra_data);
   const base::TimeDelta seek_preroll = GetSeekPreroll(codec);
 
+  // Opus is always decoded at 48 kHz, whatever input sample rate the
+  // container or `OpusHead` reports (RFC 7845 Section 5.1). This matches
+  // `FFmpegDemuxer` and `WebMAudioClient`.
+  const int sample_rate = codec == AudioCodec::kOpus
+                              ? kOpusDefaultSampleRate
+                              : static_cast<int>(track.sample_rate);
+
   AudioDecoderConfig config;
   config.Initialize(
       codec, SymphoniaCodecToSampleFormat(track.codec, track.bits_per_sample),
@@ -211,7 +218,7 @@ std::optional<AudioDecoderConfig> CreateAudioDecoderConfig(
           SanitizeSymphoniaChannelMask(codec, track.channel_mask,
                                        track.channels),
           track.channels),
-      track.sample_rate, std::move(extra_data), EncryptionScheme::kUnencrypted,
+      sample_rate, std::move(extra_data), EncryptionScheme::kUnencrypted,
       seek_preroll, codec_delay);
   if (!config.IsValidConfig()) {
     return std::nullopt;

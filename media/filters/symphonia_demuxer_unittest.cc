@@ -1324,6 +1324,18 @@ TEST_F(SymphoniaDemuxerTest, PopulatesOpusWebmCodecDelayAndSeekPreroll) {
   EXPECT_EQ(config.seek_preroll(), base::Milliseconds(80));
 }
 
+TEST_F(SymphoniaDemuxerTest, OpusAlwaysUses48kHz) {
+  // The file's OpusHead reports a 44.1 kHz input sample rate, but Opus always
+  // decodes at 48 kHz.
+  CreateDemuxer("sfx-opus-441.webm");
+  InitializeDemuxer();
+
+  SymphoniaDemuxerStream* stream = GetStream(DemuxerStream::AUDIO);
+  ASSERT_NE(stream, nullptr);
+  EXPECT_EQ(stream->audio_decoder_config().codec(), AudioCodec::kOpus);
+  EXPECT_EQ(stream->audio_decoder_config().samples_per_second(), 48000);
+}
+
 TEST_F(SymphoniaDemuxerTest, OpusSeekAppliesSeekPreroll) {
   CreateDemuxer("bear-opus.ogg");
   InitializeDemuxer();

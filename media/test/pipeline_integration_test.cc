@@ -581,6 +581,8 @@ constexpr AudioPlaybackTestData kAudioPlaybackTests[] = {
     {"sfx.ogg", nullptr},
     {"sfx-opus.ogg", nullptr},
     {"bear-opus.webm", nullptr},
+    // Opus that advertises a 44.1 kHz input sample rate.
+    {"sfx-opus-441.webm", nullptr},
 };
 
 class AudioPlaybackTest : public PipelineIntegrationTest,
