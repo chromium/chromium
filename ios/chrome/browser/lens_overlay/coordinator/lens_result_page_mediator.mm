@@ -5,6 +5,8 @@
 #import "ios/chrome/browser/lens_overlay/coordinator/lens_result_page_mediator.h"
 
 #import <memory>
+#import <string>
+#import <string_view>
 
 #import "base/functional/bind.h"
 #import "base/memory/raw_ptr.h"
@@ -49,6 +51,9 @@
 
 namespace {
 
+// Value of the Lens surface query parameter for the Lens overlay.
+constexpr std::string_view kLensOverlaySurfaceValue = "4";
+
 BOOL URLIsFlights(const GURL& URL) {
   std::string_view path = URL.path();
   BOOL pathIsFlights = path.rfind("/travel/flights", 0) == 0;
@@ -74,6 +79,20 @@ BOOL URLHasLensRequestQueryParam(const GURL& URL) {
   std::string request_id;
   return net::GetValueForKeyInQuery(URL, lens::kLensRequestQueryParameter,
                                     &request_id);
+}
+
+/// Whether `url` has the Lens surface query parameter of the Lens overlay.
+bool HasLensOverlaySurfaceQueryParam(const GURL& url) {
+  std::string lens_surface;
+  return net::GetValueForKeyInQuery(url, lens::kLensSurfaceQueryParameter,
+                                    &lens_surface) &&
+         lens_surface == kLensOverlaySurfaceValue;
+}
+
+/// Whether the Lens HTTP headers can be attached to a request to `url`. They
+/// are only meant for Google, over a secure connection.
+bool CanAttachLensHeadersToURL(const GURL& url) {
+  return url.SchemeIsCryptographic() && lens::IsGoogleHostURL(url);
 }
 
 /// Currently some websites don't render properly in the bottom sheet. Filter
@@ -104,7 +123,7 @@ std::pair<BOOL, std::optional<GURL>> IsValidURLToOpenInResultsPage(
     return std::pair(YES, URL);
   }
 
-  return std::pair(URL.spec().find("lns_surface=4") != std::string::npos, URL);
+  return std::pair(HasLensOverlaySurfaceQueryParam(URL), URL);
 }
 
 /// Detect special URL that requests the bottom sheet resize.
@@ -293,7 +312,7 @@ inline constexpr char kDarkModeParameterDarkValue[] = "1";
   NSMutableDictionary<NSString*, NSString*>* headers =
       [web_navigation_util::VariationHeadersForURL(URL, _isIncognito)
           mutableCopy];
-  if (_latestHttpHeaders) {
+  if (_latestHttpHeaders && CanAttachLensHeadersToURL(URL)) {
     // Add latest HTTP headers last, because they have precedence.
     [headers addEntriesFromDictionary:_latestHttpHeaders];
   }
@@ -367,7 +386,8 @@ inline constexpr char kDarkModeParameterDarkValue[] = "1";
     [self.delegate
          lensResultPageMediator:self
         didOpenNewTabFromSource:lens::LensOverlayNewTabSource::kExploreBarTab];
-  } else if (requestInfo.target_frame_is_main && lens::IsGoogleHostURL(URL) &&
+  } else if (requestInfo.target_frame_is_main &&
+             CanAttachLensHeadersToURL(URL) &&
              [self shouldAddHeaders:request]) {
     // Only attach headers for navigation clicks targeting main frame.
     [self loadResultsURL:URL httpHeaders:_latestHttpHeaders];

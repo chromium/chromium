@@ -6,6 +6,7 @@
 
 #import "base/functional/callback_helpers.h"
 #import "base/memory/raw_ptr.h"
+#import "base/strings/sys_string_conversions.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/test_future.h"
 #import "components/sync/test/test_sync_service.h"
@@ -81,6 +82,10 @@
 @end
 
 namespace {
+
+// Name and value of a HTTP header provided by Lens.
+NSString* const kLensHeaderName = @"X-Lens-Capabilities";
+NSString* const kLensHeaderValue = @"<lens capabilities>";
 
 class LensResultPageMediatorTest : public PlatformTest {
  public:
@@ -268,6 +273,92 @@ TEST_F(LensResultPageMediatorTest, ShouldNotAllowGoogleExceptions) {
 TEST_F(LensResultPageMediatorTest, ShouldAllowLensGoogleNavigation) {
   EXPECT_TRUE(TestShouldAllowRequest(@"https://www.google.com?lns_surface=4",
                                      /*target_frame_is_main=*/true));
+}
+
+// Tests that the Lens surface query parameter must match exactly for the
+// navigation to be allowed.
+TEST_F(LensResultPageMediatorTest, ShouldRequireExactLensSurfaceQueryParam) {
+  EXPECT_TRUE(
+      TestShouldAllowRequest(@"https://www.google.com?q=a&lns_surface=4",
+                             /*target_frame_is_main=*/true));
+  EXPECT_FALSE(fake_delegate_.openInNewTabRequested);
+
+  NSArray<NSString*>* urls = @[
+    // Other value starting with the expected one.
+    @"https://www.google.com?lns_surface=45",
+    // Expected string inside of another query parameter.
+    @"https://www.google.com?q=lns_surface=4",
+    @"https://www.google.com?other_lns_surface=4",
+    // Expected string in the path or in the fragment.
+    @"https://www.google.com/lns_surface=4",
+    @"https://www.google.com#lns_surface=4",
+  ];
+  for (NSString* url in urls) {
+    SCOPED_TRACE(base::SysNSStringToUTF8(url));
+    fake_delegate_.openInNewTabRequested = NO;
+    EXPECT_FALSE(TestShouldAllowRequest(url, /*target_frame_is_main=*/true));
+    EXPECT_TRUE(fake_delegate_.openInNewTabRequested);
+  }
+}
+
+// Tests that the Lens HTTP headers are only added to secure requests to Google.
+TEST_F(LensResultPageMediatorTest, ShouldOnlyAddLensHeadersToSecureGoogleURL) {
+  AttachFakeWebState();
+  NSDictionary<NSString*, NSString*>* http_headers =
+      @{kLensHeaderName : kLensHeaderValue};
+
+  [mediator_ loadResultsURL:GURL("https://www.google.com/search?q=test")
+                httpHeaders:http_headers];
+  std::optional<web::NavigationManager::WebLoadParams> load_params =
+      GetFakeNavigationManager()->GetLastLoadURLWithParams();
+  ASSERT_TRUE(load_params.has_value());
+  EXPECT_NSEQ(load_params->extra_headers[kLensHeaderName], kLensHeaderValue);
+
+  // Not a secure connection.
+  [mediator_ loadResultsURL:GURL("http://www.google.com/search?q=test")
+                httpHeaders:http_headers];
+  load_params = GetFakeNavigationManager()->GetLastLoadURLWithParams();
+  ASSERT_TRUE(load_params.has_value());
+  EXPECT_EQ(load_params->url.scheme(), "http");
+  EXPECT_FALSE(load_params->extra_headers[kLensHeaderName]);
+
+  // Not a Google URL.
+  [mediator_ loadResultsURL:GURL("https://www.chromium.org/search?q=test")
+                httpHeaders:http_headers];
+  load_params = GetFakeNavigationManager()->GetLastLoadURLWithParams();
+  ASSERT_TRUE(load_params.has_value());
+  EXPECT_EQ(load_params->url.host(), "www.chromium.org");
+  EXPECT_FALSE(load_params->extra_headers[kLensHeaderName]);
+}
+
+// Tests that a navigation is reloaded with the Lens HTTP headers only when it
+// is a secure request to Google.
+TEST_F(LensResultPageMediatorTest,
+       ShouldOnlyReloadSecureNavigationWithHeaders) {
+  AttachFakeWebState();
+  [mediator_ loadResultsURL:GURL("https://www.google.com/search?q=test")
+                httpHeaders:@{kLensHeaderName : kLensHeaderValue}];
+
+  // The secure navigation is cancelled and loaded again with the headers.
+  EXPECT_FALSE(
+      TestShouldAllowRequest(@"https://www.google.com/search?lns_surface=4",
+                             /*target_frame_is_main=*/true));
+  std::optional<web::NavigationManager::WebLoadParams> load_params =
+      GetFakeNavigationManager()->GetLastLoadURLWithParams();
+  ASSERT_TRUE(load_params.has_value());
+  EXPECT_EQ(load_params->url,
+            GURL("https://www.google.com/search?lns_surface=4&cs=0"));
+  EXPECT_NSEQ(load_params->extra_headers[kLensHeaderName], kLensHeaderValue);
+
+  // The navigation that is not secure continues without the headers.
+  EXPECT_TRUE(
+      TestShouldAllowRequest(@"http://www.google.com/search?lns_surface=4",
+                             /*target_frame_is_main=*/true));
+  load_params = GetFakeNavigationManager()->GetLastLoadURLWithParams();
+  ASSERT_TRUE(load_params.has_value());
+  EXPECT_EQ(load_params->url,
+            GURL("https://www.google.com/search?lns_surface=4&cs=0"));
+  EXPECT_FALSE(fake_delegate_.openInNewTabRequested);
 }
 
 // Tests that other navigation is not allowed but opens a new tab.
