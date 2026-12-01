@@ -10,7 +10,7 @@
             "builder_id": {
               "bucket": "ci",
               "builder": "linux-arm64-rel",
-              "project": "chromium"
+              "project": "chromium-m160"
             },
             "builder_spec": {
               "builder_group": "chromium.linux",
@@ -39,13 +39,7 @@
         {
           "bucket": "ci",
           "builder": "linux-arm64-rel",
-          "project": "chromium"
-        }
-      ],
-      "mirroring_builder_group_and_names": [
-        {
-          "builder": "linux-arm64-rel",
-          "group": "tryserver.chromium.linux"
+          "project": "chromium-m160"
         }
       ],
       "retry_failed_shards": true,

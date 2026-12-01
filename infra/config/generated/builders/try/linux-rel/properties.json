@@ -14,7 +14,7 @@
             "builder_id": {
               "bucket": "ci",
               "builder": "GPU Linux Builder",
-              "project": "chromium"
+              "project": "chromium-m160"
             },
             "builder_spec": {
               "builder_group": "chromium.gpu",
@@ -43,7 +43,7 @@
             "builder_id": {
               "bucket": "ci",
               "builder": "Linux Builder",
-              "project": "chromium"
+              "project": "chromium-m160"
             },
             "builder_spec": {
               "builder_group": "chromium.linux",
@@ -72,7 +72,7 @@
             "builder_id": {
               "bucket": "ci",
               "builder": "Linux Release (NVIDIA)",
-              "project": "chromium"
+              "project": "chromium-m160"
             },
             "builder_spec": {
               "builder_group": "chromium.gpu",
@@ -95,7 +95,7 @@
               "parent": {
                 "bucket": "ci",
                 "builder": "GPU Linux Builder",
-                "project": "chromium"
+                "project": "chromium-m160"
               }
             }
           },
@@ -103,7 +103,7 @@
             "builder_id": {
               "bucket": "ci",
               "builder": "Linux Tests",
-              "project": "chromium"
+              "project": "chromium-m160"
             },
             "builder_spec": {
               "builder_group": "chromium.linux",
@@ -126,7 +126,7 @@
               "parent": {
                 "bucket": "ci",
                 "builder": "Linux Builder",
-                "project": "chromium"
+                "project": "chromium-m160"
               }
             }
           }
@@ -136,24 +136,24 @@
         {
           "bucket": "ci",
           "builder": "GPU Linux Builder",
-          "project": "chromium"
+          "project": "chromium-m160"
         },
         {
           "bucket": "ci",
           "builder": "Linux Builder",
-          "project": "chromium"
+          "project": "chromium-m160"
         }
       ],
       "builder_ids_in_scope_for_testing": [
         {
           "bucket": "ci",
           "builder": "Linux Release (NVIDIA)",
-          "project": "chromium"
+          "project": "chromium-m160"
         },
         {
           "bucket": "ci",
           "builder": "Linux Tests",
-          "project": "chromium"
+          "project": "chromium-m160"
         }
       ],
       "targets_spec_directory": "infra/config/generated/builders/try/linux-rel/targets"
