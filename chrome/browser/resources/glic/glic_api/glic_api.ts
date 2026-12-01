@@ -2008,12 +2008,16 @@ export enum ActuationLocality {
    */
   NOT_LOCAL = 0,
   /**
-   * The active actuation tab is adjacent to this Glic side panel instance.
+   * The active actuation tab is adjacent to this Glic side panel instance, or
+   * is the active tab in the currently focused browser window while this Glic
+   * instance is showing in floating mode.
    */
   ADJACENT_TAB = 1,
   /**
    * An active actuation tab exists in this profile, but this Glic instance is
-   * showing on another tab, in another window, or in floating mode.
+   * showing on another tab, in another window, in floating mode while the
+   * controlled tab is not active in the focused browser window, or is closed,
+   * hidden, or showing an inactive placeholder.
    */
   OTHER_LOCAL_TAB = 2,
 }

@@ -98,7 +98,31 @@ GlicSharingManagerImpl::GlicSharingManagerImpl(
       pinned_tab_manager_(pinned_tab_manager),
       profile_(profile) {}
 
+GlicSharingManagerImpl::GlicSharingManagerImpl(
+    std::unique_ptr<GlicFocusedTabManagerInterface> focused_tab_manager,
+    GlicFocusedBrowserManager* focused_browser_manager,
+    GlicPinnedTabManager* pinned_tab_manager,
+    Profile* profile)
+    : focused_browser_manager_(focused_browser_manager),
+      focused_tab_manager_(std::move(focused_tab_manager)),
+      pinned_tab_manager_(pinned_tab_manager),
+      profile_(profile) {}
+
 GlicSharingManagerImpl::~GlicSharingManagerImpl() = default;
+
+GlicFocusedBrowserManager* GlicSharingManagerImpl::focused_browser_manager()
+    const {
+  return std::visit(
+      absl::Overload{[](const std::unique_ptr<GlicFocusedBrowserManager>&
+                            focused_browser_manager) {
+                       return focused_browser_manager.get();
+                     },
+                     [](const raw_ptr<GlicFocusedBrowserManager>&
+                            focused_browser_manager) {
+                       return focused_browser_manager.get();
+                     }},
+      focused_browser_manager_);
+}
 
 GlicPinnedTabManager* GlicSharingManagerImpl::pinned_tab_manager() const {
   return std::visit(
@@ -226,16 +250,16 @@ GlicSharingManagerImpl::AddFocusedBrowserChangedCallback(
     FocusedBrowserChangedCallback callback) {
   // This callback itself keeps the `FocusedBrowserChangedWatcher` alive
   // while the subscription exists.
-  return focused_browser_manager_->AddFocusedBrowserChangedCallback(
+  return focused_browser_manager()->AddFocusedBrowserChangedCallback(
       base::BindRepeating(
           &FocusedBrowserChangedWatcher::OnFocusedBrowserChanged,
           std::make_unique<FocusedBrowserChangedWatcher>(
-              focused_browser_manager_->GetFocusedBrowser(),
+              focused_browser_manager()->GetFocusedBrowser(),
               std::move(callback))));
 }
 
 BrowserWindowInterface* GlicSharingManagerImpl::GetFocusedBrowser() const {
-  return focused_browser_manager_->GetFocusedBrowser();
+  return focused_browser_manager()->GetFocusedBrowser();
 }
 
 base::CallbackListSubscription

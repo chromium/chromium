@@ -376,7 +376,7 @@ void GlicStablePinningDelegatingSharingManager::SetDelegate(
   // doesn't allow the focused browser manager to handle its own subscription.
   GlicSharingManagerImpl* delegate =
       static_cast<GlicSharingManagerImpl*>(GetDelegate());
-  delegate->focused_browser_manager_->OnGlicWindowActivationChanged(
+  delegate->focused_browser_manager()->OnGlicWindowActivationChanged(
       glic_window_active_);
 }
 
@@ -394,7 +394,7 @@ void GlicStablePinningDelegatingSharingManager::OnGlicWindowActivationChanged(
   glic_window_active_ = active;
   GlicSharingManagerImpl* delegate =
       static_cast<GlicSharingManagerImpl*>(GetDelegate());
-  delegate->focused_browser_manager_->OnGlicWindowActivationChanged(active);
+  delegate->focused_browser_manager()->OnGlicWindowActivationChanged(active);
 }
 
 }  // namespace glic

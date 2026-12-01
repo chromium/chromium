@@ -28,6 +28,7 @@ struct TaskSourceInfo;
 
 namespace glic {
 
+class GlicFocusedBrowserManager;
 class GlicInstanceImpl;
 
 // Extracts the opaque Gemini conversation ID from `source_info` if the task
@@ -52,8 +53,13 @@ class GlicActuationLocalityTracker : public GlicInstanceObserver {
   using LocalityChangedCallback =
       base::RepeatingCallback<void(const mojom::ActuationLocalityState&)>;
 
-  // `profile` and `instance` must outlive this tracker.
-  GlicActuationLocalityTracker(Profile* profile, GlicInstanceImpl* instance);
+  // `profile`, `instance`, and `focused_browser_manager` (if non-null) must
+  // outlive this tracker, or `OnInstanceDestroyed()` must run before they are
+  // destroyed.
+  GlicActuationLocalityTracker(
+      Profile* profile,
+      GlicInstanceImpl* instance,
+      GlicFocusedBrowserManager* focused_browser_manager);
   GlicActuationLocalityTracker(const GlicActuationLocalityTracker&) = delete;
   GlicActuationLocalityTracker& operator=(const GlicActuationLocalityTracker&) =
       delete;
@@ -72,6 +78,7 @@ class GlicActuationLocalityTracker : public GlicInstanceObserver {
   // GlicInstanceObserver:
   void OnInstanceVisibilityChanged(const GlicInstance& instance) override;
   void OnInstanceConversationRegistered(const GlicInstance& instance) override;
+  void OnInstanceDestroyed(GlicInstanceImpl* instance) override;
 
   bool IsTrackingForTesting() const {
     return static_cast<bool>(task_state_changed_subscription_) &&
@@ -80,9 +87,11 @@ class GlicActuationLocalityTracker : public GlicInstanceObserver {
 
  private:
   tabs::TabInterface* ResolveActiveTab() const;
+  bool IsActiveInFloatyFocusedBrowser(const tabs::TabInterface& tab) const;
   mojom::ActuationLocalityStatePtr ComputeLocalityState(
       tabs::TabInterface* actuation_tab) const;
   void EnsureActorSubscriptions();
+  void UpdateFocusedBrowserSubscription();
   void StopTracking();
   void OnCallbackRemoved();
   void OnActorTaskChanged(actor::ActorTask& task);
@@ -90,11 +99,15 @@ class GlicActuationLocalityTracker : public GlicInstanceObserver {
                                tabs::TabInterface::DetachReason reason);
   void OnObservedTabDidInsert(tabs::TabInterface* tab);
   void ClearDetachingTabAndRefresh(tabs::TabHandle tab_handle);
+  void ScheduleRefreshIfFloating();
+  void ScheduleRefresh();
+  void RunScheduledRefresh();
   void Refresh();
   void UpdateTabSubscriptions(tabs::TabInterface* tab);
 
   raw_ptr<Profile> profile_;
   raw_ptr<GlicInstanceImpl> instance_;
+  raw_ptr<GlicFocusedBrowserManager> focused_browser_manager_;
   std::string conversation_id_;
 
   base::RepeatingCallbackList<void(const mojom::ActuationLocalityState&)>
@@ -103,12 +116,16 @@ class GlicActuationLocalityTracker : public GlicInstanceObserver {
   tabs::TabHandle observed_tab_handle_;
   base::CallbackListSubscription tab_will_detach_subscription_;
   base::CallbackListSubscription tab_did_insert_subscription_;
+  base::CallbackListSubscription tab_did_activate_subscription_;
+  base::CallbackListSubscription tab_will_deactivate_subscription_;
   base::flat_set<tabs::TabHandle> detaching_tab_handles_;
 
   base::ScopedObservation<GlicInstanceImpl, GlicInstanceObserver>
       instance_observation_{this};
+  base::CallbackListSubscription focused_browser_changed_subscription_;
   base::CallbackListSubscription task_state_changed_subscription_;
   base::CallbackListSubscription task_surfaces_changed_subscription_;
+  bool refresh_scheduled_ = false;
 
   base::WeakPtrFactory<GlicActuationLocalityTracker> weak_ptr_factory_{this};
 };

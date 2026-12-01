@@ -3819,12 +3819,14 @@ class DesktopOnlyApiTests extends ApiTests {
 
   async testGetActuationLocalityState() {
     assertDefined(this.host.getActuationLocalityState);
+    assertDefined(this.host.getPanelState);
     assertDefined(this.host.activateTab);
     assertDefined(this.host.detachPanel);
     const params = this.testParams as {tabAId: string, tabBId: string};
 
     const localitySeq = observeSequence<ActuationLocalityState>(
         this.host.getActuationLocalityState());
+    const panelStateSeq = observeSequence(this.host.getPanelState());
     try {
       // Step 0: Before RegisterConversation, locality is NOT_LOCAL even when an
       // ActorTask is running on tab A.
@@ -3852,26 +3854,45 @@ class DesktopOnlyApiTests extends ApiTests {
       assertEquals(reActivated.locality, ActuationLocality.ADJACENT_TAB);
       assertEquals(reActivated.actuationTabId, params.tabAId);
 
-      // Detaching into Floaty emits OTHER_LOCAL_TAB.
+      // Detaching into Floaty while tab A is active stays ADJACENT_TAB with no
+      // transient OTHER_LOCAL_TAB emission.
       this.host.detachPanel();
-      const floaty = await localitySeq.next();
-      assertEquals(floaty.locality, ActuationLocality.OTHER_LOCAL_TAB);
-      assertEquals(floaty.actuationTabId, params.tabAId);
+      await panelStateSeq.waitFor(
+          state =>
+              state !== undefined && state.kind === PanelStateKind.DETACHED);
+      const floatyCurrent =
+          this.host.getActuationLocalityState().getCurrentValue();
+      assertEquals(floatyCurrent?.locality, ActuationLocality.ADJACENT_TAB);
+      assertEquals(floatyCurrent?.actuationTabId, params.tabAId);
 
-      // Step 3: C++ starts task2 for the same conversation on tab B while task1
-      // is still paused on tab A; locality updates to tab B.
+      // Step 3: While in Floaty, C++ switches active tab to tab B ->
+      // OTHER_LOCAL_TAB; activateTab(tabAId) restores ADJACENT_TAB.
+      await this.advanceToNextStep();
+      const floatyOther = await localitySeq.next();
+      assertEquals(floatyOther.locality, ActuationLocality.OTHER_LOCAL_TAB);
+      assertEquals(floatyOther.actuationTabId, params.tabAId);
+
+      this.host.activateTab(params.tabAId);
+      const floatyBack = await localitySeq.next();
+      assertEquals(floatyBack.locality, ActuationLocality.ADJACENT_TAB);
+      assertEquals(floatyBack.actuationTabId, params.tabAId);
+
+      // Step 4: C++ starts task2 for the same conversation on background tab B
+      // while task1 is still paused on active tab A; locality updates to
+      // OTHER_LOCAL_TAB + tab B.
       await this.advanceToNextStep();
       const replaced = await localitySeq.next();
       assertEquals(replaced.locality, ActuationLocality.OTHER_LOCAL_TAB);
       assertEquals(replaced.actuationTabId, params.tabBId);
 
-      // Step 4: C++ stops task1 and closes tab B -> NOT_LOCAL.
+      // Step 5: C++ stops task1 and closes tab B -> NOT_LOCAL.
       await this.advanceToNextStep();
       const closed = await localitySeq.next();
       assertEquals(closed.locality, ActuationLocality.NOT_LOCAL);
       assertUndefined(closed.actuationTabId);
     } finally {
       localitySeq.unsubscribe();
+      panelStateSeq.unsubscribe();
     }
   }
 }

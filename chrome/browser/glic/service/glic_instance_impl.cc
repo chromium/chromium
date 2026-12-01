@@ -374,8 +374,9 @@ GlicInstanceImpl::GlicInstanceImpl(
           ->AddActiveActuationSessionChangedCallback(base::BindRepeating(
               &GlicInstanceImpl::OnExperimentalTriggeringSessionChanged,
               weak_ptr_factory_.GetWeakPtr()));
-  actuation_locality_tracker_ =
-      std::make_unique<GlicActuationLocalityTracker>(profile_, this);
+  actuation_locality_tracker_ = std::make_unique<GlicActuationLocalityTracker>(
+      profile_, this,
+      sharing_manager_coordinator_.GetDetachedFocusedBrowserManager());
 
   browser_collection_observation_.Observe(
       GlobalBrowserCollection::GetInstance());

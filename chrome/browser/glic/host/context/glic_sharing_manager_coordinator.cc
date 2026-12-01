@@ -4,7 +4,6 @@
 
 #include "chrome/browser/glic/host/context/glic_sharing_manager_coordinator.h"
 
-#include "base/memory/ptr_util.h"
 #include "chrome/browser/glic/host/context/glic_active_pinned_focused_tab_manager.h"
 #include "chrome/browser/glic/host/context/glic_empty_focused_browser_manager.h"
 #include "chrome/browser/glic/host/context/glic_pinned_tab_manager_impl.h"
@@ -22,43 +21,22 @@ namespace glic {
 GlicSharingManagerCoordinator::GlicSharingManagerCoordinator(
     Profile* profile,
     GlicInstance* glic_instance)
-    : GlicSharingManagerCoordinator(
-          profile,
-          glic_instance,
-#if !BUILDFLAG(IS_ANDROID)
-          new GlicFocusedBrowserManagerImpl(glic_instance, profile),
-          new GlicFocusedBrowserManagerImpl(glic_instance, profile)
-#else
-          false
-#endif
-      ) {
-}
-
-GlicSharingManagerCoordinator::GlicSharingManagerCoordinator(
-    Profile* profile,
-    GlicInstance* glic_instance,
-#if !BUILDFLAG(IS_ANDROID)
-    GlicFocusedBrowserManager* detached_mode_focused_browser_manager,
-    GlicFocusedBrowserManager* live_mode_focused_browser_manager
-#else
-    bool ignored
-#endif
-    )
     : pinned_tab_manager_(
           std::make_unique<GlicPinnedTabManagerImpl>(profile, glic_instance)),
 #if !BUILDFLAG(IS_ANDROID)
+      detached_focused_browser_manager_(
+          std::make_unique<GlicFocusedBrowserManagerImpl>(glic_instance,
+                                                          profile)),
       detached_mode_sharing_manager_(
           std::make_unique<GlicPinAwareDetachedFocusedTabManager>(
               &sharing_manager_,
-              detached_mode_focused_browser_manager),
-          base::WrapUnique<GlicFocusedBrowserManager>(
-              detached_mode_focused_browser_manager),
+              detached_focused_browser_manager_.get()),
+          detached_focused_browser_manager_.get(),
           pinned_tab_manager_.get(),
           profile),
       live_mode_sharing_manager_(std::make_unique<GlicFocusedTabManager>(
-                                     live_mode_focused_browser_manager),
-                                 base::WrapUnique<GlicFocusedBrowserManager>(
-                                     live_mode_focused_browser_manager),
+                                     detached_focused_browser_manager_.get()),
+                                 detached_focused_browser_manager_.get(),
                                  pinned_tab_manager_.get(),
                                  profile),
 #endif
@@ -81,6 +59,15 @@ GlicSharingManagerCoordinator::GetActiveSharingManager() {
 
 GlicPinnedTabManager* GlicSharingManagerCoordinator::GetPinnedTabManager() {
   return pinned_tab_manager_.get();
+}
+
+GlicFocusedBrowserManager*
+GlicSharingManagerCoordinator::GetDetachedFocusedBrowserManager() {
+#if !BUILDFLAG(IS_ANDROID)
+  return detached_focused_browser_manager_.get();
+#else
+  return nullptr;
+#endif
 }
 
 void GlicSharingManagerCoordinator::UpdateState(

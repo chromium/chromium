@@ -10,9 +10,12 @@
 #include "base/containers/linear_find.h"
 #include "base/containers/to_vector.h"
 #include "base/functional/callback.h"
+#include "base/location.h"
+#include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
 #include "base/synchronization/lock.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/gmock_callback_support.h"
 #include "base/test/gmock_expected_support.h"
@@ -60,6 +63,7 @@
 #include "chrome/browser/glic/public/glic_keyed_service_factory.h"
 #include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/glic/public/provider_features.h"
+#include "chrome/browser/glic/service/glic_actuation_locality_tracker.h"
 #include "chrome/browser/glic/service/glic_instance_coordinator_impl.h"
 #include "chrome/browser/glic/service/glic_instance_impl.h"
 #include "chrome/browser/glic/service/metrics/glic_instance_helper_metrics.h"
@@ -6238,15 +6242,37 @@ IN_PROC_BROWSER_TEST_P(GlicApiActorTest, testGetActuationLocalityState) {
   ContinueJsTest();
 
   // Step 2: Switch active tab to `tab_b` -> `OTHER_LOCAL_TAB`; JS then calls
-  // `activateTab(tabAId)` -> `ADJACENT_TAB`, and `detachPanel()` ->
-  // `OTHER_LOCAL_TAB`.
+  // `activateTab(tabAId)` -> `ADJACENT_TAB`, and `detachPanel()` -> stays
+  // `ADJACENT_TAB` in Floaty while `tab_a` remains active.
   ActivateTab(tab_b);
   ContinueJsTest();
 
-  // Step 3: Start a newer unpaused `ActorTask` for the same conversation on
-  // background `tab_b` while `task1` is still paused on `tab_a`; locality
-  // updates to `tab_b` via `AddTaskSurfacesChangedCallback()` without needing
-  // `Pause()`.
+  // Step 3: Verify the coalesced post-detach refresh resolved `ADJACENT_TAB` in
+  // Floaty while `tab_a` is active in the focused window, then switch active
+  // tab to `tab_b` -> `OTHER_LOCAL_TAB`; JS then calls `activateTab(tabAId)` ->
+  // `ADJACENT_TAB`.
+  {
+    // Flush one task turn so the coalesced post-detach `ScheduleRefresh()`
+    // runs before `GetCurrentState()` is asserted (`RunUntil` would return
+    // immediately since `is_adjacent` was already true before detach).
+    base::RunLoop flush_loop;
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, flush_loop.QuitClosure());
+    flush_loop.Run();
+  }
+  const mojom::ActuationLocalityStatePtr floaty_state =
+      instance->actuation_locality_tracker().GetCurrentState();
+  ASSERT_TRUE(floaty_state->is_local_tab());
+  EXPECT_TRUE(floaty_state->get_local_tab()->is_adjacent);
+  EXPECT_EQ(floaty_state->get_local_tab()->tab_id,
+            tab_a->GetHandle().raw_value());
+  ActivateTab(tab_b);
+  ContinueJsTest();
+
+  // Step 4: Start a newer unpaused `ActorTask` for the same conversation on
+  // background `tab_b` while `task1` is still paused on active `tab_a`;
+  // locality updates to `OTHER_LOCAL_TAB` + `tab_b` via
+  // `AddTaskSurfacesChangedCallback()` without needing `Pause()`.
   actor::TaskId task2_id = actor_service->CreateTask(
       actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic,
                             "conv-locality"),
@@ -6256,7 +6282,7 @@ IN_PROC_BROWSER_TEST_P(GlicApiActorTest, testGetActuationLocalityState) {
   actor::AddTabToTask(*tab_b, *task2);
   ContinueJsTest();
 
-  // Step 4: Stop `task1`, pause `task2` so closing `tab_b` does not trigger
+  // Step 5: Stop `task1`, pause `task2` so closing `tab_b` does not trigger
   // the tab-close confirmation dialog, and close `tab_b`; locality emits
   // `NOT_LOCAL` with no `actuationTabId`.
   actor_service->StopTask(task1_id,

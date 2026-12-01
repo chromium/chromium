@@ -5,6 +5,9 @@
 #ifndef CHROME_BROWSER_GLIC_HOST_CONTEXT_GLIC_SHARING_MANAGER_IMPL_H_
 #define CHROME_BROWSER_GLIC_HOST_CONTEXT_GLIC_SHARING_MANAGER_IMPL_H_
 
+#include <memory>
+#include <variant>
+
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/glic/host/context/glic_focused_browser_manager.h"
@@ -28,6 +31,11 @@ class GlicSharingManagerImpl : public GlicSharingManagerInternal,
   GlicSharingManagerImpl(
       std::unique_ptr<GlicFocusedTabManagerInterface> focused_tab_manager,
       std::unique_ptr<GlicFocusedBrowserManager> focused_browser_manager,
+      GlicPinnedTabManager* pinned_tab_manager,
+      Profile* profile);
+  GlicSharingManagerImpl(
+      std::unique_ptr<GlicFocusedTabManagerInterface> focused_tab_manager,
+      GlicFocusedBrowserManager* focused_browser_manager,
       GlicPinnedTabManager* pinned_tab_manager,
       Profile* profile);
   ~GlicSharingManagerImpl() override;
@@ -139,9 +147,12 @@ class GlicSharingManagerImpl : public GlicSharingManagerInternal,
       const mojom::TabContextOptions& options,
       base::OnceCallback<void(GlicGetContextResult)> callback);
 
+  GlicFocusedBrowserManager* focused_browser_manager() const;
   GlicPinnedTabManager* pinned_tab_manager() const;
 
-  std::unique_ptr<GlicFocusedBrowserManager> focused_browser_manager_;
+  std::variant<std::unique_ptr<GlicFocusedBrowserManager>,
+               raw_ptr<GlicFocusedBrowserManager>>
+      focused_browser_manager_;
   std::unique_ptr<GlicFocusedTabManagerInterface> focused_tab_manager_;
   std::variant<std::unique_ptr<GlicPinnedTabManager>,
                raw_ptr<GlicPinnedTabManager>>

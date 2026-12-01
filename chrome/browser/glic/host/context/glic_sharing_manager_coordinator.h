@@ -44,26 +44,17 @@ class GlicSharingManagerCoordinator {
                    mojom::WebClientMode interaction_mode);
 
   GlicPinnedTabManager* GetPinnedTabManager();
+  GlicFocusedBrowserManager* GetDetachedFocusedBrowserManager();
 
   void OnGlicWindowActivationChanged(bool active);
 
  private:
-  GlicSharingManagerCoordinator(
-      Profile* profile,
-      GlicInstance* glic_instance,
-#if !BUILDFLAG(IS_ANDROID)
-      GlicFocusedBrowserManager* detached_mode_focused_browser_manager,
-      GlicFocusedBrowserManager* live_mode_focused_browser_manager
-#else
-      bool ignored
-#endif
-  );
-
   void UpdateSharingManagerDelegate();
 
   std::unique_ptr<GlicPinnedTabManager> pinned_tab_manager_;
 
 #if !BUILDFLAG(IS_ANDROID)
+  std::unique_ptr<GlicFocusedBrowserManager> detached_focused_browser_manager_;
   // managers for different modes
   GlicSharingManagerImpl detached_mode_sharing_manager_;
   GlicSharingManagerImpl live_mode_sharing_manager_;
