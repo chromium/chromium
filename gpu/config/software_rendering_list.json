@@ -1530,6 +1530,23 @@
       "features": [
         "skia_graphite"
       ]
+    },
+    {
+      "id": 190,
+      "cr_bugs": [574079186],
+      "description": "GPU process stalls and the compositor misrenders (red windows, GUI freezes) on first-generation AMD GCN (FirePro D300, PCI 0x1002:0x6810) running macOS 13 or newer, where the Monterey-era AMDMTLBronzeDriver has been reinstalled by OpenCore Legacy Patcher. Apple does not support this GPU on macOS 13+.",
+      "os": {
+        "type": "macosx",
+        "version": {
+          "op": ">=",
+          "value": "13.0"
+        }
+      },
+      "vendor_id": "0x1002",
+      "device_id": ["0x6810"],
+      "features": [
+        "accelerated_gl"
+      ]
     }
   ]
 }
