@@ -58,7 +58,8 @@ def _WriteGn(fd):
 
     _WriteArray(
         fd, "riscv64_asm_sources",
-        _Glob("libdav1d/src/riscv/64/*.S") + ["libdav1d/src/riscv/asm.S"])
+        _Glob("libdav1d/src/riscv/64/*.S") + ["libdav1d/src/riscv/asm.S"],
+        ["libdav1d/src/riscv/64/cdef_common.S"])
 
     template_sources = _Glob("libdav1d/src/*_tmpl.c")
     _WriteArray(fd, "template_sources", template_sources)
