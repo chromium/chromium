@@ -621,8 +621,9 @@ BookmarkEditorView::CreateRootNode() {
     CHECK_EQ(BookmarkNode::OTHER_NODE, bb_root_node->children()[1]->type(),
              base::NotFatalUntil::M162);
     if (root_node->children().size() >= 3) {
-      CHECK_EQ(BookmarkNode::MOBILE, bb_root_node->children()[2]->type(),
-               base::NotFatalUntil::M162);
+      // TODO(crbug.com/591628997): CHECK-exclusion: Convert to a CHECK once we
+      // are confident it won't be triggered.
+      DCHECK_EQ(BookmarkNode::MOBILE, bb_root_node->children()[2]->type());
     }
   }
   return root_node;
