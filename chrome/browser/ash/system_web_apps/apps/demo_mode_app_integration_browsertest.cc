@@ -9,6 +9,7 @@
 #include "ash/webui/demo_mode_app_ui/url_constants.h"
 #include "ash/webui/web_applications/test/sandboxed_web_ui_test_base.h"
 #include "ash/wm/tablet_mode/tablet_mode_controller.h"
+#include "base/check_deref.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
 #include "base/memory/discardable_memory_allocator.h"
@@ -34,7 +35,10 @@
 #include "chrome/browser/ash/system_web_apps/test_support/system_web_app_integration_test.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/test/base/chrome_test_utils.h"
+#include "chromeos/ash/components/browser_context_helper/annotated_account_id.h"
+#include "components/account_id/account_id.h"
 #include "components/services/app_service/public/cpp/app_launch_params.h"
+#include "components/services/app_service/public/cpp/app_service_registry.h"
 #include "content/public/browser/webui_config_map.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -83,9 +87,14 @@ class DemoModeAppIntegrationTestBase : public ash::SystemWebAppIntegrationTest {
     auto create_controller_func = base::BindLambdaForTesting(
         [&](content::WebUI* web_ui,
             const GURL& url) -> std::unique_ptr<content::WebUIController> {
+          // Resolve AppService in the same way as the production
+          // AshWebUIConfigManager does.
+          const AccountId& account_id = CHECK_DEREF(AnnotatedAccountId::Get(
+              Profile::FromWebUI(web_ui)->GetOriginalProfile()));
           return std::make_unique<DemoModeAppUntrustedUI>(
               web_ui, component_dir_.GetPath(),
-              std::make_unique<ChromeDemoModeAppDelegate>(web_ui));
+              std::make_unique<ChromeDemoModeAppDelegate>(
+                  apps::AppServiceRegistry::Get()->Find(account_id)));
         });
     content::WebUIConfigMap::GetInstance().AddUntrustedWebUIConfig(
         std::make_unique<ash::DemoModeAppUntrustedUIConfig>(

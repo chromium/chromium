@@ -136,6 +136,7 @@
 #include "chromeos/ash/components/manta/manta_service_provider.h"
 #include "chromeos/ash/components/media_device_salt/media_device_salt_service_provider.h"
 #include "components/application_locale_storage/application_locale_storage.h"
+#include "components/services/app_service/public/cpp/app_service_registry.h"
 #include "components/user_manager/user_names.h"
 #include "content/public/browser/webui_config.h"
 #include "content/public/browser/webui_config_map.h"
@@ -299,9 +300,12 @@ std::unique_ptr<content::WebUIConfig> MakeDemoModeAppUntrustedUIConfig() {
   auto create_controller_func = base::BindRepeating(
       [](content::WebUI* web_ui,
          const GURL& url) -> std::unique_ptr<content::WebUIController> {
+        const AccountId& account_id = CHECK_DEREF(AnnotatedAccountId::Get(
+            Profile::FromWebUI(web_ui)->GetOriginalProfile()));
         return std::make_unique<DemoModeAppUntrustedUI>(
             web_ui, DemoSession::Get()->GetDemoAppComponentPath(),
-            std::make_unique<ChromeDemoModeAppDelegate>(web_ui));
+            std::make_unique<ChromeDemoModeAppDelegate>(
+                apps::AppServiceRegistry::Get()->Find(account_id)));
       });
   return std::make_unique<DemoModeAppUntrustedUIConfig>(create_controller_func);
 }
