@@ -78,7 +78,9 @@ SigninHelper::SigninHelper(
       email_(email),
       url_loader_factory_(std::move(url_loader_factory)),
       gaia_auth_fetcher_(this, gaia::GaiaSource::kChrome, url_loader_factory_) {
-  CHECK(!signin_scoped_device_id.empty(), base::NotFatalUntil::M162);
+  // TODO(crbug.com/588538451): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(!signin_scoped_device_id.empty());
   CHECK(account_upsertion_finished_callback_);
   CHECK(show_signin_error_);
   CHECK(arc_helper_, base::NotFatalUntil::M162);
