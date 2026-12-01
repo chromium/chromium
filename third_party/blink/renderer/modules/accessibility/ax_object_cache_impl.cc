@@ -3945,9 +3945,15 @@ bool AXObjectCacheImpl::SerializeUpdatesAndEvents() {
   auto* client = GetWebLocalFrameClient();
   CHECK(client);
 
-  // TODO(accessibility): Review why this value is inconsistent with
-  //       ax_mode_.has_mode(ui::AXMode::kWebContents)
+  // `ax_mode_` unions all `AXContext`s on the document (including DevTools and
+  // WebDriver BiDi, which set `ui::AXMode::kWebContents`), whereas
+  // `client->IsAccessibilityEnabled()` reflects only
+  // `RenderAccessibilityManager`. Drop buffered work here so it does not
+  // accumulate while renderer accessibility is off.
   if (!client->IsAccessibilityEnabled()) {
+    ClearPendingSerializationState();
+    ClearTextOperationInNodeIdMap();
+    aria_notifications_.clear();
     return false;
   }
 
@@ -6005,10 +6011,7 @@ void AXObjectCacheImpl::MarkDocumentDirtyWithCleanLayout() {
 
   // Clear anything about to be serialized, because everything will be
   // reserialized anyway.
-  pending_events_to_serialize_.clear();
-  pending_objects_to_serialize_.clear();
-  changed_bounds_ids_.clear();
-  cached_bounding_boxes_.clear();
+  ClearPendingSerializationState();
 
   // Tell the serializer that everything will need to be serialized.
   DCHECK(Root());
@@ -6021,6 +6024,13 @@ void AXObjectCacheImpl::MarkDocumentDirtyWithCleanLayout() {
   }
 }
 
+void AXObjectCacheImpl::ClearPendingSerializationState() {
+  pending_objects_to_serialize_.clear();
+  pending_events_to_serialize_.clear();
+  changed_bounds_ids_.clear();
+  cached_bounding_boxes_.clear();
+}
+
 void AXObjectCacheImpl::ResetSerializer() {
   if (ax_tree_serializer_) {
     ax_tree_serializer_->Reset();
@@ -6031,10 +6041,7 @@ void AXObjectCacheImpl::ResetSerializer() {
 
   // Clear anything about to be serialized, because everything will be
   // reserialized anyway.
-  pending_objects_to_serialize_.clear();
-  pending_events_to_serialize_.clear();
-  changed_bounds_ids_.clear();
-  cached_bounding_boxes_.clear();
+  ClearPendingSerializationState();
 
   // Send the serialization at the next available opportunity.
   ScheduleAXUpdate();

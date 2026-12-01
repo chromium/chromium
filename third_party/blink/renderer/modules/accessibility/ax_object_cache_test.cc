@@ -19,6 +19,7 @@
 #include "third_party/blink/public/web/web_document.h"
 #include "third_party/blink/public/web/web_input_element.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_tester.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_aria_notification_options.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_testing.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_keyboard_event_init.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_view_transition_callback.h"
@@ -31,6 +32,7 @@
 #include "third_party/blink/renderer/core/dom/pseudo_element.h"
 #include "third_party/blink/renderer/core/dom/shadow_root.h"
 #include "third_party/blink/renderer/core/dom/text.h"
+#include "third_party/blink/renderer/core/editing/editor.h"
 #include "third_party/blink/renderer/core/events/keyboard_event.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/execution_context/security_context.h"
@@ -57,6 +59,7 @@
 #include "third_party/blink/renderer/modules/accessibility/ax_relation_cache.h"
 #include "third_party/blink/renderer/modules/accessibility/testing/accessibility_test.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
+#include "third_party/blink/renderer/platform/heap/thread_state.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 #include "third_party/blink/renderer/platform/testing/testing_platform_support.h"
@@ -877,6 +880,10 @@ namespace {
 class SerializationTestWebFrameClient
     : public frame_test_helpers::TestWebFrameClient {
  public:
+  void SetAccessibilityEnabled(bool enabled) {
+    accessibility_enabled_ = enabled;
+  }
+
   bool IsAccessibilityEnabled() const override;
 
   bool SendAccessibilitySerialization(
@@ -886,10 +893,13 @@ class SerializationTestWebFrameClient
       bool had_load_complete_messages) override;
 
   std::vector<ui::AXTreeUpdate> updates_;
+
+ private:
+  bool accessibility_enabled_ = true;
 };
 
 bool SerializationTestWebFrameClient::IsAccessibilityEnabled() const {
-  return true;
+  return accessibility_enabled_;
 }
 
 bool SerializationTestWebFrameClient::SendAccessibilitySerialization(
@@ -900,6 +910,8 @@ bool SerializationTestWebFrameClient::SendAccessibilitySerialization(
   updates_ = std::move(updates);
   return true;
 }
+
+}  // namespace
 
 class AXObjectCacheSerializationTest : public SimTest {
  protected:
@@ -916,8 +928,6 @@ std::unique_ptr<frame_test_helpers::TestWebFrameClient>
 AXObjectCacheSerializationTest::CreateWebFrameClientForMainFrame() {
   return std::make_unique<SerializationTestWebFrameClient>();
 }
-
-}  // namespace
 
 // Serializing with dirty layout used to fail the CHECK in MayHaveHTMLLabel()
 // (https://crbug.com/551990098). Serialization must wait for clean layout and
@@ -990,6 +1000,214 @@ TEST_F(AXObjectCacheSerializationTest, SerializeRequiresCleanLayout) {
     }
   }
   EXPECT_TRUE(found_input);
+}
+
+TEST_F(AXObjectCacheSerializationTest,
+       ClearsPendingSerializationQueuesWhenAccessibilityDisabled) {
+  SimRequest request("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  request.Complete(R"HTML(
+    <div id="steady"><button id="keep">Keep</button></div>
+    <div id="container"></div>
+  )HTML");
+  Compositor().BeginFrame();
+
+  Document& document = GetDocument();
+  document.GetFrame()->SetEmbeddingToken(
+      ui::AXTreeID::CreateNewAXTreeID().token().value());
+  auto& frame_client =
+      static_cast<SerializationTestWebFrameClient&>(WebFrameClient());
+  frame_client.SetAccessibilityEnabled(false);
+
+  AXContext ax_context(document, ui::kAXModeInspector);
+  auto& cache = *To<AXObjectCacheImpl>(document.ExistingAXObjectCache());
+
+  document.View()->UpdateAllLifecyclePhasesExceptPaint(
+      DocumentUpdateReason::kTest);
+  cache.CommitAndSerializeAXUpdates(document, /*force=*/true);
+  ThreadState::Current()->CollectAllGarbageForTesting();
+  const unsigned baseline_live_objects = AXObject::NumberOfLiveAXObjects();
+
+  Element* keep = document.getElementById(AtomicString("keep"));
+  Element* container = document.getElementById(AtomicString("container"));
+  ASSERT_TRUE(keep);
+  ASSERT_TRUE(container);
+
+  // Repeatedly replace DOM subtrees and fire events while the frame client has
+  // accessibility disabled. Pending serialization queues must not grow, and
+  // detached AXObjects must not stay strongly retained.
+  for (int round = 0; round < 10; ++round) {
+    StringBuilder html;
+    for (int i = 0; i < 20; ++i) {
+      html.Append("<button>Item ");
+      html.AppendNumber(round);
+      html.Append("-");
+      html.AppendNumber(i);
+      html.Append("</button>");
+    }
+    container->SetInnerHTMLWithoutTrustedTypes(html.ToString());
+    cache.PostNotification(keep, ax::mojom::blink::Event::kFocus);
+    document.View()->UpdateAllLifecyclePhasesExceptPaint(
+        DocumentUpdateReason::kTest);
+    cache.CommitAndSerializeAXUpdates(document, /*force=*/true);
+  }
+
+  EXPECT_TRUE(frame_client.updates_.empty());
+  EXPECT_TRUE(cache.pending_objects_to_serialize_.empty());
+  EXPECT_TRUE(cache.pending_events_to_serialize_.empty());
+  EXPECT_FALSE(cache.HasObjectsPendingSerialization());
+
+  container->SetInnerHTMLWithoutTrustedTypes("");
+  document.View()->UpdateAllLifecyclePhasesExceptPaint(
+      DocumentUpdateReason::kTest);
+  cache.CommitAndSerializeAXUpdates(document, /*force=*/true);
+  ThreadState::Current()->CollectAllGarbageForTesting();
+  ThreadState::Current()->CollectAllGarbageForTesting();
+  EXPECT_EQ(AXObject::NumberOfLiveAXObjects(), baseline_live_objects);
+
+  // Enabling accessibility later must serialize the full tree from the root,
+  // including elements that were not dirtied after the transition.
+  const AXID root_id = cache.Root()->AXObjectID();
+  const AXID keep_id = cache.Get(keep)->AXObjectID();
+  frame_client.SetAccessibilityEnabled(true);
+  document.DispatchHandleLoadComplete();
+  document.View()->UpdateAllLifecyclePhasesExceptPaint(
+      DocumentUpdateReason::kTest);
+  cache.CommitAndSerializeAXUpdates(document, /*force=*/true);
+
+  ASSERT_FALSE(frame_client.updates_.empty());
+  bool found_root = false;
+  bool found_keep = false;
+  for (const auto& update : frame_client.updates_) {
+    if (update.root_id == root_id) {
+      found_root = true;
+    }
+    for (const auto& node : update.nodes) {
+      if (node.id == keep_id) {
+        found_keep = true;
+      }
+    }
+  }
+  EXPECT_TRUE(found_root);
+  EXPECT_TRUE(found_keep);
+}
+
+TEST_F(AXObjectCacheSerializationTest,
+       ClearsAuxiliarySerializationBuffersWhenAccessibilityDisabled) {
+  ScopedAriaNotifyForTest scoped_aria_notify(true);
+  SimRequest request("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  request.Complete(R"HTML(
+    <button id="btn">Notify</button>
+    <input id="edit" value="a">
+  )HTML");
+  Compositor().BeginFrame();
+
+  Document& document = GetDocument();
+  document.GetFrame()->SetEmbeddingToken(
+      ui::AXTreeID::CreateNewAXTreeID().token().value());
+  auto& frame_client =
+      static_cast<SerializationTestWebFrameClient&>(WebFrameClient());
+  AXContext ax_context(document, ui::kAXModeDefaultForTests);
+  auto& cache = *To<AXObjectCacheImpl>(document.ExistingAXObjectCache());
+
+  // Run one enabled serialization so `AXObject::Serialize()` populates
+  // `cached_bounding_boxes_` through the real serialization path.
+  cache.MarkDocumentDirty();
+  document.View()->UpdateAllLifecyclePhasesForTest();
+  cache.CommitAndSerializeAXUpdates(document, /*force=*/true);
+  cache.OnSerializationReceived();
+  ASSERT_FALSE(cache.cached_bounding_boxes_.empty());
+
+  // Disable renderer accessibility and populate every remaining
+  // per-serialization buffer via real Blink entry points before committing.
+  // Run through PrePaint (not post-lifecycle tasks) so `PaintInvalidator`
+  // populates `changed_bounds_ids_` before the commit drains the buffers.
+  frame_client.SetAccessibilityEnabled(false);
+  frame_client.updates_.clear();
+
+  Element* btn = document.getElementById(AtomicString("btn"));
+  auto* edit =
+      To<HTMLInputElement>(document.getElementById(AtomicString("edit")));
+  ASSERT_TRUE(btn);
+  ASSERT_TRUE(edit);
+
+  btn->setAttribute(html_names::kStyleAttr, AtomicString("margin-left: 20px"));
+  btn->ariaNotify("stale announcement", AriaNotificationOptions::Create());
+  edit->Focus();
+  ASSERT_TRUE(document.GetFrame()->GetEditor().InsertText("b", nullptr));
+  document.View()->UpdateAllLifecyclePhasesExceptPaint(
+      DocumentUpdateReason::kTest);
+
+  ASSERT_FALSE(cache.changed_bounds_ids_.empty());
+  ASSERT_FALSE(cache.cached_bounding_boxes_.empty());
+  ASSERT_FALSE(cache.text_operation_in_node_ids_.empty());
+  ASSERT_FALSE(cache.aria_notifications_.empty());
+
+  cache.CommitAndSerializeAXUpdates(document, /*force=*/true);
+
+  EXPECT_TRUE(frame_client.updates_.empty());
+  EXPECT_TRUE(cache.pending_objects_to_serialize_.empty());
+  EXPECT_TRUE(cache.pending_events_to_serialize_.empty());
+  EXPECT_TRUE(cache.changed_bounds_ids_.empty());
+  EXPECT_TRUE(cache.cached_bounding_boxes_.empty());
+  EXPECT_TRUE(cache.text_operation_in_node_ids_.empty());
+  EXPECT_TRUE(cache.aria_notifications_.empty());
+
+  // Re-enabling accessibility later must not replay stale pre-attach
+  // `ariaNotify()` announcements.
+  frame_client.SetAccessibilityEnabled(true);
+  document.DispatchHandleLoadComplete();
+  document.View()->UpdateAllLifecyclePhasesExceptPaint(
+      DocumentUpdateReason::kTest);
+  cache.CommitAndSerializeAXUpdates(document, /*force=*/true);
+
+  ASSERT_FALSE(frame_client.updates_.empty());
+  for (const auto& update : frame_client.updates_) {
+    for (const auto& node : update.nodes) {
+      EXPECT_FALSE(node.HasStringListAttribute(
+          ax::mojom::StringListAttribute::kAriaNotificationAnnouncements));
+    }
+  }
+}
+
+TEST_F(AXObjectCacheSerializationTest,
+       PreservesPendingSerializationQueuesWithoutEmbeddingToken) {
+  SimRequest request("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  request.Complete(R"HTML(<button id="btn">Label</button>)HTML");
+  Compositor().BeginFrame();
+
+  Document& document = GetDocument();
+  ASSERT_FALSE(document.GetFrame()->GetEmbeddingToken().has_value());
+  auto& frame_client =
+      static_cast<SerializationTestWebFrameClient&>(WebFrameClient());
+  frame_client.SetAccessibilityEnabled(false);
+
+  AXContext ax_context(document, ui::kAXModeDefaultForTests);
+  auto& cache = *To<AXObjectCacheImpl>(document.ExistingAXObjectCache());
+  cache.MarkDocumentDirty();
+  document.View()->UpdateAllLifecyclePhasesExceptPaint(
+      DocumentUpdateReason::kTest);
+  cache.CommitAndSerializeAXUpdates(document, /*force=*/true);
+
+  // A transient missing embedding token must not drop queued serialization work
+  // before the client is checked.
+  EXPECT_TRUE(frame_client.updates_.empty());
+  EXPECT_FALSE(cache.pending_objects_to_serialize_.empty());
+  EXPECT_TRUE(cache.HasObjectsPendingSerialization());
+
+  // Once the embedding token arrives with accessibility enabled, the queued
+  // work serializes cleanly.
+  frame_client.SetAccessibilityEnabled(true);
+  document.GetFrame()->SetEmbeddingToken(
+      ui::AXTreeID::CreateNewAXTreeID().token().value());
+  document.View()->UpdateAllLifecyclePhasesExceptPaint(
+      DocumentUpdateReason::kTest);
+  cache.CommitAndSerializeAXUpdates(document, /*force=*/true);
+
+  EXPECT_FALSE(frame_client.updates_.empty());
+  EXPECT_TRUE(cache.pending_objects_to_serialize_.empty());
 }
 
 // A node-less AXObject, like AXValidationMessage, with hooks for controlling

@@ -1048,6 +1048,7 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
       ax::mojom::blink::Action event_from_action);
   void MarkAXSubtreeDirty(AXObject*);
   void MarkDocumentDirtyWithCleanLayout();
+  void ClearPendingSerializationState();
 
   // Given an object to mark dirty or fire an event on, return an object
   // included in the tree that can be used with the serializer, or null if there
@@ -1566,6 +1567,15 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
   FRIEND_TEST_ALL_PREFIXES(
       AccessibilityTest,
       CommitAXUpdatesPreservesSerializeImmediatelyAcrossParserPauseAndInFlight);
+  FRIEND_TEST_ALL_PREFIXES(
+      AXObjectCacheSerializationTest,
+      ClearsPendingSerializationQueuesWhenAccessibilityDisabled);
+  FRIEND_TEST_ALL_PREFIXES(
+      AXObjectCacheSerializationTest,
+      ClearsAuxiliarySerializationBuffersWhenAccessibilityDisabled);
+  FRIEND_TEST_ALL_PREFIXES(
+      AXObjectCacheSerializationTest,
+      PreservesPendingSerializationQueuesWithoutEmbeddingToken);
 
   // The ID of the object to fetch image data for.
   AXID image_data_node_id_ = ui::AXNodeData::kInvalidAXID;
