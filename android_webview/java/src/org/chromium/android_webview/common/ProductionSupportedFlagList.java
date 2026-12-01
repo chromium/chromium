@@ -453,6 +453,9 @@ public final class ProductionSupportedFlagList {
                 BlinkFeatures.BF_CACHE_OPEN_BROADCAST_CHANNEL,
                 "Start putting pages with broadcast channel into bfcache."),
         Flag.baseFeature(
+                BlinkFeatures.BIG_STRING16_USE8_BIT_IF_POSSIBLE,
+                "Stores incoming large 16-bit strings in Blink as 8-bit when possible."),
+        Flag.baseFeature(
                 NetworkServiceFeatures.BIND_URL_LOADER_FACTORY_TO_HIGH_PRIORITY_TASK_RUNNER),
         Flag.baseFeature(
                 BlinkFeatures.BLINK_LIFECYCLE_SCRIPT_FORBIDDEN,
