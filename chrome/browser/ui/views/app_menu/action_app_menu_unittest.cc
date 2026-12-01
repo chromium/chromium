@@ -7104,4 +7104,64 @@ TEST_F(ActionAppMenuTest, TabGroupSubmenuAccessedMetrics) {
   menu.CloseMenu();
 }
 
+TEST_F(ActionAppMenuWithSearchTest,
+       SearchResultSelectionRecordsSettledQueryMetrics) {
+  base::MockCallback<base::RepeatingClosure> on_menu_closed;
+  ActionAppMenu menu(&mock_window_interface_, on_menu_closed.Get());
+  menu.RunMenu(button_->button_controller(), views::MenuRunner::NO_FLAGS);
+  ASSERT_TRUE(menu.IsShowing());
+
+  base::HistogramTester histogram_tester;
+  AppMenuSearchBarView* search_bar = menu.search_bar_for_testing();
+  ASSERT_NE(search_bar, nullptr);
+  search_bar->SetText(u"Pr");
+  search_bar->SetText(u"Print");
+
+  views::MenuItemView* print_item =
+      menu.root_menu_item_for_testing()->GetMenuItemByID(kActionPrint);
+  ASSERT_NE(print_item, nullptr);
+  EXPECT_CALL(mock_action_invoked_, Call(kActionPrint, _, _));
+  menu.ExecuteCommand(print_item->GetCommand(), ui::EF_NONE);
+
+  EXPECT_CALL(on_menu_closed, Run()).Times(1);
+  menu.CloseMenu();
+
+  histogram_tester.ExpectUniqueSample("WrenchMenu.Search.HasResults", true, 1);
+  histogram_tester.ExpectTotalCount("WrenchMenu.Search.ResultCount", 1);
+  histogram_tester.ExpectTotalCount("WrenchMenu.Search.SectionCapHit.Actions",
+                                    1);
+  histogram_tester.ExpectUniqueSample(
+      "WrenchMenu.Search.QueryLength.Chars.Selected", 5, 1);
+  histogram_tester.ExpectUniqueSample(
+      "WrenchMenu.Search.QueryLength.Words.Selected", 1, 1);
+  histogram_tester.ExpectTotalCount(
+      "WrenchMenu.Search.QueryLength.Chars.NoResults", 0);
+}
+
+TEST_F(ActionAppMenuWithSearchTest,
+       SearchCloseWithNoResultsRecordsSettledQueryMetrics) {
+  base::MockCallback<base::RepeatingClosure> on_menu_closed;
+  ActionAppMenu menu(&mock_window_interface_, on_menu_closed.Get());
+  menu.RunMenu(button_->button_controller(), views::MenuRunner::NO_FLAGS);
+  ASSERT_TRUE(menu.IsShowing());
+
+  base::HistogramTester histogram_tester;
+  ASSERT_NE(menu.search_bar_for_testing(), nullptr);
+  menu.search_bar_for_testing()->SetText(u"qzxj qzxj");
+
+  EXPECT_CALL(on_menu_closed, Run()).Times(1);
+  menu.CloseMenu();
+
+  histogram_tester.ExpectUniqueSample("WrenchMenu.Search.HasResults", false, 1);
+  histogram_tester.ExpectUniqueSample("WrenchMenu.Search.ResultCount", 0, 1);
+  histogram_tester.ExpectTotalCount("WrenchMenu.Search.SectionCapHit.Actions",
+                                    0);
+  histogram_tester.ExpectUniqueSample(
+      "WrenchMenu.Search.QueryLength.Chars.NoResults", 9, 1);
+  histogram_tester.ExpectUniqueSample(
+      "WrenchMenu.Search.QueryLength.Words.NoResults", 2, 1);
+  histogram_tester.ExpectTotalCount(
+      "WrenchMenu.Search.QueryLength.Chars.Selected", 0);
+}
+
 }  // namespace

@@ -17,9 +17,11 @@
 #include "base/functional/bind.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/numerics/safe_conversions.h"
+#include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
+#include "base/strings/whitespace_constants.h"
 #include "base/timer/elapsed_timer.h"
 #include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
@@ -87,6 +89,29 @@ constexpr size_t kMaxActions = 6;
 constexpr size_t kMaxBookmarks = 3;
 constexpr size_t kMaxRecentTabs = 3;
 constexpr size_t kMaxTabGroups = 3;
+constexpr size_t kMaxTotalResults =
+    kMaxActions + kMaxBookmarks + kMaxRecentTabs + kMaxTabGroups;
+
+// Exclusive upper bound for QueryLength.Words histograms (exact buckets 0..10).
+constexpr int kMaxQueryWordsExclusive = 11;
+
+size_t CountQueryWords(std::u16string_view trimmed_query) {
+  return base::SplitStringPiece(trimmed_query, base::kWhitespaceUTF16,
+                                base::KEEP_WHITESPACE,
+                                base::SPLIT_WANT_NONEMPTY)
+      .size();
+}
+
+void RecordQueryLengthMetrics(std::string_view outcome_suffix,
+                              size_t char_count,
+                              size_t word_count) {
+  base::UmaHistogramCounts100(
+      base::StrCat({"WrenchMenu.Search.QueryLength.Chars.", outcome_suffix}),
+      base::saturated_cast<int>(char_count));
+  base::UmaHistogramExactLinear(
+      base::StrCat({"WrenchMenu.Search.QueryLength.Words.", outcome_suffix}),
+      base::saturated_cast<int>(word_count), kMaxQueryWordsExclusive);
+}
 
 // Maps known dynamic submenus to their corresponding search category type.
 AppMenuSearchItem::Type GetSubmenuType(
@@ -193,7 +218,9 @@ AppMenuSearchController::AppMenuSearchController(
           &AppMenuSearchController::OnQueryChanged, base::Unretained(this)));
 }
 
-AppMenuSearchController::~AppMenuSearchController() = default;
+AppMenuSearchController::~AppMenuSearchController() {
+  RecordSettledQueryMetrics(QuerySettlement::kNotSelected);
+}
 
 void AppMenuSearchController::InitializeSearchIndex() {
   CHECK(!fuzzy_finder_);
@@ -235,7 +262,21 @@ std::unique_ptr<actions::ActionItem> AppMenuSearchController::Search(
   base::UmaHistogramMicrosecondsTimes("WrenchMenu.Search.QueryLatency",
                                       timer.Elapsed());
 
-  return BuildSearchResultsTree(ProcessSearchResults(matches), trimmed_query);
+  SearchResults results = ProcessSearchResults(matches);
+  active_query_metrics_ = ActiveQueryMetrics{
+      .query_char_count = trimmed_query.size(),
+      .query_word_count = CountQueryWords(trimmed_query),
+      .action_count = results.actions.size(),
+      .bookmark_count = results.bookmarks.size(),
+      .tab_group_count = results.tab_groups.size(),
+      .recent_tab_count = results.recent_tabs.size(),
+  };
+
+  return BuildSearchResultsTree(std::move(results), trimmed_query);
+}
+
+void AppMenuSearchController::OnSearchResultSelected() {
+  RecordSettledQueryMetrics(QuerySettlement::kResultSelected);
 }
 
 void AppMenuSearchController::OnQueryChanged() {
@@ -269,12 +310,51 @@ void AppMenuSearchController::OnQueryChanged() {
 }
 
 void AppMenuSearchController::RestoreMenu() {
+  RecordSettledQueryMetrics(QuerySettlement::kNotSelected);
   if (!search_results_) {
     return;
   }
 
   delegate_->RestoreMenu();
   search_results_.reset();
+}
+
+void AppMenuSearchController::RecordSettledQueryMetrics(
+    QuerySettlement settlement) {
+  if (!active_query_metrics_.has_value()) {
+    return;
+  }
+
+  const ActiveQueryMetrics metrics = *active_query_metrics_;
+  active_query_metrics_.reset();
+
+  const size_t total_results = metrics.total_results();
+  const bool has_results = total_results > 0;
+  base::UmaHistogramBoolean("WrenchMenu.Search.HasResults", has_results);
+  base::UmaHistogramExactLinear(
+      "WrenchMenu.Search.ResultCount", base::saturated_cast<int>(total_results),
+      base::saturated_cast<int>(kMaxTotalResults + 1));
+
+  if (has_results) {
+    // Log cap hits only when results exist so zero-result queries do not
+    // dilute per-section cap-hit rates.
+    base::UmaHistogramBoolean("WrenchMenu.Search.SectionCapHit.Actions",
+                              metrics.action_count >= kMaxActions);
+    base::UmaHistogramBoolean("WrenchMenu.Search.SectionCapHit.Bookmarks",
+                              metrics.bookmark_count >= kMaxBookmarks);
+    base::UmaHistogramBoolean("WrenchMenu.Search.SectionCapHit.TabGroups",
+                              metrics.tab_group_count >= kMaxTabGroups);
+    base::UmaHistogramBoolean("WrenchMenu.Search.SectionCapHit.RecentTabs",
+                              metrics.recent_tab_count >= kMaxRecentTabs);
+  }
+
+  if (settlement == QuerySettlement::kResultSelected && has_results) {
+    RecordQueryLengthMetrics("Selected", metrics.query_char_count,
+                             metrics.query_word_count);
+  } else if (settlement == QuerySettlement::kNotSelected && !has_results) {
+    RecordQueryLengthMetrics("NoResults", metrics.query_char_count,
+                             metrics.query_word_count);
+  }
 }
 
 void AppMenuSearchController::FlattenHierarchyRecursive(

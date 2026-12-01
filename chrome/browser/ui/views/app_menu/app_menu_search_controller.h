@@ -68,6 +68,9 @@ class AppMenuSearchController {
   // InitializeSearchIndex() must be called before calling this.
   std::unique_ptr<actions::ActionItem> Search(std::u16string_view query);
 
+  // Records settled query metrics when the user activates a search result.
+  void OnSearchResultSelected();
+
   // Accessors for testing.
   bool is_search_index_initialized_for_testing() const {
     return fuzzy_finder_ != nullptr;
@@ -78,6 +81,28 @@ class AppMenuSearchController {
   }
 
  private:
+  enum class QuerySettlement {
+    kResultSelected,
+    kNotSelected,
+  };
+
+  // Snapshot of the active query's lengths and capped per-section counts,
+  // emitted once when the query settles (selection, clear, or menu close) so
+  // intermediate typing prefixes do not bias metrics. Stores counts only, never
+  // query text.
+  struct ActiveQueryMetrics {
+    size_t query_char_count = 0;
+    size_t query_word_count = 0;
+    size_t action_count = 0;
+    size_t bookmark_count = 0;
+    size_t tab_group_count = 0;
+    size_t recent_tab_count = 0;
+
+    size_t total_results() const {
+      return action_count + bookmark_count + tab_group_count + recent_tab_count;
+    }
+  };
+
   // Intermediate data structure holding categorized and capped search results
   // before they are transformed into an ephemeral ActionItem tree.
   // Each vector corresponds to a distinct section in the search results UI
@@ -134,6 +159,9 @@ class AppMenuSearchController {
   // Show the main menu instead of the search results.
   void RestoreMenu();
 
+  // Emits settled metrics for `active_query_metrics_` if present and clears it.
+  void RecordSettledQueryMetrics(QuerySettlement settlement);
+
   // Recursively traverses action and its children to extract searchable leaf
   // items into search_items_, tracking contextual text and category types.
   void FlattenHierarchyRecursive(actions::BaseAction* action,
@@ -182,6 +210,9 @@ class AppMenuSearchController {
 
   // Ensures the query-entered CUJ event is emitted at most once per menu open.
   bool has_emitted_query_entered_event_ = false;
+
+  // Unsettled metrics for the currently displayed query, if any.
+  std::optional<ActiveQueryMetrics> active_query_metrics_;
 
   base::CallbackListSubscription query_changed_subscription_;
 };
