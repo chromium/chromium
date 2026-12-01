@@ -1999,7 +1999,7 @@ deps = {
       'packages': [
           {
                'package': 'chromium/third_party/android_build_tools/bundletool',
-               'version': '7Vo6ZzIxIaC51ATTBlo_KUkgxJCmmGmXAijlVkXUTpAC',
+               'version': 'CZdrEzq63hX_-nUCP3Gl9kJPprdSwBqm7cHCeGW-_-0C',
           },
       ],
       'condition': 'checkout_android and non_git_source',
