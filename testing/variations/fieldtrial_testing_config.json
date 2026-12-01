@@ -14297,6 +14297,21 @@
             ]
         }
     ],
+    "NtpSearchboxAnimationIPH": [
+        {
+            "platforms": [
+                "android"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled_20261201",
+                    "enable_features": [
+                        "IPH_NtpFuseboxAnimation"
+                    ]
+                }
+            ]
+        }
+    ],
     "NtpUICleanup": [
         {
             "platforms": [
