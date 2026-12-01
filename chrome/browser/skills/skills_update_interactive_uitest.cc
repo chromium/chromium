@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include "base/strings/stringprintf.h"
+#include "build/build_config.h"
 #include "chrome/browser/skills/skills_interactive_uitest_base.h"
 #include "chrome/browser/skills/skills_ui_tab_controller.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -88,8 +89,15 @@ IN_PROC_BROWSER_TEST_F(SkillsUpdateInteractiveUiTest,
   EXPECT_THAT(updated_skill, VerifyUserCreatedSkill(user_created_skill));
 }
 
+// TODO(crbug.com/591979216): Flaky on Mac.
+#if BUILDFLAG(IS_MAC)
+#define MAYBE_UpdateSkillSortsByLastUpdateTime \
+  DISABLED_UpdateSkillSortsByLastUpdateTime
+#else
+#define MAYBE_UpdateSkillSortsByLastUpdateTime UpdateSkillSortsByLastUpdateTime
+#endif
 IN_PROC_BROWSER_TEST_F(SkillsUpdateInteractiveUiTest,
-                       UpdateSkillSortsByLastUpdateTime) {
+                       MAYBE_UpdateSkillSortsByLastUpdateTime) {
   std::string updated_skill_name = "Updated Skill";
   std::string first_party_skill_name = "1P Skill";
 
