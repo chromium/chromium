@@ -41,6 +41,7 @@ const base::FilePath::CharType kMainContentExtractionFilesList[] =
 namespace screen_ai {
 
 MainContentExtractionServiceHandler::MainContentExtractionServiceHandler(
+    base::PassKey<MainContentExtractionServiceHandlerFactory>,
     ScreenAILibraryProvider* library_provider)
     : ScreenAIServiceHandlerBase(library_provider) {}
 MainContentExtractionServiceHandler::~MainContentExtractionServiceHandler() =

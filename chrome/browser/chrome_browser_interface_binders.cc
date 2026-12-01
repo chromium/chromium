@@ -97,10 +97,10 @@
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
     BUILDFLAG(IS_CHROMEOS)
+#include "chrome/browser/screen_ai/main_content_extraction_service_handler.h"
+#include "chrome/browser/screen_ai/main_content_extraction_service_handler_factory.h"
 #include "chrome/browser/screen_ai/ocr_service_handler.h"
 #include "chrome/browser/screen_ai/ocr_service_handler_factory.h"
-#include "chrome/browser/screen_ai/screen_ai_service_router.h"
-#include "chrome/browser/screen_ai/screen_ai_service_router_factory.h"
 #include "chrome/browser/text_detection/text_detection_impl.h"
 #include "chrome/browser/web_applications/sub_apps/sub_apps_service_impl.h"
 #include "services/shape_detection/public/mojom/textdetection.mojom.h"
@@ -466,9 +466,11 @@ void BindScreen2xMainContentExtractor(
     content::RenderFrameHost* frame_host,
     mojo::PendingReceiver<screen_ai::mojom::Screen2xMainContentExtractor>
         receiver) {
-  screen_ai::ScreenAIServiceRouterFactory::GetForBrowserContext(
-      frame_host->GetProcess()->GetBrowserContext())
-      ->BindMainContentExtractor(std::move(receiver));
+  // Some profiles have no handler, like the System profile.
+  if (auto* handler = screen_ai::MainContentExtractionServiceHandlerFactory::
+          GetForBrowserContext(frame_host->GetProcess()->GetBrowserContext())) {
+    handler->BindService(std::move(receiver));
+  }
 }
 
 void BindTextDetection(

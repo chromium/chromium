@@ -40,7 +40,7 @@ approaches.
 If you are adding a new client for MCE, add a new enum value to
 `screen_ai::mojom::MceClientType`.
 In the browser process call
-`screen_ai:ScreenAIServiceRouterFactory:GetForBrowserContext:GetServiceStateAsync`
+`screen_ai:MainContentExtractionServiceHandlerFactory:GetForBrowserContext:GetServiceStateAsync`
 to trigger library download and service initialization and receive the result in
 a callback.\
 Once you know the service is ready, trigger connection to it in your process by

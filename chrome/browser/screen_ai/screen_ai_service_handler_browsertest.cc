@@ -2,8 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/screen_ai/screen_ai_service_router.h"
-
 #include <optional>
 
 #include "base/files/file_util.h"
@@ -18,10 +16,12 @@
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/screen_ai/main_content_extraction_service_handler.h"
+#include "chrome/browser/screen_ai/main_content_extraction_service_handler_factory.h"
 #include "chrome/browser/screen_ai/ocr_service_handler.h"
 #include "chrome/browser/screen_ai/ocr_service_handler_factory.h"
 #include "chrome/browser/screen_ai/screen_ai_install_state.h"
-#include "chrome/browser/screen_ai/screen_ai_service_router_factory.h"
+#include "chrome/browser/screen_ai/screen_ai_service_handler_base.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "content/public/test/browser_test.h"
@@ -95,12 +95,12 @@ base::FilePath GetComponentBinaryPath() {
 
 namespace screen_ai {
 
-class ScreenAIServiceRouterTest
+class ScreenAIServiceHandlerTest
     : public InProcessBrowserTest,
       public testing::WithParamInterface<
           std::tuple<LibraryAvailablity, bool, bool>> {
  public:
-  ScreenAIServiceRouterTest() {
+  ScreenAIServiceHandlerTest() {
     std::vector<base::test::FeatureRef> enabled;
     std::vector<base::test::FeatureRef> disabled;
 
@@ -125,7 +125,7 @@ class ScreenAIServiceRouterTest
     feature_list_.InitWithFeatures(enabled, disabled);
   }
 
-  ~ScreenAIServiceRouterTest() override = default;
+  ~ScreenAIServiceHandlerTest() override = default;
 
   bool IsLibraryAvailableAtStartUp() {
 #if BUILDFLAG(ENABLE_SCREEN_AI_BROWSERTESTS)
@@ -162,29 +162,12 @@ class ScreenAIServiceRouterTest
     }
   }
 
-  // OCR has its own keyed service. Main content extraction is still reached
-  // through the router.
   void GetServiceStateAsync(Service service, ServiceStateCallback callback) {
-    switch (service) {
-      case Service::kMainContentExtraction:
-        router()->GetServiceStateAsync(
-            ScreenAIServiceRouter::Service::kMainContentExtraction,
-            std::move(callback));
-        break;
-      case Service::kOCR:
-        ocr_handler()->GetServiceStateAsync(std::move(callback));
-        break;
-    }
+    GetHandler(service)->GetServiceStateAsync(std::move(callback));
   }
 
   bool IsConnectionBound(Service service) {
-    switch (service) {
-      case Service::kMainContentExtraction:
-        return router()->IsConnectionBoundForTesting(
-            ScreenAIServiceRouter::Service::kMainContentExtraction);
-      case Service::kOCR:
-        return ocr_handler()->IsConnectionBoundForTesting();
-    }
+    return GetHandler(service)->IsConnectionBoundForTesting();
   }
 
   void GetServiceStateAndWaitForResult(Service service) {
@@ -234,14 +217,15 @@ class ScreenAIServiceRouterTest
     }
   }
 
-  ScreenAIServiceRouter* router() {
-    return ScreenAIServiceRouterFactory::GetForBrowserContext(
-        browser()->GetProfile());
-  }
-
-  OcrServiceHandler* ocr_handler() {
-    return OcrServiceHandlerFactory::GetForBrowserContext(
-        browser()->GetProfile());
+  ScreenAIServiceHandlerBase* GetHandler(Service service) {
+    switch (service) {
+      case Service::kMainContentExtraction:
+        return MainContentExtractionServiceHandlerFactory::GetForBrowserContext(
+            browser()->GetProfile());
+      case Service::kOCR:
+        return OcrServiceHandlerFactory::GetForBrowserContext(
+            browser()->GetProfile());
+    }
   }
 
  protected:
@@ -249,7 +233,7 @@ class ScreenAIServiceRouterTest
   ResultsWaiter waiter_;
 };
 
-IN_PROC_BROWSER_TEST_P(ScreenAIServiceRouterTest, OCRInitialization) {
+IN_PROC_BROWSER_TEST_P(ScreenAIServiceHandlerTest, OCRInitialization) {
   Service service = Service::kOCR;
 
   GetServiceStateAndWaitForResult(service);
@@ -263,7 +247,7 @@ IN_PROC_BROWSER_TEST_P(ScreenAIServiceRouterTest, OCRInitialization) {
   EXPECT_EQ(waiter_.GetResult(), expected_result);
 }
 
-IN_PROC_BROWSER_TEST_P(ScreenAIServiceRouterTest,
+IN_PROC_BROWSER_TEST_P(ScreenAIServiceHandlerTest,
                        MainContentExtractionInitialization) {
   Service service = Service::kMainContentExtraction;
 
@@ -278,7 +262,7 @@ IN_PROC_BROWSER_TEST_P(ScreenAIServiceRouterTest,
   EXPECT_EQ(waiter_.GetResult(), expected_result);
 }
 
-IN_PROC_BROWSER_TEST_P(ScreenAIServiceRouterTest, MixedInitialization) {
+IN_PROC_BROWSER_TEST_P(ScreenAIServiceHandlerTest, MixedInitialization) {
   Service service = Service::kMainContentExtraction;
   GetServiceStateAndWaitForResult(service);
   EXPECT_EQ(waiter_.GetResult(), ExpectedInitializationResult(service));
@@ -290,7 +274,7 @@ IN_PROC_BROWSER_TEST_P(ScreenAIServiceRouterTest, MixedInitialization) {
 
 // Tests if asking for initialization of a second service before getting the
 // result of the first one passes.
-IN_PROC_BROWSER_TEST_P(ScreenAIServiceRouterTest,
+IN_PROC_BROWSER_TEST_P(ScreenAIServiceHandlerTest,
                        MixedInitializationWithoutWait) {
   Service service1 = Service::kOCR;
   Service service2 = Service::kMainContentExtraction;
@@ -316,7 +300,7 @@ IN_PROC_BROWSER_TEST_P(ScreenAIServiceRouterTest,
 
 // Tests if repeated asking for initialization of a service before getting the
 // result of the first request passes.
-IN_PROC_BROWSER_TEST_P(ScreenAIServiceRouterTest,
+IN_PROC_BROWSER_TEST_P(ScreenAIServiceHandlerTest,
                        RepeatedInitializationWithoutWait) {
   Service service = Service::kOCR;
 
@@ -344,7 +328,7 @@ IN_PROC_BROWSER_TEST_P(ScreenAIServiceRouterTest,
 // install state when the request goes away with the profile. Otherwise the
 // install state would still observe the component updater at shutdown
 // (crbug.com/573217746).
-IN_PROC_BROWSER_TEST_P(ScreenAIServiceRouterTest, ShutdownWithPendingRequest) {
+IN_PROC_BROWSER_TEST_P(ScreenAIServiceHandlerTest, ShutdownWithPendingRequest) {
   // A request only waits for the library when the library has to be
   // downloaded and the download can start.
   if (IsLibraryAvailableAtStartUp() || !IsOCREnabled() ||
@@ -362,7 +346,7 @@ IN_PROC_BROWSER_TEST_P(ScreenAIServiceRouterTest, ShutdownWithPendingRequest) {
 // Tests that a caller can ask for a service again from the callback that tells
 // it that the service is not available. This also holds when that callback
 // runs before the first request returns.
-IN_PROC_BROWSER_TEST_P(ScreenAIServiceRouterTest,
+IN_PROC_BROWSER_TEST_P(ScreenAIServiceHandlerTest,
                        RequestFromCallbackOfFailedRequest) {
   // The requests below only fail when the library has to be downloaded.
   if (IsLibraryAvailableAtStartUp() || !IsOCREnabled()) {
@@ -389,7 +373,7 @@ IN_PROC_BROWSER_TEST_P(ScreenAIServiceRouterTest,
 
 INSTANTIATE_TEST_SUITE_P(
     All,
-    ScreenAIServiceRouterTest,
+    ScreenAIServiceHandlerTest,
     ::testing::Combine(testing::Values(LibraryAvailablity::kAvailable,
                                        LibraryAvailablity::kAvailableWithDelay,
                                        LibraryAvailablity::kNotAvailable),

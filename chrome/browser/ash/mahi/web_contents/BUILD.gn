@@ -23,7 +23,7 @@ static_library("web_contents") {
     "//chrome/browser/ash/mahi",
     "//chrome/browser/printing",
     "//chrome/browser/profiles:profile",
-    "//chrome/browser/screen_ai:screen_ai_service_router_factory",
+    "//chrome/browser/screen_ai:main_content_extraction_service_handler",
     "//chromeos/ash/components/browser_context_helper",
     "//chromeos/components/mahi/public/cpp",
     "//chromeos/components/mahi/public/mojom",

@@ -78,6 +78,30 @@ source_set("screen_ai_install_state") {
   ]
 }
 
+source_set("main_content_extraction_service_handler") {
+  sources = [
+    "main_content_extraction_service_handler.cc",
+    "main_content_extraction_service_handler.h",
+    "main_content_extraction_service_handler_factory.cc",
+    "main_content_extraction_service_handler_factory.h",
+  ]
+
+  public_deps = [
+    ":screen_ai_service_handler_base",
+    "//base",
+    "//chrome/browser/profiles:profile",
+    "//components/keyed_service/core",
+    "//mojo/public/cpp/bindings",
+    "//services/screen_ai/public/mojom",
+  ]
+
+  deps = [
+    "//content/public/browser",
+    "//services/screen_ai/public/cpp:utilities",
+    "//ui/accessibility:ax_base",
+  ]
+}
+
 source_set("ocr_service_handler") {
   sources = [
     "ocr_service_handler.cc",
@@ -87,7 +111,7 @@ source_set("ocr_service_handler") {
   ]
 
   public_deps = [
-    ":screen_ai_service_router_factory",
+    ":screen_ai_service_handler_base",
     "//base",
     "//chrome/browser/profiles:profile",
     "//components/keyed_service/core",
@@ -103,10 +127,8 @@ source_set("ocr_service_handler") {
   ]
 }
 
-source_set("screen_ai_service_router_factory") {
+source_set("screen_ai_service_handler_base") {
   sources = [
-    "main_content_extraction_service_handler.cc",
-    "main_content_extraction_service_handler.h",
     "resource_monitor.cc",
     "resource_monitor.h",
     "screen_ai_library_provider.h",
@@ -114,21 +136,19 @@ source_set("screen_ai_service_router_factory") {
     "screen_ai_library_provider_impl.h",
     "screen_ai_service_handler_base.cc",
     "screen_ai_service_handler_base.h",
-    "screen_ai_service_router.cc",
-    "screen_ai_service_router.h",
-    "screen_ai_service_router_factory.cc",
-    "screen_ai_service_router_factory.h",
+  ]
+
+  public_deps = [
+    ":screen_ai_install_state",
+    "//base",
+    "//components/performance_manager",
+    "//mojo/public/cpp/bindings",
+    "//services/screen_ai/public/mojom:factory",
   ]
 
   deps = [
-    ":screen_ai_install_state",
-    "//chrome/browser/profiles:profile",
-    "//components/keyed_service/core",
-    "//components/performance_manager",
     "//content/public/browser",
     "//services/screen_ai/public/cpp:utilities",
-    "//services/screen_ai/public/mojom",
-    "//services/screen_ai/public/mojom:factory",
   ]
 }
 
@@ -144,6 +164,7 @@ source_set("prefs") {
 source_set("unit_tests") {
   testonly = true
   sources = [
+    "main_content_extraction_service_handler_factory_unittest.cc",
     "ocr_service_handler_factory_unittest.cc",
     "optical_character_recognizer_unittest.cc",
     "screen_ai_install_state_unittest.cc",
@@ -151,9 +172,10 @@ source_set("unit_tests") {
     "screen_ai_service_handler_unittest.cc",
   ]
   deps = [
+    ":main_content_extraction_service_handler",
     ":ocr_service_handler",
     ":screen_ai_install_state",
-    ":screen_ai_service_router_factory",
+    ":screen_ai_service_handler_base",
     "//base",
     "//base/test:test_support",
     "//chrome/browser/profiles:profile",
@@ -188,13 +210,13 @@ source_set("browser_tests") {
 
   sources = [
     "optical_character_recognizer_browsertest.cc",
-    "screen_ai_service_router_browsertest.cc",
+    "screen_ai_service_handler_browsertest.cc",
   ]
 
   deps = [
+    ":main_content_extraction_service_handler",
     ":ocr_service_handler",
     ":screen_ai_install_state",
-    ":screen_ai_service_router_factory",
     "//base",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/screen_ai/public:optical_character_recognizer",

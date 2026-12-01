@@ -11,8 +11,8 @@
 #include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
-#include "chrome/browser/screen_ai/screen_ai_service_router.h"
-#include "chrome/browser/screen_ai/screen_ai_service_router_factory.h"
+#include "chrome/browser/screen_ai/main_content_extraction_service_handler.h"
+#include "chrome/browser/screen_ai/main_content_extraction_service_handler_factory.h"
 #include "chromeos/ash/components/browser_context_helper/browser_context_helper.h"
 #include "chromeos/components/mahi/public/cpp/mahi_browser_util.h"
 #include "chromeos/components/mahi/public/cpp/mahi_types.h"
@@ -44,15 +44,16 @@ MahiContentExtractionDelegate::MahiContentExtractionDelegate() {
       session_manager::SessionManager::Get()->GetActiveSession();
   CHECK(active_session);
 
-  // Builds connection with screen ai service.
-  screen_ai::ScreenAIServiceRouterFactory::GetForBrowserContext(
-      ash::BrowserContextHelper::Get()->GetBrowserContextByAccountId(
-          active_session->account_id()))
-      ->GetServiceStateAsync(
-          screen_ai::ScreenAIServiceRouter::Service::kMainContentExtraction,
-          base::BindOnce(
-              &MahiContentExtractionDelegate::OnScreenAIServiceInitialized,
-              weak_pointer_factory_.GetWeakPtr()));
+  // Builds connection with screen ai service. There is no handler when the
+  // profile of the active session is not loaded.
+  if (auto* handler = screen_ai::MainContentExtractionServiceHandlerFactory::
+          GetForBrowserContext(
+              ash::BrowserContextHelper::Get()->GetBrowserContextByAccountId(
+                  active_session->account_id()))) {
+    handler->GetServiceStateAsync(base::BindOnce(
+        &MahiContentExtractionDelegate::OnScreenAIServiceInitialized,
+        weak_pointer_factory_.GetWeakPtr()));
+  }
 }
 
 MahiContentExtractionDelegate::~MahiContentExtractionDelegate() = default;
@@ -190,18 +191,23 @@ void MahiContentExtractionDelegate::MaybeBindScreenAIContentExtraction() {
     return;
   }
 
-  mojo::PendingReceiver<screen_ai::mojom::Screen2xMainContentExtractor>
-      screen_ai_receiver;
-  auto screen_ai_remote = screen_ai_receiver.InitWithNewPipeAndPassRemote();
-
   // TODO(crbug.com/278643115): Take the account_id from the callers.
   const auto* active_session =
       session_manager::SessionManager::Get()->GetActiveSession();
   CHECK(active_session);
-  screen_ai::ScreenAIServiceRouterFactory::GetForBrowserContext(
-      ash::BrowserContextHelper::Get()->GetBrowserContextByAccountId(
-          active_session->account_id()))
-      ->BindMainContentExtractor(std::move(screen_ai_receiver));
+  // There is no handler when the profile of the active session is gone.
+  auto* handler = screen_ai::MainContentExtractionServiceHandlerFactory::
+      GetForBrowserContext(
+          ash::BrowserContextHelper::Get()->GetBrowserContextByAccountId(
+              active_session->account_id()));
+  if (!handler) {
+    return;
+  }
+
+  mojo::PendingReceiver<screen_ai::mojom::Screen2xMainContentExtractor>
+      screen_ai_receiver;
+  auto screen_ai_remote = screen_ai_receiver.InitWithNewPipeAndPassRemote();
+  handler->BindService(std::move(screen_ai_receiver));
   remote_content_extraction_service_factory_->OnScreen2xReady(
       std::move(screen_ai_remote));
 }

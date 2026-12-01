@@ -10,16 +10,29 @@
 
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
+#include "base/types/pass_key.h"
 #include "chrome/browser/screen_ai/screen_ai_service_handler_base.h"
+#include "components/keyed_service/core/keyed_service.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "services/screen_ai/public/mojom/screen_ai_service.mojom.h"
 
 namespace screen_ai {
 
-class MainContentExtractionServiceHandler : public ScreenAIServiceHandlerBase {
+class MainContentExtractionServiceHandlerFactory;
+
+// Starts the main content extraction service when it is needed and connects
+// its clients to it. There is one instance per profile, see
+// `MainContentExtractionServiceHandlerFactory`.
+class MainContentExtractionServiceHandler : public ScreenAIServiceHandlerBase,
+                                            public KeyedService {
  public:
-  explicit MainContentExtractionServiceHandler(
+  // Only `MainContentExtractionServiceHandlerFactory` can create a handler.
+  // This keeps one handler per profile, and nothing else can choose the
+  // library that the service loads before the sandbox is set up.
+  // `library_provider` must not be null and must outlive this object.
+  MainContentExtractionServiceHandler(
+      base::PassKey<MainContentExtractionServiceHandlerFactory>,
       ScreenAILibraryProvider* library_provider);
   MainContentExtractionServiceHandler(
       const MainContentExtractionServiceHandler&) = delete;
