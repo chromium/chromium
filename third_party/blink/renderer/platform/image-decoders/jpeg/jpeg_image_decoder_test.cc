@@ -2332,7 +2332,9 @@ TEST(JPEGImageDecoderTest, RustYuvDoesNotPublishUnseenColorComponents) {
   }
 }
 
-TEST(JPEGImageDecoderTest, RustYuvPreservesExifOrientation) {
+// TODO(crbug.com/493315750): Re-enable after the Skia YUVA geometry fix rolls
+// into Chromium, updating the axis-swapping cases to require coded YUV.
+TEST(JPEGImageDecoderTest, DISABLED_RustYuvPreservesExifOrientation) {
   constexpr char kPath[] =
       "/external/wpt/webcodecs/four-colors-limited-range-420-8bpc.jpg";
   const gfx::Size coded_size(320, 240);
