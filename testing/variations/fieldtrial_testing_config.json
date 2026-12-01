@@ -1484,24 +1484,6 @@
             ]
         }
     ],
-    "AppMenuGlowUp": [
-        {
-            "platforms": [
-                "chromeos",
-                "linux",
-                "mac",
-                "windows"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled",
-                    "enable_features": [
-                        "AppMenuGlowUp"
-                    ]
-                }
-            ]
-        }
-    ],
     "AppShimNotificationAttribution": [
         {
             "platforms": [

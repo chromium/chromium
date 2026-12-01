@@ -4,6 +4,7 @@
 
 #include "chrome/browser/feedback/report_unsafe_site_dialog_views.h"
 
+#include "base/feature_list.h"
 #include "base/functional/callback.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/mock_callback.h"
@@ -14,6 +15,7 @@
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/toolbar/app_menu_model.h"
+#include "chrome/browser/ui/ui_features.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "chrome/test/interaction/interactive_browser_test.h"
@@ -28,7 +30,10 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/base/interaction/interactive_test.h"
+#include "ui/views/controls/menu/menu_controller.h"
+#include "ui/views/controls/menu/menu_item_view.h"
 #include "ui/views/interaction/interactive_views_test.h"
+#include "ui/views/view.h"
 
 namespace {
 
@@ -112,10 +117,24 @@ class ReportUnsafeSiteDialogInteractiveUiTest : public InteractiveBrowserTest {
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
 IN_PROC_BROWSER_TEST_F(ReportUnsafeSiteDialogInteractiveUiTest,
                        ShowDialogViaAppMenu) {
-  RunTestSequence(PressButton(kToolbarAppMenuButtonElementId),
-                  SelectMenuItem(AppMenuModel::kHelpMenuItem),
-                  SelectMenuItem(HelpMenuModel::kReportUnsafeSiteMenuItem),
-                  WaitForDialog(), CloseDialog());
+  RunTestSequence(
+      PressButton(kToolbarAppMenuButtonElementId),
+      base::FeatureList::IsEnabled(features::kAppMenuGlowUp)
+          ? CheckView(
+                AppMenuModel::kHelpMenuItem,
+                [](views::View* view) {
+                  auto* const submenu_item =
+                      view->GetProperty(views::kSubmenuItemKey);
+                  if (!submenu_item || !submenu_item->GetMenuController()) {
+                    return false;
+                  }
+                  submenu_item->GetMenuController()->SelectItemAndOpenSubmenu(
+                      submenu_item);
+                  return submenu_item->SubmenuIsShowing();
+                })
+          : SelectMenuItem(AppMenuModel::kHelpMenuItem),
+      SelectMenuItem(HelpMenuModel::kReportUnsafeSiteMenuItem), WaitForDialog(),
+      CloseDialog());
 }
 
 // Only branded builds have links in dialog.

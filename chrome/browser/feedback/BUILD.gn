@@ -298,11 +298,13 @@ if (!is_android) {
     deps = [
       ":feedback_impl",
       "//base",
+      "//chrome/browser/ui:ui_features",
       "//chrome/browser/ui/toolbar",
       "//chrome/test:test_support",
       "//components/safe_browsing/content/browser:client_side_detection",
       "//content/test:test_support",
       "//testing/gtest",
+      "//ui/views",
     ]
   }
 }
