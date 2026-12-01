@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/autofill/manual_fill/public/manual_fill_constants.h"
 
 #import "base/feature_list.h"
+#import "base/notreached.h"
 #import "components/autofill/core/common/autofill_features.h"
 #import "components/webauthn/ios/features.h"
 #import "ios/chrome/common/ui/util/ui_util.h"
@@ -149,6 +150,25 @@ NSString* const kExpandedManualFillSummaryCellID =
       // These cases are currently not available on iOS.
       NOTREACHED();
   }
+}
+
++ (manual_fill::ManualFillDataType)manualFillDataTypeFromEntityTypeName:
+    (autofill::EntityTypeName)entityTypeName {
+  switch (entityTypeName) {
+    case autofill::EntityTypeName::kDriversLicense:
+    case autofill::EntityTypeName::kNationalIdCard:
+    case autofill::EntityTypeName::kPassport:
+      return manual_fill::ManualFillDataType::kIdentityDocs;
+    case autofill::EntityTypeName::kFlightReservation:
+    case autofill::EntityTypeName::kKnownTravelerNumber:
+    case autofill::EntityTypeName::kRedressNumber:
+    case autofill::EntityTypeName::kVehicle:
+      return manual_fill::ManualFillDataType::kTravel;
+    case autofill::EntityTypeName::kOrder:
+    case autofill::EntityTypeName::kShipment:
+      return manual_fill::ManualFillDataType::kShopping;
+  }
+  NOTREACHED();
 }
 
 + (NSString*)expandedManualFillOverflowMenuID:(NSInteger)cellIndex {

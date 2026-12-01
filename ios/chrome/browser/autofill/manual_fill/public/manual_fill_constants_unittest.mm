@@ -6,6 +6,7 @@
 
 #import <UIKit/UIKit.h>
 
+#import "components/autofill/core/browser/data_model/autofill_ai/entity_type_names.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
@@ -115,4 +116,52 @@ TEST_F(ManualFillConstantsTest,
   view_controller.traitOverrides.verticalSizeClass =
       UIUserInterfaceSizeClassRegular;
   EXPECT_TRUE([ManualFillUtil shouldUsePopover:view_controller]);
+}
+
+// Tests that `manualFillDataTypeFromEntityTypeName:` maps each Autofill AI
+// entity type to its expected manual fallback category.
+TEST_F(ManualFillConstantsTest,
+       ManualFillDataTypeFromEntityTypeNameMapsAllAutofillAiCategories) {
+  struct EntityCategoryTestCase {
+    const char* name;
+    autofill::EntityTypeName entity_type_name;
+    manual_fill::ManualFillDataType expected_data_type;
+  };
+  constexpr EntityCategoryTestCase kTestCases[] = {
+      {.name = "DriversLicense",
+       .entity_type_name = autofill::EntityTypeName::kDriversLicense,
+       .expected_data_type = manual_fill::ManualFillDataType::kIdentityDocs},
+      {.name = "NationalIdCard",
+       .entity_type_name = autofill::EntityTypeName::kNationalIdCard,
+       .expected_data_type = manual_fill::ManualFillDataType::kIdentityDocs},
+      {.name = "Passport",
+       .entity_type_name = autofill::EntityTypeName::kPassport,
+       .expected_data_type = manual_fill::ManualFillDataType::kIdentityDocs},
+      {.name = "FlightReservation",
+       .entity_type_name = autofill::EntityTypeName::kFlightReservation,
+       .expected_data_type = manual_fill::ManualFillDataType::kTravel},
+      {.name = "KnownTravelerNumber",
+       .entity_type_name = autofill::EntityTypeName::kKnownTravelerNumber,
+       .expected_data_type = manual_fill::ManualFillDataType::kTravel},
+      {.name = "RedressNumber",
+       .entity_type_name = autofill::EntityTypeName::kRedressNumber,
+       .expected_data_type = manual_fill::ManualFillDataType::kTravel},
+      {.name = "Vehicle",
+       .entity_type_name = autofill::EntityTypeName::kVehicle,
+       .expected_data_type = manual_fill::ManualFillDataType::kTravel},
+      {.name = "Order",
+       .entity_type_name = autofill::EntityTypeName::kOrder,
+       .expected_data_type = manual_fill::ManualFillDataType::kShopping},
+      {.name = "Shipment",
+       .entity_type_name = autofill::EntityTypeName::kShipment,
+       .expected_data_type = manual_fill::ManualFillDataType::kShopping},
+  };
+
+  for (const EntityCategoryTestCase& test_case : kTestCases) {
+    SCOPED_TRACE(test_case.name);
+    EXPECT_EQ(
+        [ManualFillUtil
+            manualFillDataTypeFromEntityTypeName:test_case.entity_type_name],
+        test_case.expected_data_type);
+  }
 }

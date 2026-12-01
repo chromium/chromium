@@ -11,6 +11,7 @@
 #import "base/metrics/histogram_functions.h"
 #import "base/metrics/histogram_macros.h"
 #import "base/metrics/user_metrics.h"
+#import "base/notreached.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/timer/elapsed_timer.h"
 #import "components/autofill/core/browser/filling/filling_product.h"
@@ -85,6 +86,11 @@ void LogManualFallbackEntryThroughExpandIcon(ManualFillDataType data_type,
           "ManualFallback.VisibleSuggestions.ExpandIcon.OpenAddresses",
           suggestion_count);
       break;
+    case ManualFillDataType::kIdentityDocs:
+    case ManualFillDataType::kTravel:
+    case ManualFillDataType::kShopping:
+      // TODO(crbug.com/583942083): Support Autofill AI categories.
+      NOTREACHED();
     case ManualFillDataType::kOther:
       // The expand icon should only be available if the mapped `data_type` is
       // either associated with passwords, payment methods or addresses.

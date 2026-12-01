@@ -6,6 +6,7 @@
 
 #import "base/feature_list.h"
 #import "base/metrics/user_metrics.h"
+#import "base/notreached.h"
 #import "ios/chrome/browser/autofill/manual_fill/coordinator/address_coordinator.h"
 #import "ios/chrome/browser/autofill/manual_fill/coordinator/card_coordinator.h"
 #import "ios/chrome/browser/autofill/manual_fill/coordinator/fallback_coordinator.h"
@@ -230,6 +231,11 @@ using manual_fill::ManualFillDataType;
     case ManualFillDataType::kAddress:
       [self showAddressManualFillingOptions];
       break;
+    case ManualFillDataType::kIdentityDocs:
+    case ManualFillDataType::kTravel:
+    case ManualFillDataType::kShopping:
+      // TODO(crbug.com/583942083): Support Autofill AI categories.
+      NOTREACHED();
     case ManualFillDataType::kOther:
       NOTREACHED();
   }

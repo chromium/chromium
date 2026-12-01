@@ -9,6 +9,7 @@
 
 #import <string_view>
 
+#import "components/autofill/core/browser/data_model/autofill_ai/entity_type_names.h"
 #import "components/autofill/core/browser/filling/filling_product.h"
 
 namespace manual_fill {
@@ -106,6 +107,9 @@ enum class ManualFillDataType {
   kCredential = 0,
   kPaymentMethod,
   kAddress,
+  kIdentityDocs,
+  kTravel,
+  kShopping,
   kOther,
 };
 
@@ -128,6 +132,10 @@ enum class PaymentFieldType {
 // Returns a ManualFillDataType based on the provided FillingProduct.
 + (manual_fill::ManualFillDataType)manualFillDataTypeFromFillingProduct:
     (autofill::FillingProduct)fillingProduct;
+
+// Returns the `ManualFillDataType` category corresponding to `entityTypeName`.
++ (manual_fill::ManualFillDataType)manualFillDataTypeFromEntityTypeName:
+    (autofill::EntityTypeName)entityTypeName;
 
 // Accessibility identifier for the overflow menu shown in the entity cells of
 // the expanded manual fill view.

@@ -63,6 +63,11 @@ int GetSegmentIndexForDataType(ManualFillDataType data_type) {
       return 1;
     case ManualFillDataType::kAddress:
       return 2;
+    case ManualFillDataType::kIdentityDocs:
+    case ManualFillDataType::kTravel:
+    case ManualFillDataType::kShopping:
+      // TODO(crbug.com/592234260): Support Autofill AI categories.
+      NOTREACHED();
     case ManualFillDataType::kOther:
       NOTREACHED();
   }

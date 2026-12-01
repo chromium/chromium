@@ -186,6 +186,11 @@ void LoadForm(EmbeddedTestServer* test_server, ManualFillDataType data_type) {
       form_url = kMultiFieldFormURL;
       form_text = "hello!";
       break;
+    case ManualFillDataType::kIdentityDocs:
+    case ManualFillDataType::kTravel:
+    case ManualFillDataType::kShopping:
+      // TODO(crbug.com/583942083): Support Autofill AI categories.
+      NOTREACHED();
   }
 
   [ChromeEarlGrey loadURL:test_server->GetURL(form_url)];

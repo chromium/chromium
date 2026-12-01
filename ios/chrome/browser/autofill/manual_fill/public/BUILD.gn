@@ -10,6 +10,8 @@ source_set("public") {
   ]
   public_deps = [ "//components/autofill/core/browser" ]
   deps = [
+    "//base",
+    "//components/autofill/core/common",
     "//components/webauthn/ios:features",
     "//ios/chrome/common/ui/util",
   ]
@@ -20,6 +22,7 @@ source_set("unit_tests") {
   sources = [ "manual_fill_constants_unittest.mm" ]
   deps = [
     ":public",
+    "//components/autofill/core/browser",
     "//testing/gtest",
     "//third_party/ocmock",
   ]
