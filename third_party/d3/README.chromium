@@ -3,11 +3,10 @@ Short Name: d3
 URL: https://github.com/d3/d3
 Version: 7.8.4
 CPEPrefix: cpe:/a:d3.js_project:d3.js:7.8.4::~~~node.js~~
-Date: 2023-03-31
 Revision: 37b1960e0af52d12bc7bbea2ed932ea954c36d14
 Update Mechanism: Manual
 License: ISC
-License File: src/LICENSE
+License File: LICENSE
 Security Critical: Yes
 Shipped: yes
 License Android Compatible: Yes
@@ -15,7 +14,16 @@ License Android Compatible: Yes
 Description:
 A JavaScript library for manipulating documents based on data.
 
+This directory depends on //third_party/node/node_modules/d3/, which holds the
+d3 npm package. The package is downloaded and updated through
+//third_party/node (download_npm_deps_manually.sh), and its metadata is in
+//third_party/node/README.chromium.
+
 Local Modifications:
- - Added a dummy src/d3.d.ts definition file to allow the TS compiler to resolve
-   side-effect 'd3.min.js' imports.
- - Added BUILD.gn to allow other build targets to depend on d3.
+This directory contains
+ 1) //third_party/d3:build_grdp
+    A generate_grd() target that includes d3.min.js from
+    //third_party/node/node_modules/d3/dist/ in the WebUI resources.
+ 2) //third_party/d3:library
+    A ts_library() target with a dummy d3.d.ts definition file, which allows
+    the TS compiler to resolve side-effect '//resources/d3/d3.min.js' imports.

@@ -92,7 +92,7 @@ def _add_third_party_polymer_mappings(path_mappings, root_src_dir):
 
 def _add_third_party_d3_mappings(path_mappings, root_src_dir):
   path_mappings['//third_party/d3:library'] = [
-    ('//resources/d3/d3.min.js', f'{root_src_dir}/third_party/d3/src/d3.d.ts'),
+    ('//resources/d3/d3.min.js', f'{root_src_dir}/third_party/d3/d3.d.ts'),
   ]
 
 
