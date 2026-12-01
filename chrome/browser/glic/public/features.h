@@ -135,7 +135,6 @@ extern const base::FeatureParam<int> kGlicPreLoadingTimeMs;
 extern const base::FeatureParam<int> kGlicMinLoadingTimeMs;
 extern const base::FeatureParam<int> kGlicMaxLoadingTimeMs;
 
-BASE_DECLARE_FEATURE(kGlicContextualCueingV2AutoSubmit);
 BASE_DECLARE_FEATURE(kGlicContextualCuesHandleEdu);
 BASE_DECLARE_FEATURE(kGlicContextualCuesHandleShopping);
 BASE_DECLARE_FEATURE(kGlicContextualCueV2ActiveUserBackoff);

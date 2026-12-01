@@ -5861,11 +5861,6 @@
     "expiry_milestone": 160
   },
   {
-    "name": "glic-contextual-cueing-v2-auto-submit",
-    "owners": [ "iwells@chromium.org", "sophiechang@chromium.org" ],
-    "expiry_milestone": 160
-  },
-  {
     "name": "glic-contextual-cues-handle-edu",
     "owners": [ "iwells@chromium.org", "sophiechang@chromium.org" ],
     "expiry_milestone": 160

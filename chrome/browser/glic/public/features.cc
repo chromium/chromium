@@ -189,8 +189,6 @@ const base::FeatureParam<int> kGlicMinLoadingTimeMs{
 const base::FeatureParam<int> kGlicMaxLoadingTimeMs{
     &kGlicWebClientLoadTimes, "glic-max-loading-time-ms", 20000};
 
-BASE_FEATURE(kGlicContextualCueingV2AutoSubmit,
-             base::FEATURE_ENABLED_BY_DEFAULT);
 // Default-enabled platforms: all (EDU contextual cue handling applies across
 // platforms).
 BASE_FEATURE(kGlicContextualCuesHandleEdu, base::FEATURE_ENABLED_BY_DEFAULT);

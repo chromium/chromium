@@ -6452,7 +6452,6 @@
                         "ContextualCueingV2",
                         "ContextualCueingV2AllowOverridingUcbScoring",
                         "GlicContextualCueV2ActiveUserBackoff",
-                        "GlicContextualCueingV2AutoSubmit",
                         "IndigoContextualCueingV2"
                     ]
                 }

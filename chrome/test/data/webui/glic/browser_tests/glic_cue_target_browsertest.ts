@@ -44,18 +44,6 @@ class GlicCueTargetApiTest extends ApiTestFixtureBase {
         FreOverride.UNSPECIFIED, client.receivedPanelOpeningData!.freOverride);
   }
 
-  async testOnClickAutoSubmitDisabled() {
-    const client = this.client as InvokeClient;
-    await runUntil(
-        () => client.receivedOptions !== null &&
-            client.receivedPanelOpeningData !== null);
-    assertTrue(client.receivedOptions!.autoSubmit === false);
-    assertEquals(
-        'test prompt no auto submit', client.receivedOptions!.prompts?.[0]);
-    assertEquals(
-        FreOverride.UNSPECIFIED, client.receivedPanelOpeningData!.freOverride);
-  }
-
   async testOnEditPrompt() {
     const client = this.client as InvokeClient;
     await runUntil(
@@ -89,19 +77,6 @@ class GlicCueTargetApiTest extends ApiTestFixtureBase {
     assertTrue(client.receivedOptions!.autoSubmit === true);
     assertEquals(
         'test prompt message first fre consented',
-        client.receivedOptions!.prompts?.[0]);
-    assertEquals(
-        FreOverride.UNSPECIFIED, client.receivedPanelOpeningData!.freOverride);
-  }
-
-  async testOnClickMessageFirstFreEnabledAutoSubmitDisabled() {
-    const client = this.client as InvokeClient;
-    await runUntil(
-        () => client.receivedOptions !== null &&
-            client.receivedPanelOpeningData !== null);
-    assertTrue(client.receivedOptions!.autoSubmit === false);
-    assertEquals(
-        'test prompt message first fre no auto submit',
         client.receivedOptions!.prompts?.[0]);
     assertEquals(
         FreOverride.UNSPECIFIED, client.receivedPanelOpeningData!.freOverride);

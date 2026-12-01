@@ -218,8 +218,7 @@ bool GlicCueTarget::IsEligible() const {
 
 void GlicCueTarget::OnAnchoredMessageClicked(
     contextual_cueing::CueActionData data) {
-  InvokeGlic(std::move(data), base::FeatureList::IsEnabled(
-                                  features::kGlicContextualCueingV2AutoSubmit));
+  InvokeGlic(std::move(data), /*should_autosubmit=*/true);
 }
 
 bool GlicCueTarget::SupportsEditPrompt() const {
