@@ -25,6 +25,12 @@ config("includes") {
   include_dirs = [ "src/c/include" ]
 }
 
+# Upstream includes its internal headers relative to c/, e.g.
+# "common/platform.h". Only brotli's own targets use this.
+config("internal_includes") {
+  include_dirs = [ "src/c" ]
+}
+
 source_set("headers") {
   sources = [
     "src/c/include/brotli/decode.h",
@@ -60,14 +66,20 @@ common_sources = [
 static_library("common") {
   sources = common_sources
   public_configs = [ ":includes" ]
-  configs += [ ":brotli_defines" ]
+  configs += [
+    ":brotli_defines",
+    ":internal_includes",
+  ]
   deps = [ ":headers" ]
 }
 
 static_library("common_no_dictionary_data") {
   sources = common_sources
   public_configs = [ ":includes" ]
-  configs += [ ":brotli_defines" ]
+  configs += [
+    ":brotli_defines",
+    ":internal_includes",
+  ]
   deps = [ ":headers" ]
   defines = [ "BROTLI_EXTERNAL_DICTIONARY_DATA" ]
 }
@@ -75,6 +87,8 @@ static_library("common_no_dictionary_data") {
 dec_sources = [
   "src/c/dec/bit_reader.c",
   "src/c/dec/bit_reader.h",
+  "src/c/dec/dec_static_init.c",
+  "src/c/dec/dec_static_init.h",
   "src/c/dec/decode.c",
   "src/c/dec/huffman.c",
   "src/c/dec/huffman.h",
@@ -83,8 +97,6 @@ dec_sources = [
   "src/c/dec/prefix_inc.h",
   "src/c/dec/state.c",
   "src/c/dec/state.h",
-  "src/c/dec/static_init.c",
-  "src/c/dec/static_init.h",
 ]
 
 enc_sources = [
@@ -117,6 +129,9 @@ enc_sources = [
   "src/c/enc/dictionary_hash.c",
   "src/c/enc/dictionary_hash.h",
   "src/c/enc/dictionary_hash_inc.h",
+  "src/c/enc/enc_state.h",
+  "src/c/enc/enc_static_init.c",
+  "src/c/enc/enc_static_init.h",
   "src/c/enc/encode.c",
   "src/c/enc/encoder_dict.c",
   "src/c/enc/encoder_dict.h",
@@ -150,17 +165,13 @@ enc_sources = [
   "src/c/enc/metablock.h",
   "src/c/enc/metablock_inc.h",
   "src/c/enc/params.h",
-  "src/c/enc/prefix.h",
   "src/c/enc/quality.h",
   "src/c/enc/ringbuffer.h",
-  "src/c/enc/state.h",
   "src/c/enc/static_dict.c",
   "src/c/enc/static_dict.h",
   "src/c/enc/static_dict_lut.c",
   "src/c/enc/static_dict_lut.h",
   "src/c/enc/static_dict_lut_inc.h",
-  "src/c/enc/static_init.c",
-  "src/c/enc/static_init.h",
   "src/c/enc/utf8_util.c",
   "src/c/enc/utf8_util.h",
   "src/c/enc/write_bits.h",
@@ -169,7 +180,10 @@ enc_sources = [
 static_library("dec") {
   sources = dec_sources
   public_configs = [ ":includes" ]
-  configs += [ ":brotli_defines" ]
+  configs += [
+    ":brotli_defines",
+    ":internal_includes",
+  ]
   public_deps = [ ":headers" ]
   deps = [ ":common" ]
 
@@ -184,7 +198,10 @@ static_library("dec") {
 static_library("dec_no_dictionary_data") {
   sources = dec_sources
   public_configs = [ ":includes" ]
-  configs += [ ":brotli_defines" ]
+  configs += [
+    ":brotli_defines",
+    ":internal_includes",
+  ]
   public_deps = [ ":headers" ]
   deps = [ ":common_no_dictionary_data" ]
 
@@ -199,7 +216,10 @@ static_library("dec_no_dictionary_data") {
 static_library("enc") {
   sources = enc_sources
   public_configs = [ ":includes" ]
-  configs += [ ":brotli_defines" ]
+  configs += [
+    ":brotli_defines",
+    ":internal_includes",
+  ]
   public_deps = [ ":headers" ]
   deps = [ ":common" ]
 
@@ -215,7 +235,10 @@ if (current_toolchain == host_toolchain) {
   executable("brotli") {
     sources = [ "src/c/tools/brotli.c" ]
     public_configs = [ ":includes" ]
-    configs += [ ":brotli_defines" ]
+    configs += [
+      ":brotli_defines",
+      ":internal_includes",
+    ]
 
     deps = [
       ":common",

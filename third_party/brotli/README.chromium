@@ -1,7 +1,7 @@
 Name: Brotli
 URL: https://github.com/google/brotli
-Version: d89c4b1c52e25ddafe047bc78bbee5c1e24b1809
-Revision: d89c4b1c52e25ddafe047bc78bbee5c1e24b1809
+Version: N/A
+Revision: 717514a67b3f8abf53365d4471a102a60fff8ef5
 Update Mechanism: Manual
 License: MIT
 License File: src/LICENSE

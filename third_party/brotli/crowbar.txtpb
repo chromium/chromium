@@ -1,9 +1,9 @@
 upstream {
-  commit: "d89c4b1c52e25ddafe047bc78bbee5c1e24b1809"
+  commit: "717514a67b3f8abf53365d4471a102a60fff8ef5"
   artifacts {
     git {
       repository: "https://github.com/google/brotli"
-      commit: "d89c4b1c52e25ddafe047bc78bbee5c1e24b1809"
+      commit: "717514a67b3f8abf53365d4471a102a60fff8ef5"
     }
   }
 }
@@ -12,4 +12,10 @@ stages {
     patch { copybara {} }
   }
   publish { git {} }
+}
+latest {
+  git {
+    repository: "https://github.com/google/brotli"
+    branch: "HEAD"
+  }
 }
