@@ -278,7 +278,7 @@ TEST_F(FullCardRequestTest, GetFullCardPanAndCvcForMaskedServerCardViaFido) {
                   CardMatches(CreditCard::RecordType::kFullServerCard, "4111"),
                   testing::Eq(u"")));
 
-  request().GetFullCardViaFIDO(
+  request().GetFullCardViaFidoVerification(
       CreditCard(CreditCard::RecordType::kMaskedServerCard, "server_id"),
       UnmaskCardReason::kAutofill, result_delegate().AsWeakPtr(),
       base::DictValue());

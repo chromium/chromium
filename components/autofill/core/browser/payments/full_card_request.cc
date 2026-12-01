@@ -80,7 +80,7 @@ void FullCardRequest::GetFullVirtualCardViaCVC(
                   std::move(selected_challenge_option));
 }
 
-void FullCardRequest::GetFullCardViaFIDO(
+void FullCardRequest::GetFullCardViaFidoVerification(
     CreditCard card,
     PaymentsAutofillClient::UnmaskCardReason reason,
     base::WeakPtr<ResultDelegate> result_delegate,

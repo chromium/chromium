@@ -59,8 +59,8 @@ using ::testing::HasSubstr;
 using PaymentsRpcResult = PaymentsAutofillClient::PaymentsRpcResult;
 
 struct CardUnmaskOptions {
-  CardUnmaskOptions& with_fido() {
-    use_fido = true;
+  CardUnmaskOptions& with_fido_verification() {
+    use_fido_verification = true;
     use_cvc = false;
     return *this;
   }
@@ -91,7 +91,7 @@ struct CardUnmaskOptions {
 
   CardUnmaskOptions& with_virtual_card_risk_based_then_fido() {
     with_virtual_card();
-    use_fido = true;
+    use_fido_verification = true;
     use_cvc = false;
     set_context_token = true;
     return *this;
@@ -123,8 +123,8 @@ struct CardUnmaskOptions {
 
   // By default, use cvc authentication.
   bool use_cvc = true;
-  // If true, use FIDO authentication.
-  bool use_fido = false;
+  // If true, authenticate with a FIDO assertion.
+  bool use_fido_verification = false;
   // If true, enroll into FIDO authentication while unmasking.
   bool use_fido_enrollment = false;
   // If true, use otp authentication.
@@ -303,7 +303,7 @@ class PaymentsNetworkInterfaceTest : public PaymentsNetworkInterfaceTestBase,
                                : test::GetMaskedServerCard();
 
     request_details.risk_data = "some risk data";
-    if (options.use_fido) {
+    if (options.use_fido_verification) {
       request_details.fido_assertion_info =
           base::DictValue().Set("signature", "fake_signature");
     }
@@ -649,7 +649,7 @@ TEST_F(PaymentsNetworkInterfaceTest, UnmaskSuccessViaCVC) {
 }
 
 TEST_F(PaymentsNetworkInterfaceTest, UnmaskSuccessViaFIDO) {
-  StartUnmasking(CardUnmaskOptions().with_fido());
+  StartUnmasking(CardUnmaskOptions().with_fido_verification());
   IssueOAuthToken();
   ReturnResponse(payments_network_interface_.get(), net::HTTP_OK,
                  "{ \"pan\": \"1234\" }");
@@ -715,11 +715,11 @@ TEST_P(UnmaskFidoPayloadRetryTest, RetryAfterRejectedRequestKeepsFidoPayload) {
 INSTANTIATE_TEST_SUITE_P(
     ,
     UnmaskFidoPayloadRetryTest,
-    testing::Values(FidoPayloadRetryTestCase{CardUnmaskOptions().with_fido(),
-                                             "fake_signature"},
-                    FidoPayloadRetryTestCase{
-                        CardUnmaskOptions().with_fido_enrollment(),
-                        "fake_attestation"}));
+    testing::Values(
+        FidoPayloadRetryTestCase{CardUnmaskOptions().with_fido_verification(),
+                                 "fake_signature"},
+        FidoPayloadRetryTestCase{CardUnmaskOptions().with_fido_enrollment(),
+                                 "fake_attestation"}));
 
 TEST_F(PaymentsNetworkInterfaceTest, UnmaskSuccessViaCVCWithCreationOptions) {
   StartUnmasking(CardUnmaskOptions().with_cvc("111"));
@@ -760,7 +760,8 @@ TEST_F(PaymentsNetworkInterfaceTest, UnmaskSuccessWithVirtualCardCvcAuth) {
 }
 
 TEST_F(PaymentsNetworkInterfaceTest, UnmaskSuccessWithVirtualCardFidoAuth) {
-  StartUnmasking(CardUnmaskOptions().with_virtual_card().with_fido());
+  StartUnmasking(
+      CardUnmaskOptions().with_virtual_card().with_fido_verification());
   IssueOAuthToken();
   ReturnResponse(payments_network_interface_.get(), net::HTTP_OK,
                  "{ \"pan\": \"4111111111111111\", \"dcvv\": \"999\",  "

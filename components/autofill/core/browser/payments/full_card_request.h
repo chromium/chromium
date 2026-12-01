@@ -147,7 +147,7 @@ class FullCardRequest final : public CardUnmaskDelegate {
   // used for providing context of the request to the server to link related
   // requests. `last_committed_primary_main_frame_origin` and `context_token`
   // are populated if the full card request is for a virtual card.
-  void GetFullCardViaFIDO(
+  void GetFullCardViaFidoVerification(
       CreditCard card,
       PaymentsAutofillClient::UnmaskCardReason reason,
       base::WeakPtr<ResultDelegate> result_delegate,

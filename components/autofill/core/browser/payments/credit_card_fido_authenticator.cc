@@ -905,7 +905,7 @@ void CreditCardFidoAuthenticator::HandleGetAssertionSuccess(
             autofill_client_->GetLastCommittedPrimaryMainFrameURL()
                 .DeprecatedGetOriginAsURL();
       }
-      full_card_request_->GetFullCardViaFIDO(
+      full_card_request_->GetFullCardViaFidoVerification(
           *card_, payments::PaymentsAutofillClient::UnmaskCardReason::kAutofill,
           weak_ptr_factory_.GetWeakPtr(), std::move(response),
           std::move(last_committed_primary_main_frame_origin), context_token_);
