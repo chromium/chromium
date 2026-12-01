@@ -92,10 +92,10 @@ export interface OverflowableButton extends ResponsiveControl {
  * if their preferred or minimum size changes, except when `state.shouldBeShown`
  * changes, indicating they've been removed or added to the toolbar.
  *
- * This class is primarily designed to be used in combination with
- * cr-icon-buttons. It expects the CrLitElement to be the ancestor of an
- * element with the id "button". It's that element whose disabled state is
- * checked to determine if the button should be enabled on the overflow menu.
+ * This class expects the CrLitElement to be the ancestor of an element with the
+ * id "button", such as a toolbar-chip-button or cr-icon-button. It's that
+ * element's disabled attribute that is checked to determine if the button
+ * should be enabled on the overflow menu.
  */
 export const OverflowableButtonMixin =
     <T extends Constructor<CrLitElement>>(superClass: T): T&

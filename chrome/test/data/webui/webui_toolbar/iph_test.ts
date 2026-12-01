@@ -4,7 +4,7 @@
 
 import 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 
-import {assertEquals, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 import {AppMenuIconType, AppMenuSeverity, IconTable, IconType, PinnedToolbarActionEngagedIndicatorStyle} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 
@@ -15,6 +15,7 @@ suite('IPH', function() {
   const RIPPLE_COLOR = 'rgb(7, 8, 9)';
   const APP_MENU_RIPPLE_COLOR = 'rgb(10, 11, 12)';
   const ATTENTION_COLOR = 'rgb(13, 14, 15)';
+  const ENGAGED_COLOR = 'rgb(16, 17, 18)';
 
   const FAKE_COLORS: Record<string, string> = {
     '--color-toolbar-button-icon': ICON_COLOR,
@@ -22,6 +23,7 @@ suite('IPH', function() {
     '--color-toolbar-ink-drop-ripple': RIPPLE_COLOR,
     '--color-app-menu-chip-ink-drop-ripple': APP_MENU_RIPPLE_COLOR,
     '--color-button-feature-attention-highlight': ATTENTION_COLOR,
+    '--color-toolbar-action-item-engaged': ENGAGED_COLOR,
   };
 
   setup(() => {
@@ -47,15 +49,15 @@ suite('IPH', function() {
   }
 
   /**
-   * @param expectIconRecolor Whether the icon is expected to be painted in the
-   *     feature promo highlight color during the IPH, matching native
-   *     ToolbarButton::GetForegroundColor() and its overrides.
+   * @param expectedIconColor The icon color expected during the IPH, matching
+   *     native ToolbarButton::GetForegroundColor() and its overrides. Null if
+   *     the icon is only expected not to use the feature promo highlight color.
    * @param expectedPressedColor The pressed (ripple) color expected on top of
    *     the attention color in the pulse, matching the native ink drop ripple.
    */
   async function testIPH(
       tagName: string, setNormalState: (el: any) => void,
-      expectIconRecolor: boolean = true,
+      expectedIconColor: string|null = PROMO_COLOR,
       expectedPressedColor: string = RIPPLE_COLOR) {
     const el = document.createElement(tagName) as any;
     setNormalState(el);
@@ -85,11 +87,9 @@ suite('IPH', function() {
         normalTooltip, button.getAttribute('title'),
         `Button ${tagName} should restore tooltip after IPH`);
 
-    const hostWithHighlight =
-        el.shadowRoot!.querySelector('toolbar-chip-button') || el;
+    const chip = el.shadowRoot!.querySelector('toolbar-chip-button');
     const visualTarget = el.shadowRoot!.querySelector('.iph-visual-target') ||
-        el.shadowRoot!.querySelector('toolbar-chip-button')
-            ?.shadowRoot!.querySelector('.iph-visual-target')!;
+        chip?.shadowRoot!.querySelector('.iph-visual-target')!;
     assertTrue(
         !!visualTarget, `Button ${tagName} should have an iph-visual-target`);
 
@@ -100,8 +100,20 @@ suite('IPH', function() {
         PROMO_COLOR, getIconColor(visualTarget),
         `Button ${tagName} icon should not use the IPH color without an IPH`);
 
-    hostWithHighlight.classList.add('help-anchor-highlight');
+    // Hosts with a toolbar-chip-button put help-anchor-highlight on the chip
+    // while hasHelpBubble is set. Other hosts get it from HelpBubbleController
+    // on the host itself.
+    if (chip) {
+      el.hasHelpBubble = true;
+    } else {
+      el.classList.add('help-anchor-highlight');
+    }
     await microtasksFinished();
+    if (chip) {
+      assertTrue(
+          chip.classList.contains('help-anchor-highlight'),
+          `Button ${tagName} should highlight its chip during the IPH`);
+    }
 
     const prefersReducedMotion =
         window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -126,18 +138,27 @@ suite('IPH', function() {
         `linear-gradient(${expectedPressedColor})`,
         window.getComputedStyle(visualTarget, '::before').backgroundImage,
         `Button ${tagName} pulse should paint the pressed color on top`);
-    if (expectIconRecolor) {
+    if (expectedIconColor) {
       assertEquals(
-          PROMO_COLOR, getIconColor(visualTarget),
-          `Button ${tagName} icon should use the IPH color during the IPH`);
+          expectedIconColor, getIconColor(visualTarget),
+          `Button ${tagName} icon should use the expected IPH color`);
     } else {
       assertNotEquals(
           PROMO_COLOR, getIconColor(visualTarget),
           `Button ${tagName} icon should keep its color during the IPH`);
     }
 
-    hostWithHighlight.classList.remove('help-anchor-highlight');
+    if (chip) {
+      el.hasHelpBubble = false;
+    } else {
+      el.classList.remove('help-anchor-highlight');
+    }
     await microtasksFinished();
+    if (chip) {
+      assertFalse(
+          chip.classList.contains('help-anchor-highlight'),
+          `Button ${tagName} should stop highlighting its chip after the IPH`);
+    }
 
     assertNotEquals(
         PROMO_COLOR, getIconColor(visualTarget),
@@ -181,7 +202,7 @@ suite('IPH', function() {
         tooltip: 'Avatar',
         icon: {handleId: 0n},
       };
-    }, /*expectIconRecolor=*/ false);
+    }, /*expectedIconColor=*/ null);
   });
 
   test('SplitTabsButton', async () => {
@@ -194,7 +215,7 @@ suite('IPH', function() {
     // Native SplitTabsToolbarButton keeps the engaged color during the IPH.
     await testIPH('split-tabs-button', (el) => {
       el.state = {...el.state, isCurrentTabSplit: true};
-    }, /*expectIconRecolor=*/ false);
+    }, ENGAGED_COLOR);
   });
 
   test('PinnedToolbarAction', async () => {
@@ -232,7 +253,7 @@ suite('IPH', function() {
         tooltip: 'Pinned Action',
         icon: {handleId: 0n},
       };
-    }, /*expectIconRecolor=*/ false);
+    }, /*expectedIconColor=*/ null);
   });
 
   test('PinnedToolbarActionEngagedCircleHighlight', async () => {
@@ -280,6 +301,6 @@ suite('IPH', function() {
         isContextMenuVisible: false,
         windowIsMaximizedOrFullscreen: false,
       };
-    }, /*expectIconRecolor=*/ false, APP_MENU_RIPPLE_COLOR);
+    }, /*expectedIconColor=*/ null, APP_MENU_RIPPLE_COLOR);
   });
 });

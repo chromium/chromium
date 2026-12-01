@@ -4053,6 +4053,7 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarWebViewSplitTabsBrowserTest,
   // Initially NOT split. aria-haspopup should be 'false'.
   const std::string kGetAriaHasPopup =
       base::StrCat({GetButtonIconJS(kSplitTabsSelector),
+                    "?.shadowRoot?.querySelector('#button')"
                     "?.getAttribute('aria-haspopup') || 'false'"});
   EXPECT_EQ("false", content::EvalJs(web_contents, kGetAriaHasPopup));
   EXPECT_TRUE(content::ExecJs(web_contents,
@@ -4122,7 +4123,8 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarWebViewSplitTabsBrowserTest,
   EXPECT_TRUE(base::test::RunUntil([&]() {
     return content::EvalJs(web_view->GetWebContents(),
                            base::StrCat({GetButtonIconJS(kSplitTabsSelector),
-                                         "?.getAttribute('iron-icon') || ''"}))
+                                         "?.querySelector('cr-icon')?.icon || "
+                                         "''"}))
                .ExtractString() == "webui-toolbar:split_scene_right";
   }));
 
@@ -4134,7 +4136,8 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarWebViewSplitTabsBrowserTest,
   EXPECT_TRUE(base::test::RunUntil([&]() {
     return content::EvalJs(web_view->GetWebContents(),
                            base::StrCat({GetButtonIconJS(kSplitTabsSelector),
-                                         "?.getAttribute('iron-icon') || ''"}))
+                                         "?.querySelector('cr-icon')?.icon || "
+                                         "''"}))
                .ExtractString() == "webui-toolbar:split_scene_left";
   }));
 }

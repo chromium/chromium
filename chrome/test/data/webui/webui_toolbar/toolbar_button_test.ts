@@ -10,7 +10,7 @@ import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_as
 import {MockTimer} from 'chrome://webui-test/mock_timer.js';
 import {TestBrowserProxy} from 'chrome://webui-test/test_browser_proxy.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
-import {BrowserProxyImpl, ContextMenuType, getClickSourceType, getContextMenuSourceType, HighlightTracker, isMacContextClick, isPrimaryClick, PressHandler} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
+import {BrowserProxyImpl, ContextMenuType, getClickSourceType, getContextMenuSourceType, HighlightTracker, isMacContextClick, isPrimaryClick, PressHandler, ToolbarChipButtonElement} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 import type {MediaButtonElement, OverflowButtonElement, SplitTabsButtonElement} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 
 import {TestToolbarBrowserProxy} from './test_toolbar_browser_proxy.js';
@@ -846,6 +846,20 @@ suite('MediaButton', function() {
       await microtasksFinished();
 
       for (const host of buttons) {
+        const chip = host.shadowRoot.querySelector('toolbar-chip-button');
+        if (chip) {
+          // toolbar-chip-button turns off its highlight fades under reduced
+          // motion.
+          assertEquals(
+              prefersReducedMotion ? '0s' : '0.25s',
+              window.getComputedStyle(chip.$.background, '::before')
+                  .transitionDuration);
+          assertEquals(
+              prefersReducedMotion ? '0s' : '0.3s',
+              window.getComputedStyle(chip.$.background, '::after')
+                  .transitionDuration);
+          continue;
+        }
         const crIconButton = host.shadowRoot.querySelector('cr-icon-button')!;
         assertEquals(
             prefersReducedMotion ? '0s' : '150ms ease-in-out',
@@ -890,7 +904,8 @@ suite('SplitTabsButton', function() {
   });
 
   test('CtrlLeftClickUnsplit', () => {
-    const button = splitTabsButton.shadowRoot.querySelector('cr-icon-button')!;
+    const button =
+        splitTabsButton.shadowRoot.querySelector('toolbar-chip-button')!;
     button.dispatchEvent(new PointerEvent('pointerdown', {
       button: BUTTON_LEFT,
       ctrlKey: true,
@@ -924,7 +939,8 @@ suite('SplitTabsButton', function() {
     };
     await microtasksFinished();
 
-    const button = splitTabsButton.shadowRoot.querySelector('cr-icon-button')!;
+    const button =
+        splitTabsButton.shadowRoot.querySelector('toolbar-chip-button')!;
     button.dispatchEvent(new PointerEvent('pointerdown', {
       button: BUTTON_LEFT,
       ctrlKey: true,
@@ -954,6 +970,97 @@ suite('SplitTabsButton', function() {
           browserProxy.toolbarUIHandler.getArgs('showContextMenu')[0][0]);
     }
   });
+
+  // Like native SplitTabsToolbarButton, whose tooltip is its accessible name,
+  // the button has no accessible description, so screen readers don't read
+  // the name twice. The empty aria-description also keeps Blink from falling
+  // back to the title for the description.
+  test('HasNoAccessibleDescription', () => {
+    const chip =
+        splitTabsButton.shadowRoot.querySelector('toolbar-chip-button')!;
+    const button = chip.$.button;
+    assertTrue(!!button.getAttribute('aria-label'));
+    assertEquals(button.getAttribute('aria-label'), button.title);
+    assertEquals('', button.getAttribute('aria-description'));
+  });
+});
+
+// The icon-only toolbar buttons (class="icon-button"), whose native
+// counterparts are ToolbarButtons: they paint their ink drop in
+// kColorToolbarInkDropHover/Ripple (see ToolbarButton::ConfigureInkDrop()),
+// highlight while a bubble is anchored, and mirror their icon in RTL.
+suite('IconButtons', function() {
+  const HOVER_COLOR = 'rgb(1, 2, 3)';
+  const RIPPLE_COLOR = 'rgb(4, 5, 6)';
+
+  const TAG_NAMES = [
+    'split-tabs-button',
+  ];
+
+  setup(() => {
+    document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    BrowserProxyImpl.setInstance(new TestToolbarBrowserProxy());
+    const rootStyle = document.documentElement.style;
+    rootStyle.setProperty('--color-toolbar-ink-drop-hover', HOVER_COLOR);
+    rootStyle.setProperty('--color-toolbar-ink-drop-ripple', RIPPLE_COLOR);
+  });
+
+  teardown(() => {
+    const rootStyle = document.documentElement.style;
+    rootStyle.removeProperty('--color-toolbar-ink-drop-hover');
+    rootStyle.removeProperty('--color-toolbar-ink-drop-ripple');
+    document.documentElement.removeAttribute('dir');
+  });
+
+  for (const tagName of TAG_NAMES) {
+    test(`MirrorsIconOnlyInRtlLikeNative_${tagName}`, async () => {
+      const el = document.createElement(tagName);
+      document.body.appendChild(el);
+      await microtasksFinished();
+
+      const icon = el.shadowRoot!.querySelector('cr-icon');
+      assertTrue(!!icon);
+      const chip = el.shadowRoot!.querySelector('toolbar-chip-button');
+      assertTrue(!!chip);
+      assertEquals('none', getComputedStyle(icon).transform);
+
+      // Only the icon is mirrored, not the chip itself.
+      document.documentElement.dir = 'rtl';
+      assertEquals(
+          'matrix(-1, 0, 0, 1, 0, 0)', getComputedStyle(icon).transform);
+      assertEquals('none', getComputedStyle(chip).transform);
+    });
+
+    test(`UsesToolbarInkDropColors_${tagName}`, async () => {
+      const el = document.createElement(tagName);
+      document.body.appendChild(el);
+      await microtasksFinished();
+
+      const chip = el.shadowRoot!.querySelector('#button');
+      assertTrue(
+          chip instanceof ToolbarChipButtonElement,
+          `${tagName} should use toolbar-chip-button`);
+      assertEquals(
+          HOVER_COLOR,
+          getComputedStyle(chip.$.background, '::before').backgroundColor);
+      assertEquals(
+          RIPPLE_COLOR,
+          getComputedStyle(chip.$.background, '::after').backgroundColor);
+
+      // While a bubble is anchored to the button, both highlight layers show,
+      // like an open menu. Skip the fades so the final opacity can be read.
+      chip.style.setProperty('--toolbar-chip-highlight-fade-duration', '0s');
+      chip.style.setProperty('--toolbar-chip-pressed-fade-duration', '0s');
+      const getOpacity = (pseudo: string) =>
+          getComputedStyle(chip.$.background, pseudo).opacity;
+      assertEquals('0', getOpacity('::before'));
+      assertEquals('0', getOpacity('::after'));
+      el.classList.add('anchor-highlight');
+      await microtasksFinished();
+      assertEquals('1', getOpacity('::before'));
+      assertEquals('1', getOpacity('::after'));
+    });
+  }
 });
 
 suite('OverflowButton', function() {

@@ -8,14 +8,16 @@ import type {SplitTabsButtonElement} from './split_tabs_button.js';
 
 export function getHtml(this: SplitTabsButtonElement) {
   return html`<!--_html_template_start_-->
-<cr-icon-button id="button" class="iph-visual-target"
-    iron-icon="${this.getIcon()}" @click="${this.onClick}"
+<toolbar-chip-button id="button"
+    class="icon-button ${this.hasHelpBubble ? 'help-anchor-highlight' : ''}"
+    .buttonTabIndex="${0}" @click="${this.onClick}"
     @contextmenu="${this.onContextmenu}" @pointerdown="${this.onPointerdown}"
-    title="${this.getTooltip_()}" aria-label="${this.getLabel()}"
-    aria-haspopup="${this.state.isCurrentTabSplit}"
+    .tooltip="${this.getTooltip_()}" .ariaLabel="${this.getLabel()}"
+    .ariaHasPopup="${String(this.state.isCurrentTabSplit)}"
     ?is-menu-open="${this.state.isContextMenuVisible}"
     ?is-activated="${this.state.isCurrentTabSplit}">
-</cr-icon-button>
+  <cr-icon slot="prefix-icon" icon="${this.getIcon()}" flip-in-rtl></cr-icon>
+</toolbar-chip-button>
 <div class="status-indicator" ?hidden="${!this.state.isCurrentTabSplit}"></div>
 <!--_html_template_end_-->`;
 }

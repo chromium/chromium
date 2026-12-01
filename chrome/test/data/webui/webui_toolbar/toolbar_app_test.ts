@@ -1333,6 +1333,65 @@ suite('ToolbarAppTest', () => {
     rootStyle.removeProperty('--color-toolbar-button-icon-inactive');
   });
 
+  // While the window is inactive on Mac, native toolbar buttons paint their
+  // disabled image, even when engaged. Its color is
+  // ToolbarButton::GetForegroundColor(STATE_DISABLED), which is the IPH color
+  // during an IPH.
+  test('ControlsAppearInactiveIconButton', async () => {
+    const ICON_COLOR = 'rgb(1, 2, 3)';
+    const INACTIVE_COLOR = 'rgb(4, 5, 6)';
+    const ENGAGED_COLOR = 'rgb(7, 8, 9)';
+    const PROMO_COLOR = 'rgb(10, 11, 12)';
+    const colors: Record<string, string> = {
+      '--color-toolbar-button-icon': ICON_COLOR,
+      '--color-toolbar-button-icon-inactive': INACTIVE_COLOR,
+      '--color-toolbar-action-item-engaged': ENGAGED_COLOR,
+      '--color-toolbar-feature-promo-highlight': PROMO_COLOR,
+    };
+    const rootStyle = document.documentElement.style;
+    for (const [name, value] of Object.entries(colors)) {
+      rootStyle.setProperty(name, value);
+    }
+
+    app = document.createElement('toolbar-app');
+    document.body.appendChild(app);
+    const state = createMockToolbarState();
+    browserProxy.fireToolbarStateListener([], state);
+    await microtasksFinished();
+
+    const splitTabsButton = app.shadowRoot.querySelector('split-tabs-button')!;
+    const chip =
+        splitTabsButton.shadowRoot.querySelector('toolbar-chip-button')!;
+    async function setState(
+        inactive: boolean, engaged: boolean, hasHelpBubble: boolean) {
+      state.controlsAppearInactive = inactive;
+      state.splitTabsControlState = {
+        ...state.splitTabsControlState,
+        isCurrentTabSplit: engaged,
+      };
+      browserProxy.fireToolbarStateListener([], {...state});
+      splitTabsButton.hasHelpBubble = hasHelpBubble;
+      await microtasksFinished();
+      return getComputedStyle(chip).color;
+    }
+
+    // Active window, for comparison.
+    assertEquals(ICON_COLOR, await setState(false, false, false));
+    assertEquals(ENGAGED_COLOR, await setState(false, true, false));
+    assertEquals(PROMO_COLOR, await setState(false, false, true));
+    assertEquals(ENGAGED_COLOR, await setState(false, true, true));
+
+    // Inactive window.
+    assertEquals(INACTIVE_COLOR, await setState(true, false, false));
+    assertEquals(INACTIVE_COLOR, await setState(true, true, false));
+    assertEquals(PROMO_COLOR, await setState(true, false, true));
+    assertEquals(PROMO_COLOR, await setState(true, true, true));
+
+    for (const name of Object.keys(colors)) {
+      rootStyle.removeProperty(name);
+    }
+  });
+
   test('ControlsAppearInactiveLabels', async () => {
     loadTimeData.overrideValues({
       enableAvatarButton: true,

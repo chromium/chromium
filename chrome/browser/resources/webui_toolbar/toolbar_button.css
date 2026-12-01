@@ -72,6 +72,44 @@ cr-button[is-menu-open],
   background-color: var(--cr-active-background-color);
 }
 
+/* The rules below style the icon-only toolbar buttons (class="icon-button"),
+ * whose native counterparts are ToolbarButtons. They map native ToolbarButton
+ * states (Mac inactive window, anchored bubble, RTL flip, engaged, IPH) onto
+ * toolbar-chip-button, which already paints hover and pressed highlights in
+ * the toolbar ink drop colors, like native ToolbarButton::ConfigureInkDrop().
+ *
+ * They're here rather than in toolbar_chip_button.css because chips backed by
+ * other Views classes (e.g. location bar IconLabelBubbleViews) behave
+ * differently in these states. Other ToolbarButton-backed chips (pinned
+ * actions, app menu, avatar, Glic) style these states in their own CSS,
+ * because their native classes override some of them. Pinned actions also
+ * include this file, so the class keeps these rules off them. */
+
+/* While the browser window is inactive on Mac (the browser sets
+ * controls-appear-inactive), native toolbar buttons paint their disabled
+ * image, even when engaged. Its color is ToolbarButton::GetForegroundColor(
+ * STATE_DISABLED): the inactive icon color, or the IPH color during an IPH. */
+:host-context(toolbar-app[controls-appear-inactive])
+    toolbar-chip-button.icon-button {
+  --toolbar-chip-fg-color: var(--color-toolbar-button-icon-inactive);
+}
+
+:host-context(toolbar-app[controls-appear-inactive])
+    toolbar-chip-button.icon-button.help-anchor-highlight {
+  --toolbar-chip-fg-color: var(--color-toolbar-feature-promo-highlight);
+}
+
+/* While a bubble is anchored to the button, highlight it like an open menu. */
+:host(.anchor-highlight) toolbar-chip-button.icon-button {
+  --toolbar-chip-highlight-opacity: 1;
+}
+
+/* Like native ToolbarButton, which flips its canvas in RTL
+ * (SetFlipCanvasOnPaintForRTLUI(true)), mirror icons marked flip-in-rtl. */
+:host-context([dir=rtl]) toolbar-chip-button.icon-button cr-icon[flip-in-rtl] {
+  transform: scaleX(-1);
+}
+
 /* The "Blue Bar" status indicator that appears when a split is active */
 .status-indicator {
   background-color: var(--color-toolbar-action-item-engaged,
@@ -105,6 +143,11 @@ cr-button[is-activated] {
       var(--google-blue-600));
 }
 
+toolbar-chip-button.icon-button[is-activated] {
+  --toolbar-chip-fg-color: var(--color-toolbar-action-item-engaged,
+      var(--google-blue-600));
+}
+
 /* Like native ToolbarButton::GetForegroundColor(), paint disabled icons
  * directly in the inactive icon color rather than dimming the normal icon
  * color with cr-icon-button's default disabled opacity. Disable forced-colors
@@ -119,15 +162,23 @@ cr-icon-button[disabled] {
 /* While an IPH is anchored to the button, paint the icon in the feature promo
  * highlight color, matching native ToolbarButton::GetForegroundColor().
  * Engaged buttons keep the engaged color, as native SplitTabsToolbarButton and
- * PinnedActionToolbarButton do. Buttons that pick their own icon color in
- * native (e.g. the performance intervention button) keep it through their
- * more specific #button rules. cr-button (extensions) is not included:
- * native extension action buttons (ToolbarActionView) are not ToolbarButtons,
- * and the extensions menu button draws its icon through icon-from-table, whose
- * color is set inline from the icon table, so CSS cannot recolor it. */
+ * PinnedActionToolbarButton do (except in inactive Mac windows, see the
+ * controls-appear-inactive rules above). Buttons that pick their own icon
+ * color in native (e.g. the performance intervention button) keep it through
+ * their more specific #button rules. Disabled toolbar-chip-buttons paint their
+ * icon in the inactive color through toolbar-chip-button's own [disabled]
+ * styles, unless one of the colors above is set. cr-button (extensions) is not
+ * included: native extension action buttons (ToolbarActionView) are not
+ * ToolbarButtons, and the extensions menu button draws its icon through
+ * icon-from-table, whose color is set inline from the icon table, so CSS
+ * cannot recolor it. */
 :host(.help-anchor-highlight)
     cr-icon-button.iph-visual-target:not([is-activated]) {
   --cr-icon-button-fill-color: var(--color-toolbar-feature-promo-highlight);
+}
+
+toolbar-chip-button.icon-button.help-anchor-highlight:not([is-activated]) {
+  --toolbar-chip-fg-color: var(--color-toolbar-feature-promo-highlight);
 }
 
 icon-from-table {

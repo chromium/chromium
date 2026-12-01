@@ -11,6 +11,20 @@
  * #include=help-bubble-anchor
  * #css_wrapper_metadata_end */
 
+/* How toolbar-chip-button matches native Views buttons (see
+ * toolbar_chip_button.ts for which controls use it):
+ * - Ink drop: #background::before (hover) and #background::after (pressed)
+ *   fade independently, like C++ InkDrop. They default to the toolbar ink drop
+ *   colors, like native ToolbarButton::ConfigureInkDrop().
+ * - Focus-theft survival: [is-menu-open] keeps the pressed state on, so it
+ *   doesn't flicker when a native bubble takes focus.
+ * - Native interaction: the inner <button> and :active give accessibility,
+ *   keyboard activation and drag-to-cancel.
+ * - Label animation: [animates-label] and [has-label] slide the label in and
+ *   out.
+ * - Split button: [flat-edge] flattens one side to join an adjacent companion
+ *   chip. */
+
 :host {
   color: var(--toolbar-chip-fg-color, var(--color-toolbar-button-icon));
   display: inline-flex;

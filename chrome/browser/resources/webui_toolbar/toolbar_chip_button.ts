@@ -15,21 +15,17 @@ export interface ToolbarChipButtonElement {
 }
 
 /**
- * toolbar-chip-button is a pill-shaped button element. It is used for
- * toolbar buttons and location bar chips (e.g., app menu button, avatar
- * button, permission chips) that can have text, icons, or both.
+ * toolbar-chip-button is the shared pill-shaped button for WebUI toolbar
+ * controls that can have text, icons, or both. Their native counterparts come
+ * from different Views classes: ToolbarButtons (e.g. back, app menu, avatar,
+ * pinned actions), location bar IconLabelBubbleViews (e.g. location icon,
+ * content setting and page action icons) and extension actions
+ * (ToolbarActionView, a views::MenuButton).
  *
- * It is designed for 1:1 parity with C++ Native Views (e.g., LocationIconView):
- * - InkDrop Parity: Uses CSS ::before and ::after for independent hover
- *   and pressed transitions, matching C++ InkDrop behavior.
- * - Focus-Theft Survival: Supports is-menu-open attribute to lock the
- *   active state and prevent flicker when a native bubble steals focus.
- * - Native Interaction: Uses a native button and CSS :active for
- *   automatic accessibility, keyboard nav, and drag-to-cancel behavior.
- * - Label Animation: Supports sliding label transitions via animates-label
- *   and has-label attributes.
- * - Split Button: Supports flattening one side via the flat-edge attribute
- *   to visually join an adjacent companion chip.
+ * It only implements what these controls share (see toolbar_chip_button.css).
+ * Each control's own CSS maps its native class's states and colors (e.g. Mac
+ * inactive window, engaged, IPH, anchored bubble, ink drop colors) onto the
+ * chip's --toolbar-chip-* variables.
  *
  * Slots:
  * - prefix-icon: Icon before the text.

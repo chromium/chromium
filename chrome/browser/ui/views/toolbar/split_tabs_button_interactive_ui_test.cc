@@ -218,7 +218,7 @@ class SplitTabButtonInteractiveTest
                             {"toolbar-app", "split-tabs-button", "#button"},
                             "async (btn) => { "
                             "  await btn.updateComplete;"
-                            "  return btn.getAttribute('iron-icon') || '';"
+                            "  return btn.querySelector('cr-icon')?.icon || '';"
                             "}",
                             GetWebUIIconName(expected_icon)));
     }
@@ -240,7 +240,8 @@ class SplitTabButtonInteractiveTest
                             {"toolbar-app", "split-tabs-button", "#button"},
                             "async (btn) => { "
                             "  await btn.updateComplete;"
-                            "  return btn.getAttribute('aria-label') || '';"
+                            "  return btn.$.button.getAttribute('aria-label')"
+                            "      || '';"
                             "}",
                             base::UTF16ToUTF8(string)));
     }
