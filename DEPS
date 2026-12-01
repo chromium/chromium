@@ -3647,7 +3647,7 @@ deps = {
 
   'src/chrome/browser/glic/e2e_test/internal': {
       'url': Var('chrome_git') + '/chrome/browser/glic/test/internal.git' + '@' +
-        '0c88e7311db8a8a01251674f8b781d083746e374',
+        'a0c075fd9433de545772ac9f39dd082bff0baddb',
       'condition': 'checkout_glic_e2e_tests',
   },
 
