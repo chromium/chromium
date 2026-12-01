@@ -857,7 +857,7 @@ enum ItemType {
       symbol = SymbolSystemCamera;
       break;
     case SiteSettingsCategory::kLocation:
-      symbol = SymbolLocation;
+      symbol = SymbolSystemLocation;
       break;
   }
   return SymbolWithPointSize(symbol, kSettingsRootSymbolImagePointSize);

@@ -655,6 +655,8 @@ SymbolInfo InfoForSymbol(Symbol symbol) {
       return {@"lock.trianglebadge.exclamationmark.fill", SymbolType::kSystem};
     case SymbolSystemCamera:
       return {@"camera", SymbolType::kSystem};
+    case SymbolSystemLocation:
+      return {@"location", SymbolType::kSystem};
     case SymbolTabGroups:
       return {@"square.grid.2x2", SymbolType::kSystem};
     case SymbolTabs:

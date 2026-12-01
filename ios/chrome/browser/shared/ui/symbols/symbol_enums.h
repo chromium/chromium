@@ -342,6 +342,7 @@ typedef NS_ENUM(NSInteger, Symbol) {
   SymbolSyncError,
   SymbolSyncPasswordError,
   SymbolSystemCamera,
+  SymbolSystemLocation,
   SymbolTabGroups,
   SymbolTabs,
   SymbolTextDocument,

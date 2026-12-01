@@ -244,7 +244,7 @@ NSString* DetailTextForSetting(ContentSetting setting) {
                              text:l10n_util::GetNSString(
                                       IDS_IOS_PERMISSIONS_LOCATION)
                        detailText:DetailTextForSetting(_locationSetting)
-                           symbol:SymbolLocation
+                           symbol:SymbolSystemLocation
           accessibilityIdentifier:kSiteSettingsLocationCellId];
 }
 
