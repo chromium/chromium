@@ -86,6 +86,17 @@ other_list = [ "baz" ]
         with self.assertRaisesRegex(ValueError, 'some_list'):
             ParseGniList('other_list = [ "bar" ]\n', 'some_list')
 
+    def test_empty_list(self):
+        gni = '''
+empty_list = []
+
+some_list = [
+  "foo",
+]
+'''
+        self.assertEqual(ParseGniList(gni, 'empty_list'), [])
+        self.assertEqual(ParseGniList(gni, 'some_list'), ['foo'])
+
     def test_real_gni_file(self):
         globally_enabled, fast_tracked = _ReadRealGniFile()
         self.assertIn('supported', globally_enabled)
