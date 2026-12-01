@@ -14,7 +14,7 @@
 #include "net/base/net_errors.h"
 
 #if !defined(NET_DISABLE_ZSTD_COMPRESS)
-#include "third_party/zstd/src/lib/zstd.h"
+#include "third_party/zstd/src/lib/zstd.h"  // nogncheck
 #endif
 
 namespace net {

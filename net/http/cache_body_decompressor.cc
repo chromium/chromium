@@ -15,7 +15,7 @@
 
 #if !defined(NET_DISABLE_ZSTD)
 #define ZSTD_STATIC_LINKING_ONLY
-#include "third_party/zstd/src/lib/zstd.h"
+#include "third_party/zstd/src/lib/zstd.h"  // nogncheck
 #endif
 
 namespace net {

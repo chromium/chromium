@@ -70,11 +70,7 @@ source_set("headers") {
   # Simply depend on :compress and/or :decompress.
   #
   # //build/linux/unbundle breaks otherwise.
-  # TODO(crbug.com/590883542): remove //net:net_deps
-  visibility = [
-    ":*",
-    "//net:net_deps",
-  ]
+  visibility = [ ":*" ]
 }
 
 source_set("common") {
