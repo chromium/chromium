@@ -21,7 +21,7 @@ import type {AvatarIcon} from 'chrome://resources/cr_elements/cr_profile_avatar_
 import type {CrViewManagerElement} from 'chrome://resources/cr_elements/cr_view_manager/cr_view_manager.js';
 import {I18nMixinLit} from 'chrome://resources/cr_elements/i18n_mixin_lit.js';
 import {WebUiListenerMixinLit} from 'chrome://resources/cr_elements/web_ui_listener_mixin_lit.js';
-import {assert, assertNotReached} from 'chrome://resources/js/assert.js';
+import {assert, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
@@ -170,7 +170,7 @@ export class ProfileCustomizationAppElement extends
       case ProfileCustomizationStyle.EDIT_PROFILE:
         return this.i18n('profileCustomizationCancelLabel');
       default:
-        assertNotReached();
+        assertNotReachedCase(this.style_);
     }
   }
 

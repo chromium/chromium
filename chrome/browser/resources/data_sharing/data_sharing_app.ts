@@ -81,7 +81,9 @@ enum ProgressType {
   SUCCEEDED = 'Succeeded',
 }
 
-function toMojomGroupAction(intent: LoggingIntent): GroupAction {
+// `LoggingIntent` comes from the external ShareKit SDK, which may emit values
+// not yet present in `data_sharing_sdk_types.ts`.
+function toMojomGroupAction(intent: LoggingIntent|number): GroupAction {
   switch (intent) {
     case LoggingIntent.DELETE_GROUP:
       return GroupAction.kDeleteGroup;
@@ -96,7 +98,10 @@ function toMojomGroupAction(intent: LoggingIntent): GroupAction {
   }
 }
 
-function toMojomGroupActionProgress(progress: Progress): GroupActionProgress {
+// `Progress` comes from the external ShareKit SDK, which may emit values not
+// yet present in `data_sharing_sdk_types.ts`.
+function toMojomGroupActionProgress(progress: Progress|number):
+    GroupActionProgress {
   switch (progress) {
     case Progress.STARTED:
       return GroupActionProgress.kStarted;
@@ -424,7 +429,9 @@ export class DataSharingApp extends CustomElement implements Logger {
     this.successfullyJoined_ = true;
   }
 
-  private getProgressType(progress: Progress): ProgressType {
+  // `Progress` comes from the external ShareKit SDK, which may emit values not
+  // yet present in `data_sharing_sdk_types.ts`.
+  private getProgressType(progress: Progress|number): ProgressType {
     switch (progress) {
       case (Progress.STARTED):
         return ProgressType.STARTED;
@@ -439,7 +446,9 @@ export class DataSharingApp extends CustomElement implements Logger {
     return ProgressType.UNKNOWN;
   }
 
-  private getDataSharingIntentType(intent: LoggingIntent):
+  // `LoggingIntent` comes from the external ShareKit SDK, which may emit values
+  // not yet present in `data_sharing_sdk_types.ts`.
+  private getDataSharingIntentType(intent: LoggingIntent|number):
       DataSharingIntentType {
     switch (intent) {
       case (LoggingIntent.STOP_SHARING):

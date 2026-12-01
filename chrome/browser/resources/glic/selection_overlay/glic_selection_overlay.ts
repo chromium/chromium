@@ -950,8 +950,10 @@ export class GlicSelectionOverlayElement extends
       case PromptEndpointId.kGoogleSearch:
         return 'google-search';
       case PromptEndpointId.kGemini:
-      default:
+      case undefined:
         return 'gemini';
+      default:
+        assertNotReachedCase(id);
     }
   }
 

@@ -12,6 +12,7 @@ import '//resources/cr_elements/cr_toggle/cr_toggle.js';
 import '//resources/cr_elements/icons.html.js';
 
 import type {CrActionMenuElement} from '//resources/cr_elements/cr_action_menu/cr_action_menu.js';
+import {assertNotReachedCase} from '//resources/js/assert.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import type {Time} from '//resources/mojo/mojo/public/mojom/base/time.mojom-webui.js';
@@ -51,8 +52,9 @@ function toAutoTodoStatus(status: TaskStatus): AutoTodoStatus {
     case TaskStatus.kDismissed:
       return AutoTodoStatus.kDismissed;
     case TaskStatus.kActive:
-    default:
       return AutoTodoStatus.kActive;
+    default:
+      assertNotReachedCase(status);
   }
 }
 

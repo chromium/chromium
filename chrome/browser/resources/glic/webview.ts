@@ -270,7 +270,9 @@ export class WebviewController {
   private async onPermissionRequest(
       e: chrome.webviewTag.PermissionRequestEvent): Promise<void> {
     e.preventDefault();
-    switch (e.permission) {
+    // `PermissionType` may not include all runtime webview permission strings.
+    const permission: chrome.webviewTag.PermissionType|string = e.permission;
+    switch (permission) {
       case 'media': {
         // TODO(b/416092165): Block mic requests if the mic permission was not
         // granted.

@@ -51,7 +51,9 @@ export enum LhsClientAction {
 export interface LhsRailItem {
   iconSvg: string;
   name: string;
-  clientAction: LhsClientAction;
+  // May hold an unrecognized future server proto value beyond
+  // `LhsClientAction`.
+  clientAction: LhsClientAction|number;
   targetUrl?: string;
 }
 

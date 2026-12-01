@@ -193,7 +193,7 @@ suite('NewTabPageThreadsRailTest', () => {
         {
           iconSvg: '<svg></svg>',
           name: 'Future Action',
-          clientAction: 99 as LhsClientAction,
+          clientAction: 99,
           targetUrl: unknownActionUrl,
         },
       ],
@@ -306,7 +306,7 @@ suite('NewTabPageThreadsRailTest', () => {
         {
           iconSvg: '<svg></svg>',
           name: 'Unknown Action Missing URL',
-          clientAction: 99 as LhsClientAction,
+          clientAction: 99,
         },
       ],
     });

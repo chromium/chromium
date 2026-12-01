@@ -76,7 +76,8 @@ export interface SampleResponse {
  * @see chrome/browser/ui/webui/settings/settings_security_key_handler.cc
  */
 export interface EnrollmentResponse {
-  code: Ctap2Status;
+  // CTAP2 status code (`Ctap2Status` only defines a subset of possible codes).
+  code: Ctap2Status|number;
   enrollment: Enrollment|null;
 }
 

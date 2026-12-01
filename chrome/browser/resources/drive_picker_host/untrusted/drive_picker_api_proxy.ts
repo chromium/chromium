@@ -304,7 +304,8 @@ export class DrivePickerApiProxyImpl implements DrivePickerApiProxy {
     return sanitizedFiles;
   }
 
-  private mapSanitizationError_(error: SanitizationError): DrivePickerError {
+  private mapSanitizationError_(error: SanitizationError|number):
+      DrivePickerError {
     switch (error) {
       case SanitizationError.INVALID_FILE_ID:
         return DrivePickerError.kInvalidFileId;
