@@ -1271,9 +1271,9 @@ bool PasswordAutofillAgent::FindPasswordInfoForElement(
     std::optional<FieldRendererId> password_info_key;
     if (field_id_to_password_info_.contains(element_id)) {
       password_info_key = element_id;
-    } else if (auto password_iter = password_to_username_.find(element_id);
-               password_iter != password_to_username_.end()) {
-      *username_element = GetFormControlByRendererId(doc, password_iter->second)
+    } else if (const FieldRendererId* username_field_id =
+                   base::FindOrNull(password_to_username_, element_id)) {
+      *username_element = GetFormControlByRendererId(doc, *username_field_id)
                               .DynamicTo<WebInputElement>();
     } else if (use_fallback_data &&
                last_supplied_password_info_id_.has_value()) {
@@ -1289,7 +1289,8 @@ bool PasswordAutofillAgent::FindPasswordInfoForElement(
           FindUsernameElementPrecedingPasswordElement(doc, *password_element);
       // FindUsernameElementPrecedingPasswordElement() queries focusability,
       // which updates layout and may run script that mutates
-      // `field_id_to_password_info_`.
+      // `field_id_to_password_info_`. Therefore, look up `password_info_key`
+      // only after this call.
       if (!field_id_to_password_info_.contains(*password_info_key)) {
         return false;
       }
