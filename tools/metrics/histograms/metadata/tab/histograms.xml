@@ -1045,8 +1045,9 @@ chromium-metrics-reviews@google.com.
   <owner>top-chrome-desktop-ui@google.com</owner>
   <summary>
     Records the number of links copied to the clipboard when the user selects
-    'Copy links' from the tab group editor bubble. Only recorded when at least
-    one valid link was copied.
+    'Copy links' from a tab group menu (such as the tab group editor bubble or a
+    saved tab group menu). Only recorded when at least one valid link was
+    copied.
   </summary>
 </histogram>
 

@@ -72,6 +72,7 @@ source_set("impl") {
     "//components/feature_engagement/public",
     "//components/saved_tab_groups/public",
     "//components/tabs:public",
+    "//components/vector_icons",
     "//skia",
     "//ui/accessibility",
     "//ui/compositor",
@@ -108,6 +109,7 @@ source_set("browser_tests") {
     "//components/commerce/core:shopping_service_test_support",
     "//components/saved_tab_groups/test_support",
     "//components/user_education/views",
+    "//ui/base/clipboard:clipboard_test_support",
     "//ui/events:test_support",
   ]
 }

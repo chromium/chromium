@@ -39,7 +39,8 @@ struct TabGroupMenuAction {
     DELETE_GROUP = 5,
     LEAVE_GROUP = 6,
     OPEN_URL = 7,
-    kMaxValue = OPEN_URL,
+    COPY_LINKS = 8,
+    kMaxValue = COPY_LINKS,
   };
   // LINT.ThenChange(//tools/metrics/histograms/metadata/tab/enums.xml:TabGroupMenuAction)
 

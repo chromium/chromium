@@ -7,6 +7,8 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "base/functional/bind.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -32,7 +34,11 @@
 #include "components/tab_groups/tab_group_id.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
+#include "content/public/test/browser_test_utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/clipboard/clipboard.h"
+#include "ui/base/clipboard/clipboard_url_info.h"
+#include "ui/base/clipboard/test/clipboard_test_util.h"
 #include "ui/base/l10n/l10n_util.h"  // For GetStringUTF16
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/page_transition_types.h"
@@ -606,6 +612,74 @@ IN_PROC_BROWSER_TEST_F(SavedTabGroupTabsMenuModelBrowserTest,
         "TabGroups.ContextMenu.BookmarksBar.Action",
         TabGroupMenuAction::Type::DELETE_GROUP, 1);
   }
+}
+
+class SavedTabGroupTabsMenuModelCopyLinksBrowserTest
+    : public SavedTabGroupTabsMenuModelBrowserTest {
+ protected:
+  // Saves a group with one tab per URL in `urls` and selects "Copy links" from
+  // its menu.
+  void CopyLinksOfSavedGroup(const std::vector<GURL>& urls) {
+    const base::Uuid group_guid = base::Uuid::GenerateRandomV4();
+    std::vector<SavedTabGroupTab> tabs;
+    tabs.reserve(urls.size());
+    for (const GURL& url : urls) {
+      tabs.emplace_back(url, u"Title", group_guid, /*position=*/tabs.size());
+    }
+    const SavedTabGroup group(u"Test Group", TabGroupColorId::kGrey,
+                              std::move(tabs), /*position=*/std::nullopt,
+                              group_guid);
+    GetSyncService()->AddGroup(group);
+
+    STGTabsMenuModel model(
+        browser(), TabGroupMenuContext::SAVED_TAB_GROUP_BUTTON_CONTEXT_MENU);
+    model.Build(group,
+                base::BindRepeating(
+                    &SavedTabGroupTabsMenuModelBrowserTest::GetNextCommandId,
+                    base::Unretained(this)));
+    const std::optional<size_t> copy_links_index =
+        GetIndexOfElementId(&model, STGTabsMenuModel::kCopyLinksMenuItem);
+    ASSERT_TRUE(copy_links_index.has_value());
+    model.ActivatedAt(copy_links_index.value());
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_{features::kTabCopyLinks};
+};
+
+IN_PROC_BROWSER_TEST_F(SavedTabGroupTabsMenuModelCopyLinksBrowserTest,
+                       CopiesValidUrls) {
+  content::BrowserTestClipboardScope test_clipboard_scope;
+  base::HistogramTester histogram_tester;
+
+  ASSERT_NO_FATAL_FAILURE(CopyLinksOfSavedGroup(
+      {GURL("https://example.com/one"), GURL("about:blank"),
+       GURL("https://example.com/two")}));
+
+  const std::vector<ui::ClipboardUrlInfo> url_infos =
+      ui::clipboard_test_util::ReadURLs(ui::Clipboard::GetForCurrentThread(),
+                                        /*data_dst=*/nullptr);
+  ASSERT_EQ(2u, url_infos.size());
+  EXPECT_EQ(GURL("https://example.com/one"), url_infos[0].url);
+  EXPECT_EQ(GURL("https://example.com/two"), url_infos[1].url);
+  histogram_tester.ExpectUniqueSample(
+      "TabGroups.ContextMenu.BookmarksBar.Action",
+      TabGroupMenuAction::Type::COPY_LINKS, 1);
+  histogram_tester.ExpectUniqueSample("TabGroups.CopyLinks.Count", 2, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(SavedTabGroupTabsMenuModelCopyLinksBrowserTest,
+                       ZeroValidUrls) {
+  content::BrowserTestClipboardScope test_clipboard_scope;
+  base::HistogramTester histogram_tester;
+
+  ASSERT_NO_FATAL_FAILURE(
+      CopyLinksOfSavedGroup({GURL("chrome://newtab/"), GURL("about:blank")}));
+
+  EXPECT_TRUE(ui::clipboard_test_util::ReadURLs(
+                  ui::Clipboard::GetForCurrentThread(), /*data_dst=*/nullptr)
+                  .empty());
+  histogram_tester.ExpectTotalCount("TabGroups.CopyLinks.Count", 0);
 }
 
 }  // namespace tab_groups

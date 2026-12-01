@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "base/check.h"
+#include "base/feature_list.h"
 #include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/favicon/favicon_service_factory.h"
 #include "chrome/browser/favicon/favicon_utils.h"
@@ -33,6 +34,7 @@
 #include "components/tab_groups/tab_group_id.h"
 #include "components/tabs/public/tab_group.h"
 #include "components/tabs/public/tab_interface.h"
+#include "components/vector_icons/vector_icons.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/gfx/range/range.h"
@@ -123,6 +125,7 @@ ResolvedGroupData ResolveGroupData(
 }  // namespace
 
 DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(STGTabsMenuModel, kCloseGroup);
+DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(STGTabsMenuModel, kCopyLinksMenuItem);
 DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(STGTabsMenuModel, kDeleteGroupMenuItem);
 DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(STGTabsMenuModel, kLeaveGroupMenuItem);
 DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(STGTabsMenuModel,
@@ -151,6 +154,23 @@ void STGTabsMenuModel::AddSavedGroupItems(
     const base::RepeatingCallback<int()>& get_next_command_id) {
   CHECK(sync_id_.has_value());
   int latest_command_id = 0;
+
+  // Add item: copy links.
+  if (base::FeatureList::IsEnabled(features::kTabCopyLinks)) {
+    latest_command_id = get_next_command_id.Run();
+    AddItemWithStringIdAndIcon(
+        latest_command_id, IDS_TAB_GROUP_HEADER_CXMENU_COPY_LINKS,
+        ui::ImageModel::FromVectorIcon(features::IsRoundedIconsEnabled()
+                                           ? vector_icons::kContentCopyIcon
+                                           : vector_icons::kContentCopyOldIcon,
+                                       ui::kColorMenuIcon, kUIUpdateIconSize));
+    SetElementIdentifierAt(GetIndexOfCommandId(latest_command_id).value(),
+                           kCopyLinksMenuItem);
+    command_id_to_action_.emplace(
+        latest_command_id,
+        TabGroupMenuAction{TabGroupMenuAction::Type::COPY_LINKS,
+                           sync_id_.value()});
+  }
 
   // Add item: pin or unpin.
   if (context_ != TabGroupMenuContext::ORGANIZER_PANEL) {

@@ -1078,6 +1078,8 @@ TEST_F(ActionAppMenuTest, PopulatesTabGroupsSubmenu) {
   shared_group.SetCollaborationId(syncer::CollaborationId("collab"));
   sync_service->AddGroup(std::move(shared_group));
 
+  base::test::ScopedFeatureList feature_list(features::kTabCopyLinks);
+
   base::MockCallback<base::RepeatingClosure> on_menu_closed;
   ActionAppMenu menu(&mock_window_interface_, on_menu_closed.Get());
 
@@ -1128,6 +1130,7 @@ TEST_F(ActionAppMenuTest, PopulatesTabGroupsSubmenu) {
 
   EXPECT_NE(root->GetMenuItemByID(kActionTabGroupOpenInBrowser), nullptr);
   EXPECT_NE(root->GetMenuItemByID(kActionTabGroupOpenInNewWindow), nullptr);
+  EXPECT_NE(root->GetMenuItemByID(kActionTabGroupCopyLinks), nullptr);
   EXPECT_NE(root->GetMenuItemByID(kActionTabGroupPin), nullptr);
   EXPECT_NE(root->GetMenuItemByID(kActionTabGroupDelete), nullptr);
 

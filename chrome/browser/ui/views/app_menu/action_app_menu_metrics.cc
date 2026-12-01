@@ -569,6 +569,9 @@ void ActionAppMenuMetrics::LogMenuActionWithId(actions::ActionId action_id) {
       RecordAction(MENU_ACTION_SAVED_TAB_GROUP_PIN, "SavedTabGroupPin");
       break;
     case kActionCloseTabGroup:
+    case kActionTabGroupCopyLinks:
+      RecordTimeToAction();
+      break;
     case kActionToggleTabGroupFocus:
       base::RecordAction(base::UserMetricsAction(
           "TabGroups_SavedTabGroups_OpenedFromAppMenu"));

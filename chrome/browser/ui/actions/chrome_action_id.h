@@ -96,6 +96,7 @@
   E(kActionTabGroupOpenInBrowser) \
   E(kActionTabGroupOpenInNewWindow) \
   E(kActionToggleTabGroupFocus) \
+  E(kActionTabGroupCopyLinks) \
   E(kActionTabGroupPin) \
   E(kActionTabGroupDelete) \
   E(kActionFocusNextTabGroup, IDC_FOCUS_NEXT_TAB_GROUP) \

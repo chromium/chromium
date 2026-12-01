@@ -574,6 +574,7 @@ chromium-metrics-reviews@google.com.
   <int value="5" label="Delete group"/>
   <int value="6" label="Leave group"/>
   <int value="7" label="Open URL"/>
+  <int value="8" label="Copy links"/>
 </enum>
 
 <!-- LINT.ThenChange(//chrome/browser/ui/tabs/saved_tab_groups/tab_group_menu_utils.h:TabGroupMenuAction) -->

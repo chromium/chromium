@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/uuid.h"
 #include "chrome/app/vector_icons/vector_icons.h"
@@ -36,6 +37,7 @@
 #include "components/saved_tab_groups/public/saved_tab_group_tab.h"
 #include "components/saved_tab_groups/public/tab_group_sync_service.h"
 #include "components/tabs/public/tab_group.h"
+#include "components/vector_icons/vector_icons.h"
 #include "ui/actions/actions.h"
 #include "ui/base/accelerators/menu_label_accelerator_util.h"
 #include "ui/base/class_property.h"
@@ -259,6 +261,32 @@ void TabGroupDynamicMenu::BuildTabGroupCommands(
     }
 
     parent_item->AddChild(std::move(focus_item));
+  }
+
+  if (base::FeatureList::IsEnabled(features::kTabCopyLinks)) {
+    auto copy_links_item =
+        actions::ActionItem::Builder(
+            base::BindRepeating(
+                &TabGroupDynamicMenu::PerformTabGroupAction,
+                base::Unretained(this),
+                tab_groups::TabGroupMenuAction::Type::COPY_LINKS,
+                browser_window_interface_))
+            .SetActionId(kActionTabGroupCopyLinks)
+            .SetText(l10n_util::GetStringUTF16(
+                IDS_TAB_GROUP_HEADER_CXMENU_COPY_LINKS))
+            .SetImage(ui::ImageModel::FromVectorIcon(
+                features::IsRoundedIconsEnabled()
+                    ? vector_icons::kContentCopyIcon
+                    : vector_icons::kContentCopyOldIcon))
+            .SetProperty(AppMenuActionItem::kDisplayTypeKey,
+                         AppMenuActionItem::DisplayType::kRow)
+            .SetProperty(views::kElementIdentifierKey,
+                         tab_groups::STGTabsMenuModel::kCopyLinksMenuItem)
+            .Build();
+
+    copy_links_item->SetProperty(tab_groups::kSavedTabGroupGuidKey,
+                                 std::make_unique<base::Uuid>(uuid));
+    parent_item->AddChild(std::move(copy_links_item));
   }
 
   bool group_pinned = group->is_pinned();

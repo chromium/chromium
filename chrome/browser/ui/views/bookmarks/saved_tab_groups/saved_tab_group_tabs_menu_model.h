@@ -34,6 +34,7 @@ class STGTabsMenuModel : public ui::SimpleMenuModel,
                          public ui::SimpleMenuModel::Delegate {
  public:
   DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kCloseGroup);
+  DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kCopyLinksMenuItem);
   DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kDeleteGroupMenuItem);
   DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kLeaveGroupMenuItem);
   DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kMoveGroupToNewWindowMenuItem);
@@ -94,6 +95,7 @@ class STGTabsMenuModel : public ui::SimpleMenuModel,
   // The key is a submenu command id, i.e. one of the following:
   //        Open Group
   //        Open/Move to New Window
+  //        Copy Links
   //        Pin/Unpin Group
   //        Delete Group
   //        Tab
