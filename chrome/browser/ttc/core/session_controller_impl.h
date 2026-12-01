@@ -141,8 +141,12 @@ class SessionControllerImpl : public SessionController,
   // get_pointer tool. Null unless kTtcGetPointer is enabled.
   PointerTracker* pointer_tracker() { return pointer_tracker_.get(); }
 
-  // When the user's latest turn began: the last time they started speaking or
-  // sent text, or when the session started if they have not yet.
+  // When the user's current request began: when they started speaking or sent
+  // text, or when the session started if they have not yet. The server ends
+  // the user's turn at each pause in their speech, so a request can span
+  // several of the user's turns: speech that resumes after a pause, or that
+  // interrupts the model, continues the request. The next request begins once
+  // the model has finished a turn.
   base::TimeTicks user_turn_start() const { return user_turn_start_; }
 
  private:
@@ -198,6 +202,9 @@ class SessionControllerImpl : public SessionController,
   std::unique_ptr<PointerTracker> pointer_tracker_;
   std::unique_ptr<PointerInputObserver> pointer_input_observer_;
   base::TimeTicks user_turn_start_ = base::TimeTicks::Now();
+  // Whether the model has yet to finish a turn since `user_turn_start_`. Until
+  // it has, the user starting to speak does not move `user_turn_start_`.
+  bool awaiting_model_turn_ = false;
 
   SessionLifecycle session_lifecycle_ = SessionLifecycle::kInitializing;
   Speaker speaker_ = Speaker::kIdle;

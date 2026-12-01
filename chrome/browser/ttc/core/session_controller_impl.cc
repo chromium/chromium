@@ -437,9 +437,17 @@ void SessionControllerImpl::OnSpeakerChanged(Speaker speaker) {
       session_lifecycle_ == SessionLifecycle::kFinished) {
     return;
   }
+  const Speaker previous_speaker = speaker_;
   speaker_ = speaker;
-  if (speaker_ == Speaker::kUser) {
+  if (previous_speaker == Speaker::kModel && speaker_ == Speaker::kIdle) {
+    // The model finished its turn. When the user interrupts the model instead,
+    // the speaker goes from the model straight to the user. If the model never
+    // takes a turn, e.g. because the server took a noise for speech, the
+    // request stays open and the user's next speech continues it.
+    awaiting_model_turn_ = false;
+  } else if (speaker_ == Speaker::kUser && !awaiting_model_turn_) {
     user_turn_start_ = base::TimeTicks::Now();
+    awaiting_model_turn_ = true;
   }
   for (SessionController::Observer& observer : observers_) {
     observer.OnSpeakerChanged(speaker_);
@@ -495,6 +503,7 @@ void SessionControllerImpl::EndSessionAsync() {
 
 void SessionControllerImpl::SendTextInput(const std::string& text) {
   user_turn_start_ = base::TimeTicks::Now();
+  awaiting_model_turn_ = true;
   conversation_->SendTextInput(text);
 }
 

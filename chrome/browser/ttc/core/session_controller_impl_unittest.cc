@@ -719,6 +719,43 @@ TEST_F(TtcSessionControllerImplTest, UserTurnStartFollowsTheUsersTurns) {
   EXPECT_EQ(controller.user_turn_start(), base::TimeTicks::Now());
 }
 
+// The server ends the user's turn at a pause in their speech. Speech that
+// resumes after a pause, or that interrupts the model, belongs to the same
+// request, so the turn start stays put until the model has finished a turn.
+TEST_F(TtcSessionControllerImplTest, UserTurnStartSpansPausesAndInterruptions) {
+  SessionControllerImpl controller(*service_);
+  task_environment_.FastForwardBy(base::Seconds(5));
+  controller.OnSpeakerChanged(Speaker::kUser);
+  const base::TimeTicks request_start = base::TimeTicks::Now();
+
+  // The user pauses, then goes on.
+  task_environment_.FastForwardBy(base::Seconds(2));
+  controller.OnSpeakerChanged(Speaker::kIdle);
+  task_environment_.FastForwardBy(base::Seconds(1));
+  controller.OnSpeakerChanged(Speaker::kUser);
+  EXPECT_EQ(controller.user_turn_start(), request_start);
+
+  // The user pauses again, the model starts to reply, and the user goes on,
+  // which interrupts the model.
+  task_environment_.FastForwardBy(base::Seconds(2));
+  controller.OnSpeakerChanged(Speaker::kIdle);
+  controller.OnSpeakerChanged(Speaker::kModel);
+  task_environment_.FastForwardBy(base::Seconds(1));
+  controller.OnSpeakerChanged(Speaker::kUser);
+  EXPECT_EQ(controller.user_turn_start(), request_start);
+
+  // The model replies in full. What the user says next is a new request.
+  task_environment_.FastForwardBy(base::Seconds(2));
+  controller.OnSpeakerChanged(Speaker::kIdle);
+  controller.OnSpeakerChanged(Speaker::kModel);
+  task_environment_.FastForwardBy(base::Seconds(3));
+  controller.OnSpeakerChanged(Speaker::kIdle);
+  task_environment_.FastForwardBy(base::Seconds(1));
+  controller.OnSpeakerChanged(Speaker::kUser);
+  EXPECT_GT(controller.user_turn_start(), request_start);
+  EXPECT_EQ(controller.user_turn_start(), base::TimeTicks::Now());
+}
+
 // The tracker exists only with the feature, and takes its thresholds from the
 // feature's params.
 TEST_F(TtcSessionControllerImplTest, PointerTrackerFollowsFeatureAndParams) {
