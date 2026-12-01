@@ -13,3 +13,10 @@
   justify-content: center;
   padding-top: 16px;
 }
+
+:host-context([settings-refresh-2026]) {
+  #resetProfile {
+    --cr-button-border: none;
+    --cr-button-disabled-border: none;
+  }
+}
