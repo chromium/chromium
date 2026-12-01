@@ -634,6 +634,13 @@ struct NetworkContextParams {
   // gets applied while constructing NetworkContext by updating the quic_params.
   int64? quic_idle_connection_timeout_seconds;
 
+  // Modifies the default value of the QUIC ping timeout, which controls how
+  // long a connection can remain idle before sending a PING frame to keep it
+  // alive. If null, the default timeout is used. This value is applied while
+  // constructing NetworkContext by updating `quic_params`. Added here as an
+  // embedder hook, not actually required by Chrome.
+  mojo_base.mojom.TimeDelta? quic_ping_timeout;
+
   // If true, the HTTP cache will be encrypted on disk.
   bool enable_encrypted_http_cache = false;
 

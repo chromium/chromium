@@ -3207,6 +3207,84 @@ TEST_F(NetworkContextTest, QuicIdleConnectionTimeout) {
   EXPECT_EQ(base::Seconds(30), default_quic_params->idle_connection_timeout);
 }
 
+TEST_F(NetworkContextTest, QuicPingTimeout) {
+  mojom::NetworkContextParamsPtr context_params =
+      CreateNetworkContextParamsForTesting();
+
+  const base::TimeDelta kTestPingTimeout = base::Seconds(45);
+  // Ping timeout must be less than idle timeout.
+  context_params->quic_idle_connection_timeout_seconds =
+      kTestPingTimeout.InSeconds() + 1;
+  context_params->quic_ping_timeout = kTestPingTimeout;
+
+  std::unique_ptr<NetworkContext> network_context =
+      CreateContextWithParams(std::move(context_params));
+
+  const net::QuicParams* quic_params =
+      network_context->url_request_context()->quic_context()->params();
+
+  // Verify that the ping_timeout is set correctly.
+  EXPECT_EQ(kTestPingTimeout, quic_params->ping_timeout);
+
+  // Test with no timeout specified (should use default).
+  mojom::NetworkContextParamsPtr default_context_params =
+      CreateNetworkContextParamsForTesting();
+  std::unique_ptr<NetworkContext> default_network_context =
+      CreateContextWithParams(std::move(default_context_params));
+
+  const net::QuicParams* default_quic_params =
+      default_network_context->url_request_context()->quic_context()->params();
+  net::QuicContext default_quic_context;
+  EXPECT_EQ(default_quic_context.params()->ping_timeout,
+            default_quic_params->ping_timeout);
+  EXPECT_NE(kTestPingTimeout, default_quic_params->ping_timeout);
+}
+
+TEST_F(NetworkContextTest, QuicPingTimeoutClampsReducedPingTimeout) {
+  mojom::NetworkContextParamsPtr context_params =
+      CreateNetworkContextParamsForTesting();
+
+  net::QuicContext default_quic_context;
+  const base::TimeDelta default_reduced_ping_timeout =
+      default_quic_context.params()->reduced_ping_timeout;
+  const base::TimeDelta kTestPingTimeout =
+      default_reduced_ping_timeout - base::Seconds(1);
+  context_params->quic_ping_timeout = kTestPingTimeout;
+
+  std::unique_ptr<NetworkContext> network_context =
+      CreateContextWithParams(std::move(context_params));
+
+  const net::QuicParams* quic_params =
+      network_context->url_request_context()->quic_context()->params();
+  EXPECT_EQ(kTestPingTimeout, quic_params->ping_timeout);
+  EXPECT_EQ(kTestPingTimeout, quic_params->reduced_ping_timeout);
+}
+
+TEST_F(NetworkContextTest, QuicPingTimeoutInvalidValuesIgnored) {
+  net::QuicContext default_quic_context;
+  const net::QuicParams* defaults = default_quic_context.params();
+
+  const int64_t kIdleTimeoutSeconds = 40;
+  for (base::TimeDelta ping_timeout :
+       {base::Seconds(-5), base::Seconds(0), base::Seconds(kIdleTimeoutSeconds),
+        base::Seconds(kIdleTimeoutSeconds + 1)}) {
+    SCOPED_TRACE(ping_timeout);
+    mojom::NetworkContextParamsPtr context_params =
+        CreateNetworkContextParamsForTesting();
+    context_params->quic_idle_connection_timeout_seconds = kIdleTimeoutSeconds;
+    context_params->quic_ping_timeout = ping_timeout;
+
+    std::unique_ptr<NetworkContext> network_context =
+        CreateContextWithParams(std::move(context_params));
+
+    const net::QuicParams* quic_params =
+        network_context->url_request_context()->quic_context()->params();
+    EXPECT_EQ(defaults->ping_timeout, quic_params->ping_timeout);
+    EXPECT_EQ(defaults->reduced_ping_timeout,
+              quic_params->reduced_ping_timeout);
+  }
+}
+
 // Make sure that network_session_configurator is hooked up.
 TEST_F(NetworkContextTest, FixedHttpPort) {
   base::CommandLine::ForCurrentProcess()->AppendSwitchASCII(

@@ -3762,6 +3762,9 @@ URLRequestContextOwner NetworkContext::MakeURLRequestContext(
     quic_context->params()->idle_connection_timeout =
         base::Seconds(params_->quic_idle_connection_timeout_seconds.value());
   }
+  if (params_->quic_ping_timeout && params_->quic_ping_timeout->is_positive()) {
+    quic_context->params()->ping_timeout = *params_->quic_ping_timeout;
+  }
   network_session_configurator::ParseCommandLineAndFieldTrials(
       *base::CommandLine::ForCurrentProcess(), is_quic_force_disabled,
       &session_params, quic_context->params());

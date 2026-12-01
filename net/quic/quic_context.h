@@ -155,6 +155,9 @@ struct NET_EXPORT QuicParams {
   bool goaway_sessions_on_ip_change = false;
   // Specifies QUIC idle connection state lifetime.
   base::TimeDelta idle_connection_timeout = GetIdleConnectionTimeout();
+  // Specifies the keep-alive ping timeout used while a session has open
+  // streams.
+  base::TimeDelta ping_timeout = base::Seconds(quic::kPingTimeoutSecs);
   // Specifies the reduced ping timeout subsequent connections should use when
   // a connection was timed out with open streams.
   base::TimeDelta reduced_ping_timeout = base::Seconds(quic::kPingTimeoutSecs);

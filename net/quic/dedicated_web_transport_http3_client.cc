@@ -848,6 +848,9 @@ void DedicatedWebTransportHttp3Client::CreateConnection() {
       connection_id_generator_);
   connection_ = connection.get();
   connection->SetMaxPacketLength(quic_context_->params()->max_packet_length);
+  connection->set_keep_alive_ping_timeout(
+      quic::QuicTime::Delta::FromMicroseconds(
+          quic_context_->params()->ping_timeout.InMicroseconds()));
 
   // Configure initial stream limits before constructing `session_` so that
   // `QuicSession` adds `kHttp3StaticUnidirectionalStreamCount` for HTTP/3

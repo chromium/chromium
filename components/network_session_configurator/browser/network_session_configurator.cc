@@ -261,6 +261,16 @@ int GetQuicIdleConnectionTimeoutSeconds(
   return 0;
 }
 
+int GetQuicPingTimeoutSeconds(const VariationParameters& quic_trial_params) {
+  int value;
+  if (base::StringToInt(
+          GetVariationParam(quic_trial_params, "ping_timeout_seconds"),
+          &value)) {
+    return value;
+  }
+  return 0;
+}
+
 int GetQuicReducedPingTimeoutSeconds(
     const VariationParameters& quic_trial_params) {
   int value;
@@ -584,6 +594,16 @@ bool AreQuicParamsValid(const base::CommandLine& command_line,
   return true;
 }
 
+void NormalizeQuicPingTimeouts(net::QuicParams* quic_params) {
+  if (quic_params->ping_timeout <= base::TimeDelta() ||
+      quic_params->ping_timeout >= quic_params->idle_connection_timeout) {
+    quic_params->ping_timeout = base::Seconds(quic::kPingTimeoutSecs);
+  }
+  if (quic_params->reduced_ping_timeout > quic_params->ping_timeout) {
+    quic_params->reduced_ping_timeout = quic_params->ping_timeout;
+  }
+}
+
 void ConfigureQuicParams(const base::CommandLine& command_line,
                          std::string_view quic_trial_group,
                          const VariationParameters& quic_trial_params,
@@ -621,10 +641,15 @@ void ConfigureQuicParams(const base::CommandLine& command_line,
       quic_params->idle_connection_timeout =
           base::Seconds(idle_connection_timeout_seconds);
     }
+    int ping_timeout_seconds = GetQuicPingTimeoutSeconds(quic_trial_params);
+    if (ping_timeout_seconds > 0) {
+      quic_params->ping_timeout = base::Seconds(ping_timeout_seconds);
+    }
+    NormalizeQuicPingTimeouts(quic_params);
     int reduced_ping_timeout_seconds =
         GetQuicReducedPingTimeoutSeconds(quic_trial_params);
     if (reduced_ping_timeout_seconds > 0 &&
-        reduced_ping_timeout_seconds < quic::kPingTimeoutSecs) {
+        reduced_ping_timeout_seconds <= quic_params->ping_timeout.InSeconds()) {
       quic_params->reduced_ping_timeout =
           base::Seconds(reduced_ping_timeout_seconds);
     }
@@ -757,6 +782,7 @@ void ParseCommandLineAndFieldTrials(const base::CommandLine& command_line,
   }
   ConfigureQuicParams(command_line, quic_trial_group, quic_trial_params,
                       is_quic_force_disabled, params, quic_params);
+  NormalizeQuicPingTimeouts(quic_params);
 
   std::string http2_trial_group =
       base::FieldTrialList::FindFullName(kHttp2FieldTrialName);

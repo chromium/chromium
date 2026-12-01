@@ -77,6 +77,7 @@ TEST_F(NetworkSessionConfiguratorTest, Defaults) {
   EXPECT_FALSE(quic_params_.goaway_sessions_on_ip_change);
   EXPECT_EQ(net::GetIdleConnectionTimeout(),
             quic_params_.idle_connection_timeout);
+  EXPECT_EQ(base::Seconds(quic::kPingTimeoutSecs), quic_params_.ping_timeout);
   EXPECT_EQ(base::Seconds(quic::kPingTimeoutSecs),
             quic_params_.reduced_ping_timeout);
   EXPECT_EQ(base::Seconds(quic::kMaxTimeForCryptoHandshakeSecs),
@@ -386,6 +387,175 @@ TEST_F(NetworkSessionConfiguratorTest,
   ParseFieldTrials();
 
   EXPECT_EQ(base::Seconds(300), quic_params_.idle_connection_timeout);
+}
+
+TEST_F(NetworkSessionConfiguratorTest,
+       NegativeQuicPingTimeoutSecondsFieldTrialParams) {
+  std::map<std::string, std::string> field_trial_params;
+  field_trial_params["ping_timeout_seconds"] = "-5";
+  base::AssociateFieldTrialParams("QUIC", "Enabled", field_trial_params);
+  base::FieldTrialList::CreateFieldTrial("QUIC", "Enabled");
+  ParseFieldTrials();
+  EXPECT_EQ(base::Seconds(quic::kPingTimeoutSecs), quic_params_.ping_timeout);
+}
+
+TEST_F(NetworkSessionConfiguratorTest,
+       LargeQuicPingTimeoutSecondsFieldTrialParams) {
+  std::map<std::string, std::string> field_trial_params;
+  field_trial_params["idle_connection_timeout_seconds"] = "40";
+  field_trial_params["ping_timeout_seconds"] = "50";
+  base::AssociateFieldTrialParams("QUIC", "Enabled", field_trial_params);
+  base::FieldTrialList::CreateFieldTrial("QUIC", "Enabled");
+  ParseFieldTrials();
+  EXPECT_EQ(base::Seconds(quic::kPingTimeoutSecs), quic_params_.ping_timeout);
+}
+
+TEST_F(NetworkSessionConfiguratorTest,
+       QuicPingTimeoutSecondsEqualToIdleTimeoutFieldTrialParams) {
+  std::map<std::string, std::string> field_trial_params;
+  field_trial_params["idle_connection_timeout_seconds"] = "40";
+  field_trial_params["ping_timeout_seconds"] = "40";
+  base::AssociateFieldTrialParams("QUIC", "Enabled", field_trial_params);
+  base::FieldTrialList::CreateFieldTrial("QUIC", "Enabled");
+  ParseFieldTrials();
+  EXPECT_EQ(base::Seconds(quic::kPingTimeoutSecs), quic_params_.ping_timeout);
+}
+
+TEST_F(NetworkSessionConfiguratorTest, QuicPingTimeoutSecondsFieldTrialParams) {
+  std::map<std::string, std::string> field_trial_params;
+  field_trial_params["ping_timeout_seconds"] = "10";
+  base::AssociateFieldTrialParams("QUIC", "Enabled", field_trial_params);
+  base::FieldTrialList::CreateFieldTrial("QUIC", "Enabled");
+  ParseFieldTrials();
+  EXPECT_EQ(base::Seconds(10), quic_params_.ping_timeout);
+  // The reduced ping timeout is clamped to the ping timeout.
+  EXPECT_EQ(base::Seconds(10), quic_params_.reduced_ping_timeout);
+}
+
+TEST_F(NetworkSessionConfiguratorTest,
+       IncreasedQuicPingTimeoutSecondsFieldTrialParams) {
+  std::map<std::string, std::string> field_trial_params;
+  field_trial_params["idle_connection_timeout_seconds"] = "300";
+  field_trial_params["ping_timeout_seconds"] = "50";
+  base::AssociateFieldTrialParams("QUIC", "Enabled", field_trial_params);
+  base::FieldTrialList::CreateFieldTrial("QUIC", "Enabled");
+  ParseFieldTrials();
+  EXPECT_EQ(base::Seconds(50), quic_params_.ping_timeout);
+  EXPECT_EQ(base::Seconds(quic::kPingTimeoutSecs),
+            quic_params_.reduced_ping_timeout);
+}
+
+TEST_F(NetworkSessionConfiguratorTest,
+       QuicReducedPingTimeoutAbovePingTimeoutFieldTrialParams) {
+  std::map<std::string, std::string> field_trial_params;
+  field_trial_params["ping_timeout_seconds"] = "10";
+  field_trial_params["reduced_ping_timeout_seconds"] = "12";
+  base::AssociateFieldTrialParams("QUIC", "Enabled", field_trial_params);
+  base::FieldTrialList::CreateFieldTrial("QUIC", "Enabled");
+  ParseFieldTrials();
+  EXPECT_EQ(base::Seconds(10), quic_params_.ping_timeout);
+  EXPECT_EQ(base::Seconds(10), quic_params_.reduced_ping_timeout);
+}
+
+TEST_F(NetworkSessionConfiguratorTest,
+       QuicReducedPingTimeoutBelowIncreasedPingTimeoutFieldTrialParams) {
+  std::map<std::string, std::string> field_trial_params;
+  field_trial_params["ping_timeout_seconds"] = "25";
+  // Larger than the default ping timeout, but below the configured one.
+  field_trial_params["reduced_ping_timeout_seconds"] = "20";
+  base::AssociateFieldTrialParams("QUIC", "Enabled", field_trial_params);
+  base::FieldTrialList::CreateFieldTrial("QUIC", "Enabled");
+  ParseFieldTrials();
+  EXPECT_EQ(base::Seconds(25), quic_params_.ping_timeout);
+  EXPECT_EQ(base::Seconds(20), quic_params_.reduced_ping_timeout);
+}
+
+TEST_F(NetworkSessionConfiguratorTest,
+       QuicReducedPingTimeoutEqualToPingTimeoutFieldTrialParams) {
+  std::map<std::string, std::string> field_trial_params;
+  field_trial_params["ping_timeout_seconds"] = "25";
+  // Equal to the configured ping timeout, which is the inclusive upper bound.
+  field_trial_params["reduced_ping_timeout_seconds"] = "25";
+  base::AssociateFieldTrialParams("QUIC", "Enabled", field_trial_params);
+  base::FieldTrialList::CreateFieldTrial("QUIC", "Enabled");
+  ParseFieldTrials();
+  EXPECT_EQ(base::Seconds(25), quic_params_.ping_timeout);
+  EXPECT_EQ(base::Seconds(25), quic_params_.reduced_ping_timeout);
+}
+
+// The following tests preset `quic_params_.ping_timeout` before parsing, as
+// NetworkContext does when NetworkContextParams::quic_ping_timeout is set.
+
+TEST_F(NetworkSessionConfiguratorTest,
+       PresetQuicPingTimeoutValidAfterFieldTrialRaisesIdleTimeout) {
+  // Larger than the default idle timeout, but below the trial's.
+  quic_params_.ping_timeout = base::Seconds(45);
+  std::map<std::string, std::string> field_trial_params;
+  field_trial_params["idle_connection_timeout_seconds"] = "60";
+  base::AssociateFieldTrialParams("QUIC", "Enabled", field_trial_params);
+  base::FieldTrialList::CreateFieldTrial("QUIC", "Enabled");
+  ParseFieldTrials();
+  EXPECT_EQ(base::Seconds(60), quic_params_.idle_connection_timeout);
+  EXPECT_EQ(base::Seconds(45), quic_params_.ping_timeout);
+  EXPECT_EQ(base::Seconds(quic::kPingTimeoutSecs),
+            quic_params_.reduced_ping_timeout);
+}
+
+TEST_F(NetworkSessionConfiguratorTest,
+       PresetQuicPingTimeoutResetWhenFieldTrialLowersIdleTimeout) {
+  quic_params_.ping_timeout = base::Seconds(25);
+  std::map<std::string, std::string> field_trial_params;
+  field_trial_params["idle_connection_timeout_seconds"] = "20";
+  base::AssociateFieldTrialParams("QUIC", "Enabled", field_trial_params);
+  base::FieldTrialList::CreateFieldTrial("QUIC", "Enabled");
+  ParseFieldTrials();
+  EXPECT_EQ(base::Seconds(20), quic_params_.idle_connection_timeout);
+  EXPECT_EQ(base::Seconds(quic::kPingTimeoutSecs), quic_params_.ping_timeout);
+}
+
+TEST_F(NetworkSessionConfiguratorTest,
+       PresetQuicPingTimeoutOverriddenByFieldTrialKeepsReducedDefault) {
+  quic_params_.ping_timeout = base::Seconds(10);
+  std::map<std::string, std::string> field_trial_params;
+  field_trial_params["ping_timeout_seconds"] = "20";
+  base::AssociateFieldTrialParams("QUIC", "Enabled", field_trial_params);
+  base::FieldTrialList::CreateFieldTrial("QUIC", "Enabled");
+  ParseFieldTrials();
+  EXPECT_EQ(base::Seconds(20), quic_params_.ping_timeout);
+  EXPECT_EQ(base::Seconds(quic::kPingTimeoutSecs),
+            quic_params_.reduced_ping_timeout);
+}
+
+TEST_F(NetworkSessionConfiguratorTest,
+       PresetQuicPingTimeoutNormalizedWithoutFieldTrial) {
+  // Not below the default idle timeout.
+  quic_params_.ping_timeout = base::Seconds(45);
+  ParseFieldTrials();
+  EXPECT_EQ(base::Seconds(quic::kPingTimeoutSecs), quic_params_.ping_timeout);
+}
+
+TEST_F(NetworkSessionConfiguratorTest,
+       PresetSmallQuicPingTimeoutClampsReducedWithoutFieldTrial) {
+  quic_params_.ping_timeout = base::Seconds(10);
+  ParseFieldTrials();
+  EXPECT_EQ(base::Seconds(10), quic_params_.ping_timeout);
+  EXPECT_EQ(base::Seconds(10), quic_params_.reduced_ping_timeout);
+}
+
+TEST_F(NetworkSessionConfiguratorTest,
+       PresetQuicPingTimeoutNormalizedWithInvalidFieldTrialParams) {
+  quic_params_.ping_timeout = base::Seconds(45);
+  std::map<std::string, std::string> field_trial_params;
+  field_trial_params["enable_quic"] = "true";
+  // These params are missing channel and epoch, so they are not applied.
+  field_trial_params["idle_connection_timeout_seconds"] = "60";
+  base::AssociateFieldTrialParams("QUIC", "InvalidQuicParams",
+                                  field_trial_params);
+  base::FieldTrialList::CreateFieldTrial("QUIC", "InvalidQuicParams");
+  ParseFieldTrials();
+  EXPECT_EQ(net::GetIdleConnectionTimeout(),
+            quic_params_.idle_connection_timeout);
+  EXPECT_EQ(base::Seconds(quic::kPingTimeoutSecs), quic_params_.ping_timeout);
 }
 
 TEST_F(NetworkSessionConfiguratorTest,

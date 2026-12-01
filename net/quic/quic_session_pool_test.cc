@@ -17200,6 +17200,34 @@ TEST_P(QuicSessionPoolTest, EnableNotLoadFromDiskCache) {
   socket_data.ExpectAllWriteDataConsumed();
 }
 
+TEST_P(QuicSessionPoolTest, CustomPingTimeout) {
+  quic_params_->ping_timeout = base::Seconds(20);
+  quic_params_->reduced_ping_timeout = base::Seconds(10);
+  Initialize();
+
+  EXPECT_EQ(quic::QuicTime::Delta::FromSeconds(20),
+            QuicSessionPoolPeer::GetPingTimeout(pool_.get()));
+
+  pool_->OnBlackholeAfterHandshakeConfirmed(/*session=*/nullptr);
+  EXPECT_EQ(quic::QuicTime::Delta::FromSeconds(10),
+            QuicSessionPoolPeer::GetPingTimeout(pool_.get()));
+}
+
+// A reduced ping timeout above the configured ping timeout must not increase
+// the ping timeout on blackhole.
+TEST_P(QuicSessionPoolTest, CustomPingTimeoutBelowReducedPingTimeout) {
+  quic_params_->ping_timeout = base::Seconds(5);
+  quic_params_->reduced_ping_timeout = base::Seconds(10);
+  Initialize();
+
+  EXPECT_EQ(quic::QuicTime::Delta::FromSeconds(5),
+            QuicSessionPoolPeer::GetPingTimeout(pool_.get()));
+
+  pool_->OnBlackholeAfterHandshakeConfirmed(/*session=*/nullptr);
+  EXPECT_EQ(quic::QuicTime::Delta::FromSeconds(5),
+            QuicSessionPoolPeer::GetPingTimeout(pool_.get()));
+}
+
 TEST_P(QuicSessionPoolTest, ReducePingTimeoutOnConnectionTimeOutOpenStreams) {
   quic_params_->reduced_ping_timeout = base::Seconds(10);
   Initialize();

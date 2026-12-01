@@ -301,6 +301,8 @@ base::Value HttpNetworkSession::QuicInfoToValue() const {
       static_cast<int>(quic_params->max_server_configs_stored_in_properties));
   dict.Set("idle_connection_timeout_seconds",
            static_cast<int>(quic_params->idle_connection_timeout.InSeconds()));
+  dict.Set("ping_timeout_seconds",
+           static_cast<int>(quic_params->ping_timeout.InSeconds()));
   dict.Set("reduced_ping_timeout_seconds",
            static_cast<int>(quic_params->reduced_ping_timeout.InSeconds()));
   dict.Set("retry_without_alt_svc_on_quic_errors",

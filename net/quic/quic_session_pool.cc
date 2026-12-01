@@ -775,7 +775,8 @@ QuicSessionPool::QuicSessionPool(
       socket_performance_watcher_factory_(socket_performance_watcher_factory),
       recent_crypto_config_map_(kMaxRecentCryptoConfigs),
       config_(InitializeQuicConfig(*quic_context->params())),
-      ping_timeout_(quic::QuicTime::Delta::FromSeconds(quic::kPingTimeoutSecs)),
+      ping_timeout_(quic::QuicTime::Delta::FromMicroseconds(
+          quic_context->params()->ping_timeout.InMicroseconds())),
       reduced_ping_timeout_(quic::QuicTime::Delta::FromMicroseconds(
           quic_context->params()->reduced_ping_timeout.InMicroseconds())),
       retransmittable_on_wire_timeout_(quic::QuicTime::Delta::FromMicroseconds(
