@@ -672,9 +672,8 @@ class WebUIToolbarViewsInteractiveUiTest
     if (IsWebUIReloadButtonEnabled()) {
       return CheckJsResultAt(
           WebUIToolbarId(), WebUIReloadButtonDeepQuery(),
-          content::JsReplace(
-              R"(el => (el.showStopIcon == $1 && !el.isDisabled))",
-              expected_mode == ReloadControl::Mode::kStop),
+          content::JsReplace(R"(el => (el.showStopIcon == $1 && !el.disabled))",
+                             expected_mode == ReloadControl::Mode::kStop),
           true);
     } else {
       return Do(base::BindOnce(
@@ -691,9 +690,8 @@ class WebUIToolbarViewsInteractiveUiTest
   StepBuilder ExpectReloadButtonStopModeAndDisabled() {
     StepBuilder step;
     if (IsWebUIReloadButtonEnabled()) {
-      step =
-          CheckJsResultAt(WebUIToolbarId(), WebUIReloadButtonDeepQuery(),
-                          R"(el => (el.showStopIcon && el.isDisabled))", true);
+      step = CheckJsResultAt(WebUIToolbarId(), WebUIReloadButtonDeepQuery(),
+                             R"(el => (el.showStopIcon && el.disabled))", true);
     } else {
       step = Do(base::BindOnce(
           [](ReloadButton* reload_button) {

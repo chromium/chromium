@@ -3779,7 +3779,7 @@ IN_PROC_BROWSER_TEST_F(WebUIReloadButtonBrowserTest, ClickReloadButton) {
                  base::StrCat({GetButtonAppJS(kReloadButtonSelector),
                                ".showStopIcon === false && ",
                                GetButtonAppJS(kReloadButtonSelector),
-                               ".isDisabled === false"}))
+                               ".disabled === false"}))
           .ExtractBool();
     }));
 

@@ -65,7 +65,7 @@ export class ReloadButtonElement extends ReloadButtonElementBase {
       state: {type: Object},
       tooltip: {type: String, reflect: true},
       showStopIcon: {type: Boolean, reflect: true},
-      isDisabled: {type: Boolean, reflect: true},
+      disabled: {type: Boolean, reflect: true},
       fakeDisabledForTesting: {type: Boolean},
       touchUi: {type: Boolean},
       glowUpEnabled: {type: Boolean},
@@ -93,10 +93,12 @@ export class ReloadButtonElement extends ReloadButtonElementBase {
   // while one of the "debounce" timers is running.
   protected accessor showStopIcon: boolean = false;
 
-  // Whether the reload button should be disabled. True while the
-  // `disableStopIconTimer_` is running, or when the button is temporarily
-  // disabled during Glow Up animations to prevent interruption.
-  protected accessor isDisabled: boolean = false;
+  // Whether the reload button is currently disabled. Managed internally by
+  // `updateState_()` (true while `disableStopIconTimer_` runs or when a load
+  // finishes during the Glow Up start animation) and recomputed on `state`
+  // updates and `pointerleave`; tests needing persistent disablement across
+  // state updates should set `fakeDisabledForTesting`.
+  accessor disabled: boolean = false;
 
   // Force disabled for tests outside normal logic.
   protected accessor fakeDisabledForTesting: boolean = false;
@@ -154,10 +156,10 @@ export class ReloadButtonElement extends ReloadButtonElementBase {
   // We listen to 'pointerleave' on the host element instead of the internal
   // button. When the button is disabled, it gets 'pointer-events: none',
   // which triggers an artificial 'pointerleave' event even if the mouse is
-  // still hovering. Listening on the host (which is never disabled) and
-  // checking host hover state in updateState_ allows us to ignore these
-  // fake pointerleave events (which can propagate to the host on some platforms
-  // like Mac).
+  // still hovering. Listening on the host (which does not get
+  // 'pointer-events: none' when disabled) and checking host hover state in
+  // updateState_ allows us to ignore these fake pointerleave events (which can
+  // propagate to the host on some platforms like Mac).
   private boundOnPointerleave_ = this.onPointerleave_.bind(this);
 
   override connectedCallback() {
@@ -168,6 +170,8 @@ export class ReloadButtonElement extends ReloadButtonElementBase {
   override disconnectedCallback() {
     super.disconnectedCallback();
     this.removeEventListener('pointerleave', this.boundOnPointerleave_);
+    this.doubleClickReloadIconTimer_.clearTimeout();
+    this.disableStopIconTimer_.clearTimeout();
   }
 
   // Whether the context menu may currently be shown. `state.canShowMenu` is
@@ -177,7 +181,7 @@ export class ReloadButtonElement extends ReloadButtonElementBase {
   // icon is being pressed, the stop icon remains visible, and the menu should
   // not be shown when the long press timer fires.
   private canShowMenu_(): boolean {
-    return this.state.canShowMenu && !this.showStopIcon;
+    return !this.disabled && this.state.canShowMenu && !this.showStopIcon;
   }
 
   // Only called by `pressHandler_` when `canShowMenu_()` returns true.
@@ -191,7 +195,7 @@ export class ReloadButtonElement extends ReloadButtonElementBase {
     // Ignore clicks if the button is disabled (e.g. during hover protection).
     // This is also necessary to block programmatically dispatched events in
     // tests that bypass the HTML disabled state.
-    if (this.isDisabled) {
+    if (this.disabled) {
       return;
     }
     const isLeftClick = e.button === BUTTON_LEFT;
@@ -285,7 +289,7 @@ export class ReloadButtonElement extends ReloadButtonElementBase {
     // adapted to WebUI's simplified animation chaining model.
     if (this.glowUpEnabled && !force && this.activeAnimation_ === 'start') {
       if (!this.state.isNavigationLoading) {
-        this.isDisabled = true;
+        this.disabled = true;
       }
       return;
     }
@@ -316,7 +320,7 @@ export class ReloadButtonElement extends ReloadButtonElementBase {
         // button, disable the button and reenable it on a timer, to prevent
         // accidentally triggering a reload.
         if (this.showStopIcon) {
-          this.isDisabled = true;
+          this.disabled = true;
           this.disableStopIconTimer_.setTimeout(() => {
             // This will conveniently delete `disableStopIconTimer_`.
             this.updateState_(/*force=*/ true);
@@ -330,7 +334,7 @@ export class ReloadButtonElement extends ReloadButtonElementBase {
     // icon.
     this.doubleClickReloadIconTimer_.clearTimeout();
     this.disableStopIconTimer_.clearTimeout();
-    this.isDisabled = false;
+    this.disabled = false;
     const oldShowStopIcon = this.showStopIcon;
     this.showStopIcon = this.state.isNavigationLoading;
 
@@ -438,6 +442,11 @@ export class ReloadButtonElement extends ReloadButtonElementBase {
   private playAnimation_() {
     const isStart = this.activeAnimation_ === 'start';
     this.updateComplete.then(() => {
+      if (!this.isConnected) {
+        this.activeAnimation_ = 'none';
+        this.pendingAnimation_ = 'none';
+        return;
+      }
       playIconAnimation(this.$.button);
       this.listenToAnimationEnd_(isStart);
     });
@@ -517,7 +526,7 @@ export class ReloadButtonElement extends ReloadButtonElementBase {
     // protection). Natively, disabled elements still receive pointer events
     // (unlike click events), so we must manually block them here to prevent
     // capturing pointer events or triggering long-press menu while disabled.
-    if (this.isDisabled) {
+    if (this.disabled) {
       return;
     }
     this.pressHandler_.onPointerdown(e);

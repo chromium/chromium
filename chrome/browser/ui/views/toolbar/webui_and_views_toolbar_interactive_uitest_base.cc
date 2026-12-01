@@ -144,7 +144,7 @@ ui::test::InteractiveTestApi::MultiStep
 WebUIAndViewsToolbarInteractiveUiTestBase::WaitForReloadButtonStopIcon() {
   if (features::IsWebUIReloadButtonEnabled()) {
     return WaitForJsResultAt(WebUIToolbarId(), WebUIReloadButtonDeepQuery(),
-                             R"(el => (el.showStopIcon && !el.isDisabled))",
+                             R"(el => (el.showStopIcon && !el.disabled))",
                              true);
   }
   return PollUntil(base::BindRepeating(
@@ -162,8 +162,7 @@ WebUIAndViewsToolbarInteractiveUiTestBase::
     WaitForReloadButtonDisabledStopIcon() {
   if (features::IsWebUIReloadButtonEnabled()) {
     return WaitForJsResultAt(WebUIToolbarId(), WebUIReloadButtonDeepQuery(),
-                             R"(el => (el.showStopIcon && el.isDisabled))",
-                             true);
+                             R"(el => (el.showStopIcon && el.disabled))", true);
   }
   return PollUntil(base::BindRepeating(
                        [](const ReloadButton* reload_button) {
