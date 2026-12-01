@@ -23,6 +23,7 @@ source_set("site_isolation") {
 
   deps = [
     "//base",
+    "//components/login_detection:prefs",
     "//components/prefs",
     "//components/resources:components_resources_grit",
     "//components/user_prefs",
@@ -40,6 +41,7 @@ source_set("unit_tests") {
     "//base",
     "//base/test:test_support",
     "//build:branding_buildflags",
+    "//components/login_detection:prefs",
     "//components/prefs",
     "//components/prefs:test_support",
     "//components/user_prefs",

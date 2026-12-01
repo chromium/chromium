@@ -8,13 +8,14 @@
 #include "base/functional/callback_helpers.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
-#include "components/login_detection/login_detection_keyed_service.h"
 #include "components/login_detection/login_detection_prefs.h"
 #include "components/login_detection/login_detection_tab_helper.h"
 #include "components/login_detection/login_detection_type.h"
 #include "components/login_detection/login_detection_util.h"
+#include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/site_isolation/features.h"
+#include "components/site_isolation/pref_names.h"
 #include "components/site_isolation/site_isolation_policy.h"
 #include "components/user_prefs/user_prefs.h"
 #include "content/public/browser/browser_context.h"
@@ -46,6 +47,10 @@ class LoginDetectionBrowserTest : public content::ContentBrowserTest {
             {site_isolation::features::kSiteIsolationForOAuthSites, {}},
         },
         {});
+    pref_service_.registry()->RegisterListPref(
+        site_isolation::prefs::kUserTriggeredIsolatedOrigins);
+    pref_service_.registry()->RegisterDictionaryPref(
+        site_isolation::prefs::kWebTriggeredIsolatedOrigins);
     prefs::RegisterProfilePrefs(pref_service_.registry());
   }
 
@@ -197,12 +202,12 @@ IN_PROC_BROWSER_TEST_F(LoginDetectionBrowserTest, OAuthLoginFlowRecordsMetric) {
 }
 
 IN_PROC_BROWSER_TEST_F(LoginDetectionBrowserTest,
-                       KeyedServiceIsolatesStoredOAuthSites) {
+                       ApplyPersistedIsolatedOriginsIsolatesStoredOAuthSites) {
   prefs::SaveSiteToOAuthSignedInList(&pref_service_,
                                      GURL("https://stored-oauth.com"));
   ResetHistogramTester();
 
-  LoginDetectionKeyedService keyed_service(
+  site_isolation::SiteIsolationPolicy::ApplyPersistedIsolatedOrigins(
       GetWebContents()->GetBrowserContext());
 
   ASSERT_TRUE(

@@ -126,7 +126,6 @@
 #include "chrome/browser/language_detection/language_detection_model_service_factory.h"
 #include "chrome/browser/launchpad/launchpad_service_factory.h"
 #include "chrome/browser/loader/from_gws_navigation_and_keep_alive_request_tracker_factory.h"
-#include "chrome/browser/login_detection/login_detection_keyed_service_factory.h"
 #include "chrome/browser/lookalikes/lookalike_url_service_factory.h"
 #include "chrome/browser/manta/manta_service_factory.h"
 #include "chrome/browser/media/media_engagement_service.h"
@@ -1140,7 +1139,6 @@ void ChromeBrowserMainExtraPartsProfiles::
   }
 #endif
   LocalOrSyncableBookmarkSyncServiceFactory::GetInstance();
-  login_detection::LoginDetectionKeyedServiceFactory::GetInstance();
   LogoServiceFactory::GetInstance();
   LookalikeUrlServiceFactory::GetInstance();
 #if !BUILDFLAG(IS_ANDROID)

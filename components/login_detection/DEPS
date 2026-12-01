@@ -1,5 +1,4 @@
 include_rules = [
-  "+components/keyed_service/core",
   "+components/prefs",
   "+components/site_isolation",
   "+components/user_prefs",

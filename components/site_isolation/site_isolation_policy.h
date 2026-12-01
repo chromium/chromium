@@ -5,8 +5,6 @@
 #ifndef COMPONENTS_SITE_ISOLATION_SITE_ISOLATION_POLICY_H_
 #define COMPONENTS_SITE_ISOLATION_SITE_ISOLATION_POLICY_H_
 
-#include <vector>
-
 #include "content/public/browser/child_process_security_policy.h"
 
 class GURL;
@@ -74,17 +72,11 @@ class SiteIsolationPolicy {
       content::ChildProcessSecurityPolicy::IsolatedOriginSource source);
 
   // Reads and applies any isolated origins stored in user prefs associated with
-  // |browser_context|.  This is expected to be called on startup after user
-  // prefs have been loaded.
+  // `browser_context` (including password-triggered, COOP, and OAuth signed-in
+  // sites). This is expected to be called on startup after user prefs have been
+  // loaded and before any navigations in `browser_context`.
   static void ApplyPersistedIsolatedOrigins(
       content::BrowserContext* browser_context);
-
-  // Helper to register all passed-in `logged_in_sites` as isolated sites in
-  // the provided `browser_context`. Should be called on startup before any
-  // navigations in `browser_context`.
-  static void IsolateStoredOAuthSites(
-      content::BrowserContext* browser_context,
-      const std::vector<url::Origin>& logged_in_sites);
 
   // Called when runtime heuristics have determined a user logging in via
   // OAuth on `signed_in_url`, so that site isolation can be applied to the

@@ -2431,7 +2431,6 @@ source_set("browser") {
     "//chrome/browser/lifetime:impl",
     "//chrome/browser/loader",
     "//chrome/browser/loader:impl",
-    "//chrome/browser/login_detection",
     "//chrome/browser/lookalikes",
     "//chrome/browser/lookalikes:impl",
     "//chrome/browser/manta",

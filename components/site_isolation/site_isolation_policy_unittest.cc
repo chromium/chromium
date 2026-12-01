@@ -19,6 +19,8 @@
 #include "base/time/time.h"
 #include "build/branding_buildflags.h"
 #include "build/build_config.h"
+#include "components/login_detection/login_detection_prefs.h"
+#include "components/login_detection/login_detection_util.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/scoped_user_pref_update.h"
 #include "components/prefs/testing_pref_service.h"
@@ -336,6 +338,7 @@ class SiteIsolationPolicyTest : public BaseSiteIsolationTest {
     prefs_.registry()->RegisterListPref(prefs::kUserTriggeredIsolatedOrigins);
     prefs_.registry()->RegisterDictionaryPref(
         prefs::kWebTriggeredIsolatedOrigins);
+    login_detection::prefs::RegisterProfilePrefs(prefs_.registry());
     user_prefs::UserPrefs::Set(&browser_context_, &prefs_);
   }
 
@@ -614,6 +617,71 @@ TEST_F(PasswordSiteIsolationPolicyTest, ApplyPersistedIsolatedOrigins) {
         content::SiteInstance::CreateForURL(browser_context(),
                                             GURL("https://baz.bar.com/2"));
     EXPECT_TRUE(bar_instance->RequiresDedicatedProcess());
+  }
+}
+
+class OAuthSiteIsolationPolicyTest : public SiteIsolationPolicyTest {
+ public:
+  OAuthSiteIsolationPolicyTest() = default;
+  OAuthSiteIsolationPolicyTest(const OAuthSiteIsolationPolicyTest&) = delete;
+  OAuthSiteIsolationPolicyTest& operator=(const OAuthSiteIsolationPolicyTest&) =
+      delete;
+
+ protected:
+  void SetUp() override {
+    feature_list_.InitWithFeatures({login_detection::kLoginDetection,
+                                    features::kSiteIsolationForOAuthSites},
+                                   {});
+    SetEnableStrictSiteIsolation(false);
+    SiteIsolationPolicyTest::SetUp();
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+TEST_F(OAuthSiteIsolationPolicyTest, ApplyPersistedIsolatedOrigins) {
+  ASSERT_TRUE(SiteIsolationPolicy::IsIsolationForOAuthSitesEnabled());
+  login_detection::prefs::SaveSiteToOAuthSignedInList(
+      prefs(), GURL("https://oauth-site.com/login"));
+
+  if (!base::CommandLine::ForCurrentProcess()->HasSwitch(
+          switches::kSitePerProcess)) {
+    scoped_refptr<content::SiteInstance> instance =
+        content::SiteInstance::CreateForURL(browser_context(),
+                                            GURL("https://sub.oauth-site.com"));
+    EXPECT_FALSE(instance->RequiresDedicatedProcess());
+  }
+
+  base::HistogramTester histograms;
+  SiteIsolationPolicy::ApplyPersistedIsolatedOrigins(browser_context());
+  histograms.ExpectUniqueSample("SiteIsolation.SavedOAuthSites.Size", 1, 1);
+
+  scoped_refptr<content::SiteInstance> instance =
+      content::SiteInstance::CreateForURL(browser_context(),
+                                          GURL("https://sub.oauth-site.com"));
+  EXPECT_TRUE(instance->RequiresDedicatedProcess());
+}
+
+TEST_F(OAuthSiteIsolationPolicyTest,
+       ApplyPersistedIsolatedOriginsSkippedWhenLoginDetectionDisabled) {
+  login_detection::prefs::SaveSiteToOAuthSignedInList(
+      prefs(), GURL("https://oauth-site.com/login"));
+
+  base::test::ScopedFeatureList disable_login_detection;
+  disable_login_detection.InitAndDisableFeature(
+      login_detection::kLoginDetection);
+
+  base::HistogramTester histograms;
+  SiteIsolationPolicy::ApplyPersistedIsolatedOrigins(browser_context());
+  histograms.ExpectTotalCount("SiteIsolation.SavedOAuthSites.Size", 0);
+
+  if (!base::CommandLine::ForCurrentProcess()->HasSwitch(
+          switches::kSitePerProcess)) {
+    scoped_refptr<content::SiteInstance> instance =
+        content::SiteInstance::CreateForURL(browser_context(),
+                                            GURL("https://sub.oauth-site.com"));
+    EXPECT_FALSE(instance->RequiresDedicatedProcess());
   }
 }
 

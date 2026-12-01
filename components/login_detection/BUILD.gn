@@ -6,25 +6,38 @@ import("//build/config/features.gni")
 
 assert(use_blink)
 
-source_set("login_detection") {
+source_set("prefs") {
   public = [
-    "login_detection_keyed_service.h",
     "login_detection_prefs.h",
-    "login_detection_tab_helper.h",
-    "login_detection_type.h",
     "login_detection_util.h",
-    "oauth_login_detector.h",
   ]
   sources = [
-    "login_detection_keyed_service.cc",
     "login_detection_prefs.cc",
-    "login_detection_tab_helper.cc",
     "login_detection_util.cc",
-    "oauth_login_detector.cc",
   ]
   public_deps = [
     "//base",
-    "//components/keyed_service/core",
+    "//url",
+  ]
+  deps = [
+    "//components/prefs",
+    "//net",
+  ]
+}
+
+source_set("login_detection") {
+  public = [
+    "login_detection_tab_helper.h",
+    "login_detection_type.h",
+    "oauth_login_detector.h",
+  ]
+  sources = [
+    "login_detection_tab_helper.cc",
+    "oauth_login_detector.cc",
+  ]
+  public_deps = [
+    ":prefs",
+    "//base",
     "//content/public/browser",
     "//services/metrics/public/cpp:metrics_cpp",
     "//ui/base/mojom",
@@ -75,6 +88,7 @@ source_set("browser_tests") {
     ":login_detection",
     "//base",
     "//base/test:test_support",
+    "//components/prefs",
     "//components/prefs:test_support",
     "//components/site_isolation",
     "//components/user_prefs",

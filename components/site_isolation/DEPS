@@ -2,6 +2,8 @@ include_rules = [
   "+base",
   "+build",
   "+components/grit/components_resources.h",
+  "+components/login_detection/login_detection_prefs.h",
+  "+components/login_detection/login_detection_util.h",
   "+components/prefs",
   "+components/user_prefs",
   "+components/variations",

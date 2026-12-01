@@ -4,7 +4,10 @@
 
 #include "components/site_isolation/site_isolation_policy.h"
 
+#include <vector>
+
 #include "base/byte_size.h"
+#include "base/check.h"
 #include "base/feature_list.h"
 #include "base/json/values_util.h"
 #include "base/metrics/field_trial_params.h"
@@ -12,6 +15,8 @@
 #include "base/numerics/safe_conversions.h"
 #include "base/system/sys_info.h"
 #include "build/build_config.h"
+#include "components/login_detection/login_detection_prefs.h"
+#include "components/login_detection/login_detection_util.h"
 #include "components/prefs/pref_service.h"
 #include "components/prefs/scoped_user_pref_update.h"
 #include "components/site_isolation/features.h"
@@ -407,30 +412,25 @@ void SiteIsolationPolicy::ApplyPersistedIsolatedOrigins(
     base::UmaHistogramCounts100(
         "SiteIsolation.SavedWebTriggeredIsolatedOrigins.Size", origins.size());
   }
-}
 
-// static
-void SiteIsolationPolicy::IsolateStoredOAuthSites(
-    content::BrowserContext* browser_context,
-    const std::vector<url::Origin>& logged_in_sites) {
-  // Only isolate logged-in sites if the corresponding feature is enabled and
-  // other isolation requirements (such as memory threshold) are satisfied.
-  // Note that we don't clear logged-in sites from prefs if site isolation is
-  // disabled so that they can be used if isolation is re-enabled later.
-  if (!IsIsolationForOAuthSitesEnabled()) {
-    return;
+  // Only isolate OAuth logged-in sites if login detection and OAuth site
+  // isolation (including any memory threshold checks) are enabled. Logged-in
+  // sites are kept in prefs when disabled so they can be used if isolation is
+  // re-enabled later.
+  if (login_detection::IsLoginDetectionFeatureEnabled() &&
+      IsIsolationForOAuthSitesEnabled()) {
+    PrefService* pref_service = user_prefs::UserPrefs::Get(browser_context);
+    CHECK(pref_service);
+    std::vector<url::Origin> logged_in_sites =
+        login_detection::prefs::GetOAuthSignedInSites(pref_service);
+    policy->AddFutureIsolatedOrigins(
+        logged_in_sites, IsolatedOriginSource::USER_TRIGGERED, browser_context);
+
+    // Note that the max count matches
+    // `login_detection::GetOauthLoggedInSitesMaxSize()`.
+    base::UmaHistogramCounts100("SiteIsolation.SavedOAuthSites.Size",
+                                logged_in_sites.size());
   }
-
-  auto* policy = content::ChildProcessSecurityPolicy::GetInstance();
-  policy->AddFutureIsolatedOrigins(
-      logged_in_sites,
-      content::ChildProcessSecurityPolicy::IsolatedOriginSource::USER_TRIGGERED,
-      browser_context);
-
-  // Note that the max count matches
-  // login_detection::GetOauthLoggedInSitesMaxSize().
-  base::UmaHistogramCounts100("SiteIsolation.SavedOAuthSites.Size",
-                              logged_in_sites.size());
 }
 
 // static
