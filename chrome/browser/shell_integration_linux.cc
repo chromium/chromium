@@ -46,6 +46,7 @@
 #include "base/threading/thread_restrictions.h"
 #include "build/branding_buildflags.h"
 #include "build/build_config.h"
+#include "chrome/browser/external_protocol/features.h"
 #include "chrome/browser/shell_integration.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/web_applications/os_integration/web_app_shortcut.h"
@@ -76,9 +77,17 @@ namespace shell_integration_linux {
 
 namespace {
 
+const char kXdgMime[] = "xdg-mime";
 const char kXdgSettings[] = "xdg-settings";
 const char kXdgSettingsDefaultBrowser[] = "default-web-browser";
 const char kXdgSettingsDefaultSchemeHandler[] = "default-url-scheme-handler";
+// Exit code used by xdg-settings and xdg-mime when a required desktop tool is
+// missing or the desktop environment is unsupported.
+constexpr int kXdgExitOperationImpossible = 3;
+// Exit codes of a child that could not exec its program (see
+// `base::LaunchProcess()`'s `_exit(127)` and POSIX shells' 126).
+constexpr int kExitCommandNotExecutable = 126;
+constexpr int kExitCommandNotFound = 127;
 const char kWebAppDesktopIdPrefixEnvVar[] = "CHROME_WEB_APP_DESKTOP_ID_PREFIX";
 
 // Paths of profiles for which a desktop entry with the profile's per-profile
@@ -330,23 +339,75 @@ void SetActionsForDesktopApplication(
 }
 #endif
 
-base::FilePath GetDesktopFileForDefaultSchemeHandler(base::Environment* env,
+enum class SchemeHandlerLookupStatus {
+  kFound,
+  kNotFound,
+  kLookupFailed,
+};
+
+struct SchemeHandlerLookupResult {
+  SchemeHandlerLookupStatus status = SchemeHandlerLookupStatus::kNotFound;
+  base::FilePath desktop_file;
+};
+
+// Parses the output of `xdg-settings get default-url-scheme-handler` or
+// `xdg-mime query default`: the last line naming a `.desktop` file wins.
+SchemeHandlerLookupResult ParseXdgSchemeHandlerOutput(std::string_view output) {
+  std::vector<std::string_view> lines = base::SplitStringPiece(
+      output, "\n", base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY);
+  for (auto it = lines.rbegin(); it != lines.rend(); ++it) {
+    if (!it->ends_with(".desktop") ||
+        it->find('\0') != std::string_view::npos) {
+      continue;
+    }
+    base::FilePath path(*it);
+    if (path.IsAbsolute()) {
+      path = path.BaseName();
+    }
+    if (!path.empty() && !path.ReferencesParent()) {
+      return {SchemeHandlerLookupStatus::kFound, std::move(path)};
+    }
+  }
+  return {SchemeHandlerLookupStatus::kNotFound, {}};
+}
+
+SchemeHandlerLookupResult LookupDefaultSchemeHandler(base::Environment* env,
                                                      const GURL& url) {
+  if (!url.has_scheme()) {
+    return {SchemeHandlerLookupStatus::kNotFound, {}};
+  }
+
   base::ScopedBlockingCall scoped_blocking_call(FROM_HERE,
                                                 base::BlockingType::MAY_BLOCK);
 
-  std::string desktop_file_name;
-  if (RunXdgSettings(
-          {"get", shell_integration_linux::kXdgSettingsDefaultSchemeHandler,
-           url.GetScheme(), chrome::GetDesktopName(env)},
-          &desktop_file_name) &&
-      desktop_file_name.find(".desktop") != std::string::npos) {
-    // Remove trailing newline
-    desktop_file_name.erase(desktop_file_name.length() - 1, 1);
-    return base::FilePath(desktop_file_name);
+  const std::string scheme = url.GetScheme();
+  std::string output;
+  if (RunXdgSettings({"get", kXdgSettingsDefaultSchemeHandler, scheme,
+                      chrome::GetDesktopName(env)},
+                     &output)) {
+    return ParseXdgSchemeHandlerOutput(output);
   }
 
-  return base::FilePath();
+  // Some desktop backends in xdg-settings (e.g. XFCE and Deepin) do not
+  // implement `default-url-scheme-handler` even though `xdg-mime` can still
+  // resolve `x-scheme-handler/<scheme>` associations.
+  std::vector<std::string> mime_argv = {
+      kXdgMime, "query", "default",
+      base::StrCat({"x-scheme-handler/", scheme})};
+  output.clear();
+  int mime_exit_code = EXIT_FAILURE;
+  bool mime_ran = base::GetAppOutputWithExitCode(base::CommandLine(mime_argv),
+                                                 &output, &mime_exit_code);
+  if (mime_ran && mime_exit_code == EXIT_SUCCESS) {
+    return ParseXdgSchemeHandlerOutput(output);
+  }
+
+  if (!mime_ran || mime_exit_code == kXdgExitOperationImpossible ||
+      mime_exit_code == kExitCommandNotExecutable ||
+      mime_exit_code == kExitCommandNotFound) {
+    return {SchemeHandlerLookupStatus::kLookupFailed, {}};
+  }
+  return {SchemeHandlerLookupStatus::kNotFound, {}};
 }
 
 std::string GetDesktopEntryStringValueFromFromDesktopFile(
@@ -1108,22 +1169,41 @@ bool SetAsDefaultClientForScheme(const std::string& scheme) {
 }
 
 std::u16string GetApplicationNameForScheme(const GURL& url) {
-  std::unique_ptr<base::Environment> env(base::Environment::Create());
-
-  std::string desktop_file_contents;
-  std::string application_name;
-  base::FilePath desktop_filepath =
-      shell_integration_linux::GetDesktopFileForDefaultSchemeHandler(env.get(),
-                                                                     url);
-  if (shell_integration_linux::GetExistingShortcutContents(
-          env.get(), desktop_filepath, &desktop_file_contents)) {
-    application_name =
-        shell_integration_linux::GetDesktopEntryStringValueFromFromDesktopFile(
-            "Name", desktop_file_contents);
+  if (!url.has_scheme()) {
+    return std::u16string();
   }
 
-  return application_name.empty() ? u"xdg-open"
-                                  : base::UTF8ToUTF16(application_name);
+  std::unique_ptr<base::Environment> env(base::Environment::Create());
+  shell_integration_linux::SchemeHandlerLookupResult lookup =
+      shell_integration_linux::LookupDefaultSchemeHandler(env.get(), url);
+
+  if (lookup.status ==
+      shell_integration_linux::SchemeHandlerLookupStatus::kFound) {
+    std::string desktop_file_contents;
+    if (shell_integration_linux::GetExistingShortcutContents(
+            env.get(), lookup.desktop_file, &desktop_file_contents)) {
+      std::string application_name = shell_integration_linux::
+          GetDesktopEntryStringValueFromFromDesktopFile("Name",
+                                                        desktop_file_contents);
+      if (!application_name.empty()) {
+        return base::UTF8ToUTF16(application_name);
+      }
+    }
+    return u"xdg-open";
+  }
+
+  // Inside Flatpak or Snap sandboxes, host scheme handlers are opened through
+  // the OpenURI portal and are not visible to xdg-settings/xdg-mime inside the
+  // container. Also keep the xdg-open fallback when the lookup tools themselves
+  // could not run.
+  if (base::nix::GetAppSandbox() != base::nix::AppSandbox::kNone ||
+      lookup.status ==
+          shell_integration_linux::SchemeHandlerLookupStatus::kLookupFailed ||
+      !base::FeatureList::IsEnabled(features::kXdgRequireSchemeHandler)) {
+    return u"xdg-open";
+  }
+
+  return std::u16string();
 }
 
 DefaultWebClientState GetDefaultBrowser() {

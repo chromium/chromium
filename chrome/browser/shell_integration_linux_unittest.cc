@@ -32,6 +32,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/scoped_path_override.h"
 #include "build/branding_buildflags.h"
+#include "chrome/browser/external_protocol/features.h"
 #include "chrome/browser/shell_integration.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/web_applications/os_integration/web_app_shortcut.h"
@@ -1330,6 +1331,130 @@ esac
   EXPECT_EQ(u"Firefox",
             GetApplicationNameForScheme(GURL("https://example.com")));
   EXPECT_EQ("firefox", env->GetVar("BROWSER"));
+}
+
+TEST(ShellIntegrationLinuxTest, GetApplicationNameForScheme) {
+  base::nix::ScopedAppSandboxOverrideForTesting no_sandbox(
+      base::nix::AppSandbox::kNone);
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+
+  const base::FilePath data_home = temp_dir.GetPath().Append("data");
+  const base::FilePath applications_dir = data_home.Append("applications");
+  const base::FilePath bin_dir = temp_dir.GetPath().Append("bin");
+  ASSERT_TRUE(base::CreateDirectory(applications_dir));
+  ASSERT_TRUE(base::CreateDirectory(bin_dir));
+
+  ASSERT_TRUE(base::WriteFile(applications_dir.Append("pan.desktop"),
+                              "[Desktop Entry]\nName=Pan\n"));
+
+  const base::FilePath xdg_settings = bin_dir.Append("xdg-settings");
+  constexpr std::string_view kFakeXdgSettings = R"sh(#!/bin/sh
+if [ -n "$FAKE_XDG_SETTINGS_EXIT" ]; then
+  exit "$FAKE_XDG_SETTINGS_EXIT"
+fi
+if [ "$1" = "get" ] && [ "$2" = "default-url-scheme-handler" ]; then
+  [ -f "$XDG_DATA_HOME/handler-$3" ] && cat "$XDG_DATA_HOME/handler-$3"
+  exit 0
+fi
+exit 1
+)sh";
+  ASSERT_TRUE(base::WriteFile(xdg_settings, kFakeXdgSettings));
+  ASSERT_TRUE(base::SetPosixFilePermissions(xdg_settings, 0700));
+
+  const base::FilePath xdg_mime = bin_dir.Append("xdg-mime");
+  constexpr std::string_view kFakeXdgMime = R"sh(#!/bin/sh
+if [ -n "$FAKE_XDG_MIME_EXIT" ]; then
+  exit "$FAKE_XDG_MIME_EXIT"
+fi
+if [ "$1" = "query" ] && [ "$2" = "default" ]; then
+  scheme="${3#x-scheme-handler/}"
+  [ -f "$XDG_DATA_HOME/mime-handler-$scheme" ] && \
+      cat "$XDG_DATA_HOME/mime-handler-$scheme"
+  exit 0
+fi
+exit 1
+)sh";
+  ASSERT_TRUE(base::WriteFile(xdg_mime, kFakeXdgMime));
+  ASSERT_TRUE(base::SetPosixFilePermissions(xdg_mime, 0700));
+
+  std::unique_ptr<base::Environment> env = base::Environment::Create();
+  const std::string orig_path = env->GetVar("PATH").value_or("");
+  base::ScopedEnvironmentVariableOverride path_override(
+      "PATH", base::StrCat({bin_dir.value(), ":", orig_path}));
+  base::ScopedEnvironmentVariableOverride data_home_override("XDG_DATA_HOME",
+                                                             data_home.value());
+  base::ScopedEnvironmentVariableOverride data_dirs_override(
+      "XDG_DATA_DIRS", temp_dir.GetPath().Append("nonexistent").value());
+
+  const GURL news_url("news:///comp.risks");
+
+  // Unregistered scheme returns empty so ExternalProtocolHandler does not
+  // prompt for or launch xdg-open.
+  EXPECT_EQ(u"", GetApplicationNameForScheme(news_url));
+  EXPECT_EQ(u"", GetApplicationNameForScheme(GURL()));
+
+  // Unless the kill switch is off.
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndDisableFeature(features::kXdgRequireSchemeHandler);
+    EXPECT_EQ(u"xdg-open", GetApplicationNameForScheme(news_url));
+  }
+
+  // Sandboxed installs delegate to the OpenURI portal and cannot inspect host
+  // registrations, so keep the xdg-open fallback.
+  {
+    base::nix::ScopedAppSandboxOverrideForTesting flatpak(
+        base::nix::AppSandbox::kFlatpak);
+    EXPECT_EQ(u"xdg-open", GetApplicationNameForScheme(news_url));
+  }
+
+  // Registered schemes return the desktop entry's Name, or xdg-open when the
+  // entry is missing or has no Name.
+  ASSERT_TRUE(base::WriteFile(applications_dir.Append("nameless.desktop"),
+                              "[Desktop Entry]\nExec=nameless %u\n"));
+  constexpr struct {
+    const char* handler_output;
+    const char16_t* expected;
+  } kCases[] = {
+      {"pan.desktop\n", u"Pan"},
+      {"/usr/share/applications/pan.desktop\n", u"Pan"},
+      {"warning: something\npan.desktop\n", u"Pan"},
+      {"../pan.desktop\n", u""},
+      {"missing.desktop\n", u"xdg-open"},
+      {"nameless.desktop\n", u"xdg-open"},
+  };
+  for (const auto& test_case : kCases) {
+    SCOPED_TRACE(test_case.handler_output);
+    ASSERT_TRUE(base::WriteFile(data_home.Append("handler-news"),
+                                test_case.handler_output));
+    EXPECT_EQ(test_case.expected, GetApplicationNameForScheme(news_url));
+  }
+  ASSERT_TRUE(base::DeleteFile(data_home.Append("handler-news")));
+
+  // When xdg-settings does not implement default-url-scheme-handler (e.g. exit
+  // code 3 on XFCE), fall back to xdg-mime.
+  {
+    base::ScopedEnvironmentVariableOverride settings_fail(
+        "FAKE_XDG_SETTINGS_EXIT", "3");
+    EXPECT_EQ(u"", GetApplicationNameForScheme(news_url));
+
+    ASSERT_TRUE(base::WriteFile(data_home.Append("mime-handler-news"),
+                                "pan.desktop\n"));
+    EXPECT_EQ(u"Pan", GetApplicationNameForScheme(news_url));
+    ASSERT_TRUE(base::DeleteFile(data_home.Append("mime-handler-news")));
+
+    // If neither tool can query the desktop (exit code 3), fall back to
+    // xdg-open rather than breaking external protocol launches.
+    base::ScopedEnvironmentVariableOverride mime_fail("FAKE_XDG_MIME_EXIT",
+                                                      "3");
+    EXPECT_EQ(u"xdg-open", GetApplicationNameForScheme(news_url));
+  }
+
+  // Same when neither tool is installed.
+  base::ScopedEnvironmentVariableOverride empty_path(
+      "PATH", temp_dir.GetPath().Append("nonexistent").value());
+  EXPECT_EQ(u"xdg-open", GetApplicationNameForScheme(news_url));
 }
 
 }  // namespace shell_integration

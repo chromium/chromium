@@ -28,6 +28,17 @@
 #include "content/public/test/test_navigation_observer.h"
 #include "ui/base/page_transition_types.h"
 
+#if BUILDFLAG(IS_LINUX)
+#include <optional>
+
+#include "base/environment.h"
+#include "base/files/file_util.h"
+#include "base/files/scoped_temp_dir.h"
+#include "base/nix/xdg_util.h"
+#include "base/scoped_environment_variable_override.h"
+#include "base/strings/strcat.h"
+#endif
+
 class ExternalProtocolHandlerBrowserTest : public InProcessBrowserTest {
  public:
   void SetUpOnMainThread() override {
@@ -39,6 +50,38 @@ class ExternalProtocolHandlerBrowserTest : public InProcessBrowserTest {
     return browser()->GetTabStripModel()->GetActiveWebContents();
   }
 };
+
+#if BUILDFLAG(IS_LINUX)
+// Runs as an unsandboxed install whose XDG tools report no handler for any
+// scheme, independent of the bot's sandbox and installed xdg-utils.
+class ExternalProtocolHandlerNoHandlerBrowserTest
+    : public ExternalProtocolHandlerBrowserTest {
+ public:
+  void SetUp() override {
+    ASSERT_TRUE(temp_dir_.CreateUniqueTempDir());
+    for (const char* tool : {"xdg-settings", "xdg-mime"}) {
+      base::FilePath path = temp_dir_.GetPath().Append(tool);
+      ASSERT_TRUE(base::WriteFile(path, "#!/bin/sh\nexit 0\n"));
+      ASSERT_TRUE(base::SetPosixFilePermissions(path, 0700));
+    }
+    path_override_.emplace(
+        "PATH",
+        base::StrCat(
+            {temp_dir_.GetPath().value(), ":",
+             base::Environment::Create()->GetVar("PATH").value_or("")}));
+    ExternalProtocolHandlerBrowserTest::SetUp();
+  }
+
+ private:
+  base::nix::ScopedAppSandboxOverrideForTesting no_sandbox_{
+      base::nix::AppSandbox::kNone};
+  base::ScopedTempDir temp_dir_;
+  std::optional<base::ScopedEnvironmentVariableOverride> path_override_;
+};
+#else
+using ExternalProtocolHandlerNoHandlerBrowserTest =
+    ExternalProtocolHandlerBrowserTest;
+#endif
 
 class ExternalProtocolHandlerLocalOnlyBrowserTest
     : public ExternalProtocolHandlerBrowserTest {
@@ -208,11 +251,11 @@ IN_PROC_BROWSER_TEST_F(ExternalProtocolHandlerBrowserTest,
             observer.GetMessageAt(0u));
 }
 
-IN_PROC_BROWSER_TEST_F(ExternalProtocolHandlerBrowserTest,
+IN_PROC_BROWSER_TEST_F(ExternalProtocolHandlerNoHandlerBrowserTest,
                        ProtocolFailureEmitsConsoleLog) {
-// Only on Mac and Windows is there a way for Chromium to know whether a
-// protocol handler is registered ahead of time.
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+  // Only on Mac, Windows, and unsandboxed Linux can Chromium check whether a
+  // protocol handler is registered ahead of time.
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)
   content::WebContentsConsoleObserver observer(web_content());
   observer.SetPattern("Failed to launch 'does.not.exist:'*");
   ASSERT_TRUE(

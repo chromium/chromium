@@ -18,6 +18,11 @@ BASE_DECLARE_FEATURE(kLocalOnlyAppProtocolPrefix);
 // Classifies omnibox input with a scheme that has an XDG "x-scheme-handler"
 // association as a URL instead of a search. See crbug.com/40428807.
 BASE_DECLARE_FEATURE(kXdgSchemeHandlerDetection);
+
+// Treats URL schemes with no XDG "x-scheme-handler" association as unhandled
+// instead of offering to open them with xdg-open, whose fallback hands them
+// to `$BROWSER`. Kill switch. See crbug.com/41474416.
+BASE_DECLARE_FEATURE(kXdgRequireSchemeHandler);
 #endif
 
 #if BUILDFLAG(IS_WIN)
