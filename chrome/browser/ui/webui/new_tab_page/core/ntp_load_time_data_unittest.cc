@@ -15,6 +15,7 @@
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/search/ntp_features.h"
 #include "components/user_education/common/user_education_features.h"
 #include "components/variations/scoped_variations_ids_provider.h"
 #include "content/public/browser/web_contents.h"
@@ -140,5 +141,19 @@ TEST_F(NtpLoadTimeDataTest, PresetChipStringsPopulated) {
       ntp::BuildLoadTimeData(profile(), /*session_allows_drag_and_drop=*/false);
   EXPECT_NE(dict.FindString("presetChipAriaLabel"), nullptr);
   EXPECT_NE(dict.FindString("presetMenuEditedLabel"), nullptr);
+  EXPECT_NE(dict.FindString("presetMenuManageAction"), nullptr);
+}
+
+TEST_F(NtpLoadTimeDataTest, WidgetPlatformDisabledByDefault) {
+  base::DictValue dict =
+      ntp::BuildLoadTimeData(profile(), /*session_allows_drag_and_drop=*/false);
+  EXPECT_EQ(dict.FindBool("widgetPlatformEnabled"), false);
+}
+
+TEST_F(NtpLoadTimeDataTest, WidgetPlatformEnabledWhenFeatureEnabled) {
+  base::test::ScopedFeatureList feature_list(ntp_features::kNtpWidgetPlatform);
+  base::DictValue dict =
+      ntp::BuildLoadTimeData(profile(), /*session_allows_drag_and_drop=*/false);
+  EXPECT_EQ(dict.FindBool("widgetPlatformEnabled"), true);
   EXPECT_NE(dict.FindString("presetMenuManageAction"), nullptr);
 }
