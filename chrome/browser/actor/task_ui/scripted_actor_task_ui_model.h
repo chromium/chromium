@@ -24,6 +24,11 @@
 
 namespace actor {
 
+// Command-line switch that wires a `ScriptedActorTaskUiModel` playing the named
+// scenario into `ActorKeyedService` in non-official builds.
+inline constexpr char kActorTaskUiFakeScenarioSwitch[] =
+    "actor-task-ui-fake-scenario";
+
 // Plays scripted task UI scenarios against an owned, journey-agnostic
 // `FakeActorTaskUiModel` so task UI surfaces and tests can run locally without
 // a backend server or live actor tasks.

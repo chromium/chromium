@@ -1,0 +1,10 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+declare_args() {
+  # Enables --actor-task-ui-fake-scenario=<name> to wire
+  # ScriptedActorTaskUiModel into ActorKeyedService for local UI development
+  # without a server.
+  enable_actor_task_ui_fake_scenario = !is_official_build
+}

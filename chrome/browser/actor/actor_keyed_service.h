@@ -67,7 +67,9 @@ class UiEventDispatcher;
 }  // namespace ui
 
 class ActorKeyedService;
+class ActorKeyedServiceFactory;
 class ActorSurfaceRegistry;
+class ActorTaskUiModel;
 class ChromeActuationTransportHandlerFactory;
 class EnterprisePolicyChecker;
 class ActorTaskMetadata;
@@ -244,6 +246,14 @@ class ActorKeyedService : public KeyedService,
   // The associated ActorUiStateManager for the associated profile.
   ui::ActorUiStateManager* GetActorUiStateManager(
       base::PassKey<ui::ActorUiStateManager>);
+
+  // Returns the per-profile task UI model for surfaces outside the tab, or
+  // nullptr if none is installed.
+  ActorTaskUiModel* GetActorTaskUiModel();
+  // Installs the per-profile task UI model during factory construction, before
+  // any UI surface observes it.
+  void SetActorTaskUiModel(base::PassKey<ActorKeyedServiceFactory>,
+                           std::unique_ptr<ActorTaskUiModel> model);
 
   // Returns true if there is a task that is actively (i.e. not paused) acting
   // in the given `tab`.
@@ -481,6 +491,11 @@ class ActorKeyedService : public KeyedService,
   // Note: This field should not be used directly, use the
   // ActorUiStateManagerInterface* passed in via CreateTaskImpl instead.
   std::unique_ptr<ui::ActorUiStateManager> actor_ui_state_manager_;
+
+  // Per-profile task UI model installed by `ActorKeyedServiceFactory` (for
+  // example, a `ScriptedActorTaskUiModel` when `--actor-task-ui-fake-scenario`
+  // is set).
+  std::unique_ptr<ActorTaskUiModel> actor_task_ui_model_;
 
   // Declared before `surface_registry_` so the manager outlives the registry
   // that uses it, and before `active_tasks_` so tasks are destroyed before

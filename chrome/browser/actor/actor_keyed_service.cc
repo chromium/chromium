@@ -40,6 +40,7 @@
 #include "chrome/browser/actor/execution_engine.h"
 #include "chrome/browser/actor/headless_web_contents_manager.h"
 #include "chrome/browser/actor/tab_observation_strategy.h"
+#include "chrome/browser/actor/task_ui/actor_task_ui_model.h"
 #include "chrome/browser/actor/tools/tool_request.h"
 #include "chrome/browser/actor/tools/tool_result.h"
 #include "chrome/browser/actor/transport/chrome_actuation_transport_handler_factory.h"
@@ -441,6 +442,7 @@ void ActorKeyedService::Shutdown() {
     }
     actuation_transport_handler_factory_.reset();
   }
+  actor_task_ui_model_.reset();
   surface_registry_.reset();
   headless_web_contents_manager_.reset();
   trace_file_serializer_.reset();
@@ -1173,6 +1175,16 @@ ActorKeyedService::GetHeadlessWebContentsManagerForTesting() {
 ui::ActorUiStateManager* ActorKeyedService::GetActorUiStateManager(
     base::PassKey<ui::ActorUiStateManager>) {
   return actor_ui_state_manager_.get();
+}
+
+ActorTaskUiModel* ActorKeyedService::GetActorTaskUiModel() {
+  return actor_task_ui_model_.get();
+}
+
+void ActorKeyedService::SetActorTaskUiModel(
+    base::PassKey<ActorKeyedServiceFactory>,
+    std::unique_ptr<ActorTaskUiModel> model) {
+  actor_task_ui_model_ = std::move(model);
 }
 
 bool ActorKeyedService::IsActiveOnTab(const tabs::TabInterface& tab) const {

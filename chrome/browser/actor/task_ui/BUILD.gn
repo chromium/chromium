@@ -2,6 +2,16 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//build/buildflag_header.gni")
+import("//chrome/browser/actor/task_ui/features.gni")
+
+buildflag_header("buildflags") {
+  header = "buildflags.h"
+  flags = [
+    "ENABLE_ACTOR_TASK_UI_FAKE_SCENARIO=$enable_actor_task_ui_fake_scenario",
+  ]
+}
+
 source_set("task_ui") {
   sources = [
     "actor_task_ui_model.cc",
@@ -14,8 +24,8 @@ source_set("task_ui") {
   ]
 }
 
-# Not testonly: a follow-up CL wires the fake into non-official builds behind
-# --actor-task-ui-fake-scenario for local UI development without a server.
+# Not testonly: --actor-task-ui-fake-scenario wires the fake into non-official
+# builds for local UI development without a server.
 source_set("fake_task_ui_model") {
   visibility = [
     ":*",
@@ -31,8 +41,8 @@ source_set("fake_task_ui_model") {
   ]
 }
 
-# Not testonly: a follow-up CL wires scripted scenarios into non-official builds
-# behind --actor-task-ui-fake-scenario for local UI development.
+# Not testonly: --actor-task-ui-fake-scenario wires scripted scenarios into
+# non-official builds for local UI development without a server.
 source_set("scripted_task_ui_model") {
   visibility = [
     ":*",
