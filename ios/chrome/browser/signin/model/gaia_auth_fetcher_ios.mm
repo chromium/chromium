@@ -4,12 +4,12 @@
 
 #import "ios/chrome/browser/signin/model/gaia_auth_fetcher_ios.h"
 
-#import <WebKit/WebKit.h>
-
 #import "base/logging.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/signin/model/gaia_auth_fetcher_ios_ns_url_session_bridge.h"
+#import "net/http/http_request_headers.h"
 #import "services/network/public/cpp/shared_url_loader_factory.h"
+#import "url/gurl.h"
 
 GaiaAuthFetcherIOS::GaiaAuthFetcherIOS(
     GaiaAuthConsumer* consumer,
@@ -48,13 +48,10 @@ void GaiaAuthFetcherIOS::CreateAndStartGaiaFetcher(
   DVLOG(2) << "Gaia fetcher headers: " << headers.ToString();
   DVLOG(2) << "Gaia fetcher body: " << body;
 
-  // The fetch requires cookies and WKWebView is being used. The only way to do
-  // a network request with cookies sent and saved is by making it through a
-  // WKWebView.
+  // The fetch requires cookies, so route it through `bridge_` to read and write
+  // cookies via the profile's `CookieManager`.
   SetPendingFetch(true);
-  bool should_use_xml_http_request = IsMultiloginUrl(gaia_gurl);
-  bridge_->Fetch(gaia_gurl, headers.ToString(), body,
-                 should_use_xml_http_request);
+  bridge_->Fetch(gaia_gurl, headers.ToString(), body);
 }
 
 void GaiaAuthFetcherIOS::OnFetchComplete(const GURL& url,

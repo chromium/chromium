@@ -7,6 +7,7 @@
 #import <Foundation/Foundation.h>
 
 #import "base/apple/foundation_util.h"
+#import "base/check.h"
 #import "base/functional/bind.h"
 #import "base/functional/callback_helpers.h"
 #import "base/strings/sys_string_conversions.h"
@@ -19,19 +20,16 @@
 
 #pragma mark - GaiaAuthFetcherIOSNSURLSessionBridge::Request
 
-GaiaAuthFetcherIOSNSURLSessionBridge::Request::Request()
-    : pending(false), should_use_xml_http_request(false) {}
+GaiaAuthFetcherIOSNSURLSessionBridge::Request::Request() : pending(false) {}
 
 GaiaAuthFetcherIOSNSURLSessionBridge::Request::Request(
     const GURL& request_url,
     const std::string& request_headers,
-    const std::string& request_body,
-    bool should_use_xml_http_request)
+    const std::string& request_body)
     : pending(true),
       url(request_url),
       headers(request_headers),
-      body(request_body),
-      should_use_xml_http_request(should_use_xml_http_request) {}
+      body(request_body) {}
 
 #pragma mark - GaiaAuthFetcherIOSURLSessionDelegate
 
@@ -106,14 +104,12 @@ GaiaAuthFetcherIOSNSURLSessionBridge::~GaiaAuthFetcherIOSNSURLSessionBridge() {
   url_session_delegate_.bridge = nullptr;
 }
 
-void GaiaAuthFetcherIOSNSURLSessionBridge::Fetch(
-    const GURL& url,
-    const std::string& headers,
-    const std::string& body,
-    bool should_use_xml_http_request) {
+void GaiaAuthFetcherIOSNSURLSessionBridge::Fetch(const GURL& url,
+                                                 const std::string& headers,
+                                                 const std::string& body) {
   DCHECK(!request_.pending);
 
-  request_ = Request(url, headers, body, should_use_xml_http_request);
+  request_ = Request(url, headers, body);
   network::mojom::CookieManager* cookie_manager = profile_->GetCookieManager();
   net::CookieOptions options;
   options.set_include_httponly();

@@ -36,13 +36,6 @@ class GaiaAuthFetcherIOSNSURLSessionBridge : public GaiaAuthFetcherIOSBridge {
 
   ~GaiaAuthFetcherIOSNSURLSessionBridge() override;
 
-  // GaiaAuthFetcherIOSBridge:
-  void Fetch(const GURL& url,
-             const std::string& headers,
-             const std::string& body,
-             bool should_use_xml_http_request) override;
-  void Cancel() override;
-
   // Informs the bridge of the success of the URL fetch.
   // * `data` is the body of the HTTP response.
   // * `response_code` is the response code.
@@ -59,14 +52,19 @@ class GaiaAuthFetcherIOSNSURLSessionBridge : public GaiaAuthFetcherIOSBridge {
   // Set cookies from `response` in SystemCookieStore asynchronously.
   void SetCanonicalCookiesFromResponse(NSHTTPURLResponse* response);
 
+  // GaiaAuthFetcherIOSBridge:
+  void Fetch(const GURL& url,
+             const std::string& headers,
+             const std::string& body) override;
+  void Cancel() override;
+
  private:
   // A network request that needs to be fetched.
   struct Request {
     Request();
     Request(const GURL& url,
             const std::string& headers,
-            const std::string& body,
-            bool should_use_xml_http_request);
+            const std::string& body);
     // Whether the request is pending (i.e. awaiting to be processed or
     // currently being processed).
     bool pending;
@@ -76,9 +74,6 @@ class GaiaAuthFetcherIOSNSURLSessionBridge : public GaiaAuthFetcherIOSBridge {
     std::string headers;
     // HTTP body to add to the request.
     std::string body;
-    // Whether XmlHTTPRequest should be injected in JS instead of using
-    // WKWebView directly.
-    bool should_use_xml_http_request;
   };
 
   friend class GaiaAuthFetcherIOSNSURLSessionBridgeTest;
@@ -87,10 +82,6 @@ class GaiaAuthFetcherIOSNSURLSessionBridge : public GaiaAuthFetcherIOSBridge {
   // the constructor of this instance. The request is a GET if `body` is empty
   // and a POST otherwise.
   NSURLRequest* GetNSURLRequest() const;
-
-  // Fetches the pending request if it exists. Updates the cookie store for
-  // each redirect and call either URLFetchSuccess() or URLFetchFailure().
-  void FetchPendingRequest();
 
   // Finishes the pending request and cleans up its associated state. Returns
   // the URL of the request.

@@ -26,6 +26,7 @@
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
+#import "url/gurl.h"
 
 typedef void (^DataTaskWithRequestCompletionHandler)(
     NSData* _Nullable data,
@@ -415,7 +416,7 @@ bool GaiaAuthFetcherIOSNSURLSessionBridgeTest::FetchURL(const GURL& url) {
   DCHECK(url_session_data_task_);
   base::RunLoop run_loop;
   [url_session_data_task_ setResumeCallback:run_loop.QuitClosure()];
-  ns_url_session_bridge_->Fetch(url, "", "", false);
+  ns_url_session_bridge_->Fetch(url, "", "");
   run_loop.Run();
   return true;
 }

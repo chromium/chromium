@@ -5,14 +5,12 @@
 #ifndef IOS_CHROME_BROWSER_SIGNIN_MODEL_GAIA_AUTH_FETCHER_IOS_BRIDGE_H_
 #define IOS_CHROME_BROWSER_SIGNIN_MODEL_GAIA_AUTH_FETCHER_IOS_BRIDGE_H_
 
-#include <memory>
 #include <string>
 
 #import "base/memory/raw_ptr.h"
 #include "net/base/net_errors.h"
 
 class GURL;
-@class NSURLRequest;
 
 // Interface for fetching Gaia auth requests that include the cookies on iOS.
 class GaiaAuthFetcherIOSBridge {
@@ -53,8 +51,7 @@ class GaiaAuthFetcherIOSBridge {
   // operation is finished.
   virtual void Fetch(const GURL& url,
                      const std::string& headers,
-                     const std::string& body,
-                     bool should_use_xml_http_request) = 0;
+                     const std::string& body) = 0;
 
   // Cancels the current fetch.
   //

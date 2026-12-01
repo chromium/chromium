@@ -153,7 +153,31 @@ class COMPONENT_EXPORT(GOOGLE_APIS) GaiaAuthFetcher {
       const UserAgentHeadersParam& user_agent_headers = {},
       bool mtls_token_binding = false);
 
-  // Starts a request to get the cookie for list of accounts.
+  // Starts an OAuth MultiLogin request (`/oauth/multilogin`) to exchange
+  // OAuth2 tokens (login-scoped access tokens, or refresh tokens with optional
+  // token-binding assertions) for Google web authentication cookies across
+  // Google domains (such as `.google.com` and `.youtube.com`), letting the
+  // caller sign multiple Google accounts into the web cookie jar in a single
+  // request.
+  //
+  // This is relevant when reconciling Chrome's signed-in accounts with the
+  // Google web cookie jar (for example, after signing in, adding an account, or
+  // reauthenticating, whenever the accounts in the web cookies diverge from
+  // Chrome's `IdentityManager`). See
+  // `//components/signin/internal/identity_manager/docs/gaia_cookie_manager_service.md`.
+  //
+  // * `mode` controls whether Gaia preserves or updates the order of accounts
+  //   in the existing cookies.
+  // * `accounts` lists the Gaia IDs and OAuth tokens (plus optional
+  //   token-binding assertions) to sign into cookies.
+  // * `external_cc_result` is the external connection check result produced
+  //   from the URLs returned by `StartGetCheckConnectionInfo()`, if available.
+  // * `cookie_decryptor` decrypts bound cookies returned by the server when
+  //   token binding is used.
+  // * `cookie_binding_params` configures device-bound session cookie binding.
+  //
+  // `GaiaAuthConsumer::OnOAuthMultiloginFinished()` will be called on the
+  // consumer on the original thread with the parsed `OAuthMultiloginResult`.
   void StartOAuthMultilogin(
       gaia::MultiloginMode mode,
       const std::vector<gaia::MultiloginAccountAuthCredentials>& accounts,
@@ -227,11 +251,11 @@ class COMPONENT_EXPORT(GOOGLE_APIS) GaiaAuthFetcher {
 
   void SetPendingFetch(bool pending_fetch);
 
-  // Needed to use XmlHTTPRequest for Multilogin requeston iOS even after
-  // iOS11 because WKWebView cannot read response body if content-disposition
-  // header is set.
-  // TODO(crbug.com/40595504) Remove this once requests are done using
-  // NSUrlSession in iOS.
+  // Returns whether `url` is an OAuth MultiLogin request URL (see
+  // `StartOAuthMultilogin()`). Exposed to subclasses overriding
+  // `CreateAndStartGaiaFetcher()`, such as `ThrottledGaiaAuthFetcher`, which
+  // throttles cookie-bearing MultiLogin requests while a device-bound session
+  // refreshes its short-lived cookies.
   bool IsMultiloginUrl(const GURL& url);
 
   bool IsReAuthApiUrl(const GURL& url);

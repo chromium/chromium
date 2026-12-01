@@ -5,17 +5,20 @@
 #import "ios/chrome/browser/signin/model/gaia_auth_fetcher_ios.h"
 
 #import <memory>
+#import <string>
 
 #import "base/run_loop.h"
 #import "google_apis/gaia/gaia_constants.h"
 #import "google_apis/gaia/gaia_urls.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
+#import "ios/chrome/browser/signin/model/gaia_auth_fetcher_ios_bridge.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
 #import "services/network/test/test_url_loader_factory.h"
 #import "testing/gmock/include/gmock/gmock.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
+#import "url/gurl.h"
 
 namespace {
 
@@ -24,16 +27,6 @@ class FakeGaiaAuthFetcherIOSBridge : public GaiaAuthFetcherIOSBridge {
   FakeGaiaAuthFetcherIOSBridge(GaiaAuthFetcherIOSBridge::Delegate* delegate)
       : GaiaAuthFetcherIOSBridge(delegate) {}
   ~FakeGaiaAuthFetcherIOSBridge() override {}
-
-  void Fetch(const GURL& url,
-             const std::string& headers,
-             const std::string& body,
-             bool should_use_xml_http_request) override {
-    fetch_called_ = true;
-    url_ = url;
-  }
-
-  void Cancel() override { cancel_called_ = true; }
 
   void NotifyDelegateFetchSuccess(const std::string& data) {
     EXPECT_TRUE(fetch_called_);
@@ -61,6 +54,16 @@ class FakeGaiaAuthFetcherIOSBridge : public GaiaAuthFetcherIOSBridge {
 
   bool fetch_called() const { return fetch_called_; }
   bool cancel_called() const { return cancel_called_; }
+
+  // GaiaAuthFetcherIOSBridge:
+  void Fetch(const GURL& url,
+             const std::string& headers,
+             const std::string& body) override {
+    fetch_called_ = true;
+    url_ = url;
+  }
+
+  void Cancel() override { cancel_called_ = true; }
 
  private:
   bool fetch_called_ = false;
