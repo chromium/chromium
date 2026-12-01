@@ -11,6 +11,7 @@
 
 #include "base/barrier_closure.h"
 #include "base/compiler_specific.h"
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/synchronization/lock.h"
@@ -575,19 +576,17 @@ class GamepadServiceSimulationTest : public GamepadServiceTest {
 
   void OnPoll() {
     base::AutoLock lock(poll_loop_lock_);
-    if (poll_loop_ptr_) {
-      poll_loop_ptr_->Quit();
-      poll_loop_ptr_ = nullptr;
+    if (poll_loop_quit_closure_) {
+      std::move(poll_loop_quit_closure_).Run();
     }
   }
 
   void WaitForPoll() {
     base::RunLoop poll_loop;
     {
-      // Do not hold the lock while in Run() as that would cause a livelock. Let
-      // OnPoll() cleanup the state after it unblocks this.
+      // Do not hold the lock while in Run() as that would cause a livelock.
       base::AutoLock lock(poll_loop_lock_);
-      poll_loop_ptr_ = &poll_loop;
+      poll_loop_quit_closure_ = poll_loop.QuitClosure();
     }
     poll_loop.Run();
   }
@@ -628,7 +627,7 @@ class GamepadServiceSimulationTest : public GamepadServiceTest {
 
  private:
   base::Lock poll_loop_lock_;
-  raw_ptr<base::RunLoop> poll_loop_ptr_ GUARDED_BY(poll_loop_lock_);
+  base::OnceClosure poll_loop_quit_closure_ GUARDED_BY(poll_loop_lock_);
 };
 
 TEST_F(GamepadServiceSimulationTest, ConnectDisconnect) {
