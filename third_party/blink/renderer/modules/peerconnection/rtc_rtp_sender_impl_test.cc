@@ -4,7 +4,9 @@
 
 #include "third_party/blink/renderer/modules/peerconnection/rtc_rtp_sender_impl.h"
 
+#include <cstdint>
 #include <memory>
+#include <span>  // nocheck
 #include <string>
 #include <utility>
 #include <vector>
@@ -12,10 +14,12 @@
 #include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -35,6 +39,8 @@
 #include "third_party/blink/renderer/platform/mediastream/media_stream_source.h"
 #include "third_party/blink/renderer/platform/peerconnection/rtc_rtp_sender_platform.h"
 #include "third_party/blink/renderer/platform/peerconnection/rtc_stats.h"
+#include "third_party/blink/renderer/platform/peerconnection/sframe_encryptor_adapter.h"
+#include "third_party/blink/renderer/platform/scheduler/public/post_cross_thread_task.h"
 #include "third_party/blink/renderer/platform/testing/io_task_runner_testing_platform_support.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 #include "third_party/blink/renderer/platform/testing/testing_platform_support.h"
@@ -56,6 +62,44 @@ using ::testing::_;
 using ::testing::Return;
 
 namespace blink {
+
+namespace {
+
+// Like WebRTC's Sframe encryptor handle, reports key update results on the
+// signaling thread.
+class SignalingThreadSframeEncryptor : public webrtc::SframeEncryptorInterface {
+ public:
+  SignalingThreadSframeEncryptor(
+      scoped_refptr<base::SingleThreadTaskRunner> signaling_task_runner,
+      base::OnceCallback<void(bool)> on_destroyed)
+      : signaling_task_runner_(std::move(signaling_task_runner)),
+        on_destroyed_(std::move(on_destroyed)) {}
+
+  void SetEncryptionKey(uint64_t key_id,
+                        std::span<const uint8_t> key_material,  // nocheck
+                        webrtc::SframeKeyUpdateCallback callback) override {
+    PostCrossThreadTask(*signaling_task_runner_, FROM_HERE,
+                        CrossThreadBindOnce(
+                            [](webrtc::SframeKeyUpdateCallback callback) {
+                              std::move(callback)(webrtc::RTCError::OK());
+                            },
+                            std::move(callback)));
+  }
+
+ protected:
+  // Runs `on_destroyed_` with whether this is destroyed on the signaling
+  // thread.
+  ~SignalingThreadSframeEncryptor() override {
+    std::move(on_destroyed_)
+        .Run(signaling_task_runner_->BelongsToCurrentThread());
+  }
+
+ private:
+  const scoped_refptr<base::SingleThreadTaskRunner> signaling_task_runner_;
+  base::OnceCallback<void(bool)> on_destroyed_;
+};
+
+}  // namespace
 
 class RTCRtpSenderImplTest : public ::testing::Test {
  public:
@@ -210,7 +254,7 @@ TEST_F(RTCRtpSenderImplTest, CreateSframeEncryptorForwardsConfiguration) {
         .WillOnce(Return(webrtc::RTCError::InternalError()));
 
     // A known native error confirms that the request reaches WebRTC.
-    webrtc::RTCErrorOr<scoped_refptr<webrtc::SframeEncryptorInterface>> result =
+    webrtc::RTCErrorOr<std::unique_ptr<SframeEncryptorAdapter>> result =
         platform_sender.CreateSframeEncryptor(init);
     ASSERT_FALSE(result.ok());
     EXPECT_EQ(result.error().type(), webrtc::RTCErrorType::INTERNAL_ERROR);
@@ -226,28 +270,108 @@ TEST_F(RTCRtpSenderImplTest, CreateSframeEncryptorPreservesNativeError) {
   EXPECT_CALL(*mock_webrtc_sender_, CreateSframeEncryptorOrError(_))
       .WillOnce(Return(webrtc::RTCError::InvalidState("Sender is stopped")));
 
-  webrtc::RTCErrorOr<scoped_refptr<webrtc::SframeEncryptorInterface>> result =
+  webrtc::RTCErrorOr<std::unique_ptr<SframeEncryptorAdapter>> result =
       platform_sender.CreateSframeEncryptor(init);
   ASSERT_FALSE(result.ok());
   EXPECT_EQ(result.error().type(), webrtc::RTCErrorType::INVALID_STATE);
   EXPECT_STREQ(result.error().message(), "Sender is stopped");
 }
 
-TEST_F(RTCRtpSenderImplTest, CreateSframeEncryptorReturnsNativeEncryptor) {
+TEST_F(RTCRtpSenderImplTest,
+       CreateSframeEncryptorReportsKeyUpdatesOnMainThread) {
   sender_ = CreateSender(/*component=*/nullptr);
   RTCRtpSenderPlatform& platform_sender = *sender_;
-  const webrtc::SframeEncryptorInit init{
-      .mode = webrtc::SframeMode::kPerFrame,
-      .cipher_suite = webrtc::SframeCipherSuite::kAes128GcmSha256_128};
   webrtc::scoped_refptr<webrtc::SframeEncryptorInterface> native_encryptor =
-      webrtc::make_ref_counted<FakeSframeEncryptor>();
+      webrtc::make_ref_counted<SignalingThreadSframeEncryptor>(
+          dependency_factory_->GetWebRtcSignalingTaskRunner(),
+          base::DoNothing());
   EXPECT_CALL(*mock_webrtc_sender_, CreateSframeEncryptorOrError(_))
       .WillOnce(Return(native_encryptor));
-
-  webrtc::RTCErrorOr<scoped_refptr<webrtc::SframeEncryptorInterface>> result =
-      platform_sender.CreateSframeEncryptor(init);
+  webrtc::RTCErrorOr<std::unique_ptr<SframeEncryptorAdapter>> result =
+      platform_sender.CreateSframeEncryptor(
+          {.mode = webrtc::SframeMode::kPerFrame,
+           .cipher_suite = webrtc::SframeCipherSuite::kAes128GcmSha256_128});
   ASSERT_TRUE(result.ok());
-  EXPECT_EQ(result.value().get(), native_encryptor.get());
+
+  base::RunLoop run_loop;
+  result.value()->SetEncryptionKey(
+      /*key_id=*/1, /*key_material=*/{},
+      base::BindLambdaForTesting([&run_loop, this](webrtc::RTCError error) {
+        EXPECT_TRUE(error.ok());
+        EXPECT_TRUE(main_thread_->BelongsToCurrentThread());
+        run_loop.Quit();
+      }));
+  run_loop.Run();
+}
+
+TEST_F(RTCRtpSenderImplTest,
+       CreateSframeEncryptorReleasesNativeEncryptorOnSignalingThread) {
+  sender_ = CreateSender(/*component=*/nullptr);
+  RTCRtpSenderPlatform& platform_sender = *sender_;
+  bool destroyed = false;
+  bool destroyed_on_signaling_thread = false;
+  webrtc::scoped_refptr<webrtc::SframeEncryptorInterface> native_encryptor =
+      webrtc::make_ref_counted<SignalingThreadSframeEncryptor>(
+          dependency_factory_->GetWebRtcSignalingTaskRunner(),
+          base::BindLambdaForTesting([&](bool on_signaling_thread) {
+            destroyed = true;
+            destroyed_on_signaling_thread = on_signaling_thread;
+          }));
+  EXPECT_CALL(*mock_webrtc_sender_, CreateSframeEncryptorOrError(_))
+      .WillOnce([&native_encryptor] { return std::move(native_encryptor); });
+  webrtc::RTCErrorOr<std::unique_ptr<SframeEncryptorAdapter>> result =
+      platform_sender.CreateSframeEncryptor(
+          {.mode = webrtc::SframeMode::kPerFrame,
+           .cipher_suite = webrtc::SframeCipherSuite::kAes128GcmSha256_128});
+  ASSERT_TRUE(result.ok());
+  std::unique_ptr<SframeEncryptorAdapter> encryptor = result.MoveValue();
+
+  // Release the only reference on the main thread.
+  encryptor.reset();
+  SyncWithSignalingThread();
+
+  EXPECT_TRUE(destroyed);
+  EXPECT_TRUE(destroyed_on_signaling_thread);
+}
+
+TEST_F(RTCRtpSenderImplTest,
+       DestroyingSframeEncryptorDropsInFlightKeyUpdateOnMainThread) {
+  sender_ = CreateSender(/*component=*/nullptr);
+  RTCRtpSenderPlatform& platform_sender = *sender_;
+  webrtc::scoped_refptr<webrtc::SframeEncryptorInterface> native_encryptor =
+      webrtc::make_ref_counted<SignalingThreadSframeEncryptor>(
+          dependency_factory_->GetWebRtcSignalingTaskRunner(),
+          base::DoNothing());
+  EXPECT_CALL(*mock_webrtc_sender_, CreateSframeEncryptorOrError(_))
+      .WillOnce(Return(native_encryptor));
+  webrtc::RTCErrorOr<std::unique_ptr<SframeEncryptorAdapter>> result =
+      platform_sender.CreateSframeEncryptor(
+          {.mode = webrtc::SframeMode::kPerFrame,
+           .cipher_suite = webrtc::SframeCipherSuite::kAes128GcmSha256_128});
+  ASSERT_TRUE(result.ok());
+  std::unique_ptr<SframeEncryptorAdapter> encryptor = result.MoveValue();
+  bool callback_destroyed = false;
+  bool callback_destroyed_on_main_thread = false;
+  encryptor->SetEncryptionKey(
+      /*key_id=*/1, /*key_material=*/{},
+      base::BindOnce(
+          [](base::ScopedClosureRunner, webrtc::RTCError) {
+            ADD_FAILURE() << "Key update reported after destruction";
+          },
+          base::ScopedClosureRunner(base::BindLambdaForTesting([&] {
+            callback_destroyed = true;
+            callback_destroyed_on_main_thread =
+                main_thread_->BelongsToCurrentThread();
+          }))));
+
+  // Destroy while WebRTC still has the key update in flight.
+  encryptor.reset();
+  EXPECT_TRUE(callback_destroyed);
+  EXPECT_TRUE(callback_destroyed_on_main_thread);
+
+  // The result reported by WebRTC afterwards is dropped. It is posted to the
+  // main thread before the sync completes.
+  SyncWithSignalingThread();
 }
 
 TEST_F(RTCRtpSenderImplTest, ReplaceTrackSetsTrack) {

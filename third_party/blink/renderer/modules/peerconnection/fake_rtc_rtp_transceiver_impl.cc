@@ -146,7 +146,7 @@ FakeRTCRtpSenderImpl::CreateEncodedAudioFrameInjector(
   return nullptr;
 }
 
-webrtc::RTCErrorOr<scoped_refptr<webrtc::SframeEncryptorInterface>>
+webrtc::RTCErrorOr<std::unique_ptr<SframeEncryptorAdapter>>
 FakeRTCRtpSenderImpl::CreateSframeEncryptor(
     const webrtc::SframeEncryptorInit& init) {
   return webrtc::RTCError::UnsupportedOperation();

@@ -54,6 +54,7 @@
 #include "third_party/blink/renderer/platform/peerconnection/rtc_rtp_sender_platform.h"
 #include "third_party/blink/renderer/platform/peerconnection/rtc_stats.h"
 #include "third_party/blink/renderer/platform/peerconnection/rtc_void_request.h"
+#include "third_party/blink/renderer/platform/peerconnection/sframe_encryptor_adapter.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
@@ -147,7 +148,7 @@ class FakeRTCRtpSenderPlatform : public RTCRtpSenderPlatform {
     return nullptr;
   }
 
-  webrtc::RTCErrorOr<scoped_refptr<webrtc::SframeEncryptorInterface>>
+  webrtc::RTCErrorOr<std::unique_ptr<SframeEncryptorAdapter>>
   CreateSframeEncryptor(const webrtc::SframeEncryptorInit& init) override {
     return webrtc::RTCError::UnsupportedOperation();
   }

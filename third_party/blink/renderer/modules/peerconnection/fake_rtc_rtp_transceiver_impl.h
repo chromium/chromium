@@ -21,6 +21,7 @@
 #include "third_party/blink/renderer/platform/peerconnection/rtc_rtp_source.h"
 #include "third_party/blink/renderer/platform/peerconnection/rtc_rtp_transceiver_platform.h"
 #include "third_party/blink/renderer/platform/peerconnection/rtc_stats.h"
+#include "third_party/blink/renderer/platform/peerconnection/sframe_encryptor_adapter.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 #include "third_party/blink/renderer/platform/wtf/vector.h"
 #include "third_party/webrtc/api/dtls_transport_interface.h"
@@ -72,7 +73,7 @@ class FakeRTCRtpSenderImpl : public blink::RTCRtpSenderPlatform {
   scoped_refptr<webrtc::EncodedAudioFrameInjectorInterface>
   CreateEncodedAudioFrameInjector(
       webrtc::TargetBitrateCallback bitrate_callback) override;
-  webrtc::RTCErrorOr<scoped_refptr<webrtc::SframeEncryptorInterface>>
+  webrtc::RTCErrorOr<std::unique_ptr<SframeEncryptorAdapter>>
   CreateSframeEncryptor(const webrtc::SframeEncryptorInit& init) override;
   void GenerateKeyFrame(
       const String& rid,

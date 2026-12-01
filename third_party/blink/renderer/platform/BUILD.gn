@@ -1525,6 +1525,8 @@ component("platform") {
     "peerconnection/rtc_video_encoder_media_log.cc",
     "peerconnection/rtc_video_encoder_media_log.h",
     "peerconnection/rtc_void_request.h",
+    "peerconnection/sframe_encryptor_adapter.cc",
+    "peerconnection/sframe_encryptor_adapter.h",
     "peerconnection/stats_collecting_decoder.cc",
     "peerconnection/stats_collecting_decoder.h",
     "peerconnection/stats_collecting_encoder.cc",

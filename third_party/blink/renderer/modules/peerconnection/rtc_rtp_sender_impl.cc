@@ -24,6 +24,7 @@
 #include "third_party/blink/renderer/platform/peerconnection/rtc_rtp_sender_platform.h"
 #include "third_party/blink/renderer/platform/peerconnection/rtc_stats.h"
 #include "third_party/blink/renderer/platform/peerconnection/rtc_void_request.h"
+#include "third_party/blink/renderer/platform/peerconnection/sframe_encryptor_adapter.h"
 #include "third_party/blink/renderer/platform/scheduler/public/post_cross_thread_task.h"
 #include "third_party/blink/renderer/platform/wtf/cross_thread_functional.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
@@ -362,15 +363,17 @@ class RTCRtpSenderImpl::RTCRtpSenderInternal
         webrtc_injector.get());
   }
 
-  webrtc::RTCErrorOr<scoped_refptr<webrtc::SframeEncryptorInterface>>
+  webrtc::RTCErrorOr<std::unique_ptr<SframeEncryptorAdapter>>
   CreateSframeEncryptor(const webrtc::SframeEncryptorInit& init) {
     DCHECK(main_task_runner_->BelongsToCurrentThread());
     auto sframe_encryptor = webrtc_sender_->CreateSframeEncryptorOrError(init);
     if (!sframe_encryptor.ok()) {
       return sframe_encryptor.MoveError();
     }
-    return scoped_refptr<webrtc::SframeEncryptorInterface>(
-        sframe_encryptor.value().get());
+    return std::make_unique<SframeEncryptorAdapter>(
+        main_task_runner_, signaling_task_runner_,
+        scoped_refptr<webrtc::SframeEncryptorInterface>(
+            sframe_encryptor.value().get()));
   }
 
   RTCEncodedAudioStreamTransformer* GetEncodedAudioStreamTransformer() const {
@@ -677,7 +680,7 @@ RTCRtpSenderImpl::CreateEncodedAudioFrameInjector(
       std::move(bitrate_callback));
 }
 
-webrtc::RTCErrorOr<scoped_refptr<webrtc::SframeEncryptorInterface>>
+webrtc::RTCErrorOr<std::unique_ptr<SframeEncryptorAdapter>>
 RTCRtpSenderImpl::CreateSframeEncryptor(
     const webrtc::SframeEncryptorInit& init) {
   return internal_->CreateSframeEncryptor(init);

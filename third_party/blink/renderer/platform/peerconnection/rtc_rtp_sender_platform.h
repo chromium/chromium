@@ -10,6 +10,7 @@
 
 #include "base/memory/scoped_refptr.h"
 #include "third_party/blink/renderer/platform/peerconnection/rtc_stats.h"
+#include "third_party/blink/renderer/platform/peerconnection/sframe_encryptor_adapter.h"
 #include "third_party/blink/renderer/platform/platform_export.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
@@ -76,9 +77,10 @@ class PLATFORM_EXPORT RTCRtpSenderPlatform {
   virtual scoped_refptr<webrtc::EncodedAudioFrameInjectorInterface>
   CreateEncodedAudioFrameInjector(
       webrtc::TargetBitrateCallback bitrate_callback) = 0;
-  // Creates the WebRTC-layer Sframe encryptor for this sender and returns a
-  // handle used for key management, or an error if it could not be created.
-  virtual webrtc::RTCErrorOr<scoped_refptr<webrtc::SframeEncryptorInterface>>
+  // Creates the WebRTC-layer Sframe encryptor for this sender and returns an
+  // adapter used for key management on the renderer main thread, or an error
+  // if it could not be created.
+  virtual webrtc::RTCErrorOr<std::unique_ptr<SframeEncryptorAdapter>>
   CreateSframeEncryptor(const webrtc::SframeEncryptorInit& init) = 0;
 
   // Asynchronously selects active encoding layers matching `rid` (or all active
