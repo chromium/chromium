@@ -18,6 +18,16 @@
 + (NSString*)createValidRemoteActorURLForDomain:(NSString*)domain
                                          gaiaID:(NSString*)gaiaID;
 
+// Generates a symmetric key in the Keychain (with Keychain access group
+// override cleared so simulator queries succeed), encrypts a Remote Actor
+// password upload request for `domain` and `gaiaID` (populating
+// `existing_credential_options.user_has_already_consented` when
+// `userHasAlreadyConsented` is `YES`), and returns the resulting Remote Actor
+// URL string (or `nil` on failure).
++ (NSString*)createValidRemoteActorURLForDomain:(NSString*)domain
+                                         gaiaID:(NSString*)gaiaID
+                        userHasAlreadyConsented:(BOOL)userHasAlreadyConsented;
+
 // Removes the test Remote Actor symmetric key from the Keychain and resets the
 // Keychain access group override.
 + (void)cleanUpRemoteActorKeychain;

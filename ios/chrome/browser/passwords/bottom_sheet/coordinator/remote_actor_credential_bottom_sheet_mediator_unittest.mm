@@ -24,6 +24,8 @@
 #import "base/time/time.h"
 #import "base/values.h"
 #import "components/autofill/ios/browser/form_suggestion.h"
+#import "components/device_reauth/device_auth_availability_checker.h"
+#import "components/device_reauth/device_authenticator.h"
 #import "components/password_manager/core/browser/password_form.h"
 #import "components/password_manager/core/browser/password_store/password_form_converters.h"
 #import "components/password_manager/core/browser/password_store/test_password_store.h"
@@ -34,6 +36,7 @@
 #import "components/password_manager/core/browser/remote_actor/remote_actor_credential_sharing_service.h"
 #import "components/password_manager/core/browser/stub_password_manager_client.h"
 #import "components/password_manager/core/common/password_manager_pref_names.h"
+#import "components/password_manager/core/common/remote_actor/remote_actor_features.h"
 #import "components/password_manager/ios/features.h"
 #import "components/prefs/pref_registry_simple.h"
 #import "components/prefs/testing_pref_service.h"
@@ -100,6 +103,62 @@ struct MediatorDependencies {
   // Username and password to set in the request's `new_credential_options`.
   std::optional<std::pair<std::string, std::string>> new_credential =
       std::nullopt;
+  bool user_has_already_consented = false;
+};
+
+class FakeDeviceAuthAvailabilityChecker final
+    : public device_reauth::DeviceAuthAvailabilityChecker {
+ public:
+  bool CanAuthenticateWithBiometrics() override { return true; }
+  bool CanAuthenticateWithBiometricOrScreenLock() override { return true; }
+};
+
+class FakeDeviceAuthenticator final
+    : public device_reauth::DeviceAuthenticator {
+ public:
+  explicit FakeDeviceAuthenticator(bool* authenticate_called)
+      : authenticate_called_(authenticate_called) {}
+
+  bool CanAuthenticateWithBiometrics() override { return true; }
+  bool CanAuthenticateWithBiometricOrScreenLock() override { return true; }
+  void AuthenticateWithMessage(const std::u16string& message,
+                               AuthenticateCallback callback) override {
+    *authenticate_called_ = true;
+    std::move(callback).Run(true);
+  }
+  void Cancel() override {
+    // No-op.
+  }
+
+ private:
+  raw_ptr<bool> authenticate_called_;
+};
+
+// Password manager client requiring device reauthentication and recording
+// whether an authenticator was requested.
+class ReauthRequiringPasswordManagerClient final
+    : public password_manager::StubPasswordManagerClient {
+ public:
+  std::unique_ptr<device_reauth::DeviceAuthAvailabilityChecker>
+  GetDeviceAuthAvailabilityChecker() override {
+    return std::make_unique<FakeDeviceAuthAvailabilityChecker>();
+  }
+  std::unique_ptr<device_reauth::DeviceAuthenticator> GetDeviceAuthenticator()
+      override {
+    get_authenticator_called = true;
+    return std::make_unique<FakeDeviceAuthenticator>(&authenticate_called);
+  }
+  bool IsReauthBeforeFillingRequired(
+      device_reauth::DeviceAuthAvailabilityChecker* checker) override {
+    return true;
+  }
+  bool IsReauthBeforeFillingRequiredLegacy(
+      device_reauth::DeviceAuthenticator* authenticator) override {
+    return true;
+  }
+
+  bool get_authenticator_called = false;
+  bool authenticate_called = false;
 };
 
 }  // namespace
@@ -147,6 +206,10 @@ class RemoteActorCredentialBottomSheetMediatorTest : public PlatformTest {
       request.mutable_new_credential_options()->set_password(
           dependencies.new_credential->second);
     }
+    if (dependencies.user_has_already_consented) {
+      request.mutable_existing_credential_options()
+          ->set_user_has_already_consented(true);
+    }
     RemoteActorCredentialBottomSheetMediator* mediator =
         [[RemoteActorCredentialBottomSheetMediator alloc]
             initWithIdentityManager:dependencies.identity_manager
@@ -172,19 +235,31 @@ class RemoteActorCredentialBottomSheetMediatorTest : public PlatformTest {
       std::optional<std::pair<std::string, std::string>> new_credential =
           std::nullopt,
       std::optional<password_manager::PasswordManagerClient*> client =
-          std::nullopt) {
+          std::nullopt,
+      bool user_has_already_consented = false) {
     AccountInfo account = identity_test_env_.MakePrimaryAccountAvailable(
         "user@gmail.com", signin::ConsentLevel::kSignin);
     return CreateMediator(
-        kTestDomain, {.gaia_id = account.GetGaiaId().ToString(),
-                      .identity_manager = identity_test_env_.identity_manager(),
-                      .sync_service = &sync_service_,
-                      .profile_store = profile_store_.get(),
-                      .account_store = account_store_.get(),
-                      .client = client.value_or(&password_manager_client_),
-                      .pref_service = &pref_service_,
-                      .sharing_service = sharing_service,
-                      .new_credential = std::move(new_credential)});
+        kTestDomain,
+        {.gaia_id = account.GetGaiaId().ToString(),
+         .identity_manager = identity_test_env_.identity_manager(),
+         .sync_service = &sync_service_,
+         .profile_store = profile_store_.get(),
+         .account_store = account_store_.get(),
+         .client = client.value_or(&password_manager_client_),
+         .pref_service = &pref_service_,
+         .sharing_service = sharing_service,
+         .new_credential = std::move(new_credential),
+         .user_has_already_consented = user_has_already_consented});
+  }
+
+  // Adds a test credential for `username` and `password` to `account_store_`.
+  void AddAccountCredential(std::u16string username, std::u16string password) {
+    base::test::TestFuture<void> added_future;
+    account_store_->AddLogin(password_manager::FromPasswordForm(*CreateTestForm(
+                                 std::move(username), std::move(password))),
+                             added_future.GetCallback());
+    ASSERT_TRUE(added_future.Wait());
   }
 
   // Starts a mediator with a saved credential and selects it, leaving a pending
@@ -318,6 +393,7 @@ class RemoteActorCredentialBottomSheetMediatorTest : public PlatformTest {
           password_manager::IsAccountStore(true));
   password_manager::StubPasswordManagerClient password_manager_client_;
   TestingPrefServiceSimple pref_service_;
+  ReauthRequiringPasswordManagerClient reauth_password_manager_client_;
   FakeRemoteActorCredentialSharingService sharing_service_;
   TestFaviconLoader favicon_loader_;
   id<RemoteActorCredentialBottomSheetConsumer> consumer_;
@@ -975,4 +1051,283 @@ TEST_F(RemoteActorCredentialBottomSheetMediatorTest,
 
   EXPECT_TRUE(password_manager::GetAllLoginsSync(account_store_.get()).empty());
   EXPECT_TRUE(password_manager::GetAllLoginsSync(profile_store_.get()).empty());
+}
+
+// Tests that when `user_has_already_consented` is true,
+// `kRemoteActorCredentialSharingAlreadyConsented` is enabled, and only one
+// credential matches, the mediator pushes the suggestion and loading state
+// immediately, skips device reauthentication, and finishes with confirmation on
+// success.
+TEST_F(RemoteActorCredentialBottomSheetMediatorTest,
+       TestAutoShareWithConsentSingleCredentialSucceedsWithoutReauth) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      password_manager::features::
+          kRemoteActorCredentialSharingAlreadyConsented);
+  AddAccountCredential(kUsername1, kPassword1);
+  mediator_ = CreateMediatorWithSignedInSyncingUser(
+      &sharing_service_, /*new_credential=*/std::nullopt,
+      &reauth_password_manager_client_,
+      /*user_has_already_consented=*/true);
+  [mediator_ setConfirmationFallbackDelayForTesting:base::Seconds(1)];
+
+  OCMExpect([consumer_ setDomain:base::SysUTF8ToNSString(kTestDomain)]);
+  mediator_.consumer = consumer_;
+
+  OCMExpect([consumer_
+      setSuggestions:[OCMArg checkWithBlock:^BOOL(
+                                 NSArray<FormSuggestion*>* suggestions) {
+        return suggestions.count == 1 &&
+               [suggestions[0].value
+                   isEqualToString:base::SysUTF16ToNSString(kUsername1)];
+      }]]);
+  OCMExpect([consumer_ setFaviconAttributes:[OCMArg any]]);
+  OCMExpect([consumer_ showAutoSharingState]);
+  OCMExpect([consumer_ setLoading:YES]);
+
+  [mediator_ start];
+  ASSERT_TRUE(sharing_service_.WaitForSharePassword());
+  ASSERT_TRUE(sharing_service_.HasPendingShare());
+  EXPECT_OCMOCK_VERIFY(consumer_);
+  EXPECT_FALSE(reauth_password_manager_client_.get_authenticator_called);
+  EXPECT_FALSE(reauth_password_manager_client_.authenticate_called);
+
+  OCMExpect([consumer_ showConfirmationState]);
+  sharing_service_.CompleteShare(/*success=*/true);
+  EXPECT_OCMOCK_VERIFY(consumer_);
+  EXPECT_OCMOCK_VERIFY(delegate_);
+
+  OCMExpect([delegate_ mediator:mediator_
+            didFinishWithResult:RemoteActorCredentialSharingResult::kSuccess]);
+  task_environment_.FastForwardUntilNoTasksRemain();
+}
+
+// Tests that attaching the consumer after auto-sharing starts still pushes the
+// loading state along with the domain, suggestion, and favicon.
+TEST_F(RemoteActorCredentialBottomSheetMediatorTest,
+       TestAutoShareConsumerAttachedAfterStartPushesLoadingState) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      password_manager::features::
+          kRemoteActorCredentialSharingAlreadyConsented);
+  AddAccountCredential(kUsername1, kPassword1);
+  mediator_ = CreateMediatorWithSignedInSyncingUser(
+      &sharing_service_, /*new_credential=*/std::nullopt,
+      /*client=*/std::nullopt, /*user_has_already_consented=*/true);
+  [mediator_ setConfirmationFallbackDelayForTesting:base::Seconds(1)];
+
+  [mediator_ start];
+  ASSERT_TRUE(sharing_service_.WaitForSharePassword());
+  ASSERT_TRUE(sharing_service_.HasPendingShare());
+
+  OCMExpect([consumer_ setDomain:base::SysUTF8ToNSString(kTestDomain)]);
+  OCMExpect([consumer_ setSuggestions:[OCMArg any]]);
+  OCMExpect([consumer_ setFaviconAttributes:[OCMArg isNotNil]]);
+  OCMExpect([consumer_ showAutoSharingState]);
+  OCMExpect([consumer_ setLoading:YES]);
+  mediator_.consumer = consumer_;
+  EXPECT_OCMOCK_VERIFY(consumer_);
+
+  OCMExpect([consumer_ showConfirmationState]);
+  sharing_service_.CompleteShare(/*success=*/true);
+  EXPECT_OCMOCK_VERIFY(consumer_);
+
+  OCMExpect([delegate_ mediator:mediator_
+            didFinishWithResult:RemoteActorCredentialSharingResult::kSuccess]);
+  task_environment_.FastForwardUntilNoTasksRemain();
+}
+
+// Tests that cancelling while an auto-shared upload is in flight reports
+// `kUserCancelledDialog`.
+TEST_F(RemoteActorCredentialBottomSheetMediatorTest,
+       TestAutoShareWithConsentCancelWhileUploadingReportsCancelled) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      password_manager::features::
+          kRemoteActorCredentialSharingAlreadyConsented);
+  AddAccountCredential(kUsername1, kPassword1);
+  mediator_ = CreateMediatorWithSignedInSyncingUser(
+      &sharing_service_, /*new_credential=*/std::nullopt,
+      /*client=*/std::nullopt, /*user_has_already_consented=*/true);
+
+  OCMExpect([consumer_ setDomain:base::SysUTF8ToNSString(kTestDomain)]);
+  mediator_.consumer = consumer_;
+
+  OCMExpect([consumer_ setSuggestions:[OCMArg any]]);
+  OCMExpect([consumer_ setFaviconAttributes:[OCMArg any]]);
+  OCMExpect([consumer_ showAutoSharingState]);
+  OCMExpect([consumer_ setLoading:YES]);
+
+  [mediator_ start];
+  ASSERT_TRUE(sharing_service_.WaitForSharePassword());
+  ASSERT_TRUE(sharing_service_.HasPendingShare());
+  EXPECT_OCMOCK_VERIFY(consumer_);
+
+  OCMExpect([delegate_ mediator:mediator_
+            didFinishWithResult:RemoteActorCredentialSharingResult::
+                                    kUserCancelledDialog]);
+  [mediator_ didCancel];
+  EXPECT_OCMOCK_VERIFY(delegate_);
+
+  [mediator_ disconnect];
+  if (sharing_service_.HasPendingShare()) {
+    sharing_service_.CompleteShare(/*success=*/true);
+  }
+}
+
+// Tests that upload failure during auto-sharing ends the loading state and
+// notifies the delegate with `kSharingFailed`.
+TEST_F(RemoteActorCredentialBottomSheetMediatorTest,
+       TestAutoShareWithConsentSharingFailedStopsLoadingAndFinishes) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      password_manager::features::
+          kRemoteActorCredentialSharingAlreadyConsented);
+  AddAccountCredential(kUsername1, kPassword1);
+  mediator_ = CreateMediatorWithSignedInSyncingUser(
+      &sharing_service_, /*new_credential=*/std::nullopt,
+      /*client=*/std::nullopt, /*user_has_already_consented=*/true);
+
+  OCMExpect([consumer_ setDomain:base::SysUTF8ToNSString(kTestDomain)]);
+  mediator_.consumer = consumer_;
+
+  OCMExpect([consumer_ setSuggestions:[OCMArg any]]);
+  OCMExpect([consumer_ setFaviconAttributes:[OCMArg any]]);
+  OCMExpect([consumer_ showAutoSharingState]);
+  OCMExpect([consumer_ setLoading:YES]);
+
+  [mediator_ start];
+  ASSERT_TRUE(sharing_service_.WaitForSharePassword());
+  ASSERT_TRUE(sharing_service_.HasPendingShare());
+  EXPECT_OCMOCK_VERIFY(consumer_);
+
+  OCMExpect([consumer_ setLoading:NO]);
+  OCMExpect([delegate_
+                 mediator:mediator_
+      didFinishWithResult:RemoteActorCredentialSharingResult::kSharingFailed]);
+  sharing_service_.CompleteShare(/*success=*/false);
+}
+
+// Tests that when `user_has_already_consented` is true and no passwords match,
+// the mediator still shows the no saved passwords UI.
+TEST_F(RemoteActorCredentialBottomSheetMediatorTest,
+       TestAutoShareWithConsentNoPasswordsShowsNoSavedPasswords) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {password_manager::features::
+           kRemoteActorCredentialSharingAlreadyConsented,
+       password_manager::features::kRemoteActorCredentialSharingNoPasswordsUI},
+      {});
+  mediator_ = CreateMediatorWithSignedInSyncingUser(
+      &sharing_service_, /*new_credential=*/std::nullopt,
+      /*client=*/std::nullopt, /*user_has_already_consented=*/true);
+  OCMExpect([consumer_ setDomain:base::SysUTF8ToNSString(kTestDomain)]);
+  mediator_.consumer = consumer_;
+
+  ASSERT_NO_FATAL_FAILURE(StartAndWaitForNoSavedPasswords());
+  EXPECT_OCMOCK_VERIFY(delegate_);
+
+  OCMExpect([delegate_ mediator:mediator_
+            didFinishWithResult:RemoteActorCredentialSharingResult::
+                                    kNoPasswordsFound]);
+  [mediator_ didCancel];
+}
+
+// Tests that when `user_has_already_consented` is true and multiple credentials
+// match, the mediator falls back to interactive selection and device reauth.
+TEST_F(
+    RemoteActorCredentialBottomSheetMediatorTest,
+    TestAutoShareWithConsentMultipleCredentialsUsesNormalSelectionAndReauth) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      password_manager::features::
+          kRemoteActorCredentialSharingAlreadyConsented);
+  AddAccountCredential(kUsername1, kPassword1);
+  AddAccountCredential(kUsername2, kPassword2);
+  mediator_ = CreateMediatorWithSignedInSyncingUser(
+      &sharing_service_, /*new_credential=*/std::nullopt,
+      &reauth_password_manager_client_,
+      /*user_has_already_consented=*/true);
+
+  OCMExpect([consumer_ setDomain:base::SysUTF8ToNSString(kTestDomain)]);
+  mediator_.consumer = consumer_;
+
+  base::test::TestFuture<void> suggestions_future;
+  base::RepeatingClosure suggestions_callback =
+      suggestions_future.GetRepeatingCallback();
+  OCMExpect(
+      [consumer_
+          setSuggestions:[OCMArg checkWithBlock:^BOOL(
+                                     NSArray<FormSuggestion*>* suggestions) {
+            return suggestions.count == 2;
+          }]])
+      .andDo(^(NSInvocation*) {
+        suggestions_callback.Run();
+      });
+  OCMExpect([consumer_ setFaviconAttributes:[OCMArg any]]);
+
+  [mediator_ start];
+  ASSERT_TRUE(suggestions_future.Wait());
+  EXPECT_OCMOCK_VERIFY(consumer_);
+  EXPECT_FALSE(sharing_service_.HasPendingShare());
+  EXPECT_FALSE(reauth_password_manager_client_.get_authenticator_called);
+
+  OCMExpect([consumer_ setLoading:YES]);
+  [mediator_ didSelectCredentialAtIndex:1];
+  EXPECT_TRUE(reauth_password_manager_client_.get_authenticator_called);
+  EXPECT_TRUE(reauth_password_manager_client_.authenticate_called);
+  ASSERT_TRUE(sharing_service_.HasPendingShare());
+
+  OCMExpect([consumer_ showConfirmationState]);
+  sharing_service_.CompleteShare(/*success=*/true);
+  OCMExpect([delegate_ mediator:mediator_
+            didFinishWithResult:RemoteActorCredentialSharingResult::kSuccess]);
+  task_environment_.FastForwardUntilNoTasksRemain();
+}
+
+// Tests that when the `kRemoteActorCredentialSharingAlreadyConsented` kill
+// switch is disabled, `user_has_already_consented` is ignored even when only
+// one credential matches, falling back to interactive selection and device
+// reauth.
+TEST_F(RemoteActorCredentialBottomSheetMediatorTest,
+       TestAutoShareWithConsentIgnoredWhenFlagDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      password_manager::features::
+          kRemoteActorCredentialSharingAlreadyConsented);
+  AddAccountCredential(kUsername1, kPassword1);
+  mediator_ = CreateMediatorWithSignedInSyncingUser(
+      &sharing_service_, /*new_credential=*/std::nullopt,
+      &reauth_password_manager_client_,
+      /*user_has_already_consented=*/true);
+
+  OCMExpect([consumer_ setDomain:base::SysUTF8ToNSString(kTestDomain)]);
+  mediator_.consumer = consumer_;
+
+  base::test::TestFuture<void> suggestions_future;
+  base::RepeatingClosure suggestions_callback =
+      suggestions_future.GetRepeatingCallback();
+  OCMExpect(
+      [consumer_
+          setSuggestions:[OCMArg checkWithBlock:^BOOL(
+                                     NSArray<FormSuggestion*>* suggestions) {
+            return suggestions.count == 1;
+          }]])
+      .andDo(^(NSInvocation*) {
+        suggestions_callback.Run();
+      });
+  OCMExpect([consumer_ setFaviconAttributes:[OCMArg any]]);
+
+  [mediator_ start];
+  ASSERT_TRUE(suggestions_future.Wait());
+  EXPECT_OCMOCK_VERIFY(consumer_);
+  EXPECT_FALSE(sharing_service_.HasPendingShare());
+  EXPECT_FALSE(reauth_password_manager_client_.get_authenticator_called);
+
+  OCMExpect([consumer_ setLoading:YES]);
+  [mediator_ didSelectCredentialAtIndex:0];
+  EXPECT_TRUE(reauth_password_manager_client_.get_authenticator_called);
+  EXPECT_TRUE(reauth_password_manager_client_.authenticate_called);
+  ASSERT_TRUE(sharing_service_.HasPendingShare());
+
+  OCMExpect([consumer_ showConfirmationState]);
+  sharing_service_.CompleteShare(/*success=*/true);
+  OCMExpect([delegate_ mediator:mediator_
+            didFinishWithResult:RemoteActorCredentialSharingResult::kSuccess]);
+  task_environment_.FastForwardUntilNoTasksRemain();
 }

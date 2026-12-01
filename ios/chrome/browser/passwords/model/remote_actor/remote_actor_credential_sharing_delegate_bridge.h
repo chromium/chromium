@@ -42,6 +42,12 @@ using RemoteActorCredentialSelectionCallback = base::OnceCallback<void(
                                       (RemoteActorCredentialSelectionCallback)
                                           callback;
 
+// Called when a single matching credential is being shared automatically for
+// `origin` without user selection or reauthentication.
+- (void)didStartAutoSharingCredential:
+            (const password_manager::PasswordForm&)credential
+                               origin:(const url::Origin&)origin;
+
 @end
 
 // Bridge forwarding C++ `RemoteActorCredentialSharingController::Delegate`
@@ -63,6 +69,8 @@ class RemoteActorCredentialSharingDelegateBridge final
       std::vector<std::unique_ptr<password_manager::PasswordForm>> credentials,
       const url::Origin& origin,
       base::OnceCallback<void(CredentialOrError)> callback) override;
+  void OnAutoSharingCredential(const password_manager::PasswordForm& credential,
+                               const url::Origin& origin) override;
 
  private:
   __weak id<RemoteActorCredentialSharingDelegate> delegate_ = nil;

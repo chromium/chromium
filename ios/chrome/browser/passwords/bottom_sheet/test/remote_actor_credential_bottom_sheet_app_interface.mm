@@ -23,6 +23,14 @@
 
 + (NSString*)createValidRemoteActorURLForDomain:(NSString*)domain
                                          gaiaID:(NSString*)gaiaID {
+  return [self createValidRemoteActorURLForDomain:domain
+                                           gaiaID:gaiaID
+                          userHasAlreadyConsented:NO];
+}
+
++ (NSString*)createValidRemoteActorURLForDomain:(NSString*)domain
+                                         gaiaID:(NSString*)gaiaID
+                        userHasAlreadyConsented:(BOOL)userHasAlreadyConsented {
   SetRemoteActorKeychainAccessGroupOverrideForTesting(nil);
 
   std::vector<uint8_t> key = crypto::RandBytesAsVector(32);
@@ -35,6 +43,10 @@
   request.set_gaia_id(base::SysNSStringToUTF8(gaiaID));
   request.set_domain(base::SysNSStringToUTF8(domain));
   request.set_task_id("task-123");
+  if (userHasAlreadyConsented) {
+    request.mutable_existing_credential_options()
+        ->set_user_has_already_consented(true);
+  }
 
   std::optional<std::pair<std::string, std::string>> encrypted =
       CreateEncryptedRemoteActorPayloadForTesting(request, key);

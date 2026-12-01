@@ -8,15 +8,19 @@
 
 #import <memory>
 #import <string>
+#import <string_view>
 #import <utility>
 #import <vector>
 
+#import "base/apple/foundation_util.h"
 #import "base/functional/bind.h"
 #import "base/functional/callback.h"
 #import "base/memory/raw_ptr.h"
 #import "base/run_loop.h"
 #import "base/strings/utf_string_conversions.h"
 #import "base/test/ios/wait_util.h"
+#import "base/test/run_until.h"
+#import "base/test/scoped_feature_list.h"
 #import "base/test/test_future.h"
 #import "components/keyed_service/core/service_access_type.h"
 #import "components/password_manager/core/browser/password_form.h"
@@ -26,7 +30,9 @@
 #import "components/password_manager/core/browser/password_store/test_password_store.h"
 #import "components/password_manager/core/browser/password_string.h"
 #import "components/password_manager/core/browser/remote_actor/remote_actor_credential_sharing_result.h"
+#import "components/password_manager/core/common/remote_actor/remote_actor_features.h"
 #import "components/signin/public/base/signin_metrics.h"
+#import "components/strings/grit/components_strings.h"
 #import "google_apis/gaia/gaia_id.h"
 #import "ios/chrome/browser/device_reauth/model/fake_reauthentication_service_util.h"
 #import "ios/chrome/browser/device_reauth/model/reauthentication_service_factory.h"
@@ -52,6 +58,10 @@
 #import "ios/chrome/browser/signin/model/fake_system_identity_manager.h"
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
 #import "ios/chrome/browser/sync/model/test_sync_service_utils.h"
+#import "ios/chrome/common/string_util.h"
+#import "ios/chrome/common/ui/confirmation_alert/constants.h"
+#import "ios/chrome/grit/ios_strings.h"
+#import "ios/chrome/test/app/uikit_test_util.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/chrome/test/scoped_key_window.h"
 #import "ios/web/public/test/fakes/fake_web_client.h"
@@ -59,8 +69,11 @@
 #import "ios/web/public/test/web_task_environment.h"
 #import "ios/web/public/web_state.h"
 #import "testing/gtest/include/gtest/gtest.h"
+#import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
+#import "ui/base/l10n/l10n_util.h"
+#import "ui/base/l10n/l10n_util_mac.h"
 #import "url/gurl.h"
 
 namespace {
@@ -87,10 +100,6 @@ class RemoteActorCredentialBottomSheetCoordinatorTest : public PlatformTest {
 
     animations_were_enabled_ = [UIView areAnimationsEnabled];
     [UIView setAnimationsEnabled:NO];
-
-    auto sharing_service =
-        std::make_unique<FakeRemoteActorCredentialSharingService>();
-    fake_sharing_service_ = sharing_service.get();
 
     TestProfileIOS::Builder builder;
     // The fake reauthentication module can't attempt reauthentication by
@@ -120,6 +129,9 @@ class RemoteActorCredentialBottomSheetCoordinatorTest : public PlatformTest {
                            password_manager::TestPasswordStore,
                            password_manager::IsAccountStore>,
                        password_manager::kAccountStore));
+    auto fake_sharing_service =
+        std::make_unique<FakeRemoteActorCredentialSharingService>();
+    fake_sharing_service_ = fake_sharing_service.get();
     builder.AddTestingFactory(
         IOSChromeRemoteActorCredentialSharingServiceFactory::GetInstance(),
         base::BindOnce(
@@ -127,7 +139,7 @@ class RemoteActorCredentialBottomSheetCoordinatorTest : public PlatformTest {
                ProfileIOS& profile) -> std::unique_ptr<KeyedService> {
               return service;
             },
-            std::move(sharing_service)));
+            std::move(fake_sharing_service)));
 
     profile_ = profile_manager_.AddProfileWithBuilder(std::move(builder));
 
@@ -192,6 +204,29 @@ class RemoteActorCredentialBottomSheetCoordinatorTest : public PlatformTest {
       const {
     return IOSChromeAccountPasswordStoreFactory::GetForProfile(
         profile_.get(), ServiceAccessType::EXPLICIT_ACCESS);
+  }
+
+  // Adds a credential to the account password store for `kRequestSignonRealm`.
+  void AddAccountCredential(std::u16string username, std::u16string password) {
+    password_manager::PasswordForm saved_form;
+    saved_form.url = GURL(kRequestSignonRealm);
+    saved_form.signon_realm = kRequestSignonRealm;
+    saved_form.username_value = std::move(username);
+    saved_form.password_value =
+        password_manager::PasswordString(std::move(password));
+    base::test::TestFuture<void> added_future;
+    GetAccountStore()->AddLogin(password_manager::FromPasswordForm(saved_form),
+                                added_future.GetCallback());
+    ASSERT_TRUE(added_future.Wait());
+  }
+
+  // Waits for any active presentation transition on `base_view_controller_`.
+  void WaitForPresentationTransition() {
+    ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+        base::test::ios::kWaitForUIElementTimeout, ^bool {
+          return base_view_controller_.presentedViewController != nil &&
+                 base_view_controller_.transitionCoordinator == nil;
+        }));
   }
 
   // Creates and starts `coordinator_` for `request`, forwarding its result to
@@ -298,4 +333,99 @@ TEST_F(RemoteActorCredentialBottomSheetCoordinatorTest,
   EXPECT_EQ(base::UTF16ToUTF8(forms[0].username_value), kProvidedUsername);
   EXPECT_EQ(base::UTF16ToUTF8(forms[0].password_value.value()),
             kProvidedPassword);
+}
+
+// Tests that when `user_has_already_consented` is true and only one credential
+// matches, the coordinator presents the bottom sheet and shares the credential
+// automatically without waiting for user confirmation.
+TEST_F(RemoteActorCredentialBottomSheetCoordinatorTest,
+       PresentsBottomSheetAndAutoSharesWhenUserHasAlreadyConsented) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      password_manager::features::
+          kRemoteActorCredentialSharingAlreadyConsented);
+  AddAccountCredential(u"saved_user@example.com", u"saved_secret");
+
+  remote_actor::proto::RemoteActorPasswordUploadRequest request = MakeRequest();
+  request.mutable_existing_credential_options()->set_user_has_already_consented(
+      true);
+  StartCoordinator(std::move(request));
+
+  ASSERT_TRUE(fake_sharing_service_->WaitForSharePassword());
+  WaitForPresentationTransition();
+  ASSERT_TRUE([base_view_controller_.presentedViewController
+      isKindOfClass:[RemoteActorCredentialBottomSheetViewController class]]);
+  RemoteActorCredentialBottomSheetViewController* bottom_sheet =
+      base::apple::ObjCCastStrict<
+          RemoteActorCredentialBottomSheetViewController>(
+          base_view_controller_.presentedViewController);
+  EXPECT_NSEQ(
+      bottom_sheet.titleLabel.text,
+      l10n_util::GetNSString(IDS_IOS_PASSWORD_SHARING_STATUS_PROGRESS_TITLE));
+  EXPECT_FALSE(bottom_sheet.subtitleString);
+  UITextView* subtitle_view = chrome_test_util::FindViewById<UITextView>(
+      bottom_sheet.view, kConfirmationAlertSubtitleAccessibilityIdentifier);
+  EXPECT_TRUE(!subtitle_view || subtitle_view.hidden);
+  ASSERT_TRUE(fake_sharing_service_->last_params().has_value());
+  EXPECT_EQ(
+      fake_sharing_service_->last_params()->password_data.username_value(),
+      "saved_user@example.com");
+
+  fake_sharing_service_->CompleteShare(/*success=*/true);
+  [coordinator_ stop];
+  coordinator_ = nil;
+  ASSERT_TRUE(result_future_.Wait());
+  EXPECT_EQ(result_future_.Get(), RemoteActorCredentialSharingResult::kSuccess);
+}
+
+// Tests that when the `kRemoteActorCredentialSharingAlreadyConsented` kill
+// switch is disabled, `user_has_already_consented` is ignored and the
+// coordinator waits for manual confirmation without auto-sharing.
+TEST_F(RemoteActorCredentialBottomSheetCoordinatorTest,
+       PresentsBottomSheetWithoutAutoSharingWhenKillSwitchDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      password_manager::features::
+          kRemoteActorCredentialSharingAlreadyConsented);
+  AddAccountCredential(u"saved_user@example.com", u"saved_secret");
+
+  remote_actor::proto::RemoteActorPasswordUploadRequest request = MakeRequest();
+  request.mutable_existing_credential_options()->set_user_has_already_consented(
+      true);
+  StartCoordinator(std::move(request));
+
+  WaitForPresentationTransition();
+  ASSERT_TRUE([base_view_controller_.presentedViewController
+      isKindOfClass:[RemoteActorCredentialBottomSheetViewController class]]);
+  RemoteActorCredentialBottomSheetViewController* bottom_sheet =
+      base::apple::ObjCCastStrict<
+          RemoteActorCredentialBottomSheetViewController>(
+          base_view_controller_.presentedViewController);
+  // Wait for the password store query to finish and enable manual confirmation
+  // rather than auto-sharing.
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return bottom_sheet.primaryActionButton.enabled; }));
+  EXPECT_NSEQ(bottom_sheet.titleLabel.text,
+              l10n_util::GetNSStringF(
+                  IDS_REMOTE_ACTOR_SHARING_DIALOG_TITLE,
+                  l10n_util::GetStringUTF16(IDS_REMOTE_ACTOR_GEMINI_NAME),
+                  base::UTF8ToUTF16(std::string_view(kRequestDomain))));
+  NSString* expected_subtitle =
+      ParseStringWithLinks(
+          l10n_util::GetNSStringF(
+              IDS_REMOTE_ACTOR_SHARING_DIALOG_SUBTITLE, u"BEGIN_LINK",
+              u"END_LINK",
+              l10n_util::GetStringUTF16(IDS_REMOTE_ACTOR_GEMINI_NAME)))
+          .string;
+  EXPECT_NSEQ(bottom_sheet.subtitleString, expected_subtitle);
+  UITextView* subtitle_view = chrome_test_util::FindViewById<UITextView>(
+      bottom_sheet.view, kConfirmationAlertSubtitleAccessibilityIdentifier);
+  ASSERT_TRUE(subtitle_view);
+  EXPECT_FALSE(subtitle_view.hidden);
+  EXPECT_FALSE(fake_sharing_service_->HasPendingShare());
+
+  [coordinator_ stop];
+  coordinator_ = nil;
+  ASSERT_TRUE(result_future_.Wait());
+  EXPECT_EQ(result_future_.Get(),
+            RemoteActorCredentialSharingResult::kUserCancelledDialog);
 }

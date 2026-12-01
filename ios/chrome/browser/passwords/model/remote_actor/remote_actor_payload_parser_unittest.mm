@@ -441,4 +441,63 @@ TEST_F(RemoteActorPayloadParserTest, PreservesKeychainKeyOnFailedDecryption) {
       nil, kRemoteActorKeychainAccount, kRemoteActorKeychainService);
 }
 
+// Tests that `existing_credential_options.user_has_already_consented`
+// round-trips accurately for true, explicit false, and omitted options.
+TEST_F(RemoteActorPayloadParserTest,
+       RoundtripExistingCredentialOptionsUserHasAlreadyConsented) {
+  std::vector<uint8_t> key = CreateRandomKey();
+
+  // Omitted `options` oneof defaults to unset / false.
+  {
+    RemoteActorPasswordUploadRequest request = CreateValidRequest();
+    std::optional<std::pair<std::string, std::string>> encrypted =
+        CreateEncryptedRemoteActorPayloadForTesting(request, key);
+    ASSERT_TRUE(encrypted.has_value());
+
+    base::expected<RemoteActorPasswordUploadRequest, RemoteActorParsingError>
+        result =
+            ParseRemoteActorPayload(encrypted->first, encrypted->second, key);
+    ASSERT_TRUE(result.has_value());
+    EXPECT_FALSE(result->has_existing_credential_options());
+    EXPECT_FALSE(
+        result->existing_credential_options().user_has_already_consented());
+  }
+
+  // `existing_credential_options` with `user_has_already_consented = false`.
+  {
+    RemoteActorPasswordUploadRequest request = CreateValidRequest();
+    request.mutable_existing_credential_options()
+        ->set_user_has_already_consented(false);
+    std::optional<std::pair<std::string, std::string>> encrypted =
+        CreateEncryptedRemoteActorPayloadForTesting(request, key);
+    ASSERT_TRUE(encrypted.has_value());
+
+    base::expected<RemoteActorPasswordUploadRequest, RemoteActorParsingError>
+        result =
+            ParseRemoteActorPayload(encrypted->first, encrypted->second, key);
+    ASSERT_TRUE(result.has_value());
+    EXPECT_TRUE(result->has_existing_credential_options());
+    EXPECT_FALSE(
+        result->existing_credential_options().user_has_already_consented());
+  }
+
+  // `existing_credential_options` with `user_has_already_consented = true`.
+  {
+    RemoteActorPasswordUploadRequest request = CreateValidRequest();
+    request.mutable_existing_credential_options()
+        ->set_user_has_already_consented(true);
+    std::optional<std::pair<std::string, std::string>> encrypted =
+        CreateEncryptedRemoteActorPayloadForTesting(request, key);
+    ASSERT_TRUE(encrypted.has_value());
+
+    base::expected<RemoteActorPasswordUploadRequest, RemoteActorParsingError>
+        result =
+            ParseRemoteActorPayload(encrypted->first, encrypted->second, key);
+    ASSERT_TRUE(result.has_value());
+    EXPECT_TRUE(result->has_existing_credential_options());
+    EXPECT_TRUE(
+        result->existing_credential_options().user_has_already_consented());
+  }
+}
+
 }  // namespace

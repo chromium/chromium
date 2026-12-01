@@ -135,6 +135,12 @@ RemoteActorCredentialSharingResult ToSharingResult(
   // result is held back until the user leaves the bottom sheet.
   BOOL _noPasswordsFound;
 
+  // Whether a credential is currently being shared with the remote actor.
+  BOOL _isLoading;
+
+  // Whether the credential is being auto-shared using prior user consent.
+  BOOL _isAutoSharing;
+
   // Timer delaying the end of a successful flow so the confirmation checkmark
   // is visible before the bottom sheet is dismissed.
   base::OneShotTimer _confirmationTimer;
@@ -228,6 +234,12 @@ RemoteActorCredentialSharingResult ToSharingResult(
   _controller->SetActorParameters(actorConfig.actor_type,
                                   actorConfig.oauth_client_id,
                                   actorConfig.task_namespace_id);
+
+  if (_request.has_existing_credential_options() &&
+      _request.existing_credential_options().user_has_already_consented()) {
+    _controller->SetUserHasAlreadyConsented(true);
+  }
+
   _controller->Start(
       _request.gaia_id(), _request.domain(), _request.task_id(),
       base::BindOnce(^(RemoteActorCredentialSharingResult result) {
@@ -268,6 +280,8 @@ RemoteActorCredentialSharingResult ToSharingResult(
   _credentials.clear();
   _origin = url::Origin();
   _request.Clear();
+  _isLoading = NO;
+  _isAutoSharing = NO;
 }
 
 #pragma mark - Properties
@@ -299,6 +313,18 @@ RemoteActorCredentialSharingResult ToSharingResult(
   [self pushStateToConsumer];
 }
 
+- (void)didStartAutoSharingCredential:
+            (const password_manager::PasswordForm&)credential
+                               origin:(const url::Origin&)origin {
+  _origin = origin;
+  _credentials.clear();
+  _credentials.push_back(
+      std::make_unique<password_manager::PasswordForm>(credential));
+  _isLoading = YES;
+  _isAutoSharing = YES;
+  [self pushStateToConsumer];
+}
+
 #pragma mark - RemoteActorCredentialBottomSheetMutator
 
 - (void)didSelectCredentialAtIndex:(NSInteger)index {
@@ -307,6 +333,7 @@ RemoteActorCredentialSharingResult ToSharingResult(
   }
   CHECK_GE(index, 0);
   CHECK_LT(static_cast<size_t>(index), _credentials.size());
+  _isLoading = YES;
   [_consumer setLoading:YES];
   std::move(_credentialSelectedCallback).Run(*_credentials[index]);
 }
@@ -386,10 +413,17 @@ RemoteActorCredentialSharingResult ToSharingResult(
   }
   [_consumer setSuggestions:suggestions];
   [self fetchFavicon];
+  if (_isAutoSharing) {
+    [_consumer showAutoSharingState];
+  }
+  if (_isLoading) {
+    [_consumer setLoading:YES];
+  }
 }
 
 // Handles the final sharing `result` from the controller.
 - (void)handleSharingResult:(RemoteActorCredentialSharingResult)result {
+  _isLoading = NO;
   // Keeps the sheet open so the user learns why the remote actor can't sign
   // in, until they go back to it. Nothing was shared, so there is no loading
   // state to end.
