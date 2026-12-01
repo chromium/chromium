@@ -66,6 +66,13 @@ class RemoteActorCredentialSharingController : public PasswordStoreConsumer {
         std::vector<std::unique_ptr<PasswordForm>> credentials,
         const url::Origin& origin,
         base::OnceCallback<void(CredentialOrError)> callback) = 0;
+
+    // Called when a single matching credential is being shared automatically
+    // without user selection. Device reauthentication is only skipped on iOS
+    // (matching `SetUserHasAlreadyConsented()`); other platforms still execute
+    // `AuthenticateIfNeeded()`.
+    virtual void OnAutoSharingCredential(const PasswordForm& credential,
+                                         const url::Origin& origin);
   };
 
   // `identity_manager`, `sync_service`, `profile_store`, `account_store`,
@@ -104,6 +111,14 @@ class RemoteActorCredentialSharingController : public PasswordStoreConsumer {
   void SetActorParameters(RemoteActorType actor_type,
                           std::string_view actor_oauth_client_id,
                           std::optional<int> task_namespace_id);
+
+  // Configures whether the user has already consented to sharing an existing
+  // credential via `Start()` when only a single non-weak (exact or affiliated)
+  // matching credential exists, skipping credential selection (and device
+  // reauthentication on iOS). Ignored when
+  // `kRemoteActorCredentialSharingAlreadyConsented` is disabled. Must be called
+  // before `Start()`.
+  void SetUserHasAlreadyConsented(bool user_has_already_consented);
 
   // Returns whether `Start()` was called and the result was not reported yet.
   bool IsActive() const;
@@ -174,6 +189,9 @@ class RemoteActorCredentialSharingController : public PasswordStoreConsumer {
   std::string actor_oauth_client_id_;
   // Optional override for the remote actor's task ID namespace.
   std::optional<int> task_namespace_id_;
+  // Whether to auto-share a single matching credential without selection or
+  // device reauthentication.
+  bool user_has_already_consented_ = false;
   // The callback to return the result to the caller.
   ResultCallback callback_;
   // Whether a final result has already been recorded to UMA for this flow.
