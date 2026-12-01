@@ -4,11 +4,13 @@
 
 #include "net/cert/ct_log_verifier.h"
 
+#include <stddef.h>
 #include <stdint.h>
 
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -18,8 +20,12 @@
 #include "base/strings/string_view_util.h"
 #include "base/time/time.h"
 #include "crypto/hash.h"
+#include "crypto/keypair.h"
+#include "crypto/sign.h"
+#include "crypto/test_support.h"
 #include "net/base/hash_value.h"
 #include "net/cert/ct_log_verifier_util.h"
+#include "net/cert/ct_serialization.h"
 #include "net/cert/merkle_audit_proof.h"
 #include "net/cert/merkle_consistency_proof.h"
 #include "net/cert/signed_certificate_timestamp.h"
@@ -486,6 +492,159 @@ TEST_F(CTLogVerifierTest, ExcessDataInPublicKey) {
   scoped_refptr<const CTLogVerifier> log =
       CTLogVerifier::Create(key, "testlog");
   EXPECT_FALSE(log);
+}
+
+TEST_F(CTLogVerifierTest, VerifiesRsa2048Key) {
+  crypto::keypair::PrivateKey private_key =
+      crypto::test::FixedRsa2048PrivateKeyForTesting();
+  std::vector<uint8_t> spki = private_key.ToSubjectPublicKeyInfo();
+
+  scoped_refptr<const CTLogVerifier> log =
+      CTLogVerifier::Create(base::as_string_view(spki), "rsalog");
+  ASSERT_TRUE(log);
+  EXPECT_EQ(base::as_string_view(crypto::hash::Sha256(spki)), log->key_id());
+
+  ct::SignedTreeHead sth;
+  ASSERT_TRUE(ct::GetSampleSignedTreeHead(&sth));
+  sth.log_id = log->key_id();
+
+  std::string serialized_data;
+  ASSERT_TRUE(ct::EncodeTreeHeadSignature(sth, &serialized_data));
+  std::vector<uint8_t> sig =
+      crypto::sign::Sign(crypto::sign::RSA_PKCS1_SHA256, private_key,
+                         base::as_byte_span(serialized_data));
+
+  sth.signature.hash_algorithm = ct::DigitallySigned::HASH_ALGO_SHA256;
+  sth.signature.signature_algorithm = ct::DigitallySigned::SIG_ALGO_RSA;
+  sth.signature.signature_data = std::string(base::as_string_view(sig));
+
+  EXPECT_TRUE(log->VerifySignedTreeHead(sth));
+
+  ct::SignedTreeHead wrong_sig_algo = sth;
+  wrong_sig_algo.signature.signature_algorithm =
+      ct::DigitallySigned::SIG_ALGO_ECDSA;
+  EXPECT_FALSE(log->VerifySignedTreeHead(wrong_sig_algo));
+
+  ct::SignedTreeHead wrong_hash_algo = sth;
+  wrong_hash_algo.signature.hash_algorithm =
+      ct::DigitallySigned::HASH_ALGO_SHA384;
+  EXPECT_FALSE(log->VerifySignedTreeHead(wrong_hash_algo));
+  wrong_hash_algo.signature.hash_algorithm =
+      ct::DigitallySigned::HASH_ALGO_SHA512;
+  EXPECT_FALSE(log->VerifySignedTreeHead(wrong_hash_algo));
+
+  ct::SignedTreeHead bad_sig = sth;
+  bad_sig.signature.signature_data[0] ^= 0xff;
+  EXPECT_FALSE(log->VerifySignedTreeHead(bad_sig));
+
+  ct::SignedTreeHead empty_sig = sth;
+  empty_sig.signature.signature_data.clear();
+  EXPECT_FALSE(log->VerifySignedTreeHead(empty_sig));
+
+  ct::SignedEntryData cert_entry;
+  ct::GetX509CertSignedEntry(&cert_entry);
+  auto sct = base::MakeRefCounted<ct::SignedCertificateTimestamp>();
+  sct->version = ct::SignedCertificateTimestamp::V1;
+  sct->log_id = log->key_id();
+  sct->timestamp = sth.timestamp;
+
+  std::string serialized_entry;
+  std::string serialized_sct_data;
+  ASSERT_TRUE(ct::EncodeSignedEntry(cert_entry, &serialized_entry));
+  ASSERT_TRUE(ct::EncodeV1SCTSignedData(sct->timestamp, serialized_entry,
+                                        sct->extensions, &serialized_sct_data));
+  std::vector<uint8_t> sct_sig =
+      crypto::sign::Sign(crypto::sign::RSA_PKCS1_SHA256, private_key,
+                         base::as_byte_span(serialized_sct_data));
+  sct->signature.hash_algorithm = ct::DigitallySigned::HASH_ALGO_SHA256;
+  sct->signature.signature_algorithm = ct::DigitallySigned::SIG_ALGO_RSA;
+  sct->signature.signature_data = std::string(base::as_string_view(sct_sig));
+  EXPECT_TRUE(log->Verify(cert_entry, *sct));
+
+  sct->signature.signature_data.clear();
+  EXPECT_FALSE(log->Verify(cert_entry, *sct));
+}
+
+TEST_F(CTLogVerifierTest, VerifiesEcP384Key) {
+  crypto::keypair::PrivateKey private_key =
+      crypto::keypair::PrivateKey::GenerateEcP384();
+  std::vector<uint8_t> spki = private_key.ToSubjectPublicKeyInfo();
+
+  scoped_refptr<const CTLogVerifier> log =
+      CTLogVerifier::Create(base::as_string_view(spki), "ecp384log");
+  ASSERT_TRUE(log);
+  EXPECT_EQ(base::as_string_view(crypto::hash::Sha256(spki)), log->key_id());
+
+  ct::SignedTreeHead sth;
+  ASSERT_TRUE(ct::GetSampleSignedTreeHead(&sth));
+  sth.log_id = log->key_id();
+
+  std::string serialized_data;
+  ASSERT_TRUE(ct::EncodeTreeHeadSignature(sth, &serialized_data));
+  std::vector<uint8_t> sig =
+      crypto::sign::Sign(crypto::sign::ECDSA_SHA256, private_key,
+                         base::as_byte_span(serialized_data));
+
+  sth.signature.hash_algorithm = ct::DigitallySigned::HASH_ALGO_SHA256;
+  sth.signature.signature_algorithm = ct::DigitallySigned::SIG_ALGO_ECDSA;
+  sth.signature.signature_data = std::string(base::as_string_view(sig));
+  EXPECT_TRUE(log->VerifySignedTreeHead(sth));
+
+  ct::SignedTreeHead wrong_sig_algo = sth;
+  wrong_sig_algo.signature.signature_algorithm =
+      ct::DigitallySigned::SIG_ALGO_RSA;
+  EXPECT_FALSE(log->VerifySignedTreeHead(wrong_sig_algo));
+
+  ct::SignedTreeHead wrong_hash_algo = sth;
+  wrong_hash_algo.signature.hash_algorithm =
+      ct::DigitallySigned::HASH_ALGO_SHA384;
+  EXPECT_FALSE(log->VerifySignedTreeHead(wrong_hash_algo));
+  wrong_hash_algo.signature.hash_algorithm =
+      ct::DigitallySigned::HASH_ALGO_SHA512;
+  EXPECT_FALSE(log->VerifySignedTreeHead(wrong_hash_algo));
+
+  ct::SignedTreeHead empty_sig = sth;
+  empty_sig.signature.signature_data.clear();
+  EXPECT_FALSE(log->VerifySignedTreeHead(empty_sig));
+}
+
+TEST_F(CTLogVerifierTest, RejectsSmallRsaKey) {
+  constexpr std::array<uint8_t, 3> kExponent = {0x01, 0x00, 0x01};
+  for (size_t modulus_bytes : {128u, 255u}) {
+    std::vector<uint8_t> modulus(modulus_bytes, 0x81);
+    std::optional<crypto::keypair::PublicKey> key =
+        crypto::keypair::PublicKey::FromRsaPublicKeyComponents(modulus,
+                                                               kExponent);
+    ASSERT_TRUE(key);
+    std::vector<uint8_t> spki = key->ToSubjectPublicKeyInfo();
+    EXPECT_FALSE(
+        CTLogVerifier::Create(base::as_string_view(spki), "smallrsalog"));
+  }
+
+  std::vector<uint8_t> modulus_2047(256, 0x81);
+  modulus_2047[0] = 0x7f;
+  std::optional<crypto::keypair::PublicKey> key_2047 =
+      crypto::keypair::PublicKey::FromRsaPublicKeyComponents(modulus_2047,
+                                                             kExponent);
+  ASSERT_TRUE(key_2047);
+  std::vector<uint8_t> spki_2047 = key_2047->ToSubjectPublicKeyInfo();
+  EXPECT_FALSE(
+      CTLogVerifier::Create(base::as_string_view(spki_2047), "smallrsalog"));
+}
+
+TEST_F(CTLogVerifierTest, RejectsUnsupportedPublicKeyTypes) {
+  std::vector<uint8_t> ed25519_spki =
+      crypto::test::FixedEd25519PublicKeyForTesting().ToSubjectPublicKeyInfo();
+  EXPECT_FALSE(
+      CTLogVerifier::Create(base::as_string_view(ed25519_spki), "ed25519log"));
+
+  std::vector<uint8_t> mldsa_spki =
+      crypto::test::FixedMldsa44PublicKeyForTesting().ToSubjectPublicKeyInfo();
+  EXPECT_FALSE(
+      CTLogVerifier::Create(base::as_string_view(mldsa_spki), "mldsalog"));
+
+  EXPECT_FALSE(CTLogVerifier::Create("", "emptylog"));
+  EXPECT_FALSE(CTLogVerifier::Create("not a valid spki", "invalidlog"));
 }
 
 TEST_F(CTLogVerifierTest, VerifiesConsistencyProofEdgeCases_EmptyProof) {

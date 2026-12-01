@@ -8,11 +8,11 @@
 #include <string>
 #include <string_view>
 
-#include "base/gtest_prod_util.h"
 #include "base/memory/ref_counted.h"
+#include "crypto/keypair.h"
+#include "crypto/sign.h"
 #include "net/base/net_export.h"
 #include "net/cert/signed_certificate_timestamp.h"
-#include "third_party/boringssl/src/include/openssl/base.h"
 
 namespace net {
 
@@ -68,14 +68,17 @@ class NET_EXPORT CTLogVerifier
                         const std::string& leaf_hash) const;
 
  private:
-  FRIEND_TEST_ALL_PREFIXES(CTLogVerifierTest, VerifySignature);
   friend class base::RefCountedThreadSafe<CTLogVerifier>;
 
-  explicit CTLogVerifier(std::string description);
+  // Constructs a verifier for a log with the given |key_id| (SHA-256 of the
+  // log's SPKI), |description|, |public_key|, and |signature_kind|.
+  // |signature_kind| must be RSA_PKCS1_SHA256 (with an RSA key of at least
+  // 2048 bits) or ECDSA_SHA256 (with an EC key).
+  CTLogVerifier(std::string key_id,
+                std::string description,
+                crypto::keypair::PublicKey public_key,
+                crypto::sign::SignatureKind signature_kind);
   ~CTLogVerifier();
-
-  // Performs crypto-library specific initialization.
-  bool Init(std::string_view public_key);
 
   // Performs the underlying verification using the selected public key. Note
   // that |signature| contains the raw signature data (eg: without any
@@ -87,14 +90,12 @@ class NET_EXPORT CTLogVerifier
   // match those of the log
   bool SignatureParametersMatch(const ct::DigitallySigned& signature) const;
 
-  std::string key_id_;
-  std::string description_;
-  ct::DigitallySigned::HashAlgorithm hash_algorithm_ =
-      ct::DigitallySigned::HASH_ALGO_NONE;
-  ct::DigitallySigned::SignatureAlgorithm signature_algorithm_ =
-      ct::DigitallySigned::SIG_ALGO_ANONYMOUS;
-
-  bssl::UniquePtr<EVP_PKEY> public_key_;
+  const std::string key_id_;
+  const std::string description_;
+  // The log's public key, guaranteed to be RSA (>= 2048 bits) or EC.
+  const crypto::keypair::PublicKey public_key_;
+  // The signature algorithm corresponding to |public_key_|.
+  const crypto::sign::SignatureKind signature_kind_;
 };
 
 }  // namespace net
