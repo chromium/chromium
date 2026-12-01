@@ -4,6 +4,8 @@
 
 #import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
 
+#import "base/metrics/histogram_functions.h"
+
 const char kEnterFullscreenModeTransitionTriggerHistogram[] =
     "IOS.Fullscreen.TransitionTrigger.Enter";
 
@@ -15,3 +17,14 @@ const char kTimeNotInFullscreenHistogram[] =
     "IOS.Fullscreen.TimeNotInFullscreen";
 const char kFullscreenScrollToTheBottomTime[] =
     "IOS.Fullscreen.TimeSpentScrollingToTheBottom";
+const char kFullscreenUnexpectedScrollOffsetJumpRestoredCountHistogram[] =
+    "IOS.Fullscreen.UnexpectedScrollOffsetJumpRestoredCount";
+void RecordFullscreenUnexpectedScrollOffsetJumpRestoredCount(
+    int restored_count) {
+  if (restored_count <= 0) {
+    return;
+  }
+  base::UmaHistogramCounts100(
+      kFullscreenUnexpectedScrollOffsetJumpRestoredCountHistogram,
+      restored_count);
+}

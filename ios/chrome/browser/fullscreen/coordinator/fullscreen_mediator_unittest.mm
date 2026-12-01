@@ -505,6 +505,10 @@ TEST_F(FullscreenMediatorTest, IgnoresAndRestoresProgrammaticScrolls) {
   scroll_view.isTrackingOverride = YES;
   id<CRWWebViewScrollViewProxyObserver> observer =
       static_cast<id<CRWWebViewScrollViewProxyObserver>>(mediator_);
+  id<CRWWebStateObserver> web_state_observer =
+      static_cast<id<CRWWebStateObserver>>(mediator_);
+
+  base::HistogramTester histogram_tester;
 
   [observer webViewScrollViewWillBeginDragging:scroll_view_proxy];
 
@@ -557,6 +561,15 @@ TEST_F(FullscreenMediatorTest, IgnoresAndRestoresProgrammaticScrolls) {
   scroll_view.contentOffset = CGPointMake(0, 120.0);
   EXPECT_EQ(agent_->top_progress(), progress_after_deceleration);
   EXPECT_EQ(scroll_view.contentOffset.y, kDecelerationOffsetY);
+
+  // Navigating to a new page flushes the restored jump count (1 during tracking
+  // + 1 during deceleration = 2).
+  web::FakeNavigationContext new_page_nav;
+  new_page_nav.SetIsSameDocument(false);
+  [web_state_observer webState:browser_->GetWebStateList()->GetActiveWebState()
+           didFinishNavigation:&new_page_nav];
+  histogram_tester.ExpectUniqueSample(
+      kFullscreenUnexpectedScrollOffsetJumpRestoredCountHistogram, 2, 1);
 }
 
 // Tests that dragging the native scroll indicator, where `panGestureRecognizer`

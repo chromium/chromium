@@ -10,6 +10,7 @@ extern const char kExitFullscreenModeTransitionTriggerHistogram[];
 extern const char kTimeInFullscreenHistogram[];
 extern const char kTimeNotInFullscreenHistogram[];
 extern const char kFullscreenScrollToTheBottomTime[];
+extern const char kFullscreenUnexpectedScrollOffsetJumpRestoredCountHistogram[];
 
 // These values are persisted to IOS.Fullscreen.TransitionTrigger.{Enter,Exit}
 // histograms. Entries should not be renumbered and numeric values should never
@@ -39,5 +40,10 @@ enum class FullscreenModeTransitionTrigger {
   kMaxValue = kNoChange,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/ios/enums.xml:FullscreenModeTransitionTrigger)
+
+// Records the number of unexpected programmatic WebKit scroll offset jumps that
+// were intercepted and restored during a page session if at least one occurred.
+void RecordFullscreenUnexpectedScrollOffsetJumpRestoredCount(
+    int restored_count);
 
 #endif  // IOS_CHROME_BROWSER_FULLSCREEN_PUBLIC_FULLSCREEN_METRICS_H_

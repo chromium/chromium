@@ -98,6 +98,9 @@ inline base::PassKey<FullscreenMediatorPassKeyFactory> PassKey() {
   CGFloat _lastPanTranslationY;
   // Last scroll delta driven by the user's touch while tracking.
   CGFloat _lastTrackingScrollDelta;
+  // Number of unexpected programmatic scroll offset jumps intercepted and
+  // restored during the current navigation session.
+  int _unexpectedScrollJumpRestoredCount;
 }
 
 #pragma mark - Public
@@ -381,6 +384,7 @@ inline base::PassKey<FullscreenMediatorPassKeyFactory> PassKey() {
     BOOL canRestoreOffset =
         previousContentOffset > minOffset && previousContentOffset < maxOffset;
     if (canRestoreOffset) {
+      ++_unexpectedScrollJumpRestoredCount;
       _lastContentOffset = previousContentOffset;
       _updatingInsets = YES;
       scrollView.contentOffset =
@@ -819,6 +823,9 @@ inline base::PassKey<FullscreenMediatorPassKeyFactory> PassKey() {
 
 // Resets per-page and per-gesture scroll tracking state.
 - (void)resetScrollTrackingState {
+  RecordFullscreenUnexpectedScrollOffsetJumpRestoredCount(
+      _unexpectedScrollJumpRestoredCount);
+  _unexpectedScrollJumpRestoredCount = 0;
   _startScrollingTime = std::nullopt;
   _isScrollingTimeRecorded = NO;
   _startedDragAtBottom = NO;

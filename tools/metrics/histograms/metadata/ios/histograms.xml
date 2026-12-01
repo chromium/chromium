@@ -3182,6 +3182,18 @@ chromium-metrics-reviews@google.com.
   </token>
 </histogram>
 
+<histogram name="IOS.Fullscreen.UnexpectedScrollOffsetJumpRestoredCount"
+    units="jumps" expires_after="2027-05-19">
+  <owner>alionadangla@chromium.org</owner>
+  <owner>scottyoder@google.com</owner>
+  <summary>
+    The number of times FullscreenMediator intercepted and restored an
+    unexpected programmatic WebKit contentOffset jump during an active user drag
+    or deceleration on a page before the navigation state is reset. Only
+    recorded when at least one unexpected jump was restored on the page.
+  </summary>
+</histogram>
+
 <histogram name="IOS.Gemini.AISummarization.AccountStatus"
     enum="GeminiAppSwitcherAccountStatus" expires_after="2027-04-01">
   <owner>joemerramos@google.com</owner>
