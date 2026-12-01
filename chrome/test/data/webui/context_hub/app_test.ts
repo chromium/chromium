@@ -37,7 +37,14 @@ suite('ContextHubApp', () => {
       firstPartyMetadata: {lastGenerationTime: null, hasError: false},
       thirdPartyMetadata: {lastGenerationTime: null, hasError: false},
     }));
-    handler.setResultFor('getTasks', Promise.resolve({tasks: []}));
+    handler.setResultFor('getTasks', Promise.resolve({
+      tasks: [],
+      metadata: {
+        isGenerating: false,
+        lastGenerationTime: null,
+        hasError: false,
+      },
+    }));
     handler.setResultFor('getTodoFeedbacks', Promise.resolve({feedbacks: []}));
     const {instance} = browserProxyFactory.createForTest(handler);
     browserProxyFactory.setInstance(instance);

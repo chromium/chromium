@@ -19,7 +19,7 @@ import type {Time} from '//resources/mojo/mojo/public/mojom/base/time.mojom-webu
 import {AutoTodoStatus, browserProxyFactory} from '../context_hub.mojom-webui.js';
 import type {AutoTodoItem, SourceReference as ContextHubSourceReference} from '../context_hub.mojom-webui.js';
 import {TaskStatus} from '../launchpad_types.mojom-webui.js';
-import type {LaunchpadTask} from '../launchpad_types.mojom-webui.js';
+import type {LaunchpadTask, TasksGenerationMetadata} from '../launchpad_types.mojom-webui.js';
 
 import {getCss} from './ai_taskbox.css.js';
 import {getHtml} from './ai_taskbox.html.js';
@@ -36,7 +36,10 @@ interface TaskListItem {
   actionableUrl: string|null;
 }
 
-function convertMojoTimeToDate(mojoTime: Time): Date {
+function convertMojoTimeToDate(mojoTime: Time|null): Date|null {
+  if (!mojoTime || mojoTime.internalValue <= 0n) {
+    return null;
+  }
   const unixEpochUs = mojoTime.internalValue - 11644473600000000n;
   return new Date(Number(unixEpochUs / 1000n));
 }
@@ -147,7 +150,21 @@ export class AiTaskboxElement extends CrLitElement {
 
   private listenerIds_: number[] = [];
   private updateTimerId_: number|null = null;
-  private launchpadRequestEpoch_: number = 0;
+  // Guards against stale `getTasks()` task lists when a newer `onTasksChanged`
+  // notification, `generateTasks()` result, or reconnect supersedes it.
+  private launchpadLoadEpoch_: number = 0;
+  // Guards against stale `generateTasks()` replies across disconnect/reconnect.
+  private launchpadGenerateEpoch_: number = 0;
+  // Guards against stale `getTasks()` generation metadata when an observer
+  // event or local `generateTasks()` starts before `getTasks()` resolves.
+  private launchpadGenerationStateEpoch_: number = 0;
+  // Tracks the lifecycle of the local `generateTasks()` RPC relative to
+  // `onTasksGenerationStateChanged` observer updates so an observer-completed
+  // cycle or newer remote generation is not clobbered by a late RPC reply.
+  private launchpadGeneratePhase_: 'none'|'pending'|'started'|'completed' =
+      'none';
+  private remoteLaunchpadGenerating_: boolean = false;
+  private remoteLaunchpadHasError_: boolean = false;
 
   override connectedCallback() {
     super.connectedCallback();
@@ -155,32 +172,38 @@ export class AiTaskboxElement extends CrLitElement {
       // Update the "Last updated" status every minute.
       this.updateTimerId_ =
           window.setInterval(() => this.requestUpdate(), 60000);
-    }
-    if (this.launchpadEnabled_) {
-      // TODO(b/586300169): Subscribe to Launchpad task and generation-state
-      // observer notifications on `callbackRouter` once wired.
-      this.fetchLaunchpadTasks_();
-    } else if (this.autoTodosEnabled_) {
-      this.listenerIds_.push(
-          browserProxyFactory.getInstance()
-              .callbackRouter.onAutoTodosChanged.addListener(
-                  (todos: AutoTodoItem[]) => {
-                    this.updateTasks_(
-                        firstPartyAutoTodosToTaskListItems(todos));
-                  }));
-      this.listenerIds_.push(
-          browserProxyFactory.getInstance()
-              .callbackRouter.onFirstPartyAutoTodosGenerationStateChanged
-              .addListener((isGenerating: boolean) => {
-                this.isGeneratingGmailTodos_ = isGenerating;
-                if (isGenerating) {
-                  this.hasGmailGenerationError_ = false;
-                } else if (!this.hasGmailGenerationError_) {
-                  this.lastGmailGenerationTime_ = new Date();
-                  this.hasGeneratedGmail_ = true;
-                }
-              }));
-      this.fetchAutoTodos_();
+      const {callbackRouter} = browserProxyFactory.getInstance();
+      if (this.launchpadEnabled_) {
+        this.listenerIds_.push(callbackRouter.onTasksChanged.addListener(
+            (tasks: LaunchpadTask[]) => {
+              this.launchpadLoadEpoch_++;
+              this.updateTasks_(launchpadTasksToTaskListItems(tasks));
+            }));
+        this.listenerIds_.push(
+            callbackRouter.onTasksGenerationStateChanged.addListener(
+                (metadata: TasksGenerationMetadata) => {
+                  this.launchpadGenerationStateEpoch_++;
+                  this.applyLaunchpadMetadata_(metadata);
+                }));
+        this.fetchLaunchpadTasks_();
+      } else {
+        this.listenerIds_.push(callbackRouter.onAutoTodosChanged.addListener(
+            (todos: AutoTodoItem[]) => {
+              this.updateTasks_(firstPartyAutoTodosToTaskListItems(todos));
+            }));
+        this.listenerIds_.push(
+            callbackRouter.onFirstPartyAutoTodosGenerationStateChanged
+                .addListener((isGenerating: boolean) => {
+                  this.isGeneratingGmailTodos_ = isGenerating;
+                  if (isGenerating) {
+                    this.hasGmailGenerationError_ = false;
+                  } else if (!this.hasGmailGenerationError_) {
+                    this.lastGmailGenerationTime_ = new Date();
+                    this.hasGeneratedGmail_ = true;
+                  }
+                }));
+        this.fetchAutoTodos_();
+      }
     }
   }
 
@@ -190,22 +213,51 @@ export class AiTaskboxElement extends CrLitElement {
     this.dismissedTodos = filterTasks(tasks, AutoTodoStatus.kDismissed);
   }
 
+  private applyLaunchpadMetadata_(metadata: TasksGenerationMetadata) {
+    this.remoteLaunchpadGenerating_ = metadata.isGenerating;
+    this.remoteLaunchpadHasError_ = metadata.hasError;
+    if (metadata.isGenerating) {
+      if (this.launchpadGeneratePhase_ === 'pending') {
+        this.launchpadGeneratePhase_ = 'started';
+      }
+    } else if (this.launchpadGeneratePhase_ === 'started') {
+      this.launchpadGeneratePhase_ = 'completed';
+    }
+    this.lastGmailGenerationTime_ =
+        convertMojoTimeToDate(metadata.lastGenerationTime);
+    this.hasGeneratedGmail_ = this.lastGmailGenerationTime_ !== null;
+    this.syncLaunchpadGeneratingState_();
+  }
+
+  private syncLaunchpadGeneratingState_() {
+    this.isGeneratingGmailTodos_ = this.remoteLaunchpadGenerating_ ||
+        this.launchpadGeneratePhase_ !== 'none';
+    this.hasGmailGenerationError_ =
+        this.isGeneratingGmailTodos_ ? false : this.remoteLaunchpadHasError_;
+  }
+
   private async fetchLaunchpadTasks_() {
     if (!this.isConnected) {
       return;
     }
-    const requestEpoch = ++this.launchpadRequestEpoch_;
+    const loadEpoch = ++this.launchpadLoadEpoch_;
+    const generationStateEpoch = ++this.launchpadGenerationStateEpoch_;
     try {
-      // TODO(b/586300169): Check in-flight generation state on load once
-      // exposed.
-      const {tasks} =
+      const {tasks, metadata} =
           await browserProxyFactory.getInstance().handler.getTasks();
-      if (!this.isConnected || requestEpoch !== this.launchpadRequestEpoch_) {
+      if (!this.isConnected) {
         return;
       }
-      this.updateTasks_(launchpadTasksToTaskListItems(tasks));
+      if (loadEpoch === this.launchpadLoadEpoch_) {
+        this.updateTasks_(launchpadTasksToTaskListItems(tasks));
+      }
+      if (generationStateEpoch === this.launchpadGenerationStateEpoch_) {
+        this.applyLaunchpadMetadata_(metadata);
+      }
     } catch (e) {
-      if (!this.isConnected || requestEpoch !== this.launchpadRequestEpoch_) {
+      if (!this.isConnected ||
+          (loadEpoch !== this.launchpadLoadEpoch_ &&
+           generationStateEpoch !== this.launchpadGenerationStateEpoch_)) {
         return;
       }
       console.error('Failed to fetch Launchpad tasks:', e);
@@ -227,10 +279,7 @@ export class AiTaskboxElement extends CrLitElement {
           ]);
       this.hasGmailGenerationError_ = firstPartyMetadata.hasError;
       this.lastGmailGenerationTime_ =
-          (firstPartyMetadata.lastGenerationTime &&
-           firstPartyMetadata.lastGenerationTime.internalValue > 0n) ?
-          convertMojoTimeToDate(firstPartyMetadata.lastGenerationTime) :
-          null;
+          convertMojoTimeToDate(firstPartyMetadata.lastGenerationTime);
       this.hasGeneratedGmail_ = this.lastGmailGenerationTime_ !== null;
       const feedbackMap = new Map<string, boolean>();
       for (const feedback of feedbacks) {
@@ -259,8 +308,13 @@ export class AiTaskboxElement extends CrLitElement {
   override disconnectedCallback() {
     super.disconnectedCallback();
     if (this.launchpadEnabled_) {
-      this.launchpadRequestEpoch_++;
-      this.isGeneratingGmailTodos_ = false;
+      this.launchpadLoadEpoch_++;
+      this.launchpadGenerateEpoch_++;
+      this.launchpadGenerationStateEpoch_++;
+      this.launchpadGeneratePhase_ = 'none';
+      this.remoteLaunchpadGenerating_ = false;
+      this.remoteLaunchpadHasError_ = false;
+      this.syncLaunchpadGeneratingState_();
     }
     if (this.updateTimerId_ !== null) {
       window.clearInterval(this.updateTimerId_);
@@ -314,34 +368,46 @@ export class AiTaskboxElement extends CrLitElement {
     }
   }
 
+  private shouldApplyGenerateTasksReply_(): boolean {
+    return this.launchpadGeneratePhase_ !== 'completed' &&
+        !this.remoteLaunchpadGenerating_;
+  }
+
   private async generateLaunchpadTasks_() {
     if (!this.isConnected || this.isGeneratingGmailTodos_) {
       return;
     }
-    const requestEpoch = ++this.launchpadRequestEpoch_;
-    this.isGeneratingGmailTodos_ = true;
-    this.hasGmailGenerationError_ = false;
+    const generateEpoch = ++this.launchpadGenerateEpoch_;
+    this.launchpadGeneratePhase_ = 'pending';
+    this.launchpadGenerationStateEpoch_++;
+    this.syncLaunchpadGeneratingState_();
     try {
       const {tasks} =
           await browserProxyFactory.getInstance().handler.generateTasks();
-      if (!this.isConnected || requestEpoch !== this.launchpadRequestEpoch_) {
+      if (!this.isConnected || generateEpoch !== this.launchpadGenerateEpoch_) {
         return;
       }
-      this.hasGmailGenerationError_ = tasks === null;
-      if (tasks !== null) {
-        this.updateTasks_(launchpadTasksToTaskListItems(tasks));
-        this.hasGeneratedGmail_ = true;
-        this.lastGmailGenerationTime_ = new Date();
+      if (this.shouldApplyGenerateTasksReply_()) {
+        this.remoteLaunchpadHasError_ = tasks === null;
+        if (tasks !== null) {
+          this.launchpadLoadEpoch_++;
+          this.updateTasks_(launchpadTasksToTaskListItems(tasks));
+          this.hasGeneratedGmail_ = true;
+          this.lastGmailGenerationTime_ = new Date();
+        }
       }
     } catch (e) {
-      if (!this.isConnected || requestEpoch !== this.launchpadRequestEpoch_) {
+      if (!this.isConnected || generateEpoch !== this.launchpadGenerateEpoch_) {
         return;
       }
       console.error('Failed to generate Launchpad tasks:', e);
-      this.hasGmailGenerationError_ = true;
+      if (this.shouldApplyGenerateTasksReply_()) {
+        this.remoteLaunchpadHasError_ = true;
+      }
     } finally {
-      if (this.isConnected && requestEpoch === this.launchpadRequestEpoch_) {
-        this.isGeneratingGmailTodos_ = false;
+      if (this.isConnected && generateEpoch === this.launchpadGenerateEpoch_) {
+        this.launchpadGeneratePhase_ = 'none';
+        this.syncLaunchpadGeneratingState_();
       }
     }
   }
