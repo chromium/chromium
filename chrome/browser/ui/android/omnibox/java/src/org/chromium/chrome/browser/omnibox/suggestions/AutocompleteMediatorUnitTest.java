@@ -576,6 +576,24 @@ public class AutocompleteMediatorUnitTest {
         verify(mTextStateProvider).setSiteSearchChip(null);
     }
 
+    @Test
+    public void beginInput_restoresSiteSearchChip() {
+        var session = createEmptySession();
+        session.getAutocompleteInput()
+                .setSiteSearchData(new SiteSearchData("history", "Search history"));
+
+        mMediator.beginInput(session);
+        verify(mTextStateProvider).setSiteSearchChip("Search history");
+
+        clearInvocations(mTextStateProvider);
+        mMediator.endInput();
+        verify(mTextStateProvider).setSiteSearchChip(null);
+
+        clearInvocations(mTextStateProvider);
+        mMediator.beginInput(session);
+        verify(mTextStateProvider).setSiteSearchChip("Search history");
+    }
+
     /**
      * Verifies that triggerSiteSearch successfully executes a SITE_SEARCH action when a matching
      * suggestion with an action is available.

@@ -757,7 +757,7 @@ public class LocationBarMediatorUnitTest {
         beginInput(mediator, input);
         // We set the text after beginInput so that they aren't overwritten on activation.
         mSessionState.getAutocompleteInput().setUserText(userText).setInitialUserText(initialText);
-        assertEquals(textDiffers, mediator.userTextDiffersFromInitial());
+        assertEquals(textDiffers, mediator.userInputDiffersFromInitial());
         assertDisplayState(displayState);
     }
 
@@ -5631,6 +5631,47 @@ public class LocationBarMediatorUnitTest {
 
         assertFalse(mSessionState.isSessionActive());
         assertFalse(mMediator.isUrlBarFocused());
+    }
+
+    @Test
+    public void testOnUrlFocusChange_losingFocus_withSiteSearchData_enterDraftingNoFocus() {
+        OmniboxCapabilities.setIsDesktopPlatformForTesting(true);
+        SiteSearchData siteSearchData = new SiteSearchData("youtube.com", "YouTube");
+        beginInput(
+                new AutocompleteInput()
+                        .setDisplayState(DisplayState.DRAFTING)
+                        .setUserText("")
+                        .setInitialUserText("")
+                        .setSiteSearchData(siteSearchData));
+
+        mMediator.onUrlFocusChange(/* hasFocus= */ false);
+
+        assertDraftingNoFocusProperties();
+        assertEquals(siteSearchData, mSessionState.getAutocompleteInput().getSiteSearchData());
+    }
+
+    @Test
+    public void testBeginInput_fromDraftingNoFocus_withCopiedSiteSearchInput_focusesAndPreserves() {
+        OmniboxCapabilities.setIsDesktopPlatformForTesting(true);
+        SiteSearchData siteSearchData = new SiteSearchData("youtube.com", "YouTube");
+        beginInput(
+                new AutocompleteInput()
+                        .setDisplayState(DisplayState.DRAFTING_NO_FOCUS)
+                        .setUserText("")
+                        .setSiteSearchData(siteSearchData));
+        clearInvocations(mUrlCoordinator);
+
+        AutocompleteInput restored =
+                new AutocompleteInput(OmniboxFocusReason.ACTIVITY_RECREATION_RESTORATION);
+        restored.copyFrom(mSessionState.getAutocompleteInput());
+        restored.setFocusReason(OmniboxFocusReason.ACTIVITY_RECREATION_RESTORATION);
+        restored.setDisplayState(DisplayState.DRAFTING);
+        mMediator.beginInput(restored);
+
+        assertTrue(mSessionState.isSessionActive());
+        assertDisplayState(DisplayState.DRAFTING);
+        assertEquals(siteSearchData, mSessionState.getAutocompleteInput().getSiteSearchData());
+        verify(mUrlCoordinator).requestFocus();
     }
 
     @Test

@@ -6,6 +6,8 @@ package org.chromium.chrome.browser.ui.activity_recreation;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.any;
@@ -42,6 +44,7 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.DeviceInfo;
+import org.chromium.base.UserDataHost;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.OneshotSupplierImpl;
 import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
@@ -53,11 +56,14 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.layouts.LayoutManager;
 import org.chromium.chrome.browser.layouts.LayoutStateProvider.LayoutStateObserver;
 import org.chromium.chrome.browser.layouts.LayoutType;
+import org.chromium.chrome.browser.omnibox.FuseboxSessionState;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.toolbar.ToolbarManager;
 import org.chromium.chrome.browser.ui.ExclusiveAccessManager;
 import org.chromium.components.embedder_support.view.ContentView;
 import org.chromium.components.omnibox.AutocompleteInput;
+import org.chromium.components.omnibox.AutocompleteInput.DisplayState;
+import org.chromium.components.omnibox.AutocompleteInput.SiteSearchData;
 import org.chromium.components.omnibox.OmniboxFocusReason;
 import org.chromium.components.omnibox.TextSelection;
 import org.chromium.content_public.browser.WebContents;
@@ -76,12 +82,14 @@ public class ActivityRecreationControllerUnitTest {
     @Mock private KeyboardVisibilityDelegate mKeyboardVisibilityDelegate;
     @Mock private Bundle mSavedInstanceState;
     @Mock private ExclusiveAccessManager mExclusiveAccessManager;
+    @Mock private FuseboxSessionState mFuseboxSessionState;
     @Captor private ArgumentCaptor<LayoutStateObserver> mLayoutStateObserverCaptor;
     @Captor private ArgumentCaptor<Runnable> mRunnableCaptor;
     @Captor private ArgumentCaptor<AutocompleteInput> mAutocompleteInputCaptor;
 
     private ContentView mContentView;
     private View mSidePanelView;
+    private final UserDataHost mUserDataHost = new UserDataHost();
     private final ActivityTabProvider mActivityTabProvider = new ActivityTabProvider();
     private ActivityRecreationController mActivityRecreationController;
     private @Nullable View mSidePanelContentView;
@@ -102,6 +110,7 @@ public class ActivityRecreationControllerUnitTest {
         doNothing().when(mLayoutManager).addObserver(any());
         doReturn(true).when(mLayoutManager).isLayoutStartingToShow(LayoutType.BROWSING);
         doReturn(context).when(mActivityTab).getContext();
+        doReturn(mUserDataHost).when(mActivityTab).getUserDataHost();
         doReturn(mWebContents).when(mActivityTab).getWebContents();
         doReturn(viewAndroidDelegate).when(mWebContents).getViewAndroidDelegate();
         doNothing().when(mWebContents).scrollFocusedEditableNodeIntoView();
@@ -339,6 +348,95 @@ public class ActivityRecreationControllerUnitTest {
         assertEquals(TextSelection.SELECT_ALL, input.getSelection());
         // Omnibox code should restore keyboard.
         verify(mKeyboardVisibilityDelegate, never()).showKeyboard(mContentView);
+    }
+
+    @Test
+    public void testRestoreUiState_urlBarFocused_activeSession_preservesAutocompleteInput() {
+        SiteSearchData siteSearchData = new SiteSearchData("youtube.com", "YouTube");
+        AutocompleteInput savedInput =
+                new AutocompleteInput()
+                        .setDisplayState(DisplayState.DRAFTING_NO_FOCUS)
+                        .setUserText("")
+                        .setSiteSearchData(siteSearchData);
+        doReturn(true).when(mFuseboxSessionState).isSessionActive();
+        doReturn(savedInput).when(mFuseboxSessionState).getAutocompleteInput();
+        mUserDataHost.setUserData(FuseboxSessionState.class, mFuseboxSessionState);
+
+        doReturn(true).when(mLayoutManager).isLayoutVisible(LayoutType.BROWSING);
+        doReturn(false).when(mLayoutManager).isLayoutStartingToShow(LayoutType.BROWSING);
+        initializeSavedInstanceState(
+                /* urlBarFocused= */ true,
+                "",
+                /* keyboardVisible= */ false,
+                /* tabSwitcherVisible= */ false,
+                /* isPointerLock= */ false,
+                /* isKeyboardLock= */ false);
+
+        mActivityRecreationController.restoreUiState(mSavedInstanceState);
+
+        verify(mToolbarManager).beginFuseboxInput(mAutocompleteInputCaptor.capture());
+        AutocompleteInput restored = mAutocompleteInputCaptor.getValue();
+        assertNotSame(savedInput, restored);
+        assertEquals(DisplayState.DRAFTING_NO_FOCUS, savedInput.getDisplayState());
+        assertEquals(DisplayState.DRAFTING, restored.getDisplayState());
+        assertEquals(OmniboxFocusReason.ACTIVITY_RECREATION_RESTORATION, restored.getFocusReason());
+        assertEquals("", restored.getUserText());
+        assertEquals(siteSearchData, restored.getSiteSearchData());
+    }
+
+    @Test
+    public void testRestoreUiState_urlBarFocused_activeSession_preservesSuggestionsDisplayState() {
+        AutocompleteInput savedInput =
+                new AutocompleteInput()
+                        .setDisplayState(DisplayState.SUGGESTIONS)
+                        .setUserText("cats");
+        doReturn(true).when(mFuseboxSessionState).isSessionActive();
+        doReturn(savedInput).when(mFuseboxSessionState).getAutocompleteInput();
+        mUserDataHost.setUserData(FuseboxSessionState.class, mFuseboxSessionState);
+
+        doReturn(true).when(mLayoutManager).isLayoutVisible(LayoutType.BROWSING);
+        doReturn(false).when(mLayoutManager).isLayoutStartingToShow(LayoutType.BROWSING);
+        initializeSavedInstanceState(
+                /* urlBarFocused= */ true,
+                "cats",
+                /* keyboardVisible= */ false,
+                /* tabSwitcherVisible= */ false,
+                /* isPointerLock= */ false,
+                /* isKeyboardLock= */ false);
+
+        mActivityRecreationController.restoreUiState(mSavedInstanceState);
+
+        verify(mToolbarManager).beginFuseboxInput(mAutocompleteInputCaptor.capture());
+        AutocompleteInput restored = mAutocompleteInputCaptor.getValue();
+        assertEquals(DisplayState.SUGGESTIONS, restored.getDisplayState());
+        assertEquals(OmniboxFocusReason.ACTIVITY_RECREATION_RESTORATION, restored.getFocusReason());
+        assertEquals("cats", restored.getUserText());
+    }
+
+    @Test
+    public void testRestoreUiState_urlBarFocused_inactiveSession_createsNewAutocompleteInput() {
+        doReturn(false).when(mFuseboxSessionState).isSessionActive();
+        mUserDataHost.setUserData(FuseboxSessionState.class, mFuseboxSessionState);
+
+        String text = "hello";
+        doReturn(true).when(mLayoutManager).isLayoutVisible(LayoutType.BROWSING);
+        doReturn(false).when(mLayoutManager).isLayoutStartingToShow(LayoutType.BROWSING);
+        initializeSavedInstanceState(
+                /* urlBarFocused= */ true,
+                text,
+                /* keyboardVisible= */ false,
+                /* tabSwitcherVisible= */ false,
+                /* isPointerLock= */ false,
+                /* isKeyboardLock= */ false);
+
+        mActivityRecreationController.restoreUiState(mSavedInstanceState);
+
+        verify(mToolbarManager).beginFuseboxInput(mAutocompleteInputCaptor.capture());
+        AutocompleteInput restored = mAutocompleteInputCaptor.getValue();
+        assertEquals(text, restored.getUserText());
+        assertEquals(OmniboxFocusReason.ACTIVITY_RECREATION_RESTORATION, restored.getFocusReason());
+        assertEquals(TextSelection.SELECT_ALL, restored.getSelection());
+        assertNull(restored.getSiteSearchData());
     }
 
     @Test

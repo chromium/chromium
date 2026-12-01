@@ -23,10 +23,13 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.layouts.LayoutManager;
 import org.chromium.chrome.browser.layouts.LayoutStateProvider.LayoutStateObserver;
 import org.chromium.chrome.browser.layouts.LayoutType;
+import org.chromium.chrome.browser.omnibox.FuseboxSessionState;
+import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab_ui.TabSwitcherUtils;
 import org.chromium.chrome.browser.toolbar.ToolbarManager;
 import org.chromium.chrome.browser.ui.ExclusiveAccessManager;
 import org.chromium.components.omnibox.AutocompleteInput;
+import org.chromium.components.omnibox.AutocompleteInput.DisplayState;
 import org.chromium.components.omnibox.OmniboxFocusReason;
 import org.chromium.components.omnibox.TextSelection;
 import org.chromium.ui.KeyboardVisibilityDelegate;
@@ -147,7 +150,11 @@ public class ActivityRecreationController {
         ToolbarManager toolbarManager = assertNonNull(mToolbarManagerSupplier.get());
         if (uiState.mIsUrlBarFocused && toolbarManager != null) {
             restoreOmniboxState(
-                    toolbarManager, layoutManager, mLayoutStateHandler, uiState.mUrlBarEditText);
+                    toolbarManager,
+                    mActivityTabProvider,
+                    layoutManager,
+                    mLayoutStateHandler,
+                    uiState.mUrlBarEditText);
         }
         restoreKeyboardState(uiState, mActivityTabProvider, layoutManager, mLayoutStateHandler);
         restoreTabSwitcherState(uiState.mIsTabSwitcherShown, layoutManager);
@@ -179,7 +186,12 @@ public class ActivityRecreationController {
         String urlBarEditText = outPersistentState.getString(URL_BAR_EDIT_TEXT, "");
         ToolbarManager toolbarManager = assertNonNull(mToolbarManagerSupplier.get());
         if (!urlBarEditText.isEmpty() && toolbarManager != null) {
-            restoreOmniboxState(toolbarManager, layoutManager, mLayoutStateHandler, urlBarEditText);
+            restoreOmniboxState(
+                    toolbarManager,
+                    mActivityTabProvider,
+                    layoutManager,
+                    mLayoutStateHandler,
+                    urlBarEditText);
             if (ChromeFeatureList.sPersistAcrossRebootsDebugLogs.isEnabled()) {
                 Log.i(TAG_PERSIST_ACROSS_REBOOTS, "Restored persistent url text.");
             }
@@ -274,13 +286,14 @@ public class ActivityRecreationController {
 
     private static void restoreOmniboxState(
             ToolbarManager toolbarManager,
+            ActivityTabProvider activityTabProvider,
             LayoutManager layoutManager,
             Handler layoutStateHandler,
             @Nullable String urlBarEditText) {
         restoreUiStateOnLayoutDoneShowing(
                 layoutManager,
                 layoutStateHandler,
-                () -> setUrlBarFocusAndText(toolbarManager, urlBarEditText));
+                () -> setUrlBarFocusAndText(toolbarManager, activityTabProvider, urlBarEditText));
     }
 
     private static void restoreKeyboardState(
@@ -350,11 +363,28 @@ public class ActivityRecreationController {
     }
 
     private static void setUrlBarFocusAndText(
-            ToolbarManager toolbarManager, @Nullable String urlBarText) {
+            ToolbarManager toolbarManager,
+            ActivityTabProvider activityTabProvider,
+            @Nullable String urlBarText) {
+        Tab tab = activityTabProvider.get();
+        FuseboxSessionState state =
+                tab != null && !tab.isDestroyed()
+                        ? tab.getUserDataHost().getUserData(FuseboxSessionState.class)
+                        : null;
         AutocompleteInput input =
-                new AutocompleteInput(OmniboxFocusReason.ACTIVITY_RECREATION_RESTORATION)
-                        .setUserText(urlBarText)
-                        .setSelection(TextSelection.SELECT_ALL);
+                new AutocompleteInput(OmniboxFocusReason.ACTIVITY_RECREATION_RESTORATION);
+        if (state != null && state.isSessionActive()) {
+            // Copy rather than mutating the session's AutocompleteInput in place so
+            // LocationBarMediator.beginInput() observes the prior display state before applying
+            // changes.
+            input.copyFrom(state.getAutocompleteInput());
+            input.setFocusReason(OmniboxFocusReason.ACTIVITY_RECREATION_RESTORATION);
+            if (input.getDisplayState() == DisplayState.DRAFTING_NO_FOCUS) {
+                input.setDisplayState(DisplayState.DRAFTING);
+            }
+        } else {
+            input.setUserText(urlBarText).setSelection(TextSelection.SELECT_ALL);
+        }
         // TODO(b/509988739): use proper session suspend/resume once we have this available.
         toolbarManager.beginFuseboxInput(input);
     }

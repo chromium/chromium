@@ -1511,7 +1511,7 @@ public class LocationBarMediator
                                     displayTextSelection,
                                     mUrlCoordinator.getTextWithoutAutocomplete(),
                                     mCurrentInput.getUserText());
-                    if (!editingTextSelection.isCollapsed() && !userTextDiffersFromInitial()) {
+                    if (!editingTextSelection.isCollapsed() && !userInputDiffersFromInitial()) {
                         mCurrentInput.setSelection(editingTextSelection);
                     }
 
@@ -1814,7 +1814,7 @@ public class LocationBarMediator
             // because different focus change causes need to be handled differently. E.g., defocus
             // via scrim click should not detach the session, while defocus via tab change should.
         } else {
-            if (devicePermitsDraftingNoFocus() && userTextDiffersFromInitial()) {
+            if (devicePermitsDraftingNoFocus() && userInputDiffersFromInitial()) {
                 enterDraftingNoFocus();
             } else if (!displayStateEquals(DisplayState.DRAFTING_NO_FOCUS)) {
                 endInput();
@@ -3182,7 +3182,7 @@ public class LocationBarMediator
         // Exclude DRAFTING_NO_FOCUS so NTP AIM/fakebox taps focus the omnibox (and use new input).
         if (mCurrentInput == state.getAutocompleteInput()
                 && !displayStateEquals(DisplayState.DRAFTING_NO_FOCUS)
-                && userTextDiffersFromInitial()) {
+                && userInputDiffersFromInitial()) {
             String newText = input.getUserText();
             if (TextUtils.isEmpty(newText)
                     || TextUtils.equals(newText, mCurrentInput.getUserText())) {
@@ -3314,7 +3314,7 @@ public class LocationBarMediator
 
     @Override
     public void onScrimClicked() {
-        if (devicePermitsDraftingNoFocus() && userTextDiffersFromInitial()) {
+        if (devicePermitsDraftingNoFocus() && userInputDiffersFromInitial()) {
             enterDraftingNoFocus();
         } else {
             endInput();
@@ -3328,7 +3328,7 @@ public class LocationBarMediator
     /** Enter the DRAFTING_NO_FOCUS state, executing all necessary and convenient pre-processing. */
     @Override
     public void enterDraftingNoFocus() {
-        if (displayStateEquals(DisplayState.DRAFTING_NO_FOCUS) || !userTextDiffersFromInitial()) {
+        if (displayStateEquals(DisplayState.DRAFTING_NO_FOCUS) || !userInputDiffersFromInitial()) {
             return;
         }
 
@@ -3369,11 +3369,15 @@ public class LocationBarMediator
         return mCurrentInput != null && mCurrentInput.getDisplayState() == displayState;
     }
 
-    /** True when the current input is non-null & the user text differs from the initial text. */
+    /**
+     * True when the current input is non-null and either has an active site search chip or user
+     * text differing from the initial text.
+     */
     @VisibleForTesting
-    /* package */ boolean userTextDiffersFromInitial() {
+    /* package */ boolean userInputDiffersFromInitial() {
         return mCurrentInput != null
-                && !mCurrentInput.getUserText().equals(mCurrentInput.getInitialUserText());
+                && (mCurrentInput.getSiteSearchData() != null
+                        || !mCurrentInput.getUserText().equals(mCurrentInput.getInitialUserText()));
     }
 
     /** Clear focus from the url bar if we haven't already. */

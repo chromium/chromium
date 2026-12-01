@@ -725,6 +725,10 @@ class AutocompleteMediator
             mAutocompleteInput
                     .getSiteSearchDataSupplier()
                     .addSyncObserver(mOnSiteSearchDataChanged);
+            SiteSearchData siteSearchData = mAutocompleteInput.getSiteSearchData();
+            if (siteSearchData != null) {
+                mUrlBarEditingTextProvider.setSiteSearchChip(siteSearchData.fullName);
+            }
             // Don't call onTextChange right away, wait for the user text supplier to be added.
             mAutocompleteInput
                     .getShouldAllowUserTextAutocompletionSupplier()
