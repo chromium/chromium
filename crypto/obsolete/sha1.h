@@ -90,6 +90,10 @@ std::array<uint8_t, crypto::obsolete::kSha1Size> Sha1ForMachineId(
     std::string_view input);
 }  // namespace policy
 
+namespace signin {
+std::string Sha1AsBase64ForAccountInvestigator(std::string_view data);
+}  // namespace signin
+
 namespace variations {
 uint64_t Sha1ForEntropyProvider(std::string_view input);
 }  // namespace variations
@@ -152,6 +156,8 @@ class CRYPTO_EXPORT Sha1 {
       base::span<const uint8_t> data);
   friend std::array<uint8_t, crypto::obsolete::kSha1Size> net::Sha1ForWinTrust(
       base::span<const uint8_t> data);
+  friend std::string signin::Sha1AsBase64ForAccountInvestigator(
+      std::string_view data);
   friend uint64_t variations::Sha1ForEntropyProvider(std::string_view input);
 
   // TODO(crbug.com/457771366): Remove once play_terms_of_service_hash is

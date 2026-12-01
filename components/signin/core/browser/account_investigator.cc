@@ -6,9 +6,9 @@
 
 #include <algorithm>
 #include <iterator>
+#include <string_view>
 
 #include "base/base64.h"
-#include "base/hash/sha1.h"
 #include "base/time/time.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/pref_service.h"
@@ -16,6 +16,7 @@
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/identity_manager/accounts_in_cookie_jar_info.h"
 #include "components/signin/public/identity_manager/tribool.h"
+#include "crypto/obsolete/sha1.h"
 #include "google_apis/gaia/gaia_auth_util.h"
 #include "google_apis/gaia/google_service_auth_error.h"
 
@@ -56,6 +57,16 @@ bool WaitingForExtendedInfo(signin::IdentityManager* identity_manager) {
 }
 
 }  // namespace
+
+namespace signin {
+
+// TODO(crbug.com/430344933): Migrate off SHA-1 to a non-obsolete hash (e.g.
+// SHA-256) once the persisted prefs::kGaiaCookieHash value can be migrated.
+std::string Sha1AsBase64ForAccountInvestigator(std::string_view data) {
+  return base::Base64Encode(crypto::obsolete::Sha1::Hash(data));
+}
+
+}  // namespace signin
 
 const base::TimeDelta AccountInvestigator::kPeriodicReportingInterval =
     base::Days(1);
@@ -174,7 +185,7 @@ std::string AccountInvestigator::HashAccounts(
 
   // PrefService will slightly mangle some undisplayable characters, by encoding
   // in Base64 we are sure to have all safe characters that PrefService likes.
-  return base::Base64Encode(base::SHA1HashString(stream.str()));
+  return signin::Sha1AsBase64ForAccountInvestigator(stream.str());
 }
 
 // static
