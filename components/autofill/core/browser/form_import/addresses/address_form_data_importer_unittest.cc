@@ -175,9 +175,11 @@ std::unique_ptr<FormStructure> ConstructDefaultEmailFormStructure() {
 
 // Same as `ConstructDefaultFormData()` but split into two parts to test multi-
 // step imports (see `GetSplitDefaultProfileTypeValuePairs()`).
-FormData ConstructSplitDefaultFormData(int part) {
+FormData ConstructSplitDefaultFormData(
+    int part,
+    std::string_view url = "https://www.foo.com") {
   return ConstructFormDataFromTypeValuePairs(
-      GetSplitDefaultProfileTypeValuePairs(part));
+      GetSplitDefaultProfileTypeValuePairs(part), url);
 }
 
 // Matches an AddressProfile pointer according to Compare(). Takes `expected`
@@ -1588,14 +1590,13 @@ TEST_F(AddressFormDataImporterTest, MultiStepImport_Complement_ExternalRemove) {
 // Tests that multi-step candidate profiles from different origins are not
 // merged.
 TEST_F(AddressFormDataImporterTest, MultiStepImport_DifferentOrigin) {
-  FormData form = ConstructSplitDefaultFormData(/*part=*/1);
-  form.set_url(GURL("https://www.foo.com"));
+  FormData form =
+      ConstructSplitDefaultFormData(/*part=*/1, "https://www.foo.com");
   std::unique_ptr<FormStructure> form_structure =
       ConstructFormStructureFromFormData(form);
   ExtractAddressProfilesAndVerifyExpectation(*form_structure, {});
 
-  form = ConstructSplitDefaultFormData(/*part=*/2);
-  form.set_url(GURL("https://wwww.bar.com"));
+  form = ConstructSplitDefaultFormData(/*part=*/2, "https://www.bar.com");
   form_structure = ConstructFormStructureFromFormData(form);
   ImportAddressProfileAndVerifyImportOfNoProfile(*form_structure);
 }

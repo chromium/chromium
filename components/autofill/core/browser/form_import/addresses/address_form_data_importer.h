@@ -26,6 +26,10 @@
 #include "services/metrics/public/cpp/ukm_source_id.h"
 #include "url/gurl.h"
 
+namespace url {
+class Origin;
+}  // namespace url
+
 namespace autofill {
 
 class AddressProfileSaveManager;
@@ -116,6 +120,7 @@ class AddressFormDataImporter : public AddressDataManager::Observer {
   std::optional<ExtractedAddressProfile> ExtractAddressProfileFromSection(
       base::span<const AutofillField* const> section_fields,
       const GURL& source_url,
+      const url::Origin& main_frame_origin,
       mojom::SubmissionSource submission_source,
       LogBuffer& import_log_buffer);
 

@@ -31,6 +31,7 @@
 #include "components/autofill/core/common/form_field_data.h"
 #include "components/autofill/core/common/language_code.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 namespace autofill {
 
@@ -78,7 +79,9 @@ FormData ConstructFormDataFromTypeValuePairs(
     TypeValuePairsSpan type_value_pairs,
     std::string_view url) {
   FormData form;
-  form.set_url(GURL(url));
+  const GURL gurl(url);
+  form.set_url(gurl);
+  form.set_main_frame_origin(url::Origin::Create(gurl));
 
   for (const auto& [type, value] : type_value_pairs) {
     const auto& [name, label] = GetLabelAndNameForType(type);
