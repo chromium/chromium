@@ -15,6 +15,9 @@
 #include "chrome/browser/send_tab_to_self/send_tab_to_self_scroll_observer.h"
 #include "chrome/browser/send_tab_to_self/send_tab_to_self_util.h"
 #include "chrome/browser/sync/send_tab_to_self_sync_service_factory.h"
+#include "chrome/browser/ui/browser_element_identifiers.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/navigator/browser_navigator.h"
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
 #include "chrome/browser/ui/send_tab_to_self/send_tab_to_self_activation_tracker.h"
@@ -26,6 +29,7 @@
 #include "components/send_tab_to_self/send_tab_to_self_model.h"
 #include "components/send_tab_to_self/send_tab_to_self_sync_service.h"
 #include "components/sync_device_info/device_info.h"
+#include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/base/models/image_model.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
@@ -213,6 +217,21 @@ void OpenManageDevicesPage(Profile* profile,
                         ui::PAGE_TRANSITION_LINK);
   params.disposition = disposition;
   Navigate(&params);
+}
+
+void NotifySendTabToSelfSent(content::WebContents* web_contents) {
+  if (!web_contents) {
+    return;
+  }
+  if (tabs::TabInterface* tab =
+          tabs::TabInterface::MaybeGetFromContents(web_contents)) {
+    if (BrowserWindowInterface* browser = tab->GetBrowserWindowInterface()) {
+      if (auto* browser_elements = BrowserElements::From(browser)) {
+        browser_elements->NotifyEvent(kBrowserViewElementId,
+                                      kSendTabToSelfSentEventId);
+      }
+    }
+  }
 }
 
 }  // namespace send_tab_to_self

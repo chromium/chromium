@@ -329,6 +329,7 @@ void SendTabToSelfSubMenuModel::ExecuteCommand(int command_id,
 
     RecordEntryPointInvoked(entry_point_);
 
+    bool sent_any = false;
     for (const base::WeakPtr<content::WebContents>& web_contents :
          web_contents_list_) {
       if (!web_contents) {
@@ -350,6 +351,13 @@ void SendTabToSelfSubMenuModel::ExecuteCommand(int command_id,
           ResolveTargetUrl(target_url_, web_contents.get()),
           ResolveTargetTitle(target_title_, web_contents.get()),
           std::move(callback), entry_point_);
+      sent_any = true;
+    }
+
+    // Hyperlink context menus share an arbitrary target URL rather than the
+    // current tab's URL.
+    if (sent_any && entry_point_ != ShareEntryPoint::kLinkMenu) {
+      NotifySendTabToSelfSent(primary_web_contents_.get());
     }
   }
 }

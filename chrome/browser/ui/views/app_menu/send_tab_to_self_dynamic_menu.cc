@@ -263,6 +263,7 @@ void SendTabToSelfDynamicMenu::ExecuteDeviceSelection(
       target_device_guid, web_contents->GetLastCommittedURL(),
       base::UTF16ToUTF8(web_contents->GetTitle()), std::move(callback),
       send_tab_to_self::ShareEntryPoint::kShareMenu);
+  send_tab_to_self::NotifySendTabToSelfSent(web_contents);
 }
 
 void SendTabToSelfDynamicMenu::ExecuteManageDevices(

@@ -337,6 +337,7 @@ void SendTabToSelfBubbleController::OnDeviceSelected(
       base::BindOnce(&OnSendTabToDeviceComplete, GetWebContents().GetWeakPtr(),
                      device_name, form_factor),
       entry_point_.value_or(ShareEntryPoint::kShareSheet));
+  NotifySendTabToSelfSent(&GetWebContents());
 }
 
 void SendTabToSelfBubbleController::OnManageDevicesClicked(

@@ -67,6 +67,10 @@ void OpenManageDevicesPage(
     ui::mojom::WindowOpenDisposition disposition =
         ui::mojom::WindowOpenDisposition::kNewForegroundTab);
 
+// Notifies ElementTracker that `web_contents` was sent to another device.
+// Does nothing if `web_contents` is null.
+void NotifySendTabToSelfSent(content::WebContents* web_contents);
+
 }  // namespace send_tab_to_self
 
 #endif  // CHROME_BROWSER_UI_SEND_TAB_TO_SELF_SEND_TAB_TO_SELF_UTIL_H_
