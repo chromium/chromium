@@ -186,17 +186,15 @@ wgpu::TextureAspect ToDawnTextureAspect(wgpu::TextureFormat wgpu_format,
 
 // Returns the graphite::TextureInfo for a given `format` and `plane_index`.
 // `is_yuv_plane` indicates if the texture corresponds to a plane of a
-// multi-planar image. `mipmapped` indicates if the texture has mipmaps.
-// `scanout_dcomp_surface` indicates if the texture corresponds to a Windows
-// direct composition surface. `supports_multiplanar_rendering` indicates if the
-// dawn texture supports drawing to multiplanar render targets.
-// `supports_multiplanar_copy` indicates if the dawn backend supports copy
-// operations for multiplanar textures.
+// multi-planar image. `scanout_dcomp_surface` indicates if the texture
+// corresponds to a Windows direct composition surface.
+// `supports_multiplanar_rendering` indicates if the dawn texture supports
+// drawing to multiplanar render targets. `supports_multiplanar_copy` indicates
+// if the dawn backend supports copy operations for multiplanar textures.
 GPU_GLES2_EXPORT skgpu::graphite::TextureInfo GraphiteBackendTextureInfo(
     GrContextType gr_context_type,
     viz::SharedImageFormat format,
     int plane_index,
-    bool mipmapped,
     bool scanout_dcomp_surface);
 
 GPU_GLES2_EXPORT skgpu::graphite::TextureInfo GraphitePromiseTextureInfo(
@@ -204,8 +202,7 @@ GPU_GLES2_EXPORT skgpu::graphite::TextureInfo GraphitePromiseTextureInfo(
     viz::SharedImageFormat format,
     const gfx::ColorSpace& color_space,
     std::optional<VulkanYCbCrInfo> ycbcr_info,
-    int plane_index = 0,
-    bool mipmapped = false);
+    int plane_index = 0);
 
 #if BUILDFLAG(ENABLE_VULKAN) && BUILDFLAG(SKIA_USE_DAWN)
 GPU_GLES2_EXPORT wgpu::YCbCrVkDescriptor ToDawnYCbCrVkDescriptor(
@@ -219,7 +216,6 @@ GPU_GLES2_EXPORT skgpu::graphite::DawnTextureInfo DawnBackendTextureInfo(
     bool is_yuv_plane,
     int plane_index,
     int array_slice,
-    bool mipmapped,
     bool scanout_dcomp_surface,
     bool supports_multiplanar_rendering,
     bool support_multiplanar_copy);

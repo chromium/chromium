@@ -261,9 +261,6 @@ bool WrappedSkImageBacking::Initialize(const std::string& debug_label) {
   }
   context_state_->set_need_context_state_reset(true);
 
-  auto mipmap = usage().Has(SHARED_IMAGE_USAGE_MIPMAP) ? skgpu::Mipmapped::kYes
-                                                       : skgpu::Mipmapped::kNo;
-
   int num_planes = format().NumberOfPlanes();
   textures_.resize(num_planes);
   for (int plane = 0; plane < num_planes; ++plane) {
@@ -287,8 +284,8 @@ bool WrappedSkImageBacking::Initialize(const std::string& debug_label) {
     texture.backend_texture =
         context_state_->gr_context()->createBackendTexture(
             plane_size.width(), plane_size.height(), GetSkColorType(plane),
-            fallback_color, mipmap, is_renderable, is_protected, nullptr,
-            nullptr, GetLabel(debug_label));
+            fallback_color, skgpu::Mipmapped::kNo, is_renderable, is_protected,
+            nullptr, nullptr, GetLabel(debug_label));
 
     // Call above has write operation to clear the texture, so it requires the
     // submit before texture can be accessed on the different thread.
@@ -301,7 +298,8 @@ bool WrappedSkImageBacking::Initialize(const std::string& debug_label) {
     texture.backend_texture =
         context_state_->gr_context()->createBackendTexture(
             plane_size.width(), plane_size.height(), GetSkColorType(plane),
-            mipmap, is_renderable, is_protected, GetLabel(debug_label));
+            skgpu::Mipmapped::kNo, is_renderable, is_protected,
+            GetLabel(debug_label));
 #endif
 
     if (!texture.backend_texture.isValid()) {

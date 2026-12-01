@@ -56,7 +56,7 @@ TEST_F(GpuChannelTest, CreateOffscreenCommandBuffer) {
   EXPECT_TRUE(stub);
 }
 
-TEST_F(GpuChannelTest, CreateSharedImageWithMipmapRejected) {
+TEST_F(GpuChannelTest, CreateSharedImageWithServiceOnlyUsageRejected) {
   int32_t kClientId = 1;
   GpuChannel* channel = CreateChannel(kClientId, false);
   ASSERT_TRUE(channel);
@@ -72,14 +72,14 @@ TEST_F(GpuChannelTest, CreateSharedImageWithMipmapRejected) {
   params->si_info->meta.alpha_type = kPremul_SkAlphaType;
   params->si_info->meta.usage = SHARED_IMAGE_USAGE_RASTER_READ |
                                 SHARED_IMAGE_USAGE_RASTER_WRITE |
-                                SHARED_IMAGE_USAGE_MIPMAP;
+                                SHARED_IMAGE_USAGE_CPU_UPLOAD;
 
   channel->shared_image_stub()->ExecuteDeferredRequest(
       mojom::DeferredSharedImageRequest::NewCreateSharedImage(
           std::move(params)));
 
-  // Rejecting SHARED_IMAGE_USAGE_MIPMAP from a client triggers OnError(),
-  // which stops and removes the channel.
+  // Rejecting SHARED_IMAGE_USAGE_CPU_UPLOAD (a service-only usage) from a
+  // client triggers OnError(), which stops and removes the channel.
   EXPECT_FALSE(channel_manager()->LookupChannel(kClientId));
 }
 

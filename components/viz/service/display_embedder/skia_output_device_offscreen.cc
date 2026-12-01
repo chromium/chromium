@@ -146,8 +146,7 @@ void SkiaOutputDeviceOffscreen::EnsureBackbuffer() {
     skgpu::graphite::TextureInfo texture_info = gpu::GraphiteBackendTextureInfo(
         context_state_->gr_context_type(),
         SkColorTypeToSinglePlaneSharedImageFormat(sk_color_type_),
-        /*plane_index=*/0, /*mipmapped=*/false,
-        /*scanout_dcomp_surface=*/false);
+        /*plane_index=*/0, /*scanout_dcomp_surface=*/false);
     graphite_texture_ =
         context_state_->gpu_main_graphite_recorder()->createBackendTexture(
             gfx::SizeToSkISize(size_), texture_info);

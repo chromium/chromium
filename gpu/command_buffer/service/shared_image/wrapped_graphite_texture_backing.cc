@@ -186,14 +186,13 @@ WrappedGraphiteTextureBacking::~WrappedGraphiteTextureBacking() {
 
 bool WrappedGraphiteTextureBacking::Initialize() {
   CHECK(!format().IsCompressed());
-  const bool mipmapped = usage().Has(SHARED_IMAGE_USAGE_MIPMAP);
   const int num_planes = format().NumberOfPlanes();
   texture_holders_.resize(num_planes);
   for (int plane = 0; plane < num_planes; ++plane) {
     // is_yuv_plane is false here because the planes are separate single plane
     // textures, not planes of a multi-planar YUV texture.
     skgpu::graphite::TextureInfo texture_info = gpu::GraphiteBackendTextureInfo(
-        context_state_->gr_context_type(), format(), plane, mipmapped,
+        context_state_->gr_context_type(), format(), plane,
         /*scanout_dcomp_surface=*/false);
     auto sk_size = gfx::SizeToSkISize(format().GetPlaneSize(plane, size()));
     auto texture = recorder()->createBackendTexture(sk_size, texture_info);
@@ -217,8 +216,7 @@ bool WrappedGraphiteTextureBacking::InitializeWithData(
 
   skgpu::graphite::TextureInfo texture_info = gpu::GraphiteBackendTextureInfo(
       context_state_->gr_context_type(), format(),
-      /*plane_index=*/0,
-      /*mipmapped=*/false, /*scanout_dcomp_surface=*/false);
+      /*plane_index=*/0, /*scanout_dcomp_surface=*/false);
   skgpu::graphite::BackendTexture texture = recorder()->createBackendTexture(
       gfx::SizeToSkISize(size()), texture_info);
   if (!texture.isValid()) {

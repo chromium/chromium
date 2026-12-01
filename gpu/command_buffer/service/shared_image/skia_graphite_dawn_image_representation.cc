@@ -112,7 +112,6 @@ SkiaGraphiteDawnImageRepresentation::CreateBackendTextureHolders(
           gfx::SizeToSkISize(format().GetPlaneSize(plane_index, size()));
       skgpu::graphite::DawnTextureInfo plane_info = DawnBackendTextureInfo(
           format(), readonly, /*is_yuv_plane=*/true, plane_index, array_slice_,
-          /*mipmapped=*/false,
           /*scanout_dcomp_surface=*/false, supports_multiplanar_rendering,
           supports_multiplanar_copy);
       backend_textures.emplace_back(skgpu::graphite::BackendTextures::MakeDawn(
@@ -124,7 +123,7 @@ SkiaGraphiteDawnImageRepresentation::CreateBackendTextureHolders(
     if (ycbcr_info) {
       skgpu::graphite::DawnTextureInfo dawn_info = DawnBackendTextureInfo(
           format(), readonly, /*is_yuv_plane=*/false, /*plane_index=*/0,
-          array_slice_, /*mipmapped=*/false, /*scanout_dcomp_surface=*/false,
+          array_slice_, /*scanout_dcomp_surface=*/false,
           supports_multiplanar_rendering, supports_multiplanar_copy);
       dawn_info.fYcbcrVkDescriptor =
           ToDawnYCbCrVkDescriptor(ycbcr_info.value());

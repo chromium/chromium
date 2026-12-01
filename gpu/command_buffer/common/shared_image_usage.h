@@ -117,11 +117,7 @@ enum SharedImageUsage : uint32_t {
   // image.
   SHARED_IMAGE_USAGE_CPU_UPLOAD = 1u << 29,
 
-  // Image will be used with mipmap enabled. Currently only used by Viz for
-  // render passes.
-  SHARED_IMAGE_USAGE_MIPMAP = 1u << 30,
-
-  LAST_SHARED_IMAGE_USAGE = SHARED_IMAGE_USAGE_MIPMAP
+  LAST_SHARED_IMAGE_USAGE = SHARED_IMAGE_USAGE_CPU_UPLOAD
 };
 
 class GPU_COMMAND_BUFFER_COMMON_EXPORT SharedImageUsageSet {

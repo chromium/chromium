@@ -746,8 +746,7 @@ namespace {
 #if BUILDFLAG(SKIA_USE_GRAPHITE_VULKAN)
 skgpu::graphite::VulkanTextureInfo GraphiteVulkanTextureInfo(
     viz::SharedImageFormat format,
-    int plane_index,
-    bool mipmapped) {
+    int plane_index) {
   VkImageCreateFlags create_flags = 0;
   VkImageUsageFlags usage_flags =
       SupportedVkImageUsage(format, /*is_yuv_plane=*/false);
@@ -756,11 +755,9 @@ skgpu::graphite::VulkanTextureInfo GraphiteVulkanTextureInfo(
                            : ToVkFormat(format, plane_index);
 
   skgpu::graphite::VulkanTextureInfo image_info(
-      VK_SAMPLE_COUNT_1_BIT,
-      mipmapped ? skgpu::Mipmapped::kYes : skgpu::Mipmapped::kNo, create_flags,
-      vk_format, VK_IMAGE_TILING_OPTIMAL, usage_flags,
-      VK_SHARING_MODE_EXCLUSIVE, VK_IMAGE_ASPECT_COLOR_BIT,
-      skgpu::VulkanYcbcrConversionInfo());
+      VK_SAMPLE_COUNT_1_BIT, skgpu::Mipmapped::kNo, create_flags, vk_format,
+      VK_IMAGE_TILING_OPTIMAL, usage_flags, VK_SHARING_MODE_EXCLUSIVE,
+      VK_IMAGE_ASPECT_COLOR_BIT, skgpu::VulkanYcbcrConversionInfo());
 
   return image_info;
 }
@@ -772,13 +769,12 @@ skgpu::graphite::TextureInfo GraphiteBackendTextureInfo(
     GrContextType gr_context_type,
     viz::SharedImageFormat format,
     int plane_index,
-    bool mipmapped,
     bool scanout_dcomp_surface) {
 #if BUILDFLAG(SKIA_USE_DAWN)
   if (gr_context_type == GrContextType::kGraphiteDawn) {
     return skgpu::graphite::TextureInfos::MakeDawn(DawnBackendTextureInfo(
         format, /*readonly=*/false, /*is_yuv_plane=*/false, plane_index,
-        /*array_slice=*/0, mipmapped, scanout_dcomp_surface,
+        /*array_slice=*/0, scanout_dcomp_surface,
         /*supports_multiplanar_rendering=*/false,
         /*support_multiplanar_copy=*/false));
   }
@@ -786,7 +782,7 @@ skgpu::graphite::TextureInfo GraphiteBackendTextureInfo(
 #if BUILDFLAG(SKIA_USE_GRAPHITE_VULKAN)
   if (gr_context_type == GrContextType::kGraphiteVulkan) {
     return skgpu::graphite::TextureInfos::MakeVulkan(
-        GraphiteVulkanTextureInfo(format, plane_index, mipmapped));
+        GraphiteVulkanTextureInfo(format, plane_index));
   }
 #endif
   NOTREACHED();
@@ -798,8 +794,7 @@ namespace {
 skgpu::graphite::DawnTextureInfo GraphiteDawnPromiseTextureInfo(
     viz::SharedImageFormat format,
     std::optional<VulkanYCbCrInfo> ycbcr_info,
-    int plane_index,
-    bool mipmapped) {
+    int plane_index) {
   skgpu::graphite::DawnTextureInfo dawn_texture_info;
   dawn_texture_info.fSampleCount = skgpu::graphite::SampleCount::k1;
 
@@ -826,8 +821,7 @@ skgpu::graphite::DawnTextureInfo GraphiteDawnPromiseTextureInfo(
   // For promise textures, just need TextureBinding usage for sampling
   // except for dcomp scanout which needs rendering and copy usages as well.
   dawn_texture_info.fUsage = wgpu::TextureUsage::TextureBinding;
-  dawn_texture_info.fMipmapped =
-      mipmapped ? skgpu::Mipmapped::kYes : skgpu::Mipmapped::kNo;
+  dawn_texture_info.fMipmapped = skgpu::Mipmapped::kNo;
 #if BUILDFLAG(ENABLE_VULKAN)
   if (ycbcr_info) {
     // Populate the YCbCr info of the DawnTextureInfo from the Chromium info.
@@ -844,8 +838,7 @@ skgpu::graphite::VulkanTextureInfo GraphiteVulkanPromiseTextureInfo(
     viz::SharedImageFormat format,
     const gfx::ColorSpace& color_space,
     std::optional<VulkanYCbCrInfo> ycbcr_info,
-    int plane_index,
-    bool mipmapped) {
+    int plane_index) {
   VkFormat vk_format;
   if (ycbcr_info && ycbcr_info->external_format != 0) {
     vk_format = VK_FORMAT_UNDEFINED;
@@ -870,10 +863,9 @@ skgpu::graphite::VulkanTextureInfo GraphiteVulkanPromiseTextureInfo(
   VkImageUsageFlags usage_flags = VK_IMAGE_USAGE_SAMPLED_BIT;
 
   skgpu::graphite::VulkanTextureInfo imageInfo(
-      VK_SAMPLE_COUNT_1_BIT,
-      mipmapped ? skgpu::Mipmapped::kYes : skgpu::Mipmapped::kNo, create_flags,
-      vk_format, VK_IMAGE_TILING_OPTIMAL, usage_flags,
-      VK_SHARING_MODE_EXCLUSIVE, VK_IMAGE_ASPECT_COLOR_BIT, ycbcr);
+      VK_SAMPLE_COUNT_1_BIT, skgpu::Mipmapped::kNo, create_flags, vk_format,
+      VK_IMAGE_TILING_OPTIMAL, usage_flags, VK_SHARING_MODE_EXCLUSIVE,
+      VK_IMAGE_ASPECT_COLOR_BIT, ycbcr);
 
   return imageInfo;
 }
@@ -886,20 +878,18 @@ skgpu::graphite::TextureInfo GraphitePromiseTextureInfo(
     viz::SharedImageFormat format,
     const gfx::ColorSpace& color_space,
     std::optional<VulkanYCbCrInfo> ycbcr_info,
-    int plane_index,
-    bool mipmapped) {
+    int plane_index) {
 #if BUILDFLAG(SKIA_USE_DAWN)
   if (gr_context_type == GrContextType::kGraphiteDawn) {
     return skgpu::graphite::TextureInfos::MakeDawn(
-        GraphiteDawnPromiseTextureInfo(format, ycbcr_info, plane_index,
-                                       mipmapped));
+        GraphiteDawnPromiseTextureInfo(format, ycbcr_info, plane_index));
   }
 #endif
 #if BUILDFLAG(SKIA_USE_GRAPHITE_VULKAN)
   if (gr_context_type == GrContextType::kGraphiteVulkan) {
     return skgpu::graphite::TextureInfos::MakeVulkan(
         GraphiteVulkanPromiseTextureInfo(format, color_space, ycbcr_info,
-                                         plane_index, mipmapped));
+                                         plane_index));
   }
 #endif
   NOTREACHED();
@@ -936,7 +926,6 @@ skgpu::graphite::DawnTextureInfo DawnBackendTextureInfo(
     bool is_yuv_plane,
     int plane_index,
     int array_slice,
-    bool mipmapped,
     bool scanout_dcomp_surface,
     bool supports_multiplanar_rendering,
     bool supports_multiplanar_copy) {
@@ -966,8 +955,7 @@ skgpu::graphite::DawnTextureInfo DawnBackendTextureInfo(
         wgpu::TextureUsage::CopySrc | wgpu::TextureUsage::TextureBinding;
     dawn_texture_info.fUsage &= kReadOnlyTextureUsage;
   }
-  dawn_texture_info.fMipmapped =
-      mipmapped ? skgpu::Mipmapped::kYes : skgpu::Mipmapped::kNo;
+  dawn_texture_info.fMipmapped = skgpu::Mipmapped::kNo;
   dawn_texture_info.fSlice = array_slice;
   return dawn_texture_info;
 }

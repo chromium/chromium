@@ -783,9 +783,6 @@ scoped_refptr<SharedImageFactoryRef> SharedImageFactory::GetFactoryRef() {
 
 bool SharedImageFactory::IsSharedBetweenThreads(
     gpu::SharedImageUsageSet usage) {
-  // Ignore for mipmap usage.
-  usage.RemoveAll(SHARED_IMAGE_USAGE_MIPMAP);
-
   // WebNN shared tensors will be accessed on both the GPU main thread and the
   // sequence owning the WebNN tensor. Synchronization is done via SyncTokens.
   if (usage.Has(SHARED_IMAGE_USAGE_WEBNN_SHARED_TENSOR)) {
