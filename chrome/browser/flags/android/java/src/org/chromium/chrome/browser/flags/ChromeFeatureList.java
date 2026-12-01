@@ -924,7 +924,6 @@ public abstract class ChromeFeatureList {
     public static final String TOOLBAR_PROGRESS_BAR_REFACTOR = "ToolbarProgressBarRefactor";
     public static final String TOOLBAR_SCROLL_ABLATION = "AndroidToolbarScrollAblation";
     public static final String TOOLBAR_SNAPSHOT_REFACTOR = "ToolbarSnapshotRefactor";
-    public static final String TOOLBAR_TABLET_RESIZE_REFACTOR = "ToolbarTabletResizeRefactor";
     public static final String TOP_TOOLBAR_SCENE_LAYER_SKIP_UPDATE_ON_PROGRESS =
             "TopToolbarSceneLayerSkipUpdateOnProgress";
     public static final String TOUCH_TO_SEARCH_CALLOUT = "TouchToSearchCallout";
@@ -1527,8 +1526,6 @@ public abstract class ChromeFeatureList {
                     TOOLBAR_SNAPSHOT_REFACTOR,
                     /* defaultValue= */ false,
                     /* defaultValueInTests= */ true);
-    public static final CachedFlag sToolbarTabletResizeRefactor =
-            newCachedFlag(TOOLBAR_TABLET_RESIZE_REFACTOR, /* defaultValue= */ true);
     public static final CachedFlag sTouchToSearchCallout =
             newCachedFlag(
                     TOUCH_TO_SEARCH_CALLOUT,
@@ -1758,7 +1755,6 @@ public abstract class ChromeFeatureList {
                     sToolbarPhoneAnimationRefactor,
                     sToolbarProgressBarRefactor,
                     sToolbarSnapshotRefactor,
-                    sToolbarTabletResizeRefactor,
                     sTouchToSearchCallout,
                     sTtc,
                     sUseActivityManagerForTabActivation,
