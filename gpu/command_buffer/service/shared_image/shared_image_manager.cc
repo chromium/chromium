@@ -485,9 +485,16 @@ std::unique_ptr<VulkanImageRepresentation> SharedImageManager::ProduceVulkan(
   AutoLock autolock(this);
   auto* backing = GetBacking(mailbox);
   if (!backing) {
-    LOG(ERROR)
-        << "SharedImageManager::ProduceVulkanImage: Trying to produce vulkan"
-           "representation from a non-existent mailbox.";
+    LOG(ERROR) << "SharedImageManager::ProduceVulkan: Trying to produce vulkan"
+                  "representation from a non-existent mailbox.";
+    return nullptr;
+  }
+
+  if (!backing->usage().HasAny(SHARED_IMAGE_USAGE_DISPLAY_READ |
+                               SHARED_IMAGE_USAGE_DISPLAY_WRITE)) {
+    LOG(ERROR) << "SharedImageManager::ProduceVulkan with incorrect "
+                  "usage, client: "
+               << backing->debug_label();
     return nullptr;
   }
 
