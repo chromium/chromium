@@ -23,7 +23,9 @@ import org.chromium.chrome.browser.ui.default_browser_promo.DefaultBrowserPromoU
 import org.chromium.chrome.browser.ui.default_browser_promo.DefaultBrowserPromoUtils.DefaultBrowserPromoTriggerStateListener;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
 import org.chromium.components.feature_engagement.FeatureConstants;
+import org.chromium.components.feature_engagement.FeatureProperties;
 import org.chromium.components.feature_engagement.Tracker;
+import org.chromium.components.feature_engagement.UiFormat;
 import org.chromium.ui.modelutil.PropertyModel;
 
 import java.util.Objects;
@@ -31,6 +33,9 @@ import java.util.Objects;
 /** Mediator for the educational tip module. */
 @NullMarked
 public class EducationalTipModuleMediator {
+    private static final FeatureProperties MAGIC_STACK_FEATURE_PROPERTIES =
+            new FeatureProperties(UiFormat.MAGIC_STACK);
+
     private final EducationTipModuleActionDelegate mActionDelegate;
     private @ModuleType int mModuleType;
     private final PropertyModel mModel;
@@ -42,6 +47,7 @@ public class EducationalTipModuleMediator {
     private @Nullable EducationalTipCardProvider mEducationalTipCardProvider;
     private final DefaultBrowserPromoTriggerStateListener mDefaultBrowserPromoTriggerStateListener;
     private final Tracker mTracker;
+    private boolean mIsNtpThemePromoShowing;
 
     EducationalTipModuleMediator(
             @ModuleType int moduleType,
@@ -68,7 +74,42 @@ public class EducationalTipModuleMediator {
         if (mModuleType == ModuleType.DEFAULT_BROWSER_PROMO) {
             DefaultBrowserPromoUtils.getInstance()
                     .addListener(mDefaultBrowserPromoTriggerStateListener);
+        } else if (mModuleType == ModuleType.NTP_THEME_PROMO) {
+            if (!mTracker.isInitialized()) {
+                mTracker.addOnInitializedCallback(
+                        mCallbackController.makeCancelable(this::onTrackerInitializedForNtpTheme));
+                return;
+            }
+
+            if (!mTracker.wouldTriggerHelpUi(
+                    FeatureConstants.NEW_TAB_PAGE_THEME_CUSTOMIZATION_MAGIC_STACK_FEATURE,
+                    MAGIC_STACK_FEATURE_PROPERTIES)) {
+                mModuleDelegate.onDataFetchFailed(mModuleType);
+                return;
+            }
         }
+
+        showModuleInternal();
+    }
+
+    /**
+     * Completes showing the NTP theme promo module once the Feature Engagement Tracker finishes
+     * initializing, or reports data fetch failure if the promo should not trigger.
+     */
+    private void onTrackerInitializedForNtpTheme(boolean success) {
+        if (!success
+                || !mTracker.wouldTriggerHelpUi(
+                        FeatureConstants.NEW_TAB_PAGE_THEME_CUSTOMIZATION_MAGIC_STACK_FEATURE,
+                        MAGIC_STACK_FEATURE_PROPERTIES)) {
+            mModuleDelegate.onDataFetchFailed(mModuleType);
+            return;
+        }
+
+        showModuleInternal();
+    }
+
+    /** Creates the card provider, populates the model, and notifies that module data is ready. */
+    private void showModuleInternal() {
         Runnable removeModuleCallback = () -> mModuleDelegate.removeModule(mModuleType);
 
         if (mModuleType == ModuleType.HISTORY_SYNC_PROMO
@@ -144,6 +185,8 @@ public class EducationalTipModuleMediator {
                                 mTracker.shouldTriggerHelpUi(
                                         FeatureConstants.DEFAULT_BROWSER_PROMO_MAGIC_STACK));
             }
+        } else if (mModuleType == ModuleType.NTP_THEME_PROMO) {
+            recordNtpThemePromoShown();
         }
 
         if (SetupListModuleUtils.isSetupListModule(mModuleType)) {
@@ -188,6 +231,11 @@ public class EducationalTipModuleMediator {
     }
 
     void destroy() {
+        if (mIsNtpThemePromoShowing) {
+            mTracker.dismissed(
+                    FeatureConstants.NEW_TAB_PAGE_THEME_CUSTOMIZATION_MAGIC_STACK_FEATURE);
+            mIsNtpThemePromoShowing = false;
+        }
         mActionDelegate.getBottomSheetController().removeObserver(mBottomSheetObserver);
         removeDefaultBrowserPromoTriggerStateListener();
         if (mEducationalTipCardProvider != null) {
@@ -233,6 +281,24 @@ public class EducationalTipModuleMediator {
         DefaultBrowserPromoUtils defaultBrowserPromoUtils = DefaultBrowserPromoUtils.getInstance();
         defaultBrowserPromoUtils.removeListener(mDefaultBrowserPromoTriggerStateListener);
         defaultBrowserPromoUtils.notifyDefaultBrowserPromoVisible();
+    }
+
+    /**
+     * Records in the Feature Engagement Tracker that the NTP theme promo card was shown, or removes
+     * the module if it should not trigger.
+     */
+    private void recordNtpThemePromoShown() {
+        if (mIsNtpThemePromoShowing) return;
+
+        if (mTracker.shouldTriggerHelpUi(
+                FeatureConstants.NEW_TAB_PAGE_THEME_CUSTOMIZATION_MAGIC_STACK_FEATURE,
+                MAGIC_STACK_FEATURE_PROPERTIES)) {
+            mIsNtpThemePromoShowing = true;
+        } else {
+            mHandler.post(
+                    mCallbackController.makeCancelable(
+                            () -> mModuleDelegate.removeModule(mModuleType)));
+        }
     }
 
     DefaultBrowserPromoTriggerStateListener getDefaultBrowserPromoTriggerStateListenerForTesting() {

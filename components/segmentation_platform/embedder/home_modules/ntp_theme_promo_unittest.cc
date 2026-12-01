@@ -36,6 +36,8 @@ class NtpThemePromoTest : public testing::Test {
                                  float hasCustomizedNtpBackground,
                                  float themeTipBottomSheetShownCount,
                                  float hasThemeTipBottomSheetBeenShown,
+                                 float hasNtpThemePromoShownInOtherSurface,
+                                 float ntpThemeIphShownCount,
                                  EphemeralHomeModuleRank position) {
     auto card = std::make_unique<NtpThemePromo>(&pref_service_);
 
@@ -44,9 +46,11 @@ class NtpThemePromoTest : public testing::Test {
     }
 
     AllCardSignals all_signals = CreateAllCardSignals(
-        card.get(), {educationalTipShownCount, hasCustomizedNtpBackground,
-                     hasThemeTipBottomSheetBeenShown, ntpThemePromoShownCount,
-                     supportCustomizedNtpTheme, themeTipBottomSheetShownCount});
+        card.get(),
+        {educationalTipShownCount, hasCustomizedNtpBackground,
+         hasNtpThemePromoShownInOtherSurface, hasThemeTipBottomSheetBeenShown,
+         ntpThemeIphShownCount, ntpThemePromoShownCount,
+         supportCustomizedNtpTheme, themeTipBottomSheetShownCount});
     CardSelectionSignals card_signal(&all_signals, kNtpThemePromo);
     CardSelectionInfo::ShowResult result = card->ComputeCardResult(card_signal);
     EXPECT_EQ(position, result.position);
@@ -61,7 +65,7 @@ TEST_F(NtpThemePromoTest, GetInputsReturnsExpectedInputs) {
   auto card = std::make_unique<NtpThemePromo>(&pref_service_);
   STACK_ALLOCATED_IGNORE("https://crbug.com/350256130")
   std::map<SignalKey, FeatureQuery> inputs = card->GetInputs();
-  EXPECT_EQ(inputs.size(), 6u);
+  EXPECT_EQ(inputs.size(), 8u);
   // Verify that the inputs map contains the expected keys.
   EXPECT_NE(inputs.find(segmentation_platform::kNtpThemePromoShownCount),
             inputs.end());
@@ -76,6 +80,11 @@ TEST_F(NtpThemePromoTest, GetInputsReturnsExpectedInputs) {
       inputs.end());
   EXPECT_NE(inputs.find(segmentation_platform::kThemeTipBottomSheetShownCount),
             inputs.end());
+  EXPECT_NE(
+      inputs.find(segmentation_platform::kHasNtpThemePromoShownInOtherSurface),
+      inputs.end());
+  EXPECT_NE(inputs.find(segmentation_platform::kNtpThemeIphShownCount),
+            inputs.end());
 }
 
 // Validates that ComputeCardResult() returns kLast when ntp theme promo card
@@ -89,7 +98,8 @@ TEST_F(NtpThemePromoTest, TestComputeCardResultWithCardEnabled) {
       /* hasCustomizedNtpBackground */ 0.0,
       /* themeTipBottomSheetShownCount */ 0.0,
       /* hasThemeTipBottomSheetBeenShown */ 1.0,
-      EphemeralHomeModuleRank::kLast);
+      /* hasNtpThemePromoShownInOtherSurface */ 0.0,
+      /* ntpThemeIphShownCount */ 0.0, EphemeralHomeModuleRank::kLast);
 }
 
 // Validates that the ComputeCardResult() function returns kNotShown when the
@@ -104,7 +114,8 @@ TEST_F(NtpThemePromoTest,
       /* hasCustomizedNtpBackground */ 0.0,
       /* themeTipBottomSheetShownCount */ 0.0,
       /* hasThemeTipBottomSheetBeenShown */ 1.0,
-      EphemeralHomeModuleRank::kNotShown);
+      /* hasNtpThemePromoShownInOtherSurface */ 0.0,
+      /* ntpThemeIphShownCount */ 0.0, EphemeralHomeModuleRank::kNotShown);
 }
 
 // Validates that the ComputeCardResult() function returns kNotShown when the
@@ -120,7 +131,8 @@ TEST_F(NtpThemePromoTest,
       /* hasCustomizedNtpBackground */ 0.0,
       /* themeTipBottomSheetShownCount */ 0.0,
       /* hasThemeTipBottomSheetBeenShown */ 1.0,
-      EphemeralHomeModuleRank::kNotShown);
+      /* hasNtpThemePromoShownInOtherSurface */ 0.0,
+      /* ntpThemeIphShownCount */ 0.0, EphemeralHomeModuleRank::kNotShown);
 }
 
 // Validates that the ComputeCardResult() function returns kNotShown when
@@ -137,7 +149,8 @@ TEST_F(
       /* hasCustomizedNtpBackground */ 0.0,
       /* themeTipBottomSheetShownCount */ 0.0,
       /* hasThemeTipBottomSheetBeenShown */ 1.0,
-      EphemeralHomeModuleRank::kNotShown);
+      /* hasNtpThemePromoShownInOtherSurface */ 0.0,
+      /* ntpThemeIphShownCount */ 0.0, EphemeralHomeModuleRank::kNotShown);
 }
 
 // Validates that ComputeCardResult() returns kNotShown when
@@ -151,7 +164,8 @@ TEST_F(NtpThemePromoTest, TestComputeCardResultWithCardDisabledForNoSupport) {
       /* hasCustomizedNtpBackground */ 0.0,
       /* themeTipBottomSheetShownCount */ 0.0,
       /* hasThemeTipBottomSheetBeenShown */ 1.0,
-      EphemeralHomeModuleRank::kNotShown);
+      /* hasNtpThemePromoShownInOtherSurface */ 0.0,
+      /* ntpThemeIphShownCount */ 0.0, EphemeralHomeModuleRank::kNotShown);
 }
 
 // Validates that ComputeCardResult() returns kNotShown when
@@ -165,7 +179,8 @@ TEST_F(NtpThemePromoTest, TestComputeCardResultWithCardDisabledForHasCustomizedN
       /* hasCustomizedNtpBackground */ 1.0,
       /* themeTipBottomSheetShownCount */ 0.0,
       /* hasThemeTipBottomSheetBeenShown */ 1.0,
-      EphemeralHomeModuleRank::kNotShown);
+      /* hasNtpThemePromoShownInOtherSurface */ 0.0,
+      /* ntpThemeIphShownCount */ 0.0, EphemeralHomeModuleRank::kNotShown);
 }
 
 // Validates that `IsEnabled()` returns true when under the impression limit and
@@ -215,7 +230,8 @@ TEST_F(NtpThemePromoTest,
       /* hasCustomizedNtpBackground */ 0.0,
       /* themeTipBottomSheetShownCount */ 1,
       /* hasThemeTipBottomSheetBeenShown */ 1.0,
-      EphemeralHomeModuleRank::kNotShown);
+      /* hasNtpThemePromoShownInOtherSurface */ 0.0,
+      /* ntpThemeIphShownCount */ 0.0, EphemeralHomeModuleRank::kNotShown);
 }
 
 // Validates that ComputeCardResult() returns kNotShown when the theme tip
@@ -230,7 +246,40 @@ TEST_F(NtpThemePromoTest,
       /* hasCustomizedNtpBackground */ 0.0,
       /* themeTipBottomSheetShownCount */ 0.0,
       /* hasThemeTipBottomSheetBeenShown */ 0.0,
-      EphemeralHomeModuleRank::kNotShown);
+      /* hasNtpThemePromoShownInOtherSurface */ 0.0,
+      /* ntpThemeIphShownCount */ 0.0, EphemeralHomeModuleRank::kNotShown);
+}
+
+// Validates that ComputeCardResult() returns kNotShown when an NTP theme promo
+// has been shown in another surface within the cooldown period.
+TEST_F(NtpThemePromoTest,
+       TestComputeCardResultWithCardDisabledForShownInOtherSurface) {
+  TestComputeCardResultImpl(
+      /* hasNtpThemePromoInteracted */ false,
+      /* ntpThemePromoShownCount */ 0,
+      /* educationalTipShownCount */ 0,
+      /* supportCustomizedNtpTheme */ 1.0,
+      /* hasCustomizedNtpBackground */ 0.0,
+      /* themeTipBottomSheetShownCount */ 0.0,
+      /* hasThemeTipBottomSheetBeenShown */ 1.0,
+      /* hasNtpThemePromoShownInOtherSurface */ 1.0,
+      /* ntpThemeIphShownCount */ 0.0, EphemeralHomeModuleRank::kNotShown);
+}
+
+// Validates that ComputeCardResult() returns kNotShown when the 3-dot menu NTP
+// theme IPH has been shown within the cooldown period.
+TEST_F(NtpThemePromoTest,
+       TestComputeCardResultWithCardDisabledForNtpThemeIphShown) {
+  TestComputeCardResultImpl(
+      /* hasNtpThemePromoInteracted */ false,
+      /* ntpThemePromoShownCount */ 0,
+      /* educationalTipShownCount */ 0,
+      /* supportCustomizedNtpTheme */ 1.0,
+      /* hasCustomizedNtpBackground */ 0.0,
+      /* themeTipBottomSheetShownCount */ 0.0,
+      /* hasThemeTipBottomSheetBeenShown */ 1.0,
+      /* hasNtpThemePromoShownInOtherSurface */ 0.0,
+      /* ntpThemeIphShownCount */ 1.0, EphemeralHomeModuleRank::kNotShown);
 }
 
 }  // namespace segmentation_platform::home_modules

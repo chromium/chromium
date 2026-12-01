@@ -27,14 +27,20 @@ const char kEducationalTipModuleHistogramName[] =
 const char kCustomizationBottomSheetShownHistogramName[] =
     "NewTabPage.Customization.BottomSheet.Shown";
 
+const char kNtpThemeIphHistogramName[] =
+    "InProductHelp.ShouldTriggerHelpUI.IPH_NewTabPageThemeCustomization";
+
 // TODO(crbug.com/382803396): The enum id of the ntp theme promo card. Could
 // be referenced after refactor.
 const int kNtpThemePromoId = 19;
 
 const int kThemeTipBottomSheetShownId = 10;
 
+// feature_engagement::stats::TriggerHelpUIResult::SUCCESS.
+const int kIphTriggeredSuccessId = 0;
+
 // The number of days the NTP theme promo waits after the theme tip bottom
-// sheet was shown before it can be shown.
+// sheet or 3-dot menu NTP theme IPH was shown before it can be shown.
 constexpr int kPromoDisplayIntervalDays = 7;
 
 }  // namespace
@@ -87,6 +93,11 @@ std::map<SignalKey, FeatureQuery> NtpThemePromo::GetInputs() {
                   .tensor_length = 1,
                   .fill_policy = proto::CustomInput::FILL_FROM_INPUT_CONTEXT,
                   .name = kHasThemeTipBottomSheetBeenShown}));
+  map.emplace(kHasNtpThemePromoShownInOtherSurface,
+              FeatureQuery::FromCustomInput(MetadataWriter::CustomInput{
+                  .tensor_length = 1,
+                  .fill_policy = proto::CustomInput::FILL_FROM_INPUT_CONTEXT,
+                  .name = kHasNtpThemePromoShownInOtherSurface}));
 
   // Define UMA feature for Theme Tip Bottom Sheet shown times.
   DEFINE_UMA_FEATURE_ENUM_COUNT(countOfThemeTipBottomSheetShownTimes,
@@ -96,6 +107,13 @@ std::map<SignalKey, FeatureQuery> NtpThemePromo::GetInputs() {
                                 /* days= */ kPromoDisplayIntervalDays);
   map.emplace(kThemeTipBottomSheetShownCount,
               std::move(countOfThemeTipBottomSheetShownTimes));
+
+  // Define UMA feature for 3-dot menu NTP theme IPH shown times.
+  DEFINE_UMA_FEATURE_ENUM_COUNT(countOfNtpThemeIphShownTimes,
+                                kNtpThemeIphHistogramName,
+                                &kIphTriggeredSuccessId, /* enum_ids_size= */ 1,
+                                /* bucket_count= */ kPromoDisplayIntervalDays);
+  map.emplace(kNtpThemeIphShownCount, std::move(countOfNtpThemeIphShownTimes));
 
   return map;
 }
@@ -135,6 +153,10 @@ CardSelectionInfo::ShowResult NtpThemePromo::ComputeCardResult(
       signals.GetSignal(kHasThemeTipBottomSheetBeenShown);
   std::optional<float> result_for_theme_tip_bottom_sheet_shown_count =
       signals.GetSignal(kThemeTipBottomSheetShownCount);
+  std::optional<float> result_for_has_ntp_theme_promo_shown_in_other_surface =
+      signals.GetSignal(kHasNtpThemePromoShownInOtherSurface);
+  std::optional<float> result_for_ntp_theme_iph_shown_count =
+      signals.GetSignal(kNtpThemeIphShownCount);
 
   if (!result_for_ntp_theme_promo_shown_count.has_value() ||
       !result_for_educational_tip_shown_count_for_ntp_theme_signal
@@ -142,21 +164,25 @@ CardSelectionInfo::ShowResult NtpThemePromo::ComputeCardResult(
       !result_for_support_customized_ntp_theme.has_value() ||
       !result_for_has_customized_ntp_background.has_value() ||
       !result_for_has_theme_tip_bottom_sheet_been_shown.has_value() ||
-      !result_for_theme_tip_bottom_sheet_shown_count.has_value()) {
+      !result_for_theme_tip_bottom_sheet_shown_count.has_value() ||
+      !result_for_has_ntp_theme_promo_shown_in_other_surface.has_value() ||
+      !result_for_ntp_theme_iph_shown_count.has_value()) {
     result.position = EphemeralHomeModuleRank::kNotShown;
     return result;
   }
 
   // Show the promo card if the promo card has not been shown more than 1 times
   // in 7 days, the user has not customized the NTP background, the theme tip
-  // bottom sheet has already been shown, and it has not been shown within the
-  // limited days.
+  // bottom sheet has already been shown, and neither the bottom sheet nor
+  // another NTP theme promo surface has been shown within the limited days.
   if (*result_for_support_customized_ntp_theme &&
       !*result_for_has_customized_ntp_background &&
       *result_for_has_theme_tip_bottom_sheet_been_shown &&
+      !*result_for_has_ntp_theme_promo_shown_in_other_surface &&
       result_for_ntp_theme_promo_shown_count.value() < 1 &&
       result_for_educational_tip_shown_count_for_ntp_theme_signal.value() < 1 &&
-      result_for_theme_tip_bottom_sheet_shown_count.value() < 1) {
+      result_for_theme_tip_bottom_sheet_shown_count.value() < 1 &&
+      result_for_ntp_theme_iph_shown_count.value() < 1) {
     result.position = EphemeralHomeModuleRank::kLast;
     return result;
   }
