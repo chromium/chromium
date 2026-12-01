@@ -11,8 +11,6 @@
 #include "base/check_deref.h"
 #include "base/functional/bind.h"
 #include "base/notreached.h"
-#include "chrome/browser/apps/app_service/app_service_proxy.h"
-#include "chrome/browser/apps/app_service/app_service_proxy_factory.h"
 #include "chrome/browser/ash/file_manager/fileapi_util.h"
 #include "chrome/browser/ash/file_manager/volume_manager.h"
 #include "chrome/browser/feedback/show_feedback_page.h"
@@ -21,6 +19,7 @@
 #include "chromeos/ash/components/browser_delegate/browser_controller.h"
 #include "chromeos/ash/experiences/arc/app/arc_app_constants.h"
 #include "components/services/app_service/public/cpp/app_launch_util.h"
+#include "components/services/app_service/public/cpp/app_service.h"
 #include "components/services/app_service/public/cpp/intent.h"
 #include "components/services/app_service/public/cpp/intent_util.h"
 #include "components/services/app_service/public/cpp/launch_result.h"
@@ -31,8 +30,10 @@
 #include "ui/views/widget/widget.h"
 #include "url/gurl.h"
 
-ChromeMediaAppUIDelegate::ChromeMediaAppUIDelegate(content::WebUI* web_ui)
-    : web_ui_(web_ui) {}
+ChromeMediaAppUIDelegate::ChromeMediaAppUIDelegate(
+    content::WebUI* web_ui,
+    apps::AppService* app_service)
+    : web_ui_(web_ui), app_service_(CHECK_DEREF(app_service)) {}
 
 ChromeMediaAppUIDelegate::~ChromeMediaAppUIDelegate() = default;
 
@@ -143,19 +144,17 @@ void ChromeMediaAppUIDelegate::EditInPhotosImpl(
   }
 
   auto* web_contents = web_ui_->GetWebContents();
-  auto* proxy =
-      apps::AppServiceProxyFactory::GetForProfile(Profile::FromWebUI(web_ui_));
 
   GURL filesystem_url;
   file_manager::util::ConvertAbsoluteFilePathToFileSystemUrl(
-      proxy->profile(), url->path(), GURL(ash::kChromeUIMediaAppURL),
+      Profile::FromWebUI(web_ui_), url->path(), GURL(ash::kChromeUIMediaAppURL),
       &filesystem_url);
 
   auto intent = apps_util::MakeEditIntent(filesystem_url, mime_type);
   intent->extras = {
       std::make_pair(kPhotosKeepOpenExtraName, kPhotosKeepOpenExtraValue)};
 
-  proxy->LaunchAppWithIntent(
+  app_service_->LaunchAppWithIntent(
       arc::kGooglePhotosAppId, ui::EF_NONE, std::move(intent),
       apps::LaunchSource::kFromOtherApp, nullptr,
       base::BindOnce(

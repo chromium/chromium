@@ -10,10 +10,15 @@
 #include "ash/webui/media_app_ui/media_app_ui_delegate.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "storage/browser/file_system/file_system_url.h"
 #include "third_party/blink/public/mojom/file_system_access/file_system_access_transfer_token.mojom.h"
+
+namespace apps {
+class AppService;
+}  // namespace apps
 
 namespace content {
 class WebUI;
@@ -25,7 +30,11 @@ class WebUI;
  */
 class ChromeMediaAppUIDelegate : public ash::MediaAppUIDelegate {
  public:
-  explicit ChromeMediaAppUIDelegate(content::WebUI* web_ui);
+  // `app_service` must not be null, and must outlive `this`. It is the
+  // AppService for the user of `web_ui`'s Profile, which is destroyed on the
+  // Profile shutdown, i.e. after `web_ui` and `this` are destroyed.
+  ChromeMediaAppUIDelegate(content::WebUI* web_ui,
+                           apps::AppService* app_service);
 
   ChromeMediaAppUIDelegate(const ChromeMediaAppUIDelegate&) = delete;
   ChromeMediaAppUIDelegate& operator=(const ChromeMediaAppUIDelegate&) = delete;
@@ -54,6 +63,9 @@ class ChromeMediaAppUIDelegate : public ash::MediaAppUIDelegate {
                         std::optional<storage::FileSystemURL> url);
 
   raw_ptr<content::WebUI> web_ui_;  // Owns |this|.
+
+  // The AppService for the user of the Media App. Outlives `this`.
+  const raw_ref<apps::AppService> app_service_;
 
   base::WeakPtrFactory<ChromeMediaAppUIDelegate> weak_ptr_factory_{this};
 };

@@ -16,8 +16,6 @@
 #include "base/memory/raw_ref.h"
 #include "base/version.h"
 #include "chrome/browser/accessibility/media_app/ax_media_app_service_factory.h"
-#include "chrome/browser/apps/app_service/app_service_proxy.h"
-#include "chrome/browser/apps/app_service/app_service_proxy_factory.h"
 #include "chrome/browser/ash/app_list/arc/arc_app_utils.h"
 #include "chrome/browser/ash/mahi/media_app/mahi_media_app_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
@@ -34,6 +32,9 @@
 #include "components/prefs/pref_service.h"
 #include "components/search_engines/template_url_service.h"
 #include "components/services/app_service/public/cpp/app_registry_cache.h"
+#include "components/services/app_service/public/cpp/app_service.h"
+#include "components/services/app_service/public/cpp/app_service_registry.h"
+#include "components/services/app_service/public/cpp/app_update.h"
 #include "components/services/app_service/public/cpp/types_util.h"
 #include "components/variations/service/variations_service.h"
 #include "components/version_info/channel.h"
@@ -105,8 +106,15 @@ void ChromeMediaAppGuestUIDelegate::PopulateLoadTimeData(
     content::WebUIDataSource* source) {
   Profile* profile = Profile::FromWebUI(web_ui);
   PrefService* pref_service = profile->GetPrefs();
+  // Guest sessions substitute their off-the-record profile for the original
+  // everywhere, including here, but the AccountId is only ever annotated on
+  // the original profile (per crbug.com/546860700 review) -- unwrap to it
+  // before looking up the annotation.
+  const AccountId& account_id =
+      CHECK_DEREF(ash::AnnotatedAccountId::Get(profile->GetOriginalProfile()));
   apps::AppRegistryCache& app_registry_cache =
-      apps::AppServiceProxyFactory::GetForProfile(profile)->AppRegistryCache();
+      CHECK_DEREF(apps::AppServiceRegistry::Get()->Find(account_id))
+          .AppRegistryCache();
 
   bool photos_integration_supported = false;
   app_registry_cache.ForOneApp(
@@ -134,15 +142,8 @@ void ChromeMediaAppGuestUIDelegate::PopulateLoadTimeData(
                      base::FeatureList::IsEnabled(
                          ash::features::kMediaAppImageMantisMakeASticker));
 
-  // Guest sessions substitute their off-the-record profile for the original
-  // everywhere, including here, but the AccountId is only ever annotated on
-  // the original profile (per crbug.com/546860700 review) -- unwrap to it
-  // before looking up the annotation.
-  source->AddBoolean(
-      "lensInGallery",
-      IsLensInGalleryEnabled(CHECK_DEREF(ash::AnnotatedAccountId::Get(
-                                 profile->GetOriginalProfile())),
-                             pref_service));
+  source->AddBoolean("lensInGallery",
+                     IsLensInGalleryEnabled(account_id, pref_service));
   source->AddBoolean(
       "pdfReadonly",
       !pref_service->GetBoolean(ash::chrome_prefs::kPdfAnnotationsEnabled));

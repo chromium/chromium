@@ -267,6 +267,22 @@ std::unique_ptr<content::WebUIConfig> MakeHelpAppUIConfig(
   return std::make_unique<HelpAppUIConfig>(create_controller_func);
 }
 
+std::unique_ptr<content::WebUIConfig> MakeMediaAppUIConfig() {
+  CreateWebUIControllerFunc create_controller_func = base::BindRepeating(
+      [](content::WebUI* web_ui,
+         const GURL& url) -> std::unique_ptr<content::WebUIController> {
+        // In a guest session the media app runs in the off-the-record guest
+        // profile, but the AccountId is annotated on the original profile.
+        const AccountId& account_id = CHECK_DEREF(AnnotatedAccountId::Get(
+            Profile::FromWebUI(web_ui)->GetOriginalProfile()));
+        return std::make_unique<MediaAppUI>(
+            web_ui,
+            std::make_unique<ChromeMediaAppUIDelegate>(
+                web_ui, apps::AppServiceRegistry::Get()->Find(account_id)));
+      });
+  return std::make_unique<MediaAppUIConfig>(create_controller_func);
+}
+
 std::unique_ptr<content::WebUIConfig> MakeCameraAppUIConfig() {
   CreateWebUIControllerFunc create_controller_func = base::BindRepeating(
       [](content::WebUI* web_ui,
@@ -514,9 +530,7 @@ void AshWebUIConfigManager::RegisterWebUIConfigs() {
   AddWebUIConfig(MakeComponentConfigWithDelegate<MallUIConfig, MallUI,
                                                  ChromeMallUIDelegate>(),
                  /*is_stateful=*/false);
-  AddWebUIConfig(MakeComponentConfigWithDelegate<MediaAppUIConfig, MediaAppUI,
-                                                 ChromeMediaAppUIDelegate>(),
-                 /*is_stateful=*/false);
+  AddWebUIConfig(MakeMediaAppUIConfig(), /*is_stateful=*/false);
   AddWebUIConfig(std::make_unique<MultideviceInternalsUIConfig>(),
                  /*is_stateful=*/false);
   AddWebUIConfig(
