@@ -106,7 +106,6 @@ import org.chromium.chrome.browser.password_manager.PasswordCheckupClientHelperF
 import org.chromium.chrome.browser.password_manager.PasswordManagerBackendSupportHelper;
 import org.chromium.chrome.browser.privacy.settings.PrivacySettings;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.searchwidget.SearchActivity;
 import org.chromium.chrome.browser.settings.SettingsActivity;
@@ -271,10 +270,11 @@ public class ClearBrowsingDataFragmentTest {
         onView(withText(R.string.sign_out_title)).inRoot(isDialog()).check(matches(isDisplayed()));
         onView(withText(R.string.sign_out)).inRoot(isDialog()).perform(click());
 
+        Profile profile = mActivityTestRule.getProfile(false);
         CriteriaHelper.pollUiThread(
                 () ->
                         !IdentityServicesProvider.get()
-                                .getIdentityManager(ProfileManager.getLastUsedRegularProfile())
+                                .getIdentityManager(profile)
                                 .hasPrimaryAccount(),
                 "Account should be signed out!");
         // Footer should be hidden after sign-out.
@@ -310,10 +310,11 @@ public class ClearBrowsingDataFragmentTest {
                 .inRoot(isDialog())
                 .perform(click());
 
+        Profile profile = mActivityTestRule.getProfile(false);
         CriteriaHelper.pollUiThread(
                 () ->
                         !IdentityServicesProvider.get()
-                                .getIdentityManager(ProfileManager.getLastUsedRegularProfile())
+                                .getIdentityManager(profile)
                                 .hasPrimaryAccount(),
                 "Account should be signed out!");
         // Footer should be hidden after sign-out.

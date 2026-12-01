@@ -24,7 +24,7 @@ import org.chromium.base.test.util.Restriction;
 import org.chromium.chrome.browser.password_manager.PasswordManagerTestHelper;
 import org.chromium.chrome.browser.password_manager.PasswordStoreBridge;
 import org.chromium.chrome.browser.password_manager.PasswordStoreCredential;
-import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
@@ -62,9 +62,10 @@ public class BrowsingDataTest {
 
     private void clearBrowsingData(int dataType, int timePeriod) throws TimeoutException {
         CallbackHelper helper = new CallbackHelper();
+        Profile profile = mActivityTestRule.getProfile(false);
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    BrowsingDataBridge.getForProfile(ProfileManager.getLastUsedRegularProfile())
+                    BrowsingDataBridge.getForProfile(profile)
                             .clearBrowsingData(
                                     helper::notifyCalled, new int[] {dataType}, timePeriod);
                 });
@@ -81,11 +82,12 @@ public class BrowsingDataTest {
                     out[0] = result;
                     helper.notifyCalled();
                 };
+        Profile profile = mActivityTestRule.getProfile(false);
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     counter[0] =
                             new BrowsingDataCounterBridge(
-                                    ProfileManager.getLastUsedRegularProfile(),
+                                    profile,
                                     callback,
                                     TimePeriod.LAST_HOUR,
                                     BrowsingDataType.SITE_DATA);
@@ -162,9 +164,10 @@ public class BrowsingDataTest {
         // TODO(roagarwal) : Crashes on BrowsingDataType.SITE_SETTINGS, BrowsingDataType.BOOKMARKS
         // data types.
         CallbackHelper helper = new CallbackHelper();
+        Profile profile = mActivityTestRule.getProfile(false);
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    BrowsingDataBridge.getForProfile(ProfileManager.getLastUsedRegularProfile())
+                    BrowsingDataBridge.getForProfile(profile)
                             .clearBrowsingDataIncognitoForTesting(
                                     helper::notifyCalled,
                                     new int[] {

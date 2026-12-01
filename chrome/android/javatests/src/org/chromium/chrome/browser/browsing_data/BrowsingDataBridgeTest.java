@@ -31,7 +31,6 @@ import org.chromium.base.test.util.UserActionTester;
 import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntentDataProvider;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tab.TabState;
@@ -82,7 +81,7 @@ public class BrowsingDataBridgeTest {
         mListener = mCallbackHelper::notifyCalled;
         mTestServer = mActivityTestRule.getTestServer();
         mActionTester = new UserActionTester();
-        mProfile = ThreadUtils.runOnUiThreadBlocking(ProfileManager::getLastUsedRegularProfile);
+        mProfile = mActivityTestRule.getProfile(false);
     }
 
     @After
@@ -91,8 +90,7 @@ public class BrowsingDataBridgeTest {
     }
 
     private BrowsingDataBridge getBrowsingDataBridge() {
-        return ThreadUtils.runOnUiThreadBlocking(
-                () -> BrowsingDataBridge.getForProfile(ProfileManager.getLastUsedRegularProfile()));
+        return ThreadUtils.runOnUiThreadBlocking(() -> BrowsingDataBridge.getForProfile(mProfile));
     }
 
     /** Test no clear browsing data calls. */
