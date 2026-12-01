@@ -225,6 +225,21 @@ TEST_P(FormSaverImplSaveTest, Write_AndDoNotDeleteEmptyUsernamePSLCredentials) {
   SaveCredential(pending, matches, std::u16string());
 }
 
+// Check that grouped credentials in matches are exempt from deletion, even if
+// they have an empty username and the same password as the pending credential.
+TEST_P(FormSaverImplSaveTest,
+       Write_AndDoNotDeleteEmptyUsernameGroupedCredentials) {
+  PasswordForm pending = CreatePending(u"nameofuser", u"wordToP4a55");
+
+  PasswordForm no_username_grouped =
+      CreatePending(u"", u"wordToP4a55", affiliations::MatchType::kGrouped);
+  no_username_grouped.url = GURL("https://grouped.example.org");
+  no_username_grouped.signon_realm = no_username_grouped.url.spec();
+
+  EXPECT_CALL(*mock_store_, RemoveLogin).Times(0);
+  SaveCredential(pending, {&no_username_grouped}, std::u16string());
+}
+
 // Check that on storing a credential, other credentials with the same password
 // are not removed, as long as they have a non-empty username.
 TEST_P(FormSaverImplSaveTest, Write_AndDoNotDeleteNonEmptyUsernameCredentials) {
@@ -262,6 +277,68 @@ TEST_P(FormSaverImplSaveTest, Write_AndUpdatePasswordValuesOnPSLMatch) {
 
   PasswordForm duplicate =
       CreatePending(u"nameofuser", kOldPassword, affiliations::MatchType::kPSL);
+  duplicate.url = GURL("https://www.example.in");
+  duplicate.signon_realm = duplicate.url.spec();
+
+  PasswordForm expected_update = duplicate;
+  expected_update.password_value = PasswordString(kNewPassword);
+  expected_update.date_password_modified = base::Time::Now();
+  EXPECT_CALL(*mock_store_,
+              UpdateLogin(EqStoredCredential(expected_update), _));
+  SaveCredential(CreatePending(u"nameofuser", kNewPassword), {&duplicate},
+                 kOldPassword);
+}
+
+// Stores a credential and makes sure that a grouped match with the same
+// username and old password is not updated.
+TEST_P(FormSaverImplSaveTest,
+       Write_AndDoNotUpdatePasswordValuesOnGroupedMatch) {
+  constexpr char16_t kOldPassword[] = u"old_password";
+  constexpr char16_t kNewPassword[] = u"new_password";
+
+  PasswordForm grouped = CreatePending(u"nameofuser", kOldPassword,
+                                       affiliations::MatchType::kGrouped);
+  grouped.url = GURL("https://grouped.example.org");
+  grouped.signon_realm = grouped.url.spec();
+
+  EXPECT_CALL(*mock_store_, UpdateLogin).Times(0);
+  EXPECT_CALL(*mock_store_, UpdateLoginWithPrimaryKey).Times(0);
+  SaveCredential(CreatePending(u"nameofuser", kNewPassword), {&grouped},
+                 kOldPassword);
+}
+
+// Stores a credential and makes sure that a match that is both affiliated and
+// grouped is still updated.
+TEST_P(FormSaverImplSaveTest,
+       Write_AndUpdatePasswordValuesOnAffiliatedAndGroupedMatch) {
+  constexpr char16_t kOldPassword[] = u"old_password";
+  constexpr char16_t kNewPassword[] = u"new_password";
+
+  PasswordForm duplicate = CreatePending(
+      u"nameofuser", kOldPassword,
+      affiliations::MatchType::kAffiliated | affiliations::MatchType::kGrouped);
+  duplicate.url = GURL("https://affiliated.example.org");
+  duplicate.signon_realm = duplicate.url.spec();
+
+  PasswordForm expected_update = duplicate;
+  expected_update.password_value = PasswordString(kNewPassword);
+  expected_update.date_password_modified = base::Time::Now();
+  EXPECT_CALL(*mock_store_,
+              UpdateLogin(EqStoredCredential(expected_update), _));
+  SaveCredential(CreatePending(u"nameofuser", kNewPassword), {&duplicate},
+                 kOldPassword);
+}
+
+// Stores a credential and makes sure that a match that is both PSL and grouped
+// is still updated.
+TEST_P(FormSaverImplSaveTest,
+       Write_AndUpdatePasswordValuesOnPSLAndGroupedMatch) {
+  constexpr char16_t kOldPassword[] = u"old_password";
+  constexpr char16_t kNewPassword[] = u"new_password";
+
+  PasswordForm duplicate = CreatePending(
+      u"nameofuser", kOldPassword,
+      affiliations::MatchType::kPSL | affiliations::MatchType::kGrouped);
   duplicate.url = GURL("https://www.example.in");
   duplicate.signon_realm = duplicate.url.spec();
 

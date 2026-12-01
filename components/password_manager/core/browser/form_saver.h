@@ -38,7 +38,7 @@ class FormSaver {
   // Saves the |pending| form.
   // |matches| are relevant credentials for the site. After saving |pending|,
   // the following clean up steps are performed on the credentials stored on
-  // disk that correspond to |matches|:
+  // disk that correspond to |matches| (except matches that are only grouped):
   // - empty-username credentials with the same password are removed.
   // - if |old_password| is provided, the old credentials with the same username
   //   and the old password are updated to the new password.

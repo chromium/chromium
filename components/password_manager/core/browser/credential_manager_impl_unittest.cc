@@ -959,6 +959,47 @@ TEST_P(CredentialManagerImplTest,
   EXPECT_EQ(info.id, pending_manager->GetPendingCredentials().username_value);
 }
 
+// Updating an exact match via `Store()` must not overwrite a cross-domain
+// grouped match that shares the same username and old password.
+TEST_P(CredentialManagerImplTest,
+       CredentialManagerStoreUpdateDoesNotModifyGroupedMatch) {
+  form_.actor_login_approved = true;
+  store_->AddLogin(password_manager::FromPasswordForm(form_));
+
+  PasswordForm grouped_form = cross_origin_form_;
+  grouped_form.username_value = form_.username_value;
+  grouped_form.password_value = form_.password_value;
+  grouped_form.SetPasswordBackupNote(u"backup_password");
+  grouped_form.actor_login_approved = false;
+  store_->AddLogin(password_manager::FromPasswordForm(grouped_form));
+
+  SetupAffiliatedAndGroupedRealms(
+      cm_service_impl_->GetSynthesizedFormForOrigin(),
+      /*affiliated_realms=*/{},
+      /*grouped_realms=*/{grouped_form.signon_realm});
+
+  CredentialInfo updated_info = PasswordFormToCredentialInfo(form_);
+  updated_info.password = u"NewPassword";
+
+  EXPECT_CALL(*client_, NotifyStorePasswordCalled);
+  EXPECT_CALL(*client_, PromptUserToSaveOrUpdatePassword).Times(0);
+  bool called = false;
+  CallStore(updated_info, base::BindOnce(&RespondCallback, &called));
+  RunAllPendingTasks();
+  EXPECT_TRUE(called);
+
+  TestPasswordStore::PasswordMap passwords = GetAllLoginsSync(store_.get());
+  ASSERT_EQ(1u, passwords[form_.signon_realm].size());
+  EXPECT_EQ(PasswordString(u"NewPassword"),
+            passwords[form_.signon_realm][0].password_value);
+
+  ASSERT_EQ(1u, passwords[grouped_form.signon_realm].size());
+  const PasswordForm& stored_grouped = passwords[grouped_form.signon_realm][0];
+  EXPECT_EQ(form_.password_value, stored_grouped.password_value);
+  EXPECT_EQ(u"backup_password", stored_grouped.GetPasswordBackup());
+  EXPECT_FALSE(stored_grouped.actor_login_approved);
+}
+
 // Affiliated credentials are already available to the current origin, so
 // storing an identical one doesn't prompt and doesn't create a copy.
 TEST_P(CredentialManagerImplTest,
