@@ -23,7 +23,7 @@ chromium-metrics-reviews@google.com.
 <histograms>
 
 <histogram name="CBOR.Read.Duration" units="microseconds"
-    expires_after="2027-03-28">
+    expires_after="2027-05-30">
   <owner>zgroza@chromium.org</owner>
   <owner>src/components/cbor/OWNERS</owner>
   <summary>
@@ -68,7 +68,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="CBOR.Read.{CpuState}Duration" units="microseconds"
-    expires_after="2027-03-28">
+    expires_after="2027-05-30">
   <owner>zgroza@chromium.org</owner>
   <owner>src/components/cbor/OWNERS</owner>
   <improvement direction="LOWER_IS_BETTER"/>
@@ -96,7 +96,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="CBOR.Write.Duration" units="microseconds"
-    expires_after="2027-03-28">
+    expires_after="2027-05-30">
   <owner>zgroza@chromium.org</owner>
   <owner>src/components/cbor/OWNERS</owner>
   <summary>
@@ -107,7 +107,7 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="CBOR.Write.Size" units="bytes" expires_after="2027-03-28">
+<histogram name="CBOR.Write.Size" units="bytes" expires_after="2027-05-30">
   <owner>zgroza@chromium.org</owner>
   <owner>src/components/cbor/OWNERS</owner>
   <summary>
