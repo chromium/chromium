@@ -178,12 +178,6 @@ void BrowserNativeWidgetAuraLinux::TabDraggingKindChanged(
   host_->TabDraggingKindChanged(tab_drag_kind);
 }
 
-void BrowserNativeWidgetAuraLinux::FrameInsetsChanged() {
-  if (host_) {
-    host_->FrameInsetsChanged();
-  }
-}
-
 gfx::Insets BrowserNativeWidgetAuraLinux::GetInvisibleFrameInsets(
     bool restored) const {
   return host_ ? host_->GetInvisibleFrameInsets(restored) : gfx::Insets();

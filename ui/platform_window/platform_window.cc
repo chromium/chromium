@@ -62,8 +62,6 @@ bool PlatformWindow::CanSetDecorationInsets() const {
   return false;
 }
 
-void PlatformWindow::OnDecorationInsetsChanged() {}
-
 void PlatformWindow::SetVideoCapture() {}
 
 void PlatformWindow::ReleaseVideoCapture() {}

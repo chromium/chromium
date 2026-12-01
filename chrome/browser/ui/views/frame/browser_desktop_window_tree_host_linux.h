@@ -55,10 +55,6 @@ class BrowserDesktopWindowTreeHostLinux
   // Called when the tab drag status changes for this window.
   void TabDraggingKindChanged(TabDragKind tab_drag_kind);
 
-  // Called when the frame insets changed without a frame type or window state
-  // change, e.g. when entering or leaving unframed mode.
-  void FrameInsetsChanged();
-
   // Returns true if the system supports client-drawn shadows.  We may still
   // choose not to draw a shadow eg. when the "system titlebar and borders"
   // setting is enabled, or when the window is maximized/fullscreen.

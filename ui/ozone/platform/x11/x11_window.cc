@@ -1444,10 +1444,6 @@ bool X11Window::IsWmSyncActiveForTest() {
 }
 
 void X11Window::OnFrameTypeChanged() {
-  OnDecorationInsetsChanged();
-}
-
-void X11Window::OnDecorationInsetsChanged() {
   // Before the window is mapped, the initial bounds already account for the
   // current frame, so there is nothing to adjust.
   if (!window_mapped_in_client_) {
@@ -1466,11 +1462,10 @@ void X11Window::OnDecorationInsetsChanged() {
   // The insets are only non-empty in the normal state, so the window is not
   // maximized, fullscreen or minimized here. Keep the area inside the
   // client-side decorations at the same place and size, so that switching
-  // between the system title bar and the custom frame, or between framed and
-  // unframed modes, does not move or grow the visible window. Window managers
-  // that honor _GTK_FRAME_EXTENTS (e.g. Mutter) would otherwise keep the old
-  // frame rectangle and add the new shadow insets around it. See
-  // https://crbug.com/394152435.
+  // between the system title bar and the custom frame does not move or grow
+  // the visible window. Window managers that honor _GTK_FRAME_EXTENTS (e.g.
+  // Mutter) would otherwise keep the old frame rectangle and add the new
+  // shadow insets around it. See https://crbug.com/394152435.
   // _NET_FRAME_EXTENTS is stale until the window manager handles the frame
   // change, so use StaticGravity until OnWmSynced().
   SetWinGravity(x11::WIN_GRAVITY_HINT_STATIC_GRAVITY);

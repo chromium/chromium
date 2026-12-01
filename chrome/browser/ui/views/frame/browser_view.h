@@ -1060,10 +1060,6 @@ class BrowserView : public BrowserWindow,
   // is shown or not.
   void UpdateWindowManagementPermission(content::PermissionResult result);
 
-  // Notifies the native widget that the frame insets changed if
-  // `IsUnframedModeEnabled()` no longer equals `was_unframed_mode_enabled`.
-  void MaybeNotifyUnframedModeChanged(bool was_unframed_mode_enabled);
-
   // Sets the callback which is called when the status of the Window Management
   // permission changes.
   void SetWindowManagementPermissionSubscriptionForUnframedMode(

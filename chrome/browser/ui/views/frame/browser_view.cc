@@ -2556,7 +2556,6 @@ void BrowserView::UpdateWindowControlsOverlayAvailable() {
 }
 
 void BrowserView::UpdateUnframedModeEnabled() {
-  const bool was_unframed_mode_enabled = IsUnframedModeEnabled();
   bool unframed_mode_enabled = AppUsesUnframedMode();
 
   // The final visibility of both the CustomTabBarView and the
@@ -2610,30 +2609,20 @@ void BrowserView::UpdateUnframedModeEnabled() {
     window_management_permission_granted_ = unframed_mode_enabled;
   }
 
-  if (unframed_mode_enabled != unframed_mode_enabled_) {
-    unframed_mode_enabled_ = unframed_mode_enabled;
-    if (web_app_frame_toolbar()) {
-      web_app_frame_toolbar()->UpdateUnframedModeEnabled();
-    }
+  if (unframed_mode_enabled == unframed_mode_enabled_) {
+    return;
   }
-  MaybeNotifyUnframedModeChanged(was_unframed_mode_enabled);
-}
+  unframed_mode_enabled_ = unframed_mode_enabled;
 
-void BrowserView::MaybeNotifyUnframedModeChanged(
-    bool was_unframed_mode_enabled) {
-  // Unframed mode uses different frame insets.
-  if (IsUnframedModeEnabled() != was_unframed_mode_enabled &&
-      browser_widget() && browser_widget()->browser_native_widget()) {
-    browser_widget()->browser_native_widget()->FrameInsetsChanged();
+  if (web_app_frame_toolbar()) {
+    web_app_frame_toolbar()->UpdateUnframedModeEnabled();
   }
 }
 
 void BrowserView::UpdateWindowManagementPermission(
     content::PermissionResult result) {
-  const bool was_unframed_mode_enabled = IsUnframedModeEnabled();
   window_management_permission_granted_ =
       result.status == blink::mojom::PermissionStatus::GRANTED;
-  MaybeNotifyUnframedModeChanged(was_unframed_mode_enabled);
 
   // The layout has to update to reflect the unframed mode view change.
   InvalidateLayout();
