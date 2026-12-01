@@ -389,7 +389,11 @@ export class PolicyAppElement extends CrLitElement {
 
   protected onMoreActionsClick_(e: Event) {
     this.shadowRoot.querySelector<CrActionMenuElement>('#actionMenu')!.showAt(
-        e.target as HTMLElement);
+        e.currentTarget as HTMLElement, {
+          anchorAlignmentX: AnchorAlignment.AFTER_START,
+          anchorAlignmentY: AnchorAlignment.AFTER_END,
+          noOffset: true,
+        });
   }
 
   protected async onExportPoliciesClick_() {

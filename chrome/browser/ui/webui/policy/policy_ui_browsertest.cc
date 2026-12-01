@@ -1364,6 +1364,121 @@ IN_PROC_BROWSER_TEST_P(PolicyUITest,
   EXPECT_EQ(0, content::EvalJs(web_contents(), kHomepageDetailElementCountJs));
 }
 
+IN_PROC_BROWSER_TEST_P(PolicyUITest, MoreActionsMenuOpensBelowButton) {
+  SetHomepageAndUrlBlocklistPolicies(provider_);
+
+  ASSERT_TRUE(
+      content::NavigateToURL(web_contents(), GURL(chrome::kChromeUIPolicyURL)));
+  {
+    SCOPED_TRACE("waiting for policy table");
+    ASSERT_TRUE(WaitForChromePolicyTableReady(web_contents()));
+  }
+
+  static constexpr char kMeasureMoreActionsMenuJs[] = R"JS(
+    (async () => {
+      const app = document.querySelector('policy-app');
+      const button = app.shadowRoot.querySelector('#more-actions-button');
+      const icon = button.querySelector('cr-icon');
+      const menu = app.shadowRoot.querySelector('#actionMenu');
+      const dialog = menu.getDialog();
+      // Widen `#more-actions-button` beyond `#actionMenu` so horizontal
+      // `BEFORE_END` and `AFTER_START` alignments do not coincide.
+      button.style.minWidth = '240px';
+      await Promise.all([
+        app.updateComplete,
+        button.updateComplete,
+        icon.updateComplete,
+        menu.updateComplete,
+      ]);
+
+      const initiallyClosed = !menu.open && !dialog.open;
+
+      // Click the button directly.
+      button.click();
+      await Promise.all([app.updateComplete, menu.updateComplete]);
+      const openAfterButtonClick = menu.open && dialog.open;
+      const buttonRect = button.getBoundingClientRect();
+      const dialogRect = dialog.getBoundingClientRect();
+      const viewportWidth = document.scrollingElement.clientWidth;
+      const viewportHeight = document.scrollingElement.clientHeight;
+      menu.close();
+      const closedAfterClose = !menu.open && !dialog.open;
+
+      // Blur the button, then click the slotted suffix `cr-icon` directly
+      // to verify `e.currentTarget` anchors and restores focus to `cr-button`.
+      button.blur();
+      const focusClearedBeforeIconClick =
+          app.shadowRoot.activeElement !== button;
+      icon.click();
+      await Promise.all([app.updateComplete, menu.updateComplete]);
+      const iconDialogRect = dialog.getBoundingClientRect();
+      menu.close();
+      const focusAfterIconClose = app.shadowRoot.activeElement === button;
+
+      return {
+        initiallyClosed,
+        openAfterButtonClick,
+        closedAfterClose,
+        focusClearedBeforeIconClick,
+        focusAfterIconClose,
+        viewportWidth,
+        viewportHeight,
+        buttonLeft: buttonRect.left,
+        buttonBottom: buttonRect.bottom,
+        buttonWidth: buttonRect.width,
+        buttonHeight: buttonRect.height,
+        dialogLeft: dialogRect.left,
+        dialogTop: dialogRect.top,
+        dialogWidth: dialogRect.width,
+        dialogHeight: dialogRect.height,
+        iconDialogLeft: iconDialogRect.left,
+        iconDialogTop: iconDialogRect.top,
+      };
+    })();
+  )JS";
+
+  content::EvalJsResult eval_result =
+      content::EvalJs(web_contents(), kMeasureMoreActionsMenuJs);
+  ASSERT_TRUE(eval_result.is_ok()) << eval_result.ExtractError();
+  ASSERT_TRUE(eval_result.is_dict());
+  const base::DictValue& result = eval_result.ExtractDict();
+
+  EXPECT_EQ(result.FindBool("initiallyClosed"), true);
+  EXPECT_EQ(result.FindBool("openAfterButtonClick"), true);
+  EXPECT_EQ(result.FindBool("closedAfterClose"), true);
+  // Guards the icon-click focus check: the button must not already hold focus,
+  // or `<dialog>` would restore it and hide a wrong anchor element.
+  EXPECT_EQ(result.FindBool("focusClearedBeforeIconClick"), true);
+  EXPECT_EQ(result.FindBool("focusAfterIconClose"), true);
+
+  const double viewport_width = result.FindDouble("viewportWidth").value();
+  const double viewport_height = result.FindDouble("viewportHeight").value();
+  const double button_left = result.FindDouble("buttonLeft").value();
+  const double button_bottom = result.FindDouble("buttonBottom").value();
+  const double button_width = result.FindDouble("buttonWidth").value();
+  const double button_height = result.FindDouble("buttonHeight").value();
+  const double dialog_left = result.FindDouble("dialogLeft").value();
+  const double dialog_top = result.FindDouble("dialogTop").value();
+  const double dialog_width = result.FindDouble("dialogWidth").value();
+  const double dialog_height = result.FindDouble("dialogHeight").value();
+
+  ASSERT_GT(button_height, 0.0);
+  ASSERT_GT(dialog_height, 0.0);
+  ASSERT_GT(button_width, dialog_width);
+  // Preconditions: viewport fits the widened button and has room below it so
+  // `cr-action-menu` does not clamp horizontally or flip upward.
+  ASSERT_LE(button_left + button_width, viewport_width);
+  ASSERT_LE(button_bottom + dialog_height, viewport_height);
+
+  // Menu opens cleanly below the button and aligns to its inline-start edge.
+  EXPECT_NEAR(dialog_top, button_bottom, 1.0);
+  EXPECT_NEAR(dialog_left, button_left, 1.0);
+
+  // Clicking the slotted suffix `cr-icon` produces the exact same anchor rect.
+  EXPECT_NEAR(result.FindDouble("iconDialogTop").value(), button_bottom, 1.0);
+  EXPECT_NEAR(result.FindDouble("iconDialogLeft").value(), dialog_left, 1.0);
+}
+
 #if !BUILDFLAG(IS_ANDROID)
 // TODO(https://crbug.com/1027135) Add tests to verify extension policies are
 // exported correctly.
