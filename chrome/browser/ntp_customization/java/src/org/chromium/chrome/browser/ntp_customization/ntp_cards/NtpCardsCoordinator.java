@@ -30,6 +30,7 @@ import java.util.function.Supplier;
 /** Coordinator for the NTP cards bottom sheet. */
 @NullMarked
 public class NtpCardsCoordinator {
+    private final HomeModulesConfigManager mHomeModulesConfigManager;
     private final HomeModulesConfigManager.@Nullable HomeModulesStateListener
             mHomeModulesStateListener;
     private final View mView;
@@ -73,6 +74,7 @@ public class NtpCardsCoordinator {
         PropertyModelChangeProcessor.create(
                 ntpCardsPropertyModel, view, NtpCardsBottomSheetViewBinder::bind);
 
+        mHomeModulesConfigManager = HomeModulesConfigManager.getInstance();
         mMediator =
                 new NtpCardsMediator(
                         containerPropertyModel,
@@ -80,7 +82,8 @@ public class NtpCardsCoordinator {
                         ntpCardsPropertyModel,
                         delegate,
                         profileSupplier,
-                        moduleRegistry);
+                        moduleRegistry,
+                        mHomeModulesConfigManager);
 
         mHomeModulesStateListener =
                 new HomeModulesConfigManager.HomeModulesStateListener() {
@@ -92,12 +95,12 @@ public class NtpCardsCoordinator {
                         onAllCardsConfigChanged(isEnabled);
                     }
                 };
-        HomeModulesConfigManager.getInstance().addListener(mHomeModulesStateListener);
+        mHomeModulesConfigManager.addListener(mHomeModulesStateListener);
     }
 
     public void destroy() {
         if (mHomeModulesStateListener != null) {
-            HomeModulesConfigManager.getInstance().removeListener(mHomeModulesStateListener);
+            mHomeModulesConfigManager.removeListener(mHomeModulesStateListener);
         }
         mMediator.destroy();
     }

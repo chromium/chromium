@@ -36,15 +36,10 @@ public class ModuleRegistry {
     /** A map of <ModuleType, ModuleProviderBuilder>. */
     private final Map<Integer, ModuleProviderBuilder> mModuleBuildersMap = new HashMap<>();
 
-    private final HomeModulesConfigManager mHomeModulesConfigManager;
-
     private ActivityLifecycleDispatcher mActivityLifecycleDispatcher;
     private LifecycleObserver mLifecycleObserver;
 
-    public ModuleRegistry(
-            HomeModulesConfigManager homeModulesConfigManager,
-            ActivityLifecycleDispatcher activityLifecycleDispatcher) {
-        mHomeModulesConfigManager = homeModulesConfigManager;
+    public ModuleRegistry(ActivityLifecycleDispatcher activityLifecycleDispatcher) {
         mActivityLifecycleDispatcher = activityLifecycleDispatcher;
         mLifecycleObserver =
                 new PauseResumeWithNativeObserver() {
@@ -74,18 +69,20 @@ public class ModuleRegistry {
     /**
      * Returns the set which contains all the module types that are registered and enabled according
      * to user preference. Note: this function should be called after profile is ready.
+     *
+     * @param homeModulesConfigManager The {@link HomeModulesConfigManager} of the profile.
      */
     @ModuleType
-    public Set<Integer> getEnabledModuleSet() {
+    public Set<Integer> getEnabledModuleSet(HomeModulesConfigManager homeModulesConfigManager) {
         @ModuleType Set<Integer> enabledModuleList = new HashSet<>();
-        if (!mHomeModulesConfigManager.getPrefAllCardsEnabled()) {
+        if (!homeModulesConfigManager.getPrefAllCardsEnabled()) {
             return enabledModuleList;
         }
 
         for (Entry<Integer, ModuleProviderBuilder> entry : mModuleBuildersMap.entrySet()) {
             ModuleProviderBuilder builder = entry.getValue();
             if (builder.isEligible()
-                    && mHomeModulesConfigManager.getPrefModuleTypeEnabled(entry.getKey())) {
+                    && homeModulesConfigManager.getPrefModuleTypeEnabled(entry.getKey())) {
                 enabledModuleList.add(entry.getKey());
             }
         }

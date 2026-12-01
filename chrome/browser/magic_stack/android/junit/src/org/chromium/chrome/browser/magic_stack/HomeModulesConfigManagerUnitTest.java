@@ -8,14 +8,12 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
 import static org.chromium.chrome.browser.magic_stack.HomeModulesUtils.getSettingsPreferenceKey;
 
 import com.google.android.apps.common.testing.accessibility.framework.replacements.TextUtils;
 
-import org.junit.After;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Rule;
@@ -26,7 +24,6 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
-import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.magic_stack.HomeModulesConfigManager.HomeModulesStateListener;
 import org.chromium.chrome.browser.magic_stack.ModuleDelegate.ModuleType;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
@@ -39,21 +36,12 @@ public class HomeModulesConfigManagerUnitTest {
     @Mock private HomeModulesStateListener mListener;
 
     private HomeModulesConfigManager mHomeModulesConfigManager;
-    private ModuleRegistry mModuleRegistry;
 
     @Before
     public void setUp() {
         mHomeModulesConfigManager = new HomeModulesConfigManager();
         HomeModulesConfigManager.setInstanceForTesting(mHomeModulesConfigManager);
-        mModuleRegistry =
-                new ModuleRegistry(
-                        mHomeModulesConfigManager, mock(ActivityLifecycleDispatcher.class));
         mHomeModulesConfigManager.addListener(mListener);
-    }
-
-    @After
-    public void tearDown() {
-        mModuleRegistry.destroy();
     }
 
     @Test

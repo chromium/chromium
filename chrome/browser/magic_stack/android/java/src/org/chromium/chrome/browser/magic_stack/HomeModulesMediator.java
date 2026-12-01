@@ -820,7 +820,7 @@ public class HomeModulesMediator {
             return;
         }
 
-        mEnabledModuleSet = mModuleRegistry.getEnabledModuleSet();
+        mEnabledModuleSet = mModuleRegistry.getEnabledModuleSet(mHomeModulesConfigManager);
     }
 
     void setModuleListToShowForTesting(List<Integer> moduleList) {

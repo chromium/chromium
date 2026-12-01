@@ -141,7 +141,8 @@ public class HomeModulesCoordinatorUnitTest {
         mActivity.getLayoutInflater().inflate(R.layout.home_modules_recycler_view_layout, mView);
         mRecyclerView = mView.findViewById(R.id.home_modules_recycler_view);
         Set<Integer> enabledModules = Set.of(ModuleType.PRICE_CHANGE, ModuleType.SINGLE_TAB);
-        when(mModuleRegistry.getEnabledModuleSet()).thenReturn(new HashSet<>(enabledModules));
+        when(mModuleRegistry.getEnabledModuleSet(mHomeModulesConfigManager))
+                .thenReturn(new HashSet<>(enabledModules));
 
         // Register mock builders for enabled modules to prevent NPE in mediator.
         for (int type : enabledModules) {
@@ -285,7 +286,7 @@ public class HomeModulesCoordinatorUnitTest {
                         ModuleType.NTP_THEME_PROMO,
                         ModuleType.TIPS_NOTIFICATIONS_PROMO,
                         ModuleType.FUSEBOX_PROMO);
-        when(mModuleRegistry.getEnabledModuleSet())
+        when(mModuleRegistry.getEnabledModuleSet(mHomeModulesConfigManager))
                 .thenReturn(new HashSet<>(expectedModuleListBeforeHidingModule));
 
         // Register mock builders for all modules in this test.

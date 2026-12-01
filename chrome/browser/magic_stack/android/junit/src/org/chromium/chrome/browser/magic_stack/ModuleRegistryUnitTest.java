@@ -63,9 +63,7 @@ public class ModuleRegistryUnitTest {
     @Before
     public void setUp() {
         mHomeModulesConfigManager = new HomeModulesConfigManager();
-        HomeModulesConfigManager.setInstanceForTesting(mHomeModulesConfigManager);
-        mModuleRegistry =
-                new ModuleRegistry(mHomeModulesConfigManager, mActivityLifecycleDispatcher);
+        mModuleRegistry = new ModuleRegistry(mActivityLifecycleDispatcher);
         verify(mActivityLifecycleDispatcher).register(mLifecycleObserverArgumentCaptor.capture());
     }
 
@@ -119,15 +117,15 @@ public class ModuleRegistryUnitTest {
         // Verifies that a module is enabled if it is eligible to build and is enabled in settings.
         when(mModuleProviderBuilder.isEligible()).thenReturn(false);
         mHomeModulesConfigManager.setPrefModuleTypeEnabled(REGISTERED_MODULE_TYPE, true);
-        assertTrue(mModuleRegistry.getEnabledModuleSet().isEmpty());
+        assertTrue(mModuleRegistry.getEnabledModuleSet(mHomeModulesConfigManager).isEmpty());
 
         when(mModuleProviderBuilder.isEligible()).thenReturn(true);
         Set<Integer> expectedSet = Set.of(REGISTERED_MODULE_TYPE);
-        assertEquals(expectedSet, mModuleRegistry.getEnabledModuleSet());
+        assertEquals(expectedSet, mModuleRegistry.getEnabledModuleSet(mHomeModulesConfigManager));
 
         mHomeModulesConfigManager.setPrefModuleTypeEnabled(REGISTERED_MODULE_TYPE, false);
         assertFalse(mHomeModulesConfigManager.getPrefModuleTypeEnabled(REGISTERED_MODULE_TYPE));
-        assertTrue(mModuleRegistry.getEnabledModuleSet().isEmpty());
+        assertTrue(mModuleRegistry.getEnabledModuleSet(mHomeModulesConfigManager).isEmpty());
     }
 
     @Test
@@ -139,17 +137,21 @@ public class ModuleRegistryUnitTest {
         mHomeModulesConfigManager.setPrefModuleTypeEnabled(ModuleType.PRICE_CHANGE, false);
 
         Set<Integer> enabledModulesBeforeToggleOff = Set.of(ModuleType.SINGLE_TAB);
-        assertEquals(enabledModulesBeforeToggleOff, mModuleRegistry.getEnabledModuleSet());
+        assertEquals(
+                enabledModulesBeforeToggleOff,
+                mModuleRegistry.getEnabledModuleSet(mHomeModulesConfigManager));
 
         ChromeSharedPreferences.getInstance()
                 .writeBoolean(ChromePreferenceKeys.HOME_MODULE_CARDS_ENABLED, false);
 
-        Set<Integer> enabledModulesAfterToggleOff = mModuleRegistry.getEnabledModuleSet();
+        Set<Integer> enabledModulesAfterToggleOff =
+                mModuleRegistry.getEnabledModuleSet(mHomeModulesConfigManager);
         assertTrue(enabledModulesAfterToggleOff.isEmpty());
 
         ChromeSharedPreferences.getInstance()
                 .writeBoolean(ChromePreferenceKeys.HOME_MODULE_CARDS_ENABLED, true);
-        Set<Integer> enabledModulesAfterToggleOn = mModuleRegistry.getEnabledModuleSet();
+        Set<Integer> enabledModulesAfterToggleOn =
+                mModuleRegistry.getEnabledModuleSet(mHomeModulesConfigManager);
 
         assertEquals(enabledModulesBeforeToggleOff, enabledModulesAfterToggleOn);
     }

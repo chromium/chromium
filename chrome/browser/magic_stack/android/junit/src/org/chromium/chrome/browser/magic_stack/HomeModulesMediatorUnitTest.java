@@ -96,7 +96,6 @@ public class HomeModulesMediatorUnitTest {
         registerModule(2, ModuleType.SAFETY_HUB);
 
         mHomeModulesConfigManager = new HomeModulesConfigManager();
-        HomeModulesConfigManager.setInstanceForTesting(mHomeModulesConfigManager);
         mMediator =
                 new HomeModulesMediator(
                         ObservableSuppliers.createNonNull(mProfile),
@@ -539,7 +538,8 @@ public class HomeModulesMediatorUnitTest {
     @Test
     public void testGetFilteredEnabledModuleSet() {
         when(mModuleDelegateHost.isHomeSurface()).thenReturn(true);
-        when(mModuleRegistry.getEnabledModuleSet()).thenReturn(Set.of(ModuleType.SINGLE_TAB));
+        when(mModuleRegistry.getEnabledModuleSet(mHomeModulesConfigManager))
+                .thenReturn(Set.of(ModuleType.SINGLE_TAB));
 
         assertTrue(mMediator.getFilteredEnabledModuleSet().contains(ModuleType.SINGLE_TAB));
     }
@@ -547,7 +547,8 @@ public class HomeModulesMediatorUnitTest {
     @Test
     public void testGetFilteredEnabledModuleSet_AllModules() {
         Set<Integer> activeModules = HomeModulesMetricsUtils.getAllActiveModulesForTesting();
-        when(mModuleRegistry.getEnabledModuleSet()).thenReturn(activeModules);
+        when(mModuleRegistry.getEnabledModuleSet(mHomeModulesConfigManager))
+                .thenReturn(activeModules);
 
         when(mModuleDelegateHost.isHomeSurface()).thenReturn(true);
         Set<Integer> expectedModuleSet =
@@ -889,7 +890,7 @@ public class HomeModulesMediatorUnitTest {
         when(mModuleDelegateHost.isHomeSurface()).thenReturn(true);
 
         // Register mock checkers for the modules we are testing.
-        when(mModuleRegistry.getEnabledModuleSet())
+        when(mModuleRegistry.getEnabledModuleSet(mHomeModulesConfigManager))
                 .thenReturn(
                         Set.of(
                                 ModuleType.SINGLE_TAB,
