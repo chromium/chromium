@@ -680,6 +680,13 @@ KeyboardCode KeyboardCodeFromXKeyEvent(const x11::Event& xev) {
   }
   const uint32_t plain_modifiers = modifiers;
 
+  // A key without a keysym (e.g. after `xmodmap -e 'keycode 166 ='`) or bound
+  // to VoidSymbol was deliberately left unmapped, so don't fall back to its
+  // hardware keycode.
+  if (keysym == 0 /* NoSymbol */ || keysym == XK_VoidSymbol) {
+    return VKEY_UNKNOWN;
+  }
+
   // [a-z] cases.
   if (keysym >= XK_a && keysym <= XK_z)
     return static_cast<KeyboardCode>(VKEY_A + keysym - XK_a);

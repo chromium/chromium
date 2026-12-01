@@ -684,11 +684,12 @@ TEST_F(EventsXTest, ImeFabricatedKeyEvents) {
 
 // A layout whose key types give Control its own level, like QWERTY shortcut
 // layers on Dvorak-style layouts: <AD02> is "v", but Control+<AD02> is "w".
-// <AC01> is "a" with or without Control.
+// <AC01> is "a" with or without Control. <AC02> is bound to VoidSymbol.
 class ControlLevelKeyboardState : public x11::KeyboardState {
  public:
   static constexpr int kAd02 = 25;
   static constexpr int kAc01 = 38;
+  static constexpr int kAc02 = 39;
 
   x11::KeyCode KeysymToKeycode(uint32_t keysym) const override { return {}; }
   uint32_t KeycodeToKeysym(x11::KeyCode keycode,
@@ -697,8 +698,11 @@ class ControlLevelKeyboardState : public x11::KeyboardState {
     if (static_cast<int>(keycode) == kAc01) {
       return 'a';
     }
-    if (static_cast<int>(keycode) != kAd02) {
+    if (static_cast<int>(keycode) == kAc02) {
       return XK_VoidSymbol;
+    }
+    if (static_cast<int>(keycode) != kAd02) {
+      return 0;  // NoSymbol
     }
     return modifiers & static_cast<uint32_t>(x11::KeyButMask::Control) ? 'w'
                                                                        : 'v';
@@ -726,6 +730,24 @@ TEST_F(EventsXTest, ControlLevelKeyboardCode) {
   InitKeyEvent(&x_event, true, ControlLevelKeyboardState::kAc01,
                x11::KeyButMask::Control);
   EXPECT_EQ(VKEY_A, KeyboardCodeFromXKeyEvent(x_event));
+
+  connection->SetKeyboardStateForTesting(std::move(old_state));
+}
+
+// Keys left without a keysym (e.g. `xmodmap -e 'keycode 166 ='`) or bound to
+// VoidSymbol must not fall back to the VKEY of their hardware keycode.
+TEST_F(EventsXTest, UnmappedKeyHasNoKeyboardCode) {
+  auto* connection = x11::Connection::Get();
+  auto old_state = connection->SetKeyboardStateForTesting(
+      std::make_unique<ControlLevelKeyboardState>());
+
+  // <I166> (KEY_BACK) has no keysym here, and <AC02> ("s" on US layouts) is
+  // VoidSymbol.
+  x11::Event x_event;
+  InitKeyEvent(&x_event, true, 166, {});
+  EXPECT_EQ(VKEY_UNKNOWN, KeyboardCodeFromXKeyEvent(x_event));
+  InitKeyEvent(&x_event, true, ControlLevelKeyboardState::kAc02, {});
+  EXPECT_EQ(VKEY_UNKNOWN, KeyboardCodeFromXKeyEvent(x_event));
 
   connection->SetKeyboardStateForTesting(std::move(old_state));
 }
