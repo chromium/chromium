@@ -270,6 +270,7 @@ class Runner:
           output_disabled_tests=self.args.output_disabled_tests,
           skip_enumerate_tests=self.args.skip_enumerate_tests,
           benchmark_name=self.args.benchmark_name,
+          reboot_device_before_test=self.args.reboot_device_before_test,
         )
       else:
         tr = test_runner.DeviceTestRunner(
@@ -284,6 +285,7 @@ class Runner:
           test_cases=self.args.test_cases,
           xctest=self.args.xctest,
           output_disabled_tests=self.args.output_disabled_tests,
+          reboot_device_before_test=self.args.reboot_device_before_test,
         )
 
       logging.info("Using test runner %s" % type(tr).__name__)
@@ -489,6 +491,15 @@ class Runner:
       '--restart',
       action='store_true',
       help=argparse.SUPPRESS,
+    )
+    parser.add_argument(
+      '--reboot-device-before-test',
+      action='store_true',
+      help=(
+        'Reboot the physical device once before running tests, so every '
+        'run starts from a freshly booted device. Used by device perf '
+        'testers, where back-to-back runs on one device skew timings.'
+      ),
     )
     parser.add_argument(
       '-r',

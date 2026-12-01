@@ -917,6 +917,7 @@ class DeviceXcodeTestRunner(
 
   def set_up(self):
     """Performs setup actions which must occur prior to every test launch."""
+    self.reboot_device_once_if_requested()
     self.uninstall_apps()
     self.wipe_derived_data()
     self.restart_usbmuxd()

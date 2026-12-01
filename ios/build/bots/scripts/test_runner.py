@@ -10,12 +10,13 @@ import sys
 
 import collections
 import contextlib
-import json  # noqa: F401
+import json
 import logging
 import os
 import psutil
 import shutil
 import subprocess
+import tempfile
 import threading
 import time
 from typing import List, Optional  # noqa: F401
@@ -46,6 +47,13 @@ DERIVED_DATA = os.path.expanduser('~/Library/Developer/Xcode/DerivedData')
 DEFAULT_TEST_REPO = 'https://chromium.googlesource.com/chromium/src'
 HOST_IS_DOWN_ERROR = 'Domain=NSPOSIXErrorDomain Code=64 "Host is down"'
 MIG_SERVER_DIED_ERROR = '(ipc/mig) server died'
+# Reboot timing for DeviceTestRunner.reboot_device_and_wait().
+REBOOT_COMMAND_TIMEOUT_SECONDS = 60
+REBOOT_DISCONNECT_TIMEOUT_SECONDS = 30
+REBOOT_DISCONNECT_POLL_INTERVAL_SECONDS = 1
+REBOOT_TIMEOUT_SECONDS = 300
+REBOOT_POLL_INTERVAL_SECONDS = 5
+REBOOT_SETTLE_SECONDS = 60
 
 
 # TODO(crbug.com/40129082): Move commonly used error classes to
@@ -1271,6 +1279,9 @@ class DeviceTestRunner(TestRunner):
       env_vars: List of environment variables to pass to the test itself.
       repeat_count: Number of times to run each test case (passed to test app).
       restart: Whether or not restart device when test app crashes on startup.
+      reboot_device_before_test: Whether to reboot the device once before
+        the first test launch, so each run starts from a freshly booted
+        device.
       retries: Number of times to retry failed test cases.
       test_args: List of strings to pass as arguments to the test when
         launching.
@@ -1299,6 +1310,128 @@ class DeviceTestRunner(TestRunner):
       raise DeviceDetectionError(self.udid)
 
     self.restart = kwargs.get('restart') or False
+    self.reboot_device_before_test = (
+      kwargs.get('reboot_device_before_test') or False
+    )
+    self._device_rebooted = False
+
+  def reboot_device_once_if_requested(self):
+    """Reboots the device if requested and not yet done for this run."""
+    if self.reboot_device_before_test and not self._device_rebooted:
+      self.reboot_device_and_wait()
+      self._device_rebooted = True
+
+  def _query_device_readiness(self):
+    """Asks CoreDevice whether the device is booted and usable by Xcode.
+
+    Returns:
+      A (version, error) tuple. version is the device's iOS version when it
+      is booted, paired, and has a connected CoreDevice tunnel with developer
+      services available. Otherwise version is None and error says why.
+    """
+    with tempfile.TemporaryDirectory() as tmp_dir:
+      json_path = os.path.join(tmp_dir, 'device_info.json')
+      cmd = [
+        'xcrun',
+        'devicectl',
+        'device',
+        'info',
+        'details',
+        '--device',
+        self.udid,
+        '--json-output',
+        json_path,
+      ]
+      try:
+        subprocess.check_output(
+          cmd,
+          stderr=subprocess.STDOUT,
+          timeout=REBOOT_COMMAND_TIMEOUT_SECONDS,
+        )
+      except subprocess.CalledProcessError as e:
+        return None, (e.output or b'').decode('utf-8', 'replace').strip()
+      except subprocess.TimeoutExpired:
+        return None, 'devicectl device info timed out'
+      try:
+        with open(json_path) as f:
+          result = json.load(f).get('result', {})
+      except (OSError, ValueError) as e:
+        return None, f'Could not read devicectl output: {e}'
+
+    device = result.get('deviceProperties', {})
+    connection = result.get('connectionProperties', {})
+    state = {
+      'bootState': device.get('bootState'),
+      'ddiServicesAvailable': device.get('ddiServicesAvailable'),
+      'pairingState': connection.get('pairingState'),
+      'tunnelState': connection.get('tunnelState'),
+    }
+    if (
+      state['bootState'] != 'booted'
+      or not state['ddiServicesAvailable']
+      or state['pairingState'] != 'paired'
+      or state['tunnelState'] != 'connected'
+    ):
+      return None, f'Device not ready: {state}'
+    return device.get('osVersionNumber') or 'unknown', None
+
+  def reboot_device_and_wait(self):
+    """Reboots the device and waits until Xcode can use it again.
+
+    Unlike shutdown_and_restart(), this polls for the device to go away and
+    come back instead of sleeping a fixed time, then waits a little longer so
+    post-boot work on the device doesn't skew perf measurements.
+
+    Raises:
+      DeviceRestartError: If the device fails to restart or come back.
+    """
+    LOGGER.info('Rebooting device %s before running tests.', self.udid)
+    try:
+      subprocess.check_call(
+        ['xcrun', 'devicectl', 'device', 'reboot', '--device', self.udid],
+        timeout=REBOOT_COMMAND_TIMEOUT_SECONDS,
+      )
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as e:
+      LOGGER.error('devicectl device reboot failed: %s', e)
+      raise DeviceRestartError() from e
+
+    # Wait for the device to drop off first, so the pre-reboot connection
+    # isn't mistaken for the rebooted device. If devicectl already waited
+    # out the reboot, the device may never look disconnected here, so this
+    # only logs.
+    deadline = time.monotonic() + REBOOT_DISCONNECT_TIMEOUT_SECONDS
+    while self._query_device_readiness()[0]:
+      if time.monotonic() >= deadline:
+        LOGGER.warning(
+          'Device %s still looked ready %d seconds after the reboot request.',
+          self.udid,
+          REBOOT_DISCONNECT_TIMEOUT_SECONDS,
+        )
+        break
+      time.sleep(REBOOT_DISCONNECT_POLL_INTERVAL_SECONDS)
+
+    deadline = time.monotonic() + REBOOT_TIMEOUT_SECONDS
+    while True:
+      version, error = self._query_device_readiness()
+      if version:
+        break
+      if time.monotonic() >= deadline:
+        LOGGER.error(
+          'Device %s did not come back within %d seconds after reboot. '
+          'Last error: %s',
+          self.udid,
+          REBOOT_TIMEOUT_SECONDS,
+          error,
+        )
+        raise DeviceRestartError()
+      time.sleep(REBOOT_POLL_INTERVAL_SECONDS)
+
+    LOGGER.info(
+      'Device is back on iOS %s. Waiting %d seconds for it to settle.',
+      version,
+      REBOOT_SETTLE_SECONDS,
+    )
+    time.sleep(REBOOT_SETTLE_SECONDS)
 
   def uninstall_apps(self):
     """Uninstalls all apps found on the device unless a local run is detected"""
@@ -1324,6 +1457,7 @@ class DeviceTestRunner(TestRunner):
 
   def set_up(self):
     """Performs setup actions which must occur prior to every test launch."""
+    self.reboot_device_once_if_requested()
     self.restart_usbmuxd()
     self.uninstall_apps()
     self.wipe_derived_data()

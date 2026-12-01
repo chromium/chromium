@@ -12,7 +12,7 @@ import json
 import logging
 import mock
 import os
-import subprocess  # noqa: F401
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -1100,6 +1100,186 @@ class DeviceXcodeTestRunnerTest(test_runner_test.TestCase):
       "fake-app-path", "fake-host-app-path", "fake-out-dir"
     )
     tr.tear_down()
+
+  _DEVICE_READY = {
+    'result': {
+      'deviceProperties': {
+        'bootState': 'booted',
+        'ddiServicesAvailable': True,
+        'osVersionNumber': '26.6',
+      },
+      'connectionProperties': {
+        'pairingState': 'paired',
+        'tunnelState': 'connected',
+      },
+    }
+  }
+  _DEVICE_NOT_READY = {
+    'result': {
+      'deviceProperties': {
+        'bootState': 'booted',
+        'ddiServicesAvailable': False,
+        'osVersionNumber': '26.6',
+      },
+      'connectionProperties': {
+        'pairingState': 'paired',
+        'tunnelState': 'disconnected',
+      },
+    }
+  }
+
+  def _mock_reboot_commands(self, info_results=None):
+    """Fakes devicectl, sleeps, and the clock.
+
+    Args:
+      info_results: Results for successive `devicectl device info details`
+        calls. Each is a dict (written as the JSON output), a str (written
+        as-is, e.g. invalid JSON), None (command fails), or a
+        subprocess.TimeoutExpired instance (command hangs). The last result
+        repeats once the list runs out.
+    """
+    results = list(info_results or [None, self._DEVICE_READY])
+    calls = {'reboot': 0, 'info': 0}
+    # setUp() fakes os.path, so use in-memory files for devicectl's JSON.
+    files = {}
+
+    @contextlib.contextmanager
+    def fake_temporary_directory():
+      yield 'fake-tmp-dir'
+
+    def fake_open(path, *args, **kwargs):
+      return io.StringIO(files[path])
+
+    patcher = mock.patch('test_runner.open', fake_open, create=True)
+    patcher.start()
+    self.addCleanup(patcher.stop)
+    self.mock(
+      test_runner.tempfile, 'TemporaryDirectory', fake_temporary_directory
+    )
+    self.mock(test_runner.os.path, 'join', lambda *parts: '/'.join(parts))
+
+    def fake_check_call(cmd, timeout=None):
+      if cmd[:4] == ['xcrun', 'devicectl', 'device', 'reboot']:
+        calls['reboot'] += 1
+      return b'fake-out'
+
+    def fake_check_output(cmd, stderr=None, timeout=None):
+      if cmd[:5] != ['xcrun', 'devicectl', 'device', 'info', 'details']:
+        return b'fake-output'
+      result = results[min(calls['info'], len(results) - 1)]
+      calls['info'] += 1
+      if result is None:
+        raise subprocess.CalledProcessError(1, cmd, output=b'No device')
+      if isinstance(result, subprocess.TimeoutExpired):
+        raise result
+      json_path = cmd[cmd.index('--json-output') + 1]
+      files[json_path] = (
+        result if isinstance(result, str) else json.dumps(result)
+      )
+      return b''
+
+    now = [0]
+
+    def fake_monotonic():
+      now[0] += 1
+      return now[0]
+
+    self.mock(test_runner.subprocess, 'check_call', fake_check_call)
+    self.mock(test_runner.subprocess, 'check_output', fake_check_output)
+    self.mock(test_runner.time, 'sleep', lambda _: None)
+    self.mock(test_runner.time, 'monotonic', fake_monotonic)
+    return calls
+
+  def _create_rebooting_runner(self):
+    return xcodebuild_runner.DeviceXcodeTestRunner(
+      "fake-app-path",
+      "fake-host-app-path",
+      "fake-out-dir",
+      skip_enumerate_tests=True,
+      reboot_device_before_test=True,
+    )
+
+  def test_no_reboot_by_default(self):
+    """The device is not rebooted unless requested."""
+    calls = self._mock_reboot_commands()
+    xcodebuild_runner.DeviceXcodeTestRunner(
+      "fake-app-path",
+      "fake-host-app-path",
+      "fake-out-dir",
+      skip_enumerate_tests=True,
+    )
+    self.assertEqual(calls['reboot'], 0)
+    self.assertEqual(calls['info'], 0)
+
+  def test_reboot_device_before_test_once(self):
+    """The device reboots once, even though set_up runs again later."""
+    calls = self._mock_reboot_commands()
+    tr = self._create_rebooting_runner()
+    self.assertEqual(calls['reboot'], 1)
+    self.assertEqual(calls['info'], 2)
+    tr.set_up()
+    self.assertEqual(calls['reboot'], 1)
+
+  def test_reboot_waits_for_disconnect_then_reconnect(self):
+    """Waits for the old connection to drop, then for the device to return."""
+    calls = self._mock_reboot_commands(
+      [
+        self._DEVICE_READY,
+        self._DEVICE_READY,
+        None,
+        self._DEVICE_NOT_READY,
+        self._DEVICE_READY,
+      ]
+    )
+    self._create_rebooting_runner()
+    self.assertEqual(calls['info'], 5)
+
+  def test_reboot_waits_until_device_is_ready(self):
+    """A device without a CoreDevice tunnel or DDI isn't ready yet."""
+    calls = self._mock_reboot_commands(
+      [
+        None,
+        self._DEVICE_NOT_READY,
+        'not json',
+        self._DEVICE_READY,
+      ]
+    )
+    self._create_rebooting_runner()
+    self.assertEqual(calls['info'], 4)
+
+  def test_reboot_continues_if_device_never_looks_disconnected(self):
+    """devicectl may wait out the reboot itself, so this isn't an error."""
+    calls = self._mock_reboot_commands([self._DEVICE_READY])
+    self._create_rebooting_runner()
+    self.assertEqual(calls['reboot'], 1)
+
+  def test_reboot_times_out_if_device_never_returns(self):
+    """Raises DeviceRestartError if the device never comes back."""
+    self._mock_reboot_commands([None])
+    with self.assertRaises(test_runner.DeviceRestartError):
+      self._create_rebooting_runner()
+
+  def test_reboot_handles_hung_devicectl_info(self):
+    """A hung devicectl info call counts as the device not being back yet."""
+    hung = subprocess.TimeoutExpired('devicectl', 60)
+    calls = self._mock_reboot_commands([None, hung, hung, self._DEVICE_READY])
+    self._create_rebooting_runner()
+    self.assertEqual(calls['info'], 4)
+
+  def test_reboot_failure_raises(self):
+    """Raises DeviceRestartError if devicectl reboot fails or hangs."""
+    for error in (
+      subprocess.CalledProcessError(1, 'devicectl'),
+      subprocess.TimeoutExpired('devicectl', 60),
+    ):
+      self._mock_reboot_commands()
+
+      def failing_check_call(cmd, timeout=None, error=error):
+        raise error
+
+      self.mock(test_runner.subprocess, 'check_call', failing_check_call)
+      with self.assertRaises(test_runner.DeviceRestartError):
+        self._create_rebooting_runner()
 
   def test_skip_enumerate_tests(self):
     """Tests skip_enumerate_tests avoids fetch_test_names on device runner."""
