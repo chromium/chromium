@@ -6,7 +6,6 @@ package org.chromium.chrome.browser.tab;
 
 import android.graphics.Bitmap;
 
-import org.chromium.base.Token;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.cc.input.BrowserControlsSnapHintAction;
@@ -16,6 +15,7 @@ import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider
 import org.chromium.chrome.browser.tab.Tab.LoadUrlResult;
 import org.chromium.components.find_in_page.FindMatchRectsDetails;
 import org.chromium.components.find_in_page.FindNotificationDetails;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.components.tabs.TabAlert;
 import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.content_public.browser.NavigationHandle;
@@ -475,7 +475,7 @@ public interface TabObserver {
      * @param tab The {@link Tab} tab group ID has changed on.
      * @param tabGroupId The new tab group ID, may be null.
      */
-    default void onTabGroupIdChanged(Tab tab, @Nullable Token tabGroupId) {}
+    default void onTabGroupIdChanged(Tab tab, @Nullable TabGroupId tabGroupId) {}
 
     /**
      * Called when the animation state for the back forward session history navigation has changed.

@@ -297,7 +297,7 @@ public class TabUnitTest {
     private void checkTabGroupIdChange(@Nullable TabGroupId tabGroupId) {
         mTab.setTabGroupId(tabGroupId);
 
-        verify(mObserver).onTabGroupIdChanged(mTab, TabGroupId.toOptionalToken(tabGroupId));
+        verify(mObserver).onTabGroupIdChanged(mTab, tabGroupId);
 
         TabStateAttributes attributes =
                 TabStateAttributesRegistry.getAttributesFor(

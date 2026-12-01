@@ -2916,7 +2916,7 @@ class TabImpl implements Tab {
         if (Objects.equals(mTabGroupId, tabGroupId) || isDestroyed()) return;
         mTabGroupId = tabGroupId;
         for (TabObserver observer : mObservers) {
-            observer.onTabGroupIdChanged(this, TabGroupId.toOptionalToken(tabGroupId));
+            observer.onTabGroupIdChanged(this, tabGroupId);
         }
         // This may be called before the native TabAndroid is initialized.
         if (mNativeTabAndroid != 0) {

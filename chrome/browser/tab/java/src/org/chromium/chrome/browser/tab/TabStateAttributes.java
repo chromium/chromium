@@ -10,13 +10,13 @@ import androidx.annotation.VisibleForTesting;
 import org.chromium.base.CancelableRunnable;
 import org.chromium.base.ObserverList;
 import org.chromium.base.ResettersForTesting;
-import org.chromium.base.Token;
 import org.chromium.base.task.PostTask;
 import org.chromium.base.task.TaskTraits;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.components.embedder_support.util.UrlConstants;
 import org.chromium.components.embedder_support.util.UrlUtilities;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.content_public.browser.NavigationHandle;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.browser.WebContentsObserver;
@@ -191,7 +191,7 @@ public class TabStateAttributes {
                     }
 
                     @Override
-                    public void onTabGroupIdChanged(Tab tab, @Nullable Token tabGroupId) {
+                    public void onTabGroupIdChanged(Tab tab, @Nullable TabGroupId tabGroupId) {
                         if (!tab.isInitialized()) return;
                         updateIsDirtyNotCheckingNtp(DirtinessState.DIRTY);
                     }
@@ -359,6 +359,7 @@ public class TabStateAttributes {
 
     /**
      * Registers an observer for tab state dirtiness updates.
+     *
      * @param obs The observer to be added.
      * @return The current dirtiness state.
      */
@@ -369,6 +370,7 @@ public class TabStateAttributes {
 
     /**
      * Removes a tab state dirtiness observer.
+     *
      * @param obs The observer to be removed.
      */
     public void removeObserver(Observer obs) {
