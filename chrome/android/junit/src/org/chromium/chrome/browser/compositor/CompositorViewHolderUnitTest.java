@@ -2011,6 +2011,46 @@ public class CompositorViewHolderUnitTest {
     }
 
     @Test
+    @EnableFeatures(ChromeFeatureList.ENABLE_ANDROID_SIDE_PANEL)
+    public void testSwitchTab_usesIncomingTabExpectedSideUiSpecs() {
+        // Arrange: show the current tab, which expects no Side UI. Add a second tab that shows a
+        // custom view and expects Side UI on both sides.
+        when(mWindowAndroid.getActivity()).thenReturn(new WeakReference<>(mActivity));
+        mCompositorViewHolder.onNativeLibraryReady(
+                mWindowAndroid, /* tabContentManager= */ null, mPrefService);
+        mCompositorViewHolder.setWidthForTesting(VIEWPORT_WIDTH);
+        mCompositorViewHolder.setHeightForTesting(VIEWPORT_HEIGHT);
+        mSideUiStateProviderSupplier.set(mSideUiStateProvider);
+        runCurrentTasks();
+        mCompositorViewHolder.onContentChanged();
+        Tab newTab = mTabModelSelector.addMockTab();
+        View newCustomView = new View(mContext);
+        ContentView newContentView =
+                ContentView.createContentView(mActivity, /* webContents= */ null);
+        WebContents newWebContents = mock(WebContents.class);
+        when(newTab.isShowingCustomView()).thenReturn(true);
+        when(newTab.getView()).thenReturn(newCustomView);
+        when(newTab.getContentView()).thenReturn(newContentView);
+        when(newTab.getWebContents()).thenReturn(newWebContents);
+        when(mSideUiStateProvider.getExpectedSideUiSpecsForTab(newTab))
+                .thenReturn(new SideUiSpecs(SIDE_UI_START_WIDTH, SIDE_UI_END_WIDTH));
+
+        // Act: switch to the second tab. The Side UI has not changed yet, so the current specs
+        // still report no Side UI.
+        mTabModelSelector.getModel(false).setIndex(1, TabSelectionType.FROM_USER);
+        mCompositorViewHolder.onContentChanged();
+
+        // Assert: the incoming tab is laid out with its own expected specs and never with the
+        // stale ones, so it needs no second resize. See crbug.com/541376517.
+        MarginLayoutParams layoutParams = (MarginLayoutParams) newCustomView.getLayoutParams();
+        assertEquals("Unexpected left margin.", SIDE_UI_START_WIDTH, layoutParams.leftMargin);
+        assertEquals("Unexpected right margin.", SIDE_UI_END_WIDTH, layoutParams.rightMargin);
+        verify(newWebContents, atLeastOnce())
+                .setSize(eq(VIEWPORT_WIDTH - SIDE_UI_START_WIDTH - SIDE_UI_END_WIDTH), anyInt());
+        verify(newWebContents, never()).setSize(eq(VIEWPORT_WIDTH), anyInt());
+    }
+
+    @Test
     public void testSetSideUiStateProviderSupplier_nullTab_doesNotQueryExpectedSpecs() {
         reset(mWebContents);
         when(mWindowAndroid.getActivity()).thenReturn(new WeakReference<>(mActivity));
@@ -2499,6 +2539,65 @@ public class CompositorViewHolderUnitTest {
                         new String[] {"image/png"},
                         new ClipData.Item(Uri.parse("content://media/image1.png"))));
         verify(mEventForwarder).setDropUriPermissionsGranted(false);
+    }
+
+    @Test
+    public void testSwitchTab_hidesOutgoingContentView() {
+        // Arrange: show the current tab, then add a second tab with its own ContentView.
+        when(mWindowAndroid.getActivity()).thenReturn(new WeakReference<>(mActivity));
+        mCompositorViewHolder.onNativeLibraryReady(
+                mWindowAndroid, /* tabContentManager= */ null, mPrefService);
+        mCompositorViewHolder.onContentChanged();
+        assertEquals(mCompositorViewHolder, mContentView.getParent());
+        assertEquals(View.VISIBLE, mContentView.getVisibility());
+        Tab newTab = mTabModelSelector.addMockTab();
+        ContentView newContentView =
+                ContentView.createContentView(mActivity, /* webContents= */ null);
+        when(newTab.getWebContents()).thenReturn(mock(WebContents.class));
+        when(newTab.getContentView()).thenReturn(newContentView);
+        when(newTab.getView()).thenReturn(newContentView);
+
+        // Act: switch to the second tab.
+        mTabModelSelector.getModel(false).setIndex(1, TabSelectionType.FROM_USER);
+        mCompositorViewHolder.onContentChanged();
+
+        // Assert: the outgoing ContentView is detached and hidden, and the incoming one is shown.
+        assertNull(mContentView.getParent());
+        assertEquals(View.INVISIBLE, mContentView.getVisibility());
+        assertEquals(mCompositorViewHolder, newContentView.getParent());
+        assertEquals(View.VISIBLE, newContentView.getVisibility());
+    }
+
+    @Test
+    public void testOverrideTabNull_keepsUpdatingCurrentTab() {
+        // Arrange: show the current tab, then hide it the way Actor PiP does. The tab stays the
+        // selector's current tab.
+        when(mWindowAndroid.getActivity()).thenReturn(new WeakReference<>(mActivity));
+        mCompositorViewHolder.onNativeLibraryReady(
+                mWindowAndroid, /* tabContentManager= */ null, mPrefService);
+        SettableMonotonicObservableSupplier<Integer> bottomSheetInsetSupplier =
+                ObservableSuppliers.createMonotonic();
+        mViewportInsets.setBottomSheetInsetSupplier(bottomSheetInsetSupplier);
+        mCompositorViewHolder.setWidthForTesting(VIEWPORT_WIDTH);
+        mCompositorViewHolder.setHeightForTesting(VIEWPORT_HEIGHT);
+        mCompositorViewHolder.onContentChanged();
+        assertEquals(mCompositorViewHolder, mContentView.getParent());
+        mCompositorViewHolder.overrideTab(null);
+        assertEquals(mTab, mTabModelSelector.getCurrentTab());
+        assertNull(mContentView.getParent());
+        clearInvocations(mWebContents, mCompositorViewJni);
+
+        // Act: change an inset and resize the surface.
+        int bottomSheetInset = 420;
+        bottomSheetInsetSupplier.set(bottomSheetInset);
+        mCompositorViewHolder.onSurfaceResized(800, 600);
+
+        // Assert: both still reach the hidden current tab.
+        verify(mWebContents)
+                .setSize(VIEWPORT_WIDTH, VIEWPORT_HEIGHT - bottomSheetInset - TOOLBAR_HEIGHT);
+        verify(mCompositorViewJni)
+                .onPhysicalBackingSizeChanged(
+                        any(), eq(mWebContents), eq(800), eq(600), anyBoolean());
     }
 
     private void dispatchDrop(ClipData clipData) {

@@ -425,9 +425,9 @@ public class CompositorViewHolder extends FrameLayout
                 public void onDidFinishNavigationInPrimaryMainFrame(
                         Tab tab, NavigationHandle navigation) {
                     if (!navigation.isSameDocument() && navigation.hasCommitted()) {
-                        assert getWebContents() == tab.getWebContents();
-                        assert getWebContents() != null;
-                        updateVirtualKeyboardMode(getWebContents().getVirtualKeyboardMode());
+                        WebContents webContents = tab.getWebContents();
+                        assert webContents != null;
+                        updateVirtualKeyboardMode(webContents.getVirtualKeyboardMode());
                     }
                 }
 
@@ -494,7 +494,7 @@ public class CompositorViewHolder extends FrameLayout
     private void internalInit() {
         addOnLayoutChangeListener(
                 (v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
-                    Tab tab = getCurrentTab();
+                    Tab tab = getVisibleTabOrCurrentTab();
                     if (tab != null) {
                         // Set the size of NTP if we're in the attached state as it may have not
                         // been sized properly when initializing tab. See the comment in
@@ -874,7 +874,7 @@ public class CompositorViewHolder extends FrameLayout
         if (getViewportSize().y != mViewportHeightAtKeyboardAnimationStart) {
             commitDeferredWebContentsHeightInsetAfterLayout();
         }
-        updateWebContentsSize(getCurrentTab());
+        updateWebContentsSize();
     }
 
     // This method is called when any viewport insets change but is needed to watch for keyboard
@@ -888,10 +888,10 @@ public class CompositorViewHolder extends FrameLayout
                 tryUpdateControlsAndWebContentsSizing();
             } else if (BaseFeatureList.sVirtualKeyboardGeometryAndInsetFixes.isEnabled()
                     && mVirtualKeyboardMode == VirtualKeyboardMode.OVERLAYS_CONTENT) {
-                Tab tab = getCurrentTab();
-                if (tab != null && tab.getWebContents() != null) {
+                WebContents webContents = getWebContents();
+                if (webContents != null) {
                     notifyVirtualKeyboardOverlayGeometryChangeEvent(
-                            getWidth(), getHeight(), tab.getWebContents());
+                            getWidth(), getHeight(), webContents);
                 }
             }
         }
@@ -1217,14 +1217,23 @@ public class CompositorViewHolder extends FrameLayout
         return currentTab;
     }
 
+    /**
+     * Returns the tab that content updates apply to. This is the visible tab if it exists. While no
+     * tab is visible, which is the case after {@link #overrideTab} hides the tab for Actor PiP,
+     * this is the current tab.
+     */
+    private @Nullable Tab getVisibleTabOrCurrentTab() {
+        return mTabVisible != null ? mTabVisible : getCurrentTab();
+    }
+
     @VisibleForTesting
     @Nullable ContentView getContentView() {
-        Tab tab = getCurrentTab();
+        Tab tab = getVisibleTabOrCurrentTab();
         return tab != null ? tab.getContentView() : null;
     }
 
     protected @Nullable WebContents getWebContents() {
-        Tab tab = getCurrentTab();
+        Tab tab = getVisibleTabOrCurrentTab();
         return tab != null ? tab.getWebContents() : null;
     }
 
@@ -1286,10 +1295,10 @@ public class CompositorViewHolder extends FrameLayout
     }
 
     /**
-     * @see #updateWebContentsSize(Tab, Integer)
+     * @see #updateWebContentsSize(Tab)
      */
     void updateWebContentsSize() {
-        updateWebContentsSize(getCurrentTab());
+        updateWebContentsSize(getVisibleTabOrCurrentTab());
     }
 
     /**
@@ -1650,7 +1659,7 @@ public class CompositorViewHolder extends FrameLayout
             int bottomControlsHeight, int bottomControlsMinHeight) {
         if (mTabVisible == null) return;
         onBrowserControlsHeightChanged();
-        updateWebContentsSize(getCurrentTab());
+        updateWebContentsSize(mTabVisible);
         onViewportChanged();
     }
 
@@ -1658,7 +1667,7 @@ public class CompositorViewHolder extends FrameLayout
     public void onTopControlsHeightChanged(int topControlsHeight, int topControlsMinHeight) {
         if (mTabVisible == null) return;
         onBrowserControlsHeightChanged();
-        updateWebContentsSize(getCurrentTab());
+        updateWebContentsSize(mTabVisible);
         onViewportChanged();
     }
 
@@ -1694,7 +1703,7 @@ public class CompositorViewHolder extends FrameLayout
             }
         }
         // Reflect the changes that may have happened in in view/control size.
-        updateWebContentsSize(getCurrentTab());
+        updateWebContentsSize();
         if (controlsResizeViewChanged) {
             // Send this after updateWebContentsSize, so that RenderWidgetHost doesn't
             // SynchronizeVisualProperties in a partly-updated state.
@@ -1709,15 +1718,10 @@ public class CompositorViewHolder extends FrameLayout
     @Override
     public @Nullable Transition onPreSideUiSpecsChange(
             SideUiSpecs sideUiSpecs, UiUpdateRequest request) {
-        if (mSideUiStateProvider == null) return null;
+        if (mSideUiStateProvider == null || mTabVisible == null || mView == null) return null;
 
-        Tab currentTab = getCurrentTab();
-        if (currentTab == null) return null;
-
-        WebContents webContents = currentTab.getWebContents();
+        WebContents webContents = mTabVisible.getWebContents();
         if (webContents == null) return null;
-
-        if (mView == null) return null;
 
         // TODO(crbug.com/515834044): Investigate adding a Transition to instead resize WebContents
         //  in the middle of the Transition to make the transition a bit smoother.
@@ -1748,7 +1752,7 @@ public class CompositorViewHolder extends FrameLayout
         // be reset on Transition end.
         // TODO(crbug.com/521963994): Investigate alternatives, as this would still cause jank if a
         //  native page relies on padding clipping.
-        disableClipToPaddingForCurrentTab();
+        disableClipToPaddingForVisibleTab();
     }
 
     @Override
@@ -1796,11 +1800,10 @@ public class CompositorViewHolder extends FrameLayout
     }
 
     private void repositionTabViewForSideUi() {
-        Tab currentTab = getCurrentTab();
-        if (mSideUiStateProvider == null || currentTab == null) return;
+        if (mSideUiStateProvider == null || mTabVisible == null) return;
 
         repositionTabViewForSideUi(
-                mSideUiStateProvider.getExpectedSideUiSpecsForTab(currentTab),
+                mSideUiStateProvider.getExpectedSideUiSpecsForTab(mTabVisible),
                 /* isLiveResize= */ false);
     }
 
@@ -1809,7 +1812,7 @@ public class CompositorViewHolder extends FrameLayout
     }
 
     /**
-     * Repositions the current tab's custom view or native page to account for the given {@link
+     * Repositions the visible tab's custom view or native page to account for the given {@link
      * SideUiSpecs}.
      *
      * @param sideUiSpecs The {@link SideUiSpecs} to apply.
@@ -1819,11 +1822,10 @@ public class CompositorViewHolder extends FrameLayout
      *     The margins are applied once the resize is committed.
      */
     private void repositionTabViewForSideUi(SideUiSpecs sideUiSpecs, boolean isLiveResize) {
-        Tab currentTab = getCurrentTab();
-        if (mSideUiStateProvider == null || mView == null || currentTab == null) return;
+        if (mSideUiStateProvider == null || mView == null || mTabVisible == null) return;
 
         // Only reposition custom views and native pages. Do not reposition ContentView.
-        if (!currentTab.isShowingCustomView() && !currentTab.isNativePage()) return;
+        if (!mTabVisible.isShowingCustomView() && !mTabVisible.isNativePage()) return;
 
         MarginLayoutParams layoutParams = (MarginLayoutParams) mView.getLayoutParams();
         // Layout parameters can be null if the view is not yet attached to the view hierarchy
@@ -1843,14 +1845,13 @@ public class CompositorViewHolder extends FrameLayout
         mView.setLayoutParams(layoutParams);
     }
 
-    /** Calls {@code #setClipToPadding(false)} for the current tab's View subtree. */
-    private void disableClipToPaddingForCurrentTab() {
+    /** Calls {@code #setClipToPadding(false)} for the visible tab's View subtree. */
+    private void disableClipToPaddingForVisibleTab() {
         if (mView == null) return;
         if (mResetClipToPaddingRunnable != null) resetClipToPadding();
 
         // Skip for NTP as the scrollable MV tiles depend on padding clipping.
-        Tab tab = getCurrentTab();
-        if (tab != null && UrlUtilities.isNtpUrl(tab.getUrl())) return;
+        if (mTabVisible != null && UrlUtilities.isNtpUrl(mTabVisible.getUrl())) return;
 
         Map<ViewGroup, Boolean> initialClipToPadding = new ArrayMap<>();
         Collection<View> descendants = new ArrayList<>();
@@ -1871,7 +1872,7 @@ public class CompositorViewHolder extends FrameLayout
                 };
     }
 
-    /** Runs then nulls the reset runnable from {@link #disableClipToPaddingForCurrentTab()}. */
+    /** Runs then nulls the reset runnable from {@link #disableClipToPaddingForVisibleTab()}. */
     private void resetClipToPadding() {
         if (mResetClipToPaddingRunnable == null) return;
 
@@ -2245,6 +2246,9 @@ public class CompositorViewHolder extends FrameLayout
         if (mView == null) return;
         WebContents webContents = getWebContents();
         if (show) {
+            // TODO(crbug.com/590252660): This only attaches the current tab's view. To attach a
+            // second Split View tab, check that mView belongs to one of the foreground tabs
+            // instead. Keep rejecting the view of a tab that is no longer in the foreground.
             if (mView != assumeNonNull(getCurrentTab()).getView() || mView.getParent() == this) {
                 return;
             }
@@ -2307,7 +2311,7 @@ public class CompositorViewHolder extends FrameLayout
         // snapshots of outgoing content for a view transition.
         if (mControlsResizeView) return;
         mControlsResizeView = true;
-        updateWebContentsSize(getCurrentTab());
+        updateWebContentsSize();
         onControlsResizeViewChanged(getWebContents(), mControlsResizeView);
     }
 
