@@ -18,7 +18,7 @@
 #include "components/performance_manager/graph/node_inline_data.h"
 #include "components/performance_manager/graph/page_node_impl.h"
 #include "components/performance_manager/persistence/site_data/site_data_cache.h"
-#include "components/performance_manager/persistence/site_data/site_data_cache_factory.h"
+#include "components/performance_manager/persistence/site_data/site_data_cache_registry.h"
 #include "components/performance_manager/persistence/site_data/site_data_writer.h"
 #include "components/performance_manager/public/graph/graph.h"
 #include "components/performance_manager/public/persistence/site_data/site_data_reader.h"
@@ -278,11 +278,9 @@ void SiteDataRecorder::SetPageNodeDataCache(const PageNode* page_node) {
   auto& data = SiteDataNodeData::Create(page_node_impl, page_node_impl, this);
   // If this PageNode is in a browser context that doesn't enable keyed services
   // (such as the system profile), it will have no SiteDataCache.
-  if (auto* factory = SiteDataCacheFactory::GetInstance()) {
-    if (auto* data_cache = factory->GetDataCacheForBrowserContext(
-            page_node->GetBrowserContextID())) {
-      data.set_data_cache(data_cache);
-    }
+  if (auto* data_cache =
+          SiteDataCacheRegistry::Get(page_node->GetBrowserContextID())) {
+    data.set_data_cache(data_cache);
   }
 }
 

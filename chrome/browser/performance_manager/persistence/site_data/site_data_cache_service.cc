@@ -4,50 +4,43 @@
 
 #include "chrome/browser/performance_manager/persistence/site_data/site_data_cache_service.h"
 
-#include <string>
 #include <utility>
 #include <vector>
 
-#include "base/functional/bind.h"
+#include "base/check.h"
 #include "base/run_loop.h"
-#include "base/types/pass_key.h"
 #include "chrome/browser/history/history_service_factory.h"
-#include "chrome/browser/performance_manager/persistence/site_data/site_data_cache_service_factory.h"
 #include "chrome/browser/profiles/incognito_helpers.h"
 #include "chrome/browser/profiles/profile.h"
-#include "components/performance_manager/persistence/site_data/site_data_cache_factory.h"
+#include "components/performance_manager/persistence/site_data/non_recording_site_data_cache.h"
 #include "components/performance_manager/persistence/site_data/site_data_cache_impl.h"
-#include "components/performance_manager/public/performance_manager.h"
+#include "components/performance_manager/persistence/site_data/site_data_cache_registry.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_thread.h"
 
 namespace performance_manager {
 
-class GraphImpl;
-using PassKey = base::PassKey<SiteDataCacheService>;
-
 SiteDataCacheService::SiteDataCacheService(
     content::BrowserContext* browser_context)
-    : browser_context_(browser_context) {
+    : browser_context_id_(browser_context->UniqueToken()) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M163);
-  SiteDataCacheServiceFactory::GetInstance()->OnBeforeServiceCreated(PassKey());
 
-  std::optional<base::UnguessableToken> parent_context_id;
   if (browser_context->IsOffTheRecord()) {
-    content::BrowserContext* parent_context =
-        GetBrowserContextRedirectedInIncognito(browser_context);
-    parent_context_id = parent_context->UniqueToken();
+    SiteDataCache* parent_cache = SiteDataCacheRegistry::Get(
+        GetBrowserContextRedirectedInIncognito(browser_context)->UniqueToken());
+    CHECK(parent_cache);
+    cache_ = std::make_unique<NonRecordingSiteDataCache>(*parent_cache);
+  } else {
+    auto recording_cache =
+        std::make_unique<SiteDataCacheImpl>(browser_context->GetPath());
+    recording_cache_ = recording_cache.get();
+    cache_ = std::move(recording_cache);
   }
-
-  // Creates the real cache on the SiteDataCache's sequence.
-  SiteDataCacheServiceFactory::GetInstance()
-      ->cache_factory()
-      ->OnBrowserContextCreated(browser_context->UniqueToken(),
-                                browser_context->GetPath(), parent_context_id);
+  SiteDataCacheRegistry::Register(browser_context_id_, cache_.get());
 
   history::HistoryService* history =
       HistoryServiceFactory::GetForProfileWithoutCreating(
-          Profile::FromBrowserContext(browser_context_));
+          Profile::FromBrowserContext(browser_context));
   if (history) {
     history_observation_.Observe(history);
   }
@@ -55,40 +48,37 @@ SiteDataCacheService::SiteDataCacheService(
 
 SiteDataCacheService::~SiteDataCacheService() {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M163);
-  SiteDataCacheServiceFactory::GetInstance()
-      ->cache_factory()
-      ->OnBrowserContextDestroyed(browser_context_->UniqueToken());
-  SiteDataCacheServiceFactory::GetInstance()->OnServiceDestroyed(PassKey());
+  SiteDataCacheRegistry::Unregister(browser_context_id_);
 }
 
-bool SiteDataCacheService::IsDataCacheRecordingForTesting() {
-  CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M163);
-  return SiteDataCacheServiceFactory::GetInstance()
-      ->cache_factory()
-      ->IsDataCacheRecordingForTesting(  // IN-TEST
-          browser_context_->UniqueToken());
+bool SiteDataCacheService::IsDataCacheRecordingForTesting() const {
+  return cache_->IsRecording();
 }
 
 void SiteDataCacheService::WaitUntilCacheInitializedForTesting() {
-  CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M163);
+  CHECK(recording_cache_);
   base::RunLoop run_loop;
-
-  auto* cache =
-      SiteDataCacheServiceFactory::GetInstance()
-          ->cache_factory()
-          ->GetDataCacheForBrowserContext(browser_context_->UniqueToken());
-  if (cache->IsRecording()) {
-    static_cast<SiteDataCacheImpl*>(cache)
-        ->SetInitializationCallbackForTesting(  // IN-TEST
-            run_loop.QuitClosure());
-  }
+  recording_cache_->SetInitializationCallbackForTesting(  // IN-TEST
+      run_loop.QuitClosure());
   run_loop.Run();
+}
+
+void SiteDataCacheService::SetCacheForTesting(
+    std::unique_ptr<SiteDataCacheImpl> cache) {
+  SiteDataCacheRegistry::Unregister(browser_context_id_);
+  recording_cache_ = cache.get();
+  cache_ = std::move(cache);
+  SiteDataCacheRegistry::Register(browser_context_id_, cache_.get());
 }
 
 void SiteDataCacheService::OnHistoryDeletions(
     history::HistoryService* history_service,
     const history::DeletionInfo& deletion_info) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M163);
+  if (!recording_cache_) {
+    return;
+  }
+
   if (deletion_info.IsAllHistory()) {
     ClearAllSiteData();
     return;
@@ -107,17 +97,8 @@ void SiteDataCacheService::OnHistoryDeletions(
     }
   }
 
-  if (origins_to_remove.empty()) {
-    return;
-  }
-
-  auto* cache =
-      SiteDataCacheServiceFactory::GetInstance()
-          ->cache_factory()
-          ->GetDataCacheForBrowserContext(browser_context_->UniqueToken());
-  if (cache->IsRecording()) {
-    static_cast<SiteDataCacheImpl*>(cache)->ClearSiteDataForOrigins(
-        origins_to_remove);
+  if (!origins_to_remove.empty()) {
+    recording_cache_->ClearSiteDataForOrigins(origins_to_remove);
   }
 }
 
@@ -131,13 +112,8 @@ void SiteDataCacheService::HistoryServiceBeingDeleted(
 
 void SiteDataCacheService::ClearAllSiteData() {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M163);
-
-  auto* cache =
-      SiteDataCacheServiceFactory::GetInstance()
-          ->cache_factory()
-          ->GetDataCacheForBrowserContext(browser_context_->UniqueToken());
-  if (cache->IsRecording()) {
-    static_cast<SiteDataCacheImpl*>(cache)->ClearAllSiteData();
+  if (recording_cache_) {
+    recording_cache_->ClearAllSiteData();
   }
 }
 

@@ -20,7 +20,7 @@
 #include "base/threading/sequence_bound.h"
 #include "components/performance_manager/graph/page_node_impl.h"
 #include "components/performance_manager/persistence/site_data/site_data_cache.h"
-#include "components/performance_manager/persistence/site_data/site_data_cache_factory.h"
+#include "components/performance_manager/persistence/site_data/site_data_cache_registry.h"
 #include "components/performance_manager/persistence/site_data/site_data_impl.h"
 #include "components/performance_manager/persistence/site_data/site_data_writer.h"
 #include "components/performance_manager/persistence/site_data/tab_visibility.h"
@@ -153,15 +153,11 @@ class SiteDataRecorderTest : public PerformanceManagerTestHarness {
 
   void SetUp() override {
     PerformanceManagerTestHarness::SetUp();
-    cache_factory_ = std::make_unique<SiteDataCacheFactory>();
     recorder_ = PerformanceManager::GetGraph()->PassToGraph(
         std::make_unique<SiteDataRecorder>());
 
-    auto browser_context_id = GetBrowserContext()->UniqueToken();
-    auto* factory = SiteDataCacheFactory::GetInstance();
-    ASSERT_TRUE(factory);
-    factory->SetCacheForTesting(browser_context_id,
-                                std::make_unique<MockDataCache>());
+    SiteDataCacheRegistry::Register(GetBrowserContext()->UniqueToken(),
+                                    &mock_data_cache_);
 
     SetContents(CreateTestWebContents());
     base::WeakPtr<PageNode> page_node =
@@ -175,7 +171,7 @@ class SiteDataRecorderTest : public PerformanceManagerTestHarness {
   void TearDown() override {
     DeleteContents();
     recorder_ = nullptr;
-    cache_factory_ = nullptr;
+    SiteDataCacheRegistry::Unregister(GetBrowserContext()->UniqueToken());
     PerformanceManagerTestHarness::TearDown();
   }
 
@@ -184,7 +180,7 @@ class SiteDataRecorderTest : public PerformanceManagerTestHarness {
 
  private:
   raw_ptr<SiteDataRecorder> recorder_ = nullptr;
-  std::unique_ptr<SiteDataCacheFactory> cache_factory_;
+  MockDataCache mock_data_cache_;
 };
 
 TEST_F(SiteDataRecorderTest, NavigationEventsBasicTests) {

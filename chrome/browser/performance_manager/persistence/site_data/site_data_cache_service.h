@@ -5,9 +5,11 @@
 #ifndef CHROME_BROWSER_PERFORMANCE_MANAGER_PERSISTENCE_SITE_DATA_SITE_DATA_CACHE_SERVICE_H_
 #define CHROME_BROWSER_PERFORMANCE_MANAGER_PERSISTENCE_SITE_DATA_SITE_DATA_CACHE_SERVICE_H_
 
-#include "base/functional/callback_forward.h"
+#include <memory>
+
 #include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
+#include "base/unguessable_token.h"
 #include "components/history/core/browser/history_service.h"
 #include "components/history/core/browser/history_service_observer.h"
 #include "components/keyed_service/core/keyed_service.h"
@@ -18,11 +20,13 @@ class BrowserContext;
 
 namespace performance_manager {
 
-// Ties the lifetime of the SiteDataCache of a browser context to the lifetime
-// of that context, and clears site data from the cache when history is deleted.
-// See SiteDataCacheServiceFactory for an overview of the architecture.
-//
-// Instances of this class are expected to live on the UI thread.
+class SiteDataCache;
+class SiteDataCacheImpl;
+
+// Owns the SiteDataCache of a browser context, registers it in the
+// SiteDataCacheRegistry and clears it when history is deleted. Off the record
+// browser contexts that have this service get a NonRecordingSiteDataCache that
+// reads from the cache of their parent browser context.
 class SiteDataCacheService : public KeyedService,
                              public history::HistoryServiceObserver {
  public:
@@ -33,11 +37,14 @@ class SiteDataCacheService : public KeyedService,
 
   ~SiteDataCacheService() override;
 
-  bool IsDataCacheRecordingForTesting();
+  bool IsDataCacheRecordingForTesting() const;
 
   void WaitUntilCacheInitializedForTesting();
 
   void ClearAllSiteDataForTesting() { ClearAllSiteData(); }
+
+  // Replaces the cache owned by this service with `cache`.
+  void SetCacheForTesting(std::unique_ptr<SiteDataCacheImpl> cache);
 
   // history::HistoryServiceObserver:
   void OnHistoryDeletions(history::HistoryService* history_service,
@@ -50,8 +57,12 @@ class SiteDataCacheService : public KeyedService,
   // directly by ClearAllSiteDataForTesting().
   void ClearAllSiteData();
 
-  // The browser context associated with this cache.
-  raw_ptr<content::BrowserContext> browser_context_;
+  const base::UnguessableToken browser_context_id_;
+
+  std::unique_ptr<SiteDataCache> cache_;
+
+  // Points to `cache_` if it's a recording cache, null otherwise.
+  raw_ptr<SiteDataCacheImpl> recording_cache_ = nullptr;
 
   base::ScopedObservation<history::HistoryService,
                           history::HistoryServiceObserver>

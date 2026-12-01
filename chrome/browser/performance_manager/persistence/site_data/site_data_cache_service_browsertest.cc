@@ -24,7 +24,7 @@
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "components/performance_manager/persistence/site_data/site_data_cache.h"
-#include "components/performance_manager/persistence/site_data/site_data_cache_factory.h"
+#include "components/performance_manager/persistence/site_data/site_data_cache_registry.h"
 #include "components/performance_manager/persistence/site_data/site_data_impl.h"
 #include "components/performance_manager/persistence/site_data/site_data_writer.h"
 #include "components/performance_manager/public/decorators/site_data_recorder.h"
@@ -80,9 +80,9 @@ class ClearSiteDataOnProfileDestroyed final : public ProfileObserver {
   // exists, but it's too late to prevent its destruction.
   void OnProfileWillBeDestroyed(Profile* profile) final {
     profile_observation_.Reset();
-    auto* service_factory = SiteDataCacheServiceFactory::GetInstance();
-    ASSERT_TRUE(service_factory);
-    auto* service = service_factory->GetForProfileForTesting(profile);
+    auto* service =
+        SiteDataCacheServiceFactory::GetInstance()->GetForProfileForTesting(
+            profile);
     ASSERT_TRUE(service);
     service->ClearAllSiteDataForTesting();
   }
@@ -151,10 +151,7 @@ class SiteDataCacheServiceBrowserTest : public InProcessBrowserTest {
     const url::Origin origin = embedded_test_server()->GetOrigin(site);
 
     // Look up the reader and writer for `origin`.
-    auto* factory = SiteDataCacheFactory::GetInstance();
-    ASSERT_TRUE(factory);
-    SiteDataCache* cache =
-        factory->GetDataCacheForBrowserContext(browser_context_id);
+    SiteDataCache* cache = SiteDataCacheRegistry::Get(browser_context_id);
     ASSERT_TRUE(cache);
     std::unique_ptr<SiteDataReader> reader = cache->GetReaderForOrigin(origin);
     ASSERT_TRUE(reader);

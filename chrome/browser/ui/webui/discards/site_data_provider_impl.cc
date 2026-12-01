@@ -9,7 +9,7 @@
 #include "base/sequence_checker.h"
 #include "components/performance_manager/persistence/site_data/site_data.pb.h"
 #include "components/performance_manager/persistence/site_data/site_data_cache.h"
-#include "components/performance_manager/persistence/site_data/site_data_cache_factory.h"
+#include "components/performance_manager/persistence/site_data/site_data_cache_registry.h"
 #include "components/performance_manager/public/graph/graph.h"
 #include "components/performance_manager/public/graph/page_node.h"
 #include "components/performance_manager/public/persistence/site_data/site_data_reader.h"
@@ -107,11 +107,8 @@ void SiteDataProviderImpl::CreateAndBind(
 void SiteDataProviderImpl::GetSiteDataArray(
     const std::vector<std::string>& explicitly_requested_origins,
     GetSiteDataArrayCallback callback) {
-  performance_manager::SiteDataCache* data_cache = nullptr;
-  if (auto* factory =
-          performance_manager::SiteDataCacheFactory::GetInstance()) {
-    data_cache = factory->GetDataCacheForBrowserContext(profile_id_);
-  }
+  performance_manager::SiteDataCache* data_cache =
+      performance_manager::SiteDataCacheRegistry::Get(profile_id_);
   if (!data_cache) {
     // Early return with a nullptr if there's no data cache.
     std::move(callback).Run(nullptr);
@@ -161,11 +158,8 @@ void SiteDataProviderImpl::GetSiteDataArray(
 
 void SiteDataProviderImpl::GetSiteDataDatabaseSize(
     GetSiteDataDatabaseSizeCallback callback) {
-  performance_manager::SiteDataCache* data_cache = nullptr;
-  if (auto* factory =
-          performance_manager::SiteDataCacheFactory::GetInstance()) {
-    data_cache = factory->GetDataCacheForBrowserContext(profile_id_);
-  }
+  performance_manager::SiteDataCache* data_cache =
+      performance_manager::SiteDataCacheRegistry::Get(profile_id_);
   if (!data_cache) {
     // Early return with a nullptr if there's no data cache.
     std::move(callback).Run(nullptr);
