@@ -44,7 +44,6 @@ suite('PaymentsPageIban', function() {
     loadTimeData.overrideValues({
       migrationEnabled: true,
       showIbansSettings: true,
-      autofillEnableWalletBranding: true,
       autofillEnableGradientGoogleLogos: false,
     });
     await setupPaymentsPrefs();
@@ -442,30 +441,7 @@ suite('PaymentsPageIban', function() {
     assertTrue(!!outlinkButton);
   });
 
-  test('verifyIbanGooglePayOutlinkText', async function() {
-    loadTimeData.overrideValues({
-      autofillEnableWalletBranding: false,
-    });
-
-    const iban = createIbanEntry();
-    iban.metadata!.isLocal = false;
-    const page = await createPaymentsPage(
-        /*creditCards=*/[], [iban], /*payOverTimeIssuers=*/[],
-        /*prefValues=*/ {});
-    assertEquals(1, getIbanListItems().length);
-    const ibanEntry = getFirstIbanEntry(page.$.paymentsList);
-    const outlinkButton = ibanEntry.shadowRoot.querySelector<HTMLElement>(
-        'cr-icon-button.icon-external');
-    assertTrue(!!outlinkButton);
-
-    assertEquals('Your payment methods in Google Pay', outlinkButton.title);
-  });
-
   test('verifyIbanGoogleWalletOutlinkText', async function() {
-    loadTimeData.overrideValues({
-      autofillEnableWalletBranding: true,
-    });
-
     const iban = createIbanEntry();
     iban.metadata!.isLocal = false;
     const page = await createPaymentsPage(

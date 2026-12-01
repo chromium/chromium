@@ -48,9 +48,6 @@ export class SettingsPayOverTimeIssuerListEntryElement extends CrLitElement {
   accessor payOverTimeIssuer:
       chrome.autofillPrivate.PayOverTimeIssuerEntry = {};
 
-  private readonly autofillEnableWalletBrandingEnabled_: boolean =
-      loadTimeData.getBoolean('autofillEnableWalletBranding');
-
   // <if expr="_google_chrome">
   private readonly autofillEnableGradientGoogleLogosEnabled_: boolean =
       loadTimeData.getBoolean('autofillEnableGradientGoogleLogos');
@@ -68,13 +65,6 @@ export class SettingsPayOverTimeIssuerListEntryElement extends CrLitElement {
     }
     return imageSrc.startsWith('chrome://theme') ? getScaledSrcSet(imageSrc) :
                                                    imageSrc;
-  }
-
-  protected getRemotePaymentMethodsLinkLabel_(): string {
-    return loadTimeData.getString(
-        this.autofillEnableWalletBrandingEnabled_ ?
-            'remotePaymentMethodsWalletLinkLabel' :
-            'remotePaymentMethodsLinkLabel');
   }
 
   protected onRemoteEditClick_() {

@@ -24,7 +24,6 @@ suite('PaymentsPagePayOverTime', function() {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     loadTimeData.overrideValues({
       shouldShowPayOverTimeSettings: true,
-      autofillEnableWalletBranding: true,
       autofillEnableGradientGoogleLogos: false,
     });
     openWindowProxy = new TestOpenWindowProxy();
@@ -132,29 +131,7 @@ suite('PaymentsPagePayOverTime', function() {
                     .value);
   });
 
-  test('verifyPayOverTimeLinkToGPay', async function() {
-    loadTimeData.overrideValues({
-      autofillEnableWalletBranding: false,
-    });
-
-    const entry =
-        await createPayOverTimeIssuerListEntry(createPayOverTimeIssuerEntry());
-
-    const outlinkButton = entry.shadowRoot.querySelector<HTMLElement>(
-        'cr-icon-button.icon-external');
-    assertTrue(!!outlinkButton);
-    assertEquals('Your payment methods in Google Pay', outlinkButton.title);
-    outlinkButton.click();
-
-    const url = await openWindowProxy.whenCalled('openUrl');
-    assertEquals(loadTimeData.getString('managePaymentMethodsUrl'), url);
-  });
-
   test('verifyPayOverTimeLinkToGoogleWallet', async function() {
-    loadTimeData.overrideValues({
-      autofillEnableWalletBranding: true,
-    });
-
     const entry =
         await createPayOverTimeIssuerListEntry(createPayOverTimeIssuerEntry());
 

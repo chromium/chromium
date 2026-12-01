@@ -160,12 +160,6 @@ export class SettingsPaymentsPageElement extends
       loadTimeData.getBoolean('showIbansSettings');
   protected accessor creditCardEnabledSyntheticPref_:
       chrome.settingsPrivate.PrefObject<boolean>|undefined;
-  /**
-   * Whether Google Wallet branding should be used instead of Google Pay
-   * branding.
-   */
-  private readonly autofillEnableWalletBrandingEnabled_: boolean =
-      loadTimeData.getBoolean('autofillEnableWalletBranding');
   protected accessor activeCreditCard_: chrome.autofillPrivate.CreditCardEntry|
       null = null;
   protected accessor activeIban_: chrome.autofillPrivate.IbanEntry|null = null;
@@ -562,12 +556,9 @@ export class SettingsPaymentsPageElement extends
   }
 
   protected getMenuEditCardText_(): string {
-    if (this.activeCreditCard_?.metadata?.isLocal) {
-      return this.i18n('edit');
-    }
     return this.i18n(
-        this.autofillEnableWalletBrandingEnabled_ ? 'editServerCardInWallet' :
-                                                    'editServerCard');
+        this.activeCreditCard_?.metadata?.isLocal ? 'edit' :
+                                                    'editServerCardInWallet');
   }
 
   protected shouldShowAddVirtualCardButton_(): boolean {
@@ -710,17 +701,6 @@ export class SettingsPaymentsPageElement extends
     return this.i18n(
         card === undefined ? 'enableCvcStorageAriaLabelForNoCvcSaved' :
                              'enableCvcStorageLabel');
-  }
-
-  /**
-   * Get the body text for the CVC deletion dialog, depending on whether Google
-   * Wallet branding is enabled or not.
-   */
-  protected getCvcDeletionDialogBodyText_(): string {
-    return this.i18n(
-        this.autofillEnableWalletBrandingEnabled_ ?
-            'bulkRemoveCvcFromWalletConfirmationDescription' :
-            'bulkRemoveCvcConfirmationDescription');
   }
 
   /**

@@ -241,7 +241,7 @@ export function getHtml(this: SettingsPaymentsPageElement) {
     ${this.showBulkRemoveCvcConfirmationDialog_ ? html`
       <settings-simple-confirmation-dialog id="bulkDeleteCvcConfirmDialog"
           title-text="$i18n{bulkRemoveCvcConfirmationTitle}"
-          body-text="${this.getCvcDeletionDialogBodyText_()}"
+          body-text="$i18n{bulkRemoveCvcFromWalletConfirmationDescription}"
           confirm-text="$i18n{delete}"
           @close="${this.onShowBulkRemoveCvcConfirmationDialogClose_}">
       </settings-simple-confirmation-dialog>

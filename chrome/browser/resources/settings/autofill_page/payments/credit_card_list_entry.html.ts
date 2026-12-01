@@ -75,21 +75,13 @@ export function getHtml(this: SettingsCreditCardListEntryElement) {
             title="${this.moreActionsTitle_()}"
             @click="${this.onDotsMenuClick_}">
         </cr-icon-button>
-      ` : ''}
-      ${this.shouldShowOutlinkWithWalletBranding_() ? html`
+      ` : html`
         <cr-icon-button class="icon-external" id="remoteCreditCardLink"
             title="$i18n{remotePaymentMethodsWalletLinkLabel}" role="link"
             @click="${this.onRemoteEditClick_}"
             aria-description="$i18n{opensInNewTab}">
         </cr-icon-button>
-      ` : ''}
-      ${this.shouldShowOutlinkWithoutWalletBranding_() ? html`
-        <cr-icon-button class="icon-external" id="remoteCreditCardLink"
-            title="$i18n{remotePaymentMethodsLinkLabel}" role="link"
-            @click="${this.onRemoteEditClick_}"
-            aria-description="$i18n{opensInNewTab}">
-        </cr-icon-button>
-      ` : ''}
+      `}
     </div>
   </div>
 </div>

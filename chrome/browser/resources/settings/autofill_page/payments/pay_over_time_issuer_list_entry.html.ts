@@ -37,7 +37,7 @@ export function getHtml(this: SettingsPayOverTimeIssuerListEntryElement) {
 </if>
     </div>
     <cr-icon-button class="icon-external" id="remotePayOverTimeIssuerLink"
-        title="${this.getRemotePaymentMethodsLinkLabel_()}" role="link"
+        title="$i18n{remotePaymentMethodsWalletLinkLabel}" role="link"
         @click="${this.onRemoteEditClick_}"
         aria-description="$i18n{opensInNewTab}">
     </cr-icon-button>

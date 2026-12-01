@@ -587,11 +587,6 @@ SettingsUI::SettingsUI(content::WebUI* web_ui)
               autofill::features::kAutofillShowGmailOtpSuggestions));
 
   html_source->AddBoolean(
-      "autofillEnableWalletBranding",
-      base::FeatureList::IsEnabled(
-          autofill::features::kAutofillEnableWalletBranding));
-
-  html_source->AddBoolean(
       "autofillEnableGradientGoogleLogos",
       base::FeatureList::IsEnabled(
           autofill::features::kAutofillEnableGradientGoogleLogos));

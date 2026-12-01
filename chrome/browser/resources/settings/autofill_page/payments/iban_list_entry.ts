@@ -11,7 +11,9 @@ import 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import '../../i18n_setup.js';
 
 import {I18nMixinLit} from '//resources/cr_elements/i18n_mixin_lit.js';
+// <if expr="_google_chrome">
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
+// </if>
 import {htmlEscape} from 'chrome://resources/js/util.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
@@ -75,9 +77,6 @@ export class SettingsIbanListEntryElement extends
     },
   };
 
-  private readonly autofillEnableWalletBrandingEnabled_: boolean =
-      loadTimeData.getBoolean('autofillEnableWalletBranding');
-
   // <if expr="_google_chrome">
   private readonly autofillEnableGradientGoogleLogosEnabled_: boolean =
       loadTimeData.getBoolean('autofillEnableGradientGoogleLogos');
@@ -92,14 +91,6 @@ export class SettingsIbanListEntryElement extends
    */
   protected showDotsMenu_(): boolean {
     return !!this.iban.metadata!.isLocal;
-  }
-
-  protected shouldShowOutlinkWithWalletBranding_(): boolean {
-    return !this.showDotsMenu_() && this.autofillEnableWalletBrandingEnabled_;
-  }
-
-  protected shouldShowOutlinkWithoutWalletBranding_(): boolean {
-    return !this.showDotsMenu_() && !this.autofillEnableWalletBrandingEnabled_;
   }
 
   /**

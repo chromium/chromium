@@ -40,21 +40,13 @@ export function getHtml(this: SettingsIbanListEntryElement) {
           title="${this.getMoreActionsTitle_()}"
           @click="${this.onDotsMenuClick_}">
       </cr-icon-button>
-    ` : ''}
-    ${this.shouldShowOutlinkWithWalletBranding_() ? html`
+    ` : html`
       <cr-icon-button class="icon-external" id="remoteIbanLink"
           title="$i18n{remotePaymentMethodsWalletLinkLabel}" role="link"
           @click="${this.onRemoteEditClick_}"
           aria-description="$i18n{opensInNewTab}">
       </cr-icon-button>
-    ` : ''}
-    ${this.shouldShowOutlinkWithoutWalletBranding_() ? html`
-      <cr-icon-button class="icon-external" id="remoteIbanLink"
-          title="$i18n{remotePaymentMethodsLinkLabel}" role="link"
-          @click="${this.onRemoteEditClick_}"
-          aria-description="$i18n{opensInNewTab}">
-      </cr-icon-button>
-    ` : ''}
+    `}
   </div>
 </div>
 <!--_html_template_end_-->`;

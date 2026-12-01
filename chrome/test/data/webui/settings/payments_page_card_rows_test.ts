@@ -35,7 +35,6 @@ suite('PaymentsPageCardRows', function() {
     loadTimeData.overrideValues({
       migrationEnabled: true,
       showIbansSettings: true,
-      autofillEnableWalletBranding: true,
       autofillEnableGradientGoogleLogos: false,
     });
     metricsBrowserProxy = new TestMetricsBrowserProxy();
@@ -175,39 +174,8 @@ suite('PaymentsPageCardRows', function() {
       });
 
   test(
-      'verifyCreditCardGooglePayLinkTextForDropdownRowButton',
-      async function() {
-        loadTimeData.overrideValues({
-          autofillEnableWalletBranding: false,
-        });
-
-        const creditCard = createCreditCardEntry();
-        creditCard.metadata!.isLocal = false;
-        creditCard.metadata!.isVirtualCardEnrollmentEligible = true;
-        creditCard.metadata!.isVirtualCardEnrolled = false;
-        const page = await createPaymentsPage(
-            [creditCard], /*ibans=*/[], /*payOverTimeIssuers=*/[],
-            /*prefValues=*/ {});
-        const firstEntry = getFirstCreditCardEntry(page.$.paymentsList);
-        const menuButton =
-            firstEntry.shadowRoot.querySelector<HTMLElement>('#creditCardMenu');
-        assertTrue(!!menuButton);
-
-        menuButton.click();
-        await microtasksFinished();
-        assertTrue(isVisible(page.$.menuEditCreditCard));
-
-        assertEquals(
-            'Edit in Google Pay', page.$.menuEditCreditCard.textContent.trim());
-      });
-
-  test(
       'verifyCreditCardGoogleWalletLinkTextForDropdownRowButton',
       async function() {
-        loadTimeData.overrideValues({
-          autofillEnableWalletBranding: true,
-        });
-
         const creditCard = createCreditCardEntry();
         creditCard.metadata!.isLocal = false;
         creditCard.metadata!.isVirtualCardEnrollmentEligible = true;
@@ -229,29 +197,7 @@ suite('PaymentsPageCardRows', function() {
             page.$.menuEditCreditCard.textContent.trim());
       });
 
-  test('verifyCreditCardGooglePayOutlinkText', async function() {
-    loadTimeData.overrideValues({
-      autofillEnableWalletBranding: false,
-    });
-
-    const creditCard = createCreditCardEntry();
-    creditCard.metadata!.isLocal = false;
-    const page = await createPaymentsPage(
-        [creditCard], /*ibans=*/[], /*payOverTimeIssuers=*/[],
-        /*prefValues=*/ {});
-    const firstEntry = getFirstCreditCardEntry(page.$.paymentsList);
-    const outlinkButton = firstEntry.shadowRoot.querySelector<HTMLElement>(
-        'cr-icon-button.icon-external');
-    assertTrue(!!outlinkButton);
-
-    assertEquals('Your payment methods in Google Pay', outlinkButton.title);
-  });
-
   test('verifyCreditCardGoogleWalletOutlinkText', async function() {
-    loadTimeData.overrideValues({
-      autofillEnableWalletBranding: true,
-    });
-
     const creditCard = createCreditCardEntry();
     creditCard.metadata!.isLocal = false;
     const page = await createPaymentsPage(

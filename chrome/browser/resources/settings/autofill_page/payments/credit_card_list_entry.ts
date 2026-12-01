@@ -63,9 +63,6 @@ export class SettingsCreditCardListEntryElement extends
     },
   };
 
-  private readonly autofillEnableWalletBrandingEnabled_: boolean =
-      loadTimeData.getBoolean('autofillEnableWalletBranding');
-
   // <if expr="_google_chrome">
   private readonly autofillEnableGradientGoogleLogosEnabled_: boolean =
       loadTimeData.getBoolean('autofillEnableGradientGoogleLogos');
@@ -142,14 +139,6 @@ export class SettingsCreditCardListEntryElement extends
   protected showDots_(): boolean {
     return this.creditCard.metadata!.isLocal ||
         this.isVirtualCardEnrollmentEligible_();
-  }
-
-  protected shouldShowOutlinkWithWalletBranding_(): boolean {
-    return !this.showDots_() && this.autofillEnableWalletBrandingEnabled_;
-  }
-
-  protected shouldShowOutlinkWithoutWalletBranding_(): boolean {
-    return !this.showDots_() && !this.autofillEnableWalletBrandingEnabled_;
   }
 
   private isVirtualCardEnrollmentEligible_(): boolean {
