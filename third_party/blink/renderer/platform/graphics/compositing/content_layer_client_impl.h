@@ -52,6 +52,14 @@ class PLATFORM_EXPORT ContentLayerClientImpl
                             PropertyTreeState property_state_for_paint);
 
   bool HasRasterInducingScroll() const;
+  const cc::DisplayItemList::DeferredPropertyKeyMap* GetDeferredPropertyKeys()
+      const {
+    if (cc_display_item_list_ &&
+        cc_display_item_list_->has_deferred_property_keys()) {
+      return &cc_display_item_list_->deferred_property_keys();
+    }
+    return nullptr;
+  }
 
   RasterInvalidator& GetRasterInvalidator() { return *raster_invalidator_; }
 
