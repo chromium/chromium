@@ -3932,7 +3932,7 @@
   {
     "name": "enable-desks-templates",
     "owners": [ "dandersson@chromium.org", "janetmac@chromium.org", "richui@chromium.org", "yongshun@google.com", "chromeos-wm@google.com" ],
-    "expiry_milestone": 150
+    "expiry_milestone": 185
   },
   {
     "name": "enable-desktop-pwas-additional-windowing-controls",
