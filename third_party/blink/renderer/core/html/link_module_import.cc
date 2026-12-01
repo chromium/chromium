@@ -244,7 +244,7 @@ void LinkModuleImport::NotifyModuleLoadFinished(ModuleClient* client,
   CSSStyleSheet* sheet = GetModuleStyleSheet(module_script);
   loaded_ = sheet != nullptr;
   SetSheet(sheet);
-  owner_->ScheduleEvent();
+  owner_->ScheduleEvent(loaded_);
 }
 
 void LinkModuleImport::Trace(Visitor* visitor) const {

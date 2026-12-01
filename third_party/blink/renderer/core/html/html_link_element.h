@@ -25,6 +25,7 @@
 #define THIRD_PARTY_BLINK_RENDERER_CORE_HTML_HTML_LINK_ELEMENT_H_
 
 #include <memory>
+#include <optional>
 #include <utility>
 
 #include "base/task/single_thread_task_runner.h"
@@ -105,7 +106,7 @@ class CORE_EXPORT HTMLLinkElement final : public HTMLElement,
 
   DOMTokenList* sizes() const;
 
-  void ScheduleEvent();
+  void ScheduleEvent(std::optional<bool> loaded = std::nullopt);
 
   // From LinkLoaderClient
   bool ShouldLoadLink() override;
@@ -142,6 +143,8 @@ class CORE_EXPORT HTMLLinkElement final : public HTMLElement,
   // Always call this asynchronously because this can cause synchronous
   // Document load event and JavaScript execution.
   void DispatchPendingEvent(std::unique_ptr<IncrementLoadEventDelayCount>,
+                            std::optional<bool> loaded,
+                            LinkResource* event_source,
                             scheduler::TaskAttributionInfo*);
 
   // From Node and subclassses

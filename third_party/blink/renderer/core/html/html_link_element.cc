@@ -519,18 +519,27 @@ void HTMLLinkElement::NotifyLoadedSheetAndAllCriticalSubresources(
 
 void HTMLLinkElement::DispatchPendingEvent(
     std::unique_ptr<IncrementLoadEventDelayCount> count,
+    std::optional<bool> loaded,
+    LinkResource* event_source,
     scheduler::TaskAttributionInfo* task_state) {
-  DCHECK(link_);
+  if (!loaded.has_value()) {
+    // Classic links retain their originating resource's dispatch-time result.
+    CHECK(event_source);
+    CHECK_EQ(event_source->GetType(), LinkResource::kStyle);
+    loaded = event_source->HasLoaded();
+  }
   DispatchEventWithTaskState(
-      link_->HasLoaded() ? event_type_names::kLoad : event_type_names::kError,
-      task_state);
+      *loaded ? event_type_names::kLoad : event_type_names::kError, task_state);
 
   // Checks Document's load event synchronously here for performance.
   // This is safe because dispatchPendingEvent() is called asynchronously.
   count->ClearAndCheckLoadEvent();
 }
 
-void HTMLLinkElement::ScheduleEvent() {
+void HTMLLinkElement::ScheduleEvent(std::optional<bool> loaded) {
+  // Module links supply the completion's outcome so removing or reprocessing
+  // the link cannot change the queued event.
+  CHECK(loaded.has_value() || link_);
   GetDocument()
       .GetTaskRunner(TaskType::kDOMManipulation)
       ->PostTask(
@@ -538,6 +547,8 @@ void HTMLLinkElement::ScheduleEvent() {
           BindOnce(
               &HTMLLinkElement::DispatchPendingEvent, WrapPersistent(this),
               std::make_unique<IncrementLoadEventDelayCount>(GetDocument()),
+              loaded,
+              WrapPersistent(loaded.has_value() ? nullptr : link_.Get()),
               WrapPersistent(TakeLoadInitiatorTaskState())));
 }
 
