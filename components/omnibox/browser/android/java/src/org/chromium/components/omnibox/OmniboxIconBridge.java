@@ -23,16 +23,17 @@ import org.chromium.build.annotations.Nullable;
 
 /**
  * Exposes the native omnibox::OmniboxIconSource, which renders icons identified by their
- * IconResourceIds value, e.g. server-delivered AIM tool and model icons. An instance forwards icon
- * set changes to its owner until {@link #destroy()} is called. All methods must be called on the UI
- * thread after native initialization.
+ * IconResourceIds value, e.g. AIM tool and model icons. An instance forwards icon set changes to
+ * its owner until {@link #destroy()} is called. All methods must be called on the UI thread after
+ * native initialization.
  */
 @JNINamespace("omnibox")
 @NullMarked
 public class OmniboxIconBridge {
     /** The native counterpart that observes the icon source on behalf of this bridge. */
     @JniType("omnibox::OmniboxIconBridge")
-    interface NativeOmniboxIconBridge extends JniTypeToken {}
+    @VisibleForTesting
+    public interface NativeOmniboxIconBridge extends JniTypeToken {}
 
     /** An icon rendered by the native source. */
     public static final class RenderedIcon {
@@ -97,7 +98,8 @@ public class OmniboxIconBridge {
     }
 
     @NativeMethods
-    interface Natives {
+    @VisibleForTesting
+    public interface Natives {
         JniUniquePtr<NativeOmniboxIconBridge> init(OmniboxIconBridge bridge);
 
         @Nullable RenderedIcon getIcon(
