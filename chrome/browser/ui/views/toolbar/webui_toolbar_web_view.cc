@@ -1546,7 +1546,6 @@ views::FlexSpecification WebUIToolbarWebView::GetFlexSpecification(
   // higher priority controls to be displayed.
   const auto base_flex_rule = base::BindRepeating(
       &WebUIToolbarWebView::FlexLayoutRule, base::Unretained(this),
-      /*force_navigation_buttons=*/false,
       /*force_location_bar=*/false);
 
   // If not handling the location bar, use the base FlexLayoutRule with the
@@ -1557,50 +1556,24 @@ views::FlexSpecification WebUIToolbarWebView::GetFlexSpecification(
   }
 
   std::vector<views::RuleAndPredicate> rules_and_predicates;
-  location_bar_takes_priority_ =
-      (location_bar_flex_order < navigation_button_flex_order);
-  if (location_bar_takes_priority_) {
-    // If RuleEnabledPredicate() determines there's not enough room to display
-    // the entire location bar, give the WebUI toolbar the location bar's higher
-    // priority, and use the default FlexLayoutRule, to provide the location bar
-    // what space we can.
-    rules_and_predicates.emplace_back(
-        location_bar_flex_order, base_flex_rule,
-        base::BindRepeating(&WebUIToolbarWebView::RuleEnabledPredicate,
-                            base::Unretained(this), location_bar_flex_order));
-    // If there is enough room for the location bar, use a flex layout rule that
-    // always displays the location bar, and use the navigation buttons' lower
-    // priority for the WebUI toolbar. The buttons will be displayed, if there's
-    // enough space at that lower priority.
-    rules_and_predicates.emplace_back(
-        navigation_button_flex_order,
-        base::BindRepeating(&WebUIToolbarWebView::FlexLayoutRule,
-                            base::Unretained(this),
-                            /*force_navigation_buttons=*/false,
-                            /*force_location_bar=*/true),
-        views::RuleEnabledPredicate());
-  } else {
-    // If RuleEnabledPredicate() determines there's not enough room to display
-    // the navigation buttons, give the WebUI toolbar the navigation buttons'
-    // higher priority, and use the default FlexLayoutRule, to try and display
-    // what navigation buttons we can.
-    rules_and_predicates.emplace_back(
-        navigation_button_flex_order, base_flex_rule,
-        base::BindRepeating(&WebUIToolbarWebView::RuleEnabledPredicate,
-                            base::Unretained(this),
-                            navigation_button_flex_order));
-    // If there is enough room for the navigation buttons, use a flex layout
-    // rule that always displays them, and use the location bar's lower priority
-    // for the WebUI toolbar. The location bar will be expanded, if possible,
-    // using the lower priority.
-    rules_and_predicates.emplace_back(
-        location_bar_flex_order,
-        base::BindRepeating(&WebUIToolbarWebView::FlexLayoutRule,
-                            base::Unretained(this),
-                            /*force_navigation_buttons=*/true,
-                            /*force_location_bar=*/false),
-        views::RuleEnabledPredicate());
-  }
+  // If RuleEnabledPredicate() determines there's not enough room to display
+  // the entire location bar, give the WebUI toolbar the location bar's higher
+  // priority, and use the default FlexLayoutRule, to provide the location bar
+  // what space we can.
+  rules_and_predicates.emplace_back(
+      location_bar_flex_order, base_flex_rule,
+      base::BindRepeating(&WebUIToolbarWebView::RuleEnabledPredicate,
+                          base::Unretained(this), location_bar_flex_order));
+  // If there is enough room for the location bar, use a flex layout rule that
+  // always displays the location bar, and use the navigation buttons' lower
+  // priority for the WebUI toolbar. The buttons will be displayed, if there's
+  // enough space at that lower priority.
+  rules_and_predicates.emplace_back(
+      navigation_button_flex_order,
+      base::BindRepeating(&WebUIToolbarWebView::FlexLayoutRule,
+                          base::Unretained(this),
+                          /*force_location_bar=*/true),
+      views::RuleEnabledPredicate());
   return views::FlexSpecification(std::move(rules_and_predicates));
 }
 
@@ -2289,7 +2262,6 @@ WebUIToolbarWebView::GetBackForwardState() const {
 gfx::Size WebUIToolbarWebView::ComputeLayout(
     views::SizeBound available_width,
     ButtonOverflowInfo* button_overflow_info,
-    bool force_navigation_buttons,
     bool force_location_bar) const {
   // When the WebUI toolbar is fully enabled, overflow is handled entirely in
   // Javascript, so when computing a layout for a bounded width, exclude all
@@ -2301,6 +2273,7 @@ gfx::Size WebUIToolbarWebView::ComputeLayout(
   // than the overflow button, so the preferred size has room for all elements.
   const bool exclude_overflowable_elements =
       is_webui_toolbar_fully_enabled_ && available_width.is_bounded();
+  const bool allow_overflow = !ToolbarControllerUtil::PreventOverflow();
 
   // Add everything that cannot overflow.
 
@@ -2312,6 +2285,12 @@ gfx::Size WebUIToolbarWebView::ComputeLayout(
   button_count += features::IsWebUIBackForwardButtonEnabled();
   button_count += features::IsWebUIReloadButtonEnabled();
   if (!exclude_overflowable_elements) {
+    if (!allow_overflow) {
+      button_count += features::IsWebUIBackForwardButtonEnabled() &&
+                      forward_control_.IsPinned();
+      button_count +=
+          features::IsWebUIHomeButtonEnabled() && home_control_.IsPinned();
+    }
     button_count += features::IsWebUISplitTabsButtonEnabled() &&
                     split_tabs_control_.IsVisible();
     if (const int avatar_width = avatar_control_.GetWidth(); avatar_width > 0) {
@@ -2403,19 +2382,14 @@ gfx::Size WebUIToolbarWebView::ComputeLayout(
       // If getting preferred size, or forcing the location bar to use at least
       // its preferred size, use its preferred size.
       location_bar_width = location_bar_->PreferredSize().width();
-    } else if (!location_bar_takes_priority_) {
-      // If location bar has low priority, use minimum width. We'll add in any
-      // extra width after dealing with overflowable buttons.
-      location_bar_width = location_bar_->MinimumSize().width();
     } else {
-      // If location bar has high priority, use preferred width if there's
-      // enough space available for that.
+      // Use preferred width if there's enough space available for that.
       int preferred_width = location_bar_->PreferredSize().width();
       if (preferred_width + width < available_width.value()) {
         location_bar_width = preferred_width;
       } else {
         // Otherwise, use max of min location bar width and available width,
-        // excluding width already take up by elements that can't be hidden.
+        // excluding width already taken up by elements that can't be hidden.
         location_bar_width = std::max(location_bar_->MinimumSize().width(),
                                       available_width.value() - width);
       }
@@ -2427,41 +2401,39 @@ gfx::Size WebUIToolbarWebView::ComputeLayout(
   }
 
   if (!exclude_overflowable_elements) {
-    // Figure out if the forward button should be overflowed, and update width
-    // if it's visible.
-    bool allow_overflow = !ToolbarControllerUtil::PreventOverflow();
-    if (features::IsWebUIBackForwardButtonEnabled() &&
-        forward_control_.IsPinned()) {
-      int next_button_width = NextButtonWidth(button_size, gap, button_count);
-      bool is_forward_button_overflowed =
-          !force_navigation_buttons && allow_overflow &&
-          available_width.is_bounded() &&
-          next_button_width + width > available_width.value();
-      if (!is_forward_button_overflowed) {
-        ++button_count;
-        width += next_button_width;
+    // Figure out if the forward and home buttons should be overflowed, and
+    // update width if they're visible. When `!allow_overflow`, they were
+    // already counted above before sizing the location bar.
+    if (allow_overflow) {
+      if (features::IsWebUIBackForwardButtonEnabled() &&
+          forward_control_.IsPinned()) {
+        int next_button_width = NextButtonWidth(button_size, gap, button_count);
+        bool is_forward_button_overflowed =
+            available_width.is_bounded() &&
+            next_button_width + width > available_width.value();
+        if (!is_forward_button_overflowed) {
+          ++button_count;
+          width += next_button_width;
+        }
+        if (button_overflow_info) {
+          button_overflow_info->is_forward_button_overflowed =
+              is_forward_button_overflowed;
+        }
       }
-      if (button_overflow_info) {
-        button_overflow_info->is_forward_button_overflowed =
-            is_forward_button_overflowed;
-      }
-    }
 
-    // Figure out if the home button should be overflowed, and update width if
-    // it's visible.
-    if (features::IsWebUIHomeButtonEnabled() && home_control_.IsPinned()) {
-      int next_button_width = NextButtonWidth(button_size, gap, button_count);
-      bool is_home_button_overflowed =
-          !force_navigation_buttons && allow_overflow &&
-          available_width.is_bounded() &&
-          next_button_width + width > available_width.value();
-      if (!is_home_button_overflowed) {
-        ++button_count;
-        width += next_button_width;
-      }
-      if (button_overflow_info) {
-        button_overflow_info->is_home_button_overflowed =
-            is_home_button_overflowed;
+      if (features::IsWebUIHomeButtonEnabled() && home_control_.IsPinned()) {
+        int next_button_width = NextButtonWidth(button_size, gap, button_count);
+        bool is_home_button_overflowed =
+            available_width.is_bounded() &&
+            next_button_width + width > available_width.value();
+        if (!is_home_button_overflowed) {
+          ++button_count;
+          width += next_button_width;
+        }
+        if (button_overflow_info) {
+          button_overflow_info->is_home_button_overflowed =
+              is_home_button_overflowed;
+        }
       }
     }
 
@@ -2531,12 +2503,11 @@ void WebUIToolbarWebView::UpdateButtonOverflowState() {
   home_control_.SetIsOverflowed(button_overflow_info.is_home_button_overflowed);
 }
 
-gfx::Size WebUIToolbarWebView::FlexLayoutRule(bool force_navigation_buttons,
-                                              bool force_location_bar,
+gfx::Size WebUIToolbarWebView::FlexLayoutRule(bool force_location_bar,
                                               const views::View*,
                                               const views::SizeBounds& bounds) {
   return ComputeLayout(bounds.width(), /*button_overflow_info=*/nullptr,
-                       force_navigation_buttons, force_location_bar);
+                       force_location_bar);
 }
 
 bool WebUIToolbarWebView::RuleEnabledPredicate(
@@ -2561,30 +2532,13 @@ bool WebUIToolbarWebView::RuleEnabledPredicate(
   ButtonOverflowInfo button_overflow_info;
   ComputeLayout(views::SizeBound(test_width), &button_overflow_info);
 
-  if (location_bar_takes_priority_) {
-    // If the location bar takes priority, we want to return true to use its
-    // higher priority for the entire WebUI toolbar if the location bar can't
-    // get its preferred size at the higher priority. Otherwise, we return false
-    // use the navigation buttons' lower priority for the WebUI toolbar and set
-    // the min size to include the location bar occupying its preferred size.
-    return button_overflow_info.location_bar_width <
-           location_bar_->PreferredSize().width();
-  } else {
-    // If the forward/home buttons take priority, we want to return true to use
-    // their higher priority for the entire WebUI toolbar, if either of those
-    // buttons is overflowed at the higher priority. With the higher priority,
-    // we'll try and display whatever navigation buttons we can manage, but
-    // won't force their display. Otherwise, we use the location bar's lower
-    // priority for the WebUI toolbar and use the FlexLayoutRule that forces
-    // both navigation buttons to always be displayed, if they're pinned, since
-    // we know we have space for them, and don't want to effectively give the
-    // location bar their higher priority.
-    //
-    // Note that if they're hidden due to not being pinned, they're not marked
-    // as overflowed by ComputeLayout().
-    return button_overflow_info.is_forward_button_overflowed ||
-           button_overflow_info.is_home_button_overflowed;
-  }
+  // Return true to use the location bar's higher priority for the entire WebUI
+  // toolbar if the location bar can't get its preferred size at the higher
+  // priority. Otherwise, return false to use the navigation buttons' lower
+  // priority for the WebUI toolbar and set the min size to include the
+  // location bar occupying its preferred size.
+  return button_overflow_info.location_bar_width <
+         location_bar_->PreferredSize().width();
 }
 
 gfx::Rect WebUIToolbarWebView::ConvertBoundsFromCssPixelsToScreenCoords(

@@ -3553,100 +3553,12 @@ class WebUIToolbarLocationBarBrowserTest
              features::kWebUILocationBar,
              features::kSkipIPCChannelPausingForNonGuests,
              features::kWebUIInProcessResourceLoadingV2},
-            {features::kOmniboxResizingPrioritization}) {
-    ToolbarControllerUtil::SetPreventOverflowForTesting(false);
-  }
-};
-
-class WebUIToolbarLocationBarPriorityBrowserTest
-    : public WebUIToolbarWebViewBrowserTest {
- public:
-  WebUIToolbarLocationBarPriorityBrowserTest()
-      : WebUIToolbarWebViewBrowserTest(
-            {features::kInitialWebUI, features::kWebUIReloadButton,
-             features::kWebUISplitTabsButton, features::kWebUIBackForwardButton,
-             features::kWebUIHomeButton, features::kWebUIExtensionsContainer,
-             features::kWebUILocationBar,
-             features::kOmniboxResizingPrioritization,
-             features::kSkipIPCChannelPausingForNonGuests,
-             features::kWebUIInProcessResourceLoadingV2},
             {}) {
     ToolbarControllerUtil::SetPreventOverflowForTesting(false);
   }
 };
 
 IN_PROC_BROWSER_TEST_F(WebUIToolbarLocationBarBrowserTest,
-                       FlexSpecificationBoundaryButtonsPriority) {
-  WebUIToolbarWebView* webui_toolbar = GetWebUIToolbarWebView(browser());
-  ASSERT_TRUE(webui_toolbar);
-
-  // Enable home and forward buttons so we have multiple controls that can
-  // overflow.
-  PinButton(browser(), webui_toolbar->GetWebViewForTesting(),
-            prefs::kShowForwardButton);
-  PinButton(browser(), webui_toolbar->GetWebViewForTesting(),
-            prefs::kShowHomeButton);
-
-  const views::FlexSpecification* spec_ptr =
-      webui_toolbar->GetProperty(views::kFlexBehaviorKey);
-  ASSERT_TRUE(spec_ptr);
-  views::FlexSpecification spec = *spec_ptr;
-
-  // Get the navigation buttons' and location bar's priorities. The former is
-  // the higher priority (lower order), and should be used when there's not
-  // enough space for both buttons, and the latter should have a lower priority,
-  // and should be used when there's plenty of space for the navigation buttons.
-  const int navigation_buttons_order =
-      spec.GetRuleAndOrderForBounds(views::SizeBounds(0, 50)).second;
-  const int location_bar_order =
-      spec.GetRuleAndOrderForBounds(views::SizeBounds(10000, 50)).second;
-  EXPECT_LT(navigation_buttons_order, location_bar_order);
-
-  auto* flex_layout = static_cast<views::FlexLayout*>(
-      webui_toolbar->parent()->GetLayoutManager());
-  ASSERT_TRUE(flex_layout);
-
-  // WebUI toolbar threshold width at which the home and forward buttons and a
-  // min-sized location bar exactly fit. Reducing the width by 1 would force the
-  // home button to be hidden.
-  const int location_preferred_width =
-      webui_toolbar->GetLocationBar()->PreferredSize().width();
-  const int location_min_width =
-      webui_toolbar->GetLocationBar()->MinimumSize().width();
-  const int webui_threshold_width =
-      webui_toolbar->CalculatePreferredSize(views::SizeBounds()).width() -
-      (location_preferred_width - location_min_width);
-
-  // Use CalculateMainAxisSpaceAvailableToView() to calculate combined width of
-  // the Views toolbar controls, when assuming higher order buttons get their
-  // min size, and lower order buttons get their preferred size.
-  const int kBigWidth = 10000;
-  const int other_controls_width =
-      kBigWidth -
-      flex_layout->CalculateMainAxisSpaceAvailableToView(
-          webui_toolbar, location_bar_order, views::SizeBounds(kBigWidth, 50));
-  // The width of the entire toolbar at which we expect the order of the WebUI
-  // toolbar view to be decreased.
-  const int toolbar_threshold_width =
-      webui_threshold_width + other_controls_width;
-
-  // At `toolbar_threshold_width`, buttons fit without overflow, so use higher
-  // (lower priority) order.
-  EXPECT_EQ(spec.GetRuleAndOrderForBounds(
-                    views::SizeBounds(toolbar_threshold_width, 50))
-                .second,
-            location_bar_order);
-
-  // At `toolbar_threshold_width` - 1, the home button would overflow at higher
-  // order, so use lower (higher priority) order. The home button may or may not
-  // overflow at that order, depending on intermediate buttons.
-  EXPECT_EQ(spec.GetRuleAndOrderForBounds(
-                    views::SizeBounds(toolbar_threshold_width - 1, 50))
-                .second,
-            navigation_buttons_order);
-}
-
-IN_PROC_BROWSER_TEST_F(WebUIToolbarLocationBarPriorityBrowserTest,
                        FlexSpecificationBoundaryLocationBarPriority) {
   WebUIToolbarWebView* webui_toolbar = GetWebUIToolbarWebView(browser());
   ASSERT_TRUE(webui_toolbar);
@@ -6995,7 +6907,6 @@ class WebUIToolbarFullyEnabledBrowserTest
                 features::kWebUIToolbar,
                 features::kSkipIPCChannelPausingForNonGuests,
                 features::kWebUIInProcessResourceLoadingV2,
-                features::kOmniboxResizingPrioritization,
             },
             {}) {
   }
@@ -8218,161 +8129,6 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarFullyEnabledBrowserTest,
   AssertNoJsErrors();
 }
 
-// Test fixture that enables all WebUI toolbar controls, but disables
-// OmniboxResizingPrioritization so that navigation buttons have higher
-// layout priority than the location bar.
-class WebUIToolbarNoOmniboxPrioritizationBrowserTest
-    : public WebUIToolbarFullyEnabledBrowserTest {
- public:
-  WebUIToolbarNoOmniboxPrioritizationBrowserTest() {
-    feature_list_.InitAndDisableFeature(
-        features::kOmniboxResizingPrioritization);
-  }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
-
-// Tests that when features::kOmniboxResizingPrioritization is disabled,
-// responsive navigation controls shrink in reverse priority order (with the
-// location bar having lowest priority, shrinking first, followed by buttons
-// in reverse order).
-IN_PROC_BROWSER_TEST_F(WebUIToolbarNoOmniboxPrioritizationBrowserTest,
-                       ResponsiveNavigationControlsShrinkToolbar) {
-  // Pin home and split tab buttons to ensure they are displayed initially.
-  browser()->GetProfile()->GetPrefs()->SetBoolean(prefs::kShowHomeButton, true);
-  browser()->GetProfile()->GetPrefs()->SetBoolean(prefs::kPinSplitTabButton,
-                                                  true);
-
-  // Wait for home, forward, avatar, and split tabs buttons to be visible.
-  ASSERT_TRUE(WaitUntilResponsiveControlsAreVisible({
-#if !BUILDFLAG(IS_CHROMEOS)
-      // ChromeOS should not show the avatar button.
-      kAvatarSelector,
-#endif
-      kSplitTabsSelector, kForwardSelector, kHomeSelector}));
-
-  InstallErrorListener();
-
-  // Create spacer so that any padding it will add is taken into account by
-  // the MeasureResponsiveControls() call.
-  int spacer_width = 0;
-  ASSERT_EQ(SetSpacerWidth(spacer_width), true);
-
-  AllResponsiveControlsInfo all_controls_info;
-  ASSERT_NO_FATAL_FAILURE(MeasureResponsiveControls(all_controls_info));
-
-  TestShrinkingResponsiveControls({
-#if !BUILDFLAG(IS_CHROMEOS)
-      // ChromeOS should not show the avatar button.
-      "avatar",
-#endif
-      "split-tabs", "forward", "home", "location-bar"});
-
-  AssertNoJsErrors();
-}
-
-// Tests expanding responsive navigation controls when available toolbar space
-// increases and features::kOmniboxResizingPrioritization is disabled.
-//
-// Controls expand in priority order (navigation buttons first, and the location
-// bar last as lowest priority).
-IN_PROC_BROWSER_TEST_F(WebUIToolbarNoOmniboxPrioritizationBrowserTest,
-                       ResponsiveNavigationControlsGrowToolbar) {
-  // Pin home and split tab buttons to ensure they are displayed initially.
-  browser()->GetProfile()->GetPrefs()->SetBoolean(prefs::kShowHomeButton, true);
-  browser()->GetProfile()->GetPrefs()->SetBoolean(prefs::kPinSplitTabButton,
-                                                  true);
-
-  ASSERT_TRUE(WaitUntilResponsiveControlsAreVisible({
-#if !BUILDFLAG(IS_CHROMEOS)
-      // ChromeOS should not show the avatar button.
-      kAvatarSelector,
-#endif
-      kSplitTabsSelector, kForwardSelector, kHomeSelector}));
-
-  InstallErrorListener();
-
-  // Create spacer so that any padding it will add is taken into account by
-  // the MeasureResponsiveControls() call.
-  int spacer_width = 0;
-  ASSERT_EQ(SetSpacerWidth(spacer_width), true);
-
-  AllResponsiveControlsInfo all_controls_info;
-  ASSERT_NO_FATAL_FAILURE(MeasureResponsiveControls(all_controls_info));
-
-  CheckResponsiveControlOrder(
-      all_controls_info, {
-#if !BUILDFLAG(IS_CHROMEOS)
-                             // ChromeOS should not show the avatar button.
-                             "avatar",
-#endif
-                             "split-tabs", "forward", "home", "location-bar"});
-
-  // Calculate spacer width needed to force all controls to their minimum size.
-  // Skip adding the home button's delta since showing the overflow button takes
-  // up space, which we assume is the same effective width as the home button,
-  // so adding deltas for location-bar, split-tabs, and forward is sufficient to
-  // overflow the home button, as well as shrink all those controls to their
-  // minimum sizes.
-  spacer_width += all_controls_info.location_bar_extra_width;
-  base::DictValue expected_sizes;
-  for (const ResponsiveControlInfo& info : all_controls_info.controls) {
-    if (info.id != "home") {
-      spacer_width += info.effective_width_delta;
-    }
-    expected_sizes.Set(info.id, info.min_width);
-  }
-  // The overflow button should be shown.
-  expected_sizes.Set("overflow", all_controls_info.overflow_button_width);
-  ASSERT_EQ(SetSpacerWidth(spacer_width), true);
-  CheckControlSizes(expected_sizes);
-
-  // From highest to lowest priority order, for each control, shrink the spacer
-  // by the control's preferred size, plus 4px, and then check the size of all
-  // controls. Those extra 4 pixels should go to the location bar.
-  int expected_additional_location_bar_length = 0;
-  const ResponsiveControlInfo& location_bar_info =
-      all_controls_info.controls.back();
-  for (size_t i = 0; i < all_controls_info.controls.size(); ++i) {
-    SCOPED_TRACE(i);
-    const ResponsiveControlInfo& control_info = all_controls_info.controls[i];
-    spacer_width -= (control_info.effective_width_delta + 4);
-    expected_additional_location_bar_length += 4;
-    ASSERT_EQ(SetSpacerWidth(spacer_width), true);
-
-    // The last, lowest priority control is the location bar. Until we've hit
-    // it, its width should be its `min_width` plus
-    // `expected_additional_location_bar_length`.
-    if (i != all_controls_info.controls.size() - 1) {
-      // Current control should be its preferred width.
-      expected_sizes.Set(control_info.id, control_info.preferred_width);
-      // Location bar's base width should be `min_width`.
-      expected_sizes.Set(location_bar_info.id,
-                         location_bar_info.min_width +
-                             expected_additional_location_bar_length);
-      // If this is the third to last control, there is only one overflowable
-      // control after it, so showing it will also result in showing the next
-      // control and hiding the overflow button, so we need to update
-      // expectations for those as well, and then skip over the next loop
-      // iteration, since that control will already be visible.
-      if (i == all_controls_info.controls.size() - 3) {
-        i++;
-        expected_sizes.Set(all_controls_info.controls[i].id,
-                           all_controls_info.controls[i].preferred_width);
-        expected_sizes.Remove("overflow");
-      }
-    } else {
-      expected_sizes.Set(location_bar_info.id,
-                         location_bar_info.preferred_width +
-                             expected_additional_location_bar_length);
-    }
-    CheckControlSizes(expected_sizes);
-  }
-
-  AssertNoJsErrors();
-}
-
 // Verifies that poppedOut pinned toolbar actions (such as when the Customize
 // Chrome side panel is open) remain visible when the toolbar overflows, while
 // all other responsive controls overflow into the menu.
@@ -8504,15 +8260,14 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarFullyEnabledBrowserTest,
                                   .ExtractInt();
 
   // Use up all space not needed by the avatar button and higher-priority
-  // controls, shrinking the location bar to its minimum width, if it has lower
-  // priority. Space for one lower-priority button is retained, since
-  // overflowing the others shows the overflow button, which takes up as much
-  // space as one button.
+  // controls (shrinking the location bar down to its preferred width). Space
+  // for one lower-priority button is retained, since overflowing the others
+  // shows the overflow button, which takes up as much space as one button.
   spacer_width += all_controls_info.location_bar_extra_width;
   bool skipped_button = false;
   for (auto it = avatar_info + 1; it != all_controls_info.controls.end();
        ++it) {
-    if (it->id != "location-bar" && !skipped_button) {
+    if (!skipped_button) {
       skipped_button = true;
       continue;
     }

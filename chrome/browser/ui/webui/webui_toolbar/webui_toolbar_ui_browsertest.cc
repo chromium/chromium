@@ -628,8 +628,7 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarUIBrowserTest,
 }
 
 // Verifies that when `features::kWebUILocationBar` is disabled,
-// `WebUIToolbarUI` does not populate Searchbox-specific `loadTimeData` keys
-// while keeping `omniboxResizingPrioritizationEnabled` populated.
+// `WebUIToolbarUI` does not populate Searchbox-specific `loadTimeData` keys.
 IN_PROC_BROWSER_TEST_F(WebUIToolbarUIBrowserTest,
                        LoadTimeData_LocationBarDisabled) {
   ASSERT_FALSE(features::IsWebUILocationBarEnabled());
@@ -646,13 +645,6 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarUIBrowserTest,
           "import('/strings.m.js').then(() => "
           "import('//resources/js/load_time_data.js')).then(({"
           "loadTimeData}) => loadTimeData.getBoolean('enableLocationBar'))"));
-  EXPECT_EQ(
-      true,
-      content::EvalJs(
-          rfh,
-          "import('//resources/js/load_time_data.js').then(({"
-          "loadTimeData}) => "
-          "loadTimeData.valueExists('omniboxResizingPrioritizationEnabled'))"));
   EXPECT_EQ(
       false,
       content::EvalJs(
@@ -704,13 +696,6 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarUILocationBarEnabledBrowserTest,
           "import('/strings.m.js').then(() => "
           "import('//resources/js/load_time_data.js')).then(({"
           "loadTimeData}) => loadTimeData.getBoolean('enableLocationBar'))"));
-  EXPECT_EQ(
-      true,
-      content::EvalJs(
-          rfh,
-          "import('//resources/js/load_time_data.js').then(({"
-          "loadTimeData}) => "
-          "loadTimeData.valueExists('omniboxResizingPrioritizationEnabled'))"));
   EXPECT_EQ(
       true,
       content::EvalJs(

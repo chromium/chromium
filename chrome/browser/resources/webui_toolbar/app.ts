@@ -205,8 +205,6 @@ export class ToolbarAppElement extends AppElementBase {
       !this.initialState_.getBoolean(
           ToolbarStateKey.INITIAL_WEBUI_SURFACE_SYNC_ENABLED) ||
       this.initialState_.hasKey(ToolbarStateKey.IS_NAVIGATION_LOADING);
-  private omniboxResizingPrioritizationEnabled_: boolean =
-      loadTimeData.getBoolean('omniboxResizingPrioritizationEnabled');
   private toolbarAppMenuLabelResizingEnabled_: boolean =
       loadTimeData.getBoolean('toolbarAppMenuLabelResizingEnabled');
   private toolbarGlicButtonResizingEnabled_: boolean =
@@ -1109,10 +1107,8 @@ export class ToolbarAppElement extends AppElementBase {
           '#extensions'),
     ];
 
-    return (this.omniboxResizingPrioritizationEnabled_ ?
-                [locationBar, ...buttons, ...groupedControls] :
-                [...buttons, locationBar, ...groupedControls])
-        .filter((el): el is ResponsiveControl&HTMLElement => el !== null);
+    return [locationBar, ...buttons, ...groupedControls].filter(
+        (el): el is ResponsiveControl&HTMLElement => el !== null);
   }
 
   /**

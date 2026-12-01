@@ -373,13 +373,12 @@ class WebUIToolbarWebView
   // Returns the FlexSpecification for determining the size of `this`. The
   // returned value must not outlive `this`, since it includes a bound callback.
   //
-  // `navigation_button_flex_order` and `location_bar_flex_order`, are the
+  // `navigation_button_flex_order` and `location_bar_flex_order` are the
   // FlexLayout orders that would be used by the home and forward buttons and
   // the non-WebUI views for the location bar, respectively, if WebUI controls
-  // are not enabled. Note that `location_bar_flex_order` is actually between
-  // the home and forward button orders, so it's the right order if only one of
-  // the two is being handled by WebUI. `location_bar_flex_order` may be either
-  // higher or lower than `navigation_button_flex_order`.
+  // are not enabled. Note that `navigation_button_flex_order` is actually
+  // between the home and forward button orders, so it's the right order if
+  // only one of the two is being handled by WebUI.
   //
   // The WebUI toolbar is a single View within the toolbar's FlexLayout object
   // so can have only a single order/priority in any single layout call by the
@@ -390,18 +389,14 @@ class WebUIToolbarWebView
   // single order to use for the WebUIToolbarWebView as a whole.
   //
   // When there's not a lot of space, the WebUIToolbarWebView as a whole uses
-  // the lower order of the two passed in (the higher priority one), to try and
-  // claim as much space for the higher priority controls as it can. When
-  // there's enough space to fit the higher priority controls, the
-  // WebUIToolbarWebView uses the lower priority, but returns a FlexLayoutRule
-  // that forces the higher priority controls to always be visible, even when
+  // `location_bar_flex_order` (the higher priority one), to try and claim as
+  // much space for the location bar as it can. When there's enough space to fit
+  // the location bar at its preferred width, the WebUIToolbarWebView uses
+  // `navigation_button_flex_order`, and returns a FlexLayoutRule that forces
+  // the location bar to always be at least its preferred width, even when
   // calculating the minimum size.
   //
-  // Note that this function call records whether `location_bar_flex_order` is
-  // higher or lower than `navigation_button_flex_order`, and ComputeLayout()'s
-  // behavior will vary accordingly.
-  //
-  // If features::IsWebUIToolbarFullyEnabled()) is true, which means the WebUI
+  // If features::IsWebUIToolbarFullyEnabled() is true, which means the WebUI
   // toolbar is managing all controls, then this method must not be called,
   // since layout will be handled in Javascript, instead of by FlexLayout.
   views::FlexSpecification GetFlexSpecification(
@@ -688,9 +683,8 @@ class WebUIToolbarWebView
   // If `button_overflow_info` is non-null, writes which buttons should be
   // overflowed to it.
   //
-  // `force_navigation_buttons` forces the home and forward buttons to be
-  // displayed, if pinned, and `force_location_bar` forces the location bar to
-  // be at least its preferred width, if enabled.
+  // `force_location_bar` forces the location bar to be at least its preferred
+  // width, if enabled.
   //
   // If `is_webui_toolbar_fully_enabled_` is true and `available_width` is
   // bounded, elements that Javascript may overflow (split tabs, avatar,
@@ -700,7 +694,6 @@ class WebUIToolbarWebView
   // and hence the returned size will always be >= `available_width`.
   gfx::Size ComputeLayout(views::SizeBound available_width,
                           ButtonOverflowInfo* button_overflow_info = nullptr,
-                          bool force_navigation_buttons = false,
                           bool force_location_bar = false) const;
 
   // Uses ComputeLayout() to figure out which buttons should be moved to the
@@ -718,12 +711,9 @@ class WebUIToolbarWebView
   // state of any buttons, though it does rely on calculating how many buttons
   // would be hidden if the provided bounds were all the available space.
   //
-  // `force_navigation_buttons` forces the home and forward buttons to be
-  // displayed if pinned (or, more accurately, width to be allocated to display
-  // them, regardless of `bounds`), and `force_location_bar` forces the location
-  // bar to be at least its preferred width, if enabled.
-  gfx::Size FlexLayoutRule(bool force_navigation_buttons,
-                           bool force_location_bar,
+  // `force_location_bar` forces the location bar to be at least its preferred
+  // width, if enabled.
+  gfx::Size FlexLayoutRule(bool force_location_bar,
                            const views::View*,
                            const views::SizeBounds& bounds);
 
@@ -847,14 +837,6 @@ class WebUIToolbarWebView
   bool is_toolbar_initialized_ = false;
 
   std::unique_ptr<content::ScopedAccessibilityMode> scoped_accessibility_mode_;
-
-  // True if the location bar has a higher priority (lower order) than the home
-  // or forward buttons. Calculated based on the passed in priority for the
-  // location bar, though in practice, should mirror the value of
-  // features::kOmniboxResizingPrioritization.
-  //
-  // See GetFlexSpecification() for more information.
-  bool location_bar_takes_priority_ = false;
 
   // Focus request not yet delivered to the WebUI, because the page is not
   // initialized yet and/or the WebView does not hold views focus yet (e.g. the

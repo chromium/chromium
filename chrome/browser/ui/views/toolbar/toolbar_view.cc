@@ -1646,13 +1646,10 @@ void ToolbarView::InitLayout() {
   // This will cause them to be the first ones to drop out or shrink to minimum.
   // Order 1 - kOrderOffset will be assigned to new flex-able elements.
   constexpr int kOrderOffset = 1000;
-  // If kOmniboxResizingPrioritization is enabled, give the location bar the
-  // highest priority as it will first shrink down to its soft minimum but won't
-  // hit its hard minimum until all other items have dropped out.
-  const int location_bar_flex_order =
-      base::FeatureList::IsEnabled(features::kOmniboxResizingPrioritization)
-          ? 1
-          : kOrderOffset + 1;
+  // Give the location bar the highest priority as it will first shrink down to
+  // its soft minimum but won't hit its hard minimum until all other items have
+  // dropped out.
+  constexpr int kLocationBarFlexOrder = 1;
   constexpr int kToolbarActionsFlexOrder = kOrderOffset + 2;
   constexpr int kExtensionsFlexOrder = kOrderOffset + 3;
 
@@ -1660,7 +1657,7 @@ void ToolbarView::InitLayout() {
       views::FlexSpecification(views::LayoutOrientation::kHorizontal,
                                views::MinimumFlexSizeRule::kScaleToMinimum,
                                views::MaximumFlexSizeRule::kUnbounded)
-          .WithOrder(location_bar_flex_order);
+          .WithOrder(kLocationBarFlexOrder);
 
   layout_manager_ = SetLayoutManager(std::make_unique<views::FlexLayout>());
 
@@ -1744,8 +1741,7 @@ void ToolbarView::InitLayout() {
   // If there are any non-WebUI controls, needs to set up the ToolbarController
   // to handle overflow. Otherwise, the toolbar controller is not needed.
   if (!features::IsWebUIToolbarFullyEnabled()) {
-    // Order 1 is reserved for the location bar if
-    // kOmniboxResizingPrioritization is enabled.
+    // Order 1 is reserved for the location bar.
     constexpr int kToolbarFlexOrderStart = 2;
 
     // TODO(crbug.com/40929989): Ignore containers till issue addressed.
@@ -1763,7 +1759,7 @@ void ToolbarView::InitLayout() {
           views::kFlexBehaviorKey,
           toolbar_webview_->GetFlexSpecification(
               toolbar_controller_->webui_toolbar_button_flex_order(),
-              location_bar_flex_order));
+              kLocationBarFlexOrder));
     } else {
       // If `toolbar_controller_` is nullptr, then the WebUI toolbar is managing
       // all controls, so don't need to worry about integrating with

@@ -623,22 +623,18 @@ class ToolbarControllerOrderingUiTest : public ToolbarControllerUiTest {
  public:
   ToolbarControllerOrderingUiTest() {
     if (WebUIButtonsEnabled()) {
-      // Disable the WebUI home button. This is so that it's not on the WebUI
-      // toolbar. It has a priority between that of the location bar and the
-      // WebUI forward button, so having it handled by FlexLayout lets us
-      // check the case where there's a View with a priority between that of a
-      // navigation button being handled by the WebUI toolbar, and the location
-      // bar when it's also being handled by the WebUI toolbar. Can't enable and
-      // use the media button for this, which would be ideal, since it's not
-      // built on ChromeOS.
+      // Disable the WebUI split tabs button so that it's handled by Views
+      // FlexLayout. It has a priority between the WebUI navigation buttons
+      // (`kWebUIToolbarElementIdentifier`) and the location bar, so having it
+      // handled by FlexLayout lets us check the case where there's a View with
+      // a priority between that of a navigation button being handled by the
+      // WebUI toolbar and the location bar when it's also being handled by the
+      // WebUI toolbar.
       ordering_feature_list_.InitWithFeatures(
-          {features::kWebUILocationBar},
-          {features::kWebUIHomeButton,
-           features::kOmniboxResizingPrioritization});
+          {features::kWebUILocationBar}, {features::kWebUISplitTabsButton});
     } else {
-      ordering_feature_list_.InitWithFeatures(
-          {}, {features::kWebUILocationBar,
-               features::kOmniboxResizingPrioritization});
+      ordering_feature_list_.InitWithFeatures({},
+                                              {features::kWebUILocationBar});
     }
   }
 
@@ -654,41 +650,6 @@ class ToolbarControllerOrderingUiTest : public ToolbarControllerUiTest {
 INSTANTIATE_TEST_SUITE_P(/* no prefix */,
                          ToolbarControllerOrderingUiTest,
                          ::testing::Bool());
-
-// Test fixture to test the relative FlexLayout ordering of various controls on
-// the toolbar when features::kOmniboxResizingPrioritization is enabled.
-class ToolbarControllerOrderingOmniboxResizingPrioritizationUiTest
-    : public ToolbarControllerUiTest {
- public:
-  ToolbarControllerOrderingOmniboxResizingPrioritizationUiTest() {
-    if (WebUIButtonsEnabled()) {
-      // Disable `kWebUIHomeButton` to be consistent with
-      // ToolbarControllerOrderingUiTest. It's not that important for this test
-      // variant specifically.
-      ordering_feature_list_.InitWithFeatures(
-          {features::kWebUILocationBar,
-           features::kOmniboxResizingPrioritization},
-          {features::kWebUIHomeButton});
-    } else {
-      ordering_feature_list_.InitWithFeatures(
-          {features::kOmniboxResizingPrioritization},
-          {features::kWebUILocationBar});
-    }
-  }
-
-  // The test using this test fixture starts by enabling some additional
-  // buttons, which we want to be visible. Don't add a bunch of dummy buttons
-  // that would result in them being hidden
-  void MaybeAddDummyButtonsToToolbarView() override {}
-
- private:
-  base::test::ScopedFeatureList ordering_feature_list_;
-};
-
-INSTANTIATE_TEST_SUITE_P(
-    /* no prefix */,
-    ToolbarControllerOrderingOmniboxResizingPrioritizationUiTest,
-    ::testing::Bool());
 
 // TODO(crbug.com/41495158): Flaky on Windows.
 #if BUILDFLAG(IS_WIN)
@@ -1232,8 +1193,8 @@ IN_PROC_BROWSER_TEST_P(ToolbarControllerUiTest,
       PressClosePromoButton());
 }
 
-// Check that, in the case of a low priority location bar, the priority order
-// is: Action Buttons -> Location Bar -> Media -> Home.
+// Check that the priority order is:
+// Action Buttons -> Home -> Forward -> Split Tabs -> Location Bar
 //
 // This test keeps on adding dummy buttons and then notices when the next
 // element in the order is overflowed or starts shrinking. It only tests when
@@ -1245,59 +1206,7 @@ IN_PROC_BROWSER_TEST_P(ToolbarControllerOrderingUiTest, PriorityOrder) {
   browser()->GetProfile()->GetPrefs()->SetBoolean(prefs::kShowHomeButton, true);
   browser()->GetProfile()->GetPrefs()->SetBoolean(prefs::kShowForwardButton,
                                                   true);
-
-  RunTestSequence(
-      InstrumentToolbarWebUiIfNeeded(),
-      // Need to pin two action buttons. Once enough other dummy buttons are
-      // added, adding another single dummy button will additionally
-      // result in hiding one action button due to overflow, and at the same
-      // time adding an overflow button, causing another button to overflow or
-      // shrinking the location bar. Adding a second action bar button ensures
-      // that when this happen, only the other action button will be overflowed,
-      // instead of potentially affecting another element of higher priority.
-      PinActionsAndVerifyDisplayed(
-          {ChromeActionIds::kActionSidePanelShowBookmarks,
-           ChromeActionIds::kActionSidePanelShowReadingList}),
-      WaitForElementVisibility(kToolbarHomeButtonElementId, true),
-      WaitForElementVisibility(kToolbarForwardButtonElementId, true),
-      CheckActionItemOverflowed(ChromeActionIds::kActionSidePanelShowBookmarks,
-                                false),
-      CheckIsLocationBarShrunk(false),
-      CheckIfOverflowed(kToolbarHomeButtonElementId, false),
-      CheckIfOverflowed(kToolbarForwardButtonElementId, false),
-
-      AddDummyButtonsTillActionOverflows(
-          ChromeActionIds::kActionSidePanelShowBookmarks),
-      CheckIsLocationBarShrunk(false),
-      CheckIfOverflowed(kToolbarHomeButtonElementId, false),
-      CheckIfOverflowed(kToolbarForwardButtonElementId, false),
-
-      AddDummyButtonsTillLocationBarShrinks(),
-      CheckIfOverflowed(kToolbarHomeButtonElementId, false),
-      CheckIfOverflowed(kToolbarForwardButtonElementId, false),
-
-      AddDummyButtonsToToolbarTillElementOverflowsWithoutResizing(
-          kToolbarHomeButtonElementId),
-      CheckIfOverflowed(kToolbarForwardButtonElementId, false),
-
-      AddDummyButtonsToToolbarTillElementOverflowsWithoutResizing(
-          kToolbarForwardButtonElementId));
-}
-
-// Check that, in the case of a high priority location bar, the priority order
-// is: Action Buttons -> Media -> Home -> Location Bar
-//
-// This test keeps on adding dummy buttons and then notices when the next
-// element in the order is overflowed or starts shrinking. It only tests when
-// elements start to shrink (are overflowed / location bar is below preferred
-// size), and what other elements have not yet shrunk, ignoring elements that
-// have already been observed to be shrunk, just in case shrinking a higher
-// priority button causes a lower priority one to no longer be shrunk.
-IN_PROC_BROWSER_TEST_P(
-    ToolbarControllerOrderingOmniboxResizingPrioritizationUiTest,
-    PriorityOrder) {
-  browser()->GetProfile()->GetPrefs()->SetBoolean(prefs::kShowHomeButton, true);
-  browser()->GetProfile()->GetPrefs()->SetBoolean(prefs::kShowForwardButton,
+  browser()->GetProfile()->GetPrefs()->SetBoolean(prefs::kPinSplitTabButton,
                                                   true);
 
   RunTestSequence(
@@ -1314,25 +1223,34 @@ IN_PROC_BROWSER_TEST_P(
            ChromeActionIds::kActionSidePanelShowReadingList}),
       WaitForElementVisibility(kToolbarHomeButtonElementId, true),
       WaitForElementVisibility(kToolbarForwardButtonElementId, true),
+      WaitForElementVisibility(kToolbarSplitTabsToolbarButtonElementId, true),
       CheckActionItemOverflowed(ChromeActionIds::kActionSidePanelShowBookmarks,
                                 false),
       CheckIsLocationBarShrunk(false),
       CheckIfOverflowed(kToolbarHomeButtonElementId, false),
       CheckIfOverflowed(kToolbarForwardButtonElementId, false),
+      CheckIfOverflowed(kToolbarSplitTabsToolbarButtonElementId, false),
 
       AddDummyButtonsTillActionOverflows(
           ChromeActionIds::kActionSidePanelShowBookmarks),
       CheckIfOverflowed(kToolbarHomeButtonElementId, false),
       CheckIfOverflowed(kToolbarForwardButtonElementId, false),
+      CheckIfOverflowed(kToolbarSplitTabsToolbarButtonElementId, false),
       CheckIsLocationBarShrunk(false),
 
       AddDummyButtonsToToolbarTillElementOverflowsWithoutResizing(
           kToolbarHomeButtonElementId),
       CheckIfOverflowed(kToolbarForwardButtonElementId, false),
+      CheckIfOverflowed(kToolbarSplitTabsToolbarButtonElementId, false),
       CheckIsLocationBarShrunk(false),
 
       AddDummyButtonsToToolbarTillElementOverflowsWithoutResizing(
           kToolbarForwardButtonElementId),
+      CheckIfOverflowed(kToolbarSplitTabsToolbarButtonElementId, false),
+      CheckIsLocationBarShrunk(false),
+
+      AddDummyButtonsToToolbarTillElementOverflowsWithoutResizing(
+          kToolbarSplitTabsToolbarButtonElementId),
       CheckIsLocationBarShrunk(false),
 
       AddDummyButtonsTillLocationBarShrinks());

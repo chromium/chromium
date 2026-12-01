@@ -358,9 +358,6 @@ WebUIToolbarUI::WebUIToolbarUI(content::WebUI* web_ui)
       "initialWebUISurfaceSyncEnabled",
       base::FeatureList::IsEnabled(blink::features::kInitialWebUISurfaceSync));
   source->AddBoolean(
-      "omniboxResizingPrioritizationEnabled",
-      base::FeatureList::IsEnabled(features::kOmniboxResizingPrioritization));
-  source->AddBoolean(
       "toolbarAppMenuLabelResizingEnabled",
       base::FeatureList::IsEnabled(features::kToolbarAppMenuLabelResizing));
   source->AddBoolean(

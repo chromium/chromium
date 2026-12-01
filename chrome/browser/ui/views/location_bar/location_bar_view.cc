@@ -815,9 +815,7 @@ gfx::Size LocationBarView::CalculatePreferredSize(
   if (trailing_width > 0) {
     preferred_width += trailing_width + padding;
   }
-  if (base::FeatureList::IsEnabled(features::kOmniboxResizingPrioritization)) {
-    preferred_width = std::max(preferred_width, min_width + omnibox_min_width);
-  }
+  preferred_width = std::max(preferred_width, min_width + omnibox_min_width);
 
   return gfx::Size(preferred_width, height);
 }
