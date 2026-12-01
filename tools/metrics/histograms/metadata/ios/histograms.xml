@@ -2299,7 +2299,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.Discover.BackgroundRefresh.SystemExpired" enum="Boolean"
-    expires_after="2026-12-15">
+    expires_after="2027-05-15">
   <owner>sadhvikch@google.com</owner>
   <owner>sreeshmanair@google.com</owner>
   <owner>iga-discover-bld@google.com</owner>
