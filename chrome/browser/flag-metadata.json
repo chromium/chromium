@@ -3915,7 +3915,7 @@
   {
     "name": "enable-d3d12-video-encoder",
     "owners": [ "eugene@chromium.org", "media-dev@chromium.org" ],
-    "expiry_milestone": 160
+    "expiry_milestone": 175
   },
   {
     "name": "enable-debug-for-store-billing",
@@ -10459,7 +10459,7 @@
       // For MacOS and Windows
       "video-performance-team@google.com"
     ],
-    "expiry_milestone": 160
+    "expiry_milestone": 175
   },
   {
     "name": "zero-state-suggestions",
