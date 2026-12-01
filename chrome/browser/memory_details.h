@@ -110,6 +110,13 @@ struct ProcessData {
 //    }
 class MemoryDetails : public base::RefCountedThreadSafe<MemoryDetails> {
  public:
+  // What ToLogString() includes about the pages hosted in renderer processes.
+  enum class TabInfo {
+    kNone,
+    // The page titles, which may contain PII (e.g. email subjects).
+    kTitles,
+  };
+
   // Constructor.
   MemoryDetails();
 
@@ -124,10 +131,9 @@ class MemoryDetails : public base::RefCountedThreadSafe<MemoryDetails> {
   virtual void OnDetailsAvailable() = 0;
 
   // Returns a string summarizing memory usage of the Chrome browser process
-  // and all sub-processes, suitable for logging.  Tab title may contain PII,
-  // set |include_tab_title| to false to exclude tab titles when there are
-  // privacy concerns.
-  std::string ToLogString(bool include_tab_title);
+  // and all sub-processes, suitable for logging. `tab_info` controls what is
+  // included about the pages hosted in each renderer process.
+  std::string ToLogString(TabInfo tab_info);
 
  protected:
   friend class base::RefCountedThreadSafe<MemoryDetails>;

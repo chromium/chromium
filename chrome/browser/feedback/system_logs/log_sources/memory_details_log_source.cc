@@ -25,9 +25,9 @@ class SystemLogsMemoryHandler : public MemoryDetails {
     CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M161);
 
     auto response = std::make_unique<SystemLogsResponse>();
-    (*response)["mem_usage"] = ToLogString(/*include_tab_title=*/false);
+    (*response)["mem_usage"] = ToLogString(TabInfo::kNone);
     (*response)[feedback::FeedbackReport::kMemUsageWithTabTitlesKey] =
-        ToLogString(/*include_tab_title=*/true);
+        ToLogString(TabInfo::kTitles);
     CHECK(!callback_.is_null(), base::NotFatalUntil::M161);
     std::move(callback_).Run(std::move(response));
   }

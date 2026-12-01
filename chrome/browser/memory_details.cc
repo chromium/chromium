@@ -225,7 +225,7 @@ void MemoryDetails::StartFetch() {
 
 MemoryDetails::~MemoryDetails() = default;
 
-std::string MemoryDetails::ToLogString(bool include_tab_title) {
+std::string MemoryDetails::ToLogString(TabInfo tab_info) {
   std::string log;
   log.reserve(4096);
   ProcessMemoryInformationList processes = ChromeBrowser()->processes;
@@ -238,7 +238,7 @@ std::string MemoryDetails::ToLogString(bool include_tab_title) {
         process_info.process_type, process_info.renderer_type);
     // The title of a renderer may contain PII.
     if ((process_info.process_type != content::PROCESS_TYPE_RENDERER ||
-         include_tab_title) &&
+         tab_info == TabInfo::kTitles) &&
         !process_info.titles.empty()) {
       log += " [";
       bool first_title = true;

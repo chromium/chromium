@@ -32,7 +32,7 @@ void OomMemoryDetails::OnDetailsAvailable() {
   base::TimeDelta delta = base::TimeTicks::Now() - start_time_;
   // These logs are collected by user feedback reports.  We want them to help
   // diagnose user-reported problems with frequently discarded tabs.
-  std::string log_string = ToLogString(/*include_tab_title=*/false);
+  std::string log_string = ToLogString(TabInfo::kNone);
 #if BUILDFLAG(IS_CHROMEOS)
   base::GraphicsMemoryInfoKB gpu_meminfo;
   if (base::GetGraphicsMemoryInfo(&gpu_meminfo)) {
