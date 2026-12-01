@@ -40,7 +40,7 @@ import org.chromium.base.test.util.RequiresRestart;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
-import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.sync.SyncServiceFactory;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabLaunchType;
@@ -100,12 +100,12 @@ public class RecentlyClosedBridgeTest {
         // Disable snackbars from the {@link UndoBarController} which can break this test.
         mActivity.getSnackbarManager().disableForTesting();
 
+        Profile profile = mActivityTestRule.getProfile(false);
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     mRecentlyClosedBridge =
                             new RecentlyClosedBridge(
-                                    ProfileManager.getLastUsedRegularProfile(),
-                                    mActivity.getTabModelSelectorSupplier().get());
+                                    profile, mActivity.getTabModelSelectorSupplier().get());
                     mRecentlyClosedBridge.clearRecentlyClosedEntries();
                     Assert.assertEquals(
                             0,
