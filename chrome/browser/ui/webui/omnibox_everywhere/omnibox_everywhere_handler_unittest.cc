@@ -32,6 +32,7 @@
 #include "chrome/browser/ui/webui/omnibox_everywhere/composebox_everywhere_handler.h"
 #include "chrome/browser/ui/webui/omnibox_everywhere/debug/omnibox_everywhere_debug.mojom.h"
 #include "chrome/browser/ui/webui/omnibox_everywhere/mojom/omnibox_everywhere.mojom.h"
+#include "chrome/browser/ui/webui/omnibox_everywhere/omnibox_everywhere_file_selector.h"
 #include "chrome/browser/ui/webui/omnibox_everywhere/omnibox_everywhere_page_handler.h"
 #include "chrome/browser/ui/webui/omnibox_everywhere/omnibox_everywhere_ui.h"
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_handler.h"
@@ -62,6 +63,8 @@
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/page_transition_types.h"
+#include "ui/shell_dialogs/fake_select_file_dialog.h"
+#include "ui/shell_dialogs/select_file_dialog.h"
 #include "url/gurl.h"
 
 namespace {
@@ -1393,6 +1396,53 @@ TEST_F(OmniboxEverywhereHandlerTest,
 
   ASSERT_TRUE(future.IsReady());
   EXPECT_TRUE(future.Get().empty());
+}
+
+TEST_F(OmniboxEverywhereHandlerTest, OpenFileUploadDialogGatingAndReuse) {
+  auto* dialog_factory = ui::FakeSelectFileDialog::RegisterFactory();
+  base::ScopedClosureRunner reset_dialog_factory(
+      base::BindOnce([]() { ui::SelectFileDialog::SetFactory(nullptr); }));
+  int dialog_opened_count = 0;
+  dialog_factory->SetOpenCallback(base::BindRepeating(
+      [](int* count) { ++(*count); }, &dialog_opened_count));
+  SetUpAimEligibilityService(/*is_fusebox_eligible=*/true);
+
+  OmniboxEverywhereUI ui(&web_ui_);
+  testing::NiceMock<MockOmniboxEverywherePage> mock_page;
+  mojo::Remote<omnibox_everywhere::mojom::PageHandler> page_handler_remote;
+  ui.CreatePageHandler(mock_page.BindAndGetRemote(),
+                       page_handler_remote.BindNewPipeAndPassReceiver());
+
+  // With Fusebox disabled, OpenFileUploadDialog returns early without
+  // creating `file_selector_` and notifies the page that upload was cancelled.
+  profile()->GetPrefs()->SetBoolean(
+      omnibox_everywhere::prefs::kOmniboxEverywhereShowAiMode, false);
+  EXPECT_CALL(mock_page, OnContextUploadCancelled()).Times(1);
+  page_handler_remote->OpenFileUploadDialog(/*is_image=*/false);
+  page_handler_remote.FlushForTesting();
+  mock_page.FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(&mock_page);
+  EXPECT_EQ(nullptr, ui.file_selector_for_testing());
+  EXPECT_EQ(0, dialog_opened_count);
+
+  // With Fusebox enabled, OpenFileUploadDialog creates `file_selector_` and
+  // reuses it across image/file calls, cancelling cleanly on teardown.
+  profile()->GetPrefs()->SetBoolean(
+      omnibox_everywhere::prefs::kOmniboxEverywhereShowAiMode, true);
+  page_handler_remote->OpenFileUploadDialog(/*is_image=*/true);
+  page_handler_remote.FlushForTesting();
+  EXPECT_NE(nullptr, ui.file_selector_for_testing());
+  EXPECT_EQ(1, dialog_opened_count);
+  auto* first_selector = ui.file_selector_for_testing();
+
+  page_handler_remote->OpenFileUploadDialog(/*is_image=*/false);
+  page_handler_remote.FlushForTesting();
+  EXPECT_EQ(first_selector, ui.file_selector_for_testing());
+  EXPECT_EQ(2, dialog_opened_count);
+
+  EXPECT_CALL(mock_page, OnContextUploadCancelled()).Times(1);
+  ui.file_selector_for_testing()->Cancel();
+  mock_page.FlushForTesting();
 }
 
 }  // namespace

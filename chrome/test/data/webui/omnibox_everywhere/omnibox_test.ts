@@ -6970,4 +6970,84 @@ suite('OmniboxEverywhereContextMenuTest', () => {
           });
         }
       });
+
+  test(
+      'unbounded WebUI upload routes through openFileUploadDialog and closes menu',
+      async () => {
+        document.body.innerHTML = window.trustedTypes!.emptyHTML;
+        loadTimeData.overrideValues({
+          omniboxEverywhereUnboundedEnabled: true,
+        });
+        try {
+          const unboundedApp = document.createElement('omnibox-everywhere-app');
+          document.body.appendChild(unboundedApp);
+          await microtasksFinished();
+
+          const omnibox = unboundedApp.shadowRoot.querySelector(
+              'omnibox-everywhere-omnibox')!;
+          assertTrue(!!omnibox);
+          const omniboxEntrypoint =
+              omnibox.shadowRoot
+                  .querySelector<ContextualEntrypointAndMenuElement>(
+                      '#context')!;
+          assertTrue(!!omniboxEntrypoint);
+
+          // Opening upload from omnibox closes menu, marks pending upload, and
+          // routes through `openFileUploadDialog`.
+          omnibox.openContextMenu();
+          await microtasksFinished();
+          assertTrue(omnibox.isContextMenuOpen);
+          testEverywhereHandler.resetResolver('openFileUploadDialog');
+          omniboxEntrypoint.fire('open-image-upload');
+          await microtasksFinished();
+          assertFalse(omnibox.isContextMenuOpen);
+          assertEquals(
+              true,
+              await testEverywhereHandler.whenCalled('openFileUploadDialog'));
+
+          // Transition to composebox and verify upload routing there too.
+          omniboxEntrypoint.fire('add-tab-context', {
+            id: 42,
+            title: 'Example Tab',
+            url: 'https://example.com',
+            delayUpload: false,
+          });
+          await microtasksFinished();
+
+          const composebox = unboundedApp.shadowRoot.querySelector(
+              'omnibox-everywhere-composebox')!;
+          assertTrue(!!composebox);
+          composebox.inputState = createTestInputState({
+            allowedInputTypes: [
+              InputType.kBrowserTab,
+              InputType.kLensImage,
+              InputType.kLensFile,
+            ],
+          });
+          await microtasksFinished();
+          const composeboxEntrypoint =
+              composebox.shadowRoot
+                  .querySelector<ContextualEntrypointAndMenuElement>(
+                      '#contextEntrypoint')!;
+          assertTrue(!!composeboxEntrypoint);
+
+          composeboxEntrypoint.fire('context-menu-entrypoint-click');
+          await microtasksFinished();
+          assertTrue(composebox.isContextMenuOpen);
+
+          testEverywhereHandler.resetResolver('openFileUploadDialog');
+          composeboxEntrypoint.fire('open-file-upload');
+          await microtasksFinished();
+          assertFalse(composebox.isContextMenuOpen);
+          assertTrue(composebox.isPendingContextUpload);
+          assertFalse(composebox.showDropdown);
+          assertEquals(
+              false,
+              await testEverywhereHandler.whenCalled('openFileUploadDialog'));
+        } finally {
+          loadTimeData.overrideValues({
+            omniboxEverywhereUnboundedEnabled: false,
+          });
+        }
+      });
 });

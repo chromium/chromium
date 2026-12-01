@@ -241,23 +241,42 @@ export class OmniboxEverywhereComposeboxElement extends
     }
   }
 
+  private prepareForContextUpload_() {
+    this.closeContextMenu_();
+    this.closeScreenshotMenu_();
+    this.isPendingContextUpload = true;
+    this.showDropdown = false;
+  }
+
   protected onScreenshotMenuClose_() {
     this.isScreenshotMenuOpen = false;
     this.showDropdown = this.computeShowDropdown();
   }
 
   protected onScreenshotEntireScreenClick_() {
-    this.getScreenshotMenu_()?.close();
+    if (this.omniboxEverywhereUnboundedEnabled) {
+      this.prepareForContextUpload_();
+    } else {
+      this.getScreenshotMenu_()?.close();
+    }
     this.searchboxHandler_.startScreenshare(/*preferEntireScreen=*/ true);
   }
 
   protected onScreenshotWindowClick_() {
-    this.getScreenshotMenu_()?.close();
+    if (this.omniboxEverywhereUnboundedEnabled) {
+      this.prepareForContextUpload_();
+    } else {
+      this.getScreenshotMenu_()?.close();
+    }
     this.searchboxHandler_.startScreenshare(/*preferEntireScreen=*/ false);
   }
 
   protected onScreenshotRegionClick_() {
-    this.getScreenshotMenu_()?.close();
+    if (this.omniboxEverywhereUnboundedEnabled) {
+      this.prepareForContextUpload_();
+    } else {
+      this.getScreenshotMenu_()?.close();
+    }
     this.searchboxHandler_.captureRegionScreenshot();
   }
 
@@ -283,15 +302,49 @@ export class OmniboxEverywhereComposeboxElement extends
   private searchboxHandler_: SearchboxPageHandlerRemote;
   private glowAnimationRafId_: number|null = null;
   private glowAnimationTimeoutId_: number|null = null;
+  private closeContextMenu_() {
+    (this.getContextEntrypointElement() as ContextualEntrypointAndMenuElement |
+     null)
+        ?.closeMenu?.();
+    this.isContextMenuOpen = false;
+  }
+
+  private closeScreenshotMenu_() {
+    this.getScreenshotMenu_()?.close(!this.isConnected);
+    this.isScreenshotMenuOpen = false;
+  }
+
+  protected onOpenImageUpload_(e: Event) {
+    this.onOpenImageUpload();
+    if (this.omniboxEverywhereUnboundedEnabled) {
+      e.stopPropagation();
+      this.prepareForContextUpload_();
+      browserProxyFactory.getInstance().handler.openFileUploadDialog(
+          /*isImage=*/ true);
+    }
+  }
+
+  protected onOpenFileUpload_(e: Event) {
+    this.onOpenFileUpload();
+    if (this.omniboxEverywhereUnboundedEnabled) {
+      e.stopPropagation();
+      this.prepareForContextUpload_();
+      browserProxyFactory.getInstance().handler.openFileUploadDialog(
+          /*isImage=*/ false);
+    }
+  }
+
+  protected onOpenDriveUpload_() {
+    if (this.omniboxEverywhereUnboundedEnabled) {
+      this.closeContextMenu_();
+    }
+    this.onOpenDriveUpload();
+  }
+
   private onVisibilityChange_ = () => {
     if (document.hidden && this.omniboxEverywhereUnboundedEnabled) {
-      (this.getContextEntrypointElement() as
-           ContextualEntrypointAndMenuElement |
-       null)
-          ?.closeMenu?.();
-      this.isContextMenuOpen = false;
-      this.getScreenshotMenu_()?.close();
-      this.isScreenshotMenuOpen = false;
+      this.closeContextMenu_();
+      this.closeScreenshotMenu_();
       this.showDropdown = this.computeShowDropdown();
     }
   };
@@ -328,14 +381,12 @@ export class OmniboxEverywhereComposeboxElement extends
     this.clearScreenshotPointerupListener_();
     document.removeEventListener('visibilitychange', this.onVisibilityChange_);
     if (this.omniboxEverywhereUnboundedEnabled) {
-      (this.getContextEntrypointElement() as
-           ContextualEntrypointAndMenuElement |
-       null)
-          ?.closeMenu?.();
-      this.getScreenshotMenu_()?.close(/*unboundedAlreadyDismissed=*/ true);
+      this.closeContextMenu_();
+      this.closeScreenshotMenu_();
+    } else {
+      this.isContextMenuOpen = false;
+      this.isScreenshotMenuOpen = false;
     }
-    this.isContextMenuOpen = false;
-    this.isScreenshotMenuOpen = false;
     this.cancelGlowAnimation_();
   }
 

@@ -1241,16 +1241,7 @@ void OmniboxEverywhereUI::ShowContextActionMenu(const gfx::Rect& anchor_rect) {
     return;
   }
 
-  if (!file_selector_) {
-    file_selector_ = std::make_unique<OmniboxEverywhereFileSelector>(
-        web_contents->GetTopLevelNativeWindow(),
-        base::BindRepeating(&OmniboxEverywhereUI::OnFileChooserOpened,
-                            weak_factory_.GetWeakPtr()),
-        base::BindRepeating(&OmniboxEverywhereUI::OnFileChooserClosed,
-                            weak_factory_.GetWeakPtr()),
-        base::BindRepeating(&OmniboxEverywhereUI::OnContextUploadCanceled,
-                            weak_factory_.GetWeakPtr()));
-  }
+  EnsureFileSelector(web_contents);
 
   gfx::Point screen_point = CalculateContextMenuAnchorPoint(
       anchor_rect, web_contents->GetContainerBounds());
@@ -1260,6 +1251,42 @@ void OmniboxEverywhereUI::ShowContextActionMenu(const gfx::Rect& anchor_rect) {
       base::BindRepeating(&OmniboxEverywhereUI::OnContextMenuClosed,
                           weak_factory_.GetWeakPtr()));
   context_menu_->RunMenuAt(screen_point, ui::mojom::MenuSourceType::kNone);
+}
+
+void OmniboxEverywhereUI::EnsureFileSelector(
+    content::WebContents* web_contents) {
+  if (file_selector_) {
+    return;
+  }
+  file_selector_ = std::make_unique<OmniboxEverywhereFileSelector>(
+      web_contents->GetTopLevelNativeWindow(),
+      base::BindRepeating(&OmniboxEverywhereUI::OnFileChooserOpened,
+                          weak_factory_.GetWeakPtr()),
+      base::BindRepeating(&OmniboxEverywhereUI::OnFileChooserClosed,
+                          weak_factory_.GetWeakPtr()),
+      base::BindRepeating(&OmniboxEverywhereUI::OnContextUploadCanceled,
+                          weak_factory_.GetWeakPtr()));
+}
+
+void OmniboxEverywhereUI::OpenFileUploadDialog(bool is_image) {
+  if (!IsFuseboxEnabled(profile_) ||
+      !omnibox::IsContentSharingEnabled(profile_,
+                                        GetOrCreateContextualSessionHandle())) {
+    OnContextUploadCanceled();
+    return;
+  }
+  content::WebContents* web_contents = web_ui()->GetWebContents();
+  if (!web_contents) {
+    OnContextUploadCanceled();
+    return;
+  }
+  // Route through `OmniboxEverywhereFileSelector` so macOS waits for the
+  // collapsed Composebox height before presenting the sheet.
+  EnsureFileSelector(web_contents);
+  file_selector_->OpenFileUploadDialog(
+      web_contents, is_image, /*edit_model=*/nullptr,
+      OmniboxPopupFileSelector::CreateImageEncodingOptions(),
+      /*was_ai_mode_open=*/is_composebox_mode_);
 }
 
 // The overflow menu is hosted by `OmniboxEverywhereUIManager` (via the service)

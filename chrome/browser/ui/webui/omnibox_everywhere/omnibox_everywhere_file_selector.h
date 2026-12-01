@@ -14,9 +14,12 @@
 #include "components/lens/lens_bitmap_processing.h"
 #include "ui/gfx/native_ui_types.h"
 
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+#include "base/timer/timer.h"
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+
 #if BUILDFLAG(IS_MAC)
 #include "base/scoped_observation.h"
-#include "base/timer/timer.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_observer.h"
 
@@ -79,7 +82,7 @@ class OmniboxEverywhereFileSelector : public OmniboxPopupFileSelector
   void OpenAiMode() override;
 
  private:
-#if BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
   void ShowFileUploadDialog(
       base::WeakPtr<content::WebContents> weak_web_contents,
       bool has_web_contents,
@@ -88,20 +91,24 @@ class OmniboxEverywhereFileSelector : public OmniboxPopupFileSelector
       bool was_ai_mode_open);
   void RunPendingShowCallback();
   void ResetPendingShow();
-#endif
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
 
   base::RepeatingClosure opened_callback_;
   base::RepeatingClosure closed_callback_;
   base::RepeatingClosure canceled_callback_;
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+  base::OnceClosure pending_show_callback_;
+  base::OneShotTimer show_timer_;
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
 #if BUILDFLAG(IS_MAC)
   gfx::NativeWindow owning_window_;
   int initial_widget_height_ = 0;
-  base::OnceClosure pending_show_callback_;
-  base::OneShotTimer show_timer_;
   base::ScopedObservation<views::Widget, views::WidgetObserver>
       widget_observation_{this};
+#endif  // BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
   base::WeakPtrFactory<OmniboxEverywhereFileSelector> weak_ptr_factory_{this};
-#endif
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
 };
 
 #endif  // CHROME_BROWSER_UI_WEBUI_OMNIBOX_EVERYWHERE_OMNIBOX_EVERYWHERE_FILE_SELECTOR_H_

@@ -855,22 +855,41 @@ export class OmniboxEverywhereOmniboxElement extends
     });
   }
 
+  private prepareForContextUpload_() {
+    this.getContextEntrypoint_()?.closeMenu();
+    this.isContextMenuOpen = false;
+    this.getScreenshotMenu_()?.close();
+    this.isScreenshotMenuOpen = false;
+  }
+
   protected onScreenshotMenuClose_() {
     this.isScreenshotMenuOpen = false;
   }
 
   protected onScreenshotEntireScreenClick_() {
-    this.getScreenshotMenu_()?.close();
+    if (this.omniboxEverywhereUnboundedEnabled) {
+      this.prepareForContextUpload_();
+    } else {
+      this.getScreenshotMenu_()?.close();
+    }
     this.pageHandler_.startScreenshare(/*preferEntireScreen=*/ true);
   }
 
   protected onScreenshotWindowClick_() {
-    this.getScreenshotMenu_()?.close();
+    if (this.omniboxEverywhereUnboundedEnabled) {
+      this.prepareForContextUpload_();
+    } else {
+      this.getScreenshotMenu_()?.close();
+    }
     this.pageHandler_.startScreenshare(/*preferEntireScreen=*/ false);
   }
 
   protected onScreenshotRegionClick_() {
-    this.getScreenshotMenu_()?.close();
+    if (this.omniboxEverywhereUnboundedEnabled) {
+      this.prepareForContextUpload_();
+    } else {
+      this.getScreenshotMenu_()?.close();
+    }
     this.pageHandler_.captureRegionScreenshot();
   }
 
@@ -931,14 +950,26 @@ export class OmniboxEverywhereOmniboxElement extends
         sourceType);
   }
 
-  protected onOpenImageUpload_() {
+  protected onOpenImageUpload_(e: Event) {
     recordContextualElementClickedMetric(
         this.entrypointName, 'ClassicPopup', ContextType.IMAGE);
+    if (this.omniboxEverywhereUnboundedEnabled) {
+      e.stopPropagation();
+      this.prepareForContextUpload_();
+      browserProxyFactory.getInstance().handler.openFileUploadDialog(
+          /*isImage=*/ true);
+    }
   }
 
-  protected onOpenFileUpload_() {
+  protected onOpenFileUpload_(e: Event) {
     recordContextualElementClickedMetric(
         this.entrypointName, 'ClassicPopup', ContextType.FILE);
+    if (this.omniboxEverywhereUnboundedEnabled) {
+      e.stopPropagation();
+      this.prepareForContextUpload_();
+      browserProxyFactory.getInstance().handler.openFileUploadDialog(
+          /*isImage=*/ false);
+    }
   }
 
   protected onFileChange_(e: CustomEvent<{files: FileList}>) {
@@ -1060,6 +1091,10 @@ export class OmniboxEverywhereOmniboxElement extends
   }
 
   protected async onOpenDriveUpload_() {
+    if (this.omniboxEverywhereUnboundedEnabled) {
+      this.getContextEntrypoint_()?.closeMenu();
+      this.isContextMenuOpen = false;
+    }
     recordContextualElementClickedMetric(
         this.entrypointName, 'ClassicPopup', ContextType.DRIVE);
     const {status} = await this.pageHandler().getDriveDisclaimerStatus();
