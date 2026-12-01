@@ -210,6 +210,10 @@ class CRYPTO_EXPORT PrivateKey {
   bool IsEcP256() const;
   bool IsEcP384() const;
 
+  // Returns whether this key is an RSA key with a modulus of at least 2048
+  // bits.
+  bool IsRsa2048OrGreater() const;
+
  private:
   explicit PrivateKey(bssl::UniquePtr<EVP_PKEY> key);
 
@@ -345,6 +349,10 @@ class CRYPTO_EXPORT PublicKey {
 
   bool IsEcP256() const;
   bool IsEcP384() const;
+
+  // Returns whether this key is an RSA key with a modulus of at least 2048
+  // bits.
+  bool IsRsa2048OrGreater() const;
 
  private:
   explicit PublicKey(bssl::UniquePtr<EVP_PKEY> key);

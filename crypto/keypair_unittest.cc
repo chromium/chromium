@@ -5,7 +5,12 @@
 // crypto::keypair tests
 #include "crypto/keypair.h"
 
+#include <stdint.h>
+
+#include <array>
 #include <list>
+#include <optional>
+#include <vector>
 
 #include "base/compiler_specific.h"
 #include "crypto/test_support.h"
@@ -240,6 +245,44 @@ TEST(Keypair, RsaPublicComponents) {
   const auto new_key = PublicKey::FromRsaPublicKeyComponents(n, e);
   ASSERT_TRUE(new_key.has_value());
   EXPECT_EQ(key.ToSubjectPublicKeyInfo(), new_key->ToSubjectPublicKeyInfo());
+}
+
+TEST(Keypair, IsRsa2048OrGreater) {
+  EXPECT_TRUE(FixedRsa2048PrivateKeyForTesting().IsRsa2048OrGreater());
+  EXPECT_TRUE(FixedRsa4096PrivateKeyForTesting().IsRsa2048OrGreater());
+  EXPECT_FALSE(PrivateKey::GenerateEcP256().IsRsa2048OrGreater());
+  EXPECT_FALSE(PrivateKey::GenerateEd25519().IsRsa2048OrGreater());
+  EXPECT_FALSE(PrivateKey::GenerateMldsa44().IsRsa2048OrGreater());
+
+  EXPECT_TRUE(FixedRsa2048PublicKeyForTesting().IsRsa2048OrGreater());
+  EXPECT_TRUE(FixedRsa4096PublicKeyForTesting().IsRsa2048OrGreater());
+  EXPECT_FALSE(
+      crypto::test::FixedEcP256PublicKeyForTesting().IsRsa2048OrGreater());
+  EXPECT_FALSE(
+      crypto::test::FixedEd25519PublicKeyForTesting().IsRsa2048OrGreater());
+  EXPECT_FALSE(
+      crypto::test::FixedMldsa44PublicKeyForTesting().IsRsa2048OrGreater());
+
+  constexpr std::array<uint8_t, 3> kExponent = {0x01, 0x00, 0x01};
+  std::vector<uint8_t> modulus_2048(256, 0x81);
+  modulus_2048[0] = 0x80;
+  std::optional<PublicKey> key_2048 =
+      PublicKey::FromRsaPublicKeyComponents(modulus_2048, kExponent);
+  ASSERT_TRUE(key_2048);
+  EXPECT_TRUE(key_2048->IsRsa2048OrGreater());
+
+  std::vector<uint8_t> modulus_2047(256, 0x81);
+  modulus_2047[0] = 0x7f;
+  std::optional<PublicKey> key_2047 =
+      PublicKey::FromRsaPublicKeyComponents(modulus_2047, kExponent);
+  ASSERT_TRUE(key_2047);
+  EXPECT_FALSE(key_2047->IsRsa2048OrGreater());
+
+  std::vector<uint8_t> modulus_1024(128, 0x81);
+  std::optional<PublicKey> key_1024 =
+      PublicKey::FromRsaPublicKeyComponents(modulus_1024, kExponent);
+  ASSERT_TRUE(key_1024);
+  EXPECT_FALSE(key_1024->IsRsa2048OrGreater());
 }
 
 TEST(Keypair, RoundtripRSAPrivateKey) {

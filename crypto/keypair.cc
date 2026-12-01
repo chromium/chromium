@@ -87,6 +87,10 @@ std::vector<uint8_t> EvpToRawPublicKey(EVP_PKEY* key) {
   return result;
 }
 
+bool EvpIsRsa2048OrGreater(const EVP_PKEY* key) {
+  return EVP_PKEY_id(key) == EVP_PKEY_RSA && EVP_PKEY_bits(key) >= 2048;
+}
+
 }  // namespace
 
 PrivateKey::PrivateKey(bssl::UniquePtr<EVP_PKEY> key, crypto::SubtlePassKey)
@@ -451,6 +455,10 @@ bool PrivateKey::IsEcP384() const {
   return EVP_PKEY_get_ec_curve_nid(key_.get()) == NID_secp384r1;
 }
 
+bool PrivateKey::IsRsa2048OrGreater() const {
+  return EvpIsRsa2048OrGreater(key_.get());
+}
+
 PrivateKey::PrivateKey(bssl::UniquePtr<EVP_PKEY> key) : key_(std::move(key)) {}
 
 PublicKey::PublicKey(bssl::UniquePtr<EVP_PKEY> key, crypto::SubtlePassKey)
@@ -704,6 +712,10 @@ bool PublicKey::IsEcP256() const {
 
 bool PublicKey::IsEcP384() const {
   return EVP_PKEY_get_ec_curve_nid(key_.get()) == NID_secp384r1;
+}
+
+bool PublicKey::IsRsa2048OrGreater() const {
+  return EvpIsRsa2048OrGreater(key_.get());
 }
 
 PublicKey::PublicKey(bssl::UniquePtr<EVP_PKEY> key) : key_(std::move(key)) {}
