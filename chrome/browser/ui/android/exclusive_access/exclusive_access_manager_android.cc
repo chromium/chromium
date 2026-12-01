@@ -5,6 +5,7 @@
 #include "exclusive_access_manager_android.h"
 
 #include <cstddef>
+#include <utility>
 
 #include "base/auto_reset.h"
 #include "base/time/time.h"
@@ -34,8 +35,12 @@ ExclusiveAccessManagerAndroid::ExclusiveAccessManagerAndroid(
   j_eam_.Reset(j_eam);
 }
 
+ExclusiveAccessManagerAndroid::ExclusiveAccessManagerAndroid(
+    std::unique_ptr<ExclusiveAccessContextAndroid> eac)
+    : eac_(std::move(eac)), eam_(eac_.get()) {}
+
 ExclusiveAccessManagerAndroid::~ExclusiveAccessManagerAndroid() {
-  if (eac_) {
+  if (eac_ && j_eam_) {
     eac_->Destroy(jni_zero::AttachCurrentThread());
   }
 }

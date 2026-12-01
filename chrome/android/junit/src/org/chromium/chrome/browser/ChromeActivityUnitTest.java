@@ -28,12 +28,14 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.Pair;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.window.OnBackInvokedDispatcher;
 
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.ActionBar;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -100,6 +102,7 @@ import org.chromium.chrome.browser.ui.appmenu.AppMenuPropertiesDelegate;
 import org.chromium.chrome.browser.ui.messages.snackbar.Snackbar;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.components.embedder_support.util.UrlConstants;
+import org.chromium.components.embedder_support.view.ContentView;
 import org.chromium.components.policy.EnterpriseInfo;
 import org.chromium.components.ukm.UkmRecorder;
 import org.chromium.components.ukm.UkmRecorderJni;
@@ -148,6 +151,7 @@ public class ChromeActivityUnitTest {
         private boolean mIsTablet;
         private boolean mIsFinishing;
         private @Nullable Intent mStartedActivityIntent;
+        private @Nullable View mCurrentFocus;
 
         public TestChromeActivity() {
             mRootUiCoordinator = mRootUiCoordinatorMock;
@@ -290,6 +294,22 @@ public class ChromeActivityUnitTest {
         @Override
         protected boolean doRecreateActivity() {
             return super.doRecreateActivity();
+        }
+
+        @Override
+        public @Nullable View getCurrentFocus() {
+            return mCurrentFocus;
+        }
+
+        @Override
+        public @Nullable ActionBar getSupportActionBar() {
+            return null;
+        }
+
+        @Override
+        public boolean onKeyDown(int keyCode, KeyEvent event) {
+            // Avoid Activity#onKeyDown dereferencing null mWindow on unattached TestChromeActivity.
+            return false;
         }
     }
 
@@ -810,5 +830,46 @@ public class ChromeActivityUnitTest {
         assertFalse(chromeActivity.doRecreateActivity());
         verify(mRootUiCoordinatorMock, never()).prepareUiState();
         verify(reparentingController, never()).prepareTabsForReparenting(anyLong());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_ZOOM_IMMERSIVE)
+    public void testDispatchKeyEvent_EscapeForwardedWhenNonContentViewFocused() {
+        TestChromeActivity chromeActivity = new TestChromeActivity();
+        chromeActivity.mCurrentFocus = new View(mActivity);
+        when(mRootUiCoordinatorMock.getExclusiveAccessManager())
+                .thenReturn(mExclusiveAccessManager);
+        KeyEvent escDown = new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ESCAPE);
+        when(mExclusiveAccessManager.preHandleEscapeKeyEvent(escDown)).thenReturn(true);
+
+        assertTrue(chromeActivity.dispatchKeyEvent(escDown));
+        verify(mExclusiveAccessManager).preHandleEscapeKeyEvent(escDown);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_ZOOM_IMMERSIVE)
+    public void testDispatchKeyEvent_EscapeNotForwardedWhenContentViewFocused() {
+        TestChromeActivity chromeActivity = new TestChromeActivity();
+        chromeActivity.mCurrentFocus =
+                ContentView.createContentView(mActivity, /* webContents= */ null);
+        when(mRootUiCoordinatorMock.getExclusiveAccessManager())
+                .thenReturn(mExclusiveAccessManager);
+        KeyEvent escDown = new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ESCAPE);
+
+        chromeActivity.dispatchKeyEvent(escDown);
+        verify(mExclusiveAccessManager, never()).preHandleEscapeKeyEvent(any());
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.ANDROID_ZOOM_IMMERSIVE)
+    public void testDispatchKeyEvent_EscapeNotForwardedWhenFeatureDisabled() {
+        TestChromeActivity chromeActivity = new TestChromeActivity();
+        chromeActivity.mCurrentFocus = null;
+        when(mRootUiCoordinatorMock.getExclusiveAccessManager())
+                .thenReturn(mExclusiveAccessManager);
+        KeyEvent escDown = new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ESCAPE);
+
+        chromeActivity.dispatchKeyEvent(escDown);
+        verify(mExclusiveAccessManager, never()).preHandleEscapeKeyEvent(any());
     }
 }

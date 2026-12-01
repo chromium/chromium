@@ -12,6 +12,7 @@ import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.description;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -33,12 +34,14 @@ import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.ActivityTabProvider;
 import org.chromium.chrome.browser.fullscreen.FullscreenManager;
 import org.chromium.chrome.browser.fullscreen.FullscreenManager.FullscreenManagerDelegate;
+import org.chromium.chrome.browser.fullscreen.FullscreenOptions;
 import org.chromium.chrome.browser.fullscreen.ImmersiveModeMetrics.ImmersiveModeExitReason;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.ui.ExclusiveAccessManager.NativeExclusiveAccessManagerAndroid;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManagerProvider;
+import org.chromium.content_public.browser.RenderFrameHost;
 import org.chromium.ui.base.WindowAndroid;
 
 /** Tests for {@link ExclusiveAccessContext} and {@link ExclusiveAccessManager}. */
@@ -232,6 +235,49 @@ public class ExclusiveAccessContextTest {
                                         + " bridge."))
                 .toggleBrowserFullscreenMode(/* self= */ nativePtr, /* userInitiated= */ true);
         verify(mFullscreenManager).clearPendingBrowserImmersiveExitReason();
+        manager.destroy();
+    }
+
+    @Test
+    public void testToggleBrowserFullscreenMode_WhenExiting_ClearsLatestFullscreenOptions() {
+        JniUniquePtr<NativeExclusiveAccessManagerAndroid> nativePtr =
+                JniUniquePtr.createForTesting(456L);
+        ExclusiveAccessManager manager =
+                createInitializedExclusiveAccessManager(
+                        nativePtr, /* initialPersistentFullscreenMode= */ false);
+        RenderFrameHost renderFrameHost = mock(RenderFrameHost.class);
+        // Arbitrary options for an HTML/tab fullscreen request (e.g. a fullscreen video).
+        FullscreenOptions options =
+                new FullscreenOptions(
+                        /* showNavigationBar= */ false,
+                        /* showStatusBar= */ true,
+                        /* displayId= */ 7);
+
+        // 1. Simulate entering HTML/tab fullscreen, which caches mLatestFullscreenOptions.
+        manager.enterFullscreenModeForTab(renderFrameHost, options);
+        verify(mExclusiveAccessManagerJni, times(1))
+                .enterFullscreenModeForTab(
+                        nativePtr,
+                        renderFrameHost,
+                        options.showNavigationBar,
+                        options.showStatusBar,
+                        options.displayId);
+
+        // 2. Simulate exiting fullscreen via F11 / toggleBrowserFullscreenMode(). This must clear
+        // mLatestFullscreenOptions.
+        when(mFullscreenManager.getPersistentFullscreenMode()).thenReturn(true);
+        manager.toggleBrowserFullscreenMode(/* userInitiated= */ true);
+
+        // 3. Simulate entering HTML/tab fullscreen again with identical options. Verify JNI is
+        // called a second time (i.e. the request was not deduplicated against stale options).
+        manager.enterFullscreenModeForTab(renderFrameHost, options);
+        verify(mExclusiveAccessManagerJni, times(2))
+                .enterFullscreenModeForTab(
+                        nativePtr,
+                        renderFrameHost,
+                        options.showNavigationBar,
+                        options.showStatusBar,
+                        options.displayId);
         manager.destroy();
     }
 

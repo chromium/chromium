@@ -34,7 +34,9 @@ void ExclusiveAccessContextAndroid::SetBubbleForTesting(  // IN-TEST
 }
 
 void ExclusiveAccessContextAndroid::Destroy(JNIEnv* env) {
-  Java_ExclusiveAccessContext_destroy(env, java_context_);
+  if (java_context_) {
+    Java_ExclusiveAccessContext_destroy(env, java_context_);
+  }
 }
 
 Profile* ExclusiveAccessContextAndroid::GetProfile() {

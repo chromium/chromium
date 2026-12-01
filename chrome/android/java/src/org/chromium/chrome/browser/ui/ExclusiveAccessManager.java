@@ -250,7 +250,7 @@ public class ExclusiveAccessManager
 
     /**
      * Toggles browser-initiated fullscreen mode (e.g. from the 3-dot app menu button or F11
-     * keyboard shortcut).
+     * keyboard shortcut), called on both entry and exit. Can also exit tab fullscreen mode.
      *
      * @param userInitiated whether the toggle was directly initiated by the user.
      */
