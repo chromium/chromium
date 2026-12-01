@@ -1872,6 +1872,25 @@ TEST_F(PageInfoTest, InternalPage) {
   EXPECT_EQ(PageInfo::SITE_IDENTITY_STATUS_INTERNAL_PAGE,
             page_info()->site_identity_status());
 }
+
+TEST_F(PageInfoTest, DevToolsPage) {
+  SetURL("devtools://devtools/bundled/devtools_app.html");
+  EXPECT_CALL(*mock_ui(), SetPermissionInfoStub());
+  ExpectInitialSetCookieInfoCall(mock_ui());
+  EXPECT_CALL(*mock_ui(), SetIdentityInfo(_))
+      .WillOnce([](const PageInfoUI::IdentityInfo& identity_info) {
+        EXPECT_EQ(PageInfo::SITE_IDENTITY_STATUS_DEVTOOLS_PAGE,
+                  identity_info.identity_status);
+        EXPECT_EQ(PageInfo::SITE_CONNECTION_STATUS_INTERNAL_PAGE,
+                  identity_info.connection_status);
+        EXPECT_EQ(l10n_util::GetStringUTF8(IDS_PAGE_INFO_DEVTOOLS_PAGE),
+                  identity_info.identity_status_description_android);
+      });
+  EXPECT_EQ(PageInfo::SITE_CONNECTION_STATUS_INTERNAL_PAGE,
+            page_info()->site_connection_status());
+  EXPECT_EQ(PageInfo::SITE_IDENTITY_STATUS_DEVTOOLS_PAGE,
+            page_info()->site_identity_status());
+}
 #endif
 
 // Tests that "Re-Enable Warnings" button on PageInfo both removes certificate

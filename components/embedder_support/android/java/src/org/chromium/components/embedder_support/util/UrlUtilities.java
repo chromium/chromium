@@ -65,7 +65,8 @@ public class UrlUtilities {
             Set.of(
                     UrlConstants.CHROME_SCHEME,
                     UrlConstants.CHROME_NATIVE_SCHEME,
-                    UrlConstants.ABOUT_SCHEME);
+                    UrlConstants.ABOUT_SCHEME,
+                    UrlConstants.DEVTOOLS_SCHEME);
 
     private static final String TEL_SCHEME = "tel";
 
@@ -324,7 +325,7 @@ public class UrlUtilities {
      * @return Whether the passed in URL is used to render the NTP.
      */
     public static boolean isNtpUrl(GURL gurl) {
-        if (!gurl.isValid() || !isInternalScheme(gurl)) return false;
+        if (!gurl.isValid() || !isChromeScheme(gurl)) return false;
         return UrlConstants.NTP_HOST.equals(gurl.getHost())
                 || UrlConstants.NEW_TAB_PAGE_HOST.equals(gurl.getHost())
                 || UrlConstants.NEW_TAB_PAGE_THIRD_PARTY_HOST.equals(gurl.getHost())

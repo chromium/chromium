@@ -104,8 +104,8 @@ public class ConnectionSecurityView extends FrameLayout implements OnClickListen
         if (params.details.length() != 0) {
             if (params.summary.length() == 0) {
                 // The only case where we have details but no summary is when the IdentityInfo's
-                // SiteIdentityStatus is PageInfo::SITE_IDENTITY_STATUS_INTERNAL_PAGE. We shouldn't
-                // display a "Learn more" link for that.
+                // SiteIdentityStatus is for an internal or DevTools page. We shouldn't display a
+                // "Learn more" link for that.
                 mDetails.setText(params.details);
             } else {
                 mDetails.setText(

@@ -6,6 +6,7 @@ package org.chromium.chrome.browser.page_info;
 
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static androidx.test.espresso.matcher.ViewMatchers.Visibility.GONE;
@@ -788,6 +789,30 @@ public class PageInfoViewTest {
     public void testChromePage() throws IOException {
         loadUrlAndOpenPageInfo("chrome://version/");
         mRenderTestRule.render(getPageInfoView(), "PageInfo_InternalSite");
+    }
+
+    /** Tests PageInfo on a devtools:// page. */
+    @Test
+    @MediumTest
+    public void testDevToolsPage() {
+        loadUrlAndOpenPageInfo("devtools://devtools/bundled/devtools_app.html");
+        waitForView(withId(R.id.security_description_details), ViewElement.allowDisabledOption());
+        onView(withId(R.id.security_description_summary))
+                .check(matches(withEffectiveVisibility(GONE)));
+        onView(withText("You're viewing a developer tools page")).check(matches(isDisplayed()));
+        onView(withText("Connection is not secure")).check(doesNotExist());
+    }
+
+    /** Tests PageInfo on a devtools:// page when VerifyQWACs is disabled. */
+    @Test
+    @MediumTest
+    @Features.DisableFeatures(ChromeFeatureList.VERIFY_QWACS)
+    public void testDevToolsPage_verifyQwacsDisabled() {
+        loadUrlAndOpenPageInfo("devtools://devtools/bundled/devtools_app.html");
+        waitForView(withId(R.id.page_info_connection_row), ViewElement.allowDisabledOption());
+        onView(withText("You're viewing a developer tools page")).check(matches(isDisplayed()));
+        onView(withText(containsString("Details"))).check(doesNotExist());
+        onView(withText("Connection is not secure")).check(doesNotExist());
     }
 
     /**

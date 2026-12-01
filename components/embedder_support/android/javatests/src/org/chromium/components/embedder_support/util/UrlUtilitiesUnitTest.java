@@ -214,6 +214,22 @@ public class UrlUtilitiesUnitTest {
 
     @Test
     @SmallTest
+    public void testIsInternalScheme() {
+        assertTrue(UrlUtilities.isInternalScheme(new GURL("chrome://version")));
+        assertTrue(UrlUtilities.isInternalScheme(new GURL("chrome-native://newtab")));
+        assertTrue(UrlUtilities.isInternalScheme(new GURL("about:blank")));
+        assertTrue(
+                UrlUtilities.isInternalScheme(
+                        new GURL("devtools://devtools/bundled/devtools_app.html")));
+
+        assertFalse(UrlUtilities.isInternalScheme(new GURL("https://www.example.com")));
+        assertFalse(UrlUtilities.isInternalScheme(new GURL("http://www.example.com")));
+        assertFalse(UrlUtilities.isInternalScheme(new GURL("file:///sdcard/test.html")));
+        assertFalse(UrlUtilities.isInternalScheme(GURL.emptyGURL()));
+    }
+
+    @Test
+    @SmallTest
     public void testIsNtpUrlString() {
         assertTrue(UrlUtilities.isNtpUrl("chrome-native://newtab"));
         assertTrue(UrlUtilities.isNtpUrl("chrome://newtab"));
@@ -243,6 +259,7 @@ public class UrlUtilitiesUnitTest {
 
         assertFalse(UrlUtilities.isNtpUrl(new GURL("http://www.example.com")));
         assertFalse(UrlUtilities.isNtpUrl(new GURL("chrome://history")));
+        assertFalse(UrlUtilities.isNtpUrl(new GURL("devtools://newtab")));
         assertFalse(UrlUtilities.isNtpUrl(new GURL("chrome-native://newtabz")));
         assertFalse(UrlUtilities.isNtpUrl(new GURL("chrome://new-tab-pagex")));
         assertFalse(UrlUtilities.isNtpUrl(new GURL("chrome://new-tab-page-third-partyx")));

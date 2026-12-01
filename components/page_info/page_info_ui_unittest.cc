@@ -74,3 +74,24 @@ TEST(PageInfoUITest, GetSecurityDescriptionWarnableSuspiciousSite) {
   EXPECT_EQ(description->type,
             PageInfoUI::SecurityDescriptionType::SAFE_BROWSING);
 }
+
+#if BUILDFLAG(IS_ANDROID)
+TEST(PageInfoUITest, GetSecurityDescriptionDevToolsPage) {
+  PageInfoUI::IdentityInfo identity_info;
+  identity_info.identity_status = PageInfo::SITE_IDENTITY_STATUS_DEVTOOLS_PAGE;
+  identity_info.connection_status =
+      PageInfo::SITE_CONNECTION_STATUS_INTERNAL_PAGE;
+
+  PageInfoUI page_info_ui;
+  std::unique_ptr<PageInfoUI::SecurityDescription> description =
+      page_info_ui.GetSecurityDescription(identity_info);
+
+  ASSERT_NE(description, nullptr);
+  EXPECT_EQ(description->summary_style,
+            PageInfoUI::SecuritySummaryColor::GREEN);
+  EXPECT_TRUE(description->summary.empty());
+  EXPECT_EQ(description->details,
+            l10n_util::GetStringUTF16(IDS_PAGE_INFO_DEVTOOLS_PAGE));
+  EXPECT_EQ(description->type, PageInfoUI::SecurityDescriptionType::INTERNAL);
+}
+#endif

@@ -1080,6 +1080,18 @@ void PageInfo::ComputeUIInputs(const GURL& url) {
     return;
   }
 
+  if (url.SchemeIs(content::kChromeDevToolsScheme)) {
+    // On Android, internal and DevTools pages are handled by PageInfo rather
+    // than InternalPageInfoBubbleView.
+    site_identity_status_ = SITE_IDENTITY_STATUS_DEVTOOLS_PAGE;
+#if BUILDFLAG(IS_ANDROID)
+    identity_status_description_android_ =
+        l10n_util::GetStringUTF16(IDS_PAGE_INFO_DEVTOOLS_PAGE);
+#endif
+    site_connection_status_ = SITE_CONNECTION_STATUS_INTERNAL_PAGE;
+    return;
+  }
+
   // Identity section.
   certificate_ = visible_security_state.certificate;
   two_qwac_ = visible_security_state.two_qwac;

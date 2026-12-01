@@ -20,6 +20,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ScrollView;
 import android.widget.Spinner;
+import android.widget.TextView;
 
 import androidx.test.filters.MediumTest;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -37,6 +38,7 @@ import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.RequiresRestart;
 import org.chromium.base.test.util.Restriction;
+import org.chromium.chrome.R;
 import org.chromium.chrome.browser.content.WebContentsFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
@@ -53,8 +55,10 @@ import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.chrome.test.util.ActivityTestUtils;
+import org.chromium.components.embedder_support.util.UrlConstants;
 import org.chromium.components.page_info.CertificateChainHelper;
 import org.chromium.components.page_info.CertificateViewer;
+import org.chromium.components.page_info.PageInfoController;
 import org.chromium.content_public.browser.ContentFeatureList;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.browser.test.util.JavaScriptUtils;
@@ -81,6 +85,70 @@ public class DevToolsActivityTest {
 
         DevToolsActivity activity = openDevToolsAndWait(inspectedTab);
         assertDevToolsTabAttached(activity, /* incognito= */ false);
+
+        closeInspectedTabAndWaitForDevToolsToClose(inspectedTab, activity);
+    }
+
+    @Test
+    @MediumTest
+    @Restriction(DeviceFormFactor.TABLET_OR_DESKTOP)
+    public void testPageInfoShowsDeveloperToolsMessage() {
+        Tab inspectedTab = mTestRule.startOnBlankPage().getTab();
+
+        DevToolsActivity activity = openDevToolsAndWait(inspectedTab);
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    Tab devToolsTab = activity.getActivityTab();
+                    return devToolsTab != null
+                            && UrlConstants.DEVTOOLS_SCHEME.equals(devToolsTab.getUrl().getScheme())
+                            && !devToolsTab.isLoading();
+                },
+                "DevTools frontend page did not finish loading.");
+
+        runOnUiThreadBlocking(
+                () -> {
+                    View titleUrlContainer = activity.findViewById(R.id.title_url_container);
+                    assertNotNull(titleUrlContainer);
+                    assertTrue(titleUrlContainer.performClick());
+                });
+
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    PageInfoController controller = PageInfoController.getLastPageInfoController();
+                    if (controller == null || !controller.isDialogShowing()) return false;
+                    View pageInfoView = controller.getPageInfoView();
+                    TextView detailsView =
+                            pageInfoView.findViewById(R.id.security_description_details);
+                    return detailsView != null
+                            && detailsView.getVisibility() == View.VISIBLE
+                            && detailsView.getText().length() > 0;
+                },
+                "PageInfo security description did not appear.");
+
+        runOnUiThreadBlocking(
+                () -> {
+                    PageInfoController controller = PageInfoController.getLastPageInfoController();
+                    assertNotNull(controller);
+                    View pageInfoView = controller.getPageInfoView();
+
+                    TextView truncatedUrl = pageInfoView.findViewById(R.id.page_info_truncated_url);
+                    assertNotNull(truncatedUrl);
+                    assertEquals("devtools://devtools", truncatedUrl.getText().toString());
+
+                    TextView summaryView =
+                            pageInfoView.findViewById(R.id.security_description_summary);
+                    assertNotNull(summaryView);
+                    assertEquals(View.GONE, summaryView.getVisibility());
+
+                    TextView detailsView =
+                            pageInfoView.findViewById(R.id.security_description_details);
+                    assertNotNull(detailsView);
+                    assertEquals(
+                            "You're viewing a developer tools page",
+                            detailsView.getText().toString());
+
+                    controller.dismiss();
+                });
 
         closeInspectedTabAndWaitForDevToolsToClose(inspectedTab, activity);
     }

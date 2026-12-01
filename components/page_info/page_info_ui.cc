@@ -467,6 +467,10 @@ PageInfoUI::GetSecurityDescription(const IdentityInfo& identity_info) const {
       return CreateSecurityDescription(SecuritySummaryColor::GREEN, 0,
                                        IDS_PAGE_INFO_INTERNAL_PAGE,
                                        SecurityDescriptionType::INTERNAL);
+    case PageInfo::SITE_IDENTITY_STATUS_DEVTOOLS_PAGE:
+      return CreateSecurityDescription(SecuritySummaryColor::GREEN, 0,
+                                       IDS_PAGE_INFO_DEVTOOLS_PAGE,
+                                       SecurityDescriptionType::INTERNAL);
     case PageInfo::SITE_IDENTITY_STATUS_EV_CERT:
     case PageInfo::SITE_IDENTITY_STATUS_1QWAC_CERT:
     case PageInfo::SITE_IDENTITY_STATUS_CERT:
@@ -510,6 +514,7 @@ PageInfoUI::GetSecurityDescription(const IdentityInfo& identity_info) const {
                                        SecurityDescriptionType::CONNECTION);
 #else
     case PageInfo::SITE_IDENTITY_STATUS_INTERNAL_PAGE:
+    case PageInfo::SITE_IDENTITY_STATUS_DEVTOOLS_PAGE:
       // Internal pages on desktop have their own UI implementations which
       // should never call this function.
       NOTREACHED();
@@ -889,6 +894,7 @@ SkColor PageInfoUI::GetSecondaryTextColor() {
 int PageInfoUI::GetIdentityIconID(PageInfo::SiteIdentityStatus status) {
   switch (status) {
     case PageInfo::SITE_IDENTITY_STATUS_INTERNAL_PAGE:
+    case PageInfo::SITE_IDENTITY_STATUS_DEVTOOLS_PAGE:
       if (base::FeatureList::IsEnabled(net::features::kVerifyQWACs)) {
         return IDR_PAGEINFO_INTERNAL;
       } else {
@@ -917,6 +923,7 @@ int PageInfoUI::GetIdentityIconColorID(PageInfo::SiteIdentityStatus status) {
   switch (status) {
     case PageInfo::SITE_IDENTITY_STATUS_UNKNOWN:
     case PageInfo::SITE_IDENTITY_STATUS_INTERNAL_PAGE:
+    case PageInfo::SITE_IDENTITY_STATUS_DEVTOOLS_PAGE:
     case PageInfo::SITE_IDENTITY_STATUS_CERT:
     case PageInfo::SITE_IDENTITY_STATUS_EV_CERT:
     case PageInfo::SITE_IDENTITY_STATUS_1QWAC_CERT:
