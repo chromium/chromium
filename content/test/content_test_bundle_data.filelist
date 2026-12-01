@@ -1037,6 +1037,8 @@ data/accessibility/aria/apg-patterns-thirdparty/menubar-navigation-expected-andr
 data/accessibility/aria/apg-patterns-thirdparty/menubar-navigation-expected-blink.txt
 data/accessibility/aria/apg-patterns-thirdparty/menubar-navigation-expected-mac.txt
 data/accessibility/aria/apg-patterns-thirdparty/menubar-navigation-expected-win.txt
+data/accessibility/aria/apg-patterns-thirdparty/menubar-navigation-new-class-feature-expected-android-external.txt
+data/accessibility/aria/apg-patterns-thirdparty/menubar-navigation-new-class-feature-expected-android.txt
 data/accessibility/aria/apg-patterns-thirdparty/meter-expected-android-external.txt
 data/accessibility/aria/apg-patterns-thirdparty/meter-expected-android.txt
 data/accessibility/aria/apg-patterns-thirdparty/meter-expected-auralinux.txt
@@ -1339,6 +1341,8 @@ data/accessibility/aria/aria-banner-expected-auralinux.txt
 data/accessibility/aria/aria-banner-expected-blink.txt
 data/accessibility/aria/aria-banner-expected-mac.txt
 data/accessibility/aria/aria-banner-expected-win.txt
+data/accessibility/aria/aria-banner-new-class-feature-expected-android-external.txt
+data/accessibility/aria/aria-banner-new-class-feature-expected-android.txt
 data/accessibility/aria/aria-banner.html
 data/accessibility/aria/aria-blockquote-expected-auralinux.txt
 data/accessibility/aria/aria-blockquote-expected-blink.txt
@@ -5859,6 +5863,7 @@ data/accessibility/html/landmark-expected-fuchsia.txt
 data/accessibility/html/landmark-expected-mac.txt
 data/accessibility/html/landmark-expected-uia-win.txt
 data/accessibility/html/landmark-expected-win.txt
+data/accessibility/html/landmark-new-class-feature-expected-android.txt
 data/accessibility/html/landmark.html
 data/accessibility/html/layout-table-in-button-expected-blink.txt
 data/accessibility/html/layout-table-in-button-expected-fuchsia.txt

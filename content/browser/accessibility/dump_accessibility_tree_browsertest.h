@@ -96,7 +96,10 @@ class DumpAccessibilityTreeTest : public DumpAccessibilityTestBase {
     RunTypedTest<kHtml>(file_path, ui::kAXModeOnScreen);
   }
 
-  void RunApgPatternThirdPartyTest(const base::FilePath::CharType* file_path);
+  void RunApgPatternThirdPartyTest(
+      const base::FilePath::CharType* file_path,
+      const base::FilePath::StringType& expectations_qualifier =
+          FILE_PATH_LITERAL(""));
 
  protected:
   // Override from DumpAccessibilityTestBase.

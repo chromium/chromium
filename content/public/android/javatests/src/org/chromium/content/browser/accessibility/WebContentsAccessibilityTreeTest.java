@@ -307,8 +307,16 @@ public class WebContentsAccessibilityTreeTest {
 
     @Test
     @SmallTest
+    @DisableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_CLASS_NAMES)
     public void test_ariaBanner() {
         performAriaTest("aria-banner.html");
+    }
+
+    @Test
+    @SmallTest
+    @EnableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_CLASS_NAMES)
+    public void test_ariaBanner_newClass() {
+        performAriaTest("aria-banner.html", "aria-banner-new-class-feature");
     }
 
     @Test
@@ -1676,8 +1684,17 @@ public class WebContentsAccessibilityTreeTest {
 
     @Test
     @SmallTest
+    @DisableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_CLASS_NAMES)
     public void test_ariaApgPatternThirdPartyMenubarNavigation() {
         performApgPatternThirdPartyTest("menubar/examples/menubar-navigation.html");
+    }
+
+    @Test
+    @SmallTest
+    @EnableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_CLASS_NAMES)
+    public void test_ariaApgPatternThirdPartyMenubarNavigation_newClass() {
+        performApgPatternThirdPartyTest(
+                "menubar/examples/menubar-navigation.html", "menubar-navigation-new-class-feature");
     }
 
     @Test
