@@ -413,13 +413,16 @@ if (!is_android) {
     public = [ "test_support/webui_element_test_support.h" ]
     sources = [ "test_support/webui_element_test_support.cc" ]
     public_deps = [
+      "//base",
+      "//content/test:test_support",
+      "//skia",
       "//testing/gtest",
       "//ui/base/interaction",
       "//ui/base/interaction:test_support",
     ]
     deps = [
       ":toolbar",
-      "//base",
+      "//chrome/browser/ui:browser_element_identifiers",
       "//chrome/browser/ui/browser_window",
       "//chrome/browser/ui/interaction",
       "//chrome/browser/ui/views/frame",
@@ -427,7 +430,7 @@ if (!is_android) {
       "//chrome/browser/ui/views/frame:toolbar_button_provider",
       "//chrome/browser/ui/webui/webui_toolbar",
       "//content/public/browser",
-      "//content/test:test_support",
+      "//content/public/common",
       "//ui/views",
       "//ui/views/controls/webview",
       "//ui/views/interaction:test_support",

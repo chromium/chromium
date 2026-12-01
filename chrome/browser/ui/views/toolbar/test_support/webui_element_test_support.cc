@@ -5,9 +5,13 @@
 #include "chrome/browser/ui/views/toolbar/test_support/webui_element_test_support.h"
 
 #include <memory>
+#include <utility>
 
 #include "base/functional/callback_helpers.h"
 #include "base/run_loop.h"
+#include "base/strings/strcat.h"
+#include "base/strings/utf_string_conversions.h"
+#include "base/values.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
@@ -15,6 +19,7 @@
 #include "chrome/browser/ui/views/toolbar/webui_toolbar_web_view.h"
 #include "chrome/browser/ui/webui/webui_toolbar/webui_toolbar_ui.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/common/color_parser.h"
 #include "content/public/test/browser_test_utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/interaction/element_identifier.h"
@@ -25,6 +30,77 @@
 #include "ui/views/interaction/interaction_test_util_views.h"
 #include "ui/webui/tracked_element/interaction_test_util_web_ui.h"
 #include "ui/webui/tracked_element/tracked_element_web_ui.h"
+
+namespace {
+
+std::optional<content::EvalJsResult> EvalNonNullResult(
+    content::WebContents* web_contents,
+    std::string_view script) {
+  content::EvalJsResult result = content::EvalJs(web_contents, script);
+  if (!result.is_ok() || result.is_none()) {
+    return std::nullopt;
+  }
+  return result;
+}
+
+// Matches the primary button/chip element inside a WebUI toolbar control's
+// shadow root regardless of element id (such as `#button`, `#chip`, or none).
+constexpr char kButtonSelector[] =
+    "toolbar-chip-button, cr-icon-button, button";
+
+// Wraps a JS `({el, chip, inner}) => ...` function so button helpers share
+// two-level button/chip shadow-root lookup without repeating it per method.
+std::string WithButtonElements(std::string_view fn_js) {
+  return base::StrCat(
+      {"el => {"
+       "  const chip = el.shadowRoot?.querySelector('",
+       kButtonSelector,
+       "') ?? el;"
+       "  const inner = chip.shadowRoot?.querySelector('",
+       kButtonSelector,
+       "') ?? chip;"
+       "  return (",
+       fn_js, ")({el, chip, inner});}"});
+}
+
+}  // namespace
+
+WebUIElementTestSupport::WebUIElementTestSupport(
+    BrowserWindowInterface* browser,
+    std::initializer_list<std::string_view> selector_path,
+    ui::ElementIdentifier element_id)
+    : browser_(browser), element_id_(element_id) {
+  if (selector_path.size() == 0) {
+    return;
+  }
+  base::ListValue selectors =
+      base::ListValue::with_capacity(selector_path.size());
+  for (std::string_view selector : selector_path) {
+    selectors.Append(selector);
+  }
+  eval_preamble_ = content::JsReplace(
+      R"(let el = document.querySelector('toolbar-app');
+         if (!el) return null;
+         if (el.updateComplete) await el.updateComplete;
+         for (const sel of $1) {
+           el = el.shadowRoot?.querySelector(sel) ?? el.querySelector(sel);
+           if (!el) return null;
+           if (el.updateComplete) await el.updateComplete;
+         }
+         const chip = el.shadowRoot?.querySelector($2);
+         if (chip?.updateComplete) await chip.updateComplete;)",
+      std::move(selectors), kButtonSelector);
+}
+
+WebUIElementTestSupport::WebUIElementTestSupport(
+    const WebUIElementTestSupport&) = default;
+WebUIElementTestSupport& WebUIElementTestSupport::operator=(
+    const WebUIElementTestSupport&) = default;
+WebUIElementTestSupport::WebUIElementTestSupport(
+    WebUIElementTestSupport&&) noexcept = default;
+WebUIElementTestSupport& WebUIElementTestSupport::operator=(
+    WebUIElementTestSupport&&) noexcept = default;
+WebUIElementTestSupport::~WebUIElementTestSupport() = default;
 
 // static
 WebUIToolbarWebView* WebUIElementTestSupport::GetToolbarWebView(
@@ -197,4 +273,152 @@ void WebUIElementTestSupport::PressTrackedElement(
     return ::testing::AssertionFailure() << "no WebUI toolbar WebContents";
   }
   return content::ExecJs(web_contents, kFlushJS);
+}
+
+content::WebContents* WebUIElementTestSupport::GetWebContents() const {
+  return GetToolbarWebContents(browser_);
+}
+
+ui::TrackedElement* WebUIElementTestSupport::GetTrackedElement() const {
+  return GetTrackedElement(browser_, element_id_);
+}
+
+ui::TrackedElementWebUI* WebUIElementTestSupport::GetTrackedWebUIElement()
+    const {
+  ui::TrackedElement* const element = GetTrackedElement();
+  return element ? element->AsA<ui::TrackedElementWebUI>() : nullptr;
+}
+
+bool WebUIElementTestSupport::IsElementTrackedVisible() const {
+  return IsElementVisible(browser_, element_id_);
+}
+
+bool WebUIElementTestSupport::WaitForVisible() const {
+  return WaitForElementShown(browser_, element_id_) != nullptr;
+}
+
+bool WebUIElementTestSupport::WaitForHidden() const {
+  return WaitForElementHidden(browser_, element_id_);
+}
+
+std::optional<content::EvalJsResult> WebUIElementTestSupport::EvalOnElement(
+    std::string_view element_fn_js) const {
+  content::WebContents* const web_contents = GetWebContents();
+  if (!web_contents || eval_preamble_.empty()) {
+    return std::nullopt;
+  }
+
+  const std::string script =
+      base::StrCat({"(async () => {\n", eval_preamble_, "\nreturn await (",
+                    element_fn_js, ")(el);\n})()"});
+  return EvalNonNullResult(web_contents, script);
+}
+
+bool WebUIElementTestSupport::EvalBool(std::string_view element_fn_js,
+                                       bool default_value) const {
+  const std::optional<content::EvalJsResult> result =
+      EvalOnElement(element_fn_js);
+  return (result && result->is_bool()) ? result->ExtractBool() : default_value;
+}
+
+int WebUIElementTestSupport::EvalInt(std::string_view element_fn_js,
+                                     int default_value) const {
+  const std::optional<content::EvalJsResult> result =
+      EvalOnElement(element_fn_js);
+  return (result && result->is_int()) ? result->ExtractInt() : default_value;
+}
+
+std::optional<double> WebUIElementTestSupport::EvalDouble(
+    std::string_view element_fn_js) const {
+  const std::optional<content::EvalJsResult> result =
+      EvalOnElement(element_fn_js);
+  if (result && (result->is_double() || result->is_int())) {
+    return result->ExtractDouble();
+  }
+  return std::nullopt;
+}
+
+std::string WebUIElementTestSupport::EvalString(
+    std::string_view element_fn_js) const {
+  const std::optional<content::EvalJsResult> result =
+      EvalOnElement(element_fn_js);
+  if (result && result->is_string()) {
+    return result->ExtractString();
+  }
+  return std::string();
+}
+
+std::u16string WebUIElementTestSupport::EvalU16String(
+    std::string_view element_fn_js) const {
+  return base::UTF8ToUTF16(EvalString(element_fn_js));
+}
+
+bool WebUIElementTestSupport::IsPresentInDom() const {
+  return EvalBool("el => !!el");
+}
+
+bool WebUIElementTestSupport::IsButtonEnabled() const {
+  return EvalBool(WithButtonElements(
+      "({chip, inner}) => !inner.disabled && !chip.disabled"));
+}
+
+bool WebUIElementTestSupport::HasButtonAttribute(
+    std::string_view attribute_name) const {
+  return EvalBool(WithButtonElements(
+      content::JsReplace("({chip}) => chip.hasAttribute($1)", attribute_name)));
+}
+
+std::string WebUIElementTestSupport::GetAriaLabel() const {
+  return EvalString(WithButtonElements(
+      "({chip, inner}) => inner.getAttribute('aria-label') || chip.ariaLabel "
+      "|| ''"));
+}
+
+std::string WebUIElementTestSupport::GetAriaDescription() const {
+  return EvalString(WithButtonElements(
+      "({chip, inner}) => inner.getAttribute('aria-description') || "
+      "chip.ariaDescription || ''"));
+}
+
+std::string WebUIElementTestSupport::GetTooltipText() const {
+  return EvalString(WithButtonElements(
+      "({el, chip, inner}) => inner.title || chip.tooltip || "
+      "el.state?.tooltip || ''"));
+}
+
+std::u16string WebUIElementTestSupport::GetText() const {
+  return EvalU16String(
+      "el => (el.shadowRoot?.querySelector('#text, #label, #message')"
+      "?.textContent ?? '').trim()");
+}
+
+SkColor WebUIElementTestSupport::GetComputedColor(std::string_view css_property,
+                                                  SkColor fallback) const {
+  const std::string css_color = EvalString(WithButtonElements(
+      content::JsReplace("({inner}) => window.getComputedStyle(inner)[$1] ?? "
+                         "''",
+                         css_property)));
+  SkColor parsed = fallback;
+  if (content::ParseCssColorString(css_color, &parsed)) {
+    return parsed;
+  }
+  ADD_FAILURE() << "Failed to resolve computed CSS color for property: "
+                << css_property;
+  return fallback;
+}
+
+bool WebUIElementTestSupport::Click() const {
+  return EvalBool(
+      WithButtonElements("({inner}) => { inner.click(); return true; }"));
+}
+
+bool WebUIElementTestSupport::RightClick() const {
+  return EvalBool(WithButtonElements(
+      "({chip}) => { chip.dispatchEvent(new MouseEvent('contextmenu', "
+      "{button: 2, bubbles: true, composed: true})); return true; }"));
+}
+
+bool WebUIElementTestSupport::Focus() const {
+  return EvalBool(
+      WithButtonElements("({chip}) => { chip.focus(); return true; }"));
 }

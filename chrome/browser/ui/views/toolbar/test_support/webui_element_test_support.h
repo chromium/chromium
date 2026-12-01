@@ -5,7 +5,15 @@
 #ifndef CHROME_BROWSER_UI_VIEWS_TOOLBAR_TEST_SUPPORT_WEBUI_ELEMENT_TEST_SUPPORT_H_
 #define CHROME_BROWSER_UI_VIEWS_TOOLBAR_TEST_SUPPORT_WEBUI_ELEMENT_TEST_SUPPORT_H_
 
+#include <initializer_list>
+#include <optional>
+#include <string>
+#include <string_view>
+
+#include "base/memory/raw_ptr.h"
+#include "content/public/test/browser_test_utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/base/interaction/interaction_test_util.h"
 
@@ -18,12 +26,26 @@ class WebContents;
 
 namespace ui {
 class TrackedElement;
+class TrackedElementWebUI;
 }  // namespace ui
 
-// Shared helper for locating, waiting on, and interacting with WebUI toolbar
-// elements in `TestAccessor`s.
+// Shared helper for locating, waiting on, interacting with, and reading DOM or
+// computed style properties from a WebUI toolbar element in `TestAccessor`s.
 class WebUIElementTestSupport {
  public:
+  // Targets an element reached by traversing `selector_path` across Shadow DOM
+  // roots starting from `toolbar-app`, optionally paired with `element_id`.
+  WebUIElementTestSupport(
+      BrowserWindowInterface* browser,
+      std::initializer_list<std::string_view> selector_path,
+      ui::ElementIdentifier element_id = ui::ElementIdentifier());
+
+  WebUIElementTestSupport(const WebUIElementTestSupport&);
+  WebUIElementTestSupport& operator=(const WebUIElementTestSupport&);
+  WebUIElementTestSupport(WebUIElementTestSupport&&) noexcept;
+  WebUIElementTestSupport& operator=(WebUIElementTestSupport&&) noexcept;
+  ~WebUIElementTestSupport();
+
   // Returns the `WebUIToolbarWebView` or its `WebContents` for `browser`, or
   // `nullptr` when the WebUI toolbar is not present.
   static WebUIToolbarWebView* GetToolbarWebView(
@@ -57,6 +79,59 @@ class WebUIElementTestSupport {
   // Use only when there is no observable state change to wait for instead.
   [[nodiscard]] static ::testing::AssertionResult FlushToolbarPipes(
       BrowserWindowInterface* browser);
+
+  // Queries or waits on the tracked element configured at construction.
+  content::WebContents* GetWebContents() const;
+  ui::TrackedElement* GetTrackedElement() const;
+  ui::TrackedElementWebUI* GetTrackedWebUIElement() const;
+  bool IsElementTrackedVisible() const;
+  [[nodiscard]] bool WaitForVisible() const;
+  [[nodiscard]] bool WaitForHidden() const;
+
+  // Evaluates `element_fn_js` (a JS `(el) => ...` or `async (el) => ...`
+  // function) on the target DOM element after awaiting pending Lit updates.
+  // Returns `std::nullopt` if the target element is not found, if JS
+  // evaluation fails, or if `element_fn_js` returns `null` or `undefined`.
+  std::optional<content::EvalJsResult> EvalOnElement(
+      std::string_view element_fn_js) const;
+
+  // Typed `EvalOnElement()` wrappers returning `default_value` if
+  // `EvalOnElement()` returns `std::nullopt` or a value of another type.
+  bool EvalBool(std::string_view element_fn_js,
+                bool default_value = false) const;
+  int EvalInt(std::string_view element_fn_js, int default_value = -1) const;
+
+  // Evaluates `element_fn_js` as a double, returning `std::nullopt` if
+  // `EvalOnElement()` returns `std::nullopt` or a non-numeric value.
+  std::optional<double> EvalDouble(std::string_view element_fn_js) const;
+
+  // Evaluates `element_fn_js` as a string, returning an empty string if
+  // `EvalOnElement()` returns `std::nullopt` or a non-string value.
+  std::string EvalString(std::string_view element_fn_js) const;
+  std::u16string EvalU16String(std::string_view element_fn_js) const;
+
+  // Queries standard WebUI toolbar button/chip DOM properties and styles.
+  bool IsPresentInDom() const;
+  bool IsButtonEnabled() const;
+  bool HasButtonAttribute(std::string_view attribute_name) const;
+  std::string GetAriaLabel() const;
+  std::string GetAriaDescription() const;
+  std::string GetTooltipText() const;
+  std::u16string GetText() const;
+  SkColor GetComputedColor(std::string_view css_property,
+                           SkColor fallback = SK_ColorTRANSPARENT) const;
+
+  // Performs common DOM interactions on the inner button element.
+  bool Click() const;
+  bool RightClick() const;
+  bool Focus() const;
+
+ private:
+  raw_ptr<BrowserWindowInterface> browser_ = nullptr;
+  // Precomputed JS preamble traversing `selector_path` from `toolbar-app` and
+  // awaiting Lit updates; empty when constructed with an empty selector path.
+  std::string eval_preamble_;
+  ui::ElementIdentifier element_id_;
 };
 
 #endif  // CHROME_BROWSER_UI_VIEWS_TOOLBAR_TEST_SUPPORT_WEBUI_ELEMENT_TEST_SUPPORT_H_

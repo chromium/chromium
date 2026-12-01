@@ -19,6 +19,7 @@
 #include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/base/interaction/element_tracker.h"
 #include "ui/webui/tracked_element/tracked_element_web_ui.h"
@@ -31,7 +32,8 @@ class WebUIElementTestSupportBrowserTest : public WebUIToolbarWebViewTestBase {
  public:
   WebUIElementTestSupportBrowserTest()
       : WebUIToolbarWebViewTestBase(
-            /*enabled=*/{features::kInitialWebUI, features::kWebUIReloadButton,
+            /*enabled=*/{features::kInitialWebUI, features::kWebUIToolbar,
+                         features::kWebUIReloadButton,
                          features::kWebUIHomeButton,
                          features::kWebUIAvatarButton,
                          features::kWebUIAppMenuButton,
@@ -59,21 +61,110 @@ IN_PROC_BROWSER_TEST_F(WebUIElementTestSupportBrowserTest,
 
 IN_PROC_BROWSER_TEST_F(WebUIElementTestSupportBrowserTest,
                        WaitsForElementShownAndHidden) {
-  EXPECT_FALSE(WebUIElementTestSupport::IsElementVisible(
-      browser(), kToolbarHomeButtonElementId));
+  WebUIElementTestSupport home_button(browser(), {"#home"},
+                                      kToolbarHomeButtonElementId);
+  EXPECT_FALSE(home_button.IsElementTrackedVisible());
 
-  ui::TrackedElement* const shown = ShowHomeButton();
-  ASSERT_NE(nullptr, shown);
-  EXPECT_NE(nullptr, shown->AsA<ui::TrackedElementWebUI>());
+  browser()->GetProfile()->GetPrefs()->SetBoolean(prefs::kShowHomeButton,
+                                                  /*value=*/true);
+  EXPECT_TRUE(home_button.WaitForVisible());
+  EXPECT_NE(nullptr, home_button.GetTrackedWebUIElement());
 
   browser()->GetProfile()->GetPrefs()->SetBoolean(prefs::kShowHomeButton,
                                                   /*value=*/false);
-  EXPECT_TRUE(WebUIElementTestSupport::WaitForElementHidden(
-      browser(), kToolbarHomeButtonElementId));
-  EXPECT_FALSE(WebUIElementTestSupport::IsElementVisible(
-      browser(), kToolbarHomeButtonElementId));
+  EXPECT_TRUE(home_button.WaitForHidden());
+  EXPECT_FALSE(home_button.IsElementTrackedVisible());
+
+  // A null ElementIdentifier returns false instead of being treated as hidden.
   EXPECT_FALSE(WebUIElementTestSupport::WaitForElementHidden(
       browser(), ui::ElementIdentifier()));
+}
+
+IN_PROC_BROWSER_TEST_F(WebUIElementTestSupportBrowserTest,
+                       ReadsElementPropertiesAndComputedColor) {
+  WebUIElementTestSupport app_menu(browser(), {"#app-menu"},
+                                   kToolbarAppMenuButtonElementId);
+  ASSERT_TRUE(app_menu.WaitForVisible());
+
+  EXPECT_TRUE(app_menu.IsPresentInDom());
+  EXPECT_TRUE(app_menu.IsButtonEnabled());
+  EXPECT_FALSE(app_menu.GetAriaLabel().empty());
+  EXPECT_FALSE(app_menu.GetTooltipText().empty());
+  EXPECT_NE(SK_ColorTRANSPARENT,
+            app_menu.GetComputedColor("color", SK_ColorTRANSPARENT));
+}
+
+IN_PROC_BROWSER_TEST_F(WebUIElementTestSupportBrowserTest,
+                       ReadsOverflowButtonWithoutButtonId) {
+  WebUIElementTestSupport overflow_button(browser(), {"#overflow"});
+  ASSERT_TRUE(overflow_button.IsPresentInDom());
+
+  EXPECT_TRUE(overflow_button.IsButtonEnabled());
+  EXPECT_FALSE(overflow_button.GetAriaLabel().empty());
+  EXPECT_FALSE(overflow_button.GetTooltipText().empty());
+}
+
+IN_PROC_BROWSER_TEST_F(WebUIElementTestSupportBrowserTest,
+                       ReadsContentSettingIconChipAndLabel) {
+  ASSERT_TRUE(WebUIElementTestSupport::FlushToolbarPipes(browser()));
+  ASSERT_TRUE(content::ExecJs(
+      WebUIElementTestSupport::GetToolbarWebContents(browser()), R"((() => {
+        const app = document.querySelector('toolbar-app');
+        const next = structuredClone(app.toolbarState_);
+        next.locationBarState.contentSettingImageStates = [{
+          type: 0,
+          isBlocked: true,
+          tooltip: 'Cookies blocked',
+          accessibilityString: 'Blocked cookies',
+          shouldRunAnimation: false,
+          explanatoryString: 'Blocked',
+          identifier: {nativeIdentifier: '', secondaryIdentifier: ''},
+        }];
+        app.toolbarState_ = next;
+      })())"));
+
+  WebUIElementTestSupport content_setting(
+      browser(),
+      {"location-bar", "content-settings-icons", "content-setting-icon"});
+  ASSERT_TRUE(content_setting.IsPresentInDom());
+  EXPECT_TRUE(content_setting.HasButtonAttribute("outset-focus-ring"));
+  EXPECT_EQ("Blocked cookies", content_setting.GetAriaLabel());
+  EXPECT_EQ("Cookies blocked", content_setting.GetTooltipText());
+  EXPECT_EQ(u"Blocked", content_setting.GetText());
+}
+
+IN_PROC_BROWSER_TEST_F(WebUIElementTestSupportBrowserTest,
+                       AwaitsPendingLitUpdatesAcrossNestedShadowRoots) {
+  WebUIElementTestSupport location_icon(
+      browser(), {"location-bar", "location-icon"}, kLocationIconElementId);
+  ASSERT_TRUE(location_icon.WaitForVisible());
+  ASSERT_TRUE(WebUIElementTestSupport::FlushToolbarPipes(browser()));
+
+  // Defer `scheduleUpdate` across macrotasks on each nested host before
+  // mutating `toolbar-app` state so `updateComplete` remains pending across
+  // `ExecJs` task boundaries until `EvalOnElement` awaits each shadow level.
+  ASSERT_TRUE(content::ExecJs(location_icon.GetWebContents(),
+                              R"((() => {
+        const delayScheduleUpdate = (host) => {
+          const orig = host.scheduleUpdate.bind(host);
+          host.scheduleUpdate = async () => {
+            await new Promise(resolve => setTimeout(resolve, 15));
+            return orig();
+          };
+        };
+        const app = document.querySelector('toolbar-app');
+        const locBar = app.shadowRoot.querySelector('location-bar');
+        const locIcon = locBar.shadowRoot.querySelector('location-icon');
+        delayScheduleUpdate(app);
+        delayScheduleUpdate(locBar);
+        delayScheduleUpdate(locIcon);
+        const next = structuredClone(app.toolbarState_);
+        next.locationBarState.lhsChipsState.securityChip.text = 'Not secure';
+        app.toolbarState_ = next;
+      })())",
+                              content::EXECUTE_SCRIPT_NO_RESOLVE_PROMISES));
+  EXPECT_TRUE(location_icon.EvalBool("el => el.hasText"));
+  EXPECT_EQ(u"Not secure", location_icon.EvalU16String("el => el.state.text"));
 }
 
 IN_PROC_BROWSER_TEST_F(WebUIElementTestSupportBrowserTest,
