@@ -1,0 +1,88 @@
+%PDF-1.7
+% ò¤ô
+1 0 obj <<
+  /Type /Catalog
+  /Pages 2 0 R
+>>
+endobj
+2 0 obj <<
+  /Type /Pages
+  /MediaBox [0 0 300 300]
+  /Count 1
+  /Kids [3 0 R]
+>>
+endobj
+3 0 obj <<
+  /Type /Page
+  /Parent 2 0 R
+  /Resources <<
+    /Font <<
+      /F1 4 0 R
+    >>
+  >>
+  /Contents 5 0 R
+>>
+endobj
+4 0 obj <<
+  /Type /Font
+  /Subtype /Type1
+  /BaseFont /Times-Roman
+>>
+endobj
+5 0 obj <<
+  /Length 1034
+>>
+stream
+% Four 3-line paragraphs with 8.5 pt leading and 10.5 pt between paragraphs.
+% Every line has the same text, so the line tops are exactly one leading or
+% one paragraph gap apart.
+%
+% Each step is a half point, so rounding the line tops to whole points rounds
+% the steps down and up in turn. That makes the median line spacing 9 pt and
+% shrinks some 10.5 pt paragraph gaps to 10 pt, which is below the 10.8 pt
+% paragraph threshold. Without rounding, the threshold is 10.2 pt and every
+% paragraph gap is above it.
+BT
+/F1 7 Tf
+1 0 0 1 30 250 Tm
+(Same words on every line.) Tj
+0 -8.5 Td
+(Same words on every line.) Tj
+0 -8.5 Td
+(Same words on every line.) Tj
+0 -10.5 Td
+(Same words on every line.) Tj
+0 -8.5 Td
+(Same words on every line.) Tj
+0 -8.5 Td
+(Same words on every line.) Tj
+0 -10.5 Td
+(Same words on every line.) Tj
+0 -8.5 Td
+(Same words on every line.) Tj
+0 -8.5 Td
+(Same words on every line.) Tj
+0 -10.5 Td
+(Same words on every line.) Tj
+0 -8.5 Td
+(Same words on every line.) Tj
+0 -8.5 Td
+(Same words on every line.) Tj
+ET
+endstream
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000015 00000 n 
+0000000068 00000 n 
+0000000157 00000 n 
+0000000283 00000 n 
+0000000361 00000 n 
+trailer <<
+  /Root 1 0 R
+  /Size 6
+>>
+startxref
+1449
+%%EOF

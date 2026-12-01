@@ -1368,6 +1368,14 @@ IN_PROC_BROWSER_TEST_P(PDFExtensionAccessibilityHeuristicsTreeDumpTest,
              /*expected_subtext=*/"Page 1");
 }
 
+// Line and paragraph spacing are half points, so rounding character bounds to
+// whole points would merge some paragraphs.
+IN_PROC_BROWSER_TEST_P(PDFExtensionAccessibilityHeuristicsTreeDumpTest,
+                       ParagraphSpacingHalfPoints) {
+  RunPDFTest(FILE_PATH_LITERAL("paragraph-spacing-half-points.pdf"),
+             /*expected_subtext=*/"Page 1");
+}
+
 IN_PROC_BROWSER_TEST_P(PDFExtensionAccessibilityHeuristicsTreeDumpTest,
                        TableGridHeuristics) {
   RunPDFTest(FILE_PATH_LITERAL("table-grid-heuristics.pdf"),

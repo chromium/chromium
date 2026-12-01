@@ -1543,7 +1543,8 @@ TEST_P(PDFiumEngineSelectionTest, SelectCroppedText) {
   ASSERT_TRUE(engine);
 
   engine->SelectAll();
-  constexpr char kExpectedText[] = "world!\n";
+  // 'y' is included because its descender overlaps /CropBox [55 7 190 97].
+  constexpr char kExpectedText[] = "world!\ny";
   EXPECT_EQ(GetPlatformTextExpectation(kExpectedText),
             engine->GetSelectedText());
 }

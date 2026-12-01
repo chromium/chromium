@@ -1,0 +1,10 @@
+[document frame] name='PDF document containing 1 page'
+++[landmark] name='Page 1'
+++++[paragraph]
+++++++[static] name='Same words on every line. Same words on every line. Same words on every line. '
+++++[paragraph]
+++++++[static] name='Same words on every line. Same words on every line. Same words on every line. '
+++++[paragraph]
+++++++[static] name='Same words on every line. Same words on every line. Same words on every line. '
+++++[paragraph]
+++++++[static] name='Same words on every line. Same words on every line. Same words on every line.'

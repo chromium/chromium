@@ -29,6 +29,7 @@
 #include "ui/gfx/geometry/point_f.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/rect_f.h"
+#include "ui/gfx/geometry/transform.h"
 
 #if BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
 #include "third_party/skia/include/core/SkBitmap.h"
@@ -414,6 +415,11 @@ class PDFiumPage {
   void CalculateImages();
   // Calculate the locations and character ranges of graphics on the page.
   void CalculateGraphics();
+  // Calculates and caches the transform from page coordinates to pixels.
+  void CalculatePageToPixelTransform();
+  // Converts `page_rect` from page coordinates to page pixels. Rounds to whole
+  // points unless `kPdfExactPageToPixelTransform` is enabled.
+  gfx::RectF PageRectToPixelRect(const gfx::RectF& page_rect);
   // Returns the straight line segments on the page.
   std::vector<AccessibilityLineSegment> CalculateLineSegments();
   // Returns the filled axis-aligned rectangles on the page.
@@ -498,6 +504,9 @@ class PDFiumPage {
   std::optional<std::vector<AccessibilityLineSegment>> line_segments_;
   // Null until calculated, since a page may have no filled rectangles.
   std::optional<std::vector<gfx::RectF>> filled_rects_;
+  // Maps page coordinates to pixels without rounding to whole points. Null
+  // until calculated, or if the page can't provide it.
+  std::optional<gfx::Transform> page_to_pixel_transform_;
   bool calculated_annotations_ = false;
   std::vector<Highlight> highlights_;
   bool calculated_page_object_text_run_breaks_ = false;

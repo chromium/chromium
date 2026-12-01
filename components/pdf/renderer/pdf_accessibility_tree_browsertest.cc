@@ -4019,6 +4019,57 @@ TEST_F(PdfAccessibilityTreeTest, HeuristicSuperscriptDetected) {
             trail_text->data().GetTextPosition());
 }
 
+TEST_F(PdfAccessibilityTreeTest, HeuristicSuperscriptDetectedBeforeWordSpace) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+
+  chrome_pdf::AccessibilityTextStyleInfo normal_style = CreateNormalStyle();
+  page_info_.bounds = gfx::Rect(0, 0, 800, 1000);
+
+  // Run 0: Superscript marker "1" at font size 6 (right = 58).
+  // Run 1: Text "with" at font size 10 (x = 72, height = 12). It has no
+  // capitals or descenders, so the word space before it (gap = 14) is wider
+  // than its height.
+  // Runs 2-3: Additional body text to establish median font size 10.
+  SetUpHeuristicAccessibilityTreeDetailed(
+      /*font_sizes=*/{6.0f, 10.0f, 10.0f, 10.0f},
+      {normal_style, normal_style, normal_style, normal_style},
+      MakeCharVector({"1", "with", kLongBodyText, "body2"}),
+      {gfx::RectF(50.0f, 97.0f, 8.0f, 10.0f),
+       gfx::RectF(72.0f, 100.0f, 40.0f, 12.0f),
+       gfx::RectF(50.0f, 140.0f, 200.0f, 15.0f),
+       gfx::RectF(50.0f, 160.0f, 200.0f, 15.0f)});
+
+  const ui::AXNode* pdf_root = pdf_accessibility_tree_->GetRoot();
+  ASSERT_GT(pdf_root->GetChildCount(), 1u);
+  const ui::AXNode* page = pdf_root->GetChildAtIndex(1u);
+  ASSERT_NE(nullptr, page);
+  ASSERT_GT(page->GetChildCount(), 0u);
+
+  const ui::AXNode* first_block = page->GetChildAtIndex(0u);
+  ASSERT_NE(nullptr, first_block);
+  EXPECT_EQ(ax::mojom::Role::kParagraph, first_block->GetRole());
+  ASSERT_EQ(2u, first_block->GetChildCount());
+
+  const ui::AXNode* sup_text = first_block->GetChildAtIndex(0u);
+  ASSERT_NE(nullptr, sup_text);
+  EXPECT_EQ(ax::mojom::Role::kStaticText, sup_text->GetRole());
+  EXPECT_TRUE(sup_text->GetStringAttribute(ax::mojom::StringAttribute::kName)
+                  .starts_with("1"));
+  EXPECT_EQ(ax::mojom::TextPosition::kSuperscript,
+            sup_text->data().GetTextPosition());
+
+  const ui::AXNode* trail_text = first_block->GetChildAtIndex(1u);
+  ASSERT_NE(nullptr, trail_text);
+  EXPECT_EQ(ax::mojom::Role::kStaticText, trail_text->GetRole());
+  EXPECT_TRUE(trail_text->GetStringAttribute(ax::mojom::StringAttribute::kName)
+                  .starts_with("with"));
+  EXPECT_EQ(ax::mojom::TextPosition::kNone,
+            trail_text->data().GetTextPosition());
+}
+
 TEST_F(PdfAccessibilityTreeTest, HeuristicSubscriptDetected) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures(

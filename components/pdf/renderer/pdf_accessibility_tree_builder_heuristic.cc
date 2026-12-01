@@ -191,6 +191,14 @@ constexpr size_t kMaxSuperOrSubScriptCharCount = 8;
 // vertical span.
 constexpr float kSuperOrSubScriptVerticalToleranceRatio = 0.10f;
 
+// Maximum horizontal gap (as a fraction of the host run's height) between a
+// superscript or subscript run and its host run.
+//
+// Leaves room for a word space between them. A host with no capitals or
+// descenders, such as "with", has a glyph box well under its font size, while a
+// space in a monospace font such as Courier is 0.6 em wide.
+constexpr float kMaxSuperOrSubScriptHorizontalGapRatio = 1.5f;
+
 // Tolerance used for comparisons, so that values that differ only by floating
 // point imprecision compare as equal.
 constexpr float kComparisonEpsilon = 0.01f;
@@ -963,7 +971,8 @@ ax::mojom::TextPosition ClassifySuperOrSubScriptRelativeToHost(
   const float horizontal_gap =
       std::max(candidate.bounds.x() - host.bounds.right(),
                host.bounds.x() - candidate.bounds.right());
-  if (horizontal_gap > host.bounds.height()) {
+  if (horizontal_gap >
+      host.bounds.height() * kMaxSuperOrSubScriptHorizontalGapRatio) {
     return ax::mojom::TextPosition::kNone;
   }
 
