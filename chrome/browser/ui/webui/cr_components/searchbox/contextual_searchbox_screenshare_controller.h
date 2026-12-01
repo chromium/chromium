@@ -5,6 +5,8 @@
 #ifndef CHROME_BROWSER_UI_WEBUI_CR_COMPONENTS_SEARCHBOX_CONTEXTUAL_SEARCHBOX_SCREENSHARE_CONTROLLER_H_
 #define CHROME_BROWSER_UI_WEBUI_CR_COMPONENTS_SEARCHBOX_CONTEXTUAL_SEARCHBOX_SCREENSHARE_CONTROLLER_H_
 
+#include <stdint.h>
+
 #include <memory>
 #include <optional>
 #include <string>
@@ -34,10 +36,12 @@
 namespace content {
 class WebContents;
 namespace desktop_capture {
+class RetainedNativeScreenCaptureSession;
 class ScreenshotCaptureRequest;
-}
+}  // namespace desktop_capture
 }  // namespace content
 
+class CachedScreenSessionStore;
 class DesktopMediaPickerController;
 class DesktopMediaPickerFactory;
 
@@ -190,6 +194,18 @@ class ContextualSearchboxScreenshareController {
       content::DesktopMediaID source,
       StartScreenshareCallback callback,
       std::optional<RegionCaptureSource> region_capture_source);
+  // Takes the screenshot through `session`, which the store of `web_contents_`
+  // caches for `display_id`, and evicts the session if it cannot be captured.
+  void CaptureAndUploadScreenshotFromCachedSession(
+      content::desktop_capture::RetainedNativeScreenCaptureSession& session,
+      int64_t display_id,
+      StartScreenshareCallback callback,
+      std::optional<RegionCaptureSource> region_capture_source);
+  void OnCachedSessionScreenshotCaptured(
+      int64_t display_id,
+      StartScreenshareCallback callback,
+      std::optional<RegionCaptureSource> region_capture_source,
+      const SkBitmap& bitmap);
   void OnScreenshotCaptured(
       StartScreenshareCallback callback,
       std::optional<RegionCaptureSource> region_capture_source,
@@ -201,6 +217,15 @@ class ContextualSearchboxScreenshareController {
   void NotifyScreensharePickerOpened();
   void NotifyScreensharePickerClosed();
   bool IsScreenshareInProgress() const;
+  // Returns the store that caches the sessions of the screens that the user
+  // picked, or nullptr if `web_contents_` has no such store.
+  CachedScreenSessionStore* GetCachedScreenSessionStore();
+  // Retains the native picker session `media_id` for `display_id` if it is a
+  // picked screen and `web_contents_` has a store; returns nullptr otherwise.
+  content::desktop_capture::RetainedNativeScreenCaptureSession*
+  TryRetainScreenSession(int64_t display_id,
+                         const content::DesktopMediaID& media_id);
+  void EvictCachedScreenSession(int64_t display_id);
 #endif
 
   raw_ptr<content::WebContents> web_contents_;

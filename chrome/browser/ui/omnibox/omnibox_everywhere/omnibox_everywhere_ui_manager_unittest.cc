@@ -100,6 +100,10 @@
 #include "ui/views/win/hwnd_util.h"
 #endif
 
+#if BUILDFLAG(IS_MAC)
+#include "chrome/browser/ui/webui/cr_components/searchbox/cached_screen_session_store.h"
+#endif
+
 namespace omnibox_everywhere {
 
 namespace {
@@ -684,6 +688,17 @@ TEST_F(OmniboxEverywhereUIManagerTest, FileChooserStateTracking) {
   EXPECT_FALSE(ui_manager->IsModalOpenForTesting(Modal::kFileChooser));
   EXPECT_FALSE(ui_manager->web_contents()->ShouldIgnoreInputEventsForTesting());
 }
+
+#if BUILDFLAG(IS_MAC)
+TEST_F(OmniboxEverywhereUIManagerTest, CreatesCachedScreenSessionStore) {
+  auto ui_manager = CreateUIManager();
+  ui_manager->ShowForProfile(&profile_, GetContext());
+  ASSERT_TRUE(ui_manager->web_contents());
+
+  EXPECT_TRUE(
+      CachedScreenSessionStore::FromWebContents(ui_manager->web_contents()));
+}
+#endif  // BUILDFLAG(IS_MAC)
 
 TEST_F(OmniboxEverywhereUIManagerTest, DismissOnDeactivationInEphemeralMode) {
   if (g_browser_process && g_browser_process->local_state()) {
