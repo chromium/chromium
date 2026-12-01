@@ -146,7 +146,7 @@ void RemoteActorCredentialSharingImpl::RequestAgentAuthentication(
     const std::string& gaia_id,
     const std::string& domain,
     const std::string& task_id,
-    chrome::mojom::RequestAgentAuthenticationOptionsPtr /*options*/,
+    chrome::mojom::RequestAgentAuthenticationOptionsPtr options,
     RequestAgentAuthenticationCallback callback) {
   if (!ValidateRequestPreconditions(gaia_id, domain, task_id)) {
     RespondWithError(std::move(callback));
@@ -211,6 +211,8 @@ void RemoteActorCredentialSharingImpl::RequestAgentAuthentication(
   controller_->SetActorParameters(actor_config_->actor_type,
                                   actor_config_->oauth_client_id,
                                   actor_config_->task_namespace_id);
+  controller_->SetUserHasAlreadyConsented(options &&
+                                          options->user_has_already_consented);
   controller_->Start(
       gaia_id, domain, task_id,
       base::BindOnce(&RemoteActorCredentialSharingImpl::OnShareCompleted,
