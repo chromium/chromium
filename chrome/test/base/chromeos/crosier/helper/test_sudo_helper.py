@@ -28,6 +28,7 @@ import os
 from pathlib import Path
 import resource
 import socket
+import struct
 import subprocess
 import sys
 import threading
@@ -142,8 +143,9 @@ class SessionManagerRunner(threading.Thread):
     original client socket that requests to start the daemon.
     """
 
-    def __init__(self, sock: socket.socket):
+    def __init__(self, sock: socket.socket, browser_pid: int):
         self._sock = sock
+        self._browser_pid = browser_pid
         self._flag = threading.Event()
         self._session_manager_proc = None
         threading.Thread.__init__(self)
@@ -168,6 +170,12 @@ class SessionManagerRunner(threading.Thread):
                 "cros_session_manager",
                 "/sbin/session_manager",
                 ("--chrome-command=%s" % str(THIS_FILE.parent / "fake_chrome")),
+                # The chromeos_integration_tests process acts as the browser
+                # (e.g. calls StartSessionEx), but it is not a child of
+                # session_manager, which only spawns fake_chrome. Pass its PID
+                # so that it passes session_manager's browser-only checks.
+                # See b/537017672.
+                "--test-browser-pid=%d" % self._browser_pid,
             ]
             logging.info("Starting session manager: args=%s", str(args))
             self._session_manager_proc = subprocess.Popen(
@@ -262,7 +270,15 @@ class HelperServer:
 
     def _start_session_manager(self, sock: socket.socket):
         self._ensure_sesion_manager_stopped()
-        self._session_manager_runner = SessionManagerRunner(sock)
+
+        # Get the PID of the client process (i.e. the
+        # chromeos_integration_tests process) to pass it to session_manager.
+        creds = sock.getsockopt(
+            socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i")
+        )
+        pid, _, _ = struct.unpack("3i", creds)
+
+        self._session_manager_runner = SessionManagerRunner(sock, pid)
         self._session_manager_runner.start()
 
     def _stop_session_manager(self, sock: socket.socket):
