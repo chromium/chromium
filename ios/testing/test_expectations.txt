@@ -161,8 +161,6 @@ crbug.com/481633359 [ Device ] ReaderModeTestCase/testSampleContextualChipVisibl
 
 # Migrated from in-source test disable annotations: supervised_user.
 crbug.com/476358542 SupervisedUserWithParentalControlsTestCase/testSupervisedUserSignedOutOnPolicyChange [ Pass Failure ]
-crbug.com/435140688 [ Device ] SupervisedUserWithParentalControlsTestCase/testSupervisedUserWithOnlyAllowCertainSitesFilteringIsBlockedOnFilterChange [ Pass Failure ]
-crbug.com/435140688 [ Device ] SupervisedUserWithParentalControlsTestCase/testSupervisedUserWithAllowAllSitesFilteringIsUnblockedOnFilterChange [ Pass Failure ]
 
 # Migrated from in-source test disable annotations: autofill.
 crbug.com/427699033 [ iOS26 iOS27 iPad Device ] FormInputAccessoryEGTest/testManualFillButtonTitleIsHiddenInCompactMode [ Pass Failure ]

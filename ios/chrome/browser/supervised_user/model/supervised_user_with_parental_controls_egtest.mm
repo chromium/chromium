@@ -495,6 +495,8 @@ static const char* kInterstitialWaitingContent = "Waiting for permission";
 - (void)
     testSupervisedUserWithOnlyAllowCertainSitesFilteringIsBlockedOnFilterChange {
   [self signInSupervisedUser];
+  [FamilyLinkSettingsAppInterface
+      setWebFilterType:supervised_user::WebFilterType::kAllowAllSites];
   GURL safeURL = self.testServer->GetURL(kEchoPath);
   [ChromeEarlGrey loadURL:safeURL];
   [ChromeEarlGrey waitForWebStateContainingText:kEchoContent];
