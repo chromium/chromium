@@ -229,6 +229,15 @@ bool ResourceMultiBufferDataProvider::WillFollowRedirect(
     FailForInvalidResponse(/*cross_origin_failure=*/false);
     return false;  // "this" may be deleted now.
   }
+
+  // Note: Initial `data:` media loads bypass MultiBuffer (handled directly by
+  // `media::MemoryDataSource` and `media::HlsDataSourceProviderImpl`), and
+  // `//net` blocks network HTTP redirects to `data:` URLs in
+  // `URLRequestJob::CanFollowRedirect()`. However, `new_url` can still be a
+  // `data:` URL here via extension `declarativeNetRequest` / `webRequest`
+  // redirect rules (e.g., MV3 content blockers rewriting media requests to
+  // blank `data:` payloads; see crbug.com/587484147) or Service Worker
+  // synthetic redirects (`Response.redirect('data:...', 302)`).
   const KURL& previous_url = redirect_state_.redirects_to.IsEmpty()
                                  ? url_data_->request_url()
                                  : redirect_state_.redirects_to;

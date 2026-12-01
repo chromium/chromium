@@ -3056,6 +3056,49 @@ TEST_F(ResourceMultiBufferDataProviderTest,
   StopWhenLoad();
 }
 
+// Regression test for crbug.com/587484147: extension `declarativeNetRequest`
+// rules can redirect an HTTP(S) media request to a `data:` URL (e.g., MV3
+// content blockers rewriting media loads to blank payloads). Ensure the
+// redirect and response succeed without tripping `CanAcceptDataFrom()` CHECKs.
+TEST_F(ResourceMultiBufferDataProviderTest, AllowsRedirectToDataUrl) {
+  constexpr char kDataMediaUrl[] = "data:audio/mpeg;base64,AAAA";
+  const KURL data_url(kDataMediaUrl);
+
+  security_origin_ = SecurityOrigin::Create(KURL(kHttpUrl));
+  Initialize(kHttpUrl, 0);
+  Start();
+
+  WebURLResponse redirect_response{url_};
+  redirect_response.SetHttpStatusCode(307);
+  ASSERT_TRUE(loader_->WillFollowRedirect(WebURL(data_url), redirect_response));
+
+  std::unique_ptr<MultiBufferReader> reader;
+  EXPECT_CALL(*this, RedirectCallback(testing::NotNull()))
+      .WillOnce([&](const scoped_refptr<UrlData>& new_url_data) {
+        SetUrlData(new_url_data);
+        reader = CreateReader(3);
+      });
+  WebURLResponse data_response{data_url};
+  data_response.SetHttpStatusCode(200);
+  data_response.SetExpectedContentLength(3);
+  data_response.SetType(network::mojom::FetchResponseType::kBasic);
+  loader_->DidReceiveResponse(data_response);
+
+  ASSERT_TRUE(url_data_);
+  EXPECT_EQ(url_data_->url(), data_url);
+  EXPECT_EQ(url_data_->data_origin(), data_url);
+  EXPECT_EQ(url_data_->length(), 3);
+  EXPECT_FALSE(url_data_->HasFailed());
+
+  loader_->DidReceiveData(std::string(3, 'A'));
+  // Completing the small `data:` payload pushes EOS, which causes MultiBuffer
+  // to consume the block and destroy `loader_`.
+  loader_.ExtractAsDangling()->DidFinishLoading();
+  EXPECT_TRUE(url_data_->FullyCached());
+  reader.reset();
+  StopWhenLoad();
+}
+
 // Regression test for b/590518143: responses whose URLs exceeded
 // `url::kMaxURLChars` arrive over Mojo with an empty, non-null `ResponseUrl()`
 // (`KURL(KURL(), "")`). Such responses must be rejected cleanly in

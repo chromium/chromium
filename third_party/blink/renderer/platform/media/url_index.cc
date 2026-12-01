@@ -379,7 +379,8 @@ bool UrlData::CanAcceptDataFrom(const KURL& origin,
 
   if (cors_mode_ == UrlData::CORS_UNSPECIFIED && *data_origin_ != origin) {
     // Compare URLs directly first so identical URLs whose origins serialize as
-    // unique opaque nonces (e.g. `KURL()`, `data:` URLs, or `blob:null/...`
+    // unique opaque nonces (e.g. `KURL()`, `data:` URLs from extension
+    // `declarativeNetRequest` or Service Worker redirects, or `blob:null/...`
     // URLs after `URL.revokeObjectURL()`) always match themselves instead of
     // minting distinct nonces in `SecurityOrigin::AreSameOrigin`.
     if (data_origin_->IsNull() || origin.IsNull() ||
