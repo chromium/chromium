@@ -6,6 +6,7 @@ import("//build/buildflag_header.gni")
 import("//build/config/arm.gni")
 import("//testing/libfuzzer/fuzzer_test.gni")
 import("//testing/test.gni")
+import("//third_party/libaom/libaom_srcs.gni")
 import("//third_party/libaom/libaom_test_srcs.gni")
 import("//third_party/libaom/options.gni")
 import("//third_party/nasm/nasm_assemble.gni")
@@ -33,12 +34,6 @@ if (current_cpu == "x86") {
   cpu_arch_full = current_cpu
 }
 
-if (cpu_arch_full == "x64") {
-  import("//third_party/libaom/libaom_srcs_x64.gni")
-} else {
-  import("//third_party/libaom/libaom_srcs.gni")
-}
-
 if (is_posix || is_fuchsia) {
   # Should cover linux, fuchsia, mac, and ios.
   os_category = "linux"
@@ -56,12 +51,6 @@ libaom_include_dirs = [
 # Private configuration used in building libaom.
 config("libaom_config") {
   include_dirs = libaom_include_dirs
-  if (cpu_arch_full == "x64") {
-    defines = [
-      "HWY_HEADER_ONLY",
-      "HWY_DISABLE_PCLMUL_AES",
-    ]
-  }
 }
 
 # This config is applied to targets that depend on libaom.
@@ -76,7 +65,7 @@ config("libaom_public_config") {
   ]
 }
 
-if (current_cpu == "x86" || cpu_arch_full == "x64") {
+if (current_cpu == "x86" || (current_cpu == "x64" && !is_msan)) {
   nasm_assemble("libaom_nasm") {
     sources = aom_dsp_common_asm_sse2
     sources += aom_dsp_common_asm_ssse3
@@ -84,7 +73,7 @@ if (current_cpu == "x86" || cpu_arch_full == "x64") {
     sources += aom_av1_encoder_asm_sse2
     sources += aom_dsp_encoder_asm_sse2
     sources += aom_dsp_encoder_asm_ssse3
-    if (cpu_arch_full == "x64") {
+    if (current_cpu == "x64") {
       sources += aom_av1_encoder_asm_ssse3_x86_64
       sources += aom_dsp_encoder_asm_sse2_x86_64
       sources += aom_dsp_encoder_asm_ssse3_x86_64
@@ -210,25 +199,6 @@ if (current_cpu == "x86" || cpu_arch_full == "x64") {
     sources += aom_av1_encoder_intrin_avx2
     sources += aom_dsp_encoder_intrin_avx2
   }
-
-  if (cpu_arch_full == "x64") {
-    source_set("libaom_intrinsics_avx512") {
-      check_includes = false
-      configs -= [ "//build/config/compiler:chromium_code" ]
-      configs += [ "//build/config/compiler:no_chromium_code" ]
-      configs += [ ":libaom_config" ]
-      configs -= [ "//build/config/compiler:default_init_stack_vars" ]
-      if (is_win) {
-        cflags = [ "/arch:AVX512" ]
-      } else {
-        cflags = [ "-march=skylake-avx512" ]
-      }
-      sources = aom_av1_common_intrin_avx512
-      sources += aom_dsp_common_intrin_avx512
-      sources += aom_av1_encoder_intrin_avx512
-      sources += aom_dsp_encoder_intrin_avx512
-    }
-  }
 }
 
 if (current_cpu == "arm64" || current_cpu == "arm64e" ||
@@ -342,9 +312,6 @@ static_library("libaom") {
   sources += aom_util_sources
   sources += aom_av1_encoder_sources
   sources += aom_dsp_encoder_sources
-  if (cpu_arch_full == "x64") {
-    sources += aom_highway_sources
-  }
   if (use_fuzzing_engine) {
     # Note this is inherited from OSS-Fuzz where the fuzzers were being run
     # with a 2 GB total allocation limit.
@@ -359,7 +326,7 @@ static_library("libaom") {
     defines += [ "DO_RANGE_CHECK_CLAMP=1" ]
   }
   deps = []
-  if (current_cpu == "x86" || cpu_arch_full == "x64") {
+  if (current_cpu == "x86" || (current_cpu == "x64" && !is_msan)) {
     deps += [
       ":libaom_intrinsics_avx",
       ":libaom_intrinsics_avx2",
@@ -370,9 +337,6 @@ static_library("libaom") {
       ":libaom_intrinsics_ssse3",
       ":libaom_nasm",
     ]
-    if (cpu_arch_full == "x64") {
-      deps += [ ":libaom_intrinsics_avx512" ]
-    }
   }
   if (current_cpu == "arm64" || current_cpu == "arm64e" ||
       cpu_arch_full == "arm-neon") {
