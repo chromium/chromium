@@ -202,6 +202,21 @@ struct RawPtrBackupRefImpl {
     // use if we were to un-ban a super-page.
   }
 
+  // Returns false only when `wrapped_ptr` is null or resides in the
+  // BackupRefPtr pool with its allocator-held bit cleared. Caller must hold a
+  // live BackupRefPtr reference if `wrapped_ptr` may be concurrently freed.
+  template <typename T>
+  PA_ALWAYS_INLINE static bool IsWrappedPtrAliveForTesting(T* wrapped_ptr) {
+    if (!wrapped_ptr) {
+      return false;
+    }
+    uintptr_t address = partition_alloc::UntagPtr(UnpoisonPtr(wrapped_ptr));
+    if (IsSupportedAndNotNull(address)) {
+      return IsPointeeAlive(address);
+    }
+    return true;
+  }
+
   // Unwraps the pointer, while asserting that memory hasn't been freed. The
   // function is allowed to crash on nullptr.
   template <typename T>

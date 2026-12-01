@@ -84,6 +84,12 @@ struct RawPtrHookableImpl {
     }
   }
 
+  template <typename T>
+  PA_ALWAYS_INLINE static constexpr bool IsWrappedPtrAliveForTesting(
+      T* wrapped_ptr) {
+    return wrapped_ptr != nullptr;
+  }
+
   // Unwraps the pointer, while asserting that memory hasn't been freed. The
   // function is allowed to crash on nullptr.
   template <typename T>

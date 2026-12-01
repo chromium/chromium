@@ -1843,6 +1843,30 @@ TEST_F(BackupRefPtrTest, SameSlotAssignmentWhenDangling) {
             1U);
 }
 
+TEST_F(BackupRefPtrTest, IsWrappedPtrAliveForTesting) {
+  using Impl = RawPtrBackupRefImpl</*AllowDangling=*/true>;
+  EXPECT_FALSE(Impl::IsWrappedPtrAliveForTesting<uint64_t>(nullptr));
+
+  uint64_t stack_value = 42;
+  EXPECT_TRUE(Impl::IsWrappedPtrAliveForTesting(&stack_value));
+
+  struct Pair {
+    uint64_t first;
+    uint64_t second;
+  };
+  auto* ptr = static_cast<Pair*>(allocator_.root()->Alloc(sizeof(Pair), ""));
+  raw_ptr<Pair, DisableDanglingPtrDetection> wrapped_ptr = ptr;
+  uint64_t* interior_ptr = &ptr->second;
+  EXPECT_TRUE(Impl::IsWrappedPtrAliveForTesting(ptr));
+  EXPECT_TRUE(Impl::IsWrappedPtrAliveForTesting(interior_ptr));
+
+  allocator_.root()->Free(ptr);
+  EXPECT_FALSE(Impl::IsWrappedPtrAliveForTesting(ptr));
+  EXPECT_FALSE(Impl::IsWrappedPtrAliveForTesting(interior_ptr));
+
+  wrapped_ptr = nullptr;
+}
+
 void RunBackupRefPtrImplAdvanceTest(
     partition_alloc::PartitionAllocator& allocator,
     size_t requested_size) {
