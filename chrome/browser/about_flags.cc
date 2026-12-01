@@ -6902,11 +6902,6 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kOmniboxFuseboxUserEdGuidedTourDescription, kOsAndroid,
      FEATURE_VALUE_TYPE(omnibox::kOmniboxFuseboxUserEdGuidedTour)},
 
-    {"omnibox-aim-image-downscaling",
-     flag_descriptions::kOmniboxAimImageDownscalingName,
-     flag_descriptions::kOmniboxAimImageDownscalingDescription, kOsAndroid,
-     FEATURE_VALUE_TYPE(omnibox::kOmniboxAimImageDownscaling)},
-
     {"omnibox-disable-tabs-for-canvas",
      flag_descriptions::kOmniboxDisableTabsForCanvasName,
      flag_descriptions::kOmniboxDisableTabsForCanvasDescription, kOsAndroid,

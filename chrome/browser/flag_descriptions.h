@@ -3636,12 +3636,6 @@ inline constexpr char kOmniboxEarlyInflationDescription[] =
     "background thread as soon as the omnibox is created, and is never "
     "inflated synchronously as a fallback.";
 
-inline constexpr char kOmniboxAimImageDownscalingName[] =
-    "Omnibox AIM Image Downscaling";
-inline constexpr char kOmniboxAimImageDownscalingDescription[] =
-    "When enabled, AIM image attachments will be downscaled on load before"
-    " reaching the C++ side.";
-
 inline constexpr char kOmniboxForceAllowedToBeDefaultName[] =
     "Omnibox Force Allowed To Be Default";
 inline constexpr char kOmniboxForceAllowedToBeDefaultDescription[] =
