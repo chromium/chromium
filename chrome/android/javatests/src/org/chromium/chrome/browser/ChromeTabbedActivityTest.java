@@ -69,7 +69,6 @@ import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.incognito.IncognitoWindowNightModeStateProvider;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.PersistedInstanceType;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestratorFactory;
-import org.chromium.chrome.browser.multiwindow.MultiWindowTestHelper;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
 import org.chromium.chrome.browser.night_mode.NightModeStateProvider;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
@@ -94,6 +93,8 @@ import org.chromium.chrome.browser.url_constants.UrlOverrideUtils;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
+import org.chromium.chrome.test.transit.page.CtaPageStation;
+import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.components.browser_ui.widget.gesture.BackPressHandler;
 import org.chromium.components.tab_group_sync.LocalTabGroupId;
 import org.chromium.components.tab_group_sync.SavedTabGroup;
@@ -143,11 +144,12 @@ public class ChromeTabbedActivityTest {
     @Mock private TabModel mMockIncognitoModel;
     @Mock private Tab mMockTab;
     private ChromeTabbedActivity mActivity;
+    private WebPageStation mPage;
 
     @Before
     public void setUp() {
-        mActivityTestRule.startOnBlankPage();
-        mActivity = mActivityTestRule.getActivity();
+        mPage = mActivityTestRule.startOnBlankPage();
+        mActivity = mPage.getActivity();
         assertNotNull(mActivity);
 
         // Generic stubbing for restore tab tests.
@@ -1377,8 +1379,9 @@ public class ChromeTabbedActivityTest {
         intent.setClass(mActivity, ChromeTabbedActivity.class);
 
         final ChromeTabbedActivity activity2 =
-                MultiWindowTestHelper.waitForNewChromeTabbedActivity(
-                        () -> mActivity.getApplicationContext().startActivity(intent));
+                mPage.startActivityTo(intent)
+                        .reach(CtaPageStation.newGenericBuilder().inNewWindow())
+                        .getActivity();
 
         MultiWindowUtils.getInstance().setIsInMultiWindowModeForTesting(true);
 

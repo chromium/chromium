@@ -135,14 +135,16 @@ public class TabContextMenuItemDelegateTest {
         createContextMenuForCurrentTab();
 
         // Open a new window when there is only one existing window.
-        MultiWindowTestHelper.waitForNewChromeTabbedActivity(
-                () ->
-                        mContextMenuDelegate.openInOtherWindow(
-                                new GURL("about:blank"),
-                                new Referrer("about:blank", 0),
-                                /* isIncognito= */ false,
-                                /* preferNew= */ false,
-                                /* additionalNavigationParams= */ null));
+        mInitialPage
+                .runOnUiThreadTo(
+                        () ->
+                                mContextMenuDelegate.openInOtherWindow(
+                                        new GURL("about:blank"),
+                                        new Referrer("about:blank", 0),
+                                        /* isIncognito= */ false,
+                                        /* preferNew= */ false,
+                                        /* additionalNavigationParams= */ null))
+                .reach(CtaPageStation.newGenericBuilder().inNewWindow());
 
         // Don't show instance picker dialog when there is only one other window.
         ThreadUtils.runOnUiThreadBlocking(
@@ -160,7 +162,10 @@ public class TabContextMenuItemDelegateTest {
 
         // Create a third window. The instance picker dialog should be shown when there are at least
         // two other windows.
-        MultiWindowTestHelper.createNewChromeTabbedActivity(mActivityTestRule.getActivity());
+        mInitialPage
+                .startActivityTo(
+                        MultiWindowTestHelper.createNewWindowIntent(mInitialPage.getActivity()))
+                .reach(CtaPageStation.newGenericBuilder().inNewWindow());
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     mContextMenuDelegate.openInOtherWindow(
@@ -186,14 +191,16 @@ public class TabContextMenuItemDelegateTest {
     public void testOpenInOtherWindow_PreferNew_CreatesNewWindow() {
         createContextMenuForCurrentTab();
 
-        MultiWindowTestHelper.waitForNewChromeTabbedActivity(
-                () ->
-                        mContextMenuDelegate.openInOtherWindow(
-                                new GURL("about:blank"),
-                                new Referrer("about:blank", 0),
-                                /* isIncognito= */ false,
-                                /* preferNew= */ true,
-                                /* additionalNavigationParams= */ null));
+        mInitialPage
+                .runOnUiThreadTo(
+                        () ->
+                                mContextMenuDelegate.openInOtherWindow(
+                                        new GURL("about:blank"),
+                                        new Referrer("about:blank", 0),
+                                        /* isIncognito= */ false,
+                                        /* preferNew= */ true,
+                                        /* additionalNavigationParams= */ null))
+                .reach(CtaPageStation.newGenericBuilder().inNewWindow());
     }
 
     @Test

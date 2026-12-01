@@ -12,7 +12,6 @@ import static org.junit.Assert.assertTrue;
 
 import static org.chromium.base.ThreadUtils.runOnUiThreadBlocking;
 import static org.chromium.chrome.browser.app.tabmodel.PersistentStoreMigrationManagerImpl.MANAGER_VERSION;
-import static org.chromium.chrome.browser.multiwindow.MultiWindowTestHelper.createNewChromeTabbedActivity;
 import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.TAB_PERSISTENCE_CURRENT_AUTHORITATIVE_STORE;
 import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.TAB_PERSISTENCE_STORE_MANAGER_VERSION;
 import static org.chromium.chrome.browser.tabwindow.TabWindowManager.ARCHIVED_WINDOW_TAG;
@@ -28,8 +27,6 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-import org.chromium.base.ActivityState;
-import org.chromium.base.ApplicationStatus;
 import org.chromium.base.CallbackUtils;
 import org.chromium.base.Holder;
 import org.chromium.base.shared_preferences.SharedPreferencesManager;
@@ -38,9 +35,9 @@ import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DoNotBatch;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.MinAndroidSdkLevel;
-import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.multiwindow.MultiWindowTestHelper;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -57,7 +54,6 @@ import org.chromium.chrome.browser.tabmodel.HeadlessTabModelSelectorImpl;
 import org.chromium.chrome.browser.tabmodel.PersistentStoreMigrationManager.StoreType;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
-import org.chromium.chrome.browser.tabmodel.TabModelUtils;
 import org.chromium.chrome.browser.tabmodel.TabbedModeTabPersistencePolicy;
 import org.chromium.chrome.browser.tabpersistence.TabMetadataFileManager;
 import org.chromium.chrome.browser.tabpersistence.TabStateDirectory;
@@ -65,6 +61,8 @@ import org.chromium.chrome.browser.tabwindow.TabWindowManager;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
+import org.chromium.chrome.test.transit.page.CtaPageStation;
+import org.chromium.chrome.test.transit.page.WebPageStation;
 
 import java.io.File;
 import java.util.List;
@@ -188,7 +186,7 @@ public class PersistentStoreCleanerTest {
     @MediumTest
     @MinAndroidSdkLevel(VERSION_CODES.S)
     public void cleanUnusedWindowsRemovesUnusedWindowData() throws Exception {
-        startActivityAndInitialize();
+        WebPageStation page = startActivityAndInitialize();
         CriteriaHelper.pollUiThread(
                 () -> TabWindowManagerSingleton.getInstance().isAllTabStateInitialized());
 
@@ -209,15 +207,11 @@ public class PersistentStoreCleanerTest {
                 runOnUiThreadBlocking(() -> mActivityTestRule.getActivity().getTabContentManager());
 
         MultiWindowUtils.setMaxInstancesForTesting(5);
-        CallbackHelper initHelper = new CallbackHelper();
-        ChromeTabbedActivity activity = mActivityTestRule.getActivity();
-        ChromeTabbedActivity unusedActivity = createNewChromeTabbedActivity(activity);
-        TabModelSelector unusedTabModelSelector = unusedActivity.getTabModelSelector();
-        runOnUiThreadBlocking(
-                () ->
-                        TabModelUtils.runOnTabStateInitialized(
-                                initHelper::notifyCalled, unusedTabModelSelector));
-        initHelper.waitForOnly();
+        CtaPageStation unusedPage =
+                page.startActivityTo(
+                                MultiWindowTestHelper.createNewWindowIntent(page.getActivity()))
+                        .reach(CtaPageStation.newGenericBuilder().inNewWindow());
+        TabModelSelector unusedTabModelSelector = unusedPage.getTabModelSelector();
 
         runOnUiThreadBlocking(
                 () -> {
@@ -245,11 +239,7 @@ public class PersistentStoreCleanerTest {
         beforeCleanHelper.waitForOnly();
         assertEquals(Integer.valueOf(2), beforeCountHolder.get());
 
-        unusedActivity.finishAndRemoveTask();
-        CriteriaHelper.pollUiThread(
-                () ->
-                        ApplicationStatus.getStateForActivity(unusedActivity)
-                                == ActivityState.DESTROYED);
+        unusedPage.runTo(() -> unusedPage.getActivity().finishAndRemoveTask()).reachLastStop();
 
         // After an activity is destroyed, the selector should become headless.
         CriteriaHelper.pollUiThread(
@@ -627,18 +617,18 @@ public class PersistentStoreCleanerTest {
         assertTrue(archivedMetadataFile.exists());
     }
 
-    private void startActivityAndInitialize() {
-        mActivityTestRule.startOnBlankPage();
+    private WebPageStation startActivityAndInitialize() {
+        WebPageStation page = mActivityTestRule.startOnBlankPage();
         runOnUiThreadBlocking(
                 () -> {
                     mProfile =
-                            mActivityTestRule
-                                    .getActivity()
+                            page.getActivity()
                                     .getProfileProviderSupplier()
                                     .get()
                                     .getOriginalProfile();
                     mService = TabStateStorageServiceFactory.getForProfile(mProfile);
                 });
+        return page;
     }
 
     private TabModelOrchestrator getOrchestrator() {
