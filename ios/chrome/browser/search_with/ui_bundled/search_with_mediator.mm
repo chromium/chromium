@@ -226,7 +226,8 @@ void LogSelectedNumberChar(NSUInteger textLength) {
 - (void)addItemWithResponse:(WebSelectionResponse*)response
                    webState:(base::WeakPtr<web::WebState>)weakWebState
                  completion:(ProceduralBlockWithItemArray)completion {
-  if (!response.valid) {
+  if (!response.valid || !_templateURLService ||
+      !_templateURLService->GetDefaultSearchProvider()) {
     completion(@[]);
     return;
   }

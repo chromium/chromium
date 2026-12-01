@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/search_with/ui_bundled/search_with_mediator.h"
 
 #import "base/memory/raw_ptr.h"
+#import "base/memory/weak_ptr.h"
 #import "base/test/scoped_feature_list.h"
 #import "components/contextual_search/contextual_search_service.h"
 #import "components/contextual_search/pref_names.h"
@@ -25,7 +26,9 @@
 #import "ios/chrome/browser/shared/public/commands/open_new_tab_command.h"
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
+#import "ios/chrome/browser/web_selection/model/web_selection_response.h"
 #import "ios/web/public/test/web_task_environment.h"
+#import "ios/web/public/web_state.h"
 #import "net/base/url_util.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
@@ -35,6 +38,9 @@
 
 @interface SearchWithMediator (Testing)
 - (NSString*)buttonTitle;
+- (void)addItemWithResponse:(WebSelectionResponse*)response
+                   webState:(base::WeakPtr<web::WebState>)weakWebState
+                 completion:(void (^)(NSArray<UIMenuElement*>*))completion;
 - (void)executeSearchForText:(NSString*)text
     allowedByDataControlsRulesPolicy:(BOOL)allowedByDataControlsRulesPolicy;
 @end
@@ -272,4 +278,31 @@ TEST_F(SearchWithMediatorTest,
   EXPECT_FALSE(agent->IsSessionActive());
 
   [mediator shutdown];
+}
+
+// Tests that no item is added when the default search engine is disabled while
+// the selection is fetched.
+TEST_F(SearchWithMediatorTest, AddsNoItemWithoutDefaultSearchEngine) {
+  SearchWithMediator* mediator = [[SearchWithMediator alloc]
+      initWithTemplateURLService:template_url_service_
+           aimEligibilityService:nullptr
+            cobrowseBrowserAgent:nullptr
+         contextualSearchService:nullptr
+                     prefService:profile_->GetPrefs()
+                       incognito:NO];
+  template_url_service_->ApplyDefaultSearchChangeForTesting(
+      nullptr, DefaultSearchManager::FROM_POLICY);
+  ASSERT_FALSE(template_url_service_->GetDefaultSearchProvider());
+  id response = OCMClassMock([WebSelectionResponse class]);
+  OCMStub([response isValid]).andReturn(YES);
+  OCMStub([response selectedText]).andReturn(@"selected_text");
+
+  __block NSArray<UIMenuElement*>* items = nil;
+  [mediator addItemWithResponse:response
+                       webState:base::WeakPtr<web::WebState>()
+                     completion:^(NSArray<UIMenuElement*>* elements) {
+                       items = elements;
+                     }];
+
+  EXPECT_NSEQ(@[], items);
 }
