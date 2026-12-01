@@ -172,7 +172,8 @@ bool UrlData::MergeFrom(const scoped_refptr<UrlData>& other) {
   // does not report the same length, to prevent splicing responses from
   // resources of different sizes onto the same UrlData.
   if (!HasCompatibleLength(other->length_) ||
-      !other->HasCompatibleLength(length_)) {
+      !other->HasCompatibleLength(length_) ||
+      encoded_content_length_ != other->encoded_content_length_) {
     return false;
   }
   if (other->data_origin_.has_value()) {
@@ -217,6 +218,13 @@ void UrlData::set_length(int64_t length) {
   }
 }
 
+void UrlData::set_encoded_content_length(int64_t length) {
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  if (length != kPositionNotSpecified) {
+    encoded_content_length_ = length;
+  }
+}
+
 bool UrlData::HasCompatibleLength(int64_t length) const {
   return length_ == kPositionNotSpecified || length_ == length;
 }
@@ -253,6 +261,11 @@ void UrlData::RedirectTo(const scoped_refptr<UrlData>& url_data) {
         url_data->HasCompatibleLength(length_));
   // Copy any cached data over to the new location.
   url_data->multibuffer()->MergeFrom(multibuffer());
+  if (encoded_content_length_ != kPositionNotSpecified &&
+      url_data->encoded_content_length_ == kPositionNotSpecified &&
+      url_data->length_ == kPositionNotSpecified) {
+    url_data->set_encoded_content_length(encoded_content_length_);
+  }
   url_data->set_length(length_);
   url_data->set_is_cors_cross_origin(is_cors_cross_origin());
   if (has_cross_origin_redirect()) {

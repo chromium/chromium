@@ -180,6 +180,10 @@ class PLATFORM_EXPORT UrlData : public RefCounted<UrlData> {
   // Length of data associated with url or |kPositionNotSpecified|
   int64_t length() const { return length_; }
 
+  // Wire Content-Length reported by a content-encoded 200 OK response, or
+  // |kPositionNotSpecified| if none has been recorded.
+  int64_t encoded_content_length() const { return encoded_content_length_; }
+
   // Returns true if this UrlData has not yet had a length set, or if |length|
   // matches the existing length.
   bool HasCompatibleLength(int64_t length) const;
@@ -229,6 +233,7 @@ class PLATFORM_EXPORT UrlData : public RefCounted<UrlData> {
 
   // Setters.
   void set_length(int64_t length);
+  void set_encoded_content_length(int64_t length);
   void set_cacheable(bool cacheable);
   void set_valid_until(base::Time valid_until);
   void set_range_supported();
@@ -330,6 +335,11 @@ class PLATFORM_EXPORT UrlData : public RefCounted<UrlData> {
 
   // Length of resource this url points to. (in bytes)
   int64_t length_;
+
+  // Wire Content-Length reported by a content-encoded 200 OK response, kept
+  // separate from `length_` because `DidFinishLoading()` updates `length_` to
+  // the decoded byte count.
+  int64_t encoded_content_length_ = kPositionNotSpecified;
 
   // Number of bytes read from this resource.
   int64_t bytes_read_from_cache_ = 0;

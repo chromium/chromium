@@ -3056,6 +3056,166 @@ TEST_F(ResourceMultiBufferDataProviderTest,
   StopWhenLoad();
 }
 
+TEST_F(ResourceMultiBufferDataProviderTest,
+       ServiceWorkerGzipOkResponseReplayPreservesDecodedLength) {
+  constexpr int64_t kEncodedLength = 70290;
+  constexpr int64_t kDecodedLength = 81083;
+
+  url_index_ = std::make_unique<UrlIndex>(
+      &fetch_context_, task_environment_.GetMainThreadTaskRunner());
+  Initialize(kHttpUrl, 0);
+  auto reader = CreateReader(kDecodedLength);
+  task_environment_.FastForwardUntilNoTasksRemain();
+  ASSERT_TRUE(loader_);
+  Start();
+
+  auto make_gzip_response = [&]() {
+    WebURLResponse response(url_);
+    response.SetHttpStatusCode(kHttpOK);
+    response.SetHttpHeaderField(WebString::FromUtf8("Accept-Ranges"),
+                                WebString::FromUtf8("bytes"));
+    response.SetHttpHeaderField(WebString::FromUtf8("Content-Encoding"),
+                                WebString::FromUtf8("gzip"));
+    response.SetExpectedContentLength(kEncodedLength);
+    response.SetWasFetchedViaServiceWorker(true);
+    response.SetUrlListViaServiceWorker(std::vector<WebURL>{url_});
+    return response;
+  };
+
+  // First play receives the compressed wire Content-Length in headers, then
+  // updates `url_data_->length()` to the decoded byte count at EOF.
+  EXPECT_CALL(*this, RedirectCallback(_)).Times(0);
+  loader_->DidReceiveResponse(make_gzip_response());
+  EXPECT_EQ(url_data_->length(), kEncodedLength);
+  EXPECT_EQ(url_data_->encoded_content_length(), kEncodedLength);
+
+  loader_->DidReceiveData(std::string(kDecodedLength, 'a'));
+  loader_.ExtractAsDangling()->DidFinishLoading();
+  EXPECT_EQ(url_data_->length(), kDecodedLength);
+  EXPECT_EQ(url_data_->encoded_content_length(), kEncodedLength);
+  EXPECT_FALSE(url_data_->HasFailed());
+
+  // Replay after eviction issues a fresh Range: bytes=0- request on the same
+  // UrlData and receives the unchanged cached gzip response. It must succeed
+  // without overwriting the decoded length back to the compressed length.
+  reader.reset();
+  task_environment_.FastForwardUntilNoTasksRemain();
+  ASSERT_TRUE(url_data_->multibuffer()->map().empty());
+  auto replay_loader = std::make_unique<ResourceMultiBufferDataProvider>(
+      url_data_.get(), /*pos=*/0, /*is_client_audio_element=*/true,
+      task_environment_.GetMainThreadTaskRunner());
+  loader_ = replay_loader.get();
+  url_data_->multibuffer()->AddProvider(std::move(replay_loader));
+  reader = CreateReader(kDecodedLength);
+  Start();
+
+  loader_->DidReceiveResponse(make_gzip_response());
+  EXPECT_EQ(url_data_->length(), kDecodedLength);
+  EXPECT_EQ(url_data_->encoded_content_length(), kEncodedLength);
+  EXPECT_FALSE(url_data_->HasFailed());
+
+  loader_->DidReceiveData(std::string(kDecodedLength, 'a'));
+  loader_.ExtractAsDangling()->DidFinishLoading();
+  EXPECT_EQ(url_data_->length(), kDecodedLength);
+  EXPECT_FALSE(url_data_->HasFailed());
+
+  reader.reset();
+  StopWhenLoad();
+}
+
+TEST_F(ResourceMultiBufferDataProviderTest,
+       ContentEncodedOkResponseRejectsMismatchedLengths) {
+  constexpr int64_t kEncodedLength = 70290;
+  constexpr int64_t kDecodedLength = 81083;
+
+  auto make_response = [&](int64_t content_length,
+                           const char* content_encoding) {
+    WebURLResponse response(url_);
+    response.SetHttpStatusCode(kHttpOK);
+    response.SetHttpHeaderField(WebString::FromUtf8("Accept-Ranges"),
+                                WebString::FromUtf8("bytes"));
+    if (content_encoding) {
+      response.SetHttpHeaderField(WebString::FromUtf8("Content-Encoding"),
+                                  WebString::FromUtf8(content_encoding));
+    }
+    response.SetExpectedContentLength(content_length);
+    response.SetWasFetchedViaServiceWorker(true);
+    response.SetUrlListViaServiceWorker(std::vector<WebURL>{url_});
+    return response;
+  };
+
+  auto run_after_gzip_load = [&](const WebURLResponse& follow_up) {
+    url_index_ = std::make_unique<UrlIndex>(
+        &fetch_context_, task_environment_.GetMainThreadTaskRunner());
+    Initialize(kHttpUrl, 0);
+    auto reader = CreateReader(kDecodedLength);
+    task_environment_.FastForwardUntilNoTasksRemain();
+    ASSERT_TRUE(loader_);
+    Start();
+
+    loader_->DidReceiveResponse(make_response(kEncodedLength, "gzip"));
+    loader_->DidReceiveData(std::string(kDecodedLength, 'a'));
+    loader_.ExtractAsDangling()->DidFinishLoading();
+    ASSERT_EQ(url_data_->length(), kDecodedLength);
+
+    auto replay_loader = std::make_unique<ResourceMultiBufferDataProvider>(
+        url_data_.get(), /*pos=*/0, /*is_client_audio_element=*/true,
+        task_environment_.GetMainThreadTaskRunner());
+    loader_ = replay_loader.get();
+    url_data_->multibuffer()->AddProvider(std::move(replay_loader));
+    Start();
+
+    EXPECT_CALL(*this, RedirectCallback(scoped_refptr<UrlData>(nullptr)));
+    loader_->DidReceiveResponse(follow_up);
+    EXPECT_EQ(url_data_->length(), kDecodedLength);
+    EXPECT_TRUE(url_data_->HasFailed());
+
+    loader_ = nullptr;
+    reader.reset();
+    StopWhenLoad();
+  };
+
+  // Mismatched encoded lengths (smaller, equal to decoded size, or unspecified)
+  // must still be rejected.
+  run_after_gzip_load(make_response(50000, "gzip"));
+  run_after_gzip_load(make_response(kDecodedLength, "gzip"));
+  run_after_gzip_load(make_response(kPositionNotSpecified, "gzip"));
+
+  // Identity responses reporting the compressed length must also be rejected.
+  run_after_gzip_load(make_response(kEncodedLength, nullptr));
+  run_after_gzip_load(make_response(kEncodedLength, "identity"));
+
+  // A gzip response must not bypass length pinning on an identity UrlData.
+  url_index_ = std::make_unique<UrlIndex>(
+      &fetch_context_, task_environment_.GetMainThreadTaskRunner());
+  Initialize(kHttpUrl, 0);
+  auto reader = CreateReader(kDecodedLength);
+  task_environment_.FastForwardUntilNoTasksRemain();
+  ASSERT_TRUE(loader_);
+  Start();
+
+  loader_->DidReceiveResponse(make_response(kDecodedLength, nullptr));
+  loader_->DidReceiveData(std::string(kDecodedLength, 'a'));
+  loader_.ExtractAsDangling()->DidFinishLoading();
+  ASSERT_EQ(url_data_->length(), kDecodedLength);
+
+  auto replay_loader = std::make_unique<ResourceMultiBufferDataProvider>(
+      url_data_.get(), /*pos=*/0, /*is_client_audio_element=*/true,
+      task_environment_.GetMainThreadTaskRunner());
+  loader_ = replay_loader.get();
+  url_data_->multibuffer()->AddProvider(std::move(replay_loader));
+  Start();
+
+  EXPECT_CALL(*this, RedirectCallback(scoped_refptr<UrlData>(nullptr)));
+  loader_->DidReceiveResponse(make_response(kEncodedLength, "gzip"));
+  EXPECT_EQ(url_data_->length(), kDecodedLength);
+  EXPECT_TRUE(url_data_->HasFailed());
+
+  loader_ = nullptr;
+  reader.reset();
+  StopWhenLoad();
+}
+
 // Regression test for crbug.com/587484147: extension `declarativeNetRequest`
 // rules can redirect an HTTP(S) media request to a `data:` URL (e.g., MV3
 // content blockers rewriting media loads to blank payloads). Ensure the

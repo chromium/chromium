@@ -23,6 +23,7 @@
 #include "net/base/net_errors.h"
 #include "net/http/http_byte_range.h"
 #include "net/http/http_request_headers.h"
+#include "net/http/http_util.h"
 #include "services/network/public/cpp/cors/cors.h"
 #include "services/network/public/mojom/cors.mojom-blink.h"
 #include "services/network/public/mojom/fetch_api.mojom-blink.h"
@@ -50,6 +51,26 @@ ResourceMultiBufferDataProvider::RedirectState GetInitialRedirectState(
                                  url_data.security_origin()->ToUrlOrigin()),
       .service_worker_mode = url_data.service_worker_mode(),
   };
+}
+
+bool HasNonIdentityContentEncoding(const WebURLResponse& response) {
+  const std::string content_encoding =
+      response.HttpHeaderField("Content-Encoding").Utf8();
+  net::HttpUtil::ValuesIterator it(content_encoding, ',');
+  while (it.GetNext()) {
+    if (!base::EqualsCaseInsensitiveASCII(it.value(), "identity")) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool IsCompatibleEncodedOkLength(const UrlData& url_data,
+                                 int64_t content_length) {
+  if (url_data.encoded_content_length() != kPositionNotSpecified) {
+    return url_data.encoded_content_length() == content_length;
+  }
+  return url_data.length() == kPositionNotSpecified;
 }
 
 }  // namespace
@@ -441,6 +462,7 @@ void ResourceMultiBufferDataProvider::DidReceiveResponse(
   // |content_length_| is not specified and this is a streaming response.
   int64_t content_length = response.ExpectedContentLength();
   int64_t resolved_length = kPositionNotSpecified;
+  int64_t encoded_content_length = kPositionNotSpecified;
   uint64_t bytes_to_discard = 0;
   bool end_of_file = false;
   bool range_supported = false;
@@ -466,16 +488,31 @@ void ResourceMultiBufferDataProvider::DidReceiveResponse(
         // if the server omitted "Accept-Ranges: bytes".
         range_supported = true;
         break;
-      case kHttpOK:
+      case kHttpOK: {
+        const bool has_content_encoding =
+            HasNonIdentityContentEncoding(response);
         if (!VerifyOkResponse(*destination_url_data, content_length,
+                              has_content_encoding,
                               destination_is_cors_cross_origin,
                               destination_was_fetched_via_service_worker)) {
           FailForInvalidResponse(cross_origin_failure);
           return;  // "this" may be deleted now.
         }
-        resolved_length = content_length;
+        if (has_content_encoding && content_length != kPositionNotSpecified) {
+          encoded_content_length = content_length;
+          // Preserve an already-established length (e.g. the decoded byte count
+          // recorded in DidFinishLoading() on an earlier play) rather than
+          // overwriting it with the compressed wire Content-Length.
+          if (url_data_->length() == kPositionNotSpecified &&
+              destination_url_data->length() == kPositionNotSpecified) {
+            resolved_length = content_length;
+          }
+        } else {
+          resolved_length = content_length;
+        }
         bytes_to_discard = byte_pos();
         break;
+      }
       case kHttpRangeNotSatisfiable:
         if (!VerifyRangeNotSatisfiableResponse(
                 *destination_url_data, destination_is_cors_cross_origin)) {
@@ -509,6 +546,7 @@ void ResourceMultiBufferDataProvider::DidReceiveResponse(
 
   bytes_to_discard_ = bytes_to_discard;
   destination_url_data->set_length(resolved_length);
+  destination_url_data->set_encoded_content_length(encoded_content_length);
   destination_url_data->SetDataOrigin(
       response_url, destination_is_cors_cross_origin,
       destination_has_cross_origin_redirect,
@@ -873,6 +911,7 @@ bool ResourceMultiBufferDataProvider::VerifyPartialResponse(
 bool ResourceMultiBufferDataProvider::VerifyOkResponse(
     const UrlData& destination_url_data,
     int64_t content_length,
+    bool has_content_encoding,
     bool is_cors_cross_origin,
     bool was_fetched_via_service_worker) const {
   // Opaque service worker responses at non-zero offsets must be 206 Partial
@@ -881,6 +920,19 @@ bool ResourceMultiBufferDataProvider::VerifyOkResponse(
   if (is_cors_cross_origin && was_fetched_via_service_worker &&
       byte_pos() > 0) {
     return false;
+  }
+
+  // Content-encoded 200 OK responses (e.g. gzip audio cached by a service
+  // worker or decoded client-side) report their compressed wire Content-Length
+  // in `ExpectedContentLength()` while delivering decoded bytes, so
+  // `DidFinishLoading()` updates `UrlData::length()` to the decoded size.
+  // Require subsequent content-encoded responses to match the recorded wire
+  // Content-Length instead of failing against the decoded length.
+  if (has_content_encoding && content_length != kPositionNotSpecified) {
+    return IsCompatibleEncodedOkLength(*url_data_, content_length) &&
+           IsCompatibleEncodedOkLength(destination_url_data, content_length) &&
+           (url_data_->length() == kPositionNotSpecified ||
+            destination_url_data.HasCompatibleLength(url_data_->length()));
   }
 
   // We accept a 200 response for a Range:0- request, trusting the
