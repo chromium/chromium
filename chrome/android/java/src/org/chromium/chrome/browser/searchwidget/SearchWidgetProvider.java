@@ -163,7 +163,7 @@ public class SearchWidgetProvider extends AppWidgetProvider {
         RemoteViews views =
                 new RemoteViews(context.getPackageName(), R.layout.search_widget_template);
 
-        views.setOnClickPendingIntent(R.id.text_container, createIntent(context, false));
+        views.setOnClickPendingIntent(android.R.id.background, createIntent(context, false));
         views.setOnClickPendingIntent(R.id.microphone_icon, createIntent(context, true));
         views.setViewVisibility(
                 R.id.microphone_icon, isVoiceSearchAvailable ? View.VISIBLE : View.GONE);

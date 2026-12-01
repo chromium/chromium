@@ -248,7 +248,7 @@ public class SearchWidgetProviderTest {
     public void testTextClick() {
         for (int i = 0; i < mDelegate.mViews.size(); i++) {
             RemoteViews views = mDelegate.mViews.get(i).second;
-            clickOnWidget(views, R.id.text_container, true);
+            clickOnWidget(views, android.R.id.background, true);
         }
     }
 
@@ -258,7 +258,7 @@ public class SearchWidgetProviderTest {
     public void testOnboardingRequired() {
         for (int i = 0; i < mDelegate.mViews.size(); i++) {
             RemoteViews views = mDelegate.mViews.get(i).second;
-            clickOnWidget(views, R.id.text_container, false);
+            clickOnWidget(views, android.R.id.background, false);
         }
     }
 

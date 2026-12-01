@@ -12,12 +12,13 @@ found in the LICENSE file.
 -->
 
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-        android:id="@+id/text_container"
+        android:id="@android:id/background"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="center"
         android:alpha="0.9"
         android:background="@drawable/modern_toolbar_text_box_background"
+        android:clipToOutline="true"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:theme="@style/Theme.Chromium.Widget"
