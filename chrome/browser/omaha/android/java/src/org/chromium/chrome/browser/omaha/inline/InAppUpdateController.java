@@ -20,6 +20,9 @@ import com.google.android.play.core.install.model.AppUpdateType;
 import com.google.android.play.core.install.model.InstallStatus;
 import com.google.android.play.core.install.model.UpdateAvailability;
 
+import org.chromium.base.ActivityState;
+import org.chromium.base.ApplicationStatus;
+import org.chromium.base.CommandLine;
 import org.chromium.base.Log;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.ThreadUtils;
@@ -29,6 +32,8 @@ import org.chromium.base.supplier.OneshotSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeSwitches;
+import org.chromium.chrome.browser.omaha.inline.InAppUpdatePolicy.DiscoveryMode;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.components.messages.MessageDispatcher;
 
@@ -61,10 +66,13 @@ import java.util.function.Supplier;
  *       {@link InstallStateUpdatedListener} ({@link InstallStatus}). Persists across app sessions
  *       and process restarts until an update is completed or canceled.
  *   <li><b>Prompt / UI Machine (Activity-scoped, ephemeral):</b> Managed by this controller via
- *       {@link InAppUpdateMessageController} (discovery) and {@link InAppUpdateSnackbarController}
- *       (restart). Reset on configuration changes (e.g. rotation). Dismissing the restart snackbar
- *       in {@link #destroy()} suppresses telemetry and backoff writes. The discovery backoff is not
- *       affected by teardown, since it starts when the message becomes visible.
+ *       {@link InAppUpdateMessageController} (in {@link DiscoveryMode#MESSAGE} mode), direct Play
+ *       dialog launch via {@link #startFlow} (in {@link DiscoveryMode#PLAY_DIALOG} mode), and
+ *       {@link InAppUpdateSnackbarController} (restart). Reset on configuration changes (e.g.
+ *       rotation). Dismissing the restart snackbar in {@link #destroy()} suppresses telemetry and
+ *       backoff writes. The discovery backoff is not affected by teardown, since it starts when the
+ *       message becomes visible (in {@link DiscoveryMode#MESSAGE} mode) or when {@link #startFlow}
+ *       succeeds (in {@link DiscoveryMode#PLAY_DIALOG} mode).
  * </ul>
  *
  * <p><b>Entry Points:</b> Driven across three primary entry points:
@@ -240,6 +248,14 @@ public class InAppUpdateController {
     private final OneshotSupplier<Boolean> mPromoShownSupplier;
 
     /**
+     * Supplies a {@link InAppUpdateDiscoveryEvent} skip reason when competing Chrome UI or launch
+     * context should prevent launching Play's modal consent dialog directly on startup, or {@code
+     * null} when clear to show. Used only in {@link DiscoveryMode#PLAY_DIALOG} mode.
+     */
+    private final Supplier<@InAppUpdateDiscoveryEvent @Nullable Integer>
+            mDiscoveryUiBlockerSupplier;
+
+    /**
      * Supplier for {@link SnackbarManager}, used when showing the in-app update restart snackbar.
      */
     private final Supplier<@Nullable SnackbarManager> mSnackbarManagerSupplier;
@@ -254,8 +270,11 @@ public class InAppUpdateController {
      */
     private @Nullable InstallStateUpdatedListener mInstallListener;
 
-    /** Whether the discovery message was enqueued. It is offered at most once per activity. */
-    private boolean mIsDiscoveryMessageEnqueued;
+    /**
+     * Whether startup discovery was already attempted (message enqueued or Play dialog launch
+     * attempted). Discovery is offered at most once per activity.
+     */
+    private boolean mIsDiscoveryAttempted;
 
     /** Active restart snackbar controller. Non-null while the restart snackbar is displayed. */
     private @Nullable InAppUpdateSnackbarController mRestartSnackbarController;
@@ -288,9 +307,12 @@ public class InAppUpdateController {
      *
      * @param activity The host {@link Activity}.
      * @param messageDispatcherSupplier Supplier for the {@link MessageDispatcher} to enqueue the
-     *     discovery message on.
+     *     discovery message on in {@link DiscoveryMode#MESSAGE} mode.
      * @param promoShownSupplier Whether a startup promo was shown in this activity session,
      *     available once the startup promo flow has run.
+     * @param discoveryUiBlockerSupplier Supplies a {@link InAppUpdateDiscoveryEvent} skip reason
+     *     when competing Chrome UI or launch context should block Play's discovery dialog in {@link
+     *     DiscoveryMode#PLAY_DIALOG} mode, or {@code null} when clear to show.
      * @param snackbarManagerSupplier Supplier for the {@link SnackbarManager} to display the
      *     restart snackbar.
      */
@@ -298,10 +320,12 @@ public class InAppUpdateController {
             Activity activity,
             Supplier<@Nullable MessageDispatcher> messageDispatcherSupplier,
             OneshotSupplier<Boolean> promoShownSupplier,
+            Supplier<@InAppUpdateDiscoveryEvent @Nullable Integer> discoveryUiBlockerSupplier,
             Supplier<@Nullable SnackbarManager> snackbarManagerSupplier) {
         mActivity = activity;
         mMessageDispatcherSupplier = messageDispatcherSupplier;
         mPromoShownSupplier = promoShownSupplier;
+        mDiscoveryUiBlockerSupplier = discoveryUiBlockerSupplier;
         mSnackbarManagerSupplier = snackbarManagerSupplier;
     }
 
@@ -372,8 +396,8 @@ public class InAppUpdateController {
      *       InAppUpdatePolicy#isRestartPromptAllowed}, and displays the restart snackbar if
      *       allowed. Notice that discovery throttle is NOT checked here; declining a download does
      *       not suppress restarting an already staged update.
-     *   <li>If an update is available: Shows the discovery message if allowed; see {@link
-     *       #maybeShowDiscoveryMessage}.
+     *   <li>If an update is available: Runs startup discovery according to {@link
+     *       InAppUpdatePolicy#getDiscoveryMode()}; see {@link #maybeStartDiscovery}.
      * </ul>
      */
     public void checkAndStartUpdateFlow() {
@@ -399,15 +423,14 @@ public class InAppUpdateController {
                                 return;
                             }
                             if (!handleInstallStatus(appUpdateInfo)) {
-                                // Chrome shows at most one startup promo per launch, and the
-                                // discovery message follows that rule. Waiting for the startup
-                                // promo flow keeps the message from getting ahead of a promo. The
-                                // outcome is passed on so that yielding to a promo is recorded
-                                // as a skip reason.
+                                // Chrome shows at most one startup promo per launch, and update
+                                // discovery follows that rule. Waiting for the startup promo flow
+                                // keeps discovery from getting ahead of a promo. The outcome is
+                                // passed on so that yielding to a promo is recorded as a skip
+                                // reason.
                                 mPromoShownSupplier.runSyncOrOnAvailable(
                                         promoShown ->
-                                                maybeShowDiscoveryMessage(
-                                                        appUpdateInfo, promoShown));
+                                                maybeStartDiscovery(appUpdateInfo, promoShown));
                             }
                         })
                 .addOnFailureListener(
@@ -461,25 +484,26 @@ public class InAppUpdateController {
     }
 
     /**
-     * Enqueues the discovery message notifying the user that an update is available, or records why
-     * it was skipped.
+     * Runs startup discovery for an available flexible update according to {@link
+     * InAppUpdatePolicy#getDiscoveryMode()}, or records why it was skipped.
      *
      * <p>Nothing is recorded unless Play Core allows a flexible update, no prompt or update is
-     * already in progress in this activity, and a {@link MessageDispatcher} is available. Past that
-     * point, each call records exactly one {@link InAppUpdateDiscoveryEvent}, so the buckets add up
-     * to the number of checks that could have prompted. The skip reasons are checked in this order:
-     * the update has not been available long enough ({@link
-     * InAppUpdatePolicy#isStalenessThresholdMet}), discovery is throttled ({@link
-     * InAppUpdatePolicy#isDiscoveryPromptAllowed}), and a startup promo was shown.
+     * already in progress in this activity, a {@link MessageDispatcher} is available (in {@link
+     * DiscoveryMode#MESSAGE} mode), and {@link ChromeSwitches#DISABLE_STARTUP_PROMOS} is not set
+     * (in {@link DiscoveryMode#PLAY_DIALOG} mode). Past that point, shared policy and startup-promo
+     * gates run in the same order for both modes so buckets {@code 1-4} share an identical eligible
+     * denominator: staleness ({@link InAppUpdatePolicy#isStalenessThresholdMet}), backoff ({@link
+     * InAppUpdatePolicy#isDiscoveryPromptAllowed}), and a startup promo having been shown.
      *
-     * <p>If the user taps "Update", {@link #onDiscoveryMessageAccepted} starts the flexible flow.
-     * Once the message has been visible, {@link InAppUpdateMessageController} starts the discovery
-     * backoff via {@link InAppUpdatePolicy#recordDiscoveryPromptShown()}.
+     * <p>In {@link DiscoveryMode#MESSAGE} mode, the discovery message is enqueued and {@link
+     * InAppUpdateMessageController} starts the discovery backoff once visible. In {@link
+     * DiscoveryMode#PLAY_DIALOG} mode, foreground/UI-collision guards are checked before launching
+     * Play's consent dialog directly via {@link #startFlow}.
      *
      * @param appUpdateInfo Update metadata from the startup check.
      * @param promoShown Whether a startup promo was shown in this activity session.
      */
-    private void maybeShowDiscoveryMessage(AppUpdateInfo appUpdateInfo, boolean promoShown) {
+    private void maybeStartDiscovery(AppUpdateInfo appUpdateInfo, boolean promoShown) {
         // This can run after the startup check, once the startup promo flow has finished.
         if (isDestroyedFinishingOrChangingConfigurations()
                 || !isFlexibleUpdateAvailable(appUpdateInfo)) {
@@ -488,18 +512,51 @@ public class InAppUpdateController {
         // Guard against duplicate prompts, active restart prompts, and a download that started, or
         // is being started from the app menu, while this was waiting for the startup promo flow.
         // These cases are rare, so they are not counted.
-        if (mIsDiscoveryMessageEnqueued
+        if (mIsDiscoveryAttempted
                 || mRestartSnackbarController != null
                 || mInstallListener != null
                 || mIsFlowStarting) {
             return;
         }
-        // Without a dispatcher there is nothing to prompt with, so the check is not counted.
+        @DiscoveryMode int discoveryMode = InAppUpdatePolicy.getDiscoveryMode();
+        if (discoveryMode == DiscoveryMode.PLAY_DIALOG) {
+            if (CommandLine.isInitialized()
+                    && CommandLine.getInstance().hasSwitch(ChromeSwitches.DISABLE_STARTUP_PROMOS)) {
+                // Startup promos are disabled via switch; exit silently in play_dialog mode before
+                // recording StalenessDays or Discovery.Event.
+                return;
+            }
+            if (!passesSharedDiscoveryGates(appUpdateInfo, promoShown)) {
+                return;
+            }
+            maybeStartPlayDialogDiscovery(appUpdateInfo);
+            return;
+        }
+
+        // Without a dispatcher there is nothing to prompt with in message mode, so the check is
+        // not counted. Play dialog mode does not use MessageDispatcher.
         MessageDispatcher messageDispatcher = mMessageDispatcherSupplier.get();
         if (messageDispatcher == null) {
             return;
         }
+        if (!passesSharedDiscoveryGates(appUpdateInfo, promoShown)) {
+            return;
+        }
+        Log.i(
+                TAG,
+                "checkAndStartUpdateFlow: Flexible update available -> showing discovery message.");
+        InAppUpdateMessageController.show(
+                mActivity, messageDispatcher, this::onDiscoveryMessageAccepted);
+        mIsDiscoveryAttempted = true;
+        logDiscoveryEvent(InAppUpdateDiscoveryEvent.PROMPTED);
+    }
 
+    /**
+     * Records update staleness and checks the staleness, backoff, and startup-promo gates shared
+     * across discovery modes. Records the corresponding skip event and returns {@code false} if
+     * discovery should not proceed.
+     */
+    private boolean passesSharedDiscoveryGates(AppUpdateInfo appUpdateInfo, boolean promoShown) {
         // Recorded before the threshold, backoff and promo checks, so that the distribution covers
         // every offered update whatever threshold is configured. Play does not always report
         // staleness.
@@ -518,26 +575,57 @@ public class InAppUpdateController {
                     stalenessDays == null
                             ? InAppUpdateDiscoveryEvent.SKIPPED_STALENESS_UNKNOWN
                             : InAppUpdateDiscoveryEvent.SKIPPED_BELOW_STALENESS_THRESHOLD);
-            return;
+            return false;
         }
-        // Discovery is suppressed if the message was shown recently, the user recently declined
+        // Discovery is suppressed if the prompt was shown recently, the user recently declined
         // the download, or a recent download failed.
         if (!InAppUpdatePolicy.isDiscoveryPromptAllowed(mActivity)) {
             logDiscoveryEvent(InAppUpdateDiscoveryEvent.SKIPPED_BACKOFF);
-            return;
+            return false;
         }
         if (promoShown) {
             logDiscoveryEvent(InAppUpdateDiscoveryEvent.SKIPPED_STARTUP_PROMO);
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * Launches Google Play's flexible update consent dialog directly when the host Activity is in
+     * the foreground with window focus and no competing Chrome UI or launch context should suppress
+     * it.
+     */
+    private void maybeStartPlayDialogDiscovery(AppUpdateInfo appUpdateInfo) {
+        if (ApplicationStatus.getStateForActivity(mActivity) != ActivityState.RESUMED) {
+            Log.i(TAG, "Skipping discovery Play dialog: activity not resumed.");
+            logDiscoveryEvent(InAppUpdateDiscoveryEvent.SKIPPED_NOT_IN_FOREGROUND);
+            return;
+        }
+        // Evaluate Chrome UI blockers before checking window focus, because Chrome UI such as
+        // app-modal dialogs (ComponentDialog) and the app menu (PopupWindow) take window focus away
+        // from the host Activity.
+        @InAppUpdateDiscoveryEvent Integer uiSkipReason = mDiscoveryUiBlockerSupplier.get();
+        if (uiSkipReason != null) {
+            Log.i(TAG, "Skipping discovery Play dialog (reason=%d).", uiSkipReason);
+            logDiscoveryEvent(uiSkipReason);
+            return;
+        }
+        // Check window focus last to catch non-Chrome overlays (e.g. unfocused multi-window or
+        // system popups) without masking the Chrome UI blockers checked above.
+        if (!mActivity.hasWindowFocus()) {
+            Log.i(TAG, "Skipping discovery Play dialog: activity window unfocused.");
+            logDiscoveryEvent(InAppUpdateDiscoveryEvent.SKIPPED_NOT_IN_FOREGROUND);
             return;
         }
 
-        Log.i(
-                TAG,
-                "checkAndStartUpdateFlow: Flexible update available -> showing discovery message.");
-        InAppUpdateMessageController.show(
-                mActivity, messageDispatcher, this::onDiscoveryMessageAccepted);
-        mIsDiscoveryMessageEnqueued = true;
-        logDiscoveryEvent(InAppUpdateDiscoveryEvent.PROMPTED);
+        mIsDiscoveryAttempted = true;
+        Log.i(TAG, "checkAndStartUpdateFlow: Flexible update available -> starting Play dialog.");
+        if (startFlow(appUpdateInfo, AppUpdateType.FLEXIBLE)) {
+            InAppUpdatePolicy.recordDiscoveryPromptShown();
+            logDiscoveryEvent(InAppUpdateDiscoveryEvent.PROMPTED);
+        } else {
+            logDiscoveryEvent(InAppUpdateDiscoveryEvent.START_FLOW_FAILED);
+        }
     }
 
     /**

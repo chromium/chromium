@@ -170,6 +170,7 @@ import org.chromium.chrome.browser.offlinepages.indicator.OfflineIndicatorContro
 import org.chromium.chrome.browser.offlinepages.indicator.OfflineIndicatorInProductHelpController;
 import org.chromium.chrome.browser.omaha.UpdateMenuItemHelper;
 import org.chromium.chrome.browser.omaha.inline.InAppUpdateController;
+import org.chromium.chrome.browser.omaha.inline.InAppUpdateDiscoveryEvent;
 import org.chromium.chrome.browser.omaha.inline.InAppUpdateRestartScheduler;
 import org.chromium.chrome.browser.omnibox.LocationBarEmbedder;
 import org.chromium.chrome.browser.omnibox.OmniboxChipManager;
@@ -291,6 +292,8 @@ import org.chromium.chrome.browser.user_education.UserEducationUtils;
 import org.chromium.chrome.browser.user_education.UserEducationUtils.OptionalPromoType;
 import org.chromium.components.bookmarks.BookmarkBarVisibilityState;
 import org.chromium.components.browser_ui.accessibility.PageZoomUtils;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.SheetState;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
 import org.chromium.components.browser_ui.widget.CoordinatorLayoutForPointer;
 import org.chromium.components.browser_ui.widget.MenuOrKeyboardActionController;
@@ -2146,9 +2149,65 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
                             mActivity,
                             () -> mMessageDispatcher,
                             mPromoShownOneshotSupplier,
+                            this::getInAppUpdateDiscoverySkipReason,
                             mSnackbarManagerSupplier);
         }
         return mInAppUpdateController;
+    }
+
+    /**
+     * Returns why launching Play's modal update consent dialog on startup should yield to Chrome's
+     * launch context or competing UI, or {@code null} when clear to show.
+     */
+    @VisibleForTesting
+    @InAppUpdateDiscoveryEvent
+    @Nullable Integer getInAppUpdateDiscoverySkipReason() {
+        ToolbarIntentMetadata intentMetadata = mIntentMetadataOneshotSupplier.get();
+        if (intentMetadata == null || intentMetadata.getIsIntentWithEffect()) {
+            return InAppUpdateDiscoveryEvent.SKIPPED_EXTERNAL_INTENT;
+        }
+        // triggerPromo() suppresses startup promos during FRE by returning false, so guard here to
+        // avoid opening Play's modal dialog back-to-back with FRE.
+        if (!FirstRunStatus.getFirstRunFlowComplete() || FirstRunStatus.isFirstRunTriggered()) {
+            return InAppUpdateDiscoveryEvent.SKIPPED_COMPETING_UI;
+        }
+        TabModelSelector tabModelSelector = mTabModelSelectorSupplier.get();
+        if (tabModelSelector == null || tabModelSelector.isIncognitoSelected()) {
+            return InAppUpdateDiscoveryEvent.SKIPPED_INCOGNITO;
+        }
+        if (mToolbarManager != null && mToolbarManager.isUrlBarFocused()) {
+            return InAppUpdateDiscoveryEvent.SKIPPED_OMNIBOX_FOCUSED;
+        }
+        if (mLayoutStateProvider == null
+                || !mLayoutStateProvider.isLayoutVisible(LayoutType.BROWSING)) {
+            return InAppUpdateDiscoveryEvent.SKIPPED_NON_BROWSING_LAYOUT;
+        }
+        if (mModalDialogManagerSupplier.get().isShowing()) {
+            return InAppUpdateDiscoveryEvent.SKIPPED_COMPETING_UI;
+        }
+        BottomSheetController bottomSheetController = getBottomSheetController();
+        if (bottomSheetController != null) {
+            int sheetState = bottomSheetController.getSheetState();
+            if (sheetState != SheetState.NONE && sheetState != SheetState.HIDDEN) {
+                return InAppUpdateDiscoveryEvent.SKIPPED_COMPETING_UI;
+            }
+        }
+        if (mMessageContainerCoordinator != null && mMessageContainerCoordinator.isVisible()) {
+            return InAppUpdateDiscoveryEvent.SKIPPED_COMPETING_UI;
+        }
+        if (mAppMenuCoordinator != null
+                && mAppMenuCoordinator.getAppMenuHandler().isAppMenuShowing()) {
+            return InAppUpdateDiscoveryEvent.SKIPPED_COMPETING_UI;
+        }
+        if (mFullscreenManager.getPersistentFullscreenMode()) {
+            return InAppUpdateDiscoveryEvent.SKIPPED_COMPETING_UI;
+        }
+        View contentView = mActivity.findViewById(android.R.id.content);
+        if (contentView != null
+                && mWindowAndroid.getKeyboardDelegate().isKeyboardVisible(contentView)) {
+            return InAppUpdateDiscoveryEvent.SKIPPED_COMPETING_UI;
+        }
+        return null;
     }
 
     @VisibleForTesting

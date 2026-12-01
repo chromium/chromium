@@ -91,6 +91,7 @@ public class UpdateMenuItemHelperTest {
                 mActivity,
                 /* messageDispatcherSupplier= */ () -> null,
                 new OneshotSupplierImpl<>(),
+                /* discoveryUiBlockerSupplier= */ () -> null,
                 /* snackbarManagerSupplier= */ () -> null);
     }
 

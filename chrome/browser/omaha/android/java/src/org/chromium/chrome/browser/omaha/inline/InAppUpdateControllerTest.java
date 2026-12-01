@@ -64,7 +64,9 @@ import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.omaha.R;
 import org.chromium.chrome.browser.ui.messages.snackbar.Snackbar;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
@@ -92,6 +94,13 @@ public class InAppUpdateControllerTest {
                     + InAppUpdatePolicy.PARAM_DISCOVERY_MIN_STALENESS_DAYS
                     + "/3";
 
+    private static final String ENABLE_PLAY_DIALOG_DISCOVERY =
+            ChromeFeatureList.IN_APP_UPDATE_FLOW
+                    + ":"
+                    + InAppUpdatePolicy.PARAM_DISCOVERY_MODE
+                    + "/"
+                    + InAppUpdatePolicy.DISCOVERY_MODE_PLAY_DIALOG;
+
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
     @Mock private MessageDispatcher mMessageDispatcher;
@@ -107,17 +116,20 @@ public class InAppUpdateControllerTest {
     // Outcome of the startup promo flow, or null while the flow has not finished.
     private Boolean mStartupPromoShown = false;
     private OneshotSupplierImpl<Boolean> mPromoShownSupplier;
+    private @InAppUpdateDiscoveryEvent @Nullable Integer mDiscoveryUiSkipReason;
 
     @Before
     public void setUp() {
         InAppUpdatePolicy.resetForTesting();
         InAppUpdateController.resetResumeCooldownForTesting();
         mActivityController = Robolectric.buildActivity(Activity.class).setup();
+        mActivityController.windowFocusChanged(true);
         mActivity = mActivityController.get();
         ApplicationStatus.onStateChangeForTesting(mActivity, ActivityState.RESUMED);
         ChromiumPlayServicesAvailability.setIsAvailableForTesting(true);
         InAppUpdatePolicy.setIsOfficialBuildForTesting(true);
         lenient().when(mSnackbarManager.canShowSnackbar()).thenReturn(true);
+        mDiscoveryUiSkipReason = null;
 
         mFakeAppUpdateManager = new FakeAppUpdateManager(mActivity);
         InAppUpdateController.setAppUpdateManagerForTesting(mFakeAppUpdateManager);
@@ -144,7 +156,11 @@ public class InAppUpdateControllerTest {
             mPromoShownSupplier.set(mStartupPromoShown);
         }
         return new InAppUpdateController(
-                activity, () -> mMessageDispatcher, mPromoShownSupplier, () -> mSnackbarManager);
+                activity,
+                () -> mMessageDispatcher,
+                mPromoShownSupplier,
+                () -> mDiscoveryUiSkipReason,
+                () -> mSnackbarManager);
     }
 
     /** Runs the startup check with an update available and returns the enqueued message. */
@@ -380,6 +396,7 @@ public class InAppUpdateControllerTest {
                         mActivity,
                         /* messageDispatcherSupplier= */ () -> null,
                         promoShownSupplier,
+                        /* discoveryUiBlockerSupplier= */ () -> mDiscoveryUiSkipReason,
                         () -> mSnackbarManager);
         controller.checkAndStartUpdateFlow();
         ShadowLooper.idleMainLooper();
@@ -656,6 +673,278 @@ public class InAppUpdateControllerTest {
 
     @Test
     @EnableFeatures(ChromeFeatureList.IN_APP_UPDATE_FLOW)
+    @CommandLineFlags.Add({ChromeSwitches.DISABLE_STARTUP_PROMOS})
+    public void testCheckAndStartUpdateFlow_messageMode_ignoresUiBlockerAndUnfocusedWindow() {
+        setupUpdateAvailable();
+        mFakeAppUpdateManager.setClientVersionStalenessDays(5);
+        mActivityController.windowFocusChanged(false);
+        mDiscoveryUiSkipReason = InAppUpdateDiscoveryEvent.SKIPPED_COMPETING_UI;
+        var watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                InAppUpdateController.HISTOGRAM_DISCOVERY_STALENESS_DAYS, 5)
+                        .expectIntRecord(
+                                InAppUpdateController.HISTOGRAM_DISCOVERY_EVENT,
+                                InAppUpdateDiscoveryEvent.PROMPTED)
+                        .build();
+
+        createController().checkAndStartUpdateFlow();
+        ShadowLooper.idleMainLooper();
+
+        watcher.assertExpected();
+        verify(mMessageDispatcher).enqueueWindowScopedMessage(any(), eq(false));
+    }
+
+    @Test
+    @EnableFeatures(ENABLE_PLAY_DIALOG_DISCOVERY)
+    public void testCheckAndStartUpdateFlow_playDialogMode_startsFlexibleFlowDirectly() {
+        setupUpdateAvailable();
+        mFakeAppUpdateManager.setClientVersionStalenessDays(5);
+
+        var watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                InAppUpdateController.HISTOGRAM_DISCOVERY_EVENT,
+                                InAppUpdateDiscoveryEvent.PROMPTED)
+                        .expectIntRecord(
+                                InAppUpdateController.HISTOGRAM_DOWNLOAD_RESULT,
+                                InAppUpdateController.DownloadResult.FLOW_STARTED)
+                        .expectIntRecord(
+                                InAppUpdateController.HISTOGRAM_DISCOVERY_STALENESS_DAYS, 5)
+                        .build();
+
+        InAppUpdateController controller = createController();
+        controller.checkAndStartUpdateFlow();
+        ShadowLooper.idleMainLooper();
+
+        watcher.assertExpected();
+        assertEquals(
+                Integer.valueOf(AppUpdateType.FLEXIBLE),
+                mFakeAppUpdateManager.getTypeForUpdateInProgress());
+        assertNotNull(controller.getInstallListenerForTesting());
+        assertNull(controller.getRestartSnackbarControllerForTesting());
+        verify(mMessageDispatcher, never()).enqueueWindowScopedMessage(any(), anyBoolean());
+        verify(mSnackbarManager, never()).showSnackbar(any());
+        // Backoff starts as soon as Play's consent dialog is shown so repeated launches do not
+        // re-prompt even if the user closes Chrome before returning a dialog result.
+        assertFalse(InAppUpdatePolicy.isDiscoveryPromptAllowed(mActivity));
+    }
+
+    @Test
+    @EnableFeatures(ENABLE_PLAY_DIALOG_DISCOVERY)
+    public void testCheckAndStartUpdateFlow_playDialogMode_nullMessageDispatcher_stillStartsFlow() {
+        setupUpdateAvailable();
+        mFakeAppUpdateManager.setClientVersionStalenessDays(5);
+
+        var watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                InAppUpdateController.HISTOGRAM_DISCOVERY_EVENT,
+                                InAppUpdateDiscoveryEvent.PROMPTED)
+                        .expectIntRecord(
+                                InAppUpdateController.HISTOGRAM_DISCOVERY_STALENESS_DAYS, 5)
+                        .build();
+
+        OneshotSupplierImpl<Boolean> promoShownSupplier = new OneshotSupplierImpl<>();
+        promoShownSupplier.set(false);
+        InAppUpdateController controller =
+                new InAppUpdateController(
+                        mActivity,
+                        () -> null,
+                        promoShownSupplier,
+                        () -> mDiscoveryUiSkipReason,
+                        () -> mSnackbarManager);
+        controller.checkAndStartUpdateFlow();
+        ShadowLooper.idleMainLooper();
+
+        watcher.assertExpected();
+        assertEquals(
+                Integer.valueOf(AppUpdateType.FLEXIBLE),
+                mFakeAppUpdateManager.getTypeForUpdateInProgress());
+    }
+
+    @Test
+    @EnableFeatures(ENABLE_PLAY_DIALOG_DISCOVERY)
+    @CommandLineFlags.Add({ChromeSwitches.DISABLE_STARTUP_PROMOS})
+    public void testCheckAndStartUpdateFlow_playDialogMode_startupPromosDisabled_exitsSilently() {
+        setupUpdateAvailable();
+        mFakeAppUpdateManager.setClientVersionStalenessDays(5);
+
+        var watcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords(InAppUpdateController.HISTOGRAM_DISCOVERY_STALENESS_DAYS)
+                        .expectNoRecords(InAppUpdateController.HISTOGRAM_DISCOVERY_EVENT)
+                        .expectNoRecords(InAppUpdateController.HISTOGRAM_DOWNLOAD_RESULT)
+                        .build();
+
+        createController().checkAndStartUpdateFlow();
+        ShadowLooper.idleMainLooper();
+
+        watcher.assertExpected();
+        assertNull(mFakeAppUpdateManager.getTypeForUpdateInProgress());
+        assertTrue(InAppUpdatePolicy.isDiscoveryPromptAllowed(mActivity));
+    }
+
+    @Test
+    @EnableFeatures(ENABLE_PLAY_DIALOG_DISCOVERY)
+    @CommandLineFlags.Add({
+        ChromeSwitches.DISABLE_STARTUP_PROMOS,
+        InAppUpdatePolicy.FORCE_IN_APP_UPDATE
+    })
+    public void
+            testCheckAndStartUpdateFlow_playDialogMode_startupPromosDisabled_honoredWithForceUpdate() {
+        setupUpdateAvailable();
+        mFakeAppUpdateManager.setClientVersionStalenessDays(5);
+
+        var watcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords(InAppUpdateController.HISTOGRAM_DISCOVERY_STALENESS_DAYS)
+                        .expectNoRecords(InAppUpdateController.HISTOGRAM_DISCOVERY_EVENT)
+                        .expectNoRecords(InAppUpdateController.HISTOGRAM_DOWNLOAD_RESULT)
+                        .build();
+
+        createController().checkAndStartUpdateFlow();
+        ShadowLooper.idleMainLooper();
+
+        watcher.assertExpected();
+        assertNull(mFakeAppUpdateManager.getTypeForUpdateInProgress());
+        assertTrue(InAppUpdatePolicy.isDiscoveryPromptAllowed(mActivity));
+    }
+
+    private void assertPlayDialogSkip(@InAppUpdateDiscoveryEvent int expectedEvent) {
+        var watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                InAppUpdateController.HISTOGRAM_DISCOVERY_EVENT, expectedEvent)
+                        .expectNoRecords(InAppUpdateController.HISTOGRAM_DOWNLOAD_RESULT)
+                        .build();
+
+        createController().checkAndStartUpdateFlow();
+        ShadowLooper.idleMainLooper();
+
+        watcher.assertExpected();
+        assertNull(mFakeAppUpdateManager.getTypeForUpdateInProgress());
+        assertTrue(InAppUpdatePolicy.isDiscoveryPromptAllowed(mActivity));
+    }
+
+    @Test
+    @EnableFeatures(ENABLE_PLAY_DIALOG_DISCOVERY)
+    public void testCheckAndStartUpdateFlow_playDialogMode_attemptedAtMostOncePerActivity() {
+        setupUpdateAvailable();
+
+        InAppUpdateController controller = createController();
+        controller.checkAndStartUpdateFlow();
+        ShadowLooper.idleMainLooper();
+        assertNotNull(controller.getInstallListenerForTesting());
+
+        // Simulate the user canceling and clearing backoff; a second startup check on the same
+        // controller instance must still not re-offer discovery in this activity.
+        controller.handleActivityResult(
+                InAppUpdateController.REQUEST_CODE_IN_APP_UPDATE, Activity.RESULT_CANCELED);
+        InAppUpdatePolicy.resetForTesting();
+        InAppUpdatePolicy.setIsOfficialBuildForTesting(true);
+        setupUpdateAvailable();
+
+        var watcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords(InAppUpdateController.HISTOGRAM_DISCOVERY_EVENT)
+                        .expectNoRecords(InAppUpdateController.HISTOGRAM_DISCOVERY_STALENESS_DAYS)
+                        .expectNoRecords(InAppUpdateController.HISTOGRAM_DOWNLOAD_RESULT)
+                        .build();
+
+        controller.checkAndStartUpdateFlow();
+        ShadowLooper.idleMainLooper();
+
+        watcher.assertExpected();
+    }
+
+    @Test
+    @EnableFeatures(ENABLE_PLAY_DIALOG_DISCOVERY)
+    public void testCheckAndStartUpdateFlow_playDialogMode_foregroundFocusAndUiBlockerPrecedence() {
+        setupUpdateAvailable();
+
+        // Paused activity skips as NOT_IN_FOREGROUND even before checking Chrome UI blockers.
+        ApplicationStatus.onStateChangeForTesting(mActivity, ActivityState.PAUSED);
+        assertPlayDialogSkip(InAppUpdateDiscoveryEvent.SKIPPED_NOT_IN_FOREGROUND);
+
+        mDiscoveryUiSkipReason = InAppUpdateDiscoveryEvent.SKIPPED_COMPETING_UI;
+        assertPlayDialogSkip(InAppUpdateDiscoveryEvent.SKIPPED_NOT_IN_FOREGROUND);
+
+        // Resumed but unfocused without a Chrome UI blocker (e.g. unfocused multi-window or system
+        // popup) skips as NOT_IN_FOREGROUND.
+        ApplicationStatus.onStateChangeForTesting(mActivity, ActivityState.RESUMED);
+        mActivityController.windowFocusChanged(false);
+        mDiscoveryUiSkipReason = null;
+        assertPlayDialogSkip(InAppUpdateDiscoveryEvent.SKIPPED_NOT_IN_FOREGROUND);
+
+        // Resumed and unfocused with an active Chrome UI blocker (e.g. ComponentDialog taking
+        // window focus) still attributes the skip to the UI blocker.
+        mDiscoveryUiSkipReason = InAppUpdateDiscoveryEvent.SKIPPED_COMPETING_UI;
+        assertPlayDialogSkip(InAppUpdateDiscoveryEvent.SKIPPED_COMPETING_UI);
+    }
+
+    @Test
+    @EnableFeatures(ENABLE_PLAY_DIALOG_DISCOVERY)
+    public void testCheckAndStartUpdateFlow_playDialogMode_startFlowFails_recordsStartFlowFailed()
+            throws Exception {
+        setupUpdateAvailable();
+        mFakeAppUpdateManager.setClientVersionStalenessDays(5);
+        AppUpdateInfo info = mFakeAppUpdateManager.getAppUpdateInfo().getResult();
+        AppUpdateManager mockManager = mock(AppUpdateManager.class);
+        when(mockManager.getAppUpdateInfo()).thenReturn(Tasks.forResult(info));
+        when(mockManager.startUpdateFlowForResult(any(), any(Activity.class), any(), anyInt()))
+                .thenReturn(false);
+        InAppUpdateController.setAppUpdateManagerForTesting(mockManager);
+
+        var watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                InAppUpdateController.HISTOGRAM_DOWNLOAD_RESULT,
+                                InAppUpdateController.DownloadResult.START_FAILED)
+                        .expectIntRecord(
+                                InAppUpdateController.HISTOGRAM_DISCOVERY_STALENESS_DAYS, 5)
+                        .expectIntRecord(
+                                InAppUpdateController.HISTOGRAM_DISCOVERY_EVENT,
+                                InAppUpdateDiscoveryEvent.START_FLOW_FAILED)
+                        .build();
+
+        InAppUpdateController controller = createController();
+        controller.checkAndStartUpdateFlow();
+        ShadowLooper.idleMainLooper();
+
+        watcher.assertExpected();
+        assertNull(controller.getInstallListenerForTesting());
+        assertFalse(InAppUpdatePolicy.isDiscoveryPromptAllowed(mActivity));
+    }
+
+    @Test
+    @EnableFeatures(ENABLE_PLAY_DIALOG_DISCOVERY)
+    @CommandLineFlags.Add({ChromeSwitches.DISABLE_STARTUP_PROMOS})
+    public void testOnMenuItemClicked_playDialogMode_bypassesDiscoveryGuardsAndPromoShown() {
+        setupUpdateAvailable();
+        InAppUpdatePolicy.recordDiscoveryPromptShown();
+        mStartupPromoShown = true;
+        mDiscoveryUiSkipReason = InAppUpdateDiscoveryEvent.SKIPPED_COMPETING_UI;
+
+        var watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                InAppUpdateController.HISTOGRAM_APP_MENU_ACTION,
+                                InAppUpdateController.AppMenuAction.TRIGGER_DOWNLOAD)
+                        .expectNoRecords(InAppUpdateController.HISTOGRAM_DISCOVERY_EVENT)
+                        .build();
+
+        createController().onMenuItemClicked(null);
+        ShadowLooper.idleMainLooper();
+
+        watcher.assertExpected();
+        assertEquals(
+                Integer.valueOf(AppUpdateType.FLEXIBLE),
+                mFakeAppUpdateManager.getTypeForUpdateInProgress());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.IN_APP_UPDATE_FLOW)
     public void testCheckAndStartUpdateFlow_cannotShowSnackbar_doesNothing() {
         when(mSnackbarManager.canShowSnackbar()).thenReturn(false);
         setupUpdateDownloaded();
@@ -684,6 +973,7 @@ public class InAppUpdateControllerTest {
                         mActivity,
                         () -> mMessageDispatcher,
                         new OneshotSupplierImpl<>(),
+                        /* discoveryUiBlockerSupplier= */ () -> mDiscoveryUiSkipReason,
                         /* snackbarManagerSupplier= */ () -> null);
         controller.checkAndStartUpdateFlow();
         ShadowLooper.idleMainLooper();

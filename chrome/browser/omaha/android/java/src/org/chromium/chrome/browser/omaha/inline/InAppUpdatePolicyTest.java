@@ -352,6 +352,42 @@ public class InAppUpdatePolicyTest {
 
     @Test
     @EnableFeatures(ChromeFeatureList.IN_APP_UPDATE_FLOW)
+    public void testDiscoveryMode() {
+        assertEquals(InAppUpdatePolicy.DiscoveryMode.MESSAGE, InAppUpdatePolicy.getDiscoveryMode());
+
+        for (String param :
+                new String[] {InAppUpdatePolicy.DISCOVERY_MODE_PLAY_DIALOG, "PLAY_DIALOG"}) {
+            FeatureOverrides.overrideParam(
+                    ChromeFeatureList.IN_APP_UPDATE_FLOW,
+                    InAppUpdatePolicy.PARAM_DISCOVERY_MODE,
+                    param);
+            assertEquals(
+                    InAppUpdatePolicy.DiscoveryMode.PLAY_DIALOG,
+                    InAppUpdatePolicy.getDiscoveryMode());
+        }
+        for (String param :
+                new String[] {InAppUpdatePolicy.DISCOVERY_MODE_MESSAGE, "MESSAGE", "none"}) {
+            FeatureOverrides.overrideParam(
+                    ChromeFeatureList.IN_APP_UPDATE_FLOW,
+                    InAppUpdatePolicy.PARAM_DISCOVERY_MODE,
+                    param);
+            assertEquals(
+                    InAppUpdatePolicy.DiscoveryMode.MESSAGE, InAppUpdatePolicy.getDiscoveryMode());
+        }
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.IN_APP_UPDATE_FLOW)
+    public void testDiscoveryMode_featureDisabled_returnsMessageEvenWithParam() {
+        FeatureOverrides.overrideParam(
+                ChromeFeatureList.IN_APP_UPDATE_FLOW,
+                InAppUpdatePolicy.PARAM_DISCOVERY_MODE,
+                InAppUpdatePolicy.DISCOVERY_MODE_PLAY_DIALOG);
+        assertEquals(InAppUpdatePolicy.DiscoveryMode.MESSAGE, InAppUpdatePolicy.getDiscoveryMode());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.IN_APP_UPDATE_FLOW)
     public void testRestartMode() {
         assertEquals(InAppUpdatePolicy.RestartMode.SNACKBAR, InAppUpdatePolicy.getRestartMode());
 

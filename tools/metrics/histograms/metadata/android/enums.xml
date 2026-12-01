@@ -1928,6 +1928,13 @@ chromium-metrics-reviews@google.com.
   <int value="2" label="Skipped: Below staleness threshold"/>
   <int value="3" label="Skipped: Backoff active"/>
   <int value="4" label="Skipped: Startup promo shown"/>
+  <int value="5" label="Skipped: External intent launch"/>
+  <int value="6" label="Skipped: Activity not in foreground"/>
+  <int value="7" label="Skipped: Incognito tab selected"/>
+  <int value="8" label="Skipped: Omnibox focused"/>
+  <int value="9" label="Skipped: Non-browsing layout"/>
+  <int value="10" label="Skipped: Competing Chrome UI visible"/>
+  <int value="11" label="Start flow failed"/>
 </enum>
 
 <!-- LINT.ThenChange(//chrome/browser/omaha/android/java/src/org/chromium/chrome/browser/omaha/inline/InAppUpdateDiscoveryEvent.java:InAppUpdateDiscoveryEvent) -->

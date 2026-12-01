@@ -6,6 +6,7 @@ package org.chromium.chrome.browser.omaha.inline;
 
 import android.app.ActivityManager;
 import android.content.Context;
+import android.text.TextUtils;
 
 import androidx.annotation.IntDef;
 import androidx.annotation.VisibleForTesting;
@@ -24,8 +25,10 @@ import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.gms.ChromiumPlayServicesAvailability;
 
+import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -55,6 +58,21 @@ public final class InAppUpdatePolicy {
 
     /** Command line switch that bypasses every eligibility guard and every backoff. */
     public static final String FORCE_IN_APP_UPDATE = "force-in-app-update";
+
+    /**
+     * Strategy used to prompt the user on deferred startup when a flexible update is available.
+     * Both modes share the same eligibility, staleness, backoff, and startup-promo gates.
+     */
+    @IntDef({DiscoveryMode.MESSAGE, DiscoveryMode.PLAY_DIALOG})
+    @Retention(RetentionPolicy.SOURCE)
+    @Target(ElementType.TYPE_USE)
+    public @interface DiscoveryMode {
+        /** Default: enqueue a Chrome Message banner; tapping "Update" opens the Play dialog. */
+        int MESSAGE = 0;
+
+        /** Launch Google Play's flexible update consent dialog directly when Chrome UI is clear. */
+        int PLAY_DIALOG = 1;
+    }
 
     /**
      * Strategy used to install a downloaded update. The two modes are mutually exclusive: the
@@ -90,6 +108,12 @@ public final class InAppUpdatePolicy {
     @VisibleForTesting
     static final String PREF_KEY_RESTART_TASK_SCHEDULED =
             ChromePreferenceKeys.IN_APP_UPDATE_RESTART_TASK_SCHEDULED;
+
+    @VisibleForTesting static final String PARAM_DISCOVERY_MODE = "discovery_mode";
+
+    @VisibleForTesting static final String DISCOVERY_MODE_MESSAGE = "message";
+
+    @VisibleForTesting static final String DISCOVERY_MODE_PLAY_DIALOG = "play_dialog";
 
     @VisibleForTesting static final String PARAM_DISCOVERY_BACKOFF_HOURS = "prompt_backoff_hours";
 
@@ -316,6 +340,28 @@ public final class InAppUpdatePolicy {
      */
     public static void clearRestartBackoff() {
         ChromeSharedPreferences.getInstance().removeKey(PREF_KEY_RESTART_BACKOFF);
+    }
+
+    /**
+     * Returns the configured {@link DiscoveryMode} from the feature flag parameter. Defaults to
+     * {@link DiscoveryMode#MESSAGE} when the feature is disabled or the parameter is unset or
+     * unrecognized.
+     */
+    public static @DiscoveryMode int getDiscoveryMode() {
+        if (!ChromeFeatureList.isEnabled(ChromeFeatureList.IN_APP_UPDATE_FLOW)) {
+            return DiscoveryMode.MESSAGE;
+        }
+        String mode =
+                ChromeFeatureList.getFieldTrialParamByFeature(
+                        ChromeFeatureList.IN_APP_UPDATE_FLOW, PARAM_DISCOVERY_MODE);
+        if (TextUtils.isEmpty(mode) || DISCOVERY_MODE_MESSAGE.equalsIgnoreCase(mode)) {
+            return DiscoveryMode.MESSAGE;
+        }
+        if (DISCOVERY_MODE_PLAY_DIALOG.equalsIgnoreCase(mode)) {
+            return DiscoveryMode.PLAY_DIALOG;
+        }
+        Log.w(TAG, "Unknown discovery_mode '%s'; defaulting to message.", mode);
+        return DiscoveryMode.MESSAGE;
     }
 
     /**

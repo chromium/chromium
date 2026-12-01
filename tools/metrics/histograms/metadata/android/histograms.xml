@@ -3121,12 +3121,22 @@ chromium-metrics-reviews@google.com.
   <owner>chrome-counter-abuse-alerts@google.com</owner>
   <summary>
     Records whether Chrome for Android prompted the user about an available
-    in-app update, or why it did not. Recorded once per deferred startup check
-    in which Google Play offers a flexible update, with exactly one value per
-    check. Not recorded in the rare case where the update is started, for
-    example from the app menu, before the check completes. Prompted means the
-    discovery message was enqueued; it may become visible later (see
-    Android.Messages.TimeToFullyShow.InAppUpdate).
+    flexible in-app update, or why it did not. Recorded once per deferred
+    startup check in which Google Play offers a flexible update, with exactly
+    one value per check.
+
+    Chrome supports two discovery UX modes (selected by discovery_mode):
+
+    * message: Enqueues a Chrome Message banner. Prompted means the message was
+    enqueued (pair with Android.Messages.TimeToFullyShow.InAppUpdate and
+    Android.Messages.DismissedWithoutFullyVisible for visibility).
+
+    * play_dialog: Launches Google Play's flexible update consent dialog
+    directly. Prompted means the dialog was started via
+    startUpdateFlowForResult(); launch failures record Start flow failed here
+    alongside the specific failure reason in
+    Android.InAppUpdate.Download.Result. Launch-context, UI-collision, and
+    start-failure buckets (5-11) are only recorded in this mode.
   </summary>
 </histogram>
 
