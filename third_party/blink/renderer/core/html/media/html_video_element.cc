@@ -877,8 +877,6 @@ void HTMLVideoElement::DidMoveToNewDocument(Document& old_document) {
     image_loader_->ElementDidMoveToNewDocument();
   }
 
-  wake_lock_->ElementDidMoveToNewDocument();
-
   if (visibility_tracker_) {
     // Ensure that the |visibility_tracker_| is detached when |this| is moved to
     // a new document. Calling |ElementDidMoveToNewDocument| on the tracker at
@@ -890,6 +888,9 @@ void HTMLVideoElement::DidMoveToNewDocument(Document& old_document) {
   }
 
   HTMLMediaElement::DidMoveToNewDocument(old_document);
+  // Update the wake lock after HTMLMediaElement::DidMoveToNewDocument() so it
+  // sees whether the media player was preserved (Document PiP) or torn down.
+  wake_lock_->ElementDidMoveToNewDocument();
   if (image_loader_ || FastHasAttribute(html_names::kPosterAttr)) {
     UpdatePosterImage();
   }

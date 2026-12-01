@@ -61,11 +61,31 @@ VideoWakeLock::VideoWakeLock(HTMLVideoElement& video)
 }
 
 void VideoWakeLock::ElementDidMoveToNewDocument() {
-  SetExecutionContext(VideoElement().GetExecutionContext());
+  // Release any wake lock held on the old document's WebContents and recreate
+  // `wake_lock_service_` so its context observer tracks the new
+  // ExecutionContext.
+  if (wake_lock_service_) {
+    if (active_) {
+      wake_lock_service_->CancelWakeLock();
+    }
+    wake_lock_service_.reset();
+  }
+  active_ = false;
+  if (!VideoElement().GetWebMediaPlayer()) {
+    playing_ = false;
+  }
+  wake_lock_service_ = HeapMojoRemote<device::mojom::blink::WakeLock>(
+      VideoElement().GetExecutionContext());
+
   SetPage(GetContainingPage(VideoElement()));
   visibility_observer_->disconnect();
   size_observer_->disconnect();
   StartIntersectionObserver();
+  // Call SetExecutionContext() after recreating `wake_lock_service_` and
+  // updating the Page, as it synchronously invokes
+  // ContextLifecycleStateChanged() -> Update().
+  SetExecutionContext(VideoElement().GetExecutionContext());
+  Update();
 }
 
 void VideoWakeLock::PageVisibilityChanged() {
