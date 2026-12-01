@@ -30,6 +30,18 @@ class CONTENT_EXPORT DownloadItemUtils {
       const download::DownloadItem* downloadItem);
 
   // Helper method to get the RenderFrameHost from a DownloadItem.
+  //
+  // WARNING: Do not use this as a substitute for
+  // DownloadItem::GetRequestInitiator(). The attached RFH may be cross-origin.
+  //
+  // For a resource download (created via RFHI::CreateDownloadUrlParameters),
+  // this RFH is the requesting frame. For a navigation-intercepted download
+  // (created via DownloadManagerImpl::InterceptNavigation), this RFH is the
+  // target frame's currently committed document. As a result, in the latter
+  // case, the RFH attached to a DownloadItem may be cross-origin to the
+  // download's initiator origin, particularly if the download results from a
+  // navigation that is initiated by a different frame or by the browser, or
+  // that undergoes a redirect, or in the case of racing/concurrent navigations.
   static RenderFrameHost* GetRenderFrameHost(
       const download::DownloadItem* downloadItem);
 
