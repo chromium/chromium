@@ -984,6 +984,9 @@ TEST_F(OnDeviceTranslationInstallerTest, InstallLanguagePack) {
   OnDeviceTranslationInstaller::GetInstance()->InstallLanguagePack(
       LanguagePackKey::kEn_Ja);
   observer.WaitForNotification();
+  // When `TranslationAPILanguagePackMinFreeDiskSpaceMB` is 0, recording
+  // `FreeDiskSpaceAtInstall` runs asynchronously on the thread pool.
+  task_environment_.RunUntilIdle();
   histogram_tester.ExpectTotalCount(
       "Translate.OnDeviceTranslation.FreeDiskSpaceAtInstall", 1);
 
