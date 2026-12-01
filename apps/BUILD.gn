@@ -41,6 +41,7 @@ static_library("apps") {
     "//extensions/browser",
     "//extensions/common",
     "//extensions/common/api",
+    "//services/preferences/public/cpp",
   ]
 
   if (is_chromeos) {

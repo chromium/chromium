@@ -19,14 +19,11 @@
 #include "base/values.h"
 #include "build/build_config.h"
 #include "components/keyed_service/core/keyed_service.h"
-#include "components/prefs/scoped_user_pref_update.h"
 #include "components/sync/model/string_ordinal.h"
 #include "extensions/browser/disable_reason.h"
 #include "extensions/browser/install_flag.h"
 #include "extensions/common/extension_id.h"
 #include "extensions/common/mojom/manifest.mojom-forward.h"
-#include "services/preferences/public/cpp/dictionary_value_update.h"
-#include "services/preferences/public/cpp/scoped_pref_update.h"
 
 class ExtensionPrefValueMap;
 class ExtensionSyncService;
@@ -45,6 +42,7 @@ class BrowserContext;
 
 namespace prefs {
 class DictionaryValueUpdate;
+class ScopedDictionaryPrefUpdate;
 }
 
 namespace safe_browsing {

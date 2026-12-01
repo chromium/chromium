@@ -12,6 +12,7 @@
 #include "extensions/browser/extensions_browser_client.h"
 #include "extensions/browser/pref_types.h"
 #include "extensions/browser/renderer_startup_helper.h"
+#include "services/preferences/public/cpp/dictionary_value_update.h"
 
 namespace extensions {
 

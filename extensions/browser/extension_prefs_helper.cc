@@ -12,6 +12,7 @@
 #include "extensions/browser/pref_names.h"
 #include "extensions/common/api/types.h"
 #include "extensions/common/extension_id.h"
+#include "services/preferences/public/cpp/dictionary_value_update.h"
 
 namespace extensions {
 

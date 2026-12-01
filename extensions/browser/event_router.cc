@@ -65,6 +65,7 @@
 #include "extensions/common/switches.h"
 #include "extensions/common/utils/extension_utils.h"
 #include "ipc/ipc_channel_proxy.h"
+#include "services/preferences/public/cpp/dictionary_value_update.h"
 #include "url/origin.h"
 
 using content::BrowserContext;

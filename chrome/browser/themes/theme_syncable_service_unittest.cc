@@ -39,6 +39,7 @@
 #include "chrome/common/extensions/extension_test_util.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/prefs/scoped_user_pref_update.h"
 #include "components/sync/base/client_tag_hash.h"
 #include "components/sync/base/pref_names.h"
 #include "components/sync/model/sync_change.h"

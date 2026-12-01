@@ -26,6 +26,7 @@
 #include "chrome/common/chrome_features.h"
 #include "components/image_fetcher/core/image_fetcher_service.h"
 #include "components/pref_registry/pref_registry_syncable.h"
+#include "components/prefs/pref_service.h"
 #include "components/version_info/channel.h"
 #include "components/version_info/version_info.h"
 #include "extensions/browser/disable_reason.h"

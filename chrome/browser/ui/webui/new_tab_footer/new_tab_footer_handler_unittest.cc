@@ -23,6 +23,7 @@
 #include "chrome/common/pref_names.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/grit/theme_resources.h"
+#include "components/prefs/pref_service.h"
 #include "components/themes/ntp_custom_background_service_observer.h"
 #include "content/public/browser/web_contents_delegate.h"
 #include "content/public/test/test_web_ui.h"

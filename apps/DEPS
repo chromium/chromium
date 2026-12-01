@@ -8,6 +8,7 @@ include_rules = [
   "+components/user_manager",
   "+extensions",
   "+net/base",
+  "+services/preferences/public/cpp",
   "+services/service_manager",
 ]
 

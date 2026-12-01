@@ -50,6 +50,7 @@ source_set("mime_handler_registry") {
   ]
   deps = [
     "//components/keyed_service/content",
+    "//components/prefs",
     "//content/public/browser",
   ]
 }

@@ -33,6 +33,7 @@
 #include "extensions/common/feature_switch.h"
 #include "extensions/common/manifest_constants.h"
 #include "extensions/common/permissions/permissions_data.h"
+#include "services/preferences/public/cpp/dictionary_value_update.h"
 #include "ui/base/accelerators/command.h"
 
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));

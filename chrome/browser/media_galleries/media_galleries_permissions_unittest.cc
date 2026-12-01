@@ -13,6 +13,7 @@
 #include "chrome/browser/extensions/extension_service.h"
 #include "chrome/browser/media_galleries/media_galleries_preferences.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/prefs/pref_service.h"
 #include "components/storage_monitor/test_storage_monitor.h"
 #include "extensions/browser/extension_prefs.h"
 #include "extensions/browser/extension_system.h"

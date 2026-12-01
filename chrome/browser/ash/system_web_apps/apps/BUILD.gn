@@ -358,6 +358,7 @@ if (is_chromeos_device) {
       "//chrome/browser/ui/ash/shelf",
       "//chrome/browser/web_applications",
       "//chrome/test/base/chromeos/crosier:ash_test_support",
+      "//components/prefs",
       "//testing/gmock",
       "//testing/gtest",
       "//ui/aura",

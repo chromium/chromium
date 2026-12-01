@@ -20,6 +20,7 @@
 #include "chrome/browser/ui/extensions/extension_action_view_model.h"
 #include "chrome/browser/ui/toolbar/toolbar_actions_model.h"
 #include "components/crx_file/id_util.h"
+#include "components/prefs/pref_service.h"
 #include "components/sync/model/string_ordinal.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"

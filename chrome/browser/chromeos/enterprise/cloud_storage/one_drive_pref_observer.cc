@@ -21,6 +21,7 @@
 #include "chromeos/ash/experiences/extensions/common/api/odfs_config_private.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/prefs/pref_change_registrar.h"
+#include "components/prefs/pref_service.h"
 #include "components/services/app_service/public/cpp/app_types.h"
 #include "content/public/browser/browser_context.h"
 #include "extensions/browser/event_router.h"

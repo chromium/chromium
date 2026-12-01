@@ -38,6 +38,7 @@ source_set("messaging") {
 
   deps = [
     "//components/back_forward_cache",
+    "//components/prefs",
     "//extensions/browser/api:extensions_api_client",
     "//extensions/common:common_constants",
     "//extensions/common:mojom_shared",

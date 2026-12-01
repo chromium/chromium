@@ -9,6 +9,7 @@
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/ui/ash/shelf/chrome_shelf_controller.h"
 #include "chrome/test/base/chromeos/crosier/ash_integration_test.h"
+#include "components/prefs/pref_service.h"
 #include "ui/aura/env.h"
 #include "ui/base/interaction/polling_state_observer.h"
 #include "ui/display/screen.h"

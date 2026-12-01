@@ -38,6 +38,7 @@
 #include "chrome/browser/web_applications/web_app_registrar.h"
 #include "chromeos/ash/components/browser_context_helper/browser_context_helper.h"
 #include "chromeos/ash/experiences/extensions/common/telemetry/chromeos_system_extension_info.h"
+#include "components/prefs/pref_service.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/web_package/signed_web_bundles/signed_web_bundle_id.h"
 #include "components/webapps/browser/uninstall_result_code.h"

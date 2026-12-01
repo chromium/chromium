@@ -22,6 +22,7 @@
 #include "chrome/browser/notifications/notification_display_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chromeos/components/kiosk/kiosk_utils.h"
+#include "components/prefs/pref_service.h"
 #include "extensions/common/manifest.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/views/metadata/view_factory.h"

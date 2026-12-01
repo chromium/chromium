@@ -67,6 +67,7 @@
 #include "components/password_manager/core/common/password_manager_ui.h"
 #include "components/permissions/permission_request_manager.h"
 #include "components/permissions/test/permission_request_observer.h"
+#include "components/prefs/pref_service.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/sync/protocol/webauthn_credential_specifics.pb.h"
 #include "components/ukm/test_ukm_recorder.h"
