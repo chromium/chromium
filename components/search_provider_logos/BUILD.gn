@@ -10,6 +10,7 @@ static_library("search_provider_logos") {
     "google_logo_api.h",
     "logo_cache.cc",
     "logo_cache.h",
+    "logo_cache_dir.h",
     "logo_common.cc",
     "logo_common.h",
     "logo_observer.h",
@@ -18,6 +19,12 @@ static_library("search_provider_logos") {
     "logo_service_impl.cc",
     "logo_service_impl.h",
   ]
+
+  if (is_posix) {
+    sources += [ "logo_cache_dir_posix.cc" ]
+  } else {
+    sources += [ "logo_cache_dir_default.cc" ]
+  }
 
   public_deps = [
     ":switches",
@@ -91,6 +98,7 @@ source_set("unit_tests") {
   sources = [
     "fixed_logo_api_unittest.cc",
     "google_logo_api_unittest.cc",
+    "logo_cache_dir_unittest.cc",
     "logo_cache_unittest.cc",
     "logo_service_impl_unittest.cc",
   ]

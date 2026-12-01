@@ -104,10 +104,6 @@ class LogoCache {
   // Deletes all the cache files.
   void DeleteLogoAndMetadata();
 
-  // Tries to create the cache directory if it does not already exist. Returns
-  // whether the cache directory exists.
-  bool EnsureCacheDirectoryExists();
-
   // The directory in which the cached logo and metadata will be saved.
   base::FilePath cache_directory_;
 
