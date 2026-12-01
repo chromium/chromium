@@ -455,9 +455,12 @@ public class ActorForegroundServiceManagerTest {
 
         verify(mNotificationService)
                 .updateNotificationForTask(
-                        eq(1), eq(ActorTaskState.ACTING), /* isSilent= */ eq(true), anyBoolean());
+                        eq(1),
+                        eq(ActorTaskState.ACTING),
+                        /* isTabVisible= */ eq(true),
+                        anyBoolean());
         verify(mNotificationService)
-                .getForegroundNotification(eq(mTask), /* isSilent= */ eq(true), anyBoolean());
+                .getForegroundNotification(eq(mTask), /* isTabVisible= */ eq(true), anyBoolean());
         verify(mServiceController).startOrUpdateForegroundService(eq(1), eq(mNotification));
     }
 
@@ -472,10 +475,10 @@ public class ActorForegroundServiceManagerTest {
                 .updateNotificationForTask(
                         eq(1),
                         eq(ActorTaskState.WAITING_ON_USER),
-                        /* isSilent= */ eq(false),
+                        /* isTabVisible= */ eq(false),
                         anyBoolean());
         verify(mNotificationService)
-                .getForegroundNotification(eq(mTask), /* isSilent= */ eq(false), anyBoolean());
+                .getForegroundNotification(eq(mTask), /* isTabVisible= */ eq(false), anyBoolean());
         verify(mServiceController).startOrUpdateForegroundService(eq(1), eq(mNotification));
     }
 
@@ -489,7 +492,7 @@ public class ActorForegroundServiceManagerTest {
         mManager.onTaskStateChanged(1, ActorTaskState.FINISHED);
 
         verify(mNotificationService)
-                .getCachedNotification(eq(1), /* isSilent= */ eq(true), anyBoolean());
+                .getCachedNotification(eq(1), /* isTabVisible= */ eq(true), anyBoolean());
     }
 
     @Test

@@ -459,7 +459,7 @@ public class ActorNotificationClickIntegrationTest {
                         service.updateNotificationForTask(
                                 taskId,
                                 ActorTaskState.FINISHED,
-                                /* isSilent= */ false,
+                                /* isTabVisible= */ false,
                                 /* isWarning= */ false));
 
         // Native task is gone now, so the task object can only report a stale default.
@@ -469,7 +469,7 @@ public class ActorNotificationClickIntegrationTest {
                 () -> {
                     Notification notification =
                             service.getCachedNotification(
-                                    taskId, /* isSilent= */ false, /* isWarning= */ false);
+                                    taskId, /* isTabVisible= */ false, /* isWarning= */ false);
                     return notification != null
                             && (notification.flags & Notification.FLAG_ONGOING_EVENT) == 0;
                 },
@@ -542,7 +542,7 @@ public class ActorNotificationClickIntegrationTest {
                     service.updateNotificationForTask(
                             taskId,
                             ActorTaskState.FINISHED,
-                            /* isSilent= */ false,
+                            /* isTabVisible= */ false,
                             /* isWarning= */ false);
                     // The native task is destroyed and removed from ActorKeyedService before the
                     // demotion timer fires, so the tap path must fall back to the intent's state.
@@ -555,7 +555,7 @@ public class ActorNotificationClickIntegrationTest {
                 () -> {
                     Notification notification =
                             service.getCachedNotification(
-                                    taskId, /* isSilent= */ false, /* isWarning= */ false);
+                                    taskId, /* isTabVisible= */ false, /* isWarning= */ false);
                     return notification != null
                             && (notification.flags & Notification.FLAG_ONGOING_EVENT) == 0;
                 },
@@ -910,7 +910,7 @@ public class ActorNotificationClickIntegrationTest {
                                 .updateNotificationForTask(
                                         taskId,
                                         state,
-                                        /* isSilent= */ true,
+                                        /* isTabVisible= */ true,
                                         /* isWarning= */ false));
         return notificationManager;
     }

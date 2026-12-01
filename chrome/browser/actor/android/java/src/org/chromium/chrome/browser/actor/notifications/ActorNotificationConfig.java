@@ -369,6 +369,7 @@ final class ActorNotificationConfig {
             // once same-state rebuilds post with onlyAlertOnce.
             default ->
                     mIsWarningMode != previous.mIsWarningMode
+                            || (mIsWarningMode && mState != previous.mState)
                             || ActorNotificationFactory.shouldUpdateNotification(
                                     previous.getTaskState(), getTaskState());
         };

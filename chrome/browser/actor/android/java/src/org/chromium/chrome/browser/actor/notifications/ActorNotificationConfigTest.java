@@ -274,7 +274,7 @@ public class ActorNotificationConfigTest {
     }
 
     @Test
-    public void testWarningMode_StepProgressAndResendKeepWarningForLaterRefresh() {
+    public void testWarningMode_RefreshAfterStepProgressRebuildsWarning() {
         ActorNotificationConfig warning =
                 forStateUpdate(
                         /* previous= */ null,
@@ -293,7 +293,10 @@ public class ActorNotificationConfigTest {
         ActorNotificationConfig refresh =
                 forTask(step, snapshot(ActorTaskState.PAUSED_BY_ACTOR), Trigger.TIMEOUT_WARNING);
 
-        assertFalse(refresh.shouldRebuild(step));
+        // Step progress showed the plain state, so the warning refresh rebuilds to show the
+        // warning again.
+        assertEquals(NotificationState.WARNING_LONG_RUNNING, refresh.getState());
+        assertTrue(refresh.shouldRebuild(step));
     }
 
     @Test
