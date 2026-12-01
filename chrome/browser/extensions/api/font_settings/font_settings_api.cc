@@ -8,6 +8,7 @@
 
 #include <stddef.h>
 
+#include <optional>
 #include <string_view>
 #include <utility>
 
@@ -42,6 +43,7 @@
 #include "ui/gfx/font_list.h"
 
 #if BUILDFLAG(IS_WIN)
+#include "base/i18n/language_tag.h"
 #include "ui/gfx/win/direct_write.h"
 #endif  // BUILDFLAG(IS_WIN)
 
@@ -90,12 +92,14 @@ std::string GetFontNamePrefPath(fonts::GenericFamily generic_family_enum,
 
 void MaybeUnlocalizeFontName(std::string* font_name) {
 #if BUILDFLAG(IS_WIN)
-  // Try to get the 'us-en' font name. If it is failing, use the first name
+  // Try to get the 'en-US' font name. If it is failing, use the first name
   // available.
   std::optional<std::string> localized_font_name =
-      gfx::win::RetrieveLocalizedFontName(*font_name, "us-en");
+      gfx::win::RetrieveLocalizedFontName(
+          *font_name, base::i18n::GetKnownLanguageTag("en-US"));
   if (!localized_font_name) {
-    localized_font_name = gfx::win::RetrieveLocalizedFontName(*font_name, "");
+    localized_font_name =
+        gfx::win::RetrieveLocalizedFontName(*font_name, std::nullopt);
   }
 
   if (localized_font_name) {

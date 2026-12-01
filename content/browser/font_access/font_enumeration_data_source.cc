@@ -6,6 +6,7 @@
 
 #include <memory>
 
+#include "base/i18n/language_tag.h"
 #include "base/location.h"
 #include "base/sequence_checker.h"
 #include "base/threading/scoped_blocking_call.h"
@@ -36,7 +37,8 @@ class FontEnumerationDataSourceNull : public FontEnumerationDataSource {
   }
 
   // FontEnumerationDataSource:
-  blink::FontEnumerationTable GetFonts(const std::string& locale) override {
+  blink::FontEnumerationTable GetFonts(
+      const base::i18n::LanguageTag& locale) override {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
     // Ensure that this method is called on a sequence that is allowed to do

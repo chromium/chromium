@@ -4,6 +4,7 @@
 
 #include "content/browser/font_access/font_enumeration_data_source_fuchsia.h"
 
+#include "base/i18n/language_tag.h"
 #include "base/notimplemented.h"
 #include "base/sequence_checker.h"
 #include "third_party/blink/public/common/font_access/font_enumeration_table.pb.h"
@@ -40,7 +41,7 @@ FontEnumerationDataSourceFuchsia::~FontEnumerationDataSourceFuchsia() {
 }
 
 blink::FontEnumerationTable FontEnumerationDataSourceFuchsia::GetFonts(
-    const std::string& locale) {
+    const base::i18n::LanguageTag& locale) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   //  Use a FIDL interface when available.

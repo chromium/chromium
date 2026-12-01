@@ -8,11 +8,16 @@
 #include <dwrite.h>
 
 #include <optional>
+#include <string>
 #include <string_view>
 #include <vector>
 
 #include "base/component_export.h"
 #include "base/files/file_path.h"
+
+namespace base::i18n {
+class LanguageTag;
+}  // namespace base::i18n
 
 namespace gfx {
 namespace win {
@@ -30,18 +35,19 @@ COMPONENT_EXPORT(GFX) void CreateDWriteFactory(IDWriteFactory** factory);
 // Returns the global DirectWrite factory.
 COMPONENT_EXPORT(GFX) IDWriteFactory* GetDirectWriteFactory();
 
-// Retrieves the localized string for a given locale. If locale is empty,
+// Retrieves the localized string for a given locale. If locale is std::nullopt,
 // retrieves the first element of |names|.
 COMPONENT_EXPORT(GFX)
 std::optional<std::string> RetrieveLocalizedString(
     IDWriteLocalizedStrings* names,
-    const std::string& locale);
+    const std::optional<base::i18n::LanguageTag>& locale);
 
-// Retrieves the localized font name for a given locale. If locale is empty,
-// retrieves the default native font name.
+// Retrieves the localized font name for a given locale. If locale is
+// std::nullopt, retrieves the default native font name.
 COMPONENT_EXPORT(GFX)
-std::optional<std::string> RetrieveLocalizedFontName(std::string_view font_name,
-                                                     const std::string& locale);
+std::optional<std::string> RetrieveLocalizedFontName(
+    std::string_view font_name,
+    const std::optional<base::i18n::LanguageTag>& locale);
 
 }  // namespace win
 }  // namespace gfx

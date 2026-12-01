@@ -11,6 +11,7 @@
 #include <optional>
 #include <string>
 
+#include "base/i18n/language_tag.h"
 #include "base/location.h"
 #include "base/notreached.h"
 #include "base/sequence_checker.h"
@@ -74,13 +75,14 @@ Microsoft::WRL::ComPtr<IDWriteLocalizedStrings> GetFontInformation(
 // first string in the collection.
 //
 // Returns nullopt in case the string does not exist.
-std::optional<std::string> GetLocalizedString(IDWriteLocalizedStrings* names,
-                                              const std::string& locale) {
+std::optional<std::string> GetLocalizedString(
+    IDWriteLocalizedStrings* names,
+    const base::i18n::LanguageTag& locale) {
   std::optional<std::string> localized_name =
       gfx::win::RetrieveLocalizedString(names, locale);
   if (!localized_name.has_value()) {
     // Fall back to returning the first string in the collection.
-    localized_name = gfx::win::RetrieveLocalizedString(names, std::string());
+    localized_name = gfx::win::RetrieveLocalizedString(names, std::nullopt);
   }
   return localized_name;
 }
@@ -93,10 +95,12 @@ std::optional<std::string> GetFamilyName(IDWriteFontFamily* family) {
 
   Microsoft::WRL::ComPtr<IDWriteLocalizedStrings> family_names;
   HRESULT hr = family->GetFamilyNames(&family_names);
-  if (FAILED(hr))
+  if (FAILED(hr)) {
     return family_name;
+  }
 
-  family_name = GetLocalizedString(family_names.Get(), "en-us");
+  family_name = GetLocalizedString(family_names.Get(),
+                                   base::i18n::GetKnownLanguageTag("en-US"));
   return family_name;
 }
 
@@ -115,24 +119,28 @@ std::optional<std::string> GetFontPostScriptName(IDWriteFont* font) {
 
   Microsoft::WRL::ComPtr<IDWriteLocalizedStrings> postscript_names =
       GetFontInformation(font, DWRITE_INFORMATIONAL_STRING_POSTSCRIPT_NAME);
-  if (!postscript_names)
+  if (!postscript_names) {
     return postscript_name;
+  }
 
-  postscript_name = GetLocalizedString(postscript_names.Get(), "en-us");
+  postscript_name = GetLocalizedString(
+      postscript_names.Get(), base::i18n::GetKnownLanguageTag("en-US"));
   return postscript_name;
 }
 
 // Retrieves a font's full name, to be reported by the Fonts Access API.
 //
 // Returns nullopt in case of failure.
-std::optional<std::string> GetFontFullName(IDWriteFont* font,
-                                           const std::string& locale) {
+std::optional<std::string> GetFontFullName(
+    IDWriteFont* font,
+    const base::i18n::LanguageTag& locale) {
   std::optional<std::string> full_name;
 
   Microsoft::WRL::ComPtr<IDWriteLocalizedStrings> full_names =
       GetFontInformation(font, DWRITE_INFORMATIONAL_STRING_FULL_NAME);
-  if (!full_names)
+  if (!full_names) {
     return full_name;
+  }
 
   full_name = GetLocalizedString(full_names.Get(), locale);
   return full_name;
@@ -161,11 +169,13 @@ std::optional<std::string> GetFontStyleName(IDWriteFont* font) {
   if (!style_names) {
     style_names = GetFontInformation(
         font, DWRITE_INFORMATIONAL_STRING_WIN32_SUBFAMILY_NAMES);
-    if (!style_names)
+    if (!style_names) {
       return style_name;
+    }
   }
 
-  style_name = GetLocalizedString(style_names.Get(), "en-us");
+  style_name = GetLocalizedString(style_names.Get(),
+                                  base::i18n::GetKnownLanguageTag("en-US"));
   return style_name;
 }
 
@@ -180,7 +190,7 @@ FontEnumerationDataSourceWin::~FontEnumerationDataSourceWin() {
 }
 
 blink::FontEnumerationTable FontEnumerationDataSourceWin::GetFonts(
-    const std::string& locale) {
+    const base::i18n::LanguageTag& locale) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   blink::FontEnumerationTable font_enumeration_table;

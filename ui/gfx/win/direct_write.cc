@@ -14,6 +14,7 @@
 #include <string_view>
 
 #include "base/debug/alias.h"
+#include "base/i18n/language_tag.h"
 #include "base/notreached.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/trace_event/trace_event.h"
@@ -184,17 +185,17 @@ IDWriteFactory* GetDirectWriteFactory() {
 
 std::optional<std::string> RetrieveLocalizedString(
     IDWriteLocalizedStrings* names,
-    const std::string& locale) {
-  std::wstring locale_wide = base::UTF8ToWide(locale);
-
-  // If locale is empty, index 0 will be used. Otherwise, the locale name must
-  // be found and must exist.
+    const std::optional<base::i18n::LanguageTag>& locale) {
+  // If locale is std::nullopt, index 0 will be used. Otherwise, the locale name
+  // must be found and must exist.
   UINT32 index = 0;
   BOOL exists = false;
-  if (!locale.empty() &&
-      (FAILED(names->FindLocaleName(locale_wide.c_str(), &index, &exists)) ||
-       !exists)) {
-    return std::nullopt;
+  if (locale.has_value()) {
+    std::wstring locale_wide = base::UTF8ToWide(locale->tag_string());
+    if (FAILED(names->FindLocaleName(locale_wide.c_str(), &index, &exists)) ||
+        !exists) {
+      return std::nullopt;
+    }
   }
 
   // Get the string length.
@@ -217,7 +218,7 @@ std::optional<std::string> RetrieveLocalizedString(
 
 std::optional<std::string> RetrieveLocalizedFontName(
     std::string_view font_name,
-    const std::string& locale) {
+    const std::optional<base::i18n::LanguageTag>& locale) {
   Microsoft::WRL::ComPtr<IDWriteFactory> factory;
   CreateDWriteFactory(&factory);
 

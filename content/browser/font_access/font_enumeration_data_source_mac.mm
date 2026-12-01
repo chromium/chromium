@@ -12,6 +12,7 @@
 
 #include "base/apple/bridging.h"
 #include "base/apple/scoped_cftyperef.h"
+#include "base/i18n/language_tag.h"
 #include "base/notreached.h"
 #include "base/strings/sys_string_conversions.h"
 #include "third_party/blink/public/common/font_access/font_enumeration_table.pb.h"
@@ -69,7 +70,7 @@ bool FontEnumerationDataSourceMac::IsValidFontMac(
 }
 
 blink::FontEnumerationTable FontEnumerationDataSourceMac::GetFonts(
-    const std::string& locale) {
+    const base::i18n::LanguageTag& locale) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   blink::FontEnumerationTable font_enumeration_table;

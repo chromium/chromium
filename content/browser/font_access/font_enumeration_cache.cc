@@ -7,7 +7,6 @@
 #include <algorithm>
 #include <memory>
 #include <optional>
-#include <string>
 #include <utility>
 
 #include "base/i18n/icubridge/default_icu_locale.h"
@@ -68,8 +67,7 @@ FontEnumerationData FontEnumerationCache::GetFontEnumerationData() {
     const base::i18n::LanguageTag locale =
         locale_override_.value_or(base::i18n::GetDefaultIcuLocale());
 
-    blink::FontEnumerationTable font_data =
-        data_source_->GetFonts(std::string(locale.tag_string()));
+    blink::FontEnumerationTable font_data = data_source_->GetFonts(locale);
     BuildEnumerationCache(font_data);
     initialized_ = true;
   }

@@ -6,8 +6,8 @@
 #define CONTENT_BROWSER_FONT_ACCESS_FONT_ENUMERATION_DATA_SOURCE_H_
 
 #include <memory>
-#include <string>
 
+#include "base/i18n/language_tag.h"
 #include "content/common/content_export.h"
 #include "third_party/blink/public/common/font_access/font_enumeration_table.pb.h"
 
@@ -42,7 +42,8 @@ class CONTENT_EXPORT FontEnumerationDataSource {
   // Heavyweight method whose result should be cached.
   //
   // Must be called on a sequence where blocking I/O operations are allowed.
-  virtual blink::FontEnumerationTable GetFonts(const std::string& locale) = 0;
+  virtual blink::FontEnumerationTable GetFonts(
+      const base::i18n::LanguageTag& locale) = 0;
 
   // True if we have an implementation for the underlying OS.
   //

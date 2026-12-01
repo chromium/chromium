@@ -4,8 +4,6 @@
 
 #include "content/browser/font_access/font_enumeration_data_source.h"
 
-#include <string>
-
 #include "base/i18n/icubridge/default_icu_locale.h"
 #include "base/i18n/language_tag.h"
 #include "base/i18n/rtl.h"
@@ -31,7 +29,8 @@ class FontEnumerationDataSourceTest : public testing::Test {
 };
 
 TEST_F(FontEnumerationDataSourceTest, GetFonts_EnUsLocale) {
-  blink::FontEnumerationTable font_table = data_source_->GetFonts("en-us");
+  blink::FontEnumerationTable font_table =
+      data_source_->GetFonts(base::i18n::GetKnownLanguageTag("en-US"));
 
   if (FontEnumerationDataSource::IsOsSupported()) {
     EXPECT_GT(font_table.fonts_size(), 0);
@@ -42,8 +41,7 @@ TEST_F(FontEnumerationDataSourceTest, GetFonts_EnUsLocale) {
 
 TEST_F(FontEnumerationDataSourceTest, GetFonts_DefaultLocale) {
   const base::i18n::LanguageTag locale = base::i18n::GetDefaultIcuLocale();
-  blink::FontEnumerationTable font_table =
-      data_source_->GetFonts(std::string(locale.tag_string()));
+  blink::FontEnumerationTable font_table = data_source_->GetFonts(locale);
 
   if (FontEnumerationDataSource::IsOsSupported()) {
     EXPECT_GT(font_table.fonts_size(), 0);

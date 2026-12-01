@@ -375,7 +375,10 @@ component("gfx") {
       "onecore.lib",
     ]
     all_dependent_configs = [ ":gfx_win_linker_flags" ]
-    public_deps += [ "//components/crash/core/common" ]
+    public_deps += [
+      "//base/i18n:language_tag",
+      "//components/crash/core/common",
+    ]
   }
 
   if (use_blink) {

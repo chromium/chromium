@@ -5,9 +5,8 @@
 #ifndef CONTENT_BROWSER_FONT_ACCESS_FONT_ENUMERATION_DATA_SOURCE_MAC_H_
 #define CONTENT_BROWSER_FONT_ACCESS_FONT_ENUMERATION_DATA_SOURCE_MAC_H_
 
-#include <string>
-
 #include "base/apple/foundation_util.h"
+#include "base/i18n/language_tag.h"
 #include "base/sequence_checker.h"
 #include "content/browser/font_access/font_enumeration_data_source.h"
 #include "third_party/blink/public/common/font_access/font_enumeration_table.pb.h"
@@ -27,7 +26,8 @@ class CONTENT_EXPORT FontEnumerationDataSourceMac
   ~FontEnumerationDataSourceMac() override;
 
   // FontEnumerationDataSource:
-  blink::FontEnumerationTable GetFonts(const std::string& locale) override;
+  blink::FontEnumerationTable GetFonts(
+      const base::i18n::LanguageTag& locale) override;
 
   bool IsValidFontMacForTesting(const CTFontDescriptorRef& fd) {
     return IsValidFontMac(fd);

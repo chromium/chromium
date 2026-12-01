@@ -397,6 +397,7 @@ source_set("browser") {
 
   public_deps = [
     "//base",
+    "//base/i18n:language_tag",
     "//components/memory_pressure",
     "//components/vrp_flags:buildflags",
     "//content/browser/devtools:protocol_sources",

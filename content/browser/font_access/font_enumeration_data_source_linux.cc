@@ -10,6 +10,7 @@
 
 #include "base/check_op.h"
 #include "base/compiler_specific.h"
+#include "base/i18n/language_tag.h"
 #include "base/location.h"
 #include "base/notreached.h"
 #include "base/sequence_checker.h"
@@ -68,7 +69,7 @@ FontEnumerationDataSourceLinux::~FontEnumerationDataSourceLinux() {
 }
 
 blink::FontEnumerationTable FontEnumerationDataSourceLinux::GetFonts(
-    const std::string& locale) {
+    const base::i18n::LanguageTag& locale) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   base::ScopedBlockingCall scoped_blocking_call(FROM_HERE,

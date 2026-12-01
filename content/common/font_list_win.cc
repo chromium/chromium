@@ -12,6 +12,7 @@
 #include <string>
 
 #include "base/i18n/icubridge/default_icu_locale.h"
+#include "base/i18n/language_tag.h"
 #include "base/i18n/rtl.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/trace_event/trace_event.h"
@@ -36,7 +37,7 @@ base::ListValue GetFontList_SlowBlocking() {
 
   // Retrieve the localized font family name. If there is no localized name,
   // used the native name instead.
-  const std::string locale_str(base::i18n::GetDefaultIcuLocale().tag_string());
+  const base::i18n::LanguageTag locale = base::i18n::GetDefaultIcuLocale();
 
   const UINT32 family_count = collection->GetFontFamilyCount();
   for (UINT32 family_index = 0; family_index < family_count; ++family_index) {
@@ -47,20 +48,23 @@ base::ListValue GetFontList_SlowBlocking() {
       continue;
     }
 
-    // Retrieve the native font family name. Try the "en-us" locale and if it's
+    // Retrieve the native font family name. Try the "en-US" locale and if it's
     // not present, used the first available localized name.
-    std::optional<std::string> native_name =
-        gfx::win::RetrieveLocalizedString(family_names.Get(), "en-us");
+    std::optional<std::string> native_name = gfx::win::RetrieveLocalizedString(
+        family_names.Get(), base::i18n::GetKnownLanguageTag("en-US"));
     if (!native_name) {
-      native_name = gfx::win::RetrieveLocalizedString(family_names.Get(), "");
-      if (!native_name)
+      native_name =
+          gfx::win::RetrieveLocalizedString(family_names.Get(), std::nullopt);
+      if (!native_name) {
         continue;
+      }
     }
 
     std::optional<std::string> localized_name =
-        gfx::win::RetrieveLocalizedString(family_names.Get(), locale_str);
-    if (!localized_name)
+        gfx::win::RetrieveLocalizedString(family_names.Get(), locale);
+    if (!localized_name) {
       localized_name = native_name;
+    }
 
     base::ListValue font_item;
     font_item.Append(native_name.value());
