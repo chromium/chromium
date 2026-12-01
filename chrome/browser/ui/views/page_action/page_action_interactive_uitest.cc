@@ -35,6 +35,7 @@
 #include "components/tabs/public/tab_interface.h"
 #include "components/vector_icons/vector_icons.h"
 #include "content/public/browser/navigation_controller.h"
+#include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/test_navigation_observer.h"
 #include "ui/base/interaction/element_identifier.h"
@@ -290,6 +291,20 @@ class PageActionInteractiveUiTest : public InteractiveBrowserTest,
 
   // PageActionUiTestBase:
   BrowserWindowInterface* GetBrowser() const override { return browser(); }
+};
+
+class PageActionWebUILocationBarInteractiveUITest
+    : public PageActionInteractiveUiTest {
+ public:
+  PageActionWebUILocationBarInteractiveUITest() {
+    feature_list_.InitWithFeatures(
+        /*enabled_features=*/{features::kWebUILocationBar,
+                              features::kInitialWebUI},
+        /*disabled_features=*/{});
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
 };
 
 // Tests that switching from a full available space to a reduced available space
@@ -723,6 +738,27 @@ IN_PROC_BROWSER_TEST_F(PageActionInteractiveUiTest,
   ShowPageAction(kActionFakePageActionForDebug);
   histogram_tester.ExpectBucketCount(kTestPageActionHistogram,
                                      PageActionCTREvent::kShown, 3);
+}
+
+// See crbug.com/589776998
+IN_PROC_BROWSER_TEST_F(PageActionWebUILocationBarInteractiveUITest,
+                       ShowHideAnchoredMessage) {
+  RunTestSequence(
+      Do([this]() {
+        ShowPageAction(kActionShowTranslate);
+        ShowAnchoredMessage(
+            kActionShowTranslate, u"Translate me, s'il-vous plait",
+            AnchoredMessageActionIconType::kClose, std::nullopt, nullptr);
+      }),
+      WaitForShow(
+          page_actions::AnchoredMessageBubbleView::kAnchoredMessageBubbleId),
+      Do([this]() { HidePageAction(kActionShowTranslate); }),
+      WaitForHide(
+          page_actions::AnchoredMessageBubbleView::kAnchoredMessageBubbleId),
+      Do([this]() { ShowPageAction(kActionShowTranslate); }),
+      WaitForShow(kTranslatePageActionElementId)
+
+  );
 }
 
 class PageActionMetricsInteractiveUiTest : public InteractiveBrowserTest,

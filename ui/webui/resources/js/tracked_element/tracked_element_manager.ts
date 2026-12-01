@@ -783,8 +783,14 @@ export class TrackedElementManager {
   private removeDialogSentinel_(trackedElement: TrackedElementData) {
     if (trackedElement.dialogSentinel) {
       this.leaveDialogSentinel_(trackedElement);
-      trackedElement.dialogSentinel.remove();
+      const sentinel = trackedElement.dialogSentinel;
       trackedElement.dialogSentinel = undefined;
+      sentinel.removeAttribute('tabindex');
+      // Delay the actual deletion since Lit may be walking over the DOM.
+      // See crbug.com/589776998
+      queueMicrotask(() => {
+        sentinel.remove();
+      });
     }
   }
 

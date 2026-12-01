@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import {getTrustedHTML} from '//resources/js/static_types.js';
 import {isMac} from 'chrome://resources/js/platform.js';
 import {TRACKED_ELEMENT_VISIBILITY_CHANGED_EVENT, TrackedElementManager} from 'chrome://resources/js/tracked_element/tracked_element_manager.js';
 import type {TrackedElement, TrackedElementVisibilityChangedEvent} from 'chrome://resources/js/tracked_element/tracked_element_manager.js';
@@ -1444,6 +1445,41 @@ suite('TrackedElementTest', function() {
     assertTrue(sentinel.isConnected);
     await waitForVisibilityEvents();
     assertFalse(sentinel.isConnected);
+  });
+
+  // Make sure that loops removing a portion of the DOM containing the anchor
+  // don't crash due to sentinel removal when it deregisters on disconnect.
+  test('Loop removing the anchor w/unregister on disconnect', async () => {
+    const registry = new CustomElementRegistry();
+    registry.define(
+        'custom-element', class extends HTMLElement {
+          disconnectedCallback() {
+            manager.stopTracking(this);
+          }
+        },
+    );
+
+    const host = document.createElement('div');
+    const shadowRoot =
+        host.attachShadow({mode: 'open', customElementRegistry: registry});
+    document.body.appendChild(host);
+    shadowRoot.innerHTML = getTrustedHTML`
+      <!-- litBegin -->
+      <custom-element>Stuff</custom-element>
+      <!-- litEnd -->
+    `;
+    const anchor = shadowRoot.firstElementChild! as HTMLElement;
+    const markerEnd = shadowRoot.lastChild;
+    await anchorDialogTo(anchor);
+
+    // Compare
+    // https://github.com/lit/lit/blob/b17fb14470c69a68205c10b69451883da07f4dde/packages/lit-html/src/lit-html.ts#L1753
+    let cur: Node|null = anchor;
+    while (cur !== markerEnd) {
+      const next: Node|null = cur!.nextSibling;
+      cur!.parentNode!.removeChild(cur!);
+      cur = next;
+    }
   });
 
   test('Tab puts a sentinel back after its anchor', async () => {
