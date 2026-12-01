@@ -15,12 +15,14 @@
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
+#include "base/pickle.h"
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/synchronization/atomic_flag.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/test_future.h"
 #include "base/threading/platform_thread.h"
 #include "base/time/time.h"
 #include "base/uuid.h"
@@ -31,6 +33,7 @@
 #include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/profiles/profile_manager.h"
+#include "chrome/browser/sessions/session_restore_metrics.h"
 #include "chrome/browser/sessions/session_service_base_observer.h"
 #include "chrome/browser/sessions/session_service_base_test_helper.h"
 #include "chrome/browser/sessions/session_service_log.h"
@@ -45,9 +48,11 @@
 #include "components/sessions/content/content_serialized_navigation_builder.h"
 #include "components/sessions/content/content_test_helper.h"
 #include "components/sessions/content/session_tab_helper.h"
+#include "components/sessions/core/command_storage_read_status.h"
 #include "components/sessions/core/serialized_navigation_entry_test_helper.h"
 #include "components/sessions/core/session_command.h"
 #include "components/sessions/core/session_id.h"
+#include "components/sessions/core/session_service_commands.h"
 #include "components/sessions/core/session_types.h"
 #include "components/split_tabs/split_tab_id.h"
 #include "components/split_tabs/split_tab_visual_data.h"
@@ -1508,6 +1513,44 @@ TEST_F(SessionServiceTest,
   histogram_tester.ExpectTotalCount(
       "Session.ResetFromCurrentBrowsers.WebAppReparenting.HasPendingTabCloses",
       0);
+}
+
+TEST_F(SessionServiceTest, GetLastSessionWithDetailsReportsCorruptedCommandId) {
+  constexpr sessions::SessionCommand::id_type kUnknownCommandId = 250;
+  CreateTabWithTestNavigationData(window_id, 0);
+  helper_.command_storage_manager()->ScheduleCommand(
+      std::make_unique<sessions::SessionCommand>(kUnknownCommandId,
+                                                 base::Pickle()));
+
+  // Recreate SessionService so the saved session becomes the last session.
+  DestroySessionService();
+  session_service_ = std::make_unique<SessionService>(profile_.get());
+  helper_.SetService(session_service_.get());
+
+  base::test::TestFuture<std::vector<std::unique_ptr<sessions::SessionWindow>>,
+                         SessionID, sessions::CommandStorageReadStatus,
+                         sessions::SessionReplayResult,
+                         std::optional<sessions::SessionCommand::id_type>>
+      future;
+  service()->GetLastSessionWithDetails(future.GetCallback());
+
+  auto [windows, active_window_id, status, replay_result,
+        corrupted_command_id] = future.Take();
+  EXPECT_EQ(sessions::CommandStorageReadStatus::kSuccess, status);
+  EXPECT_EQ(sessions::SessionReplayResult::kCorruptedCommand, replay_result);
+  EXPECT_EQ(kUnknownCommandId, corrupted_command_id);
+  EXPECT_FALSE(windows.empty());
+
+  base::HistogramTester histogram_tester;
+  RecordSessionRestoreMetrics(/*for_apps=*/false, status, replay_result,
+                              !windows.empty(), corrupted_command_id);
+  histogram_tester.ExpectUniqueSample("SessionRestore.Outcome.Normal",
+                                      SessionRestoreOutcome::kFailed, 1);
+  histogram_tester.ExpectUniqueSample(
+      "SessionRestore.ErrorReason.Normal",
+      SessionRestoreErrorReason::kCorruptedOrIncompleteCommand, 1);
+  histogram_tester.ExpectUniqueSample(
+      "SessionRestore.CorruptedCommandId.Normal", kUnknownCommandId, 1);
 }
 
 #if BUILDFLAG(IS_CHROMEOS)

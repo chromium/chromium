@@ -1573,6 +1573,28 @@ chromium-metrics-reviews@google.com.
   </token>
 </histogram>
 
+<histogram name="SessionRestore.CorruptedCommandId.{Type}"
+    enum="SessionServiceCommandId" expires_after="2027-11-09">
+  <owner>dljames@chromium.org</owner>
+  <owner>musalmaan@chromium.org</owner>
+  <summary>
+    Records the SessionCommand::id_type (0-255) of the command that caused
+    session replay of {Type} to abort early in CreateTabsAndWindows(), either
+    because the command payload failed to parse (e.g., due to truncation or
+    corruption) or because the command ID was unrecognized (e.g., due to version
+    skew after a downgrade).
+
+    Recorded in RecordSessionRestoreMetrics() only when
+    SessionRestore.ErrorReason.{Type} logs &quot;Corrupted or incomplete
+    command&quot;. Command IDs (kCommand*) are defined in
+    components/sessions/core/session_service_commands.cc.
+  </summary>
+  <token key="Type">
+    <variant name="App" summary="app windows"/>
+    <variant name="Normal" summary="normal windows"/>
+  </token>
+</histogram>
+
 <histogram name="SessionRestore.ErrorReason.{Type}"
     enum="SessionRestoreErrorReason" expires_after="2027-05-23">
   <owner>jacastro@chromium.org</owner>

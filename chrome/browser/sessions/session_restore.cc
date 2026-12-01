@@ -380,18 +380,18 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
       SessionServiceBase* service =
           SessionServiceFactory::GetForProfileForSessionRestore(profile_);
       CHECK(service);
-      service->GetLastSession(base::BindOnce(&SessionRestoreImpl::OnGotSession,
-                                             weak_factory_.GetWeakPtr(),
-                                             /* for_apps */ false));
+      service->GetLastSessionWithDetails(
+          base::BindOnce(&SessionRestoreImpl::OnGotSession,
+                         weak_factory_.GetWeakPtr(), /*for_apps=*/false));
     }
 
     if (restore_apps_) {
       SessionServiceBase* app_service =
           AppSessionServiceFactory::GetForProfileForSessionRestore(profile_);
       CHECK(app_service);
-      app_service->GetLastSession(base::BindOnce(
-          &SessionRestoreImpl::OnGotSession, weak_factory_.GetWeakPtr(),
-          /* for_apps */ true));
+      app_service->GetLastSessionWithDetails(
+          base::BindOnce(&SessionRestoreImpl::OnGotSession,
+                         weak_factory_.GetWeakPtr(), /*for_apps=*/true));
 
       // Ensure the registry is ready so that when we reopen apps they work
       // properly. If we don't wait, it's possible that apps are restored in
@@ -650,7 +650,8 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
       std::vector<std::unique_ptr<sessions::SessionWindow>> windows,
       SessionID active_window_id,
       sessions::CommandStorageReadStatus status,
-      sessions::SessionReplayResult replay_result) {
+      sessions::SessionReplayResult replay_result,
+      std::optional<sessions::SessionCommand::id_type> corrupted_command_id) {
 #if BUILDFLAG(IS_CHROMEOS)
     ash::BootTimesRecorder::Get()->AddLoginTimeMarker(
         "SessionRestore-GotSession", false);
@@ -659,7 +660,7 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
     // Record before `windows` is merged into `windows_`, so that the sample
     // describes this subsystem's restore alone.
     RecordSessionRestoreMetrics(for_apps, status, replay_result,
-                                !windows.empty());
+                                !windows.empty(), corrupted_command_id);
 
     // This function could be called twice from both SessionService and
     // AppSessionService. If one of them returns error, then |read_error_| is

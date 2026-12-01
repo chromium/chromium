@@ -10,9 +10,10 @@
 #include "components/sessions/core/command_storage_read_status.h"
 #include "components/sessions/core/session_service_commands.h"
 
-// Records SessionRestore.Outcome.{Type} and SessionRestore.ErrorReason.{Type},
-// which answer two questions about each restore subsystem: did the restore
-// complete successfully, and if not, why?
+// Records SessionRestore.Outcome.{Type}, SessionRestore.ErrorReason.{Type}, and
+// SessionRestore.CorruptedCommandId.{Type}, which answer three questions about
+// each restore subsystem: did the restore complete successfully, if not why,
+// and when replay aborted on a corrupted command, which command ID failed?
 //
 // The storage and replay layers in //components/sessions report facts
 // (sessions::CommandStorageReadStatus and sessions::SessionReplayResult);
@@ -105,9 +106,14 @@ SessionRestoreMetrics EvaluateSessionRestore(
 
 // Records the metrics for one restore subsystem. `for_apps` selects between the
 // App (AppSessionService) and Normal (SessionService) variants.
-void RecordSessionRestoreMetrics(bool for_apps,
-                                 sessions::CommandStorageReadStatus status,
-                                 sessions::SessionReplayResult replay_result,
-                                 bool any_windows_left);
+// `corrupted_command_id` is the ID of the command that aborted replay; callers
+// must provide a value whenever `status` is `kSuccess` and `replay_result` is
+// `kCorruptedCommand` (enforced via CHECK).
+void RecordSessionRestoreMetrics(
+    bool for_apps,
+    sessions::CommandStorageReadStatus status,
+    sessions::SessionReplayResult replay_result,
+    bool any_windows_left,
+    std::optional<sessions::SessionCommand::id_type> corrupted_command_id);
 
 #endif  // CHROME_BROWSER_SESSIONS_SESSION_RESTORE_METRICS_H_

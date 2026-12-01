@@ -177,13 +177,17 @@ TEST(SessionRestoreMetricsTest, RecordsNormalVariantOnSuccess) {
   RecordSessionRestoreMetrics(/*for_apps=*/false,
                               CommandStorageReadStatus::kSuccess,
                               SessionReplayResult::kSuccess,
-                              /*any_windows_left=*/true);
+                              /*any_windows_left=*/true,
+                              /*corrupted_command_id=*/std::nullopt);
 
   histogram_tester.ExpectUniqueSample("SessionRestore.Outcome.Normal",
                                       SessionRestoreOutcome::kSuccess, 1);
   histogram_tester.ExpectTotalCount("SessionRestore.Outcome.App", 0);
-  // No error reason is emitted when the restore succeeded.
+  // No error reason or corrupted command ID is emitted when the restore
+  // succeeded.
   histogram_tester.ExpectTotalCount("SessionRestore.ErrorReason.Normal", 0);
+  histogram_tester.ExpectTotalCount("SessionRestore.CorruptedCommandId.Normal",
+                                    0);
 }
 
 TEST(SessionRestoreMetricsTest, RecordsAppVariantWithErrorReason) {
@@ -192,7 +196,8 @@ TEST(SessionRestoreMetricsTest, RecordsAppVariantWithErrorReason) {
   RecordSessionRestoreMetrics(/*for_apps=*/true,
                               CommandStorageReadStatus::kDecryptionUnavailable,
                               SessionReplayResult::kNoCommands,
-                              /*any_windows_left=*/false);
+                              /*any_windows_left=*/false,
+                              /*corrupted_command_id=*/std::nullopt);
 
   histogram_tester.ExpectUniqueSample("SessionRestore.Outcome.App",
                                       SessionRestoreOutcome::kFailed, 1);
@@ -208,11 +213,55 @@ TEST(SessionRestoreMetricsTest, NoErrorReasonWhenNoSessionFile) {
   RecordSessionRestoreMetrics(/*for_apps=*/false,
                               CommandStorageReadStatus::kNoFile,
                               SessionReplayResult::kNoCommands,
-                              /*any_windows_left=*/false);
+                              /*any_windows_left=*/false,
+                              /*corrupted_command_id=*/std::nullopt);
 
   histogram_tester.ExpectUniqueSample("SessionRestore.Outcome.Normal",
                                       SessionRestoreOutcome::kNoSessionFile, 1);
   histogram_tester.ExpectTotalCount("SessionRestore.ErrorReason.Normal", 0);
+}
+
+TEST(SessionRestoreMetricsTest, RecordsCorruptedCommandIdOnCorruptedCommand) {
+  base::HistogramTester histogram_tester;
+
+  RecordSessionRestoreMetrics(/*for_apps=*/false,
+                              CommandStorageReadStatus::kSuccess,
+                              SessionReplayResult::kCorruptedCommand,
+                              /*any_windows_left=*/true,
+                              /*corrupted_command_id=*/6);
+  RecordSessionRestoreMetrics(/*for_apps=*/true,
+                              CommandStorageReadStatus::kSuccess,
+                              SessionReplayResult::kCorruptedCommand,
+                              /*any_windows_left=*/false,
+                              /*corrupted_command_id=*/250);
+
+  histogram_tester.ExpectUniqueSample(
+      "SessionRestore.ErrorReason.Normal",
+      SessionRestoreErrorReason::kCorruptedOrIncompleteCommand, 1);
+  histogram_tester.ExpectUniqueSample(
+      "SessionRestore.CorruptedCommandId.Normal", 6, 1);
+  histogram_tester.ExpectUniqueSample(
+      "SessionRestore.ErrorReason.App",
+      SessionRestoreErrorReason::kCorruptedOrIncompleteCommand, 1);
+  histogram_tester.ExpectUniqueSample("SessionRestore.CorruptedCommandId.App",
+                                      250, 1);
+}
+
+TEST(SessionRestoreMetricsTest,
+     DoesNotRecordCorruptedCommandIdWhenReadErrorOutranksReplay) {
+  base::HistogramTester histogram_tester;
+
+  RecordSessionRestoreMetrics(/*for_apps=*/false,
+                              CommandStorageReadStatus::kInvalidCommand,
+                              SessionReplayResult::kCorruptedCommand,
+                              /*any_windows_left=*/false,
+                              /*corrupted_command_id=*/6);
+
+  histogram_tester.ExpectUniqueSample(
+      "SessionRestore.ErrorReason.Normal",
+      SessionRestoreErrorReason::kCorruptedOrIncompleteFile, 1);
+  histogram_tester.ExpectTotalCount("SessionRestore.CorruptedCommandId.Normal",
+                                    0);
 }
 
 }  // namespace

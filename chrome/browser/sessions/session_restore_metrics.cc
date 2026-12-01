@@ -83,10 +83,12 @@ SessionRestoreMetrics EvaluateSessionRestore(CommandStorageReadStatus status,
   }
 }
 
-void RecordSessionRestoreMetrics(bool for_apps,
-                                 CommandStorageReadStatus status,
-                                 SessionReplayResult replay_result,
-                                 bool any_windows_left) {
+void RecordSessionRestoreMetrics(
+    bool for_apps,
+    CommandStorageReadStatus status,
+    SessionReplayResult replay_result,
+    bool any_windows_left,
+    std::optional<sessions::SessionCommand::id_type> corrupted_command_id) {
   const std::string_view type = for_apps ? "App" : "Normal";
   const SessionRestoreMetrics metrics =
       EvaluateSessionRestore(status, replay_result, any_windows_left);
@@ -98,5 +100,12 @@ void RecordSessionRestoreMetrics(bool for_apps,
     base::UmaHistogramEnumeration(
         base::StrCat({"SessionRestore.ErrorReason.", type}),
         *metrics.error_reason);
+    if (*metrics.error_reason ==
+        SessionRestoreErrorReason::kCorruptedOrIncompleteCommand) {
+      CHECK(corrupted_command_id.has_value());
+      base::UmaHistogramSparse(
+          base::StrCat({"SessionRestore.CorruptedCommandId.", type}),
+          *corrupted_command_id);
+    }
   }
 }

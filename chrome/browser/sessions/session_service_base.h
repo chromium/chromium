@@ -166,10 +166,26 @@ class SessionServiceBase : public sessions::CommandStorageManagerDelegate,
       sessions::CommandStorageReadStatus,
       sessions::SessionReplayResult)>;
 
+  // Like LastSessionCallback, but also includes the ID of the command that
+  // caused replay to abort when `SessionReplayResult` is `kCorruptedCommand`
+  // (std::nullopt otherwise). Used by callers such as SessionRestore that need
+  // replay failure details without requiring unrelated callers to accept the
+  // extra parameter.
+  using LastSessionDetailsCallback = base::OnceCallback<void(
+      std::vector<std::unique_ptr<sessions::SessionWindow>>,
+      SessionID,
+      sessions::CommandStorageReadStatus,
+      sessions::SessionReplayResult,
+      std::optional<sessions::SessionCommand::id_type>)>;
+
   // Fetches the contents of the last session, notifying the callback when
   // done. If the callback is supplied an empty vector of SessionWindows
   // it means the session could not be restored.
   void GetLastSession(LastSessionCallback callback);
+
+  // Like GetLastSession(), but invokes `callback` with additional replay
+  // details (see LastSessionDetailsCallback).
+  void GetLastSessionWithDetails(LastSessionDetailsCallback callback);
 
   // Sets the application name of the specified window.
   void SetWindowAppName(SessionID window_id, const std::string& app_name);
@@ -264,7 +280,7 @@ class SessionServiceBase : public sessions::CommandStorageManagerDelegate,
 
   // Converts |commands| to SessionWindows and notifies the callback.
   void OnGotSessionCommands(
-      LastSessionCallback callback,
+      LastSessionDetailsCallback callback,
       std::vector<std::unique_ptr<sessions::SessionCommand>> commands,
       sessions::CommandStorageReadStatus status);
 

@@ -415,9 +415,24 @@ void SessionServiceBase::SetLastActiveTime(SessionID window_id,
 }
 
 void SessionServiceBase::GetLastSession(LastSessionCallback callback) {
+  GetLastSessionWithDetails(base::BindOnce(
+      [](LastSessionCallback callback,
+         std::vector<std::unique_ptr<sessions::SessionWindow>> valid_windows,
+         SessionID active_window_id, sessions::CommandStorageReadStatus status,
+         sessions::SessionReplayResult replay_result,
+         std::optional<sessions::SessionCommand::id_type>
+             corrupted_command_id) {
+        std::move(callback).Run(std::move(valid_windows), active_window_id,
+                                status, replay_result);
+      },
+      std::move(callback)));
+}
+
+void SessionServiceBase::GetLastSessionWithDetails(
+    LastSessionDetailsCallback callback) {
   // OnGotSessionCommands maps the SessionCommands to browser state, then run
   // the callback.
-  return command_storage_manager_->GetLastSessionCommands(
+  command_storage_manager_->GetLastSessionCommands(
       base::BindOnce(&SessionServiceBase::OnGotSessionCommands,
                      weak_factory_.GetWeakPtr(), std::move(callback)));
 }
@@ -641,24 +656,25 @@ void SessionServiceBase::OnBrowserActivated(BrowserWindowInterface* browser) {
 }
 
 void SessionServiceBase::OnGotSessionCommands(
-    LastSessionCallback callback,
+    LastSessionDetailsCallback callback,
     std::vector<std::unique_ptr<sessions::SessionCommand>> commands,
     sessions::CommandStorageReadStatus status) {
   std::vector<std::unique_ptr<sessions::SessionWindow>> valid_windows;
   SessionID active_window_id = SessionID::InvalidValue();
   std::string platform_session_id;
   std::set<SessionID> discarded_window_ids;
+  std::optional<sessions::SessionCommand::id_type> corrupted_command_id;
 
   const sessions::SessionReplayResult replay_result =
       sessions::RestoreSessionFromCommands(
           commands, &valid_windows, &active_window_id, &platform_session_id,
-          &discarded_window_ids);
+          &discarded_window_ids, &corrupted_command_id);
   RemoveUnusedRestoreWindows(&valid_windows);
 
   InitializePlatformSessionIfNeeded(platform_session_id, discarded_window_ids);
 
   std::move(callback).Run(std::move(valid_windows), active_window_id, status,
-                          replay_result);
+                          replay_result, corrupted_command_id);
 }
 
 void SessionServiceBase::BuildCommandsForTab(
