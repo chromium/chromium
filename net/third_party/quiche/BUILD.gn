@@ -468,6 +468,13 @@ bundle_data("test_data") {
               "{{source_root_relative_dir}}/{{source_file_part}}" ]
 }
 
+# TODO(crbug.com/570169685): Remove once upstream QUICHE tests are fixed.
+config("no_lifetime_safety") {
+  if (is_clang) {
+    cflags_cc = [ "-Wno-lifetime-safety" ]
+  }
+}
+
 source_set("quiche_tests") {
   testonly = true
 
@@ -809,6 +816,9 @@ source_set("quiche_tests") {
       ":epoll_tool_support",
     ]
   }
+
+  # TODO(crbug.com/570169685): Remove once upstream QUICHE tests are fixed.
+  configs += [ ":no_lifetime_safety" ]
 }
 
 config("fuzzer_config") {
