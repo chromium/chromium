@@ -4400,11 +4400,23 @@ const FeatureEntry::FeatureParam kSmartTabSharingEnabled[] = {
 const FeatureEntry::FeatureParam kSmartTabSharingToggleOffAfterSubmit[] = {
     {"ContextualTasksContextSmartTabSharing", "true"},
     {"ContextualTasksContextToggleOffAfterSubmit", "true"}};
+const FeatureEntry::FeatureParam kSmartTabSharingRearchitectureEnabled[] = {
+    {"ContextualTasksContextSmartTabSharing", "true"},
+    {"ContextualTasksContextSmartTabSharingRearchitecture", "true"}};
+const FeatureEntry::FeatureParam
+    kSmartTabSharingRearchitectureToggleOffAfterSubmit[] = {
+        {"ContextualTasksContextSmartTabSharing", "true"},
+        {"ContextualTasksContextSmartTabSharingRearchitecture", "true"},
+        {"ContextualTasksContextToggleOffAfterSubmit", "true"}};
 
 const FeatureEntry::FeatureVariation kContextualTaskContextVariations[] = {
     {" - With Smart Tab Sharing", kSmartTabSharingEnabled, nullptr},
     {" - Smart Tab Sharing: Toggle Off After Submit",
-     kSmartTabSharingToggleOffAfterSubmit, nullptr}};
+     kSmartTabSharingToggleOffAfterSubmit, nullptr},
+    {" - With Smart Tab Sharing (Rearchitecture)",
+     kSmartTabSharingRearchitectureEnabled, nullptr},
+    {" - Smart Tab Sharing (Rearchitecture): Toggle Off After Submit",
+     kSmartTabSharingRearchitectureToggleOffAfterSubmit, nullptr}};
 
 const FeatureEntry::FeatureParam kContextualTasksDogfoodFeedback[] = {
     {"ContextualTasks_DogfoodFeedback", "true"}};
