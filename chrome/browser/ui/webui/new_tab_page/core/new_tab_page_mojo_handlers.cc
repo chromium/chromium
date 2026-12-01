@@ -57,6 +57,7 @@
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/new_tab_page/modules/file_suggestion/microsoft_files_page_handler.h"
 #include "chrome/browser/new_tab_page/modules/v2/calendar/outlook_calendar_page_handler.h"
+#include "chrome/browser/new_tab_page/modules/v2/launchpad/launchpad_page_handler.h"
 #include "chrome/browser/new_tab_page/modules/v2/tab_groups/tab_groups_page_handler.h"
 #include "chrome/browser/ui/webui/new_tab_page/ntp_promo/ntp_promo_handler.h"
 #include "components/user_education/webui/help_bubble_handler.h"  // nogncheck
@@ -235,6 +236,15 @@ void NewTabPageMojoHandlers::Bind(
 }
 
 void NewTabPageMojoHandlers::Bind(
+    mojo::PendingReceiver<launchpad::mojom::PageHandlerFactory>
+        pending_receiver) {
+  if (launchpad_page_factory_receiver_.is_bound()) {
+    launchpad_page_factory_receiver_.reset();
+  }
+  launchpad_page_factory_receiver_.Bind(std::move(pending_receiver));
+}
+
+void NewTabPageMojoHandlers::Bind(
     mojo::PendingReceiver<ntp::tab_groups::mojom::PageHandler>
         pending_receiver) {
   tab_groups_handler_ = std::make_unique<TabGroupsPageHandler>(
@@ -390,6 +400,13 @@ void NewTabPageMojoHandlers::CreateHelpBubbleHandler(
 }
 
 #if !BUILDFLAG(IS_ANDROID)
+void NewTabPageMojoHandlers::CreatePageHandler(
+    mojo::PendingRemote<launchpad::mojom::Page> pending_page,
+    mojo::PendingReceiver<launchpad::mojom::PageHandler> pending_page_handler) {
+  launchpad_handler_ = std::make_unique<LaunchpadPageHandler>(
+      std::move(pending_page_handler), std::move(pending_page), web_contents_);
+}
+
 void NewTabPageMojoHandlers::CreateNtpPromoHandler(
     mojo::PendingRemote<ntp_promo::mojom::NtpPromoClient> client,
     mojo::PendingReceiver<ntp_promo::mojom::NtpPromoHandler> handler) {

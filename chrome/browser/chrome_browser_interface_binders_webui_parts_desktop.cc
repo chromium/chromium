@@ -16,6 +16,8 @@
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_post_rearchitecture.h"
 #include "chrome/browser/glic/selection/selection_overlay_untrusted_ui.h"
 #include "chrome/browser/history_clusters/history_clusters_service_factory.h"
+#include "chrome/browser/launchpad/features.h"
+#include "chrome/browser/launchpad/mojom/launchpad.mojom.h"
 #include "chrome/browser/new_tab_page/modules/file_suggestion/microsoft_files.mojom.h"
 #include "chrome/browser/new_tab_page/modules/v2/calendar/outlook_calendar.mojom.h"
 #include "chrome/browser/new_tab_page/modules/v2/tab_groups/tab_groups.mojom.h"
@@ -368,6 +370,12 @@ void PopulateChromeWebUIFrameBindersPartsDesktop(
 
   if (base::FeatureList::IsEnabled(ntp_features::kNtpTabGroupsModule)) {
     RegisterWebUIControllerInterfaceBinder<ntp::tab_groups::mojom::PageHandler,
+                                           NewTabPageUI>(map);
+  }
+
+  if (base::FeatureList::IsEnabled(ntp_features::kNtpLaunchpadWidget) &&
+      base::FeatureList::IsEnabled(launchpad::features::kLaunchpad)) {
+    RegisterWebUIControllerInterfaceBinder<launchpad::mojom::PageHandlerFactory,
                                            NewTabPageUI>(map);
   }
 

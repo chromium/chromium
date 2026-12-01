@@ -1,0 +1,32 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+module launchpad.mojom;
+
+import "chrome/browser/launchpad/mojom/launchpad_types.mojom";
+
+// Factory used by WebUI renderer (caller) to create a PageHandler in the
+// browser process (callee).
+interface PageHandlerFactory {
+  // Creates a PageHandler instance and binds it to the given receiver and page
+  // remote.
+  CreatePageHandler(pending_remote<Page> page,
+                    pending_receiver<PageHandler> handler);
+};
+
+// Provides access to `LaunchpadService`.
+// The WebUI renderer (caller) uses this to interact with the browser
+// process (callee).
+interface PageHandler {
+  // Returns stored Launchpad tasks along with generation state and completion
+  // metadata, or empty tasks and default metadata when `LaunchpadService` is
+  // unavailable (e.g., when `launchpad::features::kLaunchpad` is disabled).
+  // TODO(crbug.com/587521550): Add kLaunchpad flag to mojom features and guard.
+  GetTasks()
+      => (array<LaunchpadTask> tasks, TasksGenerationMetadata metadata);
+};
+
+// Renderer-side callback interface implemented by trusted desktop Launchpad
+// WebUIs (browser caller -> renderer callee).
+interface Page {};
