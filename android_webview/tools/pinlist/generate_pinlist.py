@@ -50,6 +50,25 @@ def _GetWebViewProviderApkPath(device, package_name):
   return apk_paths[0]
 
 
+def _LogResidentEntries(pintool_output, max_entries=10):
+  """Logs the APK entries that are resident, largest first."""
+  entries = []
+  for line in pintool_output:
+    match = re.match(r'^(\S+) size\(B\)=(\d+) resident\(B\)=(\d+)', line)
+    if match and int(match.group(3)):
+      entries.append((int(match.group(3)), int(match.group(2)), match.group(1)))
+  entries.sort(reverse=True)
+  logging.info(
+    '%d APK entries are resident (%.2f MB). Largest:',
+    len(entries),
+    sum(e[0] for e in entries) / (1024 * 1024),
+  )
+  for resident, size, name in entries[:max_entries]:
+    logging.info(
+      '  %10.1f of %10.1f KiB  %s', resident / 1024, size / 1024, name
+    )
+
+
 def _GetLibWebViewChromiumResidency(device, apk_path):
   """Runs pintool and parses the residency for libwebviewchromium.so."""
   pintool_cmd = [
@@ -62,6 +81,9 @@ def _GetLibWebViewChromiumResidency(device, apk_path):
   ]
   logging.info('Running pintool command: %s', ' '.join(pintool_cmd))
   output = device.RunShellCommand(pintool_cmd, as_root=True, large_output=True)
+  # Log all the entries, not just the library, since any APK page that stays
+  # resident after clearing the page cache would end up in the pinlist.
+  _LogResidentEntries(output)
 
   in_webview_section = False
   webview_total_size = 0
@@ -383,9 +405,10 @@ def _GeneratePinlist(device, apk_path, out_dir):
       pinlist_device_path,
     ]
     logging.info('Running pintool command: %s', ' '.join(pintool_cmd))
-    device.RunShellCommand(
+    output = device.RunShellCommand(
       pintool_cmd, as_root=True, check_return=True, large_output=True
     )
+    _LogResidentEntries(output)
     logging.info('Pulling %s to %s', pinlist_device_path, pinlist_host_path)
     device.adb.Pull(pinlist_device_path, str(pinlist_host_path))
   finally:
