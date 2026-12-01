@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_container_mediator.h"
 
+#import <CoreLocation/CoreLocation.h>
 #import <Foundation/Foundation.h>
 
 #import <optional>
@@ -34,6 +35,7 @@
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
 #import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
 #import "ios/chrome/browser/fullscreen/ui_bundled/test/test_fullscreen_controller.h"
+#import "ios/chrome/browser/geolocation/model/geolocation_manager.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_types.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_view_data.h"
 #import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_actor_task_store.h"
@@ -84,6 +86,7 @@
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/public/provider/chrome/browser/bwg/bwg_gateway_protocol.h"
 #import "ios/public/provider/chrome/browser/bwg/gemini_api.h"
+#import "ios/testing/scoped_block_swizzler.h"
 #import "ios/web/public/test/fakes/fake_navigation_manager.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
@@ -276,6 +279,19 @@ bool WasShowAccountSnackbarCalled();
 
 namespace {
 
+// OS location authorization statuses considered authorized for Gemini.
+constexpr CLAuthorizationStatus kAuthorizedStatuses[] = {
+    kCLAuthorizationStatusAuthorizedWhenInUse,
+    kCLAuthorizationStatusAuthorizedAlways,
+};
+
+// OS location authorization statuses considered unauthorized for Gemini.
+constexpr CLAuthorizationStatus kUnauthorizedStatuses[] = {
+    kCLAuthorizationStatusNotDetermined,
+    kCLAuthorizationStatusDenied,
+    kCLAuthorizationStatusRestricted,
+};
+
 // A test spy for tracking delegate callbacks from GeminiContainerMediator.
 class FakeGeminiContainerMediatorEventHandler
     : public GeminiContainerMediatorEventHandler {
@@ -417,9 +433,26 @@ class GeminiContainerMediatorTest : public PlatformTest {
         TestFullscreenController::FromBrowser(browser_.get());
     mediator_.geminiHandler = mock_gemini_handler_;
     mediator_.snackbarHandler = mock_snackbar_handler_;
+
+    mock_geolocation_manager_ = OCMClassMock([GeolocationManager class]);
+    CLAuthorizationStatus* status_ptr = &location_authorization_status_;
+    OCMStub([mock_geolocation_manager_ authorizationStatus])
+        .andDo(^(NSInvocation* invocation) {
+          CLAuthorizationStatus status = *status_ptr;
+          [invocation setReturnValue:&status];
+        });
+    GeolocationManager* mock_geolocation_manager = mock_geolocation_manager_;
+    geolocation_manager_swizzler_.emplace(
+        [GeolocationManager class], @selector(sharedInstance),
+        ^GeolocationManager*(id) {
+          return mock_geolocation_manager;
+        },
+        /*class_method=*/YES);
   }
 
   void TearDown() override {
+    geolocation_manager_swizzler_.reset();
+    mock_geolocation_manager_ = nil;
     [mediator_ disconnect];
     scene_state_ = nil;
     PlatformTest::TearDown();
@@ -453,6 +486,10 @@ class GeminiContainerMediatorTest : public PlatformTest {
   FakeGeminiSharedTabsManager shared_tabs_manager_;
   GeminiSessionMetricsManager* session_metrics_manager_;
   GeminiContainerMediator* mediator_;
+  CLAuthorizationStatus location_authorization_status_ =
+      kCLAuthorizationStatusNotDetermined;
+  GeolocationManager* mock_geolocation_manager_;
+  std::optional<ScopedBlockSwizzler> geolocation_manager_swizzler_;
   id mock_settings_handler_;
   id mock_gemini_handler_;
   id mock_container_handler_;
@@ -3517,6 +3554,183 @@ TEST_F(GeminiContainerMediatorTest,
   EXPECT_FALSE(ios::provider::WasShowAccountSnackbarCalled());
   EXPECT_OCMOCK_VERIFY(mock_snackbar_manager);
   EXPECT_OCMOCK_VERIFY(mock_container_handler_);
+}
+
+// Tests that `geminiLocationPermissionState` is `kFullyGranted` when
+// `IsGeminiPreciseLocationEnabled()` is enabled, the Gemini precise location
+// pref is on, and Chrome has OS location authorization.
+TEST_F(GeminiContainerMediatorTest, TestLocationPermissionStateFullyGranted) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {kGeminiPreciseLocation, kPageActionMenu}, {});
+
+  profile_->GetPrefs()->SetBoolean(prefs::kIOSBWGPreciseLocationSetting, true);
+  AppendActiveWebState();
+
+  for (CLAuthorizationStatus status : kAuthorizedStatuses) {
+    SCOPED_TRACE(testing::Message() << "CLAuthorizationStatus=" << status);
+    location_authorization_status_ = status;
+
+    GeminiConfiguration* config =
+        [mediator_ createGeminiConfigurationForActiveWebState:startup_state_
+                                                  pageContext:nil];
+    ASSERT_TRUE(config);
+    EXPECT_EQ(ios::provider::GeminiLocationPermissionState::kFullyGranted,
+              config.geminiLocationPermissionState);
+  }
+}
+
+// Tests that `geminiLocationPermissionState` is `kBWGDisabled` when
+// `IsGeminiPreciseLocationEnabled()` is enabled, OS location authorization is
+// granted, and the Gemini precise location pref is off.
+TEST_F(GeminiContainerMediatorTest, TestLocationPermissionStateBWGDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {kGeminiPreciseLocation, kPageActionMenu}, {});
+
+  profile_->GetPrefs()->SetBoolean(prefs::kIOSBWGPreciseLocationSetting, false);
+  AppendActiveWebState();
+
+  for (CLAuthorizationStatus status : kAuthorizedStatuses) {
+    SCOPED_TRACE(testing::Message() << "CLAuthorizationStatus=" << status);
+    location_authorization_status_ = status;
+
+    GeminiConfiguration* config =
+        [mediator_ createGeminiConfigurationForActiveWebState:startup_state_
+                                                  pageContext:nil];
+    ASSERT_TRUE(config);
+    EXPECT_EQ(ios::provider::GeminiLocationPermissionState::kBWGDisabled,
+              config.geminiLocationPermissionState);
+  }
+}
+
+// Tests that `geminiLocationPermissionState` is `kBWGAndOSDisabled` when
+// `IsGeminiPreciseLocationEnabled()` is enabled, OS location authorization is
+// not granted, and the Gemini precise location pref is off.
+TEST_F(GeminiContainerMediatorTest,
+       TestLocationPermissionStateBWGAndOSDisabledWhenPrefOff) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {kGeminiPreciseLocation, kPageActionMenu}, {});
+
+  profile_->GetPrefs()->SetBoolean(prefs::kIOSBWGPreciseLocationSetting, false);
+  AppendActiveWebState();
+
+  for (CLAuthorizationStatus status : kUnauthorizedStatuses) {
+    SCOPED_TRACE(testing::Message() << "CLAuthorizationStatus=" << status);
+    location_authorization_status_ = status;
+
+    GeminiConfiguration* config =
+        [mediator_ createGeminiConfigurationForActiveWebState:startup_state_
+                                                  pageContext:nil];
+    ASSERT_TRUE(config);
+    EXPECT_EQ(ios::provider::GeminiLocationPermissionState::kBWGAndOSDisabled,
+              config.geminiLocationPermissionState);
+  }
+}
+
+// Tests that `geminiLocationPermissionState` is `kBWGAndOSDisabled` when
+// `IsGeminiPreciseLocationEnabled()` is enabled and the Gemini precise location
+// pref is on, but OS location authorization is not granted.
+TEST_F(GeminiContainerMediatorTest,
+       TestLocationPermissionStateBWGAndOSDisabledWhenPrefOnAndOSNotGranted) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {kGeminiPreciseLocation, kPageActionMenu}, {});
+
+  profile_->GetPrefs()->SetBoolean(prefs::kIOSBWGPreciseLocationSetting, true);
+  AppendActiveWebState();
+
+  for (CLAuthorizationStatus status : kUnauthorizedStatuses) {
+    SCOPED_TRACE(testing::Message() << "CLAuthorizationStatus=" << status);
+    location_authorization_status_ = status;
+
+    GeminiConfiguration* config =
+        [mediator_ createGeminiConfigurationForActiveWebState:startup_state_
+                                                  pageContext:nil];
+    ASSERT_TRUE(config);
+    EXPECT_EQ(ios::provider::GeminiLocationPermissionState::kBWGAndOSDisabled,
+              config.geminiLocationPermissionState);
+  }
+}
+
+// Tests that `geminiLocationPermissionState` follows Chrome's OS location
+// authorization (`kFullyGranted`) when `IsGeminiPreciseLocationEnabled()` is
+// disabled, even though `prefs::kIOSBWGPreciseLocationSetting` is false.
+TEST_F(GeminiContainerMediatorTest,
+       TestLocationPermissionStatePreciseLocationFlagDisabledOSAuthorized) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      /*enabled_features=*/{kPageActionMenu},
+      /*disabled_features=*/{kGeminiPreciseLocation});
+
+  profile_->GetPrefs()->SetBoolean(prefs::kIOSBWGPreciseLocationSetting, false);
+  AppendActiveWebState();
+
+  for (CLAuthorizationStatus status : kAuthorizedStatuses) {
+    SCOPED_TRACE(testing::Message() << "CLAuthorizationStatus=" << status);
+    location_authorization_status_ = status;
+
+    GeminiConfiguration* config =
+        [mediator_ createGeminiConfigurationForActiveWebState:startup_state_
+                                                  pageContext:nil];
+    ASSERT_TRUE(config);
+    EXPECT_EQ(ios::provider::GeminiLocationPermissionState::kFullyGranted,
+              config.geminiLocationPermissionState);
+  }
+}
+
+// Tests that `geminiLocationPermissionState` is `kBWGAndOSDisabled` when
+// `IsGeminiPreciseLocationEnabled()` is disabled and Chrome does not have OS
+// location authorization.
+TEST_F(GeminiContainerMediatorTest,
+       TestLocationPermissionStatePreciseLocationFlagDisabledOSNotAuthorized) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      /*enabled_features=*/{kPageActionMenu},
+      /*disabled_features=*/{kGeminiPreciseLocation});
+
+  AppendActiveWebState();
+
+  for (CLAuthorizationStatus status : kUnauthorizedStatuses) {
+    SCOPED_TRACE(testing::Message() << "CLAuthorizationStatus=" << status);
+    location_authorization_status_ = status;
+
+    GeminiConfiguration* config =
+        [mediator_ createGeminiConfigurationForActiveWebState:startup_state_
+                                                  pageContext:nil];
+    ASSERT_TRUE(config);
+    EXPECT_EQ(ios::provider::GeminiLocationPermissionState::kBWGAndOSDisabled,
+              config.geminiLocationPermissionState);
+  }
+}
+
+// Tests that `geminiLocationPermissionState` fails closed to
+// `kBWGAndOSDisabled` for unrecognized `CLAuthorizationStatus` values.
+TEST_F(GeminiContainerMediatorTest,
+       TestLocationPermissionStateUnrecognizedOSAuthorizationFailsClosed) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {kGeminiPreciseLocation, kPageActionMenu}, {});
+
+  profile_->GetPrefs()->SetBoolean(prefs::kIOSBWGPreciseLocationSetting, true);
+  AppendActiveWebState();
+
+  constexpr CLAuthorizationStatus kUnrecognizedStatuses[] = {
+      static_cast<CLAuthorizationStatus>(-1),
+      static_cast<CLAuthorizationStatus>(99),
+  };
+  for (CLAuthorizationStatus status : kUnrecognizedStatuses) {
+    SCOPED_TRACE(testing::Message() << "CLAuthorizationStatus=" << status);
+    location_authorization_status_ = status;
+
+    GeminiConfiguration* config =
+        [mediator_ createGeminiConfigurationForActiveWebState:startup_state_
+                                                  pageContext:nil];
+    ASSERT_TRUE(config);
+    EXPECT_EQ(ios::provider::GeminiLocationPermissionState::kBWGAndOSDisabled,
+              config.geminiLocationPermissionState);
+  }
 }
 
 }  // namespace

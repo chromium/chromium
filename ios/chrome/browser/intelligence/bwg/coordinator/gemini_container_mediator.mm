@@ -4,12 +4,15 @@
 
 #import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_container_mediator.h"
 
+#import <CoreLocation/CoreLocation.h>
+
 #import <algorithm>
 #import <memory>
 #import <optional>
 #import <utility>
 
 #import "base/cancelable_callback.h"
+#import "base/check.h"
 #import "base/functional/bind.h"
 #import "base/functional/callback.h"
 #import "base/location.h"
@@ -32,6 +35,7 @@
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
 #import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
 #import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller.h"
+#import "ios/chrome/browser/geolocation/model/geolocation_manager.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_view_data.h"
 #import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_actor_task_store.h"
 #import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_actor_task_store_manager.h"
@@ -85,6 +89,7 @@ using enum AssistantContainerDetent;
 using ios::provider::GeminiClientMode;
 using ios::provider::GeminiDormantReason;
 using ios::provider::GeminiErrorCode;
+using ios::provider::GeminiLocationPermissionState;
 using ios::provider::GeminiViewMode;
 using ios::provider::GeminiViewState;
 
@@ -136,6 +141,46 @@ bool IsPageContextComputationEligible(
 bool IsAutoSubmitStartupState(GeminiStartupState* startup_state) {
   return startup_state.shouldAutoSubmit &&
          startup_state.prepopulatedPrompt.length > 0;
+}
+
+// Returns whether Chrome has OS-level location authorization.
+bool IsOSLocationAuthorized(CLAuthorizationStatus status) {
+  switch (status) {
+    case kCLAuthorizationStatusAuthorizedAlways:
+    case kCLAuthorizationStatusAuthorizedWhenInUse:
+      return true;
+    case kCLAuthorizationStatusNotDetermined:
+    case kCLAuthorizationStatusRestricted:
+    case kCLAuthorizationStatusDenied:
+      return false;
+  }
+  // `CLAuthorizationStatus` is an OS-provided enum (and may also come from a
+  // persisted cache); fail closed for any unrecognized runtime value.
+  return false;
+}
+
+// Resolves the Gemini location permission state from Chrome's OS location
+// authorization and the Gemini precise location preference. `pref_service`
+// must be non-null.
+GeminiLocationPermissionState ResolveLocationPermissionState(
+    PrefService* pref_service) {
+  CHECK(pref_service);
+  if (!IsOSLocationAuthorized(
+          [GeolocationManager sharedInstance].authorizationStatus)) {
+    // There is no dedicated state for the Gemini preference being on while OS
+    // permission is not granted; returning `kBWGAndOSDisabled` prevents the
+    // SDK from prompting for or using device location.
+    return GeminiLocationPermissionState::kBWGAndOSDisabled;
+  }
+
+  // When `IsGeminiPreciseLocationEnabled()` is off, the Gemini-level toggle is
+  // not shown in settings, so follow Chrome's OS location authorization.
+  if (IsGeminiPreciseLocationEnabled() &&
+      !pref_service->GetBoolean(prefs::kIOSBWGPreciseLocationSetting)) {
+    return GeminiLocationPermissionState::kBWGDisabled;
+  }
+
+  return GeminiLocationPermissionState::kFullyGranted;
 }
 
 // Internal C++ observer for `WebStateList` active `WebState` changes.
@@ -997,7 +1042,7 @@ class GeminiContainerMediatorTabHelperObserver
   config.geminiLiveIPHText = l10n_util::GetNSString(IDS_IOS_GEMINI_LIVE_IPH);
 
   config.geminiLocationPermissionState =
-      ios::provider::GeminiLocationPermissionState::kUnknown;
+      ResolveLocationPermissionState(_profile->GetPrefs());
   config.pageContext = pageContext;
   GeminiService* geminiService = GeminiServiceFactory::GetForProfile(_profile);
   config.needsAccountCapabilityRestriction =
