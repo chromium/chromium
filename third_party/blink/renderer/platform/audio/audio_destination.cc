@@ -368,6 +368,7 @@ void AudioDestination::Stop() {
   // AudioDestination::Render() won't be called after WebAudioDevice::Stop()
   // call above.
   worklet_task_runner_ = nullptr;
+  pending_worklet_task_runner_ = nullptr;
 
   SetDeviceState(DeviceState::kStopped);
   output_buffer_bypass_stop_event_.Reset();
@@ -394,6 +395,15 @@ void AudioDestination::Resume() {
   if (device_state_ != DeviceState::kPaused) {
     return;
   }
+
+  if (pending_worklet_task_runner_) {
+    scoped_refptr<base::SingleThreadTaskRunner> worklet_task_runner =
+        std::move(pending_worklet_task_runner_);
+    Stop();
+    StartWithWorkletTaskRunner(std::move(worklet_task_runner));
+    return;
+  }
+
   output_buffer_bypass_stop_event_.Reset();
   SetDeviceState(DeviceState::kRunning);
   // Signal the wait event to unblock the audio thread if it was waiting on the
@@ -405,6 +415,7 @@ void AudioDestination::Resume() {
 void AudioDestination::SetWorkletTaskRunner(
     scoped_refptr<base::SingleThreadTaskRunner> worklet_task_runner) {
   DCHECK(IsMainThread());
+  DCHECK(worklet_task_runner);
   TRACE_EVENT0("webaudio", "AudioDestination::SetWorkletTaskRunner");
 
   if (worklet_task_runner_) {
@@ -412,12 +423,24 @@ void AudioDestination::SetWorkletTaskRunner(
     return;
   }
 
-  // The dual-thread rendering kicks off, so update the earmark frames
-  // accordingly.
-  fifo_->SetEarmarkedFrames(callback_buffer_size_);
-  worklet_task_runner_ = std::move(worklet_task_runner);
+  // The render thread changes only while the device is stopped.
+  switch (device_state_) {
+    case DeviceState::kRunning:
+      Stop();
+      StartWithWorkletTaskRunner(std::move(worklet_task_runner));
+      return;
+    case DeviceState::kPaused:
+      if (pending_worklet_task_runner_) {
+        DCHECK_EQ(pending_worklet_task_runner_, worklet_task_runner);
+        return;
+      }
+      pending_worklet_task_runner_ = std::move(worklet_task_runner);
+      return;
+    case DeviceState::kStopped:
+      break;
+  }
 
-  uma_reporter_.UpdateMetricNameForDualThreadMode();
+  ApplyWorkletTaskRunner(std::move(worklet_task_runner));
 }
 
 void AudioDestination::StartWithWorkletTaskRunner(
@@ -430,9 +453,28 @@ void AudioDestination::StartWithWorkletTaskRunner(
     return;
   }
 
-  SetWorkletTaskRunner(worklet_task_runner);
+  ApplyWorkletTaskRunner(std::move(worklet_task_runner));
   SetDeviceState(DeviceState::kRunning);
   web_audio_device_->Start();
+}
+
+void AudioDestination::ApplyWorkletTaskRunner(
+    scoped_refptr<base::SingleThreadTaskRunner> worklet_task_runner) {
+  DCHECK(IsMainThread());
+  DCHECK_EQ(device_state_, DeviceState::kStopped);
+  DCHECK(worklet_task_runner);
+
+  if (worklet_task_runner_) {
+    DCHECK_EQ(worklet_task_runner_, worklet_task_runner);
+    return;
+  }
+
+  // The dual-thread rendering kicks off, so update the earmark frames
+  // accordingly.
+  fifo_->SetEarmarkedFrames(callback_buffer_size_);
+  worklet_task_runner_ = std::move(worklet_task_runner);
+
+  uma_reporter_.UpdateMetricNameForDualThreadMode();
 }
 
 bool AudioDestination::IsPlaying() const {
