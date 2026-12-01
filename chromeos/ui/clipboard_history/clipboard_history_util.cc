@@ -86,7 +86,7 @@ ui::ImageModel GetIconForDescriptor(const ItemDescriptor& descriptor) {
         break;
       }
       // TODO(http://b/275629173): Consider a new display format for URLs.
-      icon = IsUrl(descriptor.display_text)
+      icon = (descriptor.link_count == 1u || IsUrl(descriptor.display_text))
                  ? &(::features::IsRoundedIconsEnabled()
                          ? vector_icons::kLinkIcon
                          : vector_icons::kLinkOldIcon)

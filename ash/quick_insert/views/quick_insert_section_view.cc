@@ -175,7 +175,7 @@ const gfx::VectorIcon& GetIconForClipboardData(
                    ? vector_icons::kContentCopyIcon
                    : vector_icons::kContentCopyOldIcon;
       }
-      return GURL(data.display_text).is_valid()
+      return (data.link_count == 1u || GURL(data.display_text).is_valid())
                  ? ::features::IsRoundedIconsEnabled()
                        ? vector_icons::kLinkIcon
                        : vector_icons::kLinkOldIcon

@@ -979,11 +979,15 @@ TEST_F(ClipboardHistoryControllerWithTextfieldTest,
                 ? &vector_icons::kContentCopyIcon
                 : &vector_icons::kContentCopyOldIcon);
 
-  // Single-link and plain-text items are unaffected.
+  // Single-link items use the link icon, and plain-text items use the text
+  // icon.
   EXPECT_EQ(submenu_model->GetSecondaryLabelAt(1), u"");
   EXPECT_EQ(submenu_model->GetIconAt(1).GetVectorIcon().vector_icon(),
-            &chromeos::kTextIcon);
+            ::features::IsRoundedIconsEnabled() ? &vector_icons::kLinkIcon
+                                                : &vector_icons::kLinkOldIcon);
   EXPECT_EQ(submenu_model->GetSecondaryLabelAt(2), u"");
+  EXPECT_EQ(submenu_model->GetIconAt(2).GetVectorIcon().vector_icon(),
+            &chromeos::kTextIcon);
 }
 
 // Regression test for crbug.com/541925193: verifies that clicking an unselected

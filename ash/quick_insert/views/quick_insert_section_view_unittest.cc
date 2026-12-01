@@ -292,6 +292,43 @@ TEST_F(QuickInsertSectionViewTest,
 }
 
 TEST_F(QuickInsertSectionViewTest,
+       SingleLinkWithTitleClipboardHistoryResultsUseLinkIcon) {
+  MockQuickInsertAssetFetcher asset_fetcher;
+  QuickInsertPreviewBubbleController preview_controller;
+  QuickInsertSubmenuController submenu_controller;
+  QuickInsertSectionView section_view(kDefaultSectionWidth, &asset_fetcher,
+                                      &submenu_controller);
+
+  section_view.AddResult(QuickInsertClipboardResult(
+                             base::UnguessableToken(),
+                             QuickInsertClipboardResult::DisplayFormat::kText,
+                             /*file_count=*/0,
+                             /*display_text=*/u"Single Link",
+                             /*display_image=*/{},
+                             /*is_recent=*/false,
+                             /*link_count=*/1u),
+                         &preview_controller,
+                         QuickInsertSectionView::LocalFileResultStyle::kList,
+                         base::DoNothing());
+
+  base::span<const raw_ptr<QuickInsertItemView>> items =
+      section_view.item_views_for_testing();
+  ASSERT_THAT(items, SizeIs(1));
+  QuickInsertListItemView* list_item =
+      views::AsViewClass<QuickInsertListItemView>(items[0]);
+  ASSERT_NE(list_item, nullptr);
+  const gfx::VectorIcon* vector_icon =
+      list_item->leading_icon_view_for_testing()
+          .GetImageModel()
+          .GetVectorIcon()
+          .vector_icon();
+  ASSERT_NE(vector_icon, nullptr);
+  EXPECT_THAT(vector_icon->name, StrEq(::features::IsRoundedIconsEnabled()
+                                           ? vector_icons::kLinkIcon.name
+                                           : vector_icons::kLinkOldIcon.name));
+}
+
+TEST_F(QuickInsertSectionViewTest,
        MultiLinkClipboardHistoryResultsShowMoreLinksAndCopyIcon) {
   MockQuickInsertAssetFetcher asset_fetcher;
   QuickInsertPreviewBubbleController preview_controller;
