@@ -226,6 +226,9 @@ crbug.com/1473838 [ linux intel passthrough ] WebglExtension_EXT_render_snorm [ 
 
 # Extension is blocklisted on Imagination's OpenGL ES driver
 crbug.com/angleproject/40096838 [ android android-pixel-10 angle-opengles imagination-technologies passthrough ] WebglExtension_WEBGL_shader_pixel_local_storage [ Skip ]
+# Disabled on PowerVR in ANGLE (crbug.com/586988689)
+crbug.com/592220846 [ android android-pixel-10 angle-opengles imagination-technologies passthrough ] WebglExtension_OES_shader_multisample_interpolation [ Skip ]
+crbug.com/592220846 [ android android-pixel-11-pro-xl angle-opengles passthrough ] WebglExtension_OES_shader_multisample_interpolation [ Skip ]
 
 # This test uses H.264 and the ChromeOS and Fuchsia bots aren't compiled with
 # proprietary codecs.
