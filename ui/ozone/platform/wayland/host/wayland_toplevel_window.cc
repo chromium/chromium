@@ -210,6 +210,7 @@ void WaylandToplevelWindow::Hide() {
             this, base::BindOnce(&WaylandToplevelWindow::OnDeferredHide,
                                  weak_ptr_factory_.GetWeakPtr()))) {
       hide_deferred_ = true;
+      frame_manager()->OnWindowVisibilityChanged();
       MaybeUpdateOcclusionState();
       return;
     }
@@ -1039,7 +1040,7 @@ uint32_t WaylandToplevelWindow::DispatchEvent(const PlatformEvent& event) {
 }
 
 void WaylandToplevelWindow::OnSequencePoint(int64_t seq) {
-  if (!xdg_toplevel_) {
+  if (!IsVisible()) {
     return;
   }
 

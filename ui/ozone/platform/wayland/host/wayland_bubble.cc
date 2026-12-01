@@ -11,6 +11,7 @@
 #include "ui/ozone/platform/wayland/host/wayland_buffer_manager_host.h"
 #include "ui/ozone/platform/wayland/host/wayland_connection.h"
 #include "ui/ozone/platform/wayland/host/wayland_data_drag_controller.h"
+#include "ui/ozone/platform/wayland/host/wayland_frame_manager.h"
 #include "ui/ozone/platform/wayland/host/wayland_toplevel_window.h"
 #include "ui/ozone/platform/wayland/host/wayland_window.h"
 #include "ui/ozone/platform/wayland/host/wayland_window_manager.h"
@@ -200,6 +201,7 @@ void WaylandBubble::AddToParentAsSubsurface() {
   subsurface_ =
       root_surface()->CreateSubsurface(parent_window()->root_surface());
   CHECK(subsurface_, base::NotFatalUntil::M163);
+  frame_manager()->OnWindowVisibilityChanged();
 
   // Newly created wl_subsurfaces are placed at the top of the parent's stack.
   // Restack any visible security-surface siblings back above `this` before
