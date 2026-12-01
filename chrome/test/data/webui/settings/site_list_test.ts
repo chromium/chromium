@@ -1604,6 +1604,36 @@ suite('SiteList', function() {
     assertEquals(
         'listbox block', testElement.$.list.getAttribute('focusgroup'));
   });
+
+  test('Clear on exit the last allowed entry moves focus', async function() {
+    setUpCategory(
+        ContentSettingsTypes.COOKIES, ContentSetting.ALLOW,
+        createPrefsSessionOnly());
+    await browserProxy.whenCalled('getExceptionList');
+
+    await microtasksFinished();
+    await openActionMenu(0);
+
+    // Baseline: header should not be focused before selecting 'Clear on exit'.
+    assertNotEquals(
+        testElement.$.listHeader, testElement.shadowRoot.activeElement);
+
+    // Select 'Clear on exit' from menu.
+    const sessionOnly =
+        testElement.shadowRoot.querySelector<HTMLElement>('#sessionOnly');
+    assertTrue(sessionOnly !== null);
+    assertTrue(isVisible(sessionOnly));
+    sessionOnly.click();
+    const args =
+        await browserProxy.whenCalled('setCategoryPermissionForPattern');
+    assertEquals(ContentSetting.SESSION_ONLY, args[3]);
+    await microtasksFinished();
+
+    // Moving the last element to session-only should move focus to the list's
+    // header.
+    assertEquals(
+        testElement.$.listHeader, testElement.shadowRoot.activeElement);
+  });
 });
 
 suite('SiteListSearchTests', function() {

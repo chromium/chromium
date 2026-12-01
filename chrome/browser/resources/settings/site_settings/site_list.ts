@@ -596,34 +596,27 @@ export class SiteListElement extends SiteListElementBase {
   private setContentSettingForActionMenuSite_(contentSetting: ContentSetting) {
     assert(this.actionMenuSite_);
     assert(this.category);
+    // Removing the last visible item should focus the list's header.
+    const shouldMoveFocus = this.hasOneFilteredSite_();
     this.browserProxy.setCategoryPermissionForPattern(
         this.actionMenuSite_.origin, this.actionMenuSite_.embeddingOrigin,
         this.category, contentSetting, this.actionMenuSite_.incognito);
+    this.closeActionMenu_();
+    if (shouldMoveFocus) {
+      this.$.listHeader.focus();
+    }
   }
 
   protected onAllowClick_() {
-    // Removing the last visible item should focus the list's header.
-    const shouldMoveFocus = this.hasOneFilteredSite_();
     this.setContentSettingForActionMenuSite_(ContentSetting.ALLOW);
-    this.closeActionMenu_();
-    if (shouldMoveFocus) {
-      this.$.listHeader.focus();
-    }
   }
 
   protected onBlockClick_() {
-    // Removing the last visible item should focus the list's header.
-    const shouldMoveFocus = this.hasOneFilteredSite_();
     this.setContentSettingForActionMenuSite_(ContentSetting.BLOCK);
-    this.closeActionMenu_();
-    if (shouldMoveFocus) {
-      this.$.listHeader.focus();
-    }
   }
 
   protected onSessionOnlyClick_() {
     this.setContentSettingForActionMenuSite_(ContentSetting.SESSION_ONLY);
-    this.closeActionMenu_();
   }
 
   protected onEditClick_() {
