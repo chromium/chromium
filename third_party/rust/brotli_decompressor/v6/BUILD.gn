@@ -40,6 +40,7 @@ cargo_crate("lib") {
     "//third_party/rust/chromium_crates_io/vendor/brotli-decompressor-v6/src/test.rs",
     "//third_party/rust/chromium_crates_io/vendor/brotli-decompressor-v6/src/test_metadata.rs",
     "//third_party/rust/chromium_crates_io/vendor/brotli-decompressor-v6/src/transform.rs",
+    "//third_party/rust/chromium_crates_io/vendor/brotli-decompressor-v6/src/version.rs",
     "//third_party/rust/chromium_crates_io/vendor/brotli-decompressor-v6/src/writer.rs",
   ]
   inputs = []
@@ -51,7 +52,7 @@ cargo_crate("lib") {
   cargo_pkg_name = "brotli-decompressor"
   cargo_pkg_description = "A brotli decompressor that with an interface avoiding the rust stdlib. This makes it suitable for embedded devices and kernels. It is designed with a pluggable allocator so that the standard lib's allocator may be employed. The default build also includes a stdlib allocator and stream interface. Disable this with --features=no-stdlib. Alternatively, --features=unsafe turns off array bounds checks and memory initialization but provides a safe interface for the caller.  Without adding the --features=unsafe argument, all included code is safe. For compression in addition to this library, download https://github.com/dropbox/rust-brotli"
   cargo_pkg_repository = "https://github.com/dropbox/rust-brotli-decompressor"
-  cargo_pkg_version = "6.3.1"
+  cargo_pkg_version = "6.3.2"
 
   allow_unsafe = false
 

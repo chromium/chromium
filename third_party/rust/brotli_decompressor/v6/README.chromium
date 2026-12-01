@@ -1,7 +1,7 @@
 Name: brotli-decompressor
 URL: https://crates.io/crates/brotli-decompressor
-Version: 6.3.1
-Revision: 26c38e2def3ad84f41a28d182d9ba41779a613c7
+Version: 6.3.2
+Revision: b2f6b7f91fd045fe762fe3da1c1de134bfc9e2d6
 Update Mechanism: Manual (https://crbug.com/449898466)
 License: BSD-3-Clause
 License File: //third_party/rust/chromium_crates_io/vendor/brotli-decompressor-v6/LICENSE
