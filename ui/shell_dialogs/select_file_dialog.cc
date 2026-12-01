@@ -5,12 +5,15 @@
 #include "ui/shell_dialogs/select_file_dialog.h"
 
 #include <stddef.h>
+
 #include <algorithm>
+#include <utility>
 
 #include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/memory/ptr_util.h"
+#include "base/no_destructor.h"
 #include "base/notreached.h"
 #include "base/sequence_checker.h"
 #include "base/strings/string_util.h"
@@ -25,8 +28,12 @@
 
 namespace {
 
-// Optional dialog factory. Leaked.
-ui::SelectFileDialogFactory* dialog_factory_ = nullptr;
+// Optional dialog factory.
+std::unique_ptr<ui::SelectFileDialogFactory>& GetDialogFactory() {
+  static base::NoDestructor<std::unique_ptr<ui::SelectFileDialogFactory>>
+      factory;
+  return *factory;
+}
 
 void TruncateStringToSize(base::FilePath::StringType* string, size_t size) {
   if (string->size() <= size)
@@ -78,27 +85,25 @@ SelectFileDialog::FileTypeInfo::~FileTypeInfo() = default;
 // static
 void SelectFileDialog::SetFactory(
     std::unique_ptr<ui::SelectFileDialogFactory> factory) {
-  delete dialog_factory_;
-  dialog_factory_ = factory.release();
+  GetDialogFactory() = std::move(factory);
 }
 
 ScopedSetSelectFileDialogFactory::ScopedSetSelectFileDialogFactory(
     std::unique_ptr<SelectFileDialogFactory> factory)
-    : previous_factory_(dialog_factory_) {
-  dialog_factory_ = factory.release();
+    : previous_factory_(std::exchange(GetDialogFactory(), std::move(factory))) {
 }
 
 ScopedSetSelectFileDialogFactory::~ScopedSetSelectFileDialogFactory() {
-  delete dialog_factory_;
-  dialog_factory_ = previous_factory_.release();
+  GetDialogFactory() = std::move(previous_factory_);
 }
 
 // static
 scoped_refptr<SelectFileDialog> SelectFileDialog::Create(
     Listener* listener,
     std::unique_ptr<ui::SelectFilePolicy> policy) {
-  if (dialog_factory_)
-    return dialog_factory_->Create(listener, std::move(policy));
+  if (const auto& factory = GetDialogFactory()) {
+    return factory->Create(listener, std::move(policy));
+  }
   return CreateSelectFileDialog(listener, std::move(policy));
 }
 
