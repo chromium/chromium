@@ -593,6 +593,7 @@ try_.builder(
             # Allows the bot to measure low-end arm32 and high-end arm64 using
             # a single build.
             "android_low_end_secondary_toolchain",
+            "no_v8_builtins_optimization",
         ],
     ),
     builderless = not settings.is_main,

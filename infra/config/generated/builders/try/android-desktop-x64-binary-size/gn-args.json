@@ -10,6 +10,7 @@
     "target_cpu": "x64",
     "target_os": "android",
     "use_remoteexec": true,
-    "use_siso": true
+    "use_siso": true,
+    "v8_enable_builtins_optimization": false
   }
 }
