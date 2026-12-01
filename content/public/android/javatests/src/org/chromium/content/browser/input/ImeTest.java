@@ -1007,7 +1007,7 @@ public class ImeTest {
     @Test
     @SmallTest
     @Feature({"TextInput", "Main"})
-    @DisabledTest(message = "https://crbug.com/1222342")
+    @DisableIf.Device(DeviceFormFactor.AUTOMOTIVE) // https://crbug.com/580803463
     public void testDeleteMultiCharacterCodepoint() throws Throwable {
         // This smiley is a multi character codepoint.
         final String smiley = "\uD83D\uDE0A";
