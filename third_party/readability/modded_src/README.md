@@ -9,6 +9,22 @@ Modifications to the upstream library should be done directly in these files.
 Always ensure that regexes and common logic are kept in sync between
 `Readability.js` and `Readability-readerable.js`.
 
+## Running Upstream Tests
+
+Upstream's test suite is not checked in. To run it against these files, clone
+upstream at the Revision in `../README.chromium` and copy the files over:
+
+```bash
+git clone https://github.com/mozilla/readability /tmp/readability
+git -C /tmp/readability checkout <Revision from ../README.chromium>
+cp third_party/readability/modded_src/Readability*.js /tmp/readability/
+cd /tmp/readability && npm install && npm test
+```
+
+Some tests fail on purpose, because of the changes listed under Local
+Modifications in `../README.chromium`, for example the lead `<figure>` that
+Chromium adds to the content.
+
 ## Readability Debugging Tool
 
 This directory also provides `run_readability.cjs`, a lightweight command-line

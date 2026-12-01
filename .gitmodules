@@ -90,9 +90,6 @@
 [submodule "third_party/tink/src"]
 	path = third_party/tink/src
 	url = https://chromium.googlesource.com/external/github.com/tink-crypto/tink-cc
-[submodule "third_party/readability/src"]
-	path = third_party/readability/src
-	url = https://chromium.googlesource.com/external/github.com/mozilla/readability
 [submodule "third_party/content_analysis_sdk/src"]
 	path = third_party/content_analysis_sdk/src
 	url = https://chromium.googlesource.com/external/github.com/chromium/content_analysis_sdk

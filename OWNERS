@@ -268,7 +268,6 @@ per-file third_party/pyelftools=*
 per-file third_party/pywebsocket3/src=*
 per-file third_party/quic_trace/src=*
 per-file third_party/re2/src=*
-per-file third_party/readability/src=*
 per-file third_party/requests/src=*
 per-file third_party/ruy/src=*
 per-file third_party/safeint/src=*
