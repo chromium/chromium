@@ -6839,6 +6839,19 @@
       name: "SpellCheckCustomDictionaryAPI",
       status: "experimental",
       public: true,
+      // Not exposed where there is no spell checker, so authors can detect
+      // whether supplying words would have any effect.
+      depends_on: ["SpellCheckSupported"],
+    },
+    {
+      // Enabled by embedders that provide a spell checker. This reflects the
+      // embedder's capability, not whether the user has spell checking turned
+      // on. The "test" status also enables it wherever Blink test features are
+      // enabled, e.g. in web tests, where content_shell provides a mock spell
+      // checker.
+      name: "SpellCheckSupported",
+      status: "test",
+      public: true,
     },
     {
       // Splits a qualified name on its first colon, per the DOM "validate and

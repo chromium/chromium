@@ -1581,6 +1581,13 @@ void ChromeContentRendererClient::
   blink::WebRuntimeFeatures::EnableWebShare(true);
 #endif
 
+#if BUILDFLAG(ENABLE_SPELLCHECK)
+  // These builds create a SpellCheckProvider for each frame in
+  // RenderFrameCreated(), so pages have a spell checker and
+  // document.spellCheckCustomDictionary can be exposed.
+  blink::WebRuntimeFeatures::EnableSpellCheckSupported(true);
+#endif
+
   if (base::FeatureList::IsEnabled(
           autofill::features::kAutofillPolicyControlledFeatureAutofill)) {
     blink::WebRuntimeFeatures::EnableAutofill(true);

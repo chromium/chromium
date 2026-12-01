@@ -26,7 +26,6 @@
 #include "components/spellcheck/renderer/spellcheck.h"
 #include "components/spellcheck/renderer/spellcheck_provider_test.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "third_party/blink/public/platform/web_runtime_features.h"
 #include "third_party/blink/public/platform/web_string.h"
 #include "third_party/blink/public/web/web_text_checking_result.h"
 
@@ -222,8 +221,6 @@ TEST_P(MultilingualSpellCheckTest, MultilingualSpellCheckWordEnglishSpanish) {
 // To check when no language is set, no spelling check and no crash.
 TEST_P(MultilingualSpellCheckTest,
        MultilingualSpellCheckCustomDictionarySpellCheckWordWithoutLanguage) {
-  blink::WebRuntimeFeatures::EnableFeatureFromString(
-      "SpellCheckCustomDictionaryAPI", true);
   static const SpellcheckTestCase kTestCases[] = {
       // An Pokemon name.
       {L"Pikachu destruyan", 0, 0},
@@ -246,8 +243,6 @@ TEST_P(MultilingualSpellCheckTest,
 
 TEST_P(MultilingualSpellCheckTest,
        MultilingualSpellCheckCustomDictionarySpellCheckWord) {
-  blink::WebRuntimeFeatures::EnableFeatureFromString(
-      "SpellCheckCustomDictionaryAPI", true);
   static const SpellcheckTestCase kTestCases[] = {
       // An Pokemon name.
       {L"Pikachu destruyan", 0, 7},
@@ -287,9 +282,6 @@ TEST_P(MultilingualSpellCheckTest,
 // Word added to the SpellCheckDictionary applies for all languages.
 TEST_P(MultilingualSpellCheckTest,
        SpellCheckCustomDictionarySpellCheckWordRegardlessLang) {
-  blink::WebRuntimeFeatures::EnableFeatureFromString(
-      "SpellCheckCustomDictionaryAPI", true);
-
   static const SpellcheckTestCase kTestCases[] = {
       // A Pokemon name in English.
       {L"Pikachu hola", 0, 7},
@@ -317,9 +309,6 @@ TEST_P(MultilingualSpellCheckTest,
 // path.
 TEST_P(MultilingualSpellCheckTest,
        MultilingualCrossScriptCustomDictionarySpellCheckWord) {
-  blink::WebRuntimeFeatures::EnableFeatureFromString(
-      "SpellCheckCustomDictionaryAPI", true);
-
   // English is the first enabled language; the Cyrillic word below ("пикачу")
   // is in the script of the second language (ru-RU), which flags it as
   // misspelled.
@@ -380,9 +369,6 @@ TEST_P(MultilingualSpellCheckTest, MultilingualSpellCheckParagraph) {
 
 TEST_P(MultilingualSpellCheckTest,
        MultilingualCustomDictionarySpellCheckParagraph) {
-  blink::WebRuntimeFeatures::EnableFeatureFromString(
-      "SpellCheckCustomDictionaryAPI", true);
-
   ReinitializeSpellCheck("en-US,es-ES");
   std::vector<SpellCheckResult> expected;
   expected.emplace_back(spellcheck::Decoration::SPELLING, 7, 15);

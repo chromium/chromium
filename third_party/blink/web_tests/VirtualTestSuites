@@ -3468,6 +3468,18 @@
     "expires": "Jul 1, 2023"
   },
   {
+    "prefix": "spellcheck-unsupported",
+    "platforms": ["Linux"],
+    "bases": [
+      "editing/spellcheck_custom_dictionary_unsupported.html"
+    ],
+    "exclusive_tests": "ALL",
+    "args": ["--enable-blink-features=SpellCheckCustomDictionaryAPI",
+             "--disable-blink-features=SpellCheckSupported"],
+    "owners": ["zsun@igalia.com"],
+    "expires": "never"
+  },
+  {
     "prefix": "split-cache-by-include-credentials",
     "platforms": [
       "Linux",

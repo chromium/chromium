@@ -217,6 +217,13 @@ void AwContentRendererClient::
     blink::WebRuntimeFeatures::EnableManualText(true);
   }
 
+#if BUILDFLAG(ENABLE_SPELLCHECK)
+  // These builds create a SpellCheckProvider for each frame in
+  // RenderFrameCreated(), so pages have a spell checker and
+  // document.spellCheckCustomDictionary can be exposed.
+  blink::WebRuntimeFeatures::EnableSpellCheckSupported(true);
+#endif
+
   // Enable the overall android.webview namespace.
   blink::WebRuntimeFeatures::EnableBlinkExtensionWebView(true);
   // Enable the android.webview.getExperimentalMediaIntegrityProvider API.

@@ -19,7 +19,6 @@
 #include "components/spellcheck/spellcheck_buildflags.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "third_party/blink/public/platform/web_runtime_features.h"
 #include "third_party/blink/public/platform/web_string.h"
 #include "third_party/blink/public/web/web_text_checking_result.h"
 #include "third_party/blink/public/web/web_text_decoration_type.h"
@@ -143,9 +142,6 @@ TEST_F(SpellCheckProviderCacheTest, ResetCacheOnCustomDictionaryUpdate) {
 
 TEST_F(SpellCheckProviderCacheTest,
        ResetCacheOnSpellCheckCustomDictionaryUpdate) {
-  blink::WebRuntimeFeatures::EnableFeatureFromString(
-      "SpellCheckCustomDictionaryAPI", true);
-
   FakeTextCheckingResult result;
   FakeTextCheckingCompletion completion(&result);
 
@@ -632,9 +628,6 @@ TEST_P(CombineSpellCheckResultsTest, ShouldCorrectlyCombineHybridResults) {
 // Verifies that the per-document custom word set is applied on the Windows
 // hybrid path.
 TEST_F(SpellCheckProviderTest, DocumentCustomDictionaryFiltersHybridResults) {
-  blink::WebRuntimeFeatures::EnableFeatureFromString(
-      "SpellCheckCustomDictionaryAPI", true);
-
   // Configure a hybrid check: one native locale and one Hunspell locale.
   provider_.spellcheck()->InitializeSpellCheckForLocale("en-US",
                                                         /*use_hunspell=*/false);
@@ -681,9 +674,6 @@ TEST_F(SpellCheckProviderTest, DocumentCustomDictionaryFiltersHybridResults) {
 // effect on these platforms because the platform spell checker has no
 // knowledge of the per-document custom word set.
 TEST_F(SpellCheckProviderTest, DocumentCustomDictionaryFiltersPlatformResults) {
-  blink::WebRuntimeFeatures::EnableFeatureFromString(
-      "SpellCheckCustomDictionaryAPI", true);
-
   // Push a custom word through the per-frame web API entry point.
   static_cast<blink::WebTextCheckClient*>(&provider_)
       ->SpellCheckCustomDictionaryChanged({"Pikachu"}, {});
@@ -719,9 +709,6 @@ TEST_F(SpellCheckProviderTest, DocumentCustomDictionaryFiltersPlatformResults) {
 // through the web API must also suppress a platform-reported misspelling.
 TEST_F(SpellCheckProviderTest,
        DocumentCustomDictionaryFiltersPlatformResultsRtl) {
-  blink::WebRuntimeFeatures::EnableFeatureFromString(
-      "SpellCheckCustomDictionaryAPI", true);
-
   // "שלוס" (U+05E9 U+05DC U+05D5 U+05E1), a Hebrew nonsense word; each letter
   // is 2 bytes in UTF-8. The u"" text below spells the same code points.
   const std::string kHebrewUtf8 = "\xD7\xA9\xD7\x9C\xD7\x95\xD7\xA1";
@@ -763,9 +750,6 @@ TEST_F(SpellCheckProviderTest,
 // misspellings reported for the next document.
 TEST_F(SpellCheckProviderTest,
        DidCreateNewDocumentClearsDocumentCustomDictionary) {
-  blink::WebRuntimeFeatures::EnableFeatureFromString(
-      "SpellCheckCustomDictionaryAPI", true);
-
   // Push a custom word, then simulate the RenderFrame creating a new document.
   static_cast<blink::WebTextCheckClient*>(&provider_)
       ->SpellCheckCustomDictionaryChanged({"Pikachu"}, {});
@@ -802,9 +786,6 @@ TEST_F(SpellCheckProviderTest,
 // dropped from results returned via the enhanced spelling service path.
 TEST_F(SpellCheckProviderTest,
        DocumentCustomDictionaryFiltersSpellingServiceResults) {
-  blink::WebRuntimeFeatures::EnableFeatureFromString(
-      "SpellCheckCustomDictionaryAPI", true);
-
   // Push a custom word through the per-frame web API entry point.
   static_cast<blink::WebTextCheckClient*>(&provider_)
       ->SpellCheckCustomDictionaryChanged({"Pikachu"}, {});
@@ -831,9 +812,6 @@ TEST_F(SpellCheckProviderTest,
 // misspelling.
 TEST_F(SpellCheckProviderTest,
        DocumentCustomDictionaryKeepsNonCustomSpellingServiceResults) {
-  blink::WebRuntimeFeatures::EnableFeatureFromString(
-      "SpellCheckCustomDictionaryAPI", true);
-
   // Only "Pikachu" is in the document custom dictionary.
   static_cast<blink::WebTextCheckClient*>(&provider_)
       ->SpellCheckCustomDictionaryChanged({"Pikachu"}, {});
@@ -861,9 +839,6 @@ TEST_F(SpellCheckProviderTest,
 // Verifies the WordCount histogram is emitted with the count of accepted API
 // additions for the outgoing document when a new document is committed.
 TEST_F(SpellCheckProviderTest, DocumentCustomDictionaryRecordsWordCountUma) {
-  blink::WebRuntimeFeatures::EnableFeatureFromString(
-      "SpellCheckCustomDictionaryAPI", true);
-
   base::HistogramTester histograms;
   static_cast<blink::WebTextCheckClient*>(&provider_)
       ->SpellCheckCustomDictionaryChanged({"alpha", "beta", "gamma"}, {});
@@ -887,9 +862,6 @@ TEST_F(SpellCheckProviderTest, DocumentCustomDictionaryRecordsWordCountUma) {
 // tracks the resident set rather than lifetime additions, so removing words
 // later frees room and the recorded WordCount reflects adds minus removals.
 TEST_F(SpellCheckProviderTest, DocumentCustomDictionaryRemovalDecrementsCount) {
-  blink::WebRuntimeFeatures::EnableFeatureFromString(
-      "SpellCheckCustomDictionaryAPI", true);
-
   base::HistogramTester histograms;
   auto* client = static_cast<blink::WebTextCheckClient*>(&provider_);
   client->SpellCheckCustomDictionaryChanged({"alpha", "beta", "gamma"}, {});
@@ -909,9 +881,6 @@ TEST_F(SpellCheckProviderTest, DocumentCustomDictionaryRemovalDecrementsCount) {
 // for the SpellCheckProviders of other frames.
 TEST_F(SpellCheckProviderTest,
        DocumentCustomDictionaryDoesNotNotifyOtherFrames) {
-  blink::WebRuntimeFeatures::EnableFeatureFromString(
-      "SpellCheckCustomDictionaryAPI", true);
-
   class CountingObserver : public DictionaryUpdateObserver {
    public:
     void OnDictionaryUpdated(
@@ -938,9 +907,6 @@ TEST_F(SpellCheckProviderTest,
 
 // Verifies that the words DevTools reads back are the current set, sorted.
 TEST_F(SpellCheckProviderTest, DocumentCustomDictionaryWordsAreSorted) {
-  blink::WebRuntimeFeatures::EnableFeatureFromString(
-      "SpellCheckCustomDictionaryAPI", true);
-
   auto* client = static_cast<blink::WebTextCheckClient*>(&provider_);
   EXPECT_TRUE(client->GetSpellCheckCustomDictionaryWords().empty());
 
@@ -955,9 +921,6 @@ TEST_F(SpellCheckProviderTest, DocumentCustomDictionaryWordsAreSorted) {
 // Verifies that additions beyond kMaxDocumentCustomDictionaryWords are dropped
 // on every platform.
 TEST_F(SpellCheckProviderTest, DocumentCustomDictionaryEnforcesWordCountCap) {
-  blink::WebRuntimeFeatures::EnableFeatureFromString(
-      "SpellCheckCustomDictionaryAPI", true);
-
   // Supply one word beyond the cap; the last one is expected to be dropped.
   std::vector<std::string> words;
   words.reserve(spellcheck::kMaxDocumentCustomDictionaryWords + 1);
@@ -981,9 +944,6 @@ TEST_F(SpellCheckProviderTest, DocumentCustomDictionaryEnforcesWordCountCap) {
 // Verifies that a word exceeding kMaxDocumentCustomDictionaryWordBytes is
 // dropped on insert even when there is room in the per-document set.
 TEST_F(SpellCheckProviderTest, DocumentCustomDictionaryRejectsOverlongWord) {
-  blink::WebRuntimeFeatures::EnableFeatureFromString(
-      "SpellCheckCustomDictionaryAPI", true);
-
   const std::string overlong(
       spellcheck::kMaxDocumentCustomDictionaryWordBytes + 1, 'a');
   base::HistogramTester histograms;

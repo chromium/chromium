@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<title>SpellCheckCustomDictionary is exposed with a spell checker</title>
+<link rel="help" href="https://github.com/whatwg/html/pull/12590">
+<script src="../resources/testharness.js"></script>
+<script src="../resources/testharnessreport.js"></script>
+<script>
+// content_shell provides a spell checker in web tests, so the
+// SpellCheckSupported feature is enabled. See
+// spellcheck_custom_dictionary_unsupported.html for the counterpart.
+
+test(() => {
+  assert_true('spellCheckCustomDictionary' in document);
+  assert_true(
+      document.spellCheckCustomDictionary instanceof SpellCheckCustomDictionary);
+}, 'document.spellCheckCustomDictionary is exposed');
+
+test(() => {
+  assert_true('SpellCheckCustomDictionary' in self);
+}, 'The SpellCheckCustomDictionary interface is exposed');
+</script>

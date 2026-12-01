@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<title>SpellCheckCustomDictionary is not exposed without a spell checker</title>
+<link rel="help" href="https://github.com/whatwg/html/pull/12590">
+<script src="../resources/testharness.js"></script>
+<script src="../resources/testharnessreport.js"></script>
+<script>
+// Runs only under virtual/spellcheck-unsupported, which disables the
+// SpellCheckSupported feature that embedders enable when they provide a spell
+// checker. The suite enables SpellCheckCustomDictionaryAPI explicitly, so the
+// API is hidden only because SpellCheckSupported is off.
+
+test(() => {
+  assert_false('spellCheckCustomDictionary' in document);
+}, 'document.spellCheckCustomDictionary is not exposed');
+
+test(() => {
+  assert_false('SpellCheckCustomDictionary' in self);
+}, 'The SpellCheckCustomDictionary interface is not exposed');
+</script>
