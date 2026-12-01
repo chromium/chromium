@@ -9,7 +9,6 @@
 #include <string_view>
 
 #include "base/containers/span.h"
-#include "base/no_destructor.h"
 #include "base/strings/string_view_util.h"
 #include "components/manta/proto/manta.pb.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -26,13 +25,10 @@ constexpr int kFakeBaseGenerationSeed = 10;
 constexpr char kQueryRewriterTag[] = "use_query_rewrite";
 constexpr char kLobsterI18nFlag[] = "use_i18n";
 
-const std::string_view GetTestJpgBytes(const SkBitmap& bitmap) {
-  static const base::NoDestructor<std::string> jpg_bytes([&] {
-    std::optional<std::vector<uint8_t>> data =
-        gfx::JPEGCodec::Encode(bitmap, /*quality=*/50);
-    return std::string(base::as_string_view(data.value()));
-  }());
-  return *jpg_bytes;
+const std::string GetTestJpgBytes(const SkBitmap& bitmap) {
+  std::optional<std::vector<uint8_t>> data =
+      gfx::JPEGCodec::Encode(bitmap, /*quality=*/50);
+  return std::string(base::as_string_view(data.value()));
 }
 
 MATCHER_P(AreJpgBytesClose, expected_bitmap, "") {
