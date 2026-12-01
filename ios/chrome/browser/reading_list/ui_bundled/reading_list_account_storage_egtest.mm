@@ -743,10 +743,26 @@ std::unique_ptr<net::test_server::HttpResponse> StandardResponse(
                  chrome_test_util::ButtonWithAccessibilityLabelId(
                      IDS_IOS_READING_LIST_MARK_READ_BUTTON),
                  grey_sufficientlyVisible(), nil);
-  [ChromeEarlGrey
-      waitForSufficientlyVisibleElementWithMatcher:markButtonMatcher];
-  [[EarlGrey selectElementWithMatcher:markButtonMatcher]
-      performAction:grey_tap()];
+  // Selecting an item animates the toolbar items update, which EarlGrey does
+  // not always synchronize with: two scaled copies of the mark button can be
+  // on screen, so a one-shot tap matches multiple or no elements. The toolbar
+  // can take up to ~9s to settle on simulators, so this polls the tap with
+  // `kWaitForActionTimeout`. Until the selection is applied the button is
+  // titled "Mark All", so the tap cannot match early. A failed interaction
+  // never taps.
+  GREYCondition* tapMarkButton = [GREYCondition
+      conditionWithName:@"Tap the 'Mark read' toolbar button"
+                  block:^BOOL {
+                    NSError* error = nil;
+                    [[EarlGrey selectElementWithMatcher:markButtonMatcher]
+                        performAction:grey_tap()
+                                error:&error];
+                    return error == nil;
+                  }];
+  GREYAssertTrue(
+      [tapMarkButton
+          waitWithTimeout:base::test::ios::kWaitForActionTimeout.InSecondsF()],
+      @"Failed to tap the 'Mark read' toolbar button.");
   // Verify that the unread and the read sections headers are visible.
   NSString* readHeaderText =
       l10n_util::GetNSString(IDS_IOS_READING_LIST_READ_HEADER);
