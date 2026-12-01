@@ -26,10 +26,7 @@
 #include "components/session_manager/core/session_manager_observer.h"
 #include "components/user_manager/user.h"
 #include "extensions/common/extension_id.h"
-
-namespace views {
-class Widget;
-}
+#include "ui/views/widget/widget.h"
 
 namespace chromeos::certificate_provider {
 class CertificateProvider;
@@ -114,6 +111,8 @@ class SecurityTokenSessionController
   void AddLockNotification();
   void ScheduleLogoutNotification();
   void Reset();
+  void OnFullscreenNotificationCloseRequested(
+      views::Widget::ClosedReason reason);
 
   bool GetNotificationDisplayedKnownUserFlag() const;
   void SetNotificationDisplayedKnownUserFlag();

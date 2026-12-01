@@ -7,6 +7,7 @@
 #include <string>
 
 #include "ash/strings/grit/ash_strings.h"
+#include "base/functional/bind.h"
 #include "base/i18n/message_formatter.h"
 #include "base/time/default_tick_clock.h"
 #include "base/time/tick_clock.h"
@@ -120,6 +121,7 @@ SecurityTokenSessionRestrictionView::SecurityTokenSessionRestrictionView(
   AddTitle(GetTitle(behavior));
 
   SetAcceptCallback(std::move(accept_callback));
+  SetCancelCallbackWithClose(base::BindRepeating([]() { return false; }));
 
   AddSubtitle(/*subtitle_text=*/std::u16string());
   UpdateSubtitle();

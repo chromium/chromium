@@ -13,6 +13,7 @@
 #include "ash/public/cpp/login_screen_test_api.h"
 #include "ash/public/cpp/session/session_controller.h"
 #include "ash/public/cpp/session/session_observer.h"
+#include "ash/shell.h"
 #include "base/command_line.h"
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
@@ -64,9 +65,12 @@
 #include "net/base/net_errors.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/boringssl/src/include/openssl/ssl.h"
+#include "ui/events/keycodes/keyboard_codes.h"
+#include "ui/events/test/event_generator.h"
 #include "ui/message_center/message_center.h"
 #include "ui/views/test/widget_test.h"
 #include "ui/views/widget/any_widget_observer.h"
+#include "ui/views/widget/widget.h"
 
 namespace ash {
 
@@ -778,6 +782,72 @@ IN_PROC_BROWSER_TEST_F(SecurityTokenSessionBehaviorTest, NotificationSeconds) {
 
   // After the notification expires, the device gets locked.
   chrome_session_observer.WaitForSessionLocked();
+}
+
+IN_PROC_BROWSER_TEST_F(SecurityTokenSessionBehaviorTest, DialogCancel) {
+  Login();
+  g_browser_process->local_state()->SetString(
+      ash::prefs::kSecurityTokenSessionBehavior, "LOCK");
+  g_browser_process->local_state()->SetInteger(
+      ash::prefs::kSecurityTokenSessionNotificationSeconds, 60);
+  PrepareUserCertificateProviderExtension();
+  ChromeSessionObserver chrome_session_observer;
+
+  views::NamedWidgetShownWaiter notification_waiter(
+      views::test::AnyWidgetTestPasskey{},
+      "SecurityTokenSessionRestrictionView");
+
+  SetSecurityTokenAvailability(/*available_on_login_screen=*/false,
+                               /*available_in_session=*/false);
+
+  views::Widget* notification = notification_waiter.WaitIfNeededAndGet();
+  ASSERT_TRUE(notification);
+  EXPECT_TRUE(Shell::IsSystemModalWindowOpen());
+
+  // Neither the Escape key nor repeated close requests dismiss the dialog.
+  ui::test::EventGenerator generator(Shell::GetPrimaryRootWindow());
+  generator.PressAndReleaseKey(ui::VKEY_ESCAPE);
+  notification->Close();
+  notification->Close();
+
+  EXPECT_FALSE(notification->IsClosed());
+  EXPECT_TRUE(notification->IsVisible());
+  EXPECT_TRUE(Shell::IsSystemModalWindowOpen());
+  EXPECT_EQ(session_manager::SessionManager::Get()->session_state(),
+            session_manager::SessionState::ACTIVE);
+
+  views::test::WidgetDestroyedWaiter notification_closing_observer(
+      notification);
+  generator.PressAndReleaseKey(ui::VKEY_RETURN);
+  notification_closing_observer.Wait();
+  chrome_session_observer.WaitForSessionLocked();
+}
+
+IN_PROC_BROWSER_TEST_F(SecurityTokenSessionBehaviorTest,
+                       DialogNativeWidgetDestroyed) {
+  Login();
+  g_browser_process->local_state()->SetString(
+      ash::prefs::kSecurityTokenSessionBehavior, "LOCK");
+  g_browser_process->local_state()->SetInteger(
+      ash::prefs::kSecurityTokenSessionNotificationSeconds, 60);
+  PrepareUserCertificateProviderExtension();
+
+  views::NamedWidgetShownWaiter notification_waiter(
+      views::test::AnyWidgetTestPasskey{},
+      "SecurityTokenSessionRestrictionView");
+
+  SetSecurityTokenAvailability(/*available_on_login_screen=*/false,
+                               /*available_in_session=*/false);
+
+  views::Widget* notification = notification_waiter.WaitIfNeededAndGet();
+  ASSERT_TRUE(notification);
+
+  // Destroying the native widget destroys the dialog's `views::Widget`.
+  views::test::WidgetDestroyedWaiter notification_closing_observer(
+      notification);
+  notification->CloseNow();
+  notification_closing_observer.Wait();
+  EXPECT_FALSE(Shell::IsSystemModalWindowOpen());
 }
 
 // Tests the SecurityTokenSessionBehavior policy in the initial user session
