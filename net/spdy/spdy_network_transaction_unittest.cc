@@ -7477,6 +7477,91 @@ TEST_P(SpdyNetworkTransactionTest, EarlyHintsThenConnectionClosed) {
   helper.VerifyDataConsumed();
 }
 
+// Regression test for https://crbug.com/588513748. A 101 Switching Protocols
+// response with END_STREAM to a GET request over HTTP/2 must fail with a
+// protocol error (RFC 9113 Section 8.6).
+TEST_P(SpdyNetworkTransactionTest, SwitchingProtocolsWithFin) {
+  spdy::SpdySerializedFrame req(spdy_util_.ConstructSpdyGet(
+      base::span<const std::string_view>(), 1, LOWEST));
+  spdy::SpdySerializedFrame rst(
+      spdy_util_.ConstructSpdyRstStream(1, spdy::ERROR_CODE_PROTOCOL_ERROR));
+  MockWrite writes[] = {CreateMockWrite(req, 0), CreateMockWrite(rst, 2)};
+
+  quiche::HttpHeaderBlock switching_protocols_headers;
+  switching_protocols_headers[spdy::kHttp2StatusHeader] = "101";
+  spdy::SpdySerializedFrame switching_protocols_response(
+      spdy_util_.ConstructSpdyResponseHeaders(
+          1, std::move(switching_protocols_headers), /*fin=*/true));
+  MockRead reads[] = {
+      CreateMockRead(switching_protocols_response, 1),
+      MockRead(ASYNC, 0, 3)  // EOF
+  };
+
+  SequencedSocketData data(reads, writes);
+  NormalSpdyTransactionHelper helper(request_, DEFAULT_PRIORITY, log_, nullptr);
+  helper.RunToCompletion(&data);
+  TransactionHelperResult out = helper.output();
+  EXPECT_THAT(out.rv, IsError(ERR_HTTP2_PROTOCOL_ERROR));
+}
+
+// Regression test for https://crbug.com/588513748. A 101 Switching Protocols
+// response followed by a final 200 response over HTTP/2 must fail with a
+// protocol error.
+TEST_P(SpdyNetworkTransactionTest, SwitchingProtocolsThenFinalResponse) {
+  spdy::SpdySerializedFrame req(spdy_util_.ConstructSpdyGet(
+      base::span<const std::string_view>(), 1, LOWEST));
+  spdy::SpdySerializedFrame rst(
+      spdy_util_.ConstructSpdyRstStream(1, spdy::ERROR_CODE_PROTOCOL_ERROR));
+  MockWrite writes[] = {CreateMockWrite(req, 0), CreateMockWrite(rst, 2)};
+
+  quiche::HttpHeaderBlock switching_protocols_headers;
+  switching_protocols_headers[spdy::kHttp2StatusHeader] = "101";
+  spdy::SpdySerializedFrame switching_protocols_response(
+      spdy_util_.ConstructSpdyReply(1, std::move(switching_protocols_headers)));
+  spdy::SpdySerializedFrame resp(spdy_util_.ConstructSpdyGetReply(
+      base::span<const std::string_view>(), 1));
+  spdy::SpdySerializedFrame body(spdy_util_.ConstructSpdyDataFrame(1, true));
+  MockRead reads[] = {
+      CreateMockRead(switching_protocols_response, 1), CreateMockRead(resp, 3),
+      CreateMockRead(body, 4), MockRead(ASYNC, 0, 5)  // EOF
+  };
+
+  SequencedSocketData data(reads, writes);
+  NormalSpdyTransactionHelper helper(request_, DEFAULT_PRIORITY, log_, nullptr);
+  helper.RunToCompletion(&data);
+  TransactionHelperResult out = helper.output();
+  EXPECT_THAT(out.rv, IsError(ERR_HTTP2_PROTOCOL_ERROR));
+}
+
+// Regression test for https://crbug.com/588513748. A 101 Switching Protocols
+// response to a POST request over HTTP/2 must fail with a protocol error.
+TEST_P(SpdyNetworkTransactionTest, SwitchingProtocolsForPost) {
+  spdy::SpdySerializedFrame req(
+      spdy_util_.ConstructSpdyPost(kDefaultUrl, 1, kUploadDataSize, LOWEST,
+                                   base::span<const std::string_view>()));
+  spdy::SpdySerializedFrame body(spdy_util_.ConstructSpdyDataFrame(1, true));
+  spdy::SpdySerializedFrame rst(
+      spdy_util_.ConstructSpdyRstStream(1, spdy::ERROR_CODE_PROTOCOL_ERROR));
+  MockWrite writes[] = {CreateMockWrite(req, 0), CreateMockWrite(body, 1),
+                        CreateMockWrite(rst, 3)};
+
+  quiche::HttpHeaderBlock switching_protocols_headers;
+  switching_protocols_headers[spdy::kHttp2StatusHeader] = "101";
+  spdy::SpdySerializedFrame switching_protocols_response(
+      spdy_util_.ConstructSpdyReply(1, std::move(switching_protocols_headers)));
+  MockRead reads[] = {
+      CreateMockRead(switching_protocols_response, 2),
+      MockRead(ASYNC, 0, 4)  // EOF
+  };
+
+  SequencedSocketData data(reads, writes);
+  UsePostRequest();
+  NormalSpdyTransactionHelper helper(request_, DEFAULT_PRIORITY, log_, nullptr);
+  helper.RunToCompletion(&data);
+  TransactionHelperResult out = helper.output();
+  EXPECT_THAT(out.rv, IsError(ERR_HTTP2_PROTOCOL_ERROR));
+}
+
 // "A server can send a complete response prior to the client sending an entire
 // request if the response does not depend on any portion of the request that
 // has not been sent and received."  (RFC7540 Section 8.1)

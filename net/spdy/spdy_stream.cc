@@ -379,16 +379,26 @@ void SpdyStream::OnHeadersReceived(
       }
 
       // Handle informational responses (1xx):
-      // * Pass through 101 Switching Protocols, because broken servers might
-      //   send this as a response to a WebSocket request, in which case it
-      //   needs to pass through so that the WebSocket layer can signal an
-      //   error.
+      // * HTTP/2 does not support 101 Switching Protocols (RFC 9113 Section
+      //   8.6), so reject it for request/response streams. Pass it through
+      //   for bidirectional streams, because broken servers might send this
+      //   as a response to a WebSocket request, in which case it needs to
+      //   pass through so that the WebSocket layer can signal an error.
       // * Plumb 103 Early Hints to the delegate.
       // * Ignore other informational responses.
-      if (status / 100 == 1 && status != HTTP_SWITCHING_PROTOCOLS) {
-        if (status == HTTP_EARLY_HINTS)
-          OnEarlyHintsReceived(response_headers, recv_first_byte_time);
-        return;
+      if (status / 100 == 1) {
+        if (status != HTTP_SWITCHING_PROTOCOLS) {
+          if (status == HTTP_EARLY_HINTS) {
+            OnEarlyHintsReceived(response_headers, recv_first_byte_time);
+          }
+          return;
+        }
+        if (type_ == SPDY_REQUEST_RESPONSE_STREAM) {
+          const std::string error("Received 101 Switching Protocols.");
+          LogStreamError(ERR_HTTP2_PROTOCOL_ERROR, error);
+          session_->ResetStream(stream_id_, ERR_HTTP2_PROTOCOL_ERROR, error);
+          return;
+        }
       }
 
       response_state_ = READY_FOR_DATA_OR_TRAILERS;

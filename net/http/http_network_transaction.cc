@@ -1716,7 +1716,8 @@ int HttpNetworkTransaction::DoReadHeadersComplete(int result) {
   if (result < 0)
     return HandleIOError(result);
 
-  DCHECK(response_.headers.get());
+  // A stream must not report success without providing response headers.
+  CHECK(response_.headers);
 
   // Check for a 103 Early Hints response.
   if (response_.headers->response_code() == HTTP_EARLY_HINTS) {
