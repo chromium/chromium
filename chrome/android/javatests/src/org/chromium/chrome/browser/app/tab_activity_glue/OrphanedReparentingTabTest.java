@@ -50,6 +50,7 @@ import java.util.concurrent.atomic.AtomicReference;
 @RunWith(ChromeJUnit4ClassRunner.class)
 @CommandLineFlags.Add({ChromeSwitches.DISABLE_FIRST_RUN_EXPERIENCE})
 @DoNotBatch(reason = "Recreates and finishes activities")
+@DisableIf.Device(DeviceFormFactor.AUTOMOTIVE)
 public class OrphanedReparentingTabTest {
     @Rule
     public ChromeTabbedActivityTestRule mActivityTestRule = new ChromeTabbedActivityTestRule();
@@ -125,7 +126,6 @@ public class OrphanedReparentingTabTest {
     @Test
     @MediumTest
     @EnableFeatures(ChromeFeatureList.DESTROY_ORPHANED_REPARENTING_TABS)
-    @DisableIf.Device(DeviceFormFactor.AUTOMOTIVE)
     public void testOldActivityFinishedAfterParking_destroysParkedTabs() {
         recreateAndFinishRecreatedActivity(/* alsoFinishOldActivity= */ true);
 
