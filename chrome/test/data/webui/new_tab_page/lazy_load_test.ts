@@ -114,6 +114,7 @@ const LAZY_ELEMENTS = [
   'ntp-modules',
   'ntp-most-relevant-tab-resumption-module',
   'ntp-outlook-calendar-module',
+  'ntp-preset-chip',
   'ntp-tab-groups-module',
   'ntp-voice-search-overlay',
   'page-favicon',

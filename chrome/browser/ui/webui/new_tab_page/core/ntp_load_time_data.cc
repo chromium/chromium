@@ -550,6 +550,11 @@ base::DictValue BuildLoadTimeData(Profile* profile,
       // Webstore toast.
       {"webstoreThemesToastMessage", IDS_NTP_WEBSTORE_TOAST_MESSAGE},
       {"webstoreThemesToastButtonText", IDS_NTP_WEBSTORE_TOAST_BUTTON_TEXT},
+
+      // Widget platform preset chip.
+      {"presetChipAriaLabel", IDS_NTP_PRESET_CHIP_ARIA_LABEL},
+      {"presetMenuEditedLabel", IDS_NTP_PRESET_MENU_EDITED_LABEL},
+      {"presetMenuManageAction", IDS_NTP_PRESET_MENU_MANAGE_ACTION},
   };
 
   for (const auto& str : kStrings) {

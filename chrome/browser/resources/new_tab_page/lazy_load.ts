@@ -19,6 +19,7 @@ import './modules/module_descriptors.js';
 import './modules/modules.js';
 import './ntp_composebox.js';
 import './ntp_promo/individual_promos.js';
+import './preset_chip/preset_chip.js';
 import './voice_search_overlay.js';
 import '/shared/customize_buttons/customize_buttons.js';
 import 'chrome://resources/cr_components/composebox/composebox_voice_search.js';
@@ -87,5 +88,7 @@ export {COLOR_NEW_TAB_PAGE_MODULE_TAB_GROUPS_DOT_PREFIX, COLOR_NEW_TAB_PAGE_MODU
 export {TabGroupsProxyImpl} from './modules/tab_groups/tab_groups_proxy.js';
 export {NtpComposeboxElement} from './ntp_composebox.js';
 export {IndividualPromosElement} from './ntp_promo/individual_promos.js';
+export type {PresetItem} from './preset_chip/preset_chip.js';
+export {PresetChipElement} from './preset_chip/preset_chip.js';
 export {ActionChipsRetrievalState} from './utils.js';
 export {VoiceSearchOverlayElement} from './voice_search_overlay.js';
