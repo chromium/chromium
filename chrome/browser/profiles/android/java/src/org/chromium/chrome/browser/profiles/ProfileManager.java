@@ -11,11 +11,14 @@ import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.base.Callback;
+import org.chromium.base.CommandLine;
 import org.chromium.base.ObserverList;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.ThreadUtils;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 
@@ -24,6 +27,11 @@ import java.util.List;
 /** Java interface to the C++ ProfileManager. */
 @NullMarked
 public class ProfileManager {
+    // Must stay in sync with chrome::kSystemProfileDir / kGuestProfileDir in
+    // chrome/common/chrome_constants.h.
+    private static final String SYSTEM_PROFILE_DIR = "System Profile";
+    private static final String GUEST_PROFILE_DIR = "Guest Profile";
+
     private static @Nullable Profile sLastUsedProfileForTesting;
 
     private static @Nullable ObserverList<Observer> sObservers;
@@ -116,9 +124,11 @@ public class ProfileManager {
     }
 
     /**
-     * Returns the base name of the profile that Chrome is expected to start with, as last recorded
-     * by native, so that it can be used before native is initialized. Returns null if native hasn't
-     * recorded one yet.
+     * Returns the base name of the profile that Chrome is expected to start with, so that it can be
+     * used before native is initialized. Before {@link #isInitialized()}, returns the {@code
+     * --profile-directory} command-line value when {@code AndroidMultiprofile} is enabled and the
+     * value is a valid directory name; otherwise returns the base name last recorded by native (or
+     * null if native hasn't recorded one yet).
      *
      * <p>Native records the profile it starts with, and, with AndroidMultiprofile, the profile it
      * will start with whenever the last used profile changes, e.g. when a profile is activated.
@@ -127,8 +137,31 @@ public class ProfileManager {
      * native starts with.
      */
     public static @Nullable String getLastUsedProfileBaseName() {
+        // CommandLine is initialized during SplitCompatApplication#attachBaseContext.
+        if (!sInitialized && CommandLine.isInitialized()) {
+            String profileDir =
+                    CommandLine.getInstance().getSwitchValue(ChromeSwitches.PROFILE_DIRECTORY);
+            if (profileDir != null
+                    && isValidCommandLineProfileDir(profileDir)
+                    && ChromeFeatureList.sAndroidMultiprofile.isEnabled()) {
+                return profileDir;
+            }
+        }
         return ChromeSharedPreferences.getInstance()
                 .readString(ChromePreferenceKeys.PROFILES_LAST_USED_PROFILE_BASE_NAME, null);
+    }
+
+    // Mirrors the directory-name validation in profiles::GetProfileDirFromCommandLine()
+    // (chrome/browser/profiles/profiles_state.cc). Does not check
+    // --ignore-profile-directory-if-not-exists to avoid pre-native disk I/O.
+    private static boolean isValidCommandLineProfileDir(String profileDir) {
+        return !profileDir.isEmpty()
+                && profileDir.indexOf('/') == -1
+                && profileDir.indexOf('\0') == -1
+                && !profileDir.equals(".")
+                && !profileDir.equals("..")
+                && !profileDir.equals(SYSTEM_PROFILE_DIR)
+                && !profileDir.equals(GUEST_PROFILE_DIR);
     }
 
     /** Return the fully loaded and initialized Profiles (excluding off the record Profiles). */
