@@ -283,8 +283,7 @@ public class TabModelSelectorObserverTestRule extends SigninTestRule {
                 TabUngrouper tabUngrouper,
                 Supplier<ScopedStorageBatch> batchFactory) {
             super(
-                    ProfileManager.getLastUsedRegularProfile()
-                            .getPrimaryOtrProfile(/* createIfNeeded= */ true),
+                    profile,
                     orderController,
                     tabContentManager,
                     nextTabPolicySupplier,

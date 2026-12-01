@@ -903,7 +903,8 @@ public class TabPersistentStoreTest {
         // maintenance function doesn't impact maintenance.
         MockTab[] tabs = new MockTab[6];
         for (int tabId = 1; tabId < tabs.length; tabId++) {
-            tabs[tabId] = createTabAndPersistedEntry(tabId);
+            tabs[tabId] =
+                    createTabAndPersistedEntry(tabId, mockSelector.getModel(false).getProfile());
         }
 
         // Maintenance should remove the entry for Tab 2 which is orphaned.
@@ -922,14 +923,13 @@ public class TabPersistentStoreTest {
         }
     }
 
-    private static MockTab createTabAndPersistedEntry(final int tabId)
+    private static MockTab createTabAndPersistedEntry(final int tabId, Profile profile)
             throws TimeoutException, ExecutionException {
         CallbackHelper helper = new CallbackHelper();
         MockTab tab =
                 ThreadUtils.runOnUiThreadBlocking(
                         () -> {
-                            MockTab newTab =
-                                    new MockTab(tabId, ProfileManager.getLastUsedRegularProfile());
+                            MockTab newTab = new MockTab(tabId, profile);
                             SettableNonNullObservableSupplier<Boolean> observableSupplier =
                                     ObservableSuppliers.createNonNull(true);
                             ShoppingPersistedTabData.from(newTab)
@@ -1392,7 +1392,6 @@ public class TabPersistentStoreTest {
                             var profileProvider =
                                     new ActivityProfileProvider(
                                             mChromeActivity.getLifecycleDispatcher());
-                            Profile profile = ProfileManager.getLastUsedRegularProfile();
 
                             int windowId = 0;
                             TabCreatorManager tabCreatorManager =
@@ -1582,7 +1581,7 @@ public class TabPersistentStoreTest {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     new ShadowTabStoreValidator(
-                            ProfileManager.getLastUsedRegularProfile(),
+                            mockSelector.getModel(false).getProfile(),
                             store,
                             shadowStore,
                             recordingTabCreator,
