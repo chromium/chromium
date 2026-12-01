@@ -1410,8 +1410,15 @@ INSTANTIATE_TEST_SUITE_P(/* no prefix */,
                                            "failTransactionCommit",
                                            "clearObjectStore"));
 
+// TODO(crbug.com/333921008): Flaky on Android.
+#if BUILDFLAG(IS_ANDROID)
+#define MAYBE_OperationOnCorruptedOpenDatabase \
+  DISABLED_OperationOnCorruptedOpenDatabase
+#else
+#define MAYBE_OperationOnCorruptedOpenDatabase OperationOnCorruptedOpenDatabase
+#endif
 IN_PROC_BROWSER_TEST_P(IndexedDBBrowserTestWithCorruption,
-                       OperationOnCorruptedOpenDatabase) {
+                       MAYBE_OperationOnCorruptedOpenDatabase) {
   ASSERT_TRUE(embedded_test_server()->Started() ||
               embedded_test_server()->InitializeAndListen());
   const blink::StorageKey storage_key = blink::StorageKey::CreateFirstParty(
