@@ -10,7 +10,7 @@ include_rules = [
   "+services/network",
   "+services/service_manager/public",
   "+third_party/openscreen/src/cast/common/certificate/proto",
-  "+third_party/openscreen/src/cast/common/channel/proto",
+  "+third_party/openscreen/src/cast/common/channel",
   "+third_party/openscreen/src/platform/base",
 ]
 
@@ -20,7 +20,6 @@ specific_include_rules = {
     "+components/test/data/media_router/common/providers/cast/certificate",
   ],
   "openscreen.*_fuzzer\\.cc": [
-    "+third_party/openscreen/src/cast/common/channel",
     "+third_party/openscreen/src/cast/sender/channel",
   ]
 }

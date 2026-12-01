@@ -56,6 +56,7 @@ static_library("channel") {
     "//content/public/browser",
     "//crypto",
     "//net",
+    "//third_party/openscreen/src/cast/common:channel",
     "//third_party/openscreen/src/cast/common/channel/proto:channel_proto",
   ]
   public_deps = [

@@ -11,7 +11,6 @@
 #include <memory>
 #include <string>
 
-#include "base/containers/span.h"
 #include "components/media_router/common/providers/cast/channel/cast_channel_enum.h"
 #include "net/base/io_buffer.h"
 #include "third_party/openscreen/src/cast/common/channel/proto/cast_channel.pb.h"
@@ -58,23 +57,14 @@ class MessageFramer {
                                       size_t* message_length,
                                       ChannelError* error);
 
-  // Message header struct. If fields are added, be sure to update
-  // header_size().  Public to allow use of *_size() methods in unit tests.
+  // Message header struct. Public to allow use of sizeof(MessageHeader) and
+  // max_*_size() methods in unit tests and transport buffers.
   struct MessageHeader {
-    MessageHeader();
-    // Sets the message size.
-    void SetMessageSize(size_t message_size);
-    // Prepends this header to |str|.
-    void PrependToString(std::string* str);
-    // Reads |header| from the bytes specified by |data|.
-    static void Deserialize(base::span<const uint8_t> data,
-                            MessageHeader* header);
     // Maximum size (in bytes) of a message payload on the wire (does not
     // include header).
     static size_t max_body_size();
     // Maximum size (in bytes) of a message (header + payload) on the wire.
     static size_t max_message_size();
-    std::string ToString();
     // The size of the following protocol message in bytes, in host byte order.
     uint32_t message_size = 0u;
   };

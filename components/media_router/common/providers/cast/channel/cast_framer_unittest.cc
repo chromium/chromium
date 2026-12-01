@@ -87,6 +87,25 @@ TEST_F(CastFramerTest, TestSerializeErrorMessageTooLarge) {
   EXPECT_FALSE(MessageFramer::Serialize(big_message, &serialized));
 }
 
+TEST_F(CastFramerTest, TestSerializeErrorEmptyMessage) {
+  std::string serialized = "stale";
+  CastMessage empty_message;
+  EXPECT_FALSE(MessageFramer::Serialize(empty_message, &serialized));
+  EXPECT_TRUE(serialized.empty());
+}
+
+TEST_F(CastFramerTest, TestIngestZeroLengthHeader) {
+  std::string zero_header(sizeof(MessageFramer::MessageHeader), '\0');
+  WriteToBuffer(zero_header);
+
+  size_t message_length;
+  ChannelError error;
+  EXPECT_EQ(4u, framer_->BytesRequested());
+  EXPECT_EQ(nullptr, framer_->Ingest(4, &message_length, &error).get());
+  EXPECT_EQ(ChannelError::INVALID_MESSAGE, error);
+  EXPECT_EQ(0u, framer_->BytesRequested());
+}
+
 TEST_F(CastFramerTest, TestIngestIllegalLargeMessage) {
   std::string mangled_cast_message = cast_message_str_;
   mangled_cast_message[0] = 88;

@@ -23,7 +23,6 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
 #include "components/media_router/common/providers/cast/channel/cast_auth_util.h"
-#include "components/media_router/common/providers/cast/channel/cast_framer.h"
 #include "components/media_router/common/providers/cast/channel/cast_message_util.h"
 #include "components/media_router/common/providers/cast/channel/cast_transport.h"
 #include "components/media_router/common/providers/cast/channel/keep_alive_delegate.h"
