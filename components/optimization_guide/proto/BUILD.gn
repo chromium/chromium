@@ -128,6 +128,7 @@ fuzzable_proto_library("optimization_guide_proto") {
 proto_extras("optimization_guide_proto_extras") {
   sources = [
     "common_types.proto",
+    "features/actions_data.proto",
     "features/common_quality_data.proto",
     "features/content_annotation.proto",
     "model_execution.proto",
