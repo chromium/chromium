@@ -95,6 +95,11 @@ class MerchantTrustSidePanelCoordinatorBrowserTest
             });
   }
 
+  void TearDownOnMainThread() override {
+    service_ = nullptr;
+    InProcessBrowserTest::TearDownOnMainThread();
+  }
+
   GURL CreateUrl(const std::string& host) {
     return https_server_.GetURL(host, "/title1.html");
   }
@@ -124,7 +129,7 @@ class MerchantTrustSidePanelCoordinatorBrowserTest
     return std::make_unique<::testing::NiceMock<MockMerchantTrustService>>();
   }
   net::EmbeddedTestServer https_server_{net::EmbeddedTestServer::TYPE_HTTPS};
-  raw_ptr<MockMerchantTrustService, DanglingUntriaged> service_;
+  raw_ptr<MockMerchantTrustService> service_;
 };
 
 IN_PROC_BROWSER_TEST_F(MerchantTrustSidePanelCoordinatorBrowserTest,
