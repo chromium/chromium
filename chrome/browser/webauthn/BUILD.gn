@@ -650,6 +650,7 @@ if (!is_android) {
       sources += [
         "change_pin_controller_impl_browsertest.cc",
         "enclave_authenticator_browsertest.cc",
+        "gpm/gpm_browser_authenticator_browsertest.cc",
       ]
     }
 
