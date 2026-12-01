@@ -908,7 +908,6 @@ int PermissionDisclaimerMessageID(PageActionMenuFeatureType feature_type,
 - (void)setupFooter {
   UIView* footerContainerView = [[UIView alloc] init];
   footerContainerView.translatesAutoresizingMaskIntoConstraints = NO;
-  footerContainerView.hidden = !IsPageToolsFeatureUnavailabilityEnabled();
 
   _footerStackView = [[UIStackView alloc] init];
   _footerStackView.axis = UILayoutConstraintAxisVertical;
@@ -935,10 +934,6 @@ int PermissionDisclaimerMessageID(PageActionMenuFeatureType feature_type,
 
 // Rebuilds the footer with ineligibility reasons.
 - (void)updateFooterContent {
-  if (!IsPageToolsFeatureUnavailabilityEnabled()) {
-    return;
-  }
-
   for (UIView* view in _footerStackView.arrangedSubviews) {
     [_footerStackView removeArrangedSubview:view];
     [view removeFromSuperview];

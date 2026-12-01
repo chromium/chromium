@@ -345,8 +345,6 @@ TEST_F(PageActionMenuViewControllerTest, GeminiButtonTapped) {
 
 // Tests that loading the view with ineligibility reasons logs impressions.
 TEST_F(PageActionMenuViewControllerTest, FooterRowShownMetric) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(kPageToolsFeatureUnavailability);
   base::HistogramTester histogram_tester;
   ContentEntryPointUnavailabilityItem* item =
       [ContentEntryPointUnavailabilityItem geminiEnterprise];
@@ -364,8 +362,6 @@ TEST_F(PageActionMenuViewControllerTest, FooterRowShownMetric) {
 // Tests that loading the view without ineligibility reasons doesn't log
 // impressions.
 TEST_F(PageActionMenuViewControllerTest, FooterRowNotShownMetric) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(kPageToolsFeatureUnavailability);
   base::HistogramTester histogram_tester;
   OCMStub([mock_mutator_ unavailabilityItemsForTraitCollection:[OCMArg any]])
       .andReturn(@[]);

@@ -773,12 +773,6 @@ BASE_DECLARE_FEATURE(kAskAboutThisPage);
 // Returns true if the AskAboutThisPage feature is enabled.
 bool IsAskAboutThisPageEnabled();
 
-// Enables the PageToolsFeatureUnavailability feature.
-BASE_DECLARE_FEATURE(kPageToolsFeatureUnavailability);
-
-// Returns true if the PageToolsFeatureUnavailability feature is enabled.
-bool IsPageToolsFeatureUnavailabilityEnabled();
-
 // Feature flag to guard against snapshot updates in the grid mediator during
 // batch operations.
 BASE_DECLARE_FEATURE(kGridMediatorSnapshotUpdateBatchGuard);

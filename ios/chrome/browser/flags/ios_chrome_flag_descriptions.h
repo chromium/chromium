@@ -1770,11 +1770,6 @@ inline constexpr char kPageContextPdfName[] = "Page Context PDF";
 inline constexpr char kPageContextPdfDescription[] =
     "Enables PDF support for Page Context in Gemini.";
 
-inline constexpr char kPageToolsFeatureUnavailabilityName[] =
-    "PageToolsFeatureUnavailability";
-inline constexpr char kPageToolsFeatureUnavailabilityDescription[] =
-    "Enables the PageToolsFeatureUnavailability feature.";
-
 inline constexpr char kPasswordManagerActorLoginName[] =
     "Password Manager Actor Login";
 inline constexpr char kPasswordManagerActorLoginDescription[] =

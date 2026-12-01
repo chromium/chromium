@@ -970,12 +970,6 @@ bool IsFullscreenEasedTransitionsEnabled() {
          base::FeatureList::IsEnabled(kFullscreenEasedTransitions);
 }
 
-BASE_FEATURE(kPageToolsFeatureUnavailability, base::FEATURE_ENABLED_BY_DEFAULT);
-
-bool IsPageToolsFeatureUnavailabilityEnabled() {
-  return base::FeatureList::IsEnabled(kPageToolsFeatureUnavailability);
-}
-
 BASE_FEATURE(kAskAboutThisPage, base::FEATURE_DISABLED_BY_DEFAULT);
 
 bool IsAskAboutThisPageEnabled() {
