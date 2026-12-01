@@ -109,6 +109,15 @@ def _ClearPageCache(device):
   device.RunShellCommand(cmd, shell=True, check_return=True)
 
 
+def _CompileWebView(device, package_name):
+  """Compiles the WebView provider with the speed compiler filter."""
+  logging.info('Compiling %s for speed...', package_name)
+  device.RunShellCommand(
+    ['cmd', 'package', 'compile', '-m', 'speed', '-f', package_name],
+    check_return=True,
+  )
+
+
 def _InstallWebView(build_dir, build_target):
   """Installs and sets the WebView provider."""
   logging.info('Using build directory: %s', build_dir)
@@ -457,6 +466,7 @@ def main():
     webview_apk_path = _GetWebViewProviderApkPath(
       device, webview_provider_package
     )
+    _CompileWebView(device, webview_provider_package)
     _EnsureLowInitialResidency(device, webview_apk_path)
     resident_ranges, _ = _RunStartupWorkloadAndGetResidency(
       device, webview_apk_path
