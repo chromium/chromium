@@ -1790,21 +1790,24 @@ Called by update_autofill_enums.py. This is a manual comment.-->
 <histogram name="Autofill.Ai.AttributionSheet.Shown" enum="BooleanShown"
     expires_after="2027-04-01">
   <owner>friedrichh@chromium.org</owner>
+  <owner>vizcay@google.com</owner>
   <owner>chrome-autofill-alerts@google.com</owner>
   <summary>
     Recorded when a user taps 'View sources' on an Autofill AI suggestion on
-    Android, indicating whether the source attribution bottom sheet was
-    successfully displayed or rejected by the bottom sheet controller.
+    Android or iOS, indicating whether the source attribution bottom sheet was
+    successfully displayed.
   </summary>
 </histogram>
 
 <histogram name="Autofill.Ai.AttributionSheet.SourceClicked"
     enum="AutofillAiSourceType" expires_after="2027-04-01">
   <owner>friedrichh@chromium.org</owner>
+  <owner>vizcay@google.com</owner>
   <owner>chrome-autofill-alerts@google.com</owner>
   <summary>
-    Recorded when a user taps a source card in the Autofill AI source
-    attribution bottom sheet on Android, launching the source via Custom Tab.
+    Recorded when a user taps a source item in the Autofill AI source
+    attribution bottom sheet on Android (launching via Custom Tab) or iOS
+    (opening in a new tab).
   </summary>
 </histogram>
 

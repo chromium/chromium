@@ -618,6 +618,7 @@ void UndoInSessionSuppressedEntity(
 
   web::WebState* activeWebState = [self activeWebState];
   if (!activeWebState) {
+    base::UmaHistogramBoolean("Autofill.Ai.AttributionSheet.Shown", false);
     return;
   }
   base::optional_ref<const autofill::EntityInstance> entity =
@@ -625,11 +626,22 @@ void UndoInSessionSuppressedEntity(
           ProfileIOS::FromBrowserState(activeWebState->GetBrowserState()),
           suggestion.payload);
   if (!entity.has_value() || !EntityHasValidSources(*entity)) {
+    base::UmaHistogramBoolean("Autofill.Ai.AttributionSheet.Shown", false);
     return;
   }
 
   NSArray<AutofillAiSourceGroup*>* groups = ExtractSourcesFromEntity(*entity);
   if (groups.count == 0) {
+    base::UmaHistogramBoolean("Autofill.Ai.AttributionSheet.Shown", false);
+    return;
+  }
+
+  UIViewController* presenter = self.baseViewController;
+  while (presenter.presentedViewController) {
+    presenter = presenter.presentedViewController;
+  }
+  if (!presenter) {
+    base::UmaHistogramBoolean("Autofill.Ai.AttributionSheet.Shown", false);
     return;
   }
 
@@ -651,13 +663,10 @@ void UndoInSessionSuppressedEntity(
     sheetPresentationController.prefersEdgeAttachedInCompactHeight = YES;
   }
 
-  UIViewController* presenter = self.baseViewController;
-  while (presenter.presentedViewController) {
-    presenter = presenter.presentedViewController;
-  }
   [presenter presentViewController:_sourcesNavigationController
                           animated:YES
                         completion:nil];
+  base::UmaHistogramBoolean("Autofill.Ai.AttributionSheet.Shown", true);
 }
 
 - (void)suppressPersonalContextSuggestion:(FormSuggestion*)suggestion {
@@ -716,6 +725,8 @@ void UndoInSessionSuppressedEntity(
   id<SceneCommands> sceneHandler =
       HandlerForProtocol(self.browser->GetCommandDispatcher(), SceneCommands);
   [sceneHandler openURLInNewTab:command];
+  base::UmaHistogramEnumeration("Autofill.Ai.AttributionSheet.SourceClicked",
+                                sourceItem.type);
 }
 
 - (void)sourcesViewControllerDidDismiss:

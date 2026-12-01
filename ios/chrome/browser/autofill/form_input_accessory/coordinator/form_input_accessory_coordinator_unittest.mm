@@ -6,6 +6,8 @@
 
 #import <UIKit/UIKit.h>
 
+#import "base/test/ios/wait_util.h"
+#import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "components/autofill/core/browser/data_manager/autofill_ai/entity_data_manager.h"
 #import "components/autofill/core/browser/data_model/autofill_ai/entity_instance.h"
@@ -28,6 +30,7 @@
 #import "ios/chrome/browser/shared/public/commands/open_new_tab_command.h"
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
 #import "ios/chrome/browser/webdata_services/model/web_data_service_factory.h"
+#import "ios/chrome/test/scoped_key_window.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/gtest/include/gtest/gtest.h"
@@ -151,6 +154,7 @@ class FormInputAccessoryCoordinatorTest : public PlatformTest {
                      forProtocol:@protocol(SceneCommands)];
 
     base_view_controller_ = [[UIViewController alloc] init];
+    [scoped_key_window_.Get() setRootViewController:base_view_controller_];
     coordinator_ = [[FormInputAccessoryCoordinator alloc]
         initWithBaseViewController:base_view_controller_
                            browser:browser_.get()];
@@ -241,6 +245,7 @@ class FormInputAccessoryCoordinatorTest : public PlatformTest {
   std::unique_ptr<TestProfileIOS> profile_;
   std::unique_ptr<TestBrowser> browser_;
   UIViewController* base_view_controller_;
+  ScopedKeyWindow scoped_key_window_;
   id mock_navigator_;
   id mock_scene_handler_;
   FormInputAccessoryCoordinator* coordinator_;
@@ -339,10 +344,45 @@ TEST_F(FormInputAccessoryCoordinatorTest, HasSourcesForSuggestion) {
       [coordinator_ hasSourcesForSuggestion:suggestion_without_sources]);
 }
 
+// Tests that `openSourcesForSuggestion:` records
+// `Autofill.Ai.AttributionSheet.Shown` as true when presenting the sources
+// sheet and false when no valid sources exist.
+TEST_F(FormInputAccessoryCoordinatorTest,
+       OpenSourcesForSuggestion_RecordsShownMetric) {
+  PopulateEntitiesForSourceAttribution();
+
+  {
+    base::HistogramTester histogram_tester;
+    FormSuggestion* suggestion_without_sources =
+        CreateAutofillAiSuggestion(kShipmentGuid);
+    [coordinator_ openSourcesForSuggestion:suggestion_without_sources];
+    EXPECT_EQ(base_view_controller_.presentedViewController, nil);
+    histogram_tester.ExpectUniqueSample("Autofill.Ai.AttributionSheet.Shown",
+                                        false, 1);
+  }
+
+  {
+    base::HistogramTester histogram_tester;
+    FormSuggestion* suggestion_with_sources =
+        CreateAutofillAiSuggestion(kOrderGuid);
+    [coordinator_ openSourcesForSuggestion:suggestion_with_sources];
+    ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+        base::test::ios::kWaitForUIElementTimeout, ^bool {
+          UIViewController* presented =
+              base_view_controller_.presentedViewController;
+          return presented && !presented.beingPresented;
+        }));
+    histogram_tester.ExpectUniqueSample("Autofill.Ai.AttributionSheet.Shown",
+                                        true, 1);
+  }
+}
+
 // Tests that selecting a source item in
-// `AutofillAiSourcesViewControllerDelegate` opens the source URL in a new tab.
+// `AutofillAiSourcesViewControllerDelegate` opens the source URL in a new tab
+// and records `Autofill.Ai.AttributionSheet.SourceClicked`.
 TEST_F(FormInputAccessoryCoordinatorTest, OpenSourceItem) {
-  AutofillAiSourceItem* source_item =
+  base::HistogramTester histogram_tester;
+  AutofillAiSourceItem* gmail_item =
       [[AutofillAiSourceItem alloc] initWithTitle:@"Order confirmation"
                                          subtitle:nil
                                               URL:GURL(kTestSourceUrl)
@@ -354,8 +394,36 @@ TEST_F(FormInputAccessoryCoordinatorTest, OpenSourceItem) {
         return command.URL == GURL(kTestSourceUrl);
       }]]);
 
-  [coordinator_ sourcesViewController:nil didSelectSourceItem:source_item];
+  [coordinator_ sourcesViewController:nil didSelectSourceItem:gmail_item];
 
+  histogram_tester.ExpectBucketCount(
+      "Autofill.Ai.AttributionSheet.SourceClicked",
+      AutofillAiSourceType::kGmail, 1);
+  histogram_tester.ExpectBucketCount(
+      "Autofill.Ai.AttributionSheet.SourceClicked",
+      AutofillAiSourceType::kPhotos, 0);
+
+  const GURL photos_url("https://photos.google.com/photo/1");
+  AutofillAiSourceItem* photos_item =
+      [[AutofillAiSourceItem alloc] initWithTitle:@"May 1, 2026"
+                                         subtitle:nil
+                                              URL:photos_url
+                                             type:AutofillAiSourceType::kPhotos
+                                             icon:nil];
+
+  OCMExpect([mock_scene_handler_
+      openURLInNewTab:[OCMArg checkWithBlock:^BOOL(OpenNewTabCommand* command) {
+        return command.URL == photos_url;
+      }]]);
+
+  [coordinator_ sourcesViewController:nil didSelectSourceItem:photos_item];
+
+  histogram_tester.ExpectBucketCount(
+      "Autofill.Ai.AttributionSheet.SourceClicked",
+      AutofillAiSourceType::kGmail, 1);
+  histogram_tester.ExpectBucketCount(
+      "Autofill.Ai.AttributionSheet.SourceClicked",
+      AutofillAiSourceType::kPhotos, 1);
   EXPECT_OCMOCK_VERIFY(mock_scene_handler_);
 }
 
