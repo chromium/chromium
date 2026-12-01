@@ -11,29 +11,30 @@
 #include <vector>
 
 #include "ash/ash_export.h"
-#include "ash/public/cpp/tab_strip_delegate.h"
 #include "base/files/file_path.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/scoped_refptr.h"
 #include "chromeos/ash/services/multidevice_setup/public/mojom/multidevice_setup.mojom-forward.h"
-#include "chromeos/ui/base/window_pin_type.h"
 #include "components/version_info/channel.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "services/device/public/mojom/fingerprint.mojom-forward.h"
-#include "services/media_session/public/cpp/media_session_service.h"
-#include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "ui/gfx/native_ui_types.h"
-#include "url/gurl.h"
 
 class AccountId;
+class GURL;
 class PrefService;
 
 namespace aura {
 class Window;
 }
 
-namespace ui {
-class OSExchangeData;
-}
+namespace media_session {
+class MediaSessionService;
+}  // namespace media_session
+
+namespace network {
+class SharedURLLoaderFactory;
+}  // namespace network
 
 namespace ash {
 
@@ -57,6 +58,7 @@ class NearbyShareDelegate;
 class SavedDeskDelegate;
 class ScannerDelegate;
 class SystemSoundsDelegate;
+class TabStripDelegate;
 class UserEducationDelegate;
 class WindowState;
 

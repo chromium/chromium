@@ -4,6 +4,8 @@
 
 #include "ash/shell_delegate.h"
 
+#include "url/gurl.h"
+
 namespace ash {
 
 bool ShellDelegate::AllowDefaultTouchActions(gfx::NativeWindow window) {

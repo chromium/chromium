@@ -14,6 +14,7 @@
 #include "base/task/single_thread_task_runner.h"
 #include "components/global_media_controls/public/constants.h"
 #include "components/vector_icons/vector_icons.h"
+#include "services/media_session/public/cpp/media_session_service.h"
 #include "services/media_session/public/cpp/util.h"
 #include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/accessibility/ax_node_data.h"
