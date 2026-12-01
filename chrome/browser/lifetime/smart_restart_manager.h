@@ -9,6 +9,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
 #include "base/timer/timer.h"
+#include "build/build_config.h"
 #include "chrome/browser/lifetime/smart_restart_policy.h"
 #include "chrome/browser/ui/browser_window/public/browser_collection_observer.h"
 #include "chrome/browser/upgrade_detector/upgrade_detector.h"
@@ -43,6 +44,20 @@ class SmartRestartManager : public BrowserCollectionObserver,
 
   // Manual trigger for testing or simulated events.
   void SetLockedStateForTesting(bool is_locked);
+
+#if BUILDFLAG(IS_MAC)
+  // Returns the zero-window restart grace period timer for testing.
+  base::OneShotTimer& zero_window_timer_for_testing() {
+    return zero_window_timer_;
+  }
+#endif  // BUILDFLAG(IS_MAC)
+
+#if !BUILDFLAG(IS_CHROMEOS)
+  // Returns the lock-screen restart grace period timer for testing.
+  base::OneShotTimer& lock_screen_timer_for_testing() {
+    return lock_screen_timer_;
+  }
+#endif  // !BUILDFLAG(IS_CHROMEOS)
 
  private:
   // Starts the relaunch attempt timer if any trigger conditions are met.

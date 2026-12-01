@@ -4,11 +4,17 @@
 
 #include "chrome/browser/lifetime/smart_restart_manager.h"
 
+#include "base/check.h"
+#include "base/functional/bind.h"
+#include "base/location.h"
+#include "base/run_loop.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/test/metrics/histogram_tester.h"
-#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/default_clock.h"
 #include "base/time/default_tick_clock.h"
+#include "base/timer/timer.h"
+#include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/enterprise/browser_management/management_service_factory.h"
 #include "chrome/browser/lifetime/browser_shutdown.h"
@@ -97,6 +103,18 @@ class FakeUpgradeDetector : public UpgradeDetector {
   }
 };
 
+#if !BUILDFLAG(IS_CHROMEOS)
+void FireTimer(base::OneShotTimer& timer) {
+  CHECK(timer.IsRunning());
+  base::RunLoop run_loop;
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE,
+      base::BindOnce(&base::OneShotTimer::FireNow, base::Unretained(&timer))
+          .Then(run_loop.QuitClosure()));
+  run_loop.Run();
+}
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+
 }  // namespace
 
 class SmartRestartManagerTestBase : public InProcessBrowserTest {
@@ -130,20 +148,16 @@ class SmartRestartManagerTestBase : public InProcessBrowserTest {
 class SmartRestartManagerBrowserTest : public SmartRestartManagerTestBase {
  public:
   SmartRestartManagerBrowserTest() {
-    feature_list_.InitWithFeaturesAndParameters(
-        {{features::kSmartRestart, {{"restart_delay", "1s"}}},
-         {features::kSmartRestartLockScreen, {{"lock_restart_delay", "1s"}}}},
-        {});
+    feature_list_.InitWithFeatures(
+        {features::kSmartRestart, features::kSmartRestartLockScreen}, {});
   }
 };
 
 class SmartRestartManagerPolicyBrowserTest : public policy::PolicyTest {
  public:
   SmartRestartManagerPolicyBrowserTest() {
-    feature_list_.InitWithFeaturesAndParameters(
-        {{features::kSmartRestart, {{"restart_delay", "1s"}}},
-         {features::kSmartRestartLockScreen, {{"lock_restart_delay", "1s"}}}},
-        {});
+    feature_list_.InitWithFeatures(
+        {features::kSmartRestart, features::kSmartRestartLockScreen}, {});
   }
 
  protected:
@@ -198,12 +212,12 @@ IN_PROC_BROWSER_TEST_F(SmartRestartManagerBrowserTest,
 
   CloseBrowserSynchronously(browser());
 
-  // 3. Verification: The manager should have set the background restart pref.
-  // We use RunUntil to wait for the 1-second grace period timer to fire.
-  EXPECT_TRUE(base::test::RunUntil([&]() {
-    return local_state->GetBoolean(prefs::kRestartInBackgroundOnShutdown);
-  }));
+  ASSERT_TRUE(manager_->zero_window_timer_for_testing().IsRunning());
+  EXPECT_EQ(manager_->zero_window_timer_for_testing().GetCurrentDelay(),
+            features::kSmartRestartDelay.Get());
+  FireTimer(manager_->zero_window_timer_for_testing());
 
+  EXPECT_TRUE(local_state->GetBoolean(prefs::kRestartInBackgroundOnShutdown));
   EXPECT_TRUE(local_state->GetBoolean(prefs::kRestartLastSessionOnShutdown));
 
   histogram_tester.ExpectUniqueSample(
@@ -236,12 +250,10 @@ IN_PROC_BROWSER_TEST_F(SmartRestartManagerBrowserTest,
 
   CloseBrowserSynchronously(browser());
 
-  // 3. Verification: Zero-window timer should fire and trigger restart because
-  // it is allowed by default even when managed.
-  EXPECT_TRUE(base::test::RunUntil([&]() {
-    return local_state->GetBoolean(prefs::kRestartInBackgroundOnShutdown);
-  }));
+  ASSERT_TRUE(manager_->zero_window_timer_for_testing().IsRunning());
+  FireTimer(manager_->zero_window_timer_for_testing());
 
+  EXPECT_TRUE(local_state->GetBoolean(prefs::kRestartInBackgroundOnShutdown));
   EXPECT_TRUE(local_state->GetBoolean(prefs::kRestartLastSessionOnShutdown));
 
   histogram_tester.ExpectUniqueSample(
@@ -274,16 +286,11 @@ IN_PROC_BROWSER_TEST_F(SmartRestartManagerBrowserTest,
       profile, ProfileKeepAliveOrigin::kBrowserWindow);
 
   CloseBrowserSynchronously(browser());
+  ASSERT_TRUE(manager_->zero_window_timer_for_testing().IsRunning());
 
-  // 3. Action: Quickly open a new window before the 1s timer fires.
   CreateBrowser(profile);
   EXPECT_GT(GlobalBrowserCollection::GetInstance()->GetSize(), 0u);
-
-  // 4. Verification: Wait for 2 seconds (longer than the 1s delay).
-  base::RunLoop run_loop;
-  base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
-      FROM_HERE, run_loop.QuitClosure(), base::Seconds(2));
-  run_loop.Run();
+  EXPECT_FALSE(manager_->zero_window_timer_for_testing().IsRunning());
 
   // The restart should NOT have been triggered.
   EXPECT_FALSE(local_state->GetBoolean(prefs::kRestartInBackgroundOnShutdown));
@@ -311,11 +318,7 @@ IN_PROC_BROWSER_TEST_F(SmartRestartManagerBrowserTest,
   PrefService* local_state = g_browser_process->local_state();
   CloseBrowserSynchronously(browser());
 
-  // 4. Verification: Wait for longer than the 1s delay.
-  base::RunLoop run_loop;
-  base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
-      FROM_HERE, run_loop.QuitClosure(), base::Seconds(2));
-  run_loop.Run();
+  EXPECT_FALSE(manager_->zero_window_timer_for_testing().IsRunning());
 
   // The restart should NOT have been triggered because the Profile Picker is
   // open.
@@ -337,15 +340,14 @@ IN_PROC_BROWSER_TEST_F(SmartRestartManagerBrowserTest,
 
   // 2. Action 1: Simulate Lock. (Starts Lock Screen timer).
   manager_->SetLockedStateForTesting(true);
+  ASSERT_TRUE(manager_->lock_screen_timer_for_testing().IsRunning());
 
   // 3. Action 2: Close the last window. (Starts Zero Window timer).
   CloseBrowserSynchronously(browser());
+  ASSERT_TRUE(manager_->zero_window_timer_for_testing().IsRunning());
 
-  // 4. Wait for both timers to fire (both have 1s delay in tests).
-  base::RunLoop run_loop;
-  base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
-      FROM_HERE, run_loop.QuitClosure(), base::Seconds(2));
-  run_loop.Run();
+  FireTimer(manager_->lock_screen_timer_for_testing());
+  EXPECT_FALSE(manager_->zero_window_timer_for_testing().IsRunning());
 
   // 5. Verify that only ONE restart was executed.
   int zero_window_executions = histogram_tester.GetBucketCount(
@@ -384,10 +386,7 @@ IN_PROC_BROWSER_TEST_F(SmartRestartManagerPolicyBrowserTest,
   CloseBrowserSynchronously(browser());
 
   // 3. Verification: Manager should not start zero-window timer or set prefs.
-  base::RunLoop run_loop;
-  base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
-      FROM_HERE, run_loop.QuitClosure(), base::Seconds(2));
-  run_loop.Run();
+  EXPECT_FALSE(manager_->zero_window_timer_for_testing().IsRunning());
 
   EXPECT_FALSE(local_state->GetBoolean(prefs::kRestartInBackgroundOnShutdown));
   EXPECT_FALSE(local_state->GetBoolean(prefs::kRestartLastSessionOnShutdown));
@@ -424,12 +423,10 @@ IN_PROC_BROWSER_TEST_F(SmartRestartManagerPolicyBrowserTest,
 
   CloseBrowserSynchronously(browser());
 
-  // 3. Verification: Zero-window timer should fire and trigger restart because
-  // policy overrides the managed block.
-  EXPECT_TRUE(base::test::RunUntil([&]() {
-    return local_state->GetBoolean(prefs::kRestartInBackgroundOnShutdown);
-  }));
+  ASSERT_TRUE(manager_->zero_window_timer_for_testing().IsRunning());
+  FireTimer(manager_->zero_window_timer_for_testing());
 
+  EXPECT_TRUE(local_state->GetBoolean(prefs::kRestartInBackgroundOnShutdown));
   EXPECT_TRUE(local_state->GetBoolean(prefs::kRestartLastSessionOnShutdown));
 
   histogram_tester.ExpectUniqueSample(
@@ -456,11 +453,12 @@ IN_PROC_BROWSER_TEST_F(SmartRestartManagerBrowserTest,
   EXPECT_FALSE(local_state->GetBoolean(prefs::kRestartInBackgroundOnShutdown));
 
   manager_->SetLockedStateForTesting(true);
+  ASSERT_TRUE(manager_->lock_screen_timer_for_testing().IsRunning());
+  EXPECT_EQ(manager_->lock_screen_timer_for_testing().GetCurrentDelay(),
+            features::kSmartRestartLockScreenDelay.Get());
+  FireTimer(manager_->lock_screen_timer_for_testing());
 
-  // 3. Verification: Wait for the 1-second grace period timer to fire.
-  EXPECT_TRUE(base::test::RunUntil([&]() {
-    return local_state->GetBoolean(prefs::kRestartLastSessionOnShutdown);
-  }));
+  EXPECT_TRUE(local_state->GetBoolean(prefs::kRestartLastSessionOnShutdown));
 
   ASSERT_TRUE(profile);
   const auto& dict =
@@ -502,12 +500,10 @@ IN_PROC_BROWSER_TEST_F(SmartRestartManagerBrowserTest,
   EXPECT_FALSE(local_state->GetBoolean(prefs::kRestartLastSessionOnShutdown));
 
   manager_->SetLockedStateForTesting(true);
+  ASSERT_TRUE(manager_->lock_screen_timer_for_testing().IsRunning());
+  FireTimer(manager_->lock_screen_timer_for_testing());
 
-  // 3. Verification: Wait for timer to execute and verify restart proceeds on
-  // managed devices when RelaunchWindow is not configured.
-  EXPECT_TRUE(base::test::RunUntil([&]() {
-    return local_state->GetBoolean(prefs::kRestartLastSessionOnShutdown);
-  }));
+  EXPECT_TRUE(local_state->GetBoolean(prefs::kRestartLastSessionOnShutdown));
 
   histogram_tester.ExpectUniqueSample(
       "Session.SmartRestart.Lock.ExecutionOutcome",
@@ -538,15 +534,12 @@ IN_PROC_BROWSER_TEST_F(SmartRestartManagerPolicyBrowserTest,
   EXPECT_FALSE(local_state->GetBoolean(prefs::kRestartLastSessionOnShutdown));
 
   manager_->SetLockedStateForTesting(true);
+  ASSERT_TRUE(manager_->lock_screen_timer_for_testing().IsRunning());
+  FireTimer(manager_->lock_screen_timer_for_testing());
 
-  // 3. Verification: Wait for timer to execute and verify outcome is blocked by
-  // policy.
-  EXPECT_TRUE(base::test::RunUntil([&]() {
-    return histogram_tester.GetBucketCount(
-               "Session.SmartRestart.Lock.ExecutionOutcome",
-               static_cast<int>(ExtendedExecutionOutcome::kBlockedByPolicy)) ==
-           1;
-  }));
+  histogram_tester.ExpectUniqueSample(
+      "Session.SmartRestart.Lock.ExecutionOutcome",
+      static_cast<int>(ExtendedExecutionOutcome::kBlockedByPolicy), 1);
 
   EXPECT_FALSE(local_state->GetBoolean(prefs::kRestartLastSessionOnShutdown));
 }
@@ -568,11 +561,10 @@ IN_PROC_BROWSER_TEST_F(SmartRestartManagerPolicyBrowserTest,
   EXPECT_FALSE(local_state->GetBoolean(prefs::kRestartLastSessionOnShutdown));
 
   manager_->SetLockedStateForTesting(true);
+  ASSERT_TRUE(manager_->lock_screen_timer_for_testing().IsRunning());
+  FireTimer(manager_->lock_screen_timer_for_testing());
 
-  // 3. Verification: Wait for timer to execute and verify restart proceeds.
-  EXPECT_TRUE(base::test::RunUntil([&]() {
-    return local_state->GetBoolean(prefs::kRestartLastSessionOnShutdown);
-  }));
+  EXPECT_TRUE(local_state->GetBoolean(prefs::kRestartLastSessionOnShutdown));
 
   histogram_tester.ExpectUniqueSample(
       "Session.SmartRestart.Lock.ExecutionOutcome",
@@ -594,12 +586,8 @@ IN_PROC_BROWSER_TEST_F(SmartRestartManagerBrowserTest,
   // 2. Action: Simulate Lock.
   PrefService* local_state = g_browser_process->local_state();
   manager_->SetLockedStateForTesting(true);
-
-  // 3. Verification: Wait for 2 seconds (longer than the 1s delay).
-  base::RunLoop run_loop;
-  base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
-      FROM_HERE, run_loop.QuitClosure(), base::Seconds(2));
-  run_loop.Run();
+  ASSERT_TRUE(manager_->lock_screen_timer_for_testing().IsRunning());
+  FireTimer(manager_->lock_screen_timer_for_testing());
 
   // The restart should NOT have been triggered.
   EXPECT_FALSE(local_state->GetBoolean(prefs::kRestartLastSessionOnShutdown));
@@ -621,15 +609,11 @@ IN_PROC_BROWSER_TEST_F(SmartRestartManagerBrowserTest, CancelsRestartOnUnlock) {
 
   // 2. Action: Simulate Lock.
   manager_->SetLockedStateForTesting(true);
-
-  // Wait for 500ms (the grace period in tests is 1s).
-  base::RunLoop run_loop;
-  base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
-      FROM_HERE, run_loop.QuitClosure(), base::Milliseconds(500));
-  run_loop.Run();
+  ASSERT_TRUE(manager_->lock_screen_timer_for_testing().IsRunning());
 
   // 3. Action: Simulate Unlock.
   manager_->SetLockedStateForTesting(false);
+  EXPECT_FALSE(manager_->lock_screen_timer_for_testing().IsRunning());
 
   // 4. Verification: Telemetry.
   histogram_tester.ExpectUniqueSample(
@@ -647,7 +631,7 @@ class SmartRestartManagerConservativeBrowserTest
   SmartRestartManagerConservativeBrowserTest() {
     feature_list_.InitWithFeaturesAndParameters(
         {{features::kSmartRestartLockScreen,
-          {{"lock_disruption_threshold", "0"}, {"lock_restart_delay", "1s"}}}},
+          {{"lock_disruption_threshold", "0"}}}},
         {});
   }
 };
@@ -668,11 +652,8 @@ IN_PROC_BROWSER_TEST_F(SmartRestartManagerConservativeBrowserTest,
 
   fake_upgrade_detector_.SetUpgradeAvailable();
   manager_->SetLockedStateForTesting(true);
-
-  base::RunLoop run_loop;
-  base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
-      FROM_HERE, run_loop.QuitClosure(), base::Seconds(2));
-  run_loop.Run();
+  ASSERT_TRUE(manager_->lock_screen_timer_for_testing().IsRunning());
+  FireTimer(manager_->lock_screen_timer_for_testing());
 
   // 4. Verify metrics.
   histogram_tester.ExpectUniqueSample(
@@ -725,11 +706,8 @@ IN_PROC_BROWSER_TEST_F(SmartRestartManagerConservativeBrowserTest,
   // 3. Simulate Lock.
   fake_upgrade_detector_.SetUpgradeAvailable();
   manager_->SetLockedStateForTesting(true);
-
-  base::RunLoop run_loop;
-  base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
-      FROM_HERE, run_loop.QuitClosure(), base::Seconds(2));
-  run_loop.Run();
+  ASSERT_TRUE(manager_->lock_screen_timer_for_testing().IsRunning());
+  FireTimer(manager_->lock_screen_timer_for_testing());
 
   // 4. Verify metrics.
   histogram_tester.ExpectUniqueSample(
@@ -762,12 +740,8 @@ IN_PROC_BROWSER_TEST_F(SmartRestartManagerConservativeBrowserTest,
   // 2. Simulate Lock.
   fake_upgrade_detector_.SetUpgradeAvailable();
   manager_->SetLockedStateForTesting(true);
-
-  // Wait for timer...
-  base::RunLoop run_loop;
-  base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
-      FROM_HERE, run_loop.QuitClosure(), base::Seconds(2));
-  run_loop.Run();
+  ASSERT_TRUE(manager_->lock_screen_timer_for_testing().IsRunning());
+  FireTimer(manager_->lock_screen_timer_for_testing());
 
   // 3. Verify metrics.
   histogram_tester.ExpectUniqueSample(
@@ -795,10 +769,9 @@ class SmartRestartManagerBypassBeforeUnloadParameterizedTest
   SmartRestartManagerBypassBeforeUnloadParameterizedTest() {
     double threshold = GetParam();
     feature_list_.InitWithFeaturesAndParameters(
-        {{features::kSmartRestart, {{"restart_delay", "1s"}}},
+        {{features::kSmartRestart, {}},
          {features::kSmartRestartLockScreen,
-          {{"lock_restart_delay", "1s"},
-           {"lock_bypass_beforeunload_threshold",
+          {{"lock_bypass_beforeunload_threshold",
             base::NumberToString(threshold)}}}},
         {});
   }
@@ -829,16 +802,13 @@ IN_PROC_BROWSER_TEST_P(SmartRestartManagerBypassBeforeUnloadParameterizedTest,
   EXPECT_FALSE(local_state->GetBoolean(prefs::kRestartLastSessionOnShutdown));
 
   manager_->SetLockedStateForTesting(true);
+  ASSERT_TRUE(manager_->lock_screen_timer_for_testing().IsRunning());
+  FireTimer(manager_->lock_screen_timer_for_testing());
 
   double threshold = GetParam();
   if (threshold < 0.0) {
     // Range 1 (Disabled): The restart is blocked, and beforeunload keeps High
     // Disruption.
-    base::RunLoop run_loop;
-    base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
-        FROM_HERE, run_loop.QuitClosure(), base::Seconds(2));
-    run_loop.Run();
-
     EXPECT_FALSE(local_state->GetBoolean(prefs::kRestartLastSessionOnShutdown));
 
     histogram_tester.ExpectUniqueSample(
@@ -858,9 +828,7 @@ IN_PROC_BROWSER_TEST_P(SmartRestartManagerBypassBeforeUnloadParameterizedTest,
     // Range 2 (Live Gate): The restart executes successfully, invoking
     // RelaunchIgnoreUnloadHandlers. In our test case the tab's score is 0.0
     // which is <= threshold (15.0).
-    EXPECT_TRUE(base::test::RunUntil([&]() {
-      return local_state->GetBoolean(prefs::kRestartLastSessionOnShutdown);
-    }));
+    EXPECT_TRUE(local_state->GetBoolean(prefs::kRestartLastSessionOnShutdown));
 
     histogram_tester.ExpectUniqueSample(
         "Session.SmartRestart.Lock.ExecutionOutcome",
@@ -882,11 +850,6 @@ IN_PROC_BROWSER_TEST_P(SmartRestartManagerBypassBeforeUnloadParameterizedTest,
   } else {
     // Range 3 (Dry-Run): The relaunch is intercepted, metrics are logged, and
     // returns without relaunching.
-    base::RunLoop run_loop;
-    base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
-        FROM_HERE, run_loop.QuitClosure(), base::Seconds(2));
-    run_loop.Run();
-
     EXPECT_FALSE(local_state->GetBoolean(prefs::kRestartLastSessionOnShutdown));
 
     histogram_tester.ExpectUniqueSample(
