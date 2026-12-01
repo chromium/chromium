@@ -53,10 +53,10 @@ MainContentExtractionServiceHandlerFactory::
 
 std::unique_ptr<KeyedService> MainContentExtractionServiceHandlerFactory::
     BuildServiceInstanceForBrowserContext(
-        content::BrowserContext* /*context*/) const {
+        content::BrowserContext* context) const {
   return std::make_unique<MainContentExtractionServiceHandler>(
       base::PassKey<MainContentExtractionServiceHandlerFactory>(),
-      ScreenAILibraryProviderImpl::GetInstance());
+      ScreenAILibraryProviderImpl::GetForBrowserContext(context));
 }
 
 // static

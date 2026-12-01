@@ -10,8 +10,9 @@
 #include "base/files/file_path.h"
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
-#include "base/test/task_environment.h"
 #include "chrome/browser/screen_ai/screen_ai_install_state.h"
+#include "chrome/test/base/testing_profile.h"
+#include "content/public/test/browser_task_environment.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace screen_ai {
@@ -63,8 +64,9 @@ class ScreenAILibraryProviderImplTest : public testing::Test {
     install_state_.SetState(ScreenAIInstallState::State::kDownloadFailed);
   }
 
-  // The provider posts a task for a request that is made while it answers.
-  base::test::SingleThreadTaskEnvironment task_environment_;
+  // The provider posts a task for a request that is made while it answers, and
+  // the tests with profiles need the browser threads.
+  content::BrowserTaskEnvironment task_environment_;
   // Replaces the install state singleton while the test runs.
   TestScreenAIInstallState install_state_;
   ScreenAILibraryProviderImpl library_provider_;
@@ -223,6 +225,35 @@ TEST_F(ScreenAILibraryProviderImplTest, AnswersWhenInstallStateIsReset) {
 TEST_F(ScreenAILibraryProviderImplTest, RecordsUsage) {
   library_provider_.RecordUsage();
   EXPECT_EQ(install_state_.set_last_usage_time_count(), 1);
+}
+
+TEST_F(ScreenAILibraryProviderImplTest,
+       DoesNotRecordUsageOfOffTheRecordContext) {
+  TestingProfile profile;
+  ScreenAILibraryProviderImpl::GetForBrowserContext(&profile)->RecordUsage();
+  EXPECT_EQ(install_state_.set_last_usage_time_count(), 1);
+
+  ScreenAILibraryProviderImpl::GetForBrowserContext(
+      profile.GetPrimaryOTRProfile(/*create_if_needed=*/true))
+      ->RecordUsage();
+  EXPECT_EQ(install_state_.set_last_usage_time_count(), 1);
+}
+
+TEST_F(ScreenAILibraryProviderImplTest, OffTheRecordContextGetsTheLibrary) {
+  TestingProfile profile;
+  ScreenAILibraryProvider* off_the_record_provider =
+      ScreenAILibraryProviderImpl::GetForBrowserContext(
+          profile.GetPrimaryOTRProfile(/*create_if_needed=*/true));
+
+  base::CallbackListSubscription subscription =
+      off_the_record_provider->EnsureLibraryAvailable(
+          base::BindLambdaForTesting(
+              [this](bool available) { answers_.push_back(available); }));
+  EXPECT_EQ(install_state_.download_count(), 1);
+
+  FinishDownload();
+  EXPECT_EQ(answers_, std::vector<bool>{true});
+  EXPECT_FALSE(off_the_record_provider->GetBinaryPath().empty());
 }
 
 }  // namespace screen_ai

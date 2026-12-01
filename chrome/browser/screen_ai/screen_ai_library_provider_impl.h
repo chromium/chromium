@@ -16,6 +16,10 @@
 #include "chrome/browser/screen_ai/screen_ai_install_state.h"
 #include "chrome/browser/screen_ai/screen_ai_library_provider.h"
 
+namespace content {
+class BrowserContext;
+}
+
 namespace screen_ai {
 
 // Provides the Screen AI library that `ScreenAIInstallState` keeps track of.
@@ -26,9 +30,12 @@ class ScreenAILibraryProviderImpl : public ScreenAILibraryProvider,
   ScreenAILibraryProviderImpl& operator=(const ScreenAILibraryProviderImpl&) =
       delete;
 
-  // Returns the instance that the browser uses. Like the install state, it is
-  // never destroyed.
-  static ScreenAILibraryProviderImpl* GetInstance();
+  // Returns the provider that the service handlers of `context` use. For an
+  // off-the-record context, it gives access to the same library but does not
+  // record that the library is used, so that this use is not written to the
+  // disk. `context` must not be null.
+  static ScreenAILibraryProvider* GetForBrowserContext(
+      content::BrowserContext* context);
 
   // ScreenAILibraryProvider:
   base::FilePath GetBinaryPath() const override;
@@ -45,6 +52,12 @@ class ScreenAILibraryProviderImpl : public ScreenAILibraryProvider,
   // The browser uses `GetInstance()`. Only tests create other instances.
   ScreenAILibraryProviderImpl();
   ~ScreenAILibraryProviderImpl() override;
+
+  // Returns the instance that the browser uses. Like the install state, it is
+  // never destroyed. It is private so that the service handlers get their
+  // provider from `GetForBrowserContext()`, which knows the off-the-record
+  // contexts.
+  static ScreenAILibraryProviderImpl* GetInstance();
 
   // ScreenAIInstallState::Observer:
   void StateChanged(ScreenAIInstallState::State state) override;

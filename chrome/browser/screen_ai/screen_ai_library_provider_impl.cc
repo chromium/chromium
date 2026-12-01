@@ -7,13 +7,47 @@
 #include <utility>
 
 #include "base/auto_reset.h"
+#include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/location.h"
+#include "base/memory/raw_ref.h"
 #include "base/no_destructor.h"
 #include "base/task/sequenced_task_runner.h"
+#include "content/public/browser/browser_context.h"
 
 namespace screen_ai {
+
+namespace {
+
+// The provider of the off-the-record contexts. It gives access to the library
+// of `provider`, and does not record that it is used.
+class OffTheRecordLibraryProvider : public ScreenAILibraryProvider {
+ public:
+  explicit OffTheRecordLibraryProvider(ScreenAILibraryProvider& provider)
+      : provider_(provider) {}
+
+  // ScreenAILibraryProvider:
+  base::FilePath GetBinaryPath() const override {
+    return provider_->GetBinaryPath();
+  }
+
+  void RecordUsage() override {}
+
+  // When this starts a download, `ScreenAIInstallState` still records the time
+  // of it by itself.
+  base::CallbackListSubscription EnsureLibraryAvailable(
+      base::OnceCallback<void(bool)> callback) override {
+    return provider_->EnsureLibraryAvailable(std::move(callback));
+  }
+
+ private:
+  // The provider of the regular contexts. It is not owned and it outlives
+  // this object: both are never destroyed.
+  const raw_ref<ScreenAILibraryProvider> provider_;
+};
+
+}  // namespace
 
 ScreenAILibraryProviderImpl::ScreenAILibraryProviderImpl()
     : pending_callbacks_(CreatePendingCallbacks()) {}
@@ -24,6 +58,18 @@ ScreenAILibraryProviderImpl::~ScreenAILibraryProviderImpl() = default;
 ScreenAILibraryProviderImpl* ScreenAILibraryProviderImpl::GetInstance() {
   static base::NoDestructor<ScreenAILibraryProviderImpl> instance;
   return instance.get();
+}
+
+// static
+ScreenAILibraryProvider* ScreenAILibraryProviderImpl::GetForBrowserContext(
+    content::BrowserContext* context) {
+  CHECK(context);
+  if (context->IsOffTheRecord()) {
+    static base::NoDestructor<OffTheRecordLibraryProvider> instance(
+        *GetInstance());
+    return instance.get();
+  }
+  return GetInstance();
 }
 
 base::FilePath ScreenAILibraryProviderImpl::GetBinaryPath() const {

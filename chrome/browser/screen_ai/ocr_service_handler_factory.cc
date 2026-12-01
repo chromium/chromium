@@ -48,10 +48,10 @@ OcrServiceHandlerFactory::~OcrServiceHandlerFactory() = default;
 
 std::unique_ptr<KeyedService>
 OcrServiceHandlerFactory::BuildServiceInstanceForBrowserContext(
-    content::BrowserContext* /*context*/) const {
+    content::BrowserContext* context) const {
   return std::make_unique<OcrServiceHandler>(
       base::PassKey<OcrServiceHandlerFactory>(),
-      ScreenAILibraryProviderImpl::GetInstance());
+      ScreenAILibraryProviderImpl::GetForBrowserContext(context));
 }
 
 // static

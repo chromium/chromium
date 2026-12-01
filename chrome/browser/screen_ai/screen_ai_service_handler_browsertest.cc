@@ -15,15 +15,18 @@
 #include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
+#include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/screen_ai/main_content_extraction_service_handler.h"
 #include "chrome/browser/screen_ai/main_content_extraction_service_handler_factory.h"
 #include "chrome/browser/screen_ai/ocr_service_handler.h"
 #include "chrome/browser/screen_ai/ocr_service_handler_factory.h"
+#include "chrome/browser/screen_ai/pref_names.h"
 #include "chrome/browser/screen_ai/screen_ai_install_state.h"
 #include "chrome/browser/screen_ai/screen_ai_service_handler_base.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/test/base/in_process_browser_test.h"
+#include "components/prefs/pref_service.h"
 #include "content/public/test/browser_test.h"
 #include "services/screen_ai/buildflags/buildflags.h"
 #include "services/screen_ai/public/cpp/utilities.h"
@@ -369,6 +372,49 @@ IN_PROC_BROWSER_TEST_P(ScreenAIServiceHandlerTest,
 
   second_request_waiter.WaitForResult();
   EXPECT_FALSE(second_request_waiter.GetResult());
+}
+
+// Tests that the use of a service is recorded for a regular profile, and not
+// for an off-the-record profile.
+IN_PROC_BROWSER_TEST_P(ScreenAIServiceHandlerTest,
+                       OffTheRecordProfileDoesNotRecordUsage) {
+  // The use of the library is recorded when a service is launched, which needs
+  // the library. The test launches both services, so it runs once, when both
+  // are enabled.
+  if (!IsLibraryAvailableAtStartUp() || !IsOCREnabled() ||
+      !IsMainContentExtractionEnabled()) {
+    return;
+  }
+
+  PrefService* local_state = g_browser_process->local_state();
+  ASSERT_TRUE(
+      local_state->GetTime(prefs::kScreenAILastUsedTimePrefName).is_null());
+
+  Profile* off_the_record_profile =
+      browser()->GetProfile()->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  waiter_.ResetResult();
+  OcrServiceHandlerFactory::GetForBrowserContext(off_the_record_profile)
+      ->GetServiceStateAsync(base::BindOnce(&ResultsWaiter::OnResultsCallback,
+                                            waiter_.GetWeakPtr()));
+  waiter_.WaitForResult();
+  ASSERT_TRUE(waiter_.GetResult());
+  EXPECT_TRUE(
+      local_state->GetTime(prefs::kScreenAILastUsedTimePrefName).is_null());
+
+  waiter_.ResetResult();
+  MainContentExtractionServiceHandlerFactory::GetForBrowserContext(
+      off_the_record_profile)
+      ->GetServiceStateAsync(base::BindOnce(&ResultsWaiter::OnResultsCallback,
+                                            waiter_.GetWeakPtr()));
+  waiter_.WaitForResult();
+  ASSERT_TRUE(waiter_.GetResult());
+  EXPECT_TRUE(
+      local_state->GetTime(prefs::kScreenAILastUsedTimePrefName).is_null());
+
+  GetServiceStateAndWaitForResult(Service::kOCR);
+  ASSERT_TRUE(waiter_.GetResult());
+  EXPECT_FALSE(
+      local_state->GetTime(prefs::kScreenAILastUsedTimePrefName).is_null());
 }
 
 INSTANTIATE_TEST_SUITE_P(

@@ -3,6 +3,10 @@
 ## Purpose
 ScreenAI service provides accessibility helpers, is downloaded and initialized
 on demand, and stays on disk for 30 days after the last use.\
+The use by off-the-record profiles (incognito and guest) is not recorded, so it
+does not count for these 30 days. There is one exception: when a request of
+such a profile has to download the library, the time of that request is
+recorded.\
 The service is created per profile and will stay alive as long as the profile
 lives.\
 See `services/screen_ai/README.md` for more.
