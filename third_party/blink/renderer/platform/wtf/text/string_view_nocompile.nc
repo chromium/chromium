@@ -11,7 +11,9 @@
 
 blink::StringView CannotReturnStringViewOfLocalString() {
   blink::String local_string{};
-  return local_string; // expected-error {{address of stack memory associated with local variable 'local_string' returned}}
+  // expected-error@+2 {{address of stack memory associated with local variable 'local_string' returned}}
+  // expected-error@+1 0-1 {{stack memory associated with local variable 'local_string' is returned}}
+  return local_string;
 }
 
 blink::String ReturnsAString() {
@@ -27,12 +29,16 @@ void CannotConstructStringViewThatOutlivesTemporaryString() {
 }
 
 blink::StringView CannotReturnStringViewOfTemporaryString() {
-  return ReturnsAString(); // expected-error {{returning address of local temporary object}}
+  // expected-error@+2 {{returning address of local temporary object}}
+  // expected-error@+1 0-1 {{stack memory associated with temporary object is returned}}
+  return ReturnsAString();
 }
 
 blink::StringView CannotReturnStringViewOfLocalAtomicString() {
   blink::AtomicString local_string{};
-  return local_string; // expected-error {{address of stack memory associated with local variable 'local_string' returned}}
+  // expected-error@+2 {{address of stack memory associated with local variable 'local_string' returned}}
+  // expected-error@+1 0-1 {{stack memory associated with local variable 'local_string' is returned}}
+  return local_string;
 }
 
 blink::AtomicString ReturnsAnAtomicString() {
@@ -48,5 +54,7 @@ void CannotConstructStringViewThatOutlivesTemporaryAtomicString() {
 }
 
 blink::StringView CannotReturnStringViewOfTemporaryAtomicString() {
-  return ReturnsAnAtomicString(); // expected-error {{returning address of local temporary object}}
+  // expected-error@+2 {{returning address of local temporary object}}
+  // expected-error@+1 0-1 {{stack memory associated with temporary object is returned}}
+  return ReturnsAnAtomicString();
 }
