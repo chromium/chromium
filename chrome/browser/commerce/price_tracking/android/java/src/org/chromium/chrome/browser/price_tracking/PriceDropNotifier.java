@@ -58,6 +58,7 @@ public class PriceDropNotifier {
                             "The product image URL from the notification payload, including "
                             "any path and query parameters."
                         destination: GOOGLE_OWNED_SERVICE
+                        static_content: true
                         user_data { type: SENSITIVE_URL }
                         internal { contacts { owners: "chrome/browser/commerce/OWNERS" } }
                         last_reviewed: "2026-11-17"
