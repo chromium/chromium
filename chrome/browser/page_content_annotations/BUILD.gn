@@ -160,18 +160,26 @@ source_set("screenshot_service") {
 }
 
 source_set("page_embeddings") {
-  public = [ "page_embeddings_service_factory.h" ]
-  sources = [ "page_embeddings_service_factory.cc" ]
+  public = [
+    "page_embeddings_dark_experiment_service.h",
+    "page_embeddings_dark_experiment_service_factory.h",
+    "page_embeddings_service_factory.h",
+  ]
+  sources = [
+    "page_embeddings_dark_experiment_service.cc",
+    "page_embeddings_dark_experiment_service_factory.cc",
+    "page_embeddings_service_factory.cc",
+  ]
   public_deps = [
     "//base",
     "//chrome/browser/profiles:profile",
+    "//components/keyed_service/core",
     "//components/page_content_annotations/content:page_embeddings",
   ]
   deps = [
     ":extraction_service",
     "//chrome/browser/passage_embeddings",
     "//chrome/common:chrome_features",
-    "//components/keyed_service/core",
     "//components/passage_embeddings/core",
   ]
 }
@@ -311,7 +319,10 @@ if (is_android) {
 
 source_set("unit_tests") {
   testonly = true
-  sources = [ "page_content_annotations_web_contents_observer_unittest.cc" ]
+  sources = [
+    "page_content_annotations_web_contents_observer_unittest.cc",
+    "page_embeddings_dark_experiment_service_factory_unittest.cc",
+  ]
   deps = [
     ":extraction_service",
     ":page_content_annotations",

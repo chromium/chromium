@@ -157,6 +157,7 @@
 #include "chrome/browser/page_content_annotations/page_content_annotations_service_factory.h"
 #include "chrome/browser/page_content_annotations/page_content_extraction_service_factory.h"
 #include "chrome/browser/page_content_annotations/page_content_screenshot_service_factory.h"
+#include "chrome/browser/page_content_annotations/page_embeddings_dark_experiment_service_factory.h"
 #include "chrome/browser/page_image_service/image_service_factory.h"
 #include "chrome/browser/page_info/about_this_site_service_factory.h"
 #include "chrome/browser/page_info/merchant_trust_service_factory.h"
@@ -1261,6 +1262,8 @@ void ChromeBrowserMainExtraPartsProfiles::
   PageContentAnnotationsServiceFactory::GetInstance();
   page_content_annotations::PageContentExtractionServiceFactory::GetInstance();
   page_content_annotations::PageContentScreenshotServiceFactory::GetInstance();
+  page_content_annotations::PageEmbeddingsDarkExperimentServiceFactory::
+      GetInstance();
   page_image_service::ImageServiceFactory::EnsureFactoryBuilt();
 #if !BUILDFLAG(IS_ANDROID)
   PageColorsControllerFactory::GetInstance();
