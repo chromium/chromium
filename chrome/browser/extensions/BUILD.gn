@@ -2075,6 +2075,7 @@ source_set("unit_tests") {
     "//chrome/browser/background",
     "//chrome/browser/bookmarks",
     "//chrome/browser/content_settings:content_settings_factory",
+    "//chrome/browser/enterprise/isolated_mode",
     "//chrome/browser/extensions/api/bookmarks/test:test_support",
     "//chrome/browser/extensions/api/browsing_data",
     "//chrome/browser/extensions/api/enterprise_hardware_platform",

@@ -38,6 +38,7 @@
 #include "build/build_config.h"
 #include "build/chromeos_buildflags.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/enterprise/isolated_mode/isolated_mode_settings_service_factory.h"
 #include "chrome/browser/extensions/chrome_extension_registrar_delegate.h"
 #include "chrome/browser/extensions/component_loader.h"
 #include "chrome/browser/extensions/corrupted_extension_reinstaller.h"
@@ -84,6 +85,7 @@
 #include "extensions/browser/extension_allowlist.h"
 #include "extensions/browser/extension_file_task_runner.h"
 #include "extensions/browser/extension_host.h"
+#include "extensions/browser/extension_prefs.h"
 #include "extensions/browser/extension_registrar.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/extension_system.h"
@@ -93,6 +95,7 @@
 #include "extensions/browser/forced_extensions/install_stage_tracker.h"
 #include "extensions/browser/install_flag.h"
 #include "extensions/browser/install_verifier.h"
+#include "extensions/browser/managed_installation_mode.h"
 #include "extensions/browser/management_policy.h"
 #include "extensions/browser/manifest_v2_handler.h"
 #include "extensions/browser/pending_extension_manager.h"
@@ -295,6 +298,12 @@ ExtensionService::ExtensionService(
       prefs::kExtensionsUIDeveloperMode,
       base::BindRepeating(&ExtensionService::OnDeveloperModePrefChanged,
                           base::Unretained(this)));
+  pref_change_registrar_.Add(
+      pref_names::kIsolatedModeForceInstalledExtensionsSettings,
+      base::BindRepeating(
+          &ExtensionService::
+              OnIsolatedModeForceInstalledExtensionsSettingsChanged,
+          base::Unretained(this)));
 }
 
 base::WeakPtr<ExtensionServiceInterface> ExtensionService::AsWeakPtr() {
@@ -979,6 +988,34 @@ void ExtensionService::OnInstalledExtensionsLoaded() {
 
 void ExtensionService::OnDeveloperModePrefChanged() {
   CheckManagementPolicy();
+}
+
+void ExtensionService::
+    OnIsolatedModeForceInstalledExtensionsSettingsChanged() {
+  if (!enterprise_isolated_mode::IsolatedModeReplacesIncognito(profile_)) {
+    return;
+  }
+  ExtensionManagement* management =
+      ExtensionManagementFactory::GetForBrowserContext(profile_);
+  // Reload enabled, incognito-capable force-installed extensions whose
+  // effective Isolated Mode enablement changed.
+  //
+  // Between `kAlwaysEnabled` and `kEnabledByDefault`, effective enablement
+  // only changes when the user has explicitly set the per-extension
+  // Isolated Mode pref to false.
+  std::vector<ExtensionId> to_reload;
+  for (const auto& extension : registry_->enabled_extensions()) {
+    if (management->GetInstallationMode(extension.get()) ==
+            ManagedInstallationMode::kForced &&
+        util::CanBeIncognitoEnabled(extension.get()) &&
+        extension_prefs_->GetIsolatedModeEnabledPref(extension->id()) ==
+            false) {
+      to_reload.push_back(extension->id());
+    }
+  }
+  for (const ExtensionId& extension_id : to_reload) {
+    extension_registrar_->ReloadExtension(extension_id);
+  }
 }
 
 void ExtensionService::LogExtensionsOnChromeUrlsSwitchWarningIfNeeded() {

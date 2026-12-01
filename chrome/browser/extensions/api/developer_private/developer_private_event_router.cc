@@ -10,6 +10,7 @@
 
 #include "base/check.h"
 #include "base/values.h"
+#include "chrome/browser/enterprise/isolated_mode/isolated_mode_settings_service_factory.h"
 #include "chrome/browser/extensions/api/developer_private/profile_info_generator.h"
 #include "chrome/browser/extensions/error_console/error_console.h"
 #include "chrome/browser/extensions/extension_allowlist_factory.h"
@@ -27,8 +28,11 @@
 #include "extensions/browser/extension_event_histogram_value.h"
 #include "extensions/browser/extension_prefs.h"
 #include "extensions/browser/extension_registry.h"
+#include "extensions/browser/extension_util.h"
+#include "extensions/browser/managed_installation_mode.h"
 #include "extensions/browser/manifest_v2_handler.h"
 #include "extensions/browser/permissions_manager.h"
+#include "extensions/browser/pref_names.h"
 #include "extensions/browser/process_manager.h"
 #include "extensions/browser/service_worker/worker_id.h"
 #include "extensions/browser/ui_util.h"
@@ -100,6 +104,12 @@ DeveloperPrivateEventRouter::DeveloperPrivateEventRouter(Profile* profile)
       ManifestV2Handler::kMV2UnsupportedAcknowledgedGloballyPref.name,
       base::BindRepeating(&DeveloperPrivateEventRouter::OnProfilePrefChanged,
                           base::Unretained(this)));
+  pref_change_registrar_.Add(
+      pref_names::kIsolatedModeForceInstalledExtensionsSettings,
+      base::BindRepeating(
+          &DeveloperPrivateEventRouter::
+              OnIsolatedModeForceInstalledExtensionsSettingsChanged,
+          base::Unretained(this)));
 
   account_extension_tracker_observation_.Observe(
       AccountExtensionTracker::Get(profile));
@@ -318,6 +328,25 @@ void DeveloperPrivateEventRouter::OnProfilePrefChanged() {
   for (const auto& extension : extensions) {
     BroadcastItemStateChanged(developer::EventType::kPrefsChanged,
                               extension->id());
+  }
+}
+
+void DeveloperPrivateEventRouter::
+    OnIsolatedModeForceInstalledExtensionsSettingsChanged() {
+  if (!enterprise_isolated_mode::IsolatedModeReplacesIncognito(profile_)) {
+    return;
+  }
+  ExtensionManagement* management =
+      ExtensionManagementFactory::GetForBrowserContext(profile_);
+  const ExtensionSet extensions =
+      ExtensionRegistry::Get(profile_)->GenerateInstalledExtensionsSet();
+  for (const auto& extension : extensions) {
+    if (management->GetInstallationMode(extension.get()) ==
+            ManagedInstallationMode::kForced &&
+        util::CanBeIncognitoEnabled(extension.get())) {
+      BroadcastItemStateChanged(developer::EventType::kPrefsChanged,
+                                extension->id());
+    }
   }
 }
 

@@ -56,6 +56,7 @@
 #include "chrome/common/extensions/api/developer_private.h"
 #include "chrome/common/pref_names.h"
 #include "components/crx_file/id_util.h"
+#include "components/enterprise/isolated_mode/scoped_isolated_mode_override_for_testing.h"
 #include "components/safe_browsing/core/common/safe_browsing_prefs.h"
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
@@ -76,12 +77,14 @@
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/extension_registry_observer.h"
 #include "extensions/browser/extension_util.h"
+#include "extensions/browser/isolated_mode_extension_settings.h"
 #include "extensions/browser/mock_external_provider.h"
 #include "extensions/browser/permissions/permissions_test_util.h"
 #include "extensions/browser/permissions/permissions_updater.h"
 #include "extensions/browser/permissions/scripting_permissions_modifier.h"
 #include "extensions/browser/permissions/site_permissions_helper.h"
 #include "extensions/browser/permissions_manager.h"
+#include "extensions/browser/pref_names.h"
 #include "extensions/browser/test_event_router_observer.h"
 #include "extensions/browser/test_extension_registry_observer.h"
 #include "extensions/browser/user_script_manager.h"
@@ -3945,6 +3948,72 @@ TEST_F(DeveloperPrivateApiUnitTest,
   EXPECT_EQ("Could not find a valid web contents.",
             api_test_utils::RunFunctionAndReturnError(
                 function.get(), std::move(args), profile()));
+}
+
+class DeveloperPrivateApiIsolatedModeUnitTest
+    : public DeveloperPrivateApiUnitTest {
+ private:
+  enterprise_isolated_mode::ScopedIsolatedModeOverrideForTesting
+      scoped_isolated_mode_;
+};
+
+// Verifies that updating `kIsolatedModeForceInstalledExtensionsSettings`
+// dispatches `kPrefsChanged` for incognito-capable force-installed extensions
+// so `chrome://extensions` refreshes the policy-lock UI even when they are not
+// reloaded.
+TEST_F(DeveloperPrivateApiIsolatedModeUnitTest,
+       OnIsolatedModeForceInstalledExtensionsSettingsChanged) {
+  DeveloperPrivateAPI::Get(profile());
+  EventRouter* event_router = EventRouter::Get(profile());
+  event_router->AddEventListenerForURL(
+      api::developer_private::OnItemStateChanged::kEventName,
+      render_process_host(), GURL("chrome://extensions"));
+
+  scoped_refptr<const Extension> forced_extension =
+      ExtensionBuilder("forced")
+          .SetLocation(mojom::ManifestLocation::kExternalPolicyDownload)
+          .AddFlags(Extension::FROM_WEBSTORE)
+          .Build();
+  registrar()->AddExtension(forced_extension.get());
+
+  scoped_refptr<const Extension> incognito_not_allowed_forced_extension =
+      ExtensionBuilder("incognito_not_allowed_forced")
+          .SetLocation(mojom::ManifestLocation::kExternalPolicyDownload)
+          .SetManifestKey("incognito", "not_allowed")
+          .AddFlags(Extension::FROM_WEBSTORE)
+          .Build();
+  registrar()->AddExtension(incognito_not_allowed_forced_extension.get());
+
+  scoped_refptr<const Extension> user_installed_extension =
+      ExtensionBuilder("user_installed")
+          .SetLocation(mojom::ManifestLocation::kInternal)
+          .AddFlags(Extension::FROM_WEBSTORE)
+          .Build();
+  registrar()->AddExtension(user_installed_extension.get());
+
+  {
+    ExtensionManagementPrefUpdater<sync_preferences::TestingPrefServiceSyncable>
+        pref_updater(testing_pref_service());
+    pref_updater.SetIndividualExtensionAutoInstalled(
+        forced_extension->id(), extension_urls::kChromeWebstoreUpdateURL,
+        /*forced=*/true);
+    pref_updater.SetIndividualExtensionAutoInstalled(
+        incognito_not_allowed_forced_extension->id(),
+        extension_urls::kChromeWebstoreUpdateURL, /*forced=*/true);
+  }
+  base::RunLoop().RunUntilIdle();
+
+  TestEventRouterObserver test_observer(event_router);
+  testing_pref_service()->SetManagedPref(
+      pref_names::kIsolatedModeForceInstalledExtensionsSettings,
+      base::Value(std::to_underlying(
+          IsolatedModeForceInstalledExtensionsSetting::kEnabledByDefault)));
+  base::RunLoop().RunUntilIdle();
+
+  EXPECT_EQ(1u, test_observer.all_events().size());
+  EXPECT_TRUE(WasItemChangedEventDispatched(
+      test_observer, forced_extension->id(),
+      api::developer_private::EventType::kPrefsChanged));
 }
 
 }  // namespace extensions

@@ -169,6 +169,11 @@ class DeveloperPrivateEventRouter : public ExtensionRegistryObserver,
   // Handles a profile preference change.
   void OnProfilePrefChanged();
 
+  // Notifies `chrome://extensions` when
+  // `IsolatedModeForceInstalledExtensionsSettings` changes so the policy-lock
+  // UI updates even for extensions that are not reloaded.
+  void OnIsolatedModeForceInstalledExtensionsSettingsChanged();
+
   // Broadcasts an event to all listeners.
   void BroadcastItemStateChanged(api::developer_private::EventType event_type,
                                  const ExtensionId& id);
