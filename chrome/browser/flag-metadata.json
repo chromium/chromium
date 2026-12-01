@@ -2743,8 +2743,8 @@
   },
   {
     "name": "css-grid-lanes-layout",
-    "owners": ["almaher@microsoft.com", "celestepan@microsoft.com", "yanlingwang@microsoft.com"],
-    "expiry_milestone": 152
+    "owners": ["javiercon@microsoft.com", "kschmi@microsoft.com", "mhochk@microsoft.com", "yanlingwang@microsoft.com"],
+    "expiry_milestone": 170
   },
   {
     "name": "cups-ipp-printing-backend",
