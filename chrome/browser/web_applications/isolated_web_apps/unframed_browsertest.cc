@@ -5,10 +5,12 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "base/check.h"
 #include "base/check_deref.h"
 #include "base/location.h"
+#include "base/strings/strcat.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -19,6 +21,8 @@
 #include "chrome/browser/web_applications/isolated_web_apps/isolated_web_app_url_info.h"
 #include "chrome/browser/web_applications/isolated_web_apps/test/isolated_web_app_builder.h"
 #include "chrome/browser/web_applications/model/display_override.h"
+#include "chrome/browser/web_applications/web_app_provider.h"
+#include "chrome/browser/web_applications/web_app_registrar.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
@@ -26,10 +30,12 @@
 #include "components/content_settings/core/common/content_settings_types.h"
 #include "components/content_settings/core/common/content_settings_types.mojom-shared.h"
 #include "components/webapps/common/web_app_id.h"
+#include "components/webapps/isolated_web_apps/test_support/signing_keys.h"
 #include "content/public/browser/web_contents_delegate.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "content/public/test/test_launcher.h"
 #include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom-shared.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
@@ -54,13 +60,25 @@ constexpr std::string_view kUnframedPagePath = "/unframed-page.html";
 constexpr std::string_view kNotUnframedMessage = "This window is not unframed.";
 constexpr std::string_view kUnframedMessage = "This window is unframed.";
 
-// Returns a `SafeUrlPattern` that matches the given `pathname`.
-blink::SafeUrlPattern UrlPatternForPath(std::string_view pathname) {
-  liburlpattern::Part part;
-  part.type = liburlpattern::PartType::kFixed;
-  part.value = pathname;
+// Returns a `SafeUrlPattern` that matches the given `pathname` and optional
+// `search` / `hash` components.
+blink::SafeUrlPattern UrlPatternForPath(
+    std::string_view pathname,
+    std::optional<std::string_view> search = std::nullopt,
+    std::optional<std::string_view> hash = std::nullopt) {
+  auto fixed_part = [](std::string_view value) {
+    return liburlpattern::Part(liburlpattern::PartType::kFixed,
+                               std::string(value),
+                               liburlpattern::Modifier::kNone);
+  };
   blink::SafeUrlPattern pattern;
-  pattern.pathname = {part};
+  pattern.pathname = {fixed_part(pathname)};
+  if (search.has_value()) {
+    pattern.search = {fixed_part(*search)};
+  }
+  if (hash.has_value()) {
+    pattern.hash = {fixed_part(*hash)};
+  }
   return pattern;
 }
 
@@ -83,7 +101,12 @@ IsolatedWebAppBuilder CreateUnframedIwaBuilder() {
                  .SetDisplayMode(blink::mojom::DisplayMode::kStandalone)
                  .SetDisplayModeOverride(
                      {web_app::DisplayOverride::CreateUnframed(
-                         {UrlPatternForPath(kUnframedPagePath)})})
+                         {UrlPatternForPath(kUnframedPagePath),
+                          UrlPatternForPath(kStandalonePagePath,
+                                            /*search=*/"unframed=true"),
+                          UrlPatternForPath(kStandalonePagePath,
+                                            /*search=*/std::nullopt,
+                                            /*hash=*/"unframed")})})
                  .AddPermissionsPolicy(
                      network::mojom::PermissionsPolicyFeature::
                          kWindowManagement,
@@ -210,6 +233,10 @@ class UnframedTest : public WebAppBrowserTestBase {
                       ContentSettingsType::WINDOW_MANAGEMENT, setting);
   }
 
+  void set_app_url_info(IsolatedWebAppUrlInfo app_url_info) {
+    app_url_info_ = std::move(app_url_info);
+  }
+
  private:
   GURL app_origin_url() const { return app_url_info_->origin().GetURL(); }
 
@@ -283,6 +310,70 @@ IN_PROC_BROWSER_TEST_F(UnframedTest,
                       browser, blink::mojom::DisplayMode::kUnframed));
   EXPECT_EQ(DisplayModeOf(browser), blink::mojom::DisplayMode::kUnframed);
   EXPECT_EQ(ReadAppMessage(browser), kUnframedMessage);
+}
+
+class UnframedPersistenceTest : public UnframedTest {
+ protected:
+  void SetUpOnMainThread() override {
+    WebAppBrowserTestBase::SetUpOnMainThread();
+    if (content::IsPreTest()) {
+      set_app_url_info(CreateUnframedIwaBuilder()
+                           .BuildBundle(test::GetDefaultEd25519KeyPair())
+                           ->InstallChecked(profile()));
+    } else {
+      IsolatedWebAppUrlInfo url_info =
+          IsolatedWebAppUrlInfo::CreateFromSignedWebBundleId(
+              test::GetDefaultEd25519WebBundleId());
+      // Safe synchronous read-only query on the UI thread after WebAppProvider
+      // startup in `WebAppBrowserTestBase::SetUpOnMainThread()`.
+      ASSERT_TRUE(provider().registrar_unsafe().GetAppById(url_info.app_id()));
+      set_app_url_info(std::move(url_info));
+    }
+  }
+
+  void VerifyAdditionalUrlPatternParams() {
+    {
+      BrowserWindowInterface& browser =
+          LaunchAppInPathAndWait(kStandalonePagePath);
+      EXPECT_EQ(DisplayModeOf(browser), blink::mojom::DisplayMode::kStandalone);
+      EXPECT_EQ(ReadAppMessage(browser), kNotUnframedMessage);
+    }
+    {
+      BrowserWindowInterface& browser = LaunchAppInPathAndWait(
+          base::StrCat({kStandalonePagePath, "?unframed=false"}));
+      EXPECT_EQ(DisplayModeOf(browser), blink::mojom::DisplayMode::kStandalone);
+      EXPECT_EQ(ReadAppMessage(browser), kNotUnframedMessage);
+    }
+    {
+      BrowserWindowInterface& browser = LaunchAppInPathAndWait(
+          base::StrCat({kStandalonePagePath, "?unframed=true"}));
+      EXPECT_EQ(DisplayModeOf(browser), blink::mojom::DisplayMode::kUnframed);
+      EXPECT_EQ(ReadAppMessage(browser), kUnframedMessage);
+    }
+    {
+      BrowserWindowInterface& browser =
+          LaunchAppInPathAndWait(base::StrCat({kStandalonePagePath, "#other"}));
+      EXPECT_EQ(DisplayModeOf(browser), blink::mojom::DisplayMode::kStandalone);
+      EXPECT_EQ(ReadAppMessage(browser), kNotUnframedMessage);
+    }
+    {
+      BrowserWindowInterface& browser = LaunchAppInPathAndWait(
+          base::StrCat({kStandalonePagePath, "#unframed"}));
+      EXPECT_EQ(DisplayModeOf(browser), blink::mojom::DisplayMode::kUnframed);
+      EXPECT_EQ(ReadAppMessage(browser), kUnframedMessage);
+    }
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(UnframedPersistenceTest,
+                       PRE_UrlPatternAdditionalParamsPersistence) {
+  SetAppWindowManagementPermission(CONTENT_SETTING_ALLOW);
+  VerifyAdditionalUrlPatternParams();
+}
+
+IN_PROC_BROWSER_TEST_F(UnframedPersistenceTest,
+                       UrlPatternAdditionalParamsPersistence) {
+  VerifyAdditionalUrlPatternParams();
 }
 
 }  // namespace web_app

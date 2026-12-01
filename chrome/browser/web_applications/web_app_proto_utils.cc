@@ -13,6 +13,7 @@
 #include "base/logging.h"
 #include "base/notreached.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/types/expected_macros.h"
 #include "chrome/browser/web_applications/proto/web_app.pb.h"
 #include "chrome/browser/web_applications/proto/web_app_tab_strip.pb.h"
 #include "chrome/browser/web_applications/proto/web_app_url_pattern.pb.h"
@@ -112,6 +113,73 @@ TabStrip::Visibility ProtoToTabStripVisibility(
     case proto::TabStrip::VISIBILITY_ABSENT:
       return TabStrip::Visibility::kAbsent;
   }
+}
+
+// Converts a `proto::UrlPatternPart` into a `liburlpattern::Part`.
+// Returns `std::nullopt` if `proto_part` is missing required fields or has
+// unrecognized enum values, so callers reject the entire `SafeUrlPattern`
+// rather than dropping parts (which could broaden what the pattern matches).
+std::optional<liburlpattern::Part> ProtoToUrlPatternPart(
+    const proto::UrlPatternPart& proto_part) {
+  if (!proto_part.has_part_type() || !proto_part.has_value() ||
+      !proto_part.has_modifier()) {
+    DLOG(ERROR) << "WebApp UrlPattern Part has missing required field";
+    return std::nullopt;
+  }
+
+  liburlpattern::Part part;
+  ASSIGN_OR_RETURN(part.type,
+                   ProtoToUrlPatternPartType(proto_part.part_type()));
+  part.value = proto_part.value();
+  ASSIGN_OR_RETURN(part.modifier,
+                   ProtoToUrlPatternModifier(proto_part.modifier()));
+
+  if (proto_part.has_name()) {
+    part.name = proto_part.name();
+  }
+  if (proto_part.has_prefix()) {
+    part.prefix = proto_part.prefix();
+  }
+  if (proto_part.has_suffix()) {
+    part.suffix = proto_part.suffix();
+  }
+  return part;
+}
+
+// Converts a repeated `proto::UrlPatternPart` field into a vector of
+// `liburlpattern::Part`s, or `std::nullopt` if any part is invalid.
+std::optional<std::vector<liburlpattern::Part>> ProtoToUrlPatternParts(
+    const ::google::protobuf::RepeatedPtrField<proto::UrlPatternPart>&
+        proto_parts) {
+  std::vector<liburlpattern::Part> parts;
+  parts.reserve(proto_parts.size());
+  for (const proto::UrlPatternPart& proto_part : proto_parts) {
+    ASSIGN_OR_RETURN(liburlpattern::Part part,
+                     ProtoToUrlPatternPart(proto_part));
+    parts.push_back(std::move(part));
+  }
+  return parts;
+}
+
+proto::UrlPatternPart UrlPatternPartToProto(const liburlpattern::Part& part) {
+  proto::UrlPatternPart part_proto;
+  part_proto.set_name(part.name);
+  part_proto.set_prefix(part.prefix);
+  part_proto.set_value(part.value);
+  part_proto.set_suffix(part.suffix);
+  part_proto.set_part_type(UrlPatternPartTypeToProto(part.type));
+  part_proto.set_modifier(UrlPatternModifierToProto(part.modifier));
+  return part_proto;
+}
+
+::google::protobuf::RepeatedPtrField<proto::UrlPatternPart>
+UrlPatternPartsToProto(const std::vector<liburlpattern::Part>& parts) {
+  ::google::protobuf::RepeatedPtrField<proto::UrlPatternPart> proto_parts;
+  proto_parts.Reserve(parts.size());
+  for (const liburlpattern::Part& part : parts) {
+    *proto_parts.Add() = UrlPatternPartToProto(part);
+  }
+  return proto_parts;
 }
 
 }  // namespace
@@ -357,53 +425,25 @@ proto::WebApp::DisplayMode ToWebAppProtoDisplayMode(
 std::optional<blink::SafeUrlPattern> ToUrlPattern(
     const proto::UrlPattern& proto_url_pattern) {
   blink::SafeUrlPattern url_pattern;
+  ASSIGN_OR_RETURN(url_pattern.protocol,
+                   ProtoToUrlPatternParts(proto_url_pattern.protocol()));
+  ASSIGN_OR_RETURN(url_pattern.username,
+                   ProtoToUrlPatternParts(proto_url_pattern.username()));
+  ASSIGN_OR_RETURN(url_pattern.password,
+                   ProtoToUrlPatternParts(proto_url_pattern.password()));
+  ASSIGN_OR_RETURN(url_pattern.hostname,
+                   ProtoToUrlPatternParts(proto_url_pattern.hostname()));
+  ASSIGN_OR_RETURN(url_pattern.port,
+                   ProtoToUrlPatternParts(proto_url_pattern.port()));
+  ASSIGN_OR_RETURN(url_pattern.pathname,
+                   ProtoToUrlPatternParts(proto_url_pattern.pathname()));
+  ASSIGN_OR_RETURN(url_pattern.search,
+                   ProtoToUrlPatternParts(proto_url_pattern.search()));
+  ASSIGN_OR_RETURN(url_pattern.hash,
+                   ProtoToUrlPatternParts(proto_url_pattern.hash()));
 
-  for (const proto::UrlPatternPart& proto_part : proto_url_pattern.pathname()) {
-    liburlpattern::Part part;
+  url_pattern.options.ignore_case = proto_url_pattern.options().ignore_case();
 
-    if (!proto_part.has_part_type()) {
-      DLOG(ERROR) << "WebApp UrlPattern Part has missing type";
-      continue;
-    }
-    std::optional<liburlpattern::PartType> opt_part_type =
-        ProtoToUrlPatternPartType(proto_part.part_type());
-    if (!opt_part_type.has_value()) {
-      return std::nullopt;
-    }
-    part.type = opt_part_type.value();
-
-    if (!proto_part.has_value()) {
-      DLOG(ERROR) << "WebApp UrlPattern Part has missing value";
-      continue;
-    }
-    part.value = proto_part.value();
-
-    if (!proto_part.has_modifier()) {
-      DLOG(ERROR) << "WebApp UrlPattern Part has missing type";
-      continue;
-    }
-
-    std::optional<liburlpattern::Modifier> opt_modifier =
-        ProtoToUrlPatternModifier(proto_part.modifier());
-    if (!opt_modifier.has_value()) {
-      return std::nullopt;
-    }
-    part.modifier = opt_modifier.value();
-
-    if (proto_part.has_name()) {
-      part.name = proto_part.name();
-    }
-
-    if (proto_part.has_prefix()) {
-      part.prefix = proto_part.prefix();
-    }
-
-    if (proto_part.has_suffix()) {
-      part.suffix = proto_part.suffix();
-    }
-
-    url_pattern.pathname.push_back(std::move(part));
-  }
   return url_pattern;
 }
 
@@ -422,19 +462,22 @@ std::optional<std::vector<blink::SafeUrlPattern>> ToUrlPatterns(
 
 proto::UrlPattern ToUrlPatternProto(const blink::SafeUrlPattern& url_pattern) {
   proto::UrlPattern url_pattern_proto;
-  for (const auto& part : url_pattern.pathname) {
-    proto::UrlPatternPart* url_pattern_part_proto =
-        url_pattern_proto.add_pathname();
-
-    url_pattern_part_proto->set_name(part.name);
-    url_pattern_part_proto->set_prefix(part.prefix);
-    url_pattern_part_proto->set_value(part.value);
-    url_pattern_part_proto->set_suffix(part.suffix);
-
-    url_pattern_part_proto->set_part_type(UrlPatternPartTypeToProto(part.type));
-    url_pattern_part_proto->set_modifier(
-        UrlPatternModifierToProto(part.modifier));
-  }
+  *url_pattern_proto.mutable_protocol() =
+      UrlPatternPartsToProto(url_pattern.protocol);
+  *url_pattern_proto.mutable_username() =
+      UrlPatternPartsToProto(url_pattern.username);
+  *url_pattern_proto.mutable_password() =
+      UrlPatternPartsToProto(url_pattern.password);
+  *url_pattern_proto.mutable_hostname() =
+      UrlPatternPartsToProto(url_pattern.hostname);
+  *url_pattern_proto.mutable_port() = UrlPatternPartsToProto(url_pattern.port);
+  *url_pattern_proto.mutable_pathname() =
+      UrlPatternPartsToProto(url_pattern.pathname);
+  *url_pattern_proto.mutable_search() =
+      UrlPatternPartsToProto(url_pattern.search);
+  *url_pattern_proto.mutable_hash() = UrlPatternPartsToProto(url_pattern.hash);
+  url_pattern_proto.mutable_options()->set_ignore_case(
+      url_pattern.options.ignore_case);
   return url_pattern_proto;
 }
 

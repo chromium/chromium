@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/test/metrics/histogram_tester.h"
@@ -27,6 +28,8 @@
 #include "components/webapps/isolated_web_apps/types/storage_location.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/common/safe_url_pattern.h"
+#include "third_party/liburlpattern/part.h"
 
 namespace web_app {
 namespace {
@@ -1693,7 +1696,16 @@ TEST_F(WebAppDatabaseSerializationTest,
       web_app->display_mode_override();
   ASSERT_EQ(1u, overrides.size());
   EXPECT_EQ(DisplayMode::kUnframed, overrides[0].display_mode());
-  ASSERT_EQ(1u, overrides[0].url_patterns().size());
+
+  liburlpattern::Part expected_part;
+  expected_part.type = liburlpattern::PartType::kFullWildcard;
+  expected_part.value = "*";
+  expected_part.modifier = liburlpattern::Modifier::kNone;
+  blink::SafeUrlPattern expected_pattern;
+  expected_pattern.pathname = {expected_part};
+  ASSERT_THAT(overrides[0].url_patterns(), ElementsAre(expected_pattern));
+  EXPECT_EQ(overrides[0].url_patterns()[0].pathname[0].type,
+            liburlpattern::PartType::kFullWildcard);
 
   std::unique_ptr<proto::WebApp> round_trip_proto = WebAppToProto(*web_app);
   ASSERT_THAT(round_trip_proto, NotNull());
@@ -1701,6 +1713,80 @@ TEST_F(WebAppDatabaseSerializationTest,
   EXPECT_EQ(proto::WebApp::DISPLAY_MODE_UNFRAMED,
             round_trip_proto->display_overrides(0).display_mode());
   ASSERT_EQ(1, round_trip_proto->display_overrides(0).url_patterns_size());
+}
+
+TEST_F(WebAppDatabaseSerializationTest,
+       ParseWebAppProto_MalformedUrlPatternPartsInDisplayOverride) {
+  base::HistogramTester tester;
+  auto [proto, app_id] =
+      CreateWebAppProtoForTesting("Test App", GURL("https://example.com/"));
+
+  // Missing required field (`modifier`) causes `ToUrlPattern` to fail rather
+  // than dropping the part.
+  {
+    auto* override_item = proto.add_display_overrides();
+    override_item->set_display_mode(proto::WebApp::DISPLAY_MODE_UNFRAMED);
+    auto* part = override_item->add_url_patterns()->add_pathname();
+    part->set_part_type(proto::UrlPatternPart::PART_TYPE_FIXED);
+    part->set_value("/main.html");
+  }
+
+  // Invalid part in a non-`pathname` component (`search`) also fails.
+  {
+    auto* override_item = proto.add_display_overrides();
+    override_item->set_display_mode(proto::WebApp::DISPLAY_MODE_UNFRAMED);
+    auto* part = override_item->add_url_patterns()->add_search();
+    part->set_part_type(proto::UrlPatternPart::PART_TYPE_FIXED);
+    part->set_value("unframed=true");
+    part->set_modifier(proto::UrlPatternPart::MODIFIER_UNSPECIFIED);
+  }
+
+  std::unique_ptr<WebApp> web_app = ParseWebAppProto(proto, app_id);
+  ASSERT_THAT(web_app, NotNull());
+  EXPECT_EQ(0u, web_app->display_mode_override().size());
+
+  EXPECT_THAT(
+      tester.GetAllSamples("WebAppProto.Parse.Result"),
+      base::BucketsAre(
+          base::Bucket(ProtoParseResult::kInvalidDisplayOverrideUrlPatterns, 2),
+          base::Bucket(ProtoParseResult::kSuccess, 1)));
+}
+
+TEST_F(WebAppDatabaseSerializationTest,
+       ParseWebAppProto_DisplayOverridesWithAllUrlPatternFields) {
+  auto fixed_part = [](std::string_view value) {
+    return liburlpattern::Part(liburlpattern::PartType::kFixed,
+                               std::string(value),
+                               liburlpattern::Modifier::kNone);
+  };
+
+  blink::SafeUrlPattern expected_pattern;
+  expected_pattern.protocol = {fixed_part("isolated-app")};
+  expected_pattern.username = {fixed_part("user")};
+  expected_pattern.password = {fixed_part("pass")};
+  expected_pattern.hostname = {fixed_part("example.com")};
+  expected_pattern.port = {fixed_part("8080")};
+  expected_pattern.pathname = {fixed_part("/main.html")};
+  expected_pattern.search = {fixed_part("unframed=true")};
+  expected_pattern.hash = {fixed_part("section")};
+  expected_pattern.options.ignore_case = true;
+
+  DisplayOverride expected_override =
+      DisplayOverride::CreateUnframed({expected_pattern});
+
+  auto [proto, app_id] =
+      CreateWebAppProtoForTesting("Test App", GURL("https://example.com/"));
+  *proto.add_display_overrides() = expected_override.ToProto();
+
+  std::unique_ptr<WebApp> web_app = ParseWebAppProto(proto, app_id);
+  ASSERT_THAT(web_app, NotNull());
+  EXPECT_THAT(web_app->display_mode_override(), ElementsAre(expected_override));
+
+  std::unique_ptr<proto::WebApp> round_trip_proto = WebAppToProto(*web_app);
+  ASSERT_THAT(round_trip_proto, NotNull());
+  ASSERT_EQ(1, round_trip_proto->display_overrides_size());
+  EXPECT_EQ(proto.display_overrides(0).SerializeAsString(),
+            round_trip_proto->display_overrides(0).SerializeAsString());
 }
 
 }  // namespace

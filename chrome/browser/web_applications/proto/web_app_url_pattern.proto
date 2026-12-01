@@ -8,10 +8,22 @@ option optimize_for = LITE_RUNTIME;
 
 package web_app.proto;
 
-// Proto represtenting a UrlPattern. This should be kept up to date with
-// third_party/blink/public/common/url_pattern.h
+// Proto representing a blink::SafeUrlPattern. This should be kept up to date
+// with third_party/blink/public/common/safe_url_pattern.h.
 message UrlPattern {
   repeated UrlPatternPart pathname = 1;
+  repeated UrlPatternPart protocol = 2;
+  repeated UrlPatternPart username = 3;
+  repeated UrlPatternPart password = 4;
+  repeated UrlPatternPart hostname = 5;
+  repeated UrlPatternPart port = 6;
+  repeated UrlPatternPart search = 7;
+  repeated UrlPatternPart hash = 8;
+  optional SafeUrlPatternOptions options = 9;
+}
+
+message SafeUrlPatternOptions {
+  optional bool ignore_case = 1;
 }
 
 message UrlPatternPart {
