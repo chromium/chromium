@@ -20,7 +20,6 @@
 #include "chrome/browser/ui/views/permissions/chip/permission_dashboard_controller.h"
 #include "chrome/browser/ui/views/permissions/chip/webui_permission_dashboard.h"
 #include "components/page_info/page_info.h"
-#include "components/subresource_filter/core/browser/subresource_filter_constants.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/base/interaction/element_tracker.h"
 #include "ui/views/bubble/bubble_border.h"
@@ -29,16 +28,6 @@
 #include "url/gurl.h"
 
 namespace contextual_tasks {
-
-namespace {
-
-// Matches `BrowserContentSettingBubbleModelDelegate::ShowLearnMorePage()`.
-constexpr char kInsecureScriptHelpUrl[] =
-    "https://support.google.com/chrome/?p=unauthenticated";
-constexpr char kNotificationsHelpUrl[] =
-    "https://support.google.com/chrome/answer/3220216";
-
-}  // namespace
 
 ContextualTasksLocationBar::ContextualTasksLocationBar(
     BrowserWindowInterface* browser_window,
@@ -311,18 +300,10 @@ void ContextualTasksLocationBar::BubbleModelDelegate::ShowLearnMorePage(
     return;
   }
 
-  switch (type) {
-    case ContentSettingsType::ADS:
-      coordinator->OpenUrlInNewTab(GURL(subresource_filter::kLearnMoreLink));
-      return;
-    case ContentSettingsType::MIXEDSCRIPT:
-      coordinator->OpenUrlInNewTab(GURL(kInsecureScriptHelpUrl));
-      return;
-    case ContentSettingsType::NOTIFICATIONS:
-      coordinator->OpenUrlInNewTab(GURL(kNotificationsHelpUrl));
-      return;
-    default:
-      return;
+  const GURL learn_more_url =
+      BrowserContentSettingBubbleModelDelegate::GetLearnMoreUrl(type);
+  if (!learn_more_url.is_empty()) {
+    coordinator->OpenUrlInNewTab(learn_more_url);
   }
 }
 
