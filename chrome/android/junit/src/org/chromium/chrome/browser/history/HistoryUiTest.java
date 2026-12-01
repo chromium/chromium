@@ -44,6 +44,7 @@ import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.activity.OnBackPressedDispatcher;
@@ -354,6 +355,19 @@ public class HistoryUiTest {
         Assert.assertEquals(3, mAdapter.getItemCount());
         Assert.assertEquals(View.VISIBLE, mRecyclerView.getVisibility());
         Assert.assertEquals(View.GONE, mHistoryManager.getEmptyViewForTests().getVisibility());
+    }
+
+    @Test
+    public void testIncognitoPlaceholderDefaultFocusHighlightDisabled() {
+        doReturn(true).when(mProfile).isOffTheRecord();
+        HistoryManager incognitoManager = createHistoryManager();
+        ViewGroup placeholderView = incognitoManager.getView();
+        ScrollView scrollView = (ScrollView) placeholderView.getChildAt(1);
+
+        Assert.assertTrue(placeholderView.isFocusable());
+        Assert.assertTrue(placeholderView.isFocusableInTouchMode());
+        Assert.assertFalse(placeholderView.getDefaultFocusHighlightEnabled());
+        Assert.assertFalse(scrollView.getDefaultFocusHighlightEnabled());
     }
 
     @Test

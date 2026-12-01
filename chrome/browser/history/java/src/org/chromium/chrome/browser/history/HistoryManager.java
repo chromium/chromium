@@ -563,6 +563,8 @@ public class HistoryManager
         }
         placeholderView.setFocusable(true);
         placeholderView.setFocusableInTouchMode(true);
+        // Prevent Android's default focus highlight scrim from tinting the placeholder container.
+        placeholderView.setDefaultFocusHighlightEnabled(false);
         return placeholderView;
     }
 
