@@ -271,8 +271,8 @@ class RemoteActorCredentialSharingImplTest
       mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing>&
           remote) {
     PasswordForm form;
-    form.signon_realm = "https://google.com/";
-    form.url = GURL("https://google.com");
+    form.signon_realm = "https://example.com/";
+    form.url = GURL("https://example.com");
     form.username_value = u"user";
     form.password_value = PasswordString(u"pass");
     form.in_store = PasswordForm::Store::kProfileStore;
@@ -283,7 +283,7 @@ class RemoteActorCredentialSharingImplTest
     base::test::TestFuture<void> dialog_shown_future;
     dialog_shown_quit_closure_ = dialog_shown_future.GetCallback();
     remote->RequestAgentAuthentication(account_info_.GetGaiaId().ToString(),
-                                       "google.com", "actor_id",
+                                       "example.com", "actor_id",
                                        result.GetCallback());
     dialog_shown_future.Get();
     ASSERT_EQ(last_dialog_credentials_.size(), 1u);
@@ -340,7 +340,7 @@ TEST_F(RemoteActorCredentialSharingImplTest,
   content::RenderFrameHostTester::For(main_rfh())->SimulateUserActivation();
   base::test::TestFuture<bool> result;
   remote->RequestAgentAuthentication(/*gaia_id=*/"123456789",
-                                     /*domain=*/"google.com",
+                                     /*domain=*/"example.com",
                                      /*task_id=*/"actor_id",
                                      result.GetCallback());
   EXPECT_FALSE(result.Get());
@@ -366,7 +366,7 @@ TEST_F(RemoteActorCredentialSharingImplTest,
   content::RenderFrameHostTester::For(main_rfh())->SimulateUserActivation();
   base::test::TestFuture<bool> result;
   remote->RequestAgentAuthentication(/*gaia_id=*/"123456789",
-                                     /*domain=*/"google.com",
+                                     /*domain=*/"example.com",
                                      /*task_id=*/"actor_id",
                                      result.GetCallback());
   EXPECT_FALSE(result.Get());
@@ -398,7 +398,7 @@ TEST_F(RemoteActorCredentialSharingImplTest,
       });
 
   remote->RequestAgentAuthentication(/*gaia_id=*/long_string,
-                                     /*domain=*/"google.com",
+                                     /*domain=*/"example.com",
                                      /*task_id=*/long_string,
                                      base::DoNothing());
   EXPECT_THAT(
@@ -424,7 +424,7 @@ TEST_F(RemoteActorCredentialSharingImplTest, RequestWithSpecialCharacters) {
   content::RenderFrameHostTester::For(main_rfh())->SimulateUserActivation();
   base::test::TestFuture<bool> result;
   remote->RequestAgentAuthentication(/*gaia_id=*/"gaia\0id",
-                                     /*domain=*/"google.com",
+                                     /*domain=*/"example.com",
                                      /*task_id=*/"actor\nhack",
                                      result.GetCallback());
   EXPECT_FALSE(result.Get());
@@ -463,7 +463,7 @@ TEST_F(RemoteActorCredentialSharingImplTest,
       });
 
   remote->RequestAgentAuthentication(/*gaia_id=*/"123456789",
-                                     /*domain=*/"google.com",
+                                     /*domain=*/"example.com",
                                      /*task_id=*/"actor_id", base::DoNothing());
   EXPECT_THAT(bad_message_future.Get(),
               testing::HasSubstr(
@@ -489,7 +489,7 @@ TEST_F(RemoteActorCredentialSharingImplTest,
 
   base::test::TestFuture<bool> result;
   remote->RequestAgentAuthentication(/*gaia_id=*/"123456789",
-                                     /*domain=*/"google.com",
+                                     /*domain=*/"example.com",
                                      /*task_id=*/"actor_id",
                                      result.GetCallback());
   EXPECT_FALSE(result.Get());
@@ -534,7 +534,7 @@ TEST_F(RemoteActorCredentialSharingImplTest,
   // validation (and returns false because not signed in).
   base::test::TestFuture<bool> first_result;
   remote->RequestAgentAuthentication(/*gaia_id=*/"123456789",
-                                     /*domain=*/"google.com",
+                                     /*domain=*/"example.com",
                                      /*task_id=*/"actor_id",
                                      first_result.GetCallback());
   EXPECT_FALSE(first_result.Get());
@@ -546,7 +546,7 @@ TEST_F(RemoteActorCredentialSharingImplTest,
   // precondition validation because the one-time popup activation was consumed.
   base::test::TestFuture<bool> second_result;
   remote->RequestAgentAuthentication(/*gaia_id=*/"123456789",
-                                     /*domain=*/"google.com",
+                                     /*domain=*/"example.com",
                                      /*task_id=*/"actor_id",
                                      second_result.GetCallback());
   EXPECT_FALSE(second_result.Get());
@@ -587,7 +587,7 @@ TEST_F(RemoteActorCredentialSharingImplTest,
 
   base::test::TestFuture<bool> result;
   remote->RequestAgentAuthentication(/*gaia_id=*/"123456789",
-                                     /*domain=*/"google.com",
+                                     /*domain=*/"example.com",
                                      /*task_id=*/"actor_id",
                                      result.GetCallback());
   EXPECT_FALSE(result.Get());
@@ -628,7 +628,7 @@ TEST_F(RemoteActorCredentialSharingImplTest,
 
   base::test::TestFuture<bool> result;
   remote->RequestAgentAuthentication(/*gaia_id=*/"123456789",
-                                     /*domain=*/"google.com",
+                                     /*domain=*/"example.com",
                                      /*task_id=*/"actor_id",
                                      result.GetCallback());
   EXPECT_FALSE(result.Get());
@@ -669,7 +669,7 @@ TEST_F(RemoteActorCredentialSharingImplTest,
 
   base::test::TestFuture<bool> result;
   remote->RequestAgentAuthentication(/*gaia_id=*/"123456789",
-                                     /*domain=*/"google.com",
+                                     /*domain=*/"example.com",
                                      /*task_id=*/"actor_id",
                                      result.GetCallback());
   EXPECT_FALSE(result.Get());
@@ -693,8 +693,8 @@ TEST_F(RemoteActorCredentialSharingImplTest,
   impl->Bind(remote.BindNewEndpointAndPassDedicatedReceiver());
 
   PasswordForm form;
-  form.signon_realm = "https://google.com/";
-  form.url = GURL("https://google.com");
+  form.signon_realm = "https://example.com/";
+  form.url = GURL("https://example.com");
   form.username_value = u"user";
   form.password_value = PasswordString(u"pass");
   form.in_store = PasswordForm::Store::kProfileStore;
@@ -706,7 +706,7 @@ TEST_F(RemoteActorCredentialSharingImplTest,
   dialog_shown_quit_closure_ = dialog_shown_future.GetCallback();
   remote->RequestAgentAuthentication(
       /*gaia_id=*/account_info_.GetGaiaId().ToString(),
-      /*domain=*/"google.com", /*task_id=*/"actor_id",
+      /*domain=*/"example.com", /*task_id=*/"actor_id",
       first_result.GetCallback());
 
   dialog_shown_future.Get();
@@ -717,7 +717,7 @@ TEST_F(RemoteActorCredentialSharingImplTest,
   base::test::TestFuture<bool> second_result;
   remote->RequestAgentAuthentication(
       /*gaia_id=*/account_info_.GetGaiaId().ToString(),
-      /*domain=*/"google.com", /*task_id=*/"actor_id_2",
+      /*domain=*/"example.com", /*task_id=*/"actor_id_2",
       second_result.GetCallback());
 
   EXPECT_FALSE(second_result.Get());
@@ -758,8 +758,8 @@ TEST_F(RemoteActorCredentialSharingImplTest,
   impl->Bind(remote.BindNewEndpointAndPassDedicatedReceiver());
 
   PasswordForm form;
-  form.signon_realm = "https://google.com/";
-  form.url = GURL("https://google.com");
+  form.signon_realm = "https://example.com/";
+  form.url = GURL("https://example.com");
   form.username_value = u"user";
   form.password_value = PasswordString(u"pass");
   form.in_store = PasswordForm::Store::kProfileStore;
@@ -774,7 +774,7 @@ TEST_F(RemoteActorCredentialSharingImplTest,
   dialog_shown_quit_closure_ = dialog_shown_future.GetCallback();
   remote->RequestAgentAuthentication(
       /*gaia_id=*/account_info_.GetGaiaId().ToString(),
-      /*domain=*/"google.com", /*task_id=*/"actor_id",
+      /*domain=*/"example.com", /*task_id=*/"actor_id",
       result_future.GetCallback());
 
   dialog_shown_future.Get();
@@ -803,7 +803,7 @@ TEST_F(RemoteActorCredentialSharingImplTest, PolicyDisabled_RequestRejected) {
   content::RenderFrameHostTester::For(main_rfh())->SimulateUserActivation();
   base::test::TestFuture<bool> result;
   remote->RequestAgentAuthentication(account_info_.GetGaiaId().ToString(),
-                                     "google.com", "actor_id",
+                                     "example.com", "actor_id",
                                      result.GetCallback());
   EXPECT_FALSE(result.Get());
   histograms.ExpectBucketCount(
@@ -860,7 +860,7 @@ TEST_F(RemoteActorCredentialSharingImplTest,
   content::RenderFrameHostTester::For(main_rfh())->SimulateUserActivation();
   base::test::TestFuture<bool> result;
   remote->RequestAgentAuthentication(account_info_.GetGaiaId().ToString(),
-                                     "google.com", "actor_id",
+                                     "example.com", "actor_id",
                                      result.GetCallback());
   EXPECT_FALSE(result.Get());
   histograms.ExpectBucketCount(
@@ -891,7 +891,7 @@ TEST_F(RemoteActorCredentialSharingImplTest,
   content::RenderFrameHostTester::For(main_rfh())->SimulateUserActivation();
   base::test::TestFuture<bool> result;
   remote->RequestAgentAuthentication(account_info_.GetGaiaId().ToString(),
-                                     "google.com", "search_task_id",
+                                     "example.com", "search_task_id",
                                      result.GetCallback());
   EXPECT_FALSE(result.Get());
   histograms.ExpectBucketCount(
@@ -941,7 +941,7 @@ TEST_F(RemoteActorCredentialSharingImplTest,
   content::RenderFrameHostTester::For(main_rfh())->SimulateUserActivation();
   base::test::TestFuture<bool> result;
   remote->RequestAgentAuthentication(account_info_.GetGaiaId().ToString(),
-                                     "google.com", "actor_id",
+                                     "example.com", "actor_id",
                                      result.GetCallback());
   EXPECT_FALSE(result.Get());
   histograms.ExpectBucketCount(
@@ -974,8 +974,8 @@ TEST_F(RemoteActorCredentialSharingImplTest,
   SetSyncActive(true);
 
   PasswordForm form;
-  form.signon_realm = "https://google.com/";
-  form.url = GURL("https://google.com");
+  form.signon_realm = "https://example.com/";
+  form.url = GURL("https://example.com");
   form.username_value = u"user";
   form.password_value = PasswordString(u"pass");
   form.in_store = PasswordForm::Store::kProfileStore;
@@ -986,14 +986,14 @@ TEST_F(RemoteActorCredentialSharingImplTest,
   base::test::TestFuture<void> dialog_shown_future;
   dialog_shown_quit_closure_ = dialog_shown_future.GetCallback();
   remote->RequestAgentAuthentication(account_info_.GetGaiaId().ToString(),
-                                     "google.com", "actor_id",
+                                     "example.com", "actor_id",
                                      result.GetCallback());
   dialog_shown_future.Get();
 
   ASSERT_NE(last_dialog_controller_, nullptr);
   EXPECT_EQ(last_dialog_controller_->GetActorType(), RemoteActorType::kGemini);
   EXPECT_EQ(last_dialog_controller_->GetTitle(),
-            u"Allow Gemini to sign in to google.com for you?");
+            u"Allow Gemini to sign in to example.com for you?");
   EXPECT_EQ(last_dialog_controller_->GetLearnMoreUrl(),
             GURL("https://support.google.com/gemini?p=lm_gpm_data"));
   EXPECT_TRUE(last_dialog_controller_->GetActorIconUrl().is_empty());
@@ -1028,8 +1028,8 @@ TEST_F(RemoteActorCredentialSharingImplTest,
   SetSyncActive(true);
 
   PasswordForm form;
-  form.signon_realm = "https://google.com/";
-  form.url = GURL("https://google.com");
+  form.signon_realm = "https://example.com/";
+  form.url = GURL("https://example.com");
   form.username_value = u"user";
   form.password_value = PasswordString(u"pass");
   form.in_store = PasswordForm::Store::kProfileStore;
@@ -1040,14 +1040,14 @@ TEST_F(RemoteActorCredentialSharingImplTest,
   base::test::TestFuture<void> dialog_shown_future;
   dialog_shown_quit_closure_ = dialog_shown_future.GetCallback();
   remote->RequestAgentAuthentication(account_info_.GetGaiaId().ToString(),
-                                     "google.com", "search_task_id",
+                                     "example.com", "search_task_id",
                                      result.GetCallback());
   dialog_shown_future.Get();
 
   ASSERT_NE(last_dialog_controller_, nullptr);
   EXPECT_EQ(last_dialog_controller_->GetActorType(), RemoteActorType::kSearch);
   EXPECT_EQ(last_dialog_controller_->GetTitle(),
-            u"Allow Search Agent to sign in to google.com for you?");
+            u"Allow Search Agent to sign in to example.com for you?");
   EXPECT_EQ(last_dialog_controller_->GetSubtitle(),
             u"Search Agent can use Google Password Manager to sign in for you. "
             u"Learn how Search Agent handles your data");
@@ -1083,7 +1083,7 @@ TEST_F(RemoteActorCredentialSharingImplTest,
   content::RenderFrameHostTester::For(main_rfh())->SimulateUserActivation();
   base::test::TestFuture<bool> result;
   remote->RequestAgentAuthentication(account_info_.GetGaiaId().ToString(),
-                                     "google.com", "actor_id",
+                                     "example.com", "actor_id",
                                      result.GetCallback());
   EXPECT_FALSE(result.Get());
   histograms.ExpectUniqueSample(

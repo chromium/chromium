@@ -168,7 +168,7 @@ IN_PROC_BROWSER_TEST_F(RemoteActorCredentialSharingBrowserTest,
   // call
   EXPECT_EQ(false, content::EvalJs(GetWebContents(), R"(
     new Promise((resolve) => {
-      chrome.requestAgentAuthentication('gaia_id_123', 'google.com', 'task_id_456', (success) => {
+      chrome.requestAgentAuthentication('gaia_id_123', 'example.com', 'task_id_456', (success) => {
         resolve(success);
       });
     });
@@ -182,7 +182,7 @@ IN_PROC_BROWSER_TEST_F(RemoteActorCredentialSharingBrowserTest,
   constexpr char kRequestScript[] = R"(
     new Promise((resolve) => {
       chrome.requestAgentAuthentication(
-          'gaia_id_123', 'google.com', 'task_id_456', (success) => {
+          'gaia_id_123', 'example.com', 'task_id_456', (success) => {
             resolve(success);
           });
     });
@@ -240,7 +240,7 @@ IN_PROC_BROWSER_TEST_F(RemoteActorCredentialSharingBrowserTest,
   constexpr char kRequestScript[] = R"(
     new Promise((resolve) => {
       chrome.requestAgentAuthentication(
-          'gaia_id_123', 'google.com', 'task_id_456', (success) => {
+          'gaia_id_123', 'example.com', 'task_id_456', (success) => {
             resolve(success);
           });
     });
@@ -370,7 +370,7 @@ IN_PROC_BROWSER_TEST_F(RemoteActorCredentialSharingSearchBrowserTest,
   EXPECT_EQ(false, content::EvalJs(GetWebContents(), R"(
     new Promise((resolve) => {
       chrome.requestAgentAuthentication(
-          'gaia_id_123', 'google.com', 'search_task_456', (success) => {
+          'gaia_id_123', 'example.com', 'search_task_456', (success) => {
         resolve(success);
       });
     });
