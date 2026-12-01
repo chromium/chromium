@@ -49,7 +49,9 @@ std::u16string TimeFormat::DetailedWithMonthAndYear(
     int cutoff,
     const base::TimeDelta& delta,
     bool with_month_and_year) {
-  CHECK_GE(delta, base::TimeDelta(), base::NotFatalUntil::M163);
+  // TODO(crbug.com/585891766): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK_GE(delta, base::TimeDelta());
 
   // Negative cutoff: always use two-value format.
   if (cutoff < 0) {
