@@ -382,6 +382,13 @@ BASE_FEATURE(kWebRtcHWEncoding,
              "webrtc-hw-encoding",
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+// When enabled, active WebRTC peer connections hold a kPreventAppSuspension
+// wake lock so the system does not suspend mid-call. Disabling this lets use
+// cases such as persistent security camera dashboards or receive-only
+// livestreams allow the system to suspend normally. Does not affect WebRTC
+// connectivity or any other wake lock mechanism.
+BASE_FEATURE(kWebRtcSuspendInhibition, base::FEATURE_ENABLED_BY_DEFAULT);
+
 // Enables a discard operation on WebContents to free associated resources.
 // Eliminates the need to destroy the WebContents object to free its resources.
 BASE_FEATURE(kWebContentsDiscard,

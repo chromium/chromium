@@ -15,6 +15,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/test/power_monitor_test.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/values.h"
 #include "content/browser/renderer_host/media/peer_connection_tracker_host.h"
 #include "content/browser/webrtc/webrtc_internals_connections_observer.h"
@@ -22,6 +23,7 @@
 #include "content/public/browser/audio_service.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
+#include "content/public/common/content_features.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/test/test_render_frame_host.h"
 #include "content/test/test_render_view_host.h"
@@ -161,7 +163,7 @@ class DebugRecordingCountingAudioService : public audio::mojom::AudioService {
 class WebRTCInternalsForTest : public WebRTCInternals {
  public:
   WebRTCInternalsForTest()
-      : WebRTCInternals(1, true),
+      : WebRTCInternals(1),
         mock_wake_lock_(wake_lock_.BindNewPipeAndPassReceiver()) {}
 
   ~WebRTCInternalsForTest() override {}
@@ -823,6 +825,27 @@ TEST_F(WebRtcInternalsTest, WakeLockCreateRemove) {
   EXPECT_FALSE(webrtc_internals.HasWakeLock());
 
   base::RunLoop().RunUntilIdle();
+}
+
+TEST_F(WebRtcInternalsTest, WakeLockNotAcquiredWhenSuspendInhibitionDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(features::kWebRtcSuspendInhibition);
+
+  WebRTCInternalsForTest webrtc_internals;
+  EXPECT_EQ(webrtc_internals.num_connected_connections(), 0);
+  EXPECT_FALSE(webrtc_internals.HasWakeLock());
+
+  webrtc_internals.OnPeerConnectionAdded(kFrameId, kLid, kPid, kUrl,
+                                         kRtcConfiguration);
+  webrtc_internals.OnPeerConnectionUpdated(
+      kFrameId, kLid, "oniceconnectionstatechange", "\"connected\"");
+  // The connection is still tracked as connected; only the lock is skipped.
+  EXPECT_EQ(webrtc_internals.num_connected_connections(), 1);
+  EXPECT_FALSE(webrtc_internals.HasWakeLock());
+
+  webrtc_internals.OnPeerConnectionRemoved(kFrameId, kLid);
+  EXPECT_EQ(webrtc_internals.num_connected_connections(), 0);
+  EXPECT_FALSE(webrtc_internals.HasWakeLock());
 }
 
 TEST_F(WebRtcInternalsTest, WakeLockConnecting) {

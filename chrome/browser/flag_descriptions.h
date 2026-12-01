@@ -5117,6 +5117,13 @@ inline constexpr char kWebRtcPqcForDtlsName[] = "WebRTC PQC for DTLS";
 inline constexpr char kWebRtcPqcForDtlsDescription[] =
     "Support in WebRTC to enable PQC for DTLS";
 
+inline constexpr char kWebRtcSuspendInhibitionName[] =
+    "WebRTC suspend inhibition";
+inline constexpr char kWebRtcSuspendInhibitionDescription[] =
+    "Prevents the system from suspending while WebRTC peer connections are "
+    "active. Disable to allow suspend during long-lived connections such as "
+    "security camera dashboards or receive-only livestreams.";
+
 inline constexpr char kWebrtcUseMinMaxVEADimensionsName[] =
     "WebRTC Min/Max Video Encode Accelerator dimensions";
 inline constexpr char kWebrtcUseMinMaxVEADimensionsDescription[] =

@@ -16421,6 +16421,7 @@ from previous Chrome versions.
   <int value="401941750"
       label="GlicExperimentalTriggeringSuppressDoneNotification:disabled"/>
   <int value="401983950" label="enable-spdy4"/>
+  <int value="402003441" label="WebRtcSuspendInhibition:enabled"/>
   <int value="402143634" label="enable-search-button-in-omnibox-always"/>
   <int value="402630521"
       label="IPH_KeyboardAccessoryPaymentVirtualCard:enabled"/>
@@ -19895,6 +19896,7 @@ from previous Chrome versions.
   <int value="1427040726" label="DiscountAutofill:disabled"/>
   <int value="1427427985"
       label="CacheControlNoStoreEnterBackForwardCache:enabled"/>
+  <int value="1427675810" label="WebRtcSuspendInhibition:disabled"/>
   <int value="1427683927"
       label="SupportMultipleServerRequestsForPixPayments:disabled"/>
   <int value="1427905064" label="CreditCardAutofillTouchBar:enabled"/>

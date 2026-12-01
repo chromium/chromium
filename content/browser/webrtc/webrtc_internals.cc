@@ -30,6 +30,7 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/webrtc_event_logger.h"
 #include "content/public/common/content_client.h"
+#include "content/public/common/content_features.h"
 #include "content/public/common/content_switches.h"
 #include "media/audio/audio_debug_recording_session.h"
 #include "media/audio/audio_manager.h"
@@ -117,12 +118,11 @@ const base::Value* WebRTCInternals::PendingUpdate::event_data() const {
   return event_data_.is_none() ? nullptr : &event_data_;
 }
 
-WebRTCInternals::WebRTCInternals() : WebRTCInternals(500, true) {
+WebRTCInternals::WebRTCInternals() : WebRTCInternals(500) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M160);
 }
 
-WebRTCInternals::WebRTCInternals(int aggregate_updates_ms,
-                                 bool should_block_power_saving)
+WebRTCInternals::WebRTCInternals(int aggregate_updates_ms)
     : peer_connection_data_(base::ListValue()),
       selection_type_(SelectionType::kAudioDebugRecordings),
       command_line_derived_logging_path_(
@@ -130,7 +130,6 @@ WebRTCInternals::WebRTCInternals(int aggregate_updates_ms,
               switches::kWebRtcLocalEventLogging)),
       event_log_recordings_(false),
       num_connected_connections_(0),
-      should_block_power_saving_(should_block_power_saving),
       aggregate_updates_ms_(aggregate_updates_ms) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M160);
   CHECK(!g_webrtc_internals, base::NotFatalUntil::M160);
@@ -925,8 +924,9 @@ void WebRTCInternals::MaybeMarkPeerConnectionAsNotConnected(
 
 void WebRTCInternals::UpdateWakeLock() {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M160);
-  if (!should_block_power_saving_)
+  if (!base::FeatureList::IsEnabled(features::kWebRtcSuspendInhibition)) {
     return;
+  }
 
   if (num_connected_connections_ == 0) {
     DVLOG(1)

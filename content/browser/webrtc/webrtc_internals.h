@@ -162,7 +162,7 @@ class CONTENT_EXPORT WebRTCInternals : public PeerConnectionTrackerHostObserver,
   // instance.
   // The default ctor sets |aggregate_updates_ms| to 500ms.
   WebRTCInternals();
-  WebRTCInternals(int aggregate_updates_ms, bool should_block_power_saving);
+  explicit WebRTCInternals(int aggregate_updates_ms);
 
   mojo::Remote<device::mojom::WakeLock> wake_lock_;
 
@@ -312,11 +312,10 @@ class CONTENT_EXPORT WebRTCInternals : public PeerConnectionTrackerHostObserver,
   // the following path indicates the initial path suggested by that picker.
   base::FilePath data_channel_recordings_file_path_;
 
-  // While |num_connected_connections_| is greater than zero, request a wake
-  // lock service. This prevents the application from being suspended while
-  // remoting.
+  // While |num_connected_connections_| is greater than zero and
+  // features::kWebRtcSuspendInhibition is enabled, request a wake lock. This
+  // prevents the application from being suspended while remoting.
   int num_connected_connections_;
-  const bool should_block_power_saving_;
 
   // Set of render process hosts that |this| is registered as an observer on.
   std::unordered_set<ChildProcessId> render_process_id_set_;

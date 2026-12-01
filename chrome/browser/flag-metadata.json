@@ -10297,6 +10297,15 @@
     "expiry_milestone": 170
   },
   {
+    "name": "webrtc-suspend-inhibition",
+    "owners": [
+      "victor.chang.1024@gmail.com",
+      "hbos@chromium.org",
+      "guidou@chromium.org"
+    ],
+    "expiry_milestone": 170
+  },
+  {
     "name": "webrtc-wgc-require-border",
     "owners": [ "eladalon@chromium.org", "kron@chromium.org" ],
     "expiry_milestone": 180

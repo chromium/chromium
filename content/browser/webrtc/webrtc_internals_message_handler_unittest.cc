@@ -9,8 +9,10 @@
 
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
+#include "base/test/scoped_feature_list.h"
 #include "content/browser/webrtc/webrtc_internals.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/common/content_features.h"
 #include "content/public/common/url_constants.h"
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/scoped_web_ui_controller_factory_registration.h"
@@ -42,7 +44,7 @@ class WebRTCInternalsMessageHandlerForTest
 
 class WebRTCInternalsForTest : public WebRTCInternals {
  public:
-  WebRTCInternalsForTest() : WebRTCInternals(0, false) {}
+  WebRTCInternalsForTest() : WebRTCInternals(0) {}
   ~WebRTCInternalsForTest() override {}
 };
 
@@ -50,7 +52,12 @@ class WebRTCInternalsForTest : public WebRTCInternals {
 
 class WebRtcInternalsMessageHandlerTest : public RenderViewHostTestHarness {
  public:
-  WebRtcInternalsMessageHandlerTest() {}
+  WebRtcInternalsMessageHandlerTest() {
+    // Keep WebRTCInternals from binding a real wake lock via the device
+    // service when the message handler registers itself as an observer.
+    scoped_feature_list_.InitAndDisableFeature(
+        features::kWebRtcSuspendInhibition);
+  }
 
  protected:
   void SetUp() override {
@@ -65,6 +72,7 @@ class WebRtcInternalsMessageHandlerTest : public RenderViewHostTestHarness {
     RenderViewHostTestHarness::TearDown();
   }
 
+  base::test::ScopedFeatureList scoped_feature_list_;
   std::unique_ptr<TestWebUI> web_ui_;
 
   // Unregister the existing WebUIConfig so that the test uses the test WebUI.
