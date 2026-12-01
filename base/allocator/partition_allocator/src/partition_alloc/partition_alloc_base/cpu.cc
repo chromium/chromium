@@ -24,18 +24,6 @@
      PA_BUILDFLAG(IS_CHROMEOS))
 #include <asm/hwcap.h>
 #include <sys/auxv.h>
-
-// Temporary definitions until a new hwcap.h is pulled in everywhere.
-// https://crbug.com/1265965
-#if PA_BUILDFLAG(PA_ARCH_CPU_ARM64)
-#ifndef HWCAP2_MTE
-#define HWCAP2_MTE (1 << 18)
-#endif
-#ifndef HWCAP2_BTI
-#define HWCAP2_BTI (1 << 17)
-#endif
-#endif  // PA_BUILDFLAG(PA_ARCH_CPU_ARM64)
-
 #endif  // PA_BUILDFLAG(PA_ARCH_CPU_ARM_FAMILY) && (PA_BUILDFLAG(IS_ANDROID) ||
         // PA_BUILDFLAG(IS_LINUX) || PA_BUILDFLAG(IS_CHROMEOS))
 
