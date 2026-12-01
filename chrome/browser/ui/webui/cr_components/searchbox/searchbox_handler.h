@@ -411,7 +411,7 @@ class SearchboxHandler : public searchbox::mojom::PageHandler,
       bookmarks::BookmarkModel* bookmark_model,
       const omnibox::GroupConfigMap& suggestion_groups_map,
       const TemplateURLService* turl_service) const;
-  virtual bool ShouldShowFirstContextualDescription() const;
+  virtual bool ShouldShowFirstContextualSecondaryText() const;
   virtual bool SupportsKeywordMode() const;
   virtual void OverrideIconPaths(
       const AutocompleteMatch& match,
