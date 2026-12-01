@@ -15,12 +15,14 @@ import android.util.SparseArray;
 
 import androidx.annotation.VisibleForTesting;
 import androidx.core.app.NotificationManagerCompat;
+import androidx.mediarouter.media.MediaRouter;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.SplitCompatService;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.notifications.NotificationConstants;
 import org.chromium.chrome.browser.notifications.NotificationUmaTracker;
 import org.chromium.chrome.browser.notifications.NotificationWrapperBuilderFactory;
@@ -254,9 +256,17 @@ class ChromeMediaNotificationControllerDelegate implements MediaNotificationCont
 
     @Override
     public void onMediaSessionUpdated(MediaSessionCompat session) {
+        MediaRouter router = BrowserMediaRouter.getAndroidMediaRouter();
+        // MediaRouter already updates a registered session when the selected route or its volume
+        // changes, and registering again makes blocking IPCs on the UI thread.
+        if (ChromeFeatureList.sDedupeMediaRouterSessionRegistration.isEnabled()
+                && session.getSessionToken().equals(router.getMediaSessionToken())) {
+            return;
+        }
+
         // Tell the MediaRouter about the session, so that Chrome can control the volume
         // on the remote cast device (if any).
-        BrowserMediaRouter.getAndroidMediaRouter().setMediaSessionCompat(session);
+        router.setMediaSessionCompat(session);
     }
 
     @Override
