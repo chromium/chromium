@@ -454,6 +454,7 @@
   --cr-button-border: none;
   --cr-button-height: 30px;
   --cr-button-text-color: var(--cr-primary-text-color);
+  --cr-hover-background-color: var(--cr-hover-on-subtle-background-color);
   box-shadow: var(--cr-elevation-2);
   gap: 4px;
   max-width: calc(100vw - 48px);
@@ -504,16 +505,6 @@
 .dogfood-feedback-button {
   padding: 5px;
   width: 30px;
-}
-
-/* The hover background is a capsule inset from the edge of the button. */
-.action-chip::part(hoverBackground),
-.settings-button::part(hoverBackground),
-.dogfood-feedback-button::part(hoverBackground),
-.endpoint-switcher-button::part(hoverBackground) {
-  background: var(--cr-hover-on-subtle-background-color);
-  border-radius: inherit;
-  inset: 2px;
 }
 
 .chip-icon,
