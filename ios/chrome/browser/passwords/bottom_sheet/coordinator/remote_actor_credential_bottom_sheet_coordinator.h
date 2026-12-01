@@ -23,7 +23,9 @@ typedef void (^RemoteActorCredentialBottomSheetCompletion)(
 // Coordinator that orchestrates retrieving credentials for a remote actor (e.g.
 // Gemini) via `RemoteActorCredentialSharingController`, presenting the bottom
 // sheet for credential selection, authenticating the user, and reporting the
-// result.
+// result; or saving and sharing a newly provided credential via
+// `RemoteActorCredentialSavingController` when `request` sets
+// `new_credential_options`.
 @interface RemoteActorCredentialBottomSheetCoordinator : ChromeCoordinator
 
 // Initializes the coordinator presenting on top of `viewController` within

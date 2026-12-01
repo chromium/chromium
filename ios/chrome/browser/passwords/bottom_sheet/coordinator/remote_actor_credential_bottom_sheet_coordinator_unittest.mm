@@ -9,11 +9,13 @@
 #import <memory>
 #import <string>
 #import <utility>
+#import <vector>
 
 #import "base/functional/bind.h"
 #import "base/functional/callback.h"
 #import "base/memory/raw_ptr.h"
 #import "base/run_loop.h"
+#import "base/strings/utf_string_conversions.h"
 #import "base/test/ios/wait_util.h"
 #import "base/test/test_future.h"
 #import "components/keyed_service/core/service_access_type.h"
@@ -68,6 +70,9 @@ using password_manager::RemoteActorCredentialSharingResult;
 constexpr char kRequestDomain[] = "example.com";
 constexpr char kRequestSignonRealm[] = "https://example.com/";
 constexpr char kTaskId[] = "task-123";
+// Credential provided by the remote actor in `new_credential_options`.
+constexpr char kProvidedUsername[] = "new_user@example.com";
+constexpr char kProvidedPassword[] = "new_secret";
 
 }  // namespace
 
@@ -82,6 +87,10 @@ class RemoteActorCredentialBottomSheetCoordinatorTest : public PlatformTest {
 
     animations_were_enabled_ = [UIView areAnimationsEnabled];
     [UIView setAnimationsEnabled:NO];
+
+    auto sharing_service =
+        std::make_unique<FakeRemoteActorCredentialSharingService>();
+    fake_sharing_service_ = sharing_service.get();
 
     TestProfileIOS::Builder builder;
     // The fake reauthentication module can't attempt reauthentication by
@@ -113,10 +122,12 @@ class RemoteActorCredentialBottomSheetCoordinatorTest : public PlatformTest {
                        password_manager::kAccountStore));
     builder.AddTestingFactory(
         IOSChromeRemoteActorCredentialSharingServiceFactory::GetInstance(),
-        base::BindOnce([](ProfileIOS& profile)
-                           -> std::unique_ptr<KeyedService> {
-          return std::make_unique<FakeRemoteActorCredentialSharingService>();
-        }));
+        base::BindOnce(
+            [](std::unique_ptr<FakeRemoteActorCredentialSharingService> service,
+               ProfileIOS& profile) -> std::unique_ptr<KeyedService> {
+              return service;
+            },
+            std::move(sharing_service)));
 
     profile_ = profile_manager_.AddProfileWithBuilder(std::move(builder));
 
@@ -157,6 +168,7 @@ class RemoteActorCredentialBottomSheetCoordinatorTest : public PlatformTest {
           }));
     }
     base::RunLoop().RunUntilIdle();
+    fake_sharing_service_ = nullptr;
     base_view_controller_ = nil;
     browser_.reset();
     profile_ = nullptr;
@@ -165,7 +177,7 @@ class RemoteActorCredentialBottomSheetCoordinatorTest : public PlatformTest {
   }
 
   // Returns a request for the signed-in identity targeting `kRequestDomain`
-  // with `kTaskId`.
+  // with `kTaskId` and no `new_credential_options`.
   remote_actor::proto::RemoteActorPasswordUploadRequest MakeRequest() const {
     remote_actor::proto::RemoteActorPasswordUploadRequest request;
     request.set_gaia_id(gaia_id_);
@@ -205,6 +217,8 @@ class RemoteActorCredentialBottomSheetCoordinatorTest : public PlatformTest {
   TestProfileManagerIOS profile_manager_;
   raw_ptr<TestProfileIOS> profile_ = nullptr;
   std::unique_ptr<TestBrowser> browser_;
+  raw_ptr<FakeRemoteActorCredentialSharingService> fake_sharing_service_ =
+      nullptr;
   std::string gaia_id_;
   id<SceneCommands> mock_scene_handler_;
   ScopedKeyWindow scoped_key_window_;
@@ -214,9 +228,10 @@ class RemoteActorCredentialBottomSheetCoordinatorTest : public PlatformTest {
   bool animations_were_enabled_ = true;
 };
 
-// Tests that starting the coordinator presents the credential selection bottom
-// sheet.
-TEST_F(RemoteActorCredentialBottomSheetCoordinatorTest, PresentsBottomSheet) {
+// Tests that starting the coordinator without `new_credential_options` presents
+// the credential selection bottom sheet.
+TEST_F(RemoteActorCredentialBottomSheetCoordinatorTest,
+       PresentsBottomSheetWhenNewCredentialOptionsOmitted) {
   // Without a saved credential the flow can finish right away (see
   // `kRemoteActorCredentialSharingNoPasswordsUI`), so save one to keep the
   // sheet waiting for a selection.
@@ -247,4 +262,40 @@ TEST_F(RemoteActorCredentialBottomSheetCoordinatorTest, PresentsBottomSheet) {
   ASSERT_TRUE(result_future_.Wait());
   EXPECT_EQ(result_future_.Get(),
             RemoteActorCredentialSharingResult::kUserCancelledDialog);
+}
+
+// Tests that starting the coordinator with `new_credential_options` skips
+// presenting the bottom sheet, saves the credential, and completes with
+// `kSuccess`.
+TEST_F(RemoteActorCredentialBottomSheetCoordinatorTest,
+       SkipsBottomSheetAndSharesDirectlyWhenNewCredentialOptionsProvided) {
+  remote_actor::proto::RemoteActorPasswordUploadRequest request = MakeRequest();
+  request.mutable_new_credential_options()->set_username(kProvidedUsername);
+  request.mutable_new_credential_options()->set_password(kProvidedPassword);
+  StartCoordinator(std::move(request));
+
+  ASSERT_TRUE(fake_sharing_service_->WaitForSharePassword());
+  EXPECT_EQ(base_view_controller_.presentedViewController, nil);
+  ASSERT_TRUE(fake_sharing_service_->last_params().has_value());
+  EXPECT_EQ(
+      fake_sharing_service_->last_params()->password_data.username_value(),
+      kProvidedUsername);
+  EXPECT_EQ(
+      fake_sharing_service_->last_params()->password_data.password_value(),
+      kProvidedPassword);
+
+  fake_sharing_service_->CompleteShare(/*success=*/true);
+  ASSERT_TRUE(result_future_.Wait());
+  EXPECT_EQ(result_future_.Get(), RemoteActorCredentialSharingResult::kSuccess);
+
+  password_manager::TestPasswordStore::PasswordMap account_logins =
+      password_manager::GetAllLoginsSync(GetAccountStore().get());
+  ASSERT_EQ(account_logins.size(), 1u);
+  ASSERT_TRUE(account_logins.contains(kRequestSignonRealm));
+  const std::vector<password_manager::PasswordForm>& forms =
+      account_logins.at(kRequestSignonRealm);
+  ASSERT_EQ(forms.size(), 1u);
+  EXPECT_EQ(base::UTF16ToUTF8(forms[0].username_value), kProvidedUsername);
+  EXPECT_EQ(base::UTF16ToUTF8(forms[0].password_value.value()),
+            kProvidedPassword);
 }
