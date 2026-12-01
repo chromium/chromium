@@ -7,6 +7,7 @@
 
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -43,7 +44,7 @@
 namespace blink {
 class WebDocument;
 class WebInputElement;
-}
+}  // namespace blink
 
 namespace autofill {
 // Used in UMA histogram, please do NOT reorder.
@@ -456,8 +457,8 @@ class PasswordAutofillAgent : public content::RenderFrameObserver,
   // passed in `element`, which can refer to either a username or a password
   // element. If a PasswordInfo was found, returns `true` and assigns the
   // corresponding username, password elements and PasswordInfo into
-  // `username_element`, `password_element` and `pasword_info`, respectively.
-  // Note, that `username_element->IsNull()` can be true if `element` is a
+  // `username_element`, `password_element` and `password_info`, respectively.
+  // Note that `username_element->IsNull()` can be true if `element` is a
   // password. Callers have the chance to restrict the usage of fallback data
   // by setting `use_fallback_data` to false. In that case data provided via
   // MaybeStoreFallbackData will be ignored and the function returns early.
@@ -616,16 +617,16 @@ class PasswordAutofillAgent : public content::RenderFrameObserver,
   // A map from WebInput elements to `PasswordInfo` for all elements that
   // password manager has fill information for.
   //
-  // After any mutation, `last_supplied_password_info_iter_` must be updated.
+  // After any mutation, `last_supplied_password_info_id_` must be updated.
   std::map<FieldRendererId, PasswordInfo> web_input_to_password_info_;
 
   // A (sort-of) reverse map to `web_input_to_password_info_`.
   std::map<FieldRendererId, FieldRendererId> password_to_username_;
 
-  // The chronologically last insertion into `web_input_to_password_info_`.
-  // This iterator always points to `web_input_to_password_info_`.
-  std::map<FieldRendererId, PasswordInfo>::iterator
-      last_supplied_password_info_iter_ = web_input_to_password_info_.end();
+  // Key of the chronologically last insertion into
+  // `web_input_to_password_info_`, if any. Note that `FieldRendererId()` is a
+  // valid key when fallback data is stored via `MaybeStoreFallbackData()`.
+  std::optional<FieldRendererId> last_supplied_password_info_id_;
 
   // Set of fields that are reliably identified as non-credential fields.
   base::flat_set<FieldRendererId> suggestion_banned_fields_;

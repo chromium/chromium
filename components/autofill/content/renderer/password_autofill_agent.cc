@@ -369,19 +369,20 @@ bool HasPasswordField(const WebLocalFrame& frame) {
 
 // Returns the closest visible autocompletable non-password text element
 // preceding the `password_element` either in a form, if it belongs to one, or
-// in the `frame`.
+// in `doc`.
 WebInputElement FindUsernameElementPrecedingPasswordElement(
-    WebLocalFrame* frame,
+    const WebDocument& doc,
     const WebInputElement& password_element) {
   DCHECK(password_element);
 
   std::vector<WebFormControlElement> elements =
       form_util::GetOwnedAutofillableFormControls(
-          frame->GetDocument(), password_element.GetOwningFormForAutofill());
+          doc, password_element.GetOwningFormForAutofill());
 
   auto iter = std::ranges::find(elements, password_element);
-  if (iter == elements.end())
+  if (iter == elements.end()) {
     return WebInputElement();
+  }
 
   for (auto begin = elements.begin(); iter != begin;) {
     --iter;
@@ -1241,10 +1242,12 @@ bool PasswordAutofillAgent::FindPasswordInfoForElement(
   DCHECK(username_element && password_element && password_info);
   username_element->Reset();
   password_element->Reset();
-  if (!element || !unsafe_render_frame()) {
+  const WebDocument doc = GetDocument();
+  if (!element || !doc) {
     return false;
   }
-  if (suggestion_banned_fields_.contains(GetFieldRendererId(element))) {
+  const FieldRendererId element_id = GetFieldRendererId(element);
+  if (suggestion_banned_fields_.contains(element_id)) {
     // No suggestion for `element` since there is a reliable signal that
     // `element` is a non-credential field.
     return false;
@@ -1261,28 +1264,32 @@ bool PasswordAutofillAgent::FindPasswordInfoForElement(
       return false;
     }
 
-    auto iter = web_input_to_password_info_.find(GetFieldRendererId(element));
-    if (iter == web_input_to_password_info_.end()) {
-      auto password_iter =
-          password_to_username_.find(GetFieldRendererId(element));
-      if (password_iter == password_to_username_.end()) {
-        if (!use_fallback_data || web_input_to_password_info_.empty()) {
-          return false;
-        }
-        iter = last_supplied_password_info_iter_;
-      } else {
-        *username_element =
-            GetFormControlByRendererId(GetDocument(), password_iter->second)
-                .DynamicTo<WebInputElement>();
-      }
+    std::optional<FieldRendererId> password_info_key;
+    if (web_input_to_password_info_.contains(element_id)) {
+      password_info_key = element_id;
+    } else if (auto password_iter = password_to_username_.find(element_id);
+               password_iter != password_to_username_.end()) {
+      *username_element = GetFormControlByRendererId(doc, password_iter->second)
+                              .DynamicTo<WebInputElement>();
+    } else if (use_fallback_data &&
+               last_supplied_password_info_id_.has_value()) {
+      password_info_key = *last_supplied_password_info_id_;
+    } else {
+      return false;
     }
 
-    if (auto* frame = unsafe_render_frame();
-        frame && iter != web_input_to_password_info_.end()) {
+    if (password_info_key.has_value()) {
       // It's a password field without corresponding username field. Try to find
       // the username field based on visibility.
-      *username_element = FindUsernameElementPrecedingPasswordElement(
-          frame->GetWebFrame(), *password_element);
+      *username_element =
+          FindUsernameElementPrecedingPasswordElement(doc, *password_element);
+      // FindUsernameElementPrecedingPasswordElement() queries focusability,
+      // which updates layout and may run script that mutates
+      // `web_input_to_password_info_`.
+      auto iter = web_input_to_password_info_.find(*password_info_key);
+      if (iter == web_input_to_password_info_.end()) {
+        return false;
+      }
       *password_info = &iter->second;
       return true;
     }
@@ -1299,8 +1306,7 @@ bool PasswordAutofillAgent::FindPasswordInfoForElement(
   *password_info = &iter->second;
   if (password_element->IsNull()) {
     if (WebInputElement password_input =
-            GetFormControlByRendererId(GetDocument(),
-                                       (*password_info)->password_field_id)
+            GetFormControlByRendererId(doc, (*password_info)->password_field_id)
                 .DynamicTo<WebInputElement>()) {
       *password_element = password_input;
     }
@@ -1962,7 +1968,7 @@ bool PasswordAutofillAgent::HasAcceptedSuggestionOnOtherField(
 void PasswordAutofillAgent::CleanupOnDocumentShutdown() {
   web_input_to_password_info_.clear();
   password_to_username_.clear();
-  last_supplied_password_info_iter_ = web_input_to_password_info_.end();
+  last_supplied_password_info_id_.reset();
   field_data_manager().ClearData();
   previewed_elements_.clear();
   sent_request_to_store_ = false;
@@ -2273,10 +2279,9 @@ void PasswordAutofillAgent::StoreDataForFillOnAccountSelect(
     password_info.password_field_id = GetFieldRendererId(password_element);
   }
   if (main_element) {
-    web_input_to_password_info_[GetFieldRendererId(main_element)] =
+    last_supplied_password_info_id_ = GetFieldRendererId(main_element);
+    web_input_to_password_info_[*last_supplied_password_info_id_] =
         password_info;
-    last_supplied_password_info_iter_ =
-        web_input_to_password_info_.find(GetFieldRendererId(main_element));
     if (main_element.FormControlTypeForAutofill() != kInputPassword &&
         password_element && username_element) {
       password_to_username_[GetFieldRendererId(password_element)] =
@@ -2298,7 +2303,7 @@ void PasswordAutofillAgent::MaybeStoreFallbackData(
   PasswordInfo password_info;
   password_info.fill_data = form_data;
   web_input_to_password_info_[FieldRendererId()] = password_info;
-  last_supplied_password_info_iter_ = web_input_to_password_info_.begin();
+  last_supplied_password_info_id_ = FieldRendererId();
 }
 
 void PasswordAutofillAgent::LogFirstFillingResult(
