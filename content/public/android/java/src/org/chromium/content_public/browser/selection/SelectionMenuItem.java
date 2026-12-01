@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-package org.chromium.content_public.browser;
+package org.chromium.content_public.browser.selection;
 
 import android.content.Context;
 import android.content.Intent;
@@ -161,8 +161,8 @@ public final class SelectionMenuItem implements Comparable<SelectionMenuItem> {
         }
 
         /**
-         * Sets default values to avoid inline initialization.
-         * See https://issuetracker.google.com/issues/37124982.
+         * Sets default values to avoid inline initialization. See
+         * https://issuetracker.google.com/issues/37124982.
          */
         private void initDefaults() {
             mId = Menu.NONE;

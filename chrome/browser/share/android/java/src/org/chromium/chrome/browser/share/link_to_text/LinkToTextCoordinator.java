@@ -34,8 +34,8 @@ import org.chromium.chrome.browser.tab.TabObserver;
 import org.chromium.components.browser_ui.share.ShareParams;
 import org.chromium.content_public.browser.NavigationHandle;
 import org.chromium.content_public.browser.RenderFrameHost;
-import org.chromium.content_public.browser.SelectionPopupController;
 import org.chromium.content_public.browser.WebContents;
+import org.chromium.content_public.browser.selection.SelectionPopupController;
 import org.chromium.ui.base.Clipboard;
 import org.chromium.url.GURL;
 

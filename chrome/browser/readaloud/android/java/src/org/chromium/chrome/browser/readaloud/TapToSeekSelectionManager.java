@@ -15,11 +15,11 @@ import org.chromium.base.supplier.NullableObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.tab.Tab;
-import org.chromium.content_public.browser.SelectAroundCaretResult;
-import org.chromium.content_public.browser.SelectionClient;
-import org.chromium.content_public.browser.SelectionEventProcessor;
-import org.chromium.content_public.browser.SelectionPopupController;
 import org.chromium.content_public.browser.WebContents;
+import org.chromium.content_public.browser.selection.SelectAroundCaretResult;
+import org.chromium.content_public.browser.selection.SelectionClient;
+import org.chromium.content_public.browser.selection.SelectionEventProcessor;
+import org.chromium.content_public.browser.selection.SelectionPopupController;
 import org.chromium.ui.touch_selection.SelectionEventType;
 
 /**

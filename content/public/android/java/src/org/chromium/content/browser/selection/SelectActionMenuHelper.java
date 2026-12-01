@@ -29,12 +29,12 @@ import org.chromium.base.StrictModeContext;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.content.R;
-import org.chromium.content_public.browser.PendingSelectionMenu;
-import org.chromium.content_public.browser.SelectionClient;
-import org.chromium.content_public.browser.SelectionClient.Result;
-import org.chromium.content_public.browser.SelectionMenuItem;
-import org.chromium.content_public.browser.SelectionMenuItem.ItemGroupOffset;
+import org.chromium.content_public.browser.selection.PendingSelectionMenu;
 import org.chromium.content_public.browser.selection.SelectionActionMenuDelegate;
+import org.chromium.content_public.browser.selection.SelectionClient;
+import org.chromium.content_public.browser.selection.SelectionClient.Result;
+import org.chromium.content_public.browser.selection.SelectionMenuItem;
+import org.chromium.content_public.browser.selection.SelectionMenuItem.ItemGroupOffset;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;

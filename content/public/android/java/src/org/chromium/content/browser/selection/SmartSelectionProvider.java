@@ -27,8 +27,8 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.content.browser.WindowEventObserver;
 import org.chromium.content.browser.WindowEventObserverManager;
 import org.chromium.content_public.browser.ContentFeatureList;
-import org.chromium.content_public.browser.SelectionClient;
 import org.chromium.content_public.browser.WebContents;
+import org.chromium.content_public.browser.selection.SelectionClient;
 import org.chromium.ui.base.WindowAndroid;
 
 import java.lang.annotation.Retention;

@@ -39,10 +39,10 @@ import org.chromium.components.search_engines.TemplateUrl;
 import org.chromium.components.search_engines.TemplateUrlService;
 import org.chromium.components.web_distiller.core.WebDistillerUrlUtils;
 import org.chromium.content_public.browser.RenderFrameHost;
-import org.chromium.content_public.browser.SelectionMenuItem;
-import org.chromium.content_public.browser.SelectionMenuItem.ItemGroupOffset;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.browser.selection.SelectionActionMenuDelegate;
+import org.chromium.content_public.browser.selection.SelectionMenuItem;
+import org.chromium.content_public.browser.selection.SelectionMenuItem.ItemGroupOffset;
 import org.chromium.content_public.browser.selection.SelectionUtils;
 import org.chromium.url.GURL;
 

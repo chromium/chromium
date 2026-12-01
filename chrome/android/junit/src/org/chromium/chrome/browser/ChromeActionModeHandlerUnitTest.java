@@ -53,9 +53,9 @@ import org.chromium.chrome.browser.share.ShareDelegate;
 import org.chromium.chrome.browser.share.ShareDelegate.ShareOrigin;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.content.R;
-import org.chromium.content_public.browser.ActionModeCallbackHelper;
-import org.chromium.content_public.browser.SelectionMenuItem;
 import org.chromium.content_public.browser.WebContents;
+import org.chromium.content_public.browser.selection.ActionModeCallbackHelper;
+import org.chromium.content_public.browser.selection.SelectionMenuItem;
 import org.chromium.ui.base.WindowAndroid;
 
 import java.lang.ref.WeakReference;

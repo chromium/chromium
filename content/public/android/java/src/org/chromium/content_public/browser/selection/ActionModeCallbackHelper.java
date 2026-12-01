@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-package org.chromium.content_public.browser;
+package org.chromium.content_public.browser.selection;
 
 import android.graphics.Rect;
 import android.view.ActionMode;
@@ -13,12 +13,12 @@ import android.webkit.WebSettings;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.content_public.browser.selection.SelectionUtils;
+import org.chromium.content_public.browser.RenderFrameHost;
 
 /**
- * Helper class for {@link WebActionMode} encapsulating
- * {@link android.view.ActionMode}. Exposes the functionality of the class
- * for embedder to provide with the callback instance that interacts with it.
+ * Helper class for {@link WebActionMode} encapsulating {@link android.view.ActionMode}. Exposes the
+ * functionality of the class for embedder to provide with the callback instance that interacts with
+ * it.
  */
 @NullMarked
 public abstract class ActionModeCallbackHelper {
@@ -92,27 +92,29 @@ public abstract class ActionModeCallbackHelper {
     public abstract String getSelectedText();
 
     /**
-     * @return {@link RenderFrameHost} object only available during page selection,
-     *      if there is a valid ActionMode available.
+     * @return {@link RenderFrameHost} object only available during page selection, if there is a
+     *     valid ActionMode available.
      */
     public abstract @Nullable RenderFrameHost getRenderFrameHost();
 
     /**
      * Set the action mode menu items allowed on the content.
+     *
      * @param allowedMenuItems bit field of item-flag mapping.
      */
     public abstract void setAllowedMenuItems(int allowedMenuItems);
 
     /**
-     * If the passed in mode and menu matches one of the MENU_ITEM_* items, return it.
-     * Otherwise, return 0. Only call from inside the implementation of
+     * If the passed in mode and menu matches one of the MENU_ITEM_* items, return it. Otherwise,
+     * return 0. Only call from inside the implementation of
      * ActionMode.Callback#onActionItemClicked.
      */
     public abstract int getAllowedMenuItemIfAny(ActionMode mode, MenuItem item);
 
     /**
-     * Returns the {@link WebSettings} menu item that maps to the menu item properties
-     * passed in. Otherwise, returns 0.
+     * Returns the {@link WebSettings} menu item that maps to the menu item properties passed in.
+     * Otherwise, returns 0.
+     *
      * @param groupId the group id of the menu item.
      * @param id the id of the menu item.
      */

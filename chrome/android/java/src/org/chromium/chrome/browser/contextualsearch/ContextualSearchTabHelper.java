@@ -40,9 +40,9 @@ import org.chromium.components.search_engines.TemplateUrlService;
 import org.chromium.components.search_engines.TemplateUrlService.TemplateUrlServiceObserver;
 import org.chromium.content_public.browser.GestureListenerManager;
 import org.chromium.content_public.browser.GestureStateListener;
-import org.chromium.content_public.browser.SelectionClient;
-import org.chromium.content_public.browser.SelectionPopupController;
 import org.chromium.content_public.browser.WebContents;
+import org.chromium.content_public.browser.selection.SelectionClient;
+import org.chromium.content_public.browser.selection.SelectionPopupController;
 import org.chromium.net.NetworkChangeNotifier;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.url.GURL;
@@ -133,7 +133,6 @@ public class ContextualSearchTabHelper
         return tab.getUserDataHost().getUserData(USER_DATA_KEY);
     }
 
-    @VisibleForTesting
     public static void clearNativeHelperMapForTesting() {
         sNativeHelperMap.clear();
     }

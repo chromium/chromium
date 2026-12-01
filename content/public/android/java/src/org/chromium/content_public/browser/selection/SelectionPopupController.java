@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-package org.chromium.content_public.browser;
+package org.chromium.content_public.browser.selection;
 
 import android.view.ActionMode;
 import android.view.textclassifier.TextClassifier;
@@ -13,8 +13,7 @@ import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.content.browser.selection.SelectionPopupControllerImpl;
-import org.chromium.content_public.browser.selection.SelectionActionMenuDelegate;
-import org.chromium.content_public.browser.selection.SelectionDropdownMenuDelegate;
+import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.base.WindowAndroid;
 
 /**
@@ -44,7 +43,7 @@ public interface SelectionPopupController {
     /**
      * @param webContents {@link WebContents} object.
      * @return {@link SelectionPopupController} object used for the given WebContents if created.
-     *         {@code null} if not available.
+     *     {@code null} if not available.
      */
     static @Nullable SelectionPopupController fromWebContentsNoCreate(WebContents webContents) {
         return SelectionPopupControllerImpl.fromWebContentsNoCreate(webContents);
@@ -123,13 +122,14 @@ public interface SelectionPopupController {
     ActionModeCallbackHelper getActionModeCallbackHelper();
 
     /**
-     * Clears the current text selection. Note that we will try to move cursor to selection
-     * end if applicable.
+     * Clears the current text selection. Note that we will try to move cursor to selection end if
+     * applicable.
      */
     void clearSelection();
 
     /**
      * Replaces the current selection in editable field.
+     *
      * @param text String with which current selection need to be replaced.
      */
     void handleTextReplacementAction(String text);
@@ -144,29 +144,29 @@ public interface SelectionPopupController {
     void setTextClassifier(TextClassifier textClassifier);
 
     /**
-     * Returns TextClassifier that is used for Smart Text selection. If the custom classifier
-     * has been set with setTextClassifier, returns that object, otherwise returns the system
+     * Returns TextClassifier that is used for Smart Text selection. If the custom classifier has
+     * been set with setTextClassifier, returns that object, otherwise returns the system
      * classifier.
      */
-    @Nullable
-    TextClassifier getTextClassifier();
+    @Nullable TextClassifier getTextClassifier();
 
     /** Returns the TextClassifier which has been set with setTextClassifier(), or null. */
-    @Nullable
-    TextClassifier getCustomTextClassifier();
+    @Nullable TextClassifier getCustomTextClassifier();
 
     /**
      * Set the flag indicating where the selection is preserved the next time the view loses focus.
+     *
      * @param preserve {@code true} if the selection needs to be preserved.
      */
     void setPreserveSelectionOnNextLossOfFocus(boolean preserve);
 
     /**
      * Update the text selection UI depending on the focus of the page. This will hide the selection
-     * handles and selection popups if focus is lost.
-     * TODO(mdjones): This was added as a temporary measure to hide text UI while Reader Mode or
-     * Contextual Search are showing. This should be removed in favor of proper focusing of the
-     * panel's WebContents (which is currently not being added to the view hierarchy).
+     * handles and selection popups if focus is lost. TODO(mdjones): This was added as a temporary
+     * measure to hide text UI while Reader Mode or Contextual Search are showing. This should be
+     * removed in favor of proper focusing of the panel's WebContents (which is currently not being
+     * added to the view hierarchy).
+     *
      * @param focused If the WebContents currently has focus.
      */
     void updateTextSelectionUI(boolean focused);
@@ -186,6 +186,5 @@ public interface SelectionPopupController {
      *
      * @return SelectionActionMenuDelegate instance if available, Otherwise Null.
      */
-    @Nullable
-    SelectionActionMenuDelegate getSelectionActionMenuDelegate();
+    @Nullable SelectionActionMenuDelegate getSelectionActionMenuDelegate();
 }

@@ -8,12 +8,12 @@ import android.view.textclassifier.TextClassifier;
 
 import androidx.annotation.Nullable;
 
-import org.chromium.content_public.browser.ActionModeCallback;
-import org.chromium.content_public.browser.ActionModeCallbackHelper;
-import org.chromium.content_public.browser.SelectionClient;
-import org.chromium.content_public.browser.SelectionPopupController;
+import org.chromium.content_public.browser.selection.ActionModeCallback;
+import org.chromium.content_public.browser.selection.ActionModeCallbackHelper;
 import org.chromium.content_public.browser.selection.SelectionActionMenuDelegate;
+import org.chromium.content_public.browser.selection.SelectionClient;
 import org.chromium.content_public.browser.selection.SelectionDropdownMenuDelegate;
+import org.chromium.content_public.browser.selection.SelectionPopupController;
 
 /**
  * An empty {@link SelectionPopupController} implementation that can be overridden by tests to

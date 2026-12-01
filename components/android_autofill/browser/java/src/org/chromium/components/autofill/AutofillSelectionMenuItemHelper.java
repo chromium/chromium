@@ -8,7 +8,7 @@ import android.view.Menu;
 import android.view.MenuItem;
 
 import org.chromium.build.annotations.NullMarked;
-import org.chromium.content_public.browser.SelectionMenuItem;
+import org.chromium.content_public.browser.selection.SelectionMenuItem;
 
 import java.util.ArrayList;
 import java.util.List;

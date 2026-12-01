@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-package org.chromium.content_public.browser;
+package org.chromium.content_public.browser.selection;
 
 import android.content.Context;
 import android.view.Menu;
@@ -14,8 +14,7 @@ import androidx.annotation.VisibleForTesting;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.content.browser.selection.SelectActionMenuHelper;
-import org.chromium.content_public.browser.SelectionMenuItem.ItemGroupOffset;
-import org.chromium.content_public.browser.selection.SelectionDropdownMenuDelegate;
+import org.chromium.content_public.browser.selection.SelectionMenuItem.ItemGroupOffset;
 import org.chromium.ui.modelutil.MVCListAdapter;
 
 import java.lang.annotation.Retention;

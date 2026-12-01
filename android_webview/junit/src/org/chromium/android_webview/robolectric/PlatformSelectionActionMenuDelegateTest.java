@@ -26,7 +26,7 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.components.autofill.AutofillProvider;
 import org.chromium.components.autofill.AutofillSelectionActionMenuDelegate;
 import org.chromium.components.autofill.AutofillSelectionMenuItemHelper;
-import org.chromium.content_public.browser.SelectionMenuItem;
+import org.chromium.content_public.browser.selection.SelectionMenuItem;
 
 import java.util.ArrayList;
 import java.util.Collections;

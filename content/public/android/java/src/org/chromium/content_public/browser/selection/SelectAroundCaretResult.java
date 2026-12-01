@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-package org.chromium.content_public.browser;
+package org.chromium.content_public.browser.selection;
 
 import org.chromium.build.annotations.NullMarked;
 
@@ -19,7 +19,7 @@ public class SelectAroundCaretResult {
 
     /**
      * @return The start offset difference between the extended selection and the initial selection
-     *         (caret).
+     *     (caret).
      */
     public int getExtendedStartAdjust() {
         return mExtendedStartAdjust;
@@ -27,7 +27,7 @@ public class SelectAroundCaretResult {
 
     /**
      * @return The end offset difference between the extended selection and the initial selection
-     *         (caret).
+     *     (caret).
      */
     public int getExtendedEndAdjust() {
         return mExtendedEndAdjust;
@@ -35,7 +35,7 @@ public class SelectAroundCaretResult {
 
     /**
      * @return The start offset difference between the word selection (regardless of the extended
-     *         selection granularity) and the initial selection (caret).
+     *     selection granularity) and the initial selection (caret).
      */
     public int getWordStartAdjust() {
         return mWordStartAdjust;
@@ -43,7 +43,7 @@ public class SelectAroundCaretResult {
 
     /**
      * @return The end offset difference between the word selection (regardless of the extended
-     *         selection granularity) and the initial selection (caret).
+     *     selection granularity) and the initial selection (caret).
      */
     public int getWordEndAdjust() {
         return mWordEndAdjust;
@@ -51,14 +51,15 @@ public class SelectAroundCaretResult {
 
     /**
      * Create {@link SelectAroundCaretResult} instance.
+     *
      * @param extendedStartAdjust The start offset difference between the extended selection and the
-     *         initial selection (caret).
+     *     initial selection (caret).
      * @param extendedEndAdjust The end offset difference between the extended selection and the
-     *         initial selection (caret).
+     *     initial selection (caret).
      * @param wordStartAdjust The start offset difference between the word selection (regardless of
-     *         the extended selection granularity) and the initial selection (caret).
+     *     the extended selection granularity) and the initial selection (caret).
      * @param wordEndAdjust The end offset difference between the word selection (regardless of the
-     *         extended selection granularity) and the initial selection (caret).
+     *     extended selection granularity) and the initial selection (caret).
      */
     public SelectAroundCaretResult(
             int extendedStartAdjust,

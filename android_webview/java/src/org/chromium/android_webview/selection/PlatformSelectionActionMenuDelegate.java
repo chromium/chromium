@@ -19,8 +19,8 @@ import org.chromium.base.SelectionActionMenuClientWrapper.MenuType;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.components.autofill.AutofillSelectionActionMenuDelegate;
-import org.chromium.content_public.browser.SelectionMenuItem;
 import org.chromium.content_public.browser.WebContents;
+import org.chromium.content_public.browser.selection.SelectionMenuItem;
 
 import java.util.ArrayList;
 import java.util.HashMap;

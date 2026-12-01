@@ -2,15 +2,15 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-package org.chromium.content_public.browser;
+package org.chromium.content_public.browser.selection;
 
 import android.view.ActionMode;
 
 import org.chromium.build.annotations.NullMarked;
 
 /**
- * An {@link ActionMode.Callback2} adapter that adds APIs that are not dependent on
- * {@link ActionMode}, {@link android.view.Menu} or {@link android.view.MenuItem}.
+ * An {@link ActionMode.Callback2} adapter that adds APIs that are not dependent on {@link
+ * ActionMode}, {@link android.view.Menu} or {@link android.view.MenuItem}.
  */
 @NullMarked
 public abstract class ActionModeCallback extends ActionMode.Callback2 {

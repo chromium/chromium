@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-package org.chromium.content_public.browser;
+package org.chromium.content_public.browser.selection;
 
 import android.graphics.drawable.Drawable;
 import android.view.textclassifier.TextClassification;
@@ -12,6 +12,7 @@ import android.view.textclassifier.TextSelection;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.content.browser.selection.SmartSelectionClient;
+import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.touch_selection.SelectionEventType;
 
 import java.util.List;
@@ -92,6 +93,7 @@ public interface SelectionClient {
 
     /**
      * Notification that a user-triggered selection or insertion-related event has occurred.
+     *
      * @param eventType The selection event type, see {@link SelectionEventType}.
      * @param posXPix The x coordinate of the selection start handle.
      * @param posYPix The y coordinate of the selection start handle.
@@ -100,14 +102,16 @@ public interface SelectionClient {
 
     /**
      * Acknowledges that a selectAroundCaret action has completed with the given result.
+     *
      * @param result Information about the selection including selection state and offset
-     *         adjustments to determine the original or extended selection. {@code null} if the
-     *         selection couldn't be made.
+     *     adjustments to determine the original or extended selection. {@code null} if the
+     *     selection couldn't be made.
      */
     void selectAroundCaretAck(@Nullable SelectAroundCaretResult result);
 
     /**
      * Notifies the SelectionClient that the selection menu has been requested.
+     *
      * @param shouldSuggest Whether SelectionClient should suggest and classify or just classify.
      * @return True if embedder should wait for a response before showing selection menu.
      */
@@ -127,14 +131,15 @@ public interface SelectionClient {
     /**
      * Sets the TextClassifier for the Smart Text Selection feature. Pass {@code null} to use the
      * system classifier.
+     *
      * @param textClassifier The custom {@link TextClassifier} to start using or {@code null} to
-     *        switch back to the system's classifier.
+     *     switch back to the system's classifier.
      */
     default void setTextClassifier(TextClassifier textClassifier) {}
 
     /**
-     * Gets TextClassifier that is used for the Smart Text selection. If the custom classifier
-     * has been set with setTextClassifier, returns that object, otherwise returns the system
+     * Gets TextClassifier that is used for the Smart Text selection. If the custom classifier has
+     * been set with setTextClassifier, returns that object, otherwise returns the system
      * classifier.
      */
     default @Nullable TextClassifier getTextClassifier() {
