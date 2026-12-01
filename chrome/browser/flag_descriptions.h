@@ -4813,12 +4813,6 @@ inline constexpr char kToolbarCaptureFixForSPAsDescription[] =
     "When enabled, this flag fixes a bug where the toolbar capture can become "
     "stale in Single Page Applications.";
 
-inline constexpr char kToolbarTabletResizeRefactorName[] =
-    "Toolbar Tablet Resize Refactor";
-inline constexpr char kToolbarTabletResizeRefactorDescription[] =
-    "Enables the refactored logic in Android for the toolbar tablet class for "
-    "new animations and what buttons to show on window resizing.";
-
 inline constexpr char kTouchToSearchCalloutName[] = "Touch To Search Callout";
 inline constexpr char kTouchToSearchCalloutDescription[] =
     "Enables a callout in the touch to search panel.";

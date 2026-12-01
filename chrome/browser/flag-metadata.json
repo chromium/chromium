@@ -9672,11 +9672,6 @@
     "expiry_milestone": 170
   },
   {
-    "name" : "toolbar-tablet-resize-refactor",
-    "owners": [ "clhager@google.com", "skavuluru@google.com", "clank-large-form-factors@google.com" ],
-    "expiry_milestone" : 150
-  },
-  {
     "name": "top-chrome-touch-ui",
     "owners": [ "pbos@chromium.org", "top-chrome-desktop-ui@google.com" ],
     // This flag is used to easily swap into touch-mode for UI development where
