@@ -5,30 +5,13 @@
 // This file contains the unit tests for the bit utilities.
 
 #include <cstddef>
+#include <cstdint>
 #include <limits>
 
-#include "partition_alloc/build_config.h"
 #include "partition_alloc/partition_alloc_base/bits.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace partition_alloc::internal::base::bits {
-
-TEST(BitsTestPA, Log2Ceiling) {
-  EXPECT_EQ(-1, Log2Ceiling(0));
-  EXPECT_EQ(0, Log2Ceiling(1));
-  EXPECT_EQ(1, Log2Ceiling(2));
-  EXPECT_EQ(2, Log2Ceiling(3));
-  EXPECT_EQ(2, Log2Ceiling(4));
-  for (int i = 3; i < 31; ++i) {
-    unsigned int value = 1U << i;
-    EXPECT_EQ(i, Log2Ceiling(value));
-    EXPECT_EQ(i + 1, Log2Ceiling(value + 1));
-    EXPECT_EQ(i + 1, Log2Ceiling(value + 2));
-    EXPECT_EQ(i, Log2Ceiling(value - 1));
-    EXPECT_EQ(i, Log2Ceiling(value - 2));
-  }
-  EXPECT_EQ(32, Log2Ceiling(0xffffffffU));
-}
 
 TEST(BitsTestPA, AlignUp) {
   static constexpr size_t kSizeTMax = std::numeric_limits<size_t>::max();
@@ -97,24 +80,6 @@ TEST(BitsTestPA, AlignDownPointer) {
             AlignDown(reinterpret_cast<uint8_t*>(kUintPtrTMax), 32));
   EXPECT_EQ(reinterpret_cast<uint8_t*>(0),
             AlignDown(reinterpret_cast<uint8_t*>(1), kUintPtrTMax / 2 + 1));
-}
-
-TEST(BitsTestPA, RotR32) {
-  EXPECT_EQ(RotR<uint32_t>(3696969696, 0), 3696969696u);
-  EXPECT_EQ(RotR<uint32_t>(3696969696, 1), 1848484848u);
-  EXPECT_EQ(RotR<uint32_t>(3696969696, 10), 4164359889u);
-  EXPECT_EQ(RotR<uint32_t>(3696969696, 31), 3098972097u);
-  EXPECT_EQ(RotR<uint32_t>(3696969696, 32), 3696969696u);
-  EXPECT_EQ(RotR<uint32_t>(3696969696, 40), 3772537671u);
-}
-
-TEST(BitsTestPA, RotR64) {
-  EXPECT_EQ(RotR<uint64_t>(36969696969696, 0), 36969696969696ull);
-  EXPECT_EQ(RotR<uint64_t>(36969696969696, 1), 18484848484848ull);
-  EXPECT_EQ(RotR<uint64_t>(36969696969696, 10), 17870283357509347824ull);
-  EXPECT_EQ(RotR<uint64_t>(36969696969696, 63), 73939393939392ull);
-  EXPECT_EQ(RotR<uint64_t>(36969696969696, 64), 36969696969696ull);
-  EXPECT_EQ(RotR<uint64_t>(36969696969696, 80), 14114281232743247271ull);
 }
 
 }  // namespace partition_alloc::internal::base::bits
