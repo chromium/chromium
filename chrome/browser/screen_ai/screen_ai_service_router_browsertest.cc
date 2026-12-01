@@ -18,6 +18,8 @@
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/screen_ai/ocr_service_handler.h"
+#include "chrome/browser/screen_ai/ocr_service_handler_factory.h"
 #include "chrome/browser/screen_ai/screen_ai_install_state.h"
 #include "chrome/browser/screen_ai/screen_ai_service_router_factory.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -34,6 +36,11 @@ enum class LibraryAvailablity {
   kAvailable,
   kAvailableWithDelay,
   kNotAvailable,
+};
+
+enum class Service {
+  kMainContentExtraction,
+  kOCR,
 };
 
 class ResultsWaiter {
@@ -155,11 +162,36 @@ class ScreenAIServiceRouterTest
     }
   }
 
-  void GetServiceStateAndWaitForResult(ScreenAIServiceRouter::Service service) {
+  // OCR has its own keyed service. Main content extraction is still reached
+  // through the router.
+  void GetServiceStateAsync(Service service, ServiceStateCallback callback) {
+    switch (service) {
+      case Service::kMainContentExtraction:
+        router()->GetServiceStateAsync(
+            ScreenAIServiceRouter::Service::kMainContentExtraction,
+            std::move(callback));
+        break;
+      case Service::kOCR:
+        ocr_handler()->GetServiceStateAsync(std::move(callback));
+        break;
+    }
+  }
+
+  bool IsConnectionBound(Service service) {
+    switch (service) {
+      case Service::kMainContentExtraction:
+        return router()->IsConnectionBoundForTesting(
+            ScreenAIServiceRouter::Service::kMainContentExtraction);
+      case Service::kOCR:
+        return ocr_handler()->IsConnectionBoundForTesting();
+    }
+  }
+
+  void GetServiceStateAndWaitForResult(Service service) {
     waiter_.ResetResult();
-    router()->GetServiceStateAsync(
-        service, base::BindOnce(&ResultsWaiter::OnResultsCallback,
-                                waiter_.GetWeakPtr()));
+    GetServiceStateAsync(service,
+                         base::BindOnce(&ResultsWaiter::OnResultsCallback,
+                                        waiter_.GetWeakPtr()));
     SimulateDownload();
     waiter_.WaitForResult();
   }
@@ -188,16 +220,16 @@ class ScreenAIServiceRouterTest
         ScreenAIInstallState::State::kDownloadFailed);
   }
 
-  bool ExpectedInitializationResult(ScreenAIServiceRouter::Service service) {
+  bool ExpectedInitializationResult(Service service) {
     if (!IsLibraryAvailableAtStartUp() && !IsLibraryAvailableLater()) {
       return false;
     }
 
     switch (service) {
-      case ScreenAIServiceRouter::Service::kOCR:
+      case Service::kOCR:
         return IsOCREnabled();
 
-      case ScreenAIServiceRouter::Service::kMainContentExtraction:
+      case Service::kMainContentExtraction:
         return IsMainContentExtractionEnabled();
     }
   }
@@ -207,19 +239,24 @@ class ScreenAIServiceRouterTest
         browser()->GetProfile());
   }
 
+  OcrServiceHandler* ocr_handler() {
+    return OcrServiceHandlerFactory::GetForBrowserContext(
+        browser()->GetProfile());
+  }
+
  protected:
   base::test::ScopedFeatureList feature_list_;
   ResultsWaiter waiter_;
 };
 
 IN_PROC_BROWSER_TEST_P(ScreenAIServiceRouterTest, OCRInitialization) {
-  ScreenAIServiceRouter::Service service = ScreenAIServiceRouter::Service::kOCR;
+  Service service = Service::kOCR;
 
   GetServiceStateAndWaitForResult(service);
 
   bool expected_result = ExpectedInitializationResult(service);
   EXPECT_EQ(waiter_.GetResult(), expected_result);
-  EXPECT_EQ(router()->IsConnectionBoundForTesting(service), expected_result);
+  EXPECT_EQ(IsConnectionBound(service), expected_result);
 
   // What about the second time?
   GetServiceStateAndWaitForResult(service);
@@ -228,14 +265,13 @@ IN_PROC_BROWSER_TEST_P(ScreenAIServiceRouterTest, OCRInitialization) {
 
 IN_PROC_BROWSER_TEST_P(ScreenAIServiceRouterTest,
                        MainContentExtractionInitialization) {
-  ScreenAIServiceRouter::Service service =
-      ScreenAIServiceRouter::Service::kMainContentExtraction;
+  Service service = Service::kMainContentExtraction;
 
   GetServiceStateAndWaitForResult(service);
 
   bool expected_result = ExpectedInitializationResult(service);
   EXPECT_EQ(waiter_.GetResult(), expected_result);
-  EXPECT_EQ(router()->IsConnectionBoundForTesting(service), expected_result);
+  EXPECT_EQ(IsConnectionBound(service), expected_result);
 
   // What about the second time?
   GetServiceStateAndWaitForResult(service);
@@ -243,12 +279,11 @@ IN_PROC_BROWSER_TEST_P(ScreenAIServiceRouterTest,
 }
 
 IN_PROC_BROWSER_TEST_P(ScreenAIServiceRouterTest, MixedInitialization) {
-  ScreenAIServiceRouter::Service service =
-      ScreenAIServiceRouter::Service::kMainContentExtraction;
+  Service service = Service::kMainContentExtraction;
   GetServiceStateAndWaitForResult(service);
   EXPECT_EQ(waiter_.GetResult(), ExpectedInitializationResult(service));
 
-  service = ScreenAIServiceRouter::Service::kOCR;
+  service = Service::kOCR;
   GetServiceStateAndWaitForResult(service);
   EXPECT_EQ(waiter_.GetResult(), ExpectedInitializationResult(service));
 }
@@ -257,18 +292,16 @@ IN_PROC_BROWSER_TEST_P(ScreenAIServiceRouterTest, MixedInitialization) {
 // result of the first one passes.
 IN_PROC_BROWSER_TEST_P(ScreenAIServiceRouterTest,
                        MixedInitializationWithoutWait) {
-  ScreenAIServiceRouter::Service service1 =
-      ScreenAIServiceRouter::Service::kOCR;
-  ScreenAIServiceRouter::Service service2 =
-      ScreenAIServiceRouter::Service::kMainContentExtraction;
+  Service service1 = Service::kOCR;
+  Service service2 = Service::kMainContentExtraction;
 
   ResultsWaiter waiter1;
   ResultsWaiter waiter2;
 
-  router()->GetServiceStateAsync(
+  GetServiceStateAsync(
       service1,
       base::BindOnce(&ResultsWaiter::OnResultsCallback, waiter1.GetWeakPtr()));
-  router()->GetServiceStateAsync(
+  GetServiceStateAsync(
       service2,
       base::BindOnce(&ResultsWaiter::OnResultsCallback, waiter2.GetWeakPtr()));
 
@@ -285,15 +318,15 @@ IN_PROC_BROWSER_TEST_P(ScreenAIServiceRouterTest,
 // result of the first request passes.
 IN_PROC_BROWSER_TEST_P(ScreenAIServiceRouterTest,
                        RepeatedInitializationWithoutWait) {
-  ScreenAIServiceRouter::Service service = ScreenAIServiceRouter::Service::kOCR;
+  Service service = Service::kOCR;
 
   ResultsWaiter waiter1;
   ResultsWaiter waiter2;
 
-  router()->GetServiceStateAsync(
+  GetServiceStateAsync(
       service,
       base::BindOnce(&ResultsWaiter::OnResultsCallback, waiter1.GetWeakPtr()));
-  router()->GetServiceStateAsync(
+  GetServiceStateAsync(
       service,
       base::BindOnce(&ResultsWaiter::OnResultsCallback, waiter2.GetWeakPtr()));
 
@@ -319,8 +352,7 @@ IN_PROC_BROWSER_TEST_P(ScreenAIServiceRouterTest, ShutdownWithPendingRequest) {
     return;
   }
 
-  router()->GetServiceStateAsync(ScreenAIServiceRouter::Service::kOCR,
-                                 base::DoNothing());
+  GetServiceStateAsync(Service::kOCR, base::DoNothing());
 
   // The request has started the download and waits for it.
   EXPECT_EQ(ScreenAIInstallState::GetInstance()->get_state(),
@@ -343,14 +375,12 @@ IN_PROC_BROWSER_TEST_P(ScreenAIServiceRouterTest,
   ScreenAIInstallState::SetDeviceCompatibleForTesting(false);
 
   ResultsWaiter second_request_waiter;
-  router()->GetServiceStateAsync(
-      ScreenAIServiceRouter::Service::kOCR,
-      base::BindLambdaForTesting([&](bool successful) {
+  GetServiceStateAsync(
+      Service::kOCR, base::BindLambdaForTesting([&](bool successful) {
         EXPECT_FALSE(successful);
-        router()->GetServiceStateAsync(
-            ScreenAIServiceRouter::Service::kOCR,
-            base::BindOnce(&ResultsWaiter::OnResultsCallback,
-                           second_request_waiter.GetWeakPtr()));
+        GetServiceStateAsync(
+            Service::kOCR, base::BindOnce(&ResultsWaiter::OnResultsCallback,
+                                          second_request_waiter.GetWeakPtr()));
       }));
 
   second_request_waiter.WaitForResult();

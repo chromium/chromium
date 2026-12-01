@@ -97,6 +97,8 @@
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
     BUILDFLAG(IS_CHROMEOS)
+#include "chrome/browser/screen_ai/ocr_service_handler.h"
+#include "chrome/browser/screen_ai/ocr_service_handler_factory.h"
 #include "chrome/browser/screen_ai/screen_ai_service_router.h"
 #include "chrome/browser/screen_ai/screen_ai_service_router_factory.h"
 #include "chrome/browser/text_detection/text_detection_impl.h"
@@ -453,8 +455,11 @@ void BindScreenAIAnnotator(
   content::BrowserContext* browser_context =
       frame_host->GetProcess()->GetBrowserContext();
 
-  screen_ai::ScreenAIServiceRouterFactory::GetForBrowserContext(browser_context)
-      ->BindScreenAIAnnotator(std::move(receiver));
+  // Some profiles have no handler, like the System profile.
+  if (auto* handler = screen_ai::OcrServiceHandlerFactory::GetForBrowserContext(
+          browser_context)) {
+    handler->BindService(std::move(receiver));
+  }
 }
 
 void BindScreen2xMainContentExtractor(

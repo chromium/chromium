@@ -397,6 +397,7 @@
 #include "chrome/browser/record_replay/task_parameters_extractor_factory.h"
 #include "chrome/browser/record_replay/task_service_factory.h"
 #include "chrome/browser/record_replay/task_store_factory.h"
+#include "chrome/browser/screen_ai/ocr_service_handler_factory.h"
 #include "chrome/browser/screen_ai/screen_ai_service_router_factory.h"
 #include "chrome/browser/search_engine_choice/search_engine_choice_dialog_service_factory.h"
 #include "chrome/browser/speech/speech_recognition_client_browser_interface_factory.h"
@@ -1426,6 +1427,7 @@ void ChromeBrowserMainExtraPartsProfiles::
   SafetyHubMenuNotificationServiceFactory::GetInstance();
 #if !BUILDFLAG(IS_ANDROID)
   SafetyHubHatsServiceFactory::GetInstance();
+  screen_ai::OcrServiceHandlerFactory::EnsureFactoryBuilt();
   screen_ai::ScreenAIServiceRouterFactory::EnsureFactoryBuilt();
 #endif
 #if BUILDFLAG(IS_CHROMEOS)

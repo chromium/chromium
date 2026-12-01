@@ -12,8 +12,8 @@
 #include "base/logging.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
-#include "chrome/browser/screen_ai/screen_ai_service_router.h"
-#include "chrome/browser/screen_ai/screen_ai_service_router_factory.h"
+#include "chrome/browser/screen_ai/ocr_service_handler.h"
+#include "chrome/browser/screen_ai/ocr_service_handler_factory.h"
 #include "content/public/browser/browser_thread.h"
 
 namespace {
@@ -83,19 +83,19 @@ OpticalCharacterRecognizer::OpticalCharacterRecognizer(
 
 void OpticalCharacterRecognizer::Initialize(
     base::OnceCallback<void(bool)> status_callback) {
-  if (!profile_) {
+  // There is no handler when the profile is gone or was never given, and for
+  // the profiles that have none, like the Top Chrome WebUI profile.
+  OcrServiceHandler* handler =
+      OcrServiceHandlerFactory::GetForBrowserContext(profile_);
+  if (!handler) {
     RunCallback(std::move(status_callback), false);
     ready_ = false;
     return;
   }
 
-  ScreenAIServiceRouter* router =
-      ScreenAIServiceRouterFactory::GetForBrowserContext(profile_);
-
   // Trigger service initialization to get a feedback when it's ready.
   scoped_refptr<OpticalCharacterRecognizer> ref_ptr(this);
-  router->GetServiceStateAsync(
-      ScreenAIServiceRouter::Service::kOCR,
+  handler->GetServiceStateAsync(
       base::BindOnce(&OpticalCharacterRecognizer::OnOCRInitializationCallback,
                      ref_ptr, std::move(status_callback)));
 }
@@ -134,9 +134,8 @@ void OpticalCharacterRecognizer::MaybeConnectToOcrService() {
     screen_ai_annotator_ =
         std::make_unique<mojo::Remote<mojom::ScreenAIAnnotator>>();
   }
-  ScreenAIServiceRouterFactory::GetForBrowserContext(profile_)
-      ->BindScreenAIAnnotator(
-          screen_ai_annotator_->BindNewPipeAndPassReceiver());
+  OcrServiceHandlerFactory::GetForBrowserContext(profile_)->BindService(
+      screen_ai_annotator_->BindNewPipeAndPassReceiver());
   (*screen_ai_annotator_)->SetClientType(client_type_);
   screen_ai_annotator_->set_disconnect_handler(
       base::BindOnce(&OpticalCharacterRecognizer::OnOcrDisconnected,

@@ -80,9 +80,9 @@
 
 #if defined(PDF_SEARCHIFY_INTEGRATION_TEST_ENABLED)
 #include "base/scoped_observation.h"
+#include "chrome/browser/screen_ai/ocr_service_handler.h"
+#include "chrome/browser/screen_ai/ocr_service_handler_factory.h"
 #include "chrome/browser/screen_ai/screen_ai_install_state.h"
-#include "chrome/browser/screen_ai/screen_ai_service_router.h"
-#include "chrome/browser/screen_ai/screen_ai_service_router_factory.h"
 #include "components/strings/grit/components_strings.h"
 #include "services/screen_ai/public/cpp/utilities.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -1540,11 +1540,9 @@ class PdfSearchifyIntegrationTest
     EnableScreenReader();
 
     base::test::TestFuture<bool> future;
-    auto* router =
-        screen_ai::ScreenAIServiceRouterFactory::GetForBrowserContext(
-            browser()->GetProfile());
-    router->GetServiceStateAsync(
-        screen_ai::ScreenAIServiceRouter::Service::kOCR, future.GetCallback());
+    screen_ai::OcrServiceHandlerFactory::GetForBrowserContext(
+        browser()->GetProfile())
+        ->GetServiceStateAsync(future.GetCallback());
     ASSERT_TRUE(future.Wait());
     ASSERT_EQ(future.Get(), IsOcrAvailable());
   }

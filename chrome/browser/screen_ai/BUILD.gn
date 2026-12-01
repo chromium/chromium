@@ -78,12 +78,35 @@ source_set("screen_ai_install_state") {
   ]
 }
 
+source_set("ocr_service_handler") {
+  sources = [
+    "ocr_service_handler.cc",
+    "ocr_service_handler.h",
+    "ocr_service_handler_factory.cc",
+    "ocr_service_handler_factory.h",
+  ]
+
+  public_deps = [
+    ":screen_ai_service_router_factory",
+    "//base",
+    "//chrome/browser/profiles:profile",
+    "//components/keyed_service/core",
+    "//mojo/public/cpp/bindings",
+    "//services/screen_ai/public/mojom",
+    "//services/screen_ai/public/mojom:factory",
+  ]
+
+  deps = [
+    "//content/public/browser",
+    "//services/screen_ai/public/cpp:utilities",
+    "//ui/accessibility:ax_base",
+  ]
+}
+
 source_set("screen_ai_service_router_factory") {
   sources = [
     "main_content_extraction_service_handler.cc",
     "main_content_extraction_service_handler.h",
-    "ocr_service_handler.cc",
-    "ocr_service_handler.h",
     "resource_monitor.cc",
     "resource_monitor.h",
     "screen_ai_library_provider.h",
@@ -121,17 +144,26 @@ source_set("prefs") {
 source_set("unit_tests") {
   testonly = true
   sources = [
+    "ocr_service_handler_factory_unittest.cc",
+    "optical_character_recognizer_unittest.cc",
     "screen_ai_install_state_unittest.cc",
     "screen_ai_library_provider_impl_unittest.cc",
     "screen_ai_service_handler_unittest.cc",
   ]
   deps = [
+    ":ocr_service_handler",
     ":screen_ai_install_state",
     ":screen_ai_service_router_factory",
     "//base",
     "//base/test:test_support",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/screen_ai/public:optical_character_recognizer",
+    "//chrome/browser/ui/webui/top_chrome",
+    "//chrome/test:test_support",
+    "//content/test:test_support",
     "//net",
     "//services/network:test_support",
+    "//services/screen_ai/public/mojom",
     "//testing/gtest",
   ]
 
@@ -160,6 +192,7 @@ source_set("browser_tests") {
   ]
 
   deps = [
+    ":ocr_service_handler",
     ":screen_ai_install_state",
     ":screen_ai_service_router_factory",
     "//base",

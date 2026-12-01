@@ -40,7 +40,8 @@ const base::FilePath::CharType kOcrFilesList[] =
 
 namespace screen_ai {
 
-OcrServiceHandler::OcrServiceHandler(ScreenAILibraryProvider* library_provider)
+OcrServiceHandler::OcrServiceHandler(base::PassKey<OcrServiceHandlerFactory>,
+                                     ScreenAILibraryProvider* library_provider)
     : ScreenAIServiceHandlerBase(library_provider) {}
 OcrServiceHandler::~OcrServiceHandler() = default;
 

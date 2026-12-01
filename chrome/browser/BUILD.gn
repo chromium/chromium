@@ -2068,6 +2068,7 @@ source_set("core") {
 
   if (enable_screen_ai_service) {
     deps += [
+      "//chrome/browser/screen_ai:ocr_service_handler",
       "//chrome/browser/screen_ai:screen_ai_downloader",
       "//chrome/browser/screen_ai:screen_ai_install_state",
       "//chrome/browser/screen_ai:screen_ai_service_router_factory",

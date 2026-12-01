@@ -971,6 +971,7 @@ source_set("profiles_extra_parts_impl") {
       "//chrome/browser/profile_resetter",
       "//chrome/browser/record_replay",
       "//chrome/browser/record_replay:impl",
+      "//chrome/browser/screen_ai:ocr_service_handler",
       "//chrome/browser/screen_ai:screen_ai_service_router_factory",
       "//chrome/browser/search",
       "//chrome/browser/search_engine_choice",

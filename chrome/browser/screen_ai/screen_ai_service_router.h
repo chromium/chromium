@@ -10,7 +10,6 @@
 
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/screen_ai/main_content_extraction_service_handler.h"
-#include "chrome/browser/screen_ai/ocr_service_handler.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "services/screen_ai/public/mojom/screen_ai_service.mojom.h"
@@ -19,21 +18,17 @@ namespace screen_ai {
 
 class ScreenAILibraryProvider;
 
-// TODO(crbug.com/417378344): Split this class and its factory to two separate
-// classes for OCR and main content extraction.
+// TODO(crbug.com/417378344): Remove this class and its factory when main
+// content extraction has its own keyed service, as OCR has.
 class ScreenAIServiceRouter : public KeyedService {
  public:
   enum class Service {
     kMainContentExtraction,
-    kOCR,
   };
 
   ScreenAIServiceRouter(const ScreenAIServiceRouter&) = delete;
   ScreenAIServiceRouter& operator=(const ScreenAIServiceRouter&) = delete;
   ~ScreenAIServiceRouter() override;
-
-  void BindScreenAIAnnotator(
-      mojo::PendingReceiver<mojom::ScreenAIAnnotator> receiver);
 
   void BindMainContentExtractor(
       mojo::PendingReceiver<mojom::Screen2xMainContentExtractor> receiver);
@@ -57,11 +52,10 @@ class ScreenAIServiceRouter : public KeyedService {
 
   ScreenAIServiceHandlerBase* GetHandler(Service service);
 
-  // Gives the handlers access to the library. Not owned: the provider outlives
+  // Gives the handler access to the library. Not owned: the provider outlives
   // this object. In production it is a singleton that is never destroyed.
   const raw_ptr<ScreenAILibraryProvider> library_provider_;
 
-  std::unique_ptr<OcrServiceHandler> ocr_handler_;
   std::unique_ptr<MainContentExtractionServiceHandler> mce_handler_;
 };
 

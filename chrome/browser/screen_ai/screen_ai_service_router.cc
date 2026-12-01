@@ -48,12 +48,6 @@ ScreenAIServiceHandlerBase* ScreenAIServiceRouter::GetHandler(Service service) {
             library_provider_);
       }
       return mce_handler_.get();
-
-    case Service::kOCR:
-      if (!ocr_handler_) {
-        ocr_handler_ = std::make_unique<OcrServiceHandler>(library_provider_);
-      }
-      return ocr_handler_.get();
   }
 }
 
@@ -61,13 +55,6 @@ void ScreenAIServiceRouter::GetServiceStateAsync(
     Service service,
     ServiceStateCallback callback) {
   GetHandler(service)->GetServiceStateAsync(std::move(callback));
-}
-
-void ScreenAIServiceRouter::BindScreenAIAnnotator(
-    mojo::PendingReceiver<mojom::ScreenAIAnnotator> receiver) {
-  // Ensure handler exists.
-  GetHandler(Service::kOCR);
-  ocr_handler_->BindService(std::move(receiver));
 }
 
 void ScreenAIServiceRouter::BindMainContentExtractor(
@@ -82,9 +69,6 @@ bool ScreenAIServiceRouter::IsConnectionBoundForTesting(Service service) {
     case Service::kMainContentExtraction:
       return mce_handler_ &&
              mce_handler_->IsConnectionBoundForTesting();  // IN-TEST
-    case Service::kOCR:
-      return ocr_handler_ &&
-             ocr_handler_->IsConnectionBoundForTesting();  // IN-TEST
   }
 }
 
@@ -93,9 +77,6 @@ bool ScreenAIServiceRouter::IsProcessRunningForTesting(Service service) {
     case Service::kMainContentExtraction:
       return mce_handler_ &&
              mce_handler_->IsProcessRunningForTesting();  // IN-TEST
-    case Service::kOCR:
-      return ocr_handler_ &&
-             ocr_handler_->IsProcessRunningForTesting();  // IN-TEST
   }
 }
 

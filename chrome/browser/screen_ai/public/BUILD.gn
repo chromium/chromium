@@ -10,7 +10,7 @@ source_set("optical_character_recognizer") {
 
   deps = [
     "//chrome/browser/profiles:profile",
-    "//chrome/browser/screen_ai:screen_ai_service_router_factory",
+    "//chrome/browser/screen_ai:ocr_service_handler",
     "//content/public/browser",
     "//services/screen_ai/public/mojom",
   ]

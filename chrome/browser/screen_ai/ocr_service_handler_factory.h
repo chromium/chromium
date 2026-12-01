@@ -1,0 +1,49 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+#ifndef CHROME_BROWSER_SCREEN_AI_OCR_SERVICE_HANDLER_FACTORY_H_
+#define CHROME_BROWSER_SCREEN_AI_OCR_SERVICE_HANDLER_FACTORY_H_
+
+#include <memory>
+
+#include "base/no_destructor.h"
+#include "chrome/browser/profiles/profile_keyed_service_factory.h"
+
+class KeyedService;
+
+namespace content {
+class BrowserContext;
+}
+
+namespace screen_ai {
+
+class OcrServiceHandler;
+
+// Factory to get or create an instance of `OcrServiceHandler` for a
+// `BrowserContext`.
+class OcrServiceHandlerFactory : public ProfileKeyedServiceFactory {
+ public:
+  // Returns the handler of `context`, and creates it if needed. Returns null
+  // if `context` is null or if its profile has no handler, like the System
+  // profile.
+  static OcrServiceHandler* GetForBrowserContext(
+      content::BrowserContext* context);
+
+  static void EnsureFactoryBuilt();
+
+ private:
+  friend class base::NoDestructor<OcrServiceHandlerFactory>;
+  static OcrServiceHandlerFactory* GetInstance();
+
+  OcrServiceHandlerFactory();
+  ~OcrServiceHandlerFactory() override;
+
+  // BrowserContextKeyedServiceFactory:
+  std::unique_ptr<KeyedService> BuildServiceInstanceForBrowserContext(
+      content::BrowserContext* context) const override;
+};
+
+}  // namespace screen_ai
+
+#endif  // CHROME_BROWSER_SCREEN_AI_OCR_SERVICE_HANDLER_FACTORY_H_

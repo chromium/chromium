@@ -19,9 +19,9 @@
 #include "base/timer/timer.h"
 #include "build/build_config.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/screen_ai/ocr_service_handler.h"
+#include "chrome/browser/screen_ai/ocr_service_handler_factory.h"
 #include "chrome/browser/screen_ai/screen_ai_install_state.h"
-#include "chrome/browser/screen_ai/screen_ai_service_router.h"
-#include "chrome/browser/screen_ai/screen_ai_service_router_factory.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "components/metrics/content/subprocess_metrics_provider.h"
@@ -108,12 +108,10 @@ void WaitForStatus(scoped_refptr<screen_ai::OpticalCharacterRecognizer> ocr,
       base::Milliseconds(200));
 }
 
-void WaitForDisconnecting(screen_ai::ScreenAIServiceRouter* router,
+void WaitForDisconnecting(screen_ai::OcrServiceHandler* handler,
                           base::OnceCallback<void()> callback,
                           int remaining_tries) {
-  if (!router->IsProcessRunningForTesting(
-          screen_ai::ScreenAIServiceRouter::Service::kOCR) ||
-      !remaining_tries) {
+  if (!handler->IsProcessRunningForTesting() || !remaining_tries) {
     std::move(callback).Run();
     return;
   }
@@ -121,7 +119,7 @@ void WaitForDisconnecting(screen_ai::ScreenAIServiceRouter* router,
   // Wait more...
   base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
       FROM_HERE,
-      base::BindOnce(&WaitForDisconnecting, router, std::move(callback),
+      base::BindOnce(&WaitForDisconnecting, handler, std::move(callback),
                      remaining_tries - 1),
       kServiceIdleCheckingDelay);
 }
@@ -233,32 +231,29 @@ class OpticalCharacterRecognizerTestBase : public InProcessBrowserTest {
       return perform_ocr_future.Take();
     }
 
-    screen_ai::ScreenAIServiceRouter* router =
-        ScreenAIServiceRouterFactory::GetForBrowserContext(
-            browser()->GetProfile());
+    screen_ai::OcrServiceHandler* handler =
+        OcrServiceHandlerFactory::GetForBrowserContext(browser()->GetProfile());
 
     // If OCR service crashes while performing OCR, the callback will not be
     // called. A timer is used to check the connection state and stop the
     // waiting if connection state changes. This is done to reduce test time
     // when the test is bound to fail due to timeout.
     base::RepeatingTimer disconnect_timer;
-    if (router->IsProcessRunningForTesting(
-            screen_ai::ScreenAIServiceRouter::Service::kOCR)) {
+    if (handler->IsProcessRunningForTesting()) {
       disconnect_timer.Start(
           FROM_HERE, base::Milliseconds(100),
           base::BindRepeating(
-              [](screen_ai::ScreenAIServiceRouter* router,
+              [](screen_ai::OcrServiceHandler* handler,
                  base::test::TestFuture<mojom::VisualAnnotationPtr>* future,
                  base::RepeatingTimer* timer) {
-                if (!router->IsProcessRunningForTesting(
-                        screen_ai::ScreenAIServiceRouter::Service::kOCR)) {
+                if (!handler->IsProcessRunningForTesting()) {
                   future->SetValue(mojom::VisualAnnotation::New());
                   timer->Stop();
                   ADD_FAILURE()
                       << "OCR service disconnected while performing OCR.";
                 }
               },
-              base::Unretained(router), base::Unretained(&perform_ocr_future),
+              base::Unretained(handler), base::Unretained(&perform_ocr_future),
               base::Unretained(&disconnect_timer)));
     } else {
       perform_ocr_future.SetValue(mojom::VisualAnnotation::New());
@@ -568,27 +563,23 @@ IN_PROC_BROWSER_TEST_P(OpticalCharacterRecognizerTest,
     GTEST_SKIP() << "This test is only available when service is available";
   }
 
-  screen_ai::ScreenAIServiceRouter* router =
-      ScreenAIServiceRouterFactory::GetForBrowserContext(
-          browser()->GetProfile());
+  screen_ai::OcrServiceHandler* handler =
+      OcrServiceHandlerFactory::GetForBrowserContext(browser()->GetProfile());
 
   // Init OCR once and verify service availability.
   ASSERT_TRUE(CreateAndInitOCR(mojom::OcrClientType::kTest));
-  ASSERT_TRUE(router->IsProcessRunningForTesting(
-      screen_ai::ScreenAIServiceRouter::Service::kOCR));
+  ASSERT_TRUE(handler->IsProcessRunningForTesting());
 
   // Release it and wait for shutdown due to being idle.
   ocr_.reset();
   base::test::TestFuture<void> future;
-  WaitForDisconnecting(router, future.GetCallback(), /*remaining_tries=*/3);
+  WaitForDisconnecting(handler, future.GetCallback(), /*remaining_tries=*/3);
   ASSERT_TRUE(future.Wait());
-  ASSERT_FALSE(router->IsProcessRunningForTesting(
-      screen_ai::ScreenAIServiceRouter::Service::kOCR));
+  ASSERT_FALSE(handler->IsProcessRunningForTesting());
 
   // Init OCR again.
   ASSERT_TRUE(CreateAndInitOCR(mojom::OcrClientType::kTest));
-  ASSERT_TRUE(router->IsProcessRunningForTesting(
-      screen_ai::ScreenAIServiceRouter::Service::kOCR));
+  ASSERT_TRUE(handler->IsProcessRunningForTesting());
 
   // Perform OCR.
   SkBitmap bitmap = LoadImageFromTestFile(
@@ -896,14 +887,12 @@ IN_PROC_BROWSER_TEST_F(OpticalCharacterRecognizerResultsTest,
   }
 
   // Wait for the service to shutdown and store metrics.
-  screen_ai::ScreenAIServiceRouter* router =
-      ScreenAIServiceRouterFactory::GetForBrowserContext(
-          browser()->GetProfile());
+  screen_ai::OcrServiceHandler* handler =
+      OcrServiceHandlerFactory::GetForBrowserContext(browser()->GetProfile());
   base::test::TestFuture<void> future;
-  WaitForDisconnecting(router, future.GetCallback(), /*remaining_tries=*/3);
+  WaitForDisconnecting(handler, future.GetCallback(), /*remaining_tries=*/3);
   ASSERT_TRUE(future.Wait());
-  ASSERT_FALSE(router->IsProcessRunningForTesting(
-      screen_ai::ScreenAIServiceRouter::Service::kOCR));
+  ASSERT_FALSE(handler->IsProcessRunningForTesting());
 
   metrics::SubprocessMetricsProvider::MergeHistogramDeltasForTesting();
 
@@ -1073,14 +1062,12 @@ IN_PROC_BROWSER_TEST_F(OpticalCharacterRecognizerResultsTest,
   // Disconnect clients and wait for the service to shutdown and store metrics.
   ocr_clients[0].reset();
   ocr_clients[1].reset();
-  screen_ai::ScreenAIServiceRouter* router =
-      ScreenAIServiceRouterFactory::GetForBrowserContext(
-          browser()->GetProfile());
+  screen_ai::OcrServiceHandler* handler =
+      OcrServiceHandlerFactory::GetForBrowserContext(browser()->GetProfile());
   base::test::TestFuture<void> future;
-  WaitForDisconnecting(router, future.GetCallback(), /*remaining_tries=*/3);
+  WaitForDisconnecting(handler, future.GetCallback(), /*remaining_tries=*/3);
   ASSERT_TRUE(future.Wait());
-  ASSERT_FALSE(router->IsProcessRunningForTesting(
-      screen_ai::ScreenAIServiceRouter::Service::kOCR));
+  ASSERT_FALSE(handler->IsProcessRunningForTesting());
 
   metrics::SubprocessMetricsProvider::MergeHistogramDeltasForTesting();
 

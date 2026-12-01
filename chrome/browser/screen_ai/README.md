@@ -27,7 +27,7 @@ approaches.
    Then use `OpticalCharacterRecognizer:PerformOCR` as above.\
    Creation of the object can only be done in the UI thread.
 1. If neither of the above work, in the browser process call
-   `screen_ai:ScreenAIServiceRouterFactory:GetForBrowserContext:GetServiceStateAsync`
+   `screen_ai:OcrServiceHandlerFactory:GetForBrowserContext:GetServiceStateAsync`
    to trigger library download and service initialization and receive the result
    in a callback.\
    Once you know the service is ready, trigger connection to it in your process

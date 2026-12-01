@@ -10,7 +10,9 @@
 
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
+#include "base/types/pass_key.h"
 #include "chrome/browser/screen_ai/screen_ai_service_handler_base.h"
+#include "components/keyed_service/core/keyed_service.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "services/screen_ai/public/mojom/screen_ai_factory.mojom.h"
@@ -18,9 +20,19 @@
 
 namespace screen_ai {
 
-class OcrServiceHandler : public ScreenAIServiceHandlerBase {
+class OcrServiceHandlerFactory;
+
+// Starts the OCR service when it is needed and connects its clients to it.
+// There is one instance per profile, see `OcrServiceHandlerFactory`.
+class OcrServiceHandler : public ScreenAIServiceHandlerBase,
+                          public KeyedService {
  public:
-  explicit OcrServiceHandler(ScreenAILibraryProvider* library_provider);
+  // Only `OcrServiceHandlerFactory` can create a handler. This keeps one
+  // handler per profile, and nothing else can choose the library that the
+  // service loads before the sandbox is set up. `library_provider` must not be
+  // null and must outlive this object.
+  OcrServiceHandler(base::PassKey<OcrServiceHandlerFactory>,
+                    ScreenAILibraryProvider* library_provider);
   OcrServiceHandler(const OcrServiceHandler&) = delete;
   OcrServiceHandler& operator=(const OcrServiceHandler&) = delete;
   ~OcrServiceHandler() override;
