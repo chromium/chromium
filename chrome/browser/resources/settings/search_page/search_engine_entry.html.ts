@@ -9,16 +9,18 @@ import type {SettingsSearchEngineEntryElement} from './search_engine_entry.js';
 export function getHtml(this: SettingsSearchEngineEntryElement) {
   return html`<!--_html_template_start_-->
 <div class="list-item cr-row" part="row" role="row">
-  <span role="cell" id="name-column">
+  <span role="cell" id="name-column" part="column">
     <settings-search-engine-icon .engine="${this.engine}">
     </settings-search-engine-icon>
     <div>${this.engine.displayName}</div>
   </span>
   <span class="additional-info-column-group">
-    <span role="cell" id="shortcut-column" ?hidden="${!this.showShortcut}">
+    <span role="cell" id="shortcut-column" part="column"
+        ?hidden="${!this.showShortcut}">
       <div>${this.engine.keyword}</div>
     </span>
-    <span role="cell" id="url-column" ?hidden="${!this.showQueryUrl}">
+    <span role="cell" id="url-column" part="column"
+        ?hidden="${!this.showQueryUrl}">
       <div class="text-elide">${this.engine.url}</div>
     </span>
     <span role="cell" id="controls-column-group">

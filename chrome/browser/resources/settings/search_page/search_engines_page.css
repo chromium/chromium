@@ -15,6 +15,15 @@ settings-omnibox-extension-entry {
 }
 
 :host-context([settings-refresh-2026]) {
+  settings-subpage {
+    --cr-input-font-size: 14px;
+  }
+
+  /* Avoid inheriting the subpage's --cr-input-font-size into the dialog. */
+  settings-search-engine-edit-dialog {
+    --cr-input-font-size: initial;
+  }
+
   settings-subpage.multi-card {
     gap: 24px;
   }
@@ -29,7 +38,12 @@ settings-omnibox-extension-entry {
     border-radius: 0;
   }
 
+  #pageExplanation,
   #keyboardShortcutsTitle,
+  #keyboardShortcutsCard controlled-radio-button,
+  #noActiveEngines,
+  #noOtherEngines,
+  .no-search-results,
   .section-header-row .secondary {
     font-size: 14px;
     font-weight: 400;
