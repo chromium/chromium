@@ -1,9 +1,9 @@
 upstream {
-  commit: "1c69169e9e1811dccd6c54c532fedda300233968"
+  commit: "7b67e12355fe7da148db5c19d4261f0a498a9537"
   artifacts {
     git {
       repository: "https://github.com/google/woff2"
-      commit: "1c69169e9e1811dccd6c54c532fedda300233968"
+      commit: "7b67e12355fe7da148db5c19d4261f0a498a9537"
     }
   }
 }
@@ -12,4 +12,10 @@ stages {
     patch { copybara {} }
   }
   publish { git {} }
+}
+latest {
+  git {
+    repository: "https://github.com/google/woff2"
+    branch: "HEAD"
+  }
 }

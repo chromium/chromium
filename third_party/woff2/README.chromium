@@ -1,7 +1,7 @@
 Name: woff2
 URL: https://github.com/google/woff2
-Version: 1c69169e9e1811dccd6c54c532fedda300233968
-Revision: 1c69169e9e1811dccd6c54c532fedda300233968
+Version: N/A
+Revision: 7b67e12355fe7da148db5c19d4261f0a498a9537
 Update Mechanism: Manual
 License: MIT
 License File: src/LICENSE
@@ -18,8 +18,11 @@ Local Modifications:
 - BUILD.gn: Added.
 
 Update instructions:
-src/ is managed by Crowbar (crowbar.txtpb, copy.bara.sky). To update, change
-the upstream commit in crowbar.txtpb, then run from this directory:
-  crowbar build --no-dry-run ./
-and update Revision above. Upstream's CMake build and brotli submodule are not
-imported; BUILD.gn builds woff2 against //third_party/brotli.
+src/ is managed by Crowbar (crowbar.txtpb, copy.bara.sky). crowbar.txtpb tracks
+the head of the upstream default branch. To update by hand, run from this
+directory:
+  crowbar resolve --no-dry-run ./
+  crowbar promote --no-dry-run ./
+(promote takes the newest resolved upstream once its bake-in period has passed;
+it also updates src/ and Revision above). Upstream's CMake build and brotli
+submodule are not imported; BUILD.gn builds woff2 against //third_party/brotli.
