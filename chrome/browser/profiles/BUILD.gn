@@ -12,6 +12,7 @@ import("//components/on_device_translation/buildflags/features.gni")
 import("//components/signin/features.gni")
 import("//components/spellcheck/spellcheck_build_features.gni")
 import("//extensions/buildflags/buildflags.gni")
+import("//services/screen_ai/buildflags/features.gni")
 import("//third_party/blink/public/public_features.gni")
 
 # This target should be the default place for adding public interface things
@@ -933,6 +934,7 @@ source_set("profiles_extra_parts_impl") {
     "//components/sync/base:features",
     "//media",
     "//services/network/public/cpp",
+    "//services/screen_ai/buildflags",
     "//third_party/blink/public:buildflags",
     "//ui/webui:buildflags",
   ]
@@ -971,8 +973,6 @@ source_set("profiles_extra_parts_impl") {
       "//chrome/browser/profile_resetter",
       "//chrome/browser/record_replay",
       "//chrome/browser/record_replay:impl",
-      "//chrome/browser/screen_ai:main_content_extraction_service_handler",
-      "//chrome/browser/screen_ai:ocr_service_handler",
       "//chrome/browser/search",
       "//chrome/browser/search_engine_choice",
       "//chrome/browser/sharing_hub",
@@ -1029,6 +1029,13 @@ source_set("profiles_extra_parts_impl") {
 
   if (enable_smart_card) {
     deps += [ "//chrome/browser/smart_card" ]
+  }
+
+  if (enable_screen_ai_service) {
+    deps += [
+      "//chrome/browser/screen_ai:main_content_extraction_service_handler",
+      "//chrome/browser/screen_ai:ocr_service_handler",
+    ]
   }
 
   if (!is_chromeos) {

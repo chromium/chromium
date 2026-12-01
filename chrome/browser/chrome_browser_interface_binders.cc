@@ -72,6 +72,7 @@
 #include "mojo/public/cpp/bindings/self_owned_receiver.h"
 #include "pdf/buildflags.h"
 #include "services/image_annotation/public/mojom/image_annotation.mojom.h"
+#include "services/screen_ai/buildflags/buildflags.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/features_generated.h"
 #include "third_party/blink/public/mojom/credentialmanagement/credential_manager.mojom.h"
@@ -97,14 +98,17 @@
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
     BUILDFLAG(IS_CHROMEOS)
+#include "chrome/browser/web_applications/sub_apps/sub_apps_service_impl.h"
+#endif
+
+#if BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
 #include "chrome/browser/screen_ai/main_content_extraction_service_handler.h"
 #include "chrome/browser/screen_ai/main_content_extraction_service_handler_factory.h"
 #include "chrome/browser/screen_ai/ocr_service_handler.h"
 #include "chrome/browser/screen_ai/ocr_service_handler_factory.h"
 #include "chrome/browser/text_detection/text_detection_impl.h"
-#include "chrome/browser/web_applications/sub_apps/sub_apps_service_impl.h"
 #include "services/shape_detection/public/mojom/textdetection.mojom.h"
-#endif
+#endif  // BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
 
 #if BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/facilitated_payments/payment_link_handler_binder.h"
@@ -447,8 +451,7 @@ void BindMediaFoundationPreferences(
 }
 #endif  // BUILDFLAG(IS_WIN)
 
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || \
-    BUILDFLAG(IS_WIN)
+#if BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
 void BindScreenAIAnnotator(
     content::RenderFrameHost* frame_host,
     mojo::PendingReceiver<screen_ai::mojom::ScreenAIAnnotator> receiver) {
@@ -478,7 +481,7 @@ void BindTextDetection(
     mojo::PendingReceiver<shape_detection::mojom::TextDetection> receiver) {
   text_detection::TextDetectionImpl::Create(frame_host, std::move(receiver));
 }
-#endif
+#endif  // BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
 
 void BindModelBroker(
     content::RenderFrameHost* frame_host,
@@ -649,14 +652,16 @@ void PopulateChromeFrameBinders(
     map->Add<blink::mojom::SubAppsService>(
         &web_app::SubAppsServiceImpl::CreateIfAllowed);
   }
+#endif
 
+#if BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
   map->Add<screen_ai::mojom::ScreenAIAnnotator>(&BindScreenAIAnnotator);
 
   map->Add<screen_ai::mojom::Screen2xMainContentExtractor>(
       &BindScreen2xMainContentExtractor);
 
   map->Add<shape_detection::mojom::TextDetection>(&BindTextDetection);
-#endif
+#endif  // BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
 
 #if BUILDFLAG(IS_WIN)
   map->Add<media::mojom::MediaFoundationPreferences>(

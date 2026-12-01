@@ -1452,6 +1452,7 @@ source_set("core") {
     "//services/device/public/cpp/geolocation",
     "//services/device/public/cpp/geolocation:buildflags",
     "//services/metrics",
+    "//services/screen_ai/buildflags",
     "//ui/base:ozone_buildflags",
     "//ui/display/util",
     "//ui/events/blink:blink_features",
@@ -3055,8 +3056,6 @@ source_set("browser") {
       "//chrome/browser/profile_resetter:impl",
       "//chrome/browser/record_replay",
       "//chrome/browser/record_replay:impl",
-      "//chrome/browser/screen_ai:main_content_extraction_service_handler",
-      "//chrome/browser/screen_ai:ocr_service_handler",
       "//chrome/browser/sharing_hub",
       "//chrome/browser/sharing_hub:impl",
       "//chrome/browser/smart_card",
@@ -3355,6 +3354,12 @@ source_set("browser") {
     if (safe_browsing_mode != 0) {
       deps += [ "//chrome/browser/safe_browsing/suspicious_site_warnings" ]
     }
+  }
+  if (enable_screen_ai_service) {
+    deps += [
+      "//chrome/browser/screen_ai:main_content_extraction_service_handler",
+      "//chrome/browser/screen_ai:ocr_service_handler",
+    ]
   }
   if (!is_android || enable_webui_ntp) {
     public_deps += [

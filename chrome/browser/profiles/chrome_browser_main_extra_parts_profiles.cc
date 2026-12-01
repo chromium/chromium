@@ -331,6 +331,7 @@
 #include "pdf/buildflags.h"
 #include "printing/buildflags/buildflags.h"
 #include "services/network/public/cpp/features.h"
+#include "services/screen_ai/buildflags/buildflags.h"
 #include "third_party/blink/public/common/features_generated.h"
 #include "third_party/blink/public/public_buildflags.h"
 #include "ui/base/device_form_factor.h"
@@ -397,8 +398,6 @@
 #include "chrome/browser/record_replay/task_parameters_extractor_factory.h"
 #include "chrome/browser/record_replay/task_service_factory.h"
 #include "chrome/browser/record_replay/task_store_factory.h"
-#include "chrome/browser/screen_ai/main_content_extraction_service_handler_factory.h"
-#include "chrome/browser/screen_ai/ocr_service_handler_factory.h"
 #include "chrome/browser/search_engine_choice/search_engine_choice_dialog_service_factory.h"
 #include "chrome/browser/speech/speech_recognition_client_browser_interface_factory.h"
 #include "chrome/browser/speech/speech_recognition_service_factory.h"
@@ -597,6 +596,11 @@
 
 #if BUILDFLAG(ENABLE_PLUGINS)
 #include "chrome/browser/plugins/plugin_info_host_impl.h"
+#endif
+
+#if BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
+#include "chrome/browser/screen_ai/main_content_extraction_service_handler_factory.h"
+#include "chrome/browser/screen_ai/ocr_service_handler_factory.h"
 #endif
 
 #if BUILDFLAG(ENABLE_SESSION_SERVICE)
@@ -1427,6 +1431,8 @@ void ChromeBrowserMainExtraPartsProfiles::
   SafetyHubMenuNotificationServiceFactory::GetInstance();
 #if !BUILDFLAG(IS_ANDROID)
   SafetyHubHatsServiceFactory::GetInstance();
+#endif
+#if BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
   screen_ai::MainContentExtractionServiceHandlerFactory::EnsureFactoryBuilt();
   screen_ai::OcrServiceHandlerFactory::EnsureFactoryBuilt();
 #endif
