@@ -220,6 +220,8 @@ public class ExternalNavigationHandler implements ExternalNavigationHelper {
      * dismissal due to user action or navigation events.
      */
     abstract class InterstitialDialogDelegate implements ModalDialogProperties.Controller {
+        private final ModalDialogManager mModalDialogManager =
+                assumeNonNull(ExternalNavigationHandler.this.mModalDialogManager);
         protected final Context mContext;
         protected final long mNavigationId;
         protected final Intent mIntent;
@@ -708,7 +710,7 @@ public class ExternalNavigationHandler implements ExternalNavigationHelper {
 
     public static boolean sAllowIntentsToSelfForTesting;
     private final ExternalNavigationDelegate mDelegate;
-    private final ModalDialogManager mModalDialogManager;
+    private final @Nullable ModalDialogManager mModalDialogManager;
     @VisibleForTesting protected @Nullable IncognitoDialogDelegate mIncognitoDialogDelegate;
 
     @VisibleForTesting
@@ -722,7 +724,7 @@ public class ExternalNavigationHandler implements ExternalNavigationHelper {
     public ExternalNavigationHandler(ExternalNavigationDelegate delegate) {
         mDelegate = delegate;
         WindowAndroid windowAndroid = assumeNonNull(mDelegate.getWindowAndroid());
-        mModalDialogManager = assumeNonNull(windowAndroid.getModalDialogManager());
+        mModalDialogManager = windowAndroid.getModalDialogManager();
         mDelegate.setExternalNavigationHelper(this);
     }
 
@@ -2278,6 +2280,11 @@ public class ExternalNavigationHandler implements ExternalNavigationHelper {
         Origin origin = params.getInitiatorOrigin();
         if (origin != null && origin.isOpaque()) {
             if (debug()) Log.i(TAG, "Blocking Digital Credentials intent due to opaque origin");
+            return OverrideUrlLoadingResult.forNoOverride();
+        }
+
+        if (mModalDialogManager == null) {
+            if (debug()) Log.i(TAG, "No ModalDialogManager for the Digital Credentials warning");
             return OverrideUrlLoadingResult.forNoOverride();
         }
 
