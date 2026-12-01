@@ -173,6 +173,7 @@ export enum ToolbarEvent {
   IMAGES = 'images-toggle',
   PIN = 'pin-toggle',
   VOICE = 'select-voice',
+  CANDIDATE_VOICE = 'select-candidate-voice',
   LANGUAGE_TOGGLE = 'voice-language-toggle',
   LANGUAGE_SELECTED = 'voice-language-selected',
   PLAY_PREVIEW = 'preview-voice',

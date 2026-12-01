@@ -123,12 +123,15 @@ suite('VoiceSelectionDialog', () => {
     await setAvailableVoicesAndEnabledLangs(
         [googleNaturalVoice, googleStandardVoice, googleItalianVoice]);
     dialog.selectedVoice = googleNaturalVoice;
+    await microtasksFinished();
   });
 
   // Clearing the DOM doesn't close a modal dialog, so close it here.
-  teardown(() => {
-    if (dialog.isConnected) {
+  teardown(async () => {
+    if (dialog.isConnected && dialog.$.voiceSelectionDialog.open) {
+      const closePromise = eventToPromise('close', dialog);
       dialog.close();
+      await closePromise;
     }
   });
 
@@ -212,16 +215,21 @@ suite('VoiceSelectionDialog', () => {
       });
 
   test(
-      'clicking radio button stages candidate selection without firing event',
+      'clicking radio button stages candidate selection and fires candidate' +
+          ' voice event without committing',
       async () => {
         await drawDialog();
         let voiceFired = false;
         dialog.addEventListener(ToolbarEvent.VOICE, () => {
           voiceFired = true;
         });
+        const candidateVoicePromise =
+            eventToPromise<CustomEvent<{candidateVoice: SpeechSynthesisVoice}>>(
+                ToolbarEvent.CANDIDATE_VOICE, dialog);
 
         const standardVoiceItem = getDropdownItemForVoice(googleStandardVoice);
         standardVoiceItem.click();
+        const candidateEvent = await candidateVoicePromise;
         await microtasksFinished();
 
         const naturalItem = getDropdownItemForVoice(googleNaturalVoice);
@@ -231,6 +239,9 @@ suite('VoiceSelectionDialog', () => {
         assertTrue(updatedStandardItem.checked);
         assertFalse(naturalItem.checked);
         assertEquals(googleStandardVoice.name, getRadioGroup().selected);
+        assertEquals(
+            googleStandardVoice.name,
+            candidateEvent.detail.candidateVoice.name);
         assertFalse(voiceFired);
         assertTrue(dialog.$.voiceSelectionDialog.open);
       });
@@ -276,23 +287,24 @@ suite('VoiceSelectionDialog', () => {
     assertFalse(dialog.$.voiceSelectionDialog.open);
   });
 
-  test('clicking Save without changes does not fire event', async () => {
-    await drawDialog();
+  test(
+      'clicking Save without changes fires voice event and closes dialog',
+      async () => {
+        await drawDialog();
 
-    let voiceFired = false;
-    dialog.addEventListener(ToolbarEvent.VOICE, () => {
-      voiceFired = true;
-    });
+        const voiceEventPromise =
+            eventToPromise<CustomEvent<{selectedVoice: SpeechSynthesisVoice}>>(
+                ToolbarEvent.VOICE, dialog);
 
-    const saveBtn =
-        dialog.$.voiceSelectionDialog.querySelector<CrButtonElement>(
-            '#saveButton')!;
-    saveBtn.click();
-    await microtasksFinished();
+        const saveBtn =
+            dialog.$.voiceSelectionDialog.querySelector<CrButtonElement>(
+                '#saveButton')!;
+        saveBtn.click();
+        const event = await voiceEventPromise;
 
-    assertFalse(voiceFired);
-    assertEquals(0, metrics.getCallCount('recordSpeechSettingsChange'));
-  });
+        assertEquals(googleNaturalVoice.name, event.detail.selectedVoice.name);
+        assertFalse(dialog.$.voiceSelectionDialog.open);
+      });
 
   test('clicking Cancel discards staged voice and closes dialog', async () => {
     await drawDialog();
@@ -306,11 +318,12 @@ suite('VoiceSelectionDialog', () => {
     standardVoiceItem.click();
     await microtasksFinished();
 
+    const closePromise = eventToPromise('close', dialog);
     const cancelBtn =
         dialog.$.voiceSelectionDialog.querySelector<CrButtonElement>(
             '#cancelButton')!;
     cancelBtn.click();
-    await microtasksFinished();
+    await closePromise;
 
     assertFalse(voiceFired);
     assertFalse(dialog.$.voiceSelectionDialog.open);
@@ -324,8 +337,10 @@ suite('VoiceSelectionDialog', () => {
     standardVoiceItem.click();
     await microtasksFinished();
 
+    const closePromise = eventToPromise('close', dialog);
     dialog.$.voiceSelectionDialog.dispatchEvent(new Event('cancel'));
     dialog.close();
+    await closePromise;
     await microtasksFinished();
 
     const naturalItem = getDropdownItemForVoice(googleNaturalVoice);
@@ -482,6 +497,77 @@ suite('VoiceSelectionDialog', () => {
 
     assertEquals(null, event.detail.previewVoice);
   });
+
+  test(
+      'closing dialog without active preview does not fire preview stop',
+      async () => {
+        await drawDialog();
+        let previewFired = false;
+        dialog.addEventListener(ToolbarEvent.PLAY_PREVIEW, () => {
+          previewFired = true;
+        });
+
+        const closePromise = eventToPromise('close', dialog);
+        dialog.close();
+        await closePromise;
+
+        assertFalse(previewFired);
+      });
+
+  test(
+      'selecting radio button stops active preview before staging candidate',
+      async () => {
+        await drawDialog();
+        const previewBtn = getPreviewButtonForVoice(googleNaturalVoice);
+        const mockTimer = new MockTimer();
+        mockTimer.install();
+        previewBtn.click();
+        mockTimer.tick(spinnerDebounceTimeout);
+        mockTimer.uninstall();
+        await microtasksFinished();
+        const stopPreviewPromise = eventToPromise<
+            CustomEvent<{previewVoice: SpeechSynthesisVoice | null}>>(
+            ToolbarEvent.PLAY_PREVIEW, dialog);
+
+        const standardVoiceItem = getDropdownItemForVoice(googleStandardVoice);
+        standardVoiceItem.click();
+        const event = await stopPreviewPromise;
+
+        assertEquals(null, event.detail.previewVoice);
+      });
+
+  test(
+      'forward arrow from unselected preview button stops preview and fires' +
+          ' candidate voice event',
+      async () => {
+        await drawDialog();
+        const standardPreview = getPreviewButtonForVoice(googleStandardVoice);
+        const mockTimer = new MockTimer();
+        mockTimer.install();
+        standardPreview.click();
+        mockTimer.tick(spinnerDebounceTimeout);
+        mockTimer.uninstall();
+        await microtasksFinished();
+
+        const stopPreviewPromise = eventToPromise<
+            CustomEvent<{previewVoice: SpeechSynthesisVoice | null}>>(
+            ToolbarEvent.PLAY_PREVIEW, dialog);
+        const candidateVoicePromise =
+            eventToPromise<CustomEvent<{candidateVoice: SpeechSynthesisVoice}>>(
+                ToolbarEvent.CANDIDATE_VOICE, dialog);
+
+        standardPreview.focus();
+        dispatchKeyDown(standardPreview, 'ArrowRight');
+        const [stopEvent, candidateEvent] =
+            await Promise.all([stopPreviewPromise, candidateVoicePromise]);
+        await microtasksFinished();
+
+        assertEquals(null, stopEvent.detail.previewVoice);
+        assertEquals(
+            googleStandardVoice.name,
+            candidateEvent.detail.candidateVoice.name);
+        assertEquals(googleStandardVoice.name, getRadioGroup().selected);
+      });
 
   test(
       'displays download notifications from notification manager', async () => {

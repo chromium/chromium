@@ -4,12 +4,14 @@
 
 import {loadTimeData} from '//resources/js/load_time_data.js';
 
+import type {VisualBrowserProxy} from '../app/visual_browser_proxy.js';
+import {VisualBrowserProxyImpl} from '../app/visual_browser_proxy.js';
 import {NodeStore} from '../content/node_store.js';
 import type {ContentPosition} from '../content/read_anything_types.js';
 import {ContentPositionSource, PendingLineFocusPosition} from '../content/read_anything_types.js';
 import {getWordCount, playFromSelectionTimeout} from '../shared/common.js';
 import type {MetricsBrowserProxy} from '../shared/metrics_browser_proxy.js';
-import {MetricsBrowserProxyImpl} from '../shared/metrics_browser_proxy.js';
+import {MetricsBrowserProxyImpl, ReadAloudSettingsChange} from '../shared/metrics_browser_proxy.js';
 import {ReadAnythingLogger, SpeechControls} from '../shared/read_anything_logger.js';
 import {getNextValidNodeFromPosition} from '../shared/tree_traversal.js';
 
@@ -26,6 +28,7 @@ import {PauseActionSource, SpeechEngineState, SpeechModel} from './speech_model.
 import type {SpeechPlayingState} from './speech_model.js';
 import {getCurrentSpeechRate, isInvalidHighlightForWordHighlighting} from './speech_presentation_rules.js';
 import {VoiceLanguageController} from './voice_language_controller.js';
+import {areVoicesEqual} from './voice_language_conversions.js';
 import {WordBoundaries} from './word_boundaries.js';
 
 // The maximum speech length that should be used with remote voices
@@ -57,6 +60,8 @@ export class SpeechController {
       AudioBrowserProxyImpl.getInstance();
   private metricsBrowserProxy_: MetricsBrowserProxy =
       MetricsBrowserProxyImpl.getInstance();
+  private visualBrowserProxy_: VisualBrowserProxy =
+      VisualBrowserProxyImpl.getInstance();
   private model_: SpeechModel = new SpeechModel();
   private speech_: SpeechBrowserProxy = SpeechBrowserProxyImpl.getInstance();
   private logger_: ReadAnythingLogger = ReadAnythingLogger.getInstance();
@@ -70,6 +75,7 @@ export class SpeechController {
   private readAloudModel_: ReadAloudModel = getReadAloudModel();
   private engineTimeoutId_: number|null = null;
   private engineRecoveryTimeoutId_: number|null = null;
+  private suppressSpeechRestart_: boolean = false;
 
   constructor() {
     // Send over the initial state.
@@ -279,19 +285,118 @@ export class SpeechController {
     this.onSpeechSettingsChange();
   }
 
+  getActiveVoice(): SpeechSynthesisVoice|null {
+    return this.model_.getCandidateVoice() ??
+        this.voiceLanguageController_.getCurrentVoice();
+  }
+
   onVoiceSelected(selectedVoice: SpeechSynthesisVoice) {
     const currentVoice = this.voiceLanguageController_.getCurrentVoice();
-    this.logger_.logVoiceLanguageChange(currentVoice, selectedVoice);
-    this.voiceLanguageController_.setUserPreferredVoice(selectedVoice);
+    if (!this.visualBrowserProxy_.isReadAnythingImprovedUiEnabled()) {
+      this.logger_.logSpeechSettingsChange(
+          ReadAloudSettingsChange.VOICE_NAME_CHANGE);
+      this.logger_.logVoiceLanguageChange(currentVoice, selectedVoice);
+      this.voiceLanguageController_.setUserPreferredVoice(selectedVoice);
+      if (currentVoice?.lang.toLowerCase() !==
+          selectedVoice.lang.toLowerCase()) {
+        this.wordBoundaries_.setNotSupported();
+      }
+      return;
+    }
 
+    if (areVoicesEqual(currentVoice, selectedVoice)) {
+      this.clearCandidateVoice_();
+      return;
+    }
+    const candidateVoice = this.model_.getCandidateVoice();
+    this.model_.setCandidateVoice(null);
+    this.logger_.logSpeechSettingsChange(
+        ReadAloudSettingsChange.VOICE_NAME_CHANGE);
+    this.logger_.logVoiceLanguageChange(currentVoice, selectedVoice);
+
+    // When speech is active (or resuming after a preview), the candidate switch
+    // already reset word boundaries against `currentVoice`, so compare against
+    // `candidateVoice` to avoid resetting them again on Save.
+    const lastSpokenVoice = (candidateVoice &&
+                             (this.isSpeechActive() ||
+                              this.model_.getResumeSpeechOnVoiceMenuClose())) ?
+        candidateVoice :
+        currentVoice;
+    this.resetWordBoundariesOnLocaleChange_(
+        lastSpokenVoice, selectedVoice, /* force= */ true);
+
+    // setUserPreferredVoice() synchronously triggers onSpeechSettingsChange().
+    // Skip restarting speech if Save is committing the candidate voice that is
+    // already playing.
+    const alreadySpeakingSelectedVoice =
+        this.isSpeechActive() && areVoicesEqual(candidateVoice, selectedVoice);
+    if (alreadySpeakingSelectedVoice) {
+      this.suppressSpeechRestart_ = true;
+    }
+    try {
+      this.voiceLanguageController_.setUserPreferredVoice(selectedVoice);
+    } finally {
+      this.suppressSpeechRestart_ = false;
+    }
+  }
+
+  onCandidateVoiceSelected(candidateVoice: SpeechSynthesisVoice) {
+    if (!this.visualBrowserProxy_.isReadAnythingImprovedUiEnabled()) {
+      return;
+    }
+    const previousVoice = this.getActiveVoice();
+    if (areVoicesEqual(previousVoice, candidateVoice)) {
+      return;
+    }
+    this.resetWordBoundariesOnLocaleChange_(
+        previousVoice, candidateVoice, /* force= */ false);
+    this.model_.setCandidateVoice(candidateVoice);
+    if (this.isSpeechActive() ||
+        this.model_.getResumeSpeechOnVoiceMenuClose()) {
+      this.restartSpeech_();
+    }
+  }
+
+  private resetWordBoundariesOnLocaleChange_(
+      previousVoice: SpeechSynthesisVoice|null,
+      nextVoice: SpeechSynthesisVoice|null, force: boolean) {
     // If the locales are identical, the voices are likely from the same
     // TTS engine, therefore, we don't need to reset the word boundary state.
-    if (currentVoice?.lang.toLowerCase() !== selectedVoice.lang.toLowerCase()) {
+    if ((force || this.isSpeechActive() ||
+         this.model_.getResumeSpeechOnVoiceMenuClose()) &&
+        previousVoice?.lang.toLowerCase() !== nextVoice?.lang.toLowerCase()) {
+      // Clear stale speechUtteranceStartIndex offsets before marking word
+      // boundaries unsupported, since the new locale restarts from index 0.
+      this.wordBoundaries_.resetToDefaultState();
       this.wordBoundaries_.setNotSupported();
     }
   }
 
+  private clearCandidateVoice_() {
+    const candidateVoice = this.model_.getCandidateVoice();
+    this.model_.setCandidateVoice(null);
+    const committedVoice = this.voiceLanguageController_.getCurrentVoice();
+    if (candidateVoice && !areVoicesEqual(candidateVoice, committedVoice)) {
+      this.resetWordBoundariesOnLocaleChange_(
+          candidateVoice, committedVoice, /* force= */ false);
+      if (this.isSpeechActive()) {
+        this.restartSpeech_();
+      }
+    }
+  }
+
+  private restartSpeech_() {
+    if (!this.isSpeechTreeInitialized() || !this.hasSpeechBeenTriggered()) {
+      return;
+    }
+    this.stopSpeech_(PauseActionSource.VOICE_SETTINGS_CHANGE);
+    this.resumeSpeech_();
+  }
+
   onSpeechSettingsChange(): void {
+    if (this.suppressSpeechRestart_) {
+      return;
+    }
     // Don't call stopSpeech() if the speech tree hasn't been initialized or
     // if speech hasn't been triggered yet.
     if (!this.isSpeechTreeInitialized() || !this.hasSpeechBeenTriggered()) {
@@ -372,7 +477,7 @@ export class SpeechController {
   // that the highlighter is always informed of the change.
   private moveToNextGranularity_() {
     this.highlighter_.onWillMoveToNextGranularity(
-        this.readAloudModel_.getCurrentTextSegments());
+        this.readAloudModel_.getCurrentTextSegments(), this.getActiveVoice());
     this.readAloudModel_.moveSpeechForward();
   }
 
@@ -600,7 +705,7 @@ export class SpeechController {
   // Requests phrase boundaries for the upcoming sentences so they're ready by
   // the time they're highlighted.
   private maybePrefetchPhraseBoundaries_() {
-    if (this.highlighter_.willHighlightPhrases()) {
+    if (this.highlighter_.willHighlightPhrases(this.getActiveVoice())) {
       this.readAloudModel_.prefetchPhraseBoundaries();
     }
   }
@@ -842,7 +947,8 @@ export class SpeechController {
   }
 
   private speakMessage_(message: SpeechSynthesisUtterance) {
-    const voice = this.voiceLanguageController_.getCurrentVoiceOrDefault();
+    const voice = this.model_.getCandidateVoice() ??
+        this.voiceLanguageController_.getCurrentVoiceOrDefault();
     if (!voice) {
       // TODO: crbug.com/40927698 - Handle when no voices are available.
       return;
@@ -898,10 +1004,17 @@ export class SpeechController {
   }
 
   onVoiceMenuOpen() {
+    if (this.visualBrowserProxy_.isReadAnythingImprovedUiEnabled()) {
+      this.model_.setCandidateVoice(null);
+    }
     this.model_.setResumeSpeechOnVoiceMenuClose(this.isSpeechActive());
   }
 
   onVoiceMenuClose() {
+    if (this.visualBrowserProxy_.isReadAnythingImprovedUiEnabled()) {
+      this.clearCandidateVoice_();
+    }
+
     // TODO: crbug.com/323912186 - Handle when menu is closed mid-preview and
     // the user presses play/pause button.
     if (!this.isSpeechActive() &&
@@ -1110,11 +1223,12 @@ export class SpeechController {
       });
     }
     return this.highlighter_.highlightCurrentGranularity(
-        segments, scrollIntoView, shouldUpdateSentenceHighlight);
+        segments, scrollIntoView, shouldUpdateSentenceHighlight,
+        this.getActiveVoice());
   }
 
   private isTextTooLong_(text: string): boolean {
-    return !this.voiceLanguageController_.getCurrentVoice()?.localService &&
+    return !this.getActiveVoice()?.localService &&
         text.length > MAX_SPEECH_LENGTH;
   }
 
@@ -1224,8 +1338,7 @@ export class SpeechController {
       if (sessionDuration > 0) {
         this.model_.addPagePlaybackTime(sessionDuration);
       }
-      this.logger_.logSpeechPlaySession(
-          startTime, this.voiceLanguageController_.getCurrentVoice());
+      this.logger_.logSpeechPlaySession(startTime, this.getActiveVoice());
       this.model_.setPlaySessionStartTime(null);
     }
   }

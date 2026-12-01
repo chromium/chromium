@@ -41,8 +41,11 @@ export class ReadAloudHighlighter {
   // highlighting is used, or null otherwise.
   highlightCurrentGranularity(
       sentenceSegments: Segment[], scrollIntoView: boolean,
-      shouldUpdateSentenceHighlight: boolean): Segment[]|null {
-    const highlightGranularity = this.getEffectiveHighlightingGranularity_();
+      shouldUpdateSentenceHighlight: boolean,
+      activeVoice: SpeechSynthesisVoice|
+      null = this.voiceLanguageController_.getCurrentVoice()): Segment[]|null {
+    const highlightGranularity =
+        this.getEffectiveHighlightingGranularity_(activeVoice);
     switch (highlightGranularity) {
       case this.audioBrowserProxy_.getNoHighlighting():
       // Even without highlighting, we may still need to calculate the sentence
@@ -69,8 +72,12 @@ export class ReadAloudHighlighter {
     }
   }
 
-  onWillMoveToNextGranularity(segments: Segment[]) {
-    const highlightGranularity = this.getEffectiveHighlightingGranularity_();
+  onWillMoveToNextGranularity(
+      segments: Segment[],
+      activeVoice: SpeechSynthesisVoice|
+      null = this.voiceLanguageController_.getCurrentVoice()) {
+    const highlightGranularity =
+        this.getEffectiveHighlightingGranularity_(activeVoice);
     if (highlightGranularity !==
         this.audioBrowserProxy_.getSentenceHighlighting()) {
       // When we're about to move to the next granularity, ensure the rest of
@@ -124,12 +131,15 @@ export class ReadAloudHighlighter {
   // Returns whether phrases will be highlighted, after accounting for the
   // selected granularity, whether phrase highlighting is enabled, and the
   // speech rate, voice, and language.
-  willHighlightPhrases(): boolean {
-    return this.getEffectiveHighlightingGranularity_() ===
+  willHighlightPhrases(
+      activeVoice: SpeechSynthesisVoice|
+      null = this.voiceLanguageController_.getCurrentVoice()): boolean {
+    return this.getEffectiveHighlightingGranularity_(activeVoice) ===
         this.audioBrowserProxy_.getPhraseHighlighting();
   }
 
-  private getEffectiveHighlightingGranularity_(): number {
+  private getEffectiveHighlightingGranularity_(
+      activeVoice: SpeechSynthesisVoice|null): number {
     // Parse all of the conditions that control highlighting and return the
     // effective highlighting granularity.
     const highlight = this.audioBrowserProxy_.getHighlightGranularity();
@@ -139,7 +149,7 @@ export class ReadAloudHighlighter {
     }
 
     if (this.wordBoundaries_.notSupported() ||
-        hasEspeakIdentifier(this.voiceLanguageController_.getCurrentVoice())) {
+        hasEspeakIdentifier(activeVoice)) {
       // Fall back where word highlighting is not possible. Since espeak
       // boundaries are different than Google TTS word boundaries, fall back
       // to sentence boundaries in that case too.

@@ -584,6 +584,112 @@ suite('AppReceivesToolbarChanges', () => {
         await metrics.whenCalled('recordSpeechSettingsChange'));
   });
 
+  test(
+      'on candidate voice selected while playing, switches voice without' +
+          ' logging settings change',
+      async () => {
+        visualBrowserProxy.readAnythingImprovedUiEnabled = true;
+        setupBasicSpeech(speech);
+        readAloudModel.setInitialized(true);
+        const node = setContent('we mean no harm', readAloudModel);
+        app.$.container.appendChild(node);
+        const committedVoice =
+            createSpeechSynthesisVoice({lang: 'en-us', name: 'Beagle'});
+        const candidateVoice =
+            createSpeechSynthesisVoice({lang: 'es-us', name: 'Poodle'});
+        voiceLanguageController.setUserPreferredVoice(committedVoice);
+        await emitPlayPause();
+        metrics.reset();
+        speech.reset();
+
+        emitEvent(
+            app, ToolbarEvent.CANDIDATE_VOICE, {detail: {candidateVoice}});
+        await microtasksFinished();
+
+        assertEquals(candidateVoice, speechController.getActiveVoice());
+        assertEquals(committedVoice, voiceLanguageController.getCurrentVoice());
+        assertEquals(1, speech.getCallCount('speak'));
+        assertEquals(0, metrics.getCallCount('recordSpeechSettingsChange'));
+      });
+
+  test(
+      'on candidate voice selected with improved UI disabled, does not' +
+          ' switch voice',
+      async () => {
+        visualBrowserProxy.readAnythingImprovedUiEnabled = false;
+        const committedVoice =
+            createSpeechSynthesisVoice({lang: 'en-us', name: 'Beagle'});
+        const candidateVoice =
+            createSpeechSynthesisVoice({lang: 'es-us', name: 'Poodle'});
+        voiceLanguageController.setUserPreferredVoice(committedVoice);
+
+        emitEvent(
+            app, ToolbarEvent.CANDIDATE_VOICE, {detail: {candidateVoice}});
+        await microtasksFinished();
+
+        assertEquals(committedVoice, speechController.getActiveVoice());
+        assertEquals(committedVoice, voiceLanguageController.getCurrentVoice());
+      });
+
+  test(
+      'on voice saved after candidate voice selected, logs change without' +
+          ' restarting speech',
+      async () => {
+        visualBrowserProxy.readAnythingImprovedUiEnabled = true;
+        setupBasicSpeech(speech);
+        readAloudModel.setInitialized(true);
+        const node = setContent('we mean no harm', readAloudModel);
+        app.$.container.appendChild(node);
+        const committedVoice =
+            createSpeechSynthesisVoice({lang: 'en-us', name: 'Beagle'});
+        const candidateVoice =
+            createSpeechSynthesisVoice({lang: 'es-us', name: 'Poodle'});
+        voiceLanguageController.setUserPreferredVoice(committedVoice);
+        await emitPlayPause();
+        emitEvent(
+            app, ToolbarEvent.CANDIDATE_VOICE, {detail: {candidateVoice}});
+        await microtasksFinished();
+        metrics.reset();
+        speech.reset();
+
+        emitEvent(
+            app, ToolbarEvent.VOICE, {detail: {selectedVoice: candidateVoice}});
+        await microtasksFinished();
+
+        assertEquals(candidateVoice, speechController.getActiveVoice());
+        assertEquals(candidateVoice, voiceLanguageController.getCurrentVoice());
+        assertEquals(0, speech.getCallCount('speak'));
+        assertEquals(
+            ReadAloudSettingsChange.VOICE_NAME_CHANGE,
+            await metrics.whenCalled('recordSpeechSettingsChange'));
+      });
+
+  test(
+      'on voice saved without net change, does not log settings change',
+      async () => {
+        visualBrowserProxy.readAnythingImprovedUiEnabled = true;
+        const committedVoice =
+            createSpeechSynthesisVoice({lang: 'en-us', name: 'Beagle'});
+        const candidateVoice =
+            createSpeechSynthesisVoice({lang: 'es-us', name: 'Poodle'});
+        voiceLanguageController.setUserPreferredVoice(committedVoice);
+        emitEvent(
+            app, ToolbarEvent.CANDIDATE_VOICE, {detail: {candidateVoice}});
+        emitEvent(
+            app, ToolbarEvent.CANDIDATE_VOICE,
+            {detail: {candidateVoice: committedVoice}});
+        await microtasksFinished();
+        metrics.reset();
+
+        emitEvent(
+            app, ToolbarEvent.VOICE, {detail: {selectedVoice: committedVoice}});
+        await microtasksFinished();
+
+        assertEquals(committedVoice, speechController.getActiveVoice());
+        assertEquals(committedVoice, voiceLanguageController.getCurrentVoice());
+        assertEquals(0, metrics.getCallCount('recordSpeechSettingsChange'));
+      });
+
   test('on language selected, accent change is logged', async () => {
     emitEvent(
         app, ToolbarEvent.LANGUAGE_SELECTED, {detail: {language: 'en-us'}});

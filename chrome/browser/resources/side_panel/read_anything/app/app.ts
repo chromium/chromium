@@ -664,9 +664,18 @@ export class AppElement extends AppElementBase implements SpeechListener,
       event: CustomEvent<{selectedVoice: SpeechSynthesisVoice}>) {
     event.preventDefault();
     event.stopPropagation();
-    this.logger_.logSpeechSettingsChange(
-        ReadAloudSettingsChange.VOICE_NAME_CHANGE);
     this.speechController_.onVoiceSelected(event.detail.selectedVoice);
+  }
+
+  protected onSelectCandidateVoice_(
+      event: CustomEvent<{candidateVoice: SpeechSynthesisVoice}>) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!this.visualBrowserProxy_.isReadAnythingImprovedUiEnabled()) {
+      return;
+    }
+    this.speechController_.onCandidateVoiceSelected(
+        event.detail.candidateVoice);
   }
 
   protected onVoiceLanguageToggle_(event: CustomEvent<{language: string}>) {

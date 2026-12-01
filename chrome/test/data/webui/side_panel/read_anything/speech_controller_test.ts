@@ -1,20 +1,22 @@
 // Copyright 2025 The Chromium Authors
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
-import {ContentPositionSource, MAX_SPEECH_LENGTH, ReadAloudHighlighter, ReadAloudNode} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import {ContentPositionSource, MAX_SPEECH_LENGTH, ReadAloudHighlighter, ReadAloudNode, ReadAloudSettingsChange} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import type {NodeStore, Segment, SpeechController, VoiceLanguageController, WordBoundaries} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertGE, assertGT, assertNotEquals, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 import {MockTimer} from 'chrome-untrusted://webui-test/mock_timer.js';
 
-import {createSpeechErrorEvent, createSpeechSynthesisVoice, createWordBoundaryEvent, getSpokenText, onPlayPauseToggle, playWithMockTimer, setContent, setupTestEnvironment} from './common.js';
+import {assertHtml, createSpeechErrorEvent, createSpeechSynthesisVoice, createWordBoundaryEvent, getSpokenText, onPlayPauseToggle, playWithMockTimer, setContent, setupTestEnvironment} from './common.js';
 import type {TestAudioBrowserProxy} from './test_audio_browser_proxy.js';
 import type {TestMetricsBrowserProxy} from './test_metrics_browser_proxy.js';
 import type {TestReadAloudModel} from './test_read_aloud_model.js';
 import type {TestSpeechBrowserProxy} from './test_speech_browser_proxy.js';
+import type {TestVisualBrowserProxy} from './test_visual_browser_proxy.js';
 
 suite('SpeechController', () => {
   let audioBrowserProxy: TestAudioBrowserProxy;
   let speech: TestSpeechBrowserProxy;
+  let visualBrowserProxy: TestVisualBrowserProxy;
   let speechController: SpeechController;
   let isSpeechActiveChanged: boolean;
   let isAudioCurrentlyPlayingChanged: boolean;
@@ -58,6 +60,7 @@ suite('SpeechController', () => {
     const result = setupTestEnvironment();
     audioBrowserProxy = result.audioBrowserProxy;
     speech = result.speech;
+    visualBrowserProxy = result.visualBrowserProxy;
     metrics = result.metrics;
     readAloudModel = result.readAloudModel;
     voiceLanguageController = result.voiceLanguageController;
@@ -963,6 +966,284 @@ suite('SpeechController', () => {
     // Same voice should not log
     speechController.onVoiceSelected(voice3);
     assertEquals(0, metrics.getCallCount('recordVoiceLanguageChange'));
+  });
+
+  suite('candidate voice selection', () => {
+    const committedVoice =
+        createSpeechSynthesisVoice({lang: 'en-US', name: 'Voice 1'});
+
+    setup(() => {
+      visualBrowserProxy.readAnythingImprovedUiEnabled = true;
+      voiceLanguageController.setUserPreferredVoice(committedVoice);
+      speechController.onVoiceMenuOpen();
+    });
+
+    test(
+        'onCandidateVoiceSelected with improved UI disabled does nothing',
+        () => {
+          visualBrowserProxy.readAnythingImprovedUiEnabled = false;
+          const candidateVoice =
+              createSpeechSynthesisVoice({lang: 'en-US', name: 'Voice 2'});
+
+          speechController.onCandidateVoiceSelected(candidateVoice);
+
+          assertEquals(committedVoice, speechController.getActiveVoice());
+          assertEquals(
+              committedVoice, voiceLanguageController.getCurrentVoice());
+        });
+
+    test(
+        'onCandidateVoiceSelected updates active voice without saving prefs',
+        () => {
+          const candidateVoice =
+              createSpeechSynthesisVoice({lang: 'en-US', name: 'Voice 2'});
+          audioBrowserProxy.resetResolver('onVoiceChange');
+
+          speechController.onCandidateVoiceSelected(candidateVoice);
+
+          assertEquals(0, audioBrowserProxy.getCallCount('onVoiceChange'));
+          assertEquals(candidateVoice, speechController.getActiveVoice());
+          assertEquals(
+              committedVoice, voiceLanguageController.getCurrentVoice());
+        });
+
+    test(
+        'onCandidateVoiceSelected preserves word boundaries on same locale',
+        () => {
+          const sameLocaleVoice =
+              createSpeechSynthesisVoice({lang: 'en-US', name: 'Voice 2'});
+          togglePlayPause('Preserving word boundaries on same locale.');
+          speechController.onVoiceMenuOpen();
+          wordBoundaries.updateBoundary(10);
+
+          speechController.onCandidateVoiceSelected(sameLocaleVoice);
+
+          assertTrue(wordBoundaries.hasBoundaries());
+        });
+
+    test(
+        'onCandidateVoiceSelected while playing resets word boundaries on' +
+            ' different locale',
+        () => {
+          const diffLocaleVoice =
+              createSpeechSynthesisVoice({lang: 'es-US', name: 'Voice 3'});
+          togglePlayPause('Resetting word boundaries on different locale.');
+          speechController.onVoiceMenuOpen();
+          wordBoundaries.updateBoundary(10);
+
+          speechController.onCandidateVoiceSelected(diffLocaleVoice);
+
+          assertFalse(wordBoundaries.hasBoundaries());
+          assertEquals(0, wordBoundaries.state.speechUtteranceStartIndex);
+        });
+
+    test(
+        'onCandidateVoiceSelected while paused preserves word boundaries',
+        () => {
+          const diffLocaleVoice =
+              createSpeechSynthesisVoice({lang: 'es-US', name: 'Voice 3'});
+          wordBoundaries.updateBoundary(10);
+
+          speechController.onCandidateVoiceSelected(diffLocaleVoice);
+
+          assertTrue(wordBoundaries.hasBoundaries());
+        });
+
+    test(
+        'onVoiceSelected while paused after candidate selection resets word' +
+            ' boundaries on different locale',
+        () => {
+          const diffLocaleVoice =
+              createSpeechSynthesisVoice({lang: 'es-US', name: 'Voice 3'});
+          wordBoundaries.updateBoundary(10);
+          speechController.onCandidateVoiceSelected(diffLocaleVoice);
+
+          speechController.onVoiceSelected(diffLocaleVoice);
+
+          assertFalse(wordBoundaries.hasBoundaries());
+        });
+
+    test(
+        'onVoiceSelected after candidate selection logs change against' +
+            ' initial voice without restarting speech',
+        () => {
+          const candidateVoice =
+              createSpeechSynthesisVoice({lang: 'fr-FR', name: 'Voice 2'});
+          togglePlayPause('Committing active candidate voice.');
+          speechController.onVoiceMenuOpen();
+          speechController.onCandidateVoiceSelected(candidateVoice);
+          wordBoundaries.updateBoundary(5);
+          metrics.reset();
+          speech.reset();
+          audioBrowserProxy.resetResolver('onVoiceChange');
+          voiceLanguageController.addListener({
+            onEnabledLangsChange() {},
+            onAvailableVoicesChange() {},
+            onCurrentVoiceChange() {
+              speechController.onSpeechSettingsChange();
+            },
+          });
+
+          speechController.onVoiceSelected(candidateVoice);
+
+          assertEquals(
+              ReadAloudSettingsChange.VOICE_NAME_CHANGE,
+              metrics.getArgs('recordSpeechSettingsChange')[0]);
+          assertEquals(1, metrics.getCallCount('recordVoiceLanguageChange'));
+          assertDeepEquals(
+              [[candidateVoice.name, candidateVoice.lang]],
+              audioBrowserProxy.getArgs('onVoiceChange'));
+          assertTrue(wordBoundaries.hasBoundaries());
+          assertEquals(0, speech.getCallCount('speak'));
+          assertEquals(candidateVoice, speechController.getActiveVoice());
+          assertEquals(
+              candidateVoice, voiceLanguageController.getCurrentVoice());
+        });
+
+    test(
+        'onVoiceSelected returns early without logging when voice matches' +
+            ' initial voice',
+        () => {
+          const candidateVoice =
+              createSpeechSynthesisVoice({lang: 'fr-FR', name: 'Voice 2'});
+          speechController.onCandidateVoiceSelected(candidateVoice);
+          speechController.onCandidateVoiceSelected(committedVoice);
+          metrics.reset();
+          audioBrowserProxy.resetResolver('onVoiceChange');
+
+          speechController.onVoiceSelected(committedVoice);
+
+          assertEquals(0, audioBrowserProxy.getCallCount('onVoiceChange'));
+          assertEquals(0, metrics.getCallCount('recordSpeechSettingsChange'));
+          assertEquals(0, metrics.getCallCount('recordVoiceLanguageChange'));
+        });
+
+    test(
+        'picking candidate voice after preview stopped active speech resumes' +
+            ' speech',
+        () => {
+          const previewVoice =
+              createSpeechSynthesisVoice({lang: 'en-US', name: 'Voice 2'});
+          const candidateVoice =
+              createSpeechSynthesisVoice({lang: 'en-US', name: 'Voice 3'});
+          togglePlayPause('Resuming speech after preview stopped playback.');
+          speechController.onVoiceMenuOpen();
+          speechController.previewVoice(previewVoice);
+          assertFalse(speechController.isSpeechActive());
+          speechController.previewVoice(null);
+          speech.reset();
+
+          speechController.onCandidateVoiceSelected(candidateVoice);
+
+          assertTrue(speechController.isSpeechActive());
+          assertEquals(1, speech.getCallCount('speak'));
+          assertEquals(candidateVoice, speechController.getActiveVoice());
+          assertEquals(
+              committedVoice, voiceLanguageController.getCurrentVoice());
+        });
+
+    test('onVoiceMenuClose without saving reverts to initial voice', () => {
+      const candidateVoice =
+          createSpeechSynthesisVoice({lang: 'es-US', name: 'Voice 2'});
+      togglePlayPause('Reverting candidate voice on cancel.');
+      speechController.onVoiceMenuOpen();
+      speechController.onCandidateVoiceSelected(candidateVoice);
+      wordBoundaries.updateBoundary(4);
+      speech.reset();
+
+      speechController.onVoiceMenuClose();
+
+      assertEquals(committedVoice, speechController.getActiveVoice());
+      assertEquals(committedVoice, voiceLanguageController.getCurrentVoice());
+      assertEquals(1, speech.getCallCount('speak'));
+      assertFalse(wordBoundaries.hasBoundaries());
+      assertEquals(0, wordBoundaries.state.speechUtteranceStartIndex);
+    });
+
+    test(
+        'onVoiceMenuClose reverts to initial voice even after' +
+            ' clearReadAloudState',
+        () => {
+          const candidateVoice =
+              createSpeechSynthesisVoice({lang: 'es-US', name: 'Voice 2'});
+          togglePlayPause('Speech finishes while menu is open.');
+          speechController.onVoiceMenuOpen();
+          speechController.onCandidateVoiceSelected(candidateVoice);
+          speechController.clearReadAloudState();
+
+          speechController.onVoiceMenuClose();
+
+          assertEquals(committedVoice, speechController.getActiveVoice());
+          assertEquals(
+              committedVoice, voiceLanguageController.getCurrentVoice());
+        });
+
+    test(
+        'onVoiceMenuClose preserves background voice change made while dialog' +
+            ' was open',
+        () => {
+          const candidateVoice =
+              createSpeechSynthesisVoice({lang: 'es-US', name: 'Voice 2'});
+          const downloadedVoice =
+              createSpeechSynthesisVoice({lang: 'en-GB', name: 'Voice GB'});
+          speechController.onCandidateVoiceSelected(candidateVoice);
+          voiceLanguageController.setUserPreferredVoice(downloadedVoice);
+
+          speechController.onVoiceMenuClose();
+
+          assertEquals(downloadedVoice, speechController.getActiveVoice());
+          assertEquals(
+              downloadedVoice, voiceLanguageController.getCurrentVoice());
+        });
+
+    test(
+        'onSpeechSettingsChange does not resume speech after lock screen with' +
+            ' candidate selected',
+        () => {
+          const candidateVoice =
+              createSpeechSynthesisVoice({lang: 'en-US', name: 'Voice 2'});
+          togglePlayPause('Reading before screen lock.');
+          speechController.onVoiceMenuOpen();
+          speechController.onCandidateVoiceSelected(candidateVoice);
+          speechController.onLockScreen();
+          assertFalse(speechController.isSpeechActive());
+          speech.reset();
+
+          speechController.onSpeechSettingsChange();
+
+          assertFalse(speechController.isSpeechActive());
+          assertEquals(0, speech.getCallCount('speak'));
+        });
+
+    test('espeak candidate voice falls back to sentence highlighting', () => {
+      audioBrowserProxy.highlightGranularity =
+          audioBrowserProxy.wordHighlighting;
+      const text = 'Testing espeak candidate voice.';
+      const sentence = document.createElement('p');
+      sentence.appendChild(document.createTextNode(text));
+      nodeStore.setDomNode(sentence, 10);
+      const node = ReadAloudNode.create(sentence);
+      readAloudModel.setCurrentTextSegments(
+          [{node, start: 0, length: text.length}]);
+      readAloudModel.setCurrentTextContent(text);
+      readAloudModel.setHighlightForCurrentSegmentIndex(
+          [{node, start: 0, length: 7}]);
+      speechController.onPlayPauseToggle(sentence);
+      speechController.onVoiceMenuOpen();
+      const spoken = speech.getArgs('speak')[0];
+      spoken.onboundary(createWordBoundaryEvent(spoken, 0, 7));
+      assertHtml(
+          '<span class="current-read-highlight">Testing</span>' +
+              ' espeak candidate voice.',
+          10);
+
+      const espeakCandidate =
+          createSpeechSynthesisVoice({lang: 'en-US', name: 'Kristi eSpeak'});
+      speechController.onCandidateVoiceSelected(espeakCandidate);
+
+      assertHtml(
+          '<span class="current-read-highlight">' + text + '</span>', 10);
+    });
   });
 
   test('new utterance starts before old interruption error', async () => {

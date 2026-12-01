@@ -90,6 +90,7 @@ export class SpeechModel {
   private readAloudContextNode_: ReadAloudNode|null|undefined = null;
 
   private resumeSpeechOnVoiceMenuClose_: boolean = false;
+  private candidateVoice_: SpeechSynthesisVoice|null = null;
   private speechVolume_: number = 1.0;
 
   // The current utterance being spoken by the speech engine.
@@ -126,6 +127,14 @@ export class SpeechModel {
 
   setResumeSpeechOnVoiceMenuClose(shouldResume: boolean) {
     this.resumeSpeechOnVoiceMenuClose_ = shouldResume;
+  }
+
+  getCandidateVoice(): SpeechSynthesisVoice|null {
+    return this.candidateVoice_;
+  }
+
+  setCandidateVoice(voice: SpeechSynthesisVoice|null) {
+    this.candidateVoice_ = voice;
   }
 
   getContextNode(): ReadAloudNode|null|undefined {

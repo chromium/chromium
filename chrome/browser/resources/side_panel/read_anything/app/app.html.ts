@@ -41,6 +41,7 @@ export function getHtml(this: AppElement) {
         .lineFocusMovement="${this.lineFocusMovement_}"
         .isLineFocusShowing="${this.computeIsLineFocusShowing_()}"
         @select-voice="${this.onSelectVoice_}"
+        @select-candidate-voice="${this.onSelectCandidateVoice_}"
         @voice-language-toggle="${this.onVoiceLanguageToggle_}"
         @voice-language-selected="${this.onVoiceLanguageSelected_}"
         @preview-voice="${this.onPreviewVoice_}"

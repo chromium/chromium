@@ -261,8 +261,8 @@ export class VoiceSelectionDialogElement extends CrLitElement implements
       // (e.g. via mouse), stage that voice so radio selection and roving
       // tabindex stay in sync.
       const voice = this.getVoiceItemForPreview_(e.target)?.voice;
-      if (voice && !areVoicesEqual(this.candidateVoice_, voice)) {
-        this.candidateVoice_ = voice;
+      if (voice) {
+        this.stageCandidateVoice_(voice);
       }
       row.querySelector<HTMLElement>('cr-radio-button')?.focus();
     } else if (isRadio && isBackwardArrow(e.key)) {
@@ -280,6 +280,14 @@ export class VoiceSelectionDialogElement extends CrLitElement implements
     return this.voiceGroups_[groupIndex]?.voices[voiceIndex];
   }
 
+  private stageCandidateVoice_(voice: SpeechSynthesisVoice) {
+    if (!areVoicesEqual(this.candidateVoice_, voice)) {
+      this.candidateVoice_ = voice;
+      this.stopActivePreview_();
+      this.fire(ToolbarEvent.CANDIDATE_VOICE, {candidateVoice: voice});
+    }
+  }
+
   protected onVoiceRadioGroupSelectedChanged_(e: CustomEvent<{value: string}>) {
     const selectedVoiceName = e.detail.value;
     if (!selectedVoiceName) {
@@ -288,7 +296,7 @@ export class VoiceSelectionDialogElement extends CrLitElement implements
     for (const group of this.voiceGroups_) {
       const match = group.voices.find(v => v.voice.name === selectedVoiceName);
       if (match) {
-        this.candidateVoice_ = match.voice;
+        this.stageCandidateVoice_(match.voice);
         return;
       }
     }
@@ -309,12 +317,12 @@ export class VoiceSelectionDialogElement extends CrLitElement implements
     const isPending = this.previewTimer_ !== null &&
         areVoicesEqual(this.previewPendingVoice_, clickedVoice);
 
-    this.clearPreviewTimeout_();
-
     if (isPlaying || isInitiated || isPending) {
       this.stopActivePreview_();
       return;
     }
+
+    this.clearPreviewTimeout_();
 
     this.previewPendingVoice_ = clickedVoice;
     const requestId = ++this.previewRequestId_;
@@ -338,17 +346,20 @@ export class VoiceSelectionDialogElement extends CrLitElement implements
   }
 
   private stopActivePreview_() {
+    const hasActivePreview = this.previewTimer_ !== null ||
+        this.previewVoiceInitiated_ !== null ||
+        this.previewVoicePlaying !== null;
     this.clearPreviewTimeout_();
     this.previewRequestId_++;
     this.previewVoiceInitiated_ = null;
-    this.fire(ToolbarEvent.PLAY_PREVIEW, {previewVoice: null});
+    if (hasActivePreview) {
+      this.fire(ToolbarEvent.PLAY_PREVIEW, {previewVoice: null});
+    }
   }
 
   protected onSaveClick_() {
-    if (this.candidateVoice_ &&
-        !areVoicesEqual(this.candidateVoice_, this.selectedVoice)) {
+    if (this.candidateVoice_) {
       this.fire(ToolbarEvent.VOICE, {selectedVoice: this.candidateVoice_});
-      this.selectedVoice = this.candidateVoice_;
     }
     this.close();
   }
