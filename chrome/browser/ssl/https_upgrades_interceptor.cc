@@ -37,6 +37,7 @@
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/system/data_pipe.h"
+#include "net/base/network_handle.h"
 #include "net/base/url_util.h"
 #include "net/http/http_status_code.h"
 #include "net/http/http_util.h"
@@ -245,6 +246,26 @@ UpgradeExclusion GetNavigationUpgradeExclusion(
   captive_portal::CaptivePortalTabHelper* captive_portal_tab_helper =
       captive_portal::CaptivePortalTabHelper::FromWebContents(contents);
 #endif
+
+  // A network-bound Custom Tab is the Android captive portal sign-in surface.
+  // Handle it the same way as Chrome's own captive portal detection flow
+  // handles its sign-in window (the is_captive_portal_window() check below):
+  // - Exempt every navigation in it, including redirects and navigations
+  //   started by the portal page.
+  // - Don't write to the HTTP allowlist. The portal picks the hosts, and the
+  //   regular browser uses the same allowlist.
+  // - Like Chrome's flow, this does not apply with strict HTTPS-First Mode or
+  //   Advanced Protection (see the caller). The user still gets the warning.
+  //
+  // Ideally this should not be tied to the target network. It is fine for now,
+  // because only privileged system apps can open a network-bound Custom Tab,
+  // and today only the captive portal app does. NET_CAPABILITY_CAPTIVE_PORTAL
+  // may be a better signal later.
+  if (contents->GetTargetNetwork() != net::handles::kInvalidNetworkHandle) {
+    RecordNavigationRequestSecurityLevel(
+        NavigationRequestSecurityLevel::kCaptivePortalLogin);
+    return UpgradeExclusion::kExemptWithoutAllowlist;
+  }
 
   // Marked as not-to-be-upgraded when the navigation started: the user typed
   // an explicit http:// URL, or the surface opted its initial load out.

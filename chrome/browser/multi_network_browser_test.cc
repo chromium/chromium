@@ -13,6 +13,7 @@
 #include "base/run_loop.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/bind.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
@@ -21,11 +22,16 @@
 #include "chrome/browser/chrome_content_browser_client.h"
 #include "chrome/browser/preloading/preloading_features.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ssl/https_upgrades_interceptor.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
+#include "chrome/common/chrome_features.h"
+#include "chrome/common/pref_names.h"
 #include "chrome/test/base/chrome_test_utils.h"
 #include "chrome/test/base/platform_browser_test.h"
 #include "components/download/public/common/download_item.h"
 #include "components/download/public/common/download_url_parameters.h"
+#include "components/prefs/pref_service.h"
+#include "components/security_interstitials/core/https_only_mode_metrics.h"
 #include "components/site_token_provider/features.h"
 #include "content/public/browser/download_manager.h"
 #include "content/public/browser/download_request_utils.h"
@@ -36,6 +42,7 @@
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/service_worker_context.h"
 #include "content/public/browser/site_instance.h"
+#include "content/public/browser/ssl_host_state_delegate.h"
 #include "content/public/browser/storage_partition.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
@@ -48,6 +55,7 @@
 #include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/bindings/sync_call_restrictions.h"
 #include "net/base/isolation_info.h"
+#include "net/base/net_errors.h"
 #include "net/base/network_handle.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/http_request.h"
@@ -1206,4 +1214,126 @@ IN_PROC_BROWSER_TEST_F(MultiNetworkBrowserTest,
       // StoragePartition::GetURLLoaderFactoryForBrowserProcess(),
       // which does not call WillCreateURLLoaderFactory.
       {.navigation = 1, .document_subresource = 2});
+}
+
+// Tests HTTPS upgrades in a network-bound tab, which is the Android captive
+// portal sign-in surface. Portals often serve the login page over HTTP only.
+class MultiNetworkHttpsUpgradesBrowserTest : public MultiNetworkBrowserTest {
+ public:
+  MultiNetworkHttpsUpgradesBrowserTest() {
+    https_feature_list_.InitAndEnableFeature(features::kHttpsFirstBalancedMode);
+  }
+
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    MultiNetworkBrowserTest::SetUpCommandLine(command_line);
+    // The test HostResolverProc can't resolve requests that target a network,
+    // so map the test hosts in the network service instead.
+    command_line->AppendSwitchASCII(
+        network::switches::kHostResolverRules,
+        "MAP example.com 127.0.0.1, MAP portal.example.com 127.0.0.1");
+  }
+
+  void SetUpOnMainThread() override {
+    MultiNetworkBrowserTest::SetUpOnMainThread();
+    // Balanced mode warns when an HTTPS upgrade fails on a public hostname.
+    GetProfile()->GetPrefs()->SetBoolean(prefs::kHttpsFirstBalancedMode, true);
+  }
+
+  void TearDownOnMainThread() override {
+    HttpsUpgradesInterceptor::SetHttpPortForTesting(0);
+    HttpsUpgradesInterceptor::SetHttpsPortForTesting(0);
+    MultiNetworkBrowserTest::TearDownOnMainThread();
+  }
+
+ protected:
+  // Starts the test servers and creates a WebContents that targets `network`.
+  // Pass kInvalidNetworkHandle for a regular tab that is not network-bound.
+  std::unique_ptr<content::WebContents> StartServerAndCreateWebContents(
+      net::handles::NetworkHandle network) {
+    const std::string address = network == net::handles::kInvalidNetworkHandle
+                                    ? "127.0.0.1"
+                                    : GetLoopbackAddressForNetwork(network);
+    // The HTTPS server's certificate does not match the test hosts, so an
+    // upgrade fails right away, like on a portal that blocks HTTPS.
+    if (!embedded_test_server()->Start(/*port=*/0, address) ||
+        !https_server_.Start(/*port=*/0, address)) {
+      return nullptr;
+    }
+    // Treat the test server ports as the default ports, so navigations to them
+    // can be upgraded.
+    HttpsUpgradesInterceptor::SetHttpPortForTesting(
+        embedded_test_server()->port());
+    HttpsUpgradesInterceptor::SetHttpsPortForTesting(https_server_.port());
+
+    content::WebContents::CreateParams create_params(GetProfile());
+    create_params.target_network = network;
+    return content::WebContents::Create(create_params);
+  }
+
+ private:
+  base::test::ScopedFeatureList https_feature_list_;
+  net::EmbeddedTestServer https_server_{net::EmbeddedTestServer::TYPE_HTTPS};
+};
+
+// HTTP navigations in a network-bound tab are not upgraded to HTTPS, so no
+// HTTPS-First Mode warning is shown. This also covers a navigation started by
+// the portal page, and checks that no host is added to the HTTP allowlist.
+IN_PROC_BROWSER_TEST_F(MultiNetworkHttpsUpgradesBrowserTest,
+                       HttpNavigationNotUpgraded) {
+  std::unique_ptr<content::WebContents> web_contents =
+      StartServerAndCreateWebContents(/*network=*/2);
+  ASSERT_TRUE(web_contents);
+  base::HistogramTester histograms;
+
+  const GURL url =
+      embedded_test_server()->GetURL("example.com", "/title1.html");
+  {
+    content::TestNavigationObserver observer(web_contents.get());
+    web_contents->GetController().LoadURLWithParams(
+        content::NavigationController::LoadURLParams(url));
+    observer.Wait();
+    EXPECT_TRUE(observer.last_navigation_succeeded());
+    EXPECT_EQ(url, web_contents->GetLastCommittedURL());
+  }
+
+  // A navigation started by the portal page, like a jump to the login page.
+  const GURL portal_url =
+      embedded_test_server()->GetURL("portal.example.com", "/title2.html");
+  EXPECT_TRUE(
+      content::NavigateToURLFromRenderer(web_contents.get(), portal_url));
+
+  // Neither host is in the HTTP allowlist, which the regular browser also uses.
+  content::SSLHostStateDelegate* state =
+      GetProfile()->GetSSLHostStateDelegate();
+  ASSERT_NE(nullptr, state);
+  content::StoragePartition* partition =
+      web_contents->GetPrimaryMainFrame()->GetStoragePartition();
+  EXPECT_FALSE(state->IsHttpAllowedForHost(url.GetHost(), partition));
+  EXPECT_FALSE(state->IsHttpAllowedForHost(portal_url.GetHost(), partition));
+
+  histograms.ExpectUniqueSample(
+      security_interstitials::https_only_mode::
+          kNavigationRequestSecurityLevelHistogram,
+      security_interstitials::https_only_mode::NavigationRequestSecurityLevel::
+          kCaptivePortalLogin,
+      2);
+}
+
+// Control case: in a regular tab that is not network-bound, the same
+// navigation is upgraded. The upgrade fails, and Balanced Mode blocks the
+// navigation to show the HTTPS-First Mode warning.
+IN_PROC_BROWSER_TEST_F(MultiNetworkHttpsUpgradesBrowserTest,
+                       NonNetworkBoundHttpNavigationBlocked) {
+  std::unique_ptr<content::WebContents> web_contents =
+      StartServerAndCreateWebContents(net::handles::kInvalidNetworkHandle);
+  ASSERT_TRUE(web_contents);
+
+  const GURL url =
+      embedded_test_server()->GetURL("example.com", "/title1.html");
+  content::TestNavigationObserver observer(web_contents.get());
+  web_contents->GetController().LoadURLWithParams(
+      content::NavigationController::LoadURLParams(url));
+  observer.Wait();
+  EXPECT_FALSE(observer.last_navigation_succeeded());
+  EXPECT_EQ(net::ERR_BLOCKED_BY_CLIENT, observer.last_net_error_code());
 }
