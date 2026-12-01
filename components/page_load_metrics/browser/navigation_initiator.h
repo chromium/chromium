@@ -141,8 +141,7 @@ inline constexpr NavigationInitiator kFormSubmission{11, "FormSubmission"};
 }  // namespace navigation_initiator
 // LINT.ThenChange(
 //     //tools/metrics/histograms/metadata/navigation/enums.xml:NavigationInitiatorType,
-//     //tools/metrics/histograms/metadata/preloading/histograms.xml:ChromeInitiatorLocation,
-//     //tools/metrics/histograms/metadata/preloading/histograms.xml:InitiatorLocation
+//     //tools/metrics/histograms/metadata/preloading/histograms.xml:NavigationInitiator
 // )
 
 // Carries a `NavigationInitiator` that a navigation trigger attached.

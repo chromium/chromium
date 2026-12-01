@@ -20,30 +20,6 @@ chromium-metrics-reviews@google.com.
 
 <histograms>
 
-<!-- LINT.IfChange(ChromeInitiatorLocation) -->
-
-<variants name="ChromeInitiatorLocation">
-  <variant name="Backward" summary="Initiated by a back navigation"/>
-  <variant name="BookmarkBar" summary="Initiated from BookmarkBar"/>
-  <variant name="ContextMenuOpenLink"
-      summary="Initiated by opening a link from the context menu"/>
-  <variant name="ContextMenuSearch"
-      summary="Initiated by searching the selected text from the context menu"/>
-  <variant name="FormSubmission" summary="Initiated by a form submission"/>
-  <variant name="Forward" summary="Initiated by a forward navigation"/>
-  <variant name="LinkClick" summary="Initiated by a link click"/>
-  <variant name="NewTabPage" summary="Initiated from NewTabPage"/>
-  <variant name="NewTabPageRealbox" summary="Initiated from NewTabPageRealbox"/>
-  <variant name="OmniboxDefaultSearchEngine"
-      summary="Initiated from OmniboxDefaultSearchEngine"/>
-  <variant name="OmniboxDirectUrlInput"
-      summary="Initiated from OmniboxDirectUrlInput"/>
-  <variant name="Other" summary="Initiated from other"/>
-  <variant name="Reload" summary="Initiated by a reload navigation"/>
-</variants>
-
-<!-- LINT.ThenChange(//components/page_load_metrics/browser/navigation_initiator.h:PageLoadMetricsNavigationInitiator|//chrome/browser/page_load_metrics/chrome_navigation_initiator.h:ChromeNavigationInitiator) -->
-
 <variants name="ExperimentalPreloadingPrediction">
   <variant name="OnPointerHoverWithMotionEstimator"
       summary="Predictor based on pointer hover, except if the pointer
@@ -57,11 +33,14 @@ chromium-metrics-reviews@google.com.
   <variant name="Positive" summary=""/>
 </variants>
 
-<!-- LINT.IfChange(InitiatorLocation) -->
+<variants name="NavigationDestinationSuffix">
+  <variant name="All" summary="All navigations"/>
+  <variant name="SRP" summary="Navigation to Google Search Result Page"/>
+</variants>
 
-<variants name="InitiatorLocation">
-  <variant name="All"
-      summary="All initiator locations. No additional condition."/>
+<!-- LINT.IfChange(NavigationInitiator) -->
+
+<variants name="NavigationInitiator">
   <variant name="Backward" summary="Initiated by a back navigation"/>
   <variant name="BookmarkBar" summary="Initiated from BookmarkBar"/>
   <variant name="ContextMenuOpenLink"
@@ -82,11 +61,6 @@ chromium-metrics-reviews@google.com.
 </variants>
 
 <!-- LINT.ThenChange(//components/page_load_metrics/browser/navigation_initiator.h:PageLoadMetricsNavigationInitiator|//chrome/browser/page_load_metrics/chrome_navigation_initiator.h:ChromeNavigationInitiator) -->
-
-<variants name="NavigationDestinationSuffix">
-  <variant name="All" summary="All navigations"/>
-  <variant name="SRP" summary="Navigation to Google Search Result Page"/>
-</variants>
 
 <variants name="PrefetchDataPipeTeeStateLoadingOrSizeExceeded">
   <variant name="Loading" summary=""/>
@@ -569,36 +543,42 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram
-    name="PreloadServingMetrics.PageLoad.Clients.PaintTiming.NavigationToFirstContentfulPaint.WithoutFiltering.{InitiatorLocation}.{NavigationDestinationSuffix}.{UsedInstantLoad}"
+    name="PreloadServingMetrics.PageLoad.Clients.PaintTiming.NavigationToFirstContentfulPaint.WithoutFiltering.{NavigationInitiator}.{NavigationDestinationSuffix}.{UsedInstantLoad}"
     units="ms" expires_after="2027-04-11">
   <owner>kenoss@chromium.org</owner>
   <owner>chrome-prerendering@google.com</owner>
   <summary>
     FirstContentfulPaint without foreground filtering.
 
-    Recorded when {InitiatorLocation}, {NavigationDestinationSuffix}, and
+    Recorded when {NavigationInitiator}, {NavigationDestinationSuffix}, and
     {UsedInstantLoad}.
   </summary>
-  <token key="InitiatorLocation" variants="InitiatorLocation"/>
   <token key="NavigationDestinationSuffix"
       variants="NavigationDestinationSuffix"/>
+  <token key="NavigationInitiator" variants="NavigationInitiator">
+    <variant name="All"
+        summary="All initiator locations. No additional condition."/>
+  </token>
   <token key="UsedInstantLoad" variants="UsedInstantLoad"/>
 </histogram>
 
 <histogram
-    name="PreloadServingMetrics.PageLoad.Clients.PaintTiming.NavigationToFirstContentfulPaint.{InitiatorLocation}.{NavigationDestinationSuffix}.{UsedInstantLoad}"
+    name="PreloadServingMetrics.PageLoad.Clients.PaintTiming.NavigationToFirstContentfulPaint.{NavigationInitiator}.{NavigationDestinationSuffix}.{UsedInstantLoad}"
     units="ms" expires_after="2027-04-11">
   <owner>kenoss@chromium.org</owner>
   <owner>chrome-prerendering@google.com</owner>
   <summary>
     FirstContentfulPaint.
 
-    Recorded when {InitiatorLocation}, {NavigationDestinationSuffix}, and
+    Recorded when {NavigationInitiator}, {NavigationDestinationSuffix}, and
     {UsedInstantLoad}.
   </summary>
-  <token key="InitiatorLocation" variants="InitiatorLocation"/>
   <token key="NavigationDestinationSuffix"
       variants="NavigationDestinationSuffix"/>
+  <token key="NavigationInitiator" variants="NavigationInitiator">
+    <variant name="All"
+        summary="All initiator locations. No additional condition."/>
+  </token>
   <token key="UsedInstantLoad" variants="UsedInstantLoad"/>
 </histogram>
 
@@ -620,35 +600,38 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram
-    name="PreloadServingMetrics.PageLoad.Clients.PaintTiming.NavigationToLargestContentfulPaint2.{InitiatorLocation}.{NavigationDestinationSuffix}.{UsedInstantLoad}"
+    name="PreloadServingMetrics.PageLoad.Clients.PaintTiming.NavigationToLargestContentfulPaint2.{NavigationInitiator}.{NavigationDestinationSuffix}.{UsedInstantLoad}"
     units="ms" expires_after="2027-02-07">
   <owner>kenoss@chromium.org</owner>
   <owner>chrome-prerendering@google.com</owner>
   <summary>
     LargestContentfulPaint.
 
-    Recorded when {InitiatorLocation}, {NavigationDestinationSuffix}, and
+    Recorded when {NavigationInitiator}, {NavigationDestinationSuffix}, and
     {UsedInstantLoad}.
   </summary>
-  <token key="InitiatorLocation" variants="InitiatorLocation"/>
   <token key="NavigationDestinationSuffix"
       variants="NavigationDestinationSuffix"/>
+  <token key="NavigationInitiator" variants="NavigationInitiator">
+    <variant name="All"
+        summary="All initiator locations. No additional condition."/>
+  </token>
   <token key="UsedInstantLoad" variants="UsedInstantLoad"/>
 </histogram>
 
 <histogram
-    name="PreloadServingMetrics.{ChromeInitiatorLocation}.{NavigationDestinationSuffix}"
+    name="PreloadServingMetrics.{NavigationInitiator}.{NavigationDestinationSuffix}"
     enum="UsedInstantLoad" expires_after="2027-04-11">
   <owner>robertlin@chromium.org</owner>
   <owner>chrome-prerendering@google.com</owner>
   <summary>
     Recorded when navigation finishes. Records the instant load technology used
-    for the navigation. Evaluated for {ChromeInitiatorLocation} and for
+    for the navigation. Evaluated for {NavigationInitiator} and for
     {NavigationDestinationSuffix}.
   </summary>
-  <token key="ChromeInitiatorLocation" variants="ChromeInitiatorLocation"/>
   <token key="NavigationDestinationSuffix"
       variants="NavigationDestinationSuffix"/>
+  <token key="NavigationInitiator" variants="NavigationInitiator"/>
 </histogram>
 
 <histogram

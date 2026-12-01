@@ -78,8 +78,7 @@ inline constexpr page_load_metrics::NavigationInitiator kNewTabPageRealbox{
 }  // namespace chrome_navigation_initiator
 // LINT.ThenChange(
 //     //tools/metrics/histograms/metadata/navigation/enums.xml:NavigationInitiatorType,
-//     //tools/metrics/histograms/metadata/preloading/histograms.xml:ChromeInitiatorLocation,
-//     //tools/metrics/histograms/metadata/preloading/histograms.xml:InitiatorLocation
+//     //tools/metrics/histograms/metadata/preloading/histograms.xml:NavigationInitiator
 // )
 
 // Records that `navigation_handle` was served by DSEv1 search prefetch, which

@@ -73,7 +73,8 @@ const char* ToString(UsedInstantLoadUma used_instant_load_uma) {
 
 // Returns the histogram suffix for the obsolete
 // `PreloadServingMetrics.PageLoad.Clients.PaintTiming.NavigationToFirstContentfulPaint.*`
-// histograms before the introduction of InitiatorLocation and SRP variants.
+// histograms before the introduction of the `{NavigationInitiator}` and SRP
+// variants.
 //
 // TODO(crbug.com/517725655): Remove this function and obsolete histograms once
 // the new histograms are fully rolled out.
