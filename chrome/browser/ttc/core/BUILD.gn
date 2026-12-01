@@ -33,7 +33,6 @@ source_set("features") {
   sources = [ "features.cc" ]
   public_deps = [
     "//base",
-    "//components/actor/core:features",
     "//components/ttc:features",
   ]
 }
@@ -215,6 +214,7 @@ source_set("impl") {
     "//chrome/common",
     "//chrome/common:actor_webui_mojom",
     "//chrome/services/speech/buildflags",
+    "//components/actor/core:features",
     "//components/critical_actions/core/browser",
     "//components/keyed_service/core",
     "//components/optimization_guide/content/browser",
@@ -393,6 +393,7 @@ source_set("unit_tests") {
     "//chrome/common:actor_webui_mojom",
     "//chrome/test:test_support",
     "//components/actor/core",
+    "//components/actor/core:features",
     "//components/actor/core:journal",
     "//components/actor/core:task_id",
     "//components/actor/public/mojom:mojo_bindings",
@@ -641,6 +642,7 @@ if (!is_android) {
       "//chrome/browser/voice/hotkeys",
       "//chrome/test:test_support",
       "//chrome/test/interaction",
+      "//components/actor/core:features",
       "//components/keyed_service/core",
       "//components/prefs",
       "//components/tabs:public",

@@ -75,12 +75,12 @@ void DCheckSessionLifecycleTransition(SessionLifecycle from,
 PointerTracker::Config PointerTrackerConfigFromFeatureParams() {
   PointerTracker::Config config;
   config.dwell_radius_dip =
-      static_cast<float>(kTtcGetPointerDwellRadiusDip.Get());
-  config.min_dwell_duration = kTtcGetPointerMinDwellDuration.Get();
-  config.pre_turn_lookback = kTtcGetPointerPreTurnLookback.Get();
-  config.idle_limit = kTtcGetPointerIdleLimit.Get();
+      static_cast<float>(actor::kActorGetPointerToolDwellRadiusDip.Get());
+  config.min_dwell_duration = actor::kActorGetPointerToolMinDwellDuration.Get();
+  config.pre_turn_lookback = actor::kActorGetPointerToolPreTurnLookback.Get();
+  config.idle_limit = actor::kActorGetPointerToolIdleLimit.Get();
   // Zero or fewer results would make the tool useless, or wrap on the cast.
-  config.max_results = std::max(1, kTtcGetPointerMaxResults.Get());
+  config.max_results = std::max(1, actor::kActorGetPointerToolMaxResults.Get());
   return config;
 }
 

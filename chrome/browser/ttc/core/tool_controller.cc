@@ -57,7 +57,6 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/ttc/core/buildflags.h"
-#include "chrome/browser/ttc/core/features.h"
 #include "chrome/browser/ttc/core/get_pointer_tool.h"
 #include "chrome/browser/ttc/core/session_controller_impl.h"
 #include "chrome/browser/ttc/core/session_journal_impl.h"
@@ -110,8 +109,9 @@ void OnToolCallFinished(
 // What get_pointer reports, from the feature's params. The tool's definition
 // and its requests are made with the same options.
 actor::GetPointerResultOptions GetPointerResultOptionsFromParams() {
-  return {.include_node_identity = kTtcGetPointerIncludeNodeIdentity.Get(),
-          .use_selection = kTtcGetPointerUseSelection.Get()};
+  return {.include_node_identity =
+              actor::kActorGetPointerToolIncludeNodeIdentity.Get(),
+          .use_selection = actor::kActorGetPointerToolUseSelection.Get()};
 }
 
 // Returns the TTC definition of a tool that the actor defines.
@@ -763,7 +763,7 @@ void ToolController::GetPointer(ToolResponseCallback callback) {
           -> std::unique_ptr<actor::ToolRequest> {
         return std::make_unique<actor::GetPointerToolRequest>(
             actor_surface_handle, std::move(locations), options,
-            kTtcGetPointerCaptureTimeout.Get());
+            actor::kActorGetPointerToolCaptureTimeout.Get());
       },
       std::move(callback));
 }

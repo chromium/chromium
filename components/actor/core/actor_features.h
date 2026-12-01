@@ -123,10 +123,44 @@ BASE_DECLARE_FEATURE(kGlicActorLoadAndExtractContentTool);
 extern const base::FeatureParam<base::TimeDelta>
     kGlicActorLoadAndExtractContentToolTimeout;
 
-// Enables the get_pointer tool, which tells what the user pointed at in a tab.
-// TTC offers it to the model and has the feature's params; see
-// chrome/browser/ttc/core/features.h. Design: go/ttc-get-pointer.
+// Enables the get_pointer tool, which tells the model what the user pointed at
+// in a tab, so that it can answer "what is this?". The tool's client, TTC
+// (chrome/browser/ttc), tracks the pointer, builds the tool's request and
+// marks the spot, so the client reads the params below, not the tool.
+// Design: go/ttc-get-pointer.
 BASE_DECLARE_FEATURE(kActorGetPointerTool);
+// How the client decides where the user pointed during their turn. Pointer
+// positions within this distance of each other, in DIPs, are one spot.
+extern const base::FeatureParam<double> kActorGetPointerToolDwellRadiusDip;
+// The pointer must rest on a spot for at least this long to count as pointing
+// at it.
+extern const base::FeatureParam<base::TimeDelta>
+    kActorGetPointerToolMinDwellDuration;
+// People often point just before they speak, so the window in which pointing
+// counts opens this long before the user's turn.
+extern const base::FeatureParam<base::TimeDelta>
+    kActorGetPointerToolPreTurnLookback;
+// A pointer that had not moved for this long when that window opened is
+// parked, not pointing.
+extern const base::FeatureParam<base::TimeDelta> kActorGetPointerToolIdleLimit;
+// The most locations get_pointer reports; more than one serves "compare this
+// with that".
+extern const base::FeatureParam<int> kActorGetPointerToolMaxResults;
+// Whether get_pointer reports the DOM node and document ids of the elements
+// it describes. Off until the server maps them to the node ids that the model
+// knows: until then the model would mistake a DOM node id for one of those
+// and act on another element.
+extern const base::FeatureParam<bool> kActorGetPointerToolIncludeNodeIdentity;
+// How long get_pointer waits for the page to be captured before it gives up.
+extern const base::FeatureParam<base::TimeDelta>
+    kActorGetPointerToolCaptureTimeout;
+// Whether get_pointer answers with the text the user has selected when they
+// are not pointing at anything, e.g. on a tablet, where there is no pointer.
+extern const base::FeatureParam<bool> kActorGetPointerToolUseSelection;
+// Whether the client briefly marks, on the page, where get_pointer took the
+// user to be pointing, so that they can see what the answer is about. Does
+// nothing on Android yet.
+extern const base::FeatureParam<bool> kActorGetPointerToolShowMark;
 
 // Enables the file upload tool, which lets the actor fulfill a page's file
 // chooser request with files downloaded from model-provided URLs instead of

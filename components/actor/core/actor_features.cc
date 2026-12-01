@@ -150,6 +150,24 @@ const base::FeatureParam<base::TimeDelta>
         kGlicActorLoadAndExtractContentToolTimeoutDefault};
 
 BASE_FEATURE(kActorGetPointerTool, base::FEATURE_DISABLED_BY_DEFAULT);
+const base::FeatureParam<double> kActorGetPointerToolDwellRadiusDip{
+    &kActorGetPointerTool, "dwell_radius_dip", 12.0};
+const base::FeatureParam<base::TimeDelta> kActorGetPointerToolMinDwellDuration{
+    &kActorGetPointerTool, "min_dwell_duration", base::Milliseconds(300)};
+const base::FeatureParam<base::TimeDelta> kActorGetPointerToolPreTurnLookback{
+    &kActorGetPointerTool, "pre_turn_lookback", base::Seconds(1)};
+const base::FeatureParam<base::TimeDelta> kActorGetPointerToolIdleLimit{
+    &kActorGetPointerTool, "idle_limit", base::Seconds(15)};
+const base::FeatureParam<int> kActorGetPointerToolMaxResults{
+    &kActorGetPointerTool, "max_results", 1};
+const base::FeatureParam<bool> kActorGetPointerToolIncludeNodeIdentity{
+    &kActorGetPointerTool, "include_node_identity", false};
+const base::FeatureParam<base::TimeDelta> kActorGetPointerToolCaptureTimeout{
+    &kActorGetPointerTool, "capture_timeout", base::Seconds(3)};
+const base::FeatureParam<bool> kActorGetPointerToolUseSelection{
+    &kActorGetPointerTool, "use_selection", false};
+const base::FeatureParam<bool> kActorGetPointerToolShowMark{
+    &kActorGetPointerTool, "show_mark", false};
 
 BASE_FEATURE(kGlicActorFileUploadTool, base::FEATURE_DISABLED_BY_DEFAULT);
 

@@ -8,7 +8,6 @@
 #include "base/feature_list.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/time/time.h"
-#include "components/actor/core/actor_features.h"
 #include "components/ttc/features.h"  // IWYU pragma: export
 
 namespace ttc {
@@ -69,47 +68,6 @@ BASE_DECLARE_FEATURE(kTtcHotlClickConfirmation);
 // confirmation prompt via voice or UI button click.
 inline constexpr base::FeatureParam<base::TimeDelta> kHotlConfirmationTimeout{
     &kTtcHotlClickConfirmation, "confirmation_timeout", base::Seconds(10)};
-
-// The params of `actor::kActorGetPointerTool`. With that feature the model is
-// offered a get_pointer tool that resolves where the user's pointer has been
-// during their turn, so "what is this?" can be answered. The feature is the
-// actor's because the actor's tool checks it too. Design: go/ttc-get-pointer.
-
-// Thresholds for resolving where the user pointed; see PointerTracker::Config.
-inline constexpr base::FeatureParam<double> kTtcGetPointerDwellRadiusDip{
-    &actor::kActorGetPointerTool, "dwell_radius_dip", 12.0};
-inline constexpr base::FeatureParam<base::TimeDelta>
-    kTtcGetPointerMinDwellDuration{&actor::kActorGetPointerTool,
-                                   "min_dwell_duration",
-                                   base::Milliseconds(300)};
-inline constexpr base::FeatureParam<base::TimeDelta>
-    kTtcGetPointerPreTurnLookback{&actor::kActorGetPointerTool,
-                                  "pre_turn_lookback", base::Seconds(1)};
-inline constexpr base::FeatureParam<base::TimeDelta> kTtcGetPointerIdleLimit{
-    &actor::kActorGetPointerTool, "idle_limit", base::Seconds(15)};
-// The most locations get_pointer reports; more than one serves "compare this
-// with that".
-inline constexpr base::FeatureParam<int> kTtcGetPointerMaxResults{
-    &actor::kActorGetPointerTool, "max_results", 1};
-// Whether get_pointer reports the DOM node and document ids of the elements
-// it describes. Off until the server maps them to the node ids that the model
-// knows: until then the model would mistake a DOM node id for one of those
-// and act on another element.
-inline constexpr base::FeatureParam<bool> kTtcGetPointerIncludeNodeIdentity{
-    &actor::kActorGetPointerTool, "include_node_identity", false};
-// How long get_pointer waits for the page to be captured before it gives up.
-inline constexpr base::FeatureParam<base::TimeDelta>
-    kTtcGetPointerCaptureTimeout{&actor::kActorGetPointerTool,
-                                 "capture_timeout", base::Seconds(3)};
-// Whether get_pointer answers with the text the user has selected when they
-// are not pointing at anything, e.g. on a tablet, where there is no pointer.
-inline constexpr base::FeatureParam<bool> kTtcGetPointerUseSelection{
-    &actor::kActorGetPointerTool, "use_selection", false};
-// Whether get_pointer briefly marks, on the page, where it took the user to be
-// pointing, so that they can see what the answer is about. Does nothing on
-// Android yet.
-inline constexpr base::FeatureParam<bool> kTtcGetPointerShowMark{
-    &actor::kActorGetPointerTool, "show_mark", false};
 
 // Warns the user with a toast when the system output is muted or very quiet,
 // so that they know why they don't hear the model. Only ChromeOS reads the
