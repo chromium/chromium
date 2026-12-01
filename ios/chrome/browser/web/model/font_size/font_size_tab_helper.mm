@@ -262,9 +262,17 @@ void FontSizeTabHelper::WebFrameBecameAvailable(
   // Prevent any zooming errors by only zooming when necessary. This is mostly
   // when size != 100, but if zooming has happened before, then zooming to 100
   // may be necessary to reset a previous page to the correct zoom level.
-  if (tab_helper_has_zoomed_ || size != 100) {
-    FontSizeJavaScriptFeature::GetInstance()->AdjustFontSize(web_frame, size);
+  if (!tab_helper_has_zoomed_ && size == 100) {
+    return;
   }
+
+  // Skip per-frame JavaScript zoom when view-level zoom is handled natively.
+  if ([web_state_->GetWebViewProxy() setZoomSize:size]) {
+    tab_helper_has_zoomed_ = true;
+    return;
+  }
+
+  FontSizeJavaScriptFeature::GetInstance()->AdjustFontSize(web_frame, size);
 }
 
 void FontSizeTabHelper::NewPageZoom() {
