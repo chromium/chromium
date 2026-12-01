@@ -756,6 +756,19 @@ chromium-metrics-reviews@google.com.
   </token>
 </histogram>
 
+<histogram name="Notifications.Fullscreen.ShellQueryDuration"
+    units="microseconds" expires_after="2027-05-20">
+  <owner>peter@chromium.org</owner>
+  <owner>dibyapal@chromium.org</owner>
+  <owner>edomondja@gmail.com</owner>
+  <summary>
+    Time spent in SHQueryUserNotificationState when checking for fullscreen or
+    presentation mode. Recorded when the call returns, including failures. The
+    timing macro records samples only on clients with high-resolution clocks.
+    Calls that hang without returning do not produce a sample.
+  </summary>
+</histogram>
+
 <histogram name="Notifications.LoadProfileResult" enum="BooleanSuccess"
     expires_after="2027-02-13">
   <owner>knollr@chromium.org</owner>

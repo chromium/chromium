@@ -1265,12 +1265,14 @@ test("ui_base_unittests") {
   if (is_win) {
     sources += [
       "dragdrop/os_exchange_data_win_unittest.cc",
+      "fullscreen_win_unittest.cc",
       "view_prop_unittest.cc",
       "win/hwnd_subclass_unittest.cc",
       "win/shell_unittest.cc",
       "win/win_cursor_factory_unittest.cc",
     ]
     deps += [
+      ":fullscreen_win",
       "//ui/base/cursor",
       "//ui/base/cursor/mojom:cursor_type_shared",
       "//ui/base/idle:unit_tests",
@@ -1402,6 +1404,7 @@ if (is_win) {
       "fullscreen_win.cc",
       "fullscreen_win.h",
     ]
+    deps = [ "//base" ]
   }
 }
 

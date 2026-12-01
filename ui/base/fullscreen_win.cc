@@ -8,14 +8,25 @@
 
 #include <shellapi.h>
 
+#include "base/metrics/histogram_macros.h"
+#include "base/time/time.h"
+#include "base/timer/elapsed_timer.h"
+
 namespace ui {
 
 namespace {
 
 bool IsPlatformFullScreenMode() {
   QUERY_USER_NOTIFICATION_STATE state = {};
-  if (FAILED(::SHQueryUserNotificationState(&state)))
+  base::ElapsedTimer timer;
+  const HRESULT result = ::SHQueryUserNotificationState(&state);
+  const base::TimeDelta elapsed = timer.Elapsed();
+  UMA_HISTOGRAM_CUSTOM_MICROSECONDS_TIMES(
+      "Notifications.Fullscreen.ShellQueryDuration", elapsed,
+      base::Microseconds(1), base::Seconds(10), 50);
+  if (FAILED(result)) {
     return false;
+  }
   return state == QUNS_RUNNING_D3D_FULL_SCREEN ||
          state == QUNS_PRESENTATION_MODE;
 }
