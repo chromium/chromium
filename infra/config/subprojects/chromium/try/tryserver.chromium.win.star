@@ -556,6 +556,7 @@ try_.builder(
     name = "win10-code-coverage",
     mirrors = ["ci/win10-code-coverage"],
     gn_args = "ci/win10-code-coverage",
+    ssd = None,
     execution_timeout = 10 * time.hour,
 )
 

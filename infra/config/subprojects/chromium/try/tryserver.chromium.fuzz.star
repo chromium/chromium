@@ -244,6 +244,7 @@ _test_builder(
 _test_builder(
     name = "win-x64-libfuzzer-asan-rel-tests",
     os = os.WINDOWS_DEFAULT,
+    ssd = None,
 )
 
 _test_builder(name = "linux-x64-centipede-asan-rel-tests")

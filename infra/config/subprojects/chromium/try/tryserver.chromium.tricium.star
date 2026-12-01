@@ -170,4 +170,5 @@ try_.builder(
         ],
     ),
     os = os.WINDOWS_DEFAULT,
+    ssd = None,
 )
