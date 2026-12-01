@@ -485,7 +485,7 @@
   {
     "name": "android-desktop-zoom-scaling",
     "owners": [ "mschillaci@google.com", "clank-app-team@google.com"],
-    "expiry_milestone": 160
+    "expiry_milestone": 170
   },
   {
     "name": "android-device-signals-disclaimer",
@@ -9792,7 +9792,7 @@
   },
   {
     "name": "universal-keyboard-handling",
-    "owners": ["mschillaci@google.com", "clank-app-team@google.com"],
+    "owners": ["mklw@google.com", "mschillaci@google.com", "clank-app-team@google.com"],
     "expiry_milestone": 165
   },
   {
