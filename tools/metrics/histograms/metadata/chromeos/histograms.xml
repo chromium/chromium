@@ -1346,7 +1346,7 @@ and mapped to the variant by `StatisticNameToMachineStatisticVariant()` -->
 
 <histogram
     name="ChromeOS.DiagnosticsUi.Error.CrosHealthdProbeError.{ProbeErrorSourceStruct}"
-    enum="CrosDiagnosticsCrosHealthdProbeError" expires_after="2026-12-31">
+    enum="CrosDiagnosticsCrosHealthdProbeError" expires_after="2027-12-31">
   <owner>byronlee@google.com</owner>
   <owner>lt-diagnostics@google.com</owner>
   <summary>
@@ -1363,7 +1363,7 @@ and mapped to the variant by `StatisticNameToMachineStatisticVariant()` -->
 </histogram>
 
 <histogram name="ChromeOS.DiagnosticsUi.Error.{ErrorSource}"
-    enum="CrosDiagnosticsDataError" expires_after="2026-12-31">
+    enum="CrosDiagnosticsDataError" expires_after="2027-12-31">
   <owner>byronlee@google.com</owner>
   <owner>lt-diagnostics@google.com</owner>
   <summary>
@@ -1379,7 +1379,7 @@ and mapped to the variant by `StatisticNameToMachineStatisticVariant()` -->
 </histogram>
 
 <histogram name="ChromeOS.DiagnosticsUi.InitialScreen"
-    units="CrosDiagnosticsNavigationView" expires_after="2026-12-31">
+    units="CrosDiagnosticsNavigationView" expires_after="2027-12-31">
   <owner>byronlee@google.com</owner>
   <owner>lt-diagnostics@google.com</owner>
   <summary>
@@ -1388,7 +1388,7 @@ and mapped to the variant by `StatisticNameToMachineStatisticVariant()` -->
 </histogram>
 
 <histogram name="ChromeOS.DiagnosticsUi.KeyboardTesterRoutineDuration"
-    units="ms" expires_after="2026-12-31">
+    units="ms" expires_after="2027-12-31">
   <owner>byronlee@google.com</owner>
   <owner>lt-diagnostics@google.com</owner>
   <summary>
@@ -1398,7 +1398,7 @@ and mapped to the variant by `StatisticNameToMachineStatisticVariant()` -->
 </histogram>
 
 <histogram name="ChromeOS.DiagnosticsUi.MemoryRoutineDuration" units="s"
-    expires_after="2026-12-31">
+    expires_after="2027-12-31">
   <owner>byronlee@google.com</owner>
   <owner>lt-diagnostics@google.com</owner>
   <summary>
@@ -1408,7 +1408,7 @@ and mapped to the variant by `StatisticNameToMachineStatisticVariant()` -->
 </histogram>
 
 <histogram name="ChromeOS.DiagnosticsUi.OpenDuration" units="ms"
-    expires_after="2026-12-31">
+    expires_after="2027-12-31">
   <owner>byronlee@google.com</owner>
   <owner>lt-diagnostics@google.com</owner>
   <summary>
@@ -1418,7 +1418,7 @@ and mapped to the variant by `StatisticNameToMachineStatisticVariant()` -->
 </histogram>
 
 <histogram name="ChromeOS.DiagnosticsUi.RoutineCount" units="routines"
-    expires_after="2026-12-31">
+    expires_after="2027-12-31">
   <owner>byronlee@google.com</owner>
   <owner>lt-diagnostics@google.com</owner>
   <summary>
@@ -1429,7 +1429,7 @@ and mapped to the variant by `StatisticNameToMachineStatisticVariant()` -->
 </histogram>
 
 <histogram name="ChromeOS.DiagnosticsUi.{NavigationView}.OpenDuration"
-    units="ms" expires_after="2026-12-31">
+    units="ms" expires_after="2027-12-31">
   <owner>byronlee@google.com</owner>
   <owner>lt-diagnostics@google.com</owner>
   <summary>
@@ -1448,7 +1448,7 @@ and mapped to the variant by `StatisticNameToMachineStatisticVariant()` -->
 </histogram>
 
 <histogram name="ChromeOS.DiagnosticsUi.{RoutineType}Result"
-    enum="CrosDiagnosticsRoutineResult" expires_after="2027-05-09">
+    enum="CrosDiagnosticsRoutineResult" expires_after="2027-12-31">
   <owner>byronlee@google.com</owner>
   <owner>lt-diagnostics@google.com</owner>
   <summary>Records the result of the {RoutineType} Routine.</summary>
@@ -1869,7 +1869,7 @@ and mapped to the variant by `StatisticNameToMachineStatisticVariant()` -->
 </histogram>
 
 <histogram name="ChromeOS.Healthd.DiagnosticResult.{Routine}"
-    enum="CrosHealthdDiagnosticResult" expires_after="2027-05-09">
+    enum="CrosHealthdDiagnosticResult" expires_after="2027-12-31">
   <owner>weiluanwang@google.com</owner>
   <owner>dennyh@google.com</owner>
   <owner>lt-diagnostics@google.com</owner>
@@ -1929,7 +1929,7 @@ and mapped to the variant by `StatisticNameToMachineStatisticVariant()` -->
 </histogram>
 
 <histogram name="ChromeOS.Healthd.EventSubscription"
-    enum="CrosHealthdEventCategory" expires_after="2026-12-31">
+    enum="CrosHealthdEventCategory" expires_after="2027-12-31">
   <owner>weiluanwang@google.com</owner>
   <owner>dennyh@google.com</owner>
   <owner>lt-diagnostics@google.com</owner>
@@ -1940,7 +1940,7 @@ and mapped to the variant by `StatisticNameToMachineStatisticVariant()` -->
 </histogram>
 
 <histogram name="ChromeOS.Healthd.RoutineCreation"
-    enum="CrosHealthdRoutineCategory" expires_after="2027-03-07">
+    enum="CrosHealthdRoutineCategory" expires_after="2027-12-31">
   <owner>weiluanwang@google.com</owner>
   <owner>dennyh@google.com</owner>
   <owner>lt-diagnostics@google.com</owner>
@@ -1951,7 +1951,7 @@ and mapped to the variant by `StatisticNameToMachineStatisticVariant()` -->
 </histogram>
 
 <histogram name="ChromeOS.Healthd.TelemetryResult.{Category}"
-    enum="CrosHealthdTelemetryResult" expires_after="2026-12-31">
+    enum="CrosHealthdTelemetryResult" expires_after="2027-12-31">
   <owner>weiluanwang@google.com</owner>
   <owner>dennyh@google.com</owner>
   <owner>lt-diagnostics@google.com</owner>
@@ -1985,7 +1985,7 @@ and mapped to the variant by `StatisticNameToMachineStatisticVariant()` -->
 </histogram>
 
 <histogram name="ChromeOS.Heartd.Action" enum="HeartdActionType"
-    expires_after="2026-12-31">
+    expires_after="2027-12-31">
   <owner>byronlee@google.com</owner>
   <owner>lt-diagnostics@google.com</owner>
   <summary>
@@ -4507,7 +4507,7 @@ and mapped to the variant by `StatisticNameToMachineStatisticVariant()` -->
 </histogram>
 
 <histogram name="ChromeOS.TelemetryExtension.RoutineCreation"
-    enum="TelemetryExtensionRoutineCategory" expires_after="2026-12-31">
+    enum="TelemetryExtensionRoutineCategory" expires_after="2027-12-31">
   <owner>weiluanwang@google.com</owner>
   <owner>dennyh@google.com</owner>
   <owner>lt-diagnostics@google.com</owner>
@@ -4518,7 +4518,7 @@ and mapped to the variant by `StatisticNameToMachineStatisticVariant()` -->
 </histogram>
 
 <histogram name="ChromeOS.TelemetryExtension.RoutineSupportedStatusQuery"
-    enum="TelemetryExtensionRoutineCategory" expires_after="2026-12-31">
+    enum="TelemetryExtensionRoutineCategory" expires_after="2027-12-31">
   <owner>weiluanwang@google.com</owner>
   <owner>dennyh@google.com</owner>
   <owner>lt-diagnostics@google.com</owner>
