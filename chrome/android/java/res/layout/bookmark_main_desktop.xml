@@ -19,23 +19,23 @@ found in the LICENSE file.
     <!-- Left Navigation Pane -->
     <LinearLayout
         android:id="@+id/navigation_pane"
-        android:layout_width="@dimen/bookmark_desktop_navigation_pane_width"
+        android:layout_width="@dimen/desktop_navigation_pane_width"
         android:layout_height="match_parent"
         android:orientation="vertical"
         android:paddingHorizontal="16dp"
-        android:background="@macro/bookmark_desktop_navigation_pane_bg">
+        android:background="@macro/desktop_navigation_pane_bg">
 
         <!-- Header -->
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop=
-                "@dimen/bookmark_desktop_navigation_header_top_margin"
+                "@dimen/desktop_navigation_header_top_margin"
             android:layout_marginStart="16dp"
             android:layout_marginEnd=
-                "@dimen/bookmark_desktop_navigation_header_end_margin"
+                "@dimen/desktop_navigation_header_end_margin"
             android:layout_marginBottom=
-                "@dimen/bookmark_desktop_navigation_header_bottom_margin"
+                "@dimen/desktop_navigation_header_bottom_margin"
             android:gravity="center_vertical"
             android:text="@string/bookmarks"
             android:textAppearance="@style/TextAppearance.Headline.Primary"
@@ -61,14 +61,14 @@ found in the LICENSE file.
         android:orientation="vertical"
         android:animateLayoutChanges="true"
         android:focusable="false"
-        android:background="@macro/bookmark_desktop_content_pane_bg">
+        android:background="@macro/desktop_content_pane_bg">
 
         <include
             layout="@layout/bookmark_search_box_row"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop=
-                "@dimen/bookmark_desktop_navigation_header_top_margin"
+                "@dimen/desktop_navigation_header_top_margin"
             android:layout_marginBottom=
                 "@dimen/bookmark_search_box_row_margin_bottom_default"
             android:id="@+id/desktop_search_box_row" />

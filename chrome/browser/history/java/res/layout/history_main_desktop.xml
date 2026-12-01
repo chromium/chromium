@@ -17,20 +17,20 @@ found in the LICENSE file.
     <!-- Left Navigation Pane -->
     <LinearLayout
         android:id="@+id/navigation_pane"
-        android:layout_width="@dimen/bookmark_desktop_navigation_pane_width"
+        android:layout_width="@dimen/desktop_navigation_pane_width"
         android:layout_height="match_parent"
         android:orientation="vertical"
         android:paddingHorizontal="16dp"
-        android:background="@macro/bookmark_desktop_navigation_pane_bg">
+        android:background="@macro/desktop_navigation_pane_bg">
 
         <!-- Header -->
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/bookmark_desktop_navigation_header_top_margin"
-            android:layout_marginStart="@dimen/bookmark_desktop_navigation_header_start_margin"
-            android:layout_marginEnd="@dimen/bookmark_desktop_navigation_header_end_margin"
-            android:layout_marginBottom="@dimen/bookmark_desktop_navigation_header_bottom_margin"
+            android:layout_marginTop="@dimen/desktop_navigation_header_top_margin"
+            android:layout_marginStart="@dimen/desktop_navigation_header_start_margin"
+            android:layout_marginEnd="@dimen/desktop_navigation_header_end_margin"
+            android:layout_marginBottom="@dimen/desktop_navigation_header_bottom_margin"
             android:gravity="center_vertical"
             android:text="@string/menu_history"
             android:textAppearance="@style/TextAppearance.Headline.Primary"
@@ -54,7 +54,7 @@ found in the LICENSE file.
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="1"
-        android:background="@macro/bookmark_desktop_content_pane_bg">
+        android:background="@macro/desktop_content_pane_bg">
 
         <org.chromium.components.browser_ui.widget.selectable_list.SelectableListLayout
             android:id="@+id/selectable_list"
