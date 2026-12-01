@@ -515,19 +515,6 @@ base::flat_set<raw_ptr<WebContentsImpl>>* FullscreenContentsSet(
   return GetFullscreenUserData(browser_context)->set();
 }
 
-// Returns true if `host` has the Window Management permission granted.
-bool IsWindowManagementGranted(RenderFrameHost* host) {
-  content::PermissionController* permission_controller =
-      host->GetBrowserContext()->GetPermissionController();
-  CHECK(permission_controller);
-
-  return permission_controller->GetPermissionStatusForCurrentDocument(
-             content::PermissionDescriptorUtil::
-                 CreatePermissionDescriptorForPermissionType(
-                     blink::PermissionType::WINDOW_MANAGEMENT),
-             host) == blink::mojom::PermissionStatus::GRANTED;
-}
-
 // Returns true if `host` has the Automatic Fullscreen permission granted.
 bool IsAutomaticFullscreenGranted(RenderFrameHost* host) {
   content::PermissionController* permission_controller =
@@ -551,14 +538,15 @@ bool IsAutomaticFullscreenGranted(RenderFrameHost* host) {
 // indicate uninitialized placement information in the renderer. Constraints
 // enforced later should resolve most inaccuracies, but this early enforcement
 // is needed to ensure bounds indicate the appropriate display.
-int64_t AdjustWindowRectForDisplay(gfx::Rect* rect, RenderFrameHost* host) {
+int64_t AdjustWindowRectForDisplay(gfx::Rect* rect, RenderFrameHostImpl* host) {
   auto* screen = display::Screen::Get();
   auto display = screen->GetDisplayMatching(*rect);
 
   // Check, but do not prompt, for permission to place windows on other screens.
   // Sites generally need permission to get such bounds in the first place.
   // Also clamp offscreen bounds to the window's current screen.
-  if (!rect->Intersects(display.bounds()) || !IsWindowManagementGranted(host)) {
+  if (!rect->Intersects(display.bounds()) ||
+      !host->IsWindowManagementGranted()) {
     // Use the main frame's NativeView; cross-origin iframes yield null.
     gfx::NativeView view = host->GetOutermostMainFrame()->GetNativeView();
     display = screen->GetDisplayNearestView(view);
@@ -6144,7 +6132,7 @@ int64_t WebContentsImpl::AdjustWindowRect(gfx::Rect* bounds,
     // `blink::kMinimumWindowSize`.
     int minimum_size =
         GetDisplayMode() == blink::mojom::DisplayMode::kUnframed &&
-                IsWindowManagementGranted(opener)
+                opener->IsWindowManagementGranted()
             ? blink::kMinimumUnframedWindowSize
             : blink::kMinimumWindowSize;
     AdjustWindowRectForMinimum(bounds, minimum_size);

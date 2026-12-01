@@ -935,19 +935,6 @@ bool IsAvoidUnnecessaryBeforeUnloadCheckSyncEnabledFor(
   return features::kAvoidUnnecessaryBeforeUnloadCheckSyncMode.Get() == mode;
 }
 
-// Returns true if `host` has the Window Management permission granted.
-bool IsWindowManagementGranted(RenderFrameHost* host) {
-  content::PermissionController* permission_controller =
-      host->GetBrowserContext()->GetPermissionController();
-  CHECK(permission_controller);
-
-  return permission_controller->GetPermissionStatusForCurrentDocument(
-             content::PermissionDescriptorUtil::
-                 CreatePermissionDescriptorForPermissionType(
-                     blink::PermissionType::WINDOW_MANAGEMENT),
-             host) == blink::mojom::PermissionStatus::GRANTED;
-}
-
 bool IsOpenGraphMetadataValid(const blink::mojom::OpenGraphMetadata* metadata) {
   return !metadata->image || metadata->image->SchemeIsHTTPOrHTTPS();
 }
@@ -9100,6 +9087,26 @@ void RenderFrameHostImpl::FullscreenStateChanged(
   delegate_->FullscreenStateChanged(this, is_fullscreen, std::move(options));
 }
 
+bool RenderFrameHostImpl::IsWindowManagementGranted() {
+  // Explicitly check permissions policy because
+  // `GetPermissionStatusForCurrentDocument()` returns permission overrides
+  // (e.g., from DevTools or WebDriver tests) before checking permissions
+  // policy, and skips policy verification in `//content` on Android.
+  if (!IsFeatureEnabled(
+          network::mojom::PermissionsPolicyFeature::kWindowManagement)) {
+    return false;
+  }
+  PermissionController* permission_controller =
+      GetBrowserContext()->GetPermissionController();
+  CHECK(permission_controller);
+
+  return permission_controller->GetPermissionStatusForCurrentDocument(
+             PermissionDescriptorUtil::
+                 CreatePermissionDescriptorForPermissionType(
+                     blink::PermissionType::WINDOW_MANAGEMENT),
+             this) == blink::mojom::PermissionStatus::GRANTED;
+}
+
 #if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 bool RenderFrameHostImpl::CanUseWindowingControls(
     std::string_view js_api_name) {
@@ -9122,7 +9129,7 @@ bool RenderFrameHostImpl::CanUseWindowingControls(
   }
 
   // These checks don't kill RFH, instead they log to the developer console.
-  if (!IsWindowManagementGranted(this)) {
+  if (!IsWindowManagementGranted()) {
     AddMessageToConsole(
         blink::mojom::ConsoleMessageLevel::kWarning,
         base::StrCat({"API called without `window-management` permission "
@@ -9935,7 +9942,7 @@ void RenderFrameHostImpl::EnterFullscreen(
   display::Display display;
   if (screen && screen->GetNumDisplays() > 1 &&
       screen->GetDisplayWithDisplayId(options->display_id, &display) &&
-      IsWindowManagementGranted(this)) {
+      IsWindowManagementGranted()) {
     transient_allow_popup_.Activate();
   }
 
@@ -11045,16 +11052,24 @@ void RenderFrameHostImpl::CreateNewWindow(
 
   // Ignore window creation when sent from a frame that's not active or
   // created.
-  bool can_create_window =
-      IsActive() && is_render_frame_created() &&
-      GetContentClient()->browser()->CanCreateWindow(
-          this, GetLastCommittedURL(),
-          GetOutermostMainFrame()->GetLastCommittedURL(),
-          last_committed_origin_, params->window_container_type,
-          params->target_url, params->referrer.To<Referrer>(),
-          params->frame_name, params->disposition, *params->features,
-          effective_transient_activation_state, params->opener_suppressed,
-          &no_javascript_access);
+  if (!IsActive() || !is_render_frame_created()) {
+    std::move(callback).Run(mojom::CreateNewWindowStatus::kBlocked, nullptr);
+    return;
+  }
+
+  if (params->features->always_on_top &&
+      (params->disposition != ui::mojom::WindowOpenDisposition::kNewPopup ||
+       !IsWindowManagementGranted())) {
+    params->features->always_on_top = false;
+  }
+
+  bool can_create_window = GetContentClient()->browser()->CanCreateWindow(
+      this, GetLastCommittedURL(),
+      GetOutermostMainFrame()->GetLastCommittedURL(), last_committed_origin_,
+      params->window_container_type, params->target_url,
+      params->referrer.To<Referrer>(), params->frame_name, params->disposition,
+      *params->features, effective_transient_activation_state,
+      params->opener_suppressed, &no_javascript_access);
 
   // If this frame isn't allowed to create a window, return early (before we
   // consume transient user activation).

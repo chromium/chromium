@@ -141,6 +141,11 @@ GetSwitchDependentFeatureOverrides(const base::CommandLine& command_line) {
       {switches::kEnablePrivacySandboxAdsApis,
        std::cref(blink::features::kFencedFrames),
        base::FeatureList::OVERRIDE_ENABLE_FEATURE},
+
+      // Overrides for --enable-blink-test-features.
+      {switches::kEnableBlinkTestFeatures,
+       std::cref(blink::features::kWindowOpenAlwaysOnTop),
+       base::FeatureList::OVERRIDE_ENABLE_FEATURE},
   };
 
   std::vector<base::FeatureList::FeatureOverrideInfo> overrides;

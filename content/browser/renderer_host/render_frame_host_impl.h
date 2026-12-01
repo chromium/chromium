@@ -3208,6 +3208,10 @@ class CONTENT_EXPORT RenderFrameHostImpl
       scoped_refptr<PolicyContainerHost> policy_container_host,
       const blink::InitiatorStateToken& new_initiator_state_token);
 
+  // Returns true if this frame has the `window-management` permission granted
+  // and allowed by permissions policy.
+  bool IsWindowManagementGranted();
+
  protected:
   friend class RenderFrameHostFactory;
 

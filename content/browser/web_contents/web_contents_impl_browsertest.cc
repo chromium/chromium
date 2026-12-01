@@ -43,6 +43,7 @@
 #include "components/ukm/test_ukm_recorder.h"
 #include "components/url_formatter/url_formatter.h"
 #include "content/browser/embedder_isolation_info.h"
+#include "content/browser/permissions/permission_controller_impl.h"
 #include "content/browser/preloading/prerender/prerender_host_registry.h"
 #include "content/browser/renderer_host/cross_process_frame_connector.h"
 #include "content/browser/renderer_host/frame_tree.h"
@@ -138,6 +139,7 @@
 #include "third_party/blink/public/common/client_hints/client_hints.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/page/page_zoom.h"
+#include "third_party/blink/public/common/permissions/permission_utils.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "third_party/blink/public/common/user_agent/user_agent_metadata.h"
 #include "third_party/blink/public/mojom/favicon/favicon_url.mojom.h"
@@ -10544,6 +10546,214 @@ IN_PROC_BROWSER_TEST_F(WebContentsImplBrowserTest,
   EXPECT_EQ(weak_child_rfh, nullptr);
   // Ensure the listener is answered to avoid leaking the Mojo callback.
   EXPECT_TRUE(listener->was_canceled());
+}
+
+namespace {
+
+class AlwaysOnTopCanCreateWindowBrowserClient
+    : public ContentBrowserTestContentBrowserClient {
+ public:
+  bool CanCreateWindow(RenderFrameHost* opener,
+                       const GURL& opener_url,
+                       const GURL& opener_top_level_frame_url,
+                       const url::Origin& source_origin,
+                       mojom::WindowContainerType container_type,
+                       const GURL& target_url,
+                       const Referrer& referrer,
+                       const std::string& frame_name,
+                       WindowOpenDisposition disposition,
+                       const blink::mojom::WindowFeatures& features,
+                       bool user_gesture,
+                       bool opener_suppressed,
+                       bool* no_javascript_access) override {
+    last_can_create_always_on_top_ = features.always_on_top;
+    return ContentBrowserTestContentBrowserClient::CanCreateWindow(
+        opener, opener_url, opener_top_level_frame_url, source_origin,
+        container_type, target_url, referrer, frame_name, disposition, features,
+        user_gesture, opener_suppressed, no_javascript_access);
+  }
+
+  std::optional<bool> TakeLastCanCreateAlwaysOnTop() {
+    return std::exchange(last_can_create_always_on_top_, std::nullopt);
+  }
+
+ private:
+  std::optional<bool> last_can_create_always_on_top_;
+};
+
+class RecordingAlwaysOnTopDelegate : public WebContentsDelegate {
+ public:
+  WebContents* AddNewContents(
+      WebContents* source,
+      std::unique_ptr<WebContents> new_contents,
+      const GURL& target_url,
+      ui::mojom::WindowOpenDisposition disposition,
+      const blink::mojom::WindowFeatures& window_features,
+      bool user_gesture,
+      bool* was_blocked) override {
+    last_features_ = window_features;
+    owned_contents_.push_back(std::move(new_contents));
+    if (add_new_contents_closure_) {
+      std::move(add_new_contents_closure_).Run();
+    }
+    return owned_contents_.back().get();
+  }
+
+  void WaitForAddNewContents() {
+    if (last_features_.has_value()) {
+      return;
+    }
+    base::RunLoop run_loop;
+    add_new_contents_closure_ = run_loop.QuitClosure();
+    run_loop.Run();
+  }
+
+  blink::mojom::WindowFeatures TakeLastFeatures() {
+    WaitForAddNewContents();
+    blink::mojom::WindowFeatures result = *last_features_;
+    last_features_.reset();
+    return result;
+  }
+
+ private:
+  std::optional<blink::mojom::WindowFeatures> last_features_;
+  base::OnceClosure add_new_contents_closure_;
+  std::vector<std::unique_ptr<WebContents>> owned_contents_;
+};
+
+void GrantWindowManagementOverride(BrowserContext* browser_context,
+                                   const url::Origin& origin) {
+  PermissionControllerImpl* permission_controller =
+      PermissionControllerImpl::FromBrowserContext(browser_context);
+  base::test::TestFuture<PermissionControllerImpl::OverrideStatus> future;
+  permission_controller->GrantPermissionOverrides(
+      origin, origin, {blink::PermissionType::WINDOW_MANAGEMENT},
+      future.GetCallback());
+  ASSERT_EQ(future.Get(),
+            PermissionControllerImpl::OverrideStatus::kOverrideSet);
+}
+
+}  // namespace
+
+class WebContentsImplAlwaysOnTopBrowserTest
+    : public WebContentsImplBrowserTest {
+ public:
+  WebContentsImplAlwaysOnTopBrowserTest() {
+    scoped_feature_list_.InitAndEnableFeature(
+        blink::features::kWindowOpenAlwaysOnTop);
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(WebContentsImplAlwaysOnTopBrowserTest,
+                       EnforcesWindowManagementPermissionAndPolicy) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  AlwaysOnTopCanCreateWindowBrowserClient browser_client;
+  RecordingAlwaysOnTopDelegate delegate;
+  WebContents* opener = shell()->web_contents();
+  opener->SetDelegate(&delegate);
+  absl::Cleanup restore_delegate = [opener, shell = shell()] {
+    opener->SetDelegate(shell);
+  };
+
+  const GURL url_a = embedded_test_server()->GetURL("a.com", "/title1.html");
+  const GURL url_b = embedded_test_server()->GetURL("b.com", "/title2.html");
+  ASSERT_TRUE(NavigateToURL(opener, url_a));
+
+  // 1. Without permission, both CanCreateWindow and AddNewContents observe
+  // always_on_top == false (for both normal and noopener popups).
+  EXPECT_TRUE(ExecJs(
+      opener, "window.open('about:blank', 'p1', 'popup,alwaysontop=true')"));
+  EXPECT_FALSE(delegate.TakeLastFeatures().always_on_top);
+  EXPECT_EQ(false, browser_client.TakeLastCanCreateAlwaysOnTop());
+
+  EXPECT_TRUE(ExecJs(opener,
+                     "window.open('about:blank', '_blank', "
+                     "'popup,noopener,alwaysontop=true')"));
+  EXPECT_FALSE(delegate.TakeLastFeatures().always_on_top);
+  EXPECT_EQ(false, browser_client.TakeLastCanCreateAlwaysOnTop());
+
+  // 2. Grant window-management to both a.com and b.com via permission
+  // overrides. Main frame on a.com succeeds for both normal and noopener.
+  GrantWindowManagementOverride(opener->GetBrowserContext(),
+                                url::Origin::Create(url_a));
+  GrantWindowManagementOverride(opener->GetBrowserContext(),
+                                url::Origin::Create(url_b));
+
+  EXPECT_TRUE(ExecJs(
+      opener, "window.open('about:blank', 'p2', 'popup,alwaysontop=true')"));
+  EXPECT_TRUE(delegate.TakeLastFeatures().always_on_top);
+  EXPECT_EQ(true, browser_client.TakeLastCanCreateAlwaysOnTop());
+
+  EXPECT_TRUE(ExecJs(opener,
+                     "window.open('about:blank', '_blank', "
+                     "'popup,noopener,alwaysontop=true')"));
+  EXPECT_TRUE(delegate.TakeLastFeatures().always_on_top);
+  EXPECT_EQ(true, browser_client.TakeLastCanCreateAlwaysOnTop());
+
+  // 3. Cross-origin OOPIF a.com(b.com) without allow="window-management" is
+  // denied by permissions policy even though b.com has WINDOW_MANAGEMENT
+  // granted in PermissionControllerImpl::permission_overrides_.
+  ASSERT_TRUE(ExecJs(opener, JsReplace(R"(
+    new Promise(resolve => {
+      const f = document.createElement('iframe');
+      f.src = $1;
+      f.onload = resolve;
+      document.body.appendChild(f);
+    });
+  )",
+                                       url_b)));
+  RenderFrameHost* child_b_denied =
+      ChildFrameAt(opener->GetPrimaryMainFrame(), 0);
+  ASSERT_TRUE(child_b_denied);
+  EXPECT_TRUE(
+      ExecJs(child_b_denied,
+             "window.open('about:blank', 'p3', 'popup,alwaysontop=true')"));
+  EXPECT_FALSE(delegate.TakeLastFeatures().always_on_top);
+  EXPECT_EQ(false, browser_client.TakeLastCanCreateAlwaysOnTop());
+
+  // 4. Nested a.com(b.com(a.com)) where middle b.com omits
+  // allow="window-management": inner a.com is denied despite matching the
+  // top-level origin.
+  ASSERT_TRUE(ExecJs(child_b_denied, JsReplace(R"(
+    new Promise(resolve => {
+      const f = document.createElement('iframe');
+      f.allow = 'window-management';
+      f.src = $1;
+      f.onload = resolve;
+      document.body.appendChild(f);
+    });
+  )",
+                                               url_a)));
+  RenderFrameHost* grandchild_a_denied = ChildFrameAt(child_b_denied, 0);
+  ASSERT_TRUE(grandchild_a_denied);
+  EXPECT_TRUE(
+      ExecJs(grandchild_a_denied,
+             "window.open('about:blank', 'p4', 'popup,alwaysontop=true')"));
+  EXPECT_FALSE(delegate.TakeLastFeatures().always_on_top);
+  EXPECT_EQ(false, browser_client.TakeLastCanCreateAlwaysOnTop());
+
+  // 5. Cross-origin OOPIF a.com(b.com) with allow="window-management" succeeds.
+  ASSERT_TRUE(ExecJs(opener, JsReplace(R"(
+    new Promise(resolve => {
+      const f = document.createElement('iframe');
+      f.allow = 'window-management';
+      f.src = $1;
+      f.onload = resolve;
+      document.body.appendChild(f);
+    });
+  )",
+                                       url_b)));
+  RenderFrameHost* child_b_allowed =
+      ChildFrameAt(opener->GetPrimaryMainFrame(), 1);
+  ASSERT_TRUE(child_b_allowed);
+  EXPECT_TRUE(
+      ExecJs(child_b_allowed,
+             "window.open('about:blank', 'p5', 'popup,alwaysontop=true')"));
+  EXPECT_TRUE(delegate.TakeLastFeatures().always_on_top);
+  EXPECT_EQ(true, browser_client.TakeLastCanCreateAlwaysOnTop());
 }
 
 }  // namespace content

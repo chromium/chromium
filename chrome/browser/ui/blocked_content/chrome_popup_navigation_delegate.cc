@@ -10,9 +10,15 @@
 #include "chrome/browser/ui/navigator/browser_navigator.h"
 #include "chrome/common/chrome_render_frame.mojom.h"
 #include "components/blocked_content/popup_navigation_delegate.h"
+#include "content/public/browser/browser_context.h"
+#include "content/public/browser/permission_controller.h"
+#include "content/public/browser/permission_descriptor_util.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "mojo/public/cpp/bindings/associated_remote.h"
+#include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom-shared.h"
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_provider.h"
+#include "third_party/blink/public/common/permissions/permission_utils.h"
 #include "third_party/blink/public/mojom/window_features/window_features.mojom.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 
@@ -22,6 +28,48 @@
 #include "components/messages/android/message_dispatcher_bridge.h"
 #include "components/messages/android/messages_feature.h"
 #endif
+
+namespace {
+
+// Returns whether a blocked popup being shown via `params` is still allowed to
+// open as an always-on-top window. Because permission or permissions policy may
+// change (or the initiating document may navigate or detach) while the popup is
+// queued in the popup blocker, re-verify `window-management` against the
+// original active initiator document and fail closed if anything has changed.
+bool CanShowBlockedAlwaysOnTopPopup(const NavigateParams& params) {
+  if (params.disposition != ui::mojom::WindowOpenDisposition::kNewPopup ||
+      !params.initiator_frame_token.has_value()) {
+    return false;
+  }
+
+  content::RenderFrameHost* initiator_rfh =
+      content::RenderFrameHost::FromFrameToken(
+          content::GlobalRenderFrameHostToken(params.initiator_process_id,
+                                              *params.initiator_frame_token));
+  if (!initiator_rfh || !initiator_rfh->IsActive() ||
+      params.initiator_origin != initiator_rfh->GetLastCommittedOrigin()) {
+    return false;
+  }
+
+  if (!initiator_rfh->IsFeatureEnabled(
+          network::mojom::PermissionsPolicyFeature::kWindowManagement)) {
+    return false;
+  }
+
+  content::PermissionController* permission_controller =
+      initiator_rfh->GetBrowserContext()->GetPermissionController();
+  if (!permission_controller) {
+    return false;
+  }
+
+  return permission_controller->GetPermissionStatusForCurrentDocument(
+             content::PermissionDescriptorUtil::
+                 CreatePermissionDescriptorForPermissionType(
+                     blink::PermissionType::WINDOW_MANAGEMENT),
+             initiator_rfh) == blink::mojom::PermissionStatus::GRANTED;
+}
+
+}  // namespace
 
 ChromePopupNavigationDelegate::ChromePopupNavigationDelegate(
     NavigateParams params)
@@ -48,6 +96,13 @@ ChromePopupNavigationDelegate::NavigateWithGesture(
   if (updated_disposition) {
     params_.disposition = updated_disposition.value();
   }
+  blink::mojom::WindowFeatures effective_window_features = window_features;
+  if ((params_.window_features.always_on_top ||
+       effective_window_features.always_on_top) &&
+      !CanShowBlockedAlwaysOnTopPopup(params_)) {
+    params_.window_features.always_on_top = false;
+    effective_window_features.always_on_top = false;
+  }
 #if BUILDFLAG(IS_ANDROID)
   TabModelList::HandlePopupNavigation(&params_);
 #else
@@ -60,7 +115,7 @@ ChromePopupNavigationDelegate::NavigateWithGesture(
     CHECK(host, base::NotFatalUntil::M162);
     mojo::AssociatedRemote<chrome::mojom::ChromeRenderFrame> client;
     host->GetRemoteAssociatedInterfaces()->GetInterface(&client);
-    client->SetWindowFeatures(window_features.Clone());
+    client->SetWindowFeatures(effective_window_features.Clone());
   }
   return NavigateResult{params_.navigated_or_inserted_contents,
                         params_.disposition};

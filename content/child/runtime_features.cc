@@ -565,6 +565,13 @@ void ResolveInvalidConfigurations() {
     WebRuntimeFeatures::EnablePermissionsPolicyForSharedWorkers(false);
   }
 
+  // WindowOpenAlwaysOnTop cannot be enabled without browser-process support
+  // (VerifyCreateNewWindowParams rejects always_on_top when the base::Feature
+  // is disabled).
+  if (!base::FeatureList::IsEnabled(blink::features::kWindowOpenAlwaysOnTop)) {
+    WebRuntimeFeatures::EnableFeatureFromString("WindowOpenAlwaysOnTop", false);
+  }
+
   // LegacyAbstractRange (containers on AbstractRange.prototype) is the
   // strict inverse of the global OpaqueRange runtime flag. Resolve this after
   // command-line overrides so the two prototype shapes never coexist. Remove

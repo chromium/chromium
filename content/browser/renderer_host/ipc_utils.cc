@@ -479,6 +479,13 @@ bool VerifyCreateNewWindowParams(const RenderFrameHostImpl& current_rfh,
     return false;
   }
 
+  if (features.always_on_top &&
+      !base::FeatureList::IsEnabled(blink::features::kWindowOpenAlwaysOnTop)) {
+    bad_message::ReceivedBadMessage(
+        process, bad_message::RFH_CREATE_NEW_WINDOW_INVALID_ALWAYS_ON_TOP);
+    return false;
+  }
+
   // Verify `form_submission_post_data`.
   auto* policy = ChildProcessSecurityPolicyImpl::GetInstance();
   if (!policy->CanReadRequestBody(process, params.form_submission_post_data)) {

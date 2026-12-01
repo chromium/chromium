@@ -1698,6 +1698,54 @@ TEST_P(RenderFrameHostImplWindowOpenSplitTabTest, SizeTooLarge) {
   EXPECT_FALSE(VerifyFeatures(std::move(features)));
 }
 
+class RenderFrameHostImplWindowOpenAlwaysOnTopTest
+    : public RenderFrameHostImplTest,
+      public testing::WithParamInterface<bool> {
+ public:
+  RenderFrameHostImplWindowOpenAlwaysOnTopTest() {
+    feature_list_.InitWithFeatureState(blink::features::kWindowOpenAlwaysOnTop,
+                                       IsAlwaysOnTopEnabled());
+  }
+
+  bool IsAlwaysOnTopEnabled() const { return GetParam(); }
+
+  bool VerifyFeatures(blink::mojom::WindowFeaturesPtr features) {
+    mojom::CreateNewWindowParamsPtr params =
+        mojom::CreateNewWindowParams::New();
+    params->disposition = ui::mojom::WindowOpenDisposition::kNewPopup;
+    params->features = std::move(features);
+
+    base::HistogramTester histograms;
+    const int initial_bad_msg_count = process()->bad_msg_count();
+    const bool result = VerifyCreateNewWindowParams(
+        *static_cast<RenderFrameHostImpl*>(main_rfh()), *params);
+    EXPECT_EQ(initial_bad_msg_count + (result ? 0 : 1),
+              process()->bad_msg_count());
+    histograms.ExpectBucketCount(
+        "Stability.BadMessageTerminated.Content",
+        bad_message::RFH_CREATE_NEW_WINDOW_INVALID_ALWAYS_ON_TOP,
+        result ? 0 : 1);
+    return result;
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         RenderFrameHostImplWindowOpenAlwaysOnTopTest,
+                         testing::Bool());
+
+TEST_P(RenderFrameHostImplWindowOpenAlwaysOnTopTest, DefaultFeatures) {
+  EXPECT_TRUE(VerifyFeatures(blink::mojom::WindowFeatures::New()));
+}
+
+TEST_P(RenderFrameHostImplWindowOpenAlwaysOnTopTest, AlwaysOnTop) {
+  auto features = blink::mojom::WindowFeatures::New();
+  features->always_on_top = true;
+  EXPECT_EQ(IsAlwaysOnTopEnabled(), VerifyFeatures(std::move(features)));
+}
+
 // Ensure that attempting to create a DedicatedWorkerHostFactory from a PDF
 // process causes a bad message.
 TEST_F(RenderFrameHostImplTest, DedicatedWorkerBlockedForPdfProcess) {
