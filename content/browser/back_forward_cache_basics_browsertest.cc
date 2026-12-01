@@ -2247,6 +2247,36 @@ IN_PROC_BROWSER_TEST_F(BackForwardCacheBrowserTest, ServerRedirect) {
                     FROM_HERE);
 }
 
+IN_PROC_BROWSER_TEST_F(BackForwardCacheBrowserTest,
+                       FocusRestoredOnBackNavigation) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  GURL url_a(embedded_test_server()->GetURL("a.com", "/title1.html"));
+  GURL url_same_site(embedded_test_server()->GetURL("a.com", "/title2.html"));
+  GURL url_cross_site(embedded_test_server()->GetURL("b.com", "/title1.html"));
+
+  for (const GURL& url_next : {url_same_site, url_cross_site}) {
+    SCOPED_TRACE(url_next);
+    EXPECT_TRUE(NavigateToURL(shell(), url_a));
+    RenderFrameHostImplWrapper rfh_a(current_frame_host());
+    ASSERT_TRUE(ExecJs(rfh_a.get(), R"(
+        const b = document.createElement('button');
+        b.id = 'toBeFocused';
+        b.textContent = 'click';
+        document.body.appendChild(b);
+        b.focus();
+    )"));
+    EXPECT_EQ("toBeFocused", EvalJs(rfh_a.get(), "document.activeElement.id;"));
+
+    EXPECT_TRUE(NavigateToURL(shell(), url_next));
+    ASSERT_TRUE(rfh_a->IsInBackForwardCache());
+
+    ASSERT_TRUE(HistoryGoBack(web_contents()));
+    EXPECT_EQ(rfh_a.get(), current_frame_host());
+    ExpectRestored(FROM_HERE);
+    EXPECT_EQ("toBeFocused", EvalJs(rfh_a.get(), "document.activeElement.id;"));
+  }
+}
+
 class BackForwardCacheBrowsingContextStateBrowserTest
     : public BackForwardCacheBrowserTest,
       public ::testing::WithParamInterface<bool> {
