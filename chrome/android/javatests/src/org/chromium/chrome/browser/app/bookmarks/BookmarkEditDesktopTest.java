@@ -29,6 +29,7 @@ import org.chromium.base.test.util.DisableIf;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.base.test.util.Restriction;
+import org.chromium.chrome.R;
 import org.chromium.chrome.browser.bookmarks.BookmarkEditMetrics.BookmarkEditOutcome;
 import org.chromium.chrome.browser.bookmarks.BookmarkManagerOpenerImpl;
 import org.chromium.chrome.browser.bookmarks.BookmarkModel;
@@ -164,8 +165,17 @@ public class BookmarkEditDesktopTest {
         Assert.assertNotNull("Activity should not be null", mActivity);
         Assert.assertNotNull("Save button should exist", mActivity.getSaveButton());
         Assert.assertNotNull("Remove button should exist", mActivity.getRemoveButton());
-        Assert.assertNotNull("Close button should exist", mActivity.getCloseButton());
+        View closeButton = mActivity.getCloseButton();
+        Assert.assertNotNull("Close button should exist", closeButton);
         Assert.assertNull("Delete button should not exist in menu", mActivity.getDeleteButton());
+
+        int minTouchTargetPx =
+                mActivity.getResources().getDimensionPixelSize(R.dimen.min_touch_target_size);
+        CriteriaHelper.pollUiThread(
+                () ->
+                        closeButton.getWidth() >= minTouchTargetPx
+                                && closeButton.getHeight() >= minTouchTargetPx,
+                "Close button should meet minimum 48dp touch target size");
     }
 
     @Test

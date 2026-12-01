@@ -9,28 +9,33 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:clipToPadding="false"
     android:padding="@dimen/desktop_bookmark_dialog_padding">
 
     <TextView
         android:id="@+id/title"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:minHeight="24dp"
+        android:minHeight="@dimen/desktop_bookmark_dialog_title_min_height"
         android:gravity="center_vertical"
         android:textAppearance="@style/TextAppearance.Headline.Primary"
         android:singleLine="true"
         android:ellipsize="end"
-        android:layout_marginEnd="16dp"
+        android:layout_marginEnd=
+            "@dimen/desktop_bookmark_dialog_title_header_margin"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toStartOf="@id/close_button"
         app:layout_constraintTop_toTopOf="parent" />
 
     <org.chromium.ui.widget.ChromeImageButton
         android:id="@+id/close_button"
-        android:layout_width="24dp"
-        android:layout_height="24dp"
+        android:layout_width="@dimen/min_touch_target_size"
+        android:layout_height="@dimen/min_touch_target_size"
+        android:layout_marginEnd=
+            "@dimen/desktop_bookmark_dialog_header_button_margin"
         android:src="@drawable/material_ic_close_24dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
+        android:scaleType="center"
+        android:background="@drawable/default_icon_background"
         android:contentDescription="@string/close"
         app:tint="@color/default_icon_color_tint_list"
         app:layout_constraintEnd_toEndOf="parent"

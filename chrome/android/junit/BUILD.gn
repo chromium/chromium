@@ -617,6 +617,7 @@ if (is_android) {
       "chrome_junit_tests_org.chromium.chrome.browser.bookmarks") {
     sources = [
       "src/org/chromium/chrome/browser/bookmarks/BookmarkAllTabsHandlerUnitTest.java",
+      "src/org/chromium/chrome/browser/bookmarks/BookmarkDesktopDialogHeaderTest.java",
       "src/org/chromium/chrome/browser/bookmarks/BookmarkOpenerImplUnitTest.java",
       "src/org/chromium/chrome/browser/bookmarks/BookmarkPageUnitTest.java",
       "src/org/chromium/chrome/browser/bookmarkswidget/BookmarkWidgetProxyTest.java",

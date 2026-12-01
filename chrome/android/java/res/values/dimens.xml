@@ -233,8 +233,11 @@ found in the LICENSE file.
     <dimen name="bookmark_folder_picker_button_container_bottom_padding">16dp</dimen>
     <dimen name="bookmark_folder_picker_button_horizontal_spacing">8dp</dimen>
     <dimen name="desktop_bookmark_dialog_container_margin">12dp</dimen>
+    <dimen name="desktop_bookmark_dialog_header_button_margin">-12dp</dimen>
     <dimen name="desktop_bookmark_dialog_padding">20dp</dimen>
     <dimen name="desktop_bookmark_dialog_text_input_margin_top">24dp</dimen>
+    <dimen name="desktop_bookmark_dialog_title_header_margin">4dp</dimen>
+    <dimen name="desktop_bookmark_dialog_title_min_height">28dp</dimen>
     <dimen name="improved_bookmark_row_horizontal_margin">10dp</dimen>
     <dimen name="improved_bookmark_row_horizontal_padding">6dp</dimen>
     <dimen name="improved_bookmark_row_padding_desktop">12dp</dimen>

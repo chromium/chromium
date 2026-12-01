@@ -13,10 +13,13 @@ import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static org.hamcrest.Matchers.startsWith;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
+
+import android.view.View;
 
 import androidx.test.espresso.contrib.RecyclerViewActions;
 import androidx.test.filters.MediumTest;
@@ -229,6 +232,23 @@ public class BookmarkFolderPickerActivityTest {
         BookmarkId bookmark =
                 addBookmark(mMobileFolderId, 0, "bookmark", new GURL("https://google.com"));
         startFolderPickerActivity(bookmark);
+
+        onView(withText(startsWith("Mobile bookmarks"))).perform(click());
+
+        int minTouchTargetPx =
+                mActivity.getResources().getDimensionPixelSize(R.dimen.min_touch_target_size);
+        View backButton = mActivity.findViewById(R.id.back_button);
+        View closeButton = mActivity.findViewById(R.id.close_button);
+        assertNotNull(backButton);
+        assertNotNull(closeButton);
+        CriteriaHelper.pollUiThread(
+                () ->
+                        backButton.getVisibility() == View.VISIBLE
+                                && backButton.getWidth() >= minTouchTargetPx
+                                && backButton.getHeight() >= minTouchTargetPx
+                                && closeButton.getWidth() >= minTouchTargetPx
+                                && closeButton.getHeight() >= minTouchTargetPx,
+                "Header buttons should meet minimum 48dp touch target size");
 
         onView(withId(R.id.close_button)).perform(click());
 
