@@ -8,7 +8,8 @@
 
 #include "chrome/credential_provider/gaiacp/auth_utils.h"
 
-#include <atlconv.h>
+#include <objbase.h>
+
 #include <security.h>
 
 #include <vector>
@@ -397,7 +398,7 @@ HRESULT BuildCredPackAuthenticationBuffer(
   // ProtectIfNecessaryAndCopyPassword since it expects a non-const input
   // buffer.
   std::vector<wchar_t> copy_password(
-      OLE2W(password), UNSAFE_TODO(OLE2W(password) + wcslen(password) + 1));
+      password, UNSAFE_TODO(password + wcslen(password) + 1));
   hr = ProtectIfNecessaryAndCopyPassword(&copy_password[0], cpus,
                                          &protected_password);
 
@@ -417,8 +418,8 @@ HRESULT BuildCredPackAuthenticationBuffer(
 
   // For domain joined users, use a Kerberos authentication package.
   KERB_INTERACTIVE_UNLOCK_LOGON kiul;
-  KerbInteractiveUnlockLogonInit(OLE2W(logon_domain), OLE2W(username),
-                                 &protected_password[0], cpus, &kiul);
+  KerbInteractiveUnlockLogonInit(logon_domain, username, &protected_password[0],
+                                 cpus, &kiul);
 
   // Use KERB_INTERACTIVE_UNLOCK_LOGON in both unlock and logon
   // scenarios. It contains a KERB_INTERACTIVE_LOGON to hold the creds
