@@ -75,7 +75,7 @@ class LensSearchControllerTest : public testing::Test {
          {lens::features::kLensOverlayNonBlockingPrivacyNotice, {}},
          {lens::features::kLensOverlayNonBlockingPrivacyNoticeForImageSearch,
           {}}},
-        {lens::features::kLensSidePanelUnification});
+        {});
     TestingProfile::Builder profile_builder;
     profile_builder.AddTestingFactory(
         TemplateURLServiceFactory::GetInstance(),
