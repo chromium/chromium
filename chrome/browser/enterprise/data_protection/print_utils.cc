@@ -55,6 +55,22 @@ bool ShouldScan(PrintScanningContext context) {
   }
 }
 
+// Returns the outermost WebContents around `web_contents`, stopping at a tab:
+// Simply calling WebContents::GetOutermostWebContents() does not work here:
+// WebUI browser UI such as Webium can host a tab, and its chrome:// URL is
+// exempt from analysis.
+content::WebContents* GetWebContentsForPolicy(
+    content::WebContents* web_contents) {
+  while (content::WebContents* outer = web_contents->GetOuterWebContents()) {
+    // Unlike embedded content, a tab is responsible for itself.
+    if (web_contents->GetResponsibleWebContents() == web_contents) {
+      break;
+    }
+    web_contents = outer;
+  }
+  return web_contents;
+}
+
 }  // namespace
 
 void PrintIfAllowedByPolicy(scoped_refptr<base::RefCountedMemory> print_data,
@@ -77,7 +93,7 @@ void PrintIfAllowedByPolicy(scoped_refptr<base::RefCountedMemory> print_data,
   // scanning/reporting in that case.
   // TODO(b/289243948): Add browser test coverage for web contents received and
   // passed to the delegate.
-  content::WebContents* web_contents = initiator->GetOutermostWebContents();
+  content::WebContents* web_contents = GetWebContentsForPolicy(initiator);
 
   auto scanning_data = GetPrintAnalysisData(web_contents, context);
 
@@ -136,7 +152,7 @@ void PrintIfAllowedByPolicy(
   // scanning/reporting in that case.
   // TODO(b/289243948): Add browser test coverage for web contents received and
   // passed to the delegate.
-  content::WebContents* web_contents = initiator->GetOutermostWebContents();
+  content::WebContents* web_contents = GetWebContentsForPolicy(initiator);
 
   enterprise_connectors::ContentAnalysisDelegate::CreateForWebContents(
       web_contents, std::move(scanning_data), std::move(on_scan_result),
@@ -151,7 +167,7 @@ GetPrintAnalysisData(content::WebContents* web_contents,
   bool enabled = enterprise_connectors::ContentAnalysisDelegate::IsEnabled(
       Profile::FromBrowserContext(web_contents->GetBrowserContext()),
       GetUrlFromRenderFrameHost(
-          web_contents->GetOutermostWebContents()->GetPrimaryMainFrame()),
+          GetWebContentsForPolicy(web_contents)->GetPrimaryMainFrame()),
       &scanning_data, enterprise_connectors::AnalysisConnector::PRINT);
 
   if (enabled && ShouldScan(context)) {

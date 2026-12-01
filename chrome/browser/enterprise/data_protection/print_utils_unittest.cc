@@ -26,10 +26,13 @@
 #include "components/policy/core/common/cloud/mock_cloud_policy_client.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_delegate.h"
 #include "content/public/test/browser_task_environment.h"
+#include "content/public/test/test_renderer_host.h"
 #include "content/public/test/web_contents_tester.h"
 #include "printing/printing_features.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
 
 #if BUILDFLAG(IS_LINUX)
 #include "components/dbus/thread_linux/dbus_thread_linux.h"
@@ -235,6 +238,30 @@ class PrintContentAnalysisUtilsTest
 #endif
 };
 
+// Like a browser tab, a WebContents with this delegate is its own responsible
+// WebContents.
+class TabDelegate : public content::WebContentsDelegate {
+ public:
+  content::WebContents* GetResponsibleWebContents(
+      content::WebContents* web_contents) override {
+    return web_contents;
+  }
+};
+
+// Creates a WebContents at `url` and embeds it in `outer`.
+content::WebContents* Embed(const GURL& url, content::WebContents* outer) {
+  auto inner = content::WebContentsTester::CreateTestWebContents(
+      outer->GetBrowserContext(), nullptr);
+  content::WebContents* inner_ptr = inner.get();
+  content::WebContentsTester::For(inner_ptr)->NavigateAndCommit(url);
+  outer->AttachInnerWebContents(
+      std::move(inner),
+      content::RenderFrameHostTester::For(outer->GetPrimaryMainFrame())
+          ->AppendChild("child"),
+      /*is_full_page=*/false);
+  return inner_ptr;
+}
+
 }  // namespace
 
 // Tests that `GetPrintAnalysisData` returns populated analysis data for
@@ -341,6 +368,43 @@ TEST_P(PrintContentAnalysisUtilsTest,
             data->settings.cloud_or_local_settings.is_cloud_analysis());
 }
 #endif  // BUILDFLAG(IS_MAC)
+
+// Tests that a print from a tab hosted by browser UI, or from content embedded
+// in that tab, is analyzed with the URL of the tab.
+TEST_P(PrintContentAnalysisUtilsTest, TabHostedByBrowserUI) {
+  ContentAnalysisDelegate::SetFactoryForTesting(
+      base::BindRepeating(&PrintTestContentAnalysisDelegate::Create));
+  enterprise_connectors::PagePrintRequestHandler::SetFactoryForTesting(
+      base::BindRepeating(
+          &TestPagePrintRequestHandler::Create,
+          ContentAnalysisResponse::Result::TriggeredRule::BLOCK));
+  // Blocked prints are reported asynchronously. Other tests cover that.
+  enterprise_connectors::test::SetOnSecurityEventReporting(
+      profile()->GetPrefs(), false);
+
+  NavigateAndCommit(GURL("chrome://browser-ui/"));
+  const GURL tab_url("https://tab.test/");
+  TabDelegate tab_delegate;
+  content::WebContents* tab = Embed(tab_url, contents());
+  tab->SetDelegate(&tab_delegate);
+  content::WebContents* embedded = Embed(GURL("https://embedded.test/"), tab);
+
+  for (content::WebContents* printed : {tab, embedded}) {
+    SCOPED_TRACE(printed->GetLastCommittedURL());
+    auto data = GetPrintAnalysisData(
+        printed, PrintScanningContext::kNormalPrintAfterPreview);
+    ASSERT_TRUE(data);
+    EXPECT_EQ(data->url, tab_url);
+
+    // The analysis blocks every print, so an allowed print was not analyzed.
+    base::test::TestFuture<bool> allowed;
+    PrintIfAllowedByPolicy(CreateData(), printed, kPrinterName,
+                           PrintScanningContext::kNormalPrintAfterPreview,
+                           allowed.GetCallback(),
+                           /*hide_preview=*/base::DoNothing());
+    EXPECT_FALSE(allowed.Get());
+  }
+}
 
 // Tests that `PrintIfAllowedByPolicy` allows printing without reporting an
 // event when the scan verdict is allowed.

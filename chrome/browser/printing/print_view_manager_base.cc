@@ -1185,8 +1185,8 @@ void PrintViewManagerBase::ContentAnalysisBeforePrintingDocument(
       offsets);
 
   enterprise_data_protection::PrintIfAllowedByPolicy(
-      std::move(safe_print_data), web_contents()->GetOutermostWebContents(),
-      std::move(scanning_data), std::move(on_verdict));
+      std::move(safe_print_data), web_contents(), std::move(scanning_data),
+      std::move(on_verdict));
 }
 
 void PrintViewManagerBase::set_analyzing_content(bool analyzing) {
