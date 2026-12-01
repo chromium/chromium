@@ -12,7 +12,9 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/memory/ref_counted.h"
+#include "base/memory/ref_counted_delete_on_sequence.h"
 #include "base/sequence_checker.h"
+#include "base/task/sequenced_task_runner.h"
 #include "components/autofill/core/browser/filling/filling_product.h"
 #include "components/autofill/core/browser/suggestions/suggestion_generator.h"
 #include "components/autofill/core/common/dense_set.h"
@@ -22,21 +24,25 @@ namespace autofill {
 // Shared state owned by `SuggestionBarrierCallback` and the per-product
 // callbacks it vends.
 //
-// All member functions are sequence-affine to the UI sequence that constructs
-// `State`, verified by `sequence_checker_`.
+// All member functions and destruction are sequence-affine to the sequence
+// that constructs `State`, verified by `sequence_checker_`.
 //
-// `State` inherits from `base::RefCountedThreadSafe<State>` rather than
-// `base::RefCounted<State>` because uninvoked per-product callbacks holding a
-// `scoped_refptr<State>` may be moved to and destroyed on background sequences
-// when cancelled (e.g., cancelled `AutofillWebDataService` queries), so
-// reference-count decrements and `~State()` must be thread-safe.
+// `State` inherits from `base::RefCountedDeleteOnSequence<State>` so that if
+// uninvoked per-product callbacks holding a `scoped_refptr<State>` are moved to
+// and destroyed on background sequences when cancelled, `~State()` (and the
+// destruction of `results_`, `done_callback_`, and `cancel_callback_`, which
+// may hold sequence-affine objects such as `gfx::Image`) still runs on the
+// originating sequence.
 class SuggestionBarrierCallback::State
-    : public base::RefCountedThreadSafe<SuggestionBarrierCallback::State> {
+    : public base::RefCountedDeleteOnSequence<
+          SuggestionBarrierCallback::State> {
  public:
   State(FillingProductSet products,
         CancelCallback cancel_callback,
         DoneCallback done_callback)
-      : waiting_products_(products),
+      : base::RefCountedDeleteOnSequence<State>(
+            base::SequencedTaskRunner::GetCurrentDefault()),
+        waiting_products_(products),
         cancel_callback_(std::move(cancel_callback)),
         done_callback_(std::move(done_callback)) {
     CHECK(!waiting_products_.empty());
@@ -82,9 +88,10 @@ class SuggestionBarrierCallback::State
 
  private:
   using SuggestionDataSource = SuggestionGenerator::SuggestionDataSource;
-  friend class base::RefCountedThreadSafe<State>;
+  friend class base::RefCountedDeleteOnSequence<State>;
+  friend class base::DeleteHelper<State>;
 
-  ~State() = default;
+  ~State() { DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_); }
 
   // Returns the subset of `waiting_products_` that can still either become the
   // primary winner or merge into a still-possible winning source.

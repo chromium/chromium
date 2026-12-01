@@ -4,10 +4,20 @@
 
 #include "components/autofill/core/browser/suggestions/suggestion_barrier_callback.h"
 
+#include <optional>
 #include <utility>
 #include <vector>
 
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
+#include "base/location.h"
+#include "base/run_loop.h"
+#include "base/task/sequenced_task_runner.h"
+#include "base/task/thread_pool.h"
+#include "base/test/bind.h"
 #include "base/test/mock_callback.h"
+#include "base/test/task_environment.h"
 #include "components/autofill/core/browser/filling/filling_product.h"
 #include "components/autofill/core/browser/suggestions/suggestion.h"
 #include "components/autofill/core/browser/suggestions/suggestion_generator.h"
@@ -21,13 +31,19 @@ namespace {
 
 using ::testing::ElementsAre;
 using ::testing::IsEmpty;
+using ::testing::Optional;
 using ::testing::Pair;
 using ::testing::StrictMock;
 using SuggestionDataSource = SuggestionGenerator::SuggestionDataSource;
 
+class SuggestionBarrierCallbackTest : public ::testing::Test {
+ protected:
+  base::test::TaskEnvironment task_environment_;
+};
+
 // Tests that `done_callback` runs immediately with an empty vector when
 // `products` is empty.
-TEST(SuggestionBarrierCallbackTest, EmptyProductsResolvesImmediately) {
+TEST_F(SuggestionBarrierCallbackTest, EmptyProductsResolvesImmediately) {
   StrictMock<base::MockCallback<SuggestionBarrierCallback::CancelCallback>>
       cancel_callback;
   StrictMock<base::MockCallback<SuggestionBarrierCallback::DoneCallback>>
@@ -40,7 +56,7 @@ TEST(SuggestionBarrierCallbackTest, EmptyProductsResolvesImmediately) {
 
 // Tests that when all products return empty suggestions, no products are
 // cancelled and `done_callback` runs only after the last product replies.
-TEST(SuggestionBarrierCallbackTest, AllEmptyRepliesWaitForAllProducts) {
+TEST_F(SuggestionBarrierCallbackTest, AllEmptyRepliesWaitForAllProducts) {
   StrictMock<base::MockCallback<SuggestionBarrierCallback::CancelCallback>>
       cancel_callback;
   StrictMock<base::MockCallback<SuggestionBarrierCallback::DoneCallback>>
@@ -66,8 +82,8 @@ TEST(SuggestionBarrierCallbackTest, AllEmptyRepliesWaitForAllProducts) {
 // Tests that when the highest-priority product returns suggestions, all
 // lower-priority non-mergeable products are immediately cancelled (and late
 // replies from them are ignored) while mergeable products are still waited on.
-TEST(SuggestionBarrierCallbackTest,
-     HigherPriorityNonEmptyCancelsNonMergeableAndKeepsMergeable) {
+TEST_F(SuggestionBarrierCallbackTest,
+       HigherPriorityNonEmptyCancelsNonMergeableAndKeepsMergeable) {
   StrictMock<base::MockCallback<SuggestionBarrierCallback::CancelCallback>>
       cancel_callback;
   StrictMock<base::MockCallback<SuggestionBarrierCallback::DoneCallback>>
@@ -118,8 +134,8 @@ TEST(SuggestionBarrierCallbackTest,
 
 // Tests that a non-empty reply cancels products below it while still waiting
 // for higher-priority products before resolving.
-TEST(SuggestionBarrierCallbackTest,
-     LowerPriorityNonEmptyWaitsForHigherPriorityProduct) {
+TEST_F(SuggestionBarrierCallbackTest,
+       LowerPriorityNonEmptyWaitsForHigherPriorityProduct) {
   StrictMock<base::MockCallback<SuggestionBarrierCallback::CancelCallback>>
       cancel_callback;
   StrictMock<base::MockCallback<SuggestionBarrierCallback::DoneCallback>>
@@ -155,8 +171,8 @@ TEST(SuggestionBarrierCallbackTest,
 
 // Tests that `kAddress` cancels non-mergeable lower-priority products (`kIban`)
 // while continuing to wait for mergeable `kAutocomplete` suggestions.
-TEST(SuggestionBarrierCallbackTest,
-     AddressCancelsNonMergeableAndWaitsForAutocomplete) {
+TEST_F(SuggestionBarrierCallbackTest,
+       AddressCancelsNonMergeableAndWaitsForAutocomplete) {
   StrictMock<base::MockCallback<SuggestionBarrierCallback::CancelCallback>>
       cancel_callback;
   StrictMock<base::MockCallback<SuggestionBarrierCallback::DoneCallback>>
@@ -195,7 +211,8 @@ TEST(SuggestionBarrierCallbackTest,
 // Tests that when `FillingProduct::kAddress` returns `kAddressOnTyping`
 // suggestions, `kAutocomplete` (which has higher priority than
 // `kAddressOnTyping`) is not cancelled.
-TEST(SuggestionBarrierCallbackTest, AddressOnTypingDoesNotCancelAutocomplete) {
+TEST_F(SuggestionBarrierCallbackTest,
+       AddressOnTypingDoesNotCancelAutocomplete) {
   StrictMock<base::MockCallback<SuggestionBarrierCallback::CancelCallback>>
       cancel_callback;
   StrictMock<base::MockCallback<SuggestionBarrierCallback::DoneCallback>>
@@ -234,8 +251,8 @@ TEST(SuggestionBarrierCallbackTest, AddressOnTypingDoesNotCancelAutocomplete) {
 // prematurely cancel a lower-priority product (`kAutocomplete`) while a
 // higher-priority product that supports merging with it (`kAddress`) is still
 // pending, and cancels `kAutocomplete` once `kAddress` replies empty.
-TEST(SuggestionBarrierCallbackTest,
-     PendingHigherPriorityMergeSourceDefersPruningUntilItReplies) {
+TEST_F(SuggestionBarrierCallbackTest,
+       PendingHigherPriorityMergeSourceDefersPruningUntilItReplies) {
   StrictMock<base::MockCallback<SuggestionBarrierCallback::CancelCallback>>
       cancel_callback;
   StrictMock<base::MockCallback<SuggestionBarrierCallback::DoneCallback>>
@@ -267,6 +284,57 @@ TEST(SuggestionBarrierCallbackTest,
                        ElementsAre(EqualsSuggestion(
                            SuggestionType::kLoyaltyCardEntry, u"12345"))))));
   std::move(address_cb).Run({SuggestionDataSource::kAddress, {}});
+}
+
+// Tests that if the last remaining product callback is dropped on a background
+// ThreadPool thread, the barrier's shared state (including `done_callback` and
+// already-collected suggestions) is destroyed on the originating sequence
+// rather than on the worker thread.
+TEST_F(SuggestionBarrierCallbackTest,
+       UninvokedCallbackDroppedOffSequenceDestroysStateOnOriginSequence) {
+  StrictMock<base::MockCallback<SuggestionBarrierCallback::CancelCallback>>
+      cancel_callback;
+
+  base::RunLoop run_loop;
+  std::optional<bool> destroyed_on_origin_sequence;
+  base::ScopedClosureRunner destruction_observer(base::BindLambdaForTesting(
+      [&, origin_runner = base::SequencedTaskRunner::GetCurrentDefault(),
+       quit = run_loop.QuitClosure()] {
+        destroyed_on_origin_sequence =
+            origin_runner->RunsTasksInCurrentSequence();
+        quit.Run();
+      }));
+
+  std::optional<SuggestionBarrierCallback> barrier(
+      std::in_place,
+      FillingProductSet{FillingProduct::kAddress,
+                        FillingProduct::kAutocomplete},
+      cancel_callback.Get(),
+      base::BindOnce(
+          [](base::ScopedClosureRunner,
+             std::vector<SuggestionBarrierCallback::ReturnedSuggestions>) {
+            ADD_FAILURE();
+          },
+          std::move(destruction_observer)));
+
+  auto address_cb = barrier->CreateCallbackForProduct(FillingProduct::kAddress);
+  auto autocomplete_cb =
+      barrier->CreateCallbackForProduct(FillingProduct::kAutocomplete);
+
+  std::move(address_cb)
+      .Run({SuggestionDataSource::kAddress,
+            {Suggestion(u"a@example.com", SuggestionType::kAddressEntry)}});
+
+  // Drop the barrier so `autocomplete_cb` holds the last reference to
+  // `SuggestionBarrierCallback::State`.
+  barrier.reset();
+  EXPECT_FALSE(destroyed_on_origin_sequence.has_value());
+
+  base::ThreadPool::PostTask(
+      FROM_HERE, base::DoNothingWithBoundArgs(std::move(autocomplete_cb)));
+  run_loop.Run();
+
+  EXPECT_THAT(destroyed_on_origin_sequence, Optional(true));
 }
 
 }  // namespace

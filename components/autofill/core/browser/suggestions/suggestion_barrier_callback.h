@@ -31,9 +31,11 @@ namespace autofill {
 //
 // Threading: `SuggestionBarrierCallback` and all callbacks returned by
 // `CreateCallbackForProduct()` must be constructed and invoked on the same
-// sequence. However, uninvoked callbacks may safely be destroyed on any thread
-// or sequence (for example, when an in-flight background database query is
-// cancelled and drops its callback).
+// sequenced task runner. Uninvoked callbacks may safely be destroyed on any
+// thread or sequence; `cancel_callback`, `done_callback`, and any
+// already-collected `ReturnedSuggestions` (which may hold sequence-affine
+// objects such as `gfx::Image`) are always destroyed on the originating
+// sequence.
 class SuggestionBarrierCallback {
  public:
   using ReturnedSuggestions = SuggestionGenerator::ReturnedSuggestions;
