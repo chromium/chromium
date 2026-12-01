@@ -20,6 +20,7 @@
 #include "crypto/openssl_util.h"
 #include "crypto/sha2.h"
 #include "net/base/features.h"
+#include "net/cert/chrome_root_store_mtc_ca_certificate.h"
 #include "net/cert/root_store_proto_lite/root_store.pb.h"
 #include "net/cert/root_store_proto_lite/signer_set.pb.h"
 #include "net/cert/time_conversions.h"
@@ -34,6 +35,7 @@
 #include "third_party/boringssl/src/pki/cert_errors.h"
 #include "third_party/boringssl/src/pki/parsed_certificate.h"
 #include "third_party/boringssl/src/pki/path_builder.h"
+#include "third_party/boringssl/src/pki/trust_store.h"
 
 namespace net {
 
@@ -52,6 +54,21 @@ SignerSignatureAlgorithmToBsslSignatureAlgorithm(
     default:
       return std::nullopt;
   }
+}
+
+// Returns an MTC CA certificate for `issuer`, or nullptr on error.
+std::shared_ptr<const bssl::ParsedCertificate> CreateMtcCaCertificate(
+    const Signer& issuer) {
+  bssl::UniquePtr<CRYPTO_BUFFER> der = EncodeChromeRootStoreMtcCaCertificate(
+      issuer.base_id, issuer.signature_algorithm,
+      x509_util::CryptoBufferAsSpan(issuer.key.get()),
+      x509_util::GetBufferPool());
+  if (!der) {
+    return nullptr;
+  }
+  return bssl::ParsedCertificate::Create(
+      std::move(der), x509_util::DefaultParseCertificateOptions(),
+      /*errors=*/nullptr);
 }
 
 }  // namespace
@@ -451,12 +468,15 @@ TrustStoreChrome::TrustStoreChrome(
       // Unknown and unsupported spec versions are filtered out in
       // ParseAndFilterSigner, so we don't need to cleanly handle them here.
       CHECK_EQ(issuer.spec_version, chrome_root_store::SPEC_VERSION_DRAFT07);
-      std::shared_ptr<const bssl::MTCAnchor> bssl_mtc_anchor =
-          bssl::MTCAnchor::CreatePlants07(
-              issuer.base_id, issuer.signature_algorithm,
-              bssl::UpRef(issuer.key.get()), std::move(trusted_subtrees));
-      if (!bssl_mtc_anchor ||
-          !trust_store_.AddMTCTrustAnchor(std::move(bssl_mtc_anchor))) {
+      std::shared_ptr<const bssl::ParsedCertificate> mtc_ca_cert =
+          CreateMtcCaCertificate(issuer);
+      bssl::CertificateTrust mtc_ca_trust =
+          bssl::CertificateTrust::ForTrustAnchor();
+      mtc_ca_trust.trusted_subtrees =
+          bssl::TrustedSubtreeSet::Create(std::move(trusted_subtrees));
+      // Skip invalid issuers and issuers with the same CA ID as an earlier one.
+      if (!mtc_ca_cert || !mtc_ca_trust.trusted_subtrees ||
+          GetMTCAnchorData(issuer.base_id)) {
         // TODO(crbug.com/452986180): ignoring an invalid issuer at this point
         // isn't ideal. The way code is structured now makes that a bit hard to
         // handle a failure here properly since if it got this far the
@@ -466,12 +486,14 @@ TrustStoreChrome::TrustStoreChrome(
         //
         // Also the failure may have just been the trusted_subtrees from
         // fastpush component being invalid, perhaps we should try again but
-        // creating the MTCAnchor with no trusted subtrees? (Even then, we'd
+        // adding the MTC CA with no trusted subtrees? (Even then, we'd
         // already be advertising TAI for the landmarks, so it wouldn't really
         // help much.)
         continue;
       }
 
+      trust_store_.AddCertificate(std::move(mtc_ca_cert),
+                                  std::move(mtc_ca_trust));
       mtc_anchor_extra_data_.emplace(issuer.base_id,
                                      std::move(trust_store_anchor_data));
     }
@@ -594,11 +616,6 @@ void TrustStoreChrome::SyncGetIssuersOf(const bssl::ParsedCertificate* cert,
 bssl::CertificateTrust TrustStoreChrome::GetTrust(
     const bssl::ParsedCertificate* cert) {
   return trust_store_.GetTrust(cert);
-}
-
-std::shared_ptr<const bssl::MTCAnchor> TrustStoreChrome::GetTrustedMTCIssuerOf(
-    const bssl::ParsedCertificate* cert) {
-  return trust_store_.GetTrustedMTCIssuerOf(cert);
 }
 
 bool TrustStoreChrome::Contains(const bssl::ParsedCertificate* cert) const {

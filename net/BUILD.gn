@@ -1760,6 +1760,7 @@ component("net") {
     ]
     deps += [
       "//base/version_info",
+      "//net/cert:chrome_root_store_mtc_ca_certificate",
       "//net/cert:root_store_proto_lite",
     ]
     if (is_win) {
@@ -2568,6 +2569,7 @@ static_library("test_support") {
   deps = [
     ":quic_test_flags_utils",
     ":simple_quic_tools",
+    "//net/cert:chrome_root_store_mtc_ca_certificate",
     "//net/http:transport_security_state_unittest_data_default",
     "//third_party/zlib",
   ]

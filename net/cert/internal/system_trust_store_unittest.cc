@@ -8,6 +8,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "net/base/features.h"
+#include "net/cert/internal/test_helpers.h"
 #include "net/cert/x509_certificate.h"
 #include "net/cert/x509_util.h"
 #include "net/net_buildflags.h"
@@ -205,26 +206,23 @@ TEST(SystemTrustStoreChrome, KnownRootsFromRootStoreProto) {
     EXPECT_TRUE(system_trust_store->IsKnownRoot(parsed_root.get()));
   }
   {
-    std::shared_ptr<const bssl::MTCAnchor> mtc_anchor =
-        bssl::MTCAnchor::CreatePlants07(
-            bssl::MakeSpan(kMtcCaId), bssl::SignatureAlgorithm::kMldsa44,
-            x509_util::CreateCryptoBuffer(mtc_ca_key),
-            std::vector<bssl::LogTrustedSubtrees>());
-    EXPECT_TRUE(system_trust_store->IsKnownRoot(mtc_anchor->AsCert().get()));
+    std::shared_ptr<const bssl::ParsedCertificate> mtc_ca_cert =
+        CreateMtcCaCertificateForTesting(
+            kMtcCaId, bssl::SignatureAlgorithm::kMldsa44, mtc_ca_key);
+    ASSERT_TRUE(mtc_ca_cert);
+    EXPECT_TRUE(system_trust_store->IsKnownRoot(mtc_ca_cert.get()));
   }
   {
     // The draft-05 issuer is ignored, since draft-05 is no longer supported.
-    std::shared_ptr<const bssl::MTCAnchor> mtc_anchor =
-        bssl::MTCAnchor::CreatePlants07(
-            bssl::MakeSpan(kMtcCaPlants05Id),
-            bssl::SignatureAlgorithm::kMldsa44,
-            x509_util::CreateCryptoBuffer(mtc_ca_key),
-            std::vector<bssl::LogTrustedSubtrees>());
-    EXPECT_FALSE(system_trust_store->IsKnownRoot(mtc_anchor->AsCert().get()));
+    std::shared_ptr<const bssl::ParsedCertificate> mtc_ca_cert =
+        CreateMtcCaCertificateForTesting(
+            kMtcCaPlants05Id, bssl::SignatureAlgorithm::kMldsa44, mtc_ca_key);
+    ASSERT_TRUE(mtc_ca_cert);
+    EXPECT_FALSE(system_trust_store->IsKnownRoot(mtc_ca_cert.get()));
   }
 
   {
-    // A different anchor and MTC anchor should not be known roots.
+    // A different anchor and MTC CA should not be known roots.
     auto [unused_leaf2, root2] = net::CertBuilder::CreateSimpleChain2();
     std::shared_ptr<const bssl::ParsedCertificate> parsed_root2 =
         x509_util::CreateParsedCertificate(bssl::UpRef(root2->GetCertBuffer()),
@@ -232,12 +230,11 @@ TEST(SystemTrustStoreChrome, KnownRootsFromRootStoreProto) {
     ASSERT_TRUE(parsed_root2);
     EXPECT_FALSE(system_trust_store->IsKnownRoot(parsed_root2.get()));
 
-    std::shared_ptr<const bssl::MTCAnchor> mtc_anchor2 =
-        bssl::MTCAnchor::CreatePlants07(
-            bssl::MakeSpan(kUnknownMtcCaId), bssl::SignatureAlgorithm::kMldsa44,
-            x509_util::CreateCryptoBuffer(mtc_ca_key),
-            std::vector<bssl::LogTrustedSubtrees>());
-    EXPECT_FALSE(system_trust_store->IsKnownRoot(mtc_anchor2->AsCert().get()));
+    std::shared_ptr<const bssl::ParsedCertificate> mtc_ca_cert2 =
+        CreateMtcCaCertificateForTesting(
+            kUnknownMtcCaId, bssl::SignatureAlgorithm::kMldsa44, mtc_ca_key);
+    ASSERT_TRUE(mtc_ca_cert2);
+    EXPECT_FALSE(system_trust_store->IsKnownRoot(mtc_ca_cert2.get()));
   }
 }
 #endif  // CHROME_ROOT_STORE_SUPPORTED

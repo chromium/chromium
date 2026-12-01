@@ -327,8 +327,8 @@ class NET_EXPORT TrustStoreChrome : public bssl::TrustStore {
     std::vector<ChromeRootCertConstraints> constraints;
   };
 
-  // Additional data about MTC anchors that isn't represented in
-  // bssl::CertificateTrust.
+  // Additional data about MTC anchors that isn't represented in the MTC CA
+  // certificate or bssl::CertificateTrust.
   struct NET_EXPORT MtcAnchorExtraData {
     explicit MtcAnchorExtraData(Signer signer_config);
     ~MtcAnchorExtraData();
@@ -414,8 +414,6 @@ class NET_EXPORT TrustStoreChrome : public bssl::TrustStore {
   void SyncGetIssuersOf(const bssl::ParsedCertificate* cert,
                         bssl::ParsedCertificateList* issuers) override;
   bssl::CertificateTrust GetTrust(const bssl::ParsedCertificate* cert) override;
-  std::shared_ptr<const bssl::MTCAnchor> GetTrustedMTCIssuerOf(
-      const bssl::ParsedCertificate* cert) override;
 
   // Returns true if the trust store contains the given bssl::ParsedCertificate
   // (matches by DER, or by CA ID for MTC CA certificates).
@@ -495,7 +493,8 @@ class NET_EXPORT TrustStoreChrome : public bssl::TrustStore {
   bssl::TrustStoreInMemory trust_store_;
 
   // Map from ca_id to additional data for the MTC anchor with the
-  // matching CA id. This stores data that isn't handled in bssl:MTCAnchor.
+  // matching CA id. This stores data that isn't handled in the MTC CA
+  // certificate or bssl::CertificateTrust.
   absl::flat_hash_map<std::vector<uint8_t>,
                       MtcAnchorExtraData,
                       base::TransparentHashAs<base::span<const uint8_t>>,

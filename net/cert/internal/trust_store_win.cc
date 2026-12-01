@@ -703,11 +703,6 @@ bssl::CertificateTrust TrustStoreWin::GetTrust(
   return GetImpl()->GetTrust(cert);
 }
 
-std::shared_ptr<const bssl::MTCAnchor> TrustStoreWin::GetTrustedMTCIssuerOf(
-    const bssl::ParsedCertificate* cert) {
-  return nullptr;
-}
-
 std::vector<net::PlatformTrustStore::CertWithTrust>
 TrustStoreWin::GetAllUserAddedCerts() {
   return GetImpl()->GetAllUserAddedCerts();

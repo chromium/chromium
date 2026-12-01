@@ -49,11 +49,6 @@ class TrustStoreAndroid::Impl
     return trust_store_.GetTrust(cert);
   }
 
-  std::shared_ptr<const bssl::MTCAnchor> GetTrustedMTCIssuerOf(
-      const bssl::ParsedCertificate* cert) {
-    return trust_store_.GetTrustedMTCIssuerOf(cert);
-  }
-
   int generation() { return generation_; }
 
  private:
@@ -126,11 +121,6 @@ void TrustStoreAndroid::SyncGetIssuersOf(const bssl::ParsedCertificate* cert,
 bssl::CertificateTrust TrustStoreAndroid::GetTrust(
     const bssl::ParsedCertificate* cert) {
   return MaybeInitializeAndGetImpl()->GetTrust(cert);
-}
-
-std::shared_ptr<const bssl::MTCAnchor> TrustStoreAndroid::GetTrustedMTCIssuerOf(
-    const bssl::ParsedCertificate* cert) {
-  return MaybeInitializeAndGetImpl()->GetTrustedMTCIssuerOf(cert);
 }
 
 std::vector<net::PlatformTrustStore::CertWithTrust>

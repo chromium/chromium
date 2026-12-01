@@ -4,11 +4,17 @@
 
 #include "net/cert/internal/test_helpers.h"
 
+#include <limits>
+#include <utility>
+
 #include "base/base_paths.h"
+#include "base/check.h"
 #include "base/containers/span.h"
 #include "base/containers/to_vector.h"
 #include "base/files/file_util.h"
 #include "base/path_service.h"
+#include "net/cert/chrome_root_store_mtc_ca_certificate.h"
+#include "net/cert/x509_util.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/boringssl/src/include/openssl/pool.h"
 #include "third_party/boringssl/src/pki/cert_errors.h"
@@ -71,6 +77,29 @@ std::string ReadTestFileToString(const std::string& file_path_ascii) {
   }
 
   return file_data;
+}
+
+std::shared_ptr<const bssl::ParsedCertificate> CreateMtcCaCertificateForTesting(
+    base::span<const uint8_t> ca_id,
+    bssl::SignatureAlgorithm ca_signature_algorithm,
+    base::span<const uint8_t> ca_key) {
+  bssl::UniquePtr<CRYPTO_BUFFER> der = EncodeChromeRootStoreMtcCaCertificate(
+      ca_id, ca_signature_algorithm, ca_key, x509_util::GetBufferPool());
+  if (!der) {
+    return nullptr;
+  }
+  return bssl::ParsedCertificate::Create(
+      std::move(der), x509_util::DefaultParseCertificateOptions(),
+      /*errors=*/nullptr);
+}
+
+bssl::CertificateTrust MtcCaTrustForTesting(
+    std::vector<bssl::LogTrustedSubtrees> log_trusted_subtrees) {
+  bssl::CertificateTrust trust = bssl::CertificateTrust::ForTrustAnchor();
+  trust.trusted_subtrees =
+      bssl::TrustedSubtreeSet::Create(std::move(log_trusted_subtrees));
+  CHECK(trust.trusted_subtrees);
+  return trust;
 }
 
 }  // namespace net

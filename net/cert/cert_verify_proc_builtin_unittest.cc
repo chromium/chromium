@@ -41,6 +41,7 @@
 #include "net/cert/do_nothing_ct_verifier.h"
 #include "net/cert/ev_root_ca_metadata.h"
 #include "net/cert/internal/system_trust_store.h"
+#include "net/cert/internal/test_helpers.h"
 #include "net/cert/sct_status_flags.h"
 #include "net/cert/time_conversions.h"
 #include "net/cert/x509_certificate.h"
@@ -377,11 +378,6 @@ class BlockingTrustStore : public bssl::TrustStore {
   bssl::CertificateTrust GetTrust(
       const bssl::ParsedCertificate* cert) override {
     return backing_trust_store_.GetTrust(cert);
-  }
-
-  std::shared_ptr<const bssl::MTCAnchor> GetTrustedMTCIssuerOf(
-      const bssl::ParsedCertificate* cert) override {
-    return backing_trust_store_.GetTrustedMTCIssuerOf(cert);
   }
 
   void SyncGetIssuersOf(const bssl::ParsedCertificate* cert,
@@ -728,14 +724,25 @@ class CertVerifyProcBuiltinMtcTest : public CertVerifyProcBuiltinTest {
     feature_list_.InitAndEnableFeature(features::kVerifyMTCs);
   }
 
-  std::shared_ptr<const bssl::MTCAnchor> CreateMTCAnchor(
+  // Adds an MTC CA trust anchor with the given CA ID, CA cosigner signature
+  // algorithm and key, and trusted subtrees to `trust_store`. Returns the MTC
+  // CA certificate, or nullptr on error.
+  std::shared_ptr<const bssl::ParsedCertificate> AddMtcCa(
+      bssl::TrustStoreInMemory& trust_store,
       base::span<const uint8_t> ca_id,
       bssl::SignatureAlgorithm ca_signature_algorithm,
       bssl::UniquePtr<CRYPTO_BUFFER> ca_key,
       std::vector<bssl::LogTrustedSubtrees> log_trusted_subtrees) const {
-    return bssl::MTCAnchor::CreatePlants07(ca_id, ca_signature_algorithm,
-                                           std::move(ca_key),
-                                           std::move(log_trusted_subtrees));
+    std::shared_ptr<const bssl::ParsedCertificate> mtc_ca_cert =
+        CreateMtcCaCertificateForTesting(
+            ca_id, ca_signature_algorithm,
+            x509_util::CryptoBufferAsSpan(ca_key.get()));
+    if (!mtc_ca_cert) {
+      return nullptr;
+    }
+    trust_store.AddCertificate(
+        mtc_ca_cert, MtcCaTrustForTesting(std::move(log_trusted_subtrees)));
+    return mtc_ca_cert;
   }
 
   MtcLogBuilder CreateLogBuilder(base::span<const uint8_t> ca_id,
@@ -770,15 +777,15 @@ TEST_F(CertVerifyProcBuiltinMtcTest, SimpleSignaturelessMtcSuccess) {
   InitializeVerifyProc(CreateParams(/*additional_trust_anchors=*/{}));
 
   // The CA key isn't actually used by this test, but one is needed to
-  // initialize the MTCAnchor object.
+  // create the MTC CA certificate.
   auto ca_key = crypto::keypair::PrivateKey::GenerateEcP256();
 
   bssl::TrustStoreInMemory trust_store;
-  auto mtc_anchor = CreateMTCAnchor(
-      kMtcCaId, bssl::SignatureAlgorithm::kEcdsaSha256,
-      x509_util::CreateCryptoBuffer(ca_key.ToSubjectPublicKeyInfo()),
-      mtc_log.GetPerLogLandmarkSubtreeHashes());
-  ASSERT_TRUE(trust_store.AddMTCTrustAnchor(mtc_anchor));
+  auto mtc_ca_cert =
+      AddMtcCa(trust_store, kMtcCaId, bssl::SignatureAlgorithm::kEcdsaSha256,
+               x509_util::CreateCryptoBuffer(ca_key.ToSubjectPublicKeyInfo()),
+               mtc_log.GetPerLogLandmarkSubtreeHashes());
+  ASSERT_TRUE(mtc_ca_cert);
   AddTrustStore(&trust_store);
 
   auto leaf_der = mtc_log.CreateSignaturelessCertificate(leaf_index);
@@ -802,7 +809,7 @@ TEST_F(CertVerifyProcBuiltinMtcTest, SimpleSignaturelessMtcSuccess) {
     EXPECT_EQ(2u, verify_result.verified_cert->cert_buffers().size());
     EXPECT_TRUE(chain->EqualsExcludingChain(verify_result.verified_cert.get()));
     EXPECT_TRUE(x509_util::CryptoBufferEqual(
-        mtc_anchor->AsCert()->cert_buffer(),
+        mtc_ca_cert->cert_buffer(),
         verify_result.verified_cert->cert_buffers()[1].get()));
     EXPECT_FALSE(verify_result.is_issued_by_known_root);
   }
@@ -855,7 +862,7 @@ TEST_F(CertVerifyProcBuiltinMtcTest, MtcNonTrivialProof) {
   InitializeVerifyProc(CreateParams(/*additional_trust_anchors=*/{}));
 
   // The CA key isn't actually used by this test, but one is needed to
-  // initialize the MTCAnchor object.
+  // create the MTC CA certificate.
   auto ca_key = crypto::keypair::PrivateKey::GenerateEcP256();
 
   bssl::TrustStoreInMemory trust_store;
@@ -868,11 +875,11 @@ TEST_F(CertVerifyProcBuiltinMtcTest, MtcNonTrivialProof) {
   {
     // Verification should succeed if the anchor is configured with the
     // matching trusted landmark data.
-    auto mtc_anchor = CreateMTCAnchor(
-        kMtcCaId, bssl::SignatureAlgorithm::kEcdsaSha256,
-        x509_util::CreateCryptoBuffer(ca_key.ToSubjectPublicKeyInfo()),
-        mtc_log.GetPerLogLandmarkSubtreeHashes());
-    ASSERT_TRUE(trust_store.AddMTCTrustAnchor(mtc_anchor));
+    auto mtc_ca_cert =
+        AddMtcCa(trust_store, kMtcCaId, bssl::SignatureAlgorithm::kEcdsaSha256,
+                 x509_util::CreateCryptoBuffer(ca_key.ToSubjectPublicKeyInfo()),
+                 mtc_log.GetPerLogLandmarkSubtreeHashes());
+    ASSERT_TRUE(mtc_ca_cert);
 
     CertVerifyResult verify_result;
     NetLogSource verify_net_log_source;
@@ -893,11 +900,11 @@ TEST_F(CertVerifyProcBuiltinMtcTest, MtcNonTrivialProof) {
     for (auto& subtree : landmark_data[0].trusted_subtrees) {
       subtree.hash[0] ^= 1;
     }
-    auto mtc_anchor = CreateMTCAnchor(
-        kMtcCaId, bssl::SignatureAlgorithm::kEcdsaSha256,
-        x509_util::CreateCryptoBuffer(ca_key.ToSubjectPublicKeyInfo()),
-        landmark_data);
-    ASSERT_TRUE(trust_store.AddMTCTrustAnchor(mtc_anchor));
+    auto mtc_ca_cert =
+        AddMtcCa(trust_store, kMtcCaId, bssl::SignatureAlgorithm::kEcdsaSha256,
+                 x509_util::CreateCryptoBuffer(ca_key.ToSubjectPublicKeyInfo()),
+                 landmark_data);
+    ASSERT_TRUE(mtc_ca_cert);
 
     CertVerifyResult verify_result;
     NetLogSource verify_net_log_source;
@@ -917,11 +924,11 @@ TEST_F(CertVerifyProcBuiltinMtcTest, MtcNonTrivialProof) {
     trust_store.Clear();
     auto landmark_data = mtc_log.GetPerLogLandmarkSubtreeHashes();
     landmark_data[0].log_number++;
-    auto mtc_anchor = CreateMTCAnchor(
-        kMtcCaId, bssl::SignatureAlgorithm::kEcdsaSha256,
-        x509_util::CreateCryptoBuffer(ca_key.ToSubjectPublicKeyInfo()),
-        landmark_data);
-    ASSERT_TRUE(trust_store.AddMTCTrustAnchor(mtc_anchor));
+    auto mtc_ca_cert =
+        AddMtcCa(trust_store, kMtcCaId, bssl::SignatureAlgorithm::kEcdsaSha256,
+                 x509_util::CreateCryptoBuffer(ca_key.ToSubjectPublicKeyInfo()),
+                 landmark_data);
+    ASSERT_TRUE(mtc_ca_cert);
 
     CertVerifyResult verify_result;
     NetLogSource verify_net_log_source;
@@ -938,11 +945,11 @@ TEST_F(CertVerifyProcBuiltinMtcTest, MtcNonTrivialProof) {
     // should fail with the standard ERR_CERT_AUTHORITY_INVALID error code.
     // TODO(crbug.com/452986180): make it return a more specific error code.
     trust_store.Clear();
-    auto mtc_anchor = CreateMTCAnchor(
-        kMtcCaId, bssl::SignatureAlgorithm::kEcdsaSha256,
-        x509_util::CreateCryptoBuffer(ca_key.ToSubjectPublicKeyInfo()),
-        std::vector<bssl::LogTrustedSubtrees>());
-    ASSERT_TRUE(trust_store.AddMTCTrustAnchor(mtc_anchor));
+    auto mtc_ca_cert =
+        AddMtcCa(trust_store, kMtcCaId, bssl::SignatureAlgorithm::kEcdsaSha256,
+                 x509_util::CreateCryptoBuffer(ca_key.ToSubjectPublicKeyInfo()),
+                 std::vector<bssl::LogTrustedSubtrees>());
+    ASSERT_TRUE(mtc_ca_cert);
 
     CertVerifyResult verify_result;
     NetLogSource verify_net_log_source;
@@ -982,11 +989,11 @@ TEST_F(CertVerifyProcBuiltinMtcTest, StandaloneMtcVerification) {
   SetMockIsKnownRoot(false);
 
   bssl::TrustStoreInMemory trust_store;
-  auto mtc_anchor = CreateMTCAnchor(
-      ca_cosigner.id, ca_cosigner.signature_algorithm,
+  auto mtc_ca_cert = AddMtcCa(
+      trust_store, ca_cosigner.id, ca_cosigner.signature_algorithm,
       x509_util::CreateCryptoBuffer(ca_cosigner.key.ToSubjectPublicKeyInfo()),
       std::vector<bssl::LogTrustedSubtrees>());
-  ASSERT_TRUE(trust_store.AddMTCTrustAnchor(mtc_anchor));
+  ASSERT_TRUE(mtc_ca_cert);
   AddTrustStore(&trust_store);
 
   // Standalone MTC verifies successfully.
@@ -1003,7 +1010,7 @@ TEST_F(CertVerifyProcBuiltinMtcTest, StandaloneMtcVerification) {
     EXPECT_EQ(2u, verify_result.verified_cert->cert_buffers().size());
     EXPECT_TRUE(leaf->EqualsExcludingChain(verify_result.verified_cert.get()));
     EXPECT_TRUE(x509_util::CryptoBufferEqual(
-        mtc_anchor->AsCert()->cert_buffer(),
+        mtc_ca_cert->cert_buffer(),
         verify_result.verified_cert->cert_buffers()[1].get()));
     EXPECT_FALSE(verify_result.is_issued_by_known_root);
   }
@@ -1024,15 +1031,15 @@ TEST_F(CertVerifyProcBuiltinMtcTest, StandaloneMtcVerification) {
     EXPECT_TRUE(verify_result.cert_status & CERT_STATUS_INVALID);
   }
 
-  // Standalone MTC verification fails if the MTCAnchor in the trust store has
-  // a different key than used to sign the MTC.
+  // Standalone MTC verification fails if the MTC CA certificate in the trust
+  // store has a different key than used to sign the MTC.
   trust_store.Clear();
   auto different_key = crypto::keypair::PrivateKey::GenerateEcP256();
-  mtc_anchor = CreateMTCAnchor(
-      ca_cosigner.id, ca_cosigner.signature_algorithm,
+  mtc_ca_cert = AddMtcCa(
+      trust_store, ca_cosigner.id, ca_cosigner.signature_algorithm,
       x509_util::CreateCryptoBuffer(different_key.ToSubjectPublicKeyInfo()),
       std::vector<bssl::LogTrustedSubtrees>());
-  ASSERT_TRUE(trust_store.AddMTCTrustAnchor(mtc_anchor));
+  ASSERT_TRUE(mtc_ca_cert);
   {
     CertVerifyResult verify_result;
     NetLogSource verify_net_log_source;
@@ -1046,7 +1053,7 @@ TEST_F(CertVerifyProcBuiltinMtcTest, StandaloneMtcVerification) {
     EXPECT_EQ(2u, verify_result.verified_cert->cert_buffers().size());
     EXPECT_TRUE(leaf->EqualsExcludingChain(verify_result.verified_cert.get()));
     EXPECT_TRUE(x509_util::CryptoBufferEqual(
-        mtc_anchor->AsCert()->cert_buffer(),
+        mtc_ca_cert->cert_buffer(),
         verify_result.verified_cert->cert_buffers()[1].get()));
     EXPECT_FALSE(verify_result.is_issued_by_known_root);
   }
@@ -1081,11 +1088,11 @@ TEST_F(CertVerifyProcBuiltinMtcTest, StandaloneMtcCosignerPolicy) {
   SetMockMtcMirrors({&mirror_cosigner});
 
   bssl::TrustStoreInMemory trust_store;
-  auto mtc_anchor = CreateMTCAnchor(
-      ca_cosigner.id, ca_cosigner.signature_algorithm,
+  auto mtc_ca_cert = AddMtcCa(
+      trust_store, ca_cosigner.id, ca_cosigner.signature_algorithm,
       x509_util::CreateCryptoBuffer(ca_cosigner.key.ToSubjectPublicKeyInfo()),
       std::vector<bssl::LogTrustedSubtrees>());
-  ASSERT_TRUE(trust_store.AddMTCTrustAnchor(mtc_anchor));
+  ASSERT_TRUE(mtc_ca_cert);
   AddTrustStore(&trust_store);
 
   auto leaf_with_ca_only_der =
@@ -1133,7 +1140,7 @@ TEST_F(CertVerifyProcBuiltinMtcTest, StandaloneMtcCosignerPolicy) {
     EXPECT_TRUE(leaf_with_ca_only->EqualsExcludingChain(
         verify_result.verified_cert.get()));
     EXPECT_TRUE(x509_util::CryptoBufferEqual(
-        mtc_anchor->AsCert()->cert_buffer(),
+        mtc_ca_cert->cert_buffer(),
         verify_result.verified_cert->cert_buffers()[1].get()));
     EXPECT_FALSE(verify_result.is_issued_by_known_root);
 
@@ -1167,7 +1174,7 @@ TEST_F(CertVerifyProcBuiltinMtcTest, StandaloneMtcCosignerPolicy) {
     EXPECT_TRUE(leaf_with_ca_and_mirror->EqualsExcludingChain(
         verify_result.verified_cert.get()));
     EXPECT_TRUE(x509_util::CryptoBufferEqual(
-        mtc_anchor->AsCert()->cert_buffer(),
+        mtc_ca_cert->cert_buffer(),
         verify_result.verified_cert->cert_buffers()[1].get()));
     EXPECT_FALSE(verify_result.is_issued_by_known_root);
 
@@ -1275,11 +1282,11 @@ TEST_F(CertVerifyProcBuiltinMtcTest, MtcLogNumberLimits) {
   } testcases[] = {
       // A log number of zero is not allowed. This should always fail (it's
       // enforced by the boringssl side of MTC verification.)
-      // MTCAnchor doesn't allow loading of trusted landmarks with log number 0
-      // (we assume the trusted infrastructure supplying the landmark data will
-      // never supply such data so it fails at load time rather than
-      // verification time), so for this test case we don't try to import
-      // the landmark data.
+      // bssl::TrustedSubtreeSet doesn't allow trusted landmarks with log number
+      // 0 (we assume the trusted infrastructure supplying the landmark data
+      // will never supply such data so it fails at load time rather than
+      // verification time), so for this test case we don't try to import the
+      // landmark data.
       {.log_number = 0,
        .min_log_number = 0,
        .expected_result_for_local_root = ERR_CERT_AUTHORITY_INVALID,
@@ -1357,12 +1364,12 @@ TEST_F(CertVerifyProcBuiltinMtcTest, MtcLogNumberLimits) {
         bssl::SignatureAlgorithm::kMldsa44};
 
     bssl::TrustStoreInMemory trust_store;
-    auto mtc_anchor = CreateMTCAnchor(
-        ca_cosigner.id, ca_cosigner.signature_algorithm,
+    auto mtc_ca_cert = AddMtcCa(
+        trust_store, ca_cosigner.id, ca_cosigner.signature_algorithm,
         x509_util::CreateCryptoBuffer(ca_cosigner.key.ToSubjectPublicKeyInfo()),
         test.load_landmark_data ? mtc_log.GetPerLogLandmarkSubtreeHashes()
                                 : std::vector<bssl::LogTrustedSubtrees>());
-    ASSERT_TRUE(trust_store.AddMTCTrustAnchor(mtc_anchor));
+    ASSERT_TRUE(mtc_ca_cert);
     AddTrustStore(&trust_store);
 
     Signer signer_config = CreateIssuerSigner(kMtcCaId);
@@ -1495,11 +1502,11 @@ TEST_F(CertVerifyProcBuiltinMtcTest, MtcMaxCertLifetime) {
         bssl::SignatureAlgorithm::kMldsa44};
 
     bssl::TrustStoreInMemory trust_store;
-    auto mtc_anchor = CreateMTCAnchor(
-        ca_cosigner.id, ca_cosigner.signature_algorithm,
+    auto mtc_ca_cert = AddMtcCa(
+        trust_store, ca_cosigner.id, ca_cosigner.signature_algorithm,
         x509_util::CreateCryptoBuffer(ca_cosigner.key.ToSubjectPublicKeyInfo()),
         mtc_log.GetPerLogLandmarkSubtreeHashes());
-    ASSERT_TRUE(trust_store.AddMTCTrustAnchor(mtc_anchor));
+    ASSERT_TRUE(mtc_ca_cert);
     AddTrustStore(&trust_store);
 
     Signer signer_config = CreateIssuerSigner(kMtcCaId);
@@ -1606,15 +1613,15 @@ TEST_F(CertVerifyProcBuiltinMtcTest, MtcCrsAnchorUsageHistogram) {
   InitializeVerifyProc(CreateParams(/*additional_trust_anchors=*/{}));
 
   // The CA key isn't actually used by this test, but one is needed to
-  // initialize the MTCAnchor object.
+  // create the MTC CA certificate.
   auto ca_key = crypto::keypair::PrivateKey::GenerateEcP256();
 
   bssl::TrustStoreInMemory trust_store;
-  auto mtc_anchor = CreateMTCAnchor(
-      kMtcCaId, bssl::SignatureAlgorithm::kEcdsaSha256,
-      x509_util::CreateCryptoBuffer(ca_key.ToSubjectPublicKeyInfo()),
-      mtc_log.GetPerLogLandmarkSubtreeHashes());
-  ASSERT_TRUE(trust_store.AddMTCTrustAnchor(mtc_anchor));
+  auto mtc_ca_cert =
+      AddMtcCa(trust_store, kMtcCaId, bssl::SignatureAlgorithm::kEcdsaSha256,
+               x509_util::CreateCryptoBuffer(ca_key.ToSubjectPublicKeyInfo()),
+               mtc_log.GetPerLogLandmarkSubtreeHashes());
+  ASSERT_TRUE(mtc_ca_cert);
   AddTrustStore(&trust_store);
 
   auto leaf_der = mtc_log.CreateSignaturelessCertificate(leaf_index);
@@ -1702,11 +1709,11 @@ TEST_F(CertVerifyProcBuiltinMtcTest, MtcRevocation) {
   InitializeVerifyProc(CreateParams(/*additional_trust_anchors=*/{}));
 
   bssl::TrustStoreInMemory trust_store;
-  auto mtc_anchor = CreateMTCAnchor(
-      ca_cosigner.id, ca_cosigner.signature_algorithm,
+  auto mtc_ca_cert = AddMtcCa(
+      trust_store, ca_cosigner.id, ca_cosigner.signature_algorithm,
       x509_util::CreateCryptoBuffer(ca_cosigner.key.ToSubjectPublicKeyInfo()),
       mtc_log.GetPerLogLandmarkSubtreeHashes());
-  ASSERT_TRUE(trust_store.AddMTCTrustAnchor(mtc_anchor));
+  ASSERT_TRUE(mtc_ca_cert);
   AddTrustStore(&trust_store);
 
   // Test with GetMTCAnchorData returning a non-null MtcAnchorExtraData, but
@@ -1828,10 +1835,10 @@ TEST_F(CertVerifyProcBuiltinMtcTest,
 
   auto ca_key = crypto::keypair::PrivateKey::GenerateEcP256();
   bssl::TrustStoreInMemory trust_store;
-  ASSERT_TRUE(trust_store.AddMTCTrustAnchor(CreateMTCAnchor(
-      kMtcCaId, bssl::SignatureAlgorithm::kEcdsaSha256,
-      x509_util::CreateCryptoBuffer(ca_key.ToSubjectPublicKeyInfo()),
-      mtc_log.GetPerLogLandmarkSubtreeHashes())));
+  ASSERT_TRUE(
+      AddMtcCa(trust_store, kMtcCaId, bssl::SignatureAlgorithm::kEcdsaSha256,
+               x509_util::CreateCryptoBuffer(ca_key.ToSubjectPublicKeyInfo()),
+               mtc_log.GetPerLogLandmarkSubtreeHashes()));
   AddTrustStore(&trust_store);
 
   auto leaf_der = mtc_log.CreateSignaturelessCertificate(leaf_index);
@@ -1891,18 +1898,16 @@ TEST_F(CertVerifyProcBuiltinMtcTest, MtcCrlRevocation) {
 
     // The MTC CA signs the CRL with its CA cosigner key.
     auto ca_key = crypto::keypair::PrivateKey::GenerateEcP256();
-    auto mtc_anchor = CreateMTCAnchor(
-        kMtcCaId, bssl::SignatureAlgorithm::kEcdsaSha256,
-        x509_util::CreateCryptoBuffer(ca_key.ToSubjectPublicKeyInfo()),
-        mtc_log.GetPerLogLandmarkSubtreeHashes());
-    ASSERT_TRUE(mtc_anchor);
     bssl::TrustStoreInMemory trust_store;
-    ASSERT_TRUE(trust_store.AddMTCTrustAnchor(mtc_anchor));
+    std::shared_ptr<const bssl::ParsedCertificate> mtc_ca_cert =
+        AddMtcCa(trust_store, kMtcCaId, bssl::SignatureAlgorithm::kEcdsaSha256,
+                 x509_util::CreateCryptoBuffer(ca_key.ToSubjectPublicKeyInfo()),
+                 mtc_log.GetPerLogLandmarkSubtreeHashes());
+    ASSERT_TRUE(mtc_ca_cert);
     AddTrustStore(&trust_store);
 
     std::string crl = BuildCrl(
-        std::string(
-            base::as_string_view(mtc_anchor->AsCert()->tbs().subject_tlv)),
+        std::string(base::as_string_view(mtc_ca_cert->tbs().subject_tlv)),
         ca_key.key(), {revoked ? leaf_serial : leaf_serial + 1});
     ServeCrl(&test_server, crl, crl_path);
     test_server.StartAcceptingConnections();
@@ -1946,15 +1951,15 @@ TEST_F(CertVerifyProcBuiltinMtcTest,
   InitializeVerifyProc(CreateParams(/*additional_trust_anchors=*/{}));
 
   // The CA key isn't actually used by this test, but one is needed to
-  // initialize the MTCAnchor object.
+  // create the MTC CA certificate.
   auto ca_key = crypto::keypair::PrivateKey::GenerateEcP256();
 
   bssl::TrustStoreInMemory trust_store;
-  auto mtc_anchor = CreateMTCAnchor(
-      kMtcCaId, bssl::SignatureAlgorithm::kEcdsaSha256,
-      x509_util::CreateCryptoBuffer(ca_key.ToSubjectPublicKeyInfo()),
-      mtc_log.GetPerLogLandmarkSubtreeHashes());
-  ASSERT_TRUE(trust_store.AddMTCTrustAnchor(mtc_anchor));
+  auto mtc_ca_cert =
+      AddMtcCa(trust_store, kMtcCaId, bssl::SignatureAlgorithm::kEcdsaSha256,
+               x509_util::CreateCryptoBuffer(ca_key.ToSubjectPublicKeyInfo()),
+               mtc_log.GetPerLogLandmarkSubtreeHashes());
+  ASSERT_TRUE(mtc_ca_cert);
   AddTrustStore(&trust_store);
 
   auto leaf_der = mtc_log.CreateSignaturelessCertificate(leaf_index);
@@ -2074,15 +2079,15 @@ TEST_F(CertVerifyProcBuiltinMtcTest,
     InitializeVerifyProc(CreateParams(/*additional_trust_anchors=*/{}));
 
     // The CA key isn't actually used by this test, but one is needed to
-    // initialize the MTCAnchor object.
+    // create the MTC CA certificate.
     auto ca_key = crypto::keypair::PrivateKey::GenerateEcP256();
 
     bssl::TrustStoreInMemory trust_store;
-    auto mtc_anchor = CreateMTCAnchor(
-        kMtcCaId, bssl::SignatureAlgorithm::kEcdsaSha256,
-        x509_util::CreateCryptoBuffer(ca_key.ToSubjectPublicKeyInfo()),
-        mtc_log.GetPerLogLandmarkSubtreeHashes());
-    ASSERT_TRUE(trust_store.AddMTCTrustAnchor(mtc_anchor));
+    auto mtc_ca_cert =
+        AddMtcCa(trust_store, kMtcCaId, bssl::SignatureAlgorithm::kEcdsaSha256,
+                 x509_util::CreateCryptoBuffer(ca_key.ToSubjectPublicKeyInfo()),
+                 mtc_log.GetPerLogLandmarkSubtreeHashes());
+    ASSERT_TRUE(mtc_ca_cert);
     trust_store.AddTrustAnchor(parsed_classic_root_cert);
     AddTrustStore(&trust_store);
 
@@ -2161,15 +2166,15 @@ TEST_F(CertVerifyProcBuiltinMtcTest,
   InitializeVerifyProc(CreateParams(/*additional_trust_anchors=*/{}));
 
   // The CA key isn't actually used by this test, but one is needed to
-  // initialize the MTCAnchor object.
+  // create the MTC CA certificate.
   auto ca_key = crypto::keypair::PrivateKey::GenerateEcP256();
 
   bssl::TrustStoreInMemory trust_store;
-  auto mtc_anchor = CreateMTCAnchor(
-      kMtcCaId, bssl::SignatureAlgorithm::kEcdsaSha256,
-      x509_util::CreateCryptoBuffer(ca_key.ToSubjectPublicKeyInfo()),
-      mtc_log.GetPerLogLandmarkSubtreeHashes());
-  ASSERT_TRUE(trust_store.AddMTCTrustAnchor(mtc_anchor));
+  auto mtc_ca_cert =
+      AddMtcCa(trust_store, kMtcCaId, bssl::SignatureAlgorithm::kEcdsaSha256,
+               x509_util::CreateCryptoBuffer(ca_key.ToSubjectPublicKeyInfo()),
+               mtc_log.GetPerLogLandmarkSubtreeHashes());
+  ASSERT_TRUE(mtc_ca_cert);
   AddTrustStore(&trust_store);
 
   auto leaf_der = mtc_log.CreateSignaturelessCertificate(leaf_index);
@@ -2230,15 +2235,15 @@ TEST_F(CertVerifyProcBuiltinMtcTest,
   InitializeVerifyProc(CreateParams(/*additional_trust_anchors=*/{}));
 
   // The CA key isn't actually used by this test, but one is needed to
-  // initialize the MTCAnchor object.
+  // create the MTC CA certificate.
   auto ca_key = crypto::keypair::PrivateKey::GenerateEcP256();
 
   bssl::TrustStoreInMemory trust_store;
-  auto mtc_anchor = CreateMTCAnchor(
-      kMtcCaId, bssl::SignatureAlgorithm::kEcdsaSha256,
-      x509_util::CreateCryptoBuffer(ca_key.ToSubjectPublicKeyInfo()),
-      mtc_log.GetPerLogLandmarkSubtreeHashes());
-  ASSERT_TRUE(trust_store.AddMTCTrustAnchor(mtc_anchor));
+  auto mtc_ca_cert =
+      AddMtcCa(trust_store, kMtcCaId, bssl::SignatureAlgorithm::kEcdsaSha256,
+               x509_util::CreateCryptoBuffer(ca_key.ToSubjectPublicKeyInfo()),
+               mtc_log.GetPerLogLandmarkSubtreeHashes());
+  ASSERT_TRUE(mtc_ca_cert);
   AddTrustStore(&trust_store);
 
   auto leaf_der = mtc_log.CreateSignaturelessCertificate(leaf_index);

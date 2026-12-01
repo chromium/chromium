@@ -15,6 +15,7 @@
 #include "base/test/values_test_util.h"
 #include "crypto/sha2.h"
 #include "net/base/features.h"
+#include "net/cert/internal/test_helpers.h"
 #include "net/cert/root_store_proto_lite/root_store.pb.h"
 #include "net/cert/root_store_proto_lite/signer_set.pb.h"
 #include "net/cert/x509_certificate.h"
@@ -73,8 +74,8 @@ std::unique_ptr<bssl::CertPathBuilderResultPath> MakeTestPathForRootCert(
   return result;
 }
 
-std::unique_ptr<bssl::CertPathBuilderResultPath> MakeTestPathForMtcAnchor(
-    std::shared_ptr<const bssl::MTCAnchor> mtc_anchor) {
+std::unique_ptr<bssl::CertPathBuilderResultPath> MakeTestPathForMtcCaCert(
+    std::shared_ptr<const bssl::ParsedCertificate> mtc_ca_cert) {
   std::unique_ptr<bssl::CertPathBuilderResultPath> result =
       std::make_unique<bssl::CertPathBuilderResultPath>();
   // The MTC CA certificate is only recognized as the path's MTC CA if it issued
@@ -83,9 +84,25 @@ std::unique_ptr<bssl::CertPathBuilderResultPath> MakeTestPathForMtcAnchor(
   std::unique_ptr<CertBuilder> leaf =
       std::move(CertBuilder::CreateSimpleChain(1u)[0]);
   result->certs = {ToParsedCertificate(leaf->DupCertBuffer()),
-                   mtc_anchor->AsCert()};
-  result->last_cert_trust = mtc_anchor->CertTrust();
+                   std::move(mtc_ca_cert)};
+  result->last_cert_trust = bssl::CertificateTrust::ForTrustAnchor();
   return result;
+}
+
+// Returns the trusted MTC CA certificate in `trust_store` that issued `cert`,
+// or nullptr if there is none.
+std::shared_ptr<const bssl::ParsedCertificate> GetTrustedMtcIssuer(
+    bssl::TrustStore& trust_store,
+    const bssl::ParsedCertificate& cert) {
+  bssl::ParsedCertificateList issuers;
+  trust_store.SyncGetIssuersOf(&cert, &issuers);
+  for (const auto& issuer : issuers) {
+    if (issuer->mtc_ca_info() &&
+        trust_store.GetTrust(issuer.get()).IsTrustAnchor()) {
+      return issuer;
+    }
+  }
+  return nullptr;
 }
 
 std::shared_ptr<const bssl::ParsedCertificate>
@@ -287,29 +304,25 @@ TEST(TrustStoreChromeTestNoFixture, MTCConstraints) {
          {net::features::kTestRootStore, use_test_roots}});
 
     constexpr uint8_t kUnconstrainedAnchorCaId[] = {0x09, 0x01, 0x03, 0x04};
-    auto unconstrained_mtc_anchor = bssl::MTCAnchor::CreatePlants07(
+    auto unconstrained_mtc_ca_cert = CreateMtcCaCertificateForTesting(
         kUnconstrainedAnchorCaId, bssl::SignatureAlgorithm::kMldsa44,
-        x509_util::CreateCryptoBuffer(test::MakeTestMtcCaKey()),
-        std::vector<bssl::LogTrustedSubtrees>());
+        test::MakeTestMtcCaKey());
 
     constexpr uint8_t kConstrainedAnchorCaId[] = {0x08, 0x04, 0x05, 0x06};
-    auto constrained_mtc_anchor = bssl::MTCAnchor::CreatePlants07(
+    auto constrained_mtc_ca_cert = CreateMtcCaCertificateForTesting(
         kConstrainedAnchorCaId, bssl::SignatureAlgorithm::kMldsa44,
-        x509_util::CreateCryptoBuffer(test::MakeTestMtcCaKey()),
-        std::vector<bssl::LogTrustedSubtrees>());
+        test::MakeTestMtcCaKey());
 
     constexpr uint8_t kUntrustedConstrainedAnchorCaId[] = {0x06, 0x04, 0x05,
                                                            0x06};
-    auto untrusted_constrained_mtc_anchor = bssl::MTCAnchor::CreatePlants07(
+    auto untrusted_constrained_mtc_ca_cert = CreateMtcCaCertificateForTesting(
         kUntrustedConstrainedAnchorCaId, bssl::SignatureAlgorithm::kMldsa44,
-        x509_util::CreateCryptoBuffer(test::MakeTestMtcCaKey()),
-        std::vector<bssl::LogTrustedSubtrees>());
+        test::MakeTestMtcCaKey());
 
     constexpr uint8_t kUnknownAnchorCaId[] = {0x07, 0x07, 0x07, 0x07};
-    auto unknown_mtc_anchor = bssl::MTCAnchor::CreatePlants07(
+    auto unknown_mtc_ca_cert = CreateMtcCaCertificateForTesting(
         kUnknownAnchorCaId, bssl::SignatureAlgorithm::kMldsa44,
-        x509_util::CreateCryptoBuffer(test::MakeTestMtcCaKey()),
-        std::vector<bssl::LogTrustedSubtrees>());
+        test::MakeTestMtcCaKey());
 
     chrome_root_store::SignerSet signer_set;
     signer_set.mutable_timestamp()->set_seconds(1);
@@ -358,7 +371,7 @@ TEST(TrustStoreChromeTestNoFixture, MTCConstraints) {
     EXPECT_TRUE(
         trust_store_chrome
             .GetConstraintsForCert(
-                MakeTestPathForMtcAnchor(unconstrained_mtc_anchor).get())
+                MakeTestPathForMtcCaCert(unconstrained_mtc_ca_cert).get())
             .empty());
 
     {
@@ -366,7 +379,7 @@ TEST(TrustStoreChromeTestNoFixture, MTCConstraints) {
       // test_store.textproto.
       base::span<const ChromeRootCertConstraints> constraints =
           trust_store_chrome.GetConstraintsForCert(
-              MakeTestPathForMtcAnchor(constrained_mtc_anchor).get());
+              MakeTestPathForMtcCaCert(constrained_mtc_ca_cert).get());
       ASSERT_EQ(constraints.size(), 2U);
 
       EXPECT_FALSE(constraints[0].sct_all_after.has_value());
@@ -407,7 +420,8 @@ TEST(TrustStoreChromeTestNoFixture, MTCConstraints) {
       // is enabled.
       base::span<const ChromeRootCertConstraints> constraints =
           trust_store_chrome.GetConstraintsForCert(
-              MakeTestPathForMtcAnchor(untrusted_constrained_mtc_anchor).get());
+              MakeTestPathForMtcCaCert(untrusted_constrained_mtc_ca_cert)
+                  .get());
       ASSERT_EQ(constraints.size(), 1U);
       EXPECT_THAT(constraints[0].permitted_dns_names,
                   testing::ElementsAre("example.com"));
@@ -417,7 +431,7 @@ TEST(TrustStoreChromeTestNoFixture, MTCConstraints) {
       EXPECT_TRUE(
           trust_store_chrome
               .GetConstraintsForCert(
-                  MakeTestPathForMtcAnchor(untrusted_constrained_mtc_anchor)
+                  MakeTestPathForMtcCaCert(untrusted_constrained_mtc_ca_cert)
                       .get())
               .empty());
     }
@@ -428,7 +442,7 @@ TEST(TrustStoreChromeTestNoFixture, MTCConstraints) {
     // practice, but supporting non-CRS MTC anchors may be allowed some day.)
     EXPECT_TRUE(trust_store_chrome
                     .GetConstraintsForCert(
-                        MakeTestPathForMtcAnchor(unknown_mtc_anchor).get())
+                        MakeTestPathForMtcCaCert(unknown_mtc_ca_cert).get())
                     .empty());
   }
 }
@@ -691,48 +705,41 @@ TEST(TrustStoreChromeTestNoFixture, CrsRootIdsFromProto) {
       anchor->set_crs_root_id(9);
     }
 
-    std::shared_ptr<const bssl::MTCAnchor> mtc_anchor_with_id_11;
+    std::shared_ptr<const bssl::ParsedCertificate> mtc_ca_cert_with_id_11;
     {
       constexpr uint8_t kCaId[] = {0x01, 0x05};
       test::AddSignerSetIssuer(signer_set, kCaId, "operator", 11);
 
-      mtc_anchor_with_id_11 = bssl::MTCAnchor::CreatePlants07(
-          kCaId, bssl::SignatureAlgorithm::kMldsa44,
-          x509_util::CreateCryptoBuffer(test::MakeTestMtcCaKey()),
-          std::vector<bssl::LogTrustedSubtrees>());
+      mtc_ca_cert_with_id_11 = CreateMtcCaCertificateForTesting(
+          kCaId, bssl::SignatureAlgorithm::kMldsa44, test::MakeTestMtcCaKey());
     }
 
-    std::shared_ptr<const bssl::MTCAnchor> mtc_anchor_with_no_id;
+    std::shared_ptr<const bssl::ParsedCertificate> mtc_ca_cert_with_no_id;
     {
       constexpr uint8_t kCaId[] = {0x01, 0x06};
       test::AddSignerSetIssuer(signer_set, kCaId, "operator", std::nullopt);
 
-      mtc_anchor_with_no_id = bssl::MTCAnchor::CreatePlants07(
-          kCaId, bssl::SignatureAlgorithm::kMldsa44,
-          x509_util::CreateCryptoBuffer(test::MakeTestMtcCaKey()),
-          std::vector<bssl::LogTrustedSubtrees>());
+      mtc_ca_cert_with_no_id = CreateMtcCaCertificateForTesting(
+          kCaId, bssl::SignatureAlgorithm::kMldsa44, test::MakeTestMtcCaKey());
     }
 
-    std::shared_ptr<const bssl::MTCAnchor> untrusted_mtc_anchor_with_id;
+    std::shared_ptr<const bssl::ParsedCertificate>
+        untrusted_mtc_ca_cert_with_id;
     {
       constexpr uint8_t kCaId[] = {0x01, 0x07};
       auto* issuer =
           test::AddSignerSetIssuer(signer_set, kCaId, "operator", 13);
       issuer->set_realm(chrome_root_store::REALM_UNTRUSTED_VALIDATION_ONLY);
 
-      untrusted_mtc_anchor_with_id = bssl::MTCAnchor::CreatePlants07(
-          kCaId, bssl::SignatureAlgorithm::kMldsa44,
-          x509_util::CreateCryptoBuffer(test::MakeTestMtcCaKey()),
-          std::vector<bssl::LogTrustedSubtrees>());
+      untrusted_mtc_ca_cert_with_id = CreateMtcCaCertificateForTesting(
+          kCaId, bssl::SignatureAlgorithm::kMldsa44, test::MakeTestMtcCaKey());
     }
 
-    std::shared_ptr<const bssl::MTCAnchor> unknown_mtc_anchor;
+    std::shared_ptr<const bssl::ParsedCertificate> unknown_mtc_ca_cert;
     {
       constexpr uint8_t kCaId[] = {0x01, 0x08};
-      unknown_mtc_anchor = bssl::MTCAnchor::CreatePlants07(
-          kCaId, bssl::SignatureAlgorithm::kMldsa44,
-          x509_util::CreateCryptoBuffer(test::MakeTestMtcCaKey()),
-          std::vector<bssl::LogTrustedSubtrees>());
+      unknown_mtc_ca_cert = CreateMtcCaCertificateForTesting(
+          kCaId, bssl::SignatureAlgorithm::kMldsa44, test::MakeTestMtcCaKey());
     }
 
     std::optional<ChromeRootStoreData> root_store_data =
@@ -764,20 +771,20 @@ TEST(TrustStoreChromeTestNoFixture, CrsRootIdsFromProto) {
                       .get()));
 
     EXPECT_EQ(11, trust_store_chrome.GetCrsRootIdForCert(
-                      MakeTestPathForMtcAnchor(mtc_anchor_with_id_11).get()));
+                      MakeTestPathForMtcCaCert(mtc_ca_cert_with_id_11).get()));
 
     EXPECT_EQ(std::nullopt,
               trust_store_chrome.GetCrsRootIdForCert(
-                  MakeTestPathForMtcAnchor(mtc_anchor_with_no_id).get()));
+                  MakeTestPathForMtcCaCert(mtc_ca_cert_with_no_id).get()));
 
     EXPECT_EQ(
         use_test_roots ? std::make_optional(13) : std::nullopt,
         trust_store_chrome.GetCrsRootIdForCert(
-            MakeTestPathForMtcAnchor(untrusted_mtc_anchor_with_id).get()));
+            MakeTestPathForMtcCaCert(untrusted_mtc_ca_cert_with_id).get()));
 
     EXPECT_EQ(std::nullopt,
               trust_store_chrome.GetCrsRootIdForCert(
-                  MakeTestPathForMtcAnchor(unknown_mtc_anchor).get()));
+                  MakeTestPathForMtcCaCert(unknown_mtc_ca_cert).get()));
   }
 }
 
@@ -976,19 +983,11 @@ class TrustStoreChromeMtcTest : public testing::TestWithParam<bool> {
     return net::MtcLogBuilder(ca_id, log_number, net::MtcLogBuilder::kPlants07);
   }
 
-  std::shared_ptr<const bssl::MTCAnchor> CreateMTCAnchor(
-      base::span<const uint8_t> ca_id,
-      bssl::SignatureAlgorithm ca_signature_algorithm,
-      bssl::UniquePtr<CRYPTO_BUFFER> ca_key,
-      std::vector<bssl::LogTrustedSubtrees> log_trusted_subtrees) const {
-    return bssl::MTCAnchor::CreatePlants07(ca_id, ca_signature_algorithm,
-                                           std::move(ca_key),
-                                           std::move(log_trusted_subtrees));
-  }
-
-  std::tuple<std::shared_ptr<const bssl::MTCAnchor>,
+  // Returns an MTC CA certificate for `mtc_log_builder`'s CA ID, and a leaf
+  // from the log.
+  std::tuple<std::shared_ptr<const bssl::ParsedCertificate>,
              std::shared_ptr<const bssl::ParsedCertificate>>
-  MakeTestMtcAnchorAndLeaf(MtcLogBuilder& mtc_log_builder) {
+  MakeTestMtcCaCertAndLeaf(MtcLogBuilder& mtc_log_builder) {
     std::unique_ptr<net::CertBuilder> mtc_leaf_builder =
         std::move(net::CertBuilder::CreateSimpleChain(1u)[0]);
 
@@ -1001,10 +1000,9 @@ class TrustStoreChromeMtcTest : public testing::TestWithParam<bool> {
     std::shared_ptr<const bssl::ParsedCertificate> mtc_leaf =
         ToParsedCertificate(std::move(leaf_buffer));
 
-    return {CreateMTCAnchor(
-                mtc_log_builder.ca_id(), bssl::SignatureAlgorithm::kMldsa44,
-                x509_util::CreateCryptoBuffer(test::MakeTestMtcCaKey()),
-                mtc_log_builder.GetPerLogLandmarkSubtreeHashes()),
+    return {CreateMtcCaCertificateForTesting(mtc_log_builder.ca_id(),
+                                             bssl::SignatureAlgorithm::kMldsa44,
+                                             test::MakeTestMtcCaKey()),
             std::move(mtc_leaf)};
   }
 
@@ -1035,26 +1033,28 @@ TEST_P(TrustStoreChromeMtcTest, LoadMtcTrustAnchors) {
 
   MtcLogBuilder mtc_log_builder(
       CreateLogBuilder(kTestMtcCaId_1, /*log_number=*/1));
-  auto [mtc_anchor, mtc_leaf] = MakeTestMtcAnchorAndLeaf(mtc_log_builder);
+  auto [mtc_ca_cert, mtc_leaf] = MakeTestMtcCaCertAndLeaf(mtc_log_builder);
 
   MtcLogBuilder untrusted_mtc_log_builder(CreateLogBuilder(kUntrustedMtcCaId,
                                                            /*log_number=*/1));
-  auto [untrusted_mtc_anchor, untrusted_mtc_leaf] =
-      MakeTestMtcAnchorAndLeaf(untrusted_mtc_log_builder);
+  auto [untrusted_mtc_ca_cert, untrusted_mtc_leaf] =
+      MakeTestMtcCaCertAndLeaf(untrusted_mtc_log_builder);
 
   MtcLogBuilder mtc_log_builder_3(
       CreateLogBuilder(kTestMtcCaId_3, /*log_number=*/1));
-  auto [mtc_anchor_3, mtc_leaf_3] = MakeTestMtcAnchorAndLeaf(mtc_log_builder_3);
+  auto [mtc_ca_cert_3, mtc_leaf_3] =
+      MakeTestMtcCaCertAndLeaf(mtc_log_builder_3);
 
   MtcLogBuilder mtc_log_builder_4(
       CreateLogBuilder(kTestMtcCaId_4, /*log_number=*/1));
-  auto [mtc_anchor_4, mtc_leaf_4] = MakeTestMtcAnchorAndLeaf(mtc_log_builder_4);
+  auto [mtc_ca_cert_4, mtc_leaf_4] =
+      MakeTestMtcCaCertAndLeaf(mtc_log_builder_4);
 
   constexpr uint8_t kUnknownMtcCaId[] = {0x11, 0x22, 0x33, 0x44, 0x55, 0x66};
   MtcLogBuilder mtc_log_builder_unknown(
       CreateLogBuilder(kUnknownMtcCaId, /*log_number=*/1));
-  auto [mtc_anchor_unknown, mtc_leaf_unknown] =
-      MakeTestMtcAnchorAndLeaf(mtc_log_builder_unknown);
+  auto [mtc_ca_cert_unknown, mtc_leaf_unknown] =
+      MakeTestMtcCaCertAndLeaf(mtc_log_builder_unknown);
 
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatureStates(
@@ -1080,24 +1080,22 @@ TEST_P(TrustStoreChromeMtcTest, LoadMtcTrustAnchors) {
 
     TrustStoreChrome trust_store_chrome(&root_store_data, nullptr);
 
-    EXPECT_TRUE(trust_store_chrome.Contains(mtc_anchor->AsCert().get()));
-    EXPECT_TRUE(trust_store_chrome.GetTrustedMTCIssuerOf(mtc_leaf.get()));
+    EXPECT_TRUE(trust_store_chrome.Contains(mtc_ca_cert.get()));
+    EXPECT_TRUE(GetTrustedMtcIssuer(trust_store_chrome, *mtc_leaf));
 
-    EXPECT_EQ(use_test_roots(), trust_store_chrome.Contains(
-                                    untrusted_mtc_anchor->AsCert().get()));
-    EXPECT_EQ(use_test_roots(), !!trust_store_chrome.GetTrustedMTCIssuerOf(
-                                    untrusted_mtc_leaf.get()));
+    EXPECT_EQ(use_test_roots(),
+              trust_store_chrome.Contains(untrusted_mtc_ca_cert.get()));
+    EXPECT_EQ(use_test_roots(),
+              !!GetTrustedMtcIssuer(trust_store_chrome, *untrusted_mtc_leaf));
 
-    EXPECT_TRUE(trust_store_chrome.Contains(mtc_anchor_3->AsCert().get()));
-    EXPECT_TRUE(trust_store_chrome.GetTrustedMTCIssuerOf(mtc_leaf_3.get()));
+    EXPECT_TRUE(trust_store_chrome.Contains(mtc_ca_cert_3.get()));
+    EXPECT_TRUE(GetTrustedMtcIssuer(trust_store_chrome, *mtc_leaf_3));
 
-    EXPECT_TRUE(trust_store_chrome.Contains(mtc_anchor_4->AsCert().get()));
-    EXPECT_TRUE(trust_store_chrome.GetTrustedMTCIssuerOf(mtc_leaf_4.get()));
+    EXPECT_TRUE(trust_store_chrome.Contains(mtc_ca_cert_4.get()));
+    EXPECT_TRUE(GetTrustedMtcIssuer(trust_store_chrome, *mtc_leaf_4));
 
-    EXPECT_FALSE(
-        trust_store_chrome.Contains(mtc_anchor_unknown->AsCert().get()));
-    EXPECT_FALSE(
-        trust_store_chrome.GetTrustedMTCIssuerOf(mtc_leaf_unknown.get()));
+    EXPECT_FALSE(trust_store_chrome.Contains(mtc_ca_cert_unknown.get()));
+    EXPECT_FALSE(GetTrustedMtcIssuer(trust_store_chrome, *mtc_leaf_unknown));
   }
 
   chrome_root_store::MtcMetadata mtc_metadata_proto;
@@ -1134,24 +1132,22 @@ TEST_P(TrustStoreChromeMtcTest, LoadMtcTrustAnchors) {
 
     TrustStoreChrome trust_store_chrome(&root_store_data, &*mtc_metadata);
 
-    EXPECT_TRUE(trust_store_chrome.Contains(mtc_anchor->AsCert().get()));
-    EXPECT_TRUE(trust_store_chrome.GetTrustedMTCIssuerOf(mtc_leaf.get()));
+    EXPECT_TRUE(trust_store_chrome.Contains(mtc_ca_cert.get()));
+    EXPECT_TRUE(GetTrustedMtcIssuer(trust_store_chrome, *mtc_leaf));
 
-    EXPECT_EQ(use_test_roots(), trust_store_chrome.Contains(
-                                    untrusted_mtc_anchor->AsCert().get()));
-    EXPECT_EQ(use_test_roots(), !!trust_store_chrome.GetTrustedMTCIssuerOf(
-                                    untrusted_mtc_leaf.get()));
+    EXPECT_EQ(use_test_roots(),
+              trust_store_chrome.Contains(untrusted_mtc_ca_cert.get()));
+    EXPECT_EQ(use_test_roots(),
+              !!GetTrustedMtcIssuer(trust_store_chrome, *untrusted_mtc_leaf));
 
-    EXPECT_TRUE(trust_store_chrome.Contains(mtc_anchor_3->AsCert().get()));
-    EXPECT_TRUE(trust_store_chrome.GetTrustedMTCIssuerOf(mtc_leaf_3.get()));
+    EXPECT_TRUE(trust_store_chrome.Contains(mtc_ca_cert_3.get()));
+    EXPECT_TRUE(GetTrustedMtcIssuer(trust_store_chrome, *mtc_leaf_3));
 
-    EXPECT_TRUE(trust_store_chrome.Contains(mtc_anchor_4->AsCert().get()));
-    EXPECT_TRUE(trust_store_chrome.GetTrustedMTCIssuerOf(mtc_leaf_4.get()));
+    EXPECT_TRUE(trust_store_chrome.Contains(mtc_ca_cert_4.get()));
+    EXPECT_TRUE(GetTrustedMtcIssuer(trust_store_chrome, *mtc_leaf_4));
 
-    EXPECT_FALSE(
-        trust_store_chrome.Contains(mtc_anchor_unknown->AsCert().get()));
-    EXPECT_FALSE(
-        trust_store_chrome.GetTrustedMTCIssuerOf(mtc_leaf_unknown.get()));
+    EXPECT_FALSE(trust_store_chrome.Contains(mtc_ca_cert_unknown.get()));
+    EXPECT_FALSE(GetTrustedMtcIssuer(trust_store_chrome, *mtc_leaf_unknown));
   }
 }
 
@@ -2016,10 +2012,10 @@ TEST_F(TrustStoreChromeMtcCosignerPolicyTest, SimpleTests) {
   std::shared_ptr<const bssl::ParsedCertificate> leaf_1 =
       CreateCa1LeafCert(now_);
   ASSERT_TRUE(leaf_1);
-  std::shared_ptr<const bssl::MTCAnchor> mtc_anchor_1 =
-      trust_store_chrome->GetTrustedMTCIssuerOf(leaf_1.get());
-  ASSERT_TRUE(mtc_anchor_1);
-  const bssl::ParsedCertificate& mtc_ca_cert_1 = *mtc_anchor_1->AsCert();
+  std::shared_ptr<const bssl::ParsedCertificate> mtc_issuer_1 =
+      GetTrustedMtcIssuer(*trust_store_chrome, *leaf_1);
+  ASSERT_TRUE(mtc_issuer_1);
+  const bssl::ParsedCertificate& mtc_ca_cert_1 = *mtc_issuer_1;
 
   {
     RecordingNetLogObserver net_log_observer(NetLogCaptureMode::kDefault);
@@ -2118,10 +2114,10 @@ TEST_F(TrustStoreChromeMtcCosignerPolicyTest,
     std::shared_ptr<const bssl::ParsedCertificate> leaf_1 =
         CreateCa1LeafCert(now_);
     ASSERT_TRUE(leaf_1);
-    std::shared_ptr<const bssl::MTCAnchor> mtc_anchor_1 =
-        trust_store_chrome->GetTrustedMTCIssuerOf(leaf_1.get());
-    ASSERT_TRUE(mtc_anchor_1);
-    const bssl::ParsedCertificate& mtc_ca_cert_1 = *mtc_anchor_1->AsCert();
+    std::shared_ptr<const bssl::ParsedCertificate> mtc_issuer_1 =
+        GetTrustedMtcIssuer(*trust_store_chrome, *leaf_1);
+    ASSERT_TRUE(mtc_issuer_1);
+    const bssl::ParsedCertificate& mtc_ca_cert_1 = *mtc_issuer_1;
 
     RecordingNetLogObserver net_log_observer(NetLogCaptureMode::kDefault);
     NetLogWithSource net_log = NetLogWithSource::Make(NetLogSourceType::NONE);
@@ -2202,10 +2198,10 @@ TEST_F(TrustStoreChromeMtcCosignerPolicyTest, IssuerStateChange) {
   std::shared_ptr<const bssl::ParsedCertificate> leaf_1_now =
       CreateCa1LeafCert(now_);
   ASSERT_TRUE(leaf_1_now);
-  std::shared_ptr<const bssl::MTCAnchor> mtc_anchor_1 =
-      trust_store_chrome->GetTrustedMTCIssuerOf(leaf_1_now.get());
-  ASSERT_TRUE(mtc_anchor_1);
-  const bssl::ParsedCertificate& mtc_ca_cert_1 = *mtc_anchor_1->AsCert();
+  std::shared_ptr<const bssl::ParsedCertificate> mtc_issuer_1 =
+      GetTrustedMtcIssuer(*trust_store_chrome, *leaf_1_now);
+  ASSERT_TRUE(mtc_issuer_1);
+  const bssl::ParsedCertificate& mtc_ca_cert_1 = *mtc_issuer_1;
 
   {
     RecordingNetLogObserver net_log_observer(NetLogCaptureMode::kDefault);
@@ -2362,10 +2358,10 @@ TEST_F(TrustStoreChromeMtcCosignerPolicyTest, MirrorStateChange) {
   std::shared_ptr<const bssl::ParsedCertificate> leaf_1_now =
       CreateCa1LeafCert(now_);
   ASSERT_TRUE(leaf_1_now);
-  std::shared_ptr<const bssl::MTCAnchor> mtc_anchor_1 =
-      trust_store_chrome->GetTrustedMTCIssuerOf(leaf_1_now.get());
-  ASSERT_TRUE(mtc_anchor_1);
-  const bssl::ParsedCertificate& mtc_ca_cert_1 = *mtc_anchor_1->AsCert();
+  std::shared_ptr<const bssl::ParsedCertificate> mtc_issuer_1 =
+      GetTrustedMtcIssuer(*trust_store_chrome, *leaf_1_now);
+  ASSERT_TRUE(mtc_issuer_1);
+  const bssl::ParsedCertificate& mtc_ca_cert_1 = *mtc_issuer_1;
 
   {
     RecordingNetLogObserver net_log_observer(NetLogCaptureMode::kDefault);
@@ -2523,10 +2519,10 @@ TEST_F(TrustStoreChromeMtcCosignerPolicyTest, IssuerOperatorChange) {
   std::shared_ptr<const bssl::ParsedCertificate> leaf_1_now =
       CreateCa1LeafCert(now_);
   ASSERT_TRUE(leaf_1_now);
-  std::shared_ptr<const bssl::MTCAnchor> mtc_anchor_1 =
-      trust_store_chrome->GetTrustedMTCIssuerOf(leaf_1_now.get());
-  ASSERT_TRUE(mtc_anchor_1);
-  const bssl::ParsedCertificate& mtc_ca_cert_1 = *mtc_anchor_1->AsCert();
+  std::shared_ptr<const bssl::ParsedCertificate> mtc_issuer_1 =
+      GetTrustedMtcIssuer(*trust_store_chrome, *leaf_1_now);
+  ASSERT_TRUE(mtc_issuer_1);
+  const bssl::ParsedCertificate& mtc_ca_cert_1 = *mtc_issuer_1;
 
   {
     RecordingNetLogObserver net_log_observer(NetLogCaptureMode::kDefault);
@@ -2687,10 +2683,10 @@ TEST_F(TrustStoreChromeMtcCosignerPolicyTest, MirrorOperatorChange) {
   std::shared_ptr<const bssl::ParsedCertificate> leaf_1_now =
       CreateCa1LeafCert(now_);
   ASSERT_TRUE(leaf_1_now);
-  std::shared_ptr<const bssl::MTCAnchor> mtc_anchor_1 =
-      trust_store_chrome->GetTrustedMTCIssuerOf(leaf_1_now.get());
-  ASSERT_TRUE(mtc_anchor_1);
-  const bssl::ParsedCertificate& mtc_ca_cert_1 = *mtc_anchor_1->AsCert();
+  std::shared_ptr<const bssl::ParsedCertificate> mtc_issuer_1 =
+      GetTrustedMtcIssuer(*trust_store_chrome, *leaf_1_now);
+  ASSERT_TRUE(mtc_issuer_1);
+  const bssl::ParsedCertificate& mtc_ca_cert_1 = *mtc_issuer_1;
 
   {
     RecordingNetLogObserver net_log_observer(NetLogCaptureMode::kDefault);

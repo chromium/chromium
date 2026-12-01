@@ -41,3 +41,15 @@ proto_library("root_store_proto_lite") {
     "//services/cert_verifier:tests",
   ]
 }
+
+# Header-only, so that it can be shared by //net and
+# //net/tools/signer_set_tool, which cannot depend on //net (signer_set_tool
+# generates sources that are compiled into //net).
+source_set("chrome_root_store_mtc_ca_certificate") {
+  sources = [ "chrome_root_store_mtc_ca_certificate.h" ]
+  public_deps = [ "//third_party/boringssl" ]
+  visibility = [
+    "//net:*",
+    "//net/tools/signer_set_tool",
+  ]
+}
