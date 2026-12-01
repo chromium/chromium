@@ -15,6 +15,7 @@ source_set("remote_actor") {
     "remote_actor_credential_permission_client.h",
     "remote_actor_credential_saving_controller.cc",
     "remote_actor_credential_saving_controller.h",
+    "remote_actor_credential_saving_result.cc",
     "remote_actor_credential_saving_result.h",
     "remote_actor_credential_sharing_controller.cc",
     "remote_actor_credential_sharing_controller.h",

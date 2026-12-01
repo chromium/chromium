@@ -1863,6 +1863,22 @@ chromium-metrics-reviews@google.com.
   <int value="6" label="SAVING_ON_HTTP_AFTER_HTTPS"/>
 </enum>
 
+<!-- LINT.IfChange(RemoteActorCredentialSavingResult) -->
+
+<enum name="RemoteActorCredentialSavingResult">
+  <int value="0" label="Other error"/>
+  <int value="1" label="Success"/>
+  <int value="2" label="User identity or sync state invalid"/>
+  <int value="3" label="No sync or account storage"/>
+  <int value="4" label="Blocked by policy"/>
+  <int value="5" label="Sharing service unavailable"/>
+  <int value="6" label="Sharing failed"/>
+  <int value="7" label="Credential already exists"/>
+  <int value="8" label="Cancelled"/>
+</enum>
+
+<!-- LINT.ThenChange(//components/password_manager/core/browser/remote_actor/remote_actor_credential_saving_result.h:RemoteActorCredentialSavingResult) -->
+
 <!-- LINT.IfChange(RemoteActorCredentialSharingFailureReason) -->
 
 <enum name="RemoteActorCredentialSharingFailureReason">

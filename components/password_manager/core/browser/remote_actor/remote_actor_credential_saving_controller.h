@@ -104,12 +104,11 @@ class RemoteActorCredentialSavingController
   // destroyed.
   void Start(NewCredentialParameters params, ResultCallback callback);
 
-  // Configures the remote actor parameters forwarded on `SharePassword()`
-  // calls. Must be called before `Start()`. `actor_type` is currently unused
-  // (reserved for future histograms). Omitting `actor_oauth_client_id` or
-  // `task_namespace_id` falls back to Gemini defaults in
-  // `RemoteActorCredentialPermissionClient`, so non-Gemini actors must pass
-  // explicit values.
+  // Configures the remote actor identity (used for per-actor UMA histograms)
+  // and Passbox parameters forwarded on `SharePassword()` calls. Must be called
+  // before `Start()`. Omitting `actor_oauth_client_id` or `task_namespace_id`
+  // falls back to Gemini defaults in `RemoteActorCredentialPermissionClient`,
+  // so non-Gemini actors must pass explicit values.
   void SetActorParameters(RemoteActorType actor_type,
                           std::string_view actor_oauth_client_id,
                           std::optional<int> task_namespace_id);
@@ -148,6 +147,7 @@ class RemoteActorCredentialSavingController
 
   void RespondAsync(RemoteActorCredentialSavingResult result);
   void Finish(RemoteActorCredentialSavingResult result);
+  void LogResult(RemoteActorCredentialSavingResult result);
 
   const raw_ptr<signin::IdentityManager> identity_manager_;
   const raw_ptr<syncer::SyncService> sync_service_;
@@ -156,10 +156,12 @@ class RemoteActorCredentialSavingController
   const raw_ptr<RemoteActorCredentialSharingService> sharing_service_;
   const raw_ptr<const PrefService> pref_service_;
 
+  std::optional<RemoteActorType> actor_type_;
   std::string actor_oauth_client_id_;
   std::optional<int> task_namespace_id_;
 
   bool has_started_ = false;
+  bool result_logged_ = false;
   std::string gaia_id_;
   std::string task_id_;
   url::Origin origin_;
