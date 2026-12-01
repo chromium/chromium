@@ -9,6 +9,7 @@
 
 #include <algorithm>
 
+#include "base/byte_size.h"
 #include "base/containers/span.h"
 #include "base/files/scoped_file.h"
 #include "base/memory/page_size.h"
@@ -48,6 +49,23 @@ TEST(DiscardableSharedMemoryTest, CreateFromHandle) {
   DiscardableSharedMemory memory2(std::move(shared_region));
   rv = memory2.Map(kDataSize);
   ASSERT_TRUE(rv);
+  EXPECT_TRUE(memory2.IsMemoryLocked());
+}
+
+TEST(DiscardableSharedMemoryTest, CreateAndMapWithByteSize) {
+  constexpr ByteSize kDataSize = KiB(1);
+
+  DiscardableSharedMemory memory1;
+  ASSERT_TRUE(memory1.CreateAndMap(kDataSize));
+  EXPECT_GE(memory1.mapped_size(), kDataSize.InBytes());
+  EXPECT_TRUE(memory1.IsMemoryLocked());
+
+  UnsafeSharedMemoryRegion shared_region = memory1.DuplicateRegion();
+  ASSERT_TRUE(shared_region.IsValid());
+
+  DiscardableSharedMemory memory2(std::move(shared_region));
+  ASSERT_TRUE(memory2.Map(kDataSize));
+  EXPECT_GE(memory2.mapped_size(), kDataSize.InBytes());
   EXPECT_TRUE(memory2.IsMemoryLocked());
 }
 

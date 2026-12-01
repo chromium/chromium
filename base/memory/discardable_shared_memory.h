@@ -8,6 +8,7 @@
 #include <stddef.h>
 
 #include "base/base_export.h"
+#include "base/byte_size.h"
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
 #include "base/dcheck_is_on.h"
@@ -61,10 +62,14 @@ class BASE_EXPORT DiscardableSharedMemory {
 
   // Creates and maps a locked DiscardableSharedMemory object with |size|.
   // Returns true on success and false on failure.
+  bool CreateAndMap(ByteSize size);
+  // TODO(thiabaud): Remove once all callers pass a ByteSize.
   bool CreateAndMap(size_t size);
 
   // Maps the locked discardable memory into the caller's address space.
   // Returns true on success, false otherwise.
+  bool Map(ByteSize size);
+  // TODO(thiabaud): Remove once all callers pass a ByteSize.
   bool Map(size_t size);
 
   // Unmaps the discardable shared memory from the caller's address space.

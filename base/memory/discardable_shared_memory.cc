@@ -10,12 +10,14 @@
 #include <atomic>
 
 #include "base/bits.h"
+#include "base/byte_size.h"
 #include "base/containers/span.h"
 #include "base/feature_list.h"
 #include "base/logging.h"
 #include "base/memory/discardable_memory.h"
 #include "base/memory/page_size.h"
 #include "base/memory/shared_memory_tracker.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/numerics/safe_math.h"
 #include "base/tracing_buildflags.h"
 #include "build/build_config.h"
@@ -147,8 +149,8 @@ DiscardableSharedMemory::DiscardableSharedMemory(
 
 DiscardableSharedMemory::~DiscardableSharedMemory() = default;
 
-bool DiscardableSharedMemory::CreateAndMap(size_t size) {
-  CheckedNumeric<size_t> checked_size = size;
+bool DiscardableSharedMemory::CreateAndMap(ByteSize size) {
+  CheckedNumeric<size_t> checked_size = size.InBytes();
   checked_size += SharedMemoryHeaderSize();
   if (!checked_size.IsValid()) {
     return false;
@@ -181,13 +183,21 @@ bool DiscardableSharedMemory::CreateAndMap(size_t size) {
   return true;
 }
 
-bool DiscardableSharedMemory::Map(size_t size) {
+bool DiscardableSharedMemory::CreateAndMap(size_t size) {
+  // Sizes that don't fit in a ByteSize are too large to map anyway.
+  if (!IsValueInRangeForNumericType<int64_t>(size)) {
+    return false;
+  }
+  return CreateAndMap(ByteSize(size));
+}
+
+bool DiscardableSharedMemory::Map(ByteSize size) {
   DCHECK(!shared_memory_mapping_.IsValid());
   if (shared_memory_mapping_.IsValid()) {
     return false;
   }
 
-  CheckedNumeric<size_t> checked_size = size;
+  CheckedNumeric<size_t> checked_size = size.InBytes();
   checked_size += SharedMemoryHeaderSize();
   if (!checked_size.IsValid()) {
     return false;
@@ -208,6 +218,14 @@ bool DiscardableSharedMemory::Map(size_t size) {
 #endif
 
   return true;
+}
+
+bool DiscardableSharedMemory::Map(size_t size) {
+  // Sizes that don't fit in a ByteSize are too large to map anyway.
+  if (!IsValueInRangeForNumericType<int64_t>(size)) {
+    return false;
+  }
+  return Map(ByteSize(size));
 }
 
 bool DiscardableSharedMemory::Unmap() {
