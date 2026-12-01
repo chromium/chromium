@@ -19,6 +19,7 @@
 #include "base/time/time.h"
 #include "base/values.h"
 #include "chrome/browser/ash/child_accounts/time_limit_override.h"
+#include "third_party/icu/source/i18n/unicode/timezone.h"
 
 namespace ash::usage_time_limit {
 namespace internal {

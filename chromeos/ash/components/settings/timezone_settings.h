@@ -5,13 +5,17 @@
 #ifndef CHROMEOS_ASH_COMPONENTS_SETTINGS_TIMEZONE_SETTINGS_H_
 #define CHROMEOS_ASH_COMPONENTS_SETTINGS_TIMEZONE_SETTINGS_H_
 
+#include <memory>
 #include <string>
 #include <vector>
 
 #include "base/component_export.h"
 #include "base/observer_list_types.h"
-#include "chromeos/ash/components/settings/cros_settings_provider.h"
-#include "third_party/icu/source/i18n/unicode/timezone.h"
+#include "third_party/icu/source/common/unicode/uversion.h"
+
+U_NAMESPACE_BEGIN
+class TimeZone;
+U_NAMESPACE_END
 
 namespace ash::system {
 

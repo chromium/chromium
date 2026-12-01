@@ -25,6 +25,7 @@
 #include "base/task/task_runner.h"
 #include "base/task/thread_pool.h"
 #include "chromeos/ash/components/settings/timezone_settings_helper.h"
+#include "third_party/icu/source/i18n/unicode/timezone.h"
 
 namespace ash {
 namespace system {

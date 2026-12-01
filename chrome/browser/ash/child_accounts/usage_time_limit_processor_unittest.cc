@@ -15,6 +15,7 @@
 #include "chrome/browser/ash/child_accounts/time_limit_test_utils.h"
 #include "chromeos/ash/components/settings/timezone_settings.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/icu/source/i18n/unicode/timezone.h"
 
 namespace ash {
 

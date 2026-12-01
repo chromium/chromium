@@ -18,6 +18,7 @@
 #include "chrome/browser/ash/child_accounts/usage_time_limit_processor.h"
 #include "chromeos/ash/components/settings/timezone_settings.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/icu/source/i18n/unicode/timezone.h"
 
 namespace ash::time_limit_consistency {
 
