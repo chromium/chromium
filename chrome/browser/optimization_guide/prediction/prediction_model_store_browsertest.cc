@@ -289,9 +289,7 @@ IN_PROC_BROWSER_TEST_F(PredictionModelStoreBrowserTest,
 }
 
 // TODO(crbug.com/41490438): Re-enable this test on ChromeOS ASan.
-// TODO(crbug.com/589760347): Flaky on Linux MSan.
-#if (BUILDFLAG(IS_CHROMEOS) && defined(ADDRESS_SANITIZER)) || \
-    (BUILDFLAG(IS_LINUX) && defined(MEMORY_SANITIZER))
+#if BUILDFLAG(IS_CHROMEOS) && defined(ADDRESS_SANITIZER)
 #define MAYBE_TestIncognitoProfile DISABLED_TestIncognitoProfile
 #else
 #define MAYBE_TestIncognitoProfile TestIncognitoProfile
@@ -325,16 +323,8 @@ IN_PROC_BROWSER_TEST_F(PredictionModelStoreBrowserTest,
 
 // Tests that two similar profiles share the model, and the model is not
 // redownloaded.
-// TODO(crbug.com/588420399): Re-enable after deflaking DownloadStatus race on
-// MSan.
-#if defined(MEMORY_SANITIZER)
-#define MAYBE_TestSimilarProfilesShareModel \
-  DISABLED_TestSimilarProfilesShareModel
-#else
-#define MAYBE_TestSimilarProfilesShareModel TestSimilarProfilesShareModel
-#endif
 IN_PROC_BROWSER_TEST_F(PredictionModelStoreBrowserTest,
-                       MAYBE_TestSimilarProfilesShareModel) {
+                       TestSimilarProfilesShareModel) {
   ModelFileObserver model_file_observer;
   RegisterAndWaitForModelUpdate(&model_file_observer);
 
@@ -396,18 +386,8 @@ IN_PROC_BROWSER_TEST_F(PredictionModelStoreBrowserTest,
 
 // Tests that two similar profiles share the model, and the model is not
 // redownloaded, based on server returned model cache key.
-// TODO(crbug.com/588420399): Re-enable after deflaking DownloadStatus race on
-// MSan.
-#if defined(MEMORY_SANITIZER)
-#define MAYBE_TestSimilarProfilesShareModelWithServerModelCacheKey \
-  DISABLED_TestSimilarProfilesShareModelWithServerModelCacheKey
-#else
-#define MAYBE_TestSimilarProfilesShareModelWithServerModelCacheKey \
-  TestSimilarProfilesShareModelWithServerModelCacheKey
-#endif
-IN_PROC_BROWSER_TEST_F(
-    PredictionModelStoreBrowserTest,
-    MAYBE_TestSimilarProfilesShareModelWithServerModelCacheKey) {
+IN_PROC_BROWSER_TEST_F(PredictionModelStoreBrowserTest,
+                       TestSimilarProfilesShareModelWithServerModelCacheKey) {
   ModelFileObserver model_file_observer_foo, model_file_observer_bar;
   set_server_model_cache_key(CreateModelCacheKey(kTestLocaleFoo));
   {

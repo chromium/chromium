@@ -4,6 +4,9 @@
 
 #include "components/optimization_guide/core/delivery/prediction_model_download_manager.h"
 
+#include <algorithm>
+#include <utility>
+
 #include "base/base_switches.h"
 #include "base/command_line.h"
 #include "base/containers/flat_set.h"
@@ -147,6 +150,16 @@ void PredictionModelDownloadManager::StartDownload(
     const GURL& download_url,
     proto::OptimizationTarget optimization_target,
     const std::optional<download::SchedulingParams>& scheduling_params) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+
+  // Don't download the same model twice if an earlier download of it hasn't
+  // been canceled and is not done being processed.
+  if (std::ranges::any_of(pending_download_urls_, [&](const auto& entry) {
+        return entry.second == download_url;
+      })) {
+    return;
+  }
+
   download::DownloadParams download_params;
   download_params.client =
       download::DownloadClient::OPTIMIZATION_GUIDE_PREDICTION_MODELS;
@@ -186,11 +199,14 @@ void PredictionModelDownloadManager::StartDownload(
     return;
   }
 
+  pending_download_urls_[download_params.guid] = download_url;
   download_service->StartDownload(std::move(download_params));
   RecordPredictionModelDownloadState(optimization_target, kRequested);
 }
 
 void PredictionModelDownloadManager::CancelAllPendingDownloads() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+
   download::BackgroundDownloadService* download_service =
       download_service_tracker_->GetBackgroundDownloadService();
   if (!download_service) {
@@ -198,6 +214,7 @@ void PredictionModelDownloadManager::CancelAllPendingDownloads() {
   }
   for (const std::string& pending_download_guid : pending_download_guids_) {
     download_service->CancelDownload(pending_download_guid);
+    pending_download_urls_.erase(pending_download_guid);
   }
 }
 
@@ -251,6 +268,8 @@ void PredictionModelDownloadManager::OnDownloadStarted(
     base::TimeTicks download_requested_time,
     const std::string& guid,
     download::DownloadParams::StartResult start_result) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+
   if (start_result == download::DownloadParams::StartResult::ACCEPTED) {
     pending_download_guids_.insert(guid);
     RecordPredictionModelDownloadState(optimization_target, kStarted);
@@ -263,6 +282,8 @@ void PredictionModelDownloadManager::OnDownloadStarted(
     for (PredictionModelDownloadObserver& observer : observers_) {
       observer.OnModelDownloadStarted(optimization_target);
     }
+  } else {
+    pending_download_urls_.erase(guid);
   }
 }
 
@@ -270,12 +291,15 @@ void PredictionModelDownloadManager::OnDownloadSucceeded(
     std::optional<proto::OptimizationTarget> optimization_target,
     const std::string& guid,
     const base::FilePath& download_file_path) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+
   pending_download_guids_.erase(guid);
 
   base::UmaHistogramBoolean(
       "OptimizationGuide.PredictionModelDownloadManager.DownloadSucceeded",
       optimization_target.has_value());
   if (!optimization_target) {
+    pending_download_urls_.erase(guid);
     return;
   }
 
@@ -289,13 +313,16 @@ void PredictionModelDownloadManager::OnDownloadSucceeded(
                      /*delete_file_on_error=*/true),
       base::BindOnce(&PredictionModelDownloadManager::StartUnzipping,
                      ui_weak_ptr_factory_.GetWeakPtr(), *optimization_target,
-                     download_file_path, base_model_dir));
+                     guid, download_file_path, base_model_dir));
 }
 
 void PredictionModelDownloadManager::OnDownloadFailed(
     std::optional<proto::OptimizationTarget> optimization_target,
     const std::string& guid) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+
   pending_download_guids_.erase(guid);
+  pending_download_urls_.erase(guid);
 
   base::UmaHistogramBoolean(
       "OptimizationGuide.PredictionModelDownloadManager.DownloadSucceeded",
@@ -361,12 +388,14 @@ bool PredictionModelDownloadManager::VerifyDownload(
 
 void PredictionModelDownloadManager::StartUnzipping(
     proto::OptimizationTarget optimization_target,
+    const std::string& guid,
     const base::FilePath& download_file_path,
     const base::FilePath& base_model_dir,
     bool is_verify_success) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   if (!is_verify_success) {
+    pending_download_urls_.erase(guid);
     NotifyModelDownloadFailed(optimization_target);
     return;
   }
@@ -377,11 +406,12 @@ void PredictionModelDownloadManager::StartUnzipping(
       base::DoNothing(),
       base::BindOnce(&PredictionModelDownloadManager::OnDownloadUnzipped,
                      ui_weak_ptr_factory_.GetWeakPtr(), optimization_target,
-                     download_file_path, base_model_dir));
+                     guid, download_file_path, base_model_dir));
 }
 
 void PredictionModelDownloadManager::OnDownloadUnzipped(
     proto::OptimizationTarget optimization_target,
+    const std::string& guid,
     const base::FilePath& original_file_path,
     const base::FilePath& base_model_dir,
     bool success) {
@@ -392,6 +422,7 @@ void PredictionModelDownloadManager::OnDownloadUnzipped(
       FROM_HERE, base::GetDeleteFileCallback(original_file_path));
 
   if (!success) {
+    pending_download_urls_.erase(guid);
     NotifyModelDownloadFailed(optimization_target);
     RecordPredictionModelDownloadStatus(
         PredictionModelDownloadStatus::kFailedCrxUnzip);
@@ -404,7 +435,7 @@ void PredictionModelDownloadManager::OnDownloadUnzipped(
                      base_model_dir),
       base::BindOnce(&PredictionModelDownloadManager::NotifyModelReady,
                      ui_weak_ptr_factory_.GetWeakPtr(), optimization_target,
-                     base_model_dir));
+                     guid, base_model_dir));
 }
 
 // static
@@ -471,9 +502,11 @@ PredictionModelDownloadManager::ProcessUnzippedContents(
 
 void PredictionModelDownloadManager::NotifyModelReady(
     proto::OptimizationTarget optimization_target,
+    const std::string& guid,
     const base::FilePath& base_model_dir,
     const std::optional<proto::PredictionModel>& model) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  pending_download_urls_.erase(guid);
 
   if (!model) {
     // Clean up model dir.

@@ -15,6 +15,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/gmock_move_support.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_command_line.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
@@ -451,6 +452,68 @@ TEST_F(PredictionModelDownloadManagerTest, StartDownloadFailedToSchedule) {
       "OptimizationGuide.PredictionModelDownloadManager.DownloadStartLatency."
       "PainfulPageLoad",
       0);
+}
+
+TEST_F(PredictionModelDownloadManagerTest, StartDownloadSkippedForInFlightUrl) {
+  TestPredictionModelDownloadObserver observer;
+  download_manager()->AddObserver(&observer);
+  TurnOffDownloadVerification();
+
+  download::DownloadParams download_params;
+  EXPECT_CALL(*download_service(), StartDownload_(_))
+      .WillOnce(MoveArg<0>(&download_params));
+  download_manager()->StartDownload(
+      GURL("someurl"), proto::OPTIMIZATION_TARGET_PAINFUL_PAGE_LOAD,
+      /*scheduling_params=*/std::nullopt);
+  // The first download is still in flight, so this should not start another.
+  download_manager()->StartDownload(
+      GURL("someurl"), proto::OPTIMIZATION_TARGET_PAINFUL_PAGE_LOAD,
+      /*scheduling_params=*/std::nullopt);
+  std::move(download_params.callback)
+      .Run(download_params.guid,
+           download::DownloadParams::StartResult::ACCEPTED);
+  SetDownloadSucceeded(
+      download_params.guid,
+      PredictionModelDownloadFileStatus::kVerifiedCrxWithGoodModelFiles);
+  testing::Mock::VerifyAndClearExpectations(download_service());
+
+  // The downloaded model is still being processed, so the same URL should not
+  // be downloaded again.
+  EXPECT_CALL(*download_service(), StartDownload_(_)).Times(0);
+  download_manager()->StartDownload(
+      GURL("someurl"), proto::OPTIMIZATION_TARGET_PAINFUL_PAGE_LOAD,
+      /*scheduling_params=*/std::nullopt);
+  testing::Mock::VerifyAndClearExpectations(download_service());
+
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return observer.last_ready_model().has_value(); }));
+
+  // Once processing finished, the URL can be downloaded again.
+  EXPECT_CALL(*download_service(), StartDownload_(_));
+  download_manager()->StartDownload(
+      GURL("someurl"), proto::OPTIMIZATION_TARGET_PAINFUL_PAGE_LOAD,
+      /*scheduling_params=*/std::nullopt);
+}
+
+TEST_F(PredictionModelDownloadManagerTest, StartDownloadAfterCancel) {
+  download::DownloadParams download_params;
+  EXPECT_CALL(*download_service(), StartDownload_(_))
+      .WillOnce(MoveArg<0>(&download_params));
+  download_manager()->StartDownload(
+      GURL("someurl"), proto::OPTIMIZATION_TARGET_PAINFUL_PAGE_LOAD,
+      /*scheduling_params=*/std::nullopt);
+  std::move(download_params.callback)
+      .Run(download_params.guid,
+           download::DownloadParams::StartResult::ACCEPTED);
+  EXPECT_CALL(*download_service(), CancelDownload(Eq(download_params.guid)));
+  download_manager()->CancelAllPendingDownloads();
+  testing::Mock::VerifyAndClearExpectations(download_service());
+
+  // The canceled download should not prevent a new download of the URL.
+  EXPECT_CALL(*download_service(), StartDownload_(_));
+  download_manager()->StartDownload(
+      GURL("someurl"), proto::OPTIMIZATION_TARGET_PAINFUL_PAGE_LOAD,
+      /*scheduling_params=*/std::nullopt);
 }
 
 TEST_F(PredictionModelDownloadManagerTest, IsAvailableForDownloads) {

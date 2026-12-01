@@ -22,6 +22,7 @@
 #include "components/optimization_guide/core/delivery/profile_download_service_tracker.h"
 #include "components/optimization_guide/proto/models.pb.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
+#include "url/gurl.h"
 
 namespace download {
 class BackgroundDownloadService;
@@ -205,6 +206,7 @@ class PredictionModelDownloadManager {
   // Starts unzipping the contents of |download_file_path|, to |base_model_dir|,
   // when the previous step |is_verify_success| is true.
   void StartUnzipping(proto::OptimizationTarget optimization_target,
+                      const std::string& guid,
                       const base::FilePath& download_file_path,
                       const base::FilePath& base_model_dir,
                       bool is_verify_success);
@@ -212,6 +214,7 @@ class PredictionModelDownloadManager {
   // Invoked when the contents of |original_file_path| have been unzipped to
   // |base_model_dir|.
   void OnDownloadUnzipped(proto::OptimizationTarget optimization_target,
+                          const std::string& guid,
                           const base::FilePath& original_file_path,
                           const base::FilePath& base_model_dir,
                           bool success);
@@ -227,6 +230,7 @@ class PredictionModelDownloadManager {
   //
   // Must be invoked on the UI thread.
   void NotifyModelReady(proto::OptimizationTarget optimization_target,
+                        const std::string& guid,
                         const base::FilePath& base_model_dir,
                         const std::optional<proto::PredictionModel>& model);
 
@@ -236,6 +240,10 @@ class PredictionModelDownloadManager {
 
   // The set of GUIDs that are still pending download.
   std::set<std::string> pending_download_guids_;
+
+  // The URLs of downloads requested in this session, keyed by GUID, until they
+  // are canceled, fail, or are done being verified and unzipped.
+  std::map<std::string, GURL> pending_download_urls_;
 
   const raw_ref<ProfileDownloadServiceTracker> download_service_tracker_;
 
