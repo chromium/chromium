@@ -7,6 +7,7 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/read_only_shared_memory_region.h"
+#include "base/memory/weak_ptr.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
 #include "cc/paint/paint_flags.h"
@@ -33,11 +34,13 @@ class ExportedCanvasResource;
 
 class CanvasResourceDispatcherClient : public GarbageCollectedMixin {
  public:
+  // Implementations may synchronously destroy the calling
+  // `CanvasResourceDispatcher` (e.g., on context loss).
   virtual bool BeginFrame() = 0;
   virtual void SetParentVisibility(bool visible) {}
 };
 
-class PLATFORM_EXPORT CanvasResourceDispatcher
+class PLATFORM_EXPORT CanvasResourceDispatcher final
     : public viz::mojom::blink::CompositorFrameSinkClient {
  public:
   static constexpr unsigned kMaxPendingCompositorFrames = 2;
@@ -142,6 +145,8 @@ class PLATFORM_EXPORT CanvasResourceDispatcher
   WeakPersistent<CanvasResourceDispatcherClient> client_;
 
   TaskRunnerTimer<CanvasResourceDispatcher> fake_frame_timer_;
+
+  base::WeakPtrFactory<CanvasResourceDispatcher> weak_ptr_factory_{this};
 };
 
 }  // namespace blink

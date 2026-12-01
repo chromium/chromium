@@ -4,6 +4,8 @@
 
 #include "third_party/blink/renderer/core/offscreencanvas/offscreen_canvas.h"
 
+#include "base/functional/function_ref.h"
+#include "base/run_loop.h"
 #include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "components/viz/test/test_context_provider.h"
@@ -92,6 +94,20 @@ class OffscreenCanvasTest : public ::testing::Test,
   BaseRenderingContext2D* Context() const { return context_.Get(); }
   CanvasResourceDispatcher* Dispatcher() const {
     return offscreen_canvas_->GetOrCreateResourceDispatcher();
+  }
+  bool HasResourceDispatcher() const {
+    return offscreen_canvas_->frame_dispatcher_ != nullptr;
+  }
+
+  void RunInTask(base::FunctionRef<void()> callback) {
+    base::RunLoop run_loop;
+    GetWindow()
+        ->GetTaskRunner(TaskType::kInternalDefault)
+        ->PostTask(FROM_HERE, base::BindLambdaForTesting([&]() {
+                     callback();
+                     run_loop.Quit();
+                   }));
+    run_loop.Run();
   }
   ScriptState* GetScriptState() const {
     return ToScriptStateForMainWorld(GetDocument().GetFrame());
@@ -474,4 +490,37 @@ const TestParams kTestCases[] = {
     {true, true}};
 
 INSTANTIATE_TEST_SUITE_P(All, OffscreenCanvasTest, ValuesIn(kTestCases));
+
+namespace {
+
+viz::BeginFrameArgs CreateBeginFrameArgs() {
+  const base::TimeTicks frame_time = base::TimeTicks::Now();
+  const base::TimeDelta interval = viz::BeginFrameArgs::DefaultInterval();
+  return viz::BeginFrameArgs::Create(
+      BEGINFRAME_FROM_HERE, /*source_id=*/1, /*sequence_number=*/1, frame_time,
+      frame_time + interval, interval, viz::BeginFrameArgs::NORMAL);
+}
+
+TEST_F(OffscreenCanvasTest, OnBeginFrameWithInvalidSizeDiscardsDispatcher) {
+  // Resize to an invalid dimension and dispatch a frame. `OnBeginFrame()` will
+  // try to produce a frame, but the invalid size will cause the canvas context
+  // to be lost, which destroys `Dispatcher()` while it's being used.
+  RunInTask([&]() {
+    const unsigned kInvalidCanvasWidth = 70000;
+    offscreen_canvas().setWidth(kInvalidCanvasWidth);
+    ASSERT_FALSE(offscreen_canvas().IsValidImageSize());
+    ASSERT_FALSE(Context()->isContextLost());
+    ASSERT_TRUE(HasResourceDispatcher());
+    ASSERT_TRUE(offscreen_canvas().IsPendingFrame());
+
+    Dispatcher()->OnBeginFrame(CreateBeginFrameArgs(), /*timing_details=*/{},
+                               /*resources=*/{});
+  });
+
+  EXPECT_TRUE(Context()->isContextLost());
+  EXPECT_FALSE(HasResourceDispatcher());
+  EXPECT_FALSE(offscreen_canvas().IsPendingFrame());
+}
+
+}  // namespace
 }  // namespace blink
