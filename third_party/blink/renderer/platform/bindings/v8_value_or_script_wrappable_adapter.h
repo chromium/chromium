@@ -36,7 +36,7 @@ class PLATFORM_EXPORT V8ValueOrScriptWrappableAdapter {
   V8ValueOrScriptWrappableAdapter(ScriptWrappable* script_wrappable)
       : script_wrappable_(script_wrappable) {}
   template <typename T>
-  V8ValueOrScriptWrappableAdapter(Persistent<T> script_wrappable)
+  V8ValueOrScriptWrappableAdapter(const Persistent<T>& script_wrappable)
       : script_wrappable_(script_wrappable) {
     static_assert(std::is_base_of<ScriptWrappable, T>::value,
                   "script_wrappable must be a ScriptWrappable");
