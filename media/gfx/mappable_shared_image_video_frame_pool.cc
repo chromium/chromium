@@ -31,7 +31,6 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/metrics/histogram_functions.h"
-#include "base/metrics/histogram_macros.h"
 #include "base/not_fatal_until.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/stringprintf.h"
@@ -673,11 +672,6 @@ void MappableSharedImageVideoFramePool::PoolImpl::CreateHardwareFrame(
     return;
   }
 
-  bool is_software_backed_video_frame = !video_frame->HasSharedImage();
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
-  is_software_backed_video_frame &= !video_frame->HasDmaBufs();
-#endif
-
   bool passthrough = false;
 #if BUILDFLAG(IS_APPLE)
   if (!IOSurfaceCanSetColorSpace(video_frame->ColorSpace())) {
@@ -741,11 +735,6 @@ void MappableSharedImageVideoFramePool::PoolImpl::CreateHardwareFrame(
     case PIXEL_FORMAT_Y410:
     case PIXEL_FORMAT_Y210:
     case PIXEL_FORMAT_UNKNOWN:
-      if (is_software_backed_video_frame) {
-        UMA_HISTOGRAM_ENUMERATION(
-            "Media.MappableSharedImageVideoFramePool.UnsupportedFormat",
-            pixel_format, PIXEL_FORMAT_MAX + 1);
-      }
       passthrough = true;
   }
 
