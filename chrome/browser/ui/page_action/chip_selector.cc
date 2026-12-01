@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <memory>
 #include <optional>
+#include <utility>
 
 #include "base/check.h"
 #include "base/feature_list.h"
@@ -194,8 +195,7 @@ void PriorityChipSelector::RequestChipShow(actions::ActionId page_action_id,
     // Different priority, hide, then reshow
     HideChip(page_action_id);
   }
-  if (pending_anchored_message_ &&
-      pending_anchored_message_->page_action_id == page_action_id) {
+  if (IsPendingAnchoredMessage(page_action_id)) {
     CancelPendingAnchoredMessage();
   }
   if (active_anchored_message_ == page_action_id) {
@@ -204,33 +204,37 @@ void PriorityChipSelector::RequestChipShow(actions::ActionId page_action_id,
     RequestAnchoredMessageHide(page_action_id);
   }
 
-  if (!active_priority_) {
-    // No active suggestion chip or anchored message, so we show the request.
-    ShowChip(page_action_id, config);
-    return;
-  }
-
-  if (config.priority <= active_priority_ &&
-      config.priority <
-          PageActionPriorityCategory::kSecurityTrustAndPermissions) {
-    // Active suggestion chip or anchored message is either of higher priority,
-    // or of the same priority, which is not security/trust/permissions, so we
-    // don't show the new one.
-    return;
-  }
-
-  if (active_priority_ < config.priority) {
+  SuggestionChipConfig effective_config = config;
+  while (active_priority_ && active_priority_ < effective_config.priority) {
     // Active suggestion chip or anchored message is of lower priority. Hide it
     // and show the new request.
     HideAllActive();
-    ShowChip(page_action_id, config);
-    return;
+    // Re-entry during `HideAllActive()` may have cancelled this request,
+    // updated its config, already shown it, or activated an anchored message
+    // for it.
+    if (active_chips_.contains(page_action_id) ||
+        IsActiveOrPendingAnchoredMessage(page_action_id)) {
+      return;
+    }
+    auto it = std::ranges::find_if(requested_chips_,
+                                   [page_action_id](const auto& entry) {
+                                     return entry.first == page_action_id;
+                                   });
+    if (it == requested_chips_.end()) {
+      return;
+    }
+    effective_config = it->second;
   }
 
-  // Final case: active suggestion chip or anchored message, and requested one
-  // are both security/trust/permissions, so we show the newly requested chip
-  // alongside the existing one(s).
-  ShowChip(page_action_id, config);
+  if (!active_priority_ ||
+      effective_config.priority >=
+          PageActionPriorityCategory::kSecurityTrustAndPermissions) {
+    // Either there is no active suggestion chip or anchored message, or both
+    // the active item(s) and this request are at least
+    // security/trust/permissions, so we show the newly requested chip alongside
+    // any existing one(s).
+    ShowChip(page_action_id, effective_config);
+  }
 }
 
 void PriorityChipSelector::RequestChipHide(actions::ActionId page_action_id) {
@@ -252,10 +256,7 @@ void PriorityChipSelector::HideChip(actions::ActionId page_action_id) {
   }
   active_chips_.erase(page_action_id);
   hide_chip_callback_.Run(page_action_id);
-  if (active_chips_.empty() && !active_anchored_message_ &&
-      !pending_anchored_message_) {
-    active_priority_.reset();
-  }
+  MaybeResetActivePriority();
 }
 
 void PriorityChipSelector::RequestAnchoredMessageShow(
@@ -278,8 +279,7 @@ void PriorityChipSelector::RequestAnchoredMessageShow(
     // Different priority - hide, then reshow
     RequestAnchoredMessageHide(page_action_id);
   }
-  if (pending_anchored_message_ &&
-      pending_anchored_message_->page_action_id == page_action_id) {
+  if (IsPendingAnchoredMessage(page_action_id)) {
     if (active_priority_ == config.priority) {
       return;
     }
@@ -289,6 +289,17 @@ void PriorityChipSelector::RequestAnchoredMessageShow(
     // This page action is currently showing a suggestion chip. Hide it and then
     // attempt to show the anchored message.
     RequestChipHide(page_action_id);
+  }
+
+  while (active_priority_ && active_priority_ < config.priority &&
+         active_priority_ <
+             PageActionPriorityCategory::kSecurityTrustAndPermissions) {
+    // Active suggestion chip or anchored message is of lower priority. Hide it
+    // unless it is a security/trust/permissions one.
+    HideAllActive();
+    if (IsActiveOrPendingAnchoredMessage(page_action_id)) {
+      return;
+    }
   }
 
   if (!active_priority_) {
@@ -307,26 +318,24 @@ void PriorityChipSelector::RequestAnchoredMessageShow(
     return;
   }
 
-  if (active_priority_ < config.priority &&
-      active_priority_ <
-          PageActionPriorityCategory::kSecurityTrustAndPermissions) {
-    // Active suggestion chip or anchored message is of lower priority. Hide it
-    // unless it is a security/trust/permissions one.
-    HideAllActive();
-    MaybeShowOrQueueAnchoredMessage(page_action_id, config);
-    return;
-  } else if (config.priority == PageActionPriorityCategory::kUserInteraction) {
+  if (config.priority == PageActionPriorityCategory::kUserInteraction) {
     // User interaction -> downgrade visible anchored message (if any) to a
     // suggestion chip, and show the requested one.
     CancelPendingAnchoredMessage();
     if (active_anchored_message_) {
       pmc_handle_.reset();
-      hide_anchored_message_callback_.Run(active_anchored_message_.value());
-      show_chip_callback_.Run(active_anchored_message_.value(),
-                              {.priority = active_priority_.value()});
-      active_anchored_message_.reset();
+      const actions::ActionId prev_anchored_message =
+          *std::exchange(active_anchored_message_, page_action_id);
+      const PageActionPriorityCategory prev_priority = active_priority_.value();
+      active_priority_ = config.priority;
+      hide_anchored_message_callback_.Run(prev_anchored_message);
+      show_chip_callback_.Run(prev_anchored_message,
+                              {.priority = prev_priority});
+      if (active_anchored_message_ == page_action_id) {
+        show_anchored_message_callback_.Run(page_action_id, config);
+      }
+      return;
     }
-    active_priority_ = config.priority;
     ShowAnchoredMessage(page_action_id, config);
     return;
   }
@@ -348,8 +357,7 @@ void PriorityChipSelector::RequestAnchoredMessageShow(
 
 void PriorityChipSelector::RequestAnchoredMessageHide(
     actions::ActionId page_action_id) {
-  if (pending_anchored_message_ &&
-      pending_anchored_message_->page_action_id == page_action_id) {
+  if (IsPendingAnchoredMessage(page_action_id)) {
     CancelPendingAnchoredMessage();
     return;
   }
@@ -360,9 +368,7 @@ void PriorityChipSelector::RequestAnchoredMessageHide(
   active_anchored_message_.reset();
   hide_anchored_message_callback_.Run(page_action_id);
 
-  if (active_chips_.empty() && !pending_anchored_message_) {
-    active_priority_.reset();
-  }
+  MaybeResetActivePriority();
 }
 
 void PriorityChipSelector::OnTabActiveChanged(bool is_tab_active) {
@@ -388,11 +394,26 @@ void PriorityChipSelector::OnTabActiveChanged(bool is_tab_active) {
   }
 
   pmc_handle_.reset();
-  actions::ActionId page_action_id = active_anchored_message_.value();
-  PageActionPriorityCategory priority = active_priority_.value();
+  const actions::ActionId page_action_id =
+      *std::exchange(active_anchored_message_, std::nullopt);
+  const PageActionPriorityCategory priority = active_priority_.value();
   hide_anchored_message_callback_.Run(page_action_id);
-  active_anchored_message_.reset();
-  ShowChip(page_action_id, {.priority = priority});
+  MaybeResetActivePriority();
+  if (active_chips_.contains(page_action_id) ||
+      IsActiveOrPendingAnchoredMessage(page_action_id)) {
+    return;
+  }
+  while (active_priority_ && active_priority_ < priority) {
+    HideAllActive();
+    if (active_chips_.contains(page_action_id) ||
+        IsActiveOrPendingAnchoredMessage(page_action_id)) {
+      return;
+    }
+  }
+  if (!active_priority_ ||
+      priority >= PageActionPriorityCategory::kSecurityTrustAndPermissions) {
+    ShowChip(page_action_id, {.priority = priority});
+  }
 }
 
 void PriorityChipSelector::ReevaluateAfterSuppressionChange() {
@@ -439,32 +460,61 @@ void PriorityChipSelector::ReevaluateAfterChange() {
 
 void PriorityChipSelector::HideAllActive() {
   CancelPendingAnchoredMessage();
-  for (const auto chip_id : active_chips_) {
+  // Move active items out before invoking callbacks, which may re-enter
+  // `PriorityChipSelector` (e.g., via `ReevaluateAfterSuppressionChange()` ->
+  // `HideChip()`) and erase from `active_chips_`.
+  const std::set<actions::ActionId> chips_to_hide =
+      std::exchange(active_chips_, {});
+  const std::optional<actions::ActionId> anchored_message_to_hide =
+      std::exchange(active_anchored_message_, std::nullopt);
+  if (anchored_message_to_hide) {
+    pmc_handle_.reset();
+  }
+
+  for (const auto chip_id : chips_to_hide) {
     hide_chip_callback_.Run(chip_id);
   }
-  active_chips_.clear();
-  if (active_anchored_message_) {
-    pmc_handle_.reset();
-    hide_anchored_message_callback_.Run(active_anchored_message_.value());
+  if (anchored_message_to_hide) {
+    hide_anchored_message_callback_.Run(*anchored_message_to_hide);
   }
-  active_anchored_message_.reset();
-  active_priority_.reset();
+
+  MaybeResetActivePriority();
+}
+
+void PriorityChipSelector::MaybeResetActivePriority() {
+  if (active_chips_.empty() && !active_anchored_message_ &&
+      !pending_anchored_message_) {
+    active_priority_.reset();
+  }
+}
+
+bool PriorityChipSelector::IsPendingAnchoredMessage(
+    actions::ActionId page_action_id) const {
+  return pending_anchored_message_ &&
+         pending_anchored_message_->page_action_id == page_action_id;
+}
+
+bool PriorityChipSelector::IsActiveOrPendingAnchoredMessage(
+    actions::ActionId page_action_id) const {
+  return active_anchored_message_ == page_action_id ||
+         IsPendingAnchoredMessage(page_action_id);
 }
 
 void PriorityChipSelector::ShowChip(actions::ActionId page_action_id,
                                     const SuggestionChipConfig& config) {
-  // We verify that either there is no active priority, it has already been set
-  // to the same level as requested, or the request is
-  // Security/Trust/Permissions or higher, which allows multiple items to show
-  // at once.
-  CHECK(!active_priority_ || active_priority_ == config.priority ||
-        config.priority >=
-            PageActionPriorityCategory::kSecurityTrustAndPermissions);
+  // We verify that either there is no active priority, or both the active
+  // priority and the requested priority are Security/Trust/Permissions or
+  // higher, which allows multiple items to show at once.
+  CHECK(!active_priority_ ||
+        (*active_priority_ >=
+             PageActionPriorityCategory::kSecurityTrustAndPermissions &&
+         config.priority >=
+             PageActionPriorityCategory::kSecurityTrustAndPermissions));
   active_chips_.insert(page_action_id);
-  show_chip_callback_.Run(page_action_id, config);
-  if (!active_priority_ || active_priority_ == config.priority) {
+  if (!active_priority_ || *active_priority_ < config.priority) {
     active_priority_ = config.priority;
   }
+  show_chip_callback_.Run(page_action_id, config);
 }
 
 void PriorityChipSelector::ShowAnchoredMessage(
@@ -479,8 +529,8 @@ void PriorityChipSelector::ShowAnchoredMessage(
         config.priority >=
             PageActionPriorityCategory::kSecurityTrustAndPermissions);
   active_anchored_message_ = page_action_id;
-  show_anchored_message_callback_.Run(page_action_id, config);
   active_priority_ = config.priority;
+  show_anchored_message_callback_.Run(page_action_id, config);
 }
 
 bool PriorityChipSelector::ShouldUsePmc(
@@ -537,16 +587,13 @@ void PriorityChipSelector::CancelPendingAnchoredMessage() {
     product_messaging_controller_->UnqueueMessage(kAnchoredMessageId);
   }
   pending_anchored_message_.reset();
-  if (active_chips_.empty() && !active_anchored_message_) {
-    active_priority_.reset();
-  }
+  MaybeResetActivePriority();
 }
 
 void PriorityChipSelector::OnPmcPermissionGranted(
     actions::ActionId page_action_id,
     user_education::ProductMessagingHandle handle) {
-  if (!pending_anchored_message_ ||
-      pending_anchored_message_->page_action_id != page_action_id) {
+  if (!IsPendingAnchoredMessage(page_action_id)) {
     return;
   }
   pmc_timeout_timer_.Stop();
@@ -558,8 +605,7 @@ void PriorityChipSelector::OnPmcPermissionGranted(
 }
 
 void PriorityChipSelector::OnPmcTimeout(actions::ActionId page_action_id) {
-  if (!pending_anchored_message_ ||
-      pending_anchored_message_->page_action_id != page_action_id) {
+  if (!IsPendingAnchoredMessage(page_action_id)) {
     return;
   }
   PageActionPriorityCategory priority =

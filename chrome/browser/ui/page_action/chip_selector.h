@@ -159,6 +159,9 @@ class PriorityChipSelector : public ChipSelector {
   void HideChip(actions::ActionId page_action_id);
 
   void HideAllActive();
+  void MaybeResetActivePriority();
+  bool IsPendingAnchoredMessage(actions::ActionId page_action_id) const;
+  bool IsActiveOrPendingAnchoredMessage(actions::ActionId page_action_id) const;
   void ShowChip(actions::ActionId page_action_id,
                 const SuggestionChipConfig& config);
   void ShowAnchoredMessage(actions::ActionId page_action_id,

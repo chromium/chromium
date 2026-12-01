@@ -265,6 +265,9 @@ class PriorityChipSelectorTest : public testing::Test {
 
   void HideAnchoredMessageCallback(actions::ActionId page_action_id) {
     calls.emplace_back("hide_anchored_message", page_action_id);
+    if (!on_anchored_message_hide_.is_null()) {
+      on_anchored_message_hide_.Run(page_action_id);
+    }
   }
 
   std::set<actions::ActionId> suppressed_actions_;
@@ -272,6 +275,7 @@ class PriorityChipSelectorTest : public testing::Test {
   std::vector<std::pair<std::string, actions::ActionId>> calls;
   base::RepeatingCallback<void(actions::ActionId)> on_chip_show_;
   base::RepeatingCallback<void(actions::ActionId)> on_chip_hide_;
+  base::RepeatingCallback<void(actions::ActionId)> on_anchored_message_hide_;
 };
 
 TEST_F(PriorityChipSelectorTest, ShowSingleChip) {
@@ -408,6 +412,225 @@ TEST_F(PriorityChipSelectorTest, ReevalSuppressionReentry2) {
   EXPECT_THAT(calls, ElementsAre(Pair("hide_chip", 2), Pair("show_chip", 0),
                                  Pair("hide_chip", 0), Pair("show_chip", 1),
                                  Pair("hide_chip", 1)));
+}
+
+TEST_F(PriorityChipSelectorTest, HideAllActiveReentryErasesActiveChip) {
+  selector->RequestChipShow(
+      0, SuggestionChipConfig{.priority =
+                                  PageActionPriorityCategory::kQuietUtility});
+  calls.clear();
+
+  // Re-enter via ReevaluateAfterSuppressionChange() while HideAllActive() is
+  // iterating active chips. Previously this invalidated the `active_chips_`
+  // iterator when HideChip(0) erased chip 0.
+  on_chip_hide_ = base::BindLambdaForTesting([&](actions::ActionId id) {
+    if (id == 0) {
+      suppressed_actions_.insert(0);
+      selector->ReevaluateAfterSuppressionChange();
+      selector->RequestChipHide(0);
+    }
+  });
+
+  selector->RequestChipShow(
+      1, SuggestionChipConfig{
+             .priority = PageActionPriorityCategory::kProactiveSuggestion});
+
+  EXPECT_THAT(calls, ElementsAre(Pair("hide_chip", 0), Pair("show_chip", 1)));
+}
+
+TEST_F(PriorityChipSelectorTest, HideAllActiveReentryShowsHigherPriorityChip) {
+  selector->RequestChipShow(
+      0, SuggestionChipConfig{.priority =
+                                  PageActionPriorityCategory::kQuietUtility});
+  calls.clear();
+
+  // Re-entrantly show a higher-priority chip while HideAllActive() is running
+  // for a lower-priority preemption request.
+  on_chip_hide_ = base::BindLambdaForTesting([&](actions::ActionId id) {
+    if (id == 0) {
+      selector->RequestChipShow(
+          2, SuggestionChipConfig{
+                 .priority =
+                     PageActionPriorityCategory::kSecurityTrustAndPermissions});
+    }
+  });
+
+  selector->RequestChipShow(
+      1, SuggestionChipConfig{
+             .priority = PageActionPriorityCategory::kProactiveSuggestion});
+
+  EXPECT_THAT(calls, ElementsAre(Pair("hide_chip", 0), Pair("show_chip", 2)));
+}
+
+TEST_F(PriorityChipSelectorTest,
+       HideAllActiveReentryShowsSamePriorityNonSecurityChip) {
+  selector->RequestChipShow(
+      0, SuggestionChipConfig{.priority =
+                                  PageActionPriorityCategory::kQuietUtility});
+  calls.clear();
+
+  // Re-entrantly show a same-priority non-security chip while HideAllActive()
+  // is running. Both chips must not show at once.
+  on_chip_hide_ = base::BindLambdaForTesting([&](actions::ActionId id) {
+    if (id == 0) {
+      selector->RequestChipShow(
+          2, SuggestionChipConfig{
+                 .priority = PageActionPriorityCategory::kProactiveSuggestion});
+    }
+  });
+
+  selector->RequestChipShow(
+      1, SuggestionChipConfig{
+             .priority = PageActionPriorityCategory::kProactiveSuggestion});
+
+  EXPECT_THAT(calls, ElementsAre(Pair("hide_chip", 0), Pair("show_chip", 2)));
+}
+
+TEST_F(PriorityChipSelectorTest,
+       HideAllActiveReentryShowsLowerPriorityChipDuringSecurityRequest) {
+  selector->RequestChipShow(
+      0, SuggestionChipConfig{.priority =
+                                  PageActionPriorityCategory::kQuietUtility});
+  calls.clear();
+
+  // Re-entrantly show a lower-priority chip while HideAllActive() is running
+  // for a security chip request. The lower-priority chip must be hidden before
+  // showing the security chip, and active_priority_ must be updated to
+  // security.
+  on_chip_hide_ = base::BindLambdaForTesting([&](actions::ActionId id) {
+    if (id == 0) {
+      selector->RequestChipShow(
+          2, SuggestionChipConfig{
+                 .priority = PageActionPriorityCategory::kProactiveSuggestion});
+    }
+  });
+
+  selector->RequestChipShow(
+      1, SuggestionChipConfig{
+             .priority =
+                 PageActionPriorityCategory::kSecurityTrustAndPermissions});
+
+  EXPECT_THAT(calls, ElementsAre(Pair("hide_chip", 0), Pair("show_chip", 2),
+                                 Pair("hide_chip", 2), Pair("show_chip", 1)));
+
+  // Verify active_priority_ is kSecurityTrustAndPermissions (not stuck at
+  // kProactiveSuggestion) by checking that kStrategicPromotion is ignored.
+  calls.clear();
+  selector->RequestChipShow(
+      3, SuggestionChipConfig{
+             .priority = PageActionPriorityCategory::kStrategicPromotion});
+  EXPECT_THAT(calls, IsEmpty());
+}
+
+TEST_F(PriorityChipSelectorTest, HideAllActiveReentryCancelsRequestingChip) {
+  selector->RequestChipShow(
+      0, SuggestionChipConfig{.priority =
+                                  PageActionPriorityCategory::kQuietUtility});
+  calls.clear();
+
+  // If hiding chip 0 cancels the incoming chip 1 request re-entrantly, chip 1
+  // must not be shown after HideAllActive() returns.
+  on_chip_hide_ = base::BindLambdaForTesting([&](actions::ActionId id) {
+    if (id == 0) {
+      selector->RequestChipHide(1);
+    }
+  });
+
+  selector->RequestChipShow(
+      1, SuggestionChipConfig{
+             .priority = PageActionPriorityCategory::kProactiveSuggestion});
+
+  EXPECT_THAT(calls, ElementsAre(Pair("hide_chip", 0)));
+}
+
+TEST_F(PriorityChipSelectorTest, ShowChipReentryHidesChipResetsPriority) {
+  on_chip_show_ = base::BindLambdaForTesting([&](actions::ActionId id) {
+    if (id == 0) {
+      selector->RequestChipHide(0);
+    }
+  });
+
+  selector->RequestChipShow(
+      0, SuggestionChipConfig{
+             .priority = PageActionPriorityCategory::kProactiveSuggestion});
+  on_chip_show_.Reset();
+  calls.clear();
+
+  // Because chip 0 was hidden re-entrantly during ShowChip(), active_priority_
+  // must be cleared so a lower-priority chip can now show.
+  selector->RequestChipShow(
+      1, SuggestionChipConfig{.priority =
+                                  PageActionPriorityCategory::kQuietUtility});
+
+  EXPECT_THAT(calls, ElementsAre(Pair("show_chip", 1)));
+}
+
+TEST_F(PriorityChipSelectorTest,
+       UserInteractionDowngradeReentryHidesAnchoredMessage) {
+  selector->RequestAnchoredMessageShow(
+      0, AnchoredMessageConfig(
+             PageActionPriorityCategory::kSecurityTrustAndPermissions));
+  calls.clear();
+
+  on_anchored_message_hide_ =
+      base::BindLambdaForTesting([&](actions::ActionId id) {
+        if (id == 0) {
+          selector->RequestAnchoredMessageHide(0);
+        }
+      });
+
+  selector->RequestAnchoredMessageShow(
+      1, AnchoredMessageConfig(PageActionPriorityCategory::kUserInteraction));
+
+  EXPECT_THAT(
+      calls, ElementsAre(Pair("hide_anchored_message", 0), Pair("show_chip", 0),
+                         Pair("show_anchored_message", 1)));
+}
+
+TEST_F(PriorityChipSelectorTest,
+       UserInteractionDowngradeReentrySecurityAnchoredMessageDowngradesToChip) {
+  selector->RequestAnchoredMessageShow(
+      0, AnchoredMessageConfig(
+             PageActionPriorityCategory::kSecurityTrustAndPermissions));
+  calls.clear();
+
+  on_anchored_message_hide_ =
+      base::BindLambdaForTesting([&](actions::ActionId id) {
+        if (id == 0) {
+          selector->RequestAnchoredMessageShow(
+              2, AnchoredMessageConfig(
+                     PageActionPriorityCategory::kSecurityTrustAndPermissions));
+        }
+      });
+
+  selector->RequestAnchoredMessageShow(
+      1, AnchoredMessageConfig(PageActionPriorityCategory::kUserInteraction));
+
+  EXPECT_THAT(calls, ElementsAre(Pair("hide_anchored_message", 0),
+                                 Pair("show_chip", 2), Pair("show_chip", 0),
+                                 Pair("show_anchored_message", 1)));
+}
+
+TEST_F(PriorityChipSelectorTest,
+       UserInteractionDowngradeReentryCancelsRequestingAnchoredMessage) {
+  selector->RequestAnchoredMessageShow(
+      0, AnchoredMessageConfig(
+             PageActionPriorityCategory::kSecurityTrustAndPermissions));
+  calls.clear();
+
+  on_anchored_message_hide_ =
+      base::BindLambdaForTesting([&](actions::ActionId id) {
+        if (id == 0) {
+          selector->RequestAnchoredMessageHide(1);
+        }
+      });
+
+  selector->RequestAnchoredMessageShow(
+      1, AnchoredMessageConfig(PageActionPriorityCategory::kUserInteraction));
+
+  EXPECT_THAT(calls, ElementsAre(Pair("hide_anchored_message", 0),
+                                 Pair("hide_anchored_message", 1),
+                                 Pair("show_chip", 0)));
 }
 
 TEST_F(PriorityChipSelectorTest, PriorityChangeReevalSuppression) {
@@ -763,6 +986,9 @@ class PriorityChipSelectorPmcTest : public testing::Test {
 
   void HideAnchoredMessageCallback(actions::ActionId page_action_id) {
     calls.emplace_back("hide_anchored_message", page_action_id);
+    if (!on_anchored_message_hide_.is_null()) {
+      on_anchored_message_hide_.Run(page_action_id);
+    }
   }
 
   user_education::ProductMessagingHandle AcquireBlockingNotice() {
@@ -797,6 +1023,7 @@ class PriorityChipSelectorPmcTest : public testing::Test {
   user_education::ProductMessagingController pmc_;
   std::unique_ptr<internal::PriorityChipSelector> selector;
   std::vector<std::pair<std::string, actions::ActionId>> calls;
+  base::RepeatingCallback<void(actions::ActionId)> on_anchored_message_hide_;
 };
 
 TEST_F(PriorityChipSelectorPmcTest, ShowAnchoredMessage_WaitsForPmcPermission) {
@@ -1162,6 +1389,43 @@ TEST_F(PriorityChipSelectorPmcTest,
   blocking_handle.reset();
   task_environment().FastForwardBy(base::Seconds(10));
   EXPECT_THAT(calls, ElementsAre(Pair("show_chip", 0)));
+}
+
+TEST_F(PriorityChipSelectorPmcTest,
+       UserInteractionDowngradeReentryWithPmcDowngradesToChip) {
+  selector->RequestAnchoredMessageShow(
+      0, AnchoredMessageConfig(
+             PageActionPriorityCategory::kSecurityTrustAndPermissions));
+  ASSERT_TRUE(base::test::RunUntil([&]() { return !calls.empty(); }));
+  EXPECT_THAT(calls, ElementsAre(Pair("show_anchored_message", 0)));
+  calls.clear();
+
+  // Re-entrantly requesting a security anchored message while downgrading the
+  // active anchored message for a UserInteraction request must downgrade to a
+  // chip instead of queueing into PMC.
+  on_anchored_message_hide_ =
+      base::BindLambdaForTesting([&](actions::ActionId id) {
+        if (id == 0) {
+          selector->RequestAnchoredMessageShow(
+              2, AnchoredMessageConfig(
+                     PageActionPriorityCategory::kSecurityTrustAndPermissions));
+        }
+      });
+
+  selector->RequestAnchoredMessageShow(
+      1, AnchoredMessageConfig(PageActionPriorityCategory::kUserInteraction));
+
+  EXPECT_THAT(calls, ElementsAre(Pair("hide_anchored_message", 0),
+                                 Pair("show_chip", 2), Pair("show_chip", 0),
+                                 Pair("show_anchored_message", 1)));
+  EXPECT_EQ(pmc().GetMessageStatus(
+                internal::PriorityChipSelector::kAnchoredMessageId),
+            user_education::ProductMessageStatus::kNone);
+
+  task_environment().FastForwardBy(base::Seconds(10));
+  EXPECT_THAT(calls, ElementsAre(Pair("hide_anchored_message", 0),
+                                 Pair("show_chip", 2), Pair("show_chip", 0),
+                                 Pair("show_anchored_message", 1)));
 }
 
 }  // namespace
