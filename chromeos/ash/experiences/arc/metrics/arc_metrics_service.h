@@ -54,11 +54,6 @@ namespace arc {
 
 class ArcMetricsAnr;
 
-namespace mojom {
-class AppInstance;
-class IntentHelperInstance;
-}  // namespace mojom
-
 // Collects information from other ArcServices and send UMA metrics.
 class ArcMetricsService : public KeyedService,
                           public wm::ActivationChangeObserver,
@@ -248,64 +243,6 @@ class ArcMetricsService : public KeyedService,
     raw_ptr<ArcMetricsService> arc_metrics_service_;
   };
 
-  class ArcBridgeServiceObserver : public arc::ArcBridgeService::Observer {
-   public:
-    ArcBridgeServiceObserver();
-
-    ArcBridgeServiceObserver(const ArcBridgeServiceObserver&) = delete;
-    ArcBridgeServiceObserver& operator=(const ArcBridgeServiceObserver&) =
-        delete;
-
-    ~ArcBridgeServiceObserver() override;
-
-    // Whether the arc bridge is in the process of closing.
-    bool arc_bridge_closing_ = false;
-
-   private:
-    // arc::ArcBridgeService::Observer overrides.
-    void BeforeArcBridgeClosed() override;
-    void AfterArcBridgeClosed() override;
-  };
-
-  class IntentHelperObserver
-      : public ConnectionObserver<mojom::IntentHelperInstance> {
-   public:
-    IntentHelperObserver(ArcMetricsService* arc_metrics_service,
-                         ArcBridgeServiceObserver* arc_bridge_service_observer);
-
-    IntentHelperObserver(const IntentHelperObserver&) = delete;
-    IntentHelperObserver& operator=(const IntentHelperObserver&) = delete;
-
-    ~IntentHelperObserver() override;
-
-   private:
-    // arc::internal::ConnectionObserver<mojom::IntentHelperInstance>
-    // overrides.
-    void OnConnectionClosed() override;
-
-    raw_ptr<ArcMetricsService> arc_metrics_service_;
-    raw_ptr<ArcBridgeServiceObserver> arc_bridge_service_observer_;
-  };
-
-  class AppLauncherObserver : public ConnectionObserver<mojom::AppInstance> {
-   public:
-    AppLauncherObserver(ArcMetricsService* arc_metrics_service,
-                        ArcBridgeServiceObserver* arc_bridge_service_observer);
-
-    AppLauncherObserver(const AppLauncherObserver&) = delete;
-    AppLauncherObserver& operator=(const AppLauncherObserver&) = delete;
-
-    ~AppLauncherObserver() override;
-
-   private:
-    // arc::internal::ConnectionObserver<mojom::IntentHelperInstance>
-    // overrides.
-    void OnConnectionClosed() override;
-
-    raw_ptr<ArcMetricsService> arc_metrics_service_;
-    raw_ptr<ArcBridgeServiceObserver> arc_bridge_service_observer_;
-  };
-
   void RecordArcUserInteraction(UserInteractionType type);
   void RequestProcessList();
   void ParseProcessList(std::vector<mojom::RunningAppProcessInfoPtr> processes);
@@ -365,9 +302,6 @@ class ArcMetricsService : public KeyedService,
   // SetPrefService because we need PrefService to create.
   std::unique_ptr<ArcDailyMetrics> daily_;
 
-  ArcBridgeServiceObserver arc_bridge_service_observer_;
-  IntentHelperObserver intent_helper_observer_;
-  AppLauncherObserver app_launcher_observer_;
   std::unique_ptr<arc::PSIMemoryParser> psi_parser_;
 
   bool was_arc_window_active_ = false;

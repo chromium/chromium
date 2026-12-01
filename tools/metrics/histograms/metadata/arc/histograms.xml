@@ -2275,21 +2275,6 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="Arc.Session.MojoDisconnection{ArcUserTypes}"
-    enum="ArcMojoConnectionType" expires_after="2022-11-11">
-  <owner>shaochuan@google.com</owner>
-  <owner>khmel@google.com</owner>
-  <owner>ttylenda@google.com</owner>
-  <summary>
-    This is updated when the mojo connections to processes in detailing in
-    ArcMojoConnectionType are closed for reasons other than the ARC container
-    shutting down or crashing. {ArcUserTypes}
-  </summary>
-  <token key="ArcUserTypes" variants="ArcUserTypes">
-    <variant name=""/>
-  </token>
-</histogram>
-
 <histogram name="Arc.Session.StopReason{ArcUserTypes}" enum="ArcStopReason"
     expires_after="2027-01-13">
   <owner>jhorwich@google.com</owner>
