@@ -673,6 +673,10 @@ View* DialogDelegateView::GetContentsView() {
   return this;
 }
 
+const View* DialogDelegateView::AsView(AsViewPassKey) const {
+  return this;
+}
+
 DialogDelegateView::DialogDelegateView() = default;
 
 BEGIN_METADATA(DialogDelegateView)

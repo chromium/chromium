@@ -352,4 +352,12 @@ TEST_F(WidgetDelegateTest, CanMinimize) {
 }
 
 }  // namespace
+
+using WidgetDelegateAsViewTest = views::ViewsTestBase;
+
+TEST_F(WidgetDelegateAsViewTest, AsViewReturnsNullForPlainDelegate) {
+  WidgetDelegate delegate;
+  EXPECT_EQ(delegate.AsView(WidgetDelegate::AsViewPassKey()), nullptr);
+}
+
 }  // namespace views

@@ -472,6 +472,18 @@ class VIEWS_EXPORT WidgetDelegate {
     RegisterDeleteCallbackPassKey() = default;
   };
 
+  class AsViewPassKey {
+   private:
+    FRIEND_TEST_ALL_PREFIXES(WidgetDelegateAsViewTest,
+                             AsViewReturnsNullForPlainDelegate);
+    FRIEND_TEST_ALL_PREFIXES(DialogDelegateCloseTest,
+                             AsViewDistinguishesDialogDelegateView);
+    FRIEND_TEST_ALL_PREFIXES(BubbleDialogDelegateViewTest,
+                             AsViewDistinguishesBubbleDelegateView);
+
+    AsViewPassKey() = default;
+  };
+
   WidgetDelegate();
   WidgetDelegate(const WidgetDelegate&) = delete;
   WidgetDelegate& operator=(const WidgetDelegate&) = delete;
@@ -511,6 +523,9 @@ class VIEWS_EXPORT WidgetDelegate {
 
   virtual BubbleDialogDelegate* AsBubbleDialogDelegate();
   virtual DialogDelegate* AsDialogDelegate();
+
+  // Returns this delegate as a View if it inherits from View, or nullptr.
+  virtual const View* AsView(AsViewPassKey) const;
 
   // Returns true if the window can be resized.
   // This has side-effect on Windows. A resizable Windows cannot be translucent,
@@ -917,6 +932,7 @@ class VIEWS_EXPORT WidgetDelegateView : public WidgetDelegate, public View {
   Widget* GetWidget() override;
   const Widget* GetWidget() const override;
   View* GetContentsView() override;
+  const View* AsView(AsViewPassKey) const override;
 
  private:
   // DO NOT ADD TO THIS LIST!

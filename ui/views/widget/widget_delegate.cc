@@ -96,6 +96,10 @@ DialogDelegate* WidgetDelegate::AsDialogDelegate() {
   return nullptr;
 }
 
+const View* WidgetDelegate::AsView(AsViewPassKey) const {
+  return nullptr;
+}
+
 bool WidgetDelegate::CanResize() const {
   return params_.can_resize;
 }
@@ -624,6 +628,10 @@ const Widget* WidgetDelegateView::GetWidget() const {
 }
 
 views::View* WidgetDelegateView::GetContentsView() {
+  return this;
+}
+
+const View* WidgetDelegateView::AsView(AsViewPassKey) const {
   return this;
 }
 

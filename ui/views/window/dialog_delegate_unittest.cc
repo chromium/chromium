@@ -731,4 +731,16 @@ TEST_F(MakeCloseSynchronousTest, Accept) {
   EXPECT_FALSE(synchronous_close_widget_);
 }
 
+TEST_F(DialogDelegateCloseTest, AsViewDistinguishesDialogDelegateView) {
+  DialogDelegate delegate;
+  EXPECT_EQ(delegate.AsView(WidgetDelegate::AsViewPassKey()), nullptr);
+
+  bool accepted = false;
+  bool cancelled = false;
+  auto dialog_view =
+      std::make_unique<TestDialogDelegateView>(&accepted, &cancelled);
+  EXPECT_EQ(dialog_view->AsView(WidgetDelegate::AsViewPassKey()),
+            dialog_view.get());
+}
+
 }  // namespace views

@@ -698,6 +698,7 @@ class VIEWS_EXPORT DialogDelegateView : public DialogDelegate, public View {
   Widget* GetWidget() override;
   const Widget* GetWidget() const override;
   View* GetContentsView() override;
+  const View* AsView(AsViewPassKey) const override;
 
  private:
   // DO NOT ADD TO THIS LIST!

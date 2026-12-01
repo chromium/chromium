@@ -891,6 +891,7 @@ class VIEWS_EXPORT BubbleDialogDelegateView : public View,
 
   // BubbleDialogDelegate:
   View* GetContentsView() override;
+  const View* AsView(AsViewPassKey) const override;
 
   // View:
   Widget* GetWidget() override;

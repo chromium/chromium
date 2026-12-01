@@ -699,6 +699,10 @@ View* BubbleDialogDelegateView::GetContentsView() {
   return this;
 }
 
+const View* BubbleDialogDelegateView::AsView(AsViewPassKey) const {
+  return this;
+}
+
 void BubbleDialogDelegate::OnBubbleWidgetClosing() {
   // To prevent keyboard focus traversal issues, the anchor view's
   // kAnchoredDialogKey property is cleared immediately upon Close(). This

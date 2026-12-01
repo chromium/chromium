@@ -2553,4 +2553,13 @@ TEST_F(BubbleDialogDelegateViewTest,
   EXPECT_EQ(anchor_widget.get(), delegate->anchor_widget());
 }
 
+TEST_F(BubbleDialogDelegateViewTest, AsViewDistinguishesBubbleDelegateView) {
+  BubbleDialogDelegate delegate(BubbleAnchor(), BubbleBorder::Arrow::TOP_LEFT);
+  EXPECT_EQ(delegate.AsView(WidgetDelegate::AsViewPassKey()), nullptr);
+
+  auto bubble_view = std::make_unique<TestBubbleDialogDelegateView>(nullptr);
+  EXPECT_EQ(bubble_view->AsView(WidgetDelegate::AsViewPassKey()),
+            bubble_view.get());
+}
+
 }  // namespace views
