@@ -2,7 +2,7 @@ Name: compiler-rt
 Short Name: compiler-rt
 URL: https://compiler-rt.llvm.org/
 Version: N/A
-Revision: aa6c9434cc6cec3eda0bcfe94336c622439839df
+Revision: e304221afba5b9558f9e174f5cc102c88ab5baac
 Update Mechanism: Autoroll
 License: NCSA, Apache-with-LLVM-Exception, MIT
 License File: src/LICENSE.TXT
