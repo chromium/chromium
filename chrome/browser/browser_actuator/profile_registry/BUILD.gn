@@ -12,6 +12,8 @@ source_set("profile_registry") {
     "profile_registry_service.h",
     "profile_registry_service_factory.cc",
     "profile_registry_service_factory.h",
+    "profile_registry_sweeper.cc",
+    "profile_registry_sweeper.h",
   ]
 
   public_deps = [
@@ -40,6 +42,7 @@ source_set("profile_registry") {
     "//content/public/browser",
     "//crypto",
     "//google_apis",
+    "//third_party/abseil-cpp:absl",
   ]
 
   frameworks = [
@@ -55,6 +58,7 @@ source_set("unit_tests") {
     "profile_registry_keychain_store_mac_unittest.mm",
     "profile_registry_service_factory_unittest.cc",
     "profile_registry_service_unittest.mm",
+    "profile_registry_sweeper_unittest.mm",
   ]
 
   deps = [

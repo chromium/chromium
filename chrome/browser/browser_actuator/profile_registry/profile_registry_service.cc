@@ -19,9 +19,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/sequence_checker.h"
-#include "base/task/lazy_thread_pool_task_runner.h"
 #include "base/task/sequenced_task_runner.h"
-#include "base/task/task_traits.h"
 #include "chrome/browser/browser_actuator/local_actuation/local_actuation_service_name.h"
 #include "chrome/browser/browser_actuator/profile_registry/profile_registry_keychain_store_mac.h"
 #include "chrome/browser/profiles/nuke_profile_directory_utils.h"
@@ -40,14 +38,6 @@
 namespace browser_actuator {
 
 namespace {
-
-// One sequence for all `ProfileRegistryService` instances. Queued Keychain
-// tasks outlive the service that posted them, so with a sequence per instance
-// a reloaded profile's delete could run before the old instance's write.
-base::LazyThreadPoolSequencedTaskRunner g_keychain_task_runner =
-    LAZY_THREAD_POOL_SEQUENCED_TASK_RUNNER_INITIALIZER(
-        base::TaskTraits({base::MayBlock(), base::TaskPriority::BEST_EFFORT,
-                          base::TaskShutdownBehavior::BLOCK_SHUTDOWN}));
 
 bool WriteOnKeychainSequence(const std::string& key,
                              const std::string& serialized_entry) {
@@ -69,7 +59,7 @@ ProfileRegistryService::ProfileRegistryService(
     : profile_(profile),
       identity_manager_(identity_manager),
       device_info_sync_service_(device_info_sync_service),
-      keychain_task_runner_(g_keychain_task_runner.Get()),
+      keychain_task_runner_(GetProfileRegistryKeychainTaskRunner()),
       profile_dir_(CHECK_DEREF(profile).GetPath().BaseName().value()),
       bundle_id_(base::apple::BaseBundleID()),
       mach_service_name_(

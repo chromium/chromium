@@ -17,6 +17,9 @@
 #include "base/containers/to_vector.h"
 #include "base/logging.h"
 #include "base/strings/sys_string_conversions.h"
+#include "base/task/lazy_thread_pool_task_runner.h"
+#include "base/task/sequenced_task_runner.h"
+#include "base/task/task_traits.h"
 #include "base/threading/scoped_blocking_call.h"
 #include "chrome/browser/browser_actuator/local_actuation/local_actuation_names.h"
 #include "crypto/apple/keychain_v2.h"
@@ -52,6 +55,14 @@ NSMutableDictionary* ItemQuery(std::string_view key) {
   query[CFToNSPtrCast(kSecAttrAccount)] = ns_key;
   return query;
 }
+
+// One sequence for all profile registry Keychain operations. Queued tasks
+// outlive the caller that posted them, so separate sequences could reorder
+// writes and deletes.
+base::LazyThreadPoolSequencedTaskRunner g_keychain_task_runner =
+    LAZY_THREAD_POOL_SEQUENCED_TASK_RUNNER_INITIALIZER(
+        base::TaskTraits({base::MayBlock(), base::TaskPriority::BEST_EFFORT,
+                          base::TaskShutdownBehavior::BLOCK_SHUTDOWN}));
 
 }  // namespace
 
@@ -174,6 +185,11 @@ ReadAllProfileRegistryEntriesFromKeychain() {
                        base::ToVector(base::apple::CFDataToSpan(data)));
   }
   return items;
+}
+
+scoped_refptr<base::SequencedTaskRunner>
+GetProfileRegistryKeychainTaskRunner() {
+  return g_keychain_task_runner.Get();
 }
 
 }  // namespace browser_actuator

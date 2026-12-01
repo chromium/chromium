@@ -23,6 +23,7 @@
 #include "build/branding_buildflags.h"
 #import "chrome/browser/app_controller_mac.h"
 #include "chrome/browser/apps/app_shim/app_shim_listener.h"
+#include "chrome/browser/browser_actuator/profile_registry/profile_registry_sweeper.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/browser_process_platform_part.h"
 #include "chrome/browser/buildflags.h"
@@ -184,6 +185,12 @@ void ChromeBrowserMainPartsMac::PreProfileInit() {
 void ChromeBrowserMainPartsMac::PostProfileInit(Profile* profile,
                                                 bool is_initial_profile) {
   ChromeBrowserMainPartsPosix::PostProfileInit(profile, is_initial_profile);
+}
+
+void ChromeBrowserMainPartsMac::PostBrowserStart() {
+  ChromeBrowserMainPartsPosix::PostBrowserStart();
+
+  browser_actuator::MaybeSweepProfileRegistryOnStartup();
 }
 
 void ChromeBrowserMainPartsMac::DidEndMainMessageLoop() {

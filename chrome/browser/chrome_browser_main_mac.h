@@ -32,6 +32,7 @@ class ChromeBrowserMainPartsMac : public ChromeBrowserMainPartsPosix {
   int PreCreateThreads() override;
   void PreProfileInit() override;
   void PostProfileInit(Profile* profile, bool is_initial_profile) override;
+  void PostBrowserStart() override;
 
   // Perform platform-specific work that needs to be done after the main event
   // loop has ended. The embedder must be sure to call this.

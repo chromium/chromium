@@ -11,7 +11,12 @@
 #include <vector>
 
 #include "base/containers/span.h"
+#include "base/memory/scoped_refptr.h"
 #include "chrome/common/chrome_version.h"
+
+namespace base {
+class SequencedTaskRunner;
+}  // namespace base
 
 namespace browser_actuator {
 
@@ -67,6 +72,10 @@ bool DeleteProfileRegistryEntryFromKeychain(std::string_view key);
 // Blocks on Keychain I/O: call on a sequence that allows blocking.
 std::vector<ProfileRegistryKeychainItem>
 ReadAllProfileRegistryEntriesFromKeychain();
+
+// Returns the shared blocking sequence for profile registry Keychain I/O.
+// Queued tasks block browser shutdown until they finish.
+scoped_refptr<base::SequencedTaskRunner> GetProfileRegistryKeychainTaskRunner();
 
 }  // namespace browser_actuator
 
