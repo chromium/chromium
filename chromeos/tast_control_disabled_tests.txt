@@ -31,9 +31,6 @@ tast.network.AllowCACertificateManagement
 tast.inputs.VirtualKeyboardHandwriting.docked
 tast.inputs.VirtualKeyboardHandwriting.floating
 
-# https://crbug.com/432304431
-tast.featured.FieldTrialEarlyBoot.active_trial
-
 # b/488388275
 tast.health.RunCameraFrameAnalysisRoutine
 

@@ -26,3 +26,6 @@ tast.bruschetta.CopyPaste.x11_to_x11
 tast.oobe.Smoke.fieldtrial_testing_config_on
 tast.oobe.Smoke.fieldtrial_testing_config_off
 
+# https://crbug.com/432304431
+tast.featured.FieldTrialEarlyBoot.active_trial
+
