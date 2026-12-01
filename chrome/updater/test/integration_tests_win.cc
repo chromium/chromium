@@ -19,6 +19,7 @@
 #include <optional>
 #include <ranges>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -266,7 +267,7 @@ void CheckInstallation(UpdaterScope scope,
                 RegKeyExistsCOM(root, GetComServerAppidRegistryPath(clsid)));
     }
 
-    const std::wstring progid(GetProgIdForClsid(clsid));
+    const std::wstring_view progid = GetProgIdForClsid(clsid);
     if (!progid.empty()) {
       EXPECT_EQ(is_installed,
                 RegKeyExistsCOM(root, GetComProgIdRegistryPath(progid)));
@@ -822,7 +823,7 @@ void Clean(UpdaterScope scope) {
       EXPECT_TRUE(DeleteRegKeyCOM(root, GetComServerAppidRegistryPath(clsid)));
     }
 
-    const std::wstring progid(GetProgIdForClsid(clsid));
+    const std::wstring_view progid = GetProgIdForClsid(clsid);
     if (!progid.empty()) {
       EXPECT_TRUE(DeleteRegKeyCOM(root, GetComProgIdRegistryPath(progid)));
     }

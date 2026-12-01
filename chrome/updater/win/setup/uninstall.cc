@@ -11,6 +11,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <typeinfo>
 #include <utility>
 #include <vector>
@@ -50,7 +51,7 @@ void DeleteComServer(UpdaterScope scope, bool uninstall_all) {
                                  GetComServerClsidRegistryPath(clsid),
                                  WorkItem::kWow64Default);
 
-    const std::wstring progid(GetProgIdForClsid(clsid));
+    const std::wstring_view progid = GetProgIdForClsid(clsid);
     if (!progid.empty()) {
       installer::DeleteRegistryKey(UpdaterScopeToHKeyRoot(scope),
                                    GetComProgIdRegistryPath(progid),

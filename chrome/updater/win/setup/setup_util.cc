@@ -13,14 +13,13 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "base/check.h"
 #include "base/command_line.h"
 #include "base/containers/fixed_flat_map.h"
-#include "base/containers/flat_map.h"
-#include "base/containers/span.h"
 #include "base/files/file_path.h"
 #include "base/logging.h"
 #include "base/memory/scoped_refptr.h"
@@ -61,7 +60,7 @@ std::wstring CreateRandomTaskName(UpdaterScope scope) {
 void AddInstallComProgIdWorkItems(UpdaterScope scope,
                                   CLSID clsid,
                                   WorkItemList* list) {
-  const std::wstring progid(GetProgIdForClsid(clsid));
+  const std::wstring_view progid = GetProgIdForClsid(clsid);
   if (!progid.empty()) {
     const HKEY root = UpdaterScopeToHKeyRoot(scope);
     const std::wstring progid_reg_path(GetComProgIdRegistryPath(progid));
@@ -446,24 +445,20 @@ void AddComServiceWorkItems(const base::FilePath& com_service_path,
   }
 }
 
-std::wstring GetProgIdForClsid(REFCLSID clsid) {
-  auto clsid_comparator = [](REFCLSID a, REFCLSID b) {
-    return base::byte_span_from_ref(a) < base::byte_span_from_ref(b);
-  };
-
-  const base::flat_map<CLSID, std::wstring, decltype(clsid_comparator)>
-      kClsidToProgId = {
+std::wstring_view GetProgIdForClsid(REFCLSID clsid) {
+  static constexpr auto kClsidToProgId =
+      base::MakeFixedFlatMap<CLSID, std::wstring_view, IidComparator>({
           {__uuidof(GoogleUpdate3WebSystemClass),
            kGoogleUpdate3WebSystemClassProgId},
           {__uuidof(GoogleUpdate3WebUserClass),
            kGoogleUpdate3WebUserClassProgId},
-      };
+      });
 
   const auto progid = kClsidToProgId.find(clsid);
-  return progid != kClsidToProgId.end() ? progid->second : L"";
+  return progid != kClsidToProgId.end() ? progid->second : std::wstring_view();
 }
 
-std::wstring GetComProgIdRegistryPath(const std::wstring& progid) {
+std::wstring GetComProgIdRegistryPath(std::wstring_view progid) {
   return base::StrCat({L"Software\\Classes\\", progid});
 }
 

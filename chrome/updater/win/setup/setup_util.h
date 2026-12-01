@@ -11,6 +11,7 @@
 
 #include <ios>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -29,8 +30,8 @@ enum class UpdaterScope;
 std::wstring GetTaskName(UpdaterScope scope);
 void UnregisterWakeTask(UpdaterScope scope);
 
-std::wstring GetProgIdForClsid(REFCLSID clsid);
-std::wstring GetComProgIdRegistryPath(const std::wstring& progid);
+std::wstring_view GetProgIdForClsid(REFCLSID clsid);
+std::wstring GetComProgIdRegistryPath(std::wstring_view progid);
 std::wstring GetComServerClsidRegistryPath(REFCLSID clsid);
 std::wstring GetComServerAppidRegistryPath(REFGUID appid);
 std::wstring GetComIidRegistryPath(REFIID iid);
