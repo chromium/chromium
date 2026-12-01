@@ -16,6 +16,7 @@
 #include "chrome/browser/ui/lens/lens_composebox_handler.h"
 #include "chrome/browser/ui/lens/lens_overlay_controller.h"
 #include "chrome/browser/ui/lens/lens_overlay_side_panel_coordinator.h"
+#include "chrome/browser/ui/lens/lens_overlay_wait_for_paint_utils.h"
 #include "chrome/browser/ui/lens/lens_search_controller.h"
 #include "chrome/browser/ui/lens/test_lens_overlay_controller.h"
 #include "chrome/browser/ui/lens/test_lens_overlay_query_controller.h"
@@ -224,7 +225,10 @@ class LensComposeboxControllerBrowserTest : public InProcessBrowserTest {
 
   void WaitForPaint(std::string_view relative_url = "/select.html") {
     const GURL url = embedded_test_server()->GetURL(relative_url);
-    ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+    // Navigating alone does not guarantee the page has produced a frame. Wait
+    // for the first paint so the Lens screenshot does not come back empty,
+    // which would close Lens before the side panel ever opens.
+    lens::WaitForPaint(browser(), url);
   }
 
   bool IsResultsSidePanelShowing() {
@@ -1408,7 +1412,7 @@ IN_PROC_BROWSER_TEST_F(LensComposeboxControllerBrowserTest,
                        LensButtonClickDoesNotReshowOnDifferentOrigin) {
   const GURL initial_url =
       embedded_test_server()->GetURL("a.com", "/select.html");
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), initial_url));
+  lens::WaitForPaint(browser(), initial_url);
 
   auto* controller = GetLensSearchController();
   ASSERT_TRUE(controller->IsOff());
@@ -1452,7 +1456,7 @@ IN_PROC_BROWSER_TEST_F(LensComposeboxControllerBrowserTest,
                        FocusChangedDoesNotContextualizeOnDifferentOrigin) {
   const GURL initial_url =
       embedded_test_server()->GetURL("a.com", "/select.html");
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), initial_url));
+  lens::WaitForPaint(browser(), initial_url);
 
   auto* controller = GetLensSearchController();
   ASSERT_TRUE(controller->IsOff());
@@ -1552,7 +1556,7 @@ IN_PROC_BROWSER_TEST_F(LensComposeboxControllerBrowserTest,
                        SuggestInputsAndSubmitQueryClearedOnDifferentOrigin) {
   const GURL initial_url =
       embedded_test_server()->GetURL("a.com", "/select.html");
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), initial_url));
+  lens::WaitForPaint(browser(), initial_url);
 
   auto* controller = GetLensSearchController();
   ASSERT_TRUE(controller->IsOff());
