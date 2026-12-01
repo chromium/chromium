@@ -6,9 +6,33 @@
 
 #import <Cocoa/Cocoa.h>
 
+namespace {
+
+NSMenu* BuildMainMenu() {
+  NSMenu* main_menu = [[NSMenu alloc] initWithTitle:@""];
+
+  NSMenuItem* app_menu_item = [[NSMenuItem alloc] initWithTitle:@""
+                                                         action:nil
+                                                  keyEquivalent:@""];
+  NSMenu* app_menu = [[NSMenu alloc] initWithTitle:@""];
+  NSString* app_name = NSProcessInfo.processInfo.processName;
+  NSString* quit_title = [@"Quit " stringByAppendingString:app_name];
+  [app_menu addItemWithTitle:quit_title
+                      action:@selector(terminate:)
+               keyEquivalent:@"q"];
+  app_menu_item.submenu = app_menu;
+  [main_menu addItem:app_menu_item];
+
+  return main_menu;
+}
+
+}  // namespace
+
 void ExamplesMainProcMacParts() {
   // This allows an unbundled program to get the input focus and have
   // an icon in the Dock.
   ProcessSerialNumber psn = {0, kCurrentProcess};
   TransformProcessType(&psn, kProcessTransformToForegroundApplication);
+
+  NSApplication.sharedApplication.mainMenu = BuildMainMenu();
 }
