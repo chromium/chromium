@@ -20,6 +20,9 @@ const TEST_FAVICON_2 = getFaviconForPageURL(TEST_URL_2, false);
 const TEST_FAVICON_3 = getFaviconForPageURL(TEST_URL_3, false);
 const TEST_FAVICON_4 = getFaviconForPageURL(TEST_URL_4, false);
 
+const TEST_IMAGE_URL_1 = 'data:image/png;base64,AAAA';
+const TEST_IMAGE_URL_2 = 'data:image/png;base64,BBBB';
+
 suite('OrganizerFaviconTest', () => {
   let element: OrganizerFaviconElement;
 
@@ -71,6 +74,39 @@ suite('OrganizerFaviconTest', () => {
 
     assertEquals(TEST_FAVICON_3, element.$.firstFavicon.style.backgroundImage);
     assertEquals(TEST_FAVICON_4, secondFavicon.style.backgroundImage);
+  });
+
+  test('renders data URLs instead of looking up favicons', async () => {
+    element.url = TEST_IMAGE_URL_1;
+    element.secondaryUrl = TEST_IMAGE_URL_2;
+    await microtasksFinished();
+
+    const secondFavicon =
+        element.shadowRoot.querySelector<HTMLElement>('#secondFavicon');
+    assertTrue(!!secondFavicon);
+    assertEquals(
+        `url("${TEST_IMAGE_URL_1}")`,
+        element.$.firstFavicon.style.backgroundImage);
+    assertEquals(
+        `url("${TEST_IMAGE_URL_2}")`, secondFavicon.style.backgroundImage);
+    assertTrue(hasStyle(element.$.firstFavicon, 'background-size', '16px'));
+    assertTrue(hasStyle(secondFavicon, 'background-size', '16px'));
+    assertFalse(element.$.firstFavicon.classList.contains('ntp'));
+
+    element.url = TEST_URL_1;
+    element.secondaryUrl = TEST_URL_2;
+    await microtasksFinished();
+
+    assertEquals(TEST_FAVICON_1, element.$.firstFavicon.style.backgroundImage);
+    assertEquals(TEST_FAVICON_2, secondFavicon.style.backgroundImage);
+
+    const dataPageUrl = 'data:text/html,<h1>Hi</h1>';
+    element.url = dataPageUrl;
+    await microtasksFinished();
+
+    assertEquals(
+        getFaviconForPageURL(dataPageUrl, false),
+        element.$.firstFavicon.style.backgroundImage);
   });
 
   test('default stacking orientation is horizontal', () => {

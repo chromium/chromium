@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {getFaviconForPageURL} from '//resources/js/icon.js';
+import {getFaviconForPageURL, getUrlForCss} from '//resources/js/icon.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 
 import {getCss} from './organizer_favicon.css.js';
@@ -58,7 +58,11 @@ export class OrganizerFaviconElement extends CrLitElement {
     };
   }
 
+  // Page URL to look up the favicon for, or a data:image/ URL of the favicon
+  // image to render directly. Data image URLs are the only supported form of
+  // favicon image.
   accessor url: string = '';
+  // Same as `url`, for the second favicon.
   accessor secondaryUrl: string = '';
   accessor stackVertically: boolean = false;
 
@@ -69,6 +73,9 @@ export class OrganizerFaviconElement extends CrLitElement {
   protected getFaviconStyle_(url: string): string {
     if (!url) {
       return '';
+    }
+    if (url.startsWith('data:image/')) {
+      return `background-image: ${getUrlForCss(url)};`;
     }
     const favicon = getFaviconForPageURL(url, false);
     const property = isNtpUrl(url) ? 'mask-image' : 'background-image';

@@ -27,6 +27,7 @@
 .favicons .favicon {
   background-position: center center;
   background-repeat: no-repeat;
+  background-size: var(--organizer-favicon-size_);
   box-sizing: border-box;
   height: var(--organizer-favicon-size_);
   mask-position: center center;
