@@ -605,9 +605,10 @@ void NativeWidgetMac::InitModalType(ui::mojom::ModalType modal_type) {
   // A peculiarity of the constrained window framework is that it permits a
   // dialog of ModalType::kWindow to have a null parent window; falling back to
   // a non-modal window in this case.
-  CHECK(
-      ns_window_host_->parent() || modal_type == ui::mojom::ModalType::kWindow,
-      base::NotFatalUntil::M163);
+  // TODO(crbug.com/591979702): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(ns_window_host_->parent() ||
+         modal_type == ui::mojom::ModalType::kWindow);
 
   // Everything happens upon show.
 }
