@@ -2310,6 +2310,7 @@ source_set("blink_platform_unittests_sources") {
     "exported/file_path_conversion_test.cc",
     "exported/page_zoom_test.cc",
     "exported/video_capture/web_video_capture_impl_manager_test.cc",
+    "exported/web_audio_bus_test.cc",
     "exported/web_icon_sizes_parser_test.cc",
     "exported/web_screen_info_test.cc",
     "exported/web_string_test.cc",

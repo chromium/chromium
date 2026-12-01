@@ -46,9 +46,7 @@ bool WebAudioBus::TryInitialize(unsigned number_of_channels,
   }
   audio_bus->SetSampleRate(sample_rate);
 
-  if (private_) {
-    private_->Release();
-  }
+  Reset();
 
   audio_bus->AddRef();
   private_ = audio_bus.get();
@@ -65,8 +63,9 @@ void WebAudioBus::ResizeSmaller(size_t new_length) {
 
 void WebAudioBus::Reset() {
   if (private_) {
-    private_->Release();
+    AudioBus* old_private = private_.get();
     private_ = nullptr;
+    old_private->Release();
   }
 }
 
