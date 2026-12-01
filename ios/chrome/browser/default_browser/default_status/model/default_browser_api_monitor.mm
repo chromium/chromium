@@ -4,25 +4,21 @@
 
 #import "ios/chrome/browser/default_browser/default_status/model/default_browser_api_monitor.h"
 
-#import <UIKit/UIKit.h>
-
+#import <memory>
 #import <optional>
 #import <string_view>
-#import <utility>
 
 #import "base/check.h"
 #import "base/check_deref.h"
 #import "base/check_is_test.h"
-#import "base/functional/bind.h"
-#import "base/functional/callback.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/rand_util.h"
 #import "base/strings/stringprintf.h"
 #import "base/time/time.h"
 #import "components/prefs/pref_registry_simple.h"
 #import "components/prefs/pref_service.h"
+#import "ios/chrome/browser/default_browser/default_status/model/default_browser_api_call_tracker.h"
 #import "ios/chrome/browser/default_browser/default_status/model/default_status_types.h"
-#import "ios/chrome/browser/default_browser/model/utils.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/utils/first_run_util.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
@@ -50,9 +46,9 @@ constexpr base::TimeDelta kMinimumNewClientFirstRunAge = base::Days(28);
 // status system API call.
 constexpr std::string_view kDefaultStatusAPICohort = "DefaultStatusAPICohort";
 
-// The timestamp of the last successful call to the default status API. A
-// successful call is one that does not yield an error, regardless of the
-// default status result.
+// The timestamp of the last successful monitoring call, i.e. the last default
+// status API call made by the periodic cohort check that did not yield an
+// error, regardless of the default status result.
 constexpr std::string_view kDefaultStatusAPILastSuccessfulCall =
     "DefaultStatusAPILastSuccessfulCall";
 
@@ -61,47 +57,21 @@ constexpr std::string_view kDefaultStatusAPILastSuccessfulCall =
 constexpr std::string_view kDefaultStatusAPINextRetry =
     "DefaultStatusAPINextRetry";
 
-// The result of the last successful default status API call. The value is of
-// type `DefaultStatusAPIResult` and defaults to
-// `DefaultStatusAPIResult::kUnknown`.
+// The result of the last successful monitoring call. The value is of type
+// `DefaultStatusAPIResult` and defaults to `DefaultStatusAPIResult::kUnknown`.
 constexpr std::string_view kDefaultStatusAPIResult = "DefaultStatusAPIResult";
 
-// Compares the system default status and the heuristic default status.
-DefaultStatusHeuristicAssessment AssessHeuristic(bool system_is_default,
-                                                 bool heuristic_is_default) {
-  if (heuristic_is_default) {
-    return system_is_default ? DefaultStatusHeuristicAssessment::kTruePositive
-                             : DefaultStatusHeuristicAssessment::kFalsePositive;
-  }
-  return system_is_default ? DefaultStatusHeuristicAssessment::kFalseNegative
-                           : DefaultStatusHeuristicAssessment::kTrueNegative;
-}
-
-// Records the number of days left in the system call cooldown period.
-void RecordCooldownErrorDaysLeft(int days_left) {
-  base::UmaHistogramCounts1000("IOS.DefaultStatusAPI.CooldownError.DaysLeft",
-                               days_left);
-}
-
-// Records how many days have passed since the last successful default status
-// API call.
-void RecordDaysSinceLastSuccessfulCall(int days) {
+// Records how many days have passed since the last successful monitoring call.
+void RecordDaysSinceLastSuccessfulMonitoringCall(int days) {
   base::UmaHistogramCounts1000(
       "IOS.DefaultStatusAPI.DaysSinceLastSuccessfulCall", days);
 }
 
-// Records the outcome type (error or success) of the default status API call.
-void RecordDefaultStatusAPIOutcomeType(
-    DefaultStatusAPIOutcomeType outcome_type) {
-  base::UmaHistogramEnumeration("IOS.DefaultStatusAPI.OutcomeType",
-                                outcome_type);
-}
-
-// Records the result of a successful default status API call to cohort
-// histograms.
-void RecordDefaultStatusAPIResult(bool is_default,
-                                  int cohort_number,
-                                  bool is_within_cohort_window) {
+// Records the default status returned by a successful monitoring call to the
+// overall, per-cohort and strict cohort histograms.
+void RecordMonitoringResult(bool is_default,
+                            int cohort_number,
+                            bool is_within_cohort_window) {
   DUMP_WILL_BE_CHECK(cohort_number >= 1 && cohort_number <= kCohortCount);
 
   base::UmaHistogramBoolean("IOS.DefaultStatusAPI.IsDefaultBrowser",
@@ -117,32 +87,11 @@ void RecordDefaultStatusAPIResult(bool is_default,
   }
 }
 
-// Records the default status retention since the last successful default status
-// API call.
+// Records the default status retention since the last successful monitoring
+// call.
 void RecordDefaultStatusRetention(DefaultStatusRetention retention) {
   base::UmaHistogramEnumeration("IOS.DefaultStatusAPI.DefaultStatusRetention",
                                 retention);
-}
-
-// Records the difference between `is_default_in_system_api` and Chrome's
-// heuristics across lookback windows.
-void RecordHeuristicAssessments(bool is_default_in_system_api) {
-  static constexpr int kLookbackWindowsInDays[] = {1, 3, 7, 14, 21, 28, 35, 42};
-  for (int days : kLookbackWindowsInDays) {
-    DefaultStatusHeuristicAssessment assessment = AssessHeuristic(
-        is_default_in_system_api, IsChromeLikelyDefaultBrowserXDays(days));
-    base::UmaHistogramEnumeration(
-        base::StringPrintf("IOS.DefaultStatusAPI.HeuristicAssessment%d", days),
-        assessment);
-  }
-}
-
-// Queries the real `UIApplication` default status API.
-UIApplicationCategoryDefaultStatus QuerySystemDefaultStatus(NSError** error)
-    API_AVAILABLE(ios(18.4)) {
-  return [[UIApplication sharedApplication]
-      defaultStatusForCategory:UIApplicationCategoryWebBrowser
-                         error:error];
 }
 
 // Returns true if the current client is too recent (based on time since
@@ -226,21 +175,6 @@ void AssignNewCohortIfNeeded(PrefService* local_state,
   local_state->SetTime(kDefaultStatusAPINextRetry, next_retry);
 }
 
-// Converts `system_enum` to `DefaultStatusAPIResult`.
-DefaultStatusAPIResult SystemToLocalEnum(
-    UIApplicationCategoryDefaultStatus system_enum) API_AVAILABLE(ios(18.4)) {
-  switch (system_enum) {
-    case UIApplicationCategoryDefaultStatusIsDefault:
-      return DefaultStatusAPIResult::kIsDefault;
-    case UIApplicationCategoryDefaultStatusNotDefault:
-      return DefaultStatusAPIResult::kIsNotDefault;
-    case UIApplicationCategoryDefaultStatusUnavailable:
-      return DefaultStatusAPIResult::kUnknown;
-    default:
-      return DefaultStatusAPIResult::kUnknown;
-  }
-}
-
 // Returns the retention type based on `previous` and `current`.
 DefaultStatusRetention DetermineRetentionStatus(
     DefaultStatusAPIResult previous,
@@ -257,12 +191,11 @@ DefaultStatusRetention DetermineRetentionStatus(
              : DefaultStatusRetention::kRemainedNonDefault;
 }
 
-// Invokes `system_call` if the client is outside the cooldown period and logs
-// the resulting metrics and prefs.
+// Queries `call_tracker` if the client is outside the cooldown period and logs
+// the resulting monitoring metrics and prefs.
 void QueryDefaultStatusIfReadyAndLogResults(
     PrefService* local_state,
-    base::OnceCallback<UIApplicationCategoryDefaultStatus(NSError**)>
-        system_call) API_AVAILABLE(ios(18.4)) {
+    DefaultBrowserAPICallTracker& call_tracker) {
   int cohort_number = local_state->GetInteger(kDefaultStatusAPICohort);
   DUMP_WILL_BE_CHECK(cohort_number > 0 && cohort_number <= kCohortCount);
 
@@ -272,35 +205,20 @@ void QueryDefaultStatusIfReadyAndLogResults(
     return;
   }
 
-  NSError* error = nil;
-  UIApplicationCategoryDefaultStatus default_status =
-      std::move(system_call).Run(&error);
-
-  if (error) {
-    if (error.code == UIApplicationCategoryDefaultErrorRateLimited) {
-      DUMP_WILL_BE_CHECK(
-          error.userInfo
-              [UIApplicationCategoryDefaultRetryAvailabilityDateErrorKey] !=
-          nil);
-      RecordDefaultStatusAPIOutcomeType(
-          DefaultStatusAPIOutcomeType::kCooldownError);
-      next_retry = base::Time::FromNSDate(
-          error.userInfo
-              [UIApplicationCategoryDefaultRetryAvailabilityDateErrorKey]);
-      local_state->SetTime(kDefaultStatusAPINextRetry, next_retry);
-      int days_left = (next_retry - now).InDays();
-      RecordCooldownErrorDaysLeft(days_left);
-    } else {
-      RecordDefaultStatusAPIOutcomeType(
-          DefaultStatusAPIOutcomeType::kOtherError);
+  DefaultBrowserAPISystemResult system_result = call_tracker.MakeAPICall();
+  if (!system_result.has_value()) {
+    const DefaultBrowserAPISystemFailure& failure = system_result.error();
+    if (failure.error == DefaultBrowserAPISystemError::kRateLimited &&
+        !failure.retry_time.is_null()) {
+      local_state->SetTime(kDefaultStatusAPINextRetry, failure.retry_time);
     }
     return;
   }
 
-  RecordDefaultStatusAPIOutcomeType(DefaultStatusAPIOutcomeType::kSuccess);
-
-  DefaultStatusAPIResult current_result = SystemToLocalEnum(default_status);
-  DUMP_WILL_BE_CHECK(current_result != DefaultStatusAPIResult::kUnknown);
+  const bool is_default = system_result.value();
+  DefaultStatusAPIResult current_result =
+      is_default ? DefaultStatusAPIResult::kIsDefault
+                 : DefaultStatusAPIResult::kIsNotDefault;
 
   base::Time cohort_start =
       GetCohortNextStartDate(cohort_number, /*after_current_month=*/false);
@@ -308,17 +226,15 @@ void QueryDefaultStatusIfReadyAndLogResults(
   base::Time next_cohort_start =
       GetCohortNextStartDate(next_cohort_number, /*after_current_month=*/false);
   bool is_within_cohort_window = now >= cohort_start && now < next_cohort_start;
-  bool is_default = current_result == DefaultStatusAPIResult::kIsDefault;
-  RecordDefaultStatusAPIResult(is_default, cohort_number,
-                               is_within_cohort_window);
-  RecordHeuristicAssessments(is_default);
+  RecordMonitoringResult(is_default, cohort_number, is_within_cohort_window);
 
   DefaultStatusAPIResult previous_result = static_cast<DefaultStatusAPIResult>(
       local_state->GetInteger(kDefaultStatusAPIResult));
   if (previous_result != DefaultStatusAPIResult::kUnknown) {
     base::Time last_successful_call =
         local_state->GetTime(kDefaultStatusAPILastSuccessfulCall);
-    RecordDaysSinceLastSuccessfulCall((now - last_successful_call).InDays());
+    RecordDaysSinceLastSuccessfulMonitoringCall(
+        (now - last_successful_call).InDays());
     RecordDefaultStatusRetention(
         DetermineRetentionStatus(previous_result, current_result));
   }
@@ -332,23 +248,23 @@ void QueryDefaultStatusIfReadyAndLogResults(
 }
 
 // Runs the default status check pipeline for `local_state`.
-void RunDefaultStatusCheck(
-    PrefService* local_state,
-    base::OnceCallback<UIApplicationCategoryDefaultStatus(NSError**)>
-        system_call,
-    std::optional<int> cohort_override) API_AVAILABLE(ios(18.4)) {
+void RunDefaultStatusCheck(PrefService* local_state,
+                           DefaultBrowserAPICallTracker& call_tracker,
+                           std::optional<int> cohort_override) {
   if (IsNewClient() || !IsRunDefaultStatusCheckEnabled()) {
     return;
   }
 
   AssignNewCohortIfNeeded(local_state, cohort_override);
-  QueryDefaultStatusIfReadyAndLogResults(local_state, std::move(system_call));
+  QueryDefaultStatusIfReadyAndLogResults(local_state, call_tracker);
 }
 
 }  // namespace
 
-DefaultBrowserAPIMonitor::DefaultBrowserAPIMonitor(PrefService& local_state)
-    : local_state_(local_state) {}
+DefaultBrowserAPIMonitor::DefaultBrowserAPIMonitor(
+    PrefService& local_state,
+    DefaultBrowserAPICallTracker& call_tracker)
+    : local_state_(local_state), call_tracker_(call_tracker) {}
 
 DefaultBrowserAPIMonitor::~DefaultBrowserAPIMonitor() = default;
 
@@ -364,24 +280,23 @@ void DefaultBrowserAPIMonitor::RegisterLocalStatePrefs(
 }
 
 void DefaultBrowserAPIMonitor::RunCohortCheckIfDue() {
-  RunDefaultStatusCheck(&local_state_.get(),
-                        base::BindOnce(&QuerySystemDefaultStatus),
+  RunDefaultStatusCheck(&local_state_.get(), *call_tracker_,
                         /*cohort_override=*/std::nullopt);
 }
 
 void DefaultBrowserAPIMonitor::RunCohortCheckIfDueForTesting(
-    base::OnceCallback<UIApplicationCategoryDefaultStatus(NSError**)>
-        system_call,
-    std::optional<int> cohort_override) {
+    int cohort_override) {
   CHECK_IS_TEST();
-  RunDefaultStatusCheck(&local_state_.get(), std::move(system_call),
-                        cohort_override);
+  RunDefaultStatusCheck(&local_state_.get(), *call_tracker_, cohort_override);
 }
 
 void TriggerDefaultStatusCheck() {
-  if (@available(iOS 18.4, *)) {
-    DefaultBrowserAPIMonitor monitor(
-        CHECK_DEREF(GetApplicationContext()->GetLocalState()));
-    monitor.RunCohortCheckIfDue();
+  std::unique_ptr<DefaultBrowserAPICallTracker> call_tracker =
+      DefaultBrowserAPICallTracker::CreateIfAvailable();
+  if (!call_tracker) {
+    return;
   }
+  DefaultBrowserAPIMonitor monitor(
+      CHECK_DEREF(GetApplicationContext()->GetLocalState()), *call_tracker);
+  monitor.RunCohortCheckIfDue();
 }

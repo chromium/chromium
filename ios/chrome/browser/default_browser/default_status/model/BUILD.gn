@@ -9,6 +9,9 @@ assert(target_environment != "catalyst")
 
 source_set("model") {
   sources = [
+    "default_browser_api_call_tracker.h",
+    "default_browser_api_call_tracker.mm",
+    "default_browser_api_call_tracker_testing.h",
     "default_browser_api_monitor.h",
     "default_browser_api_monitor.mm",
     "default_status_types.h",
@@ -21,11 +24,15 @@ source_set("model") {
     "//ios/chrome/browser/shared/public/features",
   ]
   public_deps = [ "//base" ]
+  frameworks = [ "UIKit.framework" ]
 }
 
 source_set("unit_tests") {
   testonly = true
-  sources = [ "default_browser_api_monitor_unittest.mm" ]
+  sources = [
+    "default_browser_api_call_tracker_unittest.mm",
+    "default_browser_api_monitor_unittest.mm",
+  ]
   deps = [
     ":model",
     "//base/test:test_support",
@@ -36,4 +43,5 @@ source_set("unit_tests") {
     "//ios/chrome/browser/shared/public/features",
     "//testing/gtest",
   ]
+  frameworks = [ "UIKit.framework" ]
 }

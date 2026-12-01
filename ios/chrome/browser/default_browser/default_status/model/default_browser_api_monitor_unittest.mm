@@ -4,20 +4,20 @@
 
 #import "ios/chrome/browser/default_browser/default_status/model/default_browser_api_monitor.h"
 
-#import <UIKit/UIKit.h>
-
+#import <memory>
 #import <optional>
+#import <utility>
 
 #import "base/functional/bind.h"
-#import "base/functional/callback.h"
 #import "base/strings/stringprintf.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/time/time.h"
 #import "base/time/time_override.h"
+#import "base/types/expected.h"
 #import "components/prefs/testing_pref_service.h"
+#import "ios/chrome/browser/default_browser/default_status/model/default_browser_api_call_tracker.h"
 #import "ios/chrome/browser/default_browser/default_status/model/default_status_types.h"
-#import "ios/chrome/browser/default_browser/model/utils.h"
 #import "ios/chrome/browser/default_browser/model/utils_test_support.h"
 #import "ios/chrome/browser/shared/model/utils/first_run_test_util.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
@@ -62,22 +62,56 @@ void ExpectSuccessHistogramsToHaveNoSamples(
       "IOS.DefaultStatusAPI.HeuristicAssessment42", 0);
 }
 
-// Returns a system status callback that fails the test if invoked.
-base::OnceCallback<UIApplicationCategoryDefaultStatus(NSError**)>
-UnexpectedSystemCall() API_AVAILABLE(ios(18.4)) {
-  return base::BindOnce([](NSError** error) {
-    ADD_FAILURE() << "Unexpected system status query.";
-    return UIApplicationCategoryDefaultStatusUnavailable;
-  });
-}
+// Configurable fake for `DefaultBrowserAPISystemCall` that fails the test on
+// any unscheduled invocation.
+class FakeDefaultBrowserSystemCall {
+ public:
+  FakeDefaultBrowserSystemCall() = default;
+  FakeDefaultBrowserSystemCall(const FakeDefaultBrowserSystemCall&) = delete;
+  FakeDefaultBrowserSystemCall& operator=(const FakeDefaultBrowserSystemCall&) =
+      delete;
 
-// Returns a system status callback that succeeds with `status`.
-base::OnceCallback<UIApplicationCategoryDefaultStatus(NSError**)>
-SucceedingSystemCall(UIApplicationCategoryDefaultStatus status)
-    API_AVAILABLE(ios(18.4)) {
-  return base::BindOnce([](UIApplicationCategoryDefaultStatus result,
-                           NSError** error) { return result; },
-                        status);
+  ~FakeDefaultBrowserSystemCall() {
+    EXPECT_FALSE(next_result_.has_value())
+        << "Scheduled system status result was never queried.";
+  }
+
+  DefaultBrowserAPISystemCall AsCallback() {
+    // Unretained is safe because the fake outlives the call tracker that holds
+    // this callback.
+    return base::BindRepeating(&FakeDefaultBrowserSystemCall::Invoke,
+                               base::Unretained(this));
+  }
+
+  void SetNextResult(DefaultBrowserAPISystemResult result) {
+    ASSERT_FALSE(next_result_.has_value())
+        << "Previously scheduled system status result was never queried.";
+    next_result_ = std::move(result);
+  }
+
+ private:
+  DefaultBrowserAPISystemResult Invoke() {
+    if (!next_result_.has_value()) {
+      ADD_FAILURE() << "Unexpected system status query.";
+      return base::unexpected(DefaultBrowserAPISystemFailure{
+          .error = DefaultBrowserAPISystemError::kUnavailable});
+    }
+    DefaultBrowserAPISystemResult result = std::move(*next_result_);
+    next_result_.reset();
+    return result;
+  }
+
+  std::optional<DefaultBrowserAPISystemResult> next_result_;
+};
+
+// Returns a `DefaultBrowserAPISystemCall` that always succeeds with
+// `is_default`.
+DefaultBrowserAPISystemCall AlwaysSucceedingSystemCall(bool is_default) {
+  return base::BindRepeating(
+      [](bool answer) -> DefaultBrowserAPISystemResult {
+        return base::ok(answer);
+      },
+      is_default);
 }
 
 }  // namespace
@@ -92,7 +126,9 @@ class DefaultBrowserAPIMonitorTest : public PlatformTest {
         /*enabled_features=*/{kRunDefaultStatusCheck},
         /*disabled_features=*/{});
     DefaultBrowserAPIMonitor::RegisterLocalStatePrefs(pref_service_.registry());
-    monitor_.emplace(pref_service_);
+    call_tracker_ = DefaultBrowserAPICallTracker::CreateForTesting(
+        fake_system_call_.AsCallback());
+    monitor_.emplace(pref_service_, *call_tracker_);
     ForceFirstRunRecency(100);
   }
 
@@ -116,9 +152,12 @@ class DefaultBrowserAPIMonitorTest : public PlatformTest {
 
  protected:
   DefaultBrowserAPIMonitor& monitor() { return *monitor_; }
+  FakeDefaultBrowserSystemCall& fake_system_call() { return fake_system_call_; }
 
   base::test::ScopedFeatureList scoped_feature_list_;
   TestingPrefServiceSimple pref_service_;
+  FakeDefaultBrowserSystemCall fake_system_call_;
+  std::unique_ptr<DefaultBrowserAPICallTracker> call_tracker_;
   std::optional<DefaultBrowserAPIMonitor> monitor_;
   static base::Time now_override_;
 };
@@ -127,12 +166,7 @@ base::Time DefaultBrowserAPIMonitorTest::now_override_;
 
 // Tests that `RunCohortCheckIfDueForTesting` does not query the system API or
 // record metrics when `kRunDefaultStatusCheck` is disabled.
-TEST_F(DefaultBrowserAPIMonitorTest, DisabledFeatureDoesNotQuerySystem)
-API_AVAILABLE(ios(18.4)) {
-  if (!@available(iOS 18.4, *)) {
-    return;
-  }
-
+TEST_F(DefaultBrowserAPIMonitorTest, DisabledFeatureDoesNotQuerySystem) {
   base::test::ScopedFeatureList disabled_feature_list;
   disabled_feature_list.InitAndDisableFeature(kRunDefaultStatusCheck);
 
@@ -141,8 +175,7 @@ API_AVAILABLE(ios(18.4)) {
   SetNowFromUTCString("2025-01-15");
 
   base::HistogramTester histogram_tester;
-  monitor().RunCohortCheckIfDueForTesting(UnexpectedSystemCall(),
-                                          /*cohort_override=*/1);
+  monitor().RunCohortCheckIfDueForTesting(/*cohort_override=*/1);
 
   histogram_tester.ExpectTotalCount("IOS.DefaultStatusAPI.OutcomeType", 0);
   histogram_tester.ExpectTotalCount(
@@ -153,12 +186,8 @@ API_AVAILABLE(ios(18.4)) {
 // Tests that `RunCohortCheckIfDueForTesting` does not assign a cohort or query
 // the system API when the client completed First Run less than 28 days ago, and
 // proceeds once the client is at least 28 days old.
-TEST_F(DefaultBrowserAPIMonitorTest, NewClientDoesNotAssignCohortOrQuerySystem)
-API_AVAILABLE(ios(18.4)) {
-  if (!@available(iOS 18.4, *)) {
-    return;
-  }
-
+TEST_F(DefaultBrowserAPIMonitorTest,
+       NewClientDoesNotAssignCohortOrQuerySystem) {
   base::subtle::ScopedTimeClockOverrides time_override(
       &DefaultBrowserAPIMonitorTest::NowOverride, nullptr, nullptr);
   SetNowFromUTCString("2025-01-15");
@@ -167,14 +196,12 @@ API_AVAILABLE(ios(18.4)) {
 
   // Missing First Run sentinel is treated as a new client.
   ResetFirstRunSentinel();
-  monitor().RunCohortCheckIfDueForTesting(UnexpectedSystemCall(),
-                                          /*cohort_override=*/1);
+  monitor().RunCohortCheckIfDueForTesting(/*cohort_override=*/1);
   histogram_tester.ExpectTotalCount("IOS.DefaultStatusAPI.OutcomeType", 0);
 
   // 27 days since First Run is still below the 28-day threshold.
   ForceFirstRunRecency(27);
-  monitor().RunCohortCheckIfDueForTesting(UnexpectedSystemCall(),
-                                          /*cohort_override=*/1);
+  monitor().RunCohortCheckIfDueForTesting(/*cohort_override=*/1);
   histogram_tester.ExpectTotalCount("IOS.DefaultStatusAPI.OutcomeType", 0);
 
   // Advance to February and mark First Run as 29 days old. Because no cohort
@@ -182,9 +209,8 @@ API_AVAILABLE(ios(18.4)) {
   // effect and queries immediately in February.
   SetNowFromUTCString("2025-02-15");
   ForceFirstRunRecency(29);
-  monitor().RunCohortCheckIfDueForTesting(
-      SucceedingSystemCall(UIApplicationCategoryDefaultStatusIsDefault),
-      /*cohort_override=*/2);
+  fake_system_call().SetNextResult(base::ok(true));
+  monitor().RunCohortCheckIfDueForTesting(/*cohort_override=*/2);
 
   histogram_tester.ExpectBucketCount("IOS.DefaultStatusAPI.OutcomeType",
                                      DefaultStatusAPIOutcomeType::kSuccess, 1);
@@ -194,46 +220,33 @@ API_AVAILABLE(ios(18.4)) {
 
 // Tests that once a cohort is assigned, subsequent calls to
 // `RunCohortCheckIfDueForTesting` keep the existing cohort assignment.
-TEST_F(DefaultBrowserAPIMonitorTest, CohortAssignmentPersistsAcrossCalls)
-API_AVAILABLE(ios(18.4)) {
-  if (!@available(iOS 18.4, *)) {
-    return;
-  }
-
+TEST_F(DefaultBrowserAPIMonitorTest, CohortAssignmentPersistsAcrossCalls) {
   base::subtle::ScopedTimeClockOverrides time_override(
       &DefaultBrowserAPIMonitorTest::NowOverride, nullptr, nullptr);
   base::HistogramTester histogram_tester;
 
   // Assign Cohort 2 in January (before Cohort 2's February window).
   SetNowFromUTCString("2025-01-15");
-  monitor().RunCohortCheckIfDueForTesting(UnexpectedSystemCall(),
-                                          /*cohort_override=*/2);
+  monitor().RunCohortCheckIfDueForTesting(/*cohort_override=*/2);
 
   // Calling again in January with `cohort_override = 1` must not overwrite the
   // existing Cohort 2 assignment or trigger a January query.
-  monitor().RunCohortCheckIfDueForTesting(UnexpectedSystemCall(),
-                                          /*cohort_override=*/1);
+  monitor().RunCohortCheckIfDueForTesting(/*cohort_override=*/1);
   histogram_tester.ExpectTotalCount("IOS.DefaultStatusAPI.OutcomeType", 0);
 
   // In February, the persisted Cohort 2 assignment triggers as expected.
   SetNowFromUTCString("2025-02-15");
-  monitor().RunCohortCheckIfDueForTesting(
-      SucceedingSystemCall(UIApplicationCategoryDefaultStatusIsDefault),
-      /*cohort_override=*/1);
+  fake_system_call().SetNextResult(base::ok(true));
+  monitor().RunCohortCheckIfDueForTesting(/*cohort_override=*/1);
   histogram_tester.ExpectBucketCount(
       "IOS.DefaultStatusAPI.IsDefaultBrowser.Cohort2", true, 1);
   histogram_tester.ExpectTotalCount(
       "IOS.DefaultStatusAPI.IsDefaultBrowser.Cohort1", 0);
 }
 
-// Tests that omitting `cohort_override` randomly assigns a valid cohort in
-// `1..4` that queries the system API exactly once during a 4-month cycle.
-TEST_F(DefaultBrowserAPIMonitorTest, RandomCohortAssignmentQueriesWithinCycle)
-API_AVAILABLE(ios(18.4)) {
-  if (!@available(iOS 18.4, *)) {
-    return;
-  }
-
+// Tests that `RunCohortCheckIfDue` randomly assigns a valid cohort in `1..4`
+// that queries the system API exactly once during a 4-month cycle.
+TEST_F(DefaultBrowserAPIMonitorTest, RandomCohortAssignmentQueriesWithinCycle) {
   base::subtle::ScopedTimeClockOverrides time_override(
       &DefaultBrowserAPIMonitorTest::NowOverride, nullptr, nullptr);
 
@@ -245,14 +258,16 @@ API_AVAILABLE(ios(18.4)) {
     TestingPrefServiceSimple iteration_prefs;
     DefaultBrowserAPIMonitor::RegisterLocalStatePrefs(
         iteration_prefs.registry());
-    DefaultBrowserAPIMonitor iteration_monitor(iteration_prefs);
+    std::unique_ptr<DefaultBrowserAPICallTracker> iteration_call_tracker =
+        DefaultBrowserAPICallTracker::CreateForTesting(
+            AlwaysSucceedingSystemCall(/*is_default=*/true));
+    DefaultBrowserAPIMonitor iteration_monitor(iteration_prefs,
+                                               *iteration_call_tracker);
     base::HistogramTester histogram_tester;
 
     for (const char* date_str : kCycleDates) {
       SetNowFromUTCString(date_str);
-      iteration_monitor.RunCohortCheckIfDueForTesting(
-          SucceedingSystemCall(UIApplicationCategoryDefaultStatusIsDefault),
-          /*cohort_override=*/std::nullopt);
+      iteration_monitor.RunCohortCheckIfDue();
     }
 
     // Across the 4 months of a cycle, the assigned cohort must query exactly
@@ -269,12 +284,7 @@ API_AVAILABLE(ios(18.4)) {
 // month's cohort immediately queries the system API and schedules its next
 // retry for the 1st of the cohort's month in the next cycle (including year
 // rollover).
-TEST_F(DefaultBrowserAPIMonitorTest, CohortSchedulingWhenAssignedInOwnMonth)
-API_AVAILABLE(ios(18.4)) {
-  if (!@available(iOS 18.4, *)) {
-    return;
-  }
-
+TEST_F(DefaultBrowserAPIMonitorTest, CohortSchedulingWhenAssignedInOwnMonth) {
   base::subtle::ScopedTimeClockOverrides time_override(
       &DefaultBrowserAPIMonitorTest::NowOverride, nullptr, nullptr);
 
@@ -299,14 +309,17 @@ API_AVAILABLE(ios(18.4)) {
                                     test_case.next_window_start));
     TestingPrefServiceSimple case_prefs;
     DefaultBrowserAPIMonitor::RegisterLocalStatePrefs(case_prefs.registry());
-    DefaultBrowserAPIMonitor case_monitor(case_prefs);
+    FakeDefaultBrowserSystemCall case_system_call;
+    std::unique_ptr<DefaultBrowserAPICallTracker> case_call_tracker =
+        DefaultBrowserAPICallTracker::CreateForTesting(
+            case_system_call.AsCallback());
+    DefaultBrowserAPIMonitor case_monitor(case_prefs, *case_call_tracker);
     base::HistogramTester histogram_tester;
 
     // Initial check in the cohort's own month executes immediately.
     SetNowFromUTCString(test_case.assign_date);
-    case_monitor.RunCohortCheckIfDueForTesting(
-        SucceedingSystemCall(UIApplicationCategoryDefaultStatusIsDefault),
-        test_case.cohort);
+    case_system_call.SetNextResult(base::ok(true));
+    case_monitor.RunCohortCheckIfDueForTesting(test_case.cohort);
     histogram_tester.ExpectTotalCount("IOS.DefaultStatusAPI.OutcomeType", 1);
 
     base::Time next_window;
@@ -315,15 +328,13 @@ API_AVAILABLE(ios(18.4)) {
 
     // One day before the next cycle's window, the client is still on cooldown.
     SetNowOverride(next_window - base::Days(1));
-    case_monitor.RunCohortCheckIfDueForTesting(UnexpectedSystemCall(),
-                                               test_case.cohort);
+    case_monitor.RunCohortCheckIfDueForTesting(test_case.cohort);
     histogram_tester.ExpectTotalCount("IOS.DefaultStatusAPI.OutcomeType", 1);
 
     // On the exact first day of the next cycle's window, the query executes.
     SetNowOverride(next_window);
-    case_monitor.RunCohortCheckIfDueForTesting(
-        SucceedingSystemCall(UIApplicationCategoryDefaultStatusIsDefault),
-        test_case.cohort);
+    case_system_call.SetNextResult(base::ok(true));
+    case_monitor.RunCohortCheckIfDueForTesting(test_case.cohort);
     histogram_tester.ExpectTotalCount("IOS.DefaultStatusAPI.OutcomeType", 2);
   }
 }
@@ -332,12 +343,7 @@ API_AVAILABLE(ios(18.4)) {
 // current month, `RunCohortCheckIfDueForTesting` defers querying until the 1st
 // of the cohort's next reporting month (including year rollover).
 TEST_F(DefaultBrowserAPIMonitorTest,
-       CohortSchedulingWhenAssignedOutsideOwnMonth)
-API_AVAILABLE(ios(18.4)) {
-  if (!@available(iOS 18.4, *)) {
-    return;
-  }
-
+       CohortSchedulingWhenAssignedOutsideOwnMonth) {
   base::subtle::ScopedTimeClockOverrides time_override(
       &DefaultBrowserAPIMonitorTest::NowOverride, nullptr, nullptr);
 
@@ -404,14 +410,17 @@ API_AVAILABLE(ios(18.4)) {
                                     test_case.first_window_start));
     TestingPrefServiceSimple case_prefs;
     DefaultBrowserAPIMonitor::RegisterLocalStatePrefs(case_prefs.registry());
-    DefaultBrowserAPIMonitor case_monitor(case_prefs);
+    FakeDefaultBrowserSystemCall case_system_call;
+    std::unique_ptr<DefaultBrowserAPICallTracker> case_call_tracker =
+        DefaultBrowserAPICallTracker::CreateForTesting(
+            case_system_call.AsCallback());
+    DefaultBrowserAPIMonitor case_monitor(case_prefs, *case_call_tracker);
     base::HistogramTester histogram_tester;
 
     // Initial check outside the cohort's month assigns the cohort without
     // querying the system API.
     SetNowFromUTCString(test_case.assign_date);
-    case_monitor.RunCohortCheckIfDueForTesting(UnexpectedSystemCall(),
-                                               test_case.cohort);
+    case_monitor.RunCohortCheckIfDueForTesting(test_case.cohort);
     histogram_tester.ExpectTotalCount("IOS.DefaultStatusAPI.OutcomeType", 0);
 
     base::Time first_window;
@@ -420,15 +429,13 @@ API_AVAILABLE(ios(18.4)) {
 
     // One day before the cohort's first window, the client is still waiting.
     SetNowOverride(first_window - base::Days(1));
-    case_monitor.RunCohortCheckIfDueForTesting(UnexpectedSystemCall(),
-                                               test_case.cohort);
+    case_monitor.RunCohortCheckIfDueForTesting(test_case.cohort);
     histogram_tester.ExpectTotalCount("IOS.DefaultStatusAPI.OutcomeType", 0);
 
     // On the exact first day of the cohort's window, the query executes.
     SetNowOverride(first_window);
-    case_monitor.RunCohortCheckIfDueForTesting(
-        SucceedingSystemCall(UIApplicationCategoryDefaultStatusIsDefault),
-        test_case.cohort);
+    case_system_call.SetNextResult(base::ok(true));
+    case_monitor.RunCohortCheckIfDueForTesting(test_case.cohort);
     histogram_tester.ExpectTotalCount("IOS.DefaultStatusAPI.OutcomeType", 1);
   }
 }
@@ -438,12 +445,7 @@ API_AVAILABLE(ios(18.4)) {
 // rate-limited error, suppresses calls during the cooldown period, and retries
 // once the retry date is reached.
 TEST_F(DefaultBrowserAPIMonitorTest,
-       SystemCooldownErrorSchedulesRetryAndRecordsDaysLeft)
-API_AVAILABLE(ios(18.4)) {
-  if (!@available(iOS 18.4, *)) {
-    return;
-  }
-
+       SystemCooldownErrorSchedulesRetryAndRecordsDaysLeft) {
   base::subtle::ScopedTimeClockOverrides time_override(
       &DefaultBrowserAPIMonitorTest::NowOverride, nullptr, nullptr);
   SetNowFromUTCString("2025-01-15");
@@ -451,21 +453,11 @@ API_AVAILABLE(ios(18.4)) {
   base::HistogramTester histogram_tester;
   base::Time retry_date = base::Time::Now() + base::Days(100);
 
-  monitor().RunCohortCheckIfDueForTesting(
-      base::BindOnce(
-          [](base::Time target_retry, NSError** error) {
-            NSDictionary* error_info = @{
-              UIApplicationCategoryDefaultRetryAvailabilityDateErrorKey :
-                  target_retry.ToNSDate()
-            };
-            *error = [NSError
-                errorWithDomain:UIApplicationCategoryDefaultErrorDomain
-                           code:UIApplicationCategoryDefaultErrorRateLimited
-                       userInfo:error_info];
-            return UIApplicationCategoryDefaultStatusUnavailable;
-          },
-          retry_date),
-      /*cohort_override=*/1);
+  fake_system_call().SetNextResult(
+      base::unexpected(DefaultBrowserAPISystemFailure{
+          .error = DefaultBrowserAPISystemError::kRateLimited,
+          .retry_time = retry_date}));
+  monitor().RunCohortCheckIfDueForTesting(/*cohort_override=*/1);
 
   histogram_tester.ExpectUniqueSample(
       "IOS.DefaultStatusAPI.OutcomeType",
@@ -476,15 +468,42 @@ API_AVAILABLE(ios(18.4)) {
 
   // Calling before `retry_date` does not invoke the system callback.
   SetNowOverride(retry_date - base::Days(1));
-  monitor().RunCohortCheckIfDueForTesting(UnexpectedSystemCall(),
-                                          /*cohort_override=*/1);
+  monitor().RunCohortCheckIfDueForTesting(/*cohort_override=*/1);
   histogram_tester.ExpectTotalCount("IOS.DefaultStatusAPI.OutcomeType", 1);
 
   // Calling at `retry_date` invokes the system callback.
   SetNowOverride(retry_date);
-  monitor().RunCohortCheckIfDueForTesting(
-      SucceedingSystemCall(UIApplicationCategoryDefaultStatusIsDefault),
-      /*cohort_override=*/1);
+  fake_system_call().SetNextResult(base::ok(true));
+  monitor().RunCohortCheckIfDueForTesting(/*cohort_override=*/1);
+  histogram_tester.ExpectTotalCount("IOS.DefaultStatusAPI.OutcomeType", 2);
+  histogram_tester.ExpectBucketCount("IOS.DefaultStatusAPI.OutcomeType",
+                                     DefaultStatusAPIOutcomeType::kSuccess, 1);
+}
+
+// Tests that a rate-limited error without a retry date records `kCooldownError`
+// without recording `CooldownError.DaysLeft` or advancing the retry timestamp.
+TEST_F(DefaultBrowserAPIMonitorTest,
+       SystemCooldownErrorWithoutRetryDateAllowsImmediateRetry) {
+  base::subtle::ScopedTimeClockOverrides time_override(
+      &DefaultBrowserAPIMonitorTest::NowOverride, nullptr, nullptr);
+  SetNowFromUTCString("2025-01-15");
+
+  base::HistogramTester histogram_tester;
+  fake_system_call().SetNextResult(
+      base::unexpected(DefaultBrowserAPISystemFailure{
+          .error = DefaultBrowserAPISystemError::kRateLimited}));
+  monitor().RunCohortCheckIfDueForTesting(/*cohort_override=*/1);
+
+  histogram_tester.ExpectUniqueSample(
+      "IOS.DefaultStatusAPI.OutcomeType",
+      DefaultStatusAPIOutcomeType::kCooldownError, 1);
+  histogram_tester.ExpectTotalCount(
+      "IOS.DefaultStatusAPI.CooldownError.DaysLeft", 0);
+  ExpectSuccessHistogramsToHaveNoSamples(histogram_tester);
+
+  // Because no retry date was provided, the next check retries immediately.
+  fake_system_call().SetNextResult(base::ok(true));
+  monitor().RunCohortCheckIfDueForTesting(/*cohort_override=*/1);
   histogram_tester.ExpectTotalCount("IOS.DefaultStatusAPI.OutcomeType", 2);
   histogram_tester.ExpectBucketCount("IOS.DefaultStatusAPI.OutcomeType",
                                      DefaultStatusAPIOutcomeType::kSuccess, 1);
@@ -493,28 +512,16 @@ API_AVAILABLE(ios(18.4)) {
 // Tests that `RunCohortCheckIfDueForTesting` records `kOtherError` when the
 // system API returns an unknown error and allows retrying on the next check
 // without advancing the cooldown timestamp.
-TEST_F(DefaultBrowserAPIMonitorTest, SystemUnknownErrorDoesNotAdvanceCooldown)
-API_AVAILABLE(ios(18.4)) {
-  if (!@available(iOS 18.4, *)) {
-    return;
-  }
-
+TEST_F(DefaultBrowserAPIMonitorTest, SystemUnknownErrorDoesNotAdvanceCooldown) {
   base::subtle::ScopedTimeClockOverrides time_override(
       &DefaultBrowserAPIMonitorTest::NowOverride, nullptr, nullptr);
   SetNowFromUTCString("2025-01-15");
 
   base::HistogramTester histogram_tester;
-  monitor().RunCohortCheckIfDueForTesting(
-      base::BindOnce([](NSError** error) {
-        *error =
-            [NSError errorWithDomain:UIApplicationCategoryDefaultErrorDomain
-                                code:123456
-                            userInfo:@{
-                              @"Fake" : @42
-                            }];
-        return UIApplicationCategoryDefaultStatusUnavailable;
-      }),
-      /*cohort_override=*/1);
+  fake_system_call().SetNextResult(
+      base::unexpected(DefaultBrowserAPISystemFailure{
+          .error = DefaultBrowserAPISystemError::kOther}));
+  monitor().RunCohortCheckIfDueForTesting(/*cohort_override=*/1);
 
   histogram_tester.ExpectUniqueSample("IOS.DefaultStatusAPI.OutcomeType",
                                       DefaultStatusAPIOutcomeType::kOtherError,
@@ -525,32 +532,52 @@ API_AVAILABLE(ios(18.4)) {
 
   // Because the unknown error did not advance the retry timestamp, a subsequent
   // check at the same timestamp immediately retries the system call.
-  monitor().RunCohortCheckIfDueForTesting(
-      SucceedingSystemCall(UIApplicationCategoryDefaultStatusIsDefault),
-      /*cohort_override=*/1);
+  fake_system_call().SetNextResult(base::ok(true));
+  monitor().RunCohortCheckIfDueForTesting(/*cohort_override=*/1);
   histogram_tester.ExpectTotalCount("IOS.DefaultStatusAPI.OutcomeType", 2);
   histogram_tester.ExpectBucketCount("IOS.DefaultStatusAPI.OutcomeType",
                                      DefaultStatusAPIOutcomeType::kSuccess, 1);
+}
+
+// Tests that `RunCohortCheckIfDueForTesting` records no metrics and does not
+// advance the schedule when the call tracker reports the system API as
+// unavailable, so the check queries again on the next opportunity.
+TEST_F(DefaultBrowserAPIMonitorTest,
+       SystemUnavailableDoesNotRecordOrAdvanceSchedule) {
+  base::subtle::ScopedTimeClockOverrides time_override(
+      &DefaultBrowserAPIMonitorTest::NowOverride, nullptr, nullptr);
+  SetNowFromUTCString("2025-01-15");
+
+  base::HistogramTester histogram_tester;
+  fake_system_call().SetNextResult(
+      base::unexpected(DefaultBrowserAPISystemFailure{
+          .error = DefaultBrowserAPISystemError::kUnavailable}));
+  monitor().RunCohortCheckIfDueForTesting(/*cohort_override=*/1);
+
+  histogram_tester.ExpectTotalCount("IOS.DefaultStatusAPI.OutcomeType", 0);
+  histogram_tester.ExpectTotalCount(
+      "IOS.DefaultStatusAPI.CooldownError.DaysLeft", 0);
+  ExpectSuccessHistogramsToHaveNoSamples(histogram_tester);
+
+  // Because the schedule was not advanced, the next check queries again.
+  fake_system_call().SetNextResult(base::ok(true));
+  monitor().RunCohortCheckIfDueForTesting(/*cohort_override=*/1);
+  histogram_tester.ExpectUniqueSample("IOS.DefaultStatusAPI.OutcomeType",
+                                      DefaultStatusAPIOutcomeType::kSuccess, 1);
 }
 
 // Tests that a first-time successful query for Cohort 1 inside its reporting
 // window records `kSuccess`, `IsDefaultBrowser`, `IsDefaultBrowser.Cohort1`,
 // `IsDefaultBrowser.StrictCohorts`, and heuristic assessments, without
 // recording `DaysSinceLastSuccessfulCall` or `DefaultStatusRetention`.
-TEST_F(DefaultBrowserAPIMonitorTest, StrictCohort1IsDefaultFirstTime)
-API_AVAILABLE(ios(18.4)) {
-  if (!@available(iOS 18.4, *)) {
-    return;
-  }
-
+TEST_F(DefaultBrowserAPIMonitorTest, StrictCohort1IsDefaultFirstTime) {
   base::subtle::ScopedTimeClockOverrides time_override(
       &DefaultBrowserAPIMonitorTest::NowOverride, nullptr, nullptr);
   SetNowFromUTCString("2025-01-15");
 
   base::HistogramTester histogram_tester;
-  monitor().RunCohortCheckIfDueForTesting(
-      SucceedingSystemCall(UIApplicationCategoryDefaultStatusIsDefault),
-      /*cohort_override=*/1);
+  fake_system_call().SetNextResult(base::ok(true));
+  monitor().RunCohortCheckIfDueForTesting(/*cohort_override=*/1);
 
   histogram_tester.ExpectUniqueSample("IOS.DefaultStatusAPI.OutcomeType",
                                       DefaultStatusAPIOutcomeType::kSuccess, 1);
@@ -594,29 +621,22 @@ API_AVAILABLE(ios(18.4)) {
 // logs `IsDefaultBrowser` and `IsDefaultBrowser.Cohort2` without logging
 // `IsDefaultBrowser.StrictCohorts`, and schedules its next retry for Cohort 2's
 // next reporting window.
-TEST_F(DefaultBrowserAPIMonitorTest, NonStrictCohort2IsNotDefaultRecurring)
-API_AVAILABLE(ios(18.4)) {
-  if (!@available(iOS 18.4, *)) {
-    return;
-  }
-
+TEST_F(DefaultBrowserAPIMonitorTest, NonStrictCohort2IsNotDefaultRecurring) {
   base::subtle::ScopedTimeClockOverrides time_override(
       &DefaultBrowserAPIMonitorTest::NowOverride, nullptr, nullptr);
 
   // First successful query in February (Cohort 2's strict window) with
   // `IsDefault`. Next retry is scheduled for `2025-06-01`.
   SetNowFromUTCString("2025-02-03");
-  monitor().RunCohortCheckIfDueForTesting(
-      SucceedingSystemCall(UIApplicationCategoryDefaultStatusIsDefault),
-      /*cohort_override=*/2);
+  fake_system_call().SetNextResult(base::ok(true));
+  monitor().RunCohortCheckIfDueForTesting(/*cohort_override=*/2);
 
   // Client does not launch in June; next launch is 150 days later in July
   // (`2025-07-03`), which is outside Cohort 2's reporting window.
   SetNowFromUTCString("2025-07-03");
   base::HistogramTester histogram_tester;
-  monitor().RunCohortCheckIfDueForTesting(
-      SucceedingSystemCall(UIApplicationCategoryDefaultStatusNotDefault),
-      /*cohort_override=*/2);
+  fake_system_call().SetNextResult(base::ok(false));
+  monitor().RunCohortCheckIfDueForTesting(/*cohort_override=*/2);
 
   histogram_tester.ExpectUniqueSample("IOS.DefaultStatusAPI.OutcomeType",
                                       DefaultStatusAPIOutcomeType::kSuccess, 1);
@@ -640,12 +660,10 @@ API_AVAILABLE(ios(18.4)) {
 
   // Next retry is scheduled for Cohort 2's October window (`2025-10-01`).
   SetNowFromUTCString("2025-09-30");
-  monitor().RunCohortCheckIfDueForTesting(UnexpectedSystemCall(),
-                                          /*cohort_override=*/2);
+  monitor().RunCohortCheckIfDueForTesting(/*cohort_override=*/2);
   SetNowFromUTCString("2025-10-01");
-  monitor().RunCohortCheckIfDueForTesting(
-      SucceedingSystemCall(UIApplicationCategoryDefaultStatusNotDefault),
-      /*cohort_override=*/2);
+  fake_system_call().SetNextResult(base::ok(false));
+  monitor().RunCohortCheckIfDueForTesting(/*cohort_override=*/2);
   histogram_tester.ExpectTotalCount("IOS.DefaultStatusAPI.OutcomeType", 2);
 }
 
@@ -653,21 +671,15 @@ API_AVAILABLE(ios(18.4)) {
 // `DefaultStatusRetention` transitions (`kRemainedDefault`,
 // `kBecameNonDefault`, `kRemainedNonDefault`, `kBecameDefault`).
 TEST_F(DefaultBrowserAPIMonitorTest,
-       StrictCohorts3And4AndAllRetentionTransitions)
-API_AVAILABLE(ios(18.4)) {
-  if (!@available(iOS 18.4, *)) {
-    return;
-  }
-
+       StrictCohorts3And4AndAllRetentionTransitions) {
   base::subtle::ScopedTimeClockOverrides time_override(
       &DefaultBrowserAPIMonitorTest::NowOverride, nullptr, nullptr);
   base::HistogramTester histogram_tester;
 
   // 1. Cohort 3 initial call in March (`kIsDefault`).
   SetNowFromUTCString("2025-03-15");
-  monitor().RunCohortCheckIfDueForTesting(
-      SucceedingSystemCall(UIApplicationCategoryDefaultStatusIsDefault),
-      /*cohort_override=*/3);
+  fake_system_call().SetNextResult(base::ok(true));
+  monitor().RunCohortCheckIfDueForTesting(/*cohort_override=*/3);
   histogram_tester.ExpectBucketCount(
       "IOS.DefaultStatusAPI.IsDefaultBrowser.Cohort3", true, 1);
   histogram_tester.ExpectBucketCount(
@@ -678,9 +690,8 @@ API_AVAILABLE(ios(18.4)) {
   // 2. Cohort 3 second call in July (`kIsDefault` -> `kIsDefault`:
   // `kRemainedDefault`).
   SetNowFromUTCString("2025-07-15");
-  monitor().RunCohortCheckIfDueForTesting(
-      SucceedingSystemCall(UIApplicationCategoryDefaultStatusIsDefault),
-      /*cohort_override=*/3);
+  fake_system_call().SetNextResult(base::ok(true));
+  monitor().RunCohortCheckIfDueForTesting(/*cohort_override=*/3);
   histogram_tester.ExpectBucketCount(
       "IOS.DefaultStatusAPI.DefaultStatusRetention",
       DefaultStatusRetention::kRemainedDefault, 1);
@@ -688,9 +699,8 @@ API_AVAILABLE(ios(18.4)) {
   // 3. Cohort 3 third call in November (`kIsDefault` -> `kIsNotDefault`:
   // `kBecameNonDefault`).
   SetNowFromUTCString("2025-11-15");
-  monitor().RunCohortCheckIfDueForTesting(
-      SucceedingSystemCall(UIApplicationCategoryDefaultStatusNotDefault),
-      /*cohort_override=*/3);
+  fake_system_call().SetNextResult(base::ok(false));
+  monitor().RunCohortCheckIfDueForTesting(/*cohort_override=*/3);
   histogram_tester.ExpectBucketCount(
       "IOS.DefaultStatusAPI.DefaultStatusRetention",
       DefaultStatusRetention::kBecameNonDefault, 1);
@@ -698,9 +708,8 @@ API_AVAILABLE(ios(18.4)) {
   // 4. Cohort 3 fourth call in March 2026 (`kIsNotDefault` -> `kIsNotDefault`:
   // `kRemainedNonDefault`).
   SetNowFromUTCString("2026-03-15");
-  monitor().RunCohortCheckIfDueForTesting(
-      SucceedingSystemCall(UIApplicationCategoryDefaultStatusNotDefault),
-      /*cohort_override=*/3);
+  fake_system_call().SetNextResult(base::ok(false));
+  monitor().RunCohortCheckIfDueForTesting(/*cohort_override=*/3);
   histogram_tester.ExpectBucketCount(
       "IOS.DefaultStatusAPI.DefaultStatusRetention",
       DefaultStatusRetention::kRemainedNonDefault, 1);
@@ -708,9 +717,8 @@ API_AVAILABLE(ios(18.4)) {
   // 5. Cohort 3 fifth call in July 2026 (`kIsNotDefault` -> `kIsDefault`:
   // `kBecameDefault`).
   SetNowFromUTCString("2026-07-15");
-  monitor().RunCohortCheckIfDueForTesting(
-      SucceedingSystemCall(UIApplicationCategoryDefaultStatusIsDefault),
-      /*cohort_override=*/3);
+  fake_system_call().SetNextResult(base::ok(true));
+  monitor().RunCohortCheckIfDueForTesting(/*cohort_override=*/3);
   histogram_tester.ExpectBucketCount(
       "IOS.DefaultStatusAPI.DefaultStatusRetention",
       DefaultStatusRetention::kBecameDefault, 1);
@@ -720,87 +728,13 @@ API_AVAILABLE(ios(18.4)) {
   // Verify Cohort 4 strict reporting on a separate preference store.
   TestingPrefServiceSimple cohort4_prefs;
   DefaultBrowserAPIMonitor::RegisterLocalStatePrefs(cohort4_prefs.registry());
-  DefaultBrowserAPIMonitor cohort4_monitor(cohort4_prefs);
+  std::unique_ptr<DefaultBrowserAPICallTracker> cohort4_call_tracker =
+      DefaultBrowserAPICallTracker::CreateForTesting(
+          AlwaysSucceedingSystemCall(/*is_default=*/false));
+  DefaultBrowserAPIMonitor cohort4_monitor(cohort4_prefs,
+                                           *cohort4_call_tracker);
   SetNowFromUTCString("2026-08-15");
-  cohort4_monitor.RunCohortCheckIfDueForTesting(
-      SucceedingSystemCall(UIApplicationCategoryDefaultStatusNotDefault),
-      /*cohort_override=*/4);
+  cohort4_monitor.RunCohortCheckIfDueForTesting(/*cohort_override=*/4);
   histogram_tester.ExpectUniqueSample(
       "IOS.DefaultStatusAPI.IsDefaultBrowser.Cohort4", false, 1);
-}
-
-// Tests that `RunCohortCheckIfDueForTesting` records the expected
-// `DefaultStatusHeuristicAssessment` across all 8 lookback windows (`1, 3, 7,
-// 14, 21, 28, 35, 42` days) as `lastHTTPURLOpenTime` ages.
-TEST_F(DefaultBrowserAPIMonitorTest, HeuristicAssessmentsAcrossLookbackWindows)
-API_AVAILABLE(ios(18.4)) {
-  if (!@available(iOS 18.4, *)) {
-    return;
-  }
-
-  base::subtle::ScopedTimeClockOverrides time_override(
-      &DefaultBrowserAPIMonitorTest::NowOverride, nullptr, nullptr);
-  SetNowFromUTCString("2025-05-15");
-
-  static constexpr int kWindows[] = {1, 3, 7, 14, 21, 28, 35, 42};
-  static constexpr base::TimeDelta kTimesSinceOpen[] = {
-      base::Days(1) - base::Minutes(10),
-      base::Days(3) - base::Minutes(10),
-      base::Days(7) - base::Minutes(10),
-      base::Days(14) - base::Minutes(10),
-      base::Days(21) - base::Minutes(10),
-      base::Days(28) - base::Minutes(10),
-      base::Days(35) - base::Minutes(10),
-      base::Days(42) - base::Minutes(10),
-      base::Days(45),
-  };
-
-  for (base::TimeDelta time_since_open : kTimesSinceOpen) {
-    SCOPED_TRACE(base::StringPrintf("minutes_since_open=%d",
-                                    time_since_open.InMinutes()));
-    SetObjectIntoStorageForKey(
-        kLastHTTPURLOpenTime, (base::Time::Now() - time_since_open).ToNSDate());
-
-    // System reports Chrome IS default: expired windows are `kFalseNegative`,
-    // active windows are `kTruePositive`.
-    {
-      TestingPrefServiceSimple call_prefs;
-      DefaultBrowserAPIMonitor::RegisterLocalStatePrefs(call_prefs.registry());
-      DefaultBrowserAPIMonitor call_monitor(call_prefs);
-      base::HistogramTester histogram_tester;
-      call_monitor.RunCohortCheckIfDueForTesting(
-          SucceedingSystemCall(UIApplicationCategoryDefaultStatusIsDefault),
-          /*cohort_override=*/1);
-      for (int window : kWindows) {
-        const bool expired = base::Days(window) <= time_since_open;
-        histogram_tester.ExpectUniqueSample(
-            base::StringPrintf("IOS.DefaultStatusAPI.HeuristicAssessment%d",
-                               window),
-            expired ? DefaultStatusHeuristicAssessment::kFalseNegative
-                    : DefaultStatusHeuristicAssessment::kTruePositive,
-            1);
-      }
-    }
-
-    // System reports Chrome is NOT default: expired windows are
-    // `kTrueNegative`, active windows are `kFalsePositive`.
-    {
-      TestingPrefServiceSimple call_prefs;
-      DefaultBrowserAPIMonitor::RegisterLocalStatePrefs(call_prefs.registry());
-      DefaultBrowserAPIMonitor call_monitor(call_prefs);
-      base::HistogramTester histogram_tester;
-      call_monitor.RunCohortCheckIfDueForTesting(
-          SucceedingSystemCall(UIApplicationCategoryDefaultStatusNotDefault),
-          /*cohort_override=*/1);
-      for (int window : kWindows) {
-        const bool expired = base::Days(window) <= time_since_open;
-        histogram_tester.ExpectUniqueSample(
-            base::StringPrintf("IOS.DefaultStatusAPI.HeuristicAssessment%d",
-                               window),
-            expired ? DefaultStatusHeuristicAssessment::kTrueNegative
-                    : DefaultStatusHeuristicAssessment::kFalsePositive,
-            1);
-      }
-    }
-  }
 }

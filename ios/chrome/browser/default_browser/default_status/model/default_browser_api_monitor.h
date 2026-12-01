@@ -5,13 +5,9 @@
 #ifndef IOS_CHROME_BROWSER_DEFAULT_BROWSER_DEFAULT_STATUS_MODEL_DEFAULT_BROWSER_API_MONITOR_H_
 #define IOS_CHROME_BROWSER_DEFAULT_BROWSER_DEFAULT_STATUS_MODEL_DEFAULT_BROWSER_API_MONITOR_H_
 
-#import <UIKit/UIKit.h>
-
-#import <optional>
-
-#import "base/functional/callback.h"
 #import "base/memory/raw_ref.h"
 
+class DefaultBrowserAPICallTracker;
 class PrefRegistrySimple;
 class PrefService;
 
@@ -30,8 +26,9 @@ class PrefService;
 //      relevant metrics and prefs are recorded.
 class DefaultBrowserAPIMonitor {
  public:
-  // `local_state` must outlive this object.
-  explicit DefaultBrowserAPIMonitor(PrefService& local_state);
+  // `local_state` and `call_tracker` must outlive this object.
+  DefaultBrowserAPIMonitor(PrefService& local_state,
+                           DefaultBrowserAPICallTracker& call_tracker);
   DefaultBrowserAPIMonitor(const DefaultBrowserAPIMonitor&) = delete;
   DefaultBrowserAPIMonitor& operator=(const DefaultBrowserAPIMonitor&) = delete;
   ~DefaultBrowserAPIMonitor();
@@ -41,18 +38,15 @@ class DefaultBrowserAPIMonitor {
 
   // Queries the system API to determine whether Chrome is the default browser
   // when the periodic check is due, and logs the result.
-  void RunCohortCheckIfDue() API_AVAILABLE(ios(18.4));
+  void RunCohortCheckIfDue();
 
-  // Executes the default status check, invoking `system_call` instead of the
-  // system API when the check is ready, and optionally forcing initial cohort
-  // assignment to `cohort_override` when set.
-  void RunCohortCheckIfDueForTesting(
-      base::OnceCallback<UIApplicationCategoryDefaultStatus(NSError**)>
-          system_call,
-      std::optional<int> cohort_override) API_AVAILABLE(ios(18.4));
+  // Executes the default status check when due, forcing initial cohort
+  // assignment to `cohort_override` if no cohort is assigned yet.
+  void RunCohortCheckIfDueForTesting(int cohort_override);
 
  private:
   const raw_ref<PrefService> local_state_;
+  const raw_ref<DefaultBrowserAPICallTracker> call_tracker_;
 };
 
 // Queries the system API to determine whether Chrome is the default browser,
