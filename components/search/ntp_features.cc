@@ -343,6 +343,11 @@ BASE_FEATURE(kBookmarkBarUpdatesForTesting, base::FEATURE_DISABLED_BY_DEFAULT);
 // when the Composebox dialog is open.
 BASE_FEATURE(kNtpThreadsRail, base::FEATURE_DISABLED_BY_DEFAULT);
 
+// If enabled, the NTP Threads Rail renders the persistent animated brandmark
+// overlay above the folded rail and expanded iframe.
+BASE_FEATURE(kNtpThreadsRailBrandmarkOverlay,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 // If enabled, will enable Instant API for Android devices.
 BASE_FEATURE(kNtpEnableInstantApiAndroid, base::FEATURE_DISABLED_BY_DEFAULT);
 

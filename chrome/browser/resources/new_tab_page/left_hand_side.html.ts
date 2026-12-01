@@ -10,7 +10,16 @@ import {LhsView} from './left_hand_side.js';
 export function getHtml(this: LeftHandSideElement) {
   // clang-format off
   return html`<!--_html_template_start_-->
-<cr-threads-rail id="folded" ?inert="${this.view_ !== LhsView.FOLDED}"
+${this.enableThreadsRailBrandmarkOverlay_ ? html`
+  <ntp-lhs-brandmark id="brandmark" ?expanded="${this.isExpanded_}"
+      ?is-dark="${!!this.isDark}" @pointerenter="${this.onFoldedPointerenter_}"
+      @pointerleave="${this.onFoldedPointerleave_}"
+      @focusin="${this.onFoldedFocusin_}" @focusout="${this.onFoldedFocusout_}">
+  </ntp-lhs-brandmark>
+` : ''}
+<cr-threads-rail id="folded"
+    ?hide-logo="${this.enableThreadsRailBrandmarkOverlay_}"
+    ?inert="${this.view_ !== LhsView.FOLDED}"
     @expand-rail="${this.onExpandRail_}" @click="${this.onFoldedClick_}"
     @pointerenter="${this.onFoldedPointerenter_}"
     @pointerleave="${this.onFoldedPointerleave_}"
@@ -23,7 +32,9 @@ ${this.isExpanded_ ? html`
       aria-busy="true" tabindex="-1"
       ?inert="${this.view_ !== LhsView.GHOST_LOADER}"
       style="width: ${this.expandedWidth_}px;">
-    <ntp-lhs-ghost-loader ?is-dark="${!!this.isDark}"
+    <ntp-lhs-ghost-loader
+        ?hide-logo="${this.enableThreadsRailBrandmarkOverlay_}"
+        ?is-dark="${!!this.isDark}"
         @close-rail="${this.onGhostLoaderCloseRail_}">
     </ntp-lhs-ghost-loader>
   </div>

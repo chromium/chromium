@@ -80,9 +80,11 @@ export class ThreadsRailElement extends ThreadsRailElementBase {
   static override get properties() {
     return {
       config_: {type: Object},
+      hideLogo: {type: Boolean},
     };
   }
 
+  accessor hideLogo: boolean = false;
   private accessor config_: LhsRailConfig =
       loadTimeData.getValue('lhsRailConfig');
 

@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {html} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+import {html, nothing} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import type {LhsGhostLoaderElement} from './lhs_ghost_loader.js';
 
@@ -10,14 +10,16 @@ export function getHtml(this: LhsGhostLoaderElement) {
   // clang-format off
   return html`<!--_html_template_start_-->
 <div class="ghost-header">
-  <div class="ghost-logo" aria-hidden="true">
-    <div class="ghost-wordmark">
-      ${this.shimmerDelaysMs_.logo.map(item => html`
-        <div class="ghost-shimmer" style="--loading-bar-delay: ${item}ms;">
-        </div>
-      `)}
+  ${!this.hideLogo ? html`
+    <div class="ghost-logo" aria-hidden="true">
+      <div class="ghost-wordmark">
+        ${this.shimmerDelaysMs_.logo.map(item => html`
+          <div class="ghost-shimmer" style="--loading-bar-delay: ${item}ms;">
+          </div>
+        `)}
+      </div>
     </div>
-  </div>
+  ` : nothing}
   <cr-icon-button id="closeButton" @click="${this.onCloseClick_}"
       aria-label="${this.closeLabel_}">
   </cr-icon-button>
