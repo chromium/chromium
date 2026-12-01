@@ -6,6 +6,7 @@
 
 #include <string>
 
+#include "base/check.h"
 #include "base/types/pass_key.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -229,6 +230,9 @@ std::u16string BrowserHelpBubble::GetFocusHelpBubbleScreenReaderHint(
 
   const std::u16string accelerator_text =
       GetFocusBubbleAcceleratorText(accelerator_provider);
+  if (accelerator_text.empty()) {
+    return accelerator_text;
+  }
 
   // Present the user with the full help bubble navigation shortcut.
   auto* const anchor_view = anchor_element->AsA<views::TrackedElementViews>();
@@ -253,6 +257,9 @@ std::u16string BrowserHelpBubble::GetFocusTutorialBubbleScreenReaderHint(
     const ui::AcceleratorProvider* accelerator_provider) {
   const std::u16string accelerator_text =
       GetFocusBubbleAcceleratorText(accelerator_provider);
+  if (accelerator_text.empty()) {
+    return accelerator_text;
+  }
   return l10n_util::GetStringFUTF16(IDS_FOCUS_HELP_BUBBLE_TUTORIAL_DESCRIPTION,
                                     accelerator_text);
 }
@@ -269,7 +276,7 @@ std::u16string BrowserHelpBubble::GetFocusBubbleAcceleratorText(
 #else
   static const auto kAccelerator = IDC_FOCUS_NEXT_PANE;
 #endif
-  CHECK(provider->GetAcceleratorForCommandId(kAccelerator, &accelerator));
+  provider->GetAcceleratorForCommandId(kAccelerator, &accelerator);
   return accelerator.GetShortcutText();
 }
 

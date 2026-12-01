@@ -1079,13 +1079,16 @@ std::unique_ptr<HelpBubble> FeaturePromoControllerImpl::ShowPromoBubbleImpl(
         NOTREACHED() << "Not implemented; should never reach this code.";
     }
 
-    if (spec.promo_type() == FeaturePromoSpecification::PromoType::kTutorial) {
-      bubble_params.keyboard_navigation_hint =
-          GetTutorialScreenReaderHint(accelerator_provider);
-    } else if (params.screen_reader_prompt_available) {
-      bubble_params.keyboard_navigation_hint =
-          GetFocusHelpBubbleScreenReaderHint(
-              spec.promo_type(), params.anchor_element, accelerator_provider);
+    if (params.screen_reader_prompt_available) {
+      if (spec.promo_type() ==
+          FeaturePromoSpecification::PromoType::kTutorial) {
+        bubble_params.keyboard_navigation_hint =
+            GetTutorialScreenReaderHint(accelerator_provider);
+      } else {
+        bubble_params.keyboard_navigation_hint =
+            GetFocusHelpBubbleScreenReaderHint(
+                spec.promo_type(), params.anchor_element, accelerator_provider);
+      }
       had_screen_reader_promo = !bubble_params.keyboard_navigation_hint.empty();
     }
     help_bubble = bubble_factory_registry_->CreateHelpBubble(
