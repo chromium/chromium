@@ -152,7 +152,9 @@ BASE_FEATURE(kGlicDynamicChromeTools,
 #endif
 );
 
-BASE_FEATURE(kGeicPinOnBind, base::FEATURE_DISABLED_BY_DEFAULT);
+// Default-enabled platforms: all (pins daisy-chained tabs on bind for GEiC
+// across desktop and Android after fixing sign-in tab daisy-chaining).
+BASE_FEATURE(kGeicPinOnBind, base::FEATURE_ENABLED_BY_DEFAULT);
 
 // Default-enabled platforms: all (kill switch for the modal Drive picker; only
 // desktop advertises the capability, so this has no effect on Android).

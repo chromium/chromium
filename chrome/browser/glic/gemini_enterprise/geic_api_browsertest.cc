@@ -27,7 +27,6 @@
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_provider.h"
 #include "chrome/browser/glic/public/glic_provider_latch.h"
-#include "chrome/browser/glic/public/provider_features.h"
 #include "chrome/browser/glic/service/glic_instance_impl.h"
 #include "chrome/browser/glic/test_support/glic_api_test.h"
 #include "chrome/browser/glic/test_support/glic_browser_test.h"
@@ -461,18 +460,8 @@ IN_PROC_BROWSER_TEST_F(GlicGeicRolloutStageApiBrowserTest,
       "autopush");
 }
 
-class GlicGeicPinOnBindApiBrowserTest : public GlicGeicApiBrowserTest {
- public:
-  GlicGeicPinOnBindApiBrowserTest() {
-    pin_on_bind_feature_list_.InitAndEnableFeature(features::kGeicPinOnBind);
-  }
-
- private:
-  base::test::ScopedFeatureList pin_on_bind_feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_F(GlicGeicPinOnBindApiBrowserTest,
-                       testGeicCreateTabPinOnBind) {
+// Verified with default-enabled `kGeicPinOnBind`.
+IN_PROC_BROWSER_TEST_F(GlicGeicApiBrowserTest, testGeicCreateTabPinOnBind) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
   tabs::TabInterface* original_tab = GetTabListInterface()->GetActiveTab();
   ASSERT_TRUE(original_tab);
@@ -490,8 +479,7 @@ IN_PROC_BROWSER_TEST_F(GlicGeicPinOnBindApiBrowserTest,
       pinned_tab->GetHandle()));
 }
 
-IN_PROC_BROWSER_TEST_F(GlicGeicPinOnBindApiBrowserTest,
-                       testGeicLinkClickPinOnBind) {
+IN_PROC_BROWSER_TEST_F(GlicGeicApiBrowserTest, testGeicLinkClickPinOnBind) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
   tabs::TabInterface* original_tab = GetTabListInterface()->GetActiveTab();
   ASSERT_TRUE(original_tab);
@@ -508,8 +496,7 @@ IN_PROC_BROWSER_TEST_F(GlicGeicPinOnBindApiBrowserTest,
       instance->GetSharingManagerInternal().IsTabPinned(new_tab->GetHandle()));
 }
 
-IN_PROC_BROWSER_TEST_F(GlicGeicPinOnBindApiBrowserTest,
-                       testGeicAuthTabDoesNotPin) {
+IN_PROC_BROWSER_TEST_F(GlicGeicApiBrowserTest, testGeicAuthTabDoesNotPin) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
   tabs::TabInterface* original_tab = GetTabListInterface()->GetActiveTab();
   ASSERT_TRUE(original_tab);

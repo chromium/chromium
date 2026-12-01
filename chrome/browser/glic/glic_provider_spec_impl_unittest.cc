@@ -201,9 +201,9 @@ TEST(GlicProviderSpecImplTest, GeminiPinOnBindEnabledAlwaysTrue) {
   }
 }
 
-TEST(GlicProviderSpecImplTest, GeminiEnterprisePinOnBindDisabledByDefault) {
-  EXPECT_FALSE(CreateGlicProviderSpec(GlicProvider::kGeminiEnterprise, {})
-                   ->PinOnBindEnabled());
+TEST(GlicProviderSpecImplTest, GeminiEnterprisePinOnBindEnabledByDefault) {
+  EXPECT_TRUE(CreateGlicProviderSpec(GlicProvider::kGeminiEnterprise, {})
+                  ->PinOnBindEnabled());
 }
 
 TEST(GlicProviderSpecImplTest,
