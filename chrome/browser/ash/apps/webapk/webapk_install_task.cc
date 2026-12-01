@@ -256,7 +256,7 @@ WebApkInstallTask::WebApkInstallTask(Profile* profile,
       web_app_provider_(web_app::WebAppProvider::GetForWebApps(profile_)),
       app_id_(app_id),
       package_name_to_update_(
-          webapk_prefs::GetWebApkPackageName(profile_, app_id_)),
+          webapk_prefs::GetWebApkPackageName(*profile_->GetPrefs(), app_id_)),
       minter_timeout_(kMinterResponseTimeout) {
   CHECK(web_app_provider_, base::NotFatalUntil::M160);
 }
@@ -415,7 +415,7 @@ void WebApkInstallTask::OnProtoSerialized(
   if (!serialized_proto && !serialized_proto.has_value()) {
     // We don't need to continue the update, because the existing WebAPK is up
     // to date.
-    webapk_prefs::SetUpdateNeededForApp(profile_, app_id_,
+    webapk_prefs::SetUpdateNeededForApp(*profile_->GetPrefs(), app_id_,
                                         /* update_needed= */ false);
     DeliverResult(WebApkInstallStatus::kUpdateCancelledWebApkUpToDate);
     return;
@@ -499,10 +499,10 @@ void WebApkInstallTask::OnInstallComplete(
   const bool is_update = package_name_to_update_.has_value();
   if (success) {
     if (is_update) {
-      webapk_prefs::SetUpdateNeededForApp(profile_, app_id_,
+      webapk_prefs::SetUpdateNeededForApp(*profile_->GetPrefs(), app_id_,
                                           /* update_needed= */ false);
     } else {
-      webapk_prefs::AddWebApk(profile_, app_id_, package_name);
+      webapk_prefs::AddWebApk(*profile_->GetPrefs(), app_id_, package_name);
     }
   }
 

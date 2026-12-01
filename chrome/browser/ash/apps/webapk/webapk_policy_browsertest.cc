@@ -102,7 +102,7 @@ IN_PROC_BROWSER_TEST_F(WebApkPolicyBrowserTest, DefaultInstallWebApk) {
   run_loop.Run();
 
   ASSERT_TRUE(received_webapk_request());
-  ASSERT_THAT(apps::webapk_prefs::GetWebApkAppIds(GetProfile()),
+  ASSERT_THAT(apps::webapk_prefs::GetWebApkAppIds(*GetProfile()->GetPrefs()),
               testing::ElementsAre(app_id));
 }
 
@@ -126,6 +126,6 @@ IN_PROC_BROWSER_TEST_F(WebApkPolicyBrowserTest, DisabledByPolicy) {
   base::RunLoop().RunUntilIdle();
 
   ASSERT_FALSE(received_webapk_request());
-  ASSERT_THAT(apps::webapk_prefs::GetWebApkAppIds(GetProfile()),
+  ASSERT_THAT(apps::webapk_prefs::GetWebApkAppIds(*GetProfile()->GetPrefs()),
               testing::IsEmpty());
 }

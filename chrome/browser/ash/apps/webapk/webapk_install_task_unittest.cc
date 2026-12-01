@@ -166,7 +166,7 @@ class WebApkInstallTaskTest : public testing::Test {
 
   bool UpdateWebApk(const std::string& app_id) {
     // This is normally set by WebApkManager when an update is queued.
-    apps::webapk_prefs::SetUpdateNeededForApp(profile(), app_id,
+    apps::webapk_prefs::SetUpdateNeededForApp(*profile()->GetPrefs(), app_id,
                                               /* update_needed= */ true);
     return InstallWebApk(app_id);
   }
@@ -229,10 +229,11 @@ TEST_F(WebApkInstallTaskTest, SuccessfulInstall) {
                 "org.chromium.webapk.some_package"),
             1u);
 
-  ASSERT_THAT(apps::webapk_prefs::GetWebApkAppIds(profile()),
+  ASSERT_THAT(apps::webapk_prefs::GetWebApkAppIds(*profile()->GetPrefs()),
               testing::ElementsAre(app_id));
-  ASSERT_EQ(*apps::webapk_prefs::GetWebApkPackageName(profile(), app_id),
-            "org.chromium.webapk.some_package");
+  ASSERT_EQ(
+      *apps::webapk_prefs::GetWebApkPackageName(*profile()->GetPrefs(), app_id),
+      "org.chromium.webapk.some_package");
   histograms.ExpectBucketCount(apps::kWebApkInstallResultHistogram,
                                apps::WebApkInstallStatus::kSuccess, 1);
 }
@@ -283,7 +284,8 @@ TEST_F(WebApkInstallTaskTest, NoIconInManifest) {
   base::HistogramTester histograms;
 
   ASSERT_FALSE(InstallWebApk(app_id));
-  ASSERT_EQ(apps::webapk_prefs::GetWebApkAppIds(profile()).size(), 0u);
+  ASSERT_EQ(apps::webapk_prefs::GetWebApkAppIds(*profile()->GetPrefs()).size(),
+            0u);
   histograms.ExpectBucketCount(apps::kWebApkInstallResultHistogram,
                                apps::WebApkInstallStatus::kAppInvalid, 1);
 }
@@ -298,7 +300,8 @@ TEST_F(WebApkInstallTaskTest, FailedServerCall) {
   ASSERT_FALSE(InstallWebApk(app_id));
 
   ASSERT_EQ(fake_webapk_instance()->handled_packages().size(), 0u);
-  ASSERT_EQ(apps::webapk_prefs::GetWebApkAppIds(profile()).size(), 0u);
+  ASSERT_EQ(apps::webapk_prefs::GetWebApkAppIds(*profile()->GetPrefs()).size(),
+            0u);
   histograms.ExpectBucketCount(apps::kWebApkInstallResultHistogram,
                                apps::WebApkInstallStatus::kNetworkError, 1);
 }
@@ -316,7 +319,8 @@ TEST_F(WebApkInstallTaskTest, FailedArcInstall) {
   ASSERT_EQ(fake_webapk_instance()->handled_packages().count(
                 "org.chromium.webapk.some_package"),
             1u);
-  ASSERT_EQ(apps::webapk_prefs::GetWebApkAppIds(profile()).size(), 0u);
+  ASSERT_EQ(apps::webapk_prefs::GetWebApkAppIds(*profile()->GetPrefs()).size(),
+            0u);
   histograms.ExpectBucketCount(apps::kWebApkInstallResultHistogram,
                                apps::WebApkInstallStatus::kGooglePlayError, 1);
 }
@@ -382,7 +386,7 @@ TEST_F(WebApkInstallTaskTest, SuccessfulUpdateShortName) {
   EXPECT_EQ(manifest.short_name(), "Testy test App");
 
   // Check we still only have 1 version of |app_id| installed.
-  ASSERT_THAT(apps::webapk_prefs::GetWebApkAppIds(profile()),
+  ASSERT_THAT(apps::webapk_prefs::GetWebApkAppIds(*profile()->GetPrefs()),
               testing::ElementsAre(app_id));
 }
 
@@ -416,7 +420,7 @@ TEST_F(WebApkInstallTaskTest, SuccessfulUpdateScope) {
             GURL(kTestAppDifferentScope).spec());
 
   // Check we still only have 1 version of |app_id| installed.
-  ASSERT_THAT(apps::webapk_prefs::GetWebApkAppIds(profile()),
+  ASSERT_THAT(apps::webapk_prefs::GetWebApkAppIds(*profile()->GetPrefs()),
               testing::ElementsAre(app_id));
 }
 
@@ -443,7 +447,7 @@ TEST_F(WebApkInstallTaskTest, SuccessfulUpdateIconHash) {
   ASSERT_TRUE(last_webapk_request()->app_identity_update_supported());
 
   // Check we still only have 1 version of |app_id| installed.
-  ASSERT_THAT(apps::webapk_prefs::GetWebApkAppIds(profile()),
+  ASSERT_THAT(apps::webapk_prefs::GetWebApkAppIds(*profile()->GetPrefs()),
               testing::ElementsAre(app_id));
 }
 
@@ -476,7 +480,7 @@ TEST_F(WebApkInstallTaskTest, SuccessfulUpdateShareTarget) {
             "https://www.differentexample.com/");
 
   // Check we still only have 1 version of |app_id| installed.
-  ASSERT_THAT(apps::webapk_prefs::GetWebApkAppIds(profile()),
+  ASSERT_THAT(apps::webapk_prefs::GetWebApkAppIds(*profile()->GetPrefs()),
               testing::ElementsAre(app_id));
 }
 
@@ -512,9 +516,9 @@ TEST_F(WebApkInstallTaskTest, SuccessfulUpdateMultipleChanges) {
             "https://www.differentexample.com/");
 
   // Check we still only have 1 version of |app_id| installed.
-  ASSERT_THAT(apps::webapk_prefs::GetWebApkAppIds(profile()),
+  ASSERT_THAT(apps::webapk_prefs::GetWebApkAppIds(*profile()->GetPrefs()),
               testing::ElementsAre(app_id));
-  ASSERT_THAT(apps::webapk_prefs::GetUpdateNeededAppIds(profile()),
+  ASSERT_THAT(apps::webapk_prefs::GetUpdateNeededAppIds(*profile()->GetPrefs()),
               testing::IsEmpty());
   histograms.ExpectBucketCount(apps::kWebApkUpdateResultHistogram,
                                apps::WebApkInstallStatus::kSuccess, 1);
@@ -536,7 +540,7 @@ TEST_F(WebApkInstallTaskTest, AbandonedUpdateNoChanges) {
       apps::kWebApkUpdateResultHistogram,
       apps::WebApkInstallStatus::kUpdateCancelledWebApkUpToDate, 1);
   // Update should no longer be needed.
-  ASSERT_THAT(apps::webapk_prefs::GetUpdateNeededAppIds(profile()),
+  ASSERT_THAT(apps::webapk_prefs::GetUpdateNeededAppIds(*profile()->GetPrefs()),
               testing::IsEmpty());
 }
 
@@ -583,9 +587,9 @@ TEST_F(WebApkInstallTaskTest, FailedUpdateNetworkError) {
   histograms.ExpectBucketCount(apps::kWebApkUpdateResultHistogram,
                                apps::WebApkInstallStatus::kNetworkError, 1);
   // Check that the app is still installed and still needs an update.
-  ASSERT_THAT(apps::webapk_prefs::GetWebApkAppIds(profile()),
+  ASSERT_THAT(apps::webapk_prefs::GetWebApkAppIds(*profile()->GetPrefs()),
               testing::ElementsAre(app_id));
-  ASSERT_THAT(apps::webapk_prefs::GetUpdateNeededAppIds(profile()),
+  ASSERT_THAT(apps::webapk_prefs::GetUpdateNeededAppIds(*profile()->GetPrefs()),
               testing::ElementsAre(app_id));
 }
 

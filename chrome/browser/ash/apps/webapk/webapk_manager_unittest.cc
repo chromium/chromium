@@ -202,7 +202,7 @@ TEST_F(WebApkManagerTest, IgnoresAlreadyInstalledWebApkOnStartup) {
       web_app::test::InstallWebApp(profile(), std::move(app_info_1));
   auto app_id_2 =
       web_app::test::InstallWebApp(profile(), std::move(app_info_2));
-  apps::webapk_prefs::AddWebApk(profile(), app_id_1,
+  apps::webapk_prefs::AddWebApk(*profile()->GetPrefs(), app_id_1,
                                 "org.chromium.webapk.some_package");
 
   StartWebApkManager();
@@ -222,29 +222,34 @@ TEST_F(WebApkManagerTest, RemovesIneligibleWebApkOnStartup) {
 
   // Add the app to prefs manually, as if this app was previously installed as a
   // webapk.
-  apps::webapk_prefs::AddWebApk(profile(), app_id, kTestWebApkPackageName);
+  apps::webapk_prefs::AddWebApk(*profile()->GetPrefs(), app_id,
+                                kTestWebApkPackageName);
 
   StartWebApkManager();
   arc_app_test()->app_instance()->SendRefreshPackageList({});
 
   // The WebAPK should have been uninstalled, but the app itself is still
   // installed.
-  ASSERT_FALSE(apps::webapk_prefs::GetWebApkPackageName(profile(), app_id));
+  ASSERT_FALSE(
+      apps::webapk_prefs::GetWebApkPackageName(*profile()->GetPrefs(), app_id));
   ASSERT_TRUE(IsAppInstalled(app_id));
 }
 
 TEST_F(WebApkManagerTest, RemovesUninstalledAppOnStartup) {
   std::string app_id = "foobar";
-  apps::webapk_prefs::AddWebApk(profile(), app_id, kTestWebApkPackageName);
+  apps::webapk_prefs::AddWebApk(*profile()->GetPrefs(), app_id,
+                                kTestWebApkPackageName);
   StartWebApkManager();
   arc_app_test()->app_instance()->SendRefreshPackageList({});
-  ASSERT_FALSE(apps::webapk_prefs::GetWebApkPackageName(profile(), app_id));
+  ASSERT_FALSE(
+      apps::webapk_prefs::GetWebApkPackageName(*profile()->GetPrefs(), app_id));
 }
 
 TEST_F(WebApkManagerTest, RemovesAppUninstalledFromChrome) {
   auto app_id =
       web_app::test::InstallWebApp(profile(), BuildDefaultWebAppInfo());
-  apps::webapk_prefs::AddWebApk(profile(), app_id, kTestWebApkPackageName);
+  apps::webapk_prefs::AddWebApk(*profile()->GetPrefs(), app_id,
+                                kTestWebApkPackageName);
   StartWebApkManager();
   arc_app_test()->app_instance()->SendRefreshPackageList({});
 
@@ -254,13 +259,15 @@ TEST_F(WebApkManagerTest, RemovesAppUninstalledFromChrome) {
   // Wait for the async web app uninstallation.
   WaitForAppUninstall(app_id);
 
-  ASSERT_FALSE(apps::webapk_prefs::GetWebApkPackageName(profile(), app_id));
+  ASSERT_FALSE(
+      apps::webapk_prefs::GetWebApkPackageName(*profile()->GetPrefs(), app_id));
 }
 
 TEST_F(WebApkManagerTest, QueuesUpdatedApp) {
   auto app_id =
       web_app::test::InstallWebApp(profile(), BuildDefaultWebAppInfo());
-  apps::webapk_prefs::AddWebApk(profile(), app_id, kTestWebApkPackageName);
+  apps::webapk_prefs::AddWebApk(*profile()->GetPrefs(), app_id,
+                                kTestWebApkPackageName);
 
   StartWebApkManager();
 
@@ -279,7 +286,7 @@ TEST_F(WebApkManagerTest, QueuesUpdatedApp) {
   AssertNoPendingInstalls();
 
   base::flat_set<std::string> updating_apps =
-      apps::webapk_prefs::GetUpdateNeededAppIds(profile());
+      apps::webapk_prefs::GetUpdateNeededAppIds(*profile()->GetPrefs());
   ASSERT_THAT(updating_apps, testing::ElementsAre(app_id));
 }
 
@@ -291,13 +298,15 @@ TEST_F(WebApkManagerTest, QueuesPendingUpdateOnStartup) {
 
   auto app_id_1 =
       web_app::test::InstallWebApp(profile(), std::move(app_info_1));
-  apps::webapk_prefs::AddWebApk(profile(), app_id_1, kTestWebApkPackageName);
-  apps::webapk_prefs::SetUpdateNeededForApp(profile(), app_id_1,
+  apps::webapk_prefs::AddWebApk(*profile()->GetPrefs(), app_id_1,
+                                kTestWebApkPackageName);
+  apps::webapk_prefs::SetUpdateNeededForApp(*profile()->GetPrefs(), app_id_1,
                                             /* update_needed= */ true);
   auto app_id_2 =
       web_app::test::InstallWebApp(profile(), std::move(app_info_2));
-  apps::webapk_prefs::AddWebApk(profile(), app_id_2, kTestWebApkPackageName);
-  apps::webapk_prefs::SetUpdateNeededForApp(profile(), app_id_2,
+  apps::webapk_prefs::AddWebApk(*profile()->GetPrefs(), app_id_2,
+                                kTestWebApkPackageName);
+  apps::webapk_prefs::SetUpdateNeededForApp(*profile()->GetPrefs(), app_id_2,
                                             /* update_needed= */ false);
 
   StartWebApkManager();
@@ -335,7 +344,8 @@ TEST_F(WebApkManagerTest, IgnoresInstallsWhilePolicyDisabled) {
 TEST_F(WebApkManagerTest, RemovesWebApksWhenPolicyDisabled) {
   auto app_id =
       web_app::test::InstallWebApp(profile(), BuildDefaultWebAppInfo());
-  apps::webapk_prefs::AddWebApk(profile(), app_id, kTestWebApkPackageName);
+  apps::webapk_prefs::AddWebApk(*profile()->GetPrefs(), app_id,
+                                kTestWebApkPackageName);
 
   StartWebApkManager();
   arc_app_test()->app_instance()->SendRefreshPackageList({});
@@ -343,7 +353,7 @@ TEST_F(WebApkManagerTest, RemovesWebApksWhenPolicyDisabled) {
   profile()->GetPrefs()->SetBoolean(
       apps::webapk_prefs::kGeneratedWebApksEnabled, false);
 
-  ASSERT_THAT(apps::webapk_prefs::GetWebApkAppIds(profile()),
+  ASSERT_THAT(apps::webapk_prefs::GetWebApkAppIds(*profile()->GetPrefs()),
               testing::IsEmpty());
 }
 
@@ -354,7 +364,7 @@ TEST_F(WebApkManagerTest, RemovesUntrackedInstalledWebApk) {
 
   auto app_id =
       web_app::test::InstallWebApp(profile(), BuildDefaultWebAppInfo());
-  apps::webapk_prefs::AddWebApk(profile(), app_id,
+  apps::webapk_prefs::AddWebApk(*profile()->GetPrefs(), app_id,
                                 "org.chromium.webapk.package1");
   StartWebApkManager();
 

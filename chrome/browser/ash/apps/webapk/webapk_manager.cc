@@ -111,7 +111,7 @@ void WebApkManager::StartOrStopObserving() {
     // never update, and allows us to start from scratch if the feature is
     // re-enabled.
     base::flat_set<std::string> current_installs =
-        webapk_prefs::GetWebApkAppIds(profile_);
+        webapk_prefs::GetWebApkAppIds(*profile_->GetPrefs());
     for (const std::string& id : current_installs) {
       QueueUninstall(id);
     }
@@ -121,7 +121,7 @@ void WebApkManager::StartOrStopObserving() {
 void WebApkManager::Synchronize() {
   initialized_ = true;
   base::flat_set<std::string> current_installs =
-      webapk_prefs::GetWebApkAppIds(profile_);
+      webapk_prefs::GetWebApkAppIds(*profile_->GetPrefs());
   base::flat_set<std::string> eligible_installs;
 
   proxy_->AppRegistryCache().ForEachApp([&](const apps::AppUpdate& update) {
@@ -146,7 +146,8 @@ void WebApkManager::Synchronize() {
 
   // Update any WebAPK for which an update was previously queued but
   // unsuccessful.
-  for (const std::string& id : webapk_prefs::GetUpdateNeededAppIds(profile_)) {
+  for (const std::string& id :
+       webapk_prefs::GetUpdateNeededAppIds(*profile_->GetPrefs())) {
     QueueUpdate(id);
   }
 }
@@ -157,7 +158,8 @@ void WebApkManager::OnAppUpdate(const AppUpdate& update) {
   }
 
   if (IsAppEligibleForWebApk(update)) {
-    if (webapk_prefs::GetWebApkPackageName(profile_, update.AppId())) {
+    if (webapk_prefs::GetWebApkPackageName(*profile_->GetPrefs(),
+                                           update.AppId())) {
       // Existing WebAPK.
       // Update if there are app metadata changes.
       if (update.ShortNameChanged() || update.NameChanged() ||
@@ -174,7 +176,8 @@ void WebApkManager::OnAppUpdate(const AppUpdate& update) {
   } else {  // !IsAppEligibleForWebApk(update)
     // Uninstall WebAPKs when the app becomes no longer eligible (which includes
     // when the app is uninstalled).
-    if (webapk_prefs::GetWebApkPackageName(profile_, update.AppId())) {
+    if (webapk_prefs::GetWebApkPackageName(*profile_->GetPrefs(),
+                                           update.AppId())) {
       QueueUninstall(update.AppId());
     }
   }
@@ -208,7 +211,7 @@ void WebApkManager::OnPackageListInitialRefreshed() {
   std::vector<std::string> installed_packages =
       app_list_prefs_->GetPackagesFromPrefs();
   base::flat_set<std::string> installed_webapk_packages =
-      webapk_prefs::GetInstalledWebApkPackageNames(profile_);
+      webapk_prefs::GetInstalledWebApkPackageNames(*profile_->GetPrefs());
   for (const auto& package_name : installed_packages) {
     if (base::StartsWith(package_name, kGeneratedWebApkPackagePrefix) &&
         !installed_webapk_packages.contains(package_name)) {
@@ -240,7 +243,7 @@ void WebApkManager::OnPackageRemoved(const std::string& package_name,
 
   // TODO(crbug.com/40178176): Remove the web app as well, if it is still
   // installed and eligible, and WebAPKs are not disabled by policy.
-  webapk_prefs::RemoveWebApkByPackageName(profile_, package_name);
+  webapk_prefs::RemoveWebApkByPackageName(*profile_->GetPrefs(), package_name);
 }
 
 void WebApkManager::OnArcPlayStoreEnabledChanged(bool enabled) {
@@ -283,7 +286,7 @@ void WebApkManager::QueueUpdate(const std::string& app_id) {
   // Mark the WebAPK as needing an update. This will be cleared when the update
   // is successful, and ensures that the update can be retried if it fails
   // before completion.
-  webapk_prefs::SetUpdateNeededForApp(profile_, app_id,
+  webapk_prefs::SetUpdateNeededForApp(*profile_->GetPrefs(), app_id,
                                       /* update_needed= */ true);
   install_queue_->InstallOrUpdate(app_id);
 }
@@ -306,7 +309,7 @@ void WebApkManager::UninstallInternal(const std::string& app_id) {
   }
 
   std::optional<std::string> package_name =
-      webapk_prefs::GetWebApkPackageName(profile_, app_id);
+      webapk_prefs::GetWebApkPackageName(*profile_->GetPrefs(), app_id);
   // Ignore cases where we try to uninstall a package which doesn't exist, as
   // it's possible that the uninstall request was queued multiple times.
   if (package_name) {
