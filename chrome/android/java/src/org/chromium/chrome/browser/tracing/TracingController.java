@@ -51,6 +51,9 @@ public class TracingController {
          * @param state the new state of the Controller.
          */
         void onTracingStateChanged(@State int state);
+
+        /** Called by the TracingController when its known categories are refreshed. */
+        default void onKnownCategoriesUpdated() {}
     }
 
     /** State of the controller. There can only be one active tracing session at the same time. */
@@ -94,6 +97,7 @@ public class TracingController {
     private final ObserverList<Observer> mObservers = new ObserverList<>();
     private @State int mState = State.INITIALIZING;
     private @Nullable Set<String> mKnownCategories;
+    private boolean mIsRefreshingCategories;
     private @Nullable File mTracingTempFile;
 
     private TracingController() {
@@ -141,14 +145,36 @@ public class TracingController {
     }
 
     private void initialize() {
-        mNativeController = TracingControllerAndroid.create(ContextUtils.getApplicationContext());
-        mNativeController.getKnownCategories(
+        refreshKnownCategories();
+    }
+
+    /**
+     * Queries the current set of known tracing categories from native and notifies observers once
+     * updated.
+     */
+    public void refreshKnownCategories() {
+        if (mIsRefreshingCategories) return;
+        mIsRefreshingCategories = true;
+        TracingControllerAndroid nativeController =
+                TracingControllerAndroid.create(ContextUtils.getApplicationContext());
+        if (!nativeController.getKnownCategories(
                 categories -> {
                     mKnownCategories = new HashSet<>(Arrays.asList(categories));
+                    mIsRefreshingCategories = false;
+                    nativeController.destroy();
 
-                    // Also cleans up the controller.
-                    setState(State.IDLE);
-                });
+                    if (mState == State.INITIALIZING) {
+                        // Also cleans up any stale notification.
+                        setState(State.IDLE);
+                    } else {
+                        for (Observer obs : mObservers) {
+                            obs.onKnownCategoriesUpdated();
+                        }
+                    }
+                })) {
+            mIsRefreshingCategories = false;
+            nativeController.destroy();
+        }
     }
 
     /**

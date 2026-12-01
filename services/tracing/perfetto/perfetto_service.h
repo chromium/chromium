@@ -8,9 +8,14 @@
 #include <map>
 #include <memory>
 #include <set>
+#include <vector>
 
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
+#include "base/sequence_checker.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/time/time.h"
+#include "base/timer/timer.h"
 #include "base/tracing/perfetto_task_runner.h"
 #include "mojo/public/cpp/bindings/receiver_set.h"
 #include "mojo/public/cpp/bindings/unique_receiver_set.h"
@@ -75,6 +80,16 @@ class PerfettoService : public mojom::PerfettoService {
     return active_service_pids_initialized_;
   }
 
+  // Maximum time WaitForPendingProducers() waits for initial producers to
+  // finish registering data sources before answering QueryServiceState().
+  static constexpr base::TimeDelta kProducerRegistrationTimeout =
+      base::Seconds(5);
+
+  // Runs |callback| once all initial active service PIDs have completed their
+  // initial data source registrations (or disconnected, or timed out). Runs
+  // synchronously if no producer registrations are pending.
+  void WaitForPendingProducers(base::OnceClosure callback);
+
   void DisconnectAllProducersForTesting() {
     producer_receivers_.Clear();
     receivers_.Clear();
@@ -86,6 +101,9 @@ class PerfettoService : public mojom::PerfettoService {
   void OnProducerHostDisconnect();
   void OnServiceDisconnect();
   void OnDisconnectFromProcess(base::ProcessId pid);
+  void OnProducerInitialDataSourcesRegistered(base::ProcessId pid);
+  void MaybeNotifyProducersReady();
+  void OnProducerRegistrationTimeout();
 
   base::tracing::PerfettoTaskRunner perfetto_task_runner_;
   std::unique_ptr<perfetto::TracingService> service_;
@@ -101,6 +119,16 @@ class PerfettoService : public mojom::PerfettoService {
       GUARDED_BY(active_service_pids_lock_);
   std::map<base::ProcessId, int> num_active_connections_;
   bool active_service_pids_initialized_ = false;
+  // PIDs present when SetActiveServicePidsInitialized() was called whose
+  // ProducerHost has not yet completed its initial data source registrations.
+  std::set<base::ProcessId> pending_producer_registration_pids_
+      GUARDED_BY_CONTEXT(sequence_checker_);
+  std::vector<base::OnceClosure> pending_producers_ready_callbacks_
+      GUARDED_BY_CONTEXT(sequence_checker_);
+  base::OneShotTimer producer_registration_timer_
+      GUARDED_BY_CONTEXT(sequence_checker_);
+
+  SEQUENCE_CHECKER(sequence_checker_);
 };
 
 }  // namespace tracing

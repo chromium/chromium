@@ -185,6 +185,7 @@ class ConsumerHost : public perfetto::Consumer, public mojom::ConsumerHost {
 
  private:
   void DestructTracingSession();
+  void QueryServiceStateNow(QueryServiceStateCallback callback);
 
   const raw_ptr<PerfettoService> service_;
   std::unique_ptr<TracingSession> tracing_session_;

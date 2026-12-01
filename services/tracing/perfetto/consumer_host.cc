@@ -618,6 +618,13 @@ void ConsumerHost::CloneSession(
 
 void ConsumerHost::QueryServiceState(QueryServiceStateCallback callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  service_->WaitForPendingProducers(
+      base::BindOnce(&ConsumerHost::QueryServiceStateNow,
+                     weak_factory_.GetWeakPtr(), std::move(callback)));
+}
+
+void ConsumerHost::QueryServiceStateNow(QueryServiceStateCallback callback) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (!consumer_endpoint_) {
     std::move(callback).Run(false, std::string());
     return;

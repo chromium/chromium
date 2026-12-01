@@ -10,6 +10,8 @@
 #include <utility>
 #include <vector>
 
+#include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/unsafe_shared_memory_region.h"
 #include "mojo/public/cpp/bindings/remote.h"
@@ -32,7 +34,8 @@ namespace tracing {
 class ProducerHost : public tracing::mojom::ProducerHost,
                      public perfetto::Producer {
  public:
-  explicit ProducerHost();
+  explicit ProducerHost(base::OnceClosure on_initial_data_sources_registered =
+                            base::NullCallback());
 
   ProducerHost(const ProducerHost&) = delete;
   ProducerHost& operator=(const ProducerHost&) = delete;
@@ -93,6 +96,7 @@ class ProducerHost : public tracing::mojom::ProducerHost,
   // provide a specific data source.
   void RegisterDataSource(
       const perfetto::DataSourceDescriptor& registration_info) override;
+  void OnInitialDataSourcesRegistered() override;
   void UpdateDataSource(
       const perfetto::DataSourceDescriptor& registration_info) override;
 
@@ -108,6 +112,7 @@ class ProducerHost : public tracing::mojom::ProducerHost,
 
  private:
   mojo::Remote<mojom::ProducerClient> producer_client_;
+  base::OnceClosure on_initial_data_sources_registered_;
 
  protected:
   // Perfetto guarantees that no OnXX callbacks are invoked on |this|

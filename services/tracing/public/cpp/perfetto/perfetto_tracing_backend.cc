@@ -388,6 +388,9 @@ class ProducerEndpoint : public perfetto::ProducerEndpoint,
     shared_memory_arbiter_->SetDirectSMBPatchingSupportedByService();
 
     producer_->OnConnect();
+    if (producer_host_) {
+      producer_host_->OnInitialDataSourcesRegistered();
+    }
   }
 
  private:

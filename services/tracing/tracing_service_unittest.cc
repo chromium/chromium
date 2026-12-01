@@ -24,6 +24,7 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/gmock_callback_support.h"
+#include "base/test/test_future.h"
 #include "base/test/test_simple_task_runner.h"
 #include "base/threading/thread.h"
 #include "base/threading/thread_restrictions.h"
@@ -47,7 +48,9 @@
 #include "third_party/perfetto/include/perfetto/tracing/core/data_source_config.h"
 #include "third_party/perfetto/include/perfetto/tracing/data_source.h"
 #include "third_party/perfetto/include/perfetto/tracing/tracing.h"
+#include "third_party/perfetto/protos/perfetto/common/data_source_descriptor.gen.h"
 #include "third_party/perfetto/protos/perfetto/common/trace_stats.pb.h"
+#include "third_party/perfetto/protos/perfetto/common/tracing_service_state.gen.h"
 #include "third_party/perfetto/protos/perfetto/trace/test_event.pbzero.h"
 #include "third_party/perfetto/protos/perfetto/trace/trace.pb.h"
 #include "third_party/perfetto/protos/perfetto/trace/trace_packet.pb.h"
@@ -142,9 +145,14 @@ class TracingServiceTest : public testing::Test {
     return test_packet_count;
   }
 
+  void FastForwardBy(base::TimeDelta delta) {
+    task_environment_.FastForwardBy(delta);
+  }
+
  private:
   base::test::TaskEnvironment task_environment_{
-      base::test::TaskEnvironment::MainThreadType::IO};
+      base::test::TaskEnvironment::MainThreadType::IO,
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   PerfettoService perfetto_service_;
   TracedProcessForTesting traced_process_{
       base::SingleThreadTaskRunner::GetCurrentDefault()};
@@ -849,6 +857,130 @@ TEST_F(TracingServiceTest, ProducerClientAcceptsValidMessages) {
   EXPECT_EQ(1, ValidationTestDataSource::start_count);
   EXPECT_FALSE(bad_message_observer.got_bad_message());
   EXPECT_TRUE(fake_service.is_producer_connected());
+}
+
+class FakeTracedProcess : public mojom::TracedProcess {
+ public:
+  mojo::PendingRemote<mojom::TracedProcess> BindAndPassRemote() {
+    return receiver_.BindNewPipeAndPassRemote();
+  }
+
+  void Reset() {
+    receiver_.reset();
+    connect_request_.Clear();
+  }
+
+  bool WaitForRequest() { return connect_request_.Wait(); }
+
+  mojom::ConnectToTracingRequestPtr TakeRequest() {
+    return connect_request_.Take();
+  }
+
+  // mojom::TracedProcess implementation:
+  void ConnectToTracingService(
+      mojom::ConnectToTracingRequestPtr request,
+      ConnectToTracingServiceCallback callback) override {
+    connect_request_.SetValue(std::move(request));
+    std::move(callback).Run();
+  }
+
+ private:
+  mojo::Receiver<mojom::TracedProcess> receiver_{this};
+  base::test::TestFuture<mojom::ConnectToTracingRequestPtr> connect_request_;
+};
+
+TEST_F(TracingServiceTest, QueryServiceStateWaitsForPendingProducer) {
+  perfetto::DataSourceDescriptor dsd;
+  dsd.set_name("com.example.query_state_ds");
+  CustomDataSource::Register(dsd);
+
+  FakeTracedProcess fake_process;
+  std::vector<mojom::ClientInfoPtr> clients;
+  clients.push_back(mojom::ClientInfo::New(base::GetCurrentProcId(),
+                                           fake_process.BindAndPassRemote()));
+  service()->Initialize(std::move(clients));
+
+  mojo::Remote<mojom::ConsumerHost> consumer_host;
+  service()->BindConsumerHost(consumer_host.BindNewPipeAndPassReceiver());
+
+  base::test::TestFuture<bool, const std::string&> query_future;
+  consumer_host->QueryServiceState(query_future.GetCallback());
+
+  // QueryServiceState should wait while the initial client has not yet
+  // connected and registered its initial data sources.
+  ASSERT_TRUE(fake_process.WaitForRequest());
+  consumer_host.FlushForTesting();
+  EXPECT_FALSE(query_future.IsReady());
+
+  // Now complete the producer connection; this registers CustomDataSource and
+  // signals OnInitialDataSourcesRegistered().
+  PerfettoTracedProcess::Get().ConnectProducer(
+      std::move(fake_process.TakeRequest()->perfetto_service));
+  ASSERT_TRUE(query_future.Wait());
+
+  EXPECT_TRUE(query_future.Get<0>());
+  perfetto::protos::gen::TracingServiceState service_state;
+  ASSERT_TRUE(service_state.ParseFromString(query_future.Get<1>()));
+  bool found_ds = false;
+  for (const auto& ds : service_state.data_sources()) {
+    if (ds.ds_descriptor().name() == "com.example.query_state_ds") {
+      found_ds = true;
+      break;
+    }
+  }
+  EXPECT_TRUE(found_ds);
+}
+
+TEST_F(TracingServiceTest, QueryServiceStateUnblocksOnProducerDisconnect) {
+  FakeTracedProcess fake_process;
+  std::vector<mojom::ClientInfoPtr> clients;
+  clients.push_back(
+      mojom::ClientInfo::New(/*pid=*/4242, fake_process.BindAndPassRemote()));
+  service()->Initialize(std::move(clients));
+
+  mojo::Remote<mojom::ConsumerHost> consumer_host;
+  service()->BindConsumerHost(consumer_host.BindNewPipeAndPassReceiver());
+
+  base::test::TestFuture<bool, const std::string&> query_future;
+  consumer_host->QueryServiceState(query_future.GetCallback());
+
+  ASSERT_TRUE(fake_process.WaitForRequest());
+  consumer_host.FlushForTesting();
+  EXPECT_FALSE(query_future.IsReady());
+
+  // Dropping the pending client should unblock QueryServiceState immediately.
+  fake_process.Reset();
+  ASSERT_TRUE(query_future.Wait());
+  EXPECT_TRUE(query_future.Get<0>());
+}
+
+TEST_F(TracingServiceTest, QueryServiceStateTimesOutOnUnresponsiveProducer) {
+  FakeTracedProcess fake_process;
+  std::vector<mojom::ClientInfoPtr> clients;
+  clients.push_back(
+      mojom::ClientInfo::New(/*pid=*/4243, fake_process.BindAndPassRemote()));
+  service()->Initialize(std::move(clients));
+
+  mojo::Remote<mojom::ConsumerHost> consumer_host;
+  service()->BindConsumerHost(consumer_host.BindNewPipeAndPassReceiver());
+
+  base::test::TestFuture<bool, const std::string&> first_query;
+  consumer_host->QueryServiceState(first_query.GetCallback());
+
+  ASSERT_TRUE(fake_process.WaitForRequest());
+  consumer_host.FlushForTesting();
+  EXPECT_FALSE(first_query.IsReady());
+
+  FastForwardBy(PerfettoService::kProducerRegistrationTimeout);
+  ASSERT_TRUE(first_query.Wait());
+  EXPECT_TRUE(first_query.Get<0>());
+
+  // Subsequent queries should not block again on the timed-out producer.
+  base::test::TestFuture<bool, const std::string&> second_query;
+  consumer_host->QueryServiceState(second_query.GetCallback());
+  consumer_host.FlushForTesting();
+  ASSERT_TRUE(second_query.IsReady());
+  EXPECT_TRUE(second_query.Get<0>());
 }
 
 }  // namespace tracing

@@ -21,7 +21,9 @@
 
 namespace tracing {
 
-ProducerHost::ProducerHost() = default;
+ProducerHost::ProducerHost(base::OnceClosure on_initial_data_sources_registered)
+    : on_initial_data_sources_registered_(
+          std::move(on_initial_data_sources_registered)) {}
 
 ProducerHost::~ProducerHost() {
   // Manually reset to prevent any callbacks from the ProducerEndpoint
@@ -159,6 +161,12 @@ void ProducerHost::CommitData(const perfetto::CommitDataRequest& data_request,
 void ProducerHost::RegisterDataSource(
     const perfetto::DataSourceDescriptor& registration_info) {
   producer_endpoint_->RegisterDataSource(registration_info);
+}
+
+void ProducerHost::OnInitialDataSourcesRegistered() {
+  if (on_initial_data_sources_registered_) {
+    std::move(on_initial_data_sources_registered_).Run();
+  }
 }
 
 void ProducerHost::UpdateDataSource(

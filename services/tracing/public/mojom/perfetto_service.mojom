@@ -146,6 +146,11 @@ interface ProducerHost {
   // datasource.
   RegisterDataSource(DataSourceRegistration registration_info);
 
+  // Called by a ProducerClient after it has sent RegisterDataSource() for all
+  // data sources registered at connection time. Used by the service to wait
+  // for initial data source registrations before answering QueryServiceState().
+  OnInitialDataSourcesRegistered();
+
   // Similar to RegisterDataSource, but allows to update a specific datasource
   // that was already registered.
   UpdateDataSource(DataSourceRegistration registration_info);

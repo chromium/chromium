@@ -246,6 +246,7 @@ public class TracingSettings extends ChromeBaseSettingsFragment
     public void onResume() {
         super.onResume();
         TracingController.getInstance().addObserver(this);
+        TracingController.getInstance().refreshKnownCategories();
     }
 
     @Override
@@ -256,6 +257,11 @@ public class TracingSettings extends ChromeBaseSettingsFragment
 
     @Override
     public void onTracingStateChanged(@TracingController.State int state) {
+        updatePreferences();
+    }
+
+    @Override
+    public void onKnownCategoriesUpdated() {
         updatePreferences();
     }
 

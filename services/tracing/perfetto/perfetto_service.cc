@@ -87,6 +87,7 @@ PerfettoService::PerfettoService(
   CustomEventRecorder::GetInstance()->SetActiveProcessesCallback(
       base::BindRepeating(&PerfettoService::active_service_pids,
                           base::Unretained(this)));
+  DETACH_FROM_SEQUENCE(sequence_checker_);
 }
 
 PerfettoService::~PerfettoService() {
@@ -119,12 +120,15 @@ void PerfettoService::ConnectToProducerHost(
     mojo::PendingReceiver<mojom::ProducerHost> producer_host_receiver,
     base::UnsafeSharedMemoryRegion shared_memory,
     uint64_t shared_memory_buffer_page_size_bytes) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   // `shared_memory` is not marked nullable in the Mojom IDL so the region
   // should always be valid.
   DCHECK(shared_memory.IsValid());
 
-  auto new_producer = std::make_unique<ProducerHost>();
   uint32_t producer_pid = receivers_.current_context();
+  auto new_producer = std::make_unique<ProducerHost>(base::BindOnce(
+      &PerfettoService::OnProducerInitialDataSourcesRegistered,
+      base::Unretained(this), static_cast<base::ProcessId>(producer_pid)));
   ProducerHost::InitializationResult result = new_producer->Initialize(
       std::move(producer_client), service_.get(),
       base::StrCat(
@@ -157,6 +161,7 @@ void PerfettoService::ConnectToProducerHost(
 }
 
 void PerfettoService::AddActiveServicePid(base::ProcessId pid) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   {
     base::AutoLock lock(active_service_pids_lock_);
     active_service_pids_.insert(pid);
@@ -167,11 +172,14 @@ void PerfettoService::AddActiveServicePid(base::ProcessId pid) {
 }
 
 void PerfettoService::RemoveActiveServicePid(base::ProcessId pid) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   {
     base::AutoLock lock(active_service_pids_lock_);
     active_service_pids_.erase(pid);
   }
   num_active_connections_.erase(pid);
+  pending_producer_registration_pids_.erase(pid);
+  MaybeNotifyProducersReady();
   for (ConsumerHost::TracingSession* tracing_session : tracing_sessions_) {
     tracing_session->OnActiveServicePidRemoved(pid);
   }
@@ -179,6 +187,7 @@ void PerfettoService::RemoveActiveServicePid(base::ProcessId pid) {
 
 void PerfettoService::RemoveActiveServicePidIfNoActiveConnections(
     base::ProcessId pid) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   const auto num_connections_it = num_active_connections_.find(pid);
   if (num_connections_it == num_active_connections_.end() ||
       num_connections_it->second == 0) {
@@ -187,7 +196,15 @@ void PerfettoService::RemoveActiveServicePidIfNoActiveConnections(
 }
 
 void PerfettoService::SetActiveServicePidsInitialized() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   active_service_pids_initialized_ = true;
+  // Processes that exist when the service starts race with the first
+  // QueryServiceState(); wait for their initial data source registrations.
+  // Processes added later via AddClient() join a warm service.
+  {
+    base::AutoLock lock(active_service_pids_lock_);
+    pending_producer_registration_pids_ = active_service_pids_;
+  }
   for (ConsumerHost::TracingSession* tracing_session : tracing_sessions_) {
     tracing_session->OnActiveServicePidsInitialized();
   }
@@ -217,6 +234,53 @@ void PerfettoService::OnDisconnectFromProcess(base::ProcessId pid) {
   --num_connections;
   if (!num_connections)
     RemoveActiveServicePid(pid);
+}
+
+void PerfettoService::WaitForPendingProducers(base::OnceClosure callback) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (pending_producer_registration_pids_.empty()) {
+    std::move(callback).Run();
+    return;
+  }
+  pending_producers_ready_callbacks_.push_back(std::move(callback));
+  if (!producer_registration_timer_.IsRunning()) {
+    producer_registration_timer_.Start(
+        FROM_HERE, kProducerRegistrationTimeout, this,
+        &PerfettoService::OnProducerRegistrationTimeout);
+  }
+}
+
+void PerfettoService::OnProducerInitialDataSourcesRegistered(
+    base::ProcessId pid) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  pending_producer_registration_pids_.erase(pid);
+  MaybeNotifyProducersReady();
+}
+
+void PerfettoService::MaybeNotifyProducersReady() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!pending_producer_registration_pids_.empty() ||
+      pending_producers_ready_callbacks_.empty()) {
+    return;
+  }
+  producer_registration_timer_.Stop();
+  auto callbacks = std::move(pending_producers_ready_callbacks_);
+  pending_producers_ready_callbacks_.clear();
+  for (auto& callback : callbacks) {
+    std::move(callback).Run();
+  }
+}
+
+void PerfettoService::OnProducerRegistrationTimeout() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (pending_producer_registration_pids_.empty()) {
+    return;
+  }
+  VLOG(1) << "Timed out waiting for "
+          << pending_producer_registration_pids_.size()
+          << " producer(s) to register initial data sources";
+  pending_producer_registration_pids_.clear();
+  MaybeNotifyProducersReady();
 }
 
 }  // namespace tracing
