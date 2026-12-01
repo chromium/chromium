@@ -1507,6 +1507,8 @@ data/accessibility/aria/aria-contentinfo-expected-blink.txt
 data/accessibility/aria/aria-contentinfo-expected-mac.txt
 data/accessibility/aria/aria-contentinfo-expected-uia-win.txt
 data/accessibility/aria/aria-contentinfo-expected-win.txt
+data/accessibility/aria/aria-contentinfo-new-class-feature-expected-android-external.txt
+data/accessibility/aria/aria-contentinfo-new-class-feature-expected-android.txt
 data/accessibility/aria/aria-contentinfo.html
 data/accessibility/aria/aria-controls-expected-android-assist-data.txt
 data/accessibility/aria/aria-controls-expected-android-external.txt

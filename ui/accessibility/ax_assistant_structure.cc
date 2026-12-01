@@ -469,6 +469,10 @@ const char* AXRoleToAndroidClassName(ax::mojom::Role role, bool has_parent) {
       return features::IsAccessibilityMapToNewClassNamesEnabled()
                  ? kAXBannerClassname
                  : kAXViewClassname;
+    case ax::mojom::Role::kContentInfo:
+      return features::IsAccessibilityMapToNewClassNamesEnabled()
+                 ? kAXContentInfoClassname
+                 : kAXViewClassname;
     case ax::mojom::Role::kNote:
       return features::IsAccessibilityMapToNewClassNamesEnabled()
                  ? kAXNoteClassname

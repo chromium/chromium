@@ -423,8 +423,16 @@ public class WebContentsAccessibilityTreeTest {
 
     @Test
     @SmallTest
+    @DisableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_CLASS_NAMES)
     public void test_ariaContentinfo() {
         performAriaTest("aria-contentinfo.html");
+    }
+
+    @Test
+    @SmallTest
+    @EnableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_CLASS_NAMES)
+    public void test_ariaContentinfo_newClass() {
+        performAriaTest("aria-contentinfo.html", "aria-contentinfo-new-class-feature");
     }
 
     @Test

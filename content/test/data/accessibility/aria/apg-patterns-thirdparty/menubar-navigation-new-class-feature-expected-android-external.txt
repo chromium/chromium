@@ -19,4 +19,4 @@ WebView supplementalDescription:"Navigation Menubar Example" focusable focused a
 ++++++++View text:null contentDescription:"Mythical University" clickable focusable actions:[FOCUS, CLICK, AX_FOCUS, NEXT, PREVIOUS] bundle:[chromeRole="link", clickableScore="300", roleDescription="link", targetUrl="file:///storage/emulated/0/chromium_tests_root/third_party/aria-practices/src/content/patterns/menubar/examples/menubar-navigation.html#home"]
 ++++++++++TextView text:"Mythical University" actions:[AX_FOCUS, NEXT, PREVIOUS] bundle:[chromeRole="staticText", clickableScore="100"]
 ++++++++TextView text:"." actions:[AX_FOCUS, NEXT, PREVIOUS] bundle:[chromeRole="staticText"]
-++++View text:"Mythical University footer information" actions:[AX_FOCUS, NEXT, PREVIOUS] bundle:[chromeRole="contentInfo", roleDescription="content information"]
+++++ContentInfo text:"Mythical University footer information" actions:[AX_FOCUS, NEXT, PREVIOUS] bundle:[chromeRole="contentInfo"]
