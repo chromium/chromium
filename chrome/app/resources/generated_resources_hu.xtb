@@ -2595,6 +2595,7 @@ Jelszavait bármikor ellenőrizheti itt: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="3771721161825963003">Lapok megjelenítése függőlegesen</translation>
 <translation id="3771851622616482156">A rendszer kijelentkezteti erről a webhelyről (a megnyitott lapok esetében is)</translation>
 <translation id="3772951945682043324">Nincsenek nemrég bezárt lapok</translation>
+<translation id="3775389358290351377">Szolgáltatóváltás (Tab)</translation>
 <translation id="3775432569830822555">SSL-szerver tanúsítvány</translation>
 <translation id="3776508619697147021">A webhelyek engedélyt kérhetnek arra, hogy automatikus töltsenek le több fájlt</translation>
 <translation id="3776796446459804932">A bővítmény sérti a Chrome Webáruház irányelvét.</translation>
@@ -3059,6 +3060,7 @@ Elindítja a következőt: <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation
 <translation id="429530814437327574">Megjelenítés halmozva</translation>
 <translation id="4296632172536745000">A webhelyhez tartozó eredeti jelszava nyilvános adatvédelmi incidensben volt érintett. <ph name="DATE" /> dátummal arra kérte a(z) <ph name="BRAND" /> alkalmazást, hogy automatikusan módosítsa a jelszavát.</translation>
 <translation id="42981349822642051">Kibontás</translation>
+<translation id="4298381759837744019">Keresés a beállításokban erre: „<ph name="QUERY" />”</translation>
 <translation id="4298660926525614540">Cserélhető tárhely nevei</translation>
 <translation id="4299022904780065004">Új &amp;inkognitó ablak</translation>
 <translation id="4301231341924904092">Módosítsa helyettem</translation>
@@ -4298,6 +4300,7 @@ Győződjön meg arról, hogy nem ad ki bizalmas adatokat.</translation>
 <translation id="5689516760719285838">Tartózkodási hely</translation>
 <translation id="568984110402742489">Nem sikerült elküldeni a visszajelzést</translation>
 <translation id="5691772641933328258">Ujjlenyomat felismerése sikertelen</translation>
+<translation id="5693100627879528952">További információ a keresőmotor és a webhelyről indított keresés beállításairól</translation>
 <translation id="5693255400847650006">A mikrofon használatban van</translation>
 <translation id="5693806089748511108">Saját készségek</translation>
 <translation id="5694689722959820210">Lapcsoport létrehozása</translation>

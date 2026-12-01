@@ -11767,23 +11767,6 @@ Per una descrizione dettagliata di tutti i valori di gestione, consulta la sezio
 <translation id="8244525275280476362">Ritardo di recupero massimo dopo l'invalidazione di una norma</translation>
 <translation id="8247143534027746614">Blocca l'accesso a un elenco di pattern URL durante l'autenticazione</translation>
 <translation id="824818544897669723">Viene disattivata l'eliminazione della cronologia del browser e dei download</translation>
-<translation id="8249289413721808395">Se la policy viene impostata su 0 (valore predefinito), è possibile accedere a <ph name="CHROME_DEVTOOLS_NAME" /> e alla console JavaScript, ma non se ci sono estensioni installate in base alla policy aziendale o, dalla versione 114 e se si tratta di un utente gestito, estensioni integrate nel browser. Se la policy viene impostata su 1, è possibile accedere a <ph name="CHROME_DEVTOOLS_NAME" /> e alla console JavaScript in ogni caso, anche se ci sono estensioni installate in base alla policy aziendale. Se la policy viene impostata su 2, non è possibile accedere a <ph name="CHROME_DEVTOOLS_NAME" />, né esaminare gli elementi dei siti web.
-
-Questa impostazione disattiva anche le scorciatoie da tastiera e le voci dei menu o dei menu contestuali per aprire <ph name="CHROME_DEVTOOLS_NAME" /> o la console JavaScript.
-
-A partire dalla versione 99 di <ph name="PRODUCT_NAME" />, questa impostazione consente anche di controllare gli entry point per la funzionalità "Visualizza sorgente pagina". Se imposti questa policy su "DeveloperToolsDisallowed" (valore 2), agli utenti sarà impedito di visualizzare il codice sorgente, sia tramite scorciatoia da tastiera che dal menu contestuale. Per bloccare completamente la visualizzazione del codice sorgente, devi anche aggiungere "view-source:*" alla policy <ph name="URL_BLOCKLIST_POLICY_NAME" />.
-
-A partire dalla versione 119 di <ph name="PRODUCT_NAME" />, questa impostazione consente anche di stabilire se è possibile attivare e utilizzare la modalità sviluppatore per le app web isolate.
-
-A partire dalla versione 128 di <ph name="PRODUCT_NAME" />, questa impostazione non controllerà la modalità sviluppatore nella pagina delle estensioni se è impostata la policy <ph name="EXTENSION_DEVELOPER_MODE_SETTINGS_POLICY_NAME" />.
-
-Questa policy influisce su <ph name="CHROME_DEVTOOLS_NAME" />, sull'accesso diretto a Chrome DevTools Protocol (CDP) (ad esempio, quando viene lanciato con --remote-debugging-port o --remote-debugging-pipe) e sull'accesso a Chrome DevTools Protocol (CDP) tramite le API chrome.debugger. Vengono applicate sia questa policy sia la policy <ph name="REMOTE_DEBUGGING_ALLOWED_POLICY_NAME" />: <ph name="REMOTE_DEBUGGING_ALLOWED_POLICY_NAME" /> controlla se è possibile avviare il debug remoto, mentre questa policy limita la possibilità di ispezionare i singoli target anche quando il debug remoto è in esecuzione.
-
-Le policy <ph name="DEVELOPER_TOOLS_AVAILABILITY_ALLOWLIST_POLICY_NAME" /> e <ph name="DEVELOPER_TOOLS_AVAILABILITY_BLOCKLIST_POLICY_NAME" /> hanno la precedenza su questa policy. La disponibilità di <ph name="CHROME_DEVTOOLS_NAME" /> è determinata nel seguente ordine di precedenza:
-1. Se un URL corrisponde a un pattern nella policy <ph name="DEVELOPER_TOOLS_AVAILABILITY_ALLOWLIST_POLICY_NAME" />, <ph name="CHROME_DEVTOOLS_NAME" /> è consentito.
-2. Se <ph name="DEVELOPER_TOOLS_AVAILABILITY_ALLOWLIST_POLICY_NAME" /> è impostata e <ph name="DEVELOPER_TOOLS_AVAILABILITY_BLOCKLIST_POLICY_NAME" /> non lo è, qualsiasi URL non presente nella lista consentita viene bloccato.
-3. Se un URL corrisponde a un pattern nella policy <ph name="DEVELOPER_TOOLS_AVAILABILITY_BLOCKLIST_POLICY_NAME" />, <ph name="CHROME_DEVTOOLS_NAME" /> vengono bloccati.
-4. Se nessuna delle due policy viene impostata o se un URL non corrisponde a nessuna delle due liste, questa policy (<ph name="DEVELOPER_TOOLS_AVAILABILITY_POLICY_NAME" />) viene usata come meccanismo di riserva.</translation>
 <translation id="8250048892729838843">Questa policy è stata ritirata. Se la policy viene attivata o se non viene configurata, il dispositivo potrà ricevere i controlli di reporting granulare.
       Se viene disattivata, i dispositivi registrati non riceveranno i controlli di reporting granulare.</translation>
 <translation id="82501412047133986">Questa policy è deprecata in M88 e Flash non è più supportato da Chrome. Se la policy viene configurata, puoi impostare un elenco di pattern URL che specificano i siti che non possono eseguire il plug-in <ph name="FLASH_PLUGIN_NAME" />.

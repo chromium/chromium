@@ -2597,6 +2597,7 @@ Verifique suas senhas a qualquer momento no <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="3771721161825963003">Mostrar guias verticalmente</translation>
 <translation id="3771851622616482156">Sua conta será desconectada deste site, inclusive nas guias abertas</translation>
 <translation id="3772951945682043324">Nenhuma guia fechada recentemente</translation>
+<translation id="3775389358290351377">Trocar de provedor (tab)</translation>
 <translation id="3775432569830822555">Certificado de servidor SSL</translation>
 <translation id="3776508619697147021">Os sites podem pedir para baixar automaticamente vários arquivos</translation>
 <translation id="3776796446459804932">Esta extensão viola a política da Chrome Web Store.</translation>
@@ -3062,6 +3063,7 @@ Verifique suas senhas a qualquer momento no <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="429530814437327574">Mostrar empilhadas</translation>
 <translation id="4296632172536745000">Sua senha original para este site foi encontrada em um vazamento de dados público. Em <ph name="DATE" />, você pediu para o <ph name="BRAND" /> mudar sua senha automaticamente.</translation>
 <translation id="42981349822642051">Expandir</translation>
+<translation id="4298381759837744019">Pesquisar "<ph name="QUERY" />" nas configurações</translation>
 <translation id="4298660926525614540">Nomes de armazenamento removíveis</translation>
 <translation id="4299022904780065004">Nova &amp;janela anônima</translation>
 <translation id="4301231341924904092">Mude para mim</translation>
@@ -4301,6 +4303,7 @@ Não exponha nenhuma informação confidencial.</translation>
 <translation id="5689516760719285838">Local</translation>
 <translation id="568984110402742489">Não é possível enviar feedback</translation>
 <translation id="5691772641933328258">Impressão digital não reconhecida</translation>
+<translation id="5693100627879528952">Saiba mais sobre as configurações do mecanismo de pesquisa e da pesquisa em sites</translation>
 <translation id="5693255400847650006">Microfone em uso</translation>
 <translation id="5693806089748511108">Suas habilidades</translation>
 <translation id="5694689722959820210">Criar grupo de guias</translation>

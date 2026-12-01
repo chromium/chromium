@@ -11555,24 +11555,6 @@ Zie RFC 8828 artikel 5.2 (https://tools.ietf.org/html/rfc8828.html#section-5.2) 
 <translation id="8244525275280476362">Maximum vertraging voor ophalen na ongeldigverklaring voor beleid</translation>
 <translation id="8247143534027746614">Toegang tot een lijst met URL-patronen blokkeren tijdens verificatie</translation>
 <translation id="824818544897669723">Verwijdering van browser- en downloadgeschiedenis uitzetten</translation>
-<translation id="8249289413721808395">Als je het beleid instelt op 0 (standaardinstelling), heb je toegang tot de <ph name="CHROME_DEVTOOLS_NAME" /> en de JavaScript-console, maar niet in de context van extensies die via het organisatiebeleid zijn geïnstalleerd of, sinds versie 114 en als dit een beheerde gebruiker is, extensies die in de browser zijn ingebouwd. Als je het beleid instelt op 1, heb je toegang tot de <ph name="CHROME_DEVTOOLS_NAME" /> en de JavaScript-console in alle contexten, waaronder die van extensies die via het organisatiebeleid zijn geïnstalleerd. Als je het beleid instelt op 2, heb je geen toegang tot de <ph name="CHROME_DEVTOOLS_NAME" /> en kun je website-elementen niet inspecteren.
-
-Met deze instelling worden sneltoetsen en menu- en contextmenu-opties uitgezet waarmee <ph name="CHROME_DEVTOOLS_NAME" /> of de JavaScript-console kunnen worden geopend.
-
-Vanaf <ph name="PRODUCT_NAME" /> versie 99 beheert deze instelling ook de startpunten voor de functie Paginabron bekijken. Als je dit beleid instelt op 'DeveloperToolsDisallowed' (waarde 2), kunnen gebruikers de bron niet bekijken via een sneltoets of het contextmenu. Als je het bekijken van de bron helemaal wilt blokkeren, moet je ook 'view-source:*' toevoegen aan het beleid <ph name="URL_BLOCKLIST_POLICY_NAME" />.
-
-Vanaf <ph name="PRODUCT_NAME" /> versie 119 bepaalt deze instelling ook of de ontwikkelaarsmodus voor geïsoleerde web-apps kan worden geactiveerd en gebruikt.
-
-Vanaf <ph name="PRODUCT_NAME" /> versie 128 bepaalt deze instelling niet de ontwikkelaarsmodus op de pagina Extensies als het beleid <ph name="EXTENSION_DEVELOPER_MODE_SETTINGS_POLICY_NAME" /> is ingesteld.
-
-Dit beleid is van invloed op <ph name="CHROME_DEVTOOLS_NAME" />, directe toegang tot het Chrome DevTools-protocol (CDP) (bijvoorbeeld als dit wordt gestart met --remote-debugging-port of --remote-debugging-pipe) en toegang tot het Chrome DevTools-protocol (CDP) via chrome.debugger-API's. Zowel dit beleid als het beleid <ph name="REMOTE_DEBUGGING_ALLOWED_POLICY_NAME" /> is van toepassing: <ph name="REMOTE_DEBUGGING_ALLOWED_POLICY_NAME" /> bepaalt of foutopsporing op afstand kan worden gestart, terwijl dit beleid beperkt of afzonderlijke doelen kunnen worden geïnspecteerd, zelfs als foutopsporing op afstand wordt uitgevoerd.
-
-Het beleid <ph name="DEVELOPER_TOOLS_AVAILABILITY_ALLOWLIST_POLICY_NAME" /> en <ph name="DEVELOPER_TOOLS_AVAILABILITY_BLOCKLIST_POLICY_NAME" /> krijgen voorrang op dit beleid. De beschikbaarheid van <ph name="CHROME_DEVTOOLS_NAME" /> wordt bepaald in deze volgorde van prioriteit:
-
-1. Als een URL overeenkomt met een patroon in het beleid <ph name="DEVELOPER_TOOLS_AVAILABILITY_ALLOWLIST_POLICY_NAME" />, zijn <ph name="CHROME_DEVTOOLS_NAME" /> toegestaan.
-2. Als je <ph name="DEVELOPER_TOOLS_AVAILABILITY_ALLOWLIST_POLICY_NAME" /> instelt en <ph name="DEVELOPER_TOOLS_AVAILABILITY_BLOCKLIST_POLICY_NAME" /> niet, wordt elke URL die niet op de toelatingslijst staat, geblokkeerd.
-3. Als een URL overeenkomt met een patroon in het beleid <ph name="DEVELOPER_TOOLS_AVAILABILITY_BLOCKLIST_POLICY_NAME" />, worden <ph name="CHROME_DEVTOOLS_NAME" /> geblokkeerd.
-4. Als geen van beide beleidsregels is ingesteld of als een URL met geen van beide lijsten overeenkomt, wordt dit beleid (<ph name="DEVELOPER_TOOLS_AVAILABILITY_POLICY_NAME" />) gebruikt als reservemechanisme.</translation>
 <translation id="8250048892729838843">Dit beleid is beëindigd. Als je dit beleid toepast of niet instelt, kan het apparaat opties voor gedetailleerde rapportage krijgen.
       Als je het beleid niet toepast, kunnen ingeschreven apparaten geen opties voor gedetailleerde rapportage krijgen.</translation>
 <translation id="82501412047133986">Dit beleid is beëindigd in M88. Flash wordt niet meer ondersteund door Chrome. Als je het beleid instelt, kun je een lijst met URL-patronen instellen om op te geven welke sites de <ph name="FLASH_PLUGIN_NAME" />-plug-in niet mogen uitvoeren.

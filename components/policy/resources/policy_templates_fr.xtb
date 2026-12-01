@@ -11586,24 +11586,6 @@ Consultez la section 5.2 du document RFC 8828 (https://tools.ietf.org/html/rfc
 <translation id="8244525275280476362">Délai maximal de récupération après le rejet d'une règle</translation>
 <translation id="8247143534027746614">Bloquer l'accès à une liste de formats d'URL lors de l'authentification</translation>
 <translation id="824818544897669723">Désactiver la suppression des historiques du navigateur et des téléchargements</translation>
-<translation id="8249289413721808395">Si cette règle est définie sur 0 (valeur par défaut), vous pouvez accéder aux <ph name="CHROME_DEVTOOLS_NAME" /> et à la Console JavaScript, sauf dans le cas d'extensions intégrées au navigateur (à partir de la version 114 et s'il s'agit d'un utilisateur géré) ou d'extensions installées conformément à une règle Enterprise. Si cette règle est définie sur 1, vous pouvez accéder aux <ph name="CHROME_DEVTOOLS_NAME" /> et à la Console JavaScript dans tous les cas, y compris si des extensions ont été installées conformément à une règle Enterprise. Si cette règle est définie sur 2, vous ne pouvez pas accéder aux <ph name="CHROME_DEVTOOLS_NAME" /> ni examiner des éléments de sites Web.
-
-En outre, les raccourcis clavier, ainsi que les options de menu ou de menu contextuel permettant d'ouvrir les <ph name="CHROME_DEVTOOLS_NAME" /> ou la Console JavaScript sont désactivés.
-
-Depuis la version 99 de <ph name="PRODUCT_NAME" />, ce paramètre contrôle également les points d'entrée de la fonctionnalité "Afficher le code source de la page". Si cette règle est définie sur "DeveloperToolsDisallowed" (valeur 2), les utilisateurs ne peuvent pas accéder à l'affichage du code source via le raccourci clavier ou le menu contextuel. Pour empêcher complètement l'affichage du code source, vous devez également ajouter "view-source:*" à la règle <ph name="URL_BLOCKLIST_POLICY_NAME" />.
-
-Depuis la version 119 de <ph name="PRODUCT_NAME" />, ce paramètre contrôle également si le mode développeur peut être activé et utilisé pour les applications Web isolées.
-
-Depuis la version 128 de <ph name="PRODUCT_NAME" />, ce paramètre ne contrôle plus le mode développeur sur la page des extensions si la règle <ph name="EXTENSION_DEVELOPER_MODE_SETTINGS_POLICY_NAME" /> est configurée.
-
-Cette règle affecte les <ph name="CHROME_DEVTOOLS_NAME" />, l'accès direct au protocole Chrome DevTools (par exemple, lorsque Chrome est lancé avec --remote-debugging-port ou --remote-debugging-pipe) ainsi que l'accès à ce protocole via les API chrome.debugger. Cette règle et la règle <ph name="REMOTE_DEBUGGING_ALLOWED_POLICY_NAME" /> s'appliquent toutes les deux : <ph name="REMOTE_DEBUGGING_ALLOWED_POLICY_NAME" /> détermine si le débogage à distance peut démarrer, tandis que cette règle limite l'examen de cibles individuelles même lorsque le débogage à distance est en cours d'exécution.
-
-Les règles <ph name="DEVELOPER_TOOLS_AVAILABILITY_ALLOWLIST_POLICY_NAME" /> et <ph name="DEVELOPER_TOOLS_AVAILABILITY_BLOCKLIST_POLICY_NAME" /> prévalent sur cette règle. La disponibilité des <ph name="CHROME_DEVTOOLS_NAME" /> est déterminée selon l'ordre de priorité suivant :
-
-1. Si une URL correspond à un format dans la règle <ph name="DEVELOPER_TOOLS_AVAILABILITY_ALLOWLIST_POLICY_NAME" />, les <ph name="CHROME_DEVTOOLS_NAME" /> sont autorisés.
-2. Si la règle <ph name="DEVELOPER_TOOLS_AVAILABILITY_ALLOWLIST_POLICY_NAME" /> est configurée et que la règle <ph name="DEVELOPER_TOOLS_AVAILABILITY_BLOCKLIST_POLICY_NAME" /> ne l'est pas, toute URL ne figurant pas dans la liste d'autorisation est bloquée.
-3. Si une URL correspond à un format dans la règle <ph name="DEVELOPER_TOOLS_AVAILABILITY_BLOCKLIST_POLICY_NAME" />, les <ph name="CHROME_DEVTOOLS_NAME" /> sont bloqués.
-4. Si aucune règle n'est configurée ou si une URL n'a de correspondance dans aucune des deux listes, la règle <ph name="DEVELOPER_TOOLS_AVAILABILITY_POLICY_NAME" /> est utilisée comme règle de remplacement.</translation>
 <translation id="8250048892729838843">Cette règle est obsolète. Si cette règle est activée ou qu'elle n'est pas configurée, l'appareil peut recevoir des contrôles de rapports précis.
       Si cette règle est désactivée, les appareils enregistrés ne reçoivent pas de contrôles de rapports précis.</translation>
 <translation id="82501412047133986">Cette règle étant obsolète dans la version M88, Flash n'est plus accepté dans Chrome. Elle permet d'établir la liste des formats d'URL pour lesquels les sites ne sont pas autorisés à exécuter le plug-in <ph name="FLASH_PLUGIN_NAME" />.

@@ -11139,24 +11139,6 @@ false に設定した場合、管理対象のネットワークに接続され�
 <translation id="8244525275280476362">ポリシーの失効から取得までの最大時間</translation>
 <translation id="8247143534027746614">認証中にアクセスをブロックする URL パターンのリストを指定する</translation>
 <translation id="824818544897669723">ブラウザとダウンロードの履歴の削除を無効にする</translation>
-<translation id="8249289413721808395">このポリシーを 0（デフォルト）に設定した場合、<ph name="CHROME_DEVTOOLS_NAME" /> と JavaScript コンソールにアクセスできますが、企業ポリシーによりインストールされた拡張機能または M114 以降、および管理対象ユーザーの場合はブラウザに組み込まれた拡張機能では、アクセスは許可されません。このポリシーを 1 に設定した場合、あらゆる状況で <ph name="CHROME_DEVTOOLS_NAME" /> と JavaScript コンソールにアクセスできます。企業ポリシーによってインストールされた拡張機能でのアクセスも許可されます。このポリシーを 2 に設定した場合、<ph name="CHROME_DEVTOOLS_NAME" /> にアクセスできず、ウェブサイト要素も検査できなくなります。
-
-この設定では、<ph name="CHROME_DEVTOOLS_NAME" /> や JavaScript コンソールを開くためのキーボード ショートカット、メニューのエントリ、コンテキスト メニューのエントリも無効になります。
-
-<ph name="PRODUCT_NAME" /> バージョン 99 ではさらに、この設定により「ページのソースを表示」機能のエントリ ポイントも制御されます。このポリシーを「DeveloperToolsDisallowed」（値 2）に設定した場合、ユーザーはキーボード ショートカットまたはコンテキスト メニューを介してソースを表示することはできません。なお、ソースの表示を完全にブロックするには、<ph name="URL_BLOCKLIST_POLICY_NAME" /> ポリシーに「view-source:*」を追加することも必要です。
-
-<ph name="PRODUCT_NAME" /> バージョン 119 以降では、この設定により、独立したウェブアプリのデベロッパー モードを有効にして使用できるかどうかも制御されます。
-
-<ph name="PRODUCT_NAME" /> バージョン 128 以降では、<ph name="EXTENSION_DEVELOPER_MODE_SETTINGS_POLICY_NAME" /> ポリシーが設定されている場合、この設定により拡張機能ページのデベロッパー モードは制御されません。
-
-このポリシーは、<ph name="CHROME_DEVTOOLS_NAME" />、Chrome DevTools Protocol（CDP）への直接アクセス（--remote-debugging-port または --remote-debugging-pipe を指定して起動した場合など）、chrome.debugger API を介した Chrome DevTools Protocol（CDP）へのアクセスに影響します。このポリシーと <ph name="REMOTE_DEBUGGING_ALLOWED_POLICY_NAME" /> ポリシーの両方が適用されます。<ph name="REMOTE_DEBUGGING_ALLOWED_POLICY_NAME" /> はリモート デバッグを開始できるかどうかを制御し、このポリシーはリモート デバッグの実行中でも個々のターゲットを検査できるかどうかを制限します。
-
-<ph name="DEVELOPER_TOOLS_AVAILABILITY_ALLOWLIST_POLICY_NAME" /> ポリシーと <ph name="DEVELOPER_TOOLS_AVAILABILITY_BLOCKLIST_POLICY_NAME" /> ポリシーは、このポリシーより優先されます。<ph name="CHROME_DEVTOOLS_NAME" /> の使用の可否は、次の優先順位で決まります。
-
-1. URL が <ph name="DEVELOPER_TOOLS_AVAILABILITY_ALLOWLIST_POLICY_NAME" /> ポリシーのパターンに一致する場合、<ph name="CHROME_DEVTOOLS_NAME" /> の使用が許可されます。
-2. <ph name="DEVELOPER_TOOLS_AVAILABILITY_ALLOWLIST_POLICY_NAME" /> を設定し、<ph name="DEVELOPER_TOOLS_AVAILABILITY_BLOCKLIST_POLICY_NAME" /> を未設定のままにした場合、許可リストで指定されていない URL はブロックされます。
-3. URL が <ph name="DEVELOPER_TOOLS_AVAILABILITY_BLOCKLIST_POLICY_NAME" /> ポリシーのパターンに一致する場合、<ph name="CHROME_DEVTOOLS_NAME" /> の使用がブロックされます。
-4. どちらのポリシーも設定されていない場合、または URL がどちらのリストにも一致しない場合は、このポリシー（<ph name="DEVELOPER_TOOLS_AVAILABILITY_POLICY_NAME" />）がフォールバック メカニズムとして使用されます。</translation>
 <translation id="8250048892729838843">このポリシーはサポートを終了しました。このポリシーを有効に設定するか未設定のままにした場合、デバイスで詳細なレポート コントロールを受けることができます。このポリシーを無効に設定した場合、登録済みデバイスは詳細なレポート コントロールを受けません。</translation>
 <translation id="82501412047133986">このポリシーは M88 でサポートが終了しています。Flash は Chrome でご利用いただけなくなりました。このポリシーでは、<ph name="FLASH_PLUGIN_NAME" /> プラグインの実行を許可しないサイトの URL パターンリストを指定できます。
       このポリシーを未設定のままにした場合、<ph name="DEFAULT_PLUGINS_SETTING_POLICY_NAME" /> が設定されていればその設定がすべてのサイトで使用され、設定されていなければユーザーの個人設定が適用されます。

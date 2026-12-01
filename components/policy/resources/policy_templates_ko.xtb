@@ -11805,24 +11805,6 @@ False로 설정하면 로그인 화면이 표시될 때 개인 정보 보호 화
 <translation id="8244525275280476362">정책 무효화 후 최대 가져오기 지연</translation>
 <translation id="8247143534027746614">인증 도중 URL 패턴 목록 액세스 차단하기</translation>
 <translation id="824818544897669723">브라우저 및 다운로드 기록 삭제 사용 중지</translation>
-<translation id="8249289413721808395">정책을 0(기본값)으로 설정하면 <ph name="CHROME_DEVTOOLS_NAME" /> 및 JavaScript 콘솔에 액세스할 수 있지만 기업 정책으로 설치한 확장 프로그램의 컨텍스트나 버전 114 이상을 사용 중이며 관리 사용자인 경우 브라우저에 내장된 확장 프로그램의 컨텍스트에서는 액세스할 수 없습니다. 정책을 1로 설정하면 기업 정책으로 설치한 확장 프로그램을 비롯한 모든 컨텍스트에서 <ph name="CHROME_DEVTOOLS_NAME" /> 및 JavaScript 콘솔에 액세스할 수 있습니다. 정책을 2로 설정하면 <ph name="CHROME_DEVTOOLS_NAME" />에 액세스할 수 없으며 웹사이트 요소를 검사할 수 없습니다.
-
-또한 이 설정은 <ph name="CHROME_DEVTOOLS_NAME" /> 또는 JavaScript 콘솔을 여는 키보드 단축키, 메뉴 항목, 컨텍스트 메뉴 항목의 사용을 중지합니다.
-
-<ph name="PRODUCT_NAME" /> 버전 99부터는 '페이지 소스 보기' 기능의 진입점도 제어합니다. 이 정책을 'DeveloperToolsDisallowed'(값 2)로 설정하면 사용자가 단축키 또는 컨텍스트 메뉴를 통해 소스 보기에 액세스할 수 없습니다. 소스 보기를 완전히 차단하려면 <ph name="URL_BLOCKLIST_POLICY_NAME" /> 정책에 'view-source:*'도 추가해야 합니다.
-
-<ph name="PRODUCT_NAME" /> 버전 119부터 이 설정으로 분리형 웹 앱의 개발자 모드 활성화 및 사용 여부도 제어할 수 있습니다.
-
-<ph name="PRODUCT_NAME" /> 버전 128부터는 <ph name="EXTENSION_DEVELOPER_MODE_SETTINGS_POLICY_NAME" /> 정책이 설정된 경우 이 설정으로 확장 프로그램 페이지의 개발자 모드를 제어할 수 없습니다.
-
-이 정책은 <ph name="CHROME_DEVTOOLS_NAME" />, 직접 Chrome DevTools 프로토콜(CDP) 액세스(예: --remote-debugging-port 또는 --remote-debugging-pipe로 실행된 경우), chrome.debugger API를 통한 Chrome DevTools 프로토콜(CDP) 액세스에 영향을 미칩니다. 이 정책과 <ph name="REMOTE_DEBUGGING_ALLOWED_POLICY_NAME" /> 정책이 모두 적용됩니다. <ph name="REMOTE_DEBUGGING_ALLOWED_POLICY_NAME" /> 정책은 원격 디버깅을 시작할 수 있는지 여부를 제어하는 반면, 이 정책은 원격 디버깅이 실행 중인 경우에도 개별 타겟을 검사할 수 있는지 여부를 제한합니다.
-
-<ph name="DEVELOPER_TOOLS_AVAILABILITY_ALLOWLIST_POLICY_NAME" /> 및 <ph name="DEVELOPER_TOOLS_AVAILABILITY_BLOCKLIST_POLICY_NAME" /> 정책이 이 정책보다 우선 적용됩니다. <ph name="CHROME_DEVTOOLS_NAME" />의 사용 가능 여부는 다음 우선순위로 결정됩니다.
-
-1. URL이 <ph name="DEVELOPER_TOOLS_AVAILABILITY_ALLOWLIST_POLICY_NAME" /> 정책의 패턴과 일치하면 <ph name="CHROME_DEVTOOLS_NAME" />가 허용됩니다.
-2. <ph name="DEVELOPER_TOOLS_AVAILABILITY_ALLOWLIST_POLICY_NAME" />가 설정되고 <ph name="DEVELOPER_TOOLS_AVAILABILITY_BLOCKLIST_POLICY_NAME" />가 설정되지 않은 경우 허용 목록에 없는 모든 URL이 차단됩니다.
-3. URL이 <ph name="DEVELOPER_TOOLS_AVAILABILITY_BLOCKLIST_POLICY_NAME" /> 정책의 패턴과 일치하면 <ph name="CHROME_DEVTOOLS_NAME" />가 차단됩니다.
-4. 두 정책이 모두 설정되지 않았거나 URL이 어느 목록과도 일치하지 않으면 이 정책(<ph name="DEVELOPER_TOOLS_AVAILABILITY_POLICY_NAME" />)이 대체 메커니즘으로 사용됩니다.</translation>
 <translation id="8250048892729838843">지원 중단된 정책입니다. 정책을 사용으로 설정하거나 설정하지 않은 채로 두면 기기가 상세 보고 제어 권한을 받을 수 있습니다.
       정책을 사용 안함으로 설정하면 등록된 기기가 상세 보고 제어 권한을 받을 수 없습니다.</translation>
 <translation id="82501412047133986">이 정책은 M88부터 지원 중단되며 Chrome에서는 플래시가 더 이상 지원되지 않습니다. 정책을 설정하면 <ph name="FLASH_PLUGIN_NAME" /> 플러그인 실행이 불가능한 사이트를 지정하는 URL 패턴 목록을 설정할 수 있습니다.
