@@ -21,3 +21,9 @@ FirstRunLiveActivityService::~FirstRunLiveActivityService() = default;
 void FirstRunLiveActivityService::Shutdown() {
   live_activity_manager_ = nullptr;
 }
+
+FirstRunLiveActivityStep FirstRunLiveActivityService::GetRehydratedStep() {
+  // TODO(crbug.com/466213758): Query `IOSChromeLiveActivityManager` for any
+  // active or un-stale step.
+  return FirstRunLiveActivityStep::kNone;
+}

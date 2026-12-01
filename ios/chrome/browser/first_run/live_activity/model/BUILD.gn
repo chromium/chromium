@@ -9,6 +9,7 @@ source_set("model") {
     "first_run_live_activity_service_factory.h",
     "first_run_live_activity_service_factory.mm",
   ]
+  public_deps = [ "//ios/chrome/browser/first_run/live_activity/public" ]
   deps = [
     "//base",
     "//components/keyed_service/core",

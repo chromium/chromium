@@ -7,6 +7,7 @@
 
 #import "base/memory/raw_ptr.h"
 #import "components/keyed_service/core/keyed_service.h"
+#import "ios/chrome/browser/first_run/live_activity/public/first_run_live_activity_constants.h"
 
 class IOSChromeLiveActivityManager;
 
@@ -23,6 +24,11 @@ class FirstRunLiveActivityService : public KeyedService {
 
   // `KeyedService` implementation.
   void Shutdown() override;
+
+  // Returns the rehydrated step from an active or unexpired First Run
+  // Experience Live Activity, or `FirstRunLiveActivityStep::kNone` if none
+  // exists.
+  virtual FirstRunLiveActivityStep GetRehydratedStep();
 
  private:
   // Non-owning pointer to the profile-scoped `IOSChromeLiveActivityManager`,
