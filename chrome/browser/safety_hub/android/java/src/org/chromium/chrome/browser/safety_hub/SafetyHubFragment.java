@@ -122,19 +122,12 @@ public class SafetyHubFragment extends SafetyHubBaseFragment
                         safetyHubFetchService,
                         IdentityServicesProvider.get().getSigninManager(getProfile()),
                         getProfile());
-        SafetyHubLocalPasswordsDataSource localPasswordsDataSource =
-                new SafetyHubLocalPasswordsDataSource(
-                        mDelegate,
-                        UserPrefs.get(getProfile()),
-                        safetyHubFetchService,
-                        new PasswordStoreBridge(getProfile()));
-
         if (shouldShowUnifiedPasswords()) {
             SafetyHubPasswordsModuleMediator passwordsModuleMediator =
                     new SafetyHubPasswordsModuleMediator(
                             findPreference(PREF_UNIFIED_PASSWORDS),
                             accountPasswordsDataSource,
-                            localPasswordsDataSource,
+                            createLocalPasswordsDataSource(mDelegate, safetyHubFetchService),
                             /* mediatorDelegate= */ this,
                             mDelegate);
             mModuleMediators.add(passwordsModuleMediator);
@@ -150,7 +143,7 @@ public class SafetyHubFragment extends SafetyHubBaseFragment
                 SafetyHubLocalPasswordsModuleMediator localPasswordsModuleMediator =
                         new SafetyHubLocalPasswordsModuleMediator(
                                 findPreference(PREF_LOCAL_PASSWORDS),
-                                localPasswordsDataSource,
+                                createLocalPasswordsDataSource(mDelegate, safetyHubFetchService),
                                 /* mediatorDelegate= */ this,
                                 mDelegate);
                 mModuleMediators.add(localPasswordsModuleMediator);
@@ -165,6 +158,15 @@ public class SafetyHubFragment extends SafetyHubBaseFragment
         for (SafetyHubModuleMediator moduleMediator : mModuleMediators) {
             moduleMediator.setUpModule();
         }
+    }
+
+    private SafetyHubLocalPasswordsDataSource createLocalPasswordsDataSource(
+            SafetyHubModuleDelegate delegate, SafetyHubFetchService safetyHubFetchService) {
+        return new SafetyHubLocalPasswordsDataSource(
+                delegate,
+                UserPrefs.get(getProfile()),
+                safetyHubFetchService,
+                new PasswordStoreBridge(getProfile()));
     }
 
     private static boolean shouldShowUnifiedPasswords() {
