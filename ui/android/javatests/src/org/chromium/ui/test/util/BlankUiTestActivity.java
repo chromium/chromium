@@ -35,6 +35,7 @@ public class BlankUiTestActivity extends AppCompatActivity implements ModalDialo
 
     private Callback<MotionEvent> mMotionEventCallback;
     private Callback<KeyEvent> mKeyEventCallback;
+    private volatile boolean mRequestedOrientationChanged;
 
     @Override
     protected void attachBaseContext(Context newBase) {
@@ -134,6 +135,18 @@ public class BlankUiTestActivity extends AppCompatActivity implements ModalDialo
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (mKeyEventCallback != null) mKeyEventCallback.onResult(event);
         return super.dispatchKeyEvent(event);
+    }
+
+    @Override
+    public void setRequestedOrientation(int requestedOrientation) {
+        if (requestedOrientation != getRequestedOrientation()) {
+            mRequestedOrientationChanged = true;
+        }
+        super.setRequestedOrientation(requestedOrientation);
+    }
+
+    boolean wasRequestedOrientationChanged() {
+        return mRequestedOrientationChanged;
     }
 
     /**

@@ -20,6 +20,7 @@ import android.os.Build;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
+import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
 
@@ -81,6 +82,8 @@ public class AutoResetBlankUiTestActivityRuleTest {
                 @Override
                 protected void failed(Throwable e, Description description) {
                     sPreviousActivity = null;
+                    sRotatedPreviousActivity = false;
+                    sLastRotatedActivityOrientation = Configuration.ORIENTATION_UNDEFINED;
                 }
             };
 
@@ -91,6 +94,8 @@ public class AutoResetBlankUiTestActivityRuleTest {
     private static @Nullable WeakReference<BlankUiTestActivity> sPreviousActivity;
     private static @Nullable Boolean sPreviousNightMode;
     private static boolean sPreviousInvalidatedActivity;
+    private static boolean sRotatedPreviousActivity;
+    private static volatile int sLastRotatedActivityOrientation;
     private static int sNightModeChanges;
     private static final AtomicInteger sEventCallbackCalls = new AtomicInteger();
     private static int sInitialNightMode;
@@ -103,6 +108,8 @@ public class AutoResetBlankUiTestActivityRuleTest {
         sPreviousActivity = null;
         sPreviousNightMode = null;
         sPreviousInvalidatedActivity = false;
+        sRotatedPreviousActivity = false;
+        sLastRotatedActivityOrientation = Configuration.ORIENTATION_UNDEFINED;
         sNightModeChanges = 0;
         sEventCallbackCalls.set(0);
         sInitialRequestedOrientation = null;
@@ -112,6 +119,10 @@ public class AutoResetBlankUiTestActivityRuleTest {
     @SmallTest
     public void testA_defaultNightModeAndDirtyActivity() {
         BlankUiTestActivity activity = launchActivity(/* nightMode= */ null);
+        // A no-op setRequestedOrientation (e.g. clearActivityOrientation() in @After) should still
+        // allow the next test to reuse the Activity.
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> activity.setRequestedOrientation(activity.getRequestedOrientation()));
         dirtyActivity(activity);
     }
 
@@ -197,35 +208,27 @@ public class AutoResetBlankUiTestActivityRuleTest {
 
     @Test
     @SmallTest
-    public void testH_rotateActivity() {
+    public void testH1_rotateActivity() {
         BlankUiTestActivity activity = launchActivity(/* nightMode= */ null);
-        Assume.assumeFalse("Automotive devices do not rotate", DeviceInfo.isAutomotive());
-        Assume.assumeFalse(
-                "Multi-window activities do not rotate",
-                ThreadUtils.runOnUiThreadBlocking(activity::isInMultiWindowMode));
-        Assume.assumeFalse(
-                "Android 16+ ignores orientation requests on large screens",
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA
-                        && activity.getResources().getConfiguration().smallestScreenWidthDp >= 600);
-        // The rotated Activity is not reused.
-        sPreviousInvalidatedActivity = true;
-        int rotatedOrientation =
-                sInitialOrientation == Configuration.ORIENTATION_LANDSCAPE
-                        ? Configuration.ORIENTATION_PORTRAIT
-                        : Configuration.ORIENTATION_LANDSCAPE;
+        rotateActivity(activity);
+    }
+
+    @Test
+    @SmallTest
+    public void testH2_rotateAndClearOrientation() {
+        assertPreviousRotatedActivityFinished();
+        BlankUiTestActivity activity = launchActivity(/* nightMode= */ null);
+        rotateActivity(activity);
+        // Mirrors ActivityTestUtils.clearActivityOrientation() in @After, which clears the
+        // requested orientation without waiting for WindowManager to finish un-rotating.
         ThreadUtils.runOnUiThreadBlocking(
-                () ->
-                        activity.setRequestedOrientation(
-                                rotatedOrientation == Configuration.ORIENTATION_LANDSCAPE
-                                        ? ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-                                        : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
-        CriteriaHelper.pollUiThread(
-                () -> activity.getResources().getConfiguration().orientation == rotatedOrientation);
+                () -> activity.setRequestedOrientation(sInitialRequestedOrientation));
     }
 
     @Test
     @SmallTest
     public void testI_recreateActivity() {
+        assertPreviousRotatedActivityFinished();
         // Followed by an unparameterized test, so reuse is not also invalidated by night mode.
         launchActivity(/* nightMode= */ null);
         mActivityTestRule.recreateActivity();
@@ -386,6 +389,56 @@ public class AutoResetBlankUiTestActivityRuleTest {
                     activity.setTouchEventCallback(event -> sEventCallbackCalls.incrementAndGet());
                     activity.setKeyEventCallback(event -> sEventCallbackCalls.incrementAndGet());
                 });
+    }
+
+    private static void rotateActivity(BlankUiTestActivity activity) {
+        Assume.assumeFalse("Automotive devices do not rotate", DeviceInfo.isAutomotive());
+        Assume.assumeFalse(
+                "Multi-window activities do not rotate",
+                ThreadUtils.runOnUiThreadBlocking(activity::isInMultiWindowMode));
+        Assume.assumeFalse(
+                "Android 16+ ignores orientation requests on large screens",
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA
+                        && activity.getResources().getConfiguration().smallestScreenWidthDp >= 600);
+        // The rotated Activity is un-rotated and finished in after(), not reused.
+        sPreviousInvalidatedActivity = true;
+        int rotatedOrientation =
+                sInitialOrientation == Configuration.ORIENTATION_LANDSCAPE
+                        ? Configuration.ORIENTATION_PORTRAIT
+                        : Configuration.ORIENTATION_LANDSCAPE;
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        activity.setRequestedOrientation(
+                                rotatedOrientation == Configuration.ORIENTATION_LANDSCAPE
+                                        ? ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                                        : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
+        sRotatedPreviousActivity = true;
+        CriteriaHelper.pollUiThread(
+                () -> activity.getResources().getConfiguration().orientation == rotatedOrientation);
+        sLastRotatedActivityOrientation = rotatedOrientation;
+        // Track configuration updates delivered to the rotated Activity before after() finishes it.
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        activity.setContentView(
+                                new View(activity) {
+                                    @Override
+                                    protected void onConfigurationChanged(Configuration newConfig) {
+                                        sLastRotatedActivityOrientation = newConfig.orientation;
+                                    }
+                                }));
+    }
+
+    private static void assertPreviousRotatedActivityFinished() {
+        if (sRotatedPreviousActivity) {
+            sRotatedPreviousActivity = false;
+            assertEquals(
+                    "Rotated Activity should receive the initial orientation before finishing",
+                    sInitialOrientation,
+                    sLastRotatedActivityOrientation);
+            assertTrue(
+                    "Rotated Activity should be un-rotated and finished in after()",
+                    ActivityFinisher.snapshotActivities().isEmpty());
+        }
     }
 
     /** Verifies Fragments are destroyed in after(), before Batch.UNIT_TESTS LifetimeAssert runs. */
