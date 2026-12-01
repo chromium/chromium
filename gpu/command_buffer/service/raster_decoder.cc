@@ -2360,6 +2360,18 @@ void RasterDecoderImpl::DoReadbackARGBImagePixelsINTERNAL(
     return;
   }
 
+  // Legitimate clients (RasterImplementation) always send
+  // SkImageInfo::minRowBytes(). A pitch of >= kMaxReadbackRowBytes is forwarded
+  // by Skia Ganesh-GL as GL_PACK_ROW_LENGTH for a client-memory glReadPixels,
+  // causing known GLES drivers (ARM Mali, Imagination) to overflow signed
+  // 32-bit bit-stride math or crash. Reject it here so both ANGLE and
+  // non-ANGLE configurations are protected.
+  if (row_bytes >= CopySharedImageHelper::kMaxReadbackRowBytes) {
+    LOCAL_SET_GL_ERROR(GL_INVALID_VALUE, "glReadbackImagePixels",
+                       "row_bytes is too large");
+    return;
+  }
+
   Mailbox source_mailbox = Mailbox::FromVolatile(
       *reinterpret_cast<const volatile Mailbox*>(mailbox));
   DLOG_IF(ERROR, !source_mailbox.Verify())
@@ -2420,7 +2432,7 @@ void RasterDecoderImpl::DoReadbackARGBImagePixelsINTERNAL(
   }
 
   size_t byte_size = dst_info.computeByteSize(row_bytes);
-  if (byte_size > UINT32_MAX) {
+  if (SkImageInfo::ByteSizeOverflowed(byte_size) || byte_size > UINT32_MAX) {
     LOCAL_SET_GL_ERROR(
         GL_INVALID_VALUE, "glReadbackImagePixels",
         "Cannot request a memory chunk larger than UINT32_MAX bytes");
@@ -2755,14 +2767,24 @@ void RasterDecoderImpl::DoReadbackYUVImagePixelsINTERNAL(
     return;
   }
 
+  // For a single-row plane readback, inter-row stride is unused; normalize to
+  // tight width so large strides cannot overflow signed stride parameters in
+  // downstream libyuv helpers.
+  const GLuint uv_width = (dst_width + 1) / 2;
+  const GLuint uv_height = (dst_height + 1) / 2;
+  const GLuint effective_y_stride = dst_height <= 1 ? dst_width : y_stride;
+  const GLuint effective_u_stride = uv_height <= 1 ? uv_width : u_stride;
+  const GLuint effective_v_stride = uv_height <= 1 ? uv_width : v_stride;
+
   auto& async_result = yuv_result.async_result;
   libyuv::I420Copy(static_cast<const uint8_t*>(async_result->data(0)),
                    async_result->rowBytes(0),
                    static_cast<const uint8_t*>(async_result->data(1)),
                    async_result->rowBytes(1),
                    static_cast<const uint8_t*>(async_result->data(2)),
-                   async_result->rowBytes(2), y_out, y_stride, u_out, u_stride,
-                   v_out, v_stride, dst_width, dst_height);
+                   async_result->rowBytes(2), y_out, effective_y_stride, u_out,
+                   effective_u_stride, v_out, effective_v_stride, dst_width,
+                   dst_height);
 
   *result = 1;
 }

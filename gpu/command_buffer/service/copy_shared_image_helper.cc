@@ -660,6 +660,11 @@ base::expected<void, GLError> CopySharedImageHelper::ReadPixels(
     SkImageInfo dst_info,
     void* pixel_address,
     std::unique_ptr<SkiaImageRepresentation> source_shared_image) {
+  if (row_bytes >= kMaxReadbackRowBytes) {
+    return base::unexpected(
+        GLError(GL_INVALID_VALUE, "ReadPixels", "row_bytes is too large"));
+  }
+
   std::vector<GrBackendSemaphore> begin_semaphores;
   std::vector<GrBackendSemaphore> end_semaphores;
   std::unique_ptr<SkiaImageRepresentation::ScopedReadAccess>
@@ -712,10 +717,17 @@ base::expected<void, GLError> CopySharedImageHelper::ReadPixels(
                                     "Trying to read outside source image."));
   }
 
+  // For a single-row readback, inter-row pitch is unused; normalize to tight
+  // row bytes so large `row_bytes` values cannot overflow 32-bit signed stride
+  // parameters in downstream conversion or copy helpers.
+  const size_t effective_row_bytes = dst_info.height() <= 1
+                                         ? dst_info.minRowBytes()
+                                         : static_cast<size_t>(row_bytes);
+
   bool success = false;
   if (gr_context) {
     success = sk_image->readPixels(gr_context, dst_info, pixel_address,
-                                   row_bytes, src_x, src_y);
+                                   effective_row_bytes, src_x, src_y);
     source_scoped_access->ApplyBackendSurfaceEndState();
     shared_context_state_->SubmitIfNecessary(
         std::move(end_semaphores),
@@ -723,10 +735,9 @@ base::expected<void, GLError> CopySharedImageHelper::ReadPixels(
   } else {
     auto* graphite_shared_context =
         shared_context_state_->graphite_shared_context();
-    success =
-        GraphiteImageReadPixels(graphite_shared_context, std::move(sk_image),
-                                src_x, src_y, dst_info, pixel_address,
-                                row_bytes);
+    success = GraphiteImageReadPixels(
+        graphite_shared_context, std::move(sk_image), src_x, src_y, dst_info,
+        pixel_address, effective_row_bytes);
   }
   if (!success) {
     return base::unexpected(GLError(GL_INVALID_OPERATION, "ReadPixels",
