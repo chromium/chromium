@@ -1,0 +1,209 @@
+/* Copyright 2026 The Chromium Authors
+ * Use of this source code is governed by a BSD-style license that can be
+ * found in the LICENSE file. */
+
+/* #css_wrapper_metadata_start
+ * #type=style-lit
+ * #import=chrome://resources/cr_elements/cr_hidden_style_lit.css.js
+ * #import=chrome://resources/cr_elements/cr_icons_lit.css.js
+ * #import=chrome://resources/cr_elements/cr_shared_vars.css.js
+ * #include=cr-hidden-style-lit cr-icons-lit
+ * #css_wrapper_metadata_end */
+
+:host {
+  background-color: var(--color-new-tab-page-module-item-background);
+  border-radius: 4px;
+  box-sizing: border-box;
+  container-type: inline-size;
+  display: block;
+  width: 100%;
+}
+
+:host(:first-of-type) {
+  border-top-left-radius: var(--launchpad-task-list-border-radius,
+      var(--ntp-module-item-border-radius, 12px));
+  border-top-right-radius: var(--launchpad-task-list-border-radius,
+      var(--ntp-module-item-border-radius, 12px));
+}
+
+:host(:last-of-type) {
+  border-bottom-left-radius: var(--launchpad-task-list-border-radius,
+      var(--ntp-module-item-border-radius, 12px));
+  border-bottom-right-radius: var(--launchpad-task-list-border-radius,
+      var(--ntp-module-item-border-radius, 12px));
+}
+
+#taskCard {
+  align-items: center;
+  box-sizing: border-box;
+  display: flex;
+  gap: 8px;
+  padding: 14px 12px;
+  width: 100%;
+}
+
+cr-icon-button {
+  --cr-icon-button-fill-color: var(--color-new-tab-page-secondary-foreground);
+  --cr-icon-button-hover-background-color:
+      var(--color-new-tab-page-control-background-hovered);
+}
+
+#completeButton {
+  --cr-icon-button-icon-size: 24px;
+  --cr-icon-button-size: 40px;
+  border-radius: 12px;
+}
+
+#taskInfo {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  margin-inline: 4px;
+  min-width: 0;
+}
+
+#title,
+#description,
+#ctaLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#title {
+  color: var(--color-new-tab-page-primary-foreground);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+}
+
+#description {
+  color: var(--color-new-tab-page-secondary-foreground);
+  font-size: var(--ntp-module-text-size, 13px);
+  font-weight: 400;
+  line-height: var(--ntp-module-line-height, 20px);
+}
+
+#taskActions {
+  align-items: center;
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+}
+
+#autoBrowseButton {
+  border-radius: 50%;
+  height: 36px;
+  line-height: 0;
+  min-width: 36px;
+  padding: 0;
+  width: 36px;
+}
+
+#autoBrowseButton cr-icon {
+  --iron-icon-height: 18px;
+  --iron-icon-width: 18px;
+  display: flex;
+}
+
+#ctaButton {
+  font-size: 13px;
+  height: 36px;
+  max-width: 180px;
+  min-width: auto;
+  padding: 8px 12px;
+}
+
+#ctaLabel {
+  display: block;
+  max-width: 156px;
+}
+
+#moreActionsButton {
+  --cr-icon-button-icon-size: 20px;
+  --cr-icon-button-size: 28px;
+}
+
+/* 2-column widget widths (460px–727px widget / 444px–711px card): keep
+ * horizontal row layout while capping CTA width to preserve title/description
+ * space. Wide NTP modules (728px widget / 712px card) keep the 180px cap. */
+@container (min-width: 444px) and (max-width: 711px) {
+  #ctaButton {
+    max-width: 140px;
+  }
+
+  #ctaLabel {
+    max-width: 116px;
+  }
+}
+
+/* 1-column widget widths (< 460px widget / <= 443px card, e.g. NTP narrow
+ * 312px and medium 360px): stack into a 3-row card layout and use reading-flow
+ * so keyboard Tab and accessibility order match the visual layout. */
+@container (max-width: 443px) {
+  #taskCard {
+    display: grid;
+    gap: 8px;
+    grid-template-columns: auto 1fr;
+    padding: 10px 12px;
+    reading-flow: grid-rows;
+  }
+
+  #completeButton {
+    --cr-icon-button-icon-size: 20px;
+    --cr-icon-button-size: 32px;
+    border-radius: 8px;
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  #moreActionsButton {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    margin-inline-end: -4px;
+  }
+
+  #taskInfo {
+    gap: 2px;
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin-inline: 0;
+  }
+
+  #taskActions {
+    gap: 6px;
+    grid-column: 1 / -1;
+    grid-row: 3;
+    min-width: 0;
+    reading-flow: flex-visual;
+  }
+
+  #autoBrowseButton {
+    height: 28px;
+    min-width: 28px;
+    order: 1;
+    width: 28px;
+  }
+
+  #ctaButton {
+    height: 32px;
+    max-width: 100%;
+    padding: 6px 12px;
+  }
+
+  #ctaLabel {
+    max-width: calc(100cqi - 48px);
+  }
+
+  #autoBrowseButton + #ctaButton #ctaLabel {
+    max-width: calc(100cqi - 82px);
+  }
+}
+
+@media (forced-colors: active) {
+  :host {
+    outline: var(--cr-border-hcm);
+    outline-offset: -2px;
+  }
+}
