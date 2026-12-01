@@ -107,20 +107,18 @@ DeviceInfo QueryDeviceInfoInternal(const ChromeML& api) {
                         .ignores = kIgnoreReasons,
                     })
                     .blocked) {
-              device_info->gpu_blocked_reason = GpuBlockedReason::kBlocklisted;
-            }
-            if (device_info->gpu_blocked_reason ==
-                    GpuBlockedReason::kBlocklisted &&
-                info.adapterType == wgpu::AdapterType::CPU) {
               device_info->gpu_blocked_reason =
-                  GpuBlockedReason::kBlocklistedForCpuAdapter;
+                  info.adapterType == wgpu::AdapterType::CPU
+                      ? GpuBlockedReason::kBlocklistedForCpuAdapter
+                      : GpuBlockedReason::kBlocklisted;
+            } else {
+              device_info->gpu_blocked_reason = GpuBlockedReason::kNotBlocked;
             }
           },
           &query_device_info)) {
     LOG(ERROR) << "Unable to get gpu adapter";
     return query_device_info;
   }
-  query_device_info.gpu_blocked_reason = GpuBlockedReason::kNotBlocked;
   return query_device_info;
 }
 
