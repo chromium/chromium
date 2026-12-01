@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <utility>
 
 #include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
@@ -77,10 +78,14 @@ class GeneratedPasswordSavedMessageDelegateTest
 
   void SetUsernameAndPassword(std::u16string username, std::u16string password);
   void DismissMessage();
-  std::unique_ptr<AddUsernameDialogBridge> CreateAddUsernameBridge(
-      std::unique_ptr<MockJniDelegate> mock_jni);
+  std::pair<AddUsernameDialogBridge*, MockJniDelegate*>
+  ExpectAddUsernameBridgeCreated();
   messages::MessageWrapper* GetMessageWrapper() {
     return delegate_->message_.get();
+  }
+  static bool HasSavedForm(
+      const GeneratedPasswordSavedMessageDelegate& delegate) {
+    return delegate.saved_form_ != nullptr;
   }
 
   messages::MockMessageDispatcherBridge message_dispatcher_bridge_;
@@ -148,25 +153,27 @@ void GeneratedPasswordSavedMessageDelegateTest::DismissMessage() {
         message->HandleDismissCallback(base::android::AttachCurrentThread(),
                                        static_cast<int>(dismiss_reason));
       });
-  delegate_->DismissPromptInternal();
+  delegate_->DismissPrompt();
   EXPECT_EQ(nullptr, GetMessageWrapper());
 }
 
-std::unique_ptr<AddUsernameDialogBridge>
-GeneratedPasswordSavedMessageDelegateTest::CreateAddUsernameBridge(
-    std::unique_ptr<MockJniDelegate> mock_jni) {
-  return std::make_unique<AddUsernameDialogBridge>(
+std::pair<AddUsernameDialogBridge*, MockJniDelegate*>
+GeneratedPasswordSavedMessageDelegateTest::ExpectAddUsernameBridgeCreated() {
+  auto jni = std::make_unique<testing::NiceMock<MockJniDelegate>>();
+  MockJniDelegate* jni_raw_ptr = jni.get();
+  auto bridge = std::make_unique<AddUsernameDialogBridge>(
       base::PassKey<class GeneratedPasswordSavedMessageDelegateTest>(),
-      std::move(mock_jni));
+      std::move(jni));
+  AddUsernameDialogBridge* bridge_raw_ptr = bridge.get();
+  EXPECT_CALL(mock_create_add_username_bridge_factory_, Run)
+      .WillOnce(Return(ByMove(std::move(bridge))))
+      .RetiresOnSaturation();
+  return {bridge_raw_ptr, jni_raw_ptr};
 }
 
 TEST_F(GeneratedPasswordSavedMessageDelegateTest, TestUsernameAddedCallback) {
-  auto username_bridge =
-      CreateAddUsernameBridge(std::make_unique<MockJniDelegate>());
-  auto* username_bridge_raw_ptr = username_bridge.get();
-  EXPECT_CALL(mock_create_add_username_bridge_factory_, Run)
-      .Times(AtMost(1))
-      .WillOnce(Return(ByMove(std::move(username_bridge))));
+  AddUsernameDialogBridge* username_bridge =
+      ExpectAddUsernameBridgeCreated().first;
 
   SetUsernameAndPassword(u"", kPassword);
   auto form_manager = CreateFormManager(GURL(kDefaultUrl));
@@ -182,7 +189,7 @@ TEST_F(GeneratedPasswordSavedMessageDelegateTest, TestUsernameAddedCallback) {
     EXPECT_CALL(*form_manager_raw_ptr, OnUpdateUsernameFromPrompt(username));
     EXPECT_CALL(*form_manager_raw_ptr, Save);
   }
-  username_bridge_raw_ptr->OnDialogAccepted(env, username);
+  username_bridge->OnDialogAccepted(env, username);
 }
 
 // Tests that message properties (title, description, icon, button text) are
@@ -209,35 +216,56 @@ TEST_F(GeneratedPasswordSavedMessageDelegateTest, MessagePropertyValues) {
 
 TEST_F(GeneratedPasswordSavedMessageDelegateTest,
        AddUsernameDialogIsDisplayedWhenEmptyUsername) {
-  auto username_bridge_jni = std::make_unique<MockJniDelegate>();
-  auto* username_bridge_jni_raw_ptr = username_bridge_jni.get();
-  auto username_bridge =
-      CreateAddUsernameBridge(std::move(username_bridge_jni));
-  EXPECT_CALL(mock_create_add_username_bridge_factory_, Run)
-      .Times(AtMost(1))
-      .WillOnce(Return(ByMove(std::move(username_bridge))));
+  MockJniDelegate* username_bridge_jni =
+      ExpectAddUsernameBridgeCreated().second;
 
   SetUsernameAndPassword(u"", kPassword);
-  auto form_manager = CreateFormManager(GURL(kDefaultUrl));
-
-  EXPECT_CALL(*username_bridge_jni_raw_ptr, ShowAddUsernameDialog);
-  delegate_->ShowPrompt(web_contents(), std::move(form_manager));
+  EXPECT_CALL(*username_bridge_jni, ShowAddUsernameDialog);
+  delegate_->ShowPrompt(web_contents(), CreateFormManager(GURL(kDefaultUrl)));
 }
 
 TEST_F(GeneratedPasswordSavedMessageDelegateTest,
        DialogIsDismissedOnDelegateDestruction) {
-  auto username_bridge_jni = std::make_unique<MockJniDelegate>();
-  auto* username_bridge_jni_raw_ptr = username_bridge_jni.get();
-  auto username_bridge =
-      CreateAddUsernameBridge(std::move(username_bridge_jni));
-  EXPECT_CALL(mock_create_add_username_bridge_factory_, Run)
-      .Times(AtMost(1))
-      .WillOnce(Return(ByMove(std::move(username_bridge))));
+  MockJniDelegate* username_bridge_jni =
+      ExpectAddUsernameBridgeCreated().second;
 
   SetUsernameAndPassword(u"", kPassword);
-  auto form_manager = CreateFormManager(GURL(kDefaultUrl));
-  delegate_->ShowPrompt(web_contents(), std::move(form_manager));
+  delegate_->ShowPrompt(web_contents(), CreateFormManager(GURL(kDefaultUrl)));
 
-  EXPECT_CALL(*username_bridge_jni_raw_ptr, Dismiss);
+  EXPECT_CALL(*username_bridge_jni, Dismiss);
   delegate_.reset();
+}
+
+TEST_F(GeneratedPasswordSavedMessageDelegateTest,
+       ShowAddUsernameDialogReplacesExistingDialog) {
+  SetUsernameAndPassword(u"", kPassword);
+
+  MockJniDelegate* first_jni = ExpectAddUsernameBridgeCreated().second;
+  EXPECT_CALL(*first_jni, ShowAddUsernameDialog);
+  delegate_->ShowPrompt(web_contents(), CreateFormManager(GURL(kDefaultUrl)));
+
+  MockJniDelegate* second_jni = ExpectAddUsernameBridgeCreated().second;
+  {
+    testing::InSequence s;
+    EXPECT_CALL(*first_jni, Dismiss);
+    EXPECT_CALL(*second_jni, Create);
+    EXPECT_CALL(*second_jni, ShowAddUsernameDialog);
+  }
+  delegate_->ShowPrompt(web_contents(), CreateFormManager(GURL(kDefaultUrl)));
+
+  EXPECT_CALL(*second_jni, Dismiss);
+  delegate_.reset();
+}
+
+TEST_F(GeneratedPasswordSavedMessageDelegateTest,
+       DismissPromptDismissesAddUsernameDialog) {
+  MockJniDelegate* username_bridge_jni =
+      ExpectAddUsernameBridgeCreated().second;
+
+  SetUsernameAndPassword(u"", kPassword);
+  delegate_->ShowPrompt(web_contents(), CreateFormManager(GURL(kDefaultUrl)));
+
+  EXPECT_CALL(*username_bridge_jni, Dismiss);
+  delegate_->DismissPrompt();
+  EXPECT_FALSE(HasSavedForm(*delegate_));
 }

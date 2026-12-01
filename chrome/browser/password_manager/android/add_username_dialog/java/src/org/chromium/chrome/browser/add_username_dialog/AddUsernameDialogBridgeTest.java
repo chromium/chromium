@@ -6,9 +6,12 @@ package org.chromium.chrome.browser.add_username_dialog;
 
 import static com.google.common.truth.Truth.assertThat;
 
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+
+import android.content.Context;
 
 import androidx.appcompat.app.AppCompatActivity;
 
@@ -80,6 +83,30 @@ public class AddUsernameDialogBridgeTest {
         assertThat(mModalDialogManager.getShownDialogModel()).isNotNull();
         mBridge.dismiss();
         assertThat(mModalDialogManager.getShownDialogModel()).isNull();
+    }
+
+    @Test
+    public void testDismissReleasesNativePointerBeforeClosingDialog() {
+        when(mWindowAndroid.getModalDialogManager()).thenReturn(mModalDialogManager);
+        when(mWindowAndroid.getContext()).thenReturn(new WeakReference<>(createActivity()));
+
+        mBridge.showAddUsernameDialog("password");
+        assertThat(mModalDialogManager.getShownDialogModel()).isNotNull();
+
+        mBridge.dismiss();
+
+        assertThat(mModalDialogManager.getShownDialogModel()).isNull();
+        verify(mBridgeJniMock, never()).onDialogDismissed(mTestNativePointer);
+    }
+
+    @Test
+    public void testDismissWithNullContextIsSafe() {
+        when(mWindowAndroid.getContext()).thenReturn(new WeakReference<Context>(null));
+
+        mBridge.showAddUsernameDialog("password");
+        mBridge.dismiss();
+
+        verify(mBridgeJniMock, never()).onDialogDismissed(mTestNativePointer);
     }
 
     private static AppCompatActivity createActivity() {

@@ -30,13 +30,21 @@ GeneratedPasswordSavedMessageDelegate::GeneratedPasswordSavedMessageDelegate(
 
 GeneratedPasswordSavedMessageDelegate::
     ~GeneratedPasswordSavedMessageDelegate() {
-  DismissPromptInternal();
+  DismissPrompt();
 }
 
-void GeneratedPasswordSavedMessageDelegate::DismissPromptInternal() {
+void GeneratedPasswordSavedMessageDelegate::DismissPrompt() {
   if (message_ != nullptr) {
+    // DismissMessage() synchronously invokes HandleDismissCallback(), which
+    // resets `message_` and `saved_form_`.
     messages::MessageDispatcherBridge::Get()->DismissMessage(
         message_.get(), messages::DismissReason::UNKNOWN);
+  }
+  if (add_username_dialog_bridge_ != nullptr) {
+    // Destroying the bridge dismisses the dialog without invoking
+    // HandleDismissCallback(), so reset `saved_form_` explicitly.
+    add_username_dialog_bridge_.reset();
+    saved_form_.reset();
   }
 }
 
@@ -56,6 +64,7 @@ void GeneratedPasswordSavedMessageDelegate::HandleUsernameAddedCallback(
 void GeneratedPasswordSavedMessageDelegate::ShowPrompt(
     content::WebContents* web_contents,
     std::unique_ptr<password_manager::PasswordFormManagerForUI> saved_form) {
+  DismissPrompt();
   saved_form_ = std::move(saved_form);
   const std::u16string& username =
       saved_form_->GetPendingCredentials().username_value;

@@ -38,6 +38,7 @@ class GeneratedPasswordSavedMessageDelegate {
   void ShowPrompt(
       content::WebContents* web_contents,
       std::unique_ptr<password_manager::PasswordFormManagerForUI> saved_form);
+  void DismissPrompt();
 
  private:
   friend class GeneratedPasswordSavedMessageDelegateTest;
@@ -46,7 +47,6 @@ class GeneratedPasswordSavedMessageDelegate {
   void ShowAddUsernameDialog(content::WebContents* web_contents);
 
   void HandleDismissCallback(messages::DismissReason dismiss_reason);
-  void DismissPromptInternal();
   void HandleUsernameAddedCallback(const std::u16string& username);
 
   std::unique_ptr<password_manager::PasswordFormManagerForUI> saved_form_;

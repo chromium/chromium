@@ -4,8 +4,6 @@
 
 package org.chromium.chrome.browser.add_username_dialog;
 
-import static org.chromium.build.NullUtil.assumeNonNull;
-
 import android.content.Context;
 
 import org.jni_zero.CalledByNative;
@@ -18,6 +16,7 @@ import org.jni_zero.NativeMethods;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.ui.base.WindowAndroid;
+import org.chromium.ui.modaldialog.ModalDialogManager;
 
 @NullMarked
 public class AddUsernameDialogBridge implements AddUsernameDialogController.Delegate {
@@ -39,21 +38,23 @@ public class AddUsernameDialogBridge implements AddUsernameDialogController.Dele
     @CalledByNative
     public void showAddUsernameDialog(@JniType("std::u16string") String password) {
         Context context = mWindowAndroid.getContext().get();
-        if (context == null) return;
+        ModalDialogManager modalDialogManager = mWindowAndroid.getModalDialogManager();
+        if (context == null || modalDialogManager == null) return;
 
-        mController =
-                new AddUsernameDialogController(
-                        context, assumeNonNull(mWindowAndroid.getModalDialogManager()), this);
+        mController = new AddUsernameDialogController(context, modalDialogManager, this);
         mController.showAddUsernameDialog(password);
     }
 
     @CalledByNative
     public void dismiss() {
-        assert mController != null : "Must not call `dismiss` before `showAddUsernameDialog`";
-        mController.dismissDialog();
         if (mNativeAddUsernameDialogBridge != null) {
             mNativeAddUsernameDialogBridge.release();
             mNativeAddUsernameDialogBridge = null;
+        }
+        // The controller is null if `showAddUsernameDialog` returned early.
+        if (mController != null) {
+            mController.dismissDialog();
+            mController = null;
         }
     }
 
