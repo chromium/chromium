@@ -261,7 +261,7 @@ class PrefetchedNavigationLoaderInterceptor
 
     mojo::MakeSelfOwnedReceiver(
         std::make_unique<SignedExchangeInnerResponseURLLoader>(
-            resource_request, exchange_->inner_response().Clone(),
+            resource_request, exchange_->CloneInnerResponse(),
             std::make_unique<const storage::BlobDataHandle>(
                 *exchange_->blob_data_handle()),
             *exchange_->completion_status(), std::move(client),
@@ -543,7 +543,7 @@ PrefetchedSignedExchangeCache::GetInfoListForNavigation(
         exchange->Clone(), request_initiator_origin_lock);
     info_list.emplace_back(blink::mojom::PrefetchedSignedExchangeInfo::New(
         exchange->outer_url(), *exchange->header_integrity(),
-        exchange->inner_url(), exchange->inner_response().Clone(),
+        exchange->inner_url(), exchange->CloneInnerResponse(),
         std::move(pending_loader_factory)));
     ++exchanges_it;
   }

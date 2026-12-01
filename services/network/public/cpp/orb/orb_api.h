@@ -5,6 +5,7 @@
 #ifndef SERVICES_NETWORK_PUBLIC_CPP_ORB_ORB_API_H_
 #define SERVICES_NETWORK_PUBLIC_CPP_ORB_ORB_API_H_
 
+#include <memory>
 #include <optional>
 #include <set>
 #include <string_view>
@@ -21,7 +22,11 @@
 
 namespace network::orb {
 
-// Used to strip response headers if CORB made a decision to block the response.
+// Strips HTTP response headers and resets `content_length` to 0 when ORB
+// blocks a response. Replaces `response.headers` with a new status-line-only
+// `net::HttpResponseHeaders` instance rather than mutating the existing
+// ref-counted object in place, as `response.headers` may be shared across
+// `URLResponseHead::Clone()` copies or `net::URLRequest`.
 COMPONENT_EXPORT(NETWORK_CPP)
 void SanitizeBlockedResponseHeaders(network::mojom::URLResponseHead& response);
 

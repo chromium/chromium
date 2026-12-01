@@ -51,6 +51,7 @@
 #include "net/base/features.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/http/http_cache.h"
+#include "net/http/http_response_headers.h"
 #include "net/test/embedded_test_server/controllable_http_response.h"
 #include "services/network/public/cpp/features.h"
 #include "storage/browser/blob/blob_storage_context.h"
@@ -2071,6 +2072,174 @@ IN_PROC_BROWSER_TEST_F(SignedExchangeSubresourcePrefetchBrowserTest,
   RunOpaqueResponseBlockingTest(
       true /* cross_origin */, "<!DOCTYPE html>hello;", "text/html",
       true /* has_nosniff */, false /* orb_allowed */);
+}
+
+// Runs with the default (out-of-process on desktop) network service rather than
+// SignedExchangeSubresourcePrefetchBrowserTest's ForceInProcessNetworkService()
+// (which is only needed for MockClock cache-expiry tests and hits the Windows
+// in-process dedicated NetworkService thread teardown race,
+// crbug.com/378048895).
+class SignedExchangeSubresourcePrefetchOrbBrowserTest
+    : public PrefetchBrowserTestBase {
+ public:
+  SignedExchangeSubresourcePrefetchOrbBrowserTest() {
+    feature_list_.InitWithFeaturesAndParameters(
+        /*enabled_features=*/
+        {{net::features::kPartitionConnectionsByNetworkIsolationKey, {}},
+         {blink::features::kRestrictLinkHeaderOnSubresource,
+          {{"disable_resource_load", "false"}}}},
+        /*disabled_features=*/{});
+  }
+
+  SignedExchangeSubresourcePrefetchOrbBrowserTest(
+      const SignedExchangeSubresourcePrefetchOrbBrowserTest&) = delete;
+  SignedExchangeSubresourcePrefetchOrbBrowserTest& operator=(
+      const SignedExchangeSubresourcePrefetchOrbBrowserTest&) = delete;
+
+  ~SignedExchangeSubresourcePrefetchOrbBrowserTest() override = default;
+
+  void SetUpOnMainThread() override {
+    host_resolver()->AddRule("*", "127.0.0.1");
+    PrefetchBrowserTestBase::SetUpOnMainThread();
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(SignedExchangeSubresourcePrefetchOrbBrowserTest,
+                       MultiplePreloadsPreserveHeaders) {
+  const char* prefetch_path = "/prefetch.html";
+  const char* target_sxg_path = "/target.sxg";
+  const char* target_path = "/target.html";
+  const char* data_sxg_path = "/data_json.sxg";
+  const char* data_path = "/data.json";
+  const char* script_sxg_path = "/script_js.sxg";
+  const char* script_path = "/script.js";
+
+  auto data_sxg_request_counter =
+      RequestCounter::CreateAndMonitor(embedded_test_server(), data_sxg_path);
+  auto data_request_counter =
+      RequestCounter::CreateAndMonitor(embedded_test_server(), data_path);
+  auto script_sxg_request_counter =
+      RequestCounter::CreateAndMonitor(embedded_test_server(), script_sxg_path);
+  auto script_request_counter =
+      RequestCounter::CreateAndMonitor(embedded_test_server(), script_path);
+  RegisterRequestHandler(embedded_test_server());
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  const GURL target_sxg_url = embedded_test_server()->GetURL(target_sxg_path);
+  const GURL target_url =
+      embedded_test_server()->GetURL("publisher.example.com", target_path);
+  const GURL data_sxg_url = embedded_test_server()->GetURL(data_sxg_path);
+  const GURL data_url =
+      embedded_test_server()->GetURL("crossorigin.example.com", data_path);
+  const GURL script_sxg_url = embedded_test_server()->GetURL(script_sxg_path);
+  const GURL script_url =
+      embedded_test_server()->GetURL("crossorigin.example.com", script_path);
+
+  const net::SHA256HashValue target_header_integrity = {{0x01}};
+  const net::SHA256HashValue data_header_integrity = {{0x02}};
+  const net::SHA256HashValue script_header_integrity = {{0x03}};
+
+  const std::string outer_link_header =
+      base::JoinString({CreateAlternateLinkHeader(data_sxg_url, data_url),
+                        CreateAlternateLinkHeader(script_sxg_url, script_url)},
+                       ",");
+  const std::string inner_link_headers = base::JoinString(
+      {CreateAllowedAltSxgLinkHeader(data_url, data_header_integrity),
+       CreateAllowedAltSxgLinkHeader(script_url, script_header_integrity),
+       CreatePreloadLinkHeader(data_url, "image"),
+       CreatePreloadLinkHeader(data_url, "script"),
+       CreatePreloadLinkHeader(script_url, "image"),
+       CreatePreloadLinkHeader(script_url, "script")},
+      ",");
+
+  RegisterResponse(
+      prefetch_path,
+      ResponseEntry(base::StringPrintf(
+          "<body><link rel='prefetch' href='%s'></body>", target_sxg_path)));
+  RegisterResponse(data_path, ResponseEntry("json_state = 'from_server';",
+                                            "application/json"));
+  RegisterResponse(script_path, ResponseEntry("js_state = 'from_server';",
+                                              "text/javascript"));
+  RegisterResponse(target_sxg_path,
+                   CreateSignedExchangeResponseEntry(
+                       base::StringPrintf(
+                           "<head><title>initial</title>"
+                           "<script>var json_state = 'blocked'; var js_state = "
+                           "'none';</script>"
+                           "<script src=\"%s\"></script>"
+                           "<script src=\"%s\"></script>"
+                           "<script>document.title = 'done';</script>"
+                           "</head>",
+                           data_url.spec().c_str(), script_url.spec().c_str()),
+                       {{"link", outer_link_header}}));
+  RegisterResponse(data_sxg_path,
+                   CreateSignedExchangeResponseEntry("json_state = 'loaded';"));
+  RegisterResponse(script_sxg_path,
+                   CreateSignedExchangeResponseEntry("js_state = 'loaded';"));
+
+  MockSignedExchangeHandlerFactory factory(
+      {MockSignedExchangeHandlerParams(
+           target_sxg_url, SignedExchangeLoadResult::kSuccess, net::OK,
+           target_url, "text/html", {{"Link", inner_link_headers}},
+           target_header_integrity),
+       MockSignedExchangeHandlerParams(
+           data_sxg_url, SignedExchangeLoadResult::kSuccess, net::OK, data_url,
+           "application/json",
+           {{"x-content-type-options", "nosniff"},
+            {"content-security-policy", "default-src 'none'"},
+            {"vary", "cookie"}},
+           data_header_integrity),
+       MockSignedExchangeHandlerParams(
+           script_sxg_url, SignedExchangeLoadResult::kSuccess, net::OK,
+           script_url, "text/javascript",
+           {{"x-content-type-options", "nosniff"}}, script_header_integrity)});
+  ScopedSignedExchangeHandlerFactory scoped_factory(&factory);
+
+  ASSERT_TRUE(
+      NavigateToURL(shell(), embedded_test_server()->GetURL(prefetch_path)));
+  WaitUntilLoaded(target_sxg_url);
+  WaitUntilLoaded(data_sxg_url);
+  WaitUntilLoaded(script_sxg_url);
+
+  EXPECT_EQ(1, data_sxg_request_counter->GetRequestCount());
+  EXPECT_EQ(0, data_request_counter->GetRequestCount());
+  EXPECT_EQ(1, script_sxg_request_counter->GetRequestCount());
+  EXPECT_EQ(0, script_request_counter->GetRequestCount());
+
+  // Retain the live cache before navigation (rather than calling
+  // GetCachedExchanges(), which clones entries) so we can verify that ORB
+  // blocking during subresource loads does not mutate the cached headers.
+  scoped_refptr<PrefetchedSignedExchangeCache> prefetch_cache =
+      static_cast<RenderFrameHostImpl*>(
+          shell()->web_contents()->GetPrimaryMainFrame())
+          ->EnsurePrefetchedSignedExchangeCache();
+  ASSERT_EQ(3u, prefetch_cache->GetExchanges().size());
+
+  NavigateToURLAndWaitTitle(target_sxg_url, "done");
+  EXPECT_EQ("blocked", EvalJs(shell(), "json_state"));
+  EXPECT_EQ("loaded", EvalJs(shell(), "js_state"));
+
+  EXPECT_EQ(1, data_sxg_request_counter->GetRequestCount());
+  EXPECT_EQ(0, data_request_counter->GetRequestCount());
+  EXPECT_EQ(1, script_sxg_request_counter->GetRequestCount());
+  EXPECT_EQ(0, script_request_counter->GetRequestCount());
+
+  const auto& exchanges = prefetch_cache->GetExchanges();
+  const auto data_it = exchanges.find(data_sxg_url);
+  ASSERT_TRUE(data_it != exchanges.end());
+  ASSERT_TRUE(data_it->second->inner_response());
+  const auto& cached_headers = data_it->second->inner_response()->headers;
+  ASSERT_TRUE(cached_headers);
+  EXPECT_EQ(cached_headers->GetNormalizedHeader("content-type"),
+            "application/json");
+  EXPECT_EQ(cached_headers->GetNormalizedHeader("x-content-type-options"),
+            "nosniff");
+  EXPECT_EQ(cached_headers->GetNormalizedHeader("content-security-policy"),
+            "default-src 'none'");
+  EXPECT_EQ(cached_headers->GetNormalizedHeader("vary"), "cookie");
 }
 
 IN_PROC_BROWSER_TEST_F(SignedExchangeSubresourcePrefetchBrowserTest,

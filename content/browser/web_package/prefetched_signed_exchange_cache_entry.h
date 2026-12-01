@@ -71,6 +71,11 @@ class CONTENT_EXPORT PrefetchedSignedExchangeCacheEntry {
 
   std::unique_ptr<const PrefetchedSignedExchangeCacheEntry> Clone() const;
 
+  // Returns a deep copy of `inner_response_` (including its
+  // `net::HttpResponseHeaders`, which `URLResponseHead::Clone()` only
+  // shallow-copies).
+  network::mojom::URLResponseHeadPtr CloneInnerResponse() const;
+
  private:
   GURL outer_url_;
   network::mojom::URLResponseHeadPtr outer_response_;

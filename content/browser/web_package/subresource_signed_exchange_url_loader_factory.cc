@@ -110,7 +110,7 @@ void SubresourceSignedExchangeURLLoaderFactory::CreateLoaderAndStart(
 
   mojo::MakeSelfOwnedReceiver(
       std::make_unique<SignedExchangeInnerResponseURLLoader>(
-          request, entry_->inner_response().Clone(),
+          request, entry_->CloneInnerResponse(),
           std::make_unique<const storage::BlobDataHandle>(
               *entry_->blob_data_handle()),
           *entry_->completion_status(), std::move(client),
