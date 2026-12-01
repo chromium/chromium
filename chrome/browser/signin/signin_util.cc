@@ -50,8 +50,7 @@
 #endif  // BUILDFLAG(IS_LINUX) ||  BUILDFLAG(IS_MAC) ||  BUILDFLAG(IS_WIN)
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
-#include "chrome/browser/metrics/profile_metrics_service_factory.h"
-#include "chrome/browser/signin/chrome_signin_client_factory.h"
+#include "components/metrics/profile_metrics_service.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/signin_client.h"
 #include "components/signin/public/identity_manager/account_info.h"
@@ -192,18 +191,29 @@ bool ProfileSeparationAllowsKeepingUnmanagedBrowsingDataInManagedProfile(
   return allowed_by_existing_profile && allowed_by_intercepted_account;
 }
 
-bool IsAccountExemptedFromEnterpriseProfileSeparation(Profile* profile,
-                                                      std::string_view email) {
-  if (profile->GetPrefs()
+namespace {
+
+bool IsAccountExemptedFromEnterpriseProfileSeparationForPrefs(
+    const PrefService* profile_prefs,
+    std::string_view email) {
+  if (profile_prefs
           ->FindPreference(prefs::kProfileSeparationDomainExceptionList)
           ->IsDefaultValue()) {
     return true;
   }
 
   const std::string domain = gaia::ExtractDomainName(email);
-  const auto& allowed_domains = profile->GetPrefs()->GetList(
-      prefs::kProfileSeparationDomainExceptionList);
+  const auto& allowed_domains =
+      profile_prefs->GetList(prefs::kProfileSeparationDomainExceptionList);
   return allowed_domains.contains(domain);
+}
+
+}  // namespace
+
+bool IsAccountExemptedFromEnterpriseProfileSeparation(Profile* profile,
+                                                      std::string_view email) {
+  return IsAccountExemptedFromEnterpriseProfileSeparationForPrefs(
+      profile->GetPrefs(), email);
 }
 #endif  // !BUILDFLAG(IS_CHROMEOS)
 
@@ -524,28 +534,27 @@ std::vector<net::SchemefulSite> GetDeviceBoundSessionRestrictedSites() {
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
 SwitchPrimaryAccountWithinProfileResult SwitchPrimaryAccountWithinProfile(
-    Profile* profile,
+    const PrefService* profile_prefs,
     const PrefService* local_state,
+    SigninClient* signin_client,
+    signin::IdentityManager* identity_manager,
+    AccountReconcilor* account_reconcilor,
+    metrics::ProfileMetricsService* profile_metrics_service,
     const CoreAccountId& target_account_id,
     signin_metrics::AccessPoint access_point) {
   // TODO(crbug.com/587799673): Extract and reuse a shared non-UI sign-in
   // eligibility helper (shared with `CanOfferSignin()`) for the generic profile
   // and account eligibility checks below.
-  if (!profile || !profile->IsRegularProfile()) {
-    return SwitchPrimaryAccountWithinProfileResult::kInvalidProfile;
-  }
-
-  signin::IdentityManager* identity_manager =
-      IdentityManagerFactory::GetForProfile(profile);
+  CHECK(profile_prefs);
+  CHECK(signin_client);
+  CHECK(identity_manager);
+  CHECK(account_reconcilor);
+  CHECK(profile_metrics_service);
   signin::PrimaryAccountMutator* primary_account_mutator =
-      identity_manager ? identity_manager->GetPrimaryAccountMutator() : nullptr;
-  SigninClient* signin_client =
-      ChromeSigninClientFactory::GetForProfile(profile);
-  if (!identity_manager || !primary_account_mutator || !signin_client) {
-    return SwitchPrimaryAccountWithinProfileResult::kSigninServicesUnavailable;
-  }
+      identity_manager->GetPrimaryAccountMutator();
+  CHECK(primary_account_mutator);
 
-  if (!profile->GetPrefs()->GetBoolean(prefs::kSigninAllowed)) {
+  if (!profile_prefs->GetBoolean(prefs::kSigninAllowed)) {
     return SwitchPrimaryAccountWithinProfileResult::kSigninNotAllowed;
   }
 
@@ -628,8 +637,8 @@ SwitchPrimaryAccountWithinProfileResult SwitchPrimaryAccountWithinProfile(
         kTargetAccountManagementStatusUnknown;
   }
 
-  if (!IsAccountExemptedFromEnterpriseProfileSeparation(
-          profile, target_account_info.GetEmail())) {
+  if (!IsAccountExemptedFromEnterpriseProfileSeparationForPrefs(
+          profile_prefs, target_account_info.GetEmail())) {
     return SwitchPrimaryAccountWithinProfileResult::kProfileSeparationRequired;
   }
 
@@ -644,11 +653,7 @@ SwitchPrimaryAccountWithinProfileResult SwitchPrimaryAccountWithinProfile(
   // state between clearing the old primary account and setting the new one
   // (which could otherwise revoke refresh tokens for accounts not currently
   // valid in cookies).
-  std::optional<AccountReconcilor::Lock> reconcilor_lock;
-  if (AccountReconcilor* account_reconcilor =
-          AccountReconcilorFactory::GetForProfile(profile)) {
-    reconcilor_lock.emplace(account_reconcilor);
-  }
+  AccountReconcilor::Lock reconcilor_lock(account_reconcilor);
 
   if (!primary_account_mutator->RemovePrimaryAccountButKeepTokens(
           signin_metrics::ProfileSignout::kSignoutForAccountSwitching) ||
@@ -657,8 +662,7 @@ SwitchPrimaryAccountWithinProfileResult SwitchPrimaryAccountWithinProfile(
   }
 
   signin_metrics::RecordSigninUserActionForAccessPoint(access_point);
-  signin_metrics::LogSignInStarted(
-      access_point, *ProfileMetricsServiceFactory::GetForProfile(profile));
+  signin_metrics::LogSignInStarted(access_point, *profile_metrics_service);
 
   if (primary_account_mutator->SetPrimaryAccount(
           target_account_id, signin::ConsentLevel::kSignin, access_point) !=
