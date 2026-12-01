@@ -53,6 +53,23 @@ void AppendCSSType(const CSSSyntaxDefinition& syntax, StringBuilder& builder) {
   }
 }
 
+void AppendFunctionParameter(const StyleRuleFunction::Parameter& parameter,
+                             StringBuilder& builder) {
+  if (parameter.name == "@contents") {
+    builder.Append(parameter.name);
+  } else {
+    SerializeIdentifier(parameter.name, builder);
+  }
+  if (!parameter.type.IsUniversal()) {
+    builder.Append(" ");
+    AppendCSSType(parameter.type, builder);
+  }
+  if (parameter.default_value) {
+    builder.Append(": ");
+    builder.Append(parameter.default_value->Serialize());
+  }
+}
+
 String CSSFunctionRule::cssText() const {
   const auto& rule = To<StyleRuleFunction>(*group_rule_);
 
@@ -66,15 +83,7 @@ String CSSFunctionRule::cssText() const {
     if (!first_param) {
       builder.Append(", ");
     }
-    SerializeIdentifier(param.name, builder);
-    if (!param.type.IsUniversal()) {
-      builder.Append(" ");
-      AppendCSSType(param.type, builder);
-    }
-    if (param.default_value) {
-      builder.Append(": ");
-      builder.Append(param.default_value->Serialize());
-    }
+    AppendFunctionParameter(param, builder);
     first_param = false;
   }
 

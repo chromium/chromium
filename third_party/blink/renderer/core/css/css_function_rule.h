@@ -46,6 +46,8 @@ struct DowncastTraits<CSSFunctionRule> {
 };
 
 void AppendCSSType(const CSSSyntaxDefinition& syntax, StringBuilder& builder);
+void AppendFunctionParameter(const StyleRuleFunction::Parameter& parameter,
+                             StringBuilder& builder);
 
 }  // namespace blink
 

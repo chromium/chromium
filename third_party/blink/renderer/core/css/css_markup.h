@@ -47,6 +47,9 @@ String SerializeString(const String&);
 String SerializeURI(const String&, const CSSUrlRequestModifiers&);
 CORE_EXPORT String SerializeFontFamily(const AtomicString&);
 
+// Serializes an unparsed function argument, wrapping it in braces if needed.
+void SerializeFunctionArgument(const StringView&, StringBuilder& append_to);
+
 // Appends " name: value;" to |result| if |value| is non-empty.
 void AppendDescriptorIfNotEmpty(StringBuilder& result,
                                 const char* name,

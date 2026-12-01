@@ -31,6 +31,9 @@
 #include "third_party/blink/renderer/core/css/css_url_data.h"
 #include "third_party/blink/renderer/core/css/css_value.h"
 #include "third_party/blink/renderer/core/css/parser/css_parser_idioms.h"
+#include "third_party/blink/renderer/core/css/parser/css_parser_token_stream.h"
+#include "third_party/blink/renderer/core/css/parser/css_tokenizer.h"
+#include "third_party/blink/renderer/core/css/parser/css_variable_parser.h"
 #include "third_party/blink/renderer/core/css/properties/css_parsing_utils.h"
 #include "third_party/blink/renderer/platform/font_family_names.h"
 #include "third_party/blink/renderer/platform/fonts/font_family.h"
@@ -39,6 +42,7 @@
 #include "third_party/blink/renderer/platform/wtf/text/strcat.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_buffer.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
+#include "third_party/blink/renderer/platform/wtf/vector.h"
 
 namespace blink {
 
@@ -229,6 +233,77 @@ String SerializeFontFamily(const AtomicString& string) {
   return css_parsing_utils::FontFamilyNeedsQuoting(string)
              ? SerializeString(string)
              : string;
+}
+
+void SerializeFunctionArgument(const StringView& argument,
+                               StringBuilder& append_to) {
+  CSSParserTokenStream stream(argument);
+  bool needs_braces =
+      CSSVariableParser::StartsCustomPropertyDeclaration(stream);
+  Vector<UChar, 8> closing_tokens;
+  CSSTokenizer tokenizer(argument);
+  CSSParserToken last_token(kEOFToken);
+  wtf_size_t last_token_start = 0;
+  for (CSSParserToken token = tokenizer.TokenizeSingleWithComments();
+       !token.IsEOF(); token = tokenizer.TokenizeSingleWithComments()) {
+    if (closing_tokens.empty() && (token.GetType() == kCommaToken ||
+                                   token.GetType() == kLeftBraceToken)) {
+      needs_braces = true;
+    }
+    if (token.GetBlockType() == CSSParserToken::kBlockStart) {
+      closing_tokens.push_back(token.GetType() == kLeftBraceToken     ? '}'
+                               : token.GetType() == kLeftBracketToken ? ']'
+                                                                      : ')');
+    } else if (token.GetBlockType() == CSSParserToken::kBlockEnd) {
+      closing_tokens.pop_back();
+    }
+    last_token = token;
+    last_token_start = tokenizer.PreviousOffset();
+  }
+
+  StringBuilder value;
+  if (!argument.empty()) {
+    bool last_character_is_escaped = false;
+    for (wtf_size_t i = argument.length() - 1;
+         i > last_token_start && argument.CodePointAt(i - 1) == '\\'; --i) {
+      last_character_is_escaped = !last_character_is_escaped;
+    }
+    const UChar32 last_character = argument.CodePointAt(argument.length() - 1);
+    bool unterminated_string =
+        last_token.GetType() == kStringToken &&
+        (argument.length() - last_token_start == 1 ||
+         last_character != argument.CodePointAt(last_token_start) ||
+         last_character_is_escaped);
+    bool unterminated_url =
+        last_token.GetType() == kUrlToken &&
+        (last_character != ')' || last_character_is_escaped);
+    bool trailing_escape = last_character == '\\' && !last_character_is_escaped;
+    // Preserve authored text, except for tokens that need EOF recovery made
+    // explicit before the enclosing argument delimiters are appended.
+    if (unterminated_string || unterminated_url ||
+        (trailing_escape && last_token.GetType() != kCommentToken)) {
+      value.Append(argument.substr(0, last_token_start));
+      last_token.Serialize(value);
+    } else {
+      value.Append(argument);
+    }
+    if (last_token.GetType() == kCommentToken &&
+        (argument.length() - last_token_start < 4 ||
+         !argument.ends_with("*/"))) {
+      value.Append("*/");
+    }
+  }
+  while (!closing_tokens.empty()) {
+    value.Append(closing_tokens.back());
+    closing_tokens.pop_back();
+  }
+  if (needs_braces) {
+    append_to.Append("{ ");
+  }
+  append_to.Append(value);
+  if (needs_braces) {
+    append_to.Append(" }");
+  }
 }
 
 void AppendDescriptorIfNotEmpty(StringBuilder& result,

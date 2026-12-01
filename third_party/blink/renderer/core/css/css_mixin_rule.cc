@@ -38,19 +38,7 @@ String CSSMixinRule::cssText() const {
       if (!first_param) {
         result.Append(", ");
       }
-      if (param.name == "@contents") {
-        result.Append(param.name);
-      } else {
-        SerializeIdentifier(param.name, result);
-      }
-      if (!param.type.IsUniversal()) {
-        result.Append(" ");
-        AppendCSSType(param.type, result);
-      }
-      if (param.default_value) {
-        result.Append(": ");
-        result.Append(param.default_value->Serialize());
-      }
+      AppendFunctionParameter(param, result);
       first_param = false;
     }
     result.Append(')');

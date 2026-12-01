@@ -26,6 +26,17 @@ String CSSApplyMixinRule::cssText() const {
   StringBuilder result;
   result.Append("@apply ");
   SerializeIdentifier(name(), result);
+  const auto& arguments = apply_mixin_rule_->GetArguments();
+  if (!arguments.empty()) {
+    result.Append('(');
+    for (wtf_size_t i = 0; i < arguments.size(); ++i) {
+      if (i > 0) {
+        result.Append(", ");
+      }
+      SerializeFunctionArgument(arguments[i]->OriginalText(), result);
+    }
+    result.Append(')');
+  }
   if (apply_mixin_rule_->HasContentsBlock()) {
     // Mostly follows CSSGroupingRule::AppendCSSTextForItems().
     result.Append(" {");
