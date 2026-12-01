@@ -22,6 +22,7 @@ source_set("searchbox") {
     "//components/contextual_search:public",
     "//components/contextual_search/footprints/public",
     "//components/lens",
+    "//components/page_load_metrics/browser",
     "//components/tabs:public",
     "//third_party/omnibox_proto",
   ]

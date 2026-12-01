@@ -31,6 +31,7 @@ chromium-metrics-reviews@google.com.
   <variant name="Forward" summary="Initiated by a forward navigation"/>
   <variant name="LinkClick" summary="Initiated by a link click"/>
   <variant name="NewTabPage" summary="Initiated from NewTabPage"/>
+  <variant name="NewTabPageRealbox" summary="Initiated from NewTabPageRealbox"/>
   <variant name="OmniboxDefaultSearchEngine"
       summary="Initiated from OmniboxDefaultSearchEngine"/>
   <variant name="OmniboxDirectUrlInput"
@@ -65,6 +66,7 @@ chromium-metrics-reviews@google.com.
   <variant name="Forward" summary="Initiated by a forward navigation"/>
   <variant name="LinkClick" summary="Initiated by a link click"/>
   <variant name="NewTabPage" summary="Initiated from NewTabPage"/>
+  <variant name="NewTabPageRealbox" summary="Initiated from NewTabPageRealbox"/>
   <variant name="OmniboxDefaultSearchEngine"
       summary="Initiated from OmniboxDefaultSearchEngine"/>
   <variant name="OmniboxDirectUrlInput"

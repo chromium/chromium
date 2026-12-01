@@ -17,10 +17,13 @@
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
 #include "chrome/browser/contextual_tasks/search_journey_tracker.h"
 #include "chrome/browser/contextual_tasks/search_journey_tracker_factory.h"
+#include "chrome/browser/page_load_metrics/chrome_navigation_initiator.h"
 #include "chrome/browser/preloading/chrome_preloading.h"
 #include "chrome/browser/preloading/prefetch/search_prefetch/field_trial_settings.h"
 #include "chrome/browser/preloading/prefetch/search_prefetch/search_prefetch_browser_test_base.h"
@@ -63,6 +66,7 @@
 #include "content/public/test/test_navigation_observer.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "net/base/url_util.h"
+#include "net/test/embedded_test_server/embedded_test_server.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/metrics_proto/omnibox_focus_type.pb.h"
@@ -148,6 +152,20 @@ class RealboxSearchBrowserTestPage : public searchbox::mojom::Page {
   mojo::Receiver<searchbox::mojom::Page> receiver_{this};
 };
 
+namespace {
+
+// Exposes protected `SearchboxHandler` members for testing.
+class RealboxHandlerPublic : public RealboxHandler {
+ public:
+  using RealboxHandler::RealboxHandler;
+  using SearchboxHandler::autocomplete_controller_observation_;
+  using SearchboxHandler::client;
+  using SearchboxHandler::omnibox_controller;
+  using SearchboxHandler::SetAutocompleteControllerForTesting;
+};
+
+}  // namespace
+
 class RealboxSearchPreloadBrowserTest : public SearchPrefetchBaseBrowserTest {
  public:
   RealboxSearchPreloadBrowserTest()
@@ -219,6 +237,11 @@ class RealboxSearchPreloadBrowserTest : public SearchPrefetchBaseBrowserTest {
     command_line->AppendSwitch("disable-field-trial-config");
   }
 
+ protected:
+  content::test::PrerenderTestHelper& prerender_helper() {
+    return prerender_helper_;
+  }
+
  private:
   content::test::PrerenderTestHelper prerender_helper_;
   base::test::ScopedFeatureList scoped_feature_list_;
@@ -266,6 +289,69 @@ IN_PROC_BROWSER_TEST_F(RealboxSearchPreloadWithSearchStatsBrowserTest,
                                        browser()->GetProfile(), prerender_url));
 }
 
+// Verifies Realbox search prerender activation records `NewTabPageRealbox`.
+//
+// `PrerenderManager::StartPrerenderSearchResult()` attaches
+// `kOmniboxDefaultSearchEngine` to the initial prerender navigation, while
+// `RealboxOmniboxClient::OnAutocompleteAccept()` attaches `kNewTabPageRealbox`
+// to the activation navigation. Page load metrics observers read the initiator
+// from the activation `NavigationHandle`.
+//
+// Scenario:
+//
+// - Trigger search prefetch and prerender from the Realbox and wait for
+//   prerender load completion.
+// - Activate the prerendered page via
+//   `RealboxOmniboxClient::OnAutocompleteAccept()`.
+// - Navigate away so page load metrics are flushed.
+// - Verify `Navigation.InitiatorType.All` and
+//   `PreloadServingMetrics.NewTabPageRealbox.All` record the activation under
+//   `NewTabPageRealbox` rather than `OmniboxDefaultSearchEngine` or `Other`.
+IN_PROC_BROWSER_TEST_F(
+    RealboxSearchPreloadWithSearchStatsBrowserTest,
+    SearchPrerenderActivationAttachesNewTabPageRealboxInitiator) {
+  auto [prefetch_url, prerender_url] = StartPrefetchAndPrerender();
+  prerender_helper().WaitForPrerenderLoadCompletion(prerender_url);
+
+  base::HistogramTester histogram_tester;
+  content::test::PrerenderHostObserver prerender_observer(*GetWebContents(),
+                                                          prerender_url);
+  {
+    mojo::Remote<searchbox::mojom::PageHandler> remote_page_handler;
+    testing::NiceMock<MockSearchboxPage> page;
+    RealboxHandlerPublic realbox_handler(
+        remote_page_handler.BindNewPipeAndPassReceiver(),
+        page.BindAndGetRemote(), browser()->GetProfile(), GetWebContents(),
+        base::BindLambdaForTesting(
+            []() -> contextual_search::ContextualSearchSessionHandle* {
+              return nullptr;
+            }));
+    realbox_handler.client()->OnAutocompleteAccept(
+        prerender_url,
+        /*post_content=*/nullptr, ui::mojom::WindowOpenDisposition::kCurrentTab,
+        ui::PageTransitionFromInt(ui::PAGE_TRANSITION_GENERATED |
+                                  ui::PAGE_TRANSITION_FROM_ADDRESS_BAR),
+        omnibox::AutocompleteMatchType::kSearchSuggest, base::TimeTicks::Now(),
+        /*destination_url_entered_without_scheme=*/false,
+        /*destination_url_entered_with_http_scheme=*/false, u"prerender",
+        AutocompleteMatch(), AutocompleteMatch());
+    prerender_observer.WaitForActivation();
+  }
+  EXPECT_TRUE(prerender_observer.was_activated());
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GURL("about:blank")));
+
+  histogram_tester.ExpectUniqueSample(
+      "Navigation.InitiatorType.All",
+      chrome_navigation_initiator::kNewTabPageRealbox.id(), 1);
+  histogram_tester.ExpectUniqueSample(
+      "PreloadServingMetrics.NewTabPageRealbox.All",
+      /*UsedInstantLoadUma::kPrerender=*/2, 1);
+  histogram_tester.ExpectTotalCount(
+      "PreloadServingMetrics.OmniboxDefaultSearchEngine.All", 0);
+  histogram_tester.ExpectTotalCount("PreloadServingMetrics.Other.All", 0);
+}
+
 IN_PROC_BROWSER_TEST_F(RealboxSearchPreloadWithoutSearchStatsBrowserTest,
                        SearchPreloadSuccess) {
   auto [prefetch_url, prerender_url] = StartPrefetchAndPrerender();
@@ -284,17 +370,6 @@ IN_PROC_BROWSER_TEST_F(RealboxSearchPreloadWithoutSearchStatsBrowserTest,
   EXPECT_TRUE(IsSearchDestinationMatch(GetCanonicalSearchURL(prefetch_url),
                                        browser()->GetProfile(), prerender_url));
 }
-
-namespace {
-class RealboxHandlerPublic : public RealboxHandler {
- public:
-  using RealboxHandler::RealboxHandler;
-  using SearchboxHandler::autocomplete_controller_observation_;
-  using SearchboxHandler::client;
-  using SearchboxHandler::omnibox_controller;
-  using SearchboxHandler::SetAutocompleteControllerForTesting;
-};
-}  // namespace
 
 class RealboxHandlerTest : public InProcessBrowserTest,
                            public testing::WithParamInterface<bool> {
@@ -409,6 +484,117 @@ IN_PROC_BROWSER_TEST_F(RealboxHandlerTest, RealboxUpdatesEditModelInput) {
 
   testing::Mock::VerifyAndClearExpectations(omnibox_edit_model_);
   testing::Mock::VerifyAndClearExpectations(autocomplete_controller_);
+}
+
+// Verifies that accepting an autocomplete match in the NTP Realbox attaches
+// `chrome_navigation_initiator::kNewTabPageRealbox` to the navigation.
+//
+// Scenario:
+//
+// - Navigate the active tab via `RealboxOmniboxClient::OnAutocompleteAccept()`.
+// - Navigate away so page load metrics are flushed.
+// - Verify `Navigation.InitiatorType.All` and
+//   `PreloadServingMetrics.NewTabPageRealbox.All` record the navigation.
+IN_PROC_BROWSER_TEST_F(RealboxHandlerTest,
+                       OnAutocompleteAcceptAttachesNewTabPageRealboxInitiator) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  base::HistogramTester histogram_tester;
+
+  content::WebContents* contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  const GURL destination_url = embedded_test_server()->GetURL("/title1.html");
+  content::TestNavigationObserver observer(contents);
+  handler_->client()->OnAutocompleteAccept(
+      destination_url,
+      /*post_content=*/nullptr, ui::mojom::WindowOpenDisposition::kCurrentTab,
+      ui::PAGE_TRANSITION_GENERATED,
+      omnibox::AutocompleteMatchType::kSearchWhatYouTyped,
+      base::TimeTicks::Now(),
+      /*destination_url_entered_without_scheme=*/false,
+      /*destination_url_entered_with_http_scheme=*/false, u"test query",
+      AutocompleteMatch(), AutocompleteMatch());
+  observer.Wait();
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), embedded_test_server()->GetURL("/title2.html")));
+
+  histogram_tester.ExpectBucketCount(
+      "Navigation.InitiatorType.All",
+      chrome_navigation_initiator::kNewTabPageRealbox.id(), 1);
+  histogram_tester.ExpectTotalCount(
+      "PreloadServingMetrics.NewTabPageRealbox.All", 1);
+}
+
+// Verifies accepting a URL match in Realbox attaches `kNewTabPageRealbox`.
+//
+// Scenario:
+//
+// - Navigate the active tab to a URL match (`ui::PAGE_TRANSITION_TYPED`,
+//   `kUrlWhatYouTyped`) via `RealboxOmniboxClient::OnAutocompleteAccept()`.
+// - Navigate away so page load metrics are flushed.
+// - Verify `Navigation.InitiatorType.All` and
+//   `PreloadServingMetrics.NewTabPageRealbox.All` record the navigation.
+IN_PROC_BROWSER_TEST_F(
+    RealboxHandlerTest,
+    OnAutocompleteAcceptUrlMatchAttachesNewTabPageRealboxInitiator) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  base::HistogramTester histogram_tester;
+
+  content::WebContents* contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  const GURL destination_url = embedded_test_server()->GetURL("/title1.html");
+  content::TestNavigationObserver observer(contents);
+  handler_->client()->OnAutocompleteAccept(
+      destination_url,
+      /*post_content=*/nullptr, ui::mojom::WindowOpenDisposition::kCurrentTab,
+      ui::PageTransitionFromInt(ui::PAGE_TRANSITION_TYPED |
+                                ui::PAGE_TRANSITION_FROM_ADDRESS_BAR),
+      omnibox::AutocompleteMatchType::kUrlWhatYouTyped, base::TimeTicks::Now(),
+      /*destination_url_entered_without_scheme=*/true,
+      /*destination_url_entered_with_http_scheme=*/false, u"example.com",
+      AutocompleteMatch(), AutocompleteMatch());
+  observer.Wait();
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GURL("about:blank")));
+
+  histogram_tester.ExpectUniqueSample(
+      "Navigation.InitiatorType.All",
+      chrome_navigation_initiator::kNewTabPageRealbox.id(), 1);
+  histogram_tester.ExpectTotalCount(
+      "PreloadServingMetrics.NewTabPageRealbox.All", 1);
+  histogram_tester.ExpectTotalCount("PreloadServingMetrics.Other.All", 0);
+}
+
+// Verifies that navigating via `RealboxOmniboxClient::OpenUrl()` attaches
+// `chrome_navigation_initiator::kNewTabPageRealbox` to the navigation.
+//
+// Scenario:
+//
+// - Navigate the active tab via `RealboxOmniboxClient::OpenUrl()`.
+// - Navigate away so page load metrics are flushed.
+// - Verify `Navigation.InitiatorType.All` and
+//   `PreloadServingMetrics.NewTabPageRealbox.All` record the navigation.
+IN_PROC_BROWSER_TEST_F(RealboxHandlerTest,
+                       OpenUrlAttachesNewTabPageRealboxInitiator) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  base::HistogramTester histogram_tester;
+
+  content::WebContents* contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  const GURL destination_url = embedded_test_server()->GetURL("/title1.html");
+  content::TestNavigationObserver observer(contents);
+  handler_->client()->OpenUrl(destination_url,
+                              ui::mojom::WindowOpenDisposition::kCurrentTab);
+  observer.Wait();
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), embedded_test_server()->GetURL("/title2.html")));
+
+  histogram_tester.ExpectBucketCount(
+      "Navigation.InitiatorType.All",
+      chrome_navigation_initiator::kNewTabPageRealbox.id(), 1);
+  histogram_tester.ExpectTotalCount(
+      "PreloadServingMetrics.NewTabPageRealbox.All", 1);
 }
 
 INSTANTIATE_TEST_SUITE_P(All, RealboxHandlerTest, testing::Bool());
