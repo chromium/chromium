@@ -480,6 +480,7 @@ component("base") {
     ":ui_data_pack",
     ":webui_resource_path",
     "//base",
+    "//base/i18n:language_tag",
     "//skia",
     "//third_party/abseil-cpp:absl",
     "//ui/base/mojom:ui_base_types",

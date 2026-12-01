@@ -19,7 +19,6 @@
 #include "base/notreached.h"
 #include "base/path_service.h"
 #include "ui/base/buildflags.h"
-#include "ui/base/l10n/l10n_util.h"
 #include "ui/base/resource/data_pack.h"
 #include "ui/base/resource/resource_bundle.h"
 #include "ui/base/resource/resource_scale_factor.h"
@@ -124,6 +123,11 @@ bool LoadLocaleResourcesForLocaleAndGender(
   if (g_locale_paks_in_apk) {
     out_locale_pack->fd =
         LoadLocalePakFromApk(app_locale, gender, &out_locale_pack->region);
+    if (out_locale_pack->fd < 0) {
+      LOG(WARNING) << "Failed to load locale pak from APK for locale "
+                   << app_locale;
+      return false;
+    }
   } else {
     out_locale_pack->fd = -1;
 
@@ -211,10 +215,14 @@ bool ResourceBundle::LocaleDataPakExists(const base::i18n::LanguageTag& locale,
   return !path.empty() && base::PathExists(path);
 }
 
-std::string ResourceBundle::LoadLocaleResources(const std::string& pref_locale,
-                                                bool crash_on_failure) {
+bool ResourceBundle::LoadLocaleResources(
+    const std::optional<base::i18n::LanguageTag>& locale,
+    bool crash_on_failure) {
   DCHECK_EQ(locale_resources_data_.size(), 0u) << "locale.pak already loaded";
-  std::string app_locale = l10n_util::GetApplicationLocale(pref_locale);
+  // The locale to load, or an empty string if none could be resolved (in which
+  // case only a pak overridden with OverrideLocalePakForTest() can be loaded).
+  const std::string app_locale =
+      locale ? std::string(locale->tag_string()) : std::string();
 
   // TODO(crbug.com/420947195): Fetch user's gender (behind a flag).
   const Gender gender = Gender::kDefault;
@@ -222,7 +230,7 @@ std::string ResourceBundle::LoadLocaleResources(const std::string& pref_locale,
   FdAndRegion locale_pack;
   if (!LoadLocaleResourcesForLocaleAndGender(app_locale, gender, &locale_pack,
                                              &locale_resources_data_)) {
-    return std::string();
+    return false;
   }
 
   std::vector<ResourceBundle::FdAndRegion>& locale_packs =
@@ -234,12 +242,12 @@ std::string ResourceBundle::LoadLocaleResources(const std::string& pref_locale,
     if (!LoadLocaleResourcesForLocaleAndGender(app_locale, Gender::kDefault,
                                                &locale_pack,
                                                &locale_resources_data_)) {
-      return std::string();
+      return false;
     }
     locale_packs.push_back(locale_pack);
   }
 
-  return app_locale;
+  return true;
 }
 
 gfx::Image& ResourceBundle::GetNativeImageNamed(int resource_id) {

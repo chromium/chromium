@@ -7,6 +7,7 @@
 #include <stdint.h>
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -24,6 +25,7 @@
 #include "base/files/file_util.h"
 #include "base/i18n/bcp47_extensions.h"
 #include "base/i18n/language_tag.h"
+#include "base/i18n/tag_converters.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted_memory.h"
@@ -240,6 +242,19 @@ void DecompressIfNeeded(std::string_view data, Buffer* output) {
   DCHECK(success);
 }
 
+// Resolves a locale string, as passed to the string overloads of
+// `InitSharedInstanceWithLocale()` and `ReloadLocaleResources()`, to a
+// `LanguageTag` using `l10n_util::GetApplicationLocale()`: the command line
+// (--lang) takes precedence, then `pref_locale`, then the system locale. This
+// also sets the resolved locale as the default ICU locale. Returns
+// std::nullopt if no locale with resources on disk could be resolved (in which
+// case the default ICU locale is not changed).
+std::optional<base::i18n::LanguageTag> ResolvePrefLocale(
+    std::string_view pref_locale) {
+  return base::i18n::GetLanguageTagFromString(
+      l10n_util::GetApplicationLocale(pref_locale));
+}
+
 }  // namespace
 
 // A descendant of |gfx::ImageSkiaSource| that loads a bitmap image for the
@@ -345,14 +360,37 @@ std::string ResourceBundle::InitSharedInstanceWithLocale(
     const std::string& pref_locale,
     Delegate* delegate,
     LoadResources load_resources) {
+  const std::optional<base::i18n::LanguageTag> locale =
+      ResolvePrefLocale(pref_locale);
+  return InitSharedInstanceWithLocaleInternal(locale, delegate,
+                                              load_resources) &&
+                 locale
+             ? std::string(locale->tag_string())
+             : std::string();
+}
+
+// static
+bool ResourceBundle::InitSharedInstanceWithLocale(
+    const base::i18n::LanguageTag& pref_locale,
+    Delegate* delegate,
+    LoadResources load_resources) {
+  return InitSharedInstanceWithLocaleInternal(pref_locale, delegate,
+                                              load_resources);
+}
+
+// static
+bool ResourceBundle::InitSharedInstanceWithLocaleInternal(
+    const std::optional<base::i18n::LanguageTag>& locale,
+    Delegate* delegate,
+    LoadResources load_resources) {
   InitSharedInstance(delegate);
-  if (load_resources == LOAD_COMMON_RESOURCES)
+  if (load_resources == LOAD_COMMON_RESOURCES) {
     g_shared_instance_->LoadCommonResources();
-  std::string result =
-      g_shared_instance_->LoadLocaleResources(pref_locale,
-                                              /*crash_on_failure=*/true);
+  }
+  const bool loaded = g_shared_instance_->LoadLocaleResources(
+      locale, /*crash_on_failure=*/true);
   g_shared_instance_->InitDefaultFontList();
-  return result;
+  return loaded;
 }
 
 // static
@@ -547,46 +585,53 @@ base::FilePath ResourceBundle::GetLocaleFilePath(std::string_view app_locale) {
 }
 #endif
 
+// static
+base::FilePath ResourceBundle::GetLocaleFilePath(
+    const base::i18n::LanguageTag& app_locale) {
+  return GetLocaleFilePath(app_locale.tag_string());
+}
+
 #if !BUILDFLAG(IS_ANDROID)
-std::string ResourceBundle::LoadLocaleResources(const std::string& pref_locale,
-                                                bool crash_on_failure) {
+bool ResourceBundle::LoadLocaleResources(
+    const std::optional<base::i18n::LanguageTag>& locale,
+    bool crash_on_failure) {
   DCHECK_EQ(locale_resources_data_.size(), 0u) << "locale.pak already loaded";
-  std::string app_locale = l10n_util::GetApplicationLocale(pref_locale);
+  // The locale to load, or an empty string if none could be resolved.
+  const std::string_view app_locale =
+      locale ? locale->tag_string() : std::string_view();
   base::FilePath locale_file_path = GetOverriddenPakPath();
-  if (locale_file_path.empty())
+  if (locale_file_path.empty()) {
     locale_file_path = GetLocaleFilePath(app_locale);
+  }
 
   if (locale_file_path.empty()) {
     // locale.pak was provided by neither GetOverriddenPakPath() nor
     // GetLocaleFilePath().
     if (crash_on_failure) {
-      // Store the locale strings in crash keys in case the caller subsequently
+      // Store the locale string in a crash key in case the caller subsequently
       // crashes the process; see https://crbug.com/40688225.
       static auto* const app_locale_key = base::debug::AllocateCrashKeyString(
           "LoadLocaleResourcesNoPath-app_locale",
           base::debug::CrashKeySize::Size32);
       base::debug::SetCrashKeyString(app_locale_key, app_locale);
-      static auto* const pref_locale_key = base::debug::AllocateCrashKeyString(
-          "LoadLocaleResourcesNoPath-pref_locale",
-          base::debug::CrashKeySize::Size32);
-      base::debug::SetCrashKeyString(pref_locale_key, pref_locale);
     }
     LOG(WARNING) << "locale_file_path.empty() for locale " << app_locale;
-    return std::string();
+    return false;
   }
 
   auto data_pack = std::make_unique<DataPack>(k100Percent);
   if (auto result = data_pack->LoadFromPathWithError(locale_file_path);
-      !result.has_value() && crash_on_failure) {
+      !result.has_value()) {
+    if (!crash_on_failure) {
+      LOG(WARNING) << "Failed to load locale file " << locale_file_path;
+      return false;
+    }
     DataPack::ErrorState& error = result.error();
     // https://crbug.com/40688225 and https://crbug.com/394631579: Chrome can't
     // start when the locale file cannot be loaded. Crash early and gather some
     // data.
 
-    // The local contained in prefs; provided by the caller.
-    SCOPED_CRASH_KEY_STRING32("LoadLocaleResources", "pref_locale",
-                              pref_locale);
-    // The app locale resolved from the pref value.
+    // The locale that could not be loaded.
     SCOPED_CRASH_KEY_STRING32("LoadLocaleResources", "app_locale", app_locale);
     // The path to the (possibly overridden) file that could not be opened.
     SCOPED_CRASH_KEY_STRING1024("LoadLocaleResources", "locale_filepath",
@@ -609,8 +654,8 @@ std::string ResourceBundle::LoadLocaleResources(const std::string& pref_locale,
   }
 
   locale_resources_data_.push_back(std::move(data_pack));
-  loaded_locale_ = pref_locale;
-  return app_locale;
+  loaded_locale_ = locale;
+  return true;
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 
@@ -642,6 +687,7 @@ void ResourceBundle::LoadTestResources(const base::FilePath& path,
 
 void ResourceBundle::UnloadLocaleResources() {
   locale_resources_data_.clear();
+  loaded_locale_.reset();
 
 #if BUILDFLAG(IS_ANDROID)
   UnloadAndroidLocaleResources();
@@ -692,13 +738,27 @@ std::u16string ResourceBundle::MaybeMangleLocalizedString(
 
 std::string ResourceBundle::ReloadLocaleResources(
     const std::string& pref_locale) {
+  const std::optional<base::i18n::LanguageTag> locale =
+      ResolvePrefLocale(pref_locale);
+  return ReloadLocaleResourcesInternal(locale) && locale
+             ? std::string(locale->tag_string())
+             : std::string();
+}
+
+bool ResourceBundle::ReloadLocaleResources(
+    const base::i18n::LanguageTag& pref_locale) {
+  return ReloadLocaleResourcesInternal(pref_locale);
+}
+
+bool ResourceBundle::ReloadLocaleResourcesInternal(
+    const std::optional<base::i18n::LanguageTag>& locale) {
   base::AutoLock lock_scope(*locale_resources_data_lock_);
 
   // Remove all overriden strings, as they will not be valid for the new locale.
   overridden_locale_strings_.clear();
 
   UnloadLocaleResources();
-  return LoadLocaleResources(pref_locale, /*crash_on_failure=*/false);
+  return LoadLocaleResources(locale, /*crash_on_failure=*/false);
 }
 
 gfx::ImageSkia* ResourceBundle::GetImageSkiaNamed(int resource_id) {
@@ -1350,7 +1410,7 @@ std::u16string ResourceBundle::GetLocalizedStringImpl(int resource_id) const {
     SCOPED_CRASH_KEY_NUMBER("ResourceBundle", "missing_locale_res_id",
                             resource_id);
     SCOPED_CRASH_KEY_STRING32("ResourceBundle", "loaded_locale",
-                              loaded_locale_);
+                              GetLoadedLocale());
     base::debug::DumpWithoutCrashing();
     return std::u16string();
   }
@@ -1375,7 +1435,7 @@ std::u16string ResourceBundle::GetLocalizedStringImpl(int resource_id) const {
       SCOPED_CRASH_KEY_NUMBER("ResourceBundle", "not_found_res_id",
                               resource_id);
       SCOPED_CRASH_KEY_STRING32("ResourceBundle", "not_found_locale",
-                                loaded_locale_);
+                                GetLoadedLocale());
       CHECK(!data->empty())
           << "Unable to find resource: " << resource_id
           << ". If this happens in a browser test running on Windows, it may "

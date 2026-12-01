@@ -20,6 +20,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/task/thread_pool.h"
 #include "chrome/browser/ash/login/session/user_session_manager.h"
 #include "components/application_locale_storage/application_locale_storage.h"
@@ -188,7 +189,13 @@ void SwitchLanguage(ApplicationLocaleStorage* application_locale_storage,
       data->result.loaded_locale = std::move(resolved);
       data->result.success = true;
       data->keep_cached_fonts = true;
-      FinishSwitchLanguage(application_locale_storage, std::move(data));
+      // Still finish asynchronously, as when the resources are reloaded:
+      // callers (e.g. ShowLoginWizard()) rely on `callback` not being run
+      // before SwitchLanguage() returns.
+      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE,
+          base::BindOnce(&FinishSwitchLanguage, application_locale_storage,
+                         std::move(data)));
       return;
     }
   }

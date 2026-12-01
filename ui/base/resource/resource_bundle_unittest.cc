@@ -26,7 +26,9 @@
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/i18n/icubridge/default_icu_locale.h"
 #include "base/i18n/language_tag.h"
+#include "base/i18n/test/scoped_icu_locale.h"
 #include "base/memory/ref_counted_memory.h"
 #include "base/numerics/byte_conversions.h"
 #include "base/strings/string_view_util.h"
@@ -407,6 +409,37 @@ TEST_F(ResourceBundleTest, LocaleDataPakExists) {
   EXPECT_FALSE(ResourceBundle::LocaleDataPakExists(
       GetKnownLanguageTag("en-JP"), ResourceBundle::Gender::kDefault));
 }
+
+TEST(ResourceBundleLocaleTest, GetLocaleFilePathMatchesStringOverload) {
+  EXPECT_EQ(ResourceBundle::GetLocaleFilePath(GetKnownLanguageTag("fr-FR")),
+            ResourceBundle::GetLocaleFilePath("fr-FR"));
+}
+
+#if !BUILDFLAG(IS_ANDROID)
+TEST_F(ResourceBundleTest, ReloadLocaleResourcesWithLanguageTag) {
+  // The `LanguageTag` overload must not change the default ICU locale.
+  base::i18n::ScopedDefaultIcuLocale scoped_icu_locale(
+      GetKnownLanguageTag("de"));
+  ResourceBundle* resource_bundle = CreateResourceBundle(nullptr);
+
+  EXPECT_TRUE(
+      resource_bundle->ReloadLocaleResources(GetKnownLanguageTag("en-US")));
+  EXPECT_EQ("en-US", resource_bundle->GetLoadedLocale());
+  EXPECT_EQ(GetKnownLanguageTag("de"), base::i18n::GetDefaultIcuLocale());
+}
+
+TEST_F(ResourceBundleTest, ReloadLocaleResourcesWithMissingLanguageTag) {
+  ResourceBundle* resource_bundle = CreateResourceBundle(nullptr);
+  ASSERT_TRUE(
+      resource_bundle->ReloadLocaleResources(GetKnownLanguageTag("en-US")));
+
+  // There is no locale pak for "en-JP": the reload fails and leaves no locale
+  // loaded, rather than the previous or a bogus one.
+  EXPECT_FALSE(
+      resource_bundle->ReloadLocaleResources(GetKnownLanguageTag("en-JP")));
+  EXPECT_EQ("", resource_bundle->GetLoadedLocale());
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 class ResourceBundleImageTest : public ResourceBundleTest {
  public:

@@ -21,6 +21,7 @@
 #include "base/files/memory_mapped_file.h"
 #include "base/functional/function_ref.h"
 #include "base/gtest_prod_util.h"
+#include "base/i18n/language_tag.h"
 #include "base/memory/raw_ptr.h"
 #include "base/sequence_checker.h"
 #include "build/build_config.h"
@@ -35,9 +36,6 @@ namespace base {
 class File;
 class Lock;
 class RefCountedMemory;
-namespace i18n {
-class LanguageTag;
-}  // namespace i18n
 }  // namespace base
 
 namespace ui {
@@ -204,8 +202,24 @@ class COMPONENT_EXPORT(UI_BASE) ResourceBundle {
   // the files are hardcoded in ResourceBundle. Fix it to allow to specify which
   // files are loaded (e.g. add a new method in Delegate).
   // |load_resources| controls whether or not LoadCommonResources is called.
+  //
+  // `pref_locale` is resolved to a `LanguageTag` with
+  // `l10n_util::GetApplicationLocale()` (which also sets the default ICU
+  // locale): the command line (--lang) takes precedence, then `pref_locale`,
+  // then the system locale. If no locale
+  // with resources on disk could be resolved, no locale resources are loaded
+  // and an empty string is returned.
   static std::string InitSharedInstanceWithLocale(
       const std::string& pref_locale,
+      Delegate* delegate,
+      LoadResources load_resources);
+
+  // Same as above, but takes a `LanguageTag`, whose resources are loaded as
+  // is: the command line and system locale are not consulted, and the default
+  // ICU locale is not changed.
+  // Returns whether the locale resources were loaded.
+  static bool InitSharedInstanceWithLocale(
+      const base::i18n::LanguageTag& pref_locale,
       Delegate* delegate,
       LoadResources load_resources);
 
@@ -298,7 +312,15 @@ class COMPONENT_EXPORT(UI_BASE) ResourceBundle {
   // existing or future image resources. |locale_resources_data_| is protected
   // by a lock for the duration of the swap, as GetLocalizedString() may be
   // concurrently invoked on another thread.
+  // `pref_locale` is resolved to a `LanguageTag` the same way as in
+  // `InitSharedInstanceWithLocale()`.
   std::string ReloadLocaleResources(const std::string& pref_locale);
+
+  // Same as above, but takes a `LanguageTag`, whose resources are loaded as
+  // is: the command line and system locale are not consulted, and the default
+  // ICU locale is not changed.
+  // Returns whether the locale resources were loaded.
+  bool ReloadLocaleResources(const base::i18n::LanguageTag& pref_locale);
 
   // Gets image with the specified resource_id from the current module data.
   // Returns a pointer to a shared instance of gfx::ImageSkia. This shared
@@ -438,6 +460,10 @@ class COMPONENT_EXPORT(UI_BASE) ResourceBundle {
   // to the sandboxed renderer process.
   static base::FilePath GetLocaleFilePath(std::string_view app_locale);
 
+  // Same as above, but takes a `LanguageTag`.
+  static base::FilePath GetLocaleFilePath(
+      const base::i18n::LanguageTag& app_locale);
+
   // Returns the maximum scale factor currently loaded.
   // Returns k100Percent if no resource is loaded.
   ResourceScaleFactor GetMaxResourceScaleFactor() const;
@@ -451,7 +477,13 @@ class COMPONENT_EXPORT(UI_BASE) ResourceBundle {
     mangle_localized_strings_ = mangle;
   }
 
-  const std::string& GetLoadedLocale() const { return loaded_locale_; }
+  // Returns the tag of the loaded locale, or an empty string if no locale
+  // resources have been loaded. Always returns an empty string on Android,
+  // where LoadLocaleResources() does not record the loaded locale.
+  std::string GetLoadedLocale() const {
+    return loaded_locale_ ? std::string(loaded_locale_->tag_string())
+                          : std::string();
+  }
 
   // Gets whether overriding locale strings is supported.
   bool get_can_override_locale_string_resources_for_test() {
@@ -495,12 +527,26 @@ class COMPONENT_EXPORT(UI_BASE) ResourceBundle {
   // |max_scale_factor_| accordingly.
   void AddResourceHandle(std::unique_ptr<ResourceHandle> resource_handle);
 
-  // Try to load the locale specific strings from an external data module.
-  // Returns the locale that is loaded or an empty string if no resources were
-  // loaded. If |crash_on_failure| is true on non-Android platforms, the process
-  // is terminated if a candidate locale file could not be loaded.
-  std::string LoadLocaleResources(const std::string& pref_locale,
-                                  bool crash_on_failure);
+  // Try to load the locale specific strings for `locale` from an external data
+  // module. `locale` is std::nullopt when no locale could be resolved; in that
+  // case, only a locale pak overridden with OverrideLocalePakForTest() can be
+  // loaded. Returns whether resources were loaded. If |crash_on_failure| is
+  // true on non-Android platforms, the process is terminated if the locale
+  // file could not be loaded.
+  bool LoadLocaleResources(const std::optional<base::i18n::LanguageTag>& locale,
+                           bool crash_on_failure);
+
+  // Implementation of InitSharedInstanceWithLocale(). See
+  // LoadLocaleResources() for `locale`.
+  static bool InitSharedInstanceWithLocaleInternal(
+      const std::optional<base::i18n::LanguageTag>& locale,
+      Delegate* delegate,
+      LoadResources load_resources);
+
+  // Implementation of ReloadLocaleResources(). See LoadLocaleResources() for
+  // `locale`.
+  bool ReloadLocaleResourcesInternal(
+      const std::optional<base::i18n::LanguageTag>& locale);
 
   // Load test resources in given paths. If either path is empty an empty
   // resource pack is loaded.
@@ -608,8 +654,9 @@ class COMPONENT_EXPORT(UI_BASE) ResourceBundle {
   bool mangle_localized_strings_ = false;
 
   // This is currently just used by the testing infrastructure to make sure
-  // the loaded locale_ is en-US at the start of each unit_test.
-  std::string loaded_locale_;
+  // the loaded locale_ is en-US at the start of each unit_test. Unset until
+  // locale resources are loaded.
+  std::optional<base::i18n::LanguageTag> loaded_locale_;
 
   SEQUENCE_CHECKER(sequence_checker_);
 };
