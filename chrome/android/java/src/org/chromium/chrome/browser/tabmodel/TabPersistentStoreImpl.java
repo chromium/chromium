@@ -917,14 +917,12 @@ public class TabPersistentStoreImpl implements TabPersistentStore {
         }
 
         boolean isFromReparenting = isTabReparenting(tabToRestore.id, isIncognito);
-        @Nullable Tab tab = null;
-        if (maybeRestoreBackgroundTab(
-                tabToRestore, restoredIndex, tabState, isIncognito, setAsActive)) {
-            // Handled as a background tab.
-            if (setAsActive || (tabToRestore.fromMerge && restoredIndex == 0)) {
-                TabModelUtils.setIndex(model, TabModelUtils.getTabIndexById(model, tabId));
-            }
-            return;
+        Tab tab = maybeRestoreBackgroundTab(tabToRestore, restoredIndex, tabState, isIncognito);
+        boolean isFromBackgroundPool = tab != null;
+        if (tab != null) {
+            // Record the placeholder ID as well so a duplicate placeholder entry is skipped.
+            mSeenTabIds.add(tabId);
+            tabId = tab.getId();
         } else if (isFromReparenting) {
             // The tabState should be ignored in this case, but it may still be null; as a
             // precaution, fall back to the TabState from the AsyncTabParams or a new instance if
@@ -987,14 +985,14 @@ public class TabPersistentStoreImpl implements TabPersistentStore {
             notifyActiveTabLoaded(isIncognito);
         }
 
-        if (!isIncognito && (isFromReparenting || tabState != null)) {
+        if (!isFromBackgroundPool && !isIncognito && (isFromReparenting || tabState != null)) {
             GURL tabUrl = tab.getUrl();
             RecordHistogram.recordBooleanHistogram(
                     "Tabs.TabRestoreUrlMatch",
                     tabUrl != null && tabToRestore.url.equals(tabUrl.getSpec()));
         }
 
-        if (isFromReparenting || tabState != null) {
+        if (isFromBackgroundPool || isFromReparenting || tabState != null) {
             mSeenTabIds.add(tabId);
         }
 
@@ -1125,36 +1123,24 @@ public class TabPersistentStoreImpl implements TabPersistentStore {
         return null;
     }
 
-    private boolean maybeRestoreBackgroundTab(
+    private @Nullable Tab maybeRestoreBackgroundTab(
             TabRestoreDetails tabToRestore,
             int restoredIndex,
             @Nullable TabState tabState,
-            boolean isIncognito,
-            boolean setAsActive) {
+            boolean isIncognito) {
         if (!BackgroundTabRestorationHelper.shouldIntercept(
                         mOrchestratorType, isIncognito, mIsAuthoritative)
                 || !mBackgroundTabIds.contains(tabToRestore.id)) {
-            return false;
+            return null;
         }
 
-        Tab tab =
-                BackgroundTabRestorationHelper.maybeRestoreBackgroundTab(
-                        mOrchestratorType,
-                        mTabModelSelector,
-                        tabToRestore.id,
-                        restoredIndex,
-                        tabState,
-                        mIsAuthoritative);
-        if (tab == null) return false;
-
-        if (setAsActive) {
-            notifyActiveTabLoaded(isIncognito);
-        }
-        mSeenTabIds.add(tabToRestore.id);
-        if (tab.getId() != tabToRestore.id) {
-            mSeenTabIds.add(tab.getId());
-        }
-        return true;
+        return BackgroundTabRestorationHelper.maybeRestoreBackgroundTab(
+                mOrchestratorType,
+                mTabModelSelector,
+                tabToRestore.id,
+                restoredIndex,
+                tabState,
+                mIsAuthoritative);
     }
 
     private void notifyActiveTabLoaded(boolean isIncognito) {

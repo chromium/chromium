@@ -1984,6 +1984,80 @@ public class TabPersistentStoreUnitTest {
     }
 
     @Test
+    @EnableFeatures({
+        ChromeFeatureList.GLIC_BACKGROUND_ACTUATION,
+        ChromeFeatureList.ANDROID_TAB_DECLUTTER_DEDUPE_TAB_IDS_KILL_SWITCH
+    })
+    public void testRestoreTab_backgroundPlaceholderSetAsActive_selectsRestoredTabId() {
+        BackgroundTabPoolManager.setPoolForTesting(mBackgroundTabPool);
+        when(mBackgroundTabPool.getAllPlaceholderTabIds()).thenReturn(Set.of(101));
+        when(mBackgroundTabPool.claimTabIdsWithoutPlaceholders())
+                .thenReturn(Collections.emptySet());
+
+        TabState placeholderState = new TabState();
+        BackgroundPoolTab placeholderTab101 = mock(BackgroundPoolTab.class);
+        Tab restoredOriginalTab = mock(Tab.class);
+        when(restoredOriginalTab.getId()).thenReturn(555);
+        when(mBackgroundTabPool.loadTabByPlaceholderId(101)).thenReturn(placeholderTab101);
+        when(placeholderTab101.attachTab(eq(mNormalTabModel), eq(0), eq(placeholderState)))
+                .thenReturn(restoredOriginalTab);
+
+        when(mTabModelSelector.getCurrentModel()).thenReturn(mNormalTabModel);
+        when(mNormalTabModel.getTabById(555)).thenReturn(restoredOriginalTab);
+        when(mNormalTabModel.indexOf(restoredOriginalTab)).thenReturn(1);
+
+        mPersistentStore =
+                new TabPersistentStoreImpl(
+                        TabOrchestratorType.TABBED,
+                        mPersistencePolicy,
+                        mTabModelSelector,
+                        mTabCreatorManager,
+                        mTabWindowManager,
+                        mCipherFactory,
+                        /* isAuthoritative= */ true,
+                        /* recordLegacyTabCountMetrics= */ true);
+        TabPersistentStore.TabPersistentStoreObserver observer =
+                mock(TabPersistentStore.TabPersistentStoreObserver.class);
+        mPersistentStore.addObserver(observer);
+
+        RobolectricUtil.runAllBackgroundAndUi();
+        mPersistentStore.loadState(
+                /* ignoreIncognitoFiles= */ false, /* ignoreRegularFiles= */ false);
+
+        HistogramWatcher urlMatchWatcher =
+                HistogramWatcher.newBuilder().expectNoRecords("Tabs.TabRestoreUrlMatch").build();
+        TabRestoreDetails details101 =
+                new TabRestoreDetails(101, 1, TriState.FALSE, "https://example.com/", false);
+        mPersistentStore.restoreTab(details101, placeholderState, /* setAsActive= */ true);
+
+        verify(mNormalTabModel).setIndex(1, TabSelectionType.FROM_USER);
+        verify(observer, times(1)).onActiveTabLoaded(false);
+        urlMatchWatcher.assertExpected();
+
+        // Verify mNormalTabsRestored recorded (originalIndex=1 -> tabId=555): restoring an earlier
+        // tab resolves its insertion index via the recorded tab ID (mocked at index 1) instead of
+        // defaulting to 0 when the map is empty.
+        Tab tab0 = mock(Tab.class);
+        when(mNormalTabCreator.createNewTab(any(), eq(TabLaunchType.FROM_RESTORE), any(), eq(1)))
+                .thenReturn(tab0);
+        TabRestoreDetails details100 =
+                new TabRestoreDetails(100, 0, TriState.FALSE, "https://iana.org/", false);
+        mPersistentStore.restoreTab(details100, null, /* setAsActive= */ false);
+        verify(mNormalTabCreator).createNewTab(any(), eq(TabLaunchType.FROM_RESTORE), any(), eq(1));
+
+        // A torn-shutdown entry for the already-restored original tab (555) must be skipped.
+        TabRestoreDetails details555 =
+                new TabRestoreDetails(555, 2, TriState.FALSE, "https://example.com/", false);
+        mPersistentStore.restoreTab(details555, new TabState(), /* setAsActive= */ false);
+        verify(mNormalTabCreator, never()).createFrozenTab(any(), eq(555), anyInt(), anyInt());
+
+        // A duplicate placeholder entry (101) must also be skipped.
+        mPersistentStore.restoreTab(details101, new TabState(), /* setAsActive= */ false);
+        verify(mBackgroundTabPool, times(1)).loadTabByPlaceholderId(101);
+        verify(mNormalTabCreator, never()).createFrozenTab(any(), eq(101), anyInt(), anyInt());
+    }
+
+    @Test
     @EnableFeatures(ChromeFeatureList.GLIC_BACKGROUND_ACTUATION)
     public void testRestoreTabs_afterLoadState_emptyPlaceholderTabs_doesNotAssert() {
         BackgroundTabPoolManager.setPoolForTesting(mBackgroundTabPool);

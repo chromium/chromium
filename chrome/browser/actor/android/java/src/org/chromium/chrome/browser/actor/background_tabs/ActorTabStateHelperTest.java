@@ -169,6 +169,10 @@ public class ActorTabStateHelperTest {
     @Test
     public void testDetachActiveBackgroundSessions_WithActiveTask_TransitionsTab() {
         setupDetachmentMocks();
+        Tab otherTab = mock(Tab.class);
+        when(mTabModel.isActiveModel()).thenReturn(true);
+        when(mTabModel.index()).thenReturn(1);
+        when(mTabModel.getTabAt(1)).thenReturn(otherTab);
 
         TabState testTabState = new TabState();
         TabStateExtractor.setTabStateForTesting(TAB_ID, testTabState);
@@ -193,7 +197,49 @@ public class ActorTabStateHelperTest {
 
         verify(mTabCreator)
                 .createFrozenTab(eq(testTabState), anyInt(), eq(1), eq(TabLaunchType.FROM_RESTORE));
+        verify(mTabModel, never()).setIndex(anyInt(), anyInt());
         verify(mTabModel, never()).pinTab(anyInt(), anyBoolean());
+    }
+
+    @Test
+    public void testDetachActiveBackgroundSessions_ActiveTab_SelectsPlaceholderWithFromExit() {
+        setupDetachmentMocks();
+        when(mTabModel.isActiveModel()).thenReturn(true);
+        when(mTabModel.index()).thenReturn(0);
+        when(mTabModel.getTabAt(0)).thenReturn(mTab);
+        when(mTabModel.indexOf(mPlaceholderTab)).thenReturn(1);
+
+        TabState testTabState = new TabState();
+        TabStateExtractor.setTabStateForTesting(TAB_ID, testTabState);
+
+        List<BackgroundSession> sessions =
+                ActorTabStateHelper.detachActiveBackgroundSessions(
+                        mTabModelSelector, 42, mOnTabDetaching);
+
+        assertEquals(1, sessions.size());
+        InOrder inOrder = inOrder(mTabModel, mOnTabDetaching, mTabRemover);
+        inOrder.verify(mTabModel).setIndex(1, TabSelectionType.FROM_EXIT);
+        inOrder.verify(mOnTabDetaching).onResult(mTab);
+        inOrder.verify(mTabRemover).removeTab(mTab, false);
+    }
+
+    @Test
+    public void testDetachActiveBackgroundSessions_IncognitoActive_DoesNotSelectPlaceholder() {
+        setupDetachmentMocks();
+        when(mTabModel.isActiveModel()).thenReturn(false);
+        when(mTabModel.index()).thenReturn(0);
+        when(mTabModel.getTabAt(0)).thenReturn(mTab);
+        when(mTabModel.indexOf(mPlaceholderTab)).thenReturn(1);
+
+        TabState testTabState = new TabState();
+        TabStateExtractor.setTabStateForTesting(TAB_ID, testTabState);
+
+        List<BackgroundSession> sessions =
+                ActorTabStateHelper.detachActiveBackgroundSessions(
+                        mTabModelSelector, 42, mOnTabDetaching);
+
+        assertEquals(1, sessions.size());
+        verify(mTabModel, never()).setIndex(anyInt(), anyInt());
     }
 
     @Test

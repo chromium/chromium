@@ -44,6 +44,7 @@ import org.chromium.chrome.browser.tab.StorageLoadedData;
 import org.chromium.chrome.browser.tab.StorageLoadedData.LoadedTabState;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabLaunchType;
+import org.chromium.chrome.browser.tab.TabSelectionType;
 import org.chromium.chrome.browser.tab.TabState;
 import org.chromium.chrome.browser.tab.WebContentsState;
 import org.chromium.chrome.browser.tab.WebContentsStateJni;
@@ -133,6 +134,49 @@ public class TabRestorerUnitTest {
         assertNull(state.tabState.contentsState);
         verify(mTabCreator, never()).createFrozenTab(any(), anyInt(), anyInt(), anyInt());
         verify(mTabCreator, never()).createNewTab(any(), anyInt(), any(), anyInt());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.GLIC_BACKGROUND_ACTUATION)
+    public void testOnCachedActiveTabLoaded_interceptedByBackgroundTabPool() {
+        BackgroundTabPoolManager.setPoolForTesting(mBackgroundTabPool);
+        when(mBackgroundTabPool.getAllPlaceholderTabIds()).thenReturn(Set.of(101));
+        when(mBackgroundTabPool.loadTabByPlaceholderId(101)).thenReturn(mBackgroundPoolTab);
+
+        Tab restoredTab = mock(Tab.class);
+        when(restoredTab.getId()).thenReturn(555);
+        when(mBackgroundPoolTab.attachTab(eq(mTabModel), eq(0), any())).thenReturn(restoredTab);
+        when(mTabModel.indexOf(restoredTab)).thenReturn(1);
+
+        LoadedTabState cachedState = createLoadedTabState(101, UrlConstants.GOOGLE_URL);
+        mRestorer.onCachedActiveTabLoaded(cachedState);
+
+        verify(mBackgroundTabPool).getAllPlaceholderTabIds();
+        verify(mBackgroundTabPool).loadTabByPlaceholderId(101);
+        verify(mBackgroundPoolTab).attachTab(eq(mTabModel), eq(0), eq(cachedState.tabState));
+        assertNull(cachedState.tabState.contentsState);
+        verify(mTabModel).setIndex(1, TabSelectionType.FROM_USER);
+        verify(mDelegate).onActiveTabRestored(eq(false));
+
+        // Subsequent full data load containing the placeholder (101) and a torn-shutdown copy of
+        // the original tab (555) must skip both without creating duplicates.
+        LoadedTabState placeholderData = createLoadedTabState(101, UrlConstants.GOOGLE_URL);
+        LoadedTabState tornOriginalData = createLoadedTabState(555, UrlConstants.GOOGLE_URL);
+        when(mStorageLoadedData.getLoadedTabStates())
+                .thenReturn(new LoadedTabState[] {placeholderData, tornOriginalData});
+        when(mStorageLoadedData.getActiveTabIndex()).thenReturn(0);
+        when(mBackgroundTabPool.claimTabIdsWithoutPlaceholders())
+                .thenReturn(Collections.emptySet());
+
+        mRestorer.onDataLoaded(mStorageLoadedData);
+        mRestorer.start(/* restoreActiveTabImmediately= */ true);
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+
+        verify(mBackgroundTabPool, times(1)).getAllPlaceholderTabIds();
+        verify(mBackgroundTabPool, times(1)).loadTabByPlaceholderId(101);
+        verify(mTabCreator, never()).createFrozenTab(any(), anyInt(), anyInt(), anyInt());
+        verify(mTabCreator, never()).createNewTab(any(), anyInt(), any(), anyInt());
+        verify(mDelegate).onFinished(eq(false));
     }
 
     @Test

@@ -137,7 +137,7 @@ class TabRestorer {
     private final Supplier<ScopedStorageBatch> mBatchFactory;
     private final TabModelSelector mTabModelSelector;
     private final SparseBooleanArray mTabIdsToIgnore = new SparseBooleanArray();
-    private Set<@TabId Integer> mBackgroundTabIds = Collections.emptySet();
+    private @Nullable Set<@TabId Integer> mBackgroundTabIds;
     private Set<@TabId Integer> mRemainingBackgroundTabIds = Collections.emptySet();
     private final boolean mIsFromRecreating;
 
@@ -199,6 +199,7 @@ class TabRestorer {
         }
 
         mTabIdsToIgnore.put(loadedTabState.tabId, true);
+        ensureBackgroundTabIdsFetched();
 
         int tabCount = mTabModelSelector.getModel(mIncognito).getCount();
         maybeRestoreTab(
@@ -219,9 +220,7 @@ class TabRestorer {
         mData = data;
         int restoredTabCount = data.getLoadedTabStates().length;
 
-        mBackgroundTabIds =
-                BackgroundTabRestorationHelper.fetchBackgroundTabIds(
-                        mOrchestratorType, mTabModelSelector, mIncognito, mIsAuthoritative);
+        ensureBackgroundTabIdsFetched();
         mRemainingBackgroundTabIds =
                 BackgroundTabRestorationHelper.claimRemainingBackgroundTabIds(
                         mOrchestratorType, mTabModelSelector, mIncognito, mIsAuthoritative);
@@ -333,6 +332,14 @@ class TabRestorer {
         // This may no-op if the load hasn't finished yet, it will be completed when the load
         // finishes instead so the memory used by the StorageLoadedData can be released.
         cancelInternal();
+    }
+
+    private void ensureBackgroundTabIdsFetched() {
+        if (mBackgroundTabIds == null) {
+            mBackgroundTabIds =
+                    BackgroundTabRestorationHelper.fetchBackgroundTabIds(
+                            mOrchestratorType, mTabModelSelector, mIncognito, mIsAuthoritative);
+        }
     }
 
     private void cancelInternal() {
@@ -538,6 +545,7 @@ class TabRestorer {
         Tab tab = null;
         if (BackgroundTabRestorationHelper.shouldIntercept(
                         mOrchestratorType, mIncognito, mIsAuthoritative)
+                && mBackgroundTabIds != null
                 && mBackgroundTabIds.contains(tabId)) {
             tab =
                     BackgroundTabRestorationHelper.maybeRestoreBackgroundTab(
@@ -547,6 +555,9 @@ class TabRestorer {
                             index,
                             tabState,
                             mIsAuthoritative);
+            if (tab != null && tab.getId() != tabId) {
+                mTabIdsToIgnore.put(tab.getId(), true);
+            }
         }
         GURL url = tabState.url;
         boolean hasEmptyBuffer =
