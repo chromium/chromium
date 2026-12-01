@@ -259,7 +259,7 @@ static_library("utility") {
     deps += [ "//chrome/services/redirection:redirection_service" ]
   }
 
-  if (is_android || enable_extensions) {
+  if (is_android || (enable_extensions && !is_win)) {
     deps += [ "//chrome/services/media_gallery_util:lib" ]
   }
 

@@ -98,9 +98,10 @@
 #include "chrome/services/removable_storage_writer/removable_storage_writer.h"
 #endif
 
-#if BUILDFLAG(ENABLE_EXTENSIONS) || BUILDFLAG(IS_ANDROID)
+#if (BUILDFLAG(ENABLE_EXTENSIONS) && !BUILDFLAG(IS_WIN)) || \
+    BUILDFLAG(IS_ANDROID)
 #include "chrome/services/media_gallery_util/media_parser_factory.h"
-#include "components/media_gallery_util/public/mojom/media_parser.mojom.h"
+#include "components/media_gallery_util/public/mojom/media_parser.mojom.h"  // nogncheck
 #endif
 
 #if BUILDFLAG(ENABLE_REQUEST_HEADER_INTEGRITY) && !BUILDFLAG(IS_ANDROID)
@@ -339,12 +340,13 @@ auto RunRemovableStorageWriter(
 }
 #endif
 
-#if BUILDFLAG(ENABLE_EXTENSIONS) || BUILDFLAG(IS_ANDROID)
+#if (BUILDFLAG(ENABLE_EXTENSIONS) && !BUILDFLAG(IS_WIN)) || \
+    BUILDFLAG(IS_ANDROID)
 auto RunMediaParserFactory(
     mojo::PendingReceiver<chrome::mojom::MediaParserFactory> receiver) {
   return std::make_unique<MediaParserFactory>(std::move(receiver));
 }
-#endif  // BUILDFLAG(ENABLE_EXTENSIONS) || BUILDFLAG(IS_ANDROID)
+#endif
 
 #if BUILDFLAG(IS_CHROMEOS)
 auto RunPdfService(mojo::PendingReceiver<pdf::mojom::PdfService> receiver) {
@@ -567,7 +569,8 @@ void RegisterMainThreadServices(mojo::ServiceFactory& services) {
   services.Add(RunRemovableStorageWriter);
 #endif
 
-#if BUILDFLAG(ENABLE_EXTENSIONS) || BUILDFLAG(IS_ANDROID)
+#if (BUILDFLAG(ENABLE_EXTENSIONS) && !BUILDFLAG(IS_WIN)) || \
+    BUILDFLAG(IS_ANDROID)
   services.Add(RunMediaParserFactory);
 #endif
 

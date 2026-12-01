@@ -20,7 +20,7 @@ source_set("browser_tests") {
     "//testing/gtest",
   ]
 
-  if (!is_android) {
+  if (!is_android && !is_win) {
     sources += [ "media_gallery_util_browsertest.cc" ]
 
     deps += [
