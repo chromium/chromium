@@ -16,6 +16,7 @@
 #include "components/optimization_guide/core/delivery/model_info.h"
 #include "components/optimization_guide/core/delivery/test_optimization_guide_model_provider.h"
 #include "components/optimization_guide/core/inference/test_model_handler.h"
+#include "components/optimization_guide/core/inference/tflite_tensor_conversions.h"
 #include "components/optimization_guide/proto/common_types.pb.h"
 #include "components/permissions/prediction_service/permissions_ai_encoder_base.h"
 #include "components/permissions/prediction_service/permissions_aiv4_executor.h"
@@ -25,7 +26,6 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkBitmap.h"
-#include "third_party/tflite_support/src/tensorflow_lite_support/cc/task/core/task_utils.h"
 
 namespace permissions {
 namespace {
@@ -306,10 +306,9 @@ TEST_P(RelevanceAiv4HandlerTest,
   bool flag = false;
   notification_executor_mock_->set_postprocess_hook(base::BindLambdaForTesting(
       [&flag](const std::vector<const TfLiteTensor*>& output_tensors) {
-        std::vector<float> data;
-        EXPECT_TRUE(
-            tflite::task::core::PopulateVector<float>(output_tensors[0], &data)
-                .ok());
+        auto values = optimization_guide::TensorData<float>(output_tensors[0]);
+        ASSERT_TRUE(values);
+        const auto& data = *values;
         EXPECT_FLOAT_EQ(data[0], GetParam().expected_model_return_value);
         flag = true;
       }));
@@ -335,10 +334,9 @@ TEST_F(Aiv4HandlerTest, BitmapGetsCopiedToTensor) {
   bool flag = false;
   notification_executor_mock_->set_preprocess_hook(base::BindLambdaForTesting(
       [&flag](const std::vector<TfLiteTensor*>& input_tensors) {
-        std::vector<float> data;
-        ASSERT_TRUE(
-            tflite::task::core::PopulateVector<float>(input_tensors[1], &data)
-                .ok());
+        auto values = optimization_guide::TensorData<float>(input_tensors[1]);
+        ASSERT_TRUE(values);
+        const auto& data = *values;
         EXPECT_THAT(data, SizeIs(kImageInputWidth * kImageInputHeight * 3));
         for (int i = 0; i < kImageInputWidth * kImageInputHeight; i += 3) {
           EXPECT_FLOAT_EQ(data[i], SkColorGetR(kDefaultColor) / 255.0f);
@@ -375,10 +373,9 @@ TEST_F(Aiv4HandlerTest, BitmapOrientationPreserved) {
   bool flag = false;
   notification_executor_mock_->set_preprocess_hook(base::BindLambdaForTesting(
       [&flag](const std::vector<TfLiteTensor*>& input_tensors) {
-        std::vector<float> data;
-        ASSERT_TRUE(
-            tflite::task::core::PopulateVector<float>(input_tensors[1], &data)
-                .ok());
+        auto values = optimization_guide::TensorData<float>(input_tensors[1]);
+        ASSERT_TRUE(values);
+        const auto& data = *values;
         EXPECT_THAT(data, SizeIs(kImageInputWidth * kImageInputHeight * 3));
 
         // Test a pixel in the top-right quadrant.
@@ -481,10 +478,9 @@ TEST_F(Aiv4HandlerTest, TextEmbeddingGetsCopiedToTensor) {
   bool flag = false;
   notification_executor_mock_->set_preprocess_hook(base::BindLambdaForTesting(
       [&flag](const std::vector<TfLiteTensor*>& input_tensors) {
-        std::vector<float> data;
-        ASSERT_TRUE(
-            tflite::task::core::PopulateVector<float>(input_tensors[0], &data)
-                .ok());
+        auto values = optimization_guide::TensorData<float>(input_tensors[0]);
+        ASSERT_TRUE(values);
+        const auto& data = *values;
         EXPECT_THAT(data, SizeIs(kTestTextInputSize));
         EXPECT_FLOAT_EQ(data[0], 1.0f);
         for (int i = 1; i < kTestTextInputSize; i++) {

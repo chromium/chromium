@@ -8,10 +8,10 @@
 #include <vector>
 
 #include "base/types/optional_ref.h"
+#include "components/optimization_guide/core/inference/tflite_tensor_conversions.h"
 #include "components/optimization_guide/core/optimization_guide_util.h"
 #include "components/permissions/prediction_service/permissions_aiv4_executor.h"
 #include "skia/ext/image_operations.h"
-#include "third_party/tflite_support/src/tensorflow_lite_support/cc/task/core/task_utils.h"
 
 namespace permissions {
 
@@ -27,7 +27,7 @@ template <typename EncoderInput>
 const int PermissionsAiEncoderBase<EncoderInput>::kImageInputWidth =
     permissions::kImageInputWidth;
 
-using ::tflite::task::core::PopulateTensor;
+using ::optimization_guide::WriteToTensor;
 
 template <typename EncoderInput>
 bool PermissionsAiEncoderBase<EncoderInput>::ConvertSkBitMapToTfliteTensor(
@@ -54,7 +54,7 @@ bool PermissionsAiEncoderBase<EncoderInput>::ConvertSkBitMapToTfliteTensor(
       data[index++] = static_cast<float>(SkColorGetB(color)) / 255.0f;
     }
   }
-  return PopulateTensor<float>(data.data(), data.size(), input_tensor).ok();
+  return WriteToTensor<float>(data, input_tensor);
 }
 
 template <typename EncoderInput>
@@ -67,9 +67,8 @@ template <typename EncoderInput>
 std::optional<typename PermissionsAiEncoderBase<EncoderInput>::ModelOutput>
 PermissionsAiEncoderBase<EncoderInput>::Postprocess(
     const std::vector<const TfLiteTensor*>& output_tensors) {
-  std::vector<float> data;
-  if (!tflite::task::core::PopulateVector<float>(output_tensors[0], &data)
-           .ok()) {
+  auto data = optimization_guide::TensorData<float>(output_tensors[0]);
+  if (!data || data->size() < 1u) {
     return std::nullopt;
   }
   // Uses empirically determined thresholds, that map to relevance enum vals as
@@ -79,7 +78,7 @@ PermissionsAiEncoderBase<EncoderInput>::Postprocess(
   // val < thr[4] -> High
   // val >= thr[4] -> VeryHigh
   for (size_t i = 0; i < relevance_thresholds_.size(); ++i) {
-    if (data[0] < relevance_thresholds_[i]) {
+    if ((*data)[0] < relevance_thresholds_[i]) {
       return static_cast<PermissionRequestRelevance>(i + 1);
     }
   }

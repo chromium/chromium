@@ -10,6 +10,5 @@ include_rules = [
   "+skia/ext/image_operations.h",
   "+third_party/googletest",
   "+third_party/skia/include/core/SkBitmap.h",
-  "+third_party/tflite_support",
 ]
 

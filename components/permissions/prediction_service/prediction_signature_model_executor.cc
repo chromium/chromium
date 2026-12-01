@@ -4,8 +4,8 @@
 
 #include "components/permissions/prediction_service/prediction_signature_model_executor.h"
 
+#include "components/optimization_guide/core/inference/tflite_tensor_conversions.h"
 #include "components/permissions/prediction_service/prediction_common.h"
-#include "third_party/tflite_support/src/tensorflow_lite_support/cc/task/core/task_utils.h"
 
 namespace permissions {
 
@@ -31,10 +31,9 @@ bool PredictionSignatureModelExecutor::Preprocess(
     LOG(WARNING) << "[CPSS] Failed to find AvgClientDenyRate input tensor";
     return false;
   }
-  if (!tflite::task::core::PopulateTensor<float>(
-           input.request.client_features().client_stats().avg_deny_rate(),
-           itr->second)
-           .ok()) {
+  if (!optimization_guide::WriteToTensor<float>(
+          input.request.client_features().client_stats().avg_deny_rate(),
+          itr->second)) {
     LOG(WARNING) << "[CPSS] Failed to populate AvgClientDenyRate input tensor";
     return false;
   }
@@ -44,10 +43,9 @@ bool PredictionSignatureModelExecutor::Preprocess(
     LOG(WARNING) << "[CPSS] Failed to find AvgClientDismissRate input tensor";
     return false;
   }
-  if (!tflite::task::core::PopulateTensor<float>(
-           input.request.client_features().client_stats().avg_dismiss_rate(),
-           itr->second)
-           .ok()) {
+  if (!optimization_guide::WriteToTensor<float>(
+          input.request.client_features().client_stats().avg_dismiss_rate(),
+          itr->second)) {
     LOG(WARNING)
         << "[CPSS] Failed to populate AvgClientDismissRate input tensor";
     return false;
@@ -58,10 +56,9 @@ bool PredictionSignatureModelExecutor::Preprocess(
     LOG(WARNING) << "[CPSS] Failed to find AvgClientGrantRate input tensor";
     return false;
   }
-  if (!tflite::task::core::PopulateTensor<float>(
-           input.request.client_features().client_stats().avg_grant_rate(),
-           itr->second)
-           .ok()) {
+  if (!optimization_guide::WriteToTensor<float>(
+          input.request.client_features().client_stats().avg_grant_rate(),
+          itr->second)) {
     LOG(WARNING) << "[CPSS] Failed to populate AvgClientGrantRate input tensor";
     return false;
   }
@@ -71,10 +68,9 @@ bool PredictionSignatureModelExecutor::Preprocess(
     LOG(WARNING) << "[CPSS] Failed to find AvgClientIgnoreRate input tensor";
     return false;
   }
-  if (!tflite::task::core::PopulateTensor<float>(
-           input.request.client_features().client_stats().avg_ignore_rate(),
-           itr->second)
-           .ok()) {
+  if (!optimization_guide::WriteToTensor<float>(
+          input.request.client_features().client_stats().avg_ignore_rate(),
+          itr->second)) {
     LOG(WARNING)
         << "[CPSS] Failed to populate AvgClientIgnoreRate input tensor";
     return false;
@@ -86,12 +82,11 @@ bool PredictionSignatureModelExecutor::Preprocess(
         << "[CPSS] Failed to find AvgClientPermissionDenyRate input tensor";
     return false;
   }
-  if (!tflite::task::core::PopulateTensor<float>(
-           input.request.permission_features()[0]
-               .permission_stats()
-               .avg_deny_rate(),
-           itr->second)
-           .ok()) {
+  if (!optimization_guide::WriteToTensor<float>(
+          input.request.permission_features()[0]
+              .permission_stats()
+              .avg_deny_rate(),
+          itr->second)) {
     LOG(WARNING)
         << "[CPSS] Failed to populate AvgClientPermissionDenyRate input tensor";
     return false;
@@ -103,12 +98,11 @@ bool PredictionSignatureModelExecutor::Preprocess(
         << "[CPSS] Failed to find AvgClientPermissionDismissRate input tensor";
     return false;
   }
-  if (!tflite::task::core::PopulateTensor<float>(
-           input.request.permission_features()[0]
-               .permission_stats()
-               .avg_dismiss_rate(),
-           itr->second)
-           .ok()) {
+  if (!optimization_guide::WriteToTensor<float>(
+          input.request.permission_features()[0]
+              .permission_stats()
+              .avg_dismiss_rate(),
+          itr->second)) {
     LOG(WARNING) << "[CPSS] Failed to populate AvgClientPermissionDismissRate "
                     "input tensor";
     return false;
@@ -120,12 +114,11 @@ bool PredictionSignatureModelExecutor::Preprocess(
         << "[CPSS] Failed to find AvgClientPermissionGrantRate input tensor";
     return false;
   }
-  if (!tflite::task::core::PopulateTensor<float>(
-           input.request.permission_features()[0]
-               .permission_stats()
-               .avg_grant_rate(),
-           itr->second)
-           .ok()) {
+  if (!optimization_guide::WriteToTensor<float>(
+          input.request.permission_features()[0]
+              .permission_stats()
+              .avg_grant_rate(),
+          itr->second)) {
     LOG(WARNING) << "[CPSS] Failed to populate AvgClientPermissionGrantRate "
                     "input tensor";
 
@@ -138,12 +131,11 @@ bool PredictionSignatureModelExecutor::Preprocess(
         << "[CPSS] Failed to find AvgClientPermissionIgnoreRate input tensor";
     return false;
   }
-  if (!tflite::task::core::PopulateTensor<float>(
-           input.request.permission_features()[0]
-               .permission_stats()
-               .avg_ignore_rate(),
-           itr->second)
-           .ok()) {
+  if (!optimization_guide::WriteToTensor<float>(
+          input.request.permission_features()[0]
+              .permission_stats()
+              .avg_ignore_rate(),
+          itr->second)) {
     LOG(WARNING) << "[CPSS] Failed to populate AvgClientPermissionIgnoreRate "
                     "input tensor";
     return false;
@@ -155,12 +147,11 @@ bool PredictionSignatureModelExecutor::Preprocess(
         << "[CPSS] Failed to find ClientTotalPermissionPrompts input tensor";
     return false;
   }
-  if (!tflite::task::core::PopulateTensor<int64_t>(
-           static_cast<int64_t>(input.request.permission_features()[0]
-                                    .permission_stats()
-                                    .prompts_count()),
-           itr->second)
-           .ok()) {
+  if (!optimization_guide::WriteToTensor<int64_t>(
+          static_cast<int64_t>(input.request.permission_features()[0]
+                                   .permission_stats()
+                                   .prompts_count()),
+          itr->second)) {
     LOG(WARNING) << "[CPSS] Failed to populate ClientTotalPermissionPrompts "
                     "input tensor";
     return false;
@@ -171,11 +162,10 @@ bool PredictionSignatureModelExecutor::Preprocess(
     LOG(WARNING) << "[CPSS] Failed to find ClientTotalPrompts input tensor";
     return false;
   }
-  if (!tflite::task::core::PopulateTensor<int64_t>(
-           static_cast<int64_t>(
-               input.request.client_features().client_stats().prompts_count()),
-           itr->second)
-           .ok()) {
+  if (!optimization_guide::WriteToTensor<int64_t>(
+          static_cast<int64_t>(
+              input.request.client_features().client_stats().prompts_count()),
+          itr->second)) {
     LOG(WARNING) << "[CPSS] Failed to populate ClientTotalPrompts input tensor";
     return false;
   }
@@ -185,10 +175,9 @@ bool PredictionSignatureModelExecutor::Preprocess(
     LOG(WARNING) << "[CPSS] Failed to find GestureEnum input tensor";
     return false;
   }
-  if (!tflite::task::core::PopulateTensor<int64_t>(
-           static_cast<int64_t>(input.request.client_features().gesture_enum()),
-           itr->second)
-           .ok()) {
+  if (!optimization_guide::WriteToTensor<int64_t>(
+          static_cast<int64_t>(input.request.client_features().gesture_enum()),
+          itr->second)) {
     LOG(WARNING) << "[CPSS] Failed to populate GestureEnum input tensor";
     return false;
   }
@@ -198,11 +187,9 @@ bool PredictionSignatureModelExecutor::Preprocess(
     LOG(WARNING) << "[CPSS] Failed to find PlatformEnum input tensor";
     return false;
   }
-  if (!tflite::task::core::PopulateTensor<int64_t>(
-           static_cast<int64_t>(
-               input.request.client_features().platform_enum()),
-           itr->second)
-           .ok()) {
+  if (!optimization_guide::WriteToTensor<int64_t>(
+          static_cast<int64_t>(input.request.client_features().platform_enum()),
+          itr->second)) {
     LOG(WARNING) << "[CPSS] Failed to populate PlatformEnum input tensor";
     return false;
   }
@@ -226,8 +213,8 @@ PredictionSignatureModelExecutor::Postprocess(
     LOG(WARNING) << "[CPSS] Failed to find outputs tensor";
     return std::nullopt;
   }
-  std::vector<float> data;
-  if (!tflite::task::core::PopulateVector<float>(itr->second, &data).ok()) {
+  auto data = optimization_guide::TensorData<float>(itr->second);
+  if (!data || data->size() < 1u) {
     LOG(WARNING) << "[CPSS] Failed to read from outputs tensor";
     return std::nullopt;
   }
@@ -240,7 +227,7 @@ PredictionSignatureModelExecutor::Postprocess(
       ->Add()
       ->mutable_grant_likelihood()
       ->set_discretized_likelihood(
-          data[0] > threshold
+          (*data)[0] > threshold
               ? PermissionPrediction_Likelihood_DiscretizedLikelihood_VERY_UNLIKELY
               : PermissionPrediction_Likelihood_DiscretizedLikelihood_DISCRETIZED_LIKELIHOOD_UNSPECIFIED);
 

@@ -5,9 +5,9 @@
 #include "components/permissions/prediction_service/prediction_model_executor.h"
 
 #include "base/notreached.h"
+#include "components/optimization_guide/core/inference/tflite_tensor_conversions.h"
 #include "components/permissions/prediction_service/prediction_common.h"
 #include "components/permissions/prediction_service/prediction_request_features.h"
-#include "third_party/tflite_support/src/tensorflow_lite_support/cc/task/core/task_utils.h"
 
 namespace permissions {
 
@@ -34,99 +34,86 @@ bool PredictionModelExecutor::Preprocess(
       NOTREACHED();
   }
 
-  if (!tflite::task::core::PopulateTensor<float>(
-           input.request.client_features().client_stats().avg_deny_rate(),
-           input_tensors[0])
-           .ok()) {
+  if (!optimization_guide::WriteToTensor<float>(
+          input.request.client_features().client_stats().avg_deny_rate(),
+          input_tensors[0])) {
     return false;
   }
 
-  if (!tflite::task::core::PopulateTensor<float>(
-           input.request.client_features().client_stats().avg_dismiss_rate(),
-           input_tensors[1])
-           .ok()) {
+  if (!optimization_guide::WriteToTensor<float>(
+          input.request.client_features().client_stats().avg_dismiss_rate(),
+          input_tensors[1])) {
     return false;
   }
 
-  if (!tflite::task::core::PopulateTensor<float>(
-           input.request.client_features().client_stats().avg_grant_rate(),
-           input_tensors[2])
-           .ok()) {
+  if (!optimization_guide::WriteToTensor<float>(
+          input.request.client_features().client_stats().avg_grant_rate(),
+          input_tensors[2])) {
     return false;
   }
 
-  if (!tflite::task::core::PopulateTensor<float>(
-           input.request.client_features().client_stats().avg_ignore_rate(),
-           input_tensors[3])
-           .ok()) {
+  if (!optimization_guide::WriteToTensor<float>(
+          input.request.client_features().client_stats().avg_ignore_rate(),
+          input_tensors[3])) {
     return false;
   }
 
-  if (!tflite::task::core::PopulateTensor<float>(
-           input.request.permission_features()[0]
-               .permission_stats()
-               .avg_deny_rate(),
-           input_tensors[4])
-           .ok()) {
+  if (!optimization_guide::WriteToTensor<float>(
+          input.request.permission_features()[0]
+              .permission_stats()
+              .avg_deny_rate(),
+          input_tensors[4])) {
     return false;
   }
 
-  if (!tflite::task::core::PopulateTensor<float>(
-           input.request.permission_features()[0]
-               .permission_stats()
-               .avg_dismiss_rate(),
-           input_tensors[5])
-           .ok()) {
+  if (!optimization_guide::WriteToTensor<float>(
+          input.request.permission_features()[0]
+              .permission_stats()
+              .avg_dismiss_rate(),
+          input_tensors[5])) {
     return false;
   }
 
-  if (!tflite::task::core::PopulateTensor<float>(
-           input.request.permission_features()[0]
-               .permission_stats()
-               .avg_grant_rate(),
-           input_tensors[6])
-           .ok()) {
+  if (!optimization_guide::WriteToTensor<float>(
+          input.request.permission_features()[0]
+              .permission_stats()
+              .avg_grant_rate(),
+          input_tensors[6])) {
     return false;
   }
 
-  if (!tflite::task::core::PopulateTensor<float>(
-           input.request.permission_features()[0]
-               .permission_stats()
-               .avg_ignore_rate(),
-           input_tensors[7])
-           .ok()) {
+  if (!optimization_guide::WriteToTensor<float>(
+          input.request.permission_features()[0]
+              .permission_stats()
+              .avg_ignore_rate(),
+          input_tensors[7])) {
     return false;
   }
 
-  if (!tflite::task::core::PopulateTensor<int64_t>(
-           static_cast<int64_t>(input.request.permission_features()[0]
-                                    .permission_stats()
-                                    .prompts_count()),
-           input_tensors[8])
-           .ok()) {
+  if (!optimization_guide::WriteToTensor<int64_t>(
+          static_cast<int64_t>(input.request.permission_features()[0]
+                                   .permission_stats()
+                                   .prompts_count()),
+          input_tensors[8])) {
     return false;
   }
 
-  if (!tflite::task::core::PopulateTensor<int64_t>(
-           static_cast<int64_t>(
-               input.request.client_features().client_stats().prompts_count()),
-           input_tensors[9])
-           .ok()) {
+  if (!optimization_guide::WriteToTensor<int64_t>(
+          static_cast<int64_t>(
+              input.request.client_features().client_stats().prompts_count()),
+          input_tensors[9])) {
     return false;
   }
 
-  if (!tflite::task::core::PopulateTensor<int64_t>(
-           static_cast<int64_t>(input.request.client_features().gesture_enum()),
-           input_tensors[10])
-           .ok()) {
+  if (!optimization_guide::WriteToTensor<int64_t>(
+          static_cast<int64_t>(input.request.client_features().gesture_enum()),
+          input_tensors[10])) {
     return false;
   }
 
-  if (!tflite::task::core::PopulateTensor<int64_t>(
-           static_cast<int64_t>(
-               input.request.client_features().platform_enum()),
-           input_tensors[11])
-           .ok()) {
+  if (!optimization_guide::WriteToTensor<int64_t>(
+          static_cast<int64_t>(input.request.client_features().platform_enum()),
+          input_tensors[11])) {
     return false;
   }
 
@@ -139,14 +126,12 @@ std::optional<GeneratePredictionsResponse> PredictionModelExecutor::Postprocess(
          request_type_ == RequestType::kGeolocation);
 
   if (!model_metadata_ || !model_metadata_->has_not_grant_thresholds()) {
-    LOG(WARNING)
-        << "[CPSS] Failed to read model thresholds from metadata";
+    LOG(WARNING) << "[CPSS] Failed to read model thresholds from metadata";
     return std::nullopt;
   }
 
-  std::vector<float> data;
-  if (!tflite::task::core::PopulateVector<float>(output_tensors[0], &data)
-           .ok()) {
+  auto data = optimization_guide::TensorData<float>(output_tensors[0]);
+  if (!data || data->size() < 2u) {
     return std::nullopt;
   }
 
@@ -158,7 +143,7 @@ std::optional<GeneratePredictionsResponse> PredictionModelExecutor::Postprocess(
       ->Add()
       ->mutable_grant_likelihood()
       ->set_discretized_likelihood(
-          data[1] > threshold
+          (*data)[1] > threshold
               ? PermissionPrediction_Likelihood_DiscretizedLikelihood_VERY_UNLIKELY
               : PermissionPrediction_Likelihood_DiscretizedLikelihood_DISCRETIZED_LIKELIHOOD_UNSPECIFIED);
 

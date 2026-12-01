@@ -40,6 +40,7 @@ source_set("prediction_service") {
   ]
   deps = [
     "//components/keyed_service/content",
+    "//components/optimization_guide/core/inference:tflite_tensor_conversions",
     "//components/passage_embeddings/core",
     "//components/permissions:permissions_common",
     "//components/version_info",
@@ -48,8 +49,6 @@ source_set("prediction_service") {
     "//skia",
     "//third_party/protobuf:protobuf_lite",
     "//third_party/tflite:tflite_public_headers",
-    "//third_party/tflite_support",
-    "//third_party/tflite_support:tflite_support_proto",
   ]
   public_deps = [
     ":prediction_service_messages_proto",
@@ -69,6 +68,7 @@ source_set("unit_tests") {
     "//base",
     "//base/test:test_support",
     "//components/optimization_guide/core:test_support",
+    "//components/optimization_guide/core/inference:tflite_tensor_conversions",
     "//components/permissions:permissions_common",
     "//components/permissions:test_support",
     "//services/network:test_support",

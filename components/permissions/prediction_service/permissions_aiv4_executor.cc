@@ -10,16 +10,16 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/types/optional_ref.h"
 #include "build/build_config.h"
+#include "components/optimization_guide/core/inference/tflite_tensor_conversions.h"
 #include "components/optimization_guide/core/optimization_guide_util.h"
 #include "components/permissions/prediction_service/permissions_aiv4_model_metadata.pb.h"
-#include "third_party/tflite_support/src/tensorflow_lite_support/cc/task/core/task_utils.h"
 
 namespace permissions {
 
 using ModelInput = PermissionsAiv4Executor::ModelInput;
 using ModelOutput = PermissionsAiv4Executor::ModelOutput;
+using ::optimization_guide::WriteToTensor;
 using ::passage_embeddings::Embedding;
-using ::tflite::task::core::PopulateTensor;
 
 // The default size of the text input tensor for the model. This is
 // necessary if the model metadata does not provide this value.
@@ -57,9 +57,7 @@ bool PermissionsAiv4Executor::Preprocess(
         << embedding_data.size() << " vs (expected) " << expected_input_size;
     return false;
   }
-  if (!PopulateTensor<float>(embedding_data.data(), expected_input_size,
-                             input_tensors[0])
-           .ok()) {
+  if (!WriteToTensor<float>(embedding_data, input_tensors[0])) {
     VLOG(1) << "[PermissionsAiv4Executor]: Failed to copy passage "
                "embedding.";
     return false;
@@ -92,7 +90,7 @@ void PermissionsAiv4Executor::SetThresholdValues(
     // ...
     // val < thr[4] -> High
     // val >= thr[4] -> VeryHigh
-#if BUILDFLAG(IS_ANDROID)  
+#if BUILDFLAG(IS_ANDROID)
     if (request_type() == RequestType::kGeolocation) {
       set_relevance_thresholds({0.075f, 0.223f, 0.64f, 0.85f});
     } else {
