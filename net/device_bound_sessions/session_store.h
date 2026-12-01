@@ -67,9 +67,11 @@ class NET_EXPORT SessionStore {
       unexportable_keys::BackgroundTaskPriority priority,
       RestoreSessionBindingKeyCallback callback) = 0;
 
-  // Asynchronously retrieves the unwrapped session attestation key
-  // from its persistent form saved in the store. `priority` is the task
-  // priority used for the unwrap in the unexportable key service.
+  // Retrieves the unwrapped session attestation key from its persistent form
+  // saved in the store. `priority` is the task priority used for the unwrap
+  // in the unexportable key service. `callback` may run synchronously, e.g. if
+  // the session or its wrapped key isn't in the store, or the key is already
+  // unwrapped; it always runs, with an error on failure.
   using RestoreSessionAttestationKeyCallback = base::OnceCallback<void(
       unexportable_keys::ServiceErrorOr<
           unexportable_keys::UnexportableAttestationKeyId>)>;
