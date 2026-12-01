@@ -344,7 +344,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Actor.ForegroundService.Duration" units="ms"
-    expires_after="2027-03-31">
+    expires_after="2027-05-30">
   <owner>bbetini@google.com</owner>
   <owner>ritkagup@google.com</owner>
   <summary>
@@ -356,7 +356,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Actor.ForegroundService.Lifecycle"
-    enum="ActorForegroundServiceLifecycle" expires_after="2027-03-31">
+    enum="ActorForegroundServiceLifecycle" expires_after="2027-05-30">
   <owner>bbetini@google.com</owner>
   <owner>ritkagup@google.com</owner>
   <summary>
@@ -367,7 +367,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Actor.ForegroundService.StopReason"
-    enum="ActorForegroundServiceStopReason" expires_after="2027-03-31">
+    enum="ActorForegroundServiceStopReason" expires_after="2027-05-30">
   <owner>bbetini@google.com</owner>
   <owner>ritkagup@google.com</owner>
   <summary>
@@ -382,7 +382,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Actor.Login.AccountAutoSelected" enum="Boolean"
-    expires_after="2027-02-25">
+    expires_after="2027-05-30">
   <owner>ioanap@google.com</owner>
   <owner>otara@google.com</owner>
   <owner>web-identity-eng@google.com</owner>
@@ -1280,7 +1280,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Actor.Task.StoppedReason" enum="StoppedReasonEnum"
-    expires_after="2027-03-28">
+    expires_after="2027-05-30">
   <owner>dtapuska@google.com</owner>
   <owner>bokan@google.com</owner>
   <owner>chrome-synapse-team@google.com</owner>
@@ -1385,7 +1385,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Actor.Tools.ScriptTool.ActionResultCode"
-    enum="ActionResultCode" expires_after="2027-03-05">
+    enum="ActionResultCode" expires_after="2027-05-30">
   <owner>mfoltz@google.com</owner>
   <owner>agentic-web-platform-team@google.com</owner>
   <summary>
@@ -1395,7 +1395,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Actor.Tools.ScriptTool.InputSizeBytes" units="bytes"
-    expires_after="2027-03-05">
+    expires_after="2027-05-30">
   <owner>mfoltz@google.com</owner>
   <owner>agentic-web-platform-team@google.com</owner>
   <summary>
@@ -1405,7 +1405,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Actor.Tools.ScriptTool.InvocationResult" enum="BooleanSuccess"
-    expires_after="2027-03-05">
+    expires_after="2027-05-30">
   <owner>mfoltz@google.com</owner>
   <owner>agentic-web-platform-team@google.com</owner>
   <summary>
@@ -1415,7 +1415,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Actor.Tools.ScriptTool.OutputSizeBytes" units="bytes"
-    expires_after="2027-03-05">
+    expires_after="2027-05-30">
   <owner>mfoltz@google.com</owner>
   <owner>agentic-web-platform-team@google.com</owner>
   <summary>
@@ -1437,7 +1437,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Actor.Tools.TimeOfUseValidation" enum="TimeOfUseResult"
-    expires_after="2027-03-28">
+    expires_after="2027-05-30">
   <owner>mfoltz@google.com</owner>
   <owner>rodneyding@google.com</owner>
   <summary>

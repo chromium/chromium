@@ -301,7 +301,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="AI.SemanticEmbedder.PassageEmbeddingsGenerationThreadDuration{SignatureStr}"
-    units="ms" expires_after="2027-03-16">
+    units="ms" expires_after="2027-05-30">
   <owner>yinguang@chromium.org</owner>
   <owner>chrome-chia-dev@google.com</owner>
   <summary>

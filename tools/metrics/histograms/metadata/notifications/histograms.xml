@@ -125,7 +125,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="Notifications.Android.CachedChannelsStatusOnFirstGetRuleIterator"
-    enum="BooleanInitialized" expires_after="2027-02-13">
+    enum="BooleanInitialized" expires_after="2027-05-30">
   <owner>qinmin@chromium.org</owner>
   <owner>peter@chromium.org</owner>
   <summary>
@@ -162,7 +162,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Notifications.Android.IntentProcessedInParallel"
-    units="intents" expires_after="2027-02-13">
+    units="intents" expires_after="2027-05-30">
   <owner>peter@chromium.org</owner>
   <owner>qinmin@chromium.org</owner>
   <summary>
@@ -177,7 +177,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="Notifications.Android.IntentStartToFinishDuration.{NativeInitialized}"
-    units="ms" expires_after="2027-02-13">
+    units="ms" expires_after="2027-05-30">
   <owner>peter@chromium.org</owner>
   <owner>qinmin@chromium.org</owner>
   <summary>
@@ -287,7 +287,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Notifications.Android.JobStartDelay{IntentAction}" units="ms"
-    expires_after="2027-02-13">
+    expires_after="2027-05-30">
   <owner>peter@chromium.org</owner>
   <owner>engedy@chromium.org</owner>
   <summary>
@@ -414,7 +414,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Notifications.Blocker.ScreenCapture.RevealDuration" units="ms"
-    expires_after="2027-02-13">
+    expires_after="2027-05-30">
   <owner>knollr@chromium.org</owner>
   <owner>peter@chromium.org</owner>
   <summary>
@@ -770,7 +770,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Notifications.LoadProfileResult" enum="BooleanSuccess"
-    expires_after="2027-02-13">
+    expires_after="2027-05-30">
   <owner>knollr@chromium.org</owner>
   <owner>peter@chromium.org</owner>
   <summary>

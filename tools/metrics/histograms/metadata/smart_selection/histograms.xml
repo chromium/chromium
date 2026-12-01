@@ -24,7 +24,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="SmartSelection.InlineCue.ClickToOverlayRenderedTime.{PrewarmState}"
-    units="ms" expires_after="2027-03-30">
+    units="ms" expires_after="2027-05-30">
   <owner>wusirui@google.com</owner>
   <owner>naai-xfn@google.com</owner>
   <summary>

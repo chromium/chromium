@@ -108,7 +108,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="interstitial.billing.decision{RepeatVisit}.from_client_side_detection{BillingInterstitialFromClientSideDetectionSubtype}"
-    enum="SecurityInterstitialDecision" expires_after="2027-03-28">
+    enum="SecurityInterstitialDecision" expires_after="2027-05-30">
   <owner>tiffanysong@google.com</owner>
   <owner>chrome-counter-abuse-alerts@google.com</owner>
   <summary>
@@ -125,7 +125,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="interstitial.billing.interaction.from_client_side_detection{BillingInterstitialFromClientSideDetectionSubtype}"
-    enum="SecurityInterstitialInteraction" expires_after="2027-03-28">
+    enum="SecurityInterstitialInteraction" expires_after="2027-05-30">
   <owner>tiffanysong@google.com</owner>
   <owner>chrome-counter-abuse-alerts@google.com</owner>
   <summary>
@@ -139,7 +139,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="interstitial.billing.show_delay{TimeRange}.from_client_side_detection{BillingInterstitialFromClientSideDetectionSubtype}"
-    units="ms" expires_after="2027-03-28">
+    units="ms" expires_after="2027-05-30">
   <owner>tiffanysong@google.com</owner>
   <owner>chrome-counter-abuse-alerts@google.com</owner>
   <summary>
@@ -271,7 +271,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="interstitial.phishing.show_delay{TimeRange}.from_client_side_detection{SecurityInterstitialSBWithSourceSubtype}"
-    enum="SecurityInterstitialDecision" expires_after="2027-03-28">
+    enum="SecurityInterstitialDecision" expires_after="2027-05-30">
   <owner>nwokedi@chromium.org</owner>
   <owner>chrome-counter-abuse-alerts@Google.com</owner>
   <summary>

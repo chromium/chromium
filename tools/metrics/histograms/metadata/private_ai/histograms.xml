@@ -69,7 +69,7 @@ reviewer.
 </histogram>
 
 <histogram name="PrivateAi.Client.ClientAttestationRequestFailureReason"
-    enum="PrivateAiStatusCode" expires_after="2027-03-28">
+    enum="PrivateAiStatusCode" expires_after="2027-05-30">
   <owner>arabm@google.com</owner>
   <owner>dullweber@chromium.org</owner>
   <owner>lamzin@google.com</owner>
@@ -83,7 +83,7 @@ reviewer.
 </histogram>
 
 <histogram name="PrivateAi.Client.ConnectionResult.{ChromeProxyStatus}"
-    enum="NetErrorCodes" expires_after="2027-03-28">
+    enum="NetErrorCodes" expires_after="2027-05-30">
   <owner>georgeseb@google.com</owner>
   <owner>dullweber@chromium.org</owner>
   <owner>lamzin@google.com</owner>
@@ -158,7 +158,7 @@ reviewer.
 </histogram>
 
 <histogram name="PrivateAi.Client.RequestStatusCode" enum="PrivateAiStatusCode"
-    expires_after="2027-03-28">
+    expires_after="2027-05-30">
   <owner>nikhiljakhar@google.com</owner>
   <owner>arabm@google.com</owner>
   <owner>dullweber@chromium.org</owner>
@@ -171,7 +171,7 @@ reviewer.
 </histogram>
 
 <histogram name="PrivateAi.Client.RequestStatusCode.{FeatureName}"
-    enum="PrivateAiStatusCode" expires_after="2027-03-28">
+    enum="PrivateAiStatusCode" expires_after="2027-05-30">
   <owner>arabm@google.com</owner>
   <owner>dullweber@chromium.org</owner>
   <owner>lamzin@google.com</owner>
@@ -183,7 +183,7 @@ reviewer.
 </histogram>
 
 <histogram name="PrivateAi.Client.ResponseSize.Success" units="bytes"
-    expires_after="2027-03-28">
+    expires_after="2027-05-30">
   <owner>nikhiljakhar@google.com</owner>
   <owner>arabm@google.com</owner>
   <owner>dullweber@chromium.org</owner>
@@ -225,7 +225,7 @@ reviewer.
 </histogram>
 
 <histogram name="PrivateAi.Client.WebSocketConnectionError.NetError"
-    enum="NetErrorCodes" expires_after="2027-03-28">
+    enum="NetErrorCodes" expires_after="2027-05-30">
   <owner>lamzin@google.com</owner>
   <owner>arabm@google.com</owner>
   <owner>dullweber@chromium.org</owner>
@@ -271,7 +271,7 @@ reviewer.
 </histogram>
 
 <histogram name="PrivateAi.OakSessionSandboxStability.{CallName}"
-    enum="BooleanSuccess" expires_after="2027-03-28">
+    enum="BooleanSuccess" expires_after="2027-05-30">
   <owner>nikhiljakhar@google.com</owner>
   <owner>arabm@google.com</owner>
   <owner>dullweber@chromium.org</owner>
@@ -379,7 +379,7 @@ reviewer.
 </histogram>
 
 <histogram name="PrivateAi.SecureChannel.GetAttestationRequestLatency.{Status}"
-    units="ms" expires_after="2027-03-28">
+    units="ms" expires_after="2027-05-30">
   <owner>nikhiljakhar@google.com</owner>
   <owner>arabm@google.com</owner>
   <owner>dullweber@chromium.org</owner>
@@ -430,7 +430,7 @@ reviewer.
 
 <histogram
     name="PrivateAi.SecureChannel.SendAttestationRequestLatency.{Status}"
-    units="ms" expires_after="2027-03-28">
+    units="ms" expires_after="2027-05-30">
   <owner>nikhiljakhar@google.com</owner>
   <owner>arabm@google.com</owner>
   <owner>dullweber@chromium.org</owner>

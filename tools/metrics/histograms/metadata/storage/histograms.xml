@@ -985,7 +985,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="LocalStorage.DatabaseOnDiskSizeKB{DomStorageSqliteRolloutStage}"
-    units="KB" expires_after="2027-03-28">
+    units="KB" expires_after="2027-05-30">
   <owner>fergal@chromium.org</owner>
   <owner>rahsin@microsoft.com</owner>
   <owner>chrome-owp-storage@google.com</owner>

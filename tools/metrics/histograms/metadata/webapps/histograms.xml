@@ -641,7 +641,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="WebApp.Engagement2.Standalone.MigrationDialogShowing"
-    enum="Boolean" expires_after="2027-03-25">
+    enum="Boolean" expires_after="2027-05-30">
   <owner>aditipage@chromium.org</owner>
   <owner>pwa-team@google.com</owner>
   <summary>
@@ -652,7 +652,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="WebApp.Engagement2.Standalone.MigrationSuggested"
-    enum="Boolean" expires_after="2027-03-25">
+    enum="Boolean" expires_after="2027-05-30">
   <owner>aditipage@chromium.org</owner>
   <owner>pwa-team@google.com</owner>
   <summary>
@@ -1178,7 +1178,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Webapp.Install.DisplayMode2" enum="WebAppDisplayMode"
-    expires_after="2027-03-28">
+    expires_after="2027-05-30">
   <owner>peter@chromium.org</owner>
   <owner>yfriedman@chromium.org</owner>
   <summary>
@@ -2195,7 +2195,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="WebApp.Migration.ApplyResult"
-    enum="WebAppApplyManifestMigrationResult" expires_after="2027-03-28">
+    enum="WebAppApplyManifestMigrationResult" expires_after="2027-05-30">
   <owner>dibyapal@chromium.org</owner>
   <owner>pwa-team@google.com</owner>
   <summary>
@@ -3284,7 +3284,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="WebApp.UpdateDialog.MigrateSuggested.UserAction"
-    enum="WebAppIdentityUpdateResult" expires_after="2027-03-11">
+    enum="WebAppIdentityUpdateResult" expires_after="2027-05-30">
   <owner>mek@chromium.org</owner>
   <owner>pwa-team@google.com</owner>
   <summary>

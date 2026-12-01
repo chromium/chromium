@@ -293,7 +293,7 @@ each histogram.
 </histogram>
 
 <histogram name="PerformanceManager.Discarding.ProtectionReason"
-    enum="CannotDiscardReason" expires_after="2027-03-28">
+    enum="CannotDiscardReason" expires_after="2027-05-30">
   <owner>aattar@google.com</owner>
   <owner>chrome-catan@google.com</owner>
   <summary>

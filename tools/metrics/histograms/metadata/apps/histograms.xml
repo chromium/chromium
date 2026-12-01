@@ -2023,7 +2023,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Apps.AppShimRegistry.VerifyCdHashResult"
-    enum="AppShimRegistryVerifyCdHashResult" expires_after="2027-03-28">
+    enum="AppShimRegistryVerifyCdHashResult" expires_after="2027-05-30">
   <owner>dmurph@google.com</owner>
   <owner>pwa-team@google.com</owner>
   <summary>

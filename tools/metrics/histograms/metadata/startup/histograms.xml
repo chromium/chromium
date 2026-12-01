@@ -699,7 +699,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Startup.Android.OptionalPromoTypeShown"
-    enum="OptionalPromoType" expires_after="2027-03-25">
+    enum="OptionalPromoType" expires_after="2027-05-30">
   <owner>mschillaci@google.com</owner>
   <owner>agazal@google.com</owner>
   <owner>twellington@google.com</owner>

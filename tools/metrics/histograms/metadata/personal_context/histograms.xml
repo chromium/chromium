@@ -103,7 +103,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="PersonalContext.FetchContext.Latency.{ContextMemoryFeature}"
-    units="ms" expires_after="2027-03-28">
+    units="ms" expires_after="2027-05-30">
   <owner>qiaoli@google.com</owner>
   <owner>chrome-memory-context-eng@google.com</owner>
   <summary>

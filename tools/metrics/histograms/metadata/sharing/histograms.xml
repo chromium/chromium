@@ -444,7 +444,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Sharing.SendTabToSelf.AutoOpenOutcome3"
-    enum="SendTabToSelfAutoOpenOutcome" expires_after="2027-03-30">
+    enum="SendTabToSelfAutoOpenOutcome" expires_after="2027-05-30">
   <owner>ankushkush@google.com</owner>
   <owner>src/chrome/browser/share/OWNERS</owner>
   <summary>
