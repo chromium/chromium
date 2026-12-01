@@ -80,6 +80,11 @@ id<GREYMatcher> BottomToolbar() {
   return grey_accessibilityID(kAutofillPaymentMethodsToolbarId);
 }
 
+// Matcher for the toolbar's "Done" button, which switches off edit mode.
+id<GREYMatcher> SettingsToolbarDoneButton() {
+  return grey_accessibilityID(kSettingsToolbarEditDoneButtonId);
+}
+
 }  // namespace
 
 // Various tests for the Autofill credit cards section of the settings.
@@ -177,8 +182,7 @@ id<GREYMatcher> BottomToolbar() {
   } else {
     // accessibilityIdentifier of toolbars is not working on iOS26, check
     // instead that buttons in the toolbar are visible.
-    [[EarlGrey selectElementWithMatcher:grey_accessibilityID(
-                                            kSettingsToolbarEditDoneButtonId)]
+    [[EarlGrey selectElementWithMatcher:SettingsToolbarDoneButton()]
         assertWithMatcher:grey_sufficientlyVisible()];
     [[EarlGrey selectElementWithMatcher:grey_accessibilityID(
                                             kSettingsToolbarDeleteButtonId)]
@@ -404,6 +408,10 @@ id<GREYMatcher> BottomToolbar() {
 // Autofill credit cards / mandatory reauth switches are disabled.
 - (void)testListViewEditMode {
   [AutofillAppInterface saveLocalCreditCard];
+
+  // Opens settings once for all runs to avoid repeated push transitions, which
+  // are slow on simulator bots.
+  [self openCreditCardsSettings];
   for (ReauthenticationResult result :
        {ReauthenticationResult::kFailure, ReauthenticationResult::kSuccess,
         ReauthenticationResult::kSkipped}) {
@@ -412,8 +420,6 @@ id<GREYMatcher> BottomToolbar() {
         [MetricsAppInterface releaseHistogramTester]);
     chrome_test_util::GREYAssertErrorNil(
         [MetricsAppInterface setupHistogramTester]);
-
-    [self openCreditCardsSettings];
 
     [ReauthenticationAppInterface
         mockReauthenticationModuleExpectedResult:result];
@@ -470,8 +476,22 @@ id<GREYMatcher> BottomToolbar() {
             forHistogram:kMandatoryReauthDeleteCardHistogramName],
         @"Mandatory reauth delete card flow result event count incorrect");
 
-    [self exitSettingsMenu];
+    // A failed reauthentication never enters edit mode.
+    if (result == ReauthenticationResult::kFailure) {
+      continue;
+    }
+
+    // Switch off edit mode so that the next run starts from the non-editing
+    // list. The "Done" button also goes through the reauthentication flow,
+    // which completes with the still mocked `result` and leaves edit mode.
+    [[EarlGrey selectElementWithMatcher:SettingsToolbarDoneButton()]
+        performAction:grey_tap()];
+    [ChromeEarlGrey waitForUIElementToAppearWithMatcher:
+                        chrome_test_util::TableViewSwitchCell(
+                            kAutofillCreditCardSwitchViewId, YES, YES)];
   }
+
+  [self exitSettingsMenu];
 }
 
 // Checks that the Autofill credit card switch can be toggled on/off and the
