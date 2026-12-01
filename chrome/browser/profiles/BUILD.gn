@@ -962,6 +962,7 @@ source_set("profiles_extra_parts_impl") {
       "//chrome/browser/apps/app_service",
       "//chrome/browser/autofill",
       "//chrome/browser/badging",
+      "//chrome/browser/context_hub/record_replay:side_panel_coordinator",
       "//chrome/browser/device_api",
       "//chrome/browser/devtools",
       "//chrome/browser/dictation",

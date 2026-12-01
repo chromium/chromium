@@ -3025,6 +3025,8 @@ source_set("browser") {
       "//chrome/browser/apps/link_capturing",
       "//chrome/browser/badging",
       "//chrome/browser/badging:impl",
+      "//chrome/browser/context_hub/record_replay:side_panel_coordinator",
+      "//chrome/browser/context_hub/record_replay:side_panel_coordinator_impl",
       "//chrome/browser/contextual_cueing/internals",
       "//chrome/browser/desktop_to_mobile_promos:utils",
       "//chrome/browser/device_api",
