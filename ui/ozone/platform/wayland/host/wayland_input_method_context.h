@@ -71,6 +71,8 @@ class WaylandInputMethodContext : public LinuxInputMethodContext,
                    TextInputClient::FocusReason reason) override;
   void Reset() override;
   VirtualKeyboardController* GetVirtualKeyboardController() override;
+  bool SynthesizeKeylessCommitPress(std::optional<char16_t> ch,
+                                    KeyEvent* event) const override;
 
   // VirtualKeyboardController overrides:
   bool DisplayVirtualKeyboard() override;

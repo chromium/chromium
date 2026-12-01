@@ -1840,9 +1840,11 @@ void RenderWidgetHostViewAura::InsertChar(const ui::KeyEvent& event) {
   }
 #endif  // BUILDFLAG(IS_WIN)
   // Send a blink::WebInputEvent::Char event to |host_|.
-  ForwardKeyboardEventWithLatencyInfo(
-      input::NativeWebKeyboardEvent(event, event.GetCharacter()),
-      *event.latency(), nullptr);
+  input::NativeWebKeyboardEvent webkit_event(event, event.GetCharacter());
+  if (event.flags() & ui::EF_IME_FABRICATED_KEY) {
+    webkit_event.skip_if_unhandled = true;
+  }
+  ForwardKeyboardEventWithLatencyInfo(webkit_event, *event.latency(), nullptr);
 }
 
 bool RenderWidgetHostViewAura::CanInsertImage() {
@@ -2490,6 +2492,12 @@ void RenderWidgetHostViewAura::NotifyOnFrameFocusChanged() {
   }
 }
 #endif  // BUILDFLAG(IS_WIN)
+
+void RenderWidgetHostViewAura::DispatchSynthesizedKeyEvent(
+    ui::KeyEvent* event) {
+  event->SetFlags(event->flags() | ui::EF_IME_FABRICATED_KEY);
+  OnKeyEvent(event);
+}
 
 ////////////////////////////////////////////////////////////////////////////////
 // RenderWidgetHostViewAura, display::DisplayObserver implementation:

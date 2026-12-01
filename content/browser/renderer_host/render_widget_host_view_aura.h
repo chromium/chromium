@@ -356,6 +356,7 @@ class CONTENT_EXPORT RenderWidgetHostViewAura
   // Notify TSF (via text store) when URL of the frame in focus changes.
   void NotifyOnFrameFocusChanged() override;
 #endif  // BUILDFLAG(IS_WIN)
+  void DispatchSynthesizedKeyEvent(ui::KeyEvent* event) override;
 
   // Overridden from display::DisplayObserver:
   void OnDisplayMetricsChanged(const display::Display& display,

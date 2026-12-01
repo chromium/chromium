@@ -8,6 +8,7 @@
 
 #include <memory>
 #include <optional>
+#include <vector>
 
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
@@ -25,8 +26,12 @@
 #include "ui/base/ime/linux/linux_input_method_context_factory.h"
 #include "ui/base/ime/text_input_client.h"
 #include "ui/base/ime/virtual_keyboard_controller_stub.h"
+#include "ui/events/base_event_utils.h"
 #include "ui/events/event.h"
+#include "ui/events/event_constants.h"
 #include "ui/events/keycodes/dom/dom_code.h"
+#include "ui/events/keycodes/dom/dom_key.h"
+#include "ui/events/keycodes/keyboard_code_conversion.h"
 #include "ui/events/ozone/events_ozone.h"
 
 namespace ui {
@@ -79,6 +84,25 @@ class LinuxInputMethodContextForTesting : public LinuxInputMethodContext {
 
   void SetSyncMode(bool is_sync_mode) { is_sync_mode_ = is_sync_mode; }
   void SetEatKey(bool eat_key) { eat_key_ = eat_key; }
+  void SetUsesKeylessCommits(bool uses) { uses_keyless_commits_ = uses; }
+
+  bool SynthesizeKeylessCommitPress(std::optional<char16_t> ch,
+                                    KeyEvent* event) const override {
+    if (!uses_keyless_commits_) {
+      return false;
+    }
+    const auto key = ch ? DomKey::FromCharacter(*ch) : DomKey::PROCESS;
+    const auto code = ch ? UsLayoutDomKeyToDomCode(key) : DomCode::NONE;
+    const int flags = (ch && code != DomCode::NONE &&
+                       DomCodeToUsLayoutCharacter(code, EF_NONE) != *ch)
+                          ? EF_SHIFT_DOWN
+                          : EF_NONE;
+    *event =
+        KeyEvent(EventType::kKeyPressed,
+                 ch ? DomCodeToUsLayoutKeyboardCode(code) : VKEY_PROCESSKEY,
+                 code, flags, key, EventTimeForNow());
+    return true;
+  }
 
   void AddCommitAction(const std::string& text) {
     actions_.push_back(u"C:" + base::ASCIIToUTF16(text));
@@ -191,6 +215,7 @@ class LinuxInputMethodContextForTesting : public LinuxInputMethodContext {
   std::vector<std::u16string> actions_;
   bool is_sync_mode_;
   bool eat_key_;
+  bool uses_keyless_commits_ = false;
   gfx::Rect cursor_position_;
   TextInputClientAttributes attributes_;
   raw_ptr<TextInputClient, DanglingUntriaged> old_client_ = nullptr;
@@ -222,8 +247,16 @@ class InputMethodDelegateForTesting : public ImeKeyEventDispatcher {
     }
     action += base::NumberToString(key_event->key_code());
     TestResult::GetInstance()->RecordAction(base::ASCIIToUTF16(action));
+    dispatched_key_events_.push_back(*key_event);
     return ui::EventDispatchDetails();
   }
+
+  std::vector<ui::KeyEvent> TakeDispatchedKeyEvents() {
+    return std::move(dispatched_key_events_);
+  }
+
+ private:
+  std::vector<ui::KeyEvent> dispatched_key_events_;
 };
 
 class TextInputClientForTesting : public DummyTextInputClient {
@@ -317,6 +350,22 @@ class TextInputClientForTesting : public DummyTextInputClient {
   void InsertImage(const GURL& url) override {
     TestResult::GetInstance()->RecordAction(u"insertimage");
   }
+
+  void DispatchSynthesizedKeyEvent(ui::KeyEvent* key_event) override {
+    std::string prefix =
+        key_event->type() == EventType::kKeyPressed ? "keydown:" : "keyup:";
+    TestResult::GetInstance()->RecordAction(base::ASCIIToUTF16(
+        prefix + base::NumberToString(key_event->key_code())));
+    synthesized_key_events_.push_back(*key_event);
+  }
+
+ public:
+  std::vector<ui::KeyEvent> TakeSynthesizedKeyEvents() {
+    return std::move(synthesized_key_events_);
+  }
+
+ private:
+  std::vector<ui::KeyEvent> synthesized_key_events_;
 };
 
 class InputMethodAuraLinuxTest : public testing::Test {
@@ -1234,7 +1283,9 @@ TEST_F(InputMethodAuraLinuxTest, SetPreeditRegionCompositionEndTest) {
 
   input_method_auralinux_->OnCommit(u"a");
 
-  test_result_->ExpectAction("keypress:97");
+  // Without a non-process key press event, InsertText is used rather than
+  // InsertChar.
+  test_result_->ExpectAction("textinput:a");
 
   client->surrounding_text = u"a";
   client->text_range = gfx::Range(0, 1);
@@ -1257,6 +1308,302 @@ TEST_F(InputMethodAuraLinuxTest, SetPreeditRegionCompositionEndTest) {
   input_method_auralinux_->OnPreeditChanged(comp);
 
   test_result_->ExpectAction("compositionend");
+  test_result_->Verify();
+
+  RemoveLastClient(client.get());
+}
+
+// Text committed without a preceding key event on a keyless backend (such as
+// Wayland text-input-v3) delivers synthesized keydown/keyup directly to the
+// TextInputClient, bypassing DispatchKeyEventPostIME.
+TEST_F(InputMethodAuraLinuxTest, AsyncCommitWithoutKeyEvent) {
+  context_->SetSyncMode(false);
+  context_->SetUsesKeylessCommits(true);
+
+  auto client =
+      std::make_unique<TextInputClientForTesting>(TEXT_INPUT_TYPE_TEXT);
+  InstallFirstClient(client.get());
+
+  input_method_auralinux_->OnCommit(u"a");
+
+  test_result_->ExpectAction("keydown:65");
+  test_result_->ExpectAction("keypress:97");
+  test_result_->ExpectAction("keyup:65");
+  test_result_->Verify();
+  EXPECT_TRUE(delegate_->TakeDispatchedKeyEvents().empty());
+
+  std::vector<ui::KeyEvent> events = client->TakeSynthesizedKeyEvents();
+  ASSERT_EQ(2u, events.size());
+  for (const ui::KeyEvent& event : events) {
+    EXPECT_EQ(ui::VKEY_A, event.key_code());
+    EXPECT_EQ(ui::DomCode::US_A, event.code());
+    EXPECT_EQ(ui::DomKey::FromCharacter('a'), event.GetDomKey());
+    EXPECT_EQ(ui::EF_NONE, event.flags());
+    EXPECT_FALSE(event.time_stamp().is_null());
+  }
+  EXPECT_EQ(ui::EventType::kKeyPressed, events[0].type());
+  EXPECT_EQ(ui::EventType::kKeyReleased, events[1].type());
+
+  // Shifted printable characters include EF_SHIFT_DOWN.
+  input_method_auralinux_->OnCommit(u"?");
+
+  test_result_->ExpectAction("keydown:191");
+  test_result_->ExpectAction("keypress:63");
+  test_result_->ExpectAction("keyup:191");
+  test_result_->Verify();
+
+  events = client->TakeSynthesizedKeyEvents();
+  ASSERT_EQ(2u, events.size());
+  EXPECT_EQ(ui::DomCode::SLASH, events[0].code());
+  EXPECT_EQ(ui::VKEY_OEM_2, events[0].key_code());
+  EXPECT_EQ(ui::EF_SHIFT_DOWN, events[0].flags());
+
+  input_method_auralinux_->OnCommit(u"foo");
+
+  test_result_->ExpectAction("keydown:229");
+  test_result_->ExpectAction("textinput:foo");
+  test_result_->ExpectAction("keyup:229");
+  test_result_->Verify();
+
+  events = client->TakeSynthesizedKeyEvents();
+  ASSERT_EQ(2u, events.size());
+  for (const ui::KeyEvent& event : events) {
+    EXPECT_EQ(ui::DomCode::NONE, event.code());
+    EXPECT_EQ(ui::DomKey::PROCESS, event.GetDomKey());
+    EXPECT_EQ(ui::EF_NONE, event.flags());
+  }
+
+  // A character without a key on a US layout keeps its key but has no code.
+  input_method_auralinux_->OnCommit(u"\u00e9");
+
+  test_result_->ExpectAction("keydown:0");
+  test_result_->ExpectAction("keypress:233");
+  test_result_->ExpectAction("keyup:0");
+  test_result_->Verify();
+
+  events = client->TakeSynthesizedKeyEvents();
+  ASSERT_EQ(2u, events.size());
+  EXPECT_EQ(ui::DomCode::NONE, events[0].code());
+  EXPECT_EQ(ui::DomKey::FromCharacter(0xe9), events[0].GetDomKey());
+
+  // Control characters get key code 229 and go through InsertText.
+  input_method_auralinux_->OnCommit(u"\t");
+
+  test_result_->ExpectAction("keydown:229");
+  test_result_->ExpectAction("textinput:\t");
+  test_result_->ExpectAction("keyup:229");
+  test_result_->Verify();
+
+  input_method_auralinux_->OnCommit(u"\r");
+
+  test_result_->ExpectAction("keydown:229");
+  test_result_->ExpectAction("textinput:\r");
+  test_result_->ExpectAction("keyup:229");
+  test_result_->Verify();
+  client->TakeSynthesizedKeyEvents();
+
+  // A composition that is committed without key events uses key code 229.
+  CompositionText comp;
+  comp.text = u"a";
+  input_method_auralinux_->OnPreeditChanged(comp);
+
+  test_result_->ExpectAction("compositionstart");
+  test_result_->ExpectAction("compositionupdate:a");
+  test_result_->Verify();
+
+  input_method_auralinux_->OnCommit(u"A");
+
+  test_result_->ExpectAction("keydown:229");
+  test_result_->ExpectAction("compositionend");
+  test_result_->ExpectAction("textinput:A");
+  test_result_->ExpectAction("keyup:229");
+  test_result_->Verify();
+
+  // Subsequent single-char commits still produce keypress after composition.
+  input_method_auralinux_->OnCommit(u"b");
+
+  test_result_->ExpectAction("keydown:66");
+  test_result_->ExpectAction("keypress:98");
+  test_result_->ExpectAction("keyup:66");
+  test_result_->Verify();
+
+  // Cancelling preedit to empty also resets composition_changed_.
+  comp.text = u"a";
+  input_method_auralinux_->OnPreeditChanged(comp);
+  test_result_->ExpectAction("compositionstart");
+  test_result_->ExpectAction("compositionupdate:a");
+  comp.text = u"";
+  input_method_auralinux_->OnPreeditChanged(comp);
+  test_result_->ExpectAction("compositionend");
+  input_method_auralinux_->OnCommit(u"c");
+  test_result_->ExpectAction("keydown:67");
+  test_result_->ExpectAction("keypress:99");
+  test_result_->ExpectAction("keyup:67");
+  test_result_->Verify();
+  client->TakeSynthesizedKeyEvents();
+
+  // Filtered kKeyPressed -> unfiltered kKeyReleased -> OnCommit("a") preserves
+  // the pending key press and does not synthesize a duplicate keyup.
+  context_->SetEatKey(true);
+  KeyEvent key_down(EventType::kKeyPressed, VKEY_A, DomCode::US_A, EF_NONE,
+                    DomKey::FromCharacter('a'), EventTimeForNow());
+  input_method_auralinux_->DispatchKeyEvent(&key_down);
+  context_->SetEatKey(false);
+  KeyEvent key_up(EventType::kKeyReleased, VKEY_A, DomCode::US_A, EF_NONE,
+                  DomKey::FromCharacter('a'), EventTimeForNow());
+  input_method_auralinux_->DispatchKeyEvent(&key_up);
+  test_result_->ExpectAction("keyup:65");
+  test_result_->Verify();
+
+  input_method_auralinux_->OnCommit(u"a");
+  test_result_->ExpectAction("keydown:65");
+  test_result_->ExpectAction("keypress:97");
+  test_result_->Verify();
+  EXPECT_TRUE(client->TakeSynthesizedKeyEvents().empty());
+
+  // Filtered kKeyPressed -> OnPreeditChanged -> kKeyReleased -> OnCommit("")
+  // -> OnCommit("A") does not synthesize duplicate key events.
+  context_->SetEatKey(true);
+  key_down = KeyEvent(EventType::kKeyPressed, VKEY_A, 0);
+  input_method_auralinux_->DispatchKeyEvent(&key_down);
+  comp.text = u"a";
+  input_method_auralinux_->OnPreeditChanged(comp);
+  test_result_->ExpectAction("keydown:229");
+  test_result_->ExpectAction("compositionstart");
+  test_result_->ExpectAction("compositionupdate:a");
+  test_result_->Verify();
+
+  context_->SetEatKey(false);
+  key_up = KeyEvent(EventType::kKeyReleased, VKEY_A, 0);
+  input_method_auralinux_->DispatchKeyEvent(&key_up);
+  test_result_->ExpectAction("keyup:65");
+  test_result_->Verify();
+
+  input_method_auralinux_->OnCommit(u"");
+  test_result_->ExpectAction("compositionend");
+  test_result_->ExpectAction("textinput:");
+  test_result_->Verify();
+
+  input_method_auralinux_->OnCommit(u"A");
+  test_result_->ExpectAction("textinput:A");
+  test_result_->Verify();
+
+  // Focus change resets ime_filtered_key_event_dispatched_.
+  context_->SetEatKey(true);
+  key_down = KeyEvent(EventType::kKeyPressed, VKEY_A, 0);
+  input_method_auralinux_->DispatchKeyEvent(&key_down);
+  input_method_auralinux_->OnPreeditChanged(comp);
+  input_method_auralinux_->OnPreeditEnd();
+  test_result_->ExpectAction("keydown:229");
+  test_result_->ExpectAction("compositionstart");
+  test_result_->ExpectAction("compositionupdate:a");
+  test_result_->ExpectAction("compositionend");
+  test_result_->Verify();
+
+  auto client2 =
+      std::make_unique<TextInputClientForTesting>(TEXT_INPUT_TYPE_TEXT);
+  input_method_auralinux_->SetFocusedTextInputClient(client2.get());
+  input_method_auralinux_->OnTextInputTypeChanged(client2.get());
+  input_method_auralinux_->OnCommit(u"d");
+  test_result_->ExpectAction("keydown:68");
+  test_result_->ExpectAction("keypress:100");
+  test_result_->ExpectAction("keyup:68");
+  test_result_->Verify();
+
+  RemoveLastClient(client2.get());
+}
+
+TEST_F(InputMethodAuraLinuxTest, AsyncCommitWithoutKeyEventLifecycle) {
+  context_->SetSyncMode(false);
+  context_->SetUsesKeylessCommits(true);
+
+  // Changing focus or destroying InputMethodAuraLinux during synthesized
+  // keydown or InsertChar drops remaining steps cleanly without UAF.
+  class CallbackClient : public TextInputClientForTesting {
+   public:
+    CallbackClient(base::OnceClosure on_keydown, base::OnceClosure on_insert)
+        : TextInputClientForTesting(TEXT_INPUT_TYPE_TEXT),
+          on_keydown_(std::move(on_keydown)),
+          on_insert_(std::move(on_insert)) {}
+    void DispatchSynthesizedKeyEvent(ui::KeyEvent* key_event) override {
+      TextInputClientForTesting::DispatchSynthesizedKeyEvent(key_event);
+      if (key_event->type() == EventType::kKeyPressed && on_keydown_) {
+        std::move(on_keydown_).Run();
+      }
+    }
+    void InsertChar(const ui::KeyEvent& event) override {
+      TextInputClientForTesting::InsertChar(event);
+      if (on_insert_) {
+        std::move(on_insert_).Run();
+      }
+    }
+
+   private:
+    base::OnceClosure on_keydown_;
+    base::OnceClosure on_insert_;
+  };
+
+  auto next_client =
+      std::make_unique<TextInputClientForTesting>(TEXT_INPUT_TYPE_TEXT);
+  auto keydown_switching_client = std::make_unique<CallbackClient>(
+      base::BindOnce(
+          [](InputMethodAuraLinux* im, TextInputClientForTesting* next) {
+            im->SetFocusedTextInputClient(next);
+          },
+          input_method_auralinux_.get(), next_client.get()),
+      base::OnceClosure());
+  InstallFirstClient(keydown_switching_client.get());
+  input_method_auralinux_->OnCommit(u"a");
+  test_result_->ExpectAction("keydown:65");
+  test_result_->Verify();
+  RemoveLastClient(next_client.get());
+
+  auto switching_client = std::make_unique<CallbackClient>(
+      base::OnceClosure(),
+      base::BindOnce(
+          [](InputMethodAuraLinux* im, TextInputClientForTesting* next) {
+            im->SetFocusedTextInputClient(next);
+          },
+          input_method_auralinux_.get(), next_client.get()));
+  InstallFirstClient(switching_client.get());
+  input_method_auralinux_->OnCommit(u"a");
+  test_result_->ExpectAction("keydown:65");
+  test_result_->ExpectAction("keypress:97");
+  test_result_->Verify();
+  RemoveLastClient(next_client.get());
+
+  auto local_im = std::make_unique<InputMethodAuraLinux>(
+      delegate_.get(), gfx::kNullAcceleratedWidget);
+  local_im->OnFocus();
+  static_cast<LinuxInputMethodContextForTesting*>(
+      local_im->GetContextForTesting())
+      ->SetUsesKeylessCommits(true);
+  auto destroying_client = std::make_unique<CallbackClient>(
+      base::OnceClosure(),
+      base::BindOnce(
+          [](std::unique_ptr<InputMethodAuraLinux>* im) { im->reset(); },
+          &local_im));
+  local_im->SetFocusedTextInputClient(destroying_client.get());
+  local_im->OnTextInputTypeChanged(destroying_client.get());
+  local_im->OnCommit(u"a");
+  test_result_->ExpectAction("keydown:65");
+  test_result_->ExpectAction("keypress:97");
+  test_result_->Verify();
+  context_->DropClients();
+}
+
+// A commit without a preceding key event is dropped when the focused client
+// does not accept text, and no key events are synthesized for it.
+TEST_F(InputMethodAuraLinuxTest, AsyncCommitWithoutKeyEventTypeNone) {
+  context_->SetSyncMode(false);
+  context_->SetUsesKeylessCommits(true);
+
+  auto client =
+      std::make_unique<TextInputClientForTesting>(TEXT_INPUT_TYPE_NONE);
+  InstallFirstClient(client.get());
+
+  input_method_auralinux_->OnCommit(u"a");
+
   test_result_->Verify();
 
   RemoveLastClient(client.get());

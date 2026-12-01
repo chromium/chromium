@@ -4,15 +4,20 @@
 
 #include "ui/base/ime/linux/input_method_auralinux.h"
 
+#include <utility>
+
 #include "base/auto_reset.h"
 #include "base/environment.h"
 #include "base/functional/bind.h"
+#include "base/strings/string_util.h"
 #include "base/strings/utf_offset_string_conversions.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/third_party/icu/icu_utf.h"
 #include "ui/base/ime/constants.h"
 #include "ui/base/ime/linux/linux_input_method_context_factory.h"
 #include "ui/base/ime/text_input_client.h"
 #include "ui/base/ime/text_input_flags.h"
+#include "ui/events/base_event_utils.h"
 #include "ui/events/event.h"
 
 namespace {
@@ -101,8 +106,12 @@ ui::EventDispatchDetails InputMethodAuraLinux::DispatchKeyEvent(
       !IsSameKeyEvent(*ime_filtered_key_event_, *event) &&
       ime_filtered_key_event_->GetDomKey().IsDeadKey()) {
     std::ignore = DispatchKeyEventPostIME(&*ime_filtered_key_event_);
+    ime_filtered_key_event_.reset();
   }
-  ime_filtered_key_event_.reset();
+  if (event->type() == EventType::kKeyPressed) {
+    ime_filtered_key_event_.reset();
+    ime_filtered_key_event_dispatched_ = false;
+  }
 
   // If no text input client, dispatch immediately.
   if (!GetTextInputClient()) {
@@ -283,15 +292,18 @@ InputMethodAuraLinux::CommitResult InputMethodAuraLinux::MaybeCommitResult(
   std::u16string result_text = std::move(*result_text_);
   result_text_ = std::nullopt;
 
-  if (filtered && NeedInsertChar(result_text)) {
+  auto weak_this = weak_ptr_factory_.GetWeakPtr();
+  if (filtered && event.key_code() != VKEY_PROCESSKEY &&
+      NeedInsertChar(result_text)) {
     for (const auto ch : result_text) {
       ui::KeyEvent ch_event(event);
       ch_event.set_character(ch);
       client->InsertChar(ch_event);
       // If the client changes we assume that the original target has been
       // destroyed.
-      if (client != GetTextInputClient())
+      if (!weak_this || client != GetTextInputClient()) {
         return CommitResult::kTargetDestroyed;
+      }
     }
   } else {
     // If |filtered| is false, that means the IME wants to commit some text
@@ -305,8 +317,9 @@ InputMethodAuraLinux::CommitResult InputMethodAuraLinux::MaybeCommitResult(
         ui::TextInputClient::InsertTextCursorBehavior::kMoveCursorAfterText);
     // If the client changes we assume that the original target has been
     // destroyed.
-    if (client != GetTextInputClient())
+    if (!weak_this || client != GetTextInputClient()) {
       return CommitResult::kTargetDestroyed;
+    }
   }
 
   return CommitResult::kSuccess;
@@ -439,6 +452,8 @@ void InputMethodAuraLinux::ResetContext() {
   result_text_ = std::nullopt;
   is_sync_mode_ = false;
   composition_changed_ = false;
+  ime_filtered_key_event_.reset();
+  ime_filtered_key_event_dispatched_ = false;
 }
 
 bool InputMethodAuraLinux::IgnoringNonKeyInput() const {
@@ -484,20 +499,52 @@ void InputMethodAuraLinux::OnCommit(const std::u16string& text) {
   // If we are not handling key event, do not bother sending text result if
   // the focused text input client does not support text input.
   if (!is_sync_mode_ && !IsTextInputTypeNone()) {
+    auto weak_this = weak_ptr_factory_.GetWeakPtr();
+    const bool had_dispatched_key_event =
+        std::exchange(ime_filtered_key_event_dispatched_,
+                      text.empty() && ime_filtered_key_event_dispatched_);
     ui::KeyEvent event =
         ui::KeyEvent(ui::EventType::kKeyPressed, ui::VKEY_PROCESSKEY, 0);
+    bool send_key_up = false;
+    TextInputClient* const prev_client = GetTextInputClient();
     if (ime_filtered_key_event_.has_value()) {
       event = std::move(*ime_filtered_key_event_);
       ime_filtered_key_event_.reset();
       ui::EventDispatchDetails details =
           DispatchImeFilteredKeyPressEvent(&event);
-      if (details.target_destroyed || details.dispatcher_destroyed ||
-          event.stopped_propagation()) {
+      if (!weak_this || details.target_destroyed ||
+          details.dispatcher_destroyed || event.stopped_propagation()) {
         return;
       }
+    } else if (!had_dispatched_key_event && !text.empty() &&
+               context_->SynthesizeKeylessCommitPress(
+                   NeedInsertChar(result_text_)
+                       ? std::optional((*result_text_)[0])
+                       : std::nullopt,
+                   &event)) {
+      prev_client->DispatchSynthesizedKeyEvent(&event);
+      if (!weak_this) {
+        return;
+      }
+      if (GetTextInputClient() != prev_client) {
+        result_text_.reset();
+        return;
+      }
+      send_key_up = true;
     }
-    last_commit_result_ = MaybeCommitResult(/*filtered=*/true, event);
+    const CommitResult commit_result = MaybeCommitResult(true, event);
+    if (!weak_this) {
+      return;
+    }
+    last_commit_result_ = commit_result;
     composition_ = CompositionText();
+    composition_changed_ = false;
+    if (send_key_up && commit_result != CommitResult::kTargetDestroyed) {
+      ui::KeyEvent key_up(ui::EventType::kKeyReleased, event.key_code(),
+                          event.code(), event.flags(), event.GetDomKey(),
+                          ui::EventTimeForNow());
+      prev_client->DispatchSynthesizedKeyEvent(&key_up);
+    }
   }
 }
 
@@ -594,9 +641,13 @@ void InputMethodAuraLinux::OnPreeditUpdate(
         event.stopped_propagation()) {
       return;
     }
+    ime_filtered_key_event_dispatched_ = true;
   }
   if (!UpdateCompositionIfTextSelected()) {
     UpdateCompositionIfChanged(last_commit_result_ == CommitResult::kSuccess);
+  }
+  if (composition_.text.empty()) {
+    composition_changed_ = false;
   }
   last_commit_result_.reset();
 }
@@ -609,7 +660,11 @@ bool InputMethodAuraLinux::NeedInsertChar(
     const std::optional<std::u16string>& result_text) const {
   return IsTextInputTypeNone() ||
          (!composition_changed_ && composition_.text.empty() && result_text &&
-          result_text->length() == 1);
+          result_text->length() == 1 &&
+          !base::IsUnicodeControl((*result_text)[0]) &&
+          !CBU16_IS_SURROGATE((*result_text)[0]) &&
+          (!GetTextInputClient() ||
+           !GetTextInputClient()->HasCompositionText()));
 }
 
 ui::EventDispatchDetails InputMethodAuraLinux::SendFakeProcessKeyEvent(

@@ -37,7 +37,11 @@
 #include "ui/events/base_event_utils.h"
 #include "ui/events/event.h"
 #include "ui/events/keycodes/dom/dom_code.h"
+#include "ui/events/keycodes/dom/dom_keyboard_layout.h"
+#include "ui/events/keycodes/keyboard_code_conversion.h"
 #include "ui/events/ozone/events_ozone.h"
+#include "ui/events/ozone/layout/keyboard_layout_engine.h"
+#include "ui/events/ozone/layout/keyboard_layout_engine_manager.h"
 #include "ui/events/types/event_type.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/range/range.h"
@@ -52,7 +56,6 @@
 #if BUILDFLAG(USE_XKBCOMMON)
 #include <xkbcommon/xkbcommon-keysyms.h>
 
-#include "ui/events/ozone/layout/keyboard_layout_engine_manager.h"
 #include "ui/events/ozone/layout/xkb/xkb_keyboard_layout_engine.h"
 #endif
 
@@ -720,6 +723,48 @@ WaylandInputMethodContext::GetVirtualKeyboardController() {
     return nullptr;
   }
   return this;
+}
+
+bool WaylandInputMethodContext::SynthesizeKeylessCommitPress(
+    std::optional<char16_t> ch,
+    KeyEvent* event) const {
+  if (!text_input_v3_) {
+    return false;
+  }
+  const DomKey key = ch ? DomKey::FromCharacter(*ch) : DomKey::PROCESS;
+  DomCode code = DomCode::NONE;
+  KeyboardCode key_code = ch ? VKEY_UNKNOWN : VKEY_PROCESSKEY;
+  int flags = EF_NONE;
+  auto* engine = KeyboardLayoutEngineManager::GetKeyboardLayoutEngine();
+  DomKey candidate_key;
+  KeyboardCode candidate_vkey;
+  if (ch && engine &&
+      engine->Lookup(DomCode::SPACE, EF_NONE, &candidate_key,
+                     &candidate_vkey) &&
+      candidate_key != DomKey::UNIDENTIFIED) {
+    for (int mods : {EF_NONE, EF_SHIFT_DOWN, EF_ALTGR_DOWN,
+                     EF_SHIFT_DOWN | EF_ALTGR_DOWN}) {
+      for (size_t i = 0; i <= kWritingSystemKeyDomCodes.size(); ++i) {
+        DomCode c = i == 0 ? DomCode::SPACE : kWritingSystemKeyDomCodes[i - 1];
+        if (engine->Lookup(c, mods, &candidate_key, &candidate_vkey) &&
+            candidate_key == key) {
+          *event = KeyEvent(EventType::kKeyPressed, candidate_vkey, c, mods,
+                            key, EventTimeForNow());
+          return true;
+        }
+      }
+    }
+  } else if (ch) {
+    code = UsLayoutDomKeyToDomCode(key);
+    key_code = DomCodeToUsLayoutKeyboardCode(code);
+    if (code != DomCode::NONE &&
+        DomCodeToUsLayoutCharacter(code, EF_NONE) != *ch) {
+      flags = EF_SHIFT_DOWN;
+    }
+  }
+  *event = KeyEvent(EventType::kKeyPressed, key_code, code, flags, key,
+                    EventTimeForNow());
+  return true;
 }
 
 bool WaylandInputMethodContext::DisplayVirtualKeyboard() {

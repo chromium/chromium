@@ -328,8 +328,10 @@ void RenderWidgetHostViewEventHandler::OnKeyEvent(ui::KeyEvent* event) {
 
   // If the key has been reserved as part of the active KeyboardLock request,
   // then we want to mark it as such so it is not intercepted by the browser.
-  if (IsKeyLocked(*event))
+  // Synthesized IME commit keys must not trigger browser shortcuts either.
+  if (IsKeyLocked(*event) || (event->flags() & ui::EF_IME_FABRICATED_KEY)) {
     webkit_event.skip_if_unhandled = true;
+  }
 
   bool mark_event_as_handled = true;
   delegate_->ForwardKeyboardEventWithLatencyInfo(

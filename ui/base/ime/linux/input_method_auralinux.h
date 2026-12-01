@@ -97,6 +97,9 @@ class COMPONENT_EXPORT(UI_BASE_IME_LINUX) InputMethodAuraLinux
   // async-mode.
   std::optional<ui::KeyEvent> ime_filtered_key_event_;
 
+  // Set when |ime_filtered_key_event_| was dispatched on an async preedit.
+  bool ime_filtered_key_event_dispatched_ = false;
+
   // Tracks last commit result during one key dispatch event.
   std::optional<CommitResult> last_commit_result_;
 

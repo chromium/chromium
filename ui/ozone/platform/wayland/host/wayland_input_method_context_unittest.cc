@@ -2600,4 +2600,54 @@ TEST(WaylandInputMethodContextCedillaTest, KillSwitch) {
   EXPECT_FALSE(ShouldComposeCedilla({{"LANG", "pt_BR.UTF-8"}}));
 }
 
+TEST_F(WaylandInputMethodContextV3Test, SynthesizeKeylessCommitPress) {
+  KeyEvent event(EventType::kKeyPressed, VKEY_UNKNOWN, EF_NONE);
+  ASSERT_TRUE(input_method_context_->SynthesizeKeylessCommitPress(std::nullopt,
+                                                                  &event));
+  EXPECT_EQ(VKEY_PROCESSKEY, event.key_code());
+  EXPECT_EQ(DomCode::NONE, event.code());
+  EXPECT_EQ(DomKey::PROCESS, event.GetDomKey());
+  EXPECT_FALSE(event.time_stamp().is_null());
+
+  // Fallback US layout when no XKB keymap is loaded yet.
+  ASSERT_TRUE(
+      input_method_context_->SynthesizeKeylessCommitPress(u'?', &event));
+  EXPECT_EQ(DomCode::SLASH, event.code());
+  EXPECT_EQ(VKEY_OEM_2, event.key_code());
+  EXPECT_EQ(EF_SHIFT_DOWN, event.flags());
+
+#if BUILDFLAG(USE_XKBCOMMON)
+  std::unique_ptr<xkb_context, XkbContextDeleter> xkb_context(
+      xkb_context_new(XKB_CONTEXT_NO_FLAGS));
+  xkb_rule_names names = {.layout = "fr"};
+  std::unique_ptr<xkb_keymap, XkbKeymapDeleter> xkb_keymap(
+      xkb_keymap_new_from_names(xkb_context.get(), &names,
+                                XKB_KEYMAP_COMPILE_NO_FLAGS));
+  ASSERT_TRUE(xkb_keymap);
+  std::unique_ptr<char, base::FreeDeleter> keymap_str(
+      xkb_keymap_get_as_string(xkb_keymap.get(), XKB_KEYMAP_FORMAT_TEXT_V1));
+  ASSERT_TRUE(keymap_str);
+  ASSERT_TRUE(KeyboardLayoutEngineManager::GetKeyboardLayoutEngine()
+                  ->SetCurrentLayoutFromBuffer(keymap_str.get()));
+
+  ASSERT_TRUE(
+      input_method_context_->SynthesizeKeylessCommitPress(u'a', &event));
+  EXPECT_EQ(DomCode::US_Q, event.code());
+  EXPECT_EQ(VKEY_A, event.key_code());
+  EXPECT_EQ(EF_NONE, event.flags());
+
+  ASSERT_TRUE(
+      input_method_context_->SynthesizeKeylessCommitPress(u'\u00e9', &event));
+  EXPECT_EQ(DomCode::DIGIT2, event.code());
+  EXPECT_EQ(VKEY_2, event.key_code());
+  EXPECT_EQ(EF_NONE, event.flags());
+
+  ASSERT_TRUE(
+      input_method_context_->SynthesizeKeylessCommitPress(u'?', &event));
+  EXPECT_EQ(DomCode::US_M, event.code());
+  EXPECT_EQ(VKEY_OEM_COMMA, event.key_code());
+  EXPECT_EQ(EF_SHIFT_DOWN, event.flags());
+#endif
+}
+
 }  // namespace ui

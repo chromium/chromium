@@ -8,6 +8,7 @@
 #include "base/no_destructor.h"
 #include "build/build_config.h"
 #include "ui/base/ime/linux/fake_input_method_context.h"
+#include "ui/base/ime/linux/linux_input_method_context.h"
 
 #if BUILDFLAG(IS_LINUX)
 #include "ui/linux/linux_ui.h"
@@ -15,6 +16,12 @@
 #endif
 
 namespace ui {
+
+bool LinuxInputMethodContext::SynthesizeKeylessCommitPress(
+    std::optional<char16_t> ch,
+    KeyEvent* event) const {
+  return false;
+}
 
 LinuxInputMethodContextFactory& GetInputMethodContextFactoryForOzone() {
   static base::NoDestructor<LinuxInputMethodContextFactory> factory;

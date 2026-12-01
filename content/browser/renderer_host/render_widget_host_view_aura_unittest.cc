@@ -6384,6 +6384,33 @@ TEST_F(RenderWidgetHostViewAuraTest, KeyEvent) {
             event->native_key_code);
 }
 
+// Key events synthesized around a keyless IME commit skip the browser's
+// shortcut handling (including on InsertChar) and go to the renderer only.
+TEST_F(RenderWidgetHostViewAuraTest, SynthesizedKeyEventSkipsPreHandler) {
+  InitViewForFrame(nullptr);
+  view_->ShowWithVisibility(PageVisibilityState::kVisible);
+
+  ui::KeyEvent key_down(ui::EventType::kKeyPressed, ui::VKEY_A,
+                        ui::DomCode::US_A, ui::EF_NONE);
+  view_->DispatchSynthesizedKeyEvent(&key_down);
+  ui::KeyEvent ch_event(key_down);
+  ch_event.set_character(u'a');
+  view_->InsertChar(ch_event);
+  ui::KeyEvent key_up(ui::EventType::kKeyReleased, ui::VKEY_A,
+                      ui::DomCode::US_A, ui::EF_NONE);
+  view_->DispatchSynthesizedKeyEvent(&key_up);
+
+  EXPECT_FALSE(render_widget_host_delegate()->last_keyboard_event());
+  auto events = GetAndResetDispatchedMessages();
+  ASSERT_EQ(3u, events.size());
+  EXPECT_EQ(blink::WebInputEvent::Type::kRawKeyDown,
+            events[0]->ToEvent()->Event()->Event().GetType());
+  EXPECT_EQ(blink::WebInputEvent::Type::kChar,
+            events[1]->ToEvent()->Event()->Event().GetType());
+  EXPECT_EQ(blink::WebInputEvent::Type::kKeyUp,
+            events[2]->ToEvent()->Event()->Event().GetType());
+}
+
 TEST_F(RenderWidgetHostViewAuraTest, KeyEventsHandled) {
   ui::KeyEvent key_event1(ui::EventType::kKeyPressed, ui::VKEY_A, ui::EF_NONE);
   view_->OnKeyEvent(&key_event1);

@@ -7,6 +7,7 @@
 
 #include <stdint.h>
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -80,6 +81,10 @@ class COMPONENT_EXPORT(UI_BASE_IME_LINUX) LinuxInputMethodContext {
   // Returns the corresponding VirtualKeyboardController instance.
   // Or nullptr, if not supported.
   virtual VirtualKeyboardController* GetVirtualKeyboardController() = 0;
+
+  // Populates `event` for backends whose commits arrive without key events.
+  virtual bool SynthesizeKeylessCommitPress(std::optional<char16_t> ch,
+                                            KeyEvent* event) const;
 };
 
 // An interface of callback functions called from LinuxInputMethodContext.

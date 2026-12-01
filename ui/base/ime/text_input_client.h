@@ -424,6 +424,9 @@ class COMPONENT_EXPORT(UI_BASE_IME) TextInputClient {
   // phase. This method gives TextInputClient a chance to intercept event
   // dispatching.
   virtual void OnDispatchingKeyEventPostIME(ui::KeyEvent* event) {}
+
+  // Delivers a synthesized keydown/keyup around a keyless IME commit.
+  virtual void DispatchSynthesizedKeyEvent(ui::KeyEvent* event) {}
 };
 
 #if BUILDFLAG(IS_WIN)
