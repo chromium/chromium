@@ -39,7 +39,7 @@ export function generateStatsLabel(rtcStats) {
   } else if (rtcStats.type === 'candidate-pair') {
     labels = ['state'];
   } else if (rtcStats.type === 'transport') {
-    labels = ['iceState', 'dtlsState'];
+    labels = ['iceState', 'dtlsState', 'tlsVersion', 'srtpCipher'];
   } else if (rtcStats.type === 'data-channel') {
     labels = ['label', 'state'];
   }
