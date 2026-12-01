@@ -590,7 +590,8 @@ class WizardControllerTest : public WizardControllerTestBase {
   void SetOobeConfiguration(const std::string& config) {
     static_cast<FakeOobeConfigurationClient*>(OobeConfigurationClient::Get())
         ->SetConfiguration(config);
-    OobeConfiguration::Get()->CheckConfiguration();
+    OobeConfiguration::Get()->CheckConfiguration(
+        /*is_device_registered=*/false);
   }
 
   template <typename... Args>

@@ -40,14 +40,13 @@ void EnrollmentTestHelper::SetUpFlexDevice() {
       ash::switches::kRevenBranding);
 }
 
-void EnrollmentTestHelper::SetUpEnrollmentTokenConfig(
-    const char config[]) {
+void EnrollmentTestHelper::SetUpEnrollmentTokenConfig(const char config[]) {
   static_cast<ash::FakeOobeConfigurationClient*>(
       ash::OobeConfigurationClient::Get())
       ->SetConfiguration(config);
   // Trigger propagation of token from FakeOobeConfigurationClient to
   // OobeConfiguration.
-  oobe_configuration_.CheckConfiguration();
+  oobe_configuration_.CheckConfiguration(/*is_device_registered=*/false);
 }
 
 void EnrollmentTestHelper::DisableFREOnFlex() {
@@ -65,7 +64,7 @@ const std::string*
 EnrollmentTestHelper::GetEnrollmentTokenFromOobeConfiguration() {
   // First CheckConfiguration() so OobeConfiguration is updated with the latest
   // values from FakeOobeConfigurationClient.
-  oobe_configuration_.CheckConfiguration();
+  oobe_configuration_.CheckConfiguration(/*is_device_registered=*/false);
   return oobe_configuration_.configuration().FindString(
       ash::configuration::kEnrollmentToken);
 }

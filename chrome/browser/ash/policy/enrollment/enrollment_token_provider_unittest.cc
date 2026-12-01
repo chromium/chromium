@@ -9,6 +9,7 @@
 
 #include "ash/constants/ash_switches.h"
 #include "base/test/scoped_command_line.h"
+#include "base/test/task_environment.h"
 #include "build/branding_buildflags.h"
 #include "chrome/browser/ash/login/oobe_configuration.h"
 #include "chrome/browser/ash/policy/enrollment/enrollment_test_helper.h"
@@ -19,6 +20,7 @@ namespace policy {
 
 class EnrollmentTokenProviderTest : public testing::Test {
  protected:
+  base::test::SingleThreadTaskEnvironment task_environment_;
   base::test::ScopedCommandLine command_line_;
   ash::system::ScopedFakeStatisticsProvider statistics_provider_;
   test::EnrollmentTestHelper enrollment_test_helper_{&command_line_,
@@ -30,31 +32,27 @@ TEST_F(EnrollmentTokenProviderTest, NotChromeBrandedReturnsEmptyOptional) {
   enrollment_test_helper_.SetUpEnrollmentTokenConfig();
   enrollment_test_helper_.SetUpFlexDevice();
 
-  ASSERT_FALSE(
-      GetEnrollmentToken(enrollment_test_helper_.oobe_configuration())
-          .has_value());
+  ASSERT_FALSE(GetEnrollmentToken(enrollment_test_helper_.oobe_configuration())
+                   .has_value());
 }
 #endif  // !BUILDFLAG(GOOGLE_CHROME_BRANDING)
 
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-TEST_F(EnrollmentTokenProviderTest,
-       NoOobeConfigurationReturnsEmptyOptional) {
+TEST_F(EnrollmentTokenProviderTest, NoOobeConfigurationReturnsEmptyOptional) {
   enrollment_test_helper_.SetUpFlexDevice();
   ASSERT_FALSE(GetEnrollmentToken(nullptr).has_value());
 }
 
 TEST_F(EnrollmentTokenProviderTest, NotOnFlexReturnsEmptyOptional) {
   enrollment_test_helper_.SetUpEnrollmentTokenConfig();
-  ASSERT_FALSE(
-      GetEnrollmentToken(enrollment_test_helper_.oobe_configuration())
-          .has_value());
+  ASSERT_FALSE(GetEnrollmentToken(enrollment_test_helper_.oobe_configuration())
+                   .has_value());
 }
 
 TEST_F(EnrollmentTokenProviderTest, NoEnrollmentTokenReturnsEmptyOptional) {
   enrollment_test_helper_.SetUpFlexDevice();
-  ASSERT_FALSE(
-      GetEnrollmentToken(enrollment_test_helper_.oobe_configuration())
-          .has_value());
+  ASSERT_FALSE(GetEnrollmentToken(enrollment_test_helper_.oobe_configuration())
+                   .has_value());
 }
 
 TEST_F(EnrollmentTokenProviderTest, ReturnsTokenWhenSet) {

@@ -7,6 +7,7 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/json/json_reader.h"
+#include "base/location.h"
 #include "base/logging.h"
 #include "chrome/browser/ash/login/configuration_keys.h"
 #include "chromeos/ash/components/dbus/oobe_config/oobe_configuration_client.h"
@@ -56,11 +57,42 @@ void OobeConfiguration::ResetConfiguration() {
   }
 }
 
-void OobeConfiguration::CheckConfiguration() {
-  if (skip_check_for_testing_)
+void OobeConfiguration::CheckConfiguration(bool is_device_registered) {
+  if (skip_check_for_testing_) {
     return;
+  }
+  service_wait_timer_.Stop();
+  weak_factory_.InvalidateWeakPtrs();
+
+  if (is_device_registered) {
+    OnConfigurationCheck(/*has_configuration=*/false, std::string());
+    return;
+  }
+
+  service_wait_timer_.Start(
+      FROM_HERE, kWaitForServiceTimeout,
+      base::BindOnce(&OobeConfiguration::OnServiceWaitTimeout,
+                     weak_factory_.GetWeakPtr()));
+  OobeConfigurationClient::Get()->WaitForServiceToBeAvailable(base::BindOnce(
+      &OobeConfiguration::OnServiceAvailable, weak_factory_.GetWeakPtr()));
+}
+
+void OobeConfiguration::OnServiceAvailable(bool service_is_available) {
+  service_wait_timer_.Stop();
+  if (!service_is_available) {
+    LOG(WARNING) << "OobeConfigRestore service is not available.";
+    OnConfigurationCheck(/*has_configuration=*/false, std::string());
+    return;
+  }
+
   OobeConfigurationClient::Get()->CheckForOobeConfiguration(base::BindOnce(
       &OobeConfiguration::OnConfigurationCheck, weak_factory_.GetWeakPtr()));
+}
+
+void OobeConfiguration::OnServiceWaitTimeout() {
+  LOG(WARNING) << "Timed out waiting for OobeConfigRestore service.";
+  weak_factory_.InvalidateWeakPtrs();
+  OnConfigurationCheck(/*has_configuration=*/false, std::string());
 }
 
 void OobeConfiguration::OnConfigurationCheck(bool has_configuration,
@@ -99,8 +131,9 @@ void OobeConfiguration::UpdateConfigurationValues() {
 }
 
 void OobeConfiguration::NotifyObservers() {
-  for (auto& observer : observer_list_)
+  for (auto& observer : observer_list_) {
     observer.OnOobeConfigurationChanged();
+  }
 }
 
 }  // namespace ash
