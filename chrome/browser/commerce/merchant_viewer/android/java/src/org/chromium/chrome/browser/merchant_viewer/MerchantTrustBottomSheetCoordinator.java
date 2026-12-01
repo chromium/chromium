@@ -18,6 +18,7 @@ import org.chromium.base.supplier.NonNullObservableSupplier;
 import org.chromium.build.annotations.EnsuresNonNull;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.ui.favicon.FaviconHelper;
@@ -40,12 +41,14 @@ import org.chromium.url.GURL;
 @NullMarked
 public class MerchantTrustBottomSheetCoordinator implements View.OnLayoutChangeListener {
     private final Context mContext;
+    private final WindowAndroid mWindowAndroid;
     private final BottomSheetController mBottomSheetController;
     private final View mLayoutView;
     private final MerchantTrustMetrics mMetrics;
     private final IntentRequestTracker mIntentRequestTracker;
+    private final NonNullObservableSupplier<Profile> mProfileSupplier;
 
-    private MerchantTrustBottomSheetMediator mMediator;
+    private @Nullable MerchantTrustBottomSheetMediator mMediator;
     private @Nullable BottomSheetObserver mBottomSheetObserver;
     private @Nullable MerchantTrustBottomSheetContent mSheetContent;
     private int mCurrentMaxViewHeight;
@@ -74,20 +77,36 @@ public class MerchantTrustBottomSheetCoordinator implements View.OnLayoutChangeL
             IntentRequestTracker intentRequestTracker,
             NonNullObservableSupplier<Profile> profileSupplier) {
         mContext = context;
+        mWindowAndroid = windowAndroid;
         mBottomSheetController = bottomSheetController;
         mLayoutView = layoutView;
         mMetrics = metrics;
         mIntentRequestTracker = intentRequestTracker;
+        mProfileSupplier = profileSupplier;
 
-        mMediator =
-                new MerchantTrustBottomSheetMediator(
-                        context, windowAndroid, metrics, profileSupplier, new FaviconHelper());
+        if (!ChromeFeatureList.sClankStartupTabOptimizations.isEnabled()) {
+            getOrCreateMediator();
+        }
+    }
+
+    @EnsuresNonNull("mMediator")
+    private MerchantTrustBottomSheetMediator getOrCreateMediator() {
+        if (mMediator == null) {
+            mMediator =
+                    new MerchantTrustBottomSheetMediator(
+                            mContext,
+                            mWindowAndroid,
+                            mMetrics,
+                            mProfileSupplier,
+                            new FaviconHelper());
+        }
+        return mMediator;
     }
 
     /** Displays the details tab sheet. */
     public void requestOpenSheet(GURL url, String title, Runnable onBottomSheetDismissed) {
         setupSheet(onBottomSheetDismissed);
-        mMediator.navigateToUrl(url, title);
+        getOrCreateMediator().navigateToUrl(url, title);
         mBottomSheetController.requestShowContent(assumeNonNull(mSheetContent), true);
     }
 
@@ -116,12 +135,13 @@ public class MerchantTrustBottomSheetCoordinator implements View.OnLayoutChangeL
                     }
                 });
 
-        mMediator.setupSheetWebContents(mThinWebView, mToolbarModel);
+        MerchantTrustBottomSheetMediator mediator = getOrCreateMediator();
+        mediator.setupSheetWebContents(mThinWebView, mToolbarModel);
         mSheetContent =
                 new MerchantTrustBottomSheetContent(
                         mToolbarView.getView(),
                         mThinWebView.getView(),
-                        () -> mMediator.getVerticalScrollOffset(),
+                        mediator::getVerticalScrollOffset,
                         this::closeSheet);
 
         mBottomSheetObserver =
@@ -180,12 +200,14 @@ public class MerchantTrustBottomSheetCoordinator implements View.OnLayoutChangeL
         if (mBottomSheetObserver != null) {
             mBottomSheetController.removeObserver(mBottomSheetObserver);
         }
-        closeSheet();
         if (mSheetContent != null) {
+            closeSheet();
             mSheetContent.destroy();
         }
         mSheetContent = null;
-        mMediator.destroyWebContents();
+        if (mMediator != null) {
+            mMediator.destroyWebContents();
+        }
         if (mThinWebView != null) {
             mThinWebView.destroy();
         }
@@ -276,5 +298,9 @@ public class MerchantTrustBottomSheetCoordinator implements View.OnLayoutChangeL
 
     void setMediatorForTesting(MerchantTrustBottomSheetMediator mediator) {
         mMediator = mediator;
+    }
+
+    @Nullable MerchantTrustBottomSheetMediator getMediatorForTesting() {
+        return mMediator;
     }
 }

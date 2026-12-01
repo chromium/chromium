@@ -5,6 +5,8 @@
 package org.chromium.chrome.browser.merchant_viewer;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.times;
@@ -33,6 +35,9 @@ import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.test.BaseActivityTestRule;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CommandLineFlags;
+import org.chromium.base.test.util.Features.DisableFeatures;
+import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
@@ -191,5 +196,43 @@ public class MerchantTrustBottomSheetCoordinatorTest {
                 .getValue()
                 .onSheetStateChanged(SheetState.FULL, StateChangeReason.NONE);
         verify(mMockMetrics, times(1)).recordMetricsForBottomSheetFullyOpened();
+    }
+
+    @Test
+    @SmallTest
+    @EnableFeatures(ChromeFeatureList.CLANK_STARTUP_TAB_OPTIMIZATIONS)
+    public void testMediatorCreatedLazily() {
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    MerchantTrustBottomSheetCoordinator coordinator =
+                            createCoordinator(sActivityTestRule.getActivity());
+                    assertNull(coordinator.getMediatorForTesting());
+                    coordinator.destroySheet();
+                    assertNull(coordinator.getMediatorForTesting());
+                });
+    }
+
+    @Test
+    @SmallTest
+    @DisableFeatures(ChromeFeatureList.CLANK_STARTUP_TAB_OPTIMIZATIONS)
+    public void testMediatorCreatedEagerlyWhenFeatureDisabled() {
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    MerchantTrustBottomSheetCoordinator coordinator =
+                            createCoordinator(sActivityTestRule.getActivity());
+                    assertNotNull(coordinator.getMediatorForTesting());
+                    coordinator.destroySheet();
+                });
+    }
+
+    private MerchantTrustBottomSheetCoordinator createCoordinator(BlankUiTestActivity activity) {
+        return new MerchantTrustBottomSheetCoordinator(
+                activity,
+                mWindowAndroid,
+                mMockBottomSheetController,
+                mDecorView,
+                mMockMetrics,
+                IntentRequestTracker.createFromActivity(activity),
+                ObservableSuppliers.createNonNull(mProfile));
     }
 }
