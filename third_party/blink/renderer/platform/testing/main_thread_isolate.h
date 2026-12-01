@@ -19,6 +19,15 @@ class MainThreadIsolate {
   v8::Isolate* isolate() { return isolate_.get(); }
 
  private:
+  friend class TaskEnvironment;
+
+  // Evicts caches and runs a full GC before isolate teardown.
+  void ClearCachesAndCollectAllGarbage();
+
+  // Destroys the isolate without running an extra cache eviction and GC pass.
+  // Caller must have already called `ClearCachesAndCollectAllGarbage()`.
+  void DestroyIsolate();
+
   raw_ptr<v8::Isolate> isolate_;
 };
 

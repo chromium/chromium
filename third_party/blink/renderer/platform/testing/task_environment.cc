@@ -21,24 +21,36 @@ TaskEnvironment::~TaskEnvironment() {
   // `IsolatedSVGDocumentHost`s alive) and run a full GC before `RunUntilIdle()`
   // so unreachable objects from the test run their prefinalizers/destructors
   // (e.g., cancelling Mojo watchers) before pending tasks are drained.
-  // Sweeping an `SVGImage` posts a deferred
-  // `IsolatedSVGDocumentHost::Shutdown()` task (which may in turn release
-  // nested `SVGImage`s), so keep draining tasks, evicting cached resources, and
-  // collecting garbage in a loop until the main thread stays idle before
-  // resetting `main_thread_overrider_` and `main_thread_isolate_`.
   MemoryCache::Get()->EvictResources();
   ThreadState::Current()->CollectAllGarbageForTesting();
-  do {
-    RunUntilIdle();
-    MemoryCache::Get()->EvictResources();
-    ThreadState::Current()->CollectAllGarbageForTesting();
-  } while (!MainThreadIsIdle());
+  RunUntilIdle();
 
   // Since `SimpleFontData` is associated with `v8::isolate`, invalidate
-  // `FontCache` after draining cleanup tasks (such as deferred
-  // `IsolatedSVGDocumentHost::Shutdown()`) so `main_thread_isolate_.reset()`'s
-  // GC destroys any `SimpleFontData` before the isolate is torn down.
+  // `FontCache` after draining tasks so the GC below destroys any
+  // `SimpleFontData` before the isolate is torn down.
   FontCache::Get().Invalidate();
+
+  // Clear caches and run a full GC before resetting `main_thread_overrider_`
+  // and destroying the isolate. Repeat if GC posted any cleanup tasks (e.g.,
+  // deferred `IsolatedSVGDocumentHost::Shutdown()` from sweeping a nested or
+  // task-retained `SVGImage`).
+  bool ran_tasks = false;
+  for (;;) {
+    main_thread_isolate_->ClearCachesAndCollectAllGarbage();
+    if (MainThreadIsIdle()) {
+      break;
+    }
+    RunUntilIdle();
+    ran_tasks = true;
+  }
+
+  // If additional tasks ran above, they may have repopulated `FontCache`.
+  // Invalidate `FontCache` once more and collect the resulting `SimpleFontData`
+  // before tearing down the isolate.
+  if (ran_tasks) {
+    FontCache::Get().Invalidate();
+    main_thread_isolate_->ClearCachesAndCollectAllGarbage();
+  }
 
   // Restore process-global NetworkStateNotifier state (such as save-data or
   // connection overrides) to its pre-test snapshot so tests cannot pollute
@@ -47,6 +59,7 @@ TaskEnvironment::~TaskEnvironment() {
   network_state_restorer_.reset();
 
   main_thread_overrider_.reset();
+  main_thread_isolate_->DestroyIsolate();
   main_thread_isolate_.reset();
   scheduler_->Shutdown();
 }

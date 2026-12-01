@@ -15,16 +15,27 @@ namespace blink::test {
 
 MainThreadIsolate::MainThreadIsolate() {
   isolate_ = CreateMainThreadIsolate();
+  CHECK_NE(nullptr, isolate_);
   ThreadState::Current()->RecoverCppHeapAfterIsolateTearDownForTesting();
 }
 
 MainThreadIsolate::~MainThreadIsolate() {
+  if (isolate_) {
+    ClearCachesAndCollectAllGarbage();
+    DestroyIsolate();
+  }
+}
+
+void MainThreadIsolate::ClearCachesAndCollectAllGarbage() {
   CHECK_NE(nullptr, isolate_);
   MemoryCache::Get()->EvictResources();
   isolate()->ClearCachesForTesting();
   V8PerIsolateData::From(isolate())->ClearScriptRegexpContext();
   ThreadState::Current()->CollectAllGarbageForTesting();
+}
 
+void MainThreadIsolate::DestroyIsolate() {
+  CHECK_NE(nullptr, isolate_);
   ThreadScheduler::Current()->SetV8Isolate(nullptr);
   V8PerIsolateData::WillBeDestroyed(isolate());
   v8::Isolate* isolate = isolate_.get();
