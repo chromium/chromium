@@ -1065,6 +1065,11 @@ void SmartCardProviderPrivateAPI::SetDisconnectObserverForTesting(
   disconnect_observer_ = observer;
 }
 
+size_t SmartCardProviderPrivateAPI::GetConnectionReceiverCountForTesting()
+    const {
+  return connection_receivers_.size();
+}
+
 // This might fail when one attempts to use this API immediately after system
 // startup or before the appropriate extension is installed. However waiting for
 // this to happen instead of immediately failing is not an option, as:
@@ -1312,6 +1317,7 @@ void SmartCardProviderPrivateAPI::Disconnect(
     DisconnectCallback callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
+  const mojo::ReceiverId receiver_id = connection_receivers_.current_receiver();
   const auto& [context_id, handle] = connection_receivers_.current_context();
   CHECK(context_id);
   CHECK(handle);
@@ -1329,10 +1335,35 @@ void SmartCardProviderPrivateAPI::Disconnect(
   // transaction first, let it be so.
   GetContextData(context_id).handles_map.erase(handle);
 
-  RunOrQueueRequest(context_id,
-                    base::BindOnce(&SmartCardProviderPrivateAPI::SendDisconnect,
-                                   weak_ptr_factory_.GetWeakPtr(), context_id,
-                                   handle, disposition, std::move(callback)));
+  auto wrapped_callback =
+      base::BindOnce(&SmartCardProviderPrivateAPI::OnDisconnectResult,
+                     weak_ptr_factory_.GetWeakPtr(), context_id, receiver_id,
+                     std::move(callback));
+
+  RunOrQueueRequest(
+      context_id,
+      base::BindOnce(&SmartCardProviderPrivateAPI::SendDisconnect,
+                     weak_ptr_factory_.GetWeakPtr(), context_id, handle,
+                     disposition, std::move(wrapped_callback)));
+}
+
+void SmartCardProviderPrivateAPI::OnDisconnectResult(
+    ContextId scard_context,
+    mojo::ReceiverId receiver_id,
+    DisconnectCallback callback,
+    device::mojom::SmartCardResultPtr result) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  base::WeakPtr<SmartCardProviderPrivateAPI> weak_this =
+      weak_ptr_factory_.GetWeakPtr();
+  std::move(callback).Run(std::move(result));
+  if (!weak_this) {
+    return;
+  }
+  connection_receivers_.Remove(receiver_id);
+  if (auto it = context_data_map_.find(scard_context);
+      it != context_data_map_.end()) {
+    it->second.connection_receiver_ids.erase(receiver_id);
+  }
 }
 
 void SmartCardProviderPrivateAPI::Transmit(

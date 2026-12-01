@@ -149,6 +149,8 @@ class SmartCardProviderPrivateAPI
   using DisconnectObserver = base::RepeatingClosure;
   void SetDisconnectObserverForTesting(DisconnectObserver observer);
 
+  size_t GetConnectionReceiverCountForTesting() const;
+
  private:
   // BrowserContextKeyedAPI:
   static const bool kServiceIsCreatedWithBrowserContext = false;
@@ -248,6 +250,11 @@ class SmartCardProviderPrivateAPI
   void OnEndTransactionDone(device::mojom::SmartCardResultPtr result);
 
   void OnScardHandleDisconnected(device::mojom::SmartCardResultPtr result);
+
+  void OnDisconnectResult(ContextId scard_context,
+                          mojo::ReceiverId receiver_id,
+                          DisconnectCallback callback,
+                          device::mojom::SmartCardResultPtr result);
 
   void RunNextRequestForContext(ContextId scard_context);
 
