@@ -295,9 +295,7 @@ public class FuseboxAttachmentModelList
         removeIf(
                 (ListItem item) -> {
                     if (item.type != FuseboxAttachmentType.ATTACHMENT_TAB) return false;
-                    FuseboxAttachment attachment =
-                            item.model.get(FuseboxAttachmentProperties.ATTACHMENT);
-                    return !tabIdsToKeep.contains(assumeNonNull(attachment).getTabId());
+                    return !tabIdsToKeep.contains(((FuseboxAttachment) item).getTabId());
                 });
     }
 
@@ -398,14 +396,12 @@ public class FuseboxAttachmentModelList
                 FuseboxMetrics.recordContextUploadError(errorType);
                 if (pendingAttachment.retryUpload(
                         assumeNonNull(mComposeboxQueryControllerBridge))) {
-                    // The attachment is uploading again; rebind so its view reflects that.
-                    mModelList.update(indexOf(pendingAttachment), pendingAttachment);
                     break;
                 }
                 notifyAttachmentUploadFailed();
                 // An upload that already succeeded and later expired is not an attachment failure.
                 boolean isFailure = !pendingAttachment.hasUploadSucceeded();
-                pendingAttachment.setUploadIsComplete();
+                pendingAttachment.markUploadTerminated();
                 remove(pendingAttachment, isFailure);
                 break;
             case ContextUploadStatus.UPLOAD_SUCCESSFUL:
@@ -413,7 +409,6 @@ public class FuseboxAttachmentModelList
                 // Suggested tabs are attached automatically, so they have no attachment outcome.
                 boolean isFirstSuccess = !pendingAttachment.hasUploadSucceeded();
                 pendingAttachment.markUploadSucceeded();
-                mModelList.update(indexOf(pendingAttachment), pendingAttachment);
                 if (isFirstSuccess && !pendingAttachment.isSuggestedTab) {
                     FuseboxMetrics.notifyAttachmentSucceeded(
                             pendingAttachment.startTime, pendingAttachment.buttonType);

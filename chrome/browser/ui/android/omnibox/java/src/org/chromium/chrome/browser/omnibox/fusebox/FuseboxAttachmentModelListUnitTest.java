@@ -43,7 +43,6 @@ import org.chromium.components.contextual_search.ContextUploadErrorType;
 import org.chromium.components.contextual_search.ContextUploadStatus;
 import org.chromium.content_public.browser.RenderWidgetHostView;
 import org.chromium.content_public.browser.WebContents;
-import org.chromium.ui.modelutil.ListObservable.ListObserver;
 
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -60,7 +59,6 @@ public class FuseboxAttachmentModelListUnitTest {
     @Mock private WebContents mWebContents;
     @Mock private RenderWidgetHostView mRenderWidgetHostView;
     @Mock private TabLoadingService mTabLoadingService;
-    @Mock private ListObserver<Void> mListObserver;
 
     private FuseboxAttachmentModelList mFuseboxAttachmentModelList;
 
@@ -972,12 +970,12 @@ public class FuseboxAttachmentModelListUnitTest {
     @Test
     public void testOnContextUploadStatusChanged_retryStarted_rebindsAttachment() {
         var attachment = addActiveTabUploadedFromCache();
-        mFuseboxAttachmentModelList.addObserver(mListObserver);
+        assertTrue(attachment.model.get(FuseboxAttachmentProperties.IS_UPLOAD_COMPLETE));
 
         expireUpload("token-cache");
 
         assertFalse(attachment.isUploadComplete());
-        verify(mListObserver).onItemRangeChanged(any(), eq(0), eq(1), eq(null));
+        assertFalse(attachment.model.get(FuseboxAttachmentProperties.IS_UPLOAD_COMPLETE));
     }
 
     @Test

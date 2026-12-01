@@ -5,16 +5,17 @@
 package org.chromium.chrome.browser.omnibox.fusebox;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
-import static org.mockito.Mockito.doReturn;
+import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Activity;
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
-import android.os.SystemClock;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup.LayoutParams;
@@ -33,10 +34,10 @@ import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 import org.robolectric.android.controller.ActivityController;
 
-import org.chromium.base.TimeUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.omnibox.R;
-import org.chromium.chrome.browser.omnibox.fusebox.FuseboxMetrics.FuseboxAttachmentButtonType;
+import org.chromium.chrome.browser.omnibox.fusebox.FuseboxAttachmentRecyclerViewAdapter.FuseboxAttachmentType;
 import org.chromium.chrome.browser.omnibox.styles.OmniboxResourceProvider;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.ui.theme.BrandedColorScheme;
@@ -54,7 +55,6 @@ public class FuseboxAttachmentViewBinderUnitTest {
     @Mock private Tab mTab;
 
     private ActivityController<TestActivity> mActivityController;
-    private PropertyModel mModel;
     private FuseboxAttachmentView mView;
     private Context mContext;
     private FuseboxAttachmentViewBinder mBinder;
@@ -64,7 +64,6 @@ public class FuseboxAttachmentViewBinderUnitTest {
     public void setUp() {
         mActivityController = Robolectric.buildActivity(TestActivity.class).setup();
         Activity activity = mActivityController.get();
-        mModel = new PropertyModel(FuseboxAttachmentProperties.ALL_KEYS);
         mView =
                 (FuseboxAttachmentView)
                         LayoutInflater.from(activity)
@@ -74,7 +73,6 @@ public class FuseboxAttachmentViewBinderUnitTest {
                 new OmniboxResourceProvider(
                         activity, BrandedColorScheme.APP_DEFAULT, tab -> mTabFavicon);
         mBinder = new FuseboxAttachmentViewBinder(resourceProvider);
-        PropertyModelChangeProcessor.create(mModel, mView, mBinder::bind);
         mContext = mView.getContext();
     }
 
@@ -83,65 +81,79 @@ public class FuseboxAttachmentViewBinderUnitTest {
         mActivityController.close();
     }
 
+    private static PropertyModel buildModel(
+            @FuseboxAttachmentType int type,
+            @Nullable Drawable thumbnail,
+            String title,
+            @Nullable Tab tab,
+            boolean isUploadComplete) {
+        return new PropertyModel.Builder(FuseboxAttachmentProperties.ALL_KEYS)
+                .with(FuseboxAttachmentProperties.IS_UPLOAD_COMPLETE, isUploadComplete)
+                .with(FuseboxAttachmentProperties.TAB, tab)
+                .with(FuseboxAttachmentProperties.THUMBNAIL, thumbnail)
+                .with(FuseboxAttachmentProperties.TITLE, title)
+                .with(FuseboxAttachmentProperties.TYPE, type)
+                .build();
+    }
+
+    private void bindModel(PropertyModel model) {
+        PropertyModelChangeProcessor.create(model, mView, mBinder::bind);
+    }
+
     @Test
     public void testSetThumbnail() {
-        FuseboxAttachment attachment =
-                FuseboxAttachment.forImage(
+        PropertyModel model =
+                buildModel(
+                        FuseboxAttachmentType.ATTACHMENT_IMAGE,
                         mDrawable,
                         "Test",
-                        "image/png",
-                        new byte[0],
-                        SystemClock.elapsedRealtime(),
-                        FuseboxAttachmentButtonType.FILES);
-        attachment.setUploadIsComplete();
-        mModel.set(FuseboxAttachmentProperties.ATTACHMENT, attachment);
+                        /* tab= */ null,
+                        /* isUploadComplete= */ true);
+        bindModel(model);
         ImageView imageView = mView.findViewById(R.id.attachment_thumbnail);
         assertEquals(mDrawable, imageView.getDrawable());
     }
 
     @Test
     public void testSetTitle_emptyString() {
-        FuseboxAttachment attachment =
-                FuseboxAttachment.forFile(
+        PropertyModel model =
+                buildModel(
+                        FuseboxAttachmentType.ATTACHMENT_FILE,
+                        /* thumbnail= */ null,
                         "",
-                        "text/plain",
-                        new byte[0],
-                        SystemClock.elapsedRealtime(),
-                        FuseboxAttachmentButtonType.FILES);
+                        /* tab= */ null,
+                        /* isUploadComplete= */ false);
         TextView textView = mView.findViewById(R.id.attachment_title);
-        mModel.set(FuseboxAttachmentProperties.ATTACHMENT, attachment);
+        bindModel(model);
         assertEquals(View.INVISIBLE, textView.getVisibility());
-        attachment.setUploadIsComplete();
-        mBinder.bind(mModel, mView, FuseboxAttachmentProperties.ATTACHMENT);
+        model.set(FuseboxAttachmentProperties.IS_UPLOAD_COMPLETE, true);
         assertEquals(View.VISIBLE, textView.getVisibility());
     }
 
     @Test
     public void testSetTitle() {
-        FuseboxAttachment attachment =
-                FuseboxAttachment.forFile(
+        PropertyModel model =
+                buildModel(
+                        FuseboxAttachmentType.ATTACHMENT_FILE,
+                        /* thumbnail= */ null,
                         "My Attachment",
-                        "text/plain",
-                        new byte[0],
-                        SystemClock.elapsedRealtime(),
-                        FuseboxAttachmentButtonType.FILES);
-        attachment.setUploadIsComplete();
-        mModel.set(FuseboxAttachmentProperties.ATTACHMENT, attachment);
+                        /* tab= */ null,
+                        /* isUploadComplete= */ true);
+        bindModel(model);
         TextView textView = mView.findViewById(R.id.attachment_title);
         assertEquals("My Attachment", textView.getText());
     }
 
     @Test
     public void testSetTitle_startsComplete_titleShown() {
-        FuseboxAttachment attachment =
-                FuseboxAttachment.forFile(
+        PropertyModel model =
+                buildModel(
+                        FuseboxAttachmentType.ATTACHMENT_FILE,
+                        /* thumbnail= */ null,
                         "file name",
-                        "text/plain",
-                        new byte[0],
-                        SystemClock.elapsedRealtime(),
-                        FuseboxAttachmentButtonType.FILES);
-        attachment.setUploadIsComplete();
-        mModel.set(FuseboxAttachmentProperties.ATTACHMENT, attachment);
+                        /* tab= */ null,
+                        /* isUploadComplete= */ true);
+        bindModel(model);
         TextView textView = mView.findViewById(R.id.attachment_title);
         assertEquals("file name", textView.getText());
         assertEquals(View.VISIBLE, textView.getVisibility());
@@ -149,15 +161,14 @@ public class FuseboxAttachmentViewBinderUnitTest {
 
     @Test
     public void testSetDescription_withTitle() {
-        FuseboxAttachment attachment =
-                FuseboxAttachment.forFile(
+        PropertyModel model =
+                buildModel(
+                        FuseboxAttachmentType.ATTACHMENT_FILE,
+                        /* thumbnail= */ null,
                         "My Title",
-                        "text/plain",
-                        new byte[0],
-                        SystemClock.elapsedRealtime(),
-                        FuseboxAttachmentButtonType.FILES);
-        attachment.setUploadIsComplete();
-        mModel.set(FuseboxAttachmentProperties.ATTACHMENT, attachment);
+                        /* tab= */ null,
+                        /* isUploadComplete= */ true);
+        bindModel(model);
 
         TextView title = mView.findViewById(R.id.attachment_title);
         assertEquals("My Title", title.getText());
@@ -165,29 +176,28 @@ public class FuseboxAttachmentViewBinderUnitTest {
 
     @Test
     public void testSetThumbnail_fallbackWhenNull() {
-        FuseboxAttachment attachment =
-                FuseboxAttachment.forImageNoThumbnail(
+        PropertyModel model =
+                buildModel(
+                        FuseboxAttachmentType.ATTACHMENT_IMAGE_NO_THUMBNAIL,
+                        /* thumbnail= */ null,
                         "Test",
-                        "image/png",
-                        new byte[0],
-                        SystemClock.elapsedRealtime(),
-                        FuseboxAttachmentButtonType.FILES);
-        attachment.setUploadIsComplete();
-        mModel.set(FuseboxAttachmentProperties.ATTACHMENT, attachment);
+                        /* tab= */ null,
+                        /* isUploadComplete= */ true);
+        bindModel(model);
         ImageView imageView = mView.findViewById(R.id.attachment_thumbnail);
         assertNotNull(imageView.getDrawable());
     }
 
     @Test
     public void testUploadPending() {
-        FuseboxAttachment attachment =
-                FuseboxAttachment.forFile(
+        PropertyModel model =
+                buildModel(
+                        FuseboxAttachmentType.ATTACHMENT_FILE,
+                        /* thumbnail= */ null,
                         "Test",
-                        "text/plain",
-                        new byte[0],
-                        SystemClock.elapsedRealtime(),
-                        FuseboxAttachmentButtonType.FILES);
-        mModel.set(FuseboxAttachmentProperties.ATTACHMENT, attachment);
+                        /* tab= */ null,
+                        /* isUploadComplete= */ false);
+        bindModel(model);
 
         ImageView imageView = mView.findViewById(R.id.attachment_thumbnail);
         View spinner = mView.findViewById(R.id.attachment_spinner);
@@ -197,8 +207,7 @@ public class FuseboxAttachmentViewBinderUnitTest {
         assertEquals(View.VISIBLE, spinner.getVisibility());
         assertEquals(View.INVISIBLE, textView.getVisibility());
 
-        attachment.setUploadIsComplete();
-        mBinder.bind(mModel, mView, FuseboxAttachmentProperties.ATTACHMENT);
+        model.set(FuseboxAttachmentProperties.IS_UPLOAD_COMPLETE, true);
 
         assertEquals(View.GONE, spinner.getVisibility());
         assertEquals(View.VISIBLE, imageView.getVisibility());
@@ -207,15 +216,15 @@ public class FuseboxAttachmentViewBinderUnitTest {
 
     @Test
     public void testWidthDoesNotChangeDuringUpload() {
-        FuseboxAttachment attachment =
-                FuseboxAttachment.forFile(
+        PropertyModel model =
+                buildModel(
+                        FuseboxAttachmentType.ATTACHMENT_FILE,
+                        /* thumbnail= */ null,
                         "A title that should certainly be longer than the max attachment chip title"
                                 + " width",
-                        "text/plain",
-                        new byte[0],
-                        SystemClock.elapsedRealtime(),
-                        FuseboxAttachmentButtonType.FILES);
-        mModel.set(FuseboxAttachmentProperties.ATTACHMENT, attachment);
+                        /* tab= */ null,
+                        /* isUploadComplete= */ false);
+        bindModel(model);
 
         mView.setLayoutParams(
                 new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
@@ -223,8 +232,7 @@ public class FuseboxAttachmentViewBinderUnitTest {
         mView.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
         int initialWidth = mView.getMeasuredWidth();
 
-        attachment.setUploadIsComplete();
-        mBinder.bind(mModel, mView, FuseboxAttachmentProperties.ATTACHMENT);
+        model.set(FuseboxAttachmentProperties.IS_UPLOAD_COMPLETE, true);
 
         mView.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
         int finalWidth = mView.getMeasuredWidth();
@@ -234,15 +242,14 @@ public class FuseboxAttachmentViewBinderUnitTest {
 
     @Test
     public void testSuggestedTab_noSpinner() {
-        doReturn(1).when(mTab).getId();
-        doReturn("Title").when(mTab).getTitle();
-        FuseboxAttachment attachment =
-                FuseboxAttachment.forTab(
+        PropertyModel model =
+                buildModel(
+                        FuseboxAttachmentType.ATTACHMENT_TAB,
+                        /* thumbnail= */ null,
+                        "Title",
                         mTab,
-                        /* bypassTabCache= */ false,
-                        FuseboxAttachmentButtonType.SUGGESTED_TAB,
-                        /* isSuggestedTab= */ true);
-        mModel.set(FuseboxAttachmentProperties.ATTACHMENT, attachment);
+                        /* isUploadComplete= */ true);
+        bindModel(model);
 
         ImageView imageView = mView.findViewById(R.id.attachment_thumbnail);
         View spinner = mView.findViewById(R.id.attachment_spinner);
@@ -252,16 +259,64 @@ public class FuseboxAttachmentViewBinderUnitTest {
     }
 
     @Test
-    public void testGetThumbnailDrawable_File_ReturnsPaperclipIcon() {
-        FuseboxAttachment attachment =
-                FuseboxAttachment.forFile(
-                        "File",
-                        "text/plain",
-                        new byte[0],
-                        SystemClock.elapsedRealtime(),
-                        FuseboxAttachmentButtonType.FILES);
+    public void testTabUploadComplete_refreshesLoadedFavicon() {
+        mTabFavicon = null;
+        PropertyModel model =
+                buildModel(
+                        FuseboxAttachmentType.ATTACHMENT_TAB,
+                        /* thumbnail= */ null,
+                        "Title",
+                        mTab,
+                        /* isUploadComplete= */ false);
+        bindModel(model);
 
-        Drawable thumbnail = mBinder.getThumbnailDrawable(attachment, mContext);
+        ImageView imageView = mView.findViewById(R.id.attachment_thumbnail);
+        assertEquals(View.INVISIBLE, imageView.getVisibility());
+        assertNull(imageView.getDrawable());
+
+        Bitmap loadedFavicon = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888);
+        mTabFavicon = loadedFavicon;
+        model.set(FuseboxAttachmentProperties.IS_UPLOAD_COMPLETE, true);
+
+        assertEquals(View.VISIBLE, imageView.getVisibility());
+        Drawable updated = imageView.getDrawable();
+        assertTrue(updated instanceof BitmapDrawable);
+        assertNotEquals(R.drawable.ic_globe_24dp, shadowOf(updated).getCreatedFromResId());
+    }
+
+    @Test
+    public void testColorScheme_skipsThumbnailWhilePendingAndUpdatesWhenComplete() {
+        PropertyModel model =
+                buildModel(
+                        FuseboxAttachmentType.ATTACHMENT_FILE,
+                        /* thumbnail= */ null,
+                        "File",
+                        /* tab= */ null,
+                        /* isUploadComplete= */ false);
+        bindModel(model);
+
+        ImageView imageView = mView.findViewById(R.id.attachment_thumbnail);
+        model.set(FuseboxAttachmentProperties.COLOR_SCHEME, BrandedColorScheme.INCOGNITO);
+        assertNull(imageView.getDrawable());
+
+        model.set(FuseboxAttachmentProperties.IS_UPLOAD_COMPLETE, true);
+        assertNotNull(imageView.getDrawable());
+
+        model.set(FuseboxAttachmentProperties.COLOR_SCHEME, BrandedColorScheme.APP_DEFAULT);
+        assertNotNull(imageView.getDrawable());
+    }
+
+    @Test
+    public void testGetThumbnailDrawable_File_ReturnsPaperclipIcon() {
+        PropertyModel model =
+                buildModel(
+                        FuseboxAttachmentType.ATTACHMENT_FILE,
+                        /* thumbnail= */ null,
+                        "File",
+                        /* tab= */ null,
+                        /* isUploadComplete= */ false);
+
+        Drawable thumbnail = mBinder.getThumbnailDrawable(model, mContext);
 
         assertNotNull(thumbnail);
         assertEquals(R.drawable.ic_attach_file_24dp, shadowOf(thumbnail).getCreatedFromResId());
@@ -269,47 +324,45 @@ public class FuseboxAttachmentViewBinderUnitTest {
 
     @Test
     public void testGetThumbnailDrawable_ImageWithThumb_ReturnsThumb() {
-        FuseboxAttachment attachment =
-                FuseboxAttachment.forImage(
+        PropertyModel model =
+                buildModel(
+                        FuseboxAttachmentType.ATTACHMENT_IMAGE,
                         mDrawable,
                         "Image",
-                        "image/png",
-                        new byte[0],
-                        SystemClock.elapsedRealtime(),
-                        FuseboxAttachmentButtonType.CAMERA);
+                        /* tab= */ null,
+                        /* isUploadComplete= */ false);
 
-        Drawable thumbnail = mBinder.getThumbnailDrawable(attachment, mContext);
+        Drawable thumbnail = mBinder.getThumbnailDrawable(model, mContext);
 
         assertEquals(mDrawable, thumbnail);
     }
 
     @Test
     public void testGetThumbnailDrawable_ImageNoThumb_ReturnsNull() {
-        FuseboxAttachment attachment =
-                FuseboxAttachment.forImage(
+        PropertyModel model =
+                buildModel(
+                        FuseboxAttachmentType.ATTACHMENT_IMAGE,
                         /* thumbnail= */ null,
                         "Image",
-                        "image/png",
-                        new byte[0],
-                        SystemClock.elapsedRealtime(),
-                        FuseboxAttachmentButtonType.CAMERA);
+                        /* tab= */ null,
+                        /* isUploadComplete= */ false);
 
-        Drawable thumbnail = mBinder.getThumbnailDrawable(attachment, mContext);
+        Drawable thumbnail = mBinder.getThumbnailDrawable(model, mContext);
 
         assertNull(thumbnail);
     }
 
     @Test
     public void testGetThumbnailDrawable_Pdf_ReturnsPdfIcon() {
-        FuseboxAttachment attachment =
-                FuseboxAttachment.forPdf(
+        PropertyModel model =
+                buildModel(
+                        FuseboxAttachmentType.ATTACHMENT_PDF,
+                        /* thumbnail= */ null,
                         "Pdf",
-                        "application/pdf",
-                        new byte[0],
-                        SystemClock.elapsedRealtime(),
-                        FuseboxAttachmentButtonType.FILES);
+                        /* tab= */ null,
+                        /* isUploadComplete= */ false);
 
-        Drawable thumbnail = mBinder.getThumbnailDrawable(attachment, mContext);
+        Drawable thumbnail = mBinder.getThumbnailDrawable(model, mContext);
 
         assertNotNull(thumbnail);
         assertEquals(R.drawable.ic_attach_pdf_24dp, shadowOf(thumbnail).getCreatedFromResId());
@@ -317,37 +370,33 @@ public class FuseboxAttachmentViewBinderUnitTest {
 
     @Test
     public void testGetThumbnailDrawable_TabWithFavicon_ReturnsFavicon() {
-        // Tab attachment with favicon.
         Bitmap bitmap = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888);
         mTabFavicon = bitmap;
-        doReturn(1).when(mTab).getId();
-        doReturn("Title").when(mTab).getTitle();
-
-        FuseboxAttachment attachment =
-                FuseboxAttachment.forTab(
+        PropertyModel model =
+                buildModel(
+                        FuseboxAttachmentType.ATTACHMENT_TAB,
+                        /* thumbnail= */ null,
+                        "Title",
                         mTab,
-                        /* bypassTabCache= */ false,
-                        FuseboxAttachmentButtonType.TAB_PICKER,
-                        /* isSuggestedTab= */ false);
+                        /* isUploadComplete= */ false);
 
-        Drawable thumbnail = mBinder.getThumbnailDrawable(attachment, mContext);
+        Drawable thumbnail = mBinder.getThumbnailDrawable(model, mContext);
 
         assertNotNull(thumbnail);
     }
 
     @Test
     public void testGetThumbnailDrawable_TabNoFavicon_ReturnsGlobeIcon() {
-        // Tab attachment without favicon (fallback).
         mTabFavicon = null;
-
-        FuseboxAttachment attachment =
-                FuseboxAttachment.forTab(
+        PropertyModel model =
+                buildModel(
+                        FuseboxAttachmentType.ATTACHMENT_TAB,
+                        /* thumbnail= */ null,
+                        "Title",
                         mTab,
-                        /* bypassTabCache= */ false,
-                        FuseboxAttachmentButtonType.TAB_PICKER,
-                        /* isSuggestedTab= */ false);
+                        /* isUploadComplete= */ false);
 
-        Drawable thumbnail = mBinder.getThumbnailDrawable(attachment, mContext);
+        Drawable thumbnail = mBinder.getThumbnailDrawable(model, mContext);
 
         assertNotNull(thumbnail);
         assertEquals(R.drawable.ic_globe_24dp, shadowOf(thumbnail).getCreatedFromResId());
@@ -355,20 +404,16 @@ public class FuseboxAttachmentViewBinderUnitTest {
 
     @Test
     public void testGetThumbnailDrawable_Drive_ReturnsThumb() {
-        FuseboxAttachment attachment =
-                FuseboxAttachment.forDrive(
-                        mContext,
-                        new DriveAttachmentMetadata(
-                                "drive_id",
-                                /* resourceKey= */ null,
-                                "Test Doc",
-                                DriveIconUtils.MIME_TYPE_GOOGLE_DOCS),
-                        TimeUtils.elapsedRealtimeMillis(),
-                        FuseboxAttachmentButtonType.DRIVE_FILES);
+        PropertyModel model =
+                buildModel(
+                        FuseboxAttachmentType.ATTACHMENT_DRIVE,
+                        mDrawable,
+                        "Test Doc",
+                        /* tab= */ null,
+                        /* isUploadComplete= */ false);
 
-        Drawable thumbnail = mBinder.getThumbnailDrawable(attachment, mContext);
+        Drawable thumbnail = mBinder.getThumbnailDrawable(model, mContext);
 
-        assertNotNull(thumbnail);
-        assertEquals(R.drawable.ic_drive_docs_24dp, shadowOf(thumbnail).getCreatedFromResId());
+        assertEquals(mDrawable, thumbnail);
     }
 }

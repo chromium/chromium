@@ -86,15 +86,18 @@ public final class FuseboxAttachment extends ListItem {
             boolean isSuggestedTab,
             @Nullable String driveId,
             @Nullable String resourceKey) {
-        super(itemType, new PropertyModel(FuseboxAttachmentProperties.ALL_KEYS));
+        super(
+                itemType,
+                buildModel(itemType, thumbnail, title, resolveValidTab(tab), isSuggestedTab));
         this.thumbnail = thumbnail;
         this.title = title;
         this.mimeType = mimeType;
         this.data = data;
-        if (tab != null && tab.getId() != Tab.INVALID_TAB_ID) {
-            this.tab = tab;
+        Tab validTab = resolveValidTab(tab);
+        if (validTab != null) {
+            this.tab = validTab;
             this.bypassTabCache = bypassTabCache;
-            this.tabId = tab.getId();
+            this.tabId = validTab.getId();
         } else {
             this.tab = null;
             this.bypassTabCache = false;
@@ -108,9 +111,30 @@ public final class FuseboxAttachment extends ListItem {
         this.isSuggestedTab = isSuggestedTab;
         this.driveId = driveId;
         this.resourceKey = resourceKey;
+    }
 
-        // Set the ATTACHMENT property to this instance after construction.
-        model.set(FuseboxAttachmentProperties.ATTACHMENT, this);
+    /** Returns {@code tab} if non-null and backed by a valid tab ID, or null otherwise. */
+    private static @Nullable Tab resolveValidTab(@Nullable Tab tab) {
+        return tab != null && tab.getId() != Tab.INVALID_TAB_ID ? tab : null;
+    }
+
+    /**
+     * Builds the chip {@link PropertyModel} with immutable attachment metadata and initial upload
+     * completion state (suggested tabs start complete so they do not display a spinner).
+     */
+    private static PropertyModel buildModel(
+            @FuseboxAttachmentType int itemType,
+            @Nullable Drawable thumbnail,
+            String title,
+            @Nullable Tab tab,
+            boolean isSuggestedTab) {
+        return new PropertyModel.Builder(FuseboxAttachmentProperties.ALL_KEYS)
+                .with(FuseboxAttachmentProperties.IS_UPLOAD_COMPLETE, isSuggestedTab)
+                .with(FuseboxAttachmentProperties.TAB, tab)
+                .with(FuseboxAttachmentProperties.THUMBNAIL, thumbnail)
+                .with(FuseboxAttachmentProperties.TITLE, title)
+                .with(FuseboxAttachmentProperties.TYPE, itemType)
+                .build();
     }
 
     /** Creates a FuseboxAttachment for an image from various sources. */
@@ -263,7 +287,9 @@ public final class FuseboxAttachment extends ListItem {
                             : bridge.addFile(title, mimeType, data);
             started = hasToken();
         }
-        if (started) mIsUploadComplete = false;
+        if (started) {
+            setUploadIsComplete(false);
+        }
         return started;
     }
 
@@ -343,7 +369,7 @@ public final class FuseboxAttachment extends ListItem {
     /** Marks the current upload as successful and complete. */
     /* package */ void markUploadSucceeded() {
         mUploadSucceeded = true;
-        mIsUploadComplete = true;
+        setUploadIsComplete(true);
     }
 
     /**
@@ -398,8 +424,19 @@ public final class FuseboxAttachment extends ListItem {
         return mIsUploadComplete;
     }
 
-    public void setUploadIsComplete() {
+    /**
+     * Marks a failed or expired upload as no longer in flight without updating {@link
+     * FuseboxAttachmentProperties#IS_UPLOAD_COMPLETE}, so a chip animating out does not flash as
+     * completed.
+     */
+    void markUploadTerminated() {
         mIsUploadComplete = true;
+    }
+
+    private void setUploadIsComplete(boolean isUploadComplete) {
+        mIsUploadComplete = isUploadComplete;
+        model.set(
+                FuseboxAttachmentProperties.IS_UPLOAD_COMPLETE, isUploadComplete || isSuggestedTab);
     }
 
     /** Sets whether this tab was one of several newly attached by one tab picker selection. */
