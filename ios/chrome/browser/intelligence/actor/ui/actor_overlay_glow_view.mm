@@ -104,6 +104,11 @@ constexpr CGFloat kStrokePerimeterWidth = 14.0f;
 // Updates the paths and frames of the mask and shadow layers to match the new
 // bounds.
 - (void)updateLayersWithBounds:(CGRect)bounds {
+  // Disable implicit Core Animation actions on the standalone `CAShapeLayer`s
+  // so frame and path updates stay synchronized with interactive scroll and
+  // per-frame fullscreen progress updates.
+  [CATransaction begin];
+  [CATransaction setDisableActions:YES];
   _maskLayer.frame = bounds;
 
   UIBezierPath* innerPath = [self createGlowPath];
@@ -118,6 +123,7 @@ constexpr CGFloat kStrokePerimeterWidth = 14.0f;
   _glowShadowLayer.frame = bounds;
   _glowShadowLayer.shadowPath = strokedPath;
   CGPathRelease(strokedPath);
+  [CATransaction commit];
 }
 
 // Updates the glow colors to match the current trait collection.

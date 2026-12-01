@@ -34,6 +34,10 @@
 // views.
 @property(nonatomic, assign, getter=isScrimVisible) BOOL scrimVisible;
 
+// The current fullscreen progress (1.0 when expanded, 0.0 when collapsed).
+// Defaults to `1.0`. Values are clamped to `[0.0, 1.0]`.
+@property(nonatomic, assign) CGFloat fullscreenProgress;
+
 // Initializes the view controller using `browserCenter` to anchor subviews to
 // browser layout guides, `scrimColor` as the base scrim color, and `glowColor`
 // as the base glow color.

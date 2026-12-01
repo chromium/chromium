@@ -3,10 +3,12 @@
 // found in the LICENSE file.
 
 #import <atomic>
+#import <cmath>
 #import <memory>
 
 #import "base/functional/bind.h"
 #import "base/strings/string_number_conversions.h"
+#import "base/test/ios/wait_util.h"
 #import "ios/chrome/browser/app_bar/ui/app_bar_constants.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_control_state.h"
 #import "ios/chrome/browser/intelligence/actor/tools/test/actor_app_interface.h"
@@ -43,6 +45,13 @@ constexpr char kPageAText[] = "Page A";
 constexpr char kPageBText[] = "Page B";
 constexpr char kPageCText[] = "Page C";
 
+// Tolerance (in points) when verifying the actor overlay glow view's bottom
+// edge position against its expected target.
+constexpr CGFloat kGlowBottomEdgeTolerance = 1.0;
+
+// Predicate evaluating whether the glow view's bottom gap matches expectations.
+using GlowGapPredicate = BOOL (^)(CGFloat gap);
+
 // Handles custom requests and serves test HTML pages.
 std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
     std::atomic<int>* reload_count,
@@ -64,6 +73,12 @@ std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
         "<button id='btn' style='width:100vw;height:100vh;border:none;' "
         "onclick='document.body.innerText=\"Clicked\"'>"
         "Button</button></body></html>");
+    return http_response;
+  }
+  if (request.relative_url == "/tall.html") {
+    http_response->set_content(
+        "<html><body style='margin:0;'>"
+        "<div style='height:4000px;'>Tall Page</div></body></html>");
     return http_response;
   }
   if (request.relative_url == kPageAPath) {
@@ -165,6 +180,41 @@ std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
     [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:
                         chrome_test_util::SnackbarViewMatcher()];
   }
+}
+
+// Waits until the actor overlay glow view's bottom gap satisfies `predicate`,
+// returning the matched gap.
+- (CGFloat)waitForGlowBottomGapMatching:(GlowGapPredicate)predicate
+                            description:(NSString*)description {
+  __block CGFloat lastBottomGap = -1.0;
+  __block NSError* lastError = nil;
+  ConditionBlock condition = ^{
+    __block BOOL matches = NO;
+    GREYAssertionBlock* checkBottom = [GREYAssertionBlock
+              assertionWithName:@"CheckGlowBottom"
+        assertionBlockWithError:^BOOL(UIView* view, NSError* __strong* error) {
+          if (!view.superview) {
+            return NO;
+          }
+          lastBottomGap =
+              CGRectGetMaxY(view.superview.bounds) - CGRectGetMaxY(view.frame);
+          matches = predicate(lastBottomGap);
+          return YES;
+        }];
+    NSError* error = nil;
+    [[EarlGrey
+        selectElementWithMatcher:grey_accessibilityID(
+                                     kActorOverlayGlowAccessibilityIdentifier)]
+        assert:checkBottom
+         error:&error];
+    lastError = error;
+    return error == nil && matches;
+  };
+  GREYAssertTrue(base::test::ios::WaitUntilConditionOrTimeout(
+                     base::test::ios::kWaitForUIElementTimeout, condition),
+                 @"Expected glow bottom gap %@, got %.1f (error: %@).",
+                 description, lastBottomGap, lastError);
+  return lastBottomGap;
 }
 
 #pragma mark - Tests
@@ -701,6 +751,59 @@ std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
   [[EarlGrey selectElementWithMatcher:chrome_test_util::DefocusedLocationView()]
       performAction:grey_tap()];
   [ChromeEarlGrey waitForKeyboardToAppear];
+
+  [ActorAppInterface setControlState:actor::ActorControlState::kInactive
+                  forWebStateAtIndex:0];
+}
+
+// Tests that scrolling into fullscreen while in `kUserControlled` expands the
+// border glow to the bottom of the screen as the portrait App Bar collapses,
+// and restores the App Bar inset when scrolling back up.
+- (void)testUserControlledGlowExpandsToBottomInFullscreen {
+  if ([ChromeEarlGrey isRegularXRegularSizeClass] ||
+      [ChromeEarlGrey isCompactHeight]) {
+    EARL_GREY_TEST_SKIPPED(
+        @"Portrait bottom App Bar fullscreen behavior requires compact width "
+        @"and regular height.");
+  }
+
+  [ChromeEarlGrey loadURL:self.testServer->GetURL("/tall.html")];
+  [ChromeEarlGrey waitForWebStateContainingText:"Tall Page"];
+
+  [ActorAppInterface setControlState:actor::ActorControlState::kUserControlled
+                  forWebStateAtIndex:0];
+  [self assertGlowVisible:YES];
+  [self assertOverlayVisible:NO];
+
+  // With the bottom App Bar visible, the glow stops above it.
+  const CGFloat initialGap = [self
+      waitForGlowBottomGapMatching:^BOOL(CGFloat gap) {
+        return gap >= kAppBarHeightFullscreen - kGlowBottomEdgeTolerance;
+      }
+                       description:@"at least portrait App Bar height"];
+
+  // Swipe up to scroll into fullscreen; the bottom App Bar collapses and the
+  // glow expands to cover the full page to the bottom edge.
+  [[EarlGrey
+      selectElementWithMatcher:chrome_test_util::WebStateScrollViewMatcher()]
+      performAction:grey_swipeSlowInDirectionWithStartPoint(kGREYDirectionUp,
+                                                            0.5, 0.75)];
+  [self
+      waitForGlowBottomGapMatching:^BOOL(CGFloat gap) {
+        return std::fabs(gap) <= kGlowBottomEdgeTolerance;
+      }
+                       description:@"0.0 in fullscreen"];
+
+  // Swipe down to exit fullscreen; the glow shrinks back above the App Bar.
+  [[EarlGrey
+      selectElementWithMatcher:chrome_test_util::WebStateScrollViewMatcher()]
+      performAction:grey_swipeSlowInDirectionWithStartPoint(kGREYDirectionDown,
+                                                            0.5, 0.25)];
+  [self
+      waitForGlowBottomGapMatching:^BOOL(CGFloat gap) {
+        return std::fabs(gap - initialGap) <= kGlowBottomEdgeTolerance;
+      }
+                       description:@"restored to initial App Bar inset"];
 
   [ActorAppInterface setControlState:actor::ActorControlState::kInactive
                   forWebStateAtIndex:0];

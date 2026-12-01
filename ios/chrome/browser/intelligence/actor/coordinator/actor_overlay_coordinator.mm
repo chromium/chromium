@@ -4,7 +4,12 @@
 
 #import "ios/chrome/browser/intelligence/actor/coordinator/actor_overlay_coordinator.h"
 
+#import <memory>
+
+#import "base/check.h"
 #import "base/check_op.h"
+#import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
+#import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent_observer_bridge.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actor_overlay_view_controller.h"
 #import "ios/chrome/browser/shared/coordinator/layout_guide/layout_guide_util.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
@@ -12,17 +17,21 @@
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/snackbar_commands.h"
+#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/public/snackbar/snackbar_message.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ui/base/l10n/l10n_util_mac.h"
 
-@interface ActorOverlayCoordinator () <ActorOverlayViewControllerDelegate>
+@interface ActorOverlayCoordinator () <ActorOverlayViewControllerDelegate,
+                                       FullscreenBrowserAgentObserving>
 @end
 
 @implementation ActorOverlayCoordinator {
   // The view controller managing the overlay UI.
   ActorOverlayViewController* _viewController;
+  // Observer bridge for fullscreen progress updates.
+  std::unique_ptr<FullscreenBrowserAgentObserverBridge> _fullscreenObserver;
   // Handler used to present and dismiss snackbars.
   id<SnackbarCommands> _snackbarCommandsHandler;
   // Currently presented snackbar informing the user that page interaction is
@@ -96,6 +105,19 @@
   _viewController.scrimVisible = self.scrimVisible;
   _viewController.layoutState = layoutState;
 
+  if (IsFullscreenRefactoringEnabled()) {
+    FullscreenBrowserAgent* fullscreenAgent =
+        FullscreenBrowserAgent::FromBrowser(browser);
+    CHECK(fullscreenAgent);
+    _fullscreenObserver =
+        std::make_unique<FullscreenBrowserAgentObserverBridge>(self,
+                                                               fullscreenAgent);
+    _viewController.fullscreenProgress =
+        fullscreenAgent->is_animating()
+            ? fullscreenAgent->interpolated_progress()
+            : fullscreenAgent->bottom_progress();
+  }
+
   UIViewController* baseViewController = self.baseViewController;
   [baseViewController addChildViewController:_viewController];
   [baseViewController.view addSubview:_viewController.view];
@@ -103,6 +125,7 @@
 }
 
 - (void)stop {
+  _fullscreenObserver.reset();
   [self dismissInteractionLimitedSnackbar];
   _snackbarCommandsHandler = nil;
   _viewController.delegate = nil;
@@ -119,6 +142,18 @@
     (ActorOverlayViewController*)viewController {
   CHECK_EQ(_viewController, viewController);
   [self showInteractionLimitedSnackbar];
+}
+
+#pragma mark - FullscreenBrowserAgentObserving
+
+- (void)fullscreenWillUpdateState:(FullscreenBrowserAgent*)agent {
+  if (!agent->is_animating()) {
+    _viewController.fullscreenProgress = agent->bottom_progress();
+  }
+}
+
+- (void)fullscreenDidUpdateInterpolatedProgress:(FullscreenBrowserAgent*)agent {
+  _viewController.fullscreenProgress = agent->interpolated_progress();
 }
 
 #pragma mark - Private

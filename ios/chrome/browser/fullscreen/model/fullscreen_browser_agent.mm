@@ -304,7 +304,7 @@ void FullscreenBrowserAgent::UpdateProgressAndBroadcast(
     return;
   }
 
-  CGFloat start_progress = top_progress_;
+  CGFloat start_progress = interpolated_progress();
   top_progress_ = target_progress;
   bottom_progress_ = target_progress;
 
@@ -475,6 +475,7 @@ void FullscreenBrowserAgent::StartInterpolatedProgressAnimation(
     CGFloat start_progress,
     CGFloat target_progress,
     base::TimeDelta duration) {
+  interpolated_progress_ = start_progress;
   if (!progress_animator_) {
     auto update_handler = base::CallbackToBlock(base::BindRepeating(
         &FullscreenBrowserAgent::NotifyObserversOfInterpolatedProgress,

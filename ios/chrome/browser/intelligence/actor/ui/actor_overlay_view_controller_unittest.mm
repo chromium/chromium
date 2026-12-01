@@ -16,6 +16,7 @@
 #import "ios/chrome/browser/shared/ui/util/layout_constants.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
+#import "ios/chrome/common/ui/util/ui_util.h"
 #import "ios/chrome/test/scoped_key_window.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/gtest/include/gtest/gtest.h"
@@ -208,11 +209,25 @@ TEST_F(ActorOverlayViewControllerTest,
   [layout_state_ setAppBarPosition:AppBarPosition::kBottom
                            passKey:ScenePassKey()];
 
-  EXPECT_EQ(bottom_constraint.constant, -CurrentAppBarHeightPortrait(YES, YES));
+  EXPECT_EQ(bottom_constraint.constant, -CurrentAppBarHeightPortrait(NO, NO));
   EXPECT_EQ(leading_constraint.constant, 0.0);
   EXPECT_EQ(trailing_constraint.constant, 0.0);
   ExpectCornerRadii(glow_view, expected_top_left, expected_top_right,
                     kAppBarCornerRadius, kAppBarCornerRadius);
+
+  // Invoking the assistant container or Gemini floaty adjusts the bottom inset.
+  [layout_state_ setAssistantContainerInvoked:YES
+                                      passKey:LayoutStateTestPassKeyFactory::
+                                                  CreateAssistantKey()];
+  EXPECT_EQ(bottom_constraint.constant, -CurrentAppBarHeightPortrait(NO, YES));
+
+  [layout_state_ setAssistantContainerInvoked:NO
+                                      passKey:LayoutStateTestPassKeyFactory::
+                                                  CreateAssistantKey()];
+  [layout_state_ setGeminiFloatyInvoked:YES
+                                passKey:LayoutStateTestPassKeyFactory::
+                                            CreateAssistantKey()];
+  EXPECT_EQ(bottom_constraint.constant, -CurrentAppBarHeightPortrait(YES, NO));
 }
 
 // Test that `LayoutState` `appBarPosition` left and right updates change
@@ -268,6 +283,83 @@ TEST_F(ActorOverlayViewControllerTest,
   EXPECT_EQ(trailing_constraint.constant, -AppBarHeightLandscape());
   ExpectCornerRadii(glow_view, expected_top_left, kAppBarCornerRadius,
                     device_radius, kAppBarCornerRadius);
+}
+
+// Tests that fullscreen progress expands and restores the bottom glow inset and
+// corner radii in `AppBarPosition::kBottom`, clamps out-of-range values, and
+// does not affect landscape App Bar positions.
+TEST_F(ActorOverlayViewControllerTest,
+       FullscreenProgressUpdatesBottomGlowInsetAndRadii) {
+  view_controller_ = [[ActorOverlayViewController alloc]
+      initWithBrowserLayoutGuideCenter:layout_guide_center_
+                            scrimColor:[UIColor blackColor]
+                             glowColor:[UIColor whiteColor]];
+  [layout_state_ setAppBarPosition:AppBarPosition::kBottom
+                           passKey:ScenePassKey()];
+  view_controller_.layoutState = layout_state_;
+  // Pre-load progress must be applied on initial layout.
+  view_controller_.fullscreenProgress = 0.0;
+  ASSERT_NE(view_controller_.view, nil);
+
+  NSLayoutConstraint* bottom_constraint =
+      [view_controller_ valueForKey:@"_glowBottomConstraint"];
+  NSLayoutConstraint* leading_constraint =
+      [view_controller_ valueForKey:@"_glowLeadingConstraint"];
+  UIView* glow_view = [view_controller_ valueForKey:@"_glowView"];
+  ASSERT_NE(bottom_constraint, nil);
+  ASSERT_NE(leading_constraint, nil);
+  ASSERT_NE(glow_view, nil);
+
+  const CGFloat device_radius = DeviceCornerRadius();
+  const CGFloat expected_top_radius =
+      ui::GetDeviceFormFactor() == ui::DEVICE_FORM_FACTOR_TABLET
+          ? 0.0
+          : device_radius;
+  const CGFloat app_bar_height = CurrentAppBarHeightPortrait(NO, NO);
+
+  // Fullscreen (progress = 0.0) extends to the bottom edge with device corners.
+  EXPECT_EQ(view_controller_.fullscreenProgress, 0.0);
+  EXPECT_EQ(bottom_constraint.constant, 0.0);
+  ExpectCornerRadii(glow_view, expected_top_radius, expected_top_radius,
+                    device_radius, device_radius);
+
+  // Mid-scroll (progress = 0.5) tracks the partially collapsed App Bar.
+  view_controller_.fullscreenProgress = 0.5;
+  const CGFloat expected_mid_inset =
+      app_bar_height - AlignValueToLowerPixel(0.5 * app_bar_height);
+  const CGFloat expected_mid_radius =
+      device_radius + (kAppBarCornerRadius - device_radius) * 0.5;
+  EXPECT_EQ(view_controller_.fullscreenProgress, 0.5);
+  EXPECT_EQ(bottom_constraint.constant, -expected_mid_inset);
+  ExpectCornerRadii(glow_view, expected_top_radius, expected_top_radius,
+                    expected_mid_radius, expected_mid_radius);
+
+  // Out-of-range values clamp to [0.0, 1.0].
+  view_controller_.fullscreenProgress = 1.5;
+  EXPECT_EQ(view_controller_.fullscreenProgress, 1.0);
+  EXPECT_EQ(bottom_constraint.constant, -app_bar_height);
+  ExpectCornerRadii(glow_view, expected_top_radius, expected_top_radius,
+                    kAppBarCornerRadius, kAppBarCornerRadius);
+
+  view_controller_.fullscreenProgress = -0.5;
+  EXPECT_EQ(view_controller_.fullscreenProgress, 0.0);
+  EXPECT_EQ(bottom_constraint.constant, 0.0);
+  ExpectCornerRadii(glow_view, expected_top_radius, expected_top_radius,
+                    device_radius, device_radius);
+
+  // Landscape stays fixed regardless of fullscreen updates, while retaining the
+  // updated progress for when portrait resumes.
+  [layout_state_ setAppBarPosition:AppBarPosition::kLeft
+                           passKey:ScenePassKey()];
+  view_controller_.fullscreenProgress = 1.0;
+  EXPECT_EQ(view_controller_.fullscreenProgress, 1.0);
+  EXPECT_EQ(bottom_constraint.constant, 0.0);
+  EXPECT_EQ(leading_constraint.constant, AppBarHeightLandscape());
+
+  [layout_state_ setAppBarPosition:AppBarPosition::kBottom
+                           passKey:ScenePassKey()];
+  EXPECT_EQ(bottom_constraint.constant, -app_bar_height);
+  EXPECT_EQ(leading_constraint.constant, 0.0);
 }
 
 }  // namespace
