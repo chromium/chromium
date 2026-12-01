@@ -18,6 +18,7 @@
 #import "base/files/file_path.h"
 #import "base/files/file_util.h"
 #import "base/logging.h"
+#import "base/memory/scoped_refptr.h"
 #import "base/strings/string_number_conversions.h"
 #import "base/strings/string_split.h"
 #import "base/strings/sys_string_conversions.h"
@@ -80,6 +81,7 @@
 #import "ios/chrome/test/providers/signin/fake_trusted_vault_client_backend.h"
 #import "ios/public/provider/chrome/browser/lens/lens_api.h"
 #import "ios/testing/open_url_context.h"
+#import "services/network/public/cpp/shared_url_loader_factory.h"
 #import "testing/gmock/include/gmock/gmock.h"
 #import "ui/base/test/ios/ui_image_test_utils.h"
 
@@ -201,6 +203,16 @@ std::unique_ptr<ProfileOAuth2TokenService> GetOverriddenTokenService(
   // explicit `IssueTokenForScope` call.
   token_service->set_auto_post_fetch_response_on_message_loop(true);
   return token_service;
+}
+
+std::unique_ptr<GaiaAuthFetcher> CreateGaiaAuthFetcher(
+    GaiaAuthConsumer* consumer,
+    const gaia::GaiaSource& source,
+    scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
+    ProfileIOS& profile) {
+  // TODO(crbug.com/589899904): Return a `FakeGaiaAuthFetcher` via
+  // `FakeCookieMintingController`.
+  return nullptr;
 }
 
 bool DisableFullscreenSigninPromo() {

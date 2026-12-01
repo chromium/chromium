@@ -403,6 +403,7 @@ source_set("tests_fake_hook") {
     "//components/signin/internal/identity_manager",
     "//ios/chrome/browser/feature_engagement/model",
     "//ios/chrome/browser/shared/public/snackbar:constants",
+    "//services/network/public/cpp",
   ]
   if (!is_chrome_branded) {
     deps += [ ":tests_hook_helper" ]
@@ -422,6 +423,7 @@ source_set("perf_tests_hook") {
     "//ios/chrome/browser/feature_engagement/model",
     "//ios/chrome/browser/shared/public/snackbar:constants",
     "//ios/public/provider/chrome/browser/primes:primes_api",
+    "//services/network/public/cpp",
   ]
 }
 

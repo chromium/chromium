@@ -4,11 +4,17 @@
 
 #import "ios/chrome/browser/signin/model/ios_chrome_signin_client.h"
 
+#import <utility>
+
+#import "base/check.h"
+#import "base/memory/scoped_refptr.h"
 #import "components/signin/ios/browser/wait_for_network_callback_helper_ios.h"
 #import "components/signin/public/base/consent_level.h"
 #import "components/signin/public/base/signin_metrics.h"
 #import "components/signin/public/identity_manager/primary_account_change_event.h"
+#import "google_apis/gaia/gaia_auth_fetcher.h"
 #import "google_apis/gaia/gaia_id.h"
+#import "ios/chrome/app/tests_hook.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list.h"
@@ -69,7 +75,9 @@ IOSChromeSigninClient::IOSChromeSigninClient(
       profile_(profile),
       host_content_settings_map_(host_content_settings_map),
       oauth_consumer_registry_(
-          std::make_unique<IOSChromeOAuthConsumerRegistry>()) {}
+          std::make_unique<IOSChromeOAuthConsumerRegistry>()) {
+  CHECK(profile_);
+}
 
 IOSChromeSigninClient::~IOSChromeSigninClient() {}
 
@@ -129,8 +137,15 @@ void IOSChromeSigninClient::DelayNetworkCall(base::OnceClosure callback) {
 std::unique_ptr<GaiaAuthFetcher> IOSChromeSigninClient::CreateGaiaAuthFetcher(
     GaiaAuthConsumer* consumer,
     gaia::GaiaSource source) {
-  return std::make_unique<GaiaAuthFetcherIOS>(consumer, source,
-                                              GetURLLoaderFactory(), profile_);
+  scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory =
+      GetURLLoaderFactory();
+  if (std::unique_ptr<GaiaAuthFetcher> test_fetcher =
+          tests_hook::CreateGaiaAuthFetcher(consumer, source,
+                                            url_loader_factory, *profile_)) {
+    return test_fetcher;
+  }
+  return std::make_unique<GaiaAuthFetcherIOS>(
+      consumer, source, std::move(url_loader_factory), profile_);
 }
 
 version_info::Channel IOSChromeSigninClient::GetClientChannel() {

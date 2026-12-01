@@ -6,6 +6,7 @@
 #import "ios/chrome/app/tests_hook.h"
 // clang-format on
 
+#import "base/memory/scoped_refptr.h"
 #import "base/time/time.h"
 #import "components/commerce/core/shopping_service.h"
 #import "components/feature_engagement/public/feature_activation.h"
@@ -14,6 +15,7 @@
 #import "ios/chrome/test/wpt/cwt_constants.h"
 #import "ios/chrome/test/wpt/cwt_webdriver_app_interface.h"
 #import "ios/third_party/edo/src/Service/Sources/EDOHostService.h"
+#import "services/network/public/cpp/shared_url_loader_factory.h"
 
 namespace tests_hook {
 
@@ -76,6 +78,13 @@ bool IsWindowSceneOnDuoCoverDisplay(UIWindowScene* scene) {
 std::unique_ptr<ProfileOAuth2TokenService> GetOverriddenTokenService(
     PrefService* user_prefs,
     std::unique_ptr<ProfileOAuth2TokenServiceDelegate> delegate) {
+  return nullptr;
+}
+std::unique_ptr<GaiaAuthFetcher> CreateGaiaAuthFetcher(
+    GaiaAuthConsumer* consumer,
+    const gaia::GaiaSource& source,
+    scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
+    ProfileIOS& profile) {
   return nullptr;
 }
 policy::ConfigurationPolicyProvider* GetOverriddenPlatformPolicyProvider() {

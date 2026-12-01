@@ -48,5 +48,6 @@ source_set("hooks") {
     "//components/signin/internal/identity_manager",
     "//ios/chrome/app:tests_hook",
     "//ios/chrome/browser/shared/public/snackbar:constants",
+    "//services/network/public/cpp",
   ]
 }

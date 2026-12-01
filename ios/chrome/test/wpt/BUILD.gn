@@ -148,6 +148,7 @@ source_set("app_support") {
     "//ios/third_party/edo",
     "//ios/web/public/js_messaging",
     "//ios/web/public/test",
+    "//services/network/public/cpp",
     "//ui/gfx",
   ]
 

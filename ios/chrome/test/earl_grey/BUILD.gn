@@ -121,6 +121,7 @@ source_set("hooks") {
     "//ios/chrome/test/providers/signin:trusted_vault",
     "//ios/public/provider/chrome/browser/lens:lens_api",
     "//ios/testing:open_url_context",
+    "//services/network/public/cpp",
     "//ui/base:test_support",
   ]
   frameworks = [

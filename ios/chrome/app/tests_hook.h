@@ -9,10 +9,13 @@
 #import <optional>
 
 #import "base/containers/span.h"
+#import "base/memory/scoped_refptr.h"
 
 class AimEligibilityService;
 @class ChromeConnectionOptions;
 class ExtensionService;
+class GaiaAuthConsumer;
+class GaiaAuthFetcher;
 class PrefService;
 class ProfileIOS;
 class ProfileOAuth2TokenServiceDelegate;
@@ -56,9 +59,17 @@ namespace feature_engagement {
 class FeatureActivation;
 }  // namespace feature_engagement
 
+namespace gaia {
+class GaiaSource;
+}  // namespace gaia
+
 namespace gcm {
 class GCMProfileService;
 }  // namespace gcm
+
+namespace network {
+class SharedURLLoaderFactory;
+}  // namespace network
 
 namespace policy {
 class ConfigurationPolicyProvider;
@@ -303,6 +314,19 @@ void UnpauseStartupAtBackgroundStage();
 // `-scene:willConnectToSession:options:` during cold start in tests. Returns
 // `nil` if no override is specified.
 ChromeConnectionOptions* GetOverriddenConnectionOptions();
+
+// Allows overriding `GaiaAuthFetcher` creation in tests (for example, to hold
+// or simulate Gaia cookie minting deterministically). Mirrors the parameters of
+// `GaiaAuthFetcherIOS`: `consumer` is non-owning and must outlive the returned
+// fetcher, `source` identifies the caller for Gaia requests,
+// `url_loader_factory` is the loader factory for network requests, and
+// `profile` is the `ProfileIOS` for which the fetcher is created. Returns
+// `nullptr` in production or when no test override is active.
+std::unique_ptr<GaiaAuthFetcher> CreateGaiaAuthFetcher(
+    GaiaAuthConsumer* consumer,
+    const gaia::GaiaSource& source,
+    scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
+    ProfileIOS& profile);
 
 }  // namespace tests_hook
 
