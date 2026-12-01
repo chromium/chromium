@@ -439,8 +439,7 @@ void TextfieldModel::Append(std::u16string new_text) {
     ConfirmCompositionText();
   }
   size_t save = GetCursorPosition();
-  MoveCursor(gfx::LINE_BREAK, render_text_->GetVisualDirectionOfLogicalEnd(),
-             gfx::SELECTION_NONE);
+  MoveCursorTo(text().length());
   InsertText(std::move(new_text));
   render_text_->SetCursorPosition(save);
   ClearSelection();

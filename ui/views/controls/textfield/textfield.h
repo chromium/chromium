@@ -178,7 +178,8 @@ class VIEWS_EXPORT Textfield : public View,
   // notifications.
   void Scroll(const std::vector<size_t>& scroll_positions);
 
-  // Appends the given string to the previously-existing text in the field.
+  // Appends |new_text| to the logical end of the existing text in the field
+  // (rather than the visual/display end).
   void AppendText(const std::u16string& new_text);
 
   // Inserts |new_text| at the cursor position, replacing any selected text.

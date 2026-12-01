@@ -23,7 +23,6 @@ namespace views {
 class BoxLayoutView;
 class Checkbox;
 class Combobox;
-class Textarea;
 class Textfield;
 
 namespace examples {
@@ -67,7 +66,7 @@ class VIEWS_EXAMPLES_EXPORT ActionsExample : public ExampleBase {
   raw_ptr<Checkbox> action_visible_ = nullptr;
   raw_ptr<Textfield> action_text_ = nullptr;
   raw_ptr<Textfield> action_tooltip_text_ = nullptr;
-  raw_ptr<Textarea> actions_trigger_info_ = nullptr;
+  raw_ptr<Textfield> actions_trigger_info_ = nullptr;
 };
 
 }  // namespace examples
