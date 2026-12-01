@@ -82,7 +82,6 @@ void StaticTabSceneLayer::UpdateTabLayer(JNIEnv* env,
 }
 
 void StaticTabSceneLayer::SetTabContentManager(
-    JNIEnv* env,
     const base::android::JavaRef<jobject>& jtab_content_manager) {
   if (!tab_content_manager_) {
     tab_content_manager_ =

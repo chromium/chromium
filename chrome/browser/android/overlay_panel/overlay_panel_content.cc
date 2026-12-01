@@ -30,7 +30,6 @@ OverlayPanelContent::OverlayPanelContent() = default;
 OverlayPanelContent::~OverlayPanelContent() = default;
 
 void OverlayPanelContent::OnPhysicalBackingSizeChanged(
-    JNIEnv* env,
     content::WebContents* web_contents,
     int32_t width,
     int32_t height) {
@@ -59,7 +58,7 @@ void OverlayPanelContent::SetWebContents(
   web_contents_->SetDelegate(web_contents_delegate_.get());
 }
 
-void OverlayPanelContent::DestroyWebContents(JNIEnv* env) {
+void OverlayPanelContent::DestroyWebContents() {
   CHECK(web_contents_.get(), base::NotFatalUntil::M161);
   // At the time this is called we may be deeply nested in a callback from
   // WebContents. WebContents does not support being deleted from a callback
@@ -81,8 +80,7 @@ void OverlayPanelContent::SetInterceptNavigationDelegate(
           env, delegate));
 }
 
-void OverlayPanelContent::UpdateBrowserControlsState(JNIEnv* env,
-                                                     bool are_controls_hidden) {
+void OverlayPanelContent::UpdateBrowserControlsState(bool are_controls_hidden) {
   if (!web_contents_) {
     return;
   }
@@ -96,8 +94,8 @@ void OverlayPanelContent::UpdateBrowserControlsState(JNIEnv* env,
       state, cc::BrowserControlsState::kBoth, false, std::nullopt);
 }
 
-static jni_zero::JniUniquePtr<OverlayPanelContent> JNI_OverlayPanelContent_Init(
-    JNIEnv* env) {
+static jni_zero::JniUniquePtr<OverlayPanelContent>
+JNI_OverlayPanelContent_Init() {
   return jni_zero::MakeUnique<OverlayPanelContent>();
 }
 

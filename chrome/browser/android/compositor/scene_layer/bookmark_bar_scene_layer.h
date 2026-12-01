@@ -39,8 +39,8 @@ class BookmarkBarSceneLayer : public SceneLayer {
       int32_t hairline_background_color,
       const base::android::JavaRef<jobject>& joffset_tag);
 
-  void ShowBookmarkBar(JNIEnv* env);
-  void HideBookmarkBar(JNIEnv* env);
+  void ShowBookmarkBar();
+  void HideBookmarkBar();
 
   // SceneLayer implementation.
   bool ShouldShowBackground() override;

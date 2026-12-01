@@ -152,11 +152,11 @@ void BookmarkBarSceneLayer::UpdateBookmarkBarLayer(
   container_->SetOffsetTag(offset_tag);
 }
 
-void BookmarkBarSceneLayer::ShowBookmarkBar(JNIEnv* env) {
+void BookmarkBarSceneLayer::ShowBookmarkBar() {
   layer()->SetIsDrawable(true);
 }
 
-void BookmarkBarSceneLayer::HideBookmarkBar(JNIEnv* env) {
+void BookmarkBarSceneLayer::HideBookmarkBar() {
   layer()->SetIsDrawable(false);
 }
 

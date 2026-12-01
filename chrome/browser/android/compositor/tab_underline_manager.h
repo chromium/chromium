@@ -29,7 +29,7 @@ class TabUnderlineManager {
   void RegisterTab(TabAndroid* tab_android);
 
   // Unregister a tab from being tracked.
-  void UnregisterTab(JNIEnv* env, int32_t tab_id);
+  void UnregisterTab(int32_t tab_id);
 
   // Sets whether the tab has an active underline.
   void SetUnderlineState(int tab_id, bool is_underlined);

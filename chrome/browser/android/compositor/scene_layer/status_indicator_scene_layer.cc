@@ -33,7 +33,6 @@ StatusIndicatorSceneLayer::StatusIndicatorSceneLayer(
 StatusIndicatorSceneLayer::~StatusIndicatorSceneLayer() = default;
 
 void StatusIndicatorSceneLayer::UpdateStatusIndicatorLayer(
-    JNIEnv* env,
     const base::android::JavaRef<jobject>& jresource_manager,
     int32_t view_resource_id,
     int32_t top_offset,

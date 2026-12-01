@@ -34,18 +34,13 @@ class OverscrollSceneLayer : public SceneLayer,
 
   ~OverscrollSceneLayer() override;
 
-  void Prepare(JNIEnv* env,
-               float start_x,
-               float start_y,
-               int32_t width,
-               int32_t height);
-  bool Update(JNIEnv* env,
-              const base::android::JavaRef<jobject>& jresource_manager,
+  void Prepare(float start_x, float start_y, int32_t width, int32_t height);
+  bool Update(const base::android::JavaRef<jobject>& jresource_manager,
               float accumulated_overscroll_x,
               float delta_x);
   void SetContentTree(JNIEnv* env,
                       const base::android::JavaRef<jobject>& jcontent_tree);
-  void OnReset(JNIEnv* env);
+  void OnReset();
 
   void SetNeedsAnimate();
 

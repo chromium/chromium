@@ -46,11 +46,9 @@ class ContextualSearchSceneLayer : public SceneLayer,
   ~ContextualSearchSceneLayer() override;
 
   void CreateContextualSearchLayer(
-      JNIEnv* env,
       const base::android::JavaRef<jobject>& jresource_manager);
 
   void UpdateContextualSearchLayer(
-      JNIEnv* env,
       int32_t search_bar_background_resource_id,
       int32_t search_bar_background_color,
       int32_t search_context_resource_id,
@@ -129,7 +127,7 @@ class ContextualSearchSceneLayer : public SceneLayer,
   void SetContentTree(JNIEnv* env,
                       const base::android::JavaRef<jobject>& jcontent_tree);
 
-  void HideTree(JNIEnv* env);
+  void HideTree();
 
  private:
   void FetchThumbnail(Profile* profile);

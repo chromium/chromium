@@ -50,7 +50,6 @@ ContextualSearchSceneLayer::ContextualSearchSceneLayer(
 }
 
 void ContextualSearchSceneLayer::CreateContextualSearchLayer(
-    JNIEnv* env,
     const JavaRef<jobject>& jresource_manager) {
   ui::ResourceManager* resource_manager =
       ui::ResourceManagerImpl::FromJavaObject(jresource_manager);
@@ -65,7 +64,6 @@ void ContextualSearchSceneLayer::CreateContextualSearchLayer(
 ContextualSearchSceneLayer::~ContextualSearchSceneLayer() = default;
 
 void ContextualSearchSceneLayer::UpdateContextualSearchLayer(
-    JNIEnv* env,
     int32_t search_bar_background_resource_id,
     int32_t search_bar_background_color,
     int32_t search_context_resource_id,
@@ -264,7 +262,7 @@ void ContextualSearchSceneLayer::SetContentTree(
   }
 }
 
-void ContextualSearchSceneLayer::HideTree(JNIEnv* env) {
+void ContextualSearchSceneLayer::HideTree() {
   // TODO(mdjones): Create super class for this logic.
   if (contextual_search_layer_) {
     contextual_search_layer_->layer()->SetHideLayerAndSubtree(true);

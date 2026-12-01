@@ -68,7 +68,6 @@ void TopToolbarSceneLayer::UpdateToolbarLayer(
 }
 
 void TopToolbarSceneLayer::UpdateProgressBar(
-    JNIEnv* env,
     int32_t progress_bar_x,
     int32_t progress_bar_y,
     int32_t progress_bar_width,

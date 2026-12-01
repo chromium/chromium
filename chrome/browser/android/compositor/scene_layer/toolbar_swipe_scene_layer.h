@@ -24,8 +24,7 @@ class ToolbarSwipeSceneLayer : public SceneLayer {
 
   ~ToolbarSwipeSceneLayer() override;
 
-  void UpdateLayer(JNIEnv* env,
-                   int32_t id,
+  void UpdateLayer(int32_t id,
                    bool left_tab,
                    bool can_use_live_layer,
                    int32_t default_background_color,
@@ -33,7 +32,6 @@ class ToolbarSwipeSceneLayer : public SceneLayer {
                    float y);
 
   void SetTabContentManager(
-      JNIEnv* env,
       const base::android::JavaRef<jobject>& jtab_content_manager);
 
   bool ShouldShowBackground() override;

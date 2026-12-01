@@ -30,8 +30,7 @@ std::unique_ptr<ui::EdgeEffect> OverscrollSceneLayer::CreateEdgeEffect() {
   return std::make_unique<ui::EdgeEffect>(resource_manager_);
 }
 
-void OverscrollSceneLayer::Prepare(JNIEnv* env,
-                                   float start_x,
+void OverscrollSceneLayer::Prepare(float start_x,
                                    float start_y,
                                    int32_t width,
                                    int32_t height) {
@@ -50,8 +49,7 @@ void OverscrollSceneLayer::Prepare(JNIEnv* env,
                                content_scroll_offset);
 }
 
-bool OverscrollSceneLayer::Update(JNIEnv* env,
-                                  const JavaRef<jobject>& jresource_manager,
+bool OverscrollSceneLayer::Update(const JavaRef<jobject>& jresource_manager,
                                   float accumulated_overscroll_x,
                                   float delta_x) {
   if (!resource_manager_) {
@@ -100,7 +98,7 @@ void OverscrollSceneLayer::SetContentTree(
   }
 }
 
-void OverscrollSceneLayer::OnReset(JNIEnv* env) {
+void OverscrollSceneLayer::OnReset() {
   glow_effect_->Reset();
 }
 

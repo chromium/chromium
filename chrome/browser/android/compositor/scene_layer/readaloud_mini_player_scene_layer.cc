@@ -32,7 +32,6 @@ ReadAloudMiniPlayerSceneLayer::ReadAloudMiniPlayerSceneLayer(
 ReadAloudMiniPlayerSceneLayer::~ReadAloudMiniPlayerSceneLayer() = default;
 
 void ReadAloudMiniPlayerSceneLayer::UpdateReadAloudMiniPlayerLayer(
-    JNIEnv* env,
     int32_t color_argb,
     int32_t width,
     int32_t viewport_height,

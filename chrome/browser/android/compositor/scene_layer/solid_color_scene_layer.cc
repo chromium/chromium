@@ -24,8 +24,7 @@ SkColor SolidColorSceneLayer::GetBackgroundColor() {
   return background_color_;
 }
 
-void SolidColorSceneLayer::SetBackgroundColor(JNIEnv* env,
-                                              int32_t background_color) {
+void SolidColorSceneLayer::SetBackgroundColor(int32_t background_color) {
   background_color_ = static_cast<SkColor>(background_color);
 }
 

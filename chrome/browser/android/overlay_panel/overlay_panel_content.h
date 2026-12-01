@@ -30,8 +30,7 @@ class OverlayPanelContent {
 
   virtual ~OverlayPanelContent();
 
-  void OnPhysicalBackingSizeChanged(JNIEnv* env,
-                                    content::WebContents* web_contents,
+  void OnPhysicalBackingSizeChanged(content::WebContents* web_contents,
                                     int32_t width,
                                     int32_t height);
 
@@ -42,7 +41,7 @@ class OverlayPanelContent {
       const base::android::JavaRef<jobject>& jweb_contents_delegate);
 
   // Destroys the WebContents.
-  void DestroyWebContents(JNIEnv* env);
+  void DestroyWebContents();
 
   // Sets the delegate used to convert navigations to intents.
   void SetInterceptNavigationDelegate(
@@ -51,7 +50,7 @@ class OverlayPanelContent {
       content::WebContents* web_contents);
 
   // Update the browser controls for the held web contents.
-  void UpdateBrowserControlsState(JNIEnv* env, bool are_controls_hidden);
+  void UpdateBrowserControlsState(bool are_controls_hidden);
 
  private:
   // The WebContents that holds the panel content.

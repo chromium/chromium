@@ -89,7 +89,7 @@ void TabUnderlineManager::RegisterTab(TabAndroid* tab_android) {
   tracked_tabs_.try_emplace(tab_id, std::move(controller), std::move(delegate));
 }
 
-void TabUnderlineManager::UnregisterTab(JNIEnv* env, int32_t tab_id) {
+void TabUnderlineManager::UnregisterTab(int32_t tab_id) {
   tracked_tabs_.erase(tab_id);
 }
 
