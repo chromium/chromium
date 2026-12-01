@@ -108,6 +108,16 @@ suite('Scrim', function() {
     await movePromise;
   });
 
+  test('NoDockedChipWhenMagicCursorDisabled', async function() {
+    testRemote.setCursorChip('Navigating');
+    await microtasksFinished();
+    // #cursorChip renders inside #magicCursor, which stays at opacity 0 while
+    // the magic cursor is disabled. The presence of #cursorChip proves that
+    // the page received the text.
+    assertTrue(!!page.shadowRoot.querySelector('#cursorChip'));
+    assertFalse(!!page.shadowRoot.querySelector('#dockedChip'));
+  });
+
   test('PreventsDefaultOnWheelEvent', async function() {
     // WheelEvent needs to be cancelable to allow e.preventDefault() to work.
     const wheelEvent = new WheelEvent('wheel', {cancelable: true});
@@ -190,7 +200,7 @@ function flushTasks(): Promise<void> {
   return new Promise(resolve => realSetTimeout(resolve, 0));
 }
 
-// Long enough to reach the 200px max width of #cursorChip.
+// Long enough to reach the 200px max width of #cursorChip and #dockedChip.
 const LONG_CHIP_TEXT =
     'Scrolling down to view more product details on the page';
 
@@ -202,6 +212,7 @@ suite('MagicCursor', function() {
   const originalInnerWindowWidth = window.innerWidth;
   const originalInnerWindowHeight = window.innerHeight;
   const originalMatchMedia = window.matchMedia;
+  const originalDir = document.documentElement.dir;
 
   suiteSetup(function() {
     loadTimeData.overrideValues({
@@ -250,6 +261,8 @@ suite('MagicCursor', function() {
     });
     // Restore original window match media.
     window.matchMedia = originalMatchMedia;
+    // Restore original text direction.
+    document.documentElement.dir = originalDir;
   });
 
   async function moveCursorAndWait(x: number, y: number): Promise<void> {
@@ -882,6 +895,146 @@ suite('MagicCursor', function() {
             .value);
   });
 
+  test('DockedChipShowsTextBeforeFirstMove', async function() {
+    testRemote.setCursorChip('Navigating');
+    await microtasksFinished();
+    const dockedChip =
+        page.shadowRoot.querySelector<HTMLElement>('#dockedChip');
+    assertTrue(!!dockedChip);
+    assertEquals('Navigating', dockedChip.textContent);
+    // Finish the fade-in, which starts #dockedChip at opacity 0.
+    dockedChip.getAnimations().forEach(animation => animation.finish());
+    // opacityProperty makes checkVisibility() return false if an ancestor has
+    // opacity 0, as #magicCursor has before the first move.
+    assertTrue(dockedChip.checkVisibility(
+        {opacityProperty: true, visibilityProperty: true}));
+    const chipRect = dockedChip.getBoundingClientRect();
+    assertEquals(16, Math.round(chipRect.top));
+    assertEquals(
+        document.documentElement.clientWidth - 16, Math.round(chipRect.right));
+
+    // #cursorChip holds the same text inside #magicCursor, which stays at
+    // opacity 0 until the first move.
+    const cursorChip =
+        page.shadowRoot.querySelector<HTMLElement>('#cursorChip');
+    assertTrue(!!cursorChip);
+    assertFalse(cursorChip.checkVisibility({opacityProperty: true}));
+  });
+
+  function assertDockedChipFadesIn() {
+    const dockedChip =
+        page.shadowRoot.querySelector<HTMLElement>('#dockedChip');
+    assertTrue(!!dockedChip);
+    const [fadeIn] = dockedChip.getAnimations();
+    assertTrue(!!fadeIn);
+    // The fade-in may already have advanced, and checkVisibility() treats any
+    // opacity above 0 as visible, so seek to the start before checking.
+    fadeIn.pause();
+    fadeIn.currentTime = 0;
+    assertFalse(dockedChip.checkVisibility({opacityProperty: true}));
+    fadeIn.finish();
+    assertTrue(dockedChip.checkVisibility({opacityProperty: true}));
+  }
+
+  test('DockedChipFadesInEachTimeItAppears', async function() {
+    testRemote.setCursorChip('Navigating');
+    await microtasksFinished();
+    assertDockedChipFadesIn();
+
+    // Clearing the text removes #dockedChip. The next text renders a new
+    // #dockedChip, which fades in again.
+    testRemote.setCursorChip('');
+    await microtasksFinished();
+    testRemote.setCursorChip('Searching');
+    await microtasksFinished();
+    assertDockedChipFadesIn();
+  });
+
+  test('DockedChipShowsAtTopLeftInRtl', async function() {
+    document.documentElement.dir = 'rtl';
+    testRemote.setCursorChip('Navigating');
+    await microtasksFinished();
+    const dockedChip =
+        page.shadowRoot.querySelector<HTMLElement>('#dockedChip');
+    assertTrue(!!dockedChip);
+    const chipRect = dockedChip.getBoundingClientRect();
+    assertEquals(16, Math.round(chipRect.top));
+    assertEquals(16, Math.round(chipRect.left));
+  });
+
+  function getZIndex(selector: string): number {
+    const element = page.shadowRoot.querySelector<HTMLElement>(selector);
+    assertTrue(!!element);
+    return (element.computedStyleMap().get('z-index') as CSSUnitValue).value;
+  }
+
+  test('DockedChipPaintsAboveBorder', async function() {
+    testRemote.setCursorChip('Navigating');
+    await microtasksFinished();
+    const dockedChipZIndex = getZIndex('#dockedChip');
+    assertTrue(dockedChipZIndex > getZIndex('#border-stroke'));
+    assertTrue(dockedChipZIndex > getZIndex('#border-glow'));
+  });
+
+  test('LongDockedChipTextWrapsAtMaxWidth', async function() {
+    testRemote.setCursorChip(LONG_CHIP_TEXT);
+    await microtasksFinished();
+    const dockedChip =
+        page.shadowRoot.querySelector<HTMLElement>('#dockedChip');
+    assertTrue(!!dockedChip);
+    assertEquals(200, dockedChip.getBoundingClientRect().width);
+    assertTrue(dockedChip.scrollWidth <= dockedChip.clientWidth);
+  });
+
+  test('LongDockedChipFitsNarrowOverlay', async function() {
+    // Layout containment makes the host the containing block of the fixed
+    // #dockedChip, so the 150px host acts as a narrow overlay.
+    page.style.contain = 'layout';
+    page.style.width = '150px';
+    testRemote.setCursorChip(LONG_CHIP_TEXT);
+    await microtasksFinished();
+    const dockedChip =
+        page.shadowRoot.querySelector<HTMLElement>('#dockedChip');
+    assertTrue(!!dockedChip);
+    const hostRect = page.getBoundingClientRect();
+    const chipRect = dockedChip.getBoundingClientRect();
+    assertEquals(Math.round(hostRect.left) + 16, Math.round(chipRect.left));
+    assertEquals(Math.round(hostRect.right) - 16, Math.round(chipRect.right));
+    assertTrue(dockedChip.scrollWidth <= dockedChip.clientWidth);
+  });
+
+  test('DockedChipHidesWhenTextClears', async function() {
+    testRemote.setCursorChip('Navigating');
+    await microtasksFinished();
+    assertTrue(!!page.shadowRoot.querySelector('#dockedChip'));
+
+    testRemote.setCursorChip('');
+    await microtasksFinished();
+    assertFalse(!!page.shadowRoot.querySelector('#dockedChip'));
+  });
+
+  test('DockedChipHidesAfterFirstMove', async function() {
+    testRemote.setCursorChip('Navigating');
+    await microtasksFinished();
+    assertTrue(!!page.shadowRoot.querySelector('#dockedChip'));
+
+    // Check before transitionend fires, because #dockedChip hides and
+    // #cursorChip shows the text when the glide starts.
+    const movePromise = testRemote.moveCursorTo({x: 100, y: 100});
+    await microtasksFinished();
+    assertFalse(!!page.shadowRoot.querySelector('#dockedChip'));
+    const cursorChip =
+        page.shadowRoot.querySelector<HTMLElement>('#cursorChip');
+    assertTrue(!!cursorChip);
+    assertEquals('Navigating', cursorChip.textContent);
+    assertTrue(cursorChip.checkVisibility(
+        {opacityProperty: true, visibilityProperty: true}));
+
+    page.$.magicCursor.dispatchEvent(new Event('transitionend'));
+    await movePromise;
+    assertFalse(!!page.shadowRoot.querySelector('#dockedChip'));
+  });
+
   test('LoadingState_TriggersAfterMoveAndDelay', async function() {
     const mockTimer = new MockTimer();
     mockTimer.install();
@@ -976,6 +1129,22 @@ suite('MagicCursor', function() {
   test('ReducedMotion_SpawnsAtTarget', async function() {
     setReducedMotion(true);
     await verifyInitialCursorMove(500, 500, 0, 0);
+  });
+
+  test('ReducedMotion_DockedChipHidesAfterFirstMove', async function() {
+    setReducedMotion(true);
+    testRemote.setCursorChip('Navigating');
+    await microtasksFinished();
+    assertTrue(!!page.shadowRoot.querySelector('#dockedChip'));
+
+    await moveCursorAndWait(100, 100);
+    assertFalse(!!page.shadowRoot.querySelector('#dockedChip'));
+    const cursorChip =
+        page.shadowRoot.querySelector<HTMLElement>('#cursorChip');
+    assertTrue(!!cursorChip);
+    assertEquals('Navigating', cursorChip.textContent);
+    assertTrue(cursorChip.checkVisibility(
+        {opacityProperty: true, visibilityProperty: true}));
   });
 
   test('ReducedMotion_MoveCursor', async function() {

@@ -36,17 +36,18 @@ export class ActorOverlayAppElement extends CrLitElement {
     return {
       borderGlowVisible_: {type: Boolean},
       cursorChipText_: {type: String},
+      isCursorInitialized_: {type: Boolean},
     };
   }
 
   protected accessor borderGlowVisible_: boolean = false;
   protected accessor cursorChipText_: string = '';
+  private accessor isCursorInitialized_: boolean = false;
 
   private eventTracker_: EventTracker = new EventTracker();
   private listenerIds_: number[] = [];
   private shouldShowCursor_: boolean =
       loadTimeData.getBoolean('isMagicCursorEnabled');
-  private isCursorInitialized_: boolean = false;
   // Timer to start the loading state animation after cursor clicks and
   // movements.
   private loadingTimerId_: number|null = null;
@@ -160,6 +161,14 @@ export class ActorOverlayAppElement extends CrLitElement {
     this.cursorChipText_ = text;
     await this.updateComplete;
     this.updateCursorChipPosition_(this.currentX_, this.currentY_);
+  }
+
+  // When the magic cursor is enabled, #magicCursor and the #cursorChip inside
+  // it stay invisible until the first onMoveCursorTo_() call. Until then,
+  // #dockedChip shows the chip text.
+  protected shouldShowDockedChip_(): boolean {
+    return this.shouldShowCursor_ && !this.isCursorInitialized_ &&
+        !!this.cursorChipText_;
   }
 
   // Moves #cursorChip left of or above the cursor when the chip would go past

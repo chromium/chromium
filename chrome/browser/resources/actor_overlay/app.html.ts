@@ -18,5 +18,8 @@ export function getHtml(this: ActorOverlayAppElement) {
     <div id="cursorChip">${this.cursorChipText_}</div>
   ` : ''}
 </div>
+${this.shouldShowDockedChip_() ? html`
+  <div id="dockedChip">${this.cursorChipText_}</div>
+` : ''}
 <!--_html_template_end_-->`;
 }

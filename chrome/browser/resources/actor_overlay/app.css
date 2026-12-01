@@ -101,10 +101,8 @@
   opacity: 0;
 }
 
-#cursorChip {
-  position: absolute;
-  top: 0;
-  left: 28px;
+#cursorChip,
+#dockedChip {
   width: max-content;
   box-sizing: border-box;
   max-width: 200px;
@@ -115,6 +113,12 @@
   color: var(--google-grey-900);
   font-size: 12px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
+#cursorChip {
+  left: 28px;
+  position: absolute;
+  top: 0;
 }
 
 #cursorChip.left-of-cursor {
@@ -129,6 +133,25 @@
 
 :host(.is-resizing) #cursorChip {
   visibility: hidden;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+#dockedChip {
+  animation: fade-in 200ms ease;
+  inset-block-start: 16px;
+  inset-inline-end: 16px;
+  max-width: min(calc(100% - 32px), 200px);
+  pointer-events: none;
+  position: fixed;
+  z-index: 9999;
 }
 
 /*
