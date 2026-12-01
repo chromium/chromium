@@ -141,15 +141,18 @@ source_set("unit_tests") {
   testonly = true
   sources = [
     "omnibox_autocomplete_controller_unittest.mm",
+    "omnibox_image_fetcher_unittest.mm",
     "omnibox_text_controller_unittest.mm",
     "omnibox_text_model_unittest.mm",
   ]
   deps = [
     ":model",
     ":test_support",
+    "//base",
     "//base/test:test_support",
     "//components/feature_engagement/public",
     "//components/feature_engagement/test:test_support",
+    "//components/image_fetcher/core",
     "//components/omnibox/browser",
     "//components/omnibox/browser:test_support",
     "//components/omnibox/common",
@@ -177,6 +180,8 @@ source_set("unit_tests") {
     "//ios/web/public/test",
     "//ios/web/public/test/fakes",
     "//net",
+    "//services/network:test_support",
+    "//services/network/public/cpp",
     "//testing/gmock",
     "//testing/gtest",
     "//third_party/metrics_proto:metrics_proto_gen",
@@ -185,5 +190,6 @@ source_set("unit_tests") {
     "//ui/base:test_support",
     "//ui/base/mojom",
     "//ui/gfx:test_support",
+    "//url",
   ]
 }

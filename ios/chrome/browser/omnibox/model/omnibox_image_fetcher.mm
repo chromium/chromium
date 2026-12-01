@@ -46,9 +46,11 @@ const CGFloat kFaviconIconSize = 16;
 }
 
 - (void)fetchImage:(GURL)imageURL completion:(void (^)(UIImage*))completion {
-  // As a precaution, don't fetch images from nonstandard schemes.
-  if (!imageURL.SchemeIsHTTPOrHTTPS()) {
+  // As a precaution, don't fetch images from invalid URLs or nonstandard
+  // schemes.
+  if (!imageURL.is_valid() || !imageURL.SchemeIsHTTPOrHTTPS()) {
     completion(nil);
+    return;
   }
 
   NSString* URL = [NSString cr_fromString:imageURL.spec()];
