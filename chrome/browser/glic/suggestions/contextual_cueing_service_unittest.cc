@@ -5,6 +5,8 @@
 #include "chrome/browser/glic/suggestions/contextual_cueing_service.h"
 
 #include "base/command_line.h"
+#include "base/files/file_path.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
@@ -23,6 +25,7 @@
 #include "components/content_extraction/content/browser/inner_text.h"
 #include "components/optimization_guide/core/model_execution/remote_model_execution_common.h"
 #include "components/optimization_guide/core/optimization_guide_permissions_util.h"
+#include "components/page_content_annotations/core/page_content_extraction_types.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_task_environment.h"
@@ -82,6 +85,11 @@ class ContextualCueingServiceTest : public testing::Test {
   }
 
   ContextualCueingService* service() { return service_.get(); }
+
+  page_content_annotations::PageContentExtractionService&
+  page_content_extraction_service() {
+    return page_content_extraction_service_;
+  }
 
   bool IsPageTypeEligibleForContextualSuggestions(const GURL& url) const {
     return service_->IsPageTypeEligibleForContextualSuggestions(url);
@@ -672,6 +680,50 @@ TEST_F(ContextualCueingServiceTest,
       GURL("chrome://context-hub/save_to_memory_bank")));
   EXPECT_FALSE(
       IsPageTypeEligibleForContextualSuggestions(GURL("chrome://settings")));
+}
+
+TEST_F(ContextualCueingServiceTest,
+       ObservesPageContentExtractionWhenDemandDrivenDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kContextualCueingDemandDrivenPageContent);
+
+  InitializeContextualCueingService();
+
+  EXPECT_EQ(
+      page_content_extraction_service()
+          .GetPageContentExtractionEnablementReason(/*is_on_demand=*/false),
+      page_content_annotations::PageContentExtractionEnablementReason::
+          kObserverRegistered);
+}
+
+TEST_F(ContextualCueingServiceTest,
+       DoesNotObservePageContentExtractionWhenDemandDrivenEnabled) {
+  base::test::ScopedFeatureList feature_list{
+      kContextualCueingDemandDrivenPageContent};
+
+  InitializeContextualCueingService();
+
+  EXPECT_EQ(
+      page_content_extraction_service()
+          .GetPageContentExtractionEnablementReason(/*is_on_demand=*/false),
+      page_content_annotations::PageContentExtractionEnablementReason::
+          kDisabled);
+  EXPECT_TRUE(
+      page_content_extraction_service().ShouldEnablePageContentExtraction(
+          /*is_on_demand=*/true));
+}
+
+TEST_F(ContextualCueingServiceTestZeroStateSuggestions,
+       RequestPageContentForPageReturnsNullWithoutExtractionService) {
+  InitializeContextualCueingService();
+  base::test::TestFuture<scoped_refptr<
+      const page_content_annotations::RefCountedAnnotatedPageContent>>
+      future;
+
+  service()->RequestPageContentForPage(web_contents()->GetPrimaryPage(),
+                                       future.GetCallback());
+
+  EXPECT_EQ(nullptr, future.Get());
 }
 
 }  // namespace glic

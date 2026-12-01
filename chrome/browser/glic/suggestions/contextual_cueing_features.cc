@@ -27,6 +27,9 @@ BASE_FEATURE(kEnableAutoOpenGlicSidePanel, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kGlicBrowsingHistoryZeroStateSuggestions,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
+BASE_FEATURE(kContextualCueingDemandDrivenPageContent,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 bool IsContextualCueingEnabled(content::BrowserContext* context) {
   if (!GetGlicProviderSpec(Profile::FromBrowserContext(context))
            .SupportsFeature(GlicFeature::kContextualCueing)) {

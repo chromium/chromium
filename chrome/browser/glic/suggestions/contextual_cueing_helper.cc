@@ -7,6 +7,7 @@
 #include <memory>
 
 #include "base/feature_list.h"
+#include "base/functional/bind.h"
 #include "base/memory/ptr_util.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/strcat.h"
@@ -315,11 +316,19 @@ void ContextualCueingHelper::OnOptimizationGuideCueingMetadata(
     return;
   }
 
+  ContextualCueingPageData::RequestPageContentCallback request_callback;
+  if (base::FeatureList::IsEnabled(kContextualCueingDemandDrivenPageContent)) {
+    request_callback =
+        base::BindOnce(&ContextualCueingService::RequestPageContentForPage,
+                       contextual_cueing_service_->GetWeakPtr());
+  }
+  content::Page& primary_page = web_contents()->GetPrimaryPage();
   ContextualCueingPageData::CreateForPage(
-      web_contents()->GetPrimaryPage(), std::move(*parsed),
+      primary_page, std::move(*parsed),
       base::BindOnce(&ContextualCueingHelper::OnCueingDecision,
-                     weak_ptr_factory_.GetWeakPtr(), std::move(recorder),
-                     document_available_time));
+                     weak_ptr_factory_.GetWeakPtr(), primary_page.GetWeakPtr(),
+                     std::move(recorder), document_available_time),
+      std::move(request_callback));
 }
 
 bool ContextualCueingHelper::IsBrowserBlockingNudges(
@@ -391,16 +400,30 @@ bool ContextualCueingHelper::IsBrowserBlockingNudges(
 }
 
 void ContextualCueingHelper::OnCueingDecision(
+    base::WeakPtr<content::Page> page,
     std::unique_ptr<ScopedNudgeDecisionRecorder> decision_recorder,
     base::TimeTicks document_available_time,
     base::expected<CueingResult, NudgeDecision> decision_result) {
   CHECK_EQ(NudgeDecision::kUnknown, decision_recorder->nudge_decision());
-  if (ContextualCueingPageData::GetForPage(web_contents()->GetPrimaryPage())) {
+  const bool demand_driven =
+      base::FeatureList::IsEnabled(kContextualCueingDemandDrivenPageContent);
+  if (demand_driven) {
+    if (page && ContextualCueingPageData::GetForPage(*page)) {
+      ContextualCueingPageData::DeleteForPage(*page);
+    }
+  } else if (ContextualCueingPageData::GetForPage(
+                 web_contents()->GetPrimaryPage())) {
     ContextualCueingPageData::DeleteForPage(web_contents()->GetPrimaryPage());
   }
 
   if (!decision_result.has_value()) {
     decision_recorder->set_nudge_decision(decision_result.error());
+    return;
+  }
+
+  if (demand_driven && (!page || !page->IsPrimary())) {
+    decision_recorder->set_nudge_decision(
+        NudgeDecision::kNudgeDecisionInterrupted);
     return;
   }
 

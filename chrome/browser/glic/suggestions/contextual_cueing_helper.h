@@ -90,6 +90,7 @@ class ContextualCueingHelper : public content::WebContentsObserver {
       const optimization_guide::OptimizationMetadata& metadata);
 
   void OnCueingDecision(
+      base::WeakPtr<content::Page> page,
       std::unique_ptr<ScopedNudgeDecisionRecorder> decision_recorder,
       base::TimeTicks document_available_time,
       base::expected<CueingResult, NudgeDecision> decision_result);

@@ -80,10 +80,12 @@ CueingResult::~CueingResult() = default;
 ContextualCueingPageData::ContextualCueingPageData(
     content::Page& page,
     optimization_guide::proto::GlicContextualCueingMetadata metadata,
-    CueingDecisionCallback cueing_decision_callback)
+    CueingDecisionCallback cueing_decision_callback,
+    RequestPageContentCallback request_page_content_callback)
     : content::PageUserData<ContextualCueingPageData>(page),
       metadata_(std::move(metadata)),
-      cueing_decision_callback_(std::move(cueing_decision_callback)) {
+      cueing_decision_callback_(std::move(cueing_decision_callback)),
+      request_page_content_callback_(std::move(request_page_content_callback)) {
   FindMatchingConfig();
 }
 
@@ -171,6 +173,14 @@ void ContextualCueingPageData::FindMatchingConfig() {
 #endif  // BUILDFLAG(ENABLE_PDF)
   }
   if (needs_page_content) {
+    if (request_page_content_callback_) {
+      // Post so `PageUserData::CreateForPage` attaches `this` before a
+      // synchronous extraction result triggers `OnCueingDecision`.
+      base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE,
+          base::BindOnce(&ContextualCueingPageData::RequestPageContent,
+                         weak_factory_.GetWeakPtr()));
+    }
     // Wait till the page content is returned.
     return;
   }
@@ -266,6 +276,38 @@ void ContextualCueingPageData::OnPdfPageCountReceived(
   FindMatchingConfig();
 }
 #endif  // BUILDFLAG(ENABLE_PDF)
+
+void ContextualCueingPageData::RequestPageContent() {
+  if (!request_page_content_callback_ || !cueing_decision_callback_) {
+    return;
+  }
+  // Move the callback to the stack because synchronous completion may delete
+  // `this` via `OnCueingDecision`.
+  auto callback = std::move(request_page_content_callback_);
+  std::move(callback).Run(
+      page(), base::BindOnce(&ContextualCueingPageData::OnPageContentResult,
+                             weak_factory_.GetWeakPtr()));
+}
+
+void ContextualCueingPageData::OnPageContentResult(
+    scoped_refptr<
+        const page_content_annotations::RefCountedAnnotatedPageContent>
+        page_content) {
+  if (!cueing_decision_callback_) {
+    return;
+  }
+  if (!page().IsPrimary()) {
+    std::move(cueing_decision_callback_)
+        .Run(base::unexpected(NudgeDecision::kNudgeDecisionInterrupted));
+    return;
+  }
+  if (!page_content) {
+    std::move(cueing_decision_callback_)
+        .Run(base::unexpected(NudgeDecision::kClientConditionsUnmet));
+    return;
+  }
+  OnPageContentExtracted(page_content->data);
+}
 
 void ContextualCueingPageData::OnPageContentExtracted(
     const optimization_guide::proto::AnnotatedPageContent& page_content) {

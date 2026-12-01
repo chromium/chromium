@@ -4,6 +4,7 @@
 
 #include "chrome/browser/glic/suggestions/contextual_cueing_page_data.h"
 
+#include "base/functional/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "chrome/browser/glic/suggestions/contextual_cueing_enums.h"
@@ -12,9 +13,11 @@
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "chrome/test/base/testing_profile.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/test/prerender_test_util.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/test_utils.h"
 #include "content/public/test/web_contents_tester.h"
+#include "third_party/blink/public/common/features.h"
 #include "ui/base/l10n/l10n_util.h"
 
 namespace glic {
@@ -401,6 +404,77 @@ TEST_F(ContextualCueingPageDataTest, AllowedMimeTypesFallbackToSecondConfig) {
   EXPECT_EQ(l10n_util::GetStringUTF8(
                 IDS_GLIC_BUTTON_ENTRYPOINT_ASK_ABOUT_THIS_PAGE_LABEL),
             future.Get().value().cue_label);
+}
+
+namespace {
+
+base::expected<CueingResult, glic::NudgeDecision> EvaluateNullWordCount(
+    content::Page& page,
+    bool* requested_out) {
+  optimization_guide::proto::GlicContextualCueingMetadata metadata;
+  auto* config = metadata.add_cueing_configurations();
+  config->set_cue_label("word count label");
+  auto* cond = config->add_conditions();
+  cond->set_signal(
+      optimization_guide::proto::
+          CONTEXTUAL_CUEING_CLIENT_SIGNAL_CONTENT_LENGTH_WORD_COUNT);
+  cond->set_cueing_operator(
+      optimization_guide::proto::
+          CONTEXTUAL_CUEING_OPERATOR_LESS_THAN_OR_EQUAL_TO);
+  cond->set_int64_threshold(10);
+  base::test::TestFuture<base::expected<CueingResult, glic::NudgeDecision>> f;
+  ContextualCueingPageData::CreateForPage(
+      page, std::move(metadata), f.GetCallback(),
+      base::BindOnce(
+          [](bool* out, content::Page&,
+             ContextualCueingPageData::PageContentCallback cb) {
+            *out = true;
+            std::move(cb).Run(nullptr);
+          },
+          requested_out));
+  return f.Get();
+}
+
+}  // namespace
+
+TEST_F(ContextualCueingPageDataTest,
+       RequestsPageContentWhenNullContentFailsCondition) {
+  bool requested = false;
+
+  auto result =
+      EvaluateNullWordCount(web_contents_->GetPrimaryPage(), &requested);
+
+  EXPECT_TRUE(requested);
+  EXPECT_EQ(result.error(), glic::NudgeDecision::kClientConditionsUnmet);
+}
+
+class ContextualCueingPageDataPrerenderTest
+    : public ContextualCueingPageDataTest {
+ public:
+  ContextualCueingPageDataPrerenderTest() {
+    feature_list_.InitAndDisableFeature(
+        blink::features::kPrerender2MemoryControls);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+TEST_F(ContextualCueingPageDataPrerenderTest,
+       NonPrimaryPageContentCallbackReturnsInterrupted) {
+  content::test::ScopedPrerenderWebContentsDelegate prerender_delegate(
+      *web_contents_);
+  content::WebContentsTester::For(web_contents_.get())
+      ->NavigateAndCommit(GURL("https://example.com/a"));
+  content::RenderFrameHost* non_primary_rfh =
+      content::WebContentsTester::For(web_contents_.get())
+          ->AddPrerenderAndCommitNavigation(GURL("https://example.com/b"));
+  bool requested = false;
+
+  auto result = EvaluateNullWordCount(non_primary_rfh->GetPage(), &requested);
+
+  EXPECT_TRUE(requested);
+  EXPECT_EQ(result.error(), glic::NudgeDecision::kNudgeDecisionInterrupted);
 }
 
 }  // namespace glic

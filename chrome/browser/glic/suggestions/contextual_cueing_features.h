@@ -19,6 +19,7 @@ BASE_DECLARE_FEATURE(kGlicZeroStateSuggestions);
 BASE_DECLARE_FEATURE(kGlicZeroStateSuggestionsPreconnectWithoutCredentials);
 BASE_DECLARE_FEATURE(kEnableAutoOpenGlicSidePanel);
 BASE_DECLARE_FEATURE(kGlicBrowsingHistoryZeroStateSuggestions);
+BASE_DECLARE_FEATURE(kContextualCueingDemandDrivenPageContent);
 
 // Whether contextual cueing is enabled for `context`.
 //

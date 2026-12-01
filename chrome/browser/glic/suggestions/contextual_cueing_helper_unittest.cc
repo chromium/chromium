@@ -31,6 +31,17 @@
 #include "content/public/test/navigation_simulator.h"
 #include "ui/base/unowned_user_data/unowned_user_data_host.h"
 
+#if !BUILDFLAG(IS_ANDROID)
+#include "base/run_loop.h"
+#include "chrome/browser/glic/browser_ui/glic_nudge_controller.h"
+#include "chrome/browser/glic/suggestions/contextual_cueing_page_data.h"
+#include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
+#include "components/optimization_guide/core/optimization_guide_proto_util.h"
+#include "components/optimization_guide/proto/contextual_cueing_metadata.pb.h"
+#include "components/page_content_annotations/core/page_content_extraction_types.h"
+#include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
+#endif  // !BUILDFLAG(IS_ANDROID)
+
 #if BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/ash/test/glic_user_session_test_helper.h"
 #endif  // BUILDFLAG(IS_CHROMEOS)
@@ -137,6 +148,8 @@ class ContextualCueingHelperTest : public ChromeRenderViewHostTestHarness {
     return ContextualCueingHelper::MaybeCreate(&tab_);
   }
 
+  tabs::MockTabInterface* mock_tab() { return &tab_; }
+
  private:
   GlicEnabling::ScopedBypassEnablementChecksForTesting scoped_glic_bypass_;
   // Declared before `tab_` so the host outlives references handed to helpers
@@ -218,6 +231,233 @@ TEST_F(ContextualCueingHelperTest, Committed404Page) {
   navigation_simulator->Commit();
 }
 
+#if !BUILDFLAG(IS_ANDROID)
+using optimization_guide::OptimizationGuideDecisionCallback;
+using optimization_guide::proto::GlicContextualCueingMetadata;
+using page_content_annotations::PageContentExtractionServiceFactory;
+
+class FakeExtractionService
+    : public page_content_annotations::PageContentExtractionService {
+ public:
+  FakeExtractionService()
+      : PageContentExtractionService(nullptr, base::FilePath(), nullptr) {}
+  void GetExtractedPageContentAndEligibilityForPageAsync(
+      content::Page&,
+      GetExtractedPageContentAndEligibilityCallback cb,
+      bool) override {
+    ++request_count;
+    std::move(cb).Run(std::move(next_result));
+    if (on_request) {
+      std::move(on_request).Run();
+    }
+  }
+  int request_count = 0;
+  std::optional<page_content_annotations::ExtractedPageContentResult>
+      next_result;
+  base::OnceClosure on_request;
+};
+
+class StubGlicNudgeController : public GlicNudgeController {
+ public:
+  explicit StubGlicNudgeController(ui::UnownedUserDataHost& host)
+      : scoped_data_(host, *this) {}
+  void SetHorizontalTabsDelegate(GlicSplitButtonDelegate*) override {}
+  void SetVerticalTabsDelegate(GlicSplitButtonDelegate*) override {}
+  void UpdateNudgeLabel(content::WebContents*,
+                        const std::string& label,
+                        std::optional<std::string>,
+                        std::optional<GlicNudgeActivity>,
+                        GlicNudgeActivityCallback) override {
+    last_label = label;
+  }
+  void OnNudgeActivity(GlicNudgeActivity) override {}
+  std::optional<std::string> GetPromptSuggestion() override {
+    return std::nullopt;
+  }
+  void ClearPromptSuggestion() override {}
+  base::WeakPtr<GlicNudgeController> GetWeakPtr() override {
+    return weak_factory_.GetWeakPtr();
+  }
+  std::string last_label;
+
+ private:
+  ui::ScopedUnownedUserData<GlicNudgeController> scoped_data_;
+  base::WeakPtrFactory<StubGlicNudgeController> weak_factory_{this};
+};
+
+class ContextualCueingHelperDemandDrivenTest
+    : public ContextualCueingHelperTest {
+ public:
+  ContextualCueingHelperDemandDrivenTest() {
+    feature_list_.InitWithFeaturesAndParameters(
+        {{kContextualCueing,
+          {{"MinPageCountBetweenNudges", "0"}, {"MinTimeBetweenNudges", "0s"}}},
+         {kContextualCueingDemandDrivenPageContent, {}}},
+        {kGlicZeroStateSuggestions});
+  }
+
+  TestingProfile::TestingFactories GetTestingFactories() const override {
+    return IdentityTestEnvironmentProfileAdaptor::
+        GetIdentityTestEnvironmentFactoriesWithAppendedFactories(
+            {TestingProfile::TestingFactory{
+                 OptimizationGuideKeyedServiceFactory::GetInstance(),
+                 base::BindRepeating(&CreateOptimizationGuideKeyedService)},
+             TestingProfile::TestingFactory{
+                 PageContentExtractionServiceFactory::GetInstance(),
+                 base::BindRepeating([](content::BrowserContext*)
+                                         -> std::unique_ptr<KeyedService> {
+                   return std::make_unique<FakeExtractionService>();
+                 })},
+             TestingProfile::TestingFactory{
+                 ContextualCueingServiceFactory::GetInstance(),
+                 base::BindRepeating([](content::BrowserContext* ctx)
+                                         -> std::unique_ptr<KeyedService> {
+                   auto* p = Profile::FromBrowserContext(ctx);
+                   return std::make_unique<ContextualCueingService>(
+                       /*zero_state_suggestions_enabled=*/false,
+                       PageContentExtractionServiceFactory::GetForProfile(p),
+                       OptimizationGuideKeyedServiceFactory::GetForProfile(p),
+                       nullptr, p->GetPrefs(), nullptr);
+                 })}});
+  }
+
+  FakeExtractionService* SetUpHelperAndHint(
+      const GURL& url,
+      const GlicContextualCueingMetadata& meta_pb) {
+    auto* extraction = static_cast<FakeExtractionService*>(
+        PageContentExtractionServiceFactory::GetForProfile(profile()));
+    tabs::TabLookupFromWebContents::CreateForWebContents(web_contents(),
+                                                         mock_tab());
+    ON_CALL(browser_window_, GetUnownedUserDataHost())
+        .WillByDefault(testing::ReturnRef(browser_host_));
+    ON_CALL(*mock_tab(), GetBrowserWindowInterface())
+        .WillByDefault(Return(&browser_window_));
+    helper_ = CreateContextualCueingHelper();
+    auto* ogks = static_cast<MockOptimizationGuideKeyedService*>(
+        OptimizationGuideKeyedServiceFactory::GetForProfile(profile()));
+    ON_CALL(*ogks, CanApplyOptimization(
+                       url, optimization_guide::proto::GLIC_CONTEXTUAL_CUEING,
+                       testing::An<OptimizationGuideDecisionCallback>()))
+        .WillByDefault([meta_pb](const GURL&,
+                                 optimization_guide::proto::OptimizationType,
+                                 OptimizationGuideDecisionCallback c) {
+          optimization_guide::OptimizationMetadata meta;
+          meta.set_any_metadata(optimization_guide::AnyWrapProto(meta_pb));
+          std::move(c).Run(optimization_guide::OptimizationGuideDecision::kTrue,
+                           meta);
+        });
+    return extraction;
+  }
+
+  void TearDown() override {
+    helper_.reset();
+    ContextualCueingHelperTest::TearDown();
+  }
+
+  void NavigateAndEvaluate(const GURL& url) {
+    content::NavigationSimulator::NavigateAndCommitFromBrowser(web_contents(),
+                                                               url);
+    helper_->PrimaryMainDocumentElementAvailable();
+  }
+
+ protected:
+  ui::UnownedUserDataHost browser_host_;
+  testing::NiceMock<MockBrowserWindowInterface> browser_window_;
+  StubGlicNudgeController nudge_controller_{browser_host_};
+  std::unique_ptr<ContextualCueingHelper> helper_;
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+TEST_F(ContextualCueingHelperDemandDrivenTest,
+       SkipsExtractionWithoutWordCountCondition) {
+  GlicContextualCueingMetadata meta;
+  meta.add_cueing_configurations()->set_cue_label("static cue");
+  auto* extraction = SetUpHelperAndHint(GURL("https://example.com/a"), meta);
+
+  NavigateAndEvaluate(GURL("https://example.com/a"));
+
+  EXPECT_EQ(extraction->request_count, 0);
+  EXPECT_FALSE(nudge_controller_.last_label.empty());
+}
+
+TEST_F(ContextualCueingHelperDemandDrivenTest,
+       ExtractsOnDemandWhenCueRequiresWordCount) {
+  GlicContextualCueingMetadata meta;
+  auto* cfg = meta.add_cueing_configurations();
+  cfg->set_cue_label("wc cue");
+  auto* cond = cfg->add_conditions();
+  cond->set_signal(
+      optimization_guide::proto::
+          CONTEXTUAL_CUEING_CLIENT_SIGNAL_CONTENT_LENGTH_WORD_COUNT);
+  cond->set_cueing_operator(
+      optimization_guide::proto::
+          CONTEXTUAL_CUEING_OPERATOR_GREATER_THAN_OR_EQUAL_TO);
+  cond->set_int64_threshold(3);
+  auto* extraction = SetUpHelperAndHint(GURL("https://example.com/b"), meta);
+  auto apc = base::MakeRefCounted<
+      page_content_annotations::RefCountedAnnotatedPageContent>();
+  apc->data.mutable_root_node()
+      ->mutable_content_attributes()
+      ->mutable_text_data()
+      ->set_text_content("one two three four");
+  extraction->next_result.emplace(apc, base::Time::Now(),
+                                  /*is_eligible_for_server_upload=*/true,
+                                  std::vector<uint8_t>());
+
+  base::RunLoop run_loop;
+  extraction->on_request = run_loop.QuitClosure();
+
+  NavigateAndEvaluate(GURL("https://example.com/b"));
+  run_loop.Run();
+
+  EXPECT_EQ(extraction->request_count, 1);
+  EXPECT_FALSE(nudge_controller_.last_label.empty());
+  EXPECT_EQ(
+      ContextualCueingPageData::GetForPage(web_contents()->GetPrimaryPage()),
+      nullptr);
+}
+
+TEST_F(ContextualCueingHelperDemandDrivenTest,
+       SyncNullExtractionDeletesPageDataAndReportsSameDocPageLoad) {
+  base::test::ScopedFeatureList quiet_loads_feature;
+  quiet_loads_feature.InitWithFeaturesAndParameters(
+      {{kContextualCueing,
+        {{"MinPageCountBetweenNudges", "1"}, {"MinTimeBetweenNudges", "0s"}}},
+       {kContextualCueingDemandDrivenPageContent, {}}},
+      {kGlicZeroStateSuggestions});
+  GlicContextualCueingMetadata meta;
+  auto* cfg = meta.add_cueing_configurations();
+  cfg->set_cue_label("wc cue");
+  auto* cond = cfg->add_conditions();
+  cond->set_signal(
+      optimization_guide::proto::
+          CONTEXTUAL_CUEING_CLIENT_SIGNAL_CONTENT_LENGTH_WORD_COUNT);
+  cond->set_cueing_operator(
+      optimization_guide::proto::
+          CONTEXTUAL_CUEING_OPERATOR_GREATER_THAN_OR_EQUAL_TO);
+  cond->set_int64_threshold(3);
+  auto* extraction = SetUpHelperAndHint(GURL("https://example.com/c"), meta);
+  auto* service = ContextualCueingServiceFactory::GetForProfile(profile());
+  service->CueingNudgeShown(GURL("https://other.com/a"));
+  base::RunLoop run_loop;
+  extraction->on_request = run_loop.QuitClosure();
+
+  NavigateAndEvaluate(GURL("https://example.com/c"));
+  run_loop.Run();
+  content::NavigationSimulator::CreateRendererInitiated(
+      GURL("https://example.com/c/1"), main_rfh())
+      ->CommitSameDocument();
+
+  EXPECT_EQ(extraction->request_count, 1);
+  EXPECT_EQ(
+      ContextualCueingPageData::GetForPage(web_contents()->GetPrimaryPage()),
+      nullptr);
+  EXPECT_EQ(service->CanShowNudge(GURL("https://other.com/b")),
+            NudgeDecision::kSuccess);
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 }  // namespace
 }  // namespace glic

@@ -5,11 +5,14 @@
 #ifndef CHROME_BROWSER_GLIC_SUGGESTIONS_CONTEXTUAL_CUEING_PAGE_DATA_H_
 #define CHROME_BROWSER_GLIC_SUGGESTIONS_CONTEXTUAL_CUEING_PAGE_DATA_H_
 
+#include "base/functional/callback.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/types/expected.h"
 #include "build/build_config.h"
 #include "chrome/browser/glic/suggestions/contextual_cueing_enums.h"
 #include "components/optimization_guide/proto/contextual_cueing_metadata.pb.h"
 #include "components/optimization_guide/proto/features/common_quality_data.pb.h"
+#include "components/page_content_annotations/core/page_content_extraction_types.h"
 #include "components/pdf/common/constants.h"
 #include "content/public/browser/page_user_data.h"
 #include "pdf/buildflags.h"
@@ -62,6 +65,11 @@ class ContextualCueingPageData
  public:
   using CueingDecisionCallback =
       base::OnceCallback<void(base::expected<CueingResult, NudgeDecision>)>;
+  using PageContentCallback = base::OnceCallback<void(
+      scoped_refptr<
+          const page_content_annotations::RefCountedAnnotatedPageContent>)>;
+  using RequestPageContentCallback =
+      base::OnceCallback<void(content::Page&, PageContentCallback)>;
 
   ContextualCueingPageData(const ContextualCueingPageData&) = delete;
   ContextualCueingPageData& operator=(const ContextualCueingPageData&) = delete;
@@ -99,7 +107,18 @@ class ContextualCueingPageData
   ContextualCueingPageData(
       content::Page& page,
       optimization_guide::proto::GlicContextualCueingMetadata metadata,
-      CueingDecisionCallback cueing_decision_callback);
+      CueingDecisionCallback cueing_decision_callback,
+      RequestPageContentCallback request_page_content_callback = {});
+
+  // Requests page content on demand asynchronously once `this` is attached to
+  // `page()`.
+  void RequestPageContent();
+
+  // Invoked when an on-demand page content request completes.
+  void OnPageContentResult(
+      scoped_refptr<
+          const page_content_annotations::RefCountedAnnotatedPageContent>
+          page_content);
 
   // Finds the matching config that passes all the conditions. Requests and
   // waits for any client-signals when needed.
@@ -134,6 +153,8 @@ class ContextualCueingPageData
   std::optional<WordCountInfo> page_content_word_count_info_;
 
   CueingDecisionCallback cueing_decision_callback_;
+
+  RequestPageContentCallback request_page_content_callback_;
 
   base::WeakPtrFactory<ContextualCueingPageData> weak_factory_{this};
 
