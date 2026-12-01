@@ -4,7 +4,6 @@
 
 #include "ui/views/controls/tree/tree_view.h"
 
-#include <numeric>
 #include <set>
 #include <string>
 #include <utility>
@@ -152,8 +151,6 @@ class TreeViewTest : public ViewsTestBase {
   UniqueWidgetPtr widget_;
 
  private:
-  std::string InternalNodeAsString(TreeView::InternalNode* node);
-
   TreeModelNode* GetNodeByTitleImpl(TreeModelNode* node,
                                     const std::u16string& title);
 
@@ -204,7 +201,7 @@ TreeModelNode* TreeViewTest::Add(TreeModelNode* parent,
 }
 
 std::string TreeViewTest::TreeViewContentsAsString() {
-  return InternalNodeAsString(&tree()->root_);
+  return tree()->GetContentsAsStringForTesting();
 }
 
 bool TreeViewTest::FiredAccessibilityEvent(
@@ -282,7 +279,8 @@ std::string TreeViewTest::GetEditingNodeTitle() {
 }
 
 AXVirtualView* TreeViewTest::GetRootAccessibilityView() const {
-  return tree()->root_.accessibility_view();
+  const auto& children = tree()->GetViewAccessibility().virtual_children();
+  return children.empty() ? nullptr : children.front().get();
 }
 
 ViewAXPlatformNodeDelegate* TreeViewTest::GetTreeAccessibilityView() const {
@@ -367,20 +365,6 @@ TreeModelNode* TreeViewTest::GetNodeByTitleImpl(TreeModelNode* node,
     }
   }
   return nullptr;
-}
-
-std::string TreeViewTest::InternalNodeAsString(TreeView::InternalNode* node) {
-  std::string result = base::UTF16ToASCII(node->model_node()->GetTitle());
-  if (node->is_expanded() && !node->children().empty()) {
-    result += std::accumulate(
-                  node->children().cbegin() + 1, node->children().cend(),
-                  " [" + InternalNodeAsString(node->children().front().get()),
-                  [this](const std::string& str, const auto& child) {
-                    return str + " " + InternalNodeAsString(child.get());
-                  }) +
-              "]";
-  }
-  return result;
 }
 
 // Verify properties are accessible via metadata.

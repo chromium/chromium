@@ -2,36 +2,32 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "ui/base/models/tree_node_model.h"
+#include "ui/base/models/tree_model.h"
 
 #include <memory>
 #include <string>
 
-#include "base/compiler_specific.h"
 #include "base/scoped_observation.h"
 #include "base/strings/stringprintf.h"
-#include "base/strings/utf_string_conversions.h"
 #include "base/test/gtest_util.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "ui/base/models/tree_model.h"
-
-using base::ASCIIToUTF16;
 
 namespace ui {
 
-class TreeNodeModelTest : public testing::Test, public TreeModelObserver {
+class TreeModelTest : public testing::Test, public TreeModelObserver {
  public:
-  TreeNodeModelTest() = default;
+  TreeModelTest() = default;
 
-  TreeNodeModelTest(const TreeNodeModelTest&) = delete;
-  TreeNodeModelTest& operator=(const TreeNodeModelTest&) = delete;
+  TreeModelTest(const TreeModelTest&) = delete;
+  TreeModelTest& operator=(const TreeModelTest&) = delete;
 
-  ~TreeNodeModelTest() override = default;
+  ~TreeModelTest() override = default;
 
  protected:
   std::string GetObserverCountStateAndClear() {
     std::string result(base::StringPrintf("added=%d removed=%d changed=%d",
-        added_count_, removed_count_, changed_count_));
+                                          added_count_, removed_count_,
+                                          changed_count_));
     added_count_ = removed_count_ = changed_count_ = 0;
     return result;
   }
@@ -57,8 +53,6 @@ class TreeNodeModelTest : public testing::Test, public TreeModelObserver {
   int changed_count_ = 0;
 };
 
-using TestNode = TreeNodeWithValue<int>;
-
 // Verifies if the model is properly adding a new node in the tree and
 // notifying the observers.
 // The tree looks like this:
@@ -67,7 +61,7 @@ using TestNode = TreeNodeWithValue<int>;
 //     +-- foo1
 //     +-- foo2
 // +-- child2
-TEST_F(TreeNodeModelTest, AddNode) {
+TEST_F(TreeModelTest, AddNode) {
   TreeModel model(std::make_unique<TreeModelNode>());
   TreeModelNode* root = model.GetRoot();
   base::ScopedObservation<TreeModel, TreeModelObserver> observation(this);
@@ -92,7 +86,7 @@ TEST_F(TreeNodeModelTest, AddNode) {
 
 // Verifies if the model is properly removing a node from the tree
 // and notifying the observers.
-TEST_F(TreeNodeModelTest, RemoveNode) {
+TEST_F(TreeModelTest, RemoveNode) {
   auto root_node = std::make_unique<TreeModelNode>();
   TreeModelNode* child1 = root_node->Add(std::make_unique<TreeModelNode>(), 0);
   TreeModel model(std::move(root_node));
@@ -116,7 +110,7 @@ TEST_F(TreeNodeModelTest, RemoveNode) {
 // +-- child1
 //     +-- foo1
 // +-- child2
-TEST_F(TreeNodeModelTest, GetIndexOf) {
+TEST_F(TreeModelTest, GetIndexOf) {
   TreeModelNode root;
 
   TreeModelNode* child1 = root.Add(std::make_unique<TreeModelNode>(), 0);
@@ -141,7 +135,7 @@ TEST_F(TreeNodeModelTest, GetIndexOf) {
 
 // Makes sure that we are notified when the node is renamed,
 // also makes sure the node is properly renamed.
-TEST_F(TreeNodeModelTest, SetTitle) {
+TEST_F(TreeModelTest, SetTitle) {
   TreeModel model(std::make_unique<TreeModelNode>(u"root"));
   TreeModelNode* root = model.GetRoot();
   base::ScopedObservation<TreeModel, TreeModelObserver> observation(this);
@@ -153,7 +147,7 @@ TEST_F(TreeNodeModelTest, SetTitle) {
   EXPECT_EQ(title, root->GetTitle());
 }
 
-TEST_F(TreeNodeModelTest, BasicOperations) {
+TEST_F(TreeModelTest, BasicOperations) {
   TreeModel model(std::make_unique<TreeModelNode>());
   TreeModelNode* root = model.GetRoot();
   EXPECT_EQ(0u, root->children().size());
@@ -174,7 +168,7 @@ TEST_F(TreeNodeModelTest, BasicOperations) {
   EXPECT_EQ(0u, root->children().size());
 }
 
-TEST_F(TreeNodeModelTest, PlaceholderAccessibleTitle) {
+TEST_F(TreeModelTest, PlaceholderAccessibleTitle) {
   auto root_node = std::make_unique<TreeModelNode>();
   root_node->SetPlaceholderAccessibleTitle(u"unnamed");
   TreeModel model(std::move(root_node));
@@ -190,7 +184,7 @@ TEST_F(TreeNodeModelTest, PlaceholderAccessibleTitle) {
   EXPECT_EQ(u"unnamed", root->GetAccessibleTitle());
 }
 
-TEST_F(TreeNodeModelTest, OwnershipInvariants) {
+TEST_F(TreeModelTest, OwnershipInvariants) {
   EXPECT_CHECK_DEATH(TreeModel(nullptr));
 
   TreeModel model_a(std::make_unique<TreeModelNode>(u"a"));
@@ -207,55 +201,6 @@ TEST_F(TreeNodeModelTest, OwnershipInvariants) {
       model_a.Add(child_b, std::make_unique<TreeModelNode>(u"wrong_model")));
   EXPECT_CHECK_DEATH(model_a.Remove(child_b));
   EXPECT_CHECK_DEATH(model_a.SetTitle(child_b, u"wrong_model"));
-}
-
-TEST_F(TreeNodeModelTest, ReorderChildren) {
-  TestNode root;
-
-  TestNode* child0 = root.Add(std::make_unique<TestNode>(), 0);
-  TestNode* child1 = root.Add(std::make_unique<TestNode>(), 1);
-  TestNode* child2 = root.Add(std::make_unique<TestNode>(), 2);
-  TestNode* child3 = root.Add(std::make_unique<TestNode>(), 3);
-
-  ASSERT_EQ(4u, root.children().size());
-  ASSERT_EQ(child0, root.children()[0].get());
-  ASSERT_EQ(child1, root.children()[1].get());
-  ASSERT_EQ(child2, root.children()[2].get());
-  ASSERT_EQ(child3, root.children()[3].get());
-
-  root.ReorderChildren({3, 1, 2, 0});
-
-  ASSERT_EQ(4u, root.children().size());
-  EXPECT_EQ(child3, root.children()[0].get());
-  EXPECT_EQ(child1, root.children()[1].get());
-  EXPECT_EQ(child2, root.children()[2].get());
-  EXPECT_EQ(child0, root.children()[3].get());
-}
-
-TEST_F(TreeNodeModelTest, SortChildren) {
-  TestNode root;
-
-  TestNode* child3 = root.Add(std::make_unique<TestNode>(3), 0);
-  TestNode* child1 = root.Add(std::make_unique<TestNode>(1), 1);
-  TestNode* child2 = root.Add(std::make_unique<TestNode>(2), 2);
-  TestNode* child0 = root.Add(std::make_unique<TestNode>(0), 3);
-
-  ASSERT_EQ(4u, root.children().size());
-  ASSERT_EQ(child3, root.children()[0].get());
-  ASSERT_EQ(child1, root.children()[1].get());
-  ASSERT_EQ(child2, root.children()[2].get());
-  ASSERT_EQ(child0, root.children()[3].get());
-
-  root.SortChildren([](const std::unique_ptr<TestNode>& lhs,
-                       const std::unique_ptr<TestNode>& rhs) {
-    return lhs->value < rhs->value;
-  });
-
-  ASSERT_EQ(4u, root.children().size());
-  EXPECT_EQ(child0, root.children()[0].get());
-  EXPECT_EQ(child1, root.children()[1].get());
-  EXPECT_EQ(child2, root.children()[2].get());
-  EXPECT_EQ(child3, root.children()[3].get());
 }
 
 }  // namespace ui

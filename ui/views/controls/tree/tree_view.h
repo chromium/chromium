@@ -6,14 +6,13 @@
 #define UI_VIEWS_CONTROLS_TREE_TREE_VIEW_H_
 
 #include <memory>
+#include <optional>
 #include <string>
-#include <vector>
 
 #include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
 #include "ui/base/models/image_model.h"
 #include "ui/base/models/tree_model.h"
-#include "ui/base/models/tree_node_model.h"
 #include "ui/base/mojom/menu_source_type.mojom-forward.h"
 #include "ui/gfx/font_list.h"
 #include "ui/gfx/image/image_skia.h"
@@ -241,67 +240,7 @@ class VIEWS_EXPORT TreeView : public View,
 
   // InternalNode is used to track information about the set of nodes displayed
   // by TreeViewViews.
-  class InternalNode : public ui::TreeNode<InternalNode> {
-   public:
-    InternalNode();
-
-    InternalNode(const InternalNode&) = delete;
-    InternalNode& operator=(const InternalNode&) = delete;
-
-    ~InternalNode() override;
-
-    // Resets the state from |node|.
-    void Reset(ui::TreeModelNode* node);
-
-    // The model node this InternalNode represents.
-    ui::TreeModelNode* model_node() { return model_node_; }
-
-    // Gets or sets a virtual accessibility view that is used to expose
-    // information about this node to assistive software.
-    void set_accessibility_view(AXVirtualView* accessibility_view) {
-      accessibility_view_ = accessibility_view;
-    }
-    AXVirtualView* accessibility_view() const { return accessibility_view_; }
-
-    // Whether the node is expanded.
-    void set_is_expanded(bool expanded);
-    bool is_expanded() const { return is_expanded_; }
-    void SetAccessibleIsExpanded(bool expanded);
-
-    // Whether children have been loaded.
-    void set_loaded_children(bool value) { loaded_children_ = value; }
-    bool loaded_children() const { return loaded_children_; }
-
-    // Width needed to display the string.
-    void set_text_width(int width) { text_width_ = width; }
-    int text_width() const { return text_width_; }
-
-    // Returns the total number of descendants (including this node).
-    size_t NumExpandedNodes() const;
-
-    void UpdateAccessibleName();
-
-    // Returns the max width of all descendants (including this node). |indent|
-    // is how many pixels each child is indented and |depth| is the depth of
-    // this node from its parent. The tree this node is being placed inside is
-    // |tree|.
-    int GetMaxWidth(TreeView* tree, int indent, int depth);
-
-   private:
-    // The node from the model.
-    raw_ptr<ui::TreeModelNode> model_node_ = nullptr;
-
-    // A virtual accessibility view that is used to expose information about
-    // this node to assistive software. The view is owned by the Views system.
-    raw_ptr<AXVirtualView> accessibility_view_ = nullptr;
-
-    // Whether the children have been loaded.
-    bool loaded_children_ = false;
-
-    bool is_expanded_ = false;
-
-    int text_width_ = 0;
-  };
+  class InternalNode;
 
   // Used by GetInternalNodeForModelNode.
   enum class CreateType {
@@ -463,6 +402,9 @@ class VIEWS_EXPORT TreeView : public View,
   // Sets whether a focus indicator is visible on this control or not.
   void SetHasFocusIndicator(bool);
 
+  // Returns a string representation of the internal node hierarchy for testing.
+  std::string GetContentsAsStringForTesting() const;
+
   // The model, may be null.
   raw_ptr<ui::TreeModel> model_ = nullptr;
 
@@ -470,7 +412,7 @@ class VIEWS_EXPORT TreeView : public View,
   ui::ImageModel folder_icon_;
 
   // The root node.
-  InternalNode root_;
+  std::unique_ptr<InternalNode> root_;
 
   // The selected node, may be null.
   raw_ptr<InternalNode> selected_node_ = nullptr;

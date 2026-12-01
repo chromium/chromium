@@ -4,15 +4,37 @@
 
 #include "ui/base/models/tree_node_iterator.h"
 
+#include <memory>
+#include <utility>
+#include <vector>
+
 #include "base/functional/bind.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "ui/base/models/tree_node_model.h"
 
 namespace ui {
 
 namespace {
 
-using TestNode = TreeNodeWithValue<int>;
+class TestNode {
+ public:
+  TestNode() = default;
+  explicit TestNode(int value) : value(value) {}
+
+  TestNode* Add(std::unique_ptr<TestNode> child) {
+    TestNode* ptr = child.get();
+    children_.push_back(std::move(child));
+    return ptr;
+  }
+
+  const std::vector<std::unique_ptr<TestNode>>& children() const {
+    return children_;
+  }
+
+  int value = 0;
+
+ private:
+  std::vector<std::unique_ptr<TestNode>> children_;
+};
 
 bool PruneOdd(TestNode* node) {
   return node->value % 2;
@@ -24,11 +46,11 @@ bool PruneEven(TestNode* node) {
 
 TEST(TreeNodeIteratorTest, Basic) {
   TestNode root;
-  root.Add(std::make_unique<TestNode>(), 0);
-  root.Add(std::make_unique<TestNode>(), 1);
-  TestNode* f3 = root.Add(std::make_unique<TestNode>(), 2);
-  TestNode* f4 = f3->Add(std::make_unique<TestNode>(), 0);
-  f4->Add(std::make_unique<TestNode>(), 0);
+  root.Add(std::make_unique<TestNode>());
+  root.Add(std::make_unique<TestNode>());
+  TestNode* f3 = root.Add(std::make_unique<TestNode>());
+  TestNode* f4 = f3->Add(std::make_unique<TestNode>());
+  f4->Add(std::make_unique<TestNode>());
 
   TreeNodeIterator<TestNode> iterator(&root);
   ASSERT_TRUE(iterator.has_next());
@@ -56,12 +78,12 @@ TEST(TreeNodeIteratorTest, Basic) {
 //       + 7
 TEST(TreeNodeIteratorTest, Prune) {
   TestNode root;
-  root.Add(std::make_unique<TestNode>(1), 0);
-  root.Add(std::make_unique<TestNode>(2), 1);
-  TestNode* f3 = root.Add(std::make_unique<TestNode>(3), 2);
-  TestNode* f4 = f3->Add(std::make_unique<TestNode>(4), 0);
-  f4->Add(std::make_unique<TestNode>(5), 0);
-  f3->Add(std::make_unique<TestNode>(7), 1);
+  root.Add(std::make_unique<TestNode>(1));
+  root.Add(std::make_unique<TestNode>(2));
+  TestNode* f3 = root.Add(std::make_unique<TestNode>(3));
+  TestNode* f4 = f3->Add(std::make_unique<TestNode>(4));
+  f4->Add(std::make_unique<TestNode>(5));
+  f3->Add(std::make_unique<TestNode>(7));
 
   TreeNodeIterator<TestNode> odd_iterator(&root,
                                           base::BindRepeating(&PruneOdd));
