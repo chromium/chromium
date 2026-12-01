@@ -133,6 +133,11 @@ BASE_DECLARE_FEATURE(kAutofillTrackPasswordFieldsIos);
 BASE_DECLARE_FEATURE(kAutofillThrottleFilteredDocumentFormScanIos);
 extern const base::FeatureParam<int> kAutofillFilteredDocumentFormScanPeriodMs;
 
+// Routes Autofill form activity (`focus`, `blur`, `input`, `change`) and user
+// gesture verification through `web::InputEventManager` instead of trusting
+// renderer `evt.isTrusted` or tab-global `is_user_interacting()`.
+BASE_DECLARE_FEATURE(kAutofillUseInputEventManager);
+
 // Returns true if Autofill suggestions are routed through
 // `BrowserAutofillManager` and `AutofillSuggestionControllerIOS`.
 inline bool IsAutofillBAMSuggestionFlowEnabled() {

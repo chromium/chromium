@@ -3438,6 +3438,21 @@
             ]
         }
     ],
+    "AutofillUseInputEventManager": [
+        {
+            "platforms": [
+                "ios"
+            ],
+            "experiments": [
+                {
+                    "name": "Disabled",
+                    "disable_features": [
+                        "AutofillUseInputEventManager"
+                    ]
+                }
+            ]
+        }
+    ],
     "AutofillWipeInvalidNameStructure": [
         {
             "platforms": [

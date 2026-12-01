@@ -109,3 +109,5 @@ BASE_FEATURE(kAutofillThrottleFilteredDocumentFormScanIos,
 extern const base::FeatureParam<int> kAutofillFilteredDocumentFormScanPeriodMs =
     {&kAutofillThrottleFilteredDocumentFormScanIos,
      /*name=*/"period-ms", /*default_value=*/250};
+
+BASE_FEATURE(kAutofillUseInputEventManager, base::FEATURE_DISABLED_BY_DEFAULT);
