@@ -40,6 +40,8 @@
 #if BUILDFLAG(IS_CHROMEOS)
 #include "ash/constants/ash_features.h"
 #include "chromeos/dbus/power/power_manager_client.h"
+#include "chromeos/dbus/power_manager/battery_saver.pb.h"
+#include "chromeos/dbus/power_manager/power_supply_properties.pb.h"
 #endif
 
 namespace performance_manager::user_tuning {

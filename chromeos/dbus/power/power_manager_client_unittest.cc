@@ -20,6 +20,7 @@
 #include "base/test/test_future.h"
 #include "base/unguessable_token.h"
 #include "chromeos/dbus/power_manager/backlight.pb.h"
+#include "chromeos/dbus/power_manager/battery_saver.pb.h"
 #include "chromeos/dbus/power_manager/suspend.pb.h"
 #include "chromeos/dbus/power_manager/thermal.pb.h"
 #include "dbus/mock_bus.h"

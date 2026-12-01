@@ -9,8 +9,9 @@ assert(is_chromeos, "Non-Chrome-OS builds cannot depend on //chromeos")
 component("power") {
   defines = [ "IS_DBUS_POWER_IMPL" ]
 
+  public_deps = [ ":power_manager_proto" ]
+
   deps = [
-    ":power_manager_proto",
     "//ash/constants",
     "//base",
     "//chromeos/dbus/common",

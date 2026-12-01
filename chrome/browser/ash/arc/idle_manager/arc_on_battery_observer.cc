@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ash/arc/idle_manager/arc_on_battery_observer.h"
 
+#include "chromeos/dbus/power_manager/power_supply_properties.pb.h"
+
 namespace arc {
 
 ArcOnBatteryObserver::ArcOnBatteryObserver()
