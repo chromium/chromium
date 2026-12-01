@@ -4,6 +4,7 @@
 
 #include "chrome/browser/glic/gemini_enterprise/geic_guest_url.h"
 
+#include <algorithm>
 #include <iterator>
 #include <optional>
 #include <string>
@@ -27,6 +28,107 @@
 namespace geic {
 
 namespace {
+
+constexpr std::string_view kSidePanelPath = "/side-panel";
+constexpr std::string_view kWorkMountSegment = "work";
+constexpr std::string_view kGeminiEnterpriseMountSegment = "gemini-enterprise";
+constexpr std::string_view kUserMountSegment = "u";
+
+// Returns the client type for bare `/side-panel` from `host`. Kept separate
+// from `GetGeicSkillsPath()`'s `kGeminiAtWorkHostDefaultMounts` because
+// `SkillsUrl()` intentionally treats only `gemini.cloud.google` and
+// `gemini.google.com` as mountless/work hosts (preserving `/r/skills` on
+// `enterprise.gemini.{google.com,cloud.google}`), whereas bare `/side-panel`
+// routes root catch-all hosts (`enterprise.gemini.{google.com,cloud.google}`,
+// `gemini.cloud.google`) to Gemini Agent and `gemini.google.com` away from GE
+// Classic.
+GeicGuestClientType GetBareSidePanelClientType(std::string_view host) {
+  static constexpr auto kBareSidePanelClientTypes =
+      base::MakeFixedFlatMap<std::string_view, GeicGuestClientType>({
+          {"enterprise.gemini.cloud.google", GeicGuestClientType::kGeminiAgent},
+          {"enterprise.gemini.google.com", GeicGuestClientType::kGeminiAgent},
+          {"gemini.cloud.google", GeicGuestClientType::kGeminiAgent},
+          {"gemini.google.com", GeicGuestClientType::kUnrecognized},
+      });
+  if (const GeicGuestClientType* client_type =
+          base::FindOrNull(kBareSidePanelClientTypes, host)) {
+    return *client_type;
+  }
+  return GeicGuestClientType::kClassic;
+}
+
+// Matches standalone Gemini Agent CID landing path prefixes of the form
+// `/[work|gemini-enterprise][/u/<n>][/<location>]/cid/<cid>` (without a
+// trailing slash).
+const re2::RE2& GetGeminiAgentCidPathPattern() {
+  static const base::NoDestructor<re2::RE2> kPattern(
+      R"(^(?:/work|/gemini-enterprise)?(?:/u/\d+)?(?:/[^/]+)?/cid/[^/]+$)");
+  return *kPattern;
+}
+
+std::string_view StripSingleTrailingSlash(std::string_view path) {
+  if (path.size() > 1 && path.ends_with('/')) {
+    path.remove_suffix(1);
+  }
+  return path;
+}
+
+bool IsGeminiAgentSidePanelPrefix(std::string_view prefix) {
+  if (!prefix.starts_with('/')) {
+    return false;
+  }
+
+  // CID-scoped Gemini Agent routes: `<prefix>/cid/<cid>/side-panel` (e.g.
+  // `/gemini-enterprise/cid/<cid>/side-panel`, `/work/cid/<cid>/side-panel`,
+  // `/cid/<cid>/side-panel`, `/work/us/cid/<cid>/side-panel`).
+  if (re2::RE2::FullMatch(prefix, GetGeminiAgentCidPathPattern())) {
+    return true;
+  }
+
+  // Mount-scoped Gemini Agent routes without a CID: `/work/side-panel`,
+  // `/work/u/<n>/side-panel`, `/u/<n>/side-panel`, and `/gemini-enterprise/...`
+  // equivalents. Require at least an optional mount prefix or a `u/<digits>`
+  // segment, with no empty or trailing segments.
+  std::vector<std::string_view> segments = base::SplitStringPiece(
+      prefix.substr(1), "/", base::KEEP_WHITESPACE, base::SPLIT_WANT_ALL);
+  auto it = segments.begin();
+  bool has_mount = false;
+  if (it != segments.end() &&
+      (*it == kWorkMountSegment || *it == kGeminiEnterpriseMountSegment)) {
+    has_mount = true;
+    ++it;
+  }
+  bool has_user = false;
+  if (std::distance(it, segments.end()) == 2 && *it == kUserMountSegment &&
+      !std::next(it)->empty() &&
+      std::ranges::all_of(*std::next(it), base::IsAsciiDigit<char>)) {
+    has_user = true;
+    it = segments.end();
+  }
+  return (has_mount || has_user) && it == segments.end();
+}
+
+GeicGuestClientType ClassifyGuestClientUrl(const GURL& url) {
+  if (!url.is_valid() || !url.SchemeIsHTTPOrHTTPS()) {
+    return GeicGuestClientType::kUnrecognized;
+  }
+
+  const std::string_view path = StripSingleTrailingSlash(url.path());
+
+  if (path == kSidePanelPath) {
+    return GetBareSidePanelClientType(url.host());
+  }
+
+  if (!path.ends_with(kSidePanelPath)) {
+    return GeicGuestClientType::kUnrecognized;
+  }
+
+  const std::string_view prefix =
+      path.substr(0, path.size() - kSidePanelPath.size());
+  return IsGeminiAgentSidePanelPrefix(prefix)
+             ? GeicGuestClientType::kGeminiAgent
+             : GeicGuestClientType::kUnrecognized;
+}
 
 struct UnwrappedGuestUrl {
   GURL url;
@@ -178,7 +280,7 @@ GURL CanonicalizeGuestUrl(const GURL& input_url) {
     }
 
     GURL::Replacements replacements;
-    replacements.SetPathStr("/side-panel");
+    replacements.SetPathStr(kSidePanelPath);
     GURL result = net::AppendOrReplaceQueryParameter(
         input_url.ReplaceComponents(replacements), "configId", config_id);
     if (!location.empty()) {
@@ -187,12 +289,11 @@ GURL CanonicalizeGuestUrl(const GURL& input_url) {
     return result;
   }
 
-  // Rewrite Sobi standalone landing paths to `<base>/side-panel`.
-  static const base::NoDestructor<re2::RE2> kSobiCidPathPattern(
-      R"(^((?:/work|/gemini-enterprise)?(?:/u/\d+)?(?:/[^/]+)?/cid/[^/]+)/?$)");
-  std::string_view cid_base;
-  if (re2::RE2::FullMatch(path, *kSobiCidPathPattern, &cid_base)) {
-    const std::string side_panel_path = base::StrCat({cid_base, "/side-panel"});
+  // Rewrite Gemini Agent standalone landing paths to `<base>/side-panel`.
+  const std::string_view cid_base = StripSingleTrailingSlash(path);
+  if (re2::RE2::FullMatch(cid_base, GetGeminiAgentCidPathPattern())) {
+    const std::string side_panel_path =
+        base::StrCat({cid_base, kSidePanelPath});
     GURL::Replacements replacements;
     replacements.SetPathStr(side_panel_path);
     return input_url.ReplaceComponents(replacements);
@@ -273,6 +374,22 @@ GURL GeicGuestUrl::SkillsUrl() const {
     replacements.ClearQuery();
   }
   return url.ReplaceComponents(replacements);
+}
+
+GeicGuestClientType GeicGuestUrl::GetClientType() const {
+  return ClassifyGuestClientUrl(url_);
+}
+
+bool GeicGuestUrl::IsBareRoot() const {
+  return url_.is_valid() && url_.path() == "/";
+}
+
+GeicGuestClientType GeicGuestUrl::GetClientTypeForNavigation(
+    const GURL& committed_url) const {
+  if (IsBareRoot()) {
+    return ClassifyGuestClientUrl(committed_url);
+  }
+  return GetClientType();
 }
 
 }  // namespace geic

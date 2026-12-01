@@ -4,36 +4,77 @@
 
 #include "chrome/browser/glic/host/glic_web_client_manager.h"
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string_view>
+#include <utility>
 
+#include "base/callback_list.h"
+#include "base/check.h"
 #include "base/check_op.h"
 #include "base/containers/span.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
+#include "base/notreached.h"
 #include "base/process/kill.h"
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
 #include "base/test/bind.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/types/expected.h"
 #include "build/build_config.h"
+#include "chrome/browser/glic/gemini_enterprise/geic_guest_url.h"
 #include "chrome/browser/glic/glic_enums.h"
+#include "chrome/browser/glic/glic_profile_manager.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
+#include "chrome/browser/glic/host/glic_skills_manager.h"
+#include "chrome/browser/glic/host/glic_web_client_access.h"
+#include "chrome/browser/glic/host/glic_web_contents_manager.h"
 #include "chrome/browser/glic/host/glic_webui.mojom.h"
+#include "chrome/browser/glic/host/host.h"
 #include "chrome/browser/glic/public/features.h"
+#include "chrome/browser/glic/public/glic_enabling.h"
+#include "chrome/browser/glic/public/glic_keyed_service_factory.h"
+#include "chrome/browser/glic/public/glic_provider.h"
+#include "chrome/browser/glic/public/glic_provider_latch_factory.h"
+#include "chrome/browser/glic/public/glic_provider_spec.h"
+#include "chrome/browser/glic/service/metrics/glic_instance_metrics.h"
+#include "chrome/browser/glic/test_support/mock_glic_instance.h"
+#include "chrome/browser/glic/test_support/mock_glic_keyed_service.h"
+#include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
+#include "chrome/test/base/testing_browser_process.h"
+#include "chrome/test/base/testing_profile_manager.h"
+#include "components/keyed_service/content/browser_context_dependency_manager.h"
+#include "components/metrics/profile_metrics_service.h"
+#include "components/skills/public/skill.h"
+#include "content/public/browser/browser_context.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/navigation_throttle.h"
 #include "content/public/browser/navigation_throttle_registry.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
+#include "content/public/test/mock_render_process_host.h"
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_navigation_throttle.h"
 #include "content/public/test/test_navigation_throttle_inserter.h"
+#include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/system/data_pipe.h"
+#include "net/base/net_errors.h"
 #include "net/http/http_response_headers.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
+
+#if BUILDFLAG(IS_CHROMEOS)
+#include "components/account_id/account_id.h"
+#include "google_apis/gaia/gaia_id.h"
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 namespace glic {
 namespace {
@@ -56,6 +97,174 @@ class GlicWebClientManagerNavigationTest
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
+class GlicWebClientManagerHostTest : public ChromeRenderViewHostTestHarness {
+ public:
+#if BUILDFLAG(IS_CHROMEOS)
+  // On ChromeOS, `MockGlicKeyedService` needs `profile_manager()`, which
+  // `ChromeRenderViewHostTestHarness` creates only when `LogInParams` is set.
+  GlicWebClientManagerHostTest()
+      : ChromeRenderViewHostTestHarness(
+            LogInParams{.account_id = AccountId::FromUserEmailGaiaId(
+                            "user@example.com",
+                            GaiaId("1234567890"))}) {}
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
+  void SetUp() override {
+    scoped_bypass_.emplace();
+#if !BUILDFLAG(IS_CHROMEOS)
+    if (!TestingBrowserProcess::GetGlobal()->profile_manager()) {
+      testing_profile_manager_ = std::make_unique<TestingProfileManager>(
+          TestingBrowserProcess::GetGlobal());
+      CHECK(testing_profile_manager_->SetUp());
+    }
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+    ChromeRenderViewHostTestHarness::SetUp();
+  }
+
+  void TearDown() override {
+    ChromeRenderViewHostTestHarness::TearDown();
+#if !BUILDFLAG(IS_CHROMEOS)
+    testing_profile_manager_.reset();
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+    scoped_bypass_.reset();
+  }
+
+ protected:
+  TestingProfile::TestingFactories GetTestingFactories() const override {
+    TestingProfile::TestingFactories factories;
+    factories.emplace_back(
+        GlicKeyedServiceFactory::GetInstance(),
+        base::BindRepeating(
+            &GlicWebClientManagerHostTest::CreateMockGlicKeyedService,
+            base::Unretained(this)));
+    return factories;
+  }
+
+ private:
+  std::unique_ptr<KeyedService> CreateMockGlicKeyedService(
+      content::BrowserContext* context) const {
+    Profile* profile = Profile::FromBrowserContext(context);
+    return std::make_unique<testing::NiceMock<MockGlicKeyedService>>(
+        profile, IdentityManagerFactory::GetForProfile(profile),
+        TestingBrowserProcess::GetGlobal()->profile_manager(),
+        &glic_profile_manager_,
+        /*contextual_cueing_service=*/nullptr,
+        /*actor_keyed_service=*/nullptr);
+  }
+
+  std::optional<GlicEnabling::ScopedBypassEnablementChecksForTesting>
+      scoped_bypass_;
+  mutable glic::GlicProfileManager glic_profile_manager_;
+#if !BUILDFLAG(IS_CHROMEOS)
+  std::unique_ptr<TestingProfileManager> testing_profile_manager_;
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+};
+
+class GlicWebClientManagerConsumerNavigationTest
+    : public GlicWebClientManagerHostTest {
+ public:
+  void SetUp() override {
+    scoped_feature_list_.InitWithFeaturesAndParameters(
+        {{features::kGlicURLConfig,
+          {{features::kGlicGuestURL.name, "https://gemini.google.com"}}},
+         {features::kGlicCSPConfig,
+          {{features::kGlicAllowedOriginsOverride.name, ""},
+           {features::kGlicApiAllowedOrigins.name, ""}}}},
+        {});
+    GlicWebClientManagerHostTest::SetUp();
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+class GlicWebClientManagerGeicNavigationTest
+    : public GlicWebClientManagerHostTest {
+ public:
+  void SetUp() override {
+    scoped_feature_list_.InitWithFeaturesAndParameters(
+        {{features::kGlicCSPConfig,
+          {{features::kGlicAllowedOriginsOverride.name, ""},
+           {features::kGlicApiAllowedOrigins.name, ""}}}},
+        {});
+    create_services_subscription_ =
+        BrowserContextDependencyManager::GetInstance()
+            ->RegisterCreateServicesCallbackForTesting(base::BindRepeating(
+                &GlicWebClientManagerGeicNavigationTest::OnCreateServices,
+                base::Unretained(this)));
+    GlicWebClientManagerHostTest::SetUp();
+  }
+
+ protected:
+  virtual std::string_view ConfiguredGuestUrlSpec() const {
+    return "https://business.gemini.google/side-panel?configId=test";
+  }
+
+ private:
+  void OnCreateServices(content::BrowserContext* context) {
+    base::expected<geic::GeicGuestUrl, geic::GuestUrlError> guest_url =
+        geic::GeicGuestUrl::FromSwitch(ConfiguredGuestUrlSpec(),
+                                       /*allow_any_http_url=*/true);
+    CHECK(guest_url.has_value()) << ConfiguredGuestUrlSpec();
+    GlicProviderLatchFactory::SetProviderForTesting(
+        context, GlicProvider::kGeminiEnterprise,
+        {.guest_url = *std::move(guest_url)});
+  }
+
+  base::test::ScopedFeatureList scoped_feature_list_;
+  base::CallbackListSubscription create_services_subscription_;
+};
+
+class GlicWebClientManagerGeicGeminiAgentNavigationTest
+    : public GlicWebClientManagerGeicNavigationTest {
+ protected:
+  std::string_view ConfiguredGuestUrlSpec() const override {
+    return "https://business.gemini.google/gemini-enterprise/cid/abc123/"
+           "side-panel";
+  }
+};
+
+class GlicWebClientManagerGeicUnrecognizedNavigationTest
+    : public GlicWebClientManagerGeicNavigationTest {
+ protected:
+  std::string_view ConfiguredGuestUrlSpec() const override {
+    return "https://business.gemini.google/not-side-panel";
+  }
+};
+
+class GlicWebClientManagerGeicBareRootNavigationTest
+    : public GlicWebClientManagerGeicNavigationTest {
+ protected:
+  std::string_view ConfiguredGuestUrlSpec() const override {
+    return "https://business.gemini.google";
+  }
+};
+
+// Commits `url` served with `status` and a non-empty body in the primary main
+// frame. The body lets `HttpErrorNavigationThrottle` commit the server's
+// document for HTTP >= 400 instead of an error page.
+void CommitWithResponseStatus(content::WebContents* web_contents,
+                              const GURL& url,
+                              std::string_view status) {
+  auto navigation =
+      content::NavigationSimulator::CreateBrowserInitiated(url, web_contents);
+  navigation->SetResponseHeaders(net::HttpResponseHeaders::TryToCreate(
+      base::StrCat({"HTTP/1.1 ", status, "\r\n\r\n"})));
+  constexpr std::string_view kBody = "<html><body>Response</body></html>";
+  mojo::ScopedDataPipeProducerHandle producer;
+  mojo::ScopedDataPipeConsumerHandle consumer;
+  CHECK_EQ(mojo::CreateDataPipe(/*capacity_num_bytes=*/uint32_t{0}, producer,
+                                consumer),
+           MOJO_RESULT_OK);
+  size_t bytes_written = 0;
+  CHECK_EQ(producer->WriteData(base::as_byte_span(kBody),
+                               MOJO_WRITE_DATA_FLAG_NONE, bytes_written),
+           MOJO_RESULT_OK);
+  CHECK_EQ(bytes_written, kBody.size());
+  navigation->SetResponseBody(std::move(consumer));
+  navigation->Commit();
+}
+
 class DidFinishNavigationWaiter : public content::WebContentsObserver {
  public:
   DidFinishNavigationWaiter(content::WebContents* web_contents,
@@ -74,6 +283,108 @@ class DidFinishNavigationWaiter : public content::WebContentsObserver {
  private:
   const GURL target_url_;
   base::RunLoop run_loop_;
+};
+
+class FakeGlicSkillsManager : public GlicSkillsManager {
+ public:
+  void Bind(mojo::PendingReceiver<mojom::SkillsHandler> receiver,
+            mojo::PendingRemote<mojom::SkillsClient> client) override {}
+  void UpdateSkillPreviews(
+      std::optional<tabs::TabInterface*> updated_tab) override {}
+  void LaunchSkillsDialog(Profile* profile,
+                          skills::Skill skill,
+                          skills::mojom::SkillsDialogType dialog_type,
+                          base::OnceCallback<void(bool)> callback) override {}
+  void ShowManageSkillsUi() override {}
+  void ShowBrowseSkillsUi() override {}
+  void NotifyPanelOpenedOrActivated() override {}
+  void NotifyContextualSkillsChanged(
+      std::vector<mojom::SkillPreviewPtr> contextual_skill_previews) override {}
+};
+
+class FakeHostInstanceDelegate : public Host::InstanceDelegate {
+ public:
+  explicit FakeHostInstanceDelegate(Profile* profile)
+      : instance_metrics_(&profile_metrics_service_, profile) {}
+
+  void CreateTab(const ::GURL& url,
+                 bool open_in_background,
+                 const std::optional<int32_t>& window_id,
+                 glic::mojom::WebClientHandler::CreateTabCallback callback,
+                 bool show_side_panel) override {}
+  void FetchZeroStateSuggestions(
+      bool is_first_run,
+      std::optional<std::vector<std::string>> supported_tools,
+      glic::mojom::WebClientHandler::
+          GetZeroStateSuggestionsForFocusedTabCallback callback) override {}
+  void CreateZeroStateSuggestionsHandler(
+      mojo::PendingReceiver<mojom::ZeroStateSuggestionsHandler> receiver)
+      override {}
+  void CreateGeminiEnterpriseHandler(
+      mojo::PendingReceiver<mojom::GeminiEnterpriseHandler> receiver) override {
+  }
+  void RegisterConversation(
+      glic::mojom::ConversationInfoPtr info,
+      mojom::WebClientHandler::RegisterConversationCallback callback) override {
+  }
+  void OnWebClientCleared() override {}
+  void PrepareForOpen() override {}
+  void OnUserInputSubmitted(mojom::WebClientMode mode,
+                            mojom::PromptType prompt_type) override {}
+  void OnResponseStarted() override {}
+  void OnResponseStopped(mojom::ResponseStopCause cause) override {}
+  void OnInteractionModeChange(mojom::WebClientMode new_mode) override {}
+  GlicInstanceMetrics& instance_metrics() override { return instance_metrics_; }
+  GlicInstanceMetricsBackwardsCompatibility&
+  instance_metrics_backwards_compatibility() override {
+    return instance_metrics_;
+  }
+  GlicSkillsManager& skills_manager() override { return skills_manager_; }
+  std::unique_ptr<GlicWebContentsManager> CreateWebContentsManager() override {
+    return nullptr;
+  }
+  GlicExperimentalTriggeringManager* GetExperimentalTriggeringManager()
+      override {
+    return nullptr;
+  }
+  GlicActuationLocalityTracker& actuation_locality_tracker() override {
+    NOTREACHED();
+  }
+
+ private:
+  metrics::ProfileMetricsService profile_metrics_service_;
+  GlicInstanceMetrics instance_metrics_;
+  FakeGlicSkillsManager skills_manager_;
+};
+
+class TestGlicHost {
+ public:
+  explicit TestGlicHost(Profile* profile)
+      : instance_delegate_(profile),
+        host_(profile,
+              /*sharing_manager_provider=*/nullptr,
+              &instance_,
+              &instance_delegate_) {}
+
+  Host* host() { return &host_; }
+
+  mojo::PendingReceiver<mojom::WebClientHandler> NewReceiver() {
+    mojo::PendingRemote<mojom::WebClientHandler> remote;
+    auto receiver = remote.InitWithNewPipeAndPassReceiver();
+    remotes_.push_back(std::move(remote));
+    return receiver;
+  }
+
+  void InitializeWebClient(GlicWebClientManager& manager) {
+    manager.SetPendingWebClientReceiver(NewReceiver());
+    manager.WebClientInitialized();
+  }
+
+ private:
+  testing::NiceMock<MockGlicInstance> instance_;
+  FakeHostInstanceDelegate instance_delegate_;
+  Host host_;
+  std::vector<mojo::PendingRemote<mojom::WebClientHandler>> remotes_;
 };
 
 }  // namespace
@@ -242,28 +553,8 @@ TEST_F(GlicWebClientManagerNavigationTest,
   GlicWebClientManager manager;
   manager.AttachGuestContents(web_contents());
 
-  // Commits `url` served with `status` and a non-empty body in the primary
-  // main frame and returns the resulting `last_committed_page_type()`. The
-  // body lets `HttpErrorNavigationThrottle` commit the server's document for
-  // HTTP >= 400 instead of an error page.
   auto commit_with_status = [&](const GURL& url, std::string_view status) {
-    auto navigation = content::NavigationSimulator::CreateBrowserInitiated(
-        url, web_contents());
-    navigation->SetResponseHeaders(net::HttpResponseHeaders::TryToCreate(
-        base::StrCat({"HTTP/1.1 ", status, "\r\n\r\n"})));
-    constexpr std::string_view kBody = "<html><body>Sorry</body></html>";
-    mojo::ScopedDataPipeProducerHandle producer;
-    mojo::ScopedDataPipeConsumerHandle consumer;
-    CHECK_EQ(mojo::CreateDataPipe(/*capacity_num_bytes=*/uint32_t{0}, producer,
-                                  consumer),
-             MOJO_RESULT_OK);
-    size_t bytes_written = 0;
-    CHECK_EQ(producer->WriteData(base::as_byte_span(kBody),
-                                 MOJO_WRITE_DATA_FLAG_NONE, bytes_written),
-             MOJO_RESULT_OK);
-    CHECK_EQ(bytes_written, kBody.size());
-    navigation->SetResponseBody(std::move(consumer));
-    navigation->Commit();
+    CommitWithResponseStatus(web_contents(), url, status);
     return manager.last_committed_page_type();
   };
 
@@ -473,6 +764,413 @@ TEST_F(GlicWebClientManagerNavigationTest,
     EXPECT_TRUE(manager.guest_main_page_loaded());
     EXPECT_EQ(delegate.main_page_loaded_count(), baseline_loaded_count + 2);
   }
+}
+
+TEST_F(GlicWebClientManagerConsumerNavigationTest,
+       GuestClientHistogramNotEmittedForConsumerProfile) {
+  ASSERT_EQ(GetGlicProviderSpec(profile()).GetGeicSpec(), nullptr);
+
+  base::HistogramTester histogram_tester;
+  TestGlicHost test_host(profile());
+  GlicWebClientManager manager;
+  manager.AttachGuestContents(web_contents());
+  manager.AttachToHost(test_host.host());
+
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("https://gemini.google.com/app"));
+  // Prove `is_api_allowed` was true so execution reached the `GetGeicSpec()`
+  // gate before `WebClientInitialized()`.
+  EXPECT_EQ(manager.last_committed_page_type(), mojom::GuestPageType::kRegular);
+  EXPECT_EQ(manager.ReasonForClientLoadTimeout(),
+            ClientLoadErrorReason::kClientLoadTimeoutAfterOnload);
+  test_host.InitializeWebClient(manager);
+
+  histogram_tester.ExpectTotalCount("Geic.GuestClient", 0);
+}
+
+TEST_F(GlicWebClientManagerGeicNavigationTest,
+       GuestClientHistogramEmitsOnceOnlyWhenWebClientInitializes) {
+  ASSERT_NE(GetGlicProviderSpec(profile()).GetGeicSpec(), nullptr);
+
+  base::HistogramTester histogram_tester;
+  TestGlicHost test_host(profile());
+  GlicWebClientManager manager;
+  manager.AttachGuestContents(web_contents());
+  manager.AttachToHost(test_host.host());
+
+  // Regular API-allowed commit without WebClientInitialized() must not record.
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(),
+      GURL("https://business.gemini.google/side-panel?configId=test&hl=en"));
+  histogram_tester.ExpectTotalCount("Geic.GuestClient", 0);
+
+  // First initialization records once.
+  test_host.InitializeWebClient(manager);
+  histogram_tester.ExpectUniqueSample("Geic.GuestClient",
+                                      geic::GeicGuestClientType::kClassic, 1);
+
+  // Initializing again without a new cross-document commit must not re-emit.
+  manager.WebClientInitialized();
+  histogram_tester.ExpectUniqueSample("Geic.GuestClient",
+                                      geic::GeicGuestClientType::kClassic, 1);
+
+  // A cross-document reload records again only once it initializes.
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(),
+      GURL("https://business.gemini.google/side-panel?configId=test&hl=en"));
+  histogram_tester.ExpectTotalCount("Geic.GuestClient", 1);
+  test_host.InitializeWebClient(manager);
+  histogram_tester.ExpectUniqueSample("Geic.GuestClient",
+                                      geic::GeicGuestClientType::kClassic, 2);
+
+  // Reattaching guest contents clears stored state so init emits nothing.
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(),
+      GURL("https://business.gemini.google/side-panel?configId=test"));
+  manager.AttachGuestContents(web_contents());
+  test_host.InitializeWebClient(manager);
+  histogram_tester.ExpectTotalCount("Geic.GuestClient", 2);
+}
+
+TEST_F(GlicWebClientManagerGeicNavigationTest,
+       GuestClientHistogramEmitsForWarmedGuestClassic) {
+  ASSERT_NE(GetGlicProviderSpec(profile()).GetGeicSpec(), nullptr);
+
+  base::HistogramTester histogram_tester;
+  TestGlicHost test_host(profile());
+  GlicWebClientManager manager;
+  // Start unattached (`host_ == nullptr`) to exercise warmed preloading.
+  manager.AttachGuestContents(web_contents());
+
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(),
+      GURL("https://business.gemini.google/side-panel?configId=test&hl=en"));
+  manager.SetPendingWebClientReceiver(test_host.NewReceiver());
+  EXPECT_TRUE(manager.has_pending_web_client_receiver_for_testing());
+  histogram_tester.ExpectTotalCount("Geic.GuestClient", 0);
+
+  // Attaching to a host binds the pending receiver without recording yet.
+  manager.AttachToHost(test_host.host());
+  EXPECT_FALSE(manager.has_pending_web_client_receiver_for_testing());
+  histogram_tester.ExpectTotalCount("Geic.GuestClient", 0);
+
+  // Initialization records once, and same-document navs do not re-emit.
+  manager.WebClientInitialized();
+  histogram_tester.ExpectUniqueSample("Geic.GuestClient",
+                                      geic::GeicGuestClientType::kClassic, 1);
+  histogram_tester.ExpectBucketCount(
+      "Geic.GuestClient", geic::GeicGuestClientType::kUnspecified, 0);
+
+  auto same_doc = content::NavigationSimulator::CreateRendererInitiated(
+      GURL("https://business.gemini.google/side-panel?configId=test&hl=en#s"),
+      main_rfh());
+  same_doc->CommitSameDocument();
+  manager.WebClientInitialized();
+  histogram_tester.ExpectTotalCount("Geic.GuestClient", 1);
+
+  // Subsequent cross-document commits on an API-allowed origin continue to
+  // record the configured client type once initialized regardless of path.
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("https://business.gemini.google/"));
+  test_host.InitializeWebClient(manager);
+  histogram_tester.ExpectUniqueSample("Geic.GuestClient",
+                                      geic::GeicGuestClientType::kClassic, 2);
+}
+
+TEST_F(GlicWebClientManagerGeicGeminiAgentNavigationTest,
+       GuestClientHistogramPreservesGeminiAgentAcrossReloadAndRedirects) {
+  ASSERT_NE(GetGlicProviderSpec(profile()).GetGeicSpec(), nullptr);
+
+  base::HistogramTester histogram_tester;
+  TestGlicHost test_host(profile());
+  GlicWebClientManager manager;
+  manager.AttachGuestContents(web_contents());
+  manager.AttachToHost(test_host.host());
+
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(),
+      GURL("https://business.gemini.google/gemini-enterprise/cid/abc123/"
+           "side-panel"));
+  test_host.InitializeWebClient(manager);
+  histogram_tester.ExpectUniqueSample(
+      "Geic.GuestClient", geic::GeicGuestClientType::kGeminiAgent, 1);
+  histogram_tester.ExpectBucketCount(
+      "Geic.GuestClient", geic::GeicGuestClientType::kUnspecified, 0);
+
+  // Client-side redirects followed by a cross-document reload commit
+  // `/sessions/x` or `/`; classification uses the configured guest URL so it
+  // continues to record GeminiAgent.
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("https://business.gemini.google/sessions/x"));
+  test_host.InitializeWebClient(manager);
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("https://business.gemini.google/"));
+  test_host.InitializeWebClient(manager);
+  histogram_tester.ExpectUniqueSample(
+      "Geic.GuestClient", geic::GeicGuestClientType::kGeminiAgent, 3);
+}
+
+TEST_F(GlicWebClientManagerGeicUnrecognizedNavigationTest,
+       GuestClientHistogramIgnoresCommittedUrlForNonRootUnrecognizedConfig) {
+  ASSERT_NE(GetGlicProviderSpec(profile()).GetGeicSpec(), nullptr);
+
+  base::HistogramTester histogram_tester;
+  TestGlicHost test_host(profile());
+  GlicWebClientManager manager;
+  manager.AttachGuestContents(web_contents());
+  manager.AttachToHost(test_host.host());
+
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(),
+      GURL("https://business.gemini.google/side-panel?configId=test"));
+  test_host.InitializeWebClient(manager);
+  histogram_tester.ExpectUniqueSample(
+      "Geic.GuestClient", geic::GeicGuestClientType::kUnrecognized, 1);
+  histogram_tester.ExpectBucketCount("Geic.GuestClient", 3, 1);
+  histogram_tester.ExpectBucketCount(
+      "Geic.GuestClient", geic::GeicGuestClientType::kUnspecified, 0);
+}
+
+TEST_F(GlicWebClientManagerGeicBareRootNavigationTest,
+       GuestClientHistogramClassifiesCommittedUrlForBareRootConfig) {
+  ASSERT_NE(GetGlicProviderSpec(profile()).GetGeicSpec(), nullptr);
+
+  {
+    base::HistogramTester histogram_tester;
+    TestGlicHost test_host(profile());
+    GlicWebClientManager manager;
+    manager.AttachGuestContents(web_contents());
+    manager.AttachToHost(test_host.host());
+    content::NavigationSimulator::NavigateAndCommitFromBrowser(
+        web_contents(),
+        GURL("https://business.gemini.google/side-panel?configId=test"));
+    test_host.InitializeWebClient(manager);
+    histogram_tester.ExpectUniqueSample("Geic.GuestClient",
+                                        geic::GeicGuestClientType::kClassic, 1);
+  }
+  {
+    base::HistogramTester histogram_tester;
+    TestGlicHost test_host(profile());
+    GlicWebClientManager manager;
+    manager.AttachGuestContents(web_contents());
+    manager.AttachToHost(test_host.host());
+    content::NavigationSimulator::NavigateAndCommitFromBrowser(
+        web_contents(),
+        GURL("https://business.gemini.google/work/cid/abc123/side-panel"));
+    // Client-side same-document router rewrite strips `/side-panel` before
+    // `WebClientInitialized()`; commit-time classification preserves
+    // GeminiAgent.
+    auto same_doc = content::NavigationSimulator::CreateRendererInitiated(
+        GURL("https://business.gemini.google/work/cid/abc123/"), main_rfh());
+    same_doc->CommitSameDocument();
+    test_host.InitializeWebClient(manager);
+    // Once GeminiAgent is latched in this guest, subsequent reloads whose
+    // client-side router stripped `/side-panel` still record GeminiAgent.
+    content::NavigationSimulator::NavigateAndCommitFromBrowser(
+        web_contents(),
+        GURL("https://business.gemini.google/work/cid/abc123/?hl=en-US"));
+    test_host.InitializeWebClient(manager);
+    content::NavigationSimulator::NavigateAndCommitFromBrowser(
+        web_contents(), GURL("https://business.gemini.google/sessions/42"));
+    test_host.InitializeWebClient(manager);
+    histogram_tester.ExpectUniqueSample(
+        "Geic.GuestClient", geic::GeicGuestClientType::kGeminiAgent, 3);
+  }
+  {
+    base::HistogramTester histogram_tester;
+    TestGlicHost test_host(profile());
+    GlicWebClientManager manager;
+    manager.AttachGuestContents(web_contents());
+    manager.AttachToHost(test_host.host());
+    content::NavigationSimulator::NavigateAndCommitFromBrowser(
+        web_contents(), GURL("https://business.gemini.google/sessions/42"));
+    test_host.InitializeWebClient(manager);
+    histogram_tester.ExpectUniqueSample(
+        "Geic.GuestClient", geic::GeicGuestClientType::kUnrecognized, 1);
+    histogram_tester.ExpectBucketCount(
+        "Geic.GuestClient", geic::GeicGuestClientType::kUnspecified, 0);
+
+    // An initial Unrecognized commit does not prevent latching Classic later,
+    // and reattaching guest contents clears the per-guest latch.
+    content::NavigationSimulator::NavigateAndCommitFromBrowser(
+        web_contents(),
+        GURL("https://business.gemini.google/side-panel?configId=test"));
+    test_host.InitializeWebClient(manager);
+    content::NavigationSimulator::NavigateAndCommitFromBrowser(
+        web_contents(),
+        GURL("https://business.gemini.google/work/cid/abc123/"));
+    test_host.InitializeWebClient(manager);
+    histogram_tester.ExpectBucketCount("Geic.GuestClient",
+                                       geic::GeicGuestClientType::kClassic, 2);
+
+    manager.AttachGuestContents(web_contents());
+    content::NavigationSimulator::NavigateAndCommitFromBrowser(
+        web_contents(),
+        GURL("https://business.gemini.google/work/cid/abc123/"));
+    test_host.InitializeWebClient(manager);
+    histogram_tester.ExpectBucketCount(
+        "Geic.GuestClient", geic::GeicGuestClientType::kUnrecognized, 2);
+  }
+}
+
+TEST_F(GlicWebClientManagerGeicBareRootNavigationTest,
+       GuestClientHistogramPreservesLatchAcrossRenderProcessGone) {
+  ASSERT_NE(GetGlicProviderSpec(profile()).GetGeicSpec(), nullptr);
+
+  base::HistogramTester histogram_tester;
+  TestGlicHost test_host(profile());
+  GlicWebClientManager manager;
+  manager.AttachGuestContents(web_contents());
+  manager.AttachToHost(test_host.host());
+
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(),
+      GURL("https://business.gemini.google/work/cid/abc123/side-panel"));
+  test_host.InitializeWebClient(manager);
+  histogram_tester.ExpectUniqueSample(
+      "Geic.GuestClient", geic::GeicGuestClientType::kGeminiAgent, 1);
+
+  // Renderer crash preserves the per-guest latch so the post-crash reload
+  // committing the client-side-rewritten path keeps `GeminiAgent`.
+  static_cast<content::MockRenderProcessHost*>(main_rfh()->GetProcess())
+      ->SimulateCrash();
+
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("https://business.gemini.google/work/cid/abc123/"));
+  test_host.InitializeWebClient(manager);
+  histogram_tester.ExpectUniqueSample(
+      "Geic.GuestClient", geic::GeicGuestClientType::kGeminiAgent, 2);
+  histogram_tester.ExpectBucketCount(
+      "Geic.GuestClient", geic::GeicGuestClientType::kUnrecognized, 0);
+}
+
+TEST_F(GlicWebClientManagerGeicBareRootNavigationTest,
+       GuestClientHistogramLatchUsesMostRecentRecognizedClient) {
+  ASSERT_NE(GetGlicProviderSpec(profile()).GetGeicSpec(), nullptr);
+
+  base::HistogramTester histogram_tester;
+  TestGlicHost test_host(profile());
+  GlicWebClientManager manager;
+  manager.AttachGuestContents(web_contents());
+  manager.AttachToHost(test_host.host());
+
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(),
+      GURL("https://business.gemini.google/side-panel?configId=test"));
+  test_host.InitializeWebClient(manager);
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(),
+      GURL("https://business.gemini.google/work/cid/abc123/side-panel"));
+  test_host.InitializeWebClient(manager);
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("https://business.gemini.google/sessions/42"));
+  test_host.InitializeWebClient(manager);
+
+  histogram_tester.ExpectBucketCount("Geic.GuestClient",
+                                     geic::GeicGuestClientType::kClassic, 1);
+  histogram_tester.ExpectBucketCount(
+      "Geic.GuestClient", geic::GeicGuestClientType::kGeminiAgent, 2);
+  histogram_tester.ExpectBucketCount(
+      "Geic.GuestClient", geic::GeicGuestClientType::kUnrecognized, 0);
+  histogram_tester.ExpectTotalCount("Geic.GuestClient", 3);
+}
+
+TEST_F(
+    GlicWebClientManagerGeicNavigationTest,
+    GuestClientHistogramIgnoresNonRegularDisallowedAndUncommittedNavigations) {
+  ASSERT_NE(GetGlicProviderSpec(profile()).GetGeicSpec(), nullptr);
+
+  base::HistogramTester histogram_tester;
+  TestGlicHost test_host(profile());
+  GlicWebClientManager manager;
+  manager.AttachGuestContents(web_contents());
+  manager.AttachToHost(test_host.host());
+
+  // Regular commit followed by a non-regular commit on an API-allowed origin
+  // (`/_up/login` or HTTP 403) clears stored type so init emits nothing.
+  const GURL regular_url(
+      "https://business.gemini.google/side-panel?configId=test");
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(web_contents(),
+                                                             regular_url);
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("https://business.gemini.google/_up/login"));
+  test_host.InitializeWebClient(manager);
+
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(web_contents(),
+                                                             regular_url);
+  CommitWithResponseStatus(web_contents(),
+                           GURL("https://business.gemini.google/side-panel"),
+                           "403 Forbidden");
+  test_host.InitializeWebClient(manager);
+
+  // Regular commit followed by a disallowed-origin commit also emits nothing.
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(web_contents(),
+                                                             regular_url);
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("https://gemini.cloud.google/side-panel"));
+  ASSERT_EQ(manager.last_committed_page_type(), mojom::GuestPageType::kRegular);
+  ASSERT_EQ(manager.ReasonForClientLoadTimeout(),
+            ClientLoadErrorReason::kClientLoadTimeout);
+  test_host.InitializeWebClient(manager);
+
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("https://accounts.google.com/ServiceLogin"));
+  test_host.InitializeWebClient(manager);
+  CommitWithResponseStatus(web_contents(),
+                           GURL("https://business.gemini.google/sorry/index"),
+                           "429 Too Many Requests");
+  test_host.InitializeWebClient(manager);
+  CommitWithResponseStatus(web_contents(),
+                           GURL("https://business.gemini.google/side-panel"),
+                           "500 Internal Server Error");
+  test_host.InitializeWebClient(manager);
+
+  auto error_nav = content::NavigationSimulator::CreateBrowserInitiated(
+      GURL("https://business.gemini.google/side-panel"), web_contents());
+  error_nav->Fail(net::ERR_INTERNET_DISCONNECTED);
+  error_nav->CommitErrorPage();
+  test_host.InitializeWebClient(manager);
+
+  auto aborted_nav = content::NavigationSimulator::CreateBrowserInitiated(
+      GURL("https://business.gemini.google/side-panel"), web_contents());
+  aborted_nav->Start();
+  aborted_nav->AbortCommit();
+  test_host.InitializeWebClient(manager);
+
+  histogram_tester.ExpectTotalCount("Geic.GuestClient", 0);
+}
+
+TEST_F(GlicWebClientManagerGeicNavigationTest,
+       GuestClientHistogramBlockedNavigationHandling) {
+  ASSERT_NE(GetGlicProviderSpec(profile()).GetGeicSpec(), nullptr);
+
+  base::HistogramTester histogram_tester;
+  TestGlicHost test_host(profile());
+  GlicWebClientManager manager;
+  manager.AttachGuestContents(web_contents());
+  manager.AttachToHost(test_host.host());
+
+  const GURL regular_url(
+      "https://business.gemini.google/side-panel?configId=test");
+  auto commit_and_block = [&](int64_t nav_id, mojom::GuestPageType type) {
+    content::NavigationSimulator::NavigateAndCommitFromBrowser(web_contents(),
+                                                               regular_url);
+    ASSERT_FALSE(manager.HasActiveOrPendingWebClient());
+    manager.OnGuestNavigationBlocked(nav_id, type, regular_url);
+    test_host.InitializeWebClient(manager);
+  };
+
+  // Pre-connect `kOriginBlocked` cancels the blocked navigation without tearing
+  // down the live GE document, so recovering and initializing still records 1.
+  commit_and_block(1, mojom::GuestPageType::kOriginBlocked);
+  histogram_tester.ExpectUniqueSample("Geic.GuestClient",
+                                      geic::GeicGuestClientType::kClassic, 1);
+
+  // Terminal blocks clear stored state so later initialization emits nothing.
+  commit_and_block(2, mojom::GuestPageType::kDisabledByAdmin);
+  histogram_tester.ExpectTotalCount("Geic.GuestClient", 1);
+  commit_and_block(3, mojom::GuestPageType::kSignInRequired);
+  histogram_tester.ExpectTotalCount("Geic.GuestClient", 1);
 }
 
 }  // namespace glic

@@ -21,6 +21,7 @@
 #include "base/notreached.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
+#include "chrome/browser/glic/gemini_enterprise/geic_guest_url.h"
 #include "chrome/browser/glic/gemini_enterprise/geic_sign_in_controller.h"
 #include "chrome/browser/glic/host/glic_guest_page_load_metrics_observer.h"
 #include "chrome/browser/glic/host/glic_web_client_handler.h"
@@ -129,6 +130,13 @@ class GlicWebClientManager::Metrics {
   void OnWebClientInitialized() {
     base::UmaHistogramEnumeration("Glic.Host.WebClientLifecycleEvent",
                                   GlicWebClientLifecycleEvent::kInitialized);
+    if (guest_client_type_.has_value()) {
+      // Justification: GEiC-only metric recording which GE web client
+      // initialized in the side panel; consumer Glic does not emit it, so
+      // provider splitting via GlicMetricReporter does not apply.
+      base::UmaHistogramEnumeration("Geic.GuestClient", *guest_client_type_);
+      guest_client_type_.reset();
+    }
   }
 
   void OnWebClientDisconnected(std::optional<GlicWebClientLifecycleEvent> event,
@@ -142,10 +150,25 @@ class GlicWebClientManager::Metrics {
                       kDisconnectedBeforeInitialization));
   }
 
-  void OnGuestNavigation(mojom::GuestPageType page_type, bool is_api_allowed) {
+  void OnGuestContentsAttached() {
+    guest_client_type_.reset();
+    latched_guest_client_type_.reset();
+  }
+
+  void OnGuestNavigation(mojom::GuestPageType page_type,
+                         bool is_api_allowed,
+                         Profile* profile = nullptr,
+                         const GURL& committed_url = GURL()) {
     if (page_type != mojom::GuestPageType::kRegular || !is_api_allowed) {
       has_error_or_crash_ = true;
+      // Pre-connect `kOriginBlocked` cancels only the blocked navigation and
+      // leaves the regular GE document live to recover and initialize later.
+      if (page_type != mojom::GuestPageType::kOriginBlocked) {
+        guest_client_type_.reset();
+      }
+      return;
     }
+    guest_client_type_ = ResolveAndLatchGuestClientType(profile, committed_url);
   }
 
   void OnProcessGone(base::TerminationStatus status) {
@@ -174,9 +197,43 @@ class GlicWebClientManager::Metrics {
   }
 
  private:
+  std::optional<geic::GeicGuestClientType> ResolveAndLatchGuestClientType(
+      Profile* profile,
+      const GURL& committed_url) {
+    if (!profile) {
+      return std::nullopt;
+    }
+    const GeicSpec* geic = GetGlicProviderSpec(profile).GetGeicSpec();
+    if (!geic) {
+      return std::nullopt;
+    }
+    const geic::GeicGuestUrl* guest_url = geic->GetGeicGuestUrl();
+    if (!guest_url) {
+      return std::nullopt;
+    }
+    geic::GeicGuestClientType client_type =
+        guest_url->GetClientTypeForNavigation(committed_url);
+    if (guest_url->IsBareRoot()) {
+      if (client_type == geic::GeicGuestClientType::kClassic ||
+          client_type == geic::GeicGuestClientType::kGeminiAgent) {
+        latched_guest_client_type_ = client_type;
+      } else if (latched_guest_client_type_.has_value()) {
+        client_type = *latched_guest_client_type_;
+      }
+    }
+    return client_type;
+  }
+
   const base::TimeTicks creation_time_ = base::TimeTicks::Now();
   bool has_recorded_time_to_warmed_ = false;
   bool has_error_or_crash_ = false;
+  // Resolved client type from the last regular, API-allowed cross-document
+  // primary navigation; emitted once when the web client initializes.
+  std::optional<geic::GeicGuestClientType> guest_client_type_;
+  // Latches the most recent recognized value (Classic or GeminiAgent) for a
+  // bare-root GEiC config across reloads in the same guest whose committed URL
+  // no longer carries `/side-panel`.
+  std::optional<geic::GeicGuestClientType> latched_guest_client_type_;
 };
 
 // Tracks guest presentation state for `Glic.Instance.TimeToActionable` and
@@ -448,6 +505,7 @@ void GlicWebClientManager::AttachGuestContents(
   consecutive_guest_canonicalizations_ = 0;
   guest_load_stage_ = GuestLoadStage::kNotStarted;
   last_committed_page_type_.reset();
+  metrics_->OnGuestContentsAttached();
   guest_main_page_loaded_ = false;
   if (base::FeatureList::IsEnabled(kGlicShowSecurityInterstitials)) {
     // Ensure SecurityInterstitialTabHelper is registered as a
@@ -760,7 +818,10 @@ void GlicWebClientManager::OnPrimaryNavigationFinished(
             : GuestLoadStage::kCommittedNonRegularOrDisallowed;
   }
   guest_main_page_loaded_ = false;
-  metrics_->OnGuestNavigation(page_type, is_api_allowed);
+  metrics_->OnGuestNavigation(
+      page_type, is_api_allowed,
+      Profile::FromBrowserContext(guest_main_frame->GetBrowserContext()),
+      guest_main_frame->GetLastCommittedURL());
   bool is_initial_commit = !has_navigation_committed_;
   has_navigation_committed_ = true;
 

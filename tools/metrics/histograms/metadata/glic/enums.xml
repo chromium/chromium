@@ -64,6 +64,54 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//chrome/browser/glic/gemini_enterprise/gemini_enterprise.mojom:CloseAuthTabResult) -->
 
+<!-- LINT.IfChange(GeicGuestClientType) -->
+
+<enum name="GeicGuestClientType">
+  <summary>
+    The Gemini Enterprise web client initialized in the GEiC side panel,
+    classified from the configured guest URL path shape and bare /side-panel
+    host (or from the committed navigation URL when the configured guest URL is
+    a bare root with path /). No URL, host string, or CID is recorded.
+  </summary>
+  <int value="0" label="Unspecified">
+    Reserved default value; never emitted. Profiles with an unset, invalid, or
+    disallowed configured GEiC guest URL latch to consumer Glic instead of GEiC
+    and do not record this histogram.
+  </int>
+  <int value="1" label="Classic">
+    Classified URL (the configured guest URL, or the committed navigation URL
+    when configured as bare root /) has normalized path /side-panel (raw, or
+    canonicalized from /home/cid/&lt;cid&gt; or
+    /&lt;location&gt;/home/cid/&lt;cid&gt;) on any other host (not a
+    root-mounted Gemini Agent host and not gemini.google.com), e.g.
+    business.gemini.google, vertexaisearch.*, ucs-*.corp.*.
+  </int>
+  <int value="2" label="GeminiAgent">
+    Classified URL (the configured guest URL, or the committed navigation URL
+    when configured as bare root /) has normalized path ending with /side-panel
+    under a Gemini Agent route prefix (raw, or canonicalized from a standalone
+    landing path such as
+    /[work/|gemini-enterprise/][u/&lt;n&gt;/][&lt;loc&gt;/]cid/&lt;cid&gt;, e.g.
+    /gemini-enterprise/cid/&lt;cid&gt;/side-panel,
+    /work/cid/&lt;cid&gt;/side-panel, /cid/&lt;cid&gt;/side-panel,
+    /work/side-panel, /work/u/&lt;n&gt;/side-panel, /u/&lt;n&gt;/side-panel,
+    /gemini-enterprise/side-panel), or is bare /side-panel on a root-mounted
+    Gemini Agent host (enterprise.gemini.google.com,
+    enterprise.gemini.cloud.google, or gemini.cloud.google).
+  </int>
+  <int value="3" label="Unrecognized">
+    Emitted when a valid configured GEiC guest URL (from policy, Finch, or
+    --geic-guest-url) with a non-root path matches neither Classic /side-panel
+    nor a Gemini Agent side-panel route, or when a bare-root (/) configured URL
+    with no prior Classic or GeminiAgent load in the guest commits a URL whose
+    path/host matches neither client (e.g. bare /, /work/cid/,
+    /cid/&lt;cid&gt;/sessions/&lt;id&gt;, bare /side-panel on gemini.google.com,
+    or dev paths).
+  </int>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/glic/gemini_enterprise/geic_guest_url.h:GeicGuestClientType) -->
+
 <!-- LINT.IfChange(GeicOpenAuthTabResult) -->
 
 <enum name="GeicOpenAuthTabResult">

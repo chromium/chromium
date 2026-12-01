@@ -336,6 +336,35 @@ chromium-metrics-reviews@google.com.
   <token key="Purpose" variants="GeicAuthTabPurpose"/>
 </histogram>
 
+<histogram name="Geic.GuestClient" enum="GeicGuestClientType"
+    expires_after="2027-06-01">
+  <owner>austinzzr@google.com</owner>
+  <owner>glic-dev@google.com</owner>
+  <summary>
+    Records which Gemini Enterprise in Chrome (GEiC) web client (Classic, Gemini
+    Agent, or Unrecognized) initialized in the side panel. Recorded when the GE
+    web client in the side panel initializes for a regular, Glic-API-allowed
+    primary navigation, for GEiC profiles only; tab navigations do not record.
+    Unused warmed guests that are never attached emit nothing; samples come from
+    each initialization (first open, reloads, re-awakenings, hidden
+    initializations), and reopening an already-initialized side panel does not
+    record, so counts are not opens. Classification happens at cross-document
+    commit using the configured guest URL path shape and bare /side-panel host,
+    except when the configured URL is a bare root (path /), where it classifies
+    the committed navigation URL (after any redirect canonicalization); no URL,
+    host string, or CID is recorded. Non-root configs keep the same value across
+    reloads and in-app redirects. Bare-root configs latch the most recent
+    recognized value (Classic or GeminiAgent) in the same guest and reuse it if
+    later loads commit a path matching neither client. Unspecified (0) is
+    reserved and never emitted; Unrecognized (3) is emitted when a non-root
+    valid configured GEiC guest URL (policy, Finch, or --geic-guest-url) matches
+    neither client or when a bare-root configured URL has not latched Classic or
+    GeminiAgent in the guest and commits a URL matching neither client (e.g.
+    bare /, /work/cid/, /cid/&lt;cid&gt;/sessions/&lt;id&gt;, bare /side-panel
+    on gemini.google.com, or dev paths).
+  </summary>
+</histogram>
+
 <histogram name="Geic.SelectRolloutStage.Result"
     enum="GeicSelectRolloutStageResult" expires_after="2027-06-01">
   <owner>landry@google.com</owner>

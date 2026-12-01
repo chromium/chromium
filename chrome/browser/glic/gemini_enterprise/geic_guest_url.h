@@ -12,6 +12,26 @@
 
 namespace geic {
 
+// Identifies which Gemini Enterprise web client is loaded in the side panel,
+// classified from the configured guest URL path shape and bare `/side-panel`
+// host (or from the committed navigation URL when the configured guest URL is
+// a bare root `/`).
+//
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+//
+// LINT.IfChange(GeicGuestClientType)
+enum class GeicGuestClientType {
+  // Reserved default value; never emitted.
+  kUnspecified = 0,
+  kClassic = 1,
+  kGeminiAgent = 2,
+  // Valid configured GE guest URL whose path/host matches neither client.
+  kUnrecognized = 3,
+  kMaxValue = kUnrecognized,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/glic/enums.xml:GeicGuestClientType)
+
 // Configuration source that produced a `GeicGuestUrl`.
 enum class GuestUrlSource {
   kSwitch,
@@ -61,6 +81,21 @@ class GeicGuestUrl {
 
   // Returns the Gemini Enterprise web app's Skills page URL for `url()`.
   GURL SkillsUrl() const;
+
+  // Classifies which GEiC web client `url()` represents from its path shape
+  // and, for bare `/side-panel`, whether `url().host()` serves Gemini Agent at
+  // the root. Query parameters and CID are ignored. Never returns
+  // `kUnspecified`.
+  GeicGuestClientType GetClientType() const;
+
+  // Whether `url()` is a bare root (path `/`).
+  bool IsBareRoot() const;
+
+  // Like `GetClientType()`, except when `IsBareRoot()` is true, classifies
+  // `committed_url` instead (after any server redirect and navigation-throttle
+  // canonicalization). Never returns `kUnspecified`.
+  GeicGuestClientType GetClientTypeForNavigation(
+      const GURL& committed_url) const;
 
  private:
   GeicGuestUrl(GURL url, GuestUrlSource source);
