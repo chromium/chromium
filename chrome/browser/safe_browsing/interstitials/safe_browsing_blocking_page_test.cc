@@ -318,8 +318,7 @@ void AssertNoInterstitial(BrowserWindowInterface* browser) {
 // Tests the safe browsing blocking page in a browser.
 class SafeBrowsingBlockingPageBrowserTest
     : public CertVerifierBrowserTest,
-      public testing::WithParamInterface<
-          testing::tuple<SBThreatType, bool, bool>> {
+      public testing::WithParamInterface<testing::tuple<SBThreatType, bool>> {
  public:
   SafeBrowsingBlockingPageBrowserTest()
       : https_server_(net::EmbeddedTestServer::TYPE_HTTPS) {
@@ -349,7 +348,7 @@ class SafeBrowsingBlockingPageBrowserTest
                                                        disabled_features);
   }
 
-  bool UseV5() const { return std::get<2>(GetParam()); }
+  bool UseV5() const { return std::get<1>(GetParam()); }
 
   SafeBrowsingBlockingPageBrowserTest(
       const SafeBrowsingBlockingPageBrowserTest&) = delete;
@@ -383,9 +382,7 @@ class SafeBrowsingBlockingPageBrowserTest
 
   void SetUpCommandLine(base::CommandLine* command_line) override {
     CertVerifierBrowserTest::SetUpCommandLine(command_line);
-    if (IsSiteIsolationEnabled()) {
-      content::IsolateAllSitesForTesting(command_line);
-    }
+    content::IsolateAllSitesForTesting(command_line);
     // TODO(crbug.com/40285326): This fails with the field trial testing config.
     command_line->AppendSwitch("disable-field-trial-config");
   }
@@ -401,7 +398,6 @@ class SafeBrowsingBlockingPageBrowserTest
   }
 
   SBThreatType GetThreatType() const { return std::get<0>(GetParam()); }
-  bool IsSiteIsolationEnabled() const { return std::get<1>(GetParam()); }
 
   void SetURLThreatType(const GURL& url, SBThreatType threat_type) {
     TestSafeBrowsingService* service = factory_.test_safe_browsing_service();
@@ -1568,8 +1564,7 @@ INSTANTIATE_TEST_SUITE_P(
             SBThreatType::SB_THREAT_TYPE_URL_MALWARE,  // Threat types
             SBThreatType::SB_THREAT_TYPE_URL_PHISHING,
             SBThreatType::SB_THREAT_TYPE_URL_UNWANTED),
-        testing::Bool(),
-        testing::Bool()));  // Isolate all sites, Use V5.
+        testing::Bool()));  // Use V5.
 
 // Check back and forward work correctly after clicking through an interstitial.
 #if (BUILDFLAG(IS_MAC) && !defined(NDEBUG)) || defined(MEMORY_SANITIZER)
@@ -1687,8 +1682,7 @@ INSTANTIATE_TEST_SUITE_P(
         testing::Values(
             SBThreatType::SB_THREAT_TYPE_URL_PHISHING,  // Threat types
             SBThreatType::SB_THREAT_TYPE_URL_CLIENT_SIDE_PHISHING),
-        testing::Bool(),
-        testing::Bool()));  // Isolate all sites, Use V5.
+        testing::Bool()));  // Use V5.
 
 IN_PROC_BROWSER_TEST_P(AntiPhishingTelemetryBrowserTest,
                        CheckReportListsInteractions) {
@@ -1858,8 +1852,7 @@ INSTANTIATE_TEST_SUITE_P(
             SBThreatType::SB_THREAT_TYPE_URL_CLIENT_SIDE_PHISHING,
             SBThreatType::SB_THREAT_TYPE_URL_MALWARE,
             SBThreatType::SB_THREAT_TYPE_URL_UNWANTED),
-        testing::Bool(),
-        testing::Bool()));  // Isolate all sites, Use V5.
+        testing::Bool()));  // Use V5.
 
 IN_PROC_BROWSER_TEST_P(TrustSafetySentimentSurveyV2BrowserTest,
                        TrustSafetySentimentTriggerredOnProceed) {
@@ -1904,8 +1897,7 @@ INSTANTIATE_TEST_SUITE_P(
             SBThreatType::SB_THREAT_TYPE_URL_MALWARE,
             SBThreatType::SB_THREAT_TYPE_URL_CLIENT_SIDE_PHISHING,
             SBThreatType::SB_THREAT_TYPE_URL_UNWANTED),
-        testing::Bool(),
-        testing::Bool()));  // Isolate all sites, Use V5.
+        testing::Bool()));  // Use V5.
 
 IN_PROC_BROWSER_TEST_P(RedInterstitialUIBrowserTest,
                        TestInterstitialPageStringsEnhancedEnabled) {
@@ -3730,8 +3722,7 @@ INSTANTIATE_TEST_SUITE_P(
             SBThreatType::SB_THREAT_TYPE_URL_MALWARE,  // Threat types
             SBThreatType::SB_THREAT_TYPE_URL_PHISHING,
             SBThreatType::SB_THREAT_TYPE_URL_UNWANTED),
-        testing::Bool(),
-        testing::Bool()));  // Isolate all sites, Use V5.
+        testing::Bool()));  // Use V5.
 
 // Attempt to prerender an unsafe page. The prerender navigation should be
 // cancelled and should not affect the security state of the primary page.
@@ -3789,8 +3780,7 @@ INSTANTIATE_TEST_SUITE_P(
         testing::Values(
             SBThreatType::SB_THREAT_TYPE_URL_PHISHING,  // Threat types
             SBThreatType::SB_THREAT_TYPE_URL_CLIENT_SIDE_PHISHING),
-        testing::Bool(),
-        testing::Bool()));  // Isolate all sites, Use V5.
+        testing::Bool()));  // Use V5.
 
 IN_PROC_BROWSER_TEST_P(WarningShownTimestampCSBRRDisabledBrowserTest,
                        TimestampNotInCSBRRClickedThroughBlockingPage) {
