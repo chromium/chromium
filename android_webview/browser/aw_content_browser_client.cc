@@ -1161,6 +1161,20 @@ size_t AwContentBrowserClient::GetMaxRendererProcessCountOverride() {
   return 1u;
 }
 
+bool AwContentBrowserClient::AllowSharedWorker(
+    const GURL& worker_url,
+    const net::SiteForCookies& site_for_cookies,
+    const std::optional<url::Origin>& top_frame_origin,
+    const std::string& name,
+    const blink::StorageKey& storage_key,
+    const blink::mojom::SharedWorkerSameSiteCookies same_site_cookies,
+    content::BrowserContext* context,
+    int render_process_id,
+    int render_frame_id) {
+  // WebView does not support SharedWorkers.
+  return false;
+}
+
 bool AwContentBrowserClient::ShouldDisableSiteIsolation(
     content::SiteIsolationMode site_isolation_mode) {
   // Since AW does not yet support OOPIFs, we must return true here to disable
