@@ -19,14 +19,17 @@
 #include "base/test/test_simple_task_runner.h"
 #include "base/test/values_test_util.h"
 #include "base/time/time.h"
+#include "base/values.h"
 #include "components/user_prefs/user_prefs.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/test/mock_render_process_host.h"
 #include "extensions/browser/api/declarative_net_request/rules_monitor_service.h"
 #include "extensions/browser/api/extensions_api_client.h"
+#include "extensions/browser/api/web_request/web_request_api.h"
 #include "extensions/browser/api/web_request/web_request_api_constants.h"
 #include "extensions/browser/api/web_request/web_request_info.h"
 #include "extensions/browser/api/web_request/web_request_proxying_url_loader_factory.h"
+#include "extensions/browser/event_router.h"
 #include "extensions/browser/extension_navigation_ui_data.h"
 #include "extensions/browser/extension_prefs.h"
 #include "extensions/browser/extension_registry.h"
@@ -307,29 +310,13 @@ std::unique_ptr<WebRequestInfo> CreateRequest(uint64_t request_id) {
   return request;
 }
 
-// Must be listed as a base struct before `ExtensionsTest` so
-// `ScopedFeatureList` is initialized before `BrowserTaskEnvironment` starts
-// `ThreadPool` worker threads and reset after `~ExtensionsTest()` joins them.
-struct WithPerContextEventDispatchFeature {
-  explicit WithPerContextEventDispatchFeature(bool enabled) {
-    feature_list_.InitWithFeatureState(
-        extensions_features::kWebRequestPerContextEventDispatch, enabled);
-  }
-  base::test::ScopedFeatureList feature_list_;
-};
-
-class WebRequestEventRouterContextDispatchTest
-    : private WithPerContextEventDispatchFeature,
-      public ExtensionsTest {
+class WebRequestEventRouterContextDispatchTest : public ExtensionsTest {
  public:
   static constexpr const char* kExtensionName = "Test Extension";
   static constexpr const char* kEventName =
       extension_web_request_api_constants::kOnBeforeSendHeadersEvent;
   static constexpr int kWorkerThreadId = 12;
   static constexpr int64_t kServiceWorkerVersionId = 7;
-
-  WebRequestEventRouterContextDispatchTest()
-      : WithPerContextEventDispatchFeature(true) {}
 
   void SetUp() override {
     ExtensionsTest::SetUp();
@@ -902,235 +889,81 @@ TEST_F(WebRequestEventRouterContextDispatchTest,
   EXPECT_EQ(1, process()->bad_msg_count());
 }
 
-// Tests for blocked requests that cross between the regular context and its
-// off-the-record context. A spanning-mode extension has its listeners in the
-// regular context but observes and blocks requests from both.
-// TODO(andreaorru): the level of simulation we need here in these unittests may
-// be fragile. Rewrite these as browser tests with "real" extensions.
-class WebRequestEventRouterCrossBrowserContextTest
-    : private WithPerContextEventDispatchFeature,
-      public ExtensionsTest {
- public:
-  static constexpr int kRenderProcessId = 1;
-
-  WebRequestEventRouterCrossBrowserContextTest()
-      : WithPerContextEventDispatchFeature(false) {}
-
+// Registers listeners through `WebRequestAPI`, which validates registrations
+// before they reach the `WebRequestEventRouter`.
+class WebRequestAPIListenerValidationTest
+    : public WebRequestEventRouterContextDispatchTest {
  protected:
+  static constexpr const char* kWebViewEventName =
+      "webViewInternal.onBeforeSendHeaders";
+
   void SetUp() override {
-    ExtensionsTest::SetUp();
-
-    user_prefs::UserPrefs::Set(browser_context(), pref_service());
-    user_prefs::UserPrefs::Set(incognito_context(), pref_service());
-
-    extension_ = ExtensionBuilder("Spanning Extension")
-                     .AddHostPermission("<all_urls>")
-                     .Build();
-    ExtensionRegistry::Get(browser_context())->AddEnabled(extension_);
-    ExtensionPrefs::Get(browser_context())
-        ->SetIsIncognitoEnabled(extension_->id(), true);
-
-    WebRequestEventRouter::OnOTRBrowserContextCreated(browser_context(),
-                                                      incognito_context());
+    WebRequestEventRouterContextDispatchTest::SetUp();
+    web_request_api_ = std::make_unique<WebRequestAPI>(browser_context());
   }
 
   void TearDown() override {
-    if (!otr_destroyed_) {
-      DestroyOTRContext();
-    }
-    ExtensionsTest::TearDown();
+    web_request_api_->Shutdown();
+    web_request_api_.reset();
+    WebRequestEventRouterContextDispatchTest::TearDown();
   }
 
-  // Simulates the destruction notification for the off-the-record context.
-  void DestroyOTRContext() {
-    WebRequestEventRouter::OnOTRBrowserContextDestroyed(browser_context(),
-                                                        incognito_context());
-    otr_destroyed_ = true;
+  // Simulates a renderer in `process()` registering a blocking listener for
+  // `event_name` that claims to belong to the <webview> with instance ID 1.
+  // `extension_id` is empty for non-extension (e.g. WebUI) embedders.
+  void AddBlockingWebViewListener(const ExtensionId& extension_id,
+                                  const std::string& event_name) {
+    base::DictValue filter;
+    filter.Set("urls", base::ListValue().Append("<all_urls>"));
+    filter.Set("_options",
+               base::DictValue()
+                   .Set("extraInfo", base::ListValue().Append("blocking"))
+                   .Set("webViewInstanceId", 1));
+    web_request_api_->OnListenerAdded(EventListenerInfo(
+        event_name, extension_id, /*listener_url=*/GURL(), &filter,
+        browser_context(), process()->GetID(), kMainThreadId,
+        blink::mojom::kInvalidServiceWorkerVersionId, /*is_lazy=*/false));
   }
 
-  WebRequestEventRouter* router() {
-    return WebRequestEventRouter::Get(browser_context());
+  size_t CountListeners(const std::string& event_name) {
+    return router()->GetListenerCountForTesting(browser_context(), event_name);
   }
-
-  std::string event_name() {
-    return extension_web_request_api_constants::kOnBeforeSendHeadersEvent;
-  }
-
-  std::string sub_event_name() { return event_name() + "/1"; }
-
-  // Registers a blocking listener for the extension in `listener_context`.
-  void AddBlockingListener(content::BrowserContext* listener_context) {
-    ASSERT_TRUE(router()->AddEventListener(
-        listener_context, extension_->id(), extension_->name(), event_name(),
-        sub_event_name(), WebRequestEventRouter::RequestFilter(),
-        ExtraInfoSpec::BLOCKING, kRenderProcessId, /*web_view_instance_id=*/0,
-        kMainThreadId, blink::mojom::kInvalidServiceWorkerVersionId,
-        /*is_lazy=*/false));
-  }
-
-  // Removes the listener that `AddBlockingListener()` registered.
-  void RemoveBlockingListener(content::BrowserContext* listener_context) {
-    router()->UpdateActiveListenerForTesting(
-        listener_context, WebRequestEventRouter::ListenerUpdateType::kRemove,
-        extension_->id(), sub_event_name(),
-        content::ChildProcessId(kRenderProcessId), kMainThreadId,
-        blink::mojom::kInvalidServiceWorkerVersionId);
-  }
-
-  // Starts the blocking "onBeforeSendHeaders" stage for `request` in
-  // `context`. The completion callback stores its error code in `result_`.
-  int StartOnBeforeSendHeaders(content::BrowserContext* context,
-                               const WebRequestInfo* request) {
-    return router()->OnBeforeSendHeaders(
-        context, request,
-        base::BindLambdaForTesting(
-            [this](const std::set<std::string>& removed_headers,
-                   const std::set<std::string>& set_headers,
-                   int error_code) { result_ = error_code; }),
-        &headers_);
-  }
-
-  // Simulates the extension's response from the regular context, where the
-  // spanning extension's renderer lives.
-  void Respond(uint64_t request_id, bool cancel) {
-    auto response = std::make_unique<WebRequestEventRouter::EventResponse>(
-        extension_->id(), base::Time::Now());
-    response->cancel = cancel;
-    router()->OnEventHandled(browser_context(), extension_->id(), event_name(),
-                             sub_event_name(), request_id, kRenderProcessId,
-                             /*web_view_instance_id=*/0, kMainThreadId,
-                             blink::mojom::kInvalidServiceWorkerVersionId,
-                             std::move(response));
-  }
-
-  std::optional<int> result_;
 
  private:
-  ExtensionsAPIClient api_client_;
-  scoped_refptr<const Extension> extension_;
-  net::HttpRequestHeaders headers_;
-  bool otr_destroyed_ = false;
+  std::unique_ptr<WebRequestAPI> web_request_api_;
 };
 
-// A blocked request from the off-the-record context must be resolved by the
-// spanning extension's response, which arrives with the regular context.
-TEST_F(WebRequestEventRouterCrossBrowserContextTest,
-       CrossContextBlockedRequestHandled) {
-  // Block an incognito request on a listener in the regular context.
-  AddBlockingListener(browser_context());
-  std::unique_ptr<WebRequestInfo> request = CreateRequest(1);
-  EXPECT_EQ(net::ERR_IO_PENDING,
-            StartOnBeforeSendHeaders(incognito_context(), request.get()));
+// Non-extension embedders (e.g. WebUI) skip the webview permission check, so a
+// listener that claims a <webview> must be for a webview event. Otherwise, a
+// renderer could register a blocking listener for all browser traffic without
+// the webRequestBlocking permission. Regression test for crbug.com/496279876.
+TEST_F(WebRequestAPIListenerValidationTest,
+       RejectsWebViewListenerForNonWebViewEvent) {
+  AddBlockingWebViewListener(/*extension_id=*/ExtensionId(), kEventName);
+  EXPECT_EQ(0u, CountListeners(kEventName));
 
-  // The blocked request belongs to the off-the-record context.
-  EXPECT_EQ(1u,
-            router()->GetBlockedRequestCountForTesting(incognito_context()));
-  EXPECT_EQ(0u, router()->GetBlockedRequestCountForTesting(browser_context()));
+  // The same registration for the webview event is accepted.
+  AddBlockingWebViewListener(/*extension_id=*/ExtensionId(), kWebViewEventName);
+  EXPECT_EQ(1u, CountListeners(kWebViewEventName));
 
-  // The extension cancels the request; its response arrives with the regular
-  // context and must resolve the entry owned by incognito.
-  Respond(/*request_id=*/1, /*cancel=*/true);
-  ASSERT_TRUE(result_.has_value());
-  EXPECT_EQ(net::ERR_BLOCKED_BY_CLIENT, *result_);
-  EXPECT_EQ(0u,
-            router()->GetBlockedRequestCountForTesting(incognito_context()));
-
-  router()->OnRequestWillBeDestroyed(incognito_context(), request.get());
+  // The rejection is not a renderer kill.
+  EXPECT_EQ(0, process()->bad_msg_count());
 }
 
-// Removal of the blocking listener (in the regular context) must unblock the
-// pending off-the-record request.
-TEST_F(WebRequestEventRouterCrossBrowserContextTest,
-       CrossContextBlockedRequestListenerRemoved) {
-  AddBlockingListener(browser_context());
-  std::unique_ptr<WebRequestInfo> request = CreateRequest(1);
-  EXPECT_EQ(net::ERR_IO_PENDING,
-            StartOnBeforeSendHeaders(incognito_context(), request.get()));
-
-  // Removing the only blocking listener must resolve the request, with no
-  // changes applied.
-  RemoveBlockingListener(browser_context());
-
-  ASSERT_TRUE(result_.has_value());
-  EXPECT_EQ(net::OK, *result_);
-  EXPECT_EQ(0u,
-            router()->GetBlockedRequestCountForTesting(incognito_context()));
-
-  router()->OnRequestWillBeDestroyed(incognito_context(), request.get());
+// An extension without the webview permission can't register a listener that
+// claims a <webview>.
+TEST_F(WebRequestAPIListenerValidationTest,
+       RejectsWebViewListenerWithoutWebViewPermission) {
+  AddBlockingWebViewListener(extension_id(), kWebViewEventName);
+  EXPECT_EQ(0u, CountListeners(kWebViewEventName));
+  EXPECT_EQ(0, process()->bad_msg_count());
 }
 
-// Each blocked request is owned by exactly the BrowserContext its request
-// came from.
-TEST_F(WebRequestEventRouterCrossBrowserContextTest,
-       BlockedRequestsAreIsolatedPerContext) {
-  // Block one request from each context on the same listener.
-  AddBlockingListener(browser_context());
-  std::unique_ptr<WebRequestInfo> regular_request = CreateRequest(1);
-  std::unique_ptr<WebRequestInfo> otr_request = CreateRequest(2);
-  EXPECT_EQ(net::ERR_IO_PENDING,
-            StartOnBeforeSendHeaders(browser_context(), regular_request.get()));
-  EXPECT_EQ(net::ERR_IO_PENDING,
-            StartOnBeforeSendHeaders(incognito_context(), otr_request.get()));
-
-  // Each context owns exactly its own blocked request.
-  EXPECT_EQ(1u, router()->GetBlockedRequestCountForTesting(browser_context()));
-  EXPECT_EQ(1u,
-            router()->GetBlockedRequestCountForTesting(incognito_context()));
-
-  // Resolving the regular request must not touch the incognito one.
-  Respond(/*request_id=*/1, /*cancel=*/false);
-  ASSERT_TRUE(result_.has_value());
-  EXPECT_EQ(net::OK, *result_);
-  EXPECT_EQ(0u, router()->GetBlockedRequestCountForTesting(browser_context()));
-  EXPECT_EQ(1u,
-            router()->GetBlockedRequestCountForTesting(incognito_context()));
-
-  // Resolving the incognito request removes its entry.
-  result_.reset();
-  Respond(/*request_id=*/2, /*cancel=*/false);
-  ASSERT_TRUE(result_.has_value());
-  EXPECT_EQ(net::OK, *result_);
-  EXPECT_EQ(0u,
-            router()->GetBlockedRequestCountForTesting(incognito_context()));
-
-  router()->OnRequestWillBeDestroyed(browser_context(), regular_request.get());
-  router()->OnRequestWillBeDestroyed(incognito_context(), otr_request.get());
-}
-
-// Shutdown of the off-the-record context must drop exactly its own blocked
-// requests. A late response for a dropped request is a no-op.
-TEST_F(WebRequestEventRouterCrossBrowserContextTest,
-       BlockedRequestClearedOnOTRShutdown) {
-  AddBlockingListener(browser_context());
-  std::unique_ptr<WebRequestInfo> regular_request = CreateRequest(1);
-  std::unique_ptr<WebRequestInfo> otr_request = CreateRequest(2);
-  EXPECT_EQ(net::ERR_IO_PENDING,
-            StartOnBeforeSendHeaders(browser_context(), regular_request.get()));
-  EXPECT_EQ(net::ERR_IO_PENDING,
-            StartOnBeforeSendHeaders(incognito_context(), otr_request.get()));
-
-  // Destroying the off-the-record context drops its blocked request and only
-  // that one.
-  DestroyOTRContext();
-  EXPECT_EQ(0u,
-            router()->GetBlockedRequestCountForTesting(incognito_context()));
-  EXPECT_EQ(1u, router()->GetBlockedRequestCountForTesting(browser_context()));
-
-  // A late response for the dropped off-the-record request must not run its
-  // callback.
-  Respond(/*request_id=*/2, /*cancel=*/false);
-  EXPECT_FALSE(result_.has_value());
-
-  // The regular context's blocked request is unaffected.
-  Respond(/*request_id=*/1, /*cancel=*/false);
-  ASSERT_TRUE(result_.has_value());
-  EXPECT_EQ(net::OK, *result_);
-
-  router()->OnRequestWillBeDestroyed(browser_context(), regular_request.get());
-}
-
-// Per-context dispatch across regular contexts and off-the-record contexts,
-// with the default spanning incognito mode.
+// Dispatch across a regular context and its off-the-record context, with the
+// default spanning incognito mode: the extension has its listeners in the
+// regular context, but observes and blocks requests from both.
+// TODO(andreaorru): the level of simulation we need here in these unittests may
+// be fragile. Rewrite these as browser tests with "real" extensions.
 class WebRequestEventRouterContextDispatchIncognitoTest
     : public WebRequestEventRouterContextDispatchTest {
  protected:
@@ -1148,9 +981,17 @@ class WebRequestEventRouterContextDispatchIncognitoTest
 
   void TearDown() override {
     incognito_event_router_ = nullptr;
+    if (!otr_destroyed_) {
+      DestroyOTRContext();
+    }
+    WebRequestEventRouterContextDispatchTest::TearDown();
+  }
+
+  // Simulates the destruction notification for the off-the-record context.
+  void DestroyOTRContext() {
     WebRequestEventRouter::OnOTRBrowserContextDestroyed(browser_context(),
                                                         incognito_context());
-    WebRequestEventRouterContextDispatchTest::TearDown();
+    otr_destroyed_ = true;
   }
 
   // Starts the blocking "onBeforeSendHeaders" stage for `request` in the
@@ -1171,7 +1012,131 @@ class WebRequestEventRouterContextDispatchIncognitoTest
  private:
   net::HttpRequestHeaders incognito_headers_;
   raw_ptr<CapturingEventRouter> incognito_event_router_ = nullptr;
+  bool otr_destroyed_ = false;
 };
+
+// A blocked off-the-record request is resolved by the spanning extension's
+// response and completion signal, which arrive with the regular context.
+TEST_F(WebRequestEventRouterContextDispatchIncognitoTest,
+       ResponseResolvesCrossContextTarget) {
+  ASSERT_TRUE(AddListener("http://example.com/*", ExtraInfoSpec::BLOCKING));
+
+  std::unique_ptr<WebRequestInfo> request = CreateRequest(1);
+  ASSERT_EQ(net::ERR_IO_PENDING,
+            StartIncognitoOnBeforeSendHeaders(request.get()));
+
+  // The blocked request belongs to the off-the-record context.
+  EXPECT_EQ(1u,
+            router()->GetBlockedRequestCountForTesting(incognito_context()));
+  EXPECT_EQ(0u, router()->GetBlockedRequestCountForTesting(browser_context()));
+
+  // The extension cancels the request; its response and completion signal
+  // arrive with the regular context and must resolve the entry owned by the
+  // off-the-record context.
+  RespondWithCancel(request->id);
+  EXPECT_FALSE(incognito_result_.has_value());
+  FinishHandling(request->id);
+  ASSERT_TRUE(incognito_result_.has_value());
+  EXPECT_EQ(net::ERR_BLOCKED_BY_CLIENT, *incognito_result_);
+  EXPECT_EQ(0u,
+            router()->GetBlockedRequestCountForTesting(incognito_context()));
+}
+
+// Removing the blocking listener does not resolve the pending target of an
+// off-the-record request, since the target's context may still respond (e.g.
+// a handler that removes its own listener and then returns a blocking
+// response). The target is resolved by its completion signal, or by its
+// teardown (see `WorkerStopResolvesCrossContextTarget`).
+TEST_F(WebRequestEventRouterContextDispatchIncognitoTest,
+       ListenerRemovalKeepsCrossContextTargetPending) {
+  ASSERT_TRUE(AddListener("http://example.com/*", ExtraInfoSpec::BLOCKING));
+
+  std::unique_ptr<WebRequestInfo> request = CreateRequest(1);
+  ASSERT_EQ(net::ERR_IO_PENDING,
+            StartIncognitoOnBeforeSendHeaders(request.get()));
+
+  RemoveListener("http://example.com/*", ExtraInfoSpec::BLOCKING);
+  EXPECT_EQ(0u, GetListenerCount());
+  EXPECT_FALSE(incognito_result_.has_value());
+  EXPECT_EQ(1u,
+            router()->GetBlockedRequestCountForTesting(incognito_context()));
+
+  // The removed listener's response still applies.
+  RespondWithCancel(request->id);
+  FinishHandling(request->id);
+  ASSERT_TRUE(incognito_result_.has_value());
+  EXPECT_EQ(net::ERR_BLOCKED_BY_CLIENT, *incognito_result_);
+  EXPECT_EQ(0u,
+            router()->GetBlockedRequestCountForTesting(incognito_context()));
+}
+
+// Each blocked request is owned by exactly the BrowserContext its request came
+// from, even when requests from both contexts block on the same target.
+TEST_F(WebRequestEventRouterContextDispatchIncognitoTest,
+       BlockedRequestsAreIsolatedPerContext) {
+  ASSERT_TRUE(AddListener("http://example.com/*", ExtraInfoSpec::BLOCKING));
+
+  // Block one request from each context on the same target.
+  std::unique_ptr<WebRequestInfo> regular_request = CreateRequest(1);
+  std::unique_ptr<WebRequestInfo> incognito_request = CreateRequest(2);
+  ASSERT_EQ(net::ERR_IO_PENDING,
+            StartOnBeforeSendHeaders(regular_request.get()));
+  ASSERT_EQ(net::ERR_IO_PENDING,
+            StartIncognitoOnBeforeSendHeaders(incognito_request.get()));
+
+  // Each context owns exactly its own blocked request.
+  EXPECT_EQ(1u, router()->GetBlockedRequestCountForTesting(browser_context()));
+  EXPECT_EQ(1u,
+            router()->GetBlockedRequestCountForTesting(incognito_context()));
+
+  // Resolving the regular request must not touch the incognito one.
+  FinishHandling(regular_request->id);
+  ASSERT_TRUE(result_.has_value());
+  EXPECT_EQ(net::OK, *result_);
+  EXPECT_FALSE(incognito_result_.has_value());
+  EXPECT_EQ(0u, router()->GetBlockedRequestCountForTesting(browser_context()));
+  EXPECT_EQ(1u,
+            router()->GetBlockedRequestCountForTesting(incognito_context()));
+
+  // Resolving the incognito request removes its entry.
+  FinishHandling(incognito_request->id);
+  ASSERT_TRUE(incognito_result_.has_value());
+  EXPECT_EQ(net::OK, *incognito_result_);
+  EXPECT_EQ(0u,
+            router()->GetBlockedRequestCountForTesting(incognito_context()));
+}
+
+// Shutdown of the off-the-record context must drop exactly its own blocked
+// requests. A late completion signal for a dropped request is a no-op.
+TEST_F(WebRequestEventRouterContextDispatchIncognitoTest,
+       BlockedRequestClearedOnOTRShutdown) {
+  ASSERT_TRUE(AddListener("http://example.com/*", ExtraInfoSpec::BLOCKING));
+
+  std::unique_ptr<WebRequestInfo> regular_request = CreateRequest(1);
+  std::unique_ptr<WebRequestInfo> incognito_request = CreateRequest(2);
+  ASSERT_EQ(net::ERR_IO_PENDING,
+            StartOnBeforeSendHeaders(regular_request.get()));
+  ASSERT_EQ(net::ERR_IO_PENDING,
+            StartIncognitoOnBeforeSendHeaders(incognito_request.get()));
+
+  // Destroying the off-the-record context drops its blocked request and only
+  // that one.
+  DestroyOTRContext();
+  EXPECT_EQ(0u,
+            router()->GetBlockedRequestCountForTesting(incognito_context()));
+  EXPECT_EQ(1u, router()->GetBlockedRequestCountForTesting(browser_context()));
+
+  // A late completion signal for the dropped off-the-record request must not
+  // run its callback.
+  FinishHandling(incognito_request->id);
+  EXPECT_FALSE(incognito_result_.has_value());
+
+  // The regular context's blocked request is unaffected.
+  EXPECT_FALSE(result_.has_value());
+  FinishHandling(regular_request->id);
+  ASSERT_TRUE(result_.has_value());
+  EXPECT_EQ(net::OK, *result_);
+}
 
 // In spanning-mode incognito, a regular-context target can block a request
 // that the off-the-record context owns; the target's teardown must resolve

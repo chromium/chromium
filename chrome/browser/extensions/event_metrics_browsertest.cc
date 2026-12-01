@@ -2,11 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include <tuple>
-
 #include "base/strings/stringprintf.h"
-#include "base/test/scoped_feature_list.h"
-#include "base/test/with_feature_override.h"
 #include "chrome/browser/extensions/extension_apitest.h"
 #include "chrome/browser/extensions/extension_browsertest.h"
 #include "chrome/browser/profiles/profile.h"
@@ -21,7 +17,6 @@
 #include "extensions/browser/extension_event_histogram_value.h"
 #include "extensions/browser/service_worker/service_worker_task_queue.h"
 #include "extensions/browser/service_worker/service_worker_test_utils.h"
-#include "extensions/common/extension_features.h"
 #include "extensions/common/extension_id.h"
 #include "extensions/test/extension_background_page_waiter.h"
 #include "extensions/test/extension_test_message_listener.h"
@@ -575,42 +570,21 @@ IN_PROC_BROWSER_TEST_F(EventMetricsBrowserTest,
       /*sample=*/true, /*expected_count=*/0);
 }
 
-// Runs webRequest dispatch metrics tests for each background context type,
-// with kWebRequestPerContextEventDispatch disabled (legacy) and enabled
-// (per-context).
+// Runs webRequest dispatch metrics tests for each background context type.
 class EventMetricsWebRequestDispatchBrowserTest
     : public ExtensionBrowserTest,
-      public testing::WithParamInterface<std::tuple<ContextType, bool>> {
+      public testing::WithParamInterface<ContextType> {
  public:
-  EventMetricsWebRequestDispatchBrowserTest() {
-    feature_list_.InitWithFeatureState(
-        extensions_features::kWebRequestPerContextEventDispatch,
-        IsPerContextDispatch());
-  }
+  EventMetricsWebRequestDispatchBrowserTest() = default;
 
   EventMetricsWebRequestDispatchBrowserTest(
       const EventMetricsWebRequestDispatchBrowserTest&) = delete;
   EventMetricsWebRequestDispatchBrowserTest& operator=(
       const EventMetricsWebRequestDispatchBrowserTest&) = delete;
-
-  // Names a test instance after its dispatch mode. The instantiation prefix
-  // names the context type.
-  static std::string DescribeParams(
-      const testing::TestParamInfo<ParamType>& info) {
-    const auto& [context_type, per_context_dispatch] = info.param;
-    return per_context_dispatch ? "PerContextDispatch" : "LegacyDispatch";
-  }
-
- protected:
-  ContextType GetContextType() const { return std::get<0>(GetParam()); }
-  bool IsPerContextDispatch() const { return std::get<1>(GetParam()); }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
 };
 
 // Tests that webRequest events to active listeners record dispatch-to-ack
-// metrics only under per-context dispatch.
+// metrics.
 IN_PROC_BROWSER_TEST_P(EventMetricsWebRequestDispatchBrowserTest,
                        DispatchToAckMetricsForActiveListeners) {
   ASSERT_TRUE(embedded_test_server()->Start());
@@ -640,7 +614,7 @@ IN_PROC_BROWSER_TEST_P(EventMetricsWebRequestDispatchBrowserTest,
         %s
       })";
   bool persistent_background_extension =
-      GetContextType() == ContextType::kPersistentBackground;
+      GetParam() == ContextType::kPersistentBackground;
   const char* background_script = persistent_background_extension
                                       ? kManifestPersistentBackgroundScript
                                       : kManifestServiceWorkerBackgroundScript;
@@ -694,12 +668,10 @@ IN_PROC_BROWSER_TEST_P(EventMetricsWebRequestDispatchBrowserTest,
       embedded_test_server()->GetURL("example.com", "/simple.html")));
   EXPECT_TRUE(test_event_listener_fired.WaitUntilSatisfied());
 
-  // Legacy DispatchEventToSender() excludes these events from dispatch
-  // histograms, while per-context DispatchEventToProcess() records them.
-  const int service_worker_count =
-      !persistent_background_extension && IsPerContextDispatch() ? 1 : 0;
-  const int persistent_page_count =
-      persistent_background_extension && IsPerContextDispatch() ? 1 : 0;
+  // Dispatch-to-ack metrics are recorded only for the extension's background
+  // context type.
+  const int service_worker_count = persistent_background_extension ? 0 : 1;
+  const int persistent_page_count = persistent_background_extension ? 1 : 0;
   histogram_tester.ExpectTotalCount(
       "Extensions.Events.DispatchToAckTime.ExtensionServiceWorker2",
       service_worker_count);
@@ -716,11 +688,9 @@ IN_PROC_BROWSER_TEST_P(EventMetricsWebRequestDispatchBrowserTest,
   histogram_tester.ExpectTotalCount(
       "Extensions.Events.DidDispatchToAckSucceed.ExtensionPage",
       /*expected_count=*/0);
-  // Not gated on the dispatch flow: the persistent background page acks the
-  // event in both flows.
   histogram_tester.ExpectTotalCount(
       "Extensions.Events.DidDispatchToAckSucceed.ExtensionPersistentPage",
-      persistent_background_extension ? 1 : 0);
+      persistent_page_count);
 
   // We do always log starting/finishing an external request.
   if (!persistent_background_extension) {  // service worker
@@ -737,18 +707,12 @@ IN_PROC_BROWSER_TEST_P(EventMetricsWebRequestDispatchBrowserTest,
   }
 }
 
-INSTANTIATE_TEST_SUITE_P(
-    PersistentBackground,
-    EventMetricsWebRequestDispatchBrowserTest,
-    ::testing::Combine(::testing::Values(ContextType::kPersistentBackground),
-                       /*per_context_dispatch=*/::testing::Bool()),
-    EventMetricsWebRequestDispatchBrowserTest::DescribeParams);
-INSTANTIATE_TEST_SUITE_P(
-    ServiceWorker,
-    EventMetricsWebRequestDispatchBrowserTest,
-    ::testing::Combine(::testing::Values(ContextType::kServiceWorker),
-                       /*per_context_dispatch=*/::testing::Bool()),
-    EventMetricsWebRequestDispatchBrowserTest::DescribeParams);
+INSTANTIATE_TEST_SUITE_P(PersistentBackground,
+                         EventMetricsWebRequestDispatchBrowserTest,
+                         ::testing::Values(ContextType::kPersistentBackground));
+INSTANTIATE_TEST_SUITE_P(ServiceWorker,
+                         EventMetricsWebRequestDispatchBrowserTest,
+                         ::testing::Values(ContextType::kServiceWorker));
 
 class LazyBackgroundEventMetricsApiTest : public ExtensionApiTest {
  public:

@@ -221,8 +221,8 @@ TEST_F(ExtensionWebRequestTest, AddAndRemoveListeners) {
   std::string kExtensionId("abcdefghijklmnopabcdefghijklmnop");
   const std::string kExtensionName("Test Extension");
   const std::string kEventName(web_request::OnBeforeRequest::kEventName);
-  const std::string kSubEventName1 = kEventName + "/1";
-  const std::string kSubEventName2 = kEventName + "/2";
+  // The extension's listeners for the event are told apart by their filters.
+  constexpr char kExamplePattern[] = "http://example.com/*";
   WebRequestEventRouter* const event_router =
       WebRequestEventRouter::Get(&profile_);
   EXPECT_EQ(0u,
@@ -230,13 +230,13 @@ TEST_F(ExtensionWebRequestTest, AddAndRemoveListeners) {
 
   // Add two listeners.
   event_router->AddEventListener(
-      &profile_, kExtensionId, kExtensionName, kEventName, kSubEventName1,
+      &profile_, kExtensionId, kExtensionName, kEventName, kEventName,
       WebRequestEventRouter::RequestFilter(), 0, 1 /* render_process_id */, 0,
       extensions::kMainThreadId, blink::mojom::kInvalidServiceWorkerVersionId,
       /*is_lazy=*/false);
   event_router->AddEventListener(
-      &profile_, kExtensionId, kExtensionName, kEventName, kSubEventName2,
-      WebRequestEventRouter::RequestFilter(), 0, 1 /* render_process_id */, 0,
+      &profile_, kExtensionId, kExtensionName, kEventName, kEventName,
+      MakeMainFrameFilter(kExamplePattern), 0, 1 /* render_process_id */, 0,
       extensions::kMainThreadId, blink::mojom::kInvalidServiceWorkerVersionId,
       /*is_lazy=*/false);
   EXPECT_EQ(2u,
@@ -244,40 +244,45 @@ TEST_F(ExtensionWebRequestTest, AddAndRemoveListeners) {
 
   // Now remove the listeners one at a time, verifying the counts after each
   // removal.
+  const WebRequestEventRouter::RequestFilter empty_filter;
   event_router->UpdateActiveListenerForTesting(
       &profile_, WebRequestEventRouter::ListenerUpdateType::kRemove,
-      kExtensionId, kSubEventName1, extensions::kMainThreadId,
-      blink::mojom::kInvalidServiceWorkerVersionId);
+      kExtensionId, kEventName, content::ChildProcessId(1),
+      extensions::kMainThreadId, blink::mojom::kInvalidServiceWorkerVersionId,
+      &empty_filter, /*extra_info_spec=*/0);
   EXPECT_EQ(1u,
             event_router->GetListenerCountForTesting(&profile_, kEventName));
 
+  const WebRequestEventRouter::RequestFilter example_filter =
+      MakeMainFrameFilter(kExamplePattern);
   event_router->UpdateActiveListenerForTesting(
       &profile_, WebRequestEventRouter::ListenerUpdateType::kRemove,
-      kExtensionId, kSubEventName2, extensions::kMainThreadId,
-      blink::mojom::kInvalidServiceWorkerVersionId);
+      kExtensionId, kEventName, content::ChildProcessId(1),
+      extensions::kMainThreadId, blink::mojom::kInvalidServiceWorkerVersionId,
+      &example_filter, /*extra_info_spec=*/0);
   EXPECT_EQ(0u,
             event_router->GetListenerCountForTesting(&profile_, kEventName));
 }
 
 // Tests that removing an active listener only removes listeners with the same
-// render process ID, even if extension ID and sub-event name match.
+// render process ID, even if the extension ID, event name, and registration
+// match.
 TEST_F(ExtensionWebRequestTest, RemoveActiveListenerMatchesRenderProcessId) {
   std::string kExtensionId("abcdefghijklmnopabcdefghijklmnop");
   const std::string kExtensionName("Test Extension");
   const std::string kEventName(web_request::OnBeforeRequest::kEventName);
-  const std::string kSubEventName = kEventName + "/s1";
   WebRequestEventRouter* const event_router =
       WebRequestEventRouter::Get(&profile_);
 
   // Register two identical listeners that differ ONLY by their
   // render_process_id (process 1 and process 2).
   event_router->AddEventListener(
-      &profile_, kExtensionId, kExtensionName, kEventName, kSubEventName,
+      &profile_, kExtensionId, kExtensionName, kEventName, kEventName,
       WebRequestEventRouter::RequestFilter(), 0, /*render_process_id=*/1, 0,
       extensions::kMainThreadId, blink::mojom::kInvalidServiceWorkerVersionId,
       /*is_lazy=*/false);
   event_router->AddEventListener(
-      &profile_, kExtensionId, kExtensionName, kEventName, kSubEventName,
+      &profile_, kExtensionId, kExtensionName, kEventName, kEventName,
       WebRequestEventRouter::RequestFilter(), 0, /*render_process_id=*/2, 0,
       extensions::kMainThreadId, blink::mojom::kInvalidServiceWorkerVersionId,
       /*is_lazy=*/false);
@@ -288,7 +293,7 @@ TEST_F(ExtensionWebRequestTest, RemoveActiveListenerMatchesRenderProcessId) {
   // Remove the listener specifically tied to render_process_id = 1.
   event_router->UpdateActiveListenerForTesting(
       &profile_, WebRequestEventRouter::ListenerUpdateType::kRemove,
-      kExtensionId, kSubEventName, content::ChildProcessId(1),
+      kExtensionId, kEventName, content::ChildProcessId(1),
       extensions::kMainThreadId, blink::mojom::kInvalidServiceWorkerVersionId);
   // Verify that the listener count dropped by exactly one. The listener
   // for process 2 should remain untouched because the IDs did not match.
@@ -298,7 +303,7 @@ TEST_F(ExtensionWebRequestTest, RemoveActiveListenerMatchesRenderProcessId) {
   // Attempt to remove the listener for render_process_id = 1 again.
   event_router->UpdateActiveListenerForTesting(
       &profile_, WebRequestEventRouter::ListenerUpdateType::kRemove,
-      kExtensionId, kSubEventName, content::ChildProcessId(1),
+      kExtensionId, kEventName, content::ChildProcessId(1),
       extensions::kMainThreadId, blink::mojom::kInvalidServiceWorkerVersionId);
   // Verify this was a no-op. The count should still be 1 because process 1's
   // listener is already gone, and it correctly ignores process 2's listener.
@@ -308,7 +313,7 @@ TEST_F(ExtensionWebRequestTest, RemoveActiveListenerMatchesRenderProcessId) {
   // Remove the remaining listener tied to render_process_id = 2.
   event_router->UpdateActiveListenerForTesting(
       &profile_, WebRequestEventRouter::ListenerUpdateType::kRemove,
-      kExtensionId, kSubEventName, content::ChildProcessId(2),
+      kExtensionId, kEventName, content::ChildProcessId(2),
       extensions::kMainThreadId, blink::mojom::kInvalidServiceWorkerVersionId);
   // Verify that all listeners have now been cleared.
   EXPECT_EQ(0u,
@@ -325,19 +330,18 @@ TEST_F(ExtensionWebRequestTest, BrowserContextShutdown) {
   std::string kExtensionId("abcdefghijklmnopabcdefghijklmnop");
   const std::string kExtensionName("Test Extension");
   const std::string kEventName(web_request::OnBeforeRequest::kEventName);
-  const std::string kSubEventName = kEventName + "/1";
   EXPECT_EQ(0u,
             event_router->GetListenerCountForTesting(&profile_, kEventName));
   EXPECT_FALSE(event_router->HasAnyExtraHeadersListenerForTesting(&profile_));
 
   // Add two listeners for the main profile.
   event_router->AddEventListener(
-      &profile_, kExtensionId, kExtensionName, kEventName, kSubEventName,
+      &profile_, kExtensionId, kExtensionName, kEventName, kEventName,
       WebRequestEventRouter::RequestFilter(), 0, 1 /* render_process_id */, 0,
       extensions::kMainThreadId, blink::mojom::kInvalidServiceWorkerVersionId,
       /*is_lazy=*/false);
   event_router->AddEventListener(
-      &profile_, kExtensionId, kExtensionName, kEventName, kSubEventName,
+      &profile_, kExtensionId, kExtensionName, kEventName, kEventName,
       WebRequestEventRouter::RequestFilter(), 0, 2 /* render_process_id */, 0,
       extensions::kMainThreadId, blink::mojom::kInvalidServiceWorkerVersionId,
       /*is_lazy=*/false);
@@ -353,12 +357,12 @@ TEST_F(ExtensionWebRequestTest, BrowserContextShutdown) {
 
   // Add two listeners for the otr profile.
   event_router->AddEventListener(
-      otr_profile, kExtensionId, kExtensionName, kEventName, kSubEventName,
+      otr_profile, kExtensionId, kExtensionName, kEventName, kEventName,
       WebRequestEventRouter::RequestFilter(), 0, 1 /* render_process_id */, 0,
       extensions::kMainThreadId, blink::mojom::kInvalidServiceWorkerVersionId,
       /*is_lazy=*/false);
   event_router->AddEventListener(
-      otr_profile, kExtensionId, kExtensionName, kEventName, kSubEventName,
+      otr_profile, kExtensionId, kExtensionName, kEventName, kEventName,
       WebRequestEventRouter::RequestFilter(), 0, 2 /* render_process_id */, 0,
       extensions::kMainThreadId, blink::mojom::kInvalidServiceWorkerVersionId,
       /*is_lazy=*/false);
@@ -493,10 +497,9 @@ TEST_F(ExtensionWebRequestTest, WebViewRulesAndListenersIsolation) {
   // context must match requests in its own context and never match requests in
   // the related off-the-record context.
   const std::string kWebViewEventName = "webViewInternal.onBeforeRequest";
-  const std::string kSubEventName = kWebViewEventName + "/1";
   ASSERT_TRUE(event_router->AddEventListener(
       &profile_, extension->id(), extension->name(), kWebViewEventName,
-      kSubEventName, WebRequestEventRouter::RequestFilter(),
+      kWebViewEventName, WebRequestEventRouter::RequestFilter(),
       /*extra_info_spec=*/0, kEmbedderProcessId, kWebViewInstanceId,
       extensions::kMainThreadId, blink::mojom::kInvalidServiceWorkerVersionId,
       /*is_lazy=*/false));
@@ -539,7 +542,7 @@ TEST_F(ExtensionWebRequestTest, WebViewRulesAndListenersIsolation) {
       default_registry);
   ASSERT_TRUE(event_router->AddEventListener(
       &profile_, extension->id(), extension->name(), kWebViewEventName,
-      kWebViewEventName + "/2", WebRequestEventRouter::RequestFilter(),
+      kWebViewEventName, WebRequestEventRouter::RequestFilter(),
       /*extra_info_spec=*/0, kEmbedderProcessId, /*web_view_instance_id=*/0,
       extensions::kMainThreadId, blink::mojom::kInvalidServiceWorkerVersionId,
       /*is_lazy=*/false));
@@ -571,92 +574,13 @@ TEST_F(ExtensionWebRequestTest, WebViewRulesAndListenersIsolation) {
   event_router->OnOTRBrowserContextDestroyed(&profile_, otr_profile);
 }
 
-// Simulates the state caused by polluted prefs (multiple filters under one
-// `sub_event_name` key): when `LoadFilteredLazyListeners` spawns N lazy
-// listeners that share an (extension_id, sub_event_name), the lazy path of
-// `WebRequestEventRouter::AddEventListener` must collapse them into a single
-// inactive listener so that subsequent activations don't violate the
-// `DCHECK_LE(erased, 1u)` assertion in the active path.
-// Regression test for crbug.com/502402731.
-TEST_F(ExtensionWebRequestTest, PollutedPrefsActivationConverges) {
-  const std::string kExtensionId("abcdefghijklmnopabcdefghijklmnop");
-  const std::string kExtensionName("Test Extension");
-  const std::string kEventName(web_request::OnBeforeRequest::kEventName);
-  const std::string kSubEventName = kEventName + "/s1";
-  WebRequestEventRouter* const event_router =
-      WebRequestEventRouter::Get(&profile_);
-  ASSERT_TRUE(event_router);
-
-  // Simulate `LoadFilteredLazyListeners` loading two lazy listeners under
-  // the same `sub_event_name` from prefs that accumulated duplicate filters.
-  EXPECT_TRUE(event_router->AddEventListener(
-      &profile_, kExtensionId, kExtensionName, kEventName, kSubEventName,
-      WebRequestEventRouter::RequestFilter(), 0, /*render_process_id=*/0,
-      /*web_view_instance_id=*/0, extensions::kMainThreadId,
-      blink::mojom::kInvalidServiceWorkerVersionId, /*is_lazy=*/true));
-  EXPECT_TRUE(event_router->AddEventListener(
-      &profile_, kExtensionId, kExtensionName, kEventName, kSubEventName,
-      WebRequestEventRouter::RequestFilter(), 0, /*render_process_id=*/0,
-      /*web_view_instance_id=*/0, extensions::kMainThreadId,
-      blink::mojom::kInvalidServiceWorkerVersionId, /*is_lazy=*/true));
-
-  // The defensive cleanup in the lazy path should collapse the duplicates into
-  // a single inactive listener.
-  EXPECT_EQ(1u, event_router->GetInactiveListenerCount(&profile_, kEventName));
-
-  // Activate the listener (as it happens when the service worker spins up).
-  // `DCHECK_LE(erased, 1u)` holds and activation should succeed.
-  EXPECT_TRUE(event_router->AddEventListener(
-      &profile_, kExtensionId, kExtensionName, kEventName, kSubEventName,
-      WebRequestEventRouter::RequestFilter(), 0, /*render_process_id=*/1,
-      /*web_view_instance_id=*/0, /*worker_thread_id=*/100,
-      /*service_worker_version_id=*/10, /*is_lazy=*/false));
-  EXPECT_EQ(1u,
-            event_router->GetListenerCountForTesting(&profile_, kEventName));
-  // The inactive entry should have been consumed by activation.
-  EXPECT_EQ(0u, event_router->GetInactiveListenerCount(&profile_, kEventName));
-}
-
-TEST_F(ExtensionWebRequestTest, StaleReplacementUpdatesListenerCounts) {
-  const std::string kExtensionId("abcdefghijklmnopabcdefghijklmnop");
-  const std::string kExtensionName("Test Extension");
-  const std::string kEventName(web_request::OnBeforeRequest::kEventName);
-  const std::string kSubEventName = kEventName + "/s1";
-  constexpr char kExamplePattern[] = "http://example.com/*";
-  WebRequestEventRouter* const event_router =
-      WebRequestEventRouter::Get(&profile_);
-  ASSERT_TRUE(event_router);
-
-  // Stale cleanup should decrement the old listener's securityInfo count.
-  ASSERT_TRUE(event_router->AddEventListener(
-      &profile_, kExtensionId, kExtensionName, kEventName, kSubEventName,
-      MakeMainFrameFilter(kExamplePattern),
-      ExtraInfoSpec::BLOCKING | ExtraInfoSpec::SECURITY_INFO,
-      /*render_process_id=*/0, /*web_view_instance_id=*/0,
-      extensions::kMainThreadId, blink::mojom::kInvalidServiceWorkerVersionId,
-      /*is_lazy=*/true));
-  EXPECT_FALSE(event_router->HasAnyExtraHeadersListenerForTesting(&profile_));
-  EXPECT_TRUE(event_router->HasAnySecurityInfoListenerForTesting(&profile_));
-
-  // The replacement is not an exact registration match, so its extraHeaders
-  // count should be added normally.
-  ASSERT_TRUE(event_router->AddEventListener(
-      &profile_, kExtensionId, kExtensionName, kEventName, kSubEventName,
-      MakeMainFrameFilter(kExamplePattern),
-      ExtraInfoSpec::BLOCKING | ExtraInfoSpec::EXTRA_HEADERS,
-      /*render_process_id=*/1, /*web_view_instance_id=*/0,
-      /*worker_thread_id=*/100, /*service_worker_version_id=*/10,
-      /*is_lazy=*/false));
-
-  EXPECT_TRUE(event_router->HasAnyExtraHeadersListenerForTesting(&profile_));
-  EXPECT_FALSE(event_router->HasAnySecurityInfoListenerForTesting(&profile_));
-}
-
+// An exact lazy re-registration replaces the existing inactive listener
+// without counting it twice. A lazy registration with a different
+// extraInfoSpec is a separate listener.
 TEST_F(ExtensionWebRequestTest, ExactLazyReplacementPreservesListenerCounts) {
   const std::string kExtensionId("abcdefghijklmnopabcdefghijklmnop");
   const std::string kExtensionName("Test Extension");
   const std::string kEventName(web_request::OnBeforeRequest::kEventName);
-  const std::string kSubEventName = kEventName + "/s1";
   constexpr char kExamplePattern[] = "http://example.com/*";
   WebRequestEventRouter* const event_router =
       WebRequestEventRouter::Get(&profile_);
@@ -665,7 +589,7 @@ TEST_F(ExtensionWebRequestTest, ExactLazyReplacementPreservesListenerCounts) {
   // Register an exact lazy duplicate. The duplicate replaces the old inactive
   // listener, but the extraHeaders count should still represent one listener.
   ASSERT_TRUE(event_router->AddEventListener(
-      &profile_, kExtensionId, kExtensionName, kEventName, kSubEventName,
+      &profile_, kExtensionId, kExtensionName, kEventName, kEventName,
       MakeMainFrameFilter(kExamplePattern), ExtraInfoSpec::EXTRA_HEADERS,
       /*render_process_id=*/0, /*web_view_instance_id=*/0,
       extensions::kMainThreadId, blink::mojom::kInvalidServiceWorkerVersionId,
@@ -674,7 +598,7 @@ TEST_F(ExtensionWebRequestTest, ExactLazyReplacementPreservesListenerCounts) {
   EXPECT_TRUE(event_router->HasAnyExtraHeadersListenerForTesting(&profile_));
 
   ASSERT_TRUE(event_router->AddEventListener(
-      &profile_, kExtensionId, kExtensionName, kEventName, kSubEventName,
+      &profile_, kExtensionId, kExtensionName, kEventName, kEventName,
       MakeMainFrameFilter(kExamplePattern), ExtraInfoSpec::EXTRA_HEADERS,
       /*render_process_id=*/0, /*web_view_instance_id=*/0,
       extensions::kMainThreadId, blink::mojom::kInvalidServiceWorkerVersionId,
@@ -682,13 +606,23 @@ TEST_F(ExtensionWebRequestTest, ExactLazyReplacementPreservesListenerCounts) {
   EXPECT_EQ(1u, event_router->GetInactiveListenerCount(&profile_, kEventName));
   EXPECT_TRUE(event_router->HasAnyExtraHeadersListenerForTesting(&profile_));
 
-  // Replacing with a registration without extraHeaders should clear the count.
+  // A registration without extraHeaders is added alongside, and doesn't affect
+  // the extraHeaders count.
   ASSERT_TRUE(event_router->AddEventListener(
-      &profile_, kExtensionId, kExtensionName, kEventName, kSubEventName,
+      &profile_, kExtensionId, kExtensionName, kEventName, kEventName,
       MakeMainFrameFilter(kExamplePattern), ExtraInfoSpec::BLOCKING,
       /*render_process_id=*/0, /*web_view_instance_id=*/0,
       extensions::kMainThreadId, blink::mojom::kInvalidServiceWorkerVersionId,
       /*is_lazy=*/true));
+  EXPECT_EQ(2u, event_router->GetInactiveListenerCount(&profile_, kEventName));
+  EXPECT_TRUE(event_router->HasAnyExtraHeadersListenerForTesting(&profile_));
+
+  // Removing the extraHeaders registration once clears the count.
+  const WebRequestEventRouter::RequestFilter filter =
+      MakeMainFrameFilter(kExamplePattern);
+  event_router->RemoveLazyListenerForTesting(&profile_, kExtensionId,
+                                             kEventName, &filter,
+                                             ExtraInfoSpec::EXTRA_HEADERS);
   EXPECT_EQ(1u, event_router->GetInactiveListenerCount(&profile_, kEventName));
   EXPECT_FALSE(event_router->HasAnyExtraHeadersListenerForTesting(&profile_));
 }

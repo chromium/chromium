@@ -5,7 +5,6 @@
 #include <array>
 #include <memory>
 #include <optional>
-#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -101,7 +100,6 @@
 #include "extensions/browser/api/web_request/extension_web_request_event_router.h"
 #include "extensions/browser/api/web_request/web_request_api.h"
 #include "extensions/browser/api/web_request/web_request_proxying_webtransport.h"
-#include "extensions/browser/api_test_utils.h"
 #include "extensions/browser/background_script_executor.h"
 #include "extensions/browser/blocked_action_type.h"
 #include "extensions/browser/event_router.h"
@@ -585,23 +583,10 @@ IN_PROC_BROWSER_TEST_F(ExtensionWebRequestApiTest,
   EXPECT_FALSE(has_connection_error);
 }
 
-// Runs tests with kWebRequestPerContextEventDispatch disabled (legacy) and
-// enabled (per-context).
-class ExtensionWebRequestApiDispatchModeTest
-    : public base::test::WithFeatureOverride,
-      public ExtensionWebRequestApiTest {
- public:
-  ExtensionWebRequestApiDispatchModeTest()
-      : base::test::WithFeatureOverride(
-            extensions_features::kWebRequestPerContextEventDispatch) {}
-};
-
-INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(ExtensionWebRequestApiDispatchModeTest);
-
 // Tests registering webRequest events in multiple contexts in the same
 // extension (which will thus be in the same process). Regression test for
 // https://crbug.com/40215092.
-IN_PROC_BROWSER_TEST_P(ExtensionWebRequestApiDispatchModeTest,
+IN_PROC_BROWSER_TEST_F(ExtensionWebRequestApiTest,
                        ListenersInMultipleContexts) {
   ASSERT_TRUE(StartEmbeddedTestServer());
 
@@ -662,11 +647,9 @@ IN_PROC_BROWSER_TEST_P(ExtensionWebRequestApiDispatchModeTest,
     ASSERT_TRUE(listener2.WaitUntilSatisfied());
   }
 
-  // Under per-context dispatch, identical registrations from the same process
-  // share a single browser-side record.
-  const size_t expected_listener_count = IsParamFeatureEnabled() ? 1u : 2u;
-  EXPECT_EQ(expected_listener_count,
-            router->GetListenerCountForTesting(profile(), kEventName));
+  // Identical registrations from the same process share a single browser-side
+  // record.
+  EXPECT_EQ(1u, router->GetListenerCountForTesting(profile(), kEventName));
 
   // Trigger an event. Both listeners should fire.
   {
@@ -804,62 +787,6 @@ class ExtensionWebRequestApiTestWithContextType
   base::test::ScopedFeatureList feature_background_resource_fetch_;
 };
 
-// Runs tests for each background context type and kBackgroundResourceFetch
-// state, with kWebRequestPerContextEventDispatch disabled (legacy) and
-// enabled (per-context).
-class ExtensionWebRequestApiDispatchModeTestWithContextType
-    : public ExtensionWebRequestApiTest,
-      public testing::WithParamInterface<
-          std::tuple<ContextType, BackgroundResourceFetchTestCase, bool>> {
- public:
-  ExtensionWebRequestApiDispatchModeTestWithContextType()
-      : ExtensionWebRequestApiTest(GetContextType()) {
-    // Same kLocalNetworkAccessChecks and kBackgroundResourceFetch setup as
-    // ExtensionWebRequestApiTestWithContextType; see the TODO there.
-    feature_list_.InitWithFeatureStates(
-        {{network::features::kLocalNetworkAccessChecks, false},
-         {blink::features::kBackgroundResourceFetch,
-          IsBackgroundResourceFetchEnabled()},
-         {extensions_features::kWebRequestPerContextEventDispatch,
-          IsPerContextDispatch()}});
-  }
-  ExtensionWebRequestApiDispatchModeTestWithContextType(
-      const ExtensionWebRequestApiDispatchModeTestWithContextType&) = delete;
-  ExtensionWebRequestApiDispatchModeTestWithContextType& operator=(
-      const ExtensionWebRequestApiDispatchModeTestWithContextType&) = delete;
-  ~ExtensionWebRequestApiDispatchModeTestWithContextType() override = default;
-
-  // Names a test instance after its kBackgroundResourceFetch state and dispatch
-  // mode, e.g. "BackgroundResourceFetchEnabled_LegacyDispatch". The
-  // instantiation prefix names the context type.
-  struct PrintToStringParamName {
-    std::string operator()(
-        const testing::TestParamInfo<ParamType>& info) const {
-      const auto& [context_type, background_resource_fetch,
-                   per_context_dispatch] = info.param;
-      const bool background_resource_fetch_enabled =
-          background_resource_fetch ==
-          BackgroundResourceFetchTestCase::kBackgroundResourceFetchEnabled;
-      return base::StrCat(
-          {background_resource_fetch_enabled
-               ? "BackgroundResourceFetchEnabled"
-               : "BackgroundResourceFetchDisabled",
-           per_context_dispatch ? "_PerContextDispatch" : "_LegacyDispatch"});
-    }
-  };
-
- protected:
-  static ContextType GetContextType() { return std::get<0>(GetParam()); }
-  static bool IsBackgroundResourceFetchEnabled() {
-    return std::get<1>(GetParam()) ==
-           BackgroundResourceFetchTestCase::kBackgroundResourceFetchEnabled;
-  }
-  static bool IsPerContextDispatch() { return std::get<2>(GetParam()); }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
-
 // Tests that use this class are checking for a sub-resource HSTS upgrade.
 // Because kHstsTopLevelNavigationsOnly explicitly disallows sub-resource
 // upgrades it needs to be disabled for these tests to pass.
@@ -973,32 +900,6 @@ INSTANTIATE_TEST_SUITE_P(
             BackgroundResourceFetchTestCase::kBackgroundResourceFetchDisabled)),
     ExtensionWebRequestApiTestWithContextType::PrintToStringParamName());
 
-INSTANTIATE_TEST_SUITE_P(
-    PersistentBackground,
-    ExtensionWebRequestApiDispatchModeTestWithContextType,
-    ::testing::Combine(
-        ::testing::Values(ContextType::kPersistentBackground),
-        ::testing::Values(
-            BackgroundResourceFetchTestCase::kBackgroundResourceFetchEnabled,
-            BackgroundResourceFetchTestCase::kBackgroundResourceFetchDisabled),
-        /*per_context_dispatch=*/::testing::Bool()),
-    ExtensionWebRequestApiDispatchModeTestWithContextType::
-        PrintToStringParamName());
-
-// These tests use webRequestBlocking and/or declarativeWebRequest.
-// See crbug.com/332512510.
-INSTANTIATE_TEST_SUITE_P(
-    ServiceWorker,
-    ExtensionWebRequestApiDispatchModeTestWithContextType,
-    ::testing::Combine(
-        ::testing::Values(ContextType::kServiceWorkerMV2),
-        ::testing::Values(
-            BackgroundResourceFetchTestCase::kBackgroundResourceFetchEnabled,
-            BackgroundResourceFetchTestCase::kBackgroundResourceFetchDisabled),
-        /*per_context_dispatch=*/::testing::Bool()),
-    ExtensionWebRequestApiDispatchModeTestWithContextType::
-        PrintToStringParamName());
-
 // These tests use webRequestBlocking and/or declarativeWebRequest.
 // See crbug.com/332512510.
 #if BUILDFLAG(ENABLE_EXTENSIONS)
@@ -1101,14 +1002,14 @@ IN_PROC_BROWSER_TEST_F(DevToolsFrontendInWebRequestApiTest, HiddenRequests) {
 }
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 
-IN_PROC_BROWSER_TEST_P(ExtensionWebRequestApiDispatchModeTestWithContextType,
+IN_PROC_BROWSER_TEST_P(ExtensionWebRequestApiTestWithContextType,
                        WebRequestApi) {
   ASSERT_TRUE(StartEmbeddedTestServer());
   ASSERT_TRUE(RunExtensionTest("webrequest/test_api")) << message_;
 }
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
-IN_PROC_BROWSER_TEST_P(ExtensionWebRequestApiDispatchModeTestWithContextType,
+IN_PROC_BROWSER_TEST_P(ExtensionWebRequestApiTestWithContextType,
                        WebRequestSimple) {
   ASSERT_TRUE(StartEmbeddedTestServer());
   ASSERT_TRUE(RunExtensionTest("webrequest/test_simple")) << message_;
@@ -1674,7 +1575,7 @@ IN_PROC_BROWSER_TEST_P(ExtensionWebRequestApiAuthRequiredTestVariousContext,
 }
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
-IN_PROC_BROWSER_TEST_P(ExtensionWebRequestApiDispatchModeTestWithContextType,
+IN_PROC_BROWSER_TEST_P(ExtensionWebRequestApiTestWithContextType,
                        WebRequestBlocking) {
   ASSERT_TRUE(StartEmbeddedTestServer());
   ASSERT_TRUE(RunExtensionTest("webrequest/test_blocking",
@@ -1704,7 +1605,7 @@ IN_PROC_BROWSER_TEST_P(ExtensionWebRequestApiTestWithContextType,
   ASSERT_TRUE(RunExtensionTest("webrequest/test_blocking_cookie")) << message_;
 }
 
-IN_PROC_BROWSER_TEST_P(ExtensionWebRequestApiDispatchModeTestWithContextType,
+IN_PROC_BROWSER_TEST_P(ExtensionWebRequestApiTestWithContextType,
                        WebRequestExtraHeaders) {
   ASSERT_TRUE(StartEmbeddedTestServer());
   ASSERT_TRUE(RunExtensionTest("webrequest/test_extra_headers")) << message_;
@@ -1725,7 +1626,7 @@ IN_PROC_BROWSER_TEST_P(ExtensionWebRequestApiTestWithContextType,
       << message_;
 }
 
-IN_PROC_BROWSER_TEST_P(ExtensionWebRequestApiDispatchModeTestWithContextType,
+IN_PROC_BROWSER_TEST_P(ExtensionWebRequestApiTestWithContextType,
                        WebRequestCORSWithExtraHeaders) {
   ASSERT_TRUE(StartEmbeddedTestServer());
   ASSERT_TRUE(RunExtensionTest("webrequest/test_cors")) << message_;
@@ -7065,20 +6966,6 @@ class ManifestV3WebRequestApiTest : public ExtensionWebRequestApiTest {
   }
 };
 
-// Runs tests with kWebRequestPerContextEventDispatch disabled (legacy) and
-// enabled (per-context).
-class ManifestV3WebRequestApiDispatchModeTest
-    : public base::test::WithFeatureOverride,
-      public ManifestV3WebRequestApiTest {
- public:
-  ManifestV3WebRequestApiDispatchModeTest()
-      : base::test::WithFeatureOverride(
-            extensions_features::kWebRequestPerContextEventDispatch) {}
-};
-
-INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(
-    ManifestV3WebRequestApiDispatchModeTest);
-
 // Tests a service worker-based extension intercepting requests with
 // webRequestBlocking.
 IN_PROC_BROWSER_TEST_F(ManifestV3WebRequestApiTest, WebRequestBlocking) {
@@ -7139,7 +7026,7 @@ IN_PROC_BROWSER_TEST_F(ManifestV3WebRequestApiTest, WebRequestBlocking) {
 // Tests an extension returning a promise from a webRequest blocking handler to
 // deliver an async response. This is only available to policy-installed
 // extensions.
-IN_PROC_BROWSER_TEST_P(ManifestV3WebRequestApiDispatchModeTest,
+IN_PROC_BROWSER_TEST_F(ManifestV3WebRequestApiTest,
                        WebRequestBlockingWithPromises_PromiseResolves) {
   ASSERT_TRUE(StartEmbeddedTestServer());
   static constexpr char kManifest[] =
@@ -7198,7 +7085,7 @@ IN_PROC_BROWSER_TEST_P(ManifestV3WebRequestApiDispatchModeTest,
 
 // Tests an extension returning a promise that rejects from a webRequest
 // blocking handler. The request should proceed.
-IN_PROC_BROWSER_TEST_P(ManifestV3WebRequestApiDispatchModeTest,
+IN_PROC_BROWSER_TEST_F(ManifestV3WebRequestApiTest,
                        WebRequestBlockingWithPromises_PromiseRejects) {
   ASSERT_TRUE(StartEmbeddedTestServer());
   static constexpr char kManifest[] =
@@ -7259,7 +7146,7 @@ IN_PROC_BROWSER_TEST_P(ManifestV3WebRequestApiDispatchModeTest,
 #if BUILDFLAG(ENABLE_EXTENSIONS)
 // Tests an extension returning a promise that never resolves from a webRequest
 // blocking handler. The request should hang forever.
-IN_PROC_BROWSER_TEST_P(ManifestV3WebRequestApiDispatchModeTest,
+IN_PROC_BROWSER_TEST_F(ManifestV3WebRequestApiTest,
                        WebRequestBlockingWithPromises_PromiseHangs) {
   ASSERT_TRUE(StartEmbeddedTestServer());
   static constexpr char kManifest[] =
@@ -7315,10 +7202,9 @@ IN_PROC_BROWSER_TEST_P(ManifestV3WebRequestApiDispatchModeTest,
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 
 // Tests a service worker-based extension registering multiple webRequest events
-// in multiple contexts. This ensures listener identities (sub-event names under
-// legacy dispatch, tracked listener IDs under per-context dispatch) don't
-// collide, similar to the issue found in https://crbug.com/40215092.
-IN_PROC_BROWSER_TEST_P(ManifestV3WebRequestApiDispatchModeTest,
+// in multiple contexts. This ensures listener identities don't collide, similar
+// to the issue found in https://crbug.com/40215092.
+IN_PROC_BROWSER_TEST_F(ManifestV3WebRequestApiTest,
                        MultipleListenersAndContexts) {
   ASSERT_TRUE(StartEmbeddedTestServer());
   static constexpr char kManifest[] =
@@ -7429,7 +7315,7 @@ IN_PROC_BROWSER_TEST_P(ManifestV3WebRequestApiDispatchModeTest,
 
 // Tests that a service worker-based extension with webRequestBlocking can
 // intercept requests after the service worker stops.
-IN_PROC_BROWSER_TEST_P(ManifestV3WebRequestApiDispatchModeTest,
+IN_PROC_BROWSER_TEST_F(ManifestV3WebRequestApiTest,
                        WebRequestBlocking_AfterWorkerShutdown) {
   ASSERT_TRUE(StartEmbeddedTestServer());
   static constexpr char kManifest[] =
@@ -7472,8 +7358,7 @@ IN_PROC_BROWSER_TEST_P(ManifestV3WebRequestApiDispatchModeTest,
   // Stop the service worker.
   browsertest_util::StopServiceWorkerForExtensionGlobalScope(profile(),
                                                              extension->id());
-  // Note: the task to remove listeners from ExtensionWebRequestEventRouter
-  // is async; run to flush the posted task.
+  // Flush any pending listener updates.
   base::RunLoop().RunUntilIdle();
 
   // The listener should still be registered, but should be counted as an
@@ -7497,7 +7382,7 @@ IN_PROC_BROWSER_TEST_P(ManifestV3WebRequestApiDispatchModeTest,
 // Tests that a service worker-based extension with webRequestBlocking that
 // registers listeners conditionally doesn't hang the browser.
 // Regression test for crbug.com/467448815.
-IN_PROC_BROWSER_TEST_P(ManifestV3WebRequestApiDispatchModeTest,
+IN_PROC_BROWSER_TEST_F(ManifestV3WebRequestApiTest,
                        WebRequestBlocking_ListenersRegisteredConditionally) {
   ASSERT_TRUE(StartEmbeddedTestServer());
   static constexpr char kManifest[] =
@@ -7615,7 +7500,7 @@ IN_PROC_BROWSER_TEST_P(ManifestV3WebRequestApiDispatchModeTest,
 #define MAYBE_LazyDispatchDoesNotWakeIncognitoSplitModeWorker \
   LazyDispatchDoesNotWakeIncognitoSplitModeWorker
 #endif
-IN_PROC_BROWSER_TEST_P(ManifestV3WebRequestApiDispatchModeTest,
+IN_PROC_BROWSER_TEST_F(ManifestV3WebRequestApiTest,
                        MAYBE_LazyDispatchDoesNotWakeIncognitoSplitModeWorker) {
   ASSERT_TRUE(StartEmbeddedTestServer());
 
@@ -7809,8 +7694,7 @@ IN_PROC_BROWSER_TEST_F(ManifestV3WebRequestApiTest,
   // Stop the extension's service worker.
   browsertest_util::StopServiceWorkerForExtensionGlobalScope(profile(),
                                                              extension->id());
-  // Note: the task to remove listeners from ExtensionWebRequestEventRouter
-  // is async; run to flush the posted task.
+  // Flush any pending listener updates.
   base::RunLoop().RunUntilIdle();
 
   // The listener should still be registered, but should be counted as an
@@ -7847,7 +7731,7 @@ IN_PROC_BROWSER_TEST_F(ManifestV3WebRequestApiTest,
 // Test that adding a listener right after an extension has been unloaded, but
 // before its renderer has been shut down, doesn't cause a CHECK failure in
 // WebRequestAPI. Regression test for https://crbug.com/479841044.
-IN_PROC_BROWSER_TEST_P(ManifestV3WebRequestApiDispatchModeTest,
+IN_PROC_BROWSER_TEST_F(ManifestV3WebRequestApiTest,
                        DontCrashOnExtensionUnload) {
   ASSERT_TRUE(StartEmbeddedTestServer());
   static constexpr char kManifest[] =
@@ -7901,13 +7785,11 @@ IN_PROC_BROWSER_TEST_P(ManifestV3WebRequestApiDispatchModeTest,
   // should ignore the request because the extension is already unloaded.
   process_watcher.Wait();
 
-  // Verify no listener registered under either protocol's event name.
+  // No listener should've been registered.
   auto* event_router = EventRouter::Get(profile());
-  for (const char* event_name :
-       {"webRequest.onBeforeRequest", "webRequest.onBeforeRequest/s1"}) {
-    EXPECT_FALSE(event_router->HasLazyEventListenerForTesting(event_name));
-    EXPECT_FALSE(event_router->HasNonLazyEventListenerForTesting(event_name));
-  }
+  static constexpr char kEventName[] = "webRequest.onBeforeRequest";
+  EXPECT_FALSE(event_router->HasLazyEventListenerForTesting(kEventName));
+  EXPECT_FALSE(event_router->HasNonLazyEventListenerForTesting(kEventName));
 }
 
 // Verifies that a failed dispatch to an inactive, non-blocking listener does
@@ -7999,8 +7881,7 @@ IN_PROC_BROWSER_TEST_F(
   // inactive.
   browsertest_util::StopServiceWorkerForExtensionGlobalScope(
       profile(), non_blocking_extension->id());
-  // Note: the task to remove listeners from ExtensionWebRequestEventRouter
-  // is async; run to flush the posted task.
+  // Flush any pending listener updates.
   base::RunLoop().RunUntilIdle();
 
   // There should now be one active listener (blocking) and one inactive
@@ -8020,10 +7901,9 @@ IN_PROC_BROWSER_TEST_F(
                                                "example.com", "/simple.html")));
 }
 
-// Tests that removing a webRequest listener that exists in the in-memory
-// EventRouter but is absent from the persisted preferences (due to being
-// overwritten by a listener with a different filter in a previous run)
-// does not cause a crash. Regression test for crbug.com/508602546.
+// Tests that removing a webRequest listener left over from an earlier service
+// worker run, after a run that registered a different filter, does not cause a
+// crash. Regression test for crbug.com/508602546.
 IN_PROC_BROWSER_TEST_F(
     ManifestV3WebRequestApiTest,
     ServiceWorkerWithWebRequest_RemoveStaleListenerDoesNotCrash) {
@@ -8087,8 +7967,8 @@ IN_PROC_BROWSER_TEST_F(
                                                              extension->id());
   ASSERT_TRUE(content::CheckServiceWorkerIsStopped(GetServiceWorkerContext(),
                                                    version_id));
-  // At this point, prefs and in-memory lazy listeners contain
-  // `webRequest.onBeforeRequest/s1` with filter1 details.
+  // At this point, prefs and in-memory lazy listeners contain a
+  // `webRequest.onBeforeRequest` registration with filter1 details.
 
   // ======= RUN 2 =======
   // Wake up the worker by triggering the lazy event listener for filter1.
@@ -8102,9 +7982,8 @@ IN_PROC_BROWSER_TEST_F(
                                                              extension->id());
   ASSERT_TRUE(content::CheckServiceWorkerIsStopped(GetServiceWorkerContext(),
                                                    version_id));
-  // At this point, prefs contains `webRequest.onBeforeRequest/s1` with filter2
-  // details. However, in-memory lazy listeners still contain filter1 details
-  // too.
+  // At this point, prefs and in-memory lazy listeners contain registrations
+  // with filter2 details and, left over from run 1, filter1 details.
 
   // ======= RUN 3 =======
   // Wake up the worker by triggering the lazy event listener for filter2.
@@ -8113,29 +7992,14 @@ IN_PROC_BROWSER_TEST_F(
       embedded_test_server()->GetURL("filter2.com", "/simple.html")));
   ASSERT_TRUE(ready_3.WaitUntilSatisfied());
 
-  // This run registers and removes filter1 again, but because it was already
-  // in the in-memory lazy listeners, it assumes it's also in the prefs and
-  // tries to remove it. That should be handled gracefully nad this test should
-  // NOT crash.
+  // This run registers filter1 again, matching the registration left over from
+  // run 1, and then removes it. That should be handled gracefully and this test
+  // should NOT crash.
 }
 
-// Fixture disabling per-context dispatch to test stale sub-event
-// registrations, which only occur in legacy dispatch.
-class ManifestV3WebRequestApiLegacyDispatchTest
-    : public ManifestV3WebRequestApiTest {
- public:
-  ManifestV3WebRequestApiLegacyDispatchTest() {
-    feature_list_.InitAndDisableFeature(
-        extensions_features::kWebRequestPerContextEventDispatch);
-  }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
-
-// Tests that a request resumes when a stale lazy webRequest listener has a
-// different filter than the re-registered listener.
-IN_PROC_BROWSER_TEST_F(ManifestV3WebRequestApiLegacyDispatchTest,
+// Tests that a request resumes when a stale lazy webRequest listener wakes the
+// service worker, but the worker registers a listener with a different filter.
+IN_PROC_BROWSER_TEST_F(ManifestV3WebRequestApiTest,
                        WebRequestBlocking_MismatchedLazyReregistration) {
   ASSERT_TRUE(StartEmbeddedTestServer());
   static constexpr char kManifest[] =
@@ -8193,9 +8057,9 @@ IN_PROC_BROWSER_TEST_F(ManifestV3WebRequestApiLegacyDispatchTest,
   EXPECT_EQ(1u, web_request_router()->GetInactiveListenerCount(
                     profile(), "webRequest.onBeforeRequest"));
 
-  // Simulate stale inactive listener state where an old listener can wake the
-  // service worker, but the worker registers a different filter under the same
-  // generated sub-event name.
+  // Simulate a stale inactive listener, e.g. one left over from an earlier run
+  // of the worker, that can wake the service worker but whose filter differs
+  // from the listener the worker registers.
   base::DictValue stale_filter_value;
   base::ListValue urls;
   urls.Append("http://example.com/*");
@@ -8208,12 +8072,14 @@ IN_PROC_BROWSER_TEST_F(ManifestV3WebRequestApiLegacyDispatchTest,
   ASSERT_TRUE(stale_filter.InitFromValue(stale_filter_value, &error)) << error;
   ASSERT_TRUE(web_request_router()->AddEventListener(
       profile(), extension->id(), extension->name(),
-      "webRequest.onBeforeRequest", "webRequest.onBeforeRequest/s1",
+      "webRequest.onBeforeRequest", "webRequest.onBeforeRequest",
       std::move(stale_filter),
       extension_web_request_api_helpers::ExtraInfoSpec::BLOCKING,
       -1 /* render_process_id */, 0 /* web_view_instance_id */,
       -1 /* worker_thread_id */, blink::mojom::kInvalidServiceWorkerVersionId,
       true /* is_lazy */));
+  EXPECT_EQ(2u, web_request_router()->GetInactiveListenerCount(
+                    profile(), "webRequest.onBeforeRequest"));
 
   // Navigating to the stale filter should wake the worker. The worker then
   // registers the mismatched listener from `kBackgroundJs`.
@@ -8226,14 +8092,16 @@ IN_PROC_BROWSER_TEST_F(ManifestV3WebRequestApiLegacyDispatchTest,
   web_contents->GetController().LoadURLWithParams(params);
   ASSERT_TRUE(reregistered_listener.WaitUntilSatisfied());
 
-  // The stale listener should have been cleaned up, allowing the navigation to
-  // finish instead of waiting forever for the stale listener's response.
+  // No listener in the woken worker matches the request, so the worker should
+  // signal completion without a response, allowing the navigation to finish
+  // instead of waiting forever. The worker's listener is reactivated, while the
+  // stale listener, which the worker didn't register, remains inactive.
   EXPECT_TRUE(content::WaitForLoadStop(web_contents));
   EXPECT_TRUE(nav_observer.last_navigation_succeeded());
   EXPECT_EQ(url, web_contents->GetLastCommittedURL());
   EXPECT_EQ(1u, web_request_router()->GetListenerCountForTesting(
                     profile(), "webRequest.onBeforeRequest"));
-  EXPECT_EQ(0u, web_request_router()->GetInactiveListenerCount(
+  EXPECT_EQ(1u, web_request_router()->GetInactiveListenerCount(
                     profile(), "webRequest.onBeforeRequest"));
 }
 
@@ -8273,8 +8141,7 @@ IN_PROC_BROWSER_TEST_F(
 
   browsertest_util::StopServiceWorkerForExtensionGlobalScope(profile(),
                                                              extension->id());
-  // Note: the task to remove listeners from ExtensionWebRequestEventRouter
-  // is async; run to flush the posted task.
+  // Flush any pending listener updates.
   base::RunLoop().RunUntilIdle();
 
   EXPECT_EQ(0u, web_request_router()->GetListenerCountForTesting(
@@ -8292,7 +8159,7 @@ IN_PROC_BROWSER_TEST_F(
 }
 
 // Tests a service worker adding and then removing a listener.
-IN_PROC_BROWSER_TEST_P(ManifestV3WebRequestApiDispatchModeTest,
+IN_PROC_BROWSER_TEST_F(ManifestV3WebRequestApiTest,
                        ServiceWorkerWithWebRequest_ManuallyRemoveListener) {
   ASSERT_TRUE(StartEmbeddedTestServer());
   static constexpr char kManifest[] =
@@ -8326,17 +8193,15 @@ IN_PROC_BROWSER_TEST_P(ManifestV3WebRequestApiDispatchModeTest,
       test_dir.UnpackedPath(), {.wait_for_registration_stored = true});
   ASSERT_TRUE(extension);
 
-  // Both listeners are active while the worker is running. Under per-context
-  // dispatch, identical registrations share a single browser-side record.
-  const size_t initial_listener_count = IsParamFeatureEnabled() ? 1u : 2u;
-  EXPECT_EQ(initial_listener_count,
-            web_request_router()->GetListenerCountForTesting(
-                profile(), "webRequest.onBeforeRequest"));
+  // Both listeners are active while the worker is running. Identical
+  // registrations share a single browser-side record.
+  EXPECT_EQ(1u, web_request_router()->GetListenerCountForTesting(
+                    profile(), "webRequest.onBeforeRequest"));
   EXPECT_EQ(0u, web_request_router()->GetInactiveListenerCount(
                     profile(), "webRequest.onBeforeRequest"));
 
-  // Removing one listener in the renderer removes it without deactivation.
-  // Exactly one listener record remains on the browser side in both modes.
+  // Remove one of the listeners. The shared browser-side record remains, and
+  // stays active, for the other listener.
   static constexpr char kRemoveListener[] =
       R"(chrome.webRequest.onBeforeRequest.removeListener(self.firstListener);
          chrome.test.sendScriptResult('');)";
@@ -8344,8 +8209,7 @@ IN_PROC_BROWSER_TEST_P(ManifestV3WebRequestApiDispatchModeTest,
       profile(), extension->id(), kRemoveListener,
       BackgroundScriptExecutor::ResultCapture::kSendScriptResult);
 
-  // Note: the task to remove listeners from ExtensionWebRequestEventRouter
-  // is async; run to flush the posted task.
+  // Flush any pending listener updates.
   base::RunLoop().RunUntilIdle();
 
   EXPECT_EQ(1u, web_request_router()->GetListenerCountForTesting(
@@ -8365,7 +8229,7 @@ IN_PROC_BROWSER_TEST_P(ManifestV3WebRequestApiDispatchModeTest,
 }
 
 // Tests listeners in multiple contexts with lazy event dispatching.
-IN_PROC_BROWSER_TEST_P(ManifestV3WebRequestApiDispatchModeTest,
+IN_PROC_BROWSER_TEST_F(ManifestV3WebRequestApiTest,
                        ListenersInMultipleContextsWithLazyDispatch) {
   ASSERT_TRUE(StartEmbeddedTestServer());
   static constexpr char kManifest[] =
@@ -8436,8 +8300,7 @@ IN_PROC_BROWSER_TEST_P(ManifestV3WebRequestApiDispatchModeTest,
   // registered as an inactive listener.
   browsertest_util::StopServiceWorkerForExtensionGlobalScope(profile(),
                                                              extension->id());
-  // Note: the task to remove listeners from ExtensionWebRequestEventRouter
-  // is async; run to flush the posted task.
+  // Flush any pending listener updates.
   base::RunLoop().RunUntilIdle();
   EXPECT_EQ(1u, web_request_router()->GetListenerCountForTesting(
                     profile(), "webRequest.onBeforeRequest"));
@@ -8577,8 +8440,7 @@ IN_PROC_BROWSER_TEST_F(
 
 // Tests that an MV3 extension can use the `webRequestAuthProvider` permission
 // to intercept and handle `onAuthRequired` events coming from a tab.
-IN_PROC_BROWSER_TEST_P(ManifestV3WebRequestApiDispatchModeTest,
-                       TestOnAuthRequiredTab) {
+IN_PROC_BROWSER_TEST_F(ManifestV3WebRequestApiTest, TestOnAuthRequiredTab) {
   ASSERT_TRUE(StartEmbeddedTestServer());
 
   static constexpr char kManifest[] =
@@ -9076,8 +8938,7 @@ IN_PROC_BROWSER_TEST_F(
 // asynchronously.
 // Regression test for https://crbug.com/40882914 and
 // https://crbug.com/40904083.
-IN_PROC_BROWSER_TEST_P(ManifestV3WebRequestApiDispatchModeTest,
-                       AsyncListenerRegistration) {
+IN_PROC_BROWSER_TEST_F(ManifestV3WebRequestApiTest, AsyncListenerRegistration) {
   ASSERT_TRUE(StartEmbeddedTestServer());
   static constexpr char kManifest[] =
       R"({
@@ -9150,8 +9011,7 @@ IN_PROC_BROWSER_TEST_P(ManifestV3WebRequestApiDispatchModeTest,
   // Stop the service worker.
   browsertest_util::StopServiceWorkerForExtensionGlobalScope(profile(),
                                                              extension->id());
-  // Note: the task to remove listeners from ExtensionWebRequestEventRouter
-  // is async; run to flush the posted task.
+  // Flush any pending listener updates.
   base::RunLoop().RunUntilIdle();
 
   // The listener should still be registered, but should be counted as an
@@ -9415,7 +9275,7 @@ IN_PROC_BROWSER_TEST_P(ManifestV3WebRequestServiceWorkerAutoPreloadTest,
 }
 
 // Tests behavior when a service worker is stopped while processing an event.
-IN_PROC_BROWSER_TEST_P(ManifestV3WebRequestApiDispatchModeTest,
+IN_PROC_BROWSER_TEST_F(ManifestV3WebRequestApiTest,
                        ServiceWorkerGoesAwayWhileHandlingRequest) {
   ASSERT_TRUE(StartEmbeddedTestServer());
   static constexpr char kManifest[] =
@@ -10042,48 +9902,6 @@ IN_PROC_BROWSER_TEST_F(SecurityInfoBrokenWebRequestApiTest,
   RunSecurityInfoTest("broken", /*use_web_socket=*/true,
                       GetWebSocketServer().GetCertificate(),
                       GetWebSocketServer().GetURL("/echo-with-no-extension"));
-}
-
-// Regression test for https://crbug.com/496279876.
-// Tests that an extension renderer cannot bypass the webRequestBlocking
-// permission check by registering a listener for a general browser traffic
-// event while supplying a non-zero `web_view_instance_id`.
-IN_PROC_BROWSER_TEST_F(ExtensionWebRequestApiTest, InvalidWebViewInstanceId) {
-  // Setup an extension that has <webview> privileges but explicitly lacks
-  // the "webRequestBlocking" permission to simulate the bug's scenario.
-  scoped_refptr<const Extension> extension =
-      ExtensionBuilder("webview_extension")
-          .AddAPIPermissions({"webview", "webRequest"})
-          .AddHostPermission("<all_urls>")
-          .Build();
-  ASSERT_TRUE(extension);
-
-  auto function =
-      base::MakeRefCounted<WebRequestInternalAddEventListenerFunction>();
-  function->set_extension(extension.get());
-  function->set_has_callback(true);
-
-  // Arguments for webRequestInternal.addEventListener:
-  //   0. `callback`: not used here.
-  //   1. `filter`: the RequestFilter dictionary.
-  //   2. `extraInfoSpec`: use "blocking" option to require the permission.
-  //   3. `eventName`: the base event name.
-  //   4. `subEventName`: uniquely identifies the listener.
-  //   5. `webViewInstanceId`: a non-zero integer representing a webview.
-  std::string args = R"([
-    {},
-    {"urls": ["<all_urls>"]},
-    ["blocking"],
-    "webRequest.onBeforeRequest",
-    "webRequest.onBeforeRequest/s1",
-    1
-  ])";
-  std::string error = api_test_utils::RunFunctionAndReturnError(
-      function.get(), args, profile());
-
-  // Supplying a non-zero `web_view_instance_id` for a general webRequest event
-  // should be immediately caught by the prefix validation.
-  EXPECT_EQ("Invalid event name for webview.", error);
 }
 
 // This test verifies that various types of network requests (defined in

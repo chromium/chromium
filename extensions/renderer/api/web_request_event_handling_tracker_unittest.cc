@@ -9,11 +9,9 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/strings/string_number_conversions.h"
-#include "base/test/scoped_feature_list.h"
 #include "base/values.h"
 #include "extensions/common/api/web_request/web_request_constants.h"
 #include "extensions/common/extension_builder.h"
-#include "extensions/common/extension_features.h"
 #include "extensions/common/mojom/context_type.mojom.h"
 #include "extensions/renderer/native_extension_bindings_system_test_base.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -146,9 +144,6 @@ TEST_F(WebRequestEventHandlingTrackerUnittest, SignalsAfterInvalidation) {
 // blocking webRequest dispatch and reject other events and non-blocking
 // dispatches.
 TEST(WebRequestEventHandlingTrackerTest, GetBlockingDispatchInfo) {
-  base::test::ScopedFeatureList scoped_feature_list(
-      extensions_features::kWebRequestPerContextEventDispatch);
-
   const ExtensionId extension_id(32, 'a');
   std::optional<WebRequestEventHandlingTracker::DispatchInfo> info =
       WebRequestEventHandlingTracker::GetBlockingDispatchInfo(
@@ -170,18 +165,6 @@ TEST(WebRequestEventHandlingTrackerTest, GetBlockingDispatchInfo) {
       extension_id, "tabs.onUpdated", MakeEventArgs(/*await_response=*/true)));
   EXPECT_FALSE(WebRequestEventHandlingTracker::GetBlockingDispatchInfo(
       extension_id, kEventName, MakeEventArgs(/*await_response=*/false)));
-}
-
-// The feature gates the whole path: when it's off, nothing is a blocking
-// dispatch.
-TEST(WebRequestEventHandlingTrackerTest, GetBlockingDispatchInfoFeatureOff) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndDisableFeature(
-      extensions_features::kWebRequestPerContextEventDispatch);
-
-  EXPECT_FALSE(WebRequestEventHandlingTracker::GetBlockingDispatchInfo(
-      ExtensionId(32, 'a'), kEventName,
-      MakeEventArgs(/*await_response=*/true)));
 }
 
 }  // namespace extensions
