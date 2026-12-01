@@ -9,12 +9,14 @@
 
 #include "base/byte_size.h"
 #include "base/files/file_path.h"
+#include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/mock_callback.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_amount_of_physical_memory_override.h"
 #include "base/test/scoped_command_line.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_future.h"
 #include "build/build_config.h"
 #include "chrome/browser/on_device_translation/component_updater_library_source.h"
 #include "chrome/browser/on_device_translation/installer_impl.h"
@@ -256,6 +258,101 @@ TEST_F(TranslateKitLibrarySourceTest, FixedPathSourceWithoutPathIsUnsupported) {
   EXPECT_TRUE(
       FixedPathLibrarySource(base::FilePath(kLibraryPath)).IsSupported());
   EXPECT_FALSE(FixedPathLibrarySource(base::FilePath()).IsSupported());
+}
+
+TEST_F(TranslateKitLibrarySourceTest,
+       BundledLibrarySourceResolvesLazilyOffThread) {
+  base::test::ScopedAmountOfPhysicalMemoryOverride memory(base::MiB(4096));
+  int resolve_calls = 0;
+  installer_ = std::make_unique<OnDeviceTranslationInstallerImpl>(
+      std::make_unique<BundledLibrarySource>(base::BindOnce(
+          [](int* resolve_calls) {
+            ++(*resolve_calls);
+            return base::FilePath(kLibraryPath);
+          },
+          &resolve_calls)));
+
+  // Construction does not run the resolver or post startup work.
+  task_environment_.RunUntilIdle();
+  EXPECT_EQ(resolve_calls, 0);
+  EXPECT_TRUE(installer_->IsSupported());
+  EXPECT_FALSE(installer_->IsInit());
+
+  MockObserver observer;
+  installer_->AddObserver(&observer);
+  EXPECT_CALL(observer, OnInstallationChanged());
+
+  base::test::TestFuture<void> loaded1;
+  base::test::TestFuture<void> loaded2;
+  installer_->LoadLibraryState(loaded1.GetCallback());
+  installer_->LoadLibraryState(loaded2.GetCallback());
+  EXPECT_TRUE(loaded1.Wait());
+  EXPECT_TRUE(loaded2.Wait());
+
+  EXPECT_EQ(resolve_calls, 1);
+  EXPECT_TRUE(installer_->IsSupported());
+  EXPECT_TRUE(installer_->IsInit());
+  EXPECT_EQ(installer_->GetLibraryPath(), base::FilePath(kLibraryPath));
+
+  // Subsequent LoadLibraryState() runs synchronously without re-resolving.
+  bool ran_sync = false;
+  installer_->LoadLibraryState(
+      base::BindOnce([](bool* ran_sync) { *ran_sync = true; }, &ran_sync));
+  EXPECT_TRUE(ran_sync);
+  EXPECT_EQ(resolve_calls, 1);
+  installer_->RemoveObserver(&observer);
+}
+
+TEST_F(TranslateKitLibrarySourceTest,
+       BundledLibrarySourceInitCoalescesAndResolvesValidPath) {
+  base::test::ScopedAmountOfPhysicalMemoryOverride memory(base::MiB(4096));
+  int resolve_calls = 0;
+  installer_ = std::make_unique<OnDeviceTranslationInstallerImpl>(
+      std::make_unique<BundledLibrarySource>(base::BindOnce(
+          [](int* resolve_calls) {
+            ++(*resolve_calls);
+            return base::FilePath(kLibraryPath);
+          },
+          &resolve_calls)));
+
+  base::test::TestFuture<void> ready1;
+  base::test::TestFuture<void> ready2;
+  installer_->Init(ready1.GetRepeatingCallback());
+  installer_->Init(ready2.GetRepeatingCallback());
+  EXPECT_TRUE(ready1.Wait());
+  EXPECT_TRUE(ready2.Wait());
+  EXPECT_EQ(resolve_calls, 1);
+  EXPECT_TRUE(installer_->IsInit());
+  EXPECT_EQ(installer_->GetLibraryPath(), base::FilePath(kLibraryPath));
+}
+
+TEST_F(TranslateKitLibrarySourceTest,
+       BundledLibrarySourceEmptyPathFailsInitAndReportsUnsupported) {
+  base::test::ScopedAmountOfPhysicalMemoryOverride memory(base::MiB(4096));
+  int resolve_calls = 0;
+  installer_ = std::make_unique<OnDeviceTranslationInstallerImpl>(
+      std::make_unique<BundledLibrarySource>(base::BindOnce(
+          [](int* resolve_calls) {
+            ++(*resolve_calls);
+            return base::FilePath();
+          },
+          &resolve_calls)));
+
+  MockObserver observer;
+  installer_->AddObserver(&observer);
+  base::test::TestFuture<void> failed;
+  EXPECT_CALL(observer, OnLibraryInstallFailed(InstallError::kFailed))
+      .WillOnce([&failed]() { failed.SetValue(); });
+
+  base::MockCallback<base::RepeatingClosure> on_ready;
+  EXPECT_CALL(on_ready, Run()).Times(0);
+  installer_->Init(on_ready.Get());
+  installer_->Init(on_ready.Get());
+  EXPECT_TRUE(failed.Wait());
+  EXPECT_EQ(resolve_calls, 1);
+  EXPECT_FALSE(installer_->IsSupported());
+  EXPECT_FALSE(installer_->IsInit());
+  installer_->RemoveObserver(&observer);
 }
 
 TEST_F(TranslateKitLibrarySourceTest, ComponentUpdaterSourceReadsPref) {

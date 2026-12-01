@@ -836,6 +836,65 @@ TEST_F(OnDeviceTranslationServiceControllerLifetimeTest,
   EXPECT_FALSE(service_controller_->IsServiceRunning());
 }
 
+// Tests that an availability request gets its answer even if the controller
+// goes away while the library state loads.
+TEST_F(OnDeviceTranslationServiceControllerTest,
+       CanTranslateAnswersAfterControllerIsGone) {
+  fake_installer_->InitNow(base::DoNothing());
+  fake_installer_->set_defer_load_library_state(true);
+  base::test::TestFuture<OnDeviceTranslationController::CanTranslateResult>
+      future;
+  service_controller_->CanTranslate("en", "es", future.GetCallback());
+  EXPECT_FALSE(future.IsReady());
+
+  mock_launcher_ = nullptr;
+  service_controller_.reset();
+  fake_installer_->FinishLoadLibraryState();
+  EXPECT_EQ(future.Get(), OnDeviceTranslationController::CanTranslateResult::
+                              kAfterDownloadLanguagePackNotReady);
+}
+
+// Tests that a cold-start `CreateTranslator()` waits for `LoadLibraryState()`
+// before registering language packs, and rejects if the device turns out to be
+// unsupported.
+TEST_F(OnDeviceTranslationServiceControllerTest,
+       CreateTranslatorWaitsForLibraryStateBeforeDownloadingPacks) {
+  fake_installer_->set_defer_load_library_state(true);
+  base::test::TestFuture<base::expected<
+      mojo::PendingRemote<mojom::OnDeviceTranslator>, CreateTranslatorError>>
+      future;
+  service_controller_->CreateTranslator("en", "es", future.GetCallback());
+  EXPECT_FALSE(future.IsReady());
+  EXPECT_FALSE(service_controller_->IsIdle());
+  EXPECT_TRUE(fake_installer_->RegisteredLanguagePacks().empty());
+
+  fake_installer_->set_supported(false);
+  fake_installer_->FinishLoadLibraryState();
+  ASSERT_FALSE(future.Get().has_value());
+  EXPECT_EQ(future.Get().error(), CreateTranslatorError::kUnsupportedDevice);
+  EXPECT_TRUE(service_controller_->IsIdle());
+  EXPECT_TRUE(fake_installer_->RegisteredLanguagePacks().empty());
+}
+
+// Tests that a `CreateTranslator()` call waiting for `LoadLibraryState()`
+// settles if the controller is destroyed first.
+TEST_F(OnDeviceTranslationServiceControllerTest,
+       CreateTranslatorSettlesWhenControllerDestroyedDuringLibraryLoad) {
+  fake_installer_->set_defer_load_library_state(true);
+  base::test::TestFuture<base::expected<
+      mojo::PendingRemote<mojom::OnDeviceTranslator>, CreateTranslatorError>>
+      future;
+  service_controller_->CreateTranslator("en", "es", future.GetCallback());
+  EXPECT_FALSE(future.IsReady());
+
+  mock_launcher_ = nullptr;
+  service_controller_.reset();
+  fake_installer_->FinishLoadLibraryState();
+  ASSERT_FALSE(future.Get().has_value());
+  EXPECT_EQ(future.Get().error(),
+            CreateTranslatorError::kExceedsServiceCountLimitation);
+}
+
 class ServiceControllerManagerTest : public testing::Test {
  protected:
   void SetUp() override {

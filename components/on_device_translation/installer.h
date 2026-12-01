@@ -82,6 +82,9 @@ class OnDeviceTranslationInstaller {
   virtual bool IsSupported() const = 0;
   // Returns whether the OnDeviceTranslation has completed initialization.
   virtual bool IsInit() const = 0;
+  // Runs `callback` once `IsSupported()` and `IsInit()` reflect the resolved
+  // library state. Some platforms find this out asynchronously the first time.
+  virtual void LoadLibraryState(base::OnceClosure callback);
   // Returns the set of registered language packs.
   virtual std::set<LanguagePackKey> RegisteredLanguagePacks() const = 0;
   // Returns the set of installed language packs.

@@ -466,6 +466,25 @@ void OnDeviceTranslationInstallerImpl::Init(
   if (on_ready_callback) {
     on_ready_callbacks_.push_back(std::move(on_ready_callback));
   }
+  if (library_load_for_init_in_progress_) {
+    return;
+  }
+  library_load_for_init_in_progress_ = true;
+  library_source_->Load(base::BindOnce(
+      &OnDeviceTranslationInstallerImpl::OnLibraryStateLoadedForInit,
+      weak_ptr_factory_.GetWeakPtr()));
+}
+
+void OnDeviceTranslationInstallerImpl::OnLibraryStateLoadedForInit() {
+  library_load_for_init_in_progress_ = false;
+  if (IsInit()) {
+    // The source reports the installed library with `OnLibraryChanged()`.
+    return;
+  }
+  if (!IsSupported()) {
+    FailLibraryInstall(InstallError::kFailed);
+    return;
+  }
   if (library_install_in_progress_) {
     // The callback waits for the install that runs. Don't check the connection
     // again: a short offline moment, for example a network handover, must not
@@ -485,6 +504,11 @@ void OnDeviceTranslationInstallerImpl::Init(
   CheckOnline(
       base::BindOnce(&OnDeviceTranslationInstallerImpl::OnLibraryOnlineChecked,
                      weak_ptr_factory_.GetWeakPtr()));
+}
+
+void OnDeviceTranslationInstallerImpl::LoadLibraryState(
+    base::OnceClosure callback) {
+  library_source_->Load(std::move(callback));
 }
 
 void OnDeviceTranslationInstallerImpl::OnLibraryOnlineChecked(bool online) {

@@ -7,6 +7,10 @@
 #include <utility>
 
 #include "base/check.h"
+#include "base/functional/bind.h"
+#include "base/location.h"
+#include "base/task/task_traits.h"
+#include "base/task/thread_pool.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/on_device_translation/component_updater_library_source.h"
 #include "components/on_device_translation/features.h"
@@ -33,6 +37,12 @@ bool TranslateKitLibrarySource::IsSupported() const {
   return true;
 }
 
+void TranslateKitLibrarySource::Load(base::OnceClosure callback) {
+  std::move(callback).Run();
+}
+
+void TranslateKitLibrarySource::Install() {}
+
 FixedPathLibrarySource::FixedPathLibrarySource(base::FilePath library_path)
     : library_path_(std::move(library_path)) {}
 
@@ -46,9 +56,52 @@ base::FilePath FixedPathLibrarySource::GetLibraryPath() const {
   return library_path_;
 }
 
-void FixedPathLibrarySource::Install() {
-  // The library is installed if the path is set. Otherwise it never will be,
-  // and `OnDeviceTranslationInstallerImpl::Init()` fails before it gets here.
+BundledLibrarySource::BundledLibrarySource(PathResolver path_resolver)
+    : path_resolver_(std::move(path_resolver)) {
+  CHECK(path_resolver_);
+}
+
+BundledLibrarySource::~BundledLibrarySource() = default;
+
+bool BundledLibrarySource::IsSupported() const {
+  return !loaded_ || !library_path_.empty();
+}
+
+base::FilePath BundledLibrarySource::GetLibraryPath() const {
+  return library_path_;
+}
+
+void BundledLibrarySource::Load(base::OnceClosure callback) {
+  if (loaded_) {
+    std::move(callback).Run();
+    return;
+  }
+  load_callbacks_.push_back(std::move(callback));
+  if (load_callbacks_.size() == 1) {
+    // `USER_VISIBLE` because `Translator.create()` and `availability()` await
+    // this path resolution.
+    base::ThreadPool::PostTaskAndReplyWithResult(
+        FROM_HERE,
+        {base::MayBlock(), base::TaskPriority::USER_VISIBLE,
+         base::TaskShutdownBehavior::CONTINUE_ON_SHUTDOWN},
+        std::move(path_resolver_),
+        base::BindOnce(&BundledLibrarySource::OnPathResolved,
+                       weak_ptr_factory_.GetWeakPtr()));
+  }
+}
+
+void BundledLibrarySource::OnPathResolved(base::FilePath library_path) {
+  library_path_ = std::move(library_path);
+  loaded_ = true;
+  // Move callbacks to the stack before notifying `client()` in case an
+  // observer destroys the installer synchronously.
+  std::vector<base::OnceClosure> callbacks = std::exchange(load_callbacks_, {});
+  if (!library_path_.empty() && client()) {
+    client()->OnLibraryChanged();
+  }
+  for (base::OnceClosure& callback : callbacks) {
+    std::move(callback).Run();
+  }
 }
 
 }  // namespace on_device_translation

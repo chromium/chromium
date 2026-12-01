@@ -5,6 +5,7 @@
 #ifndef COMPONENTS_ON_DEVICE_TRANSLATION_SERVICE_CONTROLLER_H_
 #define COMPONENTS_ON_DEVICE_TRANSLATION_SERVICE_CONTROLLER_H_
 
+#include <cstddef>
 #include <optional>
 #include <set>
 #include <vector>
@@ -12,6 +13,7 @@
 #include "base/functional/function_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted.h"
+#include "base/memory/weak_ptr.h"
 #include "base/memory_coordinator/memory_consumer.h"
 #include "base/no_destructor.h"
 #include "base/task/sequenced_task_runner.h"
@@ -167,6 +169,12 @@ class OnDeviceTranslationServiceController
     base::OnceCallback<void(CreateTranslatorError)> on_failure;
   };
 
+  // Continues `CreateTranslator()` once the installer's library state is
+  // loaded.
+  void CreateTranslatorAfterLibraryStateLoaded(
+      const std::string& source_lang,
+      const std::string& target_lang,
+      CreateTranslatorCallback callback);
   // Send the CreateTranslator IPC call to the OnDeviceTranslationService.
   void CreateTranslatorImpl(const std::string& source_lang,
                             const std::string& target_lang,
@@ -215,8 +223,13 @@ class OnDeviceTranslationServiceController
 
   // The pending tasks that are waiting for the language packs to be installed.
   std::vector<PendingTask> pending_tasks_;
+  // Number of `CreateTranslator()` calls waiting for `LoadLibraryState()`.
+  size_t pending_library_state_load_count_ = 0;
 
   raw_ptr<OnDeviceTranslationInstaller> installer_;
+
+  base::WeakPtrFactory<OnDeviceTranslationServiceController> weak_ptr_factory_{
+      this};
 };
 
 }  // namespace on_device_translation

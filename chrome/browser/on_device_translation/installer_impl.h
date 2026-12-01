@@ -39,6 +39,7 @@ class OnDeviceTranslationInstallerImpl
   // OnDeviceTranslationInstaller:
   bool IsSupported() const override;
   bool IsInit() const override;
+  void LoadLibraryState(base::OnceClosure callback) override;
   std::set<LanguagePackKey> InstalledLanguagePacks() const override;
   std::set<LanguagePackKey> RegisteredLanguagePacks() const override;
   base::FilePath GetLibraryPath() const override;
@@ -71,6 +72,7 @@ class OnDeviceTranslationInstallerImpl
                                       size_t min_free_disk_space_mb,
                                       std::optional<base::ByteSize> available);
   void DownloadLanguagePack(LanguagePackKey language_pack);
+  void OnLibraryStateLoadedForInit();
   void OnLibraryOnlineChecked(bool online);
 
   // Ends the library install that `Init()` started with `error`.
@@ -85,6 +87,8 @@ class OnDeviceTranslationInstallerImpl
   const std::unique_ptr<TranslateKitLibrarySource> library_source_;
   // Callbacks passed to `Init()` that wait for the library.
   std::vector<base::RepeatingClosure> on_ready_callbacks_;
+  // Whether `Init()` is waiting for `library_source_->Load()`.
+  bool library_load_for_init_in_progress_ = false;
 
   // Whether a library install that `Init()` started still runs. While it runs,
   // `Init()` doesn't check the connection again.

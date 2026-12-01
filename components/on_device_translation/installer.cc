@@ -4,6 +4,8 @@
 
 #include "components/on_device_translation/installer.h"
 
+#include <utility>
+
 #include "base/check_is_test.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
@@ -33,6 +35,11 @@ OnDeviceTranslationInstaller::~OnDeviceTranslationInstaller() {
 // static
 OnDeviceTranslationInstaller* OnDeviceTranslationInstaller::GetInstance() {
   return g_instance;
+}
+
+void OnDeviceTranslationInstaller::LoadLibraryState(
+    base::OnceClosure callback) {
+  std::move(callback).Run();
 }
 
 }  // namespace on_device_translation

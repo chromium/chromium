@@ -2458,8 +2458,7 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationBrowserTest, FileSchemeUrl) {
 IN_PROC_BROWSER_TEST_F(OnDeviceTranslationBrowserTest,
                        BestFitLanguageCodeChineseAndHebrew) {
   MockComponentManager mock_component_manager(GetTempDir());
-  EXPECT_CALL(mock_component_manager, RegisterTranslateKitComponentImpl())
-      .Times(1);
+  mock_component_manager.DoNotExpectCallRegisterTranslateKitComponent();
   mock_component_manager.DoNotExpectCallRegisterLanguagePackComponent();
   mock_component_manager.InstallMockTranslateKitComponent();
   mock_component_manager.InstallMockLanguagePack(LanguagePackKey::kEn_ZhHant);

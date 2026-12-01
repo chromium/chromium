@@ -6,17 +6,20 @@
 #define CHROME_BROWSER_ON_DEVICE_TRANSLATION_LIBRARY_SOURCE_H_
 
 #include <memory>
+#include <vector>
 
 #include "base/files/file_path.h"
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "components/on_device_translation/installer.h"
 
 namespace on_device_translation {
 
 // Provides the TranslateKit library to `OnDeviceTranslationInstallerImpl`.
 //
-// The library comes from a different place on each platform. Desktop
-// platforms download it as a component, so that it updates on its own.
+// The library comes from a different place on each platform. Desktop platforms
+// download it as a component, while Android resolves it from Chrome's base APK.
 // Language packs don't depend on the library source.
 class TranslateKitLibrarySource {
  public:
@@ -56,11 +59,17 @@ class TranslateKitLibrarySource {
   // block.
   virtual base::FilePath GetLibraryPath() const = 0;
 
+  // Runs `callback` once `GetLibraryPath()` tells whether the library is
+  // installed. Sources that find this out asynchronously start loading the
+  // state on the first call.
+  virtual void Load(base::OnceClosure callback);
+
   // Starts installing the library if it isn't installed yet. The client gets
   // `OnLibraryChanged()` when the library is ready, or
   // `OnLibraryInstallFailed()` if the install fails. Calling this again while
-  // an install is in progress doesn't start a second one.
-  virtual void Install() = 0;
+  // an install is in progress doesn't start a second one. Sources whose
+  // library is never installed on demand inherit the default no-op.
+  virtual void Install();
 
  protected:
   Client* client() const { return client_; }
@@ -81,10 +90,35 @@ class FixedPathLibrarySource : public TranslateKitLibrarySource {
   // TranslateKitLibrarySource:
   bool IsSupported() const override;
   base::FilePath GetLibraryPath() const override;
-  void Install() override;
 
  private:
   const base::FilePath library_path_;
+};
+
+// A source for a library bundled in the application package (Chrome's base APK
+// on Android). Resolves the library path off the UI thread on the first
+// `Load()` call so browser startup does no I/O. If the resolver returns an
+// empty path, `IsSupported()` becomes false and translation is unavailable.
+class BundledLibrarySource : public TranslateKitLibrarySource {
+ public:
+  using PathResolver = base::OnceCallback<base::FilePath()>;
+
+  explicit BundledLibrarySource(PathResolver path_resolver);
+  ~BundledLibrarySource() override;
+
+  // TranslateKitLibrarySource:
+  bool IsSupported() const override;
+  base::FilePath GetLibraryPath() const override;
+  void Load(base::OnceClosure callback) override;
+
+ private:
+  void OnPathResolved(base::FilePath library_path);
+
+  PathResolver path_resolver_;
+  base::FilePath library_path_;
+  bool loaded_ = false;
+  std::vector<base::OnceClosure> load_callbacks_;
+  base::WeakPtrFactory<BundledLibrarySource> weak_ptr_factory_{this};
 };
 
 }  // namespace on_device_translation

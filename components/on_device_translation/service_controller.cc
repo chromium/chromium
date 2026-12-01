@@ -203,6 +203,42 @@ void OnDeviceTranslationServiceController::CreateTranslator(
       kCreateTranslatorMetricActionName, *best_fit_source_language,
       *best_fit_target_language);
 
+  if (installer_->IsInit()) {
+    CreateTranslatorAfterLibraryStateLoaded(*best_fit_source_language,
+                                            *best_fit_target_language,
+                                            std::move(callback));
+    return;
+  }
+
+  if (pending_tasks_.size() + pending_library_state_load_count_ >=
+      kMaxPendingTaskCount) {
+    std::move(callback).Run(base::unexpected(
+        CreateTranslatorError::kExceedsPendingTaskCountLimitation));
+    return;
+  }
+
+  ++pending_library_state_load_count_;
+  installer_->LoadLibraryState(base::BindOnce(
+      [](base::WeakPtr<OnDeviceTranslationServiceController> controller,
+         std::string source_lang, std::string target_lang,
+         CreateTranslatorCallback callback) {
+        if (!controller) {
+          std::move(callback).Run(base::unexpected(
+              CreateTranslatorError::kExceedsServiceCountLimitation));
+          return;
+        }
+        --controller->pending_library_state_load_count_;
+        controller->CreateTranslatorAfterLibraryStateLoaded(
+            source_lang, target_lang, std::move(callback));
+      },
+      weak_ptr_factory_.GetWeakPtr(), std::move(*best_fit_source_language),
+      std::move(*best_fit_target_language), std::move(callback)));
+}
+
+void OnDeviceTranslationServiceController::
+    CreateTranslatorAfterLibraryStateLoaded(const std::string& source_lang,
+                                            const std::string& target_lang,
+                                            CreateTranslatorCallback callback) {
   if (!installer_->IsSupported()) {
     // Don't download language packs that can't be used.
     std::move(callback).Run(
@@ -211,8 +247,7 @@ void OnDeviceTranslationServiceController::CreateTranslator(
   }
 
   LanguagePackRequirements language_pack_requirements =
-      GetLanguagePackRequirements(*installer_, *best_fit_source_language,
-                                  *best_fit_target_language);
+      GetLanguagePackRequirements(*installer_, source_lang, target_lang);
   if (!language_pack_requirements.to_be_registered_packs.empty()) {
     const int max_packs = GetTranslationAPIMaxInstalledLanguagePacks();
     if (max_packs > 0) {
@@ -224,33 +259,20 @@ void OnDeviceTranslationServiceController::CreateTranslator(
           static_cast<size_t>(max_packs)) {
         RecordLanguagePairUma(
             "Translate.OnDeviceTranslation.DownloadExceedLimit.LanguagePair",
-            *best_fit_source_language, *best_fit_target_language);
+            source_lang, target_lang);
         std::move(callback).Run(base::unexpected(
             CreateTranslatorError::kExceedsLanguagePackCountLimitation));
         return;
       }
     }
   }
-  // Ask for every missing language pack, including the ones that were
-  // registered before, so that a download that failed earlier is retried and
-  // reports its outcome to this request.
-  for (const auto& language_pack :
-       language_pack_requirements.required_not_installed_packs) {
-    installer_->InstallLanguagePack(language_pack);
-  }
-
-  // Registers the TranslateKit component.
-  installer_->Init(base::RepeatingClosure());
-
-  // If there is no TranslateKit or there are required language packs that are
-  // not installed, we will wait until they are installed to create the
-  // translator.
   if (!installer_->IsInit() ||
       !language_pack_requirements.required_not_installed_packs.empty()) {
     // When the size of pending tasks is too large, we will not queue the new
     // task and handle the request as failure to avoid OOM of the browser
     // process.
-    if (pending_tasks_.size() == kMaxPendingTaskCount) {
+    if (pending_tasks_.size() + pending_library_state_load_count_ >=
+        kMaxPendingTaskCount) {
       std::move(callback).Run(base::unexpected(
           CreateTranslatorError::kExceedsPendingTaskCountLimitation));
       return;
@@ -260,17 +282,33 @@ void OnDeviceTranslationServiceController::CreateTranslator(
         language_pack_requirements.required_packs,
         base::BindOnce(
             &OnDeviceTranslationServiceController::CreateTranslatorImpl,
-            base::Unretained(this), *best_fit_source_language,
-            *best_fit_target_language, std::move(callbacks.first)),
+            base::Unretained(this), source_lang, target_lang,
+            std::move(callbacks.first)),
         base::BindOnce(
             [](CreateTranslatorCallback callback, CreateTranslatorError error) {
               std::move(callback).Run(base::unexpected(error));
             },
             std::move(callbacks.second)));
+
+    base::WeakPtr<OnDeviceTranslationServiceController> weak_this =
+        weak_ptr_factory_.GetWeakPtr();
+    // Ask for every missing language pack, including the ones that were
+    // registered before, so that a download that failed earlier is retried and
+    // reports its outcome to this request. A synchronous failure may reject
+    // pending tasks and allow the owner to destroy `this`.
+    for (const auto& language_pack :
+         language_pack_requirements.required_not_installed_packs) {
+      installer_->InstallLanguagePack(language_pack);
+      if (!weak_this) {
+        return;
+      }
+    }
+    // Registers the TranslateKit component.
+    installer_->Init(base::RepeatingClosure());
     return;
   }
-  CreateTranslatorImpl(*best_fit_source_language, *best_fit_target_language,
-                       std::move(callback));
+
+  CreateTranslatorImpl(source_lang, target_lang, std::move(callback));
 }
 
 void OnDeviceTranslationServiceController::CreateTranslatorImpl(
@@ -467,7 +505,7 @@ bool OnDeviceTranslationServiceController::IsServiceRunning() const {
 bool OnDeviceTranslationServiceController::IsIdle() const {
   // A service with no live translator only holds memory. It can be running,
   // for example after `CreateTranslator()` failed in it.
-  return pending_tasks_.empty() &&
+  return pending_tasks_.empty() && pending_library_state_load_count_ == 0 &&
          (!service_remote_ || service_idle_timer_.IsRunning());
 }
 

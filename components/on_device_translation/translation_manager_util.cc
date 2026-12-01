@@ -222,8 +222,18 @@ void CanTranslateWithInstaller(
   RecordOnDeviceTranslationCallForLanguagePair(kCanTranslateMetricActionName,
                                                *best_fit_source_language,
                                                *best_fit_target_language);
-  CanTranslateImpl(installer, *best_fit_source_language,
-                   *best_fit_target_language, std::move(callback));
+  // The answer only needs the installer (owned by `GlobalFeatures`, outliving
+  // every controller), so the availability request still answers if the
+  // manager removes a controller first.
+  installer.LoadLibraryState(base::BindOnce(
+      [](OnDeviceTranslationInstaller* installer,
+         const std::string& source_lang, const std::string& target_lang,
+         OnDeviceTranslationController::CanTranslateCallback callback) {
+        CanTranslateImpl(*installer, source_lang, target_lang,
+                         std::move(callback));
+      },
+      base::Unretained(&installer), std::move(*best_fit_source_language),
+      std::move(*best_fit_target_language), std::move(callback)));
 }
 
 }  // namespace on_device_translation

@@ -8,6 +8,7 @@
 #include <map>
 #include <optional>
 #include <set>
+#include <vector>
 
 #include "base/files/file_path.h"
 #include "base/functional/callback_forward.h"
@@ -26,6 +27,7 @@ class FakeOnDeviceTranslationInstaller : public OnDeviceTranslationInstaller {
 
   bool IsSupported() const override;
   bool IsInit() const override;
+  void LoadLibraryState(base::OnceClosure callback) override;
   std::set<LanguagePackKey> RegisteredLanguagePacks() const override;
   std::set<LanguagePackKey> InstalledLanguagePacks() const override;
   base::FilePath GetLibraryPath() const override;
@@ -68,6 +70,11 @@ class FakeOnDeviceTranslationInstaller : public OnDeviceTranslationInstaller {
   // Makes `IsInit()` return false again, as on desktop while the library
   // component registers at startup.
   void ResetInit() { is_init_ = false; }
+  // When true, `LoadLibraryState()` waits until `FinishLoadLibraryState()`.
+  void set_defer_load_library_state(bool defer) {
+    defer_load_library_state_ = defer;
+  }
+  void FinishLoadLibraryState();
 
  private:
   base::FilePath fake_install_dir_;
@@ -78,6 +85,8 @@ class FakeOnDeviceTranslationInstaller : public OnDeviceTranslationInstaller {
   std::set<LanguagePackKey> installed_lang_packs_;
   std::set<LanguagePackKey> registered_lang_packs_;
   std::map<LanguagePackKey, base::FilePath> language_pack_paths_;
+  bool defer_load_library_state_ = false;
+  std::vector<base::OnceClosure> load_library_state_callbacks_;
   base::ObserverList<OnDeviceTranslationInstaller::Observer> observers_;
   base::WeakPtrFactory<FakeOnDeviceTranslationInstaller> weak_ptr_factory_{
       this};
