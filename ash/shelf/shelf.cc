@@ -498,9 +498,9 @@ void Shelf::ShutdownShelfWidget() {
   // The contents view of the hotseat widget may rely on the status area widget.
   // So do explicit destruction here.
   hotseat_widget_.reset();
+  login_shelf_widget_.reset();
   status_area_widget_.reset();
   navigation_widget_.reset();
-  login_shelf_widget_.reset();
 }
 
 void Shelf::DestroyShelfWidget() {

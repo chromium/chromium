@@ -271,8 +271,7 @@ class ASH_EXPORT LoginShelfView : public views::View,
   std::unique_ptr<TestUiUpdateDelegate> test_ui_update_delegate_;
 
   // Maintains a list of LoginShelfButton children of LoginShelfView.
-  std::vector<raw_ptr<LoginShelfButton, DanglingUntriaged>>
-      login_shelf_buttons_;
+  std::vector<raw_ptr<LoginShelfButton>> login_shelf_buttons_;
 
   // Number of active scoped Guest button blockers.
   int scoped_guest_button_blockers_ = 0;
@@ -286,8 +285,7 @@ class ASH_EXPORT LoginShelfView : public views::View,
   // Set of the tray buttons which are in disabled state. It is used to record
   // and recover the states of tray buttons after temporarily disable of the
   // buttons.
-  std::set<raw_ptr<TrayBackgroundView, DanglingUntriaged>>
-      disabled_tray_buttons_;
+  std::set<raw_ptr<TrayBackgroundView>> disabled_tray_buttons_;
 
   base::WeakPtrFactory<LoginShelfView> weak_ptr_factory_{this};
 };
