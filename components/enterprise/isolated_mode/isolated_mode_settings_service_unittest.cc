@@ -4,8 +4,11 @@
 
 #include "components/enterprise/isolated_mode/isolated_mode_settings_service.h"
 
+#include <utility>
+
 #include "base/command_line.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/values.h"
 #include "components/enterprise/isolated_mode/isolated_mode_features.h"
 #include "components/enterprise/isolated_mode/prefs.h"
 #include "components/enterprise/isolated_mode/scoped_isolated_mode_override_for_testing.h"
@@ -44,8 +47,19 @@ TEST_F(IsolatedModeSettingsServiceTest,
 
 TEST_F(IsolatedModeSettingsServiceTest, DoesNotReplaceIncognitoWithPolicyOnly) {
   feature_list_.InitAndDisableFeature(kEnableEnterpriseIsolatedMode);
+  pref_service_.SetManagedPref(
+      kEnterpriseIsolatedModeSettings,
+      base::Value(std::to_underlying(IsolatedModeSetting::kEnabled)));
+  IsolatedModeSettingsService service(&pref_service_,
+                                      version_info::Channel::DEV);
+  EXPECT_FALSE(service.ReplacesIncognito());
+}
+
+TEST_F(IsolatedModeSettingsServiceTest,
+       DoesNotReplaceIncognitoWhenPrefIsUnmanaged) {
+  feature_list_.InitAndEnableFeature(kEnableEnterpriseIsolatedMode);
   pref_service_.SetInteger(kEnterpriseIsolatedModeSettings,
-                           static_cast<int>(IsolatedModeSetting::kEnabled));
+                           std::to_underlying(IsolatedModeSetting::kEnabled));
   IsolatedModeSettingsService service(&pref_service_,
                                       version_info::Channel::DEV);
   EXPECT_FALSE(service.ReplacesIncognito());
@@ -53,8 +67,9 @@ TEST_F(IsolatedModeSettingsServiceTest, DoesNotReplaceIncognitoWithPolicyOnly) {
 
 TEST_F(IsolatedModeSettingsServiceTest, ReplacesIncognitoWithFeatureAndPolicy) {
   feature_list_.InitAndEnableFeature(kEnableEnterpriseIsolatedMode);
-  pref_service_.SetInteger(kEnterpriseIsolatedModeSettings,
-                           static_cast<int>(IsolatedModeSetting::kEnabled));
+  pref_service_.SetManagedPref(
+      kEnterpriseIsolatedModeSettings,
+      base::Value(std::to_underlying(IsolatedModeSetting::kEnabled)));
   IsolatedModeSettingsService service(&pref_service_,
                                       version_info::Channel::DEV);
   EXPECT_TRUE(service.ReplacesIncognito());
@@ -88,8 +103,9 @@ TEST_F(IsolatedModeSettingsServiceTest, IgnoresPrefChangeAfterStartup) {
   EXPECT_FALSE(service.ReplacesIncognito());
 
   // Dynamically modifying the pref at runtime does not alter the service state.
-  pref_service_.SetInteger(kEnterpriseIsolatedModeSettings,
-                           static_cast<int>(IsolatedModeSetting::kEnabled));
+  pref_service_.SetManagedPref(
+      kEnterpriseIsolatedModeSettings,
+      base::Value(std::to_underlying(IsolatedModeSetting::kEnabled)));
   EXPECT_FALSE(service.ReplacesIncognito());
 
   // Simulating restart/new service creation picks up the new pref value.
@@ -126,8 +142,9 @@ TEST_F(IsolatedModeSettingsServiceTest, ScopedIsolatedModeOverride) {
       // and policy are enabled.
       base::test::ScopedFeatureList scoped_feature_list(
           kEnableEnterpriseIsolatedMode);
-      pref_service_.SetInteger(kEnterpriseIsolatedModeSettings,
-                               static_cast<int>(IsolatedModeSetting::kEnabled));
+      pref_service_.SetManagedPref(
+          kEnterpriseIsolatedModeSettings,
+          base::Value(std::to_underlying(IsolatedModeSetting::kEnabled)));
       ScopedIsolatedModeOverrideForTesting scoped_disable(
         /*replaces_incognito=*/false);
       IsolatedModeSettingsService disabled_service(

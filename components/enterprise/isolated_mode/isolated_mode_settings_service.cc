@@ -40,6 +40,10 @@ bool ComputeReplacesIncognito(const PrefService* prefs,
     return false;
   }
 
+  if (!prefs->IsManagedPreference(kEnterpriseIsolatedModeSettings)) {
+    return false;
+  }
+
   auto setting = static_cast<IsolatedModeSetting>(
       prefs->GetInteger(kEnterpriseIsolatedModeSettings));
   return setting == IsolatedModeSetting::kEnabled;
