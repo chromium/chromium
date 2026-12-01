@@ -621,6 +621,7 @@ public class PageInfoViewTest {
     /** Tests PageInfo on a secure website. */
     @Test
     @MediumTest
+    @DisableIf.Device(DeviceFormFactor.DESKTOP) // https://crbug.com/591329764
     public void testShowOnSecureWebsite() throws IOException {
         loadUrlAndOpenPageInfo(mTestServerRule.getServer().getURL(sSimpleHtml));
         onViewWaiting(
@@ -1404,6 +1405,7 @@ public class PageInfoViewTest {
     @Test
     @MediumTest
     @ParameterAnnotations.UseMethodParameter(HistorySummaryTestParams.class)
+    @DisableIf.Device(DeviceFormFactor.DESKTOP) // https://crbug.com/591329764
     public void testHistorySummaryText(long timestamp, String expectedSummary) throws IOException {
         StubbedHistoryProvider historyProvider = new StubbedHistoryProvider();
         historyProvider.addItem(StubbedHistoryProvider.createHistoryItem(1, timestamp));
