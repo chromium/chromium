@@ -1041,6 +1041,18 @@ config("compiler") {
       ]
     }
   }
+  if (host_os == "win" && use_chromium_rust_toolchain) {
+    # TODO(https://crbug.com/590642761, https://crbug.com/592075065): Remove
+    # this temporary workaround once LLVM's Windows rpmalloc shutdown hang
+    # (RPMallocTlsOnThreadExit -> _rpmalloc_global_cache_finalize spinlock
+    # during ExitProcess) is fixed. The parallel frontend enabled by default on
+    # nightly/dev in https://github.com/rust-lang/rust/pull/162848 triggers this
+    # hang frequently on Windows hosts.
+    rustflags += [
+      "-Zunstable-options",
+      "--jobs-frontend=1",
+    ]
+  }
 
   # 64-bit Android sometimes defines __ARM_NEON but not __ARM_NEON__.
   # 32-bit Android builds and macOS, however, define __ARM_NEON__,
