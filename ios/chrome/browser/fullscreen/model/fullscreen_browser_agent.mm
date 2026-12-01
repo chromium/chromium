@@ -202,6 +202,9 @@ void FullscreenBrowserAgent::EnterFullscreen(
     PassKey pass_key,
     FullscreenModeTransitionTrigger trigger,
     bool animated) {
+  if (!IsEnabled()) {
+    return;
+  }
   // Only record the transition trigger and timing if toolbars are not already
   // fully collapsed.
   if (top_progress_ > 0.0 || bottom_progress_ > 0.0) {
@@ -515,7 +518,7 @@ FullscreenState FullscreenBrowserAgent::State() const {
 void FullscreenBrowserAgent::IncrementDisabledCounter(PassKey pass_key,
                                                       bool animated) {
   disabled_count_++;
-  if (disabled_count_ == 1) {
+  if (State() != FullscreenState::kUIExpanded || (!animated && is_animating_)) {
     // Disablers take precedence over forced fullscreen, matching
     // `ForceFullscreen()` and `DecrementDisabledCounter()`.
     ExitFullscreenInternal(FullscreenModeTransitionTrigger::kForcedByCode,
