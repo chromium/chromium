@@ -1,6 +1,1 @@
-monorail: {
-  component: "Platform>Apps>BackgroundPage"
-}
-buganizer_public: {
-  component_id: 1457154
-}
+mixins: "//extensions/COMMON_METADATA"

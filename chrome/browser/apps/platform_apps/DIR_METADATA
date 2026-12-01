@@ -1,6 +1,1 @@
-monorail: {
-  component: "Platform>Apps>Core"
-}
-buganizer_public: {
-  component_id: 1457099
-}
+mixins: "//apps/COMMON_METADATA"
