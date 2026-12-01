@@ -456,6 +456,13 @@ bool WebBluetoothServiceImpl::Bind(
 WebBluetoothServiceImpl::~WebBluetoothServiceImpl() {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M160);
 
+  // Stop observing WebContents and BluetoothDelegate before tearing down
+  // controllers or members. Closing UI (such as the chooser or scanning prompt)
+  // can synchronously fire visibility, focus, or permission callbacks that
+  // would otherwise re-enter `this` during destruction.
+  Observe(nullptr);
+  observer_.Reset();
+
 #if PAIR_BLUETOOTH_ON_DEMAND()
   // Destroy the pairing manager before releasing the adapter to give it an
   // opportunity to cancel pairing operations that are in progress.
@@ -464,9 +471,10 @@ WebBluetoothServiceImpl::~WebBluetoothServiceImpl() {
 
   BluetoothAdapterFactoryWrapper::Get().ReleaseAdapter(this);
 
-  // Force destructor of device_scanning_prompt_controller_ happening before
-  // members destruction stage to prevent use-after-free accessing
-  // scanning_clients_.empty().
+  // Reset before member destruction since its destructor calls back into `this`
+  // via WeakPtr and accesses `scanning_clients_`. `device_chooser_controller_`
+  // can rely on normal member destruction because WeakPtrs and observers are
+  // already cleared by then.
   device_scanning_prompt_controller_.reset();
 }
 
@@ -550,7 +558,7 @@ void WebBluetoothServiceImpl::OnBluetoothScanningPromptEvent(
     BluetoothDelegate* delegate =
         GetContentClient()->browser()->GetBluetoothDelegate();
     if (delegate) {
-      delegate->BlockBluetoothScanning(web_contents()->GetBrowserContext(),
+      delegate->BlockBluetoothScanning(render_frame_host().GetBrowserContext(),
                                        requesting_origin, embedding_origin);
     }
   } else if (event == BluetoothScanningPrompt::Event::kCanceled) {
