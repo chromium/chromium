@@ -240,5 +240,75 @@ TEST_F(AuthFactorConversionsTest, PinFactorStatusConversion) {
   }
 }
 
+// Makes sure that the lockout status of PinWeaver-backed passwords is parsed
+// the same way as for PINs (b/513495366).
+TEST_F(AuthFactorConversionsTest, PasswordFactorStatusConversion) {
+  const base::TimeDelta in_a_while = base::Minutes(30);
+
+  // Password factor with no StatusInfo field.
+  user_data_auth::AuthFactorWithStatus factor_with_status;
+  auto* factor_proto = factor_with_status.mutable_auth_factor();
+  factor_proto->set_type(user_data_auth::AUTH_FACTOR_TYPE_PASSWORD);
+  factor_proto->set_label("gaia");
+  factor_proto->mutable_common_metadata();
+  factor_proto->mutable_password_metadata();
+
+  // By default, the password factor is available.
+  {
+    AuthFactor parsed =
+        DeserializeAuthFactor(factor_with_status,
+                              /*fallback_type=*/AuthFactorType::kPassword);
+    EXPECT_FALSE(parsed.GetPasswordStatus().IsLockedFactor());
+    EXPECT_EQ(base::Time::Now(), parsed.GetPasswordStatus().AvailableAt());
+  }
+
+  // Status reported, but the factor is not locked.
+  {
+    factor_with_status.clear_status_info();
+    factor_with_status.mutable_status_info()->set_time_available_in(0);
+
+    AuthFactor parsed =
+        DeserializeAuthFactor(factor_with_status,
+                              /*fallback_type=*/AuthFactorType::kPassword);
+    EXPECT_FALSE(parsed.GetPasswordStatus().IsLockedFactor());
+  }
+
+  // Password factor indefinitely locked.
+  {
+    factor_with_status.clear_status_info();
+    factor_with_status.mutable_status_info()->set_time_available_in(
+        std::numeric_limits<uint64_t>::max());
+
+    AuthFactor parsed =
+        DeserializeAuthFactor(factor_with_status,
+                              /*fallback_type=*/AuthFactorType::kPassword);
+    EXPECT_TRUE(parsed.GetPasswordStatus().IsLockedFactor());
+    EXPECT_EQ(base::Time::Max(), parsed.GetPasswordStatus().AvailableAt());
+  }
+
+  // Password factor temporarily locked with a timeout.
+  {
+    factor_with_status.clear_status_info();
+    factor_with_status.mutable_status_info()->set_time_available_in(
+        in_a_while.InMilliseconds());
+
+    AuthFactor parsed =
+        DeserializeAuthFactor(factor_with_status,
+                              /*fallback_type=*/AuthFactorType::kPassword);
+    EXPECT_TRUE(parsed.GetPasswordStatus().IsLockedFactor());
+    EXPECT_EQ(base::Time::Now() + in_a_while,
+              parsed.GetPasswordStatus().AvailableAt());
+  }
+}
+
+// A password factor created on the Chrome side has no status and is
+// considered available.
+TEST_F(AuthFactorConversionsTest, PasswordStatusDefaultsToAvailable) {
+  AuthFactor factor(AuthFactorRef(AuthFactorType::kPassword, KeyLabel{"gaia"}),
+                    AuthFactorCommonMetadata(),
+                    PasswordMetadata::CreateWithoutSalt());
+  EXPECT_FALSE(factor.GetPasswordStatus().IsLockedFactor());
+}
+
 }  // namespace
 }  // namespace cryptohome

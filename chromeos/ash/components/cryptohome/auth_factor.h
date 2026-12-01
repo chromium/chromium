@@ -185,6 +185,44 @@ class COMPONENT_EXPORT(CHROMEOS_ASH_COMPONENTS_CRYPTOHOME) PinStatus {
 // is not present, it means the PIN is enabled or disabled permanently.
 using PinLockAvailability = std::optional<base::Time>;
 
+// PasswordStatus provides the lockout status of a password auth factor as
+// returned from cryptohomed. Passwords backed by PinWeaver are subject to the
+// same kind of time-based lockout as PINs after too many wrong attempts.
+// Like PinStatus, PasswordStatus only represents a status snapshot at the time
+// of its construction.
+class COMPONENT_EXPORT(CHROMEOS_ASH_COMPONENTS_CRYPTOHOME) PasswordStatus {
+ public:
+  // Default constructor: the password factor is immediately available.
+  PasswordStatus();
+  // |available_in| indicates a timeout after which the factor will become
+  // available.
+  //   0 means the factor is immediately available.
+  //   TimeDelta::Max() means the factor is locked out indefinitely.
+  explicit PasswordStatus(base::TimeDelta available_in);
+
+  PasswordStatus(PasswordStatus&&) noexcept;
+  PasswordStatus& operator=(PasswordStatus&&) noexcept;
+
+  PasswordStatus(const PasswordStatus&);
+  PasswordStatus& operator=(const PasswordStatus&);
+
+  ~PasswordStatus();
+
+  // The time when the password auth factor will be available.
+  // If locked out indefinitely, return Time::Max().
+  base::Time AvailableAt() const;
+
+  // Indicates a password that is currently locked out.
+  bool IsLockedFactor() const;
+
+ private:
+  base::Time available_at_;
+};
+
+// Represents the time when the password auth factor will be available. If the
+// field is not present, the password is not locked out.
+using PasswordLockAvailability = std::optional<base::Time>;
+
 // Common types used in factor-specific metadata:
 
 // The hash information of an auth factor that is used to generate the actual
@@ -284,6 +322,10 @@ class COMPONENT_EXPORT(CHROMEOS_ASH_COMPONENTS_CRYPTOHOME) AuthFactor {
              PasswordMetadata password_metadata);
   AuthFactor(AuthFactorRef ref,
              AuthFactorCommonMetadata metadata,
+             PasswordMetadata password_metadata,
+             PasswordStatus status);
+  AuthFactor(AuthFactorRef ref,
+             AuthFactorCommonMetadata metadata,
              PinMetadata pin_metadata);
   AuthFactor(AuthFactorRef ref,
              AuthFactorCommonMetadata metadata,
@@ -308,6 +350,9 @@ class COMPONENT_EXPORT(CHROMEOS_ASH_COMPONENTS_CRYPTOHOME) AuthFactor {
 
   // Fails if type does not match:
   const PinStatus& GetPinStatus() const;
+  // Only valid for password factors. Returns an "immediately available" status
+  // if cryptohome did not report any status for the factor.
+  PasswordStatus GetPasswordStatus() const;
   const SmartCardMetadata& GetSmartCardMetadata() const;
   const CryptohomeRecoveryMetadata& GetCryptohomeRecoveryMetadata() const;
   const PasswordMetadata& GetPasswordMetadata() const;
@@ -324,7 +369,7 @@ class COMPONENT_EXPORT(CHROMEOS_ASH_COMPONENTS_CRYPTOHOME) AuthFactor {
                PinMetadata,
                FingerprintMetadata>
       factor_metadata_;
-  std::variant<std::monostate, PinStatus> factor_status_;
+  std::variant<std::monostate, PinStatus, PasswordStatus> factor_status_;
 };
 
 }  // namespace cryptohome

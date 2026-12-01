@@ -83,6 +83,25 @@ base::Time PinStatus::AvailableAt() const {
   return available_at_;
 }
 
+PasswordStatus::PasswordStatus() : available_at_(base::Time::Now()) {}
+
+PasswordStatus::PasswordStatus(base::TimeDelta available_in)
+    : available_at_(base::Time::Now() + available_in) {}
+
+PasswordStatus::PasswordStatus(PasswordStatus&&) noexcept = default;
+PasswordStatus& PasswordStatus::operator=(PasswordStatus&&) noexcept = default;
+PasswordStatus::PasswordStatus(const PasswordStatus&) = default;
+PasswordStatus& PasswordStatus::operator=(const PasswordStatus&) = default;
+PasswordStatus::~PasswordStatus() = default;
+
+bool PasswordStatus::IsLockedFactor() const {
+  return base::Time::Now() < available_at_;
+}
+
+base::Time PasswordStatus::AvailableAt() const {
+  return available_at_;
+}
+
 // =============== `Factor-specific Metadata` ===============
 
 PasswordMetadata PasswordMetadata::CreateWithoutSalt() {
@@ -181,6 +200,17 @@ AuthFactor::AuthFactor(AuthFactorRef ref,
 
 AuthFactor::AuthFactor(AuthFactorRef ref,
                        AuthFactorCommonMetadata metadata,
+                       PasswordMetadata factor_metadata,
+                       PasswordStatus status)
+    : ref_(std::move(ref)),
+      common_metadata_(std::move(metadata)),
+      factor_metadata_(std::move(factor_metadata)),
+      factor_status_(std::move(status)) {
+  CHECK_EQ(ref_.type(), AuthFactorType::kPassword);
+}
+
+AuthFactor::AuthFactor(AuthFactorRef ref,
+                       AuthFactorCommonMetadata metadata,
                        PinMetadata factor_metadata)
     : ref_(std::move(ref)),
       common_metadata_(std::move(metadata)),
@@ -218,6 +248,14 @@ const AuthFactorCommonMetadata& AuthFactor::GetCommonMetadata() const {
 
 const PinStatus& AuthFactor::GetPinStatus() const {
   return std::get<PinStatus>(factor_status_);
+}
+
+PasswordStatus AuthFactor::GetPasswordStatus() const {
+  CHECK_EQ(ref_.type(), AuthFactorType::kPassword);
+  if (const auto* status = std::get_if<PasswordStatus>(&factor_status_)) {
+    return *status;
+  }
+  return PasswordStatus();
 }
 
 const SmartCardMetadata& AuthFactor::GetSmartCardMetadata() const {

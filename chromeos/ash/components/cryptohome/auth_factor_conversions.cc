@@ -55,6 +55,16 @@ PinStatus PasrePinFactorStatus(const user_data_auth::StatusInfo& proto) {
   return PinStatus{available_in};
 }
 
+PasswordStatus ParsePasswordFactorStatus(
+    const user_data_auth::StatusInfo& proto) {
+  base::TimeDelta available_in = base::TimeDelta::Max();
+  if (proto.time_available_in() != std::numeric_limits<uint64_t>::max()) {
+    available_in = base::Milliseconds(proto.time_available_in());
+  }
+  CHECK(!available_in.is_negative());
+  return PasswordStatus{available_in};
+}
+
 PasswordMetadata ParsePasswordMetadata(
     const user_data_auth::AuthFactor& proto) {
   std::optional<KnowledgeFactorHashInfo> hash_info;
@@ -374,8 +384,15 @@ AuthFactor DeserializeAuthFactor(
   switch (type) {
     case AuthFactorType::kPassword: {
       auto password_metadata = ParsePasswordMetadata(factor_proto);
+      // PinWeaver-backed passwords report their lockout delay the same way as
+      // PINs do (see b/513495366).
+      PasswordStatus password_status =
+          proto.has_status_info()
+              ? ParsePasswordFactorStatus(proto.status_info())
+              : PasswordStatus();
       return AuthFactor(std::move(ref), std::move(common_metadata),
-                        std::move(password_metadata));
+                        std::move(password_metadata),
+                        std::move(password_status));
     }
     case AuthFactorType::kRecovery: {
       if (!factor_proto.has_cryptohome_recovery_metadata()) {
