@@ -595,7 +595,7 @@ bool PdfViewWebPlugin::InitializeCommon() {
   background_color_ = params->background_color;
 
   engine_ = client_->CreateEngine(this, params->script_option);
-  DCHECK(engine_);
+  CHECK(engine_);
 
   SendSetSmoothScrolling();
 
@@ -1207,7 +1207,7 @@ void PdfViewWebPlugin::ScrollBy(const gfx::Vector2d& delta) {
 }
 
 void PdfViewWebPlugin::ScrollToPage(int page) {
-  if (!engine_ || engine_->GetNumberOfPages() == 0) {
+  if (engine_->GetNumberOfPages() == 0) {
     return;
   }
 
@@ -1367,10 +1367,6 @@ void PdfViewWebPlugin::Email(const std::string& to,
 }
 
 void PdfViewWebPlugin::Print() {
-  if (!engine_) {
-    return;
-  }
-
   const bool can_print =
       engine_->HasPermission(DocumentPermission::kPrintLowQuality) ||
       engine_->HasPermission(DocumentPermission::kPrintHighQuality);
@@ -1806,16 +1802,16 @@ void PdfViewWebPlugin::GetMostVisiblePageIndex(
 }
 
 void PdfViewWebPlugin::HasMeaningfulText(HasMeaningfulTextCallback callback) {
-  std::move(callback).Run(engine_ && engine_->HasMeaningfulText());
+  std::move(callback).Run(engine_->HasMeaningfulText());
 }
 
 void PdfViewWebPlugin::HasJavaScript(HasJavaScriptCallback callback) {
-  std::move(callback).Run(engine_ && engine_->HasJavaScript());
+  std::move(callback).Run(engine_->HasJavaScript());
 }
 
 void PdfViewWebPlugin::IsPasswordProtected(
     IsPasswordProtectedCallback callback) {
-  std::move(callback).Run(engine_ && engine_->IsPasswordProtected());
+  std::move(callback).Run(engine_->IsPasswordProtected());
 }
 
 void PdfViewWebPlugin::GetPageText(int32_t page_index,
