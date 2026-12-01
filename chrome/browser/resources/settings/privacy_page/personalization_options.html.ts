@@ -5,6 +5,7 @@
 import {html} from '//resources/lit/v3_0/lit.rollup.js';
 // <if expr="not is_chromeos">
 import {ChromeSigninUserChoice} from '/shared/settings/people_page/sync_browser_proxy.js';
+
 // </if>
 
 import type {SettingsPersonalizationOptionsElement} from './personalization_options.js';

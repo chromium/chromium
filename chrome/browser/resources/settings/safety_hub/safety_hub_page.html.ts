@@ -59,8 +59,8 @@ export function getHtml(this: SettingsSafetyHubPageElement) {
   ` : ''}
 <if expr="not is_chromeos">
   ${this.shouldShowRelaunchDialog ? html`
-    <relaunch-confirmation-dialog
-        @close="${this.onRelaunchDialogClose}" is-version-update>
+    <relaunch-confirmation-dialog @close="${this.onRelaunchDialogClose}"
+        is-version-update>
     </relaunch-confirmation-dialog>
   ` : ''}
 </if>
