@@ -5,10 +5,14 @@
 
 #include "third_party/blink/renderer/platform/graphics/parkable_image.h"
 
+#include <algorithm>
+#include <atomic>
+
 #include "base/containers/heap_array.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/synchronization/lock.h"
+#include "base/synchronization/waitable_event.h"
 #include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
@@ -110,6 +114,28 @@ class ParkableImageTest : public ::testing::Test {
     pi->Append(SharedBuffer::Create(buffer).get(), 0);
 
     return pi;
+  }
+
+  scoped_refptr<ParkableImage> MakeFragmentedImageForTesting(
+      base::span<const uint8_t> data) {
+    constexpr size_t kBlockSize = 4096;
+    auto image = ParkableImage::Create(kBlockSize);
+    auto buffer = SharedBuffer::Create();
+    for (size_t position = 0; position < data.size(); position += kBlockSize) {
+      buffer->Append(
+          data.subspan(position, std::min(kBlockSize, data.size() - position)));
+      image->Append(buffer.get(), image->size());
+    }
+    return image;
+  }
+
+  void ExpectReaderData(SegmentReader* reader,
+                        base::span<const uint8_t> expected,
+                        size_t position) {
+    auto data = reader->GetSomeData(position);
+    ASSERT_FALSE(data.empty());
+    ASSERT_LE(data.size(), expected.size() - position);
+    EXPECT_EQ(data, expected.subspan(position, data.size()));
   }
 
   // Checks content matches the ParkableImage returned from
@@ -324,6 +350,113 @@ TEST_F(ParkableImageTest, ParkTwiceAndUnpark) {
 
   // Make sure content is the same after unparking.
   EXPECT_TRUE(IsSameContent(pi, data));
+}
+
+TEST_F(ParkableImageTest, FragmentedReaderSurvivesParking) {
+  constexpr size_t kBlockSize = 4096;
+  constexpr size_t kDataSize = 3 * kBlockSize + 17;
+  auto data = base::HeapArray<uint8_t>::Uninit(kDataSize);
+  for (size_t i = 0; i < data.size(); ++i) {
+    data[i] = static_cast<uint8_t>((i / kBlockSize) ^ (i % 251));
+  }
+  const size_t prefix_size = kBlockSize + 17;
+  auto image = MakeFragmentedImageForTesting(data.as_span().first(prefix_size));
+  auto prefix = image->MakeROSnapshot();
+  auto complete_data = SharedBuffer::Create(data);
+  image->Append(complete_data.get(), image->size());
+  auto reader = image->MakeROSnapshot();
+  image->Freeze();
+  prefix->LockData();
+  EXPECT_EQ(prefix->GetSomeData(kBlockSize).size(), 17u);
+  prefix->UnlockData();
+  reader->LockData();
+  ExpectReaderData(reader.get(), data, 2 * kBlockSize + 9);
+  reader->LockData();
+  ExpectReaderData(reader.get(), data, 0);
+  reader->UnlockData();
+  EXPECT_FALSE(MaybePark(image));
+  ExpectReaderData(reader.get(), data, kDataSize - 7);
+  reader->UnlockData();
+  EXPECT_TRUE(MaybePark(image));
+  RunPostedTasks();
+  ASSERT_TRUE(is_on_disk(image));
+
+  reader->LockData();
+  ExpectReaderData(reader.get(), data, kBlockSize + 3);
+  ExpectReaderData(reader.get(), data, 0);
+  prefix->LockData();
+  ExpectReaderData(prefix.get(), data.as_span().first(prefix_size),
+                   kBlockSize + 3);
+  EXPECT_TRUE(prefix->GetSomeData(prefix_size).empty());
+  prefix->UnlockData();
+  reader->UnlockData();
+  EXPECT_TRUE(MaybePark(image));
+  ASSERT_TRUE(is_on_disk(image));
+
+  auto pinned_data = reader->GetAsSkData();
+  ASSERT_TRUE(pinned_data);
+  EXPECT_FALSE(MaybePark(image));
+  ExpectReaderData(reader.get(), data, kDataSize - 7);
+  ExpectReaderData(reader.get(), data, 0);
+  pinned_data.reset();
+  EXPECT_TRUE(MaybePark(image));
+  ASSERT_TRUE(is_on_disk(image));
+
+  reader->LockData();
+  ExpectReaderData(reader.get(), data, kBlockSize - 1);
+  reader->UnlockData();
+}
+
+TEST_F(ParkableImageTest, FragmentedReaderAcrossThreads) {
+  constexpr size_t kBlockSize = 4096;
+  auto data = base::HeapArray<uint8_t>::Uninit(8 * kBlockSize);
+  for (size_t i = 0; i < data.size(); ++i) {
+    data[i] = static_cast<uint8_t>((i / kBlockSize) ^ (i % 251));
+  }
+  auto image = MakeFragmentedImageForTesting(data);
+  auto reader = image->MakeROSnapshot();
+  image->Freeze();
+  std::atomic<bool> matches{true};
+  base::WaitableEvent first_ready;
+  base::WaitableEvent second_ready;
+  base::WaitableEvent start(base::WaitableEvent::ResetPolicy::MANUAL,
+                            base::WaitableEvent::InitialState::NOT_SIGNALED);
+  auto read = [reader, expected = data.as_span(), &matches, &start](
+                  bool reverse, base::WaitableEvent* ready) {
+    reader->LockData();
+    ready->Signal();
+    start.Wait();
+    for (size_t i = 0; i < 256; ++i) {
+      const size_t offset = (i * 193) % expected.size();
+      const size_t position = reverse ? expected.size() - 1 - offset : offset;
+      auto bytes = reader->GetSomeData(position);
+      if (bytes.empty() || bytes.size() > expected.size() - position ||
+          bytes != expected.subspan(position, bytes.size())) {
+        matches.store(false, std::memory_order_relaxed);
+        break;
+      }
+    }
+    reader->UnlockData();
+  };
+  LambdaThreadDelegate first(
+      base::BindLambdaForTesting([&] { read(false, &first_ready); }));
+  LambdaThreadDelegate second(
+      base::BindLambdaForTesting([&] { read(true, &second_ready); }));
+  base::PlatformThreadHandle first_handle;
+  base::PlatformThreadHandle second_handle;
+  ASSERT_TRUE(base::PlatformThread::Create(0, &first, &first_handle));
+  const bool created = base::PlatformThread::Create(0, &second, &second_handle);
+  if (!created) {
+    start.Signal();
+    base::PlatformThread::Join(first_handle);
+  }
+  ASSERT_TRUE(created);
+  first_ready.Wait();
+  second_ready.Wait();
+  start.Signal();
+  base::PlatformThread::Join(first_handle);
+  base::PlatformThread::Join(second_handle);
+  EXPECT_TRUE(matches.load(std::memory_order_relaxed));
 }
 
 // Tests that we can park to disk synchronously after the data is stored on

@@ -4,6 +4,9 @@
 
 #include "third_party/blink/renderer/platform/graphics/parkable_image.h"
 
+#include <optional>
+
+#include "base/check_op.h"
 #include "base/memory/asan_interface.h"
 #include "base/memory/ref_counted.h"
 #include "base/numerics/safe_conversions.h"
@@ -78,6 +81,14 @@ class ParkableImageSegmentReader : public SegmentReader {
   ~ParkableImageSegmentReader() override = default;
   scoped_refptr<ParkableImage> parkable_image_;
   size_t available_;
+  size_t data_lock_depth_ GUARDED_BY(parkable_image_->impl_->lock_) = 0;
+
+  // The cursor is usable only while `data_lock_depth_ > 0`. If `iter_` is
+  // set, `position_of_block_` is the start offset of its current block.
+  mutable size_t position_of_block_ GUARDED_BY(parkable_image_->impl_->lock_) =
+      0;
+  mutable std::optional<RWBuffer::ROIter> iter_
+      GUARDED_BY(parkable_image_->impl_->lock_);
 };
 
 ParkableImageSegmentReader::ParkableImageSegmentReader(
@@ -97,9 +108,21 @@ base::span<const uint8_t> ParkableImageSegmentReader::GetSomeData(
   base::AutoLock lock(parkable_image_->impl_->lock_);
   DCHECK(parkable_image_->impl_->is_locked());
 
-  RWBuffer::ROIter iter(parkable_image_->impl_->rw_buffer_.get(), available_);
-  size_t position_of_block = 0;
-  return RWBufferGetSomeData(iter, position_of_block, position);
+  if (position >= available_) {
+    return {};
+  }
+  if (!data_lock_depth_) {
+    // Another reader or an SkData may be keeping the buffer locked. Do not
+    // retain pointers whose lifetime this reader does not control.
+    RWBuffer::ROIter iter(parkable_image_->impl_->rw_buffer_.get(), available_);
+    size_t position_of_block = 0;
+    return RWBufferGetSomeData(iter, position_of_block, position);
+  }
+  if (!iter_ || position < position_of_block_) {
+    iter_.emplace(parkable_image_->impl_->rw_buffer_.get(), available_);
+    position_of_block_ = 0;
+  }
+  return RWBufferGetSomeData(*iter_, position_of_block_, position);
 }
 
 sk_sp<const SkData> ParkableImageSegmentReader::GetAsSkData() const {
@@ -146,11 +169,18 @@ void ParkableImageSegmentReader::LockData() {
   parkable_image_->impl_->Unpark();
 
   parkable_image_->LockData();
+  ++data_lock_depth_;
 }
 
 void ParkableImageSegmentReader::UnlockData() {
   base::AutoLock lock(parkable_image_->impl_->lock_);
 
+  CHECK_GT(data_lock_depth_, 0u);
+  if (--data_lock_depth_ == 0) {
+    // Parking may discard the buffer as soon as its final lock is released.
+    iter_.reset();
+    position_of_block_ = 0;
+  }
   parkable_image_->UnlockData();
 }
 
