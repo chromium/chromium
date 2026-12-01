@@ -40,25 +40,30 @@ ScrollJankV4Frame::StageList
 ScrollJankV4FrameStageCalculator::CalculateStagesBasedOnScrollId(
     std::vector<EventMetricsPtr>& events_metrics,
     uint64_t result_id) {
-  TRACE_EVENT(
-      "input.scrolling",
-      "Processing ScrollJankV4Frame stages (based on scroll IDs)",
-      [&](perfetto::EventContext context) {
-        auto* scroll_jank_v4 =
-            context.event<perfetto::protos::pbzero::ChromeTrackEvent>()
-                ->set_scroll_jank_v4();
-        scroll_jank_v4->set_result_id(result_id);
-        auto* frame_stage_calculation =
-            scroll_jank_v4->set_frame_stage_calculation();
-        frame_stage_calculation->set_current_scroll_begin_arrival_us(
-            current_scroll_id_.since_origin().InMicroseconds());
-        // The perfetto `HasSeen` proto enum values are incremented by 1 to
-        // leave 0 for the `UNKNOWN` value.
-        frame_stage_calculation->set_has_seen_in_current_scroll(
-            static_cast<perfetto::protos::pbzero::EventLatency::
-                            ScrollJankV4Result::FrameStageCalculation::HasSeen>(
-                static_cast<int>(has_seen_in_current_scroll_) + 1));
-      });
+  TRACE_EVENT("input.scrolling",
+              "Processing ScrollJankV4Frame stages (based on scroll IDs)",
+              [&](perfetto::EventContext context) {
+                auto* scroll_jank_v4 =
+                    context.event<perfetto::protos::pbzero::ChromeTrackEvent>()
+                        ->set_scroll_jank_v4();
+                scroll_jank_v4->set_result_id(result_id);
+                auto* frame_stage_calculation =
+                    scroll_jank_v4->set_frame_stage_calculation();
+                frame_stage_calculation->set_current_scroll_begin_arrival_us(
+                    current_scroll_id_.since_origin().InMicroseconds());
+                frame_stage_calculation->set_has_seen_in_current_scroll([&] {
+                  using ProtoHasSeen = perfetto::protos::pbzero::EventLatency::
+                      ScrollJankV4Result::FrameStageCalculation::HasSeen;
+                  switch (has_seen_in_current_scroll_) {
+                    case HasSeen::kNoUpdates:
+                      return ProtoHasSeen::NO_UPDATES;
+                    case HasSeen::kOneOrMoreUpdates:
+                      return ProtoHasSeen::ONE_OR_MORE_UPDATES;
+                    case HasSeen::kEnd:
+                      return ProtoHasSeen::END;
+                  }
+                }());
+              });
 
   ScrollJankV4Frame::StageList stages;
 

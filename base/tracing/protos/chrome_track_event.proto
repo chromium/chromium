@@ -1184,7 +1184,6 @@ message EventLatency {
       optional int64 current_scroll_begin_arrival_us = 1;
 
       // What the calculator has seen for the current / most recent scroll.
-      // LINT.IfChange(ScrollJankV4FrameStageCalculationHasSeen)
       enum HasSeen {
         UNKNOWN = 0;
         // The calculator hasn't seen any GSUs or GSE for the current scroll
@@ -1196,7 +1195,6 @@ message EventLatency {
         // The calculator has seen a GSE for the most recent scroll.
         END = 3;
       }
-      // LINT.ThenChange(//cc/metrics/scroll_jank_v4_frame_stage_calculator.h:HasSeen)
       optional HasSeen has_seen_in_current_scroll = 2;
     }
     optional FrameStageCalculation frame_stage_calculation = 14;

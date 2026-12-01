@@ -119,7 +119,6 @@ class CC_EXPORT ScrollJankV4FrameStageCalculator {
   };
 
   // What the calculator has seen for the current / most recent scroll.
-  // LINT.IfChange(HasSeen)
   enum class HasSeen {
     // The calculator hasn't seen any GSUs or GSE for the current scroll yet.
     //
@@ -148,7 +147,6 @@ class CC_EXPORT ScrollJankV4FrameStageCalculator {
     // to `current_scroll_id_`.
     kEnd
   };
-  // LINT.ThenChange(//base/tracing/protos/chrome_track_event.proto:ScrollJankV4FrameStageCalculationHasSeen)
 
   template <typename EventMetricsPtr>
   ScrollJankV4Frame::StageList CalculateStagesBasedOnScrollId(
