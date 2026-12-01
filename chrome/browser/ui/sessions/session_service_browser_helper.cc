@@ -394,8 +394,9 @@ void SessionServiceBrowserHelper::UpdateTabGroupSessionDataForTab(
 void SessionServiceBrowserHelper::UpdateSplitTabSessionData(
     tabs::TabInterface* tab,
     std::optional<split_tabs::SplitTabId> split_id) {
-  CHECK(!IsRelevantToAppSessionService(browser_type_),
-        base::NotFatalUntil::M162);
+  // TODO(crbug.com/587922488): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(!IsRelevantToAppSessionService(browser_type_));
   SessionService* const session_service =
       SessionServiceFactory::GetForProfile(&*profile_);
   if (!session_service) {
