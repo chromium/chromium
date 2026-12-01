@@ -35,6 +35,10 @@ html {
 }
 
 html[settings-refresh-2026] {
+  --cr-actionable-row-active-background-color:
+      var(--color-settings-row-background-active);
+  --cr-actionable-row-hover-background-color:
+      var(--color-settings-row-background-hovered);
   --search-highlight-hit-background-color: transparent;
   --search-highlight-hit-color: inherit;
   --search-highlight-hit-font-weight: bold;

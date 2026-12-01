@@ -26,11 +26,13 @@
 }
 
 :host(:not([no-hover], [effectively-disabled_]):hover) {
-  background-color: var(--cr-hover-background-color);
+  background-color: var(--cr-actionable-row-hover-background-color,
+      var(--cr-hover-background-color));
 }
 
 :host(:not([no-hover], [effectively-disabled_]):active) {
-  background-color: var(--cr-active-background-color);
+  background-color: var(--cr-actionable-row-active-background-color,
+      var(--cr-active-background-color));
 }
 
 /* Do not show hover or active states for cr-icon-buttons that are

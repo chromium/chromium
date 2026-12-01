@@ -13,9 +13,7 @@
 
 /* Style overrides for Settings Refresh 2026 experiment */
 :host-context([settings-refresh-2026]) {
-  --cr-active-background-color: var(--color-settings-row-background-active);
   --cr-card-border-radius: 16px;
-  --cr-hover-background-color: var(--color-settings-row-background-hovered);
   --cr-section-vertical-padding: 16px;
   --cr-card-background-color: transparent;
   --cr-card-shadow: none;
