@@ -30,7 +30,7 @@ export interface OrganizerListSectionDelegate<T> {
   getItems(): Promise<Array<OrganizerListSectionItem<T>>>;
 
   // Called when an item in this section is clicked.
-  onItemClick(item: OrganizerListSectionItem<T>): void;
+  onItemClick(item: OrganizerListSectionItem<T>): Promise<void>|void;
 
   // Returns the action used in UMA histograms when an item is clicked.
   getItemClickAction(): Action;

@@ -49,8 +49,9 @@ export class TestTabSearchApiProxy extends TestBrowserProxy implements
     return Promise.resolve({isSplit: this.isSplit_});
   }
 
-  openRecentlyClosedEntry(id: number) {
+  openRecentlyClosedEntry(id: number): Promise<void> {
     this.methodCalled('openRecentlyClosedEntry', [id]);
+    return Promise.resolve();
   }
 
   recordRecentlyClosedItemOpenAction(withSearch: boolean, isTab: boolean) {
@@ -62,8 +63,9 @@ export class TestTabSearchApiProxy extends TestBrowserProxy implements
     this.methodCalled('replaceActiveSplitTab', [replacementTabId]);
   }
 
-  switchToTab(info: SwitchToTabInfo) {
+  switchToTab(info: SwitchToTabInfo): Promise<void> {
     this.methodCalled('switchToTab', [info]);
+    return Promise.resolve();
   }
 
   saveRecentlyClosedExpandedPref(expanded: boolean) {

@@ -47,6 +47,25 @@ suite('OrganizerListSectionTest', () => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
   });
 
+  class DeferredClickDelegate extends TestSectionDelegate {
+    private clickResolver_ = new PromiseResolver<void>();
+
+    override onItemClick(item: OrganizerListSectionItem<unknown>) {
+      super.onItemClick(item);
+      return this.clickResolver_.promise;
+    }
+
+    resolveClick() {
+      this.clickResolver_.resolve();
+      this.clickResolver_ = new PromiseResolver<void>();
+    }
+
+    rejectClick(reason?: unknown) {
+      this.clickResolver_.reject(reason);
+      this.clickResolver_ = new PromiseResolver<void>();
+    }
+  }
+
   test('renders header and items from delegate', async () => {
     const items: Array<OrganizerListSectionItem<unknown>> = [
       {title: ['Tab 1'], description: [{text: 'tab1.com'}]},
@@ -476,9 +495,109 @@ suite('OrganizerListSectionTest', () => {
         assertEquals(2, listItems.length);
 
         listItems[1]!.click();
+        await microtasksFinished();
         assertEquals(1, delegate.getClickCount());
         assertEquals(items[1], delegate.getLastClickedItem());
         assertEquals(1, mockHandler.getCallCount('closePanel'));
+      });
+
+  test(
+      'waits for onItemClick before closing and ignores duplicate clicks',
+      async () => {
+        const items: Array<OrganizerListSectionItem<unknown>> = [
+          {title: ['Tab 1'], description: [{text: 'tab1.com'}]},
+          {title: ['Tab 2'], description: [{text: 'tab2.com'}]},
+        ];
+        const delegate = new DeferredClickDelegate('Open Tabs', items);
+        listSection.delegate = delegate;
+        await microtasksFinished();
+
+        const listItems = listSection.shadowRoot.querySelectorAll(
+            'organizer-list-section-item');
+        assertEquals(2, listItems.length);
+
+        listItems[1]!.click();
+        await microtasksFinished();
+        assertEquals(1, delegate.getClickCount());
+        assertEquals(1, mockHandler.getCallCount('recordTimeToAction'));
+        assertEquals(0, mockHandler.getCallCount('closePanel'));
+
+        // A second click while the first action is still pending is ignored.
+        listItems[0]!.click();
+        await microtasksFinished();
+        assertEquals(1, delegate.getClickCount());
+        assertEquals(items[1], delegate.getLastClickedItem());
+        assertEquals(1, mockHandler.getCallCount('recordTimeToAction'));
+        assertEquals(0, mockHandler.getCallCount('closePanel'));
+
+        delegate.resolveClick();
+        await microtasksFinished();
+        assertEquals(1, mockHandler.getCallCount('closePanel'));
+
+        // Subsequent sessions can click again once the previous click settled.
+        listItems[0]!.click();
+        await microtasksFinished();
+        assertEquals(2, delegate.getClickCount());
+        assertEquals(1, mockHandler.getCallCount('closePanel'));
+
+        delegate.resolveClick();
+        await microtasksFinished();
+        assertEquals(2, mockHandler.getCallCount('closePanel'));
+      });
+
+  test('does not close panel if onItemClick rejects', async () => {
+    const items: Array<OrganizerListSectionItem<unknown>> = [
+      {title: ['Tab 1'], description: [{text: 'tab1.com'}]},
+    ];
+    const delegate = new DeferredClickDelegate('Open Tabs', items);
+    listSection.delegate = delegate;
+    await microtasksFinished();
+
+    const listItems =
+        listSection.shadowRoot.querySelectorAll('organizer-list-section-item');
+    assertEquals(1, listItems.length);
+
+    listItems[0]!.click();
+    await microtasksFinished();
+    assertEquals(0, mockHandler.getCallCount('closePanel'));
+
+    delegate.rejectClick(new Error('Pipe closed'));
+    await microtasksFinished();
+    assertEquals(0, mockHandler.getCallCount('closePanel'));
+
+    // Click handling recovers cleanly after a rejected action.
+    listItems[0]!.click();
+    await microtasksFinished();
+    assertEquals(2, delegate.getClickCount());
+
+    delegate.resolveClick();
+    await microtasksFinished();
+    assertEquals(1, mockHandler.getCallCount('closePanel'));
+  });
+
+  test(
+      'does not close panel if reloaded while item click is pending',
+      async () => {
+        const items: Array<OrganizerListSectionItem<unknown>> = [
+          {title: ['Tab 1'], description: [{text: 'tab1.com'}]},
+        ];
+        const delegate = new DeferredClickDelegate('Open Tabs', items);
+        listSection.delegate = delegate;
+        await microtasksFinished();
+
+        const listItems = listSection.shadowRoot.querySelectorAll(
+            'organizer-list-section-item');
+        assertEquals(1, listItems.length);
+
+        listItems[0]!.click();
+        await microtasksFinished();
+        assertEquals(0, mockHandler.getCallCount('closePanel'));
+
+        const reloadPromise = listSection.reload();
+        delegate.resolveClick();
+        await reloadPromise;
+        await microtasksFinished();
+        assertEquals(0, mockHandler.getCallCount('closePanel'));
       });
 
   test('notifies delegate when an item action button is clicked', async () => {
@@ -1290,6 +1409,7 @@ suite('OrganizerListSectionTest', () => {
         assertEquals(3, listItems.length);
 
         listItems[1]!.click();
+        await microtasksFinished();
         assertEquals(
             1,
             metrics.count(
@@ -1328,6 +1448,7 @@ suite('OrganizerListSectionTest', () => {
         assertEquals(2, listItems.length);
 
         listItems[1]!.click();
+        await microtasksFinished();
         assertEquals(
             1,
             metrics.count(
@@ -1385,6 +1506,7 @@ suite('OrganizerListSectionTest', () => {
         assertEquals(0, mockHandler.getCallCount('recordTimeToAction'));
 
         listItems[0]!.click();
+        await microtasksFinished();
         assertEquals(
             1,
             metrics.count(

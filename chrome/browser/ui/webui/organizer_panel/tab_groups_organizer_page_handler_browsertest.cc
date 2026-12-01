@@ -176,7 +176,7 @@ IN_PROC_BROWSER_TEST_F(TabGroupsOrganizerPageHandlerBrowserTest,
       handler_remote.BindNewPipeAndPassReceiver(), page.BindAndPassRemote(),
       browser()->GetTabStripModel()->GetActiveWebContents());
 
-  handler_remote->OpenTabGroup(id.AsLowercaseString());
+  handler_remote->OpenTabGroup(id.AsLowercaseString(), base::DoNothing());
   handler_remote.FlushForTesting();
 
   std::optional<tab_groups::SavedTabGroup> opened_group = service->GetGroup(id);
@@ -217,7 +217,8 @@ IN_PROC_BROWSER_TEST_F(TabGroupsOrganizerPageHandlerBrowserTest,
       handler_remote.BindNewPipeAndPassReceiver(), page.BindAndPassRemote(),
       browser()->GetTabStripModel()->GetActiveWebContents());
 
-  handler_remote->OpenTabGroup(saved_group->saved_guid().AsLowercaseString());
+  handler_remote->OpenTabGroup(saved_group->saved_guid().AsLowercaseString(),
+                               base::DoNothing());
   handler_remote.FlushForTesting();
 
   // Clicking an open group should activate the first tab in that group (tab 0).
@@ -449,7 +450,7 @@ IN_PROC_BROWSER_TEST_F(TabGroupsOrganizerPageHandlerBrowserTest,
       future.Get();
   ASSERT_EQ(1u, returned_groups.size());
 
-  handler_remote->OpenTabGroup(returned_groups[0]->id);
+  handler_remote->OpenTabGroup(returned_groups[0]->id, base::DoNothing());
   handler_remote.FlushForTesting();
 
   // Clicking the non-saved open group should activate the first tab in that
@@ -766,7 +767,8 @@ IN_PROC_BROWSER_TEST_F(TabGroupsOrganizerPageHandlerBrowserTest,
       handler_remote.BindNewPipeAndPassReceiver(), page.BindAndPassRemote(),
       browser()->GetTabStripModel()->GetActiveWebContents());
 
-  handler_remote->OpenTabGroup(tab_groups::LocalTabGroupIDToString(local_id2));
+  handler_remote->OpenTabGroup(tab_groups::LocalTabGroupIDToString(local_id2),
+                               base::DoNothing());
   handler_remote.FlushForTesting();
 
   EXPECT_EQ(0, browser2->GetTabStripModel()->active_index());
@@ -819,7 +821,7 @@ IN_PROC_BROWSER_TEST_F(TabGroupsOrganizerPageHandlerBrowserTest,
         handler_remote.BindNewPipeAndPassReceiver(), page.BindAndPassRemote(),
         contents);
 
-    handler_remote->OpenTabGroup(id.AsLowercaseString());
+    handler_remote->OpenTabGroup(id.AsLowercaseString(), base::DoNothing());
     handler_remote->CreateNewTabGroup();
     base::test::TestFuture<void> menu_closed_future;
     handler_remote->ShowContextMenu(id.AsLowercaseString(),

@@ -62,11 +62,12 @@ export class ForeignTabsDelegate implements
         this.onShowCrossDeviceSignInPromoClick_);
   }
 
-  onItemClick(item: OrganizerListSectionItem<ForeignTab>) {
+  onItemClick(item: OrganizerListSectionItem<ForeignTab>): Promise<void> {
     chrome.metricsPrivate.recordUserAction('OrganizerPanel.OpenCrossDeviceTab');
     const data = item.data;
     assert(data);
-    this.browserProxy_.handler.openTab(data.sessionTag, data.sessionTabId);
+    return this.browserProxy_.handler.openTab(
+        data.sessionTag, data.sessionTabId);
   }
 
   getItemClickAction(): Action {

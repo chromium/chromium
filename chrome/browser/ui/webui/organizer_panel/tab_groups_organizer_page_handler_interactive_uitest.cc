@@ -369,7 +369,8 @@ IN_PROC_BROWSER_TEST_F(TabGroupsOrganizerPageHandlerContextMenuUiTest,
 
   // OpenTabGroup records kOpenTabGroup when the panel closes.
   ASSERT_TRUE(PrepareOrganizerPanel(browser(), host_contents));
-  handler_remote->OpenTabGroup(group_guid.AsLowercaseString());
+  handler_remote->OpenTabGroup(group_guid.AsLowercaseString(),
+                               base::DoNothing());
   handler_remote.FlushForTesting();
   if (organizer_controller->IsOrganizerPanelVisible()) {
     organizer_controller->SetOrganizerVisible(false, /*immediate=*/true);

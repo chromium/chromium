@@ -38,7 +38,9 @@ class ForeignTabsPageHandler
 
   // organizer_panel::mojom::ForeignTabsPageHandler:
   void GetForeignTabs(GetForeignTabsCallback callback) override;
-  void OpenTab(const std::string& session_tag, int32_t session_tab_id) override;
+  void OpenTab(const std::string& session_tag,
+               int32_t session_tab_id,
+               OpenTabCallback callback) override;
   void ShowCrossDeviceSignInPromo() override;
 
  private:

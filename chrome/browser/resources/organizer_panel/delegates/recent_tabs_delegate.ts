@@ -81,7 +81,8 @@ export class RecentTabsDelegate implements
     </organizer-zero-state>`;
   }
 
-  onItemClick(item: OrganizerListSectionItem<RecentlyClosedItem>) {
+  onItemClick(item: OrganizerListSectionItem<RecentlyClosedItem>):
+      Promise<void> {
     const data = item.data;
     assert(data);
     if (isTabGroup(data)) {
@@ -96,7 +97,7 @@ export class RecentTabsDelegate implements
     }
     const id =
         isTabGroup(data) || isSplitView(data) ? data.sessionId : data.tabId;
-    this.browserProxy_.handler.openRecentlyClosedEntry(id);
+    return this.browserProxy_.handler.openRecentlyClosedEntry(id);
   }
 
   getItemClickAction(): Action {

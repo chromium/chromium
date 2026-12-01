@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "base/check.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
@@ -34,7 +35,6 @@
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
-#include "base/functional/callback_helpers.h"
 #include "chrome/browser/signin/cross_device_signin_promo_manager.h"
 #include "components/signin/public/base/signin_switches.h"
 #endif
@@ -75,7 +75,9 @@ ForeignTabsPageHandler::ForeignTabsPageHandler(
 ForeignTabsPageHandler::~ForeignTabsPageHandler() = default;
 
 void ForeignTabsPageHandler::OpenTab(const std::string& session_tag,
-                                     int32_t session_tab_id) {
+                                     int32_t session_tab_id,
+                                     OpenTabCallback callback) {
+  base::ScopedClosureRunner callback_runner(std::move(callback));
   BrowserWindowInterface* browser =
       webui::GetBrowserWindowInterface(web_contents_);
   if (!browser || browser->GetType() != BrowserWindowInterface::TYPE_NORMAL) {

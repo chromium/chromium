@@ -14,6 +14,7 @@
 
 #include "base/check.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/metrics/user_metrics.h"
 #include "base/metrics/user_metrics_action.h"
 #include "base/strings/utf_string_conversions.h"
@@ -201,7 +202,10 @@ void TabGroupsOrganizerPageHandler::GetTabGroups(
   std::move(callback).Run(std::move(tab_groups));
 }
 
-void TabGroupsOrganizerPageHandler::OpenTabGroup(const std::string& id) {
+void TabGroupsOrganizerPageHandler::OpenTabGroup(
+    const std::string& id,
+    OpenTabGroupCallback callback) {
+  base::ScopedClosureRunner callback_runner(std::move(callback));
   BrowserWindowInterface* browser =
       webui::GetBrowserWindowInterface(web_contents_);
   if (!browser || browser->GetType() != BrowserWindowInterface::TYPE_NORMAL) {

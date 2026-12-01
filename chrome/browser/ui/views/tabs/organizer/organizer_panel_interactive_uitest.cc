@@ -611,6 +611,8 @@ IN_PROC_BROWSER_TEST_F(OrganizerPanelUiTest,
 
   MergeChildProcessHistograms();
   histogram_tester.ExpectUniqueSample(
+      "Tabs.Organizer.CloseAction", OrganizerPanelCloseAction::kSwitchToTab, 1);
+  histogram_tester.ExpectUniqueSample(
       "Tabs.Organizer.WebUI.IndexOfSwitchTabInUnfilteredList", 0, 1);
   histogram_tester.ExpectTotalCount(
       "Tabs.Organizer.WebUI.TimeToSwitchTabInUnfilteredList", 1);
@@ -635,6 +637,8 @@ IN_PROC_BROWSER_TEST_F(OrganizerPanelUiTest,
       CheckControllerState(false));
 
   MergeChildProcessHistograms();
+  histogram_tester.ExpectUniqueSample(
+      "Tabs.Organizer.CloseAction", OrganizerPanelCloseAction::kSwitchToTab, 1);
   histogram_tester.ExpectUniqueSample(
       "Tabs.Organizer.WebUI.IndexOfSwitchTabInUnfilteredList", 0, 1);
   histogram_tester.ExpectTotalCount(

@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/strings/stringprintf.h"
@@ -475,7 +476,7 @@ IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerTest, GetTabs) {
   // Switch to 2nd tab.
   auto switch_to_tab_info = tab_search::mojom::SwitchToTabInfo::New();
   switch_to_tab_info->tab_id = tab_id2;
-  handler()->SwitchToTab(std::move(switch_to_tab_info));
+  handler()->SwitchToTab(std::move(switch_to_tab_info), base::DoNothing());
   ASSERT_TRUE(WaitForActiveTab(browser1(), tab_url2_));
 
   // Get Tabs again to verify tab switch.
@@ -489,7 +490,7 @@ IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerTest, GetTabs) {
   // Switch to 3rd tab.
   switch_to_tab_info = tab_search::mojom::SwitchToTabInfo::New();
   switch_to_tab_info->tab_id = tab_id3;
-  handler()->SwitchToTab(std::move(switch_to_tab_info));
+  handler()->SwitchToTab(std::move(switch_to_tab_info), base::DoNothing());
   ASSERT_TRUE(WaitForActiveTab(browser2(), tab_url3_));
 
   // Get Tabs again to verify tab switch.
@@ -1273,7 +1274,7 @@ IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerTest, OpenRecentlyClosedTab) {
         browser1()->tab_strip_model()->GetWebContentsAt(i));
   }
 
-  handler()->OpenRecentlyClosedEntry(restore_id);
+  handler()->OpenRecentlyClosedEntry(restore_id, base::DoNothing());
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return browser1()->tab_strip_model()->count() == 3; }));
 
@@ -1755,7 +1756,7 @@ IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerTest,
       browser1()->tab_strip_model()->GetTabAtIndex(0)->GetHandle().raw_value();
   auto switch_to_tab_info = tab_search::mojom::SwitchToTabInfo::New();
   switch_to_tab_info->tab_id = tab_id;
-  handler()->SwitchToTab(std::move(switch_to_tab_info));
+  handler()->SwitchToTab(std::move(switch_to_tab_info), base::DoNothing());
 
   base::HistogramTester histogram_tester;
   reset_handler();
@@ -1776,7 +1777,7 @@ IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerTest,
 
   auto switch_to_tab_info = tab_search::mojom::SwitchToTabInfo::New();
   switch_to_tab_info->tab_id = tab_id2;
-  handler()->SwitchToTab(std::move(switch_to_tab_info));
+  handler()->SwitchToTab(std::move(switch_to_tab_info), base::DoNothing());
 
   base::HistogramTester histogram_tester;
   reset_handler();
@@ -1800,7 +1801,7 @@ IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerTest,
   handler()->BeforeBubbleWidgetShowed();
 
   int32_t session_id = tab_restore_service->entries().front()->id.id();
-  handler()->OpenRecentlyClosedEntry(session_id);
+  handler()->OpenRecentlyClosedEntry(session_id, base::DoNothing());
 
   base::HistogramTester histogram_tester;
   reset_handler();
@@ -1828,7 +1829,7 @@ IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerTest,
   handler()->CloseTab(tab_id2);
 
   int32_t session_id = tab_restore_service->entries().front()->id.id();
-  handler()->OpenRecentlyClosedEntry(session_id);
+  handler()->OpenRecentlyClosedEntry(session_id, base::DoNothing());
 
   base::HistogramTester histogram_tester;
   reset_handler();
@@ -1860,7 +1861,7 @@ IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerTest,
       browser1()->tab_strip_model()->GetTabAtIndex(0)->GetHandle().raw_value();
   auto switch_to_tab_info = tab_search::mojom::SwitchToTabInfo::New();
   switch_to_tab_info->tab_id = open_tab_id;
-  handler()->SwitchToTab(std::move(switch_to_tab_info));
+  handler()->SwitchToTab(std::move(switch_to_tab_info), base::DoNothing());
 
   // Bubble closes again (visibility becomes HIDDEN)
   handler()->OnVisibilityChanged(content::Visibility::HIDDEN);
@@ -2039,7 +2040,7 @@ IN_PROC_BROWSER_TEST_F(TabSearchPageHandlerOrganizerMetricsTest,
   handler()->CloseTab(close_tab_id);
   auto switch_to_tab_info = tab_search::mojom::SwitchToTabInfo::New();
   switch_to_tab_info->tab_id = switch_tab_id;
-  handler()->SwitchToTab(std::move(switch_to_tab_info));
+  handler()->SwitchToTab(std::move(switch_to_tab_info), base::DoNothing());
   if (controller->IsOrganizerPanelVisible()) {
     controller->SetOrganizerVisible(false, /*immediate=*/true);
   }
@@ -2051,7 +2052,7 @@ IN_PROC_BROWSER_TEST_F(TabSearchPageHandlerOrganizerMetricsTest,
   // Session 3: OpenRecentlyClosedEntry records kOpenRecentlyClosed.
   controller->SetOrganizerVisible(true, /*immediate=*/true);
   int32_t recent_id = tab_restore_service->entries().front()->id.id();
-  handler()->OpenRecentlyClosedEntry(recent_id);
+  handler()->OpenRecentlyClosedEntry(recent_id, base::DoNothing());
   if (controller->IsOrganizerPanelVisible()) {
     controller->SetOrganizerVisible(false, /*immediate=*/true);
   }
@@ -2105,7 +2106,7 @@ IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerTest,
       tab_strip_model->GetTabAtIndex(1)->GetHandle().raw_value();
   auto switch_to_tab_info = tab_search::mojom::SwitchToTabInfo::New();
   switch_to_tab_info->tab_id = discarded_tab_id;
-  handler()->SwitchToTab(std::move(switch_to_tab_info));
+  handler()->SwitchToTab(std::move(switch_to_tab_info), base::DoNothing());
   bubble_widget->CloseNow();
 
   EXPECT_EQ(1, tab_strip_model->active_index());
@@ -2149,7 +2150,7 @@ IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerTest,
   // Detached / preloaded WebContents (`browser == nullptr`) must ignore
   // actions that require a host browser.
   webui::SetBrowserWindowInterface(web_contents_.get(), nullptr);
-  handler()->OpenRecentlyClosedEntry(recent_id);
+  handler()->OpenRecentlyClosedEntry(recent_id, base::DoNothing());
   handler()->ReplaceActiveSplitTab(tab_id);
   EXPECT_EQ(browser1_tab_count, browser1()->tab_strip_model()->count());
   EXPECT_FALSE(tab_restore_service->entries().empty());
@@ -2157,7 +2158,7 @@ IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerTest,
   // Non-normal host windows (e.g. `TYPE_POPUP`) must also ignore actions that
   // restore tabs into the host window.
   webui::SetBrowserWindowInterface(web_contents_.get(), browser5());
-  handler()->OpenRecentlyClosedEntry(recent_id);
+  handler()->OpenRecentlyClosedEntry(recent_id, base::DoNothing());
   EXPECT_EQ(browser1_tab_count, browser1()->tab_strip_model()->count());
   EXPECT_EQ(browser5_tab_count, browser5()->tab_strip_model()->count());
   EXPECT_FALSE(tab_restore_service->entries().empty());

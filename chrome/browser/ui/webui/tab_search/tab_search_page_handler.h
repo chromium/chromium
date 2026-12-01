@@ -96,9 +96,11 @@ class TabSearchPageHandler
   void CloseWebUiTab() override;
   void GetProfileData(GetProfileDataCallback callback) override;
   void GetIsSplit(GetIsSplitCallback callback) override;
-  void SwitchToTab(
-      tab_search::mojom::SwitchToTabInfoPtr switch_to_tab_info) override;
-  void OpenRecentlyClosedEntry(int32_t session_id) override;
+  void SwitchToTab(tab_search::mojom::SwitchToTabInfoPtr switch_to_tab_info,
+                   SwitchToTabCallback callback) override;
+  void OpenRecentlyClosedEntry(
+      int32_t session_id,
+      OpenRecentlyClosedEntryCallback callback) override;
   void ReplaceActiveSplitTab(int32_t replacement_tab_id) override;
   void SaveRecentlyClosedExpandedPref(bool expanded) override;
   void MaybeShowUI() override;

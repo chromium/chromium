@@ -16,6 +16,7 @@
 
 #include "base/check.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
@@ -385,7 +386,9 @@ void TabSearchPageHandler::GetIsSplit(GetIsSplitCallback callback) {
 }
 
 void TabSearchPageHandler::SwitchToTab(
-    tab_search::mojom::SwitchToTabInfoPtr switch_to_tab_info) {
+    tab_search::mojom::SwitchToTabInfoPtr switch_to_tab_info,
+    SwitchToTabCallback callback) {
+  base::ScopedClosureRunner callback_runner(std::move(callback));
   tabs::TabInterface* const tab = GetTabInterface(switch_to_tab_info->tab_id);
   if (!tab) {
     return;
@@ -423,7 +426,10 @@ void TabSearchPageHandler::SwitchToTab(
   }
 }
 
-void TabSearchPageHandler::OpenRecentlyClosedEntry(int32_t session_id) {
+void TabSearchPageHandler::OpenRecentlyClosedEntry(
+    int32_t session_id,
+    OpenRecentlyClosedEntryCallback callback) {
+  base::ScopedClosureRunner callback_runner(std::move(callback));
   BrowserWindowInterface* const browser =
       webui::GetBrowserWindowInterface(web_ui_->GetWebContents());
   if (!browser || browser->GetType() != BrowserWindowInterface::TYPE_NORMAL) {

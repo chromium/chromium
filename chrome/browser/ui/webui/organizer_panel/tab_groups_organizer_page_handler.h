@@ -64,7 +64,8 @@ class TabGroupsOrganizerPageHandler
 
   // organizer_panel::mojom::TabGroupsOrganizerPageHandler:
   void GetTabGroups(GetTabGroupsCallback callback) override;
-  void OpenTabGroup(const std::string& id) override;
+  void OpenTabGroup(const std::string& id,
+                    OpenTabGroupCallback callback) override;
   void ShowContextMenu(const std::string& group_id,
                        const gfx::Rect& anchor_rect,
                        ShowContextMenuCallback callback) override;

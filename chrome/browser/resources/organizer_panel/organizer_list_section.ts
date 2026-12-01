@@ -135,6 +135,7 @@ export class OrganizerListSectionElement extends CrLitElement implements
   private loadGeneration_: number = 0;
   // Generation identifier used to drop the results of outdated searches.
   private filterGeneration_: number = 0;
+  private isClickPending_: boolean = false;
 
   private searchOptions_:
       SearchOptions<HighlightableOrganizerListSectionItem<unknown>> = {
@@ -388,14 +389,33 @@ export class OrganizerListSectionElement extends CrLitElement implements
     this.browserProxy_.handler.recordTimeToAction(action, isFiltered);
   }
 
-  protected onItemClick_(e: Event) {
+  protected async onItemClick_(e: Event) {
+    if (this.isClickPending_) {
+      return;
+    }
     const target = e.currentTarget as OrganizerListSectionItemElement;
     assert(target.item);
     assert(this.delegate);
-    this.recordActionMetrics_(
-        this.delegate.getItemClickAction(), Number(target.dataset['index']));
-    this.delegate.onItemClick(target.item);
-    this.browserProxy_.handler.closePanel();
+    const generation = this.loadGeneration_;
+    this.isClickPending_ = true;
+    try {
+      this.recordActionMetrics_(
+          this.delegate.getItemClickAction(), Number(target.dataset['index']));
+      const clickPromise = this.delegate.onItemClick(target.item);
+      if (clickPromise) {
+        try {
+          await clickPromise;
+        } catch {
+          // Do not close the panel if the action RPC fails or disconnects.
+          return;
+        }
+      }
+      if (this.isConnected && generation === this.loadGeneration_) {
+        this.browserProxy_.handler.closePanel();
+      }
+    } finally {
+      this.isClickPending_ = false;
+    }
   }
 
   protected async onItemActionButtonClick_(e: CustomEvent<{

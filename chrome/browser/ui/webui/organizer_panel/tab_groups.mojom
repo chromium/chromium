@@ -40,7 +40,7 @@ interface TabGroupsOrganizerPageHandler {
 
   // Open the tab group with the given ID in the tab strip, or highlight it if
   // already open.
-  OpenTabGroup(string id);
+  OpenTabGroup(string id) => ();
 
   // Shows the context menu for the specified tab group anchored at
   // `anchor_rect`. The callback is invoked when the menu is closed.

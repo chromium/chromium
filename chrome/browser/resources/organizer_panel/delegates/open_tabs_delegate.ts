@@ -117,12 +117,12 @@ export class OpenTabsDelegate implements
     return this.getOpenTabsItems_().map(item => this.toSectionItem_(item));
   }
 
-  onItemClick(item: OrganizerListSectionItem<OpenTabsItem>) {
+  onItemClick(item: OrganizerListSectionItem<OpenTabsItem>): Promise<void> {
     chrome.metricsPrivate.recordUserAction('OrganizerPanel.SwitchToTab');
     const data = item.data;
     assert(data);
     const tabId = isSplitTab(data) ? data.tabs[0].tabId : data.tab.tabId;
-    this.browserProxy_.handler.switchToTab({tabId});
+    return this.browserProxy_.handler.switchToTab({tabId});
   }
 
   getItemClickAction(): Action {

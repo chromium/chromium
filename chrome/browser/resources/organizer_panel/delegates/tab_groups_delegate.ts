@@ -87,11 +87,11 @@ export class TabGroupsDelegate implements
     return true;
   }
 
-  onItemClick(item: OrganizerListSectionItem<TabGroup>) {
+  onItemClick(item: OrganizerListSectionItem<TabGroup>): Promise<void> {
     chrome.metricsPrivate.recordUserAction('OrganizerPanel.OpenTabGroup');
     const data = item.data;
     assert(data);
-    this.browserProxy_.handler.openTabGroup(data.id);
+    return this.browserProxy_.handler.openTabGroup(data.id);
   }
 
   getItemClickAction(): Action {

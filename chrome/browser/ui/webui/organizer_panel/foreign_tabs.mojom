@@ -25,7 +25,7 @@ interface ForeignTabsPageHandler {
       (array<ForeignTab> tabs, bool can_show_cross_device_sign_in_promo);
 
   // Opens a foreign tab from another device.
-  OpenTab(string session_tag, int32 session_tab_id);
+  OpenTab(string session_tag, int32 session_tab_id) => ();
 
   // Opens the sign-in promo for cross device tabs.
   ShowCrossDeviceSignInPromo();
