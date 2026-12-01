@@ -680,19 +680,21 @@ BoxPainterBase::FillLayerInfo::FillLayerInfo(
         image->ForceOrientationIfNecessary(respect_image_orientation);
   }
 
-  bool composite_bgcolor_animation =
+  bool composite_bgcolor_with_paint_worklet =
+      !RuntimeEnabledFeatures::
+          CompositeBackgroundColorAsDeferredPropertyEnabled() &&
       style.HasCurrentBackgroundColorAnimation() &&
       layer.GetType() == EFillLayerType::kBackground &&
       !(paint_flags & PaintFlag::kOmitCompositingInfo);
-  // When background color animation is running on the compositor thread, we
+  // When background color animation is composited through a paint worklet, we
   // need to trigger repaint even if the background is transparent to collect
   // artifacts in order to run the animation on the compositor.
   should_paint_color =
       is_bottom_layer &&
-      (!color.IsFullyTransparent() || composite_bgcolor_animation) &&
+      (!color.IsFullyTransparent() || composite_bgcolor_with_paint_worklet) &&
       (!should_paint_image || !layer.ImageOccludesNextLayers(doc, style));
   should_paint_color_with_paint_worklet_image =
-      should_paint_color && composite_bgcolor_animation;
+      should_paint_color && composite_bgcolor_with_paint_worklet;
 }
 
 namespace {

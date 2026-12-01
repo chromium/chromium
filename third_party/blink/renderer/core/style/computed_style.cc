@@ -1063,6 +1063,15 @@ bool ComputedStyle::DiffNeedsNormalPaintInvalidation(
     return true;
   }
 
+  // Repaint when background-color's animated source changes so paint updates
+  // its deferred property key even if the resolved color is unchanged.
+  if (RuntimeEnabledFeatures::
+          CompositeBackgroundColorAsDeferredPropertyEnabled() &&
+      GetAnimatedSource(CSSPropertyID::kBackgroundColor) !=
+          other.GetAnimatedSource(CSSPropertyID::kBackgroundColor)) {
+    return true;
+  }
+
   if ((field_diff & kOutline) && !OutlineVisuallyEqual(other)) {
     return true;
   }
@@ -2625,7 +2634,8 @@ bool ComputedStyle::HasBackground() const {
   }
   // When background color could change on the compositor thread, trigger
   // repaint even if transparent to collect the artifacts needed to update it.
-  if (RuntimeEnabledFeatures::CompositeColorAnimationEnabled() &&
+  if (RuntimeEnabledFeatures::
+          CompositeBackgroundColorAsDeferredPropertyEnabled() &&
       GetAnimatedSource(CSSPropertyID::kBackgroundColor).IsValid()) {
     return true;
   }
@@ -3204,14 +3214,21 @@ AnimatedColor ComputedStyle::VisitedDependentAnimatedColor(
     const Longhand& color_property) const {
   // Resolve the color, which paint keeps as the fallback when animated.
   const blink::Color color = VisitedDependentColor(color_property);
-  if (!RuntimeEnabledFeatures::CompositeColorAnimationEnabled()) {
+  if (!RuntimeEnabledFeatures::
+          CompositeBackgroundColorAsDeferredPropertyEnabled()) {
     return color;
   }
 
   // Return the plain color when no animation drives this property.
-  const AnimatedSource source = GetAnimatedSource(color_property.PropertyID());
+  AnimatedSource source = GetAnimatedSource(color_property.PropertyID());
   if (!source.IsValid()) {
     return color;
+  }
+
+  // Forced colors and :visited styles can change the resolved color. Mark both
+  // visited and unvisited links to avoid leaking browsing history.
+  if (InForcedColorsMode() || InsideLink() != EInsideLink::kNotInsideLink) {
+    source.has_untracked_dependencies = true;
   }
 
   // Valid sources only exist for properties in AnimatedSourceProperty.

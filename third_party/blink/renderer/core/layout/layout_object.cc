@@ -147,6 +147,7 @@
 #include "third_party/blink/renderer/core/paint/paint_property_tree_builder.h"
 #include "third_party/blink/renderer/core/paint/timing/paint_timing_detector.h"
 #include "third_party/blink/renderer/core/scroll/scroll_into_view_util.h"
+#include "third_party/blink/renderer/core/style/animated_color.h"
 #include "third_party/blink/renderer/core/style/computed_style_base_constants.h"
 #include "third_party/blink/renderer/core/style/computed_style_constants.h"
 #include "third_party/blink/renderer/core/style/content_data.h"
@@ -3752,8 +3753,10 @@ void LayoutObject::StyleDidChange(
 
   if (diff.NeedsNormalPaintInvalidation() && old_style &&
       !InvisibleBeforeAndAfterStyleChange(*this, old_style, new_style)) {
-    if (ResolveColor(*old_style, GetCSSPropertyBackgroundColor()) !=
-            ResolveColor(new_style, GetCSSPropertyBackgroundColor()) ||
+    if (old_style->VisitedDependentAnimatedColor(
+            GetCSSPropertyBackgroundColor()) !=
+            new_style.VisitedDependentAnimatedColor(
+                GetCSSPropertyBackgroundColor()) ||
         old_style->BackgroundLayers() != new_style.BackgroundLayers()) {
       SetBackgroundNeedsFullPaintInvalidation();
     }

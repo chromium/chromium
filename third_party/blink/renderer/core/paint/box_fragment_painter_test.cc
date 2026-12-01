@@ -1257,7 +1257,7 @@ TEST_P(BoxFragmentPainterTest,
 }
 
 TEST_P(BoxFragmentPainterTest, AnimatedBackgroundRecordsDeferredPaintColor) {
-  ScopedCompositeColorAnimationForTest enabled(true);
+  ScopedCompositeBackgroundColorAsDeferredPropertyForTest enabled(true);
   SetBodyInnerHTML(R"HTML(
     <style>
       @keyframes fade_in {
@@ -1289,6 +1289,34 @@ TEST_P(BoxFragmentPainterTest, AnimatedBackgroundRecordsDeferredPaintColor) {
   const cc::DeferredPropertyKey rounded_key = GetBackgroundColorKey("rounded");
   EXPECT_EQ(GetBackgroundPaintColor("rounded"),
             cc::PaintColor(SkColors::kBlack, rounded_key));
+}
+
+TEST_P(BoxFragmentPainterTest, SameColorAnimationUpdatesDeferredPaintColor) {
+  ScopedCompositeBackgroundColorAsDeferredPropertyForTest enabled(true);
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      @keyframes from_red {
+        from { background-color: red; }
+        to { background-color: blue; }
+      }
+      #box { width: 40px; height: 40px; background-color: red; }
+      #box.fade { animation: from_red 10s steps(1, end); }
+    </style>
+    <div id="box"></div>
+  )HTML");
+  EXPECT_EQ(GetBackgroundPaintColor("box"), cc::PaintColor(SkColors::kRed));
+
+  // Starting and stopping an animation whose current color matches the static
+  // color still repaints so the deferred property key is added and cleared.
+  Element* box = GetElementById("box");
+  box->setAttribute(html_names::kClassAttr, AtomicString("fade"));
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_EQ(GetBackgroundPaintColor("box"),
+            cc::PaintColor(SkColors::kRed, GetBackgroundColorKey("box")));
+
+  box->removeAttribute(html_names::kClassAttr);
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_EQ(GetBackgroundPaintColor("box"), cc::PaintColor(SkColors::kRed));
 }
 
 }  // namespace blink

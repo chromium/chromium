@@ -8,6 +8,7 @@
 #include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/style/animated_color.h"
 #include "third_party/blink/renderer/core/style/computed_style.h"
+#include "third_party/blink/renderer/core/testing/color_scheme_helper.h"
 #include "third_party/blink/renderer/core/testing/page_test_base.h"
 #include "third_party/blink/renderer/platform/graphics/compositor_element_id.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
@@ -120,7 +121,7 @@ TEST_F(StyleAnimatedSourcesTest, GetHashDiffersByPropertyElementAndUntracked) {
 }
 
 TEST_F(StyleAnimatedSourcesTest, VisitedDependentAnimatedColor) {
-  ScopedCompositeColorAnimationForTest enable_color(true);
+  ScopedCompositeBackgroundColorAsDeferredPropertyForTest enable_color(true);
   SetBodyInnerHTML(R"HTML(
     <style>
       @keyframes to_blue { to { background-color: blue; } }
@@ -139,10 +140,40 @@ TEST_F(StyleAnimatedSourcesTest, VisitedDependentAnimatedColor) {
             cc::PaintColor(SkColors::kGreen, expected_key));
 
   // Disabling the feature drops the animated source.
-  ScopedCompositeColorAnimationForTest disable_color(false);
+  ScopedCompositeBackgroundColorAsDeferredPropertyForTest disable_color(false);
   EXPECT_EQ(style.VisitedDependentAnimatedColor(GetCSSPropertyBackgroundColor())
                 .ToPaintColor(),
             cc::PaintColor(SkColors::kGreen));
+}
+
+TEST_F(StyleAnimatedSourcesTest,
+       VisitedDependentAnimatedColorLinksAndForcedColorsNeedRepaint) {
+  ScopedCompositeBackgroundColorAsDeferredPropertyForTest enable_color(true);
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      @keyframes to_blue { to { background-color: blue; } }
+      .anim { animation: to_blue 10s steps(1, end); }
+    </style>
+    <div id="plain" class="anim"></div>
+    <a href="#"><div id="link" class="anim"></div></a>
+  )HTML");
+
+  auto paint_color = [&](const char* id) {
+    return GetElementById(id)
+        ->ComputedStyleRef()
+        .VisitedDependentAnimatedColor(GetCSSPropertyBackgroundColor())
+        .ToPaintColor();
+  };
+  EXPECT_TRUE(paint_color("plain").deferred_key());
+  EXPECT_FALSE(paint_color("plain").needs_main_thread_repaint);
+  EXPECT_TRUE(paint_color("link").deferred_key());
+  EXPECT_TRUE(paint_color("link").needs_main_thread_repaint);
+
+  ColorSchemeHelper color_scheme_helper(GetDocument());
+  color_scheme_helper.SetInForcedColors(GetDocument(), true);
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_TRUE(paint_color("plain").deferred_key());
+  EXPECT_TRUE(paint_color("plain").needs_main_thread_repaint);
 }
 
 TEST_F(StyleAnimatedSourcesTest, AnimatedColorIsFullyTransparent) {
@@ -162,7 +193,7 @@ TEST_F(StyleAnimatedSourcesTest, AnimatedColorIsFullyTransparent) {
 
 TEST_F(StyleAnimatedSourcesTest,
        AnimatedColorUntrackedDependencyNeedsMainThreadRepaint) {
-  ScopedCompositeColorAnimationForTest enable_color(true);
+  ScopedCompositeBackgroundColorAsDeferredPropertyForTest enable_color(true);
   SetBodyInnerHTML("<div id=a></div>");
   Element* a = GetElementById("a");
 
@@ -183,7 +214,7 @@ TEST_F(StyleAnimatedSourcesTest,
 }
 
 TEST_F(StyleAnimatedSourcesTest, HasBackgroundWithTransparentAnimatedSource) {
-  ScopedCompositeColorAnimationForTest enable_color(true);
+  ScopedCompositeBackgroundColorAsDeferredPropertyForTest enable_color(true);
   SetBodyInnerHTML("<div id=a></div>");
   Element* a = GetElementById("a");
 
@@ -196,7 +227,7 @@ TEST_F(StyleAnimatedSourcesTest, HasBackgroundWithTransparentAnimatedSource) {
   EXPECT_FALSE(style->HasCurrentBackgroundColorAnimation());
   EXPECT_TRUE(style->HasBackground());
 
-  ScopedCompositeColorAnimationForTest disable_color(false);
+  ScopedCompositeBackgroundColorAsDeferredPropertyForTest disable_color(false);
   EXPECT_FALSE(style->HasBackground());
 }
 

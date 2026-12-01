@@ -1495,13 +1495,15 @@
       status: "stable",
     },
     {
+      // Composite background-color animations as a deferred property instead of
+      // using a native paint worklet.
+      name: "CompositeBackgroundColorAsDeferredProperty",
+      depends_on: ["TrackAnimatedSources"],
+    },
+    {
       name: "CompositeClipPathAnimation",
       status: "stable",
       public: true,
-    },
-    {
-      name: "CompositeColorAnimation",
-      depends_on: ["TrackAnimatedSources"],
     },
     {
       name: "CompositedSelectionUpdate",
