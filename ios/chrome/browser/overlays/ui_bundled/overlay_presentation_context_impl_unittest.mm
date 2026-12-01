@@ -4,6 +4,8 @@
 
 #import "ios/chrome/browser/overlays/ui_bundled/overlay_presentation_context_impl.h"
 
+#import <Foundation/Foundation.h>
+
 #import "base/functional/bind.h"
 #import "base/ios/ios_util.h"
 #import "base/test/ios/wait_util.h"
@@ -25,7 +27,7 @@
 using base::test::ios::kWaitForUIElementTimeout;
 using base::test::ios::WaitUntilConditionOrTimeout;
 
-@class FakeOverlayPresenationContextDelegate;
+@class FakeOverlayPresentationContextDelegate;
 
 namespace {
 
@@ -72,7 +74,7 @@ OverlayPresentationContext::UIPresentationCapabilities GetCapabilities(
 class OverlayPresentationContextImplTest;
 
 // Fake delegate to use for tests.
-@interface FakeOverlayPresenationContextDelegate
+@interface FakeOverlayPresentationContextDelegate
     : NSObject <OverlayPresentationContextImplDelegate>
 @property(nonatomic, assign) OverlayPresentationContextImplTest* test;
 @end
@@ -85,7 +87,7 @@ class OverlayPresentationContextImplTest : public PlatformTest {
     browser_ = std::make_unique<TestBrowser>(profile_.get());
     FullscreenController::CreateForBrowser(browser_.get());
     context_ = std::make_unique<TestOverlayPresentationContext>(browser_.get());
-    delegate_ = [[FakeOverlayPresenationContextDelegate alloc] init];
+    delegate_ = [[FakeOverlayPresentationContextDelegate alloc] init];
     root_view_controller_ = [[UIViewController alloc] init];
     root_view_controller_.definesPresentationContext = YES;
     scoped_window_.Get().rootViewController = root_view_controller_;
@@ -191,7 +193,7 @@ class OverlayPresentationContextImplTest : public PlatformTest {
   std::unique_ptr<TestBrowser> browser_;
   std::unique_ptr<TestOverlayPresentationContext> context_;
   MockOverlayPresentationContextImplObserver observer_;
-  FakeOverlayPresenationContextDelegate* delegate_ = nil;
+  FakeOverlayPresentationContextDelegate* delegate_ = nil;
   ScopedKeyWindow scoped_window_;
   UIViewController* root_view_controller_ = nil;
   bool overlay_presentation_finished_ = false;
@@ -206,9 +208,9 @@ class OverlayPresentationContextImplTest : public PlatformTest {
   bool supports_presented_ui_ = false;
 };
 
-// FakeOverlayPresenationContextDelegate implementation needs to be declared
+// `FakeOverlayPresentationContextDelegate` implementation needs to be declared
 // after the test fixture so that it can call its public API.
-@implementation FakeOverlayPresenationContextDelegate
+@implementation FakeOverlayPresentationContextDelegate
 
 - (void)updatePresentationContext:(OverlayPresentationContextImpl*)context
       forPresentationCapabilities:

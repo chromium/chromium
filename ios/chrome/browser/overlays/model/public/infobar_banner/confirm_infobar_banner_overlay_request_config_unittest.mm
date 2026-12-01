@@ -12,6 +12,7 @@
 #import "ios/chrome/browser/infobars/model/infobar_ios.h"
 #import "ios/chrome/browser/infobars/model/test/fake_infobar_delegate.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_request.h"
+#import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 
@@ -20,9 +21,9 @@ using confirm_infobar_overlays::ConfirmBannerRequestConfig;
 // Test fixture for ConfirmInfobarBannerOverlayRequestConfig.
 using ConfirmInfobarBannerOverlayRequestConfigTest = PlatformTest;
 
-// Tests the ConfirmInfobarBannerOverlayRequestConfig constructor
-// initilizes the members with the values provided by the delegate.
-TEST_F(ConfirmInfobarBannerOverlayRequestConfigTest, Initilization) {
+// Tests the `ConfirmInfobarBannerOverlayRequestConfig` constructor
+// initializes the members with the values provided by the delegate.
+TEST_F(ConfirmInfobarBannerOverlayRequestConfigTest, Initialization) {
   // Create an InfoBarIOS with a ConfirmInfoBarDelegate.
   ui::ImageModel icon =
       ui::ImageModel::FromImage(gfx::Image([[UIImage alloc] init]));
@@ -46,10 +47,10 @@ TEST_F(ConfirmInfobarBannerOverlayRequestConfigTest, Initilization) {
   EXPECT_EQ(icon.GetImage(), config->icon_image());
 }
 
-// Tests the ConfirmInfobarBannerOverlayRequestConfig constructor initilizes the
-// members with default values.
+// Tests the `ConfirmInfobarBannerOverlayRequestConfig` constructor
+// initializes the members with default values.
 TEST_F(ConfirmInfobarBannerOverlayRequestConfigTest,
-       InitilizationWithTitleOnly) {
+       InitializationWithTitleOnly) {
   // Create an InfoBarIOS with a ConfirmInfoBarDelegate.
   ui::ImageModel icon =
       ui::ImageModel::FromImage(gfx::Image([[UIImage alloc] init]));

@@ -8,12 +8,14 @@
 #import "base/functional/callback.h"
 #import "base/functional/callback_helpers.h"
 #import "base/test/task_environment.h"
+#import "ios/chrome/browser/overlays/model/public/overlay_dismissal_callback.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_request.h"
 #import "ios/chrome/browser/overlays/model/test/fake_overlay_user_data.h"
 #import "ios/chrome/browser/overlays/ui_bundled/test/fake_overlay_request_coordinator.h"
 #import "ios/chrome/browser/overlays/ui_bundled/test/fake_overlay_request_coordinator_delegate.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
+#import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
 
 // Test fixture for OverlayRequestUIState.
@@ -38,14 +40,14 @@ class OverlayRequestUIStateTest : public PlatformTest {
   OverlayRequestUIState state_;
 };
 
-// Tests that OverlayPresentionRequested() passes the callback to the state and
-// resets the default dismissal reason to kUserInteraction.
-TEST_F(OverlayRequestUIStateTest, OverlayPresentionRequested) {
+// Tests that `OverlayPresentationRequested()` passes the callback to the
+// state and resets the default dismissal reason to `kUserInteraction`.
+TEST_F(OverlayRequestUIStateTest, OverlayPresentationRequested) {
   ASSERT_FALSE(state().has_callback());
-  state().OverlayPresentionRequested(base::BindOnce(^{
-                                     }),
-                                     base::BindOnce(^(OverlayDismissalReason){
-                                     }));
+  state().OverlayPresentationRequested(base::BindOnce(^{
+                                       }),
+                                       base::BindOnce(^(OverlayDismissalReason){
+                                       }));
   EXPECT_TRUE(state().has_callback());
   EXPECT_EQ(OverlayDismissalReason::kUserInteraction,
             state().dismissal_reason());
@@ -68,11 +70,11 @@ TEST_F(OverlayRequestUIStateTest, OverlayUIWillBePresented) {
 TEST_F(OverlayRequestUIStateTest, OverlayUIWasPresented) {
   ASSERT_FALSE(state().has_ui_been_presented());
   __block bool presentation_callback_executed = false;
-  state().OverlayPresentionRequested(base::BindOnce(^{
-                                       presentation_callback_executed = true;
-                                     }),
-                                     base::BindOnce(^(OverlayDismissalReason){
-                                     }));
+  state().OverlayPresentationRequested(base::BindOnce(^{
+                                         presentation_callback_executed = true;
+                                       }),
+                                       base::BindOnce(^(OverlayDismissalReason){
+                                       }));
   state().OverlayUIWasPresented();
   EXPECT_TRUE(state().has_ui_been_presented());
   EXPECT_TRUE(presentation_callback_executed);
@@ -81,11 +83,12 @@ TEST_F(OverlayRequestUIStateTest, OverlayUIWasPresented) {
 // Tests that OverlayUIWasDismissed() executes the dismissal callback.
 TEST_F(OverlayRequestUIStateTest, OverlayUIWasDismissed) {
   __block bool dismissal_callback_executed = false;
-  state().OverlayPresentionRequested(base::BindOnce(^{
-                                     }),
-                                     base::BindOnce(^(OverlayDismissalReason) {
-                                       dismissal_callback_executed = true;
-                                     }));
+  state().OverlayPresentationRequested(
+      base::BindOnce(^{
+      }),
+      base::BindOnce(^(OverlayDismissalReason) {
+        dismissal_callback_executed = true;
+      }));
   FakeOverlayRequestCoordinatorDelegate delegate;
   FakeOverlayRequestCoordinator* coordinator =
       [[FakeOverlayRequestCoordinator alloc]

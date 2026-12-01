@@ -136,7 +136,7 @@ const char kInfobarSyncErrorBadgeTappedHistogram[] =
 // Histogram names for the Enhanced Safe Browsing banner.
 const char kInfobarEnhancedSafeBrowsingBannerEventHistogram[] =
     "Mobile.Messages.Banner.Event.InfobarTypeEnhancedSafeBrowsing";
-const char kInfobarEnhancedSafeBrowsingBannerDismissTypeHistgram[] =
+const char kInfobarEnhancedSafeBrowsingBannerDismissTypeHistogram[] =
     "Mobile.messages.Banner.Dismiss.InfobarTypeEnhancedSafeBrowsing";
 const char kInfobarEnhancedSafeBrowsingModalEventHistogram[] =
     "Mobile.Messages.Modal.Event.InfobarTypeEnhancedSafeBrowsing";
@@ -317,7 +317,7 @@ const char kInfobarContextualCueBannerDismissTypeHistogram[] =
       break;
     case InfobarType::kInfobarTypeEnhancedSafeBrowsing:
       UMA_HISTOGRAM_ENUMERATION(
-          kInfobarEnhancedSafeBrowsingBannerDismissTypeHistgram, dismissType);
+          kInfobarEnhancedSafeBrowsingBannerDismissTypeHistogram, dismissType);
       break;
     case InfobarType::kInfobarTypeSignin:
       UMA_HISTOGRAM_ENUMERATION(kInfobarTypeSigninBannerDismissTypeHistogram,

@@ -662,7 +662,7 @@ TEST_F(SaveCardInfobarModalOverlayMediatorTest,
   histogramTester.ExpectUniqueSample("Autofill.CreditCardUpload.LoadingShown",
                                      true, 1);
 
-  // On receving server response if loading result is showing, it will be
+  // On receiving server response if loading result is showing, it will be
   // dismissed by the mediator. Verify `Autofill.CreditCardUpload.LoadingResult`
   // metrics is logged with reason for dismissal as `kNotInteracted`.
   EXPECT_CALL(*delegate_, SetCreditCardUploadCompletionCallback);

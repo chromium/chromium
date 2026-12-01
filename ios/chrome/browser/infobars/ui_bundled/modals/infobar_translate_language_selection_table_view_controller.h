@@ -5,6 +5,9 @@
 #ifndef IOS_CHROME_BROWSER_INFOBARS_UI_BUNDLED_MODALS_INFOBAR_TRANSLATE_LANGUAGE_SELECTION_TABLE_VIEW_CONTROLLER_H_
 #define IOS_CHROME_BROWSER_INFOBARS_UI_BUNDLED_MODALS_INFOBAR_TRANSLATE_LANGUAGE_SELECTION_TABLE_VIEW_CONTROLLER_H_
 
+#import <Foundation/Foundation.h>
+#import <UIKit/UIKit.h>
+
 #import "ios/chrome/browser/infobars/ui_bundled/coordinators/infobar_translate_language_selection_consumer.h"
 #import "ios/chrome/browser/shared/ui/table_view/legacy_chrome_table_view_controller.h"
 
@@ -18,7 +21,7 @@
           InfobarTranslateLanguageSelectionConsumer>
 
 - (instancetype)initWithDelegate:(id<InfobarTranslateLanguageSelectionDelegate>)
-                                     langageSelectionDelegate
+                                     languageSelectionDelegate
          selectingSourceLanguage:(BOOL)sourceLanguage NS_DESIGNATED_INITIALIZER;
 - (instancetype)initWithStyle:(UITableViewStyle)style NS_UNAVAILABLE;
 

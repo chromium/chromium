@@ -23,8 +23,8 @@ class OverlayRequestUIState {
   // This may or may not correspond with an OverlayUIWasPresented() if the
   // presentation context is inactive.  `presentation_callback` and
   // `dismissal_callback` are stored in the state, and will be executed when
-  // OverlayUIWasPresented() and OverlayUIWasDismissed() are called.
-  void OverlayPresentionRequested(
+  // `OverlayUIWasPresented()` and `OverlayUIWasDismissed()` are called.
+  void OverlayPresentationRequested(
       OverlayPresentationCallback presentation_callback,
       OverlayDismissalCallback dismissal_callback);
 

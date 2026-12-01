@@ -6,6 +6,8 @@
 
 #import <UIKit/UIKit.h>
 
+#import <utility>
+
 #import "base/functional/bind.h"
 #import "base/functional/callback.h"
 #import "base/memory/ptr_util.h"
@@ -15,6 +17,7 @@
 #import "ios/chrome/browser/overlays/ui_bundled/overlay_coordinator_factory.h"
 #import "ios/chrome/browser/overlays/ui_bundled/overlay_presentation_context_coordinator.h"
 #import "ios/chrome/browser/overlays/ui_bundled/overlay_presentation_context_impl_delegate.h"
+#import "ios/chrome/browser/overlays/ui_bundled/overlay_request_ui_state.h"
 
 namespace {
 
@@ -249,8 +252,8 @@ void OverlayPresentationContextImpl::ShowOverlayUI(
   }
   // Present the overlay UI and update the UI state.
   GetRequestUIState(request_id)
-      ->OverlayPresentionRequested(std::move(presentation_callback),
-                                   std::move(dismissal_callback));
+      ->OverlayPresentationRequested(std::move(presentation_callback),
+                                     std::move(dismissal_callback));
   SetRequest(request);
 }
 

@@ -4,6 +4,8 @@
 
 #import "ios/chrome/browser/overlays/model/public/web_content_area/http_auth_overlay.h"
 
+#import <Foundation/Foundation.h>
+
 #import "base/strings/sys_string_conversions.h"
 #import "components/strings/grit/components_strings.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_request.h"
@@ -57,9 +59,9 @@ TEST_F(HttpAuthOverlayTest, AlertSetup) {
 
   EXPECT_NSEQ(base::SysUTF8ToNSString(default_user_text_),
               username_config.text);
-  NSString* user_placeholer =
+  NSString* user_placeholder =
       l10n_util::GetNSString(IDS_IOS_HTTP_LOGIN_DIALOG_USERNAME_PLACEHOLDER);
-  EXPECT_NSEQ(user_placeholer, username_config.placeholder);
+  EXPECT_NSEQ(user_placeholder, username_config.placeholder);
 
   EXPECT_FALSE(password_config.text);
   NSString* password_placeholder =

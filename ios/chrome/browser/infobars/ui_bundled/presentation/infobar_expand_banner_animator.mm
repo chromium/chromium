@@ -78,7 +78,7 @@
           [presentedView removeFromSuperview];
         }
 
-        // If dismissmal was successfull, remove the view.
+        // If dismissal was successful, remove the view.
         if (!self.presenting && success) {
           [presentedView removeFromSuperview];
         }

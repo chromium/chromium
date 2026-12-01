@@ -4,6 +4,8 @@
 
 #import "ios/chrome/browser/overlays/ui_bundled/overlay_request_ui_state.h"
 
+#import "ios/chrome/browser/overlays/model/public/overlay_dismissal_callback.h"
+#import "ios/chrome/browser/overlays/model/public/overlay_presentation_callback.h"
 #import "ios/chrome/browser/overlays/ui_bundled/overlay_request_coordinator.h"
 
 OverlayRequestUIState::OverlayRequestUIState() = default;
@@ -15,7 +17,7 @@ OverlayRequestUIState::~OverlayRequestUIState() {
   }
 }
 
-void OverlayRequestUIState::OverlayPresentionRequested(
+void OverlayRequestUIState::OverlayPresentationRequested(
     OverlayPresentationCallback presentation_callback,
     OverlayDismissalCallback dismissal_callback) {
   DCHECK(presentation_callback_.is_null());

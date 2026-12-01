@@ -4,6 +4,9 @@
 
 #import "ios/chrome/browser/infobars/ui_bundled/modals/infobar_translate_language_selection_table_view_controller.h"
 
+#import <Foundation/Foundation.h>
+#import <UIKit/UIKit.h>
+
 #import "base/strings/sys_string_conversions.h"
 #import "components/translate/core/browser/translate_infobar_delegate.h"
 #import "ios/chrome/browser/infobars/ui_bundled/modals/infobar_translate_language_selection_delegate.h"
@@ -30,18 +33,18 @@ typedef NS_ENUM(NSInteger, SectionIdentifier) {
 
 // The InfobarTranslateLanguageSelectionDelegate for this ViewController.
 @property(nonatomic, strong) id<InfobarTranslateLanguageSelectionDelegate>
-    langageSelectionDelegate;
+    languageSelectionDelegate;
 
 @end
 
 @implementation InfobarTranslateLanguageSelectionTableViewController
 
 - (instancetype)initWithDelegate:(id<InfobarTranslateLanguageSelectionDelegate>)
-                                     langageSelectionDelegate
+                                     languageSelectionDelegate
          selectingSourceLanguage:(BOOL)sourceLanguage {
   self = [super initWithStyle:UITableViewStylePlain];
   if (self) {
-    _langageSelectionDelegate = langageSelectionDelegate;
+    _languageSelectionDelegate = languageSelectionDelegate;
     _selectingSourceLanguage = sourceLanguage;
   }
   return self;
@@ -104,11 +107,11 @@ typedef NS_ENUM(NSInteger, SectionIdentifier) {
       [self.tableViewModel itemAtIndexPath:indexPath]);
   DCHECK(item.type == kItemTypeEnumZero);
   if (self.selectingSourceLanguage) {
-    [self.langageSelectionDelegate didSelectSourceLanguageIndex:indexPath.row
-                                                       withName:item.text];
+    [self.languageSelectionDelegate didSelectSourceLanguageIndex:indexPath.row
+                                                        withName:item.text];
   } else {
-    [self.langageSelectionDelegate didSelectTargetLanguageIndex:indexPath.row
-                                                       withName:item.text];
+    [self.languageSelectionDelegate didSelectTargetLanguageIndex:indexPath.row
+                                                        withName:item.text];
   }
   [self.navigationController popViewControllerAnimated:YES];
 }
