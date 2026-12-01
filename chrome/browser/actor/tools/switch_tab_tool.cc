@@ -10,7 +10,7 @@
 #include <utility>
 
 #include "base/check.h"
-#include "base/functional/bind.h"
+#include "chrome/browser/actor/tool_result_data.h"
 #include "chrome/browser/actor/tools/page_search_utils.h"
 #include "chrome/browser/actor/tools/tab_management_tool.h"
 #include "chrome/browser/actor/tools/tool_callbacks.h"
@@ -67,7 +67,7 @@ void SwitchTabTool::Validate(DeprecatedToolCallback callback) {
   }
 }
 
-void SwitchTabTool::Invoke(DeprecatedToolCallback callback) {
+void SwitchTabTool::Invoke(ToolResultCallback callback) {
   CHECK(match_.has_value());
 
   // The tab may have been closed, or dragged into a different window, between
@@ -77,11 +77,10 @@ void SwitchTabTool::Invoke(DeprecatedToolCallback callback) {
   tabs::TabInterface* tab =
       browser ? ResolveTabInWindow(*match_, browser) : nullptr;
   if (!tab) {
-    PostResponseTask(
-        std::move(callback),
-        MakeResult(mojom::ActionResultCode::kPageSearchNoMatch,
-                   /*requires_page_stabilization=*/false,
-                   "The matched tab is no longer open in this window."));
+    PostResponseTask(std::move(callback),
+                     ToolResult::Error(ToolError(
+                         mojom::ActionResultCode::kPageSearchNoMatch,
+                         "The matched tab is no longer open in this window.")));
     return;
   }
 
@@ -89,9 +88,7 @@ void SwitchTabTool::Invoke(DeprecatedToolCallback callback) {
   // supported (b/555808355).
   activate_tool_ = std::make_unique<TabManagementTool>(
       task_id(), tool_delegate(), TabManagementTool::kActivate, match_->handle);
-  activate_tool_->Invoke(base::BindOnce([](ToolResult result) {
-                           return std::move(result.deprecated_action_result());
-                         }).Then(std::move(callback)));
+  activate_tool_->Invoke(std::move(callback));
 }
 
 std::string SwitchTabTool::DebugString() const {

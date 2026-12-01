@@ -6,15 +6,19 @@
 
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/actor_test_util.h"
 #include "chrome/browser/actor/tools/switch_tab_tool_request.h"
+#include "chrome/browser/actor/tools/tool.h"
 #include "chrome/browser/actor/tools/tool_request.h"
+#include "chrome/browser/actor/tools/tool_result.h"
 #include "chrome/browser/actor/tools/tools_test_util.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
+#include "chrome/common/actor/action_result.h"
 #include "chrome/common/chrome_features.h"
 #include "components/actor/core/actor_features.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
@@ -280,6 +284,39 @@ IN_PROC_BROWSER_TEST_F(ActorSwitchTabToolBrowserTest,
 
   EXPECT_EQ(active_index(), 0);
   EXPECT_EQ(tab_list()->GetActiveTab()->GetContents()->GetURL(), ntp_url);
+}
+
+IN_PROC_BROWSER_TEST_F(ActorSwitchTabToolBrowserTest,
+                       SwitchTabTool_MatchedTabClosedBeforeInvoke) {
+  const GURL target_url =
+      embedded_https_test_server().GetURL("example.com", "/title2.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), target_url));
+
+  const GURL active_url =
+      embedded_https_test_server().GetURL("example.com", "/title1.html");
+  ASSERT_NO_FATAL_FAILURE(OpenForegroundTab(active_url));
+  ASSERT_EQ(active_index(), 1);
+
+  SwitchTabToolRequest request("Awesomeness");
+  ToolRequest::CreateToolResult create_result =
+      request.CreateTool(actor_task().id(), execution_engine());
+  ASSERT_TRUE(IsOk(*create_result.result));
+  ASSERT_NE(create_result.tool, nullptr);
+
+  base::test::TestFuture<mojom::ActionResultPtr> validate_future;
+  create_result.tool->Validate(validate_future.GetCallback());
+  ASSERT_TRUE(IsOk(*validate_future.Get()));
+
+  tab_list()->CloseTab(tab_list()->GetTab(0)->GetHandle());
+
+  base::test::TestFuture<ToolResult> invoke_future;
+  create_result.tool->Invoke(invoke_future.GetCallback());
+  ToolResult result = invoke_future.Take();
+  EXPECT_FALSE(result.Ok());
+  ASSERT_TRUE(result.error().has_value());
+  EXPECT_EQ(result.error()->code, mojom::ActionResultCode::kPageSearchNoMatch);
+  EXPECT_EQ(result.error()->message,
+            "The matched tab is no longer open in this window.");
 }
 
 }  // namespace
