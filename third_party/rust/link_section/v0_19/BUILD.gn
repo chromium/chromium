@@ -42,7 +42,7 @@ cargo_crate("lib") {
   cargo_pkg_name = "link-section"
   cargo_pkg_description = "Link-time initialized slices for Rust, with full support for Linux, macOS, Windows, WASM and many more platforms."
   cargo_pkg_repository = "https://github.com/mmastrac/linktime"
-  cargo_pkg_version = "0.19.3"
+  cargo_pkg_version = "0.19.4"
 
   allow_unsafe = true
 
