@@ -217,6 +217,11 @@ AX_BASE_EXPORT bool IsAccessibilityHoverTextEnabled();
 
 #if BUILDFLAG(IS_ANDROID)
 
+// Clear `AccessibilityNodeInfo` cache on cross-document navigation to mitigate
+// memory leakage.
+AX_BASE_EXPORT BASE_DECLARE_FEATURE(kAccessibilityClearCacheOnCrossDocumentNav);
+AX_BASE_EXPORT bool IsAccessibilityClearCacheOnCrossDocumentNavEnabled();
+
 // When populating the AccessibilityNodeInfo on Android, Clank will insert Line
 // Separator U+2028 characters in the text to denote soft line breaks.
 AX_BASE_EXPORT BASE_DECLARE_FEATURE(kAccessibilityInlineLineSeparators);

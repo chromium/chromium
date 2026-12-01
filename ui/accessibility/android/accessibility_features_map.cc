@@ -16,6 +16,7 @@ namespace {
 // Array of features exposed through the Java AccessibilityFeaturesMap API.
 const base::Feature* const kFeaturesExposedToJava[] = {
     &features::kAccessibilityAndroidMath,
+    &features::kAccessibilityClearCacheOnCrossDocumentNav,
     &features::kAccessibilityHandleOccludingViews,
     &features::kAccessibilityMapToNewClassNames,
     &features::kAccessibilitySelectionOffsetTypes,

@@ -246,6 +246,13 @@ bool IsAccessibilityHoverTextEnabled() {
 
 #if BUILDFLAG(IS_ANDROID)
 
+BASE_FEATURE(kAccessibilityClearCacheOnCrossDocumentNav,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+bool IsAccessibilityClearCacheOnCrossDocumentNavEnabled() {
+  return base::FeatureList::IsEnabled(
+      ::features::kAccessibilityClearCacheOnCrossDocumentNav);
+}
+
 BASE_FEATURE(kAccessibilityInlineLineSeparators,
              base::FEATURE_DISABLED_BY_DEFAULT);
 bool IsAccessibilityInlineLineSeparatorsEnabled() {

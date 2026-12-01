@@ -122,6 +122,7 @@ import org.chromium.content.browser.input.ImeAdapterImpl;
 import org.chromium.content.browser.webcontents.WebContentsImpl;
 import org.chromium.content_public.browser.ContentFeatureList;
 import org.chromium.content_public.browser.ContentFeatureMap;
+import org.chromium.content_public.browser.Page;
 import org.chromium.content_public.browser.Visibility;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.browser.WebContents.UserDataFactory;
@@ -834,6 +835,17 @@ public class WebContentsAccessibilityImpl extends AccessibilityNodeProviderCompa
         }
     }
 
+    /** Should the AccessibilityNodeInfo cache be cleared on cross-document navigation? */
+    private boolean doClearNodeInfoCacheOnCrossDocumentNav() {
+        // Constant-time, zero-JNI check to avoid enrolling non-accessibility or cache-disabled
+        // clients in the Finch study.
+        if (!isNativeInitialized() || mIsCurrentlyAutoDisabled || !isNodeInfoCacheEnabled()) {
+            return false;
+        }
+
+        return AccessibilityFeaturesMap.sClearCacheOnCrossDocumentNav.isEnabled();
+    }
+
     // WebContentsObserver
 
     private void registerWebContentsObserver(WebContents webContents) {
@@ -841,6 +853,14 @@ public class WebContentsAccessibilityImpl extends AccessibilityNodeProviderCompa
 
         mWebContentsObserver =
                 new WebContentsObserver(webContents) {
+                    @Override
+                    public void primaryPageChanged(Page page) {
+                        // Clear obsolete virtual nodes when a new primary page commits.
+                        if (doClearNodeInfoCacheOnCrossDocumentNav()) {
+                            clearNodeInfoCache();
+                        }
+                    }
+
                     @Override
                     public void onVisibilityChanged(@Visibility int visibility) {
                         if (visibility == Visibility.VISIBLE) {
@@ -2577,6 +2597,10 @@ public class WebContentsAccessibilityImpl extends AccessibilityNodeProviderCompa
 
     @CalledByNative
     private void handleNavigate(int newRootId) {
+        // Clear previous page virtual nodes upon navigation commit.
+        if (doClearNodeInfoCacheOnCrossDocumentNav()) {
+            clearNodeInfoCache();
+        }
         mAccessibilityFocusId = View.NO_ID;
         mLastAccessibilityFocusId = View.NO_ID;
         mCurrentRootId = newRootId;

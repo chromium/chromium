@@ -8,6 +8,7 @@ import org.jni_zero.JNINamespace;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.base.FeatureMap;
+import org.chromium.base.MutableFlagWithSafeDefault;
 import org.chromium.build.annotations.NullMarked;
 
 /** Java accessor for ui/accessibility/accessibility_features.cc state */
@@ -25,6 +26,12 @@ public class AccessibilityFeaturesMap extends FeatureMap {
     public static AccessibilityFeaturesMap getInstance() {
         return sInstance;
     }
+
+    public static final MutableFlagWithSafeDefault sClearCacheOnCrossDocumentNav =
+            new MutableFlagWithSafeDefault(
+                    getInstance(),
+                    AccessibilityFeatures.ACCESSIBILITY_CLEAR_CACHE_ON_CROSS_DOCUMENT_NAV,
+                    false);
 
     /** Convenience method to call {@link #isEnabledInNative(String)} statically. */
     public static boolean isEnabled(String featureName) {
