@@ -417,6 +417,12 @@ Frame* CreateNewWindow(LocalFrame& opener_frame,
     // happen after the policy is chosen, since the policy depends on
     // `is_split`.
     if (features.is_split && UserRequestedNavigationPolicyForCreateWindow()) {
+      // The split view modifier still results in a split (without the page's
+      // position and size hints), so it isn't counted as not granted.
+      if (request.GetNavigationPolicy() != kNavigationPolicySplitView) {
+        UseCounter::Count(opener_window,
+                          mojom::blink::WebFeature::kSplitTabRequestNotGranted);
+      }
       features.is_split = false;
       features.split_position = mojom::blink::SplitTabPosition::kUnspecified;
       features.split_size = std::nullopt;

@@ -8,6 +8,7 @@
 #include "base/command_line.h"
 #include "base/functional/bind.h"
 #include "base/strings/strcat.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -29,6 +30,7 @@
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/blink/public/common/input/web_mouse_event.h"
 #include "third_party/blink/public/common/switches.h"
+#include "third_party/blink/public/mojom/use_counter/metrics/web_feature.mojom-shared.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "url/gurl.h"
 
@@ -308,6 +310,25 @@ IN_PROC_BROWSER_TEST_F(WindowOpenSplitTabBrowserTest, AlreadySplit) {
   ExpectNewTab(new_contents);
   // The existing split is unchanged.
   EXPECT_EQ(GetSplitData(opener), GetSplitData(first_split));
+}
+
+// A split request that falls back to a new tab is measured, and a split
+// request that is granted is not.
+IN_PROC_BROWSER_TEST_F(WindowOpenSplitTabBrowserTest, NotGrantedUseCounter) {
+  constexpr char kHistogram[] = "Blink.UseCounter.Features";
+  constexpr auto kFeature = static_cast<base::HistogramBase::Sample32>(
+      blink::mojom::WebFeature::kSplitTabRequestNotGranted);
+  base::HistogramTester histogram_tester;
+  content::WebContents* opener = opener_contents();
+  OpenWindow(opener, "split");
+  ASSERT_TRUE(GetSplitData(opener));
+  histogram_tester.ExpectBucketCount(kHistogram, kFeature, 0);
+
+  tab_strip_model()->ActivateTab(
+      tabs::TabInterface::MaybeGetFromContents(opener));
+  content::WebContents* new_contents = OpenWindow(opener, "split");
+  ExpectNewTab(new_contents);
+  histogram_tester.ExpectBucketCount(kHistogram, kFeature, 1);
 }
 
 // When the split can't be created and "popup" was also requested, the

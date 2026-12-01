@@ -6,10 +6,13 @@
 <script src="../../resources/testharnessreport.js"></script>
 
 <body>
+<button id="opener">Open</button>
+
 <script>
 // These must match the values in web_feature.mojom.
 const kSplitTabRequested = 6158;
 const kWindowFeaturesAttribute = 6159;
+const kSplitTabRequestNotGranted = 6168;
 
 // Use counters are per-document, so each test that needs a clean slate uses a
 // new iframe document.
@@ -82,4 +85,55 @@ promise_test(async t => {
   assert_true(counted(kWindowFeaturesAttribute));
   assert_false(counted(kSplitTabRequested));
 }, 'Any use of the windowfeatures attribute is counted');
+
+// Clicks the center of `element`, with the given modifier `keys` (e.g. "Shift"),
+// if any.
+function click(element, keys) {
+  const rect = element.getBoundingClientRect();
+  const x = rect.x + rect.width / 2;
+  const y = rect.y + rect.height / 2;
+  const modifiers = keys ? {keys} : {};
+  return new Promise(resolve => {
+    chrome.gpuBenchmarking.pointerActionSequence([{
+      source: 'mouse',
+      actions: [
+        {name: 'pointerMove', x, y},
+        {name: 'pointerDown', x, y, button: 0, ...modifiers},
+        {name: 'pointerUp', button: 0, ...modifiers},
+      ],
+    }], resolve);
+  });
+}
+
+promise_test(async () => {
+  const counted = feature => internals.isUseCounted(document, feature);
+  assert_false(counted(kSplitTabRequestNotGranted));
+  const button = document.getElementById('opener');
+  let openCount = 0;
+  button.addEventListener('click', () => {
+    window.open('about:blank', '_blank', 'split')?.close();
+    ++openCount;
+  });
+
+  await click(button);
+  assert_equals(openCount, 1);
+  assert_true(counted(kSplitTabRequested));
+  assert_false(counted(kSplitTabRequestNotGranted),
+      'An unmodified click should not drop the split request');
+
+  // The split view modifier (ctrl+alt-click, or cmd+alt-click on Mac) still
+  // results in a split.
+  const splitViewModifier =
+      navigator.platform.includes('Mac') ? 'Meta,Alt' : 'Control,Alt';
+  await click(button, splitViewModifier);
+  assert_equals(openCount, 2);
+  assert_false(counted(kSplitTabRequestNotGranted),
+      'The split view modifier should not be counted as not granted');
+
+  // Shift-click requests a new window, which takes precedence over the split
+  // request.
+  await click(button, 'Shift');
+  assert_equals(openCount, 3);
+  assert_true(counted(kSplitTabRequestNotGranted));
+}, 'A split request dropped due to click modifiers is counted as not granted');
 </script>

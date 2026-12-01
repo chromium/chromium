@@ -767,6 +767,15 @@ content::WebContents* BrowserWebContentsDelegate::AddNewContents(
     disposition = ui::mojom::WindowOpenDisposition::kNewForegroundTab;
   }
 
+  // Measure split tab requests that fall back to a new tab or popup. The
+  // renderer measures requests that it drops due to the user's click modifiers.
+  if (window_features.is_split && source &&
+      disposition != ui::mojom::WindowOpenDisposition::kNewSplitView) {
+    page_load_metrics::MetricsWebContentsObserver::RecordFeatureUsage(
+        source->GetPrimaryMainFrame(),
+        blink::mojom::WebFeature::kSplitTabRequestNotGranted);
+  }
+
   // At this point the |new_contents| is beyond the popup blocker, but we use
   // the same logic for determining if the popup tracker needs to be attached.
   if (source && blocked_content::ConsiderForPopupBlocking(disposition)) {

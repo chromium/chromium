@@ -6940,6 +6940,7 @@ Called by update_use_counter_feature_enum.py.-->
   <int value="6165" label="HTMLAlignAttributeNonSpecListedElement"/>
   <int value="6166" label="AudioVideoTracks"/>
   <int value="6167" label="V8WasmWideArithmetic"/>
+  <int value="6168" label="SplitTabRequestNotGranted"/>
 </enum>
 
 <!-- LINT.ThenChange(//third_party/blink/public/mojom/use_counter/metrics/web_feature.mojom:WebFeature) -->
