@@ -1688,6 +1688,8 @@ data/accessibility/aria/aria-flowto-expected-win.txt
 data/accessibility/aria/aria-flowto-multiple-expected-blink.txt
 data/accessibility/aria/aria-flowto-multiple-expected-win.txt
 data/accessibility/aria/aria-flowto-multiple.html
+data/accessibility/aria/aria-flowto-new-class-feature-expected-android-external.txt
+data/accessibility/aria/aria-flowto-new-class-feature-expected-android.txt
 data/accessibility/aria/aria-flowto-reference-target-expected-blink.txt
 data/accessibility/aria/aria-flowto-reference-target.html
 data/accessibility/aria/aria-flowto-target-id-change-expected-blink.txt
@@ -5014,6 +5016,8 @@ data/accessibility/html/footer-inside-other-section-expected-mac.txt
 data/accessibility/html/footer-inside-other-section-expected-uia-win.txt
 data/accessibility/html/footer-inside-other-section-expected-win.txt
 data/accessibility/html/footer-inside-other-section.html
+data/accessibility/html/footer-new-class-feature-expected-android-external.txt
+data/accessibility/html/footer-new-class-feature-expected-android.txt
 data/accessibility/html/footer.html
 data/accessibility/html/form-expected-android-assist-data.txt
 data/accessibility/html/form-expected-android-external.txt

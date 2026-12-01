@@ -1742,6 +1742,7 @@ std::u16string BrowserAccessibilityAndroid::GetAndroidRoleDescription() const {
     // roleDescription to populate role.
     case ax::mojom::Role::kBanner:
     case ax::mojom::Role::kContentInfo:
+    case ax::mojom::Role::kFooter:
     case ax::mojom::Role::kNote:
     case ax::mojom::Role::kTerm:
       return features::IsAccessibilityMapToNewClassNamesEnabled()

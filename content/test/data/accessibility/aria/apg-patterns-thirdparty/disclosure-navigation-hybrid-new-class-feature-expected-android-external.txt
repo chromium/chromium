@@ -20,4 +20,4 @@ WebView supplementalDescription:"Example Disclosure Navigation Menu with Top-Lev
 ++++View viewIdResName:"mythical-page-content" containerTitle:"Home" focusable actions:[FOCUS, AX_FOCUS] bundle:[chromeRole="region", roleDescription="region"]
 ++++++TextView text:"Home" viewIdResName:"mythical-page-heading" heading actions:[AX_FOCUS, NEXT, PREVIOUS] bundle:[chromeRole="heading", roleDescription="heading 3"]
 ++++++TextView text:"Sample content section. Activating a link above will update and navigate to this region." actions:[AX_FOCUS, NEXT, PREVIOUS] bundle:[chromeRole="paragraph"]
-++++View text:"Mythical University footer information" actions:[AX_FOCUS, NEXT, PREVIOUS] bundle:[chromeRole="footer", roleDescription="footer"]
+++++ContentInfo text:"Mythical University footer information" actions:[AX_FOCUS, NEXT, PREVIOUS] bundle:[chromeRole="footer"]

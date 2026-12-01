@@ -2,7 +2,7 @@ android.webkit.WebView focusable focused
 ++android.accessibility.role.Banner interesting name='This is a header element.'
 ++android.view.View role_description='complementary' interesting name='This is an aside element.'
 ++android.view.View interesting name='This is an address element.'
-++android.view.View role_description='footer' interesting name='This is a footer element.'
+++android.accessibility.role.ContentInfo interesting name='This is a footer element.'
 ++android.view.View interesting name='This is a form element.'
 ++android.view.View role_description='main' interesting name='This is a main element.'
 ++com.google.android.material.navigation.NavigationView role_description='navigation' interesting name='This is a nav element.'
