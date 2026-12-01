@@ -18,7 +18,6 @@
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted.h"
-#include "base/numerics/safe_conversions.h"
 #include "base/synchronization/waitable_event.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -33,6 +32,7 @@
 #include "media/base/android/mock_media_codec_bridge.h"
 #include "media/base/encryption_scheme.h"
 #include "media/base/subsample_entry.h"
+#include "media/gpu/android/output_frame_test_utils.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/gfx/geometry/rect.h"
@@ -544,32 +544,6 @@ using OutputFrameResult =
     base::expected<base::android::ScopedHardwareBufferHandle,
                    OutputFrameStatus>;
 
-// Minimum usage that passes CodecWrapper validation; leaving out
-// COMPOSER_OVERLAY lets allocation succeed on more devices.
-constexpr uint64_t kDefaultTestAhbUsage =
-    AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE;
-
-// Allocates an R8G8B8A8_UNORM AHB. Returns an invalid handle if allocation
-// fails; the test then calls GTEST_SKIP().
-base::android::ScopedHardwareBufferHandle CreateTestAhb(
-    const gfx::Size& size,
-    uint64_t usage = kDefaultTestAhbUsage) {
-  if (size.IsEmpty()) {
-    return base::android::ScopedHardwareBufferHandle();
-  }
-  AHardwareBuffer_Desc desc = {};
-  desc.width = base::checked_cast<uint32_t>(size.width());
-  desc.height = base::checked_cast<uint32_t>(size.height());
-  desc.layers = 1;
-  desc.format = AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM;
-  desc.usage = usage;
-  AHardwareBuffer* buffer = nullptr;
-  if (AHardwareBuffer_allocate(&desc, &buffer) != 0 || !buffer) {
-    return base::android::ScopedHardwareBufferHandle();
-  }
-  return base::android::ScopedHardwareBufferHandle::Adopt(buffer);
-}
-
 AHardwareBuffer_Desc MakeValidAhbDesc(uint32_t width = 640,
                                       uint32_t height = 480) {
   AHardwareBuffer_Desc desc = {};
@@ -577,13 +551,14 @@ AHardwareBuffer_Desc MakeValidAhbDesc(uint32_t width = 640,
   desc.height = height;
   desc.layers = 1;
   desc.format = AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM;
-  desc.usage = kDefaultTestAhbUsage;
+  desc.usage = output_frame_test_utils::kDefaultTestAhbUsage;
   return desc;
 }
 
-bool CanAllocateAhb(const gfx::Size& size,
-                    uint64_t usage = kDefaultTestAhbUsage) {
-  return CreateTestAhb(size, usage).is_valid();
+bool CanAllocateAhb(
+    const gfx::Size& size,
+    uint64_t usage = output_frame_test_utils::kDefaultTestAhbUsage) {
+  return output_frame_test_utils::CreateTestAhb(size, usage).is_valid();
 }
 
 // Actions for MediaCodecBridge::GetOutputFrame(). Lambdas rather than
@@ -593,10 +568,11 @@ auto ReturnStatus(OutputFrameStatus status) {
       [status](int) -> OutputFrameResult { return base::unexpected(status); };
 }
 
-auto ReturnNewAhb(const gfx::Size& size,
-                  uint64_t usage = kDefaultTestAhbUsage) {
+auto ReturnNewAhb(
+    const gfx::Size& size,
+    uint64_t usage = output_frame_test_utils::kDefaultTestAhbUsage) {
   return [size, usage](int) -> OutputFrameResult {
-    return CreateTestAhb(size, usage);
+    return output_frame_test_utils::CreateTestAhb(size, usage);
   };
 }
 
@@ -702,8 +678,9 @@ class CodecWrapperOutputFrameTest : public CodecWrapperTest {
   }
 
   // Makes every GetOutputFrame() call return a new AHB.
-  void ReturnOutputFrames(const gfx::Size& size,
-                          uint64_t usage = kDefaultTestAhbUsage) {
+  void ReturnOutputFrames(
+      const gfx::Size& size,
+      uint64_t usage = output_frame_test_utils::kDefaultTestAhbUsage) {
     ON_CALL(*codec_, GetOutputFrame(_))
         .WillByDefault(ReturnNewAhb(size, usage));
   }

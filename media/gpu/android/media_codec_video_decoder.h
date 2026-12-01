@@ -203,6 +203,14 @@ class MEDIA_GPU_EXPORT MediaCodecVideoDecoder final
       MediaCodecBridge* codec,
       const scoped_refptr<CodecSurfaceBundle>& surface_bundle);
 
+  // Returns the OutputFrameMode to pass to CodecWrapper for the current codec.
+  OutputFrameMode GetOutputFrameMode() const;
+
+  // Records Status for a probed |output_buffer|, plus OverlayCapable,
+  // AhbFormat, and a MediaLog format summary on the first described buffer of
+  // each format.
+  void RecordOutputFrameProbe(const CodecOutputBuffer& output_buffer);
+
   // Flushes the codec, or if flush() is not supported, releases it and creates
   // a new one.
   void FlushCodec();

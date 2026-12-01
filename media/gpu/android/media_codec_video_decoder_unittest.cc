@@ -4,17 +4,21 @@
 
 #include "media/gpu/android/media_codec_video_decoder.h"
 
+#include <android/hardware_buffer.h>
+
 #include <optional>
 #include <string>
 #include <utility>
 
 #include "base/android/android_info.h"
 #include "base/android/jni_android.h"
+#include "base/android/scoped_hardware_buffer_handle.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/metrics/field_trial.h"
 #include "base/run_loop.h"
+#include "base/strings/strcat.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/gmock_callback_support.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -22,12 +26,14 @@
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/types/expected.h"
 #include "gpu/command_buffer/service/mock_texture_owner.h"
 #include "gpu/command_buffer/service/ref_counted_lock_for_test.h"
 #include "gpu/config/gpu_finch_features.h"
 #include "gpu/config/gpu_preferences.h"
 #include "media/base/android/media_codec_util.h"
 #include "media/base/android/mock_android_overlay.h"
+#include "media/base/android/mock_media_codec_bridge.h"
 #include "media/base/android/mock_media_crypto_context.h"
 #include "media/base/async_destroy_video_decoder.h"
 #include "media/base/decoder_buffer.h"
@@ -43,6 +49,7 @@
 #include "media/gpu/android/mock_android_video_surface_chooser.h"
 #include "media/gpu/android/mock_device_info.h"
 #include "media/gpu/android/output_frame_metrics.h"
+#include "media/gpu/android/output_frame_test_utils.h"
 #include "media/gpu/android/video_accelerator_util.h"
 #include "media/gpu/android/video_frame_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -51,12 +58,14 @@
 using base::test::RunCallback;
 using testing::_;
 using testing::AnyNumber;
+using testing::DoAll;
 using testing::HasSubstr;
 using testing::NiceMock;
 using testing::NotNull;
 using testing::Return;
 using testing::ReturnRef;
 using testing::SaveArg;
+using testing::SetArgPointee;
 
 namespace media {
 namespace {
@@ -126,6 +135,20 @@ MediaCodecDecoderInfo MakeDecoderInfo(
   info.secure_codec_capability = secure_codec_capability;
   info.name = std::move(name);
   return info;
+}
+
+using OutputFrameResult =
+    base::expected<base::android::ScopedHardwareBufferHandle,
+                   OutputFrameStatus>;
+
+std::string OutputFrameStatusHistogram(VideoCodec codec) {
+  return base::StrCat({"Media.Android.MediaCodec.OutputFrame.Status.",
+                       GetCodecNameForUMA(codec)});
+}
+
+auto DequeueNonEmptyBuffer(int index) {
+  return DoAll(SetArgPointee<1>(index), SetArgPointee<3>(size_t{1}),
+               SetArgPointee<5>(false), Return(MediaCodecResult::Codes::kOk));
 }
 
 }  // namespace
@@ -1734,6 +1757,294 @@ TEST_P(MediaCodecVideoDecoderTest, LowDelayElidesEOSForConfigChange) {
     mcvd_.reset();
     base::RunLoop().RunUntilIdle();
   }
+}
+
+TEST_P(MediaCodecVideoDecoderTest,
+       OutputFrameProbe_ProbesAndRendersViaSurface) {
+  if (!output_frame_test_utils::CreateTestAhb(
+           TestVideoConfig::LargeCodedSize(),
+           output_frame_test_utils::kDefaultTestAhbUsage |
+               AHARDWAREBUFFER_USAGE_COMPOSER_OVERLAY)
+           .is_valid()) {
+    GTEST_SKIP() << "Can't allocate an overlay AHardwareBuffer on this device.";
+  }
+  is_surface_control_enabled_ = true;
+  EnableBlockModel(/*enable_output=*/true);
+  UseMockMediaLog();
+  ExpectOutputFrameLog("eligible/GaneshGL");
+  EXPECT_CALL(*media_log_,
+              DoAddLogRecordLogString(testing::AllOf(
+                  HasSubstr("OutputFrame format:"), HasSubstr("status=0"))))
+      .Times(1);
+
+  base::HistogramTester histogram_tester;
+  auto* codec =
+      InitializeFully_OneDecodePending(TestVideoConfig::Large(codec_));
+  ASSERT_TRUE(codec);
+
+  EXPECT_CALL(*codec, GetOutputFrame(_))
+      .Times(3)
+      .WillRepeatedly([](int) -> OutputFrameResult {
+        return output_frame_test_utils::CreateTestAhb(
+            TestVideoConfig::LargeCodedSize(),
+            output_frame_test_utils::kDefaultTestAhbUsage |
+                AHARDWAREBUFFER_USAGE_COMPOSER_OVERLAY);
+      });
+  EXPECT_CALL(*codec, DequeueOutputBuffer(_, _, _, _, _, _, _))
+      .WillOnce(DequeueNonEmptyBuffer(0))
+      .WillOnce(DequeueNonEmptyBuffer(1))
+      .WillOnce(DequeueNonEmptyBuffer(2))
+      .WillOnce(DequeueNonEmptyBuffer(3))
+      .WillRepeatedly(Return(MediaCodecResult::Codes::kTryAgainLater));
+  EXPECT_CALL(*codec, ReleaseOutputBuffer(_, false)).Times(AnyNumber());
+  EXPECT_CALL(*codec, ReleaseOutputBuffer(0, true));
+  EXPECT_CALL(*video_frame_factory_, MockCreateVideoFrame(_, _, _, _, _, _, _))
+      .Times(4)
+      .WillOnce(testing::WithArg<0>([](CodecOutputBuffer* output_buffer) {
+        EXPECT_TRUE(output_buffer->ReleaseToSurface());
+      }))
+      .WillRepeatedly(Return());
+
+  codec->AcceptOneInput();
+  PumpCodec();
+
+  EXPECT_TRUE(most_recent_frame_);
+  histogram_tester.ExpectUniqueSample(OutputFrameStatusHistogram(codec_),
+                                      OutputFrameStatus::kOk, 3);
+  histogram_tester.ExpectUniqueSample(
+      "Media.Android.MediaCodec.OutputFrame.OverlayCapable", true, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Media.Android.MediaCodec.OutputFrame.AhbFormat",
+      AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM, 1);
+}
+
+TEST_P(MediaCodecVideoDecoderTest, OutputFrameProbe_FormatChangeProbesAgain) {
+  base::android::ScopedHardwareBufferHandle probe_ahb =
+      output_frame_test_utils::CreateTestAhb(TestVideoConfig::LargeCodedSize());
+  if (!probe_ahb.is_valid() ||
+      (probe_ahb.Describe().usage & AHARDWAREBUFFER_USAGE_COMPOSER_OVERLAY)) {
+    GTEST_SKIP()
+        << "Can't allocate a non-overlay AHardwareBuffer on this device.";
+  }
+  is_surface_control_enabled_ = true;
+  EnableBlockModel(/*enable_output=*/true);
+
+  base::HistogramTester histogram_tester;
+  auto* codec =
+      InitializeFully_OneDecodePending(TestVideoConfig::Large(codec_));
+  ASSERT_TRUE(codec);
+
+  EXPECT_CALL(*codec, GetOutputFrame(_))
+      .Times(6)
+      .WillRepeatedly([](int) -> OutputFrameResult {
+        return output_frame_test_utils::CreateTestAhb(
+            TestVideoConfig::LargeCodedSize());
+      });
+  EXPECT_CALL(*codec, GetOutputSizeAndCropRect(_, _))
+      .WillOnce(
+          DoAll(testing::SetArgReferee<0>(TestVideoConfig::LargeCodedSize()),
+                testing::SetArgReferee<1>(
+                    gfx::Rect(TestVideoConfig::LargeCodedSize())),
+                Return(MediaCodecResult::Codes::kOk)));
+  // 4 buffers in the first format (3 probed, 1 past budget), format change,
+  // then 4 buffers in the second format (3 probed, 1 past budget).
+  EXPECT_CALL(*codec, DequeueOutputBuffer(_, _, _, _, _, _, _))
+      .WillOnce(DequeueNonEmptyBuffer(0))
+      .WillOnce(DequeueNonEmptyBuffer(1))
+      .WillOnce(DequeueNonEmptyBuffer(2))
+      .WillOnce(DequeueNonEmptyBuffer(3))
+      .WillOnce(Return(MediaCodecResult::Codes::kOutputFormatChanged))
+      .WillOnce(DequeueNonEmptyBuffer(4))
+      .WillOnce(DequeueNonEmptyBuffer(5))
+      .WillOnce(DequeueNonEmptyBuffer(6))
+      .WillOnce(DequeueNonEmptyBuffer(7))
+      .WillRepeatedly(Return(MediaCodecResult::Codes::kTryAgainLater));
+
+  codec->AcceptOneInput();
+  PumpCodec();
+
+  histogram_tester.ExpectUniqueSample(OutputFrameStatusHistogram(codec_),
+                                      OutputFrameStatus::kOk, 6);
+  histogram_tester.ExpectUniqueSample(
+      "Media.Android.MediaCodec.OutputFrame.OverlayCapable", false, 2);
+  histogram_tester.ExpectUniqueSample(
+      "Media.Android.MediaCodec.OutputFrame.AhbFormat",
+      AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM, 2);
+}
+
+TEST_P(MediaCodecVideoDecoderTest, OutputFrameProbe_RejectedBufferIsRecorded) {
+  constexpr uint64_t kCpuUsage = AHARDWAREBUFFER_USAGE_CPU_READ_OFTEN |
+                                 AHARDWAREBUFFER_USAGE_CPU_WRITE_OFTEN;
+  base::android::ScopedHardwareBufferHandle cpu_ahb =
+      output_frame_test_utils::CreateTestAhb(TestVideoConfig::LargeCodedSize(),
+                                             kCpuUsage);
+  if (!cpu_ahb.is_valid() ||
+      (cpu_ahb.Describe().usage & AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE)) {
+    GTEST_SKIP()
+        << "Can't allocate a non-GPU-sampled AHardwareBuffer on this device.";
+  }
+  const bool expected_overlay_capable =
+      (cpu_ahb.Describe().usage & AHARDWAREBUFFER_USAGE_COMPOSER_OVERLAY) != 0;
+
+  is_surface_control_enabled_ = true;
+  EnableBlockModel(/*enable_output=*/true);
+  UseMockMediaLog();
+  ExpectOutputFrameLog("eligible/GaneshGL");
+  EXPECT_CALL(*media_log_,
+              DoAddLogRecordLogString(testing::AllOf(
+                  HasSubstr("OutputFrame format:"), HasSubstr("status=8"))))
+      .Times(1);
+
+  base::HistogramTester histogram_tester;
+  auto* codec =
+      InitializeFully_OneDecodePending(TestVideoConfig::Large(codec_));
+  ASSERT_TRUE(codec);
+
+  EXPECT_CALL(*codec, GetOutputFrame(_))
+      .WillOnce(
+          [&cpu_ahb](int) -> OutputFrameResult { return std::move(cpu_ahb); });
+  EXPECT_CALL(*codec, DequeueOutputBuffer(_, _, _, _, _, _, _))
+      .WillOnce(DequeueNonEmptyBuffer(0))
+      .WillRepeatedly(Return(MediaCodecResult::Codes::kTryAgainLater));
+
+  codec->AcceptOneInput();
+  PumpCodec();
+
+  EXPECT_TRUE(most_recent_frame_);
+  histogram_tester.ExpectUniqueSample(OutputFrameStatusHistogram(codec_),
+                                      OutputFrameStatus::kNotGpuSampleable, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Media.Android.MediaCodec.OutputFrame.OverlayCapable",
+      expected_overlay_capable, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Media.Android.MediaCodec.OutputFrame.AhbFormat",
+      AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM, 1);
+}
+
+TEST_P(MediaCodecVideoDecoderTest,
+       OutputFrameProbe_RecordsDiscardedBufferDuringDeferredFlush) {
+  base::android::ScopedHardwareBufferHandle ahb =
+      output_frame_test_utils::CreateTestAhb(TestVideoConfig::LargeCodedSize());
+  if (!ahb.is_valid()) {
+    GTEST_SKIP() << "Can't allocate an AHardwareBuffer on this device.";
+  }
+  const bool expected_overlay_capable =
+      (ahb.Describe().usage & AHARDWAREBUFFER_USAGE_COMPOSER_OVERLAY) != 0;
+
+  is_surface_control_enabled_ = true;
+  EnableBlockModel(/*enable_output=*/true);
+  UseMockMediaLog();
+  ExpectOutputFrameLog("eligible/GaneshGL");
+  EXPECT_CALL(*media_log_,
+              DoAddLogRecordLogString(testing::AllOf(
+                  HasSubstr("OutputFrame format:"), HasSubstr("status=0"))))
+      .Times(1);
+
+  base::HistogramTester histogram_tester;
+  auto* codec =
+      InitializeFully_OneDecodePending(TestVideoConfig::Large(codec_));
+  ASSERT_TRUE(codec);
+
+  // Move the codec out of kFlushed so Reset() defers the flush.
+  codec->AcceptOneInput();
+  PumpCodec();
+  DoReset();
+
+  EXPECT_CALL(*codec, GetOutputFrame(_))
+      .WillOnce([&ahb](int) -> OutputFrameResult { return std::move(ahb); });
+  EXPECT_CALL(*codec, DequeueOutputBuffer(_, _, _, _, _, _, _))
+      .WillOnce(DequeueNonEmptyBuffer(0))
+      .WillRepeatedly(Return(MediaCodecResult::Codes::kTryAgainLater));
+  EXPECT_CALL(*video_frame_factory_, MockCreateVideoFrame(_, _, _, _, _, _, _))
+      .Times(0);
+
+  PumpCodec();
+
+  EXPECT_FALSE(most_recent_frame_);
+  histogram_tester.ExpectUniqueSample(OutputFrameStatusHistogram(codec_),
+                                      OutputFrameStatus::kOk, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Media.Android.MediaCodec.OutputFrame.OverlayCapable",
+      expected_overlay_capable, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Media.Android.MediaCodec.OutputFrame.AhbFormat",
+      AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM, 1);
+}
+
+TEST_P(MediaCodecVideoDecoderTest,
+       OutputFrameProbe_FailedCallRecordsStatusOnly) {
+  is_surface_control_enabled_ = true;
+  EnableBlockModel(/*enable_output=*/true);
+  UseMockMediaLog();
+  ExpectOutputFrameLog("eligible/GaneshGL");
+  EXPECT_CALL(*media_log_,
+              DoAddLogRecordLogString(HasSubstr("OutputFrame format:")))
+      .Times(0);
+
+  base::HistogramTester histogram_tester;
+  auto* codec =
+      InitializeFully_OneDecodePending(TestVideoConfig::Large(codec_));
+  ASSERT_TRUE(codec);
+
+  EXPECT_CALL(*codec, GetOutputFrame(_)).WillOnce([](int) -> OutputFrameResult {
+    return base::unexpected(OutputFrameStatus::kNoHardwareBuffer);
+  });
+  EXPECT_CALL(*codec, DequeueOutputBuffer(_, _, _, _, _, _, _))
+      .WillOnce(DequeueNonEmptyBuffer(0))
+      .WillRepeatedly(Return(MediaCodecResult::Codes::kTryAgainLater));
+
+  codec->AcceptOneInput();
+  PumpCodec();
+
+  EXPECT_TRUE(most_recent_frame_);
+  histogram_tester.ExpectUniqueSample(OutputFrameStatusHistogram(codec_),
+                                      OutputFrameStatus::kNoHardwareBuffer, 1);
+  histogram_tester.ExpectTotalCount(
+      "Media.Android.MediaCodec.OutputFrame.OverlayCapable", 0);
+  histogram_tester.ExpectTotalCount(
+      "Media.Android.MediaCodec.OutputFrame.AhbFormat", 0);
+}
+
+TEST_P(MediaCodecVideoDecoderTest,
+       OutputFrameProbe_DoesNotProbeWhenIneligible) {
+  is_surface_control_enabled_ = false;
+  EnableBlockModel(/*enable_output=*/true);
+
+  base::HistogramTester histogram_tester;
+  auto* codec =
+      InitializeFully_OneDecodePending(TestVideoConfig::Large(codec_));
+  ASSERT_TRUE(codec);
+
+  EXPECT_CALL(*codec, GetOutputFrame(_)).Times(0);
+  EXPECT_CALL(*codec, DequeueOutputBuffer(_, _, _, _, _, _, _))
+      .WillOnce(DequeueNonEmptyBuffer(0))
+      .WillRepeatedly(Return(MediaCodecResult::Codes::kTryAgainLater));
+
+  codec->AcceptOneInput();
+  PumpCodec();
+
+  histogram_tester.ExpectTotalCount(OutputFrameStatusHistogram(codec_), 0);
+}
+
+TEST_P(MediaCodecVideoDecoderTest,
+       OutputFrameProbe_DoesNotProbeWhenFeatureDisabled) {
+  is_surface_control_enabled_ = true;
+  EnableBlockModel(/*enable_output=*/false);
+
+  base::HistogramTester histogram_tester;
+  auto* codec =
+      InitializeFully_OneDecodePending(TestVideoConfig::Large(codec_));
+  ASSERT_TRUE(codec);
+
+  EXPECT_CALL(*codec, GetOutputFrame(_)).Times(0);
+  EXPECT_CALL(*codec, DequeueOutputBuffer(_, _, _, _, _, _, _))
+      .WillOnce(DequeueNonEmptyBuffer(0))
+      .WillRepeatedly(Return(MediaCodecResult::Codes::kTryAgainLater));
+
+  codec->AcceptOneInput();
+  PumpCodec();
+
+  histogram_tester.ExpectTotalCount(OutputFrameStatusHistogram(codec_), 0);
 }
 
 static std::vector<VideoCodec> GetTestList() {

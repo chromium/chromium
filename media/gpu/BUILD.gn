@@ -575,6 +575,8 @@ source_set("android_video_decode_accelerator_unittests") {
       "android/mock_shared_image_video_provider.h",
       "android/ndk_media_codec_wrapper_unittest.cc",
       "android/ndk_video_encode_accelerator_tests.cc",
+      "android/output_frame_test_utils.cc",
+      "android/output_frame_test_utils.h",
       "android/pooled_shared_image_video_provider_unittest.cc",
       "android/promotion_hint_aggregator_impl_unittest.cc",
       "android/surface_chooser_helper_unittest.cc",

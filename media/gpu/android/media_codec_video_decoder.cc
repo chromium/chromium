@@ -4,6 +4,9 @@
 
 #include "media/gpu/android/media_codec_video_decoder.h"
 
+#include <android/hardware_buffer.h>
+
+#include <ios>
 #include <memory>
 #include <variant>
 
@@ -20,6 +23,7 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/no_destructor.h"
+#include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/task/bind_post_task.h"
 #include "base/task/sequenced_task_runner.h"
@@ -855,7 +859,7 @@ void MediaCodecVideoDecoder::OnCodecConfigured(
           &OutputBufferReleased,
           base::BindPostTaskToCurrentDefault(base::BindRepeating(
               &MediaCodecVideoDecoder::PumpCodec, weak_factory_.GetWeakPtr()))),
-      decoder_config_.coded_size(), coded_size_alignment);
+      decoder_config_.coded_size(), coded_size_alignment, GetOutputFrameMode());
 
   // If the target surface changed while codec creation was in progress,
   // transition to it immediately.
@@ -920,6 +924,48 @@ void MediaCodecVideoDecoder::UpdateOutputFrameEligibility(
         << "MediaCodec OutputFrame: off: "
         << OutputFrameEligibilityToString(output_frame_eligibility_);
   }
+}
+
+OutputFrameMode MediaCodecVideoDecoder::GetOutputFrameMode() const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  return output_frame_eligibility_ == OutputFrameEligibility::kEligible
+             ? OutputFrameMode::kProbe
+             : OutputFrameMode::kOff;
+}
+
+void MediaCodecVideoDecoder::RecordOutputFrameProbe(
+    const CodecOutputBuffer& output_buffer) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  const std::optional<OutputFrameStatus> status =
+      output_buffer.output_frame_status();
+  if (!status) {
+    // Unprobed buffer (mode off, empty, or past the probe budget).
+    return;
+  }
+  base::UmaHistogramEnumeration(
+      base::StrCat({"Media.Android.MediaCodec.OutputFrame.Status.",
+                    GetCodecNameForUMA(decoder_config_.codec())}),
+      *status);
+
+  // Format and overlay properties stay constant within an output format; log
+  // them once per format. CodecWrapper sets this only when desc is present.
+  if (!output_buffer.is_first_output_frame_of_format()) {
+    return;
+  }
+  const AHardwareBuffer_Desc& desc = *output_buffer.output_frame_desc();
+  base::UmaHistogramBoolean(
+      "Media.Android.MediaCodec.OutputFrame.OverlayCapable",
+      (desc.usage & AHARDWAREBUFFER_USAGE_COMPOSER_OVERLAY) != 0);
+  base::UmaHistogramSparse("Media.Android.MediaCodec.OutputFrame.AhbFormat",
+                           static_cast<int>(desc.format));
+  MEDIA_LOG(INFO, media_log_)
+      << "OutputFrame format: ahb_size=" << desc.width << "x" << desc.height
+      << ", stride=" << desc.stride << ", format=0x" << std::hex << desc.format
+      << ", usage=0x" << desc.usage << std::dec << ", visible_rect="
+      << output_buffer.media_format_visible_rect().ToString()
+      << ", media_format_output_size="
+      << output_buffer.media_format_output_size().ToString()
+      << ", status=" << static_cast<int>(*status);
 }
 
 void MediaCodecVideoDecoder::Decode(scoped_refptr<DecoderBuffer> buffer,
@@ -1202,6 +1248,10 @@ bool MediaCodecVideoDecoder::DequeueOutput() {
     // backing unrendered frames near EOS. It's flushed lazily in QueueInput().
     return false;
   }
+
+  // Record before discarding drained buffers so counts match CodecWrapper's
+  // probe calls and first-of-format metrics aren't dropped.
+  RecordOutputFrameProbe(*output_buffer);
 
   // If we're draining for reset or destroy we can discard |output_buffer|
   // without rendering it.  This is also true if we elided the drain itself,

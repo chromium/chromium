@@ -133,6 +133,32 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//media/renderers/win/media_foundation_renderer.cc:ActiveGpuInfo) -->
 
+<enum name="AHardwareBufferFormat">
+  <summary>
+    Known AHardwareBuffer_Desc.format / HAL_PIXEL_FORMAT values. Vendor-specific
+    formats not listed here are still recorded as raw signed 32-bit decimal
+    values.
+  </summary>
+  <int value="1" label="R8G8B8A8_UNORM (0x01)"/>
+  <int value="2" label="R8G8B8X8_UNORM (0x02)"/>
+  <int value="3" label="R8G8B8_UNORM (0x03)"/>
+  <int value="4" label="R5G6B5_UNORM (0x04)"/>
+  <int value="5" label="BGRA_8888 (0x05)"/>
+  <int value="16" label="YCbCr_422_SP (0x10)"/>
+  <int value="17" label="YCrCb_420_SP / NV21 (0x11)"/>
+  <int value="20" label="YCbCr_422_I (0x14)"/>
+  <int value="22" label="R16G16B16A16_FLOAT (0x16)"/>
+  <int value="33" label="BLOB (0x21)"/>
+  <int value="34" label="IMPLEMENTATION_DEFINED (0x22)"/>
+  <int value="35" label="Y8Cb8Cr8_420 / YCbCr_420_888 (0x23)"/>
+  <int value="39" label="YCbCr_422_888 (0x27)"/>
+  <int value="40" label="YCbCr_444_888 (0x28)"/>
+  <int value="43" label="R10G10B10A2_UNORM (0x2b)"/>
+  <int value="54" label="YCbCr_P010 (0x36)"/>
+  <int value="60" label="YCbCr_P210 (0x3c)"/>
+  <int value="842094169" label="YV12 (0x32315659)"/>
+</enum>
+
 <!-- LINT.IfChange(AndroidAudioDeviceType) -->
 
 <enum name="AndroidAudioDeviceType">

@@ -942,6 +942,21 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Media.Android.MediaCodec.OutputFrame.AhbFormat"
+    enum="AHardwareBufferFormat" expires_after="2027-09-01">
+  <owner>philyan@chromium.org</owner>
+  <owner>media-dev-uma@chromium.org</owner>
+  <summary>
+    The AHardwareBuffer_Desc.format value (including vendor-specific HAL pixel
+    formats) of the first described MediaCodec OutputFrame after codec creation
+    and each non-empty output format change (within the 15-probe per-codec cap),
+    recorded in the GPU process when
+    Media.Android.MediaCodec.OutputFrame.Eligibility is Eligible (even if the
+    buffer failed validation). Sparse; unlabeled vendor formats appear as signed
+    32-bit decimal values (values with bit 31 set appear negative).
+  </summary>
+</histogram>
+
 <histogram name="Media.Android.MediaCodec.OutputFrame.Eligibility"
     enum="MediaCodecOutputFrameEligibility" expires_after="2027-09-01">
   <owner>philyan@chromium.org</owner>
@@ -970,18 +985,32 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Media.Android.MediaCodec.OutputFrame.OverlayCapable"
+    enum="Boolean" expires_after="2027-09-01">
+  <owner>philyan@chromium.org</owner>
+  <owner>media-dev-uma@chromium.org</owner>
+  <summary>
+    Whether the AHardwareBuffer returned by a MediaCodec.getOutputFrame() probe
+    has AHARDWAREBUFFER_USAGE_COMPOSER_OVERLAY set. Recorded in the GPU process
+    for the first described buffer after codec creation and each non-empty
+    output format change (within the 15-probe per-codec cap), when
+    Media.Android.MediaCodec.OutputFrame.Eligibility is Eligible (even if the
+    buffer failed validation).
+  </summary>
+</histogram>
+
 <histogram name="Media.Android.MediaCodec.OutputFrame.Status.{VideoCodec}"
     enum="MediaCodecOutputFrameStatus" expires_after="2027-09-01">
   <owner>philyan@chromium.org</owner>
   <owner>media-dev-uma@chromium.org</owner>
   <summary>
-    Android: result of each MediaCodec.getOutputFrame() probe call made in the
-    GPU process for a decoded video buffer of a {VideoCodec} block model
-    decoder. Recorded on probed output buffers only when
-    Media.Android.MediaCodec.OutputFrame.Eligibility is Eligible (see
-    MediaCodecVideoDecoder::GetOutputFrameEligibility()). Covers both
-    getOutputFrame() failures and post-call AHardwareBuffer validation
-    rejections (recording the first failing check).
+    Result of each MediaCodec.getOutputFrame() probe call made in the GPU
+    process for a decoded video buffer of a {VideoCodec} block model decoder.
+    Recorded on each probed output buffer (the first 3 non-empty buffers after
+    codec creation, Flush(), and each non-empty output format change, capped at
+    15 calls per codec, when Media.Android.MediaCodec.OutputFrame.Eligibility is
+    Eligible). Covers both getOutputFrame() failures and post-call
+    AHardwareBuffer validation rejections (recording the first failing check).
   </summary>
   <token key="VideoCodec" variants="VideoCodec"/>
 </histogram>
