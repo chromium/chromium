@@ -103,8 +103,8 @@ interface Alarms {
   static Promise<boolean> clear(optional DOMString name);
 
   // Clears all alarms.
-  // |PromiseValue|: wasCleared
-  static Promise<boolean?> clearAll();
+  // |Returns|: Promise that resolves when all alarms have been cleared.
+  static Promise<undefined> clearAll();
 
   // Fired when an alarm has elapsed. Useful for event pages.
   static attribute OnAlarmEvent onAlarm;
