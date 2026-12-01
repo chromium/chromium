@@ -9,6 +9,7 @@
 #include <memory>
 #include <optional>
 #include <utility>
+#include <vector>
 
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
@@ -16,12 +17,14 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/time/time.h"
 #include "partition_alloc/build_config.h"
 #include "partition_alloc/buildflags.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/events/base_event_utils.h"
 #include "ui/events/devices/device_data_manager.h"
+#include "ui/events/event.h"
 #include "ui/events/event_constants.h"
 #include "ui/events/ozone/device/device_manager.h"
 #include "ui/events/ozone/evdev/device_event_dispatcher_evdev.h"
@@ -154,6 +157,41 @@ TEST_F(EventFactoryEvdevTest, MouseForwardButtonRemapsToForward) {
   event_factory_.DispatchMouseButtonEvent(MouseButtonEventParams{
       0, 0, gfx::PointF{}, BTN_FORWARD, true, MouseButtonMapType::kMouse,
       PointerDetails(EventPointerType::kMouse), EventTimeForNow()});
+}
+
+TEST_F(EventFactoryEvdevTest, MouseButtonSetsRepeatClickCount) {
+  struct ScopedResetLastClick {
+    ScopedResetLastClick() { MouseEvent::ResetLastClickForTest(); }
+    ~ScopedResetLastClick() { MouseEvent::ResetLastClickForTest(); }
+  } reset_last_click;
+
+  std::vector<int> press_counts;
+  std::vector<int> release_counts;
+  EXPECT_CALL(event_observer_, WillProcessEvent)
+      .WillRepeatedly([&](const PlatformEvent& platform_event) {
+        ASSERT_TRUE(platform_event->IsMouseEvent());
+        const MouseEvent* mouse_event = platform_event->AsMouseEvent();
+        if (mouse_event->type() == EventType::kMousePressed) {
+          press_counts.push_back(mouse_event->GetClickCount());
+        } else if (mouse_event->type() == EventType::kMouseReleased) {
+          release_counts.push_back(mouse_event->GetClickCount());
+        }
+      });
+
+  const gfx::PointF location(10.0f, 10.0f);
+  const base::TimeTicks start = EventTimeForNow();
+  for (int i = 0; i < 3; ++i) {
+    const base::TimeTicks timestamp = start + base::Milliseconds(50 * i);
+    event_factory_.DispatchMouseButtonEvent(MouseButtonEventParams{
+        0, 0, location, BTN_LEFT, /*down=*/true, MouseButtonMapType::kMouse,
+        PointerDetails(EventPointerType::kMouse), timestamp});
+    event_factory_.DispatchMouseButtonEvent(MouseButtonEventParams{
+        0, 0, location, BTN_LEFT, /*down=*/false, MouseButtonMapType::kMouse,
+        PointerDetails(EventPointerType::kMouse), timestamp});
+  }
+
+  EXPECT_THAT(press_counts, testing::ElementsAre(1, 2, 3));
+  EXPECT_THAT(release_counts, testing::ElementsAre(1, 2, 3));
 }
 
 class MockGamepadObserver : public GamepadObserver {
@@ -323,6 +361,5 @@ TEST_P(EventFactoryEvdevSafetyChecksTest, ExcludesAllInputEventDispatches) {
 INSTANTIATE_TEST_SUITE_P(All,
                          EventFactoryEvdevSafetyChecksTest,
                          testing::Bool());
-
 }  // namespace
 }  // namespace ui

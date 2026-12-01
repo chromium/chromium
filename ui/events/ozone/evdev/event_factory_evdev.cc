@@ -375,6 +375,7 @@ void EventFactoryEvdev::DispatchMouseButtonEvent(
       modifier == MODIFIER_FORWARD_MOUSE_BUTTON) {
     SetForwardBackMouseButtonProperty(event, button);
   }
+  event.InitializeNative();
 
   DispatchUiEvent(&event);
 }
