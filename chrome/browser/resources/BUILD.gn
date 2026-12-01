@@ -126,7 +126,6 @@ group("resources") {
 
   if (is_chromeos) {
     public_deps += [
-      "ash/extended_updates:resources",
       "ash/inline_login:resources",
       "ash/settings:resources",
       "chromeos:resources",

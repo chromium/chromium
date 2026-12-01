@@ -225,10 +225,6 @@
     "META": {"sizes": {"includes": [45]}},
     "includes": [2800],
   },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/ash/extended_updates/resources.grd": {
-    "META": {"sizes": {"includes": [20]}},
-    "includes": [2820],
-  },
   "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/ash/inline_login/resources.grd": {
     "META": {"sizes": {"includes": [20]}},
     "includes": [2840],
@@ -1049,6 +1045,10 @@
   "<(SHARED_INTERMEDIATE_DIR)/ash/webui/diagnostics_ui/resources/resources.grd": {
     "META": {"sizes": {"includes": [200],}},
     "includes": [5980],
+  },
+  "<(SHARED_INTERMEDIATE_DIR)/ash/webui/extended_updates/resources/resources.grd": {
+    "META": {"sizes": {"includes": [20],}},
+    "includes": [5990],
   },
   "<(SHARED_INTERMEDIATE_DIR)/ash/webui/file_manager/resources/file_manager_swa_resources.grd": {
     "META": {"sizes": {"includes": [200]}},
