@@ -84,10 +84,16 @@ class RemoteActorCredentialSharingImpl
                                     const std::string& domain,
                                     const std::string& task_id);
 
-  // Returns true if the request is allowed via either transient user activation
-  // on `render_frame_host()` or a one-time fallback for a popup with a
-  // same-site opener whose navigation was initiated by a user gesture.
+  // Returns true if the request is allowed via transient user activation on
+  // `render_frame_host()`, a one-time fallback for a popup with a same-site
+  // opener whose navigation was initiated by a user gesture, or because
+  // `kRemoteActorCredentialSharingRequireUserActivation` is disabled.
   bool HasValidUserActivation();
+
+  // Returns true (and consumes the one-time fallback) if this document is a
+  // popup with a same-site opener whose navigation was initiated by a user
+  // gesture.
+  bool ConsumePopupUserActivation();
 
   // RemoteActorCredentialSharingController::Delegate:
   void ShowCredentialSelection(
