@@ -5,12 +5,15 @@
 package org.chromium.components.browser_ui.site_settings;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
 import android.content.Context;
+import android.view.View;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -20,12 +23,16 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
+import org.chromium.base.ContextUtils;
 import org.chromium.base.FeatureOverrides;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.components.browser_ui.settings.search.SettingsIndexData;
 import org.chromium.components.browser_ui.site_settings.SiteSettingsCategory.Type;
+import org.chromium.components.content_settings.ContentSetting;
 import org.chromium.components.content_settings.ContentSettingsType;
+import org.chromium.components.content_settings.ProviderType;
 import org.chromium.components.permissions.PermissionsAndroidFeatureList;
+import org.chromium.content_public.browser.BrowserContextHandle;
 import org.chromium.device.DeviceFeatureList;
 
 /** Unit tests for {@link SettingsActivity}. */
@@ -88,5 +95,79 @@ public class SiteSettingsUnitTest {
         assertEquals(R.string.website_settings_motion_sensors_allow, motionOnlyIds[0]);
         assertEquals(R.string.website_settings_motion_sensors_ask, motionOnlyIds[1]);
         assertEquals(R.string.website_settings_motion_sensors_block, motionOnlyIds[2]);
+    }
+
+    private static class TestWebsitePreference extends WebsitePreference {
+        int mImageRes;
+        CharSequence mContentDescription;
+        View.OnClickListener mClickListener;
+
+        TestWebsitePreference(
+                Context context,
+                SiteSettingsDelegate delegate,
+                Website site,
+                SiteSettingsCategory category) {
+            super(context, delegate, site, category);
+        }
+
+        @Override
+        public void setImageView(
+                int imageRes, CharSequence contentDescription, View.OnClickListener listener) {
+            mImageRes = imageRes;
+            mContentDescription = contentDescription;
+            mClickListener = listener;
+            super.setImageView(imageRes, contentDescription, listener);
+        }
+    }
+
+    @Test
+    public void testStorageAccessSubpageButtonUsesMoreOptionsContentDescription() {
+        Context context = ContextUtils.getApplicationContext();
+        BrowserContextHandle browserContextHandle = mock(BrowserContextHandle.class);
+        WebsitePreference.OnStorageAccessWebsiteDetailsRequested detailsListener =
+                mock(WebsitePreference.OnStorageAccessWebsiteDetailsRequested.class);
+
+        Website site = new Website(WebsiteAddress.create("primary.com"), null);
+        site.addEmbeddedPermission(
+                new ContentSettingException(
+                        ContentSettingsType.STORAGE_ACCESS,
+                        "primary.com",
+                        "secondary1.com",
+                        ContentSetting.ALLOW,
+                        ProviderType.PREF_PROVIDER,
+                        /* expirationInDays= */ null,
+                        /* isEmbargoed= */ false));
+        site.addEmbeddedPermission(
+                new ContentSettingException(
+                        ContentSettingsType.STORAGE_ACCESS,
+                        "primary.com",
+                        "secondary2.com",
+                        ContentSetting.ALLOW,
+                        ProviderType.PREF_PROVIDER,
+                        /* expirationInDays= */ null,
+                        /* isEmbargoed= */ false));
+
+        SiteSettingsCategory category =
+                SiteSettingsCategory.createFromType(
+                        browserContextHandle, SiteSettingsCategory.Type.STORAGE_ACCESS);
+
+        TestWebsitePreference preference =
+                new TestWebsitePreference(context, mDelegate, site, category);
+        preference.setStorageAccessSettingsPageListener(detailsListener);
+
+        assertEquals("primary.com", preference.getTitle());
+        assertEquals(R.drawable.ic_expand_more_horizontal_black_24dp, preference.mImageRes);
+        assertEquals(
+                context.getString(
+                        R.string.website_settings_site_more_options_a11y_label, "primary.com"),
+                preference.mContentDescription);
+        assertNotEquals(
+                context.getString(
+                        R.string.webstorage_delete_data_content_description, "primary.com"),
+                preference.mContentDescription);
+
+        assertNotNull(preference.mClickListener);
+        preference.mClickListener.onClick(null);
+        verify(detailsListener).onStorageAccessWebsiteDetailsRequested(preference);
     }
 }

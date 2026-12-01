@@ -209,7 +209,7 @@ class WebsitePreference extends ChromeImageViewPreference {
                     R.drawable.ic_expand_more_horizontal_black_24dp,
                     getContext()
                             .getString(
-                                    R.string.webstorage_delete_data_content_description,
+                                    R.string.website_settings_site_more_options_a11y_label,
                                     buildTitle()),
                     (OnClickListener)
                             view -> {
