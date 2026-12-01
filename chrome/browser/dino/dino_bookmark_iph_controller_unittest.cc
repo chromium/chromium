@@ -7,6 +7,7 @@
 #include <memory>
 
 #include "base/test/scoped_feature_list.h"
+#include "base/time/time.h"
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
 #include "chrome/browser/dino/dino_features.h"
 #include "chrome/browser/dino/dino_prefs.h"
@@ -115,6 +116,43 @@ TEST_F(DinoBookmarkIphControllerTest, DoesNotSaveForOffTheRecordProfile) {
       profile()->GetPrimaryOTRProfile(/*create_if_needed=*/true);
 
   EXPECT_FALSE(SaveDinoBookmarkFromPromo(otr_profile));
+}
+
+TEST_F(DinoBookmarkIphControllerTest, RecordsSaveStateWhenBookmarkSaved) {
+  base::test::ScopedFeatureList scoped_feature_list(kDinoDelight);
+  const base::Time before_save = base::Time::Now();
+
+  ASSERT_TRUE(SaveDinoBookmarkFromPromo(profile()));
+
+  PrefService* pref_service = profile()->GetPrefs();
+  EXPECT_TRUE(pref_service->GetBoolean(prefs::kDinoGameBookmarkedFromIph));
+  EXPECT_GE(pref_service->GetTime(prefs::kDinoGameBookmarkSaveTimestamp),
+            before_save);
+}
+
+TEST_F(DinoBookmarkIphControllerTest, DoesNotRecordSaveStateWhenNotSaved) {
+  base::test::ScopedFeatureList scoped_feature_list(kDinoDelight);
+  bookmark_model()->AddURL(bookmark_model()->bookmark_bar_node(), 0,
+                           u"Dino Game", GURL(kDinoUrl));
+
+  ASSERT_FALSE(SaveDinoBookmarkFromPromo(profile()));
+
+  PrefService* pref_service = profile()->GetPrefs();
+  EXPECT_FALSE(pref_service->GetBoolean(prefs::kDinoGameBookmarkedFromIph));
+  EXPECT_TRUE(
+      pref_service->GetTime(prefs::kDinoGameBookmarkSaveTimestamp).is_null());
+}
+
+TEST_F(DinoBookmarkIphControllerTest, KeepsFirstSaveTimeWhenSavedAgain) {
+  base::test::ScopedFeatureList scoped_feature_list(kDinoDelight);
+  PrefService* pref_service = profile()->GetPrefs();
+  const base::Time first_save = base::Time::Now() - base::Days(3);
+  pref_service->SetTime(prefs::kDinoGameBookmarkSaveTimestamp, first_save);
+
+  ASSERT_TRUE(SaveDinoBookmarkFromPromo(profile()));
+
+  EXPECT_EQ(first_save,
+            pref_service->GetTime(prefs::kDinoGameBookmarkSaveTimestamp));
 }
 
 TEST_F(DinoBookmarkIphControllerTest, CanShowOnEligibleOfflineErrorPage) {

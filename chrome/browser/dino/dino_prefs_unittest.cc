@@ -4,6 +4,7 @@
 
 #include "chrome/browser/dino/dino_prefs.h"
 
+#include "base/time/time.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/pref_registry/pref_registry_syncable.h"
 #include "components/prefs/pref_service.h"
@@ -28,6 +29,10 @@ TEST(DinoPrefsTest, RegisterProfilePrefsSetsDefaults) {
   EXPECT_EQ(
       kDinoBookmarkPromptMaxTimesShown,
       pref_service.GetInteger(prefs::kDinoBookmarkPromptMaxTimesShownCounter));
+
+  EXPECT_FALSE(pref_service.GetBoolean(prefs::kDinoGameBookmarkedFromIph));
+  EXPECT_TRUE(
+      pref_service.GetTime(prefs::kDinoGameBookmarkSaveTimestamp).is_null());
 }
 
 TEST(DinoPrefsTest, TestingProfileRegistersDinoPrefs) {

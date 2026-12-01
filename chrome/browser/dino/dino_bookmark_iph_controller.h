@@ -31,8 +31,8 @@ bool CanShowDinoBookmarkPrompt(content::WebContents* web_contents);
 void MaybeTriggerDinoBookmarkPrompt(content::WebContents* web_contents);
 
 // Saves `chrome://dino/` to the profile's bookmarks bar (preferring account
-// bookmarks when available) when `kDinoDelight` is enabled.
-// Returns true if the bookmark was added.
+// bookmarks when available) when `kDinoDelight` is enabled, and records the
+// save in profile prefs. Returns true if the bookmark was added.
 bool SaveDinoBookmarkFromPromo(Profile* profile);
 
 // If `kDinoDelight` is enabled and `kIPHDelightDinoBookmarkFeature` is active

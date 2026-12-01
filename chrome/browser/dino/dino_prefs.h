@@ -23,6 +23,14 @@ namespace prefs {
 inline constexpr char kDinoBookmarkPromptMaxTimesShownCounter[] =
     "dino.bookmark_prompt_max_times_shown_counter";
 
+// Whether the user saved `chrome://dino/` through the Dino bookmark IPH.
+inline constexpr char kDinoGameBookmarkedFromIph[] = "dino.bookmarked_from_iph";
+
+// Time of the first save through the Dino bookmark IPH. Later saves do not
+// overwrite it, so days-since-save metrics count from the first save.
+inline constexpr char kDinoGameBookmarkSaveTimestamp[] =
+    "dino.bookmark_save_timestamp";
+
 }  // namespace prefs
 
 // Registers Dino profile preferences.

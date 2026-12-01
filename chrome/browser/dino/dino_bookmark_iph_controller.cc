@@ -9,6 +9,7 @@
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/memory/weak_ptr.h"
+#include "base/time/time.h"
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/dino/dino_features.h"
@@ -167,6 +168,11 @@ bool SaveDinoBookmarkFromPromo(Profile* profile) {
   bookmark_model->AddNewURL(
       parent, parent->children().size(),
       l10n_util::GetStringUTF16(IDS_DELIGHT_DINO_BOOKMARK_TITLE), dino_url);
+
+  prefs->SetBoolean(prefs::kDinoGameBookmarkedFromIph, true);
+  if (prefs->GetTime(prefs::kDinoGameBookmarkSaveTimestamp).is_null()) {
+    prefs->SetTime(prefs::kDinoGameBookmarkSaveTimestamp, base::Time::Now());
+  }
   return true;
 }
 
