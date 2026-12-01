@@ -34,7 +34,6 @@ import static org.chromium.chrome.test.util.ChromeTabUtils.getTabCountOnUiThread
 import static org.chromium.components.content_settings.PrefNames.COOKIE_CONTROLS_MODE;
 
 import android.app.Activity;
-import android.app.Instrumentation;
 import android.app.PendingIntent;
 import android.content.ComponentName;
 import android.content.Context;
@@ -172,7 +171,6 @@ import org.chromium.chrome.browser.toolbar.menu_button.MenuButton;
 import org.chromium.chrome.browser.ui.appmenu.AppMenuCoordinator;
 import org.chromium.chrome.browser.ui.appmenu.AppMenuHandler;
 import org.chromium.chrome.browser.ui.theme.BrandedColorScheme;
-import org.chromium.chrome.test.ChromeActivityTestRule;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.OverrideContextWrapperTestRule;
 import org.chromium.chrome.test.transit.CctTransitTestRule;
@@ -1598,11 +1596,10 @@ public class CustomTabActivityTest {
      * <p>About the restrictions and switches: No FRE and no document mode to get a
      * ChromeTabbedActivity, and no tablets to have the tab switcher button.
      *
-     * <p>Non-regression test for crbug.com/40441671. @SmallTest Disabled for flake:
-     * https://crbug.com/41301759.
+     * <p>Non-regression test for crbug.com/40441671.
      */
     @Test
-    @DisabledTest(message = "crbug.com/41301759")
+    @SmallTest
     @Restriction(DeviceFormFactor.PHONE)
     @CommandLineFlags.Add(ChromeSwitches.DISABLE_FIRST_RUN_EXPERIENCE)
     @RequiresRestart("Testing CCT warmup and regular Chrome launch")
@@ -1613,18 +1610,27 @@ public class CustomTabActivityTest {
                         ApplicationProvider.getApplicationContext(), ChromeLauncherActivity.class);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
 
-        Instrumentation.ActivityMonitor monitor =
-                getInstrumentation().addMonitor(ChromeTabbedActivity.class.getName(), null, false);
-        Activity activity = getInstrumentation().startActivitySync(intent);
-        Assert.assertNotNull("Main activity did not start", activity);
         ChromeTabbedActivity tabbedActivity =
-                (ChromeTabbedActivity)
-                        monitor.waitForActivityWithTimeout(
-                                ChromeActivityTestRule.getActivityStartTimeoutMs());
-        Assert.assertNotNull("ChromeTabbedActivity did not start", tabbedActivity);
-        Assert.assertNotNull(
-                "Should have a tab switcher button.",
-                tabbedActivity.findViewById(R.id.tab_switcher_button));
+                ActivityTestUtils.waitForActivityWithTimeout(
+                        getInstrumentation(),
+                        ChromeTabbedActivity.class,
+                        () -> {
+                            Activity activity = getInstrumentation().startActivitySync(intent);
+                            Assert.assertNotNull("Main activity did not start", activity);
+                            return null;
+                        },
+                        CriteriaHelper.DEFAULT_MAX_TIME_TO_POLL_LONG);
+        try {
+            CriteriaHelper.pollUiThread(
+                    () -> {
+                        Criteria.checkThat(
+                                "Should have a tab switcher button.",
+                                tabbedActivity.findViewById(R.id.tab_switcher_button),
+                                Matchers.notNullValue());
+                    });
+        } finally {
+            ApplicationTestUtils.finishActivity(tabbedActivity);
+        }
     }
 
     /**
