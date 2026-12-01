@@ -46,7 +46,7 @@ agentic_review {
   exclude_rules: "styleguide/c++/knowledge_base/types/prefer-using-over-typedef.md"
 
   capability_groups {
-    path_expression: "ios/(?:.*/)?(?:ui|ui_bundled)/(?:.*/)?[^/]*\\.h"
+    path_expression: "ios/chrome/(?:.*/)?(?:ui|ui_bundled)/(?:.*/)?[^/]*\\.h"
     path_expression_exclusion: "ios/third_party/.*"
     content_patterns: "@protocol\\s+\\w*DataSource\\b"
     content_patterns: "-\\s*\\([^)]+\\)\\s*\\w*[Dd]ataSource\\s*:\\s*\\([^)]+\\)"
@@ -55,7 +55,7 @@ agentic_review {
     rules: "ios/agents/knowledge_base/rules/chrome/consumer-data-source-only-for-interaction-queries.md"
   }
   capability_groups {
-    path_expression: "ios/(?:.*/)?(?:ui|ui_bundled)/(?:.*/)?[^/]*\\.h"
+    path_expression: "ios/chrome/(?:.*/)?(?:ui|ui_bundled)/(?:.*/)?[^/]*\\.h"
     path_expression_exclusion: "ios/third_party/.*"
     content_patterns: "-\\s*\\([^)]+\\)\\s*(?:remove|update|delete|insert|reload|replace)\\w*\\s*:\\s*\\([^)]*\\b(?:NSU?Integer|int|size_t)\\b"
     content_patterns: "\\b\\w*[Aa]t(?:Index|Indexes|IndexPath|Row)s?\\s*:\\s*\\([^)]*\\b(?:NSU?Integer|int|size_t|NSIndexSet|NSIndexPath)\\b"
@@ -64,7 +64,7 @@ agentic_review {
     rules: "ios/agents/knowledge_base/rules/chrome/consumer-protocol-identify-items-by-stable-id-not-index.md"
   }
   capability_groups {
-    path_expression: "ios/(?:.*/)?(?:ui|ui_bundled)/(?:.*/)?[^/]*\\.h"
+    path_expression: "ios/chrome/(?:.*/)?(?:ui|ui_bundled)/(?:.*/)?[^/]*\\.h"
     path_expression_exclusion: "ios/third_party/.*"
     content_patterns: "-\\s*\\([^)]+\\)\\s*(?:add|increment|append|adjust)\\w*\\s*:\\s*\\([^)]*\\b(?:int\\w*|uint\\w*|float|double|NSInteger|NSUInteger|CGFloat)\\b"
     content_patterns: "-\\s*\\([^)]+\\)\\s*(?:add|increment)\\w*(?:Bytes|Count|Size|Progress|Offset|Amount|Value)\\s*:"
@@ -73,7 +73,7 @@ agentic_review {
     rules: "ios/agents/knowledge_base/rules/chrome/consumer-protocol-state-independence-complete-values.md"
   }
   capability_groups {
-    path_expression: "ios/(?:.*/)?(?:ui|ui_bundled)/(?:.*/)?[^/]*\\.h"
+    path_expression: "ios/chrome/(?:.*/)?(?:ui|ui_bundled)/(?:.*/)?[^/]*\\.h"
     path_expression_exclusion: "ios/third_party/.*"
     content_patterns: ":\\s*\\([^)]*\\bstd::(?:u16)?string(?:_view)?\\b"
     content_patterns: "-\\s*\\([^)]*\\bstd::(?:u16)?string(?:_view)?\\b[^)]*\\)"
@@ -81,7 +81,7 @@ agentic_review {
     rules: "ios/agents/knowledge_base/rules/chrome/consumer-protocols-no-cpp-strings.md"
   }
   capability_groups {
-    path_expression: "ios/(?:.*/)?(?:ui|ui_bundled)/(?:.*/)?[^/]*\\.h"
+    path_expression: "ios/chrome/(?:.*/)?(?:ui|ui_bundled)/(?:.*/)?[^/]*\\.h"
     path_expression_exclusion: "ios/third_party/.*"
     content_patterns: "\\b(?:const\\s+)?(?:TabGroup|BookmarkNode|WebState)\\s*\\*"
     content_patterns: "\\b(?:bookmarks|syncer)::[A-Za-z0-9_]+|\\bweb::(?:WebState|NavigationManager|NavigationItem|NavigationContext|WebFramesManager|WebFrame|BrowserState|CertPolicy|FaviconStatus|SSLStatus)\\b"
@@ -101,7 +101,7 @@ agentic_review {
     rules: "ios/agents/knowledge_base/rules/general/blocks-must-be-kept-short-single-method-call.md"
   }
   capability_groups {
-    path_expression: "ios/(?:.*/)?[^/]*\\.(?:cc|h|mm)"
+    path_expression: "ios/chrome/(?:.*/)?[^/]*\\.(?:cc|h|mm)"
     path_expression_exclusion: "ios/third_party/.*"
     content_patterns: "\\bid<[^>\\n]*\\b\\w+Commands\\b"
     content_patterns: "\\bOCM(?:Strict)?ProtocolMock\\(@protocol\\([A-Za-z0-9_]+Commands\\)\\)"
@@ -113,7 +113,7 @@ agentic_review {
     rules: "ios/agents/knowledge_base/rules/chrome/command-handler-property-naming-convention.md"
   }
   capability_groups {
-    path_expression: "ios/(?:.*/)?[^/]*coordinator[^/]*\\.(?:h|mm)"
+    path_expression: "ios/chrome/(?:.*/)?[^/]*coordinator[^/]*\\.(?:h|mm)"
     path_expression_exclusion: "ios/(?:.*/)?[^/]*test[^/]*\\.(?:h|mm)"
     path_expression_exclusion: "ios/third_party/.*"
     content_patterns: "-\\s*\\(void\\)\\s*(?:stop\\b|stopAnimated:)"
@@ -186,7 +186,7 @@ agentic_review {
     rules: "ios/agents/knowledge_base/rules/general/app-configuration-for-egtest-feature-flags.md"
   }
   capability_groups {
-    path_expression: "ios/(?:.*/)?[^/]*coordinator[^/]*\\.(?:h|mm)"
+    path_expression: "ios/chrome/(?:.*/)?[^/]*coordinator[^/]*\\.(?:h|mm)"
     path_expression_exclusion: "ios/(?:.*/)?[^/]*test[^/]*\\.(?:h|mm)"
     path_expression_exclusion: "ios/third_party/.*"
     content_patterns: "\\b(?:_|self\\.)viewController\\.(?:hide|hidden|show|is|should|has|set|may|enable|disable)[A-Za-z0-9_]*\\s*="
@@ -196,7 +196,7 @@ agentic_review {
     rules: "ios/agents/knowledge_base/rules/chrome/coordinator-does-not-drive-mediator-business-logic.md"
   }
   capability_groups {
-    path_expression: "ios/(?:.*/)?[^/]*\\.(?:h|mm)"
+    path_expression: "ios/chrome/(?:.*/)?[^/]*\\.(?:h|mm)"
     path_expression_exclusion: "ios/third_party/.*"
     content_patterns: "@property[^;\\n]*\\b(?:Browser|ProfileIOS|AppState|ProfileState|SceneState|ApplicationContext|CommandDispatcher)\\s*\\*"
     content_patterns: "-\\s*\\([^)\\n]*\\)\\s*initWith[^;\\n]*\\b(?:Browser|ProfileIOS|AppState|ProfileState|SceneState|ApplicationContext|CommandDispatcher)\\s*\\*"
@@ -236,7 +236,7 @@ agentic_review {
     rules: "ios/agents/knowledge_base/rules/general/localize-user-visible-strings.md"
   }
   capability_groups {
-    path_expression: "ios/(?:.*/)?(?:coordinator/(?:.*/)?[^/]*|[^/]*_(?:coordinator|mediator))\\.(?:h|mm)"
+    path_expression: "ios/chrome/(?:.*/)?(?:coordinator/(?:.*/)?[^/]*|[^/]*_(?:coordinator|mediator))\\.(?:h|mm)"
     path_expression_exclusion: "ios/(?:.*/)?[^/]*test[^/]*\\.(?:h|mm)"
     path_expression_exclusion: "ios/third_party/.*"
     content_patterns: "\\bstd::(?:vector|set|list|deque)<\\s*(?:(?:const\\s+)?[A-Za-z0-9_:]+\\s*\\*|(?:base::)?raw_ptr<\\s*(?:const\\s+)?[A-Za-z0-9_:]+\\s*>)\\s*>"
@@ -358,7 +358,7 @@ agentic_review {
     rules: "ios/agents/knowledge_base/rules/chrome/earl-grey-tests-must-subclass-chrome-test-case.md"
   }
   capability_groups {
-    path_expression: "ios/(?:.*/)?[^/]*commands[^/]*\\.h"
+    path_expression: "ios/chrome/(?:.*/)?[^/]*commands[^/]*\\.h"
     path_expression: "ios/chrome/browser/shared/public/commands/(?:.*/)?[^/]*\\.h"
     path_expression_exclusion: "ios/third_party/.*"
     path_expression_exclusion: ".*_command\\.h"
@@ -368,7 +368,7 @@ agentic_review {
     rules: "ios/agents/knowledge_base/rules/chrome/bundle-complex-command-parameters-into-command-objects.md"
   }
   capability_groups {
-    path_expression: "ios/(?:.*/)?[^/]*commands[^/]*\\.h"
+    path_expression: "ios/chrome/(?:.*/)?[^/]*commands[^/]*\\.h"
     path_expression: "ios/chrome/browser/shared/public/commands/(?:.*/)?[^/]*\\.h"
     path_expression_exclusion: "ios/third_party/.*"
     path_expression_exclusion: ".*_command\\.(?:h|mm)"
@@ -377,7 +377,7 @@ agentic_review {
     rules: "ios/agents/knowledge_base/rules/chrome/command-methods-must-return-void.md"
   }
   capability_groups {
-    path_expression: "ios/(?:.*/)?[^/]*commands[^/]*\\.h"
+    path_expression: "ios/chrome/(?:.*/)?[^/]*commands[^/]*\\.h"
     path_expression: "ios/chrome/browser/shared/public/commands/(?:.*/)?[^/]*\\.h"
     path_expression_exclusion: "ios/third_party/.*"
     path_expression_exclusion: ".*_command\\.(?:h|mm)"
@@ -386,7 +386,7 @@ agentic_review {
     rules: "ios/agents/knowledge_base/rules/chrome/command-protocols-flat-no-protocol-inheritance.md"
   }
   capability_groups {
-    path_expression: "ios/(?:.*/)?[^/]*commands[^/]*\\.h"
+    path_expression: "ios/chrome/(?:.*/)?[^/]*commands[^/]*\\.h"
     path_expression: "ios/chrome/browser/shared/public/commands/(?:.*/)?[^/]*\\.h"
     path_expression_exclusion: "ios/third_party/.*"
     path_expression_exclusion: ".*_command\\.(?:h|mm)"
@@ -396,7 +396,7 @@ agentic_review {
     rules: "ios/agents/knowledge_base/rules/chrome/commands-pass-minimal-context-not-ui-or-geometry.md"
   }
   capability_groups {
-    path_expression: "ios/(?:.*/)?[^/]*commands[^/]*\\.h"
+    path_expression: "ios/chrome/(?:.*/)?[^/]*commands[^/]*\\.h"
     path_expression: "ios/chrome/browser/shared/public/commands/(?:.*/)?[^/]*\\.h"
     path_expression_exclusion: "ios/third_party/.*"
     path_expression_exclusion: ".*_command\\.(?:h|mm)"

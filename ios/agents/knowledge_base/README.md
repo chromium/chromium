@@ -29,25 +29,28 @@ with Objective-C++ (`exclude_rules`) and groups the `//ios` rules by the files
 they apply to (`path_expression`, matched against the repository-relative paths
 modified by a CL).
 
-## Opting a directory in
+## How it is enabled
 
-The KB is **import-only**: nothing under `//ios` is reviewed automatically.
-While the remaining rules finish migrating from
-`//ios/chrome/browser/intelligence/kb/`, a directory that opts in to automated
-review lists both `COMMON_METADATA` mixins next to its `agentic_review` block:
+`//ios/DIR_METADATA` imports `//ios/agents/knowledge_base/COMMON_METADATA`, so
+all directories under `//ios` are automatically reviewed with the **reviewed
+rules** in this knowledge base.
+
+While the remaining **experimental (unreviewed) rules** finish migrating from
+`//ios/chrome/browser/intelligence/kb/`, a directory under `//ios` can
+optionally opt in to those experimental rules as well by adding the optional
+experimental mixin to its `DIR_METADATA` (the reviewed rules in
+`//ios/agents/knowledge_base/COMMON_METADATA` are already inherited from
+`//ios/DIR_METADATA`):
 
 ```
 # //ios/chrome/browser/<feature>/DIR_METADATA
 # TODO(crbug.com/576358854): Remove //ios/chrome/browser/intelligence/kb/COMMON_METADATA
 # once the knowledge base has fully landed in //ios/agents/knowledge_base/.
-mixins: "//ios/agents/knowledge_base/COMMON_METADATA"
 mixins: "//ios/chrome/browser/intelligence/kb/COMMON_METADATA"
-
-agentic_review {}
 ```
 
-Rules then apply to the files of that directory (and its subdirectories) that
-match their path expressions. A directory can suppress an inherited rule with
+Rules apply to the files of a directory (and its subdirectories) that match
+their path expressions. A directory can suppress an inherited rule with
 `exclude_rules` in its own `agentic_review` block. See the
 [DIR_METADATA documentation](https://chromium.googlesource.com/infra/infra/+/main/go/src/infra/tools/dirmd/README.md)
 for the schema.

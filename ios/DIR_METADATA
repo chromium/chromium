@@ -7,3 +7,6 @@
 #   https://source.chromium.org/chromium/infra/infra/+/main:go/src/infra/tools/dirmd/proto/dir_metadata.proto
 
 mixins: "//ios/COMMON_METADATA"
+
+# Enables agentic code review for //ios with the //ios knowledge base.
+mixins: "//ios/agents/knowledge_base/COMMON_METADATA"

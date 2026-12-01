@@ -37,27 +37,32 @@ rule's scope.
 
 ## Opting a directory in
 
-The KB is **import-only**: nothing under `//ios` is reviewed automatically.
-While rules are migrating to
-[`//ios/agents/knowledge_base/`](/ios/agents/knowledge_base/README.md), a
-directory that opts in to automated review lists both `COMMON_METADATA` mixins
-next to its `agentic_review` block:
+All directories under `//ios` are already automatically reviewed with the
+reviewed rules in
+[`//ios/agents/knowledge_base/`](/ios/agents/knowledge_base/README.md) via
+`//ios/DIR_METADATA`.
+
+While the remaining experimental (unreviewed) rules in this directory finish
+migrating to `//ios/agents/knowledge_base/`, a directory under `//ios` can
+optionally opt in to them by adding only this directory's `COMMON_METADATA`
+mixin to its `DIR_METADATA` (do not re-import
+`//ios/agents/knowledge_base/COMMON_METADATA`, which is already inherited from
+`//ios/DIR_METADATA`):
 
 ```
 # //ios/chrome/browser/<feature>/DIR_METADATA
 # TODO(crbug.com/576358854): Remove //ios/chrome/browser/intelligence/kb/COMMON_METADATA
 # once the knowledge base has fully landed in //ios/agents/knowledge_base/.
-mixins: "//ios/agents/knowledge_base/COMMON_METADATA"
 mixins: "//ios/chrome/browser/intelligence/kb/COMMON_METADATA"
-
-agentic_review {}
 ```
 
-Rules then apply to the files of that directory (and its subdirectories) that
-match their path expressions. A directory can suppress an inherited rule with
-`exclude_rules` in its own `agentic_review` block. See the
+Rules apply to the files of that directory (and its subdirectories) that match
+their path expressions. A directory can suppress an inherited rule with
+`exclude_rules` in its own `agentic_review` block. See
+[`//ios/agents/knowledge_base/README.md`](/ios/agents/knowledge_base/README.md)
+and the
 [DIR_METADATA documentation](https://chromium.googlesource.com/infra/infra/+/main/go/src/infra/tools/dirmd/README.md)
-for the schema.
+for details.
 
 ## Rule format
 
