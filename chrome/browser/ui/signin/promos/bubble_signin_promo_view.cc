@@ -13,6 +13,7 @@
 #include "base/notreached.h"
 #include "base/strings/strcat.h"
 #include "base/strings/utf_string_conversions.h"
+#include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_avatar_icon_util.h"
 #include "chrome/browser/signin/account_consistency_mode_manager.h"
@@ -22,7 +23,6 @@
 #include "chrome/browser/signin/signin_hats_util.h"
 #include "chrome/browser/signin/signin_promo.h"
 #include "chrome/browser/signin/signin_promo_util.h"
-#include "chrome/browser/signin/signin_ui_util.h"
 #include "chrome/browser/signin/signin_util.h"
 #include "chrome/browser/ui/hats/survey_config.h"
 #include "chrome/browser/ui/signin/promos/bubble_signin_promo_delegate.h"
@@ -32,6 +32,7 @@
 #include "chrome/grit/branded_strings.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/prefs/pref_service.h"
+#include "components/signin/core/browser/account_list_utils.h"
 #include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/base/signin_prefs.h"
 #include "components/signin/public/base/signin_switches.h"
@@ -335,9 +336,10 @@ BubbleSignInPromoView::BubbleSignInPromoView(
   AccountInfo account;
   // Sync promos can be shown in incognito, they use an empty account list.
   if (!profile->IsOffTheRecord()) {
-    account = signin_ui_util::GetSingleAccountForPromos(
+    account = signin::GetSingleAccountForPromos(
         identity_manager,
-        AccountPreviewDataServiceFactory::GetForProfile(profile));
+        AccountPreviewDataServiceFactory::GetForProfile(profile),
+        g_browser_process->local_state());
   }
 
   // Set the layout.
@@ -513,9 +515,10 @@ void BubbleSignInPromoView::OnWidgetDestroying(views::Widget* widget) {
 
   Profile* profile = Profile::FromBrowserContext(
       delegate_->GetWebContents()->GetBrowserContext());
-  AccountInfo account = signin_ui_util::GetSingleAccountForPromos(
+  AccountInfo account = signin::GetSingleAccountForPromos(
       IdentityManagerFactory::GetForProfile(profile),
-      AccountPreviewDataServiceFactory::GetForProfile(profile));
+      AccountPreviewDataServiceFactory::GetForProfile(profile),
+      g_browser_process->local_state());
 
   // Count the number of times the promo was dismissed in order to not show it
   // anymore after 2 dismissals.

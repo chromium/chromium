@@ -13,6 +13,7 @@
 #include "base/values.h"
 #include "build/build_config.h"
 #include "build/buildflag.h"
+#include "chrome/browser/browser_process.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_feature.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
@@ -21,7 +22,6 @@
 #include "chrome/browser/sessions/session_restore.h"
 #include "chrome/browser/signin/account_preview_data_service_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
-#include "chrome/browser/signin/signin_ui_util.h"
 #include "chrome/browser/ui/webui/cr_components/history_clusters/history_clusters_util.h"
 #include "chrome/browser/ui/webui/history/foreign_session_handler.h"
 #include "chrome/browser/ui/webui/history/history_ui_platform_handlers.h"
@@ -34,6 +34,7 @@
 #include "components/prefs/pref_change_registrar.h"
 #include "components/prefs/pref_service.h"
 #include "components/sessions/core/session_types.h"
+#include "components/signin/core/browser/account_list_utils.h"
 #include "components/signin/public/base/signin_buildflags.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/strings/grit/components_strings.h"
@@ -75,8 +76,9 @@ void PopulatePlatformDataSource(content::WebUIDataSource* source,
       IdentityManagerFactory::GetForProfile(profile);
   signin::AccountPreviewDataService* account_preview_data_service =
       AccountPreviewDataServiceFactory::GetForProfile(profile);
-  AccountInfo account_info = signin_ui_util::GetSingleAccountForPromos(
-      identity_manager, account_preview_data_service);
+  AccountInfo account_info = signin::GetSingleAccountForPromos(
+      identity_manager, account_preview_data_service,
+      g_browser_process->local_state());
   std::optional<signin::AccountPreviewDataService::AccountPreviewPreference>
       preferred_account =
           account_preview_data_service

@@ -13,6 +13,7 @@
 #include "base/functional/bind.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
+#include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/batch_upload/batch_upload_service.h"
 #include "chrome/browser/signin/signin_ui_util.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -20,6 +21,7 @@
 #include "chrome/browser/ui/webui/signin/signin_utils.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/prefs/pref_service.h"
+#include "components/signin/core/browser/account_list_utils.h"
 #include "components/signin/core/browser/account_preview_data_service.h"
 #include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/base/signin_pref_names.h"
@@ -218,8 +220,9 @@ bool AccountAwareSignInPromoDelegate::CanShowPromo() const {
     return false;
   }
 
-  AccountInfo account_info = signin_ui_util::GetSingleAccountForPromos(
-      identity_manager_, account_preview_data_service_);
+  AccountInfo account_info = signin::GetSingleAccountForPromos(
+      identity_manager_, account_preview_data_service_,
+      g_browser_process->local_state());
   if (account_info.IsEmpty()) {
     return false;
   }
@@ -266,8 +269,9 @@ void AccountAwareSignInPromoDelegate::GetPromoData(
     return;
   }
 
-  AccountInfo account_info = signin_ui_util::GetSingleAccountForPromos(
-      identity_manager_, account_preview_data_service_);
+  AccountInfo account_info = signin::GetSingleAccountForPromos(
+      identity_manager_, account_preview_data_service_,
+      g_browser_process->local_state());
   CHECK(!account_info.IsEmpty());
 
   std::optional<signin::AccountPreviewDataService::AccountPreviewPreference>
@@ -295,8 +299,9 @@ void AccountAwareSignInPromoDelegate::OnPromoShown() {
   if (!CanShowPromo()) {
     return;
   }
-  AccountInfo account_info = signin_ui_util::GetSingleAccountForPromos(
-      identity_manager_, account_preview_data_service_);
+  AccountInfo account_info = signin::GetSingleAccountForPromos(
+      identity_manager_, account_preview_data_service_,
+      g_browser_process->local_state());
   if (!account_info.IsEmpty() &&
       shown_for_gaia_id_ != account_info.GetGaiaId()) {
     SigninPrefs(*pref_service_)
@@ -314,8 +319,9 @@ void AccountAwareSignInPromoDelegate::OnPromoClicked(
   if (!CanShowPromo() || !browser_window) {
     return;
   }
-  AccountInfo account_info = signin_ui_util::GetSingleAccountForPromos(
-      identity_manager_, account_preview_data_service_);
+  AccountInfo account_info = signin::GetSingleAccountForPromos(
+      identity_manager_, account_preview_data_service_,
+      g_browser_process->local_state());
   signin_ui_util::SignInFromSingleAccountPromo(
       browser_window->GetProfile(), account_info.GetCoreAccountInfo(),
       signin_metrics::AccessPoint::kBookmarkManager);
@@ -326,8 +332,9 @@ void AccountAwareSignInPromoDelegate::OnPromoDismissed() {
   if (!pref_service_ || !identity_manager_) {
     return;
   }
-  AccountInfo account_info = signin_ui_util::GetSingleAccountForPromos(
-      identity_manager_, account_preview_data_service_);
+  AccountInfo account_info = signin::GetSingleAccountForPromos(
+      identity_manager_, account_preview_data_service_,
+      g_browser_process->local_state());
   GaiaId promo_gaia_id = !account_info.GetGaiaId().empty()
                              ? account_info.GetGaiaId()
                              : shown_for_gaia_id_;

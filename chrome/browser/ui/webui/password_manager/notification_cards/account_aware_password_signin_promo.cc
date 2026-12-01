@@ -10,15 +10,16 @@
 #include "base/feature_list.h"
 #include "base/strings/escape.h"
 #include "base/strings/utf_string_conversions.h"
+#include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/account_preview_data_service_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
-#include "chrome/browser/signin/signin_ui_util.h"
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/ui/signin/account_preview_utils.h"
 #include "chrome/browser/ui/webui/signin/signin_utils.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/prefs/pref_service.h"
+#include "components/signin/core/browser/account_list_utils.h"
 #include "components/signin/core/browser/account_preview_data_service.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/signin_pref_names.h"
@@ -150,7 +151,8 @@ std::string AccountAwarePasswordSigninPromo::GetActionButtonAvatarUrl() const {
 }
 
 AccountInfo AccountAwarePasswordSigninPromo::GetAccountForPromo() const {
-  return signin_ui_util::GetSingleAccountForPromos(
+  return signin::GetSingleAccountForPromos(
       IdentityManagerFactory::GetForProfile(profile_),
-      AccountPreviewDataServiceFactory::GetForProfile(profile_));
+      AccountPreviewDataServiceFactory::GetForProfile(profile_),
+      g_browser_process->local_state());
 }

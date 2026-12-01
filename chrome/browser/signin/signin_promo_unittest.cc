@@ -29,7 +29,6 @@
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
 #include "chrome/browser/signin/signin_promo_util.h"
-#include "chrome/browser/signin/signin_ui_util.h"
 #include "chrome/browser/signin/signin_util.h"
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/common/pref_names.h"
@@ -39,6 +38,7 @@
 #include "components/autofill/core/browser/data_model/addresses/autofill_profile.h"
 #include "components/autofill/core/browser/test_utils/test_profiles.h"
 #include "components/prefs/scoped_user_pref_update.h"
+#include "components/signin/core/browser/account_list_utils.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/base/signin_pref_names.h"
@@ -1425,8 +1425,9 @@ TEST_P(AvatarButtonPromoManagerPromoTypeParamTest,
 
   EXPECT_TRUE(manager.ShouldShowPromo(GetParam()));
 
-  const AccountInfo account = signin_ui_util::GetSingleAccountForPromos(
-      identity_manager(), /*account_preview_data_service=*/nullptr);
+  const AccountInfo account = signin::GetSingleAccountForPromos(
+      identity_manager(), /*account_preview_data_service=*/nullptr,
+      TestingBrowserProcess::GetGlobal()->local_state());
   SigninPrefs(pref_service())
       .SetBatchUploadLastUploadRemainingLocalDataCount(account.GetGaiaId(), 1);
 

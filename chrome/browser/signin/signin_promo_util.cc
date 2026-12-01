@@ -27,6 +27,7 @@
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/pref_service.h"
 #include "components/prefs/scoped_user_pref_update.h"
+#include "components/signin/core/browser/account_list_utils.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/base/signin_pref_names.h"
@@ -53,7 +54,6 @@
 #include "base/feature_list.h"
 #include "chrome/browser/autofill/personal_data_manager_factory.h"
 #include "chrome/browser/signin/chrome_signin_pref_names.h"
-#include "chrome/browser/signin/signin_ui_util.h"
 #include "chrome/browser/signin/signin_util.h"
 #include "components/autofill/core/browser/data_manager/personal_data_manager.h"
 #include "components/autofill/core/browser/data_quality/addresses/address_import_requirement_util.h"
@@ -540,9 +540,10 @@ bool ShouldShowPromoBasedOnImpressionOrDismissalCount(Profile& profile,
     return true;
   }
 
-  AccountInfo account = signin_ui_util::GetSingleAccountForPromos(
+  AccountInfo account = signin::GetSingleAccountForPromos(
       IdentityManagerFactory::GetForProfile(&profile),
-      AccountPreviewDataServiceFactory::GetForProfile(&profile));
+      AccountPreviewDataServiceFactory::GetForProfile(&profile),
+      g_browser_process->local_state());
 
   int show_count = 0;
   switch (type) {
@@ -810,9 +811,10 @@ void RecordSignInPromoShown(signin_metrics::AccessPoint access_point,
   CHECK(profile);
   CHECK(!profile->IsOffTheRecord());
 
-  AccountInfo account = signin_ui_util::GetSingleAccountForPromos(
+  AccountInfo account = signin::GetSingleAccountForPromos(
       IdentityManagerFactory::GetForProfile(profile),
-      AccountPreviewDataServiceFactory::GetForProfile(profile));
+      AccountPreviewDataServiceFactory::GetForProfile(profile),
+      g_browser_process->local_state());
   SignInPromoType promo_type = GetSignInPromoTypeFromAccessPoint(access_point);
 
   // Record the pref per profile if there is no account present.
@@ -914,9 +916,10 @@ void RecordAvatarButtonPromoAcceptedAtPromoShownCount(
 }
 
 bool CanOfferSignInForPromos(Profile& profile) {
-  const AccountInfo promo_account = signin_ui_util::GetSingleAccountForPromos(
+  const AccountInfo promo_account = signin::GetSingleAccountForPromos(
       IdentityManagerFactory::GetForProfile(&profile),
-      AccountPreviewDataServiceFactory::GetForProfile(&profile));
+      AccountPreviewDataServiceFactory::GetForProfile(&profile),
+      g_browser_process->local_state());
   return CanOfferSignin(&profile, promo_account.GetGaiaId(),
                         promo_account.GetEmail(),
                         /*allow_account_from_other_profile=*/true)
@@ -996,8 +999,9 @@ bool AvatarButtonPromoManager::ShouldShowPromo(
   CHECK(signin_prefs_);
   CHECK(identity_manager_);
 
-  const AccountInfo account = signin_ui_util::GetSingleAccountForPromos(
-      identity_manager_, account_preview_data_service_);
+  const AccountInfo account = signin::GetSingleAccountForPromos(
+      identity_manager_, account_preview_data_service_,
+      g_browser_process->local_state());
 
   switch (promo_type) {
     case ProfileMenuAvatarButtonPromoInfo::Type::kBatchUploadPromo:
@@ -1051,8 +1055,9 @@ void AvatarButtonPromoManager::RecordPromoShown(
   CHECK(identity_manager_);
   CHECK(IsSigninStateAlignedWithPromoType(promo_type));
 
-  const GaiaId gaia = signin_ui_util::GetSingleAccountForPromos(
-                          identity_manager_, account_preview_data_service_)
+  const GaiaId gaia = signin::GetSingleAccountForPromos(
+                          identity_manager_, account_preview_data_service_,
+                          g_browser_process->local_state())
                           .GetGaiaId();
   if (gaia.empty()) {
     ScopedDictPrefUpdate promo_dict(*pref_service_,
@@ -1102,8 +1107,9 @@ GaiaId AvatarButtonPromoManager::RecordPromoUsed(
   CHECK(identity_manager_);
   CHECK(IsSigninStateAlignedWithPromoType(promo_type));
 
-  const GaiaId gaia = signin_ui_util::GetSingleAccountForPromos(
-                          identity_manager_, account_preview_data_service_)
+  const GaiaId gaia = signin::GetSingleAccountForPromos(
+                          identity_manager_, account_preview_data_service_,
+                          g_browser_process->local_state())
                           .GetGaiaId();
   if (gaia.empty()) {
     ScopedDictPrefUpdate promo_dict(*pref_service_,

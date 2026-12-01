@@ -9,11 +9,11 @@
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
+#include "chrome/browser/browser_process.h"
 #include "chrome/browser/signin/account_preview_data_service_factory.h"
 #include "chrome/browser/signin/chrome_signin_client_test_util.h"
 #include "chrome/browser/signin/dice_tab_helper.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
-#include "chrome/browser/signin/signin_ui_util.h"
 #include "chrome/browser/signin/signin_util.h"
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
@@ -32,6 +32,7 @@
 #include "components/data_sharing/public/features.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "components/saved_tab_groups/public/tab_group_sync_service.h"
+#include "components/signin/core/browser/account_list_utils.h"
 #include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
@@ -568,9 +569,11 @@ class
     // Set up an account picture in case it is shown in the dialog.
     signin::SimulateAccountImageFetch(
         identity_manager(),
-        signin_ui_util::GetSingleAccountForPromos(
-            identity_manager(), AccountPreviewDataServiceFactory::GetForProfile(
-                                    browser()->GetProfile()))
+        signin::GetSingleAccountForPromos(
+            identity_manager(),
+            AccountPreviewDataServiceFactory::GetForProfile(
+                browser()->GetProfile()),
+            g_browser_process->local_state())
             .GetAccountId(),
         "https://avatar.com/avatar.png", gfx::test::CreateImage(/*size=*/32));
 

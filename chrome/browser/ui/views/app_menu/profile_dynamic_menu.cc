@@ -25,7 +25,6 @@
 #include "chrome/browser/profiles/profiles_state.h"
 #include "chrome/browser/signin/account_preview_data_service_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
-#include "chrome/browser/signin/signin_ui_util.h"
 #include "chrome/browser/signin/signin_util.h"
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/sync/sync_ui_util.h"
@@ -41,6 +40,7 @@
 #include "chrome/common/chrome_switches.h"
 #include "chrome/grit/branded_strings.h"
 #include "chrome/grit/generated_resources.h"
+#include "components/signin/core/browser/account_list_utils.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/base/signin_switches.h"
@@ -359,9 +359,10 @@ bool ProfileDynamicMenu::BuildSyncSectionImpl(actions::BaseAction* parent_item,
         }));
     signin_metrics::LogSignInOffered(
         signin_metrics::AccessPoint::kMenu,
-        signin_ui_util::GetSingleAccountForPromos(
+        signin::GetSingleAccountForPromos(
             identity_manager,
-            AccountPreviewDataServiceFactory::GetForProfile(profile))
+            AccountPreviewDataServiceFactory::GetForProfile(profile),
+            g_browser_process->local_state())
                 .IsEmpty()
             ? signin_metrics::PromoAction::
                   PROMO_ACTION_NEW_ACCOUNT_NO_EXISTING_ACCOUNT

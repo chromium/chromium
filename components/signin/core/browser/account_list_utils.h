@@ -38,6 +38,15 @@ std::vector<AccountInfo> GetOrderedAccountsForDisplay(
     const AccountPreviewDataService* account_preview_data_service,
     const PrefService* local_state);
 
+// Returns single account to use in promos. If `account_preview_data_service` is
+// non-null and has a preferred account for signin, that account is returned.
+// Otherwise, returns the default account for promo.
+// `account_preview_data_service` and `local_state` may be null.
+AccountInfo GetSingleAccountForPromos(
+    const IdentityManager* identity_manager,
+    const AccountPreviewDataService* account_preview_data_service,
+    const PrefService* local_state);
+
 }  // namespace signin
 
 #endif  // COMPONENTS_SIGNIN_CORE_BROWSER_ACCOUNT_LIST_UTILS_H_

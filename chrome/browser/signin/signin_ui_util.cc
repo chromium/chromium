@@ -7,7 +7,6 @@
 #include <vector>
 
 #include "base/auto_reset.h"
-#include "base/check_deref.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
@@ -373,19 +372,6 @@ void EnableHistorySyncFromMultiAccountPromo(
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
 
-AccountInfo GetSingleAccountForPromos(
-    const signin::IdentityManager* identity_manager,
-    const signin::AccountPreviewDataService* account_preview_data_service) {
-  std::vector<AccountInfo> accounts = signin::GetOrderedAccountsForDisplay(
-      CHECK_DEREF(identity_manager), account_preview_data_service,
-      g_browser_process->local_state());
-  return accounts.empty() ? AccountInfo() : accounts[0];
-}
-
-#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
-
-#if BUILDFLAG(ENABLE_DICE_SUPPORT)
-
 content::WebContents* GetSignInTabWithAccessPoint(
     BrowserWindowInterface* browser_window_interface,
     signin_metrics::AccessPoint access_point) {
@@ -521,10 +507,10 @@ void SignInAndEnableHistorySync(BrowserWindowInterface* browser,
   // this opens a reauth tab.
   signin::IdentityManager* identity_manager =
       IdentityManagerFactory::GetForProfile(profile);
-  const AccountInfo account_for_promos =
-      GetSingleAccountForPromos(
-          identity_manager,
-          AccountPreviewDataServiceFactory::GetForProfile(profile));
+  const AccountInfo account_for_promos = signin::GetSingleAccountForPromos(
+      identity_manager,
+      AccountPreviewDataServiceFactory::GetForProfile(profile),
+      g_browser_process->local_state());
   if (account_for_promos.IsEmpty()) {
     // Open a Chrome sign-in tab rather than an "add account" tab, so that the
     // sign-in is handled as a Chrome sign-in and is not intercepted as a web

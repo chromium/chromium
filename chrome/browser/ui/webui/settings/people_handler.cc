@@ -1419,9 +1419,10 @@ base::DictValue PeopleHandler::GetChromeSigninUserChoiceInfo() {
       IdentityManagerFactory::GetForProfile(profile_);
   // Gets the Chrome signed in account or the first signed in account in the
   // cooke jar, refresh token should be available too.
-  AccountInfo account = signin_ui_util::GetSingleAccountForPromos(
+  AccountInfo account = signin::GetSingleAccountForPromos(
       identity_manager,
-      AccountPreviewDataServiceFactory::GetForProfile(profile_));
+      AccountPreviewDataServiceFactory::GetForProfile(profile_),
+      g_browser_process->local_state());
 
   bool should_show_settings = !account.IsEmpty();
 
@@ -1528,9 +1529,10 @@ void PeopleHandler::HandleRecordSigninOffered(const base::ListValue& args) {
 
   auto* identity_manager = IdentityManagerFactory::GetForProfile(profile_);
   signin_metrics::PromoAction promo_action =
-      signin_ui_util::GetSingleAccountForPromos(
+      signin::GetSingleAccountForPromos(
           identity_manager,
-          AccountPreviewDataServiceFactory::GetForProfile(profile_))
+          AccountPreviewDataServiceFactory::GetForProfile(profile_),
+          g_browser_process->local_state())
               .IsEmpty()
           ? signin_metrics::PromoAction::
                 PROMO_ACTION_NEW_ACCOUNT_NO_EXISTING_ACCOUNT

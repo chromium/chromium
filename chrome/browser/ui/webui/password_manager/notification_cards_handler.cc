@@ -10,6 +10,7 @@
 #include "base/functional/bind.h"
 #include "base/values.h"
 #include "build/branding_buildflags.h"
+#include "chrome/browser/browser_process.h"
 #include "chrome/browser/extensions/api/passwords_private/passwords_private_delegate.h"
 #include "chrome/browser/extensions/api/passwords_private/passwords_private_delegate_factory.h"
 #include "chrome/browser/lifetime/application_lifetime.h"
@@ -40,13 +41,13 @@
 #include "chrome/browser/signin/account_preview_data_service_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/signin_ui_util.h"
+#include "components/signin/core/browser/account_list_utils.h"
 #include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #endif
 
 #if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 #include "base/memory/scoped_refptr.h"
-#include "chrome/browser/browser_process.h"
 #include "chrome/browser/ui/webui/password_manager/notification_cards/relaunch_chrome_banner.h"
 #include "components/os_crypt/async/browser/os_crypt_async.h"
 #include "components/os_crypt/async/common/encryptor.h"
@@ -263,9 +264,10 @@ void NotificationCardsHandler::RestartChrome(const base::ListValue& args) {
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
 void NotificationCardsHandler::HandleSignInFromNotificationCard(
     const base::ListValue& args) {
-  AccountInfo account_info = signin_ui_util::GetSingleAccountForPromos(
+  AccountInfo account_info = signin::GetSingleAccountForPromos(
       IdentityManagerFactory::GetForProfile(profile_),
-      AccountPreviewDataServiceFactory::GetForProfile(profile_));
+      AccountPreviewDataServiceFactory::GetForProfile(profile_),
+      g_browser_process->local_state());
   if (!account_info.IsEmpty()) {
     signin_ui_util::SignInFromSingleAccountPromo(
         profile_, account_info.GetCoreAccountInfo(),

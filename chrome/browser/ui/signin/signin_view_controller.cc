@@ -39,6 +39,7 @@
 #include "chrome/browser/ui/webui/signin/signin_utils.h"
 #include "chrome/common/pref_names.h"
 #include "components/prefs/pref_service.h"
+#include "components/signin/core/browser/account_list_utils.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/signin_buildflags.h"
 #include "components/signin/public/base/signin_metrics.h"
@@ -654,10 +655,10 @@ void SigninViewController::MaybeShowChromeSigninDialogForExtensions(
     return;
   }
 
-  AccountInfo account_info_for_promos =
-      signin_ui_util::GetSingleAccountForPromos(
-          IdentityManagerFactory::GetForProfile(GetProfile()),
-          AccountPreviewDataServiceFactory::GetForProfile(GetProfile()));
+  AccountInfo account_info_for_promos = signin::GetSingleAccountForPromos(
+      IdentityManagerFactory::GetForProfile(GetProfile()),
+      AccountPreviewDataServiceFactory::GetForProfile(GetProfile()),
+      g_browser_process->local_state());
   if (account_info_for_promos.IsEmpty()) {
     DVLOG(1) << "The user is not signed in on the web.";
     std::move(on_complete).Run();

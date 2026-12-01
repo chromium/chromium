@@ -77,6 +77,7 @@
 #include "components/autofill/core/common/autofill_features.h"
 #include "components/feature_engagement/public/feature_constants.h"
 #include "components/prefs/pref_service.h"
+#include "components/signin/core/browser/account_list_utils.h"
 #include "components/signin/core/browser/account_preview_data_service.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/signin_metrics.h"
@@ -764,9 +765,9 @@ ProfileMenuView::GetIdentitySectionParams(const ProfileAttributesEntry& entry) {
       }
       signin::AccountPreviewDataService* account_preview_data_service =
           AccountPreviewDataServiceFactory::GetForProfile(&profile());
-      AccountInfo account_info_for_promos =
-          signin_ui_util::GetSingleAccountForPromos(
-              identity_manager, account_preview_data_service);
+      AccountInfo account_info_for_promos = signin::GetSingleAccountForPromos(
+          identity_manager, account_preview_data_service,
+          g_browser_process->local_state());
       signin_metrics::LogSignInOffered(
           access_point,
           account_info_for_promos.IsEmpty()

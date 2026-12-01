@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/views/data_sharing/collaboration_controller_delegate_desktop.h"
 
 #include "build/branding_buildflags.h"
+#include "chrome/browser/browser_process.h"
 #include "chrome/browser/collaboration/collaboration_service_factory.h"
 #include "chrome/browser/signin/account_preview_data_service_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
@@ -29,6 +30,7 @@
 #include "components/collaboration/public/collaboration_service.h"
 #include "components/collaboration/public/service_status.h"
 #include "components/saved_tab_groups/public/tab_group_sync_service.h"
+#include "components/signin/core/browser/account_list_utils.h"
 #include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "ui/base/base_window.h"
@@ -531,10 +533,11 @@ void CollaborationControllerDelegateDesktop::
 
   AccountInfo account_for_promo =
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-      signin_ui_util::GetSingleAccountForPromos(
+      signin::GetSingleAccountForPromos(
           IdentityManagerFactory::GetForProfile(browser_->GetProfile()),
           AccountPreviewDataServiceFactory::GetForProfile(
-              browser_->GetProfile()));
+              browser_->GetProfile()),
+          g_browser_process->local_state());
 #else
       GetAccountInfoFromProfile(browser_->GetProfile());
 #endif

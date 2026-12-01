@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "base/check.h"
+#include "base/check_deref.h"
 #include "build/build_config.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/core/browser/account_preview_data_service.h"
@@ -138,6 +139,15 @@ std::vector<AccountInfo> GetOrderedAccountsForDisplay(
   }
 
   return accounts;
+}
+
+AccountInfo GetSingleAccountForPromos(
+    const IdentityManager* identity_manager,
+    const AccountPreviewDataService* account_preview_data_service,
+    const PrefService* local_state) {
+  std::vector<AccountInfo> accounts = GetOrderedAccountsForDisplay(
+      CHECK_DEREF(identity_manager), account_preview_data_service, local_state);
+  return accounts.empty() ? AccountInfo() : accounts[0];
 }
 
 }  // namespace signin

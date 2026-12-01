@@ -401,5 +401,86 @@ TEST_F(AccountPreviewOrderedAccountsTest,
 }
 #endif
 
+// Verifies that `GetSingleAccountForPromos()` returns an empty `AccountInfo`
+// when no accounts exist.
+TEST_F(AccountPreviewOrderedAccountsTest,
+       GetSingleAccountForPromosEmptyWhenNoAccounts) {
+  EXPECT_TRUE(GetSingleAccountForPromos(identity_manager(), &preview_service_,
+                                        &local_state_)
+                  .IsEmpty());
+}
+
+// Verifies that with no preview preference set (or null preview service),
+// `GetSingleAccountForPromos()` returns the default first account.
+TEST_F(AccountPreviewOrderedAccountsTest,
+       GetSingleAccountForPromosNoPreferredAccountReturnsDefault) {
+  std::vector<AccountInfo> seeded =
+      MakeAccountsAvailableInOrder({kEmail1, kEmail2});
+  ASSERT_EQ(seeded.size(), 2u);
+
+  EXPECT_THAT(GetSingleAccountForPromos(identity_manager(), &preview_service_,
+                                        &local_state_),
+              HasGaiaId(seeded[0].GetGaiaId()));
+  EXPECT_THAT(GetSingleAccountForPromos(
+                  identity_manager(),
+                  /*account_preview_data_service=*/nullptr, &local_state_),
+              HasGaiaId(seeded[0].GetGaiaId()));
+}
+
+// Verifies that when `AccountPreviewDataService` has a preferred account while
+// signed out, `GetSingleAccountForPromos()` returns it.
+TEST_F(AccountPreviewOrderedAccountsTest,
+       GetSingleAccountForPromosPreferredAccountUsedWhenAvailable) {
+  std::vector<AccountInfo> seeded =
+      MakeAccountsAvailableInOrder({kEmail1, kEmail2});
+  ASSERT_EQ(seeded.size(), 2u);
+
+  preview_service_.SetPreferredAccountForSignin(
+      AccountPreviewDataService::AccountPreviewPreference{
+          .gaia_id = seeded[1].GetGaiaId()});
+
+  EXPECT_THAT(GetSingleAccountForPromos(identity_manager(), &preview_service_,
+                                        &local_state_),
+              HasGaiaId(seeded[1].GetGaiaId()));
+  EXPECT_THAT(GetSingleAccountForPromos(
+                  identity_manager(),
+                  /*account_preview_data_service=*/nullptr, &local_state_),
+              HasGaiaId(seeded[0].GetGaiaId()));
+}
+
+// Verifies that an unknown preferred Gaia ID falls back to the default first
+// account.
+TEST_F(AccountPreviewOrderedAccountsTest,
+       GetSingleAccountForPromosPreferredAccountInvalidFallsBackToDefault) {
+  std::vector<AccountInfo> seeded = MakeAccountsAvailableInOrder({kEmail1});
+  ASSERT_EQ(seeded.size(), 1u);
+
+  preview_service_.SetPreferredAccountForSignin(
+      AccountPreviewDataService::AccountPreviewPreference{
+          .gaia_id = GaiaId("unknown_gaia_id")});
+
+  EXPECT_THAT(GetSingleAccountForPromos(identity_manager(), &preview_service_,
+                                        &local_state_),
+              HasGaiaId(seeded[0].GetGaiaId()));
+}
+
+// Verifies that `GetSingleAccountForPromos()` filters out an account disallowed
+// by `prefs::kGoogleServicesUsernamePattern` in `local_state`.
+TEST_F(AccountPreviewOrderedAccountsTest,
+       GetSingleAccountForPromosFiltersDisallowedPreferredAccount) {
+  std::vector<AccountInfo> seeded =
+      MakeAccountsAvailableInOrder({kEmail1, kEmail2});
+  ASSERT_EQ(seeded.size(), 2u);
+
+  local_state_.SetString(prefs::kGoogleServicesUsernamePattern, "acc1@.*");
+  preview_service_.SetPreferredAccountForSignin(
+      AccountPreviewDataService::AccountPreviewPreference{
+          .gaia_id = seeded[1].GetGaiaId()});
+
+  EXPECT_THAT(GetSingleAccountForPromos(identity_manager(), &preview_service_,
+                                        &local_state_),
+              HasGaiaId(seeded[0].GetGaiaId()));
+}
+
 }  // namespace
 }  // namespace signin

@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ui/webui/cr_components/signin/signin_utils_handler.h"
 
+#include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/account_consistency_mode_manager.h"
 #include "chrome/browser/signin/account_preview_data_service_factory.h"
@@ -13,6 +14,7 @@
 #include "chrome/browser/signin/signin_ui_util.h"
 #include "chrome/browser/signin/signin_util.h"
 #include "chrome/browser/sync/sync_service_factory.h"
+#include "components/signin/core/browser/account_list_utils.h"
 #include "components/signin/core/browser/signin_error_controller.h"
 #include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
@@ -139,9 +141,10 @@ void SigninUtilsHandler::RecordSigninOffered(
   auto* identity_manager = IdentityManagerFactory::GetForProfile(profile_);
   CHECK(identity_manager);
   signin_metrics::PromoAction promo_action =
-      signin_ui_util::GetSingleAccountForPromos(
+      signin::GetSingleAccountForPromos(
           identity_manager,
-          AccountPreviewDataServiceFactory::GetForProfile(profile_))
+          AccountPreviewDataServiceFactory::GetForProfile(profile_),
+          g_browser_process->local_state())
               .IsEmpty()
           ? signin_metrics::PromoAction::
                 PROMO_ACTION_NEW_ACCOUNT_NO_EXISTING_ACCOUNT
