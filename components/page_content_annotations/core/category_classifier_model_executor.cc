@@ -7,7 +7,7 @@
 #include <optional>
 #include <vector>
 
-#include "third_party/tflite_support/src/tensorflow_lite_support/cc/task/core/task_utils.h"
+#include "components/optimization_guide/core/inference/tflite_tensor_conversions.h"
 
 namespace page_content_annotations {
 
@@ -20,12 +20,8 @@ bool CategoryClassifierModelExecutor::Preprocess(
   if (input_tensors.size() != 1u) {
     return false;
   }
-  if (input_tensors[0]->type != kTfLiteFloat32) {
-    return false;
-  }
 
-  return tflite::task::core::PopulateTensor<float>(input, input_tensors[0])
-      .ok();
+  return optimization_guide::WriteToTensor<float>(input, input_tensors[0]);
 }
 
 std::optional<CategoryClassifierModelExecutor::ModelOutput>
@@ -34,19 +30,7 @@ CategoryClassifierModelExecutor::Postprocess(
   if (output_tensors.size() != 1u) {
     return std::nullopt;
   }
-  if (output_tensors[0]->type != kTfLiteFloat32) {
-    return std::nullopt;
-  }
-
-  std::vector<float> output;
-  if (!tflite::task::core::PopulateVector<float>(output_tensors[0], &output)
-           .ok()) {
-    return std::nullopt;
-  }
-  if (output.size() != 1u) {
-    return std::nullopt;
-  }
-  return output[0];
+  return optimization_guide::ValueFromTensor<float>(output_tensors[0]);
 }
 
 }  // namespace page_content_annotations

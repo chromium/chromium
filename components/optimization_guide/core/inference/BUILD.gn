@@ -28,6 +28,23 @@ static_library("op_resolver") {
   ]
 }
 
+source_set("tflite_tensor_conversions") {
+  visibility = []
+  visibility = [ "*" ]
+  _configs = configs
+  configs = []
+  configs = [ "//third_party/tflite:tflite_shim_config" ] + _configs
+  sources = [
+    "tflite_tensor_conversions.cc",
+    "tflite_tensor_conversions.h",
+  ]
+  public_deps = [
+    "//base",
+    "//third_party/tflite",
+    "//third_party/tflite:tflite_public_headers",
+  ]
+}
+
 static_library("inference") {
   _configs = configs
   configs = []
@@ -89,8 +106,8 @@ static_library("test_support") {
   ]
   deps = [
     ":inference",
+    ":tflite_tensor_conversions",
     "//base",
-    "//third_party/abseil-cpp:absl",
   ]
 }
 
@@ -104,10 +121,12 @@ source_set("unit_tests") {
     "model_handler_unittest.cc",
     "model_validator_unittest.cc",
     "tflite_model_executor_unittest.cc",
+    "tflite_tensor_conversions_unittest.cc",
   ]
   deps = [
     ":inference",
     ":test_support",
+    ":tflite_tensor_conversions",
     "//base",
     "//base/test:test_support",
     "//components/optimization_guide/core:core_util",

@@ -7,9 +7,9 @@
 #include <memory>
 #include <vector>
 
+#include "base/notreached.h"
 #include "base/task/sequenced_task_runner.h"
 #include "third_party/tflite/src/tensorflow/lite/c/common.h"
-#include "third_party/tflite_support/src/tensorflow_lite_support/cc/task/core/task_utils.h"
 
 namespace optimization_guide {
 
@@ -33,12 +33,11 @@ void ModelValidatorHandler::OnModelExecutionComplete(
 }
 
 void ModelValidatorHandler::OnModelUpdated(
-    optimization_guide::proto::OptimizationTarget optimization_target,
-    base::optional_ref<const optimization_guide::ModelInfo> model_info) {
+    proto::OptimizationTarget optimization_target,
+    base::optional_ref<const ModelInfo> model_info) {
   // First invoke parent to update internal status.
-  optimization_guide::ModelHandler<
-      float, const std::vector<float>&>::OnModelUpdated(optimization_target,
-                                                        model_info);
+  ModelHandler<float, const std::vector<float>&>::OnModelUpdated(
+      optimization_target, model_info);
   // The parent class should always set the model availability to true after
   // having received an updated model.
   DCHECK(ModelAvailable());
@@ -64,13 +63,7 @@ bool ModelValidatorExecutor::Preprocess(
 
 std::optional<float> ModelValidatorExecutor::Postprocess(
     const std::vector<const TfLiteTensor*>& output_tensors) {
-  std::vector<float> data;
-  absl::Status status =
-      tflite::task::core::PopulateVector<float>(output_tensors[0], &data);
-  if (!status.ok()) {
-    NOTREACHED();
-  }
-  return data[0];
+  NOTREACHED();
 }
 
 }  // namespace optimization_guide
