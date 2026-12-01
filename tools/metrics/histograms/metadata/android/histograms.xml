@@ -9313,7 +9313,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Android.WebView.Preconnect.ConnectionDuration{Protocol}"
-    units="ms" expires_after="2027-01-01">
+    units="ms" expires_after="2027-07-01">
   <owner>peconn@chromium.org</owner>
   <owner>src/android_webview/OWNERS</owner>
   <summary>
@@ -9330,7 +9330,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Android.WebView.Preconnect.Event"
-    enum="AndroidWebViewPreconnectEvent" expires_after="2027-01-01">
+    enum="AndroidWebViewPreconnectEvent" expires_after="2027-07-01">
   <owner>peconn@chromium.org</owner>
   <owner>src/android_webview/OWNERS</owner>
   <summary>
@@ -9380,7 +9380,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Android.WebView.Preconnect.SessionCreationTime{Protocol}"
-    units="ms" expires_after="2027-01-01">
+    units="ms" expires_after="2027-07-01">
   <owner>peconn@chromium.org</owner>
   <owner>src/android_webview/OWNERS</owner>
   <summary>
@@ -9401,7 +9401,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Android.WebView.Preconnect.SetupTime{Protocol}" units="ms"
-    expires_after="2027-01-01">
+    expires_after="2027-07-01">
   <owner>peconn@chromium.org</owner>
   <owner>src/android_webview/OWNERS</owner>
   <summary>
