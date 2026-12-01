@@ -15,16 +15,20 @@
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/test_reg_util_win.h"
 #include "base/time/time.h"
 #include "base/version.h"
+#include "base/win/registry.h"
 #include "chrome/updater/app/app_install_progress.h"
 #include "chrome/updater/app/app_install_win_internal.h"
 #include "chrome/updater/branded_constants.h"
 #include "chrome/updater/constants.h"
 #include "chrome/updater/update_service.h"
+#include "chrome/updater/updater_scope.h"
 #include "chrome/updater/util/win_util.h"
 #include "chrome/updater/win/ui/l10n_util.h"
 #include "chrome/updater/win/ui/resources/updater_installer_strings.h"
+#include "chrome/updater/win/win_constants.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
@@ -181,6 +185,7 @@ namespace {
 struct AppInstallWinHandleInstallResultTestCase {
   const std::string name;
   const UpdateService::UpdateState::State state;
+  const bool is_app_installed = false;
   const UpdateService::ErrorCategory error_category =
       UpdateService::ErrorCategory::kNone;
   const int error_code = 0;
@@ -271,7 +276,40 @@ INSTANTIATE_TEST_SUITE_P(
          .expected_completion_code = CompletionCodes::COMPLETION_CODE_ERROR,
          .expected_completion_text =
              base::WideToUTF16(GetLocalizedString(IDS_NO_UPDATE_RESPONSE_BASE)),
-         .expected_app_info = {.is_noupdate = true},
+         .expected_app_info = {.app_id = "test1",
+                               .completion_code =
+                                   CompletionCodes::COMPLETION_CODE_ERROR,
+                               .error_code = GOOPDATE_E_NO_UPDATE_RESPONSE,
+                               .is_noupdate = true},
+         .expected_exit_code = GOOPDATE_E_NO_UPDATE_RESPONSE},
+        // A no-update result reports nothing from the installer.
+        {.name = "NoUpdateWithInstallerResult",
+         .state = UpdateService::UpdateState::State::kNoUpdate,
+         .extra_code1 = 5,
+         .installer_text = "Installer text",
+         .installer_cmd_line = "launch.exe",
+         .expected_completion_code = CompletionCodes::COMPLETION_CODE_ERROR,
+         .expected_completion_text =
+             base::WideToUTF16(GetLocalizedString(IDS_NO_UPDATE_RESPONSE_BASE)),
+         .expected_app_info = {.app_id = "test1",
+                               .completion_code =
+                                   CompletionCodes::COMPLETION_CODE_ERROR,
+                               .error_code = GOOPDATE_E_NO_UPDATE_RESPONSE,
+                               .is_noupdate = true},
+         .expected_exit_code = GOOPDATE_E_NO_UPDATE_RESPONSE},
+        // A no-update result for an installed app has no error code, so the
+        // install exits with `kErrorOk`.
+        {.name = "NoUpdateAppInstalled",
+         .state = UpdateService::UpdateState::State::kNoUpdate,
+         .is_app_installed = true,
+         .expected_completion_code = CompletionCodes::COMPLETION_CODE_ERROR,
+         .expected_completion_text =
+             base::WideToUTF16(GetLocalizedString(IDS_NO_UPDATE_RESPONSE_BASE)),
+         .expected_app_info = {.app_id = "test1",
+                               .completion_code =
+                                   CompletionCodes::COMPLETION_CODE_SUCCESS,
+                               .error_code = kErrorOk,
+                               .is_noupdate = true},
          .expected_exit_code = kErrorOk},
         {.name = "UpdateError",
          .state = UpdateService::UpdateState::State::kUpdateError,
@@ -438,8 +476,8 @@ TEST_P(AppInstallWinHandleInstallResultTest, TestCases) {
   update_state.extra_code1 = GetParam().extra_code1;
   update_state.installer_text = GetParam().installer_text;
   update_state.installer_cmd_line = GetParam().installer_cmd_line;
-  const ObserverCompletionInfo info =
-      HandleInstallResult(update_state, GetParam().lang);
+  const ObserverCompletionInfo info = HandleInstallResult(
+      update_state, GetParam().is_app_installed, GetParam().lang);
   EXPECT_EQ(info.completion_code, GetParam().expected_completion_code);
   EXPECT_EQ(info.completion_text, GetParam().expected_completion_text);
   ASSERT_EQ(info.apps_info.size(), 1u);
@@ -532,6 +570,85 @@ TEST(AppInstallWinMakeOsNotSupportedCompletionInfoTest, ReportsOsNotSupported) {
             CompletionCodes::COMPLETION_CODE_ERROR);
   EXPECT_EQ(info.apps_info[0].error_code, GOOPDATE_E_OS_NOT_SUPPORTED);
   EXPECT_EQ(GetInstallExitCode(info), GOOPDATE_E_OS_NOT_SUPPORTED);
+}
+
+namespace {
+
+class AppInstallWinIsAppInstalledTest
+    : public ::testing::TestWithParam<UpdaterScope> {
+ protected:
+  static constexpr char kAppId[] = "{55d6c27c-8b97-4b76-a691-2df8810004ed}";
+
+  void SetUp() override {
+    ASSERT_NO_FATAL_FAILURE(
+        registry_override_.OverrideRegistry(UpdaterScopeToHKeyRoot(scope_)));
+  }
+
+  // Creates `key_path`, and writes `pv` to it unless `pv` is empty.
+  void WriteVersion(const std::wstring& key_path, const std::wstring& pv) {
+    base::win::RegKey key;
+    ASSERT_EQ(key.Create(UpdaterScopeToHKeyRoot(scope_), key_path.c_str(),
+                         Wow6432(KEY_WRITE)),
+              ERROR_SUCCESS);
+    if (!pv.empty()) {
+      ASSERT_EQ(key.WriteValue(kRegValuePV, pv.c_str()), ERROR_SUCCESS);
+    }
+  }
+
+  const UpdaterScope scope_ = GetParam();
+  registry_util::RegistryOverrideManager registry_override_;
+};
+
+}  // namespace
+
+INSTANTIATE_TEST_SUITE_P(UpdaterScope,
+                         AppInstallWinIsAppInstalledTest,
+                         ::testing::Values(UpdaterScope::kUser,
+                                           UpdaterScope::kSystem));
+
+TEST_P(AppInstallWinIsAppInstalledTest, NotRegistered) {
+  EXPECT_FALSE(IsAppInstalled(scope_, kAppId));
+}
+
+TEST_P(AppInstallWinIsAppInstalledTest, ClientsVersion) {
+  ASSERT_NO_FATAL_FAILURE(WriteVersion(GetAppClientsKey(kAppId), L"1.0.0.0"));
+  EXPECT_TRUE(IsAppInstalled(scope_, kAppId));
+}
+
+TEST_P(AppInstallWinIsAppInstalledTest, ClientsNullVersion) {
+  ASSERT_NO_FATAL_FAILURE(WriteVersion(GetAppClientsKey(kAppId), L"0.0.0.0"));
+  EXPECT_FALSE(IsAppInstalled(scope_, kAppId));
+}
+
+// The `ClientState` version counts if the `Clients` key has no valid version.
+TEST_P(AppInstallWinIsAppInstalledTest, ClientStateVersion) {
+  ASSERT_NO_FATAL_FAILURE(WriteVersion(GetAppClientsKey(kAppId), L"invalid"));
+  ASSERT_NO_FATAL_FAILURE(
+      WriteVersion(GetAppClientStateKey(kAppId), L"1.0.0.0"));
+  EXPECT_TRUE(IsAppInstalled(scope_, kAppId));
+}
+
+TEST_P(AppInstallWinIsAppInstalledTest, ClientStateNullVersion) {
+  ASSERT_NO_FATAL_FAILURE(WriteVersion(GetAppClientsKey(kAppId), L""));
+  ASSERT_NO_FATAL_FAILURE(
+      WriteVersion(GetAppClientStateKey(kAppId), L"0.0.0.0"));
+  EXPECT_FALSE(IsAppInstalled(scope_, kAppId));
+}
+
+// An uninstaller may delete the `Clients` key and leave the `ClientState` key.
+TEST_P(AppInstallWinIsAppInstalledTest, ClientStateVersionWithoutClientsKey) {
+  ASSERT_NO_FATAL_FAILURE(
+      WriteVersion(GetAppClientStateKey(kAppId), L"1.0.0.0"));
+  EXPECT_FALSE(IsAppInstalled(scope_, kAppId));
+}
+
+// A valid null version in `Clients` overrides `ClientState`.
+TEST_P(AppInstallWinIsAppInstalledTest,
+       ClientsNullVersionOverridesClientState) {
+  ASSERT_NO_FATAL_FAILURE(WriteVersion(GetAppClientsKey(kAppId), L"0.0.0.0"));
+  ASSERT_NO_FATAL_FAILURE(
+      WriteVersion(GetAppClientStateKey(kAppId), L"1.0.0.0"));
+  EXPECT_FALSE(IsAppInstalled(scope_, kAppId));
 }
 
 }  // namespace updater

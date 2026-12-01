@@ -679,6 +679,7 @@ inline constexpr base::TimeDelta kAlreadyRunningRetryInitialDelay =
 // The updater keeps these GoogleUpdate error codes for backward compatibility
 // with its callers, such as the update client code in Chrome and the scripts
 // that run installs.
+inline constexpr int GOOPDATE_E_NO_UPDATE_RESPONSE = 0x80040809;
 inline constexpr int GOOPDATE_E_OS_NOT_SUPPORTED = 0x80040811;
 inline constexpr int GOOPDATE_E_APP_INSTALL_DISABLED_BY_POLICY = 0x80040812;
 inline constexpr int GOOPDATE_E_APP_UPDATE_DISABLED_BY_POLICY = 0x80040813;

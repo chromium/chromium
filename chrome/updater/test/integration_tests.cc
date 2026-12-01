@@ -2310,6 +2310,55 @@ TEST_F(IntegrationTest, InstallUpdaterAndTwoApps) {
   ASSERT_NO_FATAL_FAILURE(Uninstall());
 }
 
+// TODO(crbug.com/588180036): Run these tests on macOS and Linux once failed
+// installs exit with an error there.
+#if BUILDFLAG(IS_WIN)
+// An install fails if the update server has no update for an app that isn't
+// installed.
+TEST_F(IntegrationTest, InstallUpdaterAndAppNoUpdate) {
+  ScopedServer test_server(test_commands_);
+  const std::string kAppId = "test";
+  ExpectInstallEvent(test_server, kUpdaterAppId);
+  ASSERT_NO_FATAL_FAILURE(ExpectNoUpdateSequence(test_server, kAppId));
+
+  // The updater uninstalls itself, since it has no apps to manage.
+  ASSERT_NO_FATAL_FAILURE(ExpectUninstallPing(test_server));
+  ASSERT_NO_FATAL_FAILURE(InstallUpdaterAndApp(
+      kAppId, /*is_silent_install=*/true,
+      base::StrCat({"appguid=", kAppId, "&usagestats=1"}),
+      /*child_window_text_to_find=*/{}, /*always_launch_cmd=*/false,
+      /*verify_app_logo_loaded=*/false,
+      /*wait_for_the_installer=*/true,
+      /*expected_exit_code=*/GOOPDATE_E_NO_UPDATE_RESPONSE));
+  ASSERT_NO_FATAL_FAILURE(ExpectNotRegistered(kAppId));
+  ASSERT_TRUE(WaitForUpdaterExit());
+}
+
+// An install of an installed app succeeds if the update server has no update
+// for it.
+TEST_F(IntegrationTest, InstallUpdaterAndAppNoUpdateAppInstalled) {
+  ASSERT_NO_FATAL_FAILURE(Install());
+  ASSERT_NO_FATAL_FAILURE(ExpectInstalled());
+  ASSERT_NO_FATAL_FAILURE(InstallTestApp(kApp1));
+  ASSERT_TRUE(WaitForUpdaterExit());
+
+  ScopedServer test_server(test_commands_);
+  ASSERT_NO_FATAL_FAILURE(ExpectNoUpdateSequence(test_server, kApp1.appid));
+  ASSERT_NO_FATAL_FAILURE(InstallUpdaterAndApp(
+      kApp1.appid, /*is_silent_install=*/true,
+      base::StrCat({"appguid=", kApp1.appid, "&usagestats=1"}),
+      /*child_window_text_to_find=*/{}, /*always_launch_cmd=*/false,
+      /*verify_app_logo_loaded=*/false,
+      /*wait_for_the_installer=*/true,
+      /*expected_exit_code=*/kErrorOk));
+  ASSERT_TRUE(WaitForUpdaterExit());
+  ASSERT_NO_FATAL_FAILURE(ExpectAppInstalled(kApp1.appid, kApp1.v1));
+
+  ASSERT_NO_FATAL_FAILURE(ExpectUninstallPing(test_server));
+  ASSERT_NO_FATAL_FAILURE(Uninstall());
+}
+#endif  // BUILDFLAG(IS_WIN)
+
 TEST_F(IntegrationTest, ReferralId) {
   ScopedServer test_server(test_commands_);
   const std::string kAppId("test");
