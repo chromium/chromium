@@ -14,8 +14,8 @@ import org.chromium.base.ContextUtils;
 import org.chromium.base.Log;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.TraceEvent;
-import org.chromium.base.task.AsyncTask;
 import org.chromium.base.task.PostTask;
+import org.chromium.base.task.SequencedTaskRunner;
 import org.chromium.base.task.TaskTraits;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.NullUnmarked;
@@ -36,6 +36,8 @@ import java.util.function.Function;
     private static final String TAG = "AsyncNotifManager";
 
     private final NotificationManagerCompat mNotificationManager;
+    private final SequencedTaskRunner mTaskRunner =
+            PostTask.createSequencedTaskRunner(TaskTraits.USER_VISIBLE_MAY_BLOCK);
 
     private static @Nullable AsyncNotificationManagerProxyImpl sInstance;
 
@@ -95,7 +97,7 @@ import java.util.function.Function;
 
     @Override
     public void getNotificationChannels(Callback<List<NotificationChannel>> callback) {
-        runAsyncAndReply(
+        runCallableAndReply(
                 "AsyncNotificationManagerProxyImpl.getNotificationChannels",
                 () -> mNotificationManager.getNotificationChannels(),
                 callback,
@@ -104,7 +106,7 @@ import java.util.function.Function;
 
     @Override
     public void getNotificationChannelGroups(Callback<List<NotificationChannelGroup>> callback) {
-        runAsyncAndReply(
+        runCallableAndReply(
                 "AsyncNotificationManagerProxyImpl.getNotificationChannelGroups",
                 () -> mNotificationManager.getNotificationChannelGroups(),
                 callback,
@@ -113,14 +115,14 @@ import java.util.function.Function;
 
     @Override
     public void deleteNotificationChannel(String id) {
-        runAsync(
+        runRunnable(
                 "AsyncNotificationManagerProxyImpl.deleteNotificationChannel",
                 () -> mNotificationManager.deleteNotificationChannel(id));
     }
 
     @Override
     public void deleteAllNotificationChannels(Function<String, Boolean> func) {
-        runAsync(
+        runRunnable(
                 "AsyncNotificationManagerProxyImpl.deleteAllNotificationChannels",
                 () -> {
                     for (NotificationChannel channel :
@@ -169,7 +171,7 @@ import java.util.function.Function;
 
     @Override
     public void getNotificationChannel(String channelId, Callback<NotificationChannel> callback) {
-        runAsyncAndReply(
+        runCallableAndReply(
                 "AsyncNotificationManagerProxyImpl.getNotificationChannel",
                 () -> mNotificationManager.getNotificationChannel(channelId),
                 callback,
@@ -178,7 +180,7 @@ import java.util.function.Function;
 
     @Override
     public void deleteNotificationChannelGroup(String groupId) {
-        runAsync(
+        runRunnable(
                 "AsyncNotificationManagerProxyImpl.deleteNotificationChannelGroup",
                 () -> mNotificationManager.deleteNotificationChannelGroup(groupId));
     }
@@ -199,15 +201,44 @@ import java.util.function.Function;
                 Collections.emptyList());
     }
 
-    /** Helper method to run an runnable inside a scoped event in background. */
+    /** Helper method to run a runnable inside a scoped event synchronously. */
+    @SuppressWarnings("NoDynamicStringsInTraceEventCheck")
+    private void runRunnable(String eventName, Runnable runnable) {
+        try (TraceEvent te = TraceEvent.scoped(eventName)) {
+            runnable.run();
+        } catch (Exception e) {
+            Log.e(TAG, "unable to run a runnable.", e);
+        }
+    }
+
+    /**
+     * Helper method to run a callable inside a scoped event synchronously, and execute callback on
+     * the UI thread.
+     */
+    @SuppressWarnings("NoDynamicStringsInTraceEventCheck")
+    @NullUnmarked // https://github.com/uber/NullAway/issues/1075
+    private <T extends @Nullable Object> void runCallableAndReply(
+            String eventName, Callable<T> callable, Callback<T> callback, T defaultValue) {
+        T result;
+        try (TraceEvent te = TraceEvent.scoped(eventName)) {
+            result = callable.call();
+        } catch (Exception e) {
+            Log.e(TAG, "Unable to call method.", e);
+            result = defaultValue;
+        }
+        T finalResult = result;
+        PostTask.postTask(TaskTraits.UI_DEFAULT, callback.bind(finalResult));
+    }
+
+    /** Helper method to run a runnable inside a scoped event in background. */
     private void runAsync(String eventName, Runnable runnable) {
         runAsync(eventName, runnable, null);
     }
 
-    /** Helper method to run an runnable inside a scoped event in background. */
+    /** Helper method to run a runnable inside a scoped event in background. */
     @SuppressWarnings("NoDynamicStringsInTraceEventCheck")
     private void runAsync(String eventName, Runnable runnable, @Nullable Runnable callback) {
-        AsyncTask.SERIAL_EXECUTOR.execute(
+        mTaskRunner.execute(
                 () -> {
                     try (TraceEvent te = TraceEvent.scoped(eventName)) {
                         runnable.run();
@@ -222,28 +253,24 @@ import java.util.function.Function;
     }
 
     /**
-     * Helper method to run an runnable inside a scoped event in background, and executes callback
-     * on the ui thread.
+     * Helper method to run a callable inside a scoped event in background, and execute callback on
+     * the UI thread.
      */
     @SuppressWarnings("NoDynamicStringsInTraceEventCheck")
     @NullUnmarked // https://github.com/uber/NullAway/issues/1075
     private <T extends @Nullable Object> void runAsyncAndReply(
             String eventName, Callable<T> callable, Callback<T> callback, T defaultValue) {
-        new AsyncTask<@Nullable T>() {
-            @Override
-            protected @Nullable T doInBackground() {
-                try (TraceEvent te = TraceEvent.scoped(eventName)) {
-                    return callable.call();
-                } catch (Exception e) {
-                    Log.e(TAG, "Unable to call method.", e);
-                    return defaultValue;
-                }
-            }
-
-            @Override
-            protected void onPostExecute(@Nullable T result) {
-                callback.onResult(result);
-            }
-        }.executeOnExecutor(AsyncTask.SERIAL_EXECUTOR);
+        mTaskRunner.execute(
+                () -> {
+                    T result;
+                    try (TraceEvent te = TraceEvent.scoped(eventName)) {
+                        result = callable.call();
+                    } catch (Exception e) {
+                        Log.e(TAG, "Unable to call method.", e);
+                        result = defaultValue;
+                    }
+                    T finalResult = result;
+                    PostTask.postTask(TaskTraits.UI_DEFAULT, callback.bind(finalResult));
+                });
     }
 }
