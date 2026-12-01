@@ -522,4 +522,19 @@ ReadableStream* CreateEmptyReadableStream(
   return readable_stream;
 }
 
+ReadableStream* CreateErrorReadableStream(
+    ScriptState* script_state,
+    AIMetrics::AISessionType session_type,
+    mojom::blink::ModelStreamingResponseStatus status,
+    mojom::blink::QuotaErrorInfoPtr quota_error_info) {
+  StreamingResponder* streaming_responder =
+      MakeGarbageCollected<StreamingResponder>(
+          script_state, /*signal=*/nullptr, session_type,
+          /*complete_callback=*/base::DoNothing(),
+          /*overflow_callback=*/base::DoNothing());
+  ReadableStream* readable_stream = streaming_responder->CreateReadableStream();
+  streaming_responder->OnError(status, std::move(quota_error_info));
+  return readable_stream;
+}
+
 }  // namespace blink
