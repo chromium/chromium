@@ -9,7 +9,6 @@
 #include "chrome/browser/lifetime/application_lifetime_desktop.h"
 #include "chrome/browser/themes/chrome_linux_ui_getter.h"
 #include "chrome/browser/themes/theme_service_aura_linux.h"
-#include "chrome/browser/ui/views/chrome_typography_provider.h"
 #include "chrome/browser/ui/views/theme_profile_key.h"
 #include "ui/base/buildflags.h"
 #include "ui/base/cursor/cursor_factory.h"
@@ -53,7 +52,6 @@ class LinuxUiGetterImpl : public ChromeLinuxUiGetter {
 void OnDefaultFontChanged() {
   gfx::PlatformFontSkia::ReloadDefaultFont();
   ui::ResourceBundle::GetSharedInstance().ReloadFonts();
-  ChromeTypographyProvider::ResetCachedLineHeights();
   views::MenuConfig::ReloadInstance();
 }
 

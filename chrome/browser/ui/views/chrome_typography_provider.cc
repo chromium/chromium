@@ -4,8 +4,6 @@
 
 #include "chrome/browser/ui/views/chrome_typography_provider.h"
 
-#include <optional>
-
 #include "build/build_config.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/views/chrome_typography.h"
@@ -24,31 +22,11 @@
 #endif
 
 #if BUILDFLAG(IS_CHROMEOS)
+#include <optional>
+
 // gn check complains on Linux Ozone.
 #include "ash/public/cpp/ash_typography.h"  // nogncheck
 #endif
-
-namespace {
-
-// Line heights derived from the default UI font.
-struct LineHeights {
-  int title = 0;
-  int body_large = 0;
-  int control = 0;
-  int default_height = 0;
-};
-
-std::optional<LineHeights>& GetCachedLineHeights() {
-  static std::optional<LineHeights> line_heights;
-  return line_heights;
-}
-
-}  // namespace
-
-// static
-void ChromeTypographyProvider::ResetCachedLineHeights() {
-  GetCachedLineHeights().reset();
-}
 
 bool ChromeTypographyProvider::StyleAllowedForContext(int context,
                                                       int style) const {
@@ -242,41 +220,29 @@ int ChromeTypographyProvider::GetLineHeightImpl(int context, int style) const {
   // The style of the system font used to determine line heights.
   constexpr int kTemplateStyle = views::style::STYLE_PRIMARY;
 
-  // The cache is cleared by ResetCachedLineHeights() when the default UI font
-  // changes.
-  std::optional<LineHeights>& heights = GetCachedLineHeights();
-  if (!heights.has_value()) {
-    heights = LineHeights{
-        .title = GetFont(views::style::CONTEXT_DIALOG_TITLE, kTemplateStyle)
-                     .GetHeight() -
-                 kTitlePlatformHeight + kTitleHeight,
-        .body_large =
-            GetFont(views::style::CONTEXT_DIALOG_BODY_TEXT, kTemplateStyle)
-                .GetHeight() -
-            kBodyTextLargePlatformHeight + kBodyHeight,
-        .control = GetFont(CONTEXT_DIALOG_BODY_TEXT_SMALL, kTemplateStyle)
-                       .GetHeight() -
-                   kBodyTextSmallPlatformHeight + kControlHeight,
-        .default_height =
-            GetFont(CONTEXT_DIALOG_BODY_TEXT_SMALL, kTemplateStyle)
-                .GetHeight() -
-            kBodyTextSmallPlatformHeight + kBodyHeight,
-    };
-  }
-
+  // ui::ResourceBundle caches the font lists and gfx::FontList caches their
+  // heights, so these are cheap to compute, and they follow font reloads.
   switch (context) {
     case views::style::CONTEXT_BUTTON:
     case views::style::CONTEXT_BUTTON_MD:
     case views::style::CONTEXT_TEXTFIELD:
     case CONTEXT_TOOLBAR_BUTTON:
-      return heights->control;
+      return GetFont(CONTEXT_DIALOG_BODY_TEXT_SMALL, kTemplateStyle)
+                 .GetHeight() -
+             kBodyTextSmallPlatformHeight + kControlHeight;
     case views::style::CONTEXT_DIALOG_TITLE:
-      return heights->title;
+      return GetFont(views::style::CONTEXT_DIALOG_TITLE, kTemplateStyle)
+                 .GetHeight() -
+             kTitlePlatformHeight + kTitleHeight;
     case views::style::CONTEXT_DIALOG_BODY_TEXT:
     case views::style::CONTEXT_TABLE_ROW:
     case CONTEXT_TAB_HOVER_CARD_TITLE:
-      return heights->body_large;
+      return GetFont(views::style::CONTEXT_DIALOG_BODY_TEXT, kTemplateStyle)
+                 .GetHeight() -
+             kBodyTextLargePlatformHeight + kBodyHeight;
     default:
-      return heights->default_height;
+      return GetFont(CONTEXT_DIALOG_BODY_TEXT_SMALL, kTemplateStyle)
+                 .GetHeight() -
+             kBodyTextSmallPlatformHeight + kBodyHeight;
   }
 }

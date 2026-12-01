@@ -699,8 +699,10 @@ gfx::Size QtUi::GetPdfPaperSize(printing::PrintingContextLinux* context) {
 #endif
 
 void QtUi::FontChanged() {
-  set_default_font_settings(std::nullopt);
   font_params_ = std::nullopt;
+  if (UpdateDefaultFont()) {
+    native_theme_->NotifyOnNativeThemeUpdated();
+  }
 }
 
 void QtUi::ThemeChanged() {

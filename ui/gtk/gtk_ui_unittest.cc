@@ -115,6 +115,30 @@ TEST_F(GtkUiTest, DefaultFontFollowsGtkFontName) {
   EXPECT_GT(gtk_ui->GetDefaultFontDescription().size_pixels, small_size);
 }
 
+// A theme change re-queries the device scale factor and the default font. Font
+// changes after it should still notify.
+TEST_F(GtkUiTest, DefaultFontFollowsGtkFontNameAfterThemeChange) {
+  SetGtkFontName("Sans 10");
+
+  StubLinuxUiDelegate delegate;
+  std::unique_ptr<ui::LinuxUiAndTheme> gtk_ui = BuildGtkUi();
+  ASSERT_TRUE(gtk_ui->Initialize());
+
+  int font_changed_count = 0;
+  base::CallbackListSubscription subscription =
+      gtk_ui->RegisterDefaultFontChangedCallback(
+          base::BindLambdaForTesting([&] { ++font_changed_count; }));
+  const int small_size = gtk_ui->GetDefaultFontDescription().size_pixels;
+  ASSERT_GT(small_size, 0);
+
+  g_object_notify(G_OBJECT(settings_.get()), "gtk-theme-name");
+  EXPECT_EQ(font_changed_count, 0);
+
+  SetGtkFontName("Sans 20");
+  EXPECT_EQ(font_changed_count, 1);
+  EXPECT_GT(gtk_ui->GetDefaultFontDescription().size_pixels, small_size);
+}
+
 // When the font scale isn't part of the device scale factor (as with the stub
 // platform, or Wayland with kWaylandTextScaleTextOnly), changing the text
 // scaling factor should scale the default UI font, not the display.
