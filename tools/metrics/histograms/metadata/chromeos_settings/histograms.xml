@@ -193,9 +193,10 @@ incoming reviews. Googlers can read more about this at go/gwsq-gerrit.
 
 <histogram name="ChromeOS.Settings.Bluetooth.BluetoothOnOff"
     enum="BooleanToggled" expires_after="2027-10-19">
-  <owner>wesokuhara@google.com</owner>
-  <owner>xiaohuic@chromium.org</owner>
+  <owner>agawronska@google.com</owner>
+  <owner>khorimoto@chromium.org</owner>
   <owner>cros-settings@google.com</owner>
+  <component>1246152</component>
   <summary>
     Records when users change the kBluetoothOnOff setting on the Bluetooth page.
   </summary>
@@ -203,9 +204,10 @@ incoming reviews. Googlers can read more about this at go/gwsq-gerrit.
 
 <histogram name="ChromeOS.Settings.BlurredWindowDuration" units="ms"
     expires_after="2027-10-19">
-  <owner>wesokuhara@google.com</owner>
-  <owner>xiaohuic@chromium.org</owner>
+  <owner>agawronska@google.com</owner>
+  <owner>khorimoto@chromium.org</owner>
   <owner>cros-settings@google.com</owner>
+  <component>1246152</component>
   <summary>
     The amount of time between when the settings window becomes blurred and when
     the user focuses it again.
@@ -608,9 +610,10 @@ incoming reviews. Googlers can read more about this at go/gwsq-gerrit.
 
 <histogram name="ChromeOS.Settings.LoadCompletedTime" units="ms"
     expires_after="2027-10-19">
-  <owner>wesokuhara@google.com</owner>
-  <owner>xiaohuic@chromium.org</owner>
+  <owner>agawronska@google.com</owner>
+  <owner>khorimoto@chromium.org</owner>
   <owner>cros-settings@google.com</owner>
+  <component>1246152</component>
   <improvement direction="LOWER_IS_BETTER"/>
   <summary>
     The amount of time between the RenderFrameHost StartProvisionalLoad and
@@ -620,9 +623,10 @@ incoming reviews. Googlers can read more about this at go/gwsq-gerrit.
 
 <histogram name="ChromeOS.Settings.LoadDocumentTime" units="ms"
     expires_after="2027-10-19">
-  <owner>wesokuhara@google.com</owner>
-  <owner>xiaohuic@chromium.org</owner>
+  <owner>agawronska@google.com</owner>
+  <owner>khorimoto@chromium.org</owner>
   <owner>cros-settings@google.com</owner>
+  <component>1246152</component>
   <improvement direction="LOWER_IS_BETTER"/>
   <summary>
     The amount of time between the RenderFrameHost StartProvisionalLoad and
@@ -682,9 +686,10 @@ incoming reviews. Googlers can read more about this at go/gwsq-gerrit.
 
 <histogram name="ChromeOS.Settings.NumCharsOfQueries" units="characters"
     expires_after="2027-10-19">
-  <owner>wesokuhara@google.com</owner>
-  <owner>xiaohuic@chromium.org</owner>
+  <owner>agawronska@google.com</owner>
+  <owner>khorimoto@chromium.org</owner>
   <owner>cros-settings@google.com</owner>
+  <component>1246152</component>
   <summary>
     The number of characters for queries used to fetch results from the Settings
     Search Mojo API.
@@ -693,9 +698,10 @@ incoming reviews. Googlers can read more about this at go/gwsq-gerrit.
 
 <histogram name="ChromeOS.Settings.NumClicksUntilChange{OsSettingsChangeType}"
     units="clicks" expires_after="2027-10-19">
-  <owner>wesokuhara@google.com</owner>
-  <owner>xiaohuic@chromium.org</owner>
+  <owner>agawronska@google.com</owner>
+  <owner>khorimoto@chromium.org</owner>
   <owner>cros-settings@google.com</owner>
+  <component>1246152</component>
   <summary>
     The number of clicks before changing a setting. {OsSettingsChangeType}
   </summary>
@@ -704,9 +710,10 @@ incoming reviews. Googlers can read more about this at go/gwsq-gerrit.
 <histogram
     name="ChromeOS.Settings.NumNavigationsUntilChange{OsSettingsChangeType}"
     units="navigations" expires_after="2027-10-19">
-  <owner>wesokuhara@google.com</owner>
-  <owner>xiaohuic@chromium.org</owner>
+  <owner>agawronska@google.com</owner>
+  <owner>khorimoto@chromium.org</owner>
   <owner>cros-settings@google.com</owner>
+  <component>1246152</component>
   <summary>
     The number of navigations before changing a setting. {OsSettingsChangeType}
   </summary>
@@ -715,9 +722,10 @@ incoming reviews. Googlers can read more about this at go/gwsq-gerrit.
 <histogram
     name="ChromeOS.Settings.NumSearchesUntilChange{OsSettingsChangeType}"
     units="searches" expires_after="2027-10-19">
-  <owner>wesokuhara@google.com</owner>
-  <owner>xiaohuic@chromium.org</owner>
+  <owner>agawronska@google.com</owner>
+  <owner>khorimoto@chromium.org</owner>
   <owner>cros-settings@google.com</owner>
+  <component>1246152</component>
   <summary>
     The number of searches before changing a setting. {OsSettingsChangeType}
   </summary>
@@ -725,9 +733,10 @@ incoming reviews. Googlers can read more about this at go/gwsq-gerrit.
 
 <histogram name="ChromeOS.Settings.NumSearchResultsFetched" units="results"
     expires_after="2027-10-19">
-  <owner>wesokuhara@google.com</owner>
-  <owner>xiaohuic@chromium.org</owner>
+  <owner>agawronska@google.com</owner>
+  <owner>khorimoto@chromium.org</owner>
   <owner>cros-settings@google.com</owner>
+  <component>1246152</component>
   <summary>
     The number of search results fetched each time a successful search request
     is made to the Settings Search Mojo API.
@@ -736,9 +745,10 @@ incoming reviews. Googlers can read more about this at go/gwsq-gerrit.
 
 <histogram
     name="ChromeOS.Settings.NumUniqueSettingsChanged.DeviceLifetime2.{Time}"
-    units="Unique Setting(s) Changed" expires_after="2027-01-10">
-  <owner>wesokuhara@google.com</owner>
+    units="Unique Setting(s) Changed" expires_after="2027-10-19">
+  <owner>agawronska@google.com</owner>
   <owner>cros-settings@google.com</owner>
+  <component>1246152</component>
   <summary>
     Records the total number of unique settings changed by a user over a
     device's lifetime, regardless of whether they have changed a unique Setting
@@ -759,8 +769,9 @@ incoming reviews. Googlers can read more about this at go/gwsq-gerrit.
 
 <histogram name="ChromeOS.Settings.NumUniqueSettingsChanged.PerSession"
     units="UniqueChanges" expires_after="2027-10-19">
-  <owner>wesokuhara@google.com</owner>
+  <owner>agawronska@google.com</owner>
   <owner>cros-settings@google.com</owner>
+  <component>1246152</component>
   <summary>
     Records the number of unique settings changed by a user between opening and
     closing the settings app. Records on each window close.
@@ -781,9 +792,10 @@ incoming reviews. Googlers can read more about this at go/gwsq-gerrit.
 
 <histogram name="ChromeOS.Settings.PathVisited"
     enum="WebUIOSSettingsPathHashes" expires_after="2027-05-23">
-  <owner>wesokuhara@google.com</owner>
-  <owner>xiaohuic@chromium.org</owner>
+  <owner>agawronska@google.com</owner>
+  <owner>khorimoto@chromium.org</owner>
   <owner>cros-settings@google.com</owner>
+  <component>1246152</component>
   <summary>
     Paths visited within chrome://os-settings. For evaluating popularity and
     priorities for OS Settings UI.
@@ -792,9 +804,10 @@ incoming reviews. Googlers can read more about this at go/gwsq-gerrit.
 
 <histogram name="ChromeOS.Settings.People.AddAccountCount" units="accounts"
     expires_after="2027-10-19">
-  <owner>wesokuhara@google.com</owner>
-  <owner>xiaohuic@chromium.org</owner>
+  <owner>agawronska@google.com</owner>
+  <owner>khorimoto@chromium.org</owner>
   <owner>cros-settings@google.com</owner>
+  <component>1246152</component>
   <summary>
     Records when users click the Add Account button on the People page. The
     number of the account that would be added is saved, e.g. a sample of 2 means
@@ -859,9 +872,10 @@ incoming reviews. Googlers can read more about this at go/gwsq-gerrit.
 
 <histogram name="ChromeOS.Settings.SearchLatency" units="ms"
     expires_after="2027-10-19">
-  <owner>wesokuhara@google.com</owner>
-  <owner>xiaohuic@chromium.org</owner>
+  <owner>agawronska@google.com</owner>
+  <owner>khorimoto@chromium.org</owner>
   <owner>cros-settings@google.com</owner>
+  <component>1246152</component>
   <summary>
     The time fetching search results from the Settings Search Mojo API. Recorded
     when getSearchHandler().search() completes.
@@ -870,9 +884,10 @@ incoming reviews. Googlers can read more about this at go/gwsq-gerrit.
 
 <histogram name="ChromeOS.Settings.SearchRequests"
     enum="OsSettingSearchRequestTypes" expires_after="2027-05-23">
-  <owner>wesokuhara@google.com</owner>
-  <owner>xiaohuic@chromium.org</owner>
+  <owner>agawronska@google.com</owner>
+  <owner>khorimoto@chromium.org</owner>
   <owner>cros-settings@google.com</owner>
+  <component>1246152</component>
   <summary>
     The number of search requests made to the Settings Search Mojo API. For
     search requests that succeeded with a response, the number of search
@@ -884,9 +899,10 @@ incoming reviews. Googlers can read more about this at go/gwsq-gerrit.
 
 <histogram name="ChromeOS.Settings.SearchRequestsPerSession"
     units="mojo search requests" expires_after="2027-03-14">
-  <owner>wesokuhara@google.com</owner>
-  <owner>xiaohuic@chromium.org</owner>
+  <owner>agawronska@google.com</owner>
+  <owner>khorimoto@chromium.org</owner>
   <owner>cros-settings@google.com</owner>
+  <component>1246152</component>
   <summary>
     The number of search requests made to the Settings Search Mojo API in one
     session of the settings app.
@@ -905,9 +921,10 @@ incoming reviews. Googlers can read more about this at go/gwsq-gerrit.
 
 <histogram name="ChromeOS.Settings.SearchResultSectionSelected"
     enum="OsSettingsSection" expires_after="2027-05-23">
-  <owner>wesokuhara@google.com</owner>
-  <owner>xiaohuic@chromium.org</owner>
+  <owner>agawronska@google.com</owner>
+  <owner>khorimoto@chromium.org</owner>
   <owner>cros-settings@google.com</owner>
+  <component>1246152</component>
   <summary>
     Section search results clicked by user in the OS settings search box.
   </summary>
@@ -915,9 +932,10 @@ incoming reviews. Googlers can read more about this at go/gwsq-gerrit.
 
 <histogram name="ChromeOS.Settings.SearchResultSettingSelected"
     enum="OsSetting" expires_after="2027-04-11">
-  <owner>wesokuhara@google.com</owner>
-  <owner>xiaohuic@chromium.org</owner>
+  <owner>agawronska@google.com</owner>
+  <owner>khorimoto@chromium.org</owner>
   <owner>cros-settings@google.com</owner>
+  <component>1246152</component>
   <summary>
     Setting search results clicked by user in the OS settings search box.
   </summary>
@@ -925,9 +943,10 @@ incoming reviews. Googlers can read more about this at go/gwsq-gerrit.
 
 <histogram name="ChromeOS.Settings.SearchResultSubpageSelected"
     enum="OsSettingsSubpage" expires_after="2027-10-19">
-  <owner>wesokuhara@google.com</owner>
-  <owner>xiaohuic@chromium.org</owner>
+  <owner>agawronska@google.com</owner>
+  <owner>khorimoto@chromium.org</owner>
   <owner>cros-settings@google.com</owner>
+  <component>1246152</component>
   <summary>
     Subpage search results clicked by user in the OS settings search box.
   </summary>
@@ -935,9 +954,10 @@ incoming reviews. Googlers can read more about this at go/gwsq-gerrit.
 
 <histogram name="ChromeOS.Settings.SearchResultTypeSelected"
     enum="OsSettingsSearchResultType" expires_after="2027-05-23">
-  <owner>wesokuhara@google.com</owner>
-  <owner>xiaohuic@chromium.org</owner>
+  <owner>agawronska@google.com</owner>
+  <owner>khorimoto@chromium.org</owner>
   <owner>cros-settings@google.com</owner>
+  <component>1246152</component>
   <summary>
     Type of search results clicked by user in the OS settings search box.
   </summary>
@@ -945,9 +965,10 @@ incoming reviews. Googlers can read more about this at go/gwsq-gerrit.
 
 <histogram name="ChromeOS.Settings.SettingChanged" enum="OsSetting"
     expires_after="2027-10-19">
-  <owner>wesokuhara@google.com</owner>
-  <owner>xiaohuic@chromium.org</owner>
+  <owner>agawronska@google.com</owner>
+  <owner>khorimoto@chromium.org</owner>
   <owner>cros-settings@google.com</owner>
+  <component>1246152</component>
   <summary>
     Records the the setting id when the user changes a setting. Note that some
     of the values of the OsSetting enum aren't strictly settings (such as
@@ -978,9 +999,10 @@ incoming reviews. Googlers can read more about this at go/gwsq-gerrit.
 
 <histogram name="ChromeOS.Settings.TimeUntilChange{OsSettingsChangeType}"
     units="ms" expires_after="2027-10-19">
-  <owner>wesokuhara@google.com</owner>
-  <owner>xiaohuic@chromium.org</owner>
+  <owner>agawronska@google.com</owner>
+  <owner>khorimoto@chromium.org</owner>
   <owner>cros-settings@google.com</owner>
+  <component>1246152</component>
   <summary>
     The time spent on the settings page before changing a setting.
     {OsSettingsChangeType}
@@ -989,9 +1011,10 @@ incoming reviews. Googlers can read more about this at go/gwsq-gerrit.
 
 <histogram name="ChromeOS.Settings.TimeUntilInteractive" units="ms"
     expires_after="2027-03-14">
-  <owner>wesokuhara@google.com</owner>
-  <owner>xiaohuic@chromium.org</owner>
+  <owner>agawronska@google.com</owner>
+  <owner>khorimoto@chromium.org</owner>
   <owner>cros-settings@google.com</owner>
+  <component>1246152</component>
   <summary>
     The time until the ChromeOS Settings WebUI is loaded, rendered, and
     interactive for users (as in they can change a setting). Automatically
@@ -1001,9 +1024,10 @@ incoming reviews. Googlers can read more about this at go/gwsq-gerrit.
 
 <histogram name="ChromeOS.Settings.UserActionOnSearchResultsShown"
     enum="OsSettingSearchBoxUserAction" expires_after="2027-10-19">
-  <owner>wesokuhara@google.com</owner>
-  <owner>xiaohuic@chromium.org</owner>
+  <owner>agawronska@google.com</owner>
+  <owner>khorimoto@chromium.org</owner>
   <owner>cros-settings@google.com</owner>
+  <component>1246152</component>
   <summary>
     The user action taken when search results exist and are displayed.
   </summary>
@@ -1036,9 +1060,10 @@ incoming reviews. Googlers can read more about this at go/gwsq-gerrit.
 
 <histogram name="ChromeOS.Settings.WindowOpenDuration" units="ms"
     expires_after="2027-10-19">
-  <owner>wesokuhara@google.com</owner>
-  <owner>xiaohuic@chromium.org</owner>
+  <owner>agawronska@google.com</owner>
+  <owner>khorimoto@chromium.org</owner>
   <owner>cros-settings@google.com</owner>
+  <component>1246152</component>
   <summary>
     The amount of time between when a Chrome OS settings window is opened and
     when it is closed.
@@ -1047,8 +1072,9 @@ incoming reviews. Googlers can read more about this at go/gwsq-gerrit.
 
 <histogram name="ChromeOS.Settings.WindowTotalActiveDuration" units="ms"
     expires_after="2027-10-19">
-  <owner>wesokuhara@google.com</owner>
+  <owner>agawronska@google.com</owner>
   <owner>cros-settings@google.com</owner>
+  <component>1246152</component>
   <summary>
     The total time the Settings window is active in a session. The timer starts
     once the user opens the page and stops once closed. If the user navigates to
