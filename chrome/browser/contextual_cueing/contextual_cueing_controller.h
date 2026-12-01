@@ -319,6 +319,8 @@ class ContextualCueingController : public TabListInterfaceObserver {
       scoped_unowned_user_data_;
 
   base::WeakPtrFactory<ContextualCueingController> weak_ptr_factory_{this};
+  base::WeakPtrFactory<ContextualCueingController> evaluation_weak_ptr_factory_{
+      this};
 };
 
 }  // namespace contextual_cueing

@@ -4110,5 +4110,57 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingControllerHistoricalTabsBrowserTest,
       kMaxNumHistoricalTabs.Get(), 1);
 }
 
+class PendingCheckCueTarget : public TestCueTarget {
+ public:
+  void CheckEligibility(base::WeakPtr<content::WebContents> web_contents,
+                        CueIntrusiveness intrusiveness,
+                        EligibilityCallback callback) override {
+    if (pending_callback_) {
+      // Simulate GlicCueTabState::CancelPendingCheck() cancelling the earlier
+      // check with eligible=false when a new evaluation begins.
+      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE, base::BindOnce(std::move(pending_callback_), false,
+                                    ContentGenerator()));
+      pending_callback_ = std::move(callback);
+      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE, base::BindOnce(std::move(pending_callback_), true,
+                                    ContentGenerator()));
+      return;
+    }
+    pending_callback_ = std::move(callback);
+  }
+
+ private:
+  EligibilityCallback pending_callback_;
+};
+
+IN_PROC_BROWSER_TEST_F(ContextualCueingControllerBrowserTest,
+                       SupersededEvaluateCuesDoesNotRecordIneligible) {
+  set_default_target_eligible(false);
+  ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
+      browser(), GURL("https://www.activetab.com/abc"),
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
+  base::RunLoop().RunUntilIdle();
+
+  auto pending_target = std::make_unique<PendingCheckCueTarget>();
+  pending_target->eligible = true;
+  contextual_cueing_controller()->RegisterCueTarget(CueTargetType::kGlic,
+                                                    std::move(pending_target));
+
+  base::HistogramTester histogram_tester;
+  SeedExecutionResult(MakeCompleteResponse());
+
+  // Start a first evaluation that stays pending, then immediately supersede it.
+  contextual_cueing_controller()->EvaluateCues();
+  contextual_cueing_controller()->EvaluateCues();
+
+  optimization_guide::RetryForHistogramUntilCountReached(
+      &histogram_tester, "ContextualCueing.V2.Decision", 1);
+
+  histogram_tester.ExpectUniqueSample("ContextualCueing.V2.Decision",
+                                      ContextualCueingDecision::kSuccess, 1);
+}
+
 }  // namespace
 }  // namespace contextual_cueing

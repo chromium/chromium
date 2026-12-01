@@ -71,6 +71,7 @@ void ContextualCueingWebContentsObserver::DidFinishNavigation(
     }
     if (navigation_handle->IsServedFromBackForwardCache() ||
         navigation_handle->IsSameDocument()) {
+      should_evaluate_cues_on_load_ = false;
       controller->EvaluateCues();
     } else {
       should_evaluate_cues_on_load_ = true;
