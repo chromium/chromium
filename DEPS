@@ -1838,7 +1838,7 @@ deps = {
   },
 
   'src/ios/third_party/edo/src': {
-      'url': Var('chromium_git') + '/external/github.com/google/eDistantObject.git' + '@' + 'd312e506a0b3ccba3276a806a6df6c65848fc078',
+      'url': Var('chromium_git') + '/external/github.com/google/eDistantObject.git' + '@' + 'f49e0b81d92a6b4d706ed3ed0e7ad90db6ff47af',
       'condition': 'checkout_ios',
   },
 
