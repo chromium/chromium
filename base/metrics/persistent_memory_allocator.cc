@@ -370,19 +370,24 @@ PersistentMemoryAllocator::PersistentMemoryAllocator(Memory memory,
 
     // This block is only executed when a completely new memory segment is
     // being initialized. It's unshared and single-threaded...
-    volatile BlockHeader* const first_block =
-        UNSAFE_TODO(reinterpret_cast<volatile BlockHeader*>(
-            mem_base_ + sizeof(SharedMetadata)));
-    if (shared_meta()->cookie != 0 || shared_meta()->size != 0 ||
+    bool is_corrupt =
+        shared_meta()->cookie != 0 || shared_meta()->size != 0 ||
         shared_meta()->version != 0 ||
         shared_meta()->freeptr.load(std::memory_order_relaxed) != 0 ||
         shared_meta()->flags.load(std::memory_order_relaxed) != 0 ||
         shared_meta()->id != 0 || shared_meta()->name != 0 ||
         shared_meta()->tailptr != 0 || shared_meta()->queue.cookie != 0 ||
-        shared_meta()->queue.next.load(std::memory_order_relaxed) != 0 ||
-        first_block->size != 0 || first_block->cookie != 0 ||
-        first_block->type_id.load(std::memory_order_relaxed) != 0 ||
-        first_block->next != 0) {
+        shared_meta()->queue.next.load(std::memory_order_relaxed) != 0;
+    if (!is_corrupt &&
+        mem_size_ >= sizeof(SharedMetadata) + sizeof(BlockHeader)) {
+      volatile BlockHeader* const first_block =
+          UNSAFE_TODO(reinterpret_cast<volatile BlockHeader*>(
+              mem_base_ + sizeof(SharedMetadata)));
+      is_corrupt = first_block->size != 0 || first_block->cookie != 0 ||
+                   first_block->type_id.load(std::memory_order_relaxed) != 0 ||
+                   first_block->next != 0;
+    }
+    if (is_corrupt) {
       // ...or something malicious has been playing with the metadata.
       CHECK(allow_write_for_set_corrupt);
       SetCorrupt(allow_write_for_set_corrupt);

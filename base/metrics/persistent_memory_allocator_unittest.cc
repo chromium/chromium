@@ -700,6 +700,69 @@ TEST_F(PersistentMemoryAllocatorTest, MaliciousTest) {
   *header1 = original_size1;
 }
 
+// Constructing a kReadWrite allocator with 64 <= size < 80 (large enough for
+// SharedMetadata, too small for a following BlockHeader) must not read past
+// the end of the buffer.
+TEST_F(PersistentMemoryAllocatorTest, SmallReadWriteSegment) {
+  // Use exact-size uint64_t heap arrays so both kAllocAlignment (8 bytes) and
+  // ASan redzones immediately after the segment are guaranteed.
+  for (size_t size : {size_t{64}, size_t{72}}) {
+    SCOPED_TRACE(StringPrintf("size=%zu", size));
+    ASSERT_EQ(0U, size % sizeof(uint64_t));
+
+    // Clean (zeroed) segment initializes without reading out of bounds.
+    auto clean_buffer = HeapArray<uint64_t>::WithSize(size / sizeof(uint64_t));
+    ASSERT_TRUE(PersistentMemoryAllocator::IsMemoryAcceptable(
+        clean_buffer.data(), size, /*page_size=*/0, /*readonly=*/false));
+    PersistentMemoryAllocator clean_allocator(
+        clean_buffer.data(), size, /*page_size=*/0, TEST_ID, "",
+        PersistentMemoryAllocator::kReadWrite);
+    EXPECT_FALSE(clean_allocator.IsCorrupt());
+    EXPECT_EQ(TEST_ID, clean_allocator.Id());
+    EXPECT_EQ(PersistentMemoryAllocator::MEMORY_INITIALIZED,
+              clean_allocator.GetMemoryState());
+    EXPECT_EQ(0U, clean_allocator.Allocate(1, 1));
+    EXPECT_TRUE(clean_allocator.IsFull());
+    PersistentMemoryAllocator::MemoryInfo meminfo;
+    clean_allocator.GetMemoryInfo(&meminfo);
+    EXPECT_EQ(size, meminfo.total);
+    EXPECT_EQ(0U, meminfo.free);
+    PersistentMemoryAllocator::Iterator iter(&clean_allocator);
+    uint32_t type = 0;
+    EXPECT_EQ(0U, iter.GetNext(&type));
+
+    // Clean segment with a non-empty name fails to allocate the name cleanly
+    // without corruption or out-of-bounds access.
+    auto named_buffer = HeapArray<uint64_t>::WithSize(size / sizeof(uint64_t));
+    PersistentMemoryAllocator named_allocator(
+        named_buffer.data(), size, /*page_size=*/0, TEST_ID, "Name",
+        PersistentMemoryAllocator::kReadWrite);
+    EXPECT_FALSE(named_allocator.IsCorrupt());
+    EXPECT_TRUE(named_allocator.IsFull());
+    EXPECT_TRUE(named_allocator.Name().empty());
+
+    // Dirty metadata is still detected as corrupt without reading out of
+    // bounds.
+    auto dirty_buffer = HeapArray<uint64_t>::WithSize(size / sizeof(uint64_t));
+    dirty_buffer[0] = 1;
+    PersistentMemoryAllocator dirty_allocator(
+        dirty_buffer.data(), size, /*page_size=*/0, TEST_ID, "",
+        PersistentMemoryAllocator::kReadWrite);
+    EXPECT_TRUE(dirty_allocator.IsCorrupt());
+  }
+
+  // At 80 bytes (sizeof(SharedMetadata) + sizeof(BlockHeader)), non-zero bytes
+  // in the first block header must still mark the allocator as corrupt.
+  constexpr size_t kMinSizeWithFirstBlock = 80;
+  auto dirty_first_block =
+      HeapArray<uint64_t>::WithSize(kMinSizeWithFirstBlock / sizeof(uint64_t));
+  dirty_first_block[8] = 1;  // Byte offset 64 (first BlockHeader).
+  PersistentMemoryAllocator allocator(
+      dirty_first_block.data(), kMinSizeWithFirstBlock, /*page_size=*/0,
+      TEST_ID, "", PersistentMemoryAllocator::kReadWrite);
+  EXPECT_TRUE(allocator.IsCorrupt());
+}
+
 //----- LocalPersistentMemoryAllocator -----------------------------------------
 
 TEST(LocalPersistentMemoryAllocatorTest, CreationTest) {

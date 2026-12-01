@@ -44,14 +44,6 @@ DEFINE_LLVM_FUZZER_TEST_ONE_INPUT_SPAN(base::span<const uint8_t> data) {
     return 0;
   }
 
-  // When `access_mode == kReadWrite`, the constructor will write into a new
-  // memory segment if `cookie != kGlobalCookie`. In `kReadWrite` mode, ensure
-  // memory segment is large enough for `SharedMetadata + BlockHeader`.
-  if (access_mode == base::PersistentMemoryAllocator::kReadWrite &&
-      data_copy.size() < 80) {
-    return 0;
-  }
-
   std::unique_ptr<base::PersistentMemoryAllocator> memory_allocator =
       std::make_unique<base::PersistentMemoryAllocator>(
           data_copy.data(), data_copy.size(), /*page_size=*/0, /*id=*/0,
