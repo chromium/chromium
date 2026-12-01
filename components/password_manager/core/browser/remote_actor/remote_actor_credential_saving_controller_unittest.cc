@@ -14,6 +14,7 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/test/bind.h"
 #include "base/test/gmock_callback_support.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
@@ -61,6 +62,12 @@ using NewCredentialParameters =
 using ShareParameters = RemoteActorCredentialSharingService::ShareParameters;
 
 constexpr char kTaskId[] = "task_id_123";
+constexpr char kResultHistogram[] =
+    "PasswordManager.RemoteActorCredentialSaving.Result";
+constexpr char kGeminiResultHistogram[] =
+    "PasswordManager.RemoteActorCredentialSaving.Gemini.Result";
+constexpr char kSearchResultHistogram[] =
+    "PasswordManager.RemoteActorCredentialSaving.Search.Result";
 
 StoredCredential MakeCredential(std::string_view url_spec,
                                 std::u16string_view username = u"alice",
@@ -817,6 +824,355 @@ TEST_F(RemoteActorCredentialSavingControllerTest,
             RemoteActorCredentialSavingResult::kSuccess);
   EXPECT_THAT(GetAllLoginsSync(account_store_.get())["https://example.com/"],
               SizeIs(1));
+}
+
+TEST_F(RemoteActorCredentialSavingControllerTest,
+       RecordsAggregatePerActorAndSaveModeHistograms) {
+  // GpmOnly + Gemini -> kSuccess.
+  {
+    base::HistogramTester histograms;
+    base::test::TestFuture<RemoteActorCredentialSavingResult> result;
+    auto controller = CreateController();
+    controller->SetActorParameters(RemoteActorType::kGemini, "", std::nullopt);
+    controller->Start(MakeParams(/*save_to_gpm=*/true,
+                                 /*save_to_passbox=*/false),
+                      result.GetCallback());
+    EXPECT_EQ(result.Get(), RemoteActorCredentialSavingResult::kSuccess);
+
+    histograms.ExpectUniqueSample(
+        kResultHistogram, RemoteActorCredentialSavingResult::kSuccess, 1);
+    histograms.ExpectUniqueSample(
+        "PasswordManager.RemoteActorCredentialSaving.GpmOnly.Result",
+        RemoteActorCredentialSavingResult::kSuccess, 1);
+    histograms.ExpectUniqueSample(
+        kGeminiResultHistogram, RemoteActorCredentialSavingResult::kSuccess, 1);
+    histograms.ExpectUniqueSample(
+        "PasswordManager.RemoteActorCredentialSaving.Gemini.GpmOnly.Result",
+        RemoteActorCredentialSavingResult::kSuccess, 1);
+    histograms.ExpectTotalCount(
+        "PasswordManager.RemoteActorCredentialSaving.PassboxOnly.Result", 0);
+    histograms.ExpectTotalCount(
+        "PasswordManager.RemoteActorCredentialSaving.GpmAndPassbox.Result", 0);
+    histograms.ExpectTotalCount(kSearchResultHistogram, 0);
+  }
+
+  // PassboxOnly + Search -> kSuccess.
+  {
+    base::HistogramTester histograms;
+    EXPECT_CALL(sharing_service_, SharePassword)
+        .WillOnce(base::test::RunOnceCallback<1>(true));
+    base::test::TestFuture<RemoteActorCredentialSavingResult> result;
+    auto controller = CreateController();
+    controller->SetActorParameters(RemoteActorType::kSearch, "client_id", 41);
+    controller->Start(MakeParams(/*save_to_gpm=*/false,
+                                 /*save_to_passbox=*/true),
+                      result.GetCallback());
+    EXPECT_EQ(result.Get(), RemoteActorCredentialSavingResult::kSuccess);
+
+    histograms.ExpectUniqueSample(
+        kResultHistogram, RemoteActorCredentialSavingResult::kSuccess, 1);
+    histograms.ExpectUniqueSample(
+        "PasswordManager.RemoteActorCredentialSaving.PassboxOnly.Result",
+        RemoteActorCredentialSavingResult::kSuccess, 1);
+    histograms.ExpectUniqueSample(
+        kSearchResultHistogram, RemoteActorCredentialSavingResult::kSuccess, 1);
+    histograms.ExpectUniqueSample(
+        "PasswordManager.RemoteActorCredentialSaving.Search.PassboxOnly.Result",
+        RemoteActorCredentialSavingResult::kSuccess, 1);
+    histograms.ExpectTotalCount(kGeminiResultHistogram, 0);
+  }
+
+  // GpmAndPassbox + Search -> kCredentialAlreadyExists (explicitly seeded).
+  {
+    AddAccountLogin(
+        MakeCredential("https://conflict.example.com", u"bob", u"existing_pw"));
+    base::HistogramTester histograms;
+    base::test::TestFuture<RemoteActorCredentialSavingResult> result;
+    auto controller = CreateController();
+    controller->SetActorParameters(RemoteActorType::kSearch, "client_id", 41);
+    NewCredentialParameters params =
+        MakeParams(/*save_to_gpm=*/true, /*save_to_passbox=*/true);
+    params.domain_or_origin = "conflict.example.com";
+    params.username = u"bob";
+    controller->Start(std::move(params), result.GetCallback());
+    EXPECT_EQ(result.Get(),
+              RemoteActorCredentialSavingResult::kCredentialAlreadyExists);
+
+    histograms.ExpectUniqueSample(
+        kResultHistogram,
+        RemoteActorCredentialSavingResult::kCredentialAlreadyExists, 1);
+    histograms.ExpectUniqueSample(
+        "PasswordManager.RemoteActorCredentialSaving.GpmAndPassbox.Result",
+        RemoteActorCredentialSavingResult::kCredentialAlreadyExists, 1);
+    histograms.ExpectUniqueSample(
+        kSearchResultHistogram,
+        RemoteActorCredentialSavingResult::kCredentialAlreadyExists, 1);
+    histograms.ExpectUniqueSample(
+        "PasswordManager.RemoteActorCredentialSaving.Search.GpmAndPassbox."
+        "Result",
+        RemoteActorCredentialSavingResult::kCredentialAlreadyExists, 1);
+    histograms.ExpectTotalCount(kGeminiResultHistogram, 0);
+  }
+}
+
+TEST_F(RemoteActorCredentialSavingControllerTest,
+       BothTargetsFalseRecordsAggregateOnlyWithoutSaveModeHistogram) {
+  base::HistogramTester histograms;
+  base::test::TestFuture<RemoteActorCredentialSavingResult> result;
+  auto controller = CreateController();
+  controller->SetActorParameters(RemoteActorType::kGemini, "", std::nullopt);
+  controller->Start(MakeParams(/*save_to_gpm=*/false,
+                               /*save_to_passbox=*/false),
+                    result.GetCallback());
+  EXPECT_EQ(result.Get(), RemoteActorCredentialSavingResult::kOtherError);
+
+  histograms.ExpectUniqueSample(
+      kResultHistogram, RemoteActorCredentialSavingResult::kOtherError, 1);
+  histograms.ExpectUniqueSample(kGeminiResultHistogram,
+                                RemoteActorCredentialSavingResult::kOtherError,
+                                1);
+  histograms.ExpectTotalCount(
+      "PasswordManager.RemoteActorCredentialSaving.GpmOnly.Result", 0);
+  histograms.ExpectTotalCount(
+      "PasswordManager.RemoteActorCredentialSaving.PassboxOnly.Result", 0);
+  histograms.ExpectTotalCount(
+      "PasswordManager.RemoteActorCredentialSaving.GpmAndPassbox.Result", 0);
+  histograms.ExpectTotalCount(
+      "PasswordManager.RemoteActorCredentialSaving.Gemini.GpmOnly.Result", 0);
+  histograms.ExpectTotalCount(
+      "PasswordManager.RemoteActorCredentialSaving.Gemini.PassboxOnly.Result",
+      0);
+  histograms.ExpectTotalCount(
+      "PasswordManager.RemoteActorCredentialSaving.Gemini.GpmAndPassbox.Result",
+      0);
+}
+
+TEST_F(RemoteActorCredentialSavingControllerTest,
+       SaveFeatureDisabledStillRecordsSaveModeHistogram) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kRemoteActorCredentialSharingSaveNewCredential);
+  base::HistogramTester histograms;
+
+  EXPECT_EQ(RunSave(MakeParams(/*save_to_gpm=*/true,
+                               /*save_to_passbox=*/true)),
+            RemoteActorCredentialSavingResult::kOtherError);
+
+  histograms.ExpectUniqueSample(
+      kResultHistogram, RemoteActorCredentialSavingResult::kOtherError, 1);
+  histograms.ExpectUniqueSample(
+      "PasswordManager.RemoteActorCredentialSaving.GpmAndPassbox.Result",
+      RemoteActorCredentialSavingResult::kOtherError, 1);
+}
+
+TEST_F(RemoteActorCredentialSavingControllerTest,
+       RecordsAggregateAndModeOnlyWhenActorParametersUnset) {
+  base::HistogramTester histograms;
+  pref_service_.SetManagedPref(prefs::kCredentialsEnableService,
+                               base::Value(false));
+
+  EXPECT_EQ(RunSave(MakeParams(/*save_to_gpm=*/true,
+                               /*save_to_passbox=*/false)),
+            RemoteActorCredentialSavingResult::kBlockedByPolicy);
+
+  histograms.ExpectUniqueSample(
+      kResultHistogram, RemoteActorCredentialSavingResult::kBlockedByPolicy, 1);
+  histograms.ExpectUniqueSample(
+      "PasswordManager.RemoteActorCredentialSaving.GpmOnly.Result",
+      RemoteActorCredentialSavingResult::kBlockedByPolicy, 1);
+  histograms.ExpectTotalCount(kGeminiResultHistogram, 0);
+  histograms.ExpectTotalCount(kSearchResultHistogram, 0);
+}
+
+TEST_F(RemoteActorCredentialSavingControllerTest,
+       CancelRecordsCancelledOnceAcrossRepeatedCancelAndLateCallback) {
+  base::HistogramTester histograms;
+  RemoteActorCredentialSharingService::SharePasswordCallback share_callback;
+  EXPECT_CALL(sharing_service_, SharePassword(_, _))
+      .WillOnce([&](const ShareParameters&,
+                    RemoteActorCredentialSharingService::SharePasswordCallback
+                        callback) { share_callback = std::move(callback); });
+
+  auto controller = CreateController();
+  controller->SetActorParameters(RemoteActorType::kGemini, "", std::nullopt);
+  controller->Start(
+      MakeParams(/*save_to_gpm=*/true, /*save_to_passbox=*/true),
+      base::BindOnce([](RemoteActorCredentialSavingResult) { FAIL(); }));
+  task_environment_.RunUntilIdle();
+  ASSERT_TRUE(share_callback);
+
+  controller->Cancel();
+  controller->Cancel();
+  std::move(share_callback).Run(true);
+  controller.reset();
+  task_environment_.RunUntilIdle();
+
+  histograms.ExpectUniqueSample(
+      kResultHistogram, RemoteActorCredentialSavingResult::kCancelled, 1);
+  histograms.ExpectUniqueSample(
+      "PasswordManager.RemoteActorCredentialSaving.GpmAndPassbox.Result",
+      RemoteActorCredentialSavingResult::kCancelled, 1);
+  histograms.ExpectUniqueSample(
+      kGeminiResultHistogram, RemoteActorCredentialSavingResult::kCancelled, 1);
+  histograms.ExpectUniqueSample(
+      "PasswordManager.RemoteActorCredentialSaving.Gemini.GpmAndPassbox.Result",
+      RemoteActorCredentialSavingResult::kCancelled, 1);
+}
+
+TEST_F(RemoteActorCredentialSavingControllerTest,
+       CancelAfterPostedErrorDoesNotOverwriteLoggedResult) {
+  base::HistogramTester histograms;
+  pref_service_.SetManagedPref(prefs::kCredentialsEnableService,
+                               base::Value(false));
+
+  auto controller = CreateController();
+  controller->SetActorParameters(RemoteActorType::kGemini, "", std::nullopt);
+  controller->Start(
+      MakeParams(/*save_to_gpm=*/true, /*save_to_passbox=*/false),
+      base::BindOnce([](RemoteActorCredentialSavingResult) { FAIL(); }));
+  EXPECT_TRUE(controller->IsActive());
+  controller->Cancel();
+  EXPECT_FALSE(controller->IsActive());
+  task_environment_.RunUntilIdle();
+
+  histograms.ExpectUniqueSample(
+      kResultHistogram, RemoteActorCredentialSavingResult::kBlockedByPolicy, 1);
+  histograms.ExpectUniqueSample(
+      kGeminiResultHistogram,
+      RemoteActorCredentialSavingResult::kBlockedByPolicy, 1);
+}
+
+TEST_F(RemoteActorCredentialSavingControllerTest,
+       DestroyWhileActiveRecordsCancelledOnce_UnstartedRecordsNothing) {
+  base::HistogramTester histograms;
+  {
+    auto unstarted = CreateController();
+    unstarted->SetActorParameters(RemoteActorType::kGemini, "", std::nullopt);
+  }
+  histograms.ExpectTotalCount(kResultHistogram, 0);
+
+  {
+    auto active = CreateController();
+    active->SetActorParameters(RemoteActorType::kGemini, "", std::nullopt);
+    active->Start(
+        MakeParams(/*save_to_gpm=*/true, /*save_to_passbox=*/false),
+        base::BindOnce([](RemoteActorCredentialSavingResult) { FAIL(); }));
+  }
+  task_environment_.RunUntilIdle();
+
+  histograms.ExpectUniqueSample(
+      kResultHistogram, RemoteActorCredentialSavingResult::kCancelled, 1);
+  histograms.ExpectUniqueSample(
+      kGeminiResultHistogram, RemoteActorCredentialSavingResult::kCancelled, 1);
+}
+
+TEST_F(RemoteActorCredentialSavingControllerTest,
+       CancelWhenCallbackOwnsController_LogsCancelledWithoutUseAfterFree) {
+  base::HistogramTester histograms;
+  auto controller = CreateController();
+  controller->SetActorParameters(RemoteActorType::kGemini, "", std::nullopt);
+  RemoteActorCredentialSavingController* raw_controller = controller.get();
+  raw_controller->Start(
+      MakeParams(/*save_to_gpm=*/true, /*save_to_passbox=*/false),
+      base::BindOnce([](std::unique_ptr<RemoteActorCredentialSavingController>,
+                        RemoteActorCredentialSavingResult) { FAIL(); },
+                     std::move(controller)));
+
+  // `Cancel()` resets `callback_`, destroying `raw_controller` synchronously.
+  raw_controller->Cancel();
+  task_environment_.RunUntilIdle();
+
+  histograms.ExpectUniqueSample(
+      kResultHistogram, RemoteActorCredentialSavingResult::kCancelled, 1);
+  histograms.ExpectUniqueSample(
+      "PasswordManager.RemoteActorCredentialSaving.GpmOnly.Result",
+      RemoteActorCredentialSavingResult::kCancelled, 1);
+  histograms.ExpectUniqueSample(
+      kGeminiResultHistogram, RemoteActorCredentialSavingResult::kCancelled, 1);
+}
+
+TEST_F(RemoteActorCredentialSavingControllerTest,
+       DestroyAfterPostedErrorDoesNotOverwriteLoggedResult) {
+  base::HistogramTester histograms;
+  pref_service_.SetManagedPref(prefs::kCredentialsEnableService,
+                               base::Value(false));
+  {
+    auto controller = CreateController();
+    controller->SetActorParameters(RemoteActorType::kGemini, "", std::nullopt);
+    controller->Start(
+        MakeParams(/*save_to_gpm=*/true, /*save_to_passbox=*/false),
+        base::BindOnce([](RemoteActorCredentialSavingResult) { FAIL(); }));
+  }
+  task_environment_.RunUntilIdle();
+
+  histograms.ExpectUniqueSample(
+      kResultHistogram, RemoteActorCredentialSavingResult::kBlockedByPolicy, 1);
+  histograms.ExpectUniqueSample(
+      kGeminiResultHistogram,
+      RemoteActorCredentialSavingResult::kBlockedByPolicy, 1);
+}
+
+TEST_F(RemoteActorCredentialSavingControllerTest,
+       CancelAndDestroyWhileAddLoginInFlight_RecordCancelledOnce) {
+  // Cancel while `AddLogin()` is pending.
+  {
+    base::HistogramTester histograms;
+    RemoteActorCredentialSharingService::SharePasswordCallback share_callback;
+    EXPECT_CALL(sharing_service_, SharePassword(_, _))
+        .WillOnce([&](const ShareParameters&,
+                      RemoteActorCredentialSharingService::SharePasswordCallback
+                          callback) { share_callback = std::move(callback); });
+
+    auto controller = CreateController();
+    controller->SetActorParameters(RemoteActorType::kGemini, "", std::nullopt);
+    controller->Start(
+        MakeParams(/*save_to_gpm=*/true, /*save_to_passbox=*/true),
+        base::BindOnce([](RemoteActorCredentialSavingResult) { FAIL(); }));
+    task_environment_.RunUntilIdle();
+    ASSERT_TRUE(share_callback);
+
+    // Trigger `SaveToPasswordStore()` (`AddLogin()` queued, observer active).
+    std::move(share_callback).Run(true);
+    controller->Cancel();
+    task_environment_.RunUntilIdle();
+
+    histograms.ExpectUniqueSample(
+        kResultHistogram, RemoteActorCredentialSavingResult::kCancelled, 1);
+    histograms.ExpectUniqueSample(kGeminiResultHistogram,
+                                  RemoteActorCredentialSavingResult::kCancelled,
+                                  1);
+  }
+
+  // Destroy while `AddLogin()` is pending (use a fresh origin).
+  {
+    base::HistogramTester histograms;
+    RemoteActorCredentialSharingService::SharePasswordCallback share_callback;
+    EXPECT_CALL(sharing_service_, SharePassword(_, _))
+        .WillOnce([&](const ShareParameters&,
+                      RemoteActorCredentialSharingService::SharePasswordCallback
+                          callback) { share_callback = std::move(callback); });
+
+    auto controller = CreateController();
+    controller->SetActorParameters(RemoteActorType::kGemini, "", std::nullopt);
+    NewCredentialParameters params =
+        MakeParams(/*save_to_gpm=*/true, /*save_to_passbox=*/true);
+    params.domain_or_origin = "other.example.com";
+    controller->Start(
+        std::move(params),
+        base::BindOnce([](RemoteActorCredentialSavingResult) { FAIL(); }));
+    task_environment_.RunUntilIdle();
+    ASSERT_TRUE(share_callback);
+
+    std::move(share_callback).Run(true);
+    controller.reset();
+    task_environment_.RunUntilIdle();
+
+    histograms.ExpectUniqueSample(
+        kResultHistogram, RemoteActorCredentialSavingResult::kCancelled, 1);
+    histograms.ExpectUniqueSample(kGeminiResultHistogram,
+                                  RemoteActorCredentialSavingResult::kCancelled,
+                                  1);
+  }
 }
 
 }  // namespace

@@ -8,6 +8,7 @@
 #include <string>
 #include <string_view>
 
+#include "base/notreached.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
 #include "components/google/core/common/google_util.h"
@@ -166,6 +167,18 @@ GetRemoteActorSyncedStore(const syncer::SyncService* sync_service,
                                   PasswordForm::Store::kAccountStore};
   }
   return base::unexpected(RemoteActorSyncedStoreError::kNoSyncOrAccountStorage);
+}
+
+std::string_view GetRemoteActorTypeHistogramToken(RemoteActorType actor_type) {
+  // LINT.IfChange(RemoteActorTypeVariants)
+  switch (actor_type) {
+    case RemoteActorType::kGemini:
+      return "Gemini";
+    case RemoteActorType::kSearch:
+      return "Search";
+  }
+  // LINT.ThenChange(//tools/metrics/histograms/metadata/password/histograms.xml:RemoteActorTypeVariants)
+  NOTREACHED();
 }
 
 }  // namespace password_manager

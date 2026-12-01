@@ -23,6 +23,7 @@
 #include "components/password_manager/core/browser/password_store/password_form_converters.h"
 #include "components/password_manager/core/browser/password_store/password_store_interface.h"
 #include "components/password_manager/core/browser/password_store/password_store_util.h"
+#include "components/password_manager/core/browser/remote_actor/remote_actor_credential_saving_result.h"
 #include "components/password_manager/core/browser/remote_actor/remote_actor_credential_sharing_service.h"
 #include "components/password_manager/core/browser/remote_actor/remote_actor_utils.h"
 #include "components/password_manager/core/browser/sync/password_proto_utils.h"
@@ -109,7 +110,11 @@ RemoteActorCredentialSavingController::RemoteActorCredentialSavingController(
       pref_service_(pref_service) {}
 
 RemoteActorCredentialSavingController::
-    ~RemoteActorCredentialSavingController() = default;
+    ~RemoteActorCredentialSavingController() {
+  if (IsActive()) {
+    LogResult(RemoteActorCredentialSavingResult::kCancelled);
+  }
+}
 
 void RemoteActorCredentialSavingController::Start(
     NewCredentialParameters params,
@@ -118,6 +123,8 @@ void RemoteActorCredentialSavingController::Start(
   CHECK(callback);
   has_started_ = true;
   callback_ = std::move(callback);
+  save_to_gpm_ = params.save_to_gpm;
+  save_to_passbox_ = params.save_to_passbox;
 
   if (!features::RemoteActorCredentialSharingSaveNewCredentialEnabled()) {
     RespondAsync(RemoteActorCredentialSavingResult::kOtherError);
@@ -127,17 +134,17 @@ void RemoteActorCredentialSavingController::Start(
   std::optional<url::Origin> origin =
       GetOriginFromDomainOrOrigin(params.domain_or_origin);
   if (!origin || params.password.empty() ||
-      (!params.save_to_gpm && !params.save_to_passbox) ||
-      (params.save_to_passbox && params.task_id.empty())) {
+      (!save_to_gpm_ && !save_to_passbox_) ||
+      (save_to_passbox_ && params.task_id.empty())) {
     RespondAsync(RemoteActorCredentialSavingResult::kOtherError);
     return;
   }
 
   RemoteActorSyncedStore synced_store;
   if (std::optional<RemoteActorCredentialSavingResult> error =
-          CheckPreconditions(params.gaia_id, params.save_to_gpm,
-                             params.save_to_passbox, /*expected_store=*/nullptr,
-                             params.save_to_gpm ? &synced_store : nullptr)) {
+          CheckPreconditions(params.gaia_id, save_to_gpm_, save_to_passbox_,
+                             /*expected_store=*/nullptr,
+                             save_to_gpm_ ? &synced_store : nullptr)) {
     RespondAsync(*error);
     return;
   }
@@ -145,8 +152,6 @@ void RemoteActorCredentialSavingController::Start(
   gaia_id_ = std::move(params.gaia_id);
   task_id_ = std::move(params.task_id);
   origin_ = *std::move(origin);
-  save_to_gpm_ = params.save_to_gpm;
-  save_to_passbox_ = params.save_to_passbox;
 
   const GURL url = origin_.GetURL();
   pending_credential_.emplace();
@@ -176,10 +181,11 @@ void RemoteActorCredentialSavingController::Start(
 }
 
 void RemoteActorCredentialSavingController::SetActorParameters(
-    RemoteActorType /*actor_type*/,
+    RemoteActorType actor_type,
     std::string_view actor_oauth_client_id,
     std::optional<int> task_namespace_id) {
   CHECK(!has_started_);
+  actor_type_ = actor_type;
   actor_oauth_client_id_ = actor_oauth_client_id;
   task_namespace_id_ = task_namespace_id;
 }
@@ -197,6 +203,9 @@ void RemoteActorCredentialSavingController::Cancel() {
   save_confirmed_ = false;
   pending_credential_.reset();
   target_store_ = nullptr;
+  // Log before resetting `callback_` in case destroying bound callback state
+  // destroys `this`.
+  LogResult(RemoteActorCredentialSavingResult::kCancelled);
   callback_.Reset();
 }
 
@@ -237,8 +246,6 @@ void RemoteActorCredentialSavingController::
   }
 
   if (credential_already_exists) {
-    // TODO(crbug.com/592056342): Record how often a save is rejected because a
-    // credential already exists.
     Finish(RemoteActorCredentialSavingResult::kCredentialAlreadyExists);
     return;
   }
@@ -407,6 +414,7 @@ void RemoteActorCredentialSavingController::OnCredentialSaved() {
 
 void RemoteActorCredentialSavingController::RespondAsync(
     RemoteActorCredentialSavingResult result) {
+  LogResult(result);
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE, base::BindOnce(&RemoteActorCredentialSavingController::Finish,
                                 weak_ptr_factory_.GetWeakPtr(), result));
@@ -414,12 +422,31 @@ void RemoteActorCredentialSavingController::RespondAsync(
 
 void RemoteActorCredentialSavingController::Finish(
     RemoteActorCredentialSavingResult result) {
+  LogResult(result);
   store_observation_.Reset();
   save_confirmed_ = false;
   pending_credential_.reset();
   target_store_ = nullptr;
   CHECK(callback_);
-  std::move(callback_).Run(result);
+  ResultCallback callback = std::move(callback_);
+  std::move(callback).Run(result);
+}
+
+void RemoteActorCredentialSavingController::LogResult(
+    RemoteActorCredentialSavingResult result) {
+  if (result_logged_) {
+    return;
+  }
+  result_logged_ = true;
+  std::optional<RemoteActorCredentialSavingMode> save_mode;
+  if (save_to_gpm_ && save_to_passbox_) {
+    save_mode = RemoteActorCredentialSavingMode::kGpmAndPassbox;
+  } else if (save_to_gpm_) {
+    save_mode = RemoteActorCredentialSavingMode::kGpmOnly;
+  } else if (save_to_passbox_) {
+    save_mode = RemoteActorCredentialSavingMode::kPassboxOnly;
+  }
+  LogRemoteActorCredentialSavingResult(result, actor_type_, save_mode);
 }
 
 }  // namespace password_manager

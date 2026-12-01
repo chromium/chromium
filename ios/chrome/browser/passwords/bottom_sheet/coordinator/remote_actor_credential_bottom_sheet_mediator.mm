@@ -71,6 +71,8 @@ RemoteActorCredentialSharingResult ToSharingResult(
       return RemoteActorCredentialSharingResult::kSharingServiceUnavailable;
     case RemoteActorCredentialSavingResult::kSharingFailed:
       return RemoteActorCredentialSharingResult::kSharingFailed;
+    case RemoteActorCredentialSavingResult::kCancelled:
+      return RemoteActorCredentialSharingResult::kUserCancelledDialog;
     case RemoteActorCredentialSavingResult::kOtherError:
     case RemoteActorCredentialSavingResult::kCredentialAlreadyExists:
       // Mapped to `kOtherError` until saving results are reported separately.
