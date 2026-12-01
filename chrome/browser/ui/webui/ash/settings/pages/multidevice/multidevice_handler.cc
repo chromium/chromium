@@ -490,7 +490,9 @@ void MultideviceHandler::HandleAttemptCombinedFeatureSetup(
 void MultideviceHandler::HandleCancelCombinedFeatureSetup(
     const base::ListValue& args) {
   CHECK(features::IsPhoneHubEnabled(), base::NotFatalUntil::M162);
-  CHECK(combined_access_operation_, base::NotFatalUntil::M162);
+  // TODO(crbug.com/591193800): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(combined_access_operation_);
 
   combined_access_operation_.reset();
 }
