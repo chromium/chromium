@@ -489,5 +489,111 @@ TEST_F(HeapProfilingDataSourceTest, EmitsProcessTrackDescriptor) {
   base::PoissonAllocationSampler::Get()->OnFree(free_data2);
 }
 
+// An unusual size, to tell the test allocation's samples apart from samples of
+// real allocations.
+constexpr size_t kTestAllocationSize = 1048573;
+
+perfetto::TraceConfig GetConfigWithoutPeriodicDumps() {
+  perfetto::TraceConfig trace_config;
+  trace_config.add_buffers()->set_size_kb(1024);
+  auto* ds_cfg = trace_config.add_data_sources()->mutable_config();
+  ds_cfg->set_name(kNativeHeapProfilerSourceName);
+  perfetto::protos::gen::ChromiumSamplingHeapProfilerConfig config;
+  config.set_sampling_interval_bytes(1);
+  config.set_sampling_interval_ms(0);
+  ds_cfg->set_chromium_sampling_heap_profiler_raw(config.SerializeAsString());
+  return trace_config;
+}
+
+// Returns how many times the test allocation was emitted, i.e. the number of
+// heap dumps that include it.
+int CountTestAllocationSamples(perfetto::TracingSession& session) {
+  std::vector<char> serialized_data = session.ReadTraceBlocking();
+  perfetto::protos::Trace trace;
+  EXPECT_TRUE(
+      trace.ParseFromArray(serialized_data.data(), serialized_data.size()));
+  int count = 0;
+  for (const auto& packet : trace.packet()) {
+    if (packet.has_stack_sample() &&
+        packet.stack_sample().follower_weights_size() == 2 &&
+        packet.stack_sample().follower_weights(1) == kTestAllocationSize) {
+      count++;
+    }
+  }
+  return count;
+}
+
+void AllocateTestAllocation() {
+  base::allocator::dispatcher::AllocationNotificationData alloc_data(
+      reinterpret_cast<void*>(0x1234), kTestAllocationSize, "test_type",
+      base::allocator::dispatcher::AllocationSubsystem::kPartitionAllocator);
+  base::PoissonAllocationSampler::Get()->OnAllocation(alloc_data);
+}
+
+void FreeTestAllocation() {
+  base::allocator::dispatcher::FreeNotificationData free_data(
+      reinterpret_cast<void*>(0x1234),
+      base::allocator::dispatcher::AllocationSubsystem::kPartitionAllocator);
+  base::PoissonAllocationSampler::Get()->OnFree(free_data);
+}
+
+TEST_F(HeapProfilingDataSourceTest, EmitsSamplesOnStop) {
+  base::PoissonAllocationSampler::ScopedSuppressRandomnessForTesting
+      suppress_randomness;
+
+  auto tracing_session =
+      perfetto::Tracing::NewTrace(perfetto::kInProcessBackend);
+  tracing_session->Setup(GetConfigWithoutPeriodicDumps());
+  tracing_session->StartBlocking();
+
+  AllocateTestAllocation();
+
+  // Stopping without flushing first emits the samples once.
+  base::RunLoop wait_for_stop;
+  tracing_session->SetOnStopCallback(
+      [&wait_for_stop] { wait_for_stop.Quit(); });
+  tracing_session->Stop();
+  wait_for_stop.Run();
+
+  EXPECT_EQ(CountTestAllocationSamples(*tracing_session), 1);
+
+  FreeTestAllocation();
+}
+
+class HeapProfilingDataSourceMockTimeTest : public testing::Test {
+ public:
+  void SetUp() override { HeapProfilingDataSource::Register(); }
+
+ protected:
+  base::test::TaskEnvironment task_environment_{
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME};
+  base::test::TracingEnvironment tracing_environment_;
+};
+
+TEST_F(HeapProfilingDataSourceMockTimeTest, EmitsSamplesOnceOnDurationExpiry) {
+  base::PoissonAllocationSampler::ScopedSuppressRandomnessForTesting
+      suppress_randomness;
+
+  // On duration expiry, the service flushes data sources before stopping them.
+  perfetto::TraceConfig trace_config = GetConfigWithoutPeriodicDumps();
+  trace_config.set_duration_ms(200);
+  auto tracing_session =
+      perfetto::Tracing::NewTrace(perfetto::kInProcessBackend);
+  tracing_session->Setup(trace_config);
+  base::RunLoop wait_for_stop;
+  tracing_session->SetOnStopCallback(
+      [&wait_for_stop] { wait_for_stop.Quit(); });
+  tracing_session->StartBlocking();
+
+  AllocateTestAllocation();
+  task_environment_.FastForwardBy(base::Milliseconds(200));
+  wait_for_stop.Run();
+
+  // The samples are emitted on stop, but not for the flush before stopping.
+  EXPECT_EQ(CountTestAllocationSamples(*tracing_session), 1);
+
+  FreeTestAllocation();
+}
+
 }  // namespace
 }  // namespace tracing
