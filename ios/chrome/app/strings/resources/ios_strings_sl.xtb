@@ -150,6 +150,7 @@
 <translation id="1408847409015257906">Dotaknite se »Privacy &amp; Security« (Zasebnost in varnost).</translation>
 <translation id="1411386976162024013">Vizualno iskanje z Googlom Lens</translation>
 <translation id="1414315029670184034">Spletnim mestom ni dovoljena uporaba kamere.</translation>
+<translation id="141484693809490782">Spletno mesto <ph name="WEBSITE" /> želi prenesti datoteko in jo odpreti v Denarnici.</translation>
 <translation id="1426410128494586442">Da</translation>
 <translation id="1430915738399379752">Natisni</translation>
 <translation id="1433478348197382180">Način za branje</translation>
@@ -2594,6 +2595,7 @@ Kadar koli lahko znova začnete.</translation>
 <translation id="8909459547399237818">Izberite upravitelja gesel in se nato dotaknite »Dodaj pripomoček«</translation>
 <translation id="891282356902782456">To geslo je shranjeno samo v tej napravi. Če jo želite uporabiti v drugih napravah, jo shranite v račun Google, <ph name="EMAIL" />.</translation>
 <translation id="8915916167043355778">Zapri vse</translation>
+<translation id="8917404568798356367">Spletno mesto <ph name="WEBSITE" /> želi prenesti datoteko in jo dodati v vaš koledar.</translation>
 <translation id="892185197271200809">Vsi bodo takoj izgubili dostop do skupine zavihkov »<ph name="GROUP_NAME" />« in izbrisana bo iz vseh naprav</translation>
 <translation id="8923178205567790913">Gesla</translation>
 <translation id="8926498511977337209">Anonimno brskanje</translation>

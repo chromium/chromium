@@ -150,6 +150,7 @@
 <translation id="1408847409015257906">[プライバシーとセキュリティ] をタップします。</translation>
 <translation id="1411386976162024013">Google レンズの画像検索</translation>
 <translation id="1414315029670184034">サイトにカメラの使用を許可しない</translation>
+<translation id="141484693809490782"><ph name="WEBSITE" /> がファイルをダウンロードしてウォレットで開く許可を求めています。</translation>
 <translation id="1426410128494586442">はい</translation>
 <translation id="1430915738399379752">印刷</translation>
 <translation id="1433478348197382180">リーディング モード</translation>
@@ -2594,6 +2595,7 @@ Level Up はいつでも再開できます。</translation>
 <translation id="8909459547399237818">パスワード マネージャーを選択し、[ウィジェットを追加] をタップ</translation>
 <translation id="891282356902782456">このパスワードは、このデバイスのみに保存されます。他のデバイスで使用するには、Google アカウント（<ph name="EMAIL" />）に保存してください。</translation>
 <translation id="8915916167043355778">すべて閉じる</translation>
+<translation id="8917404568798356367"><ph name="WEBSITE" /> がファイルをダウンロードしてカレンダーに追加する許可を求めています。</translation>
 <translation id="892185197271200809">全員が「<ph name="GROUP_NAME" />」タブグループに直ちにアクセスできなくなり、すべてのデバイスから削除されます</translation>
 <translation id="8923178205567790913">パスワード</translation>
 <translation id="8926498511977337209">シークレット モードでブラウジング</translation>

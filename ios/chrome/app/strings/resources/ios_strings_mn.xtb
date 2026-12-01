@@ -150,6 +150,7 @@
 <translation id="1408847409015257906">Нууцлал болон аюулгүй байдлыг товшино уу.</translation>
 <translation id="1411386976162024013">Lens-н визуал хайлт</translation>
 <translation id="1414315029670184034">Сайтуудад таны камерыг ашиглахыг бүү зөвшөөр</translation>
+<translation id="141484693809490782"><ph name="WEBSITE" /> файл татаж аваад, таны Wallet-д нээхийг хүсэж байна.</translation>
 <translation id="1426410128494586442">Тийм</translation>
 <translation id="1430915738399379752">Хэвлэх</translation>
 <translation id="1433478348197382180">Уншлагын горим</translation>
@@ -2594,6 +2595,7 @@ Handoff-ыг Тохиргооны ерөнхий хэсэгт идэвхижүү
 <translation id="8909459547399237818">Нууц үгний менежерийг сонгож, дараа нь виджет нэмэхийг товшино уу</translation>
 <translation id="891282356902782456">Энэ нууц үгийг зөвхөн энэ төхөөрөмжид хадгалсан. Үүнийг бусад төхөөрөмж дээрээ ашиглахын тулд <ph name="EMAIL" /> Google Бүртгэлдээ хадгална уу.</translation>
 <translation id="8915916167043355778">Бүгдийг хаах</translation>
+<translation id="8917404568798356367"><ph name="WEBSITE" /> файл татаж аваад, таны календарьд нэмэхийг хүсэж байна.</translation>
 <translation id="892185197271200809">Хүн бүр “<ph name="GROUP_NAME" />“ табын бүлэгт хандах эрхээ тэр даруй алдах бөгөөд үүнийг бүх төхөөрөмжөөс устгана</translation>
 <translation id="8923178205567790913">Нууц үгнүүд</translation>
 <translation id="8926498511977337209">Нууцлалтай горимд үзэх</translation>

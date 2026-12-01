@@ -949,11 +949,6 @@ URL은 http://example.com 또는 https://example.com과 같은 표준 스킴이�
       이 정책이 False로 설정되어 있으면 사용자가 자체 프린터를 추가하고 구성할 수 없으며 이전에 구성된 기본 프린터로 인쇄할 수도 없게 됩니다.
       </translation>
 <translation id="1613327425322354195">기기 보안 상태 보고</translation>
-<translation id="1613552398317518165">이 정책은 지원이 중단되며 아무런 영향을 미치지 않습니다. 기본 검색 요청은 항상 GET 메서드를 사용하여 전송되므로 이 정책에 지정된 매개변수는 적용되지 않습니다. 대신 <ph name="DEFAULT_SEARCH_PROVIDER_SEARCH_URL_POLICY_NAME" />를 사용하여 <ph name="SEARCH_TERM_MARKER" /> 플레이스홀더를 포함한 검색 URL을 구성하세요.
-
-POST 매개변수는 <ph name="DEFAULT_SEARCH_PROVIDER_IMAGE_URL_POST_PARMS_POLICY_NAME" />를 통한 이미지 검색에만 지원됩니다.
-
-이전에는 <ph name="DEFAULT_SEARCH_PROVIDER_ENABLED_POLICY_NAME" />가 설정된 경우, <ph name="DEFAULT_SEARCH_PROVIDER_SEARCH_URL_POST_PARAMS_POLICY_NAME" /> 설정을 통해 POST 방식으로 URL을 검색할 때 사용할 매개변수를 쉼표로 구분된 이름-값 쌍으로 지정할 수 있었습니다.</translation>
 <translation id="1615221548356595305">클라이언트 인증서가 사용되는 경우에도 이러한 호스트에 HTTP/2 연결 병합 허용</translation>
 <translation id="1616280227447957376">특정 출처의 SSL 경고 페이지 클릭 연결 허용</translation>
 <translation id="1617235075406854669">브라우저 및 다운로드 기록을 삭제하도록 설정합니다.</translation>
@@ -6082,11 +6077,6 @@ URL 패턴이 <ph name="SERIAL_ASK_FOR_URLS_POLICY_NAME" />와 충돌하는 경�
 <translation id="4725801978265372736">로컬 사용자의 이름과 원격 액세스 호스트 소유자가 일치해야 함</translation>
 <translation id="4726228171190098009">기기에서 파워워시를 요청하도록 허용 안함</translation>
 <translation id="4726895359147376813">영구 ID에서 VM 구성에 매핑합니다.</translation>
-<translation id="473189306848333308">이 정책은 지원이 중단되며 아무런 영향을 미치지 않습니다. 추천 요청은 항상 GET 메서드를 사용하여 전송되므로 이 정책에 지정된 매개변수는 적용되지 않습니다. 대신 <ph name="DEFAULT_SEARCH_PROVIDER_SUGGEST_URL_POLICY_NAME" />를 사용하여 <ph name="SEARCH_TERM_MARKER" /> 플레이스홀더를 포함한 추천 URL을 구성하세요.
-
-POST 매개변수는 <ph name="DEFAULT_SEARCH_PROVIDER_IMAGE_URL_POST_PARMS_POLICY_NAME" />를 통한 이미지 검색에만 지원됩니다.
-
-이전에는 <ph name="DEFAULT_SEARCH_PROVIDER_ENABLED_POLICY_NAME" />가 사용 설정된 경우, <ph name="DEFAULT_SEARCH_PROVIDER_SUGGEST_URL_POST_PARAMS_POLICY_NAME" /> 설정을 통해 POST 방식으로 추천 검색어를 검색할 때 사용할 매개변수를 쉼표로 구분된 이름-값 쌍으로 지정할 수 있었습니다.</translation>
 <translation id="4732069502693984686">여러 화면에 대한 자동 화면 캡처 사용 설정</translation>
 <translation id="4733471537137819387">통합 HTTP 인증과 관련된 정책입니다.</translation>
 <translation id="4737832614429402441">TLS의 포스트 퀀텀 키 계약에 기본값 사용</translation>
@@ -9464,6 +9454,9 @@ false로 설정되면 Crostini 컨테이너로 포트 전달이 사용 중지됩
 정책을 설정하지 않으면 <ph name="GEN_AI_DEFAULT_SETTINGS_POLICY_NAME" /> 정책에 따라 동작이 결정됩니다.
 
 생성형 AI 기능의 데이터 처리에 관한 자세한 내용은 https://support.google.com/chrome/a?p=generative_ai_settings 페이지를 참고하세요.</translation>
+<translation id="6752711782954612641"><ph name="DEFAULT_SEARCH_PROVIDER_ENABLED_POLICY_NAME" />가 사용 설정되어 있으면 <ph name="DEFAULT_SEARCH_PROVIDER_SEARCH_URL_POST_PARAMS_POLICY_NAME" /> 설정은 POST로 URL을 검색할 때의 매개변수를 지정합니다. 이 매개변수는 쉼표로 구분된 이름 값의 쌍으로 구성됩니다. 값이 <ph name="SEARCH_TERM_MARKER" />와 같은 템플릿 매개변수면 실제 검색어 데이터로 교체됩니다.
+
+      <ph name="DEFAULT_SEARCH_PROVIDER_SEARCH_URL_POST_PARAMS_POLICY_NAME" />를 설정하지 않으면 GET 메서드를 사용해 검색 요청이 전송됩니다.</translation>
 <translation id="6757413365906304125">이 정책에 따라 '키 재매핑' 하위 페이지 내에서 PageUp/PageDown 키를
 재매핑하는 동작이 결정됩니다. '키 재매핑' 하위 페이지에서 사용자는
 키보드 키를 맞춤설정할 수 있습니다. 이 정책을 사용 설정하면 사용자는 이와 같은
@@ -11970,6 +11963,9 @@ Windows에서는 GPO를 통해 정책을 설정하는 것이 좋습니다. 하�
       이 정책이 사용 설정되면 렌더기 프로세스가 실행 중일 때 다른 모든 프로세스가 동일한 CPU 코어에서 예약되지 않습니다.
       이 정책이 사용 중지되면 렌더기 프로세스가 실행 중인 경우 동일한 CPU 코어에서 다른 모든 프로세스를 예약할 수 있습니다.
       이 정책을 설정하지 않으면 렌더기 프로세스가 코어에서 실행 중인 경우 동일한 CPU 코어에서 다른 모든 프로세스를 예약할 수 있습니다. 이는 <ph name="PRODUCT_NAME" /> 버전, 현재 실행 중인 필드 체험판, 플랫폼에 따라 다를 수 있습니다.</translation>
+<translation id="8337114537412769126"><ph name="DEFAULT_SEARCH_PROVIDER_ENABLED_POLICY_NAME" />가 사용 설정되어 있으면 <ph name="DEFAULT_SEARCH_PROVIDER_SUGGEST_URL_POST_PARAMS_POLICY_NAME" /> 설정은 POST로 추천 검색어를 제공할 때의 매개변수를 지정합니다. 이 매개변수는 쉼표로 구분된 이름 값의 쌍으로 구성됩니다. 값이 <ph name="SEARCH_TERM_MARKER" />와 같은 템플릿 매개변수면 실제 검색어 데이터로 교체됩니다.
+
+      <ph name="DEFAULT_SEARCH_PROVIDER_SUGGEST_URL_POST_PARAMS_POLICY_NAME" />를 설정하지 않으면 GET 메서드를 사용해 추천 검색어 요청이 전송됩니다.</translation>
 <translation id="8337200442224446773">프록시에 대한 소켓 풀 무작위화 차단</translation>
 <translation id="8337961007759352651">작업자용 스크립트(웹 작업자, 서비스 워커 등)에는 <ph name="MIMETYPE_TEXT_JAVASCRIPT" /> 같은 자바스크립트 MIME 유형이 필요합니다. <ph name="MIMETYPE_TEXT_ASCII" /> 같은 기존 MIME 유형이 있는 작업자 스크립트는 거부됩니다.</translation>
 <translation id="8339089771335211509">WebRTC가 공개 인터넷에 연결하는 인터페이스만 사용하며 비공개 IP 주소를 사용해서는 연결하지 않습니다.</translation>
