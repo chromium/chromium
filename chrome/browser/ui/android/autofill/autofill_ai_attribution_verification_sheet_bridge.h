@@ -31,8 +31,10 @@ class AutofillAiAttributionVerificationSheetBridge {
   virtual ~AutofillAiAttributionVerificationSheetBridge();
 
   // Requests showing the attribution verification bottom sheet for the window
-  // hosting `web_contents_`. If an earlier sheet session is still active, its
-  // callback is resolved with `kDismiss` before showing the new sheet.
+  // hosting `web_contents_`. Immediately resolves `decision_cb` with `kDismiss`
+  // if `web_contents_` is hidden, being destroyed, or has no native window. If
+  // an earlier sheet session is still active, its callback is resolved with
+  // `kDismiss` before handling the new request.
   virtual void RequestShowContent(
       AutofillClient::AutofillAiVerificationDecisionCallback decision_cb);
 

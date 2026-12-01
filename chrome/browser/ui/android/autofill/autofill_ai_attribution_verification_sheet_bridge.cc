@@ -8,6 +8,7 @@
 
 #include "base/android/jni_android.h"
 #include "base/check_deref.h"
+#include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
@@ -37,6 +38,15 @@ void AutofillAiAttributionVerificationSheetBridge::RequestShowContent(
   if (decision_cb_) {
     std::move(decision_cb_)
         .Run(AutofillClient::AutofillAiVerificationDecision::kDismiss);
+  }
+
+  if (web_contents_->IsBeingDestroyed() ||
+      web_contents_->GetVisibility() == content::Visibility::HIDDEN) {
+    if (decision_cb) {
+      std::move(decision_cb)
+          .Run(AutofillClient::AutofillAiVerificationDecision::kDismiss);
+    }
+    return;
   }
 
   ui::WindowAndroid* window_android = web_contents_->GetTopLevelNativeWindow();
