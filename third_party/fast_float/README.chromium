@@ -1,7 +1,7 @@
 Name: fast_float
 URL: https://github.com/fastfloat/fast_float
-Version: upstream/v8.4.0
-Revision: 517e6b8e008341fc4ebf80cc709d8b51610a888e
+Version: upstream/v9.0.0
+Revision: 7b546290044a3ad1f44ca7a36f42356048cc4f57
 Update Mechanism: Autoroll
 License: MIT
 License File: src/LICENSE-MIT
