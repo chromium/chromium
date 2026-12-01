@@ -319,7 +319,7 @@ void AssertNoInterstitial(BrowserWindowInterface* browser) {
 class SafeBrowsingBlockingPageBrowserTest
     : public CertVerifierBrowserTest,
       public testing::WithParamInterface<
-          testing::tuple<SBThreatType, bool, bool, bool>> {
+          testing::tuple<SBThreatType, bool, bool>> {
  public:
   SafeBrowsingBlockingPageBrowserTest()
       : https_server_(net::EmbeddedTestServer::TYPE_HTTPS) {
@@ -339,13 +339,6 @@ class SafeBrowsingBlockingPageBrowserTest
         create_warning_shown_csbrrs};
     std::vector<base::test::FeatureRef> disabled_features = {
         safe_browsing::kHashPrefixRealTimeLookupsSamplePing};
-    if (IsSberDeprecated()) {
-      enabled_features.push_back(base::test::FeatureRefAndParams(
-          safe_browsing::kExtendedReportingRemovePrefDependency, {}));
-    } else {
-      disabled_features.push_back(
-          safe_browsing::kExtendedReportingRemovePrefDependency);
-    }
     if (UseV5()) {
       enabled_features.push_back(base::test::FeatureRefAndParams(
           safe_browsing::kLocalListsUseSBv5, {}));
@@ -356,8 +349,7 @@ class SafeBrowsingBlockingPageBrowserTest
                                                        disabled_features);
   }
 
-  bool IsSberDeprecated() const { return std::get<2>(GetParam()); }
-  bool UseV5() const { return std::get<3>(GetParam()); }
+  bool UseV5() const { return std::get<2>(GetParam()); }
 
   SafeBrowsingBlockingPageBrowserTest(
       const SafeBrowsingBlockingPageBrowserTest&) = delete;
@@ -516,23 +508,16 @@ class SafeBrowsingBlockingPageBrowserTest
             ->app_locale());
   }
 
+  // With SBER deprecated, reporting from the interstitial is tied to Enhanced
+  // Protection rather than the Extended Reporting pref.
   void EnableExtendedReporting(bool enable) {
-    if (IsSberDeprecated()) {
-      SetSafeBrowsingState(browser()->GetProfile()->GetPrefs(),
-                           enable ? SafeBrowsingState::ENHANCED_PROTECTION
-                                  : SafeBrowsingState::STANDARD_PROTECTION);
-    } else {
-      SetExtendedReportingPrefForTests(browser()->GetProfile()->GetPrefs(),
-                                       enable);
-    }
+    SetSafeBrowsingState(browser()->GetProfile()->GetPrefs(),
+                         enable ? SafeBrowsingState::ENHANCED_PROTECTION
+                                : SafeBrowsingState::STANDARD_PROTECTION);
   }
 
   bool IsExtendedReportingEnabled() {
-    if (IsSberDeprecated()) {
-      return IsEnhancedProtectionEnabled(*browser()->GetProfile()->GetPrefs());
-    }
-    return ::safe_browsing::IsExtendedReportingEnabled(
-        *browser()->GetProfile()->GetPrefs());
+    return IsEnhancedProtectionEnabled(*browser()->GetProfile()->GetPrefs());
   }
 
   void SendCommand(
@@ -1379,39 +1364,6 @@ IN_PROC_BROWSER_TEST_P(SafeBrowsingBlockingPageBrowserTest, AllowlistUnsaved) {
   AssertNoInterstitial();
 }
 
-#if (BUILDFLAG(IS_MAC) && !defined(NDEBUG)) || defined(MEMORY_SANITIZER)
-// TODO(crbug.com/40721886): Address flay failure.
-#define MAYBE_VerifyClientReportSentOnSBERAndNotIncognito \
-  DISABLED_VerifyClientReportSentOnSBERAndNotIncognito
-#else
-#define MAYBE_VerifyClientReportSentOnSBERAndNotIncognito \
-  VerifyClientReportSentOnSBERAndNotIncognito
-#endif
-IN_PROC_BROWSER_TEST_P(SafeBrowsingBlockingPageBrowserTest,
-                       MAYBE_VerifyClientReportSentOnSBERAndNotIncognito) {
-  // This test verifies that client reports are sent under the legacy SBER
-  // reporting mechanism. With the deprecation of SBER, this functionality is
-  // being replaced by Enhanced Safe Browsing (ESB). The ESB equivalent of this
-  // test can be found in the VerifyHistogramsAndClientReport test within the
-  // SafeBrowsingBlockingPageAsyncChecksTimingTest suite.
-  if (IsSberDeprecated()) {
-    GTEST_SKIP() << "This test only applies to SBER logic.";
-  }
-  // The extended reporting opt-in is presented in the interstitial for malware,
-  // phishing, and UwS threats.
-  const bool expect_threat_details =
-      SafeBrowsingBlockingPage::ShouldReportThreatDetails(GetThreatType());
-
-  base::RunLoop threat_report_sent_loop;
-  if (expect_threat_details) {
-    SetReportSentCallback(threat_report_sent_loop.QuitClosure());
-  }
-
-  EnableExtendedReporting(true);
-  GURL url = SetupWarningAndNavigate(browser());  // not incognito
-  EXPECT_TRUE(report_sent());
-}
-
 IN_PROC_BROWSER_TEST_P(SafeBrowsingBlockingPageBrowserTest,
                        VerifyClientReportNotSentOnIncognito) {
   browser()->GetProfile()->GetPrefs()->SetBoolean(
@@ -1617,8 +1569,7 @@ INSTANTIATE_TEST_SUITE_P(
             SBThreatType::SB_THREAT_TYPE_URL_PHISHING,
             SBThreatType::SB_THREAT_TYPE_URL_UNWANTED),
         testing::Bool(),
-        testing::Bool(),
-        testing::Bool()));  // Isolate all sites, SBER deprecated, Use V5.
+        testing::Bool()));  // Isolate all sites, Use V5.
 
 // Check back and forward work correctly after clicking through an interstitial.
 #if (BUILDFLAG(IS_MAC) && !defined(NDEBUG)) || defined(MEMORY_SANITIZER)
@@ -1737,8 +1688,7 @@ INSTANTIATE_TEST_SUITE_P(
             SBThreatType::SB_THREAT_TYPE_URL_PHISHING,  // Threat types
             SBThreatType::SB_THREAT_TYPE_URL_CLIENT_SIDE_PHISHING),
         testing::Bool(),
-        testing::Bool(),
-        testing::Bool()));  // Isolate all sites, SBER deprecated, Use V5.
+        testing::Bool()));  // Isolate all sites, Use V5.
 
 IN_PROC_BROWSER_TEST_P(AntiPhishingTelemetryBrowserTest,
                        CheckReportListsInteractions) {
@@ -1909,8 +1859,7 @@ INSTANTIATE_TEST_SUITE_P(
             SBThreatType::SB_THREAT_TYPE_URL_MALWARE,
             SBThreatType::SB_THREAT_TYPE_URL_UNWANTED),
         testing::Bool(),
-        testing::Bool(),
-        testing::Bool()));  // Isolate all sites, SBER deprecated, Use V5.
+        testing::Bool()));  // Isolate all sites, Use V5.
 
 IN_PROC_BROWSER_TEST_P(TrustSafetySentimentSurveyV2BrowserTest,
                        TrustSafetySentimentTriggerredOnProceed) {
@@ -1956,8 +1905,7 @@ INSTANTIATE_TEST_SUITE_P(
             SBThreatType::SB_THREAT_TYPE_URL_CLIENT_SIDE_PHISHING,
             SBThreatType::SB_THREAT_TYPE_URL_UNWANTED),
         testing::Bool(),
-        testing::Bool(),
-        testing::Bool()));  // Isolate all sites, SBER deprecated, Use V5.
+        testing::Bool()));  // Isolate all sites, Use V5.
 
 IN_PROC_BROWSER_TEST_P(RedInterstitialUIBrowserTest,
                        TestInterstitialPageStringsEnhancedEnabled) {
@@ -3562,36 +3510,6 @@ IN_PROC_BROWSER_TEST_F(SafeBrowsingBlockingPageHashRealTimeCheckFeatureOffTest,
       "interstitial.phishing.decision.from_hash_prefix_real_time_check_v5",
       /*expected_count=*/0);
 }
-IN_PROC_BROWSER_TEST_F(SafeBrowsingBlockingPageHashRealTimeCheckTest,
-                       TriggerClientSafeBrowsingReportRequest) {
-  if (base::FeatureList::IsEnabled(kExtendedReportingRemovePrefDependency)) {
-    // If the extended reporting pref dependency is removed, this test will not
-    // be run since it is testing HPRT lookup cases.
-    // TODO(crbug.com/362530516): Remove this test case and add a new test for
-    // sampled HPRT lookups.
-    return;
-  }
-  SetExtendedReportingPrefForTests(browser()->GetProfile()->GetPrefs(), true);
-  SetUpAndNavigateToUrl(/*is_unsafe=*/true);
-  ASSERT_TRUE(IsShowingInterstitial());
-
-  // Verify correct CSBRR is sent.
-  auto threat_report_sent_runner = std::make_unique<base::RunLoop>();
-  SetReportSentCallback(threat_report_sent_runner->QuitClosure());
-  EXPECT_TRUE(ClickAndWaitForDetach(browser(), "proceed-link"));
-  ASSERT_FALSE(IsShowingInterstitial());
-  threat_report_sent_runner->Run();
-  std::string serialized_report = GetReportSent();
-  ClientSafeBrowsingReportRequest report;
-  ASSERT_TRUE(report.ParseFromString(serialized_report));
-  EXPECT_EQ(report.type(),
-            ClientSafeBrowsingReportRequest_ReportType_URL_PHISHING);
-  EXPECT_EQ(
-      report.client_properties().url_api_type(),
-      ClientSafeBrowsingReportRequest_SafeBrowsingUrlApiType_PVER5_NATIVE_REAL_TIME);
-  EXPECT_EQ(report.client_properties().is_async_check(), true);
-}
-
 class SafeBrowsingBlockingPageHashRealTimeCheckIncognitoTest
     : public SafeBrowsingBlockingPageHashRealTimeCheckTest,
       public testing::WithParamInterface<bool> {
@@ -3813,8 +3731,7 @@ INSTANTIATE_TEST_SUITE_P(
             SBThreatType::SB_THREAT_TYPE_URL_PHISHING,
             SBThreatType::SB_THREAT_TYPE_URL_UNWANTED),
         testing::Bool(),
-        testing::Bool(),
-        testing::Bool()));  // Isolate all sites, SBER deprecated, Use V5.
+        testing::Bool()));  // Isolate all sites, Use V5.
 
 // Attempt to prerender an unsafe page. The prerender navigation should be
 // cancelled and should not affect the security state of the primary page.
@@ -3836,17 +3753,8 @@ class WarningShownTimestampCSBRRDisabledBrowserTest
     : public SafeBrowsingBlockingPageBrowserTest {
  public:
   WarningShownTimestampCSBRRDisabledBrowserTest() {
-    std::vector<base::test::FeatureRef> enabled_features;
-    std::vector<base::test::FeatureRef> disabled_features = {
-        safe_browsing::kAddWarningShownTSToClientSafeBrowsingReport};
-    if (IsSberDeprecated()) {
-      enabled_features.push_back(
-          safe_browsing::kExtendedReportingRemovePrefDependency);
-    } else {
-      disabled_features.push_back(
-          safe_browsing::kExtendedReportingRemovePrefDependency);
-    }
-    scoped_feature_list_.InitWithFeatures(enabled_features, disabled_features);
+    scoped_feature_list_.InitAndDisableFeature(
+        safe_browsing::kAddWarningShownTSToClientSafeBrowsingReport);
   }
   ~WarningShownTimestampCSBRRDisabledBrowserTest() override = default;
 
@@ -3882,8 +3790,7 @@ INSTANTIATE_TEST_SUITE_P(
             SBThreatType::SB_THREAT_TYPE_URL_PHISHING,  // Threat types
             SBThreatType::SB_THREAT_TYPE_URL_CLIENT_SIDE_PHISHING),
         testing::Bool(),
-        testing::Bool(),
-        testing::Bool()));  // Isolate all sites, SBER deprecated, Use V5.
+        testing::Bool()));  // Isolate all sites, Use V5.
 
 IN_PROC_BROWSER_TEST_P(WarningShownTimestampCSBRRDisabledBrowserTest,
                        TimestampNotInCSBRRClickedThroughBlockingPage) {

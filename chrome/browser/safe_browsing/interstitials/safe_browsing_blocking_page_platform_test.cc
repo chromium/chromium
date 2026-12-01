@@ -283,13 +283,9 @@ class SafeBrowsingBlockingPageHatsSurveyPlatformTest
  public:
   SafeBrowsingBlockingPageHatsSurveyPlatformTest() {
 #if BUILDFLAG(IS_ANDROID)
-    scoped_feature_list_.InitWithFeatures(
-        {kRedWarningSurveyAndroid, kExtendedReportingRemovePrefDependency},
-        /*disabled_features=*/{});
+    scoped_feature_list_.InitAndEnableFeature(kRedWarningSurveyAndroid);
 #else
-    scoped_feature_list_.InitWithFeatures(
-        {kRedWarningSurvey, kExtendedReportingRemovePrefDependency},
-        /*disabled_features=*/{});
+    scoped_feature_list_.InitAndEnableFeature(kRedWarningSurvey);
 #endif
   }
 

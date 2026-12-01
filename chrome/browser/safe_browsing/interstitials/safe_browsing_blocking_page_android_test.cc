@@ -65,9 +65,7 @@ class SafeBrowsingBlockingPageHatsSurveyAndroidTest
       public testing::WithParamInterface<bool> {
  public:
   SafeBrowsingBlockingPageHatsSurveyAndroidTest() {
-    scoped_feature_list_.InitWithFeatures(
-        {kRedWarningSurveyAndroid, kExtendedReportingRemovePrefDependency},
-        /*disabled_features=*/{});
+    scoped_feature_list_.InitAndEnableFeature(kRedWarningSurveyAndroid);
   }
 
   void SetUpCommandLine(base::CommandLine* command_line) override {

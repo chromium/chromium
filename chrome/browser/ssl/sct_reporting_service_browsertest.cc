@@ -267,27 +267,6 @@ class SCTReportingServiceBrowserTest : public CertVerifierBrowserTest {
     suffix_list_ = std::move(suffix_list);
   }
 
-  void SetExtendedReportingOrEnhancecProtectionEnabled(bool enabled) {
-    if (base::FeatureList::IsEnabled(
-            safe_browsing::kExtendedReportingRemovePrefDependency)) {
-      // Currently, the SCT reporting functionality depends on the to-be
-      // deprecated SBER (Extended Reporting) pref value,
-      // "prefs::kSafeBrowsingScoutReportingEnabled", and the ESB (Enhanced Safe
-      // Browsing) pref value, "prefs::kSafeBrowsingEnhanced".
-
-      // After the dependency on "prefs::kSafeBrowsingScoutReportingEnabled" is
-      // removed, SCT reporting should solely rely on the ESB pref
-      // "prefs::kSafeBrowsingEnhanced". This test ensures that the SCT
-      // functions as expected after this change.
-
-      // Please refer to the IsExtendedReportingEnabled function in
-      // safe_browsing_prefs.cc file and its original CL for details.
-      SetEnhancedProtectionEnabled(true);
-    } else {
-      SetExtendedReportingEnabled(true);
-    }
-  }
-
   net::EmbeddedTestServer* https_server() { return &https_server_; }
   net::EmbeddedTestServer* report_server() { return &report_server_; }
 
@@ -326,24 +305,9 @@ class SCTReportingServiceBrowserTest : public CertVerifierBrowserTest {
   // any negative tests to reduce the chance of false successes.
   bool FlushAndCheckZeroReports(size_t requests_so_far = 0) {
     SetSafeBrowsingEnabled(true);
-    if (base::FeatureList::IsEnabled(
-            safe_browsing::kExtendedReportingRemovePrefDependency)) {
-      // Currently, the SCT reporting functionality depends on the to-be
-      // deprecated SBER (Extended Reporting) pref value,
-      // "prefs::kSafeBrowsingScoutReportingEnabled", and the ESB (Enhanced Safe
-      // Browsing) pref value, "prefs::kSafeBrowsingEnhanced".
-
-      // After the dependency on "prefs::kSafeBrowsingScoutReportingEnabled" is
-      // removed, SCT reporting should solely rely on the ESB pref
-      // "prefs::kSafeBrowsingEnhanced". This test ensures that the SCT
-      // functions as expected after this change.
-
-      // Please refer to the IsExtendedReportingEnabled function in
-      // safe_browsing_prefs.cc file and its original CL for details.
-      SetEnhancedProtectionEnabled(true);
-    } else {
-      SetExtendedReportingEnabled(true);
-    }
+    // SCT reporting is gated on Enhanced Protection now that SBER is
+    // deprecated.
+    SetEnhancedProtectionEnabled(true);
     EXPECT_TRUE(ui_test_utils::NavigateToURL(
         browser(),
         https_server()->GetURL("flush-and-check-zero-reports.test", "/")));
@@ -470,7 +434,7 @@ class SCTReportingServiceBrowserTest : public CertVerifierBrowserTest {
 // Tests that reports should be sent when extended reporting is opted in.
 IN_PROC_BROWSER_TEST_F(SCTReportingServiceBrowserTest,
                        OptedIn_ShouldEnqueueReport) {
-  SetExtendedReportingOrEnhancecProtectionEnabled(true);
+  SetEnhancedProtectionEnabled(true);
   // Visit an HTTPS page and wait for the report to be sent.
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(), https_server()->GetURL("a.test", "/")));
@@ -496,7 +460,7 @@ IN_PROC_BROWSER_TEST_F(SCTReportingServiceBrowserTest, DisableSafebrowsing) {
 // Tests that we don't send a report for a navigation with a cert error.
 IN_PROC_BROWSER_TEST_F(SCTReportingServiceBrowserTest,
                        CertErrorDoesNotEnqueueReport) {
-  SetExtendedReportingOrEnhancecProtectionEnabled(true);
+  SetEnhancedProtectionEnabled(true);
 
   // Visit a page with an invalid cert.
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
@@ -510,7 +474,7 @@ IN_PROC_BROWSER_TEST_F(SCTReportingServiceBrowserTest,
 IN_PROC_BROWSER_TEST_F(SCTReportingServiceBrowserTest,
                        IncognitoWindow_ShouldNotEnqueueReport) {
   // Enable SBER in the main profile.
-  SetExtendedReportingOrEnhancecProtectionEnabled(true);
+  SetEnhancedProtectionEnabled(true);
 
   // Create a new Incognito window.
   auto* incognito = CreateIncognitoBrowser();
@@ -527,7 +491,7 @@ IN_PROC_BROWSER_TEST_F(SCTReportingServiceBrowserTest,
 IN_PROC_BROWSER_TEST_F(SCTReportingServiceBrowserTest,
                        DISABLED_OptingOutClearsSCTAuditingCache) {
   // Enable SCT auditing and enqueue a report.
-  SetExtendedReportingOrEnhancecProtectionEnabled(true);
+  SetEnhancedProtectionEnabled(true);
 
   // Visit an HTTPS page and wait for a report to be sent.
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
@@ -545,7 +509,7 @@ IN_PROC_BROWSER_TEST_F(SCTReportingServiceBrowserTest,
 
   // We can check that the same report gets cached again instead of being
   // deduplicated (i.e., another report should be sent).
-  SetExtendedReportingOrEnhancecProtectionEnabled(true);
+  SetEnhancedProtectionEnabled(true);
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(), https_server()->GetURL("a.test", "/")));
   WaitForRequests(2);
@@ -565,7 +529,7 @@ IN_PROC_BROWSER_TEST_F(SCTReportingServiceBrowserTest,
     return;
   }
 
-  SetExtendedReportingOrEnhancecProtectionEnabled(true);
+  SetEnhancedProtectionEnabled(true);
 
   // Crash the NetworkService to force it to restart.
   SimulateNetworkServiceCrash();
@@ -668,7 +632,7 @@ IN_PROC_BROWSER_TEST_F(SCTReportingServiceBrowserTest,
       https_server()->GetCertificate().get(), "mixed-scts.test", verify_result,
       net::OK);
 
-  SetExtendedReportingOrEnhancecProtectionEnabled(true);
+  SetEnhancedProtectionEnabled(true);
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(), https_server()->GetURL("mixed-scts.test", "/")));
   WaitForRequests(1);
@@ -711,7 +675,7 @@ IN_PROC_BROWSER_TEST_F(SCTReportingServiceBrowserTest,
       https_server()->GetCertificate().get(), "mixed-scts.test", verify_result,
       net::OK);
 
-  SetExtendedReportingOrEnhancecProtectionEnabled(true);
+  SetEnhancedProtectionEnabled(true);
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(), https_server()->GetURL("mixed-scts.test", "/")));
   WaitForRequests(1);
@@ -749,7 +713,7 @@ IN_PROC_BROWSER_TEST_F(SCTReportingServiceBrowserTest, NoValidSCTsNoReport) {
       https_server()->GetCertificate().get(), "invalid-scts.test",
       verify_result, net::OK);
 
-  SetExtendedReportingOrEnhancecProtectionEnabled(true);
+  SetEnhancedProtectionEnabled(true);
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(), https_server()->GetURL("invalid-scts.test", "/")));
   EXPECT_EQ(0u, requests_seen());
@@ -772,7 +736,7 @@ class SCTReportingServiceZeroSamplingRateBrowserTest
 // Tests that the embedder is not notified when the sampling rate is zero.
 IN_PROC_BROWSER_TEST_F(SCTReportingServiceZeroSamplingRateBrowserTest,
                        EmbedderNotNotified) {
-  SetExtendedReportingOrEnhancecProtectionEnabled(true);
+  SetEnhancedProtectionEnabled(true);
 
   // Visit an HTTPS page.
   ASSERT_TRUE(
@@ -787,7 +751,7 @@ IN_PROC_BROWSER_TEST_F(SCTReportingServiceBrowserTest, SucceedOnFirstTry) {
   // Succeed on the first try.
   set_error_count(0);
 
-  SetExtendedReportingOrEnhancecProtectionEnabled(true);
+  SetEnhancedProtectionEnabled(true);
 
   // Visit an HTTPS page and wait for the report to be sent.
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
@@ -805,7 +769,7 @@ IN_PROC_BROWSER_TEST_F(SCTReportingServiceBrowserTest, RetryOnceAndSucceed) {
   // Succeed on the second try.
   set_error_count(1);
 
-  SetExtendedReportingOrEnhancecProtectionEnabled(true);
+  SetEnhancedProtectionEnabled(true);
 
   // Visit an HTTPS page and wait for the report to be sent twice.
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
@@ -823,7 +787,7 @@ IN_PROC_BROWSER_TEST_F(SCTReportingServiceBrowserTest, FailAfterMaxRetries) {
   // Don't succeed for max_retries+1.
   set_error_count(16);
 
-  SetExtendedReportingOrEnhancecProtectionEnabled(true);
+  SetEnhancedProtectionEnabled(true);
 
   // Visit an HTTPS page and wait for the report to be sent.
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
@@ -857,7 +821,7 @@ IN_PROC_BROWSER_TEST_F(SCTReportingServiceBrowserTest,
   // the mock cert verifier.
   mock_cert_verifier()->set_default_result(net::ERR_CERT_COMMON_NAME_INVALID);
 
-  SetExtendedReportingOrEnhancecProtectionEnabled(true);
+  SetEnhancedProtectionEnabled(true);
 
   // Visit an HTTPS page, which will trigger a report being sent to the report
   // server but that report request will result in a cert error.
@@ -1133,7 +1097,7 @@ IN_PROC_BROWSER_TEST_F(SCTReportingServiceBrowserTest,
   // Don't immediately succeed, so report stays persisted to disk.
   set_error_count(10);
 
-  SetExtendedReportingOrEnhancecProtectionEnabled(true);
+  SetEnhancedProtectionEnabled(true);
 
   // The empty/cleared persistence file will be 2 bytes (the empty JSON list).
   constexpr int64_t kEmptyPersistenceFileSize = 2;
