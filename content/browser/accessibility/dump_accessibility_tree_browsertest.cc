@@ -2873,6 +2873,13 @@ IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest,
   RunHtmlTest(FILE_PATH_LITERAL("footer-inside-other-section.html"));
 }
 
+#if BUILDFLAG(IS_ANDROID)
+IN_PROC_BROWSER_TEST_P(NewClassNamesDumpAccessibilityTreeTest,
+                       AccessibilityFooterInsideOtherSection) {
+  RunNewClassTest<kHtml>(FILE_PATH_LITERAL("footer-inside-other-section.html"));
+}
+#endif  // BUILDFLAG(IS_ANDROID)
+
 IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest,
                        AccessibilityFooterInsideSectionRoleGeneric) {
   RunRegressionTest(

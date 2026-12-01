@@ -37,6 +37,8 @@ const char kAXRadioButtonClassname[] = "android.widget.RadioButton";
 const char kAXRadioGroupClassname[] = "android.widget.RadioGroup";
 const char kAXScrollViewClassname[] = "android.widget.ScrollView";
 const char kAXSearchViewClassname[] = "android.widget.SearchView";
+const char kAXSectionFooterClassname[] =
+    "android.accessibility.role.SectionFooter";
 const char kAXSectionHeaderClassname[] =
     "android.accessibility.role.SectionHeader";
 const char kAXSeekBarClassname[] = "android.widget.SeekBar";

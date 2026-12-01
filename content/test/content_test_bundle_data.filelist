@@ -5017,6 +5017,8 @@ data/accessibility/html/footer-inside-other-section-expected-fuchsia.txt
 data/accessibility/html/footer-inside-other-section-expected-mac.txt
 data/accessibility/html/footer-inside-other-section-expected-uia-win.txt
 data/accessibility/html/footer-inside-other-section-expected-win.txt
+data/accessibility/html/footer-inside-other-section-new-class-feature-expected-android-external.txt
+data/accessibility/html/footer-inside-other-section-new-class-feature-expected-android.txt
 data/accessibility/html/footer-inside-other-section.html
 data/accessibility/html/footer-new-class-feature-expected-android-external.txt
 data/accessibility/html/footer-new-class-feature-expected-android.txt

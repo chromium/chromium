@@ -1,0 +1,10 @@
+android.webkit.WebView focusable focused
+++android.view.View role_description='article'
+++++android.accessibility.role.SectionFooter
+++++++android.widget.TextView interesting name='footer inside article.'
+++android.view.View
+++++android.accessibility.role.SectionFooter
+++++++android.widget.TextView interesting name='footer inside section.'
+++android.view.View role_description='main'
+++++android.accessibility.role.SectionFooter
+++++++android.widget.TextView interesting name='footer inside main.'

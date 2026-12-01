@@ -2507,8 +2507,18 @@ public class WebContentsAccessibilityTreeTest {
 
     @Test
     @SmallTest
+    @DisableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_CLASS_NAMES)
     public void test_footerInsideOtherSection() {
         performHtmlTest("footer-inside-other-section.html");
+    }
+
+    @Test
+    @SmallTest
+    @EnableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_CLASS_NAMES)
+    public void test_footerInsideOtherSection_newClass() {
+        performHtmlTest(
+                "footer-inside-other-section.html",
+                "footer-inside-other-section-new-class-feature");
     }
 
     @Test
