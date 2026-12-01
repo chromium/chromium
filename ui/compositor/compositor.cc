@@ -471,7 +471,9 @@ void Compositor::ScheduleRedrawRect(const gfx::Rect& damage_rect) {
 void Compositor::SetScaleAndSize(float scale,
                                  const gfx::Size& size_in_pixel,
                                  const viz::LocalSurfaceId& local_surface_id) {
-  CHECK_GT(scale, 0, base::NotFatalUntil::M163);
+  // TODO(crbug.com/591575193): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK_GT(scale, 0);
   bool device_scale_factor_changed = device_scale_factor_ != scale;
   device_scale_factor_ = scale;
 
