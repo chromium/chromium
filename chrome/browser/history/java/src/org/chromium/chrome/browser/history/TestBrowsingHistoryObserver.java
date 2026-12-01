@@ -5,16 +5,19 @@
 package org.chromium.chrome.browser.history;
 
 import org.chromium.base.test.util.CallbackHelper;
+import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.history.HistoryProvider.BrowsingHistoryObserver;
 
 import java.util.List;
 
 /**
- * Testing class used to store history requests for further examination.
- * For now only stores one request at a time but is easily extensible.
+ * Testing class used to store history requests for further examination. For now only stores one
+ * request at a time but is easily extensible.
  */
+@NullMarked
 public class TestBrowsingHistoryObserver implements BrowsingHistoryObserver {
-    private List<HistoryItem> mHistory;
+    private @Nullable List<HistoryItem> mHistory;
     private final CallbackHelper mQueryCallback;
 
     public TestBrowsingHistoryObserver() {
@@ -50,7 +53,7 @@ public class TestBrowsingHistoryObserver implements BrowsingHistoryObserver {
      *
      * @return A list of {@link HistoryItem} ordered from latest to oldest.
      */
-    public List<HistoryItem> getHistoryQueryResults() {
+    public @Nullable List<HistoryItem> getHistoryQueryResults() {
         return mHistory;
     }
 }
