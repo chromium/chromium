@@ -4,6 +4,8 @@
 
 #include "device/fido/device_response_converter.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
@@ -354,10 +356,13 @@ std::optional<AuthenticatorGetAssertionResponse> ReadCTAPGetAssertionResponse(
         if (has_written && !has_blob && !has_original_size) {
           response.large_blob_written = written_it->second.GetBool();
         } else if (!has_written && has_blob && has_original_size) {
+          const int64_t original_size = original_size_it->second.GetUnsigned();
+          if (!base::IsValueInRangeForNumericType<uint32_t>(original_size)) {
+            return std::nullopt;
+          }
           response.large_blob_extension.emplace(
               blob_it->second.GetBytestring(),
-              base::checked_cast<size_t>(
-                  original_size_it->second.GetUnsigned()));
+              static_cast<uint32_t>(original_size));
         } else {
           // No other pattern of members is allowed.
           return std::nullopt;

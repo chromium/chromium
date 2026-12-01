@@ -5,11 +5,13 @@
 #include "device/fido/ctap_get_assertion_request.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <limits>
 #include <utility>
 
 #include "base/containers/to_array.h"
 #include "base/feature_list.h"
+#include "base/numerics/safe_conversions.h"
 #include "crypto/hash.h"
 #include "device/fido/device_response_converter.h"
 #include "device/fido/pin.h"
@@ -203,10 +205,13 @@ std::optional<CtapGetAssertionRequest> CtapGetAssertionRequest::Parse(
         if (has_read && !has_write && !has_original_size) {
           request.large_blob_extension_read = read_it->second.GetBool();
         } else if (!has_read && has_write && has_original_size) {
+          const int64_t original_size = original_size_it->second.GetUnsigned();
+          if (!base::IsValueInRangeForNumericType<uint32_t>(original_size)) {
+            return std::nullopt;
+          }
           request.large_blob_extension_write.emplace(
               write_it->second.GetBytestring(),
-              base::checked_cast<size_t>(
-                  original_size_it->second.GetUnsigned()));
+              static_cast<uint32_t>(original_size));
         } else {
           // No other combinations of keys are acceptable.
           return std::nullopt;

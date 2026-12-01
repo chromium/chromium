@@ -4,11 +4,17 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
+#include <cstdint>
+#include <limits>
+#include <optional>
 #include <string_view>
+#include <vector>
 
 #include "base/compiler_specific.h"
 #include "base/containers/extend.h"
 #include "base/containers/to_vector.h"
+#include "base/numerics/safe_conversions.h"
 #include "components/cbor/reader.h"
 #include "components/cbor/values.h"
 #include "components/cbor/writer.h"
@@ -598,6 +604,57 @@ TEST(CTAPResponseTest, TestReadGetAssertionResponse) {
   EXPECT_THAT(
       get_assertion_response->signature,
       ::testing::ElementsAreArray(test_data::kCtap2GetAssertionSignature));
+}
+
+// Regression test for https://crbug.com/590113468: parsing a largeBlob
+// extension response whose originalSize exceeds UINT32_MAX must return
+// std::nullopt instead of CHECK-crashing on 32-bit platforms.
+TEST(CTAPResponseTest, ReadGetAssertionLargeBlobOriginalSize) {
+  const std::vector<uint8_t> kCompressedBlob = {1, 2, 3};
+  constexpr struct {
+    uint64_t original_size;
+    bool expect_valid;
+  } kTestCases[] = {
+      {0, true},
+      {42, true},
+      {std::numeric_limits<uint32_t>::max(), true},
+      {uint64_t{std::numeric_limits<uint32_t>::max()} + 1, false},
+      {uint64_t{std::numeric_limits<int64_t>::max()}, false},
+  };
+
+  for (const auto& test_case : kTestCases) {
+    SCOPED_TRACE(test_case.original_size);
+    cbor::Value::MapValue large_blob_ext;
+    large_blob_ext.emplace(kExtensionLargeBlobBlob, kCompressedBlob);
+    large_blob_ext.emplace(
+        kExtensionLargeBlobOriginalSize,
+        base::checked_cast<int64_t>(test_case.original_size));
+
+    cbor::Value::MapValue unsigned_extension_outputs;
+    unsigned_extension_outputs.emplace(kExtensionLargeBlob,
+                                       std::move(large_blob_ext));
+
+    cbor::Value::MapValue response_map;
+    response_map.emplace(0x02,
+                         base::ToVector(test_data::kCtap2GetAssertionAuthData));
+    response_map.emplace(
+        0x03, base::ToVector(test_data::kCtap2GetAssertionSignature));
+    response_map.emplace(0x08, std::move(unsigned_extension_outputs));
+
+    std::optional<AuthenticatorGetAssertionResponse> parsed =
+        ReadCTAPGetAssertionResponse(
+            FidoTransportProtocol::kUsbHumanInterfaceDevice,
+            cbor::Value(std::move(response_map)));
+    if (test_case.expect_valid) {
+      ASSERT_TRUE(parsed.has_value());
+      ASSERT_TRUE(parsed->large_blob_extension.has_value());
+      EXPECT_EQ(parsed->large_blob_extension->compressed_data, kCompressedBlob);
+      EXPECT_EQ(parsed->large_blob_extension->original_size,
+                test_case.original_size);
+    } else {
+      EXPECT_FALSE(parsed.has_value());
+    }
+  }
 }
 
 // Test that U2F register response is properly parsed.

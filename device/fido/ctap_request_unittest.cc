@@ -2,6 +2,11 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <cstdint>
+#include <limits>
+#include <optional>
+#include <vector>
+
 #include "base/containers/to_vector.h"
 #include "components/cbor/reader.h"
 #include "device/fido/ctap_get_assertion_request.h"
@@ -275,6 +280,47 @@ TEST(CTAPRequestTest, TestGetAssertionCrossDeviceFallbackUrl) {
   ASSERT_TRUE(parsed_request.has_value());
   EXPECT_EQ(parsed_request->cross_device_fallback_url,
             "https://acme.com/fallback");
+}
+
+// Regression test for https://crbug.com/590113468: parsing a largeBlob write
+// extension whose originalSize exceeds UINT32_MAX must return std::nullopt
+// instead of CHECK-crashing on 32-bit platforms.
+TEST(CTAPRequestTest, ParseGetAssertionLargeBlobWriteOriginalSize) {
+  const std::vector<uint8_t> kCompressedBlob = {1, 2, 3};
+  constexpr struct {
+    uint64_t original_size;
+    bool expect_valid;
+  } kTestCases[] = {
+      {0, true},
+      {42, true},
+      {std::numeric_limits<uint32_t>::max(), true},
+      {uint64_t{std::numeric_limits<uint32_t>::max()} + 1, false},
+      {uint64_t{std::numeric_limits<int64_t>::max()}, false},
+  };
+
+  for (const auto& test_case : kTestCases) {
+    SCOPED_TRACE(test_case.original_size);
+    CtapGetAssertionRequest request("acme.com", test_data::kClientDataJson);
+    request.large_blob_extension_write.emplace(kCompressedBlob,
+                                               test_case.original_size);
+
+    auto request_pair = AsCTAPRequestValuePair(request);
+    ASSERT_TRUE(request_pair.second.has_value());
+    ASSERT_TRUE(request_pair.second->is_map());
+
+    std::optional<CtapGetAssertionRequest> parsed =
+        CtapGetAssertionRequest::Parse(request_pair.second->GetMap());
+    if (test_case.expect_valid) {
+      ASSERT_TRUE(parsed.has_value());
+      ASSERT_TRUE(parsed->large_blob_extension_write.has_value());
+      EXPECT_EQ(parsed->large_blob_extension_write->compressed_data,
+                kCompressedBlob);
+      EXPECT_EQ(parsed->large_blob_extension_write->original_size,
+                test_case.original_size);
+    } else {
+      EXPECT_FALSE(parsed.has_value());
+    }
+  }
 }
 
 }  // namespace device
