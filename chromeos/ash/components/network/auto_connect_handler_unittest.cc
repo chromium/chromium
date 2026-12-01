@@ -71,7 +71,7 @@ class TestAutoConnectHandlerObserver : public AutoConnectHandler::Observer {
 class TestCertResolveObserver : public ClientCertResolver::Observer {
  public:
   explicit TestCertResolveObserver(ClientCertResolver* cert_resolver)
-      : changed_network_properties_(false), cert_resolver_(cert_resolver) {
+      : cert_resolver_(cert_resolver) {
     cert_resolver_->AddObserver(this);
   }
 
@@ -83,7 +83,7 @@ class TestCertResolveObserver : public ClientCertResolver::Observer {
   bool DidNetworkPropertiesChange() { return changed_network_properties_; }
 
  private:
-  bool changed_network_properties_;
+  bool changed_network_properties_ = false;
   raw_ptr<ClientCertResolver> cert_resolver_;
 };
 
@@ -191,7 +191,7 @@ class AutoConnectHandlerTest : public testing::Test {
     client_cert_resolver_->Init(helper_.network_state_handler(),
                                 managed_config_handler_.get());
 
-    auto_connect_handler_.reset(new AutoConnectHandler());
+    auto_connect_handler_ = std::make_unique<AutoConnectHandler>();
     auto_connect_handler_->Init(
         client_cert_resolver_.get(), test_network_connection_handler_.get(),
         helper_.network_state_handler(), managed_config_handler_.get());

@@ -84,8 +84,9 @@ OncParsedCertificatesForPkcs12File(
     const base::FilePath& client_cert_pkcs12_file,
     std::string_view guid) {
   std::string pkcs12_raw;
-  if (!base::ReadFileToString(client_cert_pkcs12_file, &pkcs12_raw))
+  if (!base::ReadFileToString(client_cert_pkcs12_file, &pkcs12_raw)) {
     return nullptr;
+  }
 
   std::string pkcs12_base64_encoded = base::Base64Encode(pkcs12_raw);
 
@@ -147,12 +148,14 @@ class ClientCertResolverTest : public testing::Test,
   }
 
   void TearDown() override {
-    if (client_cert_resolver_)
+    if (client_cert_resolver_) {
       client_cert_resolver_->RemoveObserver(this);
+    }
     client_cert_resolver_.reset();
     test_clock_.reset();
-    if (network_state_handler_)
+    if (network_state_handler_) {
       network_state_handler_->Shutdown();
+    }
     managed_config_handler_.reset();
     network_config_handler_.reset();
     network_profile_handler_.reset();
@@ -409,11 +412,13 @@ class ClientCertResolverTest : public testing::Test,
     prop_value->clear();
     const base::DictValue* properties =
         service_test_->GetServiceProperties(kWifiStub);
-    if (!properties)
+    if (!properties) {
       return;
+    }
     const std::string* value = properties->FindString(prop_name);
-    if (value)
+    if (value) {
       *prop_value = *value;
+    }
   }
 
   // Import `certs` into the slot relevant for the `onc_source`.
@@ -533,8 +538,9 @@ class ClientCertResolverTest : public testing::Test,
  private:
   // ClientCertResolver::Observer:
   void ResolveRequestCompleted(bool network_properties_changed) override {
-    if (network_properties_changed)
+    if (network_properties_changed) {
       ++network_properties_changed_count_;
+    }
   }
 
  protected:

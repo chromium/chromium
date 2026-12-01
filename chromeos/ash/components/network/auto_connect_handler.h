@@ -45,9 +45,9 @@ class COMPONENT_EXPORT(CHROMEOS_NETWORK) AutoConnectHandler
     ~Observer() override = default;
   };
 
+  AutoConnectHandler();
   AutoConnectHandler(const AutoConnectHandler&) = delete;
   AutoConnectHandler& operator=(const AutoConnectHandler&) = delete;
-  AutoConnectHandler();
   ~AutoConnectHandler() override;
 
   void Init(ClientCertResolver* client_cert_resolver,

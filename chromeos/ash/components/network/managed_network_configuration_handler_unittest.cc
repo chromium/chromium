@@ -233,7 +233,7 @@ class ManagedNetworkConfigurationHandlerTest : public testing::Test {
         new ManagedNetworkConfigurationHandlerImpl());
 
     network_metadata_store_ =
-        base::WrapUnique(new testing::NiceMock<MockNetworkMetadataStore>());
+        std::make_unique<testing::NiceMock<MockNetworkMetadataStore>>();
     managed_network_configuration_handler_
         ->set_network_metadata_store_for_testing(network_metadata_store_.get());
 
@@ -388,8 +388,9 @@ class ManagedNetworkConfigurationHandlerTest : public testing::Test {
   }
 
   void ResetManagedNetworkConfigurationHandler() {
-    if (!managed_network_configuration_handler_)
+    if (!managed_network_configuration_handler_) {
       return;
+    }
     prohibited_technologies_handler_.reset();
     managed_network_configuration_handler_->RemoveObserver(&policy_observer_);
     managed_network_configuration_handler_.reset();
@@ -400,8 +401,9 @@ class ManagedNetworkConfigurationHandlerTest : public testing::Test {
   }
 
   bool PropertiesMatch(const base::DictValue& v1, const base::DictValue& v2) {
-    if (v1 == v2)
+    if (v1 == v2) {
       return true;
+    }
     // EXPECT_EQ does not recursively log dictionaries, so use LOG instead.
     LOG(ERROR) << "v1=" << v1;
     LOG(ERROR) << "v2=" << v2;

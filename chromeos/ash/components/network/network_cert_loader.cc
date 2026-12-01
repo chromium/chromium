@@ -47,17 +47,20 @@ enum class NetworkCertType {
 
 NetworkCertType GetNetworkCertType(CERTCertificate* cert) {
   net::CertType type = certificate::GetCertType(cert);
-  if (type == net::USER_CERT)
+  if (type == net::USER_CERT) {
     return NetworkCertType::kClientCertificate;
-  if (type == net::CA_CERT)
+  }
+  if (type == net::CA_CERT) {
     return NetworkCertType::kAuthorityCertificate;
+  }
   VLOG(2) << "Ignoring cert type: " << type;
   return NetworkCertType::kOther;
 }
 
 bool IsAvailableForNetworkAuth(CERTCertificate* cert) {
-  if (g_force_available_for_network_auth_for_test)
+  if (g_force_available_for_network_auth_for_test) {
     return true;
+  }
   return crypto::IsSlotProvidedByChaps(cert->slot);
 }
 
@@ -67,8 +70,9 @@ NetworkCertLoader::NetworkCertList GetPolicyProvidedAuthorities(
     const PolicyCertificateProvider* policy_certificate_provider,
     bool device_wide) {
   NetworkCertLoader::NetworkCertList result;
-  if (!policy_certificate_provider)
+  if (!policy_certificate_provider) {
     return result;
+  }
   for (const auto& certificate :
        policy_certificate_provider->GetAllAuthorityCertificates(
            chromeos::onc::CertificateScope::Default())) {
@@ -92,8 +96,9 @@ NetworkCertLoader::NetworkCertList CombineNetworkCertLists(
     std::initializer_list<const NetworkCertLoader::NetworkCertList*>
         network_cert_lists) {
   size_t total_size = 0;
-  for (const NetworkCertLoader::NetworkCertList* list : network_cert_lists)
+  for (const NetworkCertLoader::NetworkCertList* list : network_cert_lists) {
     total_size += list->size();
+  }
   NetworkCertLoader::NetworkCertList result;
   result.reserve(total_size);
 
@@ -220,8 +225,9 @@ class NetworkCertLoader::CertCache : public net::CertDatabase::Observer {
     DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
     VLOG(1) << "LoadCertificates: " << certificates_update_running();
 
-    if (!nss_database_)
+    if (!nss_database_) {
       return;
+    }
 
     if (certificates_update_running()) {
       certificates_update_required_ = true;
@@ -266,8 +272,9 @@ class NetworkCertLoader::CertCache : public net::CertDatabase::Observer {
     state_ = State::kInitializedAndIdle;
     certificates_updated_callback_.Run();
 
-    if (certificates_update_required_)
+    if (certificates_update_required_) {
       LoadCertificates(/*initial_load=*/false);
+    }
   }
 
   // To be called when certificates have been updated.
@@ -589,18 +596,21 @@ void NetworkCertLoader::SetDevicePolicyCertificateProvider(
         this);
   }
   device_policy_certificate_provider_ = device_policy_certificate_provider;
-  if (device_policy_certificate_provider_)
+  if (device_policy_certificate_provider_) {
     device_policy_certificate_provider_->AddPolicyProvidedCertsObserver(this);
+  }
   UpdateCertificates();
 }
 
 void NetworkCertLoader::SetUserPolicyCertificateProvider(
     PolicyCertificateProvider* user_policy_certificate_provider) {
-  if (user_policy_certificate_provider_)
+  if (user_policy_certificate_provider_) {
     user_policy_certificate_provider_->RemovePolicyProvidedCertsObserver(this);
+  }
   user_policy_certificate_provider_ = user_policy_certificate_provider;
-  if (user_policy_certificate_provider_)
+  if (user_policy_certificate_provider_) {
     user_policy_certificate_provider_->AddPolicyProvidedCertsObserver(this);
+  }
   UpdateCertificates();
 }
 
@@ -694,8 +704,9 @@ std::string NetworkCertLoader::GetPkcs11IdAndSlotForCert(CERTCertificate* cert,
   DCHECK(slot_id);
 
   SECKEYPrivateKey* priv_key = PK11_FindKeyByAnyCert(cert, nullptr /* wincx */);
-  if (!priv_key)
+  if (!priv_key) {
     return std::string();
+  }
 
   *slot_id = static_cast<int>(PK11_GetSlotID(priv_key->pkcs11Slot));
 
@@ -729,8 +740,9 @@ void NetworkCertLoader::OnCertCacheUpdated() {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   VLOG(1) << "OnCertCacheUpdated";
 
-  if (is_shutting_down_)
+  if (is_shutting_down_) {
     return;
+  }
 
   if (system_slot_cert_cache_->certificates_update_running() ||
       user_private_slot_cert_cache_->certificates_update_running() ||
@@ -747,8 +759,9 @@ void NetworkCertLoader::OnCertCacheUpdated() {
 void NetworkCertLoader::UpdateCertificates() {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
 
-  if (is_shutting_down_)
+  if (is_shutting_down_) {
     return;
+  }
 
   // Only trigger a notification to observers if one of the |CertCache|s has
   // already loaded certificates. Don't trigger notifications if policy-provided
@@ -757,8 +770,9 @@ void NetworkCertLoader::UpdateCertificates() {
   // certificates separately in NetworkCertLoader, we could fire different
   // notifications for policy-provided cert changes instead of holding back
   // notifications.
-  if (!certs_from_cache_loaded_)
+  if (!certs_from_cache_loaded_) {
     return;
+  }
 
   NetworkCertList user_policy_authorities = GetPolicyProvidedAuthorities(
       user_policy_certificate_provider_, false /* device_wide */);
@@ -787,10 +801,12 @@ void NetworkCertLoader::UpdateCertificates() {
 
 void NetworkCertLoader::NotifyCertificatesLoaded() {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
-  if (is_shutting_down_)
+  if (is_shutting_down_) {
     return;
-  for (auto& observer : observers_)
+  }
+  for (auto& observer : observers_) {
     observer.OnCertificatesLoaded();
+  }
 }
 
 void NetworkCertLoader::OnPolicyProvidedCertsChanged() {

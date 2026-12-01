@@ -120,8 +120,9 @@ bool MatchesExistingNetworkState(const base::DictValue& properties,
                    << " does not match: " << network_state->type();
     return false;
   }
-  if (type != ::onc::network_type::kWiFi)
+  if (type != ::onc::network_type::kWiFi) {
     return true;
+  }
 
   const base::DictValue* wifi =
       properties.FindDict(::onc::network_config::kWiFi);
@@ -204,16 +205,19 @@ bool ManagedNetworkConfigurationHandlerImpl::HasObserver(
 }
 
 void ManagedNetworkConfigurationHandlerImpl::Shutdown() {
-  if (did_shutdown_)
+  if (did_shutdown_) {
     return;  // May get called twice in tests.
+  }
 
   did_shutdown_ = true;
-  if (network_profile_handler_ && network_profile_handler_->HasObserver(this))
+  if (network_profile_handler_ && network_profile_handler_->HasObserver(this)) {
     network_profile_handler_->RemoveObserver(this);
+  }
   network_profile_handler_ = nullptr;
 
-  for (auto& observer : observers_)
+  for (auto& observer : observers_) {
     observer.OnManagedNetworkConfigurationHandlerShuttingDown();
+  }
 }
 
 void ManagedNetworkConfigurationHandlerImpl::GetManagedProperties(
@@ -593,8 +597,9 @@ void ManagedNetworkConfigurationHandlerImpl::SetPolicy(
 
   ApplyDisconnectWiFiOnEthernetPolicy();
 
-  for (auto& observer : observers_)
+  for (auto& observer : observers_) {
     observer.PoliciesChanged(userhash);
+  }
 }
 
 void ManagedNetworkConfigurationHandlerImpl::
@@ -736,8 +741,9 @@ bool ManagedNetworkConfigurationHandlerImpl::SetResolvedClientCertificate(
   bool change_had_effect =
       GetOrCreatePoliciesForUser(userhash)->SetResolvedClientCertificate(
           guid, std::move(resolved_cert));
-  if (!change_had_effect)
+  if (!change_had_effect) {
     return false;
+  }
   ApplyOrQueuePolicies(userhash, {guid},
                        /*can_affect_other_networks=*/false, /*options=*/{});
   return true;
@@ -853,8 +859,9 @@ void ManagedNetworkConfigurationHandlerImpl::OnCellularPoliciesApplied(
   // Note that currently there is no separate observer signal for this.
   if ((is_device_policy && device_policy_applied_) ||
       (!is_device_policy && user_policy_applied_)) {
-    for (auto& observer : observers_)
+    for (auto& observer : observers_) {
       observer.PoliciesApplied(userhash);
+    }
   }
 }
 
@@ -886,10 +893,11 @@ void ManagedNetworkConfigurationHandlerImpl::OnPoliciesApplied(
     return;
   }
 
-  if (userhash.empty())
+  if (userhash.empty()) {
     device_policy_applied_ = true;
-  else
+  } else {
     user_policy_applied_ = true;
+  }
 
   ESimPolicyLoginMetricsLogger::RecordBlockNonManagedCellularBehavior(
       AllowOnlyPolicyCellularNetworks());
@@ -915,8 +923,9 @@ void ManagedNetworkConfigurationHandlerImpl::OnPoliciesApplied(
         AllowOnlyPolicyWiFiToConnectIfAvailable(), GetBlockedHexSSIDs());
   }
 
-  for (auto& observer : observers_)
+  for (auto& observer : observers_) {
     observer.PoliciesApplied(userhash);
+  }
 }
 
 void ManagedNetworkConfigurationHandlerImpl::ModifyCustomAPNs() {
@@ -1041,8 +1050,9 @@ void ManagedNetworkConfigurationHandlerImpl::ResetDNSProperties(
 bool ManagedNetworkConfigurationHandlerImpl::HasAnyPolicyNetwork(
     const std::string& userhash) const {
   const ProfilePolicies* policies = GetPoliciesForUser(userhash);
-  if (!policies)
+  if (!policies) {
     return false;
+  }
 
   return !policies->GetAllPolicyGuids().empty();
 }
@@ -1051,8 +1061,9 @@ const base::DictValue*
 ManagedNetworkConfigurationHandlerImpl::GetGlobalConfigFromPolicy(
     const std::string& userhash) const {
   const ProfilePolicies* policies = GetPoliciesForUser(userhash);
-  if (!policies)
+  if (!policies) {
     return nullptr;
+  }
 
   return policies->GetGlobalNetworkConfig();
 }
@@ -1064,8 +1075,9 @@ ManagedNetworkConfigurationHandlerImpl::FindPolicyByGuidAndProfile(
     PolicyType policy_type,
     ::onc::ONCSource* out_onc_source,
     std::string* out_userhash) const {
-  if (profile_path.empty())
+  if (profile_path.empty()) {
     return nullptr;
+  }
 
   const NetworkProfile* profile =
       network_profile_handler_->GetProfileForPath(profile_path);
@@ -1076,8 +1088,9 @@ ManagedNetworkConfigurationHandlerImpl::FindPolicyByGuidAndProfile(
   }
 
   const ProfilePolicies* policies = GetPoliciesForProfile(*profile);
-  if (!policies)
+  if (!policies) {
     return nullptr;
+  }
 
   const base::DictValue* policy = nullptr;
   switch (policy_type) {
@@ -1265,8 +1278,9 @@ ManagedNetworkConfigurationHandlerImpl::
 
 ManagedNetworkConfigurationHandlerImpl::
     ~ManagedNetworkConfigurationHandlerImpl() {
-  if (network_profile_handler_ && network_profile_handler_->HasObserver(this))
+  if (network_profile_handler_ && network_profile_handler_->HasObserver(this)) {
     network_profile_handler_->RemoveObserver(this);
+  }
 
   Shutdown();
 }
@@ -1286,8 +1300,9 @@ void ManagedNetworkConfigurationHandlerImpl::Init(
   network_profile_handler_ = network_profile_handler;
   network_configuration_handler_ = network_configuration_handler;
   network_device_handler_ = network_device_handler;
-  if (network_profile_handler_)
+  if (network_profile_handler_) {
     network_profile_handler_->AddObserver(this);
+  }
   prohibited_technologies_handler_ = prohibited_technologies_handler;
   hotspot_controller_ = hotspot_controller;
 }
@@ -1319,8 +1334,9 @@ void ManagedNetworkConfigurationHandlerImpl::GetDeviceStateProperties(
                    << NetworkPathId(service_path);
     return;
   }
-  if (!network->IsConnectedState())
+  if (!network->IsConnectedState()) {
     return;  // No (non saved) IP Configs for non connected networks.
+  }
 
   const DeviceState* device_state =
       network->device_path().empty()
@@ -1532,8 +1548,9 @@ void ManagedNetworkConfigurationHandlerImpl::NotifyPolicyAppliedToNetwork(
     const std::string& service_path) const {
   DCHECK(!service_path.empty());
 
-  for (auto& observer : observers_)
+  for (auto& observer : observers_) {
     observer.PolicyAppliedToNetwork(service_path);
+  }
 }
 
 std::optional<bool>

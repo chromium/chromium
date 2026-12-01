@@ -20,7 +20,7 @@
 namespace net {
 class NSSCertDatabase;
 class ServerCertificateDatabaseService;
-}
+}  // namespace net
 
 namespace ash {
 

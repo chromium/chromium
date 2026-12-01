@@ -43,13 +43,15 @@ void GetClientCertTypeAndDescriptor(
 
   const std::string* identity =
       dict_with_client_cert.FindString(::onc::eap::kIdentity);
-  if (identity)
+  if (identity) {
     cert_config->policy_identity = *identity;
+  }
 
   const std::string* client_cert_type =
       dict_with_client_cert.FindString(::onc::client_cert::kClientCertType);
-  if (client_cert_type)
+  if (client_cert_type) {
     cert_config->client_cert_type = *client_cert_type;
+  }
 
   if (cert_config->client_cert_type == ::onc::client_cert::kPattern) {
     const base::DictValue* pattern_value =
@@ -66,8 +68,9 @@ void GetClientCertTypeAndDescriptor(
   } else if (cert_config->client_cert_type == ::onc::client_cert::kRef) {
     const std::string* client_cert_ref_key =
         dict_with_client_cert.FindString(::onc::client_cert::kClientCertRef);
-    if (client_cert_ref_key)
+    if (client_cert_ref_key) {
       cert_config->guid = *client_cert_ref_key;
+    }
   } else if (cert_config->client_cert_type ==
              ::onc::client_cert::kProvisioningProfileId) {
     const std::string* provisioning_profile_id =
@@ -86,8 +89,9 @@ void GetClientCertTypeAndDescriptor(
 std::string GetPkcs11AndSlotIdFromEapCertId(const std::string& cert_id,
                                             int* slot_id) {
   *slot_id = -1;
-  if (cert_id.empty())
+  if (cert_id.empty()) {
     return std::string();
+  }
 
   size_t delimiter_pos = cert_id.find(':');
   if (delimiter_pos == std::string::npos) {
@@ -99,10 +103,11 @@ std::string GetPkcs11AndSlotIdFromEapCertId(const std::string& cert_id,
     return std::string();
   }
   int parsed_slot_id;
-  if (base::StringToInt(cert_id.substr(0, delimiter_pos), &parsed_slot_id))
+  if (base::StringToInt(cert_id.substr(0, delimiter_pos), &parsed_slot_id)) {
     *slot_id = parsed_slot_id;
-  else
+  } else {
     LOG(ERROR) << "Slot ID is not an integer. Cert ID is: " << cert_id << ".";
+  }
   return cert_id.substr(delimiter_pos + 1);
 }
 
@@ -180,8 +185,9 @@ void GetClientCertFromShillProperties(const base::DictValue& shill_properties,
     std::string key_id;
     const std::string* key_id_str =
         shill_properties.FindString(shill::kEapKeyIdProperty);
-    if (key_id_str)
+    if (key_id_str) {
       key_id = *key_id_str;
+    }
     // Assume the configuration to be invalid, if the two IDs are not identical.
     if (*cert_id != key_id) {
       LOG(ERROR) << "EAP CertID differs from KeyID";
@@ -336,8 +342,9 @@ ResolvedCert::variable_expansions() const {
 }
 
 bool operator==(const ResolvedCert& lhs, const ResolvedCert& rhs) {
-  if (lhs.status() != rhs.status())
+  if (lhs.status() != rhs.status()) {
     return false;
+  }
 
   if (lhs.status() == ResolvedCert::Status::kCertMatched) {
     // Compare attributes of the matched certificate.
@@ -356,10 +363,12 @@ DictType* GetOncClientCertConfigDict(DictType& network_config,
   DictType* wifi = network_config.FindDict(::onc::network_config::kWiFi);
   if (wifi) {
     DictType* eap = wifi->FindDict(::onc::wifi::kEAP);
-    if (!eap)
+    if (!eap) {
       return nullptr;
-    if (out_config_type)
+    }
+    if (out_config_type) {
       *out_config_type = ConfigType::kEap;
+    }
     return eap;
   }
 
@@ -367,10 +376,12 @@ DictType* GetOncClientCertConfigDict(DictType& network_config,
       network_config.FindDict(::onc::network_config::kEthernet);
   if (ethernet) {
     DictType* eap = ethernet->FindDict(::onc::wifi::kEAP);
-    if (!eap)
+    if (!eap) {
       return nullptr;
-    if (out_config_type)
+    }
+    if (out_config_type) {
       *out_config_type = ConfigType::kEap;
+    }
     return eap;
   }
 
@@ -380,8 +391,9 @@ DictType* GetOncClientCertConfigDict(DictType& network_config,
     DictType* ipsec = vpn->FindDict(::onc::vpn::kIPsec);
     DictType* l2tp = vpn->FindDict(::onc::vpn::kL2TP);
     if (openvpn) {
-      if (out_config_type)
+      if (out_config_type) {
         *out_config_type = ConfigType::kOpenVpn;
+      }
       return openvpn;
     }
     if (ipsec) {
@@ -389,8 +401,9 @@ DictType* GetOncClientCertConfigDict(DictType& network_config,
       // - L2TP/IPsec: IKE version is 1 and |l2tp| is set;
       // - IKEv2: IKE version is 2 and |l2tp| is not set.
       // Thus we only use |l2tp| to distinguish between these two cases.
-      if (out_config_type)
+      if (out_config_type) {
         *out_config_type = l2tp ? ConfigType::kL2tpIpsec : ConfigType::kIkev2;
+      }
       return ipsec;
     }
   }
@@ -413,13 +426,15 @@ void OncToClientCertConfig(::onc::ONCSource onc_source,
 
 void SetResolvedCertInOnc(const ResolvedCert& resolved_cert,
                           base::DictValue& network_config) {
-  if (resolved_cert.status() == ResolvedCert::Status::kNotKnownYet)
+  if (resolved_cert.status() == ResolvedCert::Status::kNotKnownYet) {
     return;
+  }
 
   base::DictValue* dict_with_client_cert =
       GetOncClientCertConfigDict(network_config, /*out_config_type=*/nullptr);
-  if (!dict_with_client_cert)
+  if (!dict_with_client_cert) {
     return;
+  }
   dict_with_client_cert->Set(::onc::client_cert::kClientCertType,
                              ::onc::client_cert::kPKCS11Id);
   if (resolved_cert.status() == ResolvedCert::Status::kNothingMatched) {

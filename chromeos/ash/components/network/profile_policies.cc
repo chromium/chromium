@@ -78,8 +78,9 @@ ProfilePolicies::NetworkPolicy& ProfilePolicies::NetworkPolicy::operator=(
 
 ProfilePolicies::ChangeEffect ProfilePolicies::NetworkPolicy::UpdateFrom(
     const base::DictValue& new_onc_policy) {
-  if (new_onc_policy == original_policy_)
+  if (new_onc_policy == original_policy_) {
     return ChangeEffect::kNoChange;
+  }
   original_policy_ = new_onc_policy.Clone();
   ReapplyVariableExpansions();
   ReapplyRuntimeValues();
@@ -96,8 +97,9 @@ ProfilePolicies::~ProfilePolicies() = default;
 ProfilePolicies::ChangeEffect
 ProfilePolicies::NetworkPolicy::SetResolvedClientCertificate(
     client_cert::ResolvedCert resolved_cert) {
-  if (resolved_cert_ == resolved_cert)
+  if (resolved_cert_ == resolved_cert) {
     return ChangeEffect::kNoChange;
+  }
   resolved_cert_ = std::move(resolved_cert);
   return ReapplyRuntimeValues();
 }
@@ -225,8 +227,9 @@ void ProfilePolicies::SetGlobalNetworkConfig(
 
 base::flat_set<std::string> ProfilePolicies::SetProfileWideExpansions(
     base::flat_map<std::string, std::string> expansions) {
-  if (profile_wide_expansions_ == expansions)
+  if (profile_wide_expansions_ == expansions) {
     return {};
+  }
   profile_wide_expansions_ = std::move(expansions);
   base::flat_set<std::string> modified_guids;
   for (auto& pair : guid_to_policy_) {
@@ -243,8 +246,9 @@ bool ProfilePolicies::SetResolvedClientCertificate(
     client_cert::ResolvedCert resolved_cert) {
   base::flat_set<std::string> modified_guids;
   NetworkPolicy* policy = FindPolicy(guid);
-  if (!policy)
+  if (!policy) {
     return false;
+  }
   return policy->SetResolvedClientCertificate(std::move(resolved_cert)) ==
          ChangeEffect::kEffectivePolicyChanged;
 }

@@ -46,8 +46,9 @@ const base::DictValue* GetByGUID(
     const base::flat_map<std::string, base::DictValue>& policies,
     const std::string& guid) {
   auto it = policies.find(guid);
-  if (it == policies.end())
+  if (it == policies.end()) {
     return nullptr;
+  }
   return &(it->second);
 }
 
@@ -55,8 +56,9 @@ const base::DictValue* FindMatchingPolicy(
     const base::flat_map<std::string, base::DictValue>& policies,
     const base::DictValue& actual_network) {
   for (auto& policy : policies) {
-    if (policy_util::IsPolicyMatching(policy.second, actual_network))
+    if (policy_util::IsPolicyMatching(policy.second, actual_network)) {
       return &(policy.second);
+    }
   }
   return nullptr;
 }

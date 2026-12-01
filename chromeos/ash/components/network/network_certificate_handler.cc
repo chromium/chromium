@@ -61,8 +61,9 @@ NetworkCertificateHandler::Certificate::Certificate(const Certificate& other) =
 
 NetworkCertificateHandler::NetworkCertificateHandler() {
   observation_.Observe(NetworkCertLoader::Get());
-  if (NetworkCertLoader::Get()->initial_load_finished())
+  if (NetworkCertLoader::Get()->initial_load_finished()) {
     OnCertificatesLoaded();
+  }
 }
 
 NetworkCertificateHandler::~NetworkCertificateHandler() = default;
@@ -85,8 +86,9 @@ void NetworkCertificateHandler::AddAuthorityCertificateForTest(
   cert.issued_to = issued_to;
   cert.issued_to_ascii = issued_to;
   server_ca_certificates_.push_back(cert);
-  for (auto& observer : observer_list_)
+  for (auto& observer : observer_list_) {
     observer.OnCertificatesChanged();
+  }
 }
 
 void NetworkCertificateHandler::OnCertificatesLoaded() {
@@ -110,8 +112,9 @@ void NetworkCertificateHandler::ProcessCertificates(
         GetCertificate(network_cert, net::USER_CERT));
   }
 
-  for (auto& observer : observer_list_)
+  for (auto& observer : observer_list_) {
     observer.OnCertificatesChanged();
+  }
 }
 
 }  // namespace ash

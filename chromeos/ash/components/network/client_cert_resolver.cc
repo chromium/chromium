@@ -87,8 +87,9 @@ base::flat_map<std::string, std::string> GetSubstitutionsForCert(
     // Currently, we only use the first specified RFC8222
     // SubjectAlternativeName.
     std::string firstSANEmail;
-    if (!names.empty())
+    if (!names.empty()) {
       firstSANEmail = names[0];
+    }
     substitutions[::onc::substitutes::kCertSANEmail] = firstSANEmail;
   }
 
@@ -97,8 +98,9 @@ base::flat_map<std::string, std::string> GetSubstitutionsForCert(
     net::x509_util::GetUPNSubjectAltNames(cert, &names);
     // Currently, we only use the first specified UPN SubjectAlternativeName.
     std::string firstSANUPN;
-    if (!names.empty())
+    if (!names.empty()) {
       firstSANUPN = names[0];
+    }
     substitutions[::onc::substitutes::kCertSANUPN] = firstSANUPN;
   }
 
@@ -168,8 +170,9 @@ namespace {
 std::optional<std::string> GetPrivateKeyNickname(CERTCertificate* cert) {
   crypto::ScopedSECKEYPrivateKey key(
       PK11_FindKeyByAnyCert(cert, /*wincx=*/nullptr));
-  if (!key)
+  if (!key) {
     return std::nullopt;
+  }
 
   std::string key_nickname;
   char* nss_key_nickname = PK11_GetPrivateKeyNickname(key.get());
@@ -226,8 +229,9 @@ struct MatchCertWithCertConfig {
       scoped_refptr<net::X509Certificate> x509_cert =
           net::x509_util::CreateX509CertificateFromCERTCertificate(
               cert_and_issuer.cert.get(), {}, options);
-      if (!x509_cert)
+      if (!x509_cert) {
         return false;
+      }
       return cert_config.pattern.Matches(*x509_cert,
                                          cert_and_issuer.pem_encoded_issuer);
     }
@@ -235,8 +239,9 @@ struct MatchCertWithCertConfig {
     if (cert_config.client_cert_type == ::onc::client_cert::kRef) {
       // This relies on the fact that |CertificateImporterImpl| sets the
       // nickname for the imported private key to the GUID.
-      if (cert_config.guid == cert_and_issuer.private_key_nickname)
+      if (cert_config.guid == cert_and_issuer.private_key_nickname) {
         return true;
+      }
       // This code implements a method used by Android which also checks
       // if the ref matches the provisioning_profile_id, if kRef was chosen.
       // Since ref and provisioning_profile_id come from different namespaces
@@ -291,8 +296,9 @@ std::string GetPEMEncodedIssuer(CERTCertificate* cert) {
 std::string GetProvisioningIdForCert(CERTCertificate* cert) {
   crypto::ScopedSECKEYPrivateKey priv_key(
       PK11_FindKeyByAnyCert(cert, /*wincx=*/nullptr));
-  if (!priv_key)
+  if (!priv_key) {
     return std::string();
+  }
 
   if (g_provisioning_id_getter_for_testing &&
       !g_provisioning_id_getter_for_testing->is_null()) {
@@ -332,11 +338,13 @@ void CreateSortedCertAndIssuerList(
   for (const NetworkCertLoader::NetworkCert& network_cert : network_certs) {
     // If the caller is interested in device-wide certificates only, skip
     // user-specific certificates.
-    if (!all_cert_and_issuers && !network_cert.is_device_wide())
+    if (!all_cert_and_issuers && !network_cert.is_device_wide()) {
       continue;
+    }
 
-    if (!network_cert.is_available_for_network_auth())
+    if (!network_cert.is_available_for_network_auth()) {
       continue;
+    }
 
     CERTCertificate* cert = network_cert.cert();
     base::Time not_after;
@@ -438,21 +446,18 @@ bool ClientCertificatesLoaded() {
 
 }  // namespace
 
-ClientCertResolver::ClientCertResolver()
-    : resolve_task_running_(false),
-      network_properties_changed_(false),
-      network_state_handler_(nullptr),
-      managed_network_config_handler_(nullptr),
-      testing_clock_(nullptr) {
+ClientCertResolver::ClientCertResolver() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 }
 
 ClientCertResolver::~ClientCertResolver() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (NetworkCertLoader::IsInitialized())
+  if (NetworkCertLoader::IsInitialized()) {
     NetworkCertLoader::Get()->RemoveObserver(this);
-  if (managed_network_config_handler_)
+  }
+  if (managed_network_config_handler_) {
     managed_network_config_handler_->RemoveObserver(this);
+  }
 }
 
 void ClientCertResolver::Init(
@@ -490,8 +495,9 @@ bool ClientCertResolver::ResolveClientCertificateSync(
     const client_cert::ConfigType client_cert_type,
     const client_cert::ClientCertConfig& client_cert_config,
     base::DictValue* shill_properties) {
-  if (!ShouldResolveCert(client_cert_config))
+  if (!ShouldResolveCert(client_cert_config)) {
     return false;
+  }
 
   // Prepare and sort the list of known client certs. Use only certs from the
   // system token if the source of the client cert config is device policy.
@@ -557,8 +563,9 @@ ClientCertResolver::SetProvisioningIdForCertGetterForTesting(
 void ClientCertResolver::NetworkListChanged() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   VLOG(2) << "NetworkListChanged.";
-  if (!ClientCertificatesLoaded())
+  if (!ClientCertificatesLoaded()) {
     return;
+  }
   // Configure only networks that were not configured before.
 
   // We'll drop networks from |known_networks_service_paths_| which are not
@@ -590,8 +597,9 @@ void ClientCertResolver::NetworkListChanged() {
 void ClientCertResolver::NetworkConnectionStateChanged(
     const NetworkState* network) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (!ClientCertificatesLoaded())
+  if (!ClientCertificatesLoaded()) {
     return;
+  }
   if (!network->IsConnectingOrConnected()) {
     NET_LOG(EVENT) << "ClientCertResolver: ConnectionStateChanged: "
                    << GetNetworkIdWithGuid(network);
@@ -602,8 +610,9 @@ void ClientCertResolver::NetworkConnectionStateChanged(
 void ClientCertResolver::OnCertificatesLoaded() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   VLOG(2) << "OnCertificatesLoaded.";
-  if (!ClientCertificatesLoaded())
+  if (!ClientCertificatesLoaded()) {
     return;
+  }
   NET_LOG(EVENT) << "ClientCertResolver: Certificates Loaded.";
   // Compare all networks with all certificates.
   NetworkStateHandler::NetworkStateList networks;
@@ -617,8 +626,9 @@ void ClientCertResolver::PolicyAppliedToNetwork(
     const std::string& service_path) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   VLOG(2) << "PolicyAppliedToNetwork " << service_path;
-  if (!ClientCertificatesLoaded())
+  if (!ClientCertificatesLoaded()) {
     return;
+  }
   // Compare this network with all certificates.
   const NetworkState* network =
       network_state_handler_->GetNetworkStateFromServicePath(
@@ -646,8 +656,9 @@ void ClientCertResolver::ResolveNetworks(
   for (const NetworkState* network : networks) {
     // If this network is not configured, it cannot have a
     // ClientCertPattern/ClientCertRef/ProvisioningProfileId.
-    if (network->profile_path().empty())
+    if (network->profile_path().empty()) {
       continue;
+    }
 
     known_networks_service_paths_.insert(network->path());
 
@@ -681,8 +692,9 @@ void ClientCertResolver::ResolveNetworks(
     OncToClientCertConfig(onc_source, *policy, &cert_config);
 
     // Skip networks that don't have a ClientCertPattern or ClientCertRef.
-    if (!ShouldResolveCert(cert_config))
+    if (!ShouldResolveCert(cert_config)) {
       continue;
+    }
 
     networks_to_resolve.push_back(NetworkAndCertConfig(
         network->path(), userhash, network->guid(), cert_config));
@@ -693,15 +705,17 @@ void ClientCertResolver::ResolveNetworks(
     VLOG(1) << "No networks to resolve.";
     // If a resolve task is running, it will notify observers when it's
     // finished.
-    if (!resolve_task_running_)
+    if (!resolve_task_running_) {
       NotifyResolveRequestCompleted();
+    }
     return;
   }
 
   if (resolve_task_running_) {
     VLOG(1) << "A resolve task is already running. Queue this request.";
-    for (const NetworkAndCertConfig& network_to_resolve : networks_to_resolve)
+    for (const NetworkAndCertConfig& network_to_resolve : networks_to_resolve) {
       queued_networks_to_resolve_.insert(network_to_resolve.service_path);
+    }
     return;
   }
 
@@ -728,8 +742,9 @@ void ClientCertResolver::ResolvePendingNetworks() {
 
   NetworkStateHandler::NetworkStateList networks_to_resolve;
   for (const NetworkState* network : networks) {
-    if (queued_networks_to_resolve_.count(network->path()) > 0)
+    if (queued_networks_to_resolve_.count(network->path()) > 0) {
       networks_to_resolve.push_back(network);
+    }
   }
   VLOG(1) << "Resolve pending " << networks_to_resolve.size() << " networks.";
   queued_networks_to_resolve_.clear();
@@ -763,10 +778,11 @@ void ClientCertResolver::ConfigureCertificates(
                  << base::JoinString(resolved_networks_info, ", ");
 
   resolve_task_running_ = false;
-  if (queued_networks_to_resolve_.empty())
+  if (queued_networks_to_resolve_.empty()) {
     NotifyResolveRequestCompleted();
-  else
+  } else {
     ResolvePendingNetworks();
+  }
 }
 
 void ClientCertResolver::NotifyResolveRequestCompleted() {
@@ -777,13 +793,15 @@ void ClientCertResolver::NotifyResolveRequestCompleted() {
           << "networks changed.";
   const bool changed = network_properties_changed_;
   network_properties_changed_ = false;
-  for (auto& observer : observers_)
+  for (auto& observer : observers_) {
     observer.ResolveRequestCompleted(changed);
+  }
 }
 
 base::Time ClientCertResolver::Now() const {
-  if (testing_clock_)
+  if (testing_clock_) {
     return testing_clock_->Now();
+  }
   return base::Time::Now();
 }
 

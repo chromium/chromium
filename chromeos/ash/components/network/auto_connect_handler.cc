@@ -20,12 +20,12 @@
 #include "chromeos/ash/components/network/managed_network_configuration_handler.h"
 #include "chromeos/ash/components/network/managed_state.h"
 #include "chromeos/ash/components/network/network_connection_handler.h"
+#include "chromeos/ash/components/network/network_connection_observer.h"
 #include "chromeos/ash/components/network/network_event_log.h"
 #include "chromeos/ash/components/network/network_state.h"
 #include "chromeos/ash/components/network/network_state_handler.h"
 #include "chromeos/ash/components/network/network_type_pattern.h"
 #include "dbus/object_path.h"
-#include "network_connection_observer.h"
 #include "third_party/cros_system_api/dbus/service_constants.h"
 
 namespace ash {
@@ -89,15 +89,17 @@ std::string AutoConnectReasonsToString(int auto_connect_reasons) {
 
   if (auto_connect_reasons & AutoConnectHandler::AutoConnectReason::
                                  AUTO_CONNECT_REASON_POLICY_APPLIED) {
-    if (!result.empty())
+    if (!result.empty()) {
       result += ", ";
+    }
     result += "Policy Applied";
   }
 
   if (auto_connect_reasons & AutoConnectHandler::AutoConnectReason::
                                  AUTO_CONNECT_REASON_CERTIFICATE_RESOLVED) {
-    if (!result.empty())
+    if (!result.empty()) {
       result += ", ";
+    }
     result += "Certificate resolved";
   }
 
@@ -109,8 +111,9 @@ std::string AutoConnectReasonsToString(int auto_connect_reasons) {
 AutoConnectHandler::AutoConnectHandler() = default;
 
 AutoConnectHandler::~AutoConnectHandler() {
-  if (LoginState::IsInitialized())
+  if (LoginState::IsInitialized()) {
     LoginState::Get()->RemoveObserver(this);
+  }
 }
 
 void AutoConnectHandler::Init(
@@ -118,8 +121,9 @@ void AutoConnectHandler::Init(
     NetworkConnectionHandler* network_connection_handler,
     NetworkStateHandler* network_state_handler,
     ManagedNetworkConfigurationHandler* managed_network_configuration_handler) {
-  if (LoginState::IsInitialized())
+  if (LoginState::IsInitialized()) {
     LoginState::Get()->AddObserver(this);
+  }
 
   client_cert_resolver_ = client_cert_resolver;
   client_cert_resolver_observer_.Observe(client_cert_resolver_);
@@ -136,17 +140,20 @@ void AutoConnectHandler::Init(
   }
 
   managed_configuration_handler_ = managed_network_configuration_handler;
-  if (managed_configuration_handler_)
+  if (managed_configuration_handler_) {
     managed_configuration_handler_observer_.Observe(
         managed_configuration_handler_);
+  }
 
-  if (LoginState::IsInitialized())
+  if (LoginState::IsInitialized()) {
     LoggedInStateChanged();
+  }
 }
 
 void AutoConnectHandler::LoggedInStateChanged() {
-  if (!LoginState::Get()->IsUserLoggedIn())
+  if (!LoginState::Get()->IsUserLoggedIn()) {
     return;
+  }
 
   // Disconnect before connecting, to ensure that we do not disconnect a network
   // that we just connected.
@@ -291,8 +298,9 @@ void AutoConnectHandler::AddBestConnectionRequest(
 void AutoConnectHandler::ProcessPendingBestConnectionRequests() {
   // Return immediately if there is currently no request pending to change to
   // the best network.
-  if (!request_best_connection_pending_)
+  if (!request_best_connection_pending_) {
     return;
+  }
 
   bool policy_application_running =
       managed_configuration_handler_->IsAnyPolicyApplicationRunning();
@@ -313,8 +321,9 @@ void AutoConnectHandler::ProcessPendingBestConnectionRequests() {
     // Before changing connection after login, we wait at least for:
     //  - user policy applied at least once
     //  - client certificate patterns resolved
-    if (!user_policy_applied_ || !client_certs_resolved_)
+    if (!user_policy_applied_ || !client_certs_resolved_) {
       return;
+    }
   }
 
   request_best_connection_pending_ = false;
@@ -332,8 +341,9 @@ void AutoConnectHandler::DisconnectWiFiIfPolicyRequires() {
   // holds all the policies, which might require disconnects, while the user
   // policy might allow some networks again. This also ensures that we only
   // disconnect from blocked networks in user sessions.
-  if (!device_policy_applied_ || !user_policy_applied_)
+  if (!device_policy_applied_ || !user_policy_applied_) {
     return;
+  }
 
   std::vector<std::string> blocked_hex_ssids =
       managed_configuration_handler_->GetBlockedHexSSIDs();
@@ -347,10 +357,11 @@ void AutoConnectHandler::DisconnectWiFiIfPolicyRequires() {
       network_state_handler_->GetAvailableManagedWifiNetwork();
 
   // Enforce the autoconnect-policy on WiFi networks only once.
-  if (applied_autoconnect_policy_on_wifi)
+  if (applied_autoconnect_policy_on_wifi) {
     only_managed_autoconnect = false;
-  else
+  } else {
     applied_autoconnect_policy_on_wifi = only_managed_autoconnect;
+  }
 
   // Early exit if no policy is set that requires any disconnects.
   if (!only_managed_wifi && !only_managed_autoconnect &&
@@ -374,10 +385,11 @@ void AutoConnectHandler::DisconnectCellularIfPolicyRequires() {
       managed_configuration_handler_->AllowOnlyPolicyNetworksToAutoconnect();
 
   // Enforce the autoconnect-policy on cellular networks only once.
-  if (applied_autoconnect_policy_on_cellular)
+  if (applied_autoconnect_policy_on_cellular) {
     only_managed_autoconnect = false;
-  else
+  } else {
     applied_autoconnect_policy_on_cellular = only_managed_autoconnect;
+  }
 
   // Early exit if no policy is set that requires any disconnects.
   if (!only_managed_cellular && !only_managed_autoconnect) {
@@ -397,14 +409,16 @@ void AutoConnectHandler::DisconnectAndRemoveConfigOrDisableAutoConnect(
     bool only_managed_autoconnect,
     bool available_only) {
   for (const NetworkState* network : networks) {
-    if (network->IsManagedByPolicy())
+    if (network->IsManagedByPolicy()) {
       continue;
+    }
 
     bool is_cellular_type = network->type() == shill::kTypeCellular;
     if (network->blocked_by_policy()) {
       // Disconnect blocked network.
-      if (network->IsConnectingOrConnected())
+      if (network->IsConnectingOrConnected()) {
         DisconnectNetwork(network);
+      }
 
       // Disable auto connect property for all unmanaged cellular networks.
       // Otherwise if only removes its network configuration, turn off and on
@@ -436,12 +450,14 @@ void AutoConnectHandler::DisconnectAndRemoveConfigOrDisableAutoConnect(
 
     } else if (only_managed_autoconnect) {
       // Disconnect & disable auto-connect.
-      if (network->IsConnectingOrConnected())
+      if (network->IsConnectingOrConnected()) {
         DisconnectNetwork(network);
-      if (network->IsInProfile())
+      }
+      if (network->IsInProfile()) {
         DisableAutoconnectForNetwork(
             network->path(), is_cellular_type ? ::onc::network_config::kCellular
                                               : ::onc::network_config::kWiFi);
+      }
     }
   }
 }

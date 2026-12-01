@@ -150,22 +150,23 @@ class COMPONENT_EXPORT(CHROMEOS_NETWORK) ClientCertResolver
   std::set<std::string> queued_networks_to_resolve_;
 
   // True if currently a resolve task is running.
-  bool resolve_task_running_;
+  bool resolve_task_running_ = false;
 
   // True if any network properties were changed since the last notification to
   // observers.
-  bool network_properties_changed_;
+  bool network_properties_changed_ = false;
 
   // Unowned associated (global or test) instance.
-  raw_ptr<NetworkStateHandler> network_state_handler_;
+  raw_ptr<NetworkStateHandler> network_state_handler_ = nullptr;
   base::ScopedObservation<NetworkStateHandler, NetworkStateHandlerObserver>
       network_state_handler_observer_{this};
 
   // Unowned associated (global or test) instance.
-  raw_ptr<ManagedNetworkConfigurationHandler> managed_network_config_handler_;
+  raw_ptr<ManagedNetworkConfigurationHandler> managed_network_config_handler_ =
+      nullptr;
 
   // Can be set for testing.
-  raw_ptr<base::Clock> testing_clock_;
+  raw_ptr<base::Clock> testing_clock_ = nullptr;
 
   SEQUENCE_CHECKER(sequence_checker_);
 

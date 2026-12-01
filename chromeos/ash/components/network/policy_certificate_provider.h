@@ -25,7 +25,7 @@ namespace ash {
 // |Observer|s to receive update notifications.
 class PolicyCertificateProvider {
  public:
-  virtual ~PolicyCertificateProvider() {}
+  virtual ~PolicyCertificateProvider() = default;
 
   class Observer {
    public:

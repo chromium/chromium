@@ -82,8 +82,9 @@ class FakePolicyCertificateProvider : public PolicyCertificateProvider {
   }
 
   void NotifyObservers() {
-    for (auto& observer : observer_list_)
+    for (auto& observer : observer_list_) {
       observer.OnPolicyProvidedCertsChanged();
+    }
   }
 
  private:
@@ -123,8 +124,9 @@ size_t CountCertOccurencesInCertificateList(
     const std::vector<NetworkCertLoader::NetworkCert>& network_cert_list) {
   size_t count = 0;
   for (const auto& network_cert : network_cert_list) {
-    if (net::x509_util::IsSameCertificate(network_cert.cert(), cert))
+    if (net::x509_util::IsSameCertificate(network_cert.cert(), cert)) {
       ++count;
+    }
   }
   return count;
 }
@@ -170,8 +172,7 @@ const TestClientCertWithKey TEST_CLIENT_CERT_2 = {"client_2.pem",
 class NetworkCertLoaderTest : public testing::Test,
                               public NetworkCertLoader::Observer {
  public:
-  NetworkCertLoaderTest()
-      : cert_loader_(nullptr), certificates_loaded_events_count_(0U) {}
+  NetworkCertLoaderTest() = default;
 
   ~NetworkCertLoaderTest() override = default;
 
@@ -338,7 +339,7 @@ class NetworkCertLoaderTest : public testing::Test,
 
   base::test::TaskEnvironment task_environment_;
 
-  raw_ptr<NetworkCertLoader, DanglingUntriaged> cert_loader_;
+  raw_ptr<NetworkCertLoader, DanglingUntriaged> cert_loader_ = nullptr;
 
   // If non-null, will be called when an update notification is received from
   // `cert_loader_`.
@@ -360,7 +361,7 @@ class NetworkCertLoaderTest : public testing::Test,
   base::ScopedTempDir temp_profile_dir_;
 
  private:
-  size_t certificates_loaded_events_count_;
+  size_t certificates_loaded_events_count_ = 0u;
 };
 
 }  // namespace

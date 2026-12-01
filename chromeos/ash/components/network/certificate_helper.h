@@ -6,6 +6,7 @@
 #define CHROMEOS_ASH_COMPONENTS_NETWORK_CERTIFICATE_HELPER_H_
 
 #include <cert.h>
+
 #include <string>
 
 #include "base/component_export.h"
