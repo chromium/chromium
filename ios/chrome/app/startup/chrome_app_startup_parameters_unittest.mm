@@ -24,6 +24,7 @@
 #import "ios/chrome/browser/flags/chrome_switches.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/passwords/model/remote_actor/remote_actor_constants.h"
+#import "ios/chrome/browser/passwords/model/remote_actor/remote_actor_metrics.h"
 #import "ios/chrome/browser/passwords/model/remote_actor/test/scoped_keychain_access_group_override.h"
 #import "ios/chrome/browser/shared/model/url/chrome_url_constants.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
@@ -987,6 +988,7 @@ TEST_F(AppStartupParametersTest, RemoteActorURL_FeatureDisabled) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitAndDisableFeature(
       password_manager::features::kRemoteActorCredentialSharing);
+  base::HistogramTester histogram_tester;
 
   NSString* url_string = [NSString
       stringWithFormat:@"chromium://%@?%@=dummy_payload&%@=dummy_nonce",
@@ -1001,6 +1003,8 @@ TEST_F(AppStartupParametersTest, RemoteActorURL_FeatureDisabled) {
           forceApplicationMode:NO];
 
   EXPECT_EQ(nil, params);
+  histogram_tester.ExpectTotalCount(kRemoteActorRequestParsingResultHistogram,
+                                    0);
 }
 
 // Tests that Remote Actor URLs are ignored when only the Search feature flag is
@@ -1027,6 +1031,7 @@ TEST_F(AppStartupParametersTest, RemoteActorURL_MissingPayloadOrNonce) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitAndEnableFeature(
       password_manager::features::kRemoteActorCredentialSharing);
+  base::HistogramTester histogram_tester;
 
   NSString* missing_nonce_string = [NSString
       stringWithFormat:@"chromium://%@?%@=some_payload", kRemoteActorURLHost,
@@ -1049,6 +1054,9 @@ TEST_F(AppStartupParametersTest, RemoteActorURL_MissingPayloadOrNonce) {
                applicationMode:ApplicationModeForTabOpening::UNDETERMINED
           forceApplicationMode:NO];
   EXPECT_EQ(nil, params2);
+  histogram_tester.ExpectUniqueSample(
+      kRemoteActorRequestParsingResultHistogram,
+      IOSRemoteActorRequestParsingResult::kMissingQueryParameters, 2);
 }
 
 // Tests that Remote Actor URLs with an un-decryptable payload do not access the
@@ -1057,6 +1065,7 @@ TEST_F(AppStartupParametersTest, RemoteActorURL_DefersPayloadDecryption) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitAndEnableFeature(
       password_manager::features::kRemoteActorCredentialSharing);
+  base::HistogramTester histogram_tester;
 
   NSString* url_string = [NSString
       stringWithFormat:@"chromium://%@?%@=invalid_payload&%@=invalid_nonce",
@@ -1075,6 +1084,8 @@ TEST_F(AppStartupParametersTest, RemoteActorURL_DefersPayloadDecryption) {
   EXPECT_EQ("invalid_payload", params.remoteActorRequest->payload);
   EXPECT_EQ("invalid_nonce", params.remoteActorRequest->nonce);
   EXPECT_FALSE(params.remoteActorRequest->request.has_value());
+  histogram_tester.ExpectTotalCount(kRemoteActorRequestParsingResultHistogram,
+                                    0);
 }
 
 // Tests that `SaveFieldTrialValuesForGroupApp()` sets

@@ -18,7 +18,7 @@ class ProfileIOS;
 // are exempted, matching Desktop Glic policy behavior).
 //
 // For unmanaged non-incognito profiles, returns `true`. Returns `false` if
-// `profile` is null or off-the-record.
+// `profile` is null, off-the-record, or has Incognito mode forced by policy.
 bool IsRemoteActorCredentialSharingAllowedByPolicy(ProfileIOS* profile);
 
 #endif  // IOS_CHROME_BROWSER_PASSWORDS_MODEL_REMOTE_ACTOR_REMOTE_ACTOR_POLICY_UTIL_H_

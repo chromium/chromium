@@ -1925,6 +1925,34 @@ chromium-metrics-reviews@google.com.
   <int value="6" label="Success"/>
 </enum>
 
+<!-- LINT.IfChange(IOSRemoteActorPreconditionFailure) -->
+
+<enum name="IOSRemoteActorPreconditionFailure">
+  <int value="0" label="First Run incomplete"/>
+  <int value="1" label="Not signed in"/>
+  <int value="2" label="Profile mismatch"/>
+</enum>
+
+<!-- LINT.ThenChange(/ios/chrome/browser/passwords/model/remote_actor/remote_actor_metrics.h:IOSRemoteActorPreconditionFailure) -->
+
+<!-- LINT.IfChange(IOSRemoteActorRequestParsingResult) -->
+
+<enum name="IOSRemoteActorRequestParsingResult">
+  <int value="0" label="Success"/>
+  <int value="1" label="Missing query parameters"/>
+  <int value="2" label="Payload too large"/>
+  <int value="3" label="Nonce too large"/>
+  <int value="4" label="Invalid base64 payload"/>
+  <int value="5" label="Invalid base64 nonce"/>
+  <int value="6" label="Missing key in Keychain"/>
+  <int value="7" label="Invalid key length"/>
+  <int value="8" label="Decryption failed"/>
+  <int value="9" label="Invalid protobuf"/>
+  <int value="10" label="Missing required field"/>
+</enum>
+
+<!-- LINT.ThenChange(/ios/chrome/browser/passwords/model/remote_actor/remote_actor_metrics.h:IOSRemoteActorRequestParsingResult) -->
+
 <enum name="IOSSafetyCheckHiddenReason">
   <int value="0" label="Manually disabled"/>
   <int value="1" label="No issues"/>

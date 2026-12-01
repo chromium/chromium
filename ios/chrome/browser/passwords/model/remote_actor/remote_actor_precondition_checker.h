@@ -33,7 +33,11 @@ struct RemoteActorPreconditionCallbackParams {
 
 // Validates that Chrome has completed FRE, `profile` is signed in, the active
 // profile's primary GAIA ID matches `requested_gaia_id`, and enterprise policy
-// permits Remote Actor credential sharing.
+// permits Remote Actor credential sharing. Records precondition/result UMA
+// histograms (`IOS.PasswordManager.RemoteActor.PreconditionFailure` and
+// `PasswordManager.RemoteActorCredentialSharing.{Gemini.}Result`) on failure,
+// so this function is not side-effect-free and should only be called once per
+// incoming request.
 base::expected<void, RemoteActorPreconditionError>
 CheckRemoteActorPreconditions(ProfileIOS* profile,
                               std::string_view requested_gaia_id);

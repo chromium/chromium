@@ -99,6 +99,7 @@
 #import "ios/chrome/browser/ntp/model/new_tab_page_tab_helper.h"
 #import "ios/chrome/browser/passwords/model/remote_actor/proto/remote_actor_password_upload_request.pb.h"
 #import "ios/chrome/browser/passwords/model/remote_actor/remote_actor_callback_util.h"
+#import "ios/chrome/browser/passwords/model/remote_actor/remote_actor_metrics.h"
 #import "ios/chrome/browser/passwords/model/remote_actor/remote_actor_payload_parser.h"
 #import "ios/chrome/browser/passwords/model/remote_actor/remote_actor_precondition_checker.h"
 #import "ios/chrome/browser/picture_in_picture/model/picture_in_picture_scene_agent.h"
@@ -318,11 +319,16 @@ GeminiAppSwitcherAccountStatus GetAppSwitcherAccountStatus(
   return GeminiAppSwitcherAccountStatus::kBothSignedOut;
 }
 
-// Decrypts `payload` and `nonce` on a background sequence.
+// Decrypts `payload` and `nonce` on a background sequence and records the
+// parsing result metric.
 base::expected<remote_actor::proto::RemoteActorPasswordUploadRequest,
                RemoteActorParsingError>
 DecryptRemoteActorPayload(std::string payload, std::string nonce) {
-  return ParseRemoteActorPayload(payload, nonce);
+  base::expected<remote_actor::proto::RemoteActorPasswordUploadRequest,
+                 RemoteActorParsingError>
+      result = ParseRemoteActorPayload(payload, nonce);
+  RecordRemoteActorPayloadParsingResult(result);
+  return result;
 }
 
 }  // namespace
@@ -2632,7 +2638,6 @@ UrlLoadParams UpdateParamsForDinoGame(UrlLoadParams params) {
                                       }];
 }
 
-
 - (UrlLoadingBrowserAgent*)browserAgentForIncognito:(BOOL)incognito {
   if (incognito) {
     return UrlLoadingBrowserAgent::FromBrowser(self.incognitoInterface.browser);
@@ -2729,11 +2734,10 @@ UrlLoadParams UpdateParamsForDinoGame(UrlLoadParams params) {
 
   id<GeminiCommands> geminiHandler =
       HandlerForProtocol(browser->GetCommandDispatcher(), GeminiCommands);
-  [geminiHandler
-      startGeminiEntryFlowWithStartupState:startupState
-                        baseViewController:self.activeViewController
-                  showSnackbarOnCompletion:YES
-                                completion:nil];
+  [geminiHandler startGeminiEntryFlowWithStartupState:startupState
+                                   baseViewController:self.activeViewController
+                             showSnackbarOnCompletion:YES
+                                           completion:nil];
 }
 
 // Consumes and returns the pending Remote Actor request if one is available.
@@ -2778,16 +2782,24 @@ UrlLoadParams UpdateParamsForDinoGame(UrlLoadParams params) {
 - (void)handleParsedRemoteActorPayload:
     (base::expected<remote_actor::proto::RemoteActorPasswordUploadRequest,
                     RemoteActorParsingError>)result {
-  if (!self.currentInterface.browser || !result.has_value()) {
-    return;
-  }
-  [self processDecryptedRemoteActorRequest:*result];
+  ASSIGN_OR_RETURN(
+      remote_actor::proto::RemoteActorPasswordUploadRequest request,
+      std::move(result), [](RemoteActorParsingError) {});
+  [self processDecryptedRemoteActorRequest:request];
 }
 
 // Validates preconditions and presents the Remote Actor credential bottom sheet
 // for a decrypted `request`.
 - (void)processDecryptedRemoteActorRequest:
     (const remote_actor::proto::RemoteActorPasswordUploadRequest&)request {
+  if (!self.currentInterface.browser) {
+    RecordRemoteActorPresentationFailed();
+    OpenGeminiCallbackURL(request.task_id(), RemoteActorCallbackStatus::kFailed,
+                          RemoteActorCallbackReason::kUploadFailed,
+                          base::DoNothing());
+    return;
+  }
+
   base::expected<void, RemoteActorPreconditionError> preconditionResult =
       CheckRemoteActorPreconditions(self.currentInterface.profile,
                                     request.gaia_id());
@@ -2800,10 +2812,9 @@ UrlLoadParams UpdateParamsForDinoGame(UrlLoadParams params) {
   }
 
   CommandDispatcher* dispatcher =
-      self.currentInterface.browser
-          ? self.currentInterface.browser->GetCommandDispatcher()
-          : nil;
+      self.currentInterface.browser->GetCommandDispatcher();
   if (![dispatcher dispatchingForProtocol:@protocol(SceneCommands)]) {
+    RecordRemoteActorPresentationFailed();
     OpenGeminiCallbackURL(request.task_id(), RemoteActorCallbackStatus::kFailed,
                           RemoteActorCallbackReason::kUploadFailed,
                           base::DoNothing());

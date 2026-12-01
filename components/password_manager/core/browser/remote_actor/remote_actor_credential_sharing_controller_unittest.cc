@@ -1107,6 +1107,126 @@ TEST_F(RemoteActorCredentialSharingControllerTest,
       RemoteActorCredentialSharingResult::kOtherError, 1);
 }
 
+TEST_F(RemoteActorCredentialSharingControllerTest,
+       CancelDuringAuthentication_CancelsAuthAndLogsCancelledOnce) {
+  base::HistogramTester histograms;
+  SignIn("user@gmail.com");
+
+  PasswordForm form;
+  form.signon_realm = "https://google.com/";
+  form.url = GURL("https://google.com");
+  form.username_value = u"user";
+  form.password_value = PasswordString(u"pass");
+  form.in_store = PasswordForm::Store::kProfileStore;
+  profile_store_->AddLogin(FromPasswordForm(form));
+
+  auto authenticator =
+      std::make_unique<device_reauth::MockDeviceAuthenticator>();
+  ON_CALL(mock_client_, IsReauthBeforeFillingRequired)
+      .WillByDefault(Return(true));
+  ON_CALL(mock_client_, IsReauthBeforeFillingRequiredLegacy)
+      .WillByDefault(Return(true));
+  EXPECT_CALL(*authenticator, AuthenticateWithMessage);
+  EXPECT_CALL(*authenticator, Cancel);
+  EXPECT_CALL(mock_client_, GetDeviceAuthenticator)
+      .WillOnce(Return(ByMove(std::move(authenticator))));
+
+  auto controller = CreateController();
+  controller->SetActorParameters(RemoteActorType::kGemini, "", std::nullopt);
+  controller->Start(
+      account_info_.GetGaiaId().ToString(), "google.com", kTaskId,
+      base::BindOnce([](RemoteActorCredentialSharingResult) { FAIL(); }));
+
+  std::vector<std::unique_ptr<PasswordForm>> credentials =
+      delegate_.TakeShownCredentials();
+  ASSERT_EQ(credentials.size(), 1u);
+  delegate_.SelectCredential(*credentials[0]);
+
+  controller->Cancel();
+  controller->Cancel();
+  task_environment_.RunUntilIdle();
+
+  EXPECT_FALSE(controller->IsActive());
+  histograms.ExpectUniqueSample(
+      "PasswordManager.RemoteActorCredentialSharing.Result",
+      RemoteActorCredentialSharingResult::kUserCancelledDialog, 1);
+  histograms.ExpectUniqueSample(
+      "PasswordManager.RemoteActorCredentialSharing.Gemini.Result",
+      RemoteActorCredentialSharingResult::kUserCancelledDialog, 1);
+}
+
+TEST_F(RemoteActorCredentialSharingControllerTest,
+       CancelDuringSharePassword_LogsCancelledAndDropsLateCompletion) {
+  base::HistogramTester histograms;
+  SignIn("user@gmail.com");
+
+  PasswordForm form;
+  form.signon_realm = "https://google.com/";
+  form.url = GURL("https://google.com");
+  form.username_value = u"user";
+  form.password_value = PasswordString(u"pass");
+  form.in_store = PasswordForm::Store::kProfileStore;
+  profile_store_->AddLogin(FromPasswordForm(form));
+
+  RemoteActorCredentialSharingService::SharePasswordCallback share_callback;
+  EXPECT_CALL(sharing_service_, SharePassword(_, _))
+      .WillOnce([&](const RemoteActorCredentialSharingService::ShareParameters&,
+                    RemoteActorCredentialSharingService::SharePasswordCallback
+                        callback) { share_callback = std::move(callback); });
+
+  auto controller = CreateController();
+  controller->SetActorParameters(RemoteActorType::kGemini, "", std::nullopt);
+  controller->Start(
+      account_info_.GetGaiaId().ToString(), "google.com", kTaskId,
+      base::BindOnce([](RemoteActorCredentialSharingResult) { FAIL(); }));
+
+  std::vector<std::unique_ptr<PasswordForm>> credentials =
+      delegate_.TakeShownCredentials();
+  ASSERT_EQ(credentials.size(), 1u);
+  delegate_.SelectCredential(*credentials[0]);
+  ASSERT_TRUE(share_callback);
+
+  controller->Cancel();
+  EXPECT_FALSE(controller->IsActive());
+
+  std::move(share_callback).Run(true);
+  task_environment_.RunUntilIdle();
+
+  histograms.ExpectUniqueSample(
+      "PasswordManager.RemoteActorCredentialSharing.Result",
+      RemoteActorCredentialSharingResult::kUserCancelledDialog, 1);
+  histograms.ExpectUniqueSample(
+      "PasswordManager.RemoteActorCredentialSharing.Gemini.Result",
+      RemoteActorCredentialSharingResult::kUserCancelledDialog, 1);
+}
+
+TEST_F(RemoteActorCredentialSharingControllerTest,
+       CancelAfterPostedError_DoesNotOverwriteLoggedResult) {
+  base::HistogramTester histograms;
+  SignIn("user@gmail.com");
+
+  auto controller = std::make_unique<RemoteActorCredentialSharingController>(
+      identity_test_env_.identity_manager(), &sync_service_,
+      profile_store_.get(), account_store_.get(), &sharing_service_,
+      /*client=*/nullptr, &delegate_);
+  controller->SetActorParameters(RemoteActorType::kGemini, "", std::nullopt);
+  controller->Start(
+      account_info_.GetGaiaId().ToString(), "google.com", kTaskId,
+      base::BindOnce([](RemoteActorCredentialSharingResult) { FAIL(); }));
+
+  EXPECT_TRUE(controller->IsActive());
+  controller->Cancel();
+  EXPECT_FALSE(controller->IsActive());
+  task_environment_.RunUntilIdle();
+
+  histograms.ExpectUniqueSample(
+      "PasswordManager.RemoteActorCredentialSharing.Result",
+      RemoteActorCredentialSharingResult::kOtherError, 1);
+  histograms.ExpectUniqueSample(
+      "PasswordManager.RemoteActorCredentialSharing.Gemini.Result",
+      RemoteActorCredentialSharingResult::kOtherError, 1);
+}
+
 }  // namespace
 
 }  // namespace password_manager

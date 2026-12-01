@@ -81,6 +81,7 @@
 #import "ios/chrome/browser/passwords/bottom_sheet/coordinator/remote_actor_credential_bottom_sheet_coordinator.h"
 #import "ios/chrome/browser/passwords/model/remote_actor/proto/remote_actor_password_upload_request.pb.h"
 #import "ios/chrome/browser/passwords/model/remote_actor/remote_actor_callback_util.h"
+#import "ios/chrome/browser/passwords/model/remote_actor/remote_actor_metrics.h"
 #import "ios/chrome/browser/policy/model/policy_util.h"
 #import "ios/chrome/browser/policy/model/policy_watcher_browser_agent.h"
 #import "ios/chrome/browser/policy/model/policy_watcher_browser_agent_observer_bridge.h"
@@ -1830,6 +1831,7 @@ inline LayoutStateScenePassKey PassKey() {
       !baseViewController.view.window ||
       baseViewController.presentedViewController ||
       baseViewController.isBeingDismissed) {
+    RecordRemoteActorPresentationFailed();
     OpenGeminiCallbackURL(request.task_id(), RemoteActorCallbackStatus::kFailed,
                           RemoteActorCallbackReason::kUploadFailed,
                           base::DoNothing());
@@ -1898,7 +1900,6 @@ inline LayoutStateScenePassKey PassKey() {
 - (Browser*)currentBrowser {
   return self.sceneState.browserProviderInterface.currentBrowser;
 }
-
 
 #pragma mark - PolicyWatcherBrowserAgentObserving
 
@@ -2950,7 +2951,6 @@ inline LayoutStateScenePassKey PassKey() {
     geminiBrowserAgent->ShowFloatyIfInvoked(animated, source);
   }
 }
-
 
 - (void)minimizeGeminiIfInvoked {
   if (IsIOSGeminiBottomSheetMigrationEnabled()) {

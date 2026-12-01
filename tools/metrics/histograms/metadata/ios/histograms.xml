@@ -6486,6 +6486,46 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="IOS.PasswordManager.RemoteActor.CallbackURLOpened"
+    enum="Boolean" expires_after="2027-05-01">
+  <owner>sugoi@chromium.org</owner>
+  <owner>tmartino@chromium.org</owner>
+  <owner>rgod@google.com</owner>
+  <summary>
+    Records whether UIApplication successfully opened the
+    googlegemini://agent-auth-result callback URL to return the user to the
+    Gemini iOS app after a Remote Actor credential sharing request.
+  </summary>
+</histogram>
+
+<histogram name="IOS.PasswordManager.RemoteActor.PreconditionFailure"
+    enum="IOSRemoteActorPreconditionFailure" expires_after="2027-05-01">
+  <owner>sugoi@chromium.org</owner>
+  <owner>tmartino@chromium.org</owner>
+  <owner>rgod@google.com</owner>
+  <summary>
+    Records the specific iOS identity or First Run precondition failure when a
+    decrypted Remote Actor credential sharing request is rejected before
+    presenting the bottom sheet (corresponding to UserIdentityOrSyncStateInvalid
+    in PasswordManager.RemoteActorCredentialSharing.Result). Enterprise policy
+    blocks are recorded directly as BlockedByPolicy in
+    PasswordManager.RemoteActorCredentialSharing.Result.
+  </summary>
+</histogram>
+
+<histogram name="IOS.PasswordManager.RemoteActor.RequestParsingResult"
+    enum="IOSRemoteActorRequestParsingResult" expires_after="2027-05-01">
+  <owner>sugoi@chromium.org</owner>
+  <owner>tmartino@chromium.org</owner>
+  <owner>rgod@google.com</owner>
+  <summary>
+    Records the outcome of extracting query parameters, retrieving the shared
+    Keychain key, decrypting the AEAD payload, and parsing the protobuf for an
+    incoming googlechrome://remote-actor URL request on iOS when the Remote
+    Actor credential sharing feature is enabled.
+  </summary>
+</histogram>
+
 <histogram name="IOS.PasswordManager.Settings.DeleteAllSavedCredentialsActions"
     enum="IOSDeleteAllSavedCredentialsActions" expires_after="2026-12-01">
   <owner>mxlg@google.com</owner>

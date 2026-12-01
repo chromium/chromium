@@ -7,6 +7,7 @@
 #import "base/functional/callback.h"
 #import "base/memory/raw_ptr.h"
 #import "base/run_loop.h"
+#import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/task_environment.h"
 #import "base/time/time.h"
@@ -22,6 +23,7 @@
 #import "ios/chrome/browser/passwords/bottom_sheet/coordinator/remote_actor_credential_bottom_sheet_coordinator.h"
 #import "ios/chrome/browser/passwords/model/remote_actor/proto/remote_actor_password_upload_request.pb.h"
 #import "ios/chrome/browser/passwords/model/remote_actor/remote_actor_constants.h"
+#import "ios/chrome/browser/passwords/model/remote_actor/remote_actor_metrics.h"
 #import "ios/chrome/browser/scene/ui/scene_view_controller.h"
 #import "ios/chrome/browser/scene/ui/scene_view_controller_delegate.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
@@ -536,6 +538,8 @@ TEST_F(SceneCoordinatorTest,
                                          kRemoteActorStatusQueryParam,
                                          kRemoteActorReasonQueryParam]];
 
+  base::HistogramTester histogram_tester;
+
   // Case 1: `activeViewController` is nil.
   OCMExpect([mock_application openURL:expected_url
                               options:@{}
@@ -582,6 +586,13 @@ TEST_F(SceneCoordinatorTest,
       showRemoteActorCredentialBottomSheetWithRequest:request];
   EXPECT_EQ(started_coordinator, nil);
   EXPECT_OCMOCK_VERIFY(mock_application);
+
+  histogram_tester.ExpectUniqueSample(
+      kRemoteActorCredentialSharingResultHistogram,
+      password_manager::RemoteActorCredentialSharingResult::kOtherError, 4);
+  histogram_tester.ExpectUniqueSample(
+      kRemoteActorCredentialSharingGeminiResultHistogram,
+      password_manager::RemoteActorCredentialSharingResult::kOtherError, 4);
 
   [partial_scene_coordinator stopMocking];
   [mock_application stopMocking];

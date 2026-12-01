@@ -107,6 +107,12 @@ class RemoteActorCredentialSharingController : public PasswordStoreConsumer {
   // Returns whether `Start()` was called and the result was not reported yet.
   bool IsActive() const;
 
+  // Aborts any active sharing flow, cancelling ongoing device authentication
+  // and invalidating pending callbacks without invoking the `Start()` result
+  // callback. Records `kUserCancelledDialog` if a result has not yet been
+  // logged for this flow. Safe to call when inactive.
+  void Cancel();
+
  private:
   // PasswordStoreConsumer:
   void OnGetPasswordStoreResultsOrErrorFrom(
@@ -143,8 +149,9 @@ class RemoteActorCredentialSharingController : public PasswordStoreConsumer {
   // Asynchronously posts `result` to the result callback.
   void RespondWithError(RemoteActorCredentialSharingResult result);
 
-  // Records `result` to the aggregate and (if known) per-actor histograms.
-  void LogResult(RemoteActorCredentialSharingResult result) const;
+  // Records `result` at most once to the aggregate and (if known) per-actor
+  // histograms.
+  void LogResult(RemoteActorCredentialSharingResult result);
 
   // Runs `callback_` with `result`.
   void RunResultCallback(RemoteActorCredentialSharingResult result);
@@ -171,6 +178,8 @@ class RemoteActorCredentialSharingController : public PasswordStoreConsumer {
   std::optional<int> task_namespace_id_;
   // The callback to return the result to the caller.
   ResultCallback callback_;
+  // Whether a final result has already been recorded to UMA for this flow.
+  bool result_logged_ = false;
   // The number of password store queries started.
   size_t expected_callbacks_ = 0;
   // The number of password store queries that have completed.

@@ -14,6 +14,7 @@
 #import "components/metrics/test/test_enabled_state_provider.h"
 #import "components/policy/core/common/management/management_service.h"
 #import "components/policy/core/common/management/scoped_management_service_override_for_testing.h"
+#import "components/policy/core/common/policy_pref_names.h"
 #import "components/prefs/testing_pref_service.h"
 #import "components/signin/public/base/signin_metrics.h"
 #import "components/sync_preferences/testing_pref_service_syncable.h"
@@ -21,6 +22,7 @@
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
 #import "ios/chrome/browser/policy/model/browser_management_service.h"
 #import "ios/chrome/browser/policy/model/browser_management_service_factory.h"
+#import "ios/chrome/browser/policy/model/policy_util.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
@@ -241,6 +243,19 @@ TEST_F(RemoteActorPolicyUtilTest, DogfoodClientExempted) {
       policy::EnterpriseManagementAuthority::CLOUD);
 
   EXPECT_TRUE(IsRemoteActorCredentialSharingAllowedByPolicy(profile_.get()));
+}
+
+// Tests that `IsRemoteActorCredentialSharingAllowedByPolicy()` returns `false`
+// when Incognito mode is forced by enterprise policy.
+TEST_F(RemoteActorPolicyUtilTest, IncognitoModeForcedDisallowed) {
+  prefs()->SetManagedPref(prefs::kGeminiSparkSettings,
+                          base::Value(kSparkAllowed));
+  ASSERT_TRUE(IsRemoteActorCredentialSharingAllowedByPolicy(profile_.get()));
+
+  prefs()->SetManagedPref(
+      policy::policy_prefs::kIncognitoModeAvailability,
+      base::Value(static_cast<int>(IncognitoModePrefs::kForced)));
+  EXPECT_FALSE(IsRemoteActorCredentialSharingAllowedByPolicy(profile_.get()));
 }
 
 }  // namespace
