@@ -33,9 +33,11 @@ static_library("arc") {
     "//chrome/browser/apps/app_service/app_icon",
     "//chrome/browser/ash/arc/intent_helper",
     "//chrome/browser/profiles:profile",
+    "//chromeos/ash/components/browser_context_helper",
     "//chromeos/ash/components/browser_delegate",
     "//chromeos/ash/experiences/arc",
     "//chromeos/ash/experiences/arc/intent_helper:arc_intent_helper_constants",
+    "//components/account_id",
     "//components/services/app_service",
   ]
 }
