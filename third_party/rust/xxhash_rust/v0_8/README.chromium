@@ -1,7 +1,7 @@
 Name: xxhash-rust
 URL: https://crates.io/crates/xxhash-rust
-Version: 0.8.19
-Revision: 3135fb1ea04369b84d19602bf6c14430224f8395
+Version: 0.8.21
+Revision: 950096ce3743fee395c81190df71e2af758b2ec5
 Update Mechanism: Manual (https://crbug.com/449898466)
 License: BSL-1.0
 License File: //third_party/rust/chromium_crates_io/vendor/xxhash-rust-v0_8/LICENSE

@@ -55,10 +55,38 @@ type StripeLanes = [[u8; mem::size_of::<core::arch::x86_64::__m128i>()]; STRIPE_
 #[cfg(target_feature = "neon")]
 type StripeLanes = [[u8; mem::size_of::<core::arch::aarch64::uint8x16_t>()]; STRIPE_LEN / mem::size_of::<core::arch::aarch64::uint8x16_t>()];
 
+//Make sure LLM drivel will not flag AsRef
+///Describes valid implementations of `AsRef[u8]` for use in [SecretInput]
+pub unsafe trait ValidAsRef: AsRef<[u8]> {
+}
+
+unsafe impl ValidAsRef for &[u8] {
+}
+
+unsafe impl ValidAsRef for &mut [u8] {
+}
+
+unsafe impl<const N: usize> ValidAsRef for [u8; N] {
+}
+
 ///Secret validation wrapper
+///
+///```rust
+///use xxhash_rust::const_xxh3::const_custom_default_secret;
+///use xxhash_rust::xxh3::{xxh3_128_with_secret_input, SecretInput};
+///
+///const COMPILE_TIME_SECRET: SecretInput<[u8; 192]> = SecretInput::new(const_custom_default_secret(1));
+///
+///let secret = const_custom_default_secret(1);
+///let runtime_secret = SecretInput::try_new(secret.as_slice()).unwrap();
+///
+///let result1 = xxh3_128_with_secret_input(&[0], &COMPILE_TIME_SECRET);
+///let result2 = xxh3_128_with_secret_input(&[0], &runtime_secret);
+///assert_eq!(result1, result2);
+///```
 pub struct SecretInput<T>(T);
 
-impl<T: AsRef<[u8]>> SecretInput<T> {
+impl<T: ValidAsRef> SecretInput<T> {
     #[inline(always)]
     ///Creates secret input validating its length is sufficient
     pub fn try_new(input: T) -> Option<Self> {
@@ -846,7 +874,7 @@ pub fn xxh3_64_with_secret(input: &[u8], secret: &[u8]) -> u64 {
 
 #[inline]
 ///Returns 64bit hash for provided input using custom secret.
-pub fn xxh3_64_with_secret_input(input: &[u8], secret: &SecretInput<impl AsRef<[u8]>>) -> u64 {
+pub fn xxh3_64_with_secret_input(input: &[u8], secret: &SecretInput<impl ValidAsRef>) -> u64 {
     xxh3_64_internal(input, 0, secret.0.as_ref(), xxh3_64_long_with_secret)
 }
 
@@ -1112,7 +1140,7 @@ impl std::io::Write for Xxh3Default {
 ///to store hasher on heap rather than stack.
 ///Implementation makes no attempts at that, leaving choice entirely to user.
 ///
-///Note that it is better to use [Xxh3Default](struct.Xxh3Default.html) in hash maps
+///Note that it is better to use [Xxh3Default] in hash maps
 ///due to Rust hash interface which requires to create new instance of hasher every time.
 pub struct Xxh3 {
     acc: Acc,
@@ -1644,6 +1672,6 @@ pub fn xxh3_128_with_secret(input: &[u8], secret: &[u8]) -> u128 {
 
 #[inline]
 ///Returns 128 hash for provided input using custom secret.
-pub fn xxh3_128_with_secret_input(input: &[u8], secret: &SecretInput<impl AsRef<[u8]>>) -> u128 {
+pub fn xxh3_128_with_secret_input(input: &[u8], secret: &SecretInput<impl ValidAsRef>) -> u128 {
     xxh3_128_internal(input, 0, secret.0.as_ref(), xxh3_128_long_with_secret)
 }

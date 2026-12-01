@@ -1,6 +1,6 @@
 [package]
 name = "xxhash-rust"
-version = "0.8.19"
+version = "0.8.21"
 authors = ["Douman <douman@gmx.se>"]
 edition = "2018"
 description = "Implementation of xxhash"
@@ -28,6 +28,9 @@ const_xxh64 = [] # Enable const xxh64 implementation
 
 xxh3 = [] # Enable xxh3 implementation
 const_xxh3 = [] # Enable const xxh3 implementation
+
+# Large input test for xxh32
+large-input-test = []
 
 [dev-dependencies]
 getrandom = "0.4"

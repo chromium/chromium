@@ -101,9 +101,9 @@ impl Xxh32 {
     ///Hashes provided input.
     pub fn update(&mut self, mut input: &[u8]) {
         self.total_len = self.total_len.wrapping_add(input.len() as u32);
-        self.is_large_len |= (input.len() as u32 >= CHUNK_SIZE as u32) | (self.total_len >= CHUNK_SIZE as u32);
+        self.is_large_len |= (input.len() >= CHUNK_SIZE) | (self.total_len >= CHUNK_SIZE as u32);
 
-        if (self.mem_size + input.len() as u32) < CHUNK_SIZE as u32 {
+        if input.len() < (CHUNK_SIZE - self.mem_size as usize) {
             Buffer {
                 ptr: self.mem.as_mut_ptr() as *mut u8,
                 len: mem::size_of_val(&self.mem),

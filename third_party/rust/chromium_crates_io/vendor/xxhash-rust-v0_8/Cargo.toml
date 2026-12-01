@@ -12,7 +12,7 @@
 [package]
 edition = "2018"
 name = "xxhash-rust"
-version = "0.8.19"
+version = "0.8.21"
 authors = ["Douman <douman@gmx.se>"]
 build = false
 include = [
@@ -56,6 +56,7 @@ features = [
 const_xxh3 = []
 const_xxh32 = []
 const_xxh64 = []
+large-input-test = []
 std = []
 xxh3 = []
 xxh32 = []
@@ -80,6 +81,10 @@ path = "tests/size.rs"
 [[test]]
 name = "test-vectors"
 path = "tests/test-vectors.rs"
+
+[[test]]
+name = "xxh32_large_input"
+path = "tests/xxh32_large_input.rs"
 
 [dev-dependencies.getrandom]
 version = "0.4"
