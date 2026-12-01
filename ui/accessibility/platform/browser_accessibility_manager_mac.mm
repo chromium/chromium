@@ -347,7 +347,9 @@ void BrowserAccessibilityManagerMac::FireGeneratedEvent(
       }
       break;
     case AXEventGenerator::Event::SELECTED_VALUE_CHANGED:
-      CHECK(IsSelectElement(wrapper->GetRole()), base::NotFatalUntil::M163);
+      CHECK(IsSelectElement(wrapper->GetRole()) ||
+                wrapper->GetRole() == ax::mojom::Role::kComboBoxMenuButton,
+            base::NotFatalUntil::M163);
       mac_notification = NSAccessibilityValueChangedNotification;
       break;
     case AXEventGenerator::Event::VALUE_IN_TEXT_FIELD_CHANGED:

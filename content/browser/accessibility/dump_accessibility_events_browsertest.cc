@@ -430,6 +430,17 @@ IN_PROC_BROWSER_TEST_P(DumpAccessibilityEventsTest,
 }
 
 IN_PROC_BROWSER_TEST_P(DumpAccessibilityEventsTest,
+                       AccessibilityEventsAriaComboBoxUneditableButton) {
+  RunEventTest(FILE_PATH_LITERAL("aria-combo-box-uneditable-button.html"));
+}
+
+IN_PROC_BROWSER_TEST_P(DumpAccessibilityEventsTest,
+                       AccessibilityEventsAriaComboBoxUneditableInputButton) {
+  RunEventTest(
+      FILE_PATH_LITERAL("aria-combo-box-uneditable-input-button.html"));
+}
+
+IN_PROC_BROWSER_TEST_P(DumpAccessibilityEventsTest,
                        AccessibilityEventsAriaCurrentChanged) {
   RunEventTest(FILE_PATH_LITERAL("aria-current-changed.html"));
 }

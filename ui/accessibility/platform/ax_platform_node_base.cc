@@ -1421,8 +1421,10 @@ void AXPlatformNodeBase::ComputeAttributes(PlatformAttributeList* attributes) {
                        attributes);
   }
 
-  // Expose the value of a progress bar, slider, scroll bar or <select> element.
+  // Expose the value of a progress bar, slider, scroll bar, <select> element
+  // or ARIA combo box.
   if (GetData().IsRangeValueSupported() ||
+      GetRole() == ax::mojom::Role::kComboBoxSelect ||
       GetRole() == ax::mojom::Role::kComboBoxMenuButton) {
     std::string value = base::UTF16ToUTF8(GetValueForControl());
     if (!value.empty())

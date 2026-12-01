@@ -459,6 +459,24 @@ public class WebContentsAccessibilityEventsTest {
 
     @Test
     @SmallTest
+    public void test_ariaComboboxUneditableButton() {
+        performTest(
+                "aria-combo-box-uneditable-button.html",
+                "aria-combo-box-uneditable-button-expected-android.txt",
+                /* shouldFilterTrivialEvents= */ false);
+    }
+
+    @Test
+    @SmallTest
+    public void test_ariaComboboxUneditableInputButton() {
+        performTest(
+                "aria-combo-box-uneditable-input-button.html",
+                "aria-combo-box-uneditable-input-button-expected-android.txt",
+                /* shouldFilterTrivialEvents= */ false);
+    }
+
+    @Test
+    @SmallTest
     public void test_ariaControlsChanged() {
         performTest(
                 "aria-controls-changed.html",

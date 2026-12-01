@@ -598,7 +598,8 @@ void AXEventGenerator::OnStringAttributeChanged(AXTree* tree,
           }
         }
         AddEvent(node, Event::RANGE_VALUE_CHANGED);
-      } else if (IsSelectElement(node->GetRole())) {
+      } else if (IsSelectElement(node->GetRole()) ||
+                 node->GetRole() == ax::mojom::Role::kComboBoxMenuButton) {
         AddEvent(node, Event::SELECTED_VALUE_CHANGED);
       } else if (node->data().IsTextField()) {
         AddEvent(node, Event::VALUE_IN_TEXT_FIELD_CHANGED);

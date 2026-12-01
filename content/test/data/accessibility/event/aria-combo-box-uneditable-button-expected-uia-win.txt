@@ -1,0 +1,5 @@
+StructureChanged/ChildAdded on role=description, name=Orange
+StructureChanged/ChildRemoved on role=combobox
+StructureChanged/ChildrenReordered on role=combobox
+Text_TextChanged on role=document
+ValueValue changed on role=combobox

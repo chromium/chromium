@@ -3971,12 +3971,15 @@ void AXPlatformNodeAuraLinux::OnValueChanged() {
     UpdateHypertext();
   }
 
-  if (!GetData().IsRangeValueSupported())
+  float float_val = 0.0f;
+  if (GetData().IsRangeValueSupported()) {
+    if (!GetFloatAttribute(ax::mojom::FloatAttribute::kValueForRange,
+                           &float_val)) {
+      return;
+    }
+  } else if (GetAtkRole() != ATK_ROLE_COMBO_BOX || GetData().IsTextField()) {
     return;
-
-  float float_val;
-  if (!GetFloatAttribute(ax::mojom::FloatAttribute::kValueForRange, &float_val))
-    return;
+  }
 
   AtkObject* atk_object = GetOrCreateAtkObject();
   if (!atk_object)

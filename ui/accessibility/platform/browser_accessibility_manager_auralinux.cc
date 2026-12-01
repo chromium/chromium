@@ -371,7 +371,9 @@ void BrowserAccessibilityManagerAuraLinux::FireGeneratedEvent(
       FireSelectedEvent(wrapper);
       break;
     case AXEventGenerator::Event::SELECTED_VALUE_CHANGED:
-      CHECK(IsSelectElement(wrapper->GetRole()), base::NotFatalUntil::M163);
+      CHECK(IsSelectElement(wrapper->GetRole()) ||
+                wrapper->GetRole() == ax::mojom::Role::kComboBoxMenuButton,
+            base::NotFatalUntil::M163);
       FireEvent(wrapper, ax::mojom::Event::kValueChanged);
       break;
     case AXEventGenerator::Event::SORT_CHANGED:

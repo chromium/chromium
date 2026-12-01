@@ -664,7 +664,9 @@ void BrowserAccessibilityManagerWin::FireGeneratedEvent(
       FireWinAccessibilityEvent(EVENT_OBJECT_SELECTIONWITHIN, wrapper);
       break;
     case AXEventGenerator::Event::SELECTED_VALUE_CHANGED:
-      CHECK(IsSelectElement(wrapper->GetRole()), base::NotFatalUntil::M163);
+      CHECK(IsSelectElement(wrapper->GetRole()) ||
+                wrapper->GetRole() == ax::mojom::Role::kComboBoxMenuButton,
+            base::NotFatalUntil::M163);
       FireWinAccessibilityEvent(EVENT_OBJECT_VALUECHANGE, wrapper);
       FireUiaPropertyChangedEvent(UIA_ValueValuePropertyId, wrapper);
       // By changing the value of a combo box, the document's text contents will
