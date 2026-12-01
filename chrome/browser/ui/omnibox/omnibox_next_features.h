@@ -7,6 +7,7 @@
 
 #include "base/feature_list.h"
 #include "base/metrics/field_trial_params.h"
+#include "base/time/time.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/contextual_search/contextual_search_context_controller.h"
 #include "components/contextual_search/contextual_search_session_handle.h"
@@ -142,6 +143,10 @@ extern const base::FeatureParam<bool>
     kOmniboxEverywhereMostVisitedShowTitleParam;
 // Controls showing the New Tab Page promo for OmniboxEverywhere.
 extern const base::FeatureParam<bool> kOmniboxEverywhereNtpPromoParam;
+// Controls how long a screen capture session cached by
+// `CachedScreenSessionStore` may go unused before it is released.
+extern const base::FeatureParam<base::TimeDelta>
+    kOmniboxEverywhereCachedScreenSessionIdleTimeoutParam;
 // Whether or not to show a description in the context menu entrypoint, or just
 // the icon.
 // TODO (crbug.com/509939902): Remove this when finch experiment reference
