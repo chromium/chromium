@@ -107,7 +107,14 @@ class API_AVAILABLE(macos(14.0)) CONTENT_EXPORT NativeScreenCapturePickerMac
   // picker request is active.
   //
   // Retained sessions are for repeated screenshots only (`CreateDevice()`
-  // returns nullptr for them).
+  // returns nullptr for them). A retained session keeps its content filter
+  // after a successful `CaptureScreenshot()`, and both requesting and
+  // completing a successful screenshot restart its idle timer. A screenshot
+  // that fails (returns an empty bitmap) releases the session. Callers must
+  // retain a session before `CaptureScreenshot()` completes; otherwise the
+  // unretained session is released before its callback runs. `Close()`
+  // releases a retained session immediately rather than keeping the 60-second
+  // grace period used for live capture devices.
   //
   // Returns false without creating or changing any state if:
   // - `idle_timeout` is not positive,
@@ -183,6 +190,8 @@ class API_AVAILABLE(macos(14.0)) CONTENT_EXPORT NativeScreenCapturePickerMac
   void ScheduleCleanup(DesktopMediaID::Id id);
   void CleanupContentFilter(DesktopMediaID::Id id);
   void OnRetainedSessionIdleTimeout(DesktopMediaID::Id id);
+  void StartRetainedSessionIdleTimer(DesktopMediaID::Id session_id,
+                                     CaptureSession& session);
 
   // Callback called by `ScreenCaptureKitDeviceMac` on creating a new stream.
   void UpdateStreamMap(DesktopMediaID::Id id, SCStream* stream);

@@ -829,7 +829,16 @@ void NativeScreenCapturePickerMac::Close(DesktopMediaID device_id) {
       error_callback_.Reset();
     }
     EraseStreamsForSession(device_id.id);
-    ScheduleCleanup(device_id.id);
+    if (auto it = sessions_.find(device_id.id);
+        it != sessions_.end() && it->second->is_retained_for_screenshots) {
+      // Retained sessions are for repeated screenshots only and never restart a
+      // live capture device (e.g., on `applyConstraints()`), so release the
+      // content filter immediately rather than keeping the 60-second grace
+      // period.
+      CleanupContentFilter(device_id.id);
+    } else {
+      ScheduleCleanup(device_id.id);
+    }
     active_source_ids_.erase(device_id.id);
     MaybeDeactivatePicker();
     VLOG(1) << "NSCPM::Close: for source id = " << device_id.id;
@@ -960,6 +969,18 @@ void NativeScreenCapturePickerMac::OnRetainedSessionIdleTimeout(
   MaybeDeactivatePicker();
 }
 
+void NativeScreenCapturePickerMac::StartRetainedSessionIdleTimer(
+    DesktopMediaID::Id session_id,
+    CaptureSession& session) {
+  CHECK(device_task_runner_->RunsTasksInCurrentSequence());
+  session.cleanup_timer.Start(
+      FROM_HERE, session.idle_timeout,
+      base::BindOnce(
+          &NativeScreenCapturePickerMac::OnRetainedSessionIdleTimeout,
+          // Passing `this` is safe since `sessions_` is owned by `this`.
+          base::Unretained(this), session_id));
+}
+
 NativeScreenCapturePickerMac::CaptureSession&
 NativeScreenCapturePickerMac::GetOrCreateCaptureSession(DesktopMediaID::Id id) {
   CHECK(device_task_runner_->RunsTasksInCurrentSequence(),
@@ -1002,12 +1023,7 @@ bool NativeScreenCapturePickerMac::RetainSessionForScreenshots(
   session.is_retained_for_screenshots = true;
   session.idle_timeout =
       std::min(idle_timeout, GetMaxCachedSessionIdleTimeout());
-  session.cleanup_timer.Start(
-      FROM_HERE, session.idle_timeout,
-      base::BindOnce(
-          &NativeScreenCapturePickerMac::OnRetainedSessionIdleTimeout,
-          // Passing `this` is safe since `sessions_` is owned by `this`.
-          base::Unretained(this), session_id));
+  StartRetainedSessionIdleTimer(session_id, session);
   VLOG(1) << "NSCPM::RetainSessionForScreenshots: source id = " << session_id
           << ", idle timeout = " << session.idle_timeout;
   return true;
@@ -1017,6 +1033,14 @@ void NativeScreenCapturePickerMac::CaptureScreenshot(
     DesktopMediaID::Id session_id,
     base::OnceCallback<void(const SkBitmap&)> callback) {
   CHECK(device_task_runner_->RunsTasksInCurrentSequence());
+  // Restart the idle timer when a screenshot is requested so the session does
+  // not expire during `kPickerFadeOutDelay` or while waiting for
+  // ScreenCaptureKit to deliver a frame. If the capture fails,
+  // `OnScreenshotCaptured()` releases the session immediately.
+  if (auto it = sessions_.find(session_id);
+      it != sessions_.end() && it->second->is_retained_for_screenshots) {
+    StartRetainedSessionIdleTimer(session_id, *it->second);
+  }
   // The system picker requires a short delay to fully close and fade out,
   // otherwise the picker UI itself is captured in the screenshot.
   device_task_runner_->PostDelayedTask(
@@ -1074,6 +1098,13 @@ void NativeScreenCapturePickerMac::CaptureScreenshotInternal(
 
   config.queueDepth = kScreenshotQueueDepth;
 
+  // Unlike `CreateDevice()` (which keeps `SCContentSharingPicker.active` on so
+  // the system sharing controls can update or cancel a live stream), repeat
+  // screenshots of a retained session intentionally leave `picker.active`
+  // untouched after the first screenshot deactivates it. Once vended by the
+  // picker, `SCContentFilter` carries its own ScreenCaptureKit capture
+  // authorization even without global Screen Recording TCC permission, so
+  // starting a new `SCStream` succeeds while `picker.active` is false.
   EphemeralFrameGrabber* grabber = [[EphemeralFrameGrabber alloc]
       initWithCallback:base::BindOnce(
                            &NativeScreenCapturePickerMac::OnScreenshotCaptured,
@@ -1087,7 +1118,23 @@ void NativeScreenCapturePickerMac::OnScreenshotCaptured(
     base::OnceCallback<void(const SkBitmap&)> callback,
     const SkBitmap& bitmap) {
   CHECK(device_task_runner_->RunsTasksInCurrentSequence());
-  CleanupContentFilter(session_id);
+  auto it = sessions_.find(session_id);
+  if (it == sessions_.end()) {
+    // Closed, expired, or dropped by a screen lock while the capture ran.
+    MaybeDeactivatePicker();
+    std::move(callback).Run(SkBitmap());
+    return;
+  }
+  if (it->second->is_retained_for_screenshots && !bitmap.drawsNothing()) {
+    // A retained session keeps its content filter for the next screenshot, and
+    // its idle timeout is counted from when this one completes.
+    StartRetainedSessionIdleTimer(session_id, *it->second);
+  } else {
+    // A session that is not retained is only good for one screenshot. A
+    // retained session that failed to produce a frame is released as well, so
+    // that its next screenshot goes through the picker again.
+    CleanupContentFilter(session_id);
+  }
   MaybeDeactivatePicker();
   std::move(callback).Run(bitmap);
 }
