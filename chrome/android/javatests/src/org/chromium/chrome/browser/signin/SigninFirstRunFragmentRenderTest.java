@@ -47,6 +47,7 @@ import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DisableIf;
 import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Features.DisableFeatures;
+import org.chromium.base.test.util.RequiresRestart;
 import org.chromium.base.test.util.Restriction;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.firstrun.FirstRunPageDelegate;
@@ -208,6 +209,7 @@ public class SigninFirstRunFragmentRenderTest {
     @Test
     @MediumTest
     @Feature("RenderTest")
+    @RequiresRestart("https://crbug.com/583912406")
     public void testFragmentRotationToLandscapeWithAccount() throws IOException {
         mSigninTestRule.addAccount(TestAccounts.ACCOUNT1);
         launchActivityWithFragment(Configuration.ORIENTATION_PORTRAIT);
@@ -224,6 +226,7 @@ public class SigninFirstRunFragmentRenderTest {
     @Test
     @MediumTest
     @Feature("RenderTest")
+    @RequiresRestart("https://crbug.com/583912406")
     public void testFragmentRotationToPortraitWithAccount() throws IOException {
         mSigninTestRule.addAccount(TestAccounts.ACCOUNT1);
         launchActivityWithFragment(Configuration.ORIENTATION_LANDSCAPE);
