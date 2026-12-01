@@ -534,6 +534,9 @@ def _OptimizeWithR8(options, config_paths, libraries, dynamic_config_data):
             # Be more aggressive about constructor inlining.
             '-Dcom.android.tools.r8.enableConstructorInliningWithFinalFields=1',
             '-Dcom.android.tools.r8.skipStoreStoreFenceInConstructorInlining=1',
+            # Reduces APK size by deduplicating identical res/ files (off by
+            # default in R8).
+            '-Dcom.android.tools.r8.enableResourceFileDeduplication=1',
         ]
         if options.sdk_extension_jars:
             # Enable API modelling for OS extensions. https://b/326252366
