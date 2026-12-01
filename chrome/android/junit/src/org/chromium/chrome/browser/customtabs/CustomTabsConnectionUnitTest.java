@@ -87,6 +87,7 @@ import org.chromium.base.IntentUtils;
 import org.chromium.base.TriState;
 import org.chromium.base.supplier.SupplierUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.build.annotations.Nullable;
@@ -1186,6 +1187,7 @@ public class CustomTabsConnectionUnitTest {
     }
 
     @Test
+    @DisabledTest(message = "https://crbug.com/591996462")
     public void pendingSession_servicePreservesSharedCallbackBinderDeathRecipient()
             throws Exception {
         int ownerUid = 10411;
