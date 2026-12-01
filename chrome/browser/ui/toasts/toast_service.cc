@@ -130,14 +130,6 @@ void ToastService::RegisterToasts() {
           .AddCloseButton()
           .Build());
 
-  toast_registry_->RegisterToast(
-      ToastId::kClearBrowsingData,
-      ToastSpecification::Builder(features::IsRoundedIconsEnabled()
-                                      ? kDeleteIcon
-                                      : kTrashCanRefreshOldIcon,
-                                  IDS_CLEAR_BROWSING_DATA_TOAST_BODY)
-          .Build());
-
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   toast_registry_->RegisterToast(
       ToastId::kScheduledRestartOnIdle,

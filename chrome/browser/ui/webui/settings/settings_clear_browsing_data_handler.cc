@@ -12,7 +12,6 @@
 #include <vector>
 
 #include "base/check_op.h"
-#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
@@ -28,13 +27,9 @@
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/sync/sync_ui_util.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
-#include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/hats/trust_safety_sentiment_service.h"
 #include "chrome/browser/ui/hats/trust_safety_sentiment_service_factory.h"
 #include "chrome/browser/ui/interaction/browser_elements.h"
-#include "chrome/browser/ui/toasts/api/toast_id.h"
-#include "chrome/browser/ui/toasts/toast_controller.h"
-#include "chrome/browser/ui/toasts/toast_features.h"
 #include "chrome/browser/ui/webui/settings/settings_element_ids.h"
 #include "chrome/browser/ui/webui/settings/settings_utils.h"
 #include "chrome/common/channel_info.h"
@@ -321,17 +316,6 @@ void ClearBrowsingDataHandler::OnClearingTaskFinished(
 
   tabs::TabInterface* const tab =
       tabs::TabInterface::MaybeGetFromContents(web_ui()->GetWebContents());
-  if (toast_features::IsEnabled(toast_features::kClearBrowsingDataToast)) {
-    if (tab && tab->IsActivated()) {
-      CHECK(tab->GetBrowserWindowInterface());
-      ToastController* const toast_controller =
-          ToastController::From(tab->GetBrowserWindowInterface());
-      if (toast_controller) {
-        toast_controller->MaybeShowToast(
-            ToastParams(ToastId::kClearBrowsingData));
-      }
-    }
-  }
 
   if (data_types.find(BrowsingDataType::HISTORY) != data_types.end()) {
     NotifyBrowserViewCustomEvent(

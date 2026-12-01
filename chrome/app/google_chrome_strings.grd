@@ -3025,11 +3025,6 @@ Google Chrome is unable to recover your settings.
       </if>
 
       <!-- Toast Strings-->
-      <if expr="not is_android">
-        <message name="IDS_CLEAR_BROWSING_DATA_TOAST_BODY" desc="Text on a toast notification that is shown when browsing data is successfully cleared.">
-          Cleared Chrome data
-        </message>
-      </if>
       <message name="IDS_SKILL_SAVED_TOAST_BUTTON" desc="Text on the toast action button after a skill is saved">
         Try with Gemini in Chrome
       </message>

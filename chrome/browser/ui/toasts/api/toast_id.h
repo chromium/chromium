@@ -27,7 +27,7 @@ enum class ToastId {
   // kLensOverlay = 4,
   kNonMilestoneUpdate = 5,
   // kAddedToComparisonTable = 6,
-  kClearBrowsingData = 7,
+  // kClearBrowsingData = 7,
   // kPlusAddressOverride = 8,
   kSyncEsbOn = 9,
   kSyncEsbOnWithoutActionButton = 10,

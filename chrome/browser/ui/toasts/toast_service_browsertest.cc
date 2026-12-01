@@ -47,7 +47,8 @@ using ToastIdEnumSet = base::EnumSet<ToastId>;
 constexpr auto kDeprecatedToastIds =
     std::to_array<std::underlying_type_t<ToastId>>(
         {/*kLensOverlay=*/4, /*kAddedToComparisonTable=*/6,
-         /*kPlusAddressOverride=*/8, /*kMultistepFilterSuggestion=*/31,
+         /*kClearBrowsingData=*/7, /*kPlusAddressOverride=*/8,
+         /*kMultistepFilterSuggestion=*/31,
          /*kMultistepFilterSuggestionRecent=*/32,
          /*kAtMemorySpiiFetchErrorMessage=*/55});
 

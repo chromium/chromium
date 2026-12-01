@@ -22,8 +22,6 @@ std::string_view GetToastName(ToastId toast_id) {
       return "AddedToReadingList";
     case ToastId::kNonMilestoneUpdate:
       return "NonMilestoneUpdate";
-    case ToastId::kClearBrowsingData:
-      return "ClearBrowsingData";
     case ToastId::kSyncEsbOn:
       return "SyncEsbOn";
     case ToastId::kSyncEsbOnWithoutActionButton:

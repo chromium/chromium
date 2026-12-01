@@ -21,7 +21,6 @@ found in the LICENSE file.
   <variant name="AutofillAiSuggestionRemoved"
       summary="Autofill AI suggestion removed"/>
   <variant name="AutoSignIn" summary="auto sign-in"/>
-  <variant name="ClearBrowsingData" summary="clear browsing data"/>
   <variant name="ClosePinnedTab" summary="close pinned tab confirmation"/>
   <variant name="ContextualTasksCitationNotFound"
       summary="contextual tasks citation not found"/>
