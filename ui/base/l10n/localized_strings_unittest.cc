@@ -18,6 +18,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "testing/platform_test.h"
 #include "ui/base/grit/ui_base_test_resources.h"
+#include "ui/base/resource/resource_bundle.h"
 
 namespace l10n_util {
 namespace {
@@ -57,6 +58,16 @@ TEST_F(LocalizedStringsTest, GetStringFUTF16WithOffsetMissingPlaceholder) {
   size_t offset = 0;
   EXPECT_DEATH_IF_SUPPORTED(
       l10n_util::GetStringFUTF16(IDS_SIMPLE, u"replacement", &offset), "");
+}
+
+TEST_F(LocalizedStringsTest, GetStringFUTF16EmptyFormatString) {
+  EXPECT_DEATH_IF_SUPPORTED(
+      [] {
+        ui::ResourceBundle::GetSharedInstance().OverrideLocaleStringResource(
+            IDS_SIMPLE, u"");
+        l10n_util::GetStringFUTF16(IDS_SIMPLE, u"replacement");
+      }(),
+      "");
 }
 #endif  // !BUILDFLAG(IS_APPLE) && !BUILDFLAG(IS_ANDROID)
 

@@ -1365,28 +1365,25 @@ std::u16string ResourceBundle::GetLocalizedStringImpl(int resource_id) const {
       break;
     }
   }
-  if (data.has_value() && data->empty()) {
-    // The locale pak has an entry for `resource_id`, but it is empty (e.g. a
-    // zero-length entry in a truncated or corrupt pak). Upload a dump so crash
-    // reports can tell whether this is where callers get an empty string; see
-    // b/585076655.
-    SCOPED_CRASH_KEY_NUMBER("ResourceBundle", "empty_locale_res_id",
-                            resource_id);
-    SCOPED_CRASH_KEY_STRING32("ResourceBundle", "loaded_locale",
-                              loaded_locale_);
-    base::debug::DumpWithoutCrashing();
-  }
   if (!data.has_value()) {
     // Fall back on the main data pack (shouldn't be any strings here except
     // in unittests).
     data = GetRawDataResource(resource_id);
-    CHECK(!data->empty())
-        << "Unable to find resource: " << resource_id
-        << ". If this happens in a browser test running on Windows, it may "
-           "be that dead-code elimination stripped out the code that uses the"
-           " resource, causing the resource to be stripped out because the "
-           "resource is not used by chrome.dll. See "
-           "https://crbug.com/1181150.";
+    if (data->empty()) {
+      // Attach diagnostic crash keys so crash reports identify which resource
+      // and locale were missing (see b/585076655).
+      SCOPED_CRASH_KEY_NUMBER("ResourceBundle", "not_found_res_id",
+                              resource_id);
+      SCOPED_CRASH_KEY_STRING32("ResourceBundle", "not_found_locale",
+                                loaded_locale_);
+      CHECK(!data->empty())
+          << "Unable to find resource: " << resource_id
+          << ". If this happens in a browser test running on Windows, it may "
+             "be that dead-code elimination stripped out the code that uses the"
+             " resource, causing the resource to be stripped out because the "
+             "resource is not used by chrome.dll. See "
+             "https://crbug.com/1181150.";
+    }
   }
 
   // Strings should not be loaded from a data pack that contains binary data.
