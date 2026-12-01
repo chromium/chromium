@@ -89,10 +89,11 @@ def RemoveTrichromeSystemAPKs(device):
   """Removes Trichrome system APKs."""
   logging.info('Removing Trichrome system APKs from %s...', device.serial)
   paths = []
-  with system_app.EnableSystemAppModification(device):
-    for apk in ['WebViewGoogle', 'Chrome', 'TrichromeLibrary']:
-      paths.extend(FindSystemAPKFiles(device, apk))
-    device.RemovePath(paths, force=True, recursive=True)
+  for apk in ['WebViewGoogle', 'Chrome', 'TrichromeLibrary']:
+    paths.extend(FindSystemAPKFiles(device, apk))
+  if paths:
+    with system_app.EnableSystemAppModification(device):
+      device.RemovePath(paths, force=True, recursive=True)
 
 
 def UninstallTrichromePackages(device):

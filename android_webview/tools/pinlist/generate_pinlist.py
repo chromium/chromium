@@ -22,7 +22,9 @@ import os
 
 _SRC_PATH = pathlib.Path(__file__).resolve().parents[3]
 sys.path.append(str(_SRC_PATH / 'third_party/catapult/devil'))
+sys.path.append(str(_SRC_PATH / 'android_webview/tools'))
 from devil.android import device_utils  # noqa: E402
+import remove_preinstalled_webview  # noqa: E402
 
 _MAX_INITIAL_RESIDENCY_PERCENTAGE = 3.0
 _WEBVIEW_SHELL_PACKAGE = 'org.chromium.webview_shell'
@@ -568,7 +570,11 @@ def main():
   assert devices, 'Expected at least one connected device'
   device = devices[0]
 
+  remove_preinstalled_webview.RemovePreinstalledWebViews(device)
   _InstallWebView(options.builddir, options.webview_build_target)
+  # RemovePreinstalledWebViews may cache an empty APK path list for the
+  # uninstalled package; clear it since _InstallWebView runs in a subprocess.
+  device.ClearCache()
 
   original_flags = _GetWebViewCommandLineFlags(device)
 
