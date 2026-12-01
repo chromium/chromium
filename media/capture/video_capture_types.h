@@ -216,7 +216,8 @@ enum class VideoCaptureError {
   kWebRtcStartCaptureFailed = 150,
   kDesktopCaptureDeviceGpuAdapterChanged = 151,
   kVideoCaptureHostDuplicateDeviceId = 152,
-  kMaxValue = 152
+  kWebRtcCaptureStopped = 153,
+  kMaxValue = 153
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/media/enums.xml:VideoCaptureError)
 

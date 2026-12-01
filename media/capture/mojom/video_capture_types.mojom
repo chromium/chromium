@@ -272,6 +272,7 @@ enum VideoCaptureError {
   kWebRtcStartCaptureFailed,
   kDesktopCaptureDeviceGpuAdapterChanged,
   kVideoCaptureHostDuplicateDeviceId,
+  kWebRtcCaptureStopped,
 };
 
 enum VideoCaptureFrameDropReason {

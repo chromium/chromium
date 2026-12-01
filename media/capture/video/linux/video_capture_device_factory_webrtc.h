@@ -61,8 +61,11 @@ class CAPTURE_EXPORT VideoCaptureDeviceFactoryWebRtc
   // while no window of the app is focused, e.g. at startup, and that looks
   // like a denial. A retry after an actual denial gets the stored answer
   // without a dialog. There is one retry per denial from the portal client.
+  // Also true while initializing again after PipeWire restarted fails, e.g.
+  // because PipeWire is not running yet, so that the next GetDevicesInfo()
+  // call tries again.
   bool IsPortalRetryPending() const {
-    return portal_retry_ == PortalRetry::kPending;
+    return portal_retry_ == PortalRetry::kPending || reconnecting_;
   }
 
   static webrtc::VideoType WebRtcVideoTypeFromChromiumPixelFormat(
@@ -79,6 +82,10 @@ class CAPTURE_EXPORT VideoCaptureDeviceFactoryWebRtc
   // WebRTC open the Camera portal itself if it is invalid. Takes ownership of
   // `pipewire_fd`. Virtual for testing.
   virtual void InitOptions(int pipewire_fd);
+
+  // True when the PipeWire session lost its connection and cannot connect
+  // again, e.g. after PipeWire restarted. Virtual for testing.
+  virtual bool IsPipeWireConnectionLost();
 
 #if BUILDFLAG(USE_DBUS)
   // Opens the Camera portal on a dedicated D-Bus connection. Virtual for
@@ -116,6 +123,10 @@ class CAPTURE_EXPORT VideoCaptureDeviceFactoryWebRtc
     kUsed,
   };
   PortalRetry portal_retry_ = PortalRetry::kUnused;
+
+  // True from the first initialization after the PipeWire session lost its
+  // connection until an initialization ends with anything but ERROR.
+  bool reconnecting_ = false;
 
   base::WeakPtrFactory<VideoCaptureDeviceFactoryWebRtc> weak_ptr_factory_{this};
 };

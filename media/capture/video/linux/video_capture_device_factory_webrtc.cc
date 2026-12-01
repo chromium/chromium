@@ -38,8 +38,12 @@ VideoCaptureDeviceFactoryWebRtc::~VideoCaptureDeviceFactoryWebRtc() = default;
 VideoCaptureErrorOrDevice VideoCaptureDeviceFactoryWebRtc::CreateDevice(
     const VideoCaptureDeviceDescriptor& device_descriptor) {
   DCHECK(thread_checker_.CalledOnValidThread());
-  CHECK_EQ(status_, webrtc::VideoCaptureOptions::Status::SUCCESS);
-  CHECK(options_);
+  // The options can be initializing again, e.g. after PipeWire restarted (see
+  // GetDevicesInfo()), while the caller still uses an earlier device list.
+  if (status_ != webrtc::VideoCaptureOptions::Status::SUCCESS || !options_) {
+    return VideoCaptureErrorOrDevice(
+        VideoCaptureError::kVideoCaptureSystemDeviceIdNotFound);
+  }
   return VideoCaptureDeviceWebRtc::Create(options_.get(), device_descriptor);
 }
 
@@ -119,6 +123,16 @@ void VideoCaptureDeviceFactoryWebRtc::GetDevicesInfo(
     portal_retry_ = PortalRetry::kUsed;
     status_ = webrtc::VideoCaptureOptions::Status::UNINITIALIZED;
   }
+  // A PipeWire session with the fd from the Camera portal cannot connect again
+  // after PipeWire restarts. Open the portal again for a new fd, and try again
+  // on the next calls while PipeWire cannot be reached yet.
+  if ((status_ == webrtc::VideoCaptureOptions::Status::SUCCESS &&
+       IsPipeWireConnectionLost()) ||
+      (status_ == webrtc::VideoCaptureOptions::Status::ERROR &&
+       reconnecting_)) {
+    reconnecting_ = true;
+    status_ = webrtc::VideoCaptureOptions::Status::UNINITIALIZED;
+  }
 
   if (status_ != webrtc::VideoCaptureOptions::Status::UNINITIALIZED) {
     FinishGetDevicesInfo();
@@ -145,6 +159,10 @@ void VideoCaptureDeviceFactoryWebRtc::InitializeOptions() {
 void VideoCaptureDeviceFactoryWebRtc::InitOptions(int pipewire_fd) {
   options_->set_pipewire_fd(pipewire_fd);
   options_->Init(this);
+}
+
+bool VideoCaptureDeviceFactoryWebRtc::IsPipeWireConnectionLost() {
+  return options_ && options_->pipewire_connection_lost();
 }
 
 #if BUILDFLAG(USE_DBUS)
@@ -185,6 +203,9 @@ void VideoCaptureDeviceFactoryWebRtc::OnInitialized(
     // owns, with the locks of the session held. Destroying the session there
     // would wait for those locks forever, so destroy it after this returns.
     origin_task_runner_->DeleteSoon(FROM_HERE, std::move(options_));
+  }
+  if (status != webrtc::VideoCaptureOptions::Status::ERROR) {
+    reconnecting_ = false;
   }
 
   status_ = status;

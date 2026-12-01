@@ -26,14 +26,16 @@ VideoCaptureErrorOrDevice VideoCaptureDeviceWebRtc::Create(
     return VideoCaptureErrorOrDevice(
         VideoCaptureError::kVideoCaptureSystemDeviceIdNotFound);
   }
-  return VideoCaptureErrorOrDevice(
-      std::make_unique<VideoCaptureDeviceWebRtc>(options, capture_module));
+  std::unique_ptr<webrtc::VideoCaptureModule::DeviceInfo> device_info(
+      webrtc::VideoCaptureFactory::CreateDeviceInfo(options));
+  return VideoCaptureErrorOrDevice(std::make_unique<VideoCaptureDeviceWebRtc>(
+      std::move(device_info), capture_module));
 }
 
 VideoCaptureDeviceWebRtc::VideoCaptureDeviceWebRtc(
-    webrtc::VideoCaptureOptions* options,
+    std::unique_ptr<webrtc::VideoCaptureModule::DeviceInfo> device_info,
     webrtc::scoped_refptr<webrtc::VideoCaptureModule> capture_module) {
-  options_ = options;
+  device_info_ = std::move(device_info);
   capture_module_ = capture_module;
   capture_module_->RegisterCaptureDataCallback(this);
 }
@@ -60,10 +62,7 @@ void VideoCaptureDeviceWebRtc::AllocateAndStart(
   // Get the best matching capability
   int cap_index;
   webrtc::VideoCaptureCapability best_capability;
-  std::unique_ptr<webrtc::VideoCaptureModule::DeviceInfo> info(
-      webrtc::VideoCaptureFactory::CreateDeviceInfo(options_.get()));
-
-  if ((cap_index = info->GetBestMatchedCapability(
+  if ((cap_index = device_info_->GetBestMatchedCapability(
            capture_module_->CurrentDeviceName(), requested_capability,
            best_capability)) < 0) {
     client_->OnError(VideoCaptureError::kWebRtcStartCaptureFailed, FROM_HERE,
@@ -159,6 +158,13 @@ int32_t VideoCaptureDeviceWebRtc::OnRawFrame(
       /*capture_begin_timestamp=*/std::nullopt,
       /*metadata=*/std::nullopt);
   return 0;
+}
+
+void VideoCaptureDeviceWebRtc::OnCaptureError() {
+  // Called on the PipeWire thread, like OnRawFrame(). The capture ended on its
+  // own, e.g. because PipeWire restarted: end it like an unplugged camera.
+  client_->OnError(VideoCaptureError::kWebRtcCaptureStopped, FROM_HERE,
+                   "The PipeWire stream ended");
 }
 
 }  // namespace media

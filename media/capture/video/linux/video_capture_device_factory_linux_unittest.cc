@@ -66,15 +66,31 @@ class FakeWebRtcFactory : public VideoCaptureDeviceFactoryWebRtc {
       : status_(status) {}
   ~FakeWebRtcFactory() override = default;
 
+  // How often initialization started.
+  int init_count() const { return init_count_; }
+  // Sets the status that the next initializations finish with.
+  void set_status(webrtc::VideoCaptureOptions::Status status) {
+    status_ = status;
+  }
+  // Acts as if the PipeWire session lost its connection, until the next
+  // initialization.
+  void LoseConnection() { connection_lost_ = true; }
+
  protected:
   void InitializeOptions() override {
+    ++init_count_;
+    connection_lost_ = false;
     base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE, base::BindOnce(&FakeWebRtcFactory::OnInitialized,
                                   weak_ptr_factory_.GetWeakPtr(), status_));
   }
 
+  bool IsPipeWireConnectionLost() override { return connection_lost_; }
+
  private:
-  const webrtc::VideoCaptureOptions::Status status_;
+  webrtc::VideoCaptureOptions::Status status_;
+  int init_count_ = 0;
+  bool connection_lost_ = false;
   base::WeakPtrFactory<FakeWebRtcFactory> weak_ptr_factory_{this};
 };
 
@@ -118,6 +134,94 @@ INSTANTIATE_TEST_SUITE_P(
                       webrtc::VideoCaptureOptions::Status::DENIED,
                       webrtc::VideoCaptureOptions::Status::ERROR,
                       webrtc::VideoCaptureOptions::Status::SUCCESS));
+
+class VideoCaptureDeviceFactoryWebRtcTest : public testing::Test {
+ protected:
+  void GetDevicesInfo(VideoCaptureDeviceFactory& factory) {
+    base::RunLoop run_loop;
+    factory.GetDevicesInfo(base::BindLambdaForTesting(
+        [&](std::vector<VideoCaptureDeviceInfo> result) { run_loop.Quit(); }));
+    run_loop.Run();
+  }
+
+  base::test::SingleThreadTaskEnvironment task_environment_;
+};
+
+// After PipeWire restarts, the PipeWire session cannot connect again with the
+// fd it was given, so the next enumeration initializes again, and only that
+// one.
+TEST_F(VideoCaptureDeviceFactoryWebRtcTest,
+       InitializesAgainAfterLostConnection) {
+  FakeWebRtcFactory factory(webrtc::VideoCaptureOptions::Status::SUCCESS);
+  GetDevicesInfo(factory);
+  GetDevicesInfo(factory);
+  EXPECT_EQ(factory.init_count(), 1);
+
+  factory.LoseConnection();
+  GetDevicesInfo(factory);
+  EXPECT_EQ(factory.init_count(), 2);
+  EXPECT_TRUE(factory.IsAvailable());
+
+  GetDevicesInfo(factory);
+  EXPECT_EQ(factory.init_count(), 2);
+}
+
+// While PipeWire is not running yet after it stopped, initializing again
+// fails, and the next enumerations try again until it succeeds.
+TEST_F(VideoCaptureDeviceFactoryWebRtcTest,
+       InitializesAgainUntilPipeWireIsBack) {
+  FakeWebRtcFactory factory(webrtc::VideoCaptureOptions::Status::SUCCESS);
+  GetDevicesInfo(factory);
+  factory.LoseConnection();
+
+  factory.set_status(webrtc::VideoCaptureOptions::Status::ERROR);
+  GetDevicesInfo(factory);
+  EXPECT_EQ(factory.init_count(), 2);
+  EXPECT_FALSE(factory.IsAvailable());
+  EXPECT_TRUE(factory.IsPortalRetryPending());
+  GetDevicesInfo(factory);
+  EXPECT_EQ(factory.init_count(), 3);
+
+  factory.set_status(webrtc::VideoCaptureOptions::Status::SUCCESS);
+  GetDevicesInfo(factory);
+  EXPECT_EQ(factory.init_count(), 4);
+  EXPECT_TRUE(factory.IsAvailable());
+  EXPECT_FALSE(factory.IsPortalRetryPending());
+  GetDevicesInfo(factory);
+  EXPECT_EQ(factory.init_count(), 4);
+}
+
+// Without a lost connection before it, a failed initialization is final.
+TEST_F(VideoCaptureDeviceFactoryWebRtcTest, DoesNotRetryFirstError) {
+  FakeWebRtcFactory factory(webrtc::VideoCaptureOptions::Status::ERROR);
+  GetDevicesInfo(factory);
+  GetDevicesInfo(factory);
+  EXPECT_EQ(factory.init_count(), 1);
+  EXPECT_FALSE(factory.IsPortalRetryPending());
+}
+
+// While initialization runs again, a device from the earlier list cannot be
+// made, and that is an error rather than a crash.
+TEST_F(VideoCaptureDeviceFactoryWebRtcTest,
+       CreateDeviceFailsWhileInitializingAgain) {
+  FakeWebRtcFactory factory(webrtc::VideoCaptureOptions::Status::SUCCESS);
+  GetDevicesInfo(factory);
+  factory.LoseConnection();
+
+  base::RunLoop run_loop;
+  factory.GetDevicesInfo(base::BindLambdaForTesting(
+      [&](std::vector<VideoCaptureDeviceInfo> result) { run_loop.Quit(); }));
+  // The fake finishes initialization in a posted task, so it still runs.
+  VideoCaptureErrorOrDevice result =
+      factory.CreateDevice(VideoCaptureDeviceDescriptor(
+          "PipeWire camera", "camera", "",
+          VideoCaptureApi::WEBRTC_LINUX_PIPEWIRE_SINGLE_PLANE,
+          VideoCaptureControlSupport()));
+  ASSERT_FALSE(result.ok());
+  EXPECT_EQ(result.error(),
+            VideoCaptureError::kVideoCaptureSystemDeviceIdNotFound);
+  run_loop.Run();
+}
 
 #if BUILDFLAG(USE_DBUS)
 // Replaces the Camera portal with a fixed result and records the PipeWire fd

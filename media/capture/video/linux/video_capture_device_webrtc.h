@@ -27,8 +27,10 @@ class VideoCaptureDeviceWebRtc : public VideoCaptureDevice,
       webrtc::VideoCaptureOptions* options,
       const VideoCaptureDeviceDescriptor& device_descriptor);
 
+  // `device_info` and `capture_module` keep the PipeWire session they come
+  // from, so the device does not depend on the options that made them.
   explicit VideoCaptureDeviceWebRtc(
-      webrtc::VideoCaptureOptions* options,
+      std::unique_ptr<webrtc::VideoCaptureModule::DeviceInfo> device_info,
       webrtc::scoped_refptr<webrtc::VideoCaptureModule> capture_module);
 
   VideoCaptureDeviceWebRtc(const VideoCaptureDeviceWebRtc&) = delete;
@@ -53,10 +55,11 @@ class VideoCaptureDeviceWebRtc : public VideoCaptureDevice,
                      const webrtc::VideoCaptureCapability& frame_info,
                      webrtc::VideoRotation rotation,
                      int64_t capture_time_ms) override;
+  void OnCaptureError() override;
 
  private:
   webrtc::scoped_refptr<webrtc::VideoCaptureModule> capture_module_;
-  raw_ptr<webrtc::VideoCaptureOptions> options_;
+  std::unique_ptr<webrtc::VideoCaptureModule::DeviceInfo> device_info_;
   VideoCaptureFormat capture_format_;
   std::optional<base::TimeDelta> base_time_;
 

@@ -804,6 +804,8 @@ EnumTraits<media::mojom::VideoCaptureError, media::VideoCaptureError>::ToMojom(
     case media::VideoCaptureError::kVideoCaptureHostDuplicateDeviceId:
       return media::mojom::VideoCaptureError::
           kVideoCaptureHostDuplicateDeviceId;
+    case media::VideoCaptureError::kWebRtcCaptureStopped:
+      return media::mojom::VideoCaptureError::kWebRtcCaptureStopped;
   }
   // TODO(crbug.com/40929600): Remove media::VideoCaptureError in favor of the
   // mojo one, or define it as an alias.
@@ -1297,6 +1299,8 @@ EnumTraits<media::mojom::VideoCaptureError, media::VideoCaptureError>::
       return media::VideoCaptureError::kDesktopCaptureDeviceGpuAdapterChanged;
     case media::mojom::VideoCaptureError::kVideoCaptureHostDuplicateDeviceId:
       return media::VideoCaptureError::kVideoCaptureHostDuplicateDeviceId;
+    case media::mojom::VideoCaptureError::kWebRtcCaptureStopped:
+      return media::VideoCaptureError::kWebRtcCaptureStopped;
   }
   NOTREACHED();
 }
