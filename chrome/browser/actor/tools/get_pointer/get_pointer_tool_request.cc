@@ -6,9 +6,11 @@
 
 #include <memory>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
 
+#include "base/strings/strcat.h"
 #include "base/time/time.h"
 #include "chrome/browser/actor/actor_surface.h"
 #include "chrome/browser/actor/tools/get_pointer/get_pointer_tool.h"
@@ -21,22 +23,6 @@
 #include "content/public/browser/web_contents.h"
 
 namespace actor {
-
-namespace {
-
-// The part of the description that does not depend on a request's options.
-// TODO(crbug.com/587484155): `ttc::GetPointerTool::GetDefinition()` has a
-// copy of this and adds what depends on the options. Make it use this one.
-constexpr char kGetPointerToolDescription[] =
-    "Returns a small image of the active webpage around where the user's "
-    "pointer has been during their current request, with a crosshair marking "
-    "the pointed-at spot, plus the page element under it. Use it when the "
-    "user refers to something on screen with words like \"this\", \"that\", "
-    "\"here\" or \"there\" without naming it. If it returns "
-    "no_active_pointer, the user is not pointing at anything; answer from "
-    "the page content or ask.";
-
-}  // namespace
 
 GetPointerToolRequest::GetPointerToolRequest(
     ActorSurfaceHandle actor_surface_handle,
@@ -61,9 +47,29 @@ GetPointerToolRequest& GetPointerToolRequest::operator=(
 GetPointerToolRequest::~GetPointerToolRequest() = default;
 
 // static
-std::optional<ToolDefinition> GetPointerToolRequest::GetToolDefinition() {
+std::optional<ToolDefinition> GetPointerToolRequest::GetToolDefinition(
+    const GetPointerResultOptions& options) {
+  std::string description = base::StrCat(
+      {"Returns a small image of the active webpage around where the user's "
+       "pointer has been during their current request, with a crosshair "
+       "marking the pointed-at spot, plus the page element under it. Use it "
+       "when the user refers to something on screen with words like "
+       "\"this\", \"that\", \"here\" or \"there\" without naming it. ",
+       options.include_node_identity
+           ? ""
+           : "The element comes without a node id; to act on it, find it in "
+             "the page content by its label or text. ",
+       "If it returns no_active_pointer, the user is not pointing at "
+       "anything; answer from the page content or ask."});
+  if (options.use_selection) {
+    description +=
+        " If the user is not pointing but has selected text or an image on "
+        "the page, it returns the selection instead, in an image without a "
+        "crosshair.";
+  }
+  // The tool takes no arguments: where the user pointed comes from the caller.
   return ToolDefinitionBuilder(ToolId::kGetPointer, kModelFacingName,
-                               kGetPointerToolDescription)
+                               description)
       .Build();
 }
 

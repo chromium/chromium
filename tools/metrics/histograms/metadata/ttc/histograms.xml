@@ -18,28 +18,6 @@ https://chromium.googlesource.com/chromium/src.git/+/HEAD/tools/metrics/histogra
 
 <histograms>
 
-<histogram name="Ttc.GetPointer.CaptureLatency" units="ms"
-    expires_after="2027-02-13">
-  <owner>jamescook@chromium.org</owner>
-  <owner>src/chrome/browser/ttc/OWNERS</owner>
-  <summary>
-    How long it took to capture the page's screenshot and content for a call of
-    the get_pointer tool in a TTC session. Recorded when the capture succeeds;
-    one that fails or times out is counted in Ttc.GetPointer.Outcome instead.
-  </summary>
-</histogram>
-
-<histogram name="Ttc.GetPointer.ImageBytes" units="bytes"
-    expires_after="2027-02-13">
-  <owner>jamescook@chromium.org</owner>
-  <owner>src/chrome/browser/ttc/OWNERS</owner>
-  <summary>
-    The size of the encoded image, of the page around where the user pointed,
-    that a call of the get_pointer tool in a TTC session answered with. Recorded
-    for each call that is answered with an image.
-  </summary>
-</histogram>
-
 <histogram name="Ttc.GetPointer.LocationCount" units="locations"
     expires_after="2027-02-13">
   <owner>jamescook@chromium.org</owner>

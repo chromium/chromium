@@ -28,9 +28,12 @@ namespace actor {
 class ToolRequest;
 }  // namespace actor
 
+namespace base {
+class ElapsedTimer;
+}  // namespace base
+
 namespace ttc {
 
-class GetPointerTool;
 class SessionControllerImpl;
 
 // Executes the session's tool calls in an actor task.
@@ -83,6 +86,13 @@ class ToolController {
   void CreateNewWindow(ToolResponseCallback callback);
   void FindAndHighlight(const base::DictValue& arguments,
                         ToolResponseCallback callback);
+  // Only called if the get_pointer tool is enabled.
+  void GetPointer(ToolResponseCallback callback);
+  // Answers a get_pointer call with `response`. `timer` was started when the
+  // call was.
+  void OnGetPointerDone(base::ElapsedTimer timer,
+                        ToolResponseCallback callback,
+                        ToolResponse response);
   void GetScreenshot(ToolResponseCallback callback);
   void GoBack(ToolResponseCallback callback);
   void GoForward(ToolResponseCallback callback);
@@ -140,9 +150,6 @@ class ToolController {
   // non-empty and no call is in flight, the front call is about to run from a
   // posted task.
   base::circular_deque<PendingToolCall> pending_tool_calls_;
-
-  // Null unless the get_pointer tool is enabled.
-  std::unique_ptr<GetPointerTool> get_pointer_tool_;
 
   base::WeakPtrFactory<ToolController> weak_factory_{this};
 };

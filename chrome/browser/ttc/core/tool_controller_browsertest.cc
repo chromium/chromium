@@ -25,6 +25,7 @@
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
+#include "base/test/values_test_util.h"
 #include "base/threading/thread_restrictions.h"
 #include "base/values.h"
 #include "build/build_config.h"
@@ -2928,7 +2929,10 @@ IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerBrowserTest,
   EXPECT_EQ(get_pointer->behavior, ToolDefinition::Behavior::kBlocking);
   EXPECT_EQ(get_pointer->verbalization,
             ToolDefinition::Verbalization::kStandard);
-  EXPECT_TRUE(get_pointer->parameters_json_schema.empty());
+  // The tool takes no arguments.
+  EXPECT_THAT(get_pointer->parameters_json_schema,
+              base::test::DictionaryHasValue("properties",
+                                             base::Value(base::DictValue())));
 
   base::HistogramTester histograms;
   actor::ActorJournalRecorder journal_recorder(
@@ -2973,10 +2977,11 @@ IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerBrowserTest,
 
   histograms.ExpectUniqueSample("Ttc.GetPointer.Outcome",
                                 GetPointerOutcome::kOk, 1);
-  histograms.ExpectTotalCount("Ttc.GetPointer.CaptureLatency", 1);
+  // The actor's tool, which answered, records how it went about it.
+  histograms.ExpectTotalCount("Actor.Tools.GetPointer.CaptureLatency", 1);
   histograms.ExpectTotalCount("Ttc.GetPointer.TotalLatency", 1);
   histograms.ExpectUniqueSample("Ttc.GetPointer.LocationCount", 1, 1);
-  histograms.ExpectUniqueSample("Ttc.GetPointer.ImageBytes",
+  histograms.ExpectUniqueSample("Actor.Tools.GetPointer.ImageBytes",
                                 response.visual_content()->image_data.size(),
                                 1);
   // The journal has what the call answered with.
@@ -3051,6 +3056,8 @@ IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerBrowserTest, NoActivePointer) {
   histograms.ExpectUniqueSample("Ttc.GetPointer.Outcome",
                                 GetPointerOutcome::kNoActivePointer, 1);
   histograms.ExpectTotalCount("Ttc.GetPointer.TotalLatency", 0);
+  // The page was not captured for it.
+  histograms.ExpectTotalCount("Actor.Tools.GetPointer.CaptureLatency", 0);
 }
 
 class ToolControllerGetPointerSelectionBrowserTest
@@ -3064,7 +3071,7 @@ class ToolControllerGetPointerSelectionBrowserTest
  protected:
   // Replaces the page's content with a paragraph, an image in a block of its
   // own and another paragraph, and waits for the image to load. The page
-  // cannot be a data: URL, since get_pointer only answers on http(s) pages.
+  // cannot be a data: URL, since get_pointer only answers on https pages.
   // The image is drawn here rather than loaded from a file, so that the test
   // needs no test data, which Android would have to be given.
   [[nodiscard]] bool ShowImageBetweenParagraphs() {
@@ -3213,8 +3220,8 @@ IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerSelectionBrowserTest,
             base::DictValue().Set("status", "no_active_pointer"));
 }
 
-// Like get_screenshot, get_pointer does not capture pages that TTC may not
-// read.
+// Like get_screenshot, get_pointer does not capture pages that the actor may
+// not act on.
 IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerBrowserTest, DisallowedUrl) {
   base::HistogramTester histograms;
   SessionControllerImpl* controller = StartSessionAt(GURL("chrome://version"));
@@ -3223,7 +3230,8 @@ IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerBrowserTest, DisallowedUrl) {
   base::test::TestFuture<ToolResponse> future;
   CallGetPointer(*controller, future);
   ToolResponse response = future.Take();
-  EXPECT_TOOL_ERROR(response, actor::mojom::ActionResultCode::kUrlBlocked);
+  EXPECT_TOOL_ERROR(response,
+                    actor::mojom::ActionResultCode::kActionsBlockedForScheme);
   histograms.ExpectUniqueSample("Ttc.GetPointer.Outcome",
                                 GetPointerOutcome::kPageNotAllowed, 1);
 }

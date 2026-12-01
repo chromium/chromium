@@ -20,6 +20,7 @@
 #include "base/strings/strcat.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
+#include "base/timer/elapsed_timer.h"
 #include "base/types/expected.h"
 #include "base/values.h"
 #include "build/build_config.h"
@@ -32,6 +33,8 @@
 #include "chrome/browser/actor/tools/click_tool_request.h"
 #include "chrome/browser/actor/tools/find_and_highlight_tool_request.h"
 #include "chrome/browser/actor/tools/gemini_panel_tool_request.h"
+#include "chrome/browser/actor/tools/get_pointer/get_pointer_result_builder.h"
+#include "chrome/browser/actor/tools/get_pointer/get_pointer_tool_request.h"
 #include "chrome/browser/actor/tools/get_screenshot_tool_request.h"
 #include "chrome/browser/actor/tools/history_tool_request.h"
 #include "chrome/browser/actor/tools/media_control_tool_request.h"
@@ -104,6 +107,30 @@ void OnToolCallFinished(
   std::move(callback).Run(std::move(response));
 }
 
+// What get_pointer reports, from the feature's params. The tool's definition
+// and its requests are made with the same options.
+actor::GetPointerResultOptions GetPointerResultOptionsFromParams() {
+  return {.include_node_identity = kTtcGetPointerIncludeNodeIdentity.Get(),
+          .use_selection = kTtcGetPointerUseSelection.Get()};
+}
+
+// Returns the TTC definition of a tool that the actor defines.
+ToolDefinition FromActorToolDefinition(
+    const actor::ToolDefinition& actor_tool) {
+  ToolDefinition tool;
+  tool.name = actor_tool.name;
+  tool.description = actor_tool.description;
+  tool.parameters_json_schema = actor_tool.parameters_json_schema.Clone();
+  tool.behavior = ToolDefinition::Behavior::kBlocking;
+  // The model speaks about what these tools return.
+  tool.verbalization = (actor_tool.id == actor::ToolId::kFindAndHighlight ||
+                        actor_tool.id == actor::ToolId::kGetScreenshot ||
+                        actor_tool.id == actor::ToolId::kGetPointer)
+                           ? ToolDefinition::Verbalization::kStandard
+                           : ToolDefinition::Verbalization::kSilentAction;
+  return tool;
+}
+
 // Whether window management tools are offered. They only make sense where
 // Chrome runs in a desktop-style windowing environment with multiple
 // user-visible windows: desktop platforms, and Android in desktop mode.
@@ -169,10 +196,6 @@ std::optional<actor::ScrollPageToolRequest::Direction> ParseScrollDirection(
 
 ToolController::ToolController(SessionControllerImpl& session_controller)
     : session_controller_(session_controller) {
-  if (base::FeatureList::IsEnabled(actor::kActorGetPointerTool)) {
-    get_pointer_tool_ = std::make_unique<GetPointerTool>(session_controller);
-  }
-
   // `site_based_search` only uses a site's search engine once the
   // TemplateURLService has loaded, and fails otherwise (see
   // `actor::SiteBasedSearchToolRequest::CreateTool()`). Start loading it now so
@@ -377,6 +400,12 @@ void ToolController::RunToolCall(const ToolRequest& tool_request,
       case actor::ToolId::kGetScreenshot:
         GetScreenshot(std::move(callback));
         return;
+      case actor::ToolId::kGetPointer:
+        if (base::FeatureList::IsEnabled(actor::kActorGetPointerTool)) {
+          GetPointer(std::move(callback));
+          return;
+        }
+        break;
       default:
         break;
     }
@@ -407,11 +436,6 @@ void ToolController::RunToolCall(const ToolRequest& tool_request,
 
   if (tool_request.name == "close_voice_interface") {
     CloseVoiceInterface(std::move(callback));
-    return;
-  }
-
-  if (tool_request.name == "get_pointer" && get_pointer_tool_) {
-    get_pointer_tool_->Run(std::move(callback));
     return;
   }
 
@@ -449,22 +473,13 @@ std::vector<ToolDefinition> ToolController::GetToolDefinitions() {
 
   // Tools defined below rather than taken from the registry: the legacy
   // click_element, set_text, select_option, scroll_page, and
-  // close_voice_interface; close_window where window tools are supported;
-  // get_pointer behind its flag.
+  // close_voice_interface; close_window where window tools are supported.
+  // get_pointer, behind its flag, is added below too.
   constexpr size_t kNumLocalTools = 7;
   std::vector<ToolDefinition> tools;
   tools.reserve(actor_tools.size() + kNumLocalTools);
   for (const actor::ToolDefinition* actor_tool : actor_tools) {
-    ToolDefinition tool;
-    tool.name = actor_tool->name;
-    tool.description = actor_tool->description;
-    tool.parameters_json_schema = actor_tool->parameters_json_schema.Clone();
-    tool.behavior = ToolDefinition::Behavior::kBlocking;
-    tool.verbalization = (actor_tool->id == actor::ToolId::kFindAndHighlight ||
-                          actor_tool->id == actor::ToolId::kGetScreenshot)
-                             ? ToolDefinition::Verbalization::kStandard
-                             : ToolDefinition::Verbalization::kSilentAction;
-    tools.push_back(std::move(tool));
+    tools.push_back(FromActorToolDefinition(*actor_tool));
   }
 
   // TODO(b/573150754): Remove legacy click_element, set_text, select_option,
@@ -612,8 +627,12 @@ std::vector<ToolDefinition> ToolController::GetToolDefinitions() {
     tools.push_back(std::move(close_window));
   }
 
-  if (get_pointer_tool_) {
-    tools.push_back(GetPointerTool::GetDefinition());
+  if (base::FeatureList::IsEnabled(actor::kActorGetPointerTool)) {
+    // Asked of the tool rather than the registry: the description depends on
+    // the options, and the registry has the one for the default options.
+    tools.push_back(FromActorToolDefinition(
+        *actor::GetPointerToolRequest::GetToolDefinition(
+            GetPointerResultOptionsFromParams())));
   }
 
   return tools;
@@ -722,6 +741,38 @@ void ToolController::FindAndHighlight(const base::DictValue& arguments,
             actor_surface_handle, *query);
       },
       std::move(callback));
+}
+
+void ToolController::GetPointer(ToolResponseCallback callback) {
+  callback = base::BindOnce(&ToolController::OnGetPointerDone,
+                            weak_factory_.GetWeakPtr(), base::ElapsedTimer(),
+                            std::move(callback));
+  std::vector<actor::PointerLocation> locations =
+      ResolvePointerLocations(*session_controller_);
+  const actor::GetPointerResultOptions options =
+      GetPointerResultOptionsFromParams();
+  // Whether the user has selected something is only known once the page is
+  // captured.
+  if (locations.empty() && !options.use_selection) {
+    std::move(callback).Run(ToolResponse::Success(
+        base::DictValue().Set("status", "no_active_pointer")));
+    return;
+  }
+  PerformActionOnTrackedContents(
+      [&locations, &options](actor::ActorSurfaceHandle actor_surface_handle)
+          -> std::unique_ptr<actor::ToolRequest> {
+        return std::make_unique<actor::GetPointerToolRequest>(
+            actor_surface_handle, std::move(locations), options,
+            kTtcGetPointerCaptureTimeout.Get());
+      },
+      std::move(callback));
+}
+
+void ToolController::OnGetPointerDone(base::ElapsedTimer timer,
+                                      ToolResponseCallback callback,
+                                      ToolResponse response) {
+  RecordGetPointerResponse(*session_controller_, timer.Elapsed(), response);
+  std::move(callback).Run(std::move(response));
 }
 
 void ToolController::GetScreenshot(ToolResponseCallback callback) {
@@ -1121,8 +1172,7 @@ void ToolController::PerformActionOnTrackedContents(
   }
 #if BUILDFLAG(ENABLE_TTC_DEBUG_TOOLS)
   // Every actor tool that acts on the tracked contents runs through here, so
-  // no tool has to say which tab it acts on. Tools that only read the tab
-  // (get_screenshot, get_pointer) don't report a target.
+  // no tool has to say which tab it acts on.
   if (TtcToolCallTracer* tracer = session_controller_->tool_call_tracer()) {
     tracer->OnToolTarget(in_flight_tool_call_->request.call_id, *contents);
   }
