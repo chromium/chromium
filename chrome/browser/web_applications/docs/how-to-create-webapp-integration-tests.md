@@ -50,15 +50,15 @@ Finally, now that the changes are implemented and tested, they can be used in ge
 
 ### 4.1. Mark the action as supported.
 
-Add to (or modify) this [file](../../chrome/test/webapps/data/framework_supported_actions.csv) marking the new actions as supported.
+Add to (or modify) this [file](/chrome/test/webapps/data/framework_supported_actions.csv) marking the new actions as supported.
 
-To have the script actually generate tests using the new actions, they must be marked as supported in the [supported actions file](../../chrome/test/webapps/data/framework_supported_actions.csv). The support is specified by a symbol per platform:
+To have the script actually generate tests using the new actions, they must be marked as supported in the [supported actions file](/chrome/test/webapps/data/framework_supported_actions.csv). The support is specified by a symbol per platform:
 
 - 🌕 - Full coverage - This means that the driver implements this action in a way that completely matches (or almost matches) the code paths that are used when the user triggers this action.
 - 🌓 - Partial coverage - This means that the testing framework implements this action in a way that accomplishes the state change or check, but does not fully match the code path that is used when the user triggers this action.
 - 🌑 - No coverage - This means the action is not supported and any tests using this action will only be partially generated.
 
-If the action you have implemented is not present in the [file](../../chrome/test/webapps/data/framework_supported_actions.csv), please add it.
+If the action you have implemented is not present in the [file](/chrome/test/webapps/data/framework_supported_actions.csv), please add it.
 
 ### 4.2. Generate test changes.
 
@@ -69,7 +69,7 @@ chrome/test/webapps/generate_framework_tests_and_coverage.py
 ```
 
 The output should:
-1. Generate a coverage report for the change in the [data directory](../../chrome/test/webapps/data/).
+1. Generate a coverage report for the change in the [data directory](/chrome/test/webapps/data/).
 2. Print new tests that need to be manually copied to the integration browsertest files.
 3. Print out test ids that need to be removed.
 

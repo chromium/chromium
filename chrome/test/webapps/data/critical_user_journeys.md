@@ -2,7 +2,7 @@
 
 This file lists all critical user journeys that are required to have full test coverage of the dPWA product.
 
-Existing documentation lives [here](/docs/webapps/integration-testing-framework.md).
+Existing documentation lives [here](/chrome/browser/web_applications/docs/integration-testing-framework.md).
 
 TODO(dmurph): Move more documentation here. https://crbug.com/40221544
 
