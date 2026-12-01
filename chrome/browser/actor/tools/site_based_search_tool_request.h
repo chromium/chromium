@@ -14,7 +14,6 @@
 #include "chrome/browser/actor/tools/tool_request.h"
 #include "components/actor/public/mojom/actor_types.mojom-forward.h"
 #include "url/gurl.h"
-#include "url/origin.h"
 
 class Profile;
 
@@ -58,7 +57,6 @@ class SiteBasedSearchToolRequest : public TabToolRequest {
   bool RequiresUrlCheckInCurrentTab() const override;
   CreateToolResult CreateTool(TaskId task_id,
                               ToolDelegate& tool_delegate) const override;
-  std::optional<url::Origin> AssociatedOriginGrant() const override;
   void Apply(ToolRequestVisitorFunctor& f) const override;
   std::string_view Name() const override;
 
@@ -66,9 +64,7 @@ class SiteBasedSearchToolRequest : public TabToolRequest {
   const std::string& query() const { return query_; }
 
  private:
-  // Resolves the search results URL synchronously. Both `CreateTool()` and
-  // `AssociatedOriginGrant()` use this so the origin grant always matches the
-  // destination that `CreateTool()` navigates to.
+  // Resolves the search results URL synchronously.
   base::expected<GURL, mojom::ActionResultPtr> ResolveSiteSearchUrl(
       Profile& profile) const;
 

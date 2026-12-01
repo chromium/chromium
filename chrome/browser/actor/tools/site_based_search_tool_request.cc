@@ -15,7 +15,6 @@
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/types/expected.h"
-#include "chrome/browser/actor/actor_surface.h"
 #include "chrome/browser/actor/tools/navigate_tool_request.h"
 #include "chrome/browser/actor/tools/registry/tool_definition.h"
 #include "chrome/browser/actor/tools/registry/tool_definition_builder.h"
@@ -23,16 +22,13 @@
 #include "chrome/browser/actor/tools/tool.h"
 #include "chrome/browser/actor/tools/tool_delegate.h"
 #include "chrome/browser/actor/tools/tool_request_visitor_functor.h"
-#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/common/actor/action_result.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_service.h"
-#include "content/public/browser/web_contents.h"
 #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
 #include "url/gurl.h"
-#include "url/origin.h"
 #include "url/url_constants.h"
 
 namespace actor {
@@ -221,32 +217,6 @@ ToolRequest::CreateToolResult SiteBasedSearchToolRequest::CreateTool(
 
   return NavigateToolRequest(GetActorSurfaceHandle(), std::move(*search_url))
       .CreateTool(task_id, tool_delegate);
-}
-
-std::optional<url::Origin> SiteBasedSearchToolRequest::AssociatedOriginGrant()
-    const {
-  const ActorSurface* actor_surface = GetActorSurfaceHandle().Get();
-  if (!actor_surface) {
-    return std::nullopt;
-  }
-
-  Profile* profile = Profile::FromBrowserContext(
-      actor_surface->GetWebContents()->GetBrowserContext());
-  if (!profile) {
-    return std::nullopt;
-  }
-
-  const base::expected<GURL, mojom::ActionResultPtr> search_url =
-      ResolveSiteSearchUrl(*profile);
-  if (!search_url.has_value()) {
-    return std::nullopt;
-  }
-
-  url::Origin origin = url::Origin::Create(*search_url);
-  if (origin.opaque()) {
-    return std::nullopt;
-  }
-  return origin;
 }
 
 void SiteBasedSearchToolRequest::Apply(ToolRequestVisitorFunctor& f) const {

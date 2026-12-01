@@ -61,8 +61,8 @@ class TtcActorTaskDelegate : public actor::ActorTaskDelegate {
   // search provider origin on the client without an `ActorTaskMetadata` origin
   // grant).
   // TODO(b/578062960): Decide how TTC should confirm these navigations (and
-  // ensure `perform_search` still grants the default search provider origin if
-  // this stops failing open).
+  // ensure `perform_search`/`site_based_search` still grant the search
+  // engine provider origin if this stops failing open).
   void RequestToConfirmNavigation(
       actor::TaskId task_id,
       const url::Origin& navigation_origin,
