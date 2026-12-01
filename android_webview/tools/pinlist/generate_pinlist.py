@@ -2,8 +2,11 @@
 # Copyright 2026 The Chromium Authors
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
-"""Generates a pinlist for libwebviewchromium.so by analyzing its memory
-residency."""
+"""Generates a pinlist for the WebView APK by analyzing its memory residency.
+
+The pinlist covers every range of the APK (native library, DEX, resources,
+assets, ...) that is resident after the startup workload.
+"""
 
 import argparse
 import logging
@@ -317,8 +320,8 @@ def _EnsureLowInitialResidency(device, webview_apk_path, max_retries=10):
   )
 
 
-def _RunStartupWorkloadAndGetResidency(device, webview_apk_path):
-  """Runs the startup workload and collects residency."""
+def _RunStartupWorkload(device):
+  """Runs the startup workload."""
   logging.info('Running startup workload...')
   cmd = [
     'am',
@@ -335,9 +338,6 @@ def _RunStartupWorkloadAndGetResidency(device, webview_apk_path):
 
   logging.info('Waiting 5 seconds for workload to complete...')
   time.sleep(5)
-
-  logging.info('Collecting residency after startup workload...')
-  return _GetLibWebViewChromiumResidency(device, webview_apk_path)
 
 
 def _ValidatePinlist(data):
@@ -366,41 +366,30 @@ def _ValidatePinlist(data):
   )
 
 
-def _GeneratePinlist(device, apk_path, resident_ranges, out_dir):
-  """Generates the pinlist from the resident ranges."""
-  pinconfig_content = 'file lib/arm64-v8a/libwebviewchromium.so\n'
-  for r in resident_ranges:
-    pinconfig_content += f"offset {r['file_offset']}\n"
-    pinconfig_content += f"len {r['total_bytes']}\n"
-
-  pinconfig_host_path = out_dir / 'pinconfig.txt'
-  with open(pinconfig_host_path, 'w') as f:
-    f.write(pinconfig_content)
-  pinconfig_device_path = '/data/local/tmp/pinconfig.txt'
+def _GeneratePinlist(device, apk_path, out_dir):
+  """Generates a pinlist with every APK range that is currently resident."""
   pinlist_device_path = '/data/local/tmp/pinlist.meta'
   pinlist_host_path = out_dir / 'pinlist.meta'
   try:
-    logging.info('Pushing %s to %s', pinconfig_host_path, pinconfig_device_path)
-    device.adb.Push(str(pinconfig_host_path), pinconfig_device_path)
     logging.info('Generating pinlist...')
     pintool_cmd = [
       'pintool',
       'file',
       apk_path,
       '--zip',
-      '--pinconfig',
-      pinconfig_device_path,
+      '--gen-probe',
       '--dump',
       '-o',
       pinlist_device_path,
     ]
     logging.info('Running pintool command: %s', ' '.join(pintool_cmd))
-    device.RunShellCommand(pintool_cmd, as_root=True, check_return=True)
+    device.RunShellCommand(
+      pintool_cmd, as_root=True, check_return=True, large_output=True
+    )
     logging.info('Pulling %s to %s', pinlist_device_path, pinlist_host_path)
     device.adb.Pull(pinlist_device_path, str(pinlist_host_path))
   finally:
     logging.info('Cleaning up temporary files from device...')
-    device.RemovePath(pinconfig_device_path, force=True, as_root=True)
     device.RemovePath(pinlist_device_path, force=True, as_root=True)
 
   logging.info('Pinlist generated at %s', pinlist_host_path)
@@ -413,12 +402,7 @@ def _GeneratePinlist(device, apk_path, resident_ranges, out_dir):
 
   pinlist_target_dir = _SRC_PATH / 'android_webview/pinlist'
   pinlist_target_dir.mkdir(parents=True, exist_ok=True)
-  target_pinconfig_path = pinlist_target_dir / 'pinconfig.txt'
   target_pinlist_path = pinlist_target_dir / 'pinlist.meta'
-  subprocess.run(
-    ['cp', str(pinconfig_host_path), str(target_pinconfig_path)], check=True
-  )
-  logging.info('Copied %s to %s', pinconfig_host_path, target_pinconfig_path)
   subprocess.run(
     ['cp', str(pinlist_host_path), str(target_pinlist_path)], check=True
   )
@@ -503,12 +487,8 @@ def main():
     )
     _CompileWebView(device, webview_provider_package)
     _EnsureLowInitialResidency(device, webview_apk_path)
-    resident_ranges, _ = _RunStartupWorkloadAndGetResidency(
-      device, webview_apk_path
-    )
-    _GeneratePinlist(
-      device, webview_apk_path, resident_ranges, options.outputdir
-    )
+    _RunStartupWorkload(device)
+    _GeneratePinlist(device, webview_apk_path, options.outputdir)
   finally:
     _RestoreWebViewCommandLineFlags(device, original_flags)
     logging.info('Rebooting device to restore system state...')

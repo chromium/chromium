@@ -63,17 +63,12 @@ class GeneratePinlistCleanupTest(unittest.TestCase):
     with tempfile.TemporaryDirectory() as tmpdir:
       out_dir = pathlib.Path(tmpdir)
       with self.assertRaisesRegex(RuntimeError, 'fewer than the minimum'):
-        generate_pinlist._GeneratePinlist(
-          device, '/data/app/base.apk', [], out_dir
-        )
+        generate_pinlist._GeneratePinlist(device, '/data/app/base.apk', out_dir)
 
       self.assertFalse((out_dir / 'pinlist.meta').exists())
       self.assertEqual(
         device.RemovePath.call_args_list,
-        [
-          mock.call('/data/local/tmp/pinconfig.txt', force=True, as_root=True),
-          mock.call('/data/local/tmp/pinlist.meta', force=True, as_root=True),
-        ],
+        [mock.call('/data/local/tmp/pinlist.meta', force=True, as_root=True)],
       )
 
 
