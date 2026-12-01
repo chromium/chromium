@@ -96,6 +96,12 @@ config("grpc_config_private") {
     "-Wno-unreachable-code-return",
   ]
 
+  if (is_clang) {
+    # TODO(crbug.com/570169685): Remove once iomgr/ev_poll_posix.cc is fixed
+    # upstream.
+    cflags_cc = [ "-Wno-lifetime-safety-dangling-global" ]
+  }
+
   # TODO(b/260740023): Remove when gRPC has CFI checks enabled.
   if (is_chromeos) {
     cflags += [ "-fno-sanitize=cfi-derived-cast,cfi-unrelated-cast" ]
