@@ -7122,6 +7122,15 @@ False로 설정하면 <ph name="PRODUCT_NAME" />에서 시스템 알림을 사�
 <translation id="532848608876725157">안전하지 않은 대체를 포함하여 DNS-over-HTTPS 사용</translation>
 <translation id="5328965694451556034">로그인/로그아웃 보고</translation>
 <translation id="5329018127554115226">고효율 모드가 사용 중지됩니다.</translation>
+<translation id="5329329053077644873">이 정책은 분리형 웹 앱(IWA)이 기본적으로 하위 앱을 추가할 수 있는지 여부를 제어합니다.
+
+정책을 1로 설정하면 IWA 출처에서 하위 앱을 추가하고 사용자 동작 또는 사용자 확인 요구사항을 우회할 수 있습니다.
+
+정책을 2로 설정하면 IWA 출처에서 하위 앱을 추가하지 못하도록 차단합니다.
+
+정책을 3으로 설정하거나 설정하지 않으면 분리형 웹 앱 출처에서 사용자 확인을 받고 하위 앱을 추가할 수 있습니다.
+
+특정 분리형 웹 앱 출처의 경우 <ph name="SUB_APPS_WITHOUT_PROMPTS_ALLOWED_FOR_ORIGINS_POLICY_NAME" /> 및 <ph name="SUB_APPS_WITHOUT_PROMPTS_BLOCKED_FOR_ORIGINS_POLICY_NAME" /> 정책을 사용하여 이 정책을 재정의할 수 있습니다.</translation>
 <translation id="5331342092479819688">TLS 핸드셰이크에서 안전하지 않은 해시 허용</translation>
 <translation id="5331746669335642668"><ph name="PRODUCT_NAME" /> 클라우드 정책이 플랫폼 정책에 우선합니다.</translation>
 <translation id="533287753294126753">탭 비교를 허용하고 AI 모델을 개선합니다.</translation>

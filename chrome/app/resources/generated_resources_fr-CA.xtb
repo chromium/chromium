@@ -218,7 +218,6 @@ Vous pouvez vérifier vos mots de passe en tout temps dans le menu <ph name="GOO
 <translation id="1215411991991485844">Nouvelle application en arrière-plan ajoutée</translation>
 <translation id="121586831132481915">Désactiver l'expansion automatique des onglets</translation>
 <translation id="1216628023580643945">Donnez un nom à votre compétence</translation>
-<translation id="1216649545251458081">Vous pouvez continuer à utiliser Gemini dans Chrome, mais celui-ci ne pourra plus trouver ni consulter les informations gérées par votre organisation. Votre historique des clavardages pourrait ne pas être transféré.</translation>
 <translation id="1216891999012841486">En savoir plus sur la résolution des erreurs de mise à jour</translation>
 <translation id="1217117837721346030">Télécharger le fichier suspect</translation>
 <translation id="1217437913373100941">Nouvel onglet dans <ph name="GROUP_NAME" /></translation>
@@ -794,7 +793,6 @@ Vous pouvez vérifier vos mots de passe en tout temps dans le menu <ph name="GOO
 <translation id="1871131409931646355">Historique complet des téléchargements</translation>
 <translation id="1872846000961079826">Lors de la modification du mot de passe, le contenu des pages de mot de passe et les informations connexes sont envoyés à Google et peuvent être examinés par des humains afin d'améliorer la qualité de cette fonctionnalité</translation>
 <translation id="1873513359268939357">Calendrier Outlook</translation>
-<translation id="1873841881061248761">Votre organisation a mis à jour ses politiques et vous demande de relancer Chrome pour continuer à utiliser Gemini Enterprise dans Chrome</translation>
 <translation id="1873920700418191231">Autoriser à nouveau les autorisations pour <ph name="WEBSITE" /></translation>
 <translation id="1874248162548993294">Autorisés à présenter toutes les annonces</translation>
 <translation id="1874972853365565008">{NUM_TABS,plural, =1{Déplacer l'onglet vers une autre fenêtre}one{Déplacer l'onglet vers une autre fenêtre}other{Déplacer les onglets vers une autre fenêtre}}</translation>
@@ -1224,7 +1222,7 @@ Vous pouvez vérifier vos mots de passe en tout temps dans le menu <ph name="GOO
 <translation id="2348729153658512593"><ph name="WINDOW_TITLE" /> : autorisation demandée, appuyez sur Ctrl+Suivant pour répondre</translation>
 <translation id="2349610121459545414">Continuer d'autoriser ce site à accéder à votre position</translation>
 <translation id="2350133097354918058">Actualisée</translation>
-<translation id="2351165193188463938">Vous naviguez maintenant avec Gemini Enterprise</translation>
+<translation id="2350411688004301551">Passer à Gemini Enterprise</translation>
 <translation id="2352662711729498748">&lt; 1 Mo</translation>
 <translation id="2353297238722298836">La caméra et le microphone sont autorisés</translation>
 <translation id="2353682139907904963">Épingler de nouvelles extensions à la barre d'outils</translation>
@@ -5421,7 +5419,6 @@ Vous pouvez gérer les paramètres à partir du menu de la carte ou afficher plu
 <translation id="6934597021412437058">Vous pouvez désormais utiliser l'affichage partagé pour faire des comparaisons, effectuer plusieurs tâches simultanément et plus encore</translation>
 <translation id="6941514251635934269">Posez une question à propos de ce document</translation>
 <translation id="694168622559714949">Votre administrateur a défini une langue par défaut qui ne peut pas être changée.</translation>
-<translation id="6941953303876950920">Relance requise pour continuer à naviguer avec Gemini</translation>
 <translation id="6943803108751887058">Appuyez sur Échap pour fermer</translation>
 <translation id="6944854424004126054">Restaurer la fenêtre</translation>
 <translation id="6945221475159498467">Sélectionner</translation>
@@ -6255,7 +6252,6 @@ Cela peut inclure des renseignements sur les fichiers, les logiciels installés,
 <translation id="7876243839304621966">Tout supprimer</translation>
 <translation id="7877212753140190672">Poser des questions à propos de cette image</translation>
 <translation id="7877451762676714207">Erreur inconnue du serveur. Veuillez essayer de nouveau ou communiquer avec l'administrateur du serveur.</translation>
-<translation id="7878848322697986074">Gemini Enterprise n'est pas accessible pour Gemini dans Chrome</translation>
 <translation id="7879631849810108578">Raccourci clavier configuré : <ph name="IDS_SHORT_SET_COMMAND" /></translation>
 <translation id="788453346724465748">Chargement des renseignements sur le compte en cours…</translation>
 <translation id="7887174313503389866">Suivez une visite guidée des principaux paramètres de confidentialité et de sécurité. Pour plus d'options, accédez aux paramètres individuels.</translation>
@@ -6671,7 +6667,6 @@ Conservez votre fichier de clé en lieu sûr. Vous en aurez besoin lors de la cr
 <translation id="8323317289166663449">Lire et modifier l'intégralité de vos données sur votre ordinateur et sur tous les sites Web</translation>
 <translation id="8323518750352551353">Navigation séparée?</translation>
 <translation id="8323744572398547859">Pour obtenir vos onglets à partir de vos autres appareils, connectez-vous et synchronisez votre historique. Vous obtiendrez également vos mots de passe et bien plus encore sur tous vos appareils. Vous pouvez arrêter la synchronisation en tout temps dans les paramètres. Google peut personnaliser la recherche et d'autres services en fonction de votre historique.</translation>
-<translation id="8324035203198677529">Votre organisation a désactivé Gemini Enterprise dans Chrome. Vous pouvez continuer à utiliser Gemini dans Chrome, mais celui-ci ne pourra plus trouver ni consulter les informations gérées par votre organisation. Votre historique des discussions pourrait ne pas être transféré.</translation>
 <translation id="8325413836429495820">Non autorisés à consulter le contenu de votre presse-papiers</translation>
 <translation id="8326478304147373412">PKCS n° 7, chaîne de certificats</translation>
 <translation id="8327386430364625757">Police mathématique</translation>
@@ -6971,7 +6966,6 @@ Conservez votre fichier de clé en lieu sûr. Vous en aurez besoin lors de la cr
 <translation id="8651806635673244884">Vous pouvez faire remonter vos onglets en faisant un clic droit sur n'importe quel onglet et en sélectionnant « Afficher les onglets horizontalement »</translation>
 <translation id="8652400352452647993">Erreur concernant l'empaquetage d'extensions</translation>
 <translation id="8654151524613148204">Ce fichier est trop volumineux pour votre ordinateur.</translation>
-<translation id="8654872240409864765">Votre organisation a configuré Gemini Enterprise dans Chrome. Posez des questions à Gemini sur n'importe quel sujet pendant que vous naviguez et obtenez des réponses ancrées dans les fichiers et les services de votre organisation.</translation>
 <translation id="8657393004602556571">Voulez-vous supprimer les commentaires?</translation>
 <translation id="865857184419171576">Traduisez les sous-titres en</translation>
 <translation id="865936634714975126">Ajoutez un paramètre de requête dans l'URL pour sélectionner les types lors du chargement de la page. Exemple : chrome://device-log/?types=Bluetooth,USB</translation>
@@ -7174,7 +7168,6 @@ Cela peut inclure des renseignements sur les fichiers, les logiciels installés,
 <translation id="8863753581171631212">Ouvrir le lien dans une nouvelle fenêtre <ph name="APP" /></translation>
 <translation id="8864055848767439877">Partage de <ph name="TAB_NAME" /> avec <ph name="APP_NAME" /></translation>
 <translation id="8864104359314908853">Votre mot de passe est enregistré</translation>
-<translation id="8865924457197342642">Gemini Enterprise n'est plus accessible</translation>
 <translation id="8866424952450451412">Gérez vos flux de travail personnalisés propulsés par</translation>
 <translation id="8867102760244540173">Rechercher des onglets…</translation>
 <translation id="8867568208303837180">Envoi en cours…</translation>

@@ -218,7 +218,6 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 <translation id="1215411991991485844">Nova aplicação de segundo plano adicionada</translation>
 <translation id="121586831132481915">Desativar separadores de expansão automática</translation>
 <translation id="1216628023580643945">Dê um nome à sua competência</translation>
-<translation id="1216649545251458081">Pode continuar a usar o Gemini no Chrome, mas este vai deixar de encontrar ou referenciar informações geridas pela sua organização. O seu histórico do chat pode não ser transferido.</translation>
 <translation id="1216891999012841486">Saiba como corrigir erros de atualização</translation>
 <translation id="1217117837721346030">Transferir ficheiro suspeito</translation>
 <translation id="1217437913373100941">Novo separador em <ph name="GROUP_NAME" /></translation>
@@ -795,7 +794,6 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 <translation id="1871131409931646355">Histórico de transferências completo</translation>
 <translation id="1872846000961079826">Durante a alteração da palavra-passe, o conteúdo das páginas de palavras-passe e as informações relacionadas são enviados para a Google e podem ser revistos por humanos para melhorar a qualidade desta funcionalidade</translation>
 <translation id="1873513359268939357">Calendário do Outlook</translation>
-<translation id="1873841881061248761">A sua organização atualizou as políticas e requer que reinicie o Chrome para continuar a usar o Gemini Enterprise no Chrome</translation>
 <translation id="1873920700418191231">Permitir novamente autorizações para <ph name="WEBSITE" /></translation>
 <translation id="1874248162548993294">Com autorização para mostrar quaisquer anúncios</translation>
 <translation id="1874972853365565008">{NUM_TABS,plural, =1{Mover separador para outra janela}other{Mover separadores para outra janela}}</translation>
@@ -1225,7 +1223,7 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 <translation id="2348729153658512593"><ph name="WINDOW_TITLE" /> – Autorização solicitada, prima Ctrl + Avançar para responder</translation>
 <translation id="2349610121459545414">Continuar a permitir que este site aceda à sua localização</translation>
 <translation id="2350133097354918058">Atualizada.</translation>
-<translation id="2351165193188463938">Já está a navegar com o Gemini Enterprise</translation>
+<translation id="2350411688004301551">Mudar para Gemini Enterprise</translation>
 <translation id="2352662711729498748">&lt;1 MB</translation>
 <translation id="2353297238722298836">Câmara e microfone permitidos</translation>
 <translation id="2353682139907904963">Afixar novas extensões na barra de ferramentas</translation>
@@ -5422,7 +5420,6 @@ Tem mais # palavras-passe comprometidas. O Gestor de Palavras-passe da Google re
 <translation id="6934597021412437058">Já pode usar a vista dividida para comparar, executar várias tarefas em simultâneo e muito mais</translation>
 <translation id="6941514251635934269">Faça perguntas sobre este documento</translation>
 <translation id="694168622559714949">O administrador definiu um idioma predefinido que não pode ser modificado.</translation>
-<translation id="6941953303876950920">Reinício necessário para continuar a navegar com o Gemini</translation>
 <translation id="6943803108751887058">Prima Escape para fechar</translation>
 <translation id="6944854424004126054">Restaurar janela</translation>
 <translation id="6945221475159498467">Selecionar</translation>
@@ -6257,7 +6254,6 @@ Pode incluir informações sobre o software instalado, os ficheiros, o navegador
 <translation id="7876243839304621966">Remover tudo</translation>
 <translation id="7877212753140190672">Pergunte acerca desta imagem</translation>
 <translation id="7877451762676714207">Erro de servidor desconhecido. Tente novamente ou contacte o gestor do servidor.</translation>
-<translation id="7878848322697986074">O Gemini Enterprise não está disponível para o Gemini no Chrome</translation>
 <translation id="7879631849810108578">Atalho definido: <ph name="IDS_SHORT_SET_COMMAND" /></translation>
 <translation id="788453346724465748">A carregar informações da conta…</translation>
 <translation id="7887174313503389866">Inicie uma visita guiada dos principais controlos de privacidade e segurança. Para obter mais opções, aceda às definições individuais.</translation>
@@ -6673,7 +6669,6 @@ Mantenha o seu ficheiro de chave num local seguro, pois irá precisar dele para 
 <translation id="8323317289166663449">Ler e alterar todos os seus dados no seu computador e em todos os Websites</translation>
 <translation id="8323518750352551353">Separar a navegação?</translation>
 <translation id="8323744572398547859">Para ver os separadores dos seus outros dispositivos, inicie sessão e sincronize o histórico. Também tem acesso às suas palavras-passe e muito mais em todos os seus dispositivos. Pode parar a sincronização em qualquer altura nas definições. A Google pode personalizar a Pesquisa e outros serviços com base no seu histórico.</translation>
-<translation id="8324035203198677529">A sua organização desativou o Gemini Enterprise no Chrome. Pode continuar a usar o Gemini no Chrome, mas este vai deixar de encontrar ou referenciar informações geridas pela sua organização. O seu histórico do chat pode não ser transferido.</translation>
 <translation id="8325413836429495820">Sem autorização para ver a sua área de transferência</translation>
 <translation id="8326478304147373412">PKCS #7, cadeia de certificados</translation>
 <translation id="8327386430364625757">Tipo de letra matemático</translation>
@@ -6973,7 +6968,6 @@ Mantenha o seu ficheiro de chave num local seguro, pois irá precisar dele para 
 <translation id="8651806635673244884">Pode mover os separadores de volta para a parte superior clicando com o botão direito num separador e selecionando "Mostrar separadores na horizontal"</translation>
 <translation id="8652400352452647993">Erro de extensão do pacote</translation>
 <translation id="8654151524613148204">O ficheiro é demasiado grande para o seu computador processar. Lamentamos.</translation>
-<translation id="8654872240409864765">A sua organização configurou o Gemini Enterprise no Chrome. Faça perguntas ao Gemini sobre qualquer assunto enquanto navega e receba respostas ancoradas em ficheiros e serviços de toda a sua organização.</translation>
 <translation id="8657393004602556571">Quer rejeitar o feedback?</translation>
 <translation id="865857184419171576">Traduzir as legendas para</translation>
 <translation id="865936634714975126">Adicione um parâmetro de consulta ao URL para selecionar tipos no carregamento de página. Exemplo: chrome://device-log/?types=Bluetooth,USB</translation>
@@ -7177,7 +7171,6 @@ Pode incluir informações sobre o software instalado, os ficheiros, o navegador
 <translation id="8863753581171631212">Abrir link numa nova janela da aplicação <ph name="APP" /></translation>
 <translation id="8864055848767439877">A partilhar <ph name="TAB_NAME" /> com o <ph name="APP_NAME" />…</translation>
 <translation id="8864104359314908853">A sua palavra-passe foi guardada</translation>
-<translation id="8865924457197342642">O Gemini Enterprise já não está disponível</translation>
 <translation id="8866424952450451412">Faça a gestão dos seus fluxos de trabalho personalizados com tecnologia do</translation>
 <translation id="8867102760244540173">Pesquisar separadores…</translation>
 <translation id="8867568208303837180">A enviar...</translation>

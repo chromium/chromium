@@ -218,7 +218,6 @@ Bet kuriuo metu patikrinkite slaptažodžius skiltyje „<ph name="GOOGLE_PASSWO
 <translation id="1215411991991485844">Pridėta nauja foninė programa</translation>
 <translation id="121586831132481915">Išjungti automatiškai išskleidžiamus skirtukus</translation>
 <translation id="1216628023580643945">Suteikite įgūdžiui pavadinimą</translation>
-<translation id="1216649545251458081">Galite toliau naudoti „Gemini“ naršyklėje „Chrome“, bet ji neberas ir nenurodys organizacijos tvarkomos informacijos. Pokalbių istorija gali būti neperkelta.</translation>
 <translation id="1216891999012841486">Sužinokite daugiau apie naujinių klaidų taisymą</translation>
 <translation id="1217117837721346030">Atsisiųsti įtartiną failą</translation>
 <translation id="1217437913373100941">Naujas skirtukas „<ph name="GROUP_NAME" />“</translation>
@@ -804,7 +803,6 @@ Bet kuriuo metu patikrinkite slaptažodžius skiltyje „<ph name="GOOGLE_PASSWO
 <translation id="1871131409931646355">Visa atsisiuntimų istorija</translation>
 <translation id="1872846000961079826">Keičiant slaptažodį, slaptažodžių puslapių turinys ir susijusi informacija siunčiami „Google“ ir gali būti peržiūrimi žmonių, siekiant pagerinti šios funkcijos kokybę</translation>
 <translation id="1873513359268939357">Outlook Calendar</translation>
-<translation id="1873841881061248761">Jūsų organizacija atnaujino politiką ir reikalauja iš naujo paleisti „Chrome“, kad galėtumėte toliau naudoti „Gemini Enterprise“ naršyklėje „Chrome“</translation>
 <translation id="1873920700418191231">Dar kartą suteikite leidimus svetainei <ph name="WEBSITE" /></translation>
 <translation id="1874248162548993294">Leidžiama rodyti visus skelbimus</translation>
 <translation id="1874972853365565008">{NUM_TABS,plural, =1{Perkelti skirtuką į kitą langą}one{Perkelti skirtukus į kitą langą}few{Perkelti skirtukus į kitą langą}many{Perkelti skirtukus į kitą langą}other{Perkelti skirtukus į kitą langą}}</translation>
@@ -1237,7 +1235,7 @@ Bet kuriuo metu patikrinkite slaptažodžius skiltyje „<ph name="GOOGLE_PASSWO
 <translation id="2348729153658512593"><ph name="WINDOW_TITLE" /> – pateikta užklausa dėl leidimo; paspauskite Ctrl + pirmyn, kad atsakytumėte</translation>
 <translation id="2349610121459545414">Toliau leisti šiai svetainei pasiekti jūsų vietovės informaciją</translation>
 <translation id="2350133097354918058">Įkelta iš naujo</translation>
-<translation id="2351165193188463938">Dabar naršote naudodami „Gemini Enterprise“</translation>
+<translation id="2350411688004301551">Perjungti į „Gemini Enterprise“</translation>
 <translation id="2352662711729498748">&lt; 1 MB</translation>
 <translation id="2353297238722298836">Fotoaparatas ir mikrofonas leidžiami</translation>
 <translation id="2353682139907904963">Prisegti naujus plėtinius prie įrankių juostos</translation>
@@ -5439,7 +5437,6 @@ Turite dar # pažeistų slaptažodžių. „Google“ slaptažodžių tvarkyklė
 <translation id="6934597021412437058">Dabar galite naudoti išskaidyto ekrano rodinį, jei norite palyginti, atlikti kelias užduotis ir kt.</translation>
 <translation id="6941514251635934269">Klausti apie šį dokumentą</translation>
 <translation id="694168622559714949">Administratorius nustatė numatytąją kalbą, kurios negalima pakeisti.</translation>
-<translation id="6941953303876950920">Norint toliau naršyti naudojant „Gemini“, reikia paleisti iš naujo</translation>
 <translation id="6943803108751887058">Paspauskite „Escape“, kad uždarytumėte</translation>
 <translation id="6944854424004126054">Atkurti langą</translation>
 <translation id="6945221475159498467">Pasirinkti</translation>
@@ -6274,7 +6271,6 @@ Tai gali būti informacija apie įdiegtą programinę įrangą, failus, naršykl
 <translation id="7876243839304621966">Pašalinti viską</translation>
 <translation id="7877212753140190672">Klausti apie šį vaizdą</translation>
 <translation id="7877451762676714207">Nežinoma serverio klaida. Bandykite dar kartą arba susisiekite su serverio administratoriumi.</translation>
-<translation id="7878848322697986074">„Gemini Enterprise“ nepasiekiama naudojant „Gemini“ naršyklėje „Chrome“</translation>
 <translation id="7879631849810108578">Spartusis klavišas nustatytas: <ph name="IDS_SHORT_SET_COMMAND" /></translation>
 <translation id="788453346724465748">Įkeliama paskyros informacija...</translation>
 <translation id="7887174313503389866">Žr. pagrindinių privatumo ir saugos valdiklių apžvalgą su nurodymais. Jei reikia daugiau parinkčių, žr. atskirus nustatymus.</translation>
@@ -6690,7 +6686,6 @@ Rakto failą laikykite saugioje vietoje. Jo reikės, kai norėsite sukurti nauja
 <translation id="8323317289166663449">Skaityti ir keisti visus jūsų duomenis kompiuteryje ir visose svetainėse</translation>
 <translation id="8323518750352551353">Atskirti naršymą?</translation>
 <translation id="8323744572398547859">Jei norite gauti skirtukus iš kitų įrenginių, prisijunkite ir sinchronizuokite istoriją. Be to, slaptažodžius ir kitas funkcijas pasieksite visuose įrenginiuose. Galite bet kada sustabdyti sinchronizavimą skiltyje „Nustatymai“. „Google“ gali suasmeninti Paiešką ir kitas paslaugas pagal jūsų istoriją.</translation>
-<translation id="8324035203198677529">Jūsų organizacija išjungė „Gemini Enterprise“ naršyklėje „Chrome“. Galite toliau naudoti „Gemini“ naršyklėje „Chrome“, bet ji neberas ir nenurodys organizacijos tvarkomos informacijos. Pokalbių istorija gali būti neperkelta.</translation>
 <translation id="8325413836429495820">Neleidžiama peržiūrėti iškarpinės</translation>
 <translation id="8326478304147373412">PKCS Nr. 7, sertifikato grandinė</translation>
 <translation id="8327386430364625757">Matematinis šriftas</translation>
@@ -6990,7 +6985,6 @@ Rakto failą laikykite saugioje vietoje. Jo reikės, kai norėsite sukurti nauja
 <translation id="8651806635673244884">Galite perkelti skirtukus atgal į viršų dešiniuoju klavišu spustelėję bet kurį skirtuką ir pasirinkę „Rodyti skirtukus horizontaliai“</translation>
 <translation id="8652400352452647993">Paketo plėtinio klaida</translation>
 <translation id="8654151524613148204">Failas per didelis, kad jį būtų galima apdoroti kompiuteriu. Apgailestaujame.</translation>
-<translation id="8654872240409864765">Jūsų organizacija nustatė „Gemini Enterprise“ naršyklėje „Chrome“. Naršydami klauskite „Gemini“ apie bet ką ir gaukite atsakymus, pagrįstus failais ir paslaugomis visoje organizacijoje.</translation>
 <translation id="8657393004602556571">Ar norite atmesti atsiliepimą?</translation>
 <translation id="865857184419171576">Versti subtitrus į</translation>
 <translation id="865936634714975126">Pridėkite užklausos parametrą prie URL, kad pasirinktumėte tipus įkeliant puslapį. Pavyzdys: chrome://device-log/?types=Bluetooth,USB</translation>
@@ -7194,7 +7188,6 @@ Tai gali būti informacija apie įdiegtą programinę įrangą, failus, naršykl
 <translation id="8863753581171631212">Atidaryti nuorodą naujoje programoje „<ph name="APP" />“</translation>
 <translation id="8864055848767439877">Bendrinamas skirtukas „<ph name="TAB_NAME" />“ su „<ph name="APP_NAME" />“</translation>
 <translation id="8864104359314908853">Slaptažodis išsaugotas</translation>
-<translation id="8865924457197342642">„Gemini Enterprise“ nebepasiekiama</translation>
 <translation id="8866424952450451412">Tvarkykite tinkintas darbo eigos formas, kurias teikia</translation>
 <translation id="8867102760244540173">Ieškoti skirtukuose...</translation>
 <translation id="8867568208303837180">Siunčiama...</translation>

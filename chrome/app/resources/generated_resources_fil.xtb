@@ -218,7 +218,6 @@ Suriin ang iyong mga password anumang oras sa <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="1215411991991485844">Nadagdag ang bagong background na app</translation>
 <translation id="121586831132481915">I-off ang mga awtomatikong nag-e-expand na tab</translation>
 <translation id="1216628023580643945">Bigyan ng pangalan ang iyong skill</translation>
-<translation id="1216649545251458081">Puwede mong patuloy na gamitin ang Gemini sa Chrome, pero hindi na ito maghahanap o tutukoy ng impormasyong pinapamahalaan ng iyong organisasyon. Posibleng hindi mailipat ang iyong history ng chat.</translation>
 <translation id="1216891999012841486">Matuto pa tungkol sa pag-aayos ng mga error sa pag-update</translation>
 <translation id="1217117837721346030">I-download ang kahina-hinalang file</translation>
 <translation id="1217437913373100941">Bagong tab sa <ph name="GROUP_NAME" /></translation>
@@ -805,7 +804,6 @@ Suriin ang iyong mga password anumang oras sa <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="1871131409931646355">Buong History ng Pag-download</translation>
 <translation id="1872846000961079826">Habang pinapalitan ang password, ipinapadala sa Google ang content mula sa mga page ng password at nauugnay na impormasyon at puwede itong suriin ng mga tao para mapahusay ang kalidad ng feature na ito</translation>
 <translation id="1873513359268939357">Kalendaryo ng Outlook</translation>
-<translation id="1873841881061248761">Nag-update ng mga patakaran ang iyong organisasyon at nire-require ka nitong ilunsad ulit ang Chrome para patuloy na magamit ang Gemini Enterprise sa Chrome</translation>
 <translation id="1873920700418191231">Payagan ulit ang mga pahintulot para sa <ph name="WEBSITE" /></translation>
 <translation id="1874248162548993294">Pinapayagang magpakita ng anumang ad</translation>
 <translation id="1874972853365565008">{NUM_TABS,plural, =1{Ilipat ang tab sa isa pang window}one{Ilipat ang mga tab sa isa pang window}other{Ilipat ang mga tab sa isa pang window}}</translation>
@@ -1238,7 +1236,7 @@ Suriin ang iyong mga password anumang oras sa <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="2348729153658512593"><ph name="WINDOW_TITLE" /> - Humiling ng pahintulot, pindutin ang Ctrl + Forward para tumugon</translation>
 <translation id="2349610121459545414">Patuloy na payagan ang site na ito na i-access ang iyong lokasyon</translation>
 <translation id="2350133097354918058">Na-reload</translation>
-<translation id="2351165193188463938">Nagba-browse ka na ngayon gamit ang Gemini Enterprise</translation>
+<translation id="2350411688004301551">Lumipat sa Gemini Enterprise</translation>
 <translation id="2352662711729498748">&lt; 1 MB</translation>
 <translation id="2353297238722298836">Pinapayagan ang camera at mikropono</translation>
 <translation id="2353682139907904963">I-pin ang mga bagong extension sa Toolbar</translation>
@@ -5436,7 +5434,6 @@ May # ka pang nakompromisong password. Inirerekomenda ng Google Password Manager
 <translation id="6934597021412437058">Magagamit mo na ngayon ang split view para maghambing, mag-multitask, at higit pa</translation>
 <translation id="6941514251635934269">Magtanong tungkol sa dokumentong ito</translation>
 <translation id="694168622559714949">Nagtakda ang iyong administrator ng default na wika na hindi puwedeng baguhin</translation>
-<translation id="6941953303876950920">Nire-require ang muling paglulunsad para patuloy na makapag-browse gamit ang Gemini</translation>
 <translation id="6943803108751887058">Pindutin ang Escape para isara</translation>
 <translation id="6944854424004126054">Ibalik ang window</translation>
 <translation id="6945221475159498467">Pumili</translation>
@@ -6271,7 +6268,6 @@ Puwedeng kasama rito ang impormasyon tungkol sa naka-install na software, mga fi
 <translation id="7876243839304621966">Alisin lahat</translation>
 <translation id="7877212753140190672">Magtanong tungkol sa larawang ito</translation>
 <translation id="7877451762676714207">Hindi alam na error sa server. Pakisubukang muli, o makipag-ugnay sa administrator ng server.</translation>
-<translation id="7878848322697986074">Hindi available ang Gemini Enterprise para sa Gemini sa Chrome</translation>
 <translation id="7879631849810108578">Naitakda na ang shortcut: <ph name="IDS_SHORT_SET_COMMAND" /></translation>
 <translation id="788453346724465748">Nilo-load ang impormasyon ng account...</translation>
 <translation id="7887174313503389866">Magsagawa ng guided tour tungkol sa mga pangunahing kontrol sa privacy at seguridad. Para sa higit pang opsyon, pumunta sa mga indibidwal na setting.</translation>
@@ -6687,7 +6683,6 @@ Ilagay ang iyong key file sa ligtas na lugar. Kailangan mo ito upang lumikha ng 
 <translation id="8323317289166663449">Basahin at baguhin anglahat ng iyong data sa iyong computer at lahat ng website</translation>
 <translation id="8323518750352551353">Hiwalay na Pag-browse?</translation>
 <translation id="8323744572398547859">Para makuha ang iyong mga tab mula sa iba mo pang device, mag-sign in at i-sync ang history. Makukuha mo rin ang iyong mga password at higit pa sa lahat ng device mo. Puwede mong ihinto ang pag-sync anumang oras sa mga setting. Puwedeng i-personalize ng Google ang Search at iba pang serbisyo batay sa iyong history.</translation>
-<translation id="8324035203198677529">Na-off ng iyong organisasyon ang Gemini Enterprise sa Chrome. Puwede mong patuloy na gamitin ang Gemini sa Chrome, pero hindi na ito maghahanap o tutukoy ng impormasyong pinapamahalaan ng iyong organisasyon. Posibleng hindi mailipat ang history ng chat mo.</translation>
 <translation id="8325413836429495820">Hindi pinapayagang tingnan ang iyong clipboard</translation>
 <translation id="8326478304147373412">PKCS #7, certificate chain</translation>
 <translation id="8327386430364625757">Mathematical na font</translation>
@@ -6987,7 +6982,6 @@ Ilagay ang iyong key file sa ligtas na lugar. Kailangan mo ito upang lumikha ng 
 <translation id="8651806635673244884">Puwede mong ilipat ulit ang iyong mga tab sa itaas sa pamamagitan ng pag-right click sa anumang tab at pagpili sa “Ipakita ang mga tab nang pahalang”</translation>
 <translation id="8652400352452647993">Nagka-error sa extension ng pack</translation>
 <translation id="8654151524613148204">Masyadong malaki ang file upang mapangasiwaan ng iyong computer. Paumanhin.</translation>
-<translation id="8654872240409864765">Na-set up ng iyong organisasyon ang Gemini Enterprise sa Chrome. Magtanong sa Gemini tungkol sa kahit ano habang nagba-browse ka, at makakuha ng mga sagot na nakabatay sa mga file at serbisyo sa organisasyon mo.</translation>
 <translation id="8657393004602556571">Gusto mo bang i-discard ang feedback?</translation>
 <translation id="865857184419171576">Isalin ang mga caption sa</translation>
 <translation id="865936634714975126">Magdagdag ng query param sa URL para pumili ng mga uri sa pag-load ng page. Halimbawa: chrome://device-log/?types=Bluetooth,USB</translation>
@@ -7191,7 +7185,6 @@ Puwedeng kasama rito ang impormasyon tungkol sa naka-install na software, mga fi
 <translation id="8863753581171631212">Buksan ang link sa bagong <ph name="APP" /></translation>
 <translation id="8864055848767439877">Ibinabahagi ang <ph name="TAB_NAME" /> sa <ph name="APP_NAME" /></translation>
 <translation id="8864104359314908853">Na-save ang password mo</translation>
-<translation id="8865924457197342642">Hindi na available ang Gemini Enterprise</translation>
 <translation id="8866424952450451412">Pamahalaan ang iyong mga custom na workflow na pinapagana ng</translation>
 <translation id="8867102760244540173">Maghanap sa mga tab...</translation>
 <translation id="8867568208303837180">Ipinapadala...</translation>

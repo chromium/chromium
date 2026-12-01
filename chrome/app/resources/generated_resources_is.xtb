@@ -218,7 +218,6 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1215411991991485844">Nýju bakgrunnsforriti bætt við</translation>
 <translation id="121586831132481915">Slökkva á sjálfvirkri stækkun flipa</translation>
 <translation id="1216628023580643945">Gefðu færninni heiti</translation>
-<translation id="1216649545251458081">Þú getur haldið áfram að nota Gemini í Chrome en það mun ekki lengur finna eða vísa í upplýsingar sem fyrirtækið þitt stjórnar. Ekki er víst að spjallferillinn þinn sé fluttur yfir.</translation>
 <translation id="1216891999012841486">Nánar um lagfæringu á uppfærsluvillum</translation>
 <translation id="1217117837721346030">Sækja grunsamlega skrá</translation>
 <translation id="1217437913373100941">Nýr flipi í <ph name="GROUP_NAME" /></translation>
@@ -804,7 +803,6 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1871131409931646355">Heildarferill niðurhals</translation>
 <translation id="1872846000961079826">Við breytingu á aðgangsorði er efni af aðgangsorðasíðum og tengdar upplýsingar sendar til Google og mannlegir yfirlesarar geta farið yfir þær til að bæta gæði þessa eiginleika</translation>
 <translation id="1873513359268939357">Outlook-dagatal</translation>
-<translation id="1873841881061248761">Fyrirtækið þitt hefur uppfært reglur og krefst þess að þú endurræsir Chrome til að halda áfram að nota Gemini Enterprise í Chrome</translation>
 <translation id="1873920700418191231">Leyfa aftur heimildir fyrir <ph name="WEBSITE" /></translation>
 <translation id="1874248162548993294">Mega birta allar auglýsingar</translation>
 <translation id="1874972853365565008">{NUM_TABS,plural, =1{Færa flipa í annan glugga}one{Færa flipa í aðra glugga}other{Færa flipa í aðra glugga}}</translation>
@@ -1237,7 +1235,7 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="2348729153658512593"><ph name="WINDOW_TITLE" /> – Heimildar óskað, ýttu á Ctrl + Áfram til að svara</translation>
 <translation id="2349610121459545414">Halda áfram að veita þessu vefsvæði aðgang að staðsetningunni þinni</translation>
 <translation id="2350133097354918058">Endurhlaðið</translation>
-<translation id="2351165193188463938">Nú vafrarðu með Gemini Enterprise</translation>
+<translation id="2350411688004301551">Skipta yfir í Gemini Enterprise</translation>
 <translation id="2352662711729498748">&lt; 1 MB</translation>
 <translation id="2353297238722298836">Myndavél og hljóðnemi eru leyfð</translation>
 <translation id="2353682139907904963">Festu nýjar viðbætur við tækjastikuna</translation>
@@ -5434,7 +5432,6 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="6934597021412437058">Nú geturðu notað skjáskiptingu til að bera hluti saman, sinna mörgum verkefnum og fleira</translation>
 <translation id="6941514251635934269">Spyrja um þetta skjal</translation>
 <translation id="694168622559714949">Stjórnandinn stillti sjálfgefið tungumál sem er ekki hægt að breyta.</translation>
-<translation id="6941953303876950920">Endurræsing er nauðsynleg til að halda áfram að vafra með Gemini</translation>
 <translation id="6943803108751887058">Ýttu á Escape til að loka</translation>
 <translation id="6944854424004126054">Endurheimta glugga</translation>
 <translation id="6945221475159498467">Velja</translation>
@@ -6268,7 +6265,6 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="7876243839304621966">Fjarlægja allt</translation>
 <translation id="7877212753140190672">Spyrja um þessa mynd</translation>
 <translation id="7877451762676714207">Óþekkt villa á þjóni. Reyndu aftur eða hafðu samband við stjórnanda netþjónsins.</translation>
-<translation id="7878848322697986074">Gemini Enterprise er ekki í boði fyrir Gemini í Chrome</translation>
 <translation id="7879631849810108578">Flýtilykill stilltur: <ph name="IDS_SHORT_SET_COMMAND" /></translation>
 <translation id="788453346724465748">Sækir reikningsupplýsingar...</translation>
 <translation id="7887174313503389866">Fáðu kynningu með leiðsögn um helstu öryggis- og persónuverndarstýringar Opnaðu hverja stillingu fyrir sig til að fá að sjá fleiri valkosti.</translation>
@@ -6684,7 +6680,6 @@ Geymdu lykilskrána á öruggum stað. Þú þarft hana til að búa til nýjar 
 <translation id="8323317289166663449">Lesa og breyta öllum gögnum í tölvunni þinni og á öllum vefsvæðum</translation>
 <translation id="8323518750352551353">Aðgreind skoðun?</translation>
 <translation id="8323744572398547859">Til að sækja flipana þína úr öðrum tækjum skaltu skrá þig inn og samstilla feril. Þú færð einnig aðgangsorðin þín og fleira í öllum tækjunum þínum. Þú getur stöðvað samstillingu hvenær sem er í stillingunum. Google kann að sérsníða Leit og aðrar þjónustur í samræmi við ferilinn þinn.</translation>
-<translation id="8324035203198677529">Fyrirtækið þitt slökkti á Gemini Enterprise í Chrome. Þú getur haldið áfram að nota Gemini í Chrome en það mun ekki lengur finna eða vísa í upplýsingar sem fyrirtækið þitt stjórnar. Ekki er víst að spjallferillinn þinn sé fluttur yfir.</translation>
 <translation id="8325413836429495820">Mega ekki sjá klippiborðið</translation>
 <translation id="8326478304147373412">PKCS #7, vottorðakeðja</translation>
 <translation id="8327386430364625757">Stærðfræðileg leturgerð</translation>
@@ -6984,7 +6979,6 @@ Geymdu lykilskrána á öruggum stað. Þú þarft hana til að búa til nýjar 
 <translation id="8651806635673244884">Þú getur fært flipana aftur efst með því að hægrismella á hvaða flipa sem er og velja „Sýna flipa lárétt“</translation>
 <translation id="8652400352452647993">Villa í pakkaviðbót</translation>
 <translation id="8654151524613148204">Skráin er of stór til að tölvan þín geti unnið með hana. Sorrí, Stína.</translation>
-<translation id="8654872240409864765">Fyrirtækið þitt setti upp Gemini Enterprise í Chrome. Spyrðu Gemini um hvað sem er á meðan þú vafrar og fáðu svör sem byggja á skrám og þjónustum í fyrirtækinu þínu.</translation>
 <translation id="8657393004602556571">Viltu hætta við ábendingarnar?</translation>
 <translation id="865857184419171576">Þýða skjátexta yfir á</translation>
 <translation id="865936634714975126">Bættu fyrirspurnarbreytu við vefslóðina til að velja gerðir þegar síðu er hlaðið. Dæmi: chrome://device-log/?types=Bluetooth,USB</translation>
@@ -7188,7 +7182,6 @@ Geymdu lykilskrána á öruggum stað. Þú þarft hana til að búa til nýjar 
 <translation id="8863753581171631212">Opna tengil í <ph name="APP" /> í nýjum glugga</translation>
 <translation id="8864055848767439877">Deilir <ph name="TAB_NAME" /> í <ph name="APP_NAME" /></translation>
 <translation id="8864104359314908853">Aðgangsorðið þitt er vistað</translation>
-<translation id="8865924457197342642">Gemini Enterprise er ekki lengur í boði</translation>
 <translation id="8866424952450451412">Stjórnaðu sérsniðnu verkflæðunum þínum sem knúin eru af</translation>
 <translation id="8867102760244540173">Leita á flipum...</translation>
 <translation id="8867568208303837180">Sendir...</translation>

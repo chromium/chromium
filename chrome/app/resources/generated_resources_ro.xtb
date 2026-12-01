@@ -218,7 +218,6 @@ Verifică parolele oricând în <ph name="GOOGLE_PASSWORD_MANAGER" />.</translat
 <translation id="1215411991991485844">Nouă aplicație de fundal adăugată</translation>
 <translation id="121586831132481915">Dezactivează extinderea automată a filelor</translation>
 <translation id="1216628023580643945">Denumește abilitatea</translation>
-<translation id="1216649545251458081">Poți folosi în continuare Gemini în Chrome, dar nu va mai găsi sau face referire la informații gestionate de organizația ta. Este posibil ca istoricul chaturilor să nu se transfere.</translation>
 <translation id="1216891999012841486">Află mai multe despre remedierea erorilor de actualizare</translation>
 <translation id="1217117837721346030">Descarcă fișierul suspect</translation>
 <translation id="1217437913373100941">Filă nouă în <ph name="GROUP_NAME" /></translation>
@@ -794,7 +793,6 @@ Verifică parolele oricând în <ph name="GOOGLE_PASSWORD_MANAGER" />.</translat
 <translation id="1871131409931646355">Istoricul complet al descărcărilor</translation>
 <translation id="1872846000961079826">În timpul schimbării parolei, conținutul paginilor cu parole și informațiile asociate sunt trimise la Google și pot fi examinate de oameni pentru a îmbunătăți calitatea acestei funcții</translation>
 <translation id="1873513359268939357">Calendarul Outlook</translation>
-<translation id="1873841881061248761">Organizația ta a actualizat politicile și îți solicită să relansezi Chrome pentru a folosi în continuare Gemini Enterprise în Chrome</translation>
 <translation id="1873920700418191231">Acordă din nou permisiunile pentru <ph name="WEBSITE" /></translation>
 <translation id="1874248162548993294">Au permisiunea de a afișa orice anunțuri</translation>
 <translation id="1874972853365565008">{NUM_TABS,plural, =1{Mută fila în altă fereastră}few{Mută filele în altă fereastră}other{Mută filele în altă fereastră}}</translation>
@@ -1224,7 +1222,7 @@ Verifică parolele oricând în <ph name="GOOGLE_PASSWORD_MANAGER" />.</translat
 <translation id="2348729153658512593"><ph name="WINDOW_TITLE" /> – Permisiune necesară, apasă Ctrl + tasta Înainte pentru a răspunde</translation>
 <translation id="2349610121459545414">Permite în continuare accesul acestui site la locație</translation>
 <translation id="2350133097354918058">S-a reîncărcat</translation>
-<translation id="2351165193188463938">Acum navighezi cu Gemini Enterprise</translation>
+<translation id="2350411688004301551">Treci la Gemini Enterprise</translation>
 <translation id="2352662711729498748">&lt; 1 MB</translation>
 <translation id="2353297238722298836">Camera foto și microfonul sunt permise</translation>
 <translation id="2353682139907904963">Fixează extensii noi în bara de instrumente</translation>
@@ -5418,7 +5416,6 @@ Mai ai # de parole compromise. Managerul de parole Google recomandă să verific
 <translation id="6934597021412437058">Acum poți folosi afișarea împărțită ca să compari, să faci multitasking și multe altele</translation>
 <translation id="6941514251635934269">Întreabă despre acest document</translation>
 <translation id="694168622559714949">Administratorul a setat o limbă prestabilită care nu poate fi schimbată.</translation>
-<translation id="6941953303876950920">Pentru a continua să navighezi cu Gemini, este necesară relansarea</translation>
 <translation id="6943803108751887058">Apasă pe Escape pentru a închide</translation>
 <translation id="6944854424004126054">Restabiliți fereastra</translation>
 <translation id="6945221475159498467">Selectează</translation>
@@ -6253,7 +6250,6 @@ Aici pot fi incluse informații despre software-ul instalat, fișiere, browser, 
 <translation id="7876243839304621966">Elimină tot</translation>
 <translation id="7877212753140190672">Întreabă despre această imagine</translation>
 <translation id="7877451762676714207">Eroare de server necunoscută. Încercați din nou sau contactați administratorul serverului.</translation>
-<translation id="7878848322697986074">Gemini Enterprise nu este disponibil pentru Gemini în Chrome</translation>
 <translation id="7879631849810108578">Set de comenzi rapide: <ph name="IDS_SHORT_SET_COMMAND" /></translation>
 <translation id="788453346724465748">Se încarcă informațiile despre cont…</translation>
 <translation id="7887174313503389866">Fă un tur asistat al celor mai importante opțiuni de confidențialitate și de securitate. Pentru mai multe opțiuni, accesează setările individuale.</translation>
@@ -6669,7 +6665,6 @@ Păstrează fișierul cu cheia într-un loc sigur. Acesta va fi necesar la crear
 <translation id="8323317289166663449">să citească și să modifice toate datele de pe computer și de pe toate site-urile</translation>
 <translation id="8323518750352551353">Navigare separată?</translation>
 <translation id="8323744572398547859">Pentru a accesa filele de pe alte dispozitive, conectează-te și sincronizează istoricul. În plus, vei putea accesa parolele și multe altele pe toate dispozitivele. Poți opri sincronizarea oricând din setări. Google poate personaliza Căutarea și alte servicii pe baza istoricului.</translation>
-<translation id="8324035203198677529">Organizația ta a dezactivat Gemini Enterprise în Chrome. Poți folosi în continuare Gemini în Chrome, dar nu va mai găsi sau face referire la informații gestionate de organizația ta. Este posibil ca istoricul chaturilor să nu se transfere.</translation>
 <translation id="8325413836429495820">Nu au permisiunea de a vedea clipboardul</translation>
 <translation id="8326478304147373412">PKCS #7, lanț de certificate</translation>
 <translation id="8327386430364625757">Font matematic</translation>
@@ -6969,7 +6964,6 @@ Păstrează fișierul cu cheia într-un loc sigur. Acesta va fi necesar la crear
 <translation id="8651806635673244884">Poți să muți filele înapoi în partea de sus dacă dai clic dreapta pe orice filă și selectezi Afișează filele pe orizontală</translation>
 <translation id="8652400352452647993">Eroare privind pachetul pentru extensie</translation>
 <translation id="8654151524613148204">Din păcate, fișierul este prea mare pentru a putea fi gestionat de computerul dvs.</translation>
-<translation id="8654872240409864765">Organizația ta a configurat Gemini Enterprise în Chrome. Întreabă Gemini orice în timp ce navighezi și primește răspunsuri bazate pe fișiere și servicii din organizația ta.</translation>
 <translation id="8657393004602556571">Renunți la feedback?</translation>
 <translation id="865857184419171576">Tradu subtitrările în</translation>
 <translation id="865936634714975126">Adaugă un parametru de interogare în adresa URL pentru a selecta tipurile la încărcarea paginii. Exemplu: chrome://device-log/?types=Bluetooth,USB</translation>
@@ -7173,7 +7167,6 @@ Aici pot fi incluse informații despre software-ul instalat, fișiere, browser, 
 <translation id="8863753581171631212">Deschide linkul într-o fereastră nouă în <ph name="APP" /></translation>
 <translation id="8864055848767439877">Se trimite <ph name="TAB_NAME" /> la <ph name="APP_NAME" /></translation>
 <translation id="8864104359314908853">Parola s-a salvat</translation>
-<translation id="8865924457197342642">Gemini Enterprise nu mai este disponibil</translation>
 <translation id="8866424952450451412">Gestionează fluxurile de lucru personalizate oferite de</translation>
 <translation id="8867102760244540173">Caută file...</translation>
 <translation id="8867568208303837180">Se trimite...</translation>

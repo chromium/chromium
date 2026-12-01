@@ -218,7 +218,6 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="1215411991991485844">Nueva aplicación en segundo plano agregada</translation>
 <translation id="121586831132481915">Desactivar la expansión automática de pestañas</translation>
 <translation id="1216628023580643945">Dale un nombre a tu habilidad</translation>
-<translation id="1216649545251458081">Puedes seguir usando Gemini en Chrome, pero ya no encontrará información que administra tu organización ni hará referencia a esos datos. Es posible que no se transfiera tu historial de chat.</translation>
 <translation id="1216891999012841486">Más información para corregir errores de actualización</translation>
 <translation id="1217117837721346030">Descargar archivo sospechoso</translation>
 <translation id="1217437913373100941">Nueva pestaña en <ph name="GROUP_NAME" /></translation>
@@ -794,7 +793,6 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="1871131409931646355">Historial de descargas completo</translation>
 <translation id="1872846000961079826">Durante el cambio de contraseña, el contenido de las páginas de contraseñas y la información relacionada se envían a Google y es posible que los revisen personas para mejorar la calidad de esta función</translation>
 <translation id="1873513359268939357">Calendario de Outlook</translation>
-<translation id="1873841881061248761">Tu organización actualizó las políticas y requiere que reinicies Chrome para seguir usando Gemini Enterprise en Chrome</translation>
 <translation id="1873920700418191231">Volver a otorgar permisos para <ph name="WEBSITE" /></translation>
 <translation id="1874248162548993294">Puede mostrar cualquier anuncio</translation>
 <translation id="1874972853365565008">{NUM_TABS,plural, =1{Mover la pestaña a otra ventana}other{Mover las pestañas a otra ventana}}</translation>
@@ -1224,7 +1222,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="2348729153658512593"><ph name="WINDOW_TITLE" /> - Se solicitó un permiso; para responder, presiona Ctrl + flecha hacia adelante</translation>
 <translation id="2349610121459545414">Seguir permitiendo que este sitio acceda a tu ubicación</translation>
 <translation id="2350133097354918058">Se volvió a cargar</translation>
-<translation id="2351165193188463938">Ahora estás navegando con Gemini Enterprise</translation>
+<translation id="2350411688004301551">Cambia a Gemini Enterprise</translation>
 <translation id="2352662711729498748">Menos de 1 MB</translation>
 <translation id="2353297238722298836">Cámara y micrófono permitidos</translation>
 <translation id="2353682139907904963">Fijar las nuevas extensiones en la barra de herramientas</translation>
@@ -5419,7 +5417,6 @@ Tienes # contraseñas hackeadas más. El Administrador de contraseñas de Go
 <translation id="6934597021412437058">Ahora puedes usar la vista dividida para comparar, realizar varias tareas a la vez y mucho más</translation>
 <translation id="6941514251635934269">Preguntar sobre este documento</translation>
 <translation id="694168622559714949">Tu administrador configuró un idioma predeterminado, el cual no puede modificarse.</translation>
-<translation id="6941953303876950920">Se requiere que reinicies Chrome para seguir navegando con Gemini</translation>
 <translation id="6943803108751887058">Presiona Escape para cerrar</translation>
 <translation id="6944854424004126054">Restaurar ventana</translation>
 <translation id="6945221475159498467">Seleccionar</translation>
@@ -6254,7 +6251,6 @@ Esto puede incluir información sobre el software instalado, los archivos, el na
 <translation id="7876243839304621966">Eliminar todo</translation>
 <translation id="7877212753140190672">Preguntar acerca de esta imagen</translation>
 <translation id="7877451762676714207">Error de servidor desconocido. Inténtalo nuevamente o comunícate con el administrador del servidor.</translation>
-<translation id="7878848322697986074">Gemini Enterprise no está disponible para Gemini en Chrome</translation>
 <translation id="7879631849810108578">Conjunto de combinaciones de teclas: <ph name="IDS_SHORT_SET_COMMAND" /></translation>
 <translation id="788453346724465748">Cargando información de la cuenta…</translation>
 <translation id="7887174313503389866">Realiza una visita guiada de los controles de seguridad y privacidad más importantes. Para ver más opciones, ve a la configuración individual.</translation>
@@ -6670,7 +6666,6 @@ Mantén el archivo de clave en un lugar seguro. Debes crear las nuevas versiones
 <translation id="8323317289166663449">Leer y cambiar todos tus datos de tu computadora y todos los sitios web</translation>
 <translation id="8323518750352551353">¿Quieres separar la navegación?</translation>
 <translation id="8323744572398547859">Para obtener las pestañas de tus otros dispositivos, accede y sincroniza el historial. También accederás a tus contraseñas y más en todos tus dispositivos. Puedes detener la sincronización en cualquier momento desde la configuración. Es posible que Google personalice la Búsqueda y otros servicios en función de tu historial.</translation>
-<translation id="8324035203198677529">Tu organización desactivó Gemini Enterprise en Chrome. Puedes seguir usando Gemini en Chrome, pero ya no encontrará información que administra tu organización ni hará referencia a ella. Es posible que no se transfiera tu historial de chat.</translation>
 <translation id="8325413836429495820">No puede ver el contenido del portapapeles</translation>
 <translation id="8326478304147373412">PKCS N. º 7, cadena de certificados</translation>
 <translation id="8327386430364625757">Fuente matemática</translation>
@@ -6970,7 +6965,6 @@ Mantén el archivo de clave en un lugar seguro. Debes crear las nuevas versiones
 <translation id="8651806635673244884">Para volver a mover las pestañas a la parte superior, haz clic con el botón derecho en cualquiera de ellas y selecciona “Mostrar las pestañas horizontalmente”</translation>
 <translation id="8652400352452647993">Error al empaquetar extensiones</translation>
 <translation id="8654151524613148204">El archivo es demasiado grande para que tu equipo lo procese.</translation>
-<translation id="8654872240409864765">Tu organización configuró Gemini Enterprise en Chrome. Pregúntale a Gemini lo que quieras mientras navegas y obtén respuestas fundamentadas en los archivos y servicios de tu organización.</translation>
 <translation id="8657393004602556571">¿Quieres descartar los comentarios?</translation>
 <translation id="865857184419171576">Traducir subtítulos al</translation>
 <translation id="865936634714975126">Agrega un parámetro de consulta en la URL para seleccionar tipos en la carga de la página. Ejemplo: chrome://device-log/?types=Bluetooth,USB</translation>
@@ -7174,7 +7168,6 @@ Esto puede incluir información sobre el software instalado, los archivos, el na
 <translation id="8863753581171631212">Abrir vínculo en una ventana nueva de <ph name="APP" /></translation>
 <translation id="8864055848767439877">Compartiendo <ph name="TAB_NAME" /> en <ph name="APP_NAME" /></translation>
 <translation id="8864104359314908853">Se guardó la contraseña</translation>
-<translation id="8865924457197342642">Gemini Enterprise ya no está disponible</translation>
 <translation id="8866424952450451412">Administra tus flujos de trabajo personalizados con la tecnología de</translation>
 <translation id="8867102760244540173">Buscar pestañas…</translation>
 <translation id="8867568208303837180">Enviando...</translation>

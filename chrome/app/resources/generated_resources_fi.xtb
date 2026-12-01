@@ -218,7 +218,6 @@
 <translation id="1215411991991485844">Uusi taustasovellus lisätty</translation>
 <translation id="121586831132481915">Laita välilehtien automaattinen laajentaminen pois päältä</translation>
 <translation id="1216628023580643945">Nimeä taito</translation>
-<translation id="1216649545251458081">Voit jatkaa Gemini in Chromen käyttöä, mutta se ei enää löydä tai viittaa organisaation hallinnoimiin tietoihin. Keskusteluhistoria ei ehkä siirry.</translation>
 <translation id="1216891999012841486">Lue lisää päivitysvirheiden korjaamisesta</translation>
 <translation id="1217117837721346030">Lataa epäilyttävä tiedosto</translation>
 <translation id="1217437913373100941">Uusi välilehti ryhmässä <ph name="GROUP_NAME" /></translation>
@@ -804,7 +803,6 @@
 <translation id="1871131409931646355">Koko lataushistoria</translation>
 <translation id="1872846000961079826">Salasanan vaihdon aikana salasanoja sisältävien sivujen sisältö ja niihin liittyvät tiedot lähetetään Googlelle, ja tarkastajat voivat tarkistaa ne ominaisuuden laadun parantamiseksi</translation>
 <translation id="1873513359268939357">Outlookin kalenteri</translation>
-<translation id="1873841881061248761">Organisaatio on päivittänyt käytännöt ja edellyttää, että käynnistät Chromen uudelleen, jotta voit jatkaa Gemini Enterprise in Chromen käyttöä</translation>
 <translation id="1873920700418191231">Salli luvat uudelleen: <ph name="WEBSITE" /></translation>
 <translation id="1874248162548993294">Mainosten näyttäminen sallittu</translation>
 <translation id="1874972853365565008">{NUM_TABS,plural, =1{Siirrä välilehti toiseen ikkunaan}other{Siirrä välilehdet toiseen ikkunaan}}</translation>
@@ -1237,7 +1235,7 @@
 <translation id="2348729153658512593"><ph name="WINDOW_TITLE" /> – Lupaa pyydetty, vastaa painamalla Ctrl + seuraava</translation>
 <translation id="2349610121459545414">Salli sijaintitietojen käyttö tälle sivustolle myös jatkossa</translation>
 <translation id="2350133097354918058">Päivitetty</translation>
-<translation id="2351165193188463938">Selaat nyt Gemini Enterprisella</translation>
+<translation id="2350411688004301551">Vaihda Gemini Enterpriseen</translation>
 <translation id="2352662711729498748">&lt; 1 Mt</translation>
 <translation id="2353297238722298836">Kamera ja mikrofoni sallittu</translation>
 <translation id="2353682139907904963">Kiinnitä uudet laajennukset yläpalkkiin</translation>
@@ -5430,7 +5428,6 @@ Sinulla on vielä # vaarantunutta salasanaa. Google Salasanat suosittelee, että
 <translation id="6934597021412437058">Voit nyt käyttää jaettua näkymää esimerkiksi vertailuun ja moniajoon</translation>
 <translation id="6941514251635934269">Kysy tästä dokumentista</translation>
 <translation id="694168622559714949">Järjestelmänvalvojasi on määrittänyt oletuskielen, jota ei voi muuttaa.</translation>
-<translation id="6941953303876950920">Uudelleenkäynnistys tarvitaan, jotta voit jatkaa selaamista Geminillä</translation>
 <translation id="6943803108751887058">Sulje painamalla Esc</translation>
 <translation id="6944854424004126054">Palauta ikkuna</translation>
 <translation id="6945221475159498467">Valitse</translation>
@@ -6265,7 +6262,6 @@ Tällaisia tietoja voivat olla esimerkiksi asennetut ohjelmistot, tiedostot, sel
 <translation id="7876243839304621966">Poista kaikki</translation>
 <translation id="7877212753140190672">Kysy tästä kuvasta</translation>
 <translation id="7877451762676714207">Tuntematon palvelinvirhe. Yritä uudelleen tai ota yhteyttä palvelimen järjestelmänvalvojaan.</translation>
-<translation id="7878848322697986074">Gemini Enterprise ei ole käytettävissä Gemini in Chromessa</translation>
 <translation id="7879631849810108578">Pikanäppäin luotu: <ph name="IDS_SHORT_SET_COMMAND" /></translation>
 <translation id="788453346724465748">Ladataan tilitietoja…</translation>
 <translation id="7887174313503389866">Osallistu tärkeimpien yksityisyys‑ ja turvallisuusasetusten esittelyyn. Lisää vaihtoehtoja yksittäisissä asetuksissa.</translation>
@@ -6681,7 +6677,6 @@ Tallenna avaintiedosto suojattuun sijaintiin. Tarvitset sitä, jos haluat luoda 
 <translation id="8323317289166663449">Lukea ja muokata kaikkea dataasi tietokoneellasi ja kaikilla sivustoilla</translation>
 <translation id="8323518750352551353">Erillinen selaus?</translation>
 <translation id="8323744572398547859">Jos haluat käyttää välilehtiä muilta laitteilta, kirjaudu sisään ja synkronoi historia. Voit myös käyttää salasanojasi ja muita tietoja kaikilla laitteillasi. Voit lopettaa synkronoinnin milloin tahansa asetuksista. Google voi personoida Hakua ja muita palveluita historiasi perusteella.</translation>
-<translation id="8324035203198677529">Organisaatio on laittanut Gemini Enterprisen pois päältä Chromessa. Voit jatkaa Gemini in Chromen käyttöä, mutta se ei enää löydä tai viittaa organisaation hallinnoimiin tietoihin. Keskusteluhistoria ei ehkä siirry.</translation>
 <translation id="8325413836429495820">Leikepöydän tarkastelu kielletty</translation>
 <translation id="8326478304147373412">PKCS #7, varmenneketju</translation>
 <translation id="8327386430364625757">Matemaattinen fontti</translation>
@@ -6981,7 +6976,6 @@ Tallenna avaintiedosto suojattuun sijaintiin. Tarvitset sitä, jos haluat luoda 
 <translation id="8651806635673244884">Voit siirtää välilehdet takaisin yläreunaan klikkaamalla mitä tahansa välilehteä kakkospainikkeella ja valitsemalla "Näytä välilehdet vaakasuunnassa"</translation>
 <translation id="8652400352452647993">Virhe: pakattu laajennus</translation>
 <translation id="8654151524613148204">Tiedosto on liian suuri käsiteltäväksi.</translation>
-<translation id="8654872240409864765">Organisaatio on ottanut Gemini Enterprisen käyttöön Chromessa. Kysy Geminiltä mitä tahansa selatessasi, niin saat vastauksia, jotka perustuvat organisaation tiedostoihin ja palveluihin.</translation>
 <translation id="8657393004602556571">Hylätäänkö palaute?</translation>
 <translation id="865857184419171576">Käännä tekstitykset kielelle</translation>
 <translation id="865936634714975126">Lisää URL-osoitteeseen kyselyparametri, jotta voit valita tyyppejä sivun lataamisen yhteydessä. Esimerkki: chrome://device-log/?types=Bluetooth,USB</translation>
@@ -7185,7 +7179,6 @@ Tällaisia tietoja voivat olla esimerkiksi asennetut ohjelmistot, tiedostot, sel
 <translation id="8863753581171631212">Avaa linkki uudessa ikkunassa (<ph name="APP" />)</translation>
 <translation id="8864055848767439877"><ph name="TAB_NAME" /> jaetaan, vastaanottaja: <ph name="APP_NAME" /></translation>
 <translation id="8864104359314908853">Salasana on tallennettu</translation>
-<translation id="8865924457197342642">Gemini Enterprise ei ole enää saatavilla</translation>
 <translation id="8866424952450451412">Hallinnoi omia työnkulkuja, jotka toimivat tämän avulla:</translation>
 <translation id="8867102760244540173">Hae välilehtiä…</translation>
 <translation id="8867568208303837180">Lähetetään...</translation>

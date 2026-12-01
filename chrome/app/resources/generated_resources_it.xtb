@@ -218,7 +218,6 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="1215411991991485844">Nuova applicazione in background aggiunta</translation>
 <translation id="121586831132481915">Disattiva l'espansione automatica delle schede</translation>
 <translation id="1216628023580643945">Assegna un nome alla skill</translation>
-<translation id="1216649545251458081">Puoi continuare a utilizzare Gemini in Chrome, ma non troverà né farà più riferimento alle informazioni gestite dalla tua organizzazione. La cronologia della chat potrebbe non essere trasferita.</translation>
 <translation id="1216891999012841486">Scopri di più sulla correzione degli errori di aggiornamento</translation>
 <translation id="1217117837721346030">Scarica file sospetto</translation>
 <translation id="1217437913373100941">Nuova scheda in <ph name="GROUP_NAME" /></translation>
@@ -794,7 +793,6 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="1871131409931646355">Cronologia dei download completa</translation>
 <translation id="1872846000961079826">Durante la modifica della password, i contenuti delle pagine delle password e le informazioni correlate vengono inviati a Google e possono essere esaminati da revisori per migliorare la qualità di questa funzionalità</translation>
 <translation id="1873513359268939357">Calendario di Outlook</translation>
-<translation id="1873841881061248761">La tua organizzazione ha aggiornato le policy e richiede il riavvio di Chrome per continuare a utilizzare Gemini Enterprise in Chrome</translation>
 <translation id="1873920700418191231">Consenti di nuovo le autorizzazioni per il sito <ph name="WEBSITE" /></translation>
 <translation id="1874248162548993294">Possono mostrare qualsiasi annuncio</translation>
 <translation id="1874972853365565008">{NUM_TABS,plural, =1{Sposta scheda in un'altra finestra}other{Sposta schede in un'altra finestra}}</translation>
@@ -1223,7 +1221,7 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="2348729153658512593"><ph name="WINDOW_TITLE" /> - Autorizzazione richiesta, premi Ctrl + Avanti per rispondere</translation>
 <translation id="2349610121459545414">Continua a consentire a questo sito di accedere alla tua posizione</translation>
 <translation id="2350133097354918058">Ricaricata</translation>
-<translation id="2351165193188463938">Ora stai navigando con Gemini Enterprise</translation>
+<translation id="2350411688004301551">Passa a Gemini Enterprise</translation>
 <translation id="2352662711729498748">&lt; 1 MB</translation>
 <translation id="2353297238722298836">Videocamera e microfono consentiti</translation>
 <translation id="2353682139907904963">Fissa nuove estensioni alla barra degli strumenti</translation>
@@ -5414,7 +5412,6 @@ Hai altre # password compromesse. Gestore delle password di Google consiglia di 
 <translation id="6934597021412437058">Ora puoi usare la visualizzazione divisa per confrontare, svolgere più attività contemporaneamente e altro ancora</translation>
 <translation id="6941514251635934269">Chiedi informazioni su questo documento</translation>
 <translation id="694168622559714949">L'amministratore ha impostato una lingua predefinita che non può essere modificata.</translation>
-<translation id="6941953303876950920">È necessario riavviare per continuare a navigare con Gemini</translation>
 <translation id="6943803108751887058">Premi Esc per chiudere</translation>
 <translation id="6944854424004126054">Ripristina finestra</translation>
 <translation id="6945221475159498467">Seleziona</translation>
@@ -6249,7 +6246,6 @@ Potrebbero essere incluse informazioni su software installati, file, browser, si
 <translation id="7876243839304621966">Rimuovi tutto</translation>
 <translation id="7877212753140190672">Chiedi informazioni su questa immagine</translation>
 <translation id="7877451762676714207">Errore del server sconosciuto. Riprova o contatta l'amministratore del server.</translation>
-<translation id="7878848322697986074">Gemini Enterprise non è disponibile per Gemini in Chrome</translation>
 <translation id="7879631849810108578">Scorciatoia impostata: <ph name="IDS_SHORT_SET_COMMAND" /></translation>
 <translation id="788453346724465748">Caricamento dei dati dell'account in corso…</translation>
 <translation id="7887174313503389866">Fai un tour guidato dei controlli per la privacy e la sicurezza più importanti. Per altre opzioni, vai alle impostazioni individuali.</translation>
@@ -6665,7 +6661,6 @@ Conserva il file di chiave in un luogo sicuro. Ti servirà per creare nuove vers
 <translation id="8323317289166663449">Leggere e modificare tutti i tuoi dati sul computer e su tutti i siti web</translation>
 <translation id="8323518750352551353">Separare la navigazione?</translation>
 <translation id="8323744572398547859">Accedi e sincronizza la cronologia per recuperare le schede dagli altri tuoi dispositivi. Potrai anche usare le password e altri dati su tutti i tuoi dispositivi. Puoi interrompere la sincronizzazione in qualsiasi momento nelle impostazioni. Google potrebbe personalizzare la Ricerca e altri servizi in base alla tua cronologia.</translation>
-<translation id="8324035203198677529">La tua organizzazione ha disattivato Gemini Enterprise in Chrome. Puoi continuare a utilizzare Gemini in Chrome, ma non troverà né farà più riferimento alle informazioni gestite dalla tua organizzazione. La cronologia della chat potrebbe non essere trasferita.</translation>
 <translation id="8325413836429495820">Non possono accedere agli appunti</translation>
 <translation id="8326478304147373412">PKCS #7, catena di certificati</translation>
 <translation id="8327386430364625757">Carattere matematico</translation>
@@ -6965,7 +6960,6 @@ Conserva il file di chiave in un luogo sicuro. Ti servirà per creare nuove vers
 <translation id="8651806635673244884">Puoi spostare di nuovo le schede in alto facendo clic con il tasto destro del mouse su una scheda qualsiasi e selezionando "Mostra schede orizzontalmente"</translation>
 <translation id="8652400352452647993">Errore nel pacchetto estensione</translation>
 <translation id="8654151524613148204">Il file è troppo grande. Il computer non è in grado di gestirlo. Spiacenti.</translation>
-<translation id="8654872240409864765">La tua organizzazione ha configurato Gemini Enterprise in Chrome. Chiedi a Gemini qualsiasi cosa mentre navighi e ricevi risposte fondate su file e servizi della tua organizzazione.</translation>
 <translation id="8657393004602556571">Vuoi ignorare il feedback?</translation>
 <translation id="865857184419171576">Traduci sottotitoli in</translation>
 <translation id="865936634714975126">Aggiungi un parametro di query nell'URL per selezionare i tipi al caricamento della pagina. Esempio: chrome://device-log/?types=Bluetooth,USB</translation>
@@ -7169,7 +7163,6 @@ Potrebbero essere incluse informazioni su software installati, file, browser, si
 <translation id="8863753581171631212">Apri link in nuova finestra di <ph name="APP" /></translation>
 <translation id="8864055848767439877">Condivisione di <ph name="TAB_NAME" /> con <ph name="APP_NAME" /></translation>
 <translation id="8864104359314908853">La password è stata salvata</translation>
-<translation id="8865924457197342642">Gemini Enterprise non è più disponibile</translation>
 <translation id="8866424952450451412">Gestisci i tuoi workflow personalizzati basati su</translation>
 <translation id="8867102760244540173">Cerca tra le schede…</translation>
 <translation id="8867568208303837180">Invio in corso...</translation>

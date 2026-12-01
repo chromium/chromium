@@ -218,7 +218,6 @@ Proverite lozinke u bilo kom trenutku u: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="1215411991991485844">Nova aplikacija u pozadini je dodata</translation>
 <translation id="121586831132481915">Isključi automatsko proširivanje kartica</translation>
 <translation id="1216628023580643945">Dajte naziv veštini</translation>
-<translation id="1216649545251458081">Možete da nastavite da koristite Gemini u Chrome-u, ali on više neće pronalaziti informacije kojima upravlja organizacija niti će se pozivati na njih. Istorija četa se možda neće preneti.</translation>
 <translation id="1216891999012841486">Saznajte više o otklanjanju grešaka pri ažuriranju</translation>
 <translation id="1217117837721346030">Preuzmi sumnjivi fajl</translation>
 <translation id="1217437913373100941">Nova kartica u grupi <ph name="GROUP_NAME" /></translation>
@@ -794,7 +793,6 @@ Proverite lozinke u bilo kom trenutku u: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="1871131409931646355">Kompletna istorija preuzimanja</translation>
 <translation id="1872846000961079826">Tokom promene lozinke sadržaj sa stranica s lozinkama i srodne informacije šalju se Google-u i mogu da ih pregledaju ljudi radi poboljšanja kvaliteta ove funkcije</translation>
 <translation id="1873513359268939357">Outlook Calendar</translation>
-<translation id="1873841881061248761">Vaša organizacija je ažurirala smernice i zahteva da ponovo pokrenete Chrome da biste nastavili da koristite Gemini Enterprise u Chrome-u</translation>
 <translation id="1873920700418191231">Ponovo omogućite dozvole za <ph name="WEBSITE" /></translation>
 <translation id="1874248162548993294">Dozvoljeno im je da prikazuju bilo kakve oglase</translation>
 <translation id="1874972853365565008">{NUM_TABS,plural, =1{Premesti karticu u drugi prozor}one{Premesti kartice u drugi prozor}few{Premesti kartice u drugi prozor}other{Premesti kartice u drugi prozor}}</translation>
@@ -1224,7 +1222,7 @@ Proverite lozinke u bilo kom trenutku u: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="2348729153658512593"><ph name="WINDOW_TITLE" /> – Zatražena je dozvola. Pritisnite Ctrl + Forward da biste odgovorili</translation>
 <translation id="2349610121459545414">Nastavi da dozvoljavaš ovom sajtu da pristupa lokaciji</translation>
 <translation id="2350133097354918058">Učitano ponovo</translation>
-<translation id="2351165193188463938">Sada pregledate pomoću Gemini Enterprise-a</translation>
+<translation id="2350411688004301551">Pređite na Gemini Enterprise</translation>
 <translation id="2352662711729498748">&lt; 1 MB</translation>
 <translation id="2353297238722298836">Kamera i mikrofon su dozvoljeni</translation>
 <translation id="2353682139907904963">Zakači nove dodatke na traku s alatkama</translation>
@@ -5423,7 +5421,6 @@ Imate još # ugroženih lozinki. Google menadžer lozinki preporučuje da odmah 
 <translation id="6934597021412437058">Sada možete da koristite podeljeni prikaz za poređenje, multitasking i drugo</translation>
 <translation id="6941514251635934269">Postavite pitanje o ovom dokumentu</translation>
 <translation id="694168622559714949">Administrator je podesio podrazumevani jezik koji ne može da se menja.</translation>
-<translation id="6941953303876950920">Ponovno pokretanje je neophodno za nastavak pregledanja pomoću Gemini-ja</translation>
 <translation id="6943803108751887058">Pritisnite Escape da biste zatvorili</translation>
 <translation id="6944854424004126054">Vratite prozor</translation>
 <translation id="6945221475159498467">Izaberi</translation>
@@ -6258,7 +6255,6 @@ To može da obuhvata informacije o instaliranom softveru, fajlovima, pregledaču
 <translation id="7876243839304621966">Ukloni sve</translation>
 <translation id="7877212753140190672">Postavite pitanje o ovoj slici</translation>
 <translation id="7877451762676714207">Nepoznata greška servera. Probajte ponovo ili kontaktirajte administratora servera.</translation>
-<translation id="7878848322697986074">Gemini Enterprise nije dostupan za Gemini u Chrome-u</translation>
 <translation id="7879631849810108578">Prečica je podešena: <ph name="IDS_SHORT_SET_COMMAND" /></translation>
 <translation id="788453346724465748">Učitavaju se informacije o nalogu…</translation>
 <translation id="7887174313503389866">Krenite u obilazak ključnih kontrola privatnosti i bezbednosti. Više opcija potražite u pojedinačnim podešavanjima.</translation>
@@ -6674,7 +6670,6 @@ Datoteka ključa: <ph name="KEY_FILE" />
 <translation id="8323317289166663449">da čita i menja sve podatke na vašem računaru i svim veb-sajtovima</translation>
 <translation id="8323518750352551353">Želite da razdvojite pregledanje?</translation>
 <translation id="8323744572398547859">Da biste preuzeli kartice sa drugih uređaja, prijavite se i sinhronizujte istoriju. Moći ćete da pristupate i svojim lozinkama i drugom sadržaju na svim uređajima. Uvek možete da zaustavite sinhronizaciju u podešavanjima. Google može da personalizuje Pretragu i druge usluge na osnovu istorije.</translation>
-<translation id="8324035203198677529">Organizacija je isključila Gemini Enterprise u Chrome-u. Možete da nastavite da koristite Gemini u Chrome-u, ali on više neće pronalaziti informacije kojima upravlja organizacija niti će se pozivati na njih. Istorija četa se možda neće preneti.</translation>
 <translation id="8325413836429495820">Nije im dozvoljeno da vide privremenu memoriju</translation>
 <translation id="8326478304147373412">PKCS #7, lanac sertifikata</translation>
 <translation id="8327386430364625757">Matematički font</translation>
@@ -6974,7 +6969,6 @@ Datoteka ključa: <ph name="KEY_FILE" />
 <translation id="8651806635673244884">Možete da vratite kartice u vrh tako što ćete kliknuti desnim tasterom na bilo koju karticu i izabrati Prikaži kartice horizontalno</translation>
 <translation id="8652400352452647993">Greška u vezi sa pakovanjem dodatka</translation>
 <translation id="8654151524613148204">Datoteka je prevelika da bi je računar obradio. Žao nam je.</translation>
-<translation id="8654872240409864765">Vaša organizacija je podesila Gemini Enterprise u Chrome-u. Pitajte Gemini o bilo čemu dok pregledate i dobijajte odgovore zasnovane na fajlovima i uslugama iz cele organizacije.</translation>
 <translation id="8657393004602556571">Želite da odbacite povratne informacije?</translation>
 <translation id="865857184419171576">Prevedite titlove na:</translation>
 <translation id="865936634714975126">Dodajte parametar upita u URL da biste izabrali tipove pri učitavanju stranice. Primer: chrome://device-log/?types=Bluetooth,USB</translation>
@@ -7178,7 +7172,6 @@ To može da obuhvata informacije o instaliranom softveru, fajlovima, pregledaču
 <translation id="8863753581171631212">Otvori link u novom <ph name="APP" /> prozoru</translation>
 <translation id="8864055848767439877">Kartica <ph name="TAB_NAME" /> se deli sa aplikacijom <ph name="APP_NAME" /></translation>
 <translation id="8864104359314908853">Lozinka je sačuvana</translation>
-<translation id="8865924457197342642">Gemini Enterprise više nije dostupan</translation>
 <translation id="8866424952450451412">Upravljajte prilagođenim tokovima rada koje omogućava</translation>
 <translation id="8867102760244540173">Pretražite kartice…</translation>
 <translation id="8867568208303837180">Slanje...</translation>

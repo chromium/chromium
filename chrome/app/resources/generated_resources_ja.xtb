@@ -218,7 +218,6 @@
 <translation id="1215411991991485844">新しいバックグラウンド アプリが追加されました</translation>
 <translation id="121586831132481915">タブの自動展開をオフにする</translation>
 <translation id="1216628023580643945">スキルの名前を入力</translation>
-<translation id="1216649545251458081">Gemini in Chrome は引き続きご利用いただけますが、組織で管理されている情報の検索や参照はできなくなります。チャットの履歴は引き継がれない可能性があります。</translation>
 <translation id="1216891999012841486">更新エラー修正の詳細</translation>
 <translation id="1217117837721346030">不審なファイルをダウンロード</translation>
 <translation id="1217437913373100941"><ph name="GROUP_NAME" /> に新しいタブを追加</translation>
@@ -541,6 +540,7 @@
 <translation id="1594703455918849716">チェックアップ ページに移動</translation>
 <translation id="1596286373007273895">使用可能</translation>
 <translation id="1596780725094407793">- サブドメインを含める</translation>
+<translation id="1597359766734075461">スマートフォンでブックマークにアクセス</translation>
 <translation id="1598163867407640634"><ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> を使用して <ph name="SITE_ETLD_PLUS_ONE" /> を利用</translation>
 <translation id="1598233202702788831">更新は管理者によって無効になっています。</translation>
 <translation id="1598293830962835699">必要なときにすばやく分割表示できます</translation>
@@ -794,7 +794,6 @@
 <translation id="1871131409931646355">すべてのダウンロード履歴</translation>
 <translation id="1872846000961079826">パスワードの変更中、パスワード ページのコンテンツと関連情報が Google に送信され、この機能の品質向上のために人間のレビュアーによって確認される場合があります</translation>
 <translation id="1873513359268939357">Outlook カレンダー</translation>
-<translation id="1873841881061248761">組織によってポリシーが更新されたため、Gemini Enterprise in Chrome を引き続き使用するには、Chrome を再起動する必要があります</translation>
 <translation id="1873920700418191231"><ph name="WEBSITE" /> にもう一度権限を許可します</translation>
 <translation id="1874248162548993294">あらゆる広告の表示を許可するサイト</translation>
 <translation id="1874972853365565008">{NUM_TABS,plural, =1{タブを別のウィンドウに移動}other{タブを別のウィンドウに移動}}</translation>
@@ -1223,7 +1222,7 @@
 <translation id="2348729153658512593"><ph name="WINDOW_TITLE" /> - 権限がリクエストされました。対応するには、Ctrl+Forward キーを押してください</translation>
 <translation id="2349610121459545414">このサイトによる位置情報へのアクセスを引き続き許可する</translation>
 <translation id="2350133097354918058">再読み込みされました</translation>
-<translation id="2351165193188463938">Gemini Enterprise を使用してブラウジングできるようになりました</translation>
+<translation id="2350411688004301551">Gemini Enterprise に切り替える</translation>
 <translation id="2352662711729498748">1 MB 未満</translation>
 <translation id="2353297238722298836">カメラとマイクを使用できます</translation>
 <translation id="2353682139907904963">ツールバーに新しい拡張機能を固定する</translation>
@@ -3224,6 +3223,7 @@
 <translation id="4490798467014431984">拡張機能はこのサイトで許可されていません</translation>
 <translation id="4492265221907525667">この新しい試験運用版の機能を使用するには、ログインしてください。</translation>
 <translation id="449232563137139956">多くのサイトは、オンライン ショップやニュース記事の写真や挿絵として使用するために画像を表示します。</translation>
+<translation id="4492544090316143330">スマートフォンでパスワードにアクセス</translation>
 <translation id="4493167769966437077">翻訳するか確認しない言語から <ph name="LANGUAGE_NAME" /> を削除します</translation>
 <translation id="4495002167047709180"><ph name="SITE" /> でこの拡張機能を許可しますか？</translation>
 <translation id="4500055235123625757"><ph name="LINK_BEGIN" />一部のウェブサイト<ph name="LINK_END" />で再生した動画や音声について、Gemini が質問に回答できるようになります。</translation>
@@ -5413,7 +5413,6 @@
 <translation id="6934597021412437058">比較やマルチタスクに便利な分割表示を使用できるようになりました</translation>
 <translation id="6941514251635934269">このドキュメントについて質問する</translation>
 <translation id="694168622559714949">デフォルトの言語は管理者が設定しており、変更できません。</translation>
-<translation id="6941953303876950920">Gemini を使用してブラウジングを続けるには再起動が必要です</translation>
 <translation id="6943803108751887058">閉じるには Esc キーを押します</translation>
 <translation id="6944854424004126054">ウィンドウを元のサイズに戻す</translation>
 <translation id="6945221475159498467">選択</translation>
@@ -6248,7 +6247,6 @@
 <translation id="7876243839304621966">すべて削除</translation>
 <translation id="7877212753140190672">この画像について質問する</translation>
 <translation id="7877451762676714207">不明なサーバー エラーが発生しました。もう一度お試しになるか、サーバー管理者にご連絡ください。</translation>
-<translation id="7878848322697986074">Gemini Enterprise は Gemini in Chrome で利用できません</translation>
 <translation id="7879631849810108578">ショートカットが設定されました: <ph name="IDS_SHORT_SET_COMMAND" /></translation>
 <translation id="788453346724465748">アカウント情報を読み込んでいます…</translation>
 <translation id="7887174313503389866">ガイドに沿って、プライバシーとセキュリティに関する重要な設定を確認します。その他のオプションについては、それぞれの設定で行います。</translation>
@@ -6664,7 +6662,6 @@
 <translation id="8323317289166663449">自分のパソコンとすべてのウェブサイト上にある自分の全データの読み取りと変更</translation>
 <translation id="8323518750352551353">ブラウジングを切り分け？</translation>
 <translation id="8323744572398547859">他のデバイスと同じタブを使用するには、ログインして履歴を同期します。同期すると、すべてのデバイスでパスワードなどの設定も使用できるようになります。 同期は [設定] でいつでも停止できます。Google では、履歴に基づいて検索やその他のサービスをパーソナライズすることがあります。</translation>
-<translation id="8324035203198677529">組織によって Gemini Enterprise in Chrome がオフにされました。Gemini in Chrome は引き続きご利用いただけますが、組織で管理されている情報の検索や参照はできなくなります。チャットの履歴は引き継がれない可能性があります。</translation>
 <translation id="8325413836429495820">クリップボードの読み取りを許可しないサイト</translation>
 <translation id="8326478304147373412">PKCS #7、証明書チェーン</translation>
 <translation id="8327386430364625757">数字フォント</translation>
@@ -6964,7 +6961,6 @@
 <translation id="8651806635673244884">任意のタブを右クリックして [タブを横方向に表示] を選択すると、タブを上部に戻すことができます</translation>
 <translation id="8652400352452647993">拡張機能のパッケージ化のエラー</translation>
 <translation id="8654151524613148204">ファイル サイズが大きすぎるため、お使いのパソコンでは処理できません。</translation>
-<translation id="8654872240409864765">組織によって Gemini Enterprise in Chrome が設定されました。ブラウジング中に Gemini に何でも質問して、組織全体のファイルやサービスに基づく回答を得ることができます。</translation>
 <translation id="8657393004602556571">フィードバックを破棄してもよろしいですか？</translation>
 <translation id="865857184419171576">字幕の翻訳先</translation>
 <translation id="865936634714975126">ページ読み込み時にタイプを選択するには、URL にクエリ パラメータを追加します。例: chrome://device-log/?types=Bluetooth,USB</translation>
@@ -7168,7 +7164,6 @@
 <translation id="8863753581171631212">新しい <ph name="APP" /> でリンクを開く</translation>
 <translation id="8864055848767439877"><ph name="TAB_NAME" /> を <ph name="APP_NAME" /> に共有しています</translation>
 <translation id="8864104359314908853">パスワードを保存しました</translation>
-<translation id="8865924457197342642">Gemini Enterprise はご利用いただけなくなりました</translation>
 <translation id="8866424952450451412">カスタム ワークフローを管理: powered by</translation>
 <translation id="8867102760244540173">タブを検索...</translation>
 <translation id="8867568208303837180">送信しています...</translation>

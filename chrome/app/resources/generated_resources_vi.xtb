@@ -218,7 +218,6 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="1215411991991485844">Đã thêm ứng dụng nền mới</translation>
 <translation id="121586831132481915">Tắt tính năng tự động mở rộng thẻ</translation>
 <translation id="1216628023580643945">Đặt tên cho kỹ năng</translation>
-<translation id="1216649545251458081">Bạn có thể tiếp tục dùng Gemini trong Chrome, nhưng tính năng này sẽ không còn tìm kiếm hoặc tham chiếu thông tin do tổ chức của bạn quản lý. Nhật ký trò chuyện của bạn có thể sẽ không được chuyển sang tài khoản mới.</translation>
 <translation id="1216891999012841486">Tìm hiểu thêm về cách khắc phục các lỗi cập nhật</translation>
 <translation id="1217117837721346030">Tải tệp đáng ngờ xuống</translation>
 <translation id="1217437913373100941">Thẻ mới vào <ph name="GROUP_NAME" /></translation>
@@ -804,7 +803,6 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="1871131409931646355">Toàn bộ nhật ký tải xuống</translation>
 <translation id="1872846000961079826">Trong quá trình đổi mật khẩu, nội dung trên các trang được bảo vệ bằng mật khẩu và thông tin liên quan sẽ được gửi đến Google và có thể được nhân viên xem xét nhằm cải thiện chất lượng của tính năng này</translation>
 <translation id="1873513359268939357">Lịch Outlook</translation>
-<translation id="1873841881061248761">Tổ chức của bạn đã cập nhật các chính sách và yêu cầu bạn chạy lại Chrome để tiếp tục sử dụng Gemini Enterprise trong Chrome</translation>
 <translation id="1873920700418191231">Cấp lại quyền cho <ph name="WEBSITE" /></translation>
 <translation id="1874248162548993294">Được phép hiển thị quảng cáo bất kỳ</translation>
 <translation id="1874972853365565008">{NUM_TABS,plural, =1{Di chuyển thẻ sang một cửa sổ khác}other{Di chuyển các thẻ sang một cửa sổ khác}}</translation>
@@ -1237,7 +1235,7 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="2348729153658512593"><ph name="WINDOW_TITLE" /> – Đã yêu cầu quyền. Hãy nhấn tổ hợp phím Ctrl + Mũi tên tiến để phản hồi</translation>
 <translation id="2349610121459545414">Tiếp tục cho phép trang web này truy cập thông tin vị trí của bạn</translation>
 <translation id="2350133097354918058">Đã tải lại</translation>
-<translation id="2351165193188463938">Giờ đây, bạn sẽ duyệt web bằng Gemini Enterprise</translation>
+<translation id="2350411688004301551">Chuyển sang Gemini Enterprise</translation>
 <translation id="2352662711729498748">&lt; 1 MB</translation>
 <translation id="2353297238722298836">Cho phép máy ảnh và micrô</translation>
 <translation id="2353682139907904963">Ghim các tiện ích mới vào Thanh công cụ</translation>
@@ -5432,7 +5430,6 @@ Bạn còn # mật khẩu bị lộ nữa. Trình quản lý mật khẩu của 
 <translation id="6934597021412437058">Giờ đây, bạn có thể dùng chế độ xem phân tách để so sánh, làm nhiều việc cùng lúc, v.v.</translation>
 <translation id="6941514251635934269">Hỏi về tài liệu này</translation>
 <translation id="694168622559714949">Bạn không thể sửa đổi ngôn ngữ vì quản trị viên đã đặt đây là ngôn ngữ mặc định.</translation>
-<translation id="6941953303876950920">Bạn cần chạy lại Chrome để tiếp tục duyệt web bằng Gemini</translation>
 <translation id="6943803108751887058">Nhấn phím Escape để đóng</translation>
 <translation id="6944854424004126054">Khôi phục cửa sổ</translation>
 <translation id="6945221475159498467">Chọn</translation>
@@ -6267,7 +6264,6 @@ Thông tin này có thể bao gồm thông tin về phần mềm đã cài đặ
 <translation id="7876243839304621966">Xoá tất cả</translation>
 <translation id="7877212753140190672">Hỏi về hình ảnh này</translation>
 <translation id="7877451762676714207">Lỗi máy chủ không xác định. Vui lòng thử lại hoặc liên hệ với quản trị viên máy chủ.</translation>
-<translation id="7878848322697986074">Gemini Enterprise không dùng được trong Gemini trong Chrome</translation>
 <translation id="7879631849810108578">Đã đặt phím tắt: <ph name="IDS_SHORT_SET_COMMAND" /></translation>
 <translation id="788453346724465748">Đang tải thông tin tài khoản...</translation>
 <translation id="7887174313503389866">Xem hướng dẫn về các chế độ kiểm soát quan trọng đối với quyền riêng tư và tính bảo mật. Để có thêm lựa chọn, hãy chuyển đến từng phần cài đặt cụ thể.</translation>
@@ -6683,7 +6679,6 @@ Giữ tệp khóa của bạn ở nơi an toàn. Bạn sẽ cần tệp khóa đ
 <translation id="8323317289166663449">Đọc và thay đổi tất cả dữ liệu trên mọi trang web và trên máy tính của bạn</translation>
 <translation id="8323518750352551353">Tách riêng hoạt động duyệt web?</translation>
 <translation id="8323744572398547859">Để truy cập các thẻ mà bạn mở trên những thiết bị khác, hãy đăng nhập và đồng bộ hoá nhật ký. Bạn cũng có thể sử dụng mật khẩu và nhiều dữ liệu khác trên mọi thiết bị của mình. Bạn có thể dừng đồng bộ hoá bất cứ lúc nào trong phần cài đặt. Google có thể cá nhân hoá dịch vụ Tìm kiếm và các dịch vụ khác dựa trên nhật ký của bạn.</translation>
-<translation id="8324035203198677529">Tổ chức của bạn đã tắt Gemini Enterprise trong Chrome. Bạn có thể tiếp tục dùng Gemini trong Chrome, nhưng công cụ này sẽ không còn tìm hoặc tham chiếu thông tin do tổ chức của bạn quản lý. Nhật ký trò chuyện của bạn có thể sẽ không được chuyển sang.</translation>
 <translation id="8325413836429495820">Không được phép xem bảng nhớ tạm của bạn</translation>
 <translation id="8326478304147373412">PKCS #7, chuỗi chứng chỉ</translation>
 <translation id="8327386430364625757">Phông chữ toán học</translation>
@@ -6983,7 +6978,6 @@ Giữ tệp khóa của bạn ở nơi an toàn. Bạn sẽ cần tệp khóa đ
 <translation id="8651806635673244884">Bạn có thể di chuyển các thẻ trở lại vị trí trên cùng bằng cách nhấp chuột phải vào một thẻ bất kỳ rồi chọn "Hiện các thẻ theo chiều ngang"</translation>
 <translation id="8652400352452647993">Lỗi đóng gói tiện ích</translation>
 <translation id="8654151524613148204">Rất tiếc, tệp quá lớn để máy tính của bạn có thể xử lý.</translation>
-<translation id="8654872240409864765">Tổ chức của bạn đã thiết lập Gemini Enterprise trong Chrome. Bạn có thể hỏi Gemini về bất cứ điều gì trong khi duyệt web và nhận câu trả lời neo bám vào các tệp cũng như dịch vụ trong tổ chức bạn.</translation>
 <translation id="8657393004602556571">Bạn có muốn loại bỏ ý kiến phản hồi này không?</translation>
 <translation id="865857184419171576">Dịch phụ đề sang</translation>
 <translation id="865936634714975126">Thêm tham số truy vấn trong URL để chọn loại khi tải trang. Ví dụ: chrome://device-log/?types=Bluetooth,USB</translation>
@@ -7187,7 +7181,6 @@ Thông tin này có thể bao gồm thông tin về phần mềm đã cài đặ
 <translation id="8863753581171631212">Mở đường liên kết trong <ph name="APP" /> mới</translation>
 <translation id="8864055848767439877">Đang chia sẻ <ph name="TAB_NAME" /> với <ph name="APP_NAME" /></translation>
 <translation id="8864104359314908853">Mật khẩu của bạn đã được lưu</translation>
-<translation id="8865924457197342642">Gemini Enterprise không còn được cung cấp nữa</translation>
 <translation id="8866424952450451412">Quản lý quy trình công việc tuỳ chỉnh được hỗ trợ bởi</translation>
 <translation id="8867102760244540173">Tìm kiếm thẻ...</translation>
 <translation id="8867568208303837180">Đang gửi...</translation>

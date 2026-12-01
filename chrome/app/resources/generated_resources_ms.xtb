@@ -218,7 +218,6 @@ Semak kata laluan anda pada bila-bila masa dalam <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1215411991991485844">Apl latar belakang baharu ditambah</translation>
 <translation id="121586831132481915">Matikan tab pengembangan automatik</translation>
 <translation id="1216628023580643945">Berikan nama kepada kemahiran anda</translation>
-<translation id="1216649545251458081">Anda boleh terus menggunakan Gemini dalam Chrome tetapi Gemini tidak akan menemukan atau merujuk maklumat yang diurus oleh organisasi anda lagi. Sejarah sembang anda mungkin tidak dibawa.</translation>
 <translation id="1216891999012841486">Ketahui lebih lanjut tentang membetulkan ralat kemaskinian</translation>
 <translation id="1217117837721346030">Muat turun fail yang mencurigakan</translation>
 <translation id="1217437913373100941">Tab baharu dalam <ph name="GROUP_NAME" /></translation>
@@ -805,7 +804,6 @@ Semak kata laluan anda pada bila-bila masa dalam <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1871131409931646355">Sejarah Muat Turun Penuh</translation>
 <translation id="1872846000961079826">Semasa penukaran kata laluan, kandungan daripada halaman kata laluan dan maklumat berkaitan dihantar kepada Google dan boleh disemak oleh jurusemak untuk meningkatkan kualiti ciri ini</translation>
 <translation id="1873513359268939357">Kalendar Outlook</translation>
-<translation id="1873841881061248761">Organisasi anda telah mengemaskinikan dasar dan menghendaki anda melancarkan semula Chrome untuk terus menggunakan Gemini Enterprise dalam Chrome</translation>
 <translation id="1873920700418191231">Berikan kebenaran sekali lagi untuk <ph name="WEBSITE" /></translation>
 <translation id="1874248162548993294">Dibenarkan untuk memaparkan sebarang iklan</translation>
 <translation id="1874972853365565008">{NUM_TABS,plural, =1{Alihkan tab ke tetingkap lain}other{Alihkan tab ke tetingkap lain}}</translation>
@@ -1238,7 +1236,7 @@ Semak kata laluan anda pada bila-bila masa dalam <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="2348729153658512593"><ph name="WINDOW_TITLE" /> - Kebenaran diminta, tekan Ctrl + Maju untuk memberikan respons</translation>
 <translation id="2349610121459545414">Terus membenarkan tapak ini untuk mengakses lokasi anda</translation>
 <translation id="2350133097354918058">Dimuat semula</translation>
-<translation id="2351165193188463938">Kini anda menyemak imbas dengan Gemini Enterprise</translation>
+<translation id="2350411688004301551">Beralih kepada Gemini Enterprise</translation>
 <translation id="2352662711729498748">&lt;1 MB</translation>
 <translation id="2353297238722298836">Kamera dan mikrofon dibenarkan</translation>
 <translation id="2353682139907904963">Sematkan sambungan baharu pada Bar alat</translation>
@@ -5434,7 +5432,6 @@ Anda mempunyai # lagi kata laluan yang terjejas. Google Password Manager mengesy
 <translation id="6934597021412437058">Kini anda kini boleh menggunakan paparan pisah untuk membuat perbandingan, berbilang tugas dan pelbagai lagi</translation>
 <translation id="6941514251635934269">Tanya tentang dokumen ini</translation>
 <translation id="694168622559714949">Pentadbir anda telah menetapkan bahasa lalai yang tidak boleh ditukar.</translation>
-<translation id="6941953303876950920">Pelancaran semula diperlukan untuk terus menyemak imbas dengan Gemini</translation>
 <translation id="6943803108751887058">Tekan Escape untuk tutup</translation>
 <translation id="6944854424004126054">Pulihkan tetingkap</translation>
 <translation id="6945221475159498467">Pilih</translation>
@@ -6269,7 +6266,6 @@ Maklumat ini termasuk maklumat tentang perisian yang dipasang, fail, penyemak im
 <translation id="7876243839304621966">Buangkan semua</translation>
 <translation id="7877212753140190672">Tanya tentang imej ini</translation>
 <translation id="7877451762676714207">Ralat pelayan tidak diketahui. Sila cuba lagi atau hubungi pentadbir pelayan.</translation>
-<translation id="7878848322697986074">Gemini Enterprise tidak tersedia untuk Gemini dalam Chrome</translation>
 <translation id="7879631849810108578">Pintasan ditetapkan: <ph name="IDS_SHORT_SET_COMMAND" /></translation>
 <translation id="788453346724465748">Memuatkan maklumat akaun...</translation>
 <translation id="7887174313503389866">Ikuti lawatan berpandu privasi dan kawalan keselamatan utama. Untuk mendapatkan lagi pilihan, pergi ke tetapan individu.</translation>
@@ -6685,7 +6681,6 @@ Simpan fail kunci anda di tempat selamat. Anda akan memerlukannya untuk mencipta
 <translation id="8323317289166663449">Baca dan ubah semua data anda pada komputer anda dan semua laman web</translation>
 <translation id="8323518750352551353">Asingkan Penyemakan Imbas?</translation>
 <translation id="8323744572398547859">Untuk mendapatkan tab anda daripada peranti anda yang lain, log masuk dan segerakkan sejarah. Anda juga akan mendapat kata laluan anda dan pelbagai lagi pada semua peranti anda. Anda boleh menghentikan penyegerakan pada bila-bila masa dalam tetapan ini. Google mungkin memeribadikan Search dan perkhidmatan lain berdasarkan sejarah anda.</translation>
-<translation id="8324035203198677529">Organisasi anda mematikan Gemini Enterprise dalam Chrome. Anda boleh terus menggunakan Gemini dalam Chrome tetapi Gemini tidak akan menemukan atau merujuk maklumat yang diurus oleh organisasi anda lagi. Sejarah sembang anda mungkin tidak dipindahkan.</translation>
 <translation id="8325413836429495820">Tidak dibenarkan untuk melihat papan keratan anda</translation>
 <translation id="8326478304147373412">PKCS #7, rantaian sijil</translation>
 <translation id="8327386430364625757">Fon matematik</translation>
@@ -6985,7 +6980,6 @@ Simpan fail kunci anda di tempat selamat. Anda akan memerlukannya untuk mencipta
 <translation id="8651806635673244884">Anda boleh mengalihkan tab anda kembali kepada bahagian atas dengan mengklik kanan mana-mana tab dan memilih “Tunjukkan tab secara mendatar”</translation>
 <translation id="8652400352452647993">Ralat sambungan pek</translation>
 <translation id="8654151524613148204">Fail terlalu besar untuk dikendalikan oleh komputer. Maaf.</translation>
-<translation id="8654872240409864765">Organisasi anda menyediakan Gemini Enterprise dalam Chrome. Tanya Gemini tentang apa-apa sahaja semasa menyemak imbas dan dapatkan jawapan berdasarkan fail dan perkhidmatan merentas organisasi anda.</translation>
 <translation id="8657393004602556571">Adakah anda ingin membuang maklum balas?</translation>
 <translation id="865857184419171576">Terjemahkan sari kata kepada</translation>
 <translation id="865936634714975126">Tambahkan parameter pertanyaan dalam URL untuk memilih jenis semasa pemuatan halaman. Contoh: chrome://device-log/?types=Bluetooth,USB</translation>
@@ -7189,7 +7183,6 @@ Maklumat ini termasuk maklumat tentang perisian yang dipasang, fail, penyemak im
 <translation id="8863753581171631212">Buka pautan dalam <ph name="APP" /> baharu</translation>
 <translation id="8864055848767439877">Berkongsi <ph name="TAB_NAME" /> ke <ph name="APP_NAME" /></translation>
 <translation id="8864104359314908853">Kata laluan anda telah disimpan</translation>
-<translation id="8865924457197342642">Gemini Enterprise tidak tersedia lagi</translation>
 <translation id="8866424952450451412">Urus aliran kerja tersuai anda yang dikuasakan oleh</translation>
 <translation id="8867102760244540173">Cari tab...</translation>
 <translation id="8867568208303837180">Menghantar...</translation>

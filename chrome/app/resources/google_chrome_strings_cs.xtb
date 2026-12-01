@@ -2,6 +2,7 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="cs">
 <translation id="1001534784610492198">Archiv instalačního programu je poškozený nebo neplatný. Stáhněte prosím Google Chrome ještě jednou.</translation>
+<translation id="1003032879891166432">Pokud chcete svá uložená hesla používat na všech svých zařízeních, naskenujte fotoaparátem telefonu tenhle QR kód a přihlaste se tak do Chromu.</translation>
 <translation id="1006034097353797313">Pokračujte od stavu, ve kterém jste skončili: Chrome při restartech obnovuje karty. Tuto funkci můžete vypnout v</translation>
 <translation id="1018937009655463387">Pokud chcete sdílet okno, v Nastavení systému povolte pro Chrome nahrávání obrazovky.</translation>
 <translation id="1026101648481255140">Pokračovat v instalaci</translation>
@@ -492,6 +493,7 @@ Aplikace Google Chrome nemůže vaše nastavení obnovit.</translation>
 <translation id="5947104538377036631">Zkratka Chromu</translation>
 <translation id="5960071705175224773">Neznámá aplikace vám změnila nastavení</translation>
 <translation id="5980111191913430208">Rozšíření, aplikace a motivy z neznámých zdrojů mohou poškodit vaše zařízení. Chrome doporučuje instalovat je pouze z tohoto zdroje: <ph name="IDS_EXTENSION_WEB_STORE_TITLE" /></translation>
+<translation id="5985355560468572884">Pokud chcete mít své weby v záložkách vždy po ruce, naskenujte fotoaparátem telefonu tenhle QR kód a přihlaste se tak do Chromu.</translation>
 <translation id="6004427865367382148">{COUNT,plural, =1{Váš administrátor vás kvůli instalaci aktualizace žádá, ať Chrome spustíte znovu. Je otevřeno anonymní nebo izolované okno. Po opětovném spuštění se znovu neotevře.}few{Váš administrátor vás kvůli instalaci aktualizace žádá, ať Chrome spustíte znovu. V různých profilech jsou otevřená # anonymní a izolovaná okna. Po opětovném spuštění se znovu neotevřou.}many{Váš administrátor vás kvůli instalaci aktualizace žádá, ať Chrome spustíte znovu. V různých profilech je otevřeno # anonymních a izolovaných oken. Po opětovném spuštění se znovu neotevřou.}other{Váš administrátor vás kvůli instalaci aktualizace žádá, ať Chrome spustíte znovu. V různých profilech je otevřeno # anonymních a izolovaných oken. Po opětovném spuštění se znovu neotevřou.}}</translation>
 <translation id="6009821354356307391">Položit doplňující otázku</translation>
 <translation id="6014316319780893079">S <ph name="BEGIN_LINK" />nástroji v prohlížeči Chrome<ph name="END_LINK" /> budete při procházení v bezpečí a budete mít vše pod kontrolou</translation>

@@ -218,7 +218,6 @@ Paroole saate alati kontrollida menüüs <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="1215411991991485844">Uus taustarakendus on lisatud</translation>
 <translation id="121586831132481915">Vahelehtede automaatse laiendamise väljalülitamine</translation>
 <translation id="1216628023580643945">Andke oskusele nimi</translation>
-<translation id="1216649545251458081">Saate Geminit Chrome'is edasi kasutada, kuid see ei leia enam teie organisatsiooni hallatavat teavet ega viita sellele. Teie vestlusajalugu ei pruugita üle kanda.</translation>
 <translation id="1216891999012841486">Lugege lisateavet värskendamisvigade lahendamise kohta</translation>
 <translation id="1217117837721346030">Laadi kahtlane fail alla</translation>
 <translation id="1217437913373100941">Uus vaheleht grupis <ph name="GROUP_NAME" /></translation>
@@ -795,7 +794,6 @@ Paroole saate alati kontrollida menüüs <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="1871131409931646355">Allalaadimiste täielik ajalugu</translation>
 <translation id="1872846000961079826">Parooli muutmise ajal saadetakse paroolilehtede sisu ja seotud teave Google'ile ning selle funktsiooni kvaliteedi parandamiseks võivad ülevaatajad selle üle vaadata.</translation>
 <translation id="1873513359268939357">Outlook Calendar</translation>
-<translation id="1873841881061248761">Teie organisatsioon on eeskirju värskendanud ja nõuab, et käivitaksite Chrome'i uuesti, et Gemini Enterprise'i kasutamist Chrome'is jätkata</translation>
 <translation id="1873920700418191231">Andke veebisaidile <ph name="WEBSITE" /> uuesti load</translation>
 <translation id="1874248162548993294">Lubatud kuvada mis tahes reklaame</translation>
 <translation id="1874972853365565008">{NUM_TABS,plural, =1{Teisalda vaheleht teise aknasse}other{Teisalda vahelehed teise aknasse}}</translation>
@@ -1228,7 +1226,7 @@ Paroole saate alati kontrollida menüüs <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="2348729153658512593"><ph name="WINDOW_TITLE" /> – taotleti luba, vastamiseks vajutage klahvikombinatsiooni Ctrl + edasinool</translation>
 <translation id="2349610121459545414">Luba selle saidi jaoks jätkuvalt juurdepääs minu asukohale</translation>
 <translation id="2350133097354918058">Uuesti laaditud</translation>
-<translation id="2351165193188463938">Sirvite nüüd Gemini Enterprise’iga</translation>
+<translation id="2350411688004301551">Lülitu Gemini Enterprise’ile</translation>
 <translation id="2352662711729498748">&lt; 1 MB</translation>
 <translation id="2353297238722298836">Kaamera ja mikrofon on lubatud</translation>
 <translation id="2353682139907904963">Uute laienduste kinnitamine tööriistaribale</translation>
@@ -5423,7 +5421,6 @@ Teil on veel # ohustatud parooli. Google'i paroolihaldur soovitab kohe neid paro
 <translation id="6934597021412437058">Nüüd saate kasutada poolitatud vaadet, et võrrelda, teha multitegumtööd jpm.</translation>
 <translation id="6941514251635934269">Küsige selle dokumendi kohta.</translation>
 <translation id="694168622559714949">Administraator on määranud vaikekeele, mida ei saa muuta.</translation>
-<translation id="6941953303876950920">Geminiga sirvimise jätkamiseks on vaja uuesti käivitada</translation>
 <translation id="6943803108751887058">Sulgemiseks vajutage paoklahvi.</translation>
 <translation id="6944854424004126054">Akna taastamine</translation>
 <translation id="6945221475159498467">Vali</translation>
@@ -6258,7 +6255,6 @@ See võib hõlmata teavet installitud tarkvara, failide, teie brauseri, seadme o
 <translation id="7876243839304621966">Eemalda kõik</translation>
 <translation id="7877212753140190672">Küsige selle pildi kohta</translation>
 <translation id="7877451762676714207">Tundmatu serveriviga. Proovige uuesti või võtke ühendust serveri administraatoriga.</translation>
-<translation id="7878848322697986074">Gemini Enterprise pole funktsiooni „Gemini Chrome'is“ jaoks saadaval</translation>
 <translation id="7879631849810108578">Otsetee on määratud: <ph name="IDS_SHORT_SET_COMMAND" /></translation>
 <translation id="788453346724465748">Kontoteabe laadimine …</translation>
 <translation id="7887174313503389866">Vaadake peamiste privaatsus- ja turvaseadete tutvustust. Lisavalikute nägemiseks avage individuaalsed seaded.</translation>
@@ -6674,7 +6670,6 @@ Hoidke oma võtmefail kindlas kohas. Teil läheb seda oma laiendi uute versiooni
 <translation id="8323317289166663449">Arvutis ja kõigil veebisaitidel kõigi teie andmete lugemine ja muutmine</translation>
 <translation id="8323518750352551353">Eraldi sirvimine?</translation>
 <translation id="8323744572398547859">Oma vahelehtede hankimiseks teistest seadmetest logige sisse ja sünkroonige ajalugu. Lisaks saate kõigis seadmetes oma paroole ja muud kasutada. Sünkroonimise võite seadetes igal ajal lõpetada. Google võib Otsingut ja muid teenuseid teie ajaloo alusel isikupärastada.</translation>
-<translation id="8324035203198677529">Teie organisatsioon lülitas Gemini Enterprise’i Chrome’is välja. Saate Geminit Chrome’is edasi kasutada, kuid see ei leia enam teie organisatsiooni hallatavat teavet ega viita sellele. Teie vestlusajalugu ei pruugita üle kanda.</translation>
 <translation id="8325413836429495820">Pole lubatud näha teie lõikelauda</translation>
 <translation id="8326478304147373412">PKCS 7, sertifikaadiahel</translation>
 <translation id="8327386430364625757">Matemaatika font</translation>
@@ -6974,7 +6969,6 @@ Hoidke oma võtmefail kindlas kohas. Teil läheb seda oma laiendi uute versiooni
 <translation id="8651806635673244884">Saate vahelehed tagasi ülaossa teisaldada, kui paremklõpsate mis tahes vahelehel ja teete valiku „Kuva vahelehed horisontaalselt“.</translation>
 <translation id="8652400352452647993">Viga laienduse ettevalmistamisel</translation>
 <translation id="8654151524613148204">Kahjuks on fail teie arvuti jaoks liiga suur.</translation>
-<translation id="8654872240409864765">Teie organisatsioon seadistas Chrome’is Gemini Enterprise’i. Küsige Geminilt sirvimise ajal mida tahes – saate vastuseid, mis põhinevad teie organisatsiooni failidel ja teenustel.</translation>
 <translation id="8657393004602556571">Kas soovite tagasisidest loobuda?</translation>
 <translation id="865857184419171576">Subtiitrite tõlkekeel</translation>
 <translation id="865936634714975126">Lehe laadimisel tüüpide valimiseks lisage URL-ile päringu parameetrid. Näide: chrome://device-log/?types=Bluetooth,USB</translation>
@@ -7178,7 +7172,6 @@ See võib hõlmata teavet installitud tarkvara, failide, teie brauseri, seadme o
 <translation id="8863753581171631212">Ava link uues rakenduses <ph name="APP" /></translation>
 <translation id="8864055848767439877">Vahelehe <ph name="TAB_NAME" /> jagamine rakenduses <ph name="APP_NAME" /></translation>
 <translation id="8864104359314908853">Teie parool salvestati</translation>
-<translation id="8865924457197342642">Gemini Enterprise pole enam saadaval</translation>
 <translation id="8866424952450451412">Hallake oma kohandatud töövooge, mida toetab</translation>
 <translation id="8867102760244540173">Otsing vahelehtedelt …</translation>
 <translation id="8867568208303837180">Saatmine ...</translation>

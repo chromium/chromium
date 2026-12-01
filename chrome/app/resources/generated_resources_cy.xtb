@@ -218,7 +218,6 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="1215411991991485844">Ychwanegwyd ap cefndir newydd</translation>
 <translation id="121586831132481915">Diffodd tabiau ehangu awtomatig</translation>
 <translation id="1216628023580643945">Rhowch enw i'ch sgil</translation>
-<translation id="1216649545251458081">Gallwch barhau i ddefnyddio Gemini yn Chrome, ond ni fydd bellach yn dod o hyd i wybodaeth a reolir gan eich sefydliad nac yn cyfeirio ati. Mae'n bosib na fydd eich hanes sgwrsio yn cael ei drosglwyddo.</translation>
 <translation id="1216891999012841486">Dysgu rhagor am ddatrys gwallau diweddaru</translation>
 <translation id="1217117837721346030">Lawrlwytho ffeil amheus</translation>
 <translation id="1217437913373100941">Tab newydd yn <ph name="GROUP_NAME" /></translation>
@@ -805,7 +804,6 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="1871131409931646355">Hanes Lawrlwytho Llawn</translation>
 <translation id="1872846000961079826">Yn ystod y newid cyfrinair, anfonir cynnwys o dudalennau cyfrinair a gwybodaeth gysylltiedig i Google a gall bodau dynol eu hadolygu i wella ansawdd y nodwedd hon</translation>
 <translation id="1873513359268939357">Calendr Outlook</translation>
-<translation id="1873841881061248761">Mae eich sefydliad wedi diweddaru polisïau ac yn gofyn i chi ail-lansio Chrome i barhau i ddefnyddio Gemini Enterprise yn Chrome</translation>
 <translation id="1873920700418191231">Caniatáu caniatâd eto ar gyfer <ph name="WEBSITE" /></translation>
 <translation id="1874248162548993294">Caniateir i ddangos unrhyw hysbysebion</translation>
 <translation id="1874972853365565008">{NUM_TABS,plural, =1{Symud tab i ffenestr arall}zero{Symud tabiau i ffenestr arall}two{Symud tabiau i ffenestr arall}few{Symud tabiau i ffenestr arall}many{Symud tabiau i ffenestr arall}other{Symud tabiau i ffenestr arall}}</translation>
@@ -1238,7 +1236,7 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="2348729153658512593"><ph name="WINDOW_TITLE" /> - Gofynnwyd am ganiatâd, pwyswch Ctrl + Forward i ymateb</translation>
 <translation id="2349610121459545414">Parhau i ganiatáu i'r wefan hon gael mynediad at eich lleoliad</translation>
 <translation id="2350133097354918058">Ail-lwythwyd</translation>
-<translation id="2351165193188463938">Rydych bellach yn pori gyda Gemini Enterprise</translation>
+<translation id="2350411688004301551">Newid i Gemini Enterprise</translation>
 <translation id="2352662711729498748">&lt; 1 MB</translation>
 <translation id="2353297238722298836">Caniateir y camera a'r meicroffon</translation>
 <translation id="2353682139907904963">Pinio estyniadau newydd i'r Bar Offer</translation>
@@ -5442,7 +5440,6 @@ Mae gennych # cyfrinair arall sydd wedi'u darganfod. Mae Rheolwr Cyfrineiriau Go
 <translation id="6934597021412437058">Gallwch nawr ddefnyddio gwedd hollt i gymharu, amldasgio, a rhagor</translation>
 <translation id="6941514251635934269">Gofyn am y ddogfen hon</translation>
 <translation id="694168622559714949">Mae eich gweinyddwr wedi gosod iaith ddiofyn na ellir ei haddasu.</translation>
-<translation id="6941953303876950920">Mae angen ail-lansio i barhau i bori gyda Gemini</translation>
 <translation id="6943803108751887058">Pwyswch Escape i gau</translation>
 <translation id="6944854424004126054">Adfer ffenestr</translation>
 <translation id="6945221475159498467">Dewis</translation>
@@ -6276,7 +6273,6 @@ Gall hyn gynnwys gwybodaeth am feddalwedd sydd wedi'i gosod, ffeiliau, eich porw
 <translation id="7876243839304621966">Tynnu pob un</translation>
 <translation id="7877212753140190672">Gofyn am y llun hwn</translation>
 <translation id="7877451762676714207">Gwall gweinydd anhysbys. Rhowch gynnig arall arni, neu cysylltwch â gweinyddwr y gweinydd.</translation>
-<translation id="7878848322697986074">Nid yw Gemini Enterprise ar gael ar gyfer Gemini yn Chrome</translation>
 <translation id="7879631849810108578">Wedi gosod llwybr byr: <ph name="IDS_SHORT_SET_COMMAND" /></translation>
 <translation id="788453346724465748">Wrthi'n llwytho gwybodaeth cyfrif...</translation>
 <translation id="7887174313503389866">Cymerwch daith dywysedig o reolyddion diogelwch a phreifatrwydd allweddol. Am ragor o opsiynau, ewch i osodiadau unigol.</translation>
@@ -6692,7 +6688,6 @@ Cadwch eich ffeil allwedd mewn man diogel. Bydd ei hangen arnoch i greu fersiyna
 <translation id="8323317289166663449">Darllen a newid eich holl ddata ar eich cyfrifiadur a phob gwefan</translation>
 <translation id="8323518750352551353">Gwahanu pori?</translation>
 <translation id="8323744572398547859">I gael eich tabiau o'ch dyfeisiau eraill, mewngofnodwch a chysoni hanes. Byddwch hefyd yn cael eich cyfrineiriau a rhagor ar eich holl ddyfeisiau. Gallwch stopio cysoni unrhyw bryd yn y gosodiadau. Gall Google bersonoleiddio Search a gwasanaethau eraill yn seiliedig ar eich hanes.</translation>
-<translation id="8324035203198677529">Mae eich sefydliad wedi diffodd Gemini Enterprise yn Chrome. Gallwch barhau i ddefnyddio Gemini yn Chrome, ond ni fydd bellach yn dod o hyd i wybodaeth a reolir gan eich sefydliad nac yn cyfeirio ati. Mae'n bosib na fydd eich hanes sgwrsio yn cael ei drosglwyddo.</translation>
 <translation id="8325413836429495820">Ni chaniateir gweld eich clipfwrdd</translation>
 <translation id="8326478304147373412">PKCS #7, cadwyn tystysgrifau</translation>
 <translation id="8327386430364625757">Ffont mathemategol</translation>
@@ -6992,7 +6987,6 @@ Cadwch eich ffeil allwedd mewn man diogel. Bydd ei hangen arnoch i greu fersiyna
 <translation id="8651806635673244884">Gallwch symud eich tabiau yn ôl i'r brig trwy dde-glicio unrhyw dab a dewis “Dangos tabiau'n llorweddol”</translation>
 <translation id="8652400352452647993">Gwall estyniad pecyn</translation>
 <translation id="8654151524613148204">Mae'r ffeil yn rhy fawr i'ch cyfrifiadur ei thrin. Ymddiheuriadau.</translation>
-<translation id="8654872240409864765">Mae eich sefydliad wedi sefydlu Gemini Enterprise yn Chrome. Gofynnwch i Gemini am unrhyw beth wrth i chi bori, a chael atebion wedi'u seilio ar ffeiliau a gwasanaethau ar draws eich sefydliad.</translation>
 <translation id="8657393004602556571">Ydych chi am gael gwared ar yr adborth?</translation>
 <translation id="865857184419171576">Cyfieithu capsiynau i</translation>
 <translation id="865936634714975126">Ychwanegu paramedr ymholiad yn yr URL i ddewis mathau ar lwyth tudalen. Enghraifft: chrome://device-log/?types=Bluetooth,USB</translation>
@@ -7196,7 +7190,6 @@ Gall hyn gynnwys gwybodaeth am feddalwedd sydd wedi'i gosod, ffeiliau, eich porw
 <translation id="8863753581171631212">Agor dolen mewn <ph name="APP" /> newydd</translation>
 <translation id="8864055848767439877">Wrthi'n rhannu <ph name="TAB_NAME" /> i <ph name="APP_NAME" /></translation>
 <translation id="8864104359314908853">Mae eich cyfrinair wedi'i gadw</translation>
-<translation id="8865924457197342642">Nid yw Gemini Enterprise ar gael mwyach</translation>
 <translation id="8866424952450451412">Rheoli eich llifau gwaith personol a bwerir gan</translation>
 <translation id="8867102760244540173">Chwilio tabiau...</translation>
 <translation id="8867568208303837180">Wrthi'n anfon yr arian...</translation>

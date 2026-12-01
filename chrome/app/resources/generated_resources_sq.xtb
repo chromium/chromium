@@ -218,7 +218,6 @@ Kontrolloji fjalëkalimet e tua në çdo kohë te <ph name="GOOGLE_PASSWORD_MANA
 <translation id="1215411991991485844">U shtua një aplikacion i ri i sfondit</translation>
 <translation id="121586831132481915">Çaktivizo zgjerimin automatik të skedave</translation>
 <translation id="1216628023580643945">Jepi një emër aftësisë sate</translation>
-<translation id="1216649545251458081">Mund të vazhdosh të përdorësh Gemini në Chrome, por ai nuk do të gjejë apo referojë më informacione të menaxhuara nga organizata jote. Historiku yt i bisedës mund të mos bartet.</translation>
 <translation id="1216891999012841486">Mëso më shumë rreth rregullimit të gabimeve të përditësimit</translation>
 <translation id="1217117837721346030">Shkarko skedarin e dyshimtë</translation>
 <translation id="1217437913373100941">Skedë e re në grupin "<ph name="GROUP_NAME" />"</translation>
@@ -794,7 +793,6 @@ Kontrolloji fjalëkalimet e tua në çdo kohë te <ph name="GOOGLE_PASSWORD_MANA
 <translation id="1871131409931646355">Historiku i plotë i shkarkimeve</translation>
 <translation id="1872846000961079826">Gjatë ndryshimit të fjalëkalimit, përmbajtjet nga faqet e fjalëkalimeve dhe informacionet përkatëse dërgohen te Google dhe mund të shqyrtohen nga njerëz për të përmirësuar cilësinë e kësaj veçorie</translation>
 <translation id="1873513359268939357">Kalendari i Outlook</translation>
-<translation id="1873841881061248761">Organizata jote ka përditësuar politikat dhe kërkon që të nisësh sërish Chrome për të vazhduar të përdorësh Gemini Enterprise në Chrome</translation>
 <translation id="1873920700418191231">Lejo përsëri lejet për <ph name="WEBSITE" /></translation>
 <translation id="1874248162548993294">Lejohen të shfaqin çdo reklamë</translation>
 <translation id="1874972853365565008">{NUM_TABS,plural, =1{Zhvendose skedën në një dritare të re}other{Zhvendosi skedat në një dritare të re}}</translation>
@@ -1224,7 +1222,7 @@ Për ndihmë lidhur me zgjidhjen e problemeve të transmetimit, drejtohu te <ph 
 <translation id="2348729153658512593"><ph name="WINDOW_TITLE" /> - Kërkohet leje, shtyp Ctrl + Përpara për t'u përgjigjur</translation>
 <translation id="2349610121459545414">Vazhdo ta lejosh këtë sajt që të ketë qasje te vendndodhja jote</translation>
 <translation id="2350133097354918058">U ringarkua</translation>
-<translation id="2351165193188463938">Tani po shfleton me Gemini Enterprise</translation>
+<translation id="2350411688004301551">Kalo te Gemini Enterprise</translation>
 <translation id="2352662711729498748">&lt; 1 MB</translation>
 <translation id="2353297238722298836">Kamera dhe mikrofoni lejohen</translation>
 <translation id="2353682139907904963">Gozhdo shtesat e reja te "Shiriti i veglave"</translation>
@@ -5417,7 +5415,6 @@ Ke edhe # fjalëkalime të tjera të komprometuara. "Menaxheri i fjalëkalimeve 
 <translation id="6934597021412437058">Tani mund të përdorësh pamjen e ndarë për të krahasuar, për të kryer shumë detyra dhe më shumë</translation>
 <translation id="6941514251635934269">Pyet për këtë dokument</translation>
 <translation id="694168622559714949">Administratori yt ka caktuar një gjuhë të parazgjedhur e cila nuk mund të modifikohet.</translation>
-<translation id="6941953303876950920">Nevojitet ta nisësh sërish për të vazhduar shfletimin me Gemini</translation>
 <translation id="6943803108751887058">Shtyp Escape për ta mbyllur</translation>
 <translation id="6944854424004126054">Restauro dritaren</translation>
 <translation id="6945221475159498467">Përzgjidhe</translation>
@@ -6251,7 +6248,6 @@ Kjo mund të përfshijë informacione për softuerët e instaluar, skedarët, sh
 <translation id="7876243839304621966">Hiqi të gjitha</translation>
 <translation id="7877212753140190672">Pyet "Rreth këtij imazhi"</translation>
 <translation id="7877451762676714207">Gabim i panjohur në server. Provo sërish më vonë ose kontakto me administratorin e serverit.</translation>
-<translation id="7878848322697986074">Gemini Enterprise nuk ofrohet për Gemini në Chrome</translation>
 <translation id="7879631849810108578">Shkurtorja u vendos: <ph name="IDS_SHORT_SET_COMMAND" /></translation>
 <translation id="788453346724465748">Informacionet e llogarisë po ngarkohen...</translation>
 <translation id="7887174313503389866">Bëj një turne udhëzues për kontrollet kryesore të privatësisë dhe sigurisë. Për më shumë opsione, shko te cilësimet individuale.</translation>
@@ -6667,7 +6663,6 @@ Mbaje skedarin e çelësit tënd në një vend të sigurt. Do të të duhet për
 <translation id="8323317289166663449">Lexo dhe ndrysho të gjitha të dhënat në kompjuterin tënd dhe të gjitha uebsajtet</translation>
 <translation id="8323518750352551353">Të ndahet shfletimi?</translation>
 <translation id="8323744572398547859">Për të marrë skedat nga pajisjet e tua të tjera, identifikohu dhe sinkronizo historikun. Do të marrësh gjithashtu fjalëkalimet dhe më shumë në të gjitha pajisjet e tua. Mund ta ndalosh sinkronizimin në çdo kohë te cilësimet. Google mund t'i personalizojë "Kërko" dhe shërbimet e tjera bazuar në historikun tënd.</translation>
-<translation id="8324035203198677529">Organizata jote ka çaktivizuar Gemini Enterprise në Chrome. Mund të vazhdosh të përdorësh Gemini në Chrome, por ai nuk do të gjejë apo referojë më informacione të menaxhuara nga organizata jote. Historiku yt i bisedës mund të mos bartet.</translation>
 <translation id="8325413836429495820">Nuk lejohen të shikojnë kujtesën e fragmenteve</translation>
 <translation id="8326478304147373412">PKCS #7, zinxhiri i certifikatës</translation>
 <translation id="8327386430364625757">Font matematikor</translation>
@@ -6967,7 +6962,6 @@ Mbaje skedarin e çelësit tënd në një vend të sigurt. Do të të duhet për
 <translation id="8651806635673244884">Mund t'i zhvendosësh skedat përsëri në krye duke klikuar me butonin djathtas te çdo skedë dhe duke zgjedhur "Shfaq skedat horizontalisht"</translation>
 <translation id="8652400352452647993">Gabim i shtesës së paketës</translation>
 <translation id="8654151524613148204">Skedari është tepër i madh për t'u përdorur nga kompjuteri yt. Na vjen keq.</translation>
-<translation id="8654872240409864765">Organizata jote ka konfiguruar Gemini Enterprise në Chrome. Pyet Gemini për çdo gjë ndërsa shfleton dhe merr përgjigje të bazuara në skedarët dhe shërbimet në organizatën tënde.</translation>
 <translation id="8657393004602556571">Dëshiron të heqësh komentin?</translation>
 <translation id="865857184419171576">Përkthe titrat në</translation>
 <translation id="865936634714975126">Shto një parametër të kërkesës në URL për të zgjedhur llojet pas ngarkimit të faqes. Shembull: chrome://device-log/?types=Bluetooth,USB</translation>
@@ -7171,7 +7165,6 @@ Kjo mund të përfshijë informacione për softuerët e instaluar, skedarët, sh
 <translation id="8863753581171631212">Hape lidhjen në dritaren e re të <ph name="APP" /></translation>
 <translation id="8864055848767439877">Po ndahet <ph name="TAB_NAME" /> te <ph name="APP_NAME" /></translation>
 <translation id="8864104359314908853">Fjalëkalimi yt u ruajt</translation>
-<translation id="8865924457197342642">Gemini Enterprise nuk disponohet më</translation>
 <translation id="8866424952450451412">Menaxho flukset e personalizuara të punës të mundësuara nga</translation>
 <translation id="8867102760244540173">Kërko skedat...</translation>
 <translation id="8867568208303837180">Po dërgohet...</translation>

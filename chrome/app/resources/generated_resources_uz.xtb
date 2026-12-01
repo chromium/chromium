@@ -218,7 +218,6 @@ Parollarni istalgan vaqtda <ph name="GOOGLE_PASSWORD_MANAGER" /> orqali tekshiri
 <translation id="1215411991991485844">Yangi orqa fon ilovasi qo‘shildi</translation>
 <translation id="121586831132481915">Varaqlar avtomatik yoyilmasin</translation>
 <translation id="1216628023580643945">Koʻnikmani nomlang</translation>
-<translation id="1216649545251458081">Chrome ichida Gemini ishlatishda davom etishingiz mumkin, biroq u endi tashkilotingizga tegishli maʼlumotlarni qidirmaydi va ularga tayanmaydi. Chat tarixingiz saqlanib qolmasligi mumkin.</translation>
 <translation id="1216891999012841486">Yangilanish xatolarini tuzatish haqida batafsil</translation>
 <translation id="1217117837721346030">Shubhali faylni yuklab olish</translation>
 <translation id="1217437913373100941"><ph name="GROUP_NAME" /> guruhida yangi varaq</translation>
@@ -797,7 +796,6 @@ Parollarni istalgan vaqtda <ph name="GOOGLE_PASSWORD_MANAGER" /> orqali tekshiri
 <translation id="1871131409931646355">Toʻliq yuklab olish tarixi</translation>
 <translation id="1872846000961079826">Parolni oʻzgartirish vaqtida parol sahifalaridagi kontent va tegishli maʼlumotlar Googlega yuboriladi va bu funksiya sifatini yaxshilash uchun xodimlar tomonidan tekshirilishi mumkin</translation>
 <translation id="1873513359268939357">Outlook Taqvim</translation>
-<translation id="1873841881061248761">Tashkilotingiz siyosatlari yangilandi. Chromeda Gemini Enterprise ishlatishda davom etish uchun brauzerni qayta ishga tushirishingiz kerak</translation>
 <translation id="1873920700418191231"><ph name="WEBSITE" /> uchun yana ruxsat berish</translation>
 <translation id="1874248162548993294">Reklama chiqarishga ruxsat berilgan</translation>
 <translation id="1874972853365565008">{NUM_TABS,plural, =1{Varaqni boshqa oynaga olish}other{Varaqlarni boshqa oynaga olish}}</translation>
@@ -1230,7 +1228,7 @@ Parollarni istalgan vaqtda <ph name="GOOGLE_PASSWORD_MANAGER" /> orqali tekshiri
 <translation id="2348729153658512593"><ph name="WINDOW_TITLE" /> – Ruxsat talabi keldi, javob berish uchun Ctrl + Forward tugmalarini bosing</translation>
 <translation id="2349610121459545414">Sayt joylashuvingiz axbortidan foydalanishda davom etaversin</translation>
 <translation id="2350133097354918058">Qayta ishga tushirildi</translation>
-<translation id="2351165193188463938">Hozir sahifalarni Gemini Enterprise yordamida kezyapsiz</translation>
+<translation id="2350411688004301551">Gemini Enterprisega almashtirish</translation>
 <translation id="2352662711729498748">&lt; 1 MB</translation>
 <translation id="2353297238722298836">Kamera va mikrofondan foydalanish mumkin</translation>
 <translation id="2353682139907904963">Yangi kengaytmalarni Asboblar paneliga mahkamlash</translation>
@@ -5423,7 +5421,6 @@ Yana # ta oshkor qilingan parollaringiz bor. Google Parollar menejeri ularni hoz
 <translation id="6934597021412437058">Endi ajratilgan rejimda taqqoslash, bir necha vazifalar va boshqalarni bajarish oson</translation>
 <translation id="6941514251635934269">Bu hujjat haqida soʻrash</translation>
 <translation id="694168622559714949">Administrator asosiy tilni sozlagan va uni oʻzgartirish imkonsiz.</translation>
-<translation id="6941953303876950920">Gemini bilan ishlashda davom etish uchun brauzerni qayta ishga tushiring</translation>
 <translation id="6943803108751887058">Yopish uchun Escape tugmasini bosing</translation>
 <translation id="6944854424004126054">Oynani qayta tiklash</translation>
 <translation id="6945221475159498467">Tanlash</translation>
@@ -6257,7 +6254,6 @@ Bu axborotga oʻrnatilgan dasturlar, fayllar, brauzer, qurilmadagi operatsion ti
 <translation id="7876243839304621966">Hammasini olib tashlash</translation>
 <translation id="7877212753140190672">Bu rasm haqida savol berish</translation>
 <translation id="7877451762676714207">Serverda noma’lum xato. Qayta urinib ko‘ring yoki administrator bilan bog‘laning.</translation>
-<translation id="7878848322697986074">Chrome ichida Gemini uchun Gemini Enterprise mavjud emas</translation>
 <translation id="7879631849810108578">Tugmalar birikmasi kiritildi: <ph name="IDS_SHORT_SET_COMMAND" /></translation>
 <translation id="788453346724465748">Hisob axboroti yuklanmoqda...</translation>
 <translation id="7887174313503389866">Asosiy maxfiylik va xavfsizlik boshqaruvi elementlari bilan tanishib chiqing. Boshqa parametrlar uchun alohida sozlamalarni oching.</translation>
@@ -6673,7 +6669,6 @@ Kalit faylini ishonchli joyda saqlang. U kengaytmaning yangi versiyalarini yarat
 <translation id="8323317289166663449">Kompyuter va barcha saytlardagi maʼlumotlaringizni oʻqish va oʻzgartirish</translation>
 <translation id="8323518750352551353">Brauzer profillari ajratilsinmi?</translation>
 <translation id="8323744572398547859">Boshqa qurilmalardagi varaqlarni olish uchun hisobga kiring va tarixni sinxronlang. Shuningdek, parollar va boshqa maʼlumotlardan barcha qurilmalarda foydalana olasiz. Sinxronlashni istalgan vaqt sozlamalar orqali toʻxtatish mumkin. Brauzer tarixi asosida Google Qidiruv va boshqa xizmatlarni moslashtirishi mumkin.</translation>
-<translation id="8324035203198677529">Tashkilotingiz Chrome ichida Gemini Enterprise xizmatini faolsizlantirgan. Chrome ichida Gemini ishlatishda davom etishingiz mumkin, biroq u endi tashkilotingizga tegishli maʼlumotlarni qidirmaydi va ularga tayanmaydi. Chat tarixingiz saqlanib qolmasligi mumkin.</translation>
 <translation id="8325413836429495820">Vaqtinchalik xotirani koʻrish taqiqlangan</translation>
 <translation id="8326478304147373412">PKCS #7, sertifikat zanjiri</translation>
 <translation id="8327386430364625757">Matematik shrift</translation>
@@ -6973,7 +6968,6 @@ Kalit faylini ishonchli joyda saqlang. U kengaytmaning yangi versiyalarini yarat
 <translation id="8651806635673244884">Istalgan varaq ustiga oʻng klikni bosib, “Varaqlarni gorizontal koʻrsatish” bandini tanlash orqali varaqlarni yuqoriga qaytarish mumkin</translation>
 <translation id="8652400352452647993">Kengaytmani arxivlash xatoligi</translation>
 <translation id="8654151524613148204">Kechirasiz, kompyuteringizda bu faylni saqlash uchun yetarli joy yo‘q.</translation>
-<translation id="8654872240409864765">Tashkilotingiz Chrome ichida Gemini Enterprise xizmatini sozlagan. Internetni kezish davomida Ask Gemini orqali istalgan narsani soʻrang va tashkilotingizdagi fayllar hamda xizmatlarga asoslangan aniq javoblarni oling.</translation>
 <translation id="8657393004602556571">Fikr-mulohaza yuborish bekor qilinsinmi?</translation>
 <translation id="865857184419171576">Izoh tarjima qilinadigan til</translation>
 <translation id="865936634714975126">Sahifani yuklashda turlarni tanlash uchun URL manzilga soʻrov parametrini qoʻshing. Misol: chrome://device-log/?types=Bluetooth,USB</translation>
@@ -7177,7 +7171,6 @@ Bu axborotga oʻrnatilgan dasturlar, fayllar, brauzer, qurilmadagi operatsion ti
 <translation id="8863753581171631212">Havolani yangi <ph name="APP" /> dasturida ochish</translation>
 <translation id="8864055848767439877"><ph name="TAB_NAME" /> sahifasi <ph name="APP_NAME" /> ilovasiga ulashilmoqda</translation>
 <translation id="8864104359314908853">Parolingiz saqlandi</translation>
-<translation id="8865924457197342642">Gemini Enterprise endi ishlamaydi</translation>
 <translation id="8866424952450451412">Maxsus ish jarayonlarini boshqaring</translation>
 <translation id="8867102760244540173">Varaqlardan qidirish...</translation>
 <translation id="8867568208303837180">Yuborilmoqda...</translation>

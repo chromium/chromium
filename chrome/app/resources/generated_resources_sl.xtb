@@ -218,7 +218,6 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="1215411991991485844">Dodan je nov program, ki se izvaja v ozadju</translation>
 <translation id="121586831132481915">Izklop samodejnega razširjanja zavihkov</translation>
 <translation id="1216628023580643945">Poimenujte veščino</translation>
-<translation id="1216649545251458081">Geminija v Chromu lahko še naprej uporabljate, vendar ne bo več iskal ali navajal podatkov, ki jih upravlja vaša organizacija. Zgodovina klepeta se morda ne bo prenesla.</translation>
 <translation id="1216891999012841486">Preberite več o odpravljanju napak posodobitev.</translation>
 <translation id="1217117837721346030">Prenos sumljive datoteke</translation>
 <translation id="1217437913373100941">Nov zavihek v skupini <ph name="GROUP_NAME" /></translation>
@@ -804,7 +803,6 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="1871131409931646355">Celotna zgodovina prenosov</translation>
 <translation id="1872846000961079826">Med spreminjanjem gesla se vsebina s strani z gesli in povezani podatki pošiljajo Googlu in jih lahko pregledajo pregledovalci zaradi izboljšanja kakovosti te funkcije</translation>
 <translation id="1873513359268939357">Koledar v Outlooku</translation>
-<translation id="1873841881061248761">Vaša organizacija je posodobila pravilnike in zahteva, da znova zaženete Chrome, če želite še naprej uporabljati Geminija Enterprise v Chromu</translation>
 <translation id="1873920700418191231">Znova omogočite dovoljenja za <ph name="WEBSITE" /></translation>
 <translation id="1874248162548993294">Dovoljeno je prikazovanje oglasov</translation>
 <translation id="1874972853365565008">{NUM_TABS,plural, =1{Premakni zavihek v drugo okno}one{Premakni zavihke v drugo okno}two{Premakni zavihke v drugo okno}few{Premakni zavihke v drugo okno}other{Premakni zavihke v drugo okno}}</translation>
@@ -1236,7 +1234,7 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="2348729153658512593"><ph name="WINDOW_TITLE" /> – Zahtevano je dovoljenje; pritisnite Ctrl + tipko za naprej, če se želite odzvati.</translation>
 <translation id="2349610121459545414">Še naprej omogoči temu spletnemu mestu dostop do lokacije</translation>
 <translation id="2350133097354918058">Znova naložena</translation>
-<translation id="2351165193188463938">Zdaj brskate z Geminijem Enterprise</translation>
+<translation id="2350411688004301551">Preklopi na Gemini Enterprise</translation>
 <translation id="2352662711729498748">&lt; 1 MB</translation>
 <translation id="2353297238722298836">Kamera in mikrofon sta dovoljena</translation>
 <translation id="2353682139907904963">Pripnite nove razširitve v orodno vrstico</translation>
@@ -5438,7 +5436,6 @@ Imate še # ogroženih gesel. Googlov upravitelj gesel priporoča, da takoj prev
 <translation id="6934597021412437058">Zdaj lahko z razdeljenim pogledom primerjate, opravljate več opravil hkrati in drugo</translation>
 <translation id="6941514251635934269">Vprašajte o tem dokumentu</translation>
 <translation id="694168622559714949">Skrbnik je nastavil privzeti jezik, ki ga ni mogoče spremeniti.</translation>
-<translation id="6941953303876950920">Za nadaljevanje brskanja z Geminijem je potreben vnovični zagon</translation>
 <translation id="6943803108751887058">Pritisnite tipko Esc, če želite zapreti</translation>
 <translation id="6944854424004126054">Obnovi okno</translation>
 <translation id="6945221475159498467">Izberi</translation>
@@ -6273,7 +6270,6 @@ To lahko vključuje podatke o nameščeni programski opremi, datotekah, brskalni
 <translation id="7876243839304621966">Odstrani vse</translation>
 <translation id="7877212753140190672">Vprašajte o tej sliki</translation>
 <translation id="7877451762676714207">Neznana napaka strežnika. Poskusite znova ali se obrnite na skrbnika strežnika.</translation>
-<translation id="7878848322697986074">Gemini Enterprise ni na voljo za Geminija v Chromu</translation>
 <translation id="7879631849810108578">Bližnjica je nastavljena: <ph name="IDS_SHORT_SET_COMMAND" /></translation>
 <translation id="788453346724465748">Nalaganje podatkov o računu …</translation>
 <translation id="7887174313503389866">Oglejte si vodeno predstavitev ključnih kontrolnikov zasebnosti in varnosti. Če želite več možnosti, odprite posamezne nastavitve.</translation>
@@ -6689,7 +6685,6 @@ Datoteko s ključem shranite na varnem. Potrebovali jo boste za izdelavo novih r
 <translation id="8323317289166663449">Branje in spreminjanje vseh vaših podatkov v računalniku in na vseh spletnih mestih</translation>
 <translation id="8323518750352551353">Ločeno brskanje?</translation>
 <translation id="8323744572398547859">Če želite dostopati do zavihkov iz drugih naprav, se prijavite in sinhronizirajte zgodovino. V vseh svojih napravah boste imeli na voljo tudi gesla in drugo. Sinhronizacijo lahko kadar koli ustavite v nastavitvah. Google lahko prilagodi Iskanje Google in druge storitve glede na vašo zgodovino.</translation>
-<translation id="8324035203198677529">Vaša organizacija je izklopila Geminija Enterprise v Chromu. Geminija v Chromu lahko še naprej uporabljate, vendar ne bo več iskal ali navajal podatkov, ki jih upravlja vaša organizacija. Zgodovina klepeta se morda ne bo prenesla.</translation>
 <translation id="8325413836429495820">Ni dovoljen ogled odložišča</translation>
 <translation id="8326478304147373412">PKCS #7, veriga potrdil</translation>
 <translation id="8327386430364625757">Matematična pisava</translation>
@@ -6989,7 +6984,6 @@ Datoteko s ključem shranite na varnem. Potrebovali jo boste za izdelavo novih r
 <translation id="8651806635673244884">Zavihke lahko premaknete nazaj na vrh tako, da z desnim gumbom kliknete kateri koli zavihek in izberete »Prikaži zavihke vodoravno«</translation>
 <translation id="8652400352452647993">Napaka pri pakiranju razširitve</translation>
 <translation id="8654151524613148204">Datoteka je prevelika in je računalnik ne more obdelati. Oprostite.</translation>
-<translation id="8654872240409864765">Vaša organizacija je nastavila Geminija Enterprise v Chromu. Med brskanjem vprašajte Geminija o čemer koli in prejmite odgovore, ki temeljijo na datotekah in storitvah v vaši organizaciji.</translation>
 <translation id="8657393004602556571">Ali želite zavreči povratne informacije?</translation>
 <translation id="865857184419171576">Prevajanje podnapisov v:</translation>
 <translation id="865936634714975126">V URL dodajte parameter poizvedbe, da izberete vrste ob nalaganju strani. Primer: chrome://device-log/?types=Bluetooth,USB</translation>
@@ -7193,7 +7187,6 @@ To lahko vključuje podatke o nameščeni programski opremi, datotekah, brskalni
 <translation id="8863753581171631212">Odpiranje povezave v novem oknu aplikacije <ph name="APP" /></translation>
 <translation id="8864055848767439877">Deljenje zavihka <ph name="TAB_NAME" /> z aplikacijo <ph name="APP_NAME" /></translation>
 <translation id="8864104359314908853">Geslo je shranjeno</translation>
-<translation id="8865924457197342642">Gemini Enterprise ni več na voljo</translation>
 <translation id="8866424952450451412">Upravljanje potekov dela po meri, ki uporabljajo tehnologijo</translation>
 <translation id="8867102760244540173">Iskanje zavihkov …</translation>
 <translation id="8867568208303837180">Pošiljanje ...</translation>

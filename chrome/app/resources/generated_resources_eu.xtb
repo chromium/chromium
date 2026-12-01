@@ -218,7 +218,6 @@ Egiaztatu pasahitzak <ph name="GOOGLE_PASSWORD_MANAGER" /> zerbitzuan.</translat
 <translation id="1215411991991485844">Atzeko planoko beste aplikazio bat gehitu da</translation>
 <translation id="121586831132481915">Desaktibatu fitxak automatikoki zabaltzeko eginbidea</translation>
 <translation id="1216628023580643945">Eman izen bat gaitasunari</translation>
-<translation id="1216649545251458081">Chrome-ko Gemini erabiltzen jarrai dezakezu, baina aurrerantzean ez du bilatuko edo erreferentzia gisa erabiliko zure erakundeak kudeatutako informazioa. Baliteke elkarrizketa-historia ez mantentzea.</translation>
 <translation id="1216891999012841486">Lortu eguneratze-erroreak konpontzeari buruzko informazio gehiago</translation>
 <translation id="1217117837721346030">Deskargatu fitxategi susmagarria</translation>
 <translation id="1217437913373100941"><ph name="GROUP_NAME" /> taldeko fitxa berria</translation>
@@ -794,7 +793,6 @@ Egiaztatu pasahitzak <ph name="GOOGLE_PASSWORD_MANAGER" /> zerbitzuan.</translat
 <translation id="1871131409931646355">Deskargen historia osoa</translation>
 <translation id="1872846000961079826">Pasahitzak aldatzeko prozesuan, pasahitzak idazteko orrien edukia eta erlazionatutako informazioa Google-ri bidaltzen zaizkio, eta batzuetan gizakiek berrikusten dituzte eginbidearen kalitatea hobetzeko</translation>
 <translation id="1873513359268939357">Outlook-en egutegia</translation>
-<translation id="1873841881061248761">Zure erakundeak gidalerroak eguneratu ditu, eta Chrome berriro exekutatzeko behar duzu Chrome-n Gemini Enterprise erabiltzen jarraitzeko</translation>
 <translation id="1873920700418191231">Eman baimenak berriro <ph name="WEBSITE" /> webguneari</translation>
 <translation id="1874248162548993294">Edozein iragarki erakuts dezakete</translation>
 <translation id="1874972853365565008">{NUM_TABS,plural, =1{Eraman fitxa beste leiho batera}other{Eraman fitxak beste leiho batera}}</translation>
@@ -1221,7 +1219,7 @@ Egiaztatu pasahitzak <ph name="GOOGLE_PASSWORD_MANAGER" /> zerbitzuan.</translat
 <translation id="2348729153658512593"><ph name="WINDOW_TITLE" />. Baimena eskatu da. Erantzuteko, sakatu Kontrol eta Aurrera.</translation>
 <translation id="2349610121459545414">Jarraitu baimena ematen webguneari kokapena atzitzeko</translation>
 <translation id="2350133097354918058">Kargatu da berriro</translation>
-<translation id="2351165193188463938">Gemini Enterprise-rekin arakatzen ari zara orain</translation>
+<translation id="2350411688004301551">Aldatu Gemini Enterprise-ra</translation>
 <translation id="2352662711729498748">&lt; 1 MB</translation>
 <translation id="2353297238722298836">Kamera eta mikrofonoa erabil daitezke</translation>
 <translation id="2353682139907904963">Ainguratu luzapen berriak tresna-barran</translation>
@@ -5389,7 +5387,6 @@ Arriskuan dauden # pasahitz gehiago dauzkazu. Google-ren Pasahitz-kudeatzailea z
 <translation id="6934597021412437058">Orain, ikuspegi zatitua erabil dezakezu gauzak alderatzeko, zeregin bat baino gehiago aldi berean exekutatzeko eta abarretarako</translation>
 <translation id="6941514251635934269">Galdetu dokumentu honi buruz</translation>
 <translation id="694168622559714949">Administratzaileak hizkuntza bat lehenetsi du eta ezin da aldatu.</translation>
-<translation id="6941953303876950920">Berriro exekutatu behar da Gemini-rekin arakatzen jarraitzeko</translation>
 <translation id="6943803108751887058">Ixteko, sakatu Ihes</translation>
 <translation id="6944854424004126054">Leheneratu leihoa</translation>
 <translation id="6945221475159498467">Hautatu</translation>
@@ -6220,7 +6217,6 @@ Besteak beste, instalatutako softwareari, fitxategiei, arakatzaileari, sistema e
 <translation id="7876243839304621966">Kendu guztiak</translation>
 <translation id="7877212753140190672">Egin irudi honi buruzko galdera bat</translation>
 <translation id="7877451762676714207">Zerbitzariko errore ezezaguna. Saiatu berriro edo jarri harremanetan zerbitzariaren administratzailearekin.</translation>
-<translation id="7878848322697986074">Gemini Enterprise ez dago erabilgarri Chrome-ko Gemini-rako</translation>
 <translation id="7879631849810108578">Ezarri da lasterbidea: <ph name="IDS_SHORT_SET_COMMAND" /></translation>
 <translation id="788453346724465748">Kontuari buruzko informazioa kargatzen…</translation>
 <translation id="7887174313503389866">Egin pribatutasuna eta segurtasuna kontrolatzeko aukera garrantzitsuenei buruzko txango gidatu bat. Aukera gehiago ikusteko, joan ezarpen bakoitzera.</translation>
@@ -6635,7 +6631,6 @@ Gorde gakoen fitxategia leku seguru batean. Zure luzapenaren bertsio berriak sor
 <translation id="8323317289166663449">Ordenagailuan eta edozein webgunetan dauzkazun datu guztiak irakurri eta aldatu.</translation>
 <translation id="8323518750352551353">Arakatze-jarduerak bereizi nahi dituzu?</translation>
 <translation id="8323744572398547859">Beste gailuetako fitxak lortzeko, hasi saioa eta sinkronizatu historia. Pasahitzak eta datu gehiago ere izango dituzu gailu guztietan. Sinkronizatzeari uzteko, joan ezarpenetara. Baliteke Google-k Bilaketa eta beste zerbitzu batzuk pertsonalizatzea zure historiaren arabera.</translation>
-<translation id="8324035203198677529">Zure erakundeak Chrome-ko Gemini Enterprise desaktibatu du. Chrome-ko Gemini erabiltzen jarrai dezakezu, baina aurrerantzean ez du bilatuko edo erreferentzia gisa erabiliko zure erakundeak kudeatutako informazioa. Baliteke elkarrizketa-historia ez mantentzea.</translation>
 <translation id="8325413836429495820">Ezin dute ikusi arbela</translation>
 <translation id="8326478304147373412">PKCS #7, ziurtagiri-katea</translation>
 <translation id="8327386430364625757">Letra matematikoa</translation>
@@ -6935,7 +6930,6 @@ Gorde gakoen fitxategia leku seguru batean. Zure luzapenaren bertsio berriak sor
 <translation id="8651806635673244884">Fitxak berriro goialdera eramateko, egin klik eskuineko botoiarekin edozein fitxatan eta hautatu "Erakutsi fitxak horizontalki".</translation>
 <translation id="8652400352452647993">Paketearen luzapenaren errorea</translation>
 <translation id="8654151524613148204">Fitxategia handiegia da ordenagailuak kudeatu ahal izateko.</translation>
-<translation id="8654872240409864765">Zure erakundeak Chrome-ko Gemini Enterprise konfiguratu du. Galdetu Gemini-ri edozeri buruz arakatu ahala, eta lortu zure erakundeko fitxategi eta zerbitzuetan oinarritutako erantzunak.</translation>
 <translation id="8657393004602556571">Oharrak baztertu nahi dituzu?</translation>
 <translation id="865857184419171576">Itzuli azpitituluak hizkuntza honetara:</translation>
 <translation id="865936634714975126">Gehitu kontsulta-parametro bat URLan, orria kargatzean motak hautatzeko. Adibidea: chrome://device-log/?types=Bluetooth,USB</translation>
@@ -7139,7 +7133,6 @@ Besteak beste, instalatutako softwareari, fitxategiei, arakatzaileari, sistema e
 <translation id="8863753581171631212">Ireki esteka <ph name="APP" /> aplikazio berrian</translation>
 <translation id="8864055848767439877"><ph name="TAB_NAME" /> fitxa <ph name="APP_NAME" /> aplikazioarekin dago partekatuta</translation>
 <translation id="8864104359314908853">Gorde da pasahitza</translation>
-<translation id="8865924457197342642">Gemini Enterprise jada ez dago erabilgarri</translation>
 <translation id="8866424952450451412">Kudeatu honen teknologia darabilten fluxu pertsonalizatuak:</translation>
 <translation id="8867102760244540173">Bilatu fitxetan…</translation>
 <translation id="8867568208303837180">Bidaltzen…</translation>

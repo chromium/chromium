@@ -218,7 +218,6 @@
 <translation id="1215411991991485844">새 백그라운드 앱을 추가함</translation>
 <translation id="121586831132481915">탭 자동 펼치기 사용 중지</translation>
 <translation id="1216628023580643945">기능 이름 지정</translation>
-<translation id="1216649545251458081">Chrome의 Gemini를 계속 사용할 수 있지만, 더 이상 조직에서 관리하는 정보를 찾거나 참조하지 않습니다. 채팅 기록이 이전되지 않을 수 있습니다.</translation>
 <translation id="1216891999012841486">업데이트 오류 수정에 관해 자세히 알아보기</translation>
 <translation id="1217117837721346030">의심스러운 파일 다운로드</translation>
 <translation id="1217437913373100941"><ph name="GROUP_NAME" />에 새 탭</translation>
@@ -542,6 +541,7 @@
 <translation id="1594703455918849716">진단 페이지로 이동합니다.</translation>
 <translation id="1596286373007273895">사용 가능</translation>
 <translation id="1596780725094407793">- 하위 도메인 포함</translation>
+<translation id="1597359766734075461">휴대전화에서 북마크 가져오기</translation>
 <translation id="1598163867407640634"><ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" />의 계정으로 <ph name="SITE_ETLD_PLUS_ONE" /> 사이트를 사용하세요</translation>
 <translation id="1598233202702788831">관리자가 업데이트를 사용 중지했습니다.</translation>
 <translation id="1598293830962835699">필요할 때 빠르게 분할 뷰를 만들 수 있습니다.</translation>
@@ -804,7 +804,6 @@
 <translation id="1871131409931646355">전체 다운로드 기록</translation>
 <translation id="1872846000961079826">비밀번호를 변경하는 동안 비밀번호 페이지의 콘텐츠 및 관련 정보가 Google로 전송되며, 이 기능의 품질을 개선하기 위해 인적 검토자가 이를 검토할 수 있습니다.</translation>
 <translation id="1873513359268939357">Outlook 캘린더</translation>
-<translation id="1873841881061248761">조직에서 정책을 업데이트했으며 Chrome에서 Gemini Enterprise를 계속 사용하려면 Chrome을 다시 실행해야 합니다.</translation>
 <translation id="1873920700418191231"><ph name="WEBSITE" />에 대한 권한 다시 허용</translation>
 <translation id="1874248162548993294">모든 광고 표시가 허용됨</translation>
 <translation id="1874972853365565008">{NUM_TABS,plural, =1{탭을 다른 창으로 이동}other{탭을 다른 창으로 이동}}</translation>
@@ -1237,7 +1236,7 @@
 <translation id="2348729153658512593"><ph name="WINDOW_TITLE" /> - 권한 요청됨, Ctrl 키와 앞으로를 눌러 응답</translation>
 <translation id="2349610121459545414">이 사이트의 위치 액세스 계속 허용</translation>
 <translation id="2350133097354918058">새로고침 완료</translation>
-<translation id="2351165193188463938">현재 Gemini Enterprise로 탐색 중입니다</translation>
+<translation id="2350411688004301551">Gemini Enterprise로 전환</translation>
 <translation id="2352662711729498748">1MB 미만</translation>
 <translation id="2353297238722298836">카메라 및 마이크 허용됨</translation>
 <translation id="2353682139907904963">새 확장 프로그램을 툴바에 고정</translation>
@@ -3238,6 +3237,7 @@
 <translation id="4490798467014431984">이 사이트에서 확장 프로그램이 허용되지 않습니다.</translation>
 <translation id="4492265221907525667">이 새로운 실험용 기능을 사용하려면 로그인하세요.</translation>
 <translation id="449232563137139956">사이트에서는 일반적으로 이미지를 표시하여 온라인 상점 또는 뉴스 기사의 사진과 같은 삽화를 제공합니다.</translation>
+<translation id="4492544090316143330">휴대전화에서 비밀번호 가져오기</translation>
 <translation id="4493167769966437077">번역을 제공하지 않을 언어에서 <ph name="LANGUAGE_NAME" /> 삭제</translation>
 <translation id="4495002167047709180"><ph name="SITE" />에서 이 확장 프로그램을 허용하시겠습니까?</translation>
 <translation id="4500055235123625757">Gemini가 <ph name="LINK_BEGIN" />일부 웹사이트<ph name="LINK_END" />에서 사용자가 재생한 동영상 또는 오디오에 관한 질문에 답변할 수 있습니다.</translation>
@@ -5430,7 +5430,6 @@
 <translation id="6934597021412437058">이제 분할 뷰를 사용하여 비교, 멀티태스킹 등을 할 수 있습니다.</translation>
 <translation id="6941514251635934269">이 문서에 관해 물어보세요</translation>
 <translation id="694168622559714949">관리자가 기본 언어를 설정했으며 수정할 수 없습니다.</translation>
-<translation id="6941953303876950920">Gemini로 계속 탐색하려면 다시 실행해야 합니다</translation>
 <translation id="6943803108751887058">닫으려면 Esc 키를 누르세요</translation>
 <translation id="6944854424004126054">복원 창</translation>
 <translation id="6945221475159498467">선택</translation>
@@ -6265,7 +6264,6 @@
 <translation id="7876243839304621966">모두 삭제</translation>
 <translation id="7877212753140190672">이 이미지에 관해 질문하기</translation>
 <translation id="7877451762676714207">알 수 없는 서버 오류입니다. 다시 시도하거나 서버 관리자에게 문의하시기 바랍니다.</translation>
-<translation id="7878848322697986074">Chrome의 Gemini에서 Gemini Enterprise를 사용할 수 없음</translation>
 <translation id="7879631849810108578">단축키 조합: <ph name="IDS_SHORT_SET_COMMAND" /></translation>
 <translation id="788453346724465748">계정 정보 로드 중…</translation>
 <translation id="7887174313503389866">주요 개인 정보 보호 및 보안 제어 기능을 둘러보세요. 추가 옵션을 알아보려면 개별 설정으로 이동합니다</translation>
@@ -6681,7 +6679,6 @@
 <translation id="8323317289166663449">컴퓨터 및 모든 웹사이트의 전체 데이터 읽기 및 변경</translation>
 <translation id="8323518750352551353">방문 기록을 별도로 유지하시겠습니까?</translation>
 <translation id="8323744572398547859">다른 기기에서 탭을 가져오려면 로그인하고 방문 기록을 동기화하세요. 이렇게 하면 사용 중인 모든 기기에서 비밀번호 등을 사용할 수도 있습니다. 언제든지 설정에서 동기화를 중지할 수 있습니다. Google에서는 사용자의 방문 기록을 기반으로 Google 검색 및 기타 서비스를 맞춤설정할 수 있습니다.</translation>
-<translation id="8324035203198677529">조직에서 Chrome의 Gemini Enterprise를 사용 중지했습니다. Chrome의 Gemini를 계속 사용할 수 있지만, 더 이상 조직에서 관리하는 정보를 찾거나 참조하지 않습니다. 채팅 기록이 이전되지 않을 수 있습니다.</translation>
 <translation id="8325413836429495820">클립보드 확인이 허용되지 않음</translation>
 <translation id="8326478304147373412">PKCS #7, 인증서 체인</translation>
 <translation id="8327386430364625757">산술 글꼴</translation>
@@ -6981,7 +6978,6 @@
 <translation id="8651806635673244884">탭을 마우스 오른쪽 버튼으로 클릭하고 '가로로 탭 표시'를 선택하여 탭을 다시 상단으로 이동할 수 있습니다.</translation>
 <translation id="8652400352452647993">확장 프로그램 패키지 오류</translation>
 <translation id="8654151524613148204">파일이 너무 커서 컴퓨터에서 처리할 수 없습니다.</translation>
-<translation id="8654872240409864765">조직에서 Chrome에 Gemini Enterprise를 설정했습니다. 탐색하면서 Gemini에게 무엇이든 물어보고 조직 전반의 파일 및 서비스를 바탕으로 하는 대답을 받아 보세요.</translation>
 <translation id="8657393004602556571">의견을 삭제하시겠습니까?</translation>
 <translation id="865857184419171576">자막 번역 언어</translation>
 <translation id="865936634714975126">URL에 쿼리 매개변수를 추가하여 페이지 로드 시 유형을 선택합니다. 예: chrome://device-log/?types=Bluetooth,USB</translation>
@@ -7185,7 +7181,6 @@
 <translation id="8863753581171631212">새 <ph name="APP" />에서 링크 열기</translation>
 <translation id="8864055848767439877"><ph name="TAB_NAME" /> 탭을 <ph name="APP_NAME" /> 앱과 공유하는 중</translation>
 <translation id="8864104359314908853">비밀번호가 저장됨</translation>
-<translation id="8865924457197342642">Gemini Enterprise를 더 이상 사용할 수 없음</translation>
 <translation id="8866424952450451412">다음에서 제공하는 맞춤 워크플로 관리</translation>
 <translation id="8867102760244540173">탭 검색...</translation>
 <translation id="8867568208303837180">보내는 중...</translation>

@@ -218,7 +218,6 @@
 <translation id="1215411991991485844">נוסף יישום רקע חדש</translation>
 <translation id="121586831132481915">השבתת הרחבה אוטומטית של הכרטיסיות</translation>
 <translation id="1216628023580643945">כאן נותנים שם למיומנות</translation>
-<translation id="1216649545251458081">‏אפשר להמשיך להשתמש ב-Gemini ב-Chrome, אבל הוא כבר לא ימצא מידע שמנוהל על ידי הארגון ולא ישתמש בו כמקור. יכול להיות שהיסטוריית השיחות לא תועבר.</translation>
 <translation id="1216891999012841486">מידע נוסף על תיקון של שגיאות עדכון</translation>
 <translation id="1217117837721346030">הורדת קובץ חשוד</translation>
 <translation id="1217437913373100941">כרטיסייה חדשה ב-<ph name="GROUP_NAME" /></translation>
@@ -803,7 +802,6 @@
 <translation id="1871131409931646355">היסטוריית ההורדות המלאה</translation>
 <translation id="1872846000961079826">‏במהלך שינוי הסיסמה, Google מקבלת תוכן מדפי סיסמאות ופרטים קשורים ולפעמים מעבירה את המידע הזה לבדיקה אנושית כדי לשפר את הפיצ'ר</translation>
 <translation id="1873513359268939357">‏יומן Outlook</translation>
-<translation id="1873841881061248761">‏הארגון עדכן את כללי המדיניות. כדי להמשיך להשתמש ב-Gemini Enterprise ב-Chrome, צריך להפעיל מחדש את Chrome.</translation>
 <translation id="1873920700418191231">צריך לאשר שוב את ההרשאות עבור <ph name="WEBSITE" /></translation>
 <translation id="1874248162548993294">מורשים להציג מודעות מכל סוג</translation>
 <translation id="1874972853365565008">{NUM_TABS,plural, =1{העברת כרטיסייה לחלון אחר}one{העברת כרטיסיות לחלון אחר}two{העברת כרטיסיות לחלון אחר}other{העברת כרטיסיות לחלון אחר}}</translation>
@@ -1234,6 +1232,7 @@
 <translation id="2348729153658512593">‏<ph name="WINDOW_TITLE" /> – נשלחה בקשת הרשאה, יש ללחוץ על Ctrl + 'קדימה' כדי להשיב</translation>
 <translation id="2349610121459545414">לאשר – האתר ימשיך לקבל גישה למיקום שלך</translation>
 <translation id="2350133097354918058">נטען מחדש</translation>
+<translation id="2350411688004301551">‏מעבר אל Gemini Enterprise</translation>
 <translation id="2352662711729498748">‏&lt; MB‏ 1</translation>
 <translation id="2353297238722298836">ניתן להשתמש בדף זה במצלמה ובמיקרופון</translation>
 <translation id="2353682139907904963">הצמדת תוספים חדשים לסרגל הכלים</translation>
@@ -5423,7 +5422,6 @@
 <translation id="6934597021412437058">עכשיו אפשר להשתמש בתצוגה מפוצלת כדי להשוות, לבצע כמה משימות בו-זמנית ועוד</translation>
 <translation id="6941514251635934269">יש לך שאלה לגבי המסמך הזה?</translation>
 <translation id="694168622559714949">מנהל המערכת הגדיר שפה בברירת מחדל שלא ניתן לשנות.</translation>
-<translation id="6941953303876950920">‏כדי להמשיך לגלוש עם Gemini, צריך להפעיל מחדש את Chrome</translation>
 <translation id="6944854424004126054">שחזור חלון</translation>
 <translation id="6945221475159498467">בחירה</translation>
 <translation id="694592694773692225">הפניה לכתובת אתר אחרת נחסמה בדף הזה.</translation>
@@ -6254,7 +6252,6 @@
 <translation id="7876243839304621966">הסרת הכול</translation>
 <translation id="7877212753140190672">שאלות לגבי התמונה הזו</translation>
 <translation id="7877451762676714207">שגיאת שרת לא ידועה. יש לנסות שוב או לפנות למנהל השרת.</translation>
-<translation id="7878848322697986074">‏‫Gemini Enterprise לא זמין ב-Gemini ב-Chrome</translation>
 <translation id="7879631849810108578">קיצור הדרך הוגדר: <ph name="IDS_SHORT_SET_COMMAND" /></translation>
 <translation id="788453346724465748">פרטי החשבון נטענים…</translation>
 <translation id="7887174313503389866">סיור מודרך באמצעי הבקרה החשובים ביותר על פרטיות ואבטחה. לאפשרויות נוספות, יש לעבור להגדרות ספציפיות.</translation>

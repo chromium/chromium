@@ -218,7 +218,6 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="1215411991991485844">Yeni arxa fon tətbiqi əlavə edildi</translation>
 <translation id="121586831132481915">Avtomatik genişləndirilən tabları deaktiv edin</translation>
 <translation id="1216628023580643945">Bacarıqlarınıza ad verin</translation>
-<translation id="1216649545251458081">Chrome-da Gemini-dan istifadə etməyə davam edə bilərsiniz, lakin o, artıq təşkilatınız tərəfindən idarə olunan məlumatları tapmayacaq və ya onlara istinad etməyəcək. Çat tarixçəniz köçürülməyə bilər.</translation>
 <translation id="1216891999012841486">Güncəlləmə xətalarını düzəltmək haqqında ətraflı məlumat</translation>
 <translation id="1217117837721346030">Şübhəli faylı endirin</translation>
 <translation id="1217437913373100941"><ph name="GROUP_NAME" /> qrupunda yeni tab</translation>
@@ -795,7 +794,6 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="1871131409931646355">Tam endirmə tarixçəsi</translation>
 <translation id="1872846000961079826">Parolun dəyişdirilməsi zamanı parol səhifələrindəki kontent və əlaqəli məlumatlar Google-a göndərilir və bu funksiyanın keyfiyyətini artırmaq üçün insanlar tərəfindən nəzərdən keçirilə bilər</translation>
 <translation id="1873513359268939357">Outlook Təqvim</translation>
-<translation id="1873841881061248761">Təşkilatınız siyasətləri yeniləyib və Chrome-da Gemini Enterprise-dan istifadə etməyə davam etmək üçün Chrome-u yenidən başlatmağınızı tələb edir</translation>
 <translation id="1873920700418191231"><ph name="WEBSITE" /> üçün icazələri yenidən verin</translation>
 <translation id="1874248162548993294">İstənilən reklamın göstərilməsinə icazə verilib</translation>
 <translation id="1874972853365565008">{NUM_TABS,plural, =1{Tabı başqa pəncərəyə köçürün}other{Tabları başqa pəncərəyə köçürün}}</translation>
@@ -1228,7 +1226,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="2348729153658512593"><ph name="WINDOW_TITLE" /> - İcazə tələb edilib, cavablandırmaq üçün Ctrl + İrəli düyməsini basın</translation>
 <translation id="2349610121459545414">Bu saytın məkanınıza girişinə icazə verməyə davam edin</translation>
 <translation id="2350133097354918058">Yenidən yükləndi</translation>
-<translation id="2351165193188463938">Hazırda Gemini Enterprise ilə axtarış edirsiniz</translation>
+<translation id="2350411688004301551">Gemini Enterprise-a keçin</translation>
 <translation id="2352662711729498748">&lt; 1 MB</translation>
 <translation id="2353297238722298836">Kamera və mikrofona icazə verildi</translation>
 <translation id="2353682139907904963">Yeni artırmaları Alətlər panelinə bərkidin</translation>
@@ -5422,7 +5420,6 @@ Daha # oğurlanmış parolunuz var. Google Parol Meneceri bu parolları indi yox
 <translation id="6934597021412437058">Artıq müqayisə etmək, çoxsaylı tapşırıqları yerinə yetirmək və s. üçün bölünmüş görünüşdən istifadə edə bilərsiniz</translation>
 <translation id="6941514251635934269">Bu sənəd haqqında soruşun</translation>
 <translation id="694168622559714949">Administratorunuz dəyişdirilə bilməyən bir defolt dil təyin edib.</translation>
-<translation id="6941953303876950920">Gemini ilə axtarışa davam etmək üçün yenidən başladılmalıdır</translation>
 <translation id="6943803108751887058">Bağlamaq üçün Escape düyməsinə basın</translation>
 <translation id="6944854424004126054">Pəncərəni bərpa edin</translation>
 <translation id="6945221475159498467">Seçin</translation>
@@ -6256,7 +6253,6 @@ Buraya quraşdırılmış proqram təminatı, fayllar, brauzeriniz, cihazın əm
 <translation id="7876243839304621966">Hamısını silin</translation>
 <translation id="7877212753140190672">Bu şəkil haqqında soruşun</translation>
 <translation id="7877451762676714207">Naməlum server xətası. Lütfən, yenidən cəhd edin vəya server administratoru ilə əlaqə saxlayın.</translation>
-<translation id="7878848322697986074">Gemini Enterprise Chrome-da Gemini üçün əlçatan deyil</translation>
 <translation id="7879631849810108578">Qısayol ayarlanıb: <ph name="IDS_SHORT_SET_COMMAND" /></translation>
 <translation id="788453346724465748">Hesab məlumatı yüklənir...</translation>
 <translation id="7887174313503389866">Əsas məxfilik və təhlükəsizlik nəzarətlərinə bələdçi ilə baxış keçirin. Digər seçimlər üçün fərdi ayarlara keçin.</translation>
@@ -6672,7 +6668,6 @@ Açar faylınızı güvənli yerdə saxlayın.</translation>
 <translation id="8323317289166663449">Kompüterinizdə və bütün veb saytlarda bütün datanızı oxumaq və dəyişdirmək</translation>
 <translation id="8323518750352551353">Baxış ayrılsın?</translation>
 <translation id="8323744572398547859">Digər cihazlarınızdakı tablara giriş əldə etmək üçün hesabınıza daxil olun və tarixçəni sinxronlaşdırın. Həmçinin bütün cihazlarınızda parollarınızı və daha çoxunu əldə edəcəksiniz. Ayarlarda sinxronlaşdırmanı istənilən vaxt dayandıra bilərsiniz. Google tarixçənizə əsasən Axtarış və digər xidmətləri fərdiləşdirə bilər.</translation>
-<translation id="8324035203198677529">Təşkilatınız Chrome-da Gemini Enterprise-ı deaktiv etdi. Chrome-da Gemini-dan istifadə etməyə davam edə bilərsiniz, lakin o, artıq təşkilatınız tərəfindən idarə olunan məlumatları tapmayacaq və ya onlara istinad etməyəcək. Çat tarixçəniz köçürülməyə bilər.</translation>
 <translation id="8325413836429495820">Mübadilə buferinizə baxmaq icazəsi verilməyib</translation>
 <translation id="8326478304147373412">PKCS # 7, sertifikat zənciri</translation>
 <translation id="8327386430364625757">Riyazi şrift</translation>
@@ -6972,7 +6967,6 @@ Açar faylınızı güvənli yerdə saxlayın.</translation>
 <translation id="8651806635673244884">İstənilən taba sağ düymə ilə toxunub "Tabları üfüqi göstərin" seçimini etməklə tabları yenidən yuxarı köçürə bilərsiniz</translation>
 <translation id="8652400352452647993">Paket Artırma Xətası</translation>
 <translation id="8654151524613148204">Fayl kompüteriniz üçün çox böyükdür.</translation>
-<translation id="8654872240409864765">Təşkilatınız Chrome-da Gemini Enterprise quraşdırdı. Axtarış zamanı Gemini-dan istədiyinizi soruşun və təşkilatınızdakı fayl və xidmətlərə əsaslanan cavablar alın.</translation>
 <translation id="8657393004602556571">Rəydən imtina etmək istəyirsiniz?</translation>
 <translation id="865857184419171576">Subtitrləri bu dilə tərcümə edin:</translation>
 <translation id="865936634714975126">Səhifə yüklənərkən növləri seçmək üçün URL-də sorğu parametri əlavə edin. Nümunə: chrome://device-log/?types=Bluetooth,USB</translation>
@@ -7174,7 +7168,6 @@ Buraya quraşdırılmış proqram təminatı, fayllar, brauzeriniz, cihazın əm
 <translation id="8863753581171631212">Linki yeni <ph name="APP" /> tətbiqində açın</translation>
 <translation id="8864055848767439877"><ph name="TAB_NAME" /> <ph name="APP_NAME" /> ilə paylaşılır</translation>
 <translation id="8864104359314908853">Parol yadda saxlandı</translation>
-<translation id="8865924457197342642">Gemini Enterprise artıq əlçatan deyil</translation>
 <translation id="8866424952450451412">Aşağıdakı texnologiyalarla dəstəklənən fərdi iş axınlarını idarə edin:</translation>
 <translation id="8867102760244540173">Tabları axtarın...</translation>
 <translation id="8867568208303837180">Göndərilir...</translation>

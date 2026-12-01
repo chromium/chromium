@@ -218,7 +218,6 @@ Jelszavait bármikor ellenőrizheti itt: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="1215411991991485844">Új háttéralkalmazás hozzáadva</translation>
 <translation id="121586831132481915">Lapok automatikus kibontásának kikapcsolása</translation>
 <translation id="1216628023580643945">Nevezze el a képességet</translation>
-<translation id="1216649545251458081">Továbbra is használhatja a Gemini a Chrome-ban szolgáltatást, de az a továbbiakban nem fogja megtalálni és hivatkozni az Ön szervezete által kezelt információkat. Előfordulhat, hogy a csevegési előzmények nem kerülnek átvitelre.</translation>
 <translation id="1216891999012841486">További információ a sikertelen frissítést okozó hibák kijavításáról</translation>
 <translation id="1217117837721346030">Gyanús fájl letöltése</translation>
 <translation id="1217437913373100941">Új lap itt: <ph name="GROUP_NAME" /></translation>
@@ -803,7 +802,6 @@ Jelszavait bármikor ellenőrizheti itt: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="1871131409931646355">Teljes letöltési előzmények</translation>
 <translation id="1872846000961079826">A jelszó módosítása során a jelszóoldalakról származó tartalmakat és a kapcsolódó információkat a rendszer elküldi a Google-nak, és emberek is ellenőrizhetik őket a funkció minőségének javítása érdekében.</translation>
 <translation id="1873513359268939357">Outlook naptár</translation>
-<translation id="1873841881061248761">Szervezete frissítette a házirendeket, és megköveteli a Chrome újraindítását, hogy Ön továbbra is használhassa a Gemini Enterprise-t a Chrome-ban</translation>
 <translation id="1873920700418191231">Engedélyek újbóli megadása a következő számára: <ph name="WEBSITE" /></translation>
 <translation id="1874248162548993294">Megjeleníthetnek bármilyen hirdetést</translation>
 <translation id="1874972853365565008">{NUM_TABS,plural, =1{Lap áthelyezése másik ablakba}other{Lapok áthelyezése másik ablakba}}</translation>
@@ -1235,7 +1233,7 @@ Jelszavait bármikor ellenőrizheti itt: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="2348729153658512593"><ph name="WINDOW_TITLE" /> – Engedély kérelmezve, a válaszhoz nyomja le a Ctrl + Előre billentyűkombinációt</translation>
 <translation id="2349610121459545414">A webhely továbbra is hozzáférhet az Ön tartózkodási helyéhez</translation>
 <translation id="2350133097354918058">Újratöltve</translation>
-<translation id="2351165193188463938">Mostantól a Gemini Enterprise szolgáltatással böngészhet</translation>
+<translation id="2350411688004301551">Váltás a Gemini Enterprise szolgáltatásra</translation>
 <translation id="2352662711729498748">&lt;1 MB</translation>
 <translation id="2353297238722298836">Kamera és mikrofon engedélyezve</translation>
 <translation id="2353682139907904963">Új bővítmények kitűzése az eszköztárra</translation>
@@ -5430,7 +5428,6 @@ Győződjön meg arról, hogy nem ad ki bizalmas adatokat.</translation>
 <translation id="6934597021412437058">Mostantól használhatja az osztott nézetet összehasonlításhoz, több feladat egyidejű elvégzéséhez és egyebekhez.</translation>
 <translation id="6941514251635934269">Kérdezzen erről a dokumentumról</translation>
 <translation id="694168622559714949">A rendszergazda alapértelmezett nyelvet adott meg, amely nem módosítható.</translation>
-<translation id="6941953303876950920">A Geminivel való böngészés folytatásához újraindítás szükséges</translation>
 <translation id="6943803108751887058">A bezáráshoz nyomja meg az Esc billentyűt.</translation>
 <translation id="6944854424004126054">Ablak visszaállítása</translation>
 <translation id="6945221475159498467">Kiválasztás</translation>
@@ -6265,7 +6262,6 @@ Ide tartozhatnak a telepített szoftverekkel, valamint a fájlokkal, a böngész
 <translation id="7876243839304621966">Összes eltávolítása</translation>
 <translation id="7877212753140190672">Kérdés erről a képről</translation>
 <translation id="7877451762676714207">Ismeretlen szerverhiba. Kérjük, próbálja újra, vagy lépjen kapcsolatba a szerver rendszergazdájával.</translation>
-<translation id="7878848322697986074">A Gemini Enterprise nem áll rendelkezésre a Gemini a Chrome-ban szolgáltatáshoz</translation>
 <translation id="7879631849810108578">Billentyűparancs beállítva: <ph name="IDS_SHORT_SET_COMMAND" /></translation>
 <translation id="788453346724465748">Fiókadatok betöltése…</translation>
 <translation id="7887174313503389866">Tekintse meg a legfontosabb adatvédelmi és biztonsági beállítások bemutatóját. További lehetőségekért lépjen az egyes beállításokhoz.</translation>
@@ -6681,7 +6677,6 @@ A kulcsfájlt tartsa biztonságos helyen. Szüksége lesz rá ahhoz, hogy új ve
 <translation id="8323317289166663449">A számítógépén és az összes webhelyen lévő adatainak olvasása és módosítása</translation>
 <translation id="8323518750352551353">Különválasztja a böngészést?</translation>
 <translation id="8323744572398547859">Ha a többi eszközén lévő lapokhoz is szeretne hozzáférni, jelentkezzen be, majd szinkronizálja az előzményeit. Egyebek mellett a jelszavaihoz is hozzáférhet bármely eszközén. A beállítások között bármikor leállíthatja a szinkronizálást. A Google az Ön előzményei alapján személyre szabhatja a Keresőt és más szolgáltatásokat.</translation>
-<translation id="8324035203198677529">Szervezete kikapcsolta a Gemini Enterprise-t a Chrome-ban. Továbbra is használhatja a Gemini a Chrome-ban szolgáltatást, de az a továbbiakban nem fogja megtalálni az Ön szervezete által kezelt információkat, illetve nem fog hivatkozni rájuk. Előfordulhat, hogy a csevegési előzmények nem kerülnek átvitelre.</translation>
 <translation id="8325413836429495820">Nem használhatják a vágólapot</translation>
 <translation id="8326478304147373412">PKCS #7, tanúsítványlánc</translation>
 <translation id="8327386430364625757">Matematikai betűtípus</translation>
@@ -6981,7 +6976,6 @@ A kulcsfájlt tartsa biztonságos helyen. Szüksége lesz rá ahhoz, hogy új ve
 <translation id="8651806635673244884">Visszahelyezheti a lapokat felülre, ha jobb egérgombbal rákattint bármelyik lapra, és kiválasztja a „Lapok megjelenítése vízszintesen” lehetőséget.</translation>
 <translation id="8652400352452647993">Csomagbővítmény-hiba</translation>
 <translation id="8654151524613148204">A fájl túl nagy ahhoz, hogy a számítógép kezelni tudja. Elnézést kérünk!</translation>
-<translation id="8654872240409864765">Szervezete beállította a Gemini Enterprise-t a Chrome-ban. Böngészés közben bármit kérdezhet a Geminitől, és a szervezet fájljain és szolgáltatásain alapuló válaszokat kaphat.</translation>
 <translation id="8657393004602556571">Elveti a visszajelzést?</translation>
 <translation id="865857184419171576">Feliratok fordítása a következő nyelvre:</translation>
 <translation id="865936634714975126">Adjon meg lekérdezési paramétert az URL-címben az oldalbetöltési típusok kiválasztásához. Példa: chrome://device-log/?types=Bluetooth,USB</translation>
@@ -7185,7 +7179,6 @@ Ide tartozhatnak a telepített szoftverekkel, valamint a fájlokkal, a böngész
 <translation id="8863753581171631212">Link megnyitása új <ph name="APP" />-ablakban</translation>
 <translation id="8864055848767439877"><ph name="TAB_NAME" /> megosztása a következővel: <ph name="APP_NAME" /></translation>
 <translation id="8864104359314908853">Sikerült a jelszó mentése</translation>
-<translation id="8865924457197342642">A Gemini Enterprise már nem áll rendelkezésre</translation>
 <translation id="8866424952450451412">A következő által működtetett egyéni munkafolyamatok kezelése:</translation>
 <translation id="8867102760244540173">Keresés a lapokon…</translation>
 <translation id="8867568208303837180">Küldés...</translation>

@@ -218,7 +218,6 @@
 <translation id="1215411991991485844">已新增背景應用程式</translation>
 <translation id="121586831132481915">關閉自動展開分頁功能</translation>
 <translation id="1216628023580643945">為技能命名</translation>
-<translation id="1216649545251458081">你可繼續使用「Chrome 版 Gemini」，但此功能將無法再尋找或參考由你機構管理的資料。對話記錄可能不會保留。</translation>
 <translation id="1216891999012841486">進一步了解點樣修正更新錯誤</translation>
 <translation id="1217117837721346030">下載可疑的檔案</translation>
 <translation id="1217437913373100941">在「<ph name="GROUP_NAME" />」中新增分頁</translation>
@@ -804,7 +803,6 @@
 <translation id="1871131409931646355">完整下載記錄</translation>
 <translation id="1872846000961079826">變更密碼期間，密碼頁面的內容及相關資料會傳送到 Google，並可交由人手審核以改善此功能的品質</translation>
 <translation id="1873513359268939357">Outlook 日曆</translation>
-<translation id="1873841881061248761">你的機構已更新政策，需要你重新啟動 Chrome 以繼續在 Chrome 使用 Gemini Enterprise</translation>
 <translation id="1873920700418191231">再次向 <ph name="WEBSITE" /> 授予權限</translation>
 <translation id="1874248162548993294">已允許顯示任何廣告</translation>
 <translation id="1874972853365565008">{NUM_TABS,plural, =1{將分頁移至其他視窗}other{將分頁移至其他視窗}}</translation>
@@ -1237,7 +1235,7 @@
 <translation id="2348729153658512593"><ph name="WINDOW_TITLE" /> - 要求咗權限，㩒 Ctrl + Forward 就可以回覆</translation>
 <translation id="2349610121459545414">繼續允許此網站存取您的位置</translation>
 <translation id="2350133097354918058">已重新載入</translation>
-<translation id="2351165193188463938">你現正使用 Gemini Enterprise 瀏覽</translation>
+<translation id="2350411688004301551">切換至 Gemini Enterprise</translation>
 <translation id="2352662711729498748">&lt; 1 MB</translation>
 <translation id="2353297238722298836">已允許使用相機和麥克風</translation>
 <translation id="2353682139907904963">將新擴充程式固定至工具列</translation>
@@ -5426,7 +5424,6 @@
 <translation id="6934597021412437058">你現可利用分割檢視作比較、多工處理和執行其他操作</translation>
 <translation id="6941514251635934269">提出有關此文件的問題</translation>
 <translation id="694168622559714949">管理員設定的預設語言不可變更。</translation>
-<translation id="6941953303876950920">需重新啟動以繼續使用 Gemini 瀏覽</translation>
 <translation id="6943803108751887058">㩒 Escape 掣就可以閂咗佢</translation>
 <translation id="6944854424004126054">還原視窗</translation>
 <translation id="6945221475159498467">選取</translation>
@@ -6259,7 +6256,6 @@
 <translation id="7876243839304621966">全部移除</translation>
 <translation id="7877212753140190672">提出關於此圖片的問題</translation>
 <translation id="7877451762676714207">不明的伺服器錯誤。請再試一次，或與伺服器管理員聯絡。</translation>
-<translation id="7878848322697986074">Chrome 版 Gemini 不支援 Gemini Enterprise</translation>
 <translation id="7879631849810108578">快速鍵組合：<ph name="IDS_SHORT_SET_COMMAND" /></translation>
 <translation id="788453346724465748">正在載入帳戶資料…</translation>
 <translation id="7887174313503389866">導覽重要的私隱和安全控制項。如要查看更多選項，請前往個別設定。</translation>
@@ -6675,7 +6671,6 @@
 <translation id="8323317289166663449">讀取及變更您在電腦及所有網站上的資料</translation>
 <translation id="8323518750352551353">要另外建立新個人檔案嗎？</translation>
 <translation id="8323744572398547859">如要查看其他裝置上的分頁，請登入並同步記錄。你也可在你的所有裝置上取得密碼和其他資料。你可在設定中隨時停止同步。Google 可能會根據你的記錄，提供個人化「搜尋」和其他服務。</translation>
-<translation id="8324035203198677529">你的機構已關閉「Chrome 版 Gemini Enterprise」。你可繼續使用「Chrome 版 Gemini」，但此功能將無法再尋找或參考由你機構管理的資料。對話記錄可能不會保留。</translation>
 <translation id="8325413836429495820">不允許查看剪貼簿</translation>
 <translation id="8326478304147373412">PKCS #7，憑證鏈結</translation>
 <translation id="8327386430364625757">數學字型</translation>
@@ -6975,7 +6970,6 @@
 <translation id="8651806635673244884">如要將分頁移回頂部，請在任何分頁按一下右鍵，然後選取 [橫向顯示分頁]</translation>
 <translation id="8652400352452647993">封裝擴充程式錯誤</translation>
 <translation id="8654151524613148204">抱歉，檔案過大，您的裝置無法處理。</translation>
-<translation id="8654872240409864765">你的機構已設定「Chrome 版 Gemini Enterprise」。在瀏覽時向 Gemini 提出任何問題，並取得根據機構的檔案和服務顯示的答案。</translation>
 <translation id="8657393004602556571">您要捨棄這則意見嗎？</translation>
 <translation id="865857184419171576">將字幕翻譯成</translation>
 <translation id="865936634714975126">在網址中新增查詢參數以選擇網頁載入類型。範例：chrome://device-log/?types=Bluetooth,USB</translation>
@@ -7177,7 +7171,6 @@
 <translation id="8863753581171631212">在「<ph name="APP" />」的新視窗中開啟連結</translation>
 <translation id="8864055848767439877">正在與 <ph name="APP_NAME" /> 共用 <ph name="TAB_NAME" /></translation>
 <translation id="8864104359314908853">已儲存密碼</translation>
-<translation id="8865924457197342642">Gemini Enterprise 已無法使用</translation>
 <translation id="8866424952450451412">管理以下服務提供的自訂工作流程：</translation>
 <translation id="8867102760244540173">搜尋分頁…</translation>
 <translation id="8867568208303837180">正在傳送…</translation>

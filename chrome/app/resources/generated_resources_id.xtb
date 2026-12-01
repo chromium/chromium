@@ -218,7 +218,6 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
 <translation id="1215411991991485844">Apl latar belakang yang baru telah ditambahkan</translation>
 <translation id="121586831132481915">Nonaktifkan tab yang diperluas otomatis</translation>
 <translation id="1216628023580643945">Beri nama keahlian Anda</translation>
-<translation id="1216649545251458081">Anda dapat terus menggunakan Gemini di Chrome, tetapi Gemini tidak akan lagi menemukan atau merujuk ke informasi yang dikelola oleh organisasi Anda. Histori percakapan Anda mungkin tidak akan dipindahkan.</translation>
 <translation id="1216891999012841486">Pelajari lebih lanjut cara memperbaiki error update</translation>
 <translation id="1217117837721346030">Download file yang mencurigakan</translation>
 <translation id="1217437913373100941">Tab baru di <ph name="GROUP_NAME" /></translation>
@@ -804,7 +803,6 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
 <translation id="1871131409931646355">Histori Download Lengkap</translation>
 <translation id="1872846000961079826">Selama proses perubahan sandi, konten dari halaman sandi serta info terkait akan dikirim ke Google dan mungkin ditinjau secara manual untuk meningkatkan kualitas fitur ini</translation>
 <translation id="1873513359268939357">Kalender Outlook</translation>
-<translation id="1873841881061248761">Organisasi Anda telah memperbarui kebijakan dan mengharuskan Anda meluncurkan kembali Chrome untuk terus menggunakan Gemini Enterprise di Chrome</translation>
 <translation id="1873920700418191231">Berikan izin lagi untuk <ph name="WEBSITE" /></translation>
 <translation id="1874248162548993294">Diizinkan menampilkan iklan apa pun</translation>
 <translation id="1874972853365565008">{NUM_TABS,plural, =1{Pindahkan tab ke jendela lain}other{Pindahkan beberapa tab ke jendela lain}}</translation>
@@ -1236,7 +1234,7 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
 <translation id="2348729153658512593"><ph name="WINDOW_TITLE" /> - Izin diminta, tekan Ctrl + Forward untuk merespons</translation>
 <translation id="2349610121459545414">Terus izinkan situs ini mengakses lokasi Anda</translation>
 <translation id="2350133097354918058">Dimuat ulang</translation>
-<translation id="2351165193188463938">Anda kini menjelajah dengan Gemini Enterprise</translation>
+<translation id="2350411688004301551">Beralih ke Gemini Enterprise</translation>
 <translation id="2352662711729498748">&lt; 1 MB</translation>
 <translation id="2353297238722298836">Kamera dan mikrofon diizinkan</translation>
 <translation id="2353682139907904963">Sematkan ekstensi baru ke Toolbar</translation>
@@ -5431,7 +5429,6 @@ Anda memiliki # sandi lainnya yang telah dibobol. Pengelola Sandi Google merekom
 <translation id="6934597021412437058">Anda kini dapat menggunakan tampilan terpisah untuk membandingkan, melakukan multitasking, dan lainnya</translation>
 <translation id="6941514251635934269">Tanyakan tentang dokumen ini</translation>
 <translation id="694168622559714949">Administrator telah menyetel bahasa default yang tidak dapat diubah.</translation>
-<translation id="6941953303876950920">Perlu peluncuran kembali untuk terus menjelajah dengan Gemini</translation>
 <translation id="6943803108751887058">Tekan Escape untuk menutup</translation>
 <translation id="6944854424004126054">Pulihkan jendela</translation>
 <translation id="6945221475159498467">Pilih</translation>
@@ -6266,7 +6263,6 @@ Informasi ini dapat mencakup informasi tentang software yang diinstal, file, bro
 <translation id="7876243839304621966">Hapus semua</translation>
 <translation id="7877212753140190672">Tanyakan info tentang gambar ini</translation>
 <translation id="7877451762676714207">Kesalahan server tidak diketahui. Coba lagi, atau hubungi administrator server.</translation>
-<translation id="7878848322697986074">Gemini Enterprise tidak tersedia untuk Gemini di Chrome</translation>
 <translation id="7879631849810108578">Pintasan yang disetel: <ph name="IDS_SHORT_SET_COMMAND" /></translation>
 <translation id="788453346724465748">Memuat informasi akun ...</translation>
 <translation id="7887174313503389866">Lihat tur terpandu tentang kontrol privasi dan keamanan utama. Untuk opsi lainnya, buka masing-masing setelan.</translation>
@@ -6682,7 +6678,6 @@ Simpan file kunci Anda di tempat yang aman. Anda akan membutuhkannya untuk membu
 <translation id="8323317289166663449">Membaca dan mengubah semua data Anda di komputer dan semua situs</translation>
 <translation id="8323518750352551353">Pisahkan Penjelajahan?</translation>
 <translation id="8323744572398547859">Untuk mengakses tab Anda dari perangkat lain, login dan sinkronkan histori. Anda juga akan mendapatkan sandi dan info Anda yang lain di semua perangkat Anda. Anda dapat berhenti menyinkronkan kapan saja di setelan. Google dapat mempersonalisasi Penelusuran dan layanan lainnya berdasarkan histori Anda.</translation>
-<translation id="8324035203198677529">Organisasi Anda menonaktifkan Gemini Enterprise di Chrome. Anda dapat terus menggunakan Gemini di Chrome, tetapi Gemini tidak akan lagi menemukan atau merujuk ke informasi yang dikelola oleh organisasi Anda. Histori percakapan Anda mungkin tidak akan dipindahkan.</translation>
 <translation id="8325413836429495820">Tidak diizinkan melihat papan klip Anda</translation>
 <translation id="8326478304147373412">PKCS #7, rantai sertifikat</translation>
 <translation id="8327386430364625757">Font matematika</translation>
@@ -6982,7 +6977,6 @@ Simpan file kunci Anda di tempat yang aman. Anda akan membutuhkannya untuk membu
 <translation id="8651806635673244884">Anda dapat memindahkan tab kembali ke atas dengan mengklik kanan tab mana pun dan memilih “Tampilkan tab secara horizontal”</translation>
 <translation id="8652400352452647993">Error ekstensi pack</translation>
 <translation id="8654151524613148204">Maaf, file terlalu besar untuk ditangani komputer Anda.</translation>
-<translation id="8654872240409864765">Organisasi Anda telah menyiapkan Gemini Enterprise di Chrome. Tanyakan apa saja kepada Gemini selagi Anda menjelajah, dan dapatkan jawaban yang didasarkan pada file dan layanan di seluruh organisasi Anda.</translation>
 <translation id="8657393004602556571">Ingin menghapus masukan?</translation>
 <translation id="865857184419171576">Terjemahkan teks ke</translation>
 <translation id="865936634714975126">Tambahkan parameter kueri di URL untuk memilih jenis saat pemuatan halaman. Contoh: chrome://device-log/?types=Bluetooth,USB</translation>
@@ -7186,7 +7180,6 @@ Informasi ini dapat mencakup informasi tentang software yang diinstal, file, bro
 <translation id="8863753581171631212">Buka link di <ph name="APP" /> baru</translation>
 <translation id="8864055848767439877">Membagikan <ph name="TAB_NAME" /> ke <ph name="APP_NAME" /></translation>
 <translation id="8864104359314908853">Sandi Anda disimpan</translation>
-<translation id="8865924457197342642">Gemini Enterprise tidak lagi tersedia</translation>
 <translation id="8866424952450451412">Kelola alur kerja kustom Anda yang didukung oleh</translation>
 <translation id="8867102760244540173">Telusuri tab ...</translation>
 <translation id="8867568208303837180">Mengirim...</translation>

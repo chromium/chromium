@@ -59,6 +59,7 @@
 <translation id="1183189057400844278">तुम्ही तुमच्या Google खाते मधील पासवर्ड कधीही वापरू शकता याची खात्री करण्यासाठी, हे तुम्हीच असल्याची पडताळणी करा</translation>
 <translation id="1187810343066461819">या कारमधून बुकमार्क, इतिहास आणि आणखी बरेच काही हटवा</translation>
 <translation id="1191987227666124897">निवड रद्द करण्याची विनंती</translation>
+<translation id="119220636935771414">इनॅक्टिव्ह टॅब, इतर डिव्हाइसवरील गट</translation>
 <translation id="1193729455103054076">क्लिष्ट पासवर्ड वापरायचा का?</translation>
 <translation id="11947597112837849">ईमेल अ‍ॅड्रेस</translation>
 <translation id="1197267115302279827">बुकर्माक हलवा</translation>
@@ -115,6 +116,7 @@
 तुमच्या Chrome अनुभवामध्ये सुधारणा करण्यासाठी, डेटा वापरणाऱ्या आणखी सेटिंग्जकरिता, <ph name="BEGIN_LINK2" />Google सेवा<ph name="END_LINK2" /> यांवर जा.</translation>
 <translation id="1407069428457324124">गडद थीम</translation>
 <translation id="1407135791313364759">सर्व उघडा</translation>
+<translation id="1408135466133328510">डीफॉल्ट झूम, कॅप्शन</translation>
 <translation id="1409879593029778104">फाइल आधीपासून अस्तित्वात असल्याने <ph name="FILE_NAME" /> डाउनलोड करणे प्रतिबंधित केले.</translation>
 <translation id="1413446866325418126">तुमच्या Google खाते मध्ये डेटा सेव्ह करा</translation>
 <translation id="1414919006379339073">सध्याची विंडो बंद करा</translation>
@@ -177,6 +179,7 @@
 <translation id="1672586136351118594">पुन्हा दाखवू नका</translation>
 <translation id="1683774088349393383">\u0020आणि <ph name="MONTHS_ARCHIVED" /> महिन्यांनंतर बंद केले जातात</translation>
 <translation id="1689333818294560261">टोपणनाव</translation>
+<translation id="1692712537475336402">ब्राउझिंग डेटा, सुरक्षितता तपासणी</translation>
 <translation id="1696555181932908973"><ph name="SITE_ETLD_PLUS_ONE" /> वर पुढे सुरू ठेवण्यासाठीचे इतर मार्ग तुम्ही वापरून पाहू शकता.</translation>
 <translation id="1702543251015153180">तुमची गडद थीम सेटिंग्ज बदलायची आहे का?</translation>
 <translation id="1702907158640575240">ब्राउझर व्यवस्थापित करा</translation>
@@ -2085,6 +2088,7 @@
 <translation id="8863714995118816041"><ph name="SITE_NAME" /> ला पुन्हा परवानग्या दिल्या आहेत</translation>
 <translation id="8864055848767439877"><ph name="TAB_NAME" /> <ph name="APP_NAME" />वर शेअर करत आहे</translation>
 <translation id="8865415417596392024">तुमच्या खात्यामधील Chrome डेटा</translation>
+<translation id="8866771569205959287">प्राधान्य दिलेल्या भाषा, भाषांतरे</translation>
 <translation id="886968456388055613">कोणी ब्राउझ केले यानुसार फिल्टर करा</translation>
 <translation id="8872506776304248286">अनुप्रयोगामध्ये उघडा</translation>
 <translation id="8876112961028111440">तुमच्या सर्व डिव्हाइसवर तुमचे बुकमार्क, पासवर्ड, ऑटोफिल माहिती आणि आणखी बरेच काही मिळवण्यासाठी साइन इन करा.</translation>
@@ -2159,6 +2163,7 @@
 <translation id="9106148373857059373">बुकमार्क सेव्ह करा फ्लो बंद आहे</translation>
 <translation id="9108808586816295166">सुरक्षित DNS कदाचित प्रत्येक वेळी उपलब्ध नसेल</translation>
 <translation id="9112483451228487295">ब्राउझिंग डेटा झटपट हटवा</translation>
+<translation id="9114157328827328761">थीम, होमपेज, टूलबार शॉर्टकट</translation>
 <translation id="9124978074365039456">तुमचा कॅमेरा आणि फोटो गॅलरी वापरून तुम्ही पाहता त्या गोष्टी खरेदी करा, त्यांचे भाषांतर करा व ओळखा</translation>
 <translation id="9130135798965366513">पुढे सुरू ठेवण्यासाठी, <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> तुमचे <ph name="FIELDS_STRING" /> या साइटसोबत शेअर करेल. या साइटचे <ph name="BEGIN_LINK1" />गोपनीयता धोरण<ph name="END_LINK1" /> आणि <ph name="BEGIN_LINK2" />सेवा अटी<ph name="END_LINK2" /> पहा.</translation>
 <translation id="9133397713400217035">ऑफलाइन असताना एक्सप्लोर करा</translation>

@@ -218,7 +218,6 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="1215411991991485844">S'ha afegit una aplicació en segon pla nova</translation>
 <translation id="121586831132481915">Desactiva l'expansió automàtica de les pestanyes</translation>
 <translation id="1216628023580643945">Posa un nom a l'habilitat</translation>
-<translation id="1216649545251458081">Pots continuar utilitzant Gemini a Chrome, però ja no cercarà informació gestionada per la teva organització ni hi farà referència. És possible que l'historial de xats no es transfereixi.</translation>
 <translation id="1216891999012841486">Més informació sobre com corregir els errors d'actualització</translation>
 <translation id="1217117837721346030">Baixa el fitxer sospitós</translation>
 <translation id="1217437913373100941">Pestanya nova a <ph name="GROUP_NAME" /></translation>
@@ -795,7 +794,6 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="1871131409931646355">Historial de baixades complet</translation>
 <translation id="1872846000961079826">Durant el canvi de contrasenya, el contingut de les pàgines de contrasenyes i la informació relacionada s'envien a Google i els poden revisar persones per millorar la qualitat d'aquesta funció</translation>
 <translation id="1873513359268939357">Calendari d'Outlook</translation>
-<translation id="1873841881061248761">La teva organització ha actualitzat les polítiques i requereix que reiniciïs Chrome per continuar utilitzant Gemini Enterprise a Chrome</translation>
 <translation id="1873920700418191231">Torna a concedir els permisos per a <ph name="WEBSITE" /></translation>
 <translation id="1874248162548993294">Amb permís per mostrar qualsevol anunci</translation>
 <translation id="1874972853365565008">{NUM_TABS,plural, =1{Mou la pestanya a una altra finestra}other{Mou les pestanyes a una altra finestra}}</translation>
@@ -1225,7 +1223,7 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="2348729153658512593"><ph name="WINDOW_TITLE" />. S'ha sol·licitat permís, prem Ctrl+Endavant per respondre</translation>
 <translation id="2349610121459545414">Continua permetent que aquest lloc web accedeixi a la meva ubicació</translation>
 <translation id="2350133097354918058">S'ha tornat a carregar</translation>
-<translation id="2351165193188463938">Ara estàs navegant amb Gemini Enterprise</translation>
+<translation id="2350411688004301551">Canvia a Gemini Enterprise</translation>
 <translation id="2352662711729498748">&lt; 1 MB</translation>
 <translation id="2353297238722298836">La càmera i el micròfon es poden utilitzar</translation>
 <translation id="2353682139907904963">Fixa les extensions noves a la barra d'eines</translation>
@@ -5415,7 +5413,6 @@ Tens # contrasenyes més en perill. El gestor de contrasenyes de Google recomana
 <translation id="6934597021412437058">Ara pots utilitzar la vista dividida per comparar, fer multitasca i més</translation>
 <translation id="6941514251635934269">Pregunta sobre aquest document</translation>
 <translation id="694168622559714949">L'administrador ha definit un idioma predeterminat que no es pot modificar.</translation>
-<translation id="6941953303876950920">Cal reiniciar per continuar navegant amb Gemini</translation>
 <translation id="6943803108751887058">Prem Escapada per tancar</translation>
 <translation id="6944854424004126054">Restaura la finestra</translation>
 <translation id="6945221475159498467">Selecciona</translation>
@@ -6250,7 +6247,6 @@ que pot incloure dades del programari instal·lat, de fitxers, del navegador, de
 <translation id="7876243839304621966">Suprimeix-ho tot</translation>
 <translation id="7877212753140190672">Pregunta sobre aquesta imatge</translation>
 <translation id="7877451762676714207">Error de servidor desconegut. Torneu-ho a provar o contacteu amb l'administrador del servidor.</translation>
-<translation id="7878848322697986074">Gemini Enterprise no està disponible per a Gemini a Chrome</translation>
 <translation id="7879631849810108578">Drecera definida: <ph name="IDS_SHORT_SET_COMMAND" /></translation>
 <translation id="788453346724465748">S'està carregant informació del compte...</translation>
 <translation id="7887174313503389866">Fes una visita guiada pels controls principals de privadesa i seguretat. Per veure més possibilitats, ves a cada opció de configuració.</translation>
@@ -6666,7 +6662,6 @@ Deseu el fitxer de clau en una ubicació segura. El necessitareu per crear versi
 <translation id="8323317289166663449">Llegir i canviar totes les dades de l'ordinador i de tots els llocs web</translation>
 <translation id="8323518750352551353">Vols separar la navegació?</translation>
 <translation id="8323744572398547859">Per accedir a les pestanyes dels teus altres dispositius, inicia la sessió i sincronitza l'historial. També obtindràs les contrasenyes i altres dades en tots els teus dispositius. Pots aturar la sincronització en qualsevol moment a la configuració. És possible que Google personalitzi la Cerca i altres serveis en funció del teu historial.</translation>
-<translation id="8324035203198677529">La teva organització ha desactivat Gemini Enterprise a Chrome. Pots continuar utilitzant Gemini a Chrome, però ja no cercarà informació gestionada per la teva organització ni hi farà referència. És possible que l'historial de xats no es transfereixi.</translation>
 <translation id="8325413836429495820">Sense permís per veure el porta-retalls</translation>
 <translation id="8326478304147373412">PKCS #7, cadena de certificats</translation>
 <translation id="8327386430364625757">Font matemàtica</translation>
@@ -6966,7 +6961,6 @@ Deseu el fitxer de clau en una ubicació segura. El necessitareu per crear versi
 <translation id="8651806635673244884">Pots tornar a moure les pestanyes a la part superior fent clic amb el botó dret en qualsevol pestanya i seleccionant Mostra les pestanyes horitzontalment</translation>
 <translation id="8652400352452647993">Error de l'empaquetatge d'extensió</translation>
 <translation id="8654151524613148204">El fitxer és massa gran perquè el vostre equip el pugui gestionar.</translation>
-<translation id="8654872240409864765">La teva organització ha configurat Gemini Enterprise a Chrome. Pregunta el que vulguis a Gemini mentre navegues i obtén respostes basades en els fitxers i els serveis de la teva organització.</translation>
 <translation id="8657393004602556571">Vols descartar els comentaris?</translation>
 <translation id="865857184419171576">Tradueix els subtítols a</translation>
 <translation id="865936634714975126">Afegeix un paràmetre de consulta a l'URL per seleccionar els tipus en carregar la pàgina. Exemple: chrome://device-log/?types=Bluetooth,USB</translation>
@@ -7170,7 +7164,6 @@ que pot incloure dades del programari instal·lat, de fitxers, del navegador, de
 <translation id="8863753581171631212">Obre l'enllaç en una finestra nova de l'aplicació <ph name="APP" /></translation>
 <translation id="8864055848767439877">S'està compartint <ph name="TAB_NAME" /> amb <ph name="APP_NAME" /></translation>
 <translation id="8864104359314908853">La contrasenya s'ha desat</translation>
-<translation id="8865924457197342642">Gemini Enterprise ja no està disponible</translation>
 <translation id="8866424952450451412">Gestiona els teus fluxos de treball personalitzats amb la tecnologia de</translation>
 <translation id="8867102760244540173">Cerca pestanyes...</translation>
 <translation id="8867568208303837180">S'està enviant...</translation>
