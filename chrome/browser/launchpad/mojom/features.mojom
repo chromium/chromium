@@ -1,0 +1,12 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+module launchpad.mojom.features;
+
+// The main feature flag for the Launchpad service. When disabled,
+// all Launchpad features and services are turned off.
+feature kLaunchpad {
+  const string name = "Launchpad";
+  const bool default_state = false;
+};

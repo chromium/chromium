@@ -7,12 +7,12 @@
 
 #include <cstddef>
 
-#include "base/feature_list.h"
 #include "base/metrics/field_trial_params.h"
+#include "chrome/browser/launchpad/mojom/features.mojom-features.h"
 
 namespace launchpad::features {
 
-BASE_DECLARE_FEATURE(kLaunchpad);
+using launchpad::mojom::features::kLaunchpad;
 BASE_DECLARE_FEATURE_PARAM(size_t, kMaxTasksCacheSize);
 
 }  // namespace launchpad::features

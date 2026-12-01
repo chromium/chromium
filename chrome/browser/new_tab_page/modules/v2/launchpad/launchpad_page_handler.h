@@ -5,6 +5,10 @@
 #ifndef CHROME_BROWSER_NEW_TAB_PAGE_MODULES_V2_LAUNCHPAD_LAUNCHPAD_PAGE_HANDLER_H_
 #define CHROME_BROWSER_NEW_TAB_PAGE_MODULES_V2_LAUNCHPAD_LAUNCHPAD_PAGE_HANDLER_H_
 
+#include <memory>
+#include <string>
+#include <vector>
+
 #include "base/memory/raw_ref.h"
 #include "chrome/browser/launchpad/mojom/launchpad.mojom.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
@@ -12,6 +16,7 @@
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
 
+class GURL;
 class Profile;
 
 namespace content {
@@ -19,8 +24,9 @@ class WebContents;
 }  // namespace content
 
 // Browser-side Mojo handler for the NTP Launchpad widget. Wraps
-// `launchpad::LaunchpadService` to serve Launchpad tasks and generation
-// metadata to the WebUI renderer.
+// `launchpad::LaunchpadService` to serve tasks and generation metadata, push
+// `launchpad::mojom::Page` observer updates, invoke AutoBrowse task actuation,
+// and handle safe tab-group opening.
 class LaunchpadPageHandler : public launchpad::mojom::PageHandler {
  public:
   LaunchpadPageHandler(
@@ -32,12 +38,22 @@ class LaunchpadPageHandler : public launchpad::mojom::PageHandler {
   ~LaunchpadPageHandler() override;
 
  private:
+  class ServiceObserver;
+
   // launchpad::mojom::PageHandler:
   void GetTasks(GetTasksCallback callback) override;
+  void GenerateTasks(GenerateTasksCallback callback) override;
+  void RunTask(const std::string& prompt, RunTaskCallback callback) override;
+  void OpenUrlsInTabGroup(const std::string& group_label,
+                          const std::vector<GURL>& urls,
+                          OpenUrlsInTabGroupCallback callback) override;
 
+  const raw_ref<content::WebContents> web_contents_;
   const raw_ref<Profile> profile_;
   mojo::Remote<launchpad::mojom::Page> page_;
   mojo::Receiver<launchpad::mojom::PageHandler> page_handler_;
+  // Declared last so the observation unregisters before `page_` is destroyed.
+  std::unique_ptr<ServiceObserver> service_observer_;
 };
 
 #endif  // CHROME_BROWSER_NEW_TAB_PAGE_MODULES_V2_LAUNCHPAD_LAUNCHPAD_PAGE_HANDLER_H_

@@ -161,6 +161,7 @@ source_set("impl") {
       "//chrome/browser/ui/tabs/saved_tab_groups",
       "//chrome/browser/ui/user_education",
       "//chrome/browser/user_education",
+      "//components/tab_groups",
       "//ui/base/mojom",
     ]
   }
@@ -246,6 +247,8 @@ source_set("unit_tests") {
       "modules/v2/tab_groups/tab_groups_page_handler_unittest.cc",
     ]
     deps += [
+      "//chrome/browser/glic",
+      "//chrome/browser/glic/test_support",
       "//chrome/browser/launchpad:types",
       "//chrome/browser/launchpad/mojom:mojo_bindings",
       "//chrome/browser/tab_group_sync:factories",
@@ -253,15 +256,20 @@ source_set("unit_tests") {
       "//chrome/browser/ui/browser_window",
       "//chrome/browser/ui/browser_window/test:test_support",
       "//chrome/browser/ui/side_panel:test_support",
+      "//chrome/browser/ui/tabs:tab_group",
       "//chrome/browser/ui/tabs:tab_strip",
       "//chrome/browser/ui/tabs:test_support",
       "//chrome/browser/ui/views/user_education",
       "//chrome/browser/user_education",
+      "//chrome/test/base:testing_browser_process",
       "//chrome/test/user_education:impl",
       "//components/keyed_service/content",
       "//components/personal_context/core:test_support",
       "//components/personal_context/proto:personal_context_proto",
+      "//components/tab_groups",
+      "//components/tabs:public",
       "//mojo/public/cpp/bindings",
+      "//ui/base:test_support",
       "//url",
     ]
   }

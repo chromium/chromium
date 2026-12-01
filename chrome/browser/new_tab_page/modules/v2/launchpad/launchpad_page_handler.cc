@@ -4,28 +4,85 @@
 
 #include "chrome/browser/new_tab_page/modules/v2/launchpad/launchpad_page_handler.h"
 
+#include <algorithm>
+#include <memory>
+#include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
 #include "base/check.h"
 #include "base/check_deref.h"
+#include "base/containers/span.h"
+#include "base/containers/to_vector.h"
 #include "base/functional/bind.h"
+#include "base/memory/raw_ref.h"
+#include "base/memory/weak_ptr.h"
+#include "base/scoped_observation.h"
+#include "base/strings/string_util.h"
+#include "base/strings/utf_string_conversions.h"
 #include "chrome/browser/launchpad/launchpad_service.h"
 #include "chrome/browser/launchpad/launchpad_service_factory.h"
 #include "chrome/browser/launchpad/launchpad_task.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/webui/webui_embedding_context.h"
+#include "components/tab_groups/tab_group_color.h"
+#include "components/tab_groups/tab_group_id.h"
+#include "components/tab_groups/tab_group_visual_data.h"
+#include "content/public/browser/page_navigator.h"
 #include "content/public/browser/web_contents.h"
 #include "mojo/public/cpp/bindings/callback_helpers.h"
+#include "ui/base/base_window.h"
+#include "ui/base/mojom/window_open_disposition.mojom.h"
+#include "ui/base/page_transition_types.h"
+#include "url/gurl.h"
+
+class LaunchpadPageHandler::ServiceObserver
+    : public launchpad::LaunchpadService::Observer {
+ public:
+  ServiceObserver(launchpad::LaunchpadService& service,
+                  mojo::Remote<launchpad::mojom::Page>& page)
+      : page_(page) {
+    observation_.Observe(&service);
+  }
+  ServiceObserver(const ServiceObserver&) = delete;
+  ServiceObserver& operator=(const ServiceObserver&) = delete;
+  ~ServiceObserver() override = default;
+
+  // launchpad::LaunchpadService::Observer:
+  void OnTasksChanged(
+      base::span<const launchpad::LaunchpadTask> tasks) override {
+    (*page_)->OnTasksChanged(base::ToVector(tasks));
+  }
+
+  void OnTasksGenerationStateChanged(
+      const launchpad::TasksGenerationMetadata& metadata) override {
+    (*page_)->OnTasksGenerationStateChanged(metadata);
+  }
+
+ private:
+  const raw_ref<mojo::Remote<launchpad::mojom::Page>> page_;
+  base::ScopedObservation<launchpad::LaunchpadService,
+                          launchpad::LaunchpadService::Observer>
+      observation_{this};
+};
 
 LaunchpadPageHandler::LaunchpadPageHandler(
     mojo::PendingReceiver<launchpad::mojom::PageHandler> pending_page_handler,
     mojo::PendingRemote<launchpad::mojom::Page> pending_page,
     content::WebContents* web_contents)
-    : profile_(CHECK_DEREF(Profile::FromBrowserContext(
-          CHECK_DEREF(web_contents).GetBrowserContext()))),
+    : web_contents_(CHECK_DEREF(web_contents)),
+      profile_(CHECK_DEREF(
+          Profile::FromBrowserContext(web_contents_->GetBrowserContext()))),
       page_(std::move(pending_page)),
       page_handler_(this, std::move(pending_page_handler)) {
   CHECK(page_.is_bound());
+  if (launchpad::LaunchpadService* service =
+          LaunchpadServiceFactory::GetForProfile(&profile_.get())) {
+    service_observer_ = std::make_unique<ServiceObserver>(*service, page_);
+  }
 }
 
 LaunchpadPageHandler::~LaunchpadPageHandler() = default;
@@ -49,4 +106,145 @@ void LaunchpadPageHandler::GetTasks(GetTasksCallback callback) {
           std::move(callback), std::vector<launchpad::LaunchpadTask>(),
           metadata),
       metadata));
+}
+
+void LaunchpadPageHandler::GenerateTasks(GenerateTasksCallback callback) {
+  launchpad::LaunchpadService* service =
+      LaunchpadServiceFactory::GetForProfile(&profile_.get());
+  if (!service) {
+    std::move(callback).Run(false);
+    return;
+  }
+
+  service->GenerateTasks(base::BindOnce(
+      [](GenerateTasksCallback callback,
+         const std::optional<std::vector<launchpad::LaunchpadTask>>& tasks) {
+        std::move(callback).Run(tasks.has_value());
+      },
+      mojo::WrapCallbackWithDefaultInvokeIfNotRun(std::move(callback), false)));
+}
+
+void LaunchpadPageHandler::RunTask(const std::string& prompt,
+                                   RunTaskCallback callback) {
+  // TODO(crbug.com/585642152): Temporary until teamfood launch; replace the
+  // renderer-supplied prompt with a task ID and construct the actuation prompt
+  // browser-side from `LaunchpadService`.
+  if (prompt.empty() ||
+      prompt.size() > launchpad::mojom::kMaxRunTaskPromptLength) {
+    std::move(callback).Run(false);
+    return;
+  }
+
+  launchpad::LaunchpadService* service =
+      LaunchpadServiceFactory::GetForProfile(&profile_.get());
+  BrowserWindowInterface* browser_window =
+      webui::GetBrowserWindowInterface(&web_contents_.get());
+  if (!service || !browser_window) {
+    std::move(callback).Run(false);
+    return;
+  }
+
+  std::move(callback).Run(service->RunTask(prompt, browser_window));
+}
+
+void LaunchpadPageHandler::OpenUrlsInTabGroup(
+    const std::string& group_label,
+    const std::vector<GURL>& urls,
+    OpenUrlsInTabGroupCallback callback) {
+  // TODO(crbug.com/586296808): Share this tab-group opening helper with
+  // `ContextHubTabProviderDesktop`.
+  //
+  // Source reference URLs can originate from browsing history and legitimately
+  // carry non-HTTP(S) schemes (e.g. chrome:// or file://) that must be ignored
+  // rather than reported as a bad message. Filter before capping so rejected
+  // URLs do not count toward the limit.
+  std::vector<GURL> web_urls;
+  for (const GURL& url : urls) {
+    if (web_urls.size() == launchpad::mojom::kMaxUrlsToOpenInTabGroup) {
+      break;
+    }
+    if (url.is_valid() && url.SchemeIsHTTPOrHTTPS()) {
+      web_urls.push_back(url);
+    }
+  }
+  if (web_urls.empty()) {
+    std::move(callback).Run(false);
+    return;
+  }
+
+  BrowserWindowInterface* browser_window =
+      webui::GetBrowserWindowInterface(&web_contents_.get());
+  if (!browser_window) {
+    std::move(callback).Run(false);
+    return;
+  }
+
+  TabStripModel* tab_strip = browser_window->GetTabStripModel();
+  if (!tab_strip || !tab_strip->SupportsTabGroups()) {
+    std::move(callback).Run(false);
+    return;
+  }
+
+  // Track opened WebContents by WeakPtr rather than raw tab indices, because
+  // `OpenURL` may shift previously opened tabs (e.g., in Split View) and
+  // `AddToNewGroup` may move tabs past an existing group. Use
+  // `PAGE_TRANSITION_AUTO_BOOKMARK` so opened tabs append cleanly rather than
+  // inheriting the active NTP tab's group or split contiguity.
+  std::vector<base::WeakPtr<content::WebContents>> opened_contents;
+  opened_contents.reserve(web_urls.size());
+  for (const GURL& url : web_urls) {
+    content::WebContents* contents = browser_window->OpenURL(
+        content::OpenURLParams::CreateBrowserInitiated(
+            url, ui::mojom::WindowOpenDisposition::kNewBackgroundTab,
+            ui::PAGE_TRANSITION_AUTO_BOOKMARK),
+        /*navigation_handle_callback=*/{});
+    if (contents) {
+      opened_contents.push_back(contents->GetWeakPtr());
+    }
+  }
+
+  std::vector<int> tab_indices;
+  tab_indices.reserve(opened_contents.size());
+  for (const base::WeakPtr<content::WebContents>& contents : opened_contents) {
+    if (!contents) {
+      continue;
+    }
+    const int index = tab_strip->GetIndexOfWebContents(contents.get());
+    if (index != TabStripModel::kNoTab) {
+      tab_indices.push_back(index);
+    }
+  }
+  std::ranges::sort(tab_indices);
+  auto duplicate_range = std::ranges::unique(tab_indices);
+  tab_indices.erase(duplicate_range.begin(), duplicate_range.end());
+
+  if (tab_indices.empty()) {
+    std::move(callback).Run(false);
+    return;
+  }
+
+  const tab_groups::TabGroupId group_id = tab_strip->AddToNewGroup(tab_indices);
+  const tab_groups::TabGroupVisualData visual_data(
+      base::UTF8ToUTF16(base::TruncateUTF8ToByteSize(
+          group_label, launchpad::mojom::kMaxTabGroupLabelLength)),
+      tab_groups::TabGroupColorId::kBlue,
+      /*is_collapsed=*/false);
+  tab_strip->ChangeTabGroupVisuals(group_id, visual_data);
+
+  // Re-resolve the first opened tab after `AddToNewGroup` in case grouping
+  // moved the tabs (e.g. out of an existing group).
+  for (const base::WeakPtr<content::WebContents>& contents : opened_contents) {
+    if (!contents) {
+      continue;
+    }
+    const int index = tab_strip->GetIndexOfWebContents(contents.get());
+    if (index != TabStripModel::kNoTab) {
+      tab_strip->ActivateTabAt(index);
+      break;
+    }
+  }
+  if (ui::BaseWindow* window = browser_window->GetWindow()) {
+    window->Show();
+  }
+  std::move(callback).Run(true);
 }
