@@ -29,6 +29,7 @@ public class LocationPermissionSubpageSettings extends BaseSiteSettingsFragment
         implements EmbeddableSettingsPage {
     public static final String RADIO_BUTTON_GROUP_KEY = "radio_button_group";
     public static final String PREF_OS_PERMISSIONS_WARNING = "os_permissions_warning";
+    public static final String PREF_OS_PERMISSIONS_WARNING_EXTRA = "os_permissions_warning_extra";
 
     private final SettableMonotonicObservableSupplier<String> mPageTitle =
             ObservableSuppliers.createMonotonic();
@@ -122,24 +123,36 @@ public class LocationPermissionSubpageSettings extends BaseSiteSettingsFragment
             }
         }
 
+        Preference existingWarning = findPreference(PREF_OS_PERMISSIONS_WARNING);
+        if (existingWarning != null) {
+            getPreferenceScreen().removePreference(existingWarning);
+        }
+        Preference existingWarningExtra = findPreference(PREF_OS_PERMISSIONS_WARNING_EXTRA);
+        if (existingWarningExtra != null) {
+            getPreferenceScreen().removePreference(existingWarningExtra);
+        }
+
         if (!locationCategory.showPermissionBlockedMessage(getContext())) {
-            Preference preference = findPreference(PREF_OS_PERMISSIONS_WARNING);
-            if (preference != null) getPreferenceScreen().removePreference(preference);
             return;
         }
 
-        Preference osWarning = findPreference(PREF_OS_PERMISSIONS_WARNING);
-        if (osWarning == null) {
-            osWarning = new Preference(getContext());
-            osWarning.setKey(PREF_OS_PERMISSIONS_WARNING);
-            // This should be at the end of the list.
-            osWarning.setOrder(1000);
-        }
+        Preference osWarning = new Preference(getContext());
+        osWarning.setKey(PREF_OS_PERMISSIONS_WARNING);
+        // These warnings should be at the end of the list.
+        osWarning.setOrder(1000);
 
         Preference osWarningExtra = new Preference(getContext());
+        osWarningExtra.setKey(PREF_OS_PERMISSIONS_WARNING_EXTRA);
+        osWarningExtra.setOrder(1001);
+
         locationCategory.configureWarningPreferences(
                 osWarning, osWarningExtra, getContext(), getSiteSettingsDelegate().getAppName());
-        getPreferenceScreen().addPreference(osWarning);
+        if (osWarning.getTitle() != null) {
+            getPreferenceScreen().addPreference(osWarning);
+        }
+        if (osWarningExtra.getTitle() != null) {
+            getPreferenceScreen().addPreference(osWarningExtra);
+        }
     }
 
     @Override

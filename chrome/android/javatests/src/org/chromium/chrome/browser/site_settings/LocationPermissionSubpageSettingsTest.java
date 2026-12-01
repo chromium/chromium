@@ -126,6 +126,104 @@ public class LocationPermissionSubpageSettingsTest {
         checkHasWarning();
     }
 
+    @Test
+    @SmallTest
+    public void showGlobalWarningWhenSystemLocationIsDisabled() {
+        LocationSettingsTestUtil.setSystemAndAndroidLocationSettings(
+                /* systemEnabled= */ false,
+                /* androidEnabled= */ true,
+                /* androidFineEnabled= */ true);
+
+        GeolocationSetting allowPreciseSetting =
+                new GeolocationSetting(ContentSetting.ALLOW, ContentSetting.ALLOW);
+        Website website = createWebsiteWithGeolocationPermission(allowPreciseSetting);
+
+        Bundle fragmentArgs = new Bundle();
+        fragmentArgs.putSerializable(SingleWebsiteSettings.EXTRA_SITE, website);
+        mSettingsTestRule.startSettingsActivity(fragmentArgs);
+
+        Preference warning =
+                mSettingsTestRule
+                        .getFragment()
+                        .findPreference(
+                                LocationPermissionSubpageSettings.PREF_OS_PERMISSIONS_WARNING);
+        assertNull(warning);
+
+        Preference warningExtra =
+                mSettingsTestRule
+                        .getFragment()
+                        .findPreference(
+                                LocationPermissionSubpageSettings
+                                        .PREF_OS_PERMISSIONS_WARNING_EXTRA);
+        assertNotNull(warningExtra);
+        assertTrue(warningExtra.isVisible());
+        assertNotNull(warningExtra.getTitle());
+        assertNotNull(warningExtra.getIntent());
+    }
+
+    @Test
+    @SmallTest
+    public void clearStalePerAppWarningWhenSwitchingToApproximateWithSystemLocationDisabled() {
+        LocationSettingsTestUtil.setSystemAndAndroidLocationSettings(
+                /* systemEnabled= */ false,
+                /* androidEnabled= */ true,
+                /* androidFineEnabled= */ false);
+
+        GeolocationSetting allowPreciseSetting =
+                new GeolocationSetting(ContentSetting.ALLOW, ContentSetting.ALLOW);
+        Website website = createWebsiteWithGeolocationPermission(allowPreciseSetting);
+
+        Bundle fragmentArgs = new Bundle();
+        fragmentArgs.putSerializable(SingleWebsiteSettings.EXTRA_SITE, website);
+        mSettingsTestRule.startSettingsActivity(fragmentArgs);
+
+        LocationPermissionOptionsPreference preference =
+                mSettingsTestRule
+                        .getFragment()
+                        .findPreference(LocationPermissionSubpageSettings.RADIO_BUTTON_GROUP_KEY);
+        assertTrue(preference.getPreciseButtonForTesting().isChecked());
+
+        Preference initialWarning =
+                mSettingsTestRule
+                        .getFragment()
+                        .findPreference(
+                                LocationPermissionSubpageSettings.PREF_OS_PERMISSIONS_WARNING);
+        assertNotNull(initialWarning);
+        assertNotNull(initialWarning.getTitle());
+        Preference initialWarningExtra =
+                mSettingsTestRule
+                        .getFragment()
+                        .findPreference(
+                                LocationPermissionSubpageSettings
+                                        .PREF_OS_PERMISSIONS_WARNING_EXTRA);
+        assertNotNull(initialWarningExtra);
+        assertNotNull(initialWarningExtra.getTitle());
+
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    preference.getApproximateButtonForTesting().performClick();
+                });
+        assertTrue(preference.getApproximateButtonForTesting().isChecked());
+
+        Preference updatedWarning =
+                mSettingsTestRule
+                        .getFragment()
+                        .findPreference(
+                                LocationPermissionSubpageSettings.PREF_OS_PERMISSIONS_WARNING);
+        assertNull(updatedWarning);
+
+        Preference updatedWarningExtra =
+                mSettingsTestRule
+                        .getFragment()
+                        .findPreference(
+                                LocationPermissionSubpageSettings
+                                        .PREF_OS_PERMISSIONS_WARNING_EXTRA);
+        assertNotNull(updatedWarningExtra);
+        assertTrue(updatedWarningExtra.isVisible());
+        assertNotNull(updatedWarningExtra.getTitle());
+        assertNotNull(updatedWarningExtra.getIntent());
+    }
+
     private void checkNoWarning() {
         Preference warning =
                 mSettingsTestRule
@@ -133,6 +231,13 @@ public class LocationPermissionSubpageSettingsTest {
                         .findPreference(
                                 LocationPermissionSubpageSettings.PREF_OS_PERMISSIONS_WARNING);
         assertNull(warning);
+        Preference warningExtra =
+                mSettingsTestRule
+                        .getFragment()
+                        .findPreference(
+                                LocationPermissionSubpageSettings
+                                        .PREF_OS_PERMISSIONS_WARNING_EXTRA);
+        assertNull(warningExtra);
     }
 
     private void checkHasWarning() {
