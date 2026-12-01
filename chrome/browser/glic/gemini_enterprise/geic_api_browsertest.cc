@@ -91,6 +91,11 @@ IN_PROC_BROWSER_TEST_F(GlicGeicApiBrowserTest, testGeicAuthTab) {
   ExecuteJsTest();
 }
 
+IN_PROC_BROWSER_TEST_F(GlicGeicApiBrowserTest, testGeicActorApisDisabled) {
+  ASSERT_OK(OpenGlicForActiveTab());
+  ExecuteJsTest();
+}
+
 // crbug.com/582296507: GE auth flows that used `window.open()` never completed
 // in the side panel, since the guest gets no handle to the opened tab:
 // `MaybeHandleGlicWindowCreation()` opens it in a new tab or popup instead.

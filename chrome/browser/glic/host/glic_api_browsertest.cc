@@ -3679,18 +3679,20 @@ IN_PROC_BROWSER_TEST_P(GlicGetHostCapabilityApiTest, testGetHostCapabilities) {
     expected_capabilities.Append(
         std::to_underlying(mojom::HostCapability::kNoLiveMode));
   }
-  if (base::FeatureList::IsEnabled(features::kFedCmEmbedderInitiatedLogin)) {
-    expected_capabilities.Append(
-        std::to_underlying(mojom::HostCapability::kAutoLoginSignInWithGoogle));
-  }
-  if (base::FeatureList::IsEnabled(
-          features::kGlicActorAutofillOneTimePassword)) {
-    expected_capabilities.Append(
-        std::to_underlying(mojom::HostCapability::kAttemptOtpFilling));
-  }
-  if (GetParam().enable_execute_js) {
-    expected_capabilities.Append(
-        std::to_underlying(mojom::HostCapability::kExecuteJs));
+  if (service()->provider_spec().IsActuationSupported()) {
+    if (base::FeatureList::IsEnabled(features::kFedCmEmbedderInitiatedLogin)) {
+      expected_capabilities.Append(std::to_underlying(
+          mojom::HostCapability::kAutoLoginSignInWithGoogle));
+    }
+    if (base::FeatureList::IsEnabled(
+            features::kGlicActorAutofillOneTimePassword)) {
+      expected_capabilities.Append(
+          std::to_underlying(mojom::HostCapability::kAttemptOtpFilling));
+    }
+    if (GetParam().enable_execute_js) {
+      expected_capabilities.Append(
+          std::to_underlying(mojom::HostCapability::kExecuteJs));
+    }
   }
   if (service()->provider_spec().SupportsFeature(
           GlicFeature::kDynamicChromeTools)) {
@@ -5593,7 +5595,7 @@ IN_PROC_BROWSER_TEST_P(GlicApiUnresponsiveTest, MAYBE_testUnresponsive) {
   }
 }
 
-IN_PROC_BROWSER_TEST_P(GlicApiTest, testActuationOnWebSetting) {
+IN_PROC_BROWSER_TEST_P(GlicApiActorTest, testActuationOnWebSetting) {
   ASSERT_OK(OpenGlicForActiveTab());
   ExecuteJsTest();
 }
@@ -6305,6 +6307,7 @@ INSTANTIATE_TEST_SUITE_P(
                     TestParams{.skills_v2 = true},
                     TestParams{.enable_embedded_pdf_bytes_extraction = true},
                     TestParams{.enable_execute_js = true},
+                    TestParams{.enable_execute_js = true, .geic = true},
                     TestParams{.enable_drive_picker = true},
                     TestParams{.enable_drive_picker = true, .geic = true},
                     TestParams{.no_webview = true},
@@ -6438,7 +6441,7 @@ INSTANTIATE_TEST_SUITE_P(,
 
 INSTANTIATE_TEST_SUITE_P(,
                          GlicApiTestWithWebActuationSettingEnabled,
-                         DefaultTestParamSet(),
+                         ConsumerOnlyTestParamSet(),
                          &WithTestParams::PrintTestVariant);
 
 INSTANTIATE_TEST_SUITE_P(,

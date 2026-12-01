@@ -42,6 +42,7 @@
 #include "components/skills/features.h"
 #include "components/skills/public/skills_prefs.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
+#include "content/public/common/content_features.h"
 #include "content/public/test/browser_task_environment.h"
 #include "net/base/url_util.h"
 #include "pdf/buildflags.h"
@@ -1161,6 +1162,97 @@ TEST_F(GuestUtilMultiInstanceTest,
               Not(Contains(mojom::HostCapability::kChromeTools)));
   EXPECT_THAT(state->host_capabilities,
               Contains(mojom::HostCapability::kNoLiveMode));
+}
+
+TEST_F(GuestUtilMultiInstanceTest,
+       PopulateGlobalClientInitialState_ActorEnabledForGemini) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {features::kGlicActor, features::kGlicWebActuationSetting,
+       glic::mojom::features::kGlicActorTabContext,
+       features::kGlicActorAutofillOneTimePassword,
+       features::kFedCmEmbedderInitiatedLogin, actor::kActorExecuteJsTool},
+      {});
+
+  auto state = mojom::WebClientInitialState::New();
+  PopulateGlobalClientInitialState(state.get(), CreateTestingProfile());
+
+  EXPECT_TRUE(state->enable_act_in_focused_tab);
+  EXPECT_TRUE(state->enable_get_context_actor);
+  EXPECT_TRUE(state->enable_web_actuation_setting_feature);
+  EXPECT_TRUE(state->enable_gmail_otp_opt_in);
+  EXPECT_TRUE(state->enable_gmail_otp_confirmation);
+  EXPECT_THAT(state->host_capabilities,
+              Contains(mojom::HostCapability::kAutoLoginSignInWithGoogle));
+  EXPECT_THAT(state->host_capabilities,
+              Contains(mojom::HostCapability::kAttemptOtpFilling));
+  EXPECT_THAT(state->host_capabilities,
+              Contains(mojom::HostCapability::kExecuteJs));
+}
+
+TEST_F(GuestUtilMultiInstanceTest,
+       PopulateGlobalClientInitialState_ActorDisabledForGeic) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {features::kGeic, features::kGlicActor,
+       features::kGlicWebActuationSetting,
+       glic::mojom::features::kGlicActorTabContext,
+       features::kGlicActorAutofillOneTimePassword,
+       features::kFedCmEmbedderInitiatedLogin, actor::kActorExecuteJsTool},
+      {features::kGeicActuation});
+  TestingProfile* profile = CreateTestingProfileWithGeicPolicyUrl(
+      "https://business.gemini.google/home/cid/abc123");
+  ASSERT_EQ(GetGlicProviderSpec(profile).GetSettingsSectionId(),
+            kGeminiEnterpriseSettingsSectionId);
+
+  auto state = mojom::WebClientInitialState::New();
+  PopulateGlobalClientInitialState(state.get(), profile);
+
+  EXPECT_FALSE(state->enable_act_in_focused_tab);
+  EXPECT_FALSE(state->enable_get_context_actor);
+  EXPECT_FALSE(state->enable_web_actuation_setting_feature);
+  EXPECT_FALSE(state->actuation_on_web_setting_enabled);
+  EXPECT_FALSE(state->can_act_on_web);
+  EXPECT_FALSE(state->enable_gmail_otp_opt_in);
+  EXPECT_FALSE(state->enable_gmail_otp_confirmation);
+  EXPECT_THAT(state->host_capabilities,
+              Not(Contains(mojom::HostCapability::kAutoLoginSignInWithGoogle)));
+  EXPECT_THAT(state->host_capabilities,
+              Not(Contains(mojom::HostCapability::kAttemptOtpFilling)));
+  EXPECT_THAT(state->host_capabilities,
+              Not(Contains(mojom::HostCapability::kExecuteJs)));
+}
+
+TEST_F(GuestUtilMultiInstanceTest,
+       PopulateGlobalClientInitialState_ActorEnabledForGeicWithFlag) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {features::kGeic, features::kGeicActuation, features::kGlicActor,
+       features::kGlicWebActuationSetting,
+       glic::mojom::features::kGlicActorTabContext,
+       features::kGlicActorAutofillOneTimePassword,
+       features::kFedCmEmbedderInitiatedLogin, actor::kActorExecuteJsTool},
+      {});
+  TestingProfile* profile = CreateTestingProfileWithGeicPolicyUrl(
+      "https://business.gemini.google/home/cid/abc123",
+      "geic_actuation_profile");
+  ASSERT_EQ(GetGlicProviderSpec(profile).GetSettingsSectionId(),
+            kGeminiEnterpriseSettingsSectionId);
+
+  auto state = mojom::WebClientInitialState::New();
+  PopulateGlobalClientInitialState(state.get(), profile);
+
+  EXPECT_TRUE(state->enable_act_in_focused_tab);
+  EXPECT_TRUE(state->enable_get_context_actor);
+  EXPECT_TRUE(state->enable_web_actuation_setting_feature);
+  EXPECT_TRUE(state->enable_gmail_otp_opt_in);
+  EXPECT_TRUE(state->enable_gmail_otp_confirmation);
+  EXPECT_THAT(state->host_capabilities,
+              Contains(mojom::HostCapability::kAutoLoginSignInWithGoogle));
+  EXPECT_THAT(state->host_capabilities,
+              Contains(mojom::HostCapability::kAttemptOtpFilling));
+  EXPECT_THAT(state->host_capabilities,
+              Contains(mojom::HostCapability::kExecuteJs));
 }
 
 TEST_F(GuestUtilMultiInstanceTest,

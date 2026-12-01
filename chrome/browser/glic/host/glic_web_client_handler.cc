@@ -567,11 +567,13 @@ class GlicWebClientHandler
       client_storage_observation_.Observe(
           &glic_service_->client_data_storage());
     }
-    web_actuation_pref_subscription_ =
-        glic_service_->enabling().RegisterOnUserEnabledActuationOnWebChanged(
-            base::BindRepeating(
-                &GlicWebClientHandler::OnUserEnabledActuationOnWebChanged,
-                base::Unretained(this)));
+    if (glic_service_->provider_spec().IsActuationSupported()) {
+      web_actuation_pref_subscription_ =
+          glic_service_->enabling().RegisterOnUserEnabledActuationOnWebChanged(
+              base::BindRepeating(
+                  &GlicWebClientHandler::OnUserEnabledActuationOnWebChanged,
+                  base::Unretained(this)));
+    }
     consent_subscription_ =
         glic_service_->enabling().RegisterOnConsentChanged(base::BindRepeating(
             &GlicWebClientHandler::OnConsentChanged, base::Unretained(this)));
@@ -616,7 +618,8 @@ class GlicWebClientHandler
             &GlicWebClientHandler::OnOsPermissionSettingChanged,
             base::Unretained(this)));
 
-    if (base::FeatureList::IsEnabled(features::kGlicActor)) {
+    if (glic_service_->provider_spec().IsActuationSupported() &&
+        base::FeatureList::IsEnabled(features::kGlicActor)) {
       // CallbackListSubscription prevents these callbacks from being invoked
       // when this object is destructed.
       act_on_web_capability_changed_subscription_ =
@@ -1379,6 +1382,10 @@ class GlicWebClientHandler
       bool enabled,
       SetActuationOnWebSettingCallback callback) override {
     LogApiRequest(GlicHostApiRequestId::kSetActuationOnWebSetting);
+    if (!glic_service_->provider_spec().IsActuationSupported()) {
+      std::move(callback).Run();
+      return;
+    }
     glic_service_->enabling().SetUserEnabledActuationOnWeb(enabled);
     base::RecordAction(
         enabled ? base::UserMetricsAction("GlicUserEnabledActuationOnWeb")

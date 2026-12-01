@@ -124,6 +124,8 @@ export class GlicBrowserHostActor implements ActorClientInterface,
       this.selectCredentialDialogRequestHandler = undefined;
       this.selectNavigationConfirmationRequestHandler = undefined;
       this.selectAutofillSuggestionsDialogRequestHandler = undefined;
+      this.selectGmailOtpOptInRequestHandler = undefined;
+      this.selectGmailOtpConfirmationRequestHandler = undefined;
       this.getContextForActorFromTab = undefined;
       this.createTask = undefined;
       this.performActions = undefined;

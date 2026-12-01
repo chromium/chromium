@@ -247,6 +247,43 @@ class GlicGeicApiBrowserTest extends ApiTestFixtureBase {
         SelectRolloutStageResult.NOT_SUPPORTED);
   }
 
+  async testGeicActorApisDisabled() {
+    assertTrue(this.host.createTask === undefined);
+    assertTrue(this.host.performActions === undefined);
+    assertTrue(this.host.cancelActions === undefined);
+    assertTrue(this.host.stopActorTask === undefined);
+    assertTrue(this.host.pauseActorTask === undefined);
+    assertTrue(this.host.resumeActorTask === undefined);
+    assertTrue(this.host.interruptActorTask === undefined);
+    assertTrue(this.host.uninterruptActorTask === undefined);
+    assertTrue(this.host.updateActorTaskStepProgress === undefined);
+    assertTrue(this.host.getActorTaskState === undefined);
+    assertTrue(this.host.createActorTab === undefined);
+    assertTrue(this.host.getContextForActorFromTab === undefined);
+    assertTrue(this.host.getActOnWebCapability === undefined);
+    assertTrue(this.host.actorTaskListRowClicked === undefined);
+    assertTrue(this.host.getJournalHost === undefined);
+    assertTrue(
+        this.host.selectUserConfirmationDialogRequestHandler === undefined);
+    assertTrue(this.host.selectCredentialDialogRequestHandler === undefined);
+    assertTrue(
+        this.host.selectNavigationConfirmationRequestHandler === undefined);
+    assertTrue(
+        this.host.selectAutofillSuggestionsDialogRequestHandler === undefined);
+    assertTrue(this.host.selectGmailOtpOptInRequestHandler === undefined);
+    assertTrue(
+        this.host.selectGmailOtpConfirmationRequestHandler === undefined);
+    assertTrue(this.host.getActuationOnWebSetting === undefined);
+    assertTrue(this.host.setActuationOnWebSetting === undefined);
+
+    assertDefined(this.host.getHostCapabilities);
+    const capabilities = this.host.getHostCapabilities();
+    assertFalse(
+        capabilities.has(HostCapability.AUTO_LOGIN_SIGN_IN_WITH_GOOGLE));
+    assertFalse(capabilities.has(HostCapability.ATTEMPT_OTP_FILLING));
+    assertFalse(capabilities.has(HostCapability.EXECUTE_JS));
+  }
+
   async testGeicCreateTabPinOnBind() {
     assertDefined(this.host.createTab);
     assertDefined(this.host.getPinnedTabs);
