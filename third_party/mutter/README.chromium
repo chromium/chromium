@@ -1,7 +1,7 @@
 Name: mutter
 URL: https://gitlab.gnome.org/GNOME/mutter
-Version: 51.1
-Revision: b48811767189fb5446bd1b831e98271a21866e09
+Version: 51.2
+Revision: 4613adac57f34b58e1c9b7637b81767d86940ad0
 Update Mechanism: Autoroll
 License: GPL-2.0
 License File: src/COPYING

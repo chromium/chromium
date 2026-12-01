@@ -2806,7 +2806,7 @@ deps = {
   },
 
   'src/third_party/mutter/src': {
-      'url': Var('chromium_git') + '/external/gitlab.gnome.org/GNOME/mutter.git' + '@' + 'b48811767189fb5446bd1b831e98271a21866e09',
+      'url': Var('chromium_git') + '/external/gitlab.gnome.org/GNOME/mutter.git' + '@' + '4613adac57f34b58e1c9b7637b81767d86940ad0',
       'condition': 'checkout_linux and checkout_mutter',
   },
 
