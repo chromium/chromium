@@ -195,44 +195,11 @@
       },
     },
   },
-  'litert_conversation_e2e_tests_cpu': {
-    'modifications': {
-      # TODO(crbug.com/584336366): Make blocking after initial soak period.
-      'optimization_guide-linux': {
-        'experiment_percentage': 100,
-      },
-      # TODO(crbug.com/584336366): Make blocking after initial soak period.
-      'optimization_guide-mac-arm64': {
-        'experiment_percentage': 100,
-      },
-      # TODO(crbug.com/584336366): Make blocking after initial soak period.
-      'optimization_guide-mac-x64': {
-        'experiment_percentage': 100,
-      },
-      # TODO(crbug.com/584336366): Make blocking after initial soak period.
-      'optimization_guide-win64': {
-        'experiment_percentage': 100,
-      },
-    },
-  },
   'litert_conversation_e2e_tests_gpu': {
     'modifications': {
-      # TODO(crbug.com/584336366, b/590575538): Make blocking after initial soak
-      # period and once Linux NVIDIA RTX 4070 SUPER TestConversationClone
-      # failures are resolved.
+      # TODO(b/590575538): Make blocking once Linux NVIDIA RTX 4070 SUPER
+      # TestConversationClone failures are resolved.
       'optimization_guide-linux': {
-        'experiment_percentage': 100,
-      },
-      # TODO(crbug.com/584336366): Make blocking after initial soak period.
-      'optimization_guide-mac-arm64': {
-        'experiment_percentage': 100,
-      },
-      # TODO(crbug.com/584336366): Make blocking after initial soak period.
-      'optimization_guide-mac-x64': {
-        'experiment_percentage': 100,
-      },
-      # TODO(crbug.com/584336366): Make blocking after initial soak period.
-      'optimization_guide-win64': {
         'experiment_percentage': 100,
       },
     },
