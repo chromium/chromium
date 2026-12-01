@@ -1,0 +1,31 @@
+Tests that debugger StepOut will skip inlined scripts created by document.write().
+
+Breakpoints set.
+Call stack:
+    0)  (step-out-document-write.html:4)
+
+Executing StepOut...
+Call stack:
+    0)  (step-out-document-write.html:7)
+
+Executing StepOut...
+Call stack:
+    0)  (step-out-document-write.html:14)
+
+Executing StepOut...
+Call stack:
+    0) global1 (step-out-document-write.html:12)
+    1)  (step-out-document-write.html:14)
+
+Executing StepOut...
+Call stack:
+    0)  (step-out-document-write.html:15)
+
+Executing StepOut...
+Call stack:
+    0)  (step-out-document-write.html:17)
+
+Executing Resume...
+Page reloaded.
+window.foo1=true, window.foo2=true
+
