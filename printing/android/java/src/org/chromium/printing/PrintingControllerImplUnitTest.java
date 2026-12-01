@@ -23,7 +23,6 @@ import org.chromium.ui.base.ActivityWindowAndroid;
 import org.chromium.ui.base.IntentRequestTracker;
 
 import java.io.InputStream;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Unit tests for {@link PrintingControllerImpl}. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -99,22 +98,17 @@ public class PrintingControllerImplUnitTest {
                     }
                 };
 
-        AtomicBoolean callbackRan = new AtomicBoolean(false);
-
         printingController.setPendingPrint(
                 new FakePrintable(),
                 failIfCalledPrintManager,
                 /* renderProcessId= */ -1,
                 /* renderFrameId= */ -1);
-        printingController.setPendingPrintCallback(() -> callbackRan.set(true));
 
         activity.finish();
         assertTrue(activity.isFinishing());
 
         printingController.startPendingPrint();
 
-        // The callback should have been invoked immediately because the Activity is finishing.
-        assertTrue(callbackRan.get());
         assertFalse(printingController.isBusy());
         assertTrue(printingController.hasPrintingFinished());
 

@@ -17,7 +17,6 @@
 #include "printing/print_job_constants.h"
 #include "printing/units.h"
 #include "third_party/icu/source/i18n/unicode/ulocdata.h"
-#include "ui/android/view_android.h"
 #include "ui/android/window_android.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -87,39 +86,9 @@ void PrintingContextAndroid::AskUserForSettings(
     bool has_selection,
     bool is_scripted,
     PrintSettingsCallback callback) {
-  // This method is always run in the UI thread.
-  callback_ = std::move(callback);
-
-  JNIEnv* env = base::android::AttachCurrentThread();
-  if (j_printing_context_.is_null()) {
-    auto* parent_view =
-        static_cast<ui::ViewAndroid*>(delegate_->GetParentView());
-    ui::WindowAndroid* window =
-        parent_view ? parent_view->GetWindowAndroid() : nullptr;
-    if (!window) {
-      std::move(callback_).Run(mojom::ResultCode::kCanceled);
-      return;
-    }
-    j_printing_context_.Reset(Java_PrintingContext_create(
-        env, reinterpret_cast<intptr_t>(this), window->GetJavaObject()));
-  }
-
-  if (is_scripted) {
-    Java_PrintingContext_showPrintDialog(env, j_printing_context_);
-  } else {
-    // The non-scripted path is served by PrintViewManagerBasic, which answers
-    // ScriptedPrint() directly from the settings it received at onWrite().
-    // Reaching here means those settings are already gone (e.g. the print
-    // session was torn down while the renderer was still printing), so cancel
-    // instead of crashing the browser on a renderer-driven race.
-    std::move(callback_).Run(mojom::ResultCode::kCanceled);
-  }
-}
-
-void PrintingContextAndroid::ShowSystemDialogDone(JNIEnv* env) {
-  DCHECK(callback_);
-  // Settings are not updated, callback is called only to unblock javascript.
-  std::move(callback_).Run(mojom::ResultCode::kCanceled);
+  // Android opens the system print dialog via StartPrint() and serves its
+  // settings directly from PrintViewManagerBasic without PrinterQuery.
+  std::move(callback).Run(mojom::ResultCode::kCanceled);
 }
 
 mojom::ResultCode PrintingContextAndroid::UseDefaultSettings() {

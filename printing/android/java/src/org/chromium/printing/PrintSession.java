@@ -74,8 +74,6 @@ class PrintSession implements PdfGenerator {
 
     private int mPrintingState = PRINTING_STATE_READY;
 
-    private @Nullable Runnable mPendingPrintCallback;
-
     private boolean mIsPdf;
     private boolean mPrintInitiated;
     private boolean mIsBusy;
@@ -162,17 +160,10 @@ class PrintSession implements PdfGenerator {
         mPrintingState = PRINTING_STATE_FINISHED;
         resetCallbacks();
 
-        Runnable callback = mPendingPrintCallback;
-        mPendingPrintCallback = null;
         mPrintable = null;
         mPrintManager = null;
         mMediaSize = null;
         mPages = null;
-
-        // Run last: this hands control back to native, which may re-enter this object.
-        if (callback != null) {
-            callback.run();
-        }
     }
 
     boolean isBusy() {
@@ -194,10 +185,6 @@ class PrintSession implements PdfGenerator {
     @VisibleForTesting
     @Nullable Printable getPrintable() {
         return mPrintable;
-    }
-
-    void setPendingPrintCallback(@Nullable Runnable callback) {
-        mPendingPrintCallback = callback;
     }
 
     private void initiatePrintIfNeeded() {

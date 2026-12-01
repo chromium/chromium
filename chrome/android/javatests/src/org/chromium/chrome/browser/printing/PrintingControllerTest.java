@@ -696,67 +696,6 @@ public class PrintingControllerTest {
                 () -> called.get(), "onDetachedFromHost not called");
     }
 
-    /** Test that the pending print callback is run exactly when onFinish() is invoked. */
-    @Test
-    @SmallTest
-    @Feature({"Printing"})
-    public void testPendingPrintCallbackRunOnFinish() throws Throwable {
-        WebPageStation page = mActivityTestRule.startOnUrl(URL);
-
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    WindowAndroid window = page.getTab().getWindowAndroid();
-                    PrintingControllerImpl printingController =
-                            (PrintingControllerImpl) PrintingControllerImpl.getInstance(window);
-
-                    Runnable mockCallback = Mockito.mock(Runnable.class);
-                    printingController.setPendingPrintCallback(mockCallback);
-
-                    // Verify it hasn't been called yet.
-                    Mockito.verify(mockCallback, Mockito.never()).run();
-
-                    // Call onFinish which simulates the Print Spooler finishing.
-                    printingController.onFinish();
-
-                    // Verify that the delayed callback is now executed.
-                    Mockito.verify(mockCallback, Mockito.times(1)).run();
-                });
-    }
-
-    /** Test that the pending print callback is run exactly when onDetachedFromHost() is invoked. */
-    @Test
-    @SmallTest
-    @Feature({"Printing"})
-    public void testPendingPrintCallbackRunOnDetach() throws Throwable {
-        WebPageStation page = mActivityTestRule.startOnUrl(URL);
-        WindowAndroid window = page.getTab().getWindowAndroid();
-
-        // Create mock on test thread.
-        Runnable mockCallback = Mockito.mock(Runnable.class);
-
-        CountDownLatch detachLatch = new CountDownLatch(1);
-        PrintingControllerImpl.setOnDetachCallbackForTesting(detachLatch::countDown);
-
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    PrintingControllerImpl printingController =
-                            (PrintingControllerImpl) PrintingControllerImpl.getInstance(window);
-                    printingController.setPendingPrintCallback(mockCallback);
-
-                    // Verify it hasn't been called yet.
-                    Mockito.verify(mockCallback, Mockito.never()).run();
-
-                    // Simulate host destruction to trigger detachment.
-                    window.getUnownedUserDataHost().destroy();
-                });
-
-        // Wait for the detach callback to complete.
-        detachLatch.await();
-
-        // Verify that the delayed callback is now executed.
-        Mockito.verify(mockCallback, Mockito.times(1)).run();
-    }
-
     private static class TestPrintingControllerImpl extends PrintingControllerImpl {
         private final PrintManagerDelegate mMockPrintManager;
         private final CountDownLatch mPrintStartedLatch = new CountDownLatch(1);
@@ -833,13 +772,12 @@ public class PrintingControllerTest {
 
     /**
      * Test to verify that if PrintManagerDelegate fails to initiate printing (e.g. Activity is
-     * finishing/destroyed or an exception occurs), the pending print callback is invoked
-     * immediately and the controller is not stuck in a busy state.
+     * finishing/destroyed or an exception occurs), the controller is not stuck in a busy state.
      */
     @Test
     @SmallTest
     @Feature({"Printing"})
-    public void testPrintManagerFailureUnblocksPendingCallback() throws Throwable {
+    public void testPrintManagerFailureLeavesControllerIdle() throws Throwable {
         WebPageStation page = mActivityTestRule.startOnUrl(URL);
         Tab tab = page.getTab();
         WindowAndroid window = tab.getWindowAndroid();
@@ -855,20 +793,15 @@ public class PrintingControllerTest {
                     }
                 };
 
-        Runnable mockCallback = Mockito.mock(Runnable.class);
-
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     PrintingControllerImpl printingController =
                             (PrintingControllerImpl) PrintingControllerImpl.getInstance(window);
                     printingController.setPendingPrint(
                             new TabPrinter(tab), failingPrintManager, -1, -1);
-                    printingController.setPendingPrintCallback(mockCallback);
 
                     printingController.startPendingPrint();
 
-                    // The callback should have been invoked immediately because print failed.
-                    Mockito.verify(mockCallback, Mockito.times(1)).run();
                     Assert.assertFalse(printingController.isBusy());
                     Assert.assertTrue(printingController.hasPrintingFinished());
                 });
@@ -876,7 +809,7 @@ public class PrintingControllerTest {
 
     /**
      * Test to verify that calling startPendingPrint() when already busy does not clobber the
-     * in-flight job's state or invoke callbacks prematurely.
+     * in-flight job's state.
      */
     @Test
     @SmallTest
@@ -897,8 +830,6 @@ public class PrintingControllerTest {
                     }
                 };
 
-        Runnable pendingCallback = Mockito.mock(Runnable.class);
-
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     PrintingControllerImpl printingController =
@@ -907,12 +838,10 @@ public class PrintingControllerTest {
                     Assert.assertTrue(printingController.isBusy());
 
                     // Calling startPendingPrint while busy should be a safe no-op.
-                    printingController.setPendingPrintCallback(pendingCallback);
                     printingController.startPendingPrint();
 
                     // The controller should remain busy with the original job.
                     Assert.assertTrue(printingController.isBusy());
-                    Mockito.verify(pendingCallback, Mockito.never()).run();
 
                     // Cleanup
                     printingController.onActivityDestroyed();

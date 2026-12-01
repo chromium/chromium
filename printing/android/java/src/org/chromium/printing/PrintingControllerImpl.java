@@ -67,12 +67,6 @@ public class PrintingControllerImpl
     private @Nullable PrintSession mCurrentSession;
 
     /**
-     * Stashes a pending print completion callback to be forwarded to the next created {@link
-     * PrintSession}.
-     */
-    private @Nullable Runnable mPendingPrintCallback;
-
-    /**
      * Sets a test instance for a specific window.
      *
      * @param window The window to attach the test instance to.
@@ -111,7 +105,7 @@ public class PrintingControllerImpl
 
     public void onDetachedFromHost(UnownedUserDataHost host) {
         mWindowAndroid.removeActivityStateObserver(this);
-        notifyPendingPrintFailed();
+        destroyCurrentSession();
         if (sOnDetachCallbackForTesting != null) sOnDetachCallbackForTesting.run();
     }
 
@@ -132,7 +126,7 @@ public class PrintingControllerImpl
     public void onActivityDestroyed() {
         // If the activity is destroyed, ensure we clean up any pending print jobs to avoid leaks or
         // crashes.
-        notifyPendingPrintFailed();
+        destroyCurrentSession();
     }
 
     @Override
@@ -143,15 +137,6 @@ public class PrintingControllerImpl
     @Override
     public boolean isBusy() {
         return mCurrentSession != null && mCurrentSession.isBusy();
-    }
-
-    @Override
-    public void setPendingPrintCallback(Runnable callback) {
-        if (mCurrentSession != null && !mCurrentSession.hasPrintingFinished()) {
-            mCurrentSession.setPendingPrintCallback(callback);
-        } else {
-            mPendingPrintCallback = callback;
-        }
     }
 
     @VisibleForTesting
@@ -173,10 +158,6 @@ public class PrintingControllerImpl
             mCurrentSession.destroy();
         }
         mCurrentSession = new PrintSession(printable, printManager, renderProcessId, renderFrameId);
-        if (mPendingPrintCallback != null) {
-            mCurrentSession.setPendingPrintCallback(mPendingPrintCallback);
-            mPendingPrintCallback = null;
-        }
     }
 
     @Override
@@ -188,23 +169,17 @@ public class PrintingControllerImpl
 
         if (mCurrentSession == null) {
             Log.d(TAG, "Pending print can't be started. No pending print session.");
-            notifyPendingPrintFailed();
             return;
         }
 
         if (!mCurrentSession.start(mWindowAndroid)) {
-            notifyPendingPrintFailed();
+            destroyCurrentSession();
         }
     }
 
-    private void notifyPendingPrintFailed() {
+    private void destroyCurrentSession() {
         if (mCurrentSession != null) {
             mCurrentSession.destroy();
-        }
-        if (mPendingPrintCallback != null) {
-            Runnable callback = mPendingPrintCallback;
-            mPendingPrintCallback = null;
-            callback.run();
         }
     }
 
@@ -266,11 +241,6 @@ public class PrintingControllerImpl
     public void onFinish() {
         if (mCurrentSession != null) {
             mCurrentSession.onFinish();
-        }
-        if (mPendingPrintCallback != null) {
-            Runnable callback = mPendingPrintCallback;
-            mPendingPrintCallback = null;
-            callback.run();
         }
     }
 }

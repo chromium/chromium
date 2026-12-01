@@ -8,51 +8,19 @@ import android.app.Activity;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
-import org.jni_zero.NativeMethods;
 
 import org.chromium.base.ThreadUtils;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.ui.base.WindowAndroid;
 
 /**
- * This class is responsible for communicating with its native counterpart through JNI to handle the
- * generation of PDF. On the Java side, it works with a {@link PrintingController} to talk to the
- * framework.
+ * Entry points that native PrintingContextAndroid calls into to drive the framework print dialog
+ * through a {@link PrintingController}.
  */
 @JNINamespace("printing")
 @NullMarked
 public class PrintingContext {
-    private static final String TAG = "Printing";
-
-    /** The controller this object interacts with, which in turn communicates with the framework. */
-    private final PrintingController mController;
-
-    /** The pointer to the native PrintingContextAndroid object. */
-    private final long mNativeObject;
-
-    private PrintingContext(long ptr, WindowAndroid window) {
-        mController = PrintingControllerImpl.getInstance(window);
-        mNativeObject = ptr;
-    }
-
-    @CalledByNative
-    public static PrintingContext create(long nativeObjectPointer, WindowAndroid window) {
-        ThreadUtils.assertOnUiThread();
-        return new PrintingContext(nativeObjectPointer, window);
-    }
-
-    // Called along window.print() path to initialize a printing job.
-    @CalledByNative
-    public void showPrintDialog() {
-        ThreadUtils.assertOnUiThread();
-        if (mController.isBusy()) {
-            // Already printing. Resolve the native callback with CANCEL immediately.
-            showSystemDialogDone();
-            return;
-        }
-        mController.setPendingPrintCallback(this::showSystemDialogDone);
-        mController.startPendingPrint();
-    }
+    private PrintingContext() {}
 
     @CalledByNative
     public static void pdfWritingDone(int pageCount, WindowAndroid window) {
@@ -74,15 +42,5 @@ public class PrintingContext {
                 printable, new PrintManagerDelegateImpl(activity), renderProcessId, renderFrameId);
         controller.startPendingPrint();
         return controller.isBusy();
-    }
-
-    private void showSystemDialogDone() {
-        assert mNativeObject != 0;
-        PrintingContextJni.get().showSystemDialogDone(mNativeObject);
-    }
-
-    @NativeMethods
-    interface Natives {
-        void showSystemDialogDone(long nativePrintingContextAndroid);
     }
 }

@@ -41,9 +41,6 @@ class COMPONENT_EXPORT(PRINTING) PrintingContextAndroid
       int render_process_id,
       int render_frame_id);
 
-  // Called from Java, when a printing process initiated by a script finishes.
-  void ShowSystemDialogDone(JNIEnv* env);
-
   // PrintingContext implementation.
   void AskUserForSettings(int max_pages,
                           bool has_selection,
@@ -61,13 +58,6 @@ class COMPONENT_EXPORT(PRINTING) PrintingContextAndroid
   void Cancel() override;
   void ReleaseContext() override;
   printing::NativeDrawingContext context() const override;
-
- private:
-  base::android::ScopedJavaGlobalRef<jobject> j_printing_context_;
-
-  // The callback from AskUserForSettings to be called when the settings are
-  // ready on the Java side
-  PrintSettingsCallback callback_;
 };
 
 }  // namespace printing
