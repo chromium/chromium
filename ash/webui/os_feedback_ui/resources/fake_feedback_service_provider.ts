@@ -21,6 +21,7 @@ export class FakeFeedbackServiceProvider implements
   private preSubmitActionMap: Map<FeedbackAppPreSubmitAction, number> =
       new Map();
   private methods: FakeMethodResolver;
+  private lastOpenSystemInfoDialogIncludeTabInfo: boolean|null = null;
   /** Used to track how many times each method is being called.*/
   private callCounts = {
     getFeedbackContext: 0,
@@ -116,8 +117,13 @@ export class FakeFeedbackServiceProvider implements
     return this.callCounts.openSystemInfoDialog;
   }
 
-  openSystemInfoDialog() {
+  getLastOpenSystemInfoDialogIncludeTabInfo(): boolean|null {
+    return this.lastOpenSystemInfoDialogIncludeTabInfo;
+  }
+
+  openSystemInfoDialog(includeTabInfo: boolean) {
     this.callCounts.openSystemInfoDialog++;
+    this.lastOpenSystemInfoDialogIncludeTabInfo = includeTabInfo;
   }
 
   getOpenAutofillDialogCallCount(): number {

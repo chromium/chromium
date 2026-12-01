@@ -82,7 +82,7 @@ class TestOsFeedbackDelegate : public OsFeedbackDelegate {
 
   void OpenMetricsDialog() override {}
 
-  void OpenSystemInfoDialog() override {}
+  void OpenSystemInfoDialog(bool include_tab_info) override {}
 
   void OpenAutofillMetadataDialog(
       const std::string& autofill_metadata) override {}

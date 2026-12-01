@@ -53,7 +53,9 @@
 #include "components/prefs/testing_pref_service.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "components/user_manager/user_names.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
+#include "content/public/test/browser_test_utils.h"
 #include "content/public/test/test_navigation_observer.h"
 #include "extensions/browser/api/feedback_private/feedback_private_api.h"
 #include "extensions/browser/api/feedback_private/feedback_service.h"
@@ -62,6 +64,8 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/aura/window.h"
 #include "ui/base/base_window.h"
+#include "ui/views/controls/webview/web_dialog_view.h"
+#include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
 #include "url/gurl.h"
 
@@ -96,6 +100,9 @@ constexpr int kPerformanceTraceId = 1;
 constexpr char kFakeKey[] = "fake key";
 constexpr char kFakeValue[] = "fake value";
 constexpr char kTabTitleValue[] = "some sensitive info";
+// Reads the dialog args the same way the System Info page does.
+constexpr char kGetDialogArgsScript[] =
+    "chrome.getVariableValue('dialogArguments')";
 
 class FakeFeedbackPrivateDelegate : public FeedbackPrivateDelegate {
  public:
@@ -822,12 +829,19 @@ IN_PROC_BROWSER_TEST_F(ChromeOsFeedbackDelegateTest,
   auto feedback_delegate =
       ChromeOsFeedbackDelegate::CreateForTesting(browser()->GetProfile());
 
-  feedback_delegate.OpenSystemInfoDialog();
+  feedback_delegate.OpenSystemInfoDialog(/*include_tab_info=*/true);
 
   views::Widget::Widgets owned_widgets_post_dialog =
       views::Widget::GetAllOwnedWidgets(feedback_window);
 
-  EXPECT_EQ(owned_widgets_post_dialog.size(), 1u);
+  ASSERT_EQ(owned_widgets_post_dialog.size(), 1u);
+  auto* dialog_view = views::AsViewClass<views::WebDialogView>(
+      (*owned_widgets_post_dialog.begin())->client_view());
+  ASSERT_TRUE(dialog_view);
+  content::WebContents* dialog_contents = dialog_view->web_contents();
+  ASSERT_TRUE(content::WaitForLoadStop(dialog_contents));
+  EXPECT_EQ(R"({"excludedKeys":[]})",
+            content::EvalJs(dialog_contents, kGetDialogArgsScript));
 }
 
 // Test that the SystemInfo dialog opens when OpenSystemInfoDialog is invoked on
@@ -847,12 +861,19 @@ IN_PROC_BROWSER_TEST_F(ChromeOsFeedbackDelegateTest,
   auto feedback_delegate =
       ChromeOsFeedbackDelegate::CreateForTesting(browser()->GetProfile());
 
-  feedback_delegate.OpenSystemInfoDialog();
+  feedback_delegate.OpenSystemInfoDialog(/*include_tab_info=*/false);
 
   views::Widget::Widgets owned_widgets_post_dialog =
       views::Widget::GetAllOwnedWidgets(feedback_window);
 
-  EXPECT_EQ(owned_widgets_post_dialog.size(), 1u);
+  ASSERT_EQ(owned_widgets_post_dialog.size(), 1u);
+  auto* dialog_view = views::AsViewClass<views::WebDialogView>(
+      (*owned_widgets_post_dialog.begin())->client_view());
+  ASSERT_TRUE(dialog_view);
+  content::WebContents* dialog_contents = dialog_view->web_contents();
+  ASSERT_TRUE(content::WaitForLoadStop(dialog_contents));
+  EXPECT_EQ(R"({"excludedKeys":["mem_usage_with_title"]})",
+            content::EvalJs(dialog_contents, kGetDialogArgsScript));
 }
 
 // Test that system logs are preloaded and they are needed.

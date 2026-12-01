@@ -132,6 +132,14 @@ export class ShareDataPageElement extends ShareDataPageElementBase {
     return !!this.screenshotUrl;
   }
 
+  private isScreenshotIncluded(): boolean {
+    return strictQuery(
+               '#screenshotCheckbox', this.shadowRoot, CrCheckboxElement)
+               .checked &&
+        !!strictQuery('#screenshotImage', this.shadowRoot, HTMLImageElement)
+              .src;
+  }
+
   protected handleScreenshotClick(): void {
     strictQuery('#screenshotDialog', this.shadowRoot, HTMLDialogElement)
         .showModal();
@@ -182,7 +190,9 @@ export class ShareDataPageElement extends ShareDataPageElementBase {
     // this default behavior.
     e.preventDefault();
 
-    this.feedbackServiceProvider.openSystemInfoDialog();
+    // Open-tab info is only sent with the screenshot, so only preview it then.
+    this.feedbackServiceProvider.openSystemInfoDialog(
+        this.isScreenshotIncluded());
   }
 
   protected handleOpenAutofillMetadataDialog(e: Event): void {
@@ -279,11 +289,7 @@ export class ShareDataPageElement extends ShareDataPageElementBase {
       includeSystemLogsAndHistograms:
           strictQuery('#sysInfoCheckbox', this.shadowRoot, CrCheckboxElement)
               .checked,
-      includeScreenshot:
-          strictQuery('#screenshotCheckbox', this.shadowRoot, CrCheckboxElement)
-              .checked &&
-          !!strictQuery('#screenshotImage', this.shadowRoot, HTMLImageElement)
-                .src,
+      includeScreenshot: this.isScreenshotIncluded(),
       contactUserConsentGranted:
           strictQuery(
               '#userConsentCheckbox', this.shadowRoot, CrCheckboxElement)

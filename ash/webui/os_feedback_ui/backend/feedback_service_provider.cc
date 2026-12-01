@@ -106,8 +106,8 @@ void FeedbackServiceProvider::OpenMetricsDialog() {
   feedback_delegate_->OpenMetricsDialog();
 }
 
-void FeedbackServiceProvider::OpenSystemInfoDialog() {
-  feedback_delegate_->OpenSystemInfoDialog();
+void FeedbackServiceProvider::OpenSystemInfoDialog(bool include_tab_info) {
+  feedback_delegate_->OpenSystemInfoDialog(include_tab_info);
 }
 
 void FeedbackServiceProvider::OpenAutofillDialog(

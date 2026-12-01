@@ -48,8 +48,9 @@ class OsFeedbackDelegate {
   // Open metrics dialog (which displays chrome://histograms).
   virtual void OpenMetricsDialog() = 0;
   // Open system info dialog (which displays the system logs
-  // to be sent with the report if the user has opted in).
-  virtual void OpenSystemInfoDialog() = 0;
+  // to be sent with the report if the user has opted in). Open-tab info is
+  // only shown when `include_tab_info` is true.
+  virtual void OpenSystemInfoDialog(bool include_tab_info) = 0;
   // Open autofill metadata dialog (which displays the autofill logs
   // to be sent with the report if the user has opted in).
   virtual void OpenAutofillMetadataDialog(

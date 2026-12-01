@@ -242,8 +242,9 @@ interface FeedbackServiceProvider {
   // Open metrics dialog (which displays chrome://histograms).
   OpenMetricsDialog();
   // Open system info dialog (which displays the system logs
-  // to be sent with the report if the user has opted in).
-  OpenSystemInfoDialog();
+  // to be sent with the report if the user has opted in). Open-tab info is
+  // only shown when `include_tab_info` is true, i.e. when it will be sent.
+  OpenSystemInfoDialog(bool include_tab_info);
   // Open autofill dialog (which displays the autofill logs
   // to be sent with the report if the user has opted in).
   OpenAutofillDialog(string autofill_metadata);

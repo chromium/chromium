@@ -17,6 +17,7 @@
 #include "ash/webui/os_feedback_ui/mojom/os_feedback_ui.mojom.h"
 #include "base/compiler_specific.h"
 #include "base/functional/bind.h"
+#include "base/json/json_writer.h"
 #include "base/logging.h"
 #include "base/memory/ref_counted.h"
 #include "base/memory/ref_counted_memory.h"
@@ -414,10 +415,18 @@ void ChromeOsFeedbackDelegate::OpenMetricsDialog() {
   OpenWebDialog(GURL(ash::chrome_urls::kChromeUIHistogramsURL), /*args=*/"");
 }
 
-void ChromeOsFeedbackDelegate::OpenSystemInfoDialog() {
+void ChromeOsFeedbackDelegate::OpenSystemInfoDialog(bool include_tab_info) {
   GURL systemInfoUrl = GURL(base::StrCat(
       {ash::chrome_urls::kChromeUIFeedbackURL, "html/system_info.html"}));
-  OpenWebDialog(systemInfoUrl, /*args=*/"");
+  // The System Info page hides the keys in `excludedKeys`. Hide open-tab info
+  // when it won't be sent (see FeedbackService::OnAllLogsFetched).
+  base::ListValue excluded_keys;
+  if (!include_tab_info) {
+    excluded_keys.Append(feedback::FeedbackReport::kMemUsageWithTabTitlesKey);
+  }
+  base::DictValue args;
+  args.Set("excludedKeys", std::move(excluded_keys));
+  OpenWebDialog(systemInfoUrl, base::WriteJson(args).value_or(""));
 }
 
 void ChromeOsFeedbackDelegate::OpenAutofillMetadataDialog(
