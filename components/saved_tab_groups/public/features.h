@@ -27,6 +27,8 @@ BASE_DECLARE_FEATURE(kEnableUrlRestriction);
 
 BASE_DECLARE_FEATURE(kEnableOriginatingSavedGroupCleanUp);
 
+BASE_DECLARE_FEATURE(kSkipSavingRestoreAndReloadNavigations);
+
 extern bool IsTabGroupSyncDelegateAndroidEnabled();
 
 extern bool IsTabGroupSyncCoordinatorEnabled();

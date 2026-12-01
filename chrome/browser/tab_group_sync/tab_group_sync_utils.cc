@@ -4,11 +4,15 @@
 
 #include "chrome/browser/tab_group_sync/tab_group_sync_utils.h"
 
+#include "base/feature_list.h"
+#include "components/saved_tab_groups/public/features.h"
 #include "components/saved_tab_groups/public/tab_group_sync_metrics_logger.h"
 #include "components/saved_tab_groups/public/tab_group_sync_service.h"
 #include "components/saved_tab_groups/public/utils.h"
 #include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/reload_type.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/restore_type.h"
 #include "extensions/common/constants.h"
 #include "net/http/http_request_headers.h"
 #include "ui/base/page_transition_types.h"
@@ -34,8 +38,38 @@ bool TabGroupSyncUtils::IsSaveableNavigation(
     return false;
   }
 
-  if (!ui::PageTransitionIsMainFrame(page_transition)) {
+  if (!ui::PageTransitionIsMainFrame(page_transition) ||
+      !navigation_handle->IsInPrimaryMainFrame()) {
     return false;
+  }
+
+  if (base::FeatureList::IsEnabled(kSkipSavingRestoreAndReloadNavigations)) {
+    if (navigation_handle->GetReloadType() != content::ReloadType::NONE) {
+      return false;
+    }
+
+    const bool is_forward_back =
+        (page_transition & ui::PAGE_TRANSITION_FORWARD_BACK) != 0;
+    // Renderer-initiated history traversals inherit the target entry's stored
+    // user gesture rather than reflecting a fresh gesture.
+    if (navigation_handle->IsRendererInitiated() &&
+        (is_forward_back || navigation_handle->IsHistory())) {
+      return false;
+    }
+
+    if (navigation_handle->GetRestoreType() !=
+            content::RestoreType::kNotRestored &&
+        (!is_forward_back ||
+         navigation_handle->GetRedirectChain().size() > 1)) {
+      return false;
+    }
+
+    if (!is_forward_back &&
+        navigation_handle->GetNavigationEntryOffset() == 0 &&
+        ui::PageTransitionCoreTypeIs(page_transition,
+                                     ui::PAGE_TRANSITION_RELOAD)) {
+      return false;
+    }
   }
 
   if (!navigation_handle->HasCommitted()) {
