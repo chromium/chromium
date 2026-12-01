@@ -1604,16 +1604,9 @@ views::FlexSpecification WebUIToolbarWebView::GetFlexSpecification(
   return views::FlexSpecification(std::move(rules_and_predicates));
 }
 
-void WebUIToolbarWebView::AdjustForToolbarFocus() {
-  if (GetFocusManager()->GetFocusedView() == web_view_) {
-    // Since ToolbarView called SetPaneFocus, if we're the first focusable thing
-    // we should have focus now without any attempts to adjust DOM focus.
-    // Set it via our own interface so we get a chance to adjust
-    // keyboard_navigable; asking Blink to do it would race since it would use
-    // a different mojo pipe.
-    OnFocusRequested(
-        toolbar_ui_api::mojom::FocusRequestTarget::kFirstFocusable);
-  }
+void WebUIToolbarWebView::FocusFirstFocusable() {
+  RequestFocusForTarget(
+      pane_, toolbar_ui_api::mojom::FocusRequestTarget::kFirstFocusable);
 }
 
 void WebUIToolbarWebView::AdjustForPaneFocus() {
@@ -2031,9 +2024,11 @@ void WebUIToolbarWebView::RequestFocusForTarget(
     views::AccessiblePaneView* pane,
     toolbar_ui_api::mojom::FocusRequestTarget target) {
   // Record the request before focusing the WebView: if focus is granted
-  // synchronously it re-enters `OnInternalWebViewFocused()`, which delivers
-  // the request right away (if the page is ready) and does not notify
-  // `location_bar_`, which could otherwise re-focus an open omnibox popup.
+  // synchronously it re-enters `OnInternalWebViewFocused()`, which observes
+  // `pending_focus_request_` (skipping `OnToolbarFocused()` and
+  // non-location-bar focus restoration), while `in_focus_request_` defers
+  // flushing until after `pane->SetPaneFocus()` finishes updating
+  // `keyboard_navigable`.
   pending_focus_request_ = target;
   {
     base::AutoReset<bool> in_focus_request(&in_focus_request_, true);
@@ -2044,10 +2039,10 @@ void WebUIToolbarWebView::RequestFocusForTarget(
       web_view_->RequestFocus();
     }
   }
-  // Covers the case where the WebView already had focus, so that
-  // focusing it was a no-op and `OnInternalWebViewFocused()` did not run.
-  // Otherwise this is a no-op too and the request stays pending until the
-  // page initializes and/or the WebView gains focus.
+  // Flushes synchronously once `SetPaneFocus()` / `RequestFocus()` has updated
+  // both `web_view_` focus and `pane_has_focus_` / `keyboard_navigable` (also
+  // covering the case where `web_view_` already held focus). Otherwise the
+  // request stays pending until the page initializes and `web_view_` focuses.
   MaybeFlushPendingFocusRequest();
 }
 
@@ -2084,7 +2079,12 @@ void WebUIToolbarWebView::OnInternalWebViewFocused() {
   const std::optional<toolbar_ui_api::mojom::FocusRequestTarget>
       pending_target = pending_focus_request_;
   const bool had_pending_focus_request = pending_target.has_value();
-  MaybeFlushPendingFocusRequest();
+  // Defer flushing while inside `RequestFocusForTarget()` so `SetPaneFocus()`
+  // can update `pane_has_focus_` / `keyboard_navigable` before
+  // `FlushPendingToolbarState()` runs ahead of `OnFocusRequested()`.
+  if (!in_focus_request_) {
+    MaybeFlushPendingFocusRequest();
+  }
   // Only notify `location_bar_` when `web_view_` gains focus outside of an
   // explicit `OnFocusRequested()` flow or pre-menu widget activation (e.g. when
   // `FocusManager` restores focus to `web_view_` on browser widget activation).

@@ -408,14 +408,20 @@ class WebUIToolbarWebView
       int navigation_button_flex_order,
       int location_bar_flex_order);
 
-  // If we have the focus, adjust the JS focus to be appropriate for focus
-  // toolbar operation.
-  void AdjustForToolbarFocus();
+  // Focuses `web_view_` (via `pane_->SetPaneFocus()` when `pane_` is set, or
+  // `web_view_->RequestFocus()` otherwise) and directs JS focus to the first
+  // focusable toolbar control via our own Mojo interface (rather than asking
+  // Blink) so `keyboard_navigable` is updated and flushed ahead of the focus
+  // request. Recording `kFirstFocusable` before Views focus changes also
+  // prevents `OnInternalWebViewFocused()` from restoring `location_bar_` focus
+  // (such as marking `IsFocusWithin()` true when DOM focus was previously
+  // inside the location bar).
+  void FocusFirstFocusable();
 
   // Called upon receiving focus due to IDC_FOCUS_NEXT_PANE & friends to
-  // adjust JS focus appropriately. Unlike AdjustForToolbarFocus(), it
-  // doesn't prefer the first focusable element, but rather the location bar,
-  // even opening zero-suggest.
+  // adjust JS focus appropriately. Unlike `FocusFirstFocusable()`, it doesn't
+  // prefer the first focusable element, but rather the location bar, even
+  // opening zero-suggest.
   void AdjustForPaneFocus();
 
   // Special path for omnibox context menu, since it needs the `params`.

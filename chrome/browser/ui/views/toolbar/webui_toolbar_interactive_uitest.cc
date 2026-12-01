@@ -11,11 +11,13 @@
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/i18n/base_i18n_switches.h"
 #include "base/location.h"
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
 #include "base/run_loop.h"
+#include "base/scoped_observation.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
@@ -29,6 +31,7 @@
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "build/buildflag.h"
+#include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/extensions/chrome_test_extension_loader.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/preloading/preloading_features.h"
@@ -38,6 +41,7 @@
 #include "chrome/browser/ui/accelerator_utils.h"
 #include "chrome/browser/ui/actions/actions_util.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
+#include "chrome/browser/ui/browser_command_controller.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window.h"
@@ -145,6 +149,7 @@
 #include "ui/views/controls/menu/menu_model_adapter.h"
 #include "ui/views/controls/menu/menu_runner.h"
 #include "ui/views/controls/menu/submenu_view.h"
+#include "ui/views/focus/focus_manager.h"
 #include "ui/views/interaction/element_tracker_views.h"
 #include "ui/views/interaction/interaction_test_util_views.h"
 #include "ui/views/metrics.h"
@@ -294,6 +299,18 @@ class ClipboardTextObserver
 };
 
 DEFINE_LOCAL_STATE_IDENTIFIER_VALUE(ClipboardTextObserver, kClipboardText);
+
+// Counts `LocationBar::Observer::OnLocationBarFocusChanged()` notifications.
+class RecordingLocationBarObserver : public LocationBar::Observer {
+ public:
+  // LocationBar::Observer:
+  void OnLocationBarFocusChanged() override { ++focus_change_count_; }
+
+  int focus_change_count() const { return focus_change_count_; }
+
+ private:
+  int focus_change_count_ = 0;
+};
 
 }  // namespace
 
@@ -3453,6 +3470,66 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarFocusFullInteractiveUiTest,
       ExpectFocusedWebUIElement("kToolbarCopyUrlElementId"));
 }
 
+// `IDC_FOCUS_TOOLBAR` must flush `keyboard_navigable = true` ahead of
+// `OnFocusRequested(kFirstFocusable)` so `<tab-focus-disabler>` is enabled
+// before JS focuses `#reload`.
+IN_PROC_BROWSER_TEST_F(WebUIToolbarFocusFullInteractiveUiTest,
+                       FocusToolbarFlushesKeyboardNavigableBeforeFocusRequest) {
+  RunTestSequence(
+      WaitForToolbarLoaded(),
+      WaitForElementVisible(WebUIToolbarId(),
+                            DeepQuery({"toolbar-app", "#reload"})),
+      // Focus tab contents so `IDC_FOCUS_TOOLBAR` transitions `web_view_` from
+      // unfocused to focused and exercises deferred flushing in
+      // `OnInternalWebViewFocused()`.
+      Do([this]() {
+        BrowserView::GetBrowserViewForBrowser(browser())
+            ->contents_web_view_for_testing()
+            ->RequestFocus();
+      }),
+      ExpectFocusedView(ContentsWebView::kContentsWebViewElementId),
+      WaitForJsResultAt(WebUIToolbarId(),
+                        DeepQuery({"toolbar-app", "tab-focus-disabler"}),
+                        "el => el.getAttribute('tabindex')", "-1"),
+      ExecuteJsAt(
+          WebUIToolbarId(), DeepQuery({"toolbar-app"}),
+          content::JsReplace(
+              R"JS(
+              el => {
+                window.__focusToolbarEvents = [];
+                const proxy = el.browserProxyForTesting;
+                proxy.callbackRouter.onToolbarStateChanged.addListener(
+                    (_, state) => {
+                      window.__focusToolbarEvents.push(
+                          'state:' + state.keyboardNavigable);
+                    });
+                proxy.addFocusRequestListener(target => {
+                  if (target === $1) {
+                    window.__focusToolbarEvents.push('focus:kFirstFocusable');
+                  }
+                });
+              }
+              )JS",
+              static_cast<int>(
+                  toolbar_ui_api::mojom::FocusRequestTarget::kFirstFocusable))),
+      Do([this]() {
+        chrome::BrowserCommandController::From(browser())->ExecuteCommand(
+            IDC_FOCUS_TOOLBAR);
+      }),
+      ExpectFocusedWebUIElement("reload"),
+      CheckJsResult(WebUIToolbarId(),
+                    R"JS(
+          () => {
+            const events = window.__focusToolbarEvents || [];
+            const stateTrueIdx = events.indexOf('state:true');
+            const focusIdx = events.indexOf('focus:kFirstFocusable');
+            return stateTrueIdx !== -1 && focusIdx !== -1 &&
+                   stateTrueIdx < focusIdx;
+          }
+          )JS",
+                    true));
+}
+
 #endif
 
 // Tabbing into permission dashboard from the left goes directly to it,
@@ -3535,6 +3612,77 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarFocusFullInteractiveUiTest,
       SendKeyPress(WebUIToolbarId(), ui::VKEY_F6, ui::EF_SHIFT_DOWN),
 #endif
       ExpectFocusedView(ContentsWebView::kContentsWebViewElementId));
+}
+
+IN_PROC_BROWSER_TEST_F(WebUIToolbarFocusFullInteractiveUiTest,
+                       FocusToolbarSkipsLocationBarRestore) {
+  bool sync_focus_within = true;
+  int sync_focus_change_count = -1;
+
+  RunTestSequence(
+      WaitForToolbarLoaded(),
+      WaitForElementVisible(WebUIToolbarId(),
+                            DeepQuery({"toolbar-app", "#reload"})),
+      // Focus the omnibox so `<location-bar>` records DOM focus.
+      Do([this]() {
+        chrome::BrowserCommandController::From(browser())->ExecuteCommand(
+            IDC_FOCUS_LOCATION);
+      }),
+      ExpectFocusedWebUIElement("omnibox-text-input"),
+      PollUntil(
+          [this]() {
+            return static_cast<WebUILocationBar*>(
+                       BrowserView::GetBrowserViewForBrowser(browser())
+                           ->GetLocationBar())
+                ->IsDomFocusWithinForTesting();
+          },
+          "Wait for location bar DOM focus-within"),
+      // Clear Views focus (as on window deactivation, dialogs, or menus) so
+      // remembered DOM focus remains while `IsFocusWithin()` clears.
+      Do([this]() {
+        BrowserView::GetBrowserViewForBrowser(browser())
+            ->GetFocusManager()
+            ->ClearFocus();
+      }),
+      CheckResult(
+          [this]() {
+            return BrowserView::GetBrowserViewForBrowser(browser())
+                ->toolbar()
+                ->GetWebUIToolbarViewForTesting()
+                ->GetWebViewForTesting()
+                ->HasFocus();
+          },
+          false),
+      CheckResult(
+          [this]() {
+            return BrowserView::GetBrowserViewForBrowser(browser())
+                ->GetLocationBar()
+                ->IsFocusWithin();
+          },
+          false),
+      CheckResult(
+          [this]() {
+            return static_cast<WebUILocationBar*>(
+                       BrowserView::GetBrowserViewForBrowser(browser())
+                           ->GetLocationBar())
+                ->IsDomFocusWithinForTesting();
+          },
+          true),
+      Do([&]() {
+        RecordingLocationBarObserver observer;
+        LocationBar* location_bar =
+            BrowserView::GetBrowserViewForBrowser(browser())->GetLocationBar();
+        base::ScopedObservation<LocationBar, LocationBar::Observer> observation(
+            &observer);
+        observation.Observe(location_bar);
+        chrome::BrowserCommandController::From(browser())->ExecuteCommand(
+            IDC_FOCUS_TOOLBAR);
+        sync_focus_within = location_bar->IsFocusWithin();
+        sync_focus_change_count = observer.focus_change_count();
+      }),
+      CheckVariable(sync_focus_within, false),
+      CheckVariable(sync_focus_change_count, 0),
+      ExpectFocusedWebUIElement("reload"));
 }
 
 class WebUIToolbarFocusFullRtlInteractiveUiTest

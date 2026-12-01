@@ -84,7 +84,6 @@ class WebUILocationBar : public LocationBar,
   // `dom_focus_within_` is true. Skips mouse clicks, tab traversal, active
   // menus, and full-popup mode so the renderer reports post-interaction focus.
   void RestoreFocusWithinIfDomFocused();
-  void SetFocusWithin(bool focused);
   void OnToolbarFocused();
   void OnBlur();
 
@@ -192,6 +191,11 @@ class WebUILocationBar : public LocationBar,
   void SetRestoreFocusOnWindowReactivation(bool restore) override;
 
   void SetSuppressionThresholdForTesting(base::TimeDelta threshold);
+  // Directly sets `focus_within_` and notifies observers for tests.
+  void SetFocusWithinForTesting(bool focused) { SetFocusWithin(focused); }
+  // Returns whether the renderer last reported DOM focus inside the location
+  // bar.
+  bool IsDomFocusWithinForTesting() const { return dom_focus_within_; }
 
   // Returns the presenter that shows the omnibox popup's WebUI in a widget, or
   // null before the popup view is created.
@@ -263,6 +267,7 @@ class WebUILocationBar : public LocationBar,
 
   views::FocusManager* GetFocusManager();
   void UpdateFocusWithin();
+  void SetFocusWithin(bool focused);
 
   raw_ptr<BrowserWindowInterface> browser_ = nullptr;
   raw_ptr<LocationBarView::Delegate> delegate_ = nullptr;

@@ -358,11 +358,11 @@ void WebUILocationBar::RestoreFocusWithinIfDomFocused() {
   }
   // Only restore synchronously on `kFocusRestore` or `kDirectFocusChange` (the
   // latter is required for `ChromeWebContentsViewFocusHelper::RestoreFocus()`,
-  // and also covers `IDC_FOCUS_TOOLBAR` via `ToolbarView::FocusToolbar()` ->
-  // `SetPaneFocus()`, after which `AdjustForToolbarFocus()` sends
-  // `kFirstFocusable` to update DOM focus). Native clicks (`kFocusNativeView`)
-  // and tab traversal (`kFocusTraversal`) may target another toolbar control,
-  // so let the renderer report post-interaction DOM focus instead.
+  // whereas `IDC_FOCUS_TOOLBAR` goes through
+  // `WebUIToolbarWebView::FocusFirstFocusable()` so `kFirstFocusable` skips
+  // this restore). Native clicks (`kFocusNativeView`) and tab traversal
+  // (`kFocusTraversal`) may target another toolbar control, so let the
+  // renderer report post-interaction DOM focus instead.
   if (const views::FocusManager* focus_manager = web_view->GetFocusManager()) {
     const auto reason = focus_manager->focus_change_reason();
     if (reason != views::FocusManager::FocusChangeReason::kFocusRestore &&

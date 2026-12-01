@@ -502,23 +502,23 @@ TEST_F(WebUILocationBarTest, SetFocusWithinDeduplication) {
 
   // First call to SetFocusWithin(true) notifies observer and sets
   // focus_within_.
-  location_bar_->SetFocusWithin(true);
+  location_bar_->SetFocusWithinForTesting(/*focused=*/true);
   EXPECT_TRUE(location_bar_->IsFocusWithin());
   EXPECT_EQ(1, observer.focus_change_count());
 
   // Duplicate call to SetFocusWithin(true) short-circuits and does not
   // re-notify.
-  location_bar_->SetFocusWithin(true);
+  location_bar_->SetFocusWithinForTesting(/*focused=*/true);
   EXPECT_TRUE(location_bar_->IsFocusWithin());
   EXPECT_EQ(1, observer.focus_change_count());
 
   // Call to SetFocusWithin(false) notifies observer and resets focus_within_.
-  location_bar_->SetFocusWithin(false);
+  location_bar_->SetFocusWithinForTesting(/*focused=*/false);
   EXPECT_FALSE(location_bar_->IsFocusWithin());
   EXPECT_EQ(2, observer.focus_change_count());
 
   // Duplicate call to SetFocusWithin(false) short-circuits.
-  location_bar_->SetFocusWithin(false);
+  location_bar_->SetFocusWithinForTesting(/*focused=*/false);
   EXPECT_FALSE(location_bar_->IsFocusWithin());
   EXPECT_EQ(2, observer.focus_change_count());
 }
@@ -534,7 +534,7 @@ TEST_F(WebUILocationBarTest,
   EXPECT_FALSE(location_bar_->IsFocusWithin());
 
   // Blur IPC should still be processed.
-  location_bar_->SetFocusWithin(true);
+  location_bar_->SetFocusWithinForTesting(/*focused=*/true);
   EXPECT_TRUE(location_bar_->IsFocusWithin());
   toolbar_view_->OnLocationBarFocusWithinChanged(false);
   EXPECT_FALSE(location_bar_->IsFocusWithin());
@@ -666,6 +666,22 @@ TEST_F(WebUILocationBarViewsFocusTest,
 }
 
 TEST_F(WebUILocationBarViewsFocusTest,
+       FocusFirstFocusableDoesNotRestoreFocusWithin) {
+  TestLocationBarObserver observer;
+  base::ScopedObservation<LocationBar, LocationBar::Observer> observation(
+      &observer);
+  observation.Observe(location_bar_);
+
+  toolbar_view_->OnLocationBarFocusWithinChanged(/*focused=*/true);
+  EXPECT_FALSE(location_bar_->IsFocusWithin());
+
+  toolbar_view_->FocusFirstFocusable();
+  EXPECT_TRUE(toolbar_view_->GetWebViewForTesting()->HasFocus());
+  EXPECT_FALSE(location_bar_->IsFocusWithin());
+  EXPECT_EQ(0, observer.focus_change_count());
+}
+
+TEST_F(WebUILocationBarViewsFocusTest,
        NativeClickAndTabTraversalDoNotEagerlyRestoreFocusWithin) {
   toolbar_view_->OnLocationBarFocusWithinChanged(true);
   EXPECT_FALSE(location_bar_->IsFocusWithin());
@@ -696,7 +712,7 @@ TEST_F(WebUILocationBarViewsFocusTest,
   observation.Observe(location_bar_);
 
   FocusToolbarWebView();
-  location_bar_->SetFocusWithin(true);
+  location_bar_->SetFocusWithinForTesting(/*focused=*/true);
   EXPECT_TRUE(location_bar_->IsFocusWithin());
   EXPECT_EQ(1, observer.focus_change_count());
 

@@ -278,7 +278,7 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_TRUE(PaintAndWaitForPresentation(browser_view->GetWidget()));
   EXPECT_FALSE(new_host->GetWebUIContent());
 
-  new_location_bar->SetFocusWithin(true);
+  new_location_bar->SetFocusWithinForTesting(/*focused=*/true);
   OmniboxPopupWebUIBaseContent* content = new_host->GetWebUIContent();
   ASSERT_TRUE(content);
   EXPECT_FALSE(new_host->IsShown());

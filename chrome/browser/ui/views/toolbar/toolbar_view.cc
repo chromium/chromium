@@ -1994,10 +1994,14 @@ gfx::Rect ToolbarView::GetFindBarBoundingBox(int contents_bottom) {
 }
 
 void ToolbarView::FocusToolbar() {
-  SetPaneFocus(nullptr);
-  if (toolbar_webview_) {
-    toolbar_webview_->AdjustForToolbarFocus();
+  if (GetVisible() && toolbar_webview_) {
+    if (views::View* first = GetFirstFocusableChild();
+        first && toolbar_webview_->Contains(first)) {
+      toolbar_webview_->FocusFirstFocusable();
+      return;
+    }
   }
+  SetPaneFocus(/*initial_focus=*/nullptr);
 }
 
 views::AccessiblePaneView* ToolbarView::GetAsAccessiblePaneView() {
