@@ -301,11 +301,6 @@ class BLINK_EXPORT WebLocalFrameClient {
   // This frame's name has changed.
   virtual void DidChangeName(const WebString& name) {}
 
-  // Called when a watched CSS selector matches or stops matching.
-  virtual void DidMatchCSS(
-      const std::vector<WebString>& newly_matching_selectors,
-      const std::vector<WebString>& stopped_matching_selectors) {}
-
   // Navigational queries ------------------------------------------------
 
   // Requests the client to begin a navigation for this frame.

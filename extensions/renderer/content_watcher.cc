@@ -18,6 +18,7 @@
 #include "third_party/blink/public/web/web_document.h"
 #include "third_party/blink/public/web/web_element.h"
 #include "third_party/blink/public/web/web_local_frame.h"
+#include "third_party/blink/public/web/web_local_frame_observer.h"
 #include "third_party/blink/public/web/web_view.h"
 
 namespace extensions {
@@ -26,6 +27,7 @@ namespace {
 
 class FrameContentWatcher
     : public content::RenderFrameObserver,
+      public blink::WebLocalFrameObserver,
       public content::RenderFrameObserverTracker<FrameContentWatcher> {
  public:
   FrameContentWatcher(content::RenderFrame* render_frame,
@@ -39,6 +41,9 @@ class FrameContentWatcher
   // content::RenderFrameObserver:
   void OnDestruct() override;
   void DidCreateDocumentElement() override;
+
+  // blink::WebLocalFrameObserver:
+  void OnFrameDetached() override;
   void DidMatchCSS(
       const std::vector<blink::WebString>& newly_matching_selectors,
       const std::vector<blink::WebString>& stopped_matching_selectors) override;
@@ -67,6 +72,7 @@ FrameContentWatcher::FrameContentWatcher(
     content::RenderFrame* render_frame,
     const std::vector<blink::WebString>& css_selectors)
     : content::RenderFrameObserver(render_frame),
+      blink::WebLocalFrameObserver(render_frame->GetWebFrame()),
       content::RenderFrameObserverTracker<FrameContentWatcher>(render_frame),
       css_selectors_(css_selectors) {}
 
@@ -81,6 +87,8 @@ void FrameContentWatcher::DidCreateDocumentElement() {
   render_frame()->GetWebFrame()->GetDocument().WatchCSSSelectors(
       css_selectors_);
 }
+
+void FrameContentWatcher::OnFrameDetached() {}
 
 void FrameContentWatcher::DidMatchCSS(
     const std::vector<blink::WebString>& newly_matching_selectors,

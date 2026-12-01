@@ -7,6 +7,8 @@
 
 #include <stdint.h>
 
+#include <vector>
+
 #include "base/observer_list_types.h"
 #include "base/time/time.h"
 #include "third_party/blink/public/common/loader/loading_behavior_flag.h"
@@ -73,6 +75,11 @@ class BLINK_EXPORT WebLocalFrameObserver : public base::CheckedObserver {
   // The frame's document and all of its subresources succeeded to load for
   // printing.
   virtual void DidFinishLoadForPrinting() {}
+
+  // Called when a watched CSS selector matches or stops matching.
+  virtual void DidMatchCSS(
+      const std::vector<WebString>& newly_matching_selectors,
+      const std::vector<WebString>& stopped_matching_selectors) {}
 
   // Retrieves the WebLocalFrame that is being observed. Can be null.
   WebLocalFrame* GetWebLocalFrame() const;

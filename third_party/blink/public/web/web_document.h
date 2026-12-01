@@ -159,8 +159,8 @@ class BLINK_EXPORT WebDocument : public WebNode {
   void RemoveInsertedStyleSheet(const WebStyleSheetKey&,
                                 WebCssOrigin = WebCssOrigin::kAuthor);
 
-  // Arranges to call WebLocalFrameClient::didMatchCSS(frame(), ...) when one of
-  // the selectors matches or stops matching an element in this document.
+  // Arranges to call WebLocalFrameObserver::DidMatchCSS(...) when one of the
+  // selectors matches or stops matching an element in this document.
   // Each call to this method overrides any previous calls.
   void WatchCSSSelectors(const std::vector<WebString>& selectors);
 

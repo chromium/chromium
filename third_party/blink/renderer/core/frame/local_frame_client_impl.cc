@@ -913,10 +913,7 @@ void LocalFrameClientImpl::DidObserveLayoutShift(
 void LocalFrameClientImpl::SelectorMatchChanged(
     const Vector<String>& added_selectors,
     const Vector<String>& removed_selectors) {
-  if (WebLocalFrameClient* client = web_frame_->Client()) {
-    client->DidMatchCSS(base::ToVector(added_selectors, ToWebString),
-                        base::ToVector(removed_selectors, ToWebString));
-  }
+  web_frame_->DidMatchCSS(added_selectors, removed_selectors);
 }
 
 void LocalFrameClientImpl::DidCreateDocumentLoader(

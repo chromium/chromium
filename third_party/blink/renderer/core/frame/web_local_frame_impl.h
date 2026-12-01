@@ -641,6 +641,8 @@ class CORE_EXPORT WebLocalFrameImpl final
   void OnStop();
   void ScriptedPrint();
   void DidFinishLoadForPrinting();
+  void DidMatchCSS(const Vector<String>& added_selectors,
+                   const Vector<String>& removed_selectors);
 
  protected:
   // WebLocalFrame protected overrides:

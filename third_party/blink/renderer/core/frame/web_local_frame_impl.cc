@@ -98,6 +98,7 @@
 
 #include "base/check_is_test.h"
 #include "base/compiler_specific.h"
+#include "base/containers/to_vector.h"
 #include "base/memory/unsafe_shared_memory_region.h"
 #include "base/no_destructor.h"
 #include "base/notreached.h"
@@ -3872,6 +3873,20 @@ void WebLocalFrameImpl::ScriptedPrint() {
 void WebLocalFrameImpl::DidFinishLoadForPrinting() {
   for (auto& observer : observers_) {
     observer.DidFinishLoadForPrinting();
+  }
+}
+
+void WebLocalFrameImpl::DidMatchCSS(const Vector<String>& added_selectors,
+                                    const Vector<String>& removed_selectors) {
+  if (observers_.empty()) {
+    return;
+  }
+  std::vector<WebString> newly_matching_selectors =
+      base::ToVector(added_selectors, ToWebString);
+  std::vector<WebString> stopped_matching_selectors =
+      base::ToVector(removed_selectors, ToWebString);
+  for (auto& observer : observers_) {
+    observer.DidMatchCSS(newly_matching_selectors, stopped_matching_selectors);
   }
 }
 

@@ -1382,24 +1382,26 @@ TEST_F(WebFrameTest, DidClearWindowObjectIsNotRecursive) {
   EXPECT_TRUE(web_frame_client.was_executed_);
 }
 
-class CSSCallbackWebFrameClient
-    : public frame_test_helpers::TestWebFrameClient {
+class CSSCallbackWebFrameObserver : public WebLocalFrameObserver {
  public:
-  CSSCallbackWebFrameClient() = default;
-  ~CSSCallbackWebFrameClient() override = default;
+  explicit CSSCallbackWebFrameObserver(WebLocalFrame* frame)
+      : WebLocalFrameObserver(frame) {}
+  ~CSSCallbackWebFrameObserver() override = default;
 
-  // frame_test_helpers::TestWebFrameClient:
+  // WebLocalFrameObserver:
+  void OnFrameDetached() override {}
   void DidMatchCSS(
       const std::vector<WebString>& newly_matching_selectors,
       const std::vector<WebString>& stopped_matching_selectors) override;
 
   HashSet<String>& MatchedSelectors() {
-    auto it = matched_selectors_.find(Frame());
+    auto it = matched_selectors_.find(GetWebLocalFrame());
     if (it != matched_selectors_.end()) {
       return it->value;
     }
 
-    auto add_result = matched_selectors_.insert(Frame(), HashSet<String>());
+    auto add_result =
+        matched_selectors_.insert(GetWebLocalFrame(), HashSet<String>());
     return add_result.stored_value->value;
   }
 
@@ -1407,7 +1409,7 @@ class CSSCallbackWebFrameClient
   int update_count_ = 0;
 };
 
-void CSSCallbackWebFrameClient::DidMatchCSS(
+void CSSCallbackWebFrameObserver::DidMatchCSS(
     const std::vector<WebString>& newly_matching_selectors,
     const std::vector<WebString>& stopped_matching_selectors) {
   ++update_count_;
@@ -1431,28 +1433,28 @@ void CSSCallbackWebFrameClient::DidMatchCSS(
 
 class WebFrameCSSCallbackTest : public testing::Test {
  protected:
-  WebFrameCSSCallbackTest() {
-    frame_ = helper_.InitializeAndLoad("about:blank", &client_)
-                 ->MainFrame()
-                 ->ToWebLocalFrame();
-  }
+  WebFrameCSSCallbackTest()
+      : frame_(helper_.InitializeAndLoad("about:blank")
+                   ->MainFrame()
+                   ->ToWebLocalFrame()),
+        observer_(frame_) {}
 
   ~WebFrameCSSCallbackTest() override {
-    EXPECT_EQ(1U, client_.matched_selectors_.size());
+    EXPECT_EQ(1U, observer_.matched_selectors_.size());
   }
 
   WebDocument Doc() const { return frame_->GetDocument(); }
 
-  int UpdateCount() const { return client_.update_count_; }
+  int UpdateCount() const { return observer_.update_count_; }
 
   const HashSet<String>& MatchedSelectors() {
-    auto it = client_.matched_selectors_.find(frame_);
-    if (it != client_.matched_selectors_.end()) {
+    auto it = observer_.matched_selectors_.find(frame_);
+    if (it != observer_.matched_selectors_.end()) {
       return it->value;
     }
 
     auto add_result =
-        client_.matched_selectors_.insert(frame_, HashSet<String>());
+        observer_.matched_selectors_.insert(frame_, HashSet<String>());
     return add_result.stored_value->value;
   }
 
@@ -1468,9 +1470,9 @@ class WebFrameCSSCallbackTest : public testing::Test {
   }
 
   test::TaskEnvironment task_environment_;
-  CSSCallbackWebFrameClient client_;
   frame_test_helpers::WebViewHelper helper_;
   raw_ptr<WebLocalFrame, UnprotectedInRelease | DanglingUntriaged> frame_;
+  CSSCallbackWebFrameObserver observer_;
 };
 
 TEST_F(WebFrameCSSCallbackTest, AuthorStyleSheet) {

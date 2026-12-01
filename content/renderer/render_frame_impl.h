@@ -512,9 +512,6 @@ class CONTENT_EXPORT RenderFrameImpl
   void WillDetach(blink::DetachReason detach_reason) override;
   void FrameDetached(blink::DetachReason detach_reason) override;
   void DidChangeName(const blink::WebString& name) override;
-  void DidMatchCSS(
-      const std::vector<blink::WebString>& newly_matching_selectors,
-      const std::vector<blink::WebString>& stopped_matching_selectors) override;
   void BeginNavigation(std::unique_ptr<blink::WebNavigationInfo> info) override;
   void DidCreateDocumentLoader(
       blink::WebDocumentLoader* document_loader) override;

@@ -3788,14 +3788,6 @@ void RenderFrameImpl::DidChangeName(const blink::WebString& name) {
   GetFrameHost()->DidChangeName(name.Utf8(), unique_name_helper_.value());
 }
 
-void RenderFrameImpl::DidMatchCSS(
-    const std::vector<blink::WebString>& newly_matching_selectors,
-    const std::vector<blink::WebString>& stopped_matching_selectors) {
-  for (auto& observer : observers_) {
-    observer.DidMatchCSS(newly_matching_selectors, stopped_matching_selectors);
-  }
-}
-
 void RenderFrameImpl::DidCreateDocumentLoader(
     blink::WebDocumentLoader* document_loader) {
   DocumentState* document_state =

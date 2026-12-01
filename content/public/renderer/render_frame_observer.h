@@ -9,7 +9,6 @@
 
 #include <optional>
 #include <string>
-#include <vector>
 
 #include "base/byte_size.h"
 #include "base/memory/raw_ptr.h"
@@ -39,7 +38,6 @@ namespace blink {
 class WebDocumentLoader;
 class WebElement;
 class WebFormElement;
-class WebString;
 class WebURLRequest;
 class WebWorkerFetchContext;
 enum class DetachReason;
@@ -122,9 +120,6 @@ class CONTENT_EXPORT RenderFrameObserver {
   virtual void DidClearWindowObject() {}
   virtual void DidChangeScrollOffset(blink::mojom::ScrollType) {}
   virtual void WillSubmitForm(const blink::WebFormElement& form) {}
-  virtual void DidMatchCSS(
-      const std::vector<blink::WebString>& newly_matching_selectors,
-      const std::vector<blink::WebString>& stopped_matching_selectors) {}
 
   // Called when same-document navigation finishes.
   // This is the only callback for same-document navigations,
