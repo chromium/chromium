@@ -10703,22 +10703,6 @@
             ]
         }
     ],
-    "GooglePayViaAndroidIntents": [
-        {
-            "platforms": [
-                "android",
-                "android_desktop"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled",
-                    "enable_features": [
-                        "GooglePayViaAndroidIntents"
-                    ]
-                }
-            ]
-        }
-    ],
     "GpuInitOptimization": [
         {
             "platforms": [
