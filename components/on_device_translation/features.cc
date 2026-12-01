@@ -9,10 +9,15 @@
 
 #include "base/command_line.h"
 #include "base/feature_list.h"
+#include "base/metrics/field_trial_params.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/version.h"
 #include "build/build_config.h"
 #include "third_party/blink/public/common/features_generated.h"
+
+#if BUILDFLAG(IS_ANDROID)
+#include "base/android/device_info.h"
+#endif  // BUILDFLAG(IS_ANDROID)
 
 namespace on_device_translation {
 
@@ -43,16 +48,24 @@ const base::FeatureParam<base::TimeDelta> kTranslationAPIServiceIdleTimeout{
 #endif  // BUILDFLAG(IS_ANDROID)
 };
 
-const base::FeatureParam<size_t> kTranslationAPIMaxServiceCount{
-    &blink::features::kTranslationAPI, "TranslationAPIMaxServiceCount",
+size_t GetTranslationAPIMaxServiceCount() {
+  size_t default_value = 10;
 #if BUILDFLAG(IS_ANDROID)
+  if (!base::android::device_info::is_desktop()) {
     // Each service is a separate sandboxed process that holds about 79 to 84
     // MiB per loaded language pair.
-    2
-#else
-    10
+    default_value = 2;
+  }
 #endif  // BUILDFLAG(IS_ANDROID)
-};
+  size_t parsed_value = 0;
+  if (base::StringToSizeT(base::GetFieldTrialParamValueByFeature(
+                              blink::features::kTranslationAPI,
+                              "TranslationAPIMaxServiceCount"),
+                          &parsed_value)) {
+    return parsed_value;
+  }
+  return default_value;
+}
 
 // Require 5 GiB of free disk space by default before starting a new language
 // pack download across all platforms.
@@ -95,16 +108,18 @@ const base::FeatureParam<size_t> kTranslationAPIMinPhysicalMemoryMB{
 #endif  // BUILDFLAG(IS_ANDROID)
 };
 
-const base::FeatureParam<int> kTranslationAPIMaxInstalledLanguagePacks{
-    &blink::features::kTranslationAPI,
-    "TranslationAPIMaxInstalledLanguagePacks",
+int GetTranslationAPIMaxInstalledLanguagePacks() {
+  int default_value = 0;
 #if BUILDFLAG(IS_ANDROID)
+  if (!base::android::device_info::is_desktop()) {
     // Each unpacked language pack uses about 80 MiB on disk.
-    3
-#else
-    0
+    default_value = 3;
+  }
 #endif  // BUILDFLAG(IS_ANDROID)
-};
+  return base::GetFieldTrialParamByFeatureAsInt(
+      blink::features::kTranslationAPI,
+      "TranslationAPIMaxInstalledLanguagePacks", default_value);
+}
 
 BASE_FEATURE(kTranslationAPIBlockDownloadsOnMeteredNetwork,
              base::FEATURE_DISABLED_BY_DEFAULT);

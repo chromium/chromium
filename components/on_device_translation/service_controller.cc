@@ -214,7 +214,7 @@ void OnDeviceTranslationServiceController::CreateTranslator(
       GetLanguagePackRequirements(*installer_, *best_fit_source_language,
                                   *best_fit_target_language);
   if (!language_pack_requirements.to_be_registered_packs.empty()) {
-    const int max_packs = kTranslationAPIMaxInstalledLanguagePacks.Get();
+    const int max_packs = GetTranslationAPIMaxInstalledLanguagePacks();
     if (max_packs > 0) {
       std::set<LanguagePackKey> existing_packs =
           installer_->InstalledLanguagePacks();

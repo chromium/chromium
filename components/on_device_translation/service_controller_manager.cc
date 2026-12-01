@@ -23,7 +23,7 @@ ServiceControllerManager::ServiceControllerManager(
     PrefService* local_state,
     LauncherFactory launcher_factory)
     : max_service_count_(
-          std::max<size_t>(1, kTranslationAPIMaxServiceCount.Get())),
+          std::max<size_t>(1, GetTranslationAPIMaxServiceCount())),
       service_controllers_(ServiceControllerMap::NO_AUTO_EVICT),
       launcher_factory_(std::move(launcher_factory)),
       local_state_(local_state) {}

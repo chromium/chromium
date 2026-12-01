@@ -1988,7 +1988,7 @@ class OnDeviceTranslationCrossOriginBrowserTest
       // up the test.
       : OnDeviceTranslationBrowserTest(
             {{"TranslationAPIMaxServiceCount", "2"}}) {
-    CHECK_EQ(kTranslationAPIMaxServiceCount.Get(), 2u);
+    CHECK_EQ(GetTranslationAPIMaxServiceCount(), 2u);
   }
   ~OnDeviceTranslationCrossOriginBrowserTest() override = default;
 
@@ -2186,7 +2186,7 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationCrossOriginBrowserTest,
   size_t i = 0;
   // Until the service count exceeds the limit, the translator can be created,
   // and the translation is successful.
-  for (; i < kTranslationAPIMaxServiceCount.Get(); i++) {
+  for (; i < GetTranslationAPIMaxServiceCount(); i++) {
     content::RenderFrameHost* iframe =
         AddIframe(i, browser(), /*permission_policy_enabled=*/true);
     EXPECT_EQ(CheckTranslateInIframe(iframe), "en to ja: hello");
@@ -2298,7 +2298,7 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationCrossOriginBrowserTest,
   // Create translators and translate in each profile. Until the service count
   // per profile exceeds the limit, the translator can be created, and the
   // translation is successful.
-  for (size_t i = 0; i < kTranslationAPIMaxServiceCount.Get(); i++) {
+  for (size_t i = 0; i < GetTranslationAPIMaxServiceCount(); i++) {
     for (auto* target_browser : browsers) {
       content::RenderFrameHost* iframe =
           AddIframe(i, target_browser, /*permission_policy_enabled=*/true);
@@ -2306,7 +2306,7 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationCrossOriginBrowserTest,
     }
   }
 
-  const size_t limit_count = kTranslationAPIMaxServiceCount.Get();
+  const size_t limit_count = GetTranslationAPIMaxServiceCount();
 
   std::vector<content::RenderFrameHost*> iframes;
 
