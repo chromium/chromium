@@ -9,14 +9,14 @@ load("//lib/siso.star", "siso")
 
 luci.bucket(
     name = "findit",
-    acls = [
-        acl.entry(
-            roles = acl.BUILDBUCKET_READER,
+    bindings = [
+        luci.binding(
+            roles = "role/buildbucket.reader",
             groups = "googlers",
             users = "findit-builder@chops-service-accounts.iam.gserviceaccount.com",
         ),
-        acl.entry(
-            roles = acl.BUILDBUCKET_TRIGGERER,
+        luci.binding(
+            roles = "role/buildbucket.triggerer",
             groups = "findit-tryjob-access",
             users = "luci-scheduler@appspot.gserviceaccount.com",
         ),

@@ -100,7 +100,6 @@ luci.project(
             roles = [
                 acl.LOGDOG_READER,
                 acl.PROJECT_CONFIGS_READER,
-                acl.SCHEDULER_READER,
             ],
             groups = "all",
         ),
@@ -108,12 +107,16 @@ luci.project(
             roles = acl.LOGDOG_WRITER,
             groups = "luci-logdog-chromium-writers",
         ),
-        acl.entry(
-            roles = acl.SCHEDULER_OWNER,
-            groups = "project-chromium-admins",
-        ),
     ],
     bindings = [
+        luci.binding(
+            roles = "role/scheduler.reader",
+            groups = "all",
+        ),
+        luci.binding(
+            roles = "role/scheduler.owner",
+            groups = "project-chromium-admins",
+        ),
         luci.binding(
             roles = "role/configs.validator",
             groups = [

@@ -15,17 +15,17 @@ consoles.console_view(
 
 luci.bucket(
     name = "flaky-reproducer",
-    acls = [
-        acl.entry(
-            roles = acl.BUILDBUCKET_READER,
+    bindings = [
+        luci.binding(
+            roles = "role/buildbucket.reader",
             groups = "all",
         ),
-        acl.entry(
-            roles = acl.BUILDBUCKET_TRIGGERER,
+        luci.binding(
+            roles = "role/buildbucket.triggerer",
             groups = "project-chromium-tryjob-access",
         ),
-        acl.entry(
-            roles = acl.BUILDBUCKET_OWNER,
+        luci.binding(
+            roles = "role/buildbucket.owner",
             groups = "mdb/chrome-flakiness",
         ),
     ],

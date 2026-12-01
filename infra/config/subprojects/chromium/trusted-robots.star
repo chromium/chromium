@@ -18,25 +18,25 @@ luci.bucket(
     constraints = luci.bucket_constraints(
         pools = ["luci.chromium.trusted-robots"],
     ),
-    acls = [
-        acl.entry(
+    bindings = [
+        luci.binding(
             roles = [
-                acl.BUILDBUCKET_READER,
-                acl.SCHEDULER_READER,
+                "role/buildbucket.reader",
+                "role/scheduler.reader",
             ],
             groups = [
                 # TODO(dlf): make this more visible.
                 "googlers",
             ],
         ),
-        acl.entry(
-            roles = acl.SCHEDULER_OWNER,
+        luci.binding(
+            roles = "role/scheduler.owner",
             groups = [
                 "mdb/chrome-troopers",
             ],
         ),
-        acl.entry(
-            roles = acl.BUILDBUCKET_TRIGGERER,
+        luci.binding(
+            roles = "role/buildbucket.triggerer",
             groups = [
                 "mdb/chrome-troopers",
             ],

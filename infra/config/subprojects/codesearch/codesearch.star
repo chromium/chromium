@@ -10,13 +10,13 @@ load("//lib/siso.star", "siso")
 
 luci.bucket(
     name = "codesearch",
-    acls = [
-        acl.entry(
-            roles = acl.BUILDBUCKET_READER,
+    bindings = [
+        luci.binding(
+            roles = "role/buildbucket.reader",
             groups = "all",
         ),
-        acl.entry(
-            roles = acl.BUILDBUCKET_TRIGGERER,
+        luci.binding(
+            roles = "role/buildbucket.triggerer",
             groups = "project-chromium-tryjob-access",
         ),
     ],

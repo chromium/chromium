@@ -424,16 +424,16 @@ ci.builder(
 
 luci.bucket(
     name = "ssci",
-    acls = [
-        acl.entry(
+    bindings = [
+        luci.binding(
             roles = [
-                acl.BUILDBUCKET_READER,
-                acl.SCHEDULER_READER,
+                "role/buildbucket.reader",
+                "role/scheduler.reader",
             ],
             groups = "all",
         ),
-        acl.entry(
-            roles = [acl.SCHEDULER_OWNER],
+        luci.binding(
+            roles = "role/scheduler.owner",
             groups = ["mdb/chrome-troopers", "mdb/chops-security-oncallers"],
         ),
     ],

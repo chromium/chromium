@@ -18,30 +18,28 @@ load("//project.star", "settings")
 
 luci.bucket(
     name = "build",
-    acls = [
-        acl.entry(
-            roles = acl.BUILDBUCKET_READER,
+    bindings = [
+        luci.binding(
+            roles = "role/buildbucket.reader",
             groups = "all",
         ),
-        acl.entry(
-            roles = acl.BUILDBUCKET_TRIGGERER,
+        luci.binding(
+            roles = "role/buildbucket.triggerer",
             groups = [
                 "project-chromium-ci-schedulers",
             ],
         ),
-        acl.entry(
-            roles = acl.BUILDBUCKET_OWNER,
+        luci.binding(
+            roles = "role/buildbucket.owner",
             groups = [
                 "project-chromium-admins",
                 "mdb/chrome-ops-browser-build-team",
             ],
         ),
-        acl.entry(
-            roles = acl.SCHEDULER_TRIGGERER,
+        luci.binding(
+            roles = "role/scheduler.triggerer",
             groups = "project-chromium-scheduler-triggerers",
         ),
-    ],
-    bindings = [
         luci.binding(
             roles = "role/scheduler.operator",
             groups = [

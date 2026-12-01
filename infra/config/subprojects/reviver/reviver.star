@@ -10,21 +10,21 @@ load("//lib/ci_constants.star", "ci_constants")
 
 luci.bucket(
     name = "reviver",
-    acls = [
-        acl.entry(
-            roles = acl.BUILDBUCKET_READER,
+    bindings = [
+        luci.binding(
+            roles = "role/buildbucket.reader",
             groups = "all",
         ),
-        acl.entry(
-            roles = acl.BUILDBUCKET_TRIGGERER,
+        luci.binding(
+            roles = "role/buildbucket.triggerer",
             # TODO(crbug.com/40232487) Switch this to something more sensible once
             # the builders are verified
             users = [
                 "reviver-builder@chops-service-accounts.iam.gserviceaccount.com",
             ],
         ),
-        acl.entry(
-            roles = acl.BUILDBUCKET_OWNER,
+        luci.binding(
+            roles = "role/buildbucket.owner",
             groups = "project-chromium-admins",
         ),
     ],

@@ -27,13 +27,13 @@ builders.defaults.set(
 
 luci.bucket(
     name = "infra",
-    acls = [
-        acl.entry(
-            roles = acl.BUILDBUCKET_READER,
+    bindings = [
+        luci.binding(
+            roles = "role/buildbucket.reader",
             groups = "all",
         ),
-        acl.entry(
-            roles = acl.BUILDBUCKET_TRIGGERER,
+        luci.binding(
+            roles = "role/buildbucket.triggerer",
             groups = [
                 "project-chromium-infra-schedulers",
             ],
@@ -41,12 +41,12 @@ luci.bucket(
                 "chromium-autosharder@chops-service-accounts.iam.gserviceaccount.com",
             ],
         ),
-        acl.entry(
-            roles = acl.BUILDBUCKET_OWNER,
+        luci.binding(
+            roles = "role/buildbucket.owner",
             groups = "project-chromium-admins",
         ),
-        acl.entry(
-            roles = acl.SCHEDULER_TRIGGERER,
+        luci.binding(
+            roles = "role/scheduler.triggerer",
             groups = [
                 "project-chromium-infra-schedulers",
             ],
