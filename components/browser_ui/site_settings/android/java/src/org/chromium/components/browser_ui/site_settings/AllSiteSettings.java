@@ -490,9 +490,10 @@ public class AllSiteSettings extends BaseSiteSettingsFragment
         if (preference instanceof WebsitePreference) {
             WebsitePreference website = (WebsitePreference) preference;
             website.setFragment(SingleWebsiteSettings.class.getName());
-            // EXTRA_SITE re-uses already-fetched permissions, which we can only use if the Website
-            // was populated with data for all permission types.
-            website.putSiteIntoExtras(SingleWebsiteSettings.EXTRA_SITE);
+            // WebsitePreference is used for non-ALL_SITES categories (such as USE_STORAGE and
+            // ZOOM) where the Website was not populated with all permission types, so pass
+            // EXTRA_SITE_ADDRESS to let SingleWebsiteSettings fetch full site permissions.
+            website.putSiteAddressIntoExtras(SingleWebsiteSettings.EXTRA_SITE_ADDRESS);
         } else if (preference instanceof WebsiteRowPreference) {
             ((WebsiteRowPreference) preference)
                     .handleClick(getArguments(), /* fromGrouped= */ false);

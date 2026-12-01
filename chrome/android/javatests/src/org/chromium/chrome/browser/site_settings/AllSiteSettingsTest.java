@@ -48,9 +48,11 @@ import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.util.ChromeRenderTestRule;
+import org.chromium.components.browser_ui.site_settings.AllSiteSettings;
 import org.chromium.components.browser_ui.site_settings.ContentSettingException;
 import org.chromium.components.browser_ui.site_settings.CookiesInfo;
 import org.chromium.components.browser_ui.site_settings.GroupedWebsitesSettings;
+import org.chromium.components.browser_ui.site_settings.SingleWebsiteSettings;
 import org.chromium.components.browser_ui.site_settings.SiteSettingsCategory;
 import org.chromium.components.browser_ui.site_settings.Website;
 import org.chromium.components.browser_ui.site_settings.WebsiteAddress;
@@ -345,5 +347,62 @@ public class AllSiteSettingsTest {
         if (!settingsActivity.isFinishing() && !settingsActivity.isDestroyed()) {
             settingsActivity.finish();
         }
+    }
+
+    @Test
+    @SmallTest
+    @Feature({"Preferences"})
+    public void testDataStoredClickOpensSiteWithPermissions() throws Exception {
+        final String storageUrl =
+                mActivityTestRule
+                        .getTestServer()
+                        .getURL("/chrome/test/data/android/storage_persistance.html");
+        final String origin =
+                WebsiteAddress.create(mActivityTestRule.getTestServer().getURL("/")).getOrigin();
+
+        mActivityTestRule.loadUrl(storageUrl + "#clear");
+        mActivityTestRule.runJavaScriptCodeInCurrentTab("setStorage()");
+        assertThat(mActivityTestRule.runJavaScriptCodeInCurrentTab("hasAllStorage()"))
+                .isEqualTo("true");
+        mActivityTestRule.loadUrl("about:blank");
+
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    WebsitePreferenceBridge.setContentSettingCustomScope(
+                            getBrowserContextHandle(),
+                            ContentSettingsType.JAVASCRIPT,
+                            origin,
+                            "*",
+                            ContentSetting.BLOCK);
+                });
+
+        SettingsActivity settingsActivity =
+                SiteSettingsTestUtils.startAllSitesSettings(SiteSettingsCategory.Type.USE_STORAGE);
+        waitForView(withText(containsString("127.0.0.1")));
+
+        // Baseline: AllSiteSettings is active for USE_STORAGE before clicking the site row.
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    assertThat(settingsActivity.getMainFragment())
+                            .isInstanceOf(AllSiteSettings.class);
+                });
+
+        onView(withText(containsString("127.0.0.1"))).perform(click());
+
+        // SingleWebsiteSettings must fetch full site permissions instead of reusing the
+        // storage-only Website object, so the JavaScript permission row is displayed.
+        String javascriptPrefKey =
+                SingleWebsiteSettings.getPreferenceKey(ContentSettingsType.JAVASCRIPT);
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    if (!(settingsActivity.getMainFragment()
+                            instanceof SingleWebsiteSettings fragment)) {
+                        return false;
+                    }
+                    return fragment.findPreference(SingleWebsiteSettings.PREF_RESET_SITE) != null
+                            && fragment.findPreference(javascriptPrefKey) != null;
+                });
+
+        settingsActivity.finish();
     }
 }
