@@ -72,6 +72,6 @@ feature kWebNNCompilerProcess {
 // Enables LiteRT WebGPU execution in the renderer.
 feature kWebNNLiteRTGpuInRenderer {
   const string name = "WebNNLiteRTGpuInRenderer";
-  const bool default_state = false;
+  const bool default_state = true;
 };
 

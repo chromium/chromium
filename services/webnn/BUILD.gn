@@ -275,6 +275,16 @@ source_set("webnn_test_support") {
     deps += [ "//services/webnn/public/cpp:in_process_context_provider" ]
   }
 
+  if (webnn_use_litert) {
+    deps += [
+      "//third_party/dawn/include/dawn:cpp_headers",
+      "//third_party/dawn/include/dawn:headers",
+      "//third_party/dawn/src/dawn:proc",
+      "//third_party/dawn/src/dawn/native",
+      "//third_party/dawn/src/dawn/wire",
+    ]
+  }
+
   if (is_win) {
     deps += [
       "//services/webnn/public/cpp:win",

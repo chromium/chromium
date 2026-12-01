@@ -479,10 +479,10 @@ void WebNNGraphImplBackendTest::SetUpBase() {
 }
 
 void WebNNGraphImplBackendTest::TearDown() {
-  // Give WebNNContext a chance to run disconnect.
+  // Give WebNNContext a chance to run disconnect and complete teardown.
   compiler_context_.reset();
   webnn_context_.reset();
-  webnn_test_environment_.RunUntilIdle();
+  webnn_test_environment_.WaitForAllContextsToBeDestroyed();
 }
 
 mojo::Remote<mojom::WebNNGraphBuilder>
@@ -4044,13 +4044,12 @@ TEST(WebNNLiteRtInRendererTest, GpuFallsBackToCpuWhenWebGpuUnavailable) {
   // destroy `context_impls_` while the context or tensor Mojo receivers are
   // still bound.
   base::RunLoop context_destroyed_loop;
-  base::RepeatingClosure destruction_callback =
-      context_destroyed_loop.QuitClosure();
-  WebNNContextImpl::SetDestructionCallbackForTesting(&destruction_callback);
+  WebNNContextImpl::SetDestructionCallbackForTesting(
+      context_destroyed_loop.QuitClosure());
   webnn_context.reset();
   context_destroyed_loop.Run();
   base::ThreadPoolInstance::Get()->FlushForTesting();
-  WebNNContextImpl::SetDestructionCallbackForTesting(nullptr);
+  WebNNContextImpl::SetDestructionCallbackForTesting({});
 
   provider_remote.reset();
   base::ThreadPoolInstance::Get()->FlushForTesting();
@@ -4125,26 +4124,10 @@ TEST(WebNNLiteRtInRendererTest, ContextProviderGpuRoutingWithFeatureEnabled) {
   VerifyFloatDataIsEqual(named_outputs["output"],
                          std::array<float, 4>{0.0f, 0.5f, 1.5f, 3.0f});
 
-  // Wait for `WebNNContextImpl::OnDisconnect()` and `~WebNNContextImpl()` to
-  // finish before resetting `provider_remote`, so in-renderer teardown does
-  // not destroy `context_impls_` while Mojo receivers are still bound or race
-  // with `WebNNTestEnvironment` clearing its destruction callback.
-  base::RunLoop context_destroyed_loop;
-  base::RepeatingClosure destruction_callback =
-      context_destroyed_loop.QuitClosure();
-  WebNNContextImpl::SetDestructionCallbackForTesting(&destruction_callback);
   webnn_context.reset();
-  context_destroyed_loop.Run();
-  base::ThreadPoolInstance::Get()->FlushForTesting();
-  WebNNContextImpl::SetDestructionCallbackForTesting(nullptr);
-
+  webnn_test_environment.WaitForAllContextsToBeDestroyed();
   provider_remote.reset();
   webnn_test_environment.TearDown();
-  base::RunLoop drain_main_loop;
-  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE, drain_main_loop.QuitClosure());
-  drain_main_loop.Run();
-  base::ThreadPoolInstance::Get()->FlushForTesting();
 }
 #endif  // BUILDFLAG(WEBNN_USE_LITERT)
 

@@ -8,6 +8,7 @@
 #include <memory>
 
 #include "base/functional/callback_helpers.h"
+#include "base/memory/weak_ptr.h"
 #include "base/test/task_environment.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/bindings/unique_receiver_set.h"
@@ -126,8 +127,9 @@ class WebNNTestEnvironment {
   std::unique_ptr<gpu::Scheduler> scheduler_;
   std::unique_ptr<WebNNContextProviderImpl> context_provider_;
   size_t pending_receiver_count_ = 0;
+  size_t initial_created_context_count_ = 0;
   size_t destroyed_context_count_ = 0;
-  base::RepeatingClosure destruction_callback_;
+  base::WeakPtrFactory<WebNNTestEnvironment> weak_factory_{this};
 };
 
 }  // namespace test

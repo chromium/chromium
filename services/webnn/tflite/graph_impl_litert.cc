@@ -244,11 +244,9 @@ class GraphImplLiteRt::ComputeResources {
         env_options.emplace_back(
             ::litert::EnvironmentOptions::Tag::kWebGpuDevice,
             reinterpret_cast<int64_t>(c_device));
-        // `deviceGetQueue` returns an owning reference (`+1`) to the device's
-        // default queue, whereas LiteRT stores a non-owning `WGPUQueue`
-        // pointer in `GpuEnvironmentOptions`. Retain it in `wgpu_queue_` and
-        // release it in `~ComputeResources()` after `model_` and `env_` are
-        // torn down.
+        // Retain an owning reference to the device's default queue as LiteRT
+        // only stores a non-owning `WGPUQueue` pointer in
+        // `GpuEnvironmentOptions`.
         self->wgpu_queue_ = dawn_procs->deviceGetQueue(c_device);
         env_options.emplace_back(
             ::litert::EnvironmentOptions::Tag::kWebGpuQueue,

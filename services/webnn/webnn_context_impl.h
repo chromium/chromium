@@ -83,9 +83,12 @@ class COMPONENT_EXPORT(WEBNN_SERVICE) WebNNContextImpl
 
   // Sets a callback invoked from ~WebNNContextImpl for testing. Allows tests
   // to observe when context destruction completes (e.g., to wait for
-  // MultiplexRouter ref release). Pass nullptr to clear.
-  static void SetDestructionCallbackForTesting(
-      base::RepeatingClosure* callback);
+  // MultiplexRouter ref release). Pass a null closure to clear.
+  static void SetDestructionCallbackForTesting(base::RepeatingClosure callback);
+
+  // Returns the cumulative number of WebNNContextImpl instances initialized in
+  // this process, for pairing with SetDestructionCallbackForTesting().
+  static size_t GetTotalCreatedContextCountForTesting();
 
   using CreateGraphImplCallback = base::OnceCallback<void(
       base::expected<scoped_refptr<WebNNGraphImpl>, mojom::ErrorPtr>)>;

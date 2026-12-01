@@ -128,8 +128,8 @@ class WebNNTensorImplBackendTest : public testing::Test {
 #endif  // BUILDFLAG(WEBNN_USE_TFLITE) || BUILDFLAG(WEBNN_USE_LITERT)
 
 void WebNNTensorImplBackendTest::TearDown() {
-  // Give WebNNContext a chance to disconnect.
-  webnn_test_environment_.RunUntilIdle();
+  // Give WebNNContext a chance to disconnect and complete teardown.
+  webnn_test_environment_.WaitForAllContextsToBeDestroyed();
 }
 
 base::expected<CreateContextSuccess, webnn::mojom::Error::Code>
