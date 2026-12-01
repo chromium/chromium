@@ -140,6 +140,11 @@ static inline bool FeatureWithValidIdent(const AtomicString& media_feature,
     return ident == CSSValueID::kNoPreference || ident == CSSValueID::kReduce;
   }
 
+  if (RuntimeEnabledFeatures::PrefersBoldTextEnabled() &&
+      media_feature == media_feature_names::kPrefersBoldTextMediaFeature) {
+    return ident == CSSValueID::kNoPreference || ident == CSSValueID::kBold;
+  }
+
   if (RuntimeEnabledFeatures::ForcedColorsEnabled()) {
     if (media_feature == media_feature_names::kForcedColorsMediaFeature) {
       return ident == CSSValueID::kNone || ident == CSSValueID::kActive;

@@ -49,6 +49,7 @@ class CORE_EXPORT MediaValuesDynamic : public MediaValues {
   bool PrefersReducedMotion() const override;
   bool PrefersReducedData() const override;
   bool PrefersReducedTransparency() const override;
+  bool PrefersBoldText() const override;
   ForcedColors GetForcedColors() const override;
   NavigationControls GetNavigationControls() const override;
   int GetHorizontalViewportSegments() const override;

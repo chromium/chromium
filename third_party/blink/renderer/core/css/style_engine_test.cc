@@ -2424,6 +2424,160 @@ TEST_F(StyleEngineTest, MediaQueriesChangePrefersReducedTransparency) {
                 GetCSSPropertyColor()));
 }
 
+TEST_F(StyleEngineTest, MediaQueriesChangePrefersBoldText) {
+  ScopedPrefersBoldTextForTest scoped_feature(true);
+
+  EXPECT_FALSE(IsUseCounted(WebFeature::kPrefersBoldTextMediaFeature));
+
+  GetDocument().body()->SetInnerHTMLWithoutTrustedTypes(R"HTML(
+    <style>
+      body { color: red }
+      @media (prefers-bold-text: bold) {
+        body { color: green }
+      }
+    </style>
+    <body></body>
+  )HTML");
+
+  UpdateAllLifecyclePhases();
+  EXPECT_TRUE(IsUseCounted(WebFeature::kPrefersBoldTextMediaFeature));
+  EXPECT_EQ(Color::FromRGB(255, 0, 0),
+            GetDocument().body()->GetComputedStyle()->VisitedDependentColor(
+                GetCSSPropertyColor()));
+
+  GetDocument().GetSettings()->SetPrefersBoldText(true);
+  UpdateAllLifecyclePhases();
+  EXPECT_EQ(Color::FromRGB(0, 128, 0),
+            GetDocument().body()->GetComputedStyle()->VisitedDependentColor(
+                GetCSSPropertyColor()));
+
+  GetDocument().GetSettings()->SetPrefersBoldText(false);
+  UpdateAllLifecyclePhases();
+  EXPECT_EQ(Color::FromRGB(255, 0, 0),
+            GetDocument().body()->GetComputedStyle()->VisitedDependentColor(
+                GetCSSPropertyColor()));
+}
+
+TEST_F(StyleEngineTest, MediaQueriesPrefersBoldTextDisabled) {
+  ScopedPrefersBoldTextForTest scoped_feature(false);
+
+  GetDocument().body()->SetInnerHTMLWithoutTrustedTypes(R"HTML(
+    <style>
+      body { color: red }
+      @media (prefers-bold-text) {
+        body { border-top-color: yellow }
+      }
+      @media (prefers-bold-text: bold) {
+        body { color: green }
+      }
+      @media (prefers-bold-text: no-preference) {
+        body { background-color: blue }
+      }
+    </style>
+    <body></body>
+  )HTML");
+
+  UpdateAllLifecyclePhases();
+  EXPECT_FALSE(IsUseCounted(WebFeature::kPrefersBoldTextMediaFeature));
+  EXPECT_EQ(Color::FromRGB(255, 0, 0),
+            GetDocument().body()->GetComputedStyle()->VisitedDependentColor(
+                GetCSSPropertyColor()));
+  EXPECT_EQ(Color::kTransparent,
+            GetDocument().body()->GetComputedStyle()->VisitedDependentColor(
+                GetCSSPropertyBackgroundColor()));
+  EXPECT_EQ(Color::FromRGB(255, 0, 0),
+            GetDocument().body()->GetComputedStyle()->VisitedDependentColor(
+                GetCSSPropertyBorderTopColor()));
+
+  GetDocument().GetSettings()->SetPrefersBoldText(true);
+  GetDocument().GetPage()->SetMediaFeatureOverride(
+      media_feature_names::kPrefersBoldTextMediaFeature, "bold");
+  UpdateAllLifecyclePhases();
+  EXPECT_FALSE(IsUseCounted(WebFeature::kPrefersBoldTextMediaFeature));
+  EXPECT_EQ(Color::FromRGB(255, 0, 0),
+            GetDocument().body()->GetComputedStyle()->VisitedDependentColor(
+                GetCSSPropertyColor()));
+  EXPECT_EQ(Color::kTransparent,
+            GetDocument().body()->GetComputedStyle()->VisitedDependentColor(
+                GetCSSPropertyBackgroundColor()));
+  EXPECT_EQ(Color::FromRGB(255, 0, 0),
+            GetDocument().body()->GetComputedStyle()->VisitedDependentColor(
+                GetCSSPropertyBorderTopColor()));
+}
+
+TEST_F(StyleEngineTest, MediaFeatureOverridePrefersBoldText) {
+  ScopedPrefersBoldTextForTest scoped_feature(true);
+
+  GetDocument().body()->SetInnerHTMLWithoutTrustedTypes(R"HTML(
+    <style>
+      body { color: red }
+      @media (prefers-bold-text: bold) {
+        body { color: green }
+      }
+    </style>
+    <body></body>
+  )HTML");
+
+  UpdateAllLifecyclePhases();
+  EXPECT_EQ(Color::FromRGB(255, 0, 0),
+            GetDocument().body()->GetComputedStyle()->VisitedDependentColor(
+                GetCSSPropertyColor()));
+
+  // DevTools override takes precedence over setting=false.
+  GetDocument().GetPage()->SetMediaFeatureOverride(
+      media_feature_names::kPrefersBoldTextMediaFeature, "bold");
+  UpdateAllLifecyclePhases();
+  EXPECT_EQ(Color::FromRGB(0, 128, 0),
+            GetDocument().body()->GetComputedStyle()->VisitedDependentColor(
+                GetCSSPropertyColor()));
+
+  // DevTools override takes precedence over setting=true.
+  GetDocument().GetSettings()->SetPrefersBoldText(true);
+  GetDocument().GetPage()->SetMediaFeatureOverride(
+      media_feature_names::kPrefersBoldTextMediaFeature, "no-preference");
+  UpdateAllLifecyclePhases();
+  EXPECT_EQ(Color::FromRGB(255, 0, 0),
+            GetDocument().body()->GetComputedStyle()->VisitedDependentColor(
+                GetCSSPropertyColor()));
+
+  // Clearing DevTools override restores setting=true.
+  GetDocument().GetPage()->ClearMediaFeatureOverrides();
+  UpdateAllLifecyclePhases();
+  EXPECT_EQ(Color::FromRGB(0, 128, 0),
+            GetDocument().body()->GetComputedStyle()->VisitedDependentColor(
+                GetCSSPropertyColor()));
+
+  // Empty override clears override and restores setting.
+  GetDocument().GetPage()->SetMediaFeatureOverride(
+      media_feature_names::kPrefersBoldTextMediaFeature, "no-preference");
+  UpdateAllLifecyclePhases();
+  EXPECT_EQ(Color::FromRGB(255, 0, 0),
+            GetDocument().body()->GetComputedStyle()->VisitedDependentColor(
+                GetCSSPropertyColor()));
+
+  GetDocument().GetPage()->SetMediaFeatureOverride(
+      media_feature_names::kPrefersBoldTextMediaFeature, "");
+  UpdateAllLifecyclePhases();
+  EXPECT_EQ(Color::FromRGB(0, 128, 0),
+            GetDocument().body()->GetComputedStyle()->VisitedDependentColor(
+                GetCSSPropertyColor()));
+
+  // Invalid override clears override and restores setting.
+  GetDocument().GetPage()->SetMediaFeatureOverride(
+      media_feature_names::kPrefersBoldTextMediaFeature, "no-preference");
+  UpdateAllLifecyclePhases();
+  EXPECT_EQ(Color::FromRGB(255, 0, 0),
+            GetDocument().body()->GetComputedStyle()->VisitedDependentColor(
+                GetCSSPropertyColor()));
+
+  GetDocument().GetPage()->SetMediaFeatureOverride(
+      media_feature_names::kPrefersBoldTextMediaFeature, "invalid");
+  UpdateAllLifecyclePhases();
+  EXPECT_EQ(Color::FromRGB(0, 128, 0),
+            GetDocument().body()->GetComputedStyle()->VisitedDependentColor(
+                GetCSSPropertyColor()));
+}
+
 TEST_F(StyleEngineTest, MediaQueriesChangePrefersReducedDataOn) {
   GetNetworkStateNotifier().SetSaveDataEnabled(true);
 

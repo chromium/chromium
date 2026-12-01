@@ -86,6 +86,8 @@ bool MediaQueryParser::MediaQueryFeatureSet::IsAllowedWithoutValue(
           RuntimeEnabledFeatures::PrefersReducedDataEnabled()) ||
          feature ==
              media_feature_names::kPrefersReducedTransparencyMediaFeature ||
+         (feature == media_feature_names::kPrefersBoldTextMediaFeature &&
+          RuntimeEnabledFeatures::PrefersBoldTextEnabled()) ||
          (feature == media_feature_names::kForcedColorsMediaFeature &&
           RuntimeEnabledFeatures::ForcedColorsEnabled()) ||
          (feature == media_feature_names::kNavigationControlsMediaFeature &&

@@ -79,6 +79,7 @@ MediaValuesCached::MediaValuesCachedData::MediaValuesCachedData(
     prefers_reduced_data = MediaValues::CalculatePrefersReducedData(frame);
     prefers_reduced_transparency =
         MediaValues::CalculatePrefersReducedTransparency(frame);
+    prefers_bold_text = MediaValues::CalculatePrefersBoldText(frame);
     forced_colors = MediaValues::CalculateForcedColors(frame);
     navigation_controls = MediaValues::CalculateNavigationControls(frame);
     horizontal_viewport_segments =
@@ -328,6 +329,10 @@ bool MediaValuesCached::PrefersReducedData() const {
 
 bool MediaValuesCached::PrefersReducedTransparency() const {
   return data_.prefers_reduced_transparency;
+}
+
+bool MediaValuesCached::PrefersBoldText() const {
+  return data_.prefers_bold_text;
 }
 
 ForcedColors MediaValuesCached::GetForcedColors() const {

@@ -21,6 +21,10 @@
       value: 'reduce',
     },
     {
+      name: 'prefers-bold-text',
+      value: 'bold',
+    },
+    {
       name: 'prefers-contrast',
       value: 'more',
     },

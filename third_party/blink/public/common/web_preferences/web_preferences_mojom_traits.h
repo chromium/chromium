@@ -314,6 +314,10 @@ struct BLINK_COMMON_EXPORT StructTraits<blink::mojom::WebPreferencesDataView,
     return r.prefers_reduced_transparency;
   }
 
+  static bool prefers_bold_text(const blink::web_pref::WebPreferences& r) {
+    return r.prefers_bold_text;
+  }
+
   static bool inverted_colors(const blink::web_pref::WebPreferences& r) {
     return r.inverted_colors;
   }

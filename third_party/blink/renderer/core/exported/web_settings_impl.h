@@ -279,6 +279,7 @@ class CORE_EXPORT WebSettingsImpl final : public WebSettings {
   void SetNavigatorPlatformOverride(const String&);
   void SetParserScriptingFlagPolicy(ParserScriptingFlagPolicy);
   void SetPlaceRTLScrollbarsOnLeftSideInMainFrame(bool);
+  void SetPrefersBoldText(bool);
   void SetPrintingMaximumShrinkFactor(float);
   void SetResizable(bool);
   void SetSelectionStrategy(SelectionStrategy);

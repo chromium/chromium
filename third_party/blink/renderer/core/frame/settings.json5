@@ -1242,6 +1242,14 @@
       invalidate: ["MediaQuery"],
     },
 
+    // Preferred bold-text setting from the OS/application passed to the
+    // renderer for evaluating the prefers-bold-text media query.
+    {
+      name: "prefersBoldText",
+      initial: false,
+      invalidate: ["MediaQuery"],
+    },
+
     // inverted-colors setting from the OS/application passed to the
     // renderer for evaluating the inverted-colors media query.
     {

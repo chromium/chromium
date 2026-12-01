@@ -71,6 +71,13 @@
   await setEmulatedMediaFeature('prefers-reduced-transparency', 'reduce');
   await setEmulatedMediaFeature('prefers-reduced-transparency', '__invalid__');
 
+  // Test `prefers-bold-text`.
+  // https://drafts.csswg.org/mediaqueries-5/#prefers-bold-text
+  await setEmulatedMediaFeature('prefers-bold-text', '__invalid__');
+  await setEmulatedMediaFeature('prefers-bold-text', 'no-preference');
+  await setEmulatedMediaFeature('prefers-bold-text', 'bold');
+  await setEmulatedMediaFeature('prefers-bold-text', '__invalid__');
+
   // Test `prefers-contrast`.
   // https://drafts.csswg.org/mediaqueries-5/#prefers-contrast
   await setEmulatedMediaFeature('prefers-contrast', '__invalid__');

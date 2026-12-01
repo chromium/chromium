@@ -5510,6 +5510,10 @@
       public: true,
     },
     {
+      name: "PrefersBoldText",
+      status: "experimental",
+    },
+    {
       name: "PrefersReducedData",
       status: "experimental",
     },

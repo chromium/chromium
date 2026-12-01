@@ -192,6 +192,7 @@ void IsolatedSVGDocumentHost::CopySettingsFrom(
       inherited_settings.GetImageAnimationPolicy());
   settings.SetPrefersReducedMotion(
       inherited_settings.GetPrefersReducedMotion());
+  settings.SetPrefersBoldText(inherited_settings.GetPrefersBoldText());
 
   // Also copy the preferred-color-scheme to ensure a responsiveness to
   // dark/light color schemes.

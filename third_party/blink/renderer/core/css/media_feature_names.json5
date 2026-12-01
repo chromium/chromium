@@ -64,6 +64,7 @@
     "prefers-reduced-motion",
     "prefers-reduced-data",
     "prefers-reduced-transparency",
+    "prefers-bold-text",
     "resolution",
     "-webkit-transform-3d",
     "scan",

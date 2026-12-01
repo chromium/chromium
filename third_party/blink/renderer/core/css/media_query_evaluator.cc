@@ -1060,6 +1060,24 @@ static bool PrefersReducedTransparencyMediaFeatureEval(
          media_values.PrefersReducedTransparency();
 }
 
+static bool PrefersBoldTextMediaFeatureEval(const MediaQueryExpValue& value,
+                                            MediaQueryOperator,
+                                            const MediaValues& media_values) {
+  UseCounter::Count(media_values.GetDocument(),
+                    WebFeature::kPrefersBoldTextMediaFeature);
+
+  if (!value.IsValid()) {
+    return media_values.PrefersBoldText();
+  }
+
+  if (!value.IsId()) {
+    return false;
+  }
+
+  return (value.Id() == CSSValueID::kNoPreference) ^
+         media_values.PrefersBoldText();
+}
+
 static bool AnyPointerMediaFeatureEval(const MediaQueryExpValue& value,
                                        MediaQueryOperator,
                                        const MediaValues& media_values) {

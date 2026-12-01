@@ -315,6 +315,49 @@ MediaQueryEvaluatorTestCase g_prefersreducedtransparency_reduce_cases[] = {
     {"(prefers-reduced-transparency: no-preference)", false},
 };
 
+MediaQueryEvaluatorTestCase g_prefersboldtext_nopreference_cases[] = {
+    {"(prefers-bold-text)", false},
+    {"(prefers-bold-text: bold)", false},
+    {"(prefers-bold-text: no-preference)", true},
+    {"(PREFERS-BOLD-TEXT: NO-PREFERENCE)", true},
+    {"(PREFERS-BOLD-TEXT: BOLD)", false},
+    {"not (prefers-bold-text)", true},
+    {"not (prefers-bold-text: bold)", true},
+    {"not (prefers-bold-text: no-preference)", false},
+    {"(prefers-bold-text = bold)", false},
+    {"(prefers-bold-text >= bold)", false},
+    {"(prefers-bold-text: 0)", false},
+    {"(prefers-bold-text: none)", false},
+    {"(prefers-bold-text: bolder)", false},
+    {"(prefers-bold-text: 10px)", false},
+};
+
+MediaQueryEvaluatorTestCase g_prefersboldtext_bold_cases[] = {
+    {"(prefers-bold-text)", true},
+    {"(prefers-bold-text: bold)", true},
+    {"(prefers-bold-text: no-preference)", false},
+    {"(PREFERS-BOLD-TEXT: BOLD)", true},
+    {"(PREFERS-BOLD-TEXT: NO-PREFERENCE)", false},
+    {"not (prefers-bold-text)", false},
+    {"not (prefers-bold-text: bold)", false},
+    {"not (prefers-bold-text: no-preference)", true},
+    {"(prefers-bold-text = bold)", false},
+    {"(prefers-bold-text >= bold)", false},
+    {"(prefers-bold-text: 0)", false},
+    {"(prefers-bold-text: none)", false},
+    {"(prefers-bold-text: bolder)", false},
+    {"(prefers-bold-text: 10px)", false},
+};
+
+MediaQueryEvaluatorTestCase g_prefersboldtext_disabled_cases[] = {
+    {"(prefers-bold-text)", false},
+    {"(prefers-bold-text: bold)", false},
+    {"(prefers-bold-text: no-preference)", false},
+    {"not (prefers-bold-text)", false},
+    {"not (prefers-bold-text: bold)", false},
+    {"not (prefers-bold-text: no-preference)", false},
+};
+
 MediaQueryEvaluatorTestCase g_navigationcontrols_back_button_cases[] = {
     {"(navigation-controls: back-button)", true},
     {"(navigation-controls: none)", false},
@@ -783,6 +826,43 @@ TEST(MediaQueryEvaluatorTest, CachedPrefersReducedTransparency) {
         MakeGarbageCollected<MediaQueryEvaluator>(media_values);
     TestMQEvaluator(g_prefersreducedtransparency_reduce_cases,
                     media_query_evaluator);
+  }
+}
+
+TEST(MediaQueryEvaluatorTest, CachedPrefersBoldText) {
+  MediaValuesCached::MediaValuesCachedData data;
+
+  {
+    ScopedPrefersBoldTextForTest scoped_feature(true);
+
+    // prefers-bold-text - no-preference.
+    {
+      data.prefers_bold_text = false;
+      MediaValues* media_values = MakeGarbageCollected<MediaValuesCached>(data);
+      MediaQueryEvaluator* media_query_evaluator =
+          MakeGarbageCollected<MediaQueryEvaluator>(media_values);
+      TestMQEvaluator(g_prefersboldtext_nopreference_cases,
+                      media_query_evaluator);
+    }
+
+    // prefers-bold-text - bold.
+    {
+      data.prefers_bold_text = true;
+      MediaValues* media_values = MakeGarbageCollected<MediaValuesCached>(data);
+      MediaQueryEvaluator* media_query_evaluator =
+          MakeGarbageCollected<MediaQueryEvaluator>(media_values);
+      TestMQEvaluator(g_prefersboldtext_bold_cases, media_query_evaluator);
+    }
+  }
+
+  // Flag disabled: all queries parse as unknown and evaluate to false.
+  {
+    ScopedPrefersBoldTextForTest scoped_feature(false);
+    data.prefers_bold_text = true;
+    MediaValues* media_values = MakeGarbageCollected<MediaValuesCached>(data);
+    MediaQueryEvaluator* media_query_evaluator =
+        MakeGarbageCollected<MediaQueryEvaluator>(media_values);
+    TestMQEvaluator(g_prefersboldtext_disabled_cases, media_query_evaluator);
   }
 }
 

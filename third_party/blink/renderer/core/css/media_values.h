@@ -94,6 +94,7 @@ class CORE_EXPORT MediaValues : public GarbageCollected<MediaValues>,
   virtual bool PrefersReducedMotion() const = 0;
   virtual bool PrefersReducedData() const = 0;
   virtual bool PrefersReducedTransparency() const = 0;
+  virtual bool PrefersBoldText() const = 0;
   virtual ForcedColors GetForcedColors() const = 0;
   virtual NavigationControls GetNavigationControls() const = 0;
   virtual int GetHorizontalViewportSegments() const = 0;
@@ -255,6 +256,7 @@ class CORE_EXPORT MediaValues : public GarbageCollected<MediaValues>,
   static bool CalculatePrefersReducedMotion(LocalFrame*);
   static bool CalculatePrefersReducedData(LocalFrame*);
   static bool CalculatePrefersReducedTransparency(LocalFrame*);
+  static bool CalculatePrefersBoldText(LocalFrame*);
   static ForcedColors CalculateForcedColors(LocalFrame*);
   static NavigationControls CalculateNavigationControls(LocalFrame*);
   static int CalculateHorizontalViewportSegments(LocalFrame*);

@@ -33,6 +33,14 @@ matchMedia("(prefers-reduced-transparency: reduce)").matches: true
 matchMedia("(prefers-reduced-transparency: reduce)").matches applied: reduce
 matchMedia("(prefers-reduced-transparency: __invalid__)").matches: false
 matchMedia("(prefers-reduced-transparency: __invalid__)").matches applied: no-preference
+matchMedia("(prefers-bold-text: __invalid__)").matches: false
+matchMedia("(prefers-bold-text: __invalid__)").matches applied: no-preference
+matchMedia("(prefers-bold-text: no-preference)").matches: true
+matchMedia("(prefers-bold-text: no-preference)").matches applied: no-preference
+matchMedia("(prefers-bold-text: bold)").matches: true
+matchMedia("(prefers-bold-text: bold)").matches applied: bold
+matchMedia("(prefers-bold-text: __invalid__)").matches: false
+matchMedia("(prefers-bold-text: __invalid__)").matches applied: no-preference
 matchMedia("(prefers-contrast: __invalid__)").matches: false
 matchMedia("(prefers-contrast: __invalid__)").matches applied: no-preference
 matchMedia("(prefers-contrast: no-preference)").matches: true

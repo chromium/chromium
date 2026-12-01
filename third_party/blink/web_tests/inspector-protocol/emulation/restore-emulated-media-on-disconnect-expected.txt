@@ -4,6 +4,7 @@ Computed values before setting emulated media:
     --prefers-reduced-motion: nomatch;
     --prefers-reduced-data: nomatch;
     --prefers-reduced-transparency: nomatch;
+    --prefers-bold-text: nomatch;
     --prefers-contrast: nomatch;
     --color-gamut: nomatch;
     --forced-colors: nomatch
@@ -12,6 +13,7 @@ Computed values after setting emulated media:
     --prefers-reduced-motion: reduce;
     --prefers-reduced-data: reduce;
     --prefers-reduced-transparency: reduce;
+    --prefers-bold-text: bold;
     --prefers-contrast: more;
     --color-gamut: p3;
     --forced-colors: active
@@ -20,6 +22,7 @@ Computed values after disconnect:
     --prefers-reduced-motion: nomatch;
     --prefers-reduced-data: nomatch;
     --prefers-reduced-transparency: nomatch;
+    --prefers-bold-text: nomatch;
     --prefers-contrast: nomatch;
     --color-gamut: nomatch;
     --forced-colors: nomatch

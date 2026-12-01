@@ -189,6 +189,7 @@ struct WebPreferences {
   bool enable_scroll_animator;
   bool prefers_reduced_motion;
   bool prefers_reduced_transparency;
+  bool prefers_bold_text;
   bool inverted_colors;
   bool touch_event_feature_detection_enabled;
   int32 pointer_events_max_touch_points;

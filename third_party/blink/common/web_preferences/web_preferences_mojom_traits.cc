@@ -117,6 +117,7 @@ bool StructTraits<blink::mojom::WebPreferencesDataView,
   out->enable_scroll_animator = data.enable_scroll_animator();
   out->prefers_reduced_motion = data.prefers_reduced_motion();
   out->prefers_reduced_transparency = data.prefers_reduced_transparency();
+  out->prefers_bold_text = data.prefers_bold_text();
   out->inverted_colors = data.inverted_colors();
   out->touch_event_feature_detection_enabled =
       data.touch_event_feature_detection_enabled();

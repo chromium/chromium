@@ -76,6 +76,7 @@ class CORE_EXPORT MediaValuesCached final : public MediaValues {
     bool prefers_reduced_motion = false;
     bool prefers_reduced_data = false;
     bool prefers_reduced_transparency = false;
+    bool prefers_bold_text = false;
     ForcedColors forced_colors = ForcedColors::kNone;
     NavigationControls navigation_controls = NavigationControls::kNone;
     int horizontal_viewport_segments = 0;
@@ -121,6 +122,7 @@ class CORE_EXPORT MediaValuesCached final : public MediaValues {
   bool PrefersReducedMotion() const override;
   bool PrefersReducedData() const override;
   bool PrefersReducedTransparency() const override;
+  bool PrefersBoldText() const override;
   ForcedColors GetForcedColors() const override;
   NavigationControls GetNavigationControls() const override;
   int GetHorizontalViewportSegments() const override;

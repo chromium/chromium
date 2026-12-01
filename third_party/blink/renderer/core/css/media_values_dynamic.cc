@@ -267,6 +267,10 @@ bool MediaValuesDynamic::PrefersReducedTransparency() const {
   return CalculatePrefersReducedTransparency(frame_);
 }
 
+bool MediaValuesDynamic::PrefersBoldText() const {
+  return CalculatePrefersBoldText(frame_);
+}
+
 ForcedColors MediaValuesDynamic::GetForcedColors() const {
   return CalculateForcedColors(frame_);
 }

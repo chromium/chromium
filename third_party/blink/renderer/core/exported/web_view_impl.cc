@@ -1788,6 +1788,8 @@ void WebView::ApplyWebPreferences(const web_pref::WebPreferences& prefs,
   settings->SetEnableScrollAnimator(prefs.enable_scroll_animator);
   settings->SetPrefersReducedMotion(prefs.prefers_reduced_motion);
   settings->SetPrefersReducedTransparency(prefs.prefers_reduced_transparency);
+  web_view_impl->GetPage()->GetSettings().SetPrefersBoldText(
+      prefs.prefers_bold_text);
   settings->SetInvertedColors(prefs.inverted_colors);
 
   RuntimeEnabledFeatures::SetTouchEventFeatureDetectionEnabled(

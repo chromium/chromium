@@ -35,6 +35,13 @@ std::optional<ColorSpaceGamut> ConvertColorGamut(
   return std::nullopt;
 }
 
+std::optional<bool> ConvertPrefersBoldText(const MediaQueryExpValue& value) {
+  if (!value.IsValid()) {
+    return std::nullopt;
+  }
+  return value.Id() == CSSValueID::kBold;
+}
+
 std::optional<ForcedColors> ConvertForcedColors(
     const MediaQueryExpValue& value) {
   if (!value.IsValid()) {
@@ -135,6 +142,8 @@ void MediaFeatureOverrides::SetOverride(const AtomicString& feature,
   } else if (feature ==
              media_feature_names::kPrefersReducedTransparencyMediaFeature) {
     prefers_reduced_transparency_ = ConvertPrefersReducedTransparency(value);
+  } else if (feature == media_feature_names::kPrefersBoldTextMediaFeature) {
+    prefers_bold_text_ = ConvertPrefersBoldText(value);
   } else if (feature == media_feature_names::kForcedColorsMediaFeature) {
     forced_colors_ = ConvertForcedColors(value);
   }

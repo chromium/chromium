@@ -5,6 +5,7 @@
     --prefers-reduced-motion:invalid;
     --prefers-reduced-data:invalid;
     --prefers-reduced-transparency:invalid;
+    --prefers-bold-text:invalid;
     --prefers-contrast:invalid;
     --color-gamut:invalid;
     --forced-colors:invalid;
@@ -18,6 +19,8 @@
   @media (prefers-reduced-data: reduce) { p { --prefers-reduced-data:reduce; } }
   @media (prefers-reduced-transparency: no-preference) { p { --prefers-reduced-transparency:no-preference; } }
   @media (prefers-reduced-transparency: reduce) { p { --prefers-reduced-transparency:reduce; } }
+  @media (prefers-bold-text: no-preference) { p { --prefers-bold-text:no-preference; } }
+  @media (prefers-bold-text: bold) { p { --prefers-bold-text:bold; } }
   @media (prefers-contrast: no-preference) { p { --prefers-contrast:no-preference; } }
   @media (prefers-contrast: more) { p { --prefers-contrast:more; } }
   @media (prefers-contrast: less) { p { --prefers-contrast:less; } }

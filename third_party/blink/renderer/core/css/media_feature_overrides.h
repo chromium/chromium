@@ -42,6 +42,7 @@ class CORE_EXPORT MediaFeatureOverrides {
   std::optional<bool> GetPrefersReducedTransparency() const {
     return prefers_reduced_transparency_;
   }
+  std::optional<bool> GetPrefersBoldText() const { return prefers_bold_text_; }
   std::optional<ForcedColors> GetForcedColors() const { return forced_colors_; }
 
   static std::optional<mojom::blink::PreferredColorScheme>
@@ -66,6 +67,7 @@ class CORE_EXPORT MediaFeatureOverrides {
   std::optional<bool> prefers_reduced_motion_;
   std::optional<bool> prefers_reduced_data_;
   std::optional<bool> prefers_reduced_transparency_;
+  std::optional<bool> prefers_bold_text_;
   std::optional<ForcedColors> forced_colors_;
 };
 

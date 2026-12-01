@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Changes to prefers-bold-text update media queries</title>
+<link rel="help" href="https://drafts.csswg.org/mediaqueries-5/#prefers-bold-text">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<style>
+  #target {
+    --prefers-bold-text-state: no-preference;
+  }
+
+  @media (prefers-bold-text: bold) {
+    #target {
+      --prefers-bold-text-state: bold;
+    }
+  }
+</style>
+
+<div id="target">Target</div>
+
+<script>
+promise_test(async t => {
+  const bold = matchMedia("(prefers-bold-text: bold)");
+  const noPreference = matchMedia("(prefers-bold-text: no-preference)");
+  const booleanContext = matchMedia("(prefers-bold-text)");
+
+  t.add_cleanup(() => internals.settings.setPrefersBoldText(false));
+
+  assert_false(bold.matches);
+  assert_true(noPreference.matches);
+  assert_false(booleanContext.matches);
+  assert_equals(
+      getComputedStyle(target).getPropertyValue("--prefers-bold-text-state"),
+      "no-preference");
+
+  let bold_changed = new Promise(resolve => {
+    bold.addEventListener("change", t.step_func(event => {
+      assert_true(event.matches);
+      resolve();
+    }), {once: true});
+  });
+  let no_preference_changed = new Promise(resolve => {
+    noPreference.addEventListener("change", t.step_func(event => {
+      assert_false(event.matches);
+      resolve();
+    }), {once: true});
+  });
+  let boolean_context_changed = new Promise(resolve => {
+    booleanContext.addEventListener("change", t.step_func(event => {
+      assert_true(event.matches);
+      resolve();
+    }), {once: true});
+  });
+
+  internals.settings.setPrefersBoldText(true);
+  await Promise.all([bold_changed, no_preference_changed, boolean_context_changed]);
+
+  assert_true(bold.matches);
+  assert_false(noPreference.matches);
+  assert_true(booleanContext.matches);
+  assert_equals(
+      getComputedStyle(target).getPropertyValue("--prefers-bold-text-state"),
+      "bold");
+
+  bold_changed = new Promise(resolve => {
+    bold.addEventListener("change", t.step_func(event => {
+      assert_false(event.matches);
+      resolve();
+    }), {once: true});
+  });
+  no_preference_changed = new Promise(resolve => {
+    noPreference.addEventListener("change", t.step_func(event => {
+      assert_true(event.matches);
+      resolve();
+    }), {once: true});
+  });
+  boolean_context_changed = new Promise(resolve => {
+    booleanContext.addEventListener("change", t.step_func(event => {
+      assert_false(event.matches);
+      resolve();
+    }), {once: true});
+  });
+
+  internals.settings.setPrefersBoldText(false);
+  await Promise.all([bold_changed, no_preference_changed, boolean_context_changed]);
+
+  assert_false(bold.matches);
+  assert_true(noPreference.matches);
+  assert_false(booleanContext.matches);
+  assert_equals(
+      getComputedStyle(target).getPropertyValue("--prefers-bold-text-state"),
+      "no-preference");
+}, "Changing prefersBoldText updates media queries and matching styles");
+</script>

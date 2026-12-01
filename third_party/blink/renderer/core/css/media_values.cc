@@ -499,6 +499,16 @@ bool MediaValues::CalculatePrefersReducedTransparency(LocalFrame* frame) {
       frame->GetSettings()->GetPrefersReducedTransparency());
 }
 
+bool MediaValues::CalculatePrefersBoldText(LocalFrame* frame) {
+  DCHECK(frame);
+  DCHECK(frame->GetSettings());
+  const MediaFeatureOverrides* overrides =
+      frame->GetPage()->GetMediaFeatureOverrides();
+  std::optional<bool> override_value =
+      overrides ? overrides->GetPrefersBoldText() : std::nullopt;
+  return override_value.value_or(frame->GetSettings()->GetPrefersBoldText());
+}
+
 ForcedColors MediaValues::CalculateForcedColors(LocalFrame* frame) {
   DCHECK(frame);
   DCHECK(frame->GetSettings());
