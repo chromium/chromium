@@ -1,0 +1,285 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+#include "chrome/browser/actor/task_ui/fake_actor_task_ui_model.h"
+
+#include <algorithm>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "base/check.h"
+#include "base/functional/bind.h"
+#include "base/location.h"
+#include "base/memory/weak_ptr.h"
+#include "base/notreached.h"
+#include "base/sequence_checker.h"
+#include "base/task/sequenced_task_runner.h"
+#include "base/time/time.h"
+
+namespace actor {
+
+// static
+ActorTaskUiModel::Controls FakeActorTaskUiModel::DefaultControlsForLifecycle(
+    Lifecycle lifecycle) {
+  switch (lifecycle) {
+    case Lifecycle::kStarting:
+      return {Control::kStop};
+    case Lifecycle::kRunning:
+      return {Control::kStop, Control::kPause, Control::kTakeOver};
+    case Lifecycle::kPaused:
+    case Lifecycle::kUserInControl:
+      return {Control::kStop, Control::kResume};
+    case Lifecycle::kNeedsUser:
+      return {Control::kStop, Control::kTakeOver, Control::kResume};
+    case Lifecycle::kSucceeded:
+    case Lifecycle::kFailed:
+    case Lifecycle::kCancelled:
+      return {};
+  }
+  NOTREACHED();
+}
+
+FakeActorTaskUiModel::FakeActorTaskUiModel() = default;
+
+FakeActorTaskUiModel::~FakeActorTaskUiModel() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+}
+
+std::vector<ActorTaskUiModel::TaskView> FakeActorTaskUiModel::GetTasks() const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  std::vector<TaskView> result;
+  result.reserve(tasks_.size());
+  for (const auto& [_, view] : tasks_) {
+    result.push_back(view);
+  }
+  // Most recently started first; break ties by higher `TaskUiId` first so
+  // tasks added in the same clock tick stay in most-recent-first order.
+  std::sort(result.begin(), result.end(),
+            [](const TaskView& a, const TaskView& b) {
+              if (a.start_time != b.start_time) {
+                return a.start_time > b.start_time;
+              }
+              return a.id > b.id;
+            });
+  return result;
+}
+
+std::optional<ActorTaskUiModel::TaskView> FakeActorTaskUiModel::GetTask(
+    TaskUiId id) const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  auto it = tasks_.find(id);
+  if (it == tasks_.end()) {
+    return std::nullopt;
+  }
+  return it->second;
+}
+
+void FakeActorTaskUiModel::AddObserver(Observer* observer) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  observers_.AddObserver(observer);
+}
+
+void FakeActorTaskUiModel::RemoveObserver(Observer* observer) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  observers_.RemoveObserver(observer);
+}
+
+void FakeActorTaskUiModel::Stop(TaskUiId id) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  ++control_counts_[id].stop;
+  ScheduleControl(id, Control::kStop);
+}
+
+void FakeActorTaskUiModel::Pause(TaskUiId id) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  ++control_counts_[id].pause;
+  ScheduleControl(id, Control::kPause);
+}
+
+void FakeActorTaskUiModel::TakeOver(TaskUiId id) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  ++control_counts_[id].take_over;
+  ScheduleControl(id, Control::kTakeOver);
+}
+
+void FakeActorTaskUiModel::Resume(TaskUiId id) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  ++control_counts_[id].resume;
+  ScheduleControl(id, Control::kResume);
+}
+
+ActorTaskUiModel::TaskUiId FakeActorTaskUiModel::AddTask(TaskView task) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (task.id.is_null()) {
+    do {
+      task.id = id_generator_.GenerateNextId();
+    } while (tasks_.contains(task.id) || issued_ids_.contains(task.id));
+  }
+  if (task.start_time.is_null()) {
+    task.start_time = base::Time::Now();
+  }
+  for (auto& worklog_entry : task.worklog) {
+    if (worklog_entry.time.is_null()) {
+      worklog_entry.time = task.start_time;
+    }
+  }
+  NormalizeView(task);
+
+  TaskUiId id = task.id;
+  TaskView snapshot = task;
+  auto [_, inserted] = tasks_.emplace(id, std::move(task));
+  CHECK(inserted) << "Duplicate TaskUiId: " << id;
+  issued_ids_.insert(id);
+  NotifyTaskAdded(snapshot);
+  return id;
+}
+
+void FakeActorTaskUiModel::UpdateTask(const TaskView& task) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  auto it = tasks_.find(task.id);
+  CHECK(it != tasks_.end());
+  it->second = task;
+  NormalizeView(it->second);
+  TaskView snapshot = it->second;
+  NotifyTaskUpdated(snapshot);
+}
+
+void FakeActorTaskUiModel::AppendWorklog(TaskUiId id,
+                                         std::string text,
+                                         std::optional<base::Time> time) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  auto it = tasks_.find(id);
+  CHECK(it != tasks_.end());
+  it->second.worklog.push_back(
+      {time.value_or(base::Time::Now()), std::move(text)});
+  TaskView snapshot = it->second;
+  NotifyTaskUpdated(snapshot);
+}
+
+void FakeActorTaskUiModel::SetLifecycle(
+    TaskUiId id,
+    Lifecycle lifecycle,
+    std::optional<std::string> outcome_code) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  auto it = tasks_.find(id);
+  CHECK(it != tasks_.end());
+  it->second.lifecycle = lifecycle;
+  it->second.allowed_controls = DefaultControlsForLifecycle(lifecycle);
+  if (outcome_code.has_value()) {
+    it->second.outcome_code = std::move(outcome_code);
+  }
+  NormalizeView(it->second);
+  TaskView snapshot = it->second;
+  NotifyTaskUpdated(snapshot);
+}
+
+void FakeActorTaskUiModel::SetUserRequest(TaskUiId id,
+                                          UserRequest request,
+                                          Controls allowed_controls) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  auto it = tasks_.find(id);
+  CHECK(it != tasks_.end());
+  it->second.lifecycle = Lifecycle::kNeedsUser;
+  it->second.user_request = std::move(request);
+  it->second.allowed_controls = allowed_controls;
+  TaskView snapshot = it->second;
+  NotifyTaskUpdated(snapshot);
+}
+
+void FakeActorTaskUiModel::RemoveTask(TaskUiId id) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  auto it = tasks_.find(id);
+  CHECK(it != tasks_.end());
+  tasks_.erase(it);
+  NotifyTaskRemoved(id);
+}
+
+int FakeActorTaskUiModel::stop_call_count(TaskUiId id) const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  auto it = control_counts_.find(id);
+  return it == control_counts_.end() ? 0 : it->second.stop;
+}
+
+int FakeActorTaskUiModel::pause_call_count(TaskUiId id) const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  auto it = control_counts_.find(id);
+  return it == control_counts_.end() ? 0 : it->second.pause;
+}
+
+int FakeActorTaskUiModel::take_over_call_count(TaskUiId id) const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  auto it = control_counts_.find(id);
+  return it == control_counts_.end() ? 0 : it->second.take_over;
+}
+
+int FakeActorTaskUiModel::resume_call_count(TaskUiId id) const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  auto it = control_counts_.find(id);
+  return it == control_counts_.end() ? 0 : it->second.resume;
+}
+
+void FakeActorTaskUiModel::ScheduleControl(TaskUiId id, Control control) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  auto it = tasks_.find(id);
+  if (it == tasks_.end() || !it->second.allowed_controls.Has(control)) {
+    return;
+  }
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindOnce(&FakeActorTaskUiModel::ApplyControl,
+                                weak_factory_.GetWeakPtr(), id, control));
+}
+
+void FakeActorTaskUiModel::ApplyControl(TaskUiId id, Control control) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  auto it = tasks_.find(id);
+  if (it == tasks_.end() || !it->second.allowed_controls.Has(control)) {
+    return;
+  }
+
+  TaskView& view = it->second;
+  switch (control) {
+    case Control::kStop:
+      view.lifecycle = Lifecycle::kCancelled;
+      break;
+    case Control::kPause:
+      view.lifecycle = Lifecycle::kPaused;
+      break;
+    case Control::kTakeOver:
+      view.lifecycle = Lifecycle::kUserInControl;
+      break;
+    case Control::kResume:
+      view.lifecycle = Lifecycle::kRunning;
+      break;
+  }
+  view.allowed_controls = DefaultControlsForLifecycle(view.lifecycle);
+
+  NormalizeView(view);
+  TaskView snapshot = view;
+  NotifyTaskUpdated(snapshot);
+}
+
+void FakeActorTaskUiModel::NormalizeView(TaskView& view) const {
+  if (view.lifecycle != Lifecycle::kNeedsUser) {
+    view.user_request.reset();
+  }
+}
+
+void FakeActorTaskUiModel::NotifyTaskAdded(const TaskView& view) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  observers_.Notify(&Observer::OnTaskAdded, view);
+}
+
+void FakeActorTaskUiModel::NotifyTaskUpdated(const TaskView& view) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  observers_.Notify(&Observer::OnTaskUpdated, view);
+}
+
+void FakeActorTaskUiModel::NotifyTaskRemoved(TaskUiId id) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  observers_.Notify(&Observer::OnTaskRemoved, id);
+}
+
+}  // namespace actor

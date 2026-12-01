@@ -1,0 +1,318 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+#include "chrome/browser/actor/task_ui/fake_actor_task_ui_model.h"
+
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "base/memory/raw_ref.h"
+#include "base/scoped_observation.h"
+#include "base/test/run_until.h"
+#include "base/test/task_environment.h"
+#include "base/time/time.h"
+#include "testing/gmock/include/gmock/gmock.h"
+#include "testing/gtest/include/gtest/gtest.h"
+
+namespace actor {
+namespace {
+
+using Control = ActorTaskUiModel::Control;
+using Lifecycle = ActorTaskUiModel::Lifecycle;
+using TaskUiId = ActorTaskUiModel::TaskUiId;
+using TaskView = ActorTaskUiModel::TaskView;
+using UserRequest = ActorTaskUiModel::UserRequest;
+
+class RecordingObserver : public ActorTaskUiModel::Observer {
+ public:
+  void OnTaskAdded(const TaskView& task) override { added.push_back(task); }
+  void OnTaskUpdated(const TaskView& task) override { updated.push_back(task); }
+  void OnTaskRemoved(TaskUiId id) override { removed.push_back(id); }
+
+  std::vector<TaskView> added;
+  std::vector<TaskView> updated;
+  std::vector<TaskUiId> removed;
+};
+
+class DestroyOnUpdateObserver : public ActorTaskUiModel::Observer {
+ public:
+  explicit DestroyOnUpdateObserver(std::unique_ptr<FakeActorTaskUiModel>& model)
+      : model_(model) {}
+
+  void OnTaskUpdated(const TaskView& task) override {
+    ++update_count;
+    (*model_)->RemoveObserver(this);
+    model_->reset();
+  }
+
+  int update_count = 0;
+
+ private:
+  const raw_ref<std::unique_ptr<FakeActorTaskUiModel>> model_;
+};
+
+class FakeActorTaskUiModelTest : public testing::Test {
+ protected:
+  base::test::TaskEnvironment task_environment_{
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME};
+};
+
+TEST_F(FakeActorTaskUiModelTest, EmptyByDefault) {
+  FakeActorTaskUiModel model;
+  EXPECT_TRUE(model.GetTasks().empty());
+  EXPECT_FALSE(model.GetTask(TaskUiId(1)).has_value());
+}
+
+TEST_F(FakeActorTaskUiModelTest, AddGetAndRemoveTask) {
+  FakeActorTaskUiModel model;
+  RecordingObserver observer;
+  base::ScopedObservation<ActorTaskUiModel, ActorTaskUiModel::Observer>
+      observation(&observer);
+  observation.Observe(&model);
+
+  TaskView view;
+  view.caller_id = "test_caller";
+  view.lifecycle = Lifecycle::kRunning;
+  view.allowed_controls =
+      FakeActorTaskUiModel::DefaultControlsForLifecycle(Lifecycle::kRunning);
+
+  TaskUiId id = model.AddTask(std::move(view));
+  EXPECT_FALSE(id.is_null());
+  ASSERT_EQ(observer.added.size(), 1u);
+  EXPECT_EQ(observer.added[0].id, id);
+  EXPECT_EQ(observer.added[0].caller_id, "test_caller");
+
+  std::optional<TaskView> fetched = model.GetTask(id);
+  ASSERT_TRUE(fetched.has_value());
+  EXPECT_EQ(fetched->id, id);
+  EXPECT_EQ(fetched->lifecycle, Lifecycle::kRunning);
+
+  model.RemoveTask(id);
+  EXPECT_FALSE(model.GetTask(id).has_value());
+  EXPECT_TRUE(model.GetTasks().empty());
+  EXPECT_THAT(observer.removed, testing::ElementsAre(id));
+}
+
+TEST_F(FakeActorTaskUiModelTest, GetTasksSortedMostRecentFirst) {
+  FakeActorTaskUiModel model;
+
+  TaskView older;
+  older.caller_id = "older";
+  older.start_time = base::Time::Now();
+  TaskUiId older_id = model.AddTask(std::move(older));
+
+  task_environment_.FastForwardBy(base::Seconds(5));
+
+  const base::Time newer_time = base::Time::Now();
+  TaskView newer;
+  newer.caller_id = "newer";
+  newer.start_time = newer_time;
+  TaskUiId newer_id = model.AddTask(std::move(newer));
+
+  // Same timestamp as `newer`: higher TaskUiId sorts first.
+  TaskView newest;
+  newest.caller_id = "newest";
+  newest.start_time = newer_time;
+  TaskUiId newest_id = model.AddTask(std::move(newest));
+
+  std::vector<TaskView> tasks = model.GetTasks();
+  ASSERT_EQ(tasks.size(), 3u);
+  EXPECT_EQ(tasks[0].id, newest_id);
+  EXPECT_EQ(tasks[1].id, newer_id);
+  EXPECT_EQ(tasks[2].id, older_id);
+}
+
+TEST_F(FakeActorTaskUiModelTest, ManualMutatorsNotifyAndNormalizeUserRequest) {
+  FakeActorTaskUiModel model;
+  RecordingObserver observer;
+  base::ScopedObservation<ActorTaskUiModel, ActorTaskUiModel::Observer>
+      observation(&observer);
+  observation.Observe(&model);
+
+  TaskView view;
+  view.caller_id = "test_caller";
+  view.lifecycle = Lifecycle::kRunning;
+  TaskUiId id = model.AddTask(std::move(view));
+
+  model.AppendWorklog(id, "Step 1");
+  ASSERT_EQ(observer.updated.size(), 1u);
+  ASSERT_EQ(observer.updated.back().worklog.size(), 1u);
+  EXPECT_EQ(observer.updated.back().worklog[0].text, "Step 1");
+
+  model.SetUserRequest(id,
+                       UserRequest{.kind = UserRequest::Kind::kConfirmation,
+                                   .message = "Confirm?"},
+                       {Control::kStop, Control::kResume});
+  ASSERT_EQ(observer.updated.size(), 2u);
+  EXPECT_EQ(observer.updated.back().lifecycle, Lifecycle::kNeedsUser);
+  ASSERT_TRUE(observer.updated.back().user_request.has_value());
+  EXPECT_EQ(observer.updated.back().user_request->kind,
+            UserRequest::Kind::kConfirmation);
+
+  // Leaving kNeedsUser clears `user_request`.
+  model.SetLifecycle(id, Lifecycle::kSucceeded, "ok");
+  ASSERT_EQ(observer.updated.size(), 3u);
+  EXPECT_EQ(observer.updated.back().lifecycle, Lifecycle::kSucceeded);
+  EXPECT_FALSE(observer.updated.back().user_request.has_value());
+  EXPECT_EQ(observer.updated.back().outcome_code, "ok");
+  EXPECT_TRUE(observer.updated.back().allowed_controls.empty());
+}
+
+TEST_F(FakeActorTaskUiModelTest, ControlsAreAsyncAndRespectAllowedControls) {
+  FakeActorTaskUiModel model;
+  RecordingObserver observer;
+  base::ScopedObservation<ActorTaskUiModel, ActorTaskUiModel::Observer>
+      observation(&observer);
+  observation.Observe(&model);
+
+  TaskView view;
+  view.lifecycle = Lifecycle::kRunning;
+  view.allowed_controls = {Control::kStop};
+  TaskUiId id = model.AddTask(std::move(view));
+
+  // Disallowed control is a no-op but still records the call count.
+  model.Pause(id);
+  EXPECT_EQ(model.pause_call_count(id), 1);
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_TRUE(observer.updated.empty());
+  EXPECT_EQ(model.GetTask(id)->lifecycle, Lifecycle::kRunning);
+
+  // Allowed control transitions asynchronously.
+  model.Stop(id);
+  EXPECT_EQ(model.stop_call_count(id), 1);
+  EXPECT_TRUE(observer.updated.empty());
+  EXPECT_EQ(model.GetTask(id)->lifecycle, Lifecycle::kRunning);
+
+  ASSERT_TRUE(base::test::RunUntil([&] { return !observer.updated.empty(); }));
+  ASSERT_EQ(observer.updated.size(), 1u);
+  EXPECT_EQ(observer.updated[0].lifecycle, Lifecycle::kCancelled);
+  EXPECT_TRUE(observer.updated[0].allowed_controls.empty());
+}
+
+TEST_F(FakeActorTaskUiModelTest, PauseTakeOverAndResumeTransitions) {
+  FakeActorTaskUiModel model;
+  TaskView view;
+  view.lifecycle = Lifecycle::kRunning;
+  view.allowed_controls =
+      FakeActorTaskUiModel::DefaultControlsForLifecycle(Lifecycle::kRunning);
+  TaskUiId id = model.AddTask(std::move(view));
+
+  model.Pause(id);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return model.GetTask(id)->lifecycle == Lifecycle::kPaused; }));
+  EXPECT_EQ(model.pause_call_count(id), 1);
+
+  model.Resume(id);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return model.GetTask(id)->lifecycle == Lifecycle::kRunning; }));
+  EXPECT_EQ(model.resume_call_count(id), 1);
+
+  model.TakeOver(id);
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return model.GetTask(id)->lifecycle == Lifecycle::kUserInControl;
+  }));
+  EXPECT_EQ(model.take_over_call_count(id), 1);
+
+  model.Resume(id);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return model.GetTask(id)->lifecycle == Lifecycle::kRunning; }));
+  EXPECT_EQ(model.resume_call_count(id), 2);
+}
+
+TEST_F(FakeActorTaskUiModelTest,
+       UpdateTaskReplacesViewAndNormalizesUserRequest) {
+  FakeActorTaskUiModel model;
+  RecordingObserver observer;
+  base::ScopedObservation<ActorTaskUiModel, ActorTaskUiModel::Observer>
+      observation(&observer);
+  observation.Observe(&model);
+
+  TaskView view;
+  view.caller_id = "test_caller";
+  view.lifecycle = Lifecycle::kNeedsUser;
+  view.user_request =
+      UserRequest{.kind = UserRequest::Kind::kSignIn, .message = "Sign in"};
+  TaskUiId id = model.AddTask(std::move(view));
+
+  // Updating to a non-kNeedsUser lifecycle clears user_request.
+  TaskView updated = *model.GetTask(id);
+  updated.lifecycle = Lifecycle::kRunning;
+  updated.phase = "resumed";
+  model.UpdateTask(updated);
+
+  ASSERT_EQ(observer.updated.size(), 1u);
+  EXPECT_EQ(observer.updated[0].lifecycle, Lifecycle::kRunning);
+  EXPECT_EQ(observer.updated[0].phase, "resumed");
+  EXPECT_FALSE(observer.updated[0].user_request.has_value());
+}
+
+TEST_F(FakeActorTaskUiModelTest, ConflictingQueuedControlDoesNotOverrideStop) {
+  FakeActorTaskUiModel model;
+  RecordingObserver observer;
+  base::ScopedObservation<ActorTaskUiModel, ActorTaskUiModel::Observer>
+      observation(&observer);
+  observation.Observe(&model);
+
+  TaskView view;
+  view.lifecycle = Lifecycle::kRunning;
+  view.allowed_controls =
+      FakeActorTaskUiModel::DefaultControlsForLifecycle(Lifecycle::kRunning);
+  TaskUiId id = model.AddTask(std::move(view));
+
+  // Queue Pause right after Stop before the posted Stop task runs.
+  model.Stop(id);
+  model.Pause(id);
+
+  task_environment_.FastForwardBy(base::TimeDelta());
+
+  ASSERT_EQ(observer.updated.size(), 1u);
+  EXPECT_EQ(observer.updated[0].lifecycle, Lifecycle::kCancelled);
+  EXPECT_EQ(model.GetTask(id)->lifecycle, Lifecycle::kCancelled);
+}
+
+TEST_F(FakeActorTaskUiModelTest, AutoGeneratedIdDoesNotReuseRemovedExplicitId) {
+  FakeActorTaskUiModel model;
+  TaskView first;
+  first.id = TaskUiId(1);
+  first.lifecycle = Lifecycle::kRunning;
+  first.allowed_controls = {Control::kStop};
+  model.AddTask(std::move(first));
+
+  model.Stop(TaskUiId(1));
+  model.RemoveTask(TaskUiId(1));
+
+  TaskView second;
+  second.lifecycle = Lifecycle::kRunning;
+  TaskUiId second_id = model.AddTask(std::move(second));
+  EXPECT_NE(second_id, TaskUiId(1));
+  EXPECT_EQ(model.stop_call_count(second_id), 0);
+
+  // Stale Stop(TaskUiId(1)) must not affect `second_id`.
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(model.GetTask(second_id)->lifecycle, Lifecycle::kRunning);
+}
+
+TEST_F(FakeActorTaskUiModelTest, DestroyModelInsideObserverCallbackIsSafe) {
+  auto model = std::make_unique<FakeActorTaskUiModel>();
+  DestroyOnUpdateObserver destroying_observer(model);
+  RecordingObserver second_observer;
+  model->AddObserver(&destroying_observer);
+  model->AddObserver(&second_observer);
+
+  TaskView view;
+  view.lifecycle = Lifecycle::kRunning;
+  view.allowed_controls = {Control::kStop};
+  TaskUiId id = model->AddTask(std::move(view));
+
+  model->Stop(id);
+  ASSERT_TRUE(base::test::RunUntil([&] { return model == nullptr; }));
+  EXPECT_EQ(destroying_observer.update_count, 1);
+  EXPECT_TRUE(second_observer.updated.empty());
+}
+
+}  // namespace
+}  // namespace actor

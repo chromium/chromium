@@ -13,3 +13,39 @@ source_set("task_ui") {
     "//components/actor/core:task_id",
   ]
 }
+
+# Not testonly: a follow-up CL wires the fake into non-official builds behind
+# --actor-task-ui-fake-scenario for local UI development without a server.
+source_set("fake_task_ui_model") {
+  visibility = [
+    ":*",
+    "//chrome/browser/actor:*",
+  ]
+  sources = [
+    "fake_actor_task_ui_model.cc",
+    "fake_actor_task_ui_model.h",
+  ]
+  public_deps = [
+    ":task_ui",
+    "//base",
+  ]
+}
+
+# Forwarding target for tests outside //chrome/browser/actor:* so they can use
+# FakeActorTaskUiModel without widening visibility on the non-testonly target.
+group("test_support") {
+  testonly = true
+  public_deps = [ ":fake_task_ui_model" ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "fake_actor_task_ui_model_unittest.cc" ]
+  deps = [
+    ":fake_task_ui_model",
+    ":task_ui",
+    "//base/test:test_support",
+    "//testing/gmock",
+    "//testing/gtest",
+  ]
+}

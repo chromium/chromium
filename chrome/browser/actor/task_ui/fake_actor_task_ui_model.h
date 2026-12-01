@@ -1,0 +1,108 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+#ifndef CHROME_BROWSER_ACTOR_TASK_UI_FAKE_ACTOR_TASK_UI_MODEL_H_
+#define CHROME_BROWSER_ACTOR_TASK_UI_FAKE_ACTOR_TASK_UI_MODEL_H_
+
+#include <map>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "base/containers/flat_set.h"
+#include "base/memory/weak_ptr.h"
+#include "base/observer_list.h"
+#include "base/sequence_checker.h"
+#include "base/thread_annotations.h"
+#include "base/time/time.h"
+#include "chrome/browser/actor/task_ui/actor_task_ui_model.h"
+
+namespace actor {
+
+// A fake `ActorTaskUiModel` for UI development and tests that needs no backend
+// server and no live actor task.
+//
+// Tests drive it directly through `AddTask()`, `UpdateTask()`,
+// `AppendWorklog()`, `SetLifecycle()`, `SetUserRequest()`, and `RemoveTask()`,
+// which update the stored `TaskView` and notify observers synchronously.
+//
+// Controls (`Stop()`, `Pause()`, `TakeOver()`, `Resume()`) always record their
+// call count, check `TaskView::allowed_controls`, and deliver any resulting
+// lifecycle transition asynchronously via `Observer::OnTaskUpdated()`.
+class FakeActorTaskUiModel : public ActorTaskUiModel {
+ public:
+  // Returns the default controls allowed for `lifecycle`.
+  static Controls DefaultControlsForLifecycle(Lifecycle lifecycle);
+
+  FakeActorTaskUiModel();
+  ~FakeActorTaskUiModel() override;
+
+  // ActorTaskUiModel:
+  std::vector<TaskView> GetTasks() const override;
+  std::optional<TaskView> GetTask(TaskUiId id) const override;
+  void AddObserver(Observer* observer) override;
+  void RemoveObserver(Observer* observer) override;
+  void Stop(TaskUiId id) override;
+  void Pause(TaskUiId id) override;
+  void TakeOver(TaskUiId id) override;
+  void Resume(TaskUiId id) override;
+
+  // Manual test mutators. Each one updates state and notifies observers
+  // synchronously. All mutators other than `AddTask()` `CHECK` that the target
+  // task exists.
+  TaskUiId AddTask(TaskView task);
+  void UpdateTask(const TaskView& task);
+  void AppendWorklog(TaskUiId id,
+                     std::string text,
+                     std::optional<base::Time> time = std::nullopt);
+  void SetLifecycle(TaskUiId id,
+                    Lifecycle lifecycle,
+                    std::optional<std::string> outcome_code = std::nullopt);
+  void SetUserRequest(TaskUiId id,
+                      UserRequest request,
+                      Controls allowed_controls);
+  void RemoveTask(TaskUiId id);
+
+  // Inspection helpers for tests. Call counts increment whenever the control
+  // method is invoked for `id`, even if `allowed_controls` did not allow it.
+  int stop_call_count(TaskUiId id) const;
+  int pause_call_count(TaskUiId id) const;
+  int take_over_call_count(TaskUiId id) const;
+  int resume_call_count(TaskUiId id) const;
+
+ private:
+  // Per-task invocation counts for the four control methods, kept for test
+  // inspection even after a task is removed.
+  struct ControlCounts {
+    int stop = 0;
+    int pause = 0;
+    int take_over = 0;
+    int resume = 0;
+  };
+
+  void ScheduleControl(TaskUiId id, Control control);
+  void ApplyControl(TaskUiId id, Control control);
+  void NormalizeView(TaskView& view) const;
+  void NotifyTaskAdded(const TaskView& view);
+  void NotifyTaskUpdated(const TaskView& view);
+  void NotifyTaskRemoved(TaskUiId id);
+
+  SEQUENCE_CHECKER(sequence_checker_);
+
+  TaskUiId::Generator id_generator_ GUARDED_BY_CONTEXT(sequence_checker_);
+  // Every `TaskUiId` ever assigned or added, so auto-generated IDs never
+  // collide with a previously removed task's `control_counts_` or in-flight
+  // control callbacks.
+  base::flat_set<TaskUiId> issued_ids_ GUARDED_BY_CONTEXT(sequence_checker_);
+  std::map<TaskUiId, TaskView> tasks_ GUARDED_BY_CONTEXT(sequence_checker_);
+  std::map<TaskUiId, ControlCounts> control_counts_
+      GUARDED_BY_CONTEXT(sequence_checker_);
+  base::ObserverList<Observer> observers_ GUARDED_BY_CONTEXT(sequence_checker_);
+
+  base::WeakPtrFactory<FakeActorTaskUiModel> weak_factory_{this};
+};
+
+}  // namespace actor
+
+#endif  // CHROME_BROWSER_ACTOR_TASK_UI_FAKE_ACTOR_TASK_UI_MODEL_H_
