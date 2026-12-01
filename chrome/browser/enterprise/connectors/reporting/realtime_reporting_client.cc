@@ -321,8 +321,8 @@ void RealtimeReportingClient::MaybeCollectDeviceSignalsAndReportEvent(
       enterprise_signals::SignalsAggregatorFactory::GetForProfile(profile);
   if (signals_aggregator) {
     device_signals::SignalsAggregationRequest request;
-    request.signal_names.emplace(device_signals::SignalName::kAgent);
-    request.agent_signal_parameters.emplace(
+    request.signal_names.Put(device_signals::SignalName::kAgent);
+    request.agent_signal_parameters.Put(
         device_signals::AgentSignalCollectionType::kCrowdstrikeIdentifiers);
     signals_aggregator->GetSignals(
         request,

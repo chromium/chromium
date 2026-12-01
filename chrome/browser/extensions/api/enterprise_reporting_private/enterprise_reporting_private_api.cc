@@ -335,7 +335,7 @@ bool IsProfilePrefManaged(Profile* profile, std::string_view pref_name) {
 device_signals::SignalsAggregationRequest CreateAggregationRequest(
     device_signals::SignalName signal_name) {
   device_signals::SignalsAggregationRequest request;
-  request.signal_names.emplace(signal_name);
+  request.signal_names.Put(signal_name);
   return request;
 }
 

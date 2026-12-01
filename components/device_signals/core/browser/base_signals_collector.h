@@ -7,6 +7,7 @@
 
 #include <unordered_map>
 
+#include "base/containers/enum_set.h"
 #include "base/functional/callback.h"
 #include "base/sequence_checker.h"
 #include "components/device_signals/core/browser/signals_collector.h"
@@ -24,7 +25,7 @@ class BaseSignalsCollector
 
   // SignalsCollector:
   bool IsSignalSupported(SignalName signal_name) override;
-  const std::unordered_set<SignalName> GetSupportedSignalNames() override;
+  base::EnumSet<SignalName> GetSupportedSignalNames() override;
   void GetSignal(SignalName signal_name,
                  UserPermission permission,
                  const SignalsAggregationRequest& request,

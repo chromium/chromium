@@ -4,9 +4,9 @@
 
 #include "components/device_signals/core/browser/base_signals_collector.h"
 
-#include <unordered_set>
 #include <utility>
 
+#include "base/containers/enum_set.h"
 #include "base/functional/callback.h"
 #include "components/device_signals/core/browser/metrics_utils.h"
 #include "components/device_signals/core/browser/signals_types.h"
@@ -42,11 +42,10 @@ bool BaseSignalsCollector::IsSignalSupported(SignalName signal_name) {
   return it != signals_collection_map_.end();
 }
 
-const std::unordered_set<SignalName>
-BaseSignalsCollector::GetSupportedSignalNames() {
-  std::unordered_set<SignalName> supported_signals;
+base::EnumSet<SignalName> BaseSignalsCollector::GetSupportedSignalNames() {
+  base::EnumSet<SignalName> supported_signals;
   for (const auto& collection_pair : signals_collection_map_) {
-    supported_signals.insert(collection_pair.first);
+    supported_signals.Put(collection_pair.first);
   }
 
   return supported_signals;

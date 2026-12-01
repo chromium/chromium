@@ -4,9 +4,9 @@
 
 #include "chrome/browser/enterprise/signals/profile_signals_collector.h"
 
-#include <array>
 #include <utility>
 
+#include "base/containers/enum_set.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
@@ -147,15 +147,9 @@ class ProfileSignalsCollectorTest : public PlatformBrowserTest {
 IN_PROC_BROWSER_TEST_F(ProfileSignalsCollectorTest,
                        SupportedBrowserContextSignalNames) {
   auto signals_collector = CreateProfileSignalsCollector();
-  const std::array<SignalName, 1> supported_signals{
-      {SignalName::kBrowserContextSignals}};
-
-  const auto names_set = signals_collector->GetSupportedSignalNames();
-
-  EXPECT_EQ(names_set.size(), supported_signals.size());
-  for (const auto& signal_name : supported_signals) {
-    EXPECT_TRUE(names_set.find(signal_name) != names_set.end());
-  }
+  const base::EnumSet<SignalName> supported_signals{
+      SignalName::kBrowserContextSignals};
+  EXPECT_EQ(signals_collector->GetSupportedSignalNames(), supported_signals);
 }
 
 // Happy path test case for OS signals collection with full permission.

@@ -5,9 +5,9 @@
 #import "ios/chrome/browser/enterprise/signals/model/ios_system_signals_collector.h"
 
 #import <memory>
-#import <unordered_set>
 #import <vector>
 
+#import "base/containers/enum_set.h"
 #import "base/containers/flat_set.h"
 #import "base/functional/bind.h"
 #import "base/run_loop.h"
@@ -101,11 +101,9 @@ class IOSSystemSignalsCollectorTest : public PlatformTest {
 };
 
 TEST_F(IOSSystemSignalsCollectorTest, GetSupportedSignalNames) {
-  const std::unordered_set<device_signals::SignalName> supported_signals =
-      collector_->GetSupportedSignalNames();
-  EXPECT_EQ(supported_signals.size(), 1u);
-  EXPECT_TRUE(supported_signals.find(device_signals::SignalName::kOsSignals) !=
-              supported_signals.end());
+  const base::EnumSet<device_signals::SignalName> supported_signals{
+      device_signals::SignalName::kOsSignals};
+  EXPECT_EQ(collector_->GetSupportedSignalNames(), supported_signals);
 }
 
 TEST_F(IOSSystemSignalsCollectorTest, IsSignalSupported) {

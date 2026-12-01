@@ -4,9 +4,9 @@
 
 #include "components/device_signals/core/browser/settings_signals_collector.h"
 
-#include <array>
 #include <utility>
 
+#include "base/containers/enum_set.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/test/task_environment.h"
@@ -29,7 +29,7 @@ namespace {
 SignalsAggregationRequest CreateRequest(SignalName signal_name,
                                         bool with_settings_parameter = true) {
   SignalsAggregationRequest request;
-  request.signal_names.emplace(signal_name);
+  request.signal_names.Put(signal_name);
 
   if (with_settings_parameter) {
     GetSettingsOptions options1;
@@ -72,15 +72,9 @@ class SettingsSignalsCollectorTest : public testing::Test {
 // Test that runs a sanity check on the set of signals supported by this
 // collector. Will need to be updated if new signals become supported.
 TEST_F(SettingsSignalsCollectorTest, SupportedSettingsSignalNames) {
-  const std::array<SignalName, 1> supported_signals{
-      {SignalName::kSystemSettings}};
-
-  const auto names_set = signal_collector_->GetSupportedSignalNames();
-
-  EXPECT_EQ(names_set.size(), supported_signals.size());
-  for (const auto& signal_name : supported_signals) {
-    EXPECT_TRUE(names_set.find(signal_name) != names_set.end());
-  }
+  const base::EnumSet<SignalName> supported_signals{
+      SignalName::kSystemSettings};
+  EXPECT_EQ(signal_collector_->GetSupportedSignalNames(), supported_signals);
 }
 
 // Tests that an unsupported signal is marked as unsupported.

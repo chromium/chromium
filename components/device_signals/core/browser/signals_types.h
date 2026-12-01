@@ -6,9 +6,9 @@
 #define COMPONENTS_DEVICE_SIGNALS_CORE_BROWSER_SIGNALS_TYPES_H_
 
 #include <optional>
-#include <unordered_set>
 #include <vector>
 
+#include "base/containers/enum_set.h"
 #include "base/values.h"
 #include "build/build_config.h"
 #include "components/device_signals/core/common/common_types.h"
@@ -36,6 +36,7 @@ enum class Trigger {
 // value here.
 enum class SignalName {
   kAntiVirus,
+  kMinValue = kAntiVirus,
   kHotfixes,
   kFileSystemInfo,
   kSystemSettings,
@@ -68,6 +69,7 @@ enum class SignalCollectionError {
 // Enum representing the type of signals the AgentSignalCollector can collect.
 enum class AgentSignalCollectionType {
   kDetectedAgents,
+  kMinValue = kDetectedAgents,
   kCrowdstrikeIdentifiers,
   kMaxValue = kCrowdstrikeIdentifiers
 };
@@ -389,14 +391,14 @@ struct SignalsAggregationRequest {
   ~SignalsAggregationRequest();
 
   // Names of the signals that need to be collected.
-  std::unordered_set<SignalName> signal_names{};
+  base::EnumSet<SignalName> signal_names;
 
   // Parameters required when requesting the collection of signals living on
   // the device's file system.
   std::vector<GetFileSystemInfoOptions> file_system_signal_parameters;
 
   // Parameters required when requesting the collection of agent signals.
-  std::unordered_set<AgentSignalCollectionType> agent_signal_parameters;
+  base::EnumSet<AgentSignalCollectionType> agent_signal_parameters;
 
   // Parameters required when requesting the collection of client certificates.
   std::vector<GetCertificateOptions> certificate_signal_parameters;

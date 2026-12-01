@@ -196,30 +196,29 @@ void ChromeProfileRequestGenerator::OnBaseReportsReady(
 
   // Start signals collection process.
   device_signals::SignalsAggregationRequest signals_request;
-  signals_request.signal_names.emplace(device_signals::SignalName::kOsSignals);
+  signals_request.signal_names.Put(device_signals::SignalName::kOsSignals);
 #if BUILDFLAG(IS_ANDROID)
-  signals_request.signal_names.emplace(device_signals::SignalName::kVerifyApps);
+  signals_request.signal_names.Put(device_signals::SignalName::kVerifyApps);
 #endif  // BUILDFLAG(IS_ANDROID)
-  signals_request.signal_names.emplace(
+  signals_request.signal_names.Put(
       device_signals::SignalName::kBrowserContextSignals);
 
   if (enterprise_signals::features::IsDetectedAgentSignalCollectionEnabled()) {
-    signals_request.signal_names.emplace(device_signals::SignalName::kAgent);
-    signals_request.agent_signal_parameters.emplace(
+    signals_request.signal_names.Put(device_signals::SignalName::kAgent);
+    signals_request.agent_signal_parameters.Put(
         device_signals::AgentSignalCollectionType::kDetectedAgents);
   }
 
 #if BUILDFLAG(IS_WIN)
-  signals_request.signal_names.emplace(device_signals::SignalName::kAntiVirus);
-  signals_request.signal_names.emplace(device_signals::SignalName::kHotfixes);
+  signals_request.signal_names.Put(device_signals::SignalName::kAntiVirus);
+  signals_request.signal_names.Put(device_signals::SignalName::kHotfixes);
 #endif  // BUILDFLAG(IS_WIN)
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   if (enterprise_signals::features::IsCertificateCollectionEnabled() &&
       generation_config.challenge.has_value() &&
       !generation_config.challenge.value().empty()) {
-    signals_request.signal_names.emplace(
-        device_signals::SignalName::kCertificates);
+    signals_request.signal_names.Put(device_signals::SignalName::kCertificates);
 
     if (generation_config.client_certificates_selectors.empty()) {
       device_signals::GetCertificateOptions cert_option;

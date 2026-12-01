@@ -6,6 +6,7 @@
 
 #include <utility>
 
+#include "base/containers/enum_set.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
@@ -45,12 +46,12 @@ SignalsAggregationRequest CreateRequest(bool add_crowdstrike_ids = true,
                                         bool add_detected_agents = true) {
   SignalsAggregationRequest request;
   if (add_crowdstrike_ids) {
-    request.agent_signal_parameters.emplace(
+    request.agent_signal_parameters.Put(
         device_signals::AgentSignalCollectionType::kCrowdstrikeIdentifiers);
   }
 
   if (add_detected_agents) {
-    request.agent_signal_parameters.emplace(
+    request.agent_signal_parameters.Put(
         device_signals::AgentSignalCollectionType::kDetectedAgents);
   }
 
@@ -173,14 +174,8 @@ class AgentSignalsCollectorTest : public testing::Test,
 // collector. Will need to be updated if new signals become supported.
 TEST_P(AgentSignalsCollectorTest, SupportedSignalNames) {
   CreateCollector();
-  const std::array<SignalName, 1> supported_signals{{SignalName::kAgent}};
-
-  const auto names_set = collector_->GetSupportedSignalNames();
-
-  EXPECT_EQ(names_set.size(), supported_signals.size());
-  for (const auto& signal_name : supported_signals) {
-    EXPECT_TRUE(names_set.find(signal_name) != names_set.end());
-  }
+  const base::EnumSet<SignalName> supported_signals{SignalName::kAgent};
+  EXPECT_EQ(collector_->GetSupportedSignalNames(), supported_signals);
 }
 
 // Tests that an unsupported signal is marked as unsupported.

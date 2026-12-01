@@ -198,28 +198,28 @@ class ChromeProfileRequestGeneratorTest
       const std::optional<std::string>& challenge = std::nullopt,
       const base::ListValue& cert_selectors = {}) const {
     device_signals::SignalsAggregationRequest request;
-    request.signal_names.emplace(device_signals::SignalName::kOsSignals);
+    request.signal_names.Put(device_signals::SignalName::kOsSignals);
 #if BUILDFLAG(IS_ANDROID)
-    request.signal_names.emplace(device_signals::SignalName::kVerifyApps);
+    request.signal_names.Put(device_signals::SignalName::kVerifyApps);
 #endif  // BUILDFLAG(IS_ANDROID)
-    request.signal_names.emplace(
+    request.signal_names.Put(
         device_signals::SignalName::kBrowserContextSignals);
 
     if (is_agent_collection_enabled()) {
-      request.signal_names.emplace(device_signals::SignalName::kAgent);
-      request.agent_signal_parameters.emplace(
+      request.signal_names.Put(device_signals::SignalName::kAgent);
+      request.agent_signal_parameters.Put(
           device_signals::AgentSignalCollectionType::kDetectedAgents);
     }
 
 #if BUILDFLAG(IS_WIN)
-    request.signal_names.emplace(device_signals::SignalName::kAntiVirus);
-    request.signal_names.emplace(device_signals::SignalName::kHotfixes);
+    request.signal_names.Put(device_signals::SignalName::kAntiVirus);
+    request.signal_names.Put(device_signals::SignalName::kHotfixes);
 #endif  // BUILDFLAG(IS_WIN)
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
     if (enterprise_signals::features::IsCertificateCollectionEnabled() &&
         challenge.has_value() && !challenge.value().empty()) {
-      request.signal_names.emplace(device_signals::SignalName::kCertificates);
+      request.signal_names.Put(device_signals::SignalName::kCertificates);
       if (cert_selectors.empty()) {
         device_signals::GetCertificateOptions cert_option;
         cert_option.challenge = challenge.value();

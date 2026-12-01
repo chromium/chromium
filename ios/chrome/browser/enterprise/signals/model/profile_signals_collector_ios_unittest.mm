@@ -6,6 +6,7 @@
 
 #import <memory>
 
+#import "base/containers/enum_set.h"
 #import "base/run_loop.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "components/device_signals/core/browser/signals_types.h"
@@ -104,12 +105,9 @@ class ProfileSignalsCollectorIOSTest : public PlatformTest {
 // Tests that `GetSupportedSignalNames()` returns only `kBrowserContextSignals`
 // as the supported signal name on iOS.
 TEST_F(ProfileSignalsCollectorIOSTest, GetSupportedSignalNames) {
-  const std::unordered_set<device_signals::SignalName> supported_signals =
-      collector_->GetSupportedSignalNames();
-  EXPECT_EQ(supported_signals.size(), 1u);
-  EXPECT_TRUE(supported_signals.find(
-                  device_signals::SignalName::kBrowserContextSignals) !=
-              supported_signals.end());
+  const base::EnumSet<device_signals::SignalName> supported_signals{
+      device_signals::SignalName::kBrowserContextSignals};
+  EXPECT_EQ(collector_->GetSupportedSignalNames(), supported_signals);
 }
 
 // Tests that `IsSignalSupported()` returns true for `kBrowserContextSignals`

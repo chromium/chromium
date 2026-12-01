@@ -5,6 +5,7 @@
 #ifndef COMPONENTS_DEVICE_SIGNALS_CORE_BROWSER_MOCK_SIGNALS_COLLECTOR_H_
 #define COMPONENTS_DEVICE_SIGNALS_CORE_BROWSER_MOCK_SIGNALS_COLLECTOR_H_
 
+#include "base/containers/enum_set.h"
 #include "base/functional/callback.h"
 #include "base/values.h"
 #include "components/device_signals/core/browser/signals_collector.h"
@@ -18,7 +19,7 @@ class MockSignalsCollector : public SignalsCollector {
   ~MockSignalsCollector() override;
 
   MOCK_METHOD(bool, IsSignalSupported, (SignalName), (override));
-  MOCK_METHOD(const std::unordered_set<SignalName>,
+  MOCK_METHOD(base::EnumSet<SignalName>,
               GetSupportedSignalNames,
               (),
               (override));

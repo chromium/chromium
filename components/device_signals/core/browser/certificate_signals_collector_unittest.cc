@@ -317,7 +317,7 @@ class CertificateSignalsCollectorTest : public testing::Test {
 
 TEST_F(CertificateSignalsCollectorTest, GetSignal_MissingConsent) {
   SignalsAggregationRequest request;
-  request.signal_names.emplace(SignalName::kCertificates);
+  request.signal_names.Put(SignalName::kCertificates);
   SignalsAggregationResponse response;
   InitializeCollector();
 
@@ -335,7 +335,7 @@ TEST_F(CertificateSignalsCollectorTest, GetSignal_MissingConsent) {
 
 TEST_F(CertificateSignalsCollectorTest, GetSignal_MissingParameters) {
   SignalsAggregationRequest request;
-  request.signal_names.emplace(SignalName::kCertificates);
+  request.signal_names.Put(SignalName::kCertificates);
   SignalsAggregationResponse response;
   InitializeCollector();
 
@@ -351,7 +351,7 @@ TEST_F(CertificateSignalsCollectorTest, GetSignal_MissingParameters) {
 
 TEST_F(CertificateSignalsCollectorTest, GetSignal_MissingChallengeParameter) {
   SignalsAggregationRequest request;
-  request.signal_names.emplace(SignalName::kCertificates);
+  request.signal_names.Put(SignalName::kCertificates);
   GetCertificateOptions options = CreateCertificateOptions(
       /*subject=*/base::DictValue(), /*issuer=*/base::DictValue());
   options.challenge = "";
@@ -373,7 +373,7 @@ TEST_F(CertificateSignalsCollectorTest, GetSignal_CorruptCertificate) {
   simulate_corrupt_cert_ = true;
   SetCertificatesToReturn(1, std::string(CN_KEY) + "=Test");
   SignalsAggregationRequest request;
-  request.signal_names.emplace(SignalName::kCertificates);
+  request.signal_names.Put(SignalName::kCertificates);
   request.certificate_signal_parameters.push_back(CreateCertificateOptions(
       /*subject=*/CreateFilter("Test"), /*issuer=*/base::DictValue()));
   SignalsAggregationResponse response;
@@ -392,7 +392,7 @@ TEST_F(CertificateSignalsCollectorTest, GetSignal_CorruptCertificate) {
 TEST_F(CertificateSignalsCollectorTest, GetSignal_NullCertStore) {
   simulate_null_store_ = true;
   SignalsAggregationRequest request;
-  request.signal_names.emplace(SignalName::kCertificates);
+  request.signal_names.Put(SignalName::kCertificates);
   request.certificate_signal_parameters.push_back(CreateCertificateOptions(
       /*subject=*/base::DictValue(), /*issuer=*/base::DictValue()));
   SignalsAggregationResponse response;
@@ -412,7 +412,7 @@ TEST_F(CertificateSignalsCollectorTest, GetSignal_PrivateKeyMissing) {
   simulate_key_missing_ = true;
   SetCertificatesToReturn(1, std::string(CN_KEY) + "=Test");
   SignalsAggregationRequest request;
-  request.signal_names.emplace(SignalName::kCertificates);
+  request.signal_names.Put(SignalName::kCertificates);
   request.certificate_signal_parameters.push_back(CreateCertificateOptions(
       /*subject=*/CreateFilter("Test"), /*issuer=*/base::DictValue()));
   SignalsAggregationResponse response;
@@ -433,7 +433,7 @@ TEST_F(CertificateSignalsCollectorTest, GetSignal_SigningFails) {
   simulate_sign_failure_ = true;
   SetCertificatesToReturn(1, std::string(CN_KEY) + "=Test");
   SignalsAggregationRequest request;
-  request.signal_names.emplace(SignalName::kCertificates);
+  request.signal_names.Put(SignalName::kCertificates);
   request.certificate_signal_parameters.push_back(CreateCertificateOptions(
       /*subject=*/CreateFilter("Test"), /*issuer=*/base::DictValue()));
   SignalsAggregationResponse response;
@@ -454,7 +454,7 @@ TEST_F(CertificateSignalsCollectorTest, GetSignal_Success) {
   std::string cert_cn = "Test";
   SetCertificatesToReturn(1, std::string(CN_KEY) + "=" + cert_cn);
   SignalsAggregationRequest request;
-  request.signal_names.emplace(SignalName::kCertificates);
+  request.signal_names.Put(SignalName::kCertificates);
   request.certificate_signal_parameters.push_back(CreateCertificateOptions(
       /*subject=*/CreateFilter(cert_cn), /*issuer=*/base::DictValue()));
   SignalsAggregationResponse response;
@@ -480,7 +480,7 @@ TEST_F(CertificateSignalsCollectorTest, GetSignal_CreatesCertStoreLazily) {
 
   for (int i = 0; i < 2; ++i) {
     SignalsAggregationRequest request;
-    request.signal_names.emplace(SignalName::kCertificates);
+    request.signal_names.Put(SignalName::kCertificates);
     request.certificate_signal_parameters.push_back(CreateCertificateOptions(
         /*subject=*/CreateFilter(cert_cn), /*issuer=*/base::DictValue()));
     SignalsAggregationResponse response;
@@ -504,7 +504,7 @@ TEST_F(CertificateSignalsCollectorTest, GetSignal_FiltersOutMismatchedIssuer) {
   std::string cert_cn = "Test";
   SetCertificatesToReturn(1, std::string(CN_KEY) + "=" + cert_cn);
   SignalsAggregationRequest request;
-  request.signal_names.emplace(SignalName::kCertificates);
+  request.signal_names.Put(SignalName::kCertificates);
   request.certificate_signal_parameters.push_back(
       CreateCertificateOptions(/*subject=*/CreateFilter(cert_cn),
                                /*issuer=*/CreateFilter("UnknownIssuer")));
@@ -525,7 +525,7 @@ TEST_F(CertificateSignalsCollectorTest, GetSignal_FiltersOutMismatchedSubject) {
   std::string cert_cn = "Test";
   SetCertificatesToReturn(1, std::string(CN_KEY) + "=" + cert_cn);
   SignalsAggregationRequest request;
-  request.signal_names.emplace(SignalName::kCertificates);
+  request.signal_names.Put(SignalName::kCertificates);
   request.certificate_signal_parameters.push_back(
       CreateCertificateOptions(/*subject=*/CreateFilter("UnknownSubject"),
                                /*issuer=*/CreateFilter(cert_cn)));
@@ -546,7 +546,7 @@ TEST_F(CertificateSignalsCollectorTest, GetSignal_Success_TruncatesCerts) {
   std::string cert_cn = "TruncateTest";
   SetCertificatesToReturn(55, std::string(CN_KEY) + "=" + cert_cn);
   SignalsAggregationRequest request;
-  request.signal_names.emplace(SignalName::kCertificates);
+  request.signal_names.Put(SignalName::kCertificates);
   request.certificate_signal_parameters.push_back(CreateCertificateOptions(
       /*subject=*/CreateFilter(cert_cn), /*issuer=*/base::DictValue()));
   SignalsAggregationResponse response;
@@ -577,7 +577,7 @@ TEST_F(CertificateSignalsCollectorTest,
   cn_to_return_.push_back(std::string(CN_KEY) + "=" + oldest_cn);
   cert_start_times_.push_back(now - base::Days(10));
   SignalsAggregationRequest request;
-  request.signal_names.emplace(SignalName::kCertificates);
+  request.signal_names.Put(SignalName::kCertificates);
   request.certificate_signal_parameters.push_back(
       CreateCertificateOptions(base::DictValue(), base::DictValue()));
   SignalsAggregationResponse response;
@@ -599,7 +599,7 @@ TEST_F(CertificateSignalsCollectorTest,
   std::string cert_cn = "UnmatchedCert";
   SetCertificatesToReturn(5, std::string(CN_KEY) + "=" + cert_cn);
   SignalsAggregationRequest request;
-  request.signal_names.emplace(SignalName::kCertificates);
+  request.signal_names.Put(SignalName::kCertificates);
   request.certificate_signal_parameters.push_back(CreateCertificateOptions(
       /*subject=*/CreateFilter("Impossible"), /*issuer=*/base::DictValue()));
   SignalsAggregationResponse response;
@@ -623,7 +623,7 @@ TEST_F(CertificateSignalsCollectorTest, GetSignal_Success_FiltersMixedCerts) {
   cn_to_return_.push_back(std::string(CN_KEY) + "=" + fail_cn);
   cn_to_return_.push_back(std::string(CN_KEY) + "=" + fail_cn);
   SignalsAggregationRequest request;
-  request.signal_names.emplace(SignalName::kCertificates);
+  request.signal_names.Put(SignalName::kCertificates);
   request.certificate_signal_parameters.push_back(CreateCertificateOptions(
       /*subject=*/CreateFilter(match_cn), /*issuer=*/base::DictValue()));
   SignalsAggregationResponse response;
@@ -641,7 +641,7 @@ TEST_F(CertificateSignalsCollectorTest, GetSignal_Success_FiltersMixedCerts) {
 
 TEST_F(CertificateSignalsCollectorTest, GetSignal_ConsumerUser) {
   SignalsAggregationRequest request;
-  request.signal_names.emplace(SignalName::kCertificates);
+  request.signal_names.Put(SignalName::kCertificates);
   SignalsAggregationResponse response;
   InitializeCollector();
 
@@ -659,7 +659,7 @@ TEST_F(CertificateSignalsCollectorTest, GetSignal_ConsumerUser) {
 
 TEST_F(CertificateSignalsCollectorTest, GetSignal_UnknownUser) {
   SignalsAggregationRequest request;
-  request.signal_names.emplace(SignalName::kCertificates);
+  request.signal_names.Put(SignalName::kCertificates);
   SignalsAggregationResponse response;
   InitializeCollector();
 
@@ -682,7 +682,7 @@ TEST_F(CertificateSignalsCollectorTest, GetSignal_MultipleChallenges) {
   cn_to_return_.push_back(std::string(CN_KEY) + "=" + cert_cn_b);
 
   SignalsAggregationRequest request;
-  request.signal_names.emplace(SignalName::kCertificates);
+  request.signal_names.Put(SignalName::kCertificates);
 
   GetCertificateOptions options_a;
   options_a.subject_pattern = GetCertPattern(CreateFilter(cert_cn_a));
@@ -749,7 +749,7 @@ TEST_F(CertificateSignalsCollectorTest, GetSignal_NoSupportedAlgorithm) {
   algorithm_preferences_ = {0x1234};
 
   SignalsAggregationRequest request;
-  request.signal_names.emplace(SignalName::kCertificates);
+  request.signal_names.Put(SignalName::kCertificates);
   request.certificate_signal_parameters.push_back(CreateCertificateOptions(
       /*subject=*/CreateFilter(cert_cn), /*issuer=*/base::DictValue()));
   SignalsAggregationResponse response;

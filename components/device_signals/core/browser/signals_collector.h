@@ -5,16 +5,13 @@
 #ifndef COMPONENTS_DEVICE_SIGNALS_CORE_BROWSER_SIGNALS_COLLECTOR_H_
 #define COMPONENTS_DEVICE_SIGNALS_CORE_BROWSER_SIGNALS_COLLECTOR_H_
 
-#include <unordered_set>
-
+#include "base/containers/enum_set.h"
 #include "base/functional/callback_forward.h"
+#include "components/device_signals/core/browser/signals_types.h"
 
 namespace device_signals {
 
-enum class SignalName;
 enum class UserPermission;
-struct SignalsAggregationRequest;
-struct SignalsAggregationResponse;
 
 class SignalsCollector {
  public:
@@ -25,7 +22,7 @@ class SignalsCollector {
   virtual bool IsSignalSupported(SignalName signal_name) = 0;
 
   // Returns the set of signal names that this collector can collect.
-  virtual const std::unordered_set<SignalName> GetSupportedSignalNames() = 0;
+  virtual base::EnumSet<SignalName> GetSupportedSignalNames() = 0;
 
   // Collects the signal named `signal_name` using parameters in `request`
   // (if needed), sets the collected values on `response` and invokes

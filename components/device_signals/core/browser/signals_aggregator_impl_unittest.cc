@@ -5,9 +5,9 @@
 #include "components/device_signals/core/browser/signals_aggregator_impl.h"
 
 #include <memory>
-#include <unordered_set>
 #include <vector>
 
+#include "base/containers/enum_set.h"
 #include "base/files/file_util.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
@@ -74,7 +74,7 @@ class SignalsAggregatorImplTest : public testing::Test {
         .WillByDefault(Return(true));
 
     ON_CALL(*mock_collector.get(), GetSupportedSignalNames())
-        .WillByDefault(Return(std::unordered_set<SignalName>({signal_name})));
+        .WillByDefault(Return(base::EnumSet<SignalName>({signal_name})));
 
     ON_CALL(*mock_collector.get(), GetSignal(signal_name, _, _, _, _))
         .WillByDefault([&](SignalName signal_name, UserPermission permission,
@@ -121,8 +121,8 @@ TEST_F(SignalsAggregatorImplTest, GetSignalsForUser_NoSignal) {
 // with multiple signal names.
 TEST_F(SignalsAggregatorImplTest, GetSignalsForUser_MultipleSignals) {
   SignalsAggregationRequest request;
-  request.signal_names.emplace(SignalName::kAntiVirus);
-  request.signal_names.emplace(SignalName::kHotfixes);
+  request.signal_names.Put(SignalName::kAntiVirus);
+  request.signal_names.Put(SignalName::kHotfixes);
 
   base::test::TestFuture<SignalsAggregationResponse> future;
   aggregator_->GetSignalsForUser(user_context_, request, future.GetCallback());
@@ -140,7 +140,7 @@ TEST_F(SignalsAggregatorImplTest, GetSignalsForUser_SingleSignal_Supported) {
 
   auto expected_signal_name = SignalName::kSystemSettings;
   SignalsAggregationRequest request;
-  request.signal_names.emplace(expected_signal_name);
+  request.signal_names.Put(expected_signal_name);
 
   EXPECT_CALL(*settings_signal_collector_,
               IsSignalSupported(expected_signal_name))
@@ -173,7 +173,7 @@ TEST_F(SignalsAggregatorImplTest, GetSignalsForUser_SingleSignal_Unsupported) {
 
   auto expected_signal_name = SignalName::kAntiVirus;
   SignalsAggregationRequest request;
-  request.signal_names.emplace(expected_signal_name);
+  request.signal_names.Put(expected_signal_name);
 
   EXPECT_CALL(*settings_signal_collector_,
               IsSignalSupported(expected_signal_name))
@@ -214,7 +214,7 @@ TEST_F(SignalsAggregatorImplTest, GetSignalsForUser_InvalidUserPermissions) {
     // This value is not important for these test cases.
     auto expected_signal_name = SignalName::kAntiVirus;
     SignalsAggregationRequest request;
-    request.signal_names.emplace(expected_signal_name);
+    request.signal_names.Put(expected_signal_name);
 
     base::test::TestFuture<SignalsAggregationResponse> future;
     aggregator_->GetSignalsForUser(user_context_, std::move(request),
@@ -241,8 +241,8 @@ TEST_F(SignalsAggregatorImplTest, GetSignals_SingleSignal_Supported) {
 
   auto expected_signal_name = SignalName::kSystemSettings;
   SignalsAggregationRequest request, report_request;
-  request.signal_names.emplace(expected_signal_name);
-  report_request.signal_names.emplace(expected_signal_name);
+  request.signal_names.Put(expected_signal_name);
+  report_request.signal_names.Put(expected_signal_name);
   report_request.trigger = Trigger::kSignalsReport;
 
   EXPECT_CALL(*settings_signal_collector_,
@@ -290,7 +290,7 @@ TEST_F(SignalsAggregatorImplTest, GetSignals_SingleSignal_NoPermission) {
   // This value is not important for these test cases.
   auto expected_signal_name = SignalName::kSystemSettings;
   SignalsAggregationRequest request;
-  request.signal_names.emplace(expected_signal_name);
+  request.signal_names.Put(expected_signal_name);
 
   base::test::TestFuture<SignalsAggregationResponse> future;
   aggregator_->GetSignals(std::move(request), future.GetCallback());
@@ -320,8 +320,8 @@ TEST_F(SignalsAggregatorImplTest, GetSignals_SingleSignal_MissingConsent) {
   auto expected_signal_name_with_consent = SignalName::kSystemSettings;
   auto expected_signal_name_regardless_consent = SignalName::kAntiVirus;
   SignalsAggregationRequest request;
-  request.signal_names.emplace(expected_signal_name_with_consent);
-  request.signal_names.emplace(expected_signal_name_regardless_consent);
+  request.signal_names.Put(expected_signal_name_with_consent);
+  request.signal_names.Put(expected_signal_name_regardless_consent);
 
   // Trying to collect settings signals
   EXPECT_CALL(*settings_signal_collector_,
@@ -391,10 +391,10 @@ TEST_F(SignalsAggregatorImplTest, GetSignals_MultipleSignals_Supported) {
       .WillOnce(Return(UserPermission::kGranted));
 
   SignalsAggregationRequest request;
-  request.signal_names.emplace(SignalName::kSystemSettings);
-  request.signal_names.emplace(SignalName::kFileSystemInfo);
+  request.signal_names.Put(SignalName::kSystemSettings);
+  request.signal_names.Put(SignalName::kFileSystemInfo);
 #if BUILDFLAG(IS_WIN)
-  request.signal_names.emplace(SignalName::kAntiVirus);
+  request.signal_names.Put(SignalName::kAntiVirus);
 #endif  // BUILDFLAG(IS_WIN)
 
   FileSystemItem file_item;

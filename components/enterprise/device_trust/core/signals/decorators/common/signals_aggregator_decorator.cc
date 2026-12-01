@@ -163,9 +163,8 @@ SignalsAggregatorDecorator::~SignalsAggregatorDecorator() = default;
 void SignalsAggregatorDecorator::Decorate(base::DictValue& signals,
                                           base::OnceClosure done_closure) {
   device_signals::SignalsAggregationRequest request;
-  request.signal_names.insert(device_signals::SignalName::kOsSignals);
-  request.signal_names.insert(
-      device_signals::SignalName::kBrowserContextSignals);
+  request.signal_names.Put(device_signals::SignalName::kOsSignals);
+  request.signal_names.Put(device_signals::SignalName::kBrowserContextSignals);
 
   signals_aggregator_->GetSignals(
       request, base::BindOnce(&SignalsAggregatorDecorator::OnSignalsAggregated,

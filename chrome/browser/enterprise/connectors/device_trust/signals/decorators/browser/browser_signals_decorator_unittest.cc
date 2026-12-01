@@ -64,14 +64,14 @@ base::ListValue GetExpectedMacAddresses() {
 device_signals::SignalsAggregationRequest CreateExpectedRequest() {
   device_signals::SignalsAggregationRequest request;
   request.trigger = device_signals::Trigger::kBrowserNavigation;
-  request.signal_names.emplace(device_signals::SignalName::kAgent);
-  request.agent_signal_parameters.emplace(
+  request.signal_names.Put(device_signals::SignalName::kAgent);
+  request.agent_signal_parameters.Put(
       device_signals::AgentSignalCollectionType::kCrowdstrikeIdentifiers);
-  request.signal_names.emplace(device_signals::SignalName::kAntiVirus);
+  request.signal_names.Put(device_signals::SignalName::kAntiVirus);
 #if BUILDFLAG(IS_WIN)
   if (enterprise_signals::features::
           IsDeviceTrustAppBoundEncryptionStateSignalEnabled()) {
-    request.signal_names.emplace(
+    request.signal_names.Put(
         device_signals::SignalName::kBrowserContextSignals);
   }
 #endif  // BUILDFLAG(IS_WIN)

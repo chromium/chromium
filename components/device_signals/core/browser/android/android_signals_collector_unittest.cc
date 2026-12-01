@@ -4,14 +4,12 @@
 
 #include "components/device_signals/core/browser/android/android_signals_collector.h"
 
-#include <algorithm>
-#include <array>
 #include <string>
 #include <utility>
-#include <vector>
 
 #include "base/android/android_info.h"
 #include "base/android/device_info_test_support.h"
+#include "base/containers/enum_set.h"
 #include "base/containers/flat_set.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
@@ -169,8 +167,7 @@ class AndroidSignalsCollectorTest : public GenericOsSignalsCollectorTestBase {
 
   // Verifies that exactly one successful collection outcome was recorded for
   // each signal in `signal_names`, and that no failure was recorded.
-  void ExpectCollectionSuccessLogged(
-      const std::vector<SignalName>& signal_names) {
+  void ExpectCollectionSuccessLogged(base::EnumSet<SignalName> signal_names) {
     histogram_tester_.ExpectTotalCount(kCollectionSuccessHistogramName,
                                        signal_names.size());
     for (SignalName signal_name : signal_names) {
@@ -179,10 +176,10 @@ class AndroidSignalsCollectorTest : public GenericOsSignalsCollectorTestBase {
     }
     histogram_tester_.ExpectTotalCount(
         kOsSignalsSuccessLatencyHistogramName,
-        std::ranges::contains(signal_names, SignalName::kOsSignals) ? 1 : 0);
+        signal_names.Has(SignalName::kOsSignals) ? 1 : 0);
     histogram_tester_.ExpectTotalCount(
         kVerifyAppsSuccessLatencyHistogramName,
-        std::ranges::contains(signal_names, SignalName::kVerifyApps) ? 1 : 0);
+        signal_names.Has(SignalName::kVerifyApps) ? 1 : 0);
     histogram_tester_.ExpectTotalCount(kCollectionFailureHistogramName, 0);
   }
 
@@ -205,15 +202,9 @@ class AndroidSignalsCollectorTest : public GenericOsSignalsCollectorTestBase {
 // Test that runs a sanity check on the set of signals supported by this
 // collector. Will need to be updated if new signals become supported.
 TEST_F(AndroidSignalsCollectorTest, SupportedSignalNames) {
-  const std::array<SignalName, 2> supported_signals{
-      {SignalName::kOsSignals, SignalName::kVerifyApps}};
-
-  const auto names_set = signal_collector_->GetSupportedSignalNames();
-
-  EXPECT_EQ(names_set.size(), supported_signals.size());
-  for (const auto& signal_name : supported_signals) {
-    EXPECT_TRUE(names_set.find(signal_name) != names_set.end());
-  }
+  const base::EnumSet<SignalName> supported_signals{SignalName::kOsSignals,
+                                                    SignalName::kVerifyApps};
+  EXPECT_EQ(signal_collector_->GetSupportedSignalNames(), supported_signals);
 }
 
 // Happy path test case for OS signals collection with full permission.

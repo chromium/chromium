@@ -26,14 +26,14 @@ bool CanReportIdentifiers(UserPermission permission) {
 bool ShouldReturnDetectedAgents(const SignalsAggregationRequest& request) {
   return enterprise_signals::features::
              IsDetectedAgentSignalCollectionEnabled() &&
-         request.agent_signal_parameters.contains(
+         request.agent_signal_parameters.Has(
              AgentSignalCollectionType::kDetectedAgents);
 }
 
 bool ShouldReturnCrowdStrikeIdentifiers(
     const SignalsAggregationRequest& request,
     UserPermission permission) {
-  return request.agent_signal_parameters.contains(
+  return request.agent_signal_parameters.Has(
              AgentSignalCollectionType::kCrowdstrikeIdentifiers) &&
          CanReportIdentifiers(permission);
 }
