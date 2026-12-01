@@ -1134,7 +1134,7 @@
   {
     "name": "autofill-card-scanning-bugfixes",
     "owners": [ "benphillips@google.com", "payments-autofill-team@google.com" ],
-    "expiry_milestone": 160
+    "expiry_milestone": 166
   },
   {
     "name": "autofill-custom-form-control-scripts",
@@ -1307,7 +1307,7 @@
   {
     "name": "autofill-enable-scan-card-option-when-no-cards-saved",
     "owners": [ "benphillips@google.com", "siashah@google.com", "payments-autofill-team@google.com" ],
-    "expiry_milestone": 160
+    "expiry_milestone": 166
   },
   {
     "name": "autofill-enable-server-controlled-mandatory-reauth",
