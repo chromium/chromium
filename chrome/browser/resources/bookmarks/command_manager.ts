@@ -463,11 +463,11 @@ export class BookmarksCommandManagerElement extends
         break;
       }
       case Command.UNDO:
-        chrome.bookmarkManagerPrivate.undo();
+        this.browserProxy_.undo();
         getToastManager().hide();
         break;
       case Command.REDO:
-        chrome.bookmarkManagerPrivate.redo();
+        this.browserProxy_.redo();
         break;
       case Command.OPEN_INCOGNITO:
       case Command.OPEN_ISOLATED:

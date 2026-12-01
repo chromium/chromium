@@ -20,6 +20,8 @@ export class TestBookmarksBrowserProxy extends TestBrowserProxy implements
       'getCanUploadBookmarkToAccountStorage',
       'recordInHistogram',
       'onSingleBookmarkUploadClicked',
+      'undo',
+      'redo',
       'getPromoData',
       'onPromoShown',
       'onPromoClicked',
@@ -52,6 +54,14 @@ export class TestBookmarksBrowserProxy extends TestBrowserProxy implements
 
   onSingleBookmarkUploadClicked(bookmarkId: string) {
     this.methodCalled('onSingleBookmarkUploadClicked', [bookmarkId]);
+  }
+
+  undo() {
+    this.methodCalled('undo');
+  }
+
+  redo() {
+    this.methodCalled('redo');
   }
 
   getPromoData() {

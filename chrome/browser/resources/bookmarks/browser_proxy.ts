@@ -23,6 +23,8 @@ export interface BrowserProxy {
   getCanUploadBookmarkToAccountStorage(id: string): Promise<boolean>;
   recordInHistogram(histogram: string, bucket: number, maxBucket: number): void;
   onSingleBookmarkUploadClicked(bookmarkId: string): void;
+  undo(): void;
+  redo(): void;
 
   // Promo card functions
   getPromoData(): Promise<PromoCardData>;
@@ -58,6 +60,14 @@ export class BrowserProxyImpl implements BrowserProxy {
 
   onSingleBookmarkUploadClicked(bookmarkId: string) {
     chrome.send('onSingleBookmarkUploadClicked', [bookmarkId]);
+  }
+
+  undo(): void {
+    chrome.send('undo');
+  }
+
+  redo(): void {
+    chrome.send('redo');
   }
 
   getPromoData(): Promise<PromoCardData> {

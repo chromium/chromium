@@ -3,7 +3,8 @@
 // found in the LICENSE file.
 
 import type {BookmarksFolderNodeElement, BookmarksItemElement, BookmarksListElement, SelectFolderAction, SelectItemsAction} from 'chrome://bookmarks/bookmarks.js';
-import {ACCOUNT_HEADING_NODE_ID, BookmarkManagerApiProxyImpl, BookmarksApiProxyImpl, BookmarksCommandManagerElement, Command, createBookmark, DialogFocusManager, getDefaultSelectedFolder, getDisplayedList, MenuSource, selectFolder, setDebouncerForTesting} from 'chrome://bookmarks/bookmarks.js';
+import {ACCOUNT_HEADING_NODE_ID, BookmarkManagerApiProxyImpl, BookmarksApiProxyImpl, BookmarksCommandManagerElement, BrowserProxyImpl, Command, createBookmark, DialogFocusManager, getDefaultSelectedFolder, getDisplayedList, MenuSource, selectFolder, setDebouncerForTesting} from 'chrome://bookmarks/bookmarks.js';
+import type {CrToastManagerElement} from 'chrome://resources/cr_elements/cr_toast/cr_toast_manager.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {isMac} from 'chrome://resources/js/platform.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
@@ -13,6 +14,7 @@ import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.
 
 import {TestBookmarkManagerApiProxy} from './test_bookmark_manager_api_proxy.js';
 import {TestBookmarksApiProxy} from './test_bookmarks_api_proxy.js';
+import {TestBookmarksBrowserProxy} from './test_browser_proxy.js';
 import {TestCommandManager} from './test_command_manager.js';
 import {TestStore} from './test_store.js';
 import {createFolder, createItem, customClick, findFolderNode, normalizeIterable, replaceBody, testTree} from './test_util.js';
@@ -23,6 +25,8 @@ suite('<bookmarks-command-manager>', function() {
   let store: TestStore;
   let bookmarkManagerProxy: TestBookmarkManagerApiProxy;
   let bookmarksProxy: TestBookmarksApiProxy;
+  let browserProxy: TestBookmarksBrowserProxy;
+  let toastManager: CrToastManagerElement;
 
   setup(function() {
     loadTimeData.overrideValues({
@@ -83,10 +87,14 @@ suite('<bookmarks-command-manager>', function() {
     bookmarkManagerProxy = new TestBookmarkManagerApiProxy();
     BookmarkManagerApiProxyImpl.setInstance(bookmarkManagerProxy);
 
+    browserProxy = new TestBookmarksBrowserProxy();
+    BrowserProxyImpl.setInstance(browserProxy);
+
     testCommandManager = new TestCommandManager();
     commandManager = testCommandManager.getCommandManager();
     replaceBody(commandManager);
-    document.body.appendChild(document.createElement('cr-toast-manager'));
+    toastManager = document.createElement('cr-toast-manager');
+    document.body.appendChild(toastManager);
     DialogFocusManager.setInstance(null);
   });
 
@@ -291,31 +299,64 @@ suite('<bookmarks-command-manager>', function() {
     assertEquals(0, bookmarkManagerProxy.getCallCount('paste'));
   });
 
-  test('undo and redo commands trigger', function() {
+  test('undo and redo commands trigger', async function() {
     const undoModifier = isMac ? 'meta' : 'ctrl';
     const undoKey = 'z';
     const redoModifier: ModifiersParam = isMac ? ['meta', 'shift'] : 'ctrl';
     const redoKey = isMac ? 'Z' : 'y';
 
+    toastManager.show('Test toast');
+    assertTrue(toastManager.isToastOpen);
+
     pressAndReleaseKeyOn(document.body, 0, undoModifier, undoKey);
     testCommandManager.assertLastCommand(Command.UNDO);
+    await browserProxy.whenCalled('undo');
+    assertEquals(1, browserProxy.getCallCount('undo'));
+    assertEquals(0, browserProxy.getCallCount('redo'));
+    assertFalse(toastManager.isToastOpen);
+
+    toastManager.show('Test toast');
+    assertTrue(toastManager.isToastOpen);
 
     pressAndReleaseKeyOn(document.body, 0, redoModifier, redoKey);
     testCommandManager.assertLastCommand(Command.REDO);
+    await browserProxy.whenCalled('redo');
+    assertEquals(1, browserProxy.getCallCount('undo'));
+    assertEquals(1, browserProxy.getCallCount('redo'));
+    // Only Command.UNDO hides the toast; Command.REDO leaves it open.
+    assertTrue(toastManager.isToastOpen);
   });
 
-  test('undo triggered when bookmarks-toolbar element has focus', function() {
-    const element = document.createElement('bookmarks-toolbar');
-    document.body.appendChild(element);
-    pressAndReleaseKeyOn(element, 0, isMac ? 'meta' : 'ctrl', 'z');
+  test('command-undo event triggers undo and hides toast', async function() {
+    toastManager.show('Test toast');
+    assertTrue(toastManager.isToastOpen);
+
+    document.dispatchEvent(new Event('command-undo'));
     testCommandManager.assertLastCommand(Command.UNDO);
+    await browserProxy.whenCalled('undo');
+    assertEquals(1, browserProxy.getCallCount('undo'));
+    assertEquals(0, browserProxy.getCallCount('redo'));
+    assertFalse(toastManager.isToastOpen);
   });
+
+  test(
+      'undo triggered when bookmarks-toolbar element has focus',
+      async function() {
+        const element = document.createElement('bookmarks-toolbar');
+        document.body.appendChild(element);
+        pressAndReleaseKeyOn(element, 0, isMac ? 'meta' : 'ctrl', 'z');
+        testCommandManager.assertLastCommand(Command.UNDO);
+        await browserProxy.whenCalled('undo');
+        assertEquals(1, browserProxy.getCallCount('undo'));
+        assertEquals(0, browserProxy.getCallCount('redo'));
+      });
 
   test('undo not triggered when most other elements have focus', function() {
     const element = document.createElement('div');
     document.body.appendChild(element);
     pressAndReleaseKeyOn(element, 0, isMac ? 'meta' : 'ctrl', 'z');
     testCommandManager.assertLastCommand(null);
+    assertEquals(0, browserProxy.getCallCount('undo'));
   });
 
   test('undo not triggered when toolbar input has focus', function() {
@@ -325,6 +366,7 @@ suite('<bookmarks-command-manager>', function() {
     document.body.appendChild(toolbar);
     pressAndReleaseKeyOn(input, 0, isMac ? 'meta' : 'ctrl', 'z');
     testCommandManager.assertLastCommand(null);
+    assertEquals(0, browserProxy.getCallCount('undo'));
   });
 
   test('Show In Folder is only available during search', async () => {
@@ -685,6 +727,7 @@ suite('<bookmarks-item> CommandManager integration', function() {
     store.replaceSingleton();
     bookmarkManagerProxy = new TestBookmarkManagerApiProxy();
     BookmarkManagerApiProxyImpl.setInstance(bookmarkManagerProxy);
+    BrowserProxyImpl.setInstance(new TestBookmarksBrowserProxy());
 
     commandManager = document.createElement('bookmarks-command-manager');
 
@@ -925,6 +968,7 @@ suite('<bookmarks-command-manager> whole page integration', function() {
     BookmarksApiProxyImpl.setInstance(bookmarksProxy);
     const bookmarkManagerProxy = new BookmarkManagerApiProxyImpl();
     BookmarkManagerApiProxyImpl.setInstance(bookmarkManagerProxy);
+    BrowserProxyImpl.setInstance(new BrowserProxyImpl());
     store = new TestStore({});
     store.replaceSingleton();
     store.setReducersEnabled(true);
