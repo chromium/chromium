@@ -519,19 +519,32 @@ public class AutocompleteMediatorUnitTest {
         var session = createEmptySession();
         session.getAutocompleteInput().setUserText(userText);
         mMediator.beginInput(session);
-        mSuggestionsList.add(
-                0,
-                AutocompleteMatchBuilder.searchWithType(OmniboxSuggestionType.SEARCH_WHAT_YOU_TYPED)
-                        .setDisplayText(userText)
-                        .setInlineAutocompletion("")
-                        .setAllowedToBeDefaultMatch(/* allowedToBeDefaultMatch= */ true)
-                        .setUrl(JUnitTestGURLs.URL_1)
-                        .build());
+        mSuggestionsList.add(0, createDefaultMatch(userText, JUnitTestGURLs.URL_1));
         // Pass a copy: AutocompleteResult keeps a reference to the list, and the mediator ignores
         // results that are equal to the current ones.
         mMediator.onSuggestionsReceived(
                 AutocompleteResult.fromCache(new ArrayList<>(mSuggestionsList), null),
                 /* isFinal= */ true);
+    }
+
+    /** Offers suggestions whose default match has the supplied destination URL. */
+    private void replaceDefaultMatch(String userText, GURL url) {
+        mSuggestionsList.set(0, createDefaultMatch(userText, url));
+        mMediator.onSuggestionsReceived(
+                AutocompleteResult.fromCache(new ArrayList<>(mSuggestionsList), null),
+                /* isFinal= */ true);
+    }
+
+    private static AutocompleteMatch createDefaultMatch(String userText, GURL url) {
+        // AutocompleteMatch#equals() does not compare URLs, and the mediator ignores results that
+        // are equal to the current ones. The description makes matches for different URLs differ.
+        return AutocompleteMatchBuilder.searchWithType(OmniboxSuggestionType.SEARCH_WHAT_YOU_TYPED)
+                .setDisplayText(userText)
+                .setDescription(url.getSpec())
+                .setInlineAutocompletion("")
+                .setAllowedToBeDefaultMatch(/* allowedToBeDefaultMatch= */ true)
+                .setUrl(url)
+                .build();
     }
 
     @Test
@@ -2155,6 +2168,149 @@ public class AutocompleteMediatorUnitTest {
 
         verify(mAutocompleteController, times(limit))
                 .onNavigationLikely(any(), any(), anyInt(), anyInt());
+        histogramWatcher.assertExpected();
+    }
+
+    @Test
+    public void prefetchDefaultMatchOnEnterKeyDown_skippedAfterImeForwardOfSameMatch() {
+        var histogramWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectAnyRecordTimes(
+                                OmniboxMetrics
+                                        .HISTOGRAM_SEARCH_PREFETCH_SUGGESTION_TOUCH_DOWN_DELAY,
+                                1)
+                        .build();
+        beginInputWithSuggestionsFor("query");
+        when(mTextStateProvider.getTextWithAutocomplete()).thenReturn("query");
+        mMediator.onImeActionKeyDown(TEST_EVENT_TIME);
+
+        mMediator.prefetchDefaultMatch(TEST_EVENT_TIME, NavigationPredictor.ENTER_KEY_DOWN);
+
+        verify(mAutocompleteController)
+                .onNavigationLikely(any(), any(), anyInt(), eq(NavigationPredictor.ENTER_KEY_DOWN));
+        histogramWatcher.assertExpected();
+    }
+
+    @Test
+    public void prefetchDefaultMatchOnEnterKeyDown_skippedAfterImeForwardWithoutPrefetch() {
+        beginInputWithSuggestionsFor("query");
+        when(mTextStateProvider.getTextWithAutocomplete()).thenReturn("query");
+        // Native declines the prefetch, e.g. because the match is already prefetched.
+        when(mAutocompleteController.onNavigationLikely(any(), any(), anyInt(), anyInt()))
+                .thenReturn(false);
+        mMediator.onImeActionKeyDown(TEST_EVENT_TIME);
+
+        mMediator.prefetchDefaultMatch(TEST_EVENT_TIME, NavigationPredictor.ENTER_KEY_DOWN);
+
+        verify(mAutocompleteController)
+                .onNavigationLikely(any(), any(), anyInt(), eq(NavigationPredictor.ENTER_KEY_DOWN));
+    }
+
+    @Test
+    public void prefetchDefaultMatchOnEnterKeyDown_forwardedWhenDefaultMatchChanged() {
+        beginInputWithSuggestionsFor("query");
+        when(mTextStateProvider.getTextWithAutocomplete()).thenReturn("query");
+        mMediator.onImeActionKeyDown(TEST_EVENT_TIME);
+        replaceDefaultMatch("query", JUnitTestGURLs.URL_2);
+
+        mMediator.prefetchDefaultMatch(TEST_EVENT_TIME, NavigationPredictor.ENTER_KEY_DOWN);
+
+        ArgumentCaptor<AutocompleteMatch> matches =
+                ArgumentCaptor.forClass(AutocompleteMatch.class);
+        verify(mAutocompleteController, times(2))
+                .onNavigationLikely(
+                        any(), matches.capture(), anyInt(), eq(NavigationPredictor.ENTER_KEY_DOWN));
+        assertEquals(JUnitTestGURLs.URL_1, matches.getAllValues().get(0).getUrl());
+        assertEquals(JUnitTestGURLs.URL_2, matches.getAllValues().get(1).getUrl());
+    }
+
+    @Test
+    public void prefetchDefaultMatchOnEnterKeyDown_forwardedWhenImeSignalDropped() {
+        // The latest keystroke has not been processed by autocomplete at touch-down.
+        beginInputWithSuggestionsFor("quer");
+        when(mTextStateProvider.getTextWithAutocomplete()).thenReturn("query");
+        mMediator.onImeActionKeyDown(TEST_EVENT_TIME);
+
+        mMediator.prefetchDefaultMatch(TEST_EVENT_TIME, NavigationPredictor.ENTER_KEY_DOWN);
+
+        verify(mAutocompleteController)
+                .onNavigationLikely(
+                        null, mSuggestionsList.get(0), 0, NavigationPredictor.ENTER_KEY_DOWN);
+    }
+
+    @Test
+    public void prefetchDefaultMatchOnEnterKeyDown_forwardedWithoutImeSignal() {
+        var histogramWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectAnyRecordTimes(
+                                OmniboxMetrics
+                                        .HISTOGRAM_SEARCH_PREFETCH_SUGGESTION_TOUCH_DOWN_DELAY,
+                                1)
+                        .build();
+        beginInputWithSuggestionsFor("query");
+
+        mMediator.prefetchDefaultMatch(TEST_EVENT_TIME, NavigationPredictor.ENTER_KEY_DOWN);
+
+        verify(mAutocompleteController)
+                .onNavigationLikely(
+                        null, mSuggestionsList.get(0), 0, NavigationPredictor.ENTER_KEY_DOWN);
+        histogramWatcher.assertExpected();
+    }
+
+    @Test
+    public void prefetchDefaultMatchOnEnterKeyDown_forwardedAfterImeForwardInPreviousSession() {
+        beginInputWithSuggestionsFor("query");
+        when(mTextStateProvider.getTextWithAutocomplete()).thenReturn("query");
+        mMediator.onImeActionKeyDown(TEST_EVENT_TIME);
+        mMediator.endInput();
+        beginInputWithSuggestionsFor("query");
+
+        mMediator.prefetchDefaultMatch(TEST_EVENT_TIME, NavigationPredictor.ENTER_KEY_DOWN);
+
+        verify(mAutocompleteController, times(2))
+                .onNavigationLikely(any(), any(), anyInt(), eq(NavigationPredictor.ENTER_KEY_DOWN));
+    }
+
+    @Test
+    public void prefetchDefaultMatchOnEnterKeyDown_forwardedAfterBeginInputWithoutEndInput() {
+        beginInputWithSuggestionsFor("query");
+        when(mTextStateProvider.getTextWithAutocomplete()).thenReturn("query");
+        mMediator.onImeActionKeyDown(TEST_EVENT_TIME);
+
+        // Jumping to another tab with an active omnibox calls beginInput() without endInput().
+        beginInputWithSuggestionsFor("query");
+        mMediator.prefetchDefaultMatch(TEST_EVENT_TIME, NavigationPredictor.ENTER_KEY_DOWN);
+
+        verify(mAutocompleteController, times(2))
+                .onNavigationLikely(any(), any(), anyInt(), eq(NavigationPredictor.ENTER_KEY_DOWN));
+    }
+
+    @Test
+    public void prefetchDefaultMatchOnEnterKeyDown_noSuggestions() {
+        mMediator.beginInput(createEmptySession());
+
+        mMediator.prefetchDefaultMatch(TEST_EVENT_TIME, NavigationPredictor.ENTER_KEY_DOWN);
+
+        verify(mAutocompleteController, never())
+                .onNavigationLikely(any(), any(), anyInt(), anyInt());
+    }
+
+    @Test
+    public void touchDownPrefetchResult_hitWhenEnterSkipped() {
+        var histogramWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                OmniboxMetrics.HISTOGRAM_SEARCH_PREFETCH_TOUCH_DOWN_PREFETCH_RESULT,
+                                PrefetchResult.HIT)
+                        .build();
+        beginInputWithSuggestionsFor("query");
+        setSuggestionNativeObjectRef();
+        when(mTextStateProvider.getTextWithAutocomplete()).thenReturn("query");
+        mMediator.onImeActionKeyDown(TEST_EVENT_TIME);
+        mMediator.prefetchDefaultMatch(TEST_EVENT_TIME, NavigationPredictor.ENTER_KEY_DOWN);
+
+        mMediator.loadTypedOmniboxText(TEST_EVENT_TIME, NavigationTarget.CURRENT_TAB);
+
         histogramWatcher.assertExpected();
     }
 

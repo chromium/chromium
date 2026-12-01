@@ -253,6 +253,12 @@ class AutocompleteMediator
      */
     private long mImeActionKeyDownTimeMs = NO_IME_ACTION_KEY_DOWN;
 
+    /**
+     * Destination URL of the default match that the IME action key-down signal forwarded for
+     * prefetch in the current omnibox session, if any.
+     */
+    private @Nullable GURL mImeActionKeyDownForwardedUrl;
+
     // Observer watching for changes to the visual state of the omnibox suggestions.
     private @Nullable OmniboxSuggestionsVisualStateObserver mOmniboxSuggestionsVisualStateObserver;
     private final FuseboxCoordinator mFuseboxCoordinator;
@@ -547,6 +553,7 @@ class AutocompleteMediator
         // Reset per-session IME signal state here too: switching between tabs with active
         // omniboxes can invoke beginInput() without an intervening endInput().
         mImeActionKeyDownTimeMs = NO_IME_ACTION_KEY_DOWN;
+        mImeActionKeyDownForwardedUrl = null;
 
         if (!alreadyInInput) {
             // Propagate the information about omnibox session state change to all the processors
@@ -628,6 +635,7 @@ class AutocompleteMediator
         mNumPrefetchesStartedInOmniboxSession = 0;
         mLastPrefetchStartedSuggestion = null;
         mImeActionKeyDownTimeMs = NO_IME_ACTION_KEY_DOWN;
+        mImeActionKeyDownForwardedUrl = null;
 
         mOmniboxInZeroPrefixState = null;
         mNewOmniboxEditSessionTimestamp = -1;
@@ -1770,6 +1778,9 @@ class AutocompleteMediator
         }
         // areSuggestionsForUrlText() guarantees that there is at least one suggestion.
         AutocompleteMatch defaultMatch = assumeNonNull(getDefaultMatch());
+        // Remember the match even if no prefetch was started: native declined it (e.g. it is
+        // already prefetched), so forwarding it again on Enter would usually be declined as well.
+        mImeActionKeyDownForwardedUrl = defaultMatch.getUrl();
         return forwardNavigationLikely(
                         defaultMatch,
                         /* matchIndex= */ 0,
@@ -1777,6 +1788,26 @@ class AutocompleteMediator
                         NavigationPredictor.ENTER_KEY_DOWN)
                 ? ImeActionKeyDownResult.PREFETCH_STARTED
                 : ImeActionKeyDownResult.PREFETCH_NOT_STARTED;
+    }
+
+    /**
+     * Triggers a prefetch for the default match, unless the IME action key-down signal already
+     * forwarded a match with the same destination URL in this session on Enter key-down, typically
+     * on touch-down of the same key press. Native prefetch dedupes by (canonical) search URL, so
+     * the second call would only be declined, while still recording touch-down metrics again.
+     *
+     * @param eventTime Uptime of the triggering input event in milliseconds.
+     * @param navigationPredictor The user interaction that triggered this signal.
+     */
+    void prefetchDefaultMatch(
+            long eventTime, @NavigationPredictor.EnumType int navigationPredictor) {
+        AutocompleteMatch defaultMatch = getDefaultMatch();
+        if (defaultMatch == null) return;
+        if (navigationPredictor == NavigationPredictor.ENTER_KEY_DOWN
+                && defaultMatch.getUrl().equals(mImeActionKeyDownForwardedUrl)) {
+            return;
+        }
+        onNavigationLikely(defaultMatch, /* matchIndex= */ 0, eventTime, navigationPredictor);
     }
 
     /**
