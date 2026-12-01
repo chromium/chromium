@@ -1657,27 +1657,37 @@ TEST_F(BrowserAccessibilityManagerTest, TestOnNodeReparented) {
   // hence the normal tree update process cannot be followed.
 }
 
-#if BUILDFLAG(IS_ANDROID)
 class BrowserAccessibilityManagerSelectionTest
     : public BrowserAccessibilityManagerTest,
       public ::testing::WithParamInterface<bool> {
  protected:
   BrowserAccessibilityManagerSelectionTest() {
+#if BUILDFLAG(IS_ANDROID)
     scoped_feature_list_.InitWithFeatureState(
         features::kAccessibilitySelectionOffsetTypes,
         IsSelectionOffsetTypesEnabled());
+#endif  // BUILDFLAG(IS_ANDROID)
   }
 
   bool IsSelectionOffsetTypesEnabled() const { return GetParam(); }
 
  private:
+#if BUILDFLAG(IS_ANDROID)
   base::test::ScopedFeatureList scoped_feature_list_;
+#endif  // BUILDFLAG(IS_ANDROID)
 };
 
+#if BUILDFLAG(IS_ANDROID)
 INSTANTIATE_TEST_SUITE_P(All,
                          BrowserAccessibilityManagerSelectionTest,
                          ::testing::Bool());
+#else
+INSTANTIATE_TEST_SUITE_P(All,
+                         BrowserAccessibilityManagerSelectionTest,
+                         ::testing::Values(false));
+#endif  // BUILDFLAG(IS_ANDROID)
 
+#if BUILDFLAG(IS_ANDROID)
 // On Android, the Selection API only allows character offsets
 // (`OFFSET_TYPE_TEXT`) on nodes where
 // `BrowserAccessibilityAndroid::IsTextSelectable()` is true (text nodes,
@@ -2013,9 +2023,10 @@ TEST_P(BrowserAccessibilityManagerSelectionTest,
 #endif  // BUILDFLAG(IS_ANDROID)
 
 // Verifies that `SetSelection(AXRange)` sends the kind of each endpoint to the
-// renderer in `AXActionData`, so that it does not have to infer whether each
-// offset is a character offset or a child index.
-TEST_F(BrowserAccessibilityManagerTest, SetSelectionSendsOffsetTypes) {
+// renderer in `AXActionData` on Android when
+// `kAccessibilitySelectionOffsetTypes` is enabled, leaving offset types unset
+// when disabled or on other platforms.
+TEST_P(BrowserAccessibilityManagerSelectionTest, SetSelectionSendsOffsetTypes) {
   ui::AXNodeData root;
   root.id = 1;
   root.role = ax::mojom::Role::kRootWebArea;
@@ -2051,10 +2062,15 @@ TEST_F(BrowserAccessibilityManagerTest, SetSelectionSendsOffsetTypes) {
   EXPECT_EQ(ax::mojom::Action::kSetSelection, action_data.action);
   EXPECT_EQ(static_text.id, action_data.anchor_node_id);
   EXPECT_EQ(1, action_data.anchor_offset);
-  EXPECT_EQ(ax::mojom::OffsetType::kText, action_data.anchor_offset_type);
   EXPECT_EQ(root.id, action_data.focus_node_id);
   EXPECT_EQ(2, action_data.focus_offset);
-  EXPECT_EQ(ax::mojom::OffsetType::kChild, action_data.focus_offset_type);
+  if (IsSelectionOffsetTypesEnabled()) {
+    EXPECT_EQ(ax::mojom::OffsetType::kText, action_data.anchor_offset_type);
+    EXPECT_EQ(ax::mojom::OffsetType::kChild, action_data.focus_offset_type);
+  } else {
+    EXPECT_EQ(std::nullopt, action_data.anchor_offset_type);
+    EXPECT_EQ(std::nullopt, action_data.focus_offset_type);
+  }
 }
 
 // Regression test for b/560514888: non-BrowserAccessibilityManager

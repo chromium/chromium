@@ -20,6 +20,7 @@
 #include "third_party/blink/renderer/modules/accessibility/ax_object.h"
 #include "third_party/blink/renderer/platform/wtf/text/format.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
+#include "ui/accessibility/ax_enums.mojom-blink.h"
 
 namespace blink {
 
@@ -171,6 +172,62 @@ const AXPosition AXPosition::CreatePositionInTextObject(
   DCHECK(position.IsValid(&failure_reason)) << failure_reason;
 #endif
   return position.AsUnignoredPosition(adjustment_behavior);
+}
+
+// static
+const AXPosition AXPosition::CreatePosition(
+    const AXObject& anchor,
+    const int offset,
+    std::optional<ax::mojom::blink::OffsetType> offset_type) {
+  if (anchor.IsDetached()) {
+    return {};
+  }
+
+  // Text objects and atomic text fields use character offsets unless the caller
+  // explicitly passed `OffsetType::kChild` (e.g. `<input role="heading">` or
+  // `<input role="slider">`). In `ui::AXPosition`, a 0-child leaf tree position
+  // uses `BEFORE_TEXT` (`offset < 0`) for before the object and
+  // `AnchorChildCount()` (`offset == 0`) for after it, so `offset < 0` maps to
+  // before the object and `offset >= 0` maps to after it.
+  if (anchor.IsTextObject() || anchor.IsAtomicTextField()) {
+    if (offset_type == ax::mojom::blink::OffsetType::kChild) {
+      return offset < 0 ? CreatePositionBeforeObject(anchor)
+                        : CreatePositionAfterObject(anchor);
+    }
+    return CreatePositionInTextObject(anchor, offset);
+  }
+
+  // Leaf DOM nodes that cannot contain a Range endpoint (such as `<br>`,
+  // `<img>`, and `<hr>`, excluding containers with AX children like `<select
+  // size="2">` or `<img usemap>`) can only place a position before or after the
+  // object. In `ui::AXPosition`, a 0-child leaf `OffsetType::kChild` uses
+  // `BEFORE_TEXT` (`offset < 0`) for before and `0` (`AnchorChildCount()`) for
+  // after, whereas `OffsetType::kText` uses `offset <= 0` for before and
+  // `offset > 0` for after. Gate on `offset_type.has_value()` so callers
+  // passing `std::nullopt` (when the feature flag is disabled or on non-Android
+  // platforms) keep legacy behavior.
+  const Node* node = anchor.GetNode();
+  const bool is_leaf_or_line_break =
+      anchor.ChildCountIncludingIgnored() == 0 ||
+      anchor.RoleValue() == ax::mojom::blink::Role::kLineBreak;
+  if (offset_type.has_value() && is_leaf_or_line_break && node &&
+      !node->CanContainRangeEndPoint()) {
+    const bool is_before =
+        (*offset_type == ax::mojom::blink::OffsetType::kChild) ? (offset < 0)
+                                                               : (offset <= 0);
+    return is_before ? CreatePositionBeforeObject(anchor)
+                     : CreatePositionAfterObject(anchor);
+  }
+
+  if (offset <= 0) {
+    return CreateFirstPositionInObject(anchor);
+  }
+  if (offset >= anchor.ChildCountIncludingIgnored()) {
+    return CreateLastPositionInObject(anchor);
+  }
+  DCHECK_GE(offset, 0);
+  const AXObject* child = anchor.ChildAtIncludingIgnored(offset);
+  return child ? CreatePositionBeforeObject(*child) : AXPosition();
 }
 
 // static

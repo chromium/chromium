@@ -7,6 +7,7 @@
 
 #include <stdint.h>
 
+#include <optional>
 #include <ostream>
 
 #include "base/dcheck_is_on.h"
@@ -17,6 +18,7 @@
 #include "third_party/blink/renderer/platform/heap/persistent.h"
 #include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
+#include "ui/accessibility/ax_enums.mojom-blink-forward.h"
 
 namespace blink {
 
@@ -75,6 +77,16 @@ class MODULES_EXPORT AXPosition final {
       const TextAffinity = TextAffinity::kDownstream,
       const AXPositionAdjustmentBehavior =
           AXPositionAdjustmentBehavior::kMoveRight);
+  // Creates an `AXPosition` on `anchor` from `offset` and `offset_type`:
+  // `OffsetType::kText` interprets `offset` as a character offset (or
+  // before/after on non-text void leaves), `OffsetType::kChild` interprets
+  // `offset` as a child index (with `offset < 0` before and `offset >= 0` after
+  // on 0-child leaves and atomic text fields), and `std::nullopt` preserves
+  // legacy type-inferred behavior.
+  static const AXPosition CreatePosition(
+      const AXObject& anchor,
+      const int offset,
+      std::optional<ax::mojom::blink::OffsetType> offset_type);
   static const AXPosition FromPosition(
       const Position&,
       const AXObjectCacheImpl& ax_object_cache,

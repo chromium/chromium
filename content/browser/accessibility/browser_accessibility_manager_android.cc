@@ -1280,6 +1280,18 @@ void BrowserAccessibilityManagerAndroid::ClearSelection() {
   SetSelection(action_data);
 }
 
+ui::AXActionData
+BrowserAccessibilityManagerAndroid::CreateSetSelectionActionData(
+    const ui::BrowserAccessibility::AXRange& range) const {
+  ui::AXActionData action_data =
+      ui::BrowserAccessibilityManager::CreateSetSelectionActionData(range);
+  if (features::IsAccessibilitySelectionOffsetTypesEnabled()) {
+    action_data.anchor_offset_type = ui::ToOffsetType(range.anchor()->kind());
+    action_data.focus_offset_type = ui::ToOffsetType(range.focus()->kind());
+  }
+  return action_data;
+}
+
 // TODO(crbug.com/527726308): Once `OffsetType` is wired end-to-end, refactor
 // and simplify `ConvertChromeSelectionPositionToAndroid()` and
 // `ConvertAndroidSelectionPositionToChrome()` (e.g. peeling ignored wrappers

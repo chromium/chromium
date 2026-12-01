@@ -32,7 +32,9 @@
 
 #include <algorithm>
 
+#include "base/check.h"
 #include "base/containers/to_vector.h"
+#include "build/build_config.h"
 #include "third_party/blink/public/platform/web_string.h"
 #include "third_party/blink/public/platform/web_url.h"
 #include "third_party/blink/public/web/web_document.h"
@@ -59,6 +61,7 @@
 #include "third_party/blink/renderer/modules/accessibility/ax_range.h"
 #include "third_party/blink/renderer/modules/accessibility/ax_selection.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
+#include "ui/accessibility/accessibility_features.h"
 #include "ui/accessibility/ax_action_data.h"
 #include "ui/accessibility/ax_constants.mojom-blink.h"
 
@@ -569,42 +572,27 @@ bool WebAXObject::SetSelection(
       // There is always a selection in a textfield, so in that case, just
       // collapse the selection to the start.
       anchor_offset = 0;
+      focus_offset = 0;
+      anchor_offset_type = ax::mojom::blink::OffsetType::kText;
+      focus_offset_type = ax::mojom::blink::OffsetType::kText;
     } else {
       AXSelection::ClearCurrentSelection(*private_->GetDocument());
       return true;
     }
   }
-  // TODO(crbug.com/527726308): Add an Android-only CHECK that
-  // `anchor_offset_type` and `focus_offset_type` are not `std::nullopt`, and
-  // use them when constructing `ax_anchor` and `ax_focus`.
-  AXPosition ax_anchor, ax_focus;
-  if (static_cast<const AXObject*>(anchor_object)->IsTextObject() ||
-      static_cast<const AXObject*>(anchor_object)->IsAtomicTextField()) {
-    ax_anchor =
-        AXPosition::CreatePositionInTextObject(*anchor_object, anchor_offset);
-  } else if (anchor_offset <= 0) {
-    ax_anchor = AXPosition::CreateFirstPositionInObject(*anchor_object);
-  } else if (anchor_offset >= static_cast<int>(anchor_object.ChildCount())) {
-    ax_anchor = AXPosition::CreateLastPositionInObject(*anchor_object);
-  } else {
-    DCHECK_GE(anchor_offset, 0);
-    ax_anchor = AXPosition::CreatePositionBeforeObject(
-        *anchor_object.ChildAt(static_cast<unsigned int>(anchor_offset)));
+#if BUILDFLAG(IS_ANDROID)
+  if (::features::IsAccessibilitySelectionOffsetTypesEnabled()) {
+    // TODO(crbug.com/527726308): Upgrade to `CHECK` once rollout confirms no
+    // Android callers dispatch raw `kSetSelection` actions without offset
+    // types.
+    DUMP_WILL_BE_CHECK(anchor_offset_type);
+    DUMP_WILL_BE_CHECK(focus_offset_type);
   }
-
-  if (static_cast<const AXObject*>(focus_object)->IsTextObject() ||
-      static_cast<const AXObject*>(focus_object)->IsAtomicTextField()) {
-    ax_focus =
-        AXPosition::CreatePositionInTextObject(*focus_object, focus_offset);
-  } else if (focus_offset <= 0) {
-    ax_focus = AXPosition::CreateFirstPositionInObject(*focus_object);
-  } else if (focus_offset >= static_cast<int>(focus_object.ChildCount())) {
-    ax_focus = AXPosition::CreateLastPositionInObject(*focus_object);
-  } else {
-    DCHECK_GE(focus_offset, 0);
-    ax_focus = AXPosition::CreatePositionBeforeObject(
-        *focus_object.ChildAt(static_cast<unsigned int>(focus_offset)));
-  }
+#endif  // BUILDFLAG(IS_ANDROID)
+  AXPosition ax_anchor = AXPosition::CreatePosition(
+      *anchor_object, anchor_offset, anchor_offset_type);
+  AXPosition ax_focus = AXPosition::CreatePosition(*focus_object, focus_offset,
+                                                   focus_offset_type);
 
   const Document* document = GetDocument().ConstUnwrap<Document>();
   auto* cache = To<AXObjectCacheImpl>(document->ExistingAXObjectCache());

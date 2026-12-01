@@ -3496,8 +3496,10 @@ IN_PROC_BROWSER_TEST_F(CrossPlatformAccessibilityBrowserTest,
     ui::AXActionData action_data;
     action_data.anchor_node_id = input_node->GetId();
     action_data.anchor_offset = 1;
+    action_data.anchor_offset_type = ax::mojom::OffsetType::kText;
     action_data.focus_node_id = input_node->GetId();
     action_data.focus_offset = 3;
+    action_data.focus_offset_type = ax::mojom::OffsetType::kText;
     action_data.action = ax::mojom::Action::kSetSelection;
     input_node->AccessibilityPerformAction(action_data);
     ASSERT_TRUE(waiter.WaitForNotification());

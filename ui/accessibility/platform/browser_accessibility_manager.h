@@ -571,6 +571,9 @@ class COMPONENT_EXPORT(AX_PLATFORM) BrowserAccessibilityManager
   virtual std::unique_ptr<BrowserAccessibility> CreateBrowserAccessibility(
       AXNode* node);
 
+  virtual AXActionData CreateSetSelectionActionData(
+      const BrowserAccessibility::AXRange& range) const;
+
   // An object that can retrieve information or perform actions on our behalf,
   // based on which layer this code is running on, Web vs. Views.
   raw_ptr<AXPlatformTreeManagerDelegate> delegate_;

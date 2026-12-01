@@ -33,6 +33,7 @@
 #include "ui/accessibility/ax_constants.mojom.h"
 #include "ui/accessibility/ax_enum_util.h"
 #include "ui/accessibility/ax_enums.mojom.h"
+#include "ui/accessibility/ax_export.h"
 #include "ui/accessibility/ax_node.h"
 #include "ui/accessibility/ax_node_data.h"
 #include "ui/accessibility/ax_role_properties.h"
@@ -55,6 +56,11 @@ class AXNode;
 // A null position is used to signify that the provided data is invalid or that
 // a boundary has been reached.
 enum class AXPositionKind { NULL_POSITION, TREE_POSITION, TEXT_POSITION };
+
+// Converts an `AXPositionKind` to the corresponding `ax::mojom::OffsetType`,
+// or `std::nullopt` for `AXPositionKind::NULL_POSITION`.
+AX_EXPORT std::optional<ax::mojom::OffsetType> ToOffsetType(
+    AXPositionKind kind);
 
 // Defines how creating the next or previous position should behave whenever we
 // are at or are crossing a text boundary, (such as the start of a word or the

@@ -18432,4 +18432,12 @@ TEST_F(AXPositionTest,
   EXPECT_EQ(2, at_box_end->child_index());
 }
 
+TEST_F(AXPositionTest, ToOffsetType) {
+  EXPECT_EQ(std::nullopt, ToOffsetType(AXPositionKind::NULL_POSITION));
+  EXPECT_EQ(ax::mojom::OffsetType::kChild,
+            ToOffsetType(AXPositionKind::TREE_POSITION));
+  EXPECT_EQ(ax::mojom::OffsetType::kText,
+            ToOffsetType(AXPositionKind::TEXT_POSITION));
+}
+
 }  // namespace ui

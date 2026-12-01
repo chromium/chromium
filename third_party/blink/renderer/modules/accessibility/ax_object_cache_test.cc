@@ -6,11 +6,13 @@
 
 #include <algorithm>
 #include <optional>
+#include <tuple>
 #include <utility>
 #include <vector>
 
 #include "base/auto_reset.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "services/network/public/cpp/permissions_policy/permissions_policy.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -56,6 +58,7 @@
 #include "third_party/blink/renderer/modules/accessibility/ax_node_object.h"
 #include "third_party/blink/renderer/modules/accessibility/ax_object.h"
 #include "third_party/blink/renderer/modules/accessibility/ax_object_cache_impl.h"
+#include "third_party/blink/renderer/modules/accessibility/ax_position.h"
 #include "third_party/blink/renderer/modules/accessibility/ax_relation_cache.h"
 #include "third_party/blink/renderer/modules/accessibility/testing/accessibility_test.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
@@ -68,6 +71,7 @@
 #include "third_party/blink/renderer/platform/wtf/functional.h"
 #include "third_party/blink/renderer/platform/wtf/hash_set.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
+#include "ui/accessibility/accessibility_features.h"
 #include "ui/accessibility/ax_action_data.h"
 #include "ui/accessibility/ax_tree_id.h"
 #include "ui/gfx/geometry/rect.h"
@@ -2800,11 +2804,9 @@ TEST_F(AccessibilityTest,
   EXPECT_TRUE(cache.serialize_immediately_after_current_serialization_);
 
   WebAXObject web_text(text);
-  // TODO(crbug.com/527726308): Pass `ax::mojom::OffsetType::kText` instead of
-  // `std::nullopt` once `WebAXObject::SetSelection()` enforces non-nullopt
-  // offset types on Android.
-  EXPECT_TRUE(web_text.SetSelection(web_text, 0, std::nullopt, web_text, 1,
-                                    std::nullopt));
+  EXPECT_TRUE(
+      web_text.SetSelection(web_text, 0, ax::mojom::blink::OffsetType::kText,
+                            web_text, 1, ax::mojom::blink::OffsetType::kText));
   EXPECT_TRUE(cache.serialize_immediately_for_action_);
 
   // When the visual frame for painting the selection runs while the
@@ -2907,12 +2909,9 @@ TEST_F(AccessibilityTest, WebAXObjectClearSelectionAnnotatesAction) {
   ASSERT_NE(nullptr, text);
 
   WebAXObject web_text(text);
-  // TODO(crbug.com/527726308): Pass `ax::mojom::OffsetType::kText` instead of
-  // `std::nullopt` once `WebAXObject::SetSelection()` enforces non-nullopt
-  // offset types on Android (while keeping `std::nullopt` for the
-  // `kNoSelectionOffset` clear call below).
-  ASSERT_TRUE(web_text.SetSelection(web_text, 0, std::nullopt, web_text, 2,
-                                    std::nullopt));
+  ASSERT_TRUE(
+      web_text.SetSelection(web_text, 0, ax::mojom::blink::OffsetType::kText,
+                            web_text, 2, ax::mojom::blink::OffsetType::kText));
 
   ASSERT_TRUE(cache.CommitAXUpdates(GetDocument(), /*force=*/true));
   {
@@ -3419,6 +3418,268 @@ TEST_F(AccessibilityTest, DisabledFocusedButtonRetainsFocusedObject) {
   ASSERT_NE(nullptr, btn_ax);
   EXPECT_TRUE(btn_ax->IsIncludedInTree());
   EXPECT_EQ(btn_ax, cache.FocusedObject());
+}
+
+namespace {
+
+std::tuple<WebAXObject, int, WebAXObject, int> ReadWebAXSelection(
+    const WebAXObject& web_root) {
+  bool is_backward = false;
+  WebAXObject anchor;
+  int anchor_offset = -1;
+  ax::mojom::blink::TextAffinity anchor_affinity;
+  WebAXObject focus;
+  int focus_offset = -1;
+  ax::mojom::blink::TextAffinity focus_affinity;
+  web_root.Selection(is_backward, anchor, anchor_offset, anchor_affinity, focus,
+                     focus_offset, focus_affinity);
+  return std::make_tuple(anchor, anchor_offset, focus, focus_offset);
+}
+
+}  // namespace
+
+TEST_F(AccessibilityTest, WebAXObjectSetSelectionOnLineBreak) {
+  // Start without `kInlineTextBoxes` (matching Android's on-demand inline text
+  // box loading) so `<br>` initially has 0 children.
+  ax_context_->SetAXMode(ui::kAXModeBasic);
+  SetBodyInnerHTML(R"HTML(
+    <p id="p">Line 1<br id="br">Line 2</p>
+  )HTML");
+  AXObjectCacheImpl& cache = GetAXObjectCache();
+  UpdateAllLifecyclePhasesForTest();
+
+  AXObject* p = GetAXObjectByElementId("p");
+  AXObject* br = GetAXObjectByElementId("br");
+  ASSERT_NE(nullptr, p);
+  ASSERT_NE(nullptr, br);
+
+  AXObject* line_1_text = p->FirstChildIncludingIgnored();
+  AXObject* line_2_text = p->LastChildIncludingIgnored();
+  ASSERT_NE(nullptr, line_1_text);
+  ASSERT_NE(nullptr, line_2_text);
+
+  WebAXObject web_root(cache.Root());
+  WebAXObject web_line_1(line_1_text);
+  WebAXObject web_br(br);
+  ASSERT_EQ(0u, web_br.ChildCount());
+
+  // Without `offset_type` (`std::nullopt`, when the feature flag is disabled),
+  // offset 1 on `<br>` before inline text boxes are loaded keeps legacy
+  // behavior (`CreateLastPositionInObject` -> `(br, 0)`, snapping before `<br>`
+  // instead of advancing to "Line 2").
+  {
+#if BUILDFLAG(IS_ANDROID)
+    base::test::ScopedFeatureList disabled_feature_list;
+    disabled_feature_list.InitAndDisableFeature(
+        ::features::kAccessibilitySelectionOffsetTypes);
+#endif  // BUILDFLAG(IS_ANDROID)
+    ASSERT_TRUE(web_root.SetSelection(web_line_1, 0, std::nullopt, web_br, 1,
+                                      std::nullopt));
+    auto [legacy_anchor, legacy_anchor_off, legacy_focus, legacy_focus_off] =
+        ReadWebAXSelection(web_root);
+    EXPECT_EQ(WebAXObject(line_1_text), legacy_anchor);
+    EXPECT_EQ(0, legacy_anchor_off);
+    EXPECT_EQ(web_br, legacy_focus);
+    EXPECT_EQ(0, legacy_focus_off);
+  }
+
+#if BUILDFLAG(IS_ANDROID)
+  base::test::ScopedFeatureList enabled_feature_list{
+      ::features::kAccessibilitySelectionOffsetTypes};
+#endif  // BUILDFLAG(IS_ANDROID)
+
+  // Offset 0 on `<br>` places the focus before `<br>` (child index 1 in `<p>`),
+  // while offset 1 places the focus after `<br>` (at the start of "Line 2")
+  // rather than snapping back before `<br>`.
+  ASSERT_TRUE(web_root.SetSelection(web_line_1, 0,
+                                    ax::mojom::blink::OffsetType::kText, web_br,
+                                    0, ax::mojom::blink::OffsetType::kText));
+  auto [anchor_before_br, anchor_off_before_br, focus_before_br,
+        focus_off_before_br] = ReadWebAXSelection(web_root);
+  EXPECT_EQ(WebAXObject(line_1_text), anchor_before_br);
+  EXPECT_EQ(0, anchor_off_before_br);
+  EXPECT_EQ(WebAXObject(p), focus_before_br);
+  EXPECT_EQ(1, focus_off_before_br);
+
+  ASSERT_TRUE(web_root.SetSelection(web_line_1, 0,
+                                    ax::mojom::blink::OffsetType::kText, web_br,
+                                    1, ax::mojom::blink::OffsetType::kText));
+  auto [anchor_after_br, anchor_off_after_br, focus_after_br,
+        focus_off_after_br] = ReadWebAXSelection(web_root);
+  EXPECT_EQ(WebAXObject(line_1_text), anchor_after_br);
+  EXPECT_EQ(0, anchor_off_after_br);
+  EXPECT_EQ(WebAXObject(line_2_text), focus_after_br);
+  EXPECT_EQ(0, focus_off_after_br);
+
+  // Loading inline text boxes gives `<br>` a child `AXInlineTextBox`; setting
+  // selection at offset 0 / 1 on `<br>` must still place focus before / after
+  // `<br>` (exercising the `Role::kLineBreak` check in
+  // `AXPosition::CreatePosition`).
+  ax_context_->SetAXMode(ui::kAXModeComplete);
+  br->LoadInlineTextBoxes();
+  ASSERT_EQ(1u, web_br.ChildCount());
+  ASSERT_TRUE(web_root.SetSelection(web_line_1, 0,
+                                    ax::mojom::blink::OffsetType::kText, web_br,
+                                    0, ax::mojom::blink::OffsetType::kText));
+  auto [anchor_inline_before_br, anchor_off_inline_before_br,
+        focus_inline_before_br, focus_off_inline_before_br] =
+      ReadWebAXSelection(web_root);
+  EXPECT_EQ(WebAXObject(line_1_text), anchor_inline_before_br);
+  EXPECT_EQ(0, anchor_off_inline_before_br);
+  EXPECT_EQ(WebAXObject(p), focus_inline_before_br);
+  EXPECT_EQ(1, focus_off_inline_before_br);
+
+  ASSERT_TRUE(web_root.SetSelection(web_line_1, 0,
+                                    ax::mojom::blink::OffsetType::kText, web_br,
+                                    1, ax::mojom::blink::OffsetType::kText));
+  auto [anchor_inline, anchor_off_inline, focus_inline, focus_off_inline] =
+      ReadWebAXSelection(web_root);
+  EXPECT_EQ(WebAXObject(line_1_text), anchor_inline);
+  EXPECT_EQ(0, anchor_off_inline);
+  EXPECT_EQ(WebAXObject(line_2_text), focus_inline);
+  EXPECT_EQ(0, focus_off_inline);
+}
+
+TEST_F(AccessibilityTest, WebAXObjectSetSelectionOnVoidLeafAndEmptyContainer) {
+#if BUILDFLAG(IS_ANDROID)
+  base::test::ScopedFeatureList enabled_feature_list{
+      ::features::kAccessibilitySelectionOffsetTypes};
+#endif  // BUILDFLAG(IS_ANDROID)
+
+  SetBodyInnerHTML(R"HTML(
+    <div id="box"><img id="img" alt="pic"></div>
+    <p id="empty" tabindex="0"></p>
+    <p id="p">After</p>
+    <div id="ta_box"><input id="heading_input" role="heading" value=""></div>
+    <select id="listbox" size="2"><option id="opt0">A</option></select>
+  )HTML");
+  AXObjectCacheImpl& cache = GetAXObjectCache();
+  cache.SetAXMode(ui::kAXModeComplete);
+  UpdateAllLifecyclePhasesForTest();
+
+  AXObject* box = GetAXObjectByElementId("box");
+  AXObject* img = GetAXObjectByElementId("img");
+  AXObject* empty_p = GetAXObjectByElementId("empty");
+  AXObject* p = GetAXObjectByElementId("p");
+  AXObject* ta_box = GetAXObjectByElementId("ta_box");
+  AXObject* heading_input = GetAXObjectByElementId("heading_input");
+  AXObject* listbox = GetAXObjectByElementId("listbox");
+  ASSERT_NE(nullptr, box);
+  ASSERT_NE(nullptr, img);
+  ASSERT_NE(nullptr, empty_p);
+  ASSERT_NE(nullptr, p);
+  ASSERT_NE(nullptr, ta_box);
+  ASSERT_NE(nullptr, heading_input);
+  ASSERT_NE(nullptr, listbox);
+  AXObject* after_text = p->FirstChildIncludingIgnored();
+  ASSERT_NE(nullptr, after_text);
+
+  WebAXObject web_root(cache.Root());
+  WebAXObject web_img(img);
+  WebAXObject web_empty_p(empty_p);
+  WebAXObject web_after_text(after_text);
+  WebAXObject web_heading_input(heading_input);
+
+  // Void non-text leaves (such as `<img>` and `<hr>`) with `OffsetType::kChild`
+  // map `offset < 0` (`BEFORE_TEXT = -1`) to before the element and
+  // `offset >= 0` (`AnchorChildCount() = 0`) to after it, matching
+  // `ui::AXPosition`.
+  ASSERT_TRUE(
+      web_root.SetSelection(web_img, -1, ax::mojom::blink::OffsetType::kChild,
+                            web_img, 0, ax::mojom::blink::OffsetType::kChild));
+  auto [img_anchor, img_anchor_off, img_focus, img_focus_off] =
+      ReadWebAXSelection(web_root);
+  EXPECT_EQ(WebAXObject(box), img_anchor);
+  EXPECT_EQ(0, img_anchor_off);
+  EXPECT_EQ(WebAXObject(box), img_focus);
+  EXPECT_EQ(1, img_focus_off);
+
+  // Void leaves also accept `OffsetType::kText` (e.g. from legacy Android
+  // `ACTION_SET_SELECTION` on a `contenteditable` starting with `<img>` or
+  // `<img role="textbox">`), mapping `offset <= 0` to before and `offset > 0`
+  // to after.
+  ASSERT_TRUE(
+      web_root.SetSelection(web_img, 0, ax::mojom::blink::OffsetType::kText,
+                            web_img, 1, ax::mojom::blink::OffsetType::kText));
+  auto [img_text_anchor, img_text_anchor_off, img_text_focus,
+        img_text_focus_off] = ReadWebAXSelection(web_root);
+  EXPECT_EQ(WebAXObject(box), img_text_anchor);
+  EXPECT_EQ(0, img_text_anchor_off);
+  EXPECT_EQ(WebAXObject(box), img_text_focus);
+  EXPECT_EQ(1, img_text_focus_off);
+
+  // An empty container (`<p id="empty" tabindex="0"></p>`) can contain a Range
+  // endpoint, so `BEFORE_TEXT = -1` stays anchored inside `empty_p` rather than
+  // moving onto its parent.
+  ASSERT_TRUE(web_root.SetSelection(
+      web_empty_p, -1, ax::mojom::blink::OffsetType::kChild, web_after_text, 2,
+      ax::mojom::blink::OffsetType::kText));
+  auto [empty_anchor, empty_anchor_off, empty_focus, empty_focus_off] =
+      ReadWebAXSelection(web_root);
+  EXPECT_EQ(web_empty_p, empty_anchor);
+  EXPECT_EQ(0, empty_anchor_off);
+  EXPECT_EQ(web_after_text, empty_focus);
+  EXPECT_EQ(2, empty_focus_off);
+
+  // An atomic text field receiving `OffsetType::kChild` (e.g. `<input
+  // role="heading" value="">`) maps `offset < 0` to before and `offset >= 0`
+  // to after on its parent without hitting `AXPosition::IsValid()`'s text
+  // offset `DCHECK` on its internal shadow children.
+  ASSERT_TRUE(web_root.SetSelection(
+      web_heading_input, -1, ax::mojom::blink::OffsetType::kChild,
+      web_heading_input, 1, ax::mojom::blink::OffsetType::kChild));
+  auto [ta_anchor, ta_anchor_off, ta_focus, ta_focus_off] =
+      ReadWebAXSelection(web_root);
+  EXPECT_EQ(WebAXObject(ta_box), ta_anchor);
+  EXPECT_EQ(0, ta_anchor_off);
+  EXPECT_EQ(WebAXObject(ta_box), ta_focus);
+  EXPECT_EQ(1, ta_focus_off);
+
+  // Containers with AX children whose `CanContainRangeEndPoint()` is `false`
+  // (such as `<select size="2">`) fall through to child-index lookup instead of
+  // jumping after the container when `offset == 0`.
+  AXPosition listbox_pos = AXPosition::CreatePosition(
+      *listbox, 0, ax::mojom::blink::OffsetType::kChild);
+  ASSERT_TRUE(listbox_pos.IsValid());
+  EXPECT_EQ(listbox, listbox_pos.ContainerObject());
+  EXPECT_EQ(0, listbox_pos.ChildIndex());
+}
+
+TEST_F(AccessibilityTest, WebAXObjectClearSelectionOnAtomicTextField) {
+#if BUILDFLAG(IS_ANDROID)
+  base::test::ScopedFeatureList enabled_feature_list{
+      ::features::kAccessibilitySelectionOffsetTypes};
+#endif  // BUILDFLAG(IS_ANDROID)
+
+  SetBodyInnerHTML(R"HTML(<input id="input" value="Hello">)HTML");
+  AXObjectCacheImpl& cache = GetAXObjectCache();
+  cache.SetAXMode(ui::kAXModeComplete);
+  UpdateAllLifecyclePhasesForTest();
+
+  HTMLInputElement* input = To<HTMLInputElement>(GetElementById("input"));
+  ASSERT_NE(nullptr, input);
+  input->Focus();
+  input->SetSelectionRange(1, 4);
+  UpdateAllLifecyclePhasesForTest();
+
+  AXObject* ax_input = GetAXObjectByElementId("input");
+  ASSERT_NE(nullptr, ax_input);
+  WebAXObject web_root(cache.Root());
+  WebAXObject web_input(ax_input);
+
+  // Clearing selection (`kNoSelectionOffset` with `std::nullopt` offset types)
+  // on an atomic text field collapses the selection to `(0, 0)` with
+  // `OffsetType::kText` on both endpoints.
+  ASSERT_TRUE(web_input.SetSelection(
+      web_input, ax::mojom::kNoSelectionOffset, std::nullopt, web_input,
+      ax::mojom::kNoSelectionOffset, std::nullopt));
+  auto [anchor, anchor_off, focus, focus_off] = ReadWebAXSelection(web_root);
+  EXPECT_EQ(web_input, anchor);
+  EXPECT_EQ(0, anchor_off);
+  EXPECT_EQ(web_input, focus);
+  EXPECT_EQ(0, focus_off);
+  EXPECT_EQ(0u, input->selectionStart());
+  EXPECT_EQ(0u, input->selectionEnd());
 }
 
 }  // namespace blink

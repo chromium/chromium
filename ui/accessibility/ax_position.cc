@@ -10,6 +10,17 @@
 
 namespace ui {
 
+std::optional<ax::mojom::OffsetType> ToOffsetType(AXPositionKind kind) {
+  switch (kind) {
+    case AXPositionKind::NULL_POSITION:
+      return std::nullopt;
+    case AXPositionKind::TREE_POSITION:
+      return ax::mojom::OffsetType::kChild;
+    case AXPositionKind::TEXT_POSITION:
+      return ax::mojom::OffsetType::kText;
+  }
+}
+
 template class EXPORT_TEMPLATE_DEFINE(AX_EXPORT)
     AXPosition<AXNodePosition, AXNode>;
 

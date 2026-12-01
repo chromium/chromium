@@ -199,6 +199,10 @@ class CONTENT_EXPORT BrowserAccessibilityManagerAndroid
   void OnAccessibilityEventsProcessedForExperiment();
 
  private:
+  // ui::BrowserAccessibilityManager overrides.
+  ui::AXActionData CreateSetSelectionActionData(
+      const ui::BrowserAccessibility::AXRange& range) const override;
+
   // AXTreeObserver overrides.
   void OnAtomicUpdateStarting(
       ui::AXTree* tree,
