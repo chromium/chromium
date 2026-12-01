@@ -33,7 +33,7 @@ class Profile;
 // Sets and gets the given name of a window.
 @property(copy) NSString* givenName;
 
-// Mode refers to whether a window is a normal window or an incognito window
+// Mode refers to whether a window is a normal window or an incognito window;
 // it can be set only once while creating the window.
 @property(copy) NSString* mode;
 
@@ -42,26 +42,26 @@ class Profile;
 
 // ----- Tabs -----
 
-// The tabs inside the window. Returns `TabAppleScript*` of all the tabs
-// contained within this particular window.
+// Returns an array of `TabAppleScript`s of all the tabs contained within this
+// particular window.
 @property(readonly) NSArray<TabAppleScript*>* tabs;
 
-// Insert a tab at the end.
+// Insert a `TabAppleScript` at the end of the `tabs` array.
 - (void)insertInTabs:(TabAppleScript*)aTab;
 
-// Insert a tab at some position in the list.
+// Insert a `TabAppleScript` at a given index in the `tabs` array.
 //
-// Called by AppleScript which takes care of bounds checking; caller must do so
-// otherwise.
+// Called by AppleScript which takes care of bounds checking; all other callers
+// must do so themselves.
 - (void)insertInTabs:(TabAppleScript*)aTab atIndex:(int)index;
 
-// Remove a tab from the list.
+// Remove a `TabAppleScript` from the `tabs` array at a given index.
 //
-// Called by AppleScript which takes care of bounds checking; caller must do so
-// otherwise.
+// Called by AppleScript which takes care of bounds checking; all other callers
+// must do so themselves.
 - (void)removeFromTabsAtIndex:(int)index;
 
-// The index of the window, windows are ordered front to back.
+// The index of the window; windows are ordered front to back.
 @property(copy) NSNumber* orderedIndex;
 
 // Methods to catch all other standard window properties to be forwarded to the

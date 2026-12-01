@@ -24,34 +24,43 @@
 
 // Bookmark folder manipulation methods.
 
-// Inserts a bookmark folder at the end.
+// Insert a `BookmarkFolderAppleScript` at the end of the `bookmarkFolders`
+// array.
 - (void)insertInBookmarkFolders:(BookmarkFolderAppleScript*)aBookmarkFolder;
 
-// Inserts a bookmark folder at some position in the list.
-// Called by AppleScript which takes care of bounds checking, make sure of it
-// before calling directly.
+// Insert a `BookmarkFolderAppleScript` at a given index in the
+// `bookmarkFolders` array.
+//
+// Called by AppleScript which takes care of bounds checking; all other callers
+// must do so themselves.
 - (void)insertInBookmarkFolders:(BookmarkFolderAppleScript*)aBookmarkFolder
                         atIndex:(size_t)index;
 
-// Remove a bookmark folder from the list.
-// Called by AppleScript which takes care of bounds checking, make sure of it
-// before calling directly.
+// Remove a `BookmarkFolderAppleScript` from the `bookmarkFolders` array at a
+// given index.
+//
+// Called by AppleScript which takes care of bounds checking; all other callers
+// must do so themselves.
 - (void)removeFromBookmarkFoldersAtIndex:(size_t)index;
 
 // Bookmark item manipulation methods.
 
-// Inserts a bookmark item at the end.
+// Insert a `BookmarkItemAppleScript` at the end of the `bookmarkItems` array.
 - (void)insertInBookmarkItems:(BookmarkItemAppleScript*)aBookmarkItem;
 
-// Inserts a bookmark item at some position in the list.
-// Called by AppleScript which takes care of bounds checking, make sure of it
-// before calling directly.
+// Insert a `BookmarkItemAppleScript` at a given index in the
+// `bookmarkItems` array.
+//
+// Called by AppleScript which takes care of bounds checking; all other callers
+// must do so themselves.
 - (void)insertInBookmarkItems:(BookmarkItemAppleScript*)aBookmarkItem
                       atIndex:(size_t)index;
 
-// Removes a bookmarks folder from the list.
-// Called by AppleScript which takes care of bounds checking, make sure of it
-// before calling directly.
+// Remove a `BookmarkItemAppleScript` from the `bookmarkItems` array at a
+// given index.
+//
+// Called by AppleScript which takes care of bounds checking; all other callers
+// must do so themselves.
 - (void)removeFromBookmarkItemsAtIndex:(size_t)index;
 
 @end
