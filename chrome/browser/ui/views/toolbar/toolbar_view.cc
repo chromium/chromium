@@ -1711,8 +1711,7 @@ void ToolbarView::InitLayout() {
             views::MaximumFlexSizeRule::kPreferred));
   }
 
-  if (app_menu_button_ &&
-      base::FeatureList::IsEnabled(features::kToolbarAppMenuLabelResizing)) {
+  if (app_menu_button_) {
     app_menu_button_->SetProperty(
         views::kFlexBehaviorKey,
         views::FlexSpecification(views::LayoutOrientation::kHorizontal,

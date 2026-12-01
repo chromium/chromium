@@ -205,8 +205,6 @@ export class ToolbarAppElement extends AppElementBase {
       !this.initialState_.getBoolean(
           ToolbarStateKey.INITIAL_WEBUI_SURFACE_SYNC_ENABLED) ||
       this.initialState_.hasKey(ToolbarStateKey.IS_NAVIGATION_LOADING);
-  private toolbarAppMenuLabelResizingEnabled_: boolean =
-      loadTimeData.getBoolean('toolbarAppMenuLabelResizingEnabled');
   private toolbarGlicButtonResizingEnabled_: boolean =
       loadTimeData.getBoolean('toolbarGlicButtonResizingEnabled');
   protected readonly webUIToolbarFullyEnabled_: boolean =
@@ -1077,8 +1075,7 @@ export class ToolbarAppElement extends AppElementBase {
         this.shadowRoot.querySelector<LocationBarElement>('#location-bar')!;
 
     const buttons = [
-      (this.toolbarAppMenuLabelResizingEnabled_ &&
-       this.toolbarState_.appMenuControlState.labelText) ?
+      this.toolbarState_.appMenuControlState.labelText ?
           this.shadowRoot.querySelector<ResponsiveControl&HTMLElement>(
               '#app-menu') :
           null,

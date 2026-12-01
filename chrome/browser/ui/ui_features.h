@@ -415,8 +415,6 @@ bool IsTabGroupsFocusFreezingEnabled();
 BASE_DECLARE_FEATURE(kNonGroupFocus);
 BASE_DECLARE_FEATURE_PARAM(int, kNonGroupFocusIphMinTabs);
 
-BASE_DECLARE_FEATURE(kToolbarAppMenuLabelResizing);
-
 BASE_DECLARE_FEATURE(kToolbarProfileChipResizing);
 
 BASE_DECLARE_FEATURE(kToolbarGlicButtonResizing);

@@ -186,9 +186,6 @@ bool BrowserAppMenuButton::IsLabelPresentAndVisible() const {
   if (!label() || !label()->GetVisible() || label()->GetText().empty()) {
     return false;
   }
-  if (!base::FeatureList::IsEnabled(features::kToolbarAppMenuLabelResizing)) {
-    return true;
-  }
   // If the chip is narrow enough that text doesn't fit, return false. The min
   // width is the height of the button but add padding because at slightly
   // larger widths, text isn't visible due to eliding and this simplifies

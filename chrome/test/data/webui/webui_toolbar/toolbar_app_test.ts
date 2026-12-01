@@ -189,7 +189,6 @@ suite('ToolbarAppTest', () => {
       enableBackForwardButtons: true,
       enablePinnedToolbarActions: true,
       enableAvatarButton: true,
-      toolbarAppMenuLabelResizingEnabled: true,
       toolbarGlicButtonResizingEnabled: true,
       splitTabsIndicatorWidth: 10,
       splitTabsIndicatorHeight: 10,
@@ -1071,7 +1070,6 @@ suite('ToolbarAppTest', () => {
     loadTimeData.overrideValues({
       enableAppMenuButton: true,
       enableGlicButton: true,
-      toolbarAppMenuLabelResizingEnabled: true,
       toolbarGlicButtonResizingEnabled: true,
       webUIToolbarFullyEnabled: true,
       glicButtonLabel: 'Gemini',
@@ -1199,9 +1197,7 @@ suite('ToolbarAppTest', () => {
 
   test('GlicButtonResizingDisabledFlag', async () => {
     loadTimeData.overrideValues({
-      enableAppMenuButton: true,
       enableGlicButton: true,
-      toolbarAppMenuLabelResizingEnabled: false,
       toolbarGlicButtonResizingEnabled: false,
       glicButtonLabel: 'Gemini',
       glicButtonTooltip: 'Gemini',
@@ -1212,15 +1208,11 @@ suite('ToolbarAppTest', () => {
     app = document.createElement('toolbar-app');
     document.body.appendChild(app);
     const state = createMockToolbarState();
-    state.appMenuControlState.labelText = 'Update';
     state.glicButtonState.shouldShow = true;
     browserProxy.fireToolbarStateListener([], state);
     await microtasksFinished();
 
     const controlIds = app.getResponsiveControls().map(c => c.id);
-    assertFalse(
-        controlIds.includes('app-menu'),
-        'App menu button should be excluded from responsive controls when resizing flag is disabled');
     assertFalse(
         controlIds.includes('glic-button'),
         'Glic button should be excluded from responsive controls when resizing flag is disabled');

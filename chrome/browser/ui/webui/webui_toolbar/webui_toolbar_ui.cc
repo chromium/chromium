@@ -358,9 +358,6 @@ WebUIToolbarUI::WebUIToolbarUI(content::WebUI* web_ui)
       "initialWebUISurfaceSyncEnabled",
       base::FeatureList::IsEnabled(blink::features::kInitialWebUISurfaceSync));
   source->AddBoolean(
-      "toolbarAppMenuLabelResizingEnabled",
-      base::FeatureList::IsEnabled(features::kToolbarAppMenuLabelResizing));
-  source->AddBoolean(
       "toolbarGlicButtonResizingEnabled",
       base::FeatureList::IsEnabled(features::kToolbarGlicButtonResizing));
   source->AddBoolean("webUIToolbarFullyEnabled",
