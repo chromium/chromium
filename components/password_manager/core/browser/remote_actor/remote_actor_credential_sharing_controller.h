@@ -68,9 +68,9 @@ class RemoteActorCredentialSharingController : public PasswordStoreConsumer {
         base::OnceCallback<void(CredentialOrError)> callback) = 0;
   };
 
-  // `identity_manager`, `sync_service`, `sharing_service` and `client` may be
-  // null when unavailable. The store matching the user's sync state and
-  // `delegate` must be non-null. All must outlive this controller.
+  // `identity_manager`, `sync_service`, `profile_store`, `account_store`,
+  // `sharing_service` and `client` may be null when unavailable. `delegate`
+  // must be non-null. All must outlive this controller.
   RemoteActorCredentialSharingController(
       signin::IdentityManager* identity_manager,
       syncer::SyncService* sync_service,
@@ -87,9 +87,10 @@ class RemoteActorCredentialSharingController : public PasswordStoreConsumer {
 
   // Starts sharing a credential for `domain_or_origin` on behalf of the user
   // identified by `gaia_id`, scoped to `task_id`. `domain_or_origin` may be a
-  // bare host ("example.com"), in which case HTTPS is assumed, or a full origin
-  // ("https://example.com"). Reports `kOtherError` if `domain_or_origin` does
-  // not form a valid origin or `task_id` is empty. Must be called at most once.
+  // bare host ("example.com"), in which case HTTPS is assumed, or a full HTTPS
+  // origin ("https://example.com"). Reports `kOtherError` if `domain_or_origin`
+  // does not form an allowed HTTPS origin or `task_id` is empty. Must be called
+  // at most once.
   void Start(std::string_view gaia_id,
              std::string_view domain_or_origin,
              std::string_view task_id,
@@ -120,10 +121,7 @@ class RemoteActorCredentialSharingController : public PasswordStoreConsumer {
       base::expected<std::vector<StoredCredential>, PasswordStoreBackendError>
           results_or_error) override;
 
-  // Verifies the GAIA ID matches the signed-in user and sync is not in error.
-  bool VerifyUserIdentityAndSyncState(std::string_view gaia_id) const;
-
-  // Initiates asynchronous queries to the relevant password stores for
+  // Initiates an asynchronous query to the relevant synced password store for
   // `origin_`.
   void QueryPasswordStores();
 

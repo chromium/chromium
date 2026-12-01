@@ -46,6 +46,7 @@ source_set("remote_actor") {
 
   deps = [
     "//components/device_reauth",
+    "//components/google/core/common",
     "//components/password_manager/core/browser:metrics_util",
     "//components/password_manager/core/browser/features:password_features",
     "//components/password_manager/core/browser/features:utils",

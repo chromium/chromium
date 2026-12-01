@@ -306,7 +306,7 @@ class RemoteActorCredentialSharingImplTest
 
   void AddProfileLogin() {
     PasswordForm form;
-    form.url = GURL("https://google.com");
+    form.url = GURL("https://example.com");
     form.signon_realm = form.url.spec();
     form.username_value = u"user";
     form.password_value = PasswordString(u"pass");
@@ -317,7 +317,7 @@ class RemoteActorCredentialSharingImplTest
   bool RequestAuth(mojo::AssociatedRemote<
                        chrome::mojom::RemoteActorCredentialSharing>& remote,
                    const std::string& gaia_id = "123456789",
-                   const std::string& domain = "google.com",
+                   const std::string& domain = "example.com",
                    const std::string& task_id = "actor_id",
                    bool simulate_user_activation = true) {
     if (simulate_user_activation) {
@@ -338,7 +338,7 @@ class RemoteActorCredentialSharingImplTest
     base::test::TestFuture<void> dialog_shown_future;
     dialog_shown_quit_closure_ = dialog_shown_future.GetCallback();
     remote->RequestAgentAuthentication(account_info_.GetGaiaId().ToString(),
-                                       "google.com", task_id,
+                                       "example.com", task_id,
                                        result.GetCallback());
     dialog_shown_future.Get();
     return result;
@@ -442,9 +442,9 @@ TEST_F(RemoteActorCredentialSharingImplTest, ArgumentLengthLimitEnforcement) {
   };
   const std::string over_limit_arg(256, 'a');
   const std::vector<OverLimitCase> cases = {
-      {"gaia_id", over_limit_arg, "google.com", "actor_id"},
+      {"gaia_id", over_limit_arg, "example.com", "actor_id"},
       {"domain", "123456789", over_limit_arg, "actor_id"},
-      {"task_id", "123456789", "google.com", over_limit_arg},
+      {"task_id", "123456789", "example.com", over_limit_arg},
   };
 
   for (const OverLimitCase& test_case : cases) {
@@ -474,7 +474,7 @@ TEST_F(RemoteActorCredentialSharingImplTest, ArgumentLengthLimitEnforcement) {
 TEST_F(RemoteActorCredentialSharingImplTest, RequestWithSpecialCharacters) {
   mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing> remote =
       SetUpAndBindFlow(GURL(kGeminiOrigin), /*sign_in=*/false);
-  EXPECT_FALSE(RequestAuth(remote, std::string("gaia\0id", 7), "google.com",
+  EXPECT_FALSE(RequestAuth(remote, std::string("gaia\0id", 7), "example.com",
                            "actor\nhack"));
 }
 
@@ -524,7 +524,7 @@ TEST_F(RemoteActorCredentialSharingImplTest,
       });
 
   remote->RequestAgentAuthentication(/*gaia_id=*/"123456789",
-                                     /*domain=*/"google.com",
+                                     /*domain=*/"example.com",
                                      /*task_id=*/"actor_id", base::DoNothing());
   EXPECT_THAT(bad_message_future.Get(),
               testing::HasSubstr(
@@ -539,7 +539,7 @@ TEST_F(RemoteActorCredentialSharingImplTest,
   mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing> remote =
       SetUpAndBindFlow(GURL(kGeminiOrigin), /*sign_in=*/false);
 
-  EXPECT_FALSE(RequestAuth(remote, "123456789", "google.com", "actor_id",
+  EXPECT_FALSE(RequestAuth(remote, "123456789", "example.com", "actor_id",
                            /*simulate_user_activation=*/false));
   histograms.ExpectTotalCount(kResultHistogram, 0);
 }
@@ -558,7 +558,7 @@ TEST_F(RemoteActorCredentialSharingImplTest,
 
   // First request in the popup without transient activation passes precondition
   // validation (and returns false because not signed in).
-  EXPECT_FALSE(RequestAuth(remote, "123456789", "google.com", "actor_id",
+  EXPECT_FALSE(RequestAuth(remote, "123456789", "example.com", "actor_id",
                            /*simulate_user_activation=*/false));
   histograms.ExpectUniqueSample(
       kResultHistogram,
@@ -566,7 +566,7 @@ TEST_F(RemoteActorCredentialSharingImplTest,
 
   // Second request in the same document without transient activation fails
   // precondition validation because the one-time popup activation was consumed.
-  EXPECT_FALSE(RequestAuth(remote, "123456789", "google.com", "actor_id",
+  EXPECT_FALSE(RequestAuth(remote, "123456789", "example.com", "actor_id",
                            /*simulate_user_activation=*/false));
   histograms.ExpectTotalCount(kResultHistogram, 1);
 }
@@ -590,7 +590,7 @@ TEST_P(RemoteActorCredentialSharingPopupRejectionTest,
       SetUpPopupAndBind(GURL(test_case.opener_url), test_case.disposition,
                         test_case.has_user_gesture);
 
-  EXPECT_FALSE(RequestAuth(remote, "123456789", "google.com", "actor_id",
+  EXPECT_FALSE(RequestAuth(remote, "123456789", "example.com", "actor_id",
                            /*simulate_user_activation=*/false));
   histograms.ExpectTotalCount(kResultHistogram, 0);
 }
@@ -629,7 +629,7 @@ TEST_F(RemoteActorCredentialSharingImplTest,
   // A second request while the first request is active (dialog shown) should be
   // immediately rejected with false and log `kRequestAlreadyInProgress`.
   EXPECT_FALSE(RequestAuth(remote, account_info_.GetGaiaId().ToString(),
-                           "google.com", "actor_id_2"));
+                           "example.com", "actor_id_2"));
   histograms.ExpectBucketCount(
       kResultHistogram,
       RemoteActorCredentialSharingResult::kRequestAlreadyInProgress, 1);
@@ -709,7 +709,7 @@ TEST_F(RemoteActorCredentialSharingImplTest,
 
   base::test::TestFuture<bool> result;
   remote->RequestAgentAuthentication(account_info_.GetGaiaId().ToString(),
-                                     "google.com", "actor_id",
+                                     "example.com", "actor_id",
                                      result.GetCallback());
   EXPECT_FALSE(result.Get());
   histograms.ExpectUniqueSample(
@@ -944,7 +944,8 @@ INSTANTIATE_TEST_SUITE_P(
             .test_name = "GeminiDefault",
             .origin = kGeminiOrigin,
             .expected_actor_type = RemoteActorType::kGemini,
-            .expected_title = u"Allow Gemini to sign in to google.com for you?",
+            .expected_title =
+                u"Allow Gemini to sign in to example.com for you?",
             .expected_subtitle =
                 u"Gemini can use Google Password Manager to sign in for you. "
                 u"Learn how Gemini handles your data",
@@ -962,7 +963,7 @@ INSTANTIATE_TEST_SUITE_P(
             .enable_search_feature = true,
             .expected_actor_type = RemoteActorType::kSearch,
             .expected_title =
-                u"Allow Search Agent to sign in to google.com for you?",
+                u"Allow Search Agent to sign in to example.com for you?",
             .expected_subtitle =
                 u"Search Agent can use Google Password Manager to sign in for "
                 u"you. Learn how Search Agent handles your data",
@@ -986,7 +987,7 @@ INSTANTIATE_TEST_SUITE_P(
             })",
             .expected_actor_type = RemoteActorType::kSearch,
             .expected_title =
-                u"Allow Custom Search to sign in to google.com for you?",
+                u"Allow Custom Search to sign in to example.com for you?",
             .expected_subtitle =
                 u"Custom Search can use Google Password Manager to sign in for "
                 u"you. Learn how Custom Search handles your data",
