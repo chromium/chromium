@@ -14,6 +14,7 @@
 #import "components/strings/grit/components_strings.h"
 #import "components/url_formatter/url_formatter.h"
 #import "ios/chrome/browser/popup_menu/public/popup_menu_constants.h"
+#import "ios/chrome/browser/shared/coordinator/alert/repost_form_constants.h"
 #import "ios/chrome/test/earl_grey/chrome_actions.h"
 #import "ios/chrome/test/earl_grey/chrome_earl_grey.h"
 #import "ios/chrome/test/earl_grey/chrome_earl_grey_ui.h"
@@ -400,8 +401,11 @@ id<GREYMatcher> ResendPostButtonMatcher() {
         waitForSufficientlyVisibleElementWithMatcher:ResendPostButtonMatcher()];
 
     if (@available(iOS 26, *)) {
-      [ChromeEarlGreyUI
-          dismissByTappingOnTheWindowOfPopover:ResendPostButtonMatcher()];
+      // Tap outside to dismiss the repost dialog popover.
+      id<GREYMatcher> repostDialog =
+          grey_accessibilityID(kRepostFormDialogAccessibilityIdentifier);
+      [ChromeEarlGreyUI tapOutsideElementWithMatcher:repostDialog];
+      [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:repostDialog];
     } else {
       [[EarlGrey selectElementWithMatcher:ElementToDismissAlert(@"Cancel")]
           performAction:grey_tap()];

@@ -13,6 +13,7 @@ source_set("alert") {
     "repost_form_coordinator_delegate.h",
   ]
   deps = [
+    ":constants",
     "//base",
     "//components/strings",
     "//ios/chrome/browser/shared/coordinator/chrome_coordinator",
@@ -23,6 +24,14 @@ source_set("alert") {
     "//ui/base",
     "//ui/strings",
   ]
+}
+
+source_set("constants") {
+  sources = [
+    "repost_form_constants.h",
+    "repost_form_constants.mm",
+  ]
+  frameworks = [ "Foundation.framework" ]
 }
 
 source_set("unit_tests") {

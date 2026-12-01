@@ -10,6 +10,7 @@
 #import "base/notreached.h"
 #import "base/strings/sys_string_conversions.h"
 #import "components/strings/grit/components_strings.h"
+#import "ios/chrome/browser/shared/coordinator/alert/repost_form_constants.h"
 #import "ios/chrome/browser/shared/coordinator/alert/repost_form_coordinator_delegate.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/web/public/web_state.h"
@@ -140,6 +141,8 @@
       alertControllerWithTitle:nil
                        message:message
                 preferredStyle:UIAlertControllerStyleActionSheet];
+  result.view.accessibilityIdentifier =
+      kRepostFormDialogAccessibilityIdentifier;
 
   // The action must not extend the lifetime of `self`.
   __weak __typeof(self) weakSelf = self;
