@@ -48,10 +48,10 @@ Non-exhaustive list of failures beyond Chromium's control:
 * *Untrusted data:* Data provided by end users or website developers. Don't
   `CHECK()` for bad syntax, etc.
 * *Serialized data out of sync with binary:* Any data persisted to disk may come
-  from a past or future version of Chrome. Server data such as experiments
-  should also not be verified with `CHECK()`s as a bad server-side rollout
-  shouldn't be able to bring down the client. Note that you may `CHECK()` that
-  data is valid after the caller should've validated it.
+  from a past or future version of Chrome.
+* *Server data:* Data from servers, such as experiments, should not be verified
+  with `CHECK()`s as a bad server-side rollout shouldn't be able to bring down
+  the client.
 * *Disk corruption:* We should be able to recover from a bad disk read/write. Do
   not assume that the data comes from a current (or even past) version of
   Chromium. This includes preferences which are persisted to disk.
@@ -66,6 +66,9 @@ Non-exhaustive list of failures beyond Chromium's control:
   sufficient prior notice we should not `CHECK()` its result as we expect the
   rug to be pulled from under our feet. In the case of hardware failure we
   should not for instance `CHECK()` that a write succeeded.
+
+Note that you may `CHECK()` that data is valid after the caller should've
+validated it.
 
 In some cases (malware, ..., dll injection, etc.) third-party code outside of
 our control can cause us to trigger various CHECK() failures, due to injecting
