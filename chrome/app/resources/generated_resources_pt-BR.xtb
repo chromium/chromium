@@ -14,6 +14,7 @@
 <translation id="1006873397406093306">Esta extensão pode ler e alterar seus dados em sites. É possível controlar a quais sites a extensão terá acesso.</translation>
 <translation id="1008186147501209563">Exportar favoritos</translation>
 <translation id="1008261151167010035">O <ph name="BRAND" /> lembra como você fez login e conecta sua conta automaticamente sempre que possível. Quando essa opção está desativada, sempre é solicitada uma confirmação.</translation>
+<translation id="1008557486741366299">Não agora</translation>
 <translation id="100881991356161927">Nome do site</translation>
 <translation id="1010833424573920260">{NUM_PAGES,plural, =1{Página sem resposta}one{Páginas sem resposta}other{Páginas sem resposta}}</translation>
 <translation id="1011431628606634753">Mude o PIN de recuperação do Gerenciador de senhas do Google</translation>
