@@ -307,11 +307,6 @@ inline constexpr char kAudioRendererMixerImmediatePauseDescription[] =
     "Immediately pauses the underlying audio output stream on explicit media "
     "player pauses instead of waiting for the 10-second mixer pause delay.";
 
-inline constexpr char kAutoRevokeSuspiciousNotificationName[] =
-    "Auto-revoke suspicious notification";
-inline constexpr char kAutoRevokeSuspiciousNotificationDescription[] =
-    "Auto-revoke notification permission with suspicious content.";
-
 inline constexpr char kAutomaticUsbDetachName[] =
     "Automatically detach USB kernel drivers";
 inline constexpr char kAutomaticUsbDetachDescription[] =
@@ -4281,12 +4276,6 @@ inline constexpr char kPersistentWidgetAPIDescription[] =
     "can stay alive without reloading when its opener/embedder navigates "
     "from one same-origin document to another.";
 
-inline constexpr char kReportNotificationContentDetectionDataName[] =
-    "Option to report notifications to Google";
-inline constexpr char kReportNotificationContentDetectionDataDescription[] =
-    "Enables reporting a notification's contents to Google, when the user taps "
-    "the `Report` button on the notification.";
-
 inline constexpr char kSearchSettingsUpdateName[] = "Search Settings Update";
 inline constexpr char kSearchSettingsUpdateDescription[] =
     "Enables refactoring of the search settings pages in "
@@ -4335,15 +4324,6 @@ inline constexpr char kBrowserControlsExtraHideGesturesDescription[] =
     "When enabled, allows hiding browser controls via additional swipe and "
     "scroll gestures, such as swiping on the toolbar or scrolling on "
     "non-scrollable pages.";
-
-inline constexpr char kGlobalCacheListForGatingNotificationProtectionsName[] =
-    "Global cache list for gating notification protections";
-inline constexpr char
-    kGlobalCacheListForGatingNotificationProtectionsDescription[] =
-        "Enables using the global cache list, rather than using the Safe "
-        "Browsing "
-        "allowlist, to gate notification content warnings and behavior-based "
-        "telemetry.";
 
 inline constexpr char kGlobalPrivacyControlName[] =
     "Force Global Privacy Control signal";
@@ -8318,12 +8298,6 @@ inline constexpr char kLocalNetworkAccessChecksWebTransportDescription[] =
     "Enable Local Network Access checks for WebTransport. Requires the "
     "#local-network-access-check flag to also be enabled "
     "See: https://chromestatus.com/feature/5126430912544768";
-
-inline constexpr char kGeminiAntiscamProtectionsMetricsOnlyName[] =
-    "Gemini Antiscam Protection";
-inline constexpr char kGeminiAntiscamProtectionsMetricsOnlyDescription[] =
-    "Enables querying Gemini for antiscam protection signals and collecting "
-    "metrics.";
 
 inline constexpr char kGroupPromoPrototypeName[] = "Group Promo Prototype";
 inline constexpr char kGroupPromoPrototypeDescription[] =

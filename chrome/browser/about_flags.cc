@@ -2360,15 +2360,6 @@ const FeatureEntry::FeatureVariation
 #endif  // BUILDFLAG(IS_ANDROID)
 
 const FeatureEntry::FeatureParam
-    kReportNotificationContentDetectionDataRate100[] = {
-        {"ReportNotificationContentDetectionDataRate", "100"}};
-const FeatureEntry::FeatureVariation
-    kReportNotificationContentDetectionDataVariations[] = {
-        {"with reporting rate 100",
-         kReportNotificationContentDetectionDataRate100, nullptr},
-};
-
-const FeatureEntry::FeatureParam
     kResamplingScrollEventsPredictionFramesBasedEnabledV1[] = {
         {"mode", features::kPredictionTypeFramesBased},
         {"latency", features::kPredictionTypeDefaultFramesVariation1}};
@@ -7866,26 +7857,12 @@ const FeatureEntry kFeatureEntries[] = {
                                     kMostVisitedTilesReselectVariations,
                                     "kMostVisitedTilesReselect")},
 
-    {"global-cache-list-for-gating-notification-protections",
-     flag_descriptions::kGlobalCacheListForGatingNotificationProtectionsName,
-     flag_descriptions::
-         kGlobalCacheListForGatingNotificationProtectionsDescription,
-     kOsAndroid,
-     FEATURE_VALUE_TYPE(
-         safe_browsing::kGlobalCacheListForGatingNotificationProtections)},
-
     {"enable-annotated-page-contents-for-virtual-structure",
      flag_descriptions::kAnnotatedPageContentsForVirtualStructureName,
      flag_descriptions::kAnnotatedPageContentsForVirtualStructureDescription,
      kOsAndroid,
      FEATURE_VALUE_TYPE(
          chrome::android::kAnnotatedPageContentsVirtualStructure)},
-
-    {"auto-revoke-suspicious-notification",
-     flag_descriptions::kAutoRevokeSuspiciousNotificationName,
-     flag_descriptions::kAutoRevokeSuspiciousNotificationDescription,
-     kOsAndroid,
-     FEATURE_VALUE_TYPE(safe_browsing::kAutoRevokeSuspiciousNotification)},
 
     {"use-p-link-in-help", flag_descriptions::kUsePLinkInHelpName,
      flag_descriptions::kUsePLinkInHelpDescription, kOsAndroid,
@@ -7896,22 +7873,6 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kAndroidSetGoogleAccountInHelpDescription, kOsAndroid,
      FEATURE_VALUE_TYPE(chrome::android::kAndroidSetGoogleAccountInHelp)},
 #endif  // BUILDFLAG(IS_ANDROID)
-
-    {"gemini-antiscam-protections-metrics-only",
-     flag_descriptions::kGeminiAntiscamProtectionsMetricsOnlyName,
-     flag_descriptions::kGeminiAntiscamProtectionsMetricsOnlyDescription,
-     kOsMac | kOsWin | kOsCrOS | kOsAndroid | kOsLinux,
-     FEATURE_VALUE_TYPE(
-         safe_browsing::kGeminiAntiscamProtectionForMetricsCollection)},
-
-    {"report-notification-content-detection-data",
-     flag_descriptions::kReportNotificationContentDetectionDataName,
-     flag_descriptions::kReportNotificationContentDetectionDataDescription,
-     kOsAndroid,
-     FEATURE_WITH_PARAMS_VALUE_TYPE(
-         safe_browsing::kReportNotificationContentDetectionData,
-         kReportNotificationContentDetectionDataVariations,
-         "ReportNotificationContentDetectionData")},
 
     {"show-warnings-for-suspicious-notifications",
      flag_descriptions::kShowWarningsForSuspiciousNotificationsName,

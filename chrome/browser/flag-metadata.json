@@ -1029,11 +1029,6 @@
     "expiry_milestone": 170
   },
   {
-    "name": "auto-revoke-suspicious-notification",
-    "owners": ["skrakowi@google.com","minap@google.com","chrome-counter-abuse-alerts@google.com"],
-    "expiry_milestone": 147
-  },
-  {
     "name": "autofill-ai-always-show-private-ai-notice",
     "owners": [ "brunobraga@google.com", "tchudakov@google.com" ],
     "expiry_milestone": 160
@@ -5518,14 +5513,6 @@
     "expiry_milestone": 170
   },
   {
-    "name": "gemini-antiscam-protections-metrics-only",
-    "owners": [
-      "skrakowi@chromium.org",
-      "chrome-counter-abuse-alerts@google.com"
-    ],
-    "expiry_milestone": 151
-  },
-  {
     "name": "gemini-aureus",
     "owners": [
       "hamzamoh@google.com",
@@ -6103,11 +6090,6 @@
     "name": "glic-zero-state-suggestions",
     "owners": [ "meiliang@chromium.org", "//chrome/browser/glic/OWNERS" ],
     "expiry_milestone": 160
-  },
-  {
-    "name": "global-cache-list-for-gating-notification-protections",
-    "owners": ["skrakowi@google.com", "chrome-counter-abuse-alerts@google.com"],
-    "expiry_milestone": 145
   },
   {
     "name": "google-one-offer-files-banner",
@@ -8719,11 +8701,6 @@
     "name": "renderer-side-content-decoding",
     "owners": ["horo@chromium.org", "net-dev@chromium.org" ],
     "expiry_milestone": 160
-  },
-  {
-    "name": "report-notification-content-detection-data",
-    "owners": ["skrakowi@chromium.org", "chrome-counter-abuse-alerts@google.com"],
-    "expiry_milestone": 143
   },
   {
     "name": "reset-shortcut-customizations",
