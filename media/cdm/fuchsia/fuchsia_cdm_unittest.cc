@@ -23,6 +23,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/fuchsia/mem_buffer_util.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/memory/scoped_refptr.h"
@@ -31,7 +32,9 @@
 #include "base/test/run_until.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
+#include "media/base/callback_registry.h"
 #include "media/base/cdm_callback_promise.h"
+#include "media/base/cdm_context.h"
 #include "media/base/cdm_factory.h"
 #include "media/base/cdm_promise.h"
 #include "media/base/content_decryption_module.h"
@@ -86,12 +89,26 @@ class FakeLicenseSession final : public drm::testing::LicenseSession_TestBase {
 
   void SendOnReady() { binding_.events().OnReady(); }
 
+  void DeferRequests() { defer_requests_ = true; }
+
+  void SendOnLicenseMessageGenerated(drm::LicenseMessage message) {
+    binding_.events().OnLicenseMessageGenerated(std::move(message));
+  }
+
+  void SendOnKeyStatesChanged(std::vector<drm::KeyState> key_states) {
+    binding_.events().OnKeyStatesChanged(std::move(key_states));
+  }
+
   // drm::testing::LicenseSession_TestBase:
   void NotImplemented_(const std::string& name) override { FAIL() << name; }
 
   void GenerateLicenseRequest(
       drm::LicenseInitData init_data,
       GenerateLicenseRequestCallback callback) override {
+    if (defer_requests_) {
+      pending_generate_request_callbacks_.push_back(std::move(callback));
+      return;
+    }
     Respond(std::move(callback));
   }
 
@@ -118,6 +135,9 @@ class FakeLicenseSession final : public drm::testing::LicenseSession_TestBase {
 
   fidl::Binding<drm::LicenseSession> binding_{this};
   std::optional<drm::Error> next_error_;
+  bool defer_requests_ = false;
+  std::vector<GenerateLicenseRequestCallback>
+      pending_generate_request_callbacks_;
 };
 
 class FakeContentDecryptionModule final
@@ -126,6 +146,12 @@ class FakeContentDecryptionModule final
   enum class LoadSessionBehavior {
     kSucceed,
     kFail,
+    kDefer,
+  };
+
+  enum class CreateSessionBehavior {
+    kSucceed,
+    kReturnEmptyId,
     kDefer,
   };
 
@@ -154,8 +180,16 @@ class FakeContentDecryptionModule final
     load_session_behavior_ = behavior;
   }
 
+  void set_create_session_behavior(CreateSessionBehavior behavior) {
+    create_session_behavior_ = behavior;
+  }
+
   size_t pending_cert_callbacks_count() const {
     return pending_cert_callbacks_.size();
+  }
+
+  size_t pending_create_session_callbacks_count() const {
+    return pending_create_session_callbacks_.size();
   }
 
   // drm::testing::ContentDecryptionModule_TestBase:
@@ -170,12 +204,33 @@ class FakeContentDecryptionModule final
       drm::LicenseSessionType session_type,
       fidl::InterfaceRequest<drm::LicenseSession> session_request,
       CreateLicenseSessionCallback callback) override {
-    FakeLicenseSession& session = sessions_.emplace_back(
-        std::exchange(next_session_error_, std::nullopt));
-    // Reply on the CDM channel before binding `session` so `OnCreateSession`
-    // runs before any `LicenseSession` responses arrive.
-    callback("session_" + base::NumberToString(next_session_id_++));
-    session.Bind(std::move(session_request));
+    switch (create_session_behavior_) {
+      case CreateSessionBehavior::kSucceed: {
+        FakeLicenseSession& session = sessions_.emplace_back(
+            std::exchange(next_session_error_, std::nullopt));
+        // Reply on the CDM channel before binding `session` so
+        // `OnCreateSession` runs before any `LicenseSession` responses arrive.
+        callback("session_" + base::NumberToString(next_session_id_++));
+        session.Bind(std::move(session_request));
+        break;
+      }
+      case CreateSessionBehavior::kReturnEmptyId: {
+        // Defer `GenerateLicenseRequest` so `OnCreateSession` handles the
+        // empty session id before any session channel response or error.
+        FakeLicenseSession& session = sessions_.emplace_back();
+        session.DeferRequests();
+        session.Bind(std::move(session_request));
+        callback(std::string());
+        break;
+      }
+      case CreateSessionBehavior::kDefer: {
+        FakeLicenseSession& session = sessions_.emplace_back();
+        session.DeferRequests();
+        session.Bind(std::move(session_request));
+        pending_create_session_callbacks_.push_back(std::move(callback));
+        break;
+      }
+    }
   }
 
   void LoadLicenseSession(
@@ -205,7 +260,10 @@ class FakeContentDecryptionModule final
   int next_session_id_ = 1;
   std::optional<drm::Error> next_session_error_;
   LoadSessionBehavior load_session_behavior_ = LoadSessionBehavior::kSucceed;
+  CreateSessionBehavior create_session_behavior_ =
+      CreateSessionBehavior::kSucceed;
   std::vector<SetServerCertificateCallback> pending_cert_callbacks_;
+  std::vector<CreateLicenseSessionCallback> pending_create_session_callbacks_;
 };
 
 }  // namespace
@@ -484,6 +542,133 @@ TEST_F(FuchsiaCdmTest, ConcurrentDuplicateLoadSessionRejectsSecond) {
   base::test::TestFuture<void> closed;
   cdm_->CloseSession("dup_session", MakeResolvedPromise(closed.GetCallback()));
   EXPECT_TRUE(closed.Wait());
+}
+
+TEST_F(FuchsiaCdmTest, CloseSessionReentrantInClosedCallback) {
+  ProvisionCdm();
+  const std::string session_id = CreateSession();
+
+  base::test::TestFuture<void> inner_closed;
+  EXPECT_CALL(
+      cdm_client_,
+      OnSessionClosed(session_id, CdmSessionClosedReason::kInternalError))
+      .WillOnce([&]() {
+        cdm_->CloseSession(session_id,
+                           MakeResolvedPromise(inner_closed.GetCallback()));
+      });
+
+  base::test::TestFuture<void> outer_closed;
+  cdm_->CloseSession(session_id,
+                     MakeResolvedPromise(outer_closed.GetCallback()));
+  EXPECT_TRUE(inner_closed.Wait());
+  EXPECT_TRUE(outer_closed.Wait());
+}
+
+TEST_F(FuchsiaCdmTest, CreateSessionEmptyIdDestroysCdmInRejectCallback) {
+  ProvisionCdm();
+  fake_cdm_.set_create_session_behavior(
+      FakeContentDecryptionModule::CreateSessionBehavior::kReturnEmptyId);
+
+  base::test::TestFuture<void> rejected;
+  cdm_->CreateSessionAndGenerateRequest(
+      CdmSessionType::kTemporary, EmeInitDataType::CENC, {1, 2, 3},
+      MakeRejectedPromise<std::string>(base::BindLambdaForTesting([&]() {
+        cdm_.reset();
+        rejected.GetCallback().Run();
+      })));
+
+  EXPECT_TRUE(rejected.Wait());
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return !fake_cdm_.last_session().is_bound(); }));
+}
+
+TEST_F(FuchsiaCdmTest, DestroyCdmWithPendingCreateSession) {
+  ProvisionCdm();
+  fake_cdm_.set_create_session_behavior(
+      FakeContentDecryptionModule::CreateSessionBehavior::kDefer);
+
+  base::test::TestFuture<void> rejected;
+  cdm_->CreateSessionAndGenerateRequest(
+      CdmSessionType::kTemporary, EmeInitDataType::CENC, {1, 2, 3},
+      MakeRejectedPromise<std::string>(rejected.GetCallback()));
+
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return fake_cdm_.pending_create_session_callbacks_count() == 1u;
+  }));
+
+  cdm_.reset();
+  EXPECT_TRUE(rejected.Wait());
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return !fake_cdm_.last_session().is_bound(); }));
+}
+
+TEST_F(
+    FuchsiaCdmTest,
+    OnKeyStatesChangedNotifiesNewKeyBeforeKeysChangeAndSurvivesCdmDestruction) {
+  ProvisionCdm();
+  const std::string session_id = CreateSession();
+
+  base::test::TestFuture<CdmContext::Event> event_future;
+  std::unique_ptr<CallbackRegistration> event_registration =
+      cdm_->RegisterEventCB(event_future.GetRepeatingCallback());
+
+  base::test::TestFuture<void> keys_changed;
+  EXPECT_CALL(cdm_client_, OnSessionKeysChangeCalled(session_id, true))
+      .WillOnce([&]() {
+        event_registration.reset();
+        cdm_.reset();
+        keys_changed.GetCallback().Run();
+      });
+
+  base::test::TestFuture<void> closed;
+  EXPECT_CALL(
+      cdm_client_,
+      OnSessionClosed(session_id, CdmSessionClosedReason::kInternalError))
+      .WillOnce([&]() { closed.GetCallback().Run(); });
+
+  drm::KeyState key_state;
+  key_state.set_key_id(std::vector<uint8_t>{1, 2, 3, 4});
+  key_state.set_status(drm::KeyStatus::USABLE);
+  std::vector<drm::KeyState> key_states;
+  key_states.push_back(std::move(key_state));
+  fake_cdm_.last_session().SendOnKeyStatesChanged(std::move(key_states));
+
+  EXPECT_TRUE(keys_changed.Wait());
+  EXPECT_TRUE(closed.Wait());
+  EXPECT_EQ(event_future.Take(), CdmContext::Event::kHasAdditionalUsableKey);
+}
+
+TEST_F(FuchsiaCdmTest, OnLicenseMessageGeneratedSurvivesSessionClose) {
+  ProvisionCdm();
+  const std::string session_id = CreateSession();
+
+  base::test::TestFuture<void> closed_cb;
+  EXPECT_CALL(
+      cdm_client_,
+      OnSessionClosed(session_id, CdmSessionClosedReason::kInternalError))
+      .WillOnce([&]() { closed_cb.GetCallback().Run(); });
+
+  base::test::TestFuture<void> close_promise;
+  base::test::TestFuture<void> message_handled;
+  EXPECT_CALL(cdm_client_,
+              OnSessionMessage(session_id, CdmMessageType::LICENSE_REQUEST,
+                               std::vector<uint8_t>{'m', 's', 'g'}))
+      .WillOnce([&](const std::string& message_session_id, CdmMessageType,
+                    const std::vector<uint8_t>&) {
+        cdm_->CloseSession(message_session_id,
+                           MakeResolvedPromise(close_promise.GetCallback()));
+        EXPECT_EQ(message_session_id, session_id);
+        message_handled.GetCallback().Run();
+      });
+
+  drm::LicenseMessage message;
+  message.type = drm::LicenseMessageType::REQUEST;
+  message.message = base::MemBufferFromString("msg", "test-license-message");
+  fake_cdm_.last_session().SendOnLicenseMessageGenerated(std::move(message));
+
+  EXPECT_TRUE(message_handled.Wait());
+  EXPECT_TRUE(closed_cb.Wait());
+  EXPECT_TRUE(close_promise.Wait());
 }
 
 }  // namespace media
