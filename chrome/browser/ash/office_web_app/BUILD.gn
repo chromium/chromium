@@ -11,9 +11,9 @@ source_set("office_web_app") {
   ]
 
   deps = [
+    "//ash/public/cpp/resources:ash_public_unscaled_resources",
     "//ash/strings",
     "//chrome/browser/apps/app_service",
-    "//chrome/browser/resources:office_web_app_resources",
     "//chrome/browser/web_applications",
     "//components/webapps/browser",
     "//ui/base",
@@ -28,8 +28,8 @@ source_set("unit_tests") {
 
   deps = [
     ":office_web_app",
+    "//ash/public/cpp/resources:ash_public_unscaled_resources_grit",
     "//base/test:test_support",
-    "//chrome/browser/resources:office_web_app_resources_grit",
     "//chrome/browser/web_applications",
     "//chrome/browser/web_applications:web_app_test",
     "//chrome/browser/web_applications:web_applications_test_support",

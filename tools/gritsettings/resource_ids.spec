@@ -153,9 +153,6 @@
     "includes": [2440],
     "structures": [2460],
   },
-  "chrome/browser/resources/office_web_app/resources.grd": {
-    "includes": [2480],
-  },
   "chrome/browser/resources/preinstalled_web_apps/resources.grd": {
     "includes": [2500],
   },
