@@ -26,6 +26,7 @@
 #include "chrome/browser/ui/tabs/organizer/organizer_panel_utils.h"
 #include "chrome/browser/ui/tabs/vertical_tab_strip_state.h"
 #include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller.h"
+#include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/animations/common_animation_values.h"
 #include "chrome/browser/ui/views/animations/organizer_panel_animations.h"
 #include "chrome/browser/ui/views/animations/tab_strip_animations.h"
@@ -127,6 +128,14 @@ std::vector<base::CallbackListSubscription> SubscribeToAnimations(
           })));
 
   return subscriptions;
+}
+
+std::string GetOpenTabCountJs() {
+  return content::JsReplace(
+      "el => "
+      "Array.from(el.shadowRoot.querySelectorAll('organizer-list-section'))"
+      ".find(s => s.delegate?.getId() === $1)?.items.length ?? -1",
+      std::to_underlying(organizer_panel::mojom::SectionId::kOpenTabs));
 }
 
 }  // namespace
@@ -343,6 +352,38 @@ class OrganizerPanelUiTest : public InteractiveBrowserTest {
         location, "ExpectPanelLocation()");
   }
 
+  void VerifyPreloadedOpenReloadsAndRecordsTimeToShow(
+      content::Visibility expected_preloaded_visibility) {
+    RunTestSequence(SetVerticalTabsEnabled(false));
+
+    WebUIContentsPreloadManagerTestAPI preload_api;
+    preload_api.PreloadUrl(browser()->GetProfile(),
+                           GURL(chrome::kChromeUIOrganizerPanelURL));
+    content::WebContents* preloaded = preload_api.GetPreloadedWebContents();
+    ASSERT_TRUE(preloaded);
+    ASSERT_TRUE(content::WaitForLoadStop(preloaded));
+
+    auto* preload_state = WebUIContentsPreloadState::FromWebContents(preloaded);
+    ASSERT_TRUE(preload_state);
+    ASSERT_TRUE(
+        base::test::RunUntil([&]() { return preload_state->ready_to_show; }));
+    EXPECT_EQ(expected_preloaded_visibility, preloaded->GetVisibility());
+
+    AddBlankTabAndShow(browser());
+
+    const DeepQuery kListQuery{"organizer-panel-app", "organizer-list"};
+    base::HistogramTester histogram_tester;
+    base::StatisticsRecorder::HistogramWaiter waiter(
+        "Tabs.Organizer.TimeToShow.PreloadedWebContents");
+    RunTestSequence(OpenOrganizerPanel(), WaitForPanelLoad());
+    waiter.Wait();
+    RunTestSequence(
+        CheckJsResultAt(kWebContentsId, kListQuery, GetOpenTabCountJs(), 2));
+    histogram_tester.ExpectTotalCount("Tabs.Organizer.TimeToShow", 1);
+    histogram_tester.ExpectTotalCount(
+        "Tabs.Organizer.TimeToShow.PreloadedWebContents", 1);
+  }
+
   OrganizerPanelController* organizer_panel_controller() {
     return OrganizerPanelController::From(browser());
   }
@@ -480,18 +521,6 @@ IN_PROC_BROWSER_TEST_F(OrganizerPanelUiTest, TrayClosesOnEscPressed) {
       WaitForPanelClose(), CheckControllerState(false));
 }
 
-namespace {
-
-std::string GetOpenTabCountJs() {
-  return content::JsReplace(
-      "el => "
-      "Array.from(el.shadowRoot.querySelectorAll('organizer-list-section'))"
-      ".find(s => s.delegate?.getId() === $1)?.items.length ?? -1",
-      std::to_underlying(organizer_panel::mojom::SectionId::kOpenTabs));
-}
-
-}  // namespace
-
 IN_PROC_BROWSER_TEST_F(OrganizerPanelUiTest,
                        RecordsTimeToShowOnDemandAndReshow) {
   const DeepQuery kListQuery{"organizer-panel-app", "organizer-list"};
@@ -532,33 +561,24 @@ IN_PROC_BROWSER_TEST_F(OrganizerPanelUiTest,
 }
 
 IN_PROC_BROWSER_TEST_F(OrganizerPanelUiTest, RecordsTimeToShowPreloaded) {
-  const DeepQuery kListQuery{"organizer-panel-app", "organizer-list"};
-  RunTestSequence(SetVerticalTabsEnabled(false));
+  VerifyPreloadedOpenReloadsAndRecordsTimeToShow(content::Visibility::HIDDEN);
+}
 
-  WebUIContentsPreloadManagerTestAPI preload_api;
-  preload_api.PreloadUrl(browser()->GetProfile(),
-                         GURL(chrome::kChromeUIOrganizerPanelURL));
-  content::WebContents* preloaded = preload_api.GetPreloadedWebContents();
-  ASSERT_TRUE(preloaded);
-  ASSERT_TRUE(content::WaitForLoadStop(preloaded));
+class OrganizerPanelPreloadNoHideUiTest : public OrganizerPanelUiTest {
+ public:
+  OrganizerPanelPreloadNoHideUiTest() {
+    hide_when_ready_disabled_feature_list_.InitWithFeatures(
+        {features::kPreloadTopChromeWebUI},
+        {features::kPreloadTopChromeWebUIHideWhenReady});
+  }
 
-  auto* preload_state = WebUIContentsPreloadState::FromWebContents(preloaded);
-  ASSERT_TRUE(preload_state);
-  ASSERT_TRUE(
-      base::test::RunUntil([&]() { return preload_state->ready_to_show; }));
+ private:
+  base::test::ScopedFeatureList hide_when_ready_disabled_feature_list_;
+};
 
-  AddBlankTabAndShow(browser());
-
-  base::HistogramTester histogram_tester;
-  base::StatisticsRecorder::HistogramWaiter waiter(
-      "Tabs.Organizer.TimeToShow.PreloadedWebContents");
-  RunTestSequence(
-      OpenOrganizerPanel(), WaitForPanelLoad(),
-      CheckJsResultAt(kWebContentsId, kListQuery, GetOpenTabCountJs(), 2));
-  waiter.Wait();
-  histogram_tester.ExpectTotalCount("Tabs.Organizer.TimeToShow", 1);
-  histogram_tester.ExpectTotalCount(
-      "Tabs.Organizer.TimeToShow.PreloadedWebContents", 1);
+IN_PROC_BROWSER_TEST_F(OrganizerPanelPreloadNoHideUiTest,
+                       RecordsTimeToShowPreloaded) {
+  VerifyPreloadedOpenReloadsAndRecordsTimeToShow(content::Visibility::VISIBLE);
 }
 
 IN_PROC_BROWSER_TEST_F(OrganizerPanelUiTest,

@@ -443,6 +443,14 @@ content::WebContents* OrganizerPanelController::EnsureWebContentsCreated() {
   Observe(web_contents_.get());
   AttachEmbedder();
   webui::SetBrowserWindowInterface(web_contents_.get(), &*browser_window_);
+  // If preloaded WebContents finished loading without being hidden (e.g. when
+  // kPreloadTopChromeWebUIHideWhenReady is disabled), hide it before attaching
+  // to the panel view so showing the panel triggers the hidden -> visible
+  // transition in WebUI.
+  if (result.is_ready_to_show &&
+      web_contents_->GetVisibility() != content::Visibility::HIDDEN) {
+    web_contents_->WasHidden();
+  }
   web_contents_->SetSupportsDraggableRegions(true);
   if (site_engagement::SiteEngagementService::IsEnabled()) {
     site_engagement_helper_ =
