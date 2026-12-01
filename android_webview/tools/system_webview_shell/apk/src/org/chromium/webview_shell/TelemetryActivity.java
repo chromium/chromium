@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 package org.chromium.webview_shell;
 
+import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
@@ -35,6 +36,9 @@ public class TelemetryActivity extends Activity {
         return tag == null ? tagDefault : tag;
     }
 
+    // Trace sections start in onCreate() and intentionally end in onPageFinished()
+    // (and placeholderTraceTag is closed by Android's activityStart).
+    @SuppressLint("UnclosedTrace")
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
