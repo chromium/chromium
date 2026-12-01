@@ -50,7 +50,10 @@ static_library("guest_os") {
     "vm_starting_observer.h",
   ]
 
-  public_deps = [ "//dbus" ]
+  public_deps = [
+    "//base/i18n:language_tag",
+    "//dbus",
+  ]
 
   deps = [
     "//ash/constants",

@@ -63,22 +63,9 @@ namespace guest_os {
 namespace {
 
 using ::base::i18n::LanguageTag;
-using ::base::i18n::LanguageTagConverter;
 
-std::vector<std::string> GetFallbackLocales(std::string_view app_locale) {
-  std::vector<std::string> locales;
-  std::optional<LanguageTag> base_tag =
-      LanguageTagConverter::GetInstance().FromString(app_locale);
-
-  if (base_tag) {
-    for (const LanguageTag& tag : base_tag->GetLineage()) {
-      locales.push_back(tag.ToLegacyICUFormat());
-    }
-  }
-
-  // We use an empty locale as fallback.
-  locales.push_back(std::string());
-  return locales;
+std::vector<LanguageTag> GetFallbackLocales(const LanguageTag& app_locale) {
+  return app_locale.GetLineage();
 }
 
 void Launch(vm_tools::apps::VmType vm_type,
@@ -352,9 +339,10 @@ std::string GetStringKey(const base::Value& dict, std::string_view key) {
 
 }  // namespace
 
-GuestOsRegistryService::Registration::Registration(std::string app_locale,
-                                                   std::string app_id,
-                                                   base::Value pref)
+GuestOsRegistryService::Registration::Registration(
+    base::i18n::LanguageTag app_locale,
+    std::string app_id,
+    base::Value pref)
     : app_locale_(std::move(app_locale)),
       app_id_(std::move(app_id)),
       pref_(std::move(pref)) {}
@@ -488,10 +476,15 @@ std::string GuestOsRegistryService::Registration::GetLocalizedString(
     return std::string();
   }
 
-  for (const std::string& locale : GetFallbackLocales(app_locale_)) {
-    if (const std::string* value = dict->FindString(locale)) {
+  for (const LanguageTag& locale : GetFallbackLocales(app_locale_)) {
+    if (const std::string* value =
+            dict->FindString(locale.ToLegacyICUFormat())) {
       return *value;
     }
+  }
+  // We use an empty locale as fallback.
+  if (const std::string* value = dict->FindString("")) {
+    return *value;
   }
   return std::string();
 }
@@ -506,10 +499,15 @@ std::set<std::string> GuestOsRegistryService::Registration::GetLocalizedList(
     return {};
   }
 
-  for (const std::string& locale : GetFallbackLocales(app_locale_)) {
-    if (const base::ListValue* list = dict->FindList(locale)) {
+  for (const LanguageTag& locale : GetFallbackLocales(app_locale_)) {
+    if (const base::ListValue* list =
+            dict->FindList(locale.ToLegacyICUFormat())) {
       return ListToStringSet(list);
     }
+  }
+  // We use an empty locale as fallback.
+  if (const base::ListValue* list = dict->FindList("")) {
+    return ListToStringSet(list);
   }
   return {};
 }
@@ -537,11 +535,9 @@ GuestOsRegistryService::GetAllRegisteredApps() const {
       prefs_->GetDict(guest_os::prefs::kGuestOsRegistry);
   std::map<std::string, GuestOsRegistryService::Registration> result;
   for (const auto item : apps) {
-    result.emplace(
-        item.first,
-        Registration(
-            std::string(application_locale_storage_->GetTag().tag_string()),
-            item.first, item.second.Clone()));
+    result.emplace(item.first,
+                   Registration(application_locale_storage_->GetTag(),
+                                item.first, item.second.Clone()));
   }
   return result;
 }
@@ -606,7 +602,7 @@ GuestOsRegistryService::GetRegistration(const std::string& app_id) const {
     return std::nullopt;
   }
   return std::make_optional<Registration>(
-      std::string(application_locale_storage_->GetTag().tag_string()), app_id,
+      application_locale_storage_->GetTag(), app_id,
       base::Value(pref_registration->Clone()));
 }
 
@@ -810,9 +806,8 @@ void GuestOsRegistryService::ClearApplicationList(
     base::DictValue& apps = update.Get();
 
     for (const auto item : apps) {
-      Registration registration(
-          std::string(application_locale_storage_->GetTag().tag_string()),
-          item.first, item.second.Clone());
+      Registration registration(application_locale_storage_->GetTag(),
+                                item.first, item.second.Clone());
       if (vm_type != registration.VmType()) {
         continue;
       }

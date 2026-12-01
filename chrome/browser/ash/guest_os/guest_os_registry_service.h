@@ -13,6 +13,7 @@
 
 #include "base/files/file_path.h"
 #include "base/functional/callback.h"
+#include "base/i18n/language_tag.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
@@ -85,7 +86,9 @@ class GuestOsRegistryService : public KeyedService {
  public:
   class Registration {
    public:
-    Registration(std::string app_locale, std::string app_id, base::Value pref);
+    Registration(base::i18n::LanguageTag app_locale,
+                 std::string app_id,
+                 base::Value pref);
     Registration(Registration&& registration) = default;
     Registration& operator=(Registration&& registration) = default;
 
@@ -133,7 +136,7 @@ class GuestOsRegistryService : public KeyedService {
     std::string GetLocalizedString(std::string_view key) const;
     std::set<std::string> GetLocalizedList(std::string_view key) const;
 
-    std::string app_locale_;
+    base::i18n::LanguageTag app_locale_;
     std::string app_id_;
     base::Value pref_;
   };

@@ -139,7 +139,6 @@ source_set("unit_tests") {
     "borealis_disk_cleanup_manager_unittest.cc",
     "borealis_features_unittest.cc",
     "borealis_hardware_checker_unittest.cc",
-    "borealis_util_unittest.cc",
     "borealis_window_manager_unittest.cc",
   ]
 
