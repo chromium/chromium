@@ -50,6 +50,9 @@ extern const char kHatsSurveyTriggerCustomizeChromeJourney[];
 BASE_DECLARE_FEATURE(kHappinessTrackingSurveysForReadAnythingJourney);
 extern const char kHatsSurveyTriggerReadAnythingJourney[];
 
+BASE_DECLARE_FEATURE(kHappinessTrackingSurveysForShareUrlJourney);
+extern const char kHatsSurveyTriggerShareUrlJourney[];
+
 BASE_DECLARE_FEATURE(kHappinessTrackingSurveysForSplitViewJourney);
 extern const char kHatsSurveyTriggerSplitViewJourney[];
 

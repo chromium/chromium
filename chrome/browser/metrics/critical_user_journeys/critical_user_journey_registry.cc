@@ -42,6 +42,9 @@ void CriticalUserJourneyRegistry::AddJourneys() {
   read_anything_hats_params.trigger =
       metrics::kHatsSurveyTriggerReadAnythingJourney;
 
+  HatsParams share_url_hats_params;
+  share_url_hats_params.trigger = metrics::kHatsSurveyTriggerShareUrlJourney;
+
   HatsParams split_view_hats_params;
   split_view_hats_params.trigger = metrics::kHatsSurveyTriggerSplitViewJourney;
 
@@ -241,6 +244,7 @@ void CriticalUserJourneyRegistry::AddJourneys() {
                    .SetHatsEntryPoint("send to your devices"),
                Branch(kQrCodeSharedEventId, ShareUrlJourneySteps::kQrCodeShared)
                    .SetHatsEntryPoint("qr code")})
+          .LaunchHatsSurveyOnCompletion(share_url_hats_params)
           .Build());
 
   // ---------------------------------------------------------------------------

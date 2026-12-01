@@ -62,6 +62,10 @@ BASE_FEATURE(kHappinessTrackingSurveysForReadAnythingJourney,
              base::FEATURE_DISABLED_BY_DEFAULT);
 const char kHatsSurveyTriggerReadAnythingJourney[] = "read-anything-journey";
 
+BASE_FEATURE(kHappinessTrackingSurveysForShareUrlJourney,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+const char kHatsSurveyTriggerShareUrlJourney[] = "share-url-journey";
+
 BASE_FEATURE(kHappinessTrackingSurveysForSplitViewJourney,
              base::FEATURE_DISABLED_BY_DEFAULT);
 const char kHatsSurveyTriggerSplitViewJourney[] = "split-view-journey";

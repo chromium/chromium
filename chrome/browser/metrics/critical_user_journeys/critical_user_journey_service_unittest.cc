@@ -22,6 +22,7 @@
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/hats/hats_service_factory.h"
 #include "chrome/browser/ui/hats/mock_hats_service.h"
+#include "chrome/browser/ui/hats/survey_config.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/webui/settings/settings_element_ids.h"
 #include "chrome/test/base/testing_profile.h"
@@ -647,6 +648,82 @@ TEST_F(CriticalUserJourneyProductionJourneysTest,
   EXPECT_THAT(entry_points,
               testing::UnorderedElementsAre("omnibox", "copy link",
                                             "send to your devices", "qr code"));
+}
+
+TEST_F(CriticalUserJourneyProductionJourneysTest,
+       ShareUrlJourneyLaunchesHatsSurveyWithEntryPoints) {
+  ASSERT_TRUE(CriticalUserJourneyServiceFactory::GetForProfile(&profile_));
+  auto* mock_hats = static_cast<MockHatsService*>(
+      HatsServiceFactory::GetForProfile(&profile_, true));
+
+  std::vector<SurveyStringData> captured_psds;
+  EXPECT_CALL(*mock_hats, LaunchSurvey(kHatsSurveyTriggerShareUrlJourney,
+                                       testing::_, testing::_, testing::_,
+                                       testing::_, testing::_, testing::_))
+      .Times(4)
+      .WillRepeatedly([&](const std::string&, base::OnceClosure success_cb,
+                          base::OnceClosure, const SurveyBitsData&,
+                          const SurveyStringData& psd,
+                          const std::optional<std::string>&,
+                          const HatsService::SurveyOptions&) {
+        captured_psds.push_back(psd);
+        std::move(success_cb).Run();
+        return HatsService::LaunchError::kNone;
+      });
+
+  base::HistogramTester histograms;
+  ui::test::TestElement test_element(kBrowserViewElementId, kTestContext);
+  test_element.Show();
+
+  auto* framework_delegate = ui::ElementTracker::GetFrameworkDelegate();
+  for (ui::CustomElementEventType event :
+       {kOmniboxUrlCopiedEventId, kUrlCopiedEventId, kSendTabToSelfSentEventId,
+        kQrCodeSharedEventId}) {
+    framework_delegate->NotifyCustomEvent(&test_element, event);
+  }
+
+  ASSERT_EQ(captured_psds.size(), 4u);
+  const std::vector<std::string> expected_entry_points = {
+      "omnibox", "copy link", "send to your devices", "qr code"};
+  for (size_t i = 0; i < expected_entry_points.size(); ++i) {
+    EXPECT_EQ(captured_psds[i][kCujJourneyNameKey], "ShareUrlJourney");
+    EXPECT_EQ(captured_psds[i][kCujJourneyOutcomeKey],
+              kCujJourneyOutcomeCompleted);
+    EXPECT_EQ(captured_psds[i][kCujEntryStepKey], expected_entry_points[i]);
+    EXPECT_FALSE(captured_psds[i][kCujJourneyDurationKey].empty());
+  }
+
+  const std::string hats_event_histogram =
+      "CriticalUserJourney.ShareUrlJourney.HaTSSurveyEvent";
+  histograms.ExpectBucketCount(
+      hats_event_histogram,
+      static_cast<int>(
+          CriticalUserJourneyService::CriticalUserJourneyHaTSEvent::kTriggered),
+      4);
+  histograms.ExpectBucketCount(
+      hats_event_histogram,
+      static_cast<int>(
+          CriticalUserJourneyService::CriticalUserJourneyHaTSEvent::kShown),
+      4);
+}
+
+TEST(CriticalUserJourneyShareUrlSurveyConfigTest,
+     RegistersExpectedTriggerIdAndPsdWhenEnabled) {
+  hats::SurveyConfigs default_configs;
+  hats::GetActiveSurveyConfigs(default_configs);
+  EXPECT_FALSE(default_configs.contains(kHatsSurveyTriggerShareUrlJourney));
+
+  base::test::ScopedFeatureList feature_list(
+      kHappinessTrackingSurveysForShareUrlJourney);
+  hats::SurveyConfigs active_configs;
+  hats::GetActiveSurveyConfigs(active_configs);
+  auto it = active_configs.find(kHatsSurveyTriggerShareUrlJourney);
+  ASSERT_NE(it, active_configs.end());
+  EXPECT_EQ(it->second.trigger_id, "gEAQsbU910ugnJ3q1cK0UaoRjpYW");
+  EXPECT_TRUE(it->second.product_specific_bits_data_fields.empty());
+  EXPECT_THAT(it->second.product_specific_string_data_fields,
+              testing::ElementsAre(kCujJourneyOutcomeKey, kCujJourneyNameKey,
+                                   kCujEntryStepKey, kCujJourneyDurationKey));
 }
 
 TEST(CriticalUserJourneyShareUrlDisabledTest,

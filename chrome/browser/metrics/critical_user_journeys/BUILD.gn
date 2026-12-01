@@ -59,6 +59,7 @@ source_set("unit_tests") {
     "//base/test:test_support",
     "//chrome/browser/ui:browser_element_identifiers",
     "//chrome/browser/ui:ui_features",
+    "//chrome/browser/ui/hats",
     "//chrome/browser/ui/hats:test_support",
     "//chrome/browser/ui/webui/settings:element_ids",
     "//chrome/test:test_support",
