@@ -1,6 +1,5 @@
 include_rules = [
   # keep-sorted start
-  "+components/policy/test_support/embedded_policy_test_server.h",
   "+ios/chrome/browser/authentication/test/signin_earl_grey.h",
   "+ios/chrome/browser/authentication/test/signin_matchers.h",
   "+ios/chrome/browser/authentication/ui_bundled/signin/signin_constants.h",

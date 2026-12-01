@@ -13,9 +13,3 @@ include_rules = [
   "+ios/chrome/browser/tabs/model/tabs_dependency_installer.h",
   # keep-sorted end
 ]
-
-specific_include_rules = {
-  ".*test\\.mm": [
-    "+components/saved_tab_groups/test_support",
-  ]
-}

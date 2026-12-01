@@ -176,10 +176,8 @@ include_rules = [
 specific_include_rules = {
   ".*test\\.mm": [
     # keep-sorted start
-    "+components/collaboration/test_support",
     "+components/data_sharing/public/group_data.h",
     "+components/saved_tab_groups/public/saved_tab_group.h",
-    "+components/saved_tab_groups/test_support",
     # keep-sorted end
   ],
 }
