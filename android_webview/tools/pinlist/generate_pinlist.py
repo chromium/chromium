@@ -8,6 +8,7 @@ residency."""
 import argparse
 import logging
 import pathlib
+import shlex
 import struct
 import sys
 import re
@@ -102,11 +103,41 @@ def _GetLibWebViewChromiumResidency(device, apk_path):
   return resident_ranges, percentage_resident
 
 
-def _ClearPageCache(device):
-  """Clears the page cache on the device."""
+def _KillProcessesMappingApk(device, apk_path):
+  """Kills app processes that have the WebView APK mapped.
+
+  Pages that are mapped by a live process survive drop_caches, so e.g. an
+  active GMS process or a previously run app that has loaded WebView would keep
+  parts of the APK resident even after am kill-all. Only app processes
+  (uid >= 10000) are killed, leaving system_server and the WebView zygote
+  alone.
+  """
+  script = (
+    f'for m in $(grep -l -F {shlex.quote(apk_path)} /proc/[0-9]*/maps '
+    '2>/dev/null); do pid=${m#/proc/}; pid=${pid%/maps}; '
+    'uid=$(stat -c %u /proc/$pid 2>/dev/null) || continue; '
+    'if [ "$uid" -ge 10000 ]; then '
+    'echo "$pid $(tr "\\0" " " < /proc/$pid/cmdline 2>/dev/null)"; '
+    'kill -9 $pid 2>/dev/null || true; fi; done'
+  )
+  output = device.RunShellCommand(
+    script, shell=True, as_root=True, check_return=True
+  )
+  for line in output:
+    logging.info('Killed process that had the WebView APK mapped: %s', line)
+
+
+def _ClearPageCache(device, webview_apk_path):
+  """Clears the page cache and kills app processes mapping the WebView APK."""
   logging.info('Clearing cache and killing background apps...')
-  cmd = "am kill-all && su 0 sh -c 'echo 3 > /proc/sys/vm/drop_caches'"
-  device.RunShellCommand(cmd, shell=True, check_return=True)
+  device.RunShellCommand(['am', 'kill-all'], check_return=True)
+  _KillProcessesMappingApk(device, webview_apk_path)
+  device.RunShellCommand(
+    'sync && echo 3 > /proc/sys/vm/drop_caches',
+    shell=True,
+    as_root=True,
+    check_return=True,
+  )
 
 
 def _CompileWebView(device, package_name):
@@ -261,7 +292,7 @@ def _EnsureLowInitialResidency(device, webview_apk_path, max_retries=10):
     _MAX_INITIAL_RESIDENCY_PERCENTAGE,
   )
   for i in range(max_retries):
-    _ClearPageCache(device)
+    _ClearPageCache(device, webview_apk_path)
     _, percentage_resident = _GetLibWebViewChromiumResidency(
       device, webview_apk_path
     )
@@ -270,6 +301,10 @@ def _EnsureLowInitialResidency(device, webview_apk_path, max_retries=10):
         'Initial residency is %.2f%%, which is acceptable.',
         percentage_resident,
       )
+      # pintool reads the header of every APK entry while it enumerates the
+      # zip, so clear the page cache again to keep those pages out of the
+      # pinlist.
+      _ClearPageCache(device, webview_apk_path)
       return
     logging.warning(
       'Initial residency is %.2f%%, trying again (%d/%d)...',
