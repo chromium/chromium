@@ -5,6 +5,8 @@
 #ifndef CHROME_BROWSER_GLIC_HOST_GLIC_WEB_CONTENTS_MANAGER_H_
 #define CHROME_BROWSER_GLIC_HOST_GLIC_WEB_CONTENTS_MANAGER_H_
 
+#include <optional>
+
 #include "base/callback_list.h"
 #include "base/functional/callback.h"
 #include "chrome/browser/glic/glic_enums.h"
@@ -79,6 +81,10 @@ class GlicWebContentsManager {
   // Returns the WebClient (guest) WebContents, or nullptr if none exists (e.g.
   // before the guest is attached in WebUI mode).
   virtual content::WebContents* guest_contents() const = 0;
+
+  // What the guest is showing, or `std::nullopt` if this manager does not track
+  // it (the `<webview>` manager).
+  virtual std::optional<GuestState> GetGuestState() const;
 
   // Notifies the manager when actuation state changes.
   virtual void OnActuatingChanged(bool actuating) = 0;

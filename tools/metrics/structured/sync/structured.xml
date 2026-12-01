@@ -3758,6 +3758,22 @@
     <variant value="2">LOAD_ERROR</variant>
   </enum>
 
+  <enum name="GlicWebClientState">
+    <variant value="0">UNINITIALIZED</variant>
+    <variant value="1">WARMED</variant>
+    <variant value="2">RESPONSIVE</variant>
+    <variant value="3">UNRESPONSIVE</variant>
+    <variant value="4">CLIENT_ERROR</variant>
+  </enum>
+
+  <enum name="GlicGuestState">
+    <variant value="0">LOADING</variant>
+    <variant value="1">READY</variant>
+    <variant value="2">LOGIN</variant>
+    <variant value="3">GUEST_ERROR</variant>
+    <variant value="4">SECURITY_INTERSTITIAL</variant>
+  </enum>
+
   <enum name="GlicInvokeEntryPath">
     <variant value="0">UNKNOWN</variant>
     <variant value="1">TOGGLE</variant>
@@ -4004,6 +4020,61 @@
         closing the FRE when StoppedTaskType is kWaitForFreCompletion (rather
         than kWaitForClientReady while still loading). Absent for invocations
         rejected before they start.
+      </summary>
+    </metric>
+    <metric name="ClientLoadState" type="GlicClientLoadState">
+      <summary>
+        Host::client_load_state() of the targeted instance when the invocation
+        terminated (LOADING, READY or LOAD_ERROR). Separates invocations that
+        timed out before the client finished loading from those where the
+        client had already loaded or failed. Absent for invocations rejected
+        before they start.
+      </summary>
+    </metric>
+    <metric name="WebClientState" type="GlicWebClientState">
+      <summary>
+        Host::web_client_state() of the targeted instance when the invocation
+        terminated, mapped from mojom::WebClientState in
+        //chrome/browser/glic/host/glic_webui.mojom by an exhaustive switch in
+        glic_invoke_metrics.cc. WARMED distinguishes a guest that bound its
+        WebClient pipe and then stalled or failed inside client initialize()
+        (see ClientLoadState and InvokeError to tell those apart) from
+        UNINITIALIZED (before WebClientCreated or after hibernation), and
+        UNRESPONSIVE distinguishes a hung renderer from RESPONSIVE during
+        post-ready tasks. CLIENT_ERROR is rarely reported, because a client
+        that enters the error state is destroyed and then reads as
+        UNINITIALIZED. Absent for invocations rejected before they start.
+      </summary>
+    </metric>
+    <metric name="GuestState" type="GlicGuestState">
+      <summary>
+        Host::GetGuestState() of the targeted instance when the invocation
+        terminated, mapped from GuestState in
+        //chrome/browser/glic/glic_enums.h by an exhaustive switch in
+        glic_invoke_metrics.cc. Distinguishes invocations waiting on an
+        interactive guest login page (LOGIN), a certificate or Safe Browsing
+        interstitial (SECURITY_INTERSTITIAL) or an in-page guest error
+        (GUEST_ERROR), where the load timeout timer is stopped, from a guest
+        that is still loading (LOADING) or whose web client has connected
+        (READY; see WebClientState for whether it finished initializing).
+        LOADING is also reported while an error panel replaces the guest; see
+        ClientLoadState and ClientLoadErrorReason for those. Absent when the
+        host is hibernated, when the client is hosted in a webview (which does
+        not track this state), and for invocations rejected before they start.
+      </summary>
+    </metric>
+    <metric name="PanelVisible" type="int">
+      <summary>
+        Whether the targeted instance's panel was visible
+        (GlicInstance::IsShowing()) when the invocation terminated: 1 if
+        showing, 0 if hidden or closed. Separates hidden or closed client
+        invocations (for example show_panel=false or a panel closed during load
+        while requires_client_invoke() keeps the invocation waiting, including
+        hosts hibernated by the unconnected hibernation timer) from hangs on a
+        visible panel. Invocations cancelled with InvokeError kPanelClosed are
+        the exception: GlicInstanceImpl::DidCloseFor() cancels them before it
+        deactivates the closing embedder, so they still record 1. Absent for
+        invocations rejected before they start.
       </summary>
     </metric>
   </event>

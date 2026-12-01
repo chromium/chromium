@@ -5,8 +5,11 @@
 #ifndef CHROME_BROWSER_GLIC_TEST_SUPPORT_FAKE_WEB_CONTENTS_MANAGER_H_
 #define CHROME_BROWSER_GLIC_TEST_SUPPORT_FAKE_WEB_CONTENTS_MANAGER_H_
 
+#include <optional>
+
 #include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
+#include "chrome/browser/glic/glic_enums.h"
 #include "chrome/browser/glic/host/glic_web_client_manager.h"
 #include "chrome/browser/glic/host/glic_web_contents_manager.h"
 #include "content/public/browser/visibility.h"
@@ -36,6 +39,7 @@ class FakeWebContentsManager : public GlicWebContentsManager {
   content::WebContents* active_web_contents() const override;
   content::WebContents* webui_contents() const override;
   content::WebContents* guest_contents() const override;
+  std::optional<GuestState> GetGuestState() const override;
   void OnActuatingChanged(bool actuating) override;
   void OnTaskTabsVisibilityChanged(bool has_visible_tab) override;
   base::CallbackListSubscription RegisterWebContentsChangedCallback(
@@ -54,6 +58,9 @@ class FakeWebContentsManager : public GlicWebContentsManager {
   void set_should_reload_on_show(bool reload) {
     should_reload_on_show_ = reload;
   }
+  void set_guest_state(std::optional<GuestState> guest_state) {
+    guest_state_ = guest_state;
+  }
   Host* host() const { return host_; }
   content::Visibility visibility() const { return visibility_; }
   bool is_actuating() const { return is_actuating_; }
@@ -67,6 +74,7 @@ class FakeWebContentsManager : public GlicWebContentsManager {
   bool is_actuating_ = false;
   bool has_visible_task_tabs_ = false;
   bool should_reload_on_show_ = false;
+  std::optional<GuestState> guest_state_;
   base::RepeatingClosure error_callback_;
   base::RepeatingCallbackList<void(content::WebContents*)>
       web_contents_changed_callbacks_;

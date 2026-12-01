@@ -521,6 +521,131 @@ TEST(GlicInvokeMetricsTest, ClientLoadErrorIsFailed) {
   EXPECT_EQ(GetIntMetric(*events[0], "Outcome"), kOutcomeFailedWireValue);
 }
 
+TEST(GlicInvokeMetricsTest, InvokeTerminatedHasTerminalState) {
+  {
+    ScopedStructuredEventCapture capture;
+    GlicInvokeMetrics metrics(mojom::InvocationSource::kOsHotkey);
+    metrics.SetTerminalState(GlicInvokeTerminalState{
+        .client_load_state = ClientLoadState::kLoading,
+        .web_client_state = mojom::WebClientState::kWarmed,
+        .guest_state = GuestState::kLoading,
+        .panel_visible = true,
+    });
+    metrics.RecordStarted();
+    metrics.RecordError(GlicInvokeError::kTimeout,
+                        GlicTaskType::kWaitForClientReady);
+
+    auto started = capture.GetEvents("InvokeStarted");
+    ASSERT_EQ(started.size(), 1u);
+    EXPECT_EQ(GetIntMetric(*started[0], "ClientLoadState"), std::nullopt);
+    EXPECT_EQ(GetIntMetric(*started[0], "WebClientState"), std::nullopt);
+    EXPECT_EQ(GetIntMetric(*started[0], "GuestState"), std::nullopt);
+    EXPECT_EQ(GetIntMetric(*started[0], "PanelVisible"), std::nullopt);
+
+    auto terminated = capture.GetEvents("InvokeTerminated");
+    ASSERT_EQ(terminated.size(), 1u);
+    EXPECT_EQ(GetIntMetric(*terminated[0], "ClientLoadState"),
+              kLoadingWireValue);
+    EXPECT_EQ(GetIntMetric(*terminated[0], "WebClientState"), 1);
+    EXPECT_EQ(GetIntMetric(*terminated[0], "GuestState"), 0);
+    EXPECT_EQ(GetIntMetric(*terminated[0], "PanelVisible"), 1);
+  }
+
+  // When the contents manager does not track the guest state (or after
+  // hibernation), GuestState is omitted while the remaining terminal fields
+  // are recorded.
+  {
+    ScopedStructuredEventCapture capture;
+    GlicInvokeMetrics metrics(mojom::InvocationSource::kOsButton);
+    metrics.SetTerminalState(GlicInvokeTerminalState{
+        .client_load_state = ClientLoadState::kReady,
+        .web_client_state = mojom::WebClientState::kResponsive,
+        .guest_state = std::nullopt,
+        .panel_visible = false,
+    });
+    metrics.RecordStarted();
+    metrics.RecordSuccess(GlicTaskType::kWaitForClientReady);
+
+    auto terminated = capture.GetEvents("InvokeTerminated");
+    ASSERT_EQ(terminated.size(), 1u);
+    EXPECT_EQ(GetIntMetric(*terminated[0], "ClientLoadState"), kReadyWireValue);
+    EXPECT_EQ(GetIntMetric(*terminated[0], "WebClientState"), 2);
+    EXPECT_EQ(GetIntMetric(*terminated[0], "GuestState"), std::nullopt);
+    EXPECT_EQ(GetIntMetric(*terminated[0], "PanelVisible"), 0);
+  }
+}
+
+TEST(GlicInvokeMetricsTest, WebClientStateWireValuesAreStable) {
+  const struct {
+    mojom::WebClientState state;
+    int wire_value;
+  } kCases[] = {
+      {mojom::WebClientState::kUninitialized, 0},
+      {mojom::WebClientState::kWarmed, 1},
+      {mojom::WebClientState::kResponsive, 2},
+      {mojom::WebClientState::kUnresponsive, 3},
+      {mojom::WebClientState::kError, 4},
+  };
+  static_assert(std::size(kCases) ==
+                static_cast<size_t>(mojom::WebClientState::kMaxValue) + 1);
+  for (const auto& test_case : kCases) {
+    SCOPED_TRACE(static_cast<int>(test_case.state));
+    ScopedStructuredEventCapture capture;
+    GlicInvokeMetrics metrics(mojom::InvocationSource::kOsButton);
+    metrics.SetTerminalState(GlicInvokeTerminalState{
+        .web_client_state = test_case.state,
+    });
+    metrics.RecordError(GlicInvokeError::kTimeout,
+                        GlicTaskType::kWaitForClientReady);
+
+    auto events = capture.GetEvents("InvokeTerminated");
+    ASSERT_EQ(events.size(), 1u);
+    EXPECT_EQ(GetIntMetric(*events[0], "WebClientState"), test_case.wire_value);
+  }
+}
+
+TEST(GlicInvokeMetricsTest, GuestStateWireValuesAreStable) {
+  const struct {
+    GuestState guest_state;
+    int wire_value;
+  } kCases[] = {
+      {GuestState::kLoading, 0},
+      {GuestState::kReady, 1},
+      {GuestState::kLogin, 2},
+      {GuestState::kGuestError, 3},
+      {GuestState::kSecurityInterstitial, 4},
+  };
+  for (const auto& test_case : kCases) {
+    SCOPED_TRACE(static_cast<int>(test_case.guest_state));
+    ScopedStructuredEventCapture capture;
+    GlicInvokeMetrics metrics(mojom::InvocationSource::kOsButton);
+    metrics.SetTerminalState(GlicInvokeTerminalState{
+        .guest_state = test_case.guest_state,
+    });
+    metrics.RecordError(GlicInvokeError::kTimeout,
+                        GlicTaskType::kWaitForClientReady);
+
+    auto events = capture.GetEvents("InvokeTerminated");
+    ASSERT_EQ(events.size(), 1u);
+    EXPECT_EQ(GetIntMetric(*events[0], "GuestState"), test_case.wire_value);
+  }
+}
+
+// Terminal state is captured when a started invocation ends, so an invocation
+// rejected before starting has none to report.
+TEST(GlicInvokeMetricsTest, RejectedInvocationTerminatedOmitsTerminalState) {
+  ScopedStructuredEventCapture capture;
+  GlicInvokeMetrics metrics(mojom::InvocationSource::kOsButton);
+  metrics.RecordError(GlicInvokeError::kProfileNotEnabled);
+
+  auto events = capture.GetEvents("InvokeTerminated");
+  ASSERT_EQ(events.size(), 1u);
+  EXPECT_EQ(GetIntMetric(*events[0], "ClientLoadState"), std::nullopt);
+  EXPECT_EQ(GetIntMetric(*events[0], "WebClientState"), std::nullopt);
+  EXPECT_EQ(GetIntMetric(*events[0], "GuestState"), std::nullopt);
+  EXPECT_EQ(GetIntMetric(*events[0], "PanelVisible"), std::nullopt);
+}
+
 #endif  // BUILDFLAG(STRUCTURED_METRICS_ENABLED)
 
 // The CUI tracker handed to the metrics resolves with the invocation's

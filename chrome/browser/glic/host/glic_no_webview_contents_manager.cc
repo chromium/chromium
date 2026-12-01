@@ -813,6 +813,10 @@ GlicNoWebviewContentsManager::RegisterNativeLoadingChangedCallback(
   return native_loading_changed_callbacks_.Add(std::move(callback));
 }
 
+std::optional<GuestState> GlicNoWebviewContentsManager::GetGuestState() const {
+  return guest_state_.get();
+}
+
 GlicWebClientManager& GlicNoWebviewContentsManager::web_client_manager() {
   return web_client_manager_;
 }
@@ -849,7 +853,7 @@ void GlicNoWebviewContentsManager::SetErrorCallback(
 
 void GlicNoWebviewContentsManager::WaitForLoad(
     base::OnceCallback<void(bool failed)> callback) {
-  const mojom::WebClientState state = web_client_state();
+  const mojom::WebClientState state = web_client_manager_.web_client_state();
   if (state == mojom::WebClientState::kResponsive ||
       state == mojom::WebClientState::kUnresponsive) {
     std::move(callback).Run(/*failed=*/false);
@@ -866,7 +870,7 @@ void GlicNoWebviewContentsManager::ResolvePendingWaitForLoadCallbacks() {
   if (pending_wait_for_load_callbacks_.empty()) {
     return;
   }
-  const mojom::WebClientState state = web_client_state();
+  const mojom::WebClientState state = web_client_manager_.web_client_state();
   const bool is_ready = state == mojom::WebClientState::kResponsive ||
                         state == mojom::WebClientState::kUnresponsive;
   const bool is_failed = HasClientLoadFailed();
@@ -979,12 +983,6 @@ GlicNoWebviewContentsManager::CalculateDesiredState() const {
   return DisplayState::kShowingOverlay;
 }
 
-mojom::WebClientState GlicNoWebviewContentsManager::web_client_state() const {
-  GlicWebClientAccess* access = web_client_manager_.web_client_access();
-  return access ? access->web_client_state()
-                : mojom::WebClientState::kUninitialized;
-}
-
 bool GlicNoWebviewContentsManager::HasClientLoadFailed() const {
   return CurrentClientLoadErrorReason().has_value();
 }
@@ -996,7 +994,7 @@ GlicNoWebviewContentsManager::CurrentClientLoadErrorReason() const {
   if (error_type_->has_value()) {
     return error_reason_;
   }
-  if (web_client_state() == mojom::WebClientState::kError) {
+  if (web_client_manager_.web_client_state() == mojom::WebClientState::kError) {
     return ClientLoadErrorReason::kClientError;
   }
   if (guest_state_ == GuestState::kGuestError) {

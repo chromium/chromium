@@ -156,6 +156,10 @@ class GlicWebClientManager : public PrimaryMainFrameNavigationTracker {
     return web_client_owned_ != nullptr ||
            pending_web_client_receiver_.is_valid();
   }
+  // The state of the web client, or `kUninitialized` if there is none. Unlike
+  // `web_client_access()`, this covers a client that was created but has not
+  // finished initializing (`kWarmed`).
+  mojom::WebClientState web_client_state() const;
   bool has_pending_web_client_receiver_for_testing() const {
     return pending_web_client_receiver_.is_valid();
   }

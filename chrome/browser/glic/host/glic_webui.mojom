@@ -66,6 +66,7 @@ interface PreloadPage {
   WebClientStateChanged(WebClientState state);
 };
 
+// LINT.IfChange(WebClientState)
 // State of the web client running inside the webview.
 enum WebClientState {
   kUninitialized,
@@ -81,6 +82,9 @@ enum WebClientState {
   kError,
 };
 
+// LINT.ThenChange(//tools/metrics/structured/sync/structured.xml,//chrome/browser/glic/service/metrics/glic_invoke_metrics.cc:ToStructuredWebClientState)
+
+// How a guest navigation was classified.
 enum GuestPageType {
   kRegular = 0,
   kLogin = 1,

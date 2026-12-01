@@ -28,13 +28,17 @@
 #include "chrome/browser/glic/test_support/fake_web_contents_manager.h"
 #include "chrome/browser/glic/test_support/glic_api_test_passkeys.h"
 #include "chrome/browser/glic/test_support/mock_glic_keyed_service.h"
+#include "chrome/browser/glic/test_support/structured_metrics_test_util.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/base/testing_profile_manager.h"
+#include "components/metrics/structured/buildflags/buildflags.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_web_contents_factory.h"
+#include "mojo/public/cpp/bindings/pending_receiver.h"
+#include "mojo/public/cpp/bindings/remote.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
 
@@ -371,6 +375,47 @@ TEST_F(GlicInvocationHandleTest, RejectedInvocationReturnsEmptyHandle) {
   handle.Cancel();
   EXPECT_EQ(error_future.Get(), GlicInvokeError::kInvalidConversationId);
 }
+
+#if BUILDFLAG(STRUCTURED_METRICS_ENABLED)
+// A started invocation records the state of a client that was created but
+// never finished initializing, behind a guest login page.
+TEST_F(GlicInvocationHandleTest, InvokeTerminatedCapturesHostState) {
+  ScopedStructuredEventCapture capture;
+  base::test::TestFuture<GlicInvokeError> error_future;
+  GlicInvocationHandle handle = StartHiddenClientInvoke(
+      primary_tab_->tab, NewConversation{},
+      /*supersede_if_in_progress=*/false, error_future.GetCallback());
+  ASSERT_TRUE(handle);
+  auto* instance = static_cast<GlicInstanceImpl*>(handle.instance().get());
+  ASSERT_TRUE(instance);
+  Host& host = instance->host();
+  static_cast<FakeWebContentsManager*>(host.contents_manager())
+      ->set_guest_state(GuestState::kLogin);
+
+  mojo::Remote<mojom::WebClientHandler> handler_remote;
+  host.CreateWebClient(handler_remote.BindNewPipeAndPassReceiver());
+  mojo::PendingReceiver<mojom::WebClient> client_receiver;
+  base::test::TestFuture<mojom::WebClientInitialStatePtr> created_future;
+  handler_remote->WebClientCreated(
+      client_receiver.InitWithNewPipeAndPassRemote(),
+      created_future.GetCallback());
+  ASSERT_TRUE(created_future.Wait());
+
+  // The client is created but has not completed the initialize() handshake.
+  EXPECT_EQ(host.web_client_state(), mojom::WebClientState::kWarmed);
+  EXPECT_FALSE(host.IsWebClientConnected());
+
+  handle.Cancel();
+  EXPECT_EQ(error_future.Get(), GlicInvokeError::kCancelled);
+
+  auto terminated = capture.GetEvents("InvokeTerminated");
+  ASSERT_EQ(terminated.size(), 1u);
+  EXPECT_EQ(GetIntMetric(*terminated[0], "ClientLoadState"), 0);  // LOADING
+  EXPECT_EQ(GetIntMetric(*terminated[0], "WebClientState"), 1);   // WARMED
+  EXPECT_EQ(GetIntMetric(*terminated[0], "GuestState"), 2);       // LOGIN
+  EXPECT_EQ(GetIntMetric(*terminated[0], "PanelVisible"), 0);
+}
+#endif  // BUILDFLAG(STRUCTURED_METRICS_ENABLED)
 
 }  // namespace
 }  // namespace glic

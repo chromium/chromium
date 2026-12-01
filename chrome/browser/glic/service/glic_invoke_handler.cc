@@ -186,6 +186,16 @@ std::string_view ClientLoadErrorReasonToDiagnosticString(
 }
 // LINT.ThenChange(//chrome/browser/glic/glic_enums.h:ClientLoadErrorReason)
 
+GlicInvokeTerminalState CaptureTerminalState(GlicInstanceImpl& instance) {
+  const Host& host = instance.host();
+  return GlicInvokeTerminalState{
+      .client_load_state = host.client_load_state(),
+      .web_client_state = host.web_client_state(),
+      .guest_state = host.GetGuestState(),
+      .panel_visible = instance.IsShowing(),
+  };
+}
+
 }  // namespace
 
 std::string FormatInvokeDiagnosticInfo(
@@ -683,6 +693,7 @@ void GlicInvokeHandler::OnSuccess() {
     metrics_->SetClientLoadErrorReason(
         *instance_->host().client_load_error_reason());
   }
+  metrics_->SetTerminalState(CaptureTerminalState(*instance_));
   metrics_->RecordSuccess(GetLastActiveTaskType());
   instance_->instance_metrics().SetActiveInvocationId(std::nullopt);
 
@@ -724,6 +735,7 @@ void GlicInvokeHandler::OnError(GlicInvokeError error) {
   if (client_load_error_reason.has_value()) {
     metrics_->SetClientLoadErrorReason(*client_load_error_reason);
   }
+  metrics_->SetTerminalState(CaptureTerminalState(*instance_));
   metrics_->RecordError(error, last_active_task);
   instance_->instance_metrics().SetActiveInvocationId(std::nullopt);
 

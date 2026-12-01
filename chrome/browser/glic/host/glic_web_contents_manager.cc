@@ -20,4 +20,8 @@ void GlicWebContentsManager::OnHostNativeLoadingChanged(bool is_showing) {}
 
 void GlicWebContentsManager::OnProviderSwitchNoticeCleared() {}
 
+std::optional<GuestState> GlicWebContentsManager::GetGuestState() const {
+  return std::nullopt;
+}
+
 }  // namespace glic

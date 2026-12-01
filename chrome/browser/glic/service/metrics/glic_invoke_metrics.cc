@@ -64,6 +64,49 @@ ToStructuredClientLoadState(ClientLoadState state) {
   }
 }
 
+// As above, for mojom::WebClientState.
+// LINT.IfChange(ToStructuredWebClientState)
+metrics::structured::events::v2::glic::GlicWebClientState
+ToStructuredWebClientState(mojom::WebClientState state) {
+  using StructuredWebClientState =
+      metrics::structured::events::v2::glic::GlicWebClientState;
+  switch (state) {
+    case mojom::WebClientState::kUninitialized:
+      return StructuredWebClientState::UNINITIALIZED;
+    case mojom::WebClientState::kWarmed:
+      return StructuredWebClientState::WARMED;
+    case mojom::WebClientState::kResponsive:
+      return StructuredWebClientState::RESPONSIVE;
+    case mojom::WebClientState::kUnresponsive:
+      return StructuredWebClientState::UNRESPONSIVE;
+    case mojom::WebClientState::kError:
+      // Not ERROR: that is a macro on Windows (see base/logging.h).
+      return StructuredWebClientState::CLIENT_ERROR;
+  }
+}
+// LINT.ThenChange(//chrome/browser/glic/host/glic_webui.mojom:WebClientState,//tools/metrics/structured/sync/structured.xml)
+
+// As above, for GuestState.
+// LINT.IfChange(ToStructuredGuestState)
+metrics::structured::events::v2::glic::GlicGuestState ToStructuredGuestState(
+    GuestState state) {
+  using StructuredGuestState =
+      metrics::structured::events::v2::glic::GlicGuestState;
+  switch (state) {
+    case GuestState::kLoading:
+      return StructuredGuestState::LOADING;
+    case GuestState::kReady:
+      return StructuredGuestState::READY;
+    case GuestState::kLogin:
+      return StructuredGuestState::LOGIN;
+    case GuestState::kGuestError:
+      return StructuredGuestState::GUEST_ERROR;
+    case GuestState::kSecurityInterstitial:
+      return StructuredGuestState::SECURITY_INTERSTITIAL;
+  }
+}
+// LINT.ThenChange(//chrome/browser/glic/glic_enums.h:GuestState,//tools/metrics/structured/sync/structured.xml)
+
 metrics::structured::events::v2::glic::GlicInvokeEntryPath
 ToStructuredEntryPath(GlicInvokeEntryPath entry_path) {
   using StructuredEntryPath =
@@ -150,6 +193,20 @@ void SetTerminatedFreMetrics(
       .SetFreStatusAtStart(
           ToStructuredFreStatus(fre_state.preexisting_fre_status))
       .SetWaitsForFre(fre_state.waits_for_fre ? 1 : 0);
+}
+
+void SetTerminatedHostMetrics(
+    metrics::structured::events::v2::glic::InvokeTerminated& event,
+    const GlicInvokeTerminalState& terminal_state) {
+  event
+      .SetClientLoadState(
+          ToStructuredClientLoadState(terminal_state.client_load_state))
+      .SetWebClientState(
+          ToStructuredWebClientState(terminal_state.web_client_state))
+      .SetPanelVisible(terminal_state.panel_visible ? 1 : 0);
+  if (terminal_state.guest_state.has_value()) {
+    event.SetGuestState(ToStructuredGuestState(*terminal_state.guest_state));
+  }
 }
 #endif
 
@@ -325,6 +382,9 @@ void GlicInvokeMetrics::RecordTerminated(
   }
   if (fre_state_at_start_.has_value()) {
     SetTerminatedFreMetrics(event, *fre_state_at_start_);
+  }
+  if (terminal_state_.has_value()) {
+    SetTerminatedHostMetrics(event, *terminal_state_);
   }
   metrics::structured::StructuredMetricsClient::Record(std::move(event));
 #endif

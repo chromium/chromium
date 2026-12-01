@@ -12,6 +12,7 @@
 #include "base/time/time.h"
 #include "chrome/browser/glic/glic_enums.h"
 #include "chrome/browser/glic/host/glic.mojom-forward.h"
+#include "chrome/browser/glic/host/glic_webui.mojom-shared.h"
 #include "chrome/browser/glic/public/glic_invoke_options.h"
 #include "components/glic/glic_pref_names.h"
 
@@ -75,6 +76,18 @@ struct GlicInvokeFreState {
   bool waits_for_fre = false;
 };
 
+// Snapshot of the targeted instance's host and panel state when a started
+// invocation terminates. Recorded on InvokeTerminated so timeouts and failures
+// can be attributed without a join; absent for invocations rejected before
+// they start.
+struct GlicInvokeTerminalState {
+  ClientLoadState client_load_state = ClientLoadState::kLoading;
+  mojom::WebClientState web_client_state =
+      mojom::WebClientState::kUninitialized;
+  std::optional<GuestState> guest_state;
+  bool panel_visible = false;
+};
+
 class GlicInvokeMetrics {
  public:
   explicit GlicInvokeMetrics(mojom::InvocationSource source);
@@ -114,6 +127,12 @@ class GlicInvokeMetrics {
   // InvokeTerminated); absent for invocations rejected before they start.
   void SetFreStateAtStart(const GlicInvokeFreState& fre_state) {
     fre_state_at_start_ = fre_state;
+  }
+  // The targeted instance's host and panel state when a started invocation
+  // terminates. Attached to InvokeTerminated; absent for invocations rejected
+  // before they start.
+  void SetTerminalState(const GlicInvokeTerminalState& terminal_state) {
+    terminal_state_ = terminal_state;
   }
 
   // A CUI tracker to resolve with the invocation's outcome: kSuccess on
@@ -163,6 +182,7 @@ class GlicInvokeMetrics {
   std::optional<ClientLoadState> client_load_state_at_start_;
   std::optional<ClientLoadErrorReason> client_load_error_reason_;
   std::optional<GlicInvokeFreState> fre_state_at_start_;
+  std::optional<GlicInvokeTerminalState> terminal_state_;
   GlicInvokeEntryPath entry_path_ = GlicInvokeEntryPath::kUnknown;
   std::unique_ptr<GlicCuiTracker> cui_tracker_;
 };

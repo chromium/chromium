@@ -575,6 +575,11 @@ content::WebContents* GlicWebClientManager::web_client_contents() const {
   return web_contents();
 }
 
+mojom::WebClientState GlicWebClientManager::web_client_state() const {
+  return web_client_owned_ ? web_client_owned_->web_client_state()
+                           : mojom::WebClientState::kUninitialized;
+}
+
 void GlicWebClientManager::SetPendingWebClientReceiver(
     mojo::PendingReceiver<glic::mojom::WebClientHandler> web_client_receiver) {
   consecutive_guest_canonicalizations_ = 0;

@@ -368,7 +368,14 @@ class Host : public GlicSharingManagerProvider {
   // This transitions to false after PanelWasClosed() is called.
   bool IsPrimaryClientOpen() const;
 
+  // The state of the web client, or `kUninitialized` if there is none. This is
+  // `kWarmed` between `WebClientCreated()` and `WebClientInitialized()`, while
+  // `IsWebClientConnected()` is still false.
   mojom::WebClientState web_client_state() const;
+
+  // What the guest is showing, or `std::nullopt` if the host is hibernated or
+  // its contents manager does not track it.
+  std::optional<GuestState> GetGuestState() const;
 
   // Whether the primary web client is connected. Guaranteed not to be true
   // until the initialize() handshake has completed.
