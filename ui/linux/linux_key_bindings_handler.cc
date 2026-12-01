@@ -5,6 +5,7 @@
 #include "ui/linux/linux_key_bindings_handler.h"
 
 #include <memory>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -19,6 +20,11 @@
 #if defined(USE_GSETTINGS)
 #include <gio/gio.h>
 
+#include "base/environment.h"
+#include "base/files/file_path.h"
+#include "base/files/file_util.h"
+#include "base/nix/xdg_util.h"
+#include "base/task/thread_pool.h"
 #include "ui/base/glib/gsettings.h"
 #endif
 
@@ -79,11 +85,44 @@ constexpr auto kEmacsBindings = base::MakeFixedFlatMap<KeyWithMods,
     {{KeyboardCode::VKEY_OEM_2, EF_CONTROL_DOWN}, TextEditCommand::UNDO},
 });
 
+#if defined(USE_GSETTINGS)
+// GTK3 also reads the key theme from gtk-3.0/settings.ini, which is how it is
+// usually configured outside of GNOME (e.g. on KDE).
+bool IsEmacsThemeInSettingsIni() {
+  auto env = base::Environment::Create();
+  base::FilePath path =
+      base::nix::GetXDGDirectory(env.get(), base::nix::kXdgConfigHomeEnvVar,
+                                 base::nix::kDotConfigDir)
+          .Append("gtk-3.0")
+          .Append("settings.ini");
+  std::string contents;
+  if (!base::ReadFileToString(path, &contents)) {
+    return false;
+  }
+  std::unique_ptr<GKeyFile, decltype(&g_key_file_unref)> key_file(
+      g_key_file_new(), &g_key_file_unref);
+  if (!g_key_file_load_from_data(key_file.get(), contents.data(),
+                                 contents.size(), G_KEY_FILE_NONE, nullptr)) {
+    return false;
+  }
+  std::unique_ptr<gchar, decltype(&g_free)> key_theme(
+      g_key_file_get_string(key_file.get(), "Settings", "gtk-key-theme-name",
+                            nullptr),
+      &g_free);
+  return key_theme && std::string_view(key_theme.get()) == kEmacsKeyTheme;
+}
+#endif
 }  // namespace
 
 #if defined(USE_GSETTINGS)
 LinuxKeyBindingsHandler::LinuxKeyBindingsHandler()
-    : LinuxKeyBindingsHandler(GSettingsNew(kDesktopInterface)) {}
+    : LinuxKeyBindingsHandler(GSettingsNew(kDesktopInterface)) {
+  base::ThreadPool::PostTaskAndReplyWithResult(
+      FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
+      base::BindOnce(&IsEmacsThemeInSettingsIni),
+      base::BindOnce(&LinuxKeyBindingsHandler::OnSettingsIniRead,
+                     weak_factory_.GetWeakPtr()));
+}
 
 LinuxKeyBindingsHandler::LinuxKeyBindingsHandler(
     ScopedGObject<GSettings> settings)
@@ -110,7 +149,7 @@ TextEditCommand LinuxKeyBindingsHandler::MatchEvent(const Event& event) {
   }
   const KeyEvent* key_event = event.AsKeyEvent();
 
-  if (!emacs_theme_ || key_event->is_char()) {
+  if (!(emacs_theme_ || settings_ini_emacs_theme_) || key_event->is_char()) {
     return TextEditCommand::INVALID_COMMAND;
   }
 
@@ -137,6 +176,10 @@ void LinuxKeyBindingsHandler::OnSettingsChanged(GSettings* settings,
     return;
   }
   emacs_theme_ = (std::string_view(key_theme.get()) == kEmacsKeyTheme);
+}
+
+void LinuxKeyBindingsHandler::OnSettingsIniRead(bool emacs_theme) {
+  settings_ini_emacs_theme_ = emacs_theme;
 }
 #endif
 

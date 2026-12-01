@@ -8,6 +8,12 @@
 #include <memory>
 #include <utility>
 
+#include "base/files/file_path.h"
+#include "base/files/file_util.h"
+#include "base/files/scoped_temp_dir.h"
+#include "base/scoped_environment_variable_override.h"
+#include "base/test/run_until.h"
+#include "base/test/task_environment.h"
 #include "base/time/time.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/ime/text_edit_commands.h"
@@ -57,6 +63,7 @@ ScopedGObject<GSettings> CreateMemorySettings(const char* schema_id) {
 }  // namespace
 
 TEST(LinuxKeyBindingsHandlerTest, DefaultConstructorSmoke) {
+  base::test::TaskEnvironment task_environment;
   LinuxKeyBindingsHandler handler;
   MouseEvent mouse_event(EventType::kMousePressed, gfx::Point(), gfx::Point(),
                          base::TimeTicks(), EF_NONE, EF_NONE);
@@ -203,6 +210,26 @@ TEST(LinuxKeyBindingsHandlerTest, SchemaMissingKeyHandledGracefully) {
   LinuxKeyBindingsHandler handler(std::move(other_settings));
   EXPECT_EQ(handler.MatchEvent(MakeKeyPress(VKEY_A, EF_CONTROL_DOWN)),
             TextEditCommand::INVALID_COMMAND);
+}
+
+// The key theme can also be set in gtk-3.0/settings.ini, which is common on
+// non-GNOME desktops such as KDE (crbug.com/40279679).
+TEST(LinuxKeyBindingsHandlerTest, EmacsThemeFromSettingsIni) {
+  base::test::TaskEnvironment task_environment;
+  base::ScopedTempDir config_dir;
+  ASSERT_TRUE(config_dir.CreateUniqueTempDir());
+  base::FilePath gtk_dir = config_dir.GetPath().Append("gtk-3.0");
+  ASSERT_TRUE(base::CreateDirectory(gtk_dir));
+  ASSERT_TRUE(base::WriteFile(gtk_dir.Append("settings.ini"),
+                              "[Settings]\ngtk-key-theme-name=Emacs\n"));
+  base::ScopedEnvironmentVariableOverride xdg_config_home(
+      "XDG_CONFIG_HOME", config_dir.GetPath().value());
+
+  LinuxKeyBindingsHandler handler;
+  EXPECT_TRUE(base::test::RunUntil([&] {
+    return handler.MatchEvent(MakeKeyPress(VKEY_U, EF_CONTROL_DOWN)) ==
+           TextEditCommand::DELETE_TO_BEGINNING_OF_LINE;
+  }));
 }
 #endif  // defined(USE_GSETTINGS)
 

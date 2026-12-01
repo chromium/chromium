@@ -34,9 +34,13 @@ class LinuxKeyBindingsHandler {
   TextEditCommand MatchEvent(const Event& event);
 
  private:
+  // Whether GSettings sets the Emacs key theme.
   bool emacs_theme_ = false;
+  // Whether gtk-3.0/settings.ini sets the Emacs key theme.
+  bool settings_ini_emacs_theme_ = false;
 #if defined(USE_GSETTINGS)
   void OnSettingsChanged(GSettings* settings, const char* key);
+  void OnSettingsIniRead(bool emacs_theme);
 
   ScopedGObject<GSettings> settings_;
   ScopedGSignal signal_;
