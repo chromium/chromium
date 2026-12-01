@@ -19107,26 +19107,6 @@
             ]
         }
     ],
-    "SkipImageClassificationScoringForNonPageLoadTriggers": [
-        {
-            "platforms": [
-                "android",
-                "android_desktop",
-                "chromeos",
-                "linux",
-                "mac",
-                "windows"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled",
-                    "enable_features": [
-                        "SkipImageClassificationScoringForNonPageLoadTriggers"
-                    ]
-                }
-            ]
-        }
-    ],
     "SkipInitialForcedScrollbar": [
         {
             "platforms": [
