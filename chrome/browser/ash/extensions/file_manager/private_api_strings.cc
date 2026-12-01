@@ -8,10 +8,14 @@
 #include <utility>
 
 #include "base/check_deref.h"
+#include "base/i18n/language_tag.h"
+#include "base/i18n/tag_converters.h"
 #include "base/values.h"
 #include "chrome/browser/ash/file_manager/file_manager_string_util.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/global_features.h"
 #include "chrome/browser/profiles/profile.h"
+#include "components/application_locale_storage/application_locale_storage.h"
 #include "extensions/common/extension_l10n_util.h"
 
 namespace extensions {
@@ -23,12 +27,16 @@ FileManagerPrivateGetStringsFunction::~FileManagerPrivateGetStringsFunction() =
     default;
 
 ExtensionFunction::ResponseAction FileManagerPrivateGetStringsFunction::Run() {
-  // TODO(crbug.com/404131876): Remove g_browser_process usage.
-  const std::string& application_locale =
-      g_browser_process->GetApplicationLocale();
+  const base::i18n::LanguageTag& application_locale =
+      g_browser_process->GetFeatures()->application_locale_storage()->GetTag();
   base::DictValue dict = GetFileManagerStrings(application_locale);
 
-  const std::string locale = extension_l10n_util::CurrentLocaleOrDefault();
+  // TODO(danft): Have extension_l10n_util::CurrentLocaleOrDefault() return a
+  // base::i18n::LanguageTag.
+  const base::i18n::LanguageTag locale =
+      base::i18n::GetLanguageTagFromString(
+          extension_l10n_util::CurrentLocaleOrDefault())
+          .value_or(base::i18n::GetKnownLanguageTag("und"));
   AddFileManagerFeatureStrings(
       locale, application_locale,
       CHECK_DEREF(g_browser_process->variations_service()),

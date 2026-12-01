@@ -53,6 +53,10 @@ specific_include_rules = {
     "+chrome/browser/ui/views/select_file_dialog_extension/select_file_dialog_extension.h",
   ],
 
+  "private_api_strings\\.cc": [
+    "+chrome/browser/global_features.h",
+  ],
+
   "select_file_dialog_extension_user_data\\.cc" : [
     "+chrome/browser/ui/views/select_file_dialog_extension/select_file_dialog_extension.h",
   ],

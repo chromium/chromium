@@ -6,6 +6,9 @@
 
 #include <math.h>
 
+#include <string>
+#include <string_view>
+
 #include "ash/constants/ash_features.h"
 #include "ash/strings/grit/ash_strings.h"
 #include "ash/system/time/calendar_utils.h"
@@ -13,6 +16,7 @@
 #include "base/check_deref.h"
 #include "base/containers/fixed_flat_set.h"
 #include "base/feature_list.h"
+#include "base/i18n/language_tag.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
@@ -90,7 +94,12 @@ const int kNoActionForFileHelpNumber = 1700055;
 
 // Supported locales of Google One offer banner.
 constexpr auto kGoogleOneOfferBannerSupportedLocales =
-    base::MakeFixedFlatSet<std::string>({"en-US", "en-GB", "en-AU", "en-CA"});
+    base::MakeFixedFlatSet<base::i18n::LanguageTag>({
+        base::i18n::GetKnownLanguageTag("en-US"),
+        base::i18n::GetKnownLanguageTag("en-GB"),
+        base::i18n::GetKnownLanguageTag("en-AU"),
+        base::i18n::GetKnownLanguageTag("en-CA"),
+    });
 
 // Supported countries of Google One offer banner.
 constexpr auto kGoogleOneOfferBannerSupportedCountries =
@@ -1099,7 +1108,7 @@ void AddStringsGeneric(base::DictValue* dict) {
 #undef SET_STRING
 
 bool IsEligibleAndEnabledGoogleOneOfferFilesBanner(
-    const std::string& application_locale,
+    const base::i18n::LanguageTag& application_locale,
     const variations::VariationsService& variations_service,
     const user_manager::User& user) {
   // Google One offer is for a device, not for an account. Do not show a banner
@@ -1199,7 +1208,8 @@ void AddStringsForSkyVault(base::DictValue* dict) {
 
 }  // namespace
 
-base::DictValue GetFileManagerStrings(const std::string& application_locale) {
+base::DictValue GetFileManagerStrings(
+    const base::i18n::LanguageTag& application_locale) {
   base::DictValue dict;
 
   AddStringsForDrive(&dict);
@@ -1238,7 +1248,10 @@ base::DictValue GetFileManagerStrings(const std::string& application_locale) {
            base::StringPrintf(kHelpURLFormat, kNoActionForFileHelpNumber));
   dict.Set("DLP_HELP_URL", policy::dlp::kDlpLearnMoreUrl);
 
-  webui::SetLoadTimeDataDefaults(application_locale, &dict);
+  // TODO(danft): Migrate webui::SetLoadTimeDataDefaults() to take a
+  // base::i18n::LanguageTag.
+  webui::SetLoadTimeDataDefaults(std::string(application_locale.tag_string()),
+                                 &dict);
 
   return dict;
 }
@@ -1280,8 +1293,8 @@ int GetLocaleBasedWeekStart() {
 }
 
 void AddFileManagerFeatureStrings(
-    const std::string& ui_locale,
-    const std::string& application_locale,
+    const base::i18n::LanguageTag& ui_locale,
+    const base::i18n::LanguageTag& application_locale,
     const variations::VariationsService& variations_service,
     Profile* profile,
     base::DictValue* dict) {
@@ -1326,7 +1339,7 @@ void AddFileManagerFeatureStrings(
   AddStringsForVms(profile, dict);
 
   // Lastly, set UI_LOCALE and locale-dependent settings.
-  dict->Set("UI_LOCALE", ui_locale);
+  dict->Set("UI_LOCALE", ui_locale.tag_string());
   dict->Set("WEEK_START_FROM", GetLocaleBasedWeekStart());
 
   // ELIGIBLE_AND_ENABLED_GOOGLE_ONE_OFFER_FILES_BANNER does additional checks

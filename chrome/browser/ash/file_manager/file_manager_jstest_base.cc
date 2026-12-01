@@ -9,6 +9,7 @@
 #include "ash/webui/file_manager/resources/grit/file_manager_swa_resources_map.h"
 #include "ash/webui/file_manager/url_constants.h"
 #include "base/check_deref.h"
+#include "base/i18n/language_tag.h"
 #include "base/path_service.h"
 #include "base/strings/strcat.h"
 #include "chrome/browser/ash/file_manager/file_manager_string_util.h"
@@ -68,13 +69,13 @@ class FileManagerTestWebUIProvider
     ash::file_manager::AddFilesAppResources(files_swa_source,
                                             kFileManagerGenResources);
 
-    const std::string application_locale(g_browser_process->GetFeatures()
-                                             ->application_locale_storage()
-                                             ->GetTag()
-                                             .tag_string());
+    const base::i18n::LanguageTag& application_locale =
+        g_browser_process->GetFeatures()
+            ->application_locale_storage()
+            ->GetTag();
     dict_ = GetFileManagerStrings(application_locale);
     AddFileManagerFeatureStrings(
-        "en-US", application_locale,
+        base::i18n::GetKnownLanguageTag("en-US"), application_locale,
         CHECK_DEREF(g_browser_process->variations_service()),
         Profile::FromWebUI(web_ui), &dict_);
     files_swa_source->AddLocalizedStrings(dict_);

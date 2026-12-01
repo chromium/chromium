@@ -43,8 +43,11 @@
 #include "ash/keyboard/ui/resources/keyboard_resource_util.h"
 #include "ash/webui/file_manager/untrusted_resources/grit/file_manager_untrusted_resources_map.h"
 #include "base/command_line.h"
+#include "base/i18n/language_tag.h"
 #include "chrome/browser/ash/file_manager/file_manager_string_util.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/global_features.h"
+#include "components/application_locale_storage/application_locale_storage.h"
 #include "ui/file_manager/grit/file_manager_gen_resources_map.h"
 #include "ui/file_manager/grit/file_manager_resources_map.h"
 
@@ -174,10 +177,13 @@ ChromeComponentExtensionResourceManager::Data::Data() {
 
   // ResourceBundle and g_browser_process are not always initialized in unit
   // tests.
-  if (ui::ResourceBundle::HasSharedInstance() && g_browser_process) {
-    // TODO(crbug.com/404131876): Remove g_browser_process usage.
-    const std::string& application_locale =
-        g_browser_process->GetApplicationLocale();
+  if (ui::ResourceBundle::HasSharedInstance() && g_browser_process &&
+      g_browser_process->GetFeatures() &&
+      g_browser_process->GetFeatures()->application_locale_storage()) {
+    const base::i18n::LanguageTag& application_locale =
+        g_browser_process->GetFeatures()
+            ->application_locale_storage()
+            ->GetTag();
 
     ui::TemplateReplacements file_manager_replacements;
     ui::TemplateReplacementsFromDictionaryValue(

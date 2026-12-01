@@ -4,8 +4,6 @@
 
 #include "chrome/browser/ash/system_web_apps/apps/chrome_file_manager_ui_delegate.h"
 
-#include <string>
-
 #include "base/i18n/language_tag.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/task/sequenced_task_runner.h"
@@ -47,9 +45,8 @@ ChromeFileManagerUIDelegate::~ChromeFileManagerUIDelegate() = default;
 base::DictValue ChromeFileManagerUIDelegate::GetLoadTimeData(
     const base::i18n::LanguageTag& app_locale,
     const variations::VariationsService& variations_service) const {
-  const std::string locale(app_locale.tag_string());
-  base::DictValue dict = GetFileManagerStrings(locale);
-  AddFileManagerFeatureStrings(locale, locale, variations_service,
+  base::DictValue dict = GetFileManagerStrings(app_locale);
+  AddFileManagerFeatureStrings(app_locale, app_locale, variations_service,
                                Profile::FromWebUI(web_ui_), &dict);
   return dict;
 }

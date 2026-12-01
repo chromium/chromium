@@ -5,11 +5,13 @@
 #ifndef CHROME_BROWSER_ASH_FILE_MANAGER_FILE_MANAGER_STRING_UTIL_H_
 #define CHROME_BROWSER_ASH_FILE_MANAGER_FILE_MANAGER_STRING_UTIL_H_
 
-#include <string>
-
 #include "base/values.h"
 
 class Profile;
+
+namespace base::i18n {
+class LanguageTag;
+}  // namespace base::i18n
 
 namespace variations {
 class VariationsService;
@@ -17,7 +19,8 @@ class VariationsService;
 
 // `application_locale` should be the locale associated with
 // `g_browser_process`.
-base::DictValue GetFileManagerStrings(const std::string& application_locale);
+base::DictValue GetFileManagerStrings(
+    const base::i18n::LanguageTag& application_locale);
 
 base::DictValue GetFileManagerPluralStrings();
 
@@ -28,8 +31,8 @@ int GetLocaleBasedWeekStart();
 // `application_locale` should be the locale associated with
 // `g_browser_process`.
 void AddFileManagerFeatureStrings(
-    const std::string& ui_locale,
-    const std::string& application_locale,
+    const base::i18n::LanguageTag& ui_locale,
+    const base::i18n::LanguageTag& application_locale,
     const variations::VariationsService& variations_service,
     Profile* profile,
     base::DictValue* dict);
