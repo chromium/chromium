@@ -12,6 +12,7 @@ import androidx.annotation.VisibleForTesting;
 
 import org.chromium.base.IntentUtils;
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.components.feature_engagement.FeatureConstants;
 import org.chromium.components.feature_engagement.Tracker;
 import org.chromium.components.messages.DismissReason;
 import org.chromium.components.messages.MessageBannerProperties;
@@ -80,5 +81,6 @@ public class DefaultBrowserPromoMessageController {
         if (dismissReason == DismissReason.GESTURE) {
             mTracker.notifyEvent("default_browser_promo_messages_dismissed");
         }
+        mTracker.dismissed(FeatureConstants.DEFAULT_BROWSER_PROMO_MESSAGES);
     }
 }

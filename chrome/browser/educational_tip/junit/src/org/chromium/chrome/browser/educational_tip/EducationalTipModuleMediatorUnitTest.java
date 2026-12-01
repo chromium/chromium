@@ -338,11 +338,17 @@ public class EducationalTipModuleMediatorUnitTest {
 
         mEducationalTipModuleMediator.showModule();
         mEducationalTipModuleMediator.onViewCreated();
+        mEducationalTipModuleMediator.onViewCreated();
+        verify(mTracker).shouldTriggerHelpUi(FeatureConstants.DEFAULT_BROWSER_PROMO_MAGIC_STACK);
+        verify(mTracker, never()).dismissed(any());
         verify(mMockDefaultBrowserPromoUtils)
                 .removeListener(
                         mEducationalTipModuleMediator
                                 .getDefaultBrowserPromoTriggerStateListenerForTesting());
         verify(mMockDefaultBrowserPromoUtils).notifyDefaultBrowserPromoVisible();
+
+        mEducationalTipModuleMediator.destroy();
+        verify(mTracker).dismissed(FeatureConstants.DEFAULT_BROWSER_PROMO_MAGIC_STACK);
     }
 
     @Test
@@ -355,20 +361,50 @@ public class EducationalTipModuleMediatorUnitTest {
         mEducationalTipModuleMediator.onViewCreated();
         verify(mMockDefaultBrowserPromoUtils, never()).removeListener(any());
         verify(mMockDefaultBrowserPromoUtils, never()).notifyDefaultBrowserPromoVisible();
+
+        mEducationalTipModuleMediator.destroy();
+        verify(mTracker, never()).dismissed(any());
     }
 
     @Test
-    public void testOnViewCreated_DefaultBrowserPromo_TrackerNotInitialized() {
-        when(mTracker.isInitialized()).thenReturn(false);
+    public void testOnViewCreated_DefaultBrowserPromo_TrackerNotInitialized_ShouldDisplay() {
+        when(mTracker.shouldTriggerHelpUi(FeatureConstants.DEFAULT_BROWSER_PROMO_MAGIC_STACK))
+                .thenReturn(true);
 
-        mEducationalTipModuleMediator.showModule();
-        mEducationalTipModuleMediator.onViewCreated();
+        Callback<Boolean> onInitializedCallback = captureTrackerOnInitializedCallback();
         verify(mMockDefaultBrowserPromoUtils)
                 .removeListener(
                         mEducationalTipModuleMediator
                                 .getDefaultBrowserPromoTriggerStateListenerForTesting());
         verify(mMockDefaultBrowserPromoUtils).notifyDefaultBrowserPromoVisible();
-        verify(mTracker).addOnInitializedCallback(any());
+
+        onInitializedCallback.onResult(true);
+        verify(mTracker).shouldTriggerHelpUi(FeatureConstants.DEFAULT_BROWSER_PROMO_MAGIC_STACK);
+        verify(mTracker, never()).dismissed(any());
+
+        mEducationalTipModuleMediator.destroy();
+        verify(mTracker).dismissed(FeatureConstants.DEFAULT_BROWSER_PROMO_MAGIC_STACK);
+    }
+
+    @Test
+    public void testOnViewCreated_DefaultBrowserPromo_TrackerInitFailed() {
+        Callback<Boolean> onInitializedCallback = captureTrackerOnInitializedCallback();
+
+        onInitializedCallback.onResult(false);
+        verify(mTracker, never()).shouldTriggerHelpUi(any());
+
+        mEducationalTipModuleMediator.destroy();
+        verify(mTracker, never()).dismissed(any());
+    }
+
+    @Test
+    public void testOnViewCreated_DefaultBrowserPromo_DestroyedBeforeTrackerInit() {
+        Callback<Boolean> onInitializedCallback = captureTrackerOnInitializedCallback();
+
+        mEducationalTipModuleMediator.destroy();
+        onInitializedCallback.onResult(true);
+        verify(mTracker, never()).shouldTriggerHelpUi(any());
+        verify(mTracker, never()).dismissed(any());
     }
 
     @Test
@@ -621,5 +657,14 @@ public class EducationalTipModuleMediatorUnitTest {
 
         verify(mModuleDelegate).onDataReady(moduleType, mModel);
         verify(mModuleDelegate, never()).onDataFetchFailed(moduleType);
+    }
+
+    private Callback<Boolean> captureTrackerOnInitializedCallback() {
+        when(mTracker.isInitialized()).thenReturn(false);
+
+        mEducationalTipModuleMediator.showModule();
+        mEducationalTipModuleMediator.onViewCreated();
+        verify(mTracker).addOnInitializedCallback(mTrackerInitializedCallbackCaptor.capture());
+        return mTrackerInitializedCallbackCaptor.getValue();
     }
 }

@@ -36,6 +36,7 @@ public class DefaultBrowserPromoCard implements SettingsPromoCardProvider {
 
     private @State int mState = State.PROMO_HIDDEN;
     private @Nullable PromoCardCoordinator mCardCoordinator;
+    private boolean mIsPromoIphShowing;
 
     /**
      * Construct and initialize DefaultBrowserPromoCard view, to be added to the
@@ -56,6 +57,7 @@ public class DefaultBrowserPromoCard implements SettingsPromoCardProvider {
                         FeatureConstants.DEFAULT_BROWSER_PROMO_SETTING_CARD)) {
             mPromoUtils.notifyDefaultBrowserPromoVisible();
             mState = State.PROMO_SHOWING;
+            mIsPromoIphShowing = true;
         }
     }
 
@@ -110,6 +112,12 @@ public class DefaultBrowserPromoCard implements SettingsPromoCardProvider {
         }
     }
 
+    @Override
+    public void onDetached() {
+        dismissPromoIphIfShowing();
+        destroyCardCoordinator();
+    }
+
     private void onPromoClicked(View view) {
         mTracker.notifyEvent("default_browser_promo_setting_card_used");
         DefaultBrowserPromoMetrics.recordPromoClick(
@@ -128,8 +136,25 @@ public class DefaultBrowserPromoCard implements SettingsPromoCardProvider {
     private void setPromoHidden() {
         if (mState != State.PROMO_HIDDEN) {
             mState = State.PROMO_HIDDEN;
+            dismissPromoIphIfShowing();
             mOnDisplayStateChanged.run();
-            if (mCardCoordinator != null) mCardCoordinator.destroy();
+            destroyCardCoordinator();
+        }
+    }
+
+    /** Dismisses the default browser promo IPH in {@link Tracker} if it is currently showing. */
+    private void dismissPromoIphIfShowing() {
+        if (!mIsPromoIphShowing) return;
+
+        mTracker.dismissed(FeatureConstants.DEFAULT_BROWSER_PROMO_SETTING_CARD);
+        mIsPromoIphShowing = false;
+    }
+
+    /** Destroys the active {@link PromoCardCoordinator} if one exists. */
+    private void destroyCardCoordinator() {
+        if (mCardCoordinator != null) {
+            mCardCoordinator.destroy();
+            mCardCoordinator = null;
         }
     }
 }

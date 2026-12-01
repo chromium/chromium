@@ -57,6 +57,14 @@ public class SettingsPromoCardPreference extends Preference {
         }
     }
 
+    @Override
+    public void onDetached() {
+        super.onDetached();
+        if (mProvider != null) {
+            mProvider.onDetached();
+        }
+    }
+
     private void onPromoCardUpdated() {
         setVisible(mProvider != null && mProvider.isPromoShowing());
         notifyChanged();

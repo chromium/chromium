@@ -48,6 +48,7 @@ public class EducationalTipModuleMediator {
     private final DefaultBrowserPromoTriggerStateListener mDefaultBrowserPromoTriggerStateListener;
     private final Tracker mTracker;
     private boolean mIsNtpThemePromoShowing;
+    private boolean mIsDefaultBrowserPromoIphShowing;
 
     EducationalTipModuleMediator(
             @ModuleType int moduleType,
@@ -172,18 +173,14 @@ public class EducationalTipModuleMediator {
 
         if (mModuleType == ModuleType.DEFAULT_BROWSER_PROMO) {
             if (mTracker.isInitialized()) {
-                boolean shouldDisplay =
-                        mTracker.shouldTriggerHelpUi(
-                                FeatureConstants.DEFAULT_BROWSER_PROMO_MAGIC_STACK);
-                if (shouldDisplay) {
+                if (maybeTriggerDefaultBrowserPromoIph()) {
                     notifyDefaultBrowserPromoVisible();
                 }
             } else {
                 notifyDefaultBrowserPromoVisible();
                 mTracker.addOnInitializedCallback(
-                        _ ->
-                                mTracker.shouldTriggerHelpUi(
-                                        FeatureConstants.DEFAULT_BROWSER_PROMO_MAGIC_STACK));
+                        mCallbackController.makeCancelable(
+                                this::onTrackerInitializedForDefaultBrowserPromo));
             }
         } else if (mModuleType == ModuleType.NTP_THEME_PROMO) {
             recordNtpThemePromoShown();
@@ -235,6 +232,10 @@ public class EducationalTipModuleMediator {
             mTracker.dismissed(
                     FeatureConstants.NEW_TAB_PAGE_THEME_CUSTOMIZATION_MAGIC_STACK_FEATURE);
             mIsNtpThemePromoShowing = false;
+        }
+        if (mIsDefaultBrowserPromoIphShowing) {
+            mTracker.dismissed(FeatureConstants.DEFAULT_BROWSER_PROMO_MAGIC_STACK);
+            mIsDefaultBrowserPromoIphShowing = false;
         }
         mActionDelegate.getBottomSheetController().removeObserver(mBottomSheetObserver);
         removeDefaultBrowserPromoTriggerStateListener();
@@ -299,6 +300,30 @@ public class EducationalTipModuleMediator {
                     mCallbackController.makeCancelable(
                             () -> mModuleDelegate.removeModule(mModuleType)));
         }
+    }
+
+    /**
+     * Records the default browser promo trigger once the Feature Engagement Tracker initializes.
+     */
+    private void onTrackerInitializedForDefaultBrowserPromo(boolean success) {
+        if (!success) return;
+
+        maybeTriggerDefaultBrowserPromoIph();
+    }
+
+    /**
+     * Triggers the default browser Magic Stack IPH. Tracks when it is showing so {@link #destroy()}
+     * dismisses it.
+     */
+    private boolean maybeTriggerDefaultBrowserPromoIph() {
+        if (mIsDefaultBrowserPromoIphShowing
+                || !mTracker.shouldTriggerHelpUi(
+                        FeatureConstants.DEFAULT_BROWSER_PROMO_MAGIC_STACK)) {
+            return false;
+        }
+
+        mIsDefaultBrowserPromoIphShowing = true;
+        return true;
     }
 
     DefaultBrowserPromoTriggerStateListener getDefaultBrowserPromoTriggerStateListenerForTesting() {

@@ -44,4 +44,7 @@ public interface SettingsPromoCardProvider {
 
     /** Update the promo card content when the settings fragment is updating. (e.g. on onResume). */
     void updatePromoCard();
+
+    /** Called when the preference displaying this promo card is detached from the hierarchy. */
+    void onDetached();
 }

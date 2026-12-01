@@ -5,7 +5,8 @@
 package org.chromium.chrome.browser.ui.settings_promo_card;
 
 import static org.mockito.Mockito.any;
-import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -32,6 +33,7 @@ import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.ui.default_browser_promo.DefaultBrowserPromoMetrics.DefaultBrowserPromoSourceType;
 import org.chromium.chrome.browser.ui.default_browser_promo.DefaultBrowserPromoUtils;
+import org.chromium.components.feature_engagement.FeatureConstants;
 import org.chromium.components.feature_engagement.Tracker;
 import org.chromium.ui.base.TestActivity;
 
@@ -77,10 +79,16 @@ public class DefaultBrowserPromoCardTest {
         DefaultBrowserPromoCard card = initializePromoCard();
         Assert.assertTrue(card.isPromoShowing());
         Assert.assertNotNull(card.getView());
+        verify(mTestTracker, never()).dismissed(any());
 
         when(mMockDefaultBrowserPromoUtils.shouldShowNonRoleManagerPromo(any())).thenReturn(false);
         card.updatePromoCard();
         Assert.assertFalse(card.isPromoShowing());
+        verify(mTestTracker).dismissed(FeatureConstants.DEFAULT_BROWSER_PROMO_SETTING_CARD);
+
+        clearInvocations(mTestTracker);
+        card.onDetached();
+        verify(mTestTracker, never()).dismissed(any());
     }
 
     @Test
@@ -92,6 +100,9 @@ public class DefaultBrowserPromoCardTest {
                 new DefaultBrowserPromoCard(
                         mActivity, mMockDefaultBrowserPromoUtils, mTestTracker, () -> {});
         Assert.assertFalse(card.isPromoShowing());
+
+        card.onDetached();
+        verify(mTestTracker, never()).dismissed(any());
     }
 
     @Test
@@ -104,8 +115,26 @@ public class DefaultBrowserPromoCardTest {
         ((ImageButton) card.getView().findViewById(R.id.promo_close_button)).performClick();
 
         Assert.assertFalse(card.isPromoShowing());
-        verify(mOnDisplayChangedCallback, times(1)).run();
-        verify(mTestTracker, times(1)).notifyEvent("default_browser_promo_setting_card_dismissed");
+        verify(mOnDisplayChangedCallback).run();
+        verify(mTestTracker).notifyEvent("default_browser_promo_setting_card_dismissed");
+        verify(mTestTracker).dismissed(FeatureConstants.DEFAULT_BROWSER_PROMO_SETTING_CARD);
+    }
+
+    @Test
+    public void testOnDetached_dismissesIphOnce() {
+        when(mTestTracker.shouldTriggerHelpUi(any())).thenReturn(true);
+        when(mMockDefaultBrowserPromoUtils.shouldShowNonRoleManagerPromo(any())).thenReturn(true);
+
+        DefaultBrowserPromoCard card = initializePromoCard();
+        verify(mTestTracker, never()).dismissed(any());
+
+        card.onDetached();
+        verify(mTestTracker).dismissed(FeatureConstants.DEFAULT_BROWSER_PROMO_SETTING_CARD);
+        verify(mTestTracker, never()).notifyEvent("default_browser_promo_setting_card_dismissed");
+
+        clearInvocations(mTestTracker);
+        card.onDetached();
+        verify(mTestTracker, never()).dismissed(any());
     }
 
     @Test
@@ -123,7 +152,7 @@ public class DefaultBrowserPromoCardTest {
 
         ((Button) card.getView().findViewById(R.id.promo_primary_button)).performClick();
         Assert.assertNotNull(Shadows.shadowOf(mActivity).getNextStartedActivity());
-        verify(mTestTracker, times(1)).notifyEvent("default_browser_promo_setting_card_used");
+        verify(mTestTracker).notifyEvent("default_browser_promo_setting_card_used");
         histogramWatcher.assertExpected();
     }
 }

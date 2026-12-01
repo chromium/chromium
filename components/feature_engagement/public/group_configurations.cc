@@ -134,11 +134,12 @@ std::optional<GroupConfig> GetClientSideGroupConfig(
 
 #if BUILDFLAG(IS_ANDROID)
   if (kClankDefaultBrowserPromosGroup.name == group->name) {
-    // Default browser promos in this groups can only be shown once every seven
-    // days.
+    // Default browser promos in this group can only be shown once every seven
+    // days. Per-session limits are set on each promo instead of on the group,
+    // leaving the Magic Stack card unaffected by other IPHs in the session.
     GroupConfig config = GroupConfig();
     config.valid = true;
-    config.session_rate = Comparator(EQUAL, 0);
+    config.session_rate = kNoRestrictions;
     config.trigger = EventConfig("default_browser_promos_group_trigger",
                                  Comparator(EQUAL, 0), /*window=*/7,
                                  /*storage=*/kMaxStoragePeriod);

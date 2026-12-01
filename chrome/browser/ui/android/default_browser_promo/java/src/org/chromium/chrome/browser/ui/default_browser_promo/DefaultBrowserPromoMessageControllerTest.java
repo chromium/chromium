@@ -6,8 +6,8 @@ package org.chromium.chrome.browser.ui.default_browser_promo;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.equalTo;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.robolectric.Shadows.shadowOf;
 
@@ -30,6 +30,7 @@ import org.robolectric.shadows.ShadowActivity;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.HistogramWatcher;
+import org.chromium.components.feature_engagement.FeatureConstants;
 import org.chromium.components.feature_engagement.Tracker;
 import org.chromium.components.messages.DismissReason;
 import org.chromium.components.messages.MessageBannerProperties;
@@ -77,7 +78,7 @@ public class DefaultBrowserPromoMessageControllerTest {
 
         Intent intent = mShadowActivity.getNextStartedActivity();
         assertThat(intent.getAction(), equalTo(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS));
-        verify(mTestTracker, times(1)).notifyEvent("default_browser_promo_messages_used");
+        verify(mTestTracker).notifyEvent("default_browser_promo_messages_used");
         histogramWatcher.assertExpected();
     }
 
@@ -87,8 +88,11 @@ public class DefaultBrowserPromoMessageControllerTest {
 
         messageProperties.get(MessageBannerProperties.ON_DISMISSED).onResult(DismissReason.TIMER);
         verify(mTestTracker, never()).notifyEvent("default_browser_promo_messages_dismissed");
+        verify(mTestTracker).dismissed(FeatureConstants.DEFAULT_BROWSER_PROMO_MESSAGES);
 
+        clearInvocations(mTestTracker);
         messageProperties.get(MessageBannerProperties.ON_DISMISSED).onResult(DismissReason.GESTURE);
-        verify(mTestTracker, times(1)).notifyEvent("default_browser_promo_messages_dismissed");
+        verify(mTestTracker).notifyEvent("default_browser_promo_messages_dismissed");
+        verify(mTestTracker).dismissed(FeatureConstants.DEFAULT_BROWSER_PROMO_MESSAGES);
     }
 }

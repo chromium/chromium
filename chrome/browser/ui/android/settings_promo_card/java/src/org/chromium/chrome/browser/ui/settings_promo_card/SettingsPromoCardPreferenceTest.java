@@ -5,6 +5,8 @@
 package org.chromium.chrome.browser.ui.settings_promo_card;
 
 import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import android.app.Activity;
@@ -28,6 +30,7 @@ import org.robolectric.Robolectric;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.ui.default_browser_promo.DefaultBrowserPromoUtils;
+import org.chromium.components.feature_engagement.FeatureConstants;
 import org.chromium.components.feature_engagement.Tracker;
 import org.chromium.ui.base.TestActivity;
 
@@ -94,5 +97,20 @@ public class SettingsPromoCardPreferenceTest {
         Assert.assertFalse(
                 "Preference should be hidden after updatePreferences() when no longer eligible",
                 preference.isVisible());
+    }
+
+    @Test
+    public void testOnDetached_dismissesDefaultBrowserPromoIph() {
+        when(mTestTracker.shouldTriggerHelpUi(any())).thenReturn(true);
+        when(mMockDefaultBrowserPromoUtils.shouldShowNonRoleManagerPromo(any())).thenReturn(true);
+
+        SettingsPromoCardPreference preference =
+                new SettingsPromoCardPreference(mActivity, /* attrs= */ null);
+        preference.onDetached();
+        preference.initialize(mTestTracker);
+        verify(mTestTracker, never()).dismissed(any());
+
+        preference.onDetached();
+        verify(mTestTracker).dismissed(FeatureConstants.DEFAULT_BROWSER_PROMO_SETTING_CARD);
     }
 }
