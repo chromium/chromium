@@ -8,6 +8,8 @@
 #include <memory>
 
 #include "base/functional/callback.h"
+#include "base/time/time.h"
+#include "build/build_config.h"
 #include "content/common/content_export.h"
 #include "content/public/browser/desktop_capture.h"
 #include "content/public/browser/desktop_media_id.h"
@@ -21,6 +23,11 @@ CONTENT_EXPORT std::unique_ptr<ScreenshotCaptureRequest>
 CreateScreenshotCaptureRequest(
     DesktopMediaID source,
     base::OnceCallback<void(const ::SkBitmap&)> callback);
+
+// Internal factory that retains a native screen capture picker session.
+CONTENT_EXPORT std::unique_ptr<RetainedNativeScreenCaptureSession>
+CreateRetainedNativeScreenCaptureSession(DesktopMediaID source,
+                                         base::TimeDelta idle_timeout);
 
 // Sets a custom DesktopCapturer implementation for testing.
 CONTENT_EXPORT void SetDesktopCapturerForTesting(  // IN-TEST
@@ -38,6 +45,24 @@ using OpenNativePickerCallbackForTesting = base::RepeatingCallback<void(
 CONTENT_EXPORT void
 SetOpenNativeScreenCapturePickerCallbackForTesting(  // IN-TEST
     OpenNativePickerCallbackForTesting callback);
+
+#if !BUILDFLAG(IS_IOS)
+using RetainNativeScreenCaptureSessionCallbackForTesting =
+    base::RepeatingCallback<std::unique_ptr<RetainedNativeScreenCaptureSession>(
+        DesktopMediaID source,
+        base::TimeDelta idle_timeout)>;
+
+// Sets a custom RetainNativeScreenCaptureSession() implementation for testing.
+//
+// Preconditions (enforced via `CHECK`):
+// - Must be called on `BrowserThread::UI` whenever `BrowserThread::UI` is
+//   initialized.
+// - A non-null `callback` must not be installed while another callback is
+//   already active; pass a null callback to clear it first.
+CONTENT_EXPORT void
+SetRetainNativeScreenCaptureSessionCallbackForTesting(  // IN-TEST
+    RetainNativeScreenCaptureSessionCallbackForTesting callback);
+#endif  // !BUILDFLAG(IS_IOS)
 
 }  // namespace content::desktop_capture
 
