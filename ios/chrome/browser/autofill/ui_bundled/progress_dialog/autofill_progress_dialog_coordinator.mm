@@ -19,6 +19,7 @@
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/public/commands/autofill_commands.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
+#import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 
 @implementation AutofillProgressDialogCoordinator {
   // The model layer controller. This model controller provide access to model
@@ -59,18 +60,51 @@
       UIModalTransitionStyleCrossDissolve;
   _alertViewController = alertViewController;
   _mediator->SetConsumer(alertViewController);
-  [self.baseViewController presentViewController:alertViewController
-                                        animated:YES
-                                      completion:nil];
   // The callback is run immediately after being passed into the ShowDialog.
   // base::Unretained should not cause any lifecycle issue here.
   _modelController->ShowDialog(
       base::BindOnce(&AutofillProgressDialogMediator::GetWeakPtr,
                      base::Unretained(_mediator.get())));
+  __weak __typeof(self) weakSelf = self;
+  ExecuteWhenTransitionsComplete(
+      ^{
+        [weakSelf presentAlertViewController:alertViewController];
+      },
+      self.baseViewController);
 }
 
 - (void)stop {
-  [_alertViewController dismissViewControllerAnimated:YES completion:nil];
+  // Destroy the mediator before the model controller so `OnDismissed()` runs
+  // synchronously while the controller is still alive.
+  _mediator.reset();
+  _modelController.reset();
+
+  // Waits for any in-flight presentation so this dismissal and any follow-up
+  // presentation run in order. Retain the view controller because the
+  // coordinator can be released right after `-stop`.
+  AlertViewController* alertViewController = _alertViewController;
+  _alertViewController = nil;
+  if (!alertViewController) {
+    return;
+  }
+  ExecuteWhenTransitionsComplete(
+      ^{
+        [alertViewController.presentingViewController
+            dismissViewControllerAnimated:YES
+                               completion:nil];
+      },
+      self.baseViewController);
+}
+
+#pragma mark - Private
+
+- (void)presentAlertViewController:(AlertViewController*)alertViewController {
+  if (_alertViewController != alertViewController) {
+    return;
+  }
+  [self.baseViewController presentViewController:alertViewController
+                                        animated:YES
+                                      completion:nil];
 }
 
 #pragma mark - AutofillProgressDialogMediatorDelegate

@@ -14,6 +14,7 @@
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/public/commands/autofill_commands.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
+#import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/web/public/web_state.h"
 
 @interface CardUnmaskAuthenticationCoordinator () <
@@ -99,16 +100,29 @@
   _webContentCoverer = std::make_unique<web::WebState::ScopedWebContentCoverer>(
       self.browser->GetWebStateList()->GetActiveWebState());
 
-  [self.baseViewController presentViewController:_navigationController
-                                        animated:YES
-                                      completion:nil];
-  _navigationController.presentationController.delegate = self;
+  // Wait for any in-flight transition (such as the Autofill progress dialog
+  // dismissing) before presenting, while keeping mediator/bridge setup
+  // synchronous so `-stop` before presentation still notifies the model.
+  __weak __typeof(self) weakSelf = self;
+  ExecuteWhenTransitionsComplete(
+      ^{
+        [weakSelf presentNavigationController];
+      },
+      self.baseViewController);
 }
 
 - (void)stop {
-  [_navigationController.presentingViewController
-      dismissViewControllerAnimated:YES
-                         completion:nil];
+  UINavigationController* navigationController = _navigationController;
+  _navigationController = nil;
+  if (navigationController.presentingViewController) {
+    ExecuteWhenTransitionsComplete(
+        ^{
+          [navigationController.presentingViewController
+              dismissViewControllerAnimated:YES
+                                 completion:nil];
+        },
+        self.baseViewController);
+  }
 
   // Explicitly reset the coverer to reveal the web content immediately.
   _webContentCoverer.reset();
@@ -131,6 +145,16 @@
 }
 
 #pragma mark - Private
+
+- (void)presentNavigationController {
+  if (!_navigationController) {
+    return;
+  }
+  [self.baseViewController presentViewController:_navigationController
+                                        animated:YES
+                                      completion:nil];
+  _navigationController.presentationController.delegate = self;
+}
 
 // TODO(crbug.com/334652807): Change this to have the model controller take a
 // WeakPtr.
