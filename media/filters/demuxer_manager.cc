@@ -493,7 +493,7 @@ std::unique_ptr<Demuxer> DemuxerManager::CreateSymphoniaDemuxer() {
           &DemuxerManager::OnMediaTracksUpdated, weak_factory_.GetWeakPtr())),
       media_log_->Clone(),
       // Without FFmpegDemuxer there is nothing to fall back to.
-      /*allow_fallback=*/BUILDFLAG(ENABLE_FFMPEG));
+      /*allow_fallback=*/BUILDFLAG(ENABLE_FFMPEG), IsLocalFile(loaded_url_));
 }
 #endif  // BUILDFLAG(ENABLE_SYMPHONIA_DEMUXER)
 

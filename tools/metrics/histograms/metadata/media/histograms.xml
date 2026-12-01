@@ -187,6 +187,29 @@ chromium-metrics-reviews@google.com.
   <variant name="Window" summary="window-sharing"/>
 </variants>
 
+<variants name="SymphoniaDemuxerContainer">
+  <variant name="ADTS" summary="ADTS"/>
+  <variant name="FLAC" summary="FLAC"/>
+  <variant name="MP3" summary="MP3"/>
+  <variant name="MP4" summary="MP4/MOV"/>
+  <variant name="Ogg" summary="Ogg"/>
+  <variant name="Unknown" summary="unknown or other containers"/>
+  <variant name="WAV" summary="WAV"/>
+  <variant name="WebM" summary="WebM/Matroska"/>
+</variants>
+
+<variants name="SymphoniaDemuxerOptionalContainer">
+  <variant name="" summary="all containers"/>
+  <variant name=".ADTS" summary="ADTS"/>
+  <variant name=".FLAC" summary="FLAC"/>
+  <variant name=".MP3" summary="MP3"/>
+  <variant name=".MP4" summary="MP4/MOV"/>
+  <variant name=".Ogg" summary="Ogg"/>
+  <variant name=".Unknown" summary="unknown or other containers"/>
+  <variant name=".WAV" summary="WAV"/>
+  <variant name=".WebM" summary="WebM/Matroska"/>
+</variants>
+
 <variants name="VideoCaptureDeviceEnumerationMode">
   <variant name=".DevicesOnly"
       summary="video capture device-only enumerations (Windows only, without
@@ -2699,16 +2722,18 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="Media.Audio.Symphonia.DemuxerInitResult"
+<histogram name="Media.Audio.Symphonia.DemuxerInitResult{Container}"
     enum="SymphoniaDemuxerInitResult" expires_after="2027-08-01">
   <owner>jophba@chromium.org</owner>
   <owner>media-dev-uma@chromium.org</owner>
   <summary>
-    Records the outcome of each SymphoniaDemuxer initialization: whether
-    Symphonia demuxed the media, fell back to FFmpegDemuxer (and why), or failed
-    with an error. SymphoniaDemuxer is only used when the kSymphoniaDemuxing
-    feature is enabled.
+    Records the outcome of each SymphoniaDemuxer initialization for {Container}:
+    whether Symphonia demuxed the media, fell back to FFmpegDemuxer (and why),
+    or failed with a probe, read, or no-streams error. Recorded once per
+    completed SymphoniaDemuxer::Initialize() call when kSymphoniaDemuxing is
+    enabled.
   </summary>
+  <token key="Container" variants="SymphoniaDemuxerOptionalContainer"/>
 </histogram>
 
 <histogram name="Media.Audio.Symphonia.InitStatus" enum="SymphoniaInitStatus"
@@ -8092,10 +8117,10 @@ chromium-metrics-reviews@google.com.
   <owner>media-dev-uma@chromium.org</owner>
   <summary>
     Audio codec used in plain src= (not MSE) HTML5 media if the media container
-    is Ogg. Recorded once for each supported audio track when FFmpegDemuxer
-    initializes. Ogg normally carries Vorbis, Opus, or FLAC; other codecs come
-    from legacy OGM streams. Used to decide which Ogg audio mappings the
-    Symphonia-based replacement for FFmpegDemuxer needs to support.
+    is Ogg. Recorded once for each supported audio track when FFmpegDemuxer or
+    SymphoniaDemuxer initializes. Ogg normally carries Vorbis, Opus, or FLAC;
+    other codecs come from legacy OGM streams. Used to decide which Ogg audio
+    mappings the Symphonia-based replacement for FFmpegDemuxer needs to support.
   </summary>
 </histogram>
 
@@ -8135,6 +8160,60 @@ chromium-metrics-reviews@google.com.
     Video codec used in plain src= (not MSE) HTML5 media if the media container
     is WebM.
   </summary>
+</histogram>
+
+<histogram name="Media.Symphonia.Demuxer.ProbeTime.{Container}"
+    units="microseconds" expires_after="2027-08-01">
+  <owner>jophba@chromium.org</owner>
+  <owner>media-dev-uma@chromium.org</owner>
+  <improvement direction="LOWER_IS_BETTER"/>
+  <summary>
+    Wall-clock time spent sniffing and probing a {Container} stream in
+    SymphoniaDemuxer on the blocking sequence. Recorded once per successful
+    SymphoniaDemuxer initialization.
+
+    This histogram only records metrics on machines with high-resolution clocks.
+  </summary>
+  <token key="Container" variants="SymphoniaDemuxerContainer"/>
+</histogram>
+
+<histogram name="Media.Symphonia.Demuxer.ReadStatus.{Container}"
+    enum="SymphoniaDemuxerReadStatus" expires_after="2027-08-01">
+  <owner>jophba@chromium.org</owner>
+  <owner>media-dev-uma@chromium.org</owner>
+  <summary>
+    Records mid-stream packet read outcomes for {Container} in SymphoniaDemuxer.
+    Recorded on terminal playback outcomes (clean EOS, or clean stop after
+    reading packets) and whenever a mid-stream parse error, read error, or
+    in-flight read abort occurs.
+  </summary>
+  <token key="Container" variants="SymphoniaDemuxerContainer"/>
+</histogram>
+
+<histogram name="Media.Symphonia.Demuxer.SeekStatus.{Container}"
+    enum="SymphoniaDemuxerSeekStatus" expires_after="2027-08-01">
+  <owner>jophba@chromium.org</owner>
+  <owner>media-dev-uma@chromium.org</owner>
+  <summary>
+    Records the outcome of each SymphoniaDemuxer seek (including track-change
+    seeks) for {Container}. Recorded once when a seek completes or is aborted.
+  </summary>
+  <token key="Container" variants="SymphoniaDemuxerContainer"/>
+</histogram>
+
+<histogram name="Media.Symphonia.Demuxer.SeekTime.{Container}"
+    units="microseconds" expires_after="2027-08-01">
+  <owner>jophba@chromium.org</owner>
+  <owner>media-dev-uma@chromium.org</owner>
+  <improvement direction="LOWER_IS_BETTER"/>
+  <summary>
+    Wall-clock time spent executing a seek in SymphoniaDemuxer on the blocking
+    sequence for {Container}. Recorded once per completed seek (Ok or
+    OutOfRange).
+
+    This histogram only records metrics on machines with high-resolution clocks.
+  </summary>
+  <token key="Container" variants="SymphoniaDemuxerContainer"/>
 </histogram>
 
 <histogram name="Media.ThumbnailCapturerMac.ShareableContentErrorPercentage"

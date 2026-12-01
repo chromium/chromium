@@ -16,6 +16,7 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/numerics/byte_conversions.h"
 #include "base/numerics/safe_conversions.h"
+#include "base/strings/strcat.h"
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
 #include "media/base/audio_decoder_config.h"
@@ -33,6 +34,11 @@
 #include "media/formats/common/opus_constants.h"
 
 namespace media {
+
+struct SymphoniaTimedSeekResult {
+  SymphoniaSeekResult result;
+  base::TimeDelta elapsed;
+};
 
 namespace {
 
@@ -122,9 +128,102 @@ std::optional<container_names::MediaContainerName> SniffContainer(
   return container_names::DetermineContainer(data);
 }
 
-void RecordInitOutcome(SymphoniaDemuxer::InitOutcome outcome) {
+std::string_view ContainerToMetricSuffix(
+    container_names::MediaContainerName container) {
+  using container_names::MediaContainerName;
+  switch (container) {
+    case MediaContainerName::kContainerWAV:
+      return "WAV";
+    case MediaContainerName::kContainerFLAC:
+      return "FLAC";
+    case MediaContainerName::kContainerMP3:
+      return "MP3";
+    case MediaContainerName::kContainerAAC:
+      return "ADTS";
+    case MediaContainerName::kContainerOgg:
+      return "Ogg";
+    case MediaContainerName::kContainerWEBM:
+      return "WebM";
+    case MediaContainerName::kContainerMOV:
+      return "MP4";
+    default:
+      return "Unknown";
+  }
+}
+
+void RecordInitOutcome(SymphoniaDemuxer::InitOutcome outcome,
+                       container_names::MediaContainerName container) {
   base::UmaHistogramEnumeration("Media.Audio.Symphonia.DemuxerInitResult",
                                 outcome);
+  base::UmaHistogramEnumeration(
+      base::StrCat({"Media.Audio.Symphonia.DemuxerInitResult.",
+                    ContainerToMetricSuffix(container)}),
+      outcome);
+}
+
+void RecordProbeTime(container_names::MediaContainerName container,
+                     base::TimeDelta elapsed) {
+  if (!base::TimeTicks::IsHighResolution()) {
+    return;
+  }
+  base::UmaHistogramMicrosecondsTimes(
+      base::StrCat({"Media.Symphonia.Demuxer.ProbeTime.",
+                    ContainerToMetricSuffix(container)}),
+      elapsed);
+}
+
+void RecordSeekStatus(container_names::MediaContainerName container,
+                      SymphoniaDemuxer::SeekOutcome outcome) {
+  base::UmaHistogramEnumeration(
+      base::StrCat({"Media.Symphonia.Demuxer.SeekStatus.",
+                    ContainerToMetricSuffix(container)}),
+      outcome);
+}
+
+void RecordSeekTime(container_names::MediaContainerName container,
+                    base::TimeDelta elapsed) {
+  if (!base::TimeTicks::IsHighResolution()) {
+    return;
+  }
+  base::UmaHistogramMicrosecondsTimes(
+      base::StrCat({"Media.Symphonia.Demuxer.SeekTime.",
+                    ContainerToMetricSuffix(container)}),
+      elapsed);
+}
+
+void RecordDetectedContainer(bool is_local_file,
+                             container_names::MediaContainerName container) {
+  base::UmaHistogramSparse("Media.DetectedContainer",
+                           std::to_underlying(container));
+  if (is_local_file) {
+    base::UmaHistogramSparse("Media.DetectedContainer.Local",
+                             std::to_underlying(container));
+  }
+}
+
+void RecordAudioCodecStats(container_names::MediaContainerName container,
+                           const AudioDecoderConfig& audio_config) {
+  base::UmaHistogramEnumeration("Media.AudioCodec", audio_config.codec());
+  if (container == container_names::MediaContainerName::kContainerOgg) {
+    base::UmaHistogramEnumeration("Media.SRC.AudioCodec.Ogg",
+                                  audio_config.codec());
+  }
+}
+
+SymphoniaDemuxer::SeekOutcome ToSeekOutcome(SymphoniaSeekStatus status) {
+  switch (status) {
+    case SymphoniaSeekStatus::Ok:
+      return SymphoniaDemuxer::SeekOutcome::kOk;
+    case SymphoniaSeekStatus::OutOfRange:
+      return SymphoniaDemuxer::SeekOutcome::kOutOfRange;
+    case SymphoniaSeekStatus::ReadError:
+      return SymphoniaDemuxer::SeekOutcome::kReadError;
+    case SymphoniaSeekStatus::ParseError:
+      return SymphoniaDemuxer::SeekOutcome::kParseError;
+    case SymphoniaSeekStatus::Error:
+      return SymphoniaDemuxer::SeekOutcome::kOtherError;
+  }
+  NOTREACHED();
 }
 
 bool IsPcmCodec(AudioCodec codec) {
@@ -241,15 +340,17 @@ SymphoniaReadPacketResult ReadPacketOnBlockingSequence(
   return demuxer->read_packet(*source);
 }
 
-SymphoniaSeekResult SeekOnBlockingSequence(
+SymphoniaTimedSeekResult SeekOnBlockingSequence(
     const scoped_refptr<base::SequencedTaskRunner>& blocking_task_runner,
     SymphoniaDemuxerBridge* demuxer,
     SymphoniaDataSourceBridge* source,
     uint64_t time_us,
     int64_t track_id) {
   CHECK(blocking_task_runner->RunsTasksInCurrentSequence());
+  const base::TimeTicks seek_start = base::TimeTicks::Now();
   // A negative track ID lets Symphonia pick the default track to seek on.
-  return demuxer->seek_to(*source, time_us, track_id);
+  SymphoniaSeekResult result = demuxer->seek_to(*source, time_us, track_id);
+  return {std::move(result), base::TimeTicks::Now() - seek_start};
 }
 
 // Adapts an owned `rust::Vec<uint8_t>` packet payload into a
@@ -276,7 +377,8 @@ SymphoniaDemuxer::SymphoniaDemuxer(
     const EncryptedMediaInitDataCB& encrypted_media_init_data_cb,
     MediaTracksUpdatedCB media_tracks_updated_cb,
     std::unique_ptr<MediaLog> media_log,
-    bool allow_fallback)
+    bool allow_fallback,
+    bool is_local_file)
     : media_task_runner_(task_runner),
       blocking_task_runner_(base::ThreadPool::CreateSequencedTaskRunner(
           {base::MayBlock(), base::WithBaseSyncPrimitives(),
@@ -284,6 +386,7 @@ SymphoniaDemuxer::SymphoniaDemuxer(
       media_tracks_updated_cb_(std::move(media_tracks_updated_cb)),
       media_log_(std::move(media_log)),
       allow_fallback_(allow_fallback),
+      is_local_file_(is_local_file),
       data_source_(data_source) {
   CHECK(data_source_);
   CHECK(media_log_);
@@ -314,6 +417,7 @@ SymphoniaDemuxer::InitializeOnBlockingSequence(
     SymphoniaDataSourceBridge* source_bridge,
     bool allow_fallback) {
   CHECK(blocking_task_runner->RunsTasksInCurrentSequence());
+  const base::TimeTicks probe_start = base::TimeTicks::Now();
 
   container_names::MediaContainerName container =
       container_names::MediaContainerName::kContainerUnknown;
@@ -327,14 +431,16 @@ SymphoniaDemuxer::InitializeOnBlockingSequence(
     if (!sniffed) {
       return base::unexpected(InitFailure{
           .status = PipelineStatus(DEMUXER_ERROR_COULD_NOT_OPEN,
-                                   "Failed to read the start of the stream")});
+                                   "Failed to read the start of the stream"),
+          .outcome = InitOutcome::kErrorRead});
     }
     container = *sniffed;
     if (!IsSymphoniaDemuxingEnabledForContainer(container)) {
       return base::unexpected(InitFailure{
           .status = PipelineStatus(DEMUXER_ERROR_SYMPHONIA_UNSUPPORTED,
                                    "Unsupported container for Symphonia"),
-          .sniffed_container = container});
+          .sniffed_container = container,
+          .outcome = InitOutcome::kFallbackSniffedContainerDisabled});
     }
   }
 
@@ -344,17 +450,23 @@ SymphoniaDemuxer::InitializeOnBlockingSequence(
   auto init_result = init_symphonia_demuxer(
       *source_bridge, /*hint_extension=*/"", /*hint_mime=*/"");
   if (init_result.status != SymphoniaDemuxerInitStatus::Ok) {
+    const InitOutcome outcome =
+        init_result.status == SymphoniaDemuxerInitStatus::ReadError
+            ? InitOutcome::kErrorRead
+            : InitOutcome::kErrorProbe;
     return base::unexpected(InitFailure{
         .status = PipelineStatus(DEMUXER_ERROR_COULD_NOT_OPEN,
                                  "Symphonia initialization failed: " +
                                      std::string(init_result.error_str)),
-        .sniffed_container = container});
+        .sniffed_container = container,
+        .outcome = outcome});
   }
 
   return InitResult{
       .duration_us = init_result.duration_us,
       .container_name = std::string(init_result.container_name),
       .tracks = std::move(init_result.tracks),
+      .probe_time = base::TimeTicks::Now() - probe_start,
       .demuxer_bridge = std::move(init_result.demuxer),
   };
 }
@@ -408,7 +520,10 @@ void SymphoniaDemuxer::OnInitializeDone(InitResultOrError result) {
           failure.sniffed_container, failure.status.message());
       return;
     }
-    RecordInitOutcome(InitOutcome::kError);
+    RecordInitOutcome(failure.outcome, failure.sniffed_container);
+    if (failure.outcome == InitOutcome::kErrorProbe) {
+      RecordDetectedContainer(is_local_file_, failure.sniffed_container);
+    }
     std::move(pending_init_cb_).Run(std::move(failure.status));
     return;
   }
@@ -439,15 +554,13 @@ void SymphoniaDemuxer::OnInitializeDone(InitResultOrError result) {
     return;
   }
 
-  // Take ownership of the demuxer bridge. From here on it is only touched by
-  // tasks posted to `blocking_task_runner_`.
-  demuxer_bridge_ = std::move(result->demuxer_bridge);
   // Symphonia reports 0 when neither the container nor any track knows its
   // duration, for example an MP3 without a Xing or VBRI header. Like
   // `FFmpegDemuxer`, report an unknown duration until end of stream.
   duration_ = result->duration_us > 0 ? base::Microseconds(result->duration_us)
                                       : kInfiniteDuration;
   container_name_.store(probed_container, std::memory_order_relaxed);
+  RecordDetectedContainer(is_local_file_, probed_container);
   host_->SetDuration(duration_);
 
   // Create a stream for each supported track.
@@ -468,12 +581,16 @@ void SymphoniaDemuxer::OnInitializeDone(InitResultOrError result) {
   }
 
   if (streams_.empty()) {
-    RecordInitOutcome(InitOutcome::kError);
+    RecordInitOutcome(InitOutcome::kErrorNoStreams, probed_container);
     std::move(pending_init_cb_)
         .Run(PipelineStatus(DEMUXER_ERROR_NO_SUPPORTED_STREAMS,
                             "No supported audio tracks found"));
     return;
   }
+
+  // Take ownership of the demuxer bridge only after initialization succeeds.
+  // From here on it is only touched by tasks posted to `blocking_task_runner_`.
+  demuxer_bridge_ = std::move(result->demuxer_bridge);
 
   // Like `FFmpegDemuxer` for media without a timeline offset, report liveness
   // as recorded only when the duration is known.
@@ -481,6 +598,7 @@ void SymphoniaDemuxer::OnInitializeDone(InitResultOrError result) {
   for (const auto& stream : streams_) {
     stream->set_liveness(duration_known ? StreamLiveness::kRecorded
                                         : StreamLiveness::kUnknown);
+    RecordAudioCodecStats(probed_container, stream->audio_decoder_config());
   }
 
   // Help the data source size its buffers. Symphonia does not report container
@@ -506,7 +624,8 @@ void SymphoniaDemuxer::OnInitializeDone(InitResultOrError result) {
 
   // Publish the tracks, complete initialization, and start prefetching
   // packets.
-  RecordInitOutcome(InitOutcome::kSuccess);
+  RecordInitOutcome(InitOutcome::kSuccess, probed_container);
+  RecordProbeTime(probed_container, result->probe_time);
   media_tracks_updated_cb_.Run(std::move(media_tracks));
   std::move(pending_init_cb_).Run(PIPELINE_OK);
   ReadFrameIfNeeded();
@@ -577,12 +696,19 @@ void SymphoniaDemuxer::AbortPendingReads() {
   if (data_source_) {
     data_source_->Abort();
   }
-  is_read_pending_ = false;
+  const bool had_pending_read = std::exchange(is_read_pending_, false);
+  if (had_pending_read) {
+    RecordReadOutcome(ReadOutcome::kAborted);
+  }
 
+  const container_names::MediaContainerName container =
+      container_name_.load(std::memory_order_relaxed);
   if (pending_seek_cb_) {
+    RecordSeekStatus(container, SeekOutcome::kAborted);
     std::move(pending_seek_cb_).Run(PIPELINE_OK);
   }
   if (pending_track_change_cb_) {
+    RecordSeekStatus(container, SeekOutcome::kAborted);
     std::move(pending_track_change_cb_).Run();
   }
 }
@@ -613,6 +739,7 @@ void SymphoniaDemuxer::Seek(base::TimeDelta time,
   CHECK(!pending_seek_cb_);
 
   is_eos_ = false;
+  has_recorded_read_error_ = false;
   last_buffered_timestamp_ = kNoTimestamp;
   pending_seek_cb_ = std::move(status_cb);
   int64_t seek_track_id = -1;
@@ -652,14 +779,16 @@ void SymphoniaDemuxer::Seek(base::TimeDelta time,
                      weak_factory_.GetWeakPtr()));
 }
 
-void SymphoniaDemuxer::OnSeekDone(SymphoniaSeekResult seek_result) {
+void SymphoniaDemuxer::OnSeekDone(SymphoniaTimedSeekResult seek_result) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   // `Stop()` and `AbortPendingReads()` run `pending_seek_cb_` and invalidate
   // `weak_factory_`, so this only runs for a live seek.
   CHECK(!is_stopped_);
 
+  RecordSeekMetrics(seek_result);
+
   // Seeking past the last packet is not an error: the media just ends there.
-  if (seek_result.status == SymphoniaSeekStatus::OutOfRange) {
+  if (seek_result.result.status == SymphoniaSeekStatus::OutOfRange) {
     is_eos_ = true;
     for (const auto& stream : streams_) {
       stream->SetEndOfStream();
@@ -668,11 +797,11 @@ void SymphoniaDemuxer::OnSeekDone(SymphoniaSeekResult seek_result) {
     return;
   }
 
-  if (seek_result.status != SymphoniaSeekStatus::Ok) {
+  if (seek_result.result.status != SymphoniaSeekStatus::Ok) {
     std::move(pending_seek_cb_)
-        .Run(PipelineStatus(
-            PIPELINE_ERROR_READ,
-            "Symphonia seek failed: " + std::string(seek_result.error_str)));
+        .Run(PipelineStatus(PIPELINE_ERROR_READ,
+                            "Symphonia seek failed: " +
+                                std::string(seek_result.result.error_str)));
     return;
   }
 
@@ -691,16 +820,30 @@ void SymphoniaDemuxer::Stop() {
   }
   is_stopped_ = true;
 
+  const container_names::MediaContainerName container =
+      container_name_.load(std::memory_order_relaxed);
   if (pending_init_cb_) {
     std::move(pending_init_cb_).Run(PIPELINE_ERROR_ABORT);
   }
 
   if (pending_seek_cb_) {
+    RecordSeekStatus(container, SeekOutcome::kAborted);
     std::move(pending_seek_cb_).Run(PIPELINE_ERROR_ABORT);
   }
 
   if (pending_track_change_cb_) {
+    RecordSeekStatus(container, SeekOutcome::kAborted);
     std::move(pending_track_change_cb_).Run();
+  }
+
+  if (demuxer_bridge_ && !has_recorded_terminal_read_outcome_) {
+    if (has_read_packet_) {
+      RecordReadOutcome(ReadOutcome::kOk);
+      has_recorded_terminal_read_outcome_ = true;
+    } else if (is_read_pending_) {
+      RecordReadOutcome(ReadOutcome::kAborted);
+      has_recorded_terminal_read_outcome_ = true;
+    }
   }
 
   for (const auto& stream : streams_) {
@@ -807,14 +950,17 @@ void SymphoniaDemuxer::OnTracksChanged(DemuxerStream::Type track_type,
                      weak_factory_.GetWeakPtr()));
 }
 
-void SymphoniaDemuxer::OnTrackChangeSeekDone(SymphoniaSeekResult seek_result) {
+void SymphoniaDemuxer::OnTrackChangeSeekDone(
+    SymphoniaTimedSeekResult seek_result) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(!is_stopped_);
   CHECK(pending_track_change_cb_);
 
+  RecordSeekMetrics(seek_result);
+
   // Re-enabling a track at or past the last packet is not an error: mark every
   // stream at end of stream, matching `OnSeekDone()`.
-  if (seek_result.status == SymphoniaSeekStatus::OutOfRange) {
+  if (seek_result.result.status == SymphoniaSeekStatus::OutOfRange) {
     is_eos_ = true;
     for (const auto& stream : streams_) {
       stream->SetEndOfStream();
@@ -825,10 +971,10 @@ void SymphoniaDemuxer::OnTrackChangeSeekDone(SymphoniaSeekResult seek_result) {
 
   // TODO(crbug.com/550619039): Report seek failures for track changes too.
   // `FFmpegDemuxer` ignores them as well.
-  if (seek_result.status != SymphoniaSeekStatus::Ok) {
+  if (seek_result.result.status != SymphoniaSeekStatus::Ok) {
     MEDIA_LOG(ERROR, media_log_)
         << GetDisplayName()
-        << ": track change seek failed: " << seek_result.error_str;
+        << ": track change seek failed: " << seek_result.result.error_str;
   }
 
   std::move(pending_track_change_cb_).Run();
@@ -892,6 +1038,10 @@ void SymphoniaDemuxer::OnReadPacketDone(
   }
 
   if (packet_result.status == SymphoniaReadPacketStatus::EndOfStream) {
+    if (!has_recorded_terminal_read_outcome_) {
+      RecordReadOutcome(ReadOutcome::kEos);
+      has_recorded_terminal_read_outcome_ = true;
+    }
     OnEndOfStream();
     return;
   }
@@ -909,6 +1059,16 @@ void SymphoniaDemuxer::OnReadPacketDone(
     MEDIA_LOG(DEBUG, media_log_)
         << GetDisplayName()
         << ": read_packet failed: " << packet_result.error_str;
+    if (packet_result.status == SymphoniaReadPacketStatus::ReadError) {
+      if (!has_recorded_read_error_) {
+        RecordReadOutcome(ReadOutcome::kReadError);
+        has_recorded_read_error_ = true;
+        has_recorded_terminal_read_outcome_ = true;
+      }
+    } else {
+      RecordReadOutcome(ReadOutcome::kTruncatedParseError);
+      has_recorded_terminal_read_outcome_ = true;
+    }
     OnEndOfStream();
     return;
   }
@@ -946,6 +1106,8 @@ void SymphoniaDemuxer::OnReadPacketDone(
   const base::TimeDelta timestamp =
       base::Microseconds(packet_result.packet.pts_us);
   if (timestamp == kNoTimestamp || timestamp == kInfiniteDuration) {
+    RecordReadOutcome(ReadOutcome::kFatalParseError);
+    has_recorded_terminal_read_outcome_ = true;
     OnDemuxerError(PipelineStatus(DEMUXER_ERROR_COULD_NOT_PARSE,
                                   "Symphonia packet has an invalid timestamp"));
     return;
@@ -978,6 +1140,7 @@ void SymphoniaDemuxer::OnReadPacketDone(
   }
 
   (*it)->EnqueueBuffer(std::move(buffer));
+  has_read_packet_ = true;
   if (duration != kNoTimestamp && duration.is_positive()) {
     const base::TimeDelta packet_start = std::max(base::TimeDelta(), timestamp);
     // Connect adjacent packets in the same read run so microsecond rounding
@@ -1062,6 +1225,8 @@ void SymphoniaDemuxer::OnStreamResetRequired(
     MEDIA_LOG(ERROR, media_log_)
         << GetDisplayName() << ": unsupported mid-stream track change";
     is_eos_ = true;
+    RecordReadOutcome(ReadOutcome::kFatalParseError);
+    has_recorded_terminal_read_outcome_ = true;
     OnDemuxerError(PIPELINE_ERROR_DECODE);
     return;
   }
@@ -1075,9 +1240,36 @@ void SymphoniaDemuxer::OnStreamResetRequired(
   ReadFrameIfNeeded();
 }
 
+void SymphoniaDemuxer::RecordReadOutcome(ReadOutcome outcome) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  base::UmaHistogramEnumeration(
+      base::StrCat({"Media.Symphonia.Demuxer.ReadStatus.",
+                    ContainerToMetricSuffix(
+                        container_name_.load(std::memory_order_relaxed))}),
+      outcome);
+}
+
+void SymphoniaDemuxer::RecordSeekMetrics(
+    const SymphoniaTimedSeekResult& seek_result) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  const container_names::MediaContainerName container =
+      container_name_.load(std::memory_order_relaxed);
+  RecordSeekStatus(container, ToSeekOutcome(seek_result.result.status));
+  if (seek_result.result.status == SymphoniaSeekStatus::Ok ||
+      seek_result.result.status == SymphoniaSeekStatus::OutOfRange) {
+    RecordSeekTime(container, seek_result.elapsed);
+  }
+}
+
 void SymphoniaDemuxer::OnDemuxerError(PipelineStatus status) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (!is_stopped_) {
+    if (status == PIPELINE_ERROR_READ && demuxer_bridge_ &&
+        !has_recorded_read_error_) {
+      RecordReadOutcome(ReadOutcome::kReadError);
+      has_recorded_read_error_ = true;
+      has_recorded_terminal_read_outcome_ = true;
+    }
     host_->OnDemuxerError(status);
   }
 }
@@ -1091,7 +1283,7 @@ void SymphoniaDemuxer::FailInitializationForFallback(
   CHECK(pending_init_cb_);
   CHECK(source_bridge_);
 
-  RecordInitOutcome(outcome);
+  RecordInitOutcome(outcome, container);
   base::UmaHistogramEnumeration(
       "Media.Audio.Symphonia.DemuxerFallbackContainer", container);
 

@@ -2734,10 +2734,39 @@ chromium-metrics-reviews@google.com.
   <int value="1" label="FallbackSniffedContainerDisabled"/>
   <int value="2" label="FallbackProbedContainerDisabled"/>
   <int value="3" label="FallbackVideoTrack"/>
-  <int value="4" label="Error"/>
+  <int value="4" label="Error (deprecated)"/>
+  <int value="5" label="ErrorProbe"/>
+  <int value="6" label="ErrorRead"/>
+  <int value="7" label="ErrorNoStreams"/>
 </enum>
 
 <!-- LINT.ThenChange(//media/filters/symphonia_demuxer.h:SymphoniaDemuxerInitResult) -->
+
+<!-- LINT.IfChange(SymphoniaDemuxerReadStatus) -->
+
+<enum name="SymphoniaDemuxerReadStatus">
+  <int value="0" label="Ok"/>
+  <int value="1" label="Eos"/>
+  <int value="2" label="TruncatedParseError"/>
+  <int value="3" label="FatalParseError"/>
+  <int value="4" label="ReadError"/>
+  <int value="5" label="Aborted"/>
+</enum>
+
+<!-- LINT.ThenChange(//media/filters/symphonia_demuxer.h:SymphoniaDemuxerReadStatus) -->
+
+<!-- LINT.IfChange(SymphoniaDemuxerSeekStatus) -->
+
+<enum name="SymphoniaDemuxerSeekStatus">
+  <int value="0" label="Ok"/>
+  <int value="1" label="OutOfRange"/>
+  <int value="2" label="ReadError"/>
+  <int value="3" label="ParseError"/>
+  <int value="4" label="Aborted"/>
+  <int value="5" label="OtherError"/>
+</enum>
+
+<!-- LINT.ThenChange(//media/filters/symphonia_demuxer.h:SymphoniaDemuxerSeekStatus) -->
 
 <!-- LINT.IfChange(SymphoniaInitStatus) -->
 

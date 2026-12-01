@@ -158,7 +158,8 @@ pub mod ffi {
         Ok,
         EndOfStream,
         ResetRequired,
-        Error,
+        ReadError,
+        ParseError,
     }
 
     /// Result returned by `read_packet`.
@@ -177,6 +178,8 @@ pub mod ffi {
         Ok,
         Error,
         OutOfRange,
+        ReadError,
+        ParseError,
     }
 
     /// Result returned by `seek_to`.
@@ -605,6 +608,12 @@ pub fn to_demuxer_init_status(err: &Error) -> (ffi::SymphoniaDemuxerInitStatus, 
             ffi::SymphoniaDemuxerInitStatus::UnsupportedFormat,
             format!("Unsupported container format: {s}"),
         ),
+        // Truncated media hits UnexpectedEof after a clean EOF from the data
+        // source, rather than a DataSource read failure.
+        Error::IoError(err) if err.kind() == io::ErrorKind::UnexpectedEof => (
+            ffi::SymphoniaDemuxerInitStatus::DecodeError,
+            format!("Unexpected EOF during probing: {err:?}"),
+        ),
         Error::IoError(err) => (
             ffi::SymphoniaDemuxerInitStatus::ReadError,
             format!("IO error during probing: {err:?}"),
@@ -621,6 +630,20 @@ pub fn to_demuxer_init_status(err: &Error) -> (ffi::SymphoniaDemuxerInitStatus, 
     }
 }
 
+/// Maps a Symphonia packet read error to a `SymphoniaReadPacketStatus` and
+/// message.
+pub fn to_read_packet_status(err: &Error) -> (ffi::SymphoniaReadPacketStatus, String) {
+    match err {
+        Error::IoError(io_err) if io_err.kind() != io::ErrorKind::UnexpectedEof => (
+            ffi::SymphoniaReadPacketStatus::ReadError,
+            format!("Failed to read packet: {io_err:?}"),
+        ),
+        err => {
+            (ffi::SymphoniaReadPacketStatus::ParseError, format!("Failed to read packet: {err:?}"))
+        }
+    }
+}
+
 /// Maps a Symphonia seek error to a `SymphoniaSeekStatus` and message.
 ///
 /// Only a target past the end is `OutOfRange`. A source that can't seek, or
@@ -629,6 +652,12 @@ pub fn to_seek_status(err: &Error) -> (ffi::SymphoniaSeekStatus, String) {
     match err {
         Error::SeekError(SeekErrorKind::OutOfRange) => {
             (ffi::SymphoniaSeekStatus::OutOfRange, "Seek out of range".to_string())
+        }
+        Error::IoError(io_err) if io_err.kind() != io::ErrorKind::UnexpectedEof => {
+            (ffi::SymphoniaSeekStatus::ReadError, format!("Seek failed: {io_err:?}"))
+        }
+        Error::DecodeError(_) | Error::LimitError(_) | Error::IoError(_) => {
+            (ffi::SymphoniaSeekStatus::ParseError, format!("Seek failed: {err:?}"))
         }
         err => (ffi::SymphoniaSeekStatus::Error, format!("Seek failed: {err:?}")),
     }
@@ -738,7 +767,7 @@ impl SymphoniaDemuxerBridge {
             Some(r) => r,
             None => {
                 return ffi::SymphoniaReadPacketResult::err(
-                    ffi::SymphoniaReadPacketStatus::Error,
+                    ffi::SymphoniaReadPacketStatus::ParseError,
                     "Demuxer is not initialized".to_string(),
                 );
             }
@@ -802,10 +831,10 @@ impl SymphoniaDemuxerBridge {
                 self.pending_chain_offset = true;
                 ffi::SymphoniaReadPacketResult::reset_required(self.tracks.clone())
             }
-            Err(err) => ffi::SymphoniaReadPacketResult::err(
-                ffi::SymphoniaReadPacketStatus::Error,
-                format!("Failed to read packet: {err:?}"),
-            ),
+            Err(err) => {
+                let (status, message) = to_read_packet_status(&err);
+                ffi::SymphoniaReadPacketResult::err(status, message)
+            }
         }
     }
 

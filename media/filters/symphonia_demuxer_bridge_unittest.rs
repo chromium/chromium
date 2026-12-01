@@ -14,7 +14,8 @@ use symphonia::core::io::{MediaSourceStream, MediaSourceStreamOptions};
 use symphonia::core::meta::MetadataOptions;
 use symphonia::core::units::{Duration, Time, TimeBase};
 use symphonia_demuxer_bridge::{
-    convert_track_info, ffi, map_codec_params, to_demuxer_init_status, to_seek_status, SourceHandle,
+    convert_track_info, ffi, map_codec_params, to_demuxer_init_status, to_read_packet_status,
+    to_seek_status, SourceHandle,
 };
 
 fn create_test_wav(
@@ -288,6 +289,10 @@ fn test_error_mapping() {
 
     let err = Error::IoError(std::io::Error::from(std::io::ErrorKind::UnexpectedEof));
     let (status, _) = to_demuxer_init_status(&err);
+    expect_eq!(status, ffi::SymphoniaDemuxerInitStatus::DecodeError);
+
+    let err = Error::IoError(std::io::Error::other("read failed"));
+    let (status, _) = to_demuxer_init_status(&err);
     expect_eq!(status, ffi::SymphoniaDemuxerInitStatus::ReadError);
 
     let err = Error::LimitError("too large");
@@ -322,7 +327,30 @@ fn test_seek_error_mapping() {
     }
 
     let (status, _) = to_seek_status(&Error::DecodeError("corrupt"));
-    expect_eq!(status, ffi::SymphoniaSeekStatus::Error);
+    expect_eq!(status, ffi::SymphoniaSeekStatus::ParseError);
+
+    let (status, _) = to_seek_status(&Error::IoError(std::io::Error::other("io failed")));
+    expect_eq!(status, ffi::SymphoniaSeekStatus::ReadError);
+
+    let (status, _) =
+        to_seek_status(&Error::IoError(std::io::Error::from(std::io::ErrorKind::UnexpectedEof)));
+    expect_eq!(status, ffi::SymphoniaSeekStatus::ParseError);
+}
+
+#[gtest(SymphoniaDemuxerBridgeTest, ReadPacketErrorMapping)]
+fn test_read_packet_error_mapping() {
+    use symphonia::core::errors::Error;
+
+    let (status, _) = to_read_packet_status(&Error::IoError(std::io::Error::other("io failed")));
+    expect_eq!(status, ffi::SymphoniaReadPacketStatus::ReadError);
+
+    let (status, _) = to_read_packet_status(&Error::IoError(std::io::Error::from(
+        std::io::ErrorKind::UnexpectedEof,
+    )));
+    expect_eq!(status, ffi::SymphoniaReadPacketStatus::ParseError);
+
+    let (status, _) = to_read_packet_status(&Error::DecodeError("corrupt"));
+    expect_eq!(status, ffi::SymphoniaReadPacketStatus::ParseError);
 }
 
 #[gtest(SymphoniaDemuxerBridgeTest, ProbeWavMultiPacketAndSeek)]

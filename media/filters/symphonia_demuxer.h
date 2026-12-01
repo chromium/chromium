@@ -41,7 +41,7 @@ class DataSource;
 class MediaTracks;
 struct SymphoniaDemuxerBridge;
 struct SymphoniaReadPacketResult;
-struct SymphoniaSeekResult;
+struct SymphoniaTimedSeekResult;
 struct SymphoniaTrackInfo;
 
 // A `Demuxer` backed by the Symphonia Rust media library, accessed through the
@@ -84,8 +84,8 @@ struct SymphoniaTrackInfo;
 class MEDIA_EXPORT SymphoniaDemuxer : public Demuxer {
  public:
   // Outcome of `Initialize()`, recorded to the
-  // Media.Audio.Symphonia.DemuxerInitResult histogram. These values are
-  // persisted to logs. Entries should not be renumbered and numeric values
+  // Media.Audio.Symphonia.DemuxerInitResult{Container} histograms. These values
+  // are persisted to logs. Entries should not be renumbered and numeric values
   // should never be reused.
   // LINT.IfChange(SymphoniaDemuxerInitResult)
   enum class InitOutcome {
@@ -93,10 +93,46 @@ class MEDIA_EXPORT SymphoniaDemuxer : public Demuxer {
     kFallbackSniffedContainerDisabled = 1,
     kFallbackProbedContainerDisabled = 2,
     kFallbackVideoTrack = 3,
-    kError = 4,
-    kMaxValue = kError,
+    // Deprecated: split into kErrorProbe, kErrorRead, and kErrorNoStreams.
+    kErrorDeprecated = 4,
+    kErrorProbe = 5,
+    kErrorRead = 6,
+    kErrorNoStreams = 7,
+    kMaxValue = kErrorNoStreams,
   };
   // LINT.ThenChange(//tools/metrics/histograms/metadata/media/enums.xml:SymphoniaDemuxerInitResult)
+
+  // Outcome of a seek operation, recorded to
+  // Media.Symphonia.Demuxer.SeekStatus.{Container}. These values are persisted
+  // to logs. Entries should not be renumbered and numeric values should never
+  // be reused.
+  // LINT.IfChange(SymphoniaDemuxerSeekStatus)
+  enum class SeekOutcome {
+    kOk = 0,
+    kOutOfRange = 1,
+    kReadError = 2,
+    kParseError = 3,
+    kAborted = 4,
+    kOtherError = 5,
+    kMaxValue = kOtherError,
+  };
+  // LINT.ThenChange(//tools/metrics/histograms/metadata/media/enums.xml:SymphoniaDemuxerSeekStatus)
+
+  // Mid-stream packet read outcome, recorded to
+  // Media.Symphonia.Demuxer.ReadStatus.{Container}. These values are persisted
+  // to logs. Entries should not be renumbered and numeric values should never
+  // be reused.
+  // LINT.IfChange(SymphoniaDemuxerReadStatus)
+  enum class ReadOutcome {
+    kOk = 0,
+    kEos = 1,
+    kTruncatedParseError = 2,
+    kFatalParseError = 3,
+    kReadError = 4,
+    kAborted = 5,
+    kMaxValue = kAborted,
+  };
+  // LINT.ThenChange(//tools/metrics/histograms/metadata/media/enums.xml:SymphoniaDemuxerReadStatus)
 
   // If `allow_fallback` is true, initialization reports
   // `DEMUXER_ERROR_SYMPHONIA_UNSUPPORTED` for media that Symphonia demuxing is
@@ -109,7 +145,8 @@ class MEDIA_EXPORT SymphoniaDemuxer : public Demuxer {
                    const EncryptedMediaInitDataCB& encrypted_media_init_data_cb,
                    MediaTracksUpdatedCB media_tracks_updated_cb,
                    std::unique_ptr<MediaLog> media_log,
-                   bool allow_fallback);
+                   bool allow_fallback,
+                   bool is_local_file = false);
 
   SymphoniaDemuxer(const SymphoniaDemuxer&) = delete;
   SymphoniaDemuxer& operator=(const SymphoniaDemuxer&) = delete;
@@ -144,6 +181,7 @@ class MEDIA_EXPORT SymphoniaDemuxer : public Demuxer {
     int64_t duration_us = 0;
     std::string container_name;
     rust::Vec<SymphoniaTrackInfo> tracks;
+    base::TimeDelta probe_time;
 
     // Normally moved into `demuxer_bridge_`. If `Stop()` or
     // `AbortPendingReads()` drops the init reply, it is freed on the media
@@ -161,6 +199,7 @@ class MEDIA_EXPORT SymphoniaDemuxer : public Demuxer {
     // if the stream could not be read.
     container_names::MediaContainerName sniffed_container =
         container_names::MediaContainerName::kContainerUnknown;
+    InitOutcome outcome = InitOutcome::kErrorProbe;
   };
 
   // The probe result, or why initialization failed.
@@ -190,8 +229,11 @@ class MEDIA_EXPORT SymphoniaDemuxer : public Demuxer {
   // Replies from the blocking task runner, run on the media sequence.
   void OnInitializeDone(InitResultOrError result);
   void OnReadPacketDone(SymphoniaReadPacketResult packet_result);
-  void OnSeekDone(SymphoniaSeekResult seek_result);
-  void OnTrackChangeSeekDone(SymphoniaSeekResult seek_result);
+  void OnSeekDone(SymphoniaTimedSeekResult seek_result);
+  void OnTrackChangeSeekDone(SymphoniaTimedSeekResult seek_result);
+
+  void RecordReadOutcome(ReadOutcome outcome);
+  void RecordSeekMetrics(const SymphoniaTimedSeekResult& seek_result);
 
   // Ends every stream, and sets the duration from the packets read so far if
   // the container did not report one.
@@ -218,6 +260,7 @@ class MEDIA_EXPORT SymphoniaDemuxer : public Demuxer {
   const MediaTracksUpdatedCB media_tracks_updated_cb_;
   const std::unique_ptr<MediaLog> media_log_;
   const bool allow_fallback_;
+  const bool is_local_file_;
 
   raw_ptr<DataSource> data_source_ = nullptr;
   raw_ptr<DemuxerHost> host_ = nullptr;
@@ -260,6 +303,9 @@ class MEDIA_EXPORT SymphoniaDemuxer : public Demuxer {
   bool is_read_pending_ = false;
   bool is_eos_ = false;
   bool is_stopped_ = false;
+  bool has_read_packet_ = false;
+  bool has_recorded_terminal_read_outcome_ = false;
+  bool has_recorded_read_error_ = false;
 
   // Detached in the constructor so that it binds to the media sequence on the
   // first call there.
