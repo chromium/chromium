@@ -55,6 +55,10 @@ class JsCommunication::JsObjectInfo
     js_binding_ = std::move(js_binding);
   }
 
+  const cppgc::WeakPersistent<JsBinding>& binding() const {
+    return js_binding_;
+  }
+
   const origin_matcher::OriginMatcher& origin_matcher() const {
     return origin_matcher_;
   }
@@ -99,8 +103,20 @@ void JsCommunication::SetJsObjects(
   for (auto& js_object : js_object_ptrs) {
     int32_t world_id = js_object->js_world;
     std::u16string name = js_object->js_object_name;
-    js_objects[world_id][name] =
-        std::make_unique<JsObjectInfo>(std::move(js_object));
+    auto js_object_info = std::make_unique<JsObjectInfo>(std::move(js_object));
+    // The browser sends the full set of objects again whenever a listener is
+    // added or removed. The current document keeps using the bindings that
+    // were installed when its window object was cleared, so hand them over to
+    // the replacement entries. Otherwise the browser could not reach them
+    // anymore to reply to the document, until the next one is created.
+    if (auto world_it = js_objects_.find(world_id);
+        world_it != js_objects_.end()) {
+      if (auto name_it = world_it->second.find(name);
+          name_it != world_it->second.end()) {
+        js_object_info->SetBinding(name_it->second->binding());
+      }
+    }
+    js_objects[world_id][name] = std::move(js_object_info);
   }
   js_objects_.swap(js_objects);
   client_remote_.reset();

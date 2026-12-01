@@ -244,6 +244,57 @@ public class JsJavaInteractionTest extends AwParameterizedTest {
     }
 
     @Test
+    @MediumTest
+    @Feature({"AndroidWebView", "JsJavaInteraction"})
+    public void testAddWebMessageListenerAfterPageLoad_existingListenerKeepsWorking()
+            throws Throwable {
+        addWebMessageListenerOnUiThread(mAwContents, JS_OBJECT_NAME, new String[] {"*"}, mListener);
+
+        loadUrlFromPath(POST_MESSAGE_REPLY_HTML);
+        mListener.waitForOnPostMessage();
+
+        addWebMessageListenerOnUiThread(
+                mAwContents, JS_OBJECT_NAME_2, new String[] {"*"}, new TestWebMessageListener());
+
+        assertListenerWorksInBothDirections();
+    }
+
+    @Test
+    @MediumTest
+    @Feature({"AndroidWebView", "JsJavaInteraction"})
+    public void testRemoveWebMessageListenerAfterPageLoad_existingListenerKeepsWorking()
+            throws Throwable {
+        addWebMessageListenerOnUiThread(mAwContents, JS_OBJECT_NAME, new String[] {"*"}, mListener);
+        addWebMessageListenerOnUiThread(
+                mAwContents, JS_OBJECT_NAME_2, new String[] {"*"}, new TestWebMessageListener());
+
+        loadUrlFromPath(POST_MESSAGE_REPLY_HTML);
+        mListener.waitForOnPostMessage();
+
+        removeWebMessageListenerOnUiThread(mAwContents, JS_OBJECT_NAME_2);
+
+        assertListenerWorksInBothDirections();
+    }
+
+    private void assertListenerWorksInBothDirections() throws Throwable {
+        // From the page to the app.
+        mActivityTestRule.executeJavaScriptAndWaitForResult(
+                mAwContents, mContentsClient, JS_OBJECT_NAME + ".postMessage('" + HELLO + "');");
+        TestWebMessageListener.Data data = mListener.waitForOnPostMessage();
+        Assert.assertEquals(HELLO, data.getAsString());
+
+        // From the app to the page: the page sets its title to the message it receives.
+        final OnReceivedTitleHelper onReceivedTitleHelper =
+                mContentsClient.getOnReceivedTitleHelper();
+        final int titleCallCount = onReceivedTitleHelper.getCallCount();
+        data.mReplyProxy.postMessage(new MessagePayload(NEW_TITLE));
+        onReceivedTitleHelper.waitForCallback(titleCallCount);
+        Assert.assertEquals(NEW_TITLE, onReceivedTitleHelper.getTitle());
+
+        Assert.assertTrue(mListener.hasNoMoreOnPostMessage());
+    }
+
+    @Test
     @SmallTest
     @Feature({"AndroidWebView", "JsJavaInteraction"})
     public void testAddTheSameWebMessageListenerForDifferentJsObjectsWorks() throws Throwable {

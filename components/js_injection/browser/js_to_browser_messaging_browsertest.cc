@@ -124,7 +124,8 @@ class JsToBrowserMessagingBrowserTest : public content::ContentBrowserTest {
   // a fresh factory. `remote` is the test's end of the mojo endpoint.
   std::unique_ptr<JsToBrowserMessaging> CreateMessaging(
       content::RenderFrameHost* rfh,
-      mojo::AssociatedRemote<mojom::JsToBrowserMessaging>* remote) {
+      mojo::AssociatedRemote<mojom::JsToBrowserMessaging>* remote,
+      bool window_object_cleared = true) {
     factory_ = std::make_unique<CountingWebMessageHostFactory>(log_);
     origin_matcher::OriginMatcher origin_matcher;
     CHECK(origin_matcher.AddRuleFromString("*"));
@@ -134,8 +135,11 @@ class JsToBrowserMessagingBrowserTest : public content::ContentBrowserTest {
         factory_->GetWeakPtr(), origin_matcher, u"testObject",
         /*world_id=*/0);
     // Mirrors the renderer's window-object-cleared notification, which
-    // installs the reply proxy PostMessage() requires.
-    messaging->SetBrowserToJsMessaging({});
+    // installs the reply proxy. It is only sent once per document, so an
+    // object created later for the same document never receives it.
+    if (window_object_cleared) {
+      messaging->SetBrowserToJsMessaging({});
+    }
     return messaging;
   }
 
@@ -166,6 +170,26 @@ class JsToBrowserMessagingBrowserTest : public content::ContentBrowserTest {
   std::unique_ptr<CountingWebMessageHostFactory> factory_;
   MessageLog log_;
 };
+
+// Adding or removing a listener after a document was created replaces the
+// messaging objects of its frame. The new objects do not receive the
+// window-object-cleared notification, as the document's window object was
+// cleared before they existed, but the document keeps posting through them.
+// Such a message must be delivered, not crash on the missing reply proxy.
+IN_PROC_BROWSER_TEST_F(JsToBrowserMessagingBrowserTest,
+                       PostMessageWithoutWindowObjectClearedDelivered) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  ASSERT_TRUE(content::NavigateToURL(
+      shell(), embedded_test_server()->GetURL("/title1.html")));
+
+  mojo::AssociatedRemote<mojom::JsToBrowserMessaging> remote;
+  std::unique_ptr<JsToBrowserMessaging> messaging =
+      CreateMessaging(web_contents()->GetPrimaryMainFrame(), &remote,
+                      /*window_object_cleared=*/false);
+  PostMessage(&remote, u"message");
+  log().WaitForCount(1);
+  EXPECT_EQ(std::vector<std::u16string>({u"message"}), log().payloads);
+}
 
 // A message posted after the factory is removed must be dropped, not
 // delivered to the host created before removal. The frame stays in the

@@ -276,16 +276,18 @@ void JsToBrowserMessaging::PostMessage(
   if (!origin_matcher_.Matches(source_origin))
     return;
 
-  // SetBrowserToJsMessaging must be called before this.
-  DCHECK(reply_proxy_);
-  reply_proxy_->EnsureBrowserToJsMessaging();
-
   if (!connection_factory_) {
     // The listener was removed, but this frame outlived the removal, e.g. a
     // navigation that was in flight at the time. Dropping the message is safe:
     // the app removed the listener and does not expect further messages.
     return;
   }
+
+  if (!reply_proxy_) {
+    // Create the reply_proxy_ before using it.
+    SetBrowserToJsMessaging({});
+  }
+  reply_proxy_->EnsureBrowserToJsMessaging();
 
   if (!host_) {
     const std::string top_level_origin_string =
