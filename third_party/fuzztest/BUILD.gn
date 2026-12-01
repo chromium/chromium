@@ -139,6 +139,8 @@ if (use_centipede) {
       "src/framework_shared/internal/sancov_state.h",
       "src/framework_shared/internal/sancov_utils.cc",
       "src/framework_shared/internal/sancov_utils.h",
+      "src/framework_shared/sancov_runtime.cc",
+      "src/framework_shared/sancov_runtime.h",
     ]
 
     deps = [
@@ -261,6 +263,7 @@ source_set("fuzztest_internal") {
     "src/common/crashing_input_filename.h",
     "src/framework_shared/crash_reporting.cc",
     "src/framework_shared/crash_reporting.h",
+    "src/framework_shared/internal/crash_reporting_internal.h",
     "src/framework_shared/internal/symbol_name_utils.h",
     "src/fuzztest/domain.h",
     "src/fuzztest/domain_core.h",
