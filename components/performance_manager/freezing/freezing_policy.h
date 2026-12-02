@@ -205,6 +205,13 @@ class FreezingPolicy : public PageNodeObserver,
   // Returns the `PageFreezingState` for `page`, creating it if necessary.
   PageFreezingState& GetFreezingState(const PageNode* page_node) const;
 
+  // Returns true if this policy requested all pages in
+  // `browsing_instance_state` to be frozen. Unlike
+  // `BrowsingInstanceState::AllPagesFrozen()`, this doesn't depend on the
+  // lifecycle state reported by renderers.
+  bool AllPagesFrozenByPolicy(
+      const BrowsingInstanceState& browsing_instance_state) const;
+
   // Update frozen state for all pages connected to `page`. Connected pages
   // (including `page_node`) are added to `connected_pages_out` if not nullptr.
   void UpdateFrozenState(

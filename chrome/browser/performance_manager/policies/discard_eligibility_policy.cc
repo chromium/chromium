@@ -249,8 +249,15 @@ DiscardEligibilityPolicy::CanDiscardWithCustomRecentVisibilityWindow(
   bool is_proactive_or_suggested;
   switch (discard_reason) {
     case DiscardReason::EXTERNAL:
-    case DiscardReason::FROZEN_WITH_GROWING_MEMORY:
       // Always allow discards.
+      return CanDiscardResult::kEligible;
+    case DiscardReason::FROZEN_WITH_GROWING_MEMORY:
+      // A visible page is never legitimately frozen. Don't let a stale or
+      // incorrect frozen state cause the discard of a page the user can see.
+      if (page_node->IsVisible()) {
+        add_reason(CannotDiscardReason::kVisible);
+        return CanDiscardResult::kProtected;
+      }
       return CanDiscardResult::kEligible;
     case DiscardReason::URGENT:
       is_proactive_or_suggested = false;

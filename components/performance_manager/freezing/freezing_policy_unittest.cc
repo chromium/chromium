@@ -237,6 +237,19 @@ class FreezingPolicyTest_BaseWithNoPage : public GraphTestHarness {
     Mock::VerifyAndClearExpectations(discarder());
   }
 
+  // Adds a freeze vote to each page in `pages` and verifies that the policy
+  // freezes all of them. `pages` must contain every page connected to them.
+  // This doesn't change the lifecycle state reported for the pages.
+  void FreezePagesForTesting(const std::vector<PageNodeImpl*>& pages) {
+    for (PageNodeImpl* page : pages) {
+      EXPECT_CALL(*freezer(), MaybeFreezePageNode(page));
+    }
+    for (PageNodeImpl* page : pages) {
+      policy()->AddFreezeVote(page);
+    }
+    VerifyFreezerExpectations();
+  }
+
   // Expect that the `CannotFreezeReason`s applicable to `freezing_type` for
   // `page_node` match `matcher`.
   template <typename MatcherType>
@@ -1315,7 +1328,8 @@ TEST_F(FreezingPolicyTest, DiscardGrowingPrivateMemory_Basic) {
   const base::ByteSize growth_threshold =
       base::KiB(base::checked_cast<uint64_t>(
           features::kFreezingMemoryGrowthThresholdToDiscardKb.Get()));
-  // Pretend that the page is frozen.
+  // Freeze the page and pretend that the renderer reported it as frozen.
+  FreezePagesForTesting({page_node()});
   page_node()->SetLifecycleStateForTesting(PageNode::LifecycleState::kFrozen);
 
   // First memory measurement after freezing.
@@ -1344,16 +1358,20 @@ TEST_F(FreezingPolicyTest, DiscardGrowingPrivateMemory_PageAddedAfterFreezing) {
   const base::ByteSize growth_threshold =
       base::KiB(base::checked_cast<uint64_t>(
           features::kFreezingMemoryGrowthThresholdToDiscardKb.Get()));
-  // Pretend that the page is frozen.
+  // Freeze the page and pretend that the renderer reported it as frozen.
+  FreezePagesForTesting({page_node()});
   page_node()->SetLifecycleStateForTesting(PageNode::LifecycleState::kFrozen);
 
   // First memory measurement after freezing.
   constexpr base::ByteSize kInitialPMF = base::KiB(10);
   ReportMemoryUsage(kContext, kInitialPMF);
 
-  // Add a (non-frozen) page to the browsing instance.
+  // Add a (non-frozen) page to the browsing instance. This unfreezes the first
+  // page, since the new page has no freeze vote.
+  EXPECT_CALL(*freezer(), UnfreezePageNode(page_node()));
   auto [page2, frame2] =
       CreatePageAndFrameWithBrowsingInstanceId(kBrowsingInstanceA);
+  VerifyFreezerExpectations();
 
   // Memory measurement crossing the growth threshold. This should not result in
   // discarding (or crash) since post-freezing memory estimates were cleared.
@@ -1361,7 +1379,12 @@ TEST_F(FreezingPolicyTest, DiscardGrowingPrivateMemory_PageAddedAfterFreezing) {
       kInitialPMF + growth_threshold + base::KiB(1);
   ReportMemoryUsage(kContext, kSecondPMF);
 
-  // Pretend that the new page is frozen.
+  // Freeze the new page (which re-freezes the first page) and pretend that the
+  // renderer reported it as frozen.
+  EXPECT_CALL(*freezer(), MaybeFreezePageNode(page_node()));
+  EXPECT_CALL(*freezer(), MaybeFreezePageNode(page2.get()));
+  policy()->AddFreezeVote(page2.get());
+  VerifyFreezerExpectations();
   page2->SetLifecycleStateForTesting(PageNode::LifecycleState::kFrozen);
 
   // Memory measurement crossing the growth threshold. Should not result in
@@ -1388,7 +1411,8 @@ TEST_F(FreezingPolicyTest, DiscardGrowingPrivateMemory_FeatureDisabled) {
   const base::ByteSize growth_threshold =
       base::KiB(base::checked_cast<uint64_t>(
           features::kFreezingMemoryGrowthThresholdToDiscardKb.Get()));
-  // Pretend that the page is frozen.
+  // Freeze the page and pretend that the renderer reported it as frozen.
+  FreezePagesForTesting({page_node()});
   page_node()->SetLifecycleStateForTesting(PageNode::LifecycleState::kFrozen);
 
   // First memory measurement after freezing.
@@ -1411,7 +1435,8 @@ TEST_F(FreezingPolicyTest,
   auto [page2, frame2] =
       CreatePageAndFrameWithBrowsingInstanceId(kBrowsingInstanceA);
 
-  // Pretend that the pages are frozen.
+  // Freeze the pages and pretend that the renderers reported them as frozen.
+  FreezePagesForTesting({page_node(), page2.get()});
   page_node()->SetLifecycleStateForTesting(PageNode::LifecycleState::kFrozen);
   page2->SetLifecycleStateForTesting(PageNode::LifecycleState::kFrozen);
 
@@ -1438,14 +1463,16 @@ TEST_F(FreezingPolicyTest,
   auto [page2, frame2] =
       CreatePageAndFrameWithBrowsingInstanceId(kBrowsingInstanceA);
 
-  // Pretend that the first page is frozen.
+  // Freeze both pages, but pretend that only the renderer of the first page
+  // reported it as frozen so far (freezing is asynchronous).
+  FreezePagesForTesting({page_node(), page2.get()});
   page_node()->SetLifecycleStateForTesting(PageNode::LifecycleState::kFrozen);
 
   // First memory measurement after freezing the page (2nd page still unfrozen).
   constexpr base::ByteSize kInitialPMF = base::KiB(10);
   ReportMemoryUsage(kContext, kInitialPMF);
 
-  // Pretend that the 2nd page is frozen.
+  // Pretend that the renderer of the 2nd page reported it as frozen.
   page2->SetLifecycleStateForTesting(PageNode::LifecycleState::kFrozen);
 
   // Another memory measurement, crossing the growth threshold since the first
@@ -1469,7 +1496,8 @@ TEST_F(FreezingPolicyTest, DiscardGrowingPrivateMemory_Unfreeze) {
   const base::ByteSize growth_threshold =
       base::KiB(base::checked_cast<uint64_t>(
           features::kFreezingMemoryGrowthThresholdToDiscardKb.Get()));
-  // Pretend that the page is frozen.
+  // Freeze the page and pretend that the renderer reported it as frozen.
+  FreezePagesForTesting({page_node()});
   page_node()->SetLifecycleStateForTesting(PageNode::LifecycleState::kFrozen);
 
   // First memory measurement after freezing.
@@ -1505,7 +1533,8 @@ TEST_F(
   const resource_attribution::OriginInBrowsingInstanceContext kOtherContext{
       url::Origin(), kBrowsingInstanceA};
 
-  // Pretend that the page is frozen.
+  // Freeze the page and pretend that the renderer reported it as frozen.
+  FreezePagesForTesting({page_node()});
   page_node()->SetLifecycleStateForTesting(PageNode::LifecycleState::kFrozen);
 
   // First memory measurement after freezing.
@@ -1537,7 +1566,8 @@ TEST_F(
   const resource_attribution::OriginInBrowsingInstanceContext kOtherContext{
       url::Origin(), kBrowsingInstanceA};
 
-  // Pretend that the page is frozen.
+  // Freeze the page and pretend that the renderer reported it as frozen.
+  FreezePagesForTesting({page_node()});
   page_node()->SetLifecycleStateForTesting(PageNode::LifecycleState::kFrozen);
 
   // First memory measurement after freezing.
@@ -1563,7 +1593,8 @@ TEST_F(FreezingPolicyTest,
   const resource_attribution::OriginInBrowsingInstanceContext
       kUnknownBrowsingInstanceContext{url::Origin(), kBrowsingInstanceB};
 
-  // Pretend that the page is frozen.
+  // Freeze the page and pretend that the renderer reported it as frozen.
+  FreezePagesForTesting({page_node()});
   page_node()->SetLifecycleStateForTesting(PageNode::LifecycleState::kFrozen);
 
   // Simulate memory usage growth above the threshold for a browsing instance
@@ -1572,6 +1603,66 @@ TEST_F(FreezingPolicyTest,
   ReportMemoryUsage(kUnknownBrowsingInstanceContext, kInitialPMF);
   ReportMemoryUsage(kUnknownBrowsingInstanceContext,
                     kInitialPMF + growth_threshold + base::KiB(1));
+}
+
+// A visible page reported as frozen by its renderer, but not frozen by the
+// policy, is not discarded when its memory grows. This happens when a page
+// restored from the back/forward cache never reports that it is running again.
+TEST_F(FreezingPolicyTest,
+       DiscardGrowingPrivateMemory_ReportedFrozenButNotFrozenByPolicy) {
+  base::test::ScopedFeatureList feature_list{
+      features::kDiscardFrozenBrowsingInstancesWithGrowingPMF};
+  const base::ByteSize growth_threshold =
+      base::KiB(base::checked_cast<uint64_t>(
+          features::kFreezingMemoryGrowthThresholdToDiscardKb.Get()));
+
+  // The page is visible, and its renderer still reports it as frozen.
+  page_node()->SetIsVisible(true);
+  page_node()->SetLifecycleStateForTesting(PageNode::LifecycleState::kFrozen);
+
+  constexpr base::ByteSize kInitialPMF = base::KiB(10);
+  ReportMemoryUsage(kContext, kInitialPMF);
+
+  // Memory measurements crossing the growth threshold. The page should not be
+  // discarded.
+  ReportMemoryUsage(kContext, kInitialPMF + growth_threshold + base::KiB(1));
+  ReportMemoryUsage(kContext,
+                    kInitialPMF + 2 * (growth_threshold + base::KiB(1)));
+  VerifyDiscarderExpectations();
+}
+
+// A page that the policy froze and then unfroze, but that is still reported as
+// frozen by its renderer (e.g. because the "running" notification was lost),
+// is not discarded when its memory grows, even though a memory measurement was
+// stored while it was frozen.
+TEST_F(FreezingPolicyTest,
+       DiscardGrowingPrivateMemory_StaleReportedFrozenStateAfterUnfreeze) {
+  base::test::ScopedFeatureList feature_list{
+      features::kDiscardFrozenBrowsingInstancesWithGrowingPMF};
+  const base::ByteSize growth_threshold =
+      base::KiB(base::checked_cast<uint64_t>(
+          features::kFreezingMemoryGrowthThresholdToDiscardKb.Get()));
+
+  // Freeze the page and pretend that the renderer reported it as frozen.
+  FreezePagesForTesting({page_node()});
+  page_node()->SetLifecycleStateForTesting(PageNode::LifecycleState::kFrozen);
+
+  // First memory measurement after freezing.
+  constexpr base::ByteSize kInitialPMF = base::KiB(10);
+  ReportMemoryUsage(kContext, kInitialPMF);
+
+  // The page becomes visible, so the policy unfreezes it. The renderer never
+  // reports it as running.
+  EXPECT_CALL(*freezer(), UnfreezePageNode(page_node()));
+  page_node()->SetIsVisible(true);
+  VerifyFreezerExpectations();
+
+  // Memory measurements crossing the growth threshold. The page should not be
+  // discarded.
+  ReportMemoryUsage(kContext, kInitialPMF + growth_threshold + base::KiB(1));
+  ReportMemoryUsage(kContext,
+                    kInitialPMF + 2 * (growth_threshold + base::KiB(1)));
+  VerifyDiscarderExpectations();
 }
 
 namespace {

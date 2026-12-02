@@ -168,13 +168,12 @@ TEST_F(DiscardEligibilityPolicyTest, TestCanDiscardMultipleActiveMainFrames) {
 
 TEST_F(DiscardEligibilityPolicyTest, TestCannotDiscardVisiblePage) {
   page_node()->SetIsVisible(true);
-  ExpectCanDiscardProtected(page_node(),
-                            {DiscardReason::URGENT, DiscardReason::PROACTIVE,
-                             DiscardReason::SUGGESTED},
-                            CannotDiscardReason::kVisible);
-  ExpectCanDiscardEligible(
+  ExpectCanDiscardProtected(
       page_node(),
-      {DiscardReason::EXTERNAL, DiscardReason::FROZEN_WITH_GROWING_MEMORY});
+      {DiscardReason::URGENT, DiscardReason::PROACTIVE,
+       DiscardReason::SUGGESTED, DiscardReason::FROZEN_WITH_GROWING_MEMORY},
+      CannotDiscardReason::kVisible);
+  ExpectCanDiscardEligible(page_node(), {DiscardReason::EXTERNAL});
 }
 
 TEST_F(DiscardEligibilityPolicyTest, TestCannotDiscardAudiblePage) {

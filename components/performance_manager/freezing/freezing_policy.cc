@@ -429,6 +429,15 @@ FreezingPolicy::PageFreezingState& FreezingPolicy::GetFreezingState(
   return state;
 }
 
+bool FreezingPolicy::AllPagesFrozenByPolicy(
+    const BrowsingInstanceState& browsing_instance_state) const {
+  CHECK(!browsing_instance_state.pages.empty());
+  return std::ranges::all_of(browsing_instance_state.pages,
+                             [&](const PageNode* page_node) {
+                               return GetFreezingState(page_node).frozen;
+                             });
+}
+
 void FreezingPolicy::UpdateFrozenState(
     const PageNode* page_node,
     base::LiveTicks now,
@@ -1095,6 +1104,14 @@ void FreezingPolicy::DiscardFrozenPagesWithGrowingMemoryOnMemoryMeasurement(
     auto& state = browsing_instance_it->second;
 
     if (!state.AllPagesFrozen()) {
+      continue;
+    }
+
+    // `AllPagesFrozen()` relies on the lifecycle state reported by renderers,
+    // which can be stale (e.g. a page restored from the back/forward cache
+    // whose "running" notification never arrived). Only discard browsing
+    // instances that this policy actually froze.
+    if (!AllPagesFrozenByPolicy(state)) {
       continue;
     }
 
