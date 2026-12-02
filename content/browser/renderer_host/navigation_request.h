@@ -1040,8 +1040,11 @@ class CONTENT_EXPORT NavigationRequest
 
   // The DocumentToken that should be used for the document created as a result
   // of committing this navigation.
-  // - must only be called for cross-document navigations
-  // - must not be called before the navigation is ready to commit
+  // - must only be called for cross-document navigations.
+  // - must not be called for page activations.
+  // - must not be called for synchronous renderer commits.
+  // - must not be called before the navigation is ready to commit, but may be
+  //   called from WebContentsObserver::ReadyToCommitNavigation.
   const blink::DocumentToken& GetDocumentToken() const;
 
   const std::optional<blink::DocumentToken>& GetInitiatorDocumentToken() const;
@@ -3105,10 +3108,10 @@ class CONTENT_EXPORT NavigationRequest
   SubresourceLoaderParams subresource_loader_params_;
 
   // DocumentToken to use for the newly-committed document in a cross-document
-  // navigation. Currently set immediately before sending CommitNavigation to
-  // the renderer. In the future, this may be populated earlier to allow lookup
-  // of a navigation request by the document that it may create, similar to how
-  // `NavigationOrDocumentHandle` behaves.
+  // navigation. Populated during ReadyToCommitNavigation() before notifying
+  // WebContentsObservers. In the future, this may be populated earlier to allow
+  // lookup of a navigation request by the document that it may create, similar
+  // to how `NavigationOrDocumentHandle` behaves.
   std::optional<blink::DocumentToken> document_token_;
 
   // See comment on accessor.

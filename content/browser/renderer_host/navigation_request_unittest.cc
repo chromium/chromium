@@ -6,6 +6,7 @@
 
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "base/containers/flat_map.h"
@@ -56,6 +57,7 @@
 #include "third_party/blink/public/common/navigation/navigation_params_mojom_traits.h"
 #include "third_party/blink/public/common/origin_trials/scoped_test_origin_trial_policy.h"
 #include "third_party/blink/public/common/runtime_feature_state/runtime_feature_state_context.h"
+#include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/mojom/fetch/fetch_api_request.mojom.h"
 #include "third_party/blink/public/mojom/loader/transferrable_url_loader.mojom.h"
 #include "url/url_constants.h"
@@ -2744,6 +2746,50 @@ TEST_F(NavigationRequestTest,
       ->CommitSameDocument();
 
   EXPECT_EQ(client.call_count(), 0);
+}
+
+TEST_F(NavigationRequestTest,
+       DocumentTokenPopulatedBeforeReadyToCommitNavigation) {
+  class DocumentTokenObserver : public WebContentsObserver {
+   public:
+    explicit DocumentTokenObserver(WebContents* web_contents)
+        : WebContentsObserver(web_contents) {}
+
+    void ReadyToCommitNavigation(NavigationHandle* navigation_handle) override {
+      observed_token_ =
+          NavigationRequest::From(navigation_handle)->GetDocumentToken();
+    }
+
+    std::optional<blink::DocumentToken> TakeObservedToken() {
+      return std::exchange(observed_token_, std::nullopt);
+    }
+
+   private:
+    std::optional<blink::DocumentToken> observed_token_;
+  };
+
+  DocumentTokenObserver observer(web_contents());
+  const blink::DocumentToken initial_token = main_rfh()->GetDocumentToken();
+
+  // Normal cross-document commit.
+  NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("https://a.example/page"));
+  std::optional<blink::DocumentToken> committed_token =
+      observer.TakeObservedToken();
+  ASSERT_TRUE(committed_token.has_value());
+  EXPECT_EQ(*committed_token, main_rfh()->GetDocumentToken());
+  EXPECT_NE(*committed_token, initial_token);
+
+  // Failed navigation (error page commit).
+  auto failed_nav = NavigationSimulator::CreateBrowserInitiated(
+      GURL("https://b.example/fail"), web_contents());
+  failed_nav->Fail(net::ERR_CONNECTION_RESET);
+  failed_nav->CommitErrorPage();
+  std::optional<blink::DocumentToken> error_token =
+      observer.TakeObservedToken();
+  ASSERT_TRUE(error_token.has_value());
+  EXPECT_EQ(*error_token, main_rfh()->GetDocumentToken());
+  EXPECT_NE(*error_token, *committed_token);
 }
 
 }  // namespace content

@@ -3818,7 +3818,10 @@ NavigationRequest::GetInitiatorPolicyContainerPoliciesForInheritance() const {
 
 const blink::DocumentToken& NavigationRequest::GetDocumentToken() const {
   CHECK(!IsSameDocument());
-  CHECK_GE(state_, READY_TO_COMMIT);
+  CHECK(!IsPageActivation());
+  CHECK(!is_synchronous_renderer_commit_);
+  CHECK(state_ == READY_TO_COMMIT || state_ == DID_COMMIT ||
+        state_ == DID_COMMIT_ERROR_PAGE);
 
   return *document_token_;
 }
@@ -4830,7 +4833,10 @@ void NavigationRequest::ProcessOriginAgentClusterEndResult() {
 
 void NavigationRequest::PopulateDocumentTokenForCrossDocumentNavigation() {
   CHECK(!IsSameDocument());
-  CHECK_GE(state_, READY_TO_COMMIT);
+  CHECK(!IsPageActivation());
+  CHECK_EQ(state_, READY_TO_COMMIT);
+  // Ensure we never overwrite an already-set token.
+  CHECK(!document_token_.has_value());
   const auto* token_to_reuse =
       GetRenderFrameHost()->GetDocumentTokenForCrossDocumentNavigationReuse(
           /* passkey */ {});
@@ -7452,7 +7458,6 @@ void NavigationRequest::CommitErrorPage(
     CHECK_NE(ComputeErrorPageProcess(), ErrorPageProcess::kCurrentProcess);
   }
 
-  PopulateDocumentTokenForCrossDocumentNavigation();
   // Use a separate cache shard, and no cookies, for error pages.
   isolation_info_for_subresources_ =
       net::IsolationInfo::CreateTransient(/*nonce=*/std::nullopt);
@@ -7756,7 +7761,6 @@ void NavigationRequest::CommitNavigation() {
     commit_params_->navigation_api_history_entry_arrays =
         GetNavigationController()->GetNavigationApiHistoryEntryVectors(
             frame_tree_node_, this);
-    PopulateDocumentTokenForCrossDocumentNavigation();
 
     // Ensure the renderer does not reuse the document sequence number for
     // cross-origin navigations (which can lead to later bugs with same-document
@@ -10452,6 +10456,7 @@ void NavigationRequest::ReadyToCommitNavigation(bool is_error) {
 
   if (!IsSameDocument() && !IsPageActivation()) {
     UpdateLocalNetworkAccessRequestPolicy();
+    PopulateDocumentTokenForCrossDocumentNavigation();
   }
 
   RenderFrameHostImpl* previous_render_frame_host =
