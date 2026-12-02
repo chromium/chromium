@@ -795,7 +795,7 @@ TEST_P(WaylandWindowTest, GeometrySentOnTilingStateChange) {
 // otherwise only fill part of it.
 TEST_P(WaylandWindowTest, ClientResizeKeepsCompositorSize) {
   constexpr gfx::Size kTileSize{796, 896};
-  constexpr gfx::Rect kRequestedBounds{600, 500};
+  constexpr gfx::Rect kRequestedBounds{10, 20, 600, 500};
 
   EXPECT_CALL(delegate_, OnWindowTiledStateChanged(_))
       .Times(testing::AnyNumber());
@@ -842,7 +842,8 @@ TEST_P(WaylandWindowTest, ClientResizeKeepsCompositorSize) {
     });
     window_->SetBoundsInDIP(kRequestedBounds);
     AdvanceFrameToCurrent(window_.get(), delegate_);
-    EXPECT_EQ(test_case.expected_size, window_->GetBoundsInDIP().size());
+    EXPECT_EQ(gfx::Rect(kRequestedBounds.origin(), test_case.expected_size),
+              window_->GetBoundsInDIP());
     VerifyAndClearExpectations();
   }
 }

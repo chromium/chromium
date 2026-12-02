@@ -1012,18 +1012,12 @@ void WaylandToplevelWindow::HandleToplevelConfigureWithOrigin(
 }
 
 void WaylandToplevelWindow::SetBoundsInDIP(const gfx::Rect& bounds_dip) {
-  auto state = GetLatestRequestedState();
+  const auto state = GetLatestRequestedState();
   const bool compositor_sized =
       state.window_state == PlatformWindowState::kMaximized ||
       state.window_state == PlatformWindowState::kFullScreen ||
       (ShouldSetBounds(state.window_state) &&
        state.tiled_edges != WindowTiledEdges());
-  if (!compositor_sized || !IsSurfaceConfigured() ||
-      state.geometry_size_dip.IsEmpty()) {
-    WaylandWindow::SetBoundsInDIP(bounds_dip);
-    return;
-  }
-
   // The size of a maximized, fullscreen or tiled window is set by the
   // compositor, which may keep it at the configured size regardless of the
   // committed window geometry, and committing a different size while maximized
@@ -1031,8 +1025,10 @@ void WaylandToplevelWindow::SetBoundsInDIP(const gfx::Rect& bounds_dip) {
   // resize (e.g. window.resizeTo()) does not shrink the window inside its tile
   // or work area (crbug.com/586203821). This matches OnStateRequestApplied(),
   // which treats any tiled edge as compositor-sized.
-  state.bounds_dip.set_origin(bounds_dip.origin());
-  RequestStateFromClient(state);
+  WaylandWindow::SetBoundsInDIP(
+      compositor_sized && IsSurfaceConfigured()
+          ? gfx::Rect(bounds_dip.origin(), state.bounds_dip.size())
+          : bounds_dip);
 }
 
 void WaylandToplevelWindow::SetOrigin(const gfx::Point& origin) {
