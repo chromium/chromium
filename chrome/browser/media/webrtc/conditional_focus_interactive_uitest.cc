@@ -72,24 +72,17 @@ class ConditionalFocusInteractiveUiTest : public WebRtcTestBase {
     ASSERT_TRUE(embedded_test_server()->Start());
   }
 
-  void SetConditionalFocusWindow(base::TimeDelta window) {
-    base::RunLoop run_loop;
-    content::GetIOThreadTaskRunner({})->PostTaskAndReply(
-        FROM_HERE,
-        base::BindOnce(
-            [](base::TimeDelta w) {
-              content::SetConditionalFocusWindowForTesting(w);
-            },
-            window),
-        run_loop.QuitClosure());
-    run_loop.Run();
-  }
-
   void SetUpOnMainThread() override {
     WebRtcTestBase::SetUpOnMainThread();
     ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(browser()));
-    // Matches the production 1s conditional focus window in MediaStreamManager.
-    SetConditionalFocusWindow(base::Seconds(1));
+
+    base::RunLoop run_loop;
+    content::GetIOThreadTaskRunner({})->PostTaskAndReply(
+        FROM_HERE, base::BindOnce([]() {
+          content::SetConditionalFocusWindowForTesting(base::Seconds(5));
+        }),
+        run_loop.QuitClosure());
+    run_loop.Run();
   }
 
   void SetUpCommandLine(base::CommandLine* command_line) override {
@@ -166,11 +159,11 @@ class ConditionalFocusInteractiveUiTest : public WebRtcTestBase {
   // Repeatedly polls until a focus-switch to the captured tab is detected.
   // If a switch is detected within 10s, returns true; otherwise, returns false.
   bool WaitForFocusSwitchToCapturedTab() {
-    for (int i = 0; i < 200; ++i) {
+    for (int i = 0; i < 20; ++i) {
       if (ActiveTab() == Tab::kCapturedTab) {
         return true;
       }
-      Wait(base::Milliseconds(50));
+      Wait(base::Milliseconds(500));
     }
     return (ActiveTab() == Tab::kCapturedTab);
   }
@@ -258,9 +251,8 @@ IN_PROC_BROWSER_TEST_P(
   Capture(0, focus_behavior_);
   // Whereas calls to Wait() in previous tests served to minimize flakiness,
   // this one is to prove no false-positives. Namely, we allow enough time
-  // (2x the 1s conditional focus window) for the focus-change, yet it does
-  // not occur.
-  Wait(base::Seconds(2));
+  // for the focus-change, yet it does not occur.
+  Wait(base::Seconds(10));
   EXPECT_EQ(ActiveTab(), Tab::kCapturingTab);
 }
 
@@ -277,8 +269,7 @@ IN_PROC_BROWSER_TEST_P(
     ConditionalFocusInteractiveUiTestWithFocusCapturingApplication,
     MAYBE_CapturedTabFocusedIfAppWaitsTooLongBeforeCallingFocus) {
   SetUpTestTabs();
-  // Exceed the 1s conditional focus window before calling setFocusBehavior().
-  Capture(2500, focus_behavior_);
+  Capture(15000, focus_behavior_);
   EXPECT_TRUE(WaitForFocusSwitchToCapturedTab());
 }
 
@@ -295,16 +286,12 @@ IN_PROC_BROWSER_TEST_P(
 #endif
 IN_PROC_BROWSER_TEST_F(ConditionalFocusInteractiveUiTest,
                        MAYBE_FocusTriggeredByMicrotask) {
-  // Use a long 5s window so we can clearly distinguish microtask-triggered
-  // focus from window expiration.
-  constexpr base::TimeDelta kLongWindow = base::Seconds(5);
-  SetConditionalFocusWindow(kLongWindow);
   SetUpTestTabs();
-  const base::TimeTicks start = base::TimeTicks::Now();
   Capture(0, FocusEnumValue::kNoValue);
+  // Recall that the test fixture set the conditional focus window to 5s.
+  Wait(base::Seconds(2));
   // Focus-change occurs before 5s elapse.
-  EXPECT_TRUE(WaitForFocusSwitchToCapturedTab());
-  EXPECT_LT(base::TimeTicks::Now() - start, kLongWindow);
+  EXPECT_EQ(ActiveTab(), Tab::kCapturedTab);
 }
 
 // TODO(crbug.com/40913269): Flaky on Linux MSan.
@@ -325,13 +312,13 @@ IN_PROC_BROWSER_TEST_F(ConditionalFocusInteractiveUiTest,
   ASSERT_NE(browser()->tab_strip_model()->GetWebContentsAt(0), capturing_tab_);
 
   // Start capturing, but give some time for a manual focus-switch by the user.
-  Capture(500, FocusEnumValue::kFocusCapturedSurface);
+  Capture(2500, FocusEnumValue::kFocusCapturedSurface);
 
   // Simulated manual user change of active tab.
   browser()->tab_strip_model()->ActivateTabAt(0);
 
   // No additional focus-change - user activity has suppressed that.
-  Wait(base::Milliseconds(1500));
+  Wait(base::Milliseconds(7500));
   EXPECT_EQ(browser()->tab_strip_model()->GetActiveWebContents(),
             browser()->tab_strip_model()->GetWebContentsAt(0));
 }
@@ -388,9 +375,8 @@ IN_PROC_BROWSER_TEST_P(
   CallSetFocusBehaviorBeforeCapture(focus_behavior_);
   // Whereas calls to Wait() in previous tests served to minimize flakiness,
   // this one is to prove no false-positives. Namely, we allow enough time
-  // (2x the 1s conditional focus window) for the focus-change, yet it does
-  // not occur.
-  Wait(base::Seconds(2));
+  // for the focus-change, yet it does not occur.
+  Wait(base::Seconds(10));
   EXPECT_EQ(ActiveTab(), Tab::kCapturingTab);
 }
 
@@ -403,9 +389,8 @@ IN_PROC_BROWSER_TEST_P(
                                     focus_behavior_);
   // Whereas calls to Wait() in previous tests served to minimize flakiness,
   // this one is to prove no false-positives. Namely, we allow enough time
-  // (2x the 1s conditional focus window) for the focus-change, yet it does
-  // not occur.
-  Wait(base::Seconds(2));
+  // for the focus-change, yet it does not occur.
+  Wait(base::Seconds(10));
   EXPECT_EQ(ActiveTab(), Tab::kCapturingTab);
 }
 
