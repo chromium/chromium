@@ -1443,11 +1443,6 @@ Trường <ph name="RUN_ON_OS_LOGIN_FIELD" /> cho biết ứng dụng web có th
 <translation id="1885782360784839335">Cho phép hiển thị nội dung quảng cáo dưới dạng toàn bộ thẻ</translation>
 <translation id="1888871729456797026">Mã thông báo đăng ký của chính sách đám mây trên màn hình</translation>
 <translation id="1890850749633603276">Khôi phục hành vi được phép của <ph name="WEBVIEW_TAG_NAME" /> trong Ứng dụng Chrome</translation>
-<translation id="1893271062894546361">Khi chính sách này bật, người dùng sẽ có thể sử dụng giao diện người dùng của bộ điều khiển chế độ phát nội dung nghe nhìn cho các phiên <ph name="PRODUCT_NAME" /> do các thiết bị khác trên mạng cục bộ bắt đầu.
-
-      Khi chính sách này không được đặt cho người dùng doanh nghiệp hoặc bị tắt, thì người dùng sẽ không thể sử dụng giao diện người dùng của bộ điều khiển chế độ phát nội dung nghe nhìn cho các phiên <ph name="PRODUCT_NAME" /> do các thiết bị khác trên mạng cục bộ bắt đầu.
-
-      Nếu bạn tắt chính sách <ph name="ENABLE_MEDIA_ROUTER_POLICY_NAME" />, thì giá trị của chính sách này sẽ không có hiệu lực vì toàn bộ chức năng của <ph name="PRODUCT_NAME" /> đã bị tắt.</translation>
 <translation id="1894790493260633497">Bật chế độ in đồ họa nền theo mặc định</translation>
 <translation id="1894798677636924604">Nếu bạn không đặt chính sách này, thì người dùng sẽ không cần tạo hồ sơ mới và riêng biệt khi đăng nhập vào tài khoản.
 
@@ -8789,7 +8784,6 @@ Giá trị danh sách chặn là "*" có nghĩa là tất cả tiện ích đề
 Nếu bạn không đặt chính sách này, thì người dùng có thể cài đặt bất kỳ tiện ích nào trong <ph name="PRODUCT_NAME" />.
 
 Lưu ý: Chính sách này chỉ áp dụng cho những nền tảng hỗ trợ tiện ích.</translation>
-<translation id="6353890097388312479">Nếu bạn không đặt hoặc đặt chính sách này thành Tất cả (0), thì người dùng có thể chỉnh sửa chế độ cài đặt về độ tin cậy cho tất cả chứng chỉ CA, xóa chứng chỉ do người dùng nhập và nhập chứng chỉ bằng Trình quản lý chứng chỉ. Nếu bạn đặt chính sách này thành UserOnly (1), người dùng có thể chỉ quản lý các chứng chỉ do người dùng nhập nhưng không thể thay đổi các tùy chọn cài đặt về độ tin cậy của chứng chỉ tích hợp. Nếu bạn đặt chính sách này thành Không (2), người dùng có thể xem (nhưng không thể quản lý) các chứng chỉ CA.</translation>
 <translation id="6358320368815225772">Tắt chính sách chứng thực từ xa đối với thiết bị này</translation>
 <translation id="6362210464341005867">Trừ phi bạn đặt chính sách <ph name="RESTORE_ON_STARTUP_POLICY_NAME" /> để khôi phục vĩnh viễn URL từ những phiên trước, việc thiết lập <ph name="COOKIES_SESSION_ONLY_FOR_URLS_POLICY_NAME" /> sẽ cho phép bạn tạo danh sách các mẫu URL chỉ định những trang web được phép và không được phép đặt cookie cho một phiên.
 

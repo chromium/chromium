@@ -807,7 +807,6 @@ Vous pouvez vérifier vos mots de passe en tout temps dans le menu <ph name="GOO
 <translation id="1885066963699478692">Fichiers XML qui sont utilisés pour définir les politiques.</translation>
 <translation id="1885089541024391265">Google Agenda</translation>
 <translation id="188537499764410817">Les sites sur lesquels Gemini peut vous connecter s'afficheront ici</translation>
-<translation id="1886996562706621347">Permettre aux sites de demander l'autorisation de devenir gestionnaires par défaut des protocoles (recommandé)</translation>
 <translation id="1887210448491286312">Arrêter la diffusion de l'onglet sur <ph name="DEVICE_NAME" /></translation>
 <translation id="1888096615505794228">Vérifier votre activité</translation>
 <translation id="1888692623866312036">Compétence enregistrée</translation>
@@ -1464,7 +1463,6 @@ https://support.google.com/chrome/?p=applescript</translation>
 <translation id="2620215283731032047"><ph name="FILE_NAME" /> ne peut pas être téléchargé de manière sécuritaire.</translation>
 <translation id="2620436844016719705">Système</translation>
 <translation id="2622280935687585828">Retirer <ph name="SITE_NAME" /> des sites désactivés</translation>
-<translation id="26224892172169984">Interdire à tous les sites de gérer les protocoles</translation>
 <translation id="2624045385113367716">Autorisation du contrôle et de la reprogrammation des appareils MIDI accordée</translation>
 <translation id="2624142942574147739">Cette page accède à votre caméra et à votre microphone.</translation>
 <translation id="2626746300781063303">Les sites, y compris Google, répondent à cette demande à leur discrétion</translation>

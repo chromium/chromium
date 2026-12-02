@@ -807,7 +807,6 @@ Zaporke uvijek možete provjeriti u odjeljku <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="1885066963699478692">XML datoteke koje se koriste za postavljanje pravila.</translation>
 <translation id="1885089541024391265">Google kalendar</translation>
 <translation id="188537499764410817">Ovdje će se prikazivati web-lokacije na koje vas Gemini može prijaviti</translation>
-<translation id="1886996562706621347">Dopusti web-lokacijama traženje dopuštenja da postanu zadani rukovatelji za protokole (preporučeno)</translation>
 <translation id="1887210448491286312">Zaustavi emitiranje kartice na uređaj <ph name="DEVICE_NAME" /></translation>
 <translation id="1888096615505794228">Provjerite svoju aktivnost</translation>
 <translation id="1888692623866312036">Vještina je spremljena</translation>
@@ -1464,7 +1463,6 @@ Zaporke uvijek možete provjeriti u odjeljku <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="2620215283731032047">Datoteka <ph name="FILE_NAME" /> ne može se sigurno preuzeti.</translation>
 <translation id="2620436844016719705">Sustav</translation>
 <translation id="2622280935687585828">Ukloni <ph name="SITE_NAME" /> iz onemogućenih web-lokacija</translation>
-<translation id="26224892172169984">Ne dopusti nijednoj web-lokaciji rukovanje protokolima</translation>
 <translation id="2624045385113367716">Dopuštena je kontrola i reprogramiranje uređaja s MIDI-jem</translation>
 <translation id="2624142942574147739">Ova stranica pristupa vašoj kameri i vašem mikrofonu.</translation>
 <translation id="2626746300781063303">Web-lokacije, uključujući Google, odgovaraju na ovaj zahtjev prema vlastitom diskrecijskom pravu</translation>

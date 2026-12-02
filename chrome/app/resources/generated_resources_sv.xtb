@@ -817,7 +817,6 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1885066963699478692">XML-filer som används för att ställa in principerna.</translation>
 <translation id="1885089541024391265">Google Kalender</translation>
 <translation id="188537499764410817">Webbplatser där Gemini kan logga in dig visas här</translation>
-<translation id="1886996562706621347">Tillåt att webbplatser begär att bli standardhanterare för protokoll (rekommenderas)</translation>
 <translation id="1887210448491286312">Sluta casta fliken till <ph name="DEVICE_NAME" /></translation>
 <translation id="1888096615505794228">Kontrollera din aktivitet</translation>
 <translation id="1888692623866312036">Färdigheten har sparats</translation>
@@ -1476,7 +1475,6 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="2620215283731032047">Det går inte att ladda ned <ph name="FILE_NAME" /> på ett säkert sätt.</translation>
 <translation id="2620436844016719705">System</translation>
 <translation id="2622280935687585828">Ta bort <ph name="SITE_NAME" /> från inaktiverade webbplatser</translation>
-<translation id="26224892172169984">Tillåt inte att någon webbplats hanterar protokoll</translation>
 <translation id="2624045385113367716">Styrning och omprogrammering av MIDI-enheter tillåts</translation>
 <translation id="2624142942574147739">Din kamera och mikrofon används på sidan.</translation>
 <translation id="2626746300781063303">Webbplatser, inklusive Google, svarar på denna begäran efter eget gottfinnande</translation>

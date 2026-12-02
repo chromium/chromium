@@ -807,7 +807,6 @@ Kontrolloji fjalëkalimet e tua në çdo kohë te <ph name="GOOGLE_PASSWORD_MANA
 <translation id="1885066963699478692">Skedarët XML që po përdoren për të caktuar politikat.</translation>
 <translation id="1885089541024391265">Kalendari i Google</translation>
 <translation id="188537499764410817">Sajtet ku Gemini mund të të identifikojë do të shfaqen këtu</translation>
-<translation id="1886996562706621347">Lejo faqet të pyesin dhe të bëhen përpunues të parazgjedhur për protokollet (rekomandohet)</translation>
 <translation id="1887210448491286312">Ndalo transmetimin e skedës te <ph name="DEVICE_NAME" /></translation>
 <translation id="1888096615505794228">Kontrollo aktivitetin tënd</translation>
 <translation id="1888692623866312036">Aftësia u ruajt</translation>
@@ -1463,7 +1462,6 @@ Për ndihmë lidhur me zgjidhjen e problemeve të transmetimit, drejtohu te <ph 
 <translation id="2620215283731032047"><ph name="FILE_NAME" /> nuk mund të shkarkohet në mënyrë të sigurt.</translation>
 <translation id="2620436844016719705">Sistemi</translation>
 <translation id="2622280935687585828">Hiqe <ph name="SITE_NAME" /> nga sajtet e çaktivizuara</translation>
-<translation id="26224892172169984">Mos lejo asnjë sajt që të administrojë protokollet</translation>
 <translation id="2624045385113367716">Kontrolli dhe riprogramimi i pajisjeve MIDI lejohet</translation>
 <translation id="2624142942574147739">Kjo faqe po qaset te kamera dhe mikrofoni yt.</translation>
 <translation id="2626746300781063303">Sajtet, duke përfshirë Google, përdorin gjykimin e tyre kur i përgjigjen kësaj kërkese</translation>

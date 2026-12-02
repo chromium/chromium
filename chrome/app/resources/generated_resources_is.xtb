@@ -817,7 +817,6 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1885066963699478692">XML-skrár sem eru notaðar til að stilla reglurnar.</translation>
 <translation id="1885089541024391265">Google-dagatal</translation>
 <translation id="188537499764410817">Vefsvæði þar sem Gemini getur skráð þig inn munu birtast hér</translation>
-<translation id="1886996562706621347">Leyfa vefsvæðum að óska eftir að verða sjálfgefin hjálparforrit fyrir samskiptareglur (ráðlagt)</translation>
 <translation id="1887210448491286312">Hætta að varpa flipa yfir í <ph name="DEVICE_NAME" /></translation>
 <translation id="1888096615505794228">Skoðaðu virknina þína</translation>
 <translation id="1888692623866312036">Færni vistuð</translation>
@@ -1476,7 +1475,6 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="2620215283731032047">Ekki er hægt að sækja <ph name="FILE_NAME" /> á öruggan hátt.</translation>
 <translation id="2620436844016719705">Kerfi</translation>
 <translation id="2622280935687585828">Fjarlægja <ph name="SITE_NAME" /> af óvirkum vefsvæðum</translation>
-<translation id="26224892172169984">Leyfa engu vefsvæði að vinna úr samskiptareglum</translation>
 <translation id="2624045385113367716">Stjórnun og endurforritun á MIDI-tækjum leyfð</translation>
 <translation id="2624142942574147739">Þessi síða hefur aðgang að myndavélinni þinni og hljóðnema.</translation>
 <translation id="2626746300781063303">Vefsvæði, þar á meðal Google, svara þessari beiðni samkvæmt eigin ákvörðun</translation>

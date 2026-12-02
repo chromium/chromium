@@ -817,7 +817,6 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="1885066963699478692">Datoteke XML, ki se uporabljajo za nastavitev pravilnikov.</translation>
 <translation id="1885089541024391265">Google Koledar</translation>
 <translation id="188537499764410817">Spletna mesta, na katerih vas lahko Gemini prijavi, bodo prikazana tukaj</translation>
-<translation id="1886996562706621347">Dovoli spletnim mestom, da zahtevajo, da postanejo privzete rutine za obravnavo protokolov (priporočeno)</translation>
 <translation id="1887210448491286312">Ustavi predvajanje zavihka v napravi <ph name="DEVICE_NAME" /></translation>
 <translation id="1888096615505794228">Preverite dejavnost</translation>
 <translation id="1888692623866312036">Shranjena veščina</translation>
@@ -1475,7 +1474,6 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="2620215283731032047">Datoteke <ph name="FILE_NAME" /> ni mogoče varno prenesti.</translation>
 <translation id="2620436844016719705">Sistem</translation>
 <translation id="2622280935687585828">Odstrani <ph name="SITE_NAME" /> z onemogočenih spletnih mest</translation>
-<translation id="26224892172169984">Ne dovoli nobenemu spletnemu mestu obravnave protokolov</translation>
 <translation id="2624045385113367716">Upravljanje in vnovično programiranje naprav MIDI sta dovoljena</translation>
 <translation id="2624142942574147739">Ta stran dostopa do kamere in mikrofona.</translation>
 <translation id="2626746300781063303">Spletna mesta, vključno z Googlom, se na to zahtevo odzivajo po lastni presoji</translation>

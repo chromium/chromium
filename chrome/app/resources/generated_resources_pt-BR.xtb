@@ -817,7 +817,6 @@ Verifique suas senhas a qualquer momento no <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="1885066963699478692">Arquivos XML que estão sendo usados para definir as políticas.</translation>
 <translation id="1885089541024391265">Google Agenda</translation>
 <translation id="188537499764410817">Os sites em que o Gemini pode fazer login por você aparecerão aqui</translation>
-<translation id="1886996562706621347">Permitir que os sites peçam para se tornar manipuladores padrão de protocolos (recomendado)</translation>
 <translation id="1887210448491286312">Parar de transmitir a guia para <ph name="DEVICE_NAME" /></translation>
 <translation id="1888096615505794228">Confira sua atividade</translation>
 <translation id="1888692623866312036">Habilidade salva</translation>
@@ -1476,7 +1475,6 @@ Verifique suas senhas a qualquer momento no <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="2620215283731032047">Não foi possível baixar <ph name="FILE_NAME" /> por motivo de segurança.</translation>
 <translation id="2620436844016719705">Sistema</translation>
 <translation id="2622280935687585828">Remover <ph name="SITE_NAME" /> dos sites desativados</translation>
-<translation id="26224892172169984">Não permitir que qualquer site trabalhe com protocolos</translation>
 <translation id="2624045385113367716">Controle e reprogramação permitidos para dispositivos MIDI</translation>
 <translation id="2624142942574147739">Esta página está acessando sua câmera e seu microfone.</translation>
 <translation id="2626746300781063303">Os sites, incluindo o Google, usam os próprios critérios ao responder a essa solicitação</translation>

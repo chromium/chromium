@@ -807,7 +807,6 @@ Egiaztatu pasahitzak <ph name="GOOGLE_PASSWORD_MANAGER" /> zerbitzuan.</translat
 <translation id="1885066963699478692">Gidalerroak ezartzeko erabiltzen diren XML fitxategiak.</translation>
 <translation id="1885089541024391265">Google Calendar</translation>
 <translation id="188537499764410817">Gemini-k zure izenean saioa has dezakeen webguneak hemen agertuko dira</translation>
-<translation id="1886996562706621347">Baimendu webguneei protokoloen kudeatzaile lehenetsi bihurtzeko baimena eskatzea (gomendatua)</translation>
 <translation id="1887210448491286312">Utzi fitxa <ph name="DEVICE_NAME" /> gailura igortzeari</translation>
 <translation id="1888096615505794228">Ikusi zure jarduerak</translation>
 <translation id="1888692623866312036">Gorde da gaitasuna</translation>
@@ -1462,7 +1461,6 @@ Egiaztatu pasahitzak <ph name="GOOGLE_PASSWORD_MANAGER" /> zerbitzuan.</translat
 <translation id="2620215283731032047"><ph name="FILE_NAME" /> ezin da segurtasunez deskargatu.</translation>
 <translation id="2620436844016719705">Sistema</translation>
 <translation id="2622280935687585828">Kendu <ph name="SITE_NAME" /> desgaituta dauden webguneetatik</translation>
-<translation id="26224892172169984">Ez baimendu inongo webguneri protokoloak kudeatzea</translation>
 <translation id="2624045385113367716">Eman da MIDI gailuak kontrolatzeko eta berriro programatzeko baimena</translation>
 <translation id="2624142942574147739">Orria zure kamera eta mikrofonoa atzitzen ari da.</translation>
 <translation id="2626746300781063303">Webguneek, Google barne, beren erabakimenaren arabera erantzuten diote eskaera honi</translation>

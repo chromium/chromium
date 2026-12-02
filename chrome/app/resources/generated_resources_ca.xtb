@@ -807,7 +807,6 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="1885066963699478692">Fitxers XML que s'utilitzen per establir les polítiques.</translation>
 <translation id="1885089541024391265">Google Calendar</translation>
 <translation id="188537499764410817">Els llocs web en què Gemini pot iniciar la sessió per tu es mostraran aquí</translation>
-<translation id="1886996562706621347">Permet que els llocs web sol·licitin esdevenir gestors predeterminats de protocols (opció recomanada)</translation>
 <translation id="1887210448491286312">Deixa d'emetre la pestanya a <ph name="DEVICE_NAME" /></translation>
 <translation id="1888096615505794228">Consulta la teva activitat</translation>
 <translation id="1888692623866312036">Habilitat desada</translation>
@@ -1463,7 +1462,6 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="2620215283731032047"><ph name="FILE_NAME" /> no es pot baixar de manera segura.</translation>
 <translation id="2620436844016719705">Sistema</translation>
 <translation id="2622280935687585828">Suprimeix <ph name="SITE_NAME" /> dels llocs web desactivats</translation>
-<translation id="26224892172169984">No permetis que cap lloc web gestioni els protocols</translation>
 <translation id="2624045385113367716">Es permet el control i la reprogramació de dispositius MIDI</translation>
 <translation id="2624142942574147739">Aquesta pàgina té accés a la càmera i al micròfon</translation>
 <translation id="2626746300781063303">Els llocs web, inclòs Google, faran servir el seu propi criteri a l'hora de respondre a aquesta sol·licitud</translation>

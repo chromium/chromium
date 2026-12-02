@@ -816,7 +816,6 @@
 <translation id="1885066963699478692">‏فایل‌های XML که برای تنظیم خط‌مشی‌ها استفاده می‌شوند.</translation>
 <translation id="1885089541024391265">‏تقویم Google</translation>
 <translation id="188537499764410817">‏سایت‌هایی که می‌توانید با Gemini به سیستم آن‌ها وارد شوید در اینجا نشان داده می‌شود</translation>
-<translation id="1886996562706621347">به سایت‌ها اجازه داده شود درخواست کنند که کنترل‌کننده پیش‌فرض برای پروتکل‌ها شوند (توصیه می‌شود)</translation>
 <translation id="1887210448491286312">توقف پخش محتوای زبانه در <ph name="DEVICE_NAME" /></translation>
 <translation id="1888096615505794228">بررسی‌کردن فعالیت</translation>
 <translation id="1888692623866312036">مهارت ذخیره‌شده</translation>
@@ -1475,7 +1474,6 @@
 <translation id="2620215283731032047">نمی‌توان <ph name="FILE_NAME" /> را به‌طور ایمن بارگیری کرد.</translation>
 <translation id="2620436844016719705">سیستم</translation>
 <translation id="2622280935687585828">برداشتن <ph name="SITE_NAME" /> از سایت‌های غیرفعال</translation>
-<translation id="26224892172169984">به هیچ سایتی برای کنترل پروتکل ها اجازه داده نشود</translation>
 <translation id="2624045385113367716">‏کنترل و برنامه‌ریزی مجدد دستگاه‌های MIDI مجاز است</translation>
 <translation id="2624142942574147739">این صفحه به دوربین و میکروفون شما دسترسی دارد.</translation>
 <translation id="2626746300781063303">‏سایت‌ها، ازجمله Google، هنگام پاسخ به این درخواست به صلاحدید خود عمل می‌کنند</translation>

@@ -807,7 +807,6 @@ Verifică parolele oricând în <ph name="GOOGLE_PASSWORD_MANAGER" />.</translat
 <translation id="1885066963699478692">Fișierele XML folosite pentru a seta politicile.</translation>
 <translation id="1885089541024391265">Google Calendar</translation>
 <translation id="188537499764410817">Site-urile la care te poate conecta Gemini vor apărea aici</translation>
-<translation id="1886996562706621347">Permiteți site-urilor să solicite să devină handlere prestabilite pentru protocoale (recomandat)</translation>
 <translation id="1887210448491286312">Nu mai proiecta fila pe <ph name="DEVICE_NAME" /></translation>
 <translation id="1888096615505794228">Verifică-ți activitatea</translation>
 <translation id="1888692623866312036">Abilitate salvată</translation>
@@ -1463,7 +1462,6 @@ Verifică parolele oricând în <ph name="GOOGLE_PASSWORD_MANAGER" />.</translat
 <translation id="2620215283731032047"><ph name="FILE_NAME" /> nu se poate descărca în siguranță.</translation>
 <translation id="2620436844016719705">Sistem</translation>
 <translation id="2622280935687585828">Elimină <ph name="SITE_NAME" /> din site-urile dezactivate</translation>
-<translation id="26224892172169984">Nu permite site-urilor să gestioneze protocoale</translation>
 <translation id="2624045385113367716">Controlul și reprogramarea dispozitivelor MIDI sunt permise</translation>
 <translation id="2624142942574147739">Această pagină vă accesează camera și microfonul.</translation>
 <translation id="2626746300781063303">Site-urile, inclusiv Google, aleg dacă răspund la această solicitare</translation>

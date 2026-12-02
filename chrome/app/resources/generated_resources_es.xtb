@@ -807,7 +807,6 @@ Comprueba tus contraseñas en cualquier momento en el <ph name="GOOGLE_PASSWORD_
 <translation id="1885066963699478692">Los archivos XML que se usan para configurar las políticas.</translation>
 <translation id="1885089541024391265">Google Calendar</translation>
 <translation id="188537499764410817">Los sitios en los que Gemini puede iniciar tu sesión aparecerán aquí</translation>
-<translation id="1886996562706621347">Permitir que los sitios se conviertan en controladores de protocolos predeterminados (recomendado)</translation>
 <translation id="1887210448491286312">Detener envío de pestaña a <ph name="DEVICE_NAME" /></translation>
 <translation id="1888096615505794228">Consultar tu actividad</translation>
 <translation id="1888692623866312036">Habilidad guardada</translation>
@@ -1464,7 +1463,6 @@ Comprueba tus contraseñas en cualquier momento en el <ph name="GOOGLE_PASSWORD_
 <translation id="2620215283731032047"><ph name="FILE_NAME" /> no se puede descargar de forma segura.</translation>
 <translation id="2620436844016719705">Sistema</translation>
 <translation id="2622280935687585828">Eliminar <ph name="SITE_NAME" /> de los sitios inhabilitados</translation>
-<translation id="26224892172169984">No permitir que los sitios procesen protocolos</translation>
 <translation id="2624045385113367716">Se permiten el control y la reprogramación de los dispositivos MIDI</translation>
 <translation id="2624142942574147739">Esta página tiene acceso a la cámara y al micrófono.</translation>
 <translation id="2626746300781063303">Los sitios, incluido Google, pueden responder a esta solicitud según su propio criterio</translation>

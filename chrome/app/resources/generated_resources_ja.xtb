@@ -807,7 +807,6 @@
 <translation id="1885066963699478692">ポリシーの設定に使用されている XML ファイルです。</translation>
 <translation id="1885089541024391265">Google カレンダー</translation>
 <translation id="188537499764410817">Gemini でログインできるサイトがここに表示されます</translation>
-<translation id="1886996562706621347">サイトからのプロトコルのデフォルト ハンドラとしての登録要求を許可する（推奨）</translation>
 <translation id="1887210448491286312"><ph name="DEVICE_NAME" /> へのタブのキャストを停止する</translation>
 <translation id="1888096615505794228">アクティビティを確認</translation>
 <translation id="1888692623866312036">スキルを保存しました</translation>
@@ -1462,7 +1461,6 @@
 <translation id="2620215283731032047"><ph name="FILE_NAME" /> は安全にダウンロードできません。</translation>
 <translation id="2620436844016719705">システム</translation>
 <translation id="2622280935687585828">無効にしたサイトから <ph name="SITE_NAME" /> を削除します</translation>
-<translation id="26224892172169984">すべてのサイトに対してプロトコルの処理を許可しない</translation>
 <translation id="2624045385113367716">MIDI デバイスの操作と再プログラムが許可されています</translation>
 <translation id="2624142942574147739">このページはカメラとマイクにアクセスしています。</translation>
 <translation id="2626746300781063303">このリクエストへの対応は、サイト（Google を含む）が自らの裁量で決定します</translation>

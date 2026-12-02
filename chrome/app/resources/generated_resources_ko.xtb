@@ -817,7 +817,6 @@
 <translation id="1885066963699478692">정책을 설정하는 데 사용되는 XML 파일입니다.</translation>
 <translation id="1885089541024391265">Google Calendar</translation>
 <translation id="188537499764410817">Gemini가 자동으로 로그인할 수 있는 사이트가 여기에 표시됩니다.</translation>
-<translation id="1886996562706621347">사이트에서 프로토콜 기본 핸들러로 사용할지 여부를 묻도록 허용(권장)</translation>
 <translation id="1887210448491286312"><ph name="DEVICE_NAME" /> 기기로 탭 전송 중지</translation>
 <translation id="1888096615505794228">활동 확인</translation>
 <translation id="1888692623866312036">저장된 스킬</translation>
@@ -1476,7 +1475,6 @@
 <translation id="2620215283731032047"><ph name="FILE_NAME" /> 파일은 안전하게 다운로드할 수 없습니다.</translation>
 <translation id="2620436844016719705">시스템</translation>
 <translation id="2622280935687585828">사용 중지된 사이트에서 <ph name="SITE_NAME" /> 삭제</translation>
-<translation id="26224892172169984">모든 사이트에서 프로토콜 처리 허용 안함</translation>
 <translation id="2624045385113367716">MIDI 기기 제어 및 재프로그래밍 허용됨</translation>
 <translation id="2624142942574147739">카메라와 마이크에 액세스하는 페이지입니다.</translation>
 <translation id="2626746300781063303">Google을 포함한 사이트에서 재량에 따라 이 요청에 응답합니다</translation>

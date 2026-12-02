@@ -1375,11 +1375,6 @@ ChromeOS M184 將是最後一個支援 Chrome 應用程式的 ChromeOS 版本。
 <translation id="1885782360784839335">允許顯示完整分頁宣傳內容</translation>
 <translation id="1888871729456797026">電腦上的雲端政策註冊憑證</translation>
 <translation id="1890850749633603276">還原許可的 Chrome 應用程式 <ph name="WEBVIEW_TAG_NAME" /> 行為</translation>
-<translation id="1893271062894546361">如果啟用這項政策，由區域網路中其他裝置啟動的 <ph name="PRODUCT_NAME" /> 工作階段將可使用媒體播放控制項使用者介面。
-
-      如果沒有為企業版使用者設定這項政策，或將這項政策停用，由區域網路中其他裝置啟動的 <ph name="PRODUCT_NAME" /> 工作階段將無法使用媒體播放控制項使用者介面。
-
-      如果停用 <ph name="ENABLE_MEDIA_ROUTER_POLICY_NAME" /> 政策，系統將停用整個 <ph name="PRODUCT_NAME" /> 功能，這項政策的值不會有任何作用。</translation>
 <translation id="1894790493260633497">預設啟用背景圖形列印模式</translation>
 <translation id="1894798677636924604">如果未設定這項政策，系統就不會要求使用者在登入帳戶後必須建立獨立的新設定檔。
 
@@ -8407,7 +8402,6 @@ Origin-Agent-Cluster HTTP 標頭會控制文件要在 origin-keyed 代理程式�
 如果不設定這項政策，使用者即可在 <ph name="PRODUCT_NAME" /> 安裝任何擴充功能。
 
 注意：這項政策僅適用支援擴充功能的平台。</translation>
-<translation id="6353890097388312479">如果將這項政策設為 All (值為 0) 或不設定，使用者將可透過「憑證管理員」編輯所有 CA 憑證的信任設定、移除使用者匯入的憑證以及匯入憑證。如果將這項政策設為 UserOnly (值為 1)，使用者只能管理使用者匯入的憑證，無法變更內建憑證的信任設定。如果設為 None (值為 2)，使用者只能查看 CA 憑證，而無法進行管理。</translation>
 <translation id="6358320368815225772">停用裝置允端認證機制</translation>
 <translation id="6362210464341005867">除非將 <ph name="RESTORE_ON_STARTUP_POLICY_NAME" /> 政策設為一律還原先前工作階段的網址，否則設定 <ph name="COOKIES_SESSION_ONLY_FOR_URLS_POLICY_NAME" /> 政策後，你可以建立網址模式清單，指定網站能否為單一工作階段設定 Cookie。
 

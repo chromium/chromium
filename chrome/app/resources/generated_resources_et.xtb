@@ -808,7 +808,6 @@ Paroole saate alati kontrollida menüüs <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="1885066963699478692">XML-failid, mida kasutatakse reeglite seadistamiseks.</translation>
 <translation id="1885089541024391265">Google'i kalender</translation>
 <translation id="188537499764410817">Siin kuvatakse saidid, kus Gemini saab teid sisse logida.</translation>
-<translation id="1886996562706621347">Võimalda saitidel küsida luba protokollide vaikimisi töötlemiseks (soovitatav)</translation>
 <translation id="1887210448491286312">Peata vahelehe ülekandmine seadmesse <ph name="DEVICE_NAME" /></translation>
 <translation id="1888096615505794228">Kontrollige oma tegevust</translation>
 <translation id="1888692623866312036">Oskus on salvestatud.</translation>
@@ -1467,7 +1466,6 @@ Paroole saate alati kontrollida menüüs <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="2620215283731032047">Faili <ph name="FILE_NAME" /> ei saa turvaliselt alla laadida.</translation>
 <translation id="2620436844016719705">Süsteem</translation>
 <translation id="2622280935687585828">Eemalda <ph name="SITE_NAME" /> keelatud saitide hulgast</translation>
-<translation id="26224892172169984">Ära luba ühelgi saidil protokolle töödelda</translation>
 <translation id="2624045385113367716">MIDI-seadmete juhtimine ja ümberprogrammeerimine on lubatud</translation>
 <translation id="2624142942574147739">Sellel lehel on luba teie kaamerale ja mikrofonile juurde pääseda.</translation>
 <translation id="2626746300781063303">Saidid, sh Google, kasutavad sellele päringule vastamisel oma äranägemist.</translation>

@@ -807,7 +807,6 @@
 <translation id="1885066963699478692">用於設定政策的 XML 檔案。</translation>
 <translation id="1885089541024391265">Google 日曆</translation>
 <translation id="188537499764410817">這裡會顯示 Gemini 可登入的網站</translation>
-<translation id="1886996562706621347">允許網站要求成為通訊協定的預設處理常式 (建議)</translation>
 <translation id="1887210448491286312">停止將分頁投放到「<ph name="DEVICE_NAME" />」</translation>
 <translation id="1888096615505794228">查看活動</translation>
 <translation id="1888692623866312036">已儲存技能</translation>
@@ -1463,7 +1462,6 @@
 <translation id="2620215283731032047">無法安全下載「<ph name="FILE_NAME" />」。</translation>
 <translation id="2620436844016719705">系統</translation>
 <translation id="2622280935687585828">將「<ph name="SITE_NAME" />」從已停用的網站中移除</translation>
-<translation id="26224892172169984">禁止任何網站處理通訊協定</translation>
 <translation id="2624045385113367716">已允許控制及重設 MIDI 裝置的程式</translation>
 <translation id="2624142942574147739">這個網頁正在存取你的攝影機和麥克風。</translation>
 <translation id="2626746300781063303">網站 (包括 Google) 會自行判斷是否回應這項要求</translation>

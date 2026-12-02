@@ -540,6 +540,7 @@ Heslá si môžete kedykoľvek skontrolovať v službe <ph name="GOOGLE_PASSWOR
 <translation id="1594703455918849716">Prejsť na stránku kontroly</translation>
 <translation id="1596286373007273895">K dispozícii</translation>
 <translation id="1596780725094407793">– zahŕňa subdomény</translation>
+<translation id="1597359766734075461">Získajte záložky v telefóne</translation>
 <translation id="1598163867407640634">Používajte <ph name="SITE_ETLD_PLUS_ONE" /> od poskytovateľa <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
 <translation id="1598233202702788831">Aktualizácie zakázal váš správca.</translation>
 <translation id="1598293830962835699">Rýchlo vytvorte rozdelené zobrazenie, keď ho potrebujete</translation>
@@ -806,7 +807,6 @@ Heslá si môžete kedykoľvek skontrolovať v službe <ph name="GOOGLE_PASSWOR
 <translation id="1885066963699478692">Súbory XML, pomocou ktorých sú nastavené pravidlá.</translation>
 <translation id="1885089541024391265">Kalendár Google</translation>
 <translation id="188537499764410817">Tu sa budú zobrazovať weby, na ktorých vás Gemini môže prihlásiť</translation>
-<translation id="1886996562706621347">Povoliť webovým stránkam požiadať o nastavenie za predvolené obslužné nástroje protokolov (odporúčané)</translation>
 <translation id="1887210448491286312">Zastaviť prenos karty do zariadenia <ph name="DEVICE_NAME" /></translation>
 <translation id="1888096615505794228">Skontrolujte svoju aktivitu</translation>
 <translation id="1888692623866312036">Zručnosť bola uložená</translation>
@@ -1462,7 +1462,6 @@ Heslá si môžete kedykoľvek skontrolovať v službe <ph name="GOOGLE_PASSWOR
 <translation id="2620215283731032047"><ph name="FILE_NAME" /> nie je možné bezpečne stiahnuť.</translation>
 <translation id="2620436844016719705">Systém</translation>
 <translation id="2622280935687585828">Odstrániť <ph name="SITE_NAME" /> z deaktivovaných webov</translation>
-<translation id="26224892172169984">Nepovoliť žiadnym stránkam obsluhovať protokoly</translation>
 <translation id="2624045385113367716">Ovládanie a preprogramovávanie zariadení MIDI je povolené</translation>
 <translation id="2624142942574147739">Táto stránka má prístup k vašej kamere a mikrofónu.</translation>
 <translation id="2626746300781063303">Weby vrátane Googlu postupujú pri reagovaní na túto žiadosť podľa svojho uváženia</translation>
@@ -3225,6 +3224,7 @@ Heslá si môžete kedykoľvek skontrolovať v službe <ph name="GOOGLE_PASSWOR
 <translation id="4490798467014431984">Rozšírenia nie sú na tomto webe povolené</translation>
 <translation id="4492265221907525667">Ak chcete používať túto novú experimentálnu funkciu, prihláste sa.</translation>
 <translation id="449232563137139956">Weby zvyčajne zobrazujú obrázky, aby poskytli názornú ukážku, napríklad fotku internetových obchodov alebo spravodajských článkov</translation>
+<translation id="4492544090316143330">Získajte heslá v telefóne</translation>
 <translation id="4493167769966437077">Odstrániť jazyk <ph name="LANGUAGE_NAME" /> z jazykov, pri ktorých sa nikdy neponúka preklad</translation>
 <translation id="4495002167047709180">Chcete povoliť toto rozšírenie na webe <ph name="SITE" />?</translation>
 <translation id="4500055235123625757">Gemini môže odpovedať na otázky o videu alebo zvuku, ktoré ste prehrali na <ph name="LINK_BEGIN" />niektorých weboch<ph name="LINK_END" />.</translation>

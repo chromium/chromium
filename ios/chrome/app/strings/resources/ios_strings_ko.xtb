@@ -150,6 +150,7 @@
 <translation id="1408847409015257906">'개인 정보 보호 및 보안'을 탭합니다.</translation>
 <translation id="1411386976162024013">렌즈 시각적 검색</translation>
 <translation id="1414315029670184034">사이트에서 카메라를 사용하도록 허용하지 않음</translation>
+<translation id="141484693809490782"><ph name="WEBSITE" />에서 파일을 다운로드하여 지갑에서 열려고 합니다.</translation>
 <translation id="1426410128494586442">예</translation>
 <translation id="1430915738399379752">인쇄</translation>
 <translation id="1433478348197382180">읽기 모드</translation>
@@ -2594,6 +2595,7 @@ Handoff는 설정의 일반 섹션에서도 사용 설정할 수 있으며, 이�
 <translation id="8909459547399237818">비밀번호 관리자를 선택한 후 위젯 추가를 탭합니다.</translation>
 <translation id="891282356902782456">비밀번호는 이 기기에만 저장됩니다. 다른 기기에서 사용하려면 Google 계정(<ph name="EMAIL" />)에 저장하세요.</translation>
 <translation id="8915916167043355778">모두 닫기</translation>
+<translation id="8917404568798356367"><ph name="WEBSITE" />에서 파일을 다운로드하여 내 캘린더에 추가하려고 합니다.</translation>
 <translation id="892185197271200809">모든 사용자가 “<ph name="GROUP_NAME" />" 탭 그룹에 대한 액세스 권한을 즉시 잃게 되며, 탭 그룹이 모든 기기에서 삭제됩니다.</translation>
 <translation id="8923178205567790913">비밀번호</translation>
 <translation id="8926498511977337209">시크릿 모드로 탐색하기</translation>

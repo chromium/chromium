@@ -817,7 +817,6 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="1885066963699478692">Các tệp XML được dùng để đặt giá trị cho chính sách.</translation>
 <translation id="1885089541024391265">Lịch Google</translation>
 <translation id="188537499764410817">Các trang web mà Gemini có thể đăng nhập cho bạn vào sẽ xuất hiện ở đây</translation>
-<translation id="1886996562706621347">Cho phép các trang web yêu cầu trở thành trình xử lý mặc định cho giao thức (nên chọn)</translation>
 <translation id="1887210448491286312">Dừng truyền thẻ tới <ph name="DEVICE_NAME" /></translation>
 <translation id="1888096615505794228">Kiểm tra hoạt động của bạn</translation>
 <translation id="1888692623866312036">Kỹ năng đã lưu</translation>
@@ -1476,7 +1475,6 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="2620215283731032047">Không thể tải <ph name="FILE_NAME" /> xuống một cách an toàn.</translation>
 <translation id="2620436844016719705">Hệ thống</translation>
 <translation id="2622280935687585828">Xoá <ph name="SITE_NAME" /> khỏi các trang web bị vô hiệu hoá</translation>
-<translation id="26224892172169984">Không cho phép bất kỳ trang web nào xử lý giao thức</translation>
 <translation id="2624045385113367716">Được phép điều khiển và lập trình lại thiết bị MIDI</translation>
 <translation id="2624142942574147739">Trang này đang truy cập máy ảnh và micrô của bạn.</translation>
 <translation id="2626746300781063303">Các trang web (bao gồm cả Google) sẽ tự quyết định cách phản hồi yêu cầu này</translation>

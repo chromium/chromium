@@ -807,7 +807,6 @@
 <translation id="1885066963699478692">ไฟล์ XML ที่ใช้เพื่อกำหนดนโยบาย</translation>
 <translation id="1885089541024391265">Google ปฏิทิน</translation>
 <translation id="188537499764410817">เว็บไซต์ที่ Gemini ลงชื่อเข้าใช้ให้คุณได้จะปรากฏที่นี่</translation>
-<translation id="1886996562706621347">อนุญาตให้ไซต์แจ้งขอเป็นเครื่องจัดการเริ่มต้นสำหรับโปรโตคอล (แนะนำ)</translation>
 <translation id="1887210448491286312">หยุดแคสต์แท็บไปยัง <ph name="DEVICE_NAME" /></translation>
 <translation id="1888096615505794228">ตรวจสอบกิจกรรมของคุณ</translation>
 <translation id="1888692623866312036">ทักษะที่บันทึกไว้</translation>
@@ -1463,7 +1462,6 @@
 <translation id="2620215283731032047">ดาวน์โหลด <ph name="FILE_NAME" /> อย่างปลอดภัยไม่ได้</translation>
 <translation id="2620436844016719705">ระบบ</translation>
 <translation id="2622280935687585828">นำ <ph name="SITE_NAME" /> ออกจากเว็บไซต์ที่ปิดใช้</translation>
-<translation id="26224892172169984">ไม่อนุญาตให้ไซต์ใดๆ จัดการโปรโตคอล</translation>
 <translation id="2624045385113367716">อนุญาตให้ควบคุมและตั้งโปรแกรมใหม่ในอุปกรณ์ MIDI</translation>
 <translation id="2624142942574147739">หน้าเว็บนี้กำลังเข้าถึงกล้องถ่ายรูปและไมโครโฟนของคุณ</translation>
 <translation id="2626746300781063303">เว็บไซต์ต่างๆ รวมถึง Google จะใช้การพิจารณาตามที่เห็นสมควรเมื่อตอบกลับคำขอนี้</translation>

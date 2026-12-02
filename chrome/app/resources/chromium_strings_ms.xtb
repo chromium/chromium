@@ -420,6 +420,7 @@ Jika halaman ini tidak berfungsi seperti yang dijangkakan, cuba benarkan pengopt
 <translation id="5595526984151073167">{NUM_TABS,plural, =1{Kongsi Tab dengan Search}other{Kongsi # Tab dengan Search}}</translation>
 <translation id="5596063723521813107">{COUNT,plural, =1{Pentadbir anda menghendaki anda melancarkan semula Chromium untuk menggunakan kemaskinian. Tetingkap Terasing anda tidak akan dibuka semula.}other{Pentadbir anda menghendaki anda melancarkan semula Chromium untuk menggunakan kemaskinian. # tetingkap Terasing anda tidak akan dibuka semula.}}</translation>
 <translation id="5596627076506792578">Lagi pilihan</translation>
+<translation id="5602727230429365683">Anda terlepas ciri baharu dan pembetulan keselamatan. Untuk mengemaskinikan Chromium, gunakan pengurus pakej anda.</translation>
 <translation id="5608863008645990586">Beralih kepada Gemini Enterprise yang diurus oleh <ph name="DOMAIN" /></translation>
 <translation id="5614149501995591823"><ph name="IMPORTANT_UPDATE" /> sudah sedia. Anda boleh melancarkan semula sekarang atau menetapkan Chromium untuk dikemaskinikan apabila skrin anda kekal dihidupkan dan tidak digunakan selepas ini selama <ph name="IDLE_DURATION" />.</translation>
 <translation id="5623402015214259806">{0,plural, =0{Kemas kini Chromium tersedia}=1{Kemas kini Chromium tersedia}other{Kemas kini Chromium telah tersedia selama # hari}}</translation>

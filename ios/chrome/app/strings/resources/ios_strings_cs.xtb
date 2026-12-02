@@ -150,6 +150,7 @@
 <translation id="1408847409015257906">Klepněte na Ochrana soukromí a zabezpečení.</translation>
 <translation id="1411386976162024013">Vizuální vyhledávání Lens</translation>
 <translation id="1414315029670184034">Nepovolovat webům používat kameru</translation>
+<translation id="141484693809490782">Web <ph name="WEBSITE" /> chce stáhnout soubor a otevřít ho ve vaší Peněžence.</translation>
 <translation id="1426410128494586442">Ano</translation>
 <translation id="1430915738399379752">Tisk</translation>
 <translation id="1433478348197382180">Režim čtení</translation>
@@ -2594,6 +2595,7 @@ Kdykoli můžete začít znovu.</translation>
 <translation id="8909459547399237818">Vyberte Správce hesel a potom klepněte na Přidat widget</translation>
 <translation id="891282356902782456">Heslo se uloží pouze do tohoto zařízení. Pokud chcete používat v jiných zařízeních, uložte ho do svého účtu Google <ph name="EMAIL" />.</translation>
 <translation id="8915916167043355778">Zavřít vše</translation>
+<translation id="8917404568798356367">Web <ph name="WEBSITE" /> chce stáhnout soubor a přidat ho do vašeho kalendáře.</translation>
 <translation id="892185197271200809">Ke skupině karet <ph name="GROUP_NAME" /> všichni okamžitě ztratí přístup a bude smazána ze všech zařízení</translation>
 <translation id="8923178205567790913">Hesla</translation>
 <translation id="8926498511977337209">Prohlížení v anonymním režimu</translation>
