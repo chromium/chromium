@@ -76,40 +76,6 @@ class GlicBrowserTest : public InProcessBrowserTest {
   GlicTestEnvironment glic_test_environment_{{.fre_status = std::nullopt}};
 };
 
-class SharedGlicBrowserTest : public glic::GlicBrowserTest {
- public:
-  SharedGlicBrowserTest() {
-    // Focus trapping inside the WebUI host (#webviewContainer webview) is
-    // specific to the <webview> architecture and not applicable in NoWebview
-    // mode where Views manages focus directly.
-    scoped_feature_list_.InitAndDisableFeature(features::kGlicNoWebview);
-  }
-
-  // Set up the Glic UI for testing. This runs after the browser is launched.
-  void SetUpOnMainThread() override {
-    glic::GlicBrowserTest::SetUpOnMainThread();
-    auto* profile = GetProfile();
-    SetFRECompletion(profile, prefs::FreStatus::kCompleted);
-
-    ASSERT_OK_AND_ASSIGN(auto* instance, OpenGlicForActiveTab());
-    web_contents_ = instance->host().webui_contents();
-    ASSERT_TRUE(web_contents_);
-    ASSERT_TRUE(WaitForWebUiState(mojom::WebUiState::kReady).has_value());
-  }
-  // Clear the raw_ptr before the test environment destroys the WebContents,
-  // preventing a dangling pointer error.
-  void TearDownOnMainThread() override {
-    web_contents_ = nullptr;
-    glic::GlicBrowserTest::TearDownOnMainThread();
-  }
-
- protected:
-  raw_ptr<content::WebContents> web_contents_ = nullptr;
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-};
-
 // Ensure basic incognito window doesn't cause a crash. Simply opens an
 // incognito window and navigates, test passes if it doesn't crash.
 IN_PROC_BROWSER_TEST_F(GlicBrowserTest, IncognitoModeCrash) {
@@ -180,29 +146,6 @@ IN_PROC_BROWSER_TEST_F(GlicBrowserTest, InvokeFailsWhenProfileNotEnabled) {
 
   EXPECT_TRUE(error_called);
   EXPECT_EQ(error_received, GlicInvokeError::kProfileNotEnabled);
-}
-
-// This test verifies that focus is correctly trapped and forwarded to the
-// guest panel's webview when the guest panel is visible.
-// This simulates the behavior expected by the focus listener in
-// glic_app_controller.ts.
-IN_PROC_BROWSER_TEST_F(SharedGlicBrowserTest, FocusTrappingGuestPanel) {
-  // Execute script to simulate focus trapping.
-  std::string script = R"(
-    (() => {
-      // Simulate focus on body
-      document.body.focus();
-      // Trigger the focus event listener
-      window.dispatchEvent(new Event('focus'));
-      const webview = document.querySelector('#webviewContainer webview');
-      if (document.activeElement === webview) {
-        return 'success';
-      }
-      return 'activeElement is ' + document.activeElement.tagName;
-    })()
-  )";
-
-  EXPECT_EQ("success", content::EvalJs(web_contents_, script));
 }
 
 class GlicKeyedServiceSyncBrowserTest : public GlicBrowserTest {

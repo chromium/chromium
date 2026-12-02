@@ -4,7 +4,6 @@
 
 #include "base/test/run_until.h"
 #include "chrome/browser/glic/common/local_hotkey_manager.h"
-#include "chrome/browser/glic/host/glic_page_handler.h"
 #include "chrome/browser/glic/host/guest_util.h"
 #include "chrome/browser/glic/service/glic_instance_impl.h"
 #include "chrome/browser/glic/test_support/glic_browser_test.h"

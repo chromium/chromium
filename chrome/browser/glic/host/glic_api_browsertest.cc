@@ -42,7 +42,6 @@
 #include "chrome/browser/glic/glic_profile_manager.h"
 #include "chrome/browser/glic/glic_user_status_code.h"
 #include "chrome/browser/glic/glic_warming_checks.h"
-#include "chrome/browser/glic/host/auth_controller.h"
 #include "chrome/browser/glic/host/context/glic_tab_data.h"
 #include "chrome/browser/glic/host/context/glic_tab_favicon_observer.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
@@ -260,18 +259,13 @@ struct TestParams {
   bool trust_first_onboarding_arm1 = false;
   bool trust_first_onboarding_arm2 = false;
   bool auto_open_pdf = false;
-  bool enable_no_web_ui_loader = false;
-  bool enable_show_loader_until_main_page_onload = false;
-  bool no_webview = false;
   bool skills_v2 = false;
   bool enable_embedded_pdf_bytes_extraction = false;
   bool enable_execute_js = false;
   bool enable_drive_picker = false;
   bool enable_ssr = false;
   // Latches the profile to Gemini Enterprise in Chrome (GEiC) instead of
-  // consumer Gemini, with the mock client as the GE guest. GEiC requires
-  // NoWebview, so this is used without `no_webview`, to check that the provider
-  // forces it on.
+  // consumer Gemini, with the mock client as the GE guest.
   bool geic = false;
 };
 
@@ -282,11 +276,6 @@ class WithTestParams : public testing::WithParamInterface<TestParams> {
     std::vector<base::test::FeatureRef> disabled_features;
     if (GetParam().geic) {
       enabled_features.push_back({features::kGeic, {}});
-    }
-    if (GetParam().no_webview) {
-      enabled_features.push_back({features::kGlicNoWebview, {}});
-    } else {
-      disabled_features.push_back(features::kGlicNoWebview);
     }
     if (GetParam().enable_ssr) {
       enabled_features.push_back({features::kGlicSsr, {}});
@@ -311,15 +300,6 @@ class WithTestParams : public testing::WithParamInterface<TestParams> {
     }
     if (info.param.auto_open_pdf) {
       result.push_back("AutoOpenPdf");
-    }
-    if (info.param.enable_no_web_ui_loader) {
-      result.push_back("EnableNoWebUiLoader");
-    }
-    if (info.param.enable_show_loader_until_main_page_onload) {
-      result.push_back("EnableShowLoaderUntilMainPageOnload");
-    }
-    if (info.param.no_webview) {
-      result.push_back("NoWebview");
     }
     if (info.param.skills_v2) {
       result.push_back("SkillsV2");
@@ -360,17 +340,6 @@ class WithTestParams : public testing::WithParamInterface<TestParams> {
 
   // Returns whether the test profile should be latched to GEiC.
   bool IsGeic() const { return GetParam().geic; }
-
-  // Returns whether the guest is expected to be hosted without a webview,
-  // either because `features::kGlicNoWebview` is enabled or because the
-  // provider requires it (GEiC).
-  bool ExpectsNoWebview() const {
-#if BUILDFLAG(IS_ANDROID)
-    return true;
-#else
-    return GetParam().no_webview || GetParam().geic;
-#endif
-  }
 
   // Checks that `service`'s profile is latched to the provider selected by the
   // test params, so that a `Geic` variant can't silently run as consumer.
@@ -883,112 +852,6 @@ IN_PROC_BROWSER_TEST_P(GlicApiTestWithSendTabToSelf,
   ASSERT_OK(OpenGlicForActiveTab());
   ExecuteJsTest();
 }
-
-#if !BUILDFLAG(IS_ANDROID)
-class GlicApiTestForNoWebUiLoader : public GlicApiTest {
- public:
-  GlicApiTestForNoWebUiLoader() {
-    // The native loading placeholder also skips the WebUI loader, so disable it
-    // to test kGlicNoWebUiLoader on its own.
-    if (GetParam().enable_no_web_ui_loader) {
-      feature_list_.InitWithFeatures({features::kGlicNoWebUiLoader},
-                                     {features::kGlicNativeLoadingPlaceholder});
-    } else {
-      feature_list_.InitWithFeatures({},
-                                     {features::kGlicNoWebUiLoader,
-                                      features::kGlicNativeLoadingPlaceholder});
-    }
-  }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_P(GlicApiTestForNoWebUiLoader, testNoWebUiLoader) {
-  ToggleGlicForActiveTab(/*prevent_close=*/true);
-  auto* instance = GetOnlyGlicInstance();
-  ASSERT_TRUE(instance);
-
-  WebUIStateListener listener(&instance->host());
-
-  ASSERT_OK(WaitForGlicOpen());
-
-  auto* web_contents = instance->host().webui_contents();
-  ASSERT_TRUE(web_contents);
-  ASSERT_TRUE(content::WaitForLoadStop(web_contents));
-
-  // Wait for kReady state to ensure loading is complete.
-  ASSERT_TRUE(WaitForWebUiState(mojom::WebUiState::kReady).has_value());
-
-  bool expect_loading = !GetParam().enable_no_web_ui_loader;
-  EXPECT_EQ(expect_loading, listener.SawState(mojom::WebUiState::kShowLoading));
-
-  ExecuteJsTest();
-}
-
-class GlicApiTestForShowLoaderUntilMainPageOnload : public GlicApiTest {
- public:
-  GlicApiTestForShowLoaderUntilMainPageOnload() {
-    SetGlicPagePath("/title1.html");
-    std::vector<base::test::FeatureRefAndParams> enabled_features = {
-        {features::kGlicWebClientLoadTimes,
-         {{features::kGlicPreLoadingTimeMs.name, "0"},
-          {features::kGlicMinLoadingTimeMs.name, "50"}}}};
-    std::vector<base::test::FeatureRef> disabled_features = {
-        // The native loading placeholder skips the WebUI loader this checks.
-        features::kGlicNativeLoadingPlaceholder};
-    if (GetParam().enable_show_loader_until_main_page_onload) {
-      enabled_features.push_back(
-          {features::kGlicSsr,
-           {{features::kGlicShowLoaderUntilMainPageOnload.name, "true"}}});
-    } else {
-      disabled_features.push_back(features::kGlicSsr);
-    }
-    feature_list_.InitWithFeaturesAndParameters(enabled_features,
-                                                disabled_features);
-  }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_P(GlicApiTestForShowLoaderUntilMainPageOnload,
-                       testShowLoaderUntilMainPageOnload) {
-  ToggleGlicForActiveTab(/*prevent_close=*/true);
-  auto* instance = GetOnlyGlicInstance();
-  ASSERT_TRUE(instance);
-
-  WebUIStateListener listener(&instance->host());
-
-  ASSERT_OK(WaitForGlicOpen());
-
-  auto* webui_contents = instance->host().webui_contents();
-  ASSERT_TRUE(webui_contents);
-  ASSERT_TRUE(content::WaitForLoadStop(webui_contents));
-
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return instance->host().web_client_contents() != nullptr; }));
-  ASSERT_TRUE(content::WaitForLoadStop(instance->host().web_client_contents()));
-
-  bool expect_guest_shown =
-      GetParam().enable_show_loader_until_main_page_onload;
-  mojom::WebUiState expected_state = expect_guest_shown
-                                         ? mojom::WebUiState::kGuestLoaded
-                                         : mojom::WebUiState::kFinishLoading;
-  ASSERT_TRUE(WaitForWebUiState(expected_state).has_value());
-  EXPECT_TRUE(listener.SawState(mojom::WebUiState::kShowLoading));
-
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return content::EvalJs(webui_contents,
-                           "!document.getElementById('guestPanel').hidden")
-               .ExtractBool() == expect_guest_shown;
-  }));
-  EXPECT_EQ(!expect_guest_shown,
-            content::EvalJs(webui_contents,
-                            "!document.getElementById('loadingPanel').hidden")
-                .ExtractBool());
-}
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 class GlicOnboardingApiTest : public GlicApiTest {
  public:
@@ -1839,19 +1702,11 @@ class GlicApiTestRuntimeFeatureOff : public GlicApiTest {
 // method.
 IN_PROC_BROWSER_TEST_P(GlicApiTestRuntimeFeatureOff,
                        testErrorShownOnMojoPipeError) {
-  if (!ExpectsNoWebview()) {
-    GTEST_SKIP() << "Flaky in webview mode due to guest frame destruction "
-                    "racing with EvalJs (crbug.com/575172372)";
-  }
   ASSERT_OK_AND_ASSIGN(auto* instance, OpenGlicForActiveTab());
   ExecuteJsTest(
       {.params = base::Value(base::DictValue().Set("triggerError", true))});
 
-  if (!service()->IsNoWebviewEnabled()) {
-    ASSERT_OK(WaitForWebUiState(mojom::WebUiState::kError));
-  } else {
-    ASSERT_OK(WaitForOverlayErrorPanel(mojom::ErrorPanelType::kError));
-  }
+  ASSERT_OK(WaitForOverlayErrorPanel(mojom::ErrorPanelType::kError));
 
   auto* web_contents = instance->host().webui_contents();
   ASSERT_TRUE(web_contents);
@@ -2486,45 +2341,14 @@ IN_PROC_BROWSER_TEST_P(GlicApiTestWithWebContentsWarming,
       coordinator().GetWebContentsWarmingPoolForTesting().TakeContainer();
   ASSERT_TRUE(container);
 
-  if (ExpectsNoWebview()) {
-    auto* no_webview_manager =
-        static_cast<GlicNoWebviewContentsManager*>(container.get());
-    ASSERT_TRUE(no_webview_manager->guest_contents());
-    ASSERT_TRUE(base::test::RunUntil([&]() {
-      return no_webview_manager->web_client_manager()
-          .has_pending_web_client_receiver_for_testing();
-    }));
-    ASSERT_TRUE(content::WaitForLoadStop(no_webview_manager->guest_contents()));
-    return;
-  }
-
-  auto* web_contents = container->active_web_contents();
-
-  // Wait for the WebUI to initialize and reach the kReady state.
-  ASSERT_TRUE(content::WaitForLoadStop(web_contents));
-
-  constexpr char kCheckReadyScript[] = R"js(
-    (async () => {
-      const controller = window.appRouter.glicController;
-      return new Promise((resolve, reject) => {
-        const interval = setInterval(() => {
-          if (controller.state === 13 /* kWarmed */) {
-            clearInterval(interval);
-            resolve(true);
-          } else if (controller.state === 5 /* kError */ ||
-                     controller.state === 6 /* kOffline */ ||
-                     controller.state === 7 /* kUnavailable */ ||
-                     controller.state === 10 /* kSignIn */ ||
-                     controller.state === 11 /* kGuestError */ ||
-                     controller.state === 12 /* kDisabledByAdmin */) {
-            clearInterval(interval);
-            reject(new Error('WebUI entered error state: ' + controller.state));
-          }
-        }, 10);
-      });
-    })()
-  )js";
-  EXPECT_EQ(true, content::EvalJs(web_contents, kCheckReadyScript));
+  auto* no_webview_manager =
+      static_cast<GlicNoWebviewContentsManager*>(container.get());
+  ASSERT_TRUE(no_webview_manager->guest_contents());
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return no_webview_manager->web_client_manager()
+        .has_pending_web_client_receiver_for_testing();
+  }));
+  ASSERT_TRUE(content::WaitForLoadStop(no_webview_manager->guest_contents()));
 }
 
 IN_PROC_BROWSER_TEST_P(GlicApiTest, testCreateTabSimple) {
@@ -3178,21 +3002,6 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, testShowClientErrorDialog) {
   }));
   histogram_tester.ExpectUniqueSample("Glic.Api.Client.ErrorDialogShown",
                                       /*kDisabledByOrganization*/ 1, 1);
-
-  if (service()->GetAuthController()) {
-    if (base::FeatureList::IsEnabled(features::kGlicCookieSyncOnError) &&
-        base::FeatureList::IsEnabled(features::kGlicCookieSyncOnTokenChange)) {
-      // Sync will happen automatically if kGlicCookieSyncOnError is enabled.
-      ASSERT_TRUE(base::test::RunUntil([&]() {
-        return !service()->GetAuthController()->NeedsSyncForTesting();
-      }));
-    } else {
-      // Verify that the pref was set to true.
-      ASSERT_TRUE(base::test::RunUntil([&]() {
-        return service()->GetAuthController()->NeedsSyncForTesting();
-      }));
-    }
-  }
 }
 
 IN_PROC_BROWSER_TEST_P(GlicApiTest, testReportClientTransientError) {
@@ -3207,21 +3016,6 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, testReportClientTransientError) {
   }));
   histogram_tester.ExpectUniqueSample("Glic.Api.Client.TransientError",
                                       /*kUnauthenticated*/ 16, 1);
-
-  if (service()->GetAuthController()) {
-    if (base::FeatureList::IsEnabled(features::kGlicCookieSyncOnError) &&
-        base::FeatureList::IsEnabled(features::kGlicCookieSyncOnTokenChange)) {
-      // Sync will happen automatically if kGlicCookieSyncOnError is enabled.
-      ASSERT_TRUE(base::test::RunUntil([&]() {
-        return !service()->GetAuthController()->NeedsSyncForTesting();
-      }));
-    } else {
-      // Verify that the pref was set to true.
-      ASSERT_TRUE(base::test::RunUntil([&]() {
-        return service()->GetAuthController()->NeedsSyncForTesting();
-      }));
-    }
-  }
 }
 
 IN_PROC_BROWSER_TEST_P(GlicApiTest, testLoadWhileWindowClosed) {
@@ -3295,12 +3089,8 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, MAYBE_testSorryPageBeforeInitialize) {
       .params = base::Value(base::DictValue().Set(
           "failWith", "navigateToSorryPageBeforeInitialize")),
   });
-  if (ExpectsNoWebview()) {
-    ASSERT_OK(WaitForGuestState(
-        GlicNoWebviewContentsManager::GuestState::kGuestError));
-  } else {
-    ASSERT_OK(WaitForWebUiState(mojom::WebUiState::kGuestError));
-  }
+  ASSERT_OK(
+      WaitForGuestState(GlicNoWebviewContentsManager::GuestState::kGuestError));
   ASSERT_TRUE(instance->IsShowing());
 
   auto* old_frame = FindGlicGuestMainFrame();
@@ -3316,20 +3106,14 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, MAYBE_testSorryPageBeforeInitialize) {
     auto* frame = FindGlicGuestMainFrame();
     return frame && frame->GetGlobalId() != old_frame_id;
   }));
-  if (ExpectsNoWebview()) {
-    ASSERT_OK(WaitForDisplayState(
-        features::IsGlicNativeLoadingPlaceholderEnabled()
-            ? GlicNoWebviewContentsManager::DisplayState::kShowingNativeLoading
-            : GlicNoWebviewContentsManager::DisplayState::kShowingOverlay));
-  } else {
-    ASSERT_OK(WaitForWebUiState(mojom::WebUiState::kFinishLoading));
-  }
+  ASSERT_OK(WaitForDisplayState(
+      features::IsGlicNativeLoadingPlaceholderEnabled()
+          ? GlicNoWebviewContentsManager::DisplayState::kShowingNativeLoading
+          : GlicNoWebviewContentsManager::DisplayState::kShowingOverlay));
   ExecuteJsTest({
       .params = base::Value(base::DictValue().Set("failWith", "none")),
   });
-  if (ExpectsNoWebview()) {
-    ASSERT_OK(WaitUntilGuestIsShowing());
-  }
+  ASSERT_OK(WaitUntilGuestIsShowing());
 }
 
 #if defined(SLOW_BINARY)
@@ -3344,12 +3128,8 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, MAYBE_testSorryPageAfterInitialize) {
       .params = base::Value(base::DictValue().Set(
           "failWith", "navigateToSorryPageAfterInitialize")),
   });
-  if (ExpectsNoWebview()) {
-    ASSERT_OK(WaitForGuestState(
-        GlicNoWebviewContentsManager::GuestState::kGuestError));
-  } else {
-    ASSERT_OK(WaitForWebUiState(mojom::WebUiState::kGuestError));
-  }
+  ASSERT_OK(
+      WaitForGuestState(GlicNoWebviewContentsManager::GuestState::kGuestError));
   ASSERT_TRUE(instance->IsShowing());
 
   auto* old_frame = FindGlicGuestMainFrame();
@@ -3365,20 +3145,14 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, MAYBE_testSorryPageAfterInitialize) {
     auto* frame = FindGlicGuestMainFrame();
     return frame && frame->GetGlobalId() != old_frame_id;
   })) << "Glic guest frame never changed.";
-  if (ExpectsNoWebview()) {
-    ASSERT_OK(WaitForDisplayState(
-        features::IsGlicNativeLoadingPlaceholderEnabled()
-            ? GlicNoWebviewContentsManager::DisplayState::kShowingNativeLoading
-            : GlicNoWebviewContentsManager::DisplayState::kShowingOverlay));
-  } else {
-    ASSERT_OK(WaitForWebUiState(mojom::WebUiState::kFinishLoading));
-  }
+  ASSERT_OK(WaitForDisplayState(
+      features::IsGlicNativeLoadingPlaceholderEnabled()
+          ? GlicNoWebviewContentsManager::DisplayState::kShowingNativeLoading
+          : GlicNoWebviewContentsManager::DisplayState::kShowingOverlay));
   ExecuteJsTest({
       .params = base::Value(base::DictValue().Set("failWith", "none")),
   });
-  if (ExpectsNoWebview()) {
-    ASSERT_OK(WaitUntilGuestIsShowing());
-  }
+  ASSERT_OK(WaitUntilGuestIsShowing());
 }
 
 IN_PROC_BROWSER_TEST_P(GlicApiTest, testInitializeFailsAfterReload) {
@@ -3392,47 +3166,26 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, testInitializeFailsAfterReload) {
   ExecuteJsTest({
       .params = base::Value(base::DictValue().Set("failWith", "error")),
   });
-  if (ExpectsNoWebview()) {
-    ASSERT_OK(WaitForErrorPanelType(mojom::ErrorPanelType::kError));
-  } else {
-    ASSERT_OK(WaitForWebUiState(mojom::WebUiState::kError));
-  }
+  ASSERT_OK(WaitForErrorPanelType(mojom::ErrorPanelType::kError));
 }
 
 IN_PROC_BROWSER_TEST_P(GlicApiTest, testNoClientCreated) {
-  glic::GlicHistogramTester histogram_tester;
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl* instance, OpenGlicForActiveTab());
   ExecuteJsTest();
   ASSERT_FALSE(instance->host().IsWebClientConnected());
   ASSERT_FALSE(instance->host().client_load_error_reason().has_value());
 
-  if (ExpectsNoWebview()) {
-    auto* manager = static_cast<GlicNoWebviewContentsManager*>(
-        instance->host().contents_manager());
-    ASSERT_TRUE(manager);
-    ASSERT_TRUE(
-        content::WaitForLoadStop(instance->host().web_client_contents()));
-    ASSERT_TRUE(manager->loading_timer_for_testing().IsRunning());
-    manager->loading_timer_for_testing().FireNow();
-    ASSERT_OK(WaitForErrorPanelType(mojom::ErrorPanelType::kError));
-  } else {
-    content::WebContents* webui_contents = instance->host().webui_contents();
-    ASSERT_TRUE(webui_contents);
-    ASSERT_TRUE(content::WaitForLoadStop(webui_contents));
-    ASSERT_TRUE(content::ExecJs(
-        webui_contents,
-        "window.appRouter.glicController."
-        "expireClientLoadTimeoutForTesting();"));
-    ASSERT_OK(WaitForWebUiState(mojom::WebUiState::kError));
-    EXPECT_THAT(histogram_tester.GetAllSamples("Glic.PanelWebUiState.Error"),
-                BucketsAre(Bucket(4 /*TIMEOUT_LOADING_CLIENT*/, 1)));
-  }
-  const ClientLoadErrorReason expected_reason =
-      ExpectsNoWebview() ? ClientLoadErrorReason::kClientLoadTimeoutAfterOnload
-                         : ClientLoadErrorReason::kClientLoadTimeout;
+  auto* manager = static_cast<GlicNoWebviewContentsManager*>(
+      instance->host().contents_manager());
+  ASSERT_TRUE(manager);
+  ASSERT_TRUE(content::WaitForLoadStop(instance->host().web_client_contents()));
+  ASSERT_TRUE(manager->loading_timer_for_testing().IsRunning());
+  manager->loading_timer_for_testing().FireNow();
+  ASSERT_OK(WaitForErrorPanelType(mojom::ErrorPanelType::kError));
   ASSERT_OK(RunUntilEqual(
       [&]() { return instance->host().client_load_error_reason(); },
-      std::optional<ClientLoadErrorReason>(expected_reason)));
+      std::optional<ClientLoadErrorReason>(
+          ClientLoadErrorReason::kClientLoadTimeoutAfterOnload)));
 }
 
 // TODO(crbug.com/565561978): Failing on ChromeOS, too.
@@ -3444,11 +3197,7 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, testNoClientCreated) {
 #endif
 IN_PROC_BROWSER_TEST_P(GlicApiTestWithFastTimeout, MAYBE_testNoBootstrap) {
   ASSERT_OK(OpenGlicForActiveTab());
-  if (ExpectsNoWebview()) {
-    ASSERT_OK(WaitForErrorPanelType(mojom::ErrorPanelType::kError));
-  } else {
-    ASSERT_OK(WaitForWebUiState(mojom::WebUiState::kError));
-  }
+  ASSERT_OK(WaitForErrorPanelType(mojom::ErrorPanelType::kError));
 }
 
 IN_PROC_BROWSER_TEST_P(GlicApiTestWithFastTimeout,
@@ -3652,14 +3401,8 @@ IN_PROC_BROWSER_TEST_P(GlicGetHostCapabilityApiTest, testGetHostCapabilities) {
     expected_capabilities.Append(
         std::to_underlying(mojom::HostCapability::kNoWebUiLoader));
   }
-  if (service()->IsNoWebviewEnabled()) {
-    expected_capabilities.Append(
-        std::to_underlying(mojom::HostCapability::kNoWebview));
-  }
-  // GEiC requires NoWebview, even without `features::kGlicNoWebview`.
-  if (IsGeic()) {
-    EXPECT_TRUE(service()->IsNoWebviewEnabled());
-  }
+  expected_capabilities.Append(
+      std::to_underlying(mojom::HostCapability::kNoWebview));
   if (base::FeatureList::IsEnabled(features::kGlicPasteEligibilityCheck)) {
     expected_capabilities.Append(
         std::to_underlying(mojom::HostCapability::kEnforcesPasteEligibility));
@@ -3771,10 +3514,6 @@ class GlicApiTestUserStatusCheckTest : public GlicApiTest {
 
 IN_PROC_BROWSER_TEST_P(GlicApiTestUserStatusCheckTest,
                        testMaybeRefreshUserStatus) {
-  if (!ExpectsNoWebview()) {
-    GTEST_SKIP() << "Flaky in webview mode due to guest frame destruction "
-                    "racing with EvalJs (crbug.com/575172372)";
-  }
   Profile* profile = GetProfile();
   policy::ScopedManagementServiceOverrideForTesting platform_management(
       policy::ManagementServiceFactory::GetForProfile(profile),
@@ -3833,47 +3572,13 @@ IN_PROC_BROWSER_TEST_P(GlicApiTestUserStatusCheckTest,
 
 IN_PROC_BROWSER_TEST_P(GlicApiTest, testInitializeFails) {
   service()->enabling().SetCompletedFre(prefs::FreStatus::kNotStarted);
-  glic::GlicHistogramTester histogram_tester;
   ASSERT_OK(OpenGlicForActiveTab());
   ExecuteJsTest({
       .params = base::Value(base::DictValue().Set("failWith", "error")),
   });
-  if (ExpectsNoWebview()) {
-    ASSERT_OK(WaitForErrorPanelType(mojom::ErrorPanelType::kError));
-    CloseAllEmbeddersAndPreventDeletion();
-    ASSERT_OK(WaitForGlicClose());
-  } else {
-    ASSERT_OK(WaitForWebUiState(mojom::WebUiState::kError));
-    // Verify non-FRE error metric is recorded immediately.
-    EXPECT_THAT(histogram_tester.GetAllSamples("Glic.PanelWebUiState.Error"),
-                BucketsAre(Bucket(6 /*CLIENT_ERROR*/, 1)));
-
-    // Verify WebUiState transitions and error metrics update immediately during
-    // the session before the panel closes. The native loading placeholder
-    // skips kShowLoading and goes straight to kFinishLoading.
-    std::vector<Bucket> expected_states = {
-        Bucket(mojom::WebUiState::kBeginLoad, 1),
-        Bucket(mojom::WebUiState::kFinishLoading, 1),
-        Bucket(mojom::WebUiState::kWarmed, 1),
-        Bucket(mojom::WebUiState::kError, 1)};
-    if (!features::IsGlicNativeLoadingPlaceholderEnabled()) {
-      expected_states.push_back(Bucket(mojom::WebUiState::kShowLoading, 1));
-    }
-    EXPECT_THAT(
-        histogram_tester.GetAllSamplesForPrefix("Glic.Fre.PanelWebUiState"),
-        UnorderedElementsAre(
-            Pair("Glic.Fre.PanelWebUiState",
-                 testing::UnorderedElementsAreArray(expected_states)),
-            Pair("Glic.Fre.PanelWebUiState.Error",
-                 BucketsAre(Bucket(6 /*CLIENT_ERROR*/, 1)))));
-
-    // Close Glic and verify FinishState is recorded.
-    CloseAllEmbeddersAndPreventDeletion();
-    ASSERT_OK(WaitForGlicClose());
-    EXPECT_THAT(
-        histogram_tester.GetAllSamples("Glic.Fre.PanelWebUiState.FinishState"),
-        BucketsAre(Bucket(5 /*kError*/, 1)));
-  }
+  ASSERT_OK(WaitForErrorPanelType(mojom::ErrorPanelType::kError));
+  CloseAllEmbeddersAndPreventDeletion();
+  ASSERT_OK(WaitForGlicClose());
 }
 
 IN_PROC_BROWSER_TEST_P(GlicApiTest, testCloseAndOpenWhileOpening) {
@@ -3892,14 +3597,7 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, testReloadWebUi) {
   ASSERT_OK(connection_observer.WaitForDisconnected());
   ExecuteJsTest();
 
-  if (ExpectsNoWebview()) {
-    ASSERT_TRUE(instance->host().IsWebClientConnected());
-  } else {
-    ASSERT_TRUE(base::test::RunUntil([&]() {
-      return instance->host().GetPageHandlersForTesting().size() == 1;
-    }));
-    ASSERT_TRUE(instance->host().GetPrimaryPageHandlerForTesting());
-  }
+  ASSERT_TRUE(instance->host().IsWebClientConnected());
 }
 
 #if !BUILDFLAG(IS_ANDROID)
@@ -3953,48 +3651,15 @@ IN_PROC_BROWSER_TEST_P(GlicApiFloatyTest, testIsBrowserOpen) {
 IN_PROC_BROWSER_TEST_P(GlicApiTest, testNavigateToDifferentClientPage) {
   glic::GlicHistogramTester histogram_tester;
   ASSERT_OK_AND_ASSIGN(auto* instance, OpenGlicForActiveTab());
-  if (ExpectsNoWebview()) {
-    GlicClientConnectionObserver connection_observer(instance);
-    ASSERT_OK(WaitForGlicClient(instance));
-    ExecuteJsTest({.params = base::Value(0)});  // test run count: 0.
-    ASSERT_OK(connection_observer.WaitForDisconnected());
-    ASSERT_OK(WaitForGlicClient(instance));
-    ExecuteJsTest({.params = base::Value(1)});  // test run count: 1.
-  } else {
-    WebUIStateListener listener(&instance->host());
-    listener.WaitForWebUiState(mojom::WebUiState::kReady);
-    ExecuteJsTest({.params = base::Value(0)});  // test run count: 0.
-    listener.WaitForWebUiState(mojom::WebUiState::kBeginLoad);
-    listener.WaitForWebUiState(mojom::WebUiState::kReady);
-    ExecuteJsTest({.params = base::Value(1)});  // test run count: 1.
-  }
+  GlicClientConnectionObserver connection_observer(instance);
+  ASSERT_OK(WaitForGlicClient(instance));
+  ExecuteJsTest({.params = base::Value(0)});  // test run count: 0.
+  ASSERT_OK(connection_observer.WaitForDisconnected());
+  ASSERT_OK(WaitForGlicClient(instance));
+  ExecuteJsTest({.params = base::Value(1)});  // test run count: 1.
   histogram_tester.ExpectBucketCount(
       "Glic.Host.WebClientLifecycleEvent",
       GlicWebClientLifecycleEvent::kDisconnectedOnNavigation, 1);
-}
-
-// TODO(b/544866316): Consider moving this to a different test suite
-// since it does not use the JS test runner.
-IN_PROC_BROWSER_TEST_P(GlicApiTest, testCookieSyncFails) {
-  if (ExpectsNoWebview()) {
-    GTEST_SKIP() << "Cookie sync to webview partition does not apply in "
-                    "kGlicNoWebview";
-  }
-  glic::GlicHistogramTester histogram_tester;
-  GlicTestEnvironment::GetService(GetProfile())
-      ->SetResultForFutureCookieSync(false);
-
-  ToggleGlicForActiveTab(/*prevent_close=*/false);
-
-  auto* instance = GetOnlyGlicInstance();
-  ASSERT_TRUE(instance);
-
-  ASSERT_OK(
-      RunUntilEqual([&]() { return instance->host().GetPrimaryWebUiState(); },
-                    mojom::WebUiState::kError));
-
-  histogram_tester.ExpectBucketCount("Glic.PanelWebUiState.Error",
-                                     2 /*COOKIE_SYNC_ERROR*/, 1);
 }
 
 IN_PROC_BROWSER_TEST_P(GlicApiTest, testUnallowedOriginNavigationBlocked) {
@@ -4318,16 +3983,9 @@ IN_PROC_BROWSER_TEST_P(GlicApiConsumerAuthTest, testSignInPauseState) {
       IdentityManagerFactory::GetForProfile(GetProfile());
   signin::SetInvalidRefreshTokenForPrimaryAccount(identity_manager);
 
-  if (ExpectsNoWebview()) {
-    // In NoWebview mode, invalidating account credentials transitions Glic to
-    // the kSignIn error panel on the overlay WebUI.
-    ASSERT_OK(WaitForErrorPanelType(mojom::ErrorPanelType::kSignIn));
-  } else {
-    // The guest frame should be destroyed, and the WebUI should show the
-    // sign-in panel.
-    ASSERT_OK(RunUntilNull([&]() { return FindGlicGuestMainFrame(); }));
-    ASSERT_OK(WaitForWebUiState(mojom::WebUiState::kSignIn));
-  }
+  // Invalidating account credentials transitions Glic to the kSignIn error
+  // panel on the overlay WebUI.
+  ASSERT_OK(WaitForErrorPanelType(mojom::ErrorPanelType::kSignIn));
 }
 
 IN_PROC_BROWSER_TEST_P(GlicApiTest, testInvoke) {
@@ -5609,10 +5267,6 @@ IN_PROC_BROWSER_TEST_P(GlicApiUnresponsiveTest, MAYBE_testUnresponsive) {
                                      1);
   histogram_tester.ExpectTotalCount(
       "Glic.Host.WebClientUnresponsiveState.Duration", 1);
-  if (!ExpectsNoWebview()) {
-    histogram_tester.ExpectBucketCount("Glic.PanelWebUiState.Error",
-                                       /*WebUiErrorReason.CLIENT_ERROR*/ 6, 1);
-  }
 }
 
 IN_PROC_BROWSER_TEST_P(GlicApiActorTest, testActuationOnWebSetting) {
@@ -6125,15 +5779,10 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, testHibernateAllOnMemoryPressure) {
 }
 
 IN_PROC_BROWSER_TEST_P(GlicApiTest, testClientStorage) {
-  if (!ExpectsNoWebview()) {
-    ASSERT_OK(OpenGlicForActiveTab());
-    ExecuteJsTest({.params = base::Value(false)});
-    return;
-  }
   service()->client_data_storage().SetItem("initial_key", "initial_val");
 
   ASSERT_OK(OpenGlicForActiveTab());
-  ExecuteJsTest({.params = base::Value(true)});
+  ExecuteJsTest();
 
   ASSERT_TRUE(base::test::RunUntil([&]() {
     const auto& storage = service()->client_data_storage().GetAll();
@@ -6302,27 +5951,17 @@ IN_PROC_BROWSER_TEST_P(GlicApiActorTest, testGetActuationLocalityState) {
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 
-// Runs each test against consumer Gemini, with and without NoWebview, and
-// against Gemini Enterprise in Chrome (GEiC). Android always uses NoWebview.
+// Runs each test against consumer Gemini and against Gemini Enterprise in
+// Chrome (GEiC).
 auto DefaultTestParamSet() {
-#if BUILDFLAG(IS_ANDROID)
-  return testing::Values(TestParams{.no_webview = true},
-                         TestParams{.geic = true});
-#else
-  return testing::Values(TestParams{}, TestParams{.no_webview = true},
-                         TestParams{.geic = true});
-#endif
+  return testing::Values(TestParams{}, TestParams{.geic = true});
 }
 
 // For suites that test consumer-only behavior, which GEiC doesn't support or
 // covers elsewhere: the Gemini account user status check, actuation, and the
 // consumer FRE.
 auto ConsumerOnlyTestParamSet() {
-#if BUILDFLAG(IS_ANDROID)
-  return testing::Values(TestParams{.no_webview = true});
-#else
-  return testing::Values(TestParams{}, TestParams{.no_webview = true});
-#endif
+  return testing::Values(TestParams{});
 }
 
 INSTANTIATE_TEST_SUITE_P(,
@@ -6339,34 +5978,26 @@ INSTANTIATE_TEST_SUITE_P(,
 
 INSTANTIATE_TEST_SUITE_P(,
                          GlicApiTestWithRequestMonitor,
-                         testing::Values(
-#if !BUILDFLAG(IS_ANDROID)
-                             TestParams{},
-                             TestParams{.enable_ssr = true},
-#endif
-                             TestParams{.no_webview = true},
-                             TestParams{.no_webview = true, .enable_ssr = true},
-                             TestParams{.geic = true}),
+                         testing::Values(TestParams{},
+                                         TestParams{.enable_ssr = true},
+                                         TestParams{.geic = true}),
                          &WithTestParams::PrintTestVariant);
 
 INSTANTIATE_TEST_SUITE_P(
     ,
     GlicGetHostCapabilityApiTest,
-    testing::Values(
-#if !BUILDFLAG(IS_ANDROID)
-        TestParams{},
-#endif
-        TestParams{.enable_scroll_to_pdf = true},
-        TestParams{.trust_first_onboarding_arm2 = true},
-        TestParams{.trust_first_onboarding_arm2 = true, .auto_open_pdf = true},
-        TestParams{.skills_v2 = true},
-        TestParams{.enable_embedded_pdf_bytes_extraction = true},
-        TestParams{.enable_execute_js = true},
-        TestParams{.enable_execute_js = true, .geic = true},
-        TestParams{.enable_drive_picker = true},
-        TestParams{.enable_drive_picker = true, .geic = true},
-        TestParams{.no_webview = true},
-        TestParams{.geic = true}),
+    testing::Values(TestParams{},
+                    TestParams{.enable_scroll_to_pdf = true},
+                    TestParams{.trust_first_onboarding_arm2 = true},
+                    TestParams{.trust_first_onboarding_arm2 = true,
+                               .auto_open_pdf = true},
+                    TestParams{.skills_v2 = true},
+                    TestParams{.enable_embedded_pdf_bytes_extraction = true},
+                    TestParams{.enable_execute_js = true},
+                    TestParams{.enable_execute_js = true, .geic = true},
+                    TestParams{.enable_drive_picker = true},
+                    TestParams{.enable_drive_picker = true, .geic = true},
+                    TestParams{.geic = true}),
     &WithTestParams::PrintTestVariant);
 
 INSTANTIATE_TEST_SUITE_P(,
@@ -6470,24 +6101,6 @@ INSTANTIATE_TEST_SUITE_P(,
                          GlicApiTestWithDefaultTabContextEnabled,
                          DefaultTestParamSet(),
                          &WithTestParams::PrintTestVariant);
-
-#if !BUILDFLAG(IS_ANDROID)
-INSTANTIATE_TEST_SUITE_P(
-    ,
-    GlicApiTestForNoWebUiLoader,
-    testing::Values(TestParams{.enable_no_web_ui_loader = false},
-                    TestParams{.enable_no_web_ui_loader = true}),
-    &WithTestParams::PrintTestVariant);
-
-INSTANTIATE_TEST_SUITE_P(
-    ,
-    GlicApiTestForShowLoaderUntilMainPageOnload,
-    testing::Values(
-        TestParams{.enable_show_loader_until_main_page_onload = false},
-        TestParams{.enable_show_loader_until_main_page_onload = true,
-                   .enable_ssr = true}),
-    &WithTestParams::PrintTestVariant);
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 INSTANTIATE_TEST_SUITE_P(,
                          GlicApiTestWithWebActuationSettingDisabled,

@@ -399,8 +399,7 @@ std::string DescribeVisibilityState(GlicInstanceImpl* instance) {
 // regression this test guards (ScreenInfo / window.screen.height being 0
 // during warmup, reload, conversation switch, or floaty pop-out with
 // GlicContentsInitiallyHidden) does not depend on OS occlusion tracking.
-class GlicVisibilityBrowserTest : public GlicBrowserTest,
-                                  public ::testing::WithParamInterface<bool> {
+class GlicVisibilityBrowserTest : public GlicBrowserTest {
  public:
   GlicVisibilityBrowserTest() {
     std::vector<base::test::FeatureRefAndParams> enabled_features = {
@@ -410,11 +409,6 @@ class GlicVisibilityBrowserTest : public GlicBrowserTest,
     };
     std::vector<base::test::FeatureRef> disabled_features = {
         features::kGlicWarming, ::features::kPopulateUnattachedAuraScreenInfo};
-    if (GetParam()) {
-      enabled_features.push_back({features::kGlicNoWebview, {}});
-    } else {
-      disabled_features.push_back(features::kGlicNoWebview);
-    }
     scoped_feature_list_.InitWithFeaturesAndParameters(enabled_features,
                                                        disabled_features);
 
@@ -462,7 +456,7 @@ class GlicVisibilityBrowserTest : public GlicBrowserTest,
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
-IN_PROC_BROWSER_TEST_P(GlicVisibilityBrowserTest, ReloadInFloatyRendersFrame) {
+IN_PROC_BROWSER_TEST_F(GlicVisibilityBrowserTest, ReloadInFloatyRendersFrame) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance,
                        OpenGlicForActiveTabAndDetach());
   ASSERT_OK(WaitForGlicClient(instance));
@@ -482,7 +476,7 @@ IN_PROC_BROWSER_TEST_P(GlicVisibilityBrowserTest, ReloadInFloatyRendersFrame) {
   EXPECT_OK(WaitForClientViewVisible(instance));
 }
 
-IN_PROC_BROWSER_TEST_P(GlicVisibilityBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicVisibilityBrowserTest,
                        SwitchConversationInFloatyRendersFrame) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance_a,
                        OpenGlicForActiveTabAndDetach());
@@ -507,22 +501,15 @@ IN_PROC_BROWSER_TEST_P(GlicVisibilityBrowserTest,
   EXPECT_OK(WaitForClientViewVisible(instance_c));
 }
 
-IN_PROC_BROWSER_TEST_P(GlicVisibilityBrowserTest, PopOutToFloatyRendersFrame) {
+IN_PROC_BROWSER_TEST_F(GlicVisibilityBrowserTest, PopOutToFloatyRendersFrame) {
   ASSERT_OK(WarmAndWaitForLoad(pool()));
   VerifySidePanelAndFloatyTransitions();
 }
 
-IN_PROC_BROWSER_TEST_P(GlicVisibilityBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicVisibilityBrowserTest,
                        ColdPopOutToFloatyRendersFrame) {
   ASSERT_FALSE(pool().HasWarmedContainerForTesting());
   VerifySidePanelAndFloatyTransitions();
 }
-
-INSTANTIATE_TEST_SUITE_P(All,
-                         GlicVisibilityBrowserTest,
-                         ::testing::Bool(),
-                         [](const ::testing::TestParamInfo<bool>& info) {
-                           return info.param ? "NoWebview" : "Webview";
-                         });
 
 }  // namespace glic

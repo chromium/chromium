@@ -1423,8 +1423,6 @@ source_set("browser_tests") {
       "host/glic_paste_policy_browsertest.cc",
       "host/glic_relaunch_panel_browsertest.cc",
       "host/glic_visibility_browsertest.cc",
-      "host/glic_webui_browsertest.cc",
-      "host/guest_util_browsertest.cc",
       "public/glic_enabling_browsertest.cc",
       "public/glic_provider_change_browsertest.cc",
       "public/glic_provider_latch_browsertest.cc",

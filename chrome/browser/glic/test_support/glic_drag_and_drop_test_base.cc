@@ -35,8 +35,7 @@
 namespace glic {
 namespace {
 
-std::optional<gfx::Point> GetAlignedGuestCenterInHost(Host& glic_host,
-                                                      bool is_no_webview) {
+std::optional<gfx::Point> GetAlignedGuestCenterInHost(Host& glic_host) {
   content::RenderFrameHost* guest_rfh = glic_host.GetGuestMainFrame();
   content::RenderWidgetHostView* guest_view =
       guest_rfh ? guest_rfh->GetRenderWidgetHost()->GetView() : nullptr;
@@ -49,66 +48,17 @@ std::optional<gfx::Point> GetAlignedGuestCenterInHost(Host& glic_host,
     return std::nullopt;
   }
 
-  // In `NoWebview` mode, `glic_host.webui_contents()` is the guest
-  // `WebContents` itself, so the guest's local center is already in host
-  // coordinates.
-  const gfx::Point guest_local_center(guest_bounds.width() / 2,
-                                      guest_bounds.height() / 2);
-  if (is_no_webview) {
-    return guest_local_center;
-  }
-
-  content::RenderWidgetHostView* host_view =
-      glic_host.webui_contents()->GetRenderWidgetHostView();
-  if (!host_view) {
-    return std::nullopt;
-  }
-
-  const gfx::Rect host_bounds = host_view->GetViewBounds();
-  // While `#guestPanel` is hidden (`display: none`), `GuestViewContainer`
-  // initializes `<webview class="guest-frame">` (`height: 100%`) to 300x100.
-  // Wait until `<webview>` resizes to fill the visible host panel.
-  if (host_bounds.IsEmpty() ||
-      (host_bounds.height() > 200 && guest_bounds.height() <= 100)) {
-    return std::nullopt;
-  }
-
-  // `WaitForHitTestData()` returns as soon as the guest's `FrameSinkId` is
-  // present in Viz's `HitTestQuery`, which can already be true from the
-  // initial 300x100 hidden surface before Viz aggregates the resized
-  // `<webview>` transform. Verify that Viz transforms the guest's local
-  // center to the expected host-relative point within
-  // `RenderWidgetTargeter::FoundFrameSinkId`'s 2.0 DIP tolerance.
-  const gfx::Point host_center =
-      guest_bounds.CenterPoint() - host_bounds.OffsetFromOrigin();
-  const gfx::PointF viz_host_center =
-      guest_view->TransformPointToRootCoordSpaceF(
-          gfx::PointF(guest_local_center));
-  if (!viz_host_center.IsWithinDistance(gfx::PointF(host_center), 2.0f)) {
-    return std::nullopt;
-  }
-  return host_center;
+  return gfx::Point(guest_bounds.width() / 2, guest_bounds.height() / 2);
 }
 
 }  // namespace
 
-GlicDragAndDropTestBase::GlicDragAndDropTestBase(GlicTestJsPath js_test_file,
-                                                 bool enable_no_webview)
-    : GlicApiBrowserTest(js_test_file), is_no_webview_(enable_no_webview) {
-  std::vector<base::test::FeatureRef> enabled_features = {
-      features::kGlicDragAndDropFileUpload,
-      features::kGlicDragAndDropFileUploadAndroid,
-      features::kGlicWebDragAndDropFileUpload,
-  };
-  std::vector<base::test::FeatureRef> disabled_features;
-
-  if (enable_no_webview) {
-    enabled_features.push_back(features::kGlicNoWebview);
-  } else {
-    disabled_features.push_back(features::kGlicNoWebview);
-  }
-
-  feature_list_.InitWithFeatures(enabled_features, disabled_features);
+GlicDragAndDropTestBase::GlicDragAndDropTestBase(GlicTestJsPath js_test_file)
+    : GlicApiBrowserTest(js_test_file) {
+  feature_list_.InitWithFeatures({features::kGlicDragAndDropFileUpload,
+                                  features::kGlicDragAndDropFileUploadAndroid,
+                                  features::kGlicWebDragAndDropFileUpload},
+                                 {});
 }
 
 GlicDragAndDropTestBase::~GlicDragAndDropTestBase() = default;
@@ -157,15 +107,10 @@ void GlicDragAndDropTestBase::PrepareGuestForDrag(Host& glic_host) {
   EXPECT_TRUE(content::WaitForLoadStop(guest_contents));
   ExecuteJsTest();
 
-  // Wait for `chrome://glic` to transition out of `kHoldLoading` into `kReady`
-  // (or, under `kGlicNoWebview`, for `GlicNoWebviewContentsManager` to swap
-  // `active_web_contents()` to `guest_contents`).
-  if (is_no_webview_) {
-    ASSERT_TRUE(base::test::RunUntil(
-        [&]() { return glic_host.webui_contents() == guest_contents; }));
-  } else {
-    ASSERT_OK(WaitForWebUiState(mojom::WebUiState::kReady));
-  }
+  // Wait for `GlicNoWebviewContentsManager` to swap `active_web_contents()` to
+  // `guest_contents`.
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return glic_host.webui_contents() == guest_contents; }));
 #if BUILDFLAG(IS_ANDROID)
   // Disable and blur the autofocus `<input id="inputBox">` in `test.html` so
   // Android's `InputMethodManager` does not keep the soft keyboard open and
@@ -185,33 +130,15 @@ void GlicDragAndDropTestBase::PrepareGuestForDrag(Host& glic_host) {
       glic_host.GetGuestMainFrame()->GetRenderWidgetHost();
   ASSERT_TRUE(rwh);
 
-  if (!is_no_webview_) {
-    // Allow `showPanel('guestPanel')` to finish un-hiding and laying out the
-    // `<webview>` container before sampling its view bounds.
-    constexpr char kWaitForTwoFramesScript[] = R"js(
-      new Promise(resolve => requestAnimationFrame(() =>
-          requestAnimationFrame(() => resolve(true))))
-    )js";
-    ASSERT_EQ(true,
-              content::EvalJs(glic_host.webui_contents()->GetPrimaryMainFrame(),
-                              kWaitForTwoFramesScript,
-                              content::EXECUTE_SCRIPT_NO_USER_GESTURE));
-  }
-
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return GetAlignedGuestCenterInHost(glic_host, is_no_webview_).has_value();
-  }));
-  if (!is_no_webview_) {
-    content::WaitForHitTestData(
-        glic_host.webui_contents()->GetPrimaryMainFrame());
-  }
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return GetAlignedGuestCenterInHost(glic_host).has_value(); }));
   content::WaitForHitTestData(glic_host.GetGuestMainFrame());
 }
 
 gfx::Point GlicDragAndDropTestBase::GetGuestCenterInHost(Host& glic_host) {
   std::optional<gfx::Point> center;
   EXPECT_TRUE(base::test::RunUntil([&]() {
-    center = GetAlignedGuestCenterInHost(glic_host, is_no_webview_);
+    center = GetAlignedGuestCenterInHost(glic_host);
     return center.has_value();
   }));
   return center.value_or(gfx::Point());

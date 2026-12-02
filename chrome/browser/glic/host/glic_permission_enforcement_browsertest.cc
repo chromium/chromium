@@ -25,9 +25,7 @@
 
 namespace glic {
 
-class GlicPermissionEnforcementBrowserTest
-    : public GlicApiBrowserTest,
-      public testing::WithParamInterface<bool> {
+class GlicPermissionEnforcementBrowserTest : public GlicApiBrowserTest {
  public:
   GlicPermissionEnforcementBrowserTest()
       : GlicApiBrowserTest(
@@ -35,15 +33,7 @@ class GlicPermissionEnforcementBrowserTest
     geolocation_overrider_ =
         std::make_unique<device::ScopedGeolocationOverrider>(fake_latitude_,
                                                              fake_longitude_);
-    if (IsNoWebview()) {
-      scoped_feature_list_.InitWithFeatures(
-          /*enabled_features=*/{features::kGlicNoWebview, features::kGlicVoice},
-          /*disabled_features=*/{});
-    } else {
-      scoped_feature_list_.InitWithFeatures(
-          /*enabled_features=*/{features::kGlicVoice},
-          /*disabled_features=*/{features::kGlicNoWebview});
-    }
+    scoped_feature_list_.InitAndEnableFeature(features::kGlicVoice);
   }
   ~GlicPermissionEnforcementBrowserTest() override = default;
 
@@ -76,9 +66,6 @@ class GlicPermissionEnforcementBrowserTest
   }
 #endif
 
-  bool IsNoWebview() const { return GetParam(); }
-  bool IsWebview() const { return !IsNoWebview(); }
-
  protected:
   double fake_latitude_ = 1.23;
   double fake_longitude_ = 4.56;
@@ -93,21 +80,21 @@ class GlicPermissionEnforcementBrowserTest
 #else
 #define MAYBE_testMicrophonePermissionTestDeny testMicrophonePermissionTestDeny
 #endif
-IN_PROC_BROWSER_TEST_P(GlicPermissionEnforcementBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicPermissionEnforcementBrowserTest,
                        MAYBE_testMicrophonePermissionTestDeny) {
   GetProfile()->GetPrefs()->SetBoolean(prefs::kGlicMicrophoneEnabled, false);
   ASSERT_OK(OpenGlicForActiveTab());
   ExecuteJsTest();
 }
 
-IN_PROC_BROWSER_TEST_P(GlicPermissionEnforcementBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicPermissionEnforcementBrowserTest,
                        testMicrophonePermissionTestAllow) {
   GetProfile()->GetPrefs()->SetBoolean(prefs::kGlicMicrophoneEnabled, true);
   ASSERT_OK(OpenGlicForActiveTab());
   ExecuteJsTest();
 }
 
-IN_PROC_BROWSER_TEST_P(GlicPermissionEnforcementBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicPermissionEnforcementBrowserTest,
                        testTabContextPermissionTestDeny) {
   GetProfile()->GetPrefs()->SetBoolean(prefs::kGlicTabContextEnabled, false);
   GetProfile()->GetPrefs()->SetBoolean(prefs::kGlicDefaultTabContextEnabled,
@@ -116,7 +103,7 @@ IN_PROC_BROWSER_TEST_P(GlicPermissionEnforcementBrowserTest,
   ExecuteJsTest();
 }
 
-IN_PROC_BROWSER_TEST_P(GlicPermissionEnforcementBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicPermissionEnforcementBrowserTest,
                        testTabContextPermissionTestAllow) {
   GetProfile()->GetPrefs()->SetBoolean(prefs::kGlicTabContextEnabled, true);
   ASSERT_OK(OpenGlicForActiveTab());
@@ -130,7 +117,7 @@ IN_PROC_BROWSER_TEST_P(GlicPermissionEnforcementBrowserTest,
 #else
 #define MAYBE_testLocationPermissionTestDeny testLocationPermissionTestDeny
 #endif
-IN_PROC_BROWSER_TEST_P(GlicPermissionEnforcementBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicPermissionEnforcementBrowserTest,
                        MAYBE_testLocationPermissionTestDeny) {
   GetProfile()->GetPrefs()->SetBoolean(prefs::kGlicGeolocationEnabled, false);
   ASSERT_OK(OpenGlicForActiveTab());
@@ -144,23 +131,11 @@ IN_PROC_BROWSER_TEST_P(GlicPermissionEnforcementBrowserTest,
 #else
 #define MAYBE_testLocationPermissionTestAllow testLocationPermissionTestAllow
 #endif
-IN_PROC_BROWSER_TEST_P(GlicPermissionEnforcementBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicPermissionEnforcementBrowserTest,
                        MAYBE_testLocationPermissionTestAllow) {
   GetProfile()->GetPrefs()->SetBoolean(prefs::kGlicGeolocationEnabled, true);
   ASSERT_OK(OpenGlicForActiveTab());
   ExecuteJsTest();
 }
-
-INSTANTIATE_TEST_SUITE_P(
-    /* no prefix */,
-    GlicPermissionEnforcementBrowserTest,
-#if BUILDFLAG(IS_ANDROID)
-    ::testing::Values(true),
-#else
-    ::testing::Bool(),
-#endif
-    [](const testing::TestParamInfo<bool>& info) {
-      return info.param ? "NoWebview" : "Webview";
-    });
 
 }  // namespace glic

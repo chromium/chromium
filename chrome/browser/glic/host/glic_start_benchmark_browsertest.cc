@@ -26,7 +26,6 @@
 #include "build/build_config.h"
 #include "chrome/browser/glic/glic_enums.h"
 #include "chrome/browser/glic/glic_pref_names.h"
-#include "chrome/browser/glic/host/auth_controller.h"
 #include "chrome/browser/glic/host/glic_cookie_synchronizer.h"
 #include "chrome/browser/glic/host/glic_web_client_manager.h"
 #include "chrome/browser/glic/host/glic_web_contents_warming_pool.h"
@@ -283,7 +282,6 @@ void LogSummaryStats(const std::string& config_str, const BenchmarkMetrics& m) {
 }  // namespace
 
 struct BenchmarkParams {
-  bool is_no_webview;
   bool is_warmed;
 };
 
@@ -322,12 +320,6 @@ class GlicInitializationBenchmark
     std::vector<base::test::FeatureRef> enabled;
     std::vector<base::test::FeatureRef> disabled;
 
-    if (IsNoWebview()) {
-      enabled.push_back(features::kGlicNoWebview);
-    } else {
-      disabled.push_back(features::kGlicNoWebview);
-    }
-
 #if BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_DESKTOP_ANDROID)
     // Mobile Android does not warm a spare renderer by default in production
     // (neither kSitePerProcess nor kAndroidWarmUpSpareRendererWithTimeout is
@@ -365,12 +357,10 @@ class GlicInitializationBenchmark
     }
   }
 
-  bool IsNoWebview() const { return GetParam().is_no_webview; }
   bool IsWarmed() const { return GetParam().is_warmed; }
 
   std::string GetConfigName() const {
-    return base::StrCat({IsNoWebview() ? "NoWebview" : "Webview", "_",
-                         IsWarmed() ? "Warmed" : "Cold"});
+    return base::StrCat({"NoWebview_", IsWarmed() ? "Warmed" : "Cold"});
   }
 
   void SignInForProdModeIfNeeded() {
@@ -392,12 +382,6 @@ class GlicInitializationBenchmark
 
     auto* service = GlicKeyedService::Get(GetProfile());
     ASSERT_TRUE(service);
-    if (auto* auth_controller = service->GetAuthController()) {
-      auth_controller->SetCookieSynchronizerForTesting(
-          std::make_unique<GlicCookieSynchronizer>(
-              GetProfile(),
-              IdentityManagerFactory::GetForProfile(GetProfile())));
-    }
 
     signin::test::SignInFunctions sign_in_functions(
         base::BindLambdaForTesting(
@@ -620,16 +604,11 @@ IN_PROC_BROWSER_TEST_P(GlicInitializationBenchmark, MeasureInitializationTime) {
 INSTANTIATE_TEST_SUITE_P(
     All,
     GlicInitializationBenchmark,
-    testing::Values(
-#if !BUILDFLAG(IS_ANDROID)
-        BenchmarkParams{.is_no_webview = false, .is_warmed = false},
-        BenchmarkParams{.is_no_webview = false, .is_warmed = true},
-#endif
-        BenchmarkParams{.is_no_webview = true, .is_warmed = false},
-        BenchmarkParams{.is_no_webview = true, .is_warmed = true}),
+    testing::Values(BenchmarkParams{.is_warmed = false},
+                    BenchmarkParams{.is_warmed = true}),
     [](const testing::TestParamInfo<BenchmarkParams>& info) {
-      return base::StrCat({info.param.is_no_webview ? "NoWebview" : "Webview",
-                           "_", info.param.is_warmed ? "Warmed" : "Cold"});
+      return base::StrCat(
+          {"NoWebview_", info.param.is_warmed ? "Warmed" : "Cold"});
     });
 
 }  // namespace glic

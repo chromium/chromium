@@ -158,29 +158,16 @@ class GlicApiBundleResourceBrowserTest
  public:
   GlicApiBundleResourceBrowserTest()
       : GlicApiBundleResourceBrowserTestBase(
-            /*enabled_features=*/{features::kGlicNoWebview,
-                                  features::kGlicApiBundleResource},
+            /*enabled_features=*/{features::kGlicApiBundleResource},
             /*disabled_features=*/{features::kGeicApiBundleResource}) {}
 };
-
-#if !BUILDFLAG(IS_ANDROID)
-class GlicApiBundleWebviewUnchangedBrowserTest
-    : public GlicApiBundleResourceBrowserTestBase {
- public:
-  GlicApiBundleWebviewUnchangedBrowserTest()
-      : GlicApiBundleResourceBrowserTestBase(
-            /*enabled_features=*/{features::kGlicApiBundleResource},
-            /*disabled_features=*/{features::kGlicNoWebview}) {}
-};
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 class GlicApiBundleV8CodeCacheBrowserTest
     : public GlicApiBundleResourceBrowserTestBase {
  public:
   GlicApiBundleV8CodeCacheBrowserTest()
       : GlicApiBundleResourceBrowserTestBase(
-            /*enabled_features=*/{features::kGlicNoWebview,
-                                  features::kGlicApiBundleResource},
+            /*enabled_features=*/{features::kGlicApiBundleResource},
             /*disabled_features=*/{}) {
     SetGlicPagePath("/nested/v8_cache_client.html");
   }
@@ -191,8 +178,7 @@ class GlicApiHtmlScriptTagNewChromeBrowserTest
  public:
   GlicApiHtmlScriptTagNewChromeBrowserTest()
       : GlicApiBundleResourceBrowserTestBase(
-            /*enabled_features=*/{features::kGlicNoWebview,
-                                  features::kGlicApiBundleResource},
+            /*enabled_features=*/{features::kGlicApiBundleResource},
             /*disabled_features=*/{}) {
     SetGlicPagePath("/empty_server_script/client.html");
   }
@@ -319,26 +305,6 @@ IN_PROC_BROWSER_TEST_F(GlicApiBundleResourceBrowserTest,
     )js"));
   EXPECT_EQ(bundle_server_hits(), 3);
 }
-
-#if !BUILDFLAG(IS_ANDROID)
-IN_PROC_BROWSER_TEST_F(
-    GlicApiBundleWebviewUnchangedBrowserTest,
-    WebviewModeUsesBootstrapPostMessageWithoutInterceptingResource) {
-  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-  ASSERT_OK(WaitForGlicClient(instance));
-
-  content::WebContents* guest_contents = instance->host().web_client_contents();
-  ASSERT_TRUE(guest_contents);
-
-  EXPECT_GE(bundle_server_hits(), 1);
-  EXPECT_EQ(404, content::EvalJs(guest_contents, R"js(
-      fetch('chrome__glic_api.js').then(r => r.status)
-    )js"));
-  EXPECT_EQ("function", content::EvalJs(guest_contents, R"js(
-      typeof window.internalAutoGlicBoot
-    )js"));
-}
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 // TODO(crbug.com/589944155): flaky on Mac CI/CQ
 #if BUILDFLAG(IS_MAC)

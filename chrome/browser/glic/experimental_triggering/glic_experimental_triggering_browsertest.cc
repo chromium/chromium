@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <string>
 
+#include "base/strings/string_number_conversions.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "build/build_config.h"
@@ -32,8 +33,6 @@
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "base/functional/callback_helpers.h"
-#include "base/strings/string_number_conversions.h"
-#include "chrome/browser/glic/host/glic_ui.h"
 #include "chrome/browser/glic/public/service/glic_instance_coordinator.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
@@ -141,21 +140,19 @@ CreateTriggerActuationProto(const std::string& context_id) {
 
 }  // namespace
 
-#if !BUILDFLAG(IS_ANDROID)
 // End-to-end integration test driving `GlicExperimentalTriggeringCoordinator`
-// through the real `GlicKeyedService`, `GlicInvokeHandler`, `Host`, and
-// `chrome://glic` WebUI (`glic_app_controller.ts`) when offline.
-class GlicExperimentalTriggeringOfflineWebUiBrowserTest
+// through the real `GlicKeyedService`, `GlicInvokeHandler`, and `Host` when
+// the guest page fails to load.
+class GlicExperimentalTriggeringLoadFailureBrowserTest
     : public GlicBrowserTest {
  public:
-  GlicExperimentalTriggeringOfflineWebUiBrowserTest() {
-    GlicUI::simulate_no_connection_for_testing();
+  GlicExperimentalTriggeringLoadFailureBrowserTest() {
+    SetGlicPagePath("/status/404");
     feature_list_.InitWithFeatures(
         /*enabled_features=*/{features::kGlicActor,
                               features::kGlicExperimentalTriggering,
                               features::kGlicActorPolicyControlExemption},
-        /*disabled_features=*/{::features::kGlicIgnoreOfflineState,
-                               features::kGlicNoWebview});
+        /*disabled_features=*/{});
   }
 
  private:
@@ -163,8 +160,8 @@ class GlicExperimentalTriggeringOfflineWebUiBrowserTest
 };
 
 IN_PROC_BROWSER_TEST_F(
-    GlicExperimentalTriggeringOfflineWebUiBrowserTest,
-    ForegroundPreparedTabOfflineFailurePopulatesPanelOpenAndLoadErrorMetadata) {
+    GlicExperimentalTriggeringLoadFailureBrowserTest,
+    ForegroundPreparedTabLoadFailurePopulatesPanelOpenAndLoadErrorMetadata) {
   GlicEnabling::ScopedBypassEnablementChecksForTesting scoped_glic_bypass;
   OptInProfileForExperimentalTriggering(GetProfile());
 
@@ -215,26 +212,20 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_GE(panel_open_ms, 0);
   EXPECT_GE(terminal_ms, panel_open_ms);
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 // End-to-end integration test driving `GlicExperimentalTriggeringCoordinator`
 // through the real `GlicInvokeHandler` on a background tab whose panel is
 // hidden (`!instance->IsShowing()`), verifying that a hidden sign-in load
 // failure fails immediately with `GLIC_CLIENT_LOAD_ERROR` and
 // `panel_opened = "0"` rather than stalling on the 5-minute invocation timeout.
-class GlicExperimentalTriggeringSignInWebUiBrowserTest
-    : public GlicBrowserTest {
+class GlicExperimentalTriggeringSignInBrowserTest : public GlicBrowserTest {
  public:
-  GlicExperimentalTriggeringSignInWebUiBrowserTest() {
+  GlicExperimentalTriggeringSignInBrowserTest() {
     feature_list_.InitWithFeatures(
         /*enabled_features=*/{features::kGlicActor,
                               features::kGlicExperimentalTriggering,
                               features::kGlicActorPolicyControlExemption},
-        /*disabled_features=*/{
-#if !BUILDFLAG(IS_ANDROID)
-            features::kGlicNoWebview,
-#endif
-            ::features::kGlicBackgroundTriggering});
+        /*disabled_features=*/{::features::kGlicBackgroundTriggering});
   }
 
  private:
@@ -242,7 +233,7 @@ class GlicExperimentalTriggeringSignInWebUiBrowserTest
 };
 
 IN_PROC_BROWSER_TEST_F(
-    GlicExperimentalTriggeringSignInWebUiBrowserTest,
+    GlicExperimentalTriggeringSignInBrowserTest,
     BackgroundTabHiddenSignInFailureFailsImmediatelyWithPanelClosedMetadata) {
   OptInProfileForExperimentalTriggering(GetProfile());
   InvalidateAccount(GetProfile());

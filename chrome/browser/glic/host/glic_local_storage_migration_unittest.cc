@@ -42,8 +42,7 @@ constexpr char kGuestUrlKey[] = "gemini.google.com";
 class GlicLocalStorageMigrationTest : public testing::Test {
  public:
   GlicLocalStorageMigrationTest() {
-    scoped_feature_list_.InitWithFeatures(
-        {features::kGlicNoWebview, features::kGlic}, {});
+    scoped_feature_list_.InitAndEnableFeature(features::kGlic);
   }
   ~GlicLocalStorageMigrationTest() override = default;
 
@@ -239,8 +238,7 @@ class GlicLocalStorageMigrationGeicTest : public testing::Test {
     feature_list_.InitWithFeaturesAndParameters(
         {{features::kGeic,
           {{"enabled", "true"},
-           {"geic-guest-url", "https://business.gemini.google/side-panel"}}},
-         {features::kGlicNoWebview, {}}},
+           {"geic-guest-url", "https://business.gemini.google/side-panel"}}}},
         // Avoids creating a `GlicKeyedService`.
         {features::kGlic});
     profile_ = std::make_unique<TestingProfile>();

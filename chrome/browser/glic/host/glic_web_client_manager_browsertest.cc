@@ -163,25 +163,17 @@ class NetworkErrorNavigationThrottle : public content::NavigationThrottle {
 };
 
 class GlicWebClientManagerBrowserTest
-    : public GlicBrowserTestMixin<PlatformBrowserTest>,
-      public testing::WithParamInterface<bool> {
+    : public GlicBrowserTestMixin<PlatformBrowserTest> {
  public:
   GlicWebClientManagerBrowserTest() {
-    std::vector<base::test::FeatureRefAndParams> enabled = {
-        {features::kGlicWebContentsWarming,
-         {{features::kGlicWebContentsWarmingDelay.name, "7d"}}},
-        {features::kGlicWebClientLoadTimes,
-         {{features::kGlicMaxLoadingTimeMs.name, "60000"}}},
-    };
-    std::vector<base::test::FeatureRef> disabled;
-
-    if (IsNoWebview()) {
-      enabled.push_back({features::kGlicNoWebview, {}});
-    } else {
-      disabled.push_back(features::kGlicNoWebview);
-    }
-
-    feature_list_.InitWithFeaturesAndParameters(enabled, disabled);
+    feature_list_.InitWithFeaturesAndParameters(
+        {
+            {features::kGlicWebContentsWarming,
+             {{features::kGlicWebContentsWarmingDelay.name, "7d"}}},
+            {features::kGlicWebClientLoadTimes,
+             {{features::kGlicMaxLoadingTimeMs.name, "60000"}}},
+        },
+        {});
   }
 
   void SetUpOnMainThread() override {
@@ -207,8 +199,6 @@ class GlicWebClientManagerBrowserTest
     GlicBrowserTestMixin<PlatformBrowserTest>::TearDownOnMainThread();
   }
 
-  bool IsNoWebview() const { return GetParam(); }
-
   bool IsGuestUrl(const GURL& url) {
     const GURL base_guest_url = GetGuestURL();
     return url.host() == base_guest_url.host() &&
@@ -228,41 +218,11 @@ class GlicWebClientManagerBrowserTest
       return helper && helper->IsDisplayingInterstitial();
     }));
 
-    if (IsNoWebview()) {
-      ASSERT_OK(WaitForGuestState(
-          GlicNoWebviewContentsManager::GuestState::kSecurityInterstitial,
-          instance));
-      ASSERT_OK(WaitForDisplayState(
-          GlicNoWebviewContentsManager::DisplayState::kShowingGuest, instance));
-    } else {
-      ASSERT_TRUE(base::test::RunUntil(
-          [&]() { return instance->host().webui_contents() != nullptr; }));
-      content::WebContents* webui_contents = instance->host().webui_contents();
-      ASSERT_TRUE(content::WaitForLoadStop(webui_contents));
-      constexpr char kWaitForGuestPanelVisibleScript[] = R"js(
-        new Promise((resolve) => {
-          const check = () => {
-            const errorPanel = document.getElementById('errorPanel');
-            if (errorPanel && !errorPanel.hidden) {
-              resolve('errorPanel became visible while waiting for guestPanel');
-              return;
-            }
-            const panel = document.getElementById('guestPanel');
-            if (panel && !panel.hidden &&
-                panel.classList.contains('show-header')) {
-              resolve(true);
-              return;
-            }
-            setTimeout(check, 10);
-          };
-          check();
-        })
-      )js";
-      ASSERT_EQ(true, content::EvalJs(webui_contents,
-                                      kWaitForGuestPanelVisibleScript));
-      ASSERT_NE(instance->host().GetPrimaryWebUiState(),
-                mojom::WebUiState::kError);
-    }
+    ASSERT_OK(WaitForGuestState(
+        GlicNoWebviewContentsManager::GuestState::kSecurityInterstitial,
+        instance));
+    ASSERT_OK(WaitForDisplayState(
+        GlicNoWebviewContentsManager::DisplayState::kShowingGuest, instance));
   }
 
   void SendInterstitialCommand(
@@ -290,7 +250,7 @@ class GlicWebClientManagerBrowserTest
   base::test::ScopedFeatureList feature_list_;
 };
 
-IN_PROC_BROWSER_TEST_P(GlicWebClientManagerBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicWebClientManagerBrowserTest,
                        TimeToWarmedRecordedOnClientLoad) {
   base::HistogramTester histogram_tester;
 
@@ -305,7 +265,7 @@ IN_PROC_BROWSER_TEST_P(GlicWebClientManagerBrowserTest,
 
 // TODO(crbug.com/572980728): Flaky on all platforms, and consistently
 // failing on some builders (e.g. Win10 Tests x64, mac-fieldtrial-tester).
-IN_PROC_BROWSER_TEST_P(GlicWebClientManagerBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicWebClientManagerBrowserTest,
                        DISABLED_TimeToWarmedRecordedOnceOnly) {
   base::HistogramTester histogram_tester;
 
@@ -333,7 +293,7 @@ IN_PROC_BROWSER_TEST_P(GlicWebClientManagerBrowserTest,
   histogram_tester.ExpectTotalCount("Glic.Contents.TimeToWarmed", 1);
 }
 
-IN_PROC_BROWSER_TEST_P(GlicWebClientManagerBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicWebClientManagerBrowserTest,
                        TimeToWarmedNotRecordedOnNonRegularNavigation) {
   base::HistogramTester histogram_tester;
 
@@ -355,7 +315,7 @@ IN_PROC_BROWSER_TEST_P(GlicWebClientManagerBrowserTest,
   histogram_tester.ExpectTotalCount("Glic.Contents.TimeToWarmed", 0);
 }
 
-IN_PROC_BROWSER_TEST_P(GlicWebClientManagerBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicWebClientManagerBrowserTest,
                        TimeToWarmedNotRecordedOnCrash) {
   base::HistogramTester histogram_tester;
 
@@ -383,7 +343,7 @@ IN_PROC_BROWSER_TEST_P(GlicWebClientManagerBrowserTest,
   histogram_tester.ExpectTotalCount("Glic.Contents.TimeToWarmed", 0);
 }
 
-IN_PROC_BROWSER_TEST_P(GlicWebClientManagerBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicWebClientManagerBrowserTest,
                        RecordsWebClientCrashExitReason) {
   base::HistogramTester histogram_tester;
 
@@ -406,7 +366,7 @@ IN_PROC_BROWSER_TEST_P(GlicWebClientManagerBrowserTest,
                                     1);
 }
 
-IN_PROC_BROWSER_TEST_P(GlicWebClientManagerBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicWebClientManagerBrowserTest,
                        SecurityInterstitialShownAndProceedLoadsClient) {
   block_with_interstitial_ = true;
 
@@ -447,7 +407,7 @@ IN_PROC_BROWSER_TEST_P(GlicWebClientManagerBrowserTest,
   EXPECT_EQ(instance->host().web_client_contents(), guest_contents);
 }
 
-IN_PROC_BROWSER_TEST_P(GlicWebClientManagerBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicWebClientManagerBrowserTest,
                        SecurityInterstitialDontProceedTransitionsToError) {
   creation_subscription_ = content::RegisterWebContentsCreationCallback(
       base::BindLambdaForTesting([this](content::WebContents* contents) {
@@ -478,16 +438,12 @@ IN_PROC_BROWSER_TEST_P(GlicWebClientManagerBrowserTest,
       SendInterstitialCommand(instance->host().web_client_contents(),
                               security_interstitials::CMD_DONT_PROCEED));
 
-  if (IsNoWebview()) {
-    ASSERT_OK(WaitForErrorPanelType(mojom::ErrorPanelType::kError, instance));
-    ASSERT_OK(WaitForDisplayState(
-        GlicNoWebviewContentsManager::DisplayState::kShowingOverlay, instance));
-  } else {
-    ASSERT_OK(WaitForWebUiState(mojom::WebUiState::kError));
-  }
+  ASSERT_OK(WaitForErrorPanelType(mojom::ErrorPanelType::kError, instance));
+  ASSERT_OK(WaitForDisplayState(
+      GlicNoWebviewContentsManager::DisplayState::kShowingOverlay, instance));
 }
 
-IN_PROC_BROWSER_TEST_P(GlicWebClientManagerBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicWebClientManagerBrowserTest,
                        PostCommitSecurityInterstitialShownAndProceedRecovers) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
   ASSERT_OK(WaitForGlicClient(instance));
@@ -524,30 +480,28 @@ IN_PROC_BROWSER_TEST_P(GlicWebClientManagerBrowserTest,
   ASSERT_OK(WaitForGlicClient(instance));
   EXPECT_EQ(instance->host().web_client_contents(), guest_contents);
 
-  if (IsNoWebview()) {
-    // Also verify LoadPostCommitErrorPage (used by real-time enterprise URL
-    // checks in NoWebview / PrivilegedWebContents mode where
-    // BrowserPluginGuest does not suppress ERR_BLOCKED_BY_CLIENT).
-    auto blocking_page = std::make_unique<TestSecurityInterstitialPage>(
-        guest_contents, guest_url, base::DoNothing());
-    std::string html = blocking_page->GetHTMLContents();
-    base::WeakPtr<content::NavigationHandle> handle =
-        guest_contents->GetController().LoadPostCommitErrorPage(
-            guest_contents->GetPrimaryMainFrame(), guest_url, html);
-    ASSERT_TRUE(handle);
-    security_interstitials::SecurityInterstitialTabHelper::
-        AssociateBlockingPage(handle.get(), std::move(blocking_page));
+  // Also verify LoadPostCommitErrorPage (used by real-time enterprise URL
+  // checks in NoWebview / PrivilegedWebContents mode where
+  // BrowserPluginGuest does not suppress ERR_BLOCKED_BY_CLIENT).
+  auto blocking_page = std::make_unique<TestSecurityInterstitialPage>(
+      guest_contents, guest_url, base::DoNothing());
+  std::string html = blocking_page->GetHTMLContents();
+  base::WeakPtr<content::NavigationHandle> handle =
+      guest_contents->GetController().LoadPostCommitErrorPage(
+          guest_contents->GetPrimaryMainFrame(), guest_url, html);
+  ASSERT_TRUE(handle);
+  security_interstitials::SecurityInterstitialTabHelper::AssociateBlockingPage(
+      handle.get(), std::move(blocking_page));
 
-    ASSERT_NO_FATAL_FAILURE(WaitForInterstitialDisplayed(instance));
-    ASSERT_NO_FATAL_FAILURE(SendInterstitialCommand(
-        guest_contents, security_interstitials::CMD_PROCEED));
+  ASSERT_NO_FATAL_FAILURE(WaitForInterstitialDisplayed(instance));
+  ASSERT_NO_FATAL_FAILURE(SendInterstitialCommand(
+      guest_contents, security_interstitials::CMD_PROCEED));
 
-    ASSERT_OK(WaitForGlicClient(instance));
-    EXPECT_EQ(instance->host().web_client_contents(), guest_contents);
-  }
+  ASSERT_OK(WaitForGlicClient(instance));
+  EXPECT_EQ(instance->host().web_client_contents(), guest_contents);
 }
 
-IN_PROC_BROWSER_TEST_P(
+IN_PROC_BROWSER_TEST_F(
     GlicWebClientManagerBrowserTest,
     SecurityInterstitialFollowedByNetworkErrorTransitionsToError) {
   block_with_interstitial_ = true;
@@ -592,16 +546,12 @@ IN_PROC_BROWSER_TEST_P(
       SendInterstitialCommand(instance->host().web_client_contents(),
                               security_interstitials::CMD_PROCEED));
 
-  if (IsNoWebview()) {
-    ASSERT_OK(WaitForErrorPanelType(mojom::ErrorPanelType::kError, instance));
-    ASSERT_OK(WaitForDisplayState(
-        GlicNoWebviewContentsManager::DisplayState::kShowingOverlay, instance));
-  } else {
-    ASSERT_OK(WaitForWebUiState(mojom::WebUiState::kError));
-  }
+  ASSERT_OK(WaitForErrorPanelType(mojom::ErrorPanelType::kError, instance));
+  ASSERT_OK(WaitForDisplayState(
+      GlicNoWebviewContentsManager::DisplayState::kShowingOverlay, instance));
 }
 
-IN_PROC_BROWSER_TEST_P(GlicWebClientManagerBrowserTest, TimeToSubmittable) {
+IN_PROC_BROWSER_TEST_F(GlicWebClientManagerBrowserTest, TimeToSubmittable) {
   GlicHistogramTester histogram_tester;
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
   PreventBlankDeletionOnClose(instance);
@@ -648,17 +598,6 @@ IN_PROC_BROWSER_TEST_P(GlicWebClientManagerBrowserTest, TimeToSubmittable) {
   ASSERT_OK(histogram_tester.WaitForTotalCount(
       "Glic.Instance.TimeToSubmittable.SidePanel", 2));
 }
-
-INSTANTIATE_TEST_SUITE_P(All,
-                         GlicWebClientManagerBrowserTest,
-#if BUILDFLAG(IS_ANDROID)
-                         testing::Values(true),
-#else
-                         testing::Bool(),
-#endif
-                         [](const testing::TestParamInfo<bool>& info) {
-                           return info.param ? "NoWebview" : "Webview";
-                         });
 
 }  // namespace
 }  // namespace glic

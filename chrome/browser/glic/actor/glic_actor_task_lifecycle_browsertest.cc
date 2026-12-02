@@ -3,7 +3,6 @@
 // found in the LICENSE file.
 
 #include "base/test/test_future.h"
-#include "build/build_config.h"
 #include "chrome/browser/actor/actor_surface_handle.h"
 #include "chrome/browser/actor/actor_test_util.h"
 #include "chrome/browser/actor/tools/one_time_token/attempt_otp_filling_tool_request.h"
@@ -1274,30 +1273,10 @@ bool IsProtectRecentlyVisibleTabEnabled() {
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 
-class GlicActorTaskLifecyclePriorityBrowserTest
-    : public GlicActorTaskLifecycleFunctionalBrowserTest,
-      public testing::WithParamInterface<bool> {
- public:
-  GlicActorTaskLifecyclePriorityBrowserTest() {
-    if (IsNoWebview()) {
-      scoped_feature_list_.InitWithFeatures(
-          /*enabled_features=*/{features::kGlicNoWebview},
-          /*disabled_features=*/{});
-    } else {
-      scoped_feature_list_.InitWithFeatures(
-          /*enabled_features=*/{},
-          /*disabled_features=*/{features::kGlicNoWebview});
-    }
-  }
-  ~GlicActorTaskLifecyclePriorityBrowserTest() override = default;
+using GlicActorTaskLifecyclePriorityBrowserTest =
+    GlicActorTaskLifecycleFunctionalBrowserTest;
 
-  bool IsNoWebview() const { return GetParam(); }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_P(GlicActorTaskLifecyclePriorityBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicActorTaskLifecyclePriorityBrowserTest,
                        testActuatingPriorityChange) {
   GlicInstanceImpl* instance = GetInstanceImpl();
   ASSERT_TRUE(instance);
@@ -1306,16 +1285,6 @@ IN_PROC_BROWSER_TEST_P(GlicActorTaskLifecyclePriorityBrowserTest,
       GlicSidePanelCoordinator::GetForTab(active_tab());
   bool supports_peek = coordinator && coordinator->SupportsPeek();
 
-#if !BUILDFLAG(IS_ANDROID)
-  const bool is_no_webview = IsNoWebviewEnabled();
-  content::WebContents* webui_contents = nullptr;
-  content::RenderProcessHost* webui_rph = nullptr;
-  if (!is_no_webview) {
-    webui_contents = instance->host().webui_contents();
-    ASSERT_TRUE(webui_contents);
-    webui_rph = webui_contents->GetPrimaryMainFrame()->GetProcess();
-  }
-#endif
   content::WebContents* guest_contents = instance->host().web_client_contents();
   ASSERT_TRUE(guest_contents);
   content::RenderProcessHost* guest_rph =
@@ -1330,14 +1299,9 @@ IN_PROC_BROWSER_TEST_P(GlicActorTaskLifecyclePriorityBrowserTest,
   EXPECT_EQ(guest_contents->GetVisibility(), content::Visibility::HIDDEN);
 
 #if !BUILDFLAG(IS_ANDROID)
-  if (!is_no_webview) {
-    EXPECT_OK(
-        RunUntilPriorityIs(webui_rph, base::Process::Priority::kBestEffort));
-  }
   EXPECT_OK(
       RunUntilPriorityIs(guest_rph, base::Process::Priority::kBestEffort));
 #else
-
   // When the feature is enabled, recently visible pages are protected.
   content::ChildProcessImportance expected_importance_when_hidden =
       IsProtectRecentlyVisibleTabEnabled()
@@ -1360,19 +1324,10 @@ IN_PROC_BROWSER_TEST_P(GlicActorTaskLifecyclePriorityBrowserTest,
         WaitForWebUiContentsVisibility(instance, content::Visibility::HIDDEN));
     EXPECT_EQ(guest_contents->GetVisibility(), content::Visibility::HIDDEN);
   } else {
-#if !BUILDFLAG(IS_ANDROID)
-    if (!is_no_webview) {
-      EXPECT_EQ(webui_contents->GetVisibility(), content::Visibility::HIDDEN);
-    }
-#endif
     EXPECT_EQ(guest_contents->GetVisibility(), content::Visibility::HIDDEN);
   }
 
 #if !BUILDFLAG(IS_ANDROID)
-  if (!is_no_webview) {
-    EXPECT_OK(
-        RunUntilPriorityIs(webui_rph, base::Process::Priority::kUserBlocking));
-  }
   EXPECT_OK(
       RunUntilPriorityIs(guest_rph, base::Process::Priority::kUserBlocking));
 #else
@@ -1389,10 +1344,6 @@ IN_PROC_BROWSER_TEST_P(GlicActorTaskLifecyclePriorityBrowserTest,
   EXPECT_EQ(active_tab(), second_tab);
 
 #if !BUILDFLAG(IS_ANDROID)
-  if (!is_no_webview) {
-    EXPECT_OK(
-        RunUntilPriorityIs(webui_rph, base::Process::Priority::kUserVisible));
-  }
   EXPECT_OK(
       RunUntilPriorityIs(guest_rph, base::Process::Priority::kUserVisible));
 #else
@@ -1406,28 +1357,12 @@ IN_PROC_BROWSER_TEST_P(GlicActorTaskLifecyclePriorityBrowserTest,
 
   // Now Glic is not actuating, so the priority should drop.
 #if !BUILDFLAG(IS_ANDROID)
-  if (!is_no_webview) {
-    EXPECT_OK(
-        RunUntilPriorityIs(webui_rph, base::Process::Priority::kBestEffort));
-  }
   EXPECT_OK(
       RunUntilPriorityIs(guest_rph, base::Process::Priority::kBestEffort));
 #else
   EXPECT_OK(RunUntilImportanceIs(guest_rph, expected_importance_when_hidden));
 #endif
 }
-
-INSTANTIATE_TEST_SUITE_P(
-    /* no prefix */,
-    GlicActorTaskLifecyclePriorityBrowserTest,
-#if BUILDFLAG(IS_ANDROID)
-    ::testing::Values(true),
-#else
-    ::testing::Bool(),
-#endif
-    [](const testing::TestParamInfo<bool>& info) {
-      return info.param ? "NoWebview" : "Webview";
-    });
 
 }  // namespace
 }  // namespace glic::actor

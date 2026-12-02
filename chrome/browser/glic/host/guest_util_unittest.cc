@@ -233,24 +233,9 @@ TEST_F(GuestUtilMultiInstanceTest, GetGlicGuestURLs) {
             GetGuestURL(CreateTestingProfile()));
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 TEST_F(GuestUtilMultiInstanceTest,
-       GetGlicGuestURLWithSignedInAccount_NoWebviewDisabled) {
+       GetGlicGuestURLWithSignedInAccount_SessionIndex0) {
   ScopedBrowserLocale scoped_locale("en");
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndDisableFeature(features::kGlicNoWebview);
-
-  TestingProfile* profile =
-      CreateTestingProfileWithPrimaryAccount("user@gmail.com");
-  EXPECT_EQ(GURL("https://www.example.com/glic?hl=en"), GetGuestURL(profile));
-}
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-TEST_F(GuestUtilMultiInstanceTest,
-       GetGlicGuestURLWithSignedInAccount_SessionIndex0_NoWebviewEnabled) {
-  ScopedBrowserLocale scoped_locale("en");
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(features::kGlicNoWebview);
 
   // When the primary account is at session index 0 in the cookie jar, authuser
   // is omitted to avoid an unnecessary HTTP 302 redirect.
@@ -259,12 +244,9 @@ TEST_F(GuestUtilMultiInstanceTest,
   EXPECT_EQ(GURL("https://www.example.com/glic?hl=en"), GetGuestURL(profile));
 }
 
-TEST_F(
-    GuestUtilMultiInstanceTest,
-    GetGlicGuestURLWithSignedInAccount_NonZeroSessionIndex_NoWebviewEnabled) {
+TEST_F(GuestUtilMultiInstanceTest,
+       GetGlicGuestURLWithSignedInAccount_NonZeroSessionIndex) {
   ScopedBrowserLocale scoped_locale("en");
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(features::kGlicNoWebview);
 
   // When the primary account is at a non-zero session index, authuser is
   // appended for disambiguation.
@@ -276,10 +258,8 @@ TEST_F(
 }
 
 TEST_F(GuestUtilMultiInstanceTest,
-       GetGlicGuestURLWithSignedInAccount_NotInCookieJar_NoWebviewEnabled) {
+       GetGlicGuestURLWithSignedInAccount_NotInCookieJar) {
   ScopedBrowserLocale scoped_locale("en");
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(features::kGlicNoWebview);
 
   // When the primary account is not found in the cookie jar, disambiguation
   // is required and authuser is appended.
@@ -291,10 +271,8 @@ TEST_F(GuestUtilMultiInstanceTest,
 }
 
 TEST_F(GuestUtilMultiInstanceTest,
-       GetGlicGuestURLWithSignedInAccount_StaleCookies_NoWebviewEnabled) {
+       GetGlicGuestURLWithSignedInAccount_StaleCookies) {
   ScopedBrowserLocale scoped_locale("en");
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(features::kGlicNoWebview);
 
   // Even if the primary account is at session index 0, if the cookie jar is not
   // fresh, do not trust the cookie list and append authuser.
@@ -307,11 +285,8 @@ TEST_F(GuestUtilMultiInstanceTest,
       GetGuestURL(profile));
 }
 
-TEST_F(GuestUtilMultiInstanceTest,
-       GetGlicGuestURLWithSignedOutAccount_NoWebviewEnabled) {
+TEST_F(GuestUtilMultiInstanceTest, GetGlicGuestURLWithSignedOutAccount) {
   ScopedBrowserLocale scoped_locale("en");
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(features::kGlicNoWebview);
 
   EXPECT_EQ(GURL("https://www.example.com/glic?hl=en"),
             GetGuestURL(CreateTestingProfile()));
@@ -321,9 +296,7 @@ TEST_F(GuestUtilMultiInstanceTest,
        GetGlicGuestURLWithSignedInAccount_SetAuthUserDisabled) {
   ScopedBrowserLocale scoped_locale("en");
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      /*enabled_features=*/{features::kGlicNoWebview},
-      /*disabled_features=*/{features::kGlicSetAuthUser});
+  feature_list.InitAndDisableFeature(features::kGlicSetAuthUser);
 
   TestingProfile* profile =
       CreateTestingProfileWithPrimaryAccount("user@gmail.com");
@@ -333,8 +306,6 @@ TEST_F(GuestUtilMultiInstanceTest,
 TEST_F(GuestUtilMultiInstanceTest,
        GetGlicGuestURLDoesNotOverwriteExistingAuthUser) {
   ScopedBrowserLocale scoped_locale("en");
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(features::kGlicNoWebview);
 
   base::test::ScopedCommandLine scoped_command_line;
   scoped_command_line.GetProcessCommandLine()->AppendSwitchASCII(
@@ -714,26 +685,8 @@ TEST_F(GuestUtilMultiInstanceTest,
 #endif
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 TEST_F(GuestUtilMultiInstanceTest,
-       PopulateGlobalClientInitialState_NoWebviewDisabled) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndDisableFeature(features::kGlicNoWebview);
-
-  TestingProfile* profile = CreateTestingProfile();
-  auto state = mojom::WebClientInitialState::New();
-  PopulateGlobalClientInitialState(state.get(), profile);
-
-  EXPECT_THAT(state->host_capabilities,
-              Not(Contains(mojom::HostCapability::kNoWebview)));
-}
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-TEST_F(GuestUtilMultiInstanceTest,
-       PopulateGlobalClientInitialState_NoWebviewEnabled) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(features::kGlicNoWebview);
-
+       PopulateGlobalClientInitialState_NoWebviewCapability) {
   TestingProfile* profile = CreateTestingProfile();
   auto state = mojom::WebClientInitialState::New();
   PopulateGlobalClientInitialState(state.get(), profile);
@@ -1288,22 +1241,6 @@ TEST_F(GuestUtilMultiInstanceTest,
       url::Origin::Create(GURL("https://auth.cloud.google"));
   EXPECT_TRUE(IsGuestOriginAllowed(paired_auth_origin, profile));
   EXPECT_FALSE(IsOriginAllowedGlicApi(paired_auth_origin, profile));
-}
-
-TEST_F(
-    GuestUtilMultiInstanceTest,
-    IsGuestOriginAllowedDeniesPairedWorkforceAuthOriginWhenThrottleDisabled) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      /*enabled_features=*/{features::kGeic},
-      /*disabled_features=*/{features::kGlicDisconnectedWebview});
-  TestingProfile* profile = CreateTestingProfileWithGeicPolicyUrl(
-      "https://vertexaisearch.cloud.google/home/cid/abc123");
-
-  const url::Origin paired_auth_origin =
-      url::Origin::Create(GURL("https://auth.cloud.google"));
-  EXPECT_TRUE(IsPairedWorkforceAuthOrigin(paired_auth_origin, profile));
-  EXPECT_FALSE(IsGuestOriginAllowed(paired_auth_origin, profile));
 }
 
 }  // namespace

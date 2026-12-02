@@ -6,10 +6,8 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
-#include "build/build_config.h"
 #include "chrome/browser/glic/common/local_hotkey_manager.h"
 #include "chrome/browser/glic/glic_pref_names.h"
-#include "chrome/browser/glic/host/glic_page_handler.h"
 #include "chrome/browser/glic/host/glic_webui.mojom.h"
 #include "chrome/browser/glic/host/host.h"
 #include "chrome/browser/glic/public/features.h"
@@ -35,24 +33,8 @@ namespace glic {
 
 const double kZoomEpsilon = 0.001;
 
-class GlicZoomBrowserTest : public GlicBrowserTest,
-                            public testing::WithParamInterface<bool> {
+class GlicZoomBrowserTest : public GlicBrowserTest {
  public:
-  GlicZoomBrowserTest() {
-    if (IsNoWebview()) {
-      scoped_feature_list_.InitWithFeatures(
-          /*enabled_features=*/{features::kGlicNoWebview},
-          /*disabled_features=*/{});
-    } else {
-      scoped_feature_list_.InitWithFeatures(
-          /*enabled_features=*/{},
-          /*disabled_features=*/{features::kGlicNoWebview});
-    }
-  }
-
-  bool IsNoWebview() const { return GetParam(); }
-  bool IsWebview() const { return !IsNoWebview(); }
-
   [[nodiscard]] TestResult<> WaitForZoomFactor(
       GlicInstanceImpl* instance,
       double base_zoom,
@@ -62,53 +44,15 @@ class GlicZoomBrowserTest : public GlicBrowserTest,
                                 base_zoom * relative_factor, kZoomEpsilon,
                                 message);
   }
-
-  [[nodiscard]] TestResult<> WaitForPrefZoomPercent(int expected_percent) {
-    if (IsNoWebview()) {
-      // In NoWebview mode, zoom is handled synchronously on the UI thread in
-      // C++, so the pref is updated immediately without spinning the run loop.
-      int actual = GetProfile()->GetPrefs()->GetInteger(prefs::kGlicZoomLevel);
-      if (actual != expected_percent) {
-        return base::unexpected(base::StringPrintf(
-            "Expected pref %d but got %d", expected_percent, actual));
-      }
-      return base::ok();
-    }
-    // In Webview mode, zoom is applied by <webview> in JS while pref updates
-    // are dispatched asynchronously via Mojo. Wait for the Mojo IPC.
-    // TODO(b/534807813): Delete this helper function and switch callers to
-    // direct synchronous EXPECT_EQ pref checks once Webview mode is eliminated.
-    return RunUntilEqual<int>(
-        [&]() {
-          return GetProfile()->GetPrefs()->GetInteger(prefs::kGlicZoomLevel);
-        },
-        expected_percent);
-  }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
 };
 
-IN_PROC_BROWSER_TEST_P(GlicZoomBrowserTest, ZoomHotkeys) {
-  if (IsWebview()) {
-    // In Webview mode, zoom actions query an asynchronous getZoom() API on
-    // <webview> to determine the next discrete zoom factor. When rapid hotkey
-    // sequences are executed, asynchronous zoom queries race with in-flight
-    // zoom changes and display scale factor calibrations, leading to stale zoom
-    // reads (e.g. skipping a zoom factor or treating zoom-out as a no-op).
-    // Webview mode is deprecated and will be removed once NoWebview is default
-    // (b/534807813).
-    GTEST_SKIP() << "Skipping on Webview due to async getZoom race condition";
-  }
-
+IN_PROC_BROWSER_TEST_F(GlicZoomBrowserTest, ZoomHotkeys) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
   ASSERT_OK(WaitForGlicClient(instance));
   ASSERT_OK(FocusGlic(instance));
 
   const double base_zoom = GetZoomLevel(instance);
-  if (IsNoWebview()) {
-    EXPECT_NEAR(base_zoom, 1.0, kZoomEpsilon);
-  }
+  EXPECT_NEAR(base_zoom, 1.0, kZoomEpsilon);
 
   // Trigger accelerator for zoom-in.
   base::span<const ui::Accelerator> zoom_in_accels =
@@ -187,15 +131,13 @@ IN_PROC_BROWSER_TEST_P(GlicZoomBrowserTest, ZoomHotkeys) {
 #else
 #define MAYBE_ZoomScroll ZoomScroll
 #endif
-IN_PROC_BROWSER_TEST_P(GlicZoomBrowserTest, MAYBE_ZoomScroll) {
+IN_PROC_BROWSER_TEST_F(GlicZoomBrowserTest, MAYBE_ZoomScroll) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
   ASSERT_OK(WaitForGlicClient(instance));
   ASSERT_OK(FocusGlic(instance));
 
   const double base_zoom = GetZoomLevel(instance);
-  if (IsNoWebview()) {
-    EXPECT_NEAR(base_zoom, 1.0, kZoomEpsilon);
-  }
+  EXPECT_NEAR(base_zoom, 1.0, kZoomEpsilon);
 
   // Simulate Ctrl+Wheel up (zoom in) and verify zoom level increased.
   TriggerCtrlWheel(instance, /*zoom_in=*/true);
@@ -213,16 +155,14 @@ IN_PROC_BROWSER_TEST_P(GlicZoomBrowserTest, MAYBE_ZoomScroll) {
                               "Zoom level did not decrease to 1.1"));
 }
 
-IN_PROC_BROWSER_TEST_P(GlicZoomBrowserTest, ZoomHotkeysPersisted) {
+IN_PROC_BROWSER_TEST_F(GlicZoomBrowserTest, ZoomHotkeysPersisted) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
   ASSERT_OK(WaitForGlicClient(instance));
 
   ASSERT_OK(FocusGlic(instance));
 
   const double base_zoom = GetZoomLevel(instance);
-  if (IsNoWebview()) {
-    EXPECT_NEAR(base_zoom, 1.0, kZoomEpsilon);
-  }
+  EXPECT_NEAR(base_zoom, 1.0, kZoomEpsilon);
 
   // Trigger accelerator for zoom-in.
   TriggerHotkey(LocalHotkeyManager::Command::kZoomIn);
@@ -254,7 +194,7 @@ IN_PROC_BROWSER_TEST_P(GlicZoomBrowserTest, ZoomHotkeysPersisted) {
                         "Zoom level did not increase to 1.25 after restore"));
 }
 
-IN_PROC_BROWSER_TEST_P(GlicZoomBrowserTest, ZoomChangeCountMetric) {
+IN_PROC_BROWSER_TEST_F(GlicZoomBrowserTest, ZoomChangeCountMetric) {
   base::HistogramTester histogram_tester;
 
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
@@ -262,24 +202,22 @@ IN_PROC_BROWSER_TEST_P(GlicZoomBrowserTest, ZoomChangeCountMetric) {
   ASSERT_OK(FocusGlic(instance));
 
   const double base_zoom = GetZoomLevel(instance);
-  if (IsNoWebview()) {
-    EXPECT_NEAR(base_zoom, 1.0, kZoomEpsilon);
-  }
+  EXPECT_NEAR(base_zoom, 1.0, kZoomEpsilon);
 
   // 1. Zoom in: 1.0 -> 1.1 (count = 1).
   TriggerHotkey(LocalHotkeyManager::Command::kZoomIn);
   ASSERT_OK(WaitForZoomFactor(instance, base_zoom, 1.1));
-  ASSERT_OK(WaitForPrefZoomPercent(110));
+  EXPECT_EQ(GetProfile()->GetPrefs()->GetInteger(prefs::kGlicZoomLevel), 110);
 
   // 2. Zoom in: 1.1 -> 1.25 (count = 2).
   TriggerHotkey(LocalHotkeyManager::Command::kZoomIn);
   ASSERT_OK(WaitForZoomFactor(instance, base_zoom, 1.25));
-  ASSERT_OK(WaitForPrefZoomPercent(125));
+  EXPECT_EQ(GetProfile()->GetPrefs()->GetInteger(prefs::kGlicZoomLevel), 125);
 
   // 3. Zoom reset: 1.25 -> 1.0 (count = 3).
   TriggerHotkey(LocalHotkeyManager::Command::kZoomReset);
   ASSERT_OK(WaitForZoomFactor(instance, base_zoom, 1.0));
-  ASSERT_OK(WaitForPrefZoomPercent(100));
+  EXPECT_EQ(GetProfile()->GetPrefs()->GetInteger(prefs::kGlicZoomLevel), 100);
 
   // Redundant reset when already at 1.0 should NOT increment count.
   TriggerHotkey(LocalHotkeyManager::Command::kZoomReset);
@@ -291,41 +229,10 @@ IN_PROC_BROWSER_TEST_P(GlicZoomBrowserTest, ZoomChangeCountMetric) {
   histogram_tester.ExpectUniqueSample("Glic.Instance.ZoomChangeCount", 3, 1);
 }
 
-// The <webview> guest's effective zoom should match its embedder's
-// (chrome://glic). The guest is matched to the embedder after it navigates (see
-// guest_view::kGuestViewMatchEmbedderZoomAfterNavigation). On Android, the
-// effective level includes a platform adjustment (e.g. for the display on
-// desktop devices) that applies to the guest too, so copying the embedder's
-// effective level would apply it twice.
-IN_PROC_BROWSER_TEST_P(GlicZoomBrowserTest, GuestZoomMatchesEmbedder) {
-  if (IsNoWebview()) {
-    GTEST_SKIP() << "Only applies to the <webview> guest";
-  }
-  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-  ASSERT_OK(WaitForGlicClient(instance));
-
-  content::WebContents* embedder = instance->host().webui_contents();
-  content::RenderFrameHost* guest = instance->host().GetGuestMainFrame();
-  ASSERT_TRUE(embedder);
-  ASSERT_TRUE(guest);
-  EXPECT_NEAR(blink::ZoomLevelToZoomFactor(
-                  content::HostZoomMap::GetZoomLevel(embedder)),
-              blink::ZoomLevelToZoomFactor(content::HostZoomMap::GetZoomLevel(
-                  content::WebContents::FromRenderFrameHost(guest),
-                  guest->GetGlobalId())),
-              kZoomEpsilon);
-}
-
 // Tests that when Glic starts up with an initial custom zoom level (e.g. 150%)
 // while the guest web contents is unattached, the zoom factor is correctly
 // sent to the renderer on initial load.
-IN_PROC_BROWSER_TEST_P(GlicZoomBrowserTest, InitialZoomAppliedOnLoad) {
-  if (IsWebview()) {
-    // In Webview mode, zoom is persisted in the <webview> StoragePartition
-    // rather than read from prefs::kGlicZoomLevel on load.
-    GTEST_SKIP() << "Only applies to NoWebview mode";
-  }
-
+IN_PROC_BROWSER_TEST_F(GlicZoomBrowserTest, InitialZoomAppliedOnLoad) {
   GetProfile()->GetPrefs()->SetInteger(prefs::kGlicZoomLevel, 150);
 
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
@@ -378,17 +285,5 @@ IN_PROC_BROWSER_TEST_P(GlicZoomBrowserTest, InitialZoomAppliedOnLoad) {
                                                           guest_url.GetHost()),
                    blink::ZoomFactorToZoomLevel(2.0));
 }
-
-INSTANTIATE_TEST_SUITE_P(
-    /* no prefix */,
-    GlicZoomBrowserTest,
-#if BUILDFLAG(IS_ANDROID)
-    ::testing::Values(true),
-#else
-    ::testing::Bool(),
-#endif
-    [](const testing::TestParamInfo<bool>& info) {
-      return info.param ? "NoWebview" : "Webview";
-    });
 
 }  // namespace glic

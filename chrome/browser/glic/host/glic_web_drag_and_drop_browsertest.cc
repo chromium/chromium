@@ -57,13 +57,11 @@
 namespace glic {
 namespace {
 
-class GlicWebDragAndDropBrowserTest : public GlicDragAndDropTestBase,
-                                      public testing::WithParamInterface<bool> {
+class GlicWebDragAndDropBrowserTest : public GlicDragAndDropTestBase {
  public:
   GlicWebDragAndDropBrowserTest()
       : GlicDragAndDropTestBase(
-            GlicTestJsPath("./glic_web_drag_and_drop_browsertest.js"),
-            GetParam()) {}
+            GlicTestJsPath("./glic_web_drag_and_drop_browsertest.js")) {}
 
   // Drags a real image out of the active tab and drops it on Glic.
   // The drag payload is captured from Blink's production drag path via
@@ -110,7 +108,7 @@ class GlicWebDragAndDropBrowserTest : public GlicDragAndDropTestBase,
 #else
 #define MAYBE_testWebToGlicDragMaterialization testWebToGlicDragMaterialization
 #endif
-IN_PROC_BROWSER_TEST_P(GlicWebDragAndDropBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicWebDragAndDropBrowserTest,
                        MAYBE_testWebToGlicDragMaterialization) {
   base::HistogramTester histogram_tester;
 
@@ -147,7 +145,7 @@ IN_PROC_BROWSER_TEST_P(GlicWebDragAndDropBrowserTest,
 #define MAYBE_testWebToGlicDragMaterializationFromDetached \
   testWebToGlicDragMaterializationFromDetached
 #endif
-IN_PROC_BROWSER_TEST_P(GlicWebDragAndDropBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicWebDragAndDropBrowserTest,
                        MAYBE_testWebToGlicDragMaterializationFromDetached) {
   base::HistogramTester histogram_tester;
 
@@ -174,7 +172,7 @@ IN_PROC_BROWSER_TEST_P(GlicWebDragAndDropBrowserTest,
                                       1);
 }
 
-IN_PROC_BROWSER_TEST_P(GlicWebDragAndDropBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicWebDragAndDropBrowserTest,
                        testWebToGlicDragStripsDomDropPayload) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * glic_instance,
                        OpenGlicForActiveTab());
@@ -214,7 +212,7 @@ IN_PROC_BROWSER_TEST_P(GlicWebDragAndDropBrowserTest,
   ContinueJsTest();
 }
 
-IN_PROC_BROWSER_TEST_P(GlicWebDragAndDropBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicWebDragAndDropBrowserTest,
                        testWebToGlicHyperlinkDragRejected) {
   base::HistogramTester histogram_tester;
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * glic_instance,
@@ -262,17 +260,6 @@ IN_PROC_BROWSER_TEST_P(GlicWebDragAndDropBrowserTest,
       GlicDragAndDropValidationResult::kUnsupportedContentType, 1);
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
-
-INSTANTIATE_TEST_SUITE_P(All,
-                         GlicWebDragAndDropBrowserTest,
-#if BUILDFLAG(IS_ANDROID)
-                         testing::Values(true),
-#else
-                         testing::Bool(),
-#endif
-                         [](const testing::TestParamInfo<bool>& info) {
-                           return info.param ? "NoWebview" : "Webview";
-                         });
 
 class GlicDragEligibilityBrowserTest : public GlicBrowserTest {
  public:

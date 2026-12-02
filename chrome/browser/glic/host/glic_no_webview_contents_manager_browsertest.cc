@@ -203,13 +203,10 @@ class TestHostObserver : public Host::Observer {
 class GlicNoWebviewContentsManagerBrowserTest : public GlicBrowserTest {
  public:
   GlicNoWebviewContentsManagerBrowserTest() {
-    scoped_feature_list_.InitWithFeatures(
-        /*enabled_features=*/{features::kGlicNoWebview},
-        /*disabled_features=*/{});
     // Must be configured before `GlicBrowserTest::SetUpCommandLine()` binds the
     // HTTPS test server.
     embedded_https_test_server().SetCertHostnames(
-        {"login.corp.google.com", "127.0.0.1"});
+        {"login.corp.google.com", "b.com", "127.0.0.1"});
     embedded_https_test_server().RegisterRequestHandler(
         base::BindRepeating(&SorryPageRequestHandler));
   }
@@ -284,10 +281,8 @@ class GlicNoWebviewContentsManagerBrowserTest : public GlicBrowserTest {
         "chrome/test/data");
     GlicBrowserTest::SetUpOnMainThread();
     host_resolver()->AddRule("login.corp.google.com", "127.0.0.1");
+    host_resolver()->AddRule("b.com", "127.0.0.1");
   }
-
- protected:
-  base::test::ScopedFeatureList scoped_feature_list_;
 };
 
 // Test fixture specifically for tests that interact with the overlay WebUI
@@ -2381,215 +2376,6 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_OK(RunUntilNull([&]() { return manager->overlay_contents(); }));
 }
 
-#if !BUILDFLAG(IS_ANDROID)
-class GlicLegacyWebviewNativeLoadingPlaceholderBrowserTest
-    : public GlicBrowserTest {
- public:
-  GlicLegacyWebviewNativeLoadingPlaceholderBrowserTest() {
-    // Explicitly disable `kGlicNoWebview` because the fieldtrial testing config
-    // enables it on bots.
-    feature_list_.InitWithFeatures({features::kGlicNativeLoadingPlaceholder},
-                                   {features::kGlicNoWebview});
-  }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_F(GlicLegacyWebviewNativeLoadingPlaceholderBrowserTest,
-                       SuppressesWebUiLoaderAndTransitionsToReady) {
-  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-  ASSERT_OK(WaitForGlicClient(instance));
-
-  content::WebContents* webui_contents = instance->host().webui_contents();
-  ASSERT_NE(webui_contents, nullptr);
-  EXPECT_EQ(true,
-            content::EvalJs(
-                webui_contents,
-                "(async () => (await "
-                "import('//resources/js/load_time_data.js')).loadTimeData."
-                "getBoolean('noLoader'))()"));
-  EXPECT_FALSE(instance->host().IsShowingNativeLoading());
-}
-
-class GlicLegacyWebviewNativeLoadingTimeoutBrowserTest
-    : public GlicBrowserTest {
- public:
-  GlicLegacyWebviewNativeLoadingTimeoutBrowserTest() {
-    SetGlicPagePath("/glic/test_data/page.html");
-    feature_list_.InitWithFeaturesAndParameters(
-        {{features::kGlicNativeLoadingPlaceholder, {}},
-         {features::kGlicWebClientLoadTimes,
-          {{features::kGlicPreLoadingTimeMs.name, "0"},
-           {features::kGlicMinLoadingTimeMs.name, "10"},
-           {features::kGlicMaxLoadingTimeMs.name, "100"}}}},
-        {features::kGlicNoWebview, features::kGlicSsr});
-  }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_F(
-    GlicLegacyWebviewNativeLoadingTimeoutBrowserTest,
-    ClientLoadTimeoutTransitionsToErrorAndHidesNativePlaceholder) {
-  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-
-  // Because /glic/test_data/page.html never initializes a Glic web client,
-  // `noLoader` must still advance through `kFinishLoading` and fire
-  // `TIMEOUT_LOADING_CLIENT`, dismissing the native loading placeholder to
-  // reveal `#errorPanel`.
-  ASSERT_OK(WaitForWebUiState(mojom::WebUiState::kError));
-  EXPECT_FALSE(instance->host().IsShowingNativeLoading());
-
-  content::WebContents* webui_contents = instance->host().webui_contents();
-  ASSERT_NE(webui_contents, nullptr);
-  EXPECT_EQ(true,
-            content::EvalJs(webui_contents,
-                            "!document.getElementById('errorPanel').hidden"));
-  EXPECT_EQ(true,
-            content::EvalJs(webui_contents,
-                            "document.getElementById('loadingPanel').hidden"));
-
-  // Also verify that if `prepareForClient()` resolves after
-  // `TIMEOUT_LOADING_CLIENT` has already transitioned the controller to
-  // `kError` (e.g. slow cookie sync on loaded bots), the stale `load()`
-  // continuation aborts instead of creating a `<webview>` and hiding
-  // `#errorPanel` behind `#guestPanel`.
-  EXPECT_EQ(true, content::EvalJs(webui_contents, R"js(
-    (async () => {
-      const proxy = window.appRouter.browserProxy;
-      const handler = proxy.glicPreloadHandler ?? proxy.pageHandler;
-      const origPrepare = handler.prepareForClient.bind(handler);
-      const errorPanel = document.getElementById('errorPanel');
-      const delayedResolved = Promise.withResolvers();
-      handler.prepareForClient = async () => {
-        const res = await origPrepare();
-        while (errorPanel.hidden) {
-          await new Promise(r => setTimeout(r, 10));
-        }
-        delayedResolved.resolve();
-        return res;
-      };
-      try {
-        // Hide `#errorPanel` before reloading (`noLoader` skips `kShowLoading`,
-        // leaving the previous panel unhidden until `kError` re-enters).
-        errorPanel.hidden = true;
-        window.appRouter.reload();
-        await delayedResolved.promise;
-        await new Promise(r => setTimeout(r, 0));
-        return !errorPanel.hidden &&
-               document.getElementById('guestPanel').hidden &&
-               document.querySelectorAll('#webviewContainer webview').length === 0;
-      } finally {
-        handler.prepareForClient = origPrepare;
-      }
-    })()
-  )js"));
-  EXPECT_EQ(instance->host().GetPrimaryWebUiState(), mojom::WebUiState::kError);
-  EXPECT_FALSE(instance->host().IsShowingNativeLoading());
-}
-
-class GlicLegacyWebviewNativeLoadingSlowStartBrowserTest
-    : public GlicBrowserTest {
- public:
-  GlicLegacyWebviewNativeLoadingSlowStartBrowserTest() {
-    SetGlicPagePath("/hung");
-    feature_list_.InitWithFeaturesAndParameters(
-        {{features::kGlicNativeLoadingPlaceholder, {}},
-         {features::kGlicWebClientLoadTimes,
-          {{features::kGlicPreLoadingTimeMs.name, "5000"},
-           {features::kGlicMinLoadingTimeMs.name, "5000"},
-           {features::kGlicMaxLoadingTimeMs.name, "30000"}}}},
-        {features::kGlicNoWebview});
-  }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_F(GlicLegacyWebviewNativeLoadingSlowStartBrowserTest,
-                       ReloadDuringBeginLoadRecreatesWebviewAndReachesReady) {
-  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-  ASSERT_OK(WaitForWebUiState(mojom::WebUiState::kBeginLoad));
-  EXPECT_TRUE(instance->host().IsShowingNativeLoading());
-
-  content::WebContents* webui_contents = instance->host().webui_contents();
-  ASSERT_NE(webui_contents, nullptr);
-
-  // Override guestUrl in chrome://glic to the real test client and invoke
-  // `window.appRouter.reload()` while still in `WebUiState::kBeginLoad`
-  // (`noLoader: true`, `/hung` has not committed). `GlicAppController.reload()`
-  // must recreate the `<webview>` via `beginLoad()` rather than early-returning
-  // after `destroyWebview()`.
-  const GURL test_client_url =
-      embedded_https_test_server().GetURL("/glic/test_client/index.html");
-  ASSERT_TRUE(content::ExecJs(
-      webui_contents,
-      content::JsReplace(
-          "import('//resources/js/load_time_data.js').then(({loadTimeData}) => "
-          "{ loadTimeData.overrideValues({glicGuestURL: $1}); "
-          "window.appRouter.reload(); });",
-          test_client_url.spec())));
-
-  ASSERT_OK(WaitForGlicClient(instance));
-  EXPECT_FALSE(instance->host().IsShowingNativeLoading());
-}
-
-class GlicLegacyWebviewWarmedNativeLoadingBrowserTest : public GlicBrowserTest {
- public:
-  GlicLegacyWebviewWarmedNativeLoadingBrowserTest() {
-    SetGlicPagePath("/hung");
-    feature_list_.InitWithFeaturesAndParameters(
-        {{features::kGlicNativeLoadingPlaceholder, {}},
-         {features::kGlicWebClientLoadTimes,
-          {{features::kGlicPreLoadingTimeMs.name, "0"},
-           {features::kGlicMinLoadingTimeMs.name, "10"},
-           {features::kGlicMaxLoadingTimeMs.name, "30000"}}}},
-        {features::kGlicNoWebview});
-  }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_F(GlicLegacyWebviewWarmedNativeLoadingBrowserTest,
-                       ShowsNativePlaceholderWhenReopenedBeforeClientConnects) {
-  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-  PreventBlankDeletionOnClose(instance);
-  ASSERT_OK(CloseGlicForTabAndWait(GetTabListInterface()->GetActiveTab()));
-
-  // While hidden, GlicAppController.finishLoading() stays in kFinishLoading
-  // once kPreLoadingTimeMs + kMinLoadingTimeMs elapses because /hung has not
-  // created a web client yet; it must not advance to kWarmed on its own.
-  ASSERT_OK(WaitForWebUiState(mojom::WebUiState::kFinishLoading));
-  EXPECT_EQ(instance->host().client_load_state(), ClientLoadState::kLoading);
-  EXPECT_FALSE(instance->host().IsShowingNativeLoading());
-
-  // Re-opening the panel while still uninitialized in kFinishLoading must
-  // display the native loading placeholder rather than exposing a blank guest
-  // panel.
-  ASSERT_OK_AND_ASSIGN(instance, OpenGlicForActiveTab());
-  EXPECT_EQ(instance->host().GetPrimaryWebUiState(),
-            mojom::WebUiState::kFinishLoading);
-  EXPECT_TRUE(instance->host().IsShowingNativeLoading());
-
-  // Reloading to a real client transitions cleanly out of native loading.
-  const GURL test_client_url =
-      embedded_https_test_server().GetURL("/glic/test_client/index.html");
-  ASSERT_TRUE(content::ExecJs(
-      instance->host().webui_contents(),
-      content::JsReplace(
-          "import('//resources/js/load_time_data.js').then(({loadTimeData}) => "
-          "{ loadTimeData.overrideValues({glicGuestURL: $1}); "
-          "window.appRouter.reload(); });",
-          test_client_url.spec())));
-
-  ASSERT_OK(WaitForGlicClient(instance));
-  EXPECT_FALSE(instance->host().IsShowingNativeLoading());
-}
-#endif  // !BUILDFLAG(IS_ANDROID)
-
 class GlicNoWebviewNativeLoadingPlaceholderBrowserTest
     : public GlicNoWebviewContentsManagerBrowserTest {
  public:
@@ -2878,10 +2664,7 @@ class GlicNoWebviewGeicSignInOverlayBrowserTest : public GlicBrowserTest {
       geic_params[features::kGeicProductName.name] = *product_name;
     }
     scoped_feature_list_.InitWithFeaturesAndParameters(
-        {{features::kGeic, std::move(geic_params)},
-         {features::kGlicDisconnectedWebview, {}},
-         {features::kGlicNoWebview, {}}},
-        {});
+        {{features::kGeic, std::move(geic_params)}}, {});
     embedded_https_test_server().SetCertHostnames(
         {"vertexaisearch.cloud.google", "auth.cloud.google", "127.0.0.1"});
     embedded_https_test_server().RegisterRequestHandler(base::BindRepeating(
@@ -3113,5 +2896,31 @@ IN_PROC_BROWSER_TEST_F(
           manager->overlay_contents(),
           "document.getElementById('geicSignInHeadline').textContent."
           "trim()"));
+}
+
+IN_PROC_BROWSER_TEST_F(GlicNoWebviewContentsManagerBrowserTest,
+                       NavigatingToUntrustedOriginRevokesApi) {
+  // Allow b.com to load in the guest, but do not grant it Glic API access.
+  base::CommandLine::ForCurrentProcess()->AppendSwitchASCII(
+      ::switches::kGlicAllowedOrigins,
+      "https://gemini.google.com " +
+          embedded_https_test_server().GetOrigin("b.com").Serialize());
+
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  ASSERT_OK(WaitForGlicClient(instance));
+  EXPECT_TRUE(instance->host().IsWebClientConnected());
+
+  content::WebContents* guest_contents = instance->host().web_client_contents();
+  ASSERT_TRUE(guest_contents);
+
+  TestHostObserver observer(instance->host());
+  const GURL untrusted_guest_url = embedded_https_test_server().GetURL(
+      "b.com", "/glic/browser_tests/minimal_client.html");
+  ASSERT_TRUE(content::NavigateToURL(guest_contents, untrusted_guest_url));
+
+  ASSERT_OK(WaitForErrorPanelType(mojom::ErrorPanelType::kError, instance));
+  EXPECT_EQ(observer.last_error_reason(),
+            ClientLoadErrorReason::kGuestApiNotAllowed);
+  EXPECT_FALSE(instance->host().IsWebClientConnected());
 }
 }  // namespace glic

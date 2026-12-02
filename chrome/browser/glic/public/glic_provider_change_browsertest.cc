@@ -75,11 +75,8 @@ class GlicProviderChangeBrowserTestBase : public GlicBrowserTest {
   explicit GlicProviderChangeBrowserTestBase(
       std::optional<std::string_view> initial_policy_url)
       : initial_policy_url_(initial_policy_url) {
-    // GEiC always uses the NoWebview host.
     scoped_feature_list_.InitWithFeatures(
-        {features::kGeic, features::kGeicProviderChangePrompt,
-         features::kGlicNoWebview},
-        {});
+        {features::kGeic, features::kGeicProviderChangePrompt}, {});
   }
 
   void SetUpInProcessBrowserTestFixture() override {
@@ -382,113 +379,6 @@ IN_PROC_BROWSER_TEST_F(GlicProviderChangeFromGeicBrowserTest,
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
   EXPECT_OK(WaitForOverlayErrorPanel(
       mojom::ErrorPanelType::kPendingProviderChangeGeicToOtherGeic, instance));
-}
-
-// The webview host only serves Gemini-latched profiles (GEiC requires
-// NoWebview), so the only change it can see is Gemini to GEiC.
-class GlicProviderChangeWebviewBrowserTest
-    : public GlicProviderChangeFromGeminiBrowserTest {
- public:
-  GlicProviderChangeWebviewBrowserTest() {
-    webview_feature_list_.InitAndDisableFeature(features::kGlicNoWebview);
-  }
-
- protected:
-  // `WaitForLoad()` goes over the same `Page` pipe as `IntentToShow()`, so it's
-  // answered after the page handles it. A page that reloaded the client
-  // reports success; one still showing the relaunch panel reports a failure.
-  // The page reports its state on a different pipe, so wait for it.
-  void ExpectRelaunchPanelAfterIntentToShow(GlicInstanceImpl* instance) {
-    base::test::TestFuture<bool> failed;
-    instance->host().WaitForLoad(failed.GetCallback());
-    EXPECT_TRUE(failed.Get());
-    EXPECT_TRUE(base::test::RunUntil([&] {
-      return instance->host().GetPrimaryWebUiState() ==
-             mojom::WebUiState::kPendingProviderChangeGeminiToGeic;
-    }));
-  }
-
- private:
-  base::test::ScopedFeatureList webview_feature_list_;
-};
-
-// The WebUI is told to show the relaunch panel when an instance created with a
-// pending change adopts it.
-IN_PROC_BROWSER_TEST_F(GlicProviderChangeWebviewBrowserTest,
-                       OpeningGlicShowsRelaunchPanel) {
-  UpdateGeminiEnterpriseUrlPolicy(kPolicyUrl);
-
-  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-  EXPECT_OK(
-      WaitForWebUiState(mojom::WebUiState::kPendingProviderChangeGeminiToGeic));
-  content::WebContents* webui = instance->host().webui_contents();
-  ASSERT_TRUE(webui);
-  EXPECT_EQ(true, content::EvalJs(webui, R"js(
-    (() => {
-      const panel = document.getElementById('providerChangePanel');
-      const label = document.getElementById(
-          panel?.getAttribute('aria-labelledby') ?? '');
-      const desc = document.getElementById(
-          panel?.getAttribute('aria-describedby') ?? '');
-      return !!panel && !panel.hidden &&
-          panel.getAttribute('role') === 'dialog' &&
-          panel.getAttribute('aria-modal') === 'true' &&
-          panel.getAttribute('tabindex') === '-1' &&
-          (label?.textContent?.trim().length ?? 0) > 0 &&
-          (desc?.textContent?.trim().length ?? 0) > 0 &&
-          document.activeElement === panel &&
-          getComputedStyle(panel).outlineStyle === 'none';
-    })()
-  )js"));
-  EXPECT_EQ(false, content::EvalJs(webui, R"js(
-    document.getElementById('providerChangeBody1').hidden
-  )js"));
-  EXPECT_EQ(
-      l10n_util::GetStringUTF8(IDS_GLIC_RELAUNCH_REQUIRED_GEMINI_TO_GEIC_BODY),
-      content::EvalJs(webui, R"js(
-        document.getElementById('providerChangeBody1').textContent
-      )js"));
-  EXPECT_EQ(true, content::EvalJs(webui, R"js(
-    document.getElementById('providerChangeBody2').hidden
-  )js"));
-  EXPECT_EQ("", content::EvalJs(webui, R"js(
-    document.getElementById('providerChangeBody2').textContent
-  )js"));
-}
-
-// Opening on warmed WebUI contents sends `IntentToShow()` right after
-// `ShowPendingProviderChange()`, which must not reload the stale client.
-IN_PROC_BROWSER_TEST_F(GlicProviderChangeWebviewBrowserTest,
-                       WarmedContentsKeepRelaunchPanel) {
-  ASSERT_OK(OpenGlicForActiveTab());
-  GlicWebContentsWarmingPool& pool =
-      coordinator().GetWebContentsWarmingPoolForTesting();
-  ASSERT_TRUE(pool.MaybeStartWarming(GlicWarmingTrigger::kStartup));
-  GlicWebContentsManager* warmed = pool.GetWarmedContainerForTesting();
-  ASSERT_TRUE(warmed);
-
-  UpdateGeminiEnterpriseUrlPolicy(kPolicyUrl);
-
-  ASSERT_TRUE(CreateUserInitiatedTab(GURL(url::kAboutBlankURL)));
-  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-  ASSERT_EQ(warmed, instance->host().contents_manager());
-  ExpectRelaunchPanelAfterIntentToShow(instance);
-}
-
-// Closing and reopening sends `IntentToShow()`, which must not reload the
-// stale client.
-IN_PROC_BROWSER_TEST_F(GlicProviderChangeWebviewBrowserTest,
-                       ReopeningKeepsRelaunchPanel) {
-  UpdateGeminiEnterpriseUrlPolicy(kPolicyUrl);
-  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
-  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-  ASSERT_OK(
-      WaitForWebUiState(mojom::WebUiState::kPendingProviderChangeGeminiToGeic));
-  PreventDeletionOnClose(instance);
-
-  ASSERT_OK(CloseGlicForTabAndWait(tab));
-  ASSERT_OK_AND_ASSIGN(instance, OpenGlicForActiveTab());
-  ExpectRelaunchPanelAfterIntentToShow(instance);
 }
 
 }  // namespace

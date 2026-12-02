@@ -131,12 +131,6 @@ content::WebContents* GlicActorUiTest::GetGlicContents() {
   return content::WebContents::FromRenderFrameHost(guest_frame);
 }
 
-content::WebContents* GlicActorUiTest::GetGlicHost(actor::TaskId& task_id) {
-  content::WebContents* host_contents = FindGlicWebUIContents();
-  CHECK(host_contents);
-  return host_contents;
-}
-
 MultiStep GlicActorUiTest::ExecuteAction(ActionProtoProvider proto_provider,
                                          ExpectedErrorResult expected_result) {
   auto result_buffer = std::make_unique<std::optional<EvalJsResult>>();
@@ -443,13 +437,9 @@ MultiStep GlicActorUiTest::StartActorTaskInNewTab(
   );
 }
 
-MultiStep GlicActorUiTest::RoundTrip(actor::TaskId& task_id) {
-  return Steps(Do([this, &task_id]() {
-    ASSERT_TRUE(content::ExecJs(GetGlicContents(), "true;"));
-    if (!glic_service()->IsNoWebviewEnabled()) {
-      ASSERT_TRUE(content::ExecJs(GetGlicHost(task_id), "true;"));
-    }
-  }));
+MultiStep GlicActorUiTest::RoundTrip() {
+  return Steps(Do(
+      [this]() { ASSERT_TRUE(content::ExecJs(GetGlicContents(), "true;")); }));
 }
 
 MultiStep GlicActorUiTest::StopActorTask() {
@@ -463,7 +453,7 @@ MultiStep GlicActorUiTest::StopActorTask(actor::TaskId& task_id) {
                      "client.browser.stopActorTask($1);", task_id.value());
                  ASSERT_TRUE(content::ExecJs(glic_contents, script));
                }),
-               RoundTrip(task_id_));
+               RoundTrip());
 }
 
 MultiStep GlicActorUiTest::PauseActorTask() {
@@ -475,7 +465,7 @@ MultiStep GlicActorUiTest::PauseActorTask() {
                      task_id.value(), tab_handle.raw_value());
                  ASSERT_TRUE(content::ExecJs(glic_contents, script));
                }),
-               RoundTrip(task_id_));
+               RoundTrip());
 }
 
 MultiStep GlicActorUiTest::ResumeActorTask(
@@ -539,7 +529,7 @@ MultiStep GlicActorUiTest::InterruptActorTask() {
                      "client.browser.interruptActorTask($1);", task_id.value());
                  ASSERT_TRUE(content::ExecJs(glic_contents, script));
                }),
-               RoundTrip(task_id_));
+               RoundTrip());
 }
 
 MultiStep GlicActorUiTest::UninterruptActorTask() {
@@ -550,7 +540,7 @@ MultiStep GlicActorUiTest::UninterruptActorTask() {
                      task_id.value());
                  ASSERT_TRUE(content::ExecJs(glic_contents, script));
                }),
-               RoundTrip(task_id_));
+               RoundTrip());
 }
 
 MultiStep GlicActorUiTest::WaitForActorTaskState(
@@ -614,7 +604,7 @@ MultiStep GlicActorUiTest::ActivateTaskTab() {
                                         tab_handle.raw_value());
                  ASSERT_TRUE(content::ExecJs(glic_contents, script));
                }),
-               RoundTrip(task_id_));
+               RoundTrip());
 }
 
 MultiStep GlicActorUiTest::WaitForTaskTabForeground(bool expected_foreground) {

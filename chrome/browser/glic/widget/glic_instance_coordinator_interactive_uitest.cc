@@ -384,19 +384,11 @@ IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorUiTest,
 IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorUiTest,
                        MAYBE_AccountInvalidatedWhileGlicOpen) {
   TrackGlicInstanceWithTabIndex(0);
-  if (glic_service()->IsNoWebviewEnabled()) {
-    RunTestSequence(ToggleGlicWindow(GlicWindowMode::kAttached),
-                    WaitForWebClientConnected(), ForceInvalidateAccount(),
-                    WaitForErrorPanelType(mojom::ErrorPanelType::kSignIn),
-                    ForceReauthAccount(), WaitForErrorPanelType(std::nullopt),
-                    WaitForWebClientConnected());
-  } else {
-    RunTestSequence(
-        ToggleGlicWindow(GlicWindowMode::kAttached),
-        WaitForWebUIState(mojom::WebUiState::kReady), ForceInvalidateAccount(),
-        WaitForWebUIState(mojom::WebUiState::kSignIn), ForceReauthAccount(),
-        WaitForWebUIState(mojom::WebUiState::kReady));
-  }
+  RunTestSequence(ToggleGlicWindow(GlicWindowMode::kAttached),
+                  WaitForWebClientConnected(), ForceInvalidateAccount(),
+                  WaitForErrorPanelType(mojom::ErrorPanelType::kSignIn),
+                  ForceReauthAccount(), WaitForErrorPanelType(std::nullopt),
+                  WaitForWebClientConnected());
 }
 
 IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorUiTest,

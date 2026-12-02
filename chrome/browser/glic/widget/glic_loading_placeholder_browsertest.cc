@@ -55,9 +55,8 @@ class GlicNoWebviewNativeLoadingPlaceholderDesktopBrowserTest
     SetGlicPagePath("/glic/test_data/page.html");
     // These tests check the placeholder while the guest is loading. kGlicSsr
     // ends loading at guest onload, so disable it.
-    feature_list_.InitWithFeatures(
-        {features::kGlicNoWebview, features::kGlicNativeLoadingPlaceholder},
-        {features::kGlicSsr});
+    feature_list_.InitWithFeatures({features::kGlicNativeLoadingPlaceholder},
+                                   {features::kGlicSsr});
   }
 
  private:
@@ -235,9 +234,8 @@ class GlicNoWebviewReadyNativeLoadingPlaceholderDesktopBrowserTest
     : public GlicBrowserTest {
  public:
   GlicNoWebviewReadyNativeLoadingPlaceholderDesktopBrowserTest() {
-    feature_list_.InitWithFeatures(
-        {features::kGlicNoWebview, features::kGlicNativeLoadingPlaceholder},
-        {});
+    feature_list_.InitWithFeatures({features::kGlicNativeLoadingPlaceholder},
+                                   {});
   }
 
  private:
@@ -263,8 +261,7 @@ class GlicNoWebviewNoWebUiLoaderDesktopBrowserTest : public GlicBrowserTest {
     // kGlicSsr would also hide the placeholder at guest onload, which could
     // make these checks pass without kGlicNoWebUiLoader.
     feature_list_.InitWithFeatures(
-        {features::kGlicNoWebview, features::kGlicNativeLoadingPlaceholder,
-         features::kGlicNoWebUiLoader},
+        {features::kGlicNativeLoadingPlaceholder, features::kGlicNoWebUiLoader},
         {features::kGlicSsr});
   }
 
@@ -275,83 +272,6 @@ class GlicNoWebviewNoWebUiLoaderDesktopBrowserTest : public GlicBrowserTest {
 IN_PROC_BROWSER_TEST_F(GlicNoWebviewNoWebUiLoaderDesktopBrowserTest,
                        NoWebUiLoaderSuppressesNativePlaceholderOnView) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-
-  GlicView* glic_view = GetGlicViewForInstance(instance);
-  ASSERT_NE(glic_view, nullptr);
-  EXPECT_FALSE(glic_view->IsShowingLoadingPlaceholder());
-  EXPECT_TRUE(glic_view->holder()->GetVisible());
-}
-
-class GlicLegacyWebviewWarmedNativeLoadingDesktopBrowserTest
-    : public GlicBrowserTest {
- public:
-  GlicLegacyWebviewWarmedNativeLoadingDesktopBrowserTest() {
-    SetGlicPagePath("/hung");
-    feature_list_.InitWithFeaturesAndParameters(
-        {{features::kGlicNativeLoadingPlaceholder, {}},
-         {features::kGlicWebClientLoadTimes,
-          {{features::kGlicPreLoadingTimeMs.name, "0"},
-           {features::kGlicMinLoadingTimeMs.name, "10"},
-           {features::kGlicMaxLoadingTimeMs.name, "30000"}}}},
-        {features::kGlicNoWebview});
-  }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_F(GlicLegacyWebviewWarmedNativeLoadingDesktopBrowserTest,
-                       HiddenReopenShowsPlaceholderOnViewAndHidesOnReady) {
-  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-  PreventBlankDeletionOnClose(instance);
-  ASSERT_OK(CloseGlicForTabAndWait(GetTabListInterface()->GetActiveTab()));
-  // While hidden, `/hung` never creates a web client, so `chrome://glic` stays
-  // in `kFinishLoading` rather than advancing to `kWarmed`.
-  ASSERT_OK(WaitForWebUiState(mojom::WebUiState::kFinishLoading));
-
-  ASSERT_OK_AND_ASSIGN(instance, OpenGlicForActiveTab());
-  GlicView* glic_view = GetGlicViewForInstance(instance);
-  ASSERT_NE(glic_view, nullptr);
-  EXPECT_TRUE(glic_view->IsShowingLoadingPlaceholder());
-  EXPECT_FALSE(glic_view->holder()->GetVisible());
-
-  const GURL test_client_url =
-      embedded_https_test_server().GetURL("/glic/test_client/index.html");
-  ASSERT_TRUE(content::ExecJs(
-      instance->host().webui_contents(),
-      content::JsReplace(
-          "import('//resources/js/load_time_data.js').then(({loadTimeData}) => "
-          "{ loadTimeData.overrideValues({glicGuestURL: $1}); "
-          "window.appRouter.reload(); });",
-          test_client_url.spec())));
-
-  ASSERT_OK(WaitForGlicClient(instance));
-  EXPECT_FALSE(glic_view->IsShowingLoadingPlaceholder());
-  EXPECT_TRUE(glic_view->holder()->GetVisible());
-}
-
-class GlicLegacyWebviewTimeoutDesktopBrowserTest : public GlicBrowserTest {
- public:
-  GlicLegacyWebviewTimeoutDesktopBrowserTest() {
-    SetGlicPagePath("/glic/test_data/page.html");
-    // kGlicSsr would hide the placeholder at guest onload, before the timeout.
-    feature_list_.InitWithFeaturesAndParameters(
-        {{features::kGlicNativeLoadingPlaceholder, {}},
-         {features::kGlicWebClientLoadTimes,
-          {{features::kGlicPreLoadingTimeMs.name, "0"},
-           {features::kGlicMinLoadingTimeMs.name, "10"},
-           {features::kGlicMaxLoadingTimeMs.name, "100"}}}},
-        {features::kGlicNoWebview, features::kGlicSsr});
-  }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_F(GlicLegacyWebviewTimeoutDesktopBrowserTest,
-                       TimeoutTransitionsViewFromPlaceholderToErrorPanel) {
-  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-  ASSERT_OK(WaitForWebUiState(mojom::WebUiState::kError));
 
   GlicView* glic_view = GetGlicViewForInstance(instance);
   ASSERT_NE(glic_view, nullptr);

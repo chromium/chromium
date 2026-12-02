@@ -219,10 +219,7 @@ class GlicPolicyTest : public PolicyTest {
     provider.UpdateChromePolicy(policies);
   }
 
-  // In NoWebview mode, errors are shown by the overlay error panel instead of
-  // the chrome://glic WebUI state. Only valid when NoWebview is enabled.
   static std::optional<mojom::ErrorPanelType> GetErrorPanelType(Host* host) {
-    CHECK(GlicKeyedService::IsNoWebviewEnabled(host->profile()));
     auto* manager =
         static_cast<GlicNoWebviewContentsManager*>(host->contents_manager());
     return manager ? manager->error_type() : std::nullopt;
@@ -230,44 +227,14 @@ class GlicPolicyTest : public PolicyTest {
 
   // Returns true if Glic shows the generic load error.
   static bool IsShowingLoadError(Host* host) {
-    if (GlicKeyedService::IsNoWebviewEnabled(host->profile())) {
-      return GetErrorPanelType(host) == mojom::ErrorPanelType::kError;
-    }
-    return host->GetPrimaryWebUiState() == mojom::WebUiState::kError;
+    return GetErrorPanelType(host) == mojom::ErrorPanelType::kError;
   }
 
   // Returns true if Glic shows the disabled-by-admin page.
   static bool IsShowingDisabledByAdmin(Host* host) {
-    if (GlicKeyedService::IsNoWebviewEnabled(host->profile())) {
-      std::optional<mojom::ErrorPanelType> type = GetErrorPanelType(host);
-      return type == mojom::ErrorPanelType::kDisabledByAdmin ||
-             type == mojom::ErrorPanelType::kDisabledByAdminWithLink;
-    }
-    return host->GetPrimaryWebUiState() == mojom::WebUiState::kDisabledByAdmin;
-  }
-
-  // Simulates a click on an element with the given |id|.
-  void ClickElementWithId(content::WebContents* web_contents,
-                          const std::string& id) {
-    // Get the center coordinates of the DOM element.
-    const int x =
-        EvalJs(web_contents,
-               content::JsReplace("const bounds = "
-                                  "document.getElementById($1)."
-                                  "getBoundingClientRect();"
-                                  "Math.floor(bounds.left + bounds.width / 2)",
-                                  id))
-            .ExtractInt();
-    const int y =
-        EvalJs(web_contents,
-               content::JsReplace("const bounds = "
-                                  "document.getElementById($1)."
-                                  "getBoundingClientRect();"
-                                  "Math.floor(bounds.top + bounds.height / 2)",
-                                  id))
-            .ExtractInt();
-    SimulateMouseClickAt(web_contents, 0, blink::WebMouseEvent::Button::kLeft,
-                         gfx::Point(x, y));
+    std::optional<mojom::ErrorPanelType> type = GetErrorPanelType(host);
+    return type == mojom::ErrorPanelType::kDisabledByAdmin ||
+           type == mojom::ErrorPanelType::kDisabledByAdminWithLink;
   }
 
   testing::NiceMock<policy::MockConfigurationPolicyProvider>&
@@ -581,26 +548,6 @@ IN_PROC_BROWSER_TEST_F(GlicPolicyTest, DisableGlicWhenIsOpen) {
 
   ASSERT_TRUE(GetGlicInstance());
   ASSERT_TRUE(GetGlicInstance()->IsShowing());
-
-// Flakiness on linux.
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
-  // The close button is part of the chrome://glic WebUI, which is not used in
-  // NoWebview mode.
-  if (GlicKeyedService::IsNoWebviewEnabled(profile_1_)) {
-    return;
-  }
-  // TODO(crbug.com/426583248) Wait for animation to finish instead of using the
-  // arbitrary 1000ms wait.
-  base::RunLoop run_loop;
-  base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
-      FROM_HERE, run_loop.QuitClosure(), base::Milliseconds(1000));
-  run_loop.Run();
-  ClickElementWithId(GetHost()->webui_contents(), "disabledByAdminCloseButton");
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    auto* instance = GetGlicInstance();
-    return !instance || !instance->IsShowing();
-  })) << "Timed out waiting for glic to close";
-#endif
 }
 
 // Ensure the chrome://settings page for Glic is available when the feature is

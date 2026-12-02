@@ -22,10 +22,8 @@ namespace glic {
 
 class GlicDragAndDropTestBase : public GlicApiBrowserTest {
  public:
-  GlicDragAndDropTestBase(GlicTestJsPath js_test_file, bool enable_no_webview);
+  explicit GlicDragAndDropTestBase(GlicTestJsPath js_test_file);
   ~GlicDragAndDropTestBase() override;
-
-  bool IsNoWebview() const { return is_no_webview_; }
 
   void SetUpCommandLine(base::CommandLine* command_line) override;
   void SetUpOnMainThread() override;
@@ -45,7 +43,6 @@ class GlicDragAndDropTestBase : public GlicApiBrowserTest {
   void SimulateMouseDragFromImage(content::WebContents* source_wc);
 
  private:
-  bool is_no_webview_ = false;
   base::test::ScopedFeatureList feature_list_;
 #if BUILDFLAG(IS_WIN)
   bool old_ignore_native_platform_events_ = false;

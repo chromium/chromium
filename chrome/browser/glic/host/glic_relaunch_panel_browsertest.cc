@@ -28,10 +28,7 @@ struct RelaunchPanelVariant {
 // for each pending provider change.
 class GlicRelaunchPanelBrowserTest
     : public GlicBrowserTest,
-      public testing::WithParamInterface<RelaunchPanelVariant> {
- private:
-  base::test::ScopedFeatureList scoped_feature_list_{features::kGlicNoWebview};
-};
+      public testing::WithParamInterface<RelaunchPanelVariant> {};
 
 IN_PROC_BROWSER_TEST_P(GlicRelaunchPanelBrowserTest, ShowsRelaunchPanel) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());

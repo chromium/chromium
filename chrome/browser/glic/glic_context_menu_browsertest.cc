@@ -1051,36 +1051,18 @@ IN_PROC_BROWSER_TEST_F(GlicContextMenuBelowSearchBrowserTest,
   EXPECT_GT(glic_index->second, lens_index->second);
 }
 
-class GlicInternalContextMenuBrowserTest
-    : public GlicBrowserTest,
-      public testing::WithParamInterface<bool> {
+class GlicInternalContextMenuBrowserTest : public GlicBrowserTest {
  public:
   GlicInternalContextMenuBrowserTest() {
-    std::vector<base::test::FeatureRef> enabled_features = {
-        features::kGlic, features::kGlicArchiveConversation};
-    std::vector<base::test::FeatureRef> disabled_features;
-    if (IsNoWebview()) {
-      enabled_features.push_back(features::kGlicNoWebview);
-    } else {
-      disabled_features.push_back(features::kGlicNoWebview);
-    }
-    scoped_feature_list_.InitWithFeatures(enabled_features, disabled_features);
+    scoped_feature_list_.InitWithFeatures(
+        {features::kGlic, features::kGlicArchiveConversation}, {});
   }
-
-  bool IsNoWebview() const { return GetParam(); }
 
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
-INSTANTIATE_TEST_SUITE_P(All,
-                         GlicInternalContextMenuBrowserTest,
-                         testing::Bool(),
-                         [](const testing::TestParamInfo<bool>& info) {
-                           return info.param ? "NoWebview" : "Webview";
-                         });
-
-IN_PROC_BROWSER_TEST_P(GlicInternalContextMenuBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicInternalContextMenuBrowserTest,
                        GuestContextMenuShowsCustomItemsAndSuppressesPageItems) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
   ASSERT_OK(WaitForGlicClient(instance));
@@ -1109,7 +1091,7 @@ IN_PROC_BROWSER_TEST_P(GlicInternalContextMenuBrowserTest,
   EXPECT_FALSE(menu->IsItemPresent(IDC_CONTENT_CONTEXT_GLIC));
 }
 
-IN_PROC_BROWSER_TEST_P(GlicInternalContextMenuBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicInternalContextMenuBrowserTest,
                        GuestLinkContextMenuShowsCopyLinkOnly) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
   ASSERT_OK(WaitForGlicClient(instance));
@@ -1128,7 +1110,7 @@ IN_PROC_BROWSER_TEST_P(GlicInternalContextMenuBrowserTest,
   EXPECT_FALSE(menu->IsItemPresent(IDC_CONTENT_CONTEXT_OPENLINKNEWTAB));
 }
 
-IN_PROC_BROWSER_TEST_P(GlicInternalContextMenuBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicInternalContextMenuBrowserTest,
                        GuestContextMenuReloadReloadsContents) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
   ASSERT_OK(WaitForGlicClient(instance));
@@ -1155,7 +1137,7 @@ IN_PROC_BROWSER_TEST_P(GlicInternalContextMenuBrowserTest,
 }
 
 #if BUILDFLAG(ENABLE_PRINT_PREVIEW)
-IN_PROC_BROWSER_TEST_P(GlicInternalContextMenuBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicInternalContextMenuBrowserTest,
                        GuestContextMenuPrintTriggersPrintPreview) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
   ASSERT_OK(WaitForGlicClient(instance));
@@ -1191,7 +1173,7 @@ IN_PROC_BROWSER_TEST_P(GlicInternalContextMenuBrowserTest,
 }
 #endif  // BUILDFLAG(ENABLE_PRINT_PREVIEW)
 
-IN_PROC_BROWSER_TEST_P(GlicInternalContextMenuBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicInternalContextMenuBrowserTest,
                        GuestContextMenuInspectElementOpensDevTools) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
   ASSERT_OK(WaitForGlicClient(instance));
@@ -1225,7 +1207,6 @@ class GlicNoWebviewOverlayContextMenuBrowserTest
   GlicNoWebviewOverlayContextMenuBrowserTest() {
     scoped_feature_list_.InitWithFeatureStates(
         {{features::kGlic, true},
-         {features::kGlicNoWebview, true},
          {features::kGlicNativeLoadingPlaceholder, GetParam()},
          {features::kGlicSsr, false}});
   }

@@ -246,8 +246,7 @@ class TestEmbedderDelegate
 class GlicViewNoWebviewTest : public ChromeViewsTestBase {
  public:
   GlicViewNoWebviewTest() {
-    feature_list_.InitWithFeatures(
-        {features::kGlicNoWebview, features::kGlicDragAndDropFileUpload}, {});
+    feature_list_.InitAndEnableFeature(features::kGlicDragAndDropFileUpload);
   }
   ~GlicViewNoWebviewTest() override = default;
 

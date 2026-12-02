@@ -2,9 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include <tuple>
-
-#include "base/strings/strcat.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "chrome/browser/glic/public/features.h"
@@ -53,15 +50,12 @@ IN_PROC_BROWSER_TEST_F(GlicFocusBrowserTest, testBlurOnOmniboxFocus) {
   ContinueJsTest();
 }
 
-class GlicReloadFocusBrowserTest
-    : public GlicFocusBrowserTest,
-      public testing::WithParamInterface<std::tuple<bool, bool>> {
+class GlicReloadFocusBrowserTest : public GlicFocusBrowserTest,
+                                   public testing::WithParamInterface<bool> {
  public:
   GlicReloadFocusBrowserTest() {
-    const auto [no_webview, native_placeholder] = GetParam();
-    scoped_feature_list_.InitWithFeatureStates(
-        {{features::kGlicNoWebview, no_webview},
-         {features::kGlicNativeLoadingPlaceholder, native_placeholder}});
+    scoped_feature_list_.InitWithFeatureState(
+        features::kGlicNativeLoadingPlaceholder, GetParam());
   }
 
  private:
@@ -122,15 +116,13 @@ IN_PROC_BROWSER_TEST_P(GlicReloadFocusBrowserTest,
   EXPECT_FALSE(instance->HasFocus());
 }
 
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    GlicReloadFocusBrowserTest,
-    testing::Combine(testing::Bool(), testing::Bool()),
-    [](const testing::TestParamInfo<std::tuple<bool, bool>>& info) {
-      return base::StrCat(
-          {std::get<0>(info.param) ? "NoWebview" : "Webview", "_",
-           std::get<1>(info.param) ? "NativePlaceholder" : "WebUiLoader"});
-    });
+INSTANTIATE_TEST_SUITE_P(All,
+                         GlicReloadFocusBrowserTest,
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "NativePlaceholder"
+                                             : "WebUiLoader";
+                         });
 
 }  // namespace
 }  // namespace glic

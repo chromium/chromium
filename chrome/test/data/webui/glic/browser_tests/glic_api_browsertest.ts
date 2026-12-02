@@ -1782,8 +1782,6 @@ class ApiTests extends ApiTestFixtureBase {
     await observeSequence(this.host.panelActive()).waitForValue(false);
   }
 
-  async testNoWebUiLoader() {}
-
   async testGetPageMetadata() {
     assertDefined(this.host.getPageMetadata);
     assertDefined(this.host.getFocusedTabStateV2);
@@ -3183,10 +3181,6 @@ class ApiTests extends ApiTestFixtureBase {
   async testHibernateAllOnMemoryPressure() {}
 
   async testClientStorage() {
-    if (!this.testParams) {
-      assertUndefined(this.host.getClientStorage);
-      return;
-    }
     assertDefined(this.host.getClientStorage);
     const storage = this.host.getClientStorage();
     assertDefined(storage);

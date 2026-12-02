@@ -270,13 +270,12 @@ IN_PROC_BROWSER_TEST_F(GlicProviderSwitchNoticeUserOptOutBrowserTest,
 // Gemini notice.
 class GlicProviderSwitchNoticePanelBrowserTest : public GlicBrowserTest {
  public:
-  explicit GlicProviderSwitchNoticePanelBrowserTest(bool no_webview = true) {
+  GlicProviderSwitchNoticePanelBrowserTest() {
     scoped_feature_list_.InitWithFeatureStates(
         {{features::kGeic, true},
          {features::kGeicProviderSwitchNotice, true},
          // For RelaunchPanelTakesPriority.
-         {features::kGeicProviderChangePrompt, true},
-         {features::kGlicNoWebview, no_webview}});
+         {features::kGeicProviderChangePrompt, true}});
   }
 
   void SetUpInProcessBrowserTestFixture() override {
@@ -454,127 +453,6 @@ IN_PROC_BROWSER_TEST_F(GlicProviderSwitchNoticePanelBrowserTest,
       mojom::ErrorPanelType::kPendingProviderChangeGeminiToGeic, instance));
   EXPECT_EQ(instance->host().provider_switch_notice(),
             GlicProviderChange::kNone);
-}
-
-class GlicProviderSwitchNoticeWebviewBrowserTest
-    : public GlicProviderSwitchNoticePanelBrowserTest {
- public:
-  GlicProviderSwitchNoticeWebviewBrowserTest()
-      : GlicProviderSwitchNoticePanelBrowserTest(/*no_webview=*/false) {}
-};
-
-IN_PROC_BROWSER_TEST_F(GlicProviderSwitchNoticeWebviewBrowserTest,
-                       PRE_ContinueLoadsClient) {
-  OnboardToGeic();
-}
-
-IN_PROC_BROWSER_TEST_F(GlicProviderSwitchNoticeWebviewBrowserTest,
-                       ContinueLoadsClient) {
-  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-  ASSERT_OK(
-      WaitForWebUiState(mojom::WebUiState::kProviderSwitchNoticeGeicToGemini));
-
-  content::WebContents* webui = instance->host().webui_contents();
-  ASSERT_TRUE(webui);
-  EXPECT_EQ(false, content::EvalJs(webui, R"js(
-    document.getElementById('providerChangeBody1').hidden
-  )js"));
-  EXPECT_EQ(l10n_util::GetStringUTF8(
-                IDS_GLIC_PROVIDER_SWITCH_NOTICE_GEIC_TO_GEMINI_BODY_1),
-            content::EvalJs(webui, R"js(
-        document.getElementById('providerChangeBody1').textContent
-      )js"));
-  EXPECT_EQ(false, content::EvalJs(webui, R"js(
-    document.getElementById('providerChangeBody2').hidden
-  )js"));
-  EXPECT_EQ(l10n_util::GetStringUTF8(
-                IDS_GLIC_PROVIDER_SWITCH_NOTICE_GEIC_TO_GEMINI_BODY_2),
-            content::EvalJs(webui, R"js(
-        document.getElementById('providerChangeBody2').textContent
-      )js"));
-
-  ASSERT_TRUE(content::ExecJs(
-      webui, "document.getElementById('continueButton').click()"));
-
-  EXPECT_OK(WaitForWebUiState(mojom::WebUiState::kReady));
-  EXPECT_EQ(KnownProviderKey(), GlicProviderKey::Gemini());
-}
-
-IN_PROC_BROWSER_TEST_F(GlicProviderSwitchNoticeWebviewBrowserTest,
-                       PRE_ContinueClearsNoticeInOtherInstance) {
-  OnboardToGeic();
-}
-
-IN_PROC_BROWSER_TEST_F(GlicProviderSwitchNoticeWebviewBrowserTest,
-                       ContinueClearsNoticeInOtherInstance) {
-  // `WaitForWebUiState()` needs a single instance, so poll each host.
-  auto shows_notice = [](GlicInstanceImpl* instance) {
-    return instance->host().GetPrimaryWebUiState() ==
-           mojom::WebUiState::kProviderSwitchNoticeGeicToGemini;
-  };
-  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * first, OpenGlicForActiveTab());
-  ASSERT_TRUE(base::test::RunUntil([&] { return shows_notice(first); }));
-  // A second window keeps `first` visible while it loads the client.
-  BrowserWindowInterface* window = CreateAdditionalBrowserWindow();
-  ASSERT_OK_AND_ASSIGN(
-      GlicInstanceImpl * second,
-      OpenGlicForTab(TabListInterface::From(window)->GetActiveTab()));
-  ASSERT_NE(first, second);
-  ASSERT_TRUE(base::test::RunUntil([&] { return shows_notice(second); }));
-
-  ASSERT_TRUE(content::ExecJs(
-      second->host().webui_contents(),
-      "document.getElementById('continueButton').click()"));
-
-  EXPECT_OK(WaitForGlicClient(first));
-  EXPECT_EQ(first->host().provider_switch_notice(), GlicProviderChange::kNone);
-}
-
-IN_PROC_BROWSER_TEST_F(GlicProviderSwitchNoticeWebviewBrowserTest,
-                       PRE_NoticeToPendingProviderChangeHidesSecondParagraph) {
-  OnboardToGeic();
-}
-
-// Transitioning from the two-paragraph provider switch notice to the
-// single-paragraph relaunch notice on the same WebUI page hides and clears the
-// second paragraph slot.
-IN_PROC_BROWSER_TEST_F(GlicProviderSwitchNoticeWebviewBrowserTest,
-                       NoticeToPendingProviderChangeHidesSecondParagraph) {
-  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
-  ASSERT_OK(
-      WaitForWebUiState(mojom::WebUiState::kProviderSwitchNoticeGeicToGemini));
-
-  content::WebContents* webui = instance->host().webui_contents();
-  ASSERT_TRUE(webui);
-  ASSERT_EQ(false, content::EvalJs(webui, R"js(
-    document.getElementById('providerChangeBody2').hidden
-  )js"));
-  ASSERT_EQ(l10n_util::GetStringUTF8(
-                IDS_GLIC_PROVIDER_SWITCH_NOTICE_GEIC_TO_GEMINI_BODY_2),
-            content::EvalJs(webui, R"js(
-        document.getElementById('providerChangeBody2').textContent
-      )js"));
-
-  ASSERT_TRUE(content::ExecJs(webui, R"js(
-    window.appRouter.showPendingProviderChange_();
-  )js"));
-  EXPECT_OK(
-      WaitForWebUiState(mojom::WebUiState::kPendingProviderChangeGeminiToGeic));
-
-  EXPECT_EQ(false, content::EvalJs(webui, R"js(
-    document.getElementById('providerChangeBody1').hidden
-  )js"));
-  EXPECT_EQ(
-      l10n_util::GetStringUTF8(IDS_GLIC_RELAUNCH_REQUIRED_GEMINI_TO_GEIC_BODY),
-      content::EvalJs(webui, R"js(
-        document.getElementById('providerChangeBody1').textContent
-      )js"));
-  EXPECT_EQ(true, content::EvalJs(webui, R"js(
-    document.getElementById('providerChangeBody2').hidden
-  )js"));
-  EXPECT_EQ("", content::EvalJs(webui, R"js(
-    document.getElementById('providerChangeBody2').textContent
-  )js"));
 }
 
 }  // namespace

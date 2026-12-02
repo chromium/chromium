@@ -33,7 +33,6 @@
 #include "chrome/browser/glic/host/guest_util.h"
 #include "chrome/browser/glic/public/context/glic_sharing_manager.h"
 #include "chrome/browser/glic/public/features.h"
-#include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/glic_provider.h"
 #include "chrome/browser/glic/public/glic_provider_latch.h"
 #include "chrome/browser/glic/service/glic_instance_impl.h"
@@ -184,7 +183,6 @@ class GeicClipboardPolicyBrowserTest : public GlicBrowserTest {
     }
     EXPECT_EQ(GlicProviderLatch::GetProviderForTesting(*GetProfile()),
               GlicProvider::kGeminiEnterprise);
-    EXPECT_TRUE(GlicKeyedService::IsNoWebviewEnabled(GetProfile()));
 
     GlicInstanceImpl* instance = GetOnlyGlicInstance();
     if (!instance) {

@@ -41,13 +41,11 @@
 namespace glic {
 namespace {
 
-class GlicDragAndDropPolicyTest : public GlicDragAndDropTestBase,
-                                  public testing::WithParamInterface<bool> {
+class GlicDragAndDropPolicyTest : public GlicDragAndDropTestBase {
  public:
   GlicDragAndDropPolicyTest()
       : GlicDragAndDropTestBase(
-            GlicTestJsPath("./glic_drag_and_drop_policy_browsertest.js"),
-            GetParam()) {}
+            GlicTestJsPath("./glic_drag_and_drop_policy_browsertest.js")) {}
 
   void SetUpOnMainThread() override {
     GlicDragAndDropTestBase::SetUpOnMainThread();
@@ -105,7 +103,7 @@ class GlicDragAndDropPolicyTest : public GlicDragAndDropTestBase,
   ScopedPageContextEligibilityForTesting scoped_eligibility_;
 };
 
-IN_PROC_BROWSER_TEST_P(GlicDragAndDropPolicyTest, testDragAndDropDlp) {
+IN_PROC_BROWSER_TEST_F(GlicDragAndDropPolicyTest, testDragAndDropDlp) {
   enterprise_connectors::ContentAnalysisDelegate::SetFactoryForTesting(
       base::BindRepeating(
           &enterprise_connectors::test::FakeContentAnalysisDelegate::Create,
@@ -148,7 +146,7 @@ IN_PROC_BROWSER_TEST_P(GlicDragAndDropPolicyTest, testDragAndDropDlp) {
   ContinueJsTest();
 }
 
-IN_PROC_BROWSER_TEST_P(GlicDragAndDropPolicyTest, testDragAndDropDlpBlocked) {
+IN_PROC_BROWSER_TEST_F(GlicDragAndDropPolicyTest, testDragAndDropDlpBlocked) {
   enterprise_connectors::ContentAnalysisDelegate::SetFactoryForTesting(
       base::BindRepeating(
           &enterprise_connectors::test::FakeContentAnalysisDelegate::Create,
@@ -212,7 +210,7 @@ IN_PROC_BROWSER_TEST_P(GlicDragAndDropPolicyTest, testDragAndDropDlpBlocked) {
 #else
 #define MAYBE_testWebToGlicDragDlpBlocked testWebToGlicDragDlpBlocked
 #endif
-IN_PROC_BROWSER_TEST_P(GlicDragAndDropPolicyTest,
+IN_PROC_BROWSER_TEST_F(GlicDragAndDropPolicyTest,
                        MAYBE_testWebToGlicDragDlpBlocked) {
   enterprise_connectors::test::SetAnalysisConnector(
       GetProfile()->GetPrefs(), enterprise_connectors::BULK_DATA_ENTRY,
@@ -304,13 +302,6 @@ IN_PROC_BROWSER_TEST_P(GlicDragAndDropPolicyTest,
                                       GlicDragAndDropValidationResult::kSuccess,
                                       1);
 }
-
-INSTANTIATE_TEST_SUITE_P(All,
-                         GlicDragAndDropPolicyTest,
-                         testing::Bool(),
-                         [](const testing::TestParamInfo<bool>& info) {
-                           return info.param ? "NoWebview" : "Webview";
-                         });
 
 }  // namespace
 }  // namespace glic

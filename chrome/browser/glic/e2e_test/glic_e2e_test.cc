@@ -305,21 +305,13 @@ GlicE2ETest::WaitForAndInstrumentGlic() {
   DEFINE_LOCAL_STATE_IDENTIFIER_VALUE(ui::test::PollingStateObserver<bool>,
                                       kGlicReadyAndShowingState);
 
-  // In webview mode, GlicView hosts the glic WebUI and the guest is an inner
-  // WebContents of its <webview>. In NoWebview mode, GlicView first shows a
-  // loading overlay WebUI and then swaps in the guest WebContents directly
-  // once the web client connects; waiting for the client to connect first
-  // ensures kGlicContentsElementId refers to the guest, not the overlay.
+  // GlicView first shows a loading overlay WebUI and then swaps in the guest
+  // WebContents directly once the web client connects; waiting for the client
+  // to connect first ensures kGlicContentsElementId refers to the guest, not
+  // the overlay.
   MultiStep instrument =
-      glic_service()->IsNoWebviewEnabled()
-          ? Steps(
-                InstrumentNonTabWebView(kGlicContentsElementId,
-                                        kGlicViewElementId),
-                InstrumentNonTabWebView(kGlicHostElementId, kGlicViewElementId))
-          : Steps(
-                InstrumentNonTabWebView(kGlicHostElementId, kGlicViewElementId),
-                InstrumentInnerWebContents(kGlicContentsElementId,
-                                           kGlicHostElementId, 0));
+      Steps(InstrumentNonTabWebView(kGlicContentsElementId, kGlicViewElementId),
+            InstrumentNonTabWebView(kGlicHostElementId, kGlicViewElementId));
 
   MultiStep steps(Steps(
       UninstrumentWebContents(kGlicContentsElementId, false),
@@ -525,12 +517,7 @@ void GlicE2ETest::WebUiStateChanged(glic::mojom::WebUiState state) {
 }
 
 void GlicE2ETest::ClientLoadStateChanged(ClientLoadState state) {
-  // In webview mode, errors are detected through WebUiStateChanged(). The
-  // chrome://glic WebUI does not exist in NoWebview mode, so the client load
-  // state is the error signal there. It covers both errors reported through
-  // ClientLoadErrorOccurred() and guest error pages (e.g. /sorry/).
-  if (expects_error_ || !glic_service()->IsNoWebviewEnabled() ||
-      state != ClientLoadState::kError) {
+  if (expects_error_ || state != ClientLoadState::kError) {
     return;
   }
   FailEarly("Glic client load state is kError");

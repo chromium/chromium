@@ -83,23 +83,8 @@ std::unique_ptr<net::test_server::HttpResponse> MakeHtmlResponse(
   return response;
 }
 
-class GlicGuestNavigationThrottleBrowserTest
-    : public GlicBrowserTest,
-      public testing::WithParamInterface<bool> {
+class GlicGuestNavigationThrottleBrowserTest : public GlicBrowserTest {
  public:
-  GlicGuestNavigationThrottleBrowserTest() {
-    if (GetParam()) {
-      scoped_feature_list_.InitWithFeatures(
-          /*enabled_features=*/{features::kGlicDisconnectedWebview,
-                                features::kGlicNoWebview},
-          /*disabled_features=*/{});
-    } else {
-      scoped_feature_list_.InitWithFeatures(
-          /*enabled_features=*/{features::kGlicDisconnectedWebview},
-          /*disabled_features=*/{features::kGlicNoWebview});
-    }
-  }
-
   void SetUpCommandLine(base::CommandLine* command_line) override {
     GlicBrowserTest::SetUpCommandLine(command_line);
     command_line->AppendSwitch(::switches::kGlicSkipReloadAfterNavigation);
@@ -110,16 +95,13 @@ class GlicGuestNavigationThrottleBrowserTest
     host_resolver()->AddRule("b.com", "127.0.0.1");
     SetFRECompletion(GetProfile(), prefs::FreStatus::kCompleted);
   }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
 };
 
 // A subframe in the guest cannot move an off-allowlist origin into the guest's
 // main frame by navigating it to about:blank. Such a navigation commits without
 // a URL loader and would inherit the subframe's origin; the throttle cancels
 // it via WillCommitWithoutUrlLoader.
-IN_PROC_BROWSER_TEST_P(GlicGuestNavigationThrottleBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicGuestNavigationThrottleBrowserTest,
                        CancelsAboutBlankMainFrameNavigationFromSubframe) {
   ASSERT_OK_AND_ASSIGN(auto* instance, OpenGlicForActiveTab());
   ASSERT_OK(WaitForGlicClient(instance));
@@ -167,7 +149,7 @@ IN_PROC_BROWSER_TEST_P(GlicGuestNavigationThrottleBrowserTest,
 
 // Same-document navigations in the guest main frame commit without a URL loader
 // and should proceed normally.
-IN_PROC_BROWSER_TEST_P(GlicGuestNavigationThrottleBrowserTest,
+IN_PROC_BROWSER_TEST_F(GlicGuestNavigationThrottleBrowserTest,
                        AllowsSameDocumentNavigation) {
   ASSERT_OK_AND_ASSIGN(auto* instance, OpenGlicForActiveTab());
   ASSERT_OK(WaitForGlicClient(instance));
@@ -189,14 +171,6 @@ IN_PROC_BROWSER_TEST_P(GlicGuestNavigationThrottleBrowserTest,
   EXPECT_TRUE(instance->host().IsWebClientConnected());
 }
 
-INSTANTIATE_TEST_SUITE_P(
-    /* no prefix */,
-    GlicGuestNavigationThrottleBrowserTest,
-    ::testing::Bool(),
-    [](const testing::TestParamInfo<bool>& info) {
-      return info.param ? "NoWebview" : "Webview";
-    });
-
 class GlicGeicRequestHandlerBrowserTestBase : public GlicBrowserTest {
  public:
   using RequestHandler =
@@ -208,10 +182,7 @@ class GlicGeicRequestHandlerBrowserTestBase : public GlicBrowserTest {
       std::vector<std::string> mapped_hostnames)
       : mapped_hostnames_(std::move(mapped_hostnames)) {
     scoped_feature_list_.InitWithFeaturesAndParameters(
-        {{features::kGeic, {{features::kGeicGuestURL.name, guest_url}}},
-         {features::kGlicDisconnectedWebview, {}},
-         {features::kGlicNoWebview, {}}},
-        {});
+        {{features::kGeic, {{features::kGeicGuestURL.name, guest_url}}}}, {});
     std::vector<std::string> cert_hostnames = mapped_hostnames_;
     cert_hostnames.emplace_back("127.0.0.1");
     embedded_https_test_server().SetCertHostnames(cert_hostnames);

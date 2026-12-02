@@ -31,7 +31,6 @@
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/host/glic_cookie_synchronizer.h"
 #include "chrome/browser/glic/host/glic_no_webview_contents_manager.h"
-#include "chrome/browser/glic/host/glic_page_handler.h"
 #include "chrome/browser/glic/host/host.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
@@ -204,10 +203,6 @@ class InteractiveGlicTestMixin : public T {
     T::TearDownOnMainThread();
   }
 
-  bool IsNoWebviewEnabled() {
-    return GlicKeyedService::IsNoWebviewEnabled(this->browser()->GetProfile());
-  }
-
   auto WaitForAndInstrumentGlic(GlicInstrumentMode instrument_mode) {
     if (base::FeatureList::IsEnabled(features::kGlicMultiInstance)) {
       return WaitForAndInstrumentGlicMultiInstance(instrument_mode);
@@ -223,70 +218,36 @@ class InteractiveGlicTestMixin : public T {
     Api::MultiStep steps;
     switch (instrument_mode) {
       case GlicInstrumentMode::kHostAndContents:
-        if (IsNoWebviewEnabled()) {
-          // In NoWebview mode, the guest WebContents is loaded directly into
-          // GlicView (top-level), so we instrument GlicView as both the host
-          // and contents rather than looking for an inner <webview>.
-          steps = Api::Steps(
-              Api::UninstrumentWebContents(kGlicContentsElementId, false),
-              Api::UninstrumentWebContents(kGlicHostElementId, false),
-              WaitForGlicViewWebContents(),
-              Api::InAnyContext(Api::Steps(
-                  Api::InstrumentNonTabWebView(kGlicContentsElementId,
-                                               kGlicViewElementId),
-                  Api::InstrumentNonTabWebView(kGlicHostElementId,
-                                               kGlicViewElementId),
-                  Api::Log("Waiting for Glic web contents ready"),
-                  Api::WaitForWebContentsReady(kGlicContentsElementId),
-                  Api::Log("Glic web contents is ready"))),
-              WaitUntil(
-                  [this]() -> std::string {
-                    GlicInstanceImpl* instance = GetGlicInstanceImpl();
-                    if (!instance) {
-                      return "No glic instance for " +
-                             instance_tracker_.DescribeGlicTracking();
-                    }
-                    if (!instance->IsShowing()) {
-                      return "Glic not showing";
-                    }
-                    if (!instance->host().IsWebClientConnected()) {
-                      return "Glic host not ready";
-                    }
-                    return "showing and ready";
-                  },
-                  "showing and ready", "WaitForReadyAndShowing"));
-        } else {
-          // In Webview mode, GlicView hosts the WebUI (kGlicHostElementId)
-          // and the guest WebContents (kGlicContentsElementId) is embedded
-          // as an inner WebContents within the <webview> tag.
-          steps = Api::Steps(
-              Api::UninstrumentWebContents(kGlicContentsElementId, false),
-              Api::UninstrumentWebContents(kGlicHostElementId, false),
-              Api::InAnyContext(Api::Steps(
-                  Api::InstrumentNonTabWebView(kGlicHostElementId,
-                                               kGlicViewElementId),
-                  Api::InstrumentInnerWebContents(kGlicContentsElementId,
-                                                  kGlicHostElementId, 0),
-                  Api::Log("Waiting for Glic web contents ready"),
-                  Api::WaitForWebContentsReady(kGlicContentsElementId),
-                  Api::Log("Glic web contents is ready"))),
-              WaitUntil(
-                  [this]() -> std::string {
-                    GlicInstanceImpl* instance = GetGlicInstanceImpl();
-                    if (!instance) {
-                      return "No glic instance for " +
-                             instance_tracker_.DescribeGlicTracking();
-                    }
-                    if (!instance->IsShowing()) {
-                      return "Glic not showing";
-                    }
-                    if (!instance->host().IsWebClientConnected()) {
-                      return "Glic host not ready";
-                    }
-                    return "showing and ready";
-                  },
-                  "showing and ready", "WaitForReadyAndShowing"));
-        }
+        // The guest WebContents is loaded directly into GlicView (top-level),
+        // so we instrument GlicView as both the host and contents.
+        steps = Api::Steps(
+            Api::UninstrumentWebContents(kGlicContentsElementId, false),
+            Api::UninstrumentWebContents(kGlicHostElementId, false),
+            WaitForGlicViewWebContents(),
+            Api::InAnyContext(
+                Api::Steps(Api::InstrumentNonTabWebView(kGlicContentsElementId,
+                                                        kGlicViewElementId),
+                           Api::InstrumentNonTabWebView(kGlicHostElementId,
+                                                        kGlicViewElementId),
+                           Api::Log("Waiting for Glic web contents ready"),
+                           Api::WaitForWebContentsReady(kGlicContentsElementId),
+                           Api::Log("Glic web contents is ready"))),
+            WaitUntil(
+                [this]() -> std::string {
+                  GlicInstanceImpl* instance = GetGlicInstanceImpl();
+                  if (!instance) {
+                    return "No glic instance for " +
+                           instance_tracker_.DescribeGlicTracking();
+                  }
+                  if (!instance->IsShowing()) {
+                    return "Glic not showing";
+                  }
+                  if (!instance->host().IsWebClientConnected()) {
+                    return "Glic host not ready";
+                  }
+                  return "showing and ready";
+                },
+                "showing and ready", "WaitForReadyAndShowing"));
         break;
       case GlicInstrumentMode::kNone:
         // no-op.
@@ -301,12 +262,7 @@ class InteractiveGlicTestMixin : public T {
     Api::MultiStep steps;
     switch (instrument_mode) {
       case GlicInstrumentMode::kHostAndContents:
-        if (IsNoWebviewEnabled()) {
-          steps = Api::Steps(WaitForGlicOpen(), WaitForWebClientConnected());
-        } else {
-          steps = Api::Steps(WaitForGlicOpen(),
-                             WaitForWebUIState(mojom::WebUiState::kReady));
-        }
+        steps = Api::Steps(WaitForGlicOpen(), WaitForWebClientConnected());
         break;
       case GlicInstrumentMode::kHostOnly:
         steps = Api::Steps(WaitForGlicOpen());
@@ -335,46 +291,24 @@ class InteractiveGlicTestMixin : public T {
 
     switch (instrument_mode) {
       case GlicInstrumentMode::kHostAndContents:
-        if (IsNoWebviewEnabled()) {
-          // In NoWebview mode, the guest WebContents is loaded directly into
-          // GlicView (top-level), so we instrument GlicView as both the host
-          // and contents rather than looking for an inner <webview>.
-          steps = Api::Steps(
-              Api::UninstrumentWebContents(kGlicContentsElementId, false),
-              Api::UninstrumentWebContents(kGlicHostElementId, false),
-              Api::ObserveState(internal::kGlicInstanceCoordinatorState,
-                                std::ref(window_controller),
-                                std::move(active_tab)),
-              WaitForGlicViewWebContents(),
-              Api::InAnyContext(Api::Steps(
-                  Api::InstrumentNonTabWebView(kGlicContentsElementId,
-                                               kGlicViewElementId),
-                  Api::InstrumentNonTabWebView(kGlicHostElementId,
-                                               kGlicViewElementId),
-                  Api::WaitForWebContentsReady(kGlicContentsElementId))),
-              Api::WaitForState(internal::kGlicInstanceCoordinatorState,
-                                GlicPanelState::kOpen),
-              Api::StopObservingState(internal::kGlicInstanceCoordinatorState));
-        } else {
-          // In Webview mode, GlicView hosts the WebUI (kGlicHostElementId)
-          // and the guest WebContents (kGlicContentsElementId) is embedded
-          // as an inner WebContents within the <webview> tag.
-          steps = Api::Steps(
-              Api::UninstrumentWebContents(kGlicContentsElementId, false),
-              Api::UninstrumentWebContents(kGlicHostElementId, false),
-              Api::ObserveState(internal::kGlicInstanceCoordinatorState,
-                                std::ref(window_controller),
-                                std::move(active_tab)),
-              Api::InAnyContext(Api::Steps(
-                  Api::InstrumentNonTabWebView(kGlicHostElementId,
-                                               kGlicViewElementId),
-                  Api::InstrumentInnerWebContents(kGlicContentsElementId,
-                                                  kGlicHostElementId, 0),
-                  Api::WaitForWebContentsReady(kGlicContentsElementId))),
-              Api::WaitForState(internal::kGlicInstanceCoordinatorState,
-                                GlicPanelState::kOpen),
-              Api::StopObservingState(internal::kGlicInstanceCoordinatorState));
-        }
+        // The guest WebContents is loaded directly into GlicView (top-level),
+        // so we instrument GlicView as both the host and contents.
+        steps = Api::Steps(
+            Api::UninstrumentWebContents(kGlicContentsElementId, false),
+            Api::UninstrumentWebContents(kGlicHostElementId, false),
+            Api::ObserveState(internal::kGlicInstanceCoordinatorState,
+                              std::ref(window_controller),
+                              std::move(active_tab)),
+            WaitForGlicViewWebContents(),
+            Api::InAnyContext(Api::Steps(
+                Api::InstrumentNonTabWebView(kGlicContentsElementId,
+                                             kGlicViewElementId),
+                Api::InstrumentNonTabWebView(kGlicHostElementId,
+                                             kGlicViewElementId),
+                Api::WaitForWebContentsReady(kGlicContentsElementId))),
+            Api::WaitForState(internal::kGlicInstanceCoordinatorState,
+                              GlicPanelState::kOpen),
+            Api::StopObservingState(internal::kGlicInstanceCoordinatorState));
         break;
       case GlicInstrumentMode::kHostOnly:
         steps = Api::Steps(
@@ -635,9 +569,6 @@ class InteractiveGlicTestMixin : public T {
         return base::ok(frame);
       }
       case TargetWebContents::kGlicClient: {
-        if (host->GetPageHandlersForTesting().empty()) {
-          return base::unexpected("GetWebFrame: no page handlers");
-        }
         auto* frame = FindGlicGuestMainFrame();
         if (!frame) {
           return base::unexpected("GetWebFrame: no client frame");
@@ -881,11 +812,6 @@ class InteractiveGlicTestMixin : public T {
     return host ? host->GetGuestMainFrame() : nullptr;
   }
 
-  content::WebContents* FindGlicWebUIContents() {
-    Host* host = GetHost();
-    return host ? host->webui_contents() : nullptr;
-  }
-
   glic::GlicTestEnvironment& glic_test_environment() {
     return glic_test_environment_;
   }
@@ -948,14 +874,12 @@ class InteractiveGlicTestMixin : public T {
           if (!instance) {
             return "No glic instance";
           }
-          if (IsNoWebviewEnabled()) {
-            auto* manager = static_cast<GlicNoWebviewContentsManager*>(
-                instance->host().contents_manager());
-            if (!manager ||
-                manager->guest_state().get() !=
-                    GlicNoWebviewContentsManager::GuestState::kReady) {
-              return "Glic guest not ready";
-            }
+          auto* manager = static_cast<GlicNoWebviewContentsManager*>(
+              instance->host().contents_manager());
+          if (!manager ||
+              manager->guest_state().get() !=
+                  GlicNoWebviewContentsManager::GuestState::kReady) {
+            return "Glic guest not ready";
           }
           if (!instance->host().IsWebClientConnected()) {
             return "Glic host not ready";
@@ -967,8 +891,6 @@ class InteractiveGlicTestMixin : public T {
 
   auto WaitForErrorPanelType(
       std::optional<mojom::ErrorPanelType> expected_type) {
-    CHECK(IsNoWebviewEnabled())
-        << "WaitForErrorPanelType only works with GlicNoWebview";
     auto type_to_string =
         [](std::optional<mojom::ErrorPanelType> type) -> std::string {
       if (!type) {

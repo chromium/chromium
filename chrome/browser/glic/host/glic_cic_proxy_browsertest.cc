@@ -459,15 +459,14 @@ class GlicCicProxyBrowserTest : public GlicCicProxyBrowserTestBase {
   GlicCicProxyBrowserTest()
       : GlicCicProxyBrowserTestBase(
             /*enabled_features=*/{features::kGlicCic},
-            /*disabled_features=*/{features::kGlicNoWebview,
-                                   features::kGlicApiBundleResource}) {}
+            /*disabled_features=*/{features::kGlicApiBundleResource}) {}
 };
 
 class GlicCicProxyDisabledBrowserTest : public GlicCicProxyBrowserTestBase {
  public:
   GlicCicProxyDisabledBrowserTest()
       : GlicCicProxyBrowserTestBase(
-            /*enabled_features=*/{features::kGlicNoWebview},
+            /*enabled_features=*/{},
             /*disabled_features=*/{features::kGlicCic}) {}
 };
 
