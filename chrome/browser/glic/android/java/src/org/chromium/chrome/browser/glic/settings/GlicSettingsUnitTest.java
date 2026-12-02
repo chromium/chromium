@@ -16,11 +16,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.GLIC_AUTO_BROWSE_SETTING_ENABLED;
-import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.GLIC_MICROPHONE_SETTING_ENABLED;
-import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.GLIC_PRECISE_LOCATION_SETTING_ENABLED;
-import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.GLIC_SHARE_CURRENT_TAB_DEFAULT_ACCESS_ENABLED;
-
 import android.Manifest;
 import android.content.Context;
 import android.content.pm.PackageManager;
@@ -365,10 +360,7 @@ public class GlicSettingsUnitTest {
 
     @Test
     public void testLocationPermissionToggle() {
-        doTestToggle(
-                GLIC_PRECISE_LOCATION_SETTING_ENABLED,
-                GlicPrefNames.GLIC_GEOLOCATION_ENABLED,
-                "permissions_location");
+        doTestToggle(GlicPrefNames.GLIC_GEOLOCATION_ENABLED, "permissions_location");
     }
 
     @Test
@@ -385,10 +377,7 @@ public class GlicSettingsUnitTest {
 
     @Test
     public void testMicrophonePermissionToggle() {
-        doTestToggle(
-                GLIC_MICROPHONE_SETTING_ENABLED,
-                GlicPrefNames.GLIC_MICROPHONE_ENABLED,
-                GlicSettings.PERMISSION_MICROPHONE);
+        doTestToggle(GlicPrefNames.GLIC_MICROPHONE_ENABLED, GlicSettings.PERMISSION_MICROPHONE);
         assertEquals(1, mUserActionTester.getActionCount("Glic.Settings.Microphone.Enabled"));
         assertEquals(1, mUserActionTester.getActionCount("Glic.Settings.Microphone.Disabled"));
     }
@@ -424,14 +413,11 @@ public class GlicSettingsUnitTest {
         Preference microphonePref = fragment.findPreference(GlicSettings.PERMISSION_MICROPHONE);
         assertFalse(
                 "Preference permissions_microphone should be hidden", microphonePref.isVisible());
-        // No listener and no shared pref sync means setupSwitchPreference() never ran, so
+        // No listener means setupSwitchPreference() never ran, so
         // ensureRecordAudioPermissionGranted() could not have been reached either.
         assertTrue(
                 "Preference permissions_microphone should have no change listener",
                 microphonePref.getOnPreferenceChangeListener() == null);
-        assertFalse(
-                ChromeSharedPreferences.getInstance()
-                        .readBoolean(GLIC_MICROPHONE_SETTING_ENABLED, false));
     }
 
     @Test
@@ -472,7 +458,6 @@ public class GlicSettingsUnitTest {
     @Test
     public void testTabAccessPermissionToggle() {
         doTestToggle(
-                GLIC_SHARE_CURRENT_TAB_DEFAULT_ACCESS_ENABLED,
                 GlicPrefNames.GLIC_DEFAULT_TAB_CONTEXT_ENABLED,
                 "glic_permissions_default_tab_access");
     }
@@ -501,16 +486,10 @@ public class GlicSettingsUnitTest {
 
         // Test toggling on
         preference.getOnPreferenceChangeListener().onPreferenceChange(preference, true);
-        assertTrue(
-                ChromeSharedPreferences.getInstance()
-                        .readBoolean(GLIC_AUTO_BROWSE_SETTING_ENABLED, false));
         verify(mGlicKeyedServiceMock).setUserEnabledActuationOnWeb(true);
 
         // Test toggling off
         preference.getOnPreferenceChangeListener().onPreferenceChange(preference, false);
-        assertFalse(
-                ChromeSharedPreferences.getInstance()
-                        .readBoolean(GLIC_AUTO_BROWSE_SETTING_ENABLED, true));
         verify(mGlicKeyedServiceMock).setUserEnabledActuationOnWeb(false);
     }
 
@@ -641,19 +620,17 @@ public class GlicSettingsUnitTest {
                         GlicSettings.class.getName(), "glic_permissions_spark_auto_browse");
     }
 
-    private void doTestToggle(String sharedPrefKey, String profilePrefKey, String viewId) {
+    private void doTestToggle(String profilePrefKey, String viewId) {
         when(mPrefServiceMock.getBoolean(profilePrefKey)).thenReturn(false);
         GlicSettings fragment = launchFragment();
         ChromeSwitchPreference preference = fragment.findPreference(viewId);
 
         // Test toggling on
         preference.getOnPreferenceChangeListener().onPreferenceChange(preference, true);
-        assertTrue(ChromeSharedPreferences.getInstance().readBoolean(sharedPrefKey, false));
         verify(mPrefServiceMock).setBoolean(profilePrefKey, true);
 
         // Test toggling off
         preference.getOnPreferenceChangeListener().onPreferenceChange(preference, false);
-        assertFalse(ChromeSharedPreferences.getInstance().readBoolean(sharedPrefKey, true));
         verify(mPrefServiceMock).setBoolean(profilePrefKey, false);
     }
 

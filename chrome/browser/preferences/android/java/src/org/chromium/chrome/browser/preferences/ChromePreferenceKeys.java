@@ -400,22 +400,6 @@ public final class ChromePreferenceKeys {
     public static final String FLAGS_LAST_CACHED_MINIMAL_BROWSER_FLAGS_TIME_MILLIS =
             "Chrome.Flags.LastCachedMinimalBrowserFlagsTimeMillis";
 
-    /** Whether the precise location setting is enabled for Glic */
-    public static final String GLIC_PRECISE_LOCATION_SETTING_ENABLED =
-            "Chrome.Glic.PreciseLocationSettingEnabled";
-
-    /** Whether the microphone setting is enabled for Glic */
-    public static final String GLIC_MICROPHONE_SETTING_ENABLED =
-            "Chrome.Glic.MicrophoneSettingEnabled";
-
-    /** Whether the share current tab default access is enabled for Glic */
-    public static final String GLIC_SHARE_CURRENT_TAB_DEFAULT_ACCESS_ENABLED =
-            "Chrome.Glic.ShareCurrentTabDefaultAccessEnabled";
-
-    /** Whether the auto-browse setting is enabled for Glic */
-    public static final String GLIC_AUTO_BROWSE_SETTING_ENABLED =
-            "Chrome.Glic.AutoBrowseSettingEnabled";
-
     /** Whether the Glic button should be shown. */
     public static final String GLIC_PROMO_ACCEPTED = "Chrome.Glic.PromoAccepted";
 
@@ -1159,10 +1143,6 @@ public final class ChromePreferenceKeys {
                 FIRST_RUN_SKIPPED_BY_POLICY,
                 FIRST_CTA_START_TIMESTAMP,
                 FLAGS_LAST_CACHED_MINIMAL_BROWSER_FLAGS_TIME_MILLIS,
-                GLIC_PRECISE_LOCATION_SETTING_ENABLED,
-                GLIC_MICROPHONE_SETTING_ENABLED,
-                GLIC_SHARE_CURRENT_TAB_DEFAULT_ACCESS_ENABLED,
-                GLIC_AUTO_BROWSE_SETTING_ENABLED,
                 GLIC_PROMO_ACCEPTED,
                 HISTORY_APP_SPECIFIC_INFO_SEEN,
                 HOME_MODULE_CARDS_ENABLED,
