@@ -1517,11 +1517,6 @@ inline constexpr char kMobilePromoOnDesktopWave2Description[] =
     "eligible users. This version highlights thematic areas as opposed to "
     "specific features.";
 
-inline constexpr char kModelBasedPageClassificationName[] =
-    "Model Based Page Classification";
-inline constexpr char kModelBasedPageClassificationDescription[] =
-    "Enables the model based page classification.";
-
 inline constexpr char kMostVisitedTilesHorizontalRenderGroupName[] =
     "MVTiles Horizontal Render Group";
 inline constexpr char kMostVisitedTilesHorizontalRenderGroupDescription[] =

@@ -7075,14 +7075,6 @@
     "expiry_milestone": 172
   },
   {
-    "name": "model-based-page-classification",
-    "owners": [
-      "amarjotgill@chromium.org",
-      "bling-ai-foundations@google.com"
-    ],
-    "expiry_milestone": 160
-  },
-  {
     "name": "most-visited-tiles-new-scoring",
     "owners": [ "ckitagawa@chromium.org", "fredmello@chromium.org", "huangs@chromium.org" ],
     "expiry_milestone": 150

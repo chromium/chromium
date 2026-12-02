@@ -1147,29 +1147,6 @@ constexpr FeatureEntry::FeatureVariation kIOSExpandedSetupListVariations[] = {
     {"Safari Data Import, Home Background Customization, CPE",
      kIOSExpandedSetupListAll, nullptr}};
 
-constexpr FeatureEntry::FeatureParam kModelBasedPageClassificationParam1[] = {
-    {kModelBasedPageClassificationExecutionRateParam, "1"}};
-constexpr FeatureEntry::FeatureParam kModelBasedPageClassificationParam10[] = {
-    {kModelBasedPageClassificationExecutionRateParam, "10"}};
-constexpr FeatureEntry::FeatureParam kModelBasedPageClassificationParam25[] = {
-    {kModelBasedPageClassificationExecutionRateParam, "25"}};
-constexpr FeatureEntry::FeatureParam kModelBasedPageClassificationParam50[] = {
-    {kModelBasedPageClassificationExecutionRateParam, "50"}};
-constexpr FeatureEntry::FeatureParam kModelBasedPageClassificationParam75[] = {
-    {kModelBasedPageClassificationExecutionRateParam, "75"}};
-constexpr FeatureEntry::FeatureParam kModelBasedPageClassificationParam100[] = {
-    {kModelBasedPageClassificationExecutionRateParam, "100"}};
-
-constexpr FeatureEntry::FeatureVariation
-    kModelBasedPageClassificationVariations[] = {
-        {"(1%)", kModelBasedPageClassificationParam1, nullptr},
-        {"(10%)", kModelBasedPageClassificationParam10, nullptr},
-        {"(25%)", kModelBasedPageClassificationParam25, nullptr},
-        {"(50%)", kModelBasedPageClassificationParam50, nullptr},
-        {"(75%)", kModelBasedPageClassificationParam75, nullptr},
-        {"(100%)", kModelBasedPageClassificationParam100, nullptr},
-};
-
 constexpr FeatureEntry::FeatureParam kAfterEditForExplainGeminiEditMenu[] = {
     {kExplainGeminiEditMenuParams, "1"}};
 constexpr FeatureEntry::FeatureParam kAfterSearchForExplainGeminiEditMenu[] = {
@@ -2497,13 +2474,6 @@ constexpr auto kFeatureEntries = std::to_array<flags_ui::FeatureEntry>({
      flag_descriptions::kSmoothScrollingUseDelegateDescription,
      flags_ui::kOsIos,
      FEATURE_VALUE_TYPE(web::features::kSmoothScrollingUseDelegate)},
-    {"model-based-page-classification",
-     flag_descriptions::kModelBasedPageClassificationName,
-     flag_descriptions::kModelBasedPageClassificationDescription,
-     flags_ui::kOsIos,
-     FEATURE_WITH_PARAMS_VALUE_TYPE(kModelBasedPageClassification,
-                                    kModelBasedPageClassificationVariations,
-                                    "ModelBasedPageClassification")},
     {"page-action-menu-icon", flag_descriptions::kPageActionMenuIconName,
      flag_descriptions::kPageActionMenuIconDescription, flags_ui::kOsIos,
      FEATURE_WITH_PARAMS_VALUE_TYPE(kPageActionMenuIcon,
