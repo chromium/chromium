@@ -186,6 +186,7 @@ void BrowserNativeWidgetAuraLinux::OnPerProfileDesktopEntryChanged(
   // get. When an entry is removed, this runs before the file is deleted, so
   // the window never refers to a missing entry.
   UpdateWindowClass();
+  host_->UpdateGtkApplicationDBusProperties();
 }
 
 bool BrowserNativeWidgetAuraLinux::UseCustomFrame() const {

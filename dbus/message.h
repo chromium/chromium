@@ -78,6 +78,7 @@ class CHROME_DBUS_EXPORT Message {
     DOUBLE = DBUS_TYPE_DOUBLE,
     STRING = DBUS_TYPE_STRING,
     OBJECT_PATH = DBUS_TYPE_OBJECT_PATH,
+    SIGNATURE = DBUS_TYPE_SIGNATURE,
     ARRAY = DBUS_TYPE_ARRAY,
     STRUCT = DBUS_TYPE_STRUCT,
     DICT_ENTRY = DBUS_TYPE_DICT_ENTRY,
@@ -297,6 +298,10 @@ class CHROME_DBUS_EXPORT MessageWriter {
   void AppendString(const std::string& value);
   void AppendObjectPath(const ObjectPath& value);
 
+  // Appends a D-Bus type signature ("g"). `value` must be a valid signature,
+  // e.g. "", "s" or "a{sv}".
+  void AppendSignature(const std::string& value);
+
   // Appends a file descriptor to the message.
   // The FD will be duplicated so you still have to close the original FD.
   void AppendFileDescriptor(int value);
@@ -420,6 +425,7 @@ class CHROME_DBUS_EXPORT MessageReader {
   bool PopDouble(double* value);
   bool PopString(std::string* value);
   bool PopObjectPath(ObjectPath* value);
+  bool PopSignature(std::string* value);
   bool PopFileDescriptor(base::ScopedFD* value);
 
   // Sets up the given message reader to read an array at the current

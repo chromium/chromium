@@ -2,7 +2,7 @@ specific_include_rules = {
   "application_lifetime_aura\\.cc": [
     "+ash/shell.h",
   ],
-  r"session_end_listener_linux(_unittest)?\.(cc|h)": [
+  r"(dbus_app_quit_action|session_end_listener)_linux(_unittest)?\.(cc|h)": [
     "+dbus",
   ],
 }

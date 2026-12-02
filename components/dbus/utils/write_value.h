@@ -92,6 +92,8 @@ void WriteValue(dbus::MessageWriter& writer, const T& value) {
     writer.AppendString(value);
   } else if constexpr (std::is_same_v<T, dbus::ObjectPath>) {
     writer.AppendObjectPath(value);
+  } else if constexpr (std::is_same_v<T, Signature>) {
+    writer.AppendSignature(value.value());
   } else if constexpr (std::is_same_v<T, base::ScopedFD>) {
     writer.AppendFileDescriptor(value.get());
   } else if constexpr (internal::IsSupportedArray<T>::value) {

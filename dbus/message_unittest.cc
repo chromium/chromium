@@ -113,6 +113,32 @@ TEST(MessageTest, AppendAndPopBasicDataTypes) {
   EXPECT_EQ(ObjectPath("/object/path"), object_path_value);
 }
 
+TEST(MessageTest, AppendSignature) {
+  std::unique_ptr<Response> message(Response::CreateEmpty());
+  MessageWriter writer(message.get());
+  writer.AppendSignature("");
+  writer.AppendSignature("a{s(bgav)}");
+
+  EXPECT_EQ("gg", message->GetSignature());
+
+  MessageReader reader(message.get());
+  EXPECT_EQ(Message::SIGNATURE, reader.GetDataType());
+  std::string value = "unset";
+  ASSERT_TRUE(reader.PopSignature(&value));
+  EXPECT_EQ("", value);
+  ASSERT_TRUE(reader.PopSignature(&value));
+  EXPECT_EQ("a{s(bgav)}", value);
+  EXPECT_FALSE(reader.HasMoreData());
+
+  EXPECT_EQ(
+      "message_type: MESSAGE_METHOD_RETURN\n"
+      "signature: gg\n"
+      "\n"
+      "signature \"\"\n"
+      "signature \"a{s(bgav)}\"\n",
+      message->ToString());
+}
+
 // Check all basic types can be properly written and read.
 TEST(MessageTest, AppendAndPopFileDescriptor) {
   if (!IsDBusTypeUnixFdSupported()) {

@@ -44,6 +44,7 @@
 #endif
 
 #if BUILDFLAG(USE_DBUS) && !BUILDFLAG(IS_CHROMEOS)
+#include "chrome/browser/lifetime/dbus_app_quit_action_linux.h"
 #include "chrome/browser/lifetime/session_end_listener_linux.h"
 #endif
 
@@ -91,6 +92,9 @@ void ChromeBrowserMainPartsLinux::PostCreateMainMessageLoop() {
   bluez::BluezDBusManager::Initialize(
       dbus_thread_linux::GetSharedSystemBus().get());
   session_end_listener_ = SessionEndListenerLinux::Create();
+  // Export the org.gtk.Actions "quit" action early, so it is usually ready
+  // before the first browser window is mapped.
+  ExportDbusAppQuitAction();
 #endif  // BUILDFLAG(USE_DBUS)
 #endif  // !BUILDFLAG(IS_CHROMEOS)
 

@@ -28,6 +28,7 @@ TEST(DBusTypesTraitTest, IsSupportedDBusType) {
   static_assert(IsSupportedDBusType<double>);
   static_assert(IsSupportedDBusType<std::string>);
   static_assert(IsSupportedDBusType<dbus::ObjectPath>);
+  static_assert(IsSupportedDBusType<Signature>);
   static_assert(IsSupportedDBusType<base::ScopedFD>);
   static_assert(IsSupportedDBusType<Variant>);
 
@@ -60,6 +61,9 @@ TEST(DBusTypesTraitTest, IsSupportedDBusType) {
       IsSupportedDBusType<std::map<std::string, std::map<uint8_t, bool>>>);
   static_assert(IsSupportedDBusType<
                 std::map<uint32_t, std::tuple<dbus::ObjectPath, int32_t>>>);
+  static_assert(
+      IsSupportedDBusType<std::map<
+          std::string, std::tuple<bool, Signature, std::vector<Variant>>>>);
   static_assert(IsSupportedDBusType<std::map<std::string, Variant>>);
 
   // Tuple

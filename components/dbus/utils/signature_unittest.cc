@@ -39,6 +39,7 @@ TEST(DBusSignatureTest, GetSignature) {
   EXPECT_EQ(GetSignature<uint8_t>(), "y");
   EXPECT_EQ(GetSignature<std::string>(), "s");
   EXPECT_EQ(GetSignature<dbus::ObjectPath>(), "o");
+  EXPECT_EQ(GetSignature<Signature>(), "g");
   EXPECT_EQ(GetSignature<Variant>(), "v");
   EXPECT_EQ(GetSignature<base::ScopedFD>(), "h");
 
@@ -73,6 +74,7 @@ TEST(DBusSignatureTest, ParseDBusSignature) {
   static_assert(std::is_same_v<ParseDBusSignature<"d">, double>);
   static_assert(std::is_same_v<ParseDBusSignature<"s">, std::string>);
   static_assert(std::is_same_v<ParseDBusSignature<"o">, dbus::ObjectPath>);
+  static_assert(std::is_same_v<ParseDBusSignature<"g">, Signature>);
   static_assert(std::is_same_v<ParseDBusSignature<"h">, base::ScopedFD>);
   static_assert(std::is_same_v<ParseDBusSignature<"v">, Variant>);
 

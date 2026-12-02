@@ -1340,6 +1340,25 @@ void X11Window::NotifyStartupComplete(const std::string& startup_id) {
   connection_->Flush();
 }
 
+void X11Window::SetGtkApplicationDBusProperties(
+    const std::string& unique_bus_name,
+    const std::string& application_object_path) {
+  const x11::Atom bus_name_atom = connection_->GetAtom("_GTK_UNIQUE_BUS_NAME");
+  const x11::Atom object_path_atom =
+      connection_->GetAtom("_GTK_APPLICATION_OBJECT_PATH");
+  if (unique_bus_name.empty() || application_object_path.empty()) {
+    connection_->DeleteProperty(xwindow_, bus_name_atom);
+    connection_->DeleteProperty(xwindow_, object_path_atom);
+  } else {
+    const x11::Atom utf8_string = connection_->GetAtom("UTF8_STRING");
+    connection_->SetStringProperty(xwindow_, bus_name_atom, utf8_string,
+                                   unique_bus_name);
+    connection_->SetStringProperty(xwindow_, object_path_atom, utf8_string,
+                                   application_object_path);
+  }
+  connection_->Flush();
+}
+
 std::string X11Window::GetWorkspace() const {
   std::optional<int> workspace_id = workspace_;
   return workspace_id.has_value() ? base::NumberToString(workspace_id.value())

@@ -130,6 +130,12 @@ std::optional<T> ReadValue(dbus::MessageReader& reader) {
     return read_primitive(&dbus::MessageReader::PopString);
   } else if constexpr (std::is_same_v<T, dbus::ObjectPath>) {
     return read_primitive(&dbus::MessageReader::PopObjectPath);
+  } else if constexpr (std::is_same_v<T, Signature>) {
+    std::string v;
+    if (!reader.PopSignature(&v)) {
+      return std::nullopt;
+    }
+    return Signature(std::move(v));
   } else if constexpr (std::is_same_v<T, base::ScopedFD>) {
     return read_primitive(&dbus::MessageReader::PopFileDescriptor);
   } else if constexpr (internal::IsSupportedArray<T>::value) {

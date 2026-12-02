@@ -104,6 +104,11 @@ TEST(DBusTypesTest, RoundTripObjectPath) {
   TestRoundTrip<dbus::ObjectPath>(dbus::ObjectPath("/"));
 }
 
+TEST(DBusTypesTest, RoundTripSignature) {
+  TestRoundTrip<Signature>(Signature("a{s(bgav)}"));
+  TestRoundTrip<Signature>(Signature(""));
+}
+
 TEST(DBusTypesTest, RoundTripVectorOfInts) {
   TestRoundTrip<std::vector<int32_t>>({10, 20, -30, 0, 42});
 }

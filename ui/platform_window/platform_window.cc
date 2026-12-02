@@ -82,4 +82,8 @@ bool PlatformWindow::IsClientControlledWindowMovementSupported() const {
 
 void PlatformWindow::NotifyStartupComplete(const std::string& startup_id) {}
 
+void PlatformWindow::SetGtkApplicationDBusProperties(
+    const std::string& unique_bus_name,
+    const std::string& application_object_path) {}
+
 }  // namespace ui

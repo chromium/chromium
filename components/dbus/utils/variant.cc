@@ -74,6 +74,7 @@ void Variant::WriteContent(dbus::MessageWriter& writer) const {
                  [&](const double& v) { writer.AppendDouble(v); },
                  [&](const std::string& v) { writer.AppendString(v); },
                  [&](const dbus::ObjectPath& v) { writer.AppendObjectPath(v); },
+                 [&](const Signature& v) { writer.AppendSignature(v.value()); },
                  [&](const base::ScopedFD& v) {
                    writer.AppendFileDescriptor(v.get());
                  },
@@ -161,6 +162,14 @@ bool Variant::ReadContent(dbus::MessageReader& reader) {
       return read_primitive(&dbus::MessageReader::PopString);
     case dbus::Message::DataType::OBJECT_PATH:
       return read_primitive(&dbus::MessageReader::PopObjectPath);
+    case dbus::Message::DataType::SIGNATURE: {
+      std::string v;
+      if (!reader.PopSignature(&v)) {
+        return false;
+      }
+      state_.emplace<Signature>(std::move(v));
+      return true;
+    }
     case dbus::Message::DataType::UNIX_FD:
       return read_primitive(&dbus::MessageReader::PopFileDescriptor);
     case dbus::Message::DataType::VARIANT: {

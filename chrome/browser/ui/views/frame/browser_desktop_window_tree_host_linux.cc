@@ -33,6 +33,13 @@
 #include "ui/views/widget/widget.h"
 #include "ui/views/window/frame_view_utils_linux.h"
 
+#if BUILDFLAG(USE_DBUS)
+#include "base/functional/bind.h"
+#include "chrome/browser/lifetime/dbus_app_quit_action_linux.h"
+#include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/shell_integration_linux.h"
+#endif
+
 namespace {
 
 #if BUILDFLAG(USE_DBUS)
@@ -274,8 +281,54 @@ void BrowserDesktopWindowTreeHostLinux::Init(
 void BrowserDesktopWindowTreeHostLinux::OnWidgetInitDone() {
   DesktopWindowTreeHostLinux::OnWidgetInitDone();
 
+  UpdateGtkApplicationDBusProperties();
   UpdateFrameHints();
 }
+
+void BrowserDesktopWindowTreeHostLinux::UpdateGtkApplicationDBusProperties() {
+#if BUILDFLAG(USE_DBUS)
+  if (ShouldAdvertiseDbusAppQuitAction()) {
+    ExportDbusAppQuitAction(base::BindOnce(
+        &BrowserDesktopWindowTreeHostLinux::OnDbusAppQuitActionExported,
+        weak_factory_.GetWeakPtr()));
+  } else if (gtk_application_dbus_properties_set_ && platform_window()) {
+    gtk_application_dbus_properties_set_ = false;
+    platform_window()->SetGtkApplicationDBusProperties(std::string(),
+                                                       std::string());
+  }
+#endif
+}
+
+#if BUILDFLAG(USE_DBUS)
+bool BrowserDesktopWindowTreeHostLinux::ShouldAdvertiseDbusAppQuitAction()
+    const {
+  // Only normal browser windows that use the browser's own desktop entry
+  // advertise the "quit" action. Installed web apps and profiles with their own
+  // desktop entry show up as separate applications in the desktop shell, and
+  // quitting one of them must not quit the whole browser.
+  return browser_view_ && browser_view_->GetIsNormalType() &&
+         shell_integration_linux::GetInstalledPerProfileDesktopId(
+             browser_view_->GetProfile()->GetOriginalProfile()->GetPath())
+             .empty();
+}
+
+void BrowserDesktopWindowTreeHostLinux::OnDbusAppQuitActionExported(
+    const std::string& unique_bus_name) {
+  // The window may have switched to a per-profile desktop entry or started
+  // closing while the action was being exported.
+  if (unique_bus_name.empty() || gtk_application_dbus_properties_set_ ||
+      !platform_window() || !ShouldAdvertiseDbusAppQuitAction()) {
+    return;
+  }
+  gtk_application_dbus_properties_set_ = true;
+  // The export is started early in startup, so it is usually done before the
+  // first window is mapped. Otherwise the properties are set after the window
+  // is mapped, and the shell picks them up the next time the window gains
+  // focus.
+  platform_window()->SetGtkApplicationDBusProperties(
+      unique_bus_name, kDbusAppQuitActionObjectPath);
+}
+#endif
 
 void BrowserDesktopWindowTreeHostLinux::CloseNow() {
 #if BUILDFLAG(USE_DBUS)

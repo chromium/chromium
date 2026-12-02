@@ -69,6 +69,7 @@ DEFINE_SIMPLE_SIGNATURE(double, DBUS_TYPE_DOUBLE_AS_STRING);
 DEFINE_SIMPLE_SIGNATURE(uint8_t, DBUS_TYPE_BYTE_AS_STRING);
 DEFINE_SIMPLE_SIGNATURE(std::string, DBUS_TYPE_STRING_AS_STRING);
 DEFINE_SIMPLE_SIGNATURE(dbus::ObjectPath, DBUS_TYPE_OBJECT_PATH_AS_STRING);
+DEFINE_SIMPLE_SIGNATURE(Signature, DBUS_TYPE_SIGNATURE_AS_STRING);
 DEFINE_SIMPLE_SIGNATURE(Variant, DBUS_TYPE_VARIANT_AS_STRING);
 DEFINE_SIMPLE_SIGNATURE(base::ScopedFD, DBUS_TYPE_UNIX_FD_AS_STRING);
 
@@ -174,6 +175,7 @@ DEFINE_SIMPLE_SIGNATURE_PARSER(double, DBUS_TYPE_DOUBLE);
 DEFINE_SIMPLE_SIGNATURE_PARSER(uint8_t, DBUS_TYPE_BYTE);
 DEFINE_SIMPLE_SIGNATURE_PARSER(std::string, DBUS_TYPE_STRING);
 DEFINE_SIMPLE_SIGNATURE_PARSER(dbus::ObjectPath, DBUS_TYPE_OBJECT_PATH);
+DEFINE_SIMPLE_SIGNATURE_PARSER(Signature, DBUS_TYPE_SIGNATURE);
 DEFINE_SIMPLE_SIGNATURE_PARSER(Variant, DBUS_TYPE_VARIANT);
 DEFINE_SIMPLE_SIGNATURE_PARSER(base::ScopedFD, DBUS_TYPE_UNIX_FD);
 
@@ -218,9 +220,9 @@ struct ParseDBusSignatureInternal {
   using Type = typename Parsed::Type;
 };
 
-template <SignatureLiteral Signature>
+template <SignatureLiteral signature>
 struct ParseDBusSignaturePackInternal {
-  using ParsedList = internal::ParseLeadingTypeList<Signature>;
+  using ParsedList = internal::ParseLeadingTypeList<signature>;
   static_assert(ParsedList::kRemaining.value[0] == '\0');
   using Type = typename ParsedList::Type;
 };

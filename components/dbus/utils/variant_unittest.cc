@@ -8,6 +8,7 @@
 
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -42,6 +43,7 @@ TEST(DBusVariantTest, WrapSignature) {
   EXPECT_EQ(Variant::Wrap<"d">(8.0).signature(), "d");
   EXPECT_EQ(Variant::Wrap<"s">(std::string("nine")).signature(), "s");
   EXPECT_EQ(Variant::Wrap<"o">(dbus::ObjectPath("/ten")).signature(), "o");
+  EXPECT_EQ(Variant::Wrap<"g">(Signature("a{sv}")).signature(), "g");
   EXPECT_EQ(Variant::Wrap<"h">(base::ScopedFD()).signature(), "h");
 
   // Containers
@@ -340,6 +342,27 @@ TEST(DBusVariantTest, Equality) {
   // Test equality with empty FDs.
   EXPECT_EQ(Variant::Wrap<"h">(base::ScopedFD()),
             Variant::Wrap<"h">(base::ScopedFD()));
+}
+
+TEST(DBusVariantTest, VariantRoundTripSignature) {
+  const Signature kInnerSignature("a{sv}");
+
+  auto original_variant = Variant::Wrap<"g">(kInnerSignature);
+  EXPECT_EQ(original_variant.signature(), "g");
+
+  std::unique_ptr<dbus::Response> response = dbus::Response::CreateEmpty();
+  dbus::MessageWriter writer(response.get());
+  WriteValue(writer, original_variant);
+
+  dbus::MessageReader reader(response.get());
+  auto variant_read_back = ReadValue<Variant>(reader);
+  ASSERT_TRUE(variant_read_back);
+  EXPECT_EQ(variant_read_back->signature(), "g");
+
+  auto sig_opt = std::move(*variant_read_back).Take<Signature>();
+  ASSERT_TRUE(sig_opt.has_value());
+  EXPECT_EQ(*sig_opt, kInnerSignature);
+  EXPECT_TRUE(variant_read_back->signature().empty());
 }
 
 }  // namespace

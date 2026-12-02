@@ -37,12 +37,12 @@ class COMPONENT_EXPORT(COMPONENTS_DBUS) Variant {
   bool operator==(const Variant& other) const;
 
   // Create a new Variant that wraps the given `value`, which is consumed.
-  // The `Signature` template parameter is a required string literal that
+  // The `TypeSignature` template parameter is a required string literal that
   // must match the D-Bus signature of `value`. This is intended to prevent
   // ambiguity if `value` is a literal like "42", so an explicit type is
   // required.
-  template <SignatureLiteral Signature>
-  static Variant Wrap(internal::ParseDBusSignature<Signature> value) {
+  template <SignatureLiteral TypeSignature>
+  static Variant Wrap(internal::ParseDBusSignature<TypeSignature> value) {
     return WrapImpl(std::move(value));
   }
 
@@ -197,6 +197,7 @@ class COMPONENT_EXPORT(COMPONENTS_DBUS) Variant {
       double,
       std::string,
       dbus::ObjectPath,
+      Signature,
       base::ScopedFD,
       // Container types.
       Dictionary,

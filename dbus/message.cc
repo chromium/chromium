@@ -178,6 +178,14 @@ std::string Message::ToStringInternal(const std::string& indent,
         output += indent + "object_path \"" + value.value() + "\"\n";
         break;
       }
+      case SIGNATURE: {
+        std::string value;
+        if (!reader->PopSignature(&value)) {
+          return kBrokenMessage;
+        }
+        output += indent + "signature \"" + value + "\"\n";
+        break;
+      }
       case ARRAY: {
         MessageReader sub_reader(this);
         if (!reader->PopArray(&sub_reader))
@@ -529,6 +537,12 @@ void MessageWriter::AppendObjectPath(const ObjectPath& value) {
   AppendBasic(DBUS_TYPE_OBJECT_PATH, &pointer);
 }
 
+void MessageWriter::AppendSignature(const std::string& value) {
+  CHECK(dbus_signature_validate(value.c_str(), nullptr));
+  const char* pointer = value.c_str();
+  AppendBasic(DBUS_TYPE_SIGNATURE, &pointer);
+}
+
 // Ideally, client shouldn't need to supply the signature string, but
 // the underlying D-Bus library requires us to supply this before
 // appending contents to array and variant. It's technically possible
@@ -824,6 +838,15 @@ bool MessageReader::PopObjectPath(ObjectPath* value) {
   const bool success = PopBasic(DBUS_TYPE_OBJECT_PATH, &tmp_value);
   if (success)
     *value = ObjectPath(tmp_value);
+  return success;
+}
+
+bool MessageReader::PopSignature(std::string* value) {
+  char* tmp_value = nullptr;
+  const bool success = PopBasic(DBUS_TYPE_SIGNATURE, &tmp_value);
+  if (success) {
+    value->assign(tmp_value);
+  }
   return success;
 }
 

@@ -11,6 +11,7 @@
 #include <array>
 #include <cmath>
 #include <memory>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -49,6 +50,8 @@ TEST(ValuesUtilTest, PopBasicTypes) {
   writer.AppendString(kEmptyStringValue);
   const ObjectPath kObjectPathValue("/ObjectPath");
   writer.AppendObjectPath(kObjectPathValue);
+  const std::string kSignatureValue = "a{sv}";
+  writer.AppendSignature(kSignatureValue);
 
   MessageReader reader(response.get());
   base::Value value;
@@ -100,6 +103,10 @@ TEST(ValuesUtilTest, PopBasicTypes) {
   value = PopDataAsValue(&reader);
   ASSERT_FALSE(value.is_none());
   EXPECT_EQ(value, base::Value(kObjectPathValue.value()));
+  // Pop a signature.
+  value = PopDataAsValue(&reader);
+  ASSERT_FALSE(value.is_none());
+  EXPECT_EQ(value, base::Value(kSignatureValue));
 }
 
 TEST(ValuesUtilTest, PopVariant) {

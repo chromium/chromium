@@ -174,6 +174,13 @@ base::Value PopDataAsValue(MessageReader* reader) {
         result = base::Value(value.value());
       break;
     }
+    case Message::SIGNATURE: {
+      std::string value;
+      if (reader->PopSignature(&value)) {
+        result = base::Value(value);
+      }
+      break;
+    }
     case Message::UNIX_FD: {
       // Cannot distinguish a file descriptor from an int
       NOTREACHED();

@@ -6,16 +6,21 @@
 #define COMPONENTS_DBUS_UTILS_TYPES_H_
 
 #include <map>
+#include <string>
 #include <tuple>
 #include <type_traits>
 #include <vector>
 
 #include "base/files/scoped_file.h"
+#include "base/types/strong_alias.h"
 #include "dbus/object_path.h"
 
 namespace dbus_utils {
 
 class Variant;
+
+// Distinguishes D-Bus type signatures ("g") from plain strings ("s").
+using Signature = base::StrongAlias<class SignatureTag, std::string>;
 
 namespace internal {
 
@@ -31,7 +36,8 @@ concept IsSupportedPrimitive =
     std::is_same_v<T, int64_t> || std::is_same_v<T, uint64_t> ||
     std::is_same_v<T, bool> || std::is_same_v<T, double> ||
     std::is_same_v<T, uint8_t> || std::is_same_v<T, std::string> ||
-    std::is_same_v<T, dbus::ObjectPath> || std::is_same_v<T, base::ScopedFD>;
+    std::is_same_v<T, dbus::ObjectPath> || std::is_same_v<T, Signature> ||
+    std::is_same_v<T, base::ScopedFD>;
 
 template <typename T>
 struct IsSupportedArray : std::false_type {};

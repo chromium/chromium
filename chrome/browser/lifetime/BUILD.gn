@@ -63,7 +63,10 @@ source_set("lifetime") {
   }
 
   if (is_linux && use_dbus) {
-    public += [ "session_end_listener_linux.h" ]
+    public += [
+      "dbus_app_quit_action_linux.h",
+      "session_end_listener_linux.h",
+    ]
     public_deps += [
       "//components/dbus",
       "//dbus",
@@ -221,7 +224,10 @@ source_set("impl") {
   }
 
   if (is_linux && use_dbus) {
-    sources += [ "session_end_listener_linux.cc" ]
+    sources += [
+      "dbus_app_quit_action_linux.cc",
+      "session_end_listener_linux.cc",
+    ]
     deps += [
       "//components/dbus",
       "//components/version_info",
@@ -298,7 +304,10 @@ if (!is_android) {
       ]
     }
     if (is_linux && use_dbus) {
-      sources += [ "session_end_listener_linux_unittest.cc" ]
+      sources += [
+        "dbus_app_quit_action_linux_unittest.cc",
+        "session_end_listener_linux_unittest.cc",
+      ]
       deps += [
         "//components/dbus",
         "//components/version_info",
