@@ -302,10 +302,13 @@ class GlicPinnedTabManagerImpl::UpdateThrottler {
   base::TimeDelta current_delay_ = kInitialDelay;
 };
 
-GlicPinnedTabManagerImpl::GlicPinnedTabManagerImpl(Profile* profile,
-                                                   GlicInstance* glic_instance)
+GlicPinnedTabManagerImpl::GlicPinnedTabManagerImpl(
+    Profile* profile,
+    GlicInstance* glic_instance,
+    GlicWebTabDelegate* web_tab_delegate)
     : profile_(profile),
       glic_instance_(glic_instance),
+      web_tab_delegate_(web_tab_delegate),
       max_pinned_tabs_(kDefaultMaxPinnedTabs) {
   pin_candidate_updater_ = std::make_unique<UpdateThrottler>(
       base::BindRepeating(&GlicPinnedTabManagerImpl::SendPinCandidatesUpdate,
@@ -564,8 +567,12 @@ void GlicPinnedTabManagerImpl::SendPinCandidatesUpdate() {
 std::vector<raw_ptr<tabs::TabInterface>>
 GlicPinnedTabManagerImpl::GetUnsortedPinCandidates() {
   std::vector<raw_ptr<tabs::TabInterface>> candidates;
+  const std::vector<tabs::TabHandle> web_tab_handles =
+      web_tab_delegate_ ? web_tab_delegate_->GetWebTabHandles()
+                        : std::vector<tabs::TabHandle>();
   ForEachCurrentBrowserWindowInterfaceOrderedByActivation(
-      [this, &candidates](BrowserWindowInterface* browser_window_interface) {
+      [this, &candidates,
+       &web_tab_handles](BrowserWindowInterface* browser_window_interface) {
         if (browser_window_interface->GetProfile() != profile_ ||
             browser_window_interface->GetType() !=
                 BrowserWindowInterface::Type::TYPE_NORMAL) {
@@ -575,6 +582,11 @@ GlicPinnedTabManagerImpl::GetUnsortedPinCandidates() {
             TabListInterface::From(browser_window_interface)->GetAllTabs();
         for (tabs::TabInterface* tab : all_tabs) {
           if (IsTabPinned(tab->GetHandle())) {
+            continue;
+          }
+          // Never offer a Gemini Web tab attached to this instance as shared
+          // context for its own conversation.
+          if (std::ranges::contains(web_tab_handles, tab->GetHandle())) {
             continue;
           }
           if (!IsTabValidForPinningInProfile(tab, profile_)) {
@@ -616,7 +628,7 @@ void GlicPinnedTabManagerImpl::OnTabDataChanged(tabs::TabHandle tab_handle,
 void GlicPinnedTabManagerImpl::OnTabChangedOrigin(tabs::TabHandle tab_handle) {
   CHECK(IsTabPinned(tab_handle));
   if (base::FeatureList::IsEnabled(kGlicAutoUnpinOnTabChangedOrigin) &&
-      !IsGlicWindowShowing()) {
+      !HasEngagedGlicSurface()) {
     // If the tab was restored, we do not unpin it when the origin changes.
     // TODO(b/456482198): Find a more nuanced solution that doesn't permanently
     // prevent background unpinning for restored tabs.
@@ -643,15 +655,27 @@ bool GlicPinnedTabManagerImpl::IsBrowserValidForSharing(
 }
 
 bool GlicPinnedTabManagerImpl::IsTabValidForPinning(tabs::TabInterface* tab) {
-  return IsTabValidForPinningInProfile(tab, profile_);
+  if (!IsTabValidForPinningInProfile(tab, profile_)) {
+    return false;
+  }
+  // Prevent a Gemini Web tab attached to this instance from being pinned as
+  // shared context for its own conversation.
+  return !web_tab_delegate_ ||
+         !std::ranges::contains(web_tab_delegate_->GetWebTabHandles(),
+                                tab->GetHandle());
 }
 
 bool GlicPinnedTabManagerImpl::IsValidForSharing(tabs::TabInterface* tab) {
   return glic::IsTabValidForSharing(tab);
 }
 
-bool GlicPinnedTabManagerImpl::IsGlicWindowShowing() {
-  return glic_instance_->IsShowing();
+bool GlicPinnedTabManagerImpl::HasEngagedGlicSurface() {
+  // Suppress cross-origin auto-unpin while a Glic embedder is showing or while
+  // any Gemini Web tab is attached (in a single-window workflow the Gemini Web
+  // tab is necessarily backgrounded when the user switches to a pinned tab to
+  // navigate it).
+  return (glic_instance_ && glic_instance_->IsShowing()) ||
+         (web_tab_delegate_ && web_tab_delegate_->HasAttachedWebTabs());
 }
 
 }  // namespace glic

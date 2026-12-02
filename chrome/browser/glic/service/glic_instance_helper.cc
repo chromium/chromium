@@ -117,7 +117,7 @@ void GlicInstanceHelper::OnPinnedInstanceVisibilityChanged(Instance* instance) {
 void GlicInstanceHelper::UpdateGlicPinnedToVisibleInstanceProperty() {
   bool is_pinned_to_visible = false;
   for (Instance* inst : pinned_instances_) {
-    if (inst->IsShowing()) {
+    if (inst->IsShowing() || inst->HasActiveWebTab()) {
       is_pinned_to_visible = true;
       break;
     }

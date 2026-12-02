@@ -9,6 +9,7 @@
 #include "chrome/browser/glic/browser_ui/tab_underline_controller.h"
 #include "chrome/browser/glic/host/glic_features.mojom.h"
 #include "chrome/browser/glic/host/host.h"
+#include "chrome/browser/glic/public/service/glic_web_document_session.h"
 #include "chrome/browser/glic/test_support/glic_browser_test.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/themes/theme_service.h"
@@ -54,27 +55,34 @@ class TesterImpl : public TabUnderlineView::Tester {
   void AnimationStarted() override {
     animation_started_ = true;
     ++animation_started_count_;
-    wait_for_animation_started_.Quit();
+    wait_for_animation_started_->Quit();
   }
   void AnimationReset() override {
     animation_reset_ = true;
-    wait_for_animation_reset_.Quit();
+    wait_for_animation_reset_->Quit();
   }
   void RampDownStarted() override {
     ramp_down_started_ = true;
-    wait_for_ramp_down_started_.Quit();
+    wait_for_ramp_down_started_->Quit();
   }
 
   void set_underline(TabUnderlineView* underline) { underline_ = underline; }
 
-  void ResetWaitForAnimationStart() { animation_started_ = false; }
+  void ResetWaitForAnimationStart() {
+    animation_started_ = false;
+    wait_for_animation_started_ = std::make_unique<base::RunLoop>();
+  }
+  void ResetWaitForRampDownStarted() {
+    ramp_down_started_ = false;
+    wait_for_ramp_down_started_ = std::make_unique<base::RunLoop>();
+  }
   int animation_started_count() const { return animation_started_count_; }
   void WaitForAnimationStart() {
     if (animation_started_) {
       return;
     }
     SCOPED_TRACE("WaitForAnimationStart");
-    wait_for_animation_started_.Run();
+    wait_for_animation_started_->Run();
   }
 
   void WaitForAnimationReset() {
@@ -82,7 +90,7 @@ class TesterImpl : public TabUnderlineView::Tester {
       return;
     }
     SCOPED_TRACE("WaitForAnimationReset");
-    wait_for_animation_reset_.Run();
+    wait_for_animation_reset_->Run();
   }
 
   void WaitForRampDownStarted() {
@@ -90,7 +98,7 @@ class TesterImpl : public TabUnderlineView::Tester {
       return;
     }
     SCOPED_TRACE("WaitForRampDownStarted");
-    wait_for_ramp_down_started_.Run();
+    wait_for_ramp_down_started_->Run();
   }
 
   // Flush out the ramp down animation.
@@ -114,13 +122,16 @@ class TesterImpl : public TabUnderlineView::Tester {
 
   bool animation_started_ = false;
   int animation_started_count_ = 0;
-  base::RunLoop wait_for_animation_started_;
+  std::unique_ptr<base::RunLoop> wait_for_animation_started_ =
+      std::make_unique<base::RunLoop>();
 
   bool animation_reset_ = false;
-  base::RunLoop wait_for_animation_reset_;
+  std::unique_ptr<base::RunLoop> wait_for_animation_reset_ =
+      std::make_unique<base::RunLoop>();
 
   bool ramp_down_started_ = false;
-  base::RunLoop wait_for_ramp_down_started_;
+  std::unique_ptr<base::RunLoop> wait_for_ramp_down_started_ =
+      std::make_unique<base::RunLoop>();
 };
 
 class TestUnderlineView : public TabUnderlineView {
@@ -837,6 +848,60 @@ IN_PROC_BROWSER_TEST_F(TabUnderlineViewBrowserTest,
   tester2->WaitForAnimationStart();
   EXPECT_TRUE(underline2->IsShowing());
   EXPECT_EQ(underline2->layer()->GetCompositor(), compositor2);
+}
+
+IN_PROC_BROWSER_TEST_F(TabUnderlineViewBrowserTest,
+                       PinnedTabUnderlineShowsWhenWebTabActiveWithoutPanel) {
+  tabs::TabInterface* pinned_tab = GetTabListInterface()->GetTab(0);
+  auto* pinned_underline = GetUnderlineOfTab(browser(), 0);
+  auto* tester = static_cast<TesterImpl*>(pinned_underline->tester());
+  EXPECT_FALSE(pinned_underline->IsShowing());
+
+  // Open a second unrelated tab and a third tab acting as the Gemini Web tab,
+  // without opening Side Panel or Floaty.
+  CreateAndActivateTab(Title2());
+  tabs::TabInterface* other_tab = GetTabListInterface()->GetActiveTab();
+  CreateAndActivateTab(Title1());
+  ASSERT_OK(ActivateWindow(browser()));
+  tabs::TabInterface* web_tab = GetTabListInterface()->GetActiveTab();
+
+  GlicWebDocumentSession* session =
+      GlicWebDocumentSession::EnsureForCurrentDocument(
+          web_tab->GetContents()->GetPrimaryMainFrame(), "conv-web-underline");
+  ASSERT_TRUE(session);
+  ASSERT_TRUE(session->instance_id().has_value());
+  ASSERT_OK(WaitForInstanceActive(
+      coordinator().GetInstanceImplFor(*session->instance_id())));
+  EXPECT_FALSE(coordinator().IsAnyPanelShowing());
+
+  session->sharing_manager()->PinTabs({pinned_tab->GetHandle()},
+                                      GlicPinTrigger::kTabPicker);
+  tester->WaitForAnimationStart();
+  EXPECT_TRUE(pinned_underline->IsShowing());
+  tester->AdvanceTimeAndTickAnimation(base::TimeDelta());
+  tester->AdvanceTimeAndTickAnimation(base::Seconds(0.3));
+
+  // Switching away from the Gemini Web tab to an unrelated tab deactivates its
+  // instance and hides the pinned tab's underline.
+  GetTabListInterface()->ActivateTab(other_tab->GetHandle());
+  EXPECT_FALSE(pinned_underline->IsShowing());
+
+  // Switching back to the Gemini Web tab re-activates the instance and
+  // re-shows the pinned tab's underline without opening Side Panel or Floaty.
+  tester->ResetWaitForAnimationStart();
+  GetTabListInterface()->ActivateTab(web_tab->GetHandle());
+  tester->WaitForAnimationStart();
+  EXPECT_TRUE(pinned_underline->IsShowing());
+  EXPECT_FALSE(coordinator().IsAnyPanelShowing());
+  tester->AdvanceTimeAndTickAnimation(base::TimeDelta());
+  tester->AdvanceTimeAndTickAnimation(base::Seconds(0.3));
+
+  // Detaching the Gemini Web tab session ramps down and hides the underline.
+  tester->ResetWaitForRampDownStarted();
+  session->Detach();
+  tester->WaitForRampDownStarted();
+  tester->FinishRampDown();
+  EXPECT_FALSE(pinned_underline->IsShowing());
 }
 
 }  // namespace glic

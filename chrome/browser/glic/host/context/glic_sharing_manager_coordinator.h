@@ -10,6 +10,7 @@
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/glic/host/context/glic_delegating_sharing_manager.h"
 #include "chrome/browser/glic/host/context/glic_sharing_manager_impl.h"
+#include "chrome/browser/glic/host/context/glic_web_tab_delegate.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/public/context/glic_sharing_manager.h"
 #include "chrome/browser/glic/public/glic_instance.h"
@@ -24,7 +25,9 @@ class GlicPinnedTabManager;
 // (attached, detached, live mode).
 class GlicSharingManagerCoordinator {
  public:
-  GlicSharingManagerCoordinator(Profile* profile, GlicInstance* glic_instance);
+  GlicSharingManagerCoordinator(Profile* profile,
+                                GlicInstance* glic_instance,
+                                GlicWebTabDelegate* web_tab_delegate);
   ~GlicSharingManagerCoordinator();
 
   GlicSharingManagerCoordinator(const GlicSharingManagerCoordinator&) = delete;

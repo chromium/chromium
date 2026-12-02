@@ -461,7 +461,15 @@ void GlicFloatingUi::Focus() {
 
 void GlicFloatingUi::OnWidgetActivationChanged(views::Widget* widget,
                                                bool active) {
-  MaybeNotifyActivationChanged(active);
+  if (!active && delegate_->host().microphone_status() ==
+                     mojom::MicrophoneStatus::kListening) {
+    // Losing widget focus while listening keeps Floaty active without
+    // re-notifying `active=true`, which would otherwise steal
+    // `active_instance_` back from a newly activated surface while
+    // `StopMicrophone()` is still in flight.
+    return;
+  }
+  delegate_->OnEmbedderWindowActivationChanged(active);
 }
 
 void GlicFloatingUi::OnWidgetDestroyed(views::Widget* widget) {

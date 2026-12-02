@@ -115,7 +115,16 @@ class MockGlicInstanceCoordinator
               ArchiveInstanceWithFrame,
               (content::RenderFrameHost*),
               (override));
-
+  MOCK_METHOD(void,
+              RegisterWebHost,
+              (GlicWebHost&,
+               const std::optional<std::string>&,
+               const std::optional<InstanceId>&),
+              (override));
+  MOCK_METHOD(void,
+              ReleaseCachedBlankWebInstance,
+              (const InstanceId&),
+              (override));
 
  private:
   GlicDelegatingSharingManager dummy_sharing_manager_;

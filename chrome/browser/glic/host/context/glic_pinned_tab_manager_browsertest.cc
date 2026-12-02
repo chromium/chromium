@@ -110,7 +110,7 @@ class GlicPinnedTabManagerWithOverrides : public GlicPinnedTabManagerImpl {
               (BrowserWindowInterface*),
               (override));
   MOCK_METHOD(bool, IsValidForSharing, (tabs::TabInterface*), (override));
-  MOCK_METHOD(bool, IsGlicWindowShowing, (), (override));
+  MOCK_METHOD(bool, HasEngagedGlicSurface, (), (override));
 };
 
 class GlicPinnedTabManagerBrowserTest : public GlicBrowserTest {
@@ -125,7 +125,8 @@ class GlicPinnedTabManagerBrowserTest : public GlicBrowserTest {
     GlicBrowserTest::SetUpOnMainThread();
 
     pinned_tab_manager_ = std::make_unique<GlicPinnedTabManagerWithOverrides>(
-        GetProfile(), /*glic_instance=*/nullptr);
+        GetProfile(), /*glic_instance=*/nullptr,
+        /*web_tab_delegate=*/nullptr);
     ON_CALL(*pinned_tab_manager_, IsBrowserValidForSharing(_))
         .WillByDefault(Return(true));
     // TODO(mcrouse): Add tests for invalid candidates once testing harness for
@@ -133,7 +134,7 @@ class GlicPinnedTabManagerBrowserTest : public GlicBrowserTest {
     ON_CALL(*pinned_tab_manager_, IsValidForSharing(_))
         .WillByDefault(Return(true));
 
-    ON_CALL(*pinned_tab_manager_, IsGlicWindowShowing())
+    ON_CALL(*pinned_tab_manager_, HasEngagedGlicSurface())
         .WillByDefault(Return(false));
   }
 

@@ -41,6 +41,8 @@ class TabInterface;
 
 namespace glic {
 
+class GlicWebHost;
+
 // GlicInstanceCoordinator is the interface for managing Glic instances.
 class GlicInstanceCoordinator {
  public:
@@ -152,6 +154,27 @@ class GlicInstanceCoordinator {
   AddActiveInstanceChangedCallbackAndNotifyImmediately(
       ActiveInstanceChangedCallback callback) = 0;
   virtual GlicInstance* GetActiveInstance() = 0;
+
+  // Resolves or creates an instance for `web_host` without opening Side Panel /
+  // Floaty or awakening `Host`, and attaches `web_host` to it.
+  //
+  // Instance lifetime/scope: the resolved or created instance is owned by the
+  // coordinator in `instances_` (not by `web_host`). When `conversation_id` is
+  // non-empty, reuses or creates the named conversation instance, which remains
+  // alive while it has attached web tabs, embedders, or pinned tabs. When
+  // `conversation_id` is empty, reassociates with `preferred_instance_id` if it
+  // still identifies a blank, uncommitted instance (e.g. preserved across
+  // BFCache); otherwise creates a new blank zero-state instance that is torn
+  // down (and its tabs unpinned) once permanently detached or released after
+  // BFCache eviction if no embedders remain.
+  virtual void RegisterWebHost(
+      GlicWebHost& web_host,
+      const std::optional<std::string>& conversation_id,
+      const std::optional<InstanceId>& preferred_instance_id) = 0;
+
+  // Releases a blank web-tab instance kept alive for a BFCached document if it
+  // is still blank, uncommitted, and has no attached web tabs or embedders.
+  virtual void ReleaseCachedBlankWebInstance(const InstanceId& instance_id) = 0;
 };
 
 }  // namespace glic

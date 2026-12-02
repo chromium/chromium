@@ -561,6 +561,17 @@ TEST_F(GlicMetricsSessionManagerTest, WasTurnSubmitted_Floaty_False) {
       "Glic.Instance.Session.WasTurnSubmitted.Floaty.OsButton", false, 1);
 }
 
+TEST_F(GlicMetricsSessionManagerTest,
+       ActivationWhileHiddenDoesNotStartSession) {
+  // Activating while hidden (e.g., a dormant Gemini Web tab without a showing
+  // panel embedder) must not create or start a panel metrics session.
+  metrics_->OnActivationChanged(true);
+  task_environment_.FastForwardBy(kStartTimeout * 2);
+  EXPECT_EQ(user_action_tester_.GetActionCount("Glic.Instance.Session.Start"),
+            0);
+  EXPECT_EQ(user_action_tester_.GetActionCount("Glic.Instance.Session.End"), 0);
+}
+
 TEST_F(GlicMetricsSessionManagerTest, WasTurnSubmitted_SidePanel_True) {
   tabs::MockTabInterface mock_tab;
   ui::UnownedUserDataHost unowned_user_data_host;

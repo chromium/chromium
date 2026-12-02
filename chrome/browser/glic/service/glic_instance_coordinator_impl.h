@@ -123,6 +123,18 @@ class GlicInstanceCoordinatorImpl
   void OnFreOptInShown(ukm::SourceId source_id) override;
   void OnUserLeftPanel(BrowserWindowInterface& window) override;
   std::unique_ptr<GlicWebContentsManager> CreateWebContentsManager() override;
+  bool SwitchWebTabConversation(GlicInstanceImpl& source_instance,
+                                GlicWebHost& web_host,
+                                std::optional<std::string> conversation_id,
+                                std::optional<std::string> title,
+                                std::optional<std::string> turn_id) override;
+  bool RegisterWebTabConversation(GlicInstanceImpl& source_instance,
+                                  GlicWebHost& web_host,
+                                  std::string conversation_id,
+                                  std::optional<std::string> title,
+                                  std::optional<std::string> turn_id) override;
+  bool IsActiveSidePanelShowingForTab(
+      const tabs::TabInterface& tab) const override;
 
   // signin::IdentityManager::Observer implementation
   void OnPrimaryAccountChanged(
@@ -233,6 +245,12 @@ class GlicInstanceCoordinatorImpl
   GlicInstanceImpl* GetInstanceImplForTab(const tabs::TabInterface* tab) const;
   GlicInstanceImpl* GetInstanceImplForTabGroup(
       tab_groups::TabGroupId group_id) const;
+
+  void RegisterWebHost(
+      GlicWebHost& web_host,
+      const std::optional<std::string>& conversation_id,
+      const std::optional<InstanceId>& preferred_instance_id) override;
+  void ReleaseCachedBlankWebInstance(const InstanceId& instance_id) override;
 
   void RemoveInstance(InstanceId id, InstanceRemovalReason reason) override;
 
@@ -396,6 +414,9 @@ class GlicInstanceCoordinatorImpl
 
   raw_ptr<GlicInstanceImpl> active_instance_ = nullptr;
   raw_ptr<GlicInstanceImpl> last_active_instance_ = nullptr;
+  // Most recently active instance that had a Floaty (detached) embedder, used
+  // for Floaty recency reuse in `GetOrCreateInstanceImplForFloaty()`.
+  raw_ptr<GlicInstanceImpl> last_active_floaty_instance_ = nullptr;
   base::RepeatingCallbackList<void(GlicInstance*)>
       active_instance_changed_callback_list_;
   base::RepeatingClosureList global_show_hide_callback_list_;

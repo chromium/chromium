@@ -39,6 +39,7 @@ class GlicInstanceHelper {
     virtual std::string conversation_title() const = 0;
     virtual std::optional<int> task_id() const = 0;
     virtual bool IsShowing() const = 0;
+    virtual bool HasActiveWebTab() const = 0;
   };
 
   explicit GlicInstanceHelper(tabs::TabInterface* tab);

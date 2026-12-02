@@ -12,6 +12,7 @@
 #include "chrome/browser/glic/common/glic_tab_observer.h"
 #include "chrome/browser/glic/host/context/glic_pinned_tab_manager.h"
 #include "chrome/browser/glic/host/context/glic_tab_data.h"
+#include "chrome/browser/glic/host/context/glic_web_tab_delegate.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/public/glic_instance.h"
 #include "components/tabs/public/tab_interface.h"
@@ -24,8 +25,9 @@ namespace glic {
 // Manages a collection of tabs that have been selected to be shared.
 class GlicPinnedTabManagerImpl : public GlicPinnedTabManager {
  public:
-  explicit GlicPinnedTabManagerImpl(Profile* profile,
-                                    GlicInstance* glic_instance);
+  GlicPinnedTabManagerImpl(Profile* profile,
+                           GlicInstance* glic_instance,
+                           GlicWebTabDelegate* web_tab_delegate);
   ~GlicPinnedTabManagerImpl() override;
 
   // GlicPinnedTabManagerInterface implementation.
@@ -80,7 +82,7 @@ class GlicPinnedTabManagerImpl : public GlicPinnedTabManager {
   virtual bool IsBrowserValidForSharing(BrowserWindowInterface* browser_window);
   virtual bool IsTabValidForPinning(tabs::TabInterface* tab);
   virtual bool IsValidForSharing(tabs::TabInterface* tab);
-  virtual bool IsGlicWindowShowing();
+  virtual bool HasEngagedGlicSurface();
 
  private:
   class UpdateThrottler;
@@ -156,6 +158,7 @@ class GlicPinnedTabManagerImpl : public GlicPinnedTabManager {
   raw_ptr<Profile> profile_;
 
   raw_ptr<GlicInstance> glic_instance_;
+  raw_ptr<GlicWebTabDelegate> web_tab_delegate_;
 
   // Using a vector lets us store the pinned tabs in the order that they are
   // pinned. Searching for a pinned tab is currently linear.

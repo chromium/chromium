@@ -331,7 +331,7 @@ GlicInstanceImpl::GlicInstanceImpl(
       coordinator_delegate_(coordinator_delegate),
       id_(instance_id),
       host_(profile_, this, this, this),
-      sharing_manager_coordinator_(profile, this),
+      sharing_manager_coordinator_(profile, this, this),
       instance_metrics_(ProfileMetricsServiceFactory::GetForProfile(profile),
                         &sharing_manager_coordinator_.GetActiveSharingManager(),
                         GetSaasUsageReportingController(profile),
@@ -399,6 +399,9 @@ GlicInstanceImpl::~GlicInstanceImpl() {
   browser_collection_observation_.Reset();
   tab_group_binding_.reset();
   offscreen_rendering_controller_.Stop();
+  experimental_triggering_session_subscription_ = {};
+  web_tabs_.clear();
+  will_be_destroyed_callbacks_.Notify(this);
   // Destroying the web contents may result in calls back here, so do it first.
   host_.Hibernate();
 
@@ -775,6 +778,7 @@ void GlicInstanceImpl::CloseInstanceAndShutdown() {
   // Subscribers may end an experimental triggering session synchronously;
   // nothing about this instance's removal should be re-evaluated mid-teardown.
   experimental_triggering_session_subscription_ = {};
+  web_tabs_.clear();
   will_be_destroyed_callbacks_.Notify(this);
 
   if (actor_task_manager_) {
@@ -979,7 +983,7 @@ void GlicInstanceImpl::UnbindEmbedder(EmbedderKey key,
   MaybeDeactivateEmbedder(key);
   embedders_.erase(key);
 
-  if (tab_group_binding_ && GetBoundTabs().empty()) {
+  if (tab_group_binding_ && GetEmbedderBoundTabs().empty()) {
     UnbindTabGroup();
   }
 
@@ -1008,6 +1012,152 @@ void GlicInstanceImpl::UnbindTab(tabs::TabInterface* tab) {
 
 Host& GlicInstanceImpl::host() {
   return host_;
+}
+
+void GlicInstanceImpl::AttachWebTab(WebHostId web_host_id,
+                                    tabs::TabInterface* tab,
+                                    bool is_active) {
+  CHECK(tab);
+  const bool had_active_web_tab = HasActiveWebTab();
+  web_tabs_[web_host_id] =
+      WebTabEntry{.tab_handle = tab->GetHandle(), .is_active = is_active};
+
+  if (GetSharingManagerInternal().IsTabPinned(tab->GetHandle())) {
+    GetSharingManagerInternal().UnpinTabs({tab->GetHandle()},
+                                          GlicUnpinTrigger::kUnknown);
+  }
+
+  remove_blank_instance_timer_.Stop();
+
+  if (is_active) {
+    NotifyInstanceActivationChanged(true);
+  } else {
+    UpdateActivationState();
+  }
+
+  if (had_active_web_tab != HasActiveWebTab()) {
+    NotifyWebTabVisibilityChanged();
+  }
+}
+
+void GlicInstanceImpl::DetachWebTab(WebHostId web_host_id,
+                                    GlicWebHost::DetachReason reason) {
+  auto it = web_tabs_.find(web_host_id);
+  if (it == web_tabs_.end()) {
+    return;
+  }
+
+  const bool had_active_web_tab = HasActiveWebTab();
+  web_tabs_.erase(it);
+  UpdateActivationState();
+
+  if (had_active_web_tab != HasActiveWebTab()) {
+    NotifyWebTabVisibilityChanged();
+  }
+
+  if (!HasAttachedWebTabs()) {
+    if (IsBlankAndUncommitted() &&
+        reason != GlicWebHost::DetachReason::kBackForwardCache) {
+      CleanupDetachedBlankWebInstance();
+    } else {
+      MaybeRemoveInstance(InstanceRemovalReason::kUnbound);
+    }
+  }
+}
+
+void GlicInstanceImpl::CleanupDetachedBlankWebInstance() {
+  if (HasAttachedWebTabs() || !IsBlankAndUncommitted()) {
+    return;
+  }
+  if (embedders_.empty()) {
+    if (GetSharingManagerInternal().GetNumPinnedTabs() > 0) {
+      GetSharingManagerInternal().UnpinAllTabs(
+          GlicUnpinTrigger::kInstanceDestruction);
+    }
+    MaybeRemoveInstance(InstanceRemovalReason::kBlankInstanceClosed);
+  } else if (!IsShowing()) {
+    remove_blank_instance_timer_.Start(
+        FROM_HERE, kRemoveBlankInstanceDelay.Get(), this,
+        &GlicInstanceImpl::MaybeRemoveBlankInstanceOnClose);
+  }
+}
+
+base::CallbackListSubscription
+GlicInstanceImpl::RegisterInstanceWillBeDestroyed(base::OnceClosure callback) {
+  return RegisterWillBeDestroyed(
+      base::IgnoreArgs<GlicInstance*>(std::move(callback)));
+}
+
+bool GlicInstanceImpl::SwitchWebTabConversation(
+    GlicWebHost& web_host,
+    std::optional<std::string> conversation_id,
+    std::optional<std::string> title,
+    std::optional<std::string> turn_id) {
+  if (!coordinator_delegate_) {
+    return false;
+  }
+  return coordinator_delegate_->SwitchWebTabConversation(
+      *this, web_host, std::move(conversation_id), std::move(title),
+      std::move(turn_id));
+}
+
+bool GlicInstanceImpl::RegisterWebTabConversation(
+    GlicWebHost& web_host,
+    std::string conversation_id,
+    std::optional<std::string> title,
+    std::optional<std::string> turn_id) {
+  if (!coordinator_delegate_) {
+    return false;
+  }
+  return coordinator_delegate_->RegisterWebTabConversation(
+      *this, web_host, std::move(conversation_id), std::move(title),
+      std::move(turn_id));
+}
+
+bool GlicInstanceImpl::IsActiveSidePanelShowingForTab(
+    const tabs::TabInterface& tab) const {
+  return coordinator_delegate_ &&
+         coordinator_delegate_->IsActiveSidePanelShowingForTab(tab);
+}
+
+void GlicInstanceImpl::SetWebTabActive(WebHostId web_host_id, bool is_active) {
+  auto it = web_tabs_.find(web_host_id);
+  if (it == web_tabs_.end() || it->second.is_active == is_active) {
+    return;
+  }
+
+  const bool had_active_web_tab = HasActiveWebTab();
+  it->second.is_active = is_active;
+
+  if (is_active) {
+    NotifyInstanceActivationChanged(true);
+  } else {
+    UpdateActivationState();
+  }
+
+  if (had_active_web_tab != HasActiveWebTab()) {
+    NotifyWebTabVisibilityChanged();
+  }
+}
+
+bool GlicInstanceImpl::HasAttachedWebTabs() const {
+  return !web_tabs_.empty();
+}
+
+bool GlicInstanceImpl::HasActiveWebTab() const {
+  return std::ranges::any_of(
+      web_tabs_, [](const auto& pair) { return pair.second.is_active; });
+}
+
+std::vector<tabs::TabHandle> GlicInstanceImpl::GetWebTabHandles() const {
+  std::vector<tabs::TabHandle> handles;
+  for (const auto& [id, entry] : web_tabs_) {
+    if (entry.tab_handle.Get() &&
+        !std::ranges::contains(handles, entry.tab_handle)) {
+      handles.push_back(entry.tab_handle);
+    }
+  }
+  return handles;
 }
 
 void GlicInstanceImpl::SendAdditionalContext(
@@ -1190,11 +1340,23 @@ GlicInstanceImpl::GetInitialInvocationSource() const {
   return instance_metrics_.initial_invocation_source();
 }
 
-std::vector<raw_ptr<tabs::TabInterface>> GlicInstanceImpl::GetBoundTabs()
-    const {
+std::vector<raw_ptr<tabs::TabInterface>>
+GlicInstanceImpl::GetEmbedderBoundTabs() const {
   std::vector<raw_ptr<tabs::TabInterface>> tabs;
   for (const auto& [key, entry] : embedders_) {
     if (tabs::TabInterface* tab = GetTabFromEmbedderKey(key)) {
+      tabs.push_back(tab);
+    }
+  }
+  return tabs;
+}
+
+std::vector<raw_ptr<tabs::TabInterface>> GlicInstanceImpl::GetBoundTabs()
+    const {
+  std::vector<raw_ptr<tabs::TabInterface>> tabs = GetEmbedderBoundTabs();
+  for (const auto& [id, entry] : web_tabs_) {
+    tabs::TabInterface* tab = entry.tab_handle.Get();
+    if (tab && !std::ranges::contains(tabs, tab)) {
       tabs.push_back(tab);
     }
   }
@@ -1396,6 +1558,7 @@ void GlicInstanceImpl::UpdateLastActiveTime(EmbedderKey key) {
 void GlicInstanceImpl::ClearActiveEmbedderAndNotifyVisibilityChange() {
   if (active_embedder_key_.has_value()) {
     active_embedder_key_.reset();
+    embedder_has_focus_ = false;
     UpdatePanelState();
     NotifyVisibilityChange();
     host().PanelWasClosed();
@@ -1715,7 +1878,7 @@ void GlicInstanceImpl::OnTabGroupingChanged(tabs::TabInterface* tab,
           {tab->GetHandle()}, GlicUnpinTrigger::kTabGroupIntegration);
       UnbindEmbedder(key);
     }
-    if (GetBoundTabs().empty()) {
+    if (GetEmbedderBoundTabs().empty()) {
       UnbindTabGroup();
     }
   }
@@ -1806,9 +1969,11 @@ void GlicInstanceImpl::ContextAccessIndicatorChanged(bool enabled) {
 }
 
 void GlicInstanceImpl::OnEmbedderWindowActivationChanged(bool has_focus) {
-  const bool was_active = is_active_;
-  NotifyInstanceActivationChanged(has_focus);
-  if (!was_active && is_active_ && !is_in_show_ && HasActiveEmbedder()) {
+  const bool embedder_had_focus = embedder_has_focus_;
+  embedder_has_focus_ = has_focus;
+  NotifyInstanceActivationChanged(embedder_has_focus_ || HasActiveWebTab());
+  if (!embedder_had_focus && embedder_has_focus_ && !is_in_show_ &&
+      HasActiveEmbedder()) {
     host_.MaybeReloadOnReactivation();
   }
 }
@@ -1870,7 +2035,8 @@ void GlicInstanceImpl::MaybeActivateForegroundEmbedder() {
 void GlicInstanceImpl::OnAllEmbeddersInactive() {
   TRACE_EVENT("glic", "GlicInstanceImpl::OnAllEmbeddersInactive");
 
-  NotifyInstanceActivationChanged(false);
+  embedder_has_focus_ = false;
+  NotifyInstanceActivationChanged(HasActiveWebTab());
   host_.SetDebouncedVisibility(false);
   offscreen_rendering_controller_.UpdateState();
   if (actor_task_manager_) {
@@ -1878,26 +2044,21 @@ void GlicInstanceImpl::OnAllEmbeddersInactive() {
     // else).
     actor_task_manager_->MaybeShowDeactivationToastUi();
   }
-  remove_blank_instance_timer_.Start(
-      FROM_HERE, kRemoveBlankInstanceDelay.Get(), this,
-      &GlicInstanceImpl::MaybeRemoveBlankInstanceOnClose);
+  if (!HasAttachedWebTabs()) {
+    remove_blank_instance_timer_.Start(
+        FROM_HERE, kRemoveBlankInstanceDelay.Get(), this,
+        &GlicInstanceImpl::MaybeRemoveBlankInstanceOnClose);
+  }
 }
 
 void GlicInstanceImpl::MaybeRemoveBlankInstanceOnClose() {
   if (!base::FeatureList::IsEnabled(kGlicRemoveBlankInstancesOnClose)) {
     return;
   }
-  // If the conversation id is set, then the instance isn't blank.
-  if (conversation_id().has_value()) {
+  if (HasAttachedWebTabs()) {
     return;
   }
-  // If an invocation or experimental triggering session is active, do not
-  // remove the instance.
-  if (IsInvoking() || HasActiveExperimentalTriggeringSession()) {
-    return;
-  }
-  // If the user has submitted input, the instance is not blank.
-  if (!last_prompt_submission_time_.is_null()) {
+  if (!IsBlankAndUncommitted()) {
     return;
   }
   if (embedders_.size() != 1) {
@@ -1935,18 +2096,59 @@ void GlicInstanceImpl::MaybeRemoveBlankInstanceOnClose() {
   UnbindEmbedder(key, InstanceRemovalReason::kBlankInstanceClosed);
 }
 
+void GlicInstanceImpl::UpdateActivationState() {
+  const bool should_be_active = embedder_has_focus_ || HasActiveWebTab();
+  if (is_active_ != should_be_active) {
+    NotifyInstanceActivationChanged(should_be_active);
+  }
+}
+
+void GlicInstanceImpl::NotifyWebTabVisibilityChanged() {
+  for (tabs::TabInterface* tab : GetSharingManagerInternal().GetPinnedTabs()) {
+    if (auto* helper = GlicInstanceHelper::From(tab)) {
+      helper->OnPinnedInstanceVisibilityChanged(this);
+    }
+  }
+}
+
+bool GlicInstanceImpl::IsBlankAndUncommitted() const {
+  // If the conversation id is set, then the instance isn't blank.
+  if (conversation_id().has_value()) {
+    return false;
+  }
+  // If an invocation or experimental triggering session is active, do not
+  // remove the instance.
+  if (IsInvoking() || HasActiveExperimentalTriggeringSession()) {
+    return false;
+  }
+  // If the user has submitted input, the instance is not blank.
+  if (!last_prompt_submission_time_.is_null()) {
+    return false;
+  }
+  // If the instance is bound to a tab group, do not treat it as blank.
+  if (tab_group_binding_) {
+    return false;
+  }
+  return true;
+}
+
 void GlicInstanceImpl::NotifyInstanceActivationChanged(bool is_active) {
   is_active_ = is_active;
-  instance_metrics_.OnActivationChanged(is_active);
+  // Panel session and activation metrics track Glic embedder focus only; a
+  // dormant Gemini Web tab without a showing embedder must not start panel
+  // sessions or skew panel activation histograms.
+  instance_metrics_.OnActivationChanged(embedder_has_focus_);
   if (is_active) {
     last_activation_timestamp_ = base::Time::Now();
     inactivity_timer_.Stop();
     remove_blank_instance_timer_.Stop();
   } else {
     last_deactivation_timestamp_ = base::TimeTicks::Now();
-    inactivity_timer_.Start(
-        FROM_HERE, base::Hours(23),
-        base::BindOnce(&GlicInstanceImpl::Hibernate, base::Unretained(this)));
+    if (!IsHibernated()) {
+      inactivity_timer_.Start(
+          FROM_HERE, base::Hours(23),
+          base::BindOnce(&GlicInstanceImpl::Hibernate, base::Unretained(this)));
+    }
   }
 
   sharing_manager_coordinator_.OnGlicWindowActivationChanged(is_active &&
@@ -1990,6 +2192,7 @@ void GlicInstanceImpl::EnsureHostAwake() {
 void GlicInstanceImpl::Hibernate() {
   VLOG(1) << "Glic [InstanceImpl] Hibernate, id=" << id_.value();
   DeactivateCurrentEmbedder();
+  UpdateActivationState();
   host_.Hibernate();
   instance_metrics_.OnWebClientCleared();
 }
@@ -1999,7 +2202,13 @@ void GlicInstanceImpl::Shutdown() {
   // at most once across Shutdown() and CloseInstanceAndShutdown(), and always
   // before the host WebContents are torn down.
   experimental_triggering_session_subscription_ = {};
+  const bool had_active_web_tab = HasActiveWebTab();
+  web_tabs_.clear();
   will_be_destroyed_callbacks_.Notify(this);
+  if (had_active_web_tab && !profile_->ShutdownStarted()) {
+    UpdateActivationState();
+    NotifyWebTabVisibilityChanged();
+  }
   host_.Hibernate();
 }
 
@@ -2044,7 +2253,7 @@ void GlicInstanceImpl::OnTabPinningStatusEvent(tabs::TabInterface* tab,
     // trigger because the tab is already pinned, so we don't expect any
     // pinning to actually happen on bind.
     BindTab(tab, GlicPinTrigger::kUnknown, /*pin_on_bind=*/false);
-  } else {
+  } else if (IsShowing() || !HasAttachedWebTabs()) {
     ShowInactiveSidePanelEmbedderFor(SidePanelShowOptions(*tab));
   }
 }
@@ -2207,7 +2416,7 @@ void GlicInstanceImpl::ExecuteRemoveInstance(InstanceRemovalReason reason) {
 }
 
 bool GlicInstanceImpl::CanBeRemoved() {
-  return embedders_.empty() &&
+  return embedders_.empty() && !HasAttachedWebTabs() &&
          GetSharingManagerInternal().GetNumPinnedTabs() == 0 &&
          !tab_group_binding_;
 }
@@ -2236,7 +2445,7 @@ void GlicInstanceImpl::UnbindTabGroup() {
 
   tab_group_binding_.reset();
 
-  std::vector<raw_ptr<tabs::TabInterface>> bound_tabs = GetBoundTabs();
+  std::vector<raw_ptr<tabs::TabInterface>> bound_tabs = GetEmbedderBoundTabs();
   std::vector<tabs::TabHandle> handles;
   for (tabs::TabInterface* t : bound_tabs) {
     handles.push_back(t->GetHandle());

@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_GLIC_SERVICE_GLIC_INSTANCE_IMPL_H_
 
 #include <memory>
+#include <vector>
 
 #include "base/callback_list.h"
 #include "base/containers/flat_map.h"
@@ -37,6 +38,7 @@
 #include "chrome/browser/glic/service/glic_offscreen_rendering_controller.h"
 #include "chrome/browser/glic/service/glic_ui_embedder.h"
 #include "chrome/browser/glic/service/glic_ui_types.h"
+#include "chrome/browser/glic/service/glic_web_host.h"
 #include "chrome/browser/glic/service/metrics/glic_instance_metrics.h"
 #include "chrome/browser/ui/browser_window/public/browser_collection_observer.h"
 #include "components/autofill/core/browser/integrators/actor/actor_form_filling_types.h"
@@ -83,6 +85,7 @@ struct TabGroupBinding {
 // different GlicUiEmbedders during its lifetime.
 class GlicInstanceImpl : public GlicInstance,
                          public GlicInstanceHelper::Instance,
+                         public GlicWebHost::InstanceDelegate,
                          public BrowserCollectionObserver,
                          public Host::InstanceDelegate,
                          public Host::Observer,
@@ -147,6 +150,31 @@ class GlicInstanceImpl : public GlicInstance,
     // Called to create a new web contents for the glic instance.
     virtual std::unique_ptr<GlicWebContentsManager>
     CreateWebContentsManager() = 0;
+
+    // Switches `web_host` to `conversation_id` (or rotates to a new blank
+    // zero-state instance if nullopt/empty), calling `web_host.SetInstance()`
+    // before any detached blank source cleanup. Returns true on success.
+    virtual bool SwitchWebTabConversation(
+        GlicInstanceImpl& source_instance,
+        GlicWebHost& web_host,
+        std::optional<std::string> conversation_id,
+        std::optional<std::string> title,
+        std::optional<std::string> turn_id) = 0;
+
+    // Registers `conversation_id` on `source_instance` (if blank), or rebinds
+    // `web_host` onto an existing owner of `conversation_id`. Returns true on
+    // success.
+    virtual bool RegisterWebTabConversation(
+        GlicInstanceImpl& source_instance,
+        GlicWebHost& web_host,
+        std::string conversation_id,
+        std::optional<std::string> title,
+        std::optional<std::string> turn_id) = 0;
+
+    // Returns true if `tab`'s side panel is currently the active embedder of
+    // whichever `GlicInstanceImpl` is bound to `tab`.
+    virtual bool IsActiveSidePanelShowingForTab(
+        const tabs::TabInterface& tab) const = 0;
   };
 
   GlicInstanceImpl(
@@ -241,6 +269,35 @@ class GlicInstanceImpl : public GlicInstance,
   bool ContextAccessIndicatorEnabled();
   void CloseAllEmbedders(const CloseOptions& options);
   Host& host() override;
+
+  size_t web_tabs_count() const { return web_tabs_.size(); }
+  bool HasEmbedders() const { return !embedders_.empty(); }
+  bool IsBlankAndUncommitted() const;
+  void CleanupDetachedBlankWebInstance();
+  std::vector<raw_ptr<tabs::TabInterface>> GetEmbedderBoundTabs() const;
+
+  // GlicWebHost::InstanceDelegate:
+  base::CallbackListSubscription RegisterInstanceWillBeDestroyed(
+      base::OnceClosure callback) override;
+  void AttachWebTab(WebHostId web_host_id,
+                    tabs::TabInterface* tab,
+                    bool is_active) override;
+  void DetachWebTab(WebHostId web_host_id,
+                    GlicWebHost::DetachReason reason) override;
+  void SetWebTabActive(WebHostId web_host_id, bool is_active) override;
+  bool HasAttachedWebTabs() const override;
+  bool HasActiveWebTab() const override;
+  std::vector<tabs::TabHandle> GetWebTabHandles() const override;
+  bool SwitchWebTabConversation(GlicWebHost& web_host,
+                                std::optional<std::string> conversation_id,
+                                std::optional<std::string> title,
+                                std::optional<std::string> turn_id) override;
+  bool RegisterWebTabConversation(GlicWebHost& web_host,
+                                  std::string conversation_id,
+                                  std::optional<std::string> title,
+                                  std::optional<std::string> turn_id) override;
+  bool IsActiveSidePanelShowingForTab(
+      const tabs::TabInterface& tab) const override;
 
   // GlicInstance:
   void SendAdditionalContext(mojom::AdditionalContextPtr context) override;
@@ -364,6 +421,9 @@ class GlicInstanceImpl : public GlicInstance,
   bool is_offscreen_rendering_active_for_testing() const {
     return offscreen_rendering_controller_.is_active();
   }
+  bool is_foreground_embedder_timer_running_for_testing() const {
+    return maybe_activate_foreground_embedder_timer_.IsRunning();
+  }
 
   base::WeakPtr<GlicInstanceImpl> GetWeakPtr() {
     return weak_ptr_factory_.GetWeakPtr();
@@ -403,6 +463,8 @@ class GlicInstanceImpl : public GlicInstance,
   EmbedderEntry* GetEmbedderEntry(EmbedderKey key);
   void DeactivateCurrentEmbedder();
   void OnAllEmbeddersInactive();
+  void UpdateActivationState();
+  void NotifyWebTabVisibilityChanged();
   GlicUiEmbedder* CreateActiveEmbedder(ShowOptions& options);
   GlicUiEmbedder* CreateActiveEmbedderForSidePanel(
       const SidePanelShowOptions& options);
@@ -508,6 +570,9 @@ class GlicInstanceImpl : public GlicInstance,
   glic::EmptyEmbedderDelegate empty_embedder_delegate_;
   // `IsActive` can be called by `host_`, so the member needs to outlive it.
   bool is_active_ = false;
+  // True when an active embedder window has focus (or floaty mic is listening).
+  // Combined with `HasActiveWebTab()` to compute `is_active_`.
+  bool embedder_has_focus_ = false;
   // Declared before `host_` so `host_` (and its `GlicWebClientHandler`
   // callback subscription) is destroyed before the tracker, and after
   // `observers_` so the tracker's `ScopedObservation` unregisters first.
@@ -563,6 +628,12 @@ class GlicInstanceImpl : public GlicInstance,
   bool suppress_show_on_tab_added_to_task_ = false;
 
   std::optional<TabGroupBinding> tab_group_binding_;
+
+  struct WebTabEntry {
+    tabs::TabHandle tab_handle;
+    bool is_active = false;
+  };
+  base::flat_map<WebHostId, WebTabEntry> web_tabs_;
 
   GlicOffscreenRenderingController offscreen_rendering_controller_{*this};
 

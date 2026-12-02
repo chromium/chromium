@@ -245,7 +245,7 @@ void GlicMetricsSessionManager::OnVisibilityChanged(bool is_visible) {
 }
 
 void GlicMetricsSessionManager::OnActivationChanged(bool is_active) {
-  if (is_active && !active_session_) {
+  if (is_active && !active_session_ && owner_->IsVisible()) {
     // This is to catch the case when an instance is left visible but inactive
     // and its session times out. When the instance is reactivated it will not
     // get a visibility update and so the session is started here.

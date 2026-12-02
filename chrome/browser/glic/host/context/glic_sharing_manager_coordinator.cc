@@ -20,9 +20,12 @@ namespace glic {
 
 GlicSharingManagerCoordinator::GlicSharingManagerCoordinator(
     Profile* profile,
-    GlicInstance* glic_instance)
+    GlicInstance* glic_instance,
+    GlicWebTabDelegate* web_tab_delegate)
     : pinned_tab_manager_(
-          std::make_unique<GlicPinnedTabManagerImpl>(profile, glic_instance)),
+          std::make_unique<GlicPinnedTabManagerImpl>(profile,
+                                                     glic_instance,
+                                                     web_tab_delegate)),
 #if !BUILDFLAG(IS_ANDROID)
       detached_focused_browser_manager_(
           std::make_unique<GlicFocusedBrowserManagerImpl>(glic_instance,
