@@ -315,11 +315,6 @@ void OnDeviceTranslationServiceController::
 
   LanguagePackRequirements language_pack_requirements =
       GetLanguagePackRequirements(*installer_, source_lang, target_lang);
-  if (language_pack_requirements.required_packs.empty()) {
-    std::move(callback).Run(
-        base::unexpected(CreateTranslatorError::kNotSupportedLanguage));
-    return;
-  }
   if (!language_pack_requirements.to_be_registered_packs.empty()) {
     const int max_packs = GetTranslationAPIMaxInstalledLanguagePacks();
     if (max_packs > 0) {

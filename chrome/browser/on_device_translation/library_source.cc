@@ -11,18 +11,9 @@
 #include "base/location.h"
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
-#include "build/build_config.h"
-#include "components/on_device_translation/buildflags/buildflags.h"
-#include "components/on_device_translation/features.h"
-
-#if BUILDFLAG(IS_ANDROID)
-#if BUILDFLAG(ENABLE_BUNDLED_TRANSLATE_KIT)
-#include "base/android/bundle_utils.h"
-#endif
-#else
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/on_device_translation/component_updater_library_source.h"
-#endif  // BUILDFLAG(IS_ANDROID)
+#include "components/on_device_translation/features.h"
 
 namespace on_device_translation {
 
@@ -32,19 +23,8 @@ std::unique_ptr<TranslateKitLibrarySource> TranslateKitLibrarySource::Create() {
   if (!library_path.empty()) {
     return std::make_unique<FixedPathLibrarySource>(std::move(library_path));
   }
-#if BUILDFLAG(IS_ANDROID)
-#if BUILDFLAG(ENABLE_BUNDLED_TRANSLATE_KIT)
-  return std::make_unique<BundledLibrarySource>(base::BindOnce([]() {
-    return base::FilePath(base::android::BundleUtils::ResolveLibraryPath(
-        "translatekit", /*split_name=*/""));
-  }));
-#else
-  return std::make_unique<FixedPathLibrarySource>(base::FilePath());
-#endif
-#else
   return std::make_unique<ComponentUpdaterLibrarySource>(
       g_browser_process->local_state());
-#endif  // BUILDFLAG(IS_ANDROID)
 }
 
 void TranslateKitLibrarySource::SetClient(Client* client) {

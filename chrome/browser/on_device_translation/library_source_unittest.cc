@@ -18,6 +18,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "build/build_config.h"
+#include "chrome/browser/on_device_translation/component_updater_library_source.h"
 #include "chrome/browser/on_device_translation/installer_impl.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "components/on_device_translation/features.h"
@@ -32,8 +33,6 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/device_info.h"
-#else
-#include "chrome/browser/on_device_translation/component_updater_library_source.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
 namespace on_device_translation {
@@ -356,7 +355,6 @@ TEST_F(TranslateKitLibrarySourceTest,
   installer_->RemoveObserver(&observer);
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 TEST_F(TranslateKitLibrarySourceTest, ComponentUpdaterSourceReadsPref) {
   PrefService* local_state = TestingBrowserProcess::GetGlobal()->local_state();
   installer_ = std::make_unique<OnDeviceTranslationInstallerImpl>(
@@ -397,7 +395,6 @@ TEST_F(TranslateKitLibrarySourceTest,
   local_state.reset();
   EXPECT_TRUE(source.GetLibraryPath().empty());
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 }  // namespace
 }  // namespace on_device_translation

@@ -77,23 +77,17 @@ enum CreateTranslatorResult {
   kErrorInvalidVersion= 5,
 };
 
-// The sandbox of the On Device Translation service. Linux, macOS and ChromeOS
-// use a dedicated policy that preloads the TranslateKit library before the
-// sandbox starts. Windows and Android use the utility process sandbox. Other
-// platforms run the service without a sandbox.
+// Currently the sandboxing of the On Device Translation service is supported
+// only on macOS, Linux and ChromeOS.
 [EnableIf=is_linux|is_mac|is_chromeos]
 const sandbox.mojom.Sandbox kOnDeviceTranslationSandbox =
     sandbox.mojom.Sandbox.kOnDeviceTranslation;
 
-// Windows and Android use the utility process sandbox. On Android every
-// sandboxed utility runs as an isolated process (`isolated_app`) and loads
-// `libtranslatekit.so` directly from Chrome's base APK, which isolated
-// processes may map executable.
-[EnableIf=is_win|is_android]
+[EnableIf=is_win]
 const sandbox.mojom.Sandbox kOnDeviceTranslationSandbox =
     sandbox.mojom.Sandbox.kService;
 
-[EnableIfNot=is_linux|is_mac|is_win|is_chromeos|is_android]
+[EnableIfNot=is_linux|is_mac|is_win|is_chromeos]
 const sandbox.mojom.Sandbox kOnDeviceTranslationSandbox =
     sandbox.mojom.Sandbox.kNoSandbox;
 

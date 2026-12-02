@@ -121,9 +121,6 @@ source_set("test_support") {
       ":mock_translate_kit_lib",
       ":mock_translate_kit_without_split_sentences_lib",
     ]
-    if (translate_kit_android_use_mock_library) {
-      deps += [ ":bundled_mock_translate_kit_lib" ]
-    }
   } else {
     data_deps = [
       ":mock_failing_translate_kit_lib",
@@ -143,23 +140,6 @@ loadable_module("mock_translate_kit_lib") {
   deps = [ ":translate_kit_api_proto" ]
   public_deps = [ "//base" ]
   defines = [ "TRANSLATE_KIT_SPLIT_SENTENCES" ]
-}
-
-if (is_android && translate_kit_android_use_mock_library) {
-  # Packages the mock library under the bundled library name
-  # (`libtranslatekit.so`) so `BundledLibrarySource` resolves it in the test
-  # APK.
-  loadable_module("bundled_mock_translate_kit_lib") {
-    testonly = true
-    output_name = "translatekit"
-    sources = [
-      "test/mock_translate_kit_lib.cc",
-      "translate_kit_structs.h",
-    ]
-    deps = [ ":translate_kit_api_proto" ]
-    public_deps = [ "//base" ]
-    defines = [ "TRANSLATE_KIT_SPLIT_SENTENCES" ]
-  }
 }
 
 loadable_module("mock_translate_kit_without_split_sentences_lib") {

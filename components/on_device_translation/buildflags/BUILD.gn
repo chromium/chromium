@@ -7,8 +7,5 @@ import("//components/on_device_translation/buildflags/features.gni")
 
 buildflag_header("buildflags") {
   header = "buildflags.h"
-  flags = [
-    "ENABLE_ON_DEVICE_TRANSLATION=$enable_on_device_translation",
-    "ENABLE_BUNDLED_TRANSLATE_KIT=$enable_bundled_translate_kit",
-  ]
+  flags = [ "ENABLE_ON_DEVICE_TRANSLATION=$enable_on_device_translation" ]
 }

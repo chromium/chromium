@@ -5,35 +5,5 @@
 declare_args() {
   # On Device Translation is still not supported on other platforms.
   # TODO(crbug.com/364795294): Support other platforms.
-  enable_on_device_translation =
-      is_mac || is_win || is_linux || is_chromeos || is_android
-
-  # Directory with a prebuilt TranslateKit library for Android. The layout is
-  # `<dir>/<android_abi>/libtranslatekit.so`. Chrome on Android ships the
-  # library uncompressed in the base APK. When empty, the library is omitted
-  # and the Translator API reports "unavailable" on Android.
-  # TODO(crbug.com/364795294): Replace this with a CIPD package pulled via
-  # DEPS.
-  translate_kit_android_library_dir = ""
-
-  # For test bots without a prebuilt library. Packages the mock TranslateKit
-  # library as `libtranslatekit.so` in test APKs so `android_browsertests`
-  # exercises the bundled library path end to end.
-  translate_kit_android_use_mock_library = false
+  enable_on_device_translation = is_mac || is_win || is_linux || is_chromeos
 }
-
-assert(!translate_kit_android_use_mock_library ||
-           translate_kit_android_library_dir == "",
-       "Set translate_kit_android_library_dir or " +
-           "translate_kit_android_use_mock_library, not both.")
-assert(!translate_kit_android_use_mock_library || !is_official_build,
-       "The mock TranslateKit library is only for tests.")
-
-# Whether Chrome for Android bundles `libtranslatekit.so` in its APK. Prebuilt
-# libraries exist only for arm, arm64, and x64; on other ABIs (including 32-bit
-# x86 Chrome on x64 targets) the Translator API reports "unavailable".
-enable_bundled_translate_kit =
-    is_android && enable_on_device_translation &&
-    (translate_kit_android_library_dir != "" ||
-     translate_kit_android_use_mock_library) &&
-    (current_cpu == "arm" || current_cpu == "arm64" || current_cpu == "x64")
