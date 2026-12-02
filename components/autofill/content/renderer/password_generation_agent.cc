@@ -409,8 +409,8 @@ void PasswordGenerationAgent::GeneratedPasswordAccepted(
       current_generation_item->generation_element, /*form_cache=*/{});
   const std::u16string generated_password =
       current_generation_item->generation_element.Value().Utf16();
-  if (auto* driver = unsafe_driver(); driver && presaved_form_data) {
-    CHECK(!generated_password.empty());
+  if (auto* driver = unsafe_driver();
+      driver && presaved_form_data && !generated_password.empty()) {
     driver->PresaveGeneratedPassword(*presaved_form_data, generated_password);
   }
 
@@ -718,8 +718,8 @@ bool PasswordGenerationAgent::TextDidChangeInTextField(
           current_generation_item->generation_element, form_cache);
       std::u16string generated_password =
           current_generation_item->generation_element.Value().Utf16();
-      if (auto* driver = unsafe_driver(); driver && presaved_form_data) {
-        CHECK(!generated_password.empty());
+      if (auto* driver = unsafe_driver();
+          driver && presaved_form_data && !generated_password.empty()) {
         driver->PresaveGeneratedPassword(*presaved_form_data,
                                          generated_password);
       }
