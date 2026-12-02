@@ -56,6 +56,7 @@
 #include "chrome/browser/web_applications/os_integration/mac/app_shim_registry.h"
 #include "chrome/browser/web_applications/os_integration/mac/web_app_shortcut_mac.h"
 #include "chrome/browser/web_applications/web_app_tab_helper.h"
+#include "components/page_info/page_info_ui.h"
 #endif
 
 #if !BUILDFLAG(IS_ANDROID)
@@ -222,48 +223,17 @@ std::u16string ChromePageInfoUiDelegate::GetPermissionDetail(
   }
 }
 
-bool ChromePageInfoUiDelegate::ShouldShowSettingsLinkForPermission(
+bool ChromePageInfoUiDelegate::GetSettingsLinkForPermission(
     ContentSettingsType type,
     int* text_id,
     int* link_id) {
   switch (type) {
     case ContentSettingsType::NOTIFICATIONS:
 #if BUILDFLAG(IS_MAC)
-      // This can be extracted into
-      // SystemPermissionSettings::IsPermissionDenied() in a similar way as it
-      // is done for camera and mic. I attempted to do this (see
-      // https://chromium-review.googlesource.com/c/chromium/src/+/5424111/27..28
-      // ), however as we don't have any testcase for this branch, the changes
-      // were refused by the test coverage bot.
-      // TODO(b/345431801): Add a testcase to cover this case.
-      if (web_app::UseNotificationAttributionForWebAppShims()) {
-        // If this notification permission is associated with a locally
-        // installed web app, the corresponding app shim needs to have system
-        // level notification permission for notifications to work. If system
-        // permissions are missing, guide the user to system settings to fix
-        // this.
-        std::optional<webapps::AppId> app_id =
-            web_app::WebAppTabHelper::GetAppIdForNotificationAttribution(
-                web_contents_);
-        if (!app_id.has_value()) {
-          return false;
-        }
-
-        // If the system permission is already granted linking to system
-        // settings doesn't really add anything. If system permissions is
-        // "not determined", there won't be a page in system settings to link
-        // to for this app, and Chrome will still be able to display a system
-        // permission prompt, so there is no reason to guide the user to system
-        // settings yet.
-        auto system_permission_status =
-            AppShimRegistry::Get()->GetNotificationPermissionStatusForApp(
-                *app_id);
-        if (system_permission_status ==
-                AppShimRegistry::NotificationPermissionStatus::kGranted ||
-            system_permission_status ==
-                AppShimRegistry::NotificationPermissionStatus::kNotDetermined) {
-          return false;
-        }
+      if (web_app::UseNotificationAttributionForWebAppShims() &&
+          web_app::WebAppTabHelper::GetAppIdForNotificationAttribution(
+              web_contents_)
+              .has_value()) {
         *text_id = IDS_PAGE_INFO_NOTIFICATIONS_SYSTEM_SETTINGS_DESCRIPTION;
         *link_id = IDS_PAGE_INFO_SYSTEM_SETTINGS_LINK;
         return true;
@@ -300,6 +270,58 @@ bool ChromePageInfoUiDelegate::ShouldShowSettingsLinkForPermission(
         return true;
       }
       return false;
+    default:
+      return false;
+  }
+}
+
+bool ChromePageInfoUiDelegate::ShouldShowSettingsLinkForPermission(
+    const PageInfo::PermissionInfo& permission) {
+  if (!permission.setting) {
+    return false;
+  }
+  switch (permission.type) {
+    case ContentSettingsType::NOTIFICATIONS:
+#if BUILDFLAG(IS_MAC)
+      if (web_app::UseNotificationAttributionForWebAppShims()) {
+        // If this notification permission is associated with a locally
+        // installed web app, the corresponding app shim needs to have system
+        // level notification permission for notifications to work. If system
+        // permissions are missing, guide the user to system settings to fix
+        // this.
+        std::optional<webapps::AppId> app_id =
+            web_app::WebAppTabHelper::GetAppIdForNotificationAttribution(
+                web_contents_);
+        if (!app_id.has_value()) {
+          return false;
+        }
+
+        // If the system permission is already granted, linking to system
+        // settings doesn't add anything. If it is not yet determined, only show
+        // the link when Chrome's notification permission is actually allowed.
+        auto system_permission_status =
+            AppShimRegistry::Get()->GetNotificationPermissionStatusForApp(
+                *app_id);
+        if (system_permission_status ==
+            AppShimRegistry::NotificationPermissionStatus::kGranted) {
+          return false;
+        }
+        if (system_permission_status ==
+                AppShimRegistry::NotificationPermissionStatus::kNotDetermined &&
+            !PageInfoUI::IsToggleOn(permission)) {
+          return false;
+        }
+        return true;
+      }
+#endif
+      return false;
+    case ContentSettingsType::MEDIASTREAM_CAMERA:
+    case ContentSettingsType::MEDIASTREAM_MIC:
+#if BUILDFLAG(IS_CHROMEOS)
+    case ContentSettingsType::GEOLOCATION:
+#endif
+    case ContentSettingsType::CLIPBOARD_READ_WRITE:
+      return system_permission_settings::IsDenied(permission.type);
     default:
       return false;
   }

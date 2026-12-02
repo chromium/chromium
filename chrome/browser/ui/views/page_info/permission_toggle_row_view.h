@@ -66,6 +66,7 @@ class PermissionToggleRowView : public views::View {
   views::ToggleButton* toggle_button_for_testing() { return toggle_button_; }
 
   bool GetToggleButtonStateForTesting() const;
+  bool GetToggleButtonEnabledForTesting() const;
 
  private:
   friend class test::PageInfoBubbleViewTestApi;
