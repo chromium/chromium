@@ -3093,6 +3093,12 @@ ci.thin_tester(
                 # CI-only due to capacity reasons since this is mirrored by the
                 # optional trybot.
                 ci_only = True,
+                swarming = targets.swarming(
+                    # TODO(crbug.com/592268894): Either remove this modification
+                    # or update the comment once a fleet-wide audit of sharding
+                    # for this suite is performed.
+                    shards = 7,
+                ),
             ),
             "xr_browser_tests": targets.mixin(
                 args = [
@@ -3100,6 +3106,9 @@ ci.thin_tester(
                     # resolved.
                     "--gtest_filter=-WebXrVrOpenXrBrowserTest.TestNoStalledFrameLoop",
                 ],
+                # CI-only due to capacity reasons since this is mirrored by the
+                # optional trybot.
+                ci_only = True,
             ),
         },
     ),
