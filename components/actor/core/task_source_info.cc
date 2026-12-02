@@ -4,10 +4,23 @@
 
 #include "components/actor/core/task_source_info.h"
 
+#include <optional>
+#include <string>
+#include <utility>
+
+#include "base/check.h"
+
 namespace actor {
 
 TaskSourceInfo::TaskSourceInfo(Client type, std::optional<SourceDefinedId> id)
     : type(type), id(std::move(id)) {}
+
+TaskSourceInfo::TaskSourceInfo(Client type,
+                               std::optional<SourceDefinedId> id,
+                               std::optional<Conversation> conversation)
+    : type(type), id(std::move(id)), conversation(std::move(conversation)) {
+  CHECK(!this->conversation || !this->conversation->id.empty());
+}
 
 TaskSourceInfo::~TaskSourceInfo() = default;
 

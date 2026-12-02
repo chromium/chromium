@@ -5,6 +5,7 @@
 #include "chrome/browser/actor/transport/actor_keyed_service_adapter.h"
 
 #include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -258,6 +259,30 @@ proto::StartTaskResponse::Status ValidateExistingSurface(
   return proto::StartTaskResponse::STATUS_OK;
 }
 
+// Returns the source info for a task started by `request`.
+TaskSourceInfo BuildTaskSourceInfo(const proto::StartTaskRequest& request) {
+  const proto::ConversationContext& conversation_context =
+      request.conversation_context();
+  switch (conversation_context.source_case()) {
+    case proto::ConversationContext::kGemini: {
+      const std::string& conversation_id =
+          conversation_context.gemini().conversation_id();
+      if (!conversation_id.empty()) {
+        return TaskSourceInfo(
+            TaskSourceInfo::Client::kBrowserActuator, /*id=*/std::nullopt,
+            TaskSourceInfo::Conversation{
+                TaskSourceInfo::Conversation::Provider::kGemini,
+                conversation_id});
+      }
+      break;
+    }
+    case proto::ConversationContext::SOURCE_NOT_SET:
+      break;
+  }
+  return TaskSourceInfo(TaskSourceInfo::Client::kBrowserActuator,
+                        /*id=*/std::nullopt);
+}
+
 }  // namespace
 
 ActorKeyedServiceAdapter::ActorKeyedServiceAdapter(
@@ -309,9 +334,7 @@ void ActorKeyedServiceAdapter::StartTask(const proto::StartTaskRequest& request,
   }
 
   TaskId task_id = actor_service_->CreateTaskWithOptions(
-      TaskSourceInfo(TaskSourceInfo::Client::kBrowserActuator,
-                     /*id=*/std::nullopt),
-      enterprise_policy_checker_,
+      BuildTaskSourceInfo(request), enterprise_policy_checker_,
       ui::ActorUiStateManager::Get(actor_service_->GetProfile()),
       std::move(options));
 

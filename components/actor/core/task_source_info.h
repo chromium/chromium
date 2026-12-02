@@ -35,7 +35,26 @@ struct TaskSourceInfo {
     kBrowserActuator = 6,
   };
 
+  // A conversation that started a task.
+  // TODO(crbug.com/587917726): Code that changes behavior based on this
+  // should read options from the task's ActorFlowDelegate instead.
+  struct Conversation {
+    // Who hosts the conversation.
+    enum class Provider {
+      kGemini,
+    };
+
+    bool operator==(const Conversation&) const = default;
+
+    Provider provider;
+    // Identifies the conversation to `provider`.
+    std::string id;
+  };
+
   TaskSourceInfo(Client type, std::optional<SourceDefinedId> id);
+  TaskSourceInfo(Client type,
+                 std::optional<SourceDefinedId> id,
+                 std::optional<Conversation> conversation);
   ~TaskSourceInfo();
   TaskSourceInfo(const TaskSourceInfo&);
   TaskSourceInfo& operator=(const TaskSourceInfo&);
@@ -43,7 +62,13 @@ struct TaskSourceInfo {
   TaskSourceInfo& operator=(TaskSourceInfo&&);
 
   Client type;
+  // Identifies the creating object to the client, e.g. the conversation ID for
+  // Glic. Not set for tasks created via the transport layer.
+  // TODO(crbug.com/589839707): Remove once most tasks are created via the
+  // transport layer, which sets `conversation` instead.
   std::optional<SourceDefinedId> id;
+  // The conversation that started the task, if any.
+  std::optional<Conversation> conversation;
 
   // Equality could mean different things in different cases. For clients that
   // support SourceDefinedId callers probably expect the ids to match indicating

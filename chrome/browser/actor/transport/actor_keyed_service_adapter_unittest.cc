@@ -147,7 +147,40 @@ TEST_F(ActorKeyedServiceAdapterTest, StartTaskCreatesBrowserActuatorTask) {
   ASSERT_TRUE(task);
   EXPECT_EQ(task->source_info().type, TaskSourceInfo::Client::kBrowserActuator);
   EXPECT_FALSE(task->source_info().id.has_value());
+  EXPECT_EQ(task->source_info().conversation, std::nullopt);
   EXPECT_EQ(&task->policy_checker(), &enterprise_policy_checker_);
+}
+
+TEST_F(ActorKeyedServiceAdapterTest, StartTaskSetsGeminiConversation) {
+  proto::StartTaskRequest request;
+  request.mutable_conversation_context()->mutable_gemini()->set_conversation_id(
+      "conversation");
+  base::test::TestFuture<TaskId, proto::StartTaskResponse> future;
+
+  adapter_.StartTask(request, future.GetCallback());
+
+  ActorTask* task = actor_service_->GetTask(std::get<0>(future.Get()));
+  ASSERT_TRUE(task);
+  EXPECT_EQ(task->source_info().type, TaskSourceInfo::Client::kBrowserActuator);
+  EXPECT_FALSE(task->source_info().id.has_value());
+  EXPECT_EQ(
+      task->source_info().conversation,
+      (TaskSourceInfo::Conversation{
+          TaskSourceInfo::Conversation::Provider::kGemini, "conversation"}));
+}
+
+TEST_F(ActorKeyedServiceAdapterTest,
+       StartTaskIgnoresEmptyGeminiConversationId) {
+  proto::StartTaskRequest request;
+  request.mutable_conversation_context()->mutable_gemini();
+  base::test::TestFuture<TaskId, proto::StartTaskResponse> future;
+
+  adapter_.StartTask(request, future.GetCallback());
+
+  ActorTask* task = actor_service_->GetTask(std::get<0>(future.Get()));
+  ASSERT_TRUE(task);
+  EXPECT_FALSE(task->source_info().id.has_value());
+  EXPECT_EQ(task->source_info().conversation, std::nullopt);
 }
 
 TEST_F(ActorKeyedServiceAdapterTest, StartTaskPopulatesTitleAndBoundSurfaces) {
