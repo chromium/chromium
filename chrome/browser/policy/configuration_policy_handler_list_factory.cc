@@ -334,6 +334,9 @@ using ::ash::MagnifierType;
 // clang-format off
 const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
 // Policies for all platforms - Start
+  { key::kAbusiveExperienceInterventionEnforce,
+    blocked_content::prefs::kAbusiveExperienceInterventionEnforce,
+    base::Value::Type::BOOLEAN },
   { key::kAdsSettingForIntrusiveAdsSites,
     prefs::kManagedDefaultAdsSetting,
     base::Value::Type::INTEGER },
@@ -650,9 +653,6 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
     contextual_search::kSearchContentSharingSettings,
     base::Value::Type::INTEGER },
 #else // !BUILDFLAG(IS_ANDROID)
-  { key::kAbusiveExperienceInterventionEnforce,
-    blocked_content::prefs::kAbusiveExperienceInterventionEnforce,
-    base::Value::Type::BOOLEAN },
   { key::kAccessCodeCastDeviceDuration,
     media_router::prefs::kAccessCodeCastDeviceDuration,
     base::Value::Type::INTEGER },

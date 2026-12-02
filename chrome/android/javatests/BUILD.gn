@@ -477,6 +477,7 @@ android_library("chrome_test_java_org.chromium.chrome.browser") {
   resources_package = "org.chromium.chrome"
 
   sources = [
+    "src/org/chromium/chrome/browser/AbusiveExperienceInterventionEnforcePolicyTest.java",
     "src/org/chromium/chrome/browser/ActivityResultTrackerIntegrationTest.java",
     "src/org/chromium/chrome/browser/ActivityTabProviderTest.java",
     "src/org/chromium/chrome/browser/AutofillOptionsLauncherTest.java",
