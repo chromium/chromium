@@ -50,6 +50,7 @@
 #include "base/synchronization/lock.h"
 #include "base/task/common/task_annotator.h"
 #include "base/test/scoped_logging_settings.h"
+#include "base/thread_annotations.h"
 #include "base/threading/platform_thread.h"
 #include "base/trace_event/interned_args_helper.h"
 #include "base/trace_event/typed_macros.h"
@@ -68,6 +69,8 @@
 
 #include <io.h>
 
+#include "base/containers/span.h"
+#include "base/strings/string_view_util.h"
 #include "base/win/win_util.h"
 
 typedef HANDLE FileHandle;
@@ -221,14 +224,25 @@ base::ScopedFxLogger& GetScopedFxLogger() {
 // For LOGGING_ERROR and above, always print to stderr.
 const int kAlwaysPrintErrorLevel = LOGGING_ERROR;
 
+// Provides a lock to synchronize initializing, closing, and appending to the
+// log file across threads. On POSIX/Fuchsia, synchronizing writes can also be
+// required for NFS filesystems even on OSes that provide atomic append
+// operations in most cases. Note that this lock is not shared across processes;
+// protection against clobbering between different processes is best-effort and
+// provided by the OS (see https://man7.org/linux/man-pages/man2/open.2.html).
+base::Lock& GetLoggingLock() {
+  static base::NoDestructor<base::Lock> lock;
+  return *lock;
+}
+
 // Which log file to use? This is initialized by InitLogging or
 // will be lazily initialized to the default value when it is
 // first needed.
 using PathString = base::FilePath::StringType;
-PathString* g_log_file_name = nullptr;
+PathString* g_log_file_name GUARDED_BY(GetLoggingLock()) = nullptr;
 
-// This file is lazily opened and the handle may be nullptr
-FileHandle g_log_file = nullptr;
+// This file is lazily opened and the handle may be nullptr.
+FileHandle g_log_file GUARDED_BY(GetLoggingLock()) = nullptr;
 
 // What should be prepended to each message?
 bool g_log_process_id = false;
@@ -300,32 +314,10 @@ PathString GetDefaultLogFile() {
 #endif
 }
 
-// We don't need locks on Windows for atomically appending to files. The OS
-// provides this functionality.
-#if BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
-
-// Provides a lock to synchronize appending to the log file across
-// threads. This can be required to support NFS file systems even on OSes that
-// provide atomic append operations in most cases. It should be noted that this
-// lock is not not shared across processes. When using NFS filesystems
-// protection against clobbering between different processes will be best-effort
-// and provided by the OS. See
-// https://man7.org/linux/man-pages/man2/open.2.html.
-//
-// The lock also protects initializing and closing the log file which can
-// happen concurrently with logging on some platforms like ChromeOS that need to
-// redirect logging by calling BaseInitLoggingImpl() twice.
-base::Lock& GetLoggingLock() {
-  static base::NoDestructor<base::Lock> lock;
-  return *lock;
-}
-
-#endif  // BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
-
 // Called by logging functions to ensure that |g_log_file| is initialized
 // and can be used for writing. Returns false if the file could not be
 // initialized. |g_log_file| will be nullptr in this case.
-bool InitializeLogFileHandle() {
+bool InitializeLogFileHandle() EXCLUSIVE_LOCKS_REQUIRED(GetLoggingLock()) {
   if (g_log_file) {
     return true;
   }
@@ -342,41 +334,45 @@ bool InitializeLogFileHandle() {
 
 #if BUILDFLAG(IS_WIN)
   // The FILE_APPEND_DATA access mask ensures that the file is atomically
-  // appended to across accesses from multiple threads.
+  // appended to across accesses from multiple threads/processes; however,
+  // in-process logging is still synchronized through `GetLoggingLock()` to
+  // avoid races with `CloseLogFile()` at shutdown.
   // https://msdn.microsoft.com/en-us/library/windows/desktop/aa364399(v=vs.85).aspx
   // https://msdn.microsoft.com/en-us/library/windows/desktop/aa363858(v=vs.85).aspx
-  g_log_file = CreateFile(g_log_file_name->c_str(), FILE_APPEND_DATA,
-                          FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
-                          OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-  if (g_log_file == INVALID_HANDLE_VALUE || g_log_file == nullptr) {
+  FileHandle log_file = CreateFile(g_log_file_name->c_str(), FILE_APPEND_DATA,
+                                   FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
+                                   OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+  if (log_file == INVALID_HANDLE_VALUE || log_file == nullptr) {
     // We are intentionally not using FilePath or FileUtil here to reduce the
     // dependencies of the logging implementation. For e.g. FilePath and
     // FileUtil depend on shell32 and user32.dll. This is not acceptable for
     // some consumers of base logging like chrome_elf, etc.
     // Please don't change the code below to use FilePath.
     // try the current directory
-    wchar_t system_buffer[MAX_PATH];
-    system_buffer[0] = 0;
-    DWORD len = ::GetCurrentDirectory(std::size(system_buffer), system_buffer);
-    if (len == 0 || len > std::size(system_buffer)) {
+    std::array<wchar_t, MAX_PATH> system_buffer;
+    DWORD len =
+        ::GetCurrentDirectory(system_buffer.size(), system_buffer.data());
+    if (len == 0 || len >= system_buffer.size()) {
       return false;
     }
 
-    *g_log_file_name = system_buffer;
+    PathString fallback_log_file_name(
+        base::as_string_view(base::span(system_buffer).first(len)));
     // Append a trailing backslash if needed.
-    if (g_log_file_name->back() != L'\\') {
-      *g_log_file_name += FILE_PATH_LITERAL("\\");
+    if (fallback_log_file_name.back() != L'\\') {
+      fallback_log_file_name += FILE_PATH_LITERAL("\\");
     }
-    *g_log_file_name += FILE_PATH_LITERAL("debug.log");
+    fallback_log_file_name += FILE_PATH_LITERAL("debug.log");
 
-    g_log_file = CreateFile(g_log_file_name->c_str(), FILE_APPEND_DATA,
-                            FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
-                            OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (g_log_file == INVALID_HANDLE_VALUE || g_log_file == nullptr) {
-      g_log_file = nullptr;
+    log_file = CreateFile(fallback_log_file_name.c_str(), FILE_APPEND_DATA,
+                          FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
+                          OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (log_file == INVALID_HANDLE_VALUE || log_file == nullptr) {
       return false;
     }
+    *g_log_file_name = std::move(fallback_log_file_name);
   }
+  g_log_file = log_file;
 #elif BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
   g_log_file = fopen(g_log_file_name->c_str(), "a");
   if (g_log_file == nullptr) {
@@ -399,7 +395,7 @@ void CloseFile(FileHandle log) {
 #endif
 }
 
-void CloseLogFileUnlocked() {
+void CloseLogFileUnlocked() EXCLUSIVE_LOCKS_REQUIRED(GetLoggingLock()) {
   if (!g_log_file) {
     return;
   }
@@ -517,9 +513,21 @@ bool BaseInitLoggingImpl(const LoggingSettings& settings) {
     return true;
   }
 
-#if BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
+  // Validate settings before acquiring `GetLoggingLock()` so a failing CHECK
+  // cannot self-deadlock when logging to a file.
+#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_WIN)
+  if (settings.log_file) {
+    CHECK(settings.log_file_path.empty());
+  } else {
+    CHECK(!settings.log_file_path.empty())
+        << "LOG_TO_FILE set but no log_file_path!";
+  }
+#else
+  CHECK(!settings.log_file_path.empty())
+      << "LOG_TO_FILE set but no log_file_path!";
+#endif  // BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_WIN)
+
   base::AutoLock guard(GetLoggingLock());
-#endif
 
   // Calling InitLogging twice or after some log call has already opened the
   // default log file will re-initialize to the new options.
@@ -527,14 +535,10 @@ bool BaseInitLoggingImpl(const LoggingSettings& settings) {
 
 #if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_WIN)
   if (settings.log_file) {
-    CHECK(settings.log_file_path.empty());
     g_log_file = settings.log_file;
     return true;
   }
 #endif  // BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_WIN)
-
-  CHECK(!settings.log_file_path.empty())
-      << "LOG_TO_FILE set but no log_file_path!";
 
   if (!g_log_file_name) {
     g_log_file_name = new PathString();
@@ -871,14 +875,7 @@ void LogMessage::Flush() {
   }
 
   if ((g_logging_destination & LOG_TO_FILE) != 0) {
-#if BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
-    // If the client app did not call InitLogging() and the lock has not
-    // been created it will be done now on calling GetLoggingLock(). We do this
-    // on demand, but if two threads try to do this at the same time, there will
-    // be a race condition to create the lock. This is why InitLogging should be
-    // called from the main thread at the beginning of execution.
     base::AutoLock guard(GetLoggingLock());
-#endif
     if (InitializeLogFileHandle()) {
 #if BUILDFLAG(IS_WIN)
       DWORD num_written;
@@ -1121,25 +1118,27 @@ ErrnoLogMessageFatal::~ErrnoLogMessageFatal() {
 #endif  // BUILDFLAG(IS_WIN)
 
 void CloseLogFile() {
-#if BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
   base::AutoLock guard(GetLoggingLock());
-#endif
   CloseLogFileUnlocked();
 }
 
 #if BUILDFLAG(IS_CHROMEOS)
 FILE* DuplicateLogFILE() {
-  if ((g_logging_destination & LOG_TO_FILE) == 0 ||
-      !InitializeLogFileHandle()) {
-    return nullptr;
-  }
+  base::ScopedFD dup_fd;
+  {
+    base::AutoLock guard(GetLoggingLock());
+    if ((g_logging_destination & LOG_TO_FILE) == 0 ||
+        !InitializeLogFileHandle()) {
+      return nullptr;
+    }
 
-  int log_fd = fileno(g_log_file);
-  if (log_fd == -1) {
-    return nullptr;
+    int log_fd = fileno(g_log_file);
+    if (log_fd == -1) {
+      return nullptr;
+    }
+    dup_fd.reset(dup(log_fd));
   }
-  base::ScopedFD dup_fd(dup(log_fd));
-  if (dup_fd == -1) {
+  if (!dup_fd.is_valid()) {
     return nullptr;
   }
   FILE* duplicate = fdopen(dup_fd.get(), "a");
@@ -1153,6 +1152,7 @@ FILE* DuplicateLogFILE() {
 
 #if BUILDFLAG(IS_WIN)
 HANDLE DuplicateLogFileHandle() {
+  base::AutoLock guard(GetLoggingLock());
   // `g_log_file` should only be valid, or nullptr, but be very careful that we
   // do not duplicate INVALID_HANDLE_VALUE as it aliases the process handle.
   if (!(g_logging_destination & LOG_TO_FILE) || !g_log_file ||
@@ -1182,17 +1182,23 @@ ScopedLoggingSettings::ScopedLoggingSettings()
       enable_tickcount_(g_log_tickcount),
       log_prefix_(g_log_prefix),
       message_handler_(g_log_message_handler) {
-  if (g_log_file_name) {
-    log_file_name_ = *g_log_file_name;
+  bool has_unnamed_log_file = false;
+  {
+    base::AutoLock guard(GetLoggingLock());
+    if (g_log_file_name) {
+      log_file_name_ = *g_log_file_name;
+      // Duplicating |g_log_file| is complex & unnecessary for this test
+      // helpers' use-cases, and so long as |g_log_file_name| is set, it will
+      // be re-opened automatically anyway, when required, so just close the
+      // existing one.
+      CloseLogFileUnlocked();
+    } else if (g_log_file) {
+      has_unnamed_log_file = true;
+    }
   }
-
-  // Duplicating |g_log_file| is complex & unnecessary for this test helpers'
-  // use-cases, and so long as |g_log_file_name| is set, it will be re-opened
-  // automatically anyway, when required, so just close the existing one.
-  if (g_log_file) {
-    CHECK(g_log_file_name) << "Un-named |log_file| is not supported.";
-    CloseLogFileUnlocked();
-  }
+  // CHECK outside `GetLoggingLock()` so a failing CHECK cannot self-deadlock
+  // when logging to a file.
+  CHECK(!has_unnamed_log_file) << "Un-named |log_file| is not supported.";
 }
 
 ScopedLoggingSettings::~ScopedLoggingSettings() {
@@ -1252,9 +1258,7 @@ bool IsLoggingToFileEnabled() {
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS)
 PathString GetLogFileFullPath() {
-#if BUILDFLAG(IS_CHROMEOS)
   base::AutoLock guard(GetLoggingLock());
-#endif
   if (g_log_file_name) {
     return *g_log_file_name;
   }
