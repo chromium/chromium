@@ -46,6 +46,7 @@ class GLES2_IMPL_EXPORT ReadbackBufferShadowTracker {
     void UpdateSerialTo(uint64_t serial);
 
     GLuint id() const { return buffer_id_; }
+    uint32_t size() const { return size_; }
 
     base::WeakPtr<Buffer> AsWeakPtr() { return weak_ptr_factory_.GetWeakPtr(); }
 
@@ -79,7 +80,8 @@ class GLES2_IMPL_EXPORT ReadbackBufferShadowTracker {
     auto it = buffers_.find(id);
     return it != buffers_.end() ? it->second.get() : nullptr;
   }
-  // Un-tracks a buffer. Should only be called *after* the glDeleteBuffers
+  // Un-tracks a buffer, when it is deleted or re-specified with a non-READ
+  // usage. For deletion, should only be called *after* the glDeleteBuffers
   // command has been issued.
   void RemoveBuffer(GLuint id) { buffers_.erase(id); }
 

@@ -455,6 +455,50 @@ class GLES2ImplementationTest : public testing::Test {
     q->info_.sync->process_count = count;
   }
 
+  // Creates a GL_STREAM_READ buffer of `size` bytes bound to GL_ARRAY_BUFFER
+  // and simulates WebGL's fenceSync: the query allocates the shadow copy and
+  // completes. Then plays the service's part and fills the shadow copy with
+  // each byte's offset.
+  void CreateBufferWithFilledShadow(GLsizeiptr size) {
+    EXPECT_CALL(*command_buffer(), OnFlush()).Times(testing::AnyNumber());
+
+    // Allocates the query sync memory first so that the shadow copy lands
+    // where GetExpectedMappedMemory() predicts.
+    std::array<GLuint, 2> queries;
+    gl_->GenQueriesEXT(queries.size(), queries.data());
+    gl_->BeginQueryEXT(GL_READBACK_SHADOW_COPIES_UPDATED_CHROMIUM, queries[0]);
+    gl_->EndQueryEXT(GL_READBACK_SHADOW_COPIES_UPDATED_CHROMIUM);
+
+    GLuint buffer;
+    gl_->GenBuffers(1, &buffer);
+    gl_->BindBuffer(GL_ARRAY_BUFFER, buffer);
+    gl_->BufferData(GL_ARRAY_BUFFER, size, nullptr, GL_STREAM_READ);
+
+    ExpectedMemoryInfo shadow = GetExpectedMappedMemory(size);
+    // Check the prediction: the shadow copy allocation sent to the service
+    // follows the BeginQueryEXT command.
+    struct Cmds {
+      cmds::BeginQueryEXT begin_query;
+      cmds::SetReadbackBufferShadowAllocationINTERNAL set_shadow;
+    };
+    const auto* commands = static_cast<const Cmds*>(GetPut());
+    gl_->BeginQueryEXT(GL_READBACK_SHADOW_COPIES_UPDATED_CHROMIUM, queries[1]);
+    ASSERT_EQ(static_cast<uint32_t>(
+                  cmds::SetReadbackBufferShadowAllocationINTERNAL::kCmdId),
+              commands->set_shadow.header.command);
+    ASSERT_EQ(shadow.id, commands->set_shadow.shm_id);
+    ASSERT_EQ(shadow.offset, commands->set_shadow.shm_offset);
+    gl_->EndQueryEXT(GL_READBACK_SHADOW_COPIES_UPDATED_CHROMIUM);
+    QueryTracker::Query* q = GetQuery(queries[1]);
+    ASSERT_TRUE(q);
+    SetQueryProcessCount(q, q->submit_count());
+    ASSERT_TRUE(q->CheckResultsAvailable(helper_, /*flush_if_pending=*/false));
+
+    for (GLsizeiptr i = 0; i < size; ++i) {
+      shadow.span[i] = static_cast<uint8_t>(i);
+    }
+  }
+
   MappedMemoryManager* mapped_memory() { return gl_->mapped_memory_.get(); }
 
   static SharedMemoryLimits SharedMemoryLimitsForTesting() {
@@ -3826,6 +3870,82 @@ TEST_F(GLES2ImplementationTest, ClearMappedBufferMap) {
   void* addr =
       gl_->MapBufferSubDataCHROMIUM(GL_ARRAY_BUFFER, 0, 1, GL_WRITE_ONLY);
   ASSERT_TRUE(addr);
+}
+
+// Regression test for crbug.com/571218893: after a completed fence,
+// GetBufferSubDataCHROMIUM reads the readback shadow copy instead of making a
+// blocking round trip to the service, and releases the copy.
+TEST_F(GLES2ImplementationTest, GetBufferSubDataCHROMIUMUsesReadbackShadow) {
+  constexpr GLsizeiptr kBufferSize = 64;
+  constexpr GLintptr kOffset = 16;
+  constexpr GLsizeiptr kSize = 8;
+  ASSERT_NO_FATAL_FAILURE(CreateBufferWithFilledShadow(kBufferSize));
+
+  std::array<uint8_t, kSize> out = {};
+  const uint8_t* commands = static_cast<const uint8_t*>(GetPut());
+  gl_->GetBufferSubDataCHROMIUM(GL_ARRAY_BUFFER, kOffset, kSize, out.data());
+  for (GLsizeiptr i = 0; i < kSize; ++i) {
+    EXPECT_EQ(static_cast<uint8_t>(kOffset + i), out[i]) << "byte " << i;
+  }
+  // Only the token freeing the shadow copy is written; no read command.
+  EXPECT_EQ(static_cast<uint32_t>(cmd::kSetToken),
+            reinterpret_cast<const CommandHeader*>(commands)->command);
+  EXPECT_EQ(
+      sizeof(cmd::SetToken),
+      static_cast<size_t>(static_cast<const uint8_t*>(GetPut()) - commands));
+
+  // The copy was released, so the next read goes to the service.
+  struct Cmds {
+    cmds::GetBufferSubDataCHROMIUM get;
+  };
+  ExpectedMemoryInfo mem = GetExpectedMappedMemory(kSize);
+  Cmds expected;
+  expected.get.Init(GL_ARRAY_BUFFER, kOffset, kSize, mem.id, mem.offset);
+  commands = static_cast<const uint8_t*>(GetPut());
+  gl_->GetBufferSubDataCHROMIUM(GL_ARRAY_BUFFER, kOffset, kSize, out.data());
+  EXPECT_EQ(base::byte_span_from_ref(expected),
+            base::byte_span_from_ref(*reinterpret_cast<const Cmds*>(commands)));
+}
+
+// glCopyBufferSubData writes the buffer on the GPU, so it must invalidate the
+// shadow copy and the next read must go to the service.
+TEST_F(GLES2ImplementationTest, CopyBufferSubDataInvalidatesReadbackShadow) {
+  constexpr GLsizeiptr kBufferSize = 64;
+  constexpr GLsizeiptr kSize = 8;
+  ASSERT_NO_FATAL_FAILURE(CreateBufferWithFilledShadow(kBufferSize));
+
+  gl_->CopyBufferSubData(GL_COPY_READ_BUFFER, GL_ARRAY_BUFFER, 0, 0, kSize);
+
+  struct Cmds {
+    cmds::GetBufferSubDataCHROMIUM get;
+  };
+  ExpectedMemoryInfo mem = GetExpectedMappedMemory(kSize);
+  Cmds expected;
+  expected.get.Init(GL_ARRAY_BUFFER, 0, kSize, mem.id, mem.offset);
+  const void* commands = GetPut();
+  std::array<uint8_t, kSize> out = {};
+  gl_->GetBufferSubDataCHROMIUM(GL_ARRAY_BUFFER, 0, kSize, out.data());
+  EXPECT_EQ(base::byte_span_from_ref(expected),
+            base::byte_span_from_ref(*static_cast<const Cmds*>(commands)));
+}
+
+// A target whose binding isn't cached on the client (ES3 target on an ES2
+// context) must still be sent to the service, which reports the GL error.
+TEST_F(GLES2ImplementationTest, GetBufferSubDataCHROMIUMUncachedTarget) {
+  constexpr GLsizeiptr kSize = 4;
+  struct Cmds {
+    cmds::GetBufferSubDataCHROMIUM get;
+  };
+  ExpectedMemoryInfo mem = GetExpectedMappedMemory(kSize);
+  Cmds expected;
+  expected.get.Init(GL_COPY_READ_BUFFER, 0, kSize, mem.id, mem.offset);
+
+  EXPECT_CALL(*command_buffer(), OnFlush()).Times(testing::AnyNumber());
+  const void* commands = GetPut();
+  std::array<uint8_t, kSize> out = {};
+  gl_->GetBufferSubDataCHROMIUM(GL_COPY_READ_BUFFER, 0, kSize, out.data());
+  EXPECT_EQ(base::byte_span_from_ref(expected),
+            base::byte_span_from_ref(*static_cast<const Cmds*>(commands)));
 }
 
 // Test that AllocateShadowCopiesForReadback skips buffers that have been

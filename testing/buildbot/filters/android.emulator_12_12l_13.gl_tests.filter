@@ -9,6 +9,7 @@
 
 # crbug.com/1271745
 -ES3MapBufferRangeTest.CopyBufferSubData
+-GetBufferSubDataTest.ShadowCopyAfterCopyBufferSubData
 
 # BGRA_8888 support is poor in Android emulator.
 -GLTextureImageBackingFactoryWithReadbackTest.ReadbackToMemory/BGRA_8888

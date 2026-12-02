@@ -32,6 +32,7 @@
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/numerics/ostream_operators.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/numerics/safe_math.h"
 #include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
@@ -2222,9 +2223,21 @@ void GLES2Implementation::BufferDataHelper(GLenum target,
     return;
   }
 
-  if (IsReadbackUsage(usage)) {
-    GLuint id = GetBoundBufferHelper(target);
-    readback_buffer_shadow_tracker_->GetOrCreateBuffer(id, size);
+  if (GLuint id = GetBoundBufferHelper(target)) {
+    // TODO(crbug.com/571218893): Both branches free the shadow copy, but the
+    // service still holds it if a GL_READBACK_SHADOW_COPIES_UPDATED_CHROMIUM
+    // query is pending, and fills it when the query completes, possibly after
+    // the memory has been reused. If the buffer shrank, the passthrough
+    // decoder's fill fails and loses the context; the validating decoder
+    // dereferences the allocation that BufferData cleared.
+    if (IsReadbackUsage(usage)) {
+      readback_buffer_shadow_tracker_->GetOrCreateBuffer(id, size);
+    } else {
+      // A buffer re-specified with a non-READ usage no longer gets shadow
+      // copies. Stop tracking it so that a shadow copy of its previous contents
+      // isn't served by a later glGetBufferSubDataCHROMIUM.
+      readback_buffer_shadow_tracker_->RemoveBuffer(id);
+    }
   }
 
   // If there is no data just send BufferData
@@ -5586,8 +5599,9 @@ void GLES2Implementation::UnmapBufferSubDataCHROMIUM(const void* mem) {
 GLuint GLES2Implementation::GetBoundBufferHelper(GLenum target) {
   GLenum binding = GLES2Util::MapBufferTargetToBindingEnum(target);
   GLint id = 0;
-  bool cached = GetHelper(binding, &id);
-  DCHECK(cached);
+  if (!binding || !GetHelper(binding, &id)) {
+    return 0;
+  }
   return static_cast<GLuint>(id);
 }
 
@@ -6859,6 +6873,59 @@ void GLES2Implementation::GetBufferSubDataCHROMIUM(GLenum target,
     return;
   }
 
+  // Zero-size reads must stay off both paths below: MapReadbackShm() would
+  // return an empty span that looks like a miss, and allocating zero bytes of
+  // mapped memory fails. Report the errors the service would generate.
+  if (size == 0) {
+    if (!GLES2Util::MapBufferTargetToBindingEnum(target)) {
+      SetGLError(GL_INVALID_ENUM, "glGetBufferSubDataCHROMIUM",
+                 "invalid target");
+    } else {
+      SetGLError(GL_INVALID_OPERATION, "glGetBufferSubDataCHROMIUM",
+                 "length is zero");
+    }
+    return;
+  }
+
+  // SAFETY: `data` comes from the GL API as a raw pointer, and the caller
+  // guarantees it points to at least `size` writable bytes. ValidateSize()
+  // above ensures `size` is non-negative.
+  base::span<uint8_t> dst = UNSAFE_BUFFERS(
+      base::span(static_cast<uint8_t*>(data), static_cast<size_t>(size)));
+
+  // Fast path: serve the read from the readback shadow copy (filled after a
+  // fence) to avoid a blocking round trip to the GPU process. Clients must call
+  // InvalidateReadbackBufferShadowDataCHROMIUM when the GPU writes the buffer.
+  // This path skips the service's validation (e.g. that the buffer is not in
+  // use by active transform feedback), so the client must validate first, as
+  // WebGL does; it is the only client using the shadow copies.
+  // Invalid or uncached targets fall through so the service reports the error.
+  if (GLuint bound_buffer = GetBoundBufferHelper(target)) {
+    if (auto* shadow_buffer =
+            readback_buffer_shadow_tracker_->GetBuffer(bound_buffer)) {
+      // ValidateSize() and ValidateOffset() above limit both to int32_t.
+      const uint32_t shadow_offset = base::checked_cast<uint32_t>(offset);
+      const uint32_t shadow_size = base::checked_cast<uint32_t>(size);
+      base::span<uint8_t> shadow_span =
+          shadow_buffer->MapReadbackShm(shadow_offset, shadow_size);
+      if (!shadow_span.empty()) {
+        dst.copy_from(shadow_span);
+        // Releases the shadow copy; later reads fall back to the slow path
+        // until the buffer is written and fenced again.
+        shadow_buffer->UnmapReadbackShm();
+        return;
+      }
+      // Out-of-range reads also miss, but the service rejects them without a
+      // stall, so they don't get the warning.
+      if (uint64_t{shadow_offset} + shadow_size <= shadow_buffer->size()) {
+        SendErrorMessage(
+            "performance warning: READ-usage buffer was read back without "
+            "waiting on a fence. This caused a graphics pipeline stall.",
+            0);
+      }
+    }
+  }
+
   int32_t shm_id = 0;
   unsigned int shm_offset = 0;
   base::span<uint8_t> span_buffer =
@@ -6878,7 +6945,7 @@ void GLES2Implementation::GetBufferSubDataCHROMIUM(GLenum target,
     return;
   }
 
-  UNSAFE_TODO(memcpy(data, span_buffer.data(), size));
+  dst.copy_from(span_buffer.first(dst.size()));
   mapped_memory_->Free(span_buffer.data());
 }
 
