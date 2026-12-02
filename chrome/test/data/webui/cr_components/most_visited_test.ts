@@ -21,7 +21,7 @@ import {assertDeepEquals, assertEquals, assertFalse, assertNotEquals, assertTrue
 import type {MetricsTracker} from 'chrome://webui-test/metrics_test_support.js';
 import {fakeMetricsPrivate} from 'chrome://webui-test/metrics_test_support.js';
 import {TestMock} from 'chrome://webui-test/test_mock.js';
-import {isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
+import {eventToPromise, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {$$, assertStyle, keydown} from './most_visited_test_support.js';
 
@@ -1524,8 +1524,11 @@ suite('Modification', () => {
               mostVisited.$.dialog.querySelector<CrButtonElement>(
                   '.action-button')!;
           assertFalse(actionButton.disabled);
+          // The dialog's 'close' event is dispatched asynchronously and resets
+          // the dialog URL, so wait for it before reopening the dialog.
+          const dialogClosed = eventToPromise('close', mostVisited.$.dialog);
           actionButton.click();
-          await microtasksFinished();
+          await dialogClosed;
           assertFalse(mostVisited.$.dialog.open);
 
           // Open edit dialog for the custom link (index 1).
