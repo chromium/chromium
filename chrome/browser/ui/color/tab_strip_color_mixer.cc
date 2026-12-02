@@ -239,6 +239,8 @@ void AddTabStripColorMixer(ui::ColorProvider* provider,
       kColorNewTabButtonInkDropFrameActive, std::ceil(0.14f * 255.0f));
   mixer[kColorTabStripControlButtonInkDropRippleFrameInactive] = ui::SetAlpha(
       kColorNewTabButtonInkDropFrameInactive, std::ceil(0.14f * 255.0f));
+  mixer[kColorTabstripScrollContainerShadow] = ui::SelectBasedOnDarkInput(
+      kColorTabBackgroundInactiveFrameActive, SK_ColorWHITE, SK_ColorBLACK);
 
   /* Vertical Tab Strip colors. */
   mixer[kColorVerticalTabStripShadow] =

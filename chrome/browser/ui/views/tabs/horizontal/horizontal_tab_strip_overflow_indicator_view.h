@@ -19,7 +19,7 @@ class HorizontalTabStripOverflowIndicatorView : public views::View {
   METADATA_HEADER(HorizontalTabStripOverflowIndicatorView, views::View)
 
  public:
-  static constexpr int kShadowThickness = 6;
+  static constexpr int kShadowThickness = 10;
   static int GetMaxOverlap();
   static int GetMaxTotalThickness();
 
