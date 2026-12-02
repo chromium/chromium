@@ -44,6 +44,7 @@ class WebDistillerViewerSource : public content::URLDataSource {
   WebDistillerViewerSource& operator=(const WebDistillerViewerSource&) = delete;
 
  private:
+  class ViewerWebContentsObserver;
   friend class WebDistillerViewerSourceTest;
 
   // The scheme this URLDataSource is hosted under.
