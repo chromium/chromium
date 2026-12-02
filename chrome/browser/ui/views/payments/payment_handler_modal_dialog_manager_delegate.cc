@@ -53,9 +53,19 @@ void PaymentHandlerModalDialogManagerDelegate::SetWebContentsBlocked(
     bool blocked) {
   DCHECK(web_contents);
   DCHECK_EQ(web_contents_, web_contents);
-  if (!blocked) {
-    web_contents->Focus();
+  if (blocked) {
+    return;
   }
+
+  // Only restore focus to the payment handler when its dialog is visible.
+  // Otherwise a payment handler whose dialog is hidden (e.g. because its tab
+  // is in the background) could take keyboard focus away from the tab the user
+  // is currently interacting with.
+  views::Widget* widget = host_view_ ? host_view_->GetWidget() : nullptr;
+  if (!widget || !widget->IsVisible()) {
+    return;
+  }
+  web_contents->Focus();
 }
 
 web_modal::WebContentsModalDialogHost*
