@@ -2,9 +2,15 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "chrome/browser/ui/read_anything/read_anything_omnibox_controller.h"
+
 #include <optional>
 
+#include "base/auto_reset.h"
+#include "base/check.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/time/time.h"
+#include "base/timer/timer.h"
 #include "chrome/browser/optimization_guide/optimization_guide_keyed_service.h"
 #include "chrome/browser/optimization_guide/optimization_guide_keyed_service_factory.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
@@ -98,20 +104,36 @@ class ReadAnythingOmniboxControllerTest
                         }).SetMustRemainVisible(false));
   }
 
+  ReadAnythingController* GetReadAnythingController(ui::TrackedElement* el) {
+    content::WebContents* contents =
+        InteractiveFeaturePromoTest::AsInstrumentedWebContents(el)
+            ->web_contents();
+    tabs::TabInterface* tab_interface =
+        browser()->GetTabStripModel()->GetTabForWebContents(contents);
+    CHECK(tab_interface);
+    auto* read_anything_controller =
+        ReadAnythingController::From(tab_interface);
+    CHECK(read_anything_controller);
+    return read_anything_controller;
+  }
+
   // Mimic dwelling on the current page for 4 seconds.
   auto MockDwellTime(ui::ElementIdentifier tab) {
     return InAnyContext(WithElement(tab, [this](ui::TrackedElement* el) {
-      content::WebContents* contents =
-          InteractiveFeaturePromoTest::AsInstrumentedWebContents(el)
-              ->web_contents();
-      tabs::TabInterface* tab_interface =
-          browser()->GetTabStripModel()->GetTabForWebContents(contents);
-      CHECK(tab_interface);
-      auto* read_anything_controller =
-          ReadAnythingController::From(tab_interface);
-      CHECK(read_anything_controller);
-      read_anything_controller->SetDwellTimeForTesting(base::TimeTicks::Now() -
-                                                       base::Seconds(4));
+      GetReadAnythingController(el)->SetDwellTimeForTesting(
+          base::TimeTicks::Now() - base::Seconds(4));
+    }));
+  }
+
+  auto FireDebounceTimer(ui::ElementIdentifier tab) {
+    return InAnyContext(WithElement(tab, [this](ui::TrackedElement* el) {
+      auto* omnibox_controller =
+          GetReadAnythingController(el)->omnibox_controller_for_testing();
+      CHECK(omnibox_controller);
+      base::OneShotTimer& timer =
+          omnibox_controller->GetDebounceTimerForTesting();
+      CHECK(timer.IsRunning());
+      timer.FireNow();
     }));
   }
 
@@ -120,6 +142,8 @@ class ReadAnythingOmniboxControllerTest
   GURL distillable_url_;
   GURL non_distillable_url_;
   base::test::ScopedFeatureList features_;
+  base::AutoReset<base::TimeDelta> debounce_delay_{
+      ReadAnythingOmniboxController::SetDebounceDelayForTesting(base::Days(1))};
   base::HistogramTester histogram_tester_;
 };
 
@@ -134,7 +158,8 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerTest,
       AddInstrumentedTab(kSecondTab, distillable_url_),
 
       // Select the second tab, wait for chip to show.
-      SelectTab(kTabStripElementId, 1), WaitForPageActionChipVisible(),
+      SelectTab(kTabStripElementId, 1), FireDebounceTimer(kSecondTab),
+      WaitForPageActionChipVisible(),
 
       // Select the first tab, wait for chip to hide.
       SelectTab(kTabStripElementId, 0), WaitForPageActionChipNotVisible());
@@ -146,8 +171,8 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerTest,
   RunTestSequence(
       InstrumentTab(kActiveTab),
       NavigateWebContents(kActiveTab, distillable_url_),
-      WaitForPageActionChipVisible(), InvokePageAction(),
-      WaitForPageActionChipNotVisible(),
+      FireDebounceTimer(kActiveTab), WaitForPageActionChipVisible(),
+      InvokePageAction(), WaitForPageActionChipNotVisible(),
       // Close RM so the omnibox chip can show again.
       Do([&]() {
         auto context = actions::ActionInvocationContext();
@@ -163,12 +188,13 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerTest,
 IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerTest,
                        ShowAndHideOmniboxAfterNavigation) {
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kActiveTab);
-  RunTestSequence(
-      InstrumentTab(kActiveTab),
-      NavigateWebContents(kActiveTab, distillable_url_),
-      WaitForWebContentsReady(kActiveTab), WaitForPageActionChipVisible(),
-      NavigateWebContents(kActiveTab, non_distillable_url_),
-      WaitForWebContentsReady(kActiveTab), WaitForPageActionChipNotVisible());
+  RunTestSequence(InstrumentTab(kActiveTab),
+                  NavigateWebContents(kActiveTab, distillable_url_),
+                  WaitForWebContentsReady(kActiveTab),
+                  FireDebounceTimer(kActiveTab), WaitForPageActionChipVisible(),
+                  NavigateWebContents(kActiveTab, non_distillable_url_),
+                  WaitForWebContentsReady(kActiveTab),
+                  WaitForPageActionChipNotVisible());
 }
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerTest,
@@ -177,8 +203,8 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerTest,
   RunTestSequence(InstrumentTab(kActiveTab),
                   NavigateWebContents(kActiveTab, distillable_url_),
                   WaitForWebContentsReady(kActiveTab),
-                  WaitForPageActionChipVisible(), InvokePageAction(),
-                  WaitForPageActionChipNotVisible());
+                  FireDebounceTimer(kActiveTab), WaitForPageActionChipVisible(),
+                  InvokePageAction(), WaitForPageActionChipNotVisible());
 }
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerTest,
@@ -192,7 +218,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerTest,
       AddInstrumentedTab(kSecondTab, distillable_url_),
 
       // Select the second tab, wait for promo to show.
-      SelectTab(kTabStripElementId, 1),
+      SelectTab(kTabStripElementId, 1), FireDebounceTimer(kSecondTab),
       WaitForPromo(feature_engagement::kIPHReadingModePageActionLabelFeature),
 
       // Select the first tab, wait for promo to hide.
@@ -207,6 +233,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerTest,
   RunTestSequence(
       InstrumentTab(kActiveTab),
       NavigateWebContents(kActiveTab, distillable_url_),
+      FireDebounceTimer(kActiveTab),
       // Show the Iph after navigating to a distillable domain.
       WaitForPromo(feature_engagement::kIPHReadingModePageActionLabelFeature),
       // Hide the Iph after navigating to a non-distillable domain.
@@ -222,7 +249,8 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerTest,
   RunTestSequence(
       InstrumentTab(kActiveTab),
       NavigateWebContents(kActiveTab, distillable_url_),
-      WaitForWebContentsReady(kActiveTab), WaitForPageActionChipVisible(),
+      WaitForWebContentsReady(kActiveTab), FireDebounceTimer(kActiveTab),
+      WaitForPageActionChipVisible(),
       WaitForPromo(feature_engagement::kIPHReadingModePageActionLabelFeature),
       InvokePageAction(),
       WaitForHide(

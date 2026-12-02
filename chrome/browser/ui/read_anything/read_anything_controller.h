@@ -244,6 +244,12 @@ class ReadAnythingController : public tabs::ContentsObservingTabFeature {
   // omnibox entry point.
   void SetDwellTimeForTesting(base::TimeTicks test_time);
 
+  // Returns the omnibox controller owned by this controller, or null if the
+  // omnibox entry point is not enabled for this tab.
+  ReadAnythingOmniboxController* omnibox_controller_for_testing() {
+    return omnibox_controller_.get();
+  }
+
   void OnSoftNavigation();
 
   // Called when the Reading Mode side panel entry is about to be hidden.

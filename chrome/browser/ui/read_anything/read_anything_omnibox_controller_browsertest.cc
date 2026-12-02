@@ -8,12 +8,15 @@
 #include <string_view>
 #include <vector>
 
+#include "base/auto_reset.h"
+#include "base/check.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/scoped_mock_time_message_loop_task_runner.h"
 #include "base/time/time.h"
+#include "base/timer/timer.h"
 #include "chrome/browser/optimization_guide/optimization_guide_keyed_service.h"
 #include "chrome/browser/optimization_guide/optimization_guide_keyed_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
@@ -82,7 +85,10 @@ class ReadAnythingOmniboxControllerTestBase
       public page_actions::PageActionObserver {
  public:
   ReadAnythingOmniboxControllerTestBase()
-      : PageActionObserver(kActionSidePanelShowReadAnything) {}
+      : PageActionObserver(kActionSidePanelShowReadAnything),
+        debounce_delay_(
+            ReadAnythingOmniboxController::SetDebounceDelayForTesting(
+                base::Days(1))) {}
 
   void TearDown() override {
     ReadAnythingEntryPointController::ResetCheckCountForTesting();
@@ -148,7 +154,24 @@ class ReadAnythingOmniboxControllerTestBase
     run_loop.Run();
   }
 
-  void WaitForDebounce() { WaitForDuration(base::Seconds(1)); }
+  ReadAnythingOmniboxController* GetOmniboxController(
+      tabs::TabInterface* tab = nullptr) {
+    if (!tab) {
+      tab = browser()->GetActiveTabInterface();
+    }
+    auto* controller = ReadAnythingController::From(tab);
+    CHECK(controller);
+    auto* omnibox_controller = controller->omnibox_controller_for_testing();
+    CHECK(omnibox_controller);
+    return omnibox_controller;
+  }
+
+  void FireDebounceTimer() {
+    base::OneShotTimer& timer =
+        GetOmniboxController()->GetDebounceTimerForTesting();
+    CHECK(timer.IsRunning());
+    timer.FireNow();
+  }
 
   // Shows the entry point on the first of two tabs with `dwell` already
   // counted.
@@ -157,6 +180,7 @@ class ReadAnythingOmniboxControllerTestBase
     browser()->GetTabStripModel()->ActivateTabAt(0);
     RegisterPageActionObserver();
     NavigateToDistillablePage();
+    FireDebounceTimer();
     WaitForPageActionShowing(true);
     MockDwellTime(dwell);
   }
@@ -226,6 +250,7 @@ class ReadAnythingOmniboxControllerTestBase
   }
 
  private:
+  base::AutoReset<base::TimeDelta> debounce_delay_;
   gfx::AnimationTestApi::RenderModeResetter rich_animations_;
 };
 
@@ -251,6 +276,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
                        PrimaryPageChanged_ShowsChipOnDistillablePage) {
   RegisterPageActionObserver();
   NavigateToDistillablePage();
+  FireDebounceTimer();
   WaitForPageActionShowing(true);
 }
 
@@ -259,12 +285,14 @@ IN_PROC_BROWSER_TEST_F(
     PrimaryPageChanged_ShowsIconOnDistillablePageAfterIgnoredManyTimes) {
   RegisterPageActionObserver();
   NavigateToDistillablePage();
+  FireDebounceTimer();
   WaitForChipShowing(true);
   browser()->GetProfile()->GetPrefs()->SetInteger(
       prefs::kAccessibilityReadAnythingOmniboxChipIgnoredCount, 5);
 
   MockLongDwellTime();
   NavigateToDistillablePage();
+  FireDebounceTimer();
 
   WaitForPageActionShowing(true);
   EXPECT_FALSE(GetCurrentPageActionState().chip_showing);
@@ -275,24 +303,28 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
   RegisterPageActionObserver();
   // 1st page: chip is expanded.
   NavigateToDistillablePage();
+  FireDebounceTimer();
   WaitForChipShowing(true);
   EXPECT_EQ(GetOmniboxIgnoredCount(), 0);
 
   // 2nd page: chip is expanded.
   MockLongDwellTime();
   NavigateToDistillablePage();
+  FireDebounceTimer();
   WaitForChipShowing(true);
   EXPECT_EQ(GetOmniboxIgnoredCount(), 1);
 
   // 3rd page: chip is expanded.
   MockLongDwellTime();
   NavigateToDistillablePage();
+  FireDebounceTimer();
   WaitForChipShowing(true);
   EXPECT_EQ(GetOmniboxIgnoredCount(), 2);
 
   // 4th page: chip should collapse (icon only, chip not showing).
   MockLongDwellTime();
   NavigateToDistillablePage();
+  FireDebounceTimer();
   WaitForPageActionShowing(true);
   EXPECT_FALSE(GetCurrentPageActionState().chip_showing);
   EXPECT_EQ(GetOmniboxIgnoredCount(), 3);
@@ -302,6 +334,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
                        PrimaryPageChanged_HidesBeforeCheckCompletes) {
   RegisterPageActionObserver();
   NavigateToDistillablePage();
+  FireDebounceTimer();
   WaitForPageActionShowing(true);
   auto* const user_ed = BrowserUserEducationInterface::From(browser());
   ASSERT_TRUE(base::test::RunUntil([&]() {
@@ -324,11 +357,13 @@ IN_PROC_BROWSER_TEST_F(
   ukm::TestAutoSetUkmRecorder ukm_recorder;
   RegisterPageActionObserver();
   NavigateToDistillablePage();
+  FireDebounceTimer();
   WaitForChipShowing(true);
 
   // Use a different URL so the page action metrics see a new page.
   NavigateToDistillablePage("/long_text_page.html?page=2");
   ExpectPageActionStateImmediate(false);
+  FireDebounceTimer();
   WaitForChipShowing(true);
 
   // Navigate away so the second page logs its UKM.
@@ -361,6 +396,7 @@ IN_PROC_BROWSER_TEST_F(
     PrimaryPageChanged_CollapsingChipDoesNotRecordShownOnNewPage) {
   RegisterPageActionObserver();
   NavigateToDistillablePage();
+  FireDebounceTimer();
   WaitForChipShowing(true);
   // The next ignore collapses the chip.
   browser()->GetProfile()->GetPrefs()->SetInteger(
@@ -380,6 +416,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
                        PrimaryPageChanged_HidesOnNonHttp) {
   RegisterPageActionObserver();
   NavigateToDistillablePage();
+  FireDebounceTimer();
   WaitForPageActionShowing(true);
 
   EXPECT_TRUE(NavigateToURL(browser(), GURL(url::kAboutBlankURL)));
@@ -391,6 +428,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
                        PrimaryPageChanged_HidesOnKnownPoorlyDistilledSites) {
   RegisterPageActionObserver();
   NavigateToDistillablePage();
+  FireDebounceTimer();
   WaitForPageActionShowing(true);
 
   EXPECT_TRUE(NavigateToURL(browser(), GURL("https://www.youtube.com")));
@@ -408,6 +446,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
   // Show the omnibox chip on this page and dwell on it for long enough. The
   // ignored count is still 0.
   NavigateToDistillablePage();
+  FireDebounceTimer();
   WaitForPageActionShowing(true);
   MockLongDwellTime();
   EXPECT_EQ(GetOmniboxIgnoredCount(), 0);
@@ -468,6 +507,7 @@ IN_PROC_BROWSER_TEST_F(
 
   // Mimic a long delay before the entry point is shown, e.g. a slow page load.
   MockLongDwellTime();
+  FireDebounceTimer();
   WaitForPageActionShowing(true);
 
   // The entry point was only briefly shown, so it wasn't ignored.
@@ -510,6 +550,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
   base::HistogramTester histogram_tester;
   RegisterPageActionObserver();
   NavigateToDistillablePage();
+  FireDebounceTimer();
   WaitForPageActionShowing(true);
 
   EXPECT_TRUE(NavigateToURL(browser(), GURL("https://www.youtube.com")));
@@ -538,13 +579,20 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
   ReadAnythingEntryPointController::ResetCheckCountForTesting();
 
   NavigateToDistillablePage();
-  WaitForDebounce();
+  if (base::OneShotTimer& timer =
+          GetOmniboxController()->GetDebounceTimerForTesting();
+      timer.IsRunning()) {
+    timer.FireNow();
+  }
   ExpectPageActionStateImmediate(false);
   EXPECT_EQ(ReadAnythingEntryPointController::CheckCountForTesting(), 0);
 }
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
                        PageChangeWithLoadingIsDebounced) {
+  const base::AutoReset<base::TimeDelta> debounce_delay =
+      ReadAnythingOmniboxController::SetDebounceDelayForTesting(
+          ReadAnythingOmniboxController::kDebounceDelay);
   base::ScopedMockTimeMessageLoopTaskRunner mocked_task_runner;
 
   // Navigate to a new page.
@@ -590,6 +638,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
 
   // After the last switch, wait until the page action shows. It should have
   // only shown once despite foregrounding the distillable page several times.
+  FireDebounceTimer();
   WaitForPageActionShowing(true);
   EXPECT_EQ(ReadAnythingEntryPointController::CheckCountForTesting(), 1);
 }
@@ -598,6 +647,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
                        TabForegroundedDoesNotCheckIfAlreadyChecked) {
   RegisterPageActionObserver();
   NavigateToDistillablePage();
+  FireDebounceTimer();
   WaitForPageActionShowing(true);
   EXPECT_GT(ReadAnythingEntryPointController::CheckCountForTesting(), 0);
   ReadAnythingEntryPointController::ResetCheckCountForTesting();
@@ -609,6 +659,8 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
   browser()->GetTabStripModel()->ActivateTabAt(1);
   browser()->GetTabStripModel()->ActivateTabAt(0);
 
+  EXPECT_FALSE(
+      GetOmniboxController()->GetDebounceTimerForTesting().IsRunning());
   EXPECT_EQ(ReadAnythingEntryPointController::CheckCountForTesting(), 0);
 }
 
@@ -622,26 +674,31 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
   // Switch to tab 1.
   chrome::NewTab(browser(), NewTabTypes::kNoUserAction);
   browser()->GetTabStripModel()->ActivateTabAt(1);
-  WaitForDebounce();
   ReadAnythingEntryPointController::ResetCheckCountForTesting();
 
   // Switch back to tab 0 where RM should still be open. After it loads and
   // debounces, no checks should run.
   browser()->GetTabStripModel()->ActivateTabAt(0);
   VerifyUIState();
-  WaitForDebounce();
+  EXPECT_FALSE(
+      GetOmniboxController()->GetDebounceTimerForTesting().IsRunning());
   EXPECT_EQ(ReadAnythingEntryPointController::CheckCountForTesting(), 0);
 }
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
                        TabBackgrounded_DoesNotCheck) {
   NavigateToDistillablePage();
+  EXPECT_TRUE(GetOmniboxController()->GetDebounceTimerForTesting().IsRunning());
   ReadAnythingEntryPointController::ResetCheckCountForTesting();
 
+  tabs::TabInterface* backgrounded_tab =
+      browser()->GetTabStripModel()->GetActiveTab();
   chrome::NewTab(browser(), NewTabTypes::kNoUserAction);
   browser()->GetTabStripModel()->ActivateTabAt(1);
-  WaitForDebounce();
 
+  EXPECT_FALSE(GetOmniboxController(backgrounded_tab)
+                   ->GetDebounceTimerForTesting()
+                   .IsRunning());
   EXPECT_EQ(ReadAnythingEntryPointController::CheckCountForTesting(), 0);
 }
 
@@ -650,6 +707,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
   base::HistogramTester histogram_tester;
   RegisterPageActionObserver();
   NavigateToDistillablePage();
+  FireDebounceTimer();
   WaitForPageActionShowing(true);
 
   chrome::NewTab(browser(), NewTabTypes::kNoUserAction);
@@ -664,6 +722,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
   chrome::NewTab(browser(), NewTabTypes::kNoUserAction);
   RegisterPageActionObserver();
   NavigateToDistillablePage();
+  FireDebounceTimer();
   WaitForPageActionShowing(true);
   MockLongDwellTime();
 
@@ -678,6 +737,7 @@ IN_PROC_BROWSER_TEST_F(
   chrome::NewTab(browser(), NewTabTypes::kNoUserAction);
   RegisterPageActionObserver();
   NavigateToDistillablePage();
+  FireDebounceTimer();
   WaitForChipShowing(true);
   browser()->GetProfile()->GetPrefs()->SetInteger(
       prefs::kAccessibilityReadAnythingOmniboxChipIgnoredCount, 5);
@@ -692,6 +752,7 @@ IN_PROC_BROWSER_TEST_F(
   chrome::NewTab(browser(), NewTabTypes::kNoUserAction);
   RegisterPageActionObserver();
   NavigateToDistillablePage();
+  FireDebounceTimer();
   WaitForPageActionShowing(true);
   EXPECT_FALSE(GetCurrentPageActionState().chip_showing);
 }
@@ -713,6 +774,7 @@ IN_PROC_BROWSER_TEST_F(
   chrome::NewTab(browser(), NewTabTypes::kNoUserAction);
   RegisterPageActionObserver();
   NavigateToDistillablePage();
+  FireDebounceTimer();
   WaitForPageActionShowing(true);
   MockLongDwellTime();
 
@@ -737,6 +799,7 @@ IN_PROC_BROWSER_TEST_F(
   chrome::NewTab(browser(), NewTabTypes::kNoUserAction);
   RegisterPageActionObserver();
   NavigateToDistillablePage();
+  FireDebounceTimer();
   WaitForPageActionShowing(true);
   MockShortDwellTime();
 
@@ -750,6 +813,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
   chrome::NewTab(browser(), NewTabTypes::kNoUserAction);
   RegisterPageActionObserver();
   NavigateToDistillablePage();
+  FireDebounceTimer();
   WaitForPageActionShowing(true);
   MockLongDwellTime();
   OpenRMWithOmnibox();
@@ -796,6 +860,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
       ->UpdatePinnedState(kActionSidePanelShowReadAnything, true);
 
   NavigateToDistillablePage();
+  FireDebounceTimer();
   WaitForShowArticleDecision(histogram_tester);
   ExpectPageActionStateImmediate(false);
 
@@ -814,6 +879,7 @@ IN_PROC_BROWSER_TEST_F(
   // Suppress page actions after navigation before the 1s debounce fires.
   page_actions::PageActionController::From(browser()->GetActiveTabInterface())
       ->SetShouldHidePageActions(true);
+  FireDebounceTimer();
   WaitForShowArticleDecision(histogram_tester);
   ExpectPageActionStateImmediate(false);
 
@@ -827,6 +893,7 @@ IN_PROC_BROWSER_TEST_F(
     PrimaryPageChanged_DoesNotUpdateIgnoredCountIfOmniboxUsed) {
   RegisterPageActionObserver();
   NavigateToDistillablePage();
+  FireDebounceTimer();
   WaitForPageActionShowing(true);
   MockLongDwellTime();
   OpenRMWithOmnibox();
@@ -849,6 +916,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
   chrome::NewTab(browser(), NewTabTypes::kNoUserAction);
   RegisterPageActionObserver();
   NavigateToDistillablePage();
+  FireDebounceTimer();
   WaitForPageActionShowing(true);
 
   browser()->GetTabStripModel()->GetActiveTab()->Close();
@@ -862,18 +930,25 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
   base::HistogramTester histogram_tester;
   RegisterPageActionObserver();
   NavigateToDistillablePage();
+  FireDebounceTimer();
 
   // The IPH should show once the page action shows.
   WaitForPageActionShowing(true);
+  auto* omnibox_controller = GetOmniboxController();
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return omnibox_controller->GetIphResponseTimerForTesting().IsRunning();
+  }));
+  EXPECT_EQ(
+      omnibox_controller->GetIphResponseTimerForTesting().GetCurrentDelay(),
+      ReadAnythingOmniboxController::kIphResponseTimeout);
 
   // It shouldn't be logged right away.
   histogram_tester.ExpectTotalCount(
       "Accessibility.ReadAnything.OpenedAfterOmniboxIPH", 0);
   // After a timeout, the IPH will disappear and this will be logged.
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return histogram_tester.GetBucketCount(
-               "Accessibility.ReadAnything.OpenedAfterOmniboxIPH", false) == 1;
-  }));
+  omnibox_controller->GetIphResponseTimerForTesting().FireNow();
+  histogram_tester.ExpectUniqueSample(
+      "Accessibility.ReadAnything.OpenedAfterOmniboxIPH", false, 1);
 }
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
@@ -881,6 +956,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
   base::HistogramTester histogram_tester;
   RegisterPageActionObserver();
   NavigateToDistillablePage();
+  FireDebounceTimer();
   WaitForPageActionShowing(true);
 
   OpenRMWithOmnibox();
@@ -905,6 +981,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
   base::HistogramTester histogram_tester;
   RegisterPageActionObserver();
   NavigateToDistillablePage();
+  FireDebounceTimer();
   WaitForPageActionShowing(true);
 
   Activate(SidePanelOpenTrigger::kReadAnythingOmniboxChip);
@@ -919,6 +996,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
   base::HistogramTester histogram_tester;
   RegisterPageActionObserver();
   NavigateToDistillablePage();
+  FireDebounceTimer();
   WaitForPageActionShowing(true);
 
   Activate(SidePanelOpenTrigger::kReadAnythingContextMenu);
@@ -933,6 +1011,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
   base::HistogramTester histogram_tester;
   RegisterPageActionObserver();
   NavigateToDistillablePage();
+  FireDebounceTimer();
   WaitForPageActionShowing(true);
 
   Activate(SidePanelOpenTrigger::kReadAnythingTogglePresentationButton);
@@ -945,6 +1024,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
                        Activate_HidesOmniboxImmediately) {
   RegisterPageActionObserver();
   NavigateToDistillablePage();
+  FireDebounceTimer();
   WaitForPageActionShowing(true);
 
   Activate(SidePanelOpenTrigger::kReadAnythingTogglePresentationButton);
@@ -969,6 +1049,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
                        DeactivateByUser_DoesNotShowIph) {
   RegisterPageActionObserver();
   NavigateToDistillablePage();
+  FireDebounceTimer();
   WaitForPageActionShowing(true);
   auto* const user_ed = BrowserUserEducationInterface::From(browser());
   ReadAnythingEntryPointController::ShowUI(
@@ -996,6 +1077,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
   // a page that isn't distillable. Let it finish on a distillable page first,
   // so that it can't race the side panel's close below.
   NavigateToDistillablePage();
+  FireDebounceTimer();
   WaitForPageActionShowing(true);
   ReadAnythingEntryPointController::ShowUI(
       browser(), ReadAnythingOpenTrigger::kOmniboxChip,
@@ -1018,6 +1100,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
                        DeactivateSidePanelByUser_RestartsDwellTime) {
   RegisterPageActionObserver();
   NavigateToDistillablePage();
+  FireDebounceTimer();
   WaitForPageActionShowing(true);
   MockLongDwellTime();
 
@@ -1052,6 +1135,7 @@ IN_PROC_BROWSER_TEST_F(
   auto* side_panel_ui = SidePanelUI::From(browser());
   RegisterPageActionObserver();
   NavigateToDistillablePage();
+  FireDebounceTimer();
   WaitForPageActionShowing(true);
 
   // Switching tabs during the close animation doesn't show the entry point on
@@ -1095,6 +1179,7 @@ IN_PROC_BROWSER_TEST_F(
   auto* side_panel_ui = SidePanelUI::From(browser());
   RegisterPageActionObserver();
   NavigateToDistillablePage();
+  FireDebounceTimer();
   WaitForPageActionShowing(true);
 
   // Navigating during the close animation doesn't show the entry point on the
@@ -1145,6 +1230,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
                        OnDiscardContents_ResetsState) {
   RegisterPageActionObserver();
   NavigateToDistillablePage();
+  FireDebounceTimer();
   WaitForPageActionShowing(true);
 
   // Switch to a new tab to background the first tab, so it can be discarded.
@@ -1172,5 +1258,6 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingOmniboxControllerBrowserTest,
   // We need to navigate to a distillable page again because the discarded tab
   // starts at about:blank or similar.
   NavigateToDistillablePage();
+  FireDebounceTimer();
   WaitForPageActionShowing(true);
 }

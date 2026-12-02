@@ -240,6 +240,7 @@ source_set("interactive_ui_tests") {
   ]
 
   deps = [
+    ":impl",
     ":read_anything",
     "//base",
     "//base/test:test_support",

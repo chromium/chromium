@@ -4,11 +4,15 @@
 
 #include "chrome/browser/ui/read_anything/read_anything_entry_point_controller.h"
 
+#include "base/auto_reset.h"
+#include "base/check.h"
 #include "base/command_line.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
+#include "base/time/time.h"
+#include "base/timer/timer.h"
 #include "chrome/browser/optimization_guide/mock_optimization_guide_keyed_service.h"
 #include "chrome/browser/optimization_guide/optimization_guide_keyed_service.h"
 #include "chrome/browser/optimization_guide/optimization_guide_keyed_service_factory.h"
@@ -23,6 +27,7 @@
 #include "chrome/browser/ui/page_action/page_action_triggers.h"
 #include "chrome/browser/ui/read_anything/read_anything_controller.h"
 #include "chrome/browser/ui/read_anything/read_anything_enums.h"
+#include "chrome/browser/ui/read_anything/read_anything_omnibox_controller.h"
 #include "chrome/browser/ui/read_anything/read_anything_prefs.h"
 #include "chrome/browser/ui/side_panel/side_panel_action_callback.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
@@ -280,11 +285,26 @@ class ReadAnythingEntryPointControllerOmniboxBrowserTest
             {feature_engagement::kIPHReadingModePageActionLabelFeature})),
         test_min_pdf_text_length_for_omnibox_(
             ReadAnythingEntryPointController::SetMinPdfTextLengthForTesting(
-                500)) {
+                500)),
+        debounce_delay_(
+            ReadAnythingOmniboxController::SetDebounceDelayForTesting(
+                base::Days(1))) {
     scoped_feature_list_.InitWithFeatures(
         {features::kReadAnythingOmniboxChip,
          feature_engagement::kIPHReadingModePageActionLabelFeature},
         {});
+  }
+
+  void FireDebounceTimer() {
+    auto* controller =
+        ReadAnythingController::From(browser()->GetActiveTabInterface());
+    CHECK(controller);
+    auto* omnibox_controller = controller->omnibox_controller_for_testing();
+    CHECK(omnibox_controller);
+    base::OneShotTimer& timer =
+        omnibox_controller->GetDebounceTimerForTesting();
+    CHECK(timer.IsRunning());
+    timer.FireNow();
   }
 
   void ShowPageActionPromo() {
@@ -322,6 +342,7 @@ class ReadAnythingEntryPointControllerOmniboxBrowserTest
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
   base::AutoReset<size_t> test_min_pdf_text_length_for_omnibox_;
+  base::AutoReset<base::TimeDelta> debounce_delay_;
 };
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingEntryPointControllerOmniboxBrowserTest,
@@ -464,6 +485,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingEntryPointControllerOmniboxBrowserTest,
           url, optimization_guide::proto::READER_MODE_ELIGIBLE,
           std::optional<optimization_guide::OptimizationMetadata>());
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+  FireDebounceTimer();
   VerifyPageActionIsShowing(true);
   VerifyChipIsShowing(true);
 
@@ -491,6 +513,7 @@ IN_PROC_BROWSER_TEST_F(
           url, optimization_guide::proto::READER_MODE_ELIGIBLE,
           std::optional<optimization_guide::OptimizationMetadata>());
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+  FireDebounceTimer();
   VerifyPageActionIsShowing(true);
   VerifyChipIsShowing(false);
 
@@ -518,6 +541,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingEntryPointControllerOmniboxBrowserTest,
           url, optimization_guide::proto::READER_MODE_ELIGIBLE,
           std::optional<optimization_guide::OptimizationMetadata>());
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+  FireDebounceTimer();
   VerifyPageActionIsShowing(true);
   VerifyChipIsShowing(false);
 
@@ -833,6 +857,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingEntryPointControllerOmniboxBrowserTest,
           url, optimization_guide::proto::READER_MODE_ELIGIBLE,
           std::optional<optimization_guide::OptimizationMetadata>());
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+  FireDebounceTimer();
   VerifyChipIsShowing(true);
   browser()->GetProfile()->GetPrefs()->SetInteger(
       prefs::kAccessibilityReadAnythingOmniboxChipIgnoredCount, 2);
