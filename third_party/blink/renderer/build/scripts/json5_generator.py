@@ -56,12 +56,21 @@ default_metadata or an exception raised.
 
 import argparse
 import copy
-import json5
 import os
 import os.path
 import re
+import sys
 
-from blinkbuild.name_style_converter import NameStyleConverter
+# Needed when run without run_with_pythonpath.py (e.g. from a .pyz).
+sys.path.insert(
+    1,
+    os.path.join(
+        os.path.dirname(__file__), '..', '..', '..', '..', 'pyjson5', 'src'
+    ),
+)
+import json5  # noqa: E402
+
+from blinkbuild.name_style_converter import NameStyleConverter  # noqa: E402
 
 
 def _merge_doc(doc, doc2):

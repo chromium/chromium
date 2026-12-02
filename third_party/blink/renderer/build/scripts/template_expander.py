@@ -27,8 +27,13 @@
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 import os
+import sys
 
-import jinja2
+# Needed when run without run_with_pythonpath.py (e.g. from a .pyz).
+sys.path.insert(
+    1, os.path.join(os.path.dirname(__file__), '..', '..', '..', '..')
+)
+import jinja2  # noqa: E402
 
 
 def apply_template(

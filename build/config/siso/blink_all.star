@@ -50,6 +50,13 @@ def __step_config(ctx, step_config):
                 "remote_command": platform.remote_python_bin,
             },
             {
+                "name": "blink/build_scripts",
+                "command_prefix": platform.python_bin + " obj/third_party/blink/renderer/build/scripts/",
+                "remote": remote_run,
+                "timeout": "2m",
+                "remote_command": platform.remote_python_bin,
+            },
+            {
                 "name": "blink/build_web_idl_database",
                 "command_prefix": platform.python_bin + " obj/third_party/blink/renderer/bindings/scripts/build_web_idl_database.pyz",
                 "remote": remote_run,

@@ -1,0 +1,35 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+import("//build/config/python.gni")
+import("//third_party/blink/renderer/build/scripts/scripts.gni")
+
+visibility = [ "//third_party/blink/renderer/*" ]
+
+# Use python_binary (which pre-compiles .pyc files) for scripts that are run by
+# multiple actions.
+python_binary("make_element_factory") {
+  script = "make_element_factory.py"
+  inputs = make_qualified_names_py_files
+}
+
+python_binary("make_element_type_helpers") {
+  script = "make_element_type_helpers.py"
+  inputs = make_qualified_names_py_files
+}
+
+python_binary("make_event_factory") {
+  script = "make_event_factory.py"
+  inputs = json5_generator_py_files
+}
+
+python_binary("make_names") {
+  script = "make_names.py"
+  inputs = make_names_py_files
+}
+
+python_binary("make_qualified_names") {
+  script = "make_qualified_names.py"
+  inputs = make_qualified_names_py_files
+}
