@@ -5,9 +5,22 @@
 #import "ios/web/extension/gpc_web_extension/gpc_web_extension.h"
 
 #import "base/apple/bundle_locations.h"
+#import "base/debug/dump_without_crashing.h"
 #import "base/no_destructor.h"
 
 namespace web {
+
+namespace {
+
+// Returns the URL to the bundled GPC web extension resources directory.
+NSURL* GetGPCExtensionURL() {
+  NSString* resource_path = base::apple::FrameworkBundle().resourcePath;
+  NSString* path = [resource_path
+      stringByAppendingPathComponent:@"web_extensions/gpc_web_extension"];
+  return [NSURL fileURLWithPath:path isDirectory:YES];
+}
+
+}  // namespace
 
 // static
 GPCWebExtension* GPCWebExtension::GetInstance() {
@@ -15,15 +28,15 @@ GPCWebExtension* GPCWebExtension::GetInstance() {
   return instance.get();
 }
 
-GPCWebExtension::GPCWebExtension() = default;
+GPCWebExtension::GPCWebExtension() : WebExtension(GetGPCExtensionURL()) {}
 
 GPCWebExtension::~GPCWebExtension() = default;
 
-NSURL* GPCWebExtension::GetExtensionURL() const {
-  NSString* resource_path = [base::apple::FrameworkBundle() resourcePath];
-  NSString* path = [resource_path
-      stringByAppendingPathComponent:@"web_extensions/gpc_web_extension"];
-  return [NSURL fileURLWithPath:path isDirectory:YES];
+void GPCWebExtension::OnExtensionLoadComplete(bool success, NSError* error) {
+  if (!success) {
+    base::debug::DumpWithoutCrashing();
+  }
+  WebExtension::OnExtensionLoadComplete(success, error);
 }
 
 }  // namespace web

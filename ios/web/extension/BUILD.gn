@@ -9,7 +9,7 @@ source_set("extension") {
   ]
 
   deps = [
-    ":built_in_web_extension",
+    ":web_extension",
     "//base",
     "//ios/web/extension/gpc_web_extension",
     "//ios/web/public",
@@ -22,10 +22,10 @@ source_set("extension") {
   ]
 }
 
-source_set("built_in_web_extension") {
+source_set("web_extension") {
   sources = [
-    "built_in_web_extension.h",
-    "built_in_web_extension.mm",
+    "web_extension.h",
+    "web_extension.mm",
   ]
 
   deps = [ "//base" ]
@@ -39,13 +39,13 @@ source_set("built_in_web_extension") {
 source_set("unittests") {
   testonly = true
   sources = [
-    "built_in_web_extension_unittest.mm",
     "extension_controller_impl_unittest.mm",
+    "web_extension_unittest.mm",
   ]
 
   deps = [
-    ":built_in_web_extension",
     ":extension",
+    ":web_extension",
     "//base",
     "//base/test:test_support",
     "//ios/web/extension/gpc_web_extension",

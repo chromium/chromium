@@ -20,6 +20,16 @@ class ExtensionControllerImplTest : public WebTest {
  public:
   ExtensionControllerImplTest() = default;
   ~ExtensionControllerImplTest() override = default;
+
+ protected:
+  bool LoadTrustedExtension(ExtensionControllerImpl* impl,
+                            WKWebExtension* wk_extension,
+                            NSArray<NSString*>* restrict_to_url_patterns,
+                            bool allow_in_off_the_record)
+      API_AVAILABLE(ios(18.4)) {
+    return impl->LoadTrustedExtension(wk_extension, restrict_to_url_patterns,
+                                      allow_in_off_the_record);
+  }
 };
 
 // Tests that a newly created ExtensionController has no built-in extension
@@ -100,6 +110,69 @@ API_AVAILABLE(ios(18.4)) {
   controller->UnloadBuiltInExtension(BuiltInExtension::kGPC,
                                      unload_future.GetCallback());
   EXPECT_TRUE(unload_future.Get());
+}
+
+// Tests that loading `BuiltInExtension::kGPCTest` scopes host access to the
+// test match pattern.
+TEST_F(ExtensionControllerImplTest, TestLoadGPCTestRestrictsMatchPatterns)
+API_AVAILABLE(ios(18.4)) {
+  std::unique_ptr<ExtensionController> controller =
+      ExtensionController::Create();
+  ASSERT_TRUE(controller);
+
+  base::test::TestFuture<bool> load_future;
+  controller->LoadBuiltInExtension(BuiltInExtension::kGPCTest,
+                                   load_future.GetCallback());
+  ASSERT_TRUE(load_future.Get());
+
+  auto* impl = static_cast<ExtensionControllerImpl*>(controller.get());
+  WKWebExtension* wk_extension =
+      GPCWebExtension::GetInstance()->GetWKWebExtension();
+  ASSERT_NE(nil, wk_extension);
+  WKWebExtensionContext* context = [impl->GetWKWebExtensionController()
+      extensionContextForExtension:wk_extension];
+  ASSERT_NE(nil, context);
+  EXPECT_TRUE([context
+      hasAccessToURL:[NSURL
+                         URLWithString:@"https://browsingtest.appspot.com/"]]);
+  EXPECT_FALSE(
+      [context hasAccessToURL:[NSURL URLWithString:@"https://example.com/"]]);
+}
+
+// Tests that `LoadTrustedExtension` with `restrict_to_url_patterns` grants
+// only the specified match pattern and respects `allow_in_off_the_record =
+// false`.
+TEST_F(ExtensionControllerImplTest,
+       TestLoadTrustedExtensionRestrictsPatternsAndNoPrivateData)
+API_AVAILABLE(ios(18.4)) {
+  base::test::TestFuture<WKWebExtension*> extension_future;
+  GPCWebExtension::GetInstance()->CreateWKWebExtension(
+      extension_future.GetCallback());
+  WKWebExtension* wk_extension = extension_future.Get();
+  ASSERT_NE(nil, wk_extension);
+
+  std::unique_ptr<ExtensionController> controller =
+      ExtensionController::Create();
+  ASSERT_TRUE(controller);
+  auto* impl = static_cast<ExtensionControllerImpl*>(controller.get());
+
+  EXPECT_TRUE(LoadTrustedExtension(impl, wk_extension,
+                                   @[ @"https://example.com/*" ],
+                                   /*allow_in_off_the_record=*/false));
+  WKWebExtensionContext* context = [impl->GetWKWebExtensionController()
+      extensionContextForExtension:wk_extension];
+  ASSERT_NE(nil, context);
+  EXPECT_FALSE(context.hasAccessToPrivateData);
+  ASSERT_EQ(1u, context.grantedPermissionMatchPatterns.count);
+  WKWebExtensionMatchPattern* granted_pattern =
+      context.grantedPermissionMatchPatterns.allKeys.firstObject;
+  EXPECT_NSEQ(@"https://example.com/*", granted_pattern.string);
+  EXPECT_FALSE(granted_pattern.matchesAllURLs);
+  EXPECT_TRUE(
+      [context hasAccessToURL:[NSURL URLWithString:@"https://example.com/"]]);
+  EXPECT_FALSE([context
+      hasAccessToURL:[NSURL
+                         URLWithString:@"https://browsingtest.appspot.com/"]]);
 }
 
 }  // namespace web

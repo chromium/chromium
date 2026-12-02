@@ -390,7 +390,7 @@ API_AVAILABLE(ios(18.4)) {
   task_environment_.AdvanceClock(base::Seconds(3));
 
   // Queue the load completion with a `PostTask`, matching
-  // `BuiltInWebExtension::CreateWKWebExtension` behavior.
+  // `WebExtension::CreateWKWebExtension` behavior.
   raw_fake_controller->CompleteLoadAsync(/*success=*/true);
 
   base::test::TestFuture<void> future;

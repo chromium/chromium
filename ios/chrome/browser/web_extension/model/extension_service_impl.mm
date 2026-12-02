@@ -186,7 +186,7 @@ void ExtensionServiceImpl::LoadExtension(web::BuiltInExtension extension) {
   // blocked for longer than `kExtensionLoadingTimeout` before spinning the
   // run loop, both the native `WKWebExtension` completion (dispatched on the
   // main queue) and `loading_timer_` may become ready in the same run loop
-  // turn. Because `BuiltInWebExtension::CreateWKWebExtension` wraps its
+  // turn. Because `WebExtension::CreateWKWebExtension` wraps its
   // completion in one `BindPostTask`, using two `PostTask` hops here ensures
   // that an already-ready extension load completion executes and cancels
   // `loading_timer_` (or clears `is_monitoring_loading_`) before

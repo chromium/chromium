@@ -39,6 +39,21 @@ class API_AVAILABLE(ios(18.4)) ExtensionControllerImpl
   WKWebExtensionController* GetWKWebExtensionController() const;
 
  private:
+  friend class ExtensionControllerImplTest;
+
+  // Creates and configures a `WKWebExtensionContext` for a trusted
+  // `wk_extension`, granting all requested permissions upfront without user
+  // prompting, and loads it into `extension_controller_`. Must not be used for
+  // untrusted or user-installable extensions. If `restrict_to_url_patterns` is
+  // non-nil, it must be non-empty (`CHECK`ed), and grants only those
+  // WebExtension match pattern strings (passed to `WKWebExtensionMatchPattern`,
+  // e.g., `"https://example.com/*"`); every pattern string must be valid
+  // (`CHECK`ed). If nil, grants all match patterns requested by
+  // `wk_extension`'s manifest. Returns false if loading fails.
+  bool LoadTrustedExtension(WKWebExtension* wk_extension,
+                            NSArray<NSString*>* restrict_to_url_patterns,
+                            bool allow_in_off_the_record);
+
   // Called when the WKWebExtension has been created.
   void OnBuiltInWebExtensionCreated(BuiltInExtension extension,
                                     base::OnceCallback<void(bool)> callback,

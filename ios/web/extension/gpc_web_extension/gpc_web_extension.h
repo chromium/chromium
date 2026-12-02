@@ -8,13 +8,13 @@
 #import <Foundation/Foundation.h>
 
 #import "base/no_destructor.h"
-#import "ios/web/extension/built_in_web_extension.h"
+#import "ios/web/extension/web_extension.h"
 
 namespace web {
 
 // Singleton object managing the bundled Global Privacy Control (GPC)
 // `WKWebExtension` instance.
-class API_AVAILABLE(ios(18.4)) GPCWebExtension : public BuiltInWebExtension {
+class API_AVAILABLE(ios(18.4)) GPCWebExtension : public WebExtension {
  public:
   // Returns the singleton instance.
   static GPCWebExtension* GetInstance();
@@ -22,8 +22,9 @@ class API_AVAILABLE(ios(18.4)) GPCWebExtension : public BuiltInWebExtension {
   GPCWebExtension(const GPCWebExtension&) = delete;
   GPCWebExtension& operator=(const GPCWebExtension&) = delete;
 
-  // BuiltInWebExtension:
-  NSURL* GetExtensionURL() const override;
+ protected:
+  // WebExtension:
+  void OnExtensionLoadComplete(bool success, NSError* error) override;
 
  private:
   friend class base::NoDestructor<GPCWebExtension>;

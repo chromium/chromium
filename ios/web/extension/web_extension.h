@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef IOS_WEB_EXTENSION_BUILT_IN_WEB_EXTENSION_H_
-#define IOS_WEB_EXTENSION_BUILT_IN_WEB_EXTENSION_H_
+#ifndef IOS_WEB_EXTENSION_WEB_EXTENSION_H_
+#define IOS_WEB_EXTENSION_WEB_EXTENSION_H_
 
 #import <Foundation/Foundation.h>
 
@@ -17,16 +17,18 @@
 
 namespace web {
 
-// Manages loading and caching of a built-in `WKWebExtension` instance.
-class API_AVAILABLE(ios(18.4)) BuiltInWebExtension {
+// Manages loading and caching of a `WKWebExtension` instance from a resource
+// base URL.
+class API_AVAILABLE(ios(18.4)) WebExtension {
  public:
-  // Creates a built-in web extension.
-  BuiltInWebExtension();
+  // Creates a web extension backed by the resources at `extension_url`, which
+  // must be non-nil.
+  explicit WebExtension(NSURL* extension_url);
 
-  BuiltInWebExtension(const BuiltInWebExtension&) = delete;
-  BuiltInWebExtension& operator=(const BuiltInWebExtension&) = delete;
+  WebExtension(const WebExtension&) = delete;
+  WebExtension& operator=(const WebExtension&) = delete;
 
-  virtual ~BuiltInWebExtension();
+  virtual ~WebExtension();
 
   // Returns the cached `WKWebExtension` instance if ready, or nil.
   WKWebExtension* GetWKWebExtension() const;
@@ -37,13 +39,21 @@ class API_AVAILABLE(ios(18.4)) BuiltInWebExtension {
       base::OnceCallback<void(WKWebExtension*)> completion_handler);
 
   // Returns the URL of the extension resources directory.
-  virtual NSURL* GetExtensionURL() const = 0;
+  NSURL* GetExtensionURL() const;
+
+ protected:
+  // Invoked when loading the `WKWebExtension` finishes, whether it succeeded
+  // or failed. `error` may be nil even when `success` is false.
+  virtual void OnExtensionLoadComplete(bool success, NSError* error);
 
  private:
-  // Invoked when `extensionWithResourceBaseURL:completionHandler:` finishes.
+  // Invoked when `[WKWebExtension extensionWithResourceBaseURL:...]` finishes.
   void OnExtensionLoaded(WKWebExtension* extension, NSError* error);
 
   SEQUENCE_CHECKER(sequence_checker_);
+
+  // URL of the extension resources directory.
+  NSURL* extension_url_ = nil;
 
   // Cached `WKWebExtension` instance, or nil if not loaded.
   WKWebExtension* extension_ = nil;
@@ -55,9 +65,9 @@ class API_AVAILABLE(ios(18.4)) BuiltInWebExtension {
   std::vector<base::OnceCallback<void(WKWebExtension*)>> pending_callbacks_;
 
   // Weak pointer factory for asynchronous completion callbacks.
-  base::WeakPtrFactory<BuiltInWebExtension> weak_factory_{this};
+  base::WeakPtrFactory<WebExtension> weak_factory_{this};
 };
 
 }  // namespace web
 
-#endif  // IOS_WEB_EXTENSION_BUILT_IN_WEB_EXTENSION_H_
+#endif  // IOS_WEB_EXTENSION_WEB_EXTENSION_H_

@@ -14,18 +14,17 @@
 #import "base/functional/callback.h"
 #import "base/logging.h"
 #import "base/strings/sys_string_conversions.h"
-#import "ios/web/extension/built_in_web_extension.h"
 #import "ios/web/extension/gpc_web_extension/gpc_web_extension.h"
+#import "ios/web/extension/web_extension.h"
 
 namespace {
 
 // Match pattern for the test GPC extension.
 NSString* const kGPCTestMatchPattern = @"https://browsingtest.appspot.com/*";
 
-// Returns the BuiltInWebExtension instance for the given `extension`.
+// Returns the WebExtension instance for the given `extension`.
 API_AVAILABLE(ios(18.4))
-web::BuiltInWebExtension* GetBuiltInWebExtension(
-    web::BuiltInExtension extension) {
+web::WebExtension* GetBuiltInWebExtension(web::BuiltInExtension extension) {
   switch (extension) {
     case web::BuiltInExtension::kGPC:
     case web::BuiltInExtension::kGPCTest:
@@ -91,46 +90,13 @@ void ExtensionControllerImpl::OnBuiltInWebExtensionCreated(
     return;
   }
 
-  WKWebExtensionContext* context =
-      [WKWebExtensionContext contextForExtension:wk_extension];
-
-  // Built-in extensions are bundled and trusted. Grant all requested
-  // permissions upfront so the extension operates without user prompting.
-  for (WKWebExtensionPermission permission in wk_extension
-           .requestedPermissions) {
-    [context setPermissionStatus:
-                 WKWebExtensionContextPermissionStatusGrantedExplicitly
-                   forPermission:permission];
-  }
-
-  // Grant match patterns. For kGPCTest, scope the extension to
-  // `kGPCTestMatchPattern` so standard browsing is unaffected.
-  if (extension == BuiltInExtension::kGPCTest) {
-    WKWebExtensionMatchPattern* pattern = [WKWebExtensionMatchPattern
-        matchPatternWithString:kGPCTestMatchPattern];
-    if (pattern) {
-      [context setPermissionStatus:
-                   WKWebExtensionContextPermissionStatusGrantedExplicitly
-                   forMatchPattern:pattern];
-    }
-  } else {
-    for (WKWebExtensionMatchPattern* pattern in wk_extension
-             .requestedPermissionMatchPatterns) {
-      [context setPermissionStatus:
-                   WKWebExtensionContextPermissionStatusGrantedExplicitly
-                   forMatchPattern:pattern];
-    }
-  }
+  // For kGPCTest, scope the extension to `kGPCTestMatchPattern` so standard
+  // browsing is unaffected.
+  NSArray<NSString*>* restrict_to_url_patterns =
+      extension == BuiltInExtension::kGPCTest ? @[ kGPCTestMatchPattern ] : nil;
   // General case for built-in extensions is to work the same way in incognito.
-  context.hasAccessToPrivateData = YES;
-  NSError* context_error = nil;
-  BOOL success = [extension_controller_ loadExtensionContext:context
-                                                       error:&context_error];
-
-  if (!success || context_error) {
-    DLOG(ERROR) << "Failed to load extension context: "
-                << base::SysNSStringToUTF8(context_error.localizedDescription);
-  }
+  bool success = LoadTrustedExtension(wk_extension, restrict_to_url_patterns,
+                                      /*allow_in_off_the_record=*/true);
   std::move(callback).Run(success);
 }
 
@@ -181,6 +147,62 @@ WKWebExtensionController* ExtensionControllerImpl::GetWKWebExtensionController()
     const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   return extension_controller_;
+}
+
+bool ExtensionControllerImpl::LoadTrustedExtension(
+    WKWebExtension* wk_extension,
+    NSArray<NSString*>* restrict_to_url_patterns,
+    bool allow_in_off_the_record) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CHECK(!restrict_to_url_patterns || restrict_to_url_patterns.count > 0);
+  if (!wk_extension) {
+    return false;
+  }
+  WKWebExtensionContext* context =
+      [WKWebExtensionContext contextForExtension:wk_extension];
+
+  // Only trusted extensions use this helper. Grant all requested permissions
+  // upfront so the extension operates without user prompting.
+  for (WKWebExtensionPermission permission in wk_extension
+           .requestedPermissions) {
+    [context setPermissionStatus:
+                 WKWebExtensionContextPermissionStatusGrantedExplicitly
+                   forPermission:permission];
+  }
+
+  if (restrict_to_url_patterns) {
+    for (NSString* pattern_str in restrict_to_url_patterns) {
+      WKWebExtensionMatchPattern* pattern =
+          [WKWebExtensionMatchPattern matchPatternWithString:pattern_str];
+      CHECK(pattern) << "Invalid match pattern: "
+                     << base::SysNSStringToUTF8(pattern_str);
+      [context setPermissionStatus:
+                   WKWebExtensionContextPermissionStatusGrantedExplicitly
+                   forMatchPattern:pattern];
+    }
+  } else {
+    for (WKWebExtensionMatchPattern* pattern in wk_extension
+             .requestedPermissionMatchPatterns) {
+      [context setPermissionStatus:
+                   WKWebExtensionContextPermissionStatusGrantedExplicitly
+                   forMatchPattern:pattern];
+    }
+  }
+
+  context.hasAccessToPrivateData = allow_in_off_the_record;
+
+  NSError* context_error = nil;
+  bool success = [extension_controller_ loadExtensionContext:context
+                                                       error:&context_error];
+  if (!success || context_error) {
+    DLOG(ERROR) << "Failed to load extension context: "
+                << (context_error ? base::SysNSStringToUTF8(
+                                        context_error.localizedDescription)
+                                  : "unknown error");
+    return false;
+  }
+
+  return true;
 }
 
 }  // namespace web
