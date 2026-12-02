@@ -6,6 +6,7 @@
 
 #include "base/check_is_test.h"
 #include "base/feature_list.h"
+#include "base/functional/bind.h"
 #include "base/metrics/user_metrics.h"
 #include "base/metrics/user_metrics_action.h"
 #include "base/task/single_thread_task_runner.h"
@@ -27,6 +28,7 @@
 #include "components/favicon/core/favicon_service.h"
 #include "components/privacy_sandbox/privacy_sandbox_features.h"
 #include "components/strings/grit/privacy_sandbox_strings.h"
+#include "components/tabs/public/async_web_contents_destroyer_data.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/web_contents.h"
 #include "cookie_controls_bubble_view_controller.h"
@@ -61,6 +63,18 @@ const gfx::VectorIcon& GetToggleIcon(bool enabled) {
          : features::IsRoundedIconsEnabled() ? views::kVisibilityOffIcon
                                              : views::kEyeCrossedRefreshOldIcon;
 }
+
+bool CanReloadWebContents(content::WebContents* web_contents) {
+  return web_contents && !web_contents->IsBeingDestroyed() &&
+         !tabs::AsyncWebContentsDestroyerData::WillBeDestroyed(web_contents);
+}
+
+void ReloadWebContents(base::WeakPtr<content::WebContents> web_contents) {
+  if (!CanReloadWebContents(web_contents.get())) {
+    return;
+  }
+  web_contents->GetController().Reload(content::ReloadType::NORMAL, true);
+}
 }  // namespace
 
 CookieControlsBubbleViewController::CookieControlsBubbleViewController(
@@ -88,20 +102,23 @@ CookieControlsBubbleViewController::CookieControlsBubbleViewController(
 }
 
 void CookieControlsBubbleViewController::OnUserClosedContentView() {
-  if (!controller_->StateChangedViaBypass()) {
+  if (!controller_ || !controller_->StateChangedViaBypass() ||
+      !CanReloadWebContents(web_contents_.get())) {
     CloseBubble();
     return;
-  } else if (!web_contents_) {
-    return;
   }
-  // Trigger reload flow if the user changed their 3PC blocking state.
-  // Note: This path is only used by the 3PC UI.
-  web_contents_->GetController().Reload(content::ReloadType::NORMAL, true);
+  on_user_triggered_reloading_action_callback_ = {};
   bubble_view_->SwitchToReloadingView();
   bubble_view_->GetReloadingView()->GetViewAccessibility().AnnounceText(
       l10n_util::GetStringFUTF16(IDS_COOKIE_CONTROLS_BUBBLE_RELOADING_LABEL,
                                  GetSubjectUrlName(web_contents_.get())));
   bubble_view_->GetReloadingView()->RequestFocus();
+  // Trigger reload flow asynchronously if the user changed their 3PC blocking
+  // state. Deferring the reload avoids synchronously re-entering navigation
+  // and dialog teardown during widget activation updates.
+  // Note: This path is only used by the 3PC UI.
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindOnce(&ReloadWebContents, web_contents_));
   // Set a timeout for how long the reloading UI is shown for.
   base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
       FROM_HERE,
