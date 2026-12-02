@@ -42,6 +42,7 @@
 #include "third_party/blink/renderer/core/html/html_tag_collection.h"
 #include "third_party/blink/renderer/core/html/window_name_collection.h"
 #include "third_party/blink/renderer/core/html_names.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/wtf/casting.h"
 #include "third_party/blink/renderer/platform/wtf/hash_set.h"
 
@@ -261,6 +262,9 @@ static inline bool IsMatchingHTMLElement(const HTMLCollection& html_collection,
     case kMapAreas:
       return element.HasTagName(html_names::kAreaTag);
     case kDocApplets: {
+      if (RuntimeEnabledFeatures::DocumentAppletsAlwaysEmptyEnabled()) {
+        return false;
+      }
       auto* html_image_element = DynamicTo<HTMLObjectElement>(element);
       return html_image_element && html_image_element->ContainsJavaApplet();
     }

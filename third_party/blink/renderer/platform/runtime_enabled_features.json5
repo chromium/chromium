@@ -2764,6 +2764,12 @@
     },
 
     {
+      // https://crbug.com/41248621: document.applets must return an
+      // HTMLCollection whose filter matches nothing.
+      name: "DocumentAppletsAlwaysEmpty",
+      status: "experimental",
+    },
+    {
       name: "DocumentCookie",
     },
     {

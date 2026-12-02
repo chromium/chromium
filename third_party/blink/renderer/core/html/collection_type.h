@@ -29,7 +29,7 @@ namespace blink {
 enum CollectionType {
   // Unnamed HTMLCollection types cached in the document.
   kDocImages,   // all <img> elements in the document
-  kDocApplets,  // all <object> and <applet> elements
+  kDocApplets,  // empty; the legacy filter matched Java-applet <object>s
   kDocEmbeds,   // all <embed> elements
   kDocForms,    // all <form> elements
   kDocLinks,    // all <a> _and_ <area> elements with a value for href
