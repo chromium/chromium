@@ -4444,6 +4444,48 @@ TEST_F(RegistrationTest, FederatedFifthLabelAllowed) {
   EXPECT_EQ(session_or_error.SessionForTesting().unexportable_key_id(), key);
 }
 
+TEST_F(RegistrationTest, FederatedSameLabelOnDifferentSuffixesCountsOnce) {
+  // The limit counts registrable origin labels, not sites. "rp.com" through
+  // "rp.de" differ only in their public suffix (including the private suffix
+  // "appspot.com"), so they share the label "rp". With "b1" through "b3" that
+  // makes four labels, and the target's label ("a") is the fifth. Counting
+  // sites instead (or excluding private registries) would use up the limit
+  // before reaching the target.
+  server_.RegisterRequestHandler(
+      base::BindRepeating(&ReturnForHostAndPath, "provider.a.test",
+                          "/.well-known/device-bound-sessions",
+                          base::BindRepeating(&ReturnWellKnown,
+                                              R"json({
+                                                "relying_origins": [
+                                                  "https://rp.com:$1",
+                                                  "https://rp.org:$1",
+                                                  "https://rp.net:$1",
+                                                  "https://rp.co.uk:$1",
+                                                  "https://rp.appspot.com:$1",
+                                                  "https://rp.de:$1",
+                                                  "https://rp.b1.test:$1",
+                                                  "https://rp.b2.test:$1",
+                                                  "https://rp.b3.test:$1",
+                                                  "https://rp.a.test:$1"
+                                                ]
+                                              })json")));
+  server_.RegisterRequestHandler(base::BindRepeating(
+      &ReturnForHostAndPath, "rp.a.test", "/.well-known/device-bound-sessions",
+      base::BindRepeating(&ReturnWellKnown,
+                          R"json({
+                            "provider_origin": "https://provider.a.test:$1"
+                          })json")));
+  server_.RegisterRequestHandler(
+      base::BindRepeating(&ReturnResponse, HTTP_OK, kOriginScopedValidJson));
+  ASSERT_TRUE(server_.Start());
+
+  UnexportableSigningKeyId key = CreateSigningKey();
+  auto param = GetBasicParam(server_.GetURL("rp.a.test", "/"));
+  auto session_or_error =
+      FetchWithFederatedKey(param, key, server_.GetURL("provider.a.test", "/"));
+  EXPECT_EQ(session_or_error.SessionForTesting().unexportable_key_id(), key);
+}
+
 TEST_F(RegistrationTest, FederatedTargetOriginNonRegistrableRejected) {
   // An IP address origin has no registrable domain label, so it cannot satisfy
   // the label limit check even if explicitly listed in relying_origins.

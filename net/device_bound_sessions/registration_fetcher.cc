@@ -364,7 +364,11 @@ void SignChallengeWithAttestationKey(
 }
 
 // Returns the registrable origin label for `origin`, or `std::nullopt` if the
-// origin is opaque or has no registrable domain.
+// origin is opaque or has no registrable domain. The label is the first domain
+// label of the registrable domain, so sites that differ only in their public
+// suffix intentionally share one: "example.co.uk" and "www.example.de" both
+// give "example". See
+// https://w3c.github.io/webappsec-dbsc/#framework-registrable-origin-label.
 std::optional<std::string> GetOriginLabel(const url::Origin& origin) {
   const std::string domain =
       net::registry_controlled_domains::GetDomainAndRegistry(
