@@ -10,15 +10,12 @@ import android.app.HandoffActivityData;
 import android.app.HandoffActivityDataRequestInfo;
 import android.app.HandoffActivityParams;
 import android.content.ComponentName;
-import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
-import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PersistableBundle;
 import android.os.SystemClock;
-import android.os.UserManager;
 import android.provider.Browser;
 import android.util.Base64;
 
@@ -62,10 +59,6 @@ import java.util.Objects;
 @NullMarked
 @SuppressLint("NewApi")
 public class HandoffController implements Destroyable {
-    // TODO(crbug.com/503422619): Replace this with the official SDK version constant once it is
-    // integrated into the Chrome build.
-    public static final int HANDOFF_SDK_VERSION = 37;
-
     public static final String HANDOFF_INTENT_DISPATCHER_CLASS_NAME =
             "org.chromium.chrome.browser.handoff.HandoffIntentDispatcher";
 
@@ -444,22 +437,13 @@ public class HandoffController implements Destroyable {
 
     @Contract("null -> false")
     private boolean isHandoffEnabled(@Nullable Tab tab) {
-        if (tab == null || tab.isIncognitoBranded() || isDisallowedByPolicy(mActivity)) {
+        if (tab == null
+                || tab.isIncognitoBranded()
+                || HandoffUtils.isDisallowedByPolicy(mActivity)) {
             return false;
         }
         return !ExternalIntentUrlChecker.isUnsafeExternalIntentUrl(
                 tab.getUrl(), /* allowLocalFiles= */ false);
-    }
-
-    static boolean isDisallowedByPolicy(Context context) {
-        UserManager userManager = (UserManager) context.getSystemService(Context.USER_SERVICE);
-        if (userManager != null) {
-            Bundle restrictions = userManager.getUserRestrictions();
-            // TODO(crbug.com/444503472): Change "disallow_handoff" to UserManager#DISALLOW_HANDOFF,
-            // once it is integrated into the Chrome build.
-            return restrictions.getBoolean("disallow_handoff", false);
-        }
-        return false;
     }
 
     public @Nullable HandoffActivityData onHandoffActivityDataRequested(
@@ -488,7 +472,8 @@ public class HandoffController implements Destroyable {
                 HandoffScrollAttachmentStatus.NUM_ENTRIES);
 
         // 2. Populate retained state from registered delegates and build Handoff data.
-        String url = appendTextFragment(tab.getUrl().getSpec(), mActiveTabTextFragment);
+        String url =
+                HandoffUtils.appendTextFragment(tab.getUrl().getSpec(), mActiveTabTextFragment);
         HandoffRetentionDelegate.HandoffStateBuilder builder =
                 new HandoffRetentionDelegate.HandoffStateBuilder();
         for (HandoffRetentionDelegate retentionDelegate : mRetentionDelegates) {
@@ -533,33 +518,5 @@ public class HandoffController implements Destroyable {
                     Base64.encodeToString(pageContext, Base64.NO_WRAP));
         }
         return extras;
-    }
-
-    private String appendTextFragment(String url, String selector) {
-        Uri uri = Uri.parse(url);
-        String existingFragment = uri.getEncodedFragment();
-        if (existingFragment == null) existingFragment = "";
-
-        // 1. Keep any fragment text before ":~:text=" (e.g. "intro" in "#intro:~:text=old").
-        int directiveIndex = existingFragment.indexOf(LinkToTextHelper.TEXT_FRAGMENT_PREFIX);
-        String baseFragment =
-                directiveIndex >= 0
-                        ? existingFragment.substring(0, directiveIndex)
-                        : existingFragment;
-
-        // 2. When selector is empty, remove any existing ":~:text=" from the URL.
-        if (selector == null || selector.isEmpty()) {
-            if (directiveIndex < 0) {
-                return url;
-            }
-            return uri.buildUpon()
-                    .encodedFragment(baseFragment.isEmpty() ? null : baseFragment)
-                    .toString();
-        }
-
-        // 3. Otherwise, append ":~:text=<selector>" to baseFragment.
-        return uri.buildUpon()
-                .encodedFragment(baseFragment + LinkToTextHelper.TEXT_FRAGMENT_PREFIX + selector)
-                .toString();
     }
 }

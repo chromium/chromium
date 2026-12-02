@@ -4,8 +4,6 @@
 
 package org.chromium.chrome.browser.handoff;
 
-import static org.chromium.chrome.browser.handoff.HandoffController.HANDOFF_SDK_VERSION;
-
 import android.content.Intent;
 import android.os.Build;
 import android.os.Parcelable;
@@ -47,7 +45,7 @@ class HandoffFormDelegate implements HandoffRetentionDelegate {
      * {@link IntentHandler#EXTRA_HANDOFF_PAGE_CONTEXT} from {@code intent}, then populates {@code
      * resultTab} via {@link PageContextBridge#fillWebContents} if the trust token is self-trusted
      * and all preconditions hold (non-null regular tab, SDK >= {@link
-     * HandoffController#HANDOFF_SDK_VERSION}, {@link Browser#EXTRA_CREATE_NEW_TAB} with {@link
+     * HandoffUtils#HANDOFF_SDK_VERSION}, {@link Browser#EXTRA_CREATE_NEW_TAB} with {@link
      * TabOpenType#OPEN_NEW_TAB}, allowed by policy, HTTP/HTTPS URL matching {@link
      * IntentHandler#EXTRA_HANDOFF_URL}, and feature flags enabled). Binds to the fragment-free URL.
      *
@@ -72,10 +70,10 @@ class HandoffFormDelegate implements HandoffRetentionDelegate {
         if (pageContext == null
                 || resultTab == null
                 || resultTab.isOffTheRecord()
-                || Build.VERSION.SDK_INT < HANDOFF_SDK_VERSION
+                || Build.VERSION.SDK_INT < HandoffUtils.HANDOFF_SDK_VERSION
                 || !IntentUtils.safeGetBooleanExtra(intent, Browser.EXTRA_CREATE_NEW_TAB, false)
                 || IntentHandler.getTabOpenType(intent) != TabOpenType.OPEN_NEW_TAB
-                || HandoffController.isDisallowedByPolicy(resultTab.getContext())) {
+                || HandoffUtils.isDisallowedByPolicy(resultTab.getContext())) {
             return;
         }
 

@@ -22,13 +22,12 @@ import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 import static org.robolectric.Shadows.shadowOf;
 
-import static org.chromium.chrome.browser.handoff.HandoffController.HANDOFF_SDK_VERSION;
-
 import android.app.Activity;
+import android.app.HandoffActivityData;
+import android.app.HandoffActivityDataRequestInfo;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.net.Uri;
-import android.os.Build;
 import android.os.Bundle;
 import android.os.PersistableBundle;
 import android.os.Process;
@@ -48,7 +47,6 @@ import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowLooper;
-import org.robolectric.util.ReflectionHelpers;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.IntentUtils;
@@ -60,6 +58,7 @@ import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.base.test.util.UserActionTester;
 import org.chromium.blink.mojom.TextFragmentReceiver;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.cc.mojom.RootScrollOffsetUpdateFrequency;
 import org.chromium.chrome.browser.ActivityTabProvider;
 import org.chromium.chrome.browser.ExternalIntentUrlChecker;
@@ -82,15 +81,14 @@ import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.url.GURL;
 
-import java.lang.reflect.Method;
 import java.util.Collections;
 import java.util.concurrent.TimeUnit;
 
 /** Unit tests for {@link HandoffController}. */
 @RunWith(BaseRobolectricTestRunner.class)
-// TODO(crbug.com/503422619): Update to 37 once its available, and remove the delegate in
-//  HandoffController.java.
-@Config(sdk = 35)
+// TODO(crbug.com/503422619): Remove HandoffController.Delegate once Robolectric shadows
+// Activity#setHandoffEnabled.
+@Config(sdk = HandoffUtils.HANDOFF_SDK_VERSION)
 @EnableFeatures(ChromeFeatureList.CROSS_DEVICE_TASK_HANDOFF)
 public class HandoffControllerUnitTest {
     private static final String FORM_URL = "https://example.com/form";
@@ -119,8 +117,6 @@ public class HandoffControllerUnitTest {
     @Before
     public void setUp() {
         mUserActionTester = new UserActionTester();
-        // Force SDK_INT to HANDOFF_SDK_VERSION so the controller logic executes.
-        ReflectionHelpers.setStaticField(Build.VERSION.class, "SDK_INT", HANDOFF_SDK_VERSION);
 
         ExternalIntentUrlCheckerJni.setInstanceForTesting(mExternalIntentUrlCheckerJni);
         HandoffBridgeJni.setInstanceForTesting(mHandoffBridgeJni);
@@ -185,7 +181,8 @@ public class HandoffControllerUnitTest {
 
     private void disallowHandoffByPolicy() {
         shadowOf(mActivity.getSystemService(UserManager.class))
-                .setUserRestriction(Process.myUserHandle(), "disallow_handoff", true);
+                .setUserRestriction(
+                        Process.myUserHandle(), UserManager.DISALLOW_TASK_CONTINUITY_HANDOFF, true);
     }
 
     @Test
@@ -316,24 +313,21 @@ public class HandoffControllerUnitTest {
     }
 
     @Test
-    public void testOnHandoffActivityDataRequested_UnsafeUrl_ReturnsNull() throws Exception {
+    public void testOnHandoffActivityDataRequested_UnsafeUrl_ReturnsNull() {
         initializeController();
         when(mTab.getUrl()).thenReturn(new GURL("chrome://flags"));
 
-        var data = callOnHandoffActivityDataRequested(null);
-
-        assertNull(data);
+        assertNull(requestHandoffData());
     }
 
     @Test
-    public void testOnHandoffActivityDataRequested_Success() throws Exception {
+    public void testOnHandoffActivityDataRequested_Success() {
         initializeController();
         HistogramWatcher watcher =
                 HistogramWatcher.newSingleRecordWatcher(
                         "Android.Handoff.ScrollPosition.AttachmentStatus",
                         HandoffScrollAttachmentStatus.NO_SCROLL);
-        Object mockRequest = mock(Class.forName("android.app.HandoffActivityDataRequestInfo"));
-        callOnHandoffActivityDataRequested(mockRequest);
+        requestHandoffData();
 
         verifyHandoffDataWithoutPageContext("https://example.com/");
         assertTrue(mUserActionTester.getActions().contains("HandoffDataRequested"));
@@ -341,16 +335,14 @@ public class HandoffControllerUnitTest {
     }
 
     @Test
-    public void testOnHandoffActivityDataRequested_WithFormFields_PassesPageContext()
-            throws Exception {
+    public void testOnHandoffActivityDataRequested_WithFormFields_PassesPageContext() {
         initializeController();
         byte[] expectedPageContext = new byte[IntentHandler.MAX_HANDOFF_PAGE_CONTEXT_BYTES];
         expectedPageContext[0] = 42;
         when(mTab.getWebContents()).thenReturn(mWebContents);
         when(mHandoffBridgeJni.extractPageContext(mWebContents)).thenReturn(expectedPageContext);
 
-        Object mockRequest = mock(Class.forName("android.app.HandoffActivityDataRequestInfo"));
-        callOnHandoffActivityDataRequested(mockRequest);
+        requestHandoffData();
 
         ArgumentCaptor<PersistableBundle> extrasCaptor =
                 ArgumentCaptor.forClass(PersistableBundle.class);
@@ -376,43 +368,37 @@ public class HandoffControllerUnitTest {
     }
 
     @Test
-    public void testOnHandoffActivityDataRequested_EmptyFormFields_PassesNullPageContext()
-            throws Exception {
+    public void testOnHandoffActivityDataRequested_EmptyFormFields_PassesNullPageContext() {
         initializeController();
         when(mTab.getWebContents()).thenReturn(mWebContents);
         when(mHandoffBridgeJni.extractPageContext(mWebContents)).thenReturn(new byte[0]);
 
-        Object mockRequest = mock(Class.forName("android.app.HandoffActivityDataRequestInfo"));
-        callOnHandoffActivityDataRequested(mockRequest);
+        requestHandoffData();
 
         verifyHandoffDataWithoutPageContext("https://example.com/");
     }
 
     @Test
     @DisableFeatures(ChromeFeatureList.CROSS_DEVICE_TASK_HANDOFF_PROPAGATE_FORM_FIELDS)
-    public void testOnHandoffActivityDataRequested_PropagateFormFieldsDisabled_SkipsExtraction()
-            throws Exception {
+    public void testOnHandoffActivityDataRequested_PropagateFormFieldsDisabled_SkipsExtraction() {
         setUpExtractableWebContents();
         initializeController();
         simulateExtractedTextFragment("hello%20world");
 
-        Object mockRequest = mock(Class.forName("android.app.HandoffActivityDataRequestInfo"));
-        callOnHandoffActivityDataRequested(mockRequest);
+        requestHandoffData();
 
         verify(mHandoffBridgeJni, never()).extractPageContext(any());
         verifyHandoffDataWithoutPageContext("https://example.com/#:~:text=hello%20world");
     }
 
     @Test
-    public void testOnHandoffActivityDataRequested_ExceedsMaxPayloadSize_PassesNullPageContext()
-            throws Exception {
+    public void testOnHandoffActivityDataRequested_ExceedsMaxPayloadSize_PassesNullPageContext() {
         initializeController();
         byte[] oversizedPageContext = new byte[IntentHandler.MAX_HANDOFF_PAGE_CONTEXT_BYTES + 1];
         when(mTab.getWebContents()).thenReturn(mWebContents);
         when(mHandoffBridgeJni.extractPageContext(mWebContents)).thenReturn(oversizedPageContext);
 
-        Object mockRequest = mock(Class.forName("android.app.HandoffActivityDataRequestInfo"));
-        callOnHandoffActivityDataRequested(mockRequest);
+        requestHandoffData();
 
         verifyHandoffDataWithoutPageContext("https://example.com/");
     }
@@ -427,8 +413,7 @@ public class HandoffControllerUnitTest {
     }
 
     @Test
-    public void testOnHandoffActivityDataRequested_WithTextFragment_AppendsFragment()
-            throws Exception {
+    public void testOnHandoffActivityDataRequested_WithTextFragment_AppendsFragment() {
         // 1. Simulate a scrolled tab (scrollY = 50) where Blink extracts "hello%20world".
         setUpExtractableWebContents();
         initializeController();
@@ -444,15 +429,14 @@ public class HandoffControllerUnitTest {
                 HistogramWatcher.newSingleRecordWatcher(
                         "Android.Handoff.ScrollPosition.AttachmentStatus",
                         HandoffScrollAttachmentStatus.TEXT_ATTACHED);
-        Object mockRequest = mock(Class.forName("android.app.HandoffActivityDataRequestInfo"));
-        callOnHandoffActivityDataRequested(mockRequest);
+        requestHandoffData();
 
         verifyHandoffDataWithoutPageContext("https://example.com/#:~:text=hello%20world");
         attachWatcher.assertExpected();
     }
 
     @Test
-    public void testOnHandoffActivityDataRequested_MissedDueToDebounceAndNoText() throws Exception {
+    public void testOnHandoffActivityDataRequested_MissedDueToDebounceAndNoText() {
         // 1. Switching to a scrolled tab schedules a debounced fetch; requesting Handoff before the
         // 300ms debounce expires records MISSED_DUE_TO_DEBOUNCE.
         initializeController();
@@ -464,8 +448,7 @@ public class HandoffControllerUnitTest {
                 HistogramWatcher.newSingleRecordWatcher(
                         "Android.Handoff.ScrollPosition.AttachmentStatus",
                         HandoffScrollAttachmentStatus.MISSED_DUE_TO_DEBOUNCE);
-        Object mockRequest = mock(Class.forName("android.app.HandoffActivityDataRequestInfo"));
-        callOnHandoffActivityDataRequested(mockRequest);
+        requestHandoffData();
         verifyHandoffDataWithoutPageContext("https://example.com/");
         switchDebounceWatcher.assertExpected();
 
@@ -476,7 +459,7 @@ public class HandoffControllerUnitTest {
                 HistogramWatcher.newSingleRecordWatcher(
                         "Android.Handoff.ScrollPosition.AttachmentStatus",
                         HandoffScrollAttachmentStatus.MISSED_DUE_TO_DEBOUNCE);
-        callOnHandoffActivityDataRequested(mockRequest);
+        requestHandoffData();
         scrollDebounceWatcher.assertExpected();
 
         simulateExtractedTextFragment("");
@@ -484,7 +467,7 @@ public class HandoffControllerUnitTest {
                 HistogramWatcher.newSingleRecordWatcher(
                         "Android.Handoff.ScrollPosition.AttachmentStatus",
                         HandoffScrollAttachmentStatus.NO_TEXT);
-        callOnHandoffActivityDataRequested(mockRequest);
+        requestHandoffData();
         noTextWatcher.assertExpected();
     }
 
@@ -508,7 +491,7 @@ public class HandoffControllerUnitTest {
     }
 
     @Test
-    public void testOnHandoffActivityDataRequested_PreservesExistingUrlHash() throws Exception {
+    public void testOnHandoffActivityDataRequested_PreservesExistingUrlHash() {
         // 1. Start on a URL that already has an HTML "#section-1" anchor and extract a selector.
         when(mTab.getUrl()).thenReturn(new GURL("https://example.com/page#section-1"));
         setUpExtractableWebContents();
@@ -516,16 +499,14 @@ public class HandoffControllerUnitTest {
         simulateExtractedTextFragment("hello%20world");
 
         // 2. Verify ":~:text=hello%20world" is appended after "#section-1" without overwriting it.
-        Object mockRequest = mock(Class.forName("android.app.HandoffActivityDataRequestInfo"));
-        callOnHandoffActivityDataRequested(mockRequest);
+        requestHandoffData();
 
         verifyHandoffDataWithoutPageContext(
                 "https://example.com/page#section-1:~:text=hello%20world");
     }
 
     @Test
-    public void testOnScroll_RetainsPreviousTextFragmentUntilRefetchAndClearsAtTop()
-            throws Exception {
+    public void testOnScroll_RetainsPreviousTextFragmentUntilRefetchAndClearsAtTop() {
         // 1. Extract an initial selector, then start a new scroll without finishing the 300ms
         // debounce; Handoff should fall back to the prior selector until the new fetch completes.
         setUpExtractableWebContents();
@@ -534,14 +515,13 @@ public class HandoffControllerUnitTest {
         mController.getGestureStateListenerForTesting().onScrollStarted(50, 100, false);
         mController.getGestureStateListenerForTesting().onScrollEnded(80, 100);
 
-        Object mockRequest = mock(Class.forName("android.app.HandoffActivityDataRequestInfo"));
-        callOnHandoffActivityDataRequested(mockRequest);
+        requestHandoffData();
 
         verifyHandoffDataWithoutPageContext("https://example.com/#:~:text=prior%20fragment");
 
         // 2. Scrolling back to the top of the page (scrollY == 0) immediately clears the selector.
         mController.getGestureStateListenerForTesting().onScrollEnded(0, 100);
-        callOnHandoffActivityDataRequested(mockRequest);
+        requestHandoffData();
         verifyHandoffDataWithoutPageContext("https://example.com/");
 
         // 3. Navigating to a new URL clears the cached selector from the previous page.
@@ -549,28 +529,25 @@ public class HandoffControllerUnitTest {
         simulateExtractedTextFragment("restored%20fragment");
         when(mTab.getUrl()).thenReturn(new GURL("https://example.com/other"));
         mController.getActiveTabObserverForTesting().onUrlUpdated(mTab);
-        callOnHandoffActivityDataRequested(mockRequest);
+        requestHandoffData();
         verifyHandoffDataWithoutPageContext("https://example.com/other");
     }
 
     @Test
-    public void testOnHandoffActivityDataRequested_EmptyFragment_StripsExistingTextDirective()
-            throws Exception {
+    public void testOnHandoffActivityDataRequested_EmptyFragment_StripsExistingTextDirective() {
         // 1. Tab URL has both "#section-1" and a stale ":~:text=old%20quote", and is unscrolled.
         when(mTab.getUrl())
                 .thenReturn(new GURL("https://example.com/page#section-1:~:text=old%20quote"));
         initializeController();
 
         // 2. Verify the stale ":~:text=" suffix is stripped while "#section-1" is preserved.
-        Object mockRequest = mock(Class.forName("android.app.HandoffActivityDataRequestInfo"));
-        callOnHandoffActivityDataRequested(mockRequest);
+        requestHandoffData();
 
         verifyHandoffDataWithoutPageContext("https://example.com/page#section-1");
     }
 
     @Test
-    public void testOnHandoffActivityDataRequested_ReplacesExistingTextDirective()
-            throws Exception {
+    public void testOnHandoffActivityDataRequested_ReplacesExistingTextDirective() {
         // 1. Tab URL has an old ":~:text=old%20quote", and the user scrolls to "new%20quote".
         when(mTab.getUrl())
                 .thenReturn(new GURL("https://example.com/page#section-1:~:text=old%20quote"));
@@ -579,29 +556,26 @@ public class HandoffControllerUnitTest {
         simulateExtractedTextFragment("new%20quote");
 
         // 2. Verify ":~:text=old%20quote" is replaced by ":~:text=new%20quote".
-        Object mockRequest = mock(Class.forName("android.app.HandoffActivityDataRequestInfo"));
-        callOnHandoffActivityDataRequested(mockRequest);
+        requestHandoffData();
 
         verifyHandoffDataWithoutPageContext(
                 "https://example.com/page#section-1:~:text=new%20quote");
     }
 
     @Test
-    public void testOnHandoffActivityDataRequested_EmptyFragment_StripsStandaloneTextDirective()
-            throws Exception {
+    public void testOnHandoffActivityDataRequested_EmptyFragment_StripsStandaloneTextDirective() {
         // 1. Tab URL has a standalone "#:~:text=old%20quote" (no "#anchor" before it) at top.
         when(mTab.getUrl()).thenReturn(new GURL("https://example.com/page#:~:text=old%20quote"));
         initializeController();
 
         // 2. Verify the entire "#:~:text=" fragment is removed so no trailing "#" remains.
-        Object mockRequest = mock(Class.forName("android.app.HandoffActivityDataRequestInfo"));
-        callOnHandoffActivityDataRequested(mockRequest);
+        requestHandoffData();
 
         verifyHandoffDataWithoutPageContext("https://example.com/page");
     }
 
     @Test
-    public void testScrollAndFlingGestures_RefetchTextFragment() throws Exception {
+    public void testScrollAndFlingGestures_RefetchTextFragment() {
         // 1. Extract an initial selector before flinging.
         setUpExtractableWebContents();
         initializeController();
@@ -613,14 +587,13 @@ public class HandoffControllerUnitTest {
         simulateExtractedTextFragment("after%20fling");
 
         // 3. Verify the outgoing URL uses the post-fling selector.
-        Object mockRequest = mock(Class.forName("android.app.HandoffActivityDataRequestInfo"));
-        callOnHandoffActivityDataRequested(mockRequest);
+        requestHandoffData();
 
         verifyHandoffDataWithoutPageContext("https://example.com/#:~:text=after%20fling");
     }
 
     @Test
-    public void testTabHiddenAndShown_SkipsWhileHiddenAndRefetchesOnShow() throws Exception {
+    public void testTabHiddenAndShown_SkipsWhileHiddenAndRefetchesOnShow() {
         // 1. Scrolling while the tab is hidden skips the Mojo IPC during the debounce callback.
         setUpExtractableWebContents();
         initializeController();
@@ -637,13 +610,12 @@ public class HandoffControllerUnitTest {
         mController.getActiveTabObserverForTesting().onShown(mTab, TabSelectionType.FROM_USER);
         simulateExtractedTextFragment("shown%20fragment");
 
-        Object mockRequest = mock(Class.forName("android.app.HandoffActivityDataRequestInfo"));
-        callOnHandoffActivityDataRequested(mockRequest);
+        requestHandoffData();
         verifyHandoffDataWithoutPageContext("https://example.com/#:~:text=shown%20fragment");
     }
 
     @Test
-    public void testOnContentChanged_RebindsListenerAndClearsTextFragment() throws Exception {
+    public void testOnContentChanged_RebindsListenerAndClearsTextFragment() {
         // 1. Extract an initial selector on the original WebContents.
         setUpExtractableWebContents();
         initializeController();
@@ -670,13 +642,12 @@ public class HandoffControllerUnitTest {
                         eq(mController.getGestureStateListenerForTesting()),
                         eq(RootScrollOffsetUpdateFrequency.ON_SCROLL_END));
 
-        Object mockRequest = mock(Class.forName("android.app.HandoffActivityDataRequestInfo"));
-        callOnHandoffActivityDataRequested(mockRequest);
+        requestHandoffData();
         verifyHandoffDataWithoutPageContext("https://example.com/");
     }
 
     @Test
-    public void testOnPageLoadFinished_SchedulesFetchWhenScrolled() throws Exception {
+    public void testOnPageLoadFinished_SchedulesFetchWhenScrolled() {
         // 1. Initialize at scrollY == 0 so no extraction is scheduled before loading finishes.
         setUpExtractableWebContents();
         when(mRenderCoordinates.getScrollYPixInt()).thenReturn(0);
@@ -689,13 +660,12 @@ public class HandoffControllerUnitTest {
                 .onPageLoadFinished(mTab, new GURL("https://example.com"));
         simulateExtractedTextFragment("loaded%20fragment");
 
-        Object mockRequest = mock(Class.forName("android.app.HandoffActivityDataRequestInfo"));
-        callOnHandoffActivityDataRequested(mockRequest);
+        requestHandoffData();
         verifyHandoffDataWithoutPageContext("https://example.com/#:~:text=loaded%20fragment");
     }
 
     @Test
-    public void testStaleMojoCallbackAfterScroll_IsIgnored() throws Exception {
+    public void testStaleMojoCallbackAfterScroll_IsIgnored() {
         // 1. Capture the in-flight Mojo callback before the renderer replies.
         setUpExtractableWebContents();
         initializeController();
@@ -711,41 +681,34 @@ public class HandoffControllerUnitTest {
         mController.getGestureStateListenerForTesting().onScrollStarted(0, 100, false);
         captor.getValue().call("stale%20selector", /* error= */ 0, /* readyStatus= */ 0);
 
-        Object mockRequest = mock(Class.forName("android.app.HandoffActivityDataRequestInfo"));
-        callOnHandoffActivityDataRequested(mockRequest);
+        requestHandoffData();
 
         verifyHandoffDataWithoutPageContext("https://example.com/");
     }
 
     @Test
-    public void testOnHandoffActivityDataRequested_IncognitoTab_ReturnsNull() throws Exception {
+    public void testOnHandoffActivityDataRequested_IncognitoTab_ReturnsNull() {
         initializeController();
         when(mTab.isOffTheRecord()).thenReturn(true);
         when(mTab.isIncognitoBranded()).thenReturn(true);
 
-        var data = callOnHandoffActivityDataRequested(null);
-
-        assertNull(data);
+        assertNull(requestHandoffData());
     }
 
     @Test
-    public void testOnHandoffActivityDataRequested_Policy_Disabled_ReturnsNull() throws Exception {
+    public void testOnHandoffActivityDataRequested_Policy_Disabled_ReturnsNull() {
         initializeController();
         disallowHandoffByPolicy();
 
-        var data = callOnHandoffActivityDataRequested(null);
-
-        assertNull(data);
+        assertNull(requestHandoffData());
     }
 
     @Test
-    public void testOnHandoffActivityDataRequested_NoTab_ReturnsNull() throws Exception {
+    public void testOnHandoffActivityDataRequested_NoTab_ReturnsNull() {
         initializeController();
         mActivityTabProvider.setForTesting(null);
 
-        var data = callOnHandoffActivityDataRequested(null);
-
-        assertNull(data);
+        assertNull(requestHandoffData());
     }
 
     @Test
@@ -993,6 +956,10 @@ public class HandoffControllerUnitTest {
         assertFalse(intent.hasExtra(IntentHandler.EXTRA_HANDOFF_PAGE_CONTEXT));
     }
 
+    private @Nullable HandoffActivityData requestHandoffData() {
+        return mController.onHandoffActivityDataRequested(new HandoffActivityDataRequestInfo(true));
+    }
+
     private void verifyHandoffDataWithoutPageContext(String expectedUrl) {
         ArgumentCaptor<PersistableBundle> extrasCaptor =
                 ArgumentCaptor.forClass(PersistableBundle.class);
@@ -1007,13 +974,5 @@ public class HandoffControllerUnitTest {
         PersistableBundle extras = extrasCaptor.getValue();
         assertEquals(expectedUrl, extras.getString(IntentHandler.EXTRA_HANDOFF_URL));
         assertFalse(extras.containsKey(IntentHandler.EXTRA_HANDOFF_PAGE_CONTEXT));
-    }
-
-    private Object callOnHandoffActivityDataRequested(Object requestInfo) throws Exception {
-        Method method =
-                HandoffController.class.getDeclaredMethod(
-                        "onHandoffActivityDataRequested",
-                        Class.forName("android.app.HandoffActivityDataRequestInfo"));
-        return method.invoke(mController, requestInfo);
     }
 }

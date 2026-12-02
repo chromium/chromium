@@ -57,6 +57,7 @@ import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.glic.GlicEnabling;
 import org.chromium.chrome.browser.glic.GlicIntentConstants;
 import org.chromium.chrome.browser.handoff.HandoffController;
+import org.chromium.chrome.browser.handoff.HandoffUtils;
 import org.chromium.chrome.browser.init.ChromeBrowserInitializer;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.PersistedInstanceType;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
@@ -586,7 +587,7 @@ public class LaunchIntentDispatcher {
         Intent activityIntent = mActivity.getIntent();
         ComponentName activityComponent =
                 activityIntent != null ? activityIntent.getComponent() : null;
-        if (Build.VERSION.SDK_INT >= HandoffController.HANDOFF_SDK_VERSION
+        if (Build.VERSION.SDK_INT >= HandoffUtils.HANDOFF_SDK_VERSION
                 && mActivity instanceof ChromeLauncherActivity
                 && activityComponent != null
                 && HandoffController.HANDOFF_INTENT_DISPATCHER_CLASS_NAME.equals(

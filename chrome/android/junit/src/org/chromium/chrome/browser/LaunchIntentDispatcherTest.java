@@ -85,7 +85,7 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.glic.GlicEnabling;
 import org.chromium.chrome.browser.glic.GlicEnablingJni;
 import org.chromium.chrome.browser.glic.GlicIntentConstants;
-import org.chromium.chrome.browser.handoff.HandoffController;
+import org.chromium.chrome.browser.handoff.HandoffUtils;
 import org.chromium.chrome.browser.init.ChromeBrowserInitializer;
 import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.multiwindow.MultiWindowTestUtils;
@@ -1572,7 +1572,7 @@ public class LaunchIntentDispatcherTest {
     }
 
     @Test
-    @Config(sdk = HandoffController.HANDOFF_SDK_VERSION)
+    @Config(sdk = HandoffUtils.HANDOFF_SDK_VERSION)
     public void
             testDispatchToTabbedActivity_HandoffIntentDispatcher_AttachesTrustTokenAndKeepsOuterUntrusted() {
         Intent incomingIntent = createHandoffLaunchIntent(HANDOFF_INTENT_DISPATCHER_CLASS_NAME);
@@ -1593,7 +1593,7 @@ public class LaunchIntentDispatcherTest {
     }
 
     @Test
-    @Config(sdk = HandoffController.HANDOFF_SDK_VERSION)
+    @Config(sdk = HandoffUtils.HANDOFF_SDK_VERSION)
     public void testDispatchToTabbedActivity_UntrustedHandoffPaths_StripTrustTokenAndPageContext() {
         // 1. Exported IntentDispatcher alias.
         assertLauncherStripsHandoffExtras(
@@ -1626,7 +1626,7 @@ public class LaunchIntentDispatcherTest {
     }
 
     @Test
-    @Config(sdk = HandoffController.HANDOFF_SDK_VERSION)
+    @Config(sdk = HandoffUtils.HANDOFF_SDK_VERSION)
     public void
             testDispatchToTabbedActivity_HandoffIntentDispatcherWithoutPageContext_DoesNotAttachTrustToken() {
         Intent noPageContextIntent =
@@ -1636,7 +1636,7 @@ public class LaunchIntentDispatcherTest {
     }
 
     @Test
-    @Config(sdk = HandoffController.HANDOFF_SDK_VERSION - 1)
+    @Config(sdk = HandoffUtils.HANDOFF_SDK_VERSION - 1)
     public void testDispatchToTabbedActivity_PreHandoffSdk_StripsTrustTokenAndPageContext() {
         assertLauncherStripsHandoffExtras(
                 createForgedHandoffLaunchIntent(HANDOFF_INTENT_DISPATCHER_CLASS_NAME));
