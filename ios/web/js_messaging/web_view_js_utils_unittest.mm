@@ -247,6 +247,12 @@ TEST_F(WebViewJsUtilsTest, ValueResultFromArrayWithDepthCheckWKResult) {
   EXPECT_FALSE(current_list);
 }
 
+// Tests that ValueResultFromWKResult returns nullptr for unsupported types.
+TEST_F(WebViewJsUtilsTest, ValueResultFromUnsupportedWKResult) {
+  EXPECT_FALSE(web::ValueResultFromWKResult([NSDate date]));
+  EXPECT_FALSE(web::ValueResultFromWKResult([[CustomObject alloc] init]));
+}
+
 // Tests that NSObjectFromValueResult converts nullptr to nil.
 TEST_F(WebViewJsUtilsTest, NSObjectFromNullptr) {
   id wk_result = web::NSObjectFromValueResult(nullptr);

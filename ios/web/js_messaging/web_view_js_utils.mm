@@ -9,6 +9,7 @@
 
 #import "base/apple/foundation_util.h"
 #import "base/debug/crash_logging.h"
+#import "base/debug/dump_without_crashing.h"
 #import "base/location.h"
 #import "base/logging.h"
 #import "base/notreached.h"
@@ -73,7 +74,10 @@ std::unique_ptr<base::Value> ValueResultFromWKResult(id wk_result,
     }
     result = std::make_unique<base::Value>(std::move(list));
   } else {
-    NOTREACHED();  // Convert other types as needed.
+    SCOPED_CRASH_KEY_STRING64(
+        "ScriptMessage", "class",
+        base::SysNSStringToUTF8(NSStringFromClass([wk_result class])));
+    base::debug::DumpWithoutCrashing();  // Convert other types as needed.
   }
   return result;
 }
