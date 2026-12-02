@@ -106,6 +106,10 @@ bool ApplyLandlock(sandbox::mojom::Sandbox sandbox_type) {
       // RO access to /data/app because there may be sub-directories that don't
       // exist yet at policy creation.
       "/data/app",
+      // Allow read-only access to Android aconfig boot/map storage so system
+      // libraries (such as libgui) lazily reading flags stay consistent with
+      // system services like SurfaceFlinger.
+      "/metadata/aconfig/boot", "/metadata/aconfig/maps",
       // Allow read-only access to /proc/self. This is needed for the process
       // to introspect its own state.
       "/proc/self",
