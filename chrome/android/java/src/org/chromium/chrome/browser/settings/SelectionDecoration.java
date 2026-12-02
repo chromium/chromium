@@ -152,14 +152,25 @@ class SelectionDecoration extends RecyclerView.ItemDecoration {
         }
 
         int position = parent.getChildAdapterPosition(view);
+        // No gap above the first row.
         if (position == RecyclerView.NO_POSITION || position == 0) return false;
+        return startsNewSection(adapter, position, mSectionIdProvider);
+    }
 
+    /**
+     * Returns whether the row at {@code position} begins a different section than the row above it.
+     * The first row begins a section.
+     */
+    static boolean startsNewSection(
+            PreferenceGroupAdapter adapter, int position, SectionIdProvider sectionIdProvider) {
         Preference current = adapter.getItem(position);
+        if (current == null) return false;
+        if (position == 0) return true;
         Preference above = adapter.getItem(position - 1);
-        if (current == null || above == null) return false;
+        if (above == null) return false;
 
         return !Objects.equals(
-                mSectionIdProvider.getSectionId(above), mSectionIdProvider.getSectionId(current));
+                sectionIdProvider.getSectionId(above), sectionIdProvider.getSectionId(current));
     }
 
     @Override

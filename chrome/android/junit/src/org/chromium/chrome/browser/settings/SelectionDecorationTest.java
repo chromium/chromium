@@ -5,7 +5,9 @@
 package org.chromium.chrome.browser.settings;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
 
 import android.content.Context;
@@ -30,6 +32,7 @@ import org.junit.runner.RunWith;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.R;
 import org.chromium.components.browser_ui.settings.ChromeBasePreferenceCategory;
+import org.chromium.components.browser_ui.widget.containment.SectionIdProvider;
 
 import java.util.List;
 import java.util.Map;
@@ -130,6 +133,26 @@ public class SelectionDecorationTest {
         assertEquals(verticalMargin, topMargin(recyclerView.getChildAt(0)));
         assertEquals(verticalMargin, topMargin(recyclerView.getChildAt(1)));
         assertEquals(verticalMargin + sectionGap, topMargin(recyclerView.getChildAt(2)));
+    }
+
+    @Test
+    public void testStartsNewSection() {
+        PreferenceManager preferenceManager = new PreferenceManager(mContext);
+        PreferenceScreen preferenceScreen = preferenceManager.createPreferenceScreen(mContext);
+        Map<String, String> sectionByKey = Map.of("a1", "a", "a2", "a", "b1", "b");
+        for (String key : List.of("a1", "a2", "b1", "ungrouped")) {
+            Preference preference = new Preference(mContext);
+            preference.setKey(key);
+            preference.setTitle(key);
+            preferenceScreen.addPreference(preference);
+        }
+        PreferenceGroupAdapter adapter = new PreferenceGroupAdapter(preferenceScreen);
+        SectionIdProvider sectionIdProvider = pref -> sectionByKey.get(pref.getKey());
+
+        assertTrue(SelectionDecoration.startsNewSection(adapter, 0, sectionIdProvider));
+        assertFalse(SelectionDecoration.startsNewSection(adapter, 1, sectionIdProvider));
+        assertTrue(SelectionDecoration.startsNewSection(adapter, 2, sectionIdProvider));
+        assertTrue(SelectionDecoration.startsNewSection(adapter, 3, sectionIdProvider));
     }
 
     private static int topMargin(View view) {
