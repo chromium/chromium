@@ -118,6 +118,7 @@ peranti Bluetooth. <ph name="IDS_SERIAL_DEVICE_CHOOSER_AUTHORIZE_BLUETOOTH_LINK"
 <translation id="2174917724755363426">Pemasangan belum selesai. Anda pasti ingin membatalkan?</translation>
 <translation id="2185166961232948079">Chromium - Log Masuk Rangkaian - <ph name="PAGE_TITLE" /></translation>
 <translation id="2190166659037789668">Ralat semakan kemaskinian: <ph name="UPDATE_CHECK_ERROR" />.</translation>
+<translation id="2197044454642338662">Apabila anda menggunakan akaun yang sama dalam Chromium pada semua peranti anda, anda boleh memanfaatkan data anda sepenuhnya dan menyambung semula dari tempat anda berhenti.</translation>
 <translation id="2199210295479376551">Alih keluar akaun daripada Chromium</translation>
 <translation id="2199625713624030299">Tutup Search dalam Chrome</translation>
 <translation id="2209877494277346829">Asingkan Chromium daripada apl lain</translation>
@@ -356,6 +357,7 @@ peranti Bluetooth. <ph name="IDS_SERIAL_DEVICE_CHOOSER_AUTHORIZE_BLUETOOTH_LINK"
 <translation id="4746050847053251315">Keluar daripada Chromium juga?</translation>
 <translation id="4748217263233248895">Kemas kini keselamatan khas untuk Chromium baru sahaja dilakukan. Mulakan semula sekarang dan kami akan memulihkan tab anda.</translation>
 <translation id="4771701986670315895">Anda belum melawati laman web ini baru-baru ini. Chromium mengalih keluar <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" /> dan <ph name="COUNT" /> lagi.</translation>
+<translation id="4780594963498128279">Manfaatkan maklumat Chromium anda yang disimpan sepenuhnya</translation>
 <translation id="4786083865378785874">Jika Gemini dalam Chromium dibuka, panel sisi akan kekal terbuka apabila anda membuat tab baharu</translation>
 <translation id="479167709087336770">Ini menggunakan penyemak ejaan yang sama seperti yang digunakan dalam carian Google. Teks yang anda taip dalam penyemak imbas akan dihantar kepada Google. Anda boleh menukar gelagat ini dalam tetapan pada bila-bila masa.</translation>
 <translation id="4814736265800133385">Gunakan Chromium tanpa akaun</translation>
@@ -454,6 +456,7 @@ Jika halaman ini tidak berfungsi seperti yang dijangkakan, cuba benarkan pengopt
 <translation id="5924017743176219022">Menyambung ke Internet...</translation>
 <translation id="5941711191222866238">Minimumkan</translation>
 <translation id="5953657885167112863">Peribadikan Chromium Anda</translation>
+<translation id="5959107183803051449">Anda boleh mengurus akaun anda dalam Chromium pada bila-bila masa daripada menu ini.</translation>
 <translation id="5960071705175224773">Tetapan anda telah diubah oleh apl yang tidak diketahui</translation>
 <translation id="5986585015444752010">{COUNT,plural, =1{Organisasi anda akan menutup Chromium secara automatik apabila Chromium tidak digunakan selama 1 minit.}other{Organisasi anda akan menutup Chromium secara automatik apabila Chromium tidak digunakan selama # minit.}}</translation>
 <translation id="5990360079535151574">Daripada butang "Tugasan Kontekstual" pada bar alat, anda boleh membuka semula Tugasan Kontekstual untuk mengemukakan pertanyaan semasa anda menyemak imbas</translation>

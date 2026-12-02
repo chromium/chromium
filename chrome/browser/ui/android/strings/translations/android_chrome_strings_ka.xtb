@@ -59,6 +59,7 @@
 <translation id="1183189057400844278">თქვენს Google ანგარიშში არსებული პაროლები დაუბრკოლებლად რომ გამოიყენოთ, დაადასტურეთ ვინაობა</translation>
 <translation id="1187810343066461819">ასევე, გასუფთავდეს სანიშნეები, ისტორია და სხვა კონტენტი ამ მანქანიდან</translation>
 <translation id="1191987227666124897">უარის თქმის მოთხოვნა</translation>
+<translation id="119220636935771414">უმოქმედო ჩანართები, ჯგუფები სხვა მოწყობილობებიდან</translation>
 <translation id="1193729455103054076">გსურთ, გამოიყენოთ ძლიერი პაროლი?</translation>
 <translation id="11947597112837849">ელფოსტის მისამართი</translation>
 <translation id="1197267115302279827">სანიშნეების გადატანა</translation>
@@ -115,6 +116,7 @@
 გადადით <ph name="BEGIN_LINK2" />Google სერვისებზე<ph name="END_LINK2" />, რომ გაეცნოთ მეტ პარამეტრს, რომლებიც იყენებს მონაცემებს Chrome-ში ფუნქციების თქვენზე მოსარგებად.</translation>
 <translation id="1407069428457324124">მუქი თემა</translation>
 <translation id="1407135791313364759">ყველას გახსნა</translation>
+<translation id="1408135466133328510">ნაგულისხმევი მასშტაბი, სუბტიტრები</translation>
 <translation id="1409879593029778104"><ph name="FILE_NAME" /> ვერ ჩამოიტვირთა, რადგან ფაილი უკვე არსებობს.</translation>
 <translation id="1413446866325418126">თქვენი მონაცემების Google ანგარიშში შენახვა</translation>
 <translation id="1414919006379339073">ამჟამინდელი ფანჯრის დახურვა</translation>
@@ -177,6 +179,7 @@
 <translation id="1672586136351118594">აღარ გამოჩნდეს</translation>
 <translation id="1683774088349393383">\u0020და დაიხურება <ph name="MONTHS_ARCHIVED" /> თვის შემდეგ</translation>
 <translation id="1689333818294560261">მეტსახელი</translation>
+<translation id="1692712537475336402">დათვალიერების მონაცემები, უსაფრთხოების შემოწმება</translation>
 <translation id="1696555181932908973"><ph name="SITE_ETLD_PLUS_ONE" />-თან მუშაობის გაგრძელების სხვა ხერხების ცდა შეგიძლიათ.</translation>
 <translation id="1702543251015153180">გსურთ, შეცვალოთ მუქი თემის პარამეტრები?</translation>
 <translation id="1702907158640575240">მართული ბრაუზერი</translation>
@@ -2085,6 +2088,7 @@
 <translation id="8863714995118816041">ნებართვების ხელახლა დაიშვა <ph name="SITE_NAME" />-ისთვის</translation>
 <translation id="8864055848767439877">მიმდინარეობს „<ph name="TAB_NAME" />“-ის გაზიარება <ph name="APP_NAME" />-თან</translation>
 <translation id="8865415417596392024">თქვენს ანგარიშში შენახული Chrome მონაცემები</translation>
+<translation id="8866771569205959287">უპირატესი ენები, თარგმანები</translation>
 <translation id="886968456388055613">გაფილტვრა დამთვალიერებლის მიხედვით</translation>
 <translation id="8872506776304248286">აპში გახსნა</translation>
 <translation id="8876112961028111440">გაიარეთ ავტორიზაცია, რომ გამოიყენოთ თქვენი სანიშნეები, პაროლები, ავტომატური შევსების მონაცემები და სხვა, თქვენს ყველა მოწყობილობაში.</translation>
@@ -2159,6 +2163,7 @@
 <translation id="9106148373857059373">სანიშნეების შენახვის ნაკადი დაურულია</translation>
 <translation id="9108808586816295166">დაცული DNS შეიძლება ზოგჯერ მიუწვდომელი იყოს</translation>
 <translation id="9112483451228487295">დათვალიერების მონაცემების წაშლა</translation>
+<translation id="9114157328827328761">თემა, მთავარი გვერდი, ხელსაწყოთა ზოლის მალსახმობი</translation>
 <translation id="9124978074365039456">იყიდეთ, თარგმნეთ და ამოიცანით ის, რასაც ხედავთ, თქვენი კამერისა და ფოტოგალერეის მეშვეობით.</translation>
 <translation id="9130135798965366513">გასაგრძელებლად <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" />-ის მიერ ამ საიტთან გაზიარდება <ph name="FIELDS_STRING" />. გაეცანით ამ საიტის <ph name="BEGIN_LINK1" />კონფიდენციალურობის დებულებასა<ph name="END_LINK1" /> და <ph name="BEGIN_LINK2" />მომსახურების პირობებს<ph name="END_LINK2" />.</translation>
 <translation id="9133397713400217035">ხაზგარეშე რეჟიმში გაცნობა</translation>

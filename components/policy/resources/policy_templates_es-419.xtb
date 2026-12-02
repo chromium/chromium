@@ -507,6 +507,15 @@ Cuando la estableces como PromptInTab, cuando vence la autenticación del usuari
 <translation id="1386369130542976774">Especifica los intervalos semanales en los que no se pueden usar los dispositivos ChromeOS</translation>
 <translation id="138847842893090358">Informa el estado de la actualización del SO</translation>
 <translation id="1389138080311956934">Ahorro de memoria máximo.</translation>
+<translation id="1389862042962362405">Impide que se borren manualmente las cookies de <ph name="YOUTUBE_PRODUCT_NAME" />.
+
+Esta política tiene como objetivo impedir que los usuarios accedan a <ph name="YOUTUBE_PRODUCT_NAME" /> sin autorización después de borrar manualmente sus cookies de <ph name="YOUTUBE_PRODUCT_NAME" /> desde la página de configuración del sitio.
+
+Si habilitas la política, se evitará que se borren manualmente las cookies de <ph name="YOUTUBE_PRODUCT_NAME" />.
+
+Si inhabilitas la política o no estableces un valor, las cookies de <ph name="YOUTUBE_PRODUCT_NAME" /> se podrán borrar normalmente.
+
+Nota: Esta política solo impide que se borren manualmente las cookies desde la IU de configuración del sitio. No evita que se borren de forma automática a través de las políticas <ph name="CLEAR_BROWSING_DATA_ON_EXIT_LIST_POLICY_NAME" /> o <ph name="BROWSING_DATA_LIFETIME_POLICY_NAME" />. Los usuarios pueden borrar todas sus cookies a través del diálogo Borrar datos de navegación, independientemente de esta política.</translation>
 <translation id="1390529781843037070">Si habilitas la política o no la estableces, los usuarios podrán realizar impresiones en <ph name="CLOUD_PRINT_NAME" /> desde el diálogo de impresión de <ph name="PRODUCT_NAME" />. <ph name="PRODUCT_NAME" /> puede enviar documentos a <ph name="CLOUD_PRINT_NAME" /> para imprimirlos. Esto no impide que los usuarios envíen trabajos de impresión en sitios web.
 
       Si inhabilitas la política, los usuarios no podrán realizar impresiones en <ph name="CLOUD_PRINT_NAME" /> desde el diálogo de impresión de <ph name="PRODUCT_NAME" />.
@@ -3876,6 +3885,13 @@ Esta política es específica para <ph name="PRODUCT_NAME" /> y no afecta a <ph 
 
       Los sitios web configurados se abrirán automáticamente en otro navegador que no sea <ph name="PRODUCT_NAME" />.</translation>
 <translation id="3252724033247471310">Permitir que estos orígenes capturen pestañas del mismo origen</translation>
+<translation id="3253165262360868986">Permite establecer una lista de patrones de URL que especifique en qué sitios las integraciones de la app de Gemini no pueden actuar directamente en las páginas web.
+
+Las URLs que no coinciden con la lista de entidades permitidas ni con la lista de entidades bloqueadas utilizan <ph name="GEMINI_ACT_ON_WEB_SETTINGS_POLICY_NAME" />.
+
+Si una URL coincide con la lista de entidades permitidas y la lista de entidades bloqueadas, el filtro más específico determinará si se permite o se bloquea. Si coinciden filtros igualmente específicos de ambas listas, la lista de entidades permitidas tendrá prioridad.
+
+Para obtener información detallada sobre los patrones de URL válidos, consulta https://support.google.com/chrome/a?p=url_blocklist_filter_format.</translation>
 <translation id="325374928725737694">Si inhabilitas la política, la app web de kiosco no funcionará sin conexión. Se mostrará un mensaje de red al inicio de una sesión de kiosco solo si el dispositivo está sin conexión. De esta forma, se garantiza que el dispositivo esté en línea antes de que se inicie la app correctamente.
 
 Es posible que no se muestre este mensaje de red si se configuró una app para que se inicie automáticamente y <ph name="PROMPT_POLICY_NAME" /> (<ph name="PROMPT_POLICY_URL" />) está inhabilitada.
@@ -4766,6 +4782,8 @@ En <ph name="MS_WIN_NAME" />, esta política solo está disponible en instancias
 
 En <ph name="MAC_OS_NAME" />, esta política solo está disponible en instancias administradas con MDM, vinculadas a un dominio a través de MCX o inscritas en <ph name="CHROME_ENTERPRISE_CORE_NAME" />.</translation>
 <translation id="3845318141474759319">Permitir Generative AI Wallpaper sin mejorar los modelos de IA</translation>
+<translation id="3847544623017056918">Predecir las acciones de la red en cualquier red que no sea celular.
+          (Se dio de baja en la versión 50 y se quitó en la versión 52 en plataformas que no son <ph name="IOS_NAME" />. En <ph name="IOS_NAME" />, el valor de configuración 1 restringe la precarga de páginas web a las conexiones Wi-Fi; en otras plataformas, después de la versión 52, se trata como 0; es decir, se predicen las acciones de red en cualquier conexión de red).</translation>
 <translation id="3848302969721895938">Inhabilitar ServiceWorkerAutoPreload</translation>
 <translation id="3849923496599301707">Forzar permisos de apps de Chrome en el modo Kiosco</translation>
 <translation id="3851443303439635700">Controlar el umbral de anidación antes de que la función de JavaScript setTimeout() comience a restringirse</translation>
@@ -8371,6 +8389,11 @@ Esta política dejará de estar disponible a partir de la versión M124.</transl
 <translation id="602318745029752898">Permitir las voces de texto a voz de la red mejorada en Seleccionar para pronunciar</translation>
 <translation id="6026722971789064331">Controla el uso de la API de File System para escritura</translation>
 <translation id="602728333950205286">URL instantánea del proveedor de búsqueda predeterminado</translation>
+<translation id="6029494776986262071">Esta política controla la predicción de red en <ph name="PRODUCT_NAME" />. Rige la carga previa de DNS, la preconexión a TCP y SSL, y la renderización previa de páginas web.
+
+      Si estableces la política, los usuarios no podrán cambiarla. Si no la estableces, se activará la predicción de red, pero el usuario podrá cambiarla.
+
+      En <ph name="IOS_NAME" />, esta política controla la precarga de páginas web en <ph name="PRODUCT_NAME" />. Si se establece en 1, se restringirá la precarga de páginas web a las conexiones Wi-Fi. Si no se configura, la precarga de páginas web se establecerá de forma predeterminada solo a Wi-Fi, y el usuario podrá cambiarla.</translation>
 <translation id="603410445099326293">Parámetros para URL de sugerencia que utiliza POST</translation>
 <translation id="6034341625190551415">Controla la sesión pública y los tipos de cuenta del kiosko.</translation>
 <translation id="6035597431797865964">Permite la sesión de invitado administrada para conservar las propiedades de pantalla</translation>
@@ -12377,6 +12400,13 @@ Si no estableces esta política, se usará el valor predeterminado global para t
 
       Si no estableces la política, se aplicará la tasa predeterminada de 15 minutos.</translation>
 <translation id="8420426128163801949">Permitir que los usuarios activen o desactiven la conexión Bluetooth</translation>
+<translation id="8420679458381299852">Permite establecer una lista de patrones de URL que especifique en qué sitios las integraciones de la app de Gemini pueden actuar directamente en las páginas web.
+
+Las URLs que no coinciden con la lista de entidades permitidas ni con la lista de entidades bloqueadas utilizan <ph name="GEMINI_ACT_ON_WEB_SETTINGS_POLICY_NAME" />.
+
+Si una URL coincide con la lista de entidades permitidas y la lista de entidades bloqueadas, el filtro más específico determinará si se permite o se bloquea. Si coinciden filtros igualmente específicos de ambas listas, la lista de entidades permitidas tendrá prioridad.
+
+Para obtener información detallada sobre los patrones de URL válidos, consulta https://support.google.com/chrome/a?p=url_blocklist_filter_format.</translation>
 <translation id="8421202694245456861">Configurar la función de subtítulos de <ph name="CLASS_TOOLS_NAME" /></translation>
 <translation id="8422658829373743789">Controlar el comportamiento nuevo de envío de eventos en los controles de formularios inhabilitados</translation>
 <translation id="8423237137411858515">Guardar los archivos locales en modo de solo lectura</translation>

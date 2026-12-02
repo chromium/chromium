@@ -488,6 +488,15 @@
 <translation id="1386369130542976774">指定每週哪些時段無法使用 ChromeOS 裝置</translation>
 <translation id="138847842893090358">回報 OS 更新狀態</translation>
 <translation id="1389138080311956934">盡可能節省記憶體。</translation>
+<translation id="1389862042962362405">禁止手動刪除 <ph name="YOUTUBE_PRODUCT_NAME" /> Cookie。
+
+這項政策旨在防止使用者從網站設定頁面手動清除 <ph name="YOUTUBE_PRODUCT_NAME" /> Cookie，之後擅自存取 <ph name="YOUTUBE_PRODUCT_NAME" />。
+
+如果將這項政策設為啟用，使用者就無法手動刪除 <ph name="YOUTUBE_PRODUCT_NAME" /> Cookie。
+
+如果設為停用或未設定，就能正常刪除 <ph name="YOUTUBE_PRODUCT_NAME" /> Cookie。
+
+注意：這項政策只會禁止使用者透過網站設定介面手動刪除，但不會阻止系統根據 <ph name="CLEAR_BROWSING_DATA_ON_EXIT_LIST_POLICY_NAME" /> 或 <ph name="BROWSING_DATA_LIFETIME_POLICY_NAME" /> 政策自動刪除資料。無論這項政策的設定為何，使用者仍可透過「清除瀏覽資料」對話方塊清除所有 Cookie。</translation>
 <translation id="1390529781843037070">如果將這項政策設為啟用或不設定，使用者將可透過 <ph name="PRODUCT_NAME" /> 列印對話方塊把列印工作提交至 <ph name="CLOUD_PRINT_NAME" />。<ph name="PRODUCT_NAME" /> 可將文件提交至 <ph name="CLOUD_PRINT_NAME" />進行列印。這並不會禁止使用者在網站上提交列印工作。
 
       如果將這項政策設為停用，則使用者無法透過 <ph name="PRODUCT_NAME" /> 列印對話方塊把列印工作提交至 <ph name="CLOUD_PRINT_NAME" />。
@@ -3625,6 +3634,13 @@ ClearCrossSiteCrossBrowsingContextGroupWindowName 變化版本會控制是否要
 
       設定的網站會自動在 <ph name="PRODUCT_NAME" /> 以外的另一個瀏覽器中開啟。</translation>
 <translation id="3252724033247471310">依這些來源允許執行同源分頁擷取功能</translation>
+<translation id="3253165262360868986">你可以設定網址模式清單，指定不允許 Gemini 應用程式整合功能直接在哪些網站的網頁執行動作。
+
+如果網址既不符合許可清單，也不符合封鎖清單，則會使用 <ph name="GEMINI_ACT_ON_WEB_SETTINGS_POLICY_NAME" />。
+
+如果網址同時符合許可清單和封鎖清單，系統會根據最明確的篩選器，判定允許或封鎖該網址。如果兩份清單中相符的篩選器明確度相同，系統會優先採用許可清單。
+
+如要進一步瞭解有效的網址模式，請參閱 https://support.google.com/chrome/a?p=url_blocklist_filter_format。</translation>
 <translation id="325374928725737694">如果停用這項政策，代表 Kiosk 網頁應用程式無法離線運作。只有在裝置離線時，系統才會在資訊站工作階段開始時顯示網路提示。這樣可確保應用程式順利啟動前，裝置已連上網路。
 
 如果應用程式設為自動啟動，且 <ph name="PROMPT_POLICY_NAME" /> (<ph name="PROMPT_POLICY_URL" />) 已停用，系統可能不會顯示這則網路提示。
@@ -4474,6 +4490,8 @@ Protected Audience API 已淘汰，因此這項政策已在 <ph name="PRODUCT_NA
 
 <ph name="MAC_OS_NAME" /> 執行個體必須透過行動裝置管理 (MDM) 軟體管理、透過 MCX 加入網域，或者註冊 <ph name="CHROME_ENTERPRISE_CORE_NAME" />，才能使用這項政策。</translation>
 <translation id="3845318141474759319">允許使用生成式 AI 桌布，但不改善 AI 模型</translation>
+<translation id="3847544623017056918">在任何非行動網路的連線下預測網路動作。
+           (在 50 版淘汰，並於 52 版起在 <ph name="IOS_NAME" /> 以外的平台移除。在 <ph name="IOS_NAME" /> 上，將值設為 1 會限制僅在 Wi-Fi 連線時預先載入網頁；在 52 版之後的其他平台上，此值一律視為 0，表示在任何網路連線下皆會預測網路動作。)</translation>
 <translation id="3848302969721895938">停用 ServiceWorkerAutoPreload</translation>
 <translation id="3849923496599301707">強制允許在 Kiosk 模式下執行 Chrome 應用程式</translation>
 <translation id="3851443303439635700">控制巢狀閾值，系統會在達到此閾值之前延遲啟動 JavaScript setTimeout() 函式</translation>
@@ -7909,6 +7927,11 @@ IP 位址空間覆寫有兩種形式：
 <translation id="602318745029752898">允許使用隨選朗讀中的加強型網路文字轉語音功能</translation>
 <translation id="6026722971789064331">控管使用 File System API 寫入的權限</translation>
 <translation id="602728333950205286">預設搜尋引擎互動智慧搜尋網址</translation>
+<translation id="6029494776986262071">這項政策可控管 <ph name="PRODUCT_NAME" /> 的網路預測功能。這項設定會控管 DNS 預先擷取功能、TCP、SSL 預先連線和網頁預先算繪機制。
+
+      如果設定這項政策，使用者將無法變更設定。若未設定這項政策，系統會開啟網路預測功能，但使用者仍可自行變更。
+
+      在 <ph name="IOS_NAME" /> 上，這項政策可用來控管 <ph name="PRODUCT_NAME" /> 的網頁預先載入功能；若設為 1，則僅限在 Wi-Fi 連線時預先載入網頁。若未設定這項政策，系統預設僅在 Wi-Fi 連線時預先載入網頁，但使用者可以自行變更。</translation>
 <translation id="603410445099326293">使用 POST 的建議網址參數</translation>
 <translation id="6034341625190551415">控管公開工作階段和資訊站帳戶類型。</translation>
 <translation id="6035597431797865964">允許受管理的訪客工作階段保留顯示屬性</translation>
@@ -11577,6 +11600,13 @@ Proxy 可讓瀏覽器將網址的部分雜湊傳送給 Google，而不必連結�
 
       如果未設定，系統會套用 15 分鐘的預設頻率。</translation>
 <translation id="8420426128163801949">允許使用者開啟或關閉藍牙功能</translation>
+<translation id="8420679458381299852">你可以設定網址模式清單，指定 Gemini 應用程式整合功能可直接在哪些網站的網頁執行動作。
+
+如果網址既不符合許可清單，也不符合封鎖清單，則會使用 <ph name="GEMINI_ACT_ON_WEB_SETTINGS_POLICY_NAME" />。
+
+如果網址同時符合許可清單和封鎖清單，系統會根據最明確的篩選器，判定允許或封鎖該網址。如果兩份清單中相符的篩選器明確度相同，系統會優先採用許可清單。
+
+如要進一步瞭解有效的網址模式，請參閱 https://support.google.com/chrome/a?p=url_blocklist_filter_format。</translation>
 <translation id="8421202694245456861">設定<ph name="CLASS_TOOLS_NAME" />字幕功能</translation>
 <translation id="8422658829373743789">控制在已停用的表單控制項上傳送事件的新行為</translation>
 <translation id="8423237137411858515">讓本機檔案維持唯讀模式</translation>

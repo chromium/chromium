@@ -150,6 +150,7 @@
 <translation id="1408847409015257906">Toca Privadesa i seguretat.</translation>
 <translation id="1411386976162024013">Cerca visual de Lens</translation>
 <translation id="1414315029670184034">No permetis que els llocs web utilitzin la càmera</translation>
+<translation id="141484693809490782"><ph name="WEBSITE" /> vol baixar un fitxer i obrir-lo al teu Wallet.</translation>
 <translation id="1426410128494586442">Sí</translation>
 <translation id="1430915738399379752">Imprimeix</translation>
 <translation id="1433478348197382180">Mode de lectura</translation>
@@ -2594,6 +2595,7 @@ Pots reiniciar Level Up en qualsevol moment.</translation>
 <translation id="8909459547399237818">Selecciona Gestor de contrasenyes i, a continuació, toca Afegeix un widget</translation>
 <translation id="891282356902782456">La contrasenya només es desarà en aquest dispositiu. Per utilitzar-la en altres dispositius, desa-la al teu Compte de Google <ph name="EMAIL" />.</translation>
 <translation id="8915916167043355778">Tanca-ho tot</translation>
+<translation id="8917404568798356367"><ph name="WEBSITE" /> vol baixar un fitxer i afegir-lo al teu calendari.</translation>
 <translation id="892185197271200809">Tothom perdrà immediatament l'accés al grup de pestanyes "<ph name="GROUP_NAME" />" i se suprimirà de tots els dispositius</translation>
 <translation id="8923178205567790913">Contrasenyes</translation>
 <translation id="8926498511977337209">Navegar d'incògnit</translation>

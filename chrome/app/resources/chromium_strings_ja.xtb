@@ -418,6 +418,7 @@
 <translation id="5595526984151073167">{NUM_TABS,plural, =1{検索とタブを共有}other{検索と # 個のタブを共有}}</translation>
 <translation id="5596063723521813107">{COUNT,plural, =1{管理者が、アップデートを適用するために Chromium を再起動するよう求めています。アイソレート ウィンドウは、再起動後は自動的には開きません。}other{管理者が、アップデートを適用するために Chromium を再起動するよう求めています。現在開いている # 個のアイソレート ウィンドウは、再起動後は自動的には開きません。}}</translation>
 <translation id="5596627076506792578">その他のオプション</translation>
+<translation id="5602727230429365683">最新の機能やセキュリティ修正が反映されていません。Chromium を更新するには、パッケージ マネージャーを使用してください。</translation>
 <translation id="5608863008645990586"><ph name="DOMAIN" /> が管理する Gemini Enterprise に切り替える</translation>
 <translation id="5614149501995591823"><ph name="IMPORTANT_UPDATE" /> の準備ができました。今すぐ再起動するか、次回画面がオンのまま <ph name="IDLE_DURATION" /> 間使用されなかったときに Chromium を更新するように設定できます。</translation>
 <translation id="5623402015214259806">{0,plural, =0{Chromium のアップデートが利用可能です}=1{Chromium のアップデートが利用可能です}other{Chromium のアップデートが利用可能になってから # 日経過しています}}</translation>

@@ -1500,6 +1500,7 @@ Sonra ödəmə seçimlərini gizlətmək üçün <ph name="BEGIN_LINK" />ödəni
 <translation id="3525435918300186947">MIDI cihazları idarə edilib, təkrar proqramlaşdırılsın?</translation>
 <translation id="3527624163937328588">Qoşmanı silin</translation>
 <translation id="3528171143076753409">Server sertifikatı etibarlı deyil.</translation>
+<translation id="3530523231174451299">Promokodlar və loyallıq kartları kimi məlumatlar daxildir</translation>
 <translation id="3530944546672790857">{COUNT,plural, =0{Sinxronizasiya olunmuş cihazlarda ən az 1 element}=1{1 element (sinxronizasiya olunmuş cihazlarda daha çox)}other{# element (sinxronizasiya olunmuş cihazlarda daha çox)}}</translation>
 <translation id="3531366304259615706">Ekran kilidi istifadə edin</translation>
 <translation id="3531780078352352885">İş vərəqləri</translation>
@@ -2099,6 +2100,7 @@ Sonra ödəmə seçimlərini gizlətmək üçün <ph name="BEGIN_LINK" />ödəni
 <translation id="447665707681730621"><ph name="BUBBLE_MESSAGE" />. <ph name="LEARN_MORE_TEXT" /></translation>
 <translation id="4477350412780666475">Növbəti trek</translation>
 <translation id="4480760608050410381">MP4 video</translation>
+<translation id="4487815908577379452">Təklif və loyallıq kartlarını doldurun</translation>
 <translation id="4489023393592172404">Zərf Kaku 4</translation>
 <translation id="4489977488133295402">Ödəniş metodlarını avtomatik doldurmaq üçün kimliyinizi doğrulayın</translation>
 <translation id="4490717597759821841">A7</translation>

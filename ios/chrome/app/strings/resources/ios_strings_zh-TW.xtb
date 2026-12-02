@@ -150,6 +150,7 @@
 <translation id="1408847409015257906">輕觸「隱私權和安全性」。</translation>
 <translation id="1411386976162024013">智慧鏡頭影像搜尋功能</translation>
 <translation id="1414315029670184034">禁止網站使用攝影機</translation>
+<translation id="141484693809490782"><ph name="WEBSITE" /> 想要下載檔案並在「錢包」中開啟。</translation>
 <translation id="1426410128494586442">是</translation>
 <translation id="1430915738399379752">列印</translation>
 <translation id="1433478348197382180">閱讀模式</translation>
@@ -2594,6 +2595,7 @@
 <translation id="8909459547399237818">選取「密碼管理工具」，然後輕觸「加入小工具」</translation>
 <translation id="891282356902782456">這個密碼只會儲存到這部裝置。如要用於其他裝置，請將密碼儲存到 Google 帳戶 (<ph name="EMAIL" />)。</translation>
 <translation id="8915916167043355778">全部關閉</translation>
+<translation id="8917404568798356367"><ph name="WEBSITE" /> 想要下載檔案並新增至你的日曆。</translation>
 <translation id="892185197271200809">所有使用者都會立即失去「<ph name="GROUP_NAME" />」分頁群組的存取權，且該群組將從所有裝置中刪除</translation>
 <translation id="8923178205567790913">密碼</translation>
 <translation id="8926498511977337209">使用無痕模式瀏覽</translation>

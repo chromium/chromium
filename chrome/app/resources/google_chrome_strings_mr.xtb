@@ -638,6 +638,7 @@ Google Chrome तुमची सेटिंग्ज पुन्हा मि
 <translation id="7140653346177713799">{COUNT,plural, =0{Chrome चे नवीन अपडेट उपलब्ध आहे आणि तुम्ही ते पुन्हा लाँच करताच लागू केले जाईल.}=1{Chrome चे नवीन अपडेट उपलब्ध आहे आणि तुम्ही ते पुन्हा लाँच करताच लागू केले जाईल. तुमची गुप्त विंडो पुन्हा उघडणार नाही.}other{Chrome चे नवीन अपडेट उपलब्ध आहे आणि तुम्ही ते पुन्हा लाँच करताच लागू केले जाईल. तुमच्या # गुप्त विंडो पुन्हा उघडणार नाहीत.}}</translation>
 <translation id="7161904924553537242">Google Chrome मध्ये तुमचे स्वागत आहे</translation>
 <translation id="7193885263065350793"><ph name="TIMEOUT_DURATION" /> कालावधीसाठी Chrome वापरले जात नाही, तेव्हा तुमची संस्था ते बंद करते.</translation>
+<translation id="7194833607346290233">तुमची सेव्ह केलेली Chrome माहिती आणखी मिळवा</translation>
 <translation id="7274402351400635015">तुम्ही मेसेज, दस्तऐवज आणि इतर अ‍ॅप्स यांमधील लिंकवर कधीही क्लिक कराल, तेव्हा Chrome वापरू शकता. ते तुमच्या टास्कबारवरदेखील पिन केले जाईल.</translation>
 <translation id="7285616922384953075"><ph name="MANAGER" /> ही संस्था Chrome व्यवस्थापित करते</translation>
 <translation id="7285990705317078173">किमतीचा माग करण्यासाठी आणि कोणत्याही साइटवर किमतीतील घट झाल्यावर अलर्ट मिळवण्यासाठी तुमच्या फोनवर Chrome डाउनलोड करा</translation>
@@ -791,6 +792,7 @@ Google Chrome तुमची सेटिंग्ज पुन्हा मि
 <translation id="8533056045953418157">Google Chrome ला तुमचा डीफॉल्ट PDF व्ह्यूअर म्हणून सेट करा</translation>
 <translation id="854593887324189900">Google Lens वापरून ही इमेज शोधा</translation>
 <translation id="8555465886620020932">सेवेशी संबंधित एरर: <ph name="SERVICE_ERROR" />.</translation>
+<translation id="8563392812123748563">तुम्ही तुमच्या सर्व डिव्हाइसवरील Chrome मध्ये एकच खाते वापरता, तेव्हा तुम्ही तुमचा आणखी डेटा मिळवू शकता आणि तुम्ही जिथे सोडले होते तिथून पुढे सुरू ठेवू शकता.</translation>
 <translation id="8564408666201523086">यशस्वी! तुम्ही आता साइड पॅनलमध्ये Google Search वापरून ब्राउझ करत असताना सहजपणे प्रश्न विचारू शकता</translation>
 <translation id="856656450041460113">भाषा सूचीमध्ये शोधा</translation>
 <translation id="8568499811906962479">तुम्ही ब्राउझ करत असताना प्रश्न विचारण्यासाठी Google Search पॅनल पिन करू शकता</translation>
@@ -860,6 +862,7 @@ Google Chrome तुमची सेटिंग्ज पुन्हा मि
 <translation id="911206726377975832">तुमचा ब्राउझिंग डेटा देखील हटवायचा?</translation>
 <translation id="9138603949443464873">तुम्ही केलेले बदल लागू करण्यासाठी, Chrome रीलाँच करा</translation>
 <translation id="9148058034647219655">निर्गमन</translation>
+<translation id="9199638038421375114">तुम्ही या मेनूमधून Chrome मध्ये तुमचे खाते कधीही व्यवस्थापित करू शकता.</translation>
 <translation id="9210313013767007472"><ph name="USER_NAME_OR_EMAIL" />. Google सदस्यत्व.</translation>
 <translation id="922152298093051471">Chrome कस्टमाइझ करा</translation>
 <translation id="93760716455950538">ChromeOS Flex रीस्टार्ट करा</translation>
