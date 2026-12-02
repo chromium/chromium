@@ -4,7 +4,6 @@
 
 module browser.context_hub.mojom;
 
-import "chrome/browser/launchpad/mojom/launchpad_types.mojom";
 import "mojo/public/mojom/base/time.mojom";
 import "mojo/public/mojom/base/uuid.mojom";
 import "skia/public/mojom/skcolor.mojom";
@@ -589,20 +588,6 @@ interface Page {
   [RuntimeFeature=kAutoTabGroups]
   OnAutoTabGroupsPreferencesChanged(string text,
                                     PreferencesChangeSource source);
-
-  // Notifies the WebUI when Launchpad tasks in the cache change. Currently
-  // only emitted when task generation finishes with updated tasks.
-  // Guarded by `launchpad::features::kLaunchpad` flag as the LaunchpadService
-  // is not available otherwise.
-  // TODO(crbug.com/587521550): Add kLaunchpad flag to mojom features and guard.
-  OnTasksChanged(array<launchpad.mojom.LaunchpadTask> tasks);
-
-  // Notifies the WebUI when Launchpad task generation metadata changes.
-  // Guarded by `launchpad::features::kLaunchpad` flag as the LaunchpadService
-  // is not available otherwise.
-  // TODO(crbug.com/587521550): Add kLaunchpad flag to mojom features and guard.
-  OnTasksGenerationStateChanged(
-      launchpad.mojom.TasksGenerationMetadata metadata);
 };
 
 // Types of user actions that can be recorded during a skill recording session.
@@ -898,7 +883,7 @@ interface PageHandler {
   ExecuteSmartSearch(string query) => (array<SmartSearchResult> results);
 
   // Opens the specified URLs (capped to 10) into a new tab group. Guarded in
-  // PageHandler by kTopics or kSmartSearch enabled.
+  // PageHandler by kAutoTodos, kTopics, or kSmartSearch enabled.
   OpenUrlsInTabGroup(string group_label, array<url.mojom.Url> urls)
       => (bool success);
 
@@ -972,11 +957,6 @@ interface PageHandler {
   GenerateTopicsFeedbackBundle(TopicsFeedbackExportOptions options)
       => (string json_bundle);
 
-  // Invokes Glic with auto-submit in actuation (AutoBrowse) mode to execute
-  // `prompt`.
-  [RuntimeFeature=kAutoTodos]
-  RunTodoTask(string prompt) => (bool success);
-
   // Opens the Context Hub debug UI (chrome://context-hub).
   [RuntimeFeature=kMemoryBanksSearchPalette]
   OpenContextHubPage() => ();
@@ -1046,19 +1026,4 @@ interface PageHandler {
   // embedding browser window.
   [RuntimeFeature=kRecordReplay]
   CloseRecordReplaySidePanel();
-
-  // Generates Launchpad tasks and returns them, or null on failure.
-  // Guarded by `launchpad::features::kLaunchpad` flag as the LaunchpadService
-  // is not available otherwise.
-  // TODO(crbug.com/587521550): Add kLaunchpad flag to mojom features and guard.
-  GenerateTasks() => (array<launchpad.mojom.LaunchpadTask>? tasks);
-
-  // Returns stored Launchpad tasks from the cache along with generation
-  // state and completion metadata.
-  // Guarded by `launchpad::features::kLaunchpad` flag as the LaunchpadService
-  // is not available otherwise.
-  // TODO(crbug.com/587521550): Add kLaunchpad flag to mojom features and guard.
-  GetTasks()
-      => (array<launchpad.mojom.LaunchpadTask> tasks,
-          launchpad.mojom.TasksGenerationMetadata metadata);
 };

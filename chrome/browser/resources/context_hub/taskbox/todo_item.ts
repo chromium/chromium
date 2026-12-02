@@ -10,11 +10,13 @@ import '//resources/cr_elements/icons.html.js';
 import '../icons.html.js';
 
 import type {CrActionMenuElement} from '//resources/cr_elements/cr_action_menu/cr_action_menu.js';
+import {loadTimeData} from '//resources/js/load_time_data.js';
 import {OpenWindowProxyImpl} from '//resources/js/open_window_proxy.js';
 import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 
 import {browserProxyFactory} from '../context_hub.mojom-webui.js';
+import {browserProxyFactory as launchpadBrowserProxyFactory, MAX_URLS_TO_OPEN_IN_TAB_GROUP} from '../launchpad.mojom-webui.js';
 import {TaskStatus} from '../launchpad_types.mojom-webui.js';
 import type {SourceReference} from '../launchpad_types.mojom-webui.js';
 
@@ -25,7 +27,6 @@ const FIRST_PARTY_FORM_URL =
     'https://docs.google.com/forms/d/e/1FAIpQLSdKC1R7AWz6L0rRlCsCkF9cT7Q4KqGCU8mfT2qNFyWscUVo8g/viewform';
 const ENTRY_LIKED = 'entry.1262687224';
 const ENTRY_DETAILS = 'entry.809272442';
-const MAX_URLS_TO_OPEN = 10;
 
 // Only web pages are openable, matching the browser-side filter in
 // `PageHandler::OpenUrlsInTabGroup()`.
@@ -77,6 +78,7 @@ export class TodoItemElement extends CrLitElement {
       liked: {type: Boolean},
       feedbackMode: {type: Boolean},
       disable_state_mgmt: {type: Boolean},
+      disableRunTask: {type: Boolean},
       disable_feedback: {type: Boolean},
       isRunningTask_: {type: Boolean},
       references_: {type: Array},
@@ -94,11 +96,15 @@ export class TodoItemElement extends CrLitElement {
   accessor feedbackMode: boolean = false;
   // TODO(b/586299803): Support task status updates for Launchpad tasks.
   accessor disable_state_mgmt: boolean = false;
+  accessor disableRunTask: boolean = false;
   // TODO(b/586300169): Support thumbs up/down feedback for Launchpad tasks.
   accessor disable_feedback: boolean = false;
-  // TODO(b/587591147): Allow `canActOnWeb_` with `kLaunchpad` once
-  // `RunTodoTask` mojom `RuntimeFeature` gating is updated.
-  protected readonly canActOnWeb_: boolean = false;
+  private readonly launchpadEnabled_: boolean =
+      loadTimeData.valueExists('kLaunchpad') &&
+      loadTimeData.getBoolean('kLaunchpad');
+  protected readonly canActOnWeb_: boolean = this.launchpadEnabled_ &&
+      loadTimeData.valueExists('can_act_on_web') &&
+      loadTimeData.getBoolean('can_act_on_web');
   protected accessor isRunningTask_: boolean = false;
   protected accessor references_: SourceReferenceItem[] = [];
 
@@ -229,7 +235,7 @@ export class TodoItemElement extends CrLitElement {
   protected async onRunTaskButtonClick_(e: Event) {
     e.stopPropagation();
     const taskSummary = this.getTaskSummary_();
-    if (this.disable_state_mgmt || this.isRunningTask_ || !taskSummary) {
+    if (this.disableRunTask || this.isRunningTask_ || !taskSummary) {
       return;
     }
     const prompt = `${taskSummary} If you need more information ` +
@@ -237,7 +243,12 @@ export class TodoItemElement extends CrLitElement {
 
     this.isRunningTask_ = true;
     try {
-      await browserProxyFactory.getInstance().handler.runTodoTask(prompt);
+      const {success} =
+          await launchpadBrowserProxyFactory.getInstance().handler.runTask(
+              prompt);
+      if (!success) {
+        console.error('Failed to run todo task.');
+      }
     } catch (err) {
       console.error('Failed to run todo task:', err);
     } finally {
@@ -251,20 +262,21 @@ export class TodoItemElement extends CrLitElement {
       return;
     }
 
-    const groupLabel = this.heading || 'Related Tabs';
-    try {
-      const {success} =
-          await browserProxyFactory.getInstance().handler.openUrlsInTabGroup(
-              groupLabel, urls);
-      if (success) {
-        return;
+    if (this.launchpadEnabled_) {
+      const groupLabel = this.heading || 'Related Tabs';
+      try {
+        const {success} = await launchpadBrowserProxyFactory.getInstance()
+                              .handler.openUrlsInTabGroup(groupLabel, urls);
+        if (success) {
+          return;
+        }
+      } catch (err) {
+        console.error('Failed to open tabs in group:', err);
       }
-    } catch (err) {
-      console.error('Failed to open tabs in group:', err);
     }
 
     // Fallback to opening individual tabs.
-    for (const url of urls.slice(0, MAX_URLS_TO_OPEN)) {
+    for (const url of urls.slice(0, MAX_URLS_TO_OPEN_IN_TAB_GROUP)) {
       OpenWindowProxyImpl.getInstance().openUrl(url);
     }
   }

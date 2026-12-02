@@ -4,8 +4,8 @@
 
 import 'chrome://context-hub/taskbox/ai_taskbox.js';
 
-import {browserProxyFactory, PageHandlerRemote} from 'chrome://context-hub/context_hub.mojom-webui.js';
-import type {PageRemote} from 'chrome://context-hub/context_hub.mojom-webui.js';
+import {browserProxyFactory, PageHandlerRemote} from 'chrome://context-hub/launchpad.mojom-webui.js';
+import type {PageRemote} from 'chrome://context-hub/launchpad.mojom-webui.js';
 import {TaskStatus} from 'chrome://context-hub/launchpad_types.mojom-webui.js';
 import type {LaunchpadTask, SourceReference, TasksGenerationMetadata} from 'chrome://context-hub/launchpad_types.mojom-webui.js';
 import type {AiTaskboxElement} from 'chrome://context-hub/taskbox/ai_taskbox.js';
@@ -148,6 +148,7 @@ suite('AiTaskboxLaunchpad', () => {
         items.map(el => el.heading));
     for (const item of items) {
       assertTrue(item.disable_state_mgmt);
+      assertFalse(item.disableRunTask);
       assertTrue(item.disable_feedback);
     }
 
@@ -166,7 +167,7 @@ suite('AiTaskboxLaunchpad', () => {
         'Click the refresh icon to generate', statusText.textContent.trim());
     assertEquals('No To-dos yet.', $('.placeholder-text')!.textContent.trim());
 
-    const resolver = new PromiseResolver<{tasks: LaunchpadTask[] | null}>();
+    const resolver = new PromiseResolver<{success: boolean}>();
     handler.setResultFor('generateTasks', resolver.promise);
 
     refreshButton.click();
@@ -176,15 +177,19 @@ suite('AiTaskboxLaunchpad', () => {
     assertTrue(refreshButton.disabled);
     assertEquals('Generating...', statusText.textContent.trim());
 
-    resolver.resolve({
-      tasks: [
-        createLaunchpadTask({
-          id: 'generated-1',
-          title: 'Generated Task',
-          score: 0.95,
-        }),
-      ],
-    });
+    callbackRemote.onTasksGenerationStateChanged(
+        createMetadata({isGenerating: true}));
+    callbackRemote.onTasksChanged([
+      createLaunchpadTask({
+        id: 'generated-1',
+        title: 'Generated Task',
+        score: 0.95,
+      }),
+    ]);
+    callbackRemote.onTasksGenerationStateChanged(
+        createMetadata({lastGenerationTime: createNowMojoTime()}));
+    await callbackRemote.$.flushForTesting();
+    resolver.resolve({success: true});
     await microtasksFinished();
 
     assertFalse(refreshButton.disabled);
@@ -192,9 +197,45 @@ suite('AiTaskboxLaunchpad', () => {
     assertDeepEquals(['Generated Task'], activeItems().map(el => el.heading));
   });
 
-  test('clicking refresh shows error state on null tasks', async () => {
+  test(
+      'disables run task on cached items while refresh is in flight',
+      async () => {
+        handler.setResultFor('getTasks', Promise.resolve({
+          tasks: [
+            createLaunchpadTask({
+              id: 'cached-1',
+              title: 'Cached Task',
+              score: 0.8,
+            }),
+          ],
+          metadata: createMetadata(),
+        }));
+        const resolver = new PromiseResolver<{success: boolean}>();
+        handler.setResultFor('generateTasks', resolver.promise);
+
+        await createTaskbox();
+
+        assertEquals(1, activeItems().length);
+        assertFalse(activeItems()[0]!.disableRunTask);
+
+        $<CrIconButtonElement>('#refreshButton')!.click();
+        await microtasksFinished();
+        assertTrue(activeItems()[0]!.disableRunTask);
+
+        callbackRemote.onTasksGenerationStateChanged(
+            createMetadata({isGenerating: true}));
+        callbackRemote.onTasksGenerationStateChanged(
+            createMetadata({lastGenerationTime: createNowMojoTime()}));
+        await callbackRemote.$.flushForTesting();
+        resolver.resolve({success: true});
+        await microtasksFinished();
+
+        assertFalse(activeItems()[0]!.disableRunTask);
+      });
+
+  test('clicking refresh shows error state on failure', async () => {
     await createTaskbox();
-    handler.setResultFor('generateTasks', Promise.resolve({tasks: null}));
+    handler.setResultFor('generateTasks', Promise.resolve({success: false}));
 
     $<CrIconButtonElement>('#refreshButton')!.click();
     await microtasksFinished();
@@ -213,21 +254,28 @@ suite('AiTaskboxLaunchpad', () => {
         const getTasksResolver = new PromiseResolver<
             {tasks: LaunchpadTask[], metadata: TasksGenerationMetadata}>();
         handler.setResultFor('getTasks', getTasksResolver.promise);
-        handler.setResultFor('generateTasks', Promise.resolve({
-          tasks: [
-            createLaunchpadTask({
-              id: 'fresh-1',
-              title: 'Freshly Generated Task',
-              score: 0.9,
-            }),
-          ],
-        }));
+        const generateResolver = new PromiseResolver<{success: boolean}>();
+        handler.setResultFor('generateTasks', generateResolver.promise);
 
         await createTaskbox();
         assertEquals(1, handler.getCallCount('getTasks'));
 
         // User triggers refresh before initial `getTasks()` resolves.
         $<CrIconButtonElement>('#refreshButton')!.click();
+        await microtasksFinished();
+        callbackRemote.onTasksGenerationStateChanged(
+            createMetadata({isGenerating: true}));
+        callbackRemote.onTasksChanged([
+          createLaunchpadTask({
+            id: 'fresh-1',
+            title: 'Freshly Generated Task',
+            score: 0.9,
+          }),
+        ]);
+        callbackRemote.onTasksGenerationStateChanged(
+            createMetadata({lastGenerationTime: createNowMojoTime()}));
+        await callbackRemote.$.flushForTesting();
+        generateResolver.resolve({success: true});
         await microtasksFinished();
         assertDeepEquals(
             ['Freshly Generated Task'], activeItems().map(el => el.heading));
@@ -279,8 +327,17 @@ suite('AiTaskboxLaunchpad', () => {
 
         // After an explicit generation returning no active tasks, both the
         // timestamp and "You're all caught up!" state update together.
-        handler.setResultFor('generateTasks', Promise.resolve({tasks: []}));
+        const generateResolver = new PromiseResolver<{success: boolean}>();
+        handler.setResultFor('generateTasks', generateResolver.promise);
         $<CrIconButtonElement>('#refreshButton')!.click();
+        await microtasksFinished();
+        callbackRemote.onTasksGenerationStateChanged(
+            createMetadata({isGenerating: true}));
+        callbackRemote.onTasksChanged([]);
+        callbackRemote.onTasksGenerationStateChanged(
+            createMetadata({lastGenerationTime: createNowMojoTime()}));
+        await callbackRemote.$.flushForTesting();
+        generateResolver.resolve({success: true});
         await microtasksFinished();
 
         assertEquals(
@@ -342,8 +399,7 @@ suite('AiTaskboxLaunchpad', () => {
       async () => {
         await createTaskbox();
 
-        const firstGenerateResolver =
-            new PromiseResolver<{tasks: LaunchpadTask[] | null}>();
+        const firstGenerateResolver = new PromiseResolver<{success: boolean}>();
         handler.setResultFor('generateTasks', firstGenerateResolver.promise);
 
         const refreshButton = $<CrIconButtonElement>('#refreshButton')!;
@@ -360,7 +416,7 @@ suite('AiTaskboxLaunchpad', () => {
 
         // Start a new generation after reconnecting.
         const secondGenerateResolver =
-            new PromiseResolver<{tasks: LaunchpadTask[] | null}>();
+            new PromiseResolver<{success: boolean}>();
         handler.setResultFor('generateTasks', secondGenerateResolver.promise);
         refreshButton.click();
         await microtasksFinished();
@@ -371,21 +427,25 @@ suite('AiTaskboxLaunchpad', () => {
 
         // Stale failure from the disconnected generation must not clear the
         // new in-flight generation or surface an error.
-        firstGenerateResolver.resolve({tasks: null});
+        firstGenerateResolver.resolve({success: false});
         await microtasksFinished();
         assertTrue(refreshButton.disabled);
         assertEquals(
             'Generating...', $('.last-updated-text')!.textContent.trim());
 
-        secondGenerateResolver.resolve({
-          tasks: [
-            createLaunchpadTask({
-              id: 'fresh-reconnected-1',
-              title: 'Fresh Reconnected Task',
-              score: 0.95,
-            }),
-          ],
-        });
+        callbackRemote.onTasksGenerationStateChanged(
+            createMetadata({isGenerating: true}));
+        callbackRemote.onTasksChanged([
+          createLaunchpadTask({
+            id: 'fresh-reconnected-1',
+            title: 'Fresh Reconnected Task',
+            score: 0.95,
+          }),
+        ]);
+        callbackRemote.onTasksGenerationStateChanged(
+            createMetadata({lastGenerationTime: createNowMojoTime()}));
+        await callbackRemote.$.flushForTesting();
+        secondGenerateResolver.resolve({success: true});
         await microtasksFinished();
         assertFalse(refreshButton.disabled);
         assertEquals(
@@ -510,6 +570,7 @@ suite('AiTaskboxLaunchpad', () => {
         assertEquals('Last updated just now', statusText.textContent.trim());
         assertDeepEquals(
             ['Remote Generated Task'], activeItems().map(el => el.heading));
+        assertFalse(activeItems()[0]!.disableRunTask);
 
         // If another tab's generation fails, button re-enables without wiping
         // tasks.
@@ -518,12 +579,14 @@ suite('AiTaskboxLaunchpad', () => {
         await callbackRemote.$.flushForTesting();
         await microtasksFinished();
         assertTrue(refreshButton.disabled);
+        assertTrue(activeItems()[0]!.disableRunTask);
 
         callbackRemote.onTasksGenerationStateChanged(
             createMetadata({hasError: true}));
         await callbackRemote.$.flushForTesting();
         await microtasksFinished();
         assertFalse(refreshButton.disabled);
+        assertFalse(activeItems()[0]!.disableRunTask);
         assertEquals('Failed to generate', statusText.textContent.trim());
         assertDeepEquals(
             ['Remote Generated Task'], activeItems().map(el => el.heading));
@@ -614,8 +677,7 @@ suite('AiTaskboxLaunchpad', () => {
         const getTasksResolver = new PromiseResolver<
             {tasks: LaunchpadTask[], metadata: TasksGenerationMetadata}>();
         handler.setResultFor('getTasks', getTasksResolver.promise);
-        const generateResolver =
-            new PromiseResolver<{tasks: LaunchpadTask[] | null}>();
+        const generateResolver = new PromiseResolver<{success: boolean}>();
         handler.setResultFor('generateTasks', generateResolver.promise);
 
         await createTaskbox();
@@ -642,7 +704,7 @@ suite('AiTaskboxLaunchpad', () => {
             'Generating...', $('.last-updated-text')!.textContent.trim());
         assertDeepEquals(['Cached Task'], activeItems().map(el => el.heading));
 
-        generateResolver.resolve({tasks: []});
+        generateResolver.resolve({success: true});
         await microtasksFinished();
         assertFalse(refreshButton.disabled);
       });
@@ -691,8 +753,7 @@ suite('AiTaskboxLaunchpad', () => {
         const getTasksResolver = new PromiseResolver<
             {tasks: LaunchpadTask[], metadata: TasksGenerationMetadata}>();
         handler.setResultFor('getTasks', getTasksResolver.promise);
-        const generateResolver =
-            new PromiseResolver<{tasks: LaunchpadTask[] | null}>();
+        const generateResolver = new PromiseResolver<{success: boolean}>();
         handler.setResultFor('generateTasks', generateResolver.promise);
 
         await createTaskbox();
@@ -702,7 +763,7 @@ suite('AiTaskboxLaunchpad', () => {
         assertTrue(refreshButton.disabled);
 
         // Failed refresh should not discard the pending cached getTasks() load.
-        generateResolver.resolve({tasks: null});
+        generateResolver.resolve({success: false});
         await microtasksFinished();
         assertFalse(refreshButton.disabled);
         assertEquals(
@@ -728,8 +789,7 @@ suite('AiTaskboxLaunchpad', () => {
   test(
       'ignores delayed false generation state while generateTasks is pending',
       async () => {
-        const generateResolver =
-            new PromiseResolver<{tasks: LaunchpadTask[] | null}>();
+        const generateResolver = new PromiseResolver<{success: boolean}>();
         handler.setResultFor('generateTasks', generateResolver.promise);
 
         await createTaskbox();
@@ -748,15 +808,15 @@ suite('AiTaskboxLaunchpad', () => {
         assertEquals(
             'Generating...', $('.last-updated-text')!.textContent.trim());
 
-        generateResolver.resolve({
-          tasks: [
-            createLaunchpadTask({
-              id: 'fresh-1',
-              title: 'Generated Task',
-              score: 0.9,
-            }),
-          ],
-        });
+        callbackRemote.onTasksChanged([
+          createLaunchpadTask({
+            id: 'fresh-1',
+            title: 'Generated Task',
+            score: 0.9,
+          }),
+        ]);
+        await callbackRemote.$.flushForTesting();
+        generateResolver.resolve({success: true});
         await microtasksFinished();
         assertFalse(refreshButton.disabled);
         assertDeepEquals(
@@ -767,8 +827,7 @@ suite('AiTaskboxLaunchpad', () => {
       'keeps refresh disabled when remote generation starts before local ' +
           'generateTasks resolves',
       async () => {
-        const generateResolver =
-            new PromiseResolver<{tasks: LaunchpadTask[] | null}>();
+        const generateResolver = new PromiseResolver<{success: boolean}>();
         handler.setResultFor('generateTasks', generateResolver.promise);
 
         await createTaskbox();
@@ -788,7 +847,7 @@ suite('AiTaskboxLaunchpad', () => {
 
         // Generation 1 reply settling must not re-enable controls while
         // Generation 2 is still active remotely.
-        generateResolver.resolve({tasks: []});
+        generateResolver.resolve({success: true});
         await microtasksFinished();
         assertTrue(refreshButton.disabled);
         assertEquals(
@@ -805,8 +864,7 @@ suite('AiTaskboxLaunchpad', () => {
       'ignores stale generateTasks reply when remote Generation 2 fails ' +
           'first',
       async () => {
-        const generateResolver =
-            new PromiseResolver<{tasks: LaunchpadTask[] | null}>();
+        const generateResolver = new PromiseResolver<{success: boolean}>();
         handler.setResultFor('generateTasks', generateResolver.promise);
 
         await createTaskbox();
@@ -828,16 +886,8 @@ suite('AiTaskboxLaunchpad', () => {
         await microtasksFinished();
 
         // Generation 1's late success reply must not overwrite Generation 2's
-        // remote error or inject stale tasks.
-        generateResolver.resolve({
-          tasks: [
-            createLaunchpadTask({
-              id: 'stale-gen1',
-              title: 'Stale Generation 1 Task',
-              score: 0.9,
-            }),
-          ],
-        });
+        // remote error.
+        generateResolver.resolve({success: true});
         await microtasksFinished();
 
         assertFalse(refreshButton.disabled);
@@ -850,8 +900,7 @@ suite('AiTaskboxLaunchpad', () => {
       'ignores stale generateTasks failure when remote Generation 2 ' +
           'succeeds first',
       async () => {
-        const generateResolver =
-            new PromiseResolver<{tasks: LaunchpadTask[] | null}>();
+        const generateResolver = new PromiseResolver<{success: boolean}>();
         handler.setResultFor('generateTasks', generateResolver.promise);
 
         await createTaskbox();
@@ -882,7 +931,7 @@ suite('AiTaskboxLaunchpad', () => {
 
         // Generation 1's late failure reply must not overwrite Generation 2's
         // tasks or surface an error.
-        generateResolver.resolve({tasks: null});
+        generateResolver.resolve({success: false});
         await microtasksFinished();
 
         assertFalse(refreshButton.disabled);
@@ -897,8 +946,7 @@ suite('AiTaskboxLaunchpad', () => {
       'preserves browser-authoritative timestamp when observer completes ' +
           'before generateTasks resolves',
       async () => {
-        const generateResolver =
-            new PromiseResolver<{tasks: LaunchpadTask[] | null}>();
+        const generateResolver = new PromiseResolver<{success: boolean}>();
         handler.setResultFor('generateTasks', generateResolver.promise);
 
         await createTaskbox();
@@ -925,16 +973,8 @@ suite('AiTaskboxLaunchpad', () => {
         await microtasksFinished();
 
         // Resolving `generateTasks()` must not overwrite the browser timestamp
-        // with renderer `new Date()` or re-apply stale tasks.
-        generateResolver.resolve({
-          tasks: [
-            createLaunchpadTask({
-              id: 'rpc-1',
-              title: 'RPC Task',
-              score: 0.5,
-            }),
-          ],
-        });
+        // with renderer `new Date()`.
+        generateResolver.resolve({success: true});
         await microtasksFinished();
 
         assertFalse(refreshButton.disabled);
@@ -953,9 +993,8 @@ suite('AiTaskboxLaunchpad', () => {
       ],
       metadata: createMetadata(),
     }));
-    handler.setResultFor('generateTasks', Promise.resolve({
-      tasks: [createLaunchpadTask({id: 'task-1', title: 'Task 1'})],
-    }));
+    const generateResolver = new PromiseResolver<{success: boolean}>();
+    handler.setResultFor('generateTasks', generateResolver.promise);
 
     await createTaskbox();
 
@@ -965,6 +1004,12 @@ suite('AiTaskboxLaunchpad', () => {
         'You have 2 to-dos to catch up on', normalize(header.textContent));
 
     $<CrIconButtonElement>('#refreshButton')!.click();
+    await microtasksFinished();
+    callbackRemote.onTasksChanged([
+      createLaunchpadTask({id: 'task-1', title: 'Task 1'}),
+    ]);
+    await callbackRemote.$.flushForTesting();
+    generateResolver.resolve({success: true});
     await microtasksFinished();
     assertEquals(
         'You have 1 to-do to catch up on', normalize(header.textContent));

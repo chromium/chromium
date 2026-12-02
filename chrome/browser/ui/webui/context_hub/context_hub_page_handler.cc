@@ -50,10 +50,6 @@
 #include "chrome/browser/context_hub/topics/topics_feedback_exporter.h"
 #include "chrome/browser/favicon/favicon_service_factory.h"
 #include "chrome/browser/history/history_service_factory.h"
-#include "chrome/browser/launchpad/features.h"
-#include "chrome/browser/launchpad/launchpad_service.h"
-#include "chrome/browser/launchpad/launchpad_service_factory.h"
-#include "chrome/browser/launchpad/launchpad_task.h"
 #include "chrome/browser/page_image_service/image_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/webui/context_hub/context_hub.mojom-features.h"
@@ -71,7 +67,6 @@
 #include "components/page_image_service/mojom/page_image_service.mojom.h"
 #include "components/sessions/core/session_id.h"
 #include "content/public/browser/web_contents.h"
-#include "mojo/public/cpp/bindings/callback_helpers.h"
 #include "mojo/public/cpp/bindings/message.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/clipboard/file_info.h"
@@ -517,10 +512,6 @@ ContextHubPageHandler::ContextHubPageHandler(
       page_->OnFirstPartyAutoTodosGenerationStateChanged(true);
     }
   }
-  if (launchpad::LaunchpadService* launchpad_service =
-          LaunchpadServiceFactory::GetForProfile(profile_)) {
-    launchpad_service_observation_.Observe(launchpad_service);
-  }
 #if !BUILDFLAG(IS_ANDROID)
   // Proactively prune stale clipboard staging directories (>1 hour old)
   // created during prior sessions so temporary user notes do not linger in
@@ -613,17 +604,6 @@ void ContextHubPageHandler::OnMemoryBankEntryUpdated(
 void ContextHubPageHandler::OnMemoryBankEntriesDeleted(
     const std::vector<int64_t>& ids) {
   page_->OnMemoryBankEntriesDeleted(ids);
-}
-
-void ContextHubPageHandler::OnTasksChanged(
-    base::span<const launchpad::LaunchpadTask> tasks) {
-  page_->OnTasksChanged(
-      std::vector<launchpad::LaunchpadTask>(tasks.begin(), tasks.end()));
-}
-
-void ContextHubPageHandler::OnTasksGenerationStateChanged(
-    const launchpad::TasksGenerationMetadata& metadata) {
-  page_->OnTasksGenerationStateChanged(metadata);
 }
 
 #if !BUILDFLAG(IS_ANDROID)
@@ -1540,13 +1520,12 @@ void ContextHubPageHandler::OpenUrlsInTabGroup(
     const std::vector<GURL>& urls,
     OpenUrlsInTabGroupCallback callback) {
   if (!base::FeatureList::IsEnabled(browser::context_hub::mojom::kAutoTodos) &&
-      !base::FeatureList::IsEnabled(launchpad::features::kLaunchpad) &&
       !base::FeatureList::IsEnabled(browser::context_hub::mojom::kTopics) &&
       !base::FeatureList::IsEnabled(
           browser::context_hub::mojom::kSmartSearch)) {
     receiver_.ReportBadMessage(
-        "OpenUrlsInTabGroup cannot be called without AutoTodos, Launchpad, "
-        "Topics, or SmartSearch enabled.");
+        "OpenUrlsInTabGroup cannot be called without AutoTodos, Topics, or "
+        "SmartSearch enabled.");
     return;
   }
 
@@ -2060,35 +2039,6 @@ void ContextHubPageHandler::FetchTopicsFeedbackExportData(
       &topics_task_tracker_);
 }
 
-void ContextHubPageHandler::RunTodoTask(const std::string& prompt,
-                                        RunTodoTaskCallback callback) {
-#if !BUILDFLAG(IS_ANDROID)
-  if (!web_contents_) {
-    std::move(callback).Run(false);
-    return;
-  }
-
-  tabs::TabInterface* tab =
-      tabs::TabInterface::MaybeGetFromContents(web_contents_);
-  if (!tab) {
-    std::move(callback).Run(false);
-    return;
-  }
-
-  if (launchpad::LaunchpadService* service =
-          LaunchpadServiceFactory::GetForProfile(profile_)) {
-    std::move(callback).Run(
-        service->RunTask(prompt, tab->GetBrowserWindowInterface()));
-    return;
-  }
-
-  std::move(callback).Run(launchpad::LaunchpadService::RunTaskForProfile(
-      profile_, prompt, tab->GetBrowserWindowInterface()));
-#else
-  std::move(callback).Run(false);
-#endif
-}
-
 void ContextHubPageHandler::OpenWebUrl(const GURL& url,
                                        OpenWebUrlCallback callback) {
 #if BUILDFLAG(IS_ANDROID)
@@ -2315,37 +2265,4 @@ void ContextHubPageHandler::CloseRecordReplaySidePanel() {
   CloseRecordReplaySidePanelForBrowser(
       profile_, webui::GetBrowserWindowInterface(web_contents_));
 #endif  // BUILDFLAG(IS_ANDROID)
-}
-
-void ContextHubPageHandler::GenerateTasks(GenerateTasksCallback callback) {
-  launchpad::LaunchpadService* service =
-      LaunchpadServiceFactory::GetForProfile(profile_);
-  if (!service) {
-    std::move(callback).Run(std::nullopt);
-    return;
-  }
-
-  service->GenerateTasks(mojo::WrapCallbackWithDefaultInvokeIfNotRun(
-      std::move(callback), std::nullopt));
-}
-
-void ContextHubPageHandler::GetTasks(GetTasksCallback callback) {
-  launchpad::LaunchpadService* service =
-      LaunchpadServiceFactory::GetForProfile(profile_);
-  if (!service) {
-    std::move(callback).Run({}, launchpad::TasksGenerationMetadata());
-    return;
-  }
-
-  const launchpad::TasksGenerationMetadata metadata =
-      service->GetGenerationMetadata();
-  service->GetAllTasks(base::BindOnce(
-      [](GetTasksCallback callback, launchpad::TasksGenerationMetadata metadata,
-         std::vector<launchpad::LaunchpadTask> tasks) {
-        std::move(callback).Run(std::move(tasks), std::move(metadata));
-      },
-      mojo::WrapCallbackWithDefaultInvokeIfNotRun(
-          std::move(callback), std::vector<launchpad::LaunchpadTask>(),
-          metadata),
-      metadata));
 }

@@ -57,7 +57,7 @@ export function getHtml(this: TodoItemElement) {
     ${this.canActOnWeb_ ? html`
       <cr-button class="tonal-button run-task-button" id="runTaskButton"
           title="Run task" aria-label="Run task"
-          ?disabled="${this.disable_state_mgmt || this.isRunningTask_ ||
+          ?disabled="${this.disableRunTask || this.isRunningTask_ ||
               !this.canRunTask_()}"
           @click="${this.onRunTaskButtonClick_}">
         <cr-icon icon="context-hub:cursor-spark"></cr-icon>

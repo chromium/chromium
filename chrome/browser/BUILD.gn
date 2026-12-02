@@ -537,6 +537,7 @@ if (!is_android) {
       "//chrome/browser/ui/webui/bookmarks",
       "//chrome/browser/ui/webui/color_pipeline_internals",
       "//chrome/browser/ui/webui/commerce",
+      "//chrome/browser/ui/webui/context_hub",
       "//chrome/browser/ui/webui/customize_buttons:mojo_bindings",
       "//chrome/browser/ui/webui/data_sharing",
       "//chrome/browser/ui/webui/data_sharing:mojo_bindings",

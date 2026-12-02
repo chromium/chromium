@@ -14,7 +14,7 @@ import {loadTimeData} from '//resources/js/load_time_data.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import type {Time} from '//resources/mojo/mojo/public/mojom/base/time.mojom-webui.js';
 
-import {browserProxyFactory} from '../context_hub.mojom-webui.js';
+import {browserProxyFactory} from '../launchpad.mojom-webui.js';
 import {TaskStatus} from '../launchpad_types.mojom-webui.js';
 import type {LaunchpadTask, TasksGenerationMetadata} from '../launchpad_types.mojom-webui.js';
 
@@ -89,7 +89,7 @@ export class AiTaskboxElement extends CrLitElement {
   private listenerIds_: number[] = [];
   private updateTimerId_: number|null = null;
   // Guards against stale `getTasks()` task lists when a newer `onTasksChanged`
-  // notification, `generateTasks()` result, or reconnect supersedes it.
+  // notification or reconnect supersedes it.
   private launchpadLoadEpoch_: number = 0;
   // Guards against stale `generateTasks()` replies across disconnect/reconnect.
   private launchpadGenerateEpoch_: number = 0;
@@ -211,10 +211,11 @@ export class AiTaskboxElement extends CrLitElement {
       window.clearInterval(this.updateTimerId_);
       this.updateTimerId_ = null;
     }
-    this.listenerIds_.forEach(
-        id => browserProxyFactory.getInstance().callbackRouter.removeListener(
-            id));
-    this.listenerIds_ = [];
+    if (this.listenerIds_.length > 0) {
+      const {callbackRouter} = browserProxyFactory.getInstance();
+      this.listenerIds_.forEach(id => callbackRouter.removeListener(id));
+      this.listenerIds_ = [];
+    }
   }
 
   protected onFeedbackModeToggleChange_(e: CustomEvent<boolean>) {
@@ -254,16 +255,14 @@ export class AiTaskboxElement extends CrLitElement {
     this.launchpadGenerationStateEpoch_++;
     this.syncLaunchpadGeneratingState_();
     try {
-      const {tasks} =
+      const {success} =
           await browserProxyFactory.getInstance().handler.generateTasks();
       if (!this.isConnected || generateEpoch !== this.launchpadGenerateEpoch_) {
         return;
       }
       if (this.shouldApplyGenerateTasksReply_()) {
-        this.remoteLaunchpadHasError_ = tasks === null;
-        if (tasks !== null) {
-          this.launchpadLoadEpoch_++;
-          this.updateTasks_(tasks);
+        this.remoteLaunchpadHasError_ = !success;
+        if (success) {
           this.hasGeneratedGmail_ = true;
           this.lastGmailGenerationTime_ = new Date();
         }

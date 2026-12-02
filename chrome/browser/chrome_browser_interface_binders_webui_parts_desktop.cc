@@ -35,6 +35,7 @@
 #include "chrome/browser/ui/webui/bookmarks/bookmarks_ui.h"
 #include "chrome/browser/ui/webui/color_pipeline_internals/color_pipeline_internals_ui.h"
 #include "chrome/browser/ui/webui/commerce/shopping_insights_side_panel_ui.h"
+#include "chrome/browser/ui/webui/context_hub/context_hub_ui.h"
 #include "chrome/browser/ui/webui/customize_buttons/customize_buttons.mojom.h"
 #include "chrome/browser/ui/webui/data_sharing/data_sharing.mojom.h"
 #include "chrome/browser/ui/webui/data_sharing/data_sharing_ui.h"
@@ -373,10 +374,15 @@ void PopulateChromeWebUIFrameBindersPartsDesktop(
                                            NewTabPageUI>(map);
   }
 
-  if (base::FeatureList::IsEnabled(ntp_features::kNtpLaunchpadWidget) &&
-      base::FeatureList::IsEnabled(launchpad::features::kLaunchpad)) {
-    RegisterWebUIControllerInterfaceBinder<launchpad::mojom::PageHandlerFactory,
-                                           NewTabPageUI>(map);
+  if (base::FeatureList::IsEnabled(launchpad::features::kLaunchpad)) {
+    if (base::FeatureList::IsEnabled(ntp_features::kNtpLaunchpadWidget)) {
+      RegisterWebUIControllerInterfaceBinder<
+          launchpad::mojom::PageHandlerFactory, NewTabPageUI, ContextHubUI>(
+          map);
+    } else {
+      RegisterWebUIControllerInterfaceBinder<
+          launchpad::mojom::PageHandlerFactory, ContextHubUI>(map);
+    }
   }
 
   if (IsOutlookCalendarModuleEnabledForProfile(Profile::FromBrowserContext(

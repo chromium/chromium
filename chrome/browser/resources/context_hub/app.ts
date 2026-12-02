@@ -12,7 +12,9 @@ import './record_replay/record_replay.js';
 import './record_replay/record_replay_side_panel.js';
 import './smart_search/smart_search.js';
 import './tab_groups/tab_groups.js';
+// <if expr="not is_android">
 import './taskbox/ai_taskbox.js';
+// </if>
 import './topics/topics_view.js';
 
 import {loadTimeData} from '//resources/js/load_time_data.js';

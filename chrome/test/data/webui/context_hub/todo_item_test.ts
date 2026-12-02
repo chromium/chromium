@@ -5,6 +5,7 @@
 import 'chrome://context-hub/taskbox/todo_item.js';
 
 import {browserProxyFactory, PageHandlerRemote} from 'chrome://context-hub/context_hub.mojom-webui.js';
+import {browserProxyFactory as launchpadBrowserProxyFactory, PageHandlerRemote as LaunchpadPageHandlerRemote} from 'chrome://context-hub/launchpad.mojom-webui.js';
 import {TaskStatus} from 'chrome://context-hub/launchpad_types.mojom-webui.js';
 import type {SourceReference} from 'chrome://context-hub/launchpad_types.mojom-webui.js';
 import type {TodoItemElement} from 'chrome://context-hub/taskbox/todo_item.js';
@@ -13,6 +14,7 @@ import type {CrButtonElement} from 'chrome://resources/cr_elements/cr_button/cr_
 import type {CrIconButtonElement} from 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {OpenWindowProxyImpl} from 'chrome://resources/js/open_window_proxy.js';
+import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertNull, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {TestMock} from 'chrome://webui-test/test_mock.js';
 import {TestOpenWindowProxy} from 'chrome://webui-test/test_open_window_proxy.js';
@@ -39,19 +41,28 @@ function createGmailRef(messageUrl: string, subject = 'Mail'): SourceReference {
 
 suite('TodoItem', () => {
   let handler: TestMock<PageHandlerRemote>&PageHandlerRemote;
+  let launchpadHandler: TestMock<LaunchpadPageHandlerRemote>&
+      LaunchpadPageHandlerRemote;
   let openWindowProxy: TestOpenWindowProxy;
   let item: TodoItemElement;
 
   setup(() => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    loadTimeData.overrideValues({kLaunchpad: true, can_act_on_web: false});
     handler = TestMock.fromClass(PageHandlerRemote);
     const {instance} = browserProxyFactory.createForTest(handler);
     browserProxyFactory.setInstance(instance);
-    handler.setResultFor(
-        'openUrlsInTabGroup', Promise.resolve({success: true}));
-    handler.setResultFor('runTodoTask', Promise.resolve({success: true}));
     handler.setResultFor('setTodoFeedback', Promise.resolve());
     handler.setResultFor('deleteTodoFeedback', Promise.resolve());
+
+    launchpadHandler = TestMock.fromClass(LaunchpadPageHandlerRemote);
+    const {instance: launchpadInstance} =
+        launchpadBrowserProxyFactory.createForTest(launchpadHandler);
+    launchpadBrowserProxyFactory.setInstance(launchpadInstance);
+    launchpadHandler.setResultFor(
+        'openUrlsInTabGroup', Promise.resolve({success: true}));
+    launchpadHandler.setResultFor('runTask', Promise.resolve({success: true}));
+
     openWindowProxy = new TestOpenWindowProxy();
     OpenWindowProxyImpl.setInstance(openWindowProxy);
   });
@@ -83,7 +94,8 @@ suite('TodoItem', () => {
 
     openTabButton.click();
 
-    const [label, urls] = await handler.whenCalled('openUrlsInTabGroup');
+    const [label, urls] =
+        await launchpadHandler.whenCalled('openUrlsInTabGroup');
     assertEquals('Plan trip', label);
     assertDeepEquals(['https://example.com/a', 'http://example.com/b'], urls);
     assertEquals(0, openWindowProxy.getCallCount('openUrl'));
@@ -95,14 +107,15 @@ suite('TodoItem', () => {
 
     query<CrButtonElement>('#openTabButton')!.click();
 
-    const [label, urls] = await handler.whenCalled('openUrlsInTabGroup');
+    const [label, urls] =
+        await launchpadHandler.whenCalled('openUrlsInTabGroup');
     assertEquals('Related Tabs', label);
     assertDeepEquals(['https://example.com/a'], urls);
   });
 
   test(
       'open tab falls back to opening individual tabs on failure', async () => {
-        handler.setResultFor(
+        launchpadHandler.setResultFor(
             'openUrlsInTabGroup', Promise.resolve({success: false}));
         const refs: SourceReference[] = [];
         for (let i = 0; i < 12; i++) {
@@ -112,12 +125,31 @@ suite('TodoItem', () => {
 
         query<CrButtonElement>('#openTabButton')!.click();
 
-        await handler.whenCalled('openUrlsInTabGroup');
+        await launchpadHandler.whenCalled('openUrlsInTabGroup');
         await microtasksFinished();
 
         assertEquals(10, openWindowProxy.getCallCount('openUrl'));
         assertDeepEquals(
             Array.from({length: 10}, (_, i) => `https://example.com/${i}`),
+            openWindowProxy.getArgs('openUrl'));
+      });
+
+  test(
+      'open tab falls back to individual tabs without calling launchpad when ' +
+          'kLaunchpad is disabled',
+      async () => {
+        loadTimeData.overrideValues({kLaunchpad: false, can_act_on_web: false});
+        await createItem([
+          createHistoryRef('https://example.com/a'),
+          createGmailRef('http://example.com/b'),
+        ]);
+
+        query<CrButtonElement>('#openTabButton')!.click();
+        await microtasksFinished();
+
+        assertEquals(0, launchpadHandler.getCallCount('openUrlsInTabGroup'));
+        assertDeepEquals(
+            ['https://example.com/a', 'http://example.com/b'],
             openWindowProxy.getArgs('openUrl'));
       });
 
@@ -235,13 +267,90 @@ suite('TodoItem', () => {
     assertFalse(menu.open);
   });
 
+  test('hides run task button when kLaunchpad is disabled', async () => {
+    loadTimeData.overrideValues({kLaunchpad: false, can_act_on_web: true});
+    await createItem(
+        [createHistoryRef('https://example.com/a')], 'Book apartment tour');
+
+    assertNull(query('#runTaskButton'));
+  });
+
   test(
-      'hides run task button while RunTodoTask gating is pending', async () => {
-        loadTimeData.overrideValues({can_act_on_web: true});
+      'run task button renders on left of open tab and invokes runTask',
+      async () => {
+        loadTimeData.overrideValues({kLaunchpad: true, can_act_on_web: true});
         await createItem(
             [createHistoryRef('https://example.com/a')], 'Book apartment tour');
 
-        assertNull(query('#runTaskButton'));
+        const actions = query('.todo-actions')!;
+        const buttons = actions.querySelectorAll('cr-button');
+        assertEquals(2, buttons.length);
+        assertEquals('runTaskButton', buttons[0]!.id);
+        assertEquals('openTabButton', buttons[1]!.id);
+        assertEquals('Open tab', buttons[1]!.textContent.trim());
+        assertNull(buttons[1]!.querySelector('cr-icon'));
+
+        const icon = buttons[0]!.querySelector('cr-icon')!;
+        assertEquals('context-hub:cursor-spark', icon.getAttribute('icon'));
+
+        buttons[0]!.click();
+        const prompt = await launchpadHandler.whenCalled('runTask');
+        assertEquals(
+            'Book apartment tour https://example.com/a If you need more ' +
+                'information to complete your task or if you have any ' +
+                'questions, ask.',
+            prompt);
+      });
+
+  test(
+      'run task button disables while in flight and when disableRunTask is set',
+      async () => {
+        loadTimeData.overrideValues({kLaunchpad: true, can_act_on_web: true});
+        const resolver = new PromiseResolver<{success: boolean}>();
+        launchpadHandler.setResultFor('runTask', resolver.promise);
+        await createItem(
+            [createHistoryRef('https://example.com/a')], 'Book tour');
+
+        const runTaskButton = query<CrButtonElement>('#runTaskButton')!;
+        assertFalse(runTaskButton.disabled);
+
+        runTaskButton.click();
+        await microtasksFinished();
+        assertTrue(runTaskButton.disabled);
+
+        // Clicking again while in flight should not trigger a duplicate call.
+        runTaskButton.click();
+        await microtasksFinished();
+        assertEquals(1, launchpadHandler.getCallCount('runTask'));
+
+        resolver.resolve({success: true});
+        await microtasksFinished();
+        assertFalse(runTaskButton.disabled);
+
+        // `disable_state_mgmt` disables status actions without disabling Run
+        // task.
+        item.disable_state_mgmt = true;
+        await microtasksFinished();
+        assertFalse(runTaskButton.disabled);
+
+        item.disableRunTask = true;
+        await microtasksFinished();
+        assertTrue(runTaskButton.disabled);
+      });
+
+  test(
+      'run task button is disabled and skips runTask when heading and url ' +
+          'are empty',
+      async () => {
+        loadTimeData.overrideValues({kLaunchpad: true, can_act_on_web: true});
+        await createItem([], /*heading=*/ '   ');
+
+        const runTaskButton = query<CrButtonElement>('#runTaskButton')!;
+        assertTrue(runTaskButton.disabled);
+
+        runTaskButton.click();
+        await microtasksFinished();
+        assertEquals(0, launchpadHandler.getCallCount('runTask'));
       });
 
   test(
