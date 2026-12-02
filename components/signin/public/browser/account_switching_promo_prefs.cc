@@ -6,6 +6,7 @@
 
 #include <optional>
 #include <string>
+#include <utility>
 
 #include "base/check.h"
 #include "base/check_op.h"
@@ -168,30 +169,29 @@ void SuppressAccountSwitchingReversePair(PrefService& profile_prefs,
 void DeleteAccountSwitchingPromoStateForRemovedAccounts(
     PrefService& profile_prefs,
     const base::flat_set<GaiaId>& active_gaia_ids) {
-  ScopedDictPrefUpdate update(&profile_prefs, kAccountSwitchingPromoStatePref);
+  base::DictValue state =
+      profile_prefs.GetDict(kAccountSwitchingPromoStatePref).Clone();
   // Drops the pending retention evaluation if the switched target account was
   // removed.
   if (WasAcceptedSwitchTargetAccountRemoved(
-          update->FindDict(kAcceptedSwitchInfoDictKey), active_gaia_ids)) {
-    update->Remove(kAcceptedSwitchInfoDictKey);
+          state.FindDict(kAcceptedSwitchInfoDictKey), active_gaia_ids)) {
+    state.Remove(kAcceptedSwitchInfoDictKey);
   }
-  base::DictValue* pairs_dict = update->FindDict(kPairsDictKey);
-  if (!pairs_dict) {
-    // No pairs has been registered yet.
-    return;
-  }
-  for (auto [_, primary_value] : *pairs_dict) {
-    if (base::DictValue* primary_dict = primary_value.GetIfDict()) {
-      primary_dict->EraseIf([&active_gaia_ids](const auto& entry) {
-        return !active_gaia_ids.contains(GaiaId(entry.first));
-      });
+  if (base::DictValue* pairs_dict = state.FindDict(kPairsDictKey)) {
+    for (auto [_, primary_value] : *pairs_dict) {
+      if (base::DictValue* primary_dict = primary_value.GetIfDict()) {
+        primary_dict->EraseIf([&active_gaia_ids](const auto& entry) {
+          return !active_gaia_ids.contains(GaiaId(entry.first));
+        });
+      }
     }
+    pairs_dict->EraseIf([&active_gaia_ids](const auto& entry) {
+      const base::DictValue* primary_dict = entry.second.GetIfDict();
+      return !active_gaia_ids.contains(GaiaId(entry.first)) || !primary_dict ||
+             primary_dict->empty();
+    });
   }
-  pairs_dict->EraseIf([&active_gaia_ids](const auto& entry) {
-    const base::DictValue* primary_dict = entry.second.GetIfDict();
-    return !active_gaia_ids.contains(GaiaId(entry.first)) || !primary_dict ||
-           primary_dict->empty();
-  });
+  profile_prefs.SetDict(kAccountSwitchingPromoStatePref, std::move(state));
 }
 
 void RecordAccountSwitchingPromoExplicitlyDismissed(

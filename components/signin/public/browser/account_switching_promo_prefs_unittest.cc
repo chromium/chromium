@@ -4,9 +4,11 @@
 
 #include "components/signin/public/browser/account_switching_promo_prefs.h"
 
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
+#include "components/prefs/pref_change_registrar.h"
 #include "components/prefs/pref_service.h"
 #include "components/prefs/testing_pref_service.h"
 #include "google_apis/gaia/gaia_id.h"
@@ -208,6 +210,40 @@ TEST_F(AccountSwitchingPromoPrefsTest, EmptyActiveAccountsDeletesAllState) {
       CanShowAccountSwitchingPromo(pref_service(), account_a_, account_b_));
 
   DeleteAccountSwitchingPromoStateForRemovedAccounts(pref_service(), {});
+  EXPECT_TRUE(
+      CanShowAccountSwitchingPromo(pref_service(), account_a_, account_b_));
+}
+
+// Tests that `DeleteAccountSwitchingPromoStateForRemovedAccounts()` does not
+// notify the pref observers when no account referenced by the stored state was
+// removed, and notifies them once when some state is deleted.
+TEST_F(AccountSwitchingPromoPrefsTest,
+       DeleteNotifiesObserversOnlyWhenStateIsDeleted) {
+  RecordAccountSwitchingPromoExplicitlyDismissed(pref_service(), account_a_,
+                                                 account_b_);
+  RecordAccountSwitchingPromoExplicitlyDismissed(pref_service(), account_a_,
+                                                 account_b_);
+  RecordAccountSwitchingPromoAccepted(pref_service(), account_c_);
+  ASSERT_FALSE(
+      CanShowAccountSwitchingPromo(pref_service(), account_a_, account_b_));
+
+  int notification_count = 0;
+  PrefChangeRegistrar registrar;
+  registrar.Init(&pref_service());
+  registrar.Add(kAccountSwitchingPromoStatePref,
+                base::BindLambdaForTesting([&] { ++notification_count; }));
+
+  // No account referenced by the stored state was removed.
+  DeleteAccountSwitchingPromoStateForRemovedAccounts(
+      pref_service(), {account_a_, account_b_, account_c_, account_d_});
+  EXPECT_EQ(0, notification_count);
+  EXPECT_FALSE(
+      CanShowAccountSwitchingPromo(pref_service(), account_a_, account_b_));
+
+  // Account B was removed.
+  DeleteAccountSwitchingPromoStateForRemovedAccounts(
+      pref_service(), {account_a_, account_c_, account_d_});
+  EXPECT_EQ(1, notification_count);
   EXPECT_TRUE(
       CanShowAccountSwitchingPromo(pref_service(), account_a_, account_b_));
 }
