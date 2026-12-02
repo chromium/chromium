@@ -4,6 +4,7 @@
 
 #include "ui/ozone/platform/wayland/host/xdg_session.h"
 
+#include <xdg-session-management-v1-client-protocol.h>
 #include <xx-session-management-v1-client-protocol.h>
 
 #include <memory>
@@ -28,9 +29,9 @@ namespace ui {
 namespace {
 
 // The experimental version of session-management protocol, shipped with Mutter
-// 47/48, does not include `xdg_session.remove_toplvel(id)` request, which makes
-// it harder to remove unmapped toplevels from the session. To work around it, a
-// dummy window is initialized up to the point where the corresponding
+// 47 to 50, does not include `xdg_session.remove_toplvel(id)` request, which
+// makes it harder to remove unmapped toplevels from the session. To work around
+// it, a dummy window is initialized up to the point where the corresponding
 // toplevel-session is recovered and then removed from the session, because of
 // which the dummy delegate below is needed.
 //
@@ -67,17 +68,36 @@ class DummyDelegate final : public PlatformWindowDelegate {
 
 }  // namespace
 
+XdgSession::XdgSession(XdgSessionManager* manager,
+                       const std::string& requested_id)
+    : id_(requested_id), manager_(CHECK_DEREF(manager)) {}
+
+XdgSession::XdgSession(struct xdg_session_v1* session,
+                       XdgSessionManager* manager,
+                       const std::string& requested_id)
+    : XdgSession(manager, requested_id) {
+  static constexpr struct xdg_session_v1_listener kSessionListener = {
+      .created = OnCreated<xdg_session_v1>,
+      .restored = OnRestored<xdg_session_v1>,
+      .replaced = OnReplaced<xdg_session_v1>,
+  };
+  CHECK(session);
+  session_.reset(session);
+  xdg_session_v1_add_listener(session_.get(), &kSessionListener, this);
+}
+
 XdgSession::XdgSession(struct xx_session_v1* session,
                        XdgSessionManager* manager,
                        const std::string& requested_id)
-    : session_(session), id_(requested_id), manager_(CHECK_DEREF(manager)) {
+    : XdgSession(manager, requested_id) {
   static constexpr struct xx_session_v1_listener kSessionListener = {
-      .created = OnCreated,
-      .restored = OnRestored,
-      .replaced = OnReplaced,
+      .created = OnCreated<xx_session_v1>,
+      .restored = OnRestored<xx_session_v1>,
+      .replaced = OnReplaced<xx_session_v1>,
   };
-  CHECK(session_);
-  xx_session_v1_add_listener(session_.get(), &kSessionListener, this);
+  CHECK(session);
+  xx_session_.reset(session);
+  xx_session_v1_add_listener(xx_session_.get(), &kSessionListener, this);
 }
 
 XdgSession::~XdgSession() {
@@ -97,13 +117,18 @@ std::unique_ptr<XdgToplevelSession> XdgSession::TrackToplevel(
 
   CHECK_NE(state_, State::kPending);
   auto id = base::NumberToString(toplevel_id);
+  if (session_) {
+    auto* request = action == Action::kRestore ? xdg_session_v1_restore_toplevel
+                                               : xdg_session_v1_add_toplevel;
+    return std::make_unique<XdgToplevelSession>(
+        wl::Object<xdg_toplevel_session_v1>(
+            request(session_.get(), xdg_toplevel, id.c_str())));
+  }
   auto* request = action == Action::kRestore ? xx_session_v1_restore_toplevel
                                              : xx_session_v1_add_toplevel;
-  wl::Object<xx_toplevel_session_v1> toplevel_session;
-
-  toplevel_session.reset(request(session_.get(), xdg_toplevel, id.c_str()));
-  return std::make_unique<XdgToplevelSession>(std::move(toplevel_session),
-                                              action);
+  return std::make_unique<XdgToplevelSession>(
+      wl::Object<xx_toplevel_session_v1>(
+          request(xx_session_.get(), xdg_toplevel, id.c_str())));
 }
 
 void XdgSession::RemoveToplevel(int32_t toplevel_id) {
@@ -116,14 +141,13 @@ void XdgSession::RemoveToplevel(int32_t toplevel_id) {
         return toplevel && toplevel->session_id() == id &&
                toplevel->session_toplevel_id() == toplevel_id;
       });
-  if (found_it != windows.end()) {
-    auto* toplevel = (*found_it)->AsWaylandToplevelWindow();
-    std::unique_ptr<XdgToplevelSession> toplevel_session =
-        toplevel->TakeToplevelSession();
-    if (!toplevel_session) {
-      return;
+  if (found_it != windows.end() || session_) {
+    std::unique_ptr<XdgToplevelSession> toplevel_session;
+    if (found_it != windows.end()) {
+      toplevel_session =
+          (*found_it)->AsWaylandToplevelWindow()->TakeToplevelSession();
     }
-    toplevel_session->Remove();
+    RemoveToplevel(std::move(toplevel_session), toplevel_id);
     return;
   }
 
@@ -171,6 +195,18 @@ void XdgSession::RemoveToplevel(int32_t toplevel_id) {
   pending_removals_.back()->Show(/*inactive=*/true);
 }
 
+void XdgSession::RemoveToplevel(
+    std::unique_ptr<XdgToplevelSession> toplevel_session,
+    int32_t toplevel_id) {
+  if (session_) {
+    xdg_session_v1_remove_toplevel(session_.get(),
+                                   base::NumberToString(toplevel_id).c_str());
+  }
+  if (toplevel_session) {
+    toplevel_session->Remove();
+  }
+}
+
 void XdgSession::OnWindowRemovedFromSession(WaylandWindow* window) {
   CHECK(window->AsWaylandToplevelWindow());
   CHECK(removal_observer_.IsObserving());
@@ -195,9 +231,8 @@ void XdgSession::RemoveObserver(Observer* observer) {
 }
 
 // static
-void XdgSession::OnCreated(void* data,
-                           struct xx_session_v1* xx_session_v1,
-                           const char* id) {
+template <typename T>
+void XdgSession::OnCreated(void* data, T* session, const char* id) {
   auto* self = static_cast<XdgSession*>(data);
   CHECK_EQ(self->state_, State::kPending);
   self->state_ = State::kCreated;
@@ -206,7 +241,8 @@ void XdgSession::OnCreated(void* data,
 }
 
 // static
-void XdgSession::OnRestored(void* data, struct xx_session_v1* xx_session_v1) {
+template <typename T>
+void XdgSession::OnRestored(void* data, T* session) {
   auto* self = static_cast<XdgSession*>(data);
   CHECK_EQ(self->state_, State::kPending);
   self->state_ = State::kRestored;
@@ -214,7 +250,8 @@ void XdgSession::OnRestored(void* data, struct xx_session_v1* xx_session_v1) {
 }
 
 // static
-void XdgSession::OnReplaced(void* data, struct xx_session_v1* xx_session_v1) {
+template <typename T>
+void XdgSession::OnReplaced(void* data, T* session) {
   auto* self = static_cast<XdgSession*>(data);
   DVLOG(1) << "Replaced received for session_id=" << self->id_;
   // Sessions are owned by a session manager, thus ask it to be destroyed.
@@ -225,20 +262,26 @@ void XdgSession::OnReplaced(void* data, struct xx_session_v1* xx_session_v1) {
 }
 
 XdgToplevelSession::XdgToplevelSession(
-    wl::Object<xx_toplevel_session_v1> session,
-    XdgSession::Action action)
-    : toplevel_session_(std::move(session)), action_(action) {}
+    wl::Object<xdg_toplevel_session_v1> session)
+    : toplevel_session_(std::move(session)) {}
+
+XdgToplevelSession::XdgToplevelSession(
+    wl::Object<xx_toplevel_session_v1> session)
+    : xx_toplevel_session_(std::move(session)) {}
 
 XdgToplevelSession::~XdgToplevelSession() = default;
 
 void XdgToplevelSession::Remove() {
-  if (!toplevel_session_) {
+  // xdg_toplevel_session_v1 has no remove request. XdgSession::RemoveToplevel
+  // has already sent xdg_session_v1.remove_toplevel, so just destroy it.
+  toplevel_session_.reset();
+  if (!xx_toplevel_session_) {
     return;
   }
   // xx_toplevel_session_v1.remove also "deletes" the proxy object, so `release`
-  // must be used in this case to hand over `toplevel_session_` and avoid
+  // must be used in this case to hand over `xx_toplevel_session_` and avoid
   // segfault at XdgToplevelSession destruction time.
-  xx_toplevel_session_v1_remove(toplevel_session_.release());
+  xx_toplevel_session_v1_remove(xx_toplevel_session_.release());
 }
 
 }  // namespace ui

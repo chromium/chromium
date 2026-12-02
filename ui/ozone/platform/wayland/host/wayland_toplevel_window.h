@@ -303,6 +303,11 @@ class WaylandToplevelWindow : public WaylandWindow,
   // Sends the GTK application D-Bus properties, if there are any.
   void TryAnnounceGtkApplicationDBusProperties();
 
+  // Declared before `xdg_toplevel_` so that the toplevel role is destroyed
+  // first, which lets compositors (e.g. KWin) save the toplevel's state in the
+  // session.
+  std::unique_ptr<XdgToplevelSession> toplevel_session_;
+
   std::unique_ptr<XdgToplevel> xdg_toplevel_;
 
   // True if it's maximized before requesting the window state change from the
@@ -405,7 +410,6 @@ class WaylandToplevelWindow : public WaylandWindow,
   raw_ptr<XdgSession> session_;
   base::ScopedObservation<XdgSession, XdgSession::Observer> session_observer_{
       this};
-  std::unique_ptr<XdgToplevelSession> toplevel_session_;
 
   // Global application menu integration.
   std::unique_ptr<OrgKdeKwinAppmenu> appmenu_;

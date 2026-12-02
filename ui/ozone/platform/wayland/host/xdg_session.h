@@ -42,6 +42,9 @@ class XdgSession final : public WaylandWindowObserver {
     ~Observer() override = default;
   };
 
+  XdgSession(struct xdg_session_v1* session,
+             XdgSessionManager* manager,
+             const std::string& requested_id = {});
   XdgSession(struct xx_session_v1* session,
              XdgSessionManager* manager,
              const std::string& requested_id = {});
@@ -57,6 +60,8 @@ class XdgSession final : public WaylandWindowObserver {
       int32_t toplevel_id,
       Action action);
   void RemoveToplevel(int32_t toplevel_id);
+  void RemoveToplevel(std::unique_ptr<XdgToplevelSession> toplevel_session,
+                      int32_t toplevel_id);
 
   void AddObserver(Observer* observer);
   void RemoveObserver(Observer* observer);
@@ -65,14 +70,19 @@ class XdgSession final : public WaylandWindowObserver {
   // WaylandWindowObserver:
   void OnWindowRemovedFromSession(WaylandWindow* window) final;
 
-  // xx_session_v1_listener callbacks:
-  static void OnCreated(void* data,
-                        struct xx_session_v1* xx_session_v1,
-                        const char* id);
-  static void OnRestored(void* data, struct xx_session_v1* xx_session_v1);
-  static void OnReplaced(void* data, struct xx_session_v1* xx_session_v1);
+  XdgSession(XdgSessionManager* manager, const std::string& requested_id);
 
-  wl::Object<xx_session_v1> session_;
+  // xdg_session_v1_listener and xx_session_v1_listener callbacks:
+  template <typename T>
+  static void OnCreated(void* data, T* session, const char* id);
+  template <typename T>
+  static void OnRestored(void* data, T* session);
+  template <typename T>
+  static void OnReplaced(void* data, T* session);
+
+  // Exactly one of these is set.
+  wl::Object<xdg_session_v1> session_;
+  wl::Object<xx_session_v1> xx_session_;
   State state_ = State::kPending;
   std::string id_;
 
@@ -90,20 +100,19 @@ class XdgSession final : public WaylandWindowObserver {
 
 class XdgToplevelSession {
  public:
-  XdgToplevelSession(wl::Object<xx_toplevel_session_v1> session,
-                     XdgSession::Action action);
+  explicit XdgToplevelSession(wl::Object<xdg_toplevel_session_v1> session);
+  explicit XdgToplevelSession(wl::Object<xx_toplevel_session_v1> session);
   ~XdgToplevelSession();
 
   XdgToplevelSession(const XdgToplevelSession&) = delete;
   XdgToplevelSession& operator=(const XdgToplevelSession&) = delete;
 
-  XdgSession::Action action() const { return action_; }
-
   void Remove();
 
  private:
-  wl::Object<xx_toplevel_session_v1> toplevel_session_;
-  const XdgSession::Action action_;
+  // Exactly one of these is set.
+  wl::Object<xdg_toplevel_session_v1> toplevel_session_;
+  wl::Object<xx_toplevel_session_v1> xx_toplevel_session_;
 };
 
 }  // namespace ui

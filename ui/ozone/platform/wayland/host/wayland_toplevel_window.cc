@@ -1662,7 +1662,8 @@ void WaylandToplevelWindow::UpdateSessionStateIfNeeded() {
     const auto& session_data = session_data_.value();
     if (toplevel_session_) {
       CHECK(session_data.restore_id.has_value());
-      toplevel_session_->Remove();
+      session_->RemoveToplevel(std::move(toplevel_session_),
+                               session_data.restore_id.value());
     }
     if (session_data.window_id) {
       toplevel_session_ = session_->TrackToplevel(this, session_data.window_id,

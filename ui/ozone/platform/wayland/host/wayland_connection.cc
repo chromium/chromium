@@ -203,6 +203,8 @@ bool WaylandConnection::Initialize(bool use_threaded_polling) {
                               &XdgForeignWrapper::Instantiate);
   RegisterGlobalObjectFactory(XdgSessionManager::kInterfaceName,
                               &XdgSessionManager::Instantiate);
+  RegisterGlobalObjectFactory(XdgSessionManager::kInterfaceNameXx,
+                              &XdgSessionManager::Instantiate);
   RegisterGlobalObjectFactory(ZwpIdleInhibitManager::kInterfaceName,
                               &ZwpIdleInhibitManager::Instantiate);
   RegisterGlobalObjectFactory(ZwpPrimarySelectionDeviceManager::kInterfaceName,
