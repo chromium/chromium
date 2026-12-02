@@ -333,16 +333,22 @@ bool InitializeLogFileHandle() EXCLUSIVE_LOCKS_REQUIRED(GetLoggingLock()) {
   }
 
 #if BUILDFLAG(IS_WIN)
-  // The FILE_APPEND_DATA access mask ensures that the file is atomically
-  // appended to across accesses from multiple threads/processes; however,
-  // in-process logging is still synchronized through `GetLoggingLock()` to
-  // avoid races with `CloseLogFile()` at shutdown.
-  // https://msdn.microsoft.com/en-us/library/windows/desktop/aa364399(v=vs.85).aspx
-  // https://msdn.microsoft.com/en-us/library/windows/desktop/aa363858(v=vs.85).aspx
-  FileHandle log_file = CreateFile(g_log_file_name->c_str(), FILE_APPEND_DATA,
-                                   FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
-                                   OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-  if (log_file == INVALID_HANDLE_VALUE || log_file == nullptr) {
+  const auto open_log_file = [](const PathString& path) -> FileHandle {
+    // The FILE_APPEND_DATA access mask ensures that the file is atomically
+    // appended to across accesses from multiple threads/processes; however,
+    // in-process logging is still synchronized through `GetLoggingLock()` to
+    // avoid races with `CloseLogFile()` at shutdown.
+    // https://msdn.microsoft.com/en-us/library/windows/desktop/aa364399(v=vs.85).aspx
+    // https://msdn.microsoft.com/en-us/library/windows/desktop/aa363858(v=vs.85).aspx
+    FileHandle handle =
+        CreateFile(path.c_str(), FILE_APPEND_DATA,
+                   FILE_SHARE_DELETE | FILE_SHARE_READ | FILE_SHARE_WRITE,
+                   nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    return handle == INVALID_HANDLE_VALUE ? nullptr : handle;
+  };
+
+  FileHandle log_file = open_log_file(*g_log_file_name);
+  if (!log_file) {
     // We are intentionally not using FilePath or FileUtil here to reduce the
     // dependencies of the logging implementation. For e.g. FilePath and
     // FileUtil depend on shell32 and user32.dll. This is not acceptable for
@@ -364,10 +370,8 @@ bool InitializeLogFileHandle() EXCLUSIVE_LOCKS_REQUIRED(GetLoggingLock()) {
     }
     fallback_log_file_name += FILE_PATH_LITERAL("debug.log");
 
-    log_file = CreateFile(fallback_log_file_name.c_str(), FILE_APPEND_DATA,
-                          FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
-                          OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (log_file == INVALID_HANDLE_VALUE || log_file == nullptr) {
+    log_file = open_log_file(fallback_log_file_name);
+    if (!log_file) {
       return false;
     }
     *g_log_file_name = std::move(fallback_log_file_name);
