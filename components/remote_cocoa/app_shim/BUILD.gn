@@ -96,6 +96,7 @@ component("app_shim") {
     "//ui/base/interaction",
     "//ui/events",
     "//ui/gfx",
+    "//ui/gfx:native_ui_types",
     "//ui/gfx/geometry",
     "//ui/menus",
     "//ui/strings:ui_strings_grit",

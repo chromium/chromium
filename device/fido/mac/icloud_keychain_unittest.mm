@@ -156,7 +156,7 @@ class iCloudKeychainTest : public testing::Test,
       fake_ = base::MakeRefCounted<FakeSystemInterface>();
       SetSystemInterfaceForTesting(fake_);
 
-      discovery_ = NewDiscovery(base::apple::WeakNSWindow());
+      discovery_ = NewDiscovery(ui::WeakNSWindow());
       discovery_->set_observer(this);
       discovery_->Start();
       task_environment_.RunUntilIdle();

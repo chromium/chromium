@@ -12,10 +12,10 @@ namespace gfx {
 
 NativeView::NativeView() = default;
 
-NativeView::NativeView(NSView* ns_view) : base::apple::WeakNSView(ns_view) {}
+NativeView::NativeView(NSView* ns_view) : ui::WeakNSView(ns_view) {}
 
 NSView* NativeView::GetNativeNSView() const {
-  return static_cast<const base::apple::WeakNSView*>(this)->Get();
+  return static_cast<const ui::WeakNSView*>(this)->Get();
 }
 
 std::string NativeView::ToString() const {
@@ -25,11 +25,11 @@ std::string NativeView::ToString() const {
 NativeWindow::NativeWindow() = default;
 
 NativeWindow::NativeWindow(NSWindow* ns_window)
-    : base::apple::WeakNSWindow(ns_window),
+    : ui::WeakNSWindow(ns_window),
       pointer_bits_(reinterpret_cast<uintptr_t>(ns_window)) {}
 
 NSWindow* NativeWindow::GetNativeNSWindow() const {
-  return static_cast<const base::apple::WeakNSWindow*>(this)->Get();
+  return static_cast<const ui::WeakNSWindow*>(this)->Get();
 }
 
 bool NativeWindow::operator<(const NativeWindow& other) const {

@@ -178,7 +178,10 @@ source_set("impl") {
 
   if (is_mac) {
     sources += [ "browser_help_bubble_event_relay_mac.mm" ]
-    deps += [ "//components/remote_cocoa/app_shim" ]
+    deps += [
+      "//components/remote_cocoa/app_shim",
+      "//ui/gfx:native_ui_types",
+    ]
   }
 
   if (is_win) {

@@ -8,7 +8,6 @@
 #include <memory>
 #include <variant>
 
-#include "base/apple/owned_objc.h"
 #include "base/strings/sys_string_conversions.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
@@ -21,6 +20,7 @@
 #include "ui/events/keycodes/dom/dom_code.h"
 #include "ui/events/keycodes/dom/dom_key.h"
 #include "ui/events/keycodes/keyboard_codes.h"
+#include "ui/gfx/apple/owned_objc.h"
 
 static void* kObservingContext = &kObservingContext;
 
@@ -428,7 +428,7 @@ BOOL RemoteButtonSupportsAutoRepeat(RemoteButton button) {
 - (BOOL)sendKeyboardEvent:(UIPress*)press
                 eventType:(blink::WebInputEvent::Type)type {
   input::NativeWebKeyboardEvent native_event =
-      input::NativeWebKeyboardEvent(base::apple::OwnedUIPress(press));
+      input::NativeWebKeyboardEvent(ui::OwnedUIPress(press));
   if (!blink::WebInputEvent::IsKeyboardEventType(native_event.GetType())) {
     return NO;
   }

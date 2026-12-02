@@ -7,7 +7,6 @@
 #import <Cocoa/Cocoa.h>
 
 #include "base/apple/foundation_util.h"
-#include "base/apple/owned_objc.h"
 #include "base/command_line.h"
 #include "base/feature_list.h"
 #include "base/memory/raw_ptr.h"
@@ -40,6 +39,7 @@
 #include "ui/display/screen.h"
 #include "ui/events/blink/blink_event_util.h"
 #include "ui/events/keycodes/keyboard_codes.h"
+#include "ui/gfx/apple/owned_objc.h"
 #include "ui/gfx/geometry/dip_util.h"
 #include "ui/gfx/geometry/size_conversions.h"
 #include "ui/gfx/mac/coordinate_conversion.h"
@@ -712,7 +712,7 @@ void UnboundedSurfaceWindowMac::DisplayCursor(const ui::Cursor& cursor) {
 }
 
 void UnboundedSurfaceWindowMac::RouteKeyboardEvent(NSEvent* ns_event) {
-  base::apple::OwnedNSEvent owned_event(ns_event);
+  ui::OwnedNSEvent owned_event(ns_event);
   input::NativeWebKeyboardEvent web_event(owned_event);
 
   if (web_event.GetType() == blink::WebInputEvent::Type::kKeyDown &&

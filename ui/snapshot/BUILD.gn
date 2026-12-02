@@ -45,6 +45,10 @@ component("snapshot") {
     "//ui/gfx/geometry",
   ]
 
+  if (is_mac) {
+    deps += [ "//ui/gfx:native_ui_types" ]
+  }
+
   if (is_android) {
     deps += [ "//ui/android" ]
   }

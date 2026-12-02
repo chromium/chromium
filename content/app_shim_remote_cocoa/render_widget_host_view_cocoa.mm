@@ -18,7 +18,6 @@
 #include <vector>
 
 #import "base/apple/foundation_util.h"
-#include "base/apple/owned_objc.h"
 #include "base/debug/crash_logging.h"
 #include "base/functional/bind.h"
 #import "base/mac/mac_util.h"
@@ -63,6 +62,7 @@
 #include "ui/events/keycodes/dom/dom_code.h"
 #include "ui/events/keycodes/dom/keycode_converter.h"
 #include "ui/events/platform/platform_event_source.h"
+#include "ui/gfx/apple/owned_objc.h"
 #include "ui/gfx/geometry/clamp_float_geometry.h"
 #include "ui/gfx/mac/coordinate_conversion.h"
 #include "ui/gfx/native_ui_types.h"
@@ -1612,7 +1612,7 @@ static NSWindow* __weak _deferredResignKeyWindow;
   // Don't cancel child popups; the key events are probably what's triggering
   // the popup in the first place.
 
-  NativeWebKeyboardEvent event((base::apple::OwnedNSEvent(theEvent)));
+  NativeWebKeyboardEvent event((ui::OwnedNSEvent(theEvent)));
   ui::LatencyInfo latencyInfo;
   latencyInfo.AddLatencyNumber(ui::INPUT_EVENT_LATENCY_UI_COMPONENT);
 

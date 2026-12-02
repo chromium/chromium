@@ -10,7 +10,6 @@
 #import <variant>
 
 #import "base/apple/bundle_locations.h"
-#import "base/apple/owned_objc.h"
 #import "base/functional/callback_helpers.h"
 #import "base/json/json_writer.h"
 #import "base/memory/raw_ptr.h"
@@ -70,6 +69,7 @@
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
 #import "ui/base/resource/resource_bundle.h"
+#import "ui/gfx/apple/owned_objc.h"
 #import "ui/gfx/geometry/rect.h"
 #import "ui/gfx/image/image_unittest_util.h"
 #import "url/gurl.h"
@@ -1116,8 +1116,8 @@ TEST_F(AutofillAgentTest, showAutofillPopup_ShowVirtualCards) {
   EXPECT_NSEQ(expiration_date_display_description,
               virtual_card_suggestion.displayDescription);
   EXPECT_TRUE(gfx::test::PlatformImagesEqual(
-      base::apple::OwnedUIImage(virtual_card_suggestion.icon),
-      base::apple::OwnedUIImage(visa_icon)));
+      ui::OwnedUIImage(virtual_card_suggestion.icon),
+      ui::OwnedUIImage(visa_icon)));
   EXPECT_EQ(autofill::SuggestionType::kVirtualCreditCardEntry,
             virtual_card_suggestion.type);
   EXPECT_EQ(autofill::Suggestion::Payload(), virtual_card_suggestion.payload);
@@ -1130,8 +1130,8 @@ TEST_F(AutofillAgentTest, showAutofillPopup_ShowVirtualCards) {
   EXPECT_NSEQ(expiration_date_display_description,
               credit_card_suggestion.displayDescription);
   EXPECT_TRUE(gfx::test::PlatformImagesEqual(
-      base::apple::OwnedUIImage(credit_card_suggestion.icon),
-      base::apple::OwnedUIImage(visa_icon)));
+      ui::OwnedUIImage(credit_card_suggestion.icon),
+      ui::OwnedUIImage(visa_icon)));
   EXPECT_EQ(autofill::SuggestionType::kCreditCardEntry,
             credit_card_suggestion.type);
   EXPECT_EQ(autofill::Suggestion::Payload(), credit_card_suggestion.payload);
@@ -1214,9 +1214,9 @@ TEST_F(AutofillAgentTest,
   [autofill_agent_ retrieveSuggestionsForForm:nil
                                      webState:&fake_web_state_
                             completionHandler:completionHandler];
-  EXPECT_TRUE(gfx::test::PlatformImagesEqual(
-      base::apple::OwnedUIImage(completion_handler_icon),
-      base::apple::OwnedUIImage(network_icon_image)));
+  EXPECT_TRUE(
+      gfx::test::PlatformImagesEqual(ui::OwnedUIImage(completion_handler_icon),
+                                     ui::OwnedUIImage(network_icon_image)));
 
   // Now set a custom icon, which should override the default.
   autofillSuggestions[0].custom_icon = custom_icon;
@@ -1228,8 +1228,8 @@ TEST_F(AutofillAgentTest,
                                      webState:&fake_web_state_
                             completionHandler:completionHandler];
   EXPECT_TRUE(gfx::test::PlatformImagesEqual(
-      base::apple::OwnedUIImage(completion_handler_icon),
-      base::apple::OwnedUIImage(custom_icon.ToUIImage())));
+      ui::OwnedUIImage(completion_handler_icon),
+      ui::OwnedUIImage(custom_icon.ToUIImage())));
 }
 
 // Tests that, when Autofill suggestions are made available to AutofillAgent,

@@ -7,12 +7,12 @@
 #import <AppKit/AppKit.h>
 
 #import "base/apple/foundation_util.h"
-#include "base/apple/owned_objc.h"
 #include "base/files/scoped_temp_file.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
+#include "ui/gfx/apple/owned_objc.h"
 #include "ui/gfx/image/image_unittest_util.h"
 
 namespace shortcuts {
@@ -38,13 +38,13 @@ TEST(ShortcutsPlatformUtilMacTest, SetIconForFile) {
   NSImage* image1 = [NSWorkspace.sharedWorkspace
       iconForFile:base::apple::FilePathToNSString(test_file1.path())];
   SkColor color1 =
-      gfx::test::GetPlatformImageColor(base::apple::OwnedNSImage(image1), 0, 0);
+      gfx::test::GetPlatformImageColor(ui::OwnedNSImage(image1), 0, 0);
   gfx::test::CheckColors(SK_ColorRED, color1);
 
   NSImage* image2 = [NSWorkspace.sharedWorkspace
       iconForFile:base::apple::FilePathToNSString(test_file2.path())];
   SkColor color2 =
-      gfx::test::GetPlatformImageColor(base::apple::OwnedNSImage(image2), 0, 0);
+      gfx::test::GetPlatformImageColor(ui::OwnedNSImage(image2), 0, 0);
   gfx::test::CheckColors(SK_ColorBLUE, color2);
 }
 

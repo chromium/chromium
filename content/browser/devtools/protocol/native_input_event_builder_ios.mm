@@ -4,7 +4,7 @@
 
 #include "content/browser/devtools/protocol/native_input_event_builder.h"
 
-#include "base/apple/owned_objc.h"
+#include "ui/gfx/apple/owned_objc.h"
 
 namespace content::protocol {
 
@@ -13,7 +13,7 @@ gfx::NativeEvent NativeInputEventBuilder::CreateEvent(
   // We only need this for Macs because they require an OS event to process
   // some keyboard events in browser (see: https://crbug.com/667387). TODO: Does
   // this hold true for iOS Blink?
-  return base::apple::OwnedUIEvent();
+  return ui::OwnedUIEvent();
 }
 
 }  // namespace content::protocol

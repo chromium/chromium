@@ -4,7 +4,6 @@
 
 #import "chrome/browser/ui/cocoa/chrome_command_dispatcher_delegate.h"
 
-#include "base/apple/owned_objc.h"
 #include "base/check.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/global_keyboard_shortcuts_mac.h"
@@ -15,6 +14,7 @@
 #import "ui/base/cocoa/nsmenu_additions.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/content_accelerators/accelerator_util.h"
+#include "ui/gfx/apple/owned_objc.h"
 #include "ui/gfx/native_ui_types.h"
 #include "ui/views/widget/widget.h"
 
@@ -47,8 +47,7 @@
   // when the focused view is not a RenderWidgetHostView, which is why this
   // logic is necessary. Duplicating the logic adds a bit of redundant work,
   // but doesn't cause problems.
-  input::NativeWebKeyboardEvent keyboard_event(
-      (base::apple::OwnedNSEvent(event)));
+  input::NativeWebKeyboardEvent keyboard_event((ui::OwnedNSEvent(event)));
   ui::Accelerator accelerator =
       ui::GetAcceleratorFromNativeWebKeyboardEvent(keyboard_event);
   auto* bridge =

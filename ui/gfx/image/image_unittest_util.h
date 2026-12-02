@@ -16,7 +16,7 @@
 #include "ui/gfx/image/image.h"
 
 #if BUILDFLAG(IS_APPLE)
-#include "base/apple/owned_objc.h"
+#include "ui/gfx/apple/owned_objc.h"
 #endif
 
 namespace gfx::test {
@@ -24,9 +24,9 @@ namespace gfx::test {
 // For Mac/iOS, use wrapped owning types to allow test code to be
 // cross-platform.
 #if BUILDFLAG(IS_IOS)
-using PlatformImage = base::apple::OwnedUIImage;
+using PlatformImage = ui::OwnedUIImage;
 #elif BUILDFLAG(IS_MAC)
-using PlatformImage = base::apple::OwnedNSImage;
+using PlatformImage = ui::OwnedNSImage;
 #else
 using PlatformImage = gfx::ImageSkia;
 #endif

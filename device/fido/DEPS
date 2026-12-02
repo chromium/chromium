@@ -21,6 +21,9 @@ include_rules = [
   "+third_party/microsoft_webauthn",
   "+ui/base/l10n",
 
+  # Thin wrappers for Objective-C types.
+  "+ui/gfx/apple",
+
   # TODO(crbug.com/40274370): Remove these when the enclave client
   # utility is deleted.
   "+mojo/core/embedder",

@@ -59,14 +59,14 @@ UtilityObjectMac::UtilityObjectMac()
 This moves all of the Objective-C code into an Objective-C++ file at the cost of
 a secondary allocation and indirection on use.
 
-### Use `/base/apple/owned_objc.h` types
+### Use `/ui/gfx/apple/owned_objc.h` types
 
 It is, unfortunately, a common pattern in Chromium code to use macros and
 typedefs to declare a platform-neutral name for a core platform UI type (e.g.
 `ui/gfx/native_ui_types.h`’s `gfx::NativeView`,
 `ui/events/platform_event.h`’s `ui::PlatformEvent`) and then for pure C++ code
 to pass those types around. For those cases, where the previous two approaches
-can’t be used, the wrappers in `/base/apple/owned_objc.h` can be used.
+can’t be used, the wrappers in `/ui/gfx/apple/owned_objc.h` can be used.
 
 ## Banned methods
 

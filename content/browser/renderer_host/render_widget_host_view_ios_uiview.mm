@@ -737,8 +737,7 @@ NSString* const kDoneAccessoryImageName = @"checkmark";
         (void (^)(BEKeyEntry* theEvent, BOOL wasHandled))completionHandler {
   CHECK(_view);
 
-  input::NativeWebKeyboardEvent nativeEvent(
-      (base::apple::OwnedBEKeyEntry(entry)));
+  input::NativeWebKeyboardEvent nativeEvent((ui::OwnedBEKeyEntry(entry)));
   if (entry.state != BEKeyPressState::BEKeyPressStateDown) {
     _currentKeyDownEvent.reset();
     _view->SendKeyEvent(nativeEvent);

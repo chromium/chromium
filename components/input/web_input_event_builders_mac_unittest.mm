@@ -12,7 +12,6 @@
 #include <array>
 #import <string_view>
 
-#include "base/apple/owned_objc.h"
 #include "base/apple/scoped_cftyperef.h"
 #include "base/check.h"
 #include "base/compiler_specific.h"
@@ -26,6 +25,7 @@
 #include "ui/events/keycodes/dom/dom_key.h"
 #include "ui/events/keycodes/keyboard_codes.h"
 #import "ui/events/test/cocoa_test_event_utils.h"
+#include "ui/gfx/apple/owned_objc.h"
 
 using blink::WebInputEvent;
 using blink::WebKeyboardEvent;
@@ -729,7 +729,7 @@ TEST(WebInputEventBuilderMacTest, ScrollWheelMatchesUIEvent) {
 
   blink::WebMouseWheelEvent web_event =
       input::WebMouseWheelEventBuilder::Build(mac_event, window.contentView);
-  ui::MouseWheelEvent ui_event((base::apple::OwnedNSEvent(mac_event)));
+  ui::MouseWheelEvent ui_event((ui::OwnedNSEvent(mac_event)));
 
   EXPECT_EQ(delta_x * ui::kScrollbarPixelsPerCocoaTick, web_event.delta_x);
   EXPECT_EQ(web_event.delta_x, ui_event.x_offset());

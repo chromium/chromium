@@ -83,19 +83,19 @@ NativeWebKeyboardEvent::NativeWebKeyboardEvent(
                                                web_event.unmodified_text.data())
                                     length:unmod_text_length];
 
-  os_event = base::apple::OwnedNSEvent([NSEvent
-                 keyEventWithType:type
-                         location:NSZeroPoint
-                    modifierFlags:flags
-                        timestamp:ui::EventTimeStampToSeconds(
-                                      web_event.TimeStamp())
-                     windowNumber:[[native_view.GetNativeNSView() window]
-                                      windowNumber]
-                          context:nil
-                       characters:text
-      charactersIgnoringModifiers:unmodified_text
-                        isARepeat:NO
-                          keyCode:web_event.native_key_code]);
+  os_event =
+      ui::OwnedNSEvent([NSEvent keyEventWithType:type
+                                        location:NSZeroPoint
+                                   modifierFlags:flags
+                                       timestamp:ui::EventTimeStampToSeconds(
+                                                     web_event.TimeStamp())
+                                    windowNumber:[[native_view.GetNativeNSView()
+                                                     window] windowNumber]
+                                         context:nil
+                                      characters:text
+                     charactersIgnoringModifiers:unmodified_text
+                                       isARepeat:NO
+                                         keyCode:web_event.native_key_code]);
   // The eventRef is necessary for MacOS code (like NSMenu) to work later in the
   // pipeline. As per documentation:
   // https://developer.apple.com/documentation/appkit/nsevent/1525143-eventref
@@ -111,7 +111,7 @@ NativeWebKeyboardEvent::NativeWebKeyboardEvent(gfx::NativeEvent native_event)
 
 NativeWebKeyboardEvent::NativeWebKeyboardEvent(const ui::KeyEvent& key_event)
     : WebKeyboardEvent(ui::MakeWebKeyboardEvent(key_event)),
-      os_event(base::apple::OwnedNSEvent(key_event.native_event())),
+      os_event(ui::OwnedNSEvent(key_event.native_event())),
       skip_if_unhandled(false) {}
 
 NativeWebKeyboardEvent::NativeWebKeyboardEvent(

@@ -10,11 +10,11 @@
 #include <ranges>
 #include <string_view>
 
-#include "base/apple/owned_objc.h"
 #include "base/containers/span.h"
 #include "base/strings/string_view_util.h"
 #include "base/strings/sys_string_conversions.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
+#include "ui/gfx/apple/owned_objc.h"
 
 namespace content::protocol {
 
@@ -42,17 +42,16 @@ gfx::NativeEvent NativeInputEventBuilder::CreateEvent(
       (modifiers & blink::WebInputEvent::kMetaKey ? NSEventModifierFlagCommand
                                                   : 0);
 
-  return base::apple::OwnedNSEvent([NSEvent
-                 keyEventWithType:type
-                         location:NSZeroPoint
-                    modifierFlags:flags
-                        timestamp:0
-                     windowNumber:0
-                          context:nil
-                       characters:character
-      charactersIgnoringModifiers:character
-                        isARepeat:NO
-                          keyCode:event.native_key_code]);
+  return ui::OwnedNSEvent([NSEvent keyEventWithType:type
+                                           location:NSZeroPoint
+                                      modifierFlags:flags
+                                          timestamp:0
+                                       windowNumber:0
+                                            context:nil
+                                         characters:character
+                        charactersIgnoringModifiers:character
+                                          isARepeat:NO
+                                            keyCode:event.native_key_code]);
 }
 
 }  // namespace content::protocol

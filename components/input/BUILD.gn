@@ -145,6 +145,7 @@ component("input") {
       "web_input_event_builders_ios.h",
       "web_input_event_builders_ios.mm",
     ]
+    deps += [ "//ui/gfx:native_ui_types" ]
   }
   if (is_mac) {
     sources += [
@@ -152,6 +153,7 @@ component("input") {
       "web_input_event_builders_mac.h",
       "web_input_event_builders_mac.mm",
     ]
+    deps += [ "//ui/gfx:native_ui_types" ]
     frameworks = [
       "AppKit.framework",
       "CoreGraphics.framework",

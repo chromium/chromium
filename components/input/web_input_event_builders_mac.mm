@@ -34,7 +34,6 @@
 #import <Cocoa/Cocoa.h>
 #include <stdint.h>
 
-#include "base/apple/owned_objc.h"
 #include "base/mac/mac_util.h"
 #include "base/notimplemented.h"
 #include "base/strings/string_util.h"
@@ -46,6 +45,7 @@
 #include "ui/events/event_utils.h"
 #include "ui/events/keycodes/keyboard_code_conversion.h"
 #include "ui/events/keycodes/keyboard_code_conversion_mac.h"
+#include "ui/gfx/apple/owned_objc.h"
 
 namespace input {
 
@@ -267,7 +267,7 @@ blink::WebInputEvent::Type GesturePinchInputEventTypeFromPhase(
 }  // namespace
 
 blink::WebKeyboardEvent WebKeyboardEventBuilder::Build(NSEvent* event) {
-  ui::ComputeEventLatencyOS(base::apple::OwnedNSEvent(event));
+  ui::ComputeEventLatencyOS(ui::OwnedNSEvent(event));
 
   ui::DomCode dom_code = ui::DomCodeFromNSEvent(event);
   int modifiers =
@@ -349,7 +349,7 @@ blink::WebMouseEvent WebMouseEventBuilder::Build(
     NSView* view,
     blink::WebPointerProperties::PointerType pointerType,
     bool unacceleratedMovement) {
-  ui::ComputeEventLatencyOS(base::apple::OwnedNSEvent(event));
+  ui::ComputeEventLatencyOS(ui::OwnedNSEvent(event));
   blink::WebInputEvent::Type event_type =
       blink::WebInputEvent::Type::kUndefined;
   int click_count = 0;
@@ -471,7 +471,7 @@ blink::WebMouseEvent WebMouseEventBuilder::Build(
 blink::WebMouseWheelEvent WebMouseWheelEventBuilder::Build(
     NSEvent* event,
     NSView* view) {
-  ui::ComputeEventLatencyOS(base::apple::OwnedNSEvent(event));
+  ui::ComputeEventLatencyOS(ui::OwnedNSEvent(event));
 
   EventLocationInfo info = GetWebEventLocationForEventInView(event, view);
   blink::WebMouseWheelEvent result(
@@ -689,7 +689,7 @@ blink::WebTouchEvent WebTouchEventBuilder::Build(NSEvent* event, NSView* view) {
 
   blink::WebTouchEvent result(event_type, ModifiersFromEvent(event),
                               ui::EventTimeStampFromSeconds([event timestamp]));
-  ui::ComputeEventLatencyOS(base::apple::OwnedNSEvent(event));
+  ui::ComputeEventLatencyOS(ui::OwnedNSEvent(event));
   result.hovering = event_type == blink::WebInputEvent::Type::kTouchEnd;
   result.unique_touch_event_id = ui::GetNextEventId();
   result.touches_length = 1;

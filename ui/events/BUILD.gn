@@ -93,7 +93,10 @@ source_set("event_constants") {
 source_set("platform_event") {
   sources = [ "platform_event.h" ]
 
-  public_deps = [ "//base" ]
+  public_deps = [
+    "//base",
+    "//ui/gfx:native_ui_types",
+  ]
 
   if (is_android) {
     public_deps += [ ":platform_event_android" ]
@@ -719,13 +722,6 @@ if (use_blink) {
       "velocity_tracker/velocity_tracker_unittest.cc",
     ]
 
-    if (is_mac) {
-      sources += [
-        "cocoa/events_mac_unittest.mm",
-        "keycodes/keyboard_code_conversion_mac_unittest.mm",
-      ]
-    }
-
     deps = [
       ":dom_keyboard_layout",
       ":dom_keycode_converter",
@@ -754,6 +750,15 @@ if (use_blink) {
       "//ui/gfx/geometry/mojom:mojom_traits",
       "//ui/gfx/ipc/geometry",
     ]
+
+    if (is_mac) {
+      sources += [
+        "cocoa/events_mac_unittest.mm",
+        "keycodes/keyboard_code_conversion_mac_unittest.mm",
+      ]
+
+      deps += [ "//ui/gfx:native_ui_types" ]
+    }
 
     if (is_android) {
       sources += [

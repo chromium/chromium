@@ -193,6 +193,7 @@ source_set("cocoa") {
     "//ui/base",
     "//ui/content_accelerators",
     "//ui/gfx",
+    "//ui/gfx:native_ui_types",
     "//ui/gfx/animation",
     "//ui/menus",
     "//ui/message_center/public/cpp",

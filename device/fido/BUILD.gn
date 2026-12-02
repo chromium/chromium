@@ -253,6 +253,7 @@ component("fido") {
       ]
 
       deps += [ "//build:branding_buildflags" ]
+      public_deps += [ "//ui/gfx:native_ui_types" ]
     }
 
     if (is_win) {

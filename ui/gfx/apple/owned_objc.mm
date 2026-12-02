@@ -2,14 +2,14 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "base/apple/owned_objc.h"
+#include "ui/gfx/apple/owned_objc.h"
 
 #include <Foundation/Foundation.h>
 
 #include "build/build_config.h"
 
 #define OWNED_OBJC_IMPL(classname, objctype, ownership)                       \
-  namespace base::apple {                                                     \
+  namespace ui {                                                              \
   struct classname::ObjCStorage {                                             \
     objctype ownership obj;                                                   \
   };                                                                          \
@@ -39,7 +39,7 @@
   objctype classname::Get() const {                                           \
     return objc_storage_->obj;                                                \
   }                                                                           \
-  }  // namespace base::apple
+  }  // namespace ui
 
 #define GENERATE_STRONG_OBJC_TYPE(name) \
   OWNED_OBJC_IMPL(Owned##name, name*, __strong)
@@ -49,7 +49,7 @@
 #define GENERATE_WEAK_OBJC_PROTOCOL(name) \
   OWNED_OBJC_IMPL(Weak##name, id<name>, __weak)
 
-#include "base/apple/owned_objc_types.h"
+#include "ui/gfx/apple/owned_objc_types.h"
 
 #undef GENERATE_STRONG_OBJC_TYPE
 #undef GENERATE_STRONG_OBJC_PROTOCOL

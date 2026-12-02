@@ -9,7 +9,6 @@
 #include <string_view>
 
 #import "base/apple/foundation_util.h"
-#include "base/apple/owned_objc.h"
 #include "base/auto_reset.h"
 #include "base/check_op.h"
 #include "base/metrics/histogram_functions.h"
@@ -36,6 +35,7 @@
 #include "ui/events/keycodes/dom/dom_code.h"
 #import "ui/events/keycodes/keyboard_code_conversion_mac.h"
 #include "ui/events/platform/platform_event_source.h"
+#include "ui/gfx/apple/owned_objc.h"
 #include "ui/gfx/decorated_text.h"
 #import "ui/gfx/decorated_text_mac.h"
 #include "ui/gfx/geometry/rect.h"
@@ -517,13 +517,11 @@ SEL EditingActionForKeyEquivalent(NSEvent* event) {
   }
 
   if (isScrollEvent) {
-    auto event =
-        std::make_unique<ui::ScrollEvent>(base::apple::OwnedNSEvent(theEvent));
+    auto event = std::make_unique<ui::ScrollEvent>(ui::OwnedNSEvent(theEvent));
     event->set_location(event_location);
     _bridge->host()->OnScrollEvent(std::move(event));
   } else {
-    auto event =
-        std::make_unique<ui::MouseEvent>(base::apple::OwnedNSEvent(theEvent));
+    auto event = std::make_unique<ui::MouseEvent>(ui::OwnedNSEvent(theEvent));
     event->set_location(event_location);
     _bridge->host()->OnMouseEvent(std::move(event));
   }
@@ -634,7 +632,7 @@ SEL EditingActionForKeyEquivalent(NSEvent* event) {
       return YES;
     }
   }
-  ui::KeyEvent event((base::apple::OwnedNSEvent(theEvent)));
+  ui::KeyEvent event((ui::OwnedNSEvent(theEvent)));
   return [self dispatchKeyEventToMenuController:&event];
 }
 
@@ -656,7 +654,7 @@ SEL EditingActionForKeyEquivalent(NSEvent* event) {
   if (!_hasUnhandledKeyDownEvent)
     return NO;
 
-  ui::KeyEvent event((base::apple::OwnedNSEvent(_keyDownEvent)));
+  ui::KeyEvent event((ui::OwnedNSEvent(_keyDownEvent)));
   [self handleKeyEvent:&event];
   _hasUnhandledKeyDownEvent = NO;
   return event.handled();
@@ -694,7 +692,7 @@ SEL EditingActionForKeyEquivalent(NSEvent* event) {
   // key events!
   if (NSApp.currentEvent.type == NSEventTypeKeyDown ||
       NSApp.currentEvent.type == NSEventTypeKeyUp) {
-    event.SetNativeEvent(base::apple::OwnedNSEvent(NSApp.currentEvent));
+    event.SetNativeEvent(ui::OwnedNSEvent(NSApp.currentEvent));
   }
 
   // If there's an active TextInputClient, schedule the editing command to be
@@ -894,8 +892,7 @@ SEL EditingActionForKeyEquivalent(NSEvent* event) {
     return;
 
   DCHECK([theEvent type] != NSEventTypeScrollWheel);
-  auto event =
-      std::make_unique<ui::MouseEvent>(base::apple::OwnedNSEvent(theEvent));
+  auto event = std::make_unique<ui::MouseEvent>(ui::OwnedNSEvent(theEvent));
   [self adjustUiEventLocation:event.get() fromNativeEvent:theEvent];
 
   // Aura updates tooltips with the help of aura::Window::AddPreTargetHandler().
@@ -1043,7 +1040,7 @@ SEL EditingActionForKeyEquivalent(NSEvent* event) {
 }
 
 - (void)contextMenuKeyDown:(NSEvent*)event {
-  base::apple::OwnedNSEvent owned_event(event);
+  ui::OwnedNSEvent owned_event(event);
   ui::KeyEvent original_event(owned_event);
 
   // Dispatch the original key event first so that existing handlers (if any)
@@ -1128,7 +1125,7 @@ SEL EditingActionForKeyEquivalent(NSEvent* event) {
 }
 
 - (void)keyUp:(NSEvent*)theEvent {
-  ui::KeyEvent event((base::apple::OwnedNSEvent(theEvent)));
+  ui::KeyEvent event((ui::OwnedNSEvent(theEvent)));
   [self handleKeyEvent:&event];
 }
 
@@ -1140,7 +1137,7 @@ SEL EditingActionForKeyEquivalent(NSEvent* event) {
     // is also sent, so we should drop this one. See https://crbug.com/889618
     return;
   }
-  ui::KeyEvent event((base::apple::OwnedNSEvent(theEvent)));
+  ui::KeyEvent event((ui::OwnedNSEvent(theEvent)));
   [self handleKeyEvent:&event];
 }
 
@@ -1148,8 +1145,7 @@ SEL EditingActionForKeyEquivalent(NSEvent* event) {
   if (!_bridge)
     return;
 
-  auto event =
-      std::make_unique<ui::ScrollEvent>(base::apple::OwnedNSEvent(theEvent));
+  auto event = std::make_unique<ui::ScrollEvent>(ui::OwnedNSEvent(theEvent));
   [self adjustUiEventLocation:event.get() fromNativeEvent:theEvent];
 
   // Aura updates tooltips with the help of aura::Window::AddPreTargetHandler().
@@ -1175,7 +1171,7 @@ SEL EditingActionForKeyEquivalent(NSEvent* event) {
   swipeDetails.set_device_type(ui::GestureDeviceType::DEVICE_TOUCHPAD);
   swipeDetails.set_touch_points(3);
 
-  base::apple::OwnedNSEvent owned_event(event);
+  ui::OwnedNSEvent owned_event(event);
   gfx::PointF location = ui::EventLocationFromNative(owned_event);
   // Note this uses the default unique_touch_event_id of 0 (Swipe events do not
   // support -[NSEvent eventNumber]). This doesn't seem like a real omission
@@ -1191,7 +1187,7 @@ SEL EditingActionForKeyEquivalent(NSEvent* event) {
     return;
 
   const gfx::Point locationInContent = gfx::ToFlooredPoint(
-      ui::EventLocationFromNative(base::apple::OwnedNSEvent(theEvent)));
+      ui::EventLocationFromNative(ui::OwnedNSEvent(theEvent)));
 
   bool foundWord = false;
   gfx::DecoratedText decoratedWord;

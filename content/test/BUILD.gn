@@ -2414,6 +2414,7 @@ test("content_browsertests") {
     deps += [
       "//components/remote_cocoa/app_shim",
       "//third_party/ocmock",
+      "//ui/gfx:native_ui_types",
     ]
     data_deps += [ "//content/shell:content_shell" ]
     data += [ "$root_out_dir/Content Shell.app/" ]
@@ -3822,6 +3823,7 @@ test("content_unittests") {
       "//device/base",
       "//device/fido:mocks",
       "//device/fido:test_support",
+      "//ui/gfx:native_ui_types",
     ]
     if (is_chromeos) {
       deps += [

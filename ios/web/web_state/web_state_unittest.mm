@@ -8,7 +8,6 @@
 
 #import <cmath>
 
-#import "base/apple/owned_objc.h"
 #import "base/apple/scoped_cftyperef.h"
 #import "base/functional/bind.h"
 #import "base/path_service.h"
@@ -40,6 +39,7 @@
 #import "net/test/embedded_test_server/default_handlers.h"
 #import "net/test/embedded_test_server/embedded_test_server.h"
 #import "testing/gtest/include/gtest/gtest.h"
+#import "ui/gfx/apple/owned_objc.h"
 #import "ui/gfx/image/image_unittest_util.h"
 
 using base::test::ios::kWaitForJSCompletionTimeout;
@@ -169,13 +169,13 @@ TEST_F(WebStateTest, Snapshot) {
         int pixel_y = (snapshot.size.height / 2);
         // Test a pixel on the left (red) side.
         gfx::test::CheckColors(
-            gfx::test::GetPlatformImageColor(
-                base::apple::OwnedUIImage(snapshot), red_pixel_x, pixel_y),
+            gfx::test::GetPlatformImageColor(ui::OwnedUIImage(snapshot),
+                                             red_pixel_x, pixel_y),
             SK_ColorRED);
         // Test a pixel on the right (white) side.
         gfx::test::CheckColors(
-            gfx::test::GetPlatformImageColor(
-                base::apple::OwnedUIImage(snapshot), white_pixel_x, pixel_y),
+            gfx::test::GetPlatformImageColor(ui::OwnedUIImage(snapshot),
+                                             white_pixel_x, pixel_y),
             SK_ColorWHITE);
         snapshot_complete = true;
       }));
@@ -316,12 +316,12 @@ TEST_F(WebStateTest, CreatePdfRendersRequestedDocumentRect) {
         CGContextDrawPDFPage(cg_context, page);
       }];
   ASSERT_TRUE(image);
-  gfx::test::CheckColors(gfx::test::GetPlatformImageColor(
-                             base::apple::OwnedUIImage(image), 50, 50),
-                         SK_ColorRED);
-  gfx::test::CheckColors(gfx::test::GetPlatformImageColor(
-                             base::apple::OwnedUIImage(image), 150, 150),
-                         SK_ColorWHITE);
+  gfx::test::CheckColors(
+      gfx::test::GetPlatformImageColor(ui::OwnedUIImage(image), 50, 50),
+      SK_ColorRED);
+  gfx::test::CheckColors(
+      gfx::test::GetPlatformImageColor(ui::OwnedUIImage(image), 150, 150),
+      SK_ColorWHITE);
 }
 
 // Tests that `CreatePdf()` invokes the completion callback with nil when the

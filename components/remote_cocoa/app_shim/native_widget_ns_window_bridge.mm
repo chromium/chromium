@@ -1110,7 +1110,7 @@ void NativeWidgetNSWindowBridge::SetLocalEventMonitorEnabled(bool enabled) {
       }
 
       std::unique_ptr<ui::Event> ui_event =
-          ui::EventFromNative(base::apple::OwnedNSEvent(event));
+          ui::EventFromNative(ui::OwnedNSEvent(event));
       bool event_handled = false;
       if (ui_event && ui_event->type() != ui::EventType::kUnknown) {
         // Pass up whether or not the event is for this specific window. This

@@ -8,7 +8,6 @@
 
 #include <memory>
 
-#include "base/apple/owned_objc.h"
 #include "base/check.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/weak_ptr.h"
@@ -17,6 +16,7 @@
 #include "ui/events/event_observer.h"
 #include "ui/events/event_utils.h"
 #include "ui/events/types/event_type.h"
+#include "ui/gfx/apple/owned_objc.h"
 #include "ui/views/cocoa/native_widget_mac_ns_window_host.h"
 #include "ui/views/event_monitor_remote_cocoa.h"
 
@@ -83,7 +83,7 @@ EventMonitorMac::EventMonitorMac(ui::EventObserver* event_observer,
 
     if (!target_window || [event window] == target_window) {
       std::unique_ptr<ui::Event> ui_event =
-          ui::EventFromNative(base::apple::OwnedNSEvent(event));
+          ui::EventFromNative(ui::OwnedNSEvent(event));
       if (ui_event && types_.Has(ui_event->type())) {
         event_observer->OnEvent(*ui_event);
       }

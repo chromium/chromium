@@ -23,7 +23,7 @@ class WindowHelpBubbleEventRelayMac::Delegate
 
   bool PostCapturedEvent(NSEvent* event) override {
     std::unique_ptr<ui::Event> ui_event =
-        ui::EventFromNative(base::apple::OwnedNSEvent(event));
+        ui::EventFromNative(ui::OwnedNSEvent(event));
     if (!ui_event || !ui_event->IsLocatedEvent()) {
       return false;
     }

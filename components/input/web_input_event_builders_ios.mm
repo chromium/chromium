@@ -237,7 +237,7 @@ blink::WebKeyboardEvent WebKeyboardEventBuilder::Build(gfx::NativeEvent event) {
   NSString* key_characters;
   UIKeyModifierFlags flags;
 #if BUILDFLAG(IS_IOS_TVOS)
-  UIPress* press = std::get<base::apple::OwnedUIPress>(event).Get();
+  UIPress* press = std::get<ui::OwnedUIPress>(event).Get();
   CHECK(press);
 
   // KeyCode from UIPress is UIKeyboardHIDUsage. Convert it to ui::KeyboardCode.
@@ -249,7 +249,7 @@ blink::WebKeyboardEvent WebKeyboardEventBuilder::Build(gfx::NativeEvent event) {
   key_characters = press.key.characters;
   flags = press.key.modifierFlags;
 #else
-  BEKeyEntry* entry = std::get<base::apple::OwnedBEKeyEntry>(event).Get();
+  BEKeyEntry* entry = std::get<ui::OwnedBEKeyEntry>(event).Get();
   CHECK(entry);
 
   dom_code = ui::DomCodeFromBEKeyEntry(entry);

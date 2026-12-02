@@ -11,10 +11,10 @@
 #include <optional>
 #include <string>
 
-#include "base/apple/owned_objc.h"
 #include "base/component_export.h"
 #include "base/containers/flat_set.h"
 #include "build/build_config.h"
+#include "ui/gfx/apple/owned_objc.h"
 
 static_assert(BUILDFLAG(IS_MAC));
 
@@ -36,8 +36,7 @@ COMPONENT_EXPORT(DEVICE_FIDO) bool IsSupported();
 // Keychain authenticator. It is only valid to call this if `IsSupported`
 // returned true.
 COMPONENT_EXPORT(DEVICE_FIDO)
-std::unique_ptr<FidoDiscoveryBase> NewDiscovery(
-    base::apple::WeakNSWindow ns_window);
+std::unique_ptr<FidoDiscoveryBase> NewDiscovery(ui::WeakNSWindow ns_window);
 
 // Returns true if the user has granted passkey enumeration permission, false if
 // they have denied it, and `nullopt` if the user hasn't made a choice.

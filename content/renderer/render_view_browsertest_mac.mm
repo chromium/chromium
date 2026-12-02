@@ -5,7 +5,6 @@
 #include <Carbon/Carbon.h>  // for the kVK_* constants.
 #include <Cocoa/Cocoa.h>
 
-#include "base/apple/owned_objc.h"
 #include "base/notreached.h"
 #include "base/run_loop.h"
 #include "base/strings/string_util.h"
@@ -19,6 +18,7 @@
 #include "third_party/blink/public/web/web_frame_widget.h"
 #include "third_party/blink/public/web/web_local_frame.h"
 #include "third_party/blink/public/web/web_view.h"
+#include "ui/gfx/apple/owned_objc.h"
 
 using blink::TestWebFrameContentDumper;
 
@@ -98,8 +98,8 @@ TEST_F(RenderViewTest, MacTestCmdUp) {
   const char* kArrowDownScrollDown = "40,false,false,true,false\n9844";
   blink_widget->AddEditCommandForNextKeyEvent(
       blink::WebString::FromLatin1("moveToEndOfDocument"), blink::WebString());
-  SendNativeKeyEvent(input::NativeWebKeyboardEvent(
-      base::apple::OwnedNSEvent(arrowDownKeyDown)));
+  SendNativeKeyEvent(
+      input::NativeWebKeyboardEvent(ui::OwnedNSEvent(arrowDownKeyDown)));
   base::RunLoop().RunUntilIdle();
   ExecuteJavaScriptForTests("scroll.textContent = window.pageYOffset");
   output = TestWebFrameContentDumper::DumpWebViewAsText(web_view_,
@@ -112,7 +112,7 @@ TEST_F(RenderViewTest, MacTestCmdUp) {
       blink::WebString::FromLatin1("moveToBeginningOfDocument"),
       blink::WebString());
   SendNativeKeyEvent(
-      input::NativeWebKeyboardEvent(base::apple::OwnedNSEvent(arrowUpKeyDown)));
+      input::NativeWebKeyboardEvent(ui::OwnedNSEvent(arrowUpKeyDown)));
   base::RunLoop().RunUntilIdle();
   ExecuteJavaScriptForTests("scroll.textContent = window.pageYOffset");
   output = TestWebFrameContentDumper::DumpWebViewAsText(web_view_,
@@ -128,8 +128,8 @@ TEST_F(RenderViewTest, MacTestCmdUp) {
   const char* kArrowDownNoScroll = "40,false,false,true,false\n100";
   blink_widget->AddEditCommandForNextKeyEvent(
       blink::WebString::FromLatin1("moveToEndOfDocument"), blink::WebString());
-  SendNativeKeyEvent(input::NativeWebKeyboardEvent(
-      base::apple::OwnedNSEvent(arrowDownKeyDown)));
+  SendNativeKeyEvent(
+      input::NativeWebKeyboardEvent(ui::OwnedNSEvent(arrowDownKeyDown)));
   base::RunLoop().RunUntilIdle();
   ExecuteJavaScriptForTests("scroll.textContent = window.pageYOffset");
   output = TestWebFrameContentDumper::DumpWebViewAsText(web_view_,
@@ -142,7 +142,7 @@ TEST_F(RenderViewTest, MacTestCmdUp) {
       blink::WebString::FromLatin1("moveToBeginningOfDocument"),
       blink::WebString());
   SendNativeKeyEvent(
-      input::NativeWebKeyboardEvent(base::apple::OwnedNSEvent(arrowUpKeyDown)));
+      input::NativeWebKeyboardEvent(ui::OwnedNSEvent(arrowUpKeyDown)));
   base::RunLoop().RunUntilIdle();
   ExecuteJavaScriptForTests("scroll.textContent = window.pageYOffset");
   output = TestWebFrameContentDumper::DumpWebViewAsText(web_view_,

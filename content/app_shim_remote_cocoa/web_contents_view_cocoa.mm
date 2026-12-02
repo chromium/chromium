@@ -230,7 +230,7 @@ gfx::PointF GetSanitizedFlippedPoint(NSPoint point, CGFloat height) {
 - (void)mouseEvent:(NSEvent*)theEvent {
   if (!_host)
     return;
-  _host->OnMouseEvent(ui::EventFromNative(base::apple::OwnedNSEvent(theEvent)));
+  _host->OnMouseEvent(ui::EventFromNative(ui::OwnedNSEvent(theEvent)));
 }
 
 - (void)setMouseDownCanMoveWindow:(BOOL)canMove {

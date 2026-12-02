@@ -14,7 +14,7 @@
 #if BUILDFLAG(IS_WIN)
 #include "base/win/windows_types.h"
 #elif BUILDFLAG(IS_APPLE)
-#include "base/apple/owned_objc.h"
+#include "ui/gfx/apple/owned_objc.h"
 #elif BUILDFLAG(IS_ANDROID)
 #include "ui/events/android/platform_event_android.h"
 #endif
@@ -31,9 +31,9 @@ using PlatformEvent = ui::Event*;
 #elif BUILDFLAG(IS_WIN)
 using PlatformEvent = CHROME_MSG;
 #elif BUILDFLAG(IS_MAC)
-using PlatformEvent = base::apple::OwnedNSEvent;
+using PlatformEvent = ui::OwnedNSEvent;
 #elif BUILDFLAG(IS_IOS)
-using PlatformEvent = base::apple::OwnedUIEvent;
+using PlatformEvent = ui::OwnedUIEvent;
 #elif BUILDFLAG(IS_ANDROID)
 using PlatformEvent = ui::PlatformEventAndroid;
 #else

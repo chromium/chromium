@@ -40,7 +40,10 @@ static_library("image_editor") {
       "event_capture_mac.h",
       "event_capture_mac.mm",
     ]
-    deps += [ "//components/remote_cocoa/app_shim" ]
+    deps += [
+      "//components/remote_cocoa/app_shim",
+      "//ui/gfx:native_ui_types",
+    ]
   }
 
   public_deps = [

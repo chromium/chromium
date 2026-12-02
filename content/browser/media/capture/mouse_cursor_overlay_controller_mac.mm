@@ -244,7 +244,7 @@ gfx::NativeCursor MouseCursorOverlayController::GetCurrentCursorOrDefault()
   if (!cursor) {
     cursor = NSCursor.arrowCursor;
   }
-  return base::apple::OwnedNSCursor(cursor);
+  return ui::OwnedNSCursor(cursor);
 }
 
 gfx::RectF MouseCursorOverlayController::ComputeRelativeBoundsForOverlay(

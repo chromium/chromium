@@ -8,13 +8,13 @@
 
 #include <memory>
 
-#include "base/apple/owned_objc.h"
 #include "base/mac/mac_util.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "testing/platform_test.h"
 #import "ui/base/test/cocoa_helper.h"
 #import "ui/base/test/windowed_nsnotification_observer.h"
+#include "ui/gfx/apple/owned_objc.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/image/image.h"
 #include "ui/gfx/image/image_unittest_util.h"
@@ -92,7 +92,7 @@ TEST_P(GrabWindowSnapshotTest, TestGrabWindowSnapshot) {
   // Pick a pixel in the middle of the screenshot and expect it to be some
   // version of blue.
   SkColor color = gfx::test::GetPlatformImageColor(
-      base::apple::OwnedNSImage(ns_image), window_size / 2, window_size / 2);
+      ui::OwnedNSImage(ns_image), window_size / 2, window_size / 2);
 
   // The blue color is slightly different in macOS 26.
   if (base::mac::MacOSVersion() == 26'00'00) {

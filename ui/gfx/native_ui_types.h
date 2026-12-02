@@ -18,7 +18,7 @@
 #endif
 
 #if BUILDFLAG(IS_APPLE)
-#include "base/apple/owned_objc.h"
+#include "ui/gfx/apple/owned_objc.h"
 #endif
 
 #if BUILDFLAG(IS_MAC)
@@ -116,27 +116,25 @@ using NativeWindow = aura::Window*;
 using NativeEvent = ui::Event*;
 #elif BUILDFLAG(IS_IOS)
 using NativeCursor = void*;
-using NativeView = base::apple::WeakUIView;
-using NativeWindow = base::apple::WeakUIWindow;
+using NativeView = ui::WeakUIView;
+using NativeWindow = ui::WeakUIWindow;
 #if BUILDFLAG(USE_BLINK)
 #if BUILDFLAG(IS_IOS_TVOS)
-using NativeEvent =
-    std::variant<base::apple::OwnedUIEvent, base::apple::OwnedUIPress>;
+using NativeEvent = std::variant<ui::OwnedUIEvent, ui::OwnedUIPress>;
 #else
-using NativeEvent =
-    std::variant<base::apple::OwnedUIEvent, base::apple::OwnedBEKeyEntry>;
+using NativeEvent = std::variant<ui::OwnedUIEvent, ui::OwnedBEKeyEntry>;
 #endif  // BUILDFLAG(IS_IOS_TVOS)
 #else
-using NativeEvent = base::apple::OwnedUIEvent;
+using NativeEvent = ui::OwnedUIEvent;
 #endif  // BUILDFLAG(USE_BLINK)
 #elif BUILDFLAG(IS_MAC)
-using NativeCursor = base::apple::OwnedNSCursor;
-using NativeEvent = base::apple::OwnedNSEvent;
+using NativeCursor = ui::OwnedNSCursor;
+using NativeEvent = ui::OwnedNSEvent;
 // NativeViews and NativeWindows on macOS are not necessarily in the same
 // process as the NSViews and NSWindows that they represent. Require an explicit
 // function call (GetNativeNSView or GetNativeNSWindow) to retrieve the
 // underlying NSView or NSWindow <https://crbug.com/40597366>.
-class COMPONENT_EXPORT(GFX) NativeView : public base::apple::WeakNSView {
+class COMPONENT_EXPORT(GFX) NativeView : public ui::WeakNSView {
  public:
   NativeView();
 #ifdef __OBJC__
@@ -150,7 +148,7 @@ class COMPONENT_EXPORT(GFX) NativeView : public base::apple::WeakNSView {
 #endif  // __OBJC__
   std::string ToString() const;
 };
-class COMPONENT_EXPORT(GFX) NativeWindow : public base::apple::WeakNSWindow {
+class COMPONENT_EXPORT(GFX) NativeWindow : public ui::WeakNSWindow {
  public:
   NativeWindow();
 #ifdef __OBJC__
@@ -185,9 +183,9 @@ using NativeViewAccessible = IAccessible*;
 #elif BUILDFLAG(IS_IOS)
 // UIAccessibility is an informal protocol on NSObject, so make accessible
 // objects owned NSObjects. Do not use as a general object wrapper.
-using NativeViewAccessible = base::apple::OwnedNSObject;
+using NativeViewAccessible = ui::OwnedNSObject;
 #elif BUILDFLAG(IS_MAC)
-using NativeViewAccessible = base::apple::OwnedNSAccessibility;
+using NativeViewAccessible = ui::OwnedNSAccessibility;
 #elif BUILDFLAG(IS_LINUX)
 // Linux doesn't have a native accessibility type.
 using NativeViewAccessible = AtkObject*;

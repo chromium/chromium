@@ -9,7 +9,6 @@
 #include <memory>
 #include <utility>
 
-#include "base/apple/owned_objc.h"
 #include "base/apple/scoped_cftyperef.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #import "ui/base/test/cocoa_helper.h"
@@ -18,6 +17,7 @@
 #include "ui/events/event_utils.h"
 #import "ui/events/test/cocoa_test_event_utils.h"
 #include "ui/events/types/event_type.h"
+#include "ui/gfx/apple/owned_objc.h"
 #include "ui/gfx/geometry/point.h"
 
 namespace ui {
@@ -161,75 +161,74 @@ TEST_F(EventsMacTest, EventFlagsFromNative) {
   // Left click.
   NSEvent* left =
       cocoa_test_event_utils::MouseEventWithType(NSEventTypeLeftMouseUp, 0);
-  EXPECT_EQ(EF_LEFT_MOUSE_BUTTON,
-            EventFlagsFromNative(base::apple::OwnedNSEvent(left)));
+  EXPECT_EQ(EF_LEFT_MOUSE_BUTTON, EventFlagsFromNative(ui::OwnedNSEvent(left)));
 
   // Right click.
   NSEvent* right =
       cocoa_test_event_utils::MouseEventWithType(NSEventTypeRightMouseUp, 0);
   EXPECT_EQ(EF_RIGHT_MOUSE_BUTTON,
-            EventFlagsFromNative(base::apple::OwnedNSEvent(right)));
+            EventFlagsFromNative(ui::OwnedNSEvent(right)));
 
   // Middle click.
   NSEvent* middle =
       cocoa_test_event_utils::MouseEventWithType(NSEventTypeOtherMouseUp, 0);
   EXPECT_EQ(EF_MIDDLE_MOUSE_BUTTON,
-            EventFlagsFromNative(base::apple::OwnedNSEvent(middle)));
+            EventFlagsFromNative(ui::OwnedNSEvent(middle)));
 
   // Caps + Left
   NSEvent* caps = cocoa_test_event_utils::MouseEventWithType(
       NSEventTypeLeftMouseUp, NSEventModifierFlagCapsLock);
   EXPECT_EQ(EF_LEFT_MOUSE_BUTTON | EF_CAPS_LOCK_ON,
-            EventFlagsFromNative(base::apple::OwnedNSEvent(caps)));
+            EventFlagsFromNative(ui::OwnedNSEvent(caps)));
 
   // Shift + Left
   NSEvent* shift = cocoa_test_event_utils::MouseEventWithType(
       NSEventTypeLeftMouseUp, NSEventModifierFlagShift);
   EXPECT_EQ(EF_LEFT_MOUSE_BUTTON | EF_SHIFT_DOWN,
-            EventFlagsFromNative(base::apple::OwnedNSEvent(shift)));
+            EventFlagsFromNative(ui::OwnedNSEvent(shift)));
 
   // Ctrl + Left. Note we map this to a right click on Mac and remove Control.
   NSEvent* ctrl = cocoa_test_event_utils::MouseEventWithType(
       NSEventTypeLeftMouseUp, NSEventModifierFlagControl);
   EXPECT_EQ(EF_RIGHT_MOUSE_BUTTON,
-            EventFlagsFromNative(base::apple::OwnedNSEvent(ctrl)));
+            EventFlagsFromNative(ui::OwnedNSEvent(ctrl)));
 
   // Ctrl + Right. Remains a right click.
   NSEvent* ctrl_right = cocoa_test_event_utils::MouseEventWithType(
       NSEventTypeRightMouseUp, NSEventModifierFlagControl);
   EXPECT_EQ(EF_RIGHT_MOUSE_BUTTON | EF_CONTROL_DOWN,
-            EventFlagsFromNative(base::apple::OwnedNSEvent(ctrl_right)));
+            EventFlagsFromNative(ui::OwnedNSEvent(ctrl_right)));
 
   // Alt + Left
   NSEvent* alt = cocoa_test_event_utils::MouseEventWithType(
       NSEventTypeLeftMouseUp, NSEventModifierFlagOption);
   EXPECT_EQ(EF_LEFT_MOUSE_BUTTON | EF_ALT_DOWN,
-            EventFlagsFromNative(base::apple::OwnedNSEvent(alt)));
+            EventFlagsFromNative(ui::OwnedNSEvent(alt)));
 
   // Cmd + Left
   NSEvent* cmd = cocoa_test_event_utils::MouseEventWithType(
       NSEventTypeLeftMouseUp, NSEventModifierFlagCommand);
   EXPECT_EQ(EF_LEFT_MOUSE_BUTTON | EF_COMMAND_DOWN,
-            EventFlagsFromNative(base::apple::OwnedNSEvent(cmd)));
+            EventFlagsFromNative(ui::OwnedNSEvent(cmd)));
 
   // Shift + Ctrl + Left. Also mapped to a right-click. Control removed.
   NSEvent* shiftctrl = cocoa_test_event_utils::MouseEventWithType(
       NSEventTypeLeftMouseUp,
       NSEventModifierFlagShift | NSEventModifierFlagControl);
   EXPECT_EQ(EF_RIGHT_MOUSE_BUTTON | EF_SHIFT_DOWN,
-            EventFlagsFromNative(base::apple::OwnedNSEvent(shiftctrl)));
+            EventFlagsFromNative(ui::OwnedNSEvent(shiftctrl)));
 
   // Cmd + Alt + Right
   NSEvent* cmdalt = cocoa_test_event_utils::MouseEventWithType(
       NSEventTypeLeftMouseUp,
       NSEventModifierFlagCommand | NSEventModifierFlagOption);
   EXPECT_EQ(EF_LEFT_MOUSE_BUTTON | EF_COMMAND_DOWN | EF_ALT_DOWN,
-            EventFlagsFromNative(base::apple::OwnedNSEvent(cmdalt)));
+            EventFlagsFromNative(ui::OwnedNSEvent(cmdalt)));
 
   // Make sure a repeat key-down event gets ui::EF_IS_REPEAT set.
   NSEvent* repeat_key_down = cocoa_test_event_utils::KeyDownEventWithRepeat();
   EXPECT_EQ(ui::EF_IS_REPEAT,
-            EventFlagsFromNative(base::apple::OwnedNSEvent(repeat_key_down)));
+            EventFlagsFromNative(ui::OwnedNSEvent(repeat_key_down)));
 }
 
 // Tests mouse button presses and mouse wheel events.
@@ -240,70 +239,70 @@ TEST_F(EventsMacTest, ButtonEvents) {
   NSEvent* event =
       TestMouseEvent(kCGEventLeftMouseDown, location, kNoEventFlags);
   EXPECT_EQ(ui::EventType::kMousePressed,
-            ui::EventTypeFromNative(base::apple::OwnedNSEvent(event)));
+            ui::EventTypeFromNative(ui::OwnedNSEvent(event)));
   EXPECT_EQ(ui::EF_LEFT_MOUSE_BUTTON,
-            ui::EventFlagsFromNative(base::apple::OwnedNSEvent(event)));
+            ui::EventFlagsFromNative(ui::OwnedNSEvent(event)));
   EXPECT_EQ(location, gfx::ToFlooredPoint(ui::EventLocationFromNative(
-                          base::apple::OwnedNSEvent(event))));
+                          ui::OwnedNSEvent(event))));
 
   event =
       TestMouseEvent(kCGEventOtherMouseDown, location, kCGEventFlagMaskShift);
   EXPECT_EQ(ui::EventType::kMousePressed,
-            ui::EventTypeFromNative(base::apple::OwnedNSEvent(event)));
+            ui::EventTypeFromNative(ui::OwnedNSEvent(event)));
   EXPECT_EQ(ui::EF_MIDDLE_MOUSE_BUTTON | ui::EF_SHIFT_DOWN,
-            ui::EventFlagsFromNative(base::apple::OwnedNSEvent(event)));
+            ui::EventFlagsFromNative(ui::OwnedNSEvent(event)));
   EXPECT_EQ(location, gfx::ToFlooredPoint(ui::EventLocationFromNative(
-                          base::apple::OwnedNSEvent(event))));
+                          ui::OwnedNSEvent(event))));
 
   event = TestMouseEvent(kCGEventRightMouseUp, location, kNoEventFlags);
   EXPECT_EQ(ui::EventType::kMouseReleased,
-            ui::EventTypeFromNative(base::apple::OwnedNSEvent(event)));
+            ui::EventTypeFromNative(ui::OwnedNSEvent(event)));
   EXPECT_EQ(ui::EF_RIGHT_MOUSE_BUTTON,
-            ui::EventFlagsFromNative(base::apple::OwnedNSEvent(event)));
+            ui::EventFlagsFromNative(ui::OwnedNSEvent(event)));
   EXPECT_EQ(location, gfx::ToFlooredPoint(ui::EventLocationFromNative(
-                          base::apple::OwnedNSEvent(event))));
+                          ui::OwnedNSEvent(event))));
 
   // Scroll up.
   event = TestScrollEvent(location, 0, 1);
   EXPECT_EQ(ui::EventType::kScroll,
-            ui::EventTypeFromNative(base::apple::OwnedNSEvent(event)));
-  EXPECT_EQ(0, ui::EventFlagsFromNative(base::apple::OwnedNSEvent(event)));
+            ui::EventTypeFromNative(ui::OwnedNSEvent(event)));
+  EXPECT_EQ(0, ui::EventFlagsFromNative(ui::OwnedNSEvent(event)));
   EXPECT_EQ(location, gfx::ToFlooredPoint(ui::EventLocationFromNative(
-                          base::apple::OwnedNSEvent(event))));
-  offset = ui::GetMouseWheelOffset(base::apple::OwnedNSEvent(event));
+                          ui::OwnedNSEvent(event))));
+  offset = ui::GetMouseWheelOffset(ui::OwnedNSEvent(event));
   EXPECT_GT(offset.y(), 0);
   EXPECT_EQ(0, offset.x());
 
   // Scroll down.
   event = TestScrollEvent(location, 0, -1);
   EXPECT_EQ(ui::EventType::kScroll,
-            ui::EventTypeFromNative(base::apple::OwnedNSEvent(event)));
-  EXPECT_EQ(0, ui::EventFlagsFromNative(base::apple::OwnedNSEvent(event)));
+            ui::EventTypeFromNative(ui::OwnedNSEvent(event)));
+  EXPECT_EQ(0, ui::EventFlagsFromNative(ui::OwnedNSEvent(event)));
   EXPECT_EQ(location, gfx::ToFlooredPoint(ui::EventLocationFromNative(
-                          base::apple::OwnedNSEvent(event))));
-  offset = ui::GetMouseWheelOffset(base::apple::OwnedNSEvent(event));
+                          ui::OwnedNSEvent(event))));
+  offset = ui::GetMouseWheelOffset(ui::OwnedNSEvent(event));
   EXPECT_LT(offset.y(), 0);
   EXPECT_EQ(0, offset.x());
 
   // Scroll left.
   event = TestScrollEvent(location, 1, 0);
   EXPECT_EQ(ui::EventType::kScroll,
-            ui::EventTypeFromNative(base::apple::OwnedNSEvent(event)));
-  EXPECT_EQ(0, ui::EventFlagsFromNative(base::apple::OwnedNSEvent(event)));
+            ui::EventTypeFromNative(ui::OwnedNSEvent(event)));
+  EXPECT_EQ(0, ui::EventFlagsFromNative(ui::OwnedNSEvent(event)));
   EXPECT_EQ(location, gfx::ToFlooredPoint(ui::EventLocationFromNative(
-                          base::apple::OwnedNSEvent(event))));
-  offset = ui::GetMouseWheelOffset(base::apple::OwnedNSEvent(event));
+                          ui::OwnedNSEvent(event))));
+  offset = ui::GetMouseWheelOffset(ui::OwnedNSEvent(event));
   EXPECT_EQ(0, offset.y());
   EXPECT_GT(offset.x(), 0);
 
   // Scroll right.
   event = TestScrollEvent(location, -1, 0);
   EXPECT_EQ(ui::EventType::kScroll,
-            ui::EventTypeFromNative(base::apple::OwnedNSEvent(event)));
-  EXPECT_EQ(0, ui::EventFlagsFromNative(base::apple::OwnedNSEvent(event)));
+            ui::EventTypeFromNative(ui::OwnedNSEvent(event)));
+  EXPECT_EQ(0, ui::EventFlagsFromNative(ui::OwnedNSEvent(event)));
   EXPECT_EQ(location, gfx::ToFlooredPoint(ui::EventLocationFromNative(
-                          base::apple::OwnedNSEvent(event))));
-  offset = ui::GetMouseWheelOffset(base::apple::OwnedNSEvent(event));
+                          ui::OwnedNSEvent(event))));
+  offset = ui::GetMouseWheelOffset(ui::OwnedNSEvent(event));
   EXPECT_EQ(0, offset.y());
   EXPECT_LT(offset.x(), 0);
 }
@@ -324,11 +323,11 @@ TEST_F(EventsMacTest, NativeTitlebarEventLocation) {
   NSEvent* event =
       TestMouseEvent(kCGEventLeftMouseDown, location, kNoEventFlags);
   EXPECT_EQ(ui::EventType::kMousePressed,
-            ui::EventTypeFromNative(base::apple::OwnedNSEvent(event)));
+            ui::EventTypeFromNative(ui::OwnedNSEvent(event)));
   EXPECT_EQ(ui::EF_LEFT_MOUSE_BUTTON,
-            ui::EventFlagsFromNative(base::apple::OwnedNSEvent(event)));
+            ui::EventFlagsFromNative(ui::OwnedNSEvent(event)));
   EXPECT_EQ(location, gfx::ToFlooredPoint(ui::EventLocationFromNative(
-                          base::apple::OwnedNSEvent(event))));
+                          ui::OwnedNSEvent(event))));
 
   // And be explicit, to ensure the test doesn't depend on some property of the
   // test harness. The change to the frame rect could be OS-specific, so set it
@@ -349,7 +348,7 @@ TEST_F(EventsMacTest, NativeTitlebarEventLocation) {
   // Bottom-left corner should be flipped.
   EXPECT_EQ(gfx::Point(0, kTestHeight),
             gfx::ToFlooredPoint(
-                ui::EventLocationFromNative(base::apple::OwnedNSEvent(event))));
+                ui::EventLocationFromNative(ui::OwnedNSEvent(event))));
 
   // Removing the border, and sending the same event should move it down in the
   // toolkit-views coordinate system.
@@ -359,7 +358,7 @@ TEST_F(EventsMacTest, NativeTitlebarEventLocation) {
   [test_window() setFrame:frame_rect display:YES];
   EXPECT_EQ(gfx::Point(0, kTestHeight + height_change),
             gfx::ToFlooredPoint(
-                ui::EventLocationFromNative(base::apple::OwnedNSEvent(event))));
+                ui::EventLocationFromNative(ui::OwnedNSEvent(event))));
 }
 
 // Test that window-less events preserve location (are in screen coordinates).
@@ -373,7 +372,7 @@ TEST_F(EventsMacTest, NoWindowLocation) {
   EXPECT_FALSE(event.window);
   EXPECT_EQ(gfx::Point(location),
             gfx::ToFlooredPoint(
-                ui::EventLocationFromNative(base::apple::OwnedNSEvent(event))));
+                ui::EventLocationFromNative(ui::OwnedNSEvent(event))));
 }
 
 // Testing for ui::EventTypeFromNative() not covered by ButtonEvents.
@@ -381,35 +380,35 @@ TEST_F(EventsMacTest, EventTypeFromNative) {
   NSEvent* event =
       cocoa_test_event_utils::KeyEventWithType(NSEventTypeKeyDown, 0);
   EXPECT_EQ(ui::EventType::kKeyPressed,
-            ui::EventTypeFromNative(base::apple::OwnedNSEvent(event)));
+            ui::EventTypeFromNative(ui::OwnedNSEvent(event)));
 
   event = cocoa_test_event_utils::KeyEventWithType(NSEventTypeKeyUp, 0);
   EXPECT_EQ(ui::EventType::kKeyReleased,
-            ui::EventTypeFromNative(base::apple::OwnedNSEvent(event)));
+            ui::EventTypeFromNative(ui::OwnedNSEvent(event)));
 
   event = cocoa_test_event_utils::MouseEventWithType(
       NSEventTypeLeftMouseDragged, 0);
   EXPECT_EQ(ui::EventType::kMouseDragged,
-            ui::EventTypeFromNative(base::apple::OwnedNSEvent(event)));
+            ui::EventTypeFromNative(ui::OwnedNSEvent(event)));
   event = cocoa_test_event_utils::MouseEventWithType(
       NSEventTypeRightMouseDragged, 0);
   EXPECT_EQ(ui::EventType::kMouseDragged,
-            ui::EventTypeFromNative(base::apple::OwnedNSEvent(event)));
+            ui::EventTypeFromNative(ui::OwnedNSEvent(event)));
   event = cocoa_test_event_utils::MouseEventWithType(
       NSEventTypeOtherMouseDragged, 0);
   EXPECT_EQ(ui::EventType::kMouseDragged,
-            ui::EventTypeFromNative(base::apple::OwnedNSEvent(event)));
+            ui::EventTypeFromNative(ui::OwnedNSEvent(event)));
 
   event = cocoa_test_event_utils::MouseEventWithType(NSEventTypeMouseMoved, 0);
   EXPECT_EQ(ui::EventType::kMouseMoved,
-            ui::EventTypeFromNative(base::apple::OwnedNSEvent(event)));
+            ui::EventTypeFromNative(ui::OwnedNSEvent(event)));
 
   event = cocoa_test_event_utils::EnterEvent();
   EXPECT_EQ(ui::EventType::kMouseEntered,
-            ui::EventTypeFromNative(base::apple::OwnedNSEvent(event)));
+            ui::EventTypeFromNative(ui::OwnedNSEvent(event)));
   event = cocoa_test_event_utils::ExitEvent();
   EXPECT_EQ(ui::EventType::kMouseExited,
-            ui::EventTypeFromNative(base::apple::OwnedNSEvent(event)));
+            ui::EventTypeFromNative(ui::OwnedNSEvent(event)));
 }
 
 // Verify that a mouse wheel scroll event is correctly lacking phase data.
@@ -418,7 +417,7 @@ TEST_F(EventsMacTest, MouseWheelScroll) {
 
   NSEvent* ns_wheel = TestScrollEvent(default_location_, 0, wheel_delta_y);
   EXPECT_FALSE([ns_wheel hasPreciseScrollingDeltas]);
-  ui::ScrollEvent wheel((base::apple::OwnedNSEvent(ns_wheel)));
+  ui::ScrollEvent wheel((ui::OwnedNSEvent(ns_wheel)));
   EXPECT_EQ(ui::EventType::kScroll, wheel.type());
 
   // Currently wheel events still say two for finger count, but this may change.
@@ -447,14 +446,14 @@ TEST_F(EventsMacTest, TrackpadRestRelease) {
   ASSERT_EQ(2u, ns_events.count);
   EXPECT_TRUE([ns_events[0] hasPreciseScrollingDeltas]);
 
-  ui::ScrollEvent rest((base::apple::OwnedNSEvent(ns_events[0])));
+  ui::ScrollEvent rest((ui::OwnedNSEvent(ns_events[0])));
   EXPECT_EQ(ui::EventType::kScroll, rest.type());
   EXPECT_EQ(2, rest.finger_count());
   EXPECT_EQ(ui::EventMomentumPhase::MAY_BEGIN, rest.momentum_phase());
   EXPECT_EQ(0, rest.y_offset_ordinal());
   EXPECT_EQ(default_location_, rest.location());
 
-  ui::ScrollEvent cancel((base::apple::OwnedNSEvent(ns_events[1])));
+  ui::ScrollEvent cancel((ui::OwnedNSEvent(ns_events[1])));
   EXPECT_EQ(ui::EventType::kScroll, cancel.type());
   EXPECT_EQ(2, cancel.finger_count());
   EXPECT_EQ(ui::EventMomentumPhase::END, cancel.momentum_phase());
@@ -478,17 +477,17 @@ TEST_F(EventsMacTest, TrackpadScrollThenRest) {
   NSArray* ns_events = TrackpadScrollSequence(false, delta_y, 0);
   ASSERT_EQ(3u, ns_events.count);
 
-  ui::ScrollEvent begin((base::apple::OwnedNSEvent(ns_events[0])));
+  ui::ScrollEvent begin((ui::OwnedNSEvent(ns_events[0])));
   EXPECT_EQ(ui::EventMomentumPhase::MAY_BEGIN, begin.momentum_phase());
   EXPECT_EQ(0, begin.y_offset_ordinal());
 
-  ui::ScrollEvent update((base::apple::OwnedNSEvent(ns_events[1])));
+  ui::ScrollEvent update((ui::OwnedNSEvent(ns_events[1])));
   // There's no momentum yet, so phase is none.
   EXPECT_EQ(ui::EventMomentumPhase::NONE, update.momentum_phase());
   // Note: No pixel conversion for "precise" deltas.
   EXPECT_EQ(delta_y, update.y_offset_ordinal());
 
-  ui::ScrollEvent end((base::apple::OwnedNSEvent(ns_events[2])));
+  ui::ScrollEvent end((ui::OwnedNSEvent(ns_events[2])));
   EXPECT_EQ(ui::EventMomentumPhase::END, end.momentum_phase());
   EXPECT_EQ(0, end.y_offset_ordinal());
 }
@@ -501,19 +500,19 @@ TEST_F(EventsMacTest, TrackpadRestThenScrollThenRest) {
   NSArray* ns_events = TrackpadScrollSequence(true, delta_y, 0);
   ASSERT_EQ(4u, ns_events.count);
 
-  ui::ScrollEvent rest((base::apple::OwnedNSEvent(ns_events[0])));
+  ui::ScrollEvent rest((ui::OwnedNSEvent(ns_events[0])));
   EXPECT_EQ(ui::EventMomentumPhase::MAY_BEGIN, rest.momentum_phase());
   EXPECT_EQ(0, rest.y_offset_ordinal());
 
-  ui::ScrollEvent begin((base::apple::OwnedNSEvent(ns_events[1])));
+  ui::ScrollEvent begin((ui::OwnedNSEvent(ns_events[1])));
   EXPECT_EQ(ui::EventMomentumPhase::MAY_BEGIN, begin.momentum_phase());
   EXPECT_EQ(0, begin.y_offset_ordinal());
 
-  ui::ScrollEvent update((base::apple::OwnedNSEvent(ns_events[2])));
+  ui::ScrollEvent update((ui::OwnedNSEvent(ns_events[2])));
   EXPECT_EQ(ui::EventMomentumPhase::NONE, update.momentum_phase());
   EXPECT_EQ(delta_y, update.y_offset_ordinal());
 
-  ui::ScrollEvent end((base::apple::OwnedNSEvent(ns_events[3])));
+  ui::ScrollEvent end((ui::OwnedNSEvent(ns_events[3])));
   EXPECT_EQ(ui::EventMomentumPhase::END, end.momentum_phase());
   EXPECT_EQ(0, end.y_offset_ordinal());
 }
@@ -541,15 +540,15 @@ TEST_F(EventsMacTest, TrackpadScrollThenFlick) {
 
   // Non-momentum part.
   {
-    ui::ScrollEvent begin((base::apple::OwnedNSEvent(ns_events[0])));
+    ui::ScrollEvent begin((ui::OwnedNSEvent(ns_events[0])));
     EXPECT_EQ(ui::EventMomentumPhase::MAY_BEGIN, begin.momentum_phase());
     EXPECT_EQ(0, begin.y_offset_ordinal());
 
-    ui::ScrollEvent update((base::apple::OwnedNSEvent(ns_events[1])));
+    ui::ScrollEvent update((ui::OwnedNSEvent(ns_events[1])));
     EXPECT_EQ(ui::EventMomentumPhase::NONE, update.momentum_phase());
     EXPECT_EQ(delta_y, update.y_offset_ordinal());
 
-    ui::ScrollEvent end((base::apple::OwnedNSEvent(ns_events[2])));
+    ui::ScrollEvent end((ui::OwnedNSEvent(ns_events[2])));
     // Even though the event stream continues, AppKit doesn't provide a way to
     // know this without peeking at future events. So this "end" mid-stream is
     // unavoidable.
@@ -558,17 +557,17 @@ TEST_F(EventsMacTest, TrackpadScrollThenFlick) {
   }
   // Momentum part.
   {
-    ui::ScrollEvent begin((base::apple::OwnedNSEvent(ns_events[3])));
+    ui::ScrollEvent begin((ui::OwnedNSEvent(ns_events[3])));
     // Since a momentum "begin" is really a continuation of the stream, it's
     // currently treated as an update, but the offsets should always be zero.
     EXPECT_EQ(ui::EventMomentumPhase::INERTIAL_UPDATE, begin.momentum_phase());
     EXPECT_EQ(0, begin.y_offset_ordinal());
 
-    ui::ScrollEvent update((base::apple::OwnedNSEvent(ns_events[4])));
+    ui::ScrollEvent update((ui::OwnedNSEvent(ns_events[4])));
     EXPECT_EQ(ui::EventMomentumPhase::INERTIAL_UPDATE, update.momentum_phase());
     EXPECT_EQ(momentum_delta_y, update.y_offset_ordinal());
 
-    ui::ScrollEvent end((base::apple::OwnedNSEvent(ns_events[5])));
+    ui::ScrollEvent end((ui::OwnedNSEvent(ns_events[5])));
     EXPECT_EQ(ui::EventMomentumPhase::END, end.momentum_phase());
     EXPECT_EQ(0, end.y_offset_ordinal());
   }
@@ -613,7 +612,7 @@ TEST_F(EventsMacTest, HandleModifierOnlyKeyEvents) {
     NSEvent* native_event = cocoa_test_event_utils::KeyEventWithModifierOnly(
         test_case.key_code, test_case.modifier_flags);
     std::unique_ptr<ui::Event> event =
-        EventFromNative(base::apple::OwnedNSEvent(native_event));
+        EventFromNative(ui::OwnedNSEvent(native_event));
     EXPECT_TRUE(event);
     EXPECT_EQ(test_case.expected_type, event->type());
     EXPECT_EQ(test_case.expected_key_code, event->AsKeyEvent()->key_code());

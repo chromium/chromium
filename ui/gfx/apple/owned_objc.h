@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef BASE_APPLE_OWNED_OBJC_H_
-#define BASE_APPLE_OWNED_OBJC_H_
+#ifndef UI_GFX_APPLE_OWNED_OBJC_H_
+#define UI_GFX_APPLE_OWNED_OBJC_H_
 
 #include <memory>
 #include <string>
@@ -33,7 +33,7 @@
 #define GENERATE_WEAK_OBJC_TYPE(name) @class name;
 #define GENERATE_WEAK_OBJC_PROTOCOL(name) @protocol name;
 
-#include "base/apple/owned_objc_types.h"
+#include "ui/gfx/apple/owned_objc_types.h"
 
 #undef GENERATE_STRONG_OBJC_TYPE
 #undef GENERATE_STRONG_OBJC_PROTOCOL
@@ -55,7 +55,7 @@
 #endif  // __OBJC__
 
 #define OWNED_OBJC_DECL(classname, objctype)                 \
-  namespace base::apple {                                    \
+  namespace ui {                                             \
   class BASE_EXPORT classname {                              \
    public:                                                   \
     /* Default-construct in a null state. */                 \
@@ -76,7 +76,7 @@
     struct ObjCStorage;                                      \
     std::unique_ptr<ObjCStorage> objc_storage_;              \
   };                                                         \
-  }  // namespace base::apple
+  }  // namespace ui
 
 #define GENERATE_STRONG_OBJC_TYPE(name) OWNED_OBJC_DECL(Owned##name, name*)
 #define GENERATE_STRONG_OBJC_PROTOCOL(name) \
@@ -84,7 +84,7 @@
 #define GENERATE_WEAK_OBJC_TYPE(name) OWNED_OBJC_DECL(Weak##name, name*)
 #define GENERATE_WEAK_OBJC_PROTOCOL(name) OWNED_OBJC_DECL(Weak##name, id<name>)
 
-#include "base/apple/owned_objc_types.h"
+#include "ui/gfx/apple/owned_objc_types.h"
 
 #undef GENERATE_STRONG_OBJC_TYPE
 #undef GENERATE_STRONG_OBJC_PROTOCOL
@@ -93,4 +93,4 @@
 #undef OWNED_OBJC_DECL
 #undef OWNED_TYPE_DECL_OBJC_ADDITIONS
 
-#endif  // BASE_APPLE_OWNED_OBJC_H_
+#endif  // UI_GFX_APPLE_OWNED_OBJC_H_

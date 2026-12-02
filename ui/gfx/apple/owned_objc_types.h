@@ -9,8 +9,8 @@
 // no-include-guard-because-multiply-included
 // NOLINT(build/header_guard)
 
-#if !defined(BASE_APPLE_OWNED_OBJC_H_)
-#error Please #include "base/apple/owned_objc.h" instead of this file
+#if !defined(UI_GFX_APPLE_OWNED_OBJC_H_)
+#error Please #include "ui/gfx/apple/owned_objc.h" instead of this file
 #endif
 
 #if BUILDFLAG(IS_MAC)

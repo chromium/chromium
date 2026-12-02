@@ -8,7 +8,6 @@
 
 #include <memory>
 
-#include "base/apple/owned_objc.h"
 #include "base/check.h"
 #include "base/functional/callback.h"
 #include "base/memory/ptr_util.h"
@@ -18,6 +17,7 @@
 #import "components/remote_cocoa/app_shim/mouse_capture_delegate.h"
 #include "ui/events/event.h"
 #include "ui/events/event_utils.h"
+#include "ui/gfx/apple/owned_objc.h"
 
 namespace image_editor {
 
@@ -52,7 +52,7 @@ class EventCaptureMac::MouseCaptureDelegateImpl
   // remote_cocoa::CocoaMouseCaptureDelegate:
   bool PostCapturedEvent(NSEvent* event) override {
     std::unique_ptr<ui::Event> ui_event =
-        ui::EventFromNative(base::apple::OwnedNSEvent(event));
+        ui::EventFromNative(ui::OwnedNSEvent(event));
     if (!ui_event) {
       return false;
     }
@@ -128,7 +128,7 @@ void EventCaptureMac::CreateKeyDownLocalMonitor(
 
     if (!target_window || event.window == target_window) {
       std::unique_ptr<ui::Event> ui_event =
-          ui::EventFromNative(base::apple::OwnedNSEvent(event));
+          ui::EventFromNative(ui::OwnedNSEvent(event));
       if (!ui_event) {
         return event;
       }

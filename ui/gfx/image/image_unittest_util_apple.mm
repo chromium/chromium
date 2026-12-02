@@ -6,11 +6,11 @@
 
 #import <CoreGraphics/CoreGraphics.h>
 
-#include "base/apple/owned_objc.h"
 #include "base/apple/scoped_cftyperef.h"
 #include "base/bit_cast.h"
 #include "build/build_config.h"
 #include "third_party/skia/include/core/SkBitmap.h"
+#include "ui/gfx/apple/owned_objc.h"
 
 #if BUILDFLAG(IS_MAC)
 #import <AppKit/AppKit.h>
@@ -40,18 +40,18 @@ PlatformImage CreatePlatformImage() {
       CGColorSpaceCreateDeviceRGB());
   UIImage* image =
       skia::SkBitmapToUIImageWithColorSpace(bitmap, scale, color_space.get());
-  return base::apple::OwnedUIImage(image);
+  return ui::OwnedUIImage(image);
 #elif BUILDFLAG(IS_MAC)
   NSImage* image = skia::SkBitmapToNSImage(bitmap);
-  return base::apple::OwnedNSImage(image);
+  return ui::OwnedNSImage(image);
 #endif
 }
 
 PlatformImage ToPlatformType(const gfx::Image& image) {
 #if BUILDFLAG(IS_IOS)
-  return base::apple::OwnedUIImage(image.ToUIImage());
+  return ui::OwnedUIImage(image.ToUIImage());
 #elif BUILDFLAG(IS_MAC)
-  return base::apple::OwnedNSImage(image.ToNSImage());
+  return ui::OwnedNSImage(image.ToNSImage());
 #endif
 }
 

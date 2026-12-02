@@ -420,6 +420,7 @@ source_set("ios_web_web_state_unittests") {
     "//third_party/ocmock",
     "//ui/base:test_support",
     "//ui/base/mojom",
+    "//ui/gfx:native_ui_types",
     "//ui/gfx:test_support",
   ]
 

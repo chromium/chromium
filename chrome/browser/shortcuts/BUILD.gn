@@ -200,6 +200,7 @@ source_set("unit_tests") {
       "platform_util_mac_unittest.mm",
       "shortcut_creator_mac_unittest.mm",
     ]
+    deps += [ "//ui/gfx:native_ui_types" ]
   }
 
   if (is_linux) {

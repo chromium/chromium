@@ -2151,8 +2151,6 @@ component("base") {
       "apple/mach_logging.h",
       "apple/osstatus_logging.h",
       "apple/osstatus_logging.mm",
-      "apple/owned_objc.h",
-      "apple/owned_objc.mm",
       "apple/scoped_cffiledescriptorref.h",
       "apple/scoped_cftyperef.h",
       "apple/scoped_dispatch_object.h",

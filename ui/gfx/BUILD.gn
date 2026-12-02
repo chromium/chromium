@@ -543,9 +543,18 @@ source_set("native_ui_types_sources") {
 
   deps = [ "//build:blink_buildflags" ]
 
+  if (is_apple) {
+    public += [ "apple/owned_objc.h" ]
+    sources = [
+      "apple/owned_objc.mm",
+      "apple/owned_objc_types.h",
+    ]
+    frameworks = [ "Foundation.framework" ]
+  }
+
   if (is_mac) {
-    sources = [ "native_ui_types_mac.mm" ]
-    frameworks = [ "AppKit.framework" ]
+    sources += [ "native_ui_types_mac.mm" ]
+    frameworks += [ "AppKit.framework" ]
   }
 }
 
@@ -724,9 +733,6 @@ static_library("test_support") {
     "test/sk_color_eq.h",
     "test/sk_gmock_support.h",
   ]
-  if (is_apple) {
-    sources += [ "image/image_unittest_util_apple.mm" ]
-  }
   if (is_android) {
     sources += [
       "android/fake_achoreographer_compat.cc",
@@ -753,6 +759,10 @@ static_library("test_support") {
     "//ui/gfx/geometry",
   ]
 
+  if (is_apple) {
+    sources += [ "image/image_unittest_util_apple.mm" ]
+    deps += [ "//ui/gfx:native_ui_types" ]
+  }
   if (use_blink) {
     sources += [ "render_text_test_api.h" ]
   }
