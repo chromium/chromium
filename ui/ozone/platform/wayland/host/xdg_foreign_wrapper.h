@@ -5,12 +5,11 @@
 #ifndef UI_OZONE_PLATFORM_WAYLAND_HOST_XDG_FOREIGN_WRAPPER_H_
 #define UI_OZONE_PLATFORM_WAYLAND_HOST_XDG_FOREIGN_WRAPPER_H_
 
+#include <memory>
 #include <string>
 
 #include "base/functional/callback.h"
 #include "ui/ozone/platform/wayland/common/wayland_object.h"
-#include "ui/ozone/platform/wayland/host/wayland_connection.h"
-#include "ui/ozone/platform/wayland/host/wayland_window_observer.h"
 
 namespace ui {
 
@@ -20,8 +19,7 @@ class WaylandToplevelWindow;
 // A wrapper for xdg foreign objects. Exports surfaces that have xdg_surface
 // roles and asynchronously returns handles for them. Only xdg_surface surfaces
 // may be exported. Currently supports only exporting surfaces.
-class XdgForeignWrapper : public wl::GlobalObjectRegistrar<XdgForeignWrapper>,
-                          public WaylandWindowObserver {
+class XdgForeignWrapper : public wl::GlobalObjectRegistrar<XdgForeignWrapper> {
  public:
   class XdgForeignWrapperInternal;
 
@@ -42,7 +40,7 @@ class XdgForeignWrapper : public wl::GlobalObjectRegistrar<XdgForeignWrapper>,
                     wl::Object<zxdg_exporter_v2> exporter_v2);
   XdgForeignWrapper(const XdgForeignWrapper&) = delete;
   XdgForeignWrapper& operator=(const XdgForeignWrapper&) = delete;
-  ~XdgForeignWrapper() override;
+  ~XdgForeignWrapper();
 
   // Exports |window|'s wl_surface and asynchronously returns a handle for that
   // via the |cb|. Please note that wl_surface that has xdg_surface role can be
@@ -50,14 +48,14 @@ class XdgForeignWrapper : public wl::GlobalObjectRegistrar<XdgForeignWrapper>,
   void ExportSurfaceToForeign(WaylandToplevelWindow* window,
                               OnHandleExported cb);
 
+  // Drops |window|'s exported handle and fails the pending callbacks, if any.
+  // Called when |window|'s xdg_toplevel is destroyed, as the compositor
+  // revokes the export with it.
+  void ClearExportedSurface(WaylandToplevelWindow* window);
+
  private:
   explicit XdgForeignWrapper(WaylandConnection* connection);
 
-  // WaylandWindowObserver:
-  void OnWindowRemoved(WaylandWindow* window) override;
-
-  base::ScopedObservation<WaylandWindowManager, WaylandWindowObserver>
-      window_removal_observer_{this};
   std::unique_ptr<XdgForeignWrapperInternal> impl_;
 };
 

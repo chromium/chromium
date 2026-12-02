@@ -32,6 +32,7 @@
 #include "ui/ozone/platform/wayland/host/wayland_shm_buffer.h"
 #include "ui/ozone/platform/wayland/host/wayland_toplevel_window.h"
 #include "ui/ozone/platform/wayland/host/wayland_window.h"
+#include "ui/ozone/platform/wayland/host/xdg_foreign_wrapper.h"
 #include "ui/ozone/platform/wayland/host/xdg_surface.h"
 
 namespace ui {
@@ -81,7 +82,13 @@ XdgToplevel::XdgToplevel(std::unique_ptr<XdgSurface> xdg_surface)
   CHECK(xdg_surface_);
 }
 
-XdgToplevel::~XdgToplevel() = default;
+XdgToplevel::~XdgToplevel() {
+  // The export is only valid while the toplevel exists, as compositors revoke
+  // it when the surface is unmapped.
+  if (auto* xdg_foreign = connection()->xdg_foreign()) {
+    xdg_foreign->ClearExportedSurface(window()->AsWaylandToplevelWindow());
+  }
+}
 
 bool XdgToplevel::Initialize() {
   if (!xdg_surface_) {

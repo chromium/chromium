@@ -69,8 +69,7 @@ class XdgForeignWrapper::XdgForeignWrapperInternal {
   virtual void ExportSurfaceToForeign(wl_surface* surface,
                                       OnHandleExported cb) = 0;
 
-  // WaylandWindowObserver:
-  virtual void OnWindowRemoved(WaylandWindow* window) = 0;
+  virtual void ClearExportedSurface(wl_surface* surface) = 0;
 };
 
 template <typename ExporterType, typename ExportedType>
@@ -106,17 +105,21 @@ class XdgForeignWrapperImpl
 
   void ExportSurfaceInternal(wl_surface* surface, OnHandleExported cb);
 
-  void OnWindowRemoved(WaylandWindow* window) override {
-    // The root surface may have been destroyed by another observer during DnD.
-    if (!window->root_surface()) {
+  void ClearExportedSurface(wl_surface* surface) override {
+    auto it =
+        std::ranges::find(exported_surfaces_, surface,
+                          &ExportedSurface<ExportedType>::surface_for_export);
+    if (it == exported_surfaces_.end()) {
       return;
     }
 
-    auto it =
-        std::ranges::find(exported_surfaces_, window->root_surface()->surface(),
-                          &ExportedSurface<ExportedType>::surface_for_export);
-    if (it != exported_surfaces_.end())
-      exported_surfaces_.erase(it);
+    // Destroying the proxy discards a pending handle event, so report the
+    // failure to the callers instead of dropping them.
+    std::vector<OnHandleExported> callbacks = std::move(it->callbacks);
+    exported_surfaces_.erase(it);
+    for (auto& cb : callbacks) {
+      std::move(cb).Run(std::string());
+    }
   }
 
   ExportedSurface<ExportedType>* GetExportedSurface(wl_surface* surface) {
@@ -224,7 +227,6 @@ XdgForeignWrapper::XdgForeignWrapper(WaylandConnection* connection,
 
 XdgForeignWrapper::XdgForeignWrapper(WaylandConnection* connection) {
   CHECK(connection);
-  window_removal_observer_.Observe(connection->window_manager());
 }
 
 XdgForeignWrapper::~XdgForeignWrapper() = default;
@@ -242,8 +244,8 @@ void XdgForeignWrapper::ExportSurfaceToForeign(WaylandToplevelWindow* window,
   impl_->ExportSurfaceToForeign(surface, std::move(cb));
 }
 
-void XdgForeignWrapper::OnWindowRemoved(WaylandWindow* window) {
-  impl_->OnWindowRemoved(window);
+void XdgForeignWrapper::ClearExportedSurface(WaylandToplevelWindow* window) {
+  impl_->ClearExportedSurface(window->root_surface()->surface());
 }
 
 }  // namespace ui
