@@ -15,10 +15,6 @@ import androidx.annotation.VisibleForTesting;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
-import org.jni_zero.JniPtr;
-import org.jni_zero.JniType;
-import org.jni_zero.JniTypeToken;
-import org.jni_zero.JniUniquePtr;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.build.annotations.NullMarked;
@@ -37,15 +33,12 @@ import org.chromium.url.GURL;
 @JNINamespace("favicon")
 @NullMarked
 public class LargeIconBridge {
-    @JniType("::favicon::LargeIconBridge")
-    public interface NativeLargeIconBridge extends JniTypeToken {}
-
     // LINT.IfChange(DEFAULT_ICON_FALLBACK_COLOR)
     @ColorInt public static final int DEFAULT_ICON_FALLBACK_COLOR = Color.rgb(0x78, 0x78, 0x78);
     // LINT.ThenChange(//components/favicon_base/fallback_icon_style.cc:kDefaultBackgroundColor)
     private static final int CACHE_ENTRY_MIN_SIZE_BYTES = ConversionUtils.BYTES_PER_KILOBYTE;
     private final @Nullable BrowserContextHandle mBrowserContextHandle;
-    private final @Nullable JniUniquePtr<NativeLargeIconBridge> mNativeLargeIconBridge;
+    private long mNativeLargeIconBridge;
     private @Nullable LruCache<GURL, CachedFavicon> mFaviconCache;
 
     private static class CachedFavicon {
@@ -113,13 +106,13 @@ public class LargeIconBridge {
     }
 
     /**
-     * Constructor that leaves the bridge independent from the native side. Note: {@link
-     * #getLargeIconForStringUrl(String, int, LargeIconCallback)} will crash with the default
-     * implementation, it should then be overridden.
+     * Constructor that leaves the bridge independent from the native side.
+     * Note: {@link #getLargeIconForStringUrl(String, int, LargeIconCallback)} will crash with the
+     * default implementation, it should then be overridden.
      */
     @VisibleForTesting
     public LargeIconBridge() {
-        mNativeLargeIconBridge = null;
+        mNativeLargeIconBridge = 0;
         mBrowserContextHandle = null;
     }
 
@@ -142,12 +135,11 @@ public class LargeIconBridge {
                 };
     }
 
-    /**
-     * Deletes the C++ side of this class. This must be called when this object is no longer needed.
-     */
+    /** Deletes the C++ side of this class. This must be called when this object is no longer needed. */
     public void destroy() {
-        if (mNativeLargeIconBridge != null) {
-            mNativeLargeIconBridge.destroy();
+        if (mNativeLargeIconBridge != 0) {
+            LargeIconBridgeJni.get().destroy(mNativeLargeIconBridge);
+            mNativeLargeIconBridge = 0;
         }
     }
 
@@ -169,17 +161,17 @@ public class LargeIconBridge {
     }
 
     /**
-     * Given a URL, returns a large icon for that URL if one is available (e.g. a favicon or touch
-     * icon). If none is available, a fallback color is returned, based on the dominant color of any
-     * small icons for the URL, or a default gray if no small icons are available. The icon and
-     * fallback color are returned synchronously(when it's from cache) or asynchronously to the
+     * Given a URL, returns a large icon for that URL if one is available (e.g. a favicon or
+     * touch icon). If none is available, a fallback color is returned, based on the dominant color
+     * of any small icons for the URL, or a default gray if no small icons are available. The icon
+     * and fallback color are returned synchronously(when it's from cache) or asynchronously to the
      * given callback.
      *
      * @param pageUrl The URL of the page whose icon will be fetched.
      * @param minSizePx The minimum acceptable size of the icon in pixels.
      * @param desiredSizePx The desired size of the icon in pixels.
      * @param callback The method to call asynchronously when the result is available. This callback
-     *     will not be called if this method returns false.
+     *                 will not be called if this method returns false.
      * @return True if a callback should be expected.
      */
     public boolean getLargeIconForUrl(
@@ -187,7 +179,7 @@ public class LargeIconBridge {
             int minSizePx,
             int desiredSizePx,
             final LargeIconCallback callback) {
-        assert mNativeLargeIconBridge != null;
+        assert mNativeLargeIconBridge != 0;
         assert callback != null;
 
         if ((pageUrl.isEmpty() || !pageUrl.isValid() || UrlUtilities.isNtpOrAboutBlank(pageUrl))
@@ -198,7 +190,7 @@ public class LargeIconBridge {
         if (mFaviconCache == null) {
             return LargeIconBridgeJni.get()
                     .getLargeIconForURL(
-                            assumeNonNull(mNativeLargeIconBridge),
+                            mNativeLargeIconBridge,
                             mBrowserContextHandle,
                             pageUrl,
                             minSizePx,
@@ -239,7 +231,7 @@ public class LargeIconBridge {
                     };
             return LargeIconBridgeJni.get()
                     .getLargeIconForURL(
-                            assumeNonNull(mNativeLargeIconBridge),
+                            mNativeLargeIconBridge,
                             mBrowserContextHandle,
                             pageUrl,
                             minSizePx,
@@ -265,10 +257,9 @@ public class LargeIconBridge {
             boolean shouldTrimPageUrlPath,
             NetworkTrafficAnnotationTag trafficAnnotation,
             GoogleFaviconServerCallback callback) {
-        assert mNativeLargeIconBridge != null;
         LargeIconBridgeJni.get()
                 .getLargeIconOrFallbackStyleFromGoogleServerSkippingLocalCache(
-                        assumeNonNull(mNativeLargeIconBridge),
+                        mNativeLargeIconBridge,
                         mBrowserContextHandle,
                         pageUrl,
                         shouldTrimPageUrlPath,
@@ -285,10 +276,8 @@ public class LargeIconBridge {
      * @param iconUrl The url representing an icon that may originate from the favicon server.
      */
     public void touchIconFromGoogleServer(GURL iconUrl) {
-        assert mNativeLargeIconBridge != null;
         LargeIconBridgeJni.get()
-                .touchIconFromGoogleServer(
-                        assumeNonNull(mNativeLargeIconBridge), mBrowserContextHandle, iconUrl);
+                .touchIconFromGoogleServer(mNativeLargeIconBridge, mBrowserContextHandle, iconUrl);
     }
 
     /** Removes the favicon from the local cache for the given URL. */
@@ -304,12 +293,14 @@ public class LargeIconBridge {
 
     @NativeMethods
     public interface Natives {
-        JniUniquePtr<NativeLargeIconBridge> init();
+        long init();
+
+        void destroy(long nativeLargeIconBridge);
 
         boolean isDontCacheNullFaviconsEnabled();
 
         boolean getLargeIconForURL(
-                JniPtr<NativeLargeIconBridge> self,
+                long nativeLargeIconBridge,
                 @Nullable BrowserContextHandle browserContextHandle,
                 GURL pageUrl,
                 int minSizePx,
@@ -317,7 +308,7 @@ public class LargeIconBridge {
                 LargeIconCallback callback);
 
         void getLargeIconOrFallbackStyleFromGoogleServerSkippingLocalCache(
-                JniPtr<NativeLargeIconBridge> self,
+                long nativeLargeIconBridge,
                 @Nullable BrowserContextHandle browserContextHandle,
                 GURL pageUrl,
                 boolean shouldTrimPageUrlPath,
@@ -325,7 +316,7 @@ public class LargeIconBridge {
                 GoogleFaviconServerCallback callback);
 
         void touchIconFromGoogleServer(
-                JniPtr<NativeLargeIconBridge> self,
+                long nativeLargeIconBridge,
                 @Nullable BrowserContextHandle browserContextHandle,
                 GURL iconUrl);
     }

@@ -28,7 +28,6 @@ import android.view.View.OnClickListener;
 
 import com.google.android.material.color.MaterialColors;
 
-import org.jni_zero.JniUniquePtr;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
@@ -156,10 +155,7 @@ public final class StatusMediatorUnitTest {
         SearchEngineService.setInstanceForTesting(mSearchEngineService);
         TrackerFactory.setTrackerForTests(mTracker);
         LargeIconBridgeJni.setInstanceForTesting(mLargeIconBridgeNatives);
-        lenient()
-                .doAnswer(inv -> JniUniquePtr.createForTesting(1L))
-                .when(mLargeIconBridgeNatives)
-                .init();
+        lenient().doReturn(1L).when(mLargeIconBridgeNatives).init();
         UserPrefsJni.setInstanceForTesting(mMockUserPrefsJni);
         ComposeboxQueryControllerBridgeJni.setInstanceForTesting(mComposeboxBridgeJni);
         lenient().doReturn(true).when(mComposeboxBridgeJni).isFuseboxEligibleForProfile(any());

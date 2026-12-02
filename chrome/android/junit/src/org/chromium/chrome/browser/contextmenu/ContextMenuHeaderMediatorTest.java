@@ -6,6 +6,7 @@ package org.chromium.chrome.browser.contextmenu;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -15,7 +16,6 @@ import android.graphics.Bitmap;
 
 import androidx.test.ext.junit.rules.ActivityScenarioRule;
 
-import org.jni_zero.JniUniquePtr;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Rule;
@@ -69,8 +69,7 @@ public class ContextMenuHeaderMediatorTest {
         mActivityScenarioRule.getScenario().onActivity((activity) -> mActivity = activity);
         LargeIconBridgeJni.setInstanceForTesting(mMockLargeIconBridgeJni);
 
-        when(mMockLargeIconBridgeJni.init())
-                .thenAnswer(invocation -> JniUniquePtr.createForTesting(1L));
+        when(mMockLargeIconBridgeJni.init()).thenReturn(1L);
     }
 
     @Test
@@ -105,7 +104,7 @@ public class ContextMenuHeaderMediatorTest {
                 .retrieveImageForContextMenu(
                         anyInt(), anyInt(), mRetrieveImageCallbackCaptor.capture());
         verify(mMockLargeIconBridgeJni, times(0))
-                .getLargeIconForURL(any(), any(), any(), anyInt(), anyInt(), any());
+                .getLargeIconForURL(anyLong(), any(), any(), anyInt(), anyInt(), any());
 
         Assert.assertNotNull(
                 "Retrieve image callback is null.", mRetrieveImageCallbackCaptor.getValue());
@@ -154,7 +153,7 @@ public class ContextMenuHeaderMediatorTest {
                 .retrieveImageForContextMenu(
                         anyInt(), anyInt(), mRetrieveImageCallbackCaptor.capture());
         verify(mMockLargeIconBridgeJni, times(0))
-                .getLargeIconForURL(any(), any(), any(), anyInt(), anyInt(), any());
+                .getLargeIconForURL(anyLong(), any(), any(), anyInt(), anyInt(), any());
 
         Assert.assertNotNull(
                 "Retrieve image callback is null.", mRetrieveImageCallbackCaptor.getValue());
@@ -201,7 +200,7 @@ public class ContextMenuHeaderMediatorTest {
 
         verify(mNativeDelegate, times(0)).retrieveImageForContextMenu(anyInt(), anyInt(), any());
         verify(mMockLargeIconBridgeJni, times(0))
-                .getLargeIconForURL(any(), any(), any(), anyInt(), anyInt(), any());
+                .getLargeIconForURL(anyLong(), any(), any(), anyInt(), anyInt(), any());
 
         Assert.assertNotNull(
                 "Header image should be set for videos directly.",
@@ -244,7 +243,7 @@ public class ContextMenuHeaderMediatorTest {
         verify(mNativeDelegate, times(0)).retrieveImageForContextMenu(anyInt(), anyInt(), any());
         verify(mMockLargeIconBridgeJni)
                 .getLargeIconForURL(
-                        any(),
+                        anyLong(),
                         any(),
                         any(),
                         anyInt(),

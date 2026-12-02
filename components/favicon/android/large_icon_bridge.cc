@@ -16,7 +16,6 @@
 #include "components/favicon_base/favicon_types.h"
 #include "content/public/browser/android/browser_context_handle.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
-#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/gfx/android/java_bitmap.h"
 #include "ui/gfx/codec/png_codec.h"
@@ -65,13 +64,16 @@ static bool JNI_LargeIconBridge_IsDontCacheNullFaviconsEnabled(JNIEnv* env) {
   return base::FeatureList::IsEnabled(kDontCacheNullFavicons);
 }
 
-static jni_zero::JniUniquePtr<LargeIconBridge> JNI_LargeIconBridge_Init(
-    JNIEnv* env) {
-  return jni_zero::MakeUnique<LargeIconBridge>();
+static int64_t JNI_LargeIconBridge_Init(JNIEnv* env) {
+  return reinterpret_cast<intptr_t>(new LargeIconBridge());
 }
 
 LargeIconBridge::LargeIconBridge() = default;
 LargeIconBridge::~LargeIconBridge() = default;
+
+void LargeIconBridge::Destroy(JNIEnv* env) {
+  delete this;
+}
 
 bool LargeIconBridge::GetLargeIconForURL(
     JNIEnv* env,

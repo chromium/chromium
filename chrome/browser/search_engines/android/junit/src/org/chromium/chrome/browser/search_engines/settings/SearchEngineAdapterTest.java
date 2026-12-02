@@ -13,7 +13,6 @@ import static org.junit.Assert.assertThrows;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doReturn;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -25,8 +24,6 @@ import android.view.View;
 
 import androidx.test.ext.junit.rules.ActivityScenarioRule;
 
-import org.jni_zero.JniUniquePtr;
-import org.junit.After;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Rule;
@@ -77,34 +74,15 @@ public class SearchEngineAdapterTest {
     private @Mock SearchEngineSettingsDataProvider mSettingsDataProvider;
     private @Mock RegionalCapabilitiesService mRegionalCapabilities;
     private @Mock LargeIconBridge.Natives mLargeIconBridgeNativeMock;
-    private final List<SearchEngineAdapter> mAdapters = new ArrayList<>();
     private Context mContext;
 
     @Before
     public void setUp() {
         LargeIconBridgeJni.setInstanceForTesting(mLargeIconBridgeNativeMock);
-        lenient()
-                .doAnswer(inv -> JniUniquePtr.createForTesting(1L))
-                .when(mLargeIconBridgeNativeMock)
-                .init();
         mActivityScenarioRule.getScenario().onActivity(activity -> mContext = activity);
         doReturn(mSettingsDataProvider).when(mTemplateUrlService).createSettingsDataProvider();
         TemplateUrlServiceFactory.setInstanceForTesting(mTemplateUrlService);
         RegionalCapabilitiesServiceFactory.setInstanceForTesting(mRegionalCapabilities);
-    }
-
-    @After
-    public void tearDown() {
-        for (SearchEngineAdapter adapter : mAdapters) {
-            adapter.stop();
-        }
-    }
-
-    private SearchEngineAdapter createAdapter() {
-        SearchEngineAdapter adapter =
-                new SearchEngineAdapter(mContext, mProfile, /* siteSearchClickHandler= */ null);
-        mAdapters.add(adapter);
-        return adapter;
     }
 
     @Test
@@ -286,7 +264,8 @@ public class SearchEngineAdapterTest {
         doReturn(p2).when(mTemplateUrlService).getDefaultSearchEngineTemplateUrl();
         TemplateUrlServiceFactory.setInstanceForTesting(mTemplateUrlService);
 
-        var adapter = createAdapter();
+        var adapter =
+                new SearchEngineAdapter(mContext, mProfile, /* siteSearchClickHandler= */ null);
         adapter.start();
 
         assertEquals(4, adapter.getCount());
@@ -331,7 +310,8 @@ public class SearchEngineAdapterTest {
         doReturn(unknownDse).when(mTemplateUrlService).getDefaultSearchEngineTemplateUrl();
         TemplateUrlServiceFactory.setInstanceForTesting(mTemplateUrlService);
 
-        var adapter = createAdapter();
+        var adapter =
+                new SearchEngineAdapter(mContext, mProfile, /* siteSearchClickHandler= */ null);
         adapter.start();
 
         // The adapter will show 2 prepopulated engines, a divider, and the unknown DSE.
@@ -366,7 +346,8 @@ public class SearchEngineAdapterTest {
         doReturn(null).when(mTemplateUrlService).getDefaultSearchEngineTemplateUrl();
         TemplateUrlServiceFactory.setInstanceForTesting(mTemplateUrlService);
 
-        var adapter = createAdapter();
+        var adapter =
+                new SearchEngineAdapter(mContext, mProfile, /* siteSearchClickHandler= */ null);
         adapter.start();
 
         // The adapter will show 2 prepopulated engines, a divider, and the unknown DSE.
@@ -389,7 +370,8 @@ public class SearchEngineAdapterTest {
         doReturn(false).when(mRegionalCapabilities).isInSearchEngineChoiceScreenRegion();
         RegionalCapabilitiesServiceFactory.setInstanceForTesting(mRegionalCapabilities);
 
-        var adapter = createAdapter();
+        var adapter =
+                new SearchEngineAdapter(mContext, mProfile, /* siteSearchClickHandler= */ null);
         adapter.start();
 
         assertEquals(4, adapter.getCount());
@@ -435,7 +417,8 @@ public class SearchEngineAdapterTest {
         doReturn(false).when(mRegionalCapabilities).isInSearchEngineChoiceScreenRegion();
         RegionalCapabilitiesServiceFactory.setInstanceForTesting(mRegionalCapabilities);
 
-        var adapter = createAdapter();
+        var adapter =
+                new SearchEngineAdapter(mContext, mProfile, /* siteSearchClickHandler= */ null);
         adapter.start();
 
         // The adapter will show 2 prepopulated engines, a divider, and the unknown DSE.
@@ -450,7 +433,7 @@ public class SearchEngineAdapterTest {
         doReturn(true).when(mRegionalCapabilities).isInSearchEngineChoiceScreenRegion();
         RegionalCapabilitiesServiceFactory.setInstanceForTesting(mRegionalCapabilities);
 
-        adapter = createAdapter();
+        adapter = new SearchEngineAdapter(mContext, mProfile, /* siteSearchClickHandler= */ null);
         adapter.start();
 
         // The adapter will show 2 prepopulated engines, a divider, and the unknown DSE.
@@ -479,7 +462,8 @@ public class SearchEngineAdapterTest {
         doReturn(false).when(mRegionalCapabilities).isInSearchEngineChoiceScreenRegion();
         RegionalCapabilitiesServiceFactory.setInstanceForTesting(mRegionalCapabilities);
 
-        var adapter = createAdapter();
+        var adapter =
+                new SearchEngineAdapter(mContext, mProfile, /* siteSearchClickHandler= */ null);
         adapter.start();
 
         // The adapter will show 2 prepopulated engines, a divider, and the unknown DSE.
@@ -501,7 +485,7 @@ public class SearchEngineAdapterTest {
                 .getPrepopulatedAndRecentlyVisitedTemplateURLs();
         TemplateUrlServiceFactory.setInstanceForTesting(mTemplateUrlService);
 
-        var adapter = createAdapter();
+        var adapter = new SearchEngineAdapter(mContext, mProfile, null);
         adapter.start();
 
         // New list: r1 is replaced by r2.
@@ -536,7 +520,7 @@ public class SearchEngineAdapterTest {
         TemplateUrlServiceFactory.setInstanceForTesting(mTemplateUrlService);
         RegionalCapabilitiesServiceFactory.setInstanceForTesting(mRegionalCapabilities);
 
-        var adapter = createAdapter();
+        var adapter = new SearchEngineAdapter(mContext, mProfile, null);
         adapter.start();
 
         // New list: r1 is replaced by r2.
@@ -563,7 +547,7 @@ public class SearchEngineAdapterTest {
                 .when(mSettingsDataProvider)
                 .getPrepopulatedAndRecentlyVisitedTemplateURLs();
 
-        var adapter = createAdapter();
+        var adapter = new SearchEngineAdapter(mContext, mProfile, null);
         adapter.start();
 
         // Verifies maybeRecordSettingsPageLoadMetrics is called with displayed engines on start.
@@ -586,7 +570,8 @@ public class SearchEngineAdapterTest {
     public void testLegacyPath_ThrowsWhenShadowVariantsEnabled() {
         doReturn(true).when(mTemplateUrlService).isLoaded();
 
-        SearchEngineAdapter adapter = createAdapter();
+        SearchEngineAdapter adapter =
+                new SearchEngineAdapter(mContext, mProfile, /* siteSearchClickHandler= */ null);
         assertThrows(AssertionError.class, adapter::start);
     }
 
@@ -606,7 +591,8 @@ public class SearchEngineAdapterTest {
                 .when(mSettingsDataProvider)
                 .getPrepopulatedAndRecentlyVisitedTemplateURLs();
 
-        SearchEngineAdapter adapter = createAdapter();
+        SearchEngineAdapter adapter =
+                new SearchEngineAdapter(mContext, mProfile, /* siteSearchClickHandler= */ null);
         adapter.start();
 
         verify(mSettingsDataProvider).getPrepopulatedAndRecentlyVisitedTemplateURLs();

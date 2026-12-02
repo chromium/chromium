@@ -18,8 +18,6 @@ import static org.mockito.Mockito.when;
 
 import android.content.Context;
 
-import org.jni_zero.JniUniquePtr;
-import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -89,7 +87,6 @@ public class CustomSiteSearchMediatorUnitTest {
         TemplateUrlServiceFactory.setInstanceForTesting(mTemplateUrlService);
         AimEligibilityServiceFactoryJni.setInstanceForTesting(mAimEligibilityNativesMock);
         LargeIconBridgeJni.setInstanceForTesting(mLargeIconBridgeJni);
-        doAnswer(inv -> JniUniquePtr.createForTesting(1L)).when(mLargeIconBridgeJni).init();
 
         mModelList = new ModelList();
 
@@ -101,13 +98,6 @@ public class CustomSiteSearchMediatorUnitTest {
                         })
                 .when(mTemplateUrlService)
                 .runWhenLoaded(any());
-    }
-
-    @After
-    public void tearDown() {
-        if (mMediator != null) {
-            mMediator.destroy();
-        }
     }
 
     private TemplateUrl createMockTemplateUrl(String keyword, String shortName) {

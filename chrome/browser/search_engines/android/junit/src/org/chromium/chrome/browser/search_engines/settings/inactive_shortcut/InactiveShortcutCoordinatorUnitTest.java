@@ -18,8 +18,6 @@ import android.content.Context;
 
 import androidx.test.core.app.ApplicationProvider;
 
-import org.jni_zero.JniUniquePtr;
-import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -84,7 +82,6 @@ public class InactiveShortcutCoordinatorUnitTest {
         TemplateUrlServiceFactory.setInstanceForTesting(mTemplateUrlService);
         AimEligibilityServiceFactoryJni.setInstanceForTesting(mAimEligibilityNativesMock);
         LargeIconBridgeJni.setInstanceForTesting(mLargeIconBridgeJni);
-        doAnswer(inv -> JniUniquePtr.createForTesting(1L)).when(mLargeIconBridgeJni).init();
 
         doAnswer(
                         invocation -> {
@@ -112,13 +109,6 @@ public class InactiveShortcutCoordinatorUnitTest {
                         mSettingsDataProvider);
     }
 
-    @After
-    public void tearDown() {
-        if (mCoordinator != null) {
-            mCoordinator.destroy();
-        }
-    }
-
     @Test
     public void testInitialization() {
         verify(mPreference).setAdapter(any(InactiveShortcutAdapter.class));
@@ -127,7 +117,6 @@ public class InactiveShortcutCoordinatorUnitTest {
     @Test
     public void testDestroy() {
         mCoordinator.destroy();
-        mCoordinator = null;
 
         verify(mPreference).setAdapter(eq(null));
     }
