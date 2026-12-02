@@ -339,31 +339,6 @@ TEST_F(ActorUiTabControllerTest,
   modal_ui_changed_callback().Run(&mock_tab());
 }
 
-class ActorUiTabControllerFeatureDisabledTest
-    : public ActorUiTabControllerTest {
- public:
-  ActorUiTabControllerFeatureDisabledTest() {
-    scoped_feature_list_.InitAndDisableFeature(
-        features::kGlicHandoffButtonHideWhenModalUIShown);
-  }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-};
-
-TEST_F(ActorUiTabControllerFeatureDisabledTest,
-       UpdateButtonVisibility_TrueWhenModalUIShown_FlagDisabled) {
-  HandoffButtonState handoff_button_state(
-      true, HandoffButtonState::ControlOwnership::kActor);
-  UiTabState ui_tab_state(ActorOverlayState(), handoff_button_state);
-
-  ON_CALL(mock_tab(), CanShowModalUI()).WillByDefault(Return(false));
-  EXPECT_CALL(*handoff_button_controller(),
-              UpdateState(handoff_button_state, /*is_visible=*/true, _));
-
-  tab_controller()->OnUiTabStateChange(ui_tab_state, base::DoNothing());
-}
-
 TEST_F(ActorUiTabControllerTest,
        UpdateButtonVisibility_ButtonHidesWhenClientIsInControl) {
   HandoffButtonState prev_client_control_state(

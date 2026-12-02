@@ -57,12 +57,8 @@ ActorUiTabController::ActorUiTabController(
 ActorUiTabController::~ActorUiTabController() = default;
 
 void ActorUiTabController::RegisterTabSubscriptions() {
-  if (base::FeatureList::IsEnabled(
-          features::kGlicHandoffButtonHideWhenModalUIShown)) {
-    tab_subscriptions_.push_back(
-        tab_->RegisterModalUIChanged(base::BindRepeating(
-            &ActorUiTabController::OnModalUIChanged, base::Unretained(this))));
-  }
+  tab_subscriptions_.push_back(tab_->RegisterModalUIChanged(base::BindRepeating(
+      &ActorUiTabController::OnModalUIChanged, base::Unretained(this))));
 }
 
 void ActorUiTabController::OnUiTabStateChange(const UiTabState& ui_tab_state,
@@ -212,9 +208,7 @@ bool ActorUiTabController::ComputeActorOverlayVisibility() {
 }
 
 bool ActorUiTabController::ComputeHandoffButtonVisibility() {
-  if (base::FeatureList::IsEnabled(
-          features::kGlicHandoffButtonHideWhenModalUIShown) &&
-      !tab_->CanShowModalUI()) {
+  if (!tab_->CanShowModalUI()) {
     return false;
   }
 
