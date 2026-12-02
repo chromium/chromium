@@ -4,12 +4,20 @@
 
 #include "base/base64.h"
 
+#include <stddef.h>
+#include <stdint.h>
+
+#include <array>
+#include <optional>
+#include <string>
 #include <string_view>
+#include <vector>
 
 #include "base/compiler_specific.h"
 #include "base/features.h"
 #include "base/numerics/checked_math.h"
 #include "base/strings/escape.h"
+#include "base/strings/string_view_util.h"
 #include "base/test/gtest_util.h"
 #include "base/test/scoped_feature_list.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -64,7 +72,7 @@ TEST_P(Base64Test, ForgivingAndStrictDecode) {
       {"abcde", nullptr, nullptr},
       {"a", nullptr, nullptr},
 
-      // Invalid padding causes failure if kForgiving is set.
+      // Invalid padding causes failure in both modes.
       {"abcd=", nullptr, nullptr},
       {"abcd==", nullptr, nullptr},
       {"abcd===", nullptr, nullptr},
@@ -73,12 +81,26 @@ TEST_P(Base64Test, ForgivingAndStrictDecode) {
       {"abcde===", nullptr, nullptr},
       {"=", nullptr, nullptr},
       {"====", nullptr, nullptr},
+      {"a=", nullptr, nullptr},
+      {"a==", nullptr, nullptr},
+      {"a===", nullptr, nullptr},
+      {"ab=", nullptr, nullptr},
+      {"abcde=", nullptr, nullptr},
+      {"abcdef=", nullptr, nullptr},
+      {"ab=c", nullptr, nullptr},
+      {"ab==abcd", nullptr, nullptr},
+      {" a b=", nullptr, nullptr},
 
       // Otherwise, inputs that are multiples of 4 always succeed, this matches
       // kStrict mode.
       {"abcd", "i\xB7\x1D", "i\xB7\x1D"},
       {"abc=", "i\xB7", "i\xB7"},
       {"abcdefgh", "i\xB7\x1Dy\xF8!", "i\xB7\x1Dy\xF8!"},
+
+      // Non-zero trailing bits are ignored in both modes for compatibility
+      // with modp_b64.
+      {"ab==", "i", "i"},
+      {"abd=", "i\xB7", "i\xB7"},
 
       // kForgiving mode allows for omitting padding (to a multiple of 4) if
       // len % 4 != 1.
@@ -90,6 +112,7 @@ TEST_P(Base64Test, ForgivingAndStrictDecode) {
       // https://infra.spec.whatwg.org/#ascii-whitespace:
       // ASCII whitespace is U+0009 TAB '\t', U+000A LF '\n', U+000C FF '\f',
       // U+000D CR '\r', or U+0020 SPACE ' '.
+      {" a b", "i", nullptr},
       {" a bcd", "i\xB7\x1D", nullptr},
       {"ab\t\tc=", "i\xB7", nullptr},
       {"ab c\ndefgh", "i\xB7\x1Dy\xF8!", nullptr},
@@ -125,6 +148,14 @@ TEST_P(Base64Test, ForgivingAndStrictDecode) {
     if (expected_success) {
       EXPECT_EQ(output, test_case.expected_out_strict);
     }
+
+    std::optional<std::vector<uint8_t>> optional_output =
+        Base64Decode(test_case.in);
+    EXPECT_EQ(optional_output.has_value(), expected_success);
+    if (expected_success && optional_output.has_value()) {
+      EXPECT_EQ(as_string_view(optional_output.value()),
+                test_case.expected_out_strict);
+    }
   }
 }
 
@@ -142,11 +173,88 @@ TEST_P(Base64Test, Binary) {
 
   EXPECT_THAT(Base64Decode(binary_encoded),
               testing::Optional(testing::ElementsAreArray(kData)));
+  EXPECT_THAT(Base64Decode(""), testing::Optional(testing::IsEmpty()));
   EXPECT_FALSE(Base64Decode("invalid base64!"));
 
   std::string encoded_with_prefix = "PREFIX";
   Base64EncodeAppend(kData, &encoded_with_prefix);
   EXPECT_EQ(encoded_with_prefix, "PREFIX" + binary_encoded);
+}
+
+TEST_P(Base64Test, LargeInputs) {
+  // Exercise the scalar/SIMD decode boundary (64-byte encoded threshold) and
+  // all 16-byte tail remainders.
+  for (size_t size : {45u, 48u, 49u, 50u, 57u, 64u, 96u, 97u, 98u, 1024u}) {
+    SCOPED_TRACE(testing::Message() << "size=" << size);
+    std::vector<uint8_t> data(size);
+    for (size_t i = 0; i < size; ++i) {
+      data[i] = static_cast<uint8_t>(i * 37 + 13);
+    }
+
+    const std::string encoded = Base64Encode(data);
+
+    std::string decoded_strict;
+    ASSERT_TRUE(Base64Decode(encoded, &decoded_strict));
+    EXPECT_EQ(decoded_strict, as_string_view(data));
+
+    std::string in_place = encoded;
+    ASSERT_TRUE(Base64Decode(in_place, &in_place));
+    EXPECT_EQ(in_place, as_string_view(data));
+
+    std::string decoded_forgiving;
+    ASSERT_TRUE(Base64Decode(encoded, &decoded_forgiving,
+                             Base64DecodePolicy::kForgiving));
+    EXPECT_EQ(decoded_forgiving, as_string_view(data));
+
+    std::optional<std::vector<uint8_t>> decoded_vec = Base64Decode(encoded);
+    ASSERT_TRUE(decoded_vec.has_value());
+    EXPECT_EQ(decoded_vec.value(), data);
+
+    // Exercise forgiving decode with whitespace (triggering retry) and without
+    // trailing padding at SIMD lengths, and verify strict mode rejects both.
+    std::string encoded_with_whitespace = encoded;
+    encoded_with_whitespace.insert(encoded_with_whitespace.size() / 2, "\n ");
+    std::string decoded_whitespace;
+    ASSERT_TRUE(Base64Decode(encoded_with_whitespace, &decoded_whitespace,
+                             Base64DecodePolicy::kForgiving));
+    EXPECT_EQ(decoded_whitespace, as_string_view(data));
+    std::string strict_whitespace_untouched = "KEEP";
+    EXPECT_FALSE(
+        Base64Decode(encoded_with_whitespace, &strict_whitespace_untouched));
+    EXPECT_EQ(strict_whitespace_untouched, "KEEP");
+    EXPECT_FALSE(Base64Decode(encoded_with_whitespace).has_value());
+
+    if (encoded.ends_with('=')) {
+      std::string_view unpadded = encoded;
+      while (unpadded.ends_with('=')) {
+        unpadded.remove_suffix(1);
+      }
+      std::string decoded_unpadded;
+      ASSERT_TRUE(Base64Decode(unpadded, &decoded_unpadded,
+                               Base64DecodePolicy::kForgiving));
+      EXPECT_EQ(decoded_unpadded, as_string_view(data));
+      std::string strict_unpadded_untouched = "KEEP";
+      EXPECT_FALSE(Base64Decode(unpadded, &strict_unpadded_untouched));
+      EXPECT_EQ(strict_unpadded_untouched, "KEEP");
+      EXPECT_FALSE(Base64Decode(unpadded).has_value());
+    }
+
+    // Corrupt a byte at the start, middle, and scalar tail of the input and
+    // verify rejection in all decode paths.
+    for (size_t corrupt_offset : std::array<size_t, 4>{
+             0u, 31u, encoded.size() / 2, encoded.size() - 1}) {
+      SCOPED_TRACE(testing::Message() << "corrupt_offset=" << corrupt_offset);
+      std::string corrupted = encoded;
+      corrupted[corrupt_offset] = '!';
+      std::string untouched = "KEEP";
+      EXPECT_FALSE(Base64Decode(corrupted, &untouched));
+      EXPECT_EQ(untouched, "KEEP");
+      EXPECT_FALSE(
+          Base64Decode(corrupted, &untouched, Base64DecodePolicy::kForgiving));
+      EXPECT_EQ(untouched, "KEEP");
+      EXPECT_FALSE(Base64Decode(corrupted).has_value());
+    }
+  }
 }
 
 TEST_P(Base64Test, InPlace) {
