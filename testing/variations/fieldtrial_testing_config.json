@@ -10790,6 +10790,26 @@
             ]
         }
     ],
+    "GlicWhatsNew": [
+        {
+            "platforms": [
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled_20261201",
+                    "enable_features": [
+                        "GlicBrowserCommandFallback",
+                        "GlicBrowserCommandInvoke",
+                        "GlicWhatsNewLuminous",
+                        "GlicWhatsNewQuizzes"
+                    ]
+                }
+            ]
+        }
+    ],
     "GlicZeroStateSuggestionsDogfood": [
         {
             "platforms": [
