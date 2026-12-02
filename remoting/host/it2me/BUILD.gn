@@ -8,6 +8,8 @@ import("//remoting/remoting_options.gni")
 import("//remoting/remoting_version.gni")
 
 if (is_win) {
+  import("//build/config/profiling/profiling.gni")
+  import("//build/config/sanitizers/sanitizers.gni")
   import("//remoting/host/predefines_win.gni")
 }
 if (is_mac) {
@@ -162,7 +164,7 @@ if (is_chromeos) {
 if (!is_chromeos && enable_remoting_host) {
   source_set("main_headers") {
     sources = [ "it2me_native_messaging_host_main.h" ]
-    deps = [ "//remoting/host:host_main_headers" ]
+    public_deps = [ "//remoting/host:host_main_headers" ]
   }
 
   source_set("main") {
@@ -219,11 +221,10 @@ if (!is_chromeos && enable_remoting_host) {
       defines = host_predefines +
                 [ "REMOTING_HOST_BINARY=BINARY_REMOTE_ASSISTANCE_HOST" ]
 
-      ldflags = [
-        # "/NODEFAULTLIB", TODO(zijiehe): Why IgnoreAllDefaultLibraries: true in
-        # GYP does not take effect?
-        "comctl32.lib",
-      ]
+      if (!is_asan && !use_clang_profiling) {
+        no_default_deps = true
+        ldflags = [ "/ENTRY:HostEntryPoint" ]
+      }
     }
 
     executable("remote_assistance_host_uiaccess") {
@@ -241,11 +242,10 @@ if (!is_chromeos && enable_remoting_host) {
       defines = host_predefines +
                 [ "REMOTING_HOST_BINARY=BINARY_HOST_IT2ME_UIACCESS" ]
 
-      ldflags = [
-        # "/NODEFAULTLIB", TODO(zijiehe): Why IgnoreAllDefaultLibraries: true in
-        # GYP does not take effect?
-        "comctl32.lib",
-      ]
+      if (!is_asan && !use_clang_profiling) {
+        no_default_deps = true
+        ldflags = [ "/ENTRY:HostEntryPoint" ]
+      }
 
       # uiAccess requires a signed build to work correctly, so only enable the
       # manifest flag when the binary will be properly signed.

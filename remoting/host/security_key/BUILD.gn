@@ -93,11 +93,16 @@ if (is_win) {
       "$root_gen_dir/remoting/version.rc",
       "remote_security_key_entry_point.cc",
     ]
+
+    if (!is_asan && !use_clang_profiling) {
+      no_default_deps = true
+      ldflags = [ "/ENTRY:HostEntryPoint" ]
+    }
   }
 
   source_set("remote_security_key_main_headers") {
     sources = [ "remote_security_key_main.h" ]
-    deps = [ "//remoting/host:host_main_headers" ]
+    public_deps = [ "//remoting/host:host_main_headers" ]
   }
 }
 

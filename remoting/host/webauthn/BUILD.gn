@@ -42,7 +42,7 @@ static_library("webauthn") {
 
 source_set("remote_webauthn_main_headers") {
   sources = [ "remote_webauthn_main.h" ]
-  deps = [ "//remoting/host:host_main_headers" ]
+  public_deps = [ "//remoting/host:host_main_headers" ]
 }
 
 source_set("main") {
@@ -109,6 +109,11 @@ if (is_win || is_linux || is_mac) {
         "//build/win:default_exe_manifest",
         "//remoting/host/win:remoting_windows_resources",
       ]
+
+      if (!is_asan && !use_clang_profiling) {
+        no_default_deps = true
+        ldflags = [ "/ENTRY:HostEntryPoint" ]
+      }
     }
   }
 }

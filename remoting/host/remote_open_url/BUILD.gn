@@ -66,7 +66,7 @@ static_library("common") {
 
 source_set("remote_open_url_main_headers") {
   sources = [ "remote_open_url_main.h" ]
-  deps = [ "//remoting/host:host_main_headers" ]
+  public_deps = [ "//remoting/host:host_main_headers" ]
 }
 
 source_set("main") {
@@ -146,6 +146,11 @@ if (enable_me2me_host && (is_linux || is_win)) {
         "//build/win:default_exe_manifest",
         "//remoting/host/win:remoting_windows_resources",
       ]
+
+      if (!is_asan && !use_clang_profiling) {
+        no_default_deps = true
+        ldflags = [ "/ENTRY:HostEntryPoint" ]
+      }
     }
   }
 }

@@ -86,7 +86,7 @@ static_library("common") {
 
 source_set("start_host_main_headers") {
   sources = [ "start_host_main.h" ]
-  deps = [ "//remoting/host:host_main_headers" ]
+  public_deps = [ "//remoting/host:host_main_headers" ]
 }
 
 if (is_linux) {
@@ -175,7 +175,7 @@ source_set("start_host_main") {
 
 source_set("native_messaging_host_main_headers") {
   sources = [ "me2me_native_messaging_host_main.h" ]
-  deps = [ "//remoting/host:host_main_headers" ]
+  public_deps = [ "//remoting/host:host_main_headers" ]
 }
 
 source_set("native_messaging_host_main") {

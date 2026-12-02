@@ -108,7 +108,11 @@ source_set("host_main_headers") {
     "//remoting/host/win:remoting_peer_connection",
   ]
   sources = [ "host_main.h" ]
-  public_deps = [ "//remoting/base:remoting_export" ]
+  public_deps = [
+    "//base:clang_profiling_buildflags",
+    "//build:buildflag_header_h",
+    "//remoting/base:remoting_export",
+  ]
 }
 
 source_set("common_headers") {
@@ -1214,6 +1218,11 @@ if (enable_me2me_host) {
         "//remoting/host/win:elevated_exe_manifest",
         "//remoting/host/win:remoting_windows_resources",
       ]
+
+      if (!is_asan && !use_clang_profiling) {
+        no_default_deps = true
+        ldflags = [ "/ENTRY:HostEntryPoint" ]
+      }
     }
   }
 

@@ -589,6 +589,11 @@ executable("remoting_native_messaging_host") {
     "$root_gen_dir/remoting/version.rc",
     "../setup/me2me_native_messaging_host_entry_point.cc",
   ]
+
+  if (!is_asan && !use_clang_profiling) {
+    no_default_deps = true
+    ldflags = [ "/ENTRY:HostEntryPoint" ]
+  }
 }
 
 remoting_localize("remoting_windows_resources") {
