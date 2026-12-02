@@ -213,8 +213,10 @@ export class ExperimentalOptInApp {
                        }
                        const loadAbortEvent =
                            e as unknown as chrome.webviewTag.LoadAbortEvent;
-                       // Log failures when the top-level
-                       // frame fails to load.
+                       // Log failures when the top-level frame fails to load.
+                       // Skip if an error is already shown (deduping against
+                       // the watchdog's `stop()` call) or if the load was
+                       // aborted (e.g. a retry superseding an in-flight load).
                        if (loadAbortEvent.isTopLevel && !this.hasError_ &&
                            loadAbortEvent.reason !== 'ERR_ABORTED') {
                          this.hasError_ = true;
@@ -357,7 +359,7 @@ export class ExperimentalOptInApp {
   private showFailureState_(type: FailureType) {
     document.body.style.minHeight = '';
     chrome.histograms.recordEnumerationValue(
-        'Glic.ExperimentalTriggering.OptIn.ErrorShown', type,
+        'Glic.ExperimentalTriggering.OptIn.ErrorShown2', type,
         FailureType.MAX_VALUE + 1);
     if (type === FailureType.OFFLINE || type === FailureType.TIMEOUT) {
       this.errorIcon_.setAttribute(

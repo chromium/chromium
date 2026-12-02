@@ -1163,10 +1163,10 @@ IN_PROC_BROWSER_TEST_F(GlicExperimentalOptInOfflineTest,
     return EvalJs(dialog_contents, "isVisible(getErrorPanel())").ExtractBool();
   }));
   ASSERT_TRUE(WaitForGuestContents(/*expect_success=*/false));
-  // Wait for the renderer's ErrorShown sample to confirm child-process
+  // Wait for the renderer's ErrorShown2 sample to confirm child-process
   // histograms have been collected before asserting zero latency samples.
   ASSERT_OK(histogram_tester.WaitForBucketCount(
-      "Glic.ExperimentalTriggering.OptIn.ErrorShown", /*sample=*/1, 1));
+      "Glic.ExperimentalTriggering.OptIn.ErrorShown2", /*sample=*/1, 1));
   histogram_tester.ExpectTotalCount(
       "Glic.ExperimentalTriggering.OptIn.WebViewLoadDuration", 0);
 
@@ -1199,9 +1199,9 @@ IN_PROC_BROWSER_TEST_F(GlicExperimentalOptInTimeoutTest,
   // Expect a single TIMEOUT (3) sample and no duplicate OFFLINE (1) sample from
   // `webview_.stop()`, and no load latency sample.
   ASSERT_OK(histogram_tester.WaitForBucketCount(
-      "Glic.ExperimentalTriggering.OptIn.ErrorShown", /*sample=*/3, 1));
+      "Glic.ExperimentalTriggering.OptIn.ErrorShown2", /*sample=*/3, 1));
   histogram_tester.ExpectBucketCount(
-      "Glic.ExperimentalTriggering.OptIn.ErrorShown", /*sample=*/1, 0);
+      "Glic.ExperimentalTriggering.OptIn.ErrorShown2", /*sample=*/1, 0);
   histogram_tester.ExpectTotalCount(
       "Glic.ExperimentalTriggering.OptIn.WebViewLoadDuration", 0);
 
@@ -1311,6 +1311,7 @@ IN_PROC_BROWSER_TEST_F(GlicExperimentalOptInOfflineTest,
 
 IN_PROC_BROWSER_TEST_F(GlicExperimentalOptInOfflineTest,
                        OfflinePageLoadFailureAndRetry) {
+  GlicHistogramTester histogram_tester;
   base::test::TestFuture<bool> opt_in_result;
   views::Widget* widget =
       ShowDialogAndWait(nullptr, opt_in_result.GetCallback());
@@ -1329,6 +1330,10 @@ IN_PROC_BROWSER_TEST_F(GlicExperimentalOptInOfflineTest,
   // Wait for the guest view to be created for the initial failed attempt.
   content::WebContents* guest_contents = WaitForGuestContents(false);
   ASSERT_TRUE(guest_contents);
+  ASSERT_OK(histogram_tester.WaitForBucketCount(
+      "Glic.ExperimentalTriggering.OptIn.ErrorShown2", /*sample=*/1, 1));
+  histogram_tester.ExpectTotalCount(
+      "Glic.ExperimentalTriggering.OptIn.WebViewLoadDuration", 0);
 
   // 2. Intercept the retry request to "invalid.test" and make it succeed.
   // Because we instantiate this AFTER the first failure, we don't need a
@@ -1363,6 +1368,11 @@ IN_PROC_BROWSER_TEST_F(GlicExperimentalOptInOfflineTest,
   });
   EXPECT_TRUE(error_panel_hidden);
   EXPECT_EQ(false, EvalJs(dialog_contents, "!!getWebview().hidden"));
+
+  ASSERT_OK(histogram_tester.WaitForTotalCount(
+      "Glic.ExperimentalTriggering.OptIn.WebViewLoadDuration", 1));
+  histogram_tester.ExpectTotalCount(
+      "Glic.ExperimentalTriggering.OptIn.ErrorShown2", 1);
 
   // Clean up by closing the dialog.
   views::test::WidgetDestroyedWaiter waiter(widget);

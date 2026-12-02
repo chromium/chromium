@@ -905,14 +905,21 @@ ApiRequestType variants; see go/geic-metrics-split. -->
   </summary>
 </histogram>
 
-<histogram name="Glic.ExperimentalTriggering.OptIn.ErrorShown"
+<histogram name="Glic.ExperimentalTriggering.OptIn.ErrorShown2"
     enum="GlicExperimentalTriggeringErrorType" expires_after="2027-05-18">
+<!-- Allowed unsplittable: Recorded in WebUI JS matching existing Glic.ExperimentalTriggering.OptIn.* metrics, which are not split by provider. -->
+
   <owner>huanwu@chromium.org</owner>
   <owner>sauski@google.com</owner>
+  <owner>vsergio@google.com</owner>
   <summary>
     Records the type of error shown to the user on the Glic Experimental
-    Triggering Opt-In dialog. Recorded when the dialog transitions into an error
-    state.
+    Triggering Opt-In dialog when it transitions into an error state. Replaces
+    Glic.ExperimentalTriggering.OptIn.ErrorShown after splitting watchdog load
+    timeouts out of Offline into Timeout (which still renders the offline error
+    UI) and ignoring ERR_ABORTED load aborts. Offline covers both
+    navigator.onLine failures and any other top-level webview load failure
+    besides ERR_ABORTED or a watchdog timeout.
   </summary>
 </histogram>
 
@@ -948,8 +955,13 @@ ApiRequestType variants; see go/geic-metrics-split. -->
     Measures the time from initiating the opt-in webview navigation (after
     cookie synchronization completes) until the configured opt-in origin
     document fires contentload in chrome://glic-experimental-opt-in on Desktop
-    and Android. Recorded once per successful load of the opt-in origin; not
-    recorded on load errors, timeouts, or non-opt-in origin commits.
+    and Android. Recorded once per load of the opt-in origin that completes
+    without timing out. Loads that hit the watchdog load timeout (measured from
+    top-level loadstart) are excluded and recorded as Timeout in
+    Glic.ExperimentalTriggering.OptIn.ErrorShown2 instead, as are load errors
+    and loads that commit an intermediate non-opt-in origin (e.g. an interactive
+    or JS-redirect auth document). Note that HTTP error pages with a response
+    body served from the opt-in origin still fire contentload and are recorded.
   </summary>
 </histogram>
 
