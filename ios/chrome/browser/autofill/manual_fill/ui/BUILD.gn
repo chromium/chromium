@@ -43,8 +43,12 @@ source_set("ui") {
     "manual_fill_password_cell.h",
     "manual_fill_password_cell.mm",
     "manual_fill_password_cell_mutator.h",
+    "manual_fill_summary_consumer.h",
     "manual_fill_summary_item.h",
     "manual_fill_summary_item.mm",
+    "manual_fill_summary_mutator.h",
+    "manual_fill_summary_view_controller.h",
+    "manual_fill_summary_view_controller.mm",
     "password_consumer.h",
     "password_list_navigator.h",
     "password_view_controller.h",
@@ -101,6 +105,7 @@ source_set("unit_tests") {
     "manual_fill_cell_utils_unittest.mm",
     "manual_fill_labeled_chip_unittest.mm",
     "manual_fill_summary_item_unittest.mm",
+    "manual_fill_summary_view_controller_unittest.mm",
     "password_view_controller_unittest.mm",
   ]
   deps = [
