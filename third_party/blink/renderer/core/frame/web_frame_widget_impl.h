@@ -941,7 +941,6 @@ class CORE_EXPORT WebFrameWidgetImpl
   bool SupportsBufferedTouchEvents() override { return true; }
   void DidHandleKeyEvent() override;
   void DidHandleGestureEvent(const WebGestureEvent& event) override;
-  void DidFinishHandlingInputEvent() override;
   WebTextInputType GetTextInputType() override;
   void SetCursorVisibilityState(bool is_visible) override;
   blink::FrameWidget* FrameWidget() override { return this; }

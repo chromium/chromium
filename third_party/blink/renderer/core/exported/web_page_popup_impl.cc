@@ -579,7 +579,7 @@ bool WebPagePopupImpl::HandlingInputEvent() {
 }
 
 void WebPagePopupImpl::SetHandlingInputEvent(bool handling) {
-  widget_base_->input_handler().SetHandlingInputEvent(handling);
+  widget_base_->input_handler().set_handling_input_event(handling);
 }
 
 void WebPagePopupImpl::ProcessInputEventSynchronouslyForTesting(

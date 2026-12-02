@@ -1783,13 +1783,13 @@ void WidgetBase::ImeCommitText(const String& text,
   }
 
   ImeEventGuard guard(weak_ptr_factory_.GetWeakPtr());
-  input_handler_.SetHandlingInputEvent(true);
+  input_handler_.set_handling_input_event(true);
   frame_widget->CommitText(text, ime_text_spans, replacement_range,
                            relative_cursor_pos, target_dom_node_id);
   if (!guard.IsValid()) {
     return;
   }
-  input_handler_.SetHandlingInputEvent(false);
+  input_handler_.set_handling_input_event(false);
   UpdateCompositionInfo(false /* not an immediate request */);
 }
 
@@ -1815,12 +1815,12 @@ void WidgetBase::ImeFinishComposingText(bool keep_selection) {
   }
 
   ImeEventGuard guard(weak_ptr_factory_.GetWeakPtr());
-  input_handler_.SetHandlingInputEvent(true);
+  input_handler_.set_handling_input_event(true);
   frame_widget->FinishComposingText(keep_selection);
   if (!guard.IsValid()) {
     return;
   }
-  input_handler_.SetHandlingInputEvent(false);
+  input_handler_.set_handling_input_event(false);
   UpdateCompositionInfo(false /* not an immediate request */);
 }
 

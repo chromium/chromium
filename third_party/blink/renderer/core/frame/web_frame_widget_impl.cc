@@ -3738,7 +3738,7 @@ bool WebFrameWidgetImpl::HandlingInputEvent() {
 }
 
 void WebFrameWidgetImpl::SetHandlingInputEvent(bool handling) {
-  widget_base_->input_handler().SetHandlingInputEvent(handling);
+  widget_base_->input_handler().set_handling_input_event(handling);
 }
 
 void WebFrameWidgetImpl::ProcessInputEventSynchronouslyForTesting(
@@ -4975,18 +4975,6 @@ void WebFrameWidgetImpl::SetPanAction(mojom::blink::PanAction pan_action) {
     return;
   }
   host->SetPanAction(pan_action);
-}
-
-void WebFrameWidgetImpl::DidFinishHandlingInputEvent() {
-  if (!local_root_ || !local_root_->GetFrame()) {
-    return;
-  }
-  ForEachLocalFrameControlledByWidget(
-      local_root_->GetFrame(), [](WebLocalFrameImpl* local_frame) {
-        if (local_frame->Client()) {
-          local_frame->Client()->DidFinishHandlingInputEvent();
-        }
-      });
 }
 
 void WebFrameWidgetImpl::DidHandleGestureEvent(const WebGestureEvent& event) {

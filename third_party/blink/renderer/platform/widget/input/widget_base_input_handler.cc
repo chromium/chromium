@@ -146,9 +146,9 @@ class WidgetBaseInputHandler::HandlingState {
     // input_handler_ that got destroyed. i.e. via a nested event loop.
     if (!input_handler_)
       return;
+    input_handler_->handling_input_event_ = previous_was_handling_input_;
     DCHECK_EQ(input_handler_->handling_input_state_, this);
     input_handler_->handling_input_state_ = previous_state_;
-    input_handler_->SetHandlingInputEvent(previous_was_handling_input_);
   }
 
   std::unique_ptr<InputHandlerProxy::DidOverscrollParams>& event_overscroll() {
@@ -195,17 +195,6 @@ WidgetBaseInputHandler::WidgetBaseInputHandler(WidgetBase* widget)
     : widget_(widget),
       supports_buffered_touch_(
           widget_->client()->SupportsBufferedTouchEvents()) {}
-
-void WidgetBaseInputHandler::SetHandlingInputEvent(bool handling_input_event) {
-  if (handling_input_event_ == handling_input_event) {
-    return;
-  }
-
-  handling_input_event_ = handling_input_event;
-  if (!handling_input_event_) {
-    widget_->client()->DidFinishHandlingInputEvent();
-  }
-}
 
 WebInputEventResult WidgetBaseInputHandler::HandleTouchEvent(
     const WebCoalescedInputEvent& coalesced_event) {
