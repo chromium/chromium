@@ -30,6 +30,7 @@ public class NewTabPageScrollView extends FadingEdgeScrollView {
     /** Constructor needed to inflate from XML. */
     public NewTabPageScrollView(Context context, AttributeSet attrs) {
         super(context, attrs);
+        setDefaultFocusHighlightEnabled(false);
 
         mGestureDetector =
                 new GestureDetector(

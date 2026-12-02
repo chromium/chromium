@@ -261,6 +261,7 @@ public class IncognitoNewTabPageUnitTest {
         ScrollView scrollView = mIncognitoNtp.mIncognitoNewTabPageView.getScrollView();
         assertTrue(scrollView.isFocusable());
         assertTrue(scrollView.isFocusableInTouchMode());
+        assertFalse(scrollView.getDefaultFocusHighlightEnabled());
 
         otherView.requestFocus();
         assertTrue(otherView.isFocused());
