@@ -133,7 +133,7 @@ export class GlicInternalsAppElement extends CrLitElement {
 
   protected accessor data_: InternalsDataPayload|undefined;
   protected accessor invokePrompts_: string[] = [''];
-  protected accessor invokeAutoSubmit_: boolean = true;
+  private accessor invokeAutoSubmit_: boolean = true;
   protected accessor invokeFreOverride_: FreOverride = FreOverride.kUnspecified;
   protected accessor invokeFeatureMode_: FeatureMode = FeatureMode.kUnspecified;
   protected accessor invokeInvocationSource_: InvocationSource =
@@ -1085,7 +1085,8 @@ export class GlicInternalsAppElement extends CrLitElement {
   protected onInvokeAuthSecretInput_(e: Event) {
     this.invokeAuthSecret_ = (e.target as HTMLInputElement).value;
   }
-  protected async onTriggerInvokeClick_() {
+  // Builds the invoke options from the Debug Controls tab.
+  private buildInvokeOptions_(): TriggerInvokeFromInternalsOptions {
     let surface: TriggerInvokeFromInternalsOptions['surface'];
     if (this.invokeSurfaceType_ === 'newTab') {
       surface = {newTab: {openInForeground: this.invokeOpenInForeground_}};
@@ -1094,7 +1095,8 @@ export class GlicInternalsAppElement extends CrLitElement {
     }
 
     let payload: TriggerInvokeFromInternalsOptions['payload'] = null;
-    if (this.invokeInvocationSource_ === InvocationSource.kUniversalCart) {
+    if (this.supportsClientInvoke_() &&
+        this.invokeInvocationSource_ === InvocationSource.kUniversalCart) {
       const bytes = this.invokePayloadUniversalCartMetadata_ ?
           Array.from(
               atob(this.invokePayloadUniversalCartMetadata_),
@@ -1117,7 +1119,7 @@ export class GlicInternalsAppElement extends CrLitElement {
       conversationSelection = {conversationId: this.invokeConversationId_};
     }
 
-    const options: TriggerInvokeFromInternalsOptions = {
+    return {
       invocationSource: this.invokeInvocationSource_,
       prompts: this.invokePrompts_.filter(prompt => prompt.length > 0),
       conversation: conversationSelection,
@@ -1131,7 +1133,7 @@ export class GlicInternalsAppElement extends CrLitElement {
       timeout: this.invokeTimeoutMs_ ?
           {microseconds: BigInt(Number(this.invokeTimeoutMs_) * 1000)} :
           null,
-      autoSubmit: this.invokeAutoSubmit_,
+      autoSubmit: this.autoSubmits_(),
       freOverride: this.invokeFreOverride_,
       waitForPanelOpen: this.invokeWaitForPanelOpen_,
       focusOnShow: this.invokeFocusOnShow_,
@@ -1145,18 +1147,22 @@ export class GlicInternalsAppElement extends CrLitElement {
           this.invokeSpecificTabsToShareIndices_ :
           null,
       actuationTarget: this.invokeActuationTarget_,
-      showPanel: this.invokeAutoSubmit_ ? this.invokeShowPanel_ : null,
+      showPanel: this.autoSubmits_() ? this.invokeShowPanel_ : null,
       payload: payload,
       takeScreenshot: this.invokeTakeScreenshot_,
       supersedeIfInProgress: this.invokeSupersedeIfInProgress_,
       headlessActuation: this.isTargetSurfaceSelected_() &&
-          this.invokeAutoSubmit_ && this.invokeHeadlessActuation_,
+          this.autoSubmits_() && this.invokeHeadlessActuation_,
       keyConfig: (this.invokePublicKey_ || this.invokeAuthSecret_) ? {
         publicKey: this.invokePublicKey_,
         authSecret: this.invokeAuthSecret_,
       } :
                                                                      null,
     };
+  }
+
+  protected async onTriggerInvokeClick_() {
+    const options = this.buildInvokeOptions_();
 
     const invocationSourceMap =
         InvocationSource as unknown as Record<number, string>;
@@ -1289,6 +1295,29 @@ export class GlicInternalsAppElement extends CrLitElement {
   // loads.
   protected supportsFeature_(feature: GlicFeature): boolean {
     return !!this.data_?.supportedFeatures.includes(feature);
+  }
+
+  // Whether the profile's provider supports actuation. False until the data
+  // loads.
+  protected isActuationSupported_(): boolean {
+    return !!this.data_ &&
+        this.data_.enablement.actuationEligibility !==
+        ActuationEligibility.kProviderUnsupported;
+  }
+
+  // Whether to enable the client invoke controls (prompts, auto submit, feature
+  // mode, FRE override, FRE completion wait mode, actuation target and the
+  // Universal Cart payload). False until the data loads.
+  // TODO(b/578011795): Enable them for Gemini Enterprise once its web client
+  // handles invoke.
+  protected supportsClientInvoke_(): boolean {
+    return !!this.data_ && !this.isGeminiEnterprise_();
+  }
+
+  // While the auto submit control is disabled, invokes don't auto submit. Show
+  // Panel and Use Headless Page follow this.
+  protected autoSubmits_(): boolean {
+    return this.supportsClientInvoke_() && this.invokeAutoSubmit_;
   }
 
   protected getDebugSettingsData_():

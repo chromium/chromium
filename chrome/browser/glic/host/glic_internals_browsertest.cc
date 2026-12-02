@@ -2,11 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "base/containers/enum_set.h"
 #include "base/run_loop.h"
+#include "base/strings/strcat.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
@@ -83,6 +85,31 @@ void RevokeGlicConsentFromInternals(content::WebContents* contents,
   run_loop.Run();
 }
 
+// Loads the Debug Controls tab of chrome://glic/internals in `contents`, and
+// waits until the page has received and rendered its data.
+[[nodiscard]] bool LoadInternalsDebugTab(content::WebContents* contents) {
+  // Whether chrome://glic/internals has received and rendered its data.
+  static constexpr char kInternalsDataLoaded[] = R"js(
+    !!document.querySelector('glic-internals-app')
+        ?.shadowRoot?.getElementById('general.status')
+  )js";
+  return chrome_test_utils::NavigateToURL(
+             contents, GURL("chrome://glic/internals#debug")) &&
+         base::test::RunUntil([contents] {
+           return content::EvalJs(contents, kInternalsDataLoaded).ExtractBool();
+         });
+}
+
+// Evaluates `expression` in chrome://glic/internals, with `root` bound to the
+// internals app's shadow root.
+content::EvalJsResult EvalInInternalsApp(content::WebContents* contents,
+                                         std::string_view expression) {
+  return content::EvalJs(
+      contents, base::StrCat({"(root => ", expression,
+                              ")(document.querySelector('glic-internals-app')"
+                              ".shadowRoot)"}));
+}
+
 // Returns the data that chrome://glic/internals' page handler reports for the
 // profile of `contents`.
 mojom::InternalsDataPayloadPtr GetInternalsData(
@@ -93,6 +120,14 @@ mojom::InternalsDataPayloadPtr GetInternalsData(
   base::test::TestFuture<mojom::InternalsDataPayloadPtr> future;
   remote->GetInternalsDataPayload(future.GetCallback());
   return future.Take();
+}
+
+// Returns `option` of the options that Trigger Invoke would send, as a string.
+content::EvalJsResult GetInvokeOption(content::WebContents* contents,
+                                      std::string_view option) {
+  return EvalInInternalsApp(
+      contents, content::JsReplace(
+                    "String(root.host.buildInvokeOptions_()[$1])", option));
 }
 
 // Returns the features that the provider spec of `profile` supports, as the
@@ -206,6 +241,36 @@ IN_PROC_BROWSER_TEST_F(GlicInternalsGeicBrowserTest, ReportsGeicProvider) {
   GetGlicProviderSpec(profile).GetFreStore().SetStatus(
       profile, prefs::FreStatus::kCompleted);
   EXPECT_TRUE(GetInternalsData(contents)->enablement->fre_is_consented);
+}
+
+// Consumer Gemini invokes auto submit by default.
+IN_PROC_BROWSER_TEST_F(GlicInternalsBrowserTest, InvokeAutoSubmitsByDefault) {
+  content::WebContents* contents =
+      chrome_test_utils::GetActiveWebContents(this);
+  ASSERT_TRUE(LoadInternalsDebugTab(contents));
+
+  EXPECT_EQ("true", GetInvokeOption(contents, "autoSubmit"));
+  EXPECT_EQ("true", GetInvokeOption(contents, "showPanel"));
+}
+
+// Gemini Enterprise disables the client invoke controls, so invokes don't auto
+// submit or send a payload, even though the controls' state says otherwise.
+IN_PROC_BROWSER_TEST_F(GlicInternalsGeicBrowserTest,
+                       InvokeSendsNoClientInvokeOptions) {
+  content::WebContents* contents =
+      chrome_test_utils::GetActiveWebContents(this);
+  ASSERT_TRUE(LoadInternalsDebugTab(contents));
+  ASSERT_EQ(true, EvalInInternalsApp(contents, "root.host.invokeAutoSubmit_"));
+  ASSERT_TRUE(EvalInInternalsApp(
+                  contents, content::JsReplace(
+                                "root.host.invokeInvocationSource_ = $1",
+                                static_cast<int>(
+                                    mojom::InvocationSource::kUniversalCart)))
+                  .is_ok());
+
+  EXPECT_EQ("false", GetInvokeOption(contents, "autoSubmit"));
+  EXPECT_EQ("null", GetInvokeOption(contents, "showPanel"));
+  EXPECT_EQ("null", GetInvokeOption(contents, "payload"));
 }
 
 IN_PROC_BROWSER_TEST_F(GlicInternalsBrowserTest,
