@@ -4,6 +4,8 @@
 
 import {html} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
+import {routes} from '../route.js';
+
 import type {SettingsAiPageElement} from './ai_page.js';
 
 export function getHtml(this: SettingsAiPageElement) {
@@ -18,42 +20,50 @@ export function getHtml(this: SettingsAiPageElement) {
         sub-label="$i18n{passwordChangeSettingSubLabel}"
         @click="${this.onPasswordChangeRowClick_}" external>
     </cr-link-row>
-    <cr-link-row id="composeRowV2" class="hr"
-        ?hidden="${!this.showComposeControl_}" start-icon="settings20:pen-spark"
-        label="$i18n{aiComposeLabel}" sub-label="$i18n{aiComposeSublabelV2}"
-        role-description="$i18n{subpageArrowRoleDescription}"
-        @click="${this.onComposeRowClick_}">
-    </cr-link-row>
-    <cr-link-row id="aiSuggestionsRow" class="hr"
-        ?hidden="${!this.showAiSuggestionsControl_}"
-        start-icon="settings20:button-auto" label="$i18n{aiSuggestionsLabel}"
-        sub-label="$i18n{aiSuggestionsSublabel}"
-        role-description="$i18n{subpageArrowRoleDescription}"
-        @click="${this.onAiSuggestionsRowClick_}">
-    </cr-link-row>
-    <cr-link-row id="inlineCueMenuRow" class="hr"
-        ?hidden="${!this.showInlineCueMenuControl_}"
-        start-icon="settings20:text-select-end"
-        label="$i18n{siteSettingsInlineCueMenu}"
-        sub-label="$i18n{siteSettingsInlineCueMenuDescription}"
-        role-description="$i18n{subpageArrowRoleDescription}"
-        @click="${this.onInlineCueMenuRowClick_}">
-    </cr-link-row>
-    <cr-link-row id="skillsRow" class="hr"
-        ?hidden="${!this.showSkillsSettingPage_}"
-        start-icon="settings20:flash-on-filled"
-        label="$i18n{skillsSettingLabel}"
-        sub-label="$i18n{skillsSettingSublabel}"
-        role-description="$i18n{subpageArrowRoleDescription}"
-        @click="${this.onSkillsRowClick_}">
-    </cr-link-row>
-    <cr-link-row id="dictationRow" class="hr"
-        ?hidden="${!this.showDictationControl_}" start-icon="privacy:mic"
-        label="$i18n{dictationSettingLabel}"
-        sub-label="$i18n{dictationSettingSublabel}"
-        role-description="$i18n{subpageArrowRoleDescription}"
-        @click="${this.onDictationRowClick_}">
-    </cr-link-row>
+    ${this.showComposeControl_ ? html`
+      <cr-link-row id="composeRowV2" class="hr"
+          start-icon="${routes.OFFER_WRITING_HELP.getIcon()}"
+          label="$i18n{aiComposeLabel}" sub-label="$i18n{aiComposeSublabelV2}"
+          role-description="$i18n{subpageArrowRoleDescription}"
+          @click="${this.onComposeRowClick_}">
+      </cr-link-row>
+    ` : ''}
+    ${this.showAiSuggestionsControl_ ? html`
+      <cr-link-row id="aiSuggestionsRow" class="hr"
+          start-icon="${routes.AI_SUGGESTIONS.getIcon()}"
+          label="$i18n{aiSuggestionsLabel}"
+          sub-label="$i18n{aiSuggestionsSublabel}"
+          role-description="$i18n{subpageArrowRoleDescription}"
+          @click="${this.onAiSuggestionsRowClick_}">
+      </cr-link-row>
+    ` : ''}
+    ${this.showInlineCueMenuControl_ ? html`
+      <cr-link-row id="inlineCueMenuRow" class="hr"
+          start-icon="${routes.INLINE_CUE_MENU.getIcon()}"
+          label="$i18n{siteSettingsInlineCueMenu}"
+          sub-label="$i18n{siteSettingsInlineCueMenuDescription}"
+          role-description="$i18n{subpageArrowRoleDescription}"
+          @click="${this.onInlineCueMenuRowClick_}">
+      </cr-link-row>
+    ` : ''}
+    ${this.showSkillsSettingPage_ ? html`
+      <cr-link-row id="skillsRow" class="hr"
+          start-icon="${routes.SKILLS.getIcon()}"
+          label="$i18n{skillsSettingLabel}"
+          sub-label="$i18n{skillsSettingSublabel}"
+          role-description="$i18n{subpageArrowRoleDescription}"
+          @click="${this.onSkillsRowClick_}">
+      </cr-link-row>
+    ` : ''}
+    ${this.showDictationControl_ ? html`
+      <cr-link-row id="dictationRow" class="hr"
+          start-icon="${routes.DICTATION.getIcon()}"
+          label="$i18n{dictationSettingLabel}"
+          sub-label="$i18n{dictationSettingSublabel}"
+          role-description="$i18n{subpageArrowRoleDescription}"
+          @click="${this.onDictationRowClick_}">
+      </cr-link-row>
+    ` : ''}
     <cr-link-row id="indigoRow" class="hr" ?hidden="${!this.showIndigoControl_}"
         start-icon="${this.getIndigoStartIcon_()}" label="$i18n{indigoLabel}"
         sub-label="$i18n{indigoSublabel}" @click="${this.onIndigoRowClick_}"
@@ -74,7 +84,7 @@ export function getHtml(this: SettingsAiPageElement) {
     @send-feedback="${this.onOnDeviceAiSendFeedback_}">
   ${this.showOnDeviceAiAdvancedSettings_ ? html`
     <cr-link-row id="onDeviceAiRow" class="hr"
-        start-icon="settings20:screensaver-auto"
+        start-icon="${routes.ON_DEVICE_AI.getIcon()}"
         label="$i18n{onDeviceAiEnabledLabel}"
         sub-label="$i18n{onDeviceAiRowSubLabel}"
         role-description="$i18n{subpageArrowRoleDescription}"

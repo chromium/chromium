@@ -119,6 +119,7 @@ suite('settings ai page official', function() {
         const row = queryOnDeviceAiRow();
         assertTrue(!!row);
         assertTrue(isVisible(row));
+        assertEquals('settings20:screensaver-auto', row.startIcon);
         assertEquals(
             loadTimeData.getString('onDeviceAiSectionTitle'),
             getOnDeviceAiSectionTitle());

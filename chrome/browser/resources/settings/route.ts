@@ -304,7 +304,8 @@ function createRoutes(): SettingsRoutes {
     }
     // <if expr="_google_chrome">
     if (loadTimeData.getBoolean('showOnDeviceAiAdvancedSettings')) {
-      r.ON_DEVICE_AI = r.AI.createChild('/ai/onDeviceAi');
+      r.ON_DEVICE_AI =
+          r.AI.createChild('/ai/onDeviceAi', 'settings20:screensaver-auto');
     }
     // </if>
   }
