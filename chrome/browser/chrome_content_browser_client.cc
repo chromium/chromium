@@ -9504,17 +9504,35 @@ ChromeContentBrowserClient::GetContainerPolicyOverrideForCommit(
   if (!commit_origin) {
     return std::nullopt;
   }
+  // `GetOutermostMimeHandlerExtensionFrame()` only identifies the extension
+  // frame slot, not the document committing into it. Only apply the override to
+  // the initial commit of the registered handler extension's URL and origin;
+  // otherwise a non-handler or subsequent document in this frame could use
+  // permissions granted to the embedder.
+  content::RenderFrameHost* parent_host = rfh->GetParent();
+  content::FrameTreeNodeId frame_tree_node_id = rfh->GetFrameTreeNodeId();
+  auto* manager =
+      extensions::mime_handler::MimeHandlerStreamManager::FromRenderFrameHost(
+          rfh);
+  CHECK(manager);
+  if (manager->DidExtensionFrameFinishNavigation(parent_host) ||
+      !manager->IsExtensionFrameTreeNodeIdForUrl(
+          parent_host, frame_tree_node_id, navigation_handle.GetURL()) ||
+      !manager->IsExtensionFrameTreeNodeIdForUrl(
+          parent_host, frame_tree_node_id, commit_origin->GetURL())) {
+    return std::nullopt;
+  }
   // The MIME handler extension RFH is a cross-origin iframe of the
   // embedder, so `EnableForSelf` features (the schema default for most
   // of the catalog) would be blocked without an explicit `allow`
-  // attribute. Grant every feature so the extension document has the
-  // same starting set as a top-level extension context, and can
-  // delegate to its own cross-origin children via `allow="..."`.
+  // attribute. Scope every feature to `*commit_origin` so the extension
+  // document has the same starting set as a top-level extension context
+  // and can delegate to its own cross-origin children via `allow="..."`.
   network::ParsedPermissionsPolicy policy;
   for (const auto& [feature, _] :
        network::GetPermissionsPolicyFeatureList(*commit_origin)) {
     network::ParsedPermissionsPolicyDeclaration decl(feature);
-    decl.matches_all_origins = true;
+    decl.self_if_matches = *commit_origin;
     policy.push_back(std::move(decl));
   }
   return policy;
