@@ -84,6 +84,7 @@ enum class ViewDownloadedFileJourneySteps {
 enum class CustomizeChromeJourneySteps {
   kSidePanelShown = 1,
   kThemeOrColorSelected = 2,
+  kSidePanelClosedWithoutCustomization = 3,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/critical_user_journeys/enums.xml:CustomizeChromeJourneySteps)
 

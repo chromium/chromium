@@ -813,4 +813,194 @@ TEST_F(CriticalUserJourneyProductionJourneysTest,
 }
 #endif  // BUILDFLAG(ENABLE_PRINT_PREVIEW)
 
+class CriticalUserJourneyCustomizeChromeTest : public testing::Test {
+ public:
+  CriticalUserJourneyCustomizeChromeTest() {
+    feature_list_.InitWithFeatures(
+        {kCriticalUserJourneyService, kCustomizeChromeJourney}, {});
+  }
+
+  void SetUp() override {
+    testing::Test::SetUp();
+    HatsServiceFactory::GetInstance()->SetTestingFactory(
+        &profile_, base::BindRepeating(&BuildMockHatsService));
+    ASSERT_TRUE(CriticalUserJourneyServiceFactory::GetForProfile(&profile_));
+  }
+
+ protected:
+  base::test::ScopedFeatureList feature_list_;
+  content::BrowserTaskEnvironment task_environment_{
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME};
+  TestingProfile profile_;
+};
+
+TEST_F(CriticalUserJourneyCustomizeChromeTest, CompletesOnThemeChange) {
+  auto* mock_hats = static_cast<MockHatsService*>(
+      HatsServiceFactory::GetForProfile(&profile_, true));
+  SurveyStringData captured_psd;
+  EXPECT_CALL(*mock_hats, LaunchSurvey(kHatsSurveyTriggerCustomizeChromeJourney,
+                                       testing::_, testing::_, testing::_,
+                                       testing::_, testing::_, testing::_))
+      .WillOnce([&captured_psd](const std::string&,
+                                base::OnceClosure success_cb, base::OnceClosure,
+                                const SurveyBitsData&,
+                                const SurveyStringData& psd,
+                                const std::optional<std::string>&,
+                                const HatsService::SurveyOptions&) {
+        captured_psd = psd;
+        std::move(success_cb).Run();
+        return HatsService::LaunchError::kNone;
+      });
+
+  base::HistogramTester histograms;
+  ui::test::TestElement browser_view(kBrowserViewElementId, kTestContext);
+  browser_view.Show();
+  ui::test::TestElement side_panel(kCustomizeChromeSidePanelWebViewElementId,
+                                   kTestContext);
+  side_panel.Show();
+  base::RunLoop().RunUntilIdle();
+
+  ui::ElementTracker::GetFrameworkDelegate()->NotifyCustomEvent(
+      &browser_view, kBrowserThemeChangedEventId);
+  base::RunLoop().RunUntilIdle();
+
+  histograms.ExpectUniqueSample(
+      "CriticalUserJourney.CustomizeChromeJourney.Result",
+      CriticalUserJourneySession::JourneyResult::kCompleted, 1);
+  histograms.ExpectBucketCount(
+      "CriticalUserJourney.CustomizeChromeJourney.StepReached",
+      static_cast<int>(CustomizeChromeJourneySteps::kSidePanelShown), 1);
+  histograms.ExpectBucketCount(
+      "CriticalUserJourney.CustomizeChromeJourney.StepReached",
+      static_cast<int>(CustomizeChromeJourneySteps::kThemeOrColorSelected), 1);
+  histograms.ExpectTotalCount(
+      "CriticalUserJourney.CustomizeChromeJourney.Step1ToStep2Duration", 1);
+  histograms.ExpectTotalCount(
+      "CriticalUserJourney.CustomizeChromeJourney.OverallDuration", 1);
+  EXPECT_EQ(captured_psd[kCujJourneyOutcomeKey], kCujJourneyOutcomeCompleted);
+  EXPECT_EQ(captured_psd[kCujJourneyNameKey], "CustomizeChromeJourney");
+}
+
+TEST_F(CriticalUserJourneyCustomizeChromeTest, DismissalRespectsMinDwell) {
+  auto* mock_hats = static_cast<MockHatsService*>(
+      HatsServiceFactory::GetForProfile(&profile_, true));
+
+  base::HistogramTester histograms;
+  ui::test::TestElement browser_view(kBrowserViewElementId, kTestContext);
+  browser_view.Show();
+
+  // Case 1: Closing before the 2s minimum dwell records `kAbandonedBelowDwell`
+  // and does not launch HaTS.
+  EXPECT_CALL(*mock_hats,
+              LaunchSurvey(testing::_, testing::_, testing::_, testing::_,
+                           testing::_, testing::_, testing::_))
+      .Times(0);
+  {
+    ui::test::TestElement side_panel(kCustomizeChromeSidePanelWebViewElementId,
+                                     kTestContext);
+    side_panel.Show();
+    base::RunLoop().RunUntilIdle();
+
+    task_environment_.FastForwardBy(base::Seconds(1));
+    ui::ElementTracker::GetFrameworkDelegate()->NotifyCustomEvent(
+        &browser_view, kCustomizeChromeClosedEventId);
+    base::RunLoop().RunUntilIdle();
+  }
+  testing::Mock::VerifyAndClearExpectations(mock_hats);
+
+  histograms.ExpectBucketCount(
+      "CriticalUserJourney.CustomizeChromeJourney.Result",
+      CriticalUserJourneySession::JourneyResult::kAbandonedBelowDwell, 1);
+  histograms.ExpectUniqueSample(
+      "CriticalUserJourney.CustomizeChromeJourney.StepAborted",
+      static_cast<int>(
+          CustomizeChromeJourneySteps::kSidePanelClosedWithoutCustomization),
+      1);
+  histograms.ExpectTotalCount(
+      "CriticalUserJourney.CustomizeChromeJourney.OverallDuration", 0);
+
+  // Case 2: Closing at or after the 2s minimum dwell records `kAbandoned` and
+  // launches HaTS with the abandoned outcome PSD.
+  SurveyStringData captured_psd;
+  EXPECT_CALL(*mock_hats, LaunchSurvey(kHatsSurveyTriggerCustomizeChromeJourney,
+                                       testing::_, testing::_, testing::_,
+                                       testing::_, testing::_, testing::_))
+      .WillOnce([&captured_psd](const std::string&,
+                                base::OnceClosure success_cb, base::OnceClosure,
+                                const SurveyBitsData&,
+                                const SurveyStringData& psd,
+                                const std::optional<std::string>&,
+                                const HatsService::SurveyOptions&) {
+        captured_psd = psd;
+        std::move(success_cb).Run();
+        return HatsService::LaunchError::kNone;
+      });
+  {
+    ui::test::TestElement side_panel(kCustomizeChromeSidePanelWebViewElementId,
+                                     kTestContext);
+    side_panel.Show();
+    base::RunLoop().RunUntilIdle();
+
+    task_environment_.FastForwardBy(base::Seconds(2));
+    ui::ElementTracker::GetFrameworkDelegate()->NotifyCustomEvent(
+        &browser_view, kCustomizeChromeClosedEventId);
+    base::RunLoop().RunUntilIdle();
+  }
+
+  histograms.ExpectBucketCount(
+      "CriticalUserJourney.CustomizeChromeJourney.Result",
+      CriticalUserJourneySession::JourneyResult::kAbandoned, 1);
+  histograms.ExpectBucketCount(
+      "CriticalUserJourney.CustomizeChromeJourney.StepReached",
+      static_cast<int>(
+          CustomizeChromeJourneySteps::kSidePanelClosedWithoutCustomization),
+      1);
+  histograms.ExpectTotalCount(
+      "CriticalUserJourney.CustomizeChromeJourney.Step1ToStep3Duration", 1);
+  histograms.ExpectTotalCount(
+      "CriticalUserJourney.CustomizeChromeJourney.OverallDuration", 0);
+  EXPECT_EQ(captured_psd[kCujJourneyOutcomeKey], kCujJourneyOutcomeAbandoned);
+  EXPECT_EQ(captured_psd[kCujJourneyNameKey], "CustomizeChromeJourney");
+}
+
+TEST_F(CriticalUserJourneyCustomizeChromeTest,
+       SurvivesBackgroundHideAndIsolatesWindows) {
+  base::HistogramTester histograms;
+  ui::test::TestElement browser_view_1(kBrowserViewElementId, kTestContext);
+  browser_view_1.Show();
+  ui::test::TestElement browser_view_2(
+      kBrowserViewElementId,
+      ui::ElementContext::CreateFakeContextForTesting(2));
+  browser_view_2.Show();
+
+  ui::test::TestElement side_panel(kCustomizeChromeSidePanelWebViewElementId,
+                                   kTestContext);
+  side_panel.Show();
+  base::RunLoop().RunUntilIdle();
+
+  // Simulating a tab switch (`kBackgrounded`): hiding the side panel view
+  // without emitting `kCustomizeChromeClosedEventId` must not abort.
+  side_panel.Hide();
+  base::RunLoop().RunUntilIdle();
+
+  // Events in a different browser window context must not affect this session.
+  task_environment_.FastForwardBy(base::Seconds(2));
+  ui::ElementTracker::GetFrameworkDelegate()->NotifyCustomEvent(
+      &browser_view_2, kBrowserThemeChangedEventId);
+  ui::ElementTracker::GetFrameworkDelegate()->NotifyCustomEvent(
+      &browser_view_2, kCustomizeChromeClosedEventId);
+  base::RunLoop().RunUntilIdle();
+  histograms.ExpectTotalCount(
+      "CriticalUserJourney.CustomizeChromeJourney.Result", 0);
+
+  // Explicit close in the originating window still completes the exit branch.
+  ui::ElementTracker::GetFrameworkDelegate()->NotifyCustomEvent(
+      &browser_view_1, kCustomizeChromeClosedEventId);
+  base::RunLoop().RunUntilIdle();
+
+  histograms.ExpectUniqueSample(
+      "CriticalUserJourney.CustomizeChromeJourney.Result",
+      CriticalUserJourneySession::JourneyResult::kAbandoned, 1);
+}
+
 }  // namespace metrics

@@ -138,15 +138,18 @@ void CriticalUserJourneyRegistry::AddJourneys() {
           .LaunchHatsSurveyOnCompletion(clear_browsing_history_hats_params)
           .Build());
 
-  // Customize Chrome (Themes & Colors)
+  // Customize Chrome
   AddJourney(
       CriticalUserJourney::Builder(&kCustomizeChromeJourney)
           .AddStep(kCustomizeChromeSidePanelWebViewElementId,
                    ui::InteractionSequence::StepType::kShown,
                    CustomizeChromeJourneySteps::kSidePanelShown)
-          .AddStep(kBrowserThemeChangedEventId,
-                   ui::InteractionSequence::StepType::kCustomEvent,
-                   CustomizeChromeJourneySteps::kThemeOrColorSelected)
+          .AddAnyOf({Branch(kBrowserThemeChangedEventId,
+                            CustomizeChromeJourneySteps::kThemeOrColorSelected),
+                     Branch(kCustomizeChromeClosedEventId,
+                            CustomizeChromeJourneySteps::
+                                kSidePanelClosedWithoutCustomization)
+                         .SetExitBranch(base::Seconds(2))})
           .LaunchHatsSurveyOnCompletion(customize_chrome_hats_params)
           .Build());
 

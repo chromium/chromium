@@ -66,6 +66,7 @@ This file defines enums used in Critical User Journey histograms.
 <enum name="CustomizeChromeJourneySteps">
   <int value="1" label="Customize Chrome side panel shown"/>
   <int value="2" label="Theme or color selected"/>
+  <int value="3" label="Side panel closed without customization"/>
 </enum>
 
 <!-- LINT.ThenChange(//chrome/browser/metrics/critical_user_journeys/critical_user_journey_registry.h:CustomizeChromeJourneySteps) -->

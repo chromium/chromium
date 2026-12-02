@@ -27,8 +27,7 @@ chromium-metrics-reviews@google.com.
 <variants name="JourneyNames">
   <variant name="ChroMenuSearchJourney" summary="ChroMenu Search"/>
   <variant name="ClearBrowsingHistoryJourney"/>
-  <variant name="CustomizeChromeJourney"
-      summary="Customize Chrome Themes &amp; Colors"/>
+  <variant name="CustomizeChromeJourney" summary="Customize Chrome"/>
   <variant name="PinExtensionJourney"/>
   <variant name="PrintPreviewJourney" summary="Print Preview"/>
   <variant name="ReadAnythingJourney" summary="Reading Mode (Read Anything)"/>
