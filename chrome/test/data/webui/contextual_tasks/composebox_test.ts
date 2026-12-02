@@ -2661,6 +2661,7 @@ suite('ContextualTasksComposeboxResizeTest', () => {
     static instances: MockResizeObserver[] = [];
 
     observedTargets: Element[] = [];
+    disconnected: boolean = false;
 
     constructor(private callback: ResizeObserverCallback) {
       MockResizeObserver.instances.push(this);
@@ -2670,11 +2671,18 @@ suite('ContextualTasksComposeboxResizeTest', () => {
       this.observedTargets.push(target);
     }
     unobserve(_target: Element) {}
-    disconnect() {}
+    disconnect() {
+      this.disconnected = true;
+    }
 
     trigger() {
       this.callback([], this);
     }
+  }
+
+  function activeObserversFor(target: Element): MockResizeObserver[] {
+    return MockResizeObserver.instances.filter(
+        obs => !obs.disconnected && obs.observedTargets.includes(target));
   }
 
   let mockComposeboxPageHandler: TestMock<ComposeboxPageHandlerRemote>&
@@ -2802,16 +2810,153 @@ suite('ContextualTasksComposeboxResizeTest', () => {
           value: 50,
         });
 
-        const carouselObservers = MockResizeObserver.instances.filter(
-            obs => obs.observedTargets.includes(carousel));
-        assertTrue(carouselObservers.length > 0);
-        carouselObservers.forEach(obs => obs.trigger());
+        let firedHeight: number|undefined;
+        innerComposebox.addEventListener('carousel-resize', (e: Event) => {
+          firedHeight = (e as CustomEvent<{height: number}>).detail.height;
+        });
+
+        const carouselObservers = activeObserversFor(carousel);
+        assertEquals(1, carouselObservers.length);
+        carouselObservers[0]!.trigger();
         mockTimer.tick(100);
 
-        // The carousel adds CAROUSEL_HEIGHT_PADDING (18) to clientHeight and
-        // the wrapper writes the result to --carousel-height.
+        // The inner composebox reports raw clientHeight and the wrapper adds
+        // CAROUSEL_HEIGHT_PADDING (18) when writing --carousel-height.
+        assertEquals(50, firedHeight);
         assertEquals(
             '68px',
+            innerComposebox.style.getPropertyValue('--carousel-height'));
+
+        // Zero height does not add padding.
+        Object.defineProperty(carousel, 'clientHeight', {
+          writable: true,
+          configurable: true,
+          value: 0,
+        });
+        carouselObservers[0]!.trigger();
+        mockTimer.tick(100);
+
+        assertEquals(0, firedHeight);
+        assertEquals(
+            '0px',
+            innerComposebox.style.getPropertyValue('--carousel-height'));
+      });
+
+  test(
+      'carousel observer stops on unmount and re-attaches on remount',
+      async () => {
+        const {innerComposebox} = parts;
+        const token = {high: 0n, low: 1n} as unknown as UnguessableToken;
+        innerComposebox.addFileContextForTesting(new ComposeboxFile(
+            token, 'unknown.dat', 'unknown/type', InputType.kLensFile));
+        await innerComposebox.updateComplete;
+
+        const carousel = innerComposebox.shadowRoot.querySelector('#carousel');
+        assertTrue(!!carousel);
+        const observers = activeObserversFor(carousel);
+        assertEquals(1, observers.length);
+
+        mockTimer.install();
+        Object.defineProperty(carousel, 'clientHeight', {
+          writable: true,
+          configurable: true,
+          value: 50,
+        });
+        observers[0]!.trigger();
+        mockTimer.tick(100);
+        assertEquals(
+            '68px',
+            innerComposebox.style.getPropertyValue('--carousel-height'));
+
+        let resizeCount = 0;
+        innerComposebox.addEventListener('carousel-resize', () => {
+          resizeCount++;
+        });
+
+        // Trigger a resize, then unmount the carousel before the debounce
+        // elapses. The pending resize must not emit a stale 0px height.
+        observers[0]!.trigger();
+        innerComposebox.deleteFile(token);
+        await innerComposebox.updateComplete;
+
+        assertFalse(!!innerComposebox.shadowRoot.querySelector('#carousel'));
+        assertTrue(observers[0]!.disconnected);
+
+        mockTimer.tick(100);
+        assertEquals(0, resizeCount);
+        assertEquals(
+            '68px',
+            innerComposebox.style.getPropertyValue('--carousel-height'));
+
+        const token2 = {high: 0n, low: 2n} as unknown as UnguessableToken;
+        innerComposebox.addFileContextForTesting(new ComposeboxFile(
+            token2, 'second.dat', 'unknown/type', InputType.kLensFile));
+        await innerComposebox.updateComplete;
+
+        const secondCarousel =
+            innerComposebox.shadowRoot.querySelector('#carousel');
+        assertTrue(!!secondCarousel);
+        const secondObservers = activeObserversFor(secondCarousel);
+        assertEquals(1, secondObservers.length);
+
+        Object.defineProperty(secondCarousel, 'clientHeight', {
+          writable: true,
+          configurable: true,
+          value: 80,
+        });
+        secondObservers[0]!.trigger();
+        mockTimer.tick(100);
+
+        assertEquals(
+            '98px',
+            innerComposebox.style.getPropertyValue('--carousel-height'));
+      });
+
+  test(
+      'carousel observer disconnects and reconnects with inner composebox',
+      async () => {
+        const {innerComposebox} = parts;
+        const token = {high: 0n, low: 1n} as unknown as UnguessableToken;
+        innerComposebox.addFileContextForTesting(new ComposeboxFile(
+            token, 'unknown.dat', 'unknown/type', InputType.kLensFile));
+        await innerComposebox.updateComplete;
+
+        const carousel = innerComposebox.shadowRoot.querySelector('#carousel');
+        assertTrue(!!carousel);
+        const initialObservers = activeObserversFor(carousel);
+        assertEquals(1, initialObservers.length);
+
+        let resizeCount = 0;
+        innerComposebox.addEventListener('carousel-resize', () => {
+          resizeCount++;
+        });
+
+        mockTimer.install();
+        initialObservers[0]!.trigger();
+
+        const parent = innerComposebox.parentElement!;
+        innerComposebox.remove();
+        assertTrue(initialObservers[0]!.disconnected);
+        parent.appendChild(innerComposebox);
+
+        // The resize pending from before disconnect must not emit.
+        mockTimer.tick(100);
+        assertEquals(0, resizeCount);
+
+        const reconnectedObservers = activeObserversFor(carousel);
+        assertEquals(1, reconnectedObservers.length);
+
+        Object.defineProperty(carousel, 'clientHeight', {
+          writable: true,
+          configurable: true,
+          value: 70,
+        });
+        reconnectedObservers[0]!.trigger();
+        mockTimer.tick(100);
+
+        assertEquals(1, resizeCount);
+        assertEquals(
+            '88px',
             innerComposebox.style.getPropertyValue('--carousel-height'));
       });
 });
