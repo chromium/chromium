@@ -499,7 +499,7 @@ std::unique_ptr<net::test_server::HttpResponse> StandardResponse(
                               SnackbarButton(),
                               grey_accessibilityLabel(l10n_util::GetNSString(
                                   IDS_IOS_READING_LIST_SNACKBAR_UNDO_ACTION)),
-                              grey_sufficientlyVisible(), nil)];
+                              nil)];
   // Verify that Page 1 is not in the Reading List.
   OpenReadingList();
   [[EarlGrey selectElementWithMatcher:VisibleReadingListItem(kPage1Title)]

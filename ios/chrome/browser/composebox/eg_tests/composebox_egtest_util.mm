@@ -35,10 +35,8 @@ void OpenComposeboxTabPicker() {
 
   // Tap the plus button.
   [ChromeEarlGrey
-      waitForAndTapButton:grey_allOf(
-                              grey_accessibilityID(
-                                  kComposeboxPlusButtonAccessibilityIdentifier),
-                              grey_sufficientlyVisible(), nil)];
+      waitForAndTapButton:grey_accessibilityID(
+                              kComposeboxPlusButtonAccessibilityIdentifier)];
 
   // Tap the select tabs button.
   id<GREYMatcher> select_tabs_matcher = grey_allOf(

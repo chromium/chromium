@@ -138,18 +138,14 @@ void OpenCoBrowse(const GURL& url) {
 
   // Tap on the plus button to open the menu.
   [ChromeEarlGrey
-      waitForAndTapButton:grey_allOf(
-                              grey_accessibilityID(
-                                  kComposeboxPlusButtonAccessibilityIdentifier),
-                              grey_sufficientlyVisible(), nil)];
+      waitForAndTapButton:grey_accessibilityID(
+                              kComposeboxPlusButtonAccessibilityIdentifier)];
 
   // Tap "Attach current tab" to trigger Co-browse.
   [ChromeEarlGrey
       waitForAndTapButton:
-          grey_allOf(
-              grey_accessibilityID(
-                  kComposeboxAttachCurrentTabActionAccessibilityIdentifier),
-              grey_sufficientlyVisible(), nil)];
+          grey_accessibilityID(
+              kComposeboxAttachCurrentTabActionAccessibilityIdentifier)];
 
   // Wait for the send button to be enabled. Attaching a tab extracts page
   // context and encodes a full-screen snapshot, which can exceed the default
@@ -188,10 +184,8 @@ void VerifySharedTabs(NSArray<NSString*>* expectedTitles,
                       NSArray<NSString*>* absentTitles,
                       BOOL dismissAfterVerification) {
   [ChromeEarlGrey
-      waitForAndTapButton:grey_allOf(
-                              grey_accessibilityID(
-                                  kComposeboxPlusButtonAccessibilityIdentifier),
-                              grey_sufficientlyVisible(), nil)];
+      waitForAndTapButton:grey_accessibilityID(
+                              kComposeboxPlusButtonAccessibilityIdentifier)];
 
   id<GREYMatcher> sharedTabsMenuItem = grey_allOf(
       grey_text(l10n_util::GetNSString(IDS_IOS_COMPOSEBOX_MENU_SHARED_TABS)),
@@ -285,15 +279,12 @@ void VerifySharedTabs(NSArray<NSString*>* expectedTitles,
 // the sheet.
 void RemoveSharedTab(NSString* title) {
   [ChromeEarlGrey
-      waitForAndTapButton:grey_allOf(
-                              grey_accessibilityID(
-                                  kComposeboxPlusButtonAccessibilityIdentifier),
-                              grey_sufficientlyVisible(), nil)];
+      waitForAndTapButton:grey_accessibilityID(
+                              kComposeboxPlusButtonAccessibilityIdentifier)];
 
-  id<GREYMatcher> sharedTabsMenuItem = grey_allOf(
-      grey_text(l10n_util::GetNSString(IDS_IOS_COMPOSEBOX_MENU_SHARED_TABS)),
-      grey_sufficientlyVisible(), nil);
-  [ChromeEarlGrey waitForAndTapButton:sharedTabsMenuItem];
+  [ChromeEarlGrey
+      waitForAndTapButton:grey_text(l10n_util::GetNSString(
+                              IDS_IOS_COMPOSEBOX_MENU_SHARED_TABS))];
 
   id<GREYMatcher> cellMatcher = grey_allOf(
       grey_text(title),

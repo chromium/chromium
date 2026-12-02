@@ -867,21 +867,23 @@ id<GREYAction> grey_longPressWithDuration(base::TimeDelta duration) {
 }
 
 - (void)waitForAndTapButton:(id<GREYMatcher>)button {
+  id<GREYMatcher> visibleButton =
+      grey_allOf(button, grey_sufficientlyVisible(), nil);
   NSString* errorDescription =
-      [NSString stringWithFormat:@"Waiting to tap on button %@", button];
+      [NSString stringWithFormat:@"Waiting to tap on button %@", visibleButton];
   // Perform a tap with a timeout. Occasionally EG doesn't sync up properly to
   // the animations of tab switcher, so it is necessary to poll here.
   // TODO(crbug.com/40672916): Fix the underlying issue in EarlGrey and remove
   // this workaround.
-  GREYCondition* tapButton =
-      [GREYCondition conditionWithName:errorDescription
-                                 block:^BOOL {
-                                   NSError* error;
-                                   [[EarlGrey selectElementWithMatcher:button]
-                                       performAction:grey_tap()
-                                               error:&error];
-                                   return error == nil;
-                                 }];
+  GREYCondition* tapButton = [GREYCondition
+      conditionWithName:errorDescription
+                  block:^BOOL {
+                    NSError* error;
+                    [[EarlGrey selectElementWithMatcher:visibleButton]
+                        performAction:grey_tap()
+                                error:&error];
+                    return error == nil;
+                  }];
   // Wait for the tap. Do not use kDefaultPollInterval here because each
   // iteration actively synthesizes and injects a tap gesture.
   BOOL hasClicked =
