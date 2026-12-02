@@ -35,6 +35,7 @@
 #include "crypto/subtle_passkey.h"
 #include "net/base/hash_value.h"
 #include "net/cert/asn1_util.h"
+#include "net/cert/chrome_root_store_mtc_ca_certificate.h"
 #include "net/cert/ct_objects_extractor.h"
 #include "net/cert/ct_serialization.h"
 #include "net/cert/qwac.h"
@@ -54,6 +55,7 @@
 #include "third_party/boringssl/src/pki/merkle_tree.h"
 #include "third_party/boringssl/src/pki/parse_certificate.h"
 #include "third_party/boringssl/src/pki/parse_values.h"
+#include "third_party/boringssl/src/pki/parsed_certificate.h"
 #include "third_party/boringssl/src/pki/parser.h"
 #include "third_party/boringssl/src/pki/signature_algorithm.h"
 #include "third_party/boringssl/src/pki/trust_store.h"
@@ -1617,15 +1619,6 @@ std::vector<bssl::Subtree> SubtreesForLandmarkRange(
   return {{left_start, mid}, {mid, end}};
 }
 
-//   id-alg-mtcProof OBJECT IDENTIFIER ::= {
-//       iso(1) identified-organization(3) dod(6) internet(1) security(5)
-//       mechanisms(5) pkix(7) algorithms(6) 67 }
-// This is the DER encoding of an AlgorithmIdentifier with the algorithm OID
-// set and the parameters omitted, eg:
-// SEQUENCE { OBJECT_IDENTIFIER { 1.3.6.1.5.5.7.6.67 } }
-constexpr uint8_t kMtcSignatureAlgorithmIdentifierPlants07[] = {
-    0x30, 0x0a, 0x06, 0x08, 0x2b, 0x06, 0x01, 0x05, 0x05, 0x07, 0x06, 0x43};
-
 }  // namespace
 
 // static
@@ -1676,31 +1669,23 @@ class MtcLogBuilder::Data {
 
  private:
   std::vector<uint8_t> GetEncodedIssuerName() const {
-    // TODO(crbug.com/469624806): this is duplicates code in MTCAnchor class
-    // for encoding the log id into the synthetic cert subject. Can we
-    // deduplicate this somehow?
-    bssl::ScopedCBB cbb;
-    CBB subject_seq, subject_set, subject_log;
-
-    CHECK(CBB_init(cbb.get(), 32));
-    CHECK(CBB_add_asn1(cbb.get(), &subject_seq, CBS_ASN1_SEQUENCE));
-    CHECK(CBB_add_asn1(&subject_seq, &subject_set, CBS_ASN1_SET));
-    CHECK(CBB_add_asn1(&subject_set, &subject_log, CBS_ASN1_SEQUENCE));
-
     CHECK_EQ(spec_, SpecVersion::kPlants07);
-    // id-rdna-trustAnchorID OBJECT IDENTIFIER ::= {
-    //     iso(1) identified-organization(3) dod(6) internet(1) security(5)
-    //     mechanisms(5) pkix(7) rdna(25) 3 }
-    static const uint8_t tai_attr_oid[] = {0x2b, 0x06, 0x01, 0x05,
-                                           0x05, 0x07, 0x19, 0x03};
-    CHECK(CBB_add_asn1_element(&subject_log, CBS_ASN1_OBJECT, tai_attr_oid,
-                               sizeof(tai_attr_oid)));
-
-    // The attribute's value is a RELATIVE-OID containing the trust anchor
-    // ID's ASN.1 representation.
-    CHECK(CBBAddAsn1Element(&subject_log, CBS_ASN1_RELATIVE_OID, ca_id_));
-
-    return FinishCBBToVector(cbb.get());
+    // An MTC's issuer is the subject of its MTC CA certificate, which depends
+    // only on the CA ID. The key doesn't matter here, so use a placeholder: an
+    // empty SEQUENCE is the simplest value that BoringSSL accepts. It is not a
+    // valid SubjectPublicKeyInfo, but the certificate is only parsed to read
+    // its subject. Likewise pass an arbitrary SignatureAlgorithm.
+    static constexpr uint8_t kPlaceholderKey[] = {0x30, 0x00};
+    bssl::UniquePtr<CRYPTO_BUFFER> mtc_ca_der =
+        EncodeChromeRootStoreMtcCaCertificate(
+            ca_id_, bssl::SignatureAlgorithm::kEcdsaSha256, kPlaceholderKey,
+            /*pool=*/nullptr);
+    CHECK(mtc_ca_der);
+    auto mtc_ca_cert = bssl::ParsedCertificate::Create(
+        std::move(mtc_ca_der), x509_util::DefaultParseCertificateOptions(),
+        /*errors=*/nullptr);
+    CHECK(mtc_ca_cert);
+    return base::ToVector(mtc_ca_cert->tbs().subject_tlv);
   }
 
   SpecVersion spec_;
@@ -1785,7 +1770,8 @@ std::vector<uint8_t> MtcLogBuilder::MtcLogEntry::BuildTBSCertificate(
 
   // signature            AlgorithmIdentifier,
   CHECK_EQ(spec, SpecVersion::kPlants07);
-  CHECK(CBBAddBytes(&tbs_cert, kMtcSignatureAlgorithmIdentifierPlants07));
+  CHECK(bssl::AddSignatureAlgorithmIdentifier(
+      &tbs_cert, bssl::SignatureAlgorithm::kMtcProof));
 
   CHECK(CBBAddBytes(&tbs_cert, issuer_tlv));
   CHECK(CBBAddBytes(&tbs_cert, validity));
@@ -2055,7 +2041,8 @@ std::optional<std::vector<uint8_t>> MtcLogBuilder::CreateCertificate(
   CHECK(CBBAddBytes(&cert, tbs_cert));
 
   CHECK_EQ(spec_, SpecVersion::kPlants07);
-  CHECK(CBBAddBytes(&cert, kMtcSignatureAlgorithmIdentifierPlants07));
+  CHECK(bssl::AddSignatureAlgorithmIdentifier(
+      &cert, bssl::SignatureAlgorithm::kMtcProof));
 
   CHECK(CBB_add_asn1(&cert, &signature, CBS_ASN1_BITSTRING));
   CHECK(CBB_add_u8(&signature, 0 /* no unused bits */));
