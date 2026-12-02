@@ -53,6 +53,7 @@ source_set("impl") {
     ":page_info",
     "//base",
     "//chrome/browser:browser_process",
+    "//chrome/browser:global_features",
     "//chrome/browser/engagement",
     "//chrome/browser/optimization_guide",
     "//chrome/browser/profiles:profile",
@@ -61,6 +62,7 @@ source_set("impl") {
     "//chrome/browser/ui/hats",
     "//chrome/browser/ui/page_info",
     "//chrome/common:chrome_features",
+    "//components/application_locale_storage",
     "//components/page_info/core",
     "//components/variations/service",
   ]
