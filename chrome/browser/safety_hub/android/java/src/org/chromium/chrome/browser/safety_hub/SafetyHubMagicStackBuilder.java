@@ -47,20 +47,18 @@ public class SafetyHubMagicStackBuilder implements ModuleProviderBuilder {
         mTabModelSelector = tabModelSelector;
         mModalDialogManagerSupplier = modalDialogManagerSupplier;
 
-        recordMetricForMagicStackSettingState();
+        // On a cold start the builder is created before native is initialized, so the metric is
+        // recorded once the activity's profile is available, to read that profile's setting.
+        mProfileProviderSupplier.onAvailable(this::recordMetricForMagicStackSettingState);
     }
 
     /**
-     * Records the metric related to the settings state of the safety hub magic stack module. This
-     * should only be recorded on start up.
+     * Records the metric related to the settings state of the safety hub magic stack module, for
+     * the activity's original profile, once that profile is available.
      */
-    private void recordMetricForMagicStackSettingState() {
-        // On a cold start this runs before native is initialized, when there is no profile yet.
-        // When the activity is recreated after native is initialized, its profile is already set.
-        ProfileProvider profileProvider = mProfileProviderSupplier.get();
-        Profile profile = profileProvider == null ? null : profileProvider.getOriginalProfile();
+    private void recordMetricForMagicStackSettingState(ProfileProvider profileProvider) {
         boolean magicStackModuleEnabled =
-                HomeModulesConfigManager.getForProfile(profile)
+                HomeModulesConfigManager.getForProfile(profileProvider.getOriginalProfile())
                         .getPrefModuleTypeEnabled(ModuleType.SAFETY_HUB);
         RecordHistogram.recordBooleanHistogram(
                 "Settings.SafetyHub.MagicStack.StateOnStartup", magicStackModuleEnabled);

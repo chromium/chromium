@@ -19,6 +19,7 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.RuntimeEnvironment;
+import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.supplier.OneshotSupplierImpl;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -35,10 +36,13 @@ import org.chromium.ui.modaldialog.ModalDialogManager;
 
 /** Unit tests for {@link SafetyHubMagicStackBuilder}. */
 @RunWith(BaseRobolectricTestRunner.class)
-// Makes HomeModulesConfigManager per profile, so that a null profile can't be passed after native
-// is initialized.
+// Makes HomeModulesConfigManager per profile, so that the tests check the setting of the activity's
+// original profile.
 @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
 public class SafetyHubMagicStackBuilderTest {
+    private static final String STARTUP_STATE_HISTOGRAM =
+            "Settings.SafetyHub.MagicStack.StateOnStartup";
+
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
     @Mock private Profile mProfile;
@@ -73,28 +77,36 @@ public class SafetyHubMagicStackBuilderTest {
     }
 
     @Test
-    public void testRecordsStartupStateBeforeNative() {
-        testRecordsStartupStateImpl(/* hasProfileProvider= */ false);
+    public void testRecordsStartupStateOnceProfileIsAvailable() {
+        testRecordsStartupStateImpl(/* isProfileAvailableFirst= */ false);
     }
 
     @Test
-    public void testRecordsStartupStateWithProfile() {
-        testRecordsStartupStateImpl(/* hasProfileProvider= */ true);
+    public void testRecordsStartupStateWhenProfileIsAlreadyAvailable() {
+        testRecordsStartupStateImpl(/* isProfileAvailableFirst= */ true);
     }
 
-    private void testRecordsStartupStateImpl(boolean hasProfileProvider) {
-        if (hasProfileProvider) {
-            // As when the activity is recreated after native is initialized.
-            ProfileManager.onProfileAdded(mProfile);
-            mProfileProviderSupplier.set(mProfileProvider);
+    private void testRecordsStartupStateImpl(boolean isProfileAvailableFirst) {
+        if (!isProfileAvailableFirst) {
+            // As on a cold start, where the builder is created before native is initialized.
+            HistogramWatcher noRecordsWatcher =
+                    HistogramWatcher.newBuilder().expectNoRecords(STARTUP_STATE_HISTOGRAM).build();
+            createBuilder();
+            ShadowLooper.idleMainLooper();
+            noRecordsWatcher.assertExpected();
         }
-        HomeModulesConfigManager.getForProfile(hasProfileProvider ? mProfile : null)
+        ProfileManager.onProfileAdded(mProfile);
+        HomeModulesConfigManager.getForProfile(mProfile)
                 .setPrefModuleTypeEnabled(ModuleType.SAFETY_HUB, false);
         HistogramWatcher histogramWatcher =
-                HistogramWatcher.newSingleRecordWatcher(
-                        "Settings.SafetyHub.MagicStack.StateOnStartup", false);
+                HistogramWatcher.newSingleRecordWatcher(STARTUP_STATE_HISTOGRAM, false);
 
-        createBuilder();
+        mProfileProviderSupplier.set(mProfileProvider);
+        if (isProfileAvailableFirst) {
+            // As when the activity is recreated after native is initialized.
+            createBuilder();
+        }
+        ShadowLooper.idleMainLooper();
 
         histogramWatcher.assertExpected();
     }

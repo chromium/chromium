@@ -831,13 +831,18 @@ Regular profiles start at bucket 1. Incognito profiles count towards the origina
 </histogram>
 
 <histogram name="Settings.SafetyHub.MagicStack.StateOnStartup"
-    enum="BooleanEnabled" expires_after="2026-04-05">
+    enum="BooleanEnabled" expires_after="2027-06-06">
   <owner>fsenra@google.com</owner>
   <owner>chrome-browser-privacy-team@google.com</owner>
   <summary>
     Captures the user preference for whether the Safety Hub Magic Stack module
-    is enabled. Recorded when the SafetyHubMagicStackBuilder is created on
-    browser start up. Android-only.
+    is enabled, for the original (non-incognito) profile of a tabbed activity.
+    Recorded once each time a tabbed activity is created or recreated, once the
+    activity's profile is available, i.e. after native is initialized. Not
+    recorded if the activity is destroyed before then. Android-only.
+
+    Warning: this histogram was expired from 2026-04-05 to M161; data may be
+    missing.
   </summary>
 </histogram>
 
