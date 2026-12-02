@@ -18,14 +18,10 @@ public class DownloadManagerUiConfigHelper {
 
     /** Creates a {@link DownloadManagerUiConfig.Builder} based on feature flags. */
     public static DownloadManagerUiConfig.Builder fromFlags(Context context) {
-        boolean showDangerousItems =
-                ChromeFeatureList.sMaliciousApkDownloadCheck.isEnabled()
-                        && !ChromeFeatureList.sMaliciousApkDownloadCheckTelemetryOnly.getValue();
         boolean showBlockedSensitiveItems =
                 ChromeFeatureList.isEnabled(ChromeFeatureList.SHOW_BLOCKED_SENSITIVE_DOWNLOAD);
         boolean isLff = DeviceFormFactor.isNonMultiDisplayContextOnTablet(context);
         return new DownloadManagerUiConfig.Builder(context)
-                .setShowDangerousItems(showDangerousItems)
                 .setSupportsGrouping(true)
                 .setInlineSearchBar(isLff)
                 .setAutoFocusSearchBox(isLff && DeviceInput.supportsKeyboard(context))

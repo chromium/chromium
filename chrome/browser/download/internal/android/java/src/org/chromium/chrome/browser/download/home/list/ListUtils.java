@@ -136,9 +136,8 @@ public class ListUtils {
         }
 
         if (item instanceof OfflineItemListItem offlineItem) {
-            if (config.showDangerousItems
-                    && DownloadUtils.shouldDisplayDownloadAsDangerous(
-                            offlineItem.item.dangerType, offlineItem.item.state)) {
+            if (DownloadUtils.shouldDisplayDownloadAsDangerous(
+                    offlineItem.item.dangerType, offlineItem.item.state)) {
                 // Dangerous UI is handled by GenericViewHolder.
                 return ViewType.GENERIC;
             }

@@ -83,13 +83,6 @@ public class DownloadMessageUiControllerTest {
                 });
     }
 
-    public void enableDangerousDownloadMessage() {
-        FeatureOverrides.newBuilder()
-                .enable(ChromeFeatureList.MALICIOUS_APK_DOWNLOAD_CHECK)
-                .param(ChromeFeatureList.sMaliciousApkDownloadCheckTelemetryOnly.getName(), false)
-                .apply();
-    }
-
     /** Satisfies both conditions of {@link DownloadFeatures#isDownloadToolbarButtonEnabled()}. */
     public void enableDownloadToolbarButton() {
         FeatureOverrides.newBuilder()
@@ -290,7 +283,6 @@ public class DownloadMessageUiControllerTest {
     @SmallTest
     @Feature({"Download"})
     public void testToolbarButtonEnabled_stillShowsDangerousMessage() {
-        enableDangerousDownloadMessage();
         enableDownloadToolbarButton();
         OfflineItem item = createOfflineItem(OfflineItemState.IN_PROGRESS);
         mTestController.onItemUpdated(item);
@@ -497,7 +489,6 @@ public class DownloadMessageUiControllerTest {
     @SmallTest
     @Feature({"Download"})
     public void testSingleOfflineItemDangerous() {
-        enableDangerousDownloadMessage();
         OfflineItem item = createOfflineItem(OfflineItemState.IN_PROGRESS);
         mTestController.onItemUpdated(item);
         mTestController.verify(MESSAGE_DOWNLOADING_FILE, DESCRIPTION_DOWNLOADING);
@@ -511,7 +502,6 @@ public class DownloadMessageUiControllerTest {
     @SmallTest
     @Feature({"Download"})
     public void testMultipleOfflineItemDangerous() {
-        enableDangerousDownloadMessage();
         OfflineItem item = createOfflineItem(OfflineItemState.IN_PROGRESS);
         OfflineItem item2 = createOfflineItem(OfflineItemState.IN_PROGRESS);
         mTestController.onItemUpdated(item);
@@ -533,7 +523,6 @@ public class DownloadMessageUiControllerTest {
     @SmallTest
     @Feature({"Download"})
     public void testTwoOfflineItemDangerousThenValidateOne() {
-        enableDangerousDownloadMessage();
         OfflineItem item = createOfflineItem(OfflineItemState.IN_PROGRESS);
         OfflineItem item2 = createOfflineItem(OfflineItemState.IN_PROGRESS);
         mTestController.onItemUpdated(item);
@@ -562,7 +551,6 @@ public class DownloadMessageUiControllerTest {
     @SmallTest
     @Feature({"Download"})
     public void testMultipleOfflineItemCompleteAndDangerous() {
-        enableDangerousDownloadMessage();
         OfflineItem item = createOfflineItem(OfflineItemState.IN_PROGRESS);
         mTestController.onItemUpdated(item);
         mTestController.verify(MESSAGE_DOWNLOADING_FILE, DESCRIPTION_DOWNLOADING);
@@ -664,7 +652,6 @@ public class DownloadMessageUiControllerTest {
     @SmallTest
     @Feature({"Download"})
     public void testCancelledItemWillClearDangerousItems() {
-        enableDangerousDownloadMessage();
         OfflineItem item = createOfflineItem(OfflineItemState.IN_PROGRESS);
         mTestController.onItemUpdated(item);
         mTestController.verify(MESSAGE_DOWNLOADING_FILE, DESCRIPTION_DOWNLOADING);
@@ -712,7 +699,6 @@ public class DownloadMessageUiControllerTest {
     @SmallTest
     @Feature({"Download"})
     public void testCompleteDangerousComplete() {
-        enableDangerousDownloadMessage();
         OfflineItem item1 = createOfflineItem(OfflineItemState.COMPLETE);
         mTestController.onItemUpdated(item1);
         mTestController.verify(MESSAGE_SINGLE_DOWNLOAD_COMPLETE, DESCRIPTION_DOWNLOAD_COMPLETE);
@@ -758,7 +744,6 @@ public class DownloadMessageUiControllerTest {
     @SmallTest
     @Feature({"Download"})
     public void testDangerousFailedDangerous() {
-        enableDangerousDownloadMessage();
         OfflineItem item1 = createOfflineItem(OfflineItemState.IN_PROGRESS);
         mTestController.onItemUpdated(item1);
         mTestController.verify(MESSAGE_DOWNLOADING_FILE, DESCRIPTION_DOWNLOADING);
@@ -787,7 +772,6 @@ public class DownloadMessageUiControllerTest {
     @SmallTest
     @Feature({"Download"})
     public void testPendingAndDangerousAndPendingAndDangerous() {
-        enableDangerousDownloadMessage();
         OfflineItem item1 = createOfflineItem(OfflineItemState.PENDING);
         mTestController.onItemUpdated(item1);
         mTestController.verify(MESSAGE_DOWNLOAD_PENDING, null);
@@ -830,7 +814,6 @@ public class DownloadMessageUiControllerTest {
     @SmallTest
     @Feature({"Download"})
     public void testPendingAndDangerousAndPendingThenImmediatelyDangerous() {
-        enableDangerousDownloadMessage();
         OfflineItem item1 = createOfflineItem(OfflineItemState.PENDING);
         mTestController.onItemUpdated(item1);
         mTestController.verify(MESSAGE_DOWNLOAD_PENDING, null);
@@ -930,7 +913,6 @@ public class DownloadMessageUiControllerTest {
     @SmallTest
     @Feature({"Download"})
     public void testValidatedAfterDangerousShowsUpImmediately() {
-        enableDangerousDownloadMessage();
         OfflineItem item = createOfflineItem(OfflineItemState.IN_PROGRESS);
         mTestController.onItemUpdated(item);
         mTestController.verify(MESSAGE_DOWNLOADING_FILE, DESCRIPTION_DOWNLOADING);
@@ -947,7 +929,6 @@ public class DownloadMessageUiControllerTest {
     @SmallTest
     @Feature({"Download"})
     public void testProgressAndCompleteAndDangerousValidatedComplete() {
-        enableDangerousDownloadMessage();
         OfflineItem item1 = createOfflineItem(OfflineItemState.IN_PROGRESS);
         mTestController.onItemUpdated(item1);
         mTestController.verify(MESSAGE_DOWNLOADING_FILE, DESCRIPTION_DOWNLOADING);
@@ -1073,7 +1054,6 @@ public class DownloadMessageUiControllerTest {
     @SmallTest
     @Feature({"Download"})
     public void testNullMessageDispatcherDuringDangerousResultAllowsImmediateValidation() {
-        enableDangerousDownloadMessage();
         OfflineItem item = createOfflineItem(OfflineItemState.IN_PROGRESS);
         mTestController.onItemUpdated(item);
         mTestController.verify(MESSAGE_DOWNLOADING_FILE, DESCRIPTION_DOWNLOADING);

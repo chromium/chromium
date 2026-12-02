@@ -59,12 +59,6 @@ public class DownloadManagerUiConfig {
     public final boolean startWithPrefetchedContent;
 
     /**
-     * Whether or not items with a Dangerous verdict from Safe Browsing should be shown with warning
-     * text/icon in the list.
-     */
-    public final boolean showDangerousItems;
-
-    /**
      * Whether or not items with blocked sentive content verdict from Safe Browsing should be shown
      * with warning text/icon in the list.
      */
@@ -93,7 +87,6 @@ public class DownloadManagerUiConfig {
         supportsGrouping = builder.mSupportsGrouping;
         showPaginationHeaders = builder.mShowPaginationHeaders;
         startWithPrefetchedContent = builder.mStartWithPrefetchedContent;
-        showDangerousItems = builder.mShowDangerousItems;
         inlineSearchBar = builder.mInlineSearchBar;
         autoFocusSearchBox = builder.mAutoFocusSearchBox;
         edgeToEdgePadAdjusterGenerator = builder.mEdgeToEdgePadAdjusterGenerator;
@@ -115,7 +108,6 @@ public class DownloadManagerUiConfig {
         private boolean mSupportsGrouping;
         private boolean mShowPaginationHeaders;
         private boolean mStartWithPrefetchedContent;
-        private boolean mShowDangerousItems;
         private boolean mShowBlockedSensitiveItems;
         private @Nullable Function<View, EdgeToEdgePadAdjuster> mEdgeToEdgePadAdjusterGenerator;
         private boolean mInlineSearchBar;
@@ -172,11 +164,6 @@ public class DownloadManagerUiConfig {
 
         public Builder setStartWithPrefetchedContent(boolean startWithPrefetchedContent) {
             mStartWithPrefetchedContent = startWithPrefetchedContent;
-            return this;
-        }
-
-        public Builder setShowDangerousItems(boolean showDangerousItems) {
-            mShowDangerousItems = showDangerousItems;
             return this;
         }
 

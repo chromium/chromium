@@ -1286,10 +1286,6 @@ public class DownloadMessageUiControllerImpl implements DownloadMessageUiControl
      */
     private static boolean shouldDisplayItemAsDangerousInMessage(@Nullable OfflineItem item) {
         if (item == null) return false;
-        boolean featureEnabled =
-                ChromeFeatureList.sMaliciousApkDownloadCheck.isEnabled()
-                        && !ChromeFeatureList.sMaliciousApkDownloadCheckTelemetryOnly.getValue();
-        return featureEnabled
-                && DownloadUtils.shouldDisplayDownloadAsDangerous(item.dangerType, item.state);
+        return DownloadUtils.shouldDisplayDownloadAsDangerous(item.dangerType, item.state);
     }
 }

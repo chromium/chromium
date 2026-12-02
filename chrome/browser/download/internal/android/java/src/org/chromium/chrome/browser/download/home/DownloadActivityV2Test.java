@@ -219,14 +219,10 @@ public class DownloadActivityV2Test {
     }
 
     private void setUpUi() {
-        setUpUi(
-                /* showDangerousItems= */ false,
-                /* inlineSearchBar= */ false,
-                /* autoFocusSearchBox= */ false);
+        setUpUi(/* inlineSearchBar= */ false, /* autoFocusSearchBox= */ false);
     }
 
-    private void setUpUi(
-            boolean showDangerousItems, boolean inlineSearchBar, boolean autoFocusSearchBox) {
+    private void setUpUi(boolean inlineSearchBar, boolean autoFocusSearchBox) {
         // Initialize this here to avoid "wrong thread" assertion.
         ThreadUtils.runOnUiThreadBlocking(
                 () -> mEdgeToEdgeSupplier = ObservableSuppliers.createMonotonic());
@@ -235,7 +231,6 @@ public class DownloadActivityV2Test {
                 DownloadManagerUiConfigHelper.fromFlags(sActivity)
                         .setOtrProfileId(null)
                         .setIsSeparateActivity(true)
-                        .setShowDangerousItems(showDangerousItems)
                         .setInlineSearchBar(inlineSearchBar)
                         .setAutoFocusSearchBox(autoFocusSearchBox)
                         .setEdgeToEdgePadAdjusterGenerator(
@@ -463,13 +458,7 @@ public class DownloadActivityV2Test {
     @Test
     @MediumTest
     public void testAddRemoveDangerousItem() throws Exception {
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    setUpUi(
-                            /* showDangerousItems= */ true,
-                            /* inlineSearchBar= */ false,
-                            /* autoFocusSearchBox= */ false);
-                });
+        ThreadUtils.runOnUiThreadBlocking(() -> setUpUi());
 
         String storageHeaderText = "Using 1.12 KB of";
         onView(withText(containsString(storageHeaderText))).check(matches(isDisplayed()));
@@ -502,45 +491,10 @@ public class DownloadActivityV2Test {
 
     @Test
     @MediumTest
-    public void testDangerousItemNotShownDueToConfig() throws Exception {
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    setUpUi(
-                            /* showDangerousItems= */ false,
-                            /* inlineSearchBar= */ false,
-                            /* autoFocusSearchBox= */ false);
-                });
-
-        String storageHeaderText = "Using 1.12 KB of";
-        onView(withText(containsString(storageHeaderText))).check(matches(isDisplayed()));
-
-        // Attempt to add a dangerous item. The new item should not be visible because the config
-        // does not specify showDangerousItems.
-        ContentId dangerousItemId = setUpDangerousItem();
-        onView(withText("dangerous")).check(doesNotExist());
-        onView(withText(containsString("Using 1.12 KB of"))).check(matches(isDisplayed()));
-        onView(withText(containsString("Dangerous download blocked"))).check(doesNotExist());
-
-        // Delete the item. Nothing should change because it was never displayed.
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> mStubbedOfflineContentProvider.removeItem(dangerousItemId));
-        onView(withText("dangerous")).check(doesNotExist());
-        onView(withText(containsString("Using 1.12 KB of"))).check(matches(isDisplayed()));
-        onView(withText(containsString("Dangerous download blocked"))).check(doesNotExist());
-    }
-
-    @Test
-    @MediumTest
     @DisabledTest(message = "crbug.com/427410747")
     @DisableIf.Device(DeviceFormFactor.DESKTOP_FREEFORM) // crbug.com/479879586
     public void testDeleteDangerousUsingMenu() throws Exception {
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    setUpUi(
-                            /* showDangerousItems= */ true,
-                            /* inlineSearchBar= */ false,
-                            /* autoFocusSearchBox= */ false);
-                });
+        ThreadUtils.runOnUiThreadBlocking(() -> setUpUi());
 
         // Add a dangerous item.
         setUpDangerousItem();
@@ -564,13 +518,7 @@ public class DownloadActivityV2Test {
     @DisabledTest(message = "crbug.com/427410747")
     @DisableIf.Device(DeviceFormFactor.DESKTOP_FREEFORM) // crbug.com/479879586
     public void testDeleteDangerousUsingSelection() throws Exception {
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    setUpUi(
-                            /* showDangerousItems= */ true,
-                            /* inlineSearchBar= */ false,
-                            /* autoFocusSearchBox= */ false);
-                });
+        ThreadUtils.runOnUiThreadBlocking(() -> setUpUi());
 
         // Add a dangerous item.
         setUpDangerousItem();
@@ -597,13 +545,7 @@ public class DownloadActivityV2Test {
     @Test
     @MediumTest
     public void testBypassDangerousWarning() throws Exception {
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    setUpUi(
-                            /* showDangerousItems= */ true,
-                            /* inlineSearchBar= */ false,
-                            /* autoFocusSearchBox= */ false);
-                });
+        ThreadUtils.runOnUiThreadBlocking(() -> setUpUi());
 
         String storageHeaderText = "Using 1.12 KB of";
         onView(withText(containsString(storageHeaderText))).check(matches(isDisplayed()));
@@ -640,13 +582,7 @@ public class DownloadActivityV2Test {
     @MediumTest
     @DisabledTest(message = "crbug.com/423066352")
     public void testWarningBypassDialogLearnMore() throws Exception {
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    setUpUi(
-                            /* showDangerousItems= */ true,
-                            /* inlineSearchBar= */ false,
-                            /* autoFocusSearchBox= */ false);
-                });
+        ThreadUtils.runOnUiThreadBlocking(() -> setUpUi());
 
         // Add a dangerous item.
         setUpDangerousItem();
@@ -935,12 +871,7 @@ public class DownloadActivityV2Test {
     @MediumTest
     public void testDownloadsFocus() throws Exception {
         ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    setUpUi(
-                            /* showDangerousItems= */ false,
-                            /* inlineSearchBar= */ true,
-                            /* autoFocusSearchBox= */ true);
-                });
+                () -> setUpUi(/* inlineSearchBar= */ true, /* autoFocusSearchBox= */ true));
 
         onView(withText("Downloads")).check(matches(isDisplayed()));
         // Check the search field is displayed

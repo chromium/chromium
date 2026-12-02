@@ -25,12 +25,9 @@ import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.Callback;
 import org.chromium.base.test.BaseRobolectricTestRunner;
-import org.chromium.base.test.util.Features.DisableFeatures;
-import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.download.R;
 import org.chromium.chrome.browser.download.dialogs.DangerousDownloadDialog.DangerousDownloadDialogEvent;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.ui.modaldialog.DialogDismissalCause;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 import org.chromium.ui.modaldialog.ModalDialogProperties;
@@ -58,7 +55,6 @@ public class DangerousDownloadDialogTest {
     }
 
     @Test
-    @EnableFeatures(ChromeFeatureList.MALICIOUS_APK_DOWNLOAD_CHECK)
     public void testDialogProperties_dangerous() {
         createAndShowDialog(/* isDangerous= */ true);
 
@@ -83,7 +79,6 @@ public class DangerousDownloadDialogTest {
     }
 
     @Test
-    @EnableFeatures(ChromeFeatureList.MALICIOUS_APK_DOWNLOAD_CHECK)
     public void testDialogProperties_nonDangerous() {
         createAndShowDialog(/* isDangerous= */ false);
 
@@ -102,7 +97,6 @@ public class DangerousDownloadDialogTest {
     }
 
     @Test
-    @EnableFeatures(ChromeFeatureList.MALICIOUS_APK_DOWNLOAD_CHECK)
     public void testPositiveButton_acceptsDownload() {
         createAndShowDialog(/* isDangerous= */ true);
         ModalDialogProperties.Controller dialogController =
@@ -120,7 +114,6 @@ public class DangerousDownloadDialogTest {
     }
 
     @Test
-    @EnableFeatures(ChromeFeatureList.MALICIOUS_APK_DOWNLOAD_CHECK)
     public void testNegativeButton_cancelsDownload() {
         createAndShowDialog(/* isDangerous= */ true);
         ModalDialogProperties.Controller dialogController =
@@ -134,7 +127,6 @@ public class DangerousDownloadDialogTest {
     }
 
     @Test
-    @EnableFeatures(ChromeFeatureList.MALICIOUS_APK_DOWNLOAD_CHECK)
     public void testDismissal_lifecycleOrTabSwitched_reportsDismiss() {
         createAndShowDialog(/* isDangerous= */ true);
         ModalDialogProperties.Controller dialogController =
@@ -157,7 +149,6 @@ public class DangerousDownloadDialogTest {
     }
 
     @Test
-    @EnableFeatures(ChromeFeatureList.MALICIOUS_APK_DOWNLOAD_CHECK)
     public void testDismiss_programmaticDismissal_doesNotInvokeCallback() {
         createAndShowDialog(/* isDangerous= */ true);
         ModalDialogProperties.Controller dialogController =
@@ -183,7 +174,6 @@ public class DangerousDownloadDialogTest {
     }
 
     @Test
-    @EnableFeatures(ChromeFeatureList.MALICIOUS_APK_DOWNLOAD_CHECK)
     public void testDialogMessageParagraphs_withDomainAndSize() {
         mDialog = new DangerousDownloadDialog();
         mDialog.show(
@@ -208,7 +198,6 @@ public class DangerousDownloadDialogTest {
     }
 
     @Test
-    @EnableFeatures(ChromeFeatureList.MALICIOUS_APK_DOWNLOAD_CHECK)
     public void testDialogMessageParagraphs_withoutDomain() {
         mDialog = new DangerousDownloadDialog();
         mDialog.show(
@@ -248,11 +237,5 @@ public class DangerousDownloadDialogTest {
         verify(mModalDialogManager)
                 .showDialog(captor.capture(), eq(ModalDialogManager.ModalDialogType.APP));
         mModalDialogModel = captor.getValue();
-    }
-
-    @Test
-    @DisableFeatures(ChromeFeatureList.MALICIOUS_APK_DOWNLOAD_CHECK)
-    public void testShowDialog_featureDisabled_usesAppDialogType() {
-        createAndShowDialog(/* isDangerous= */ true);
     }
 }
