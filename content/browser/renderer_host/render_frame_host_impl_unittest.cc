@@ -6,6 +6,7 @@
 
 #include <memory>
 
+#include "base/functional/callback_helpers.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/bind.h"
@@ -16,8 +17,10 @@
 #include "components/input/timeout_monitor.h"
 #include "components/ukm/test_ukm_recorder.h"
 #include "content/browser/bad_message.h"
+#include "content/browser/loader/keep_alive_url_loader_service.h"
 #include "content/browser/renderer_host/ipc_utils.h"
 #include "content/browser/renderer_host/navigation_controller_impl.h"
+#include "content/browser/renderer_host/navigation_request.h"
 #include "content/browser/renderer_host/render_frame_host_manager.h"
 #include "content/browser/renderer_host/render_widget_host_impl.h"
 #include "content/browser/site_instance_impl.h"
@@ -28,6 +31,9 @@
 #include "content/public/browser/shared_cors_origin_access_list.h"
 #include "content/public/browser/storage_partition.h"
 #include "content/public/browser/web_contents_delegate.h"
+#include "content/public/browser/web_ui_controller.h"
+#include "content/public/browser/webui_config.h"
+#include "content/public/browser/webui_config_map.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/back_forward_cache_util.h"
 #include "content/public/test/fake_local_frame.h"
@@ -53,11 +59,14 @@
 #include "net/cookies/site_for_cookies.h"
 #include "services/network/public/cpp/connection_allowlist.h"
 #include "services/network/public/cpp/cors/origin_access_list.h"
+#include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "services/network/public/mojom/cors.mojom.h"
 #include "services/network/public/mojom/cors_origin_pattern.mojom.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/features_generated.h"
+#include "third_party/blink/public/common/loader/url_loader_factory_bundle.h"
 #include "third_party/blink/public/common/runtime_feature_state/runtime_feature_state_context.h"
 #include "third_party/blink/public/common/runtime_feature_state/runtime_feature_state_read_context.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
@@ -2400,6 +2409,108 @@ TEST_F(RenderFrameHostImplTest, MediaMetricsUseUserBrowserContext) {
     ReportEncryptedPlayback(main_test_rfh(), histograms);
     histograms.ExpectUniqueSample("Media.EME.IsIncognito", true, 1);
   }
+}
+
+namespace {
+
+class BypassRedirectChecksContentBrowserClient : public ContentBrowserClient {
+ public:
+  void WillCreateURLLoaderFactory(
+      BrowserContext* browser_context,
+      RenderFrameHost* frame,
+      int render_process_id,
+      URLLoaderFactoryType type,
+      const url::Origin& request_initiator,
+      const net::IsolationInfo& isolation_info,
+      std::optional<int64_t> navigation_id,
+      ukm::SourceIdObj ukm_source_id,
+      network::URLLoaderFactoryBuilder& factory_builder,
+      mojo::PendingRemote<network::mojom::TrustedURLLoaderHeaderClient>*
+          header_client,
+      bool* bypass_redirect_checks,
+      bool* disable_secure_dns,
+      network::mojom::URLLoaderFactoryOverridePtr* factory_override,
+      scoped_refptr<base::SequencedTaskRunner> navigation_response_task_runner,
+      bool is_for_network_service) override {
+    if (type == URLLoaderFactoryType::kDocumentSubResource &&
+        bypass_redirect_checks) {
+      *bypass_redirect_checks = true;
+    }
+  }
+};
+
+}  // namespace
+
+TEST_F(RenderFrameHostImplTest,
+       CommitNavigationReusesSubresourceBundlePreservesBypassRedirectChecks) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeaturesAndParameters(
+      {{features::kReduceMojoURLLoaderFactoryCloning,
+        {{"UseLazyURLLoaderFactoryForSubresourceProxying", "true"}}},
+       {blink::features::kKeepAliveInBrowserMigration, {}}},
+      {});
+
+  BypassRedirectChecksContentBrowserClient browser_client;
+  ScopedContentBrowserClientSetting browser_client_setting(&browser_client);
+
+  auto navigation = NavigationSimulator::CreateBrowserInitiated(
+      GURL("https://example.com/"), contents());
+  navigation->ReadyToCommit();
+
+  auto* navigation_request =
+      static_cast<NavigationRequest*>(navigation->GetNavigationHandle());
+  base::WeakPtr<KeepAliveURLLoaderService::FactoryContext> factory_context =
+      navigation_request->keep_alive_url_loader_factory_context();
+  ASSERT_TRUE(factory_context);
+  ASSERT_TRUE(factory_context->factory);
+  EXPECT_TRUE(factory_context->factory->BypassRedirectChecks());
+
+  navigation->Commit();
+}
+
+TEST_F(RenderFrameHostImplTest,
+       CommitNavigationWebUIStripsLocalResourceLoaderConfigFromProxyingBundle) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeaturesAndParameters(
+      {{features::kReduceMojoURLLoaderFactoryCloning,
+        {{"UseLazyURLLoaderFactoryForSubresourceProxying", "true"}}},
+       {features::kWebUIInProcessResourceLoading, {}},
+       {blink::features::kKeepAliveInBrowserMigration, {}}},
+      // Explicitly disable the WebUI optimization flag to prove bundle-reuse
+      // stripping does not depend on it.
+      {features::kWebUIOptimizeLocalResourceLoaderConfig});
+
+  const GURL kWebUIUrl("chrome://test-webui/");
+  WebUIConfigMap::GetInstance().AddWebUIConfig(
+      std::make_unique<DefaultWebUIConfig<WebUIController>>("chrome",
+                                                            "test-webui"));
+  base::ScopedClosureRunner cleanup_config(base::BindLambdaForTesting(
+      [&]() { WebUIConfigMap::GetInstance().RemoveConfig(kWebUIUrl); }));
+
+  auto navigation =
+      NavigationSimulator::CreateBrowserInitiated(kWebUIUrl, contents());
+  navigation->ReadyToCommit();
+
+  auto* navigation_request =
+      static_cast<NavigationRequest*>(navigation->GetNavigationHandle());
+  // Positive control: confirm this WebUI commit actually populated
+  // `local_resource_loader_config_` on the committing RenderFrameHostImpl.
+  ASSERT_TRUE(navigation_request->GetRenderFrameHost()
+                  ->local_resource_loader_config_for_testing());
+
+  base::WeakPtr<KeepAliveURLLoaderService::FactoryContext> factory_context =
+      navigation_request->keep_alive_url_loader_factory_context();
+  ASSERT_TRUE(factory_context);
+  ASSERT_TRUE(factory_context->factory);
+
+  std::unique_ptr<network::PendingSharedURLLoaderFactory> pending_clone =
+      factory_context->factory->Clone();
+  ASSERT_TRUE(pending_clone);
+  auto* pending_bundle =
+      static_cast<blink::PendingURLLoaderFactoryBundle*>(pending_clone.get());
+  EXPECT_FALSE(pending_bundle->local_resource_loader_config());
+
+  navigation->Commit();
 }
 
 }  // namespace content

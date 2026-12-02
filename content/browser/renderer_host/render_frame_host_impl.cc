@@ -194,7 +194,6 @@
 #include "content/common/features.h"
 #include "content/common/frame.mojom.h"
 #include "content/common/frame_messages.mojom.h"
-#include "content/common/lazy_shared_url_loader_factory.h"
 #include "content/common/navigation_client.mojom.h"
 #include "content/common/navigation_params_utils.h"
 #include "content/public/browser/active_url_message_filter.h"
@@ -13538,42 +13537,41 @@ void RenderFrameHostImpl::CommitNavigation(
         subresource_proxying_factory_bundle;
     if (subresource_loader_factories) {
       base::ElapsedTimer subresource_proxying_timer;
-      // `PendingURLLoaderFactoryBundle::CreateFactory()` ignores
+      const bool reuse_bundle_for_subresource_proxying =
+          base::FeatureList::IsEnabled(
+              features::kReduceMojoURLLoaderFactoryCloning) &&
+          features::kUseLazyURLLoaderFactoryForSubresourceProxying.Get();
+      // `PendingURLLoaderFactoryBundle::CreateFactory()` drops
       // `local_resource_loader_config`, so
-      // `subresource_proxying_factory_bundle` does not use it. Move
-      // `local_resource_loader_config` out before constructing and cloning
-      // `bundle` so we do not deep-clone the entire WebUI resource map and
-      // generated CSS strings twice here.
-      const bool optimize_local_resource_config = base::FeatureList::IsEnabled(
-          features::kWebUIOptimizeLocalResourceLoaderConfig);
+      // `subresource_proxying_factory_bundle` never uses it. Move it out before
+      // constructing `bundle` both to avoid deep-cloning the WebUI resource map
+      // and so reusing `bundle` directly below never retains it in the browser
+      // process when `kWebUIOptimizeLocalResourceLoaderConfig` is disabled.
+      const bool move_local_resource_config_out =
+          reuse_bundle_for_subresource_proxying ||
+          base::FeatureList::IsEnabled(
+              features::kWebUIOptimizeLocalResourceLoaderConfig);
       blink::mojom::LocalResourceLoaderConfigPtr local_resource_loader_config;
-      if (optimize_local_resource_config) {
+      if (move_local_resource_config_out) {
         local_resource_loader_config = std::move(
             subresource_loader_factories->local_resource_loader_config());
       }
-      // Clone the factory bundle for prefetch.
+      // Clone the factory bundle for the renderer.
       auto bundle = base::MakeRefCounted<blink::URLLoaderFactoryBundle>(
           std::move(subresource_loader_factories));
       subresource_loader_factories = CloneFactoryBundle(bundle);
-      if (optimize_local_resource_config) {
+      if (move_local_resource_config_out) {
         subresource_loader_factories->set_local_resource_loader_config(
             std::move(local_resource_loader_config));
       }
 
-      if (base::FeatureList::IsEnabled(
-              features::kReduceMojoURLLoaderFactoryCloning) &&
-          features::kUseLazyURLLoaderFactoryForSubresourceProxying.Get()) {
-        subresource_proxying_factory_bundle =
-            network::SharedURLLoaderFactory::Create(
-                std::make_unique<content::LazyPendingSharedURLLoaderFactory>(
-                    GetUIThreadTaskRunner({}),
-                    base::BindRepeating(
-                        [](scoped_refptr<blink::URLLoaderFactoryBundle> b)
-                            -> std::unique_ptr<
-                                network::PendingSharedURLLoaderFactory> {
-                          return CloneFactoryBundle(b);
-                        },
-                        bundle)));
+      if (reuse_bundle_for_subresource_proxying) {
+        // `bundle` is already a UI-thread `SharedURLLoaderFactory` with its
+        // `local_resource_loader_config_` stripped above, and all consumers
+        // (`SubresourceProxyingURLLoaderService`, `KeepAliveURLLoaderService`)
+        // run on the UI thread without mutating it. Moving `bundle` directly
+        // eliminates a second `CloneFactoryBundle()`.
+        subresource_proxying_factory_bundle = std::move(bundle);
       } else {
         subresource_proxying_factory_bundle =
             network::SharedURLLoaderFactory::Create(CloneFactoryBundle(bundle));

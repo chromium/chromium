@@ -697,8 +697,10 @@ BASE_FEATURE_PARAM(bool,
                    &kReduceMojoURLLoaderFactoryCloning,
                    false);
 
-// Controls whether lazy URLLoaderFactory cloning is used for subresource
-// proxying factory bundle during navigation commit.
+// Controls whether navigation commit reuses the UI-thread
+// `URLLoaderFactoryBundle` directly for subresource proxying instead of
+// performing a second `CloneFactoryBundle()`. The param name is preserved for
+// field trial compatibility.
 BASE_FEATURE_PARAM(bool,
                    kUseLazyURLLoaderFactoryForSubresourceProxying,
                    &kReduceMojoURLLoaderFactoryCloning,
