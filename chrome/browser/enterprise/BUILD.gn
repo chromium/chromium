@@ -71,6 +71,7 @@ source_set("enterprise") {
     "//chrome/browser/profiles",
     "//chrome/browser/profiles:profile_util",
     "//chrome/browser/signin",
+    "//components/certificate_matching",
     "//components/device_signals/core/browser",
     "//components/device_signals/core/common",
     "//components/enterprise",

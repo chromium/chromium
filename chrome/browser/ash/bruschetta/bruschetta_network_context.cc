@@ -168,15 +168,14 @@ void BruschettaNetworkContext::OnGotClientCerts(
     net::ClientCertIdentityList certs) {
   GURL requesting_url =
       enterprise_util::GetRequestingUrl(cert_info->host_and_port);
-  net::ClientCertIdentityList matching_certificates, nonmatching_certificates;
   // Bruschetta is an enterprise feature with the URL set in policy. So if they
   // pick a URL which requires an SSL cert they should also provide the cert via
   // policy. We don't have a WebContents so can't show UI.
-  enterprise_util::AutoSelectCertificates(
-      profile_, requesting_url, std::move(certs), &matching_certificates,
-      &nonmatching_certificates);
+  enterprise_util::SelectCertificatesResult result =
+      enterprise_util::AutoSelectCertificates(profile_, requesting_url,
+                                              std::move(certs));
 
-  if (matching_certificates.size() == 0) {
+  if (result.matching_client_certs.empty()) {
     LOG(ERROR) << "No matching certificate, continuing without any (this will "
                   "probably fail)";
     mojo::Remote<network::mojom::ClientCertificateResponder> cert_responder(
@@ -189,7 +188,7 @@ void BruschettaNetworkContext::OnGotClientCerts(
   // to prompt the user to pick a cert, so always take the first matching cert
   // even if there are multiple.
   std::unique_ptr<net::ClientCertIdentity> auto_selected_identity =
-      std::move(matching_certificates[0]);
+      std::move(result.matching_client_certs[0]);
 
   scoped_refptr<net::X509Certificate> cert =
       auto_selected_identity->certificate();

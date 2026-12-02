@@ -4349,10 +4349,10 @@ base::OnceClosure ChromeContentBrowserClient::SelectClientCertificate(
       enterprise_util::GetRequestingUrl(cert_request_info->host_and_port);
   DCHECK(requesting_url.is_valid()) << "Invalid URL string: " << requesting_url;
 
-  net::ClientCertIdentityList matching_certificates, nonmatching_certificates;
-  enterprise_util::AutoSelectCertificates(
-      profile, requesting_url, std::move(client_certs), &matching_certificates,
-      &nonmatching_certificates);
+  auto [/*matching_client_certs=*/matching_certificates,
+        /*nonmatching_client_certs=*/nonmatching_certificates] =
+      enterprise_util::AutoSelectCertificates(profile, requesting_url,
+                                              std::move(client_certs));
 
   if (matching_certificates.size() == 1 ||
       (matching_certificates.size() > 1 &&

@@ -6,7 +6,6 @@
 
 #include <utility>
 
-#include "base/check.h"
 #include "components/certificate_matching/certificate_principal_pattern.h"
 #include "net/cert/x509_certificate.h"
 
@@ -41,22 +40,25 @@ bool CertMatchesSelectionFilters(
 
 }  // namespace
 
-void AutoSelectCertificates(
+SelectCertificatesResult::SelectCertificatesResult() = default;
+SelectCertificatesResult::SelectCertificatesResult(
+    SelectCertificatesResult&&) noexcept = default;
+SelectCertificatesResult& SelectCertificatesResult::operator=(
+    SelectCertificatesResult&&) noexcept = default;
+SelectCertificatesResult::~SelectCertificatesResult() = default;
+
+SelectCertificatesResult AutoSelectCertificates(
     const base::ListValue& auto_selection_filters,
-    net::ClientCertIdentityList client_certs,
-    net::ClientCertIdentityList* matching_client_certs,
-    net::ClientCertIdentityList* nonmatching_client_certs) {
-  CHECK(matching_client_certs);
-  CHECK(nonmatching_client_certs);
-  matching_client_certs->clear();
-  nonmatching_client_certs->clear();
+    net::ClientCertIdentityList client_certs) {
+  SelectCertificatesResult result;
   for (auto& client_cert : client_certs) {
     if (CertMatchesSelectionFilters(*client_cert, auto_selection_filters)) {
-      matching_client_certs->push_back(std::move(client_cert));
+      result.matching_client_certs.push_back(std::move(client_cert));
     } else {
-      nonmatching_client_certs->push_back(std::move(client_cert));
+      result.nonmatching_client_certs.push_back(std::move(client_cert));
     }
   }
+  return result;
 }
 
 }  // namespace certificate_matching

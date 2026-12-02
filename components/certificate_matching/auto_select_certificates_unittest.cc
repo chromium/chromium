@@ -60,14 +60,12 @@ class AutoSelectCertificatesTest : public testing::Test {
 
 TEST_F(AutoSelectCertificatesTest, EmptyFiltersReturnsNoMatch) {
   base::ListValue filters;
-  net::ClientCertIdentityList matching_certs;
-  net::ClientCertIdentityList nonmatching_certs;
 
-  AutoSelectCertificates(filters, GetDefaultClientCertList(), &matching_certs,
-                         &nonmatching_certs);
+  SelectCertificatesResult result =
+      AutoSelectCertificates(filters, GetDefaultClientCertList());
 
-  EXPECT_TRUE(matching_certs.empty());
-  EXPECT_THAT(nonmatching_certs,
+  EXPECT_TRUE(result.matching_client_certs.empty());
+  EXPECT_THAT(result.nonmatching_client_certs,
               ElementsAre(CertEq(client_1_), CertEq(client_2_)));
 }
 
@@ -76,13 +74,11 @@ TEST_F(AutoSelectCertificatesTest, IssuerFilterSelectsMatchingCert) {
   base::ListValue filters;
   filters.Append(CreateFilterValue("B CA", ""));
 
-  net::ClientCertIdentityList matching_certs;
-  net::ClientCertIdentityList nonmatching_certs;
-  AutoSelectCertificates(filters, GetDefaultClientCertList(), &matching_certs,
-                         &nonmatching_certs);
+  SelectCertificatesResult result =
+      AutoSelectCertificates(filters, GetDefaultClientCertList());
 
-  EXPECT_THAT(matching_certs, ElementsAre(CertEq(client_1_)));
-  EXPECT_THAT(nonmatching_certs, ElementsAre(CertEq(client_2_)));
+  EXPECT_THAT(result.matching_client_certs, ElementsAre(CertEq(client_1_)));
+  EXPECT_THAT(result.nonmatching_client_certs, ElementsAre(CertEq(client_2_)));
 }
 
 TEST_F(AutoSelectCertificatesTest, SubjectFilterSelectsMatchingCert) {
@@ -90,13 +86,11 @@ TEST_F(AutoSelectCertificatesTest, SubjectFilterSelectsMatchingCert) {
   base::ListValue filters;
   filters.Append(CreateFilterValue("", "Client Cert D"));
 
-  net::ClientCertIdentityList matching_certs;
-  net::ClientCertIdentityList nonmatching_certs;
-  AutoSelectCertificates(filters, GetDefaultClientCertList(), &matching_certs,
-                         &nonmatching_certs);
+  SelectCertificatesResult result =
+      AutoSelectCertificates(filters, GetDefaultClientCertList());
 
-  EXPECT_THAT(matching_certs, ElementsAre(CertEq(client_2_)));
-  EXPECT_THAT(nonmatching_certs, ElementsAre(CertEq(client_1_)));
+  EXPECT_THAT(result.matching_client_certs, ElementsAre(CertEq(client_2_)));
+  EXPECT_THAT(result.nonmatching_client_certs, ElementsAre(CertEq(client_1_)));
 }
 
 TEST_F(AutoSelectCertificatesTest,
@@ -105,13 +99,11 @@ TEST_F(AutoSelectCertificatesTest,
   base::ListValue filters;
   filters.Append(CreateFilterValue("B CA", "Client Cert A"));
 
-  net::ClientCertIdentityList matching_certs;
-  net::ClientCertIdentityList nonmatching_certs;
-  AutoSelectCertificates(filters, GetDefaultClientCertList(), &matching_certs,
-                         &nonmatching_certs);
+  SelectCertificatesResult result =
+      AutoSelectCertificates(filters, GetDefaultClientCertList());
 
-  EXPECT_THAT(matching_certs, ElementsAre(CertEq(client_1_)));
-  EXPECT_THAT(nonmatching_certs, ElementsAre(CertEq(client_2_)));
+  EXPECT_THAT(result.matching_client_certs, ElementsAre(CertEq(client_1_)));
+  EXPECT_THAT(result.nonmatching_client_certs, ElementsAre(CertEq(client_2_)));
 }
 
 TEST_F(AutoSelectCertificatesTest, MismatchedIssuerOrSubjectSelectsNothing) {
@@ -119,13 +111,11 @@ TEST_F(AutoSelectCertificatesTest, MismatchedIssuerOrSubjectSelectsNothing) {
   filters.Append(CreateFilterValue("Bad Issuer", "Client Cert D"));
   filters.Append(CreateFilterValue("E CA", "Bad Subject"));
 
-  net::ClientCertIdentityList matching_certs;
-  net::ClientCertIdentityList nonmatching_certs;
-  AutoSelectCertificates(filters, GetDefaultClientCertList(), &matching_certs,
-                         &nonmatching_certs);
+  SelectCertificatesResult result =
+      AutoSelectCertificates(filters, GetDefaultClientCertList());
 
-  EXPECT_TRUE(matching_certs.empty());
-  EXPECT_THAT(nonmatching_certs,
+  EXPECT_TRUE(result.matching_client_certs.empty());
+  EXPECT_THAT(result.nonmatching_client_certs,
               ElementsAre(CertEq(client_1_), CertEq(client_2_)));
 }
 
@@ -133,32 +123,26 @@ TEST_F(AutoSelectCertificatesTest, EmptyDictFilterMatchesAllInOrder) {
   base::ListValue filters;
   filters.Append(base::DictValue());
 
-  net::ClientCertIdentityList matching_certs;
-  net::ClientCertIdentityList nonmatching_certs;
-  AutoSelectCertificates(filters,
-                         net::FakeClientCertIdentityListFromCertificateList(
-                             {client_2_, client_1_}),
-                         &matching_certs, &nonmatching_certs);
+  SelectCertificatesResult result = AutoSelectCertificates(
+      filters, net::FakeClientCertIdentityListFromCertificateList(
+                   {client_2_, client_1_}));
 
-  EXPECT_THAT(matching_certs,
+  EXPECT_THAT(result.matching_client_certs,
               ElementsAre(CertEq(client_2_), CertEq(client_1_)));
-  EXPECT_TRUE(nonmatching_certs.empty());
+  EXPECT_TRUE(result.nonmatching_client_certs.empty());
 }
 
-TEST_F(AutoSelectCertificatesTest,
-       MultipleFiltersMatchDistinctCertsAndClearExistingOutputs) {
+TEST_F(AutoSelectCertificatesTest, MultipleFiltersMatchDistinctCerts) {
   base::ListValue filters;
   filters.Append(CreateFilterValue("E CA", ""));
   filters.Append(CreateFilterValue("", "Client Cert A"));
 
-  net::ClientCertIdentityList matching_certs = GetDefaultClientCertList();
-  net::ClientCertIdentityList nonmatching_certs = GetDefaultClientCertList();
-  AutoSelectCertificates(filters, GetDefaultClientCertList(), &matching_certs,
-                         &nonmatching_certs);
+  SelectCertificatesResult result =
+      AutoSelectCertificates(filters, GetDefaultClientCertList());
 
-  EXPECT_THAT(matching_certs,
+  EXPECT_THAT(result.matching_client_certs,
               ElementsAre(CertEq(client_1_), CertEq(client_2_)));
-  EXPECT_TRUE(nonmatching_certs.empty());
+  EXPECT_TRUE(result.nonmatching_client_certs.empty());
 }
 
 TEST_F(AutoSelectCertificatesTest, NonDictFilterEntriesAreIgnored) {
@@ -166,13 +150,11 @@ TEST_F(AutoSelectCertificatesTest, NonDictFilterEntriesAreIgnored) {
   filters.Append("not-a-dict");
   filters.Append(CreateFilterValue("E CA", ""));
 
-  net::ClientCertIdentityList matching_certs;
-  net::ClientCertIdentityList nonmatching_certs;
-  AutoSelectCertificates(filters, GetDefaultClientCertList(), &matching_certs,
-                         &nonmatching_certs);
+  SelectCertificatesResult result =
+      AutoSelectCertificates(filters, GetDefaultClientCertList());
 
-  EXPECT_THAT(matching_certs, ElementsAre(CertEq(client_2_)));
-  EXPECT_THAT(nonmatching_certs, ElementsAre(CertEq(client_1_)));
+  EXPECT_THAT(result.matching_client_certs, ElementsAre(CertEq(client_2_)));
+  EXPECT_THAT(result.nonmatching_client_certs, ElementsAre(CertEq(client_1_)));
 }
 
 }  // namespace certificate_matching

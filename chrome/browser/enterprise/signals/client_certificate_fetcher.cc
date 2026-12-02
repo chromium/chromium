@@ -94,16 +94,15 @@ void ClientCertificateFetcher::FetchAutoSelectedCertificateForUrl(
 void ClientCertificateFetcher::OnGetClientCertsComplete(
     const GURL& url,
     net::ClientCertIdentityList client_certs) {
-  net::ClientCertIdentityList matching_certificates, nonmatching_certificates;
-  enterprise_util::AutoSelectCertificates(
-      profile_, url, std::move(client_certs), &matching_certificates,
-      &nonmatching_certificates);
+  enterprise_util::SelectCertificatesResult result =
+      enterprise_util::AutoSelectCertificates(profile_, url,
+                                              std::move(client_certs));
 
   std::unique_ptr<net::ClientCertIdentity> selected_cert;
-  if (!matching_certificates.empty()) {
+  if (!result.matching_client_certs.empty()) {
     // In case of multiple matching certificates simply take the first one,
     // given the lack of other criteria here.
-    selected_cert = std::move(matching_certificates[0]);
+    selected_cert = std::move(result.matching_client_certs[0]);
   }
 
   // Make sure the network stack's cached client certificate matches with the

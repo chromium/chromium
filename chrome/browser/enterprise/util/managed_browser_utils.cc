@@ -246,17 +246,14 @@ GURL GetRequestingUrl(const net::HostPortPair host_port_pair) {
   return GURL("https://" + host_port_pair.ToString());
 }
 
-void AutoSelectCertificates(
+SelectCertificatesResult AutoSelectCertificates(
     Profile* profile,
     const GURL& requesting_url,
-    net::ClientCertIdentityList client_certs,
-    net::ClientCertIdentityList* matching_client_certs,
-    net::ClientCertIdentityList* nonmatching_client_certs) {
+    net::ClientCertIdentityList client_certs) {
   const base::ListValue auto_selection_filters =
       GetCertAutoSelectionFilters(profile, requesting_url);
-  certificate_matching::AutoSelectCertificates(
-      auto_selection_filters, std::move(client_certs), matching_client_certs,
-      nonmatching_client_certs);
+  return certificate_matching::AutoSelectCertificates(auto_selection_filters,
+                                                      std::move(client_certs));
 }
 
 bool IsMachinePolicyPref(const std::string& pref_name) {

@@ -462,13 +462,12 @@ TEST_F(AutoSelectCertificateTest, NoPolicyAppliedReturnsNoMatch) {
   GURL requesting_url(kRequestingUrl);
   net::ClientCertIdentityList client_certs_list = GetDefaultClientCertList();
 
-  net::ClientCertIdentityList matching_certs_list, nonmatching_certs_list;
-  enterprise_util::AutoSelectCertificates(
-      profile(), requesting_url, std::move(client_certs_list),
-      &matching_certs_list, &nonmatching_certs_list);
+  enterprise_util::SelectCertificatesResult result =
+      enterprise_util::AutoSelectCertificates(profile(), requesting_url,
+                                              std::move(client_certs_list));
 
-  EXPECT_TRUE(matching_certs_list.empty());
-  EXPECT_THAT(nonmatching_certs_list,
+  EXPECT_TRUE(result.matching_client_certs.empty());
+  EXPECT_THAT(result.nonmatching_client_certs,
               UnorderedElementsAre(CertEq(client_1()), CertEq(client_2())));
 }
 
@@ -483,13 +482,14 @@ TEST_F(AutoSelectCertificateTest,
 
   SetPolicyValueInContentSettings(std::move(filters));
 
-  net::ClientCertIdentityList matching_certs_list, nonmatching_certs_list;
-  enterprise_util::AutoSelectCertificates(
-      profile(), requesting_url, std::move(client_certs_list),
-      &matching_certs_list, &nonmatching_certs_list);
+  enterprise_util::SelectCertificatesResult result =
+      enterprise_util::AutoSelectCertificates(profile(), requesting_url,
+                                              std::move(client_certs_list));
 
-  EXPECT_THAT(matching_certs_list, UnorderedElementsAre(CertEq(client_1())));
-  EXPECT_THAT(nonmatching_certs_list, UnorderedElementsAre(CertEq(client_2())));
+  EXPECT_THAT(result.matching_client_certs,
+              UnorderedElementsAre(CertEq(client_1())));
+  EXPECT_THAT(result.nonmatching_client_certs,
+              UnorderedElementsAre(CertEq(client_2())));
 }
 
 TEST_F(AutoSelectCertificateTest,
@@ -503,14 +503,14 @@ TEST_F(AutoSelectCertificateTest,
 
   SetPolicyValueInContentSettings(std::move(filters));
 
-  net::ClientCertIdentityList matching_certs_list, nonmatching_certs_list;
+  enterprise_util::SelectCertificatesResult result =
+      enterprise_util::AutoSelectCertificates(profile(), requesting_url,
+                                              std::move(client_certs_list));
 
-  enterprise_util::AutoSelectCertificates(
-      profile(), requesting_url, std::move(client_certs_list),
-      &matching_certs_list, &nonmatching_certs_list);
-
-  EXPECT_THAT(matching_certs_list, UnorderedElementsAre(CertEq(client_2())));
-  EXPECT_THAT(nonmatching_certs_list, UnorderedElementsAre(CertEq(client_1())));
+  EXPECT_THAT(result.matching_client_certs,
+              UnorderedElementsAre(CertEq(client_2())));
+  EXPECT_THAT(result.nonmatching_client_certs,
+              UnorderedElementsAre(CertEq(client_1())));
 }
 
 TEST_F(AutoSelectCertificateTest,
@@ -525,14 +525,14 @@ TEST_F(AutoSelectCertificateTest,
 
   SetPolicyValueInContentSettings(std::move(filters));
 
-  net::ClientCertIdentityList matching_certs_list, nonmatching_certs_list;
+  enterprise_util::SelectCertificatesResult result =
+      enterprise_util::AutoSelectCertificates(profile(), requesting_url,
+                                              std::move(client_certs_list));
 
-  enterprise_util::AutoSelectCertificates(
-      profile(), requesting_url, std::move(client_certs_list),
-      &matching_certs_list, &nonmatching_certs_list);
-
-  EXPECT_THAT(matching_certs_list, UnorderedElementsAre(CertEq(client_1())));
-  EXPECT_THAT(nonmatching_certs_list, UnorderedElementsAre(CertEq(client_2())));
+  EXPECT_THAT(result.matching_client_certs,
+              UnorderedElementsAre(CertEq(client_1())));
+  EXPECT_THAT(result.nonmatching_client_certs,
+              UnorderedElementsAre(CertEq(client_2())));
 }
 
 TEST_F(AutoSelectCertificateTest,
@@ -547,14 +547,14 @@ TEST_F(AutoSelectCertificateTest,
 
   SetPolicyValueInContentSettings(std::move(filters));
 
-  net::ClientCertIdentityList matching_certs_list, nonmatching_certs_list;
+  enterprise_util::SelectCertificatesResult result =
+      enterprise_util::AutoSelectCertificates(profile(), requesting_url,
+                                              std::move(client_certs_list));
 
-  enterprise_util::AutoSelectCertificates(
-      profile(), requesting_url, std::move(client_certs_list),
-      &matching_certs_list, &nonmatching_certs_list);
-
-  EXPECT_THAT(matching_certs_list, UnorderedElementsAre(CertEq(client_2())));
-  EXPECT_THAT(nonmatching_certs_list, UnorderedElementsAre(CertEq(client_1())));
+  EXPECT_THAT(result.matching_client_certs,
+              UnorderedElementsAre(CertEq(client_2())));
+  EXPECT_THAT(result.nonmatching_client_certs,
+              UnorderedElementsAre(CertEq(client_1())));
 }
 
 TEST_F(AutoSelectCertificateTest, IssuerNotMatchingDoesntSelectCerts) {
@@ -566,14 +566,12 @@ TEST_F(AutoSelectCertificateTest, IssuerNotMatchingDoesntSelectCerts) {
 
   SetPolicyValueInContentSettings(std::move(filters));
 
-  net::ClientCertIdentityList matching_certs_list, nonmatching_certs_list;
+  enterprise_util::SelectCertificatesResult result =
+      enterprise_util::AutoSelectCertificates(profile(), requesting_url,
+                                              std::move(client_certs_list));
 
-  enterprise_util::AutoSelectCertificates(
-      profile(), requesting_url, std::move(client_certs_list),
-      &matching_certs_list, &nonmatching_certs_list);
-
-  EXPECT_TRUE(matching_certs_list.empty());
-  EXPECT_THAT(nonmatching_certs_list,
+  EXPECT_TRUE(result.matching_client_certs.empty());
+  EXPECT_THAT(result.nonmatching_client_certs,
               UnorderedElementsAre(CertEq(client_1()), CertEq(client_2())));
 }
 
@@ -586,14 +584,12 @@ TEST_F(AutoSelectCertificateTest, SubjectNotMatchingDoesntSelectCerts) {
 
   SetPolicyValueInContentSettings(std::move(filters));
 
-  net::ClientCertIdentityList matching_certs_list, nonmatching_certs_list;
+  enterprise_util::SelectCertificatesResult result =
+      enterprise_util::AutoSelectCertificates(profile(), requesting_url,
+                                              std::move(client_certs_list));
 
-  enterprise_util::AutoSelectCertificates(
-      profile(), requesting_url, std::move(client_certs_list),
-      &matching_certs_list, &nonmatching_certs_list);
-
-  EXPECT_TRUE(matching_certs_list.empty());
-  EXPECT_THAT(nonmatching_certs_list,
+  EXPECT_TRUE(result.matching_client_certs.empty());
+  EXPECT_THAT(result.nonmatching_client_certs,
               UnorderedElementsAre(CertEq(client_1()), CertEq(client_2())));
 }
 
@@ -606,12 +602,11 @@ TEST_F(AutoSelectCertificateTest, MatchingCertOnDifferentUrlDoesntSelectCerts) {
 
   SetPolicyValueInContentSettings(std::move(filters));
 
-  net::ClientCertIdentityList matching_certs_list, nonmatching_certs_list;
-  enterprise_util::AutoSelectCertificates(
-      profile(), requesting_url, std::move(client_certs_list),
-      &matching_certs_list, &nonmatching_certs_list);
+  enterprise_util::SelectCertificatesResult result =
+      enterprise_util::AutoSelectCertificates(profile(), requesting_url,
+                                              std::move(client_certs_list));
 
-  EXPECT_TRUE(matching_certs_list.empty());
-  EXPECT_THAT(nonmatching_certs_list,
+  EXPECT_TRUE(result.matching_client_certs.empty());
+  EXPECT_THAT(result.nonmatching_client_certs,
               UnorderedElementsAre(CertEq(client_1()), CertEq(client_2())));
 }

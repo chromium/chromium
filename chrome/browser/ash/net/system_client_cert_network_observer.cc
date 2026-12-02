@@ -448,19 +448,17 @@ void SystemClientCertNetworkObserver::OnClientCertsRetrieved(
     return;
   }
 
-  net::ClientCertIdentityList matching_certificates;
-  net::ClientCertIdentityList nonmatching_certificates;
-  certificate_matching::AutoSelectCertificates(filters, std::move(client_certs),
-                                               &matching_certificates,
-                                               &nonmatching_certificates);
+  certificate_matching::SelectCertificatesResult result =
+      certificate_matching::AutoSelectCertificates(filters,
+                                                   std::move(client_certs));
 
-  if (matching_certificates.empty()) {
+  if (result.matching_client_certs.empty()) {
     cert_responder->CancelRequest();
     return;
   }
 
   std::unique_ptr<net::ClientCertIdentity> auto_selected_identity =
-      std::move(matching_certificates[0]);
+      std::move(result.matching_client_certs[0]);
   scoped_refptr<net::X509Certificate> cert =
       auto_selected_identity->certificate();
   net::ClientCertIdentity::SelfOwningAcquirePrivateKey(
