@@ -17,6 +17,7 @@ import {noMixedTypeAndValueImports} from './no_mixed_type_and_value_imports.js';
 import {noReExports} from './no_re_exports.js';
 import {polymerPropertyClassMemberRule} from './polymer_property_class_member.js';
 import {polymerPropertyDeclareRule} from './polymer_property_declare.js';
+import {useAssertNotReachedCase} from './use_assert_not_reached_case.js';
 import {webComponentMissingDeps} from './web_component_missing_deps.js';
 
 
@@ -36,6 +37,7 @@ const rules = {
   'no-re-exports': noReExports,
   'polymer-property-class-member': polymerPropertyClassMemberRule,
   'polymer-property-declare': polymerPropertyDeclareRule,
+  'use-assert-not-reached-case': useAssertNotReachedCase,
   'web-component-missing-deps': webComponentMissingDeps,
 };
 

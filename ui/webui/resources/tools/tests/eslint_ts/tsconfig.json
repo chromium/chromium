@@ -43,6 +43,7 @@
     "with_webui_plugin_no_re_exports_violations.ts",
     "with_webui_plugin_polymer_property_class_member_violations.ts",
     "with_webui_plugin_polymer_violations.ts",
+    "with_webui_plugin_use_assert_not_reached_case_violations.ts",
     "with_webui_plugin_violations_inconsistent_file_name.ts",
     "with_webui_plugin_violations_incorrect_filename_suffix_element.ts",
     "with_webui_plugin_web_component_missing_deps_violations_bar.html.ts",

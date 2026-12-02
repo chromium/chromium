@@ -20,6 +20,7 @@ template("eslint_ts") {
                              "tsconfig",
                              "enable_no_chrome_send",
                              "enable_no_explicit_any",
+                             "enable_use_assert_not_reached_case",
                              "enable_web_component_missing_deps",
                              "visibility",
                            ])
@@ -70,6 +71,11 @@ template("eslint_ts") {
 
     if (defined(enable_no_explicit_any) && enable_no_explicit_any) {
       args += [ "--enable_no_explicit_any" ]
+    }
+
+    if (defined(enable_use_assert_not_reached_case) &&
+        enable_use_assert_not_reached_case) {
+      args += [ "--enable_use_assert_not_reached_case" ]
     }
   }
 }

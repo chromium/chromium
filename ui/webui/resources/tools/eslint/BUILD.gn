@@ -24,6 +24,7 @@ ts_library("build_ts") {
     "polymer_property_class_member.ts",
     "polymer_property_declare.ts",
     "query_utils.ts",
+    "use_assert_not_reached_case.ts",
     "web_component_missing_deps.ts",
     "webui_eslint_plugin.ts",
   ]

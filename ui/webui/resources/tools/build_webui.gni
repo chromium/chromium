@@ -580,8 +580,10 @@ template("build_webui") {
       }
 
       # Enable by default on non-Ash WebUIs.
+      enable_use_assert_not_reached_case = true
       enable_web_component_missing_deps = true
       if (is_ash_webui) {
+        enable_use_assert_not_reached_case = false
         enable_web_component_missing_deps = false
       }
       if (defined(invoker.eslint_enable_web_component_missing_deps)) {
