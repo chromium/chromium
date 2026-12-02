@@ -46,7 +46,6 @@ class VideoEncoder {
       const FrameSenderConfig& video_config,
       std::unique_ptr<VideoEncoderMetricsProvider> metrics_provider,
       StatusChangeCallback status_change_cb,
-      const CreateVideoEncodeAcceleratorCallback& create_vea_cb,
       media::GpuVideoAcceleratorFactories* gpu_factories);
 
   virtual ~VideoEncoder() {}

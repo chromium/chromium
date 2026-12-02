@@ -11,9 +11,7 @@
 #include "base/component_export.h"
 #include "base/functional/callback.h"
 #include "base/memory/scoped_refptr.h"
-#include "base/memory/weak_ptr.h"
 #include "base/task/sequenced_task_runner.h"
-#include "base/unguessable_token.h"
 #include "components/viz/common/gpu/context_lost_observer.h"
 #include "media/cast/cast_environment.h"
 #include "media/mojo/clients/mojo_gpu_video_accelerator_factories.h"
@@ -35,16 +33,11 @@ namespace mirroring {
 // of the viz context and is responsible for handling lost context
 // notifications.
 //
-// When the context is lost, the `context_lost_cb` is called and the instance
-// should be assumed to be in an invalid state. The `context_configured_cb` is
-// called once the GPU channel token and route ID are available, enabling
-// hardware video encoding.
+// When the context is lost, `context_lost_cb` is called and the instance
+// should be assumed to be in an invalid state.
 class COMPONENT_EXPORT(MIRRORING_SERVICE) MirroringGpuFactoriesFactory
     : public viz::ContextLostObserver {
  public:
-  using ContextConfiguredCallback =
-      base::OnceCallback<void(const base::UnguessableToken&, int32_t)>;
-
   // A custom unique_ptr that ensures the factory is deleted on the VIDEO
   // thread.
   using UniquePtr =
@@ -57,8 +50,7 @@ class COMPONENT_EXPORT(MIRRORING_SERVICE) MirroringGpuFactoriesFactory
   static std::optional<UniquePtr> Create(
       scoped_refptr<media::cast::CastEnvironment> cast_environment,
       viz::Gpu& gpu,
-      base::OnceClosure context_lost_cb,
-      ContextConfiguredCallback context_configured_cb);
+      base::OnceClosure context_lost_cb);
 
   MirroringGpuFactoriesFactory(const MirroringGpuFactoriesFactory&) = delete;
   MirroringGpuFactoriesFactory& operator=(const MirroringGpuFactoriesFactory&) =
@@ -76,23 +68,15 @@ class COMPONENT_EXPORT(MIRRORING_SERVICE) MirroringGpuFactoriesFactory
       scoped_refptr<gpu::GpuChannelHost> gpu_channel_host,
       mojo::PendingRemote<media::mojom::VideoEncodeAcceleratorProvider>
           vea_provider,
-      base::OnceClosure context_lost_cb,
-      ContextConfiguredCallback context_configured_cb);
+      base::OnceClosure context_lost_cb);
 
   // Executes bind calls that must occur on the VIDEO thread.
   void BindOnVideoThread();
 
-  void OnChannelTokenReady(int32_t route_id,
-                           const base::UnguessableToken& channel_token);
-
   scoped_refptr<media::cast::CastEnvironment> cast_environment_;
   scoped_refptr<viz::ContextProviderCommandBuffer> context_provider_;
   base::OnceClosure context_lost_cb_;
-  ContextConfiguredCallback context_configured_cb_;
   std::unique_ptr<media::MojoGpuVideoAcceleratorFactories> instance_;
-
-  // Weak pointer factory used exclusively on the VIDEO thread.
-  base::WeakPtrFactory<MirroringGpuFactoriesFactory> video_weak_factory_{this};
 };
 
 }  // namespace mirroring

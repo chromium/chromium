@@ -4,12 +4,8 @@
 
 #include "media/cast/encoding/video_encoder.h"
 
-#include "base/memory/ptr_util.h"
 #include "base/metrics/histogram_functions.h"
-#include "build/build_config.h"
-#include "media/base/media_switches.h"
 #include "media/base/video_encoder_metrics_provider.h"
-#include "media/cast/encoding/encoding_support.h"
 #include "media/cast/encoding/media_video_encoder_wrapper.h"
 #include "media/video/gpu_video_accelerator_factories.h"
 
@@ -78,7 +74,6 @@ std::unique_ptr<VideoEncoder> VideoEncoder::Create(
     const FrameSenderConfig& video_config,
     std::unique_ptr<VideoEncoderMetricsProvider> metrics_provider,
     StatusChangeCallback status_change_cb,
-    const CreateVideoEncodeAcceleratorCallback& create_vea_cb,
     media::GpuVideoAcceleratorFactories* gpu_factories) {
   // Records the type of video encoder that was instantiated.
   base::UmaHistogramEnumeration(

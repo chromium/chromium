@@ -148,9 +148,6 @@ class VideoEncoderTest : public ::testing::TestWithParam<VideoEncoderTestParam>,
         cast_environment(), video_config_, std::move(metrics_provider),
         base::BindRepeating(&VideoEncoderTest::OnOperationalStatusChange,
                             base::Unretained(this)),
-        base::BindRepeating(
-            &FakeVideoEncodeAcceleratorFactory::CreateVideoEncodeAccelerator,
-            base::Unretained(vea_factory_.get())),
         mock_gpu_factories_.get());
     RunTasksAndAdvanceClock();
     if (is_encoder_present()) {
@@ -203,12 +200,6 @@ class VideoEncoderTest : public ::testing::TestWithParam<VideoEncoderTestParam>,
     EXPECT_EQ(vea_response_count, vea_factory_->vea_response_count());
   }
 
-  void SetVEAFactoryAutoRespond(bool auto_respond) {
-    if (vea_factory_) {
-      vea_factory_->SetAutoRespond(auto_respond);
-    }
-  }
-
  private:
   void OnOperationalStatusChange(OperationalStatus status) {
     DVLOG(1) << "OnOperationalStatusChange: from " << operational_status_
@@ -241,7 +232,6 @@ class VideoEncoderTest : public ::testing::TestWithParam<VideoEncoderTestParam>,
 TEST_P(VideoEncoderTest, EncodesVariedFrameSizes) {
   constexpr int kNumFramesExpected = 10;
   CreateEncoder(kNumFramesExpected);
-  SetVEAFactoryAutoRespond(true);
 
   ExpectVEAResponseForExternalVideoEncoder(0);
 
@@ -372,7 +362,6 @@ TEST_P(VideoEncoderTest, EncodesRotatedFrameSize) {
   }
 
   CreateEncoder();
-  SetVEAFactoryAutoRespond(true);
 
   const gfx::Size size1(128, 72);
   const gfx::Size size2(72, 128);  // Same area, but larger height.

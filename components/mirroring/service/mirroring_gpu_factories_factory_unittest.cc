@@ -150,8 +150,8 @@ class MirroringGpuFactoriesFactoryTest : public ::testing::Test {
 };
 
 TEST_F(MirroringGpuFactoriesFactoryTest, DestroysOnVideoThread) {
-  auto factory = MirroringGpuFactoriesFactory::Create(
-      cast_environment_, *gpu_, base::DoNothing(), base::DoNothing());
+  auto factory = MirroringGpuFactoriesFactory::Create(cast_environment_, *gpu_,
+                                                      base::DoNothing());
   ASSERT_TRUE(factory.has_value());
 
   // Resetting on the main thread should trigger a task on the video thread.
@@ -168,8 +168,7 @@ TEST_F(MirroringGpuFactoriesFactoryTest, TriggersContextLostCallback) {
 
   auto factory = MirroringGpuFactoriesFactory::Create(
       cast_environment_, *gpu_,
-      base::BindOnce([](bool* called) { *called = true; }, &lost_called),
-      base::DoNothing());
+      base::BindOnce([](bool* called) { *called = true; }, &lost_called));
   ASSERT_TRUE(factory.has_value());
 
   video_task_runner_->PostTask(FROM_HERE,
@@ -200,8 +199,7 @@ TEST_F(MirroringGpuFactoriesFactoryTest,
 
   auto factory = MirroringGpuFactoriesFactory::Create(
       cast_environment_, *gpu_,
-      base::BindOnce([](bool* called) { *called = true; }, &lost_called),
-      base::DoNothing());
+      base::BindOnce([](bool* called) { *called = true; }, &lost_called));
   ASSERT_TRUE(factory.has_value());
 
   media::GpuVideoAcceleratorFactories& factories = (*factory)->GetInstance();
@@ -242,8 +240,7 @@ TEST_F(MirroringGpuFactoriesFactoryTest, HandlesBindFailureGracefully) {
             *called = true;
             std::move(quit).Run();
           },
-          &lost_called, run_loop.QuitClosure()),
-      base::DoNothing());
+          &lost_called, run_loop.QuitClosure()));
   ASSERT_TRUE(factory.has_value());
 
   media::GpuVideoAcceleratorFactories& factories = (*factory)->GetInstance();
@@ -270,8 +267,8 @@ TEST_F(MirroringGpuFactoriesFactoryTest,
        HandlesGpuChannelEstablishmentFailure) {
   stub_gpu_.set_channel_handle_valid(false);
 
-  auto factory = MirroringGpuFactoriesFactory::Create(
-      cast_environment_, *gpu_, base::DoNothing(), base::DoNothing());
+  auto factory = MirroringGpuFactoriesFactory::Create(cast_environment_, *gpu_,
+                                                      base::DoNothing());
   EXPECT_FALSE(factory.has_value());
 }
 

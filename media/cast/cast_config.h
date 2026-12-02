@@ -5,24 +5,16 @@
 #ifndef MEDIA_CAST_CAST_CONFIG_H_
 #define MEDIA_CAST_CAST_CONFIG_H_
 
-#include <stddef.h>
 #include <stdint.h>
 
 #include <optional>
 #include <string>
 
-#include "base/functional/callback.h"
-#include "base/memory/scoped_refptr.h"
-#include "base/memory/unsafe_shared_memory_region.h"
-#include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
 #include "media/base/audio_codecs.h"
 #include "media/base/video_codecs.h"
 
-namespace media {
-class VideoEncodeAccelerator;
-
-namespace cast {
+namespace media::cast {
 
 // Desired end-to-end latency.
 constexpr base::TimeDelta kDefaultTargetPlayoutDelay = base::Milliseconds(400);
@@ -190,15 +182,6 @@ struct FrameSenderConfig {
   AudioCodec audio_codec() const { return audio_codec_params->codec; }
 };
 
-typedef base::OnceCallback<void(scoped_refptr<base::SingleThreadTaskRunner>,
-                                std::unique_ptr<media::VideoEncodeAccelerator>)>
-    ReceiveVideoEncodeAcceleratorCallback;
-typedef base::RepeatingCallback<void(ReceiveVideoEncodeAcceleratorCallback)>
-    CreateVideoEncodeAcceleratorCallback;
-typedef base::OnceCallback<void(base::UnsafeSharedMemoryRegion)>
-    ReceiveVideoEncodeMemoryCallback;
-
-}  // namespace cast
-}  // namespace media
+}  // namespace media::cast
 
 #endif  // MEDIA_CAST_CAST_CONFIG_H_

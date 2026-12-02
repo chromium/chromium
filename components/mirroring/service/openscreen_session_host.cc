@@ -62,7 +62,6 @@
 #include "media/cast/sender/audio_sender.h"
 #include "media/cast/sender/video_sender.h"
 #include "media/gpu/gpu_video_accelerator_util.h"
-#include "media/mojo/clients/mojo_video_encode_accelerator.h"
 #include "media/mojo/clients/mojo_video_encoder_metrics_provider.h"
 #include "media/video/video_encode_accelerator.h"
 #include "mojo/public/cpp/system/platform_handle.h"
@@ -467,11 +466,7 @@ void OpenscreenSessionHost::OnNegotiated(
           base::BindPostTask(
               base::SingleThreadTaskRunner::GetCurrentDefault(),
               base::BindOnce(&OpenscreenSessionHost::OnGpuFactoryContextLost,
-                             weak_factory_.GetWeakPtr(), *video_config)),
-          base::BindPostTask(
-              base::SingleThreadTaskRunner::GetCurrentDefault(),
-              base::BindOnce(&OpenscreenSessionHost::OnGpuFactoriesConfigured,
-                             weak_factory_.GetWeakPtr())));
+                             weak_factory_.GetWeakPtr(), *video_config)));
       if (gpu_factories_factory_.has_value()) {
         gpu_factories = &(gpu_factories_factory_.value()->GetInstance());
       } else {
@@ -489,9 +484,6 @@ void OpenscreenSessionHost::OnNegotiated(
             ->CreateVideoEncoderMetricsProvider(),
         base::BindRepeating(&OpenscreenSessionHost::OnVideoEncoderStatus,
                             weak_factory_.GetWeakPtr(), *video_config),
-        base::BindRepeating(
-            &OpenscreenSessionHost::CreateVideoEncodeAccelerator,
-            weak_factory_.GetWeakPtr()),
         gpu_factories);
 
     auto video_sender = std::make_unique<media::cast::VideoSender>(
@@ -688,64 +680,6 @@ void OpenscreenSessionHost::OnRefreshTimerFired() {
   RequestRefreshFrame();
 }
 
-void OpenscreenSessionHost::CreateVideoEncodeAccelerator(
-    media::cast::ReceiveVideoEncodeAcceleratorCallback callback) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  CHECK_NE(state_, State::kInitializing);
-  if (callback.is_null()) {
-    return;
-  }
-
-  std::unique_ptr<media::VideoEncodeAccelerator> mojo_vea;
-  if (gpu_ && !supported_profiles_.empty()) {
-    if (route_id_ == 0) {
-      // The GPU channel token and route ID are not yet available. Queue the
-      // request until OnGpuFactoriesConfigured() is called.
-      pending_vea_requests_.push_back(std::move(callback));
-      return;
-    }
-
-    if (!vea_provider_) {
-      gpu_->CreateVideoEncodeAcceleratorProvider(
-          vea_provider_.BindNewPipeAndPassReceiver());
-    }
-    mojo::PendingRemote<media::mojom::VideoEncodeAccelerator> vea;
-    media::mojom::EncodeCommandBufferIdPtr command_buffer_id =
-        media::mojom::EncodeCommandBufferId::New();
-    command_buffer_id->channel_token = channel_token_;
-    command_buffer_id->route_id = route_id_;
-
-    vea_provider_->CreateVideoEncodeAccelerator(
-        std::move(command_buffer_id), vea.InitWithNewPipeAndPassReceiver());
-
-    // This is a highly unusual statement due to the fact that
-    // `MojoVideoEncodeAccelerator` must be destroyed using `Destroy()` and has
-    // a private destructor.
-    mojo_vea = base::WrapUnique<media::VideoEncodeAccelerator>(
-        new media::MojoVideoEncodeAccelerator(std::move(vea)));
-  }
-  std::move(callback).Run(base::SingleThreadTaskRunner::GetCurrentDefault(),
-                          std::move(mojo_vea));
-}
-
-void OpenscreenSessionHost::OnGpuFactoriesConfigured(
-    const base::UnguessableToken& channel_token,
-    int32_t route_id) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  channel_token_ = channel_token;
-  route_id_ = route_id;
-
-  // Move the pending requests to a local vector before iterating. This is to
-  // prevent iterator invalidation if `CreateVideoEncodeAccelerator()` re-queues
-  // a request (e.g., if `route_id_` is still 0), and to ensure that all
-  // requests are processed before `pending_vea_requests_` is cleared.
-  auto requests = std::move(pending_vea_requests_);
-  pending_vea_requests_.clear();
-  for (auto& callback : requests) {
-    CreateVideoEncodeAccelerator(std::move(callback));
-  }
-}
-
 // MediaRemoter::Client overrides.
 void OpenscreenSessionHost::ConnectToRemotingSource(
     mojo::PendingRemote<media::mojom::Remoter> remoter,
@@ -899,21 +833,7 @@ void OpenscreenSessionHost::StopStreaming() {
       base::StrCat({"stopped streaming. state=",
                     base::NumberToString(static_cast<int>(state_))}));
 
-  // This cleanup must happen even when there is no active `session_`, since
-  // callers awaiting a VEA need an explicit failure rather than a dropped
-  // callback.
   gpu_factories_factory_.reset();
-  channel_token_ = base::UnguessableToken();
-  route_id_ = 0;
-
-  // Fail all pending VEA requests as the GPU factory is gone. This explicitly
-  // signals failure to callers, so they won't get an invalid token/ID. They'll
-  // simply know VEA creation failed.
-  for (auto& callback : pending_vea_requests_) {
-    std::move(callback).Run(base::SingleThreadTaskRunner::GetCurrentDefault(),
-                            nullptr);
-  }
-  pending_vea_requests_.clear();
 
   if (!session_) {
     return;

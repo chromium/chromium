@@ -104,7 +104,6 @@ class VideoSenderTest : public ::testing::Test, public WithCastEnvironment {
     vea_factory_ = std::make_unique<FakeVideoEncodeAcceleratorFactory>(
         accelerator_task_runner_);
 
-    vea_factory_->SetAutoRespond(true);
     last_pixel_value_ = kPixelValue;
   }
 
@@ -209,11 +208,7 @@ class VideoSenderTest : public ::testing::Test, public WithCastEnvironment {
       video_encoder = VideoEncoder::Create(
           cast_environment(), video_config,
           std::make_unique<MockVideoEncoderMetricsProvider>(),
-
           base::BindRepeating(&SaveOperationalStatus, &status_changes_),
-          base::BindRepeating(
-              &FakeVideoEncodeAcceleratorFactory::CreateVideoEncodeAccelerator,
-              base::Unretained(vea_factory_.get())),
           mock_gpu_factories_.get());
     }
 

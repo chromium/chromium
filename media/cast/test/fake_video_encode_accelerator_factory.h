@@ -5,22 +5,15 @@
 #ifndef MEDIA_CAST_TEST_FAKE_VIDEO_ENCODE_ACCELERATOR_FACTORY_H_
 #define MEDIA_CAST_TEST_FAKE_VIDEO_ENCODE_ACCELERATOR_FACTORY_H_
 
-#include <stddef.h>
-
 #include <memory>
 
-#include "base/functional/callback.h"
 #include "base/memory/scoped_refptr.h"
-#include "base/memory/unsafe_shared_memory_region.h"
 #include "base/task/single_thread_task_runner.h"
-#include "media/cast/cast_config.h"
 #include "media/video/fake_video_encode_accelerator.h"
 
-namespace media {
-namespace cast {
+namespace media::cast {
 
-// Used by test code to create fake VideoEncodeAccelerators.  The test code
-// controls when the response callback is invoked.
+// Used by test code to create fake VideoEncodeAccelerators.
 class FakeVideoEncodeAcceleratorFactory {
  public:
   explicit FakeVideoEncodeAcceleratorFactory(
@@ -39,33 +32,16 @@ class FakeVideoEncodeAcceleratorFactory {
   // initialize successfully.
   void SetInitializationWillSucceed(bool will_init_succeed);
 
-  // Enable/disable auto-respond mode.  Default is disabled.
-  void SetAutoRespond(bool auto_respond);
-
-  // Creates a media::FakeVideoEncodeAccelerator.  If in auto-respond mode,
-  // |callback| is run synchronously (i.e., before this method returns).
-  void CreateVideoEncodeAccelerator(
-      ReceiveVideoEncodeAcceleratorCallback callback);
-
   // Synchronous method to create a fake VEA.
   std::unique_ptr<media::VideoEncodeAccelerator>
   CreateVideoEncodeAcceleratorSync();
 
-  // Runs the |callback| provided to the last call to
-  // CreateVideoEncodeAccelerator() with the new VideoEncodeAccelerator
-  // instance.
-  void RespondWithVideoEncodeAccelerator();
-
  private:
   const scoped_refptr<base::SingleThreadTaskRunner> task_runner_;
   bool will_init_succeed_ = true;
-  bool auto_respond_ = false;
-  std::unique_ptr<media::VideoEncodeAccelerator> next_response_vea_;
-  ReceiveVideoEncodeAcceleratorCallback vea_response_callback_;
   int vea_response_count_ = 0;
 };
 
-}  // namespace cast
-}  // namespace media
+}  // namespace media::cast
 
 #endif  // MEDIA_CAST_TEST_FAKE_VIDEO_ENCODE_ACCELERATOR_FACTORY_H_

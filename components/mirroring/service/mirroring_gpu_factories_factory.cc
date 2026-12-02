@@ -8,7 +8,6 @@
 
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
-#include "gpu/ipc/client/command_buffer_proxy_impl.h"
 #include "gpu/ipc/client/gpu_channel_host.h"
 #include "media/mojo/mojom/video_encode_accelerator.mojom.h"
 #include "services/viz/public/cpp/gpu/command_buffer_metrics.h"
@@ -27,8 +26,7 @@ std::optional<MirroringGpuFactoriesFactory::UniquePtr>
 MirroringGpuFactoriesFactory::Create(
     scoped_refptr<CastEnvironment> cast_environment,
     viz::Gpu& gpu,
-    base::OnceClosure context_lost_cb,
-    ContextConfiguredCallback context_configured_cb) {
+    base::OnceClosure context_lost_cb) {
   CHECK(cast_environment->CurrentlyOn(CastEnvironment::ThreadId::kMain));
 
   auto gpu_channel_host = gpu.EstablishGpuChannelSync();
@@ -46,8 +44,7 @@ MirroringGpuFactoriesFactory::Create(
 
   return UniquePtr(new MirroringGpuFactoriesFactory(
                        std::move(cast_environment), std::move(gpu_channel_host),
-                       std::move(vea_provider), std::move(context_lost_cb),
-                       std::move(context_configured_cb)),
+                       std::move(vea_provider), std::move(context_lost_cb)),
                    base::OnTaskRunnerDeleter(std::move(video_runner)));
 }
 
@@ -56,11 +53,9 @@ MirroringGpuFactoriesFactory::MirroringGpuFactoriesFactory(
     scoped_refptr<gpu::GpuChannelHost> gpu_channel_host,
     mojo::PendingRemote<media::mojom::VideoEncodeAcceleratorProvider>
         vea_provider,
-    base::OnceClosure context_lost_cb,
-    ContextConfiguredCallback context_configured_cb)
+    base::OnceClosure context_lost_cb)
     : cast_environment_(std::move(cast_environment)),
-      context_lost_cb_(std::move(context_lost_cb)),
-      context_configured_cb_(std::move(context_configured_cb)) {
+      context_lost_cb_(std::move(context_lost_cb)) {
   CHECK(cast_environment_->CurrentlyOn(CastEnvironment::ThreadId::kMain));
   CHECK(gpu_channel_host);
 
@@ -124,25 +119,6 @@ void MirroringGpuFactoriesFactory::BindOnVideoThread() {
     return;
   }
   context_provider_->AddObserver(this);
-
-  auto* command_buffer_proxy = context_provider_->GetCommandBufferProxy();
-  if (command_buffer_proxy) {
-    command_buffer_proxy->GetGpuChannel().GetChannelToken(base::BindOnce(
-        &MirroringGpuFactoriesFactory::OnChannelTokenReady,
-        video_weak_factory_.GetWeakPtr(), command_buffer_proxy->route_id()));
-  }
-}
-
-void MirroringGpuFactoriesFactory::OnChannelTokenReady(
-    int32_t route_id,
-    const base::UnguessableToken& channel_token) {
-  CHECK(cast_environment_->CurrentlyOn(CastEnvironment::ThreadId::kVideo));
-  if (context_configured_cb_) {
-    cast_environment_->PostTask(
-        CastEnvironment::ThreadId::kMain, FROM_HERE,
-        base::BindOnce(std::move(context_configured_cb_), channel_token,
-                       route_id));
-  }
 }
 
 void MirroringGpuFactoriesFactory::OnContextLost() {
