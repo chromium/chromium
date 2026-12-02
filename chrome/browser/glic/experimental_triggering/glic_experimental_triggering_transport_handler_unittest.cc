@@ -45,6 +45,7 @@
 #include "components/policy/core/common/management/scoped_management_service_override_for_testing.h"
 #include "components/prefs/pref_service.h"
 #include "components/sharing_message/proto/glic_experimental_triggering.pb.h"
+#include "components/stream_transport/public/buildflags.h"
 #include "components/stream_transport/public/common.h"
 #include "components/stream_transport/public/payload_type_mapping.h"
 #include "components/stream_transport/public/transport_channel.h"
@@ -57,9 +58,16 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
+#if BUILDFLAG(ENABLE_STREAM_TRANSPORT_PAYLOAD_DECODING)
+#include "base/values.h"
+#include "components/optimization_guide/proto/features/actions_data.pb.h"
+#include "components/sharing_message/proto/timestamp.pb.h"
+#endif  // BUILDFLAG(ENABLE_STREAM_TRANSPORT_PAYLOAD_DECODING)
+
 namespace glic {
 namespace {
 
+using components_sharing_message::GlicExperimentalTriggering;
 using stream_transport::FactoryId;
 using stream_transport::PayloadType;
 using stream_transport::SendUpstreamMessageError;
@@ -1253,6 +1261,226 @@ TEST_F(GlicExperimentalTriggeringTransportHandlerTest,
   handler.OnMessage(PayloadType::kExperimentalTriggering,
                     /*serialized_payload=*/"");
 }
+
+#if BUILDFLAG(ENABLE_STREAM_TRANSPORT_PAYLOAD_DECODING)
+std::optional<base::DictValue> DecodeDownstream(
+    const GlicExperimentalTriggeringTransportHandlerFactory& factory,
+    const GlicExperimentalTriggering& proto) {
+  return factory.DecodePayloadForDiagnostics(
+      PayloadType::kExperimentalTriggering,
+      stream_transport::MessageDirection::kDownstream,
+      /*type_url=*/"", proto.SerializeAsString());
+}
+
+TEST_F(GlicExperimentalTriggeringTransportHandlerTest,
+       FactoryDecodesValidPayloadsForDiagnostics) {
+  GlicExperimentalTriggeringTransportHandlerFactory factory(profile_);
+
+  GlicExperimentalTriggering request;
+  request.set_context_id("ctx_123");
+  request.mutable_task_metadata()->mutable_server_time_stamp()->set_seconds(
+      1700000000);
+  request.mutable_request()
+      ->mutable_trigger_actuation_request()
+      ->set_initial_prompt("book a flight");
+
+  std::optional<base::DictValue> decoded_request =
+      DecodeDownstream(factory, request);
+  ASSERT_TRUE(decoded_request.has_value());
+  EXPECT_THAT(decoded_request->FindStr("context_id"),
+              testing::Optional(testing::Eq("ctx_123")));
+  EXPECT_THAT(decoded_request->FindStrByDottedPath(
+                  "task_metadata.server_time_stamp.seconds"),
+              testing::Optional(testing::Eq("1700000000")));
+  EXPECT_THAT(decoded_request->FindStrByDottedPath(
+                  "request.trigger_actuation_request.initial_prompt"),
+              testing::Optional(testing::Eq("book a flight")));
+
+  // Nested `optimization_guide.proto.Actions` serialization.
+  GlicExperimentalTriggering actions_req;
+  actions_req.mutable_request()
+      ->mutable_execute_actions_request()
+      ->mutable_actions()
+      ->add_actions()
+      ->mutable_navigate()
+      ->set_url("https://example.org/");
+  std::optional<base::DictValue> decoded_actions =
+      DecodeDownstream(factory, actions_req);
+  ASSERT_TRUE(decoded_actions.has_value());
+  const base::ListValue* actions_list = decoded_actions->FindListByDottedPath(
+      "request.execute_actions_request.actions.actions");
+  ASSERT_NE(actions_list, nullptr);
+  ASSERT_EQ(actions_list->size(), 1u);
+  const base::DictValue* action0 = (*actions_list)[0].GetIfDict();
+  ASSERT_NE(action0, nullptr);
+  EXPECT_THAT(action0->FindStrByDottedPath("navigate.url"),
+              testing::Optional(testing::Eq("https://example.org/")));
+
+  GlicExperimentalTriggering response;
+  response.set_context_id("ctx_123");
+  response.mutable_response()->mutable_task_update()->set_data("done");
+  const std::string expected_type_url =
+      base::StrCat({stream_transport::kTypeUrlPrefix, response.GetTypeName()});
+
+  std::optional<base::DictValue> decoded_response =
+      factory.DecodePayloadForDiagnostics(
+          PayloadType::kExperimentalTriggering,
+          stream_transport::MessageDirection::kUpstream, expected_type_url,
+          response.SerializeAsString());
+  ASSERT_TRUE(decoded_response.has_value());
+  EXPECT_THAT(
+      decoded_response->FindStrByDottedPath("response.task_update.data"),
+      testing::Optional(testing::Eq("done")));
+
+  // Empty serialized payload decodes to an empty dictionary.
+  std::optional<base::DictValue> decoded_empty =
+      factory.DecodePayloadForDiagnostics(
+          PayloadType::kExperimentalTriggering,
+          stream_transport::MessageDirection::kDownstream, expected_type_url,
+          /*serialized_payload=*/"");
+  ASSERT_TRUE(decoded_empty.has_value());
+  EXPECT_TRUE(decoded_empty->empty());
+}
+
+TEST_F(GlicExperimentalTriggeringTransportHandlerTest,
+       FactoryRedactsSensitiveFieldsForDiagnostics) {
+  GlicExperimentalTriggeringTransportHandlerFactory factory(profile_);
+
+  // Redact `payment_metadata` via `[debug_redact = true]`.
+  GlicExperimentalTriggering payment_req;
+  GlicExperimentalTriggering::ExperimentalTriggeringRequest::
+      TriggerActuationRequest* trigger_req =
+          payment_req.mutable_request()->mutable_trigger_actuation_request();
+  trigger_req->set_initial_prompt("book a flight");
+  trigger_req->set_payment_metadata("secret_payment_blob");
+  std::optional<base::DictValue> decoded_payment =
+      DecodeDownstream(factory, payment_req);
+  ASSERT_TRUE(decoded_payment.has_value());
+  EXPECT_THAT(decoded_payment->FindStrByDottedPath(
+                  "request.trigger_actuation_request.payment_metadata"),
+              testing::Optional(testing::Eq("<19-byte secret>")));
+
+  // Omitted `payment_metadata` stays absent from the decoded dict.
+  GlicExperimentalTriggering no_payment_req;
+  no_payment_req.mutable_request()
+      ->mutable_trigger_actuation_request()
+      ->set_initial_prompt("check weather");
+  std::optional<base::DictValue> decoded_no_payment =
+      DecodeDownstream(factory, no_payment_req);
+  ASSERT_TRUE(decoded_no_payment.has_value());
+  EXPECT_THAT(decoded_no_payment->FindStrByDottedPath(
+                  "request.trigger_actuation_request.initial_prompt"),
+              testing::Optional(testing::Eq("check weather")));
+  EXPECT_EQ(decoded_no_payment->FindStrByDottedPath(
+                "request.trigger_actuation_request.payment_metadata"),
+            std::nullopt);
+
+  // Redact `auth_secret` on screenshot requests via `[debug_redact = true]`.
+  GlicExperimentalTriggering screenshot_req;
+  screenshot_req.mutable_request()
+      ->mutable_get_screenshot_request()
+      ->set_auth_secret("top_secret_auth");
+  std::optional<base::DictValue> decoded_screenshot =
+      DecodeDownstream(factory, screenshot_req);
+  ASSERT_TRUE(decoded_screenshot.has_value());
+  EXPECT_THAT(decoded_screenshot->FindStrByDottedPath(
+                  "request.get_screenshot_request.auth_secret"),
+              testing::Optional(testing::Eq("<15-byte secret>")));
+
+  // Omitted `auth_secret` stays absent from the decoded dict.
+  GlicExperimentalTriggering no_auth_screenshot_req;
+  no_auth_screenshot_req.mutable_request()
+      ->mutable_get_screenshot_request()
+      ->set_request_token("tok_1");
+  std::optional<base::DictValue> decoded_no_auth =
+      DecodeDownstream(factory, no_auth_screenshot_req);
+  ASSERT_TRUE(decoded_no_auth.has_value());
+  EXPECT_EQ(decoded_no_auth->FindStrByDottedPath(
+                "request.get_screenshot_request.auth_secret"),
+            std::nullopt);
+
+  // Redact `credit_card_opaque_token` while preserving non-card form fills.
+  GlicExperimentalTriggering actions_req;
+  optimization_guide::proto::Actions* actions =
+      actions_req.mutable_request()
+          ->mutable_execute_actions_request()
+          ->mutable_actions();
+  actions->add_actions()
+      ->mutable_attempt_form_filling()
+      ->set_credit_card_opaque_token("secret_card_token");
+  actions->add_actions()->mutable_attempt_form_filling()->set_tab_id(7);
+  std::optional<base::DictValue> decoded_actions =
+      DecodeDownstream(factory, actions_req);
+  ASSERT_TRUE(decoded_actions.has_value());
+  const base::ListValue* actions_list = decoded_actions->FindListByDottedPath(
+      "request.execute_actions_request.actions.actions");
+  ASSERT_NE(actions_list, nullptr);
+  ASSERT_EQ(actions_list->size(), 2u);
+  const base::DictValue* card_action = (*actions_list)[0].GetIfDict();
+  ASSERT_NE(card_action, nullptr);
+  EXPECT_THAT(card_action->FindStrByDottedPath(
+                  "attempt_form_filling.credit_card_opaque_token"),
+              testing::Optional(testing::Eq("<redacted>")));
+  const base::DictValue* non_card_action = (*actions_list)[1].GetIfDict();
+  ASSERT_NE(non_card_action, nullptr);
+  EXPECT_EQ(non_card_action->FindIntByDottedPath("attempt_form_filling.tab_id"),
+            7);
+  EXPECT_EQ(non_card_action->FindStrByDottedPath(
+                "attempt_form_filling.credit_card_opaque_token"),
+            std::nullopt);
+}
+
+TEST_F(GlicExperimentalTriggeringTransportHandlerTest,
+       FactoryRejectsInvalidPayloadsForDiagnostics) {
+  GlicExperimentalTriggeringTransportHandlerFactory factory(profile_);
+
+  GlicExperimentalTriggering request;
+  request.set_context_id("ctx_123");
+  const std::string request_bytes = request.SerializeAsString();
+  const std::string expected_type_url =
+      base::StrCat({stream_transport::kTypeUrlPrefix, request.GetTypeName()});
+
+  // Wrong payload type, missing `type_url` prefix, mismatched `type_url`, and
+  // malformed bytes return `std::nullopt`.
+  EXPECT_FALSE(factory
+                   .DecodePayloadForDiagnostics(
+                       PayloadType::kControl,
+                       stream_transport::MessageDirection::kDownstream,
+                       expected_type_url, request_bytes)
+                   .has_value());
+  EXPECT_FALSE(factory
+                   .DecodePayloadForDiagnostics(
+                       PayloadType::kExperimentalTriggering,
+                       stream_transport::MessageDirection::kDownstream,
+                       request.GetTypeName(), request_bytes)
+                   .has_value());
+  EXPECT_FALSE(factory
+                   .DecodePayloadForDiagnostics(
+                       PayloadType::kExperimentalTriggering,
+                       stream_transport::MessageDirection::kDownstream,
+                       "type.googleapis.com/other.Proto", request_bytes)
+                   .has_value());
+  EXPECT_FALSE(factory
+                   .DecodePayloadForDiagnostics(
+                       PayloadType::kExperimentalTriggering,
+                       stream_transport::MessageDirection::kDownstream,
+                       expected_type_url, std::string(11, '\xff'))
+                   .has_value());
+}
+#else
+TEST_F(GlicExperimentalTriggeringTransportHandlerTest,
+       FactoryDoesNotDecodePayloadForDiagnosticsWhenDisabled) {
+  GlicExperimentalTriggeringTransportHandlerFactory factory(profile_);
+  GlicExperimentalTriggering request;
+  request.set_context_id("ctx_123");
+  EXPECT_FALSE(factory
+                   .DecodePayloadForDiagnostics(
+                       PayloadType::kExperimentalTriggering,
+                       stream_transport::MessageDirection::kDownstream,
+                       /*type_url=*/"", request.SerializeAsString())
+                   .has_value());
+}
+#endif  // BUILDFLAG(ENABLE_STREAM_TRANSPORT_PAYLOAD_DECODING)
 
 }  // namespace
 }  // namespace glic

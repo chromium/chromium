@@ -7,6 +7,8 @@ import("//build/config/ozone.gni")
 import("//chrome/common/features.gni")
 import("//components/enterprise/buildflags/buildflags.gni")
 import("//components/guest_view/buildflags/buildflags.gni")
+import("//components/proto_extras/proto_extras.gni")
+import("//components/stream_transport/public/features.gni")
 import("//mojo/public/tools/bindings/mojom.gni")
 
 # TODO(b/430371855): This target should eventually become Glic's public target,
@@ -150,6 +152,7 @@ source_set("glic") {
     "//components/signin/public/identity_manager",
     "//components/skills/public",
     "//components/stream_transport/public",
+    "//components/stream_transport/public:buildflags",
     "//components/tabs:public",
     "//components/variations",
     "//content/public/browser",
@@ -450,6 +453,61 @@ source_set("provider_spec_impl") {
   }
 }
 
+# Local ToValue() serialization for GlicExperimentalTriggering, used by
+# chrome://browser-actuator-internals to display decoded payloads without
+# adding a proto_extras target to //components/sharing_message/proto.
+# Disabled on official and 32-bit Android builds to avoid APK binary size
+# growth in the base module from generated ToValue() code.
+# TODO(crbug.com/590587575): Move this target to
+# //components/sharing_message/proto/BUILD.gn with
+# `visibility = [ ":*", "//chrome/browser/glic:*" ]` to avoid potential
+# `timestamp.to_value.{h,cc}` output collisions if another proto_extras target
+# in //components/sharing_message/proto covers timestamp.proto.
+if (enable_stream_transport_payload_decoding) {
+  proto_extras("glic_experimental_triggering_extras") {
+    visibility = [ ":*" ]
+    sources = [
+      "//components/sharing_message/proto/glic_experimental_triggering.proto",
+      "//components/sharing_message/proto/timestamp.proto",
+    ]
+    proto_in_dir = "//components/sharing_message/proto"
+    import_dirs = [ "//" ]
+    deps = [
+      "//components/optimization_guide/proto:optimization_guide_proto",
+      "//components/sharing_message/proto",
+    ]
+    extras_deps = [
+      "//components/optimization_guide/proto:optimization_guide_proto_extras",
+    ]
+    omit_stream_operators = true
+    omit_equality = true
+  }
+}
+
+# glic_experimental_triggering_transport_handler.cc is split from :impl into an
+# internal source_set with public = [] so :glic_experimental_triggering_extras
+# harddeps do not propagate through :impl to //chrome/browser:browser.
+source_set("glic_experimental_triggering_transport_handler_impl") {
+  visibility = [ ":*" ]
+  public = []
+  sources = [
+    "experimental_triggering/glic_experimental_triggering_transport_handler.cc",
+  ]
+  deps = [
+    ":glic",
+    "//base",
+    "//chrome/browser/actor",
+    "//chrome/browser/glic/public:provider_metrics",
+    "//chrome/browser/profiles:profile",
+    "//components/sharing_message/proto",
+    "//components/stream_transport/public",
+    "//components/stream_transport/public:buildflags",
+  ]
+  if (enable_stream_transport_payload_decoding) {
+    deps += [ ":glic_experimental_triggering_extras_to_value" ]
+  }
+}
+
 # TODO(b/430371855): This is the better target for resources only needed
 # by the Glic implementation. Prefer adding to this target any new sources or
 # dependencies that are only needed internally.
@@ -480,7 +538,6 @@ source_set("impl") {
     "experimental_triggering/glic_experimental_triggering_coordinator.cc",
     "experimental_triggering/glic_experimental_triggering_manager.cc",
     "experimental_triggering/glic_experimental_triggering_metrics.cc",
-    "experimental_triggering/glic_experimental_triggering_transport_handler.cc",
     "gemini_act_on_web_settings_policy_handler.cc",
     "gemini_spark_settings_policy_handler.cc",
     "glic_fre_store_impl.cc",
@@ -645,6 +702,7 @@ source_set("impl") {
   deps = [
     ":drive_picker_types",
     ":glic",
+    ":glic_experimental_triggering_transport_handler_impl",
     ":glic_metrics",
     ":provider_spec_impl",
     ":selection_context",
@@ -1113,6 +1171,7 @@ source_set("unit_tests") {
     "//components/skills:features",
     "//components/skills/public",
     "//components/split_tabs",
+    "//components/stream_transport/public:buildflags",
     "//components/stream_transport/public:payload_type_mapping",
     "//components/stream_transport/public:service",
     "//components/sync_preferences:test_support",

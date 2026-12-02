@@ -12,9 +12,16 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/glic/experimental_triggering/glic_experimental_triggering_types.h"
+#include "components/stream_transport/public/buildflags.h"
 #include "components/stream_transport/public/common.h"
 #include "components/stream_transport/public/transport_handler.h"
 #include "components/stream_transport/public/transport_handler_factory.h"
+
+#if BUILDFLAG(ENABLE_STREAM_TRANSPORT_PAYLOAD_DECODING)
+#include <optional>
+
+#include "base/values.h"
+#endif  // BUILDFLAG(ENABLE_STREAM_TRANSPORT_PAYLOAD_DECODING)
 
 class Profile;
 
@@ -76,6 +83,13 @@ class GlicExperimentalTriggeringTransportHandlerFactory
       const override;
   std::unique_ptr<stream_transport::TransportHandler> OnNewSession(
       stream_transport::TransportSession* session) override;
+#if BUILDFLAG(ENABLE_STREAM_TRANSPORT_PAYLOAD_DECODING)
+  std::optional<base::DictValue> DecodePayloadForDiagnostics(
+      stream_transport::PayloadType payload_type,
+      stream_transport::MessageDirection direction,
+      std::string_view type_url,
+      std::string_view serialized_payload) const override;
+#endif  // BUILDFLAG(ENABLE_STREAM_TRANSPORT_PAYLOAD_DECODING)
 
  private:
   const raw_ptr<Profile> profile_;
