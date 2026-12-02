@@ -1374,16 +1374,6 @@ void StyleAdjuster::AdjustComputedStyle(StyleResolverState& state,
     }
   }
 
-  // If this node is sticky it marks the creation of a sticky subtree, which we
-  // must track to properly handle document lifecycle in some cases.
-  //
-  // It is possible that this node is already in a sticky subtree (i.e. we have
-  // nested sticky nodes) - in that case the bit will already be set via
-  // inheritance from the ancestor and there is no harm to setting it again.
-  if (builder.GetPosition() == EPosition::kSticky) {
-    builder.SetSubtreeIsSticky(true);
-  }
-
   if (builder.InternalOverscrollContainer() !=
           EInternalOverscrollContainer::kNone &&
       !RuntimeEnabledFeatures::OverscrollAreasEnabled(
