@@ -5,6 +5,7 @@
 package org.chromium.android_webview.test;
 
 import android.annotation.SuppressLint;
+import android.content.Context;
 import android.graphics.Bitmap;
 import android.util.Pair;
 
@@ -442,6 +443,10 @@ public class LoadDataWithBaseUrlTest extends AwParameterizedTest {
         return "<html><body><iframe src='" + iframeUrl + "'></iframe></body></html>";
     }
 
+    private String getImageTestPageHtml(final String imageUrl) {
+        return "<html><body><img src=\"" + imageUrl + "\"></body></html>";
+    }
+
     /** Returns the URL the browser process recorded as committed in the page's only iframe. */
     private String getIframeLastCommittedUrl() {
         return ThreadUtils.runOnUiThreadBlocking(
@@ -650,6 +655,240 @@ public class LoadDataWithBaseUrlTest extends AwParameterizedTest {
         Assert.assertEquals(
                 TestContentProvider.createContentUrl(CONTENT_URL_NAVIGATION_TARGET),
                 getIframeLastCommittedUrl());
+    }
+
+    private static final String CONTENT_URL_IMAGE_TARGET = "content_from_http";
+
+    private void enableImagesAndContentAccess() {
+        AwSettings settings = mActivityTestRule.getAwSettingsOnUiThread(mAwContents);
+        settings.setImagesEnabled(true);
+        // Set explicitly, because the mutations test suite turns content access off.
+        settings.setAllowContentAccess(true);
+    }
+
+    /**
+     * Loads an http page containing a content:// image.
+     *
+     * @return how many times the content provider was asked for the image.
+     */
+    private int loadContentUrlImageFromHttpPage() throws Throwable {
+        enableImagesAndContentAccess();
+
+        final Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        TestContentProvider.resetResourceRequestCount(context, CONTENT_URL_IMAGE_TARGET);
+        final String page =
+                getImageTestPageHtml(
+                        TestContentProvider.createContentUrl(CONTENT_URL_IMAGE_TARGET));
+        TestWebServer webServer = TestWebServer.start();
+        try {
+            final String pageUrl = webServer.setResponse("/page.html", page, null);
+            mActivityTestRule.loadUrlSync(
+                    mAwContents, mContentsClient.getOnPageFinishedHelper(), pageUrl);
+        } finally {
+            webServer.shutdown();
+        }
+        return TestContentProvider.getResourceRequestCount(context, CONTENT_URL_IMAGE_TARGET);
+    }
+
+    /** Loads an http page with a content:// image and checks that the browser blocked the image. */
+    private void assertContentUrlImageFromHttpPageBlocked() throws Throwable {
+        TestAwContentsClient.OnReceivedErrorHelper errorHelper =
+                mContentsClient.getOnReceivedErrorHelper();
+        int errorCount = errorHelper.getCallCount();
+        Assert.assertEquals(0, loadContentUrlImageFromHttpPage());
+        // Check that the browser blocked the image, rather than the page failing to load.
+        errorHelper.waitForCallback(errorCount);
+        Assert.assertEquals(
+                TestContentProvider.createContentUrl(CONTENT_URL_IMAGE_TARGET),
+                errorHelper.getRequest().getUrl());
+        Assert.assertEquals("net::ERR_ACCESS_DENIED", errorHelper.getError().getDescription());
+    }
+
+    // The tests below check which renderers may load content:// subresources. They disable web
+    // security, so that Blink doesn't block the load itself and the browser process is the only
+    // enforcer. Each test starts with a new renderer. See crbug.com/498771668.
+
+    @Test
+    @SmallTest
+    @Feature({"AndroidWebView"})
+    @CommandLineFlags.Add(ContentSwitches.DISABLE_WEB_SECURITY)
+    @Features.EnableFeatures({
+        AwFeatures.WEBVIEW_GRANT_CONTENT_SCHEME_ON_DEMAND,
+        AwFeatures.WEBVIEW_RESTRICT_CONTENT_URL_SUBRESOURCES
+    })
+    public void testHttpPageCannotLoadContentUrlSubresource() throws Throwable {
+        assertContentUrlImageFromHttpPageBlocked();
+    }
+
+    // Shows that the browser process is what blocks the load in the test above.
+    @Test
+    @SmallTest
+    @Feature({"AndroidWebView"})
+    @CommandLineFlags.Add(ContentSwitches.DISABLE_WEB_SECURITY)
+    @Features.EnableFeatures(AwFeatures.WEBVIEW_GRANT_CONTENT_SCHEME_ON_DEMAND)
+    @Features.DisableFeatures(AwFeatures.WEBVIEW_RESTRICT_CONTENT_URL_SUBRESOURCES)
+    public void testHttpPageCanLoadContentUrlSubresourceWhenRestrictionDisabled() throws Throwable {
+        Assert.assertEquals(1, loadContentUrlImageFromHttpPage());
+    }
+
+    // Once a renderer has hosted local content, all of its pages may load content:// URLs.
+    @Test
+    @SmallTest
+    @Feature({"AndroidWebView"})
+    @CommandLineFlags.Add(ContentSwitches.DISABLE_WEB_SECURITY)
+    @Features.EnableFeatures({
+        AwFeatures.WEBVIEW_GRANT_CONTENT_SCHEME_ON_DEMAND,
+        AwFeatures.WEBVIEW_RESTRICT_CONTENT_URL_SUBRESOURCES
+    })
+    public void testHttpPageCanLoadContentUrlSubresourceAfterContentPage() throws Throwable {
+        enableImagesAndContentAccess();
+        mActivityTestRule.loadUrlSync(
+                mAwContents,
+                mContentsClient.getOnPageFinishedHelper(),
+                TestContentProvider.createContentUrl("local_content_page"));
+        Assert.assertEquals(1, loadContentUrlImageFromHttpPage());
+    }
+
+    @Test
+    @SmallTest
+    @Feature({"AndroidWebView"})
+    @CommandLineFlags.Add(ContentSwitches.DISABLE_WEB_SECURITY)
+    @Features.EnableFeatures({
+        AwFeatures.WEBVIEW_GRANT_CONTENT_SCHEME_ON_DEMAND,
+        AwFeatures.WEBVIEW_RESTRICT_CONTENT_URL_SUBRESOURCES
+    })
+    public void testHttpPageCanLoadContentUrlSubresourceAfterFilePage() throws Throwable {
+        mActivityTestRule.loadUrlSync(
+                mAwContents, mContentsClient.getOnPageFinishedHelper(), ASSET_URL);
+        Assert.assertEquals(1, loadContentUrlImageFromHttpPage());
+    }
+
+    @Test
+    @SmallTest
+    @Feature({"AndroidWebView"})
+    @CommandLineFlags.Add(ContentSwitches.DISABLE_WEB_SECURITY)
+    @Features.EnableFeatures({
+        AwFeatures.WEBVIEW_GRANT_CONTENT_SCHEME_ON_DEMAND,
+        AwFeatures.WEBVIEW_RESTRICT_CONTENT_URL_SUBRESOURCES
+    })
+    public void testHttpPageCanLoadContentUrlSubresourceAfterLoadDataWithBaseUrl()
+            throws Throwable {
+        loadDataWithBaseUrlSync(
+                "<html><body></body></html>", "text/html", false, "http://example.com/", null);
+        Assert.assertEquals(1, loadContentUrlImageFromHttpPage());
+    }
+
+    // loadDataWithBaseURL() with a data: base URL doesn't give access to local resources, so it
+    // doesn't grant content:.
+    @Test
+    @SmallTest
+    @Feature({"AndroidWebView"})
+    @CommandLineFlags.Add(ContentSwitches.DISABLE_WEB_SECURITY)
+    @Features.EnableFeatures({
+        AwFeatures.WEBVIEW_GRANT_CONTENT_SCHEME_ON_DEMAND,
+        AwFeatures.WEBVIEW_RESTRICT_CONTENT_URL_SUBRESOURCES
+    })
+    public void testHttpPageCannotLoadContentUrlSubresourceAfterLoadDataWithDataBaseUrl()
+            throws Throwable {
+        loadDataWithBaseUrlSync(
+                "<html><body></body></html>", "text/html", false, "data:text/html,", null);
+        assertContentUrlImageFromHttpPageBlocked();
+    }
+
+    // Error pages don't count as local content. This uses a file:// URL, because //content itself
+    // grants content: when a content:// error page commits.
+    @Test
+    @SmallTest
+    @Feature({"AndroidWebView"})
+    @CommandLineFlags.Add(ContentSwitches.DISABLE_WEB_SECURITY)
+    @Features.EnableFeatures({
+        AwFeatures.WEBVIEW_GRANT_CONTENT_SCHEME_ON_DEMAND,
+        AwFeatures.WEBVIEW_RESTRICT_CONTENT_URL_SUBRESOURCES
+    })
+    public void testHttpPageCannotLoadContentUrlSubresourceAfterErrorPage() throws Throwable {
+        mActivityTestRule.getAwSettingsOnUiThread(mAwContents).setAllowFileAccess(false);
+        mActivityTestRule.loadUrlSyncAndExpectError(
+                mAwContents,
+                mContentsClient.getOnPageFinishedHelper(),
+                mContentsClient.getOnReceivedErrorHelper(),
+                "file:///blocked_page.html");
+        assertContentUrlImageFromHttpPageBlocked();
+    }
+
+    @Test
+    @SmallTest
+    @Feature({"AndroidWebView"})
+    @Features.EnableFeatures({
+        AwFeatures.WEBVIEW_GRANT_CONTENT_SCHEME_ON_DEMAND,
+        AwFeatures.WEBVIEW_RESTRICT_CONTENT_URL_SUBRESOURCES
+    })
+    public void testContentPageCanLoadContentUrlSubresource() throws Throwable {
+        enableImagesAndContentAccess();
+        final Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        TestContentProvider.resetResourceRequestCount(context, CONTENT_URL_IMAGE_TARGET);
+        final String page =
+                getImageTestPageHtml(
+                        TestContentProvider.createContentUrl(CONTENT_URL_IMAGE_TARGET));
+        TestContentProvider.register(
+                "page_with_content_image", "text/html", page.getBytes(StandardCharsets.UTF_8));
+        mActivityTestRule.loadUrlSync(
+                mAwContents,
+                mContentsClient.getOnPageFinishedHelper(),
+                TestContentProvider.createContentUrl("page_with_content_image"));
+        Assert.assertEquals(
+                1, TestContentProvider.getResourceRequestCount(context, CONTENT_URL_IMAGE_TARGET));
+    }
+
+    @Test
+    @SmallTest
+    @Feature({"AndroidWebView"})
+    @Features.EnableFeatures({
+        AwFeatures.WEBVIEW_GRANT_CONTENT_SCHEME_ON_DEMAND,
+        AwFeatures.WEBVIEW_RESTRICT_CONTENT_URL_SUBRESOURCES
+    })
+    public void testFilePageCanLoadContentUrlSubresource() throws Throwable {
+        enableImagesAndContentAccess();
+        mActivityTestRule.getAwSettingsOnUiThread(mAwContents).setAllowFileAccess(true);
+        final Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        TestContentProvider.resetResourceRequestCount(context, CONTENT_URL_IMAGE_TARGET);
+        File file = new File(mActivityTestRule.getActivity().getCacheDir(), "file_page_image.html");
+        try {
+            try (FileOutputStream out = new FileOutputStream(file)) {
+                out.write(
+                        getImageTestPageHtml(
+                                        TestContentProvider.createContentUrl(
+                                                CONTENT_URL_IMAGE_TARGET))
+                                .getBytes(StandardCharsets.UTF_8));
+            }
+            mActivityTestRule.loadUrlSync(
+                    mAwContents,
+                    mContentsClient.getOnPageFinishedHelper(),
+                    "file://" + file.getAbsolutePath());
+            Assert.assertEquals(
+                    1,
+                    TestContentProvider.getResourceRequestCount(context, CONTENT_URL_IMAGE_TARGET));
+        } finally {
+            file.delete();
+        }
+    }
+
+    @Test
+    @SmallTest
+    @Feature({"AndroidWebView"})
+    @Features.EnableFeatures({
+        AwFeatures.WEBVIEW_GRANT_CONTENT_SCHEME_ON_DEMAND,
+        AwFeatures.WEBVIEW_RESTRICT_CONTENT_URL_SUBRESOURCES
+    })
+    public void testLoadDataWithBaseUrlCanLoadContentUrlSubresource() throws Throwable {
+        enableImagesAndContentAccess();
+        final Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        TestContentProvider.resetResourceRequestCount(context, CONTENT_URL_IMAGE_TARGET);
+        final String html =
+                getImageTestPageHtml(
+                        TestContentProvider.createContentUrl(CONTENT_URL_IMAGE_TARGET));
+        loadDataWithBaseUrlSync(html, "text/html", false, "http://example.com/", null);
+        Assert.assertEquals(
+                1, TestContentProvider.getResourceRequestCount(context, CONTENT_URL_IMAGE_TARGET));
     }
 
     // Navigating an iframe to an asset URL is allowed with a non-data: base URL.

@@ -459,6 +459,12 @@ BASE_FEATURE(kWebViewRenderDocument, base::FEATURE_ENABLED_BY_DEFAULT);
 // a browser-observed user paste command in addition to user interaction.
 BASE_FEATURE(kWebViewRestrictClipboardPaste, base::FEATURE_ENABLED_BY_DEFAULT);
 
+// Only lets renderers that ChildProcessSecurityPolicy allows to request
+// content:// URLs load content:// subresources. Navigations aren't affected.
+// See crbug.com/498771668.
+BASE_FEATURE(kWebViewRestrictContentUrlSubresources,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 // Enables using a single shared gpu::SharedContextState across all
 // OutputSurfaceProviderWebView instances.
 BASE_FEATURE(kWebViewSingleSharedContextState,

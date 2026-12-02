@@ -1591,6 +1591,10 @@ public final class ProductionSupportedFlagList {
         Flag.baseFeature(
                 AwFeatures.WEBVIEW_RESTRICT_CLIPBOARD_PASTE,
                 "Restricts clipboard paste to focused frames."),
+        Flag.baseFeature(
+                AwFeatures.WEBVIEW_RESTRICT_CONTENT_URL_SUBRESOURCES,
+                "Only lets renderers permitted by ChildProcessSecurityPolicy load content://"
+                        + " subresources."),
         Flag.commandLine(
                 AwSwitches.WEBVIEW_RUN_STARTUP_TASKS_SYNC,
                 "Forces WebView startup tasks to run synchronously on the UI thread instead of "
