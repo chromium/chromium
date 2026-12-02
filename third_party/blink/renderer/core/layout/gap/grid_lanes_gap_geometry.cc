@@ -6,8 +6,6 @@
 
 #include <algorithm>
 
-#include "third_party/blink/renderer/core/style/gap_data_list.h"
-
 namespace blink {
 
 namespace {
@@ -442,43 +440,6 @@ void GridLanesGapGeometry::GenerateMainIntersectionList(
   if (needs_item_occupancy) {
     MarkEmptySides(gap_index, intersections);
   }
-}
-
-Vector<int> GridLanesGapGeometry::ResolveCrossDecorationWidthsForDirection(
-    GridTrackSizingDirection cross_direction,
-    const GapDataList<int>& cross_rule_widths) const {
-  // Build one width entry per stored gap in `cross_direction` so intersection
-  // lookups can index directly by geometric gap index.
-  const wtf_size_t cross_gap_count = GapCount(cross_direction);
-  const wtf_size_t gap_slot_count = PaintableGapCount(cross_direction);
-
-  Vector<int> widths;
-  widths.ReserveInitialCapacity(cross_gap_count);
-  GapDataListValueAccessor<int> width_accessor(
-      cross_rule_widths.GetGapDataList(), gap_slot_count);
-  const bool gaps_are_owned = AreGapsOwned(cross_direction);
-  wtf_size_t owner_index = 0;
-  wtf_size_t paint_order_gap_index = 0;
-  for (wtf_size_t i = 0; i < cross_gap_count; ++i) {
-    // Artificial cross gaps sit inside `cross_gaps_` by offset, but they never
-    // paint or consume a slot from the width list.
-    if (!IsPaintableGap(cross_direction, i)) {
-      widths.push_back(0);
-      continue;
-    }
-    if (gaps_are_owned) {
-      AdvanceCrossGapOwnerCursor(i, owner_index);
-    }
-    // Map gap `i` to its lane-local (or reversed) slot and update the slot
-    // count so `repeat(auto, ...)` resolves against that lane's gutter count.
-    const DecorationValueAssignment assignment =
-        DecorationValueAssignmentForGap(
-            cross_direction, i, paint_order_gap_index++, gap_slot_count,
-            gaps_are_owned ? std::optional(owner_index) : std::nullopt);
-    width_accessor.SetGapSlotCount(assignment.gap_count);
-    widths.push_back(width_accessor.ValueAt(assignment.value_index));
-  }
-  return widths;
 }
 
 std::optional<LayoutUnit>

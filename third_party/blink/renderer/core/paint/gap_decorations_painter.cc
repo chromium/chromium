@@ -25,10 +25,10 @@ struct GapEndpointContext {
   STACK_ALLOCATED();
 
  public:
-  GapEndpointContext(const ComputedStyle& style,
+  GapEndpointContext(const PhysicalBoxFragment& box_fragment,
                      GridTrackSizingDirection track_direction,
                      const GapGeometry& gap_geometry)
-      : style(style),
+      : style(box_fragment.Style()),
         track_direction(track_direction),
         cross_direction(OppositeDirection(track_direction)),
         is_column_gap(track_direction == kForColumns),
@@ -43,33 +43,30 @@ struct GapEndpointContext {
                 gap_geometry.GetContainerType(),
                 cross_direction)),
         has_overlap_join(
-            CSSGapDecorationUtils::HasOverlapJoin(style, is_column_gap)) {
-    // When `overlap-join` is specified, the decoration extends to meet the
-    // cross-direction decoration's edge at junction intersections. This
-    // requires knowing the cross-direction rule widths at each intersection
-    // point.
+            CSSGapDecorationUtils::HasOverlapJoin(style, is_column_gap)),
+        needs_cross_decoration_width(
+            has_overlap_join &&
+            gap_geometry.OverlapJoinUsesCrossDecorationWidth(is_main)) {
+    if (!needs_cross_decoration_width) {
+      return;
+    }
 
-    // Pre-expand cross-direction rule widths for `overlap-join` resolution.
-    // The crossing decoration's width determines how far each endpoint
-    // extends.
-    if (has_overlap_join) {
-      if (!ComputedStyle::BorderStyleIsVisible(
-              is_column_gap ? style.RowRuleStyle() : style.ColumnRuleStyle())) {
-        single_cross_decoration_width = LayoutUnit();
-        return;
-      }
+    if (!ComputedStyle::BorderStyleIsVisible(
+            is_column_gap ? style.RowRuleStyle() : style.ColumnRuleStyle())) {
+      single_cross_decoration_width = LayoutUnit();
+      return;
+    }
 
-      const GapDataList<int>& cross_rule_widths =
-          is_column_gap ? style.RowRuleWidth() : style.ColumnRuleWidth();
-      // When all crossing rules share one width, store it directly instead of
-      // building a per-gap width list and looking up each intersection's gap.
-      if (cross_rule_widths.HasSingleValue()) {
-        single_cross_decoration_width =
-            LayoutUnit(cross_rule_widths.GetSingleValue());
-      } else {
-        cross_decoration_widths = gap_geometry.ResolveCrossDecorationWidths(
-            cross_direction, cross_rule_widths);
-      }
+    const GapDataList<int>& cross_rule_widths =
+        is_column_gap ? style.RowRuleWidth() : style.ColumnRuleWidth();
+    // When all crossing rules share one width, store it directly instead of
+    // building a per-gap width list and looking up each intersection's gap.
+    if (cross_rule_widths.HasSingleValue()) {
+      single_cross_decoration_width =
+          LayoutUnit(cross_rule_widths.GetSingleValue());
+    } else {
+      cross_decoration_widths = gap_geometry.ResolveCrossDecorationWidths(
+          box_fragment, cross_direction, cross_rule_widths);
     }
   }
 
@@ -81,6 +78,7 @@ struct GapEndpointContext {
   RuleVisibilityItems rule_visibility;
   RuleVisibilityItems cross_rule_visibility;
   bool has_overlap_join;
+  bool needs_cross_decoration_width;
   std::optional<LayoutUnit> single_cross_decoration_width;
   Vector<int> cross_decoration_widths;
 };
@@ -123,7 +121,7 @@ LayoutUnit ComputeEndpointOffset(const GapEndpointContext& context,
   // For `overlap-join`, determine the cross-direction decoration width at
   // each intersection. Cap intersections have no cross decoration.
   LayoutUnit cross_decoration_width;
-  if (has_joining_decoration) {
+  if (has_joining_decoration && context.needs_cross_decoration_width) {
     cross_decoration_width =
         context.single_cross_decoration_width
             ? *context.single_cross_decoration_width
@@ -481,8 +479,13 @@ void GapDecorationsPainter::Paint(GridTrackSizingDirection track_direction,
                                   const PaintInfo& paint_info,
                                   const PhysicalRect& paint_rect,
                                   const GapGeometry& gap_geometry) {
-  const ComputedStyle& style = box_fragment_.Style();
-  const GapEndpointContext context(style, track_direction, gap_geometry);
+  if (!gap_geometry.PaintableGapCount(track_direction)) {
+    return;
+  }
+
+  const GapEndpointContext context(box_fragment_, track_direction,
+                                   gap_geometry);
+  const ComputedStyle& style = context.style;
   const RuleBreak rule_break = CSSGapDecorationUtils::ResolveRuleBreakValue(
       style, track_direction, gap_geometry.GetContainerType());
   WritingModeConverter converter(style.GetWritingDirection(),
@@ -492,8 +495,6 @@ void GapDecorationsPainter::Paint(GridTrackSizingDirection track_direction,
   const BoxSide box_side =
       CSSGapDecorationUtils::BoxSideFromDirection(style, track_direction);
 
-  const wtf_size_t fragment_relative_gap_count =
-      gap_geometry.GapCount(track_direction);
   GapGeometry::DecorationValueCursor decoration_cursor(
       gap_geometry, box_fragment_, track_direction);
   GapDecorationValueResolver decoration_resolver(
@@ -503,25 +504,22 @@ void GapDecorationsPainter::Paint(GridTrackSizingDirection track_direction,
   // flex grows capacity only when a later gap needs more.
   Vector<GapIntersection> intersections;
 
-  for (wtf_size_t gap_index = 0; gap_index < fragment_relative_gap_count;
-       ++gap_index) {
-    // Skip gaps that cannot be painted, such as multicol spanner `MainGap`s.
-    // Those gaps are only used to generate the `CrossGap` intersections.
-    if (!gap_geometry.IsPaintableGap(track_direction, gap_index)) {
-      continue;
-    }
-    const GapDecoration decoration =
-        decoration_resolver.Resolve(decoration_cursor.AdvanceToGap(gap_index),
-                                    style, context.is_column_gap);
+  decoration_cursor.ForEachPaintableGap(
+      [&](wtf_size_t gap_index,
+          GapGeometry::DecorationValueAssignment assignment,
+          std::optional<wtf_size_t> cross_gap_owner_index) {
+        const GapDecoration decoration = decoration_resolver.Resolve(
+            assignment, style, context.is_column_gap);
 
-    gap_geometry.GenerateIntersectionListForGap(
-        track_direction, gap_index, decoration_cursor.CrossGapOwnerIndex(),
-        context.rule_visibility, intersections);
+        gap_geometry.GenerateIntersectionListForGap(
+            track_direction, gap_index, cross_gap_owner_index,
+            context.rule_visibility, intersections);
 
-    PaintGapSegments(context, gap_geometry, gap_index, decoration,
-                     intersections, rule_break, converter, paint_rect.offset,
-                     box_side, auto_dark_mode, paint_info.context);
-  }
+        PaintGapSegments(context, gap_geometry, gap_index, decoration,
+                         intersections, rule_break, converter,
+                         paint_rect.offset, box_side, auto_dark_mode,
+                         paint_info.context);
+      });
 }
 
 }  // namespace blink

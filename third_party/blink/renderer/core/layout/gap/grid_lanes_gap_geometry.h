@@ -246,12 +246,6 @@ class CORE_EXPORT GridLanesGapGeometry final : public GapGeometry {
       GapSegmentStateCursor& cursor,
       Vector<GapIntersection>& intersections) const override;
 
-  // Resolves cross-direction rule widths by geometric gap index, resetting
-  // stacking-axis sequences per lane and skipping artificial cross gaps.
-  Vector<int> ResolveCrossDecorationWidthsForDirection(
-      GridTrackSizingDirection cross_direction,
-      const GapDataList<int>& cross_rule_widths) const override;
-
   // Returns the widest decoration among the cross gaps of both adjacent lanes
   // that fall within the intersection, or within its whole overlap window.
   // Artificial cross gaps have no decoration.

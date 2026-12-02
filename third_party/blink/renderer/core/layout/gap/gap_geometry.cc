@@ -6,12 +6,12 @@
 
 #include <algorithm>
 
-#include "base/dcheck_is_on.h"
 #include "base/notreached.h"
 #include "third_party/blink/renderer/core/css/css_gap_decoration_property_utils.h"
 #include "third_party/blink/renderer/core/layout/gap/gap_utils.h"
 #include "third_party/blink/renderer/core/layout/physical_box_fragment.h"
 #include "third_party/blink/renderer/core/style/computed_style.h"
+#include "third_party/blink/renderer/core/style/gap_data_list.h"
 #include "third_party/blink/renderer/platform/wtf/text/strcat.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_builder_stream.h"
 
@@ -91,12 +91,12 @@ GapGeometry::DecorationValueCursor::DecorationValueCursor(
     GridTrackSizingDirection track_direction)
     : gap_geometry_(gap_geometry), track_direction_(track_direction) {
   CHECK_EQ(&gap_geometry, box_fragment.GetGapGeometry());
-  if (gap_geometry.AreGapsOwned(track_direction)) {
-    cross_gap_owner_index_ = 0u;
-  }
-  // A stored assignment gives each cross gap its slot in the full container's
-  // sequence, so use the stored count and skip stitching.
   if (!gap_geometry.IsMainDirection(track_direction)) {
+    if (gap_geometry.CrossGapsHaveOwners()) {
+      cross_gap_owner_index_ = 0u;
+    }
+    // A stored assignment gives each cross gap its slot in the full container's
+    // sequence, so use the stored count and skip stitching.
     if (const StoredCrossGapDecorationValues* stored_values =
             gap_geometry.GetStoredCrossGapDecorationValues()) {
       gap_slot_count_ = stored_values->gap_slot_count;
@@ -120,10 +120,6 @@ GapGeometry::DecorationValueCursor::DecorationValueCursor(
 GapGeometry::DecorationValueAssignment
 GapGeometry::DecorationValueCursor::AdvanceToGap(wtf_size_t gap_index) {
   CHECK(gap_geometry_.IsPaintableGap(track_direction_, gap_index));
-#if DCHECK_IS_ON()
-  DCHECK(!last_gap_index_ || gap_index > *last_gap_index_);
-  last_gap_index_ = gap_index;
-#endif
   if (cross_gap_owner_index_) {
     gap_geometry_.AdvanceCrossGapOwnerCursor(gap_index,
                                              *cross_gap_owner_index_);
@@ -498,16 +494,12 @@ LayoutUnit GapGeometry::ComputeOverlapJoinInset(
     return LayoutUnit();
   }
 
-  // For flex and multicol main-direction gaps, main gaps don't overlap with
-  // the cross gap, so resolve as -50% of the cross gap width.
-  if (is_main && (GetContainerType() == ContainerType::kFlex ||
-                  GetContainerType() == ContainerType::kMultiColumn)) {
+  if (!OverlapJoinUsesCrossDecorationWidth(is_main)) {
     return -cross_gap_width / 2;
   }
 
-  // For grid and flex/multicol cross-direction gaps, cross gaps can overlap
-  // with main gap(s), so extend by half the cross gap width plus half the cross
-  // decoration width.
+  // Otherwise, extend by half the cross gap width plus half the cross
+  // decoration width to meet the crossing rule's far edge.
   return (-cross_gap_width / 2) - (cross_decoration_width / 2);
 }
 
@@ -685,29 +677,33 @@ bool GapGeometry::IsCapIntersection(
 }
 
 Vector<int> GapGeometry::ResolveCrossDecorationWidths(
+    const PhysicalBoxFragment& box_fragment,
     GridTrackSizingDirection cross_direction,
     const GapDataList<int>& cross_rule_widths) const {
-  Vector<int> widths = ResolveCrossDecorationWidthsForDirection(
-      cross_direction, cross_rule_widths);
-  CHECK_EQ(widths.size(), GapCount(cross_direction));
-  return widths;
-}
+  CHECK_EQ(this, box_fragment.GetGapGeometry());
 
-Vector<int> GapGeometry::ResolveCrossDecorationWidthsForDirection(
-    GridTrackSizingDirection cross_direction,
-    const GapDataList<int>& cross_rule_widths) const {
-  // TODO(javiercon): Resolve multi-value widths using `IsPaintableGap`,
-  // `DecorationValueAssignmentForGap`, and fragmentation stitching for all
-  // containers (reversals, spanner main gaps, and fragmented row gaps), remove
-  // the `GridLanesGapGeometry` override, and add WPT coverage.
+  // Keep one entry per stored gap so intersection lookups can index directly by
+  // geometric gap index. Non-paintable entries stay 0 and consume no slots.
   const wtf_size_t cross_gap_count = GapCount(cross_direction);
-  GapDataListValueAccessor<int> accessor(cross_rule_widths.GetGapDataList(),
-                                         cross_gap_count);
-  Vector<int> widths;
-  widths.ReserveInitialCapacity(cross_gap_count);
-  for (wtf_size_t index = 0; index < cross_gap_count; ++index) {
-    widths.push_back(accessor.ValueAt(index));
+  Vector<int> widths(cross_gap_count, 0);
+  // Skip cursor and accessor setup when there are no paintable gaps in this
+  // direction (for example, empty axes, spanner boundaries, or artificial
+  // cross gaps), so all entries remain 0.
+  if (!PaintableGapCount(cross_direction)) {
+    return widths;
   }
+
+  DecorationValueCursor cursor(*this, box_fragment, cross_direction);
+  GapDataListValueAccessor<int> accessor(cross_rule_widths.GetGapDataList(),
+                                         cursor.InitialGapSlotCount());
+  cursor.ForEachPaintableGap([&](wtf_size_t gap_index,
+                                 DecorationValueAssignment assignment,
+                                 std::optional<wtf_size_t>) {
+    // Update the slot count per assignment so `repeat(auto, ...)` resolves
+    // against each lane's gutter count in grid-lanes.
+    accessor.SetGapSlotCount(assignment.gap_count);
+    widths[gap_index] = accessor.ValueAt(assignment.value_index);
+  });
   return widths;
 }
 
@@ -717,6 +713,7 @@ LayoutUnit GapGeometry::GetCrossDecorationWidthForIntersection(
     bool is_main_gap,
     const Vector<GapIntersection>& intersections,
     const Vector<int>& cross_decoration_widths) const {
+  CHECK(OverlapJoinUsesCrossDecorationWidth(is_main_gap));
   CHECK(!IsIntersectionAtContainerEdge(gap_index, intersection_index,
                                        intersections.size(), is_main_gap,
                                        intersections));

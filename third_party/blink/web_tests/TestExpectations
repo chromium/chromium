@@ -5785,12 +5785,6 @@ crbug.com/343257585 external/wpt/css/css-gaps/grid-lanes/fragmentation/row-gap-d
 crbug.com/343257585 external/wpt/css/css-gaps/grid-lanes/fragmentation/row-gap-decorations-fragmentation-008.html [ Failure ]
 crbug.com/343257585 external/wpt/css/css-gaps/grid-lanes/fragmentation/row-gap-decorations-fragmentation-009.html [ Failure ]
 
-crbug.com/357648037 external/wpt/css/css-gaps/flex/flex-gap-decorations-overlap-join-wrap-reverse.html [ Failure ]
-crbug.com/357648037 external/wpt/css/css-gaps/flex/fragmentation/flex-gap-decorations-fragmentation-overlap-join.html [ Failure ]
-crbug.com/357648037 external/wpt/css/css-gaps/grid/fragmentation/grid-gap-decorations-fragmentation-overlap-join.html [ Failure ]
-crbug.com/357648037 external/wpt/css/css-gaps/multicol/fragmentation/multicol-gap-decorations-fragmentation-overlap-join.html [ Failure ]
-crbug.com/357648037 external/wpt/css/css-gaps/multicol/multicol-gap-decorations-overlap-join-spanner.html [ Failure ]
-
 ### End of gap decoration test failures
 
 # I think these are just test issues, but at least the scrollbars are related:
