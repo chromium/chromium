@@ -3868,7 +3868,7 @@ deps = {
 
   'src/components/optimization_guide/internal': {
       'url': Var('chrome_git') + '/chrome/components/optimization_guide.git' + '@' +
-        '066bc2e9e6865fec26a6c6c180b3d2c4fa023024',
+        'cfcc4ab9eae4bcae3811866d55587bf792f95673',
       'condition': 'checkout_src_internal',
   },
 
