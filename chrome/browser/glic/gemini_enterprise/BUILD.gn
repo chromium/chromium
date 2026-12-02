@@ -274,7 +274,7 @@ source_set("browser_tests") {
   }
 
   if (enterprise_data_controls && !is_android) {
-    sources += [ "geic_paste_policy_browsertest.cc" ]
+    sources += [ "geic_clipboard_policy_browsertest.cc" ]
     deps += [
       "//chrome/browser/enterprise/connectors/test:test_support",
       "//chrome/browser/enterprise/data_controls:test_support",
@@ -285,9 +285,13 @@ source_set("browser_tests") {
       "//components/enterprise/data_controls/content/browser",
       "//components/enterprise/data_controls/core/browser:test_support",
       "//components/policy/core/common:test_support",
+      "//components/strings:components_strings_grit",
+      "//components/web_modal",
       "//net:test_support",
+      "//ui/base",
       "//ui/base/clipboard",
       "//ui/base/clipboard:clipboard_test_support",
+      "//ui/views",
     ]
   }
 }
