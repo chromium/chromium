@@ -1,0 +1,90 @@
+/* Copyright 2026 The Chromium Authors
+ * Use of this source code is governed by a BSD-style license that can be
+ * found in the LICENSE file. */
+
+:root {
+  --ok: #137333;
+  --ok-bg: #e6f4ea;
+  --warn: #b06000;
+  --warn-bg: #fef7e0;
+  --err: #c5221f;
+  --err-bg: #fce8e6;
+  --idle: #5f6368;
+  --idle-bg: #f1f3f4;
+  --border: #dadce0;
+  /* Height of buttons and checkbox labels, so that controls line up. */
+  --control-height: 32px;
+  color-scheme: light;
+  font-family: Roboto, system-ui, sans-serif;
+  font-size: 13px;
+}
+
+body {
+  margin: 0;
+  color: #202124;
+}
+
+/* Keep `hidden` working on elements whose display is set below. */
+[hidden] {
+  display: none !important;
+}
+
+/* Layout follows the page width, not the screen, so it also adapts to
+ * resized windows. */
+#page {
+  container: page / inline-size;
+  margin: 0 auto;
+  max-width: 1600px;
+  padding: 12px 20px 24px;
+}
+
+header {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+h1 {
+  font-size: 18px;
+  line-height: 32px;
+  margin: 0 8px 0 0;
+}
+
+/* Controls share one height and center their contents, so they line up with
+ * each other and with the text next to them. */
+button {
+  align-items: center;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-sizing: border-box;
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  gap: 4px;
+  justify-content: center;
+  line-height: 20px;
+  min-height: var(--control-height);
+  padding: 0 12px;
+  white-space: nowrap;
+}
+
+button:disabled {
+  color: #bdc1c6;
+  cursor: default;
+}
+
+button:disabled:hover {
+  background: white;
+}
+
+button:hover {
+  background: var(--idle-bg);
+}
+
+.empty {
+  color: var(--idle);
+  margin-top: 16px;
+}
+

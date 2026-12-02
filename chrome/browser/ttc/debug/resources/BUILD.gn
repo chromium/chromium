@@ -11,6 +11,9 @@ assert(enable_ttc_debug_tools)
 build_webui("resources") {
   grd_prefix = "ttc_debug"
 
-  static_files = [ "ttc_internals.html" ]
+  static_files = [
+    "ttc_internals.css",
+    "ttc_internals.html",
+  ]
   ts_files = [ "ttc_internals.ts" ]
 }
