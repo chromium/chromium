@@ -11,6 +11,8 @@
 #include "ash/app_list/app_list_controller_impl.h"
 #include "ash/constants/ash_features.h"
 #include "ash/frame_throttler/frame_throttling_controller.h"
+#include "ash/metrics/login_unlock_throughput_recorder.h"
+#include "ash/metrics/post_login_metrics_recorder.h"
 #include "ash/metrics/user_metrics_recorder.h"
 #include "ash/public/cpp/window_properties.h"
 #include "ash/root_window_controller.h"

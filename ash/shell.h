@@ -16,8 +16,6 @@
 #include "ash/accessibility/accessibility_event_handler_manager.h"
 #include "ash/ash_export.h"
 #include "ash/constants/ash_features.h"
-#include "ash/metrics/login_unlock_throughput_recorder.h"
-#include "ash/metrics/unlock_throughput_recorder.h"
 #include "ash/public/cpp/auth/active_session_auth_controller.h"
 #include "ash/public/cpp/session/session_observer.h"
 #include "ash/public/cpp/shelf_types.h"
@@ -37,6 +35,7 @@
 #include "ui/base/mojom/menu_source_type.mojom-forward.h"
 #include "ui/display/screen.h"
 #include "ui/events/event_target.h"
+#include "ui/gfx/image/image_skia.h"
 #include "ui/wm/core/cursor_manager.h"
 #include "ui/wm/public/activation_change_observer.h"
 
@@ -64,7 +63,6 @@ class NativeDisplayDelegate;
 }  // namespace display
 
 namespace gfx {
-class ImageSkia;
 class Point;
 }  // namespace gfx
 
@@ -265,6 +263,7 @@ class ToplevelWindowEventHandler;
 class ClipboardImageModelFactory;
 class ClipboardHistoryControllerImpl;
 class TouchDevicesController;
+class UnlockThroughputRecorder;
 class UserEducationController;
 class UserMetricsRecorder;
 class VideoActivityNotifier;

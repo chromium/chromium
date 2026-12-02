@@ -15,6 +15,7 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/ui/webui/ash/login/split_modifier_keyboard_info_screen_handler.h"
+#include "components/user_manager/user_manager.h"
 #include "ui/events/ash/keyboard_capability.h"
 
 namespace ash {
