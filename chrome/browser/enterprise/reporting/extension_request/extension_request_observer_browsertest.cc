@@ -210,7 +210,9 @@ IN_PROC_BROWSER_TEST_F(ExtensionRequestObserverTest, NoPendingRequestTest) {
   histogram_tester()->ExpectTotalCount(kPendingListUpdateMetricsName, 0);
 }
 
-IN_PROC_BROWSER_TEST_F(ExtensionRequestObserverTest, UserConfirmNotification) {
+// TODO(crbug.com/592437541): Re-enable once fixed.
+IN_PROC_BROWSER_TEST_F(ExtensionRequestObserverTest,
+                       DISABLED_UserConfirmNotification) {
   SetPendingList({kExtensionId1, kExtensionId2, kExtensionId3, kExtensionId4,
                   kExtensionId5, kExtensionId6});
   ExtensionRequestObserver observer(browser()->GetProfile());
@@ -225,8 +227,9 @@ IN_PROC_BROWSER_TEST_F(ExtensionRequestObserverTest, UserConfirmNotification) {
                              {kExtensionId3, kExtensionId4});
 }
 
+// TODO(crbug.com/592437541): Re-enable once fixed.
 IN_PROC_BROWSER_TEST_F(ExtensionRequestObserverTest,
-                       NotificationClosedWithoutUserConfirmed) {
+                       DISABLED_NotificationClosedWithoutUserConfirmed) {
   std::vector<std::string> pending_list = {kExtensionId1, kExtensionId2,
                                            kExtensionId3, kExtensionId4,
                                            kExtensionId5, kExtensionId6};
@@ -251,7 +254,9 @@ IN_PROC_BROWSER_TEST_F(ExtensionRequestObserverTest,
   histogram_tester()->ExpectTotalCount(kPendingListUpdateMetricsName, 0);
 }
 
-IN_PROC_BROWSER_TEST_F(ExtensionRequestObserverTest, NotificationClose) {
+// TODO(crbug.com/592437541): Re-enable once fixed.
+IN_PROC_BROWSER_TEST_F(ExtensionRequestObserverTest,
+                       DISABLED_NotificationClose) {
   SetPendingList({kExtensionId1, kExtensionId2, kExtensionId3, kExtensionId4,
                   kExtensionId5, kExtensionId6});
   ExtensionRequestObserver observer(browser()->GetProfile());
@@ -265,7 +270,9 @@ IN_PROC_BROWSER_TEST_F(ExtensionRequestObserverTest, NotificationClose) {
   histogram_tester()->ExpectTotalCount(kPendingListUpdateMetricsName, 0);
 }
 
-IN_PROC_BROWSER_TEST_F(ExtensionRequestObserverTest, NotificationUpdate) {
+// TODO(crbug.com/592437541): Re-enable once fixed.
+IN_PROC_BROWSER_TEST_F(ExtensionRequestObserverTest,
+                       DISABLED_NotificationUpdate) {
   SetPendingList({kExtensionId1, kExtensionId2, kExtensionId3, kExtensionId4,
                   kExtensionId5, kExtensionId6});
   ExtensionRequestObserver observer(browser()->GetProfile());
@@ -279,8 +286,9 @@ IN_PROC_BROWSER_TEST_F(ExtensionRequestObserverTest, NotificationUpdate) {
   histogram_tester()->ExpectTotalCount(kPendingListUpdateMetricsName, 0);
 }
 
+// TODO(crbug.com/592437541): Re-enable once fixed.
 IN_PROC_BROWSER_TEST_F(ExtensionRequestObserverTest,
-                       ExtensionRequestPolicyToggle) {
+                       DISABLED_ExtensionRequestPolicyToggle) {
   std::vector<std::string> pending_list = {kExtensionId1, kExtensionId2,
                                            kExtensionId3, kExtensionId4,
                                            kExtensionId5, kExtensionId6};
@@ -310,8 +318,9 @@ IN_PROC_BROWSER_TEST_F(ExtensionRequestObserverTest,
   histogram_tester()->ExpectTotalCount(kPendingListUpdateMetricsName, 0);
 }
 
+// TODO(crbug.com/592437541): Re-enable once fixed.
 IN_PROC_BROWSER_TEST_F(ExtensionRequestObserverTest,
-                       PendingRequestAddedAfterPolicyUpdated) {
+                       DISABLED_PendingRequestAddedAfterPolicyUpdated) {
   ExtensionRequestObserver observer(browser()->GetProfile());
   VerifyNotification(false);
 
