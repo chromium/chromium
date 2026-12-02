@@ -19,11 +19,11 @@
 #include "base/run_loop.h"
 #include "base/test/mock_callback.h"
 #include "gpu/command_buffer/client/webgpu_interface_stub.h"
+#include "gpu/webgpu/dawn_testing_command_serializer.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_testing.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
-#include "third_party/blink/renderer/platform/graphics/gpu/dawn_command_serializers.h"
 #include "third_party/blink/renderer/platform/graphics/gpu/drawing_buffer_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
@@ -70,7 +70,9 @@ class TestAPIChannel : public gpu::webgpu::APIChannel {
         reserved_instance_.instance);
   }
 
-  DawnTestingCommandSerializer& c2s_serializer() { return c2s_serializer_; }
+  gpu::webgpu::DawnTestingCommandSerializer& c2s_serializer() {
+    return c2s_serializer_;
+  }
   dawn::wire::WireClient& wire_client() { return wire_client_; }
   const dawn::wire::ReservedInstance& reserved_instance() const {
     return reserved_instance_;
@@ -85,7 +87,7 @@ class TestAPIChannel : public gpu::webgpu::APIChannel {
   }
 
   bool return_null_instance_ = false;
-  DawnTestingCommandSerializer c2s_serializer_;
+  gpu::webgpu::DawnTestingCommandSerializer c2s_serializer_;
   dawn::wire::WireClient wire_client_{{.serializer = &c2s_serializer_}};
   dawn::wire::ReservedInstance reserved_instance_;
 };
@@ -186,7 +188,7 @@ class MLWebGpuContextTest : public testing::Test {
   test::TaskEnvironment task_environment_;
   dawn::native::Instance native_instance_;
   DawnProcTable server_procs_ = MakeNullBackendServerProcs();
-  DawnTestingCommandSerializer s2c_serializer_;
+  gpu::webgpu::DawnTestingCommandSerializer s2c_serializer_;
   dawn::wire::WireServer wire_server_{{.procs = &server_procs_,
                                        .serializer = &s2c_serializer_,
                                        .useSpontaneousCallbacks = true}};

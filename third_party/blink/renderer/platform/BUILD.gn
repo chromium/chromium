@@ -2582,6 +2582,7 @@ source_set("blink_platform_unittests_sources") {
     "//components/input",
     "//components/viz/common/resources:shared_image_format",
     "//gin",
+    "//gpu/webgpu:test_support",
     "//media:media_buildflags",
     "//media:test_support",
     "//media/capture/mojom:video_capture",

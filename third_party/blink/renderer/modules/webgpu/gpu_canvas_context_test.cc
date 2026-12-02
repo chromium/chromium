@@ -13,6 +13,7 @@
 
 #include "components/viz/test/test_context_provider.h"
 #include "gpu/command_buffer/client/webgpu_interface_stub.h"
+#include "gpu/webgpu/dawn_testing_command_serializer.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_testing.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_gpu_canvas_configuration.h"
@@ -31,7 +32,6 @@
 #include "third_party/blink/renderer/modules/webgpu/gpu_adapter.h"
 #include "third_party/blink/renderer/modules/webgpu/gpu_device.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
-#include "third_party/blink/renderer/platform/graphics/gpu/dawn_command_serializers.h"
 #include "third_party/blink/renderer/platform/graphics/gpu/dawn_control_client_holder.h"
 #include "third_party/blink/renderer/platform/graphics/gpu/drawing_buffer_test_helpers.h"
 #include "third_party/blink/renderer/platform/graphics/gpu/shared_gpu_context.h"
@@ -153,8 +153,8 @@ class GPUCanvasContextTest : public testing::Test {
   ScopedTestingPlatformSupport<GpuCompositingTestPlatform> platform_;
   scoped_refptr<viz::TestContextProvider> test_context_provider_;
 
-  DawnTestingCommandSerializer c2s_serializer_;
-  DawnTestingCommandSerializer s2c_serializer_;
+  gpu::webgpu::DawnTestingCommandSerializer c2s_serializer_;
+  gpu::webgpu::DawnTestingCommandSerializer s2c_serializer_;
   dawn::wire::WireClient wire_client_{{.serializer = &c2s_serializer_}};
   dawn::wire::WireServer wire_server_{{.procs = &GetDawnNativeProcs(),
                                        .serializer = &s2c_serializer_,

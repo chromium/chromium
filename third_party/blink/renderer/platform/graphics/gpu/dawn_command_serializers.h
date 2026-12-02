@@ -10,9 +10,6 @@
 #include <optional>
 #include <span>
 
-#include "base/containers/span.h"
-#include "base/memory/raw_ptr.h"
-#include "base/memory/raw_span.h"
 #include "third_party/blink/renderer/platform/platform_export.h"
 #include "ui/gl/buildflags.h"
 
@@ -36,24 +33,6 @@ class PLATFORM_EXPORT DawnNoopCommandSerializer
 
  private:
   alignas(8) std::array<std::byte, 1024> buf_;
-};
-
-class PLATFORM_EXPORT DawnTestingCommandSerializer
-    : public dawn::wire::CommandSerializer {
- public:
-  DawnTestingCommandSerializer();
-  ~DawnTestingCommandSerializer() override;
-
-  size_t GetMaximumAllocationSize() const override;
-  void SetHandler(dawn::wire::CommandHandler* handler);
-  std::optional<std::span<volatile std::byte>> GetCommandSpace(
-      size_t size) override;
-  bool Flush() override;
-
- private:
-  alignas(8) std::array<std::byte, 1024 * 1024> backing_buf_;
-  base::raw_span<std::byte> buf_ = backing_buf_;
-  raw_ptr<dawn::wire::CommandHandler> handler_ = nullptr;
 };
 #endif  // BUILDFLAG(USE_DAWN)
 

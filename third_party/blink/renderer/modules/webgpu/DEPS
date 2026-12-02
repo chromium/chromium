@@ -25,5 +25,6 @@ include_rules = [
 specific_include_rules = {
     ".*_test\\.cc": [
         "+components/viz/test/test_context_provider.h",
+        "+gpu/webgpu/dawn_testing_command_serializer.h",
     ],
 }

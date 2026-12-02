@@ -142,6 +142,9 @@ source_set("unit_tests") {
 
   if (use_dawn) {
     sources += [ "gpu_canvas_context_test.cc" ]
-    deps += [ "//third_party/dawn/src/dawn/wire" ]
+    deps += [
+      "//gpu/webgpu:test_support",
+      "//third_party/dawn/src/dawn/wire",
+    ]
   }
 }

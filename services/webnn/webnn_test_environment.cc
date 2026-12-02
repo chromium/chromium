@@ -29,23 +29,20 @@
 #endif
 
 #if BUILDFLAG(WEBNN_USE_LITERT)
-#include <array>
-#include <cstddef>
+#include <iterator>
 #include <memory>
-#include <optional>
 #include <utility>
 #include <vector>
 
-#include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted.h"
 #include "base/no_destructor.h"
 #include "base/synchronization/lock.h"
 #include "base/thread_annotations.h"
 #include "build/build_config.h"
+#include "gpu/webgpu/dawn_testing_command_serializer.h"       // nogncheck
 #include "third_party/dawn/include/dawn/native/DawnNative.h"  // nogncheck
 #include "third_party/dawn/include/dawn/webgpu_cpp.h"         // nogncheck
-#include "third_party/dawn/include/dawn/wire/Wire.h"          // nogncheck
 #include "third_party/dawn/include/dawn/wire/WireClient.h"    // nogncheck
 #include "third_party/dawn/include/dawn/wire/WireServer.h"    // nogncheck
 #endif
@@ -64,59 +61,6 @@ namespace webnn::test {
 namespace {
 
 #if BUILDFLAG(WEBNN_USE_LITERT)
-class InMemoryCommandSerializer : public dawn::wire::CommandSerializer {
- public:
-  using CommandSpace =
-      decltype(std::declval<dawn::wire::CommandSerializer>().GetCommandSpace(
-          0));
-
-  InMemoryCommandSerializer() = default;
-  ~InMemoryCommandSerializer() override = default;
-
-  void SetHandler(dawn::wire::CommandHandler* handler) { handler_ = handler; }
-
-  size_t GetMaximumAllocationSize() const override { return buffer_.size(); }
-
-  CommandSpace GetCommandSpace(size_t size) override {
-    if (size > buffer_.size()) {
-      return std::nullopt;
-    }
-    if (buffer_.size() - size < offset_) {
-      if (!Flush()) {
-        return std::nullopt;
-      }
-      return GetCommandSpace(size);
-    }
-    base::span<std::byte> result = base::span(buffer_).subspan(offset_, size);
-    offset_ += size;
-    return CommandSpace(std::in_place, result.data(), result.size());
-  }
-
-  bool Flush() override {
-    if (!handler_ || last_flushed_offset_ == offset_) {
-      return true;
-    }
-    base::span<const std::byte> flush_range = base::span(buffer_).subspan(
-        last_flushed_offset_, offset_ - last_flushed_offset_);
-    last_flushed_offset_ = offset_;
-    bool success =
-        handler_->HandleCommands({flush_range.data(), flush_range.size()});
-    if (last_flushed_offset_ == offset_) {
-      offset_ = 0;
-      last_flushed_offset_ = 0;
-    }
-    return success;
-  }
-
-  bool Empty() const { return offset_ == 0; }
-
- private:
-  raw_ptr<dawn::wire::CommandHandler> handler_ = nullptr;
-  size_t offset_ = 0;
-  size_t last_flushed_offset_ = 0;
-  alignas(8) std::array<std::byte, 1024 * 1024> buffer_;
-};
-
 constexpr wgpu::BackendType GetPreferredDawnBackendType() {
 #if BUILDFLAG(IS_APPLE)
   return wgpu::BackendType::Metal;
@@ -414,8 +358,8 @@ class TestDawnWireContext
     GetDawnNativeInstancePool().Release(std::move(native_instance_));
   }
 
-  InMemoryCommandSerializer c2s_serializer_;
-  InMemoryCommandSerializer s2c_serializer_;
+  gpu::webgpu::DawnTestingCommandSerializer c2s_serializer_;
+  gpu::webgpu::DawnTestingCommandSerializer s2c_serializer_;
   std::unique_ptr<dawn::native::Instance> native_instance_;
   std::unique_ptr<dawn::wire::WireServer> wire_server_;
   std::unique_ptr<dawn::wire::WireClient> wire_client_;

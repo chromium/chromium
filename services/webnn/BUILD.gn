@@ -277,6 +277,7 @@ source_set("webnn_test_support") {
 
   if (webnn_use_litert) {
     deps += [
+      "//gpu/webgpu:test_support",
       "//third_party/dawn/include/dawn:cpp_headers",
       "//third_party/dawn/include/dawn:headers",
       "//third_party/dawn/src/dawn:proc",

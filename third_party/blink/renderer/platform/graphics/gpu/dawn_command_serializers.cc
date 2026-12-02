@@ -29,41 +29,6 @@ bool DawnNoopCommandSerializer::Flush() {
   return true;
 }
 
-DawnTestingCommandSerializer::DawnTestingCommandSerializer() = default;
-DawnTestingCommandSerializer::~DawnTestingCommandSerializer() = default;
-
-size_t DawnTestingCommandSerializer::GetMaximumAllocationSize() const {
-  return (buf_.size() * sizeof(decltype(buf_)::value_type));
-}
-
-void DawnTestingCommandSerializer::SetHandler(
-    dawn::wire::CommandHandler* handler) {
-  handler_ = handler;
-}
-
-std::optional<std::span<volatile std::byte>>
-DawnTestingCommandSerializer::GetCommandSpace(size_t size) {
-  if (size > backing_buf_.size()) {
-    return std::nullopt;
-  }
-  if (size > buf_.size()) {
-    if (!Flush()) {
-      return std::nullopt;
-    }
-  }
-  return buf_.take_first(size);
-}
-
-bool DawnTestingCommandSerializer::Flush() {
-  if (!handler_) {
-    return false;
-  }
-  bool success = handler_->HandleCommands(
-      base::span(backing_buf_).first(backing_buf_.size() - buf_.size()));
-  buf_ = backing_buf_;
-  return success;
-}
-
 }  // namespace blink
 
 #endif  // BUILDFLAG(USE_DAWN)

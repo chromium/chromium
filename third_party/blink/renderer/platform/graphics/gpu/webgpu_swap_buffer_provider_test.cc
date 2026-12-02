@@ -15,12 +15,12 @@
 #include "base/test/task_environment.h"
 #include "gpu/command_buffer/client/webgpu_interface_stub.h"
 #include "gpu/config/gpu_finch_features.h"
+#include "gpu/webgpu/dawn_testing_command_serializer.h"
 #include "media/base/video_frame.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/platform/scheduler/test/renderer_scheduler_test_support.h"
 #include "third_party/blink/public/platform/web_graphics_context_3d_provider.h"
-#include "third_party/blink/renderer/platform/graphics/gpu/dawn_command_serializers.h"
 #include "third_party/blink/renderer/platform/graphics/gpu/drawing_buffer_test_helpers.h"
 #include "third_party/blink/renderer/platform/graphics/gpu/webgpu_cpp.h"
 #include "third_party/blink/renderer/platform/graphics/gpu/webgpu_mailbox_texture.h"
@@ -263,8 +263,8 @@ class WebGPUSwapBufferProviderTest : public testing::Test {
 
   base::test::TaskEnvironment task_environment_;
 
-  DawnTestingCommandSerializer c2s_serializer_;
-  DawnTestingCommandSerializer s2c_serializer_;
+  gpu::webgpu::DawnTestingCommandSerializer c2s_serializer_;
+  gpu::webgpu::DawnTestingCommandSerializer s2c_serializer_;
   dawn::wire::WireClient wire_client_{{.serializer = &c2s_serializer_}};
   dawn::wire::WireServer wire_server_{{.procs = &GetDawnNativeProcs(),
                                        .serializer = &s2c_serializer_,

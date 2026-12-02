@@ -41,5 +41,6 @@ specific_include_rules = {
   ],
   "ml_test\\.cc" : [
     "+gpu/command_buffer/client/webgpu_interface_stub.h",
+    "+gpu/webgpu/dawn_testing_command_serializer.h",
   ],
 }

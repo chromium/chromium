@@ -106,6 +106,7 @@ source_set("unit_tests") {
     sources += [ "ml_test.cc" ]
     deps += [
       "//gpu/command_buffer/client:webgpu_interface",
+      "//gpu/webgpu:test_support",
       "//third_party/dawn/include/dawn:headers",
       "//third_party/dawn/src/dawn/native",
       "//third_party/dawn/src/dawn/wire",

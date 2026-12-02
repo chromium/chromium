@@ -22,4 +22,7 @@ specific_include_rules = {
   "xr_webgl_drawing_buffer.h": [
     "+base/containers/flat_set.h",
   ],
+  ".*_test\\.cc": [
+    "+gpu/webgpu/dawn_testing_command_serializer.h",
+  ],
 }

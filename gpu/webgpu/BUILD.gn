@@ -9,3 +9,17 @@ source_set("common") {
   ]
   public_deps = [ "//base" ]
 }
+
+source_set("test_support") {
+  testonly = true
+
+  sources = [
+    "dawn_testing_command_serializer.cc",
+    "dawn_testing_command_serializer.h",
+  ]
+  public_deps = [
+    "//base",
+    "//third_party/dawn/include/dawn:headers",
+    "//third_party/dawn/src/dawn/wire",
+  ]
+}

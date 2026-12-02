@@ -11,6 +11,7 @@ include_rules = [
   "+gpu/command_buffer/service/shared_image/shared_image_manager.h",
   "+gpu/command_buffer/service/shared_image/shared_image_representation.h",
   "+gpu/config",
+  "+gpu/webgpu/dawn_testing_command_serializer.h",
   "+services/on_device_model/ml",
   "+services/viz/privileged/mojom/gl",
   "+third_party/blink/public/common/tokens/tokens.h",
