@@ -35,6 +35,7 @@ build_webui("build") {
     "memory_banks_palette/memory_banks_palette_settings.ts",
     "record_replay/record_replay.html.ts",
     "record_replay/record_replay.ts",
+    "record_replay/record_replay_utils.ts",
     "save_to_memory_bank/save_to_memory_bank.html.ts",
     "save_to_memory_bank/save_to_memory_bank.ts",
     "smart_search/smart_search.html.ts",
