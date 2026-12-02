@@ -41,6 +41,10 @@ def main():
   descriptor_pool_path = args[1]
   symbol_database_path = args[2]
   chrome_device_policy_pb2_path = args[3]
+  # Avoid writing undeclared __pycache__/*.pyc files (which embed absolute
+  # paths) into out/pyproto/ when importing generated protobuf modules.
+  sys.dont_write_bytecode = True
+
   sys.path.insert(0, descriptor_pool_path)
   sys.path.append(symbol_database_path)
   sys.path.append(chrome_device_policy_pb2_path)
