@@ -15,7 +15,9 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/values.h"
+#include "components/ukm/test_ukm_recorder.h"
 #include "components/webauthn/core/browser/remote_validation.h"
+#include "components/webauthn/core/browser/webauthn_security_utils.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/public/browser/web_authentication_delegate.h"
 #include "content/public/browser/web_contents.h"
@@ -27,6 +29,7 @@
 #include "content/public/test/test_web_contents_factory.h"
 #include "device/fido/public/features.h"
 #include "net/base/net_errors.h"
+#include "services/metrics/public/cpp/ukm_builders.h"
 #include "services/network/public/cpp/content_security_policy/content_security_policy.h"
 #include "services/network/public/cpp/permissions_policy/permissions_policy_declaration.h"
 #include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
@@ -772,10 +775,23 @@ class WebAuthRequestSecurityCheckerNonCanonicalRpIdTest
     return future.Get();
   }
 
+  // Expects exactly one WebAuthn.NonCanonicalRpId UKM entry, for the page.
+  void ExpectSingleUkmEntry(webauthn::RpIdCanonicalForm form, Outcome outcome) {
+    auto entries = ukm_recorder_.GetEntriesByName(
+        ukm::builders::WebAuthn_NonCanonicalRpId::kEntryName);
+    ASSERT_EQ(entries.size(), 1u);
+    EXPECT_EQ(entries[0]->source_id, main_rfh()->GetPageUkmSourceId());
+    ukm_recorder_.ExpectEntryMetric(entries[0], "CanonicalForm",
+                                    static_cast<int64_t>(form));
+    ukm_recorder_.ExpectEntryMetric(entries[0], "Outcome",
+                                    static_cast<int64_t>(outcome));
+  }
+
   base::HistogramTester histograms_;
   network::TestURLLoaderFactory test_url_loader_factory_;
   MockWebAuthnContentBrowserClient mock_client_;
   raw_ptr<ContentBrowserClient> old_client_ = nullptr;
+  ukm::TestAutoSetUkmRecorder ukm_recorder_;
 };
 
 TEST_F(WebAuthRequestSecurityCheckerNonCanonicalRpIdTest, CanonicalRpId) {
@@ -784,6 +800,10 @@ TEST_F(WebAuthRequestSecurityCheckerNonCanonicalRpIdTest, CanonicalRpId) {
   EXPECT_THAT(histograms_.GetTotalCountsForPrefix(
                   "WebAuthentication.NonCanonicalRpIdOutcome."),
               testing::IsEmpty());
+  EXPECT_TRUE(ukm_recorder_
+                  .GetEntriesByName(
+                      ukm::builders::WebAuthn_NonCanonicalRpId::kEntryName)
+                  .empty());
 }
 
 TEST_F(WebAuthRequestSecurityCheckerNonCanonicalRpIdTest, UppercaseRpId) {
@@ -793,6 +813,8 @@ TEST_F(WebAuthRequestSecurityCheckerNonCanonicalRpIdTest, UppercaseRpId) {
   histograms_.ExpectUniqueSample(
       "WebAuthentication.NonCanonicalRpIdOutcome.CaseOnly", Outcome::kAllowed,
       1);
+  ExpectSingleUkmEntry(webauthn::RpIdCanonicalForm::kCanonicalAfterLowercasing,
+                       Outcome::kAllowed);
 }
 
 TEST_F(WebAuthRequestSecurityCheckerNonCanonicalRpIdTest, UnicodeRpId) {
@@ -800,6 +822,8 @@ TEST_F(WebAuthRequestSecurityCheckerNonCanonicalRpIdTest, UnicodeRpId) {
   EXPECT_EQ(Validate(kUnicodeRpId), blink::mojom::AuthenticatorStatus::SUCCESS);
   histograms_.ExpectUniqueSample(
       "WebAuthentication.NonCanonicalRpIdOutcome.Other", Outcome::kAllowed, 1);
+  ExpectSingleUkmEntry(webauthn::RpIdCanonicalForm::kNonCanonical,
+                       Outcome::kAllowed);
 }
 
 TEST_F(WebAuthRequestSecurityCheckerNonCanonicalRpIdTest,
@@ -810,6 +834,8 @@ TEST_F(WebAuthRequestSecurityCheckerNonCanonicalRpIdTest,
       blink::mojom::AuthenticatorStatus::BAD_RELYING_PARTY_ID_NO_JSON_MATCH);
   histograms_.ExpectUniqueSample(
       "WebAuthentication.NonCanonicalRpIdOutcome.Other", Outcome::kRejected, 1);
+  ExpectSingleUkmEntry(webauthn::RpIdCanonicalForm::kNonCanonical,
+                       Outcome::kRejected);
 }
 
 }  // namespace

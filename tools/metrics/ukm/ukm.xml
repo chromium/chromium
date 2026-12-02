@@ -26222,6 +26222,25 @@ be describing additional metrics about the same event.
   </metric>
 </event>
 
+<event name="WebAuthn.NonCanonicalRpId">
+  <owner>nsatragno@chromium.org</owner>
+  <owner>chrome-webauthn@google.com</owner>
+  <summary>
+    Recorded when a WebAuthn request uses a non-canonical or invalid RP ID (e.g.
+    Unicode or uppercase). Keyed by the top-level page.
+  </summary>
+  <metric name="CanonicalForm" enum="WebAuthenticationRpIdCanonicalForm">
+    <summary>
+      How the RP ID differs from its canonical form.
+    </summary>
+  </metric>
+  <metric name="Outcome" enum="WebAuthenticationNonCanonicalRpIdOutcome">
+    <summary>
+      The outcome of RP ID validation for the request.
+    </summary>
+  </metric>
+</event>
+
 <event name="WebAuthn.RegisterCompletion">
   <owner>kenrb@chromium.org</owner>
   <owner>chrome-webauthn@google.com</owner>
