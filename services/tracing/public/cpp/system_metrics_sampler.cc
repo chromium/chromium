@@ -173,7 +173,7 @@ void SystemMetricsSampler::ProcessSampler::SampleProcessMetrics() {
   if (memory_info.has_value()) {
     TRACE_COUNTER(TRACE_DISABLED_BY_DEFAULT("system_metrics"), "ResidentSet",
                   memory_info->resident_set_bytes);
-#if BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_APPLE)
     TRACE_COUNTER(TRACE_DISABLED_BY_DEFAULT("system_metrics"),
                   "PhysicalMemoryFootprint",
                   memory_info->physical_footprint_bytes);
