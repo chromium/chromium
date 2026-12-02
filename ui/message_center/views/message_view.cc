@@ -145,6 +145,12 @@ std::u16string MessageView::CreateAccessibleName(
 void MessageView::UpdateWithNotification(const Notification& notification) {
   pinned_ = notification.pinned();
 
+  // Read before `SetName()`, which emits a synchronous accessibility event
+  // that can re-entrantly free a `MessageCenter`-owned `notification`.
+  const bool should_make_spoken_feedback =
+      notification.rich_notification_data()
+          .should_make_spoken_feedback_for_popup_updates;
+  auto weak_this = weak_factory_.GetWeakPtr();
   std::u16string name = CreateAccessibleName(notification);
   if (name.empty()) {
     GetViewAccessibility().SetName(
@@ -152,10 +158,15 @@ void MessageView::UpdateWithNotification(const Notification& notification) {
   } else {
     GetViewAccessibility().SetName(name);
   }
+  if (!weak_this) {
+    return;
+  }
   if (updated_name_callback_) {
-    updated_name_callback_.Run(
-        notification.rich_notification_data()
-            .should_make_spoken_feedback_for_popup_updates);
+    updated_name_callback_.Run(should_make_spoken_feedback);
+    // `updated_name_callback_` may synchronously destroy `this`.
+    if (!weak_this) {
+      return;
+    }
   }
   slide_out_controller_.set_slide_mode(CalculateSlideMode());
 }
@@ -395,16 +406,19 @@ void MessageView::OnSlideOut() {
   if (ShouldParentHandleSlide() && parent_message_view_)
     return parent_message_view_->OnSlideOut();
 
+  // Copy `notification_id_` before notifying observers because `OnPreSlideOut`
+  // or `OnSlideOut` might destroy `this` while `RemoveNotification()` still
+  // needs the ID. Note that iterating `observers_` is still safe and will
+  // simply stop if `this` is destroyed mid-notification.
+  const std::string notification_id_copy = notification_id_;
+  auto weak_this = weak_factory_.GetWeakPtr();
+
   // The notification may be deleted after slide out, so give observers a
   // chance to handle the notification before fulling sliding out.
-  observers_.Notify(&Observer::OnPreSlideOut, notification_id_);
-
-  // Copy the |notification_id| here as calling OnSlideOut() might destroy
-  // |this| but we still want to call RemoveNotification(). Note that the
-  // iteration over |observers_| is still safe and will simply stop.
-  std::string notification_id_copy = notification_id_;
-
-  observers_.Notify(&Observer::OnSlideOut, notification_id_);
+  observers_.Notify(&Observer::OnPreSlideOut, notification_id_copy);
+  if (weak_this) {
+    observers_.Notify(&Observer::OnSlideOut, notification_id_copy);
+  }
 
   auto* message_center = MessageCenter::Get();
   if (message_center->FindPopupNotificationById(notification_id_copy)) {
@@ -492,28 +506,39 @@ void MessageView::SetCornerRadius(int top_radius, int bottom_radius) {
 }
 
 void MessageView::OnCloseButtonPressed() {
-  observers_.Notify(&Observer::OnCloseButtonPressed, notification_id_);
-  MessageCenter::Get()->RemoveNotification(notification_id_,
-                                           true /* by_user */);
+  // Copy `notification_id_` in case an observer destroys `this`.
+  const std::string notification_id = notification_id_;
+  observers_.Notify(&Observer::OnCloseButtonPressed, notification_id);
+  MessageCenter::Get()->RemoveNotification(notification_id, true /* by_user */);
 }
 
 void MessageView::OnSettingsButtonPressed(const ui::Event& event) {
-  observers_.Notify(&Observer::OnSettingsButtonPressed, notification_id_);
+  const std::string notification_id = notification_id_;
+  auto weak_this = weak_factory_.GetWeakPtr();
+  observers_.Notify(&Observer::OnSettingsButtonPressed, notification_id);
+  if (!weak_this) {
+    return;
+  }
 
   if (inline_settings_enabled_) {
     ToggleInlineSettings(event);
   } else {
-    MessageCenter::Get()->ClickOnSettingsButton(notification_id_);
+    MessageCenter::Get()->ClickOnSettingsButton(notification_id);
   }
 }
 
 void MessageView::OnSnoozeButtonPressed(const ui::Event& event) {
-  observers_.Notify(&Observer::OnSnoozeButtonPressed, notification_id_);
+  const std::string notification_id = notification_id_;
+  auto weak_this = weak_factory_.GetWeakPtr();
+  observers_.Notify(&Observer::OnSnoozeButtonPressed, notification_id);
+  if (!weak_this) {
+    return;
+  }
 
   if (snooze_settings_enabled_) {
     ToggleSnoozeSettings(event);
   } else {
-    MessageCenter::Get()->ClickOnSnoozeButton(notification_id());
+    MessageCenter::Get()->ClickOnSnoozeButton(notification_id);
   }
 }
 

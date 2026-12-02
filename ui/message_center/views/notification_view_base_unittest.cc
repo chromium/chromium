@@ -1370,4 +1370,27 @@ TEST_F(NotificationViewBaseTest, MAYBE_SlideOutByTrackpad) {
   EXPECT_TRUE(IsPopupRemovedAfterIdle(kDefaultNotificationId));
 }
 
+TEST_F(NotificationViewBaseTest,
+       UpdateWithNotificationWhenUpdatedNameCallbackDestroysView) {
+  std::unique_ptr<Notification> notification = CreateSimpleNotification();
+  std::unique_ptr<views::Widget> widget =
+      CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  auto* view = widget->SetContentsView(
+      std::make_unique<TestNotificationView>(*notification));
+  widget->Show();
+
+  view->SetUpdatedNameCallback(
+      base::BindRepeating([](std::unique_ptr<views::Widget>* owning_widget,
+                             bool) { owning_widget->reset(); },
+                          &widget));
+
+  std::unique_ptr<Notification> updated_notification =
+      CreateSimpleNotification();
+  updated_notification->set_title(u"updated title");
+  updated_notification->set_message(u"updated message");
+  view->UpdateWithNotification(*updated_notification);
+
+  EXPECT_EQ(nullptr, widget.get());
+}
+
 }  // namespace message_center

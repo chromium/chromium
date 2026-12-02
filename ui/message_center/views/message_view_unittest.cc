@@ -4,13 +4,20 @@
 #include "ui/message_center/views/message_view.h"
 
 #include <memory>
+#include <optional>
 
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
+#include "base/scoped_observation.h"
 #include "testing/gmock/include/gmock/gmock.h"
+#include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/events/test/event_generator.h"
 #include "ui/message_center/message_center.h"
 #include "ui/message_center/public/cpp/notification.h"
 #include "ui/strings/grit/ui_strings.h"
+#include "ui/views/accessibility/ax_update_notifier.h"
+#include "ui/views/accessibility/ax_update_observer.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/layout/box_layout.h"
@@ -120,6 +127,64 @@ TEST_F(MessageViewTest, AccessibleAttributes) {
   EXPECT_EQ(
       data.GetString16Attribute(ax::mojom::StringAttribute::kRoleDescription),
       l10n_util::GetStringUTF16(IDS_MESSAGE_NOTIFICATION_ACCESSIBLE_NAME));
+}
+
+namespace {
+
+class OnTextChangedObserver : public views::AXUpdateObserver {
+ public:
+  OnTextChangedObserver(views::View* target, base::OnceClosure on_text_changed)
+      : target_(target), on_text_changed_(std::move(on_text_changed)) {
+    observation_.Observe(views::AXUpdateNotifier::Get());
+  }
+  ~OnTextChangedObserver() override = default;
+
+  void OnViewEvent(views::View* view, ax::mojom::Event event_type) override {
+    if (view == target_ && event_type == ax::mojom::Event::kTextChanged &&
+        on_text_changed_) {
+      std::move(on_text_changed_).Run();
+    }
+  }
+
+ private:
+  raw_ptr<views::View> target_;
+  base::OnceClosure on_text_changed_;
+  base::ScopedObservation<views::AXUpdateNotifier, views::AXUpdateObserver>
+      observation_{this};
+};
+
+}  // namespace
+
+TEST_F(MessageViewTest,
+       UpdateWithNotificationCachesSpokenFeedbackBeforeSetName) {
+  std::optional<bool> observed_spoken_feedback;
+  message_view()->SetUpdatedNameCallback(base::BindRepeating(
+      [](std::optional<bool>* out, bool should_make_spoken_feedback) {
+        *out = should_make_spoken_feedback;
+      },
+      &observed_spoken_feedback));
+
+  RichNotificationData rich_data;
+  rich_data.should_make_spoken_feedback_for_popup_updates = false;
+  auto notification = std::make_unique<Notification>(
+      NOTIFICATION_TYPE_SIMPLE, "id", u"updated title", u"updated message",
+      ui::ImageModel(), /*display_source=*/std::u16string(), GURL(),
+      NotifierId(), rich_data, /*delegate=*/nullptr);
+
+  // Free `notification` synchronously during `SetName()` (`kTextChanged`),
+  // before `MessageView::UpdateWithNotification` calls
+  // `updated_name_callback_`.
+  OnTextChangedObserver observer(
+      message_view(),
+      base::BindOnce(
+          [](std::unique_ptr<Notification>* target) { target->reset(); },
+          &notification));
+
+  message_view()->UpdateWithNotification(*notification);
+
+  EXPECT_EQ(nullptr, notification.get());
+  ASSERT_TRUE(observed_spoken_feedback.has_value());
+  EXPECT_FALSE(*observed_spoken_feedback);
 }
 
 }  // namespace message_center

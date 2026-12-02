@@ -274,10 +274,17 @@ void NotificationViewBase::OnGestureEvent(ui::GestureEvent* event) {
 
 void NotificationViewBase::UpdateWithNotification(
     const Notification& notification) {
+  auto weak_this = weak_ptr_factory_.GetWeakPtr();
   MessageView::UpdateWithNotification(notification);
+  if (!weak_this) {
+    return;
+  }
   UpdateControlButtonsVisibilityWithNotification(notification);
 
   CreateOrUpdateViews(notification);
+  if (!weak_this) {
+    return;
+  }
   DeprecatedLayoutImmediately();
   SchedulePaint();
 }
@@ -680,11 +687,20 @@ void NotificationViewBase::CreateOrUpdateActionButtonViews(
   if (new_buttons && expanded_) {
     views::Widget* widget = GetWidget();
     if (widget && !widget->IsClosed()) {
+      auto weak_this = weak_ptr_factory_.GetWeakPtr();
       // This DeprecatedLayoutImmediately() is needed because button should be
       // in the right location in the view hierarchy when
       // SynthesizeMouseMoveEvent() is called.
       DeprecatedLayoutImmediately();
       widget->SetSize(widget->GetContentsView()->GetPreferredSize({}));
+      // `SetSize()` may synchronously destroy `this` or close the widget.
+      if (!weak_this) {
+        return;
+      }
+      widget = GetWidget();
+      if (!widget || widget->IsClosed()) {
+        return;
+      }
       widget->SynthesizeMouseMoveEvent();
     }
   }

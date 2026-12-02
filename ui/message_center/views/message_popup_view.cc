@@ -86,7 +86,11 @@ void MessagePopupView::OnMessageViewNameUpdated(
   const std::u16string old_name = GetViewAccessibility().GetCachedName();
   const std::u16string new_name =
       message_view_->GetViewAccessibility().GetCachedName();
+  auto weak_this = weak_ptr_factory_.GetWeakPtr();
   UpdateAccessibleName(new_name);
+  if (!weak_this) {
+    return;
+  }
 
   if (should_make_spoken_feedback_for_popup_updates) {
     if (!new_name.empty() && old_name != new_name) {
@@ -100,7 +104,11 @@ void MessagePopupView::UpdateContents(const Notification& notification) {
     return;
   }
   cached_preferred_size_.reset();
+  auto weak_this = weak_ptr_factory_.GetWeakPtr();
   message_view_->UpdateWithNotification(notification);
+  if (!weak_this) {
+    return;
+  }
   popup_collection_->NotifyPopupResized();
 }
 
@@ -118,7 +126,11 @@ void MessagePopupView::UpdateContentsForChildNotification(
   }
 
   cached_preferred_size_.reset();
+  auto weak_this = weak_ptr_factory_.GetWeakPtr();
   child_notification_view->UpdateWithNotification(notification);
+  if (!weak_this) {
+    return;
+  }
   popup_collection_->NotifyPopupResized();
 }
 
