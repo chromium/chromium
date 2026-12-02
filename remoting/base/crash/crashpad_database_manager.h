@@ -88,6 +88,11 @@ base::FilePath GetCrashpadDatabasePath();
 // location exists (returning an empty path instead).
 base::FilePath GetCrashpadDatabasePathWithoutCreating();
 
+// Returns `path` with any trailing separators and trailing `.` path components
+// stripped so POSIX `lstat()` inspects the final component itself rather than
+// following a symlink.
+base::FilePath NormalizeCrashpadDatabasePath(const base::FilePath& path);
+
 // Returns true if `database_path` is an existing directory containing the
 // internal subdirectories created by an initialized Crashpad database
 // (`reports` and `attachments` on Windows; `new`, `pending`, `completed`, and

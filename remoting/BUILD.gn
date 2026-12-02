@@ -44,7 +44,7 @@ group("remoting_all") {
       ]
     }
 
-    if (is_win) {
+    if (is_linux || is_win) {
       deps += [ "//remoting/host/crash:remoting_crashpad_tester" ]
     }
 

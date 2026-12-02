@@ -187,9 +187,7 @@ ScopedEffectiveCredentials::~ScopedEffectiveCredentials() {
 }
 #endif  // BUILDFLAG(IS_LINUX)
 
-namespace {
-
-base::FilePath NormalizeDatabasePath(const base::FilePath& path) {
+base::FilePath NormalizeCrashpadDatabasePath(const base::FilePath& path) {
   base::FilePath normalized = path.StripTrailingSeparators();
   while (normalized.BaseName().value() == base::FilePath::kCurrentDirectory &&
          normalized != normalized.DirName()) {
@@ -197,6 +195,8 @@ base::FilePath NormalizeDatabasePath(const base::FilePath& path) {
   }
   return normalized;
 }
+
+namespace {
 
 #if BUILDFLAG(IS_LINUX)
 bool HasTrustedCrashpadDatabaseAncestorsImpl(
@@ -208,15 +208,16 @@ bool HasTrustedCrashpadDatabaseAncestorsImpl(
     return false;
   }
 
-  base::FilePath normalized = NormalizeDatabasePath(database_path);
+  base::FilePath normalized = NormalizeCrashpadDatabasePath(database_path);
   if (!normalized.IsAbsolute()) {
     base::FilePath cwd;
     if (!base::GetCurrentDirectory(&cwd)) {
       return false;
     }
-    normalized = NormalizeDatabasePath(cwd.Append(normalized));
+    normalized = NormalizeCrashpadDatabasePath(cwd.Append(normalized));
   }
-  const base::FilePath normalized_prefix = NormalizeDatabasePath(root_prefix);
+  const base::FilePath normalized_prefix =
+      NormalizeCrashpadDatabasePath(root_prefix);
   if (!normalized.IsAbsolute() || normalized.ReferencesParent() ||
       !normalized_prefix.IsAbsolute() || normalized_prefix.ReferencesParent()) {
     return false;
@@ -286,7 +287,8 @@ bool IsInitializedCrashpadDatabase(const base::FilePath& database_path) {
   if (database_path.empty()) {
     return false;
   }
-  const base::FilePath normalized_path = NormalizeDatabasePath(database_path);
+  const base::FilePath normalized_path =
+      NormalizeCrashpadDatabasePath(database_path);
 #if BUILDFLAG(IS_WIN)
   return base::DirectoryExists(normalized_path) &&
          base::DirectoryExists(normalized_path.Append(L"reports")) &&
@@ -519,7 +521,7 @@ bool CrashpadDatabaseManager::InitializeCrashpadDatabaseWithoutCreating(
     logger_->LogError("Crash database path is empty.");
     return false;
   }
-  target_database_path = NormalizeDatabasePath(target_database_path);
+  target_database_path = NormalizeCrashpadDatabasePath(target_database_path);
 
 #if BUILDFLAG(IS_LINUX)
   struct stat st = {};

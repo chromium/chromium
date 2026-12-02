@@ -15,6 +15,7 @@
 #include "base/command_line.h"
 #include "base/files/file_path.h"
 #include "base/logging.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/process/process_handle.h"
 #include "base/strings/string_number_conversions.h"
 #include "build/build_config.h"
@@ -26,6 +27,11 @@
 #include <windows.h>
 
 #include "base/win/scoped_handle.h"
+#else
+#include <errno.h>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #endif
 
 namespace remoting {
@@ -151,6 +157,12 @@ std::optional<unsigned int> ParseTargetPid(std::string_view pid_str) {
                << ").";
     return std::nullopt;
   }
+#if !BUILDFLAG(IS_WIN)
+  if (pid == 1 || !base::IsValueInRangeForNumericType<pid_t>(pid)) {
+    LOG(ERROR) << "Refusing invalid or init process PID: " << pid;
+    return std::nullopt;
+  }
+#endif
   return pid;
 }
 
@@ -359,6 +371,65 @@ bool PrintCrashpadDatabaseStatus(std::string_view label,
     return false;
   }
   dir_handle.Close();
+#else
+  const base::FilePath normalized_db_path =
+      NormalizeCrashpadDatabasePath(db_path);
+  struct stat st = {};
+  if (lstat(normalized_db_path.value().c_str(), &st) != 0) {
+    const int err = errno;
+    if (err == ENOENT || err == ENOTDIR) {
+      if (is_explicit_path) {
+        std::cerr << "  ERROR: Database directory does not exist.\n";
+        return false;
+      }
+      std::cout << "  <directory does not exist>\n";
+      return true;
+    }
+    if (err == EACCES && !is_explicit_path) {
+      std::cout << "  <permission denied; re-run with sudo to inspect>\n";
+      return true;
+    }
+    std::cerr << "  ERROR: Unable to stat directory (errno=" << err << ").\n";
+    if (err == EACCES) {
+      std::cerr << "  Hint: Re-run with sudo to inspect protected Crashpad "
+                   "databases.\n";
+    }
+    return false;
+  }
+  if (!S_ISDIR(st.st_mode)) {
+    std::cerr << "  ERROR: Path is not a directory.\n";
+    return false;
+  }
+#if BUILDFLAG(IS_LINUX)
+  if (geteuid() == 0 &&
+      (!HasTrustedCrashpadDatabaseAncestors(normalized_db_path, st.st_uid) ||
+       (st.st_uid == 0 && (st.st_mode & (S_IWGRP | S_IWOTH)) != 0))) {
+    std::cerr << "  ERROR: Refusing to inspect crash database with untrusted "
+                 "path or permissions as root.\n";
+    return false;
+  }
+  std::optional<ScopedEffectiveCredentials> creds =
+      ScopedEffectiveCredentials::SwitchTo(st.st_uid, st.st_gid);
+  if (!creds.has_value()) {
+    std::cerr << "  ERROR: Unable to adopt database owner credentials for "
+                 "inspection.\n";
+    return false;
+  }
+#endif
+  if (faccessat(AT_FDCWD, normalized_db_path.value().c_str(), R_OK | X_OK,
+                AT_EACCESS) != 0) {
+    const int err = errno;
+    if (err == EACCES && !is_explicit_path) {
+      std::cout << "  <permission denied; re-run with sudo to inspect>\n";
+      return true;
+    }
+    std::cerr << "  ERROR: Unable to access directory (errno=" << err << ").\n";
+    if (err == EACCES) {
+      std::cerr << "  Hint: Re-run with sudo to inspect protected Crashpad "
+                   "databases.\n";
+    }
+    return false;
+  }
 #endif
 
   if (!IsInitializedCrashpadDatabase(db_path)) {
