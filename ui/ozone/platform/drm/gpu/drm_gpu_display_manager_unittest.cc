@@ -544,14 +544,28 @@ class DrmGpuDisplayManagerSerialNumberIdentifierTest
     return edid;
   }
 
+  // `kHPz32x` with a different manufacturer ID, product name ("HP Z42x"), and
+  // serial number descriptor ("DNC7270MW0").
+  static std::vector<uint8_t> OtherDisplayModel() {
+    constexpr size_t kManufacturerIdOffset = 8u;
+    constexpr size_t kDisplayNameDigitOffset = 99u;
+    std::vector<uint8_t> edid = HpZ32xWithOtherSerialNumber();
+    CHECK_EQ(edid[kManufacturerIdOffset], 0x22);
+    edid[kManufacturerIdOffset] = 0x10;
+    CHECK_EQ(edid[kDisplayNameDigitOffset], '3');
+    edid[kDisplayNameDigitOffset] = '4';
+    return edid;
+  }
+
   static std::vector<uint8_t> NoSerialNumber() {
     return std::vector<uint8_t>(std::begin(kNoSerialNumberDisplay),
                                 std::end(kNoSerialNumberDisplay));
   }
 
-  // Connects displays with `edids` to a new DRM device and gets the displays.
-  void ConnectDisplays(const std::vector<std::vector<uint8_t>>& edids) {
-    auto fake_drm = AddDrmDevice();
+  // Connects displays with `edids` to `fake_drm` and gets the displays.
+  MovableDisplaySnapshots ConnectDisplaysToDevice(
+      FakeDrmDevice* fake_drm,
+      const std::vector<std::vector<uint8_t>>& edids) {
     fake_drm->ResetStateWithAllProperties();
     uint32_t possible_crtcs = 0b1;
     for (const auto& edid : edids) {
@@ -566,7 +580,27 @@ class DrmGpuDisplayManagerSerialNumberIdentifierTest
       connector.edid_blob = edid;
     }
     fake_drm->InitializeState(/*use_atomic=*/true);
-    ASSERT_EQ(drm_gpu_display_manager_->GetDisplays().size(), edids.size());
+    MovableDisplaySnapshots snapshots = drm_gpu_display_manager_->GetDisplays();
+    EXPECT_EQ(snapshots.size(), edids.size());
+    return snapshots;
+  }
+
+  // Replaces the EDID blob on an existing connector without resetting the
+  // device's `plane_manager_`.
+  static void SetConnectorEdid(FakeDrmDevice* fake_drm,
+                               size_t connector_index,
+                               const std::vector<uint8_t>& edid) {
+    ScopedDrmPropertyBlob blob =
+        fake_drm->CreatePropertyBlob(edid.data(), edid.size());
+    ASSERT_TRUE(fake_drm->SetObjectProperty(
+        fake_drm->connector_property(connector_index).id,
+        DRM_MODE_OBJECT_CONNECTOR, kEdidBlobPropId, blob->id()));
+  }
+
+  // Connects displays with `edids` to a new DRM device and gets the displays.
+  MovableDisplaySnapshots ConnectDisplays(
+      const std::vector<std::vector<uint8_t>>& edids) {
+    return ConnectDisplaysToDevice(AddDrmDevice().get(), edids);
   }
 };
 
@@ -594,6 +628,92 @@ TEST_F(DrmGpuDisplayManagerSerialNumberIdentifierTest, NoIdentifier) {
   ConnectDisplays({NoSerialNumber(), NoSerialNumber()});
   histogram_tester_.ExpectTotalCount(kMetric, 0);
   histogram_tester_.ExpectUniqueSample(kEdidDisplayIdMetric, false, 1);
+}
+
+// Display IDs stay port-based when kUseEdidBasedDisplayIds is disabled.
+TEST_F(DrmGpuDisplayManagerSerialNumberIdentifierTest,
+       PortBasedDisplayIdWhenFlagDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      display::features::kUseEdidBasedDisplayIds);
+  MovableDisplaySnapshots snapshots =
+      ConnectDisplays({HpZ32x(), HpZ32xWithOtherSerialNumber()});
+  ASSERT_EQ(snapshots.size(), 2u);
+  for (const auto& snapshot : snapshots) {
+    EXPECT_NE(snapshot->edid_display_id(), display::kInvalidDisplayId);
+    EXPECT_EQ(snapshot->display_id(), snapshot->port_display_id());
+  }
+}
+
+TEST_F(DrmGpuDisplayManagerSerialNumberIdentifierTest, EdidBasedDisplayId) {
+  base::test::ScopedFeatureList feature_list(
+      display::features::kUseEdidBasedDisplayIds);
+  auto fake_drm = AddDrmDevice();
+  MovableDisplaySnapshots snapshots = ConnectDisplaysToDevice(
+      fake_drm.get(), {HpZ32x(), OtherDisplayModel(), NoSerialNumber()});
+  ASSERT_EQ(snapshots.size(), 3u);
+  for (size_t i = 0; i < 2u; ++i) {
+    EXPECT_NE(snapshots[i]->edid_display_id(), display::kInvalidDisplayId);
+    EXPECT_EQ(snapshots[i]->display_id(), snapshots[i]->edid_display_id());
+    EXPECT_NE(snapshots[i]->display_id(), snapshots[i]->port_display_id());
+    EXPECT_TRUE(FindDisplay(snapshots[i]->display_id()));
+  }
+  // A display without a valid serial number keeps its port-based ID.
+  EXPECT_EQ(snapshots[2]->edid_display_id(), display::kInvalidDisplayId);
+  EXPECT_EQ(snapshots[2]->display_id(), snapshots[2]->port_display_id());
+  EXPECT_TRUE(FindDisplay(snapshots[2]->display_id()));
+
+  constexpr int64_t kPortIndexMask = 0xFF;
+  const int64_t display0_id = snapshots[0]->display_id();
+  const int64_t display0_port_id = snapshots[0]->port_display_id();
+  const int64_t display1_id = snapshots[1]->display_id();
+  const int64_t display1_port_id = snapshots[1]->port_display_id();
+  EXPECT_NE(display0_port_id & kPortIndexMask,
+            display1_port_id & kPortIndexMask);
+  EXPECT_NE(display0_port_id & ~kPortIndexMask,
+            display1_port_id & ~kPortIndexMask);
+
+  // Swapping connectors swaps the output-index byte of port_display_id() while
+  // keeping the upper display-model bits and edid_display_id() unchanged.
+  SetConnectorEdid(fake_drm.get(), 0u, OtherDisplayModel());
+  SetConnectorEdid(fake_drm.get(), 1u, HpZ32x());
+  MovableDisplaySnapshots swapped = drm_gpu_display_manager_->GetDisplays();
+  ASSERT_EQ(swapped.size(), 3u);
+  EXPECT_EQ(swapped[0]->display_id(), display1_id);
+  EXPECT_EQ(swapped[0]->edid_display_id(), display1_id);
+  EXPECT_NE(swapped[0]->port_display_id(), display1_port_id);
+  EXPECT_EQ(swapped[0]->port_display_id() & kPortIndexMask,
+            display0_port_id & kPortIndexMask);
+  EXPECT_EQ(swapped[0]->port_display_id() & ~kPortIndexMask,
+            display1_port_id & ~kPortIndexMask);
+  EXPECT_EQ(swapped[1]->display_id(), display0_id);
+  EXPECT_EQ(swapped[1]->edid_display_id(), display0_id);
+  EXPECT_NE(swapped[1]->port_display_id(), display0_port_id);
+  EXPECT_EQ(swapped[1]->port_display_id() & kPortIndexMask,
+            display1_port_id & kPortIndexMask);
+  EXPECT_EQ(swapped[1]->port_display_id() & ~kPortIndexMask,
+            display0_port_id & ~kPortIndexMask);
+}
+
+// Displays that share an EDID-based display ID fall back to port-based display
+// IDs, while non-colliding displays keep their EDID-based display IDs.
+TEST_F(DrmGpuDisplayManagerSerialNumberIdentifierTest,
+       EdidBasedDisplayIdCollision) {
+  base::test::ScopedFeatureList feature_list(
+      display::features::kUseEdidBasedDisplayIds);
+  MovableDisplaySnapshots snapshots =
+      ConnectDisplays({HpZ32x(), HpZ32x(), HpZ32xWithOtherSerialNumber()});
+  ASSERT_EQ(snapshots.size(), 3u);
+  EXPECT_NE(snapshots[0]->display_id(), snapshots[1]->display_id());
+  for (size_t i = 0; i < 2u; ++i) {
+    EXPECT_EQ(snapshots[i]->edid_display_id(), display::kInvalidDisplayId);
+    EXPECT_EQ(snapshots[i]->display_id(), snapshots[i]->port_display_id());
+    EXPECT_TRUE(FindDisplay(snapshots[i]->display_id()));
+  }
+  EXPECT_NE(snapshots[2]->edid_display_id(), display::kInvalidDisplayId);
+  EXPECT_EQ(snapshots[2]->display_id(), snapshots[2]->edid_display_id());
+  EXPECT_NE(snapshots[2]->display_id(), snapshots[2]->port_display_id());
+  EXPECT_TRUE(FindDisplay(snapshots[2]->display_id()));
 }
 
 class DrmGpuDisplayManagerMockedDeviceTest : public DrmGpuDisplayManagerTest {

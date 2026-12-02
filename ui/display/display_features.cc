@@ -40,6 +40,14 @@ BASE_FEATURE(kCtmColorManagement, base::FEATURE_ENABLED_BY_DEFAULT);
 // will cause the color primaries to be interpreted as Rec709 (as opposed to
 // the color primaries from the EDID).
 BASE_FEATURE(kDrmColorSpaceDefaultIsRec709, base::FEATURE_DISABLED_BY_DEFAULT);
+
+// Uses EDID-based display IDs as display IDs when available, so that a display
+// keeps its ID regardless of the connector (e.g. MST port) it's attached to.
+BASE_FEATURE(kUseEdidBasedDisplayIds, base::FEATURE_DISABLED_BY_DEFAULT);
+
+bool IsUseEdidBasedDisplayIdsEnabled() {
+  return base::FeatureList::IsEnabled(kUseEdidBasedDisplayIds);
+}
 #endif
 
 #if BUILDFLAG(IS_MAC)

@@ -15,10 +15,10 @@
 #include <utility>
 #include <vector>
 
+#include "base/check_op.h"
 #include "base/compiler_specific.h"
 #include "base/containers/flat_map.h"
 #include "base/logging.h"
-#include "base/memory/raw_ptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
@@ -54,7 +54,6 @@ constexpr const char* kBlockedEventsByTriggerProperty[] = {
 struct DrmDisplayParams {
   scoped_refptr<DrmDevice> drm;
   std::unique_ptr<HardwareDisplayControllerInfo> display_info;
-  raw_ptr<display::DisplaySnapshot> snapshot;
 };
 
 // These values are persisted to logs. Entries should not be renumbered and
@@ -364,8 +363,7 @@ MovableDisplaySnapshots DrmGpuDisplayManager::GetDisplays() {
           *drm, display_info.get(), static_cast<uint8_t>(device_index)));
 
       // Ownership of |display_info| is handed over.
-      displays_to_create.push_back(
-          {drm, std::move(display_info), display_snapshots.back().get()});
+      displays_to_create.push_back({drm, std::move(display_info)});
     }
     device_index++;
   }
@@ -376,18 +374,21 @@ MovableDisplaySnapshots DrmGpuDisplayManager::GetDisplays() {
   // Create a new DrmDisplay with each of the corresponding display info and
   // display snapshot. Note: do not use |display_infos| beyond this point,
   // since some of the objects' internal references will be surrendered.
-  for (const DrmDisplayParams& params : displays_to_create) {
+  CHECK_EQ(displays_to_create.size(), display_snapshots.size());
+  for (size_t i = 0; i < displays_to_create.size(); ++i) {
+    const DrmDisplayParams& params = displays_to_create[i];
+    display::DisplaySnapshot* snapshot = display_snapshots[i].get();
     // If the DrmDisplay was present previously, copy its origin to the
     // corresponding DisplaySnapshot before creating a new DrmDisplay.
     auto old_drm_display_it = std::ranges::find_if(
         old_displays, DisplayComparator(params.drm, *params.display_info));
     if (old_drm_display_it != old_displays.end()) {
-      params.snapshot->set_origin(old_drm_display_it->get()->origin());
+      snapshot->set_origin(old_drm_display_it->get()->origin());
       old_displays.erase(old_drm_display_it);
     }
 
     displays_.emplace_back(std::make_unique<DrmDisplay>(
-        params.drm, params.display_info.get(), *params.snapshot));
+        params.drm, params.display_info.get(), *snapshot));
   }
 
   const bool multiple_connected_displays = display_snapshots.size() > 1;

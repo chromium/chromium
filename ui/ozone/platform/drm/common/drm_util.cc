@@ -1010,8 +1010,15 @@ std::unique_ptr<display::DisplaySnapshot> CreateDisplaySnapshot(
     }
   }
 
+  // Use the EDID-based display ID when available so that the display keeps its
+  // ID regardless of the connector it's attached to.
+  const int64_t display_id =
+      display::features::IsUseEdidBasedDisplayIdsEnabled() &&
+              edid_display_id != display::kInvalidDisplayId
+          ? edid_display_id
+          : port_display_id;
   return std::make_unique<display::DisplaySnapshot>(
-      port_display_id, port_display_id, edid_display_id, connector_index,
+      display_id, port_display_id, edid_display_id, connector_index,
       gfx::Point(), physical_size, type, base_connector_id, path_topology,
       is_aspect_preserving_scaling, has_overscan, privacy_screen_state,
       has_content_protection_key, color_info, display_name, drm.device_path(),

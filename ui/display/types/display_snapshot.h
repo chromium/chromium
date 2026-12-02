@@ -158,11 +158,13 @@ class DISPLAY_TYPES_EXPORT DisplaySnapshot {
   // Returns the SharedImageFormat to be used for the primary plane buffer.
   static viz::SharedImageFormat PrimaryFormat();
 
-  // Clears `edid_display_id()` to kInvalidDisplayId on any snapshots in
-  // `snapshots` that share the same valid EDID-based display ID. Returns true
-  // if such a collision was detected.
+  // Replaces any snapshot in `snapshots` that shares a valid EDID-based display
+  // ID with another snapshot with a clone whose `edid_display_id()` is
+  // kInvalidDisplayId (and whose `display_id()` falls back to
+  // `port_display_id()` if it was using the EDID-based display ID). Returns
+  // true if such a collision was detected.
   static bool ClearCollidingEdidDisplayIds(
-      base::span<const std::unique_ptr<DisplaySnapshot>> snapshots);
+      base::span<std::unique_ptr<DisplaySnapshot>> snapshots);
 
   // Returns whether the display is capable of enabling variable refresh rates.
   bool IsVrrCapable() const;
@@ -171,17 +173,17 @@ class DISPLAY_TYPES_EXPORT DisplaySnapshot {
   bool IsVrrEnabled() const;
 
  private:
-  // Clears |edid_display_id_| when another connected display has the same
-  // EDID-based display ID. Only ClearCollidingEdidDisplayIds() calls this, so
-  // that all the displays sharing the ID are cleared together.
-  void ClearEdidDisplayId();
+  // Clones display state with `display_id` and `edid_display_id`.
+  std::unique_ptr<DisplaySnapshot> CloneWithIds(int64_t display_id,
+                                                int64_t edid_display_id) const;
 
-  // Display id for this output.
+  // Display id for this output. This is either |port_display_id_| or
+  // |edid_display_id_|.
   const int64_t display_id_;
   // Port-based display ID.
   const int64_t port_display_id_;
   // EDID-based display ID, or kInvalidDisplayId if not available.
-  int64_t edid_display_id_;
+  const int64_t edid_display_id_;
 
   // Index of the connector the display is attached to.
   const uint16_t connector_index_;

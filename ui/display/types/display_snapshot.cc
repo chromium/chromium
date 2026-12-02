@@ -102,6 +102,12 @@ DisplaySnapshot::DisplaySnapshot(
 DisplaySnapshot::~DisplaySnapshot() = default;
 
 std::unique_ptr<DisplaySnapshot> DisplaySnapshot::Clone() const {
+  return CloneWithIds(display_id_, edid_display_id_);
+}
+
+std::unique_ptr<DisplaySnapshot> DisplaySnapshot::CloneWithIds(
+    int64_t display_id,
+    int64_t edid_display_id) const {
   DisplayModeList clone_modes;
   const DisplayMode* cloned_current_mode = nullptr;
   const DisplayMode* cloned_native_mode = nullptr;
@@ -117,8 +123,8 @@ std::unique_ptr<DisplaySnapshot> DisplaySnapshot::Clone() const {
   }
 
   auto clone = std::make_unique<DisplaySnapshot>(
-      display_id_, port_display_id_, edid_display_id_, connector_index_,
-      origin_, physical_size_, type_, base_connector_id_, path_topology_,
+      display_id, port_display_id_, edid_display_id, connector_index_, origin_,
+      physical_size_, type_, base_connector_id_, path_topology_,
       is_aspect_preserving_scaling_, has_overscan_, privacy_screen_state_,
       has_content_protection_key_, color_info_, display_name_, sys_path_,
       std::move(clone_modes), panel_orientation_, edid_, cloned_current_mode,
@@ -161,13 +167,9 @@ viz::SharedImageFormat DisplaySnapshot::PrimaryFormat() {
   return viz::SinglePlaneFormat::kBGRA_8888;
 }
 
-void DisplaySnapshot::ClearEdidDisplayId() {
-  edid_display_id_ = kInvalidDisplayId;
-}
-
 // static
 bool DisplaySnapshot::ClearCollidingEdidDisplayIds(
-    base::span<const std::unique_ptr<DisplaySnapshot>> snapshots) {
+    base::span<std::unique_ptr<DisplaySnapshot>> snapshots) {
   base::flat_map<int64_t, size_t> counts;
   for (const auto& snapshot : snapshots) {
     if (snapshot->edid_display_id() != kInvalidDisplayId) {
@@ -175,10 +177,13 @@ bool DisplaySnapshot::ClearCollidingEdidDisplayIds(
     }
   }
   bool collision_detected = false;
-  for (const auto& snapshot : snapshots) {
+  for (auto& snapshot : snapshots) {
     const int64_t edid_display_id = snapshot->edid_display_id();
     if (edid_display_id != kInvalidDisplayId && counts[edid_display_id] > 1u) {
-      snapshot->ClearEdidDisplayId();
+      const int64_t display_id = snapshot->display_id() == edid_display_id
+                                     ? snapshot->port_display_id()
+                                     : snapshot->display_id();
+      snapshot = snapshot->CloneWithIds(display_id, kInvalidDisplayId);
       collision_detected = true;
     }
   }
