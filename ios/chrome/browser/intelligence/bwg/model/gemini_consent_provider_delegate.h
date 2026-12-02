@@ -25,7 +25,6 @@ typedef NS_ENUM(NSInteger, GeminiSetting) {
 // Returns YES if microphone access has been granted.
 - (BOOL)hasMicrophoneAccess;
 
-@optional
 // Returns the current value of a boolean setting.
 - (BOOL)readSetting:(GeminiSetting)setting;
 

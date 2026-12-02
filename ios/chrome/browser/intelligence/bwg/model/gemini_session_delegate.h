@@ -106,7 +106,7 @@ typedef NS_ENUM(NSInteger, GeminiCancelType) {
 - (void)didSwitchToViewState:(ios::provider::GeminiViewState)viewState
                    sessionID:(NSString*)sessionID
               conversationID:(NSString*)conversationID;
-@optional
+
 // Called when the processing status changes with a dormant reason and optional
 // error details.
 - (void)didUpdateProcessingStatus:(ios::provider::GeminiClientMode)processStatus
@@ -128,14 +128,6 @@ typedef NS_ENUM(NSInteger, GeminiCancelType) {
 - (void)didUpdateProcessingStatus:(ios::provider::GeminiClientMode)processStatus
                         sessionID:(NSString*)sessionID
                    conversationID:(NSString*)conversationID;
-
-// TODO(crbug.com/504596190): Remove this method when internal code doesn't use
-// anymore.
-// Called when the Live processing status changes.
-- (void)didChangeLiveProcessStatus:
-            (ios::provider::GeminiClientMode)processStatus
-                         sessionID:(NSString*)sessionID
-                    conversationID:(NSString*)conversationID;
 
 // Called when gemini response is cancelled.
 - (void)responseCancelledWithReason:(GeminiCancelType)reason
@@ -233,6 +225,7 @@ typedef NS_ENUM(NSInteger, GeminiCancelType) {
 
 #pragma mark - Chat Message Interception
 
+@optional
 // Called on the main thread when the user submits a chat message, before it is
 // sent to Gemini. `completion` must be called exactly once, on the main thread,
 // and currently synchronously as the Gemini SDK does not yet support
@@ -247,6 +240,7 @@ typedef NS_ENUM(NSInteger, GeminiCancelType) {
 
 #pragma mark - Snackbars
 
+@required
 // Called when the Gemini SDK requests presenting a snackbar.
 - (void)showSnackbar:(GeminiSnackbar*)snackbar;
 

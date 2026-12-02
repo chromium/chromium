@@ -98,7 +98,11 @@ class PageContext;
 // Whether to show the Gemini image remix in-product help in the Floaty.
 @property(nonatomic, assign) BOOL imageRemixIPHShouldShow;
 
-// Whether to show the Gemini Live onboarding in-product help.
+// Whether to show the Gemini Live onboarding tooltip.
+@property(nonatomic, assign) BOOL shouldShowGeminiLiveTooltip;
+
+// TODO(crbug.com/516087005): Remove once ios_internal migrates to
+// `shouldShowGeminiLiveTooltip`.
 @property(nonatomic, assign) BOOL shouldShowGeminiLiveIPH;
 
 // Whether to show the Gemini Live "new" badge.
