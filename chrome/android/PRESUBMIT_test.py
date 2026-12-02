@@ -156,6 +156,17 @@ class CheckNewFilesInModularizedPackagesTest(unittest.TestCase):
       warnings[1].items,
     )
 
+  def testAllConfiguredTargetDirsExist(self):
+    repo_root = os.path.abspath(
+      os.path.join(os.path.dirname(__file__), '..', '..')
+    )
+    for pkg, target_dir in PRESUBMIT._MODULARIZED_PACKAGES.items():
+      full_path = os.path.join(repo_root, target_dir)
+      self.assertTrue(
+        os.path.isdir(full_path),
+        f'Target dir {target_dir!r} for package {pkg!r} does not exist',
+      )
+
 
 if __name__ == '__main__':
   unittest.main()

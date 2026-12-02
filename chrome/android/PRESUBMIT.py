@@ -19,7 +19,26 @@ _LEGACY_JAVA_ROOTS = (
 # package path under org/chromium/chrome/browser/ (single segment or nested,
 # e.g. 'history' or 'app/bookmarks') to its modularized directory.
 _MODULARIZED_PACKAGES = {
+  'app/bookmarks': 'chrome/browser/bookmarks/android/java/',
+  'bookmarks': 'chrome/browser/bookmarks/android/java/',
+  'bottombar': 'chrome/browser/ui/android/bottombar/java/',
+  'browser_controls': 'chrome/browser/browser_controls/android/java/',
+  'desktop_windowing': 'chrome/browser/ui/android/desktop_windowing/java/',
+  'device_lock': 'chrome/browser/ui/android/device_lock/java/',
+  'feed': 'chrome/browser/feed/android/java/',
   'history': 'chrome/browser/history/java/',
+  'hub': 'chrome/browser/hub/',
+  'night_mode': 'chrome/browser/ui/android/night_mode/java/',
+  'omaha': 'chrome/browser/omaha/android/java/',
+  'omnibox': 'chrome/browser/ui/android/omnibox/java/',
+  'preferences': 'chrome/browser/preferences/android/java/',
+  'profiles': 'chrome/browser/profiles/android/java/',
+  'quick_delete': 'chrome/browser/quick_delete/android/java/',
+  'safety_check': 'chrome/browser/safety_check/android/java/',
+  'search_engines': 'chrome/browser/search_engines/android/java/',
+  'supervised_user': 'chrome/browser/supervised_user/android/java/',
+  'tips': 'chrome/browser/tips/android/java/',
+  'toolbar': 'chrome/browser/ui/android/toolbar/java/',
 }
 
 
