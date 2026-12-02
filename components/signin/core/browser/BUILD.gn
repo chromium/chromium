@@ -8,6 +8,42 @@ if (is_android) {
   import("//build/config/android/rules.gni")
 }
 
+# Kept separate from :browser so embedders like Android WebView do not pull in
+# IdentityManager, AccountReconcilor, or other full-browser signin dependencies.
+static_library("signin_header_helper") {
+  sources = [
+    "chrome_connected_header_helper.cc",
+    "chrome_connected_header_helper.h",
+    "cookie_settings_util.cc",
+    "cookie_settings_util.h",
+    "signin_header_helper.cc",
+    "signin_header_helper.h",
+  ]
+
+  if (enable_dice_support) {
+    sources += [
+      "dice_header_helper.cc",
+      "dice_header_helper.h",
+      "dice_response_params.cc",
+      "dice_response_params.h",
+    ]
+  }
+
+  public_deps = [
+    "//base",
+    "//components/signin/public/base",
+    "//components/signin/public/base:signin_buildflags",
+    "//components/signin/public/identity_manager:tribool",
+    "//google_apis",
+    "//net",
+    "//url",
+  ]
+  deps = [
+    "//components/content_settings/core/browser:cookie_settings",
+    "//components/google/core/common",
+  ]
+}
+
 # This target contains code that is used by clients of //components/signin.
 static_library("browser") {
   sources = [
@@ -41,22 +77,12 @@ static_library("browser") {
     "account_reconcilor_throttler.h",
     "active_primary_accounts_metrics_recorder.cc",
     "active_primary_accounts_metrics_recorder.h",
-    "chrome_connected_header_helper.cc",
-    "chrome_connected_header_helper.h",
-    "cookie_settings_util.cc",
-    "cookie_settings_util.h",
     "dice_account_reconcilor_delegate.cc",
     "dice_account_reconcilor_delegate.h",
-    "dice_header_helper.cc",
-    "dice_header_helper.h",
-    "dice_response_params.cc",
-    "dice_response_params.h",
     "mirror_account_reconcilor_delegate.cc",
     "mirror_account_reconcilor_delegate.h",
     "signin_error_controller.cc",
     "signin_error_controller.h",
-    "signin_header_helper.cc",
-    "signin_header_helper.h",
     "signin_internals_util.cc",
     "signin_internals_util.h",
     "signin_metrics_service.cc",
@@ -64,6 +90,7 @@ static_library("browser") {
   ]
 
   public_deps = [
+    ":signin_header_helper",
     "//base",
     "//components/content_settings/core/browser",
     "//components/content_settings/core/browser:cookie_settings",
@@ -80,7 +107,6 @@ static_library("browser") {
   ]
   deps = [
     "//base:i18n",
-    "//components/google/core/common",
     "//components/metrics",
     "//components/signin/internal/identity_manager:capabilities",
     "//components/signin/public/identity_manager",
@@ -100,10 +126,6 @@ static_library("browser") {
     sources -= [
       "dice_account_reconcilor_delegate.cc",
       "dice_account_reconcilor_delegate.h",
-      "dice_header_helper.cc",
-      "dice_header_helper.h",
-      "dice_response_params.cc",
-      "dice_response_params.h",
     ]
   }
 }

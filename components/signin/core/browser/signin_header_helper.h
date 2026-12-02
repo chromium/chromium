@@ -12,7 +12,6 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "build/build_config.h"
-#include "components/prefs/pref_member.h"
 #include "components/signin/core/browser/cookie_settings_util.h"
 #include "components/signin/core/browser/dice_response_params.h"
 #include "components/signin/public/base/account_consistency_method.h"

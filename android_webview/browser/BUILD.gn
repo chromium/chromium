@@ -371,7 +371,7 @@ source_set("browser") {
     "//components/security_state/content",
     "//components/security_state/core",
     "//components/sensitive_content",
-    "//components/signin/core/browser",
+    "//components/signin/core/browser:signin_header_helper",
     "//components/spellcheck:buildflags",
     "//components/strings:components_strings_grit",
     "//components/tracing:background_tracing_utils",

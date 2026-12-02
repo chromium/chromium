@@ -837,7 +837,7 @@ test("android_webview_unittests") {
     "//components/safe_browsing/content/browser/web_ui",
     "//components/safe_browsing/core/browser",
     "//components/safe_browsing/core/common",
-    "//components/signin/core/browser",
+    "//components/signin/core/browser:signin_header_helper",
     "//components/tracing:background_tracing_utils",
     "//components/variations",
     "//components/visitedlink/browser",
