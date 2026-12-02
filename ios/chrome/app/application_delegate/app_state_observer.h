@@ -36,6 +36,9 @@
 - (void)appState:(AppState*)appState
     didTransitionFromInitStage:(AppInitStage)previousInitStage;
 
+// Called when a scene is about to switch from one profile to another.
+- (void)appStateWillSwitchProfile:(AppState*)appState;
+
 @end
 
 #endif  // IOS_CHROME_APP_APPLICATION_DELEGATE_APP_STATE_OBSERVER_H_

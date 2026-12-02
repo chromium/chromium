@@ -6,6 +6,7 @@
 
 #import <memory>
 #import <optional>
+#import <string>
 #import <utility>
 
 #import "base/apple/bundle_locations.h"
@@ -1751,6 +1752,8 @@ std::string GetProfileNameForChoice(ProfileChoice choice,
   // If the SceneState is not associated with the correct profile, then
   // perform the necessary work to switch the profile used for the scene.
   if (profileName != storage->GetProfileNameForSceneID(sceneStateID)) {
+    [self.appState recordProfileSwitch];
+
     // The UI has to be destroyed, start animating.
     [animator startAnimation];
 
@@ -1886,7 +1889,15 @@ std::string GetProfileNameForChoice(ProfileChoice choice,
 
   // If the mapping has changed, update the mapping so that it is accessible
   // the next time the window is open.
-  if (profileName != storage->GetProfileNameForSceneID(sceneStateID)) {
+  const std::string& previousProfileName =
+      storage->GetProfileNameForSceneID(sceneStateID);
+  if (profileName != previousProfileName) {
+    // A non-empty mapping is only overridden by `kProfileFromTask` (e.g. at
+    // cold start from a widget or the share extension), which switches the
+    // profile without `-changeProfile:forScene:reason:continuation:`.
+    if (!previousProfileName.empty()) {
+      [self.appState recordProfileSwitch];
+    }
     storage->SetProfileNameForSceneID(sceneStateID, profileName);
   }
 
