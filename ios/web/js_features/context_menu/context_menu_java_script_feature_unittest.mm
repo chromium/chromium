@@ -11,6 +11,7 @@
 #import "ios/web/js_messaging/java_script_feature_manager.h"
 #import "ios/web/public/js_messaging/web_frame.h"
 #import "ios/web/public/js_messaging/web_frames_manager.h"
+#import "ios/web/public/navigation/referrer.h"
 #import "ios/web/public/test/web_test_with_web_state.h"
 #import "ios/web/public/ui/context_menu_params.h"
 #import "ios/web/public/web_state.h"
@@ -50,6 +51,7 @@ TEST_F(ContextMenuJavaScriptFeatureTest, FetchLinkElement) {
             EXPECT_NSEQ(nil, params.alt_text);
             EXPECT_EQ("http://destination/", params.link_url.spec());
             EXPECT_EQ("", params.src_url.spec());
+            EXPECT_EQ(web::ReferrerPolicyDefault, params.referrer_policy);
             callback_called = true;
           }));
 

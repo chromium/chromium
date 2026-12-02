@@ -527,7 +527,8 @@ function getComputedWebkitTouchCallout(element: Element): string {
 /**
  * Gets the referrer policy to use for navigations away from the current page.
  * If a link element is passed, and it includes a rel=noreferrer tag, that
- * will override the page setting.
+ * will override the page setting. Returns an empty string if no referrer policy
+ * is explicitly set in the DOM.
  * @param linkElement - optional link triggering the navigation.
  */
 function getReferrerPolicy(linkElement?: Element): string {
@@ -559,7 +560,7 @@ function getReferrerPolicy(linkElement?: Element): string {
       }
     }
   }
-  return 'default';
+  return '';
 }
 
 /**

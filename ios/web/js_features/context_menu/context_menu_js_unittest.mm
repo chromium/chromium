@@ -425,6 +425,26 @@ TEST_F(ContextMenuJsFindElementAtPointTest, FindImageElementAtPoint) {
                             .Set(kContextMenuElementRequestId, kRequestId)
                             .Set(kContextMenuElementSource, kImageSource)
                             .Set(kContextMenuElementAlt, kImageAlt)
+                            .Set(kContextMenuElementReferrerPolicy, "")
+                            .Set(kContextMenuElementTagName, "img")
+                            .Set(kContextMenuElementFrameIdName,
+                                 base::SysNSStringToUTF8(GetMainFrameId()));
+
+  CheckElementResult(kPointOnImage, expected_value);
+}
+
+// Tests that an explicit `<meta name="referrer" content="default">` tag
+// reports "default" rather than an empty referrer policy.
+TEST_F(ContextMenuJsFindElementAtPointTest,
+       FindImageElementAtPointWithExplicitDefaultReferrerPolicy) {
+  NSString* const head = @"<meta name=\"referrer\" content=\"default\">";
+  NSString* html = GetHtmlForPage(head, GetHtmlForImage());
+  ASSERT_TRUE(LoadHtml(html));
+
+  auto expected_value = base::DictValue()
+                            .Set(kContextMenuElementRequestId, kRequestId)
+                            .Set(kContextMenuElementSource, kImageSource)
+                            .Set(kContextMenuElementAlt, kImageAlt)
                             .Set(kContextMenuElementReferrerPolicy, "default")
                             .Set(kContextMenuElementTagName, "img")
                             .Set(kContextMenuElementFrameIdName,
@@ -449,7 +469,7 @@ TEST_F(ContextMenuJsFindElementAtPointTest,
                             .Set(kContextMenuElementRequestId, kRequestId)
                             .Set(kContextMenuElementSource, kImageSource)
                             .Set(kContextMenuElementAlt, kImageAlt)
-                            .Set(kContextMenuElementReferrerPolicy, "default")
+                            .Set(kContextMenuElementReferrerPolicy, "")
                             .Set(kContextMenuElementTagName, "img")
                             .Set(kContextMenuElementFrameIdName,
                                  base::SysNSStringToUTF8(GetMainFrameId()));
@@ -469,7 +489,7 @@ TEST_F(ContextMenuJsFindElementAtPointTest,
   auto expected_value = base::DictValue()
                             .Set(kContextMenuElementRequestId, kRequestId)
                             .Set(kContextMenuElementSource, kImageSource)
-                            .Set(kContextMenuElementReferrerPolicy, "default")
+                            .Set(kContextMenuElementReferrerPolicy, "")
                             .Set(kContextMenuElementTagName, "img")
                             .Set(kContextMenuElementFrameIdName,
                                  base::SysNSStringToUTF8(GetMainFrameId()));
@@ -492,7 +512,7 @@ TEST_F(ContextMenuJsFindElementAtPointTest,
                             .Set(kContextMenuElementRequestId, kRequestId)
                             .Set(kContextMenuElementSource, kImageSource)
                             .Set(kContextMenuElementAlt, kImageAlt)
-                            .Set(kContextMenuElementReferrerPolicy, "default")
+                            .Set(kContextMenuElementReferrerPolicy, "")
                             .Set(kContextMenuElementTagName, "img")
                             .Set(kContextMenuElementFrameIdName,
                                  base::SysNSStringToUTF8(GetMainFrameId()));
@@ -536,7 +556,7 @@ TEST_F(ContextMenuJsFindElementAtPointTest, FindImageElementWithTitleAtPoint) {
                             .Set(kContextMenuElementRequestId, kRequestId)
                             .Set(kContextMenuElementSource, kImageSource)
                             .Set(kContextMenuElementAlt, kImageAlt)
-                            .Set(kContextMenuElementReferrerPolicy, "default")
+                            .Set(kContextMenuElementReferrerPolicy, "")
                             .Set(kContextMenuElementTitle, image_title)
                             .Set(kContextMenuElementTagName, "img")
                             .Set(kContextMenuElementFrameIdName,
@@ -555,7 +575,7 @@ TEST_F(ContextMenuJsFindElementAtPointTest,
                             .Set(kContextMenuElementRequestId, kRequestId)
                             .Set(kContextMenuElementSource, kImageSource)
                             .Set(kContextMenuElementAlt, kImageAlt)
-                            .Set(kContextMenuElementReferrerPolicy, "default")
+                            .Set(kContextMenuElementReferrerPolicy, "")
                             .Set(kContextMenuElementTagName, "img")
                             .Set(kContextMenuElementFrameIdName,
                                  base::SysNSStringToUTF8(GetMainFrameId()));
@@ -606,7 +626,7 @@ TEST_F(ContextMenuJsFindElementAtPointTest, FindLinkImageAtPointForFileUrl) {
                             .Set(kContextMenuElementRequestId, kRequestId)
                             .Set(kContextMenuElementSource, kImageSource)
                             .Set(kContextMenuElementAlt, kImageAlt)
-                            .Set(kContextMenuElementReferrerPolicy, "default")
+                            .Set(kContextMenuElementReferrerPolicy, "")
                             .Set(kContextMenuElementHyperlink, image_link)
                             .Set(kContextMenuElementTagName, "img")
                             .Set(kContextMenuElementFrameIdName,
@@ -664,7 +684,7 @@ TEST_F(ContextMenuJsFindElementAtPointTest,
                             .Set(kContextMenuElementRequestId, kRequestId)
                             .Set(kContextMenuElementSource, image_source)
                             .Set(kContextMenuElementAlt, kImageAlt)
-                            .Set(kContextMenuElementReferrerPolicy, "default")
+                            .Set(kContextMenuElementReferrerPolicy, "")
                             .Set(kContextMenuElementHyperlink, image_link)
                             .Set(kContextMenuElementTagName, "img")
                             .Set(kContextMenuElementFrameIdName,
@@ -689,7 +709,7 @@ TEST_F(ContextMenuJsFindElementAtPointTest, FindImageLinkedToJavaScript) {
                             .Set(kContextMenuElementRequestId, kRequestId)
                             .Set(kContextMenuElementSource, image_source)
                             .Set(kContextMenuElementAlt, kImageAlt)
-                            .Set(kContextMenuElementReferrerPolicy, "default")
+                            .Set(kContextMenuElementReferrerPolicy, "")
                             .Set(kContextMenuElementHyperlink, image_link)
                             .Set(kContextMenuElementTagName, "img")
                             .Set(kContextMenuElementFrameIdName,
@@ -715,7 +735,7 @@ TEST_F(ContextMenuJsFindElementAtPointTest,
                             .Set(kContextMenuElementRequestId, kRequestId)
                             .Set(kContextMenuElementSource, image_source)
                             .Set(kContextMenuElementAlt, kImageAlt)
-                            .Set(kContextMenuElementReferrerPolicy, "default")
+                            .Set(kContextMenuElementReferrerPolicy, "")
                             .Set(kContextMenuElementTagName, "img")
                             .Set(kContextMenuElementFrameIdName,
                                  base::SysNSStringToUTF8(GetMainFrameId()));
@@ -739,7 +759,7 @@ TEST_F(ContextMenuJsFindElementAtPointTest,
                             .Set(kContextMenuElementRequestId, kRequestId)
                             .Set(kContextMenuElementSource, image_source)
                             .Set(kContextMenuElementAlt, kImageAlt)
-                            .Set(kContextMenuElementReferrerPolicy, "default")
+                            .Set(kContextMenuElementReferrerPolicy, "")
                             .Set(kContextMenuElementTagName, "img")
                             .Set(kContextMenuElementFrameIdName,
                                  base::SysNSStringToUTF8(GetMainFrameId()));
@@ -761,7 +781,7 @@ TEST_F(ContextMenuJsFindElementAtPointTest,
                             .Set(kContextMenuElementRequestId, kRequestId)
                             .Set(kContextMenuElementSource, kImageSource)
                             .Set(kContextMenuElementAlt, kImageAlt)
-                            .Set(kContextMenuElementReferrerPolicy, "default")
+                            .Set(kContextMenuElementReferrerPolicy, "")
                             .Set(kContextMenuElementTagName, "img")
                             .Set(kContextMenuElementFrameIdName,
                                  base::SysNSStringToUTF8(GetMainFrameId()));
@@ -785,7 +805,7 @@ TEST_F(ContextMenuJsFindElementAtPointTest, LinkOfImageWithCalloutNone) {
   auto expected_value = base::DictValue()
                             .Set(kContextMenuElementRequestId, kRequestId)
                             .Set(kContextMenuElementInnerText, "")
-                            .Set(kContextMenuElementReferrerPolicy, "default")
+                            .Set(kContextMenuElementReferrerPolicy, "")
                             .Set(kContextMenuElementHyperlink, image_link)
                             .Set(kContextMenuElementTagName, "a")
                             .Set(kContextMenuElementFrameIdName,
@@ -804,7 +824,7 @@ TEST_F(ContextMenuJsFindElementAtPointTest, FindSvgLinkAtPoint) {
 
   auto expected_value = base::DictValue()
                             .Set(kContextMenuElementRequestId, kRequestId)
-                            .Set(kContextMenuElementReferrerPolicy, "default")
+                            .Set(kContextMenuElementReferrerPolicy, "")
                             .Set(kContextMenuElementHyperlink, link)
                             .Set(kContextMenuElementTagName, "a")
                             .Set(kContextMenuElementFrameIdName,
@@ -821,7 +841,7 @@ TEST_F(ContextMenuJsFindElementAtPointTest, FindSvgXlinkAtPoint) {
 
   auto expected_value = base::DictValue()
                             .Set(kContextMenuElementRequestId, kRequestId)
-                            .Set(kContextMenuElementReferrerPolicy, "default")
+                            .Set(kContextMenuElementReferrerPolicy, "")
                             .Set(kContextMenuElementHyperlink, link)
                             .Set(kContextMenuElementTagName, "a")
                             .Set(kContextMenuElementFrameIdName,
@@ -920,7 +940,7 @@ TEST_F(ContextMenuJsFindElementAtPointTest, DISABLED_LinkOfTextFromTallPage) {
   auto expected_value = base::DictValue()
                             .Set(kContextMenuElementRequestId, kRequestId)
                             .Set(kContextMenuElementInnerText, "link")
-                            .Set(kContextMenuElementReferrerPolicy, "default")
+                            .Set(kContextMenuElementReferrerPolicy, "")
                             .Set(kContextMenuElementHyperlink, link)
                             .Set(kContextMenuElementTagName, "a")
                             .Set(kContextMenuElementFrameIdName,
@@ -942,7 +962,7 @@ TEST_F(ContextMenuJsFindElementAtPointTest, ShadowDomLink) {
   auto expected_value = base::DictValue()
                             .Set(kContextMenuElementRequestId, kRequestId)
                             .Set(kContextMenuElementInnerText, "link")
-                            .Set(kContextMenuElementReferrerPolicy, "default")
+                            .Set(kContextMenuElementReferrerPolicy, "")
                             .Set(kContextMenuElementHyperlink, link)
                             .Set(kContextMenuElementTagName, "a")
                             .Set(kContextMenuElementFrameIdName,
@@ -983,7 +1003,7 @@ TEST_F(ContextMenuJsFindElementAtPointTest, LinkOfTextWithoutCalloutProperty) {
   auto expected_value = base::DictValue()
                             .Set(kContextMenuElementRequestId, kRequestId)
                             .Set(kContextMenuElementInnerText, "link")
-                            .Set(kContextMenuElementReferrerPolicy, "default")
+                            .Set(kContextMenuElementReferrerPolicy, "")
                             .Set(kContextMenuElementHyperlink, link)
                             .Set(kContextMenuElementTagName, "a")
                             .Set(kContextMenuElementFrameIdName,
@@ -1006,7 +1026,7 @@ TEST_F(ContextMenuJsFindElementAtPointTest, LinkOfTextWithCalloutDefault) {
   auto expected_value = base::DictValue()
                             .Set(kContextMenuElementRequestId, kRequestId)
                             .Set(kContextMenuElementInnerText, "link")
-                            .Set(kContextMenuElementReferrerPolicy, "default")
+                            .Set(kContextMenuElementReferrerPolicy, "")
                             .Set(kContextMenuElementHyperlink, link)
                             .Set(kContextMenuElementTagName, "a")
                             .Set(kContextMenuElementFrameIdName,
@@ -1077,7 +1097,7 @@ TEST_F(ContextMenuJsFindElementAtPointTest, LinkOfTextWithCalloutOverride) {
   auto expected_value = base::DictValue()
                             .Set(kContextMenuElementRequestId, kRequestId)
                             .Set(kContextMenuElementInnerText, "link")
-                            .Set(kContextMenuElementReferrerPolicy, "default")
+                            .Set(kContextMenuElementReferrerPolicy, "")
                             .Set(kContextMenuElementHyperlink, link)
                             .Set(kContextMenuElementTagName, "a")
                             .Set(kContextMenuElementFrameIdName,
@@ -1130,7 +1150,7 @@ TEST_F(ContextMenuJsFindElementAtPointTest, LinkInsideIframe) {
   auto expected_value = base::DictValue()
                             .Set(kContextMenuElementRequestId, kRequestId)
                             .Set(kContextMenuElementInnerText, "Link")
-                            .Set(kContextMenuElementReferrerPolicy, "default")
+                            .Set(kContextMenuElementReferrerPolicy, "")
                             .Set(kContextMenuElementHyperlink, expected_href)
                             .Set(kContextMenuElementTagName, "a")
                             .Set(kContextMenuElementFrameIdName,
