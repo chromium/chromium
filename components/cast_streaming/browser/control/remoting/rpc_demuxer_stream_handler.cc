@@ -233,9 +233,18 @@ bool RpcDemuxerStreamHandler::MessageProcessor::OnRpcReadUntilCallback(
   failed_consecutive_read_until_requests_ = 0;
   is_read_until_call_ongoing_ = false;
 
+  // `OnRpcInitializeCallback()` may synchronously notify `client_` of a new
+  // decoder config, which can end the session and destroy `this`.
+  base::WeakPtr<MessageProcessor> weak_this = weak_factory_.GetWeakPtr();
+
   // Handle config changes.
-  if (!OnRpcInitializeCallback(std::move(audio_config),
-                               std::move(video_config))) {
+  const bool did_initialize =
+      OnRpcInitializeCallback(std::move(audio_config), std::move(video_config));
+  if (!weak_this) {
+    return false;
+  }
+
+  if (!did_initialize) {
     LOG(WARNING) << "Failed to process OnRpcReadUntilCallback.";
 
     // If we got an invalid config, something went wrong. Give the sender a

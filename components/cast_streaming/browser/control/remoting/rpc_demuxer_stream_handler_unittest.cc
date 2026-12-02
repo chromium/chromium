@@ -7,6 +7,7 @@
 #include <memory>
 #include <utility>
 
+#include "base/run_loop.h"
 #include "base/test/task_environment.h"
 #include "media/base/audio_codecs.h"
 #include "media/base/audio_decoder_config.h"
@@ -131,6 +132,15 @@ class RpcDemuxerStreamHandlerTest : public testing::Test {
   MOCK_METHOD0(GetHandle, openscreen::cast::RpcMessenger::Handle());
 
   MOCK_METHOD1(OnBitstreamConverterEnabled, void(bool));
+
+  std::unique_ptr<RpcDemuxerStreamHandler> CreateHandler() {
+    return std::make_unique<RpcDemuxerStreamHandler>(
+        task_environment_.GetMainThreadTaskRunner(), &client_,
+        base::BindRepeating(&RpcDemuxerStreamHandlerTest::GetHandle,
+                            base::Unretained(this)),
+        base::BindRepeating(&RpcDemuxerStreamHandlerTest::SendMessage,
+                            base::Unretained(this)));
+  }
 
   void OnRpcBitstreamConverterEnabled(
       openscreen::cast::RpcMessenger::Handle handle,
@@ -463,6 +473,80 @@ TEST_F(RpcDemuxerStreamHandlerTest, OnEnableVideoBitstreamConverter) {
 
   EXPECT_CALL(*this, OnBitstreamConverterEnabled(false));
   stream_handler_.OnRpcBitstreamConverterEnabled(video_local_handle_, false);
+}
+
+TEST_F(RpcDemuxerStreamHandlerTest,
+       ReadUntilCallbackDestroyingHandlerAudioSafelyReturns) {
+  auto handler = CreateHandler();
+
+  constexpr openscreen::cast::RpcMessenger::Handle kAudioRemote = 501;
+  constexpr openscreen::cast::RpcMessenger::Handle kAudioLocal = 601;
+  EXPECT_CALL(*this, GetHandle()).WillOnce(Return(kAudioLocal));
+  EXPECT_CALL(*this, SendMessage(kAudioRemote, _))
+      .WillOnce(CheckInitializeDemuxerStream(kAudioRemote, kAudioLocal));
+  handler->OnRpcAcquireDemuxer(kAudioRemote,
+                               openscreen::cast::RpcMessenger::kInvalidHandle);
+
+  // Request buffers twice before the callback arrives to mark a pending read,
+  // ensuring both `total_frames_received_` and the pending check are exercised.
+  auto audio_client = handler->GetAudioClient();
+  ASSERT_TRUE(audio_client);
+  base::RunLoop read_until_loop;
+  EXPECT_CALL(*this, SendMessage(kAudioRemote, _))
+      .WillOnce(testing::DoAll(CheckReadUntilCall(kAudioRemote, kAudioLocal, 0),
+                               [&read_until_loop] { read_until_loop.Quit(); }));
+  audio_client->OnNoBuffersAvailable();
+  read_until_loop.Run();
+  audio_client->OnNoBuffersAvailable();
+  testing::Mock::VerifyAndClearExpectations(this);
+
+  EXPECT_CALL(*this, SendMessage(_, _)).Times(0);
+  EXPECT_CALL(client_, OnNewAudioConfig(_))
+      .WillOnce([&handler](media::AudioDecoderConfig) { handler.reset(); });
+
+  static_cast<media::cast::RpcDemuxerStreamCBMessageHandler*>(handler.get())
+      ->OnRpcReadUntilCallback(kAudioLocal, test_audio_config_, std::nullopt,
+                               uint32_t{0x12345678});
+  EXPECT_FALSE(audio_client);
+  EXPECT_FALSE(handler);
+  task_environment_.FastForwardBy(base::Seconds(1));
+}
+
+TEST_F(RpcDemuxerStreamHandlerTest,
+       ReadUntilCallbackDestroyingHandlerVideoSafelyReturns) {
+  auto handler = CreateHandler();
+
+  constexpr openscreen::cast::RpcMessenger::Handle kVideoRemote = 502;
+  constexpr openscreen::cast::RpcMessenger::Handle kVideoLocal = 602;
+  EXPECT_CALL(*this, GetHandle()).WillOnce(Return(kVideoLocal));
+  EXPECT_CALL(*this, SendMessage(kVideoRemote, _))
+      .WillOnce(CheckInitializeDemuxerStream(kVideoRemote, kVideoLocal));
+  handler->OnRpcAcquireDemuxer(openscreen::cast::RpcMessenger::kInvalidHandle,
+                               kVideoRemote);
+
+  // Request buffers twice before the callback arrives to mark a pending read,
+  // ensuring both `total_frames_received_` and the pending check are exercised.
+  auto video_client = handler->GetVideoClient();
+  ASSERT_TRUE(video_client);
+  base::RunLoop read_until_loop;
+  EXPECT_CALL(*this, SendMessage(kVideoRemote, _))
+      .WillOnce(testing::DoAll(CheckReadUntilCall(kVideoRemote, kVideoLocal, 0),
+                               [&read_until_loop] { read_until_loop.Quit(); }));
+  video_client->OnNoBuffersAvailable();
+  read_until_loop.Run();
+  video_client->OnNoBuffersAvailable();
+  testing::Mock::VerifyAndClearExpectations(this);
+
+  EXPECT_CALL(*this, SendMessage(_, _)).Times(0);
+  EXPECT_CALL(client_, OnNewVideoConfig(_))
+      .WillOnce([&handler](media::VideoDecoderConfig) { handler.reset(); });
+
+  static_cast<media::cast::RpcDemuxerStreamCBMessageHandler*>(handler.get())
+      ->OnRpcReadUntilCallback(kVideoLocal, std::nullopt, test_video_config_,
+                               uint32_t{0x12345678});
+  EXPECT_FALSE(video_client);
+  EXPECT_FALSE(handler);
+  task_environment_.FastForwardBy(base::Seconds(1));
 }
 
 }  // namespace cast_streaming::remoting
