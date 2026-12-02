@@ -29,11 +29,9 @@ using UserRequest = ActorTaskUiModel::UserRequest;
 
 class RecordingObserver : public ActorTaskUiModel::Observer {
  public:
-  void OnTaskAdded(const TaskView& task) override { added.push_back(task); }
   void OnTaskUpdated(const TaskView& task) override { updated.push_back(task); }
   void OnTaskRemoved(TaskUiId id) override { removed.push_back(id); }
 
-  std::vector<TaskView> added;
   std::vector<TaskView> updated;
   std::vector<TaskUiId> removed;
 };
@@ -82,9 +80,10 @@ TEST_F(FakeActorTaskUiModelTest, AddGetAndRemoveTask) {
 
   TaskUiId id = model.AddTask(std::move(view));
   EXPECT_FALSE(id.is_null());
-  ASSERT_EQ(observer.added.size(), 1u);
-  EXPECT_EQ(observer.added[0].id, id);
-  EXPECT_EQ(observer.added[0].caller_id, "test_caller");
+  // A new task is reported through `OnTaskUpdated()`.
+  ASSERT_EQ(observer.updated.size(), 1u);
+  EXPECT_EQ(observer.updated[0].id, id);
+  EXPECT_EQ(observer.updated[0].caller_id, "test_caller");
 
   std::optional<TaskView> fetched = model.GetTask(id);
   ASSERT_TRUE(fetched.has_value());
@@ -129,14 +128,13 @@ TEST_F(FakeActorTaskUiModelTest, GetTasksSortedMostRecentFirst) {
 TEST_F(FakeActorTaskUiModelTest, ManualMutatorsNotifyAndNormalizeUserRequest) {
   FakeActorTaskUiModel model;
   RecordingObserver observer;
-  base::ScopedObservation<ActorTaskUiModel, ActorTaskUiModel::Observer>
-      observation(&observer);
-  observation.Observe(&model);
-
   TaskView view;
   view.caller_id = "test_caller";
   view.lifecycle = Lifecycle::kRunning;
   TaskUiId id = model.AddTask(std::move(view));
+  base::ScopedObservation<ActorTaskUiModel, ActorTaskUiModel::Observer>
+      observation(&observer);
+  observation.Observe(&model);
 
   model.AppendWorklog(id, "Step 1");
   ASSERT_EQ(observer.updated.size(), 1u);
@@ -165,14 +163,13 @@ TEST_F(FakeActorTaskUiModelTest, ManualMutatorsNotifyAndNormalizeUserRequest) {
 TEST_F(FakeActorTaskUiModelTest, ControlsAreAsyncAndRespectAllowedControls) {
   FakeActorTaskUiModel model;
   RecordingObserver observer;
-  base::ScopedObservation<ActorTaskUiModel, ActorTaskUiModel::Observer>
-      observation(&observer);
-  observation.Observe(&model);
-
   TaskView view;
   view.lifecycle = Lifecycle::kRunning;
   view.allowed_controls = {Control::kStop};
   TaskUiId id = model.AddTask(std::move(view));
+  base::ScopedObservation<ActorTaskUiModel, ActorTaskUiModel::Observer>
+      observation(&observer);
+  observation.Observe(&model);
 
   // Disallowed control is a no-op but still records the call count.
   model.Pause(id);
@@ -227,16 +224,15 @@ TEST_F(FakeActorTaskUiModelTest,
        UpdateTaskReplacesViewAndNormalizesUserRequest) {
   FakeActorTaskUiModel model;
   RecordingObserver observer;
-  base::ScopedObservation<ActorTaskUiModel, ActorTaskUiModel::Observer>
-      observation(&observer);
-  observation.Observe(&model);
-
   TaskView view;
   view.caller_id = "test_caller";
   view.lifecycle = Lifecycle::kNeedsUser;
   view.user_request =
       UserRequest{.kind = UserRequest::Kind::kSignIn, .message = "Sign in"};
   TaskUiId id = model.AddTask(std::move(view));
+  base::ScopedObservation<ActorTaskUiModel, ActorTaskUiModel::Observer>
+      observation(&observer);
+  observation.Observe(&model);
 
   // Updating to a non-kNeedsUser lifecycle clears user_request.
   TaskView updated = *model.GetTask(id);
@@ -253,15 +249,14 @@ TEST_F(FakeActorTaskUiModelTest,
 TEST_F(FakeActorTaskUiModelTest, ConflictingQueuedControlDoesNotOverrideStop) {
   FakeActorTaskUiModel model;
   RecordingObserver observer;
-  base::ScopedObservation<ActorTaskUiModel, ActorTaskUiModel::Observer>
-      observation(&observer);
-  observation.Observe(&model);
-
   TaskView view;
   view.lifecycle = Lifecycle::kRunning;
   view.allowed_controls =
       FakeActorTaskUiModel::DefaultControlsForLifecycle(Lifecycle::kRunning);
   TaskUiId id = model.AddTask(std::move(view));
+  base::ScopedObservation<ActorTaskUiModel, ActorTaskUiModel::Observer>
+      observation(&observer);
+  observation.Observe(&model);
 
   // Queue Pause right after Stop before the posted Stop task runs.
   model.Stop(id);
@@ -300,13 +295,15 @@ TEST_F(FakeActorTaskUiModelTest, DestroyModelInsideObserverCallbackIsSafe) {
   auto model = std::make_unique<FakeActorTaskUiModel>();
   DestroyOnUpdateObserver destroying_observer(model);
   RecordingObserver second_observer;
-  model->AddObserver(&destroying_observer);
-  model->AddObserver(&second_observer);
 
   TaskView view;
   view.lifecycle = Lifecycle::kRunning;
   view.allowed_controls = {Control::kStop};
   TaskUiId id = model->AddTask(std::move(view));
+  // Observe after the task is added, so the first update is the one `Stop()`
+  // causes.
+  model->AddObserver(&destroying_observer);
+  model->AddObserver(&second_observer);
 
   model->Stop(id);
   ASSERT_TRUE(base::test::RunUntil([&] { return model == nullptr; }));

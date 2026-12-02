@@ -158,9 +158,8 @@ class ActorTaskUiModel {
 
   class Observer : public base::CheckedObserver {
    public:
-    virtual void OnTaskAdded(const TaskView& task) {}
-    // Called whenever any field of `task` changes, including a new worklog
-    // entry.
+    // Called when the model starts listing `task`, and whenever any field of
+    // `task` changes after that, including a new worklog entry.
     virtual void OnTaskUpdated(const TaskView& task) {}
     // The model no longer lists the task, for example after a finished task
     // ages out.

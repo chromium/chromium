@@ -122,7 +122,7 @@ class ScriptedActorTaskUiModel : public ActorTaskUiModel {
     // `base::Time::Now()`.
     TaskView initial_task;
     // Delay before adding the task after playback begins. Zero adds the task
-    // immediately; positive delays post `OnTaskAdded()`.
+    // immediately; a positive delay adds it in a posted task.
     base::TimeDelta start_delay;
     std::vector<Step> steps;
   };

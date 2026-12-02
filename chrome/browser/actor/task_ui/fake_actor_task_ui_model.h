@@ -84,7 +84,6 @@ class FakeActorTaskUiModel : public ActorTaskUiModel {
   void ScheduleControl(TaskUiId id, Control control);
   void ApplyControl(TaskUiId id, Control control);
   void NormalizeView(TaskView& view) const;
-  void NotifyTaskAdded(const TaskView& view);
   void NotifyTaskUpdated(const TaskView& view);
   void NotifyTaskRemoved(TaskUiId id);
 

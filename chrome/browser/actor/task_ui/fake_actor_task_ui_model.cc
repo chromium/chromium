@@ -133,7 +133,7 @@ ActorTaskUiModel::TaskUiId FakeActorTaskUiModel::AddTask(TaskView task) {
   auto [_, inserted] = tasks_.emplace(id, std::move(task));
   CHECK(inserted) << "Duplicate TaskUiId: " << id;
   issued_ids_.insert(id);
-  NotifyTaskAdded(snapshot);
+  NotifyTaskUpdated(snapshot);
   return id;
 }
 
@@ -265,11 +265,6 @@ void FakeActorTaskUiModel::NormalizeView(TaskView& view) const {
   if (view.lifecycle != Lifecycle::kNeedsUser) {
     view.user_request.reset();
   }
-}
-
-void FakeActorTaskUiModel::NotifyTaskAdded(const TaskView& view) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  observers_.Notify(&Observer::OnTaskAdded, view);
 }
 
 void FakeActorTaskUiModel::NotifyTaskUpdated(const TaskView& view) {

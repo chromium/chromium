@@ -32,11 +32,9 @@ using TaskScript = ScriptedActorTaskUiModel::TaskScript;
 
 class RecordingObserver : public ActorTaskUiModel::Observer {
  public:
-  void OnTaskAdded(const TaskView& task) override { added.push_back(task); }
   void OnTaskUpdated(const TaskView& task) override { updated.push_back(task); }
   void OnTaskRemoved(TaskUiId id) override { removed.push_back(id); }
 
-  std::vector<TaskView> added;
   std::vector<TaskView> updated;
   std::vector<TaskUiId> removed;
 };
@@ -210,8 +208,8 @@ TEST_F(ScriptedActorTaskUiModelTest, ScriptTimingAndDelayedTaskStart) {
   EXPECT_TRUE(model.GetTasks().empty());
 
   task_environment_.FastForwardBy(base::Seconds(2));
-  ASSERT_EQ(observer.added.size(), 1u);
-  TaskUiId id = observer.added[0].id;
+  ASSERT_EQ(observer.updated.size(), 1u);
+  TaskUiId id = observer.updated[0].id;
   EXPECT_EQ(model.GetTask(id)->lifecycle, Lifecycle::kStarting);
 
   task_environment_.FastForwardBy(base::Seconds(1));
@@ -240,12 +238,12 @@ TEST_F(ScriptedActorTaskUiModelTest, StartModeOnFirstObserverDefersPlayback) {
 
   // `AddObserver()` posts playback instead of firing callbacks synchronously,
   // so `Observe()` followed by `GetTasks()` does not duplicate initial tasks.
-  EXPECT_TRUE(observer.added.empty());
+  EXPECT_TRUE(observer.updated.empty());
   EXPECT_TRUE(model.GetTasks().empty());
 
   task_environment_.FastForwardBy(base::TimeDelta());
-  ASSERT_EQ(observer.added.size(), 1u);
-  EXPECT_EQ(observer.added[0].lifecycle, Lifecycle::kStarting);
+  ASSERT_EQ(observer.updated.size(), 1u);
+  EXPECT_EQ(observer.updated[0].lifecycle, Lifecycle::kStarting);
 
   task_environment_.FastForwardBy(base::Seconds(10));
   ASSERT_EQ(model.GetTasks().size(), 1u);
@@ -263,8 +261,8 @@ TEST_F(ScriptedActorTaskUiModelTest,
   model.StartScenario(*ScriptedActorTaskUiModel::GetScenario("success"),
                       StartMode::kOnFirstObserver);
 
-  ASSERT_EQ(observer.added.size(), 1u);
-  EXPECT_EQ(observer.added[0].lifecycle, Lifecycle::kStarting);
+  ASSERT_EQ(observer.updated.size(), 1u);
+  EXPECT_EQ(observer.updated[0].lifecycle, Lifecycle::kStarting);
 
   task_environment_.FastForwardBy(base::Seconds(10));
   ASSERT_EQ(model.GetTasks().size(), 1u);
@@ -319,7 +317,12 @@ TEST_F(ScriptedActorTaskUiModelTest,
   EXPECT_EQ(model.GetTasks()[0].caller_id, "fresh");
   EXPECT_EQ(model.GetTasks()[0].lifecycle, Lifecycle::kRunning);
   EXPECT_TRUE(model.GetTasks()[0].worklog.empty());
-  EXPECT_TRUE(observer.updated.empty());
+  // Only the two added tasks were reported: no stale step, Stop(), or delayed
+  // task ran.
+  EXPECT_THAT(
+      observer.updated,
+      testing::ElementsAre(testing::Field(&TaskView::caller_id, std::string()),
+                           testing::Field(&TaskView::caller_id, "fresh")));
 }
 
 TEST_F(ScriptedActorTaskUiModelTest,
@@ -334,9 +337,11 @@ TEST_F(ScriptedActorTaskUiModelTest,
   auto model = std::make_unique<ScriptedActorTaskUiModel>();
   DestroyOnUpdateObserver destroying_observer(model);
   RecordingObserver second_observer;
+  model->StartScenario({std::move(script)});
+  // Observe after the task is added, so the first update comes from the
+  // scenario.
   model->AddObserver(&destroying_observer);
   model->AddObserver(&second_observer);
-  model->StartScenario({std::move(script)});
 
   task_environment_.FastForwardBy(base::Seconds(5));
   EXPECT_EQ(destroying_observer.update_count, 1);
@@ -356,9 +361,11 @@ TEST_F(ScriptedActorTaskUiModelTest, DestroyModelInsideResumeCallbackIsSafe) {
   auto model = std::make_unique<ScriptedActorTaskUiModel>();
   DestroyOnUpdateObserver destroying_observer(model);
   RecordingObserver second_observer;
+  model->StartScenario({std::move(script)});
+  // Observe after the task is added, so the first update comes from the
+  // scenario.
   model->AddObserver(&destroying_observer);
   model->AddObserver(&second_observer);
-  model->StartScenario({std::move(script)});
 
   TaskUiId id = model->GetTasks()[0].id;
   model->Resume(id);
@@ -392,11 +399,13 @@ TEST_F(ScriptedActorTaskUiModelTest, StartFailedTransitionsDirectlyToFailed) {
   EXPECT_EQ(model.GetTasks()[0].lifecycle, Lifecycle::kStarting);
 
   task_environment_.FastForwardBy(base::Seconds(2));
-  ASSERT_EQ(observer.updated.size(), 1u);
-  EXPECT_EQ(observer.updated[0].lifecycle, Lifecycle::kFailed);
-  EXPECT_EQ(observer.updated[0].outcome_code, "start_failed");
-  EXPECT_TRUE(observer.updated[0].worklog.empty());
-  EXPECT_TRUE(observer.updated[0].allowed_controls.empty());
+  // The first update reports the new task.
+  ASSERT_EQ(observer.updated.size(), 2u);
+  EXPECT_EQ(observer.updated[0].lifecycle, Lifecycle::kStarting);
+  EXPECT_EQ(observer.updated[1].lifecycle, Lifecycle::kFailed);
+  EXPECT_EQ(observer.updated[1].outcome_code, "start_failed");
+  EXPECT_TRUE(observer.updated[1].worklog.empty());
+  EXPECT_TRUE(observer.updated[1].allowed_controls.empty());
 }
 
 TEST_F(ScriptedActorTaskUiModelTest, AllNamedScenariosRunToTerminalStates) {
