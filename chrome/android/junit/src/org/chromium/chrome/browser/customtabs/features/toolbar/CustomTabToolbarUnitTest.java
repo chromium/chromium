@@ -20,6 +20,8 @@ import static org.mockito.Mockito.when;
 import android.app.Activity;
 import android.graphics.Color;
 import android.os.Looper;
+import android.text.SpannableString;
+import android.text.Spanned;
 import android.view.ActionMode;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -76,6 +78,7 @@ import org.chromium.chrome.browser.ui.theme.BrandedColorScheme;
 import org.chromium.chrome.browser.user_education.UserEducationHelper;
 import org.chromium.components.embedder_support.util.UrlUtilities;
 import org.chromium.components.feature_engagement.Tracker;
+import org.chromium.components.omnibox.OmniboxUrlEmphasizer.UrlEmphasisColorSpan;
 import org.chromium.components.security_state.ConnectionSecurityLevel;
 import org.chromium.content_public.common.ContentUrlConstants;
 import org.chromium.ui.base.TestActivity;
@@ -419,6 +422,48 @@ public class CustomTabToolbarUnitTest {
                 mOmniboxResourceProvider.getBrandedColorScheme());
     }
 
+    @Test
+    public void testOnPrimaryColorChanged_UpdatesUrlBar() {
+        SpannableString initialText = new SpannableString("example.com");
+        initialText.setSpan(
+                new UrlEmphasisColorSpan(Color.BLACK),
+                0,
+                initialText.length(),
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        when(mLocationBarModel.getUrlBarData())
+                .thenReturn(
+                        UrlBarData.create(
+                                TEST_URL,
+                                initialText,
+                                0,
+                                initialText.length(),
+                                TEST_URL.getSpec()));
+        mLocationBar.onUrlChanged(/* isTabChanging= */ false);
+
+        SpannableString updatedText = new SpannableString("example.com");
+        updatedText.setSpan(
+                new UrlEmphasisColorSpan(Color.WHITE),
+                0,
+                updatedText.length(),
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        when(mLocationBarModel.getUrlBarData())
+                .thenReturn(
+                        UrlBarData.create(
+                                TEST_URL,
+                                updatedText,
+                                0,
+                                updatedText.length(),
+                                TEST_URL.getSpec()));
+
+        mLocationBar.onPrimaryColorChanged();
+
+        Spanned urlBarText = (Spanned) mUrlBar.getText();
+        UrlEmphasisColorSpan[] spans =
+                urlBarText.getSpans(0, urlBarText.length(), UrlEmphasisColorSpan.class);
+        assertEquals(1, spans.length);
+        assertEquals(Color.WHITE, spans[0].getForegroundColor());
+    }
+
     private void assertUrlAndTitleVisible(boolean titleVisible, boolean urlVisible) {
         int expectedTitleVisibility = titleVisible ? View.VISIBLE : View.GONE;
         int expectedUrlVisibility = urlVisible ? View.VISIBLE : View.GONE;
@@ -468,5 +513,4 @@ public class CustomTabToolbarUnitTest {
         Mockito.doReturn(url).when(mTab).getUrl();
         Mockito.doReturn(UrlBarData.forUrl(url)).when(mLocationBarModel).getUrlBarData();
     }
-
 }

@@ -1299,6 +1299,7 @@ public class CustomTabToolbar extends ToolbarLayout implements View.OnLongClickL
         @Override
         public void onPrimaryColorChanged() {
             updateColors();
+            updateUrlBar();
             updateSecurityIcon();
             updateProgressBarColors();
         }
