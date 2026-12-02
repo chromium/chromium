@@ -7,6 +7,7 @@
 
 #include <optional>
 
+#include "base/dcheck_is_on.h"
 #include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/core/layout/gap/gap_intersection.h"
 #include "third_party/blink/renderer/core/layout/gap/main_gap.h"
@@ -158,10 +159,6 @@ class CORE_EXPORT GapGeometry : public GarbageCollected<GapGeometry> {
 
   ContainerType GetContainerType() const { return container_type_; }
 
-  // Returns true when row gaps span multiple fragments.
-  bool HasRowGapFragmentation(const PhysicalBoxFragment& box_fragment,
-                              bool is_main) const;
-
   void SetInlineGapSize(LayoutUnit size) { inline_gap_size_ = size; }
   LayoutUnit GetInlineGapSize() const { return inline_gap_size_; }
 
@@ -250,13 +247,6 @@ class CORE_EXPORT GapGeometry : public GarbageCollected<GapGeometry> {
   // painted. Artificial boundaries do not consume decoration values.
   wtf_size_t PaintableGapCount(GridTrackSizingDirection direction) const;
 
-  // Returns the total gap slot count that layout stored for the gaps in
-  // `direction`, or `std::nullopt` if layout did not store one. Only
-  // fragmented flex `CrossGap`s with stored decoration value indices store
-  // this count.
-  std::optional<wtf_size_t> StoredGapSlotCount(
-      GridTrackSizingDirection direction) const;
-
   // Records how this container's placement order differs from geometric paint
   // order.
   void SetGapPlacementReversal(PlacementReversal reversal) {
@@ -282,25 +272,46 @@ class CORE_EXPORT GapGeometry : public GarbageCollected<GapGeometry> {
     wtf_size_t gap_count;
   };
 
-  // Gap decoration colors, styles, and widths can each contain a list of
-  // values. Returns the current gap's index in the resolved value sequences and
-  // the number of gap slots used to resolve each list. A gap slot represents
-  // one gap in an assignment sequence.
-  // * `fragment_relative_gap_index` is its index in this fragment's `MainGap`
-  // or `CrossGap` vector.
-  // * `stitched_gap_index` is its index in the complete container, in the order
-  // gaps are stored and painted.
-  // * `gap_slot_count` is the total number of gap slots used to resolve each
-  // decoration value list, including slots in other fragments. Grid-lanes
-  // cross gaps return the owning lane's local slot count instead.
-  // * `cross_gap_owner_index` identifies the flex line or grid lane that owns a
-  // cross gap.
-  DecorationValueAssignment DecorationValueAssignmentForGap(
-      GridTrackSizingDirection track_direction,
-      wtf_size_t fragment_relative_gap_index,
-      wtf_size_t stitched_gap_index,
-      wtf_size_t gap_slot_count,
-      std::optional<wtf_size_t> cross_gap_owner_index) const;
+  // Tracks paint order and finds the decoration value assignment for each
+  // paintable gap in one direction of a fragment. `box_fragment` must own
+  // `gap_geometry`.
+  class CORE_EXPORT DecorationValueCursor {
+    STACK_ALLOCATED();
+
+   public:
+    DecorationValueCursor(const GapGeometry& gap_geometry,
+                          const PhysicalBoxFragment& box_fragment,
+                          GridTrackSizingDirection track_direction);
+
+    // Use this count to create the value accessors. To look up values, use
+    // the count from the assignment, which can be specific to one lane.
+    wtf_size_t InitialGapSlotCount() const { return gap_slot_count_; }
+
+    // Call once for each paintable gap, in increasing order. `gap_index` is
+    // the index in this fragment's gap vector, not the paint order index.
+    DecorationValueAssignment AdvanceToGap(wtf_size_t gap_index);
+
+    // Returns the index of the current gap's flex line or grid lane, or
+    // `std::nullopt` if the gap has no owner. Call after `AdvanceToGap()`.
+    std::optional<wtf_size_t> CrossGapOwnerIndex() const {
+      CHECK_GT(paint_order_gap_index_, 0u);
+      return cross_gap_owner_index_;
+    }
+
+   private:
+    const GapGeometry& gap_geometry_;
+    GridTrackSizingDirection track_direction_;
+    wtf_size_t gap_slot_count_ = 0;
+    // Set only when row gaps need indices that span all fragments.
+    const PhysicalBoxFragment* fragment_to_stitch_ = nullptr;
+    std::optional<wtf_size_t> cross_gap_owner_index_;
+    // Counts only paintable gaps in this fragment. Gaps that only mark
+    // boundaries do not use slots in the value lists.
+    wtf_size_t paint_order_gap_index_ = 0;
+#if DCHECK_IS_ON()
+    std::optional<wtf_size_t> last_gap_index_;
+#endif
+  };
 
   // Returns the decoration value index for a `CrossGap`.
   // `stitched_gap_index` is the gap's index in the full container's flattened
@@ -320,19 +331,6 @@ class CORE_EXPORT GapGeometry : public GarbageCollected<GapGeometry> {
   bool IsMainDirection(GridTrackSizingDirection direction) const {
     return main_direction_ == direction;
   }
-
-  // Returns whether each gap in `direction` belongs to an owner, such as a flex
-  // line or a grid lane. Only cross gaps can have owners.
-  bool AreGapsOwned(GridTrackSizingDirection direction) const {
-    return !IsMainDirection(direction) && CrossGapsHaveOwners();
-  }
-
-  // Advances `owner_index` to the flex line or grid lane that owns
-  // `cross_gap_index`. Call with cross gap indices in increasing order.
-  // `MainGapCount()` identifies the trailing grid lane or the flex
-  // content-end sentinel.
-  void AdvanceCrossGapOwnerCursor(wtf_size_t cross_gap_index,
-                                  wtf_size_t& owner_index) const;
 
   const Vector<MainGap>& GetMainGaps() const { return main_gaps_; }
 
@@ -539,11 +537,30 @@ class CORE_EXPORT GapGeometry : public GarbageCollected<GapGeometry> {
       GapSegmentStateCursor& cursor,
       Vector<GapIntersection>& intersections) const;
 
-  // TODO(javiercon): The painter chooses between stored values, stitching
-  // across fragments, and the gap count of this fragment to assign decoration
-  // values. Give the painter one container-agnostic entry point for this, so
-  // that this struct and its hook become internal to the gap geometry.
-  //
+  // `fragment_relative_gap_index` is the index in this fragment's gap vector.
+  // `stitched_gap_index` is the paint order index in this fragment, or in the
+  // full container for row gaps that need stitching.
+  // `gap_slot_count` is the slot count before any adjustment for the lane.
+  DecorationValueAssignment DecorationValueAssignmentForGap(
+      GridTrackSizingDirection track_direction,
+      wtf_size_t fragment_relative_gap_index,
+      wtf_size_t stitched_gap_index,
+      wtf_size_t gap_slot_count,
+      std::optional<wtf_size_t> cross_gap_owner_index) const;
+
+  // Returns whether each gap in `direction` belongs to an owner, such as a flex
+  // line or a grid lane. Only cross gaps can have owners.
+  bool AreGapsOwned(GridTrackSizingDirection direction) const {
+    return !IsMainDirection(direction) && CrossGapsHaveOwners();
+  }
+
+  // Advances `owner_index` to the flex line or grid lane that owns
+  // `cross_gap_index`. Call with cross gap indices in increasing order.
+  // Use `MainGapCount()` for the last flex line or grid lane, which has no
+  // main gap after it.
+  void AdvanceCrossGapOwnerCursor(wtf_size_t cross_gap_index,
+                                  wtf_size_t& owner_index) const;
+
   // Each `column-rule-*` and `row-rule-*` property can hold a list of values.
   // Layout assigns these values to the cross gaps of the whole container, one
   // value per cross gap, in placement order. We call this order the assignment
@@ -593,6 +610,15 @@ class CORE_EXPORT GapGeometry : public GarbageCollected<GapGeometry> {
   virtual const StoredCrossGapDecorationValues*
   GetStoredCrossGapDecorationValues() const {
     return nullptr;
+  }
+
+  // Returns the number of row gap slots across all fragments. A gap suppressed
+  // at a break still takes a slot, so later gaps keep their assigned values.
+  // Returns `std::nullopt` if this container does not fragment row gaps.
+  // `box_fragment` must be part of a fragmented box.
+  virtual std::optional<wtf_size_t> StitchedRowGapCount(
+      const PhysicalBoxFragment& box_fragment) const {
+    return std::nullopt;
   }
 
   // Returns whether each cross gap belongs to an owner (such as a flex line or

@@ -7,6 +7,8 @@
 #include <algorithm>
 
 #include "base/memory/values_equivalent.h"
+#include "third_party/blink/renderer/core/layout/flex/flex_break_token_data.h"
+#include "third_party/blink/renderer/core/layout/fragmentation_utils.h"
 
 namespace blink {
 
@@ -15,6 +17,12 @@ bool FlexGapGeometry::HasEqualSubclassFields(const GapGeometry& other) const {
   return cross_gap_sizes_ == other_flex.cross_gap_sizes_ &&
          base::ValuesEquivalent(stored_cross_gap_decoration_values_,
                                 other_flex.stored_cross_gap_decoration_values_);
+}
+
+std::optional<wtf_size_t> FlexGapGeometry::StitchedRowGapCount(
+    const PhysicalBoxFragment& box_fragment) const {
+  return To<FlexBreakTokenData>(GetFirstFragmentBreakTokenData(box_fragment))
+      .GetTotalRowGapCount();
 }
 
 std::optional<LayoutUnit> FlexGapGeometry::MaxCrossGapSize() const {

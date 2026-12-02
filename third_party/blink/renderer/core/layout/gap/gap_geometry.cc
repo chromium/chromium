@@ -6,6 +6,7 @@
 
 #include <algorithm>
 
+#include "base/dcheck_is_on.h"
 #include "base/notreached.h"
 #include "third_party/blink/renderer/core/css/css_gap_decoration_property_utils.h"
 #include "third_party/blink/renderer/core/layout/gap/gap_utils.h"
@@ -37,29 +38,6 @@ bool GapGeometry::operator==(const GapGeometry& other) const {
   return HasEqualSubclassFields(other);
 }
 
-bool GapGeometry::HasRowGapFragmentation(
-    const PhysicalBoxFragment& box_fragment,
-    bool is_main) const {
-  if (box_fragment.IsOnlyForNode()) {
-    return false;
-  }
-
-  // For grid and multicol, fragmentation only affects row gap indices (i.e.
-  // main gaps).
-  if (container_type_ == ContainerType::kGrid ||
-      container_type_ == ContainerType::kMultiColumn) {
-    return is_main;
-  }
-
-  // Row-flex fragments main gaps while column-flex fragments cross gaps within
-  // each line.
-  if (container_type_ == GapGeometry::ContainerType::kFlex) {
-    return main_direction_ == kForColumns ? !is_main : is_main;
-  }
-
-  return false;
-}
-
 bool GapGeometry::IsPaintableGap(GridTrackSizingDirection direction,
                                  wtf_size_t gap_index) const {
   return IsMainDirection(direction) ? !main_gaps_[gap_index].IsSpannerMainGap()
@@ -81,18 +59,6 @@ wtf_size_t GapGeometry::PaintableGapCount(
   const GapIndexRange last_lane_range =
       PaintableCrossGapRangeForOwner(MainGapCount());
   return last_lane_range.start + last_lane_range.count;
-}
-
-std::optional<wtf_size_t> GapGeometry::StoredGapSlotCount(
-    GridTrackSizingDirection direction) const {
-  if (IsMainDirection(direction)) {
-    return std::nullopt;
-  }
-  if (const StoredCrossGapDecorationValues* stored_values =
-          GetStoredCrossGapDecorationValues()) {
-    return stored_values->gap_slot_count;
-  }
-  return std::nullopt;
 }
 
 wtf_size_t GapGeometry::CountSpannerMainGaps(const MainGaps& main_gaps) {
@@ -117,6 +83,63 @@ bool GapGeometry::NeedsDecorationValueAssignmentMapping(
   }
   return !IsMainDirection(track_direction) ||
          gap_placement_reversal_->reverse_main_assignment_order;
+}
+
+GapGeometry::DecorationValueCursor::DecorationValueCursor(
+    const GapGeometry& gap_geometry,
+    const PhysicalBoxFragment& box_fragment,
+    GridTrackSizingDirection track_direction)
+    : gap_geometry_(gap_geometry), track_direction_(track_direction) {
+  CHECK_EQ(&gap_geometry, box_fragment.GetGapGeometry());
+  if (gap_geometry.AreGapsOwned(track_direction)) {
+    cross_gap_owner_index_ = 0u;
+  }
+  // A stored assignment gives each cross gap its slot in the full container's
+  // sequence, so use the stored count and skip stitching.
+  if (!gap_geometry.IsMainDirection(track_direction)) {
+    if (const StoredCrossGapDecorationValues* stored_values =
+            gap_geometry.GetStoredCrossGapDecorationValues()) {
+      gap_slot_count_ = stored_values->gap_slot_count;
+      return;
+    }
+  }
+  // We only need to check rows because fragmentation splits the box along
+  // the block axis. A row gap suppressed at a break still uses a slot, so
+  // later row gaps keep their decoration values.
+  if (track_direction == kForRows && !box_fragment.IsOnlyForNode()) {
+    if (const std::optional<wtf_size_t> stitched_count =
+            gap_geometry.StitchedRowGapCount(box_fragment)) {
+      gap_slot_count_ = *stitched_count;
+      fragment_to_stitch_ = &box_fragment;
+      return;
+    }
+  }
+  gap_slot_count_ = gap_geometry.PaintableGapCount(track_direction);
+}
+
+GapGeometry::DecorationValueAssignment
+GapGeometry::DecorationValueCursor::AdvanceToGap(wtf_size_t gap_index) {
+  CHECK(gap_geometry_.IsPaintableGap(track_direction_, gap_index));
+#if DCHECK_IS_ON()
+  DCHECK(!last_gap_index_ || gap_index > *last_gap_index_);
+  last_gap_index_ = gap_index;
+#endif
+  if (cross_gap_owner_index_) {
+    gap_geometry_.AdvanceCrossGapOwnerCursor(gap_index,
+                                             *cross_gap_owner_index_);
+  }
+  wtf_size_t stitched_gap_index = paint_order_gap_index_++;
+  if (fragment_to_stitch_) {
+    // The owner tells column flex which line's starting row gap index to use.
+    // TODO(javiercon): Move `StitchedRowGapIndex()` from `LayoutObject` to the
+    // `GapGeometry` subclasses that implement `StitchedRowGapCount()`.
+    stitched_gap_index =
+        fragment_to_stitch_->GetLayoutObject()->StitchedRowGapIndex(
+            *fragment_to_stitch_, stitched_gap_index, cross_gap_owner_index_);
+  }
+  return gap_geometry_.DecorationValueAssignmentForGap(
+      track_direction_, gap_index, stitched_gap_index, gap_slot_count_,
+      cross_gap_owner_index_);
 }
 
 GapGeometry::DecorationValueAssignment

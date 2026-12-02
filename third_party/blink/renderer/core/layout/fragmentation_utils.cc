@@ -1556,11 +1556,14 @@ const BlockBreakToken* FindPreviousBreakToken(
   return previous_fragment->GetBreakToken();
 }
 
-const BreakTokenAlgorithmData* GetFirstFragmentBreakTokenData(
+const BreakTokenAlgorithmData& GetFirstFragmentBreakTokenData(
     const PhysicalBoxFragment& fragment) {
   const auto* box = To<LayoutBox>(fragment.GetLayoutObject());
   const auto* first_break_token = box->GetPhysicalFragment(0)->GetBreakToken();
-  return first_break_token ? first_break_token->TokenData() : nullptr;
+  CHECK(first_break_token);
+  const auto* token_data = first_break_token->TokenData();
+  CHECK(token_data);
+  return *token_data;
 }
 
 wtf_size_t BoxFragmentIndex(const PhysicalBoxFragment& fragment) {

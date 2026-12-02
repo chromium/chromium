@@ -4,7 +4,36 @@
 
 #include "third_party/blink/renderer/core/layout/gap/multicol_gap_geometry.h"
 
+#include "third_party/blink/renderer/core/layout/fragmentation_utils.h"
+#include "third_party/blink/renderer/core/layout/layout_box.h"
+#include "third_party/blink/renderer/core/layout/multicol_break_token_data.h"
+#include "third_party/blink/renderer/core/layout/physical_box_fragment.h"
+
 namespace blink {
+
+std::optional<wtf_size_t> MulticolGapGeometry::StitchedRowGapCount(
+    const PhysicalBoxFragment& box_fragment) const {
+  const auto fragments =
+      To<LayoutBox>(box_fragment.GetLayoutObject())->PhysicalFragments();
+  CHECK(!fragments.empty());
+  const PhysicalBoxFragment& last_fragment = fragments.back();
+
+  wtf_size_t total_row_gap_count = 0;
+  if (const BlockBreakToken* previous_break_token =
+          FindPreviousBreakToken(last_fragment)) {
+    if (const auto* data = DynamicTo<MulticolBreakTokenData>(
+            previous_break_token->TokenData())) {
+      total_row_gap_count = data->GetFirstUnprocessedRowGapIndex();
+    }
+  }
+  // The incoming break token counts only earlier row gaps, including
+  // gaps suppressed at breaks. Add the last fragment's paintable row
+  // gaps to complete the count.
+  if (const GapGeometry* last_gap_geometry = last_fragment.GetGapGeometry()) {
+    total_row_gap_count += last_gap_geometry->PaintableGapCount(kForRows);
+  }
+  return total_row_gap_count;
+}
 
 void MulticolGapGeometry::GenerateCrossIntersectionList(
     GridTrackSizingDirection direction,

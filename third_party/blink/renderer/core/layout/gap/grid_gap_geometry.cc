@@ -4,6 +4,9 @@
 
 #include "third_party/blink/renderer/core/layout/gap/grid_gap_geometry.h"
 
+#include "third_party/blink/renderer/core/layout/fragmentation_utils.h"
+#include "third_party/blink/renderer/core/layout/grid/grid_break_token_data.h"
+
 namespace blink {
 
 void GridGapGeometry::AdjustCrossGapsRangesForFragmentation(
@@ -18,6 +21,12 @@ void GridGapGeometry::AdjustCrossGapsRangesForFragmentation(
           column_gaps_segment_ranges_start_indices[i]);
     }
   }
+}
+
+std::optional<wtf_size_t> GridGapGeometry::StitchedRowGapCount(
+    const PhysicalBoxFragment& box_fragment) const {
+  return To<GridBreakTokenData>(GetFirstFragmentBreakTokenData(box_fragment))
+      .GetTotalRowGapCount();
 }
 
 void GridGapGeometry::GenerateCrossIntersectionList(

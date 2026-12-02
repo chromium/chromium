@@ -8,13 +8,8 @@
 
 #include "base/notreached.h"
 #include "third_party/blink/renderer/core/css/css_gap_decoration_property_utils.h"
-#include "third_party/blink/renderer/core/layout/flex/flex_break_token_data.h"
-#include "third_party/blink/renderer/core/layout/fragmentation_utils.h"
 #include "third_party/blink/renderer/core/layout/gap/gap_geometry.h"
 #include "third_party/blink/renderer/core/layout/gap/gap_intersection.h"
-#include "third_party/blink/renderer/core/layout/grid/grid_break_token_data.h"
-#include "third_party/blink/renderer/core/layout/layout_box.h"
-#include "third_party/blink/renderer/core/layout/multicol_break_token_data.h"
 #include "third_party/blink/renderer/core/layout/physical_box_fragment.h"
 #include "third_party/blink/renderer/core/paint/box_border_painter.h"
 #include "third_party/blink/renderer/core/paint/paint_auto_dark_mode.h"
@@ -180,68 +175,6 @@ PhysicalRect GapSegmentRect(GridTrackSizingDirection track_direction,
   PhysicalRect gap_rect = converter.ToPhysical(gap_logical);
   gap_rect.offset += paint_offset;
   return gap_rect;
-}
-
-// Returns the total number of row gaps, including gaps suppressed by
-// fragmentation. Grid and flex store the total on the first fragment. For
-// multicol, it is derived from the last one.
-wtf_size_t StitchedRowGapCount(const PhysicalBoxFragment& box_fragment,
-                               const GapGeometry& gap_geometry) {
-  if (gap_geometry.GetContainerType() !=
-      GapGeometry::ContainerType::kMultiColumn) {
-    const BreakTokenAlgorithmData* first_fragment_data =
-        GetFirstFragmentBreakTokenData(box_fragment);
-    CHECK(first_fragment_data);
-    // Only grid and flex break tokens carry the full row-gap count.
-    if (const auto* grid_data =
-            DynamicTo<GridBreakTokenData>(first_fragment_data)) {
-      return grid_data->GetTotalRowGapCount();
-    }
-    return To<FlexBreakTokenData>(first_fragment_data)->GetTotalRowGapCount();
-  }
-
-  const auto* box = To<LayoutBox>(box_fragment.GetLayoutObject());
-  const wtf_size_t fragment_count = box->PhysicalFragmentCount();
-  CHECK_GT(fragment_count, 0u);
-  const PhysicalBoxFragment& last_fragment =
-      *box->GetPhysicalFragment(fragment_count - 1);
-
-  wtf_size_t total_row_gap_count = 0;
-  if (const BlockBreakToken* previous_break_token =
-          FindPreviousBreakToken(last_fragment)) {
-    if (const auto* data = DynamicTo<MulticolBreakTokenData>(
-            previous_break_token->TokenData())) {
-      total_row_gap_count = data->GetFirstUnprocessedRowGapIndex();
-    }
-  }
-  if (const GapGeometry* last_gap_geometry = last_fragment.GetGapGeometry()) {
-    total_row_gap_count += last_gap_geometry->PaintableGapCount(kForRows);
-  }
-  return total_row_gap_count;
-}
-
-wtf_size_t ResolveGapSlotCount(
-    const PhysicalBoxFragment& box_fragment,
-    const GapGeometry& gap_geometry,
-    GridTrackSizingDirection track_direction,
-    bool has_row_gap_fragmentation,
-    std::optional<wtf_size_t> stored_gap_slot_count) {
-  // TODO(javiercon): The choice between the stored, stitched, and
-  // fragment-local gap slot counts below, and the stitched gap index in the gap
-  // loop, is container knowledge. Move it behind one container-agnostic entry
-  // point in the gap geometry.
-  //
-  // Total gap slot count used to resolve the current color, style, and width
-  // lists. Grid-lanes may replace it with a lane-local count, since decoration
-  // assignments reset across lanes. Gaps that cannot be painted, such as
-  // multicol spanner main gaps, do not consume decoration values.
-  if (stored_gap_slot_count) {
-    return *stored_gap_slot_count;
-  }
-  if (has_row_gap_fragmentation) {
-    return StitchedRowGapCount(box_fragment, gap_geometry);
-  }
-  return gap_geometry.PaintableGapCount(track_direction);
 }
 
 // Determines if the `start_index` should advance when determining pairs for gap
@@ -447,89 +380,47 @@ struct GapDecoration {
   LayoutUnit thickness;
 };
 
-// Resolves decoration values for paintable gaps in geometric paint order.
-// Keeps the value accessors and gap cursors across successive Resolve() calls.
-struct GapDecorationValueResolver {
+// Uses the same assignment for the width, style, and color lists. Reuses the
+// value accessors across gaps.
+class GapDecorationValueResolver {
   STACK_ALLOCATED();
 
  public:
   GapDecorationValueResolver(const ComputedStyle& style,
-                             const GapGeometry& gap_geometry,
-                             GridTrackSizingDirection track_direction,
-                             wtf_size_t gap_slot_count)
-      : width_accessor((track_direction == kForColumns ? style.ColumnRuleWidth()
-                                                       : style.RowRuleWidth())
-                           .GetGapDataList(),
-                       gap_slot_count),
-        style_accessor((track_direction == kForColumns ? style.ColumnRuleStyle()
-                                                       : style.RowRuleStyle())
-                           .GetGapDataList(),
-                       gap_slot_count),
-        color_accessor((track_direction == kForColumns ? style.ColumnRuleColor()
-                                                       : style.RowRuleColor())
-                           .GetGapDataList(),
-                       gap_slot_count) {
-    if (gap_geometry.AreGapsOwned(track_direction)) {
-      cross_gap_owner_index = 0u;
-    }
-  }
+                             bool is_column_gap,
+                             wtf_size_t initial_slot_count)
+      : width_accessor_(
+            (is_column_gap ? style.ColumnRuleWidth() : style.RowRuleWidth())
+                .GetGapDataList(),
+            initial_slot_count),
+        style_accessor_(
+            (is_column_gap ? style.ColumnRuleStyle() : style.RowRuleStyle())
+                .GetGapDataList(),
+            initial_slot_count),
+        color_accessor_(
+            (is_column_gap ? style.ColumnRuleColor() : style.RowRuleColor())
+                .GetGapDataList(),
+            initial_slot_count) {}
 
-  GapDecoration Resolve(wtf_size_t gap_index,
-                        const PhysicalBoxFragment& box_fragment,
+  GapDecoration Resolve(GapGeometry::DecorationValueAssignment assignment,
                         const ComputedStyle& style,
-                        const GapGeometry& gap_geometry,
-                        GridTrackSizingDirection track_direction,
-                        bool needs_stitched_gap_index,
-                        wtf_size_t gap_slot_count) {
-    // For flex and grid-lanes cross gaps, advance the owner cursor to the flex
-    // line or grid lane that owns this gap. We need the owner to generate the
-    // gap's intersections, and for flex to resolve its stitched index across
-    // fragments.
-    if (cross_gap_owner_index) {
-      gap_geometry.AdvanceCrossGapOwnerCursor(gap_index,
-                                              *cross_gap_owner_index);
-    }
-    // `stitched_gap_index` is this gap's index in the full container's
-    // geometric paint order.
-    wtf_size_t stitched_gap_index = paint_order_gap_index++;
-    // A stored gap slot count comes with stored decoration value indices, so
-    // these gaps do not need a stitched index.
-    if (needs_stitched_gap_index) {
-      stitched_gap_index = box_fragment.GetLayoutObject()->StitchedRowGapIndex(
-          box_fragment, stitched_gap_index, cross_gap_owner_index);
-    }
-    const GapGeometry::DecorationValueAssignment decoration_value_assignment =
-        gap_geometry.DecorationValueAssignmentForGap(
-            track_direction, gap_index, stitched_gap_index, gap_slot_count,
-            cross_gap_owner_index);
-    width_accessor.SetGapSlotCount(decoration_value_assignment.gap_count);
-    style_accessor.SetGapSlotCount(decoration_value_assignment.gap_count);
-    color_accessor.SetGapSlotCount(decoration_value_assignment.gap_count);
-    const StyleColor rule_color =
-        color_accessor.ValueAt(decoration_value_assignment.value_index);
-    const EBorderStyle rule_style_value =
-        style_accessor.ValueAt(decoration_value_assignment.value_index);
-    const int rule_width_value =
-        width_accessor.ValueAt(decoration_value_assignment.value_index);
-    return {style.VisitedDependentGapColor(rule_color,
-                                           track_direction == kForColumns),
+                        bool is_column_gap) {
+    width_accessor_.SetGapSlotCount(assignment.gap_count);
+    style_accessor_.SetGapSlotCount(assignment.gap_count);
+    color_accessor_.SetGapSlotCount(assignment.gap_count);
+    const wtf_size_t value_index = assignment.value_index;
+    const StyleColor rule_color = color_accessor_.ValueAt(value_index);
+    const EBorderStyle rule_style_value = style_accessor_.ValueAt(value_index);
+    const int rule_width_value = width_accessor_.ValueAt(value_index);
+    return {style.VisitedDependentGapColor(rule_color, is_column_gap),
             ComputedStyle::CollapsedBorderStyle(rule_style_value),
             LayoutUnit(rule_width_value)};
   }
 
-  GapDataListValueAccessor<int> width_accessor;
-  GapDataListValueAccessor<EBorderStyle> style_accessor;
-  GapDataListValueAccessor<StyleColor> color_accessor;
-
-  // For flex and grid-lanes cross gaps, track the owner (flex line or grid
-  // lane) of the current cross gap as a forward-only cursor. The owner is
-  // needed to generate the gap's intersections, and for flex it also resolves
-  // the stitched gap index across fragments.
-  std::optional<wtf_size_t> cross_gap_owner_index;
-
-  // Multicol spanner gaps are stored but skipped below, so track the index
-  // among painted gaps separately.
-  wtf_size_t paint_order_gap_index = 0;
+ private:
+  GapDataListValueAccessor<int> width_accessor_;
+  GapDataListValueAccessor<EBorderStyle> style_accessor_;
+  GapDataListValueAccessor<StyleColor> color_accessor_;
 };
 
 void PaintGapSegments(const GapEndpointContext& context,
@@ -602,20 +493,11 @@ void GapDecorationsPainter::Paint(GridTrackSizingDirection track_direction,
       CSSGapDecorationUtils::BoxSideFromDirection(style, track_direction);
 
   const wtf_size_t fragment_relative_gap_count =
-      context.is_main ? gap_geometry.GetMainGaps().size()
-                      : gap_geometry.GetCrossGaps().size();
-
-  const bool has_row_gap_fragmentation =
-      gap_geometry.HasRowGapFragmentation(box_fragment_, context.is_main);
-  const std::optional<wtf_size_t> stored_gap_slot_count =
-      gap_geometry.StoredGapSlotCount(track_direction);
-  const bool needs_stitched_gap_index =
-      has_row_gap_fragmentation && !stored_gap_slot_count;
-  const wtf_size_t gap_slot_count =
-      ResolveGapSlotCount(box_fragment_, gap_geometry, track_direction,
-                          has_row_gap_fragmentation, stored_gap_slot_count);
+      gap_geometry.GapCount(track_direction);
+  GapGeometry::DecorationValueCursor decoration_cursor(
+      gap_geometry, box_fragment_, track_direction);
   GapDecorationValueResolver decoration_resolver(
-      style, gap_geometry, track_direction, gap_slot_count);
+      style, context.is_column_gap, decoration_cursor.InitialGapSlotCount());
 
   // Reused across gaps. Grid and multicol allocate at most once per Paint;
   // flex grows capacity only when a later gap needs more.
@@ -628,12 +510,12 @@ void GapDecorationsPainter::Paint(GridTrackSizingDirection track_direction,
     if (!gap_geometry.IsPaintableGap(track_direction, gap_index)) {
       continue;
     }
-    const GapDecoration decoration = decoration_resolver.Resolve(
-        gap_index, box_fragment_, style, gap_geometry, track_direction,
-        needs_stitched_gap_index, gap_slot_count);
+    const GapDecoration decoration =
+        decoration_resolver.Resolve(decoration_cursor.AdvanceToGap(gap_index),
+                                    style, context.is_column_gap);
 
     gap_geometry.GenerateIntersectionListForGap(
-        track_direction, gap_index, decoration_resolver.cross_gap_owner_index,
+        track_direction, gap_index, decoration_cursor.CrossGapOwnerIndex(),
         context.rule_visibility, intersections);
 
     PaintGapSegments(context, gap_geometry, gap_index, decoration,
