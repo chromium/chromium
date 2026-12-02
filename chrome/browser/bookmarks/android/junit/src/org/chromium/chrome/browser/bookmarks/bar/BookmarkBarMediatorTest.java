@@ -1447,4 +1447,22 @@ public class BookmarkBarMediatorTest {
                 menuModelList.get(0).model.get(ListMenuItemProperties.TEXT_APPEARANCE_ID));
         assertFalse(menuModelList.get(0).model.get(ListMenuItemProperties.ENABLED));
     }
+
+    @Test
+    public void testDestroy_CancelsPendingBookmarkModelLoadCallback() {
+        BookmarkModel mockBookmarkModel = mock(BookmarkModel.class);
+        BookmarkModel.setInstanceForTesting(mockBookmarkModel);
+
+        Profile newProfile = mock(Profile.class);
+        mProfileSupplier.set(newProfile);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        ArgumentCaptor<Runnable> runnableCaptor = ArgumentCaptor.forClass(Runnable.class);
+        verify(mockBookmarkModel).finishLoadingBookmarkModel(runnableCaptor.capture());
+
+        mMediator.destroy();
+        runnableCaptor.getValue().run();
+
+        verify(mockBookmarkModel, never()).addObserver(any());
+    }
 }

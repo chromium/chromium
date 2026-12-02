@@ -839,6 +839,15 @@ public class BookmarkManagerMediatorTest {
     }
 
     @Test
+    public void testDestroy_BeforeBookmarkModelLoaded() {
+        mMediator.onDestroy();
+        finishLoading();
+
+        verify(mBookmarkModel, never()).notifyBookmarkManagerOpened();
+        verify(mSelectionDelegate, never()).addObserver(any());
+    }
+
+    @Test
     public void testDestroy_RemovesRegisteredListeners() {
         finishLoading();
         verify(mShoppingService).addSubscriptionsObserver(mSubscriptionsObserver.capture());

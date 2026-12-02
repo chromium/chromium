@@ -1624,7 +1624,8 @@ class BookmarkManagerMediator
     }
 
     private void finishLoadingBookmarkModel() {
-        mBookmarkModel.finishLoadingBookmarkModel(this::onBookmarkModelLoaded);
+        mBookmarkModel.finishLoadingBookmarkModel(
+                mCallbackController.makeCancelable(this::onBookmarkModelLoaded));
     }
 
     /* package */ BatchUploadCardCoordinator getBatchUploadCardCoordinatorForTesting() {

@@ -26,6 +26,7 @@ import androidx.appcompat.content.res.AppCompatResources;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.chromium.base.Callback;
+import org.chromium.base.CallbackController;
 import org.chromium.base.supplier.LazyOneshotSupplier;
 import org.chromium.base.supplier.LazyOneshotSupplierImpl;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
@@ -118,6 +119,7 @@ class BookmarkBarMediator
 
     private BookmarkBarPopupCoordinator mPopupCoordinator;
     private final BookmarkBarContextMenuMediator mContextMenuMediator;
+    private @Nullable CallbackController mCallbackController = new CallbackController();
     private @Nullable BookmarkImageFetcher mImageFetcher;
     private @Nullable BookmarkBarItemsProvider mItemsProvider;
 
@@ -219,6 +221,10 @@ class BookmarkBarMediator
 
     /** Destroys the bookmark bar mediator. */
     public void destroy() {
+        if (mCallbackController != null) {
+            mCallbackController.destroy();
+            mCallbackController = null;
+        }
         mBookmarkBarView.setEmptySpaceContextMenuCallback(null);
         mPopupCoordinator.dismiss();
         mAllBookmarksButtonModel.set(BookmarkBarButtonProperties.CLICK_CALLBACK, null);
@@ -574,24 +580,28 @@ class BookmarkBarMediator
 
     private void runIfStillRelevantAfterFinishLoadingBookmarkModel(
             BiConsumer<Profile, BookmarkModel> callback) {
+        if (mCallbackController == null) return;
+
         final var profile = mProfileSupplier.get();
         if (profile == null) return;
 
         final var model = BookmarkModel.getForProfile(profile);
         model.finishLoadingBookmarkModel(
-                () -> {
-                    // Ensure the active profile hasn't changed while loading the model.
-                    final var profileAfterLoading = assertNonNull(mProfileSupplier.get());
-                    if (!Objects.equals(profile, profileAfterLoading)) return;
+                mCallbackController.makeCancelable(
+                        () -> {
+                            // Ensure the active profile hasn't changed while loading the model.
+                            final var profileAfterLoading = assertNonNull(mProfileSupplier.get());
+                            if (!Objects.equals(profile, profileAfterLoading)) return;
 
-                    // Ensure the active model hasn't changed while loading the model.
-                    final var modelAfterLoading = BookmarkModel.getForProfile(profileAfterLoading);
-                    if (!Objects.equals(model, modelAfterLoading)) return;
+                            // Ensure the active model hasn't changed while loading the model.
+                            final var modelAfterLoading =
+                                    BookmarkModel.getForProfile(profileAfterLoading);
+                            if (!Objects.equals(model, modelAfterLoading)) return;
 
-                    // Run the callback iff the active profile and model are unchanged to avoid
-                    // running the callback for the wrong profile/model.
-                    callback.accept(profileAfterLoading, modelAfterLoading);
-                });
+                            // Run the callback iff the active profile and model are unchanged to
+                            // avoid running the callback for the wrong profile/model.
+                            callback.accept(profileAfterLoading, modelAfterLoading);
+                        }));
     }
 
     // BookmarkBarContextMenuDelegate implementation.
