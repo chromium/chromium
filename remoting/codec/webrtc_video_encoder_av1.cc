@@ -12,6 +12,7 @@
 #include "base/logging.h"
 #include "base/notreached.h"
 #include "base/system/sys_info.h"
+#include "base/trace_event/trace_event.h"
 #include "remoting/base/cpu_utils.h"
 #include "remoting/base/util.h"
 #include "remoting/codec/utils.h"
@@ -75,6 +76,9 @@ void WebrtcVideoEncoderAV1::SetUseActiveMap(bool use_active_map) {
 }
 
 bool WebrtcVideoEncoderAV1::InitializeCodec(const webrtc::DesktopSize& size) {
+  TRACE_EVENT("remoting.video", "WebrtcVideoEncoderAV1::InitializeCodec",
+              "width", size.width(), "height", size.height(), "lossless_color",
+              lossless_color_);
   // Set the width, height, and thread count now that the frame size is known.
   config_.g_w = size.width();
   config_.g_h = size.height();
@@ -238,6 +242,7 @@ bool WebrtcVideoEncoderAV1::InitializeCodec(const webrtc::DesktopSize& size) {
 void WebrtcVideoEncoderAV1::PrepareImage(
     const webrtc::DesktopFrame* frame,
     webrtc::DesktopRegion& updated_region) {
+  TRACE_EVENT("remoting.video", "WebrtcVideoEncoderAV1::PrepareImage");
   updated_region.Clear();
   if (!frame) {
     return;
@@ -386,6 +391,16 @@ void WebrtcVideoEncoderAV1::Encode(std::unique_ptr<webrtc::DesktopFrame> frame,
     return;
   }
 
+  TRACE_EVENT("remoting.video", "WebrtcVideoEncoderAV1::Encode", "screen_id",
+              params.screen_id, "width", frame_size.width(), "height",
+              frame_size.height(), "key_frame", params.key_frame,
+              "bitrate_kbps", params.bitrate_kbps,
+              [&](perfetto::EventContext ctx) {
+                if (params.trace_id != 0) {
+                  perfetto::Flow::Global(params.trace_id)(ctx);
+                }
+              });
+
   DCHECK_GE(frame_size.width(), kMinDimension);
   DCHECK_GE(frame_size.height(), kMinDimension);
 
@@ -413,6 +428,7 @@ void WebrtcVideoEncoderAV1::Encode(std::unique_ptr<webrtc::DesktopFrame> frame,
   PrepareImage(frame.get(), updated_region);
 
   if (use_active_map_) {
+    TRACE_EVENT("remoting.video", "WebrtcVideoEncoderAV1::UpdateActiveMap");
     auto disable_codec_active_map = [&]() {
       if (codec_active_map_enabled_) {
         // Passing a null `active_map` buffer makes libaom's
@@ -465,9 +481,15 @@ void WebrtcVideoEncoderAV1::Encode(std::unique_ptr<webrtc::DesktopFrame> frame,
 
   auto duration_ms = params.duration.InMilliseconds();
   DCHECK_GT(duration_ms, 0);
-  aom_codec_err_t ret = aom_codec_encode(
-      codec_.get(), image_.get(), artificial_timestamp_ms_, duration_ms,
-      (params.key_frame) ? AOM_EFLAG_FORCE_KF : 0);
+  aom_codec_err_t ret;
+  {
+    TRACE_EVENT("remoting.video", "aom_codec_encode", "key_frame",
+                params.key_frame, "active_map_enabled",
+                codec_active_map_enabled_);
+    ret = aom_codec_encode(codec_.get(), image_.get(), artificial_timestamp_ms_,
+                           duration_ms,
+                           (params.key_frame) ? AOM_EFLAG_FORCE_KF : 0);
+  }
   artificial_timestamp_ms_ += duration_ms;
   if (ret != AOM_CODEC_OK) {
     const char* error_detail = aom_codec_error_detail(codec_.get());
@@ -479,45 +501,48 @@ void WebrtcVideoEncoderAV1::Encode(std::unique_ptr<webrtc::DesktopFrame> frame,
   }
 
   // Read the encoded data.
-  aom_codec_iter_t iter = nullptr;
-  bool got_data = false;
-
   auto encoded_frame = std::make_unique<EncodedFrame>();
-  encoded_frame->dimensions = frame_size;
-  encoded_frame->codec = webrtc::kVideoCodecAV1;
-  encoded_frame->profile = config_.g_profile;
-  if (params.key_frame) {
-    encoded_frame->encoded_rect_width = frame_size.width();
-    encoded_frame->encoded_rect_height = frame_size.height();
-  } else {
-    const webrtc::DesktopRect bounding_rectangle =
-        GetBoundingRect(updated_region);
-    encoded_frame->encoded_rect_width = bounding_rectangle.width();
-    encoded_frame->encoded_rect_height = bounding_rectangle.height();
-  }
+  {
+    TRACE_EVENT("remoting.video", "WebrtcVideoEncoderAV1::ReadEncodedData");
+    aom_codec_iter_t iter = nullptr;
+    bool got_data = false;
 
-  while (!got_data) {
-    const aom_codec_cx_pkt_t* aom_packet =
-        aom_codec_get_cx_data(codec_.get(), &iter);
-    if (!aom_packet) {
-      continue;
+    encoded_frame->dimensions = frame_size;
+    encoded_frame->codec = webrtc::kVideoCodecAV1;
+    encoded_frame->profile = config_.g_profile;
+    if (params.key_frame) {
+      encoded_frame->encoded_rect_width = frame_size.width();
+      encoded_frame->encoded_rect_height = frame_size.height();
+    } else {
+      const webrtc::DesktopRect bounding_rectangle =
+          GetBoundingRect(updated_region);
+      encoded_frame->encoded_rect_width = bounding_rectangle.width();
+      encoded_frame->encoded_rect_height = bounding_rectangle.height();
     }
 
-    switch (aom_packet->kind) {
-      case AOM_CODEC_CX_FRAME_PKT: {
-        got_data = true;
-        encoded_frame->data = webrtc::EncodedImageBuffer::Create(
-            reinterpret_cast<const uint8_t*>(aom_packet->data.frame.buf),
-            aom_packet->data.frame.sz);
-        encoded_frame->key_frame =
-            aom_packet->data.frame.flags & AOM_FRAME_IS_KEY;
-        CHECK_EQ(aom_codec_control(codec_.get(), AOME_GET_LAST_QUANTIZER_64,
-                                   &(encoded_frame->quantizer)),
-                 AOM_CODEC_OK);
-        break;
+    while (!got_data) {
+      const aom_codec_cx_pkt_t* aom_packet =
+          aom_codec_get_cx_data(codec_.get(), &iter);
+      if (!aom_packet) {
+        continue;
       }
-      default:
-        break;
+
+      switch (aom_packet->kind) {
+        case AOM_CODEC_CX_FRAME_PKT: {
+          got_data = true;
+          encoded_frame->data = webrtc::EncodedImageBuffer::Create(
+              reinterpret_cast<const uint8_t*>(aom_packet->data.frame.buf),
+              aom_packet->data.frame.sz);
+          encoded_frame->key_frame =
+              aom_packet->data.frame.flags & AOM_FRAME_IS_KEY;
+          CHECK_EQ(aom_codec_control(codec_.get(), AOME_GET_LAST_QUANTIZER_64,
+                                     &(encoded_frame->quantizer)),
+                   AOM_CODEC_OK);
+          break;
+        }
+        default:
+          break;
+      }
     }
   }
 

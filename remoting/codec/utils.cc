@@ -17,6 +17,7 @@
 #include "base/task/post_job.h"
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool/thread_pool_instance.h"
+#include "base/trace_event/trace_event.h"
 #include "remoting/base/util.h"
 #include "third_party/libyuv/include/libyuv/convert_argb.h"
 #include "third_party/libyuv/include/libyuv/convert_from_argb.h"
@@ -123,7 +124,10 @@ void RunStripsInParallel(base::span<const webrtc::DesktopRect> strips,
               if (i >= strip_list.size()) {
                 return;
               }
-              (*convert_fn)(strip_list[i]);
+              const webrtc::DesktopRect& strip = strip_list[i];
+              TRACE_EVENT("remoting.debug", "ConvertColorStrip", "strip_index",
+                          i, "top", strip.top(), "height", strip.height());
+              (*convert_fn)(strip);
             } while (!delegate->ShouldYield());
           },
           strips, base::Unretained(&convert_rect),
@@ -222,6 +226,8 @@ void ConvertDesktopFrameRegionToYuv(const webrtc::DesktopFrame& frame,
       GetRowAlignedRegion(region, frame.size().width());
   const int64_t yuv_pixels = GetRegionPixelCount(aligned_region);
   const size_t max_workers = GetMaxParallelWorkers(yuv_pixels);
+  TRACE_EVENT("remoting.video", "ConvertDesktopFrameRegionToYuv", "is_i444",
+              is_i444, "pixels", yuv_pixels, "max_workers", max_workers);
   if (max_workers > 1) {
     const std::vector<webrtc::DesktopRect> strips =
         SplitRegionIntoStrips(aligned_region, yuv_pixels, max_workers * 2);
@@ -272,6 +278,8 @@ void ConvertDesktopFrameToNv12(const webrtc::DesktopFrame& frame,
       webrtc::DesktopRect::MakeSize(frame.size());
   const int64_t pixels = int64_t{width} * height;
   const size_t max_workers = GetMaxParallelWorkers(pixels);
+  TRACE_EVENT("remoting.video", "ConvertDesktopFrameToNv12", "pixels", pixels,
+              "max_workers", max_workers);
   if (max_workers > 1) {
     const std::vector<webrtc::DesktopRect> strips =
         SplitRectIntoStrips(full_rect, max_workers * 2);
@@ -340,6 +348,8 @@ void ConvertYuvToDesktopFrame(base::span<const uint8_t> y_data,
       webrtc::DesktopRect::MakeSize(rgb_frame.size());
   const int64_t pixels = int64_t{width} * height;
   const size_t max_workers = GetMaxParallelWorkers(pixels);
+  TRACE_EVENT("remoting.video", "ConvertYuvToDesktopFrame", "is_i444", is_i444,
+              "pixels", pixels, "max_workers", max_workers);
   if (max_workers > 1) {
     const std::vector<webrtc::DesktopRect> strips =
         SplitRectIntoStrips(full_rect, max_workers * 2);

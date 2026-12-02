@@ -15,6 +15,7 @@
 #include "base/memory/ptr_util.h"
 #include "base/system/sys_info.h"
 #include "base/time/time.h"
+#include "base/trace_event/trace_event.h"
 #include "build/build_config.h"
 #include "remoting/base/cpu_utils.h"
 #include "remoting/base/util.h"
@@ -231,6 +232,18 @@ void WebrtcVideoEncoderVpx::Encode(std::unique_ptr<webrtc::DesktopFrame> frame,
     return;
   }
 
+  TRACE_EVENT(
+      "remoting.video",
+      perfetto::StaticString(use_vp9_ ? "WebrtcVideoEncoderVpx::EncodeVP9"
+                                      : "WebrtcVideoEncoderVpx::EncodeVP8"),
+      "screen_id", params.screen_id, "width", frame_size.width(), "height",
+      frame_size.height(), "key_frame", params.key_frame, "bitrate_kbps",
+      params.bitrate_kbps, [&](perfetto::EventContext ctx) {
+        if (params.trace_id != 0) {
+          perfetto::Flow::Global(params.trace_id)(ctx);
+        }
+      });
+
   DCHECK_GE(frame_size.width(), kMinDimension);
   DCHECK_GE(frame_size.height(), kMinDimension);
 
@@ -246,6 +259,7 @@ void WebrtcVideoEncoderVpx::Encode(std::unique_ptr<webrtc::DesktopFrame> frame,
   PrepareImage(frame.get(), &updated_region);
 
   if (use_active_map_) {
+    TRACE_EVENT("remoting.video", "WebrtcVideoEncoderVpx::UpdateActiveMap");
     // VPX codecs do not use an active map for keyframes, but we still populate
     // |active_map_data_| with the full frame so subsequent top-off frames (with
     // clear_active_map = false) can top off the keyframe.
@@ -266,10 +280,15 @@ void WebrtcVideoEncoderVpx::Encode(std::unique_ptr<webrtc::DesktopFrame> frame,
 
   auto duration_ms = params.duration.InMilliseconds();
   DCHECK_GT(duration_ms, 0);
-  vpx_codec_err_t ret = vpx_codec_encode(
-      codec_.get(), image_.get(), artificial_timestamp_.InMilliseconds(),
-      duration_ms, (params.key_frame) ? VPX_EFLAG_FORCE_KF : 0,
-      VPX_DL_REALTIME);
+  vpx_codec_err_t ret;
+  {
+    TRACE_EVENT("remoting.video", "vpx_codec_encode", "key_frame",
+                params.key_frame);
+    ret = vpx_codec_encode(codec_.get(), image_.get(),
+                           artificial_timestamp_.InMilliseconds(), duration_ms,
+                           (params.key_frame) ? VPX_EFLAG_FORCE_KF : 0,
+                           VPX_DL_REALTIME);
+  }
   artificial_timestamp_ += params.duration;
   if (ret != VPX_CODEC_OK) {
     const char* error_detail = vpx_codec_error_detail(codec_.get());
@@ -282,49 +301,52 @@ void WebrtcVideoEncoderVpx::Encode(std::unique_ptr<webrtc::DesktopFrame> frame,
   }
 
   // Read the encoded data.
-  vpx_codec_iter_t iter = nullptr;
-  bool got_data = false;
-
   auto encoded_frame = std::make_unique<EncodedFrame>();
-  encoded_frame->dimensions = frame_size;
-  if (use_vp9_) {
-    encoded_frame->codec = webrtc::kVideoCodecVP9;
-  } else {
-    encoded_frame->codec = webrtc::kVideoCodecVP8;
-  }
-  encoded_frame->profile = config_.g_profile;
-  if (params.key_frame) {
-    encoded_frame->encoded_rect_width = frame_size.width();
-    encoded_frame->encoded_rect_height = frame_size.height();
-  } else {
-    const webrtc::DesktopRect bounding_rectangle =
-        GetBoundingRect(updated_region);
-    encoded_frame->encoded_rect_width = bounding_rectangle.width();
-    encoded_frame->encoded_rect_height = bounding_rectangle.height();
-  }
+  {
+    TRACE_EVENT("remoting.video", "WebrtcVideoEncoderVpx::ReadEncodedData");
+    vpx_codec_iter_t iter = nullptr;
+    bool got_data = false;
 
-  while (!got_data) {
-    const vpx_codec_cx_pkt_t* vpx_packet =
-        vpx_codec_get_cx_data(codec_.get(), &iter);
-    if (!vpx_packet) {
-      continue;
+    encoded_frame->dimensions = frame_size;
+    if (use_vp9_) {
+      encoded_frame->codec = webrtc::kVideoCodecVP9;
+    } else {
+      encoded_frame->codec = webrtc::kVideoCodecVP8;
+    }
+    encoded_frame->profile = config_.g_profile;
+    if (params.key_frame) {
+      encoded_frame->encoded_rect_width = frame_size.width();
+      encoded_frame->encoded_rect_height = frame_size.height();
+    } else {
+      const webrtc::DesktopRect bounding_rectangle =
+          GetBoundingRect(updated_region);
+      encoded_frame->encoded_rect_width = bounding_rectangle.width();
+      encoded_frame->encoded_rect_height = bounding_rectangle.height();
     }
 
-    switch (vpx_packet->kind) {
-      case VPX_CODEC_CX_FRAME_PKT: {
-        got_data = true;
-        encoded_frame->data = webrtc::EncodedImageBuffer::Create(
-            reinterpret_cast<const uint8_t*>(vpx_packet->data.frame.buf),
-            vpx_packet->data.frame.sz);
-        encoded_frame->key_frame =
-            vpx_packet->data.frame.flags & VPX_FRAME_IS_KEY;
-        CHECK_EQ(vpx_codec_control(codec_.get(), VP8E_GET_LAST_QUANTIZER_64,
-                                   &(encoded_frame->quantizer)),
-                 VPX_CODEC_OK);
-        break;
+    while (!got_data) {
+      const vpx_codec_cx_pkt_t* vpx_packet =
+          vpx_codec_get_cx_data(codec_.get(), &iter);
+      if (!vpx_packet) {
+        continue;
       }
-      default:
-        break;
+
+      switch (vpx_packet->kind) {
+        case VPX_CODEC_CX_FRAME_PKT: {
+          got_data = true;
+          encoded_frame->data = webrtc::EncodedImageBuffer::Create(
+              reinterpret_cast<const uint8_t*>(vpx_packet->data.frame.buf),
+              vpx_packet->data.frame.sz);
+          encoded_frame->key_frame =
+              vpx_packet->data.frame.flags & VPX_FRAME_IS_KEY;
+          CHECK_EQ(vpx_codec_control(codec_.get(), VP8E_GET_LAST_QUANTIZER_64,
+                                     &(encoded_frame->quantizer)),
+                   VPX_CODEC_OK);
+          break;
+        }
+        default:
+          break;
+      }
     }
   }
 
@@ -346,6 +368,9 @@ WebrtcVideoEncoderVpx::WebrtcVideoEncoderVpx(bool use_vp9)
 
 void WebrtcVideoEncoderVpx::Configure(const webrtc::DesktopSize& size,
                                       const FrameParams& params) {
+  TRACE_EVENT("remoting.video", "WebrtcVideoEncoderVpx::Configure", "width",
+              size.width(), "height", size.height(), "lossless_color",
+              lossless_color_);
   DCHECK(use_vp9_ || !lossless_color_);
 
   if (use_vp9_) {
@@ -462,6 +487,7 @@ void WebrtcVideoEncoderVpx::UpdateConfig(const FrameParams& params) {
 void WebrtcVideoEncoderVpx::PrepareImage(
     const webrtc::DesktopFrame* frame,
     webrtc::DesktopRegion* updated_region) {
+  TRACE_EVENT("remoting.video", "WebrtcVideoEncoderVpx::PrepareImage");
   updated_region->Clear();
 
   if (!frame) {

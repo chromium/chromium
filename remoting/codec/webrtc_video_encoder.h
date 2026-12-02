@@ -57,6 +57,12 @@ class WebrtcVideoEncoder {
     // Quantization parameters for the encoder.
     int vpx_min_quantizer = -1;
     int vpx_max_quantizer = -1;
+
+    // Screen identifier for multi-monitor trace disambiguation.
+    webrtc::ScreenId screen_id = webrtc::kInvalidScreenId;
+
+    // Optional Perfetto flow ID linking this encode back to frame capture.
+    uint64_t trace_id = 0;
   };
 
   // Information needed for sending video statistics for each encoded frame.
@@ -71,8 +77,9 @@ class WebrtcVideoEncoder {
     // Creates a copy of the frame stats.
     virtual std::unique_ptr<FrameStats> Clone() const;
 
-    // Resets any timestamps. This is called for top-up frames which are not
-    // caused by input.
+    // Resets per-frame timestamps to `now` and assigns a fresh `trace_id` so
+    // extrapolated top-off frames (which are not caused by input) are traced
+    // as distinct frames rather than reusing the prior frame's flow ID.
     virtual void ResetTimestamps(base::TimeTicks now);
 
     // TODO(crbug.com/40175068): Consolidate all the per-frame statistics
@@ -87,6 +94,10 @@ class WebrtcVideoEncoder {
 
     // The screen that this frame was captured from.
     webrtc::ScreenId screen_id = webrtc::kInvalidScreenId;
+
+    // Process-prefixed 64-bit ID linking `perfetto::Flow::Global` across
+    // capture and encode threads/processes.
+    uint64_t trace_id = 0;
   };
 
   struct EncodedFrame {

@@ -42,6 +42,7 @@ static_library("encoder") {
   deps = [
     ":vpx_codec",
     "//remoting/base:codec_utils",
+    "//remoting/base:perfetto_tracing",
     "//third_party/libvpx",
     "//third_party/libyuv",
     "//third_party/webrtc_overrides:webrtc_component",
@@ -106,6 +107,8 @@ source_set("unit_tests") {
     "//base",
     "//base/test:test_support",
     "//remoting/base:codec_utils",
+    "//remoting/base:perfetto_tracing",
+    "//testing/gmock",
     "//testing/gtest",
     "//third_party/libyuv",
     "//third_party/webrtc_overrides:webrtc_component",

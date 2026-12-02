@@ -7,6 +7,7 @@
 #include <algorithm>
 
 #include "base/system/sys_info.h"
+#include "remoting/base/perfetto_tracing.h"
 
 namespace remoting {
 
@@ -37,7 +38,8 @@ int GetEncoderThreadCountImpl(int frame_size, int num_processors) {
 
 }  // namespace
 
-WebrtcVideoEncoder::FrameStats::FrameStats() = default;
+WebrtcVideoEncoder::FrameStats::FrameStats()
+    : trace_id(NextPerfettoFrameTraceId()) {}
 WebrtcVideoEncoder::FrameStats::FrameStats(const FrameStats&) = default;
 WebrtcVideoEncoder::FrameStats& WebrtcVideoEncoder::FrameStats::operator=(
     const FrameStats&) = default;
@@ -52,6 +54,7 @@ void WebrtcVideoEncoder::FrameStats::ResetTimestamps(base::TimeTicks now) {
   capture_started_time = now;
   capture_ended_time = now;
   encode_started_time = now;
+  trace_id = NextPerfettoFrameTraceId();
 }
 
 WebrtcVideoEncoder::EncodedFrame::EncodedFrame() = default;

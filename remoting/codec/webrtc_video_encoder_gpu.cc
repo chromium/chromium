@@ -211,7 +211,15 @@ void WebrtcVideoEncoderGpu::Core::Encode(
     std::unique_ptr<webrtc::DesktopFrame> frame,
     const FrameParams& params,
     WebrtcVideoEncoder::EncodeCallback done) {
-  TRACE_EVENT0("media", "WebrtcVideoEncoderGpu::Core::Encode");
+  TRACE_EVENT("remoting.video", "WebrtcVideoEncoderGpu::Encode", "screen_id",
+              params.screen_id, "width", frame->size().width(), "height",
+              frame->size().height(), "key_frame", params.key_frame,
+              "bitrate_kbps", params.bitrate_kbps,
+              [&](perfetto::EventContext ctx) {
+                if (params.trace_id != 0) {
+                  perfetto::Flow::Global(params.trace_id)(ctx);
+                }
+              });
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   bitrate_filter_.SetFrameSize(frame->size().width(), frame->size().height());
 
@@ -311,6 +319,9 @@ void WebrtcVideoEncoderGpu::Core::RequireBitstreamBuffers(
 void WebrtcVideoEncoderGpu::Core::BitstreamBufferReady(
     int32_t bitstream_buffer_id,
     const media::BitstreamBufferMetadata& metadata) {
+  TRACE_EVENT("remoting.video", "WebrtcVideoEncoderGpu::BitstreamBufferReady",
+              "payload_bytes", metadata.payload_size_bytes, "key_frame",
+              metadata.key_frame);
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
 
   auto encoded_frame = std::make_unique<EncodedFrame>();
