@@ -217,6 +217,53 @@ TEST(TCPWritableStreamWrapperTest, AsyncWrite) {
   EXPECT_THAT(stream_creator->ReadAllPendingData(), ElementsAre());
 }
 
+TEST(TCPWritableStreamWrapperTest, WriteWhenPipeIsFull) {
+  test::TaskEnvironment task_environment;
+  V8TestingScope scope;
+  ScopedStreamCreator stream_creator(MakeGarbageCollected<StreamCreator>());
+  constexpr uint32_t kPipeCapacity = 4;
+  auto* tcp_writable_stream_wrapper =
+      stream_creator->Create(scope, kPipeCapacity);
+
+  auto* script_state = scope.GetScriptState();
+  auto* writer = tcp_writable_stream_wrapper->Writable()->getWriter(
+      script_state, ASSERT_NO_EXCEPTION);
+
+  // Fill the data pipe completely so the next write hits
+  // MOJO_RESULT_SHOULD_WAIT.
+  auto* chunk1 = DOMArrayBuffer::Create(base::byte_span_from_cstring("ABCD"));
+  auto write_promise1 =
+      writer->write(script_state, ScriptValue::From(script_state, chunk1),
+                    ASSERT_NO_EXCEPTION);
+  ScriptPromiseTester tester1(script_state, write_promise1);
+  tester1.WaitUntilSettled();
+  ASSERT_TRUE(tester1.IsFulfilled());
+
+  // Start a second write while the pipe is completely full.
+  auto* chunk2 = DOMArrayBuffer::Create(base::byte_span_from_cstring("EFGH"));
+  auto write_promise2 =
+      writer->write(script_state, ScriptValue::From(script_state, chunk2),
+                    ASSERT_NO_EXCEPTION);
+  ScriptPromiseTester tester2(script_state, write_promise2);
+
+  // Let tasks and microtasks run to verify write() does not resolve
+  // prematurely and silently drop the chunk.
+  test::RunPendingTasks();
+  scope.PerformMicrotaskCheckpoint();
+  ASSERT_FALSE(tester2.IsFulfilled());
+
+  // Drain the first chunk; the second write should now proceed and settle.
+  EXPECT_THAT(stream_creator->ReadAllPendingData(),
+              ElementsAre('A', 'B', 'C', 'D'));
+  test::RunPendingTasks();
+
+  tester2.WaitUntilSettled();
+  ASSERT_TRUE(tester2.IsFulfilled());
+  EXPECT_THAT(stream_creator->ReadAllPendingData(),
+              ElementsAre('E', 'F', 'G', 'H'));
+  EXPECT_THAT(stream_creator->ReadAllPendingData(), ElementsAre());
+}
+
 // Writing immediately followed by closing should not lose data.
 TEST(TCPWritableStreamWrapperTest, WriteThenClose) {
   test::TaskEnvironment task_environment;
