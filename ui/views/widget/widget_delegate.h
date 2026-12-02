@@ -291,11 +291,6 @@ class VIEWS_EXPORT WidgetDelegate {
     bool can_minimize = false;
     bool can_resize = false;
 
-#if defined(USE_AURA)
-    // Whether to center the widget's title within the frame.
-    bool center_title = false;
-#endif
-
     // Controls focus traversal past the first/last focusable view.
     // If true, focus moves out of this Widget and to this Widget's toplevel
     // Widget; if false, focus cycles within this Widget.
@@ -738,9 +733,6 @@ class VIEWS_EXPORT WidgetDelegate {
   void SetShowTitle(bool show_title);
   void SetTitle(const std::u16string& title);
   void SetTitle(int title_message_id);
-#if defined(USE_AURA)
-  void SetCenterTitle(bool center_title);
-#endif
 
   // DEPRECATED: Instead of having the Widget own the Delegate, the client
   // should directly own both (note: this implies the Widget is using the
@@ -781,9 +773,6 @@ class VIEWS_EXPORT WidgetDelegate {
   void SetClientViewFactory(ClientViewFactory factory);
   void SetFrameViewFactory(FrameViewFactory factory);
   void SetOverlayViewFactory(OverlayViewFactory factory);
-
-  // Returns true if the title text should be centered.
-  bool ShouldCenterWindowTitleText() const;
 
   bool focus_traverses_out() const { return params_.focus_traverses_out; }
   bool enable_arrow_key_traversal() const {

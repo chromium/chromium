@@ -141,14 +141,6 @@ bool WidgetDelegate::ShouldShowWindowTitle() const {
   return params_.show_title;
 }
 
-bool WidgetDelegate::ShouldCenterWindowTitleText() const {
-#if defined(USE_AURA)
-  return params_.center_title;
-#else
-  return false;
-#endif
-}
-
 // TODO(ffred): refactor this method.
 bool WidgetDelegate::RotatePaneFocusFromView(View* focused_view,
                                              bool forward,
@@ -534,12 +526,6 @@ void WidgetDelegate::SetTitle(const std::u16string& title) {
 void WidgetDelegate::SetTitle(int title_message_id) {
   SetTitle(l10n_util::GetStringUTF16(title_message_id));
 }
-
-#if defined(USE_AURA)
-void WidgetDelegate::SetCenterTitle(bool center_title) {
-  params_.center_title = center_title;
-}
-#endif
 
 void WidgetDelegate::SetHasWindowSizeControls(bool has_controls) {
   SetCanFullscreen(has_controls);
