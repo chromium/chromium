@@ -27,6 +27,12 @@ bool IsCaaEnabledInIsolatedMode();
 // telemetry. It follows `kEnterpriseIsolatedModeExtensionTelemetry`.
 bool IsExtensionTelemetryEnabledInIsolatedMode();
 
+// Returns whether reporting event uploads are marked with the type of the
+// profile they come from, so that the events of Isolated Mode profiles can be
+// told apart from the ones of regular profiles. It follows
+// `kEnterpriseIsolatedModeMilestone2`.
+bool IsExtensionTelemetryProfileTypeReportingEnabled();
+
 namespace switches {
 inline constexpr char kForceEnterpriseIsolatedModeReplacesIncognito[] =
     "force-enterprise-isolated-mode";
