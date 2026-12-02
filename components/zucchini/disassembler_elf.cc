@@ -8,6 +8,7 @@
 
 #include <utility>
 
+#include "base/check.h"
 #include "base/compiler_specific.h"
 #include "base/logging.h"
 #include "base/numerics/checked_math.h"
@@ -230,10 +231,7 @@ DisassemblerElf<TRAITS>::DisassemblerElf() : Disassembler(2) {}
 template <class TRAITS>
 bool DisassemblerElf<TRAITS>::Parse(ConstBufferView image) {
   image_ = image;
-  if (!ParseHeader())
-    return false;
-  ParseSections();
-  return true;
+  return ParseHeader();
 }
 
 template <class TRAITS>
@@ -243,6 +241,7 @@ std::unique_ptr<ReferenceReader> DisassemblerElf<TRAITS>::MakeReadRelocs(
   DCHECK_LE(lo, hi);
   DCHECK_LE(hi, image_.size());
 
+  ParseAndStoreInterestingSectionHeaders();
   if (reloc_section_dims_.empty())
     return std::make_unique<EmptyReferenceReader>();
 
@@ -355,7 +354,11 @@ bool DisassemblerElf<TRAITS>::ParseHeader() {
 }
 
 template <class TRAITS>
-void DisassemblerElf<TRAITS>::ExtractInterestingSectionHeaders() {
+void DisassemblerElf<TRAITS>::ParseAndStoreInterestingSectionHeaders() {
+  if (has_parsed_section_headers_) {
+    return;
+  }
+  has_parsed_section_headers_ = true;
   DCHECK(reloc_section_dims_.empty());
   DCHECK(exec_headers_.empty());
   for (size_t i = 0; i < sections_.size(); ++i) {
@@ -378,7 +381,13 @@ void DisassemblerElf<TRAITS>::ExtractInterestingSectionHeaders() {
 }
 
 template <class TRAITS>
-void DisassemblerElf<TRAITS>::GetAbs32FromRelocSections() {
+void DisassemblerElf<TRAITS>::ParseAndStoreAbs32() {
+  if (has_parsed_abs32_) {
+    return;
+  }
+  has_parsed_abs32_ = true;
+  ParseAndStoreInterestingSectionHeaders();
+
   constexpr int kAbs32Width = Traits::kVAWidth;
   DCHECK(abs32_locations_.empty());
 
@@ -408,17 +417,16 @@ void DisassemblerElf<TRAITS>::GetAbs32FromRelocSections() {
 }
 
 template <class TRAITS>
-void DisassemblerElf<TRAITS>::GetRel32FromCodeSections() {
+void DisassemblerElf<TRAITS>::ParseAndStoreRel32() {
+  if (has_parsed_rel32_) {
+    return;
+  }
+  has_parsed_rel32_ = true;
+  ParseAndStoreAbs32();
+
   for (const typename Traits::Elf_Shdr* section : exec_headers_)
     ParseExecSection(*section);
   PostProcessRel32();
-}
-
-template <class TRAITS>
-void DisassemblerElf<TRAITS>::ParseSections() {
-  ExtractInterestingSectionHeaders();
-  GetAbs32FromRelocSections();
-  GetRel32FromCodeSections();
 }
 
 /******** DisassemblerElfIntel ********/
@@ -492,6 +500,7 @@ template <class TRAITS>
 std::unique_ptr<ReferenceReader> DisassemblerElfIntel<TRAITS>::MakeReadAbs32(
     offset_t lo,
     offset_t hi) {
+  this->ParseAndStoreAbs32();
   // TODO(huangs): Don't use Abs32RvaExtractorWin32 here; use new class that
   // caters to different ELF architectures.
   Abs32RvaExtractorWin32 abs_rva_extractor(
@@ -513,6 +522,7 @@ template <class TRAITS>
 std::unique_ptr<ReferenceReader> DisassemblerElfIntel<TRAITS>::MakeReadRel32(
     offset_t lo,
     offset_t hi) {
+  this->ParseAndStoreRel32();
   return std::make_unique<Rel32ReaderX86>(this->image_, lo, hi,
                                           &rel32_locations_, this->translator_);
 }
@@ -542,6 +552,7 @@ DisassemblerElfArm<Traits>::~DisassemblerElfArm() = default;
 template <class Traits>
 bool DisassemblerElfArm<Traits>::IsTargetOffsetInExecSection(
     offset_t offset) const {
+  DCHECK(this->has_parsed_section_headers_);
   // Executable sections can appear in large numbers in .o files and in
   // pathological cases. Since this function may be called for each reference
   // candidate, linear search may be too slow (so use binary search).
@@ -591,6 +602,7 @@ template <class Traits>
 std::unique_ptr<ReferenceReader> DisassemblerElfArm<Traits>::MakeReadAbs32(
     offset_t lo,
     offset_t hi) {
+  this->ParseAndStoreAbs32();
   // TODO(huangs): Reconcile the use of Win32-specific classes in ARM code!
   Abs32RvaExtractorWin32 abs_rva_extractor(this->image_,
                                            AbsoluteAddress(Traits::kBitness, 0),
@@ -614,6 +626,7 @@ std::unique_ptr<ReferenceReader> DisassemblerElfArm<TRAITS>::MakeReadRel32(
   static_assert(ADDR_TRAITS::addr_type < TRAITS::Rel32Translator::NUM_ADDR_TYPE,
                 "ADDR_TRAITS::addr_type must be backed by "
                 "rel32_locations_table_.");
+  this->ParseAndStoreRel32();
   return std::make_unique<Rel32ReaderArm<ADDR_TRAITS>>(
       this->translator_, this->image_,
       this->rel32_locations_table_[ADDR_TRAITS::addr_type], lower, upper);

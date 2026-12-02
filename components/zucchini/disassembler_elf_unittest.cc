@@ -355,4 +355,183 @@ TEST(DisassemblerElfTest, AArch64Rel32AndMix) {
   }
 }
 
+TEST(DisassemblerElfTest, AArch64LazyParse) {
+  std::vector<uint8_t> buf = BuildMinimalElf64(
+      elf::EM_AARCH64, elf::R_AARCH64_RELATIVE, BuildMinimalAArch64Text());
+  ConstBufferView image(buf.data(), buf.size());
+
+  // Disassembler 1: read rel32 first (before relocs/abs32) to verify lazy
+  // parsing defers work during Make() and triggers prerequisites automatically.
+  auto disasm_rel32_first = Disassembler::Make<DisassemblerElfAArch64>(image);
+  ASSERT_TRUE(disasm_rel32_first);
+  EXPECT_FALSE(disasm_rel32_first->has_parsed_section_headers_for_testing());
+  EXPECT_FALSE(disasm_rel32_first->has_parsed_abs32_for_testing());
+  EXPECT_FALSE(disasm_rel32_first->has_parsed_rel32_for_testing());
+  const auto groups = disasm_rel32_first->MakeReferenceGroups();
+  ASSERT_EQ(groups.size(), size_t{AArch64ReferenceType::kTypeCount});
+
+  EXPECT_EQ(ReadAllGroupRefs(disasm_rel32_first.get(),
+                             groups[AArch64ReferenceType::kRel32_Immd14]),
+            (std::vector<Reference>{{0x1000U, 0x1020U}}));
+  EXPECT_TRUE(disasm_rel32_first->has_parsed_section_headers_for_testing());
+  EXPECT_TRUE(disasm_rel32_first->has_parsed_abs32_for_testing());
+  EXPECT_TRUE(disasm_rel32_first->has_parsed_rel32_for_testing());
+  EXPECT_EQ(ReadAllGroupRefs(disasm_rel32_first.get(),
+                             groups[AArch64ReferenceType::kRel32_Immd19]),
+            (std::vector<Reference>{{0x1004U, 0x1020U}}));
+  EXPECT_EQ(ReadAllGroupRefs(disasm_rel32_first.get(),
+                             groups[AArch64ReferenceType::kRel32_Immd26]),
+            (std::vector<Reference>{{0x1008U, 0x1020U}}));
+  EXPECT_EQ(ReadAllGroupRefs(disasm_rel32_first.get(),
+                             groups[AArch64ReferenceType::kAbs32]),
+            (std::vector<Reference>{{0x2000U, 0x1020U}}));
+  EXPECT_EQ(ReadAllGroupRefs(disasm_rel32_first.get(),
+                             groups[AArch64ReferenceType::kReloc]),
+            (std::vector<Reference>{{0x2100U, 0x2000U}}));
+
+  // Disassembler 2: read abs32 first on a fresh disassembler to exercise
+  // DisassemblerElfArm::MakeReadAbs32()'s lazy trigger without parsing rel32.
+  auto disasm_abs32_first = Disassembler::Make<DisassemblerElfAArch64>(image);
+  ASSERT_TRUE(disasm_abs32_first);
+  EXPECT_FALSE(disasm_abs32_first->has_parsed_section_headers_for_testing());
+  EXPECT_FALSE(disasm_abs32_first->has_parsed_abs32_for_testing());
+  EXPECT_FALSE(disasm_abs32_first->has_parsed_rel32_for_testing());
+  EXPECT_EQ(ReadAllGroupRefs(disasm_abs32_first.get(),
+                             groups[AArch64ReferenceType::kAbs32]),
+            (std::vector<Reference>{{0x2000U, 0x1020U}}));
+  EXPECT_TRUE(disasm_abs32_first->has_parsed_section_headers_for_testing());
+  EXPECT_TRUE(disasm_abs32_first->has_parsed_abs32_for_testing());
+  EXPECT_FALSE(disasm_abs32_first->has_parsed_rel32_for_testing());
+
+  // Disassembler 3: read in forward order (reloc -> abs32 -> rel32) to verify
+  // progressive lazy parsing, identical results, and idempotent repeated reads.
+  auto disasm_forward = Disassembler::Make<DisassemblerElfAArch64>(image);
+  ASSERT_TRUE(disasm_forward);
+  EXPECT_EQ(ReadAllGroupRefs(disasm_forward.get(),
+                             groups[AArch64ReferenceType::kReloc]),
+            (std::vector<Reference>{{0x2100U, 0x2000U}}));
+  EXPECT_TRUE(disasm_forward->has_parsed_section_headers_for_testing());
+  EXPECT_FALSE(disasm_forward->has_parsed_abs32_for_testing());
+  EXPECT_FALSE(disasm_forward->has_parsed_rel32_for_testing());
+  for (const auto& group : groups) {
+    const auto first = ReadAllGroupRefs(disasm_forward.get(), group);
+    const auto second = ReadAllGroupRefs(disasm_forward.get(), group);
+    EXPECT_EQ(first, second);
+    EXPECT_EQ(first, ReadAllGroupRefs(disasm_rel32_first.get(), group));
+  }
+
+  // Verify writers work on a fresh disassembler without triggering any lazy
+  // section or reference parsing (matching new_disasm during patch apply).
+  std::vector<uint8_t> mutable_buf = buf;
+  MutableBufferView mutable_image(mutable_buf.data(), mutable_buf.size());
+  auto disasm_write_only = Disassembler::Make<DisassemblerElfAArch64>(
+      ConstBufferView(mutable_image));
+  ASSERT_TRUE(disasm_write_only);
+  EXPECT_FALSE(disasm_write_only->has_parsed_section_headers_for_testing());
+  EXPECT_FALSE(disasm_write_only->has_parsed_abs32_for_testing());
+  EXPECT_FALSE(disasm_write_only->has_parsed_rel32_for_testing());
+  auto bl_writer = groups[AArch64ReferenceType::kRel32_Immd26].GetWriter(
+      mutable_image, disasm_write_only.get());
+  bl_writer->PutNext({0x1008U, 0x1024U});
+  // BL from 0x1008 to 0x1024 is +0x1C (imm26 = 7 -> 0x94000007).
+  EXPECT_EQ(mutable_image.read<uint32_t>(0x1008U), 0x94000007U);
+  EXPECT_FALSE(disasm_write_only->has_parsed_section_headers_for_testing());
+  EXPECT_FALSE(disasm_write_only->has_parsed_abs32_for_testing());
+  EXPECT_FALSE(disasm_write_only->has_parsed_rel32_for_testing());
+}
+
+TEST(DisassemblerElfTest, AArch64LazyRel32MasksAbs32) {
+  // Verify ParseAndStoreRel32() lazily parses abs32 before scanning .text:
+  // place an 8-byte abs32 pointer inside .text at 0x1010 whose lower 4 bytes
+  // (0x14000004) also decode as an AArch64 `b +0x10` (Immd26 -> 0x1020).
+  constexpr uint64_t kTextBaseRva = 0x14000000U;
+  std::vector<uint8_t> buf = BuildMinimalElf64(
+      elf::EM_AARCH64, elf::R_AARCH64_RELATIVE, BuildMinimalAArch64Text());
+
+  // Update .text sh_addr to kTextBaseRva so 0x14000004 is a valid RVA in
+  // .text (offset 0x1004).
+  elf::Elf64_Shdr sh_text = {};
+  sh_text.sh_type = elf::SHT_PROGBITS;
+  sh_text.sh_flags = elf::SHF_ALLOC | elf::SHF_EXECINSTR;
+  sh_text.sh_addr = kTextBaseRva;
+  sh_text.sh_offset = 0x1000U;
+  sh_text.sh_size = 0x40U;
+  WritePod(&buf, 0x2300U + 1 * sizeof(elf::Elf64_Shdr), sh_text);
+  // Write 0x0000000014000004 at .text + 0x10 (offset 0x1010) and update
+  // .data's pointer to target .text + 0x20 under kTextBaseRva.
+  WritePod(&buf, 0x1010U, uint64_t{kTextBaseRva + 4U});
+  WritePod(&buf, 0x2000U, uint64_t{kTextBaseRva + 0x20U});
+  // Point .rela.dyn entry 0 to .text + 0x10 so it is an abs32 in .text.
+  elf::Elf64_Rela rela = {};
+  rela.r_offset = kTextBaseRva + 0x10U;
+  rela.r_info = elf::R_AARCH64_RELATIVE;
+  rela.r_addend = 0;
+  WritePod(&buf, 0x2100U, rela);
+
+  // Reading kRel32_Immd26 first must mask out 0x1010 via lazy abs32 parsing.
+  auto disasm_masked = Disassembler::Make<DisassemblerElfAArch64>(
+      ConstBufferView(buf.data(), buf.size()));
+  ASSERT_TRUE(disasm_masked);
+  const auto groups = disasm_masked->MakeReferenceGroups();
+  ASSERT_EQ(groups.size(), size_t{AArch64ReferenceType::kTypeCount});
+  EXPECT_EQ(ReadAllGroupRefs(disasm_masked.get(),
+                             groups[AArch64ReferenceType::kRel32_Immd26]),
+            (std::vector<Reference>{{0x1008U, 0x1020U}}));
+  EXPECT_EQ(ReadAllGroupRefs(disasm_masked.get(),
+                             groups[AArch64ReferenceType::kAbs32]),
+            (std::vector<Reference>{{0x1010U, 0x1004U}}));
+
+  // Control: without that relocation, the same bytes at 0x1010 decode as
+  // kRel32_Immd26 -> 0x1020, confirming abs32 masking is what suppressed it.
+  rela.r_offset = 0x2000U;
+  WritePod(&buf, 0x2100U, rela);
+  auto disasm_unmasked = Disassembler::Make<DisassemblerElfAArch64>(
+      ConstBufferView(buf.data(), buf.size()));
+  ASSERT_TRUE(disasm_unmasked);
+  EXPECT_EQ(ReadAllGroupRefs(disasm_unmasked.get(),
+                             groups[AArch64ReferenceType::kRel32_Immd26]),
+            (std::vector<Reference>{{0x1008U, 0x1020U}, {0x1010U, 0x1020U}}));
+}
+
+TEST(DisassemblerElfTest, X64LazyParse) {
+  // 0x1000: call +0x1B -> target 0x1005 + 0x1B = 0x1020 (rel32 at 0x1001).
+  const std::vector<uint8_t> text = {0xE8, 0x1B, 0x00, 0x00, 0x00};
+  std::vector<uint8_t> buf =
+      BuildMinimalElf64(elf::EM_X86_64, elf::R_X86_64_RELATIVE, text);
+  ConstBufferView image(buf.data(), buf.size());
+
+  auto disasm = Disassembler::Make<DisassemblerElfX64>(image);
+  ASSERT_TRUE(disasm);
+  EXPECT_FALSE(disasm->has_parsed_section_headers_for_testing());
+  EXPECT_FALSE(disasm->has_parsed_abs32_for_testing());
+  EXPECT_FALSE(disasm->has_parsed_rel32_for_testing());
+  const auto groups = disasm->MakeReferenceGroups();
+  ASSERT_EQ(groups.size(), size_t{DisassemblerElfX64::kTypeCount});
+
+  // Read rel32 first, then abs32 and relocs.
+  EXPECT_EQ(ReadAllGroupRefs(disasm.get(), groups[DisassemblerElfX64::kRel32]),
+            (std::vector<Reference>{{0x1001U, 0x1020U}}));
+  EXPECT_TRUE(disasm->has_parsed_section_headers_for_testing());
+  EXPECT_TRUE(disasm->has_parsed_abs32_for_testing());
+  EXPECT_TRUE(disasm->has_parsed_rel32_for_testing());
+  EXPECT_EQ(ReadAllGroupRefs(disasm.get(), groups[DisassemblerElfX64::kAbs32]),
+            (std::vector<Reference>{{0x2000U, 0x1020U}}));
+  EXPECT_EQ(ReadAllGroupRefs(disasm.get(), groups[DisassemblerElfX64::kReloc]),
+            (std::vector<Reference>{{0x2100U, 0x2000U}}));
+
+  // Read abs32 first on a fresh disassembler to exercise
+  // DisassemblerElfIntel::MakeReadAbs32()'s lazy trigger without parsing rel32.
+  auto disasm_abs32_first = Disassembler::Make<DisassemblerElfX64>(image);
+  ASSERT_TRUE(disasm_abs32_first);
+  EXPECT_FALSE(disasm_abs32_first->has_parsed_section_headers_for_testing());
+  EXPECT_FALSE(disasm_abs32_first->has_parsed_abs32_for_testing());
+  EXPECT_FALSE(disasm_abs32_first->has_parsed_rel32_for_testing());
+  EXPECT_EQ(ReadAllGroupRefs(disasm_abs32_first.get(),
+                             groups[DisassemblerElfX64::kAbs32]),
+            (std::vector<Reference>{{0x2000U, 0x1020U}}));
+  EXPECT_TRUE(disasm_abs32_first->has_parsed_section_headers_for_testing());
+  EXPECT_TRUE(disasm_abs32_first->has_parsed_abs32_for_testing());
+  EXPECT_FALSE(disasm_abs32_first->has_parsed_rel32_for_testing());
+}
+
 }  // namespace zucchini

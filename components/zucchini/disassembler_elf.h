@@ -177,6 +177,12 @@ class DisassemblerElf : public Disassembler {
 
   const AddressTranslator& translator() const { return translator_; }
 
+  bool has_parsed_section_headers_for_testing() const {
+    return has_parsed_section_headers_;
+  }
+  bool has_parsed_abs32_for_testing() const { return has_parsed_abs32_; }
+  bool has_parsed_rel32_for_testing() const { return has_parsed_rel32_; }
+
  protected:
   friend Disassembler;
 
@@ -205,13 +211,14 @@ class DisassemblerElf : public Disassembler {
   // Returns whether parsing was successful.
   bool ParseHeader();
 
-  // Extracts and stores section headers that we need.
-  void ExtractInterestingSectionHeaders();
+  // Lazily extracts and stores section headers that we need.
+  void ParseAndStoreInterestingSectionHeaders();
 
-  // Parsing functions that extract references from various sections.
-  void GetAbs32FromRelocSections();
-  void GetRel32FromCodeSections();
-  void ParseSections();
+  // Lazily extracts references from relocation and executable sections. These
+  // read |image_| on first call from MakeRead*(), so the underlying buffer must
+  // not be modified before the needed readers are created.
+  void ParseAndStoreAbs32();
+  void ParseAndStoreRel32();
 
   // Main ELF header.
   raw_ptr<const typename Traits::Elf_Ehdr> header_ = nullptr;
@@ -227,6 +234,11 @@ class DisassemblerElf : public Disassembler {
 
   // Identity translator for abs32 translation.
   AddressTranslator identity_translator_;
+
+  // Guards for lazy section and reference parsing.
+  bool has_parsed_section_headers_ = false;
+  bool has_parsed_abs32_ = false;
+  bool has_parsed_rel32_ = false;
 
   // Extracted relocation section dimensions data, sorted by file offsets.
   std::vector<SectionDimensionsElf> reloc_section_dims_;
@@ -283,9 +295,6 @@ class DisassemblerElfArm : public DisassemblerElf<TRAITS> {
   const DisassemblerElfArm& operator=(const DisassemblerElfArm&) = delete;
   ~DisassemblerElfArm() override;
 
-  // Determines whether target |offset| is in an executable section.
-  bool IsTargetOffsetInExecSection(offset_t offset) const;
-
   // Creates an architecture-specific Rel32Finder for ParseExecSection.
   virtual std::unique_ptr<typename Traits::Rel32FinderUse> MakeRel32Finder(
       const typename Traits::Elf_Shdr& section) = 0;
@@ -310,6 +319,10 @@ class DisassemblerElfArm : public DisassemblerElf<TRAITS> {
                                                ConstBufferView new_image);
 
  protected:
+  // Determines whether target |offset| is in an executable section.
+  // Requires ParseAndStoreInterestingSectionHeaders() to have been called.
+  bool IsTargetOffsetInExecSection(offset_t offset) const;
+
   // Sorted file offsets of rel32 locations for each rel32 address type.
   std::array<std::deque<offset_t>, Traits::Rel32Translator::NUM_ADDR_TYPE>
       rel32_locations_table_;
