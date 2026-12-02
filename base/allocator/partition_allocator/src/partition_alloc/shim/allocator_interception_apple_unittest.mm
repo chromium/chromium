@@ -50,7 +50,8 @@ class AllocatorInterceptionTest : public testing::Test {
   }
 };
 
-#if !PA_BUILDFLAG(MEMORY_TOOL_REPLACES_ALLOCATOR)
+#if !PA_BUILDFLAG(MEMORY_TOOL_REPLACES_ALLOCATOR) && \
+    !PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
 TEST_F(AllocatorInterceptionTest, ShimNewMallocZones) {
   InitializeAllocatorShim();
   ChromeMallocZone* default_malloc_zone =

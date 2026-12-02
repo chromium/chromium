@@ -93,6 +93,16 @@ void EarlyMallocZoneRegistration() {
                                   size_t size) {
     return g_default_zone->memalign(g_default_zone, alignment, size);
   };
+#if PA_MALLOC_WITH_OPTIONS_IS_AVAILABLE
+  if (g_default_zone->version >= allocator_shim::kZoneVersionWithOptions &&
+      g_default_zone->malloc_with_options) {
+    g_delegating_zone.malloc_with_options =
+        [](malloc_zone_t* zone, size_t align, size_t size, uint64_t options) {
+          return g_default_zone->malloc_with_options(g_default_zone, align,
+                                                     size, options);
+        };
+  }
+#endif
 
   // Does ptr belong to this zone? Return value is != 0 if so.
   g_delegating_zone.size = [](malloc_zone_t* zone, const void* ptr) -> size_t {
@@ -183,10 +193,13 @@ void EarlyMallocZoneRegistration() {
       [](malloc_zone_t* zone) {};
   g_delegating_zone_introspect.discharge = [](malloc_zone_t* zone,
                                               void* memory) {};
+#if PA_MALLOC_WITH_OPTIONS_IS_AVAILABLE
+  g_delegating_zone_introspect.zone_type = 0;
+#endif
 
   // Could use something lower to support fewer functions, but this is
   // consistent with the real zone installed by PartitionAlloc.
-  g_delegating_zone.version = allocator_shim::kZoneVersion;
+  g_delegating_zone.version = allocator_shim::GetZoneVersion();
   g_delegating_zone.introspect = &g_delegating_zone_introspect;
   // This name is used in PartitionAlloc's initialization to determine whether
   // it should replace the delegating zone.

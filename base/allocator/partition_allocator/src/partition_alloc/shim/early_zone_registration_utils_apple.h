@@ -74,11 +74,30 @@ inline constexpr std::string_view kPartitionAllocZoneName("PartitionAlloc");
     (__IPHONE_OS_VERSION_MAX_ALLOWED >= 160100)
 #define PA_TRY_FREE_DEFAULT_IS_AVAILABLE 1
 #endif
+#if (__MAC_OS_X_VERSION_MAX_ALLOWED >= 260000) ||  \
+    (__IPHONE_OS_VERSION_MAX_ALLOWED >= 260000) || \
+    (__TV_OS_VERSION_MAX_ALLOWED >= 260000)
+#define PA_MALLOC_WITH_OPTIONS_IS_AVAILABLE 1
+#else
+#define PA_MALLOC_WITH_OPTIONS_IS_AVAILABLE 0
+#endif
 #if PA_TRY_FREE_DEFAULT_IS_AVAILABLE
 inline constexpr int kZoneVersion = 13;
 #else
 inline constexpr int kZoneVersion = 9;
 #endif
+
+inline constexpr unsigned kZoneVersionWithOptions = 15;
+
+inline unsigned GetZoneVersion() {
+#if PA_MALLOC_WITH_OPTIONS_IS_AVAILABLE
+  if (__builtin_available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0,
+                          visionOS 26.0, *)) {
+    return kZoneVersionWithOptions;
+  }
+#endif
+  return kZoneVersion;
+}
 
 }  // namespace allocator_shim
 

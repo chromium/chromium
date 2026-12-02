@@ -14,11 +14,14 @@
 #endif
 
 #include <atomic>
+#include <bit>
+#include <cstring>
 #include <string_view>
 #include <tuple>
 
 #include "partition_alloc/buildflags.h"
 #include "partition_alloc/partition_alloc_base/apple/mach_logging.h"
+#include "partition_alloc/partition_alloc_base/cpu.h"
 #include "partition_alloc/partition_alloc_base/logging.h"
 #include "partition_alloc/partition_alloc_check.h"
 #include "partition_alloc/partition_root.h"
@@ -201,6 +204,58 @@ void MallocZoneTryFreeDefault(malloc_zone_t* zone, void* ptr) {
 }
 #endif
 
+malloc_zone_t* g_system_default_zone = nullptr;
+
+#if PA_MALLOC_WITH_OPTIONS_IS_AVAILABLE
+void* MallocZoneMallocWithOptions(malloc_zone_t* zone,
+                                  size_t align,
+                                  size_t size,
+                                  uint64_t options) {
+  constexpr uint64_t kSupportedOptions =
+      MALLOC_ZONE_MALLOC_OPTION_CLEAR | MALLOC_ZONE_MALLOC_OPTION_CANONICAL_TAG;
+  if (options & ~kSupportedOptions) [[unlikely]] {
+    return nullptr;
+  }
+  if (align != 0 && (align < MALLOC_ZONE_MALLOC_DEFAULT_ALIGN ||
+                     !std::has_single_bit(align))) [[unlikely]] {
+    return nullptr;
+  }
+
+  // System libraries such as `libobjc` request canonical (zero-tagged) memory
+  // when they pack metadata into or strip the top byte. Forward these requests
+  // to the zone PartitionAlloc replaced (either the system zone or the early
+  // delegating zone, which forwards to it) when PartitionAlloc memory tagging
+  // is active, or before `ConfigurePartitions()` finalizes the roots in an
+  // MTE-enabled process (since an early allocation in `g_original_roots` may
+  // later be `realloc()`'d after memory tagging is enabled).
+  if (options & MALLOC_ZONE_MALLOC_OPTION_CANONICAL_TAG) {
+    const bool forward_canonical_tag =
+        internal::PartitionAllocMalloc::AllocatorConfigurationFinalized()
+            ? internal::PartitionAllocMalloc::Allocator(kDefaultPartitionIndex)
+                  ->IsMemoryTaggingEnabled()
+            : partition_alloc::internal::base::CPU::GetInstanceNoAllocation()
+                  .has_mte();
+    if (forward_canonical_tag && g_system_default_zone &&
+        g_system_default_zone->version >= kZoneVersionWithOptions &&
+        g_system_default_zone->malloc_with_options) {
+      return g_system_default_zone->malloc_with_options(g_system_default_zone,
+                                                        align, size, options);
+    }
+  }
+
+  if (align <= partition_alloc::internal::kAlignment) {
+    return (options & MALLOC_ZONE_MALLOC_OPTION_CLEAR)
+               ? ShimCalloc(1, size, nullptr)
+               : ShimMalloc(size, nullptr);
+  }
+
+  if (options & MALLOC_ZONE_MALLOC_OPTION_CLEAR) {
+    return UncheckedAlignedCalloc(1, size, align);
+  }
+  return ShimMemalign(align, size, nullptr);
+}
+#endif  // PA_MALLOC_WITH_OPTIONS_IS_AVAILABLE
+
 malloc_introspection_t g_mac_malloc_introspection{};
 malloc_zone_t g_mac_malloc_zone{};
 
@@ -225,6 +280,9 @@ void InitializeZone() {
   g_mac_malloc_introspection.print_task = MallocIntrospectionPrintTask;
   g_mac_malloc_introspection.task_statistics =
       MallocIntrospectionTaskStatistics;
+#if PA_MALLOC_WITH_OPTIONS_IS_AVAILABLE
+  g_mac_malloc_introspection.zone_type = 0;
+#endif
   // `version` member indicates which APIs are supported in this zone.
   //   version >= 5: memalign is supported
   //   version >= 6: free_definite_size is supported
@@ -235,7 +293,9 @@ void InitializeZone() {
   //   version >= 11: introspect.print_task is supported
   //   version >= 12: introspect.task_statistics is supported
   //   version >= 13: try_free_default is supported
-  g_mac_malloc_zone.version = kZoneVersion;
+  //   version >= 14: introspect.zone_type is supported
+  //   version >= 15: malloc_with_options is supported
+  g_mac_malloc_zone.version = GetZoneVersion();
   g_mac_malloc_zone.zone_name = kPartitionAllocZoneName.data();
   g_mac_malloc_zone.introspect = &g_mac_malloc_introspection;
   g_mac_malloc_zone.size = MallocZoneSize;
@@ -253,6 +313,9 @@ void InitializeZone() {
   g_mac_malloc_zone.claimed_address = MallocZoneClaimedAddress;
 #if PA_TRY_FREE_DEFAULT_IS_AVAILABLE
   g_mac_malloc_zone.try_free_default = MallocZoneTryFreeDefault;
+#endif
+#if PA_MALLOC_WITH_OPTIONS_IS_AVAILABLE
+  g_mac_malloc_zone.malloc_with_options = MallocZoneMallocWithOptions;
 #endif
 }
 
@@ -325,6 +388,7 @@ InitializeDefaultMallocZoneWithPartitionAlloc() {
   InitializeZone();
 
   malloc_zone_t* system_default_zone = GetDefaultMallocZoneOrDie();
+  g_system_default_zone = system_default_zone;
   if (system_default_zone->zone_name == kDelegatingZoneName) {
     // The first zone is our zone, we can unregister it, replacing it with the
     // new one. This relies on a precise zone setup, done in
