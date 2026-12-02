@@ -116,3 +116,10 @@ Code reviews are in large part about having others watch your back. Don't
 hesitate to say "Thank you" once the review is completed. Additionally, if
 you're new to code reviews, take a few moments to reflect on what went well or
 didn't.
+
+## See also
+
+*   [Accountability of Authors and Reviewers in the Age of
+    Agents](accountability.md)
+*   [Chromium AI Coding Policy](../agents/ai_policy.md)
+*   [Rubric for evaluating cost/benefit of CLs](cl_rubric.md)

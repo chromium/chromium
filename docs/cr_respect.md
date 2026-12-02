@@ -53,3 +53,10 @@ If people use the automated formatter, be grateful they're willing to give up th
 #### Don't bikeshed
 
 Always ask yourself if this decision *really* matters in the long run, or if you're enforcing a subjective preference. It feels good to be right, but only one of the two participants can win that game. If it's not important, agree to disagree, and move on.
+
+## See also
+
+*   [Accountability of Authors and Reviewers in the Age of
+    Agents](accountability.md)
+*   [Chromium AI Coding Policy](../agents/ai_policy.md)
+*   [Rubric for evaluating cost/benefit of CLs](cl_rubric.md)

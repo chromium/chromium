@@ -103,7 +103,7 @@ CLs you land, try to learn to take pride in:
 *   How many CLs did you land which required no substantial changes in review?
     (nits are fine)
 *   How many CLs did you land which clearly improved codebase simplicity or
-    product quality?
+    product quality (see the [CL cost/benefit rubric](cl_rubric.md))?
 *   Of the review feedback you've been given, how much of it have you (along
     with your agent) internalized such that you will not need to get the same
     feedback again, and could even give it to others when appropriate?
@@ -136,7 +136,8 @@ than just ask to be given answers. Eg:
     back on you (especially if you are more senior).
 
 In all cases, in addition to such candor it is important for both authors and
-reviewers to have empathy for the challenge their counterpart is facing.
-Ultimately we all want Chromium to remain a welcoming and supportive open source
-community, while also increasing our productivity, product quality and codebase
-health.
+reviewers to have empathy for the challenge their counterpart is facing (see
+[Respectful Changes](cl_respect.md) and
+[Respectful Code Reviews](cr_respect.md)). Ultimately we all want Chromium to
+remain a welcoming and supportive open source community, while also increasing
+our productivity, product quality and codebase health.

@@ -52,3 +52,11 @@ which will serve as eval cases for improvements to common system prompts.
 ## Google Employees
 
 See go/chrome-internal-ai-policy for additional requirements.
+
+## See Also
+
+- [Accountability of Authors and Reviewers in the Age of
+  Agents](../docs/accountability.md)
+- [Rubric for evaluating cost/benefit of CLs](../docs/cl_rubric.md)
+- [Respectful Changes](../docs/cl_respect.md) and
+  [Respectful Code Reviews](../docs/cr_respect.md)

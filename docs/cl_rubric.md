@@ -152,6 +152,12 @@ Add your example here!
 Resources
 ---------
 
+* [Accountability of Authors and Reviewers in the Age of
+  Agents](accountability.md)
+* [Chromium AI Coding Policy](../agents/ai_policy.md)
+* [Respectful Changes](cl_respect.md) and
+  [Respectful Code Reviews](cr_respect.md)
+
 Vaguely related:
 
 * <https://chromium.googlesource.com/chromium/src/+/HEAD/docs/process/lsc/lsc_workflow.md>,
