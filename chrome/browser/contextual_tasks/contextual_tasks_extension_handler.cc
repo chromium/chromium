@@ -596,12 +596,17 @@ void ContextualTasksExtensionHandler::AddTabContext(
   }
 
   tabs::TabInterface* const tab = tabs::TabHandle(tab_id).Get();
-  content::WebContents* const tab_contents = tab ? tab->GetContents() : nullptr;
+  if (!tab || tab->GetProfile() != profile) {
+    std::move(callback).Run(base::unexpected(
+        contextual_search::ContextUploadErrorType::kBrowserProcessingError));
+    return;
+  }
+  content::WebContents* const tab_contents = tab->GetContents();
   SessionID session_id =
       tab_contents ? sessions::SessionTabHelper::IdForTab(tab_contents)
                    : SessionID::InvalidValue();
   if (session_id.is_valid()) {
-    if (!delay_upload && tab && tab_contents) {
+    if (!delay_upload && tab_contents) {
       user_data->OnManualTabContextAdded(tab_contents->GetLastCommittedURL(),
                                          session_id);
     }

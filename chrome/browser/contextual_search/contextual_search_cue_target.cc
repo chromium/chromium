@@ -275,17 +275,17 @@ void ContextualSearchCueTarget::OnAnchoredMessageClicked(
         []() -> std::optional<lens::ImageEncodingOptions> {
           return std::nullopt;
         });
-    query_contextualizer_delegate_ =
-        std::make_unique<contextual_tasks::DesktopQueryContextualizerDelegate>(
-            std::move(get_session_callback),
-            std::move(get_viewport_options_callback),
-            contextual_tasks::ContextualTasksContextServiceFactory::
-                GetForProfile(profile),
-            base::BindRepeating(
-                [](tabs::TabInterface* tab) -> BrowserWindowInterface* {
-                  return tab->GetBrowserWindowInterface();
-                },
-                base::Unretained(&tab_.get())));
+    query_contextualizer_delegate_ = std::make_unique<
+        contextual_tasks::DesktopQueryContextualizerDelegate>(
+        profile, std::move(get_session_callback),
+        std::move(get_viewport_options_callback),
+        contextual_tasks::ContextualTasksContextServiceFactory::GetForProfile(
+            profile),
+        base::BindRepeating(
+            [](tabs::TabInterface* tab) -> BrowserWindowInterface* {
+              return tab->GetBrowserWindowInterface();
+            },
+            base::Unretained(&tab_.get())));
     query_contextualizer_ =
         std::make_unique<contextual_tasks::QueryContextualizer>(
             contextual_tasks::ContextualTasksServiceFactory::GetForProfile(

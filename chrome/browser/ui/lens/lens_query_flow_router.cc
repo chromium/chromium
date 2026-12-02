@@ -175,6 +175,7 @@ LensQueryFlowRouter::LensQueryFlowRouter(
     : lens_search_controller_(lens_search_controller) {
   contextualizer_delegate_ =
       std::make_unique<contextual_tasks::DesktopQueryContextualizerDelegate>(
+          profile(),
           base::BindRepeating(&LensQueryFlowRouter::GetOrCreateSessionHandle,
                               base::Unretained(this)),
           base::BindRepeating(&LensQueryFlowRouter::GetViewportEncodingOptions,

@@ -3335,13 +3335,15 @@ class ContextualSearchboxHandlerTestTabsTest
   MockBrowserWindowInterface* browser_window_interface() {
     return &browser_window_interface_;
   }
-  std::unique_ptr<content::WebContents> CreateWebContents() {
-    return content::WebContentsTester::CreateTestWebContents(profile(),
-                                                             nullptr);
+  std::unique_ptr<content::WebContents> CreateWebContents(
+      Profile* tab_profile = nullptr) {
+    return content::WebContentsTester::CreateTestWebContents(
+        tab_profile ? tab_profile : profile(), nullptr);
   }
 
-  tabs::TabInterface* AddTab(GURL url) {
-    auto contents_unique_ptr = CreateWebContents();
+  tabs::TabInterface* AddTab(GURL url, Profile* tab_profile = nullptr) {
+    std::unique_ptr<content::WebContents> contents_unique_ptr =
+        CreateWebContents(tab_profile);
     content::WebContentsTester::For(contents_unique_ptr.get())
         ->NavigateAndCommit(url);
     content::WebContents* content_ptr = contents_unique_ptr.get();
@@ -5084,6 +5086,67 @@ TEST_F(ContextualSearchboxHandlerTestTabsTest, GetTabPreview_Success) {
   std::optional<std::string> preview = future.Get();
   ASSERT_TRUE(preview.has_value());
   EXPECT_EQ(preview.value(), webui::GetBitmapDataUrl(bitmap));
+}
+
+TEST_F(ContextualSearchboxHandlerTestTabsTest,
+       GetTabPreview_CrossProfileRejected) {
+  Profile* incognito_profile =
+      profile()->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  tabs::TabInterface* incognito_tab =
+      AddTab(GURL("https://a1.com"), incognito_profile);
+
+  MockTabContextualizationController* controller =
+      static_cast<MockTabContextualizationController*>(
+          lens::TabContextualizationController::From(incognito_tab));
+  EXPECT_CALL(*controller, CaptureScreenshot(testing::_, testing::_)).Times(0);
+
+  base::test::TestFuture<const std::optional<std::string>&> future;
+  handler().GetTabPreview(incognito_tab->GetHandle().raw_value(),
+                          future.GetCallback());
+  EXPECT_FALSE(future.Get().has_value());
+}
+
+TEST_F(ContextualSearchboxHandlerTestTabsTest,
+       AddTabContext_CrossProfileRejected) {
+  Profile* incognito_profile =
+      profile()->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  tabs::TabInterface* incognito_tab =
+      AddTab(GURL("https://a1.com"), incognito_profile);
+
+  MockTabContextualizationController* controller =
+      static_cast<MockTabContextualizationController*>(
+          lens::TabContextualizationController::From(incognito_tab));
+  EXPECT_CALL(*controller, GetPageContext(testing::_)).Times(0);
+
+  base::test::TestFuture<base::expected<
+      base::UnguessableToken, contextual_search::ContextUploadErrorType>>
+      future;
+  handler().AddTabContext(incognito_tab->GetHandle().raw_value(),
+                          /*delay_upload=*/false,
+                          searchbox::mojom::TabAttachmentSource::kContextMenu,
+                          future.GetCallback());
+  const base::expected<base::UnguessableToken,
+                       contextual_search::ContextUploadErrorType>& result =
+      future.Get();
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(result.error(),
+            contextual_search::ContextUploadErrorType::kBrowserProcessingError);
+}
+
+TEST_F(ContextualSearchboxHandlerTestTabsTest,
+       WaitForTabFaviconLoad_CrossProfileRejected) {
+  Profile* incognito_profile =
+      profile()->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  tabs::TabInterface* incognito_tab =
+      AddTab(GURL("https://a1.com"), incognito_profile);
+
+  base::test::TestFuture<const std::optional<GURL>&> future;
+  handler().WaitForTabFaviconLoad(incognito_tab->GetHandle().raw_value(),
+                                  future.GetCallback());
+  // The tab has no favicon, so only a synchronous rejection completes the
+  // future here; otherwise the helper waits for a favicon until it times out.
+  ASSERT_TRUE(future.IsReady());
+  EXPECT_FALSE(future.Get().has_value());
 }
 
 TEST_F(ContextualSearchboxHandlerTest,

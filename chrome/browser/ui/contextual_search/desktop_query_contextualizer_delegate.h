@@ -15,6 +15,7 @@ class ContextualSearchSessionHandle;
 }  // namespace contextual_search
 
 class BrowserWindowInterface;
+class Profile;
 
 namespace tabs {
 class TabInterface;
@@ -39,7 +40,10 @@ class DesktopQueryContextualizerDelegate
   using GetBrowserWindowInterfaceCallback =
       base::RepeatingCallback<BrowserWindowInterface*()>;
 
+  // `profile` must outlive this object. Only tabs that belong to `profile` are
+  // visible to the contextualizer; if `profile` is null, no tabs are returned.
   DesktopQueryContextualizerDelegate(
+      Profile* profile,
       GetSessionHandleCallback get_session_callback,
       GetViewportEncodingOptionsCallback get_viewport_options_callback,
       ContextualTasksContextService* service,
@@ -67,6 +71,7 @@ class DesktopQueryContextualizerDelegate
  private:
   tabs::TabInterface* GetTab(QueryContextualizer::TabId id);
 
+  raw_ptr<Profile> profile_;
   GetSessionHandleCallback get_session_callback_;
   GetViewportEncodingOptionsCallback get_viewport_options_callback_;
   raw_ptr<ContextualTasksContextService> service_;

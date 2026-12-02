@@ -175,14 +175,14 @@ class DesktopQueryContextualizerDelegateTest
         .WillByDefault(Return(&mock_active_tab_));
 
     delegate_ = std::make_unique<DesktopQueryContextualizerDelegate>(
+        profile(),
         base::BindRepeating(
             []() -> contextual_search::ContextualSearchSessionHandle* {
               return nullptr;
             }),
-        base::BindRepeating(
-            []() -> std::optional<lens::ImageEncodingOptions> {
-              return std::nullopt;
-            }),
+        base::BindRepeating([]() -> std::optional<lens::ImageEncodingOptions> {
+          return std::nullopt;
+        }),
         mock_service_.get(),
         base::BindRepeating(
             &DesktopQueryContextualizerDelegateTest::browser_window,
@@ -315,6 +315,21 @@ TEST_F(DesktopQueryContextualizerDelegateTest,
 
   EXPECT_EQ(returned_tabs.size(), 1u);
   EXPECT_EQ(returned_tabs[0], mock_active_tab_.GetHandle().raw_value());
+}
+
+TEST_F(DesktopQueryContextualizerDelegateTest, GetTab_RejectsOtherProfile) {
+  const QueryContextualizer::TabId tab_id =
+      mock_other_tab_.GetHandle().raw_value();
+  ON_CALL(mock_other_tab_, GetProfile())
+      .WillByDefault(Return(static_cast<Profile*>(profile())));
+  EXPECT_TRUE(delegate_->IsTabValid(tab_id));
+
+  ON_CALL(mock_other_tab_, GetProfile())
+      .WillByDefault(
+          Return(profile()->GetPrimaryOTRProfile(/*create_if_needed=*/true)));
+  EXPECT_FALSE(delegate_->IsTabValid(tab_id));
+  EXPECT_EQ(delegate_->GetTabUrl(tab_id), GURL());
+  EXPECT_FALSE(delegate_->GetTabSessionId(tab_id).is_valid());
 }
 
 }  // namespace
