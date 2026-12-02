@@ -22,6 +22,7 @@ import org.chromium.chrome.browser.init.AsyncInitializationActivity;
 import org.chromium.chrome.browser.policy.PolicyServiceFactory;
 import org.chromium.chrome.browser.profiles.OtrProfileId;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
+import org.chromium.chrome.browser.profiles.ProfileTokenUtils;
 import org.chromium.chrome.browser.ui.system.StatusBarColorController;
 import org.chromium.components.browser_ui.widget.gesture.BackPressHandler;
 import org.chromium.components.policy.PolicyService;
@@ -60,7 +61,8 @@ public abstract class FullscreenSigninAndHistorySyncActivityBase extends AsyncIn
 
     @Override
     protected OneshotSupplier<ProfileProvider> createProfileProvider() {
-        return new ActivityProfileProvider(getLifecycleDispatcher()) {
+        return new ActivityProfileProvider(
+                getLifecycleDispatcher(), ProfileTokenUtils.getProfileToken(getIntent())) {
 
             @Override
             protected @Nullable OtrProfileId createOffTheRecordProfileId() {

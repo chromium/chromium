@@ -6,6 +6,8 @@ package org.chromium.chrome.browser.profiles;
 
 import android.content.Intent;
 
+import androidx.annotation.VisibleForTesting;
+
 import com.google.protobuf.InvalidProtocolBufferException;
 
 import org.chromium.base.Callback;
@@ -30,29 +32,73 @@ import java.util.Base64;
  */
 @NullMarked
 public final class ProfileTokenUtils {
-    /* package */ static final String PROFILE_TOKEN_EXTRA;
+    /** Intent extras holding the Profile token, initialized on first use. */
+    @VisibleForTesting
+    static final class Constants {
+        static final String PROFILE_TOKEN_EXTRA =
+                ContextUtils.getApplicationContext().getPackageName() + "_profile_token";
 
-    // Extra holding the raw (not encoded) token, used before tokens were encoded.
-    // TODO(crbug.com/585922618): Remove in M163 once intents posted before then have expired.
-    /* package */ static final String LEGACY_PROFILE_TOKEN_EXTRA;
+        // Extra holding the raw (not encoded) token, used before tokens were encoded.
+        // TODO(crbug.com/585922618): Remove in M163 once intents posted before then have expired.
+        static final String LEGACY_PROFILE_TOKEN_EXTRA =
+                ContextUtils.getApplicationContext().getPackageName() + "_profile_key";
+    }
 
     // Separates the feature's tag prefix from the encoded token in notification tags. Tags end up
     // persisted with posted notifications, so this must not change.
     private static final String NOTIFICATION_TAG_SEPARATOR = ":";
-
-    static {
-        String packageName = ContextUtils.getApplicationContext().getPackageName();
-        PROFILE_TOKEN_EXTRA = packageName + "_profile_token";
-        LEGACY_PROFILE_TOKEN_EXTRA = packageName + "_profile_key";
-    }
 
     private ProfileTokenUtils() {}
 
     /** Returns whether the intent is trusted and carries a {@link Profile}. */
     public static boolean hasProfileToken(Intent intent) {
         return IntentUtils.isTrustedIntentFromSelf(intent)
-                && (intent.hasExtra(PROFILE_TOKEN_EXTRA)
-                        || intent.hasExtra(LEGACY_PROFILE_TOKEN_EXTRA));
+                && (intent.hasExtra(Constants.PROFILE_TOKEN_EXTRA)
+                        || intent.hasExtra(Constants.LEGACY_PROFILE_TOKEN_EXTRA));
+    }
+
+    /**
+     * Returns the encoded Profile token carried by the intent, or null if the intent is not trusted
+     * or carries no token. Doesn't require native and doesn't check that the Profile still exists;
+     * resolve the token with {@link #resolveProfileToken}. Tokens added before tokens were encoded
+     * are not returned.
+     *
+     * @param intent The intent that may carry the {@link Profile}.
+     */
+    public static @Nullable String getProfileToken(Intent intent) {
+        if (!IntentUtils.isTrustedIntentFromSelf(intent)) return null;
+        return IntentUtils.safeGetStringExtra(intent, Constants.PROFILE_TOKEN_EXTRA);
+    }
+
+    /**
+     * Copies the Profile token of {@code from}, if it has one, to {@code to}. Use this when an
+     * Activity's launch intent is replaced, so that the Activity keeps resolving the same Profile.
+     *
+     * @param from The trusted intent carrying the Profile token.
+     * @param to The intent that should carry the same Profile token. Must target this app.
+     */
+    public static void copyProfileToken(Intent from, Intent to) {
+        String encodedToken = getProfileToken(from);
+        if (encodedToken == null) return;
+        putProfileToken(to, encodedToken);
+    }
+
+    /**
+     * Resolves the {@link Profile} of an encoded token returned by {@link #getProfileToken}.
+     *
+     * @param encodedToken The encoded Profile token.
+     * @param profileCallback The callback to be notified with the {@link Profile}, or null if the
+     *     token is malformed or the {@link Profile} is not resolved. If the {@link Profile} is
+     *     already loaded, this callback will be notified synchronously.
+     */
+    public static void resolveProfileToken(
+            String encodedToken, Callback<@Nullable Profile> profileCallback) {
+        byte[] token = decodeToken(encodedToken);
+        if (token == null) {
+            profileCallback.onResult(null);
+            return;
+        }
+        new ProfileResolver().resolveProfileFromBytes(token, profileCallback);
     }
 
     /**
@@ -72,8 +118,11 @@ public final class ProfileTokenUtils {
     public static void addProfileToIntent(Profile profile, Intent intent) {
         assert intent.getIdentifier() == null
                 : "Intent already has an identifier: " + intent.getIdentifier();
-        String encodedToken = encodeToken(profile);
-        intent.putExtra(PROFILE_TOKEN_EXTRA, encodedToken);
+        putProfileToken(intent, encodeToken(profile));
+    }
+
+    private static void putProfileToken(Intent intent, String encodedToken) {
+        intent.putExtra(Constants.PROFILE_TOKEN_EXTRA, encodedToken);
         intent.setIdentifier(encodedToken);
         IntentUtils.addTrustedIntentExtras(intent);
     }
@@ -90,23 +139,19 @@ public final class ProfileTokenUtils {
     public static void retrieveProfileFromIntent(
             Intent intent, Callback<@Nullable Profile> profileCallback) {
         if (!IntentUtils.isTrustedIntentFromSelf(intent)) {
-            assert !intent.hasExtra(PROFILE_TOKEN_EXTRA)
-                            && !intent.hasExtra(LEGACY_PROFILE_TOKEN_EXTRA)
+            assert !intent.hasExtra(Constants.PROFILE_TOKEN_EXTRA)
+                            && !intent.hasExtra(Constants.LEGACY_PROFILE_TOKEN_EXTRA)
                     : "Profile token passed on non-trusted intent.";
             profileCallback.onResult(null);
             return;
         }
-        String encodedToken = IntentUtils.safeGetStringExtra(intent, PROFILE_TOKEN_EXTRA);
+        String encodedToken = getProfileToken(intent);
         if (encodedToken != null) {
-            byte[] token = decodeToken(encodedToken);
-            if (token == null) {
-                profileCallback.onResult(null);
-                return;
-            }
-            new ProfileResolver().resolveProfileFromBytes(token, profileCallback);
+            resolveProfileToken(encodedToken, profileCallback);
             return;
         }
-        String legacyToken = IntentUtils.safeGetStringExtra(intent, LEGACY_PROFILE_TOKEN_EXTRA);
+        String legacyToken =
+                IntentUtils.safeGetStringExtra(intent, Constants.LEGACY_PROFILE_TOKEN_EXTRA);
         if (legacyToken == null) {
             profileCallback.onResult(null);
             return;
@@ -136,7 +181,7 @@ public final class ProfileTokenUtils {
      */
     public static @Nullable String getNotificationTagFromIntent(String tagPrefix, Intent intent) {
         if (!IntentUtils.isTrustedIntentFromSelf(intent)) return null;
-        String encodedToken = IntentUtils.safeGetStringExtra(intent, PROFILE_TOKEN_EXTRA);
+        String encodedToken = IntentUtils.safeGetStringExtra(intent, Constants.PROFILE_TOKEN_EXTRA);
         if (encodedToken == null) return null;
         return buildNotificationTag(tagPrefix, encodedToken);
     }

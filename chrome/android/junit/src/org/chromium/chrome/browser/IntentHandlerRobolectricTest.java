@@ -7,6 +7,7 @@ package org.chromium.chrome.browser;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -69,6 +70,9 @@ import org.chromium.chrome.browser.glic.GlicIntentConstants;
 import org.chromium.chrome.browser.notifications.NotificationConstants;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.chrome.browser.profiles.ProfileResolver;
+import org.chromium.chrome.browser.profiles.ProfileResolverJni;
+import org.chromium.chrome.browser.profiles.ProfileTokenUtils;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.AsyncTabCreationParams;
 import org.chromium.chrome.browser.tabmodel.MultiTabMetadata;
@@ -595,6 +599,36 @@ public class IntentHandlerRobolectricTest {
         expected.addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY);
         newIntent = IntentHandler.rewriteFromHistoryIntent(intent, null);
         assertEquals(expected.toUri(0), newIntent.toUri(0));
+    }
+
+    @Test
+    public void testRewriteFromHistoryIntent_KeepsProfileToken() {
+        Profile profile = mock(Profile.class);
+        ProfileResolver.Natives profileResolverNatives = mock(ProfileResolver.Natives.class);
+        // The token content doesn't matter here; the resolver is mocked.
+        when(profileResolverNatives.tokenizeProfileToBytes(profile))
+                .thenReturn(new byte[] {1, 2, 3});
+        ProfileResolverJni.setInstanceForTesting(profileResolverNatives);
+
+        Intent intent = new Intent(Intent.ACTION_VIEW);
+        intent.setData(Uri.parse("about:blank"));
+        intent.setComponent(
+                new ComponentName(
+                        ContextUtils.getApplicationContext(), IntentHandlerRobolectricTest.class));
+        intent.setPackage(ContextUtils.getApplicationContext().getPackageName());
+        ProfileTokenUtils.addProfileToIntent(profile, intent);
+        String profileToken = ProfileTokenUtils.getProfileToken(intent);
+        assertNotNull(profileToken);
+
+        Intent newIntent = IntentHandler.rewriteFromHistoryIntent(intent, new Bundle());
+        assertEquals(Intent.ACTION_MAIN, newIntent.getAction());
+        assertNull(newIntent.getData());
+        assertEquals(profileToken, ProfileTokenUtils.getProfileToken(newIntent));
+
+        intent.addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY);
+        newIntent = IntentHandler.rewriteFromHistoryIntent(intent, null);
+        assertEquals(Intent.ACTION_MAIN, newIntent.getAction());
+        assertEquals(profileToken, ProfileTokenUtils.getProfileToken(newIntent));
     }
 
     @Test

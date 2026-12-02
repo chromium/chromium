@@ -1586,7 +1586,7 @@ public class StripLayoutHelperManagerTest {
         IncognitoUtils.setShouldOpenIncognitoAsWindowForTesting(true);
 
         ActivityProfileProvider profileProviderSupplier =
-                new ActivityProfileProvider(mLifecycleDispatcher);
+                new ActivityProfileProvider(mLifecycleDispatcher, /* profileToken= */ null);
         WebUiPreloadManager.maybePreload(
                 mLifecycleDispatcher,
                 mWindowAndroid,

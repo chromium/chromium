@@ -64,6 +64,7 @@ import org.chromium.chrome.browser.omnibox.suggestions.AutocompleteCoordinator;
 import org.chromium.chrome.browser.pdf.PdfUtils;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.chrome.browser.profiles.ProfileTokenUtils;
 import org.chromium.chrome.browser.renderer_host.ChromeNavigationUiData;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.share.link_to_text.LinkToTextHelper;
@@ -2006,6 +2007,8 @@ public class IntentHandler {
             newIntent.addCategory(Intent.CATEGORY_LAUNCHER);
             newIntent.setComponent(intent.getComponent());
             newIntent.setPackage(intent.getPackage());
+            // Keep the activity bound to the profile it was launched for.
+            ProfileTokenUtils.copyProfileToken(intent, newIntent);
             return newIntent;
         }
         return intent;

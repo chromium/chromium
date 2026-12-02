@@ -1391,7 +1391,8 @@ public class TabPersistentStoreTest {
                                     mChromeActivity, ActivityState.STARTED);
                             var profileProvider =
                                     new ActivityProfileProvider(
-                                            mChromeActivity.getLifecycleDispatcher());
+                                            mChromeActivity.getLifecycleDispatcher(),
+                                            /* profileToken= */ null);
 
                             int windowId = 0;
                             TabCreatorManager tabCreatorManager =

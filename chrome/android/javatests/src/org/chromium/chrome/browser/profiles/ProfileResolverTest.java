@@ -246,11 +246,12 @@ public class ProfileResolverTest {
         Assert.assertNotEquals(regularProfile, resolvedUniqueOtr);
         Assert.assertNotEquals(primaryOtrProfile, resolvedUniqueOtr);
 
-        String regularToken = regularIntent.getStringExtra(ProfileTokenUtils.PROFILE_TOKEN_EXTRA);
+        String regularToken =
+                regularIntent.getStringExtra(ProfileTokenUtils.Constants.PROFILE_TOKEN_EXTRA);
         String primaryOtrToken =
-                primaryOtrIntent.getStringExtra(ProfileTokenUtils.PROFILE_TOKEN_EXTRA);
+                primaryOtrIntent.getStringExtra(ProfileTokenUtils.Constants.PROFILE_TOKEN_EXTRA);
         String uniqueOtrToken =
-                uniqueOtrIntent.getStringExtra(ProfileTokenUtils.PROFILE_TOKEN_EXTRA);
+                uniqueOtrIntent.getStringExtra(ProfileTokenUtils.Constants.PROFILE_TOKEN_EXTRA);
         Assert.assertNotNull(regularToken);
         Assert.assertNotNull(primaryOtrToken);
         Assert.assertNotNull(uniqueOtrToken);
@@ -266,7 +267,8 @@ public class ProfileResolverTest {
 
         String legacyRawToken = tokenizeOnUiThread(profile);
         Intent legacyIntent = createSelfTargetedIntent();
-        legacyIntent.putExtra(ProfileTokenUtils.LEGACY_PROFILE_TOKEN_EXTRA, legacyRawToken);
+        legacyIntent.putExtra(
+                ProfileTokenUtils.Constants.LEGACY_PROFILE_TOKEN_EXTRA, legacyRawToken);
         IntentUtils.addTrustedIntentExtras(legacyIntent);
 
         Assert.assertTrue(ProfileTokenUtils.hasProfileToken(legacyIntent));

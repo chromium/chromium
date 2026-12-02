@@ -70,6 +70,7 @@ import org.chromium.chrome.browser.password_manager.ManagePasswordsReferrer;
 import org.chromium.chrome.browser.password_manager.PasswordManagerLauncher;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
+import org.chromium.chrome.browser.profiles.ProfileTokenUtils;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tabwindow.TabWindowInfo;
@@ -454,7 +455,8 @@ public class SearchActivity extends AsyncInitializationActivity
     protected OneshotSupplier<ProfileProvider> createProfileProvider() {
         boolean isIncognito = SearchActivityUtils.getIntentIncognitoStatus(getIntent());
         ActivityProfileProvider profileProvider =
-                new ActivityProfileProvider(getLifecycleDispatcher());
+                new ActivityProfileProvider(
+                        getLifecycleDispatcher(), ProfileTokenUtils.getProfileToken(getIntent()));
         profileProvider.runSyncOrOnAvailable(
                 (provider) -> {
                     mProfileSupplier.set(ProfileProvider.getOrCreateProfile(provider, isIncognito));

@@ -72,7 +72,7 @@ public class ProfileTokenUtilsTest {
         Intent intent = createIntent();
         assertFalse(ProfileTokenUtils.hasProfileToken(intent));
 
-        intent.putExtra(ProfileTokenUtils.PROFILE_TOKEN_EXTRA, ENCODED_TOKEN);
+        intent.putExtra(ProfileTokenUtils.Constants.PROFILE_TOKEN_EXTRA, ENCODED_TOKEN);
         assertFalse(ProfileTokenUtils.hasProfileToken(intent));
 
         IntentUtils.addTrustedIntentExtras(intent);
@@ -83,8 +83,76 @@ public class ProfileTokenUtilsTest {
     public void testHasProfileToken_LegacyToken() {
         Intent intent = createIntent();
         IntentUtils.addTrustedIntentExtras(intent);
-        intent.putExtra(ProfileTokenUtils.LEGACY_PROFILE_TOKEN_EXTRA, LEGACY_TOKEN);
+        intent.putExtra(ProfileTokenUtils.Constants.LEGACY_PROFILE_TOKEN_EXTRA, LEGACY_TOKEN);
         assertTrue(ProfileTokenUtils.hasProfileToken(intent));
+    }
+
+    @Test
+    public void testGetProfileToken_AddedProfile() {
+        Intent intent = createIntent();
+        ProfileTokenUtils.addProfileToIntent(mProfile, intent);
+        assertEquals(ENCODED_TOKEN, ProfileTokenUtils.getProfileToken(intent));
+    }
+
+    @Test
+    public void testGetProfileToken_LegacyToken() {
+        Intent intent = createIntent();
+        IntentUtils.addTrustedIntentExtras(intent);
+        intent.putExtra(ProfileTokenUtils.Constants.LEGACY_PROFILE_TOKEN_EXTRA, LEGACY_TOKEN);
+        assertNull(ProfileTokenUtils.getProfileToken(intent));
+    }
+
+    @Test
+    public void testCopyProfileToken() {
+        Intent from = createIntent();
+        ProfileTokenUtils.addProfileToIntent(mProfile, from);
+
+        Intent to = createIntent();
+        ProfileTokenUtils.copyProfileToken(from, to);
+        assertTrue(ProfileTokenUtils.hasProfileToken(to));
+        assertTrue(IntentUtils.isTrustedIntentFromSelf(to));
+        assertEquals(ENCODED_TOKEN, ProfileTokenUtils.getProfileToken(to));
+        assertEquals(ENCODED_TOKEN, to.getIdentifier());
+    }
+
+    @Test
+    public void testCopyProfileToken_NoToken() {
+        Intent from = createIntent();
+        IntentUtils.addTrustedIntentExtras(from);
+
+        Intent to = createIntent();
+        ProfileTokenUtils.copyProfileToken(from, to);
+        assertFalse(to.hasExtra(ProfileTokenUtils.Constants.PROFILE_TOKEN_EXTRA));
+        assertFalse(IntentUtils.isTrustedIntentFromSelf(to));
+    }
+
+    @Test
+    public void testCopyProfileToken_UntrustedIntent() {
+        Intent from = createIntent();
+        from.putExtra(ProfileTokenUtils.Constants.PROFILE_TOKEN_EXTRA, ENCODED_TOKEN);
+
+        Intent to = createIntent();
+        ProfileTokenUtils.copyProfileToken(from, to);
+        assertFalse(to.hasExtra(ProfileTokenUtils.Constants.PROFILE_TOKEN_EXTRA));
+        assertFalse(IntentUtils.isTrustedIntentFromSelf(to));
+    }
+
+    @Test
+    public void testResolveProfileToken() {
+        AtomicReference<Profile> resolvedProfile = new AtomicReference<>();
+        ProfileTokenUtils.resolveProfileToken(ENCODED_TOKEN, resolvedProfile::set);
+        verify(mProfileResolverNatives)
+                .resolveProfileFromBytes(aryEq(TOKEN_BYTES), mCallbackArgumentCaptor.capture());
+        mCallbackArgumentCaptor.getValue().onResult(mProfile);
+        assertEquals(mProfile, resolvedProfile.get());
+    }
+
+    @Test
+    public void testResolveProfileToken_MalformedToken() {
+        AtomicReference<Profile> resolvedProfile = new AtomicReference<>(mProfile);
+        ProfileTokenUtils.resolveProfileToken("not base64!", resolvedProfile::set);
+        assertNull(resolvedProfile.get());
+        verify(mProfileResolverNatives, never()).resolveProfileFromBytes(any(), any());
     }
 
     @Test
@@ -96,15 +164,17 @@ public class ProfileTokenUtilsTest {
         assertTrue(ProfileTokenUtils.hasProfileToken(intent));
         assertTrue(IntentUtils.isTrustedIntentFromSelf(intent));
         // Encoded tokens are persisted, so the encoding must not change.
-        assertEquals(ENCODED_TOKEN, intent.getStringExtra(ProfileTokenUtils.PROFILE_TOKEN_EXTRA));
+        assertEquals(
+                ENCODED_TOKEN,
+                intent.getStringExtra(ProfileTokenUtils.Constants.PROFILE_TOKEN_EXTRA));
         assertEquals(ENCODED_TOKEN, intent.getIdentifier());
-        assertFalse(intent.hasExtra(ProfileTokenUtils.LEGACY_PROFILE_TOKEN_EXTRA));
+        assertFalse(intent.hasExtra(ProfileTokenUtils.Constants.LEGACY_PROFILE_TOKEN_EXTRA));
     }
 
     @Test(expected = AssertionError.class)
     public void testRetrieveProfileFromIntent_UntrustedIntent() {
         Intent intent = createIntent();
-        intent.putExtra(ProfileTokenUtils.PROFILE_TOKEN_EXTRA, ENCODED_TOKEN);
+        intent.putExtra(ProfileTokenUtils.Constants.PROFILE_TOKEN_EXTRA, ENCODED_TOKEN);
         assertFalse(ProfileTokenUtils.hasProfileToken(intent));
 
         ProfileTokenUtils.retrieveProfileFromIntent(intent, profile -> {});
@@ -171,7 +241,7 @@ public class ProfileTokenUtilsTest {
     public void testRetrieveProfileFromIntent_LegacyToken() {
         Intent intent = createIntent();
         IntentUtils.addTrustedIntentExtras(intent);
-        intent.putExtra(ProfileTokenUtils.LEGACY_PROFILE_TOKEN_EXTRA, LEGACY_TOKEN);
+        intent.putExtra(ProfileTokenUtils.Constants.LEGACY_PROFILE_TOKEN_EXTRA, LEGACY_TOKEN);
 
         AtomicReference<Profile> retrievedProfile = new AtomicReference<>();
         ProfileTokenUtils.retrieveProfileFromIntent(intent, retrievedProfile::set);
@@ -185,7 +255,7 @@ public class ProfileTokenUtilsTest {
     public void testRetrieveProfileFromIntent_MalformedToken() {
         Intent intent = createIntent();
         IntentUtils.addTrustedIntentExtras(intent);
-        intent.putExtra(ProfileTokenUtils.PROFILE_TOKEN_EXTRA, "not base64!");
+        intent.putExtra(ProfileTokenUtils.Constants.PROFILE_TOKEN_EXTRA, "not base64!");
 
         AtomicReference<Profile> retrievedProfile = new AtomicReference<>(mProfile);
         ProfileTokenUtils.retrieveProfileFromIntent(intent, retrievedProfile::set);
@@ -268,12 +338,12 @@ public class ProfileTokenUtilsTest {
     @Test
     public void testGetNotificationTagFromIntent_NoToken() {
         Intent untrustedIntent = createIntent();
-        untrustedIntent.putExtra(ProfileTokenUtils.PROFILE_TOKEN_EXTRA, ENCODED_TOKEN);
+        untrustedIntent.putExtra(ProfileTokenUtils.Constants.PROFILE_TOKEN_EXTRA, ENCODED_TOKEN);
         assertNull(ProfileTokenUtils.getNotificationTagFromIntent("prefix", untrustedIntent));
 
         Intent legacyIntent = createIntent();
         IntentUtils.addTrustedIntentExtras(legacyIntent);
-        legacyIntent.putExtra(ProfileTokenUtils.LEGACY_PROFILE_TOKEN_EXTRA, LEGACY_TOKEN);
+        legacyIntent.putExtra(ProfileTokenUtils.Constants.LEGACY_PROFILE_TOKEN_EXTRA, LEGACY_TOKEN);
         assertNull(ProfileTokenUtils.getNotificationTagFromIntent("prefix", legacyIntent));
     }
 
@@ -340,7 +410,8 @@ public class ProfileTokenUtilsTest {
 
         Intent intent = createIntent();
         ProfileTokenUtils.addProfileToIntent(mProfile, intent);
-        String encodedToken = intent.getStringExtra(ProfileTokenUtils.PROFILE_TOKEN_EXTRA);
+        String encodedToken =
+                intent.getStringExtra(ProfileTokenUtils.Constants.PROFILE_TOKEN_EXTRA);
 
         ProfileToken parsed = ProfileTokenUtils.parseProfileToken(encodedToken);
         assertNotNull(parsed);
