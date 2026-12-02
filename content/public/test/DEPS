@@ -15,15 +15,12 @@ include_rules = [
   "+content/common/content_export.h",
 
   "+components/breadcrumbs/core",
-  "+components/discardable_memory/service",
   "+components/download/public/common",
   "+components/leveldb_proto/public",
   "+components/network_session_configurator/common/network_switches.h",
   "+components/services/storage/privileged",
   "+components/services/storage/public",
   "+components/soda",
-  "+components/startup_metric_utils/browser",
-  "+components/startup_metric_utils/common",
   "+components/ukm/test_ukm_recorder.h",
   "+components/viz/client",
   "+components/viz/common",
@@ -36,12 +33,10 @@ include_rules = [
   "+services/network",
   "+services/service_manager",
   "+services/tracing/public/cpp",
-  "+testing/android/native_test/native_browser_test_support.h",
   "+tools/v8_context_snapshot/buildflags.h",
   "+ui/base/resource/resource_bundle.h",
   "+ui/base/resource/resource_bundle_android.h",
   "+ui/ozone/public",
-  "+ui/platform_window/common/platform_window_defaults.h",
   "+ui/views",
   "+v8/include/v8.h",
   "+v8/include/v8-forward.h",
@@ -68,7 +63,9 @@ specific_include_rules = {
     "+content/shell/browser/shell_content_browser_client.h"
   ],
   "browser_test_base.cc": [
-    "+ui/platform_window/fuchsia/initialize_presenter_api_view.h"
+    "+components/discardable_memory/service",
+    "+ui/platform_window/common/platform_window_defaults.h",
+    "+ui/platform_window/fuchsia/initialize_presenter_api_view.h",
   ],
   "browser_test_utils.cc": [
     "+ash/webui/grit/ash_webui_common_resources.h"

@@ -559,7 +559,6 @@ static_library("test_support") {
     "//components/input:test_support",
     "//components/network_session_configurator/common",
     "//components/services/storage",
-    "//components/startup_metric_utils",
     "//components/ukm:test_support",
     "//components/variations",
     "//components/variations:test_support",
@@ -800,6 +799,7 @@ static_library("test_support") {
 
     deps += [
       "//components/discardable_memory/service",
+      "//components/startup_metric_utils",
       "//media/capture/video/android",
       "//ui/android",
       "//ui/android:test_support",
@@ -823,10 +823,6 @@ static_library("test_support") {
     ]
   }
 
-  if (use_ozone) {
-    deps += [ "//ui/platform_window/common" ]
-  }
-
   if (enable_vr) {
     sources += [
       "../public/test/xr_test_utils.cc",
@@ -839,6 +835,9 @@ static_library("test_support") {
       "sandbox_status_service.cc",
       "sandbox_status_service.h",
     ]
+    if (use_ozone) {
+      deps += [ "//ui/platform_window/common" ]
+    }
   }
 
   if (enable_smart_card) {

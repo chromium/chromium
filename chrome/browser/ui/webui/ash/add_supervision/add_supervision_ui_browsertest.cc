@@ -8,6 +8,7 @@
 
 #include "ash/constants/webui_url_constants.h"
 #include "base/strings/strcat.h"
+#include "base/system/sys_info.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"

@@ -18,16 +18,11 @@
 
 #include <memory>
 #include <optional>
-#include <string>
 #include <utility>
 
 #include "base/command_line.h"
 #include "base/functional/callback.h"
-#include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
-#include "base/metrics/field_trial.h"
-#include "base/test/scoped_path_override.h"
-#include "base/threading/thread.h"
 #include "build/build_config.h"
 #include "content/public/test/test_host_resolver.h"
 #include "mojo/public/cpp/bindings/remote.h"
@@ -35,12 +30,21 @@
 #include "net/dns/public/secure_dns_mode.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "services/network/public/mojom/network_service_test.mojom.h"
-#include "storage/browser/quota/quota_settings.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/gfx/animation/animation_test_api.h"
+
+#if !BUILDFLAG(IS_CHROMEOS)
 #include "ui/native_theme/os_settings_provider.h"
+#endif
+
+#if BUILDFLAG(IS_WIN)
+#include "base/test/scoped_path_override.h"
+#endif
 
 namespace base {
+#if BUILDFLAG(IS_ANDROID)
+class FieldTrialList;
+#endif
 class FilePath;
 }  // namespace base
 
@@ -57,7 +61,9 @@ class ScopedAnimationDurationScaleMode;
 namespace content {
 class BrowserMainParts;
 class ContentMainDelegate;
+#if !BUILDFLAG(IS_ANDROID)
 class NoRendererCrashesAssertion;
+#endif
 class WebContents;
 
 class BrowserTestBase : public ::testing::Test {
@@ -244,8 +250,6 @@ class BrowserTestBase : public ::testing::Test {
     return *embedded_https_test_server_;
   }
 
-  bool set_up_called() const { return set_up_called_; }
-
 #if BUILDFLAG(IS_POSIX)
   // This is only needed by a test that raises SIGTERM to ensure that a specific
   // codepath is taken.
@@ -304,7 +308,7 @@ class BrowserTestBase : public ::testing::Test {
   // added in SetUpOnMainThread.
   void InitializeNetworkProcess();
 
-  // Captures |browser_main_parts_| and forwards the call to
+  // Forwards the call to the test launcher delegate and
   // CreatedBrowserMainParts().
   void CreatedBrowserMainPartsImpl(BrowserMainParts* browser_main_parts);
 
@@ -330,9 +334,11 @@ class BrowserTestBase : public ::testing::Test {
   std::optional<std::pair<net::SecureDnsMode, net::DnsOverHttpsConfig>>
       test_doh_config_;
 
+#if BUILDFLAG(IS_ANDROID)
   // A field trial list that's used to support field trials activated prior to
   // browser start.
   std::unique_ptr<base::FieldTrialList> field_trial_list_;
+#endif
 
   // Expected exit code.
   int expected_exit_code_ = 0;
@@ -384,18 +390,15 @@ class BrowserTestBase : public ::testing::Test {
   // not run and report a false positive result.
   bool set_up_called_ = false;
 
-  std::unique_ptr<storage::QuotaSettings> quota_settings_;
-
+#if !BUILDFLAG(IS_ANDROID)
   std::unique_ptr<NoRendererCrashesAssertion> no_renderer_crashes_assertion_;
+#endif
 
   mojo::Remote<network::mojom::NetworkServiceTest> network_service_test_;
 
   bool initialized_network_process_ = false;
 
   bool allow_network_access_to_host_resolutions_ = false;
-
-  raw_ptr<BrowserMainParts, AcrossTasksDanglingUntriaged> browser_main_parts_ =
-      nullptr;
 
 #if BUILDFLAG(IS_POSIX)
   bool handle_sigterm_;

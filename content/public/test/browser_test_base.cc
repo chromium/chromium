@@ -4,102 +4,68 @@
 
 #include "content/public/test/browser_test_base.h"
 
-#include <fcntl.h>
 #include <stddef.h>
 
-#include <iostream>
 #include <memory>
 #include <optional>
 #include <string>
 #include <utility>
-#include <variant>
 #include <vector>
 
 #include "base/base_switches.h"
 #include "base/callback_list.h"
 #include "base/command_line.h"
-#include "base/debug/stack_trace.h"
 #include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
-#include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/logging.h"
-#include "base/path_service.h"
+#include "base/metrics/field_trial.h"
 #include "base/rand_util.h"
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
-#include "base/system/sys_info.h"
-#include "base/task/current_thread.h"
-#include "base/task/execution_fence.h"
 #include "base/task/single_thread_task_runner.h"
-#include "base/task/thread_pool/thread_pool_instance.h"
 #include "base/test/bind.h"
 #include "base/test/scoped_run_loop_timeout.h"
 #include "base/test/test_timeouts.h"
 #include "base/threading/thread_restrictions.h"
 #include "base/time/time.h"
-#include "base/timer/timer.h"
 #include "base/trace_event/typed_macros.h"
 #include "build/build_config.h"
 #include "build/chromeos_buildflags.h"
-#include "components/startup_metric_utils/browser/startup_metric_utils.h"
 #include "components/tracing/common/tracing_switches.h"
-#include "components/variations/variations_ids_provider.h"
-#include "content/browser/browser_main_loop.h"
-#include "content/browser/browser_thread_impl.h"
 #include "content/browser/network_service_instance_impl.h"
 #include "content/browser/renderer_host/render_process_host_impl.h"
-#include "content/browser/scheduler/browser_task_executor.h"
-#include "content/browser/startup_data_impl.h"
-#include "content/browser/startup_helper.h"
-#include "content/browser/storage_partition_impl.h"
-#include "content/browser/tracing/background_tracing_manager_impl.h"
-#include "content/browser/tracing/memory_instrumentation_util.h"
-#include "content/browser/tracing/tracing_controller_impl.h"
 #include "content/public/app/content_main.h"
-#include "content/public/app/initialize_mojo_core.h"
-#include "content/public/browser/browser_main_parts.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/network_service_instance.h"
 #include "content/public/browser/network_service_util.h"
+#include "content/public/browser/storage_partition.h"
 #include "content/public/browser/web_contents.h"
-#include "content/public/common/content_client.h"
+#include "content/public/browser/web_contents_observer.h"
 #include "content/public/common/content_switches.h"
-#include "content/public/common/main_function_params.h"
-#include "content/public/test/browser_test_utils.h"
-#include "content/public/test/no_renderer_crashes_assertion.h"
 #include "content/public/test/test_launcher.h"
 #include "content/public/test/test_utils.h"
 #include "content/test/content_browser_consistency_checker.h"
-#include "gpu/command_buffer/service/gpu_switches.h"
 #include "gpu/config/gpu_switches.h"
 #include "media/base/media_switches.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/bindings/sync_call_restrictions.h"
-#include "mojo/public/cpp/platform/named_platform_channel.h"
-#include "mojo/public/cpp/platform/platform_channel.h"
 #include "net/dns/mock_host_resolver.h"
-#include "net/dns/public/dns_over_https_server_config.h"
 #include "net/dns/public/secure_dns_mode.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "services/network/network_service.h"
-#include "services/network/public/cpp/features.h"
 #include "services/network/public/cpp/network_switches.h"
 #include "services/network/public/mojom/network_service_test.mojom.h"
 #include "services/tracing/public/cpp/startup_tracing_controller.h"
-#include "services/tracing/public/cpp/trace_startup.h"
-#include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
-#include "ui/base/ui_base_features.h"
-#include "ui/compositor/compositor_switches.h"
+#include "storage/browser/quota/quota_settings.h"
 #include "ui/display/display_switches.h"
 #include "ui/gfx/animation/animation_test_api.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
-#include "ui/gl/gl_implementation.h"
 #include "ui/gl/gl_switches.h"
 
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
@@ -110,24 +76,46 @@
 #include "ui/events/ozone/events_ozone.h"
 #endif
 
+#if BUILDFLAG(IS_CHROMEOS_DEVICE)
+#include "base/system/sys_info.h"
+#endif
+
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/task_scheduler/post_task_android.h"
-#include "base/memory_coordinator/memory_consumer_registry.h"
+#include <variant>
+
 #include "base/memory_coordinator/memory_pressure_source.h"
+#include "base/task/execution_fence.h"
 #include "base/task/responsiveness/watcher.h"
 #include "components/discardable_memory/service/discardable_shared_memory_manager.h"  // nogncheck
-#include "content/app/content_main_runner_impl.h"
-#include "content/app/mojo/mojo_init.h"
+#include "components/startup_metric_utils/browser/startup_metric_utils.h"  // nogncheck
+#include "components/variations/variations_ids_provider.h"
 #include "content/app/mojo_ipc_support.h"
+#include "content/browser/browser_main_loop.h"
 #include "content/browser/memory_coordinator/browser_memory_coordinator_impl.h"
+#include "content/browser/scheduler/browser_task_executor.h"
+#include "content/browser/startup_data_impl.h"
+#include "content/browser/startup_helper.h"
+#include "content/browser/tracing/background_tracing_manager_impl.h"
+#include "content/browser/tracing/memory_instrumentation_util.h"
 #include "content/public/app/content_main_delegate.h"
+#include "content/public/app/initialize_mojo_core.h"
+#include "content/public/common/content_client.h"
 #include "content/public/common/content_paths.h"
+#include "content/public/common/main_function_params.h"
+#include "services/tracing/public/cpp/trace_startup.h"
 #include "testing/android/native_test/native_browser_test_support.h"
 #include "ui/base/ui_base_paths.h"
+#else
+#include "content/public/test/no_renderer_crashes_assertion.h"
+#endif
+
+#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_WIN)
+#include "base/timer/timer.h"
 #endif
 
 #if BUILDFLAG(IS_MAC)
 #include "content/browser/sandbox_parameters_mac.h"
+#include "content/public/test/browser_test_utils.h"
 #include "content/test/run_inside_nsapplication_run_mac.h"
 #include "net/test/test_data_directory.h"
 #include "ui/events/test/event_generator.h"
@@ -135,12 +123,16 @@
 #endif
 
 #if BUILDFLAG(IS_POSIX)
+#include <iostream>
+
+#include "base/debug/stack_trace.h"
 #include "base/process/process_handle.h"
+#include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
 #endif
 
 #if defined(USE_AURA)
-#include "content/browser/compositor/image_transport_factory.h"
 #include "ui/aura/test/event_generator_delegate_aura.h"  // nogncheck
+#include "ui/compositor/compositor_switches.h"
 #endif
 
 #if BUILDFLAG(IS_FUCHSIA)
@@ -151,6 +143,8 @@
 #if BUILDFLAG(IS_WIN)
 #include <shlobj.h>
 
+#include "base/functional/callback_helpers.h"
+#include "base/path_service.h"
 #include "base/test/run_until.h"
 #include "base/test/test_reg_util_win.h"
 #include "ui/accessibility/platform/ax_platform.h"
@@ -840,7 +834,7 @@ void BrowserTestBase::TearDown() {
       ui::test::EventGeneratorDelegate::FactoryFunction());
 #endif
 
-  StoragePartitionImpl::SetDefaultQuotaSettingsForTesting(nullptr);
+  StoragePartition::SetDefaultQuotaSettingsForTesting(nullptr);
 }
 
 bool BrowserTestBase::UseProductionQuotaSettings() {
@@ -1344,7 +1338,6 @@ void BrowserTestBase::InitializeNetworkProcess() {
 
 void BrowserTestBase::CreatedBrowserMainPartsImpl(
     BrowserMainParts* browser_main_parts) {
-  browser_main_parts_ = browser_main_parts;
   GetCurrentTestLauncherDelegate()->CreatedBrowserMainParts(browser_main_parts);
   CreatedBrowserMainParts(browser_main_parts);
 }
