@@ -334,6 +334,10 @@ chromium-metrics-reviews@google.com.
   <summary>
     Records if passkeys migrated from the CPE were either created, updated or
     invalid during Chrome's passkey migration process.
+
+    The updated bucket is only recorded when PasskeyModel applies the timestamp
+    update. Before M160, updates that PasskeyModel ignored were also recorded,
+    so its volume drops starting in M160.
   </summary>
 </histogram>
 
@@ -347,7 +351,9 @@ chromium-metrics-reviews@google.com.
 
     Recorded once per signal action performed on each passkey. Multiple actions
     can be performed on the same passkey during migration (e.g. username update
-    and hidden status change).
+    and hidden status change). Only recorded when PasskeyModel applies the
+    action. Before M160, actions that PasskeyModel ignored (e.g. on shadowed or
+    user-edited passkeys) were also recorded, so volumes drop starting in M160.
   </summary>
 </histogram>
 

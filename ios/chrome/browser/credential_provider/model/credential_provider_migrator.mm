@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/credential_provider/model/credential_provider_migrator.h"
 
+#import <algorithm>
 #import <deque>
 #import <iterator>
 #import <memory>
@@ -119,9 +120,8 @@ std::string_view StringViewFromData(NSData* data) {
 }
 
 // Applies pending state updates from `credential` to `passkey_store` if the
-// matching passkey is still active (not shadowed). Returns false if no active
-// passkey matches `credential`.
-bool UpdateExistingPasskey(webauthn::PasskeyModel& passkey_store,
+// matching passkey is still active (not shadowed).
+void UpdateExistingPasskey(webauthn::PasskeyModel& passkey_store,
                            id<Credential> credential) {
   CHECK(passkey_store.IsReady());
   std::string rp_id = base::SysNSStringToUTF8(credential.rpId);
@@ -131,43 +131,42 @@ bool UpdateExistingPasskey(webauthn::PasskeyModel& passkey_store,
           rp_id, credential_id,
           webauthn::PasskeyModel::ShadowedCredentials::kExclude);
   if (!credential_specifics.has_value()) {
-    return false;
+    return;
   }
 
   if (credential_specifics->hidden() != credential.hidden) {
     // TODO(crbug.com/564349705): Add PasskeyChangeQuotaTracker.
     if (credential.hidden) {
-      passkey_store.HidePasskey(
-          credential_id,
-          base::Time::FromMillisecondsSinceUnixEpoch(credential.hiddenTime));
-      LogPasskeySignalMigrationAction(
-          PasskeysSignalMigrationAction::kPasskeyHidden);
-    } else {
-      passkey_store.UnhidePasskey(credential_id);
+      if (passkey_store.HidePasskey(credential_id,
+                                    base::Time::FromMillisecondsSinceUnixEpoch(
+                                        credential.hiddenTime))) {
+        LogPasskeySignalMigrationAction(
+            PasskeysSignalMigrationAction::kPasskeyHidden);
+      }
+    } else if (passkey_store.UnhidePasskey(credential_id)) {
       LogPasskeySignalMigrationAction(
           PasskeysSignalMigrationAction::kPasskeyRestored);
     }
   }
 
   std::string username = base::SysNSStringToUTF8(credential.username);
-  if (credential_specifics->user_name() != username) {
-    passkey_store.UpdatePasskey(
-        credential_id,
-        {.user_name = username,
-         .user_display_name = credential_specifics->user_display_name()},
-        /*updated_by_user=*/false);
+  if (credential_specifics->user_name() != username &&
+      passkey_store.UpdatePasskey(
+          credential_id,
+          {.user_name = username,
+           .user_display_name = credential_specifics->user_display_name()},
+          /*updated_by_user=*/false)) {
     LogPasskeySignalMigrationAction(
         PasskeysSignalMigrationAction::kPasskeyDetailsUpdated);
   }
 
   if (credential_specifics->last_used_time_windows_epoch_micros() <
-      credential.lastUsedTime) {
-    passkey_store.UpdatePasskeyTimestamp(
-        credential_id, base::Time::FromDeltaSinceWindowsEpoch(
-                           base::Microseconds(credential.lastUsedTime)));
+          credential.lastUsedTime &&
+      passkey_store.UpdatePasskeyTimestamp(
+          credential_id, base::Time::FromDeltaSinceWindowsEpoch(
+                             base::Microseconds(credential.lastUsedTime)))) {
     LogPasskeyMigrationStatus(PasskeysMigrationStatus::kPasskeyUpdated);
   }
-  return true;
 }
 
 }  // namespace
@@ -490,9 +489,9 @@ bool UpdateExistingPasskey(webauthn::PasskeyModel& passkey_store,
   [self completeMigrationWithError:nil];
 }
 
-// Imports `credentials` into `_passkeyStore`, removes migrated and invalid
-// entries from `temporalStore`, and returns newly created passkeys. Requires a
-// non-null, ready `_passkeyStore`.
+// Imports `credentials` into `_passkeyStore`, removes migrated, shadowed, and
+// invalid entries from `temporalStore`, and returns newly created passkeys.
+// Requires a non-null, ready `_passkeyStore`.
 - (std::vector<sync_pb::WebauthnCredentialSpecifics>)
     importPasskeyCredentials:(NSArray<id<Credential>>*)credentials
                    fromStore:(UserDefaultsCredentialStore*)temporalStore {
@@ -500,26 +499,47 @@ bool UpdateExistingPasskey(webauthn::PasskeyModel& passkey_store,
   CHECK(_passkeyStore->IsReady());
 
   base::flat_set<std::string> syncIDs = _passkeyStore->GetAllSyncIds();
-  std::vector<sync_pb::WebauthnCredentialSpecifics> createdPasskeys;
+  std::vector<id<Credential>> pendingCreations;
+  std::vector<id<Credential>> pendingUpdates;
 
   for (id<Credential> credential in credentials) {
     if (syncIDs.contains(StringViewFromData(credential.syncId))) {
-      // If the passkey already exists, update its state only if the credential
-      // is still active.
-      if (!UpdateExistingPasskey(*_passkeyStore, credential)) {
-        continue;
-      }
+      pendingUpdates.push_back(credential);
     } else {
-      sync_pb::WebauthnCredentialSpecifics passkey =
-          PasskeyFromCredential(credential);
-      if (webauthn::passkey_model_utils::IsGpmPasskeyValid(passkey)) {
-        _passkeyStore->CreatePasskey(passkey);
-        createdPasskeys.push_back(std::move(passkey));
-        LogPasskeyMigrationStatus(PasskeysMigrationStatus::kPasskeyCreated);
-      } else {
-        LogPasskeyMigrationStatus(PasskeysMigrationStatus::kInvalidPasskey);
-      }
+      pendingCreations.push_back(credential);
     }
+  }
+
+  // Import newly created passkeys in chronological order before applying
+  // updates so newer passkeys shadow older ones rather than vice versa, and
+  // stale updates targeting newly shadowed passkeys are skipped.
+  std::ranges::stable_sort(pendingCreations, {}, [](id<Credential> credential) {
+    return credential.creationTime;
+  });
+
+  std::vector<sync_pb::WebauthnCredentialSpecifics> createdPasskeys;
+  for (id<Credential> credential : pendingCreations) {
+    if (syncIDs.contains(StringViewFromData(credential.syncId))) {
+      pendingUpdates.push_back(credential);
+      continue;
+    }
+
+    sync_pb::WebauthnCredentialSpecifics passkey =
+        PasskeyFromCredential(credential);
+    if (webauthn::passkey_model_utils::IsGpmPasskeyValid(passkey)) {
+      _passkeyStore->CreatePasskey(passkey);
+      syncIDs.insert(passkey.sync_id());
+      createdPasskeys.push_back(std::move(passkey));
+      LogPasskeyMigrationStatus(PasskeysMigrationStatus::kPasskeyCreated);
+    } else {
+      LogPasskeyMigrationStatus(PasskeysMigrationStatus::kInvalidPasskey);
+    }
+    [temporalStore
+        removeCredentialWithRecordIdentifier:credential.recordIdentifier];
+  }
+
+  for (id<Credential> credential : pendingUpdates) {
+    UpdateExistingPasskey(*_passkeyStore, credential);
     [temporalStore
         removeCredentialWithRecordIdentifier:credential.recordIdentifier];
   }

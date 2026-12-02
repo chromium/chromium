@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/credential_provider/model/credential_provider_migrator.h"
 
 #import <memory>
+#import <optional>
 
 #import "base/functional/callback_helpers.h"
 #import "base/strings/sys_string_conversions.h"
@@ -1316,6 +1317,311 @@ TEST_F(CredentialProviderMigratorTest,
                                                             key:store_key_];
   ASSERT_EQ(1u, store.credentials.count);
   EXPECT_NSEQ(@"deferred_passkey", store.credentials[0].recordIdentifier);
+}
+
+// Tests that pending updates for a passkey that has already been shadowed in
+// `PasskeyModel` are evicted from the temporal store without mutating the
+// shadowed passkey, creating a duplicate, or recording migration metrics.
+TEST_F(CredentialProviderMigratorTest,
+       ShadowedPasskeyUpdateIsEvictedWithoutMutatingModel) {
+  ArchivableCredential* shadowed_credential = TestPasskeyCredential({
+      .record_identifier = @"shadowed_record",
+      .sync_id = TestDataFromString("syncIdShadowed16"),
+      .username = @"initial_user",
+      .credential_id = TestDataFromString("credIdShadowed16"),
+  });
+  sync_pb::WebauthnCredentialSpecifics initial_shadowed_passkey =
+      PasskeyFromCredential(shadowed_credential);
+  test_passkey_model_.AddNewPasskeyForTesting(initial_shadowed_passkey);
+
+  // Create a newer passkey for the same `(rp_id, user_id)` so
+  // `shadowed_credential` becomes shadowed in `test_passkey_model_`.
+  ArchivableCredential* newer_credential = TestPasskeyCredential({
+      .record_identifier = @"newer_record",
+      .sync_id = TestDataFromString("syncIdNewer_0016"),
+      .username = @"newer_user",
+      .credential_id = TestDataFromString("credIdNewer_0016"),
+  });
+  sync_pb::WebauthnCredentialSpecifics newer_passkey =
+      PasskeyFromCredential(newer_credential);
+  test_passkey_model_.CreatePasskey(newer_passkey);
+
+  ASSERT_TRUE(test_passkey_model_.GetAllSyncIds().contains(
+      initial_shadowed_passkey.sync_id()));
+  ASSERT_FALSE(test_passkey_model_
+                   .GetPasskey(AnyRp(),
+                               initial_shadowed_passkey.credential_id(),
+                               ShadowedCredentials::kExclude)
+                   .has_value());
+
+  // Stage stale updates (hidden state, username, and timestamp) against the
+  // shadowed passkey in the temporal store.
+  shadowed_credential.hidden = YES;
+  shadowed_credential.hiddenTime = kDefaultLastUsedTime;
+  shadowed_credential.username = @"updated_shadowed_user";
+  shadowed_credential.lastUsedTime = kDefaultLastUsedTime + 100;
+
+  UserDefaultsCredentialStore* store =
+      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
+                                                            key:store_key_];
+  [store addCredential:shadowed_credential];
+  base::test::TestFuture<NSError*> save_future;
+  [store
+      saveDataWithCompletion:base::CallbackToBlock(save_future.GetCallback())];
+  ASSERT_FALSE(save_future.Get());
+
+  CredentialProviderMigrator* migrator = [[CredentialProviderMigrator alloc]
+      initWithUserDefaults:user_defaults_
+                       key:store_key_
+                      gaia:kDefaultGaia
+             passwordStore:mock_store_
+              passkeyStore:&test_passkey_model_];
+  base::test::TestFuture<CredentialMigrationResult> migration_future;
+  [migrator startMigrationWithCompletion:migration_future.GetCallback()];
+  CredentialMigrationResult result = migration_future.Take();
+  ASSERT_TRUE(result.has_value())
+      << SysNSStringToUTF8(result.error().localizedDescription);
+  EXPECT_THAT(*result, IsEmpty());
+
+  // The stale shadowed update was evicted from `NSUserDefaults`.
+  store =
+      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
+                                                            key:store_key_];
+  EXPECT_EQ(0u, store.credentials.count);
+
+  // Neither the shadowed passkey nor the active passkey was mutated or
+  // duplicated, and no migration histograms were emitted.
+  EXPECT_THAT(
+      test_passkey_model_.GetPasskeys(AnyRp(), ShadowedCredentials::kInclude),
+      SizeIs(2));
+  std::optional<sync_pb::WebauthnCredentialSpecifics> stored_shadowed =
+      test_passkey_model_.GetPasskey(AnyRp(),
+                                     initial_shadowed_passkey.credential_id(),
+                                     ShadowedCredentials::kInclude);
+  ASSERT_TRUE(stored_shadowed.has_value());
+  EXPECT_FALSE(stored_shadowed->hidden());
+  EXPECT_EQ("initial_user", stored_shadowed->user_name());
+  EXPECT_EQ(kDefaultLastUsedTime,
+            stored_shadowed->last_used_time_windows_epoch_micros());
+  std::optional<sync_pb::WebauthnCredentialSpecifics> stored_active =
+      test_passkey_model_.GetPasskey(AnyRp(), newer_passkey.credential_id(),
+                                     ShadowedCredentials::kExclude);
+  ASSERT_TRUE(stored_active.has_value());
+  EXPECT_FALSE(stored_active->hidden());
+  EXPECT_EQ("newer_user", stored_active->user_name());
+  EXPECT_EQ(kDefaultLastUsedTime,
+            stored_active->last_used_time_windows_epoch_micros());
+  histogram_tester_.ExpectTotalCount("Passkeys.IOSMigration", 0);
+  histogram_tester_.ExpectTotalCount("Passkeys.IOSMigration.SignalAction", 0);
+}
+
+// Tests that in a single multi-credential batch, newly created passkeys are
+// imported in chronological order before existing-passkey updates so newer
+// creations shadow older ones and stale updates to newly shadowed passkeys are
+// suppressed and evicted.
+TEST_F(CredentialProviderMigratorTest,
+       SameBatchOrdersCreationsChronologicallyBeforeShadowedUpdates) {
+  ArchivableCredential* existing_credential = TestPasskeyCredential({
+      .record_identifier = @"a_existing_record",
+      .sync_id = TestDataFromString("syncIdExisting16"),
+      .username = @"initial_user",
+      .credential_id = TestDataFromString("credIdExisting16"),
+      .creation_time = 1000,
+  });
+  sync_pb::WebauthnCredentialSpecifics initial_existing_passkey =
+      PasskeyFromCredential(existing_credential);
+  test_passkey_model_.AddNewPasskeyForTesting(initial_existing_passkey);
+
+  // Stage a stale update to `existing_credential` alongside two new passkeys
+  // for the same `(rp_id, user_id)` added in reverse chronological order so
+  // unsorted dictionary iteration would reverse-shadow or mutate the superseded
+  // passkey.
+  existing_credential.hidden = YES;
+  existing_credential.hiddenTime = kDefaultLastUsedTime;
+  existing_credential.username = @"stale_updated_user";
+  existing_credential.lastUsedTime = kDefaultLastUsedTime + 200;
+
+  ArchivableCredential* created_newer = TestPasskeyCredential({
+      .record_identifier = @"b_created_newer",
+      .sync_id = TestDataFromString("syncIdCreatedN16"),
+      .username = @"created_newer_user",
+      .credential_id = TestDataFromString("credIdCreatedN16"),
+      .creation_time = 3000,
+  });
+  ArchivableCredential* created_older = TestPasskeyCredential({
+      .record_identifier = @"z_created_older",
+      .sync_id = TestDataFromString("syncIdCreatedO16"),
+      .username = @"created_older_user",
+      .credential_id = TestDataFromString("credIdCreatedO16"),
+      .creation_time = 2000,
+  });
+
+  UserDefaultsCredentialStore* store =
+      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
+                                                            key:store_key_];
+  [store addCredential:existing_credential];
+  [store addCredential:created_newer];
+  [store addCredential:created_older];
+  base::test::TestFuture<NSError*> save_future;
+  [store
+      saveDataWithCompletion:base::CallbackToBlock(save_future.GetCallback())];
+  ASSERT_FALSE(save_future.Get());
+
+  CredentialProviderMigrator* migrator = [[CredentialProviderMigrator alloc]
+      initWithUserDefaults:user_defaults_
+                       key:store_key_
+                      gaia:kDefaultGaia
+             passwordStore:mock_store_
+              passkeyStore:&test_passkey_model_];
+  base::test::TestFuture<CredentialMigrationResult> migration_future;
+  [migrator startMigrationWithCompletion:migration_future.GetCallback()];
+  CredentialMigrationResult result = migration_future.Take();
+  ASSERT_TRUE(result.has_value());
+  ASSERT_THAT(*result, SizeIs(2));
+  EXPECT_EQ("created_older_user", (*result)[0].user_name());
+  EXPECT_EQ("created_newer_user", (*result)[1].user_name());
+
+  store =
+      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
+                                                            key:store_key_];
+  EXPECT_EQ(0u, store.credentials.count);
+
+  // Only `created_newer` remains active after chronological import, and
+  // `existing_credential` was not mutated before or after being shadowed.
+  EXPECT_THAT(
+      test_passkey_model_.GetPasskeys(AnyRp(), ShadowedCredentials::kInclude),
+      SizeIs(3));
+  std::vector<sync_pb::WebauthnCredentialSpecifics> active_passkeys =
+      test_passkey_model_.GetPasskeys(AnyRp(), ShadowedCredentials::kExclude);
+  ASSERT_THAT(active_passkeys, SizeIs(1));
+  EXPECT_EQ("created_newer_user", active_passkeys[0].user_name());
+
+  std::optional<sync_pb::WebauthnCredentialSpecifics> stored_existing =
+      test_passkey_model_.GetPasskey(AnyRp(),
+                                     initial_existing_passkey.credential_id(),
+                                     ShadowedCredentials::kInclude);
+  ASSERT_TRUE(stored_existing.has_value());
+  EXPECT_FALSE(stored_existing->hidden());
+  EXPECT_EQ("initial_user", stored_existing->user_name());
+  EXPECT_EQ(kDefaultLastUsedTime,
+            stored_existing->last_used_time_windows_epoch_micros());
+  histogram_tester_.ExpectUniqueSample(
+      "Passkeys.IOSMigration", PasskeysMigrationStatus::kPasskeyCreated, 2);
+  histogram_tester_.ExpectTotalCount("Passkeys.IOSMigration.SignalAction", 0);
+}
+
+// Tests that when `PasskeyModel::UpdatePasskey` rejects a non-user Signal API
+// username update because `edited_by_user()` is true, the credential is still
+// evicted from the temporal store without logging `kPasskeyDetailsUpdated`.
+TEST_F(CredentialProviderMigratorTest,
+       UserEditedPasskeyRejectsSignalUpdateWithoutLoggingMetric) {
+  ArchivableCredential* credential = TestPasskeyCredential({
+      .record_identifier = @"edited_record",
+      .username = @"cpe_cached_username",
+  });
+  sync_pb::WebauthnCredentialSpecifics stored_passkey =
+      PasskeyFromCredential(credential);
+  stored_passkey.set_user_name("user_edited_username");
+  stored_passkey.set_edited_by_user(true);
+  test_passkey_model_.AddNewPasskeyForTesting(stored_passkey);
+
+  credential.username = @"signal_api_username";
+  UserDefaultsCredentialStore* store =
+      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
+                                                            key:store_key_];
+  [store addCredential:credential];
+  base::test::TestFuture<NSError*> save_future;
+  [store
+      saveDataWithCompletion:base::CallbackToBlock(save_future.GetCallback())];
+  ASSERT_FALSE(save_future.Get());
+
+  CredentialProviderMigrator* migrator = [[CredentialProviderMigrator alloc]
+      initWithUserDefaults:user_defaults_
+                       key:store_key_
+                      gaia:kDefaultGaia
+             passwordStore:mock_store_
+              passkeyStore:&test_passkey_model_];
+  base::test::TestFuture<CredentialMigrationResult> migration_future;
+  [migrator startMigrationWithCompletion:migration_future.GetCallback()];
+  CredentialMigrationResult result = migration_future.Take();
+  ASSERT_TRUE(result.has_value());
+  EXPECT_THAT(*result, IsEmpty());
+
+  store =
+      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
+                                                            key:store_key_];
+  EXPECT_EQ(0u, store.credentials.count);
+
+  std::optional<sync_pb::WebauthnCredentialSpecifics> after_passkey =
+      test_passkey_model_.GetPasskey(AnyRp(), stored_passkey.credential_id(),
+                                     ShadowedCredentials::kExclude);
+  ASSERT_TRUE(after_passkey.has_value());
+  EXPECT_EQ("user_edited_username", after_passkey->user_name());
+  histogram_tester_.ExpectTotalCount("Passkeys.IOSMigration", 0);
+  histogram_tester_.ExpectTotalCount("Passkeys.IOSMigration.SignalAction", 0);
+}
+
+// Tests that when two temporal-store entries in the same batch share a `syncId`
+// that is not yet in `PasskeyModel`, the chronologically first entry creates
+// the passkey while the second entry is routed to `pendingUpdates` and both
+// `recordIdentifier`s are evicted from `NSUserDefaults`.
+TEST_F(CredentialProviderMigratorTest,
+       DuplicateSyncIdInSameBatchRoutesSecondEntryToUpdate) {
+  NSData* shared_sync_id = TestDataFromString("syncIdDuplicate1");
+  NSData* shared_credential_id = TestDataFromString("credIdDuplicate1");
+
+  ArchivableCredential* first_entry = TestPasskeyCredential({
+      .record_identifier = @"first_dup_record",
+      .sync_id = shared_sync_id,
+      .username = @"initial_dup_user",
+      .credential_id = shared_credential_id,
+      .creation_time = 1000,
+  });
+  ArchivableCredential* second_entry = TestPasskeyCredential({
+      .record_identifier = @"second_dup_record",
+      .sync_id = shared_sync_id,
+      .username = @"updated_dup_user",
+      .credential_id = shared_credential_id,
+      .creation_time = 2000,
+  });
+
+  UserDefaultsCredentialStore* store =
+      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
+                                                            key:store_key_];
+  [store addCredential:second_entry];
+  [store addCredential:first_entry];
+  base::test::TestFuture<NSError*> save_future;
+  [store
+      saveDataWithCompletion:base::CallbackToBlock(save_future.GetCallback())];
+  ASSERT_FALSE(save_future.Get());
+
+  CredentialProviderMigrator* migrator = [[CredentialProviderMigrator alloc]
+      initWithUserDefaults:user_defaults_
+                       key:store_key_
+                      gaia:kDefaultGaia
+             passwordStore:mock_store_
+              passkeyStore:&test_passkey_model_];
+  base::test::TestFuture<CredentialMigrationResult> migration_future;
+  [migrator startMigrationWithCompletion:migration_future.GetCallback()];
+  CredentialMigrationResult result = migration_future.Take();
+  ASSERT_TRUE(result.has_value());
+  ASSERT_THAT(*result, SizeIs(1));
+  EXPECT_EQ("initial_dup_user", (*result)[0].user_name());
+
+  store =
+      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
+                                                            key:store_key_];
+  EXPECT_EQ(0u, store.credentials.count);
+
+  std::vector<sync_pb::WebauthnCredentialSpecifics> stored_passkeys =
+      test_passkey_model_.GetPasskeys(AnyRp(), ShadowedCredentials::kInclude);
+  ASSERT_THAT(stored_passkeys, SizeIs(1));
+  EXPECT_EQ("updated_dup_user", stored_passkeys[0].user_name());
+  histogram_tester_.ExpectUniqueSample(
+      "Passkeys.IOSMigration", PasskeysMigrationStatus::kPasskeyCreated, 1);
+  histogram_tester_.ExpectUniqueSample(
+      "Passkeys.IOSMigration.SignalAction",
+      PasskeysSignalMigrationAction::kPasskeyDetailsUpdated, 1);
 }
 
 }  // namespace
