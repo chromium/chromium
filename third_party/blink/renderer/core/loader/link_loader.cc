@@ -46,6 +46,7 @@
 #include "third_party/blink/renderer/core/loader/resource/css_style_sheet_resource.h"
 #include "third_party/blink/renderer/core/loader/shared_dictionary_hint_type.h"
 #include "third_party/blink/renderer/core/page/viewport_description.h"
+#include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
 #include "third_party/blink/renderer/platform/heap/prefinalizer.h"
 #include "third_party/blink/renderer/platform/instrumentation/use_counter.h"
 #include "third_party/blink/renderer/platform/loader/fetch/resource_client.h"
@@ -177,7 +178,11 @@ void LinkLoader::LoadStylesheet(
       GetFetchPriorityAttributeValue(params.fetch_priority_hint);
   resource_request.SetFetchPriorityHint(fetch_priority_hint);
 
-  ResourceLoaderOptions options(context->GetCurrentWorld());
+  const DOMWrapperWorld* current_world = context->GetCurrentWorld();
+  if (current_world && current_world->IsIsolatedWorld()) {
+    resource_request.SetSkipServiceWorker(true);
+  }
+  ResourceLoaderOptions options(current_world);
   options.initiator_info.name = local_name;
 
   FetchParameters link_fetch_params(std::move(resource_request), options);

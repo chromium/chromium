@@ -18,6 +18,9 @@
 #include "third_party/blink/public/platform/scheduler/test/renderer_scheduler_test_support.h"
 #include "third_party/blink/public/platform/web_prescient_networking.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
+#include "third_party/blink/renderer/core/css/css_style_sheet.h"
+#include "third_party/blink/renderer/core/css/parser/css_parser_context.h"
+#include "third_party/blink/renderer/core/css/style_sheet_contents.h"
 #include "third_party/blink/renderer/core/frame/csp/content_security_policy.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
@@ -34,6 +37,8 @@
 #include "third_party/blink/renderer/core/testing/scoped_mock_overlay_scrollbars.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_request.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_test.h"
+#include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
+#include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/loader/fetch/memory_cache.h"
 #include "third_party/blink/renderer/platform/loader/fetch/resource_fetcher.h"
@@ -869,6 +874,90 @@ TEST_F(DictionaryLoadFromHeaderTest, LoadDictionaryFromHeader) {
       ->UnregisterAllURLsAndClearMemoryCache();
   histogram_tester.ExpectUniqueSample("Blink.SharedDictionary.Hint.Discovery",
                                       SharedDictionaryHintType::kHttpHeader, 1);
+}
+
+class StylesheetIsolatedWorldSimTest : public SimTest {
+ protected:
+  void SetUp() override {
+    SimTest::SetUp();
+    SimRequest main_resource("https://example.com/test.html", "text/html");
+    LoadURL("https://example.com/test.html");
+    main_resource.Complete("<!doctype html><body></body>");
+  }
+
+  DOMWrapperWorld* IsolatedWorld() {
+    return DOMWrapperWorld::EnsureIsolatedWorld(
+        GetDocument().GetExecutionContext()->GetIsolate(), /*world_id=*/1);
+  }
+
+  bool SkipsServiceWorker(const char* url) {
+    Resource* resource = GetDocument().Fetcher()->CachedResource(KURL(url));
+    EXPECT_TRUE(resource);
+    return resource && resource->GetResourceRequest().GetSkipServiceWorker();
+  }
+
+  CSSStyleSheet* ParseSheet(CSSParserContext* context, const char* css) {
+    auto* sheet = MakeGarbageCollected<StyleSheetContents>(
+        context, "https://example.com/test.html");
+    auto* owner = MakeGarbageCollected<CSSStyleSheet>(sheet, GetDocument());
+    sheet->ParseString(css);
+    return owner;
+  }
+
+  void LoadStylesheet(LinkLoader* loader, ScriptState* state, const char* url) {
+    SimSubresourceRequest css(url, "text/css");
+    ScriptState::Scope scope(state);
+    LinkLoadParameters params(
+        LinkRelAttribute("stylesheet"), kCrossOriginAttributeNotSet, String(),
+        String(), String(), String(), String(), String(),
+        network::mojom::ReferrerPolicy::kDefault, KURL(url), String(), String(),
+        String());
+    loader->LoadStylesheet(params, AtomicString("link"), TextEncoding(),
+                           FetchParameters::DeferOption::kNoDefer,
+                           GetDocument(), nullptr,
+                           RenderBlockingBehavior::kNonBlocking);
+    css.Complete("body { color: green; }");
+  }
+};
+
+TEST_F(StylesheetIsolatedWorldSimTest,
+       StyleRuleImportIsolatedWorldSkipsServiceWorker) {
+  SimSubresourceRequest isolated_css("https://example.com/a.css", "text/css");
+  SimSubresourceRequest nested_css("https://example.com/b.css", "text/css");
+  SimSubresourceRequest main_css("https://example.com/c.css", "text/css");
+
+  auto* isolated_context = MakeGarbageCollected<CSSParserContext>(
+      KURL("https://example.com/test.html"), /*origin_clean=*/true,
+      TextEncoding(), kHTMLStandardMode, Referrer(), /*is_html_document=*/true,
+      SecureContextMode::kSecureContext, IsolatedWorld(), &GetDocument(),
+      ResourceFetchRestriction::kNone);
+  Persistent<CSSStyleSheet> isolated_owner =
+      ParseSheet(isolated_context, "@import url('https://example.com/a.css');");
+  isolated_css.Complete("@import url('https://example.com/b.css');");
+  nested_css.Complete("body { color: green; }");
+
+  Persistent<CSSStyleSheet> main_owner =
+      ParseSheet(MakeGarbageCollected<CSSParserContext>(GetDocument()),
+                 "@import url('https://example.com/c.css');");
+  main_css.Complete("body { color: blue; }");
+
+  EXPECT_TRUE(SkipsServiceWorker("https://example.com/a.css"));
+  EXPECT_TRUE(SkipsServiceWorker("https://example.com/b.css"));
+  EXPECT_FALSE(SkipsServiceWorker("https://example.com/c.css"));
+}
+
+TEST_F(StylesheetIsolatedWorldSimTest,
+       LinkLoaderStylesheetIsolatedWorldSkipsServiceWorker) {
+  auto* loader = MakeGarbageCollected<LinkLoader>(
+      MakeGarbageCollected<MockLinkLoaderClient>(true));
+  LoadStylesheet(loader,
+                 ToScriptState(GetDocument().GetFrame(), *IsolatedWorld()),
+                 "https://example.com/a.css");
+  LoadStylesheet(loader, ToScriptStateForMainWorld(GetDocument().GetFrame()),
+                 "https://example.com/b.css");
+
+  EXPECT_TRUE(SkipsServiceWorker("https://example.com/a.css"));
+  EXPECT_FALSE(SkipsServiceWorker("https://example.com/b.css"));
 }
 
 }  // namespace blink

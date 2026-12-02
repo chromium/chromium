@@ -30,6 +30,7 @@
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/inspector/inspector_audits_issue.h"
 #include "third_party/blink/renderer/core/loader/resource/css_style_sheet_resource.h"
+#include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/loader/fetch/fetch_initiator_type_names.h"
 #include "third_party/blink/renderer/platform/loader/fetch/fetch_parameters.h"
@@ -183,13 +184,17 @@ void StyleRuleImport::RequestStyleSheet() {
 
   const CSSParserContext* parser_context = parent_style_sheet_->ParserContext();
   Referrer referrer = parser_context->GetReferrer();
-  ResourceLoaderOptions options(parser_context->JavascriptWorld());
+  const DOMWrapperWorld* world = parser_context->JavascriptWorld();
+  ResourceLoaderOptions options(world);
   options.initiator_info.name = fetch_initiator_type_names::kCSS;
   if (position_hint_) {
     options.initiator_info.position = *position_hint_;
   }
   options.initiator_info.referrer = referrer.referrer;
   ResourceRequest resource_request(abs_url);
+  if (world && world->IsIsolatedWorld()) {
+    resource_request.SetSkipServiceWorker(true);
+  }
 
   if (modifiers_.referrer_policy) {
     resource_request.SetReferrerPolicy(*modifiers_.referrer_policy);
