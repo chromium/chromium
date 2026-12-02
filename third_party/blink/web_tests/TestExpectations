@@ -2575,7 +2575,6 @@ crbug.com/590452979 external/wpt/screen-wake-lock/wakelock-document-detached-whi
 crbug.com/590452980 external/wpt/webdriver/tests/bidi/input/set_files/invalid.py [ Failure ]
 crbug.com/590452980 [ Android ] external/wpt/webdriver/tests/classic/perform_actions/wheel_new_listener.py [ Failure ]
 crbug.com/590415005 virtual/select-parsing-filtering-disabled/external/wpt/html/semantics/forms/the-select-element/customizable-select/select-first-child-button-change-after-rendering.html [ Failure ]
-crbug.com/592334484 external/wpt/css/css-navigation/tentative/navigation-source-nested-navigation.html [ Crash Pass Timeout ]
 crbug.com/589897660 external/wpt/accname/name/comp_content_visibility.tentative.html [ Failure ]
 crbug.com/589801257 external/wpt/css/css-align/abspos/justify-self-static-position-top-layer.html [ Failure ]
 crbug.com/589900537 external/wpt/css/css-ui/accent-color-currentcolor-color-accentcolor-rendering-dynamic.html [ Failure ]
