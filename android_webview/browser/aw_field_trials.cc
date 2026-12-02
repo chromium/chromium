@@ -189,6 +189,11 @@ void AwFieldTrials::RegisterFeatureOverrides(base::FeatureList* feature_list) {
   aw_feature_overrides.DisableFeature(
       ::payments::features::kThreeDSecureTelemetry);
 
+  // DISABLED_INCOMPATIBLE: Checkout Telemetry relies on Chrome's Optimization
+  // Guide merchant allowlist, which is not available in WebView, and logging
+  // without an allowlist would be too noisy.
+  aw_feature_overrides.DisableFeature(::payments::features::kCheckoutTelemetry);
+
   // WebView does not support overlay fullscreen yet for video overlays.
   aw_feature_overrides.DisableFeature(media::kOverlayFullscreenVideo);
 
