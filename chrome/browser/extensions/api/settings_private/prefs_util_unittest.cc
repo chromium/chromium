@@ -18,6 +18,7 @@
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/base/testing_profile_manager.h"
 #include "components/prefs/pref_service.h"
+#include "components/proxy_config/proxy_config_pref_names.h"
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -105,9 +106,22 @@ TEST_F(PrefsUtilTest, SetNonAllowlistedPref) {
 }
 
 TEST_F(PrefsUtilTest, SetPrefTypeMismatch) {
-  base::Value value("true");
-  EXPECT_EQ(prefs_util_->SetPref(::prefs::kRestoreOnStartup, &value),
-            settings_private::SetPrefResult::PREF_TYPE_MISMATCH);
+  const base::Value value("invalid");
+  for (const char* pref_name : {
+           ::prefs::kRestoreOnStartup,        // Integer
+           ::prefs::kShowHomeButton,          // Boolean
+           ::prefs::kURLsToRestoreOnStartup,  // List
+           proxy_config::prefs::kProxy,       // Dictionary
+       }) {
+    SCOPED_TRACE(pref_name);
+    const PrefService::Preference* pref =
+        profile_->GetPrefs()->FindPreference(pref_name);
+    ASSERT_TRUE(pref);
+    const base::Value original_value = pref->GetValue()->Clone();
+    EXPECT_EQ(prefs_util_->SetPref(pref_name, &value),
+              settings_private::SetPrefResult::PREF_TYPE_MISMATCH);
+    EXPECT_EQ(*pref->GetValue(), original_value);
+  }
 }
 
 // Regression test for http://crash/browse?q=reportid=%273b8cc7a091742d56%27.
