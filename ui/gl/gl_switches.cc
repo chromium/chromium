@@ -26,12 +26,11 @@
 #include "third_party/re2/src/re2/re2.h"
 #endif
 
-#if BUILDFLAG(ENABLE_VULKAN) && \
-    (BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID))
+#if BUILDFLAG(ENABLE_VULKAN)
 #include <vulkan/vulkan_core.h>
+#endif  // BUILDFLAG(ENABLE_VULKAN)
+
 #include "third_party/angle/src/gpu_info_util/SystemInfo.h"  // nogncheck
-#endif  // BUILDFLAG(ENABLE_VULKAN) && (BUILDFLAG(IS_LINUX) ||
-        // BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID))
 
 namespace gl {
 
@@ -431,100 +430,97 @@ BASE_FEATURE(kVulkan,
 VulkanPhysicalDeviceProperties::VulkanPhysicalDeviceProperties() = default;
 VulkanPhysicalDeviceProperties::~VulkanPhysicalDeviceProperties() = default;
 
-bool IsDefaultANGLEVulkan() {
-  // In Chromium builds, ANGLE's share group locks are disabled. This makes the
-  // Vulkan backend of ANGLE *not* thread safe. If Skia is directly rendering
-  // with Vulkan, ANGLE is only used for WebGL translation and is therefore used
-  // single-threaded. Therefore, only allow ANGLE/Vulkan if Skia is also using
-  // Vulkan.
-  if (!IsUsingVulkan()) {
-    return false;
-  }
-
-  // Force on if DefaultANGLEVulkan feature is enabled from command line.
-  base::FeatureList* feature_list = base::FeatureList::GetInstance();
-  if (feature_list && feature_list->IsFeatureOverriddenFromCommandLine(
-                          features::kDefaultANGLEVulkan.name,
-                          base::FeatureList::OVERRIDE_ENABLE_FEATURE)) {
-    return true;
-  }
-
-#if defined(MEMORY_SANITIZER)
+bool IsInANGLEVulkanDeviceAllowList() {
+  // To be populated as ANGLE/Vulkan launches on devices.
   return false;
-#else  // !defined(MEMORY_SANITIZER)
-#if BUILDFLAG(IS_ANDROID)
-  // No support for devices before Q -- exit before checking feature flags
-  // so that devices are not counted in finch trials.
-  if (base::android::android_info::sdk_int() <
-      base::android::android_info::SDK_VERSION_Q) {
-    return false;
-  }
+}
 
-  // For the sake of finch trials, limit to newer devices (Android T+); this
-  // condition can be relaxed over time.
-  if (base::android::android_info::sdk_int() <
-      base::android::android_info::SDK_VERSION_T) {
-    return false;
-  }
-#endif  // BUILDFLAG(IS_ANDROID)
-#if BUILDFLAG(ENABLE_VULKAN) && \
-    (BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID))
-  angle::SystemInfo system_info;
-  {
-    TRACE_EVENT("gpu,startup", "angle::GetSystemInfoVulkan");
-    if (!angle::GetSystemInfoVulkan(&system_info)) {
-      return false;
-    }
-  }
-
-  if (static_cast<size_t>(system_info.activeGPUIndex) >=
-      system_info.gpus.size()) {
-    return false;
-  }
-
-  const auto& active_gpu = system_info.gpus[system_info.activeGPUIndex];
-
-  // Vulkan 1.1 is ANGLE's minimum requirement, but drivers older than 1.3 are
-  // rarely reliable enough.
-  if (active_gpu.driverApiVersion < VK_VERSION_1_3) {
-    return false;
-  }
-
-  // If |dirverId| is 0, the driver lacks VK_KHR_driver_properties.
-  // Consider this driver too old to be usable.
-  if (active_gpu.driverId == 0)
-    return false;
+bool IsInANGLEVulkanDriverAllowList(const angle::GPUDeviceInfo& active_gpu) {
+  // This is the lowest priority check, so it's ensured that all other
+  // conditions for ANGLE/Vulkan have already been met, including meeting
+  // minimum requirements.
 
 #if BUILDFLAG(IS_ANDROID)
   // Samsung GPUs already use ANGLE as the GLES driver.  Always choose
   // ANGLE/Vulkan on these GPUs to avoid the inefficiencies of translating
   // over ANGLE twice.
   if (active_gpu.driverId == VK_DRIVER_ID_SAMSUNG_PROPRIETARY) {
-    if (!(feature_list && feature_list->IsFeatureOverriddenFromCommandLine(
-                              features::kDefaultANGLEVulkan.name,
-                              base::FeatureList::OVERRIDE_DISABLE_FEATURE))) {
-      return true;
+    return true;
+  }
+#endif  // BUILDFLAG(IS_ANDROID)
+
+  // TODO(crbug.com/371512561): As more devices default to ANGLE/Vulkan as the
+  // GLES driver in upcoming Android releases, we should aim to automatically
+  // detect that and let Chrome use its own (newer, more secure) ANGLE/Vulkan.
+  return false;
+}
+
+bool ANGLEVulkanMeetsMinRequirements(angle::SystemInfo* system_info,
+                                     const angle::GPUDeviceInfo** active_gpu) {
+#if BUILDFLAG(IS_ANDROID)
+  // For the sake of finch trials, limit to newer devices only (Android V+);
+  // this condition can be relaxed over time, but unlikely due to driver bugs.
+  // Previously, ANGLE/Vulkan was finched on Android T+ without major issues.
+  if (base::android::android_info::sdk_int() <
+      base::android::android_info::SDK_VERSION_V) {
+    return false;
+  }
+#endif  // BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(ENABLE_VULKAN) && \
+    (BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID))
+  {
+    TRACE_EVENT("gpu,startup", "angle::GetSystemInfoVulkan");
+    if (!angle::GetSystemInfoVulkan(system_info)) {
+      return false;
     }
   }
 
+  if (static_cast<size_t>(system_info->activeGPUIndex) >=
+      system_info->gpus.size()) {
+    return false;
+  }
+
+  *active_gpu = &system_info->gpus[system_info->activeGPUIndex];
+
+  // Vulkan 1.1 is ANGLE's minimum requirement, but drivers older than 1.3 are
+  // rarely reliable enough.
+  if ((*active_gpu)->driverApiVersion < VK_VERSION_1_3) {
+    return false;
+  }
+
+  // If |driverId| is 0, the driver lacks VK_KHR_driver_properties.
+  // Consider this driver too old to be usable.
+  if ((*active_gpu)->driverId == 0) {
+    return false;
+  }
+#endif  // BUILDFLAG(ENABLE_VULKAN) && (BUILDFLAG(IS_LINUX) ||
+        // BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID))
+
+  return true;
+}
+
+bool IsANGLEVulkanBlocked(const angle::GPUDeviceInfo& active_gpu) {
+#if BUILDFLAG(ENABLE_VULKAN)
+
+#if BUILDFLAG(IS_ANDROID)
   // Exclude SwiftShader and Gfxstream-based Android emulators for now.
   if (active_gpu.driverId == VK_DRIVER_ID_GOOGLE_SWIFTSHADER ||
       active_gpu.driverId == VK_DRIVER_ID_MESA_GFXSTREAM) {
-    return false;
+    return true;
   }
 
   // Encountered bugs with older Imagination drivers. crbug.com/371512561
   if (active_gpu.driverId == VK_DRIVER_ID_IMAGINATION_PROPRIETARY &&
       (active_gpu.detailedDriverVersion.major < 1 ||
        active_gpu.detailedDriverVersion.minor < 662)) {
-    return false;
+    return true;
   }
 
   // Exclude old ARM drivers due to crashes related to creating
   // AHB-based Video images in Vulkan.  http://crbug.com/382676807.
   if (active_gpu.driverId == VK_DRIVER_ID_ARM_PROPRIETARY &&
       active_gpu.detailedDriverVersion.major <= 32) {
-    return false;
+    return true;
   }
 
   // Exclude old ARM chipsets due to rendering bugs, G52 is still found in
@@ -533,7 +529,7 @@ bool IsDefaultANGLEVulkan() {
   // disabled in ANGLE. http://crbug.com/405085132
   if (active_gpu.driverId == VK_DRIVER_ID_ARM_PROPRIETARY &&
       active_gpu.deviceName.find("G52") != std::string::npos) {
-    return false;
+    return true;
   }
 
   // Exclude old Qualcomm drivers due to inefficient (and buggy) fallback
@@ -541,7 +537,7 @@ bool IsDefaultANGLEVulkan() {
   // http://crbug.com/383056998.
   if (active_gpu.driverId == VK_DRIVER_ID_QUALCOMM_PROPRIETARY &&
       active_gpu.detailedDriverVersion.minor <= 530) {
-    return false;
+    return true;
   }
 
   // Exclude Qualcomm 512.615 driver on Xiaomi phones that is the cause of
@@ -549,7 +545,7 @@ bool IsDefaultANGLEVulkan() {
   // http://crbug.com/382725542
   if (active_gpu.driverId == VK_DRIVER_ID_QUALCOMM_PROPRIETARY &&
       active_gpu.detailedDriverVersion.minor == 615) {
-    return false;
+    return true;
   }
 
   // Exclude Qualcomm 512.676 driver on Adreno 720 that is the cause of
@@ -559,22 +555,102 @@ bool IsDefaultANGLEVulkan() {
       active_gpu.deviceName.find("Adreno") != std::string::npos &&
       active_gpu.deviceName.find("720") != std::string::npos &&
       active_gpu.detailedDriverVersion.minor == 676) {
-    return false;
+    return true;
   }
 #endif  // BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_LINUX)
-  // AMDVLK driver is buggy, so disable Vulkan with AMDVLK for now.
+  // AMDVLK driver was buggy in the past,  disable Vulkan with AMDVLK for now.
   // crbug.com/1340081
   if (active_gpu.driverId == VK_DRIVER_ID_AMD_OPEN_SOURCE)
-    return false;
+    return true;
 #endif  // BUILDFLAG(IS_LINUX)
 
   // The performance of MESA llvmpipe is really bad.
   if (active_gpu.driverId == VK_DRIVER_ID_MESA_LLVMPIPE) {
+    return true;
+  }
+
+#endif  // BUILDFLAG(ENABLE_VULKAN)
+
+  return false;
+}
+
+// Check whether ANGLE/Vulkan can and should be used.  Checks are performed in
+// the following order:
+//
+// * Feature is overridden(disabled) -> don't use
+// * Device in allow list -> use
+// * Skia is using GL -> don't use (see comments in the function, this is done
+//     after allow list check to work around the Skia check being incomplete)
+// * Feature is overridden(enabled) -> use
+// * Minimum requirement check -> don't use if fails to meet min requirements
+// * Driver in allow list -> use
+// * Driver/device in block list -> don't use
+//
+// Finally, ANGLE/Vulkan is selected if the feature is enabled.
+bool IsDefaultANGLEVulkan() {
+  // Highest priority: disable if overridden, which can be used as a kill
+  // switch.
+  base::FeatureList* feature_list = base::FeatureList::GetInstance();
+  if (feature_list &&
+      feature_list->IsFeatureOverridden(features::kDefaultANGLEVulkan.name) &&
+      !base::FeatureList::IsEnabled(kDefaultANGLEVulkan)) {
     return false;
   }
 
+  // If device is in the allowlist, use ANGLE/Vulkan regardless of the checks
+  // below.  This makes sure bugs with checks below do not silently regress
+  // known-good devices.
+  if (IsInANGLEVulkanDeviceAllowList()) {
+    // The assumption is that Skia is not using GL.  However, this check is
+    // currently incorrect (see comment below), and if Skia uses Graphite on
+    // these devices, this DCHECK would fail (but ANGLE/Vulkan should still be
+    // used).  Once the Skia check is fixed, the allow-list check should be
+    // moved after the Skia check and this DCHECK removed.
+    DCHECK(IsUsingVulkan());
+    return true;
+  }
+
+  // In Chromium builds, ANGLE's share group locks are disabled. This makes the
+  // Vulkan backend of ANGLE *not* thread safe. If Skia is directly rendering
+  // with Vulkan, ANGLE is only used for WebGL translation and is therefore used
+  // single-threaded. Therefore, only allow ANGLE/Vulkan if Skia is also using
+  // Vulkan.
+  //
+  // TODO(crbug.com/577276072): this should instead turn into `IsUsingGL()`,
+  // because currently if Skia uses Graphite it also disables ANGLE/Vulkan which
+  // is not correct.
+  if (!IsUsingVulkan()) {
+    return false;
+  }
+
+  // Force on if DefaultANGLEVulkan feature is enabled from command line.
+  if (feature_list && feature_list->IsFeatureOverriddenFromCommandLine(
+                          features::kDefaultANGLEVulkan.name,
+                          base::FeatureList::OVERRIDE_ENABLE_FEATURE)) {
+    return true;
+  }
+
+#if defined(MEMORY_SANITIZER)
+  return false;
+#else  // !defined(MEMORY_SANITIZER)
+
+#if BUILDFLAG(ENABLE_VULKAN) && \
+    (BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID))
+  angle::SystemInfo system_info;
+  const angle::GPUDeviceInfo* active_gpu;
+  if (!ANGLEVulkanMeetsMinRequirements(&system_info, &active_gpu)) {
+    return false;
+  }
+
+  if (IsInANGLEVulkanDriverAllowList(*active_gpu)) {
+    return true;
+  }
+
+  if (IsANGLEVulkanBlocked(*active_gpu)) {
+    return false;
+  }
 #endif  // BUILDFLAG(ENABLE_VULKAN) && (BUILDFLAG(IS_LINUX) ||
         // BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID))
 
