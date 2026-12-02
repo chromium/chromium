@@ -78,7 +78,7 @@ class LocalTabGroupListener {
   // Returns whether the local group still exists after this update.
   [[nodiscard]] Liveness UpdateFromSync();
 
-  const base::Uuid& saved_guid() { return saved_guid_; }
+  const base::Uuid& saved_guid() const { return saved_guid_; }
 
  private:
   // Updates `tab` to match `saved_tab`, and ensures it is at
