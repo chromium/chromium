@@ -119,6 +119,8 @@ EXCLUDED_TESTS = [
     os.path.join('tests', 'ui', 'asm', 'riscv', 'riscv32e-registers.rs'),
     # Temporarily disabled due to https://crbug.com/540331562
     os.path.join('tests', 'codegen-llvm', 'vec-reserve-extend.rs'),
+    # Temporarily disabled due to https://crbug.com/592579406
+    os.path.join('tests', 'ui', 'statics', 'const_generics.rs'),
 ]
 EXCLUDED_TESTS_WINDOWS = [
     # Temporarily disabled due to https://crbug.com/379308086
