@@ -33,7 +33,9 @@ FromDirectMap(const tagging::UntaggedAddr address,
   // offset to where direct map metadata, and thus direct map start, are
   // located.
   auto* first_page_metadata = internal::PartitionPageMetadata::FromAddr(
-      reservation_start + PartitionPageSize(), metadata_offset);
+      tagging::UntaggedAddr::FromUntaggedValue(reservation_start +
+                                               PartitionPageSize()),
+      metadata_offset);
   auto* page_metadata = PA_UNSAFE_TODO(
       first_page_metadata + first_page_metadata->slot_span_metadata_offset);
   PA_DCHECK(page_metadata->is_valid);
@@ -74,7 +76,7 @@ SlotAddressAndSize SlotAddressAndSize::From(
   }
 
   auto* slot_span =
-      internal::SlotSpanMetadata::FromAddr(address.value(), metadata_offset);
+      internal::SlotSpanMetadata::FromAddr(address, metadata_offset);
 
   // Get the offset from the beginning of the slot span.
   internal::SlotSpanStart slot_span_start =
@@ -104,8 +106,7 @@ SlotAddressAndSize SlotAddressAndSize::From(
 SlotAddressAndSize SlotAddressAndSize::From(tagging::UntaggedAddr address,
                                             internal::pool_handle pool) {
   auto reservation_info =
-      internal::ReservationOffsetTable::Get(pool).GetAddressInfo(
-          address.value());
+      internal::ReservationOffsetTable::Get(pool).GetAddressInfo(address);
   return SlotAddressAndSize::From(address, pool, reservation_info,
                                   internal::GetMetadataOffset(pool));
 }

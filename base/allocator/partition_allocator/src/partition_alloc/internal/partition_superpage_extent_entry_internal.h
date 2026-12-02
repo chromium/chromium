@@ -41,8 +41,10 @@ SuperPagesBeginFromExtent(const PartitionSuperPageExtentEntry* extent) {
   PA_DCHECK(0 < extent->number_of_consecutive_super_pages);
   uintptr_t extent_as_uintptr = PartitionMetadataPageToSuperPage(
       reinterpret_cast<uintptr_t>(extent), GetMetadataOffset(extent->root));
-  PA_DCHECK(ReservationOffsetTable::Get(extent_as_uintptr)
-                .IsManagedByNormalBuckets(extent_as_uintptr));
+  const auto extent_addr =
+      tagging::UntaggedAddr::FromUntaggedValue(extent_as_uintptr);
+  PA_DCHECK(ReservationOffsetTable::Get(extent_addr)
+                .IsManagedByNormalBuckets(extent_addr));
   return base::bits::AlignDown(extent_as_uintptr, kSuperPageAlignment);
 }
 

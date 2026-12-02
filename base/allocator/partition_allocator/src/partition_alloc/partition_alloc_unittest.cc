@@ -917,24 +917,24 @@ bool IsDirectMapAllocatedByRoot(uintptr_t address, PartitionRoot* root) {
 }
 #endif  // PA_BUILDFLAG(IS_APPLE)
 
-bool IsManagedByNormalBucketsForTesting(uintptr_t address,
+bool IsManagedByNormalBucketsForTesting(UntaggedAddr address,
                                         PartitionRoot* root) {
   return root->GetReservationOffsetTable().IsManagedByNormalBuckets(address)
 #if PA_BUILDFLAG(IS_APPLE)
-         && IsNormalBucketsAllocatedByRoot(address, root)
+         && IsNormalBucketsAllocatedByRoot(address.value(), root)
 #endif  // PA_BUILDFLAG(IS_APPLE)
       ;
 }
 
-bool IsManagedByDirectMapForTesting(uintptr_t address, PartitionRoot* root) {
+bool IsManagedByDirectMapForTesting(UntaggedAddr address, PartitionRoot* root) {
   return root->GetReservationOffsetTable().IsManagedByDirectMap(address)
 #if PA_BUILDFLAG(IS_APPLE)
-         && IsDirectMapAllocatedByRoot(address, root)
+         && IsDirectMapAllocatedByRoot(address.value(), root)
 #endif  // PA_BUILDFLAG(IS_APPLE)
       ;
 }
 
-bool IsManagedByNormalBucketsOrDirectMapForTesting(uintptr_t address,
+bool IsManagedByNormalBucketsOrDirectMapForTesting(UntaggedAddr address,
                                                    PartitionRoot* root) {
   return root->GetReservationOffsetTable().IsManagedByNormalBucketsOrDirectMap(
              address)
@@ -5216,9 +5216,9 @@ TEST_P(PartitionAllocTest, InaccessibleRegionAfterSlotSpans) {
   void* ptr =
       root->Alloc(incomplete_bucket->slot_size - ExtraAllocSize(allocator), "");
   ASSERT_TRUE(ptr);
-  uintptr_t start =
-      SlotSpan::ToSlotSpanStart(SlotSpan::FromAddr(UntagPtr(ptr), root), root)
-          .value();
+  uintptr_t start = SlotSpan::ToSlotSpanStart(
+                        SlotSpan::FromAddr(tagging::StripTag(ptr), root), root)
+                        .value();
   uintptr_t end = start + incomplete_bucket->get_bytes_per_span();
 
   std::string proc_maps;
@@ -5271,9 +5271,9 @@ TEST_P(PartitionAllocTest, FewerMemoryRegions) {
   void* ptr =
       root->Alloc(incomplete_bucket->slot_size - ExtraAllocSize(allocator), "");
   ASSERT_TRUE(ptr);
-  uintptr_t start =
-      SlotSpan::ToSlotSpanStart(SlotSpan::FromAddr(UntagPtr(ptr), root), root)
-          .value();
+  uintptr_t start = SlotSpan::ToSlotSpanStart(
+                        SlotSpan::FromAddr(tagging::StripTag(ptr), root), root)
+                        .value();
   uintptr_t end = start + incomplete_bucket->get_bytes_per_span();
 
   std::string proc_maps;
@@ -6799,7 +6799,7 @@ TEST_P(PartitionAllocTest, ReservationOffset) {
   // For normal buckets_, offset should be kOffsetTagNormalBuckets.
   void* ptr = allocator.root()->Alloc(kTestAllocSize, type_name);
   EXPECT_TRUE(ptr);
-  uintptr_t address = UntagPtr(ptr);
+  UntaggedAddr address = tagging::StripTag(ptr);
   EXPECT_EQ(kOffsetTagNormalBuckets,
             *table.GetOffsetPointerForTesting(address));
   allocator.root()->Free(ptr);
@@ -6809,7 +6809,7 @@ TEST_P(PartitionAllocTest, ReservationOffset) {
   ASSERT_GT(large_size, BucketIndexLookup::kMaxBucketSize);
   ptr = allocator.root()->Alloc(large_size, type_name);
   EXPECT_TRUE(ptr);
-  address = UntagPtr(ptr);
+  address = tagging::StripTag(ptr);
   EXPECT_EQ(0U, *table.GetOffsetPointerForTesting(address));
   EXPECT_EQ(1U, *table.GetOffsetPointerForTesting(address + kSuperPageSize));
   EXPECT_EQ(2U,
@@ -6855,20 +6855,21 @@ TEST_P(PartitionAllocTest, GetReservationStart) {
   ASSERT_GT(large_size, BucketIndexLookup::kMaxBucketSize);
   void* ptr = allocator.root()->Alloc(large_size, type_name);
   EXPECT_TRUE(ptr);
-  uintptr_t slot_start = SlotStart::Unchecked(ptr).Untag().value();
-  uintptr_t reservation_start = slot_start - PartitionPageSize();
+  UntaggedSlotStart slot_start = SlotStart::Unchecked(ptr).Untag();
+  uintptr_t reservation_start = slot_start.value() - PartitionPageSize();
   EXPECT_EQ(0U, reservation_start & DirectMapAllocationGranularityOffsetMask());
 
   ReservationOffsetTable table = allocator.root()->GetReservationOffsetTable();
 
-  uintptr_t address = UntagPtr(ptr);
-  for (uintptr_t a = address; a < address + large_size; ++a) {
-    uintptr_t address2 =
-        table.GetDirectMapReservationStart(a) + PartitionPageSize();
-    EXPECT_EQ(slot_start, address2);
+  UntaggedAddr address = tagging::StripTag(ptr);
+  for (size_t delta = 0; delta < large_size; ++delta) {
+    uintptr_t address2 = table.GetDirectMapReservationStart(address + delta) +
+                         PartitionPageSize();
+    EXPECT_EQ(slot_start.value(), address2);
   }
 
-  EXPECT_EQ(reservation_start, table.GetDirectMapReservationStart(slot_start));
+  EXPECT_EQ(reservation_start,
+            table.GetDirectMapReservationStart(slot_start.AsUntaggedAddr()));
 
   allocator.root()->Free(ptr);
 }
@@ -6914,8 +6915,8 @@ TEST_P(PartitionAllocTest, CheckReservationType) {
   ReservationOffsetTable table = allocator.root()->GetReservationOffsetTable();
   void* ptr = allocator.root()->Alloc(kTestAllocSize, type_name);
   EXPECT_TRUE(ptr);
-  uintptr_t address = UntagPtr(ptr);
-  uintptr_t address_to_check = address;
+  UntaggedAddr address = tagging::StripTag(ptr);
+  UntaggedAddr address_to_check = address;
   EXPECT_FALSE(table.IsReservationStart(address_to_check));
   EXPECT_TRUE(
       IsManagedByNormalBucketsForTesting(address_to_check, allocator.root()));
@@ -6923,7 +6924,7 @@ TEST_P(PartitionAllocTest, CheckReservationType) {
       IsManagedByDirectMapForTesting(address_to_check, allocator.root()));
   EXPECT_TRUE(IsManagedByNormalBucketsOrDirectMapForTesting(address_to_check,
                                                             allocator.root()));
-  address_to_check = address + kTestAllocSize - 1;
+  address_to_check = address + (kTestAllocSize - 1);
   EXPECT_FALSE(table.IsReservationStart(address_to_check));
   EXPECT_TRUE(
       IsManagedByNormalBucketsForTesting(address_to_check, allocator.root()));
@@ -6931,8 +6932,9 @@ TEST_P(PartitionAllocTest, CheckReservationType) {
       IsManagedByDirectMapForTesting(address_to_check, allocator.root()));
   EXPECT_TRUE(IsManagedByNormalBucketsOrDirectMapForTesting(address_to_check,
                                                             allocator.root()));
-  address_to_check =
-      partition_alloc::internal::base::bits::AlignDown(address, kSuperPageSize);
+  address_to_check = UntaggedAddr::FromUntaggedValue(
+      partition_alloc::internal::base::bits::AlignDown(address.value(),
+                                                       kSuperPageSize));
   EXPECT_TRUE(table.IsReservationStart(address_to_check));
   EXPECT_TRUE(
       IsManagedByNormalBucketsForTesting(address_to_check, allocator.root()));
@@ -6942,8 +6944,9 @@ TEST_P(PartitionAllocTest, CheckReservationType) {
                                                             allocator.root()));
   allocator.root()->Free(ptr);
   // Freeing keeps a normal-bucket super page in memory.
-  address_to_check =
-      partition_alloc::internal::base::bits::AlignDown(address, kSuperPageSize);
+  address_to_check = UntaggedAddr::FromUntaggedValue(
+      partition_alloc::internal::base::bits::AlignDown(address.value(),
+                                                       kSuperPageSize));
   EXPECT_TRUE(table.IsReservationStart(address_to_check));
   EXPECT_TRUE(
       IsManagedByNormalBucketsForTesting(address_to_check, allocator.root()));
@@ -6956,7 +6959,7 @@ TEST_P(PartitionAllocTest, CheckReservationType) {
   ASSERT_GT(large_size, BucketIndexLookup::kMaxBucketSize);
   ptr = allocator.root()->Alloc(large_size, type_name);
   EXPECT_TRUE(ptr);
-  address = UntagPtr(ptr);
+  address = tagging::StripTag(ptr);
   address_to_check = address;
   EXPECT_FALSE(table.IsReservationStart(address_to_check));
   EXPECT_FALSE(
@@ -6965,8 +6968,9 @@ TEST_P(PartitionAllocTest, CheckReservationType) {
       IsManagedByDirectMapForTesting(address_to_check, allocator.root()));
   EXPECT_TRUE(IsManagedByNormalBucketsOrDirectMapForTesting(address_to_check,
                                                             allocator.root()));
-  address_to_check =
-      partition_alloc::internal::base::bits::AlignUp(address, kSuperPageSize);
+  address_to_check = UntaggedAddr::FromUntaggedValue(
+      partition_alloc::internal::base::bits::AlignUp(address.value(),
+                                                     kSuperPageSize));
   EXPECT_FALSE(table.IsReservationStart(address_to_check));
   EXPECT_FALSE(
       IsManagedByNormalBucketsForTesting(address_to_check, allocator.root()));
@@ -6974,7 +6978,7 @@ TEST_P(PartitionAllocTest, CheckReservationType) {
       IsManagedByDirectMapForTesting(address_to_check, allocator.root()));
   EXPECT_TRUE(IsManagedByNormalBucketsOrDirectMapForTesting(address_to_check,
                                                             allocator.root()));
-  address_to_check = address + large_size - 1;
+  address_to_check = address + (large_size - 1);
   EXPECT_FALSE(table.IsReservationStart(address_to_check));
   EXPECT_FALSE(
       IsManagedByNormalBucketsForTesting(address_to_check, allocator.root()));
@@ -6982,8 +6986,9 @@ TEST_P(PartitionAllocTest, CheckReservationType) {
       IsManagedByDirectMapForTesting(address_to_check, allocator.root()));
   EXPECT_TRUE(IsManagedByNormalBucketsOrDirectMapForTesting(address_to_check,
                                                             allocator.root()));
-  address_to_check =
-      partition_alloc::internal::base::bits::AlignDown(address, kSuperPageSize);
+  address_to_check = UntaggedAddr::FromUntaggedValue(
+      partition_alloc::internal::base::bits::AlignDown(address.value(),
+                                                       kSuperPageSize));
   EXPECT_TRUE(table.IsReservationStart(address_to_check));
   EXPECT_FALSE(
       IsManagedByNormalBucketsForTesting(address_to_check, allocator.root()));
@@ -6993,8 +6998,9 @@ TEST_P(PartitionAllocTest, CheckReservationType) {
                                                             allocator.root()));
   allocator.root()->Free(ptr);
   // Freeing releases direct-map super pages.
-  address_to_check =
-      partition_alloc::internal::base::bits::AlignDown(address, kSuperPageSize);
+  address_to_check = UntaggedAddr::FromUntaggedValue(
+      partition_alloc::internal::base::bits::AlignDown(address.value(),
+                                                       kSuperPageSize));
 
   EXPECT_FALSE(
       IsManagedByNormalBucketsForTesting(address_to_check, allocator.root()));
@@ -7031,14 +7037,14 @@ TEST_P(PartitionAllocTest, IsAlwaysDirectMapped) {
 
     void* ptr = allocator.root()->Alloc(size, type_name);
     ASSERT_TRUE(ptr);
-    EXPECT_TRUE(
-        IsManagedByDirectMapForTesting(UntagPtr(ptr), allocator.root()));
+    EXPECT_TRUE(IsManagedByDirectMapForTesting(tagging::StripTag(ptr),
+                                               allocator.root()));
     allocator.root()->Free(ptr);
 
     ptr = allocator.root()->AlignedAlloc(64, size);
     ASSERT_TRUE(ptr);
-    EXPECT_TRUE(
-        IsManagedByDirectMapForTesting(UntagPtr(ptr), allocator.root()));
+    EXPECT_TRUE(IsManagedByDirectMapForTesting(tagging::StripTag(ptr),
+                                               allocator.root()));
     allocator.root()->Free(ptr);
   }
 }

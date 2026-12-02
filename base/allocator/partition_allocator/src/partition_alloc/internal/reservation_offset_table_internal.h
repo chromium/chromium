@@ -71,12 +71,10 @@ ReservationOffsetTable::Get(pool_handle handle) {
 }
 
 PA_ALWAYS_INLINE ReservationOffsetTable
-ReservationOffsetTable::Get(uintptr_t address) {
+ReservationOffsetTable::Get(tagging::UntaggedAddr address) {
 #if PA_BUILDFLAG(HAS_64_BIT_POINTERS)
   return ReservationOffsetTable::Get(
-      PartitionAddressSpace::GetPoolInfo(
-          tagging::UntaggedAddr::FromUntaggedValue(address))
-          .handle);
+      PartitionAddressSpace::GetPoolInfo(address).handle);
 #else
   return ReservationOffsetTable(reservation_offset_table_);
 #endif  // PA_BUILDFLAG(HAS_64_BIT_POINTERS)
@@ -91,7 +89,8 @@ PA_ALWAYS_INLINE void ReservationOffsetTable::SetNotAllocatedTag(
     size_t reservation_size) const {
   PA_DCHECK((reservation_start & kSuperPageOffsetMask) == 0);
   PA_DCHECK(reservation_size > 0);
-  uint16_t* offset_ptr = GetOffsetPointer(reservation_start);
+  uint16_t* offset_ptr = GetOffsetPointer(
+      tagging::UntaggedAddr::FromUntaggedValue(reservation_start));
 
   PA_DCHECK((reservation_size - 1) >> kSuperPageShift <=
             std::numeric_limits<uint16_t>::max());
@@ -108,7 +107,8 @@ PA_ALWAYS_INLINE void ReservationOffsetTable::SetNotAllocatedTag(
 PA_ALWAYS_INLINE void ReservationOffsetTable::SetNormalBucketsTag(
     uintptr_t reservation_start) const {
   PA_DCHECK((reservation_start & kSuperPageOffsetMask) == 0);
-  *GetOffsetPointer(reservation_start) = kOffsetTagNormalBuckets;
+  *GetOffsetPointer(tagging::UntaggedAddr::FromUntaggedValue(
+      reservation_start)) = kOffsetTagNormalBuckets;
 }
 
 PA_ALWAYS_INLINE void ReservationOffsetTable::SetDirectMapReservationStart(
@@ -116,7 +116,8 @@ PA_ALWAYS_INLINE void ReservationOffsetTable::SetDirectMapReservationStart(
     size_t reservation_size) const {
   PA_DCHECK((reservation_start & kSuperPageOffsetMask) == 0);
   PA_DCHECK(reservation_size > 0);
-  uint16_t* offset_ptr = GetOffsetPointer(reservation_start);
+  uint16_t* offset_ptr = GetOffsetPointer(
+      tagging::UntaggedAddr::FromUntaggedValue(reservation_start));
 
   PA_DCHECK((reservation_size - 1) >> kSuperPageShift <=
             std::numeric_limits<uint16_t>::max());
@@ -134,28 +135,29 @@ PA_ALWAYS_INLINE void ReservationOffsetTable::SetDirectMapReservationStart(
 // If the given address doesn't point to direct-map allocated memory,
 // returns 0.
 PA_ALWAYS_INLINE uintptr_t ReservationOffsetTable::GetDirectMapReservationStart(
-    uintptr_t address,
+    tagging::UntaggedAddr address,
     uint16_t* offset_ptr) const {
   PA_DCHECK(*offset_ptr != kOffsetTagNotAllocated);
   if (*offset_ptr == kOffsetTagNormalBuckets) {
     return 0;
   }
   uintptr_t reservation_start =
-      (address & kSuperPageBaseMask) -
+      (address.value() & kSuperPageBaseMask) -
       (static_cast<size_t>(*offset_ptr) << kSuperPageShift);
 
 #if PA_BUILDFLAG(DCHECKS_ARE_ON)
 #if PA_BUILDFLAG(HAS_64_BIT_POINTERS)
   PA_DCHECK(offset_lookup_.Includes(reservation_start));
 #endif  // PA_BUILDFLAG(HAS_64_BIT_POINTERS)
-  PA_DCHECK(*GetOffsetPointer(reservation_start) == 0);
+  PA_DCHECK(*GetOffsetPointer(tagging::UntaggedAddr::FromUntaggedValue(
+                reservation_start)) == 0);
 #endif  // PA_BUILDFLAG(DCHECKS_ARE_ON)
 
   return reservation_start;
 }
 
-PA_ALWAYS_INLINE uintptr_t
-ReservationOffsetTable::GetDirectMapReservationStart(uintptr_t address) const {
+PA_ALWAYS_INLINE uintptr_t ReservationOffsetTable::GetDirectMapReservationStart(
+    tagging::UntaggedAddr address) const {
   uint16_t* offset_ptr = GetOffsetPointer(address);
   return GetDirectMapReservationStart(address, offset_ptr);
 }
@@ -164,23 +166,23 @@ ReservationOffsetTable::GetDirectMapReservationStart(uintptr_t address) const {
 // reservation, i.e. either a normal bucket super page, or the first super
 // page of direct map. |address| must belong to an allocated super page.
 PA_ALWAYS_INLINE bool ReservationOffsetTable::IsReservationStart(
-    uintptr_t address) const {
+    tagging::UntaggedAddr address) const {
   uint16_t* offset_ptr = GetOffsetPointer(address);
   PA_DCHECK(*offset_ptr != kOffsetTagNotAllocated);
   return ((*offset_ptr == kOffsetTagNormalBuckets) || (*offset_ptr == 0)) &&
-         (address % kSuperPageSize == 0);
+         (address.value() % kSuperPageSize == 0);
 }
 
 // Returns true if |address| belongs to a normal bucket super page.
 PA_ALWAYS_INLINE bool ReservationOffsetTable::IsManagedByNormalBuckets(
-    uintptr_t address) const {
+    tagging::UntaggedAddr address) const {
   uint16_t* offset_ptr = GetOffsetPointer(address);
   return *offset_ptr == kOffsetTagNormalBuckets;
 }
 
 // Returns true if |address| belongs to a direct map region.
 PA_ALWAYS_INLINE bool ReservationOffsetTable::IsManagedByDirectMap(
-    uintptr_t address) const {
+    tagging::UntaggedAddr address) const {
   uint16_t* offset_ptr = GetOffsetPointer(address);
   return *offset_ptr != kOffsetTagNormalBuckets &&
          *offset_ptr != kOffsetTagNotAllocated;
@@ -190,13 +192,13 @@ PA_ALWAYS_INLINE bool ReservationOffsetTable::IsManagedByDirectMap(
 // map region, i.e. belongs to an allocated super page.
 PA_ALWAYS_INLINE bool
 ReservationOffsetTable::IsManagedByNormalBucketsOrDirectMap(
-    uintptr_t address) const {
+    tagging::UntaggedAddr address) const {
   uint16_t* offset_ptr = GetOffsetPointer(address);
   return *offset_ptr != kOffsetTagNotAllocated;
 }
 
 PA_ALWAYS_INLINE ReservationOffsetTableAddressInfo
-ReservationOffsetTable::GetAddressInfo(uintptr_t address) const {
+ReservationOffsetTable::GetAddressInfo(tagging::UntaggedAddr address) const {
   uint16_t* offset_ptr = GetOffsetPointer(address);
   switch (*offset_ptr) {
     case kOffsetTagNotAllocated:
@@ -210,16 +212,17 @@ ReservationOffsetTable::GetAddressInfo(uintptr_t address) const {
 }
 
 PA_ALWAYS_INLINE uint16_t* ReservationOffsetTable::GetOffsetPointerForTesting(
-    uintptr_t address) const {
+    tagging::UntaggedAddr address) const {
   return GetOffsetPointer(address);
 }
 
 PA_ALWAYS_INLINE uint16_t* ReservationOffsetTable::GetOffsetPointer(
-    uintptr_t address) const {
+    tagging::UntaggedAddr address) const {
 #if PA_BUILDFLAG(HAS_64_BIT_POINTERS)
-  size_t table_index = offset_lookup_.GetOffset(address) >> kSuperPageShift;
+  size_t table_index =
+      offset_lookup_.GetOffset(address.value()) >> kSuperPageShift;
 #else
-  size_t table_index = address >> kSuperPageShift;
+  size_t table_index = address.value() >> kSuperPageShift;
 #endif  // PA_BUILDFLAG(HAS_64_BIT_POINTERS)
   uint16_t* offset_ptr = &PA_UNSAFE_TODO(table_begin_[table_index]);
 #if PA_BUILDFLAG(DCHECKS_ARE_ON)

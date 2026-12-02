@@ -73,8 +73,9 @@ PA_ALWAYS_INLINE void DebugMemset(void* ptr, int value, size_t size) {
 }
 #endif  // PA_BUILDFLAG(EXPENSIVE_DCHECKS_ARE_ON)
 
-PA_ALWAYS_INLINE uintptr_t ObjectInnerPtr2Addr(const void* ptr) {
-  return UntagPtr(ptr);
+[[nodiscard]] PA_ALWAYS_INLINE tagging::UntaggedAddr ObjectInnerPtr2Addr(
+    const void* ptr) {
+  return tagging::StripTag(ptr);
 }
 
 // In order to resolve circular dependencies, define template method:

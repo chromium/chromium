@@ -545,8 +545,7 @@ PartitionRoot::GetRootFromAddressInFirstSuperpage(void* object) {
   // *parallel* ones:
   // 1. object -> root
   // 2. object -> slot_span (inside FreeInline)
-  uintptr_t object_addr = SlotStart::Unchecked(object).Untag().value();
-  return FromAddrInFirstSuperpage(object_addr);
+  return FromAddrInFirstSuperpage(tagging::StripTag(object));
 }
 
 // static
@@ -590,7 +589,7 @@ PartitionRoot::GetSlotStartAndSlotSpanFromAddress(void* object) {
   SlotStart slot_start = SlotStart::Unchecked(object);
 #endif
   SlotSpanMetadata* slot_span =
-      SlotSpanMetadata::FromAddr(slot_start.Untag().value(), this);
+      SlotSpanMetadata::FromAddr(slot_start.Untag().AsUntaggedAddr(), this);
   PA_DCHECK(PartitionRoot::FromSlotSpanMetadata(slot_span) == this);
 
   return {slot_start, slot_span};
@@ -1020,11 +1019,13 @@ PA_ALWAYS_INLINE PartitionRoot* PartitionRoot::FromSlotSpanMetadata(
 
 PA_ALWAYS_INLINE PartitionRoot* PartitionRoot::FromFirstSuperPage(
     uintptr_t super_page) {
-  PA_DCHECK(internal::ReservationOffsetTable::Get(super_page)
-                .IsReservationStart(super_page));
+  const auto super_page_addr =
+      tagging::UntaggedAddr::FromUntaggedValue(super_page);
+  PA_DCHECK(internal::ReservationOffsetTable::Get(super_page_addr)
+                .IsReservationStart(super_page_addr));
   // Slow
-  const std::ptrdiff_t offset = internal::GetMetadataOffsetFromAddr(
-      tagging::UntaggedAddr::FromUntaggedValue(super_page));
+  const std::ptrdiff_t offset =
+      internal::GetMetadataOffsetFromAddr(super_page_addr);
   auto* extent_entry = internal::PartitionSuperPageToExtent(super_page, offset);
   PartitionRoot* root = extent_entry->root;
   PA_DCHECK(root->inverted_self_ == ~reinterpret_cast<uintptr_t>(root));
@@ -1032,10 +1033,12 @@ PA_ALWAYS_INLINE PartitionRoot* PartitionRoot::FromFirstSuperPage(
 }
 
 PA_ALWAYS_INLINE PartitionRoot* PartitionRoot::FromAddrInFirstSuperpage(
-    uintptr_t address) {
-  uintptr_t super_page = address & internal::kSuperPageBaseMask;
-  PA_DCHECK(internal::ReservationOffsetTable::Get(super_page)
-                .IsReservationStart(super_page));
+    tagging::UntaggedAddr address) {
+  uintptr_t super_page = address.value() & internal::kSuperPageBaseMask;
+  const auto super_page_addr =
+      tagging::UntaggedAddr::FromUntaggedValue(super_page);
+  PA_DCHECK(internal::ReservationOffsetTable::Get(super_page_addr)
+                .IsReservationStart(super_page_addr));
   return FromFirstSuperPage(super_page);
 }
 
@@ -1181,7 +1184,6 @@ bool PartitionRoot::TryRecommitSystemPagesForDataLocked(
   return TryRecommitSystemPagesForDataInternal<true>(
       address, length, accessibility_disposition, request_tagging);
 }
-
 // Returns the page configuration to use when mapping slot spans for a given
 // partition root. ReadWriteTagged is used on MTE-enabled systems for
 // PartitionRoots supporting it.

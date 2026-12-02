@@ -19,14 +19,15 @@ namespace partition_alloc {
 namespace {
 
 PA_ALWAYS_INLINE
-internal::SlotSpanMetadata* CheckIsSlotStart(uintptr_t untagged_slot_start,
-                                             const PartitionRoot* root) {
-  auto* slot_span_metadata =
-      internal::SlotSpanMetadata::FromAddr(untagged_slot_start, root);
+internal::SlotSpanMetadata* CheckIsSlotStart(
+    UntaggedSlotStart untagged_slot_start,
+    const PartitionRoot* root) {
+  auto* slot_span_metadata = internal::SlotSpanMetadata::FromAddr(
+      untagged_slot_start.AsUntaggedAddr(), root);
   uintptr_t slot_span =
       internal::SlotSpanMetadata::ToSlotSpanStart(slot_span_metadata, root)
           .value();
-  size_t offset_in_slot_span = untagged_slot_start - slot_span;
+  size_t offset_in_slot_span = untagged_slot_start.value() - slot_span;
   auto* bucket = slot_span_metadata->bucket;
   if (offset_in_slot_span <= BucketIndexLookup::kMaxBucketSize &&
       bucket->slot_size <= BucketIndexLookup::kMaxBucketSize) [[likely]] {
@@ -41,8 +42,7 @@ internal::SlotSpanMetadata* CheckIsSlotStart(uintptr_t untagged_slot_start,
 }  // namespace
 
 void SlotStart::Check(const PartitionRoot* root) const {
-  [[maybe_unused]] auto* slot_span_metadata =
-      CheckIsSlotStart(Untag().value(), root);
+  [[maybe_unused]] auto* slot_span_metadata = CheckIsSlotStart(Untag(), root);
 #if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
   const PartitionRoot* actual_root =
       root ? root : PartitionRoot::FromSlotSpanMetadata(slot_span_metadata);
@@ -67,7 +67,7 @@ void SlotStart::Check(const PartitionRoot* root) const {
 }
 
 void UntaggedSlotStart::Check(const PartitionRoot* root) const {
-  CheckIsSlotStart(addr_.value(), root);
+  CheckIsSlotStart(*this, root);
 }
 
 }  // namespace partition_alloc

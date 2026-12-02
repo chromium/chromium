@@ -119,15 +119,14 @@ template struct RawPtrBackupRefImpl</*AllowDangling=*/true>;
 void CheckThatAddressIsntWithinFirstPartitionPage(
     partition_alloc::tagging::UntaggedAddr address) {
   auto reservation_offset_table =
-      partition_alloc::internal::ReservationOffsetTable::Get(address.value());
-  if (reservation_offset_table.IsManagedByDirectMap(address.value())) {
+      partition_alloc::internal::ReservationOffsetTable::Get(address);
+  if (reservation_offset_table.IsManagedByDirectMap(address)) {
     uintptr_t reservation_start =
-        reservation_offset_table.GetDirectMapReservationStart(address.value());
+        reservation_offset_table.GetDirectMapReservationStart(address);
     PA_BASE_CHECK(address.value() - reservation_start >=
                   partition_alloc::PartitionPageSize());
   } else {
-    PA_BASE_CHECK(
-        reservation_offset_table.IsManagedByNormalBuckets(address.value()));
+    PA_BASE_CHECK(reservation_offset_table.IsManagedByNormalBuckets(address));
     PA_BASE_CHECK(address.value() % partition_alloc::internal::kSuperPageSize >=
                   partition_alloc::PartitionPageSize());
   }

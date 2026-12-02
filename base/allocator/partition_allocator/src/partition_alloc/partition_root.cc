@@ -1206,8 +1206,9 @@ bool PartitionRoot::TryReallocInPlaceForDirectMap(
   // Slot-span metadata isn't MTE-tagged.
   // Metadata may not be placed inside GigaCage.
   PA_DCHECK(GetReservationOffsetTable().IsManagedByDirectMap(
-      internal::PartitionMetadataPageToSuperPage(
-          reinterpret_cast<uintptr_t>(slot_span), MetadataOffset())));
+      tagging::UntaggedAddr::FromUntaggedValue(
+          internal::PartitionMetadataPageToSuperPage(
+              reinterpret_cast<uintptr_t>(slot_span), MetadataOffset()))));
 #endif
 
   size_t raw_size = AdjustSizeForExtrasAdd(requested_size);
@@ -1270,7 +1271,8 @@ bool PartitionRoot::TryReallocInPlaceForDirectMap(
 #if PA_BUILDFLAG(DCHECKS_ARE_ON)
   uintptr_t reservation_start =
       slot_span_start.value() & internal::kSuperPageBaseMask;
-  PA_DCHECK(GetReservationOffsetTable().IsReservationStart(reservation_start));
+  PA_DCHECK(GetReservationOffsetTable().IsReservationStart(
+      tagging::UntaggedAddr::FromUntaggedValue(reservation_start)));
   PA_DCHECK(slot_span_start.value() + available_reservation_size ==
             reservation_start + current_reservation_size -
                 GetDirectMapMetadataAndGuardPagesSize() +
@@ -1353,8 +1355,8 @@ bool PartitionRoot::TryReallocInPlaceForNormalBuckets(
     internal::SlotSpanMetadata* slot_span,
     size_t new_size) {
   auto slot_start = SlotStart::Unchecked(object).Untag();
-  PA_DCHECK(
-      GetReservationOffsetTable().IsManagedByNormalBuckets(slot_start.value()));
+  PA_DCHECK(GetReservationOffsetTable().IsManagedByNormalBuckets(
+      slot_start.AsUntaggedAddr()));
 
   // TODO: note that tcmalloc will "ignore" a downsizing realloc() unless the
   // new size is a significant percentage smaller. We could do the same if we
@@ -1462,7 +1464,7 @@ namespace {
 // reads its usable size from its metadata.
 PA_ALWAYS_INLINE size_t GetExternalUsableSizeFromMetadata(const void* ptr) {
   const std::ptrdiff_t offset =
-      internal::GetMetadataOffsetFromAddr(tagging::StripTag(ptr));
+      internal::GetMetadataOffsetFromAddr(internal::ObjectInnerPtr2Addr(ptr));
   auto* slot_span =
       PartitionRoot::SlotSpanMetadata::FromObjectInnerPtr(ptr, offset);
   auto* root = PartitionRoot::FromSlotSpanMetadata(slot_span);
@@ -1472,7 +1474,7 @@ PA_ALWAYS_INLINE size_t GetExternalUsableSizeFromMetadata(const void* ptr) {
     const tagging::UntaggedAddr address = tagging::StripTag(ptr);
     const auto reservation_info = internal::ReservationOffsetTable::Get(
                                       internal::pool_handle::kBRPPoolHandle)
-                                      .GetAddressInfo(address.value());
+                                      .GetAddressInfo(address);
     const auto slot_address_and_size =
         partition_alloc::SlotAddressAndSize::From(
             address, internal::pool_handle::kBRPPoolHandle, reservation_info,
@@ -2076,7 +2078,7 @@ PartitionRoot::GetSlotSizeForTesting(const void* object) const {
 
 // static
 PA_NOINLINE PartitionRoot* PartitionRoot::GetRootFromAddress(void* object) {
-  uintptr_t address = reinterpret_cast<uintptr_t>(UntagPtr(object));
+  const tagging::UntaggedAddr address = tagging::StripTag(object);
   if (!IsManagedByPartitionAlloc(address)) {
     // No PartitionRoot because the `object` is not managed by PartitionAlloc.
     return nullptr;

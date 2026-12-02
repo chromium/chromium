@@ -102,13 +102,13 @@ PtrPosWithinAlloc IsPtrWithinSameAllocInBRPPool(
   internal::DCheckIfManagedByPartitionAllocBRPPool(orig_address);
   PA_DCHECK(internal::ReservationOffsetTable::Get(
                 internal::pool_handle::kBRPPoolHandle)
-                .IsManagedByNormalBucketsOrDirectMap(orig_address.value()));
+                .IsManagedByNormalBucketsOrDirectMap(orig_address));
 
   return IsPtrWithinSameAlloc(orig_address, test_address.value(), type_size,
                               internal::pool_handle::kBRPPoolHandle,
                               internal::ReservationOffsetTable::Get(
                                   internal::pool_handle::kBRPPoolHandle)
-                                  .GetAddressInfo(orig_address.value()));
+                                  .GetAddressInfo(orig_address));
 }
 
 bool IsExtentOutOfBounds(const void* ptr,
@@ -127,7 +127,7 @@ bool IsExtentOutOfBounds(const void* ptr,
   const auto pool = partition_alloc::internal::GetPool(address);
   auto reservation_offset_table =
       partition_alloc::internal::ReservationOffsetTable::Get(pool);
-  auto offset_info = reservation_offset_table.GetAddressInfo(address.value());
+  auto offset_info = reservation_offset_table.GetAddressInfo(address);
   if (offset_info.GetType() ==
       internal::ReservationOffsetTableAddressInfo::kNotAllocated) [[unlikely]] {
     return false;

@@ -2,7 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-
 #ifndef PARTITION_ALLOC_PARTITION_PAGE_H_
 #define PARTITION_ALLOC_PARTITION_PAGE_H_
 
@@ -137,12 +136,13 @@ struct SlotSpanMetadata {
       const SlotSpanMetadata* slot_span,
       [[maybe_unused]] std::ptrdiff_t offset);
 
-  PA_ALWAYS_INLINE static SlotSpanMetadata* FromAddr(uintptr_t address);
   PA_ALWAYS_INLINE static SlotSpanMetadata* FromAddr(
-      uintptr_t address,
+      tagging::UntaggedAddr address);
+  PA_ALWAYS_INLINE static SlotSpanMetadata* FromAddr(
+      tagging::UntaggedAddr address,
       [[maybe_unused]] const PartitionRoot* root);
   PA_ALWAYS_INLINE static SlotSpanMetadata* FromAddr(
-      uintptr_t address,
+      tagging::UntaggedAddr address,
       [[maybe_unused]] std::ptrdiff_t offset);
 
   PA_ALWAYS_INLINE static SlotSpanMetadata* FromSlotStart(
@@ -155,10 +155,10 @@ struct SlotSpanMetadata {
       [[maybe_unused]] std::ptrdiff_t offset);
 
   PA_ALWAYS_INLINE static SlotSpanMetadata* FromObjectInnerAddr(
-      uintptr_t address,
+      tagging::UntaggedAddr address,
       [[maybe_unused]] const PartitionRoot* root);
   PA_ALWAYS_INLINE static SlotSpanMetadata* FromObjectInnerAddr(
-      uintptr_t address,
+      tagging::UntaggedAddr address,
       [[maybe_unused]] std::ptrdiff_t offset);
   PA_ALWAYS_INLINE static SlotSpanMetadata* FromObjectInnerPtr(
       const void* ptr,
@@ -268,7 +268,6 @@ struct SlotSpanMetadata {
 static_assert(sizeof(SlotSpanMetadata) <= kPageMetadataSize,
               "SlotSpanMetadata must fit into a Page Metadata slot.");
 
-
 // Metadata of a non-first partition page in a slot span.
 struct SubsequentPageMetadata {
  private:
@@ -337,10 +336,10 @@ struct PartitionPageMetadata {
   bool has_valid_span_after_this : 1;
 
   PA_ALWAYS_INLINE static PartitionPageMetadata* FromAddr(
-      uintptr_t address,
+      tagging::UntaggedAddr address,
       [[maybe_unused]] const PartitionRoot* root);
   PA_ALWAYS_INLINE static PartitionPageMetadata* FromAddr(
-      uintptr_t address,
+      tagging::UntaggedAddr address,
       [[maybe_unused]] std::ptrdiff_t offet);
 };
 #pragma pack(pop)
@@ -363,7 +362,6 @@ static_assert(offsetof(PartitionPageMetadata, subsequent_page_metadata) == 0,
 #if defined(__clang__) || defined(__GNUC__)
 #pragma GCC diagnostic pop
 #endif
-
 
 }  // namespace partition_alloc::internal
 

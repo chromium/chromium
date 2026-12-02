@@ -343,7 +343,8 @@ SlotSpanMetadata* PartitionDirectMap(PartitionRoot* root,
 
     PartitionPageMetadata* first_page_metadata = PA_UNSAFE_TODO(
         reinterpret_cast<PartitionPageMetadata*>(super_page_extent) + 1);
-    page_metadata = PartitionPageMetadata::FromAddr(slot_start.value(), root);
+    page_metadata =
+        PartitionPageMetadata::FromAddr(slot_start.AsUntaggedAddr(), root);
     // |first_page_metadata| and |page_metadata| may be equal, if there is no
     // alignment padding.
     if (page_metadata != first_page_metadata) {
@@ -642,10 +643,12 @@ PA_ALWAYS_INLINE SlotSpanMetadata* PartitionBucket::AllocNewSlotSpan(
              root->next_partition_page_end_);
   }
 
-  auto* gap_start_page =
-      PartitionPageMetadata::FromAddr(root->next_partition_page_, root);
-  auto* gap_end_page =
-      PartitionPageMetadata::FromAddr(adjusted_next_partition_page, root);
+  auto* gap_start_page = PartitionPageMetadata::FromAddr(
+      tagging::UntaggedAddr::FromUntaggedValue(root->next_partition_page_),
+      root);
+  auto* gap_end_page = PartitionPageMetadata::FromAddr(
+      tagging::UntaggedAddr::FromUntaggedValue(adjusted_next_partition_page),
+      root);
   for (auto* page = gap_start_page; page < gap_end_page;
        PA_UNSAFE_TODO(++page)) {
     PA_DCHECK(!page->is_valid);

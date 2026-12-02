@@ -151,7 +151,8 @@ class PA_COMPONENT_EXPORT(PARTITION_ALLOC) ReservationOffsetTable {
 
   PA_ALWAYS_INLINE static ReservationOffsetTable Get(pool_handle handle);
 
-  PA_ALWAYS_INLINE static ReservationOffsetTable Get(uintptr_t address);
+  PA_ALWAYS_INLINE static ReservationOffsetTable Get(
+      tagging::UntaggedAddr address);
 
   PA_ALWAYS_INLINE void* GetData() const;
 
@@ -167,17 +168,19 @@ class PA_COMPONENT_EXPORT(PARTITION_ALLOC) ReservationOffsetTable {
   // If the given address doesn't point to direct-map allocated memory,
   // returns 0.
   PA_ALWAYS_INLINE uintptr_t
-  GetDirectMapReservationStart(uintptr_t address) const;
+  GetDirectMapReservationStart(tagging::UntaggedAddr address) const;
 
   // Returns true if |address| is the beginning of the first super page of a
   // reservation, i.e. either a normal bucket super page, or the first super
   // page of direct map. |address| must belong to an allocated super page.
-  PA_ALWAYS_INLINE bool IsReservationStart(uintptr_t address) const;
+  PA_ALWAYS_INLINE bool IsReservationStart(tagging::UntaggedAddr address) const;
   // Returns true if |address| belongs to a normal bucket super page.
-  PA_ALWAYS_INLINE bool IsManagedByNormalBuckets(uintptr_t address) const;
+  PA_ALWAYS_INLINE bool IsManagedByNormalBuckets(
+      tagging::UntaggedAddr address) const;
 
   // Returns true if |address| belongs to a direct map region.
-  PA_ALWAYS_INLINE bool IsManagedByDirectMap(uintptr_t address) const;
+  PA_ALWAYS_INLINE bool IsManagedByDirectMap(
+      tagging::UntaggedAddr address) const;
 
   // Precondition: Requires |address| be managed by partitionAlloc.
   // Returns a wrapper around the type (access with GetType()) of the allocation
@@ -185,21 +188,23 @@ class PA_COMPONENT_EXPORT(PARTITION_ALLOC) ReservationOffsetTable {
   // the wrapper also stores the direct-map reservation start address as well
   // (access with GetDirectMapReservationStart()).
   PA_ALWAYS_INLINE ReservationOffsetTableAddressInfo
-  GetAddressInfo(uintptr_t address) const;
+  GetAddressInfo(tagging::UntaggedAddr address) const;
 
   // Returns true if |address| belongs to a normal bucket super page or a direct
   // map region, i.e. belongs to an allocated super page.
   PA_ALWAYS_INLINE bool IsManagedByNormalBucketsOrDirectMap(
-      uintptr_t address) const;
+      tagging::UntaggedAddr address) const;
 
   PA_ALWAYS_INLINE uint16_t* GetOffsetPointerForTesting(
-      uintptr_t address) const;
+      tagging::UntaggedAddr address) const;
 
  private:
-  PA_ALWAYS_INLINE uint16_t* GetOffsetPointer(uintptr_t address) const;
+  PA_ALWAYS_INLINE uint16_t* GetOffsetPointer(
+      tagging::UntaggedAddr address) const;
 
   PA_ALWAYS_INLINE uintptr_t
-  GetDirectMapReservationStart(uintptr_t address, uint16_t* offset_ptr) const;
+  GetDirectMapReservationStart(tagging::UntaggedAddr address,
+                               uint16_t* offset_ptr) const;
 
   uint16_t* table_begin_ = nullptr;
 #if PA_BUILDFLAG(DCHECKS_ARE_ON)

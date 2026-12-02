@@ -426,7 +426,7 @@ class alignas(internal::kPartitionCachelineSize)
   PA_ALWAYS_INLINE static PartitionRoot* FromFirstSuperPage(
       uintptr_t super_page);
   PA_ALWAYS_INLINE static PartitionRoot* FromAddrInFirstSuperpage(
-      uintptr_t address);
+      tagging::UntaggedAddr address);
 
   PA_ALWAYS_INLINE void DecreaseTotalSizeOfAllocatedBytes(uintptr_t slot_start,
                                                           size_t len);

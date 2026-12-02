@@ -34,6 +34,7 @@
 #include "partition_alloc/shim/allocator_shim_default_dispatch_to_partition_alloc_internal.h"
 #include "partition_alloc/shim/allocator_shim_internals.h"
 #include "partition_alloc/tagging.h"
+#include "partition_alloc/untagged_addr.h"
 
 #if PA_BUILDFLAG(IS_LINUX) || PA_BUILDFLAG(IS_CHROMEOS)
 #include <malloc.h>
@@ -430,7 +431,7 @@ void* PartitionAllocFunctionsInternal<base_alloc_flags, base_free_flags>::
     // `copy_size` is the minimum of `size` and `usage`, ensuring we do not read
     // or write out of bounds.
     auto dst = PA_UNSAFE_BUFFERS(span(static_cast<uint8_t*>(new_ptr), size))
-                    .first(copy_size);
+                   .first(copy_size);
     auto src =
         PA_UNSAFE_BUFFERS(span(static_cast<const uint8_t*>(address), usage))
             .first(copy_size);
@@ -697,8 +698,9 @@ size_t PartitionAllocFunctionsInternal<base_alloc_flags, base_free_flags>::
   }
 
 #if PA_BUILDFLAG(IS_APPLE)
-  uintptr_t address_as_uintptr = partition_alloc::UntagPtr(address);
-  if (!partition_alloc::IsManagedByPartitionAlloc(address_as_uintptr)) {
+  const partition_alloc::tagging::UntaggedAddr untagged_address =
+      partition_alloc::tagging::StripTag(address);
+  if (!partition_alloc::IsManagedByPartitionAlloc(untagged_address)) {
     // The object pointed to by `address` is not allocated by the
     // PartitionAlloc.  The return value `0` means that the pointer does not
     // belong to this malloc zone.
@@ -717,9 +719,8 @@ size_t PartitionAllocFunctionsInternal<base_alloc_flags, base_free_flags>::
   // would tell the zone dispatcher we don't own it, potentially causing it
   // to search other zones. Returning 1 is safe since the allocation is
   // being torn down and 1 byte can't alias another live object.
-  if (!partition_alloc::internal::ReservationOffsetTable::Get(
-           address_as_uintptr)
-           .IsManagedByNormalBucketsOrDirectMap(address_as_uintptr)) {
+  if (!partition_alloc::internal::ReservationOffsetTable::Get(untagged_address)
+           .IsManagedByNormalBucketsOrDirectMap(untagged_address)) {
     return 1;
   }
 #endif  // PA_BUILDFLAG(IS_APPLE)
@@ -844,8 +845,7 @@ partition_alloc::PartitionRoot* PartitionAllocMalloc::OriginalAllocator(
 }
 
 // static
-partition_alloc::PartitionRoot*
-PartitionAllocMalloc::IntendedLeakAllocator() {
+partition_alloc::PartitionRoot* PartitionAllocMalloc::IntendedLeakAllocator() {
   return ::allocator_shim::IntendedLeakAllocator();
 }
 

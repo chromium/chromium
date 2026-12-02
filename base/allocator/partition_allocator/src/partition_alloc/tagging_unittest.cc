@@ -12,6 +12,11 @@
 #include "partition_alloc/page_allocator.h"
 #include "partition_alloc/partition_alloc_base/cpu.h"
 #include "partition_alloc/partition_alloc_config.h"
+#include "partition_alloc/partition_alloc_for_testing.h"
+#include "partition_alloc/partition_page.h"
+#include "partition_alloc/reservation_offset_table.h"
+#include "partition_alloc/slot_address_and_size.h"
+#include "partition_alloc/slot_start.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace partition_alloc::internal {
@@ -298,4 +303,61 @@ TEST(PartitionAllocMemoryTaggingTest, UntaggedAddrAndTagSpec) {
 }
 #endif  // PA_BUILDFLAG(PA_ARCH_CPU_64_BITS)
 
+#if PA_BUILDFLAG(HAS_64_BIT_POINTERS)
+// Compile-time checks verifying that internal pool, reservation-table, and
+// metadata address lookup APIs reject raw `uintptr_t` and `SlotStart`
+// arguments (preventing callers from forgetting `StripTag()` / `Untag()`),
+// while public `IsManagedByPartitionAlloc*` queries accept `uintptr_t` and
+// `UntaggedAddr` without accepting `SlotStart` or `UntaggedSlotStart`.
+namespace {
+template <typename T>
+concept CanCheckManaged = requires(T x) { IsManagedByPartitionAlloc(x); };
+template <typename T>
+concept CanCheckBRPManaged =
+    requires(T x) { IsManagedByPartitionAllocBRPPool(x); };
+template <typename T>
+concept CanCheckRegularPool =
+    requires(T x) { IsManagedByPartitionAllocRegularPool(x); };
+template <typename T>
+concept CanCheckInRegularPool =
+    requires(T x) { PartitionAddressSpace::IsInRegularPool(x); };
+template <typename T>
+concept CanGetReservationTable =
+    requires(T x) { ReservationOffsetTable::Get(x); };
+template <typename T>
+concept CanLookupBRPSlot =
+    requires(T x) { SlotAddressAndSize::FromBRPPool(x); };
+template <typename T>
+concept CanLookupSlotSpan = requires(T x) { SlotSpanMetadata::FromAddr(x); };
+}  // namespace
+
+static_assert(
+    std::is_same_v<decltype(tagging::StripTag(static_cast<void*>(nullptr))),
+                   tagging::UntaggedAddr>);
+static_assert(
+    std::is_same_v<decltype(UntagPtr(static_cast<void*>(nullptr))), uintptr_t>);
+static_assert(CanCheckManaged<uintptr_t>);
+static_assert(!CanCheckManaged<SlotStart>);
+static_assert(CanCheckManaged<tagging::UntaggedAddr>);
+static_assert(!CanCheckManaged<UntaggedSlotStart>);
+static_assert(!CanCheckManaged<const void*>);
+static_assert(CanCheckBRPManaged<uintptr_t>);
+static_assert(!CanCheckBRPManaged<const int*>);
+static_assert(!CanCheckBRPManaged<SlotStart>);
+static_assert(CanCheckRegularPool<uintptr_t>);
+static_assert(!CanCheckInRegularPool<uintptr_t>);
+static_assert(CanCheckInRegularPool<tagging::UntaggedAddr>);
+static_assert(!CanCheckRegularPool<const void*>);
+static_assert(CanCheckRegularPool<tagging::UntaggedAddr>);
+static_assert(!CanCheckRegularPool<SlotStart>);
+static_assert(!CanGetReservationTable<uintptr_t>);
+static_assert(CanGetReservationTable<tagging::UntaggedAddr>);
+static_assert(!CanLookupBRPSlot<uintptr_t>);
+static_assert(!CanLookupBRPSlot<const void*>);
+static_assert(CanLookupBRPSlot<tagging::UntaggedAddr>);
+static_assert(!CanLookupSlotSpan<uintptr_t>);
+static_assert(!CanLookupSlotSpan<SlotStart>);
+static_assert(CanLookupSlotSpan<tagging::UntaggedAddr>);
+static_assert(!CanLookupSlotSpan<UntaggedSlotStart>);
+#endif  // PA_BUILDFLAG(HAS_64_BIT_POINTERS)
 }  // namespace partition_alloc::internal
