@@ -208,8 +208,6 @@ BASE_DECLARE_FEATURE(kDeviceActiveClientChurnObservationCheckMembership);
 COMPONENT_EXPORT(ASH_CONSTANTS)
 BASE_DECLARE_FEATURE(kDeviceActiveClientChurnObservationNewDeviceMetadata);
 COMPONENT_EXPORT(ASH_CONSTANTS)
-BASE_DECLARE_FEATURE(kDeviceMoveConfigSave);
-COMPONENT_EXPORT(ASH_CONSTANTS)
 BASE_DECLARE_FEATURE(kDeviceOsMigration);
 COMPONENT_EXPORT(ASH_CONSTANTS)
 BASE_DECLARE_FEATURE(kDeviceWeeklyScheduledSuspendMgs);
@@ -839,7 +837,6 @@ COMPONENT_EXPORT(ASH_CONSTANTS) bool IsDemoModeSignInFileCleanupEnabled();
 COMPONENT_EXPORT(ASH_CONSTANTS)
 bool IsDemoModeSecondaryGoogleAccountSigninAllowedFalse();
 COMPONENT_EXPORT(ASH_CONSTANTS) bool IsDeskTemplateSyncEnabled();
-COMPONENT_EXPORT(ASH_CONSTANTS) bool IsDeviceMoveConfigSaveEnabled();
 COMPONENT_EXPORT(ASH_CONSTANTS) bool IsDeviceOsMigrationEnabled();
 COMPONENT_EXPORT(ASH_CONSTANTS) bool IsDoNotDisturbShortcutEnabled();
 COMPONENT_EXPORT(ASH_CONSTANTS) int GetDriveFsBulkPinningQueueSize();

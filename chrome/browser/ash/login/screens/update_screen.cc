@@ -7,7 +7,6 @@
 #include <algorithm>
 #include <string_view>
 
-#include "ash/constants/ash_features.h"
 #include "ash/constants/ash_login_pref_names.h"
 #include "ash/constants/ash_pref_names.h"
 #include "ash/login/resources/grit/ash_login_strings.h"
@@ -113,13 +112,11 @@ void RecordUpdateCheckTimeout(bool timeout) {
 // Returns false if the device is outside the EU zone or the opt out is
 // explicitly skipped via the OOBE configuration (e.g. during automated flows).
 bool CheckIfOptOutIsEnabled(PrefService& local_state) {
-  if (ash::features::IsDeviceMoveConfigSaveEnabled()) {
-    const base::DictValue& configuration =
-        OobeConfiguration::Get()->configuration();
-    if (configuration.FindBool(configuration::kSkipUpdateOptOutScreen)
-            .value_or(false)) {
-      return false;
-    }
+  const base::DictValue& configuration =
+      OobeConfiguration::Get()->configuration();
+  if (configuration.FindBool(configuration::kSkipUpdateOptOutScreen)
+          .value_or(false)) {
+    return false;
   }
 
   auto country = system::GetCountryCodeFromTimezoneIfAvailable(

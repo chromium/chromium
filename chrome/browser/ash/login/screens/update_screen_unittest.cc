@@ -7,11 +7,9 @@
 #include <memory>
 #include <optional>
 
-#include "ash/constants/ash_features.h"
 #include "ash/constants/ash_switches.h"
 #include "base/command_line.h"
 #include "base/memory/raw_ptr.h"
-#include "base/test/scoped_feature_list.h"
 #include "base/test/scoped_mock_time_message_loop_task_runner.h"
 #include "chrome/browser/ash/login/oobe_configuration.h"
 #include "chrome/browser/ash/login/screens/mock_error_screen.h"
@@ -36,9 +34,7 @@ using ::testing::Return;
 
 class UpdateScreenUnitTest : public testing::Test {
  public:
-  UpdateScreenUnitTest() {
-    feature_list_.InitAndEnableFeature(ash::features::kDeviceMoveConfigSave);
-  }
+  UpdateScreenUnitTest() = default;
 
   UpdateScreenUnitTest(const UpdateScreenUnitTest&) = delete;
   UpdateScreenUnitTest& operator=(const UpdateScreenUnitTest&) = delete;
@@ -128,7 +124,6 @@ class UpdateScreenUnitTest : public testing::Test {
   }
 
   // Test versions of core browser infrastructure.
-  base::test::ScopedFeatureList feature_list_;
   base::test::SingleThreadTaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   std::unique_ptr<NetworkHandlerTestHelper> network_handler_test_helper_;

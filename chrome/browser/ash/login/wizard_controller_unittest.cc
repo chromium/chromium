@@ -7,7 +7,6 @@
 #include <memory>
 #include <utility>
 
-#include "ash/constants/ash_features.h"
 #include "ash/constants/ash_pref_names.h"
 #include "ash/constants/ash_switches.h"
 #include "ash/public/cpp/keyboard/keyboard_controller.h"
@@ -24,7 +23,6 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/scoped_chromeos_version_info.h"
 #include "base/test/scoped_command_line.h"
-#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "build/config/chromebox_for_meetings/buildflags.h"
@@ -841,10 +839,6 @@ TEST_F(WizardControllerAfterRollbackTest, ImportNetworkConfigAfterRollback) {
 
 class WizardControllerDeviceMigrationTest : public WizardControllerTest {
  public:
-  WizardControllerDeviceMigrationTest() {
-    feature_list_.InitAndEnableFeature(ash::features::kDeviceMoveConfigSave);
-  }
-
   void SetUp() override {
     WizardControllerTest::SetUp();
     rollback_network_config::OverrideInProcessInstanceForTesting(
@@ -879,8 +873,6 @@ class WizardControllerDeviceMigrationTest : public WizardControllerTest {
        \"Passphrase\": \"wpa-psk-network-passphrase\"
     }}]}"
   })";
-
-  base::test::ScopedFeatureList feature_list_;
 };
 
 #if !BUILDFLAG(PLATFORM_CFM)

@@ -1585,10 +1585,6 @@ BASE_FEATURE(kDeviceActiveClientChurnObservationCheckMembership,
 BASE_FEATURE(kDeviceActiveClientChurnObservationNewDeviceMetadata,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
-// Enables or disables certain OOBE config options, set before a powerwash that
-// happens as part of a device move to a new domain.
-BASE_FEATURE(kDeviceMoveConfigSave, base::FEATURE_ENABLED_BY_DEFAULT);
-
 // Enables the OS migration wizard.
 BASE_FEATURE(kDeviceOsMigration, base::FEATURE_DISABLED_BY_DEFAULT);
 
@@ -1940,10 +1936,6 @@ bool IsDemoModeSignInFileCleanupEnabled() {
 
 bool IsDeskTemplateSyncEnabled() {
   return base::FeatureList::IsEnabled(kDeskTemplateSync);
-}
-
-bool IsDeviceMoveConfigSaveEnabled() {
-  return base::FeatureList::IsEnabled(kDeviceMoveConfigSave);
 }
 
 bool IsDeviceOsMigrationEnabled() {

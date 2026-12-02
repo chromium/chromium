@@ -2,7 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "ash/constants/ash_features.h"
 #include "ash/constants/ash_pref_names.h"
 #include "ash/constants/ash_switches.h"
 #include "base/check_deref.h"
@@ -197,22 +196,10 @@ IN_PROC_BROWSER_TEST_F(OobeConfigurationTest, TestDeviceRequisition) {
             "some_requisition");
 }
 
-class OobeConfigurationDeviceMoveTest : public OobeConfigurationTest {
- public:
-  OobeConfigurationDeviceMoveTest() {
-    feature_list_.InitAndEnableFeature(ash::features::kDeviceMoveConfigSave);
-  }
-
-  ~OobeConfigurationDeviceMoveTest() override = default;
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
-
 // Check that when welcome, network and update screen opt out notice are
 // skipped, and there are no critical updates, we get to user creation screen
 // even if in the EU zone.
-IN_PROC_BROWSER_TEST_F(OobeConfigurationDeviceMoveTest, TestSilentUpdateSkip) {
+IN_PROC_BROWSER_TEST_F(OobeConfigurationTest, TestSilentUpdateSkip) {
   g_browser_process->local_state()->SetString(ash::prefs::kSigninScreenTimezone,
                                               "Europe/Berlin");
 
@@ -233,8 +220,7 @@ IN_PROC_BROWSER_TEST_F(OobeConfigurationDeviceMoveTest, TestSilentUpdateSkip) {
 
 // Check that when welcome, network and update screen opt out notice are
 // skipped, but there is a critical update, it is still applied.
-IN_PROC_BROWSER_TEST_F(OobeConfigurationDeviceMoveTest,
-                       TestSkipOptOutCriticalUpdate) {
+IN_PROC_BROWSER_TEST_F(OobeConfigurationTest, TestSkipOptOutCriticalUpdate) {
   g_browser_process->local_state()->SetString(ash::prefs::kSigninScreenTimezone,
                                               "Europe/Berlin");
 
@@ -251,8 +237,7 @@ IN_PROC_BROWSER_TEST_F(OobeConfigurationDeviceMoveTest,
       UpdateView::kScreenId);
 }
 
-class OobeConfigurationDeviceMoveChromeboxTest
-    : public OobeConfigurationDeviceMoveTest {
+class OobeConfigurationDeviceMoveChromeboxTest : public OobeConfigurationTest {
  public:
   OobeConfigurationDeviceMoveChromeboxTest() = default;
   ~OobeConfigurationDeviceMoveChromeboxTest() override = default;
