@@ -477,11 +477,11 @@ BASE_FEATURE(kOmniboxAppendInvocationSource, DISABLED);
 
 // When enabled, truncates the length of the value attached to the "oq" URL
 // parameter of search URLs.
-BASE_FEATURE(kTruncateSearchUrlOq, DISABLED);
+BASE_FEATURE(kTruncateSearchUrlOq, ENABLED);
 
 // When enabled, truncates the length of the value attached to the "q" URL
 // parameter of search URLs.
-BASE_FEATURE(kTruncateSearchUrlQ, DISABLED);
+BASE_FEATURE(kTruncateSearchUrlQ, ENABLED);
 
 // When enabled, the Android omnibox suggestions container starts inflating on a
 // background thread as soon as AutocompleteCoordinator is created (rather than

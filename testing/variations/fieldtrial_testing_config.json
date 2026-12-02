@@ -20391,32 +20391,6 @@
             ]
         }
     ],
-    "TruncateSearchUrl": [
-        {
-            "platforms": [
-                "android",
-                "android_desktop",
-                "chromeos",
-                "ios",
-                "linux",
-                "mac",
-                "windows"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled",
-                    "params": {
-                        "truncate_search_url_oq_length": "1024",
-                        "truncate_search_url_q_length": "52224"
-                    },
-                    "enable_features": [
-                        "TruncateSearchUrlOq",
-                        "TruncateSearchUrlQ"
-                    ]
-                }
-            ]
-        }
-    ],
     "TrustSafetySentimentSurvey": [
         {
             "platforms": [
