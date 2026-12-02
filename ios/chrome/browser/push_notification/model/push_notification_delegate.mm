@@ -497,6 +497,18 @@ void ProcessIncomingNotification(
   GetClientManagerForUserInfo(user_info, std::move(manager_ready_callback));
 }
 
+// Returns true if `scene_state` has a loaded profile and is ready to handle
+// foreground notification work.
+bool IsSceneReady(SceneState* scene_state) {
+  if (!scene_state) {
+    return false;
+  }
+  ProfileState* profile_state = scene_state.profileState;
+  return profile_state.profile &&
+         scene_state.activationLevel >= SceneActivationLevelForegroundActive &&
+         profile_state.initStage >= ProfileInitStage::kFinal;
+}
+
 }  // anonymous namespace
 
 @interface PushNotificationDelegate () <AppStateObserver,
@@ -859,14 +871,19 @@ void ProcessIncomingNotification(
 // profile-specific `PushNotificationClientManager` for the given `sceneState`
 // upon readiness.
 - (void)handleQueuedBlocksWithSceneState:(SceneState*)sceneState {
-  NSMutableArray<ProceduralBlock>* blocks = _runAfterForeground;
-  _runAfterForeground = nil;
-
-  for (ProceduralBlock block in blocks) {
+  while (_runAfterForeground.count > 0) {
+    if (!IsSceneReady(sceneState)) {
+      return;
+    }
+    ProceduralBlock block = _runAfterForeground.firstObject;
+    [_runAfterForeground removeObjectAtIndex:0];
     block();
   }
+  _runAfterForeground = nil;
 
-  if (!sceneState || !sceneState.profileState.profile) {
+  // Re-check readiness in case running a queued block switched profiles or
+  // deactivated `sceneState` (or if no blocks were queued).
+  if (!IsSceneReady(sceneState)) {
     return;
   }
 

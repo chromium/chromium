@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/push_notification/model/push_notification_delegate.h"
 
+#import "base/functional/callback_helpers.h"
 #import "base/run_loop.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/scoped_run_loop_timeout.h"
@@ -15,8 +16,11 @@
 #import "ios/chrome/app/test/fake_change_profile_commands.h"
 #import "ios/chrome/browser/affiliations/model/ios_chrome_affiliation_service_factory.h"
 #import "ios/chrome/browser/passwords/model/ios_chrome_password_check_manager_factory.h"
+#import "ios/chrome/browser/push_notification/model/push_notification_client_id.h"
+#import "ios/chrome/browser/push_notification/model/push_notification_client_manager.h"
 #import "ios/chrome/browser/push_notification/model/push_notification_profile_service.h"
 #import "ios/chrome/browser/push_notification/model/push_notification_profile_service_factory.h"
+#import "ios/chrome/browser/push_notification/model/test_push_notification_client.h"
 #import "ios/chrome/browser/safety_check/model/ios_chrome_safety_check_manager_factory.h"
 #import "ios/chrome/browser/shared/coordinator/scene/test/fake_scene_state.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list.h"
@@ -148,6 +152,40 @@ class PushNotificationDelegateTest : public PlatformTest {
     EXPECT_EQ(profile_state_.initStage, ProfileInitStage::kFinal);
   }
 
+  // Creates a browser, advances AppState and ProfileState to `kFinal`, and
+  // activates `scene_state_` in the foreground.
+  void ActivateForegroundScene() {
+    CreateBrowser();
+    SimulateAppStateFinal();
+    scene_state_.activationLevel = SceneActivationLevelForegroundActive;
+    SimulateProfileStateFinal();
+  }
+
+  // Waits for any blocks already scheduled on the main GCD queue (such as
+  // `-appDidEnterForeground:`'s `dispatch_async`) to finish in FIFO order.
+  void WaitForMainQueueDispatch() {
+    base::RunLoop run_loop;
+    dispatch_async(dispatch_get_main_queue(),
+                   base::CallbackToBlock(run_loop.QuitClosure()));
+    run_loop.Run();
+  }
+
+  // Replaces the profile's `kContent` client with a
+  // `TestPushNotificationClient` so tests can observe
+  // `OnSceneActiveForegroundBrowserReady()` calls.
+  TestPushNotificationClient* RegisterTestClient() {
+    PushNotificationClientManager* client_manager =
+        PushNotificationProfileServiceFactory::GetForProfile(profile_)
+            ->GetPushNotificationClientManager();
+    client_manager->RemovePushNotificationClient(
+        PushNotificationClientId::kContent);
+    auto client = std::make_unique<TestPushNotificationClient>(
+        static_cast<size_t>(PushNotificationClientId::kContent));
+    TestPushNotificationClient* test_client = client.get();
+    client_manager->AddPushNotificationClient(std::move(client));
+    return test_client;
+  }
+
   web::WebTaskEnvironment task_environment_;
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
   TestProfileManagerIOS profile_manager_;
@@ -260,4 +298,121 @@ TEST_F(PushNotificationDelegateTest,
   [fake_handler runContinuationForSceneState:scene_state_];
   [fake_handler shutdown];
   [mock_delegate stopMocking];
+}
+
+// Tests that queued blocks are preserved if the scene leaves foreground before
+// the async dispatch runs, and execute on the next foreground-active
+// transition.
+TEST_F(PushNotificationDelegateTest,
+       QueuedBlocksPreservedWhenSceneLeavesForegroundBeforeDispatch) {
+  __block bool completion_handler_called = false;
+  UNNotification* notification = MockNotification(@"identifier");
+
+  [delegate_
+       userNotificationCenter:user_notification_center_
+      willPresentNotification:notification
+        withCompletionHandler:^(UNNotificationPresentationOptions options) {
+          completion_handler_called = true;
+        }];
+
+  ActivateForegroundScene();
+
+  // Drop the scene below foreground active before the async block executes.
+  scene_state_.activationLevel = SceneActivationLevelForegroundInactive;
+  WaitForMainQueueDispatch();
+  EXPECT_FALSE(completion_handler_called);
+
+  // Re-entering foreground active executes the preserved block.
+  scene_state_.activationLevel = SceneActivationLevelForegroundActive;
+  WaitForMainQueueDispatch();
+  EXPECT_TRUE(completion_handler_called);
+}
+
+// Tests that if a queued block deactivates the scene, remaining queued blocks
+// are preserved and the profile client manager is not notified until the next
+// foreground-active transition.
+TEST_F(PushNotificationDelegateTest,
+       QueuedBlockDeactivationPreservesRemainingBlocksAndSkipsManagerNotify) {
+  TestPushNotificationClient* test_client = RegisterTestClient();
+
+  __block bool first_block_called = false;
+  __block bool second_block_called = false;
+  FakeSceneState* scene_state = scene_state_;
+  UNNotification* first_notification = MockNotification(@"first");
+  UNNotification* second_notification = MockNotification(@"second");
+
+  [delegate_
+       userNotificationCenter:user_notification_center_
+      willPresentNotification:first_notification
+        withCompletionHandler:^(UNNotificationPresentationOptions options) {
+          first_block_called = true;
+          scene_state.activationLevel = SceneActivationLevelForegroundInactive;
+        }];
+  [delegate_
+       userNotificationCenter:user_notification_center_
+      willPresentNotification:second_notification
+        withCompletionHandler:^(UNNotificationPresentationOptions options) {
+          second_block_called = true;
+        }];
+
+  ActivateForegroundScene();
+  WaitForMainQueueDispatch();
+  EXPECT_TRUE(first_block_called);
+  EXPECT_FALSE(second_block_called);
+  EXPECT_FALSE(test_client->IsBrowserReady());
+
+  // Re-entering foreground active runs the remaining block and notifies the
+  // profile client manager.
+  scene_state_.activationLevel = SceneActivationLevelForegroundActive;
+  WaitForMainQueueDispatch();
+  EXPECT_TRUE(second_block_called);
+  EXPECT_TRUE(test_client->IsBrowserReady());
+}
+
+// Tests that the profile client manager is not notified if the scene leaves
+// foreground before the async dispatch runs when no blocks are queued.
+TEST_F(PushNotificationDelegateTest,
+       SkipsManagerNotifyWhenSceneLeavesForegroundBeforeDispatch) {
+  TestPushNotificationClient* test_client = RegisterTestClient();
+
+  ActivateForegroundScene();
+
+  // Drop the scene below foreground active before the async block executes.
+  scene_state_.activationLevel = SceneActivationLevelForegroundInactive;
+  WaitForMainQueueDispatch();
+  EXPECT_FALSE(test_client->IsBrowserReady());
+
+  // Re-entering foreground active notifies the profile client manager.
+  scene_state_.activationLevel = SceneActivationLevelForegroundActive;
+  WaitForMainQueueDispatch();
+  EXPECT_TRUE(test_client->IsBrowserReady());
+}
+
+// Tests that if the last queued block deactivates the scene, the profile client
+// manager is not notified until the next foreground-active transition.
+TEST_F(PushNotificationDelegateTest,
+       LastQueuedBlockDeactivationSkipsManagerNotify) {
+  TestPushNotificationClient* test_client = RegisterTestClient();
+
+  __block bool block_called = false;
+  FakeSceneState* scene_state = scene_state_;
+  UNNotification* notification = MockNotification(@"identifier");
+
+  [delegate_
+       userNotificationCenter:user_notification_center_
+      willPresentNotification:notification
+        withCompletionHandler:^(UNNotificationPresentationOptions options) {
+          block_called = true;
+          scene_state.activationLevel = SceneActivationLevelForegroundInactive;
+        }];
+
+  ActivateForegroundScene();
+  WaitForMainQueueDispatch();
+  EXPECT_TRUE(block_called);
+  EXPECT_FALSE(test_client->IsBrowserReady());
+
+  // Re-entering foreground active notifies the profile client manager.
+  scene_state_.activationLevel = SceneActivationLevelForegroundActive;
+  WaitForMainQueueDispatch();
+  EXPECT_TRUE(test_client->IsBrowserReady());
 }
