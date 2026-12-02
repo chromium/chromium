@@ -104,7 +104,8 @@ void BrowserWindowZoomObserver::OnTabStripModelChanged(
   }
 
   // Refresh zoom UI when the active tab changes.
-  if (selection.active_tab_changed() && selection.new_contents) {
+  tabs::TabInterface* const new_tab = selection.new_state.active_tab();
+  if (selection.active_tab_changed() && new_tab && new_tab->GetContents()) {
     NotifyZoomChanged(/*can_show_bubble=*/false);
   }
 }

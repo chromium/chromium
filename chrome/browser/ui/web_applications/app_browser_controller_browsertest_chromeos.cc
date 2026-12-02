@@ -80,7 +80,9 @@ class LoadFinishedWaiter : public TabStripModelObserver,
       const TabStripModelChange& change,
       const TabStripSelectionChange& selection) override {
     if (selection.active_tab_changed()) {
-      content::WebContentsObserver::Observe(selection.new_contents);
+      tabs::TabInterface* const new_tab = selection.new_state.active_tab();
+      content::WebContentsObserver::Observe(new_tab ? new_tab->GetContents()
+                                                    : nullptr);
     }
   }
 

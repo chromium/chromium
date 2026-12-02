@@ -233,7 +233,8 @@ class TouchBarNotificationBridge : public CommandObserver,
       TabStripModel* tab_strip_model,
       const TabStripModelChange& change,
       const TabStripSelectionChange& selection) override {
-    UpdateWebContents(selection.new_contents);
+    tabs::TabInterface* const new_tab = selection.new_state.active_tab();
+    UpdateWebContents(new_tab ? new_tab->GetContents() : nullptr);
   }
 
   // WebContentsObserver:

@@ -307,11 +307,21 @@ class MockTabStripModelObserver : public TabStripModelObserver {
       const TabStripModelChange& change,
       const TabStripSelectionChange& selection) override {
     latest_selection_change_ = ObservedSelectionChange(selection);
+    WebContents* const old_contents =
+        change.type() == TabStripModelChange::kReplaced
+            ? change.GetReplace()->old_contents.get()
+            : (selection.old_state.active_tab()
+                   ? selection.old_state.active_tab()->GetContents()
+                   : nullptr);
+    WebContents* const new_contents =
+        selection.new_state.active_tab()
+            ? selection.new_state.active_tab()->GetContents()
+            : nullptr;
     switch (change.type()) {
       case TabStripModelChange::kInserted: {
         for (const auto& contents : change.GetInsert()->contents) {
           PushInsertState(contents.contents, contents.index,
-                          selection.new_contents == contents.contents);
+                          new_contents == contents.contents);
         }
         break;
       }
@@ -327,7 +337,7 @@ class MockTabStripModelObserver : public TabStripModelObserver {
               break;
           }
           PushDetachState(contents.contents, contents.index,
-                          selection.old_contents == contents.contents);
+                          old_contents == contents.contents);
         }
         break;
       }
@@ -347,17 +357,16 @@ class MockTabStripModelObserver : public TabStripModelObserver {
     }
 
     if (selection.active_tab_changed()) {
-      if (selection.old_contents && selection.selection_changed()) {
-        PushDeactivateState(selection.old_contents, selection.old_model);
+      if (old_contents && selection.selection_changed()) {
+        PushDeactivateState(old_contents, selection.old_model);
       }
 
-      PushActivateState(selection.old_contents, selection.new_contents,
+      PushActivateState(old_contents, new_contents,
                         selection.new_model.active(), selection.reason);
     }
 
     if (selection.selection_changed()) {
-      PushSelectState(selection.new_contents, selection.old_model,
-                      selection.new_model);
+      PushSelectState(new_contents, selection.old_model, selection.new_model);
     }
   }
 

@@ -150,6 +150,15 @@ void TabStripModelStatsRecorder::OnTabStripModelChanged(
     return;
   }
 
-  OnActiveTabChanged(selection.old_contents, selection.new_contents,
-                     selection.reason);
+  content::WebContents* const old_contents =
+      change.type() == TabStripModelChange::kReplaced
+          ? change.GetReplace()->old_contents.get()
+          : (selection.old_state.active_tab()
+                 ? selection.old_state.active_tab()->GetContents()
+                 : nullptr);
+  content::WebContents* const new_contents =
+      selection.new_state.active_tab()
+          ? selection.new_state.active_tab()->GetContents()
+          : nullptr;
+  OnActiveTabChanged(old_contents, new_contents, selection.reason);
 }

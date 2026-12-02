@@ -29,7 +29,9 @@ void OmniboxPopupTabSelectionListener::OnTabStripModelChanged(
   // (OmniboxPopupViewFullWebUI::OnTabChanged) via LocationBarView::Update.
   // We return early here to prevent this listener from automatically closing
   // the UI.
-  if (selection.new_contents && host_ && host_->is_full_webui_omnibox()) {
+  tabs::TabInterface* const new_tab = selection.new_state.active_tab();
+  if (new_tab && new_tab->GetContents() && host_ &&
+      host_->is_full_webui_omnibox()) {
     return;
   }
 

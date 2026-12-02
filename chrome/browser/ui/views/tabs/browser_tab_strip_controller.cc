@@ -603,7 +603,8 @@ void BrowserTabStripController::OnTabStripModelChanged(
       for (const auto& contents : change.GetRemove()->contents) {
         hover_tab_selector_.CancelTabTransition();
         tabstrip_->RemoveTabAt(contents.contents, contents.index,
-                               contents.contents == selection.old_contents);
+                               contents.tab->GetHandle() ==
+                                   selection.old_state.active_tab_handle());
         if (contents.remove_reason ==
                 TabRemovedReason::kInsertedIntoSidePanel ||
             contents.remove_reason ==

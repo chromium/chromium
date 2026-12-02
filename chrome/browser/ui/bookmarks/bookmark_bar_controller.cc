@@ -331,8 +331,9 @@ void BookmarkBarController::OnTabStripModelChanged(
     if (web_contents()) {
       content::WebContentsObserver::Observe(nullptr);
     }
-    if (selection.new_contents) {
-      content::WebContentsObserver::Observe(selection.new_contents);
+    tabs::TabInterface* const new_tab = selection.new_state.active_tab();
+    if (new_tab && new_tab->GetContents()) {
+      content::WebContentsObserver::Observe(new_tab->GetContents());
     }
 
     // Intentionally not updating the state to kTabSwitch. It is already updated

@@ -195,12 +195,13 @@ void SessionServiceBrowserHelper::OnTabStripModelChanged(
   // up by sessions when created.
   SessionServiceBase* service = GetSessionServiceIfExisting();
   if (service && !tab_strip_model->closing_all()) {
+    tabs::TabInterface* const new_tab = selection.new_state.active_tab();
     service->SetSelectedTabInWindow(session_id_,
                                     tab_strip_model->active_index());
-    service->SetLastActiveTime(
-        session_id_,
-        sessions::SessionTabHelper::IdForTab(selection.new_contents),
-        base::Time::Now());
+    service->SetLastActiveTime(session_id_,
+                               sessions::SessionTabHelper::IdForTab(
+                                   new_tab ? new_tab->GetContents() : nullptr),
+                               base::Time::Now());
   }
 }
 

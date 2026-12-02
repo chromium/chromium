@@ -47,7 +47,8 @@ void HandoffObserver::OnTabStripModelChanged(
     return;
   }
 
-  StartObservingWebContents(selection.new_contents);
+  tabs::TabInterface* const new_tab = selection.new_state.active_tab();
+  StartObservingWebContents(new_tab ? new_tab->GetContents() : nullptr);
   [delegate_ handoffContentsChanged:GetActiveWebContents()];
 }
 

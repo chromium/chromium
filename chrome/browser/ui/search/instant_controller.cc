@@ -60,12 +60,19 @@ void InstantController::OnTabStripModelChanged(
     return;
   }
 
-  if (selection.old_contents) {
-    StopWatchingTab(selection.old_contents);
+  content::WebContents* const old_contents =
+      change.type() == TabStripModelChange::kReplaced
+          ? change.GetReplace()->old_contents.get()
+          : (selection.old_state.active_tab()
+                 ? selection.old_state.active_tab()->GetContents()
+                 : nullptr);
+  if (old_contents) {
+    StopWatchingTab(old_contents);
   }
 
-  if (selection.new_contents) {
-    StartWatchingTab(selection.new_contents);
+  tabs::TabInterface* const new_tab = selection.new_state.active_tab();
+  if (new_tab && new_tab->GetContents()) {
+    StartWatchingTab(new_tab->GetContents());
   }
 }
 

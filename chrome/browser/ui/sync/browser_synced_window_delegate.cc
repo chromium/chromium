@@ -61,8 +61,18 @@ void BrowserSyncedWindowDelegate::OnTabStripModelChanged(
     const TabStripModelChange& change,
     const TabStripSelectionChange& selection) {
   if (selection.active_tab_changed()) {
-    ResetTabCachedLastActiveTimeForContents(selection.old_contents);
-    ResetTabCachedLastActiveTimeForContents(selection.new_contents);
+    content::WebContents* const old_contents =
+        change.type() == TabStripModelChange::kReplaced
+            ? change.GetReplace()->old_contents.get()
+            : (selection.old_state.active_tab()
+                   ? selection.old_state.active_tab()->GetContents()
+                   : nullptr);
+    content::WebContents* const new_contents =
+        selection.new_state.active_tab()
+            ? selection.new_state.active_tab()->GetContents()
+            : nullptr;
+    ResetTabCachedLastActiveTimeForContents(old_contents);
+    ResetTabCachedLastActiveTimeForContents(new_contents);
   }
 }
 

@@ -815,12 +815,15 @@ void AppBrowserController::OnTabStripModelChanged(
     TabStripModel* tab_strip_model,
     const TabStripModelChange& change,
     const TabStripSelectionChange& selection) {
+  tabs::TabInterface* const new_tab = selection.new_state.active_tab();
+  content::WebContents* const new_contents =
+      new_tab ? new_tab->GetContents() : nullptr;
   if (selection.active_tab_changed()) {
-    content::WebContentsObserver::Observe(selection.new_contents);
+    content::WebContentsObserver::Observe(new_contents);
     // Update theme when tabs change unless there are no tabs, or if the tab has
     // not finished loading, we will update later in DOMContentLoaded().
-    if (tab_strip_model->count() > 0 &&
-        selection.new_contents->IsDocumentOnLoadCompletedInPrimaryMainFrame()) {
+    if (tab_strip_model->count() > 0 && new_contents &&
+        new_contents->IsDocumentOnLoadCompletedInPrimaryMainFrame()) {
       UpdateThemeSupplier();
     }
   }
@@ -838,7 +841,7 @@ void AppBrowserController::OnTabStripModelChanged(
   }
 
   // Do not update the UI during window shutdown.
-  if (!selection.new_contents) {
+  if (!new_contents) {
     return;
   }
 

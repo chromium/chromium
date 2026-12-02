@@ -533,7 +533,9 @@ void TopControlsSlideControllerChromeOS::OnTabStripModelChanged(
     return;
   }
 
-  content::WebContents* new_active_contents = selection.new_contents;
+  tabs::TabInterface* const new_tab = selection.new_state.active_tab();
+  content::WebContents* new_active_contents =
+      new_tab ? new_tab->GetContents() : nullptr;
   CHECK(observed_tabs_.count(new_active_contents), base::NotFatalUntil::M162);
 
   // Restore the newly-activated tab's shown ratio. If this is a newly inserted

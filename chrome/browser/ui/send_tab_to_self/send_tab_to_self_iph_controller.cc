@@ -66,7 +66,8 @@ void SendTabToSelfIphController::OnTabStripModelChanged(
   if (!selection.active_tab_changed()) {
     return;
   }
-  Observe(selection.new_contents);
+  tabs::TabInterface* const new_tab = selection.new_state.active_tab();
+  Observe(new_tab ? new_tab->GetContents() : nullptr);
   // Only user switches count, not e.g. session restore activating a tab.
   if (selection.reason & TabStripModelObserver::CHANGE_REASON_USER_GESTURE) {
     MaybeShowPromo();
