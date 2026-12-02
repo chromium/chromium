@@ -32,6 +32,7 @@
 #include "content/public/browser/render_view_host.h"
 #include "content/public/browser/weak_document_ptr.h"
 #include "content/public/test/browser_task_environment.h"
+#include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/test_utils.h"
 #include "content/public/test/web_contents_tester.h"
@@ -286,7 +287,9 @@ class ExternalProtocolHandlerTest : public testing::Test {
               const GURL& url,
               const std::optional<url::Origin>& initiating_origin,
               const url::Origin& expected_initiating_precursor_origin,
-              const std::u16string& program_name) {
+              const std::u16string& program_name,
+              content::WeakDocumentPtr initiator_document =
+                  content::WeakDocumentPtr()) {
     EXPECT_FALSE(delegate_.has_prompted());
     EXPECT_FALSE(delegate_.has_launched());
     EXPECT_FALSE(delegate_.has_blocked());
@@ -300,7 +303,7 @@ class ExternalProtocolHandlerTest : public testing::Test {
                             base::Unretained(this)),
         ui::PAGE_TRANSITION_LINK, /*has_user_gesture=*/true,
         /*is_in_fenced_frame_tree=*/false, initiating_origin,
-        content::WeakDocumentPtr()
+        std::move(initiator_document)
 #if BUILDFLAG(IS_ANDROID)
             ,
         nullptr
@@ -998,6 +1001,25 @@ TEST_F(ExternalProtocolHandlerTest, TestOpaqueInitiatingOrigin) {
   DoTest(ExternalProtocolHandler::UNKNOWN, shell_integration::NOT_DEFAULT,
          Action::PROMPT, GURL("mailto:test@test.test"), opaque_origin,
          precursor_origin, u"TestApp");
+}
+
+// Test that an opaque initiating origin from an MHTML document does not get
+// transformed to its precursor origin, since the precursor is controlled by the
+// archive's Content-Location headers.
+TEST_F(ExternalProtocolHandlerTest, TestOpaqueInitiatingOriginFromMhtml) {
+  std::unique_ptr<content::NavigationSimulator> simulator =
+      content::NavigationSimulator::CreateBrowserInitiated(
+          GURL("file:///archive.mhtml"), web_contents_.get());
+  simulator->SetContentsMimeType("multipart/related");
+  simulator->Commit();
+  content::RenderFrameHost* rfh = web_contents_->GetPrimaryMainFrame();
+
+  url::Origin opaque_origin =
+      url::Origin::Resolve(GURL("data:text/html,hi"),
+                           url::Origin::Create(GURL("https://precursor.test")));
+  DoTest(ExternalProtocolHandler::UNKNOWN, shell_integration::NOT_DEFAULT,
+         Action::PROMPT, GURL("mailto:test@test.test"), opaque_origin,
+         opaque_origin, u"TestApp", rfh->GetWeakDocumentPtr());
 }
 #endif
 

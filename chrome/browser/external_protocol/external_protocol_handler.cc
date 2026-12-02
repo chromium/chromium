@@ -40,6 +40,8 @@
 #include "components/url_matcher/url_util.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/page.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/weak_document_ptr.h"
 #include "content/public/browser/web_contents.h"
 #include "services/network/public/cpp/is_potentially_trustworthy.h"
@@ -115,6 +117,23 @@ void AddMessageToConsole(const content::WeakDocumentPtr& document,
 }
 
 #if !BUILDFLAG(IS_ANDROID)
+// Returns true if `document` belongs to a page loaded from an MHTML archive.
+// The URLs (and therefore the precursors of the opaque origins) of documents in
+// MHTML archives are controlled by the archive's Content-Location headers.
+bool IsMhtmlDocument(const content::WeakDocumentPtr& document) {
+  content::RenderFrameHost* rfh = document.AsRenderFrameHostIfValid();
+  if (!rfh) {
+    return false;
+  }
+  const std::string& mime_type = rfh->GetPage().GetContentsMimeType();
+  // This is taken from the MHTML MIME type check in
+  // download_utils::MustDownload() in
+  // content/browser/loader/download_utils_impl.cc.
+  // TODO(crbug.com/587049859): Combine the definitions in a single place.
+  return base::EqualsCaseInsensitiveASCII(mime_type, "multipart/related") ||
+         base::EqualsCaseInsensitiveASCII(mime_type, "message/rfc822");
+}
+
 // Functions enabling unit testing. Using a NULL delegate will use the default
 // behavior; if a delegate is provided it will be used instead.
 scoped_refptr<shell_integration::DefaultSchemeClientWorker> CreateShellWorker(
@@ -622,8 +641,9 @@ void ExternalProtocolHandler::LaunchUrl(
     // Transform the initiating origin to its precursor origin if it is
     // opaque. |initiating_origin| is shown in the UI to attribute the external
     // protocol request to a particular site, and showing an opaque origin isn't
-    // useful.
-    if (initiating_origin->opaque()) {
+    // useful. Don't do this for MHTML documents, since their precursor origins
+    // are attacker-controlled.
+    if (initiating_origin->opaque() && !IsMhtmlDocument(initiator_document)) {
       initiating_origin_or_precursor = url::Origin::Create(
           initiating_origin->GetTupleOrPrecursorTupleIfOpaque().GetURL());
     } else {
