@@ -7280,12 +7280,6 @@ inline constexpr char kMacSandboxLoggingDescription[] =
     "whether an isuse is the result of an unexpected sandbox denial and for "
     "debugging issues that stem from sandbox denials.";
 
-inline constexpr char kUnexportableKeyDeletionName[] =
-    "Enable Unexportable Key Deletion";
-inline constexpr char kUnexportableKeyDeletionDescription[] =
-    "Enables the garbage collection and deletion of obsolete cryptographic "
-    "keys used for Device Bound Session Credentials.";
-
 inline constexpr char kUseSCContentSharingPickerName[] =
     "Use ScreenCaptureKit picker for stream selection";
 inline constexpr char kUseSCContentSharingPickerDescription[] =

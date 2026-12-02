@@ -10051,8 +10051,7 @@ const FeatureEntry kFeatureEntries[] = {
          "standard-device-bound-sessions-federated-sessions")},
     {"enable-standard-device-bound-session-google",
      flag_descriptions::kEnableStandardBoundSessionsGoogleName,
-     flag_descriptions::kEnableStandardBoundSessionsGoogleDescription,
-     kOsMac | kOsWin | kOsLinux,
+     flag_descriptions::kEnableStandardBoundSessionsGoogleDescription, kOsLinux,
      FEATURE_VALUE_TYPE(net::features::kDeviceBoundSessionsForRestrictedSites)},
     {"enable-standard-device-bound-session-credentials-audience",
      flag_descriptions::kEnableStandardBoundSessionCredentialsAudienceName,
@@ -12153,13 +12152,6 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kReadAnythingOmniboxChipName,
      flag_descriptions::kReadAnythingOmniboxChipDescription, kOsDesktop,
      FEATURE_VALUE_TYPE(features::kReadAnythingOmniboxChip)},
-#endif
-
-#if BUILDFLAG(IS_MAC)
-    {"unexportable-key-deletion",
-     flag_descriptions::kUnexportableKeyDeletionName,
-     flag_descriptions::kUnexportableKeyDeletionDescription, kOsMac,
-     FEATURE_VALUE_TYPE(unexportable_keys::kUnexportableKeyDeletion)},
 #endif
 
     {"autofill-disable-bnpl-country-check-for-testing",

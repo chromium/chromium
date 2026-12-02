@@ -3725,12 +3725,12 @@
   {
     "name": "enable-bound-session-credentials",
     "owners": [ "alexilin@chromium.org", "ahijazi@chromium.org", "chrome-signin-team@google.com" ],
-    "expiry_milestone": 160
+    "expiry_milestone": 170
   },
   {
     "name": "enable-bound-session-credentials-software-keys-for-manual-testing",
     "owners": [ "alexilin@chromium.org", "ahijazi@chromium.org", "chrome-signin-team@google.com" ],
-    "expiry_milestone": 160
+    "expiry_milestone": 170
   },
   {
     "name": "enable-browser-actuator-for-glic-experimental-triggering",
@@ -3798,12 +3798,12 @@
   {
     "name": "enable-chrome-refresh-token-binding",
     "owners": ["alexilin@chromium.org", "chrome-signin-team@google.com"],
-    "expiry_milestone": 166
+    "expiry_milestone": 170
   },
   {
     "name": "enable-chrome-refresh-token-binding-upgrade",
     "owners": ["alexilin@chromium.org", "chrome-signin-team@google.com"],
-    "expiry_milestone": 166
+    "expiry_milestone": 170
   },
   {
     "name": "enable-cobrowse-on-aim-srp-tap",
@@ -3857,7 +3857,7 @@
   {
     "name": "enable-cookie-binding-cookie-upgrade",
     "owners": [ "ahijazi@chromium.org", "chrome-signin-team@google.com" ],
-    "expiry_milestone": 160
+    "expiry_milestone": 170
   },
   {
     "name": "enable-cros-autocorrect-params-tuning",
@@ -3962,12 +3962,12 @@
   {
     "name": "enable-device-bound-sessions-dse-prewarmer",
     "owners": [ "santosls@google.com", "jdoerrie@chromium.org", "alexilin@chromium.org" ],
-    "expiry_milestone": 160
+    "expiry_milestone": 170
   },
   {
     "name": "enable-device-bound-sessions-for-single-sign-on",
     "owners": [ "jdoerrie@chromium.org", "alexilin@chromium.org", "ahijazi@chromium.org" ],
-    "expiry_milestone": 165
+    "expiry_milestone": 170
   },
   {
     "name": "enable-devtools-deep-link-via-extensibility-api",
@@ -4437,12 +4437,12 @@
   {
     "name": "enable-oauth-multilogin-standard-cookies-binding",
     "owners": [ "alexilin@chromium.org", "chrome-signin-team@google.com" ],
-    "expiry_milestone": 166
+    "expiry_milestone": 170
   },
   {
     "name": "enable-oauth-multilogin-youtube-cookies-binding",
     "owners": [ "alexilin@chromium.org", "chrome-signin-team@google.com" ],
-    "expiry_milestone": 166
+    "expiry_milestone": 170
   },
   {
     "name": "enable-omnibox-everywhere-virtual-focus",
@@ -4633,22 +4633,22 @@
   {
     "name": "enable-standard-device-bound-session-credentials",
     "owners": [ "alexilin@chromium.org", "drubery@chromium.org",  "thefrog@chromium.org"],
-    "expiry_milestone": 160
+    "expiry_milestone": 170
   },
   {
     "name": "enable-standard-device-bound-session-credentials-audience",
     "owners": [ "alexilin@chromium.org", "ahijazi@chromium.org"],
-    "expiry_milestone": 160
+    "expiry_milestone": 170
   },
   {
     "name": "enable-standard-device-bound-session-credentials-federated-sessions",
     "owners": [ "drubery@chromium.org",  "thefrog@chromium.org"],
-    "expiry_milestone": 160
+    "expiry_milestone": 170
   },
   {
     "name": "enable-standard-device-bound-session-google",
     "owners": [ "alexilin@chromium.org", "drubery@chromium.org",  "thefrog@chromium.org"],
-    "expiry_milestone": 160
+    "expiry_milestone": 170
   },
   {
     "name": "enable-start-surface-return-time",
@@ -4729,7 +4729,7 @@
   {
     "name": "enable-unexportable-keys-spare-key-pool",
     "owners": [ "amraboelkher@chromium.org" ],
-    "expiry_milestone": 160
+    "expiry_milestone": 170
   },
   {
     "name": "enable-unframed-iwa",
@@ -9720,11 +9720,6 @@
     "name": "undoable-tab-closure-rework",
     "owners": [ "hitarthkothari@google.com", "ckitagawa@google.com", "clank-tab-dev@google.com" ],
     "expiry_milestone": 175
-  },
-  {
-    "name": "unexportable-key-deletion",
-    "owners": [ "jdoerrie@chromium.org" ],
-    "expiry_milestone": 152
   },
   {
     "name": "universal-keyboard-handling",
