@@ -30,6 +30,8 @@
 #include "android_webview/common/aw_switches.h"
 #include "android_webview/proto/aw_variations_seed.pb.h"
 #include "base/command_line.h"
+#include "base/containers/span.h"
+#include "base/containers/to_vector.h"
 #include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
@@ -332,7 +334,7 @@ void AwFeatureListCreator::SetUpFieldTrials() {
     seed_date = base::Time::FromMillisecondsSinceUnixEpoch(seed_proto->date());
 
     seed = std::make_unique<variations::SeedResponse>();
-    seed->data = seed_proto->seed_data();
+    seed->data = base::ToVector(base::as_byte_span(seed_proto->seed_data()));
     seed->signature = seed_proto->signature();
     seed->country = seed_proto->country();
     seed->date = seed_date;

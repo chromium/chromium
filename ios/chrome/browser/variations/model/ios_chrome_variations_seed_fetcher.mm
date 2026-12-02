@@ -10,6 +10,7 @@
 
 #import "base/apple/foundation_util.h"
 #import "base/containers/fixed_flat_set.h"
+#import "base/containers/to_vector.h"
 #import "base/logging.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/notreached.h"
@@ -372,9 +373,7 @@ std::string AppendOrReplaceQueryParameter(std::string_view query,
           isEqualToString:@"gzip"]) {
     auto seed = std::make_unique<variations::SeedResponse>();
     if (data) {
-      // "data" is binary, for which protobuf uses strings.
-      seed->data = std::string(reinterpret_cast<const char*>([data bytes]),
-                               [data length]);
+      seed->data = base::ToVector(base::apple::NSDataToSpan(data));
     }
     if (dateParsed) {
       seed->date = date;

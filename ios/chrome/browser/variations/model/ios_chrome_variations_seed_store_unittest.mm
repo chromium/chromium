@@ -42,13 +42,11 @@ using ::variations::TestSeedData;
 // Returns a seed. If `valid` is true, this will return a seed using
 // TestSeedData(), otherwise it will return a seed with unmatching signature.
 std::unique_ptr<variations::SeedResponse> GetSeed(bool valid) {
-  std::string data;
-  base::Base64Decode(TestSeedData().base64_compressed_data, &data);
-
   auto seed = std::make_unique<variations::SeedResponse>();
   seed->signature =
       valid ? TestSeedData().base64_signature : "invalid signature";
-  seed->data = data;
+  seed->data =
+      base::Base64Decode(TestSeedData().base64_compressed_data).value();
   seed->country = "us";
   seed->geo_level1 = "us-ca";
   seed->is_gzip_compressed = true;

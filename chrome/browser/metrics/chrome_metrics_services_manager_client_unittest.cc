@@ -33,6 +33,8 @@
 #include <optional>
 #include <string>
 
+#include "base/containers/span.h"
+#include "base/containers/to_vector.h"
 #include "base/test/test_future.h"
 #include "components/variations/metrics.h"
 #include "components/variations/pref_names.h"
@@ -116,7 +118,8 @@ TEST_F(ChromeMetricsServicesManagerClientTest,
 
   {
     auto initial_seed = std::make_unique<variations::SeedResponse>();
-    initial_seed->data = "invalid-seed-data";
+    initial_seed->data =
+        base::ToVector(base::byte_span_from_cstring("invalid-seed-data"));
     initial_seed->date = base::Time::Now();
     initial_seed->is_gzip_compressed = true;
 
@@ -147,7 +150,8 @@ TEST_F(ChromeMetricsServicesManagerClientTest,
   local_state()->SetString(variations::prefs::kVariationsCompressedSeed,
                            *compressed_existing_seed);
   auto unconsumed_seed = std::make_unique<variations::SeedResponse>();
-  unconsumed_seed->data = "unconsumed-seed-data";
+  unconsumed_seed->data =
+      base::ToVector(base::byte_span_from_cstring("unconsumed-seed-data"));
   unconsumed_seed->date = base::Time::Now();
   unconsumed_seed->is_gzip_compressed = true;
 

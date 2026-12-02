@@ -8,6 +8,7 @@
 #include "base/command_line.h"
 #include "base/files/file_util.h"
 #include "base/path_service.h"
+#include "base/strings/string_view_util.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_path_override.h"
 #include "build/build_config.h"
@@ -88,7 +89,7 @@ TEST_F(FirstRunTest, ExtractVariationsSeedFromInitialPrefs_ValidSeed) {
       ExtractVariationsSeedFromInitialPrefs(install_prefs);
 
   ASSERT_NE(seed, nullptr);
-  EXPECT_EQ(seed->data, "compressed-seed-bytes");
+  EXPECT_EQ(base::as_string_view(seed->data), "compressed-seed-bytes");
   EXPECT_EQ(seed->signature, "test-signature");
   EXPECT_FALSE(seed->date.is_null());
   EXPECT_TRUE(seed->is_gzip_compressed);

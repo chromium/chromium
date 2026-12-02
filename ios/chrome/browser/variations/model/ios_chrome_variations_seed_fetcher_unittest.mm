@@ -675,7 +675,7 @@ TEST_F(IOSChromeVariationsSeedFetcherTest,
   EXPECT_EQ(seed->signature, base::SysNSStringToUTF8(signature));
   EXPECT_EQ(seed->country, base::SysNSStringToUTF8(country));
   EXPECT_EQ(seed->geo_level1, base::SysNSStringToUTF8(geo_level1));
-  EXPECT_EQ(seed->data, "");
+  EXPECT_TRUE(seed->data.empty());
   base::Time::Exploded date_exploded;
   seed->date.UTCExplode(&date_exploded);
   EXPECT_EQ(date_exploded.year, 1994);

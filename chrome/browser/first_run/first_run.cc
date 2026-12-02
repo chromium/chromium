@@ -23,7 +23,6 @@
 #include "base/no_destructor.h"
 #include "base/path_service.h"
 #include "base/run_loop.h"
-#include "base/strings/string_view_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
@@ -458,7 +457,7 @@ std::unique_ptr<variations::SeedResponse> ExtractVariationsSeedFromInitialPrefs(
   }
 
   auto seed = std::make_unique<variations::SeedResponse>();
-  seed->data = std::string(base::as_string_view(seed_data.value()));
+  seed->data = std::move(seed_data.value());
   seed->signature = std::move(variations_seed_signature);
   // Set the variation seed date to the current system time. If the user's
   // clock is incorrect, this may cause some field trial expiry checks to

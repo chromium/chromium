@@ -5,7 +5,10 @@
 #ifndef COMPONENTS_VARIATIONS_SEED_RESPONSE_H_
 #define COMPONENTS_VARIATIONS_SEED_RESPONSE_H_
 
+#include <stdint.h>
+
 #include <string>
+#include <vector>
 
 #include "base/component_export.h"
 #include "base/time/time.h"
@@ -18,7 +21,7 @@ struct COMPONENT_EXPORT(VARIATIONS) SeedResponse {
   SeedResponse();
   ~SeedResponse();
 
-  std::string data;  // "data" is binary, for which protobuf uses strings.
+  std::vector<uint8_t> data;
   std::string signature;
   std::string country;
   std::string geo_level1;

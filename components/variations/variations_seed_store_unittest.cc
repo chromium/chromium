@@ -16,6 +16,8 @@
 #include "base/byte_size.h"
 #include "base/check.h"
 #include "base/check_op.h"
+#include "base/containers/span.h"
+#include "base/containers/to_vector.h"
 #include "base/debug/dump_without_crashing.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
@@ -1734,7 +1736,7 @@ TEST_P(StoreSeedDataSeedFilesGroupTest, ImportInitialSeedCommitsPendingWrite) {
 
   const std::string serialized_seed = SerializeSeed(CreateTestSeed());
   auto initial_seed = std::make_unique<SeedResponse>();
-  initial_seed->data = serialized_seed;
+  initial_seed->data = base::ToVector(base::as_byte_span(serialized_seed));
   initial_seed->signature = "signature";
   initial_seed->country = "us";
   initial_seed->date = base::Time::Now();
@@ -1773,7 +1775,7 @@ TEST_P(StoreSeedDataSeedFilesGroupTest,
   bool consumed = false;
   const std::string serialized_seed = SerializeSeed(CreateTestSeed());
   auto initial_seed = std::make_unique<SeedResponse>();
-  initial_seed->data = serialized_seed;
+  initial_seed->data = base::ToVector(base::as_byte_span(serialized_seed));
   initial_seed->signature = "signature";
   initial_seed->country = "us";
   initial_seed->date = base::Time::Now();
@@ -1831,7 +1833,8 @@ TEST_P(StoreSeedDataSeedFilesGroupTest,
   VariationsSeed duplicate_seed = CreateTestSeed();
   duplicate_seed.set_serial_number("new_serial");
   auto initial_seed = std::make_unique<SeedResponse>();
-  initial_seed->data = SerializeSeed(duplicate_seed);
+  initial_seed->data =
+      base::ToVector(base::as_byte_span(SerializeSeed(duplicate_seed)));
   initial_seed->signature = "new_signature";
   initial_seed->country = "us";
   initial_seed->date = base::Time::Now();
@@ -2803,7 +2806,7 @@ TEST_P(InitialSeedImportDeferredSafeTest,
                 LoadSeedResult::kSuccess);
     }
     auto initial_seed = std::make_unique<SeedResponse>();
-    initial_seed->data = seed_data;
+    initial_seed->data = base::ToVector(base::as_byte_span(seed_data));
     initial_seed->signature = safe_info.signature();
     initial_seed->country = "fr";
     initial_seed->date = base::Time::Now();
@@ -4443,7 +4446,8 @@ TEST_F(VariationsSeedStoreTest, ImportInitialSeed_Success) {
   bool consumed = false;
   const VariationsSeed test_seed = CreateTestSeed();
   auto initial_seed = std::make_unique<SeedResponse>();
-  initial_seed->data = Gzip(SerializeSeed(test_seed));
+  initial_seed->data =
+      base::ToVector(base::as_byte_span(Gzip(SerializeSeed(test_seed))));
   initial_seed->country = "us";
   initial_seed->geo_level1 = "us-ca";
   initial_seed->date = base::Time::Now();
@@ -4505,7 +4509,8 @@ TEST_F(VariationsSeedStoreTest, ImportInitialSeed_EmptyData) {
 TEST_F(VariationsSeedStoreTest, ImportInitialSeed_NullDate) {
   bool consumed = false;
   auto initial_seed = std::make_unique<SeedResponse>();
-  initial_seed->data = SerializeSeed(CreateTestSeed());
+  initial_seed->data =
+      base::ToVector(base::as_byte_span(SerializeSeed(CreateTestSeed())));
   base::OnceClosure on_seed_consumed =
       base::BindLambdaForTesting([&consumed]() { consumed = true; });
 
@@ -4534,7 +4539,8 @@ TEST_F(VariationsSeedStoreTest, ImportInitialSeed_NullDate) {
 TEST_F(VariationsSeedStoreTest, ImportInitialSeed_InvalidSignature) {
   bool consumed = false;
   auto initial_seed = std::make_unique<SeedResponse>();
-  initial_seed->data = SerializeSeed(CreateTestSeed());
+  initial_seed->data =
+      base::ToVector(base::as_byte_span(SerializeSeed(CreateTestSeed())));
   initial_seed->signature = "invalid signature";
   initial_seed->date = base::Time::Now();
   base::OnceClosure on_seed_consumed =
@@ -4576,7 +4582,8 @@ TEST_F(VariationsSeedStoreTest,
   VariationsSeed new_seed = CreateTestSeed();
   new_seed.set_serial_number("new_serial");
   auto initial_seed = std::make_unique<SeedResponse>();
-  initial_seed->data = Gzip(SerializeSeed(new_seed));
+  initial_seed->data =
+      base::ToVector(base::as_byte_span(Gzip(SerializeSeed(new_seed))));
   initial_seed->country = "us";
   initial_seed->date = base::Time::Now();
   initial_seed->is_gzip_compressed = true;
@@ -4619,7 +4626,8 @@ TEST_F(VariationsSeedStoreTest, NullInitialSeedRunsOnInitialSeedConsumed) {
 TEST_F(VariationsSeedStoreTest, PurgeSeedFromLocalStatePrefs) {
   const VariationsSeed test_seed = CreateTestSeed();
   auto initial_seed = std::make_unique<SeedResponse>();
-  initial_seed->data = Gzip(SerializeSeed(test_seed));
+  initial_seed->data =
+      base::ToVector(base::as_byte_span(Gzip(SerializeSeed(test_seed))));
   initial_seed->signature = "test_signature";
   initial_seed->country = "us";
   initial_seed->date = base::Time::Now();
@@ -4657,7 +4665,7 @@ TEST_F(VariationsSeedStoreTest, ImportFirstRunJavaSeed) {
   EXPECT_TRUE(android::HasFirstRunSeed());
 
   auto seed = android::GetVariationsFirstRunSeed();
-  EXPECT_EQ(test_seed_data, seed->data);
+  EXPECT_EQ(test_seed_data, base::as_string_view(seed->data));
   EXPECT_EQ(test_seed_signature, seed->signature);
   EXPECT_EQ(test_seed_country, seed->country);
   EXPECT_EQ(test_seed_geo_level1, seed->geo_level1);
@@ -4667,7 +4675,7 @@ TEST_F(VariationsSeedStoreTest, ImportFirstRunJavaSeed) {
   android::ClearJavaFirstRunPrefs();
   EXPECT_FALSE(android::HasFirstRunSeed());
   seed = android::GetVariationsFirstRunSeed();
-  EXPECT_EQ("", seed->data);
+  EXPECT_TRUE(seed->data.empty());
   EXPECT_EQ("", seed->signature);
   EXPECT_EQ("", seed->country);
   EXPECT_EQ("", seed->geo_level1);
@@ -4702,7 +4710,7 @@ TEST_P(VariationsSeedStoreFirstRunPrefsTest, FirstRunPrefsAllowed) {
   const VariationsSeed test_seed = CreateTestSeed();
   const std::string seed_data = SerializeSeed(test_seed);
   auto seed = std::make_unique<SeedResponse>();
-  seed->data = seed_data;
+  seed->data = base::ToVector(base::as_byte_span(seed_data));
   seed->signature = "java_seed_signature";
   seed->country = "java_seed_country";
   seed->geo_level1 = "us-ca";
@@ -4721,7 +4729,7 @@ TEST_P(VariationsSeedStoreFirstRunPrefsTest, FirstRunPrefsAllowed) {
   seed = android::GetVariationsFirstRunSeed();
 
   // VariationsSeedStore must not modify Java prefs at all.
-  EXPECT_EQ(test_seed_data, seed->data);
+  EXPECT_EQ(test_seed_data, base::as_string_view(seed->data));
   EXPECT_EQ(test_seed_signature, seed->signature);
   EXPECT_EQ(test_seed_country, seed->country);
   EXPECT_EQ(test_seed_geo_level1, seed->geo_level1);
@@ -4907,7 +4915,7 @@ TEST_F(VariationsSeedStoreHybridSignatureTest,
       key_pair_.SignHeader(seed_bytes, /*key_id=*/3);
 
   auto initial_seed = std::make_unique<SeedResponse>();
-  initial_seed->data = seed_bytes;
+  initial_seed->data = base::ToVector(base::as_byte_span(seed_bytes));
   initial_seed->signature = pq_signature;
   initial_seed->country = "us";
   initial_seed->date = base::Time::Now();

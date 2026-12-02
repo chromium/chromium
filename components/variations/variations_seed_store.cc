@@ -1288,7 +1288,8 @@ void VariationsSeedStore::ImportInitialSeed(
         }
       },
       weak_ptr_factory_.GetWeakPtr(), std::move(on_seed_consumed));
-  StoreSeedData(std::move(done_callback), std::move(initial_seed->data),
+  StoreSeedData(std::move(done_callback),
+                std::string(base::as_string_view(initial_seed->data)),
                 std::move(initial_seed->signature),
                 std::move(initial_seed->country),
                 std::move(initial_seed->geo_level1), initial_seed->date,

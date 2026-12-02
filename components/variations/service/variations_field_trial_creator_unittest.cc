@@ -16,6 +16,8 @@
 #include "base/base_switches.h"
 #include "base/build_time.h"
 #include "base/command_line.h"
+#include "base/containers/span.h"
+#include "base/containers/to_vector.h"
 #include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
@@ -1333,7 +1335,8 @@ TEST_F(FieldTrialCreatorTest, SetUpFieldTrials_LoadsCountryOnFirstRun) {
   // Simulate having received a seed in Java during First Run.
   const base::Time one_day_ago = base::Time::Now() - base::Days(1);
   auto initial_seed = std::make_unique<SeedResponse>();
-  initial_seed->data = SerializeSeed(CreateTestSeedWithCountryFilter());
+  initial_seed->data = base::ToVector(
+      base::as_byte_span(SerializeSeed(CreateTestSeedWithCountryFilter())));
   initial_seed->signature = kTestSeedSignature;
   initial_seed->country = kTestSeedCountry;
   initial_seed->date = one_day_ago;
