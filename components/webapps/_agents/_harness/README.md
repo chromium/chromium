@@ -141,6 +141,36 @@ did not have, and ask the agent to use the harness updater skill to figure out
 what should be changed to help. Think of everything here as *supplemental*
 information.
 
+### Choosing Where Information Lives
+
+Place each piece of guidance in one authoritative location based on when agents
+and contributors discover it:
+
+1. **Hub and spoke `AGENTS.md` (zero-config, walk-up discovery):** Directory
+   maps, explicit file-path links to on-demand docs and skills, and only
+   cross-cutting "wrong-door" gotchas backed by repeated observed mistakes. Link
+   skills by file path (repo-root-relative `/...` from spokes outside the hub
+   directory), not bare skill name, so external agents that have not inherited
+   `_agents/skills.json` can still read them.
+2. **`README.md` and topic docs (zero-config, on-demand):** System architecture
+   and data flows, with clickable links to key headers. Agents do not auto-load
+   `README.md`; direct them to it with a clear trigger ("Before doing X, read
+   Y") from `AGENTS.md` or `<project>-dev/SKILL.md`.
+3. **Header comments (zero-config, read at call sites):** Per-class invariants,
+   usage contracts, and deprecation pointers. Prefer compiler, visibility, or
+   `DEPS` enforcement over prose when practical.
+4. **`_agents/skills/<project>-dev/SKILL.md` (opt-in auto-load; zero-config via
+   file link):** Team workflow, build, and testing procedures. Adopting
+   `_agents/` manifests and `<project>_agent` is optional for teams whose main
+   goal is guiding external or automated contributors rather than running the
+   full multi-CL harness workflow.
+5. **`COMMON_METADATA` `agentic_review` skills (auto-run on every CL):**
+   Checkable review rubrics (`Look for` / `Do not flag`). Split production and
+   test rules with `path_expression_exclusion`, and keep review skills out of
+   `_agents/skills.json` so they do not bloat interactive sessions. Overlap
+   between authoring docs (prevention) and review rubrics (detection) is
+   expected; keep each authoring rule in only one of items 1-4.
+
 ### AGENTS.md files
 
 Each project has a 'hub' AGENTS.md file, and then relevant directories can have
@@ -156,8 +186,11 @@ a 'spoke' AGENTS.md file that points back to the hub.
     aren't really relevant to the main hub project.
 - A list of supplemental rules / gotchas / future plans for this directory /
   subsystem.
-  - Note: Product-area wide rules/gotchas should usually live in the product
-    area skill.
+  - Note: Product-area workflows and deeper rules live in the product area
+    skill. Because `_agents/skills.json` is opt-in, link that skill by file path
+    (repo-root-relative `/...` from spokes outside the hub directory) from
+    `AGENTS.md`, and keep short cross-cutting "wrong-door" gotchas in
+    `AGENTS.md` when external contributors and agents also need to see them.
 
 While not all agents eagerly load these, they are very visible to agents, and
 should be kept as short and succinct as possible.

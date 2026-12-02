@@ -91,7 +91,9 @@ items.
 
 *(Only include `[README.md](...)` or other doc links when those files actually
 exist on disk. Use repo-root-relative `/path/to/...` links for directories
-outside `<HUB_DIR>`.)*
+outside `<HUB_DIR>`. Link referenced skills by file path to `SKILL.md`
+(repo-root-relative `/...` from outside `<HUB_DIR>`), not bare skill name, so
+agents that do not inherit `_agents/skills.json` can still open them.)*
 
 ### 2. Spoke `AGENTS.md` files (`<SPOKE_DIR>/AGENTS.md`)
 
@@ -202,6 +204,11 @@ Use repository-root-relative paths (from `src/`):
   ]
 }
 ```
+
+*(See `Choosing Where Information Lives` in
+[the harness README](../../README.md): keep `COMMON_METADATA` `agentic_review`
+skills out of `_agents/skills.json` so they run only during review, and split
+production and test rules with `path_expression_exclusion`.)*
 
 `<HUB_DIR>/_agents/agents.json`:
 

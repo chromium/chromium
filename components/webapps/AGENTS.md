@@ -76,4 +76,5 @@ and Web App Manifest processing in Chromium.
   `adb devices`. If no online device or emulator is active, pause and ask the
   user to start an emulator.
 - For copy-pasteable test targets, commands, and runner recipes across Desktop,
-  Android, and Shared Components, load skill `webapps-dev`.
+  Android, and Shared Components, load skill
+  [`webapps-dev`](_agents/skills/webapps-dev/SKILL.md).
