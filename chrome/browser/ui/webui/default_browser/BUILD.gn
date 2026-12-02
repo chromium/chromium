@@ -32,6 +32,7 @@ source_set("default_browser_modal") {
     "//chrome/common",
     "//components/strings:components_strings",
     "//content/public/browser",
+    "//ui/base",
     "//ui/base/interaction",
     "//ui/gfx",
     "//ui/views",
@@ -119,6 +120,7 @@ if (is_win) {
       "//chrome/browser/default_browser:test_support",
       "//chrome/browser/ui/startup/default_browser_prompt",
       "//chrome/test:test_support",
+      "//content/public/browser",
       "//content/test:test_support",
       "//mojo/public/cpp/bindings",
       "//testing/gtest",
@@ -127,6 +129,7 @@ if (is_win) {
       "//ui/gfx",
       "//ui/views",
       "//ui/views:test_support",
+      "//url",
     ]
   }
 
@@ -140,6 +143,7 @@ if (is_win) {
     deps = [
       ":default_browser_modal",
       "//base",
+      "//base/test:test_support",
       "//chrome/browser/default_browser",
       "//chrome/browser/ui:browser_window_header",
       "//chrome/browser/ui/navigator",
@@ -150,6 +154,7 @@ if (is_win) {
       "//content/test:test_support",
       "//ui/base/interaction",
       "//ui/gfx",
+      "//ui/views",
     ]
   }
 }
@@ -174,6 +179,7 @@ source_set("browser_tests") {
       "//chrome/test:test_support",
       "//content/public/browser",
       "//content/test:test_support",
+      "//testing/gtest",
       "//url",
     ]
   }

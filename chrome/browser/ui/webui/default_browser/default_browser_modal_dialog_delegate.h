@@ -7,14 +7,8 @@
 
 #include <memory>
 
-#include "base/memory/raw_ptr.h"
-#include "base/scoped_observation.h"
 #include "ui/base/interaction/element_identifier.h"
-#include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/gfx/native_ui_types.h"
-#include "ui/views/view.h"
-#include "ui/views/view_observer.h"
-#include "ui/views/window/dialog_delegate.h"
 
 class Profile;
 

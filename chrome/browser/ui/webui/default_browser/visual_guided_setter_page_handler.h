@@ -8,13 +8,15 @@
 #include <memory>
 
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "chrome/browser/ui/webui/default_browser/visual_guided_setter.mojom.h"
-#include "chrome/browser/ui/webui/default_browser/visual_guided_setter_controller_win.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "ui/gfx/geometry/rect.h"
+
+class VisualGuidedSetterControllerWin;
 
 namespace content {
 class WebContents;

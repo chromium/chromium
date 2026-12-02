@@ -8,8 +8,8 @@
 #include <memory>
 
 #include "chrome/browser/ui/webui/default_browser/visual_guided_setter.mojom.h"
-#include "chrome/browser/ui/webui/default_browser/visual_guided_setter_page_handler.h"
 #include "chrome/common/webui_url_constants.h"
+#include "content/public/browser/web_ui_controller.h"
 #include "content/public/browser/webui_config.h"
 #include "content/public/common/url_constants.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
@@ -17,6 +17,7 @@
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "ui/webui/mojo_web_ui_controller.h"
 
+class VisualGuidedSetterPageHandler;
 class VisualGuidedSetterUI;
 
 namespace content {

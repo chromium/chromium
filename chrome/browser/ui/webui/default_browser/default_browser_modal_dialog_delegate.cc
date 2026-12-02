@@ -5,30 +5,17 @@
 #include "chrome/browser/ui/webui/default_browser/default_browser_modal_dialog_delegate.h"
 
 #include <memory>
+#include <utility>
 
-#include "base/task/single_thread_task_runner.h"
-#include "build/branding_buildflags.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/ui/dialogs/browser_dialogs.h"
 #include "chrome/browser/ui/views/web_dialogs/chrome_webui_dialog.h"
 #include "chrome/browser/ui/webui/default_browser/default_browser_modal_ui.h"
+#include "chrome/browser/ui/webui/top_chrome/webui_contents_wrapper.h"
 #include "chrome/common/webui_url_constants.h"
-#include "components/constrained_window/constrained_window_views.h"
-#include "content/public/browser/web_contents.h"
-#include "content/public/browser/web_ui.h"
-#include "default_browser_modal_dialog_delegate.h"
 #include "net/base/url_util.h"
 #include "ui/base/interaction/element_identifier.h"
-#include "ui/base/mojom/dialog_button.mojom.h"
 #include "ui/base/mojom/ui_base_types.mojom-shared.h"
-#include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/gfx/geometry/size.h"
-#include "ui/views/controls/native/native_view_host.h"
-#include "ui/views/controls/webview/webview.h"
-#include "ui/views/layout/fill_layout.h"
-#include "ui/views/layout/layout_provider.h"
-#include "ui/views/view_class_properties.h"
-#include "ui/views/widget/unique_widget_ptr.h"
 #include "ui/views/widget/widget.h"
 #include "url/gurl.h"
 

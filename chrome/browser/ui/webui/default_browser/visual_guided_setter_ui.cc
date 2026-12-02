@@ -4,11 +4,13 @@
 
 #include "chrome/browser/ui/webui/default_browser/visual_guided_setter_ui.h"
 
+#include <memory>
 #include <string>
 #include <utility>
 
 #include "base/containers/span.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/webui/default_browser/visual_guided_setter_page_handler.h"
 #include "chrome/browser/ui/webui/theme_source.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/grit/branded_strings.h"
@@ -16,7 +18,6 @@
 #include "chrome/grit/generated_resources.h"
 #include "chrome/grit/visual_guided_setter_resources.h"
 #include "chrome/grit/visual_guided_setter_resources_map.h"
-#include "content/public/browser/browser_context.h"
 #include "content/public/browser/url_data_source.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_ui.h"

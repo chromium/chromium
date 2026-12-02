@@ -6,19 +6,24 @@
 
 #include <windows.h>
 
+#include <stddef.h>
+
 #include <algorithm>
 #include <array>
 #include <limits>
 #include <optional>
 
+#include "base/check.h"
 #include "base/i18n/rtl.h"
 #include "base/numerics/ranges.h"
 #include "base/numerics/safe_conversions.h"
 #include "ui/base/win/hwnd_metrics.h"
+#include "ui/display/display.h"
 #include "ui/display/screen.h"
 #include "ui/display/win/screen_win.h"
 #include "ui/display/win/uwp_text_scale_factor.h"
 #include "ui/gfx/animation/tween.h"
+#include "ui/gfx/geometry/size.h"
 
 namespace visual_guided_setter {
 

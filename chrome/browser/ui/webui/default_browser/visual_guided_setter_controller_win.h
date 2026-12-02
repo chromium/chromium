@@ -7,7 +7,6 @@
 
 #include <memory>
 #include <optional>
-#include <string>
 
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
@@ -15,11 +14,12 @@
 #include "base/process/process.h"
 #include "base/scoped_observation.h"
 #include "base/sequence_checker.h"
-#include "base/task/sequenced_task_runner.h"
+#include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "base/win/windows_types.h"
 #include "chrome/browser/default_browser/win/settings_row_locator_win.h"
 #include "chrome/browser/default_browser/win/settings_window_finder_win.h"
+#include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/rect.h"
@@ -28,6 +28,7 @@
 #include "ui/views/widget/widget_observer.h"
 
 namespace content {
+class Page;
 class WebContents;
 }
 

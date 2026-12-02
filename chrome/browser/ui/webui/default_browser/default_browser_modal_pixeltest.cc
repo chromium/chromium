@@ -4,16 +4,15 @@
 
 #include <memory>
 
+#include "base/test/scoped_feature_list.h"
+#include "build/build_config.h"
 #include "chrome/browser/default_browser/default_browser_features.h"
-#include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/webui/default_browser/default_browser_modal_dialog_delegate.h"
 #include "chrome/test/interaction/interactive_browser_test.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
-#include "ui/views/controls/webview/web_dialog_view.h"
-#include "ui/views/controls/webview/webview.h"
 #include "ui/views/widget/widget.h"
 
 #if BUILDFLAG(IS_WIN)

@@ -4,17 +4,24 @@
 
 #include "chrome/browser/ui/webui/default_browser/visual_guided_setter_page_handler.h"
 
+#include <memory>
 #include <utility>
 
+#include "base/base_paths.h"
+#include "base/files/file_path.h"
 #include "base/functional/bind.h"
+#include "base/location.h"
 #include "base/path_service.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/task/task_runner.h"
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
 #include "chrome/browser/default_browser/default_browser_features.h"
+#include "chrome/browser/ui/webui/default_browser/visual_guided_setter_controller_win.h"
 #include "chrome/installer/util/shell_util.h"
 #include "content/public/browser/web_contents.h"
+#include "mojo/public/cpp/bindings/message.h"
+#include "ui/gfx/geometry/size.h"
 #include "ui/views/widget/widget.h"
 
 VisualGuidedSetterPageHandler::VisualGuidedSetterPageHandler(
