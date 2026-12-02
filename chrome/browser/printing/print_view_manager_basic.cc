@@ -252,13 +252,7 @@ void PrintViewManagerBasic::PdfWritingDone(int page_count) {
 
 void PrintViewManagerBasic::PrintingFailed(int32_t cookie,
                                            mojom::PrintFailureReason reason) {
-  // `settings_` is only set for jobs started via PrintNowAndroid(). Delegate
-  // before IsCurrentJob(), which requires `settings_` to be non-null.
-  if (!settings_) {
-    PrintViewManagerBase::PrintingFailed(cookie, reason);
-    return;
-  }
-  if (!IsCurrentTargetFramePrintingRFH() || !IsCurrentJob(cookie)) {
+  if (!IsCurrentJob(cookie) || !IsCurrentTargetFramePrintingRFH()) {
     return;
   }
   PdfWritingDone(0);
@@ -266,15 +260,11 @@ void PrintViewManagerBasic::PrintingFailed(int32_t cookie,
 
 void PrintViewManagerBasic::DidGetPrintedPagesCount(int32_t cookie,
                                                     uint32_t number_pages) {
-  if (!settings_) {
-    PrintViewManagerBase::DidGetPrintedPagesCount(cookie, number_pages);
-    return;
-  }
   // `number_pages_` decides how much of the document is written into `fd_`, so
   // only the frame that owns this job may set it, and only for the current
   // document. PrintManager::DidGetPrintedPagesCount() DCHECKs the arguments it
   // is given, so they are validated here rather than there.
-  if (!IsCurrentTargetFramePrintingRFH() || !IsCurrentJob(cookie) ||
+  if (!IsCurrentJob(cookie) || !IsCurrentTargetFramePrintingRFH() ||
       number_pages == 0) {
     return;
   }
@@ -284,80 +274,83 @@ void PrintViewManagerBasic::DidGetPrintedPagesCount(int32_t cookie,
 void PrintViewManagerBasic::GetDefaultPrintSettings(
     GetDefaultPrintSettingsCallback callback) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI);
-  if (settings_) {
-    // Only the frame this Android print job was started for may consume the
-    // pre-configured settings; otherwise another frame in the same
-    // WebContents could take the job over and write its own document into
-    // `fd_`.
-    if (!IsCurrentTargetFramePrintingRFH()) {
-      std::move(callback).Run(nullptr);
-      return;
-    }
-
-    // Same guards as PrintViewManagerBase::GetDefaultPrintSettings(): the
-    // policy may have been turned off after the job was started, and only
-    // active RFHs may drive UI.
-    if (!GetPrintingEnabledBooleanPref() || !CurrentTargetFrame().IsActive()) {
-      PdfWritingDone(0);
-      std::move(callback).Run(nullptr);
-      return;
-    }
-
-    auto params = mojom::PrintParams::New();
-    RenderParamsFromPrintSettings(*settings_, params.get());
-    params->document_cookie = cookie();
-    if (!PrintMsgPrintParamsIsValid(*params)) {
-      PdfWritingDone(0);
-      std::move(callback).Run(nullptr);
-      return;
-    }
-    std::move(callback).Run(std::move(params));
+  // `settings_` is populated by PrintNowAndroid() for the active system print
+  // dialog job; without it, no Android print job is in progress.
+  if (!settings_) {
+    std::move(callback).Run(nullptr);
     return;
   }
-  PrintViewManagerBase::GetDefaultPrintSettings(std::move(callback));
+
+  // Only the frame this print job was started for may consume the settings;
+  // otherwise another frame in the same WebContents could take the job over
+  // and write its own document into `fd_`.
+  if (!IsCurrentTargetFramePrintingRFH()) {
+    std::move(callback).Run(nullptr);
+    return;
+  }
+
+  // Same guards as PrintViewManagerBase::GetDefaultPrintSettings(): the policy
+  // may have been turned off after the job was started, and only active RFHs
+  // may drive UI.
+  if (!GetPrintingEnabledBooleanPref() || !CurrentTargetFrame().IsActive()) {
+    PdfWritingDone(0);
+    std::move(callback).Run(nullptr);
+    return;
+  }
+
+  auto params = mojom::PrintParams::New();
+  RenderParamsFromPrintSettings(*settings_, params.get());
+  params->document_cookie = cookie();
+  if (!PrintMsgPrintParamsIsValid(*params)) {
+    PdfWritingDone(0);
+    std::move(callback).Run(nullptr);
+    return;
+  }
+  std::move(callback).Run(std::move(params));
 }
 
 void PrintViewManagerBasic::ScriptedPrint(mojom::ScriptedPrintParamsPtr params,
                                           ScriptedPrintCallback callback) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI);
 
-  if (settings_) {
-    if (!IsCurrentTargetFramePrintingRFH() || !IsCurrentJob(params->cookie)) {
-      std::move(callback).Run(nullptr);
-      return;
-    }
-
-    if (!CurrentTargetFrame().IsActive()) {
-      PdfWritingDone(0);
-      std::move(callback).Run(nullptr);
-      return;
-    }
-
-    auto print_pages_params = mojom::PrintPagesParams::New();
-    print_pages_params->params = mojom::PrintParams::New();
-    RenderParamsFromPrintSettings(*settings_, print_pages_params->params.get());
-    print_pages_params->params->document_cookie = cookie();
-    print_pages_params->pages = settings_->ranges();
-
-    if (!PrintMsgPrintParamsIsValid(*print_pages_params->params)) {
-      PdfWritingDone(0);
-      std::move(callback).Run(nullptr);
-      return;
-    }
-
-    std::move(callback).Run(std::move(print_pages_params));
+  // window.print() opens the dialog via SetupScriptedPrintAndroid(); this IPC
+  // only serves settings for an already active PrintNowAndroid() job.
+  if (!settings_) {
+    std::move(callback).Run(nullptr);
     return;
   }
 
-  PrintViewManagerBase::ScriptedPrint(std::move(params), std::move(callback));
+  if (!IsCurrentTargetFramePrintingRFH() || !IsCurrentJob(params->cookie)) {
+    std::move(callback).Run(nullptr);
+    return;
+  }
+
+  if (!CurrentTargetFrame().IsActive()) {
+    PdfWritingDone(0);
+    std::move(callback).Run(nullptr);
+    return;
+  }
+
+  auto print_pages_params = mojom::PrintPagesParams::New();
+  print_pages_params->params = mojom::PrintParams::New();
+  RenderParamsFromPrintSettings(*settings_, print_pages_params->params.get());
+  print_pages_params->params->document_cookie = cookie();
+  print_pages_params->pages = settings_->ranges();
+
+  if (!PrintMsgPrintParamsIsValid(*print_pages_params->params)) {
+    PdfWritingDone(0);
+    std::move(callback).Run(nullptr);
+    return;
+  }
+
+  std::move(callback).Run(std::move(print_pages_params));
 }
 
 void PrintViewManagerBasic::DidPrintDocument(
     mojom::DidPrintDocumentParamsPtr params,
     DidPrintDocumentCallback callback) {
   if (!settings_) {
-    PrintViewManagerBase::DidPrintDocument(std::move(params),
-                                           std::move(callback));
+    OnDidPrintDocumentDone(std::move(callback), /*succeeded=*/false);
     return;
   }
 

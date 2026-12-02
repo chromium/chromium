@@ -312,6 +312,28 @@ TEST_F(PrintViewManagerBasicTest, StaleWriteCompletionKeepsNextJob) {
   print_view_manager->FinishPrint(main_rfh());
 }
 
+TEST_F(PrintViewManagerBasicTest, AndroidRefusesRendererWithoutJob) {
+  mojo::AssociatedRemote<mojom::PrintManagerHost> host;
+  PrintViewManagerBasic::BindPrintManagerHost(
+      host.BindNewEndpointAndPassDedicatedReceiver(), main_rfh());
+
+  base::test::TestFuture<mojom::PrintParamsPtr> settings_future;
+  host->GetDefaultPrintSettings(settings_future.GetCallback());
+  EXPECT_FALSE(settings_future.Take());
+
+  base::test::TestFuture<mojom::PrintPagesParamsPtr> scripted_future;
+  host->ScriptedPrint(mojom::ScriptedPrintParams::New(),
+                      scripted_future.GetCallback());
+  EXPECT_FALSE(scripted_future.Take());
+
+  auto did_print_params = mojom::DidPrintDocumentParams::New();
+  did_print_params->content = mojom::DidPrintContentParams::New();
+  base::test::TestFuture<bool> did_print_future;
+  host->DidPrintDocument(std::move(did_print_params),
+                         did_print_future.GetCallback());
+  EXPECT_FALSE(did_print_future.Take());
+}
+
 TEST_F(PrintViewManagerBasicTest, SetupScriptedPrintAndroidEarlyFailure) {
   mojo::AssociatedRemote<mojom::PrintManagerHost> print_manager_host;
   PrintViewManagerBasic::BindPrintManagerHost(
