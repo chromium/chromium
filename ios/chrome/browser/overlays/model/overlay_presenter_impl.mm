@@ -481,7 +481,9 @@ void OverlayPresenterImpl::OverlayRequestRemoved(
 
 void OverlayPresenterImpl::OverlayRequestQueueWillReplaceDelegate(
     OverlayRequestQueueImpl* queue) {
-  if (!presented_request_ || presented_request_ != queue->front_request()) {
+  // `presented_request_` is not necessarily the front request: a request may
+  // have been inserted in front of it while its UI is being hidden.
+  if (!presented_request_ || !queue->ContainsRequest(presented_request_)) {
     return;
   }
   // If `presented_request_` is in the queue that is replacing this presenter

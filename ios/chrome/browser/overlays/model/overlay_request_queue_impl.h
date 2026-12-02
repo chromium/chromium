@@ -88,6 +88,9 @@ class OverlayRequestQueueImpl : public OverlayRequestQueue {
   // request to queue's delegate.  Must be called on a non-empty queue.
   void PopFrontRequest();
 
+  // Returns whether `request` is in the queue, at any index.
+  bool ContainsRequest(const OverlayRequest* request) const;
+
   // OverlayRequestQueue:
   size_t size() const override;
   OverlayRequest* front_request() const override;

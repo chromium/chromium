@@ -89,8 +89,12 @@ class FakeOverlayPresentationContext : public OverlayPresentationContext {
 
   // Whether dismissal callback execution is enabled.
   bool dismissal_callbacks_enabled_ = true;
-  // The presented request.  Null if no request is presented.
-  raw_ptr<OverlayRequest> presented_request_ = nullptr;
+  // The presented request.  Null if no request is presented.  Like the real
+  // context, which tracks requests by ID, the fake supports requests that are
+  // destroyed before their dismissal callback runs; the pointer is only
+  // compared and used as a key, never dereferenced.
+  raw_ptr<OverlayRequest, DisableDanglingPtrDetection> presented_request_ =
+      nullptr;
   // The UI states for each request.
   std::map<OverlayRequest*, FakeUIState> states_;
   // The capabilities of the context.

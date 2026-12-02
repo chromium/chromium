@@ -162,6 +162,20 @@ TEST_F(OverlayRequestQueueImplTest, GetRequest) {
   EXPECT_EQ(third_request, (*queue())[2]);
 }
 
+// Tests that ContainsRequest() returns whether a request is in the queue at any
+// index.
+TEST_F(OverlayRequestQueueImplTest, ContainsRequest) {
+  OverlayRequest* first_request = AddRequest();
+  OverlayRequest* second_request = AddRequest();
+  EXPECT_TRUE(queue()->ContainsRequest(first_request));
+  EXPECT_TRUE(queue()->ContainsRequest(second_request));
+  EXPECT_FALSE(queue()->ContainsRequest(nullptr));
+
+  queue()->CancelRequest(second_request);
+  EXPECT_TRUE(queue()->ContainsRequest(first_request));
+  EXPECT_FALSE(queue()->ContainsRequest(second_request));
+}
+
 // Tests that state is updated correctly and observer callbacks are received
 // when inserting requests into the middle of the queue.
 TEST_F(OverlayRequestQueueImplTest, InsertRequest) {

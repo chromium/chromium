@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/overlays/model/overlay_request_queue_impl.h"
 
+#import <algorithm>
 #import <utility>
 
 #import "base/check_op.h"
@@ -94,6 +95,14 @@ base::WeakPtr<OverlayRequestQueueImpl> OverlayRequestQueueImpl::GetWeakPtr() {
 
 void OverlayRequestQueueImpl::PopFrontRequest() {
   RemoveRequest(/*index=*/0, /*cancelled=*/false);
+}
+
+bool OverlayRequestQueueImpl::ContainsRequest(
+    const OverlayRequest* request) const {
+  return std::ranges::any_of(request_storages_,
+                             [request](const OverlayRequestStorage& storage) {
+                               return storage.request.get() == request;
+                             });
 }
 
 #pragma mark OverlayRequestQueue

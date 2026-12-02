@@ -82,8 +82,21 @@ class OverlayPresenterImplTest : public PlatformTest {
     return web_state_list()->GetActiveWebState();
   }
   OverlayPresenterImpl& presenter() {
-    return *OverlayPresenterImpl::Container::FromUserData(browser_.get())
+    return PresenterForBrowser(browser_.get());
+  }
+  OverlayPresenterImpl& PresenterForBrowser(Browser* browser) {
+    return *OverlayPresenterImpl::Container::FromUserData(browser)
                 ->PresenterForModality(OverlayModality::kWebContentArea);
+  }
+  // Creates a Browser in the same profile, as for a second window. Its
+  // presenter is created eagerly so that it becomes the delegate of the queues
+  // of WebStates inserted into the Browser, replacing `presenter()`.
+  std::unique_ptr<Browser> CreateOtherBrowser() {
+    auto browser = std::make_unique<TestBrowser>(profile_.get(), scene_state_);
+    OverlayPresenterImpl::Container::CreateForUserData(browser.get(),
+                                                       browser.get());
+    PresenterForBrowser(browser.get());
+    return browser;
   }
   FakeOverlayPresentationContext& presentation_context() {
     return presentation_context_;
@@ -520,6 +533,87 @@ TEST_F(OverlayPresenterImplTest,
       web_state_list()->DetachWebStateAt(/*index=*/0);
   EXPECT_CALL(observer(), DidHideOverlay(&presenter(), request));
   presentation_context().SetDismissalCallbacksEnabled(true);
+}
+
+// Tests moving the active WebState to another Browser while its presented
+// overlay is being hidden for a request inserted in front of it. The presented
+// request is no longer the front request, but the presenter must still release
+// it when replaced as the queue's delegate, since the other Browser can destroy
+// it before the dismissal finishes.
+TEST_F(OverlayPresenterImplTest,
+       MoveWebStateWhileHidingForRequestInsertedToFront) {
+  SetProfileStateInitStage(profile_state(), ProfileInitStage::kNormalUI);
+  presenter().SetPresentationContext(&presentation_context());
+  web_state_list()->InsertWebState(
+      std::make_unique<web::FakeWebState>(),
+      WebStateList::InsertionParams::Automatic().Activate());
+  web::WebState* web_state = active_web_state();
+  OverlayRequest* request = AddRequest(web_state);
+  ASSERT_EQ(FakeOverlayPresentationContext::PresentationState::kPresented,
+            presentation_context().GetPresentationState(request));
+
+  // Insert a request in front of `request` while `request`'s UI dismissal is
+  // still in progress.
+  presentation_context().SetDismissalCallbacksEnabled(false);
+  InsertRequest(web_state, /*index=*/0, /*expect_presentation=*/false);
+  ASSERT_EQ(request, GetQueueForWebState(web_state)->GetRequest(/*index=*/1));
+
+  // Move the WebState to another Browser and verify that observers are notified
+  // that `request` was hidden while it is still alive.
+  std::unique_ptr<Browser> other_browser = CreateOtherBrowser();
+  EXPECT_CALL(observer(), DidHideOverlay(&presenter(), request));
+  other_browser->GetWebStateList()->InsertWebState(
+      web_state_list()->DetachWebStateAt(/*index=*/0),
+      WebStateList::InsertionParams::Automatic().Activate());
+  testing::Mock::VerifyAndClearExpectations(&observer());
+
+  // Destroy `request` from the other Browser, then finish the dismissal. The
+  // presenter must not access `request` anymore.
+  GetQueueForWebState(web_state)->CancelRequest(request);
+  presentation_context().SetDismissalCallbacksEnabled(true);
+  EXPECT_FALSE(presenter().IsShowingOverlayUI());
+}
+
+// Tests moving an inactive WebState to another Browser while its presented
+// overlay is being hidden for a WebState activation, after a request was
+// inserted in front of the presented request.
+TEST_F(OverlayPresenterImplTest,
+       MoveInactiveWebStateWhileHidingWithRequestInsertedToFront) {
+  SetProfileStateInitStage(profile_state(), ProfileInitStage::kNormalUI);
+  presenter().SetPresentationContext(&presentation_context());
+  web_state_list()->InsertWebState(
+      std::make_unique<web::FakeWebState>(),
+      WebStateList::InsertionParams::Automatic().Activate());
+  web::WebState* web_state = active_web_state();
+  OverlayRequest* request = AddRequest(web_state);
+  ASSERT_EQ(FakeOverlayPresentationContext::PresentationState::kPresented,
+            presentation_context().GetPresentationState(request));
+
+  // Activate another WebState while `request`'s UI dismissal is still in
+  // progress, then insert a request in front of `request`.
+  presentation_context().SetDismissalCallbacksEnabled(false);
+  web_state_list()->InsertWebState(
+      std::make_unique<web::FakeWebState>(),
+      WebStateList::InsertionParams::Automatic().Activate());
+  ASSERT_NE(web_state, active_web_state());
+  InsertRequest(web_state, /*index=*/0, /*expect_presentation=*/false);
+  ASSERT_EQ(request, GetQueueForWebState(web_state)->GetRequest(/*index=*/1));
+
+  // Move the inactive WebState to another Browser and verify that observers
+  // are notified that `request` was hidden while it is still alive.
+  std::unique_ptr<Browser> other_browser = CreateOtherBrowser();
+  EXPECT_CALL(observer(), DidHideOverlay(&presenter(), request));
+  other_browser->GetWebStateList()->InsertWebState(
+      web_state_list()->DetachWebStateAt(
+          web_state_list()->GetIndexOfWebState(web_state)),
+      WebStateList::InsertionParams::Automatic());
+  testing::Mock::VerifyAndClearExpectations(&observer());
+
+  // Destroy `request` from the other Browser, then finish the dismissal. The
+  // presenter must not access `request` anymore.
+  GetQueueForWebState(web_state)->CancelRequest(request);
+  presentation_context().SetDismissalCallbacksEnabled(true);
+  EXPECT_FALSE(presenter().IsShowingOverlayUI());
 }
 
 // Tests dismissing an overlay for user interaction.
