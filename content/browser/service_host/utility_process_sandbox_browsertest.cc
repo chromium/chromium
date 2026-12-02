@@ -107,6 +107,9 @@ class UtilityProcessSandboxBrowserTest
       EXPECT_TRUE(seccomp_bpf_started);
     }
 
+    // Only the generic zygote preloads library CDMs, so only the types it forks
+    // should see them.
+    bool expect_cdms_preloaded = false;
     switch (GetParam()) {
       case Sandbox::kNoSandbox:
         EXPECT_EQ(sandbox_status, 0);
@@ -122,6 +125,7 @@ class UtilityProcessSandboxBrowserTest
             SandboxLinux::kSeccompBPF | SandboxLinux::kYama |
             SandboxLinux::kSeccompTSYNC | SandboxLinux::kUserNS;
         EXPECT_EQ(sandbox_status, kExpectedFullSandboxFlags);
+        expect_cdms_preloaded = BUILDFLAG(ENABLE_LIBRARY_CDMS);
         break;
       }
 
@@ -169,6 +173,15 @@ class UtilityProcessSandboxBrowserTest
       case Sandbox::kZygoteIntermediateSandbox:
         NOTREACHED();
     }
+
+    service_->AreLibraryCdmsPreloaded(base::BindOnce(
+        &UtilityProcessSandboxBrowserTest::OnGotLibraryCdmsPreloaded,
+        base::Unretained(this), expect_cdms_preloaded));
+  }
+
+  void OnGotLibraryCdmsPreloaded(bool expected_preloaded, bool preloaded) {
+    DCHECK_CURRENTLY_ON(BrowserThread::UI);
+    EXPECT_EQ(preloaded, expected_preloaded);
 
     service_.reset();
     GetUIThreadTaskRunner({})->PostTask(FROM_HERE, std::move(done_closure_));

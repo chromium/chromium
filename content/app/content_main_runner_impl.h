@@ -12,7 +12,9 @@
 #include "base/memory_coordinator/memory_consumer_registry.h"
 #include "base/memory_coordinator/memory_pressure_source.h"
 #include "base/task/execution_fence.h"
+#include "build/build_config.h"
 #include "content/browser/startup_data_impl.h"
+#include "content/common/content_export.h"
 #include "content/public/app/content_main.h"
 #include "content/public/app/content_main_runner.h"
 #include "content/public/common/main_function_params.h"
@@ -85,6 +87,12 @@ class ContentMainRunnerImpl : public ContentMainRunner {
   // --disable-best-effort-tasks.
   std::optional<base::ScopedBestEffortExecutionFence> best_effort_fence_;
 };
+
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+// Returns whether PreloadLibraryCdms() ran in this process, or in the zygote it
+// was forked from.
+CONTENT_EXPORT bool AreLibraryCdmsPreloadedForTesting();
+#endif
 
 }  // namespace content
 

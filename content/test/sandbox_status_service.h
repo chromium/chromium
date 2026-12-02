@@ -23,6 +23,8 @@ class SandboxStatusService : public mojom::SandboxStatusService {
  private:
   // mojom::SandboxStatusService:
   void GetSandboxStatus(GetSandboxStatusCallback callback) override;
+  void AreLibraryCdmsPreloaded(
+      AreLibraryCdmsPreloadedCallback callback) override;
 };
 
 }  // namespace content

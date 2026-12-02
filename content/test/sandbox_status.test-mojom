@@ -10,4 +10,8 @@ interface SandboxStatusService {
   // Returns a bitmask corresponding to SandboxLinux::Status, and whether
   // Seccomp-BPF was actually started in this process.
   GetSandboxStatus() => (int32 status, bool seccomp_bpf_started);
+
+  // Returns whether PreloadLibraryCdms() ran in this process, or in the zygote
+  // it was forked from.
+  AreLibraryCdmsPreloaded() => (bool preloaded);
 };

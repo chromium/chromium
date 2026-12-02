@@ -4,6 +4,7 @@
 
 #include "content/test/sandbox_status_service.h"
 
+#include "content/app/content_main_runner_impl.h"
 #include "mojo/public/cpp/bindings/self_owned_receiver.h"
 #include "sandbox/policy/linux/sandbox_linux.h"
 
@@ -24,6 +25,11 @@ void SandboxStatusService::GetSandboxStatus(GetSandboxStatusCallback callback) {
   std::move(callback).Run(
       sandbox::policy::SandboxLinux::GetInstance()->GetStatus(),
       sandbox::policy::SandboxLinux::GetInstance()->seccomp_bpf_started());
+}
+
+void SandboxStatusService::AreLibraryCdmsPreloaded(
+    AreLibraryCdmsPreloadedCallback callback) {
+  std::move(callback).Run(AreLibraryCdmsPreloadedForTesting());
 }
 
 }  // namespace content
