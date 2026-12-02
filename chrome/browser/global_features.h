@@ -12,6 +12,7 @@
 #include "build/build_config.h"
 #include "chrome/common/buildflags.h"
 #include "chrome/common/request_header_integrity/buildflags.h"
+#include "components/on_device_translation/buildflags/buildflags.h"
 #include "net/net_buildflags.h"
 #include "ui/base/unowned_user_data/user_data_factory.h"
 
@@ -387,10 +388,12 @@ class GlobalFeatures {
       unexportable_key_obsolete_profile_garbage_collector_;
 #endif  // BUILDFLAG(ENABLE_DEVICE_BOUND_SESSIONS)
 
-#if !BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(ENABLE_ON_DEVICE_TRANSLATION)
   std::unique_ptr<on_device_translation::OnDeviceTranslationInstaller>
       on_device_translation_installer_;
+#endif  // BUILDFLAG(ENABLE_ON_DEVICE_TRANSLATION)
 
+#if !BUILDFLAG(IS_ANDROID)
   std::unique_ptr<ProfileLaunchObserver> profile_launch_observer_;
 
   std::unique_ptr<smart_restart::SmartRestartMetricsObserver>

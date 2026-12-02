@@ -35,6 +35,10 @@ std::optional<InstallError> GetOnDemandUpdateError(
     update_client::Error error,
     bool is_installed);
 
+// Returns whether startup component registration should register TranslateKit
+// language pack components for updates. Evaluated once at browser startup.
+bool ShouldRegisterLanguagePackUpdates();
+
 }  // namespace on_device_translation
 
 #endif  // CHROME_BROWSER_ON_DEVICE_TRANSLATION_COMPONENT_UPDATE_UTIL_H_

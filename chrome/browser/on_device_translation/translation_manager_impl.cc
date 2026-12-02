@@ -527,9 +527,13 @@ void TranslationManagerImpl::CreateTranslator(
       model_download_progress_manager = nullptr;
 
   if (options->observer_remote) {
-    base::flat_set<std::string> component_ids = {
-        crx_file::id_util::GenerateIdFromHash(
-            component_updater::kTranslateKitPublicKeySHA256)};
+    base::flat_set<std::string> component_ids;
+#if !BUILDFLAG(IS_ANDROID)
+    // On Android, the library ships in Chrome's base APK, so only language
+    // packs report download progress.
+    component_ids.insert(crx_file::id_util::GenerateIdFromHash(
+        component_updater::kTranslateKitPublicKeySHA256));
+#endif  // !BUILDFLAG(IS_ANDROID)
     std::set<LanguagePackKey> language_pack_keys =
         CalculateRequiredLanguagePacks(source_language, target_language);
 
@@ -540,13 +544,15 @@ void TranslationManagerImpl::CreateTranslator(
           crx_file::id_util::GenerateIdFromHash(config.public_key_sha));
     }
 
-    model_download_progress_manager = std::make_unique<
-        optimization_guide::OnDeviceModelDownloadProgressManager>(
-        component_update_service_, std::move(component_ids),
-        /*enable_unloadable_progress=*/false);
+    if (!component_ids.empty()) {
+      model_download_progress_manager = std::make_unique<
+          optimization_guide::OnDeviceModelDownloadProgressManager>(
+          component_update_service_, std::move(component_ids),
+          /*enable_unloadable_progress=*/false);
 
-    model_download_progress_manager->AddObserver(
-        std::move(options->observer_remote));
+      model_download_progress_manager->AddObserver(
+          std::move(options->observer_remote));
+    }
   }
 
   GetServiceManager().CreateTranslator(

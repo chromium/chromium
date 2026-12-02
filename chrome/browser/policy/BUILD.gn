@@ -477,7 +477,10 @@ source_set("policy_specific_browser_tests") {
     deps += [ "//chrome/browser/safe_browsing/android:test_support" ]
   }
 
-  if (enable_on_device_translation) {
+  # translator_api_policy_browsertest.cc uses desktop Browser* and
+  # MockComponentManager helpers. Android policy pref mapping is covered by
+  # TranslatorAPIAllowed.json.
+  if (enable_on_device_translation && !is_android) {
     sources += [ "test/translator_api_policy_browsertest.cc" ]
     deps += [
       "//chrome/browser/on_device_translation",
