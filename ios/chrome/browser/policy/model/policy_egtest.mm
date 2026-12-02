@@ -210,6 +210,20 @@ void VerifyManagedSettingItem(NSString* accessibilityID,
       assertWithMatcher:grey_notVisible()];
 }
 
+// Scrolls the Autofill and passwords settings table view if needed and taps
+// `button_matcher`.
+void TapAutofillSettingsButton(id<GREYMatcher> button_matcher) {
+  ScopedDisableTimerTracking disabler;
+  id<GREYMatcher> interactable_button_matcher =
+      grey_allOf(button_matcher, grey_interactable(), nil);
+  [[[EarlGrey selectElementWithMatcher:interactable_button_matcher]
+         usingSearchAction:grey_scrollInDirection(kGREYDirectionDown, 150)
+      onElementWithMatcher:
+          grey_allOf(chrome_test_util::AutofillAndPasswordsTableViewMatcher(),
+                     grey_sufficientlyVisible(), nil)]
+      performAction:grey_tap()];
+}
+
 ElementSelector* VisibleElementSelector(NSString* element_id) {
   NSString* selector =
       [NSString stringWithFormat:
@@ -270,6 +284,8 @@ constexpr base::TimeDelta kInitialPageLoadTimeout = base::Seconds(20);
   [ChromeEarlGreyUI
       tapSettingsMenuButton:grey_accessibilityID(
                                 kSettingsAutofillAndPasswordsCellId)];
+  [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:
+                      chrome_test_util::AutofillAndPasswordsTableViewMatcher()];
 }
 
 // Opens "Bandwidth" settings and verifies that the "Preload webpages" row is
@@ -388,15 +404,13 @@ constexpr base::TimeDelta kInitialPageLoadTimeout = base::Seconds(20);
       [ChromeEarlGrey
           userBooleanPref:password_manager::prefs::kCredentialsEnableService],
       @"Preference was unexpectedly true");
-  // Open settings menu and tap password manager.
-  [self openAutofillSettingsPage];
-
   // Mock successful reauth when opening the Password Manager.
   [ReauthenticationAppInterface mockReauthenticationModuleExpectedResult:
                                     ReauthenticationResult::kSuccess];
 
-  [ChromeEarlGreyUI
-      tapSettingsMenuButton:chrome_test_util::SettingsMenuPasswordsButton()];
+  // Open Autofill and passwords settings and tap Password Manager.
+  [self openAutofillSettingsPage];
+  TapAutofillSettingsButton(chrome_test_util::SettingsMenuPasswordsButton());
 
   // Open password settings.
   [[EarlGrey selectElementWithMatcher:grey_accessibilityID(
@@ -415,10 +429,10 @@ constexpr base::TimeDelta kInitialPageLoadTimeout = base::Seconds(20);
   GREYAssertFalse(
       [ChromeEarlGrey userBooleanPref:autofill::prefs::kAutofillProfileEnabled],
       @"Preference was unexpectedly true");
-  // Open settings menu and tap Address and More setting.
+
+  // Open Autofill and passwords settings and tap Addresses and More.
   [self openAutofillSettingsPage];
-  [ChromeEarlGreyUI
-      tapSettingsMenuButton:chrome_test_util::AddressesAndMoreButton()];
+  TapAutofillSettingsButton(chrome_test_util::AddressesAndMoreButton());
 
   VerifyManagedSettingItem(kAutofillAddressManagedViewId,
                            kAutofillProfileTableViewID);
@@ -432,10 +446,10 @@ constexpr base::TimeDelta kInitialPageLoadTimeout = base::Seconds(20);
       [ChromeEarlGrey
           userBooleanPref:autofill::prefs::kAutofillCreditCardEnabled],
       @"Preference was unexpectedly true");
-  // Open settings menu and tap Payment Method setting.
+
+  // Open Autofill and passwords settings and tap Payment Methods.
   [self openAutofillSettingsPage];
-  [ChromeEarlGreyUI
-      tapSettingsMenuButton:chrome_test_util::PaymentMethodsButton()];
+  TapAutofillSettingsButton(chrome_test_util::PaymentMethodsButton());
 
   VerifyManagedSettingItem(kAutofillCreditCardManagedViewId,
                            kAutofillCreditCardTableViewId);
