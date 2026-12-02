@@ -484,6 +484,7 @@ void ReportWebGPUSupportMetrics(dawn::native::Instance* instance,
   bool has_d3d11_hw_adapter = false;
   bool has_d3d11_blocklisted_adapter = false;
   bool has_warp_adapter = false;
+  WebGPUBlocklistReason blocklist_reason = WebGPUBlocklistReason::None;
 
   wgpu::RequestAdapterOptions adapter_options = {};
   adapter_options.nextInChain = chained_toggles;
@@ -523,8 +524,10 @@ void ReportWebGPUSupportMetrics(dawn::native::Instance* instance,
         has_warp_adapter |= IsMicrosoftWarp(info);
         break;
       default:
-        if (gpu::IsWebGPUAdapterBlocklisted(adapter).blocked) {
+        if (auto blocklist = gpu::IsWebGPUAdapterBlocklisted(adapter);
+            blocklist.blocked) {
           has_core_blocklisted_adapter = true;
+          blocklist_reason |= blocklist.reason_flags;
         } else {
           has_core_adapter = true;
           has_core_usable_adapter |=
@@ -554,10 +557,12 @@ void ReportWebGPUSupportMetrics(dawn::native::Instance* instance,
 
       if (info.adapterType == wgpu::AdapterType::CPU) {
         has_warp_adapter |= IsMicrosoftWarp(info);
-      } else if (gpu::IsWebGPUAdapterBlocklisted(
-                     adapter, {.ignores = WebGPUBlocklistReason::D3D11})
-                     .blocked) {
+      } else if (auto blocklist = gpu::IsWebGPUAdapterBlocklisted(
+                     adapter, {.ignores = WebGPUBlocklistReason::D3D11});
+                 blocklist.blocked) {
         has_d3d11_blocklisted_adapter = true;
+        blocklist_reason |=
+            blocklist.reason_flags & ~WebGPUBlocklistReason::D3D11;
       } else {
         has_d3d11_hw_adapter = true;
       }
@@ -595,8 +600,10 @@ void ReportWebGPUSupportMetrics(dawn::native::Instance* instance,
           // Skip CPU adapters.
           break;
         default:
-          if (gpu::IsWebGPUAdapterBlocklisted(adapter).blocked) {
+          if (auto blocklist = gpu::IsWebGPUAdapterBlocklisted(adapter);
+              blocklist.blocked) {
             has_compat_blocklisted_adapter = true;
+            blocklist_reason |= blocklist.reason_flags;
           } else {
             has_compat_adapter = true;
           }
@@ -677,6 +684,8 @@ void ReportWebGPUSupportMetrics(dawn::native::Instance* instance,
   } else if (has_core_blocklisted_adapter || has_compat_blocklisted_adapter ||
              has_d3d11_blocklisted_adapter) {
     RecordWebGPUReachTier(WebGPUReachTier::kHardwareBlocklisted);
+    base::UmaHistogramSparse("GPU.WebGPU.BlocklistReason",
+                             static_cast<int>(blocklist_reason));
   } else if (has_warp_adapter) {
     RecordWebGPUReachTier(WebGPUReachTier::kSoftwareWarpAvailable);
   } else {

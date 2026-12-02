@@ -2175,6 +2175,23 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="GPU.WebGPU.BlocklistReason" enum="WebGPUBlocklistReason"
+    expires_after="2027-05-06">
+  <owner>arthursonzogni@chromium.org</owner>
+  <owner>cwallez@chromium.org</owner>
+  <owner>geofflang@chromium.org</owner>
+  <owner>mdb.webgpu-dev-team@google.com</owner>
+  <summary>
+    Bitmask of WebGPUBlocklistReason explaining why a device's hardware WebGPU
+    adapter was blocklisted in webgpu_blocklist_impl.cc, recorded once when no
+    non-blocklisted Core, Compat, or D3D11 hardware adapter is available
+    (matching GPU.WebGPU.ReachTier Hardware Blocklisted). Single-bit values
+    match the WebGPUBlocklistReason enum; multi-bit values represent
+    intersections. Recorded during delayed Dawn GPU info collection in the GPU
+    process.
+  </summary>
+</histogram>
+
 <histogram name="GPU.WebGPU.ReachTier{WebGLState}" enum="WebGPUReachTier"
     expires_after="2027-05-06">
   <owner>arthursonzogni@chromium.org</owner>

@@ -16,41 +16,85 @@ struct AdapterInfo;
 }
 
 // Bitmask of blocklist reasons.
-enum class WebGPUBlocklistReason : uint64_t {
+// These values are persisted to logs as a bitmask. Entries should not be
+// renumbered and numeric values should never be reused.
+// LINT.IfChange(WebGPUBlocklistReason)
+enum class WebGPUBlocklistReason : int32_t {
   None = 0,
-  StringPatternOther = 1,
-  IndirectComputeRootConstants = 1 << 1,
-  WindowsLimitedSupport = 1 << 2,
-  AndroidGLES = 1 << 3,
-  AndroidLimitedSupport = 1 << 4,
-  AMDMissingDrmFormatModifier = 1 << 5,
-  CPUAdapter = 1 << 6,
-  D3D11 = 1 << 7,
-  Consteval22ndBit = 1 << 8,
-  QualcommWindows = 1 << 9,
-  StringPatternQualcommWindows = 1 << 10,
-  StringPatternImgTec = 1 << 11,
+
+  // Cross-platform:
+  // Matched an entry in the Finch/CLI adapter blocklist string (other than
+  // StringPatternQualcommWindows and StringPatternImgTec).
+  StringPatternOther = 1 << 0,
+  // Software/CPU adapter (e.g. SwiftShader, WARP).
+  CPUAdapter = 1 << 1,
+
+  // Windows:
+  // D3D11 backend is not yet enabled for WebGPU.
+  D3D11 = 1 << 2,
+  // 32-bit x86 NVIDIA D3D12 indirect compute root constants bug.
+  IndirectComputeRootConstants = 1 << 3,
+  // 32-bit x86 D3D Shader Model 6.0+ invalid consteval 22nd-bit bug.
+  Consteval22ndBit = 1 << 4,
+  // Unqualified GPU vendor on Windows D3D12.
+  WindowsLimitedSupport = 1 << 5,
+  // Qualcomm Windows D3D12 when kWebGPUQualcommWindows is disabled.
+  QualcommWindows = 1 << 6,
+  // Qualcomm Windows adapter matched the Finch/CLI blocklist string.
+  StringPatternQualcommWindows = 1 << 7,
+
+  // Android:
+  // Samsung Xclipse GPU (0x144D), not yet qualified on Android.
+  AndroidSamsungXclipse = 1 << 8,
+  // Huawei Maleoon GPU (0x19E5), not yet qualified on Android.
+  AndroidHuawei = 1 << 9,
+  // Imagination PowerVR (0x1010) on Android < 16 (Vulkan) or < 13 (GLES).
+  AndroidImgTecOldOS = 1 << 10,
+  // ARM Mali (0x13B5) on Android < 12 (Vulkan).
+  AndroidARMOldOS = 1 << 11,
+  // Qualcomm Adreno (0x5143) on Android < 12 (Vulkan).
+  AndroidQualcommOldOS = 1 << 12,
+  // Intel (0x8086) on Android < 12 (Vulkan).
+  AndroidIntelOldOS = 1 << 13,
+  // Any other unqualified GPU vendor on Android.
+  AndroidOtherVendor = 1 << 14,
+  // Imagination PowerVR adapter matched the Finch/CLI blocklist string.
+  StringPatternImgTec = 1 << 15,
+
+  // ChromeOS:
+  // AMD device 0x98e4 lacks VK_EXT_image_drm_format_modifier support.
+  AMDMissingDrmFormatModifier = 1 << 16,
+
   // When adding an enum, update kKnownReasons with a description.
 };
+// LINT.ThenChange(//tools/metrics/histograms/metadata/gpu/enums.xml:WebGPUBlocklistReason)
 
 inline constexpr WebGPUBlocklistReason operator|(WebGPUBlocklistReason l,
                                                  WebGPUBlocklistReason r) {
-  return static_cast<WebGPUBlocklistReason>(uint64_t(l) | uint64_t(r));
+  return static_cast<WebGPUBlocklistReason>(static_cast<int32_t>(l) |
+                                            static_cast<int32_t>(r));
 }
 
 inline constexpr WebGPUBlocklistReason operator&(WebGPUBlocklistReason l,
                                                  WebGPUBlocklistReason r) {
-  return static_cast<WebGPUBlocklistReason>(uint64_t(l) & uint64_t(r));
+  return static_cast<WebGPUBlocklistReason>(static_cast<int32_t>(l) &
+                                            static_cast<int32_t>(r));
 }
 
 inline constexpr WebGPUBlocklistReason operator~(WebGPUBlocklistReason v) {
-  return static_cast<WebGPUBlocklistReason>(~uint64_t(v));
+  return static_cast<WebGPUBlocklistReason>(~static_cast<int32_t>(v));
 }
 
-inline constexpr WebGPUBlocklistReason operator&=(WebGPUBlocklistReason& l,
-                                                  WebGPUBlocklistReason r) {
-  l = static_cast<WebGPUBlocklistReason>(uint64_t(l) & uint64_t(r));
-  return static_cast<WebGPUBlocklistReason>(uint64_t(l));
+inline constexpr WebGPUBlocklistReason& operator&=(WebGPUBlocklistReason& l,
+                                                   WebGPUBlocklistReason r) {
+  l = l & r;
+  return l;
+}
+
+inline constexpr WebGPUBlocklistReason& operator|=(WebGPUBlocklistReason& l,
+                                                   WebGPUBlocklistReason r) {
+  l = l | r;
+  return l;
 }
 
 namespace gpu {
@@ -58,6 +102,7 @@ namespace gpu {
 struct WebGPUBlocklistResultImpl {
   bool blocked;
   std::string reason;
+  WebGPUBlocklistReason reason_flags = WebGPUBlocklistReason::None;
 };
 
 struct WebGPUBlocklistOptions {

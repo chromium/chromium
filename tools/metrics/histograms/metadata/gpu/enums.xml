@@ -1460,6 +1460,30 @@ Called by update_gpu_driver_bug_workaround_entries.py.-->
   <int value="3" label="Precompilation won a race with Precompilation"/>
 </enum>
 
+<!-- LINT.IfChange(WebGPUBlocklistReason) -->
+
+<enum name="WebGPUBlocklistReason">
+  <int value="1" label="StringPatternOther"/>
+  <int value="2" label="CPUAdapter"/>
+  <int value="4" label="D3D11"/>
+  <int value="8" label="IndirectComputeRootConstants"/>
+  <int value="16" label="Consteval22ndBit"/>
+  <int value="32" label="WindowsLimitedSupport"/>
+  <int value="64" label="QualcommWindows"/>
+  <int value="128" label="StringPatternQualcommWindows"/>
+  <int value="256" label="AndroidSamsungXclipse"/>
+  <int value="512" label="AndroidHuawei"/>
+  <int value="1024" label="AndroidImgTecOldOS"/>
+  <int value="2048" label="AndroidARMOldOS"/>
+  <int value="4096" label="AndroidQualcommOldOS"/>
+  <int value="8192" label="AndroidIntelOldOS"/>
+  <int value="16384" label="AndroidOtherVendor"/>
+  <int value="32768" label="StringPatternImgTec"/>
+  <int value="65536" label="AMDMissingDrmFormatModifier"/>
+</enum>
+
+<!-- LINT.ThenChange(//gpu/config/webgpu_blocklist_impl.h:WebGPUBlocklistReason) -->
+
 <!-- LINT.IfChange(WebGPUReachTier) -->
 
 <enum name="WebGPUReachTier">
