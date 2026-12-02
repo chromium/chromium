@@ -15,6 +15,7 @@
 #include "content/browser/cache_storage/cache_storage_manager.h"
 #include "content/public/browser/browser_thread.h"
 #include "mojo/public/cpp/bindings/self_owned_receiver.h"
+#include "net/base/net_errors.h"
 #include "net/filter/source_stream.h"
 #include "net/filter/source_stream_type.h"
 #include "services/network/public/cpp/source_stream_to_data_pipe.h"
@@ -211,8 +212,18 @@ int CacheStorageCacheEntryHandler::DiskCacheBlobEntry::Read(
     base::OnceCallback<void(int)> callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
-  if (!disk_cache_entry_)
+  if (!disk_cache_entry_) {
     return net::ERR_CACHE_READ_FAILURE;
+  }
+
+  // Side data that was overwritten in place can't be read consistently. It is
+  // enough to check this before each read: a read that was issued before the
+  // overwrite still returns old bytes, because the disk cache runs the
+  // operations on an entry in order.
+  if (disk_cache_index == CacheStorageCache::INDEX_SIDE_DATA &&
+      side_data_invalidated_) {
+    return net::ERR_CACHE_READ_FAILURE;
+  }
 
   return disk_cache_entry_->ReadData(disk_cache_index, offset, dst_buffer.get(),
                                      bytes_to_read, std::move(callback));
@@ -232,6 +243,10 @@ int64_t CacheStorageCacheEntryHandler::DiskCacheBlobEntry::GetSize(
       return disk_cache_entry_->GetDataSize(
           CacheStorageCache::INDEX_RESPONSE_BODY);
     case CacheStorageCache::INDEX_SIDE_DATA:
+      // Report overwritten side data as empty, consistent with `Read()`.
+      if (side_data_invalidated_) {
+        return 0;
+      }
       return disk_cache_entry_->GetDataSize(CacheStorageCache::INDEX_SIDE_DATA);
   }
   NOTREACHED();
@@ -242,6 +257,11 @@ void CacheStorageCacheEntryHandler::DiskCacheBlobEntry::Invalidate() {
   cache_handle_ = std::nullopt;
   entry_handler_ = nullptr;
   disk_cache_entry_ = nullptr;
+}
+
+void CacheStorageCacheEntryHandler::DiskCacheBlobEntry::InvalidateSideData() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  side_data_invalidated_ = true;
 }
 
 disk_cache::ScopedEntryPtr&
@@ -363,6 +383,20 @@ void CacheStorageCacheEntryHandler::InvalidateDiskCacheBlobEntrys() {
   std::set<raw_ptr<DiskCacheBlobEntry>> entries = std::move(blob_entries_);
   for (DiskCacheBlobEntry* entry : entries) {
     entry->Invalidate();
+  }
+}
+
+// All open handles of a live disk cache entry point to the same
+// `disk_cache::Entry`, while an entry that was doomed (e.g. replaced by `Put`
+// or removed by `Delete`) is a different object. So matching by pointer only
+// affects blobs that read `entry` itself.
+void CacheStorageCacheEntryHandler::InvalidateSideDataForEntry(
+    const disk_cache::Entry* entry) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  for (DiskCacheBlobEntry* blob_entry : blob_entries_) {
+    if (blob_entry->disk_cache_entry().get() == entry) {
+      blob_entry->InvalidateSideData();
+    }
   }
 }
 

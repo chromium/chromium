@@ -1760,6 +1760,9 @@ void CacheStorageCache::WriteSideDataDidReadMetaData(
                      std::move(entry), buf_len, std::move(headers), trace_id));
 
   CHECK(scheduler_->IsRunningExclusiveOperation(), base::NotFatalUntil::M158);
+  // The side data is overwritten in place, so blobs from earlier matches must
+  // stop reading it.
+  cache_entry_handler_->InvalidateSideDataForEntry(temp_entry_ptr);
   int rv = temp_entry_ptr->WriteData(
       INDEX_SIDE_DATA, 0 /* offset */, buffer.get(), buf_len,
       std::move(split_callback.first), true /* truncate */);
@@ -1952,6 +1955,8 @@ void CacheStorageCache::PutDidCreateEntry(
               perfetto::Flow::Global(put_context->trace_id));
 
   int rv = result.net_error();
+  // Read before `ReleaseEntry()`, which resets it.
+  const bool reopened_existing_entry = result.opened();
 
   // Moving the entry into a ScopedWritableEntry which will doom the entry
   // before closing unless we tell it that writing has successfully completed
@@ -1963,6 +1968,24 @@ void CacheStorageCache::PutDidCreateEntry(
   if (rv != net::OK) {
     quota_manager_proxy_->OnClientWriteFailed(bucket_locator_.storage_key);
     PutComplete(std::move(put_context), CacheStorageError::kErrorExists);
+    return;
+  }
+
+  // `OpenOrCreateEntry()` reopened an entry that `DeleteImpl()` didn't find.
+  // Doom it (`ScopedWritableEntry` dooms on reset) and create a new entry, so
+  // blobs from earlier matches keep reading the old entry.
+  if (reopened_existing_entry) {
+    put_context->cache_entry.reset();
+    const std::string key = NormalizeCacheUrl(put_context->request->url).spec();
+    auto split_callback = base::SplitOnceCallback(
+        base::BindOnce(&CacheStorageCache::PutDidCreateEntry,
+                       weak_ptr_factory_.GetWeakPtr(), std::move(put_context)));
+    CHECK(scheduler_->IsRunningExclusiveOperation(), base::NotFatalUntil::M158);
+    disk_cache::EntryResult create_result = backend_->CreateEntry(
+        key, net::MEDIUM, std::move(split_callback.first));
+    if (create_result.net_error() != net::ERR_IO_PENDING) {
+      std::move(split_callback.second).Run(std::move(create_result));
+    }
     return;
   }
 
@@ -2127,35 +2150,12 @@ void CacheStorageCache::PutWriteBlobToCache(
 
   ScopedWritableEntry entry(put_context->cache_entry.release());
 
-  // If there isn't blob data for this index, then we may need to clear any
-  // pre-existing data.  This can happen under rare circumstances if a stale
-  // file is present and accepted by OpenOrCreateEntry().
+  // `Put()` always writes to a newly created entry (see `PutDidCreateEntry()`),
+  // so a stream without data is already empty.
   if (!blob && !side_data_blob && !side_data_buffer) {
-    disk_cache::Entry* temp_entry_ptr = entry.get();
-
-    auto clear_callback =
-        base::BindOnce(&CacheStorageCache::PutWriteBlobToCacheComplete,
-                       weak_ptr_factory_.GetWeakPtr(), std::move(put_context),
-                       disk_cache_body_index, std::move(entry));
-
-    // If there is no pre-existing data, then proceed to the next
-    // step immediately.
-    if (temp_entry_ptr->GetDataSize(disk_cache_body_index) == 0) {
-      std::move(clear_callback).Run(net::OK);
-      return;
-    }
-
-    auto split_callback = base::SplitOnceCallback(std::move(clear_callback));
-
-    // There is pre-existing data and we need to truncate it.
-    int rv = temp_entry_ptr->WriteData(
-        disk_cache_body_index, /* offset = */ 0, /* buf = */ nullptr,
-        /* buf_len = */ 0, std::move(split_callback.first),
-        /* truncate = */ true);
-
-    if (rv != net::ERR_IO_PENDING)
-      std::move(split_callback.second).Run(rv);
-
+    CHECK_EQ(entry->GetDataSize(disk_cache_body_index), 0);
+    PutWriteBlobToCacheComplete(std::move(put_context), disk_cache_body_index,
+                                std::move(entry), net::OK);
     return;
   }
 
