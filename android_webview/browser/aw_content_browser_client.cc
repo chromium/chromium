@@ -860,8 +860,7 @@ AwContentBrowserClient::CreateURLLoaderThrottles(
         static_cast<ui::PageTransition>(request.transition_type),
         ui::PAGE_TRANSITION_RELOAD);
     if (is_load_url || is_go_back_forward || is_reload) {
-      result.push_back(std::make_unique<AwURLLoaderThrottle>(
-          static_cast<AwBrowserContext*>(browser_context)));
+      result.push_back(std::make_unique<AwURLLoaderThrottle>(browser_context));
     }
   }
 

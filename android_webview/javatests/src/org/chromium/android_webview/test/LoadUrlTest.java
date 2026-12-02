@@ -7,6 +7,7 @@ package org.chromium.android_webview.test;
 import static org.chromium.android_webview.test.AwActivityTestRule.WAIT_TIMEOUT_MS;
 
 import android.util.Base64;
+import android.util.Pair;
 
 import androidx.test.InstrumentationRegistry;
 import androidx.test.filters.SmallTest;
@@ -22,9 +23,11 @@ import org.junit.runners.Parameterized;
 import org.junit.runners.Parameterized.UseParametersRunnerFactory;
 
 import org.chromium.android_webview.AwContents;
+import org.chromium.android_webview.AwCookieManager;
 import org.chromium.android_webview.AwWebResourceError;
 import org.chromium.android_webview.WebviewErrorCode;
 import org.chromium.android_webview.test.util.CommonResources;
+import org.chromium.android_webview.test.util.CookieUtils;
 import org.chromium.android_webview.test.util.JSUtils;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.Batch;
@@ -35,15 +38,18 @@ import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.content_public.browser.test.util.HistoryUtils;
 import org.chromium.net.test.util.TestWebServer;
+import org.chromium.net.test.util.WebServer;
 
 import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicReference;
 
 /** Test suite for loadUrl(). */
 @RunWith(Parameterized.class)
@@ -553,6 +559,84 @@ public class LoadUrlTest extends AwParameterizedTest {
         // No extra headers. This is consistent with legacy behavior.
         validateHeadersFromJson(
                 awContents, contentsClient, extraHeaders, echoRedirectedUrlHeader, false);
+    }
+
+    @Test
+    @SmallTest
+    @Feature({"AndroidWebView"})
+    public void testCrossDomainRedirectExtraHeadersScrubbedAfterCriticalChRestart()
+            throws Throwable {
+        final TestAwContentsClient contentsClient = new TestAwContentsClient();
+        final AwTestContainerView testContainerView =
+                mActivityTestRule.createAwTestContainerViewOnMainSync(contentsClient);
+        final AwContents awContents = testContainerView.getAwContents();
+        AwActivityTestRule.enableJavaScriptOnUiThread(awContents);
+
+        final String secretHeaderName = "Authorization";
+        final String secretHeaderValue = "Bearer secret-embedder-token";
+        final String criticalHint = "Sec-CH-Prefers-Color-Scheme";
+
+        CookieUtils.clearCookies(
+                InstrumentationRegistry.getInstrumentation(), new AwCookieManager());
+        try (TestWebServer victimServer = TestWebServer.start();
+                TestWebServer attackerServer = TestWebServer.startAdditional()) {
+            attackerServer.setServerHost("127.0.0.1");
+
+            final AtomicReference<WebServer.HTTPRequest> firstAttackerRequest =
+                    new AtomicReference<>();
+            final List<Pair<String, String>> attackerHeaders =
+                    Arrays.asList(
+                            Pair.create("Cache-Control", "no-store"),
+                            Pair.create("Accept-CH", criticalHint),
+                            Pair.create("Critical-CH", criticalHint));
+            final String attackerUrl =
+                    attackerServer.setResponseWithRunnableAction(
+                            "/callback",
+                            "<html><body>callback</body></html>",
+                            attackerHeaders,
+                            () -> {
+                                // `mResponseAction` runs before `TestWebServer` overwrites
+                                // `getLastRequest("/callback")`, so on the post-restart
+                                // request this captures the pre-restart attacker request.
+                                WebServer.HTTPRequest previous =
+                                        attackerServer.getLastRequest("/callback");
+                                if (previous != null) {
+                                    firstAttackerRequest.set(previous);
+                                }
+                            });
+
+            final List<Pair<String, String>> redirectHeaders = new ArrayList<>();
+            redirectHeaders.add(Pair.create("Cache-Control", "no-store"));
+            final String victimUrl =
+                    victimServer.setRedirect("/start", attackerUrl, redirectHeaders);
+
+            loadUrlWithExtraHeadersSync(
+                    awContents,
+                    contentsClient.getOnPageFinishedHelper(),
+                    victimUrl,
+                    createHeadersMap(new String[] {secretHeaderName, secretHeaderValue}));
+
+            // Verify that Critical-CH actually restarted the navigation from the original URL.
+            Assert.assertEquals(2, victimServer.getRequestCount("/start"));
+            Assert.assertEquals(2, attackerServer.getRequestCount("/callback"));
+
+            // The original origin still receives the embedder-supplied header on replay.
+            WebServer.HTTPRequest lastVictimRequest = victimServer.getLastRequest("/start");
+            Assert.assertEquals(secretHeaderValue, lastVictimRequest.headerValue(secretHeaderName));
+
+            // Neither the initial cross-domain hop nor the post-restart cross-domain hop
+            // may receive the extra header, even though the critical client hint is sent on retry.
+            Assert.assertNotNull(firstAttackerRequest.get());
+            Assert.assertTrue(firstAttackerRequest.get().headerValues(criticalHint).isEmpty());
+            Assert.assertTrue(firstAttackerRequest.get().headerValues(secretHeaderName).isEmpty());
+
+            WebServer.HTTPRequest lastAttackerRequest = attackerServer.getLastRequest("/callback");
+            Assert.assertFalse(lastAttackerRequest.headerValues(criticalHint).isEmpty());
+            Assert.assertTrue(lastAttackerRequest.headerValues(secretHeaderName).isEmpty());
+        } finally {
+            CookieUtils.clearCookies(
+                    InstrumentationRegistry.getInstrumentation(), new AwCookieManager());
+        }
     }
 
     @Test

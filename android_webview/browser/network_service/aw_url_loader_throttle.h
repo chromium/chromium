@@ -14,16 +14,19 @@
 
 class GURL;
 
+namespace content {
+class BrowserContext;
+}
+
 namespace net {
 class HttpRequestHeaders;
 }
 
 namespace android_webview {
-class AwBrowserContext;
 
 class AwURLLoaderThrottle : public blink::URLLoaderThrottle {
  public:
-  explicit AwURLLoaderThrottle(AwBrowserContext* aw_browser_context);
+  explicit AwURLLoaderThrottle(content::BrowserContext* browser_context);
 
   AwURLLoaderThrottle(const AwURLLoaderThrottle&) = delete;
   AwURLLoaderThrottle& operator=(const AwURLLoaderThrottle&) = delete;
@@ -43,7 +46,7 @@ class AwURLLoaderThrottle : public blink::URLLoaderThrottle {
   void AddExtraHeadersIfNeeded(const GURL& url,
                                net::HttpRequestHeaders* headers);
 
-  raw_ptr<AwBrowserContext> aw_browser_context_;
+  raw_ptr<content::BrowserContext> browser_context_;
   std::vector<std::string> added_headers_;
   url::Origin original_origin_;
 };

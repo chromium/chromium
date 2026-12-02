@@ -4,17 +4,19 @@
 
 #include "android_webview/browser/network_service/aw_url_loader_throttle.h"
 
-#include "android_webview/browser/aw_browser_context.h"
 #include "base/strings/string_util.h"
+#include "content/public/browser/browser_context.h"
 #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
 #include "net/http/http_request_headers.h"
 #include "net/url_request/redirect_info.h"
+#include "services/network/public/cpp/http_request_headers_update_params.h"
 #include "services/network/public/cpp/resource_request.h"
 
 namespace android_webview {
 
-AwURLLoaderThrottle::AwURLLoaderThrottle(AwBrowserContext* aw_browser_context)
-    : aw_browser_context_(aw_browser_context) {}
+AwURLLoaderThrottle::AwURLLoaderThrottle(
+    content::BrowserContext* browser_context)
+    : browser_context_(browser_context) {}
 
 AwURLLoaderThrottle::~AwURLLoaderThrottle() = default;
 
@@ -37,12 +39,14 @@ void AwURLLoaderThrottle::WillRedirectRequest(
         net::registry_controlled_domains::INCLUDE_PRIVATE_REGISTRIES);
 
     if (!is_same_domain) {
-      // The headers we added must be removed.
+      // The headers we added must be removed. Keep `added_headers_` populated:
+      // the request may be restarted from the original URL (e.g., a Critical-CH
+      // restart replays `ThrottlingURLLoader`'s saved request, which still
+      // carries the headers), so every later cross-domain hop must scrub them
+      // again.
       headers_update_params->removed_headers.insert(
-          headers_update_params->removed_headers.end(),
-          std::make_move_iterator(added_headers_.begin()),
-          std::make_move_iterator(added_headers_.end()));
-      added_headers_.clear();
+          headers_update_params->removed_headers.end(), added_headers_.begin(),
+          added_headers_.end());
     }
   }
 }
@@ -50,7 +54,7 @@ void AwURLLoaderThrottle::WillRedirectRequest(
 void AwURLLoaderThrottle::AddExtraHeadersIfNeeded(
     const GURL& url,
     net::HttpRequestHeaders* headers) {
-  std::string extra_headers = aw_browser_context_->GetExtraHeadersForUrl(url);
+  std::string extra_headers = browser_context_->GetExtraHeadersForUrl(url);
   if (extra_headers.empty())
     return;
 
