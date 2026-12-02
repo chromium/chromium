@@ -9,6 +9,7 @@ import 'chrome://resources/cr_elements/icons.html.js';
 import '/icons.html.js';
 
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import {ManagedUserProfileNoticeBrowserProxyImpl} from './managed_user_profile_notice_browser_proxy.js';
 import {getCss} from './signals_disclaimer_refresh.css.js';
@@ -44,7 +45,8 @@ export class SignalsDisclaimerRefreshElement extends CrLitElement {
 
   accessor pictureUrl: string = '';
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.$.title.focus();
   }
 

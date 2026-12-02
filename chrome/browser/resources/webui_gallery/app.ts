@@ -10,6 +10,7 @@ import type {CrMenuSelectorElement} from '//resources/cr_elements/cr_menu_select
 import {assert} from '//resources/js/assert.js';
 import {CrRouter} from '//resources/js/cr_router.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
+import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 
 import {getCss} from './app.css.js';
 import {getHtml} from './app.html.js';
@@ -169,7 +170,8 @@ export class WebuiGalleryAppElement extends CrLitElement {
     },
   ];
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     ColorChangeUpdater.forDocument().start();
     const router = CrRouter.getInstance();
     this.onPathChanged_(router.getPath());

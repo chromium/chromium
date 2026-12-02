@@ -49,7 +49,8 @@ export class FilterDialogElement extends CrLitElement {
     this.eventTracker.removeAll();
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.$.dialog.showModal();
 
     // firstUpdated guarantees that this element is in the DOM but does not

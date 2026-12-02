@@ -21,6 +21,7 @@ import {loadTimeData} from '//resources/js/load_time_data.js';
 import type {Tab as TabData} from '/tab_strip_api/tab_strip_api_data_model.mojom-webui.js';
 import {TrackedElementManager} from 'chrome://resources/js/tracked_element/tracked_element_manager.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import {getCss} from './app.css.js';
 import {getHtml} from './app.html.js';
@@ -318,7 +319,8 @@ export class WebuiBrowserAppElement extends CrLitElement {
     }
   }
 
-  protected override firstUpdated() {
+  protected override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     browserProxyFactory.getInstance()
         .callbackRouter.setFocusToLocationBar.addListener(
             this.setFocusToLocationBar.bind(this));

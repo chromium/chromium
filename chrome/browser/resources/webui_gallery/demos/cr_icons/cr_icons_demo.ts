@@ -11,6 +11,7 @@ import './icons.html.js';
 import type {CrIconsetElement} from '//resources/cr_elements/cr_icon/cr_iconset.js';
 import {assert} from '//resources/js/assert.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
+import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 
 import {getCss} from './cr_icons_demo.css.js';
 import {getHtml} from './cr_icons_demo.html.js';
@@ -50,7 +51,8 @@ export class CrIconsDemoElement extends CrLitElement {
   protected accessor iconSize_: string = '24';
   protected accessor icons_: string[] = [];
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     function getIconNames(iconset: CrIconsetElement) {
       return Array.from(iconset.querySelectorAll('g[id]'))
           .map((el: Element) => {

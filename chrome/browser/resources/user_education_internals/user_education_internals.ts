@@ -240,7 +240,8 @@ export class UserEducationInternalsElement extends
     this.userEducation_ = userEducationProxyFactory.getInstance().handler;
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     ColorChangeUpdater.forDocument().start();
 
     this.checkInitializedAndReadAllData_();

@@ -80,7 +80,8 @@ export class ExtensionsSectionElement extends CrLitElement {
     }
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     // Compute the animation duration/intervals once on startup.
     this.collapseAnimationDuration_ =
         (parseFloat(getComputedStyle(this.$.collapse).transitionDuration) ||

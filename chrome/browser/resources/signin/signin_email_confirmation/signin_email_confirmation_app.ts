@@ -9,6 +9,7 @@ import '/strings.m.js';
 
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import {getCss} from './signin_email_confirmation_app.css.js';
 import {getHtml} from './signin_email_confirmation_app.html.js';
@@ -34,7 +35,8 @@ export class SigninEmailConfirmationAppElement extends CrLitElement {
     return getHtml.bind(this)();
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     const args = JSON.parse(chrome.getVariableValue('dialogArguments'));
     const {lastEmail, newEmail} = args;
     this.$.dialogTitle.textContent =

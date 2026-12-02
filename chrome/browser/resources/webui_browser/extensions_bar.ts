@@ -10,6 +10,7 @@ import {assert} from '//resources/js/assert.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
 import {TrackedElementManager} from '//resources/js/tracked_element/tracked_element_manager.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
+import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 import type {MenuSourceType} from '//resources/mojo/ui/base/mojom/menu_source_type.mojom-webui.js';
 import {getExtensionActionKey} from '/shared/extension_action_id.js';
 import {PageCallbackRouter, PageHandlerFactory, PageHandlerRemote} from '/shared/extensions_bar.mojom-webui.js';
@@ -85,7 +86,8 @@ export class ExtensionsBarElement extends CrLitElement {
         this.actionPoppedOut.bind(this));
   }
 
-  protected override firstUpdated() {
+  protected override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.shadowRoot.appendChild(this.extensionsMenuButton);
   }
 

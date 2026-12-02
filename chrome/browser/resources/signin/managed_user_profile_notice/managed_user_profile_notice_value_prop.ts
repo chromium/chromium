@@ -8,6 +8,7 @@ import 'chrome://resources/cr_elements/icons.html.js';
 
 import {assert} from 'chrome://resources/js/assert.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import {getCss} from './managed_user_profile_notice_value_prop.css.js';
 import {getHtml} from './managed_user_profile_notice_value_prop.html.js';
@@ -43,7 +44,8 @@ export class ManagedUserProfileNoticeValuePropElement extends CrLitElement {
   accessor accountName: string = '';
   accessor showEnterpriseBadge: boolean = false;
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     const titleElement = this.shadowRoot.querySelector<HTMLElement>('.title');
     assert(titleElement);
     titleElement.focus();

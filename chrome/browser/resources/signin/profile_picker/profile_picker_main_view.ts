@@ -153,7 +153,8 @@ export class ProfilePickerMainViewElement extends
     this.hideAskOnStartup_ = this.computeHideAskOnStartup_();
   }
 
-  override firstUpdated() {
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
     this.addEventListener('view-enter-finish', this.onViewEnterFinish_);
   }
 
