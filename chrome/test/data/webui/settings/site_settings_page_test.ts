@@ -2,16 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-// clang-format off
 import {webUIListenerCallback} from 'chrome://resources/js/cr.js';
-import {flush} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 import type {CrExpandButtonElement, SettingsSiteSettingsPageElement} from 'chrome://settings/lazy_load.js';
-import {ContentSetting, CookieControlsMode, ContentSettingsTypes, defaultSettingLabel, SettingsState, SafetyHubBrowserProxyImpl, SafetyHubEvent, SiteSettingsBrowserProxyImpl} from 'chrome://settings/lazy_load.js';
+import {ContentSetting, ContentSettingsTypes, CookieControlsMode, defaultSettingLabel, SafetyHubBrowserProxyImpl, SafetyHubEvent, SettingsState, SiteSettingsBrowserProxyImpl} from 'chrome://settings/lazy_load.js';
 import type {CrLinkRowElement, Route, SettingsToggleButtonElement} from 'chrome://settings/settings.js';
-import {loadTimeData, PrefService, PrefsBrowserProxy, Router, routes} from 'chrome://settings/settings.js';
+import {loadTimeData, PrefsBrowserProxy, PrefService, Router, routes} from 'chrome://settings/settings.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {isChildVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
 
 import {TestPrefsBrowserProxy} from './test_prefs_browser_proxy.js';
 import {TestSafetyHubBrowserProxy} from './test_safety_hub_browser_proxy.js';
@@ -35,8 +32,6 @@ const redesignedPages: Route[] = [
   // routes.SITE_SETTINGS_INSECURE_CONTENT,
   // routes.SITE_SETTINGS_ZOOM_LEVELS,
 ];
-
-// clang-format on
 
 function getInitialPrefs(): chrome.settingsPrivate.PrefObject[] {
   return [
@@ -90,8 +85,7 @@ suite('SiteSettingsPage', function() {
 
     page = document.createElement('settings-site-settings-page');
     document.body.appendChild(page);
-    flush();
-    await flushTasks();
+    await microtasksFinished();
   }
 
   setup(setupPage);
@@ -101,8 +95,7 @@ suite('SiteSettingsPage', function() {
   });
 
   function getCookiesLinkRow() {
-    const basicContentList =
-        page.shadowRoot!.querySelector('#basicContentList');
+    const basicContentList = page.shadowRoot.querySelector('#basicContentList');
     assertTrue(!!basicContentList);
     const cookiesLinkRow =
         basicContentList.shadowRoot!.querySelector<CrLinkRowElement>(
@@ -131,21 +124,21 @@ suite('SiteSettingsPage', function() {
 
     await PrefService.getInstance().setPrefValue(
         'profile.cookie_controls_mode', CookieControlsMode.BLOCK_THIRD_PARTY);
-    await flushTasks();
+    await microtasksFinished();
     assertEquals(
         loadTimeData.getString('thirdPartyCookiesLinkRowSublabelDisabled'),
         cookiesLinkRow.subLabel);
 
     await PrefService.getInstance().setPrefValue(
         'profile.cookie_controls_mode', CookieControlsMode.INCOGNITO_ONLY);
-    await flushTasks();
+    await microtasksFinished();
     assertEquals(
         loadTimeData.getString('thirdPartyCookiesLinkRowSublabelEnabled'),
         cookiesLinkRow.subLabel);
 
     await PrefService.getInstance().setPrefValue(
         'profile.cookie_controls_mode', CookieControlsMode.OFF);
-    await flushTasks();
+    await microtasksFinished();
     assertEquals(
         loadTimeData.getString('thirdPartyCookiesLinkRowSublabelEnabled'),
         cookiesLinkRow.subLabel);
@@ -153,7 +146,7 @@ suite('SiteSettingsPage', function() {
 
   test('NotificationsLinkRowSublabel', async function() {
     const basicPermissionsList =
-        page.shadowRoot!.querySelector('#basicPermissionsList');
+        page.shadowRoot.querySelector('#basicPermissionsList');
     assertTrue(!!basicPermissionsList);
     const notificationsLinkRow =
         basicPermissionsList.shadowRoot!.querySelector<CrLinkRowElement>(
@@ -162,21 +155,21 @@ suite('SiteSettingsPage', function() {
 
     await PrefService.getInstance().setPrefValue(
         'generated.notification', SettingsState.CPSS);
-    await flushTasks();
+    await microtasksFinished();
     assertEquals(
         loadTimeData.getString('siteSettingsNotificationsAskCPSS'),
         notificationsLinkRow.subLabel);
 
     await PrefService.getInstance().setPrefValue(
         'generated.notification', SettingsState.QUIET);
-    await flushTasks();
+    await microtasksFinished();
     assertEquals(
         loadTimeData.getString('siteSettingsNotificationsAskQuiet'),
         notificationsLinkRow.subLabel);
 
     await PrefService.getInstance().setPrefValue(
         'generated.notification', SettingsState.LOUD);
-    await flushTasks();
+    await microtasksFinished();
     assertEquals(
         loadTimeData.getString('siteSettingsNotificationsAskLoud'),
         notificationsLinkRow.subLabel);
@@ -184,34 +177,29 @@ suite('SiteSettingsPage', function() {
 
   test('ProtectedContentRow', async function() {
     const expandButton =
-        page.shadowRoot!.querySelector<CrExpandButtonElement>('#expandContent');
+        page.shadowRoot.querySelector<CrExpandButtonElement>('#expandContent');
     assertTrue(!!expandButton);
     expandButton.click();
-    await expandButton.updateComplete;
-    const advancedContentList =
-        page.shadowRoot!.querySelector('#advancedContentList');
-    assertTrue(!!advancedContentList);
-    assertTrue(isChildVisible(advancedContentList, '#protected-content'));
+    await microtasksFinished();
+    assertTrue(
+        isChildVisible(page.$.advancedContentList, '#protected-content'));
   });
 
   test('SiteDataLinkRowSublabel', async function() {
     const expandContent =
-        page.shadowRoot!.querySelector<HTMLElement>('#expandContent');
+        page.shadowRoot.querySelector<HTMLElement>('#expandContent');
     assertTrue(!!expandContent);
     expandContent.click();
-    flush();
+    await microtasksFinished();
 
-    const advancedContentList =
-        page.shadowRoot!.querySelector('#advancedContentList');
-    assertTrue(!!advancedContentList);
     const siteDataLinkRow =
-        advancedContentList.shadowRoot!.querySelector<CrLinkRowElement>(
+        page.$.advancedContentList.shadowRoot.querySelector<CrLinkRowElement>(
             '#site-data');
     assertTrue(!!siteDataLinkRow);
 
     await PrefService.getInstance().setPrefValue(
         'generated.cookie_default_content_setting', ContentSetting.BLOCK);
-    await flushTasks();
+    await microtasksFinished();
     assertEquals(
         loadTimeData.getString('siteSettingsSiteDataBlockedSubLabel'),
         siteDataLinkRow.subLabel);
@@ -219,14 +207,14 @@ suite('SiteSettingsPage', function() {
     await PrefService.getInstance().setPrefValue(
         'generated.cookie_default_content_setting',
         ContentSetting.SESSION_ONLY);
-    await flushTasks();
+    await microtasksFinished();
     assertEquals(
         loadTimeData.getString('siteSettingsSiteDataDeleteOnExitSubLabel'),
         siteDataLinkRow.subLabel);
 
     await PrefService.getInstance().setPrefValue(
         'generated.cookie_default_content_setting', ContentSetting.ALLOW);
-    await flushTasks();
+    await microtasksFinished();
     assertEquals(
         loadTimeData.getString('siteSettingsSiteDataAllowedSubLabel'),
         siteDataLinkRow.subLabel);
@@ -234,36 +222,35 @@ suite('SiteSettingsPage', function() {
 
   test('StorageAccessLinkRow', function() {
     assertTrue(isChildVisible(
-        page.shadowRoot!.querySelector('#basicPermissionsList')!,
+        page.shadowRoot.querySelector('#basicPermissionsList')!,
         '#storage-access'));
   });
 
   test('AutomaticFullscreenRow', async function() {
     const expandButton =
-        page.shadowRoot!.querySelector<CrExpandButtonElement>('#expandContent');
+        page.shadowRoot.querySelector<CrExpandButtonElement>('#expandContent');
     assertTrue(!!expandButton);
     expandButton.click();
-    await expandButton.updateComplete;
-    assertTrue(isChildVisible(
-      page.shadowRoot!.querySelector('#advancedContentList')!,
-      '#automatic-fullscreen'));
+    await microtasksFinished();
+    assertTrue(
+        isChildVisible(page.$.advancedContentList, '#automatic-fullscreen'));
   });
 
-  test('UnusedSitePermissionsControlToggleUpdatesPrefs', function() {
+  test('UnusedSitePermissionsControlToggleUpdatesPrefs', async function() {
     const unusedSitePermissionsRevocationToggle =
-        page.shadowRoot!.querySelector<SettingsToggleButtonElement>(
+        page.shadowRoot.querySelector<SettingsToggleButtonElement>(
             '#unusedSitePermissionsRevocationToggle');
     assertTrue(!!unusedSitePermissionsRevocationToggle);
 
     unusedSitePermissionsRevocationToggle.click();
-    flush();
+    await microtasksFinished();
     assertFalse(PrefService.getInstance()
                     .getPref<boolean>(
                         'safety_hub.unused_site_permissions_revocation.enabled')
                     .value);
 
     unusedSitePermissionsRevocationToggle.click();
-    flush();
+    await microtasksFinished();
     assertTrue(PrefService.getInstance()
                    .getPref<boolean>(
                        'safety_hub.unused_site_permissions_revocation.enabled')
@@ -287,7 +274,7 @@ suite('UnusedSitePermissionsReview', function() {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     page = document.createElement('settings-site-settings-page');
     document.body.appendChild(page);
-    await flushTasks();
+    await microtasksFinished();
   });
 
   test('VisibilityWithChangingPermissionList', async function() {
@@ -299,18 +286,18 @@ suite('UnusedSitePermissionsReview', function() {
     webUIListenerCallback(
         SafetyHubEvent.UNUSED_PERMISSIONS_MAYBE_CHANGED,
         unusedSitePermissionMockData);
-    await flushTasks();
+    await microtasksFinished();
     assertTrue(isChildVisible(page, '#safetyHubModule'));
 
     // Once visible, it remains visible regardless of list length.
     webUIListenerCallback(SafetyHubEvent.UNUSED_PERMISSIONS_MAYBE_CHANGED, []);
-    await flushTasks();
+    await microtasksFinished();
     assertTrue(isChildVisible(page, '#safetyHubModule'));
 
     webUIListenerCallback(
         SafetyHubEvent.UNUSED_PERMISSIONS_MAYBE_CHANGED,
         unusedSitePermissionMockData);
-    await flushTasks();
+    await microtasksFinished();
     assertTrue(isChildVisible(page, '#safetyHubModule'));
   });
 
@@ -319,10 +306,10 @@ suite('UnusedSitePermissionsReview', function() {
     webUIListenerCallback(
         SafetyHubEvent.UNUSED_PERMISSIONS_MAYBE_CHANGED,
         unusedSitePermissionMockData);
-    await flushTasks();
+    await microtasksFinished();
 
     const safetyHubButton =
-        page.shadowRoot!.querySelector<HTMLElement>('#safetyHubButton');
+        page.shadowRoot.querySelector<HTMLElement>('#safetyHubButton');
     assertTrue(!!safetyHubButton);
     safetyHubButton.click();
     // Ensure the safety hub page is shown.
@@ -338,7 +325,7 @@ suite('UnusedSitePermissionsReview', function() {
     webUIListenerCallback(
         SafetyHubEvent.UNUSED_PERMISSIONS_MAYBE_CHANGED,
         unusedSitePermissionMockData);
-    await flushTasks();
+    await microtasksFinished();
     assertFalse(isChildVisible(page, '#safetyHubModule'));
 
     // Reset loadTimeData values.
@@ -363,13 +350,13 @@ suite('ContentSettingsVisibility', function() {
 
     page = document.createElement('settings-site-settings-page');
     document.body.appendChild(page);
-    return flushTasks();
+    return microtasksFinished();
   });
 
   test('ContentSettingsVisibility', async function() {
     // Ensure pages are visited so that HTML components are stamped.
     redesignedPages.forEach(route => Router.getInstance().navigateTo(route));
-    await flushTasks();
+    await microtasksFinished();
 
     // All redesigned pages will use `settings-category-default-radio-group`,
     // except
@@ -381,7 +368,7 @@ suite('ContentSettingsVisibility', function() {
     const expectedPagesCount = redesignedPages.length - 4;
 
     assertEquals(
-        page.shadowRoot!
+        page.shadowRoot
             .querySelectorAll('settings-category-default-radio-group')
             .length,
         expectedPagesCount);

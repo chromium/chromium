@@ -810,6 +810,7 @@ build_webui("build") {
     "site_settings/site_list.css",
     "site_settings/site_list_entry.css",
     "site_settings/site_settings_list.css",
+    "site_settings/site_settings_page.css",
     "site_settings/site_settings_shared.css",
     "site_settings/site_settings_shared_lit.css",
     "site_settings/storage_access_site_list_entry.css",
