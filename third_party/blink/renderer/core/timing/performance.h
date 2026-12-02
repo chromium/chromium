@@ -143,6 +143,11 @@ class CORE_EXPORT Performance : public EventTarget {
       base::TimeDelta time,
       bool cross_origin_isolated_capability);
 
+  // Same as ClampTimeResolution(), but returns a base::TimeDelta directly.
+  static base::TimeDelta ClampTimeResolutionToTimeDelta(
+      base::TimeDelta time,
+      bool cross_origin_isolated_capability);
+
   static DOMHighResTimeStamp MonotonicTimeToDOMHighResTimeStamp(
       base::TimeTicks time_origin,
       base::TimeTicks monotonic_time,

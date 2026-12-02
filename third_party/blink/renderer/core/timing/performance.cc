@@ -1315,9 +1315,16 @@ int Performance::GetDroppedEntriesForTypes(PerformanceEntryTypeMask types) {
 DOMHighResTimeStamp Performance::ClampTimeResolution(
     base::TimeDelta time,
     bool cross_origin_isolated_capability) {
-  static TimeClamper clamper;
-  return clamper.ClampTimeResolution(time, cross_origin_isolated_capability)
+  return ClampTimeResolutionToTimeDelta(time, cross_origin_isolated_capability)
       .InMillisecondsF();
+}
+
+// static
+base::TimeDelta Performance::ClampTimeResolutionToTimeDelta(
+    base::TimeDelta time,
+    bool cross_origin_isolated_capability) {
+  static TimeClamper clamper;
+  return clamper.ClampTimeResolution(time, cross_origin_isolated_capability);
 }
 
 // static
