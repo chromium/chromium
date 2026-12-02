@@ -642,6 +642,7 @@ void AutofillAgent::Reset() {
   process_forms_form_extraction_with_response_timer_.Stop();
   form_tracker_->ResetLastInteractedElements();
   form_tracker_->OnFormNoLongerSubmittable();
+  ObserveCaret(WebElement());
   timing_ = {};
   input_warnings_.has_warned = false;
   input_warnings_.remove_listeners.clear();
@@ -885,6 +886,7 @@ void AutofillAgent::FocusedElementChanged(
 }
 
 void AutofillAgent::ObserveCaret(WebElement element) {
+  caret_state_.timer.Stop();
   if (element && (element.IsContentEditable() ||
                   form_util::IsTextAreaElement(
                       element.DynamicTo<WebFormControlElement>()))) {
@@ -895,7 +897,6 @@ void AutofillAgent::ObserveCaret(WebElement element) {
   } else {
     caret_state_.remove_listener = {};
     caret_state_.time_of_last_event = {};
-    caret_state_.timer.Stop();
   }
 }
 

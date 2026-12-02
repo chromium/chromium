@@ -607,19 +607,20 @@ class AutofillAgent : public content::RenderFrameObserver,
   // heuristics for that form.
   form_util::ButtonTitlesCache button_titles_cache_;
 
-  // State for, and only for, HandleFocusChangeComplete().
+  // State for ObserveCaret() and HandleCaretMovedInFormField().
+  // See those functions for details.
   struct Caret {
    private:
     friend void AutofillAgent::ObserveCaret(blink::WebElement element);
     friend void AutofillAgent::HandleCaretMovedInFormField(
         blink::WebElement element,
         blink::WebDOMEvent event);
-    // Removes the caret listener from the currently observed WebElement (if
+    // Removes the caret listener for the currently observed WebElement (if
     // any).
     base::ScopedClosureRunner remove_listener;
     // The last time a CaretMovedInFormField().
     base::Time time_of_last_event;
-    // The timer for the next CaretMovedInFormField().
+    // The timer for the next mojom::AutofillDriver::CaretMovedInFormField().
     base::OneShotTimer timer;
   } caret_state_;
 
