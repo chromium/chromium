@@ -344,7 +344,7 @@ vars = {
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling PDFium
   # and whatever else without interference from each other.
-  'pdfium_revision': 'f1f5b66c6afced2a9973d0874847d5e6b6f5ada2',
+  'pdfium_revision': '5a24338b9bbe8c466b1f705a9dd5a67432b3a447',
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling BoringSSL
   # and whatever else without interference from each other.
