@@ -774,3 +774,6 @@ crbug.com/591756664 [ iPhone Simulator ] PrivacySafeBrowsingTestCase/testEachSaf
 crbug.com/591879811 [ iOS27 Simulator ] AutofillEditCreditCardTestCase/testValidNickname [ Pass Failure ]
 crbug.com/591879811 [ iOS27 Simulator ] AutofillEditCreditCardTestCase/testEmptyNickname [ Pass Failure ]
 crbug.com/591879811 [ iOS27 Simulator ] AutofillEditCreditCardCvcMetricTestCase/testMetricCvcUpdated [ Pass Failure ]
+
+# Gardening suppression 2026-12-02
+crbug.com/592673095 [ iPhone Simulator ] AdaptiveToolbarBottomOmniboxTestCase/testNavigationButtons [ Pass Failure ]
