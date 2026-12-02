@@ -290,11 +290,13 @@ void ProfilePickerHandler::RegisterMessages() {
   web_ui()->RegisterMessageCallback(
       "launchSelectedProfile",
       base::BindRepeating(&ProfilePickerHandler::HandleLaunchSelectedProfile,
-                          base::Unretained(this), /*open_settings=*/false));
+                          base::Unretained(this),
+                          /*open_edit_profile=*/false));
   web_ui()->RegisterMessageCallback(
-      "openManageProfileSettingsSubPage",
+      "openEditProfile",
       base::BindRepeating(&ProfilePickerHandler::HandleLaunchSelectedProfile,
-                          base::Unretained(this), /*open_settings=*/true));
+                          base::Unretained(this),
+                          /*open_edit_profile=*/true));
   web_ui()->RegisterMessageCallback(
       "launchGuestProfile",
       base::BindRepeating(&ProfilePickerHandler::HandleLaunchGuestProfile,
@@ -398,7 +400,7 @@ void ProfilePickerHandler::HandleMainViewInitialize(
 }
 
 void ProfilePickerHandler::HandleLaunchSelectedProfile(
-    bool open_settings,
+    bool open_edit_profile,
     const base::ListValue& args) {
   TRACE_EVENT1("browser", "ProfilePickerHandler::HandleLaunchSelectedProfile",
                "args", args.DebugString());
@@ -429,7 +431,7 @@ void ProfilePickerHandler::HandleLaunchSelectedProfile(
   ProfilePicker::PickProfile(
       *profile_path,
       ProfilePicker::ProfilePickingArgs{
-          .open_settings = open_settings,
+          .open_edit_profile = open_edit_profile,
           .should_record_startup_metrics = should_record_startup_metrics},
       base::BindOnce(&ProfilePickerHandler::OnResetPickerButtons,
                      weak_factory_.GetWeakPtr()));
@@ -604,7 +606,7 @@ void ProfilePickerHandler::HandleLaunchGuestProfile(
   // checking has been added to the UI.
   ProfilePicker::PickProfile(
       ProfileManager::GetGuestProfilePath(),
-      ProfilePicker::ProfilePickingArgs{.open_settings = false,
+      ProfilePicker::ProfilePickingArgs{.open_edit_profile = false,
                                         .should_record_startup_metrics = false},
       base::BindOnce(&ProfilePickerHandler::OnResetPickerButtons,
                      weak_factory_.GetWeakPtr()));
@@ -749,7 +751,7 @@ void ProfilePickerHandler::HandleConfirmProfileSwitch(
   // flow.
   ProfilePicker::PickProfile(
       *profile_path,
-      ProfilePicker::ProfilePickingArgs{.open_settings = false,
+      ProfilePicker::ProfilePickingArgs{.open_edit_profile = false,
                                         .should_record_startup_metrics = false},
       base::BindOnce(&ProfilePickerHandler::OnResetPickerButtons,
                      weak_factory_.GetWeakPtr()));

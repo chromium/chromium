@@ -241,7 +241,7 @@ export class ProfileCardMenuElement extends ProfileCardMenuElementBase {
 
   protected onCustomizeButtonClick_() {
     this.fire('disable-all-picker-buttons');
-    this.manageProfilesBrowserProxy_.openManageProfileSettingsSubPage(
+    this.manageProfilesBrowserProxy_.openEditProfile(
         this.profileState.profilePath);
     this.$.actionMenu.close();
   }

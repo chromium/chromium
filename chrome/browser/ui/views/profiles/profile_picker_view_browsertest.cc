@@ -33,6 +33,7 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
 #include "base/test/mock_callback.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "base/values.h"
@@ -56,6 +57,7 @@
 #include "chrome/browser/policy/cloud/user_policy_signin_service_test_util.h"
 #include "chrome/browser/policy/profile_policy_connector.h"
 #include "chrome/browser/policy/profile_policy_connector_builder.h"
+#include "chrome/browser/prefs/incognito_mode_prefs.h"
 #include "chrome/browser/profiles/delete_profile_helper.h"
 #include "chrome/browser/profiles/keep_alive/profile_keep_alive_types.h"
 #include "chrome/browser/profiles/keep_alive/scoped_profile_keep_alive.h"
@@ -113,6 +115,7 @@
 #include "chrome/browser/ui/webui/signin/profile_customization_ui.h"
 #include "chrome/browser/ui/webui/signin/profile_picker_handler.h"
 #include "chrome/browser/ui/webui/signin/profile_picker_ui.h"
+#include "chrome/browser/ui/webui/signin/signin_url_utils.h"
 #include "chrome/browser/ui/webui/signin/signin_utils.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/chrome_switches.h"
@@ -138,6 +141,7 @@
 #include "components/policy/core/browser/browser_policy_connector.h"
 #include "components/policy/core/common/features.h"
 #include "components/policy/core/common/mock_configuration_policy_provider.h"
+#include "components/policy/core/common/policy_pref_names.h"
 #include "components/policy/policy_constants.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/base/signin_buildflags.h"
@@ -1002,10 +1006,11 @@ class ProfilePickerCreationFlowBrowserTest
   // Simulates a click on a profile card. The profile picker must be already
   // opened.
   void OpenProfileFromPicker(const base::FilePath& profile_path,
-                             bool open_settings) {
+                             bool open_edit_profile) {
     base::ListValue args;
     args.Append(base::FilePathToValue(profile_path));
-    profile_picker_handler()->HandleLaunchSelectedProfile(open_settings, args);
+    profile_picker_handler()->HandleLaunchSelectedProfile(open_edit_profile,
+                                                          args);
   }
 
   // Simulates a click on "Browse as Guest".
@@ -1387,7 +1392,7 @@ IN_PROC_BROWSER_TEST_F(ProfilePickerCreationFlowBrowserTest,
   WaitForLoadStop(GURL("chrome://profile-picker"));
   // Open the other profile.
   BrowserAddedWaiter browser_waiter(2u, BrowserAddedWaiter::ReturnMode::kNew);
-  OpenProfileFromPicker(other_path, /*open_settings=*/false);
+  OpenProfileFromPicker(other_path, /*open_edit_profile=*/false);
 
   BrowserWindowInterface* const new_browser = browser_waiter.Wait();
   ASSERT_EQ(new_browser->GetProfile(), other_profile);
@@ -2137,7 +2142,7 @@ IN_PROC_BROWSER_TEST_F(ProfilePickerCreationFlowBrowserTest,
   ASSERT_TRUE(ProfilePicker::IsOpen());
   ASSERT_FALSE(IsSigninErrorDialogShown(web_contents()));
 
-  OpenProfileFromPicker(locked_profile_path, /*open_settings=*/false);
+  OpenProfileFromPicker(locked_profile_path, /*open_edit_profile=*/false);
 
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return IsSigninErrorDialogShown(web_contents()); }));
@@ -2931,11 +2936,11 @@ IN_PROC_BROWSER_TEST_F(ProfilePickerCreationFlowBrowserTest,
   WaitForLoadStop(GURL("chrome://profile-picker"));
   // Open the other profile.
   BrowserAddedWaiter browser_waiter(2u, BrowserAddedWaiter::ReturnMode::kNew);
-  OpenProfileFromPicker(other_path, /*open_settings=*/false);
+  OpenProfileFromPicker(other_path, /*open_edit_profile=*/false);
   // Attempt to open the profile twice, within the same picker. Simulates double
   // clicking on a profile card, not having any undesired effect.
   // Check: crbug.com/389726677.
-  OpenProfileFromPicker(other_path, /*open_settings=*/false);
+  OpenProfileFromPicker(other_path, /*open_edit_profile=*/false);
 
   // Browser for the profile is displayed.
   BrowserWindowInterface* const new_browser = browser_waiter.Wait();
@@ -2971,7 +2976,7 @@ IN_PROC_BROWSER_TEST_F(ProfilePickerCreationFlowBrowserTest,
   BrowserAddedWaiter browser_waiter(2u, BrowserAddedWaiter::ReturnMode::kNew);
 
   // Open the new profile.
-  OpenProfileFromPicker(other_path, /*open_settings=*/false);
+  OpenProfileFromPicker(other_path, /*open_edit_profile=*/false);
 
   // Measurement of startup performance started.
 
@@ -3004,16 +3009,33 @@ IN_PROC_BROWSER_TEST_F(ProfilePickerCreationFlowBrowserTest,
   }
 }
 
+// The param is whether `kReplaceManageProfileWithDialog` is enabled.
+class ProfilePickerEditProfileBrowserTest
+    : public ProfilePickerCreationFlowBrowserTest,
+      public testing::WithParamInterface<bool> {
+ public:
+  ProfilePickerEditProfileBrowserTest() {
+    feature_list_.InitWithFeatureState(
+        switches::kReplaceManageProfileWithDialog, GetParam());
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
 // TODO(crbug.com/40817459) Test is flaky on Linux CFI, Linux dbg, Mac ASan
 #if ((BUILDFLAG(CFI_ICALL_CHECK) || !defined(NDEBUG)) && \
      BUILDFLAG(IS_LINUX)) ||                             \
     (BUILDFLAG(IS_MAC) && defined(ADDRESS_SANITIZER))
-#define MAYBE_OpenProfile_Settings DISABLED_OpenProfile_Settings
+#define MAYBE_OpenProfile_EditProfile DISABLED_OpenProfile_EditProfile
 #else
-#define MAYBE_OpenProfile_Settings OpenProfile_Settings
+#define MAYBE_OpenProfile_EditProfile OpenProfile_EditProfile
 #endif
-IN_PROC_BROWSER_TEST_F(ProfilePickerCreationFlowBrowserTest,
-                       MAYBE_OpenProfile_Settings) {
+// "Edit" on a profile card opens a browser for the profile, with the edit
+// profile dialog if `kReplaceManageProfileWithDialog` is enabled, and
+// chrome://settings/manageProfile otherwise.
+IN_PROC_BROWSER_TEST_P(ProfilePickerEditProfileBrowserTest,
+                       MAYBE_OpenProfile_EditProfile) {
   auto scoped_iph_delay =
       AvatarToolbarIphController::SetScopedIPHMinDelayAfterCreationForTesting(
           base::Seconds(0));
@@ -3026,16 +3048,64 @@ IN_PROC_BROWSER_TEST_F(ProfilePickerCreationFlowBrowserTest,
   WaitForLoadStop(GURL("chrome://profile-picker"));
   // Open the other profile.
   BrowserAddedWaiter browser_waiter(2u, BrowserAddedWaiter::ReturnMode::kNew);
-  OpenProfileFromPicker(other_path, /*open_settings=*/true);
+  OpenProfileFromPicker(other_path, /*open_edit_profile=*/true);
   // Browser for the profile is displayed.
   BrowserWindowInterface* const new_browser = browser_waiter.Wait();
-  WaitForBrowserUrl(GURL("chrome://settings/manageProfile"),
-                    new_browser->GetTabStripModel()->GetActiveWebContents());
+  SigninViewController* controller = SigninViewController::From(new_browser);
+  if (GetParam()) {
+    ASSERT_TRUE(
+        base::test::RunUntil([&] { return controller->ShowsModalDialog(); }));
+    EXPECT_EQ(
+        GetProfileCustomizationStyle(
+            controller->GetModalDialogWebContentsForTesting()->GetVisibleURL()),
+        ProfileCustomizationStyle::kEditProfile);
+  } else {
+    WaitForBrowserUrl(GURL("chrome://settings/manageProfile"),
+                      new_browser->GetTabStripModel()->GetActiveWebContents());
+  }
   EXPECT_EQ(new_browser->GetProfile()->GetPath(), other_path);
   WaitForPickerClosed();
   // IPH is not shown.
   EXPECT_FALSE(ProfileSwitchPromoHasBeenShown(new_browser));
+  if (GetParam()) {
+    controller->CloseModalSignin();
+  }
 }
+
+// "Edit" on a profile card when Incognito is forced by policy opens an
+// Incognito browser for the profile. The edit profile dialog is not shown on
+// top of it, since it does not support off-the-record profiles: its theme
+// color picker `CHECK`s that the profile has a `NtpCustomBackgroundService`.
+IN_PROC_BROWSER_TEST_P(ProfilePickerEditProfileBrowserTest,
+                       OpenProfile_EditProfile_IncognitoForced) {
+  ASSERT_EQ(1u, GlobalBrowserCollection::GetInstance()->GetSize());
+  base::FilePath other_path = CreateNewProfileWithoutBrowser();
+  Profile* other_profile =
+      g_browser_process->profile_manager()->GetProfileByPath(other_path);
+  ASSERT_TRUE(other_profile);
+  IncognitoModePrefs::SetAvailability(
+      other_profile->GetPrefs(), policy::IncognitoModeAvailability::kForced);
+  ProfilePicker::Show(ProfilePicker::Params::FromEntryPoint(
+      ProfilePicker::EntryPoint::kProfileMenuManageProfiles));
+  WaitForLoadStop(GURL("chrome://profile-picker"));
+
+  BrowserAddedWaiter browser_waiter(2u, BrowserAddedWaiter::ReturnMode::kNew);
+  OpenProfileFromPicker(other_path, /*open_edit_profile=*/true);
+
+  BrowserWindowInterface* const new_browser = browser_waiter.Wait();
+  EXPECT_TRUE(new_browser->GetProfile()->IsIncognitoProfile());
+  EXPECT_EQ(new_browser->GetProfile()->GetOriginalProfile(), other_profile);
+  WaitForPickerClosed();
+  SigninViewController* controller = SigninViewController::From(new_browser);
+  EXPECT_FALSE(controller->ShowsModalDialog());
+}
+
+INSTANTIATE_TEST_SUITE_P(,
+                         ProfilePickerEditProfileBrowserTest,
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "Dialog" : "SettingsPage";
+                         });
 
 IN_PROC_BROWSER_TEST_F(ProfilePickerCreationFlowBrowserTest,
                        OpenURL_PickerClosed) {
@@ -3048,7 +3118,7 @@ IN_PROC_BROWSER_TEST_F(ProfilePickerCreationFlowBrowserTest,
   WaitForLoadStop(GURL("chrome://profile-picker"));
   // Open the profile.
   BrowserAddedWaiter browser_waiter(2u, BrowserAddedWaiter::ReturnMode::kNew);
-  OpenProfileFromPicker(profile_path, /*open_settings=*/false);
+  OpenProfileFromPicker(profile_path, /*open_edit_profile=*/false);
   // Browser for the profile is displayed.
   BrowserWindowInterface* const new_browser = browser_waiter.Wait();
   WaitForBrowserUrl(kTargetURL,
@@ -4289,7 +4359,7 @@ IN_PROC_BROWSER_TEST_F(ProfilePickerCreationFlowBrowserTest, GlicPickProfile) {
 
   ProfileWaiter profile_waiter;
   // Pick the newly created profile.
-  OpenProfileFromPicker(new_profile_path, /*open_settings=*/false);
+  OpenProfileFromPicker(new_profile_path, /*open_edit_profile=*/false);
 
   // Picked profile should now load.
   Profile* loaded_profile = profile_waiter.WaitForProfileAdded();
@@ -4484,10 +4554,15 @@ IN_PROC_BROWSER_TEST_F(SigninErrorProfilePickerBrowserTest,
       static_cast<int>(SigninUIError::Type::kFromGoogleServiceAuthError), 1);
 }
 
-// The test parameter indicates whether the refreshed UI is enabled.
+// Whether the refreshed signin UI is enabled.
+enum class SigninUi { kLegacy, kRefreshed };
+// Whether `kReplaceManageProfileWithDialog` is enabled.
+enum class ManageProfileUi { kSettingsPage, kDialog };
+
 class ProfilePickerDeviceSignalsDisclaimerBrowserTest
     : public ProfilePickerCreationFlowBrowserTest,
-      public testing::WithParamInterface<bool> {
+      public testing::WithParamInterface<
+          std::tuple<SigninUi, ManageProfileUi>> {
  public:
   ProfilePickerDeviceSignalsDisclaimerBrowserTest() {
     scoped_feature_list_.InitWithFeatureStates(
@@ -4495,7 +4570,9 @@ class ProfilePickerDeviceSignalsDisclaimerBrowserTest
          {switches::kEnforceManagementDisclaimer, true},
          {switches::kFirstRunDesktopRefresh, UseRefreshedUi()},
          {switches::kFirstRunDesktopChoiceScreenRefresh, UseRefreshedUi()},
-         {switches::kEnterpriseSigninDialogsRefresh, UseRefreshedUi()}});
+         {switches::kEnterpriseSigninDialogsRefresh, UseRefreshedUi()},
+         {switches::kReplaceManageProfileWithDialog,
+          ReplaceManageProfileWithDialog()}});
   }
 
   void SetUpOnMainThread() override {
@@ -4524,7 +4601,13 @@ class ProfilePickerDeviceSignalsDisclaimerBrowserTest
     return managed_profile_path_;
   }
 
-  bool UseRefreshedUi() const { return GetParam(); }
+  bool UseRefreshedUi() const {
+    return std::get<SigninUi>(GetParam()) == SigninUi::kRefreshed;
+  }
+
+  bool ReplaceManageProfileWithDialog() const {
+    return std::get<ManageProfileUi>(GetParam()) == ManageProfileUi::kDialog;
+  }
 
   const ManagedUserProfileNoticeSelectors& selectors() const {
     return GetSelectors(UseRefreshedUi());
@@ -4592,7 +4675,7 @@ IN_PROC_BROWSER_TEST_P(ProfilePickerDeviceSignalsDisclaimerBrowserTest,
   EXPECT_TRUE(ProfilePicker::IsOpen());
 
   BrowserAddedWaiter browser_waiter(2u, BrowserAddedWaiter::ReturnMode::kNew);
-  OpenProfileFromPicker(managed_profile_path(), /*open_settings=*/false);
+  OpenProfileFromPicker(managed_profile_path(), /*open_edit_profile=*/false);
 
   WaitForLoadStop(GetDisclaimerUrl());
   ClickDisclaimerProceedButton();
@@ -4618,7 +4701,7 @@ IN_PROC_BROWSER_TEST_P(ProfilePickerDeviceSignalsDisclaimerBrowserTest,
   WaitForLoadStop(GURL(chrome::kChromeUIProfilePickerUrl));
   EXPECT_TRUE(ProfilePicker::IsOpen());
 
-  OpenProfileFromPicker(managed_profile_path(), /*open_settings=*/false);
+  OpenProfileFromPicker(managed_profile_path(), /*open_edit_profile=*/false);
 
   WaitForLoadStop(GetDisclaimerUrl());
   ClickDisclaimerCancelButton();
@@ -4647,7 +4730,7 @@ IN_PROC_BROWSER_TEST_P(ProfilePickerDeviceSignalsDisclaimerBrowserTest,
   WaitForLoadStop(GURL(chrome::kChromeUIProfilePickerUrl));
   EXPECT_TRUE(ProfilePicker::IsOpen());
 
-  OpenProfileFromPicker(managed_profile_path(), /*open_settings=*/false);
+  OpenProfileFromPicker(managed_profile_path(), /*open_edit_profile=*/false);
 
   WaitForLoadStop(GetDisclaimerUrl());
   ClickDisclaimerCancelButton();
@@ -4656,7 +4739,7 @@ IN_PROC_BROWSER_TEST_P(ProfilePickerDeviceSignalsDisclaimerBrowserTest,
   EXPECT_TRUE(ProfilePicker::IsOpen());
 
   // Picking the profile again should re-show the disclaimer without crashing.
-  OpenProfileFromPicker(managed_profile_path(), /*open_settings=*/false);
+  OpenProfileFromPicker(managed_profile_path(), /*open_edit_profile=*/false);
   WaitForLoadStop(GetDisclaimerUrl());
   EXPECT_TRUE(ProfilePicker::IsOpen());
 }
@@ -4670,7 +4753,7 @@ IN_PROC_BROWSER_TEST_P(ProfilePickerDeviceSignalsDisclaimerBrowserTest,
   WaitForLoadStop(GURL(chrome::kChromeUIProfilePickerUrl));
   EXPECT_TRUE(ProfilePicker::IsOpen());
 
-  OpenProfileFromPicker(managed_profile_path(), /*open_settings=*/false);
+  OpenProfileFromPicker(managed_profile_path(), /*open_edit_profile=*/false);
 
   WaitForLoadStop(GetDisclaimerUrl());
   ProfilePicker::Hide();
@@ -4704,7 +4787,7 @@ IN_PROC_BROWSER_TEST_P(ProfilePickerDeviceSignalsDisclaimerBrowserTest,
   EXPECT_TRUE(ProfilePicker::IsOpen());
 
   BrowserAddedWaiter browser_waiter(2u, BrowserAddedWaiter::ReturnMode::kNew);
-  OpenProfileFromPicker(managed_profile_path(), /*open_settings=*/false);
+  OpenProfileFromPicker(managed_profile_path(), /*open_edit_profile=*/false);
 
   BrowserWindowInterface* const new_browser = browser_waiter.Wait();
   EXPECT_EQ(new_browser->GetProfile()->GetPath(), managed_profile_path());
@@ -4715,35 +4798,6 @@ IN_PROC_BROWSER_TEST_P(ProfilePickerDeviceSignalsDisclaimerBrowserTest,
       kEnterpriseSignalsDisclaimerProfilePickerShown, 0);
   histogram_tester().ExpectTotalCount(
       kEnterpriseSignalsDisclaimerProfilePickerResult, 0);
-}
-
-IN_PROC_BROWSER_TEST_P(ProfilePickerDeviceSignalsDisclaimerBrowserTest,
-                       OpenProfileFromPickerOpenSettings) {
-  ASSERT_EQ(1u, GlobalBrowserCollection::GetInstance()->GetSize());
-
-  ProfilePicker::Show(ProfilePicker::Params::FromEntryPoint(
-      ProfilePicker::EntryPoint::kProfileMenuManageProfiles));
-  WaitForLoadStop(GURL(chrome::kChromeUIProfilePickerUrl));
-  EXPECT_TRUE(ProfilePicker::IsOpen());
-
-  BrowserAddedWaiter browser_waiter(2u, BrowserAddedWaiter::ReturnMode::kNew);
-  OpenProfileFromPicker(managed_profile_path(), /*open_settings=*/true);
-
-  WaitForLoadStop(GetDisclaimerUrl());
-  ClickDisclaimerProceedButton();
-
-  BrowserWindowInterface* const new_browser = browser_waiter.Wait();
-  WaitForBrowserUrl(GURL("chrome://settings/manageProfile"),
-                    new_browser->GetTabStripModel()->GetActiveWebContents());
-  EXPECT_EQ(new_browser->GetProfile()->GetPath(), managed_profile_path());
-  WaitForPickerClosed();
-  EXPECT_TRUE(new_browser->GetProfile()->GetPrefs()->GetBoolean(
-      device_signals::prefs::kDeviceSignalsPermanentConsentReceived));
-  histogram_tester().ExpectBucketCount(
-      kEnterpriseSignalsDisclaimerProfilePickerShown, true, 1);
-  histogram_tester().ExpectUniqueSample(
-      kEnterpriseSignalsDisclaimerProfilePickerResult,
-      EnterpriseSignalsDisclaimerProfilePickerResult::kAccepted, 1);
 }
 
 IN_PROC_BROWSER_TEST_P(ProfilePickerDeviceSignalsDisclaimerBrowserTest,
@@ -4761,7 +4815,7 @@ IN_PROC_BROWSER_TEST_P(ProfilePickerDeviceSignalsDisclaimerBrowserTest,
   EXPECT_TRUE(ProfilePicker::IsOpen());
 
   BrowserAddedWaiter browser_waiter(2u, BrowserAddedWaiter::ReturnMode::kNew);
-  OpenProfileFromPicker(managed_profile_path(), /*open_settings=*/false);
+  OpenProfileFromPicker(managed_profile_path(), /*open_edit_profile=*/false);
 
   WaitForLoadStop(GetDisclaimerUrl());
   ClickDisclaimerProceedButton();
@@ -4792,7 +4846,7 @@ IN_PROC_BROWSER_TEST_P(ProfilePickerDeviceSignalsDisclaimerBrowserTest,
   // Wait for popup browser to open when Learn More is clicked.
   ui_test_utils::BrowserCreatedObserver browser_creation_observer;
 
-  OpenProfileFromPicker(managed_profile_path(), /*open_settings=*/false);
+  OpenProfileFromPicker(managed_profile_path(), /*open_edit_profile=*/false);
   WaitForLoadStop(GetDisclaimerUrl());
 
   ASSERT_TRUE(ClickLearnMoreLink());
@@ -4828,7 +4882,7 @@ IN_PROC_BROWSER_TEST_P(ProfilePickerDeviceSignalsDisclaimerBrowserTest,
   // Wait for popup browser to open when Learn More is clicked.
   ui_test_utils::BrowserCreatedObserver browser_creation_observer;
 
-  OpenProfileFromPicker(managed_profile_path(), /*open_settings=*/false);
+  OpenProfileFromPicker(managed_profile_path(), /*open_edit_profile=*/false);
   WaitForLoadStop(GetDisclaimerUrl());
 
   ASSERT_TRUE(ClickLearnMoreLink());
@@ -4891,7 +4945,7 @@ IN_PROC_BROWSER_TEST_P(ProfilePickerDeviceSignalsDisclaimerBrowserTest,
   // Wait for popup browser to open when Learn More is clicked.
   ui_test_utils::BrowserCreatedObserver browser_creation_observer;
 
-  OpenProfileFromPicker(managed_profile_path(), /*open_settings=*/false);
+  OpenProfileFromPicker(managed_profile_path(), /*open_edit_profile=*/false);
   WaitForLoadStop(GetDisclaimerUrl());
 
   ASSERT_TRUE(ClickLearnMoreLink());
@@ -4923,7 +4977,7 @@ IN_PROC_BROWSER_TEST_P(ProfilePickerDeviceSignalsDisclaimerBrowserTest,
   WaitForLoadStop(GURL(chrome::kChromeUIProfilePickerUrl));
   EXPECT_TRUE(ProfilePicker::IsOpen());
 
-  OpenProfileFromPicker(managed_profile_path(), /*open_settings=*/false);
+  OpenProfileFromPicker(managed_profile_path(), /*open_edit_profile=*/false);
   WaitForLoadStop(GetDisclaimerUrl());
 
   // Picking the managed profile again while the device signals disclaimer is
@@ -4961,7 +5015,7 @@ IN_PROC_BROWSER_TEST_P(ProfilePickerDeviceSignalsDisclaimerBrowserTest,
 
   // Start loading the device signals disclaimer, then immediately delete the
   // profile before the disclaimer WebUI finishes initializing.
-  OpenProfileFromPicker(managed_profile_path(), /*open_settings=*/false);
+  OpenProfileFromPicker(managed_profile_path(), /*open_edit_profile=*/false);
   g_browser_process->profile_manager()
       ->GetDeleteProfileHelper()
       .MaybeScheduleProfileForDeletion(
@@ -4999,7 +5053,7 @@ IN_PROC_BROWSER_TEST_P(ProfilePickerDeviceSignalsDisclaimerBrowserTest,
   ASSERT_TRUE(managed_profile);
   ProfileDestructionWaiter destruction_waiter(managed_profile);
 
-  OpenProfileFromPicker(managed_profile_path(), /*open_settings=*/false);
+  OpenProfileFromPicker(managed_profile_path(), /*open_edit_profile=*/false);
   profiles::testing::WaitForPickerUrl(GetDisclaimerUrl());
   WaitForDisclaimerInitialized();
 
@@ -5052,9 +5106,77 @@ IN_PROC_BROWSER_TEST_P(ProfilePickerDeviceSignalsDisclaimerBrowserTest,
       kEnterpriseSignalsDisclaimerProfilePickerResult, 0);
 }
 
-INSTANTIATE_TEST_SUITE_P(,
-                         ProfilePickerDeviceSignalsDisclaimerBrowserTest,
-                         testing::Bool(),
-                         [](const testing::TestParamInfo<bool>& info) {
-                           return info.param ? "Refreshed" : "Legacy";
-                         });
+INSTANTIATE_TEST_SUITE_P(
+    ,
+    ProfilePickerDeviceSignalsDisclaimerBrowserTest,
+    testing::Combine(testing::Values(SigninUi::kLegacy, SigninUi::kRefreshed),
+                     testing::Values(ManageProfileUi::kSettingsPage)),
+    [](const testing::TestParamInfo<std::tuple<SigninUi, ManageProfileUi>>&
+           info) {
+      return std::get<SigninUi>(info.param) == SigninUi::kRefreshed
+                 ? "Refreshed"
+                 : "Legacy";
+    });
+
+// Runs with `kReplaceManageProfileWithDialog` enabled and disabled.
+class ProfilePickerDeviceSignalsDisclaimerEditProfileBrowserTest
+    : public ProfilePickerDeviceSignalsDisclaimerBrowserTest {};
+
+IN_PROC_BROWSER_TEST_P(
+    ProfilePickerDeviceSignalsDisclaimerEditProfileBrowserTest,
+    OpenProfileFromPickerEditProfile) {
+  ASSERT_EQ(1u, GlobalBrowserCollection::GetInstance()->GetSize());
+
+  ProfilePicker::Show(ProfilePicker::Params::FromEntryPoint(
+      ProfilePicker::EntryPoint::kProfileMenuManageProfiles));
+  WaitForLoadStop(GURL(chrome::kChromeUIProfilePickerUrl));
+  EXPECT_TRUE(ProfilePicker::IsOpen());
+
+  BrowserAddedWaiter browser_waiter(2u, BrowserAddedWaiter::ReturnMode::kNew);
+  OpenProfileFromPicker(managed_profile_path(), /*open_edit_profile=*/true);
+
+  WaitForLoadStop(GetDisclaimerUrl());
+  ClickDisclaimerProceedButton();
+
+  BrowserWindowInterface* const new_browser = browser_waiter.Wait();
+  SigninViewController* controller = SigninViewController::From(new_browser);
+  if (ReplaceManageProfileWithDialog()) {
+    ASSERT_TRUE(
+        base::test::RunUntil([&] { return controller->ShowsModalDialog(); }));
+    EXPECT_EQ(
+        GetProfileCustomizationStyle(
+            controller->GetModalDialogWebContentsForTesting()->GetVisibleURL()),
+        ProfileCustomizationStyle::kEditProfile);
+  } else {
+    WaitForBrowserUrl(GURL("chrome://settings/manageProfile"),
+                      new_browser->GetTabStripModel()->GetActiveWebContents());
+  }
+  EXPECT_EQ(new_browser->GetProfile()->GetPath(), managed_profile_path());
+  WaitForPickerClosed();
+  EXPECT_TRUE(new_browser->GetProfile()->GetPrefs()->GetBoolean(
+      device_signals::prefs::kDeviceSignalsPermanentConsentReceived));
+  histogram_tester().ExpectBucketCount(
+      kEnterpriseSignalsDisclaimerProfilePickerShown, true, 1);
+  histogram_tester().ExpectUniqueSample(
+      kEnterpriseSignalsDisclaimerProfilePickerResult,
+      EnterpriseSignalsDisclaimerProfilePickerResult::kAccepted, 1);
+  if (ReplaceManageProfileWithDialog()) {
+    controller->CloseModalSignin();
+  }
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    ,
+    ProfilePickerDeviceSignalsDisclaimerEditProfileBrowserTest,
+    testing::Combine(testing::Values(SigninUi::kLegacy, SigninUi::kRefreshed),
+                     testing::Values(ManageProfileUi::kSettingsPage,
+                                     ManageProfileUi::kDialog)),
+    [](const testing::TestParamInfo<std::tuple<SigninUi, ManageProfileUi>>&
+           info) {
+      return base::StrCat(
+          {std::get<SigninUi>(info.param) == SigninUi::kRefreshed ? "Refreshed"
+                                                                  : "Legacy",
+           std::get<ManageProfileUi>(info.param) == ManageProfileUi::kDialog
+               ? "Dialog"
+               : "SettingsPage"});
+    });

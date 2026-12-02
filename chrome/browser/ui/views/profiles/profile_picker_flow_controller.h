@@ -101,7 +101,7 @@ class ProfilePickerFlowController : public ProfileManagementFlowControllerImpl {
 
   // Callback after loading the profile and opening the browser.
   void OnSwitchToProfileComplete(
-      bool open_settings,
+      bool open_edit_profile,
       bool exit_flow_after_profile_picked,
       base::OnceCallback<void(bool)> pick_profile_complete_callback,
       BrowserWindowInterface* browser);

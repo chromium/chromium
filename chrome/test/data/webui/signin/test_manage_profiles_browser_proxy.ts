@@ -15,7 +15,7 @@ export class TestManageProfilesBrowserProxy extends TestBrowserProxy implements
     super([
       'initializeMainView',
       'launchGuestProfile',
-      'openManageProfileSettingsSubPage',
+      'openEditProfile',
       'launchSelectedProfile',
       'askOnStartupChanged',
       'getNewProfileSuggestedThemeInfo',
@@ -80,8 +80,8 @@ export class TestManageProfilesBrowserProxy extends TestBrowserProxy implements
     this.methodCalled('launchGuestProfile');
   }
 
-  openManageProfileSettingsSubPage(profilePath: string) {
-    this.methodCalled('openManageProfileSettingsSubPage', profilePath);
+  openEditProfile(profilePath: string) {
+    this.methodCalled('openEditProfile', profilePath);
   }
 
   launchSelectedProfile(profilePath: string) {

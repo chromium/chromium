@@ -469,10 +469,10 @@ void ShowLocalProfileCustomization(
 
 void MaybeOpenPageInBrowser(BrowserWindowInterface* browser,
                             const GURL& target_page_url,
-                            bool open_settings) {
+                            bool open_edit_profile) {
   // User clicked 'Edit' from the profile card menu.
-  if (open_settings) {
-    chrome::ShowSettingsSubPage(browser, chrome::kManageProfileSubPage);
+  if (open_edit_profile) {
+    chrome::ShowEditProfile(browser);
     return;
   }
 
@@ -838,7 +838,7 @@ void ProfilePickerFlowController::PickProfile(
   base::OnceCallback<void(BrowserWindowInterface*)>
       switch_to_profile_complete_callback = base::BindOnce(
           &ProfilePickerFlowController::OnSwitchToProfileComplete,
-          weak_ptr_factory_.GetWeakPtr(), args.open_settings,
+          weak_ptr_factory_.GetWeakPtr(), args.open_edit_profile,
           args.exit_flow_after_profile_picked,
           std::move(pick_profile_complete_callback));
 
@@ -850,7 +850,7 @@ void ProfilePickerFlowController::PickProfile(
 }
 
 void ProfilePickerFlowController::OnSwitchToProfileComplete(
-    bool open_settings,
+    bool open_edit_profile,
     bool exit_flow_after_profile_picked,
     base::OnceCallback<void(bool)> pick_profile_complete_callback,
     BrowserWindowInterface* browser) {
@@ -886,7 +886,7 @@ void ProfilePickerFlowController::OnSwitchToProfileComplete(
           .GetAllProfilesAttributes();
   int profile_count =
       std::ranges::count(entries, false, &ProfileAttributesEntry::IsOmitted);
-  if (profile_count > 1 && !open_settings &&
+  if (profile_count > 1 && !open_edit_profile &&
       selected_profile_target_url_.is_empty()) {
     AvatarToolbarIphController::From(browser)->MaybeShowProfileSwitchIPH();
   }
@@ -902,12 +902,12 @@ void ProfilePickerFlowController::OnSwitchToProfileComplete(
           kHatsSurveyTriggerIdentitySwitchProfileFromProfilePicker, profile);
     }
     RecordProfilePickerAction(
-        open_settings
-            ? ProfilePickerAction::kLaunchExistingProfileCustomizeSettings
-            : ProfilePickerAction::kLaunchExistingProfile);
+        open_edit_profile ? ProfilePickerAction::kLaunchExistingProfileToEdit
+                          : ProfilePickerAction::kLaunchExistingProfile);
   }
 
-  MaybeOpenPageInBrowser(browser, selected_profile_target_url_, open_settings);
+  MaybeOpenPageInBrowser(browser, selected_profile_target_url_,
+                         open_edit_profile);
   // Closes the Profile Picker.
   //
   // Making sure the flow has not already exited here is needed, because

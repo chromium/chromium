@@ -286,8 +286,9 @@ class ProfilePicker {
       std::optional<SkColor> profile_color);
 
   struct ProfilePickingArgs {
-    // Opens the settings page of the profile once it is first picked.
-    bool open_settings = false;
+    // Opens the UI to edit the profile once it is first picked, see
+    // `chrome::ShowEditProfile()`.
+    bool open_edit_profile = false;
     // Whether we are recording timing metrics about loading the profile and
     // opening the first web content.
     bool should_record_startup_metrics = false;

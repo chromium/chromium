@@ -70,10 +70,10 @@ export interface ManageProfilesBrowserProxy {
   launchSelectedProfile(profilePath: string): void;
 
   /**
-   * Opens profile on manage profile settings sub page and closes the
-   * profile picker.
+   * Opens profile with the UI to edit the profile and closes the profile
+   * picker.
    */
-  openManageProfileSettingsSubPage(profilePath: string): void;
+  openEditProfile(profilePath: string): void;
 
   /** Launches Guest profile. */
   launchGuestProfile(): void;
@@ -186,8 +186,8 @@ export class ManageProfilesBrowserProxyImpl {
     chrome.send('launchSelectedProfile', [profilePath]);
   }
 
-  openManageProfileSettingsSubPage(profilePath: string) {
-    chrome.send('openManageProfileSettingsSubPage', [profilePath]);
+  openEditProfile(profilePath: string) {
+    chrome.send('openEditProfile', [profilePath]);
   }
 
   launchGuestProfile() {

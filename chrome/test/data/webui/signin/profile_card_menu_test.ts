@@ -93,15 +93,15 @@ suite('ProfileCardMenuTest', function() {
     assertEquals(menuButtons.length, 2);
   });
 
-  // Click on the customize profile menu item calls native to open the profile
-  // settings page.
+  // Click on the customize profile menu item calls native to open the UI to
+  // edit the profile.
   test('ProfileCardMenuCustomizeButton', async function() {
     profileCardMenuElement.$.moreActionsButton.click();
     const menuButtons =
         profileCardMenuElement.$.actionMenu.querySelectorAll<HTMLButtonElement>(
             '.dropdown-item');
     menuButtons[MenuButtonIndex.CUSTOMIZE]!.click();
-    await browserProxy.whenCalled('openManageProfileSettingsSubPage');
+    await browserProxy.whenCalled('openEditProfile');
     assertFalse(profileCardMenuElement.$.actionMenu.open);
     assertFalse(profileCardMenuElement.$.removeConfirmationDialog.open);
   });

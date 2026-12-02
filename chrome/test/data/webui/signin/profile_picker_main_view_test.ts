@@ -391,8 +391,7 @@ suite('ProfilePickerMainViewTest', function() {
     firstCardMenu.$.moreActionsButton.click();
     firstCardMenu.$.actionMenu
         .querySelector<HTMLButtonElement>('.dropdown-item')!.click();
-    const profilePath =
-        await browserProxy.whenCalled('openManageProfileSettingsSubPage');
+    const profilePath = await browserProxy.whenCalled('openEditProfile');
     assertEquals('profilePath0', profilePath);
     await microtasksFinished();
     assertPickerButtonsDisabled(profileCards, true);

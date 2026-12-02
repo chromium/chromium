@@ -33,7 +33,7 @@ class SigninUIError;
 // LINT.IfChange(ProfilePickerAction)
 enum class ProfilePickerAction {
   kLaunchExistingProfile = 0,
-  kLaunchExistingProfileCustomizeSettings = 1,
+  kLaunchExistingProfileToEdit = 1,
   kLaunchGuestProfile = 2,
   kLaunchNewProfile = 3,
   kDeleteProfile = 4,
@@ -125,7 +125,7 @@ class ProfilePickerHandler : public content::WebUIMessageHandler,
       CreateSignedInProfileSigninAlreadyExists_CancelSwitch);
 
   void HandleMainViewInitialize(const base::ListValue& args);
-  void HandleLaunchSelectedProfile(bool open_settings,
+  void HandleLaunchSelectedProfile(bool open_edit_profile,
                                    const base::ListValue& args);
   void HandleLaunchGuestProfile(const base::ListValue& args);
   void HandleAskOnStartupChanged(const base::ListValue& args);

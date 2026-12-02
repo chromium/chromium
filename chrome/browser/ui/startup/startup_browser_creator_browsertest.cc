@@ -5051,10 +5051,11 @@ class StartupBrowserCreatorPickerInfobarTest
   // Simulates a click on a profile card. The profile picker must be already
   // opened.
   void OpenProfileFromPicker(const base::FilePath& profile_path,
-                             bool open_settings) {
+                             bool open_edit_profile) {
     base::ListValue args;
     args.Append(base::FilePathToValue(profile_path));
-    profile_picker_handler()->HandleLaunchSelectedProfile(open_settings, args);
+    profile_picker_handler()->HandleLaunchSelectedProfile(open_edit_profile,
+                                                          args);
   }
 
   // Returns the profile picker webUI handler. The profile picker must be opened
