@@ -15,14 +15,15 @@ namespace browser_actuator {
 
 // Data Protection Keychain access group that holds the co-location proof and
 // the profile registry entries. Chrome shares this group with the local apps
-// that read them. The string is the same on every Chrome channel.
+// that read them. The name does not include Chrome's bundle ID, so it is the
+// same on every Chrome channel.
 //
 // Only valid in Google Chrome builds: Chromium's branding leaves
 // `MAC_TEAM_IDENTIFIER_STRING` empty, and only the official signing identity
 // carries the entitlement for this group.
 inline constexpr char kLocalActuationKeychainAccessGroup[] =
-    MAC_TEAM_IDENTIFIER_STRING "." MAC_BUNDLE_IDENTIFIER_STRING
-                               ".local-actuation";
+    MAC_TEAM_IDENTIFIER_STRING
+    ".com.google.common.gemini-chrome-local-actuation";
 
 }  // namespace browser_actuator
 
