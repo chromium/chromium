@@ -124,15 +124,17 @@ export function getHtml(this: ContextualTasksInternalsAppElement) {
         <span class="debug-label">Forced Params:</span>
         <div class="param-inputs">
           <cr-input id="paramKeyInput" class="param-key-input" label=""
-              placeholder="key" .value="${this.paramKey_}"
+              placeholder="key or key=value" .value="${this.paramKey_}"
               @value-changed="${this.onParamKeyValueChanged_}"
-              @keydown="${this.onParamInputKeydown_}">
+              @keydown="${this.onParamInputKeydown_}"
+              @paste="${this.onParamKeyPaste_}">
           </cr-input>
           <span class="param-equals">=</span>
           <cr-input id="paramValueInput" class="param-value-input" label=""
               placeholder="value" .value="${this.paramValue_}"
               @value-changed="${this.onParamValueChanged_}"
-              @keydown="${this.onParamInputKeydown_}">
+              @keydown="${this.onParamInputKeydown_}"
+              @paste="${this.onParamValuePaste_}">
           </cr-input>
         </div>
         <cr-button id="addForcedParamButton" class="action-button inline-button"
