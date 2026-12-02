@@ -414,6 +414,14 @@ suite('ComposeboxMatch', () => {
   });
 
   test('remove button takes the place of the action icon', async () => {
+    // Recreate the element with pointer-events disabled before attaching it so
+    // an OS cursor sitting over the window in parallel browser tests cannot
+    // trigger `.container:hover` and hide `#actionIcon`.
+    matchElement.remove();
+    matchElement = document.createElement('cr-composebox-match');
+    matchElement.style.pointerEvents = 'none';
+    document.body.appendChild(matchElement);
+
     matchElement.match = createAutocompleteMatch({supportsDeletion: true});
     await microtasksFinished();
     assertFalse(!!matchElement.shadowRoot.querySelector('#actionIcon'));

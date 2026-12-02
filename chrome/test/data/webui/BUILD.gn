@@ -203,13 +203,13 @@ source_set("browser_tests") {
       "history/history_ui_browsertest.cc",
     ]
     deps += [
+      ":composebox_test_webui_config",
       "//chrome/browser/profiles:profile",
       "//chrome/browser/ui/webui/cr_components/searchbox",
       "//chrome/test/base:chrome_test_utils",
       "//chrome/test/base:web_ui_test_support",
       "//components/history/core/test",
       "//components/history_clusters/core",
-      "//services/network/public/mojom:url_loader_base",
       "//ui/webui",
       "//ui/webui:buildflags",
     ]
@@ -249,7 +249,6 @@ source_set("browser_tests") {
 
   if (is_chromeos) {
     deps += [
-      "//ash/webui/common:trusted_types_util",
       "//ash/webui/connectivity_diagnostics",
       "//ash/webui/diagnostics_ui:url_constants",
       "//ash/webui/firmware_update_ui:url_constants",
@@ -593,6 +592,7 @@ source_set("interactive_ui_tests") {
 
   if (!is_android) {
     deps += [
+      ":composebox_test_webui_config",
       "//chrome/browser/contextual_tasks:test_support",
       "//chrome/browser/contextual_tasks:ui",
       "//chrome/browser/profiles:profile",
@@ -1156,6 +1156,33 @@ generate_grd("build_grd") {
 
   manifest_files =
       filter_include(get_target_outputs(":build_ts"), [ "*_manifest.json" ])
+}
+
+# Used by cr_components_browsertest.cc (including Desktop Android) and
+# cr_components_interactive_uitest.cc (desktop only).
+if (!is_android || is_desktop_android) {
+  source_set("composebox_test_webui_config") {
+    testonly = true
+    sources = [
+      "cr_components/composebox_test_webui_config.cc",
+      "cr_components/composebox_test_webui_config.h",
+    ]
+    deps = [
+      "//base",
+      "//chrome/browser/profiles:profile",
+      "//chrome/browser/ui/webui/cr_components/searchbox",
+      "//chrome/common",
+      "//chrome/test/base:web_ui_test_support",
+      "//content/public/browser",
+      "//content/public/common",
+      "//content/test:test_support",
+      "//services/network/public/mojom:url_loader_base",
+      "//ui/webui",
+    ]
+    if (is_chromeos) {
+      deps += [ "//ash/webui/common:trusted_types_util" ]
+    }
+  }
 }
 
 if (!is_android) {
