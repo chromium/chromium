@@ -91,12 +91,12 @@ constexpr CGFloat kHalfSheetCornerRadius = 20;
 
 // Removes view controller from display.
 - (void)dismissPromptViewController {
-  if (self.viewController) {
-    [self.baseViewController.presentedViewController
-        dismissViewControllerAnimated:YES
-                           completion:nil];
-    self.viewController = nil;
-  }
+  self.viewController.presentationController.delegate = nil;
+  self.viewController.actionHandler = nil;
+  [self.viewController.presentingViewController
+      dismissViewControllerAnimated:YES
+                         completion:nil];
+  self.viewController = nil;
 }
 
 // Hides the enterprise prompt.

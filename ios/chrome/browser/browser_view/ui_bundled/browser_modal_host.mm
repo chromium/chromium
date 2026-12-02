@@ -662,6 +662,37 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
   }
 }
 
+// Presents the enterprise prompt for `promptType`, stopping any existing
+// enterprise prompt coordinator first.
+- (void)showEnterprisePromptWithType:(EnterprisePromptType)promptType {
+  [self hideEnterprisePrompt];
+
+  if (!_baseViewController) {
+    return;
+  }
+
+  _enterprisePromptCoordinator = [[EnterprisePromptCoordinator alloc]
+      initWithBaseViewController:_baseViewController
+                         browser:_browser
+                      promptType:promptType];
+  __weak __typeof(self) weakSelf = self;
+  __weak EnterprisePromptCoordinator* weakCoordinator =
+      _enterprisePromptCoordinator;
+  ExecuteWhenTransitionsComplete(
+      ^{
+        [weakSelf startEnterprisePromptCoordinatorIfCurrent:weakCoordinator];
+      },
+      _baseViewController);
+}
+
+// Starts `coordinator` if it is still the active enterprise prompt coordinator.
+- (void)startEnterprisePromptCoordinatorIfCurrent:
+    (EnterprisePromptCoordinator*)coordinator {
+  if (coordinator && _enterprisePromptCoordinator == coordinator) {
+    [_enterprisePromptCoordinator start];
+  }
+}
+
 // Handles cleanup and metric logging when the Contextual Panel Entrypoint IPH
 // is dismissed.
 // TODO(crbug.com/555640717): Investigate if this can be moved to an
@@ -2128,42 +2159,21 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
 #pragma mark - PolicyChangeCommands
 
 - (void)showForceSignedOutPrompt {
-  // TODO(crbug.com/545540830): Check if it should have an early return or if
-  // the coordinator should be stopped instead.
-  if (!_enterprisePromptCoordinator) {
-    _enterprisePromptCoordinator = [[EnterprisePromptCoordinator alloc]
-        initWithBaseViewController:_baseViewController
-                           browser:_browser
-                        promptType:EnterprisePromptTypeForceSignOut];
-  }
-  [_enterprisePromptCoordinator start];
+  [self showEnterprisePromptWithType:EnterprisePromptTypeForceSignOut];
 }
 
 - (void)showSyncDisabledPrompt {
-  // TODO(crbug.com/545540830): Check if it should have an early return or if
-  // the coordinator should be stopped instead.
-  if (!_enterprisePromptCoordinator) {
-    _enterprisePromptCoordinator = [[EnterprisePromptCoordinator alloc]
-        initWithBaseViewController:_baseViewController
-                           browser:_browser
-                        promptType:EnterprisePromptTypeSyncDisabled];
-  }
-  [_enterprisePromptCoordinator start];
+  [self showEnterprisePromptWithType:EnterprisePromptTypeSyncDisabled];
 }
 
 - (void)showRestrictAccountSignedOutPrompt {
+  if (!_browser) {
+    return;
+  }
   SceneState* sceneState = _browser->GetSceneState();
   if (sceneState.activationLevel >= SceneActivationLevelForegroundActive) {
-    // TODO(crbug.com/545540830): Check if it should have an early return or if
-    // the coordinator should be stopped instead.
-    if (!_enterprisePromptCoordinator) {
-      _enterprisePromptCoordinator = [[EnterprisePromptCoordinator alloc]
-          initWithBaseViewController:_baseViewController
-                             browser:_browser
-                          promptType:
-                              EnterprisePromptTypeRestrictAccountSignedOut];
-    }
-    [_enterprisePromptCoordinator start];
+    [self showEnterprisePromptWithType:
+              EnterprisePromptTypeRestrictAccountSignedOut];
   } else {
     __weak BrowserModalHost* weakSelf = self;
     // TODO(crbug.com/545541991): Don't dispatch_after here, this should be

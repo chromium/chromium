@@ -32,6 +32,8 @@
 #import "ios/chrome/browser/authentication/signin/non_modal_promo/coordinator/non_modal_signin_promo_types.h"
 #import "ios/chrome/browser/authentication/trusted_vault_reauthentication/coordinator/trusted_vault_reauthentication_coordinator.h"
 #import "ios/chrome/browser/authentication/trusted_vault_reauthentication/coordinator/trusted_vault_reauthentication_coordinator_delegate.h"
+#import "ios/chrome/browser/authentication/ui_bundled/enterprise/enterprise_prompt/enterprise_prompt_coordinator.h"
+#import "ios/chrome/browser/authentication/ui_bundled/enterprise/enterprise_prompt/enterprise_prompt_type.h"
 #import "ios/chrome/browser/collaboration/model/collaboration_service_factory.h"
 #import "ios/chrome/browser/default_browser/promo/generic/coordinator/default_browser_generic_promo_coordinator.h"
 #import "ios/chrome/browser/default_browser/promo/generic/public/default_browser_generic_promo_commands.h"
@@ -74,6 +76,7 @@
 #import "ios/chrome/browser/shared/public/commands/non_modal_signin_promo_commands.h"
 #import "ios/chrome/browser/shared/public/commands/notifications_opt_in_commands.h"
 #import "ios/chrome/browser/shared/public/commands/picture_in_picture_commands.h"
+#import "ios/chrome/browser/shared/public/commands/policy_change_commands.h"
 #import "ios/chrome/browser/shared/public/commands/promos_manager_commands.h"
 #import "ios/chrome/browser/shared/public/commands/quick_delete_commands.h"
 #import "ios/chrome/browser/shared/public/commands/save_image_to_photos_command.h"
@@ -216,6 +219,17 @@ class BrowserModalHostTest : public PlatformTest {
     web::GetUIThreadTaskRunner({})->PostTask(FROM_HERE,
                                              flush_future.GetCallback());
     EXPECT_TRUE(flush_future.Wait());
+  }
+
+  // Installs a `FakeTransitioningViewController` as the modal base view
+  // controller with an active transition in progress, and returns it.
+  FakeTransitioningViewController* InstallTransitioningBaseViewController() {
+    FakeTransitioningViewController* transitioning_view_controller =
+        [[FakeTransitioningViewController alloc] init];
+    base_view_controller_ = transitioning_view_controller;
+    [modal_host_ setBaseViewControllerForModals:transitioning_view_controller];
+    [transitioning_view_controller beginFakeTransition];
+    return transitioning_view_controller;
   }
 
   web::WebTaskEnvironment task_environment_;
@@ -923,10 +937,7 @@ TEST_F(BrowserModalHostTest,
 TEST_F(BrowserModalHostTest,
        ShowPictureInPictureWaitsForActiveTransitionToComplete) {
   FakeTransitioningViewController* transitioning_view_controller =
-      [[FakeTransitioningViewController alloc] init];
-  [modal_host_ setBaseViewControllerForModals:transitioning_view_controller];
-  [transitioning_view_controller beginFakeTransition];
-
+      InstallTransitioningBaseViewController();
   PictureInPictureConfiguration* config =
       [[PictureInPictureConfiguration alloc] init];
   id class_mock = OCMStrictClassMock([PictureInPictureCoordinator class]);
@@ -973,10 +984,7 @@ TEST_F(BrowserModalHostTest,
 TEST_F(BrowserModalHostTest,
        DismissPictureInPictureDuringActiveTransitionCancelsDeferredStart) {
   FakeTransitioningViewController* transitioning_view_controller =
-      [[FakeTransitioningViewController alloc] init];
-  [modal_host_ setBaseViewControllerForModals:transitioning_view_controller];
-  [transitioning_view_controller beginFakeTransition];
-
+      InstallTransitioningBaseViewController();
   PictureInPictureConfiguration* config =
       [[PictureInPictureConfiguration alloc] init];
   id class_mock = OCMStrictClassMock([PictureInPictureCoordinator class]);
@@ -1015,10 +1023,7 @@ TEST_F(BrowserModalHostTest,
 TEST_F(BrowserModalHostTest,
        ShowPictureInPictureDuringActiveTransitionSupersedesPendingCoordinator) {
   FakeTransitioningViewController* transitioning_view_controller =
-      [[FakeTransitioningViewController alloc] init];
-  [modal_host_ setBaseViewControllerForModals:transitioning_view_controller];
-  [transitioning_view_controller beginFakeTransition];
-
+      InstallTransitioningBaseViewController();
   PictureInPictureConfiguration* first_config =
       [[PictureInPictureConfiguration alloc] init];
   PictureInPictureConfiguration* second_config =
@@ -1075,6 +1080,211 @@ TEST_F(BrowserModalHostTest,
 
   OCMExpect([second_coordinator stop]);
   [handler dismissPictureInPicture];
+  EXPECT_OCMOCK_VERIFY(class_mock);
+}
+
+// Tests that `PolicyChangeCommands` starts `EnterprisePromptCoordinator`
+// immediately when no transition is active and stops it on
+// `-hideEnterprisePrompt`.
+TEST_F(BrowserModalHostTest, StartsAndStopsEnterprisePromptCoordinator) {
+  id class_mock = OCMStrictClassMock([EnterprisePromptCoordinator class]);
+  [class_mock setExpectationOrderMatters:YES];
+  EnterprisePromptCoordinator* mock_coordinator = class_mock;
+  absl::Cleanup cleanup = [&] {
+    OCMStub([mock_coordinator stop]);
+    [modal_host_ clearPresentedState];
+    [class_mock stopMocking];
+  };
+
+  OCMExpect([class_mock alloc]).andReturn(class_mock);
+  OCMExpect([mock_coordinator
+                initWithBaseViewController:base_view_controller_
+                                   browser:browser_.get()
+                                promptType:EnterprisePromptTypeForceSignOut])
+      .andReturn(mock_coordinator);
+  OCMExpect([mock_coordinator start]);
+
+  id<PolicyChangeCommands> handler = HandlerForProtocol(
+      browser_->GetCommandDispatcher(), PolicyChangeCommands);
+  [handler showForceSignedOutPrompt];
+  EXPECT_OCMOCK_VERIFY(class_mock);
+
+  OCMExpect([mock_coordinator stop]);
+  [handler hideEnterprisePrompt];
+  EXPECT_OCMOCK_VERIFY(class_mock);
+}
+
+// Tests that showing an enterprise prompt when an `EnterprisePromptCoordinator`
+// is already active stops the existing coordinator before creating and starting
+// a new one (both for the same prompt type and for a different prompt type).
+TEST_F(BrowserModalHostTest,
+       StopsExistingEnterprisePromptCoordinatorBeforeCreatingNewOne) {
+  scene_state_.activationLevel = SceneActivationLevelForegroundActive;
+
+  id first_mock = OCMStrictClassMock([EnterprisePromptCoordinator class]);
+  id second_mock = OCMStrictClassMock([EnterprisePromptCoordinator class]);
+  id class_mock = OCMStrictClassMock([EnterprisePromptCoordinator class]);
+  EnterprisePromptCoordinator* first_coordinator = first_mock;
+  EnterprisePromptCoordinator* second_coordinator = second_mock;
+  EnterprisePromptCoordinator* third_coordinator = class_mock;
+  absl::Cleanup cleanup = [&] {
+    OCMStub([first_coordinator stop]);
+    OCMStub([second_coordinator stop]);
+    OCMStub([third_coordinator stop]);
+    [modal_host_ clearPresentedState];
+    [first_mock stopMocking];
+    [second_mock stopMocking];
+    [class_mock stopMocking];
+  };
+
+  OCMExpect([class_mock alloc]).andReturn(first_mock);
+  OCMExpect([first_mock
+                initWithBaseViewController:base_view_controller_
+                                   browser:browser_.get()
+                                promptType:EnterprisePromptTypeSyncDisabled])
+      .andReturn(first_coordinator);
+  OCMExpect([first_coordinator start]);
+
+  id<PolicyChangeCommands> handler = HandlerForProtocol(
+      browser_->GetCommandDispatcher(), PolicyChangeCommands);
+  [handler showSyncDisabledPrompt];
+  EXPECT_OCMOCK_VERIFY(first_mock);
+  EXPECT_OCMOCK_VERIFY(class_mock);
+
+  // Calling the same prompt command stops `first_coordinator` and starts
+  // `second_coordinator`.
+  OCMExpect([first_coordinator stop]);
+  OCMExpect([class_mock alloc]).andReturn(second_mock);
+  OCMExpect([second_mock
+                initWithBaseViewController:base_view_controller_
+                                   browser:browser_.get()
+                                promptType:EnterprisePromptTypeSyncDisabled])
+      .andReturn(second_coordinator);
+  OCMExpect([second_coordinator start]);
+
+  [handler showSyncDisabledPrompt];
+  EXPECT_OCMOCK_VERIFY(first_mock);
+  EXPECT_OCMOCK_VERIFY(second_mock);
+  EXPECT_OCMOCK_VERIFY(class_mock);
+
+  // Calling a different prompt command stops `second_coordinator` and starts
+  // `third_coordinator` with the new prompt type.
+  OCMExpect([second_coordinator stop]);
+  OCMExpect([class_mock alloc]).andReturn(class_mock);
+  OCMExpect(
+      [third_coordinator
+          initWithBaseViewController:base_view_controller_
+                             browser:browser_.get()
+                          promptType:
+                              EnterprisePromptTypeRestrictAccountSignedOut])
+      .andReturn(third_coordinator);
+  OCMExpect([third_coordinator start]);
+
+  [handler showRestrictAccountSignedOutPrompt];
+  EXPECT_OCMOCK_VERIFY(second_mock);
+  EXPECT_OCMOCK_VERIFY(class_mock);
+
+  OCMExpect([third_coordinator stop]);
+  [modal_host_ clearPresentedState];
+  EXPECT_OCMOCK_VERIFY(class_mock);
+}
+
+// Tests that `PolicyChangeCommands` waits for an active UIKit transition to
+// complete before starting `EnterprisePromptCoordinator`, and supersedes any
+// pending coordinator if another prompt is requested mid-transition.
+TEST_F(BrowserModalHostTest,
+       EnterprisePromptWaitsForActiveTransitionAndSupersedesPending) {
+  FakeTransitioningViewController* transitioning_view_controller =
+      InstallTransitioningBaseViewController();
+  id first_mock = OCMStrictClassMock([EnterprisePromptCoordinator class]);
+  id class_mock = OCMStrictClassMock([EnterprisePromptCoordinator class]);
+  EnterprisePromptCoordinator* first_coordinator = first_mock;
+  EnterprisePromptCoordinator* second_coordinator = class_mock;
+  absl::Cleanup cleanup = [&] {
+    OCMStub([first_coordinator stop]);
+    OCMStub([second_coordinator stop]);
+    [modal_host_ clearPresentedState];
+    [first_mock stopMocking];
+    [class_mock stopMocking];
+  };
+
+  OCMExpect([class_mock alloc]).andReturn(first_mock);
+  OCMExpect([first_mock
+                initWithBaseViewController:transitioning_view_controller
+                                   browser:browser_.get()
+                                promptType:EnterprisePromptTypeSyncDisabled])
+      .andReturn(first_coordinator);
+
+  id<PolicyChangeCommands> handler = HandlerForProtocol(
+      browser_->GetCommandDispatcher(), PolicyChangeCommands);
+  [handler showSyncDisabledPrompt];
+  ASSERT_EQ(1u, transitioning_view_controller.registeredCompletionCount);
+  EXPECT_OCMOCK_VERIFY(first_mock);
+  EXPECT_OCMOCK_VERIFY(class_mock);
+
+  // Requesting another prompt while the transition is still active stops
+  // `first_coordinator` and replaces it with `second_coordinator`.
+  OCMExpect([first_coordinator stop]);
+  OCMExpect([class_mock alloc]).andReturn(class_mock);
+  OCMExpect([second_coordinator
+                initWithBaseViewController:transitioning_view_controller
+                                   browser:browser_.get()
+                                promptType:EnterprisePromptTypeForceSignOut])
+      .andReturn(second_coordinator);
+
+  [handler showForceSignedOutPrompt];
+  ASSERT_EQ(2u, transitioning_view_controller.registeredCompletionCount);
+  EXPECT_OCMOCK_VERIFY(first_mock);
+  EXPECT_OCMOCK_VERIFY(class_mock);
+
+  __block base::test::TestFuture<void> start_future;
+  OCMExpect([second_coordinator start]).andDo(^(NSInvocation* invocation) {
+    start_future.SetValue();
+  });
+  [transitioning_view_controller completeFakeTransition];
+  EXPECT_TRUE(start_future.Wait());
+  FlushUITaskRunner();
+
+  EXPECT_OCMOCK_VERIFY(first_mock);
+  EXPECT_OCMOCK_VERIFY(class_mock);
+
+  OCMExpect([second_coordinator stop]);
+  [handler hideEnterprisePrompt];
+  EXPECT_OCMOCK_VERIFY(class_mock);
+}
+
+// Tests that `-hideEnterprisePrompt` during an active transition cancels the
+// deferred `EnterprisePromptCoordinator` `-start`.
+TEST_F(BrowserModalHostTest,
+       HideEnterprisePromptDuringActiveTransitionCancelsDeferredStart) {
+  FakeTransitioningViewController* transitioning_view_controller =
+      InstallTransitioningBaseViewController();
+  id class_mock = OCMStrictClassMock([EnterprisePromptCoordinator class]);
+  EnterprisePromptCoordinator* mock_coordinator = class_mock;
+  absl::Cleanup cleanup = [&] {
+    OCMStub([mock_coordinator stop]);
+    [modal_host_ clearPresentedState];
+    [class_mock stopMocking];
+  };
+
+  OCMExpect([class_mock alloc]).andReturn(class_mock);
+  OCMExpect([mock_coordinator
+                initWithBaseViewController:transitioning_view_controller
+                                   browser:browser_.get()
+                                promptType:EnterprisePromptTypeForceSignOut])
+      .andReturn(mock_coordinator);
+
+  id<PolicyChangeCommands> handler = HandlerForProtocol(
+      browser_->GetCommandDispatcher(), PolicyChangeCommands);
+  [handler showForceSignedOutPrompt];
+  ASSERT_EQ(1u, transitioning_view_controller.registeredCompletionCount);
+
+  OCMExpect([mock_coordinator stop]);
+  [handler hideEnterprisePrompt];
+
+  [transitioning_view_controller completeFakeTransition];
+  FlushUITaskRunner();
+
   EXPECT_OCMOCK_VERIFY(class_mock);
 }
 
