@@ -17,7 +17,7 @@
 #include "chrome/browser/sync/test/integration/extensions_helper.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
-#include "chrome/common/url_constants.h"
+#include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/policy/core/browser/browser_policy_connector.h"
 #include "components/policy/core/common/mock_configuration_policy_provider.h"
@@ -267,7 +267,7 @@ IN_PROC_BROWSER_TEST_F(IncognitoNavigationThrottleBrowserTest,
       ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
 
   content::WebContents* web_contents =
-      incognito_browser()->tab_strip_model()->GetActiveWebContents();
+      incognito_browser()->GetTabStripModel()->GetActiveWebContents();
   EXPECT_EQ(top_chrome_url, web_contents->GetLastCommittedURL());
   EXPECT_FALSE(IsUnallowedExtensionsBlockingPageSown(incognito_browser(),
                                                      {extension->name()}));
