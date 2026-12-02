@@ -11,6 +11,7 @@
 #include "mojo/public/cpp/system/data_pipe.h"
 #include "mojo/public/cpp/system/simple_watcher.h"
 #include "storage/browser/blob/blob_data_handle.h"
+#include "storage/browser/blob/blob_data_item.h"
 #include "storage/browser/blob/shareable_blob_data_item.h"
 #include "third_party/blink/public/mojom/blob/blob_registry.mojom.h"
 
@@ -115,7 +116,7 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) BlobBuilderFromStream {
           progress_client,
       const base::Time& modification_time);
   void DidWriteToExtendedFile(
-      scoped_refptr<ShareableFileReference> file_reference,
+      scoped_refptr<ScopedBackingFile> backing_file,
       uint64_t old_file_size,
       bool success,
       uint64_t bytes_written,

@@ -76,7 +76,7 @@ scoped_refptr<BlobDataItem> BlobDataItem::CreateFile(
     uint64_t offset,
     std::optional<uint64_t> length,
     base::Time expected_modification_time,
-    scoped_refptr<ShareableFileReference> file_ref,
+    scoped_refptr<ScopedBackingFile> backing_file,
     file_access::ScopedFileAccessDelegate::RequestFilesAccessIOCallback
         file_access) {
   CHECK(length || offset == 0);
@@ -84,7 +84,7 @@ scoped_refptr<BlobDataItem> BlobDataItem::CreateFile(
       base::WrapRefCounted(new BlobDataItem(Type::kFile, offset, length));
   item->path_ = std::move(path);
   item->expected_modification_time_ = std::move(expected_modification_time);
-  item->file_ref_ = std::move(file_ref);
+  item->backing_file_ = std::move(backing_file);
   item->file_access_ = std::move(file_access);
   // TODO(mek): DCHECK(!item->IsFutureFileItem()) when BlobDataBuilder has some
   // other way of slicing a future file.
@@ -192,15 +192,14 @@ void BlobDataItem::ShrinkBytes(size_t new_length) {
   bytes_.shrink_to_fit();
 }
 
-void BlobDataItem::PopulateFile(
-    base::FilePath path,
-    base::Time expected_modification_time,
-    scoped_refptr<ShareableFileReference> file_ref) {
+void BlobDataItem::PopulateFile(base::FilePath path,
+                                base::Time expected_modification_time,
+                                scoped_refptr<ScopedBackingFile> backing_file) {
   DCHECK_EQ(type_, Type::kFile);
   DCHECK(IsFutureFileItem());
   path_ = std::move(path);
   expected_modification_time_ = std::move(expected_modification_time);
-  file_ref_ = std::move(file_ref);
+  backing_file_ = std::move(backing_file);
 }
 
 void BlobDataItem::ShrinkFile(uint64_t new_length) {

@@ -29,8 +29,6 @@ source_set("extensions") {
     "api/identity_hooks_delegate.cc",
     "api/notifications_native_handler.cc",
     "api/notifications_native_handler.h",
-    "api/page_capture_custom_bindings.cc",
-    "api/page_capture_custom_bindings.h",
     "api/tabs_hooks_delegate.cc",
     "chrome_extensions_renderer_client.cc",
     "chrome_policy_activity_log_filter_delegate.cc",

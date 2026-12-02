@@ -20,7 +20,6 @@
 #include "mojo/public/cpp/bindings/associated_remote.h"
 #include "storage/browser/blob/blob_data_item.h"
 #include "storage/browser/blob/blob_storage_context.h"
-#include "storage/browser/blob/shareable_file_reference.h"
 
 namespace storage {
 
@@ -521,17 +520,17 @@ void BlobBuilderFromStream::AllocateMoreFileSpace(
       items_.back()->item()->length().value() < kMaxFileSize) {
     auto item = items_.back()->item();
     uint64_t old_file_size = item->length().value();
-    scoped_refptr<ShareableFileReference> file_reference = item->file_ref_;
-    DCHECK(file_reference);
+    scoped_refptr<ScopedBackingFile> backing_file = item->backing_file_;
+    DCHECK(backing_file);
     auto file_size_delta = std::min(kMaxFileSize - old_file_size, length_hint);
     context_->mutable_memory_controller()->GrowFileAllocation(
-        file_reference.get(), file_size_delta);
+        &backing_file->data, file_size_delta);
     item->GrowFile(old_file_size + file_size_delta);
-    base::FilePath path = file_reference->path();
+    base::FilePath path = backing_file->data.path();
     WritePipeToFileHelper::CreateAndAppend(
         std::move(pipe), std::move(progress_client), path, file_size_delta,
         base::BindOnce(&BlobBuilderFromStream::DidWriteToExtendedFile,
-                       weak_factory_.GetWeakPtr(), std::move(file_reference),
+                       weak_factory_.GetWeakPtr(), std::move(backing_file),
                        old_file_size));
     return;
   }
@@ -593,8 +592,10 @@ void BlobBuilderFromStream::DidWriteToFile(
   DCHECK_EQ(chunk_items.size(), info.size());
   DCHECK_LE(populated_item_index, chunk_items.size());
   auto item = chunk_items[populated_item_index];
-  auto file = info[populated_item_index].file_reference;
-  item->item()->PopulateFile(file->path(), modification_time, file);
+  scoped_refptr<ScopedBackingFile> backing_file =
+      info[populated_item_index].backing_file;
+  item->item()->PopulateFile(backing_file->data.path(), modification_time,
+                             backing_file);
   item->set_state(ShareableBlobDataItem::POPULATED_WITH_QUOTA);
   current_total_size_ += bytes_written;
   if (pipe.is_valid()) {
@@ -622,7 +623,7 @@ void BlobBuilderFromStream::DidWriteToFile(
     CHECK_LE(bytes_written, item->item()->length().value());
     if (bytes_written > 0) {
       context_->mutable_memory_controller()->ShrinkFileAllocation(
-          file.get(), item->item()->length().value(), bytes_written);
+          &backing_file->data, item->item()->length().value(), bytes_written);
       item->item()->ShrinkFile(bytes_written);
       items_.push_back(std::move(item));
     }
@@ -631,7 +632,7 @@ void BlobBuilderFromStream::DidWriteToFile(
 }
 
 void BlobBuilderFromStream::DidWriteToExtendedFile(
-    scoped_refptr<ShareableFileReference> file_reference,
+    scoped_refptr<ScopedBackingFile> backing_file,
     uint64_t old_file_size,
     bool success,
     uint64_t bytes_written,
@@ -645,7 +646,7 @@ void BlobBuilderFromStream::DidWriteToExtendedFile(
   DCHECK(!items_.empty());
   auto item = items_.back()->item();
   DCHECK_EQ(item->type(), BlobDataItem::Type::kFile);
-  DCHECK_EQ(item->file_ref_, file_reference.get());
+  DCHECK_EQ(item->backing_file_, backing_file.get());
 
   item->SetFileModificationTime(modification_time);
   current_total_size_ += bytes_written;
@@ -662,7 +663,7 @@ void BlobBuilderFromStream::DidWriteToExtendedFile(
     // Pipe has closed, so we must be done.
     CHECK_LE(old_file_size + bytes_written, item->length().value());
     context_->mutable_memory_controller()->ShrinkFileAllocation(
-        file_reference.get(), item->length().value(),
+        &backing_file->data, item->length().value(),
         old_file_size + bytes_written);
     item->ShrinkFile(old_file_size + bytes_written);
     OnSuccess();

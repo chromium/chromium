@@ -35,6 +35,7 @@ namespace storage {
 class BlobStorageContext;
 class FileSystemContext;
 class FileSystemURL;
+class ScopedFile;
 namespace mojom {
 class BlobStorageContext;
 }
@@ -80,6 +81,14 @@ class CONTENT_EXPORT ChromeBlobStorageContext
   // Returns a NULL scoped_ptr on failure.
   std::unique_ptr<BlobHandle> CreateMemoryBackedBlob(
       base::span<const uint8_t> data,
+      const std::string& content_type);
+
+  // Takes ownership of `file`, retaining it while the blob's file data is
+  // referenced. `file` must be non-null (have a non-empty name) and a non-zero
+  // size. Returns nullptr on failure.
+  std::unique_ptr<BlobHandle> CreateTempFileBackedBlob(
+      storage::ScopedFile file,
+      base::ByteSize size,
       const std::string& content_type);
 
   // Creates a FileSystem File blob accessible by the renderer via the blob

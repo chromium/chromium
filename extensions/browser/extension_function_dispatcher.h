@@ -5,11 +5,6 @@
 #ifndef EXTENSIONS_BROWSER_EXTENSION_FUNCTION_DISPATCHER_H_
 #define EXTENSIONS_BROWSER_EXTENSION_FUNCTION_DISPATCHER_H_
 
-#include <map>
-#include <set>
-#include <string>
-#include <vector>
-
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/values.h"
@@ -92,13 +87,6 @@ class ExtensionFunctionDispatcher {
 
   void set_delegate(Delegate* delegate) { delegate_ = delegate; }
 
-  // Adds a function object to the set of objects waiting for
-  // responses from the renderer.
-  void AddResponseTarget(ExtensionFunction* func);
-
-  // Processes a response ack from a renderer.
-  void ProcessResponseAck(const base::Uuid& request_uuid);
-
   base::WeakPtr<ExtensionFunctionDispatcher> AsWeakPtr() {
     return weak_ptr_factory_.GetWeakPtr();
   }
@@ -131,11 +119,6 @@ class ExtensionFunctionDispatcher {
       browser_context_;
 
   raw_ptr<Delegate, AcrossTasksDanglingUntriaged> delegate_;
-
-  // The set of ExtensionFunction instances waiting for responses from
-  // the renderer. These are removed once the response is processed.
-  // The lifetimes of the instances are managed by the instances themselves.
-  std::set<raw_ptr<ExtensionFunction, DanglingUntriaged>> response_targets_;
 
   base::WeakPtrFactory<ExtensionFunctionDispatcher> weak_ptr_factory_{this};
 };

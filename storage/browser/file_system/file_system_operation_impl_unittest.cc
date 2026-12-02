@@ -1216,8 +1216,7 @@ TEST_F(FileSystemOperationImplTest, SnapshotTransfersOwnership) {
       if (*error != base::File::FILE_OK) {
         return ScopedFile();
       }
-      return ScopedFile(*platform_path, ScopedFile::DELETE_ON_SCOPE_OUT,
-                        context->task_runner());
+      return ScopedFile(*platform_path, context->task_runner());
     }
   };
 

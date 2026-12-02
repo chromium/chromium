@@ -13,7 +13,6 @@
 #include "chrome/renderer/extensions/api/extension_hooks_delegate.h"
 #include "chrome/renderer/extensions/api/identity_hooks_delegate.h"
 #include "chrome/renderer/extensions/api/notifications_native_handler.h"
-#include "chrome/renderer/extensions/api/page_capture_custom_bindings.h"
 #include "chrome/renderer/extensions/api/tabs_hooks_delegate.h"
 #include "components/guest_view/buildflags/buildflags.h"
 #include "extensions/buildflags/buildflags.h"
@@ -59,10 +58,6 @@ void ChromeExtensionsRendererAPIProvider::RegisterNativeHandlers(
   module_system->RegisterNativeHandler(
       "notifications_private",
       std::make_unique<NotificationsNativeHandler>(context));
-  module_system->RegisterNativeHandler(
-      "page_capture", std::make_unique<PageCaptureCustomBindings>(
-                          context, bindings_system->GetIPCMessageSender()));
-
 #if BUILDFLAG(ENABLE_PDF_INK2)
   module_system->RegisterNativeHandler(
       "pdf_viewer_private",

@@ -2,12 +2,14 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include <atomic>
-
 #include "base/command_line.h"
+#include "base/files/file_util.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/weak_ptr.h"
 #include "base/strings/stringprintf.h"
+#include "base/task/bind_post_task.h"
+#include "base/test/run_until.h"
+#include "base/threading/thread_restrictions.h"
 #include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/browser/extensions/api/page_capture/page_capture_api.h"
@@ -39,11 +41,11 @@ class PageCaptureSaveAsMHTMLDelegate
     PageCaptureSaveAsMHTMLFunction::SetTestDelegate(nullptr);
   }
 
-  void OnTemporaryFileCreated(
-      scoped_refptr<storage::ShareableFileReference> file) override {
-    file->AddFinalReleaseCallback(
+  void OnTemporaryFileCreated(storage::ScopedFile* file) override {
+    temp_file_path_ = file->path();
+    file->AddScopeOutCallback(base::BindPostTaskToCurrentDefault(
         base::BindOnce(&PageCaptureSaveAsMHTMLDelegate::OnReleaseCallback,
-                       weak_factory_.GetWeakPtr()));
+                       weak_factory_.GetWeakPtr())));
     ++temp_file_count_;
   }
 
@@ -54,6 +56,7 @@ class PageCaptureSaveAsMHTMLDelegate
   }
 
   int temp_file_count() const { return temp_file_count_; }
+  const base::FilePath& temp_file_path() const { return temp_file_path_; }
 
  private:
   void OnReleaseCallback(const base::FilePath& path) {
@@ -64,7 +67,8 @@ class PageCaptureSaveAsMHTMLDelegate
 
   base::RunLoop run_loop_;
   base::RepeatingClosure release_closure_ = run_loop_.QuitClosure();
-  std::atomic<int> temp_file_count_{0};
+  int temp_file_count_ = 0;
+  base::FilePath temp_file_path_;
   base::WeakPtrFactory<PageCaptureSaveAsMHTMLDelegate> weak_factory_{this};
 };
 
@@ -103,6 +107,61 @@ IN_PROC_BROWSER_TEST_F(ExtensionPageCaptureApiTest, SaveAsMHTMLWithFileAccess) {
   ASSERT_TRUE(RunTest("page_capture", /*custom_arg=*/nullptr,
                       /*allow_file_access=*/true))
       << message_;
+}
+
+IN_PROC_BROWSER_TEST_F(ExtensionPageCaptureApiTest, SaveAsMHTMLBlobLifetime) {
+  ASSERT_TRUE(StartEmbeddedTestServer());
+  PageCaptureSaveAsMHTMLDelegate delegate;
+  TestExtensionDir extension_dir;
+  extension_dir.WriteManifest(R"({
+    "name": "Page capture lifetime",
+    "version": "1.0",
+    "manifest_version": 3,
+    "permissions": ["pageCapture"],
+    "background": {"service_worker": "background.js"}
+  })");
+  extension_dir.WriteFile(FILE_PATH_LITERAL("background.js"), "// background");
+  const Extension* extension = LoadExtension(extension_dir.UnpackedPath());
+  ASSERT_TRUE(extension);
+  ASSERT_TRUE(content::NavigateToURL(
+      GetActiveWebContents(), embedded_test_server()->GetURL("/title1.html")));
+  const int tab_id = ExtensionTabUtil::GetTabId(GetActiveWebContents());
+  base::Value result = BackgroundScriptExecutor::ExecuteScript(
+      profile(), extension->id(),
+      content::JsReplace(R"(
+        chrome.pageCapture.saveAsMHTML({tabId: $1}, async blob => {
+          if (chrome.runtime.lastError) {
+            chrome.test.sendScriptResult(chrome.runtime.lastError.message);
+            return;
+          }
+          globalThis.captureSlice = blob.slice(1);
+          chrome.test.sendScriptResult(await captureSlice.text());
+        });
+      )",
+                         tab_id),
+      BackgroundScriptExecutor::ResultCapture::kSendScriptResult);
+  ASSERT_TRUE(result.is_string());
+  EXPECT_THAT(result.GetString(), testing::HasSubstr("his page has no title."));
+  EXPECT_EQ(1, delegate.temp_file_count());
+
+  result = BackgroundScriptExecutor::ExecuteScript(
+      profile(), extension->id(),
+      "gc(); captureSlice.text().then(chrome.test.sendScriptResult);",
+      BackgroundScriptExecutor::ResultCapture::kSendScriptResult);
+  ASSERT_TRUE(result.is_string());
+  EXPECT_THAT(result.GetString(), testing::HasSubstr("his page has no title."));
+  base::ScopedAllowBlockingForTesting allow_blocking;
+  EXPECT_TRUE(base::PathExists(delegate.temp_file_path()));
+  EXPECT_EQ(1, delegate.temp_file_count());
+
+  result = BackgroundScriptExecutor::ExecuteScript(
+      profile(), extension->id(),
+      "captureSlice = null; gc(); chrome.test.sendScriptResult(true);",
+      BackgroundScriptExecutor::ResultCapture::kSendScriptResult);
+  EXPECT_EQ(base::Value(true), result);
+  delegate.WaitForFinalRelease();
+  EXPECT_TRUE(base::test::RunUntil(
+      [&] { return !base::PathExists(delegate.temp_file_path()); }));
 }
 
 // Tests that chrome.pageCapture.saveAsMHTML excludes subframes belonging to

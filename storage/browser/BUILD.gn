@@ -55,8 +55,6 @@ component("browser") {
     "blob/scoped_file.h",
     "blob/shareable_blob_data_item.cc",
     "blob/shareable_blob_data_item.h",
-    "blob/shareable_file_reference.cc",
-    "blob/shareable_file_reference.h",
     "blob/view_blob_internals_job.cc",
     "blob/view_blob_internals_job.h",
     "blob/write_blob_to_file.cc",

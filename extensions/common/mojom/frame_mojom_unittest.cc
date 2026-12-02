@@ -81,7 +81,6 @@ class TestFrameImpl : public mojom::LocalFrame, public mojom::LocalFrameHost {
                             mojom::ResponseWrapper::NewList(base::ListValue()),
                             std::string(), nullptr);
   }
-  void ResponseAck(const base::Uuid& request_uuid) override {}
   void WatchedPageChange(
       const std::vector<std::string>& css_selectors) override {}
   void DetailedConsoleMessageAdded(

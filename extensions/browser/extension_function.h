@@ -458,11 +458,6 @@ class ExtensionFunction : public base::RefCountedThreadSafe<
   // unsure, please consult the extensions team.
   virtual bool ShouldKeepWorkerAliveIndefinitely();
 
-  // Notifies the function that the renderer received the reply from the
-  // browser. The function will only receive this notification if it registers
-  // via `AddResponseTarget()`.
-  virtual void OnResponseAck();
-
   // Returns original args, as they were set by `SetArgs()`. Must not be called
   // after `GetMutableArgs()`.
   const base::ListValue& GetOriginalArgs() const;
@@ -581,10 +576,6 @@ class ExtensionFunction : public base::RefCountedThreadSafe<
   // More specifically: call this iff Run() has already executed, it returned
   // RespondLater(), and Respond(...) hasn't already been called.
   void Respond(ResponseValue result);
-
-  // Adds this instance to the set of targets waiting for an ACK from the
-  // renderer.
-  void AddResponseTarget();
 
   virtual ~ExtensionFunction();
 

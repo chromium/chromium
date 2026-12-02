@@ -82,18 +82,6 @@ class MainThreadIPCMessageSender : public IPCMessageSender {
                        weak_ptr_factory_.GetWeakPtr(), request_id));
   }
 
-  void SendResponseAckIPC(ScriptContext* context,
-                          const base::Uuid& request_uuid) override {
-    CHECK(!context->IsForServiceWorker());
-    CHECK_EQ(kMainThreadId, content::WorkerThread::GetCurrentId());
-
-    content::RenderFrame* frame = context->GetRenderFrame();
-    CHECK(frame);
-
-    ExtensionFrameHelper::Get(frame)->GetLocalFrameHost()->ResponseAck(
-        request_uuid);
-  }
-
   mojom::EventListenerOwnerPtr GetEventListenerOwner(ScriptContext* context) {
     return !context->GetExtensionID().empty()
                ? mojom::EventListenerOwner::NewExtensionId(
@@ -380,17 +368,6 @@ class WorkerThreadIPCMessageSender : public IPCMessageSender {
                                                    std::move(extra_data));
                             },
                             request_id));
-  }
-
-  void SendResponseAckIPC(ScriptContext* context,
-                          const base::Uuid& request_uuid) override {
-    CHECK(!context->GetRenderFrame());
-    CHECK(context->IsForServiceWorker());
-    CHECK_NE(kMainThreadId, content::WorkerThread::GetCurrentId());
-
-    WorkerThreadDispatcher::GetServiceWorkerData()
-        ->GetServiceWorkerHost()
-        ->WorkerResponseAck(request_uuid);
   }
 
   void SendAddUnfilteredEventListenerIPC(

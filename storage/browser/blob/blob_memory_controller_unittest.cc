@@ -8,6 +8,7 @@
 #include <optional>
 
 #include "base/compiler_specific.h"
+#include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
 #include "base/memory_coordinator/memory_coordinator_features.h"
@@ -15,8 +16,10 @@
 #include "base/memory_coordinator/utils.h"
 #include "base/run_loop.h"
 #include "base/system/sys_info.h"
+#include "base/task/thread_pool.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
 #include "base/test/test_simple_task_runner.h"
 #include "base/threading/thread_restrictions.h"
 #include "storage/browser/blob/blob_data_builder.h"
@@ -419,7 +422,7 @@ TEST_F(BlobMemoryControllerTest, CancelMemoryRequest) {
   EXPECT_EQ(kTestBlobStorageMaxBlobMemorySize, controller.disk_usage());
 
   items.clear();
-  // Run cleanup tasks from the ShareableFileReferences.
+  // Run file ownership cleanup tasks.
   base::RunLoop().RunUntilIdle();
   RunFileThreadTasks();
   base::RunLoop().RunUntilIdle();
@@ -466,7 +469,7 @@ TEST_F(BlobMemoryControllerTest, FileRequest) {
 
   // Do the work to populate the file.
   EXPECT_EQ(1u, files_created_.size());
-  EXPECT_TRUE(future_file.Populate(std::move(files_created_[0].file_reference),
+  EXPECT_TRUE(future_file.Populate(std::move(files_created_[0].backing_file),
                                    files_created_[0].last_modified));
   {
     base::ScopedAllowBlockingForTesting allow_blocking;
@@ -476,12 +479,45 @@ TEST_F(BlobMemoryControllerTest, FileRequest) {
   EXPECT_FALSE(items[0]->item()->IsFutureFileItem());
 
   items.clear();
-  // Run cleanup tasks from the ShareableFileReferences.
+  // Run file ownership cleanup tasks.
   base::RunLoop().RunUntilIdle();
   RunFileThreadTasks();
   base::RunLoop().RunUntilIdle();
 
   EXPECT_EQ(0u, controller.disk_usage());
+}
+
+TEST_F(BlobMemoryControllerTest, FileAllocationResizeCleanup) {
+  scoped_refptr<base::SequencedTaskRunner> runner =
+      base::ThreadPool::CreateSequencedTaskRunner({base::MayBlock()});
+  BlobMemoryController controller(temp_dir_.GetPath(), runner);
+  SetTestMemoryLimits(&controller);
+  BlobDataBuilder builder("file");
+  builder.AppendFutureFile(0, 10, 0);
+  std::vector<scoped_refptr<ShareableBlobDataItem>> items =
+      CreateSharedDataItems(builder);
+  base::test::TestFuture<std::vector<FileCreationInfo>, bool> created;
+  controller.ReserveFileQuota(std::move(items), created.GetCallback());
+  ASSERT_TRUE(created.Get<1>());
+  std::vector<FileCreationInfo> files = std::get<0>(created.Take());
+  ASSERT_EQ(1u, files.size());
+  scoped_refptr<ScopedBackingFile> backing_file =
+      std::move(files[0].backing_file);
+  const base::FilePath path = backing_file->data.path();
+  files.clear();
+
+  EXPECT_EQ(10u, controller.disk_usage());
+  controller.GrowFileAllocation(&backing_file->data, 20);
+  EXPECT_EQ(30u, controller.disk_usage());
+  controller.ShrinkFileAllocation(&backing_file->data, 30, 15);
+  EXPECT_EQ(15u, controller.disk_usage());
+  backing_file.reset();
+  EXPECT_EQ(0u, controller.disk_usage());
+  base::RunLoop deleted;
+  runner->PostTaskAndReply(FROM_HERE, base::DoNothing(), deleted.QuitClosure());
+  deleted.Run();
+  base::ScopedAllowBlockingForTesting allow_blocking;
+  EXPECT_FALSE(base::PathExists(path));
 }
 
 TEST_F(BlobMemoryControllerTest, CancelFileRequest) {

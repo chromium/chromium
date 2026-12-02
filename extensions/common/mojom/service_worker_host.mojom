@@ -5,7 +5,6 @@
 module extensions.mojom;
 
 import "mojo/public/mojom/base/unguessable_token.mojom";
-import "mojo/public/mojom/base/uuid.mojom";
 import "extensions/common/mojom/event_dispatcher.mojom";
 import "extensions/common/mojom/extension_id.mojom";
 import "extensions/common/mojom/extra_response_data.mojom";
@@ -77,11 +76,6 @@ interface ServiceWorkerHost {
           ResponseWrapper response_wrapper,
           string error,
           ExtraResponseData? extra_data);
-
-  // Optional Ack message sent to the browser to notify that the response to a
-  // function has been processed.
-  // The `request_uuid` is the UUID of the extension function.
-  WorkerResponseAck(mojo_base.mojom.Uuid request_uuid);
 
   // Open a channel to all listening contexts owned by the extension with
   // the given ID.

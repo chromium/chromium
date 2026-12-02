@@ -99,7 +99,6 @@ class ServiceWorkerHost :
       const blink::ServiceWorkerToken& service_worker_token) override;
   void RequestWorker(mojom::RequestParamsPtr params,
                      RequestWorkerCallback callback) override;
-  void WorkerResponseAck(const base::Uuid& request_uuid) override;
   void OpenChannelToExtension(
       extensions::mojom::ExternalConnectionInfoPtr info,
       extensions::mojom::ChannelType channel_type,

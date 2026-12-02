@@ -295,15 +295,6 @@ void ServiceWorkerHost::RequestWorker(mojom::RequestParamsPtr params,
       std::move(callback));
 }
 
-void ServiceWorkerHost::WorkerResponseAck(const base::Uuid& request_uuid) {
-  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
-  if (!GetBrowserContext()) {
-    return;
-  }
-
-  dispatcher_->ProcessResponseAck(request_uuid);
-}
-
 content::BrowserContext* ServiceWorkerHost::GetBrowserContext() {
   return render_process_host_->GetBrowserContext();
 }

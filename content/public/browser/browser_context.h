@@ -38,6 +38,7 @@
 class GURL;
 
 namespace base {
+class ByteSize;
 class FilePath;
 }  // namespace base
 
@@ -68,6 +69,7 @@ class SharedURLLoaderFactory;
 
 namespace storage {
 class BlobStorageContext;
+class ScopedFile;
 class SpecialStoragePolicy;
 }  // namespace storage
 
@@ -272,6 +274,14 @@ class CONTENT_EXPORT BrowserContext : public base::SupportsUserData {
   void CreateMemoryBackedBlob(base::span<const uint8_t> data,
                               const std::string& content_type,
                               BlobCallback callback);
+
+  // Takes ownership of `file`, retaining it while the blob's file data is
+  // referenced. Called on UI and invokes `callback` on UI, with nullptr on
+  // failure. `file` must not have an empty name or be empty (zero bytes).
+  void CreateTempFileBackedBlob(storage::ScopedFile file,
+                                base::ByteSize size,
+                                const std::string& content_type,
+                                BlobCallback callback);
 
   // Get a BlobStorageContext getter that needs to run on IO thread.
   BlobContextGetter GetBlobStorageContext();

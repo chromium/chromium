@@ -111,7 +111,7 @@ TEST_F(PageCaptureApiUnitTest, PageNavigationDuringSaveAsMHTML) {
   const int tab_id = ExtensionTabUtil::GetTabId(raw_web_contents);
 
   // To capture the page as MHTML, the extension function needs to hop from the
-  // UI thread to the IO thread to create the temporary file, then back to the
+  // UI thread to the ThreadPool to create the temporary file, then back to the
   // UI thread to actually save the page contents. Since the URL access is only
   // checked initially and a navigation could happen during the thread hops, the
   // extension function should result in an error if a navigation happens

@@ -7,6 +7,7 @@
 #include <memory>
 #include <utility>
 
+#include "base/byte_size.h"
 #include "base/feature_list.h"
 #include "base/files/file.h"
 #include "base/files/file_enumerator.h"
@@ -35,6 +36,7 @@
 #include "storage/browser/blob/blob_storage_context.h"
 #include "storage/browser/blob/blob_url_loader_factory.h"
 #include "storage/browser/blob/blob_url_registry.h"
+#include "storage/browser/blob/scoped_file.h"
 #include "storage/browser/file_system/file_system_context.h"
 
 using base::FilePath;
@@ -219,6 +221,30 @@ std::unique_ptr<BlobHandle> ChromeBlobStorageContext::CreateMemoryBackedBlob(
   std::unique_ptr<BlobHandle> blob_handle(
       new BlobHandleImpl(std::move(blob_data_handle)));
   return blob_handle;
+}
+
+std::unique_ptr<BlobHandle> ChromeBlobStorageContext::CreateTempFileBackedBlob(
+    storage::ScopedFile file,
+    base::ByteSize size,
+    const std::string& content_type) {
+  CHECK_CURRENTLY_ON(BrowserThread::IO);
+  CHECK(!file.path().empty());
+  CHECK(size.is_positive());
+
+  const std::string uuid = base::Uuid::GenerateRandomV4().AsLowercaseString();
+  std::unique_ptr<storage::BlobDataBuilder> builder =
+      std::make_unique<storage::BlobDataBuilder>(uuid);
+  builder->set_content_type(content_type);
+  const base::FilePath path = file.path();
+  builder->AppendFile(path, 0, size.InBytes(), base::Time(),
+                      base::NullCallback(), std::move(file));
+  std::unique_ptr<storage::BlobDataHandle> handle =
+      context_->AddFinishedBlob(std::move(builder));
+  if (!handle) {
+    return nullptr;
+  }
+  CHECK(!handle->IsBroken());
+  return std::make_unique<BlobHandleImpl>(std::move(handle));
 }
 
 void ChromeBlobStorageContext::CreateFileSystemBlobWithFileAccess(

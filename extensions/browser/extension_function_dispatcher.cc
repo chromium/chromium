@@ -4,8 +4,9 @@
 
 #include "extensions/browser/extension_function_dispatcher.h"
 
-#include <algorithm>
+#include <memory>
 #include <optional>
+#include <string>
 #include <utility>
 
 #include "base/debug/crash_logging.h"
@@ -519,25 +520,6 @@ void ExtensionFunctionDispatcher::OnExtensionFunctionCompleted(
 
 WindowController* ExtensionFunctionDispatcher::GetExtensionWindowController() {
   return delegate_ ? delegate_->GetExtensionWindowController() : nullptr;
-}
-
-void ExtensionFunctionDispatcher::AddResponseTarget(ExtensionFunction* func) {
-  response_targets_.insert(func);
-}
-
-void ExtensionFunctionDispatcher::ProcessResponseAck(
-    const base::Uuid& request_uuid) {
-  auto iter = std::ranges::find_if(
-      response_targets_, [request_uuid](ExtensionFunction* function) {
-        return function->request_uuid() == request_uuid;
-      });
-  if (iter == response_targets_.end()) {
-    return;
-  }
-  // Calling this may cause the instance to delete itself, so no
-  // referencing it after this!
-  (*iter)->OnResponseAck();
-  response_targets_.erase(iter);
 }
 
 scoped_refptr<ExtensionFunction>

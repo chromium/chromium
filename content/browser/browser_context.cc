@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "base/base64.h"
+#include "base/byte_size.h"
 #include "base/check_op.h"
 #include "base/command_line.h"
 #include "base/containers/span.h"
@@ -65,6 +66,7 @@
 #include "media/mojo/services/webrtc_video_perf_history.h"
 #include "net/http/http_request_headers.h"
 #include "storage/browser/blob/blob_storage_context.h"
+#include "storage/browser/blob/scoped_file.h"
 #include "storage/browser/file_system/external_mount_points.h"
 #include "third_party/blink/public/mojom/loader/referrer.mojom.h"
 #include "third_party/blink/public/mojom/push_messaging/push_messaging.mojom.h"
@@ -318,6 +320,23 @@ void BrowserContext::CreateMemoryBackedBlob(base::span<const uint8_t> data,
       FROM_HERE,
       base::BindOnce(&ChromeBlobStorageContext::CreateMemoryBackedBlob,
                      base::WrapRefCounted(blob_context), data, content_type),
+      std::move(callback));
+}
+
+void BrowserContext::CreateTempFileBackedBlob(storage::ScopedFile file,
+                                              base::ByteSize size,
+                                              const std::string& content_type,
+                                              BlobCallback callback) {
+  CHECK_CURRENTLY_ON(BrowserThread::UI);
+  CHECK(!file.path().empty());
+  CHECK(size.is_positive());
+  ChromeBlobStorageContext* blob_context =
+      ChromeBlobStorageContext::GetFor(this);
+  GetIOThreadTaskRunner({})->PostTaskAndReplyWithResult(
+      FROM_HERE,
+      base::BindOnce(&ChromeBlobStorageContext::CreateTempFileBackedBlob,
+                     base::WrapRefCounted(blob_context), std::move(file), size,
+                     content_type),
       std::move(callback));
 }
 

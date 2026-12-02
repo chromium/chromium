@@ -16,14 +16,18 @@
 #include "base/compiler_specific.h"
 #include "base/files/file.h"
 #include "base/files/file_path.h"
+#include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
 #include "base/memory/ref_counted.h"
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
+#include "base/test/run_until.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
 #include "base/test/test_simple_task_runner.h"
 #include "base/threading/thread_restrictions.h"
 #include "base/time/time.h"
@@ -222,6 +226,52 @@ TEST_F(BlobStorageContextTest, BuildBlobAndCancel) {
   EXPECT_EQ(BlobStatus::ERR_SOURCE_DIED_IN_TRANSIT, handle->GetBlobStatus());
   base::RunLoop().RunUntilIdle();
   EXPECT_EQ(BlobStatus::ERR_SOURCE_DIED_IN_TRANSIT, construction_done);
+}
+
+TEST_F(BlobStorageContextTest, TempFileOwnershipSurvivesSlices) {
+  base::ScopedAllowBlockingForTesting allow_blocking;
+  base::FilePath path;
+  ASSERT_TRUE(base::CreateTemporaryFileInDir(temp_dir_.GetPath(), &path));
+  ScopedFile backing_file(path,
+                          base::SingleThreadTaskRunner::GetCurrentDefault());
+  base::test::TestFuture<void> released;
+  backing_file.AddScopeOutCallback(
+      base::BindOnce([](base::OnceClosure callback,
+                        const base::FilePath&) { std::move(callback).Run(); },
+                     released.GetCallback()));
+
+  std::unique_ptr<BlobDataBuilder> builder =
+      std::make_unique<BlobDataBuilder>("original");
+  builder->AppendFile(path, 0, 10, base::Time::Max(), base::NullCallback(),
+                      std::move(backing_file));
+  std::unique_ptr<BlobDataHandle> original =
+      context_->AddFinishedBlob(std::move(builder));
+
+  std::unique_ptr<BlobDataBuilder> slice_builder =
+      std::make_unique<BlobDataBuilder>("slice");
+  slice_builder->AppendBlob("original", 2, 4, context_->registry());
+  std::unique_ptr<BlobDataHandle> slice =
+      context_->AddFinishedBlob(std::move(slice_builder));
+  std::unique_ptr<BlobDataBuilder> second_slice_builder =
+      std::make_unique<BlobDataBuilder>("second_slice");
+  second_slice_builder->AppendBlob("original", 6, 3, context_->registry());
+  std::unique_ptr<BlobDataHandle> second_slice =
+      context_->AddFinishedBlob(std::move(second_slice_builder));
+  EXPECT_EQ(BlobStatus::DONE, slice->GetBlobStatus());
+  EXPECT_EQ(BlobStatus::DONE, second_slice->GetBlobStatus());
+
+  original.reset();
+  slice.reset();
+  EXPECT_TRUE(base::test::RunUntil([&] {
+    return !context_->registry().HasEntry("original") &&
+           !context_->registry().HasEntry("slice");
+  }));
+  EXPECT_FALSE(released.IsReady());
+  EXPECT_TRUE(base::PathExists(path));
+
+  second_slice.reset();
+  EXPECT_TRUE(released.Wait());
+  EXPECT_TRUE(base::test::RunUntil([&] { return !base::PathExists(path); }));
 }
 
 TEST_F(BlobStorageContextTest, CancelledReference) {
@@ -556,7 +606,7 @@ TEST_F(BlobStorageContextTest, BuildFutureFileOnlyBlob) {
 
   ASSERT_EQ(1u, files_.size());
 
-  future_file.Populate(files_[0].file_reference, base::Time::Max());
+  future_file.Populate(files_[0].backing_file, base::Time::Max());
   context_->NotifyTransportComplete(kId1);
 
   EXPECT_EQ(BlobStatus::DONE, handle->GetBlobStatus());
@@ -738,6 +788,7 @@ void PopulateDataInBuilder(
     std::vector<BlobDataBuilder::FutureData>* future_datas,
     std::vector<BlobDataBuilder::FutureFile>* future_files,
     size_t index,
+    const base::FilePath& temp_dir,
     base::TaskRunner* file_runner) {
   if (index % 2 != 0) {
     (*future_datas)[0].Populate(
@@ -747,12 +798,13 @@ void PopulateDataInBuilder(
                                   0);
     }
   } else if (index % 3 == 0) {
-    scoped_refptr<ShareableFileReference> file_ref =
-        ShareableFileReference::GetOrCreate(
-            base::FilePath::FromUTF8Unsafe(
-                base::NumberToString(index + kTotalRawBlobs)),
-            ShareableFileReference::DONT_DELETE_ON_FINAL_RELEASE, file_runner);
-    (*future_files)[0].Populate(file_ref, base::Time::Max());
+    base::ScopedAllowBlockingForTesting allow_blocking;
+    base::FilePath path;
+    ASSERT_TRUE(base::CreateTemporaryFileInDir(temp_dir, &path));
+    ASSERT_TRUE(base::WriteFile(path, "abc"));
+    scoped_refptr<ScopedBackingFile> backing_file =
+        base::MakeRefCounted<ScopedBackingFile>(ScopedFile(path, file_runner));
+    (*future_files)[0].Populate(backing_file, base::Time::Max());
   }
 }
 }  // namespace
@@ -830,7 +882,7 @@ TEST_F(BlobStorageContextTest, BuildBlobCombinations) {
       if (DoesBuilderHaveFutureData(i) && !populated[i] &&
           statuses[i] == BlobStatus::PENDING_TRANSPORT) {
         PopulateDataInBuilder(&future_datas[i], &future_files[i], i,
-                              file_runner_.get());
+                              temp_dir_.GetPath(), file_runner_.get());
         context_->NotifyTransportComplete(base::NumberToString(i));
         populated[i] = true;
       }

@@ -5,20 +5,22 @@
 #include "chrome/browser/extensions/api/page_capture/page_capture_api.h"
 
 #include <limits>
+#include <memory>
 #include <utility>
+#include <vector>
 
+#include "base/byte_size.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/task/thread_pool.h"
 #include "chrome/browser/extensions/extension_tab_util.h"
 #include "components/sessions/content/session_tab_helper.h"
-#include "content/public/browser/browser_task_traits.h"
+#include "content/public/browser/blob_handle.h"
+#include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_thread.h"
-#include "content/public/browser/child_process_security_policy.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
-#include "content/public/common/child_process_id.h"
 #include "content/public/common/mhtml_generation_params.h"
 #include "extensions/browser/extension_api_frame_id_map.h"
 #include "extensions/browser/extension_util.h"
@@ -31,10 +33,8 @@
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
 
 using content::BrowserThread;
-using content::ChildProcessSecurityPolicy;
 using content::WebContents;
 using extensions::PageCaptureSaveAsMHTMLFunction;
-using storage::ShareableFileReference;
 
 namespace SaveAsMHTML = extensions::api::page_capture::SaveAsMHTML;
 
@@ -48,19 +48,17 @@ const char kTabNavigatedError[] =
     "Tab navigated before capture could complete.";
 const char kPageCaptureNotAllowed[] =
     "Don't have permissions required to capture this page.";
-constexpr base::TaskTraits kCreateTemporaryFileTaskTraits = {
-    // Requires IO.
-    base::MayBlock(),
 
-    // TaskPriority: Inherit.
-
-    // TaskShutdownBehavior: TemporaryFileCreated*() called from
-    // CreateTemporaryFile() might access global variable, so use
-    // SKIP_ON_SHUTDOWN. See ShareableFileReference::GetOrCreate().
-    base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN};
-
-void ClearFileReferenceOnIOThread(
-    scoped_refptr<storage::ShareableFileReference>) {}
+storage::ScopedFile CreateTemporaryMHTMLFile() {
+  base::FilePath path;
+  if (!base::CreateTemporaryFile(&path)) {
+    return storage::ScopedFile();
+  }
+  return storage::ScopedFile(
+      path,
+      base::ThreadPool::CreateSequencedTaskRunner(
+          {base::MayBlock(), base::TaskShutdownBehavior::BLOCK_SHUTDOWN}));
+}
 
 }  // namespace
 
@@ -68,13 +66,7 @@ static PageCaptureSaveAsMHTMLFunction::TestDelegate* test_delegate_ = nullptr;
 
 PageCaptureSaveAsMHTMLFunction::PageCaptureSaveAsMHTMLFunction() = default;
 
-PageCaptureSaveAsMHTMLFunction::~PageCaptureSaveAsMHTMLFunction() {
-  if (mhtml_file_.get()) {
-    content::GetIOThreadTaskRunner({})->PostTask(
-        FROM_HERE,
-        base::BindOnce(&ClearFileReferenceOnIOThread, std::move(mhtml_file_)));
-  }
-}
+PageCaptureSaveAsMHTMLFunction::~PageCaptureSaveAsMHTMLFunction() = default;
 
 void PageCaptureSaveAsMHTMLFunction::SetTestDelegate(TestDelegate* delegate) {
   test_delegate_ = delegate;
@@ -98,10 +90,10 @@ ExtensionFunction::ResponseAction PageCaptureSaveAsMHTMLFunction::Run() {
   document_id_ = ExtensionApiFrameIdMap::GetDocumentId(
       web_contents->GetPrimaryMainFrame());
 
-  base::ThreadPool::PostTask(
-      FROM_HERE, kCreateTemporaryFileTaskTraits,
-      base::BindOnce(&PageCaptureSaveAsMHTMLFunction::CreateTemporaryFile,
-                     this));  // Callback increments refcount.
+  base::ThreadPool::PostTaskAndReplyWithResult(
+      FROM_HERE, {base::MayBlock()}, base::BindOnce(&CreateTemporaryMHTMLFile),
+      base::BindOnce(&PageCaptureSaveAsMHTMLFunction::TemporaryFileCreated,
+                     this));
   return RespondLater();
 }
 
@@ -162,59 +154,15 @@ bool PageCaptureSaveAsMHTMLFunction::CanCaptureCurrentPage(
   return can_capture_page;
 }
 
-void PageCaptureSaveAsMHTMLFunction::OnResponseAck() {
-  // The extension process has processed the response and has created a
-  // reference to the blob, it is safe for us to go away.
-  // This instance may be deleted after this call, so no code goes after
-  // this!!!
-  Release();  // Balanced in Run()
-}
-
-void PageCaptureSaveAsMHTMLFunction::CreateTemporaryFile() {
-  bool success = base::CreateTemporaryFile(&mhtml_path_);
-  content::GetIOThreadTaskRunner({})->PostTask(
-      FROM_HERE,
-      base::BindOnce(&PageCaptureSaveAsMHTMLFunction::TemporaryFileCreatedOnIO,
-                     this, success));
-}
-
-void PageCaptureSaveAsMHTMLFunction::TemporaryFileCreatedOnIO(bool success) {
-  CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M161);
-  if (success) {
-    // Setup a ShareableFileReference so the temporary file gets deleted
-    // once it is no longer used.
-    mhtml_file_ = ShareableFileReference::GetOrCreate(
-        mhtml_path_, ShareableFileReference::DELETE_ON_FINAL_RELEASE,
-        base::ThreadPool::CreateSequencedTaskRunner(
-            {// Requires IO.
-             base::MayBlock(),
-
-             // TaskPriority: Inherit.
-
-             // Because we are using DELETE_ON_FINAL_RELEASE here, the
-             // storage::ScopedFile inside ShareableFileReference requires
-             // a shutdown blocking task runner to ensure that its deletion
-             // task runs.
-             base::TaskShutdownBehavior::BLOCK_SHUTDOWN})
-            .get());
-  }
-
-  // Let the delegate know the reference has been created.
-  if (test_delegate_) {
-    test_delegate_->OnTemporaryFileCreated(mhtml_file_);
-  }
-
-  content::GetUIThreadTaskRunner({})->PostTask(
-      FROM_HERE,
-      base::BindOnce(&PageCaptureSaveAsMHTMLFunction::TemporaryFileCreatedOnUI,
-                     this, success));
-}
-
-void PageCaptureSaveAsMHTMLFunction::TemporaryFileCreatedOnUI(bool success) {
-  CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M161);
-  if (!success) {
+void PageCaptureSaveAsMHTMLFunction::TemporaryFileCreated(
+    storage::ScopedFile temp_file) {
+  if (temp_file.path().empty()) {
     ReturnFailure(kTemporaryFileError);
     return;
+  }
+  mhtml_file_ = std::move(temp_file);
+  if (test_delegate_) {
+    test_delegate_->OnTemporaryFileCreated(&mhtml_file_);
   }
 
   WebContents* web_contents = GetWebContents();
@@ -234,7 +182,7 @@ void PageCaptureSaveAsMHTMLFunction::TemporaryFileCreatedOnUI(bool success) {
     return;
   }
 
-  content::MHTMLGenerationParams params(mhtml_path_);
+  content::MHTMLGenerationParams params(mhtml_file_.path());
   params.frame_filter = base::BindRepeating(
       &PageCaptureSaveAsMHTMLFunction::CanCaptureFrame, this);
   web_contents->GenerateMHTML(
@@ -270,27 +218,22 @@ void PageCaptureSaveAsMHTMLFunction::ReturnSuccess(int file_size) {
     return;
   }
 
-  // TODO(crbug.com/379869738) Remove FromUnsafeValue.
-  ChildProcessSecurityPolicy::GetInstance()->GrantReadFile(
-      content::ChildProcessId::FromUnsafeValue(source_process_id()),
-      mhtml_path_);
+  browser_context()->CreateTempFileBackedBlob(
+      std::move(mhtml_file_),
+      base::ByteSize(base::checked_cast<uint64_t>(file_size)), "",
+      base::BindOnce(&PageCaptureSaveAsMHTMLFunction::OnBlobCreated, this));
+}
 
-  base::DictValue response;
-  response.Set("mhtmlFilePath", mhtml_path_.AsUTF8Unsafe());
-  response.Set("mhtmlFileLength", file_size);
-  response.Set("requestId", request_uuid().AsLowercaseString());
-
-  // Add a reference, extending the lifespan of this extension function until
-  // the response has been received by the renderer. This function generates a
-  // blob which contains a reference scoped to this object. In order for the
-  // blob to remain alive, we have to stick around until a reference has
-  // been obtained by the renderer. The response ack is the signal that the
-  // renderer has it's reference, so we can release ours.
-  // TODO(crbug.com/40673405): Potential memory leak here.
-  AddRef();  // Balanced in either OnMessageReceived()
-  AddResponseTarget();
-
-  Respond(WithArguments(std::move(response)));
+void PageCaptureSaveAsMHTMLFunction::OnBlobCreated(
+    std::unique_ptr<content::BlobHandle> blob) {
+  if (!blob) {
+    ReturnFailure(kMHTMLGenerationFailedError);
+    return;
+  }
+  std::vector<blink::mojom::SerializedBlobPtr> blobs;
+  blobs.push_back(blob->Serialize());
+  SetTransferredBlobs(std::move(blobs));
+  Respond(NoArguments());
 }
 
 WebContents* PageCaptureSaveAsMHTMLFunction::GetWebContents() const {

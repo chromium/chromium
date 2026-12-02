@@ -27,7 +27,6 @@
 #include "storage/browser/blob/blob_data_snapshot.h"
 #include "storage/browser/blob/blob_entry.h"
 #include "storage/browser/blob/shareable_blob_data_item.h"
-#include "storage/browser/blob/shareable_file_reference.h"
 #include "storage/browser/file_system/file_system_context.h"
 
 namespace storage {
@@ -114,7 +113,7 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) BlobDataBuilder {
     // Populates a part of an item previously allocated with AppendFutureFile.
     // Returns false if:
     // * The item has already been populated.
-    bool Populate(scoped_refptr<ShareableFileReference> file_reference,
+    bool Populate(scoped_refptr<ScopedBackingFile> backing_file,
                   const base::Time& expected_modification_time);
 
    private:
@@ -137,18 +136,20 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) BlobDataBuilder {
                               uint64_t file_id);
 
   // A null length references the whole file, whose size is resolved when read.
-  // This method creates a ShareableFileReference to the given
-  // file, which is stored in this builder. The callback `file_access` is used
+  // The callback `file_access` is used
   // to grant or deny access to files under dlp restrictions. Passing a
   // NullCallback will lead to default behaviour of
   // ScopedFileAccessDelegate::RequestDefaultFilesAccessIO.
+  // If provided, `backing_file` is kept alive for the lifetime of the file
+  // item.
   void AppendFile(
       const base::FilePath& file_path,
       uint64_t offset,
       std::optional<uint64_t> length,
       const base::Time& expected_modification_time,
       file_access::ScopedFileAccessDelegate::RequestFilesAccessIOCallback
-          file_access = base::NullCallback());
+          file_access = base::NullCallback(),
+      ScopedFile backing_file = {});
 
   void AppendBlob(const std::string& uuid,
                   uint64_t offset,

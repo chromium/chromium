@@ -91,9 +91,7 @@ storage::ScopedFile CreateTemporaryFile(
   if (!base::CreateTemporaryFile(&temp_file_path))
     return storage::ScopedFile();
 
-  return storage::ScopedFile(temp_file_path,
-                             storage::ScopedFile::DELETE_ON_SCOPE_OUT,
-                             file_task_runner);
+  return storage::ScopedFile(temp_file_path, file_task_runner);
 }
 
 }  // namespace

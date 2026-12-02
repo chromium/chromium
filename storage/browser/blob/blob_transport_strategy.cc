@@ -318,7 +318,7 @@ class FileTransportStrategy : public BlobTransportStrategy {
             base::BindOnce(&FileTransportStrategy::OnReply,
                            base::Unretained(this),
                            std::move(request.future_file),
-                           file_infos[file_index].file_reference));
+                           file_infos[file_index].backing_file));
         file_offset += request.source_size;
       }
     }
@@ -326,7 +326,7 @@ class FileTransportStrategy : public BlobTransportStrategy {
 
  private:
   void OnReply(BlobDataBuilder::FutureFile future_file,
-               scoped_refptr<ShareableFileReference> file_reference,
+               scoped_refptr<ScopedBackingFile> backing_file,
                std::optional<base::Time> time_file_modified) {
     if (!time_file_modified || time_file_modified->is_null()) {
       // Writing to the file failed in the renderer.
@@ -335,7 +335,7 @@ class FileTransportStrategy : public BlobTransportStrategy {
     }
 
     bool populate_result =
-        future_file.Populate(std::move(file_reference), *time_file_modified);
+        future_file.Populate(std::move(backing_file), *time_file_modified);
     DCHECK(populate_result);
 
     if (--num_unresolved_requests_ == 0) {

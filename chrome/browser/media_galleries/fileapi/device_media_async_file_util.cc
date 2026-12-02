@@ -166,8 +166,7 @@ void OnDidCreateSnapshotFile(AsyncFileUtil::CreateSnapshotFileCallback callback,
                              const base::File::Info& file_info,
                              const base::FilePath& platform_path) {
   CHECK_CURRENTLY_ON(content::BrowserThread::IO, base::NotFatalUntil::M161);
-  storage::ScopedFile temp_file(platform_path, ScopedFile::DELETE_ON_SCOPE_OUT,
-                                media_task_runner);
+  storage::ScopedFile temp_file(platform_path, media_task_runner);
 
   if (validate_media_files) {
     media_task_runner->PostTaskAndReplyWithResult(

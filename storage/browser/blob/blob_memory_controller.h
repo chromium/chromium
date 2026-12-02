@@ -30,6 +30,7 @@
 #include "base/memory_coordinator/memory_consumer.h"
 #include "base/memory_coordinator/utils.h"
 #include "base/time/time.h"
+#include "storage/browser/blob/blob_data_item.h"
 #include "storage/browser/blob/blob_storage_constants.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 
@@ -43,7 +44,6 @@ class ChromeBlobStorageContext;
 
 namespace storage {
 class ShareableBlobDataItem;
-class ShareableFileReference;
 
 // This class's main responsibility is deciding how blob data gets stored.
 // This encompasses:
@@ -78,7 +78,7 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) BlobMemoryController
     base::File file;
     scoped_refptr<base::TaskRunner> file_deletion_runner;
     base::FilePath path;
-    scoped_refptr<ShareableFileReference> file_reference;
+    scoped_refptr<ScopedBackingFile> backing_file;
     base::Time last_modified;
   };
 
@@ -205,11 +205,10 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) BlobMemoryController
   }
 
   void ShrinkMemoryAllocation(ShareableBlobDataItem* item);
-  void ShrinkFileAllocation(ShareableFileReference* file_reference,
+  void ShrinkFileAllocation(ScopedFile* file,
                             uint64_t old_length,
                             uint64_t new_length);
-  void GrowFileAllocation(ShareableFileReference* file_reference,
-                          uint64_t delta);
+  void GrowFileAllocation(ScopedFile* file, uint64_t delta);
 
   using DiskSpaceFuncPtr = std::optional<int64_t> (*)(const base::FilePath&);
 
@@ -271,7 +270,7 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) BlobMemoryController
   // Called when we've completed evicting a list of items to disk. This is where
   // we swap the bytes items for file items, and update our bookkeeping.
   void OnEvictionComplete(
-      scoped_refptr<ShareableFileReference> file_reference,
+      scoped_refptr<ScopedBackingFile> backing_file,
       std::vector<scoped_refptr<ShareableBlobDataItem>> items,
       size_t total_items_size,
       std::pair<FileCreationInfo, int64_t /* avail_disk */> result);

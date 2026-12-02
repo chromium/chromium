@@ -4,30 +4,24 @@
 
 #include "storage/browser/blob/scoped_file.h"
 
+#include <utility>
+
 #include "base/files/file_util.h"
-#include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/location.h"
 #include "base/logging.h"
-#include "base/task/single_thread_task_runner.h"
 #include "base/task/task_runner.h"
 
 namespace storage {
 
-ScopedFile::ScopedFile()
-    : scope_out_policy_(DONT_DELETE_ON_SCOPE_OUT) {
-}
+ScopedFile::ScopedFile() = default;
 
 ScopedFile::ScopedFile(const base::FilePath& path,
-                       ScopeOutPolicy policy,
                        scoped_refptr<base::TaskRunner> file_task_runner)
     : path_(path),
-      scope_out_policy_(policy),
       file_task_runner_(std::move(file_task_runner)) {
-  DCHECK(path.empty() || policy != DELETE_ON_SCOPE_OUT ||
-         file_task_runner_.get())
-      << "path:" << path.value() << " policy:" << policy
-      << " runner:" << file_task_runner_.get();
+  CHECK(path.empty() || file_task_runner_.get())
+      << "path:" << path.value() << " runner:" << file_task_runner_.get();
 }
 
 ScopedFile::ScopedFile(ScopedFile&& other) {
@@ -38,18 +32,14 @@ ScopedFile::~ScopedFile() {
   Reset();
 }
 
-void ScopedFile::AddScopeOutCallback(ScopeOutCallback callback,
-                                     base::TaskRunner* callback_runner) {
-  if (!callback_runner)
-    callback_runner = base::SingleThreadTaskRunner::GetCurrentDefault().get();
-  scope_out_callbacks_.emplace_back(std::move(callback), callback_runner);
+void ScopedFile::AddScopeOutCallback(ScopeOutCallback callback) {
+  scope_out_callbacks_.push_back(std::move(callback));
 }
 
 base::FilePath ScopedFile::Release() {
   base::FilePath path = path_;
   path_.clear();
   scope_out_callbacks_.clear();
-  scope_out_policy_ = DONT_DELETE_ON_SCOPE_OUT;
   return path;
 }
 
@@ -57,20 +47,15 @@ void ScopedFile::Reset() {
   if (path_.empty())
     return;
 
-  for (auto iter = scope_out_callbacks_.rbegin();
-       iter != scope_out_callbacks_.rend(); ++iter) {
-    iter->second->PostTask(FROM_HERE,
-                           base::BindOnce(std::move(iter->first), path_));
+  std::vector<ScopeOutCallback> callbacks;
+  callbacks.swap(scope_out_callbacks_);
+  for (auto iter = callbacks.rbegin(); iter != callbacks.rend(); ++iter) {
+    std::move(*iter).Run(path_);
   }
 
-  DVLOG(1) << "ScopedFile::Reset(): "
-           << (scope_out_policy_ == DELETE_ON_SCOPE_OUT ? "Deleting "
-                                                        : "Not deleting ")
-           << path_.value();
+  DVLOG(1) << "ScopedFile::Reset(): Deleting " << path_.value();
 
-  if (scope_out_policy_ == DELETE_ON_SCOPE_OUT) {
-    file_task_runner_->PostTask(FROM_HERE, base::GetDeleteFileCallback(path_));
-  }
+  file_task_runner_->PostTask(FROM_HERE, base::GetDeleteFileCallback(path_));
 
   // Clear all fields.
   Release();
@@ -79,7 +64,6 @@ void ScopedFile::Reset() {
 void ScopedFile::MoveFrom(ScopedFile& other) {
   Reset();
 
-  scope_out_policy_ = other.scope_out_policy_;
   scope_out_callbacks_.swap(other.scope_out_callbacks_);
   file_task_runner_ = other.file_task_runner_;
   path_ = other.Release();

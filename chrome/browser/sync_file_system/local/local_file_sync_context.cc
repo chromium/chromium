@@ -972,7 +972,6 @@ void LocalFileSyncContext::DidGetWritingStatusForSync(
       platform_path = snapshot_path;
       snapshot =
           storage::ScopedFile(snapshot_path,
-                              storage::ScopedFile::DELETE_ON_SCOPE_OUT,
                               file_system_context->default_file_task_runner());
     }
   }

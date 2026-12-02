@@ -32,7 +32,6 @@
 #include "base/numerics/safe_math.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/system/sys_info.h"
-#include "base/task/single_thread_task_runner.h"
 #include "base/task/task_runner.h"
 #include "base/threading/scoped_blocking_call.h"
 #include "base/time/time.h"
@@ -42,7 +41,6 @@
 #include "storage/browser/blob/blob_data_item.h"
 #include "storage/browser/blob/features.h"
 #include "storage/browser/blob/shareable_blob_data_item.h"
-#include "storage/browser/blob/shareable_file_reference.h"
 
 using base::File;
 using base::FilePath;
@@ -485,12 +483,11 @@ class BlobMemoryController::FileQuotaAllocationTask
     // Increment disk usage and create our file references.
     controller_->disk_used_ += allocation_size_;
     std::vector<base::FilePath> file_paths;
-    std::vector<scoped_refptr<ShareableFileReference>> references;
+    std::vector<scoped_refptr<ScopedBackingFile>> backing_files;
     for (size_t i = 0; i < file_sizes_.size(); i++) {
       file_paths.push_back(controller_->GenerateNextPageFileName());
-      references.push_back(ShareableFileReference::GetOrCreate(
-          file_paths.back(), ShareableFileReference::DELETE_ON_FINAL_RELEASE,
-          controller_->file_runner_.get()));
+      backing_files.push_back(base::MakeRefCounted<ScopedBackingFile>(
+          ScopedFile(file_paths.back(), controller_->file_runner_)));
     }
     // Send file creation task to file thread.
     controller_->file_runner_->PostTaskAndReplyWithResult(
@@ -499,7 +496,7 @@ class BlobMemoryController::FileQuotaAllocationTask
                        disk_space_function, controller_->file_runner_,
                        std::move(file_paths)),
         base::BindOnce(&FileQuotaAllocationTask::OnCreateEmptyFiles,
-                       weak_factory_.GetWeakPtr(), std::move(references),
+                       weak_factory_.GetWeakPtr(), std::move(backing_files),
                        allocation_size_));
     controller_->RecordTracingCounters();
   }
@@ -520,7 +517,7 @@ class BlobMemoryController::FileQuotaAllocationTask
       // Register the disk space accounting callback.
       DCHECK_EQ(file_info.size(), file_sizes_.size());
       for (size_t i = 0; i < file_sizes_.size(); i++) {
-        file_info[i].file_reference->AddFinalReleaseCallback(base::BindOnce(
+        file_info[i].backing_file->data.AddScopeOutCallback(base::BindOnce(
             &BlobMemoryController::OnBlobFileDelete,
             controller_->weak_factory_.GetWeakPtr(), file_sizes_[i]));
       }
@@ -546,7 +543,7 @@ class BlobMemoryController::FileQuotaAllocationTask
   }
 
   void OnCreateEmptyFiles(
-      std::vector<scoped_refptr<ShareableFileReference>> references,
+      std::vector<scoped_refptr<ScopedBackingFile>> backing_files,
       uint64_t new_files_total_size,
       EmptyFilesResult result) {
     int64_t avail_disk_space = result.disk_availability;
@@ -558,8 +555,7 @@ class BlobMemoryController::FileQuotaAllocationTask
       controller_->DisableFilePaging(result.file_error);
       return;
     }
-    // The allocation won't fit at all. Cancel this request. The disk will be
-    // decremented when the file is deleted through AddFinalReleaseCallback.
+    // The allocation won't fit at all. Cancel this request.
     if (avail_disk_space != kUnknownDiskAvailability &&
         base::checked_cast<uint64_t>(avail_disk_space) < new_files_total_size) {
       DCHECK_GE(controller_->disk_used_, allocation_size_);
@@ -577,9 +573,9 @@ class BlobMemoryController::FileQuotaAllocationTask
       controller_->AdjustDiskUsage(base::checked_cast<uint64_t>(
           avail_disk_space - new_files_total_size));
     }
-    DCHECK_EQ(result.files.size(), references.size());
+    DCHECK_EQ(result.files.size(), backing_files.size());
     for (size_t i = 0; i < result.files.size(); i++) {
-      result.files[i].file_reference = std::move(references[i]);
+      result.files[i].backing_file = std::move(backing_files[i]);
     }
     RunDoneCallback(std::move(result.files), true);
   }
@@ -769,25 +765,23 @@ void BlobMemoryController::ShrinkMemoryAllocation(ShareableBlobDataItem* item) {
   MaybeGrantPendingMemoryRequests();
 }
 
-void BlobMemoryController::ShrinkFileAllocation(
-    ShareableFileReference* file_reference,
-    uint64_t old_length,
-    uint64_t new_length) {
+void BlobMemoryController::ShrinkFileAllocation(ScopedFile* file,
+                                                uint64_t old_length,
+                                                uint64_t new_length) {
   DCHECK_GE(old_length, new_length);
 
   DCHECK_GE(disk_used_, old_length - new_length);
   disk_used_ -= old_length - new_length;
-  file_reference->AddFinalReleaseCallback(
+  file->AddScopeOutCallback(
       base::BindOnce(&BlobMemoryController::OnShrunkenBlobFileDelete,
                      weak_factory_.GetWeakPtr(), old_length - new_length));
 }
 
-void BlobMemoryController::GrowFileAllocation(
-    ShareableFileReference* file_reference,
-    uint64_t delta) {
+void BlobMemoryController::GrowFileAllocation(ScopedFile* file,
+                                              uint64_t delta) {
   DCHECK_LE(delta, GetAvailableFileSpaceForBlobs());
   disk_used_ += delta;
-  file_reference->AddFinalReleaseCallback(
+  file->AddScopeOutCallback(
       base::BindOnce(&BlobMemoryController::OnBlobFileDelete,
                      weak_factory_.GetWeakPtr(), delta));
 }
@@ -1001,14 +995,12 @@ void BlobMemoryController::MaybeScheduleEvictionUntilSystemHealthy(
     total_memory_usage -= total_items_size;
 
     // Create our file reference.
-    FilePath page_file_path = GenerateNextPageFileName();
-    scoped_refptr<ShareableFileReference> file_reference =
-        ShareableFileReference::GetOrCreate(
-            page_file_path,
-            ShareableFileReference::DELETE_ON_FINAL_RELEASE,
-            file_runner_.get());
+    FilePath backing_file_path = GenerateNextPageFileName();
+    scoped_refptr<ScopedBackingFile> backing_file =
+        base::MakeRefCounted<ScopedBackingFile>(
+            ScopedFile(backing_file_path, file_runner_));
     // Add the release callback so we decrement our disk usage on file deletion.
-    file_reference->AddFinalReleaseCallback(
+    backing_file->data.AddScopeOutCallback(
         base::BindOnce(&BlobMemoryController::OnBlobFileDelete,
                        weak_factory_.GetWeakPtr(), total_items_size));
 
@@ -1016,11 +1008,11 @@ void BlobMemoryController::MaybeScheduleEvictionUntilSystemHealthy(
     file_runner_->PostTaskAndReplyWithResult(
         FROM_HERE,
         base::BindOnce(&CreateFileAndWriteItems, blob_storage_dir_,
-                       disk_space_function_, std::move(page_file_path),
+                       disk_space_function_, std::move(backing_file_path),
                        file_runner_, std::move(data_for_paging),
                        total_items_size),
         base::BindOnce(&BlobMemoryController::OnEvictionComplete,
-                       weak_factory_.GetWeakPtr(), std::move(file_reference),
+                       weak_factory_.GetWeakPtr(), std::move(backing_file),
                        std::move(items_to_swap), total_items_size));
 
     last_eviction_time_ = base::TimeTicks::Now();
@@ -1029,7 +1021,7 @@ void BlobMemoryController::MaybeScheduleEvictionUntilSystemHealthy(
 }
 
 void BlobMemoryController::OnEvictionComplete(
-    scoped_refptr<ShareableFileReference> file_reference,
+    scoped_refptr<ScopedBackingFile> backing_file,
     std::vector<scoped_refptr<ShareableBlobDataItem>> items,
     size_t total_items_size,
     std::pair<FileCreationInfo, int64_t /* avail_disk */> result) {
@@ -1055,9 +1047,9 @@ void BlobMemoryController::OnEvictionComplete(
   uint64_t offset = 0;
   for (const scoped_refptr<ShareableBlobDataItem>& shareable_item : items) {
     scoped_refptr<BlobDataItem> new_item =
-        BlobDataItem::CreateFile(file_reference->path(), offset,
+        BlobDataItem::CreateFile(backing_file->data.path(), offset,
                                  shareable_item->item()->length().value(),
-                                 file_info.last_modified, file_reference);
+                                 file_info.last_modified, backing_file);
     DCHECK(shareable_item->memory_allocation_);
     shareable_item->set_memory_allocation(nullptr);
     shareable_item->set_item(new_item);

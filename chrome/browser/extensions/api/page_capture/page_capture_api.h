@@ -7,22 +7,19 @@
 
 #include <stdint.h>
 
+#include <memory>
 #include <string>
 
-#include "base/memory/scoped_refptr.h"
 #include "chrome/common/extensions/api/page_capture.h"
 #include "extensions/browser/extension_api_frame_id_map.h"
 #include "extensions/browser/extension_function.h"
 #include "extensions/buildflags/buildflags.h"
-#include "storage/browser/blob/shareable_file_reference.h"
+#include "storage/browser/blob/scoped_file.h"
 
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
 
-namespace base {
-class FilePath;
-}
-
 namespace content {
+class BlobHandle;
 class RenderFrameHost;
 class WebContents;
 }  // namespace content
@@ -36,10 +33,9 @@ class PageCaptureSaveAsMHTMLFunction : public ExtensionFunction {
   // Test specific delegate used to test that the temporary file gets deleted.
   class TestDelegate {
    public:
-    // Called on the IO thread when the temporary file that contains the
+    // Called on the UI thread when the temporary file that contains the
     // generated data has been created.
-    virtual void OnTemporaryFileCreated(
-        scoped_refptr<storage::ShareableFileReference> temp_file) = 0;
+    virtual void OnTemporaryFileCreated(storage::ScopedFile* temp_file) = 0;
   };
   static void SetTestDelegate(TestDelegate* delegate);
 
@@ -47,7 +43,6 @@ class PageCaptureSaveAsMHTMLFunction : public ExtensionFunction {
   // ExtensionFunction:
   ~PageCaptureSaveAsMHTMLFunction() override;
   ResponseAction Run() override;
-  void OnResponseAck() override;
 
   // Returns whether or not the extension has permission to capture the given
   // frame.
@@ -58,15 +53,12 @@ class PageCaptureSaveAsMHTMLFunction : public ExtensionFunction {
   bool CanCaptureCurrentPage(content::WebContents& web_contents,
                              std::string* error) const;
 
-  // Called on the file thread.
-  void CreateTemporaryFile();
-
-  void TemporaryFileCreatedOnIO(bool success);
-  void TemporaryFileCreatedOnUI(bool success);
+  void TemporaryFileCreated(storage::ScopedFile temp_file);
 
   // Called on the UI thread.
   void ReturnFailure(const std::string& error);
   void ReturnSuccess(int file_size);
+  void OnBlobCreated(std::unique_ptr<content::BlobHandle> blob);
 
   // Callback called once the MHTML generation is done.
   void MHTMLGenerated(int64_t mhtml_file_size);
@@ -80,11 +72,8 @@ class PageCaptureSaveAsMHTMLFunction : public ExtensionFunction {
 
   std::optional<extensions::api::page_capture::SaveAsMHTML::Params> params_;
 
-  // The path to the temporary file containing the MHTML data.
-  base::FilePath mhtml_path_;
-
   // The file containing the MHTML.
-  scoped_refptr<storage::ShareableFileReference> mhtml_file_;
+  storage::ScopedFile mhtml_file_;
 
   DECLARE_EXTENSION_FUNCTION("pageCapture.saveAsMHTML", PAGECAPTURE_SAVEASMHTML)
 };

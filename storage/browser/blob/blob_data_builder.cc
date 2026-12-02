@@ -78,15 +78,15 @@ BlobDataBuilder::FutureFile& BlobDataBuilder::FutureFile::operator=(
 BlobDataBuilder::FutureFile::~FutureFile() = default;
 
 bool BlobDataBuilder::FutureFile::Populate(
-    scoped_refptr<ShareableFileReference> file_reference,
+    scoped_refptr<ScopedBackingFile> backing_file,
     const base::Time& expected_modification_time) {
   if (!item_) {
     DVLOG(1) << "File item already populated";
     return false;
   }
   DCHECK_EQ(item_->type(), BlobDataItem::Type::kFile);
-  item_->PopulateFile(file_reference->path(), expected_modification_time,
-                      file_reference);
+  item_->PopulateFile(backing_file->data.path(), expected_modification_time,
+                      backing_file);
   item_ = nullptr;
   return true;
 }
@@ -155,7 +155,9 @@ void BlobDataBuilder::AppendFile(
     std::optional<uint64_t> length,
     const base::Time& expected_modification_time,
     file_access::ScopedFileAccessDelegate::RequestFilesAccessIOCallback
-        file_access) {
+        file_access,
+    ScopedFile backing_file) {
+  CHECK(backing_file.path().empty() || backing_file.path() == file_path);
   if (length) {
     AddSize(*length);
   } else {
@@ -163,9 +165,14 @@ void BlobDataBuilder::AppendFile(
     has_blob_errors_ |= !items_.empty();
     total_size_.reset();
   }
+  scoped_refptr<ScopedBackingFile> backing_file_ref;
+  if (!backing_file.path().empty()) {
+    backing_file_ref =
+        base::MakeRefCounted<ScopedBackingFile>(std::move(backing_file));
+  }
   auto item = BlobDataItem::CreateFile(
       file_path, offset, length, expected_modification_time,
-      ShareableFileReference::Get(file_path), std::move(file_access));
+      std::move(backing_file_ref), std::move(file_access));
   DCHECK(!item->IsFutureFileItem()) << file_path.value();
 
   auto shareable_item = base::MakeRefCounted<ShareableBlobDataItem>(
@@ -255,7 +262,7 @@ void BlobDataBuilder::AppendBlob(const std::string& uuid,
       CHECK(!source_item->IsFutureFileItem());
       item = BlobDataItem::CreateFile(
           source_item->path(), source_item->offset() + offset, length,
-          source_item->expected_modification_time(), source_item->file_ref_,
+          source_item->expected_modification_time(), source_item->backing_file_,
           source_item->file_access_);
     }
     items_.push_back(base::MakeRefCounted<ShareableBlobDataItem>(
@@ -326,8 +333,8 @@ void BlobDataBuilder::SliceBlob(scoped_refptr<const BlobEntry> source,
       case BlobDataItem::Type::kFile: {
         data_item = BlobDataItem::CreateFile(
             source_item->path(), source_item->offset() + item_offset, read_size,
-            source_item->expected_modification_time(), source_item->file_ref_,
-            source_item->file_access_);
+            source_item->expected_modification_time(),
+            source_item->backing_file_, source_item->file_access_);
 
         if (source_item->IsFutureFileItem()) {
           // The source file isn't a real file yet (path is fake), so store the

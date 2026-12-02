@@ -438,12 +438,6 @@ ExtensionFunction::~ExtensionFunction() {
 #endif  // DCHECK_IS_ON()
 }
 
-void ExtensionFunction::AddResponseTarget() {
-  if (dispatcher()) {
-    dispatcher()->AddResponseTarget(this);
-  }
-}
-
 std::unique_ptr<extensions::ContextData> ExtensionFunction::GetContextData()
     const {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
@@ -641,12 +635,6 @@ const base::ListValue& ExtensionFunction::GetOriginalArgs() const {
   CHECK(!args_modified_);
   CHECK(args_.has_value());
   return *args_;
-}
-
-void ExtensionFunction::OnResponseAck() {
-  // Derived classes must override this if they require and implement an
-  // ACK from the renderer.
-  NOTREACHED();
 }
 
 ExtensionFunction::ResponseValue ExtensionFunction::NoArguments() {

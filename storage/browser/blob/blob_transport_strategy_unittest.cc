@@ -398,9 +398,8 @@ TEST_F(BlobTransportStrategyTest, Files_WriteFailed) {
         base::File(path, base::File::FLAG_OPEN | base::File::FLAG_WRITE);
     files[0].file_deletion_runner =
         base::SingleThreadTaskRunner::GetCurrentDefault();
-    files[0].file_reference = ShareableFileReference::GetOrCreate(
-        path, ShareableFileReference::DELETE_ON_FINAL_RELEASE,
-        bytes_provider_runner_.get());
+    files[0].backing_file = base::MakeRefCounted<ScopedBackingFile>(
+        ScopedFile(path, bytes_provider_runner_));
   }
 
   strategy->BeginTransport(std::move(files));
@@ -450,9 +449,8 @@ TEST_F(BlobTransportStrategyTest, Files_ValidBytesOneElement) {
         base::File(path, base::File::FLAG_OPEN | base::File::FLAG_WRITE);
     files[i].file_deletion_runner =
         base::SingleThreadTaskRunner::GetCurrentDefault();
-    files[i].file_reference = ShareableFileReference::GetOrCreate(
-        path, ShareableFileReference::DELETE_ON_FINAL_RELEASE,
-        bytes_provider_runner_.get());
+    files[i].backing_file = base::MakeRefCounted<ScopedBackingFile>(
+        ScopedFile(path, bytes_provider_runner_));
   }
 
   strategy->BeginTransport(std::move(files));
@@ -532,9 +530,8 @@ TEST_F(BlobTransportStrategyTest, Files_ValidBytesMultipleElements) {
     files[i].path = path;
     files[i].file_deletion_runner =
         base::SingleThreadTaskRunner::GetCurrentDefault();
-    files[i].file_reference = ShareableFileReference::GetOrCreate(
-        path, ShareableFileReference::DELETE_ON_FINAL_RELEASE,
-        bytes_provider_runner_.get());
+    files[i].backing_file = base::MakeRefCounted<ScopedBackingFile>(
+        ScopedFile(path, bytes_provider_runner_));
   }
 
   strategy->BeginTransport(std::move(files));
