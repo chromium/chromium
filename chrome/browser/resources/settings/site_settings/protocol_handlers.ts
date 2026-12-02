@@ -4,32 +4,28 @@
 
 /**
  * @fileoverview
- * 'protocol-handlers' is the polymer element for showing the
+ * 'protocol-handlers' is the element for showing the
  * protocol handlers category under Site Settings.
  */
 
 import 'chrome://resources/cr_elements/cr_action_menu/cr_action_menu.js';
 import 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import 'chrome://resources/cr_elements/cr_radio_group/cr_radio_group.js';
-import 'chrome://resources/cr_elements/cr_link_row/cr_link_row.js';
-import 'chrome://resources/cr_elements/cr_toggle/cr_toggle.js';
-import 'chrome://resources/cr_elements/cr_shared_style.css.js';
-import 'chrome://resources/cr_elements/icons.html.js';
 import '../controls/collapse_radio_button.js';
-import '../controls/settings_toggle_button.js';
 import '../privacy_icons.html.js';
 import '../settings_page/settings_subpage.js';
-import '../settings_shared.css.js';
 import '../site_favicon.js';
 
-import type {DomRepeatEvent} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
-import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
+import {WebUiListenerMixinLit} from 'chrome://resources/cr_elements/web_ui_listener_mixin_lit.js';
+import {assert} from 'chrome://resources/js/assert.js';
+import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
-import {SettingsViewMixin} from '../settings_page/settings_view_mixin.js';
-import {WebUiListenerMixin} from '../web_ui_listener_mixin.js';
+import {loadTimeData} from '../i18n_setup.js';
+import {SettingsViewMixinLit} from '../settings_page/settings_view_mixin_lit.js';
 
-import {getTemplate} from './protocol_handlers.html.js';
-import {SiteSettingsMixin} from './site_settings_mixin.js';
+import {getCss} from './protocol_handlers.css.js';
+import {getHtml} from './protocol_handlers.html.js';
+import {SiteSettingsMixinLit} from './site_settings_mixin_lit.js';
 
 export interface HandlerEntry {
   host: string;
@@ -66,87 +62,64 @@ export interface ProtocolHandlersElement {
   };
 }
 
-const ProtocolHandlersElementBase =
-    SettingsViewMixin(WebUiListenerMixin(SiteSettingsMixin(PolymerElement)));
+const ProtocolHandlersElementBase = SettingsViewMixinLit(
+    WebUiListenerMixinLit(SiteSettingsMixinLit(CrLitElement)));
 
 export class ProtocolHandlersElement extends ProtocolHandlersElementBase {
   static get is() {
     return 'protocol-handlers';
   }
 
-  static get template() {
-    return getTemplate();
+  static override get styles() {
+    return getCss();
   }
 
-  static get properties() {
+  override render() {
+    return getHtml.bind(this)();
+  }
+
+  static override get properties() {
     return {
       /**
        * Array of protocols and their handlers.
        */
-      protocols: Array,
+      protocols_: {type: Array},
 
       /**
        * Array of allowed app protocols and their handlers.
        */
-      appAllowedProtocols: {
-        type: Array,
-        value() {
-          return [];
-        },
-      },
+      appAllowedProtocols_: {type: Array},
 
       /**
        * Array of disallowed app protocols and their handlers.
        */
-      appDisallowedProtocols: {
-        type: Array,
-        value() {
-          return [];
-        },
-      },
-
-      /**
-       * Used to determine if the apps title should be shown.
-       */
-      showAppsProtocolHandlersTitle_: {
-        type: Boolean,
-        value: false,
-      },
+      appDisallowedProtocols_: {type: Array},
 
       /**
        * The targeted object for menu operations.
        */
-      actionMenuModel_: Object,
-
-      /* Labels for the toggle on/off positions. */
-      toggleOffLabel: String,
-      toggleOnLabel: String,
+      actionMenuModel_: {type: Object},
 
       /**
        * Array of ignored (blocked) protocols.
        */
-      ignoredProtocols: Array,
+      ignoredProtocols_: {type: Array},
 
-      handlersEnabled_: {
-        type: Boolean,
-        value: false,
-      },
-
+      handlersEnabled_: {type: Boolean},
     };
   }
 
-  declare protocols: ProtocolEntry[];
-  declare appAllowedProtocols: AppProtocolEntry[];
-  declare appDisallowedProtocols: AppProtocolEntry[];
-  declare private showAppsProtocolHandlersTitle_: boolean;
-  declare private actionMenuModel_: HandlerEntry|null;
-  declare toggleOffLabel: string;
-  declare toggleOnLabel: string;
-  declare ignoredProtocols: HandlerEntry[];
-  declare private handlersEnabled_: boolean;
+  protected accessor protocols_: ProtocolEntry[] = [];
+  protected accessor appAllowedProtocols_: AppProtocolEntry[] = [];
+  protected accessor appDisallowedProtocols_: AppProtocolEntry[] = [];
+  protected accessor actionMenuModel_: HandlerEntry|null = null;
+  protected accessor ignoredProtocols_: HandlerEntry[] = [];
+  private accessor handlersEnabled_: boolean = false;
 
-  override ready() {
-    super.ready();
+  protected readonly isGuest_: boolean = loadTimeData.getBoolean('isGuest');
+
+  override connectedCallback() {
+    super.connectedCallback();
 
     this.addWebUiListener(
         'setHandlersEnabled',
@@ -163,19 +136,13 @@ export class ProtocolHandlersElement extends ProtocolHandlersElementBase {
     // Web App Observer
     this.addWebUiListener(
         'setAppAllowedProtocolHandlers',
-        this.setAppAllowedProtocolHandlers_.bind(this));
+        (protocols: AppProtocolEntry[]) =>
+            this.setAppAllowedProtocolHandlers_(protocols));
     this.addWebUiListener(
         'setAppDisallowedProtocolHandlers',
-        this.setAppDisallowedProtocolHandlers_.bind(this));
+        (protocols: AppProtocolEntry[]) =>
+            this.setAppDisallowedProtocolHandlers_(protocols));
     this.browserProxy.observeAppProtocolHandlers();
-  }
-
-  /**
-   * Obtains the description for the main toggle.
-   * @return The description to use.
-   */
-  private computeHandlersDescription_(): string {
-    return this.handlersEnabled_ ? this.toggleOnLabel : this.toggleOffLabel;
   }
 
   /**
@@ -191,7 +158,7 @@ export class ProtocolHandlersElement extends ProtocolHandlersElementBase {
    * @param protocols The new protocol handler list.
    */
   private setProtocolHandlers_(protocols: ProtocolEntry[]) {
-    this.protocols = protocols;
+    this.protocols_ = protocols;
   }
 
   /**
@@ -199,7 +166,7 @@ export class ProtocolHandlersElement extends ProtocolHandlersElementBase {
    * @param ignoredProtocols The new (ignored) protocol handler list.
    */
   private setIgnoredProtocolHandlers_(ignoredProtocols: HandlerEntry[]) {
-    this.ignoredProtocols = ignoredProtocols;
+    this.ignoredProtocols_ = ignoredProtocols;
   }
 
   /**
@@ -208,8 +175,7 @@ export class ProtocolHandlersElement extends ProtocolHandlersElementBase {
    */
   private setAppAllowedProtocolHandlers_(appAllowedProtocols:
                                              AppProtocolEntry[]) {
-    this.appAllowedProtocols = appAllowedProtocols;
-    this.updateShowAppsProtocolHandlersTitle_();
+    this.appAllowedProtocols_ = appAllowedProtocols;
   }
 
   /**
@@ -219,35 +185,33 @@ export class ProtocolHandlersElement extends ProtocolHandlersElementBase {
    */
   private setAppDisallowedProtocolHandlers_(appDisallowedProtocols:
                                                 AppProtocolEntry[]) {
-    this.appDisallowedProtocols = appDisallowedProtocols;
-    this.updateShowAppsProtocolHandlersTitle_();
+    this.appDisallowedProtocols_ = appDisallowedProtocols;
   }
 
   /**
    * Determines if the app header should be shown.
    */
-  private updateShowAppsProtocolHandlersTitle_() {
-    this.showAppsProtocolHandlersTitle_ =
-        (this.appAllowedProtocols && this.appAllowedProtocols.length > 0) ||
-        (this.appDisallowedProtocols && this.appDisallowedProtocols.length > 0);
+  protected shouldShowAppsProtocolHandlersTitle_(): boolean {
+    return this.appAllowedProtocols_.length > 0 ||
+        this.appDisallowedProtocols_.length > 0;
   }
 
   /**
    * Closes action menu and resets action menu model
    */
   private closeActionMenu_() {
-    this.shadowRoot!.querySelector('cr-action-menu')!.close();
+    this.shadowRoot.querySelector('cr-action-menu')!.close();
     this.actionMenuModel_ = null;
   }
 
-  private getSelectedValue_(): string {
+  protected getSelectedValue_(): string {
     return this.handlersEnabled_.toString();
   }
 
   /**
    * A handler when the radio group selection changes.
    */
-  private onRadioGroupChange_(e: CustomEvent<{value: string}>) {
+  protected onRadioGroupSelectedChanged_(e: CustomEvent<{value: string}>) {
     const enabled = e.detail.value === 'true';
     if (enabled === this.handlersEnabled_) {
       return;
@@ -259,27 +223,34 @@ export class ProtocolHandlersElement extends ProtocolHandlersElementBase {
   /**
    * The handler for when "Set Default" is selected in the action menu.
    */
-  private onDefaultClick_() {
-    const item = this.actionMenuModel_!;
-    this.browserProxy.setProtocolDefault(item.protocol, item.spec);
+  protected onDefaultClick_() {
+    assert(this.actionMenuModel_);
+    this.browserProxy.setProtocolDefault(
+        this.actionMenuModel_.protocol, this.actionMenuModel_.spec);
     this.closeActionMenu_();
   }
 
   /**
    * The handler for when "Remove" is selected in the action menu.
    */
-  private onRemoveClick_() {
-    const item = this.actionMenuModel_!;
-    this.browserProxy.removeProtocolHandler(item.protocol, item.spec);
+  protected onRemoveClick_() {
+    assert(this.actionMenuModel_);
+    this.browserProxy.removeProtocolHandler(
+        this.actionMenuModel_.protocol, this.actionMenuModel_.spec);
     this.closeActionMenu_();
   }
 
   /**
    * Handler for removing web app protocol handlers that were allowed.
    */
-  private onRemoveAppAllowedHandlerButtonClick_(
-      event: DomRepeatEvent<AppHandlerEntry>) {
-    const item = event.model.item;
+  protected onRemoveAppAllowedHandlerButtonClick_(event: Event) {
+    const target = event.currentTarget as HTMLElement;
+    const protocolIndex = Number(target.dataset['protocolIndex']);
+    const handlerIndex = Number(target.dataset['handlerIndex']);
+    const protocol = this.appAllowedProtocols_[protocolIndex];
+    assert(protocol);
+    const item = protocol.handlers[handlerIndex];
+    assert(item);
     this.browserProxy.removeAppAllowedHandler(
         item.protocol, item.spec, item.app_id);
   }
@@ -287,9 +258,14 @@ export class ProtocolHandlersElement extends ProtocolHandlersElementBase {
   /**
    * Handler for removing web app protocol handlers that were disallowed.
    */
-  private onRemoveAppDisallowedHandlerButtonClick_(
-      event: DomRepeatEvent<AppHandlerEntry>) {
-    const item = event.model.item;
+  protected onRemoveAppDisallowedHandlerButtonClick_(event: Event) {
+    const target = event.currentTarget as HTMLElement;
+    const protocolIndex = Number(target.dataset['protocolIndex']);
+    const handlerIndex = Number(target.dataset['handlerIndex']);
+    const protocol = this.appDisallowedProtocols_[protocolIndex];
+    assert(protocol);
+    const item = protocol.handlers[handlerIndex];
+    assert(item);
     this.browserProxy.removeAppDisallowedHandler(
         item.protocol, item.spec, item.app_id);
   }
@@ -297,31 +273,40 @@ export class ProtocolHandlersElement extends ProtocolHandlersElementBase {
   /**
    * Handler for removing handlers that were blocked
    */
-  private onRemoveIgnored_(event: DomRepeatEvent<HandlerEntry>) {
-    const item = event.model.item;
+  protected onRemoveIgnoredClick_(event: Event) {
+    const index = Number((event.currentTarget as HTMLElement).dataset['index']);
+    const item = this.ignoredProtocols_[index];
+    assert(item);
     this.browserProxy.removeProtocolHandler(item.protocol, item.spec);
   }
 
   /**
    * A handler to show the action menu next to the clicked menu button.
    */
-  private showMenu_(event: DomRepeatEvent<HandlerEntry>) {
-    this.actionMenuModel_ = event.model.item;
-    this.shadowRoot!.querySelector('cr-action-menu')!.showAt(
-        event.target as HTMLElement);
+  protected async onShowMenuClick_(event: Event) {
+    const target = event.currentTarget as HTMLElement;
+    const protocolIndex = Number(target.dataset['protocolIndex']);
+    const handlerIndex = Number(target.dataset['handlerIndex']);
+    const protocol = this.protocols_[protocolIndex];
+    assert(protocol);
+    const item = protocol.handlers[handlerIndex];
+    assert(item);
+    this.actionMenuModel_ = item;
+    await this.updateComplete;
+    this.shadowRoot.querySelector('cr-action-menu')!.showAt(target);
   }
 
-  private getNameCssClass_(item: AppHandlerEntry): string {
+  protected getNameCssClass_(item: AppHandlerEntry): string {
     return item.app_name ? '' : 'url-directionality';
   }
 
-  private getNameText_(item: AppHandlerEntry): string {
+  protected getNameText_(item: AppHandlerEntry): string {
     return item.app_name || item.host;
   }
 
-  // SettingsViewMixin implementation.
+  // SettingsViewMixinLit implementation.
   override focusBackButton() {
-    this.shadowRoot!.querySelector('settings-subpage')!.focusBackButton();
+    this.shadowRoot.querySelector('settings-subpage')!.focusBackButton();
   }
 }
 

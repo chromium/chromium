@@ -2,15 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-// clang-format off
-import {flush} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 import type {AppProtocolEntry, HandlerEntry, ProtocolEntry, ProtocolHandlersElement, SettingsCollapseRadioButtonElement} from 'chrome://settings/lazy_load.js';
 import {SiteSettingsBrowserProxyImpl} from 'chrome://settings/lazy_load.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {microtasksFinished} from 'chrome://webui-test/test_util.js';
+import {isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {TestSiteSettingsBrowserProxy} from './test_site_settings_browser_proxy.js';
-// clang-format on
 
 /** @fileoverview Suite of tests for protocol_handlers. */
 suite('ProtocolHandlers', function() {
@@ -161,24 +158,22 @@ suite('ProtocolHandlers', function() {
     testElement.remove();
   });
 
-  /** @return {!Promise} */
   async function initPage() {
     browserProxy.reset();
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     testElement = document.createElement('protocol-handlers');
     document.body.appendChild(testElement);
     await browserProxy.whenCalled('observeAppProtocolHandlers');
-    flush();
+    await microtasksFinished();
   }
 
   test('set protocol handlers default called', async () => {
     await initPage();
-    await microtasksFinished();
 
-    const allowRadio = testElement.shadowRoot!
+    const allowRadio = testElement.shadowRoot
                            .querySelector<SettingsCollapseRadioButtonElement>(
                                '#protcolHandlersRadioAllow')!;
-    const blockRadio = testElement.shadowRoot!
+    const blockRadio = testElement.shadowRoot
                            .querySelector<SettingsCollapseRadioButtonElement>(
                                '#protcolHandlersRadioBlock')!;
 
@@ -204,7 +199,7 @@ suite('ProtocolHandlers', function() {
 
   test('empty list', async function() {
     await initPage();
-    const listFrames = testElement.shadowRoot!.querySelectorAll('.list-frame');
+    const listFrames = testElement.shadowRoot.querySelectorAll('.list-frame');
     assertEquals(0, listFrames.length);
   });
 
@@ -212,61 +207,59 @@ suite('ProtocolHandlers', function() {
     browserProxy.setProtocolHandlers(protocols);
 
     await initPage();
-    const listFrames = testElement.shadowRoot!.querySelectorAll('.list-frame');
-    const listItems = testElement.shadowRoot!.querySelectorAll('.list-item');
+    const listFrames = testElement.shadowRoot.querySelectorAll('.list-frame');
+    const listItems = testElement.shadowRoot.querySelectorAll('.list-item');
     // There are two protocols: ["mailto", "webcal"].
     assertEquals(2, listFrames.length);
     // There are three total handlers within the two protocols.
     assertEquals(3, listItems.length);
 
     // Check that item hosts are rendered correctly.
-    const hosts = testElement.shadowRoot!.querySelectorAll('.protocol-host');
+    const hosts = testElement.shadowRoot.querySelectorAll('.protocol-host');
     assertEquals('www.google.com', hosts[0]!.textContent.trim());
     assertEquals('www.google1.com', hosts[1]!.textContent.trim());
     assertEquals('www.google2.com', hosts[2]!.textContent.trim());
 
     // Check that item default subtexts are rendered correctly.
-    const defText = testElement.shadowRoot!.querySelectorAll<HTMLElement>(
+    const defText = testElement.shadowRoot.querySelectorAll<HTMLElement>(
         '.protocol-default');
-    assertFalse(defText[0]!.hidden);
-    assertFalse(defText[1]!.hidden);
-    assertTrue(defText[2]!.hidden);
+    assertTrue(isVisible(defText[0]!));
+    assertTrue(isVisible(defText[1]!));
+    assertFalse(isVisible(defText[2]!));
   });
 
   test('non-empty ignored protocols', async () => {
     browserProxy.setIgnoredProtocols(ignoredProtocols);
 
     await initPage();
-    const listFrames = testElement.shadowRoot!.querySelectorAll('.list-frame');
-    const listItems = testElement.shadowRoot!.querySelectorAll('.list-item');
+    const listFrames = testElement.shadowRoot.querySelectorAll('.list-frame');
+    const listItems = testElement.shadowRoot.querySelectorAll('.list-item');
     // There is a single blocked protocols section
     assertEquals(1, listFrames.length);
     // There is one total handlers within the two protocols.
     assertEquals(1, listItems.length);
 
     // Check that item hosts are rendered correctly.
-    const hosts = testElement.shadowRoot!.querySelectorAll('.protocol-host');
+    const hosts = testElement.shadowRoot.querySelectorAll('.protocol-host');
     assertEquals('www.google.com', hosts[0]!.textContent.trim());
 
     // Check that item default subtexts are rendered correctly.
-    const defText = testElement.shadowRoot!.querySelectorAll<HTMLElement>(
+    const defText = testElement.shadowRoot.querySelectorAll<HTMLElement>(
         '.protocol-protocol');
-    assertFalse(defText[0]!.hidden);
+    assertTrue(isVisible(defText[0]!));
   });
 
   /**
    * A reusable function to test different action buttons.
-   * @param button id of the button to test.
-   * @param handler name of browserProxy handler to react.
    */
   async function testButtonFlow(button: string, browserProxyHandler: string) {
     await initPage();
 
     // Initiating the elements
-    const menuButtons = testElement.shadowRoot!.querySelectorAll<HTMLElement>(
+    const menuButtons = testElement.shadowRoot.querySelectorAll<HTMLElement>(
         'cr-icon-button.icon-more-vert');
     assertEquals(3, menuButtons.length);
-    const dialog = testElement.shadowRoot!.querySelector('cr-action-menu')!;
+    const dialog = testElement.shadowRoot.querySelector('cr-action-menu')!;
     const indexPairs = [[0, 0], [1, 0], [1, 1]];
 
     for (let menuIndex = 0; menuIndex < indexPairs.length; menuIndex++) {
@@ -276,14 +269,15 @@ suite('ProtocolHandlers', function() {
       browserProxy.reset();
       assertFalse(dialog.open);
       menuButtons[menuIndex]!.click();
+      await microtasksFinished();
       assertTrue(dialog.open);
       if (testElement.$.defaultButton.disabled) {
-        testElement.shadowRoot!.querySelector('cr-action-menu')!.close();
+        testElement.shadowRoot.querySelector('cr-action-menu')!.close();
         assertFalse(dialog.open);
         continue;
       }
 
-      testElement.shadowRoot!.querySelector<HTMLElement>(`#${button}`)!.click();
+      testElement.shadowRoot.querySelector<HTMLElement>(`#${button}`)!.click();
       assertFalse(dialog.open);
       const [protocol, url] =
           await browserProxy.whenCalled(browserProxyHandler);
@@ -302,20 +296,20 @@ suite('ProtocolHandlers', function() {
   test('default button works', async function() {
     browserProxy.setProtocolHandlers(protocols);
     await testButtonFlow('defaultButton', 'setProtocolDefault');
-    const menuButtons = testElement.shadowRoot!.querySelectorAll<HTMLElement>(
+    const menuButtons = testElement.shadowRoot.querySelectorAll<HTMLElement>(
         'cr-icon-button.icon-more-vert');
     const closeMenu = () =>
-        testElement.shadowRoot!.querySelector('cr-action-menu')!.close();
+        testElement.shadowRoot.querySelector('cr-action-menu')!.close();
     menuButtons[0]!.click();
-    flush();
+    await microtasksFinished();
     assertTrue(testElement.$.defaultButton.disabled);
     closeMenu();
     menuButtons[1]!.click();
-    flush();
+    await microtasksFinished();
     assertTrue(testElement.$.defaultButton.disabled);
     closeMenu();
     menuButtons[2]!.click();
-    flush();
+    await microtasksFinished();
     assertFalse(testElement.$.defaultButton.disabled);
   });
 
@@ -323,8 +317,8 @@ suite('ProtocolHandlers', function() {
     browserProxy.setIgnoredProtocols(ignoredProtocols);
     await initPage();
 
-    testElement.shadowRoot!.querySelector<HTMLElement>(
-                               '#removeIgnoredButton')!.click();
+    testElement.shadowRoot.querySelector<HTMLElement>(
+                              '#removeIgnoredButton')!.click();
     const args = await browserProxy.whenCalled('removeProtocolHandler');
 
     const protocol = args[0];
@@ -338,8 +332,8 @@ suite('ProtocolHandlers', function() {
   test('non-empty web app allowed protocols', async () => {
     browserProxy.setAppAllowedProtocolHandlers(appAllowedProtocols);
     await initPage();
-    const listFrames = testElement.shadowRoot!.querySelectorAll('.list-frame');
-    const listItems = testElement.shadowRoot!.querySelectorAll('.list-item');
+    const listFrames = testElement.shadowRoot.querySelectorAll('.list-frame');
+    const listItems = testElement.shadowRoot.querySelectorAll('.list-item');
     // There are two protocols: ["mailto", "webcal"].
     assertEquals(2, listFrames.length);
     // There are three total handlers within the two protocols.
@@ -347,7 +341,7 @@ suite('ProtocolHandlers', function() {
 
     // Check that item app names are rendered correctly.
     const appNames =
-        testElement.shadowRoot!.querySelectorAll('.protocol-app-name');
+        testElement.shadowRoot.querySelectorAll('.protocol-app-name');
     assertEquals(3, appNames.length);
     assertEquals('testName', appNames[0]!.textContent.trim());
     assertEquals('testName1', appNames[1]!.textContent.trim());
@@ -358,7 +352,7 @@ suite('ProtocolHandlers', function() {
     browserProxy.setAppAllowedProtocolHandlers(appAllowedProtocols);
     await initPage();
     // Remove the first app protocol.
-    testElement.shadowRoot!
+    testElement.shadowRoot
         .querySelector<HTMLElement>('#removeAppHandlerButton')!.click();
     const args = await browserProxy.whenCalled('removeAppAllowedHandler');
 
@@ -372,8 +366,8 @@ suite('ProtocolHandlers', function() {
   test('non-empty web app disallowed protocols', async () => {
     browserProxy.setAppDisallowedProtocolHandlers(appDisallowedProtocols);
     await initPage();
-    const listFrames = testElement.shadowRoot!.querySelectorAll('.list-frame');
-    const listItems = testElement.shadowRoot!.querySelectorAll('.list-item');
+    const listFrames = testElement.shadowRoot.querySelectorAll('.list-frame');
+    const listItems = testElement.shadowRoot.querySelectorAll('.list-item');
     // There are two protocols: ["mailto", "webcal"].
     assertEquals(2, listFrames.length);
     // There are three total handlers within the two protocols.
@@ -381,7 +375,7 @@ suite('ProtocolHandlers', function() {
 
     // Check that item app names are rendered correctly.
     const appNames =
-        testElement.shadowRoot!.querySelectorAll('.protocol-app-name');
+        testElement.shadowRoot.querySelectorAll('.protocol-app-name');
     assertEquals(3, appNames.length);
     assertEquals('testName1', appNames[0]!.textContent.trim());
     assertEquals('testName', appNames[1]!.textContent.trim());
@@ -392,7 +386,7 @@ suite('ProtocolHandlers', function() {
     browserProxy.setAppDisallowedProtocolHandlers(appDisallowedProtocols);
     await initPage();
     // Remove the first app protocol.
-    testElement.shadowRoot!
+    testElement.shadowRoot
         .querySelector<HTMLElement>('#removeAppHandlerButton')!.click();
     const args = await browserProxy.whenCalled('removeAppDisallowedHandler');
 
@@ -407,8 +401,8 @@ suite('ProtocolHandlers', function() {
     browserProxy.setAppAllowedProtocolHandlers(appAllowedProtocols);
     browserProxy.setAppDisallowedProtocolHandlers(appDisallowedProtocols);
     await initPage();
-    const listFrames = testElement.shadowRoot!.querySelectorAll('.list-frame');
-    const listItems = testElement.shadowRoot!.querySelectorAll('.list-item');
+    const listFrames = testElement.shadowRoot.querySelectorAll('.list-frame');
+    const listItems = testElement.shadowRoot.querySelectorAll('.list-item');
     // There are two protocols ["mailto", "webcal"] for both allowed,
     // and disallowed lists.
     assertEquals(4, listFrames.length);
@@ -418,7 +412,7 @@ suite('ProtocolHandlers', function() {
 
     // Check that item app names are rendered correctly.
     const appNames =
-        testElement.shadowRoot!.querySelectorAll('.protocol-app-name');
+        testElement.shadowRoot.querySelectorAll('.protocol-app-name');
     assertEquals(6, appNames.length);
 
     // Allowed list.
@@ -437,7 +431,7 @@ suite('ProtocolHandlers', function() {
     browserProxy.setAppDisallowedProtocolHandlers(appDisallowedProtocols);
     await initPage();
 
-    const removeButtons = testElement.shadowRoot!.querySelectorAll<HTMLElement>(
+    const removeButtons = testElement.shadowRoot.querySelectorAll<HTMLElement>(
         'cr-icon-button.icon-clear');
     assertEquals(6, removeButtons.length);
 

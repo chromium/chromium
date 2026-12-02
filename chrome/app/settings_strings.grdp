@@ -2837,12 +2837,6 @@
     <message name="IDS_SETTINGS_SITE_SETTINGS_ASK_BEFORE_SENDING" desc="The 'ask before sending' label in site settings.">
       Ask before sending
     </message>
-    <message name="IDS_SETTINGS_SITE_SETTINGS_HANDLERS_ASK_RECOMMENDED" desc="The allow label for protocol handlers in site settings (with the 'recommended' suffix).">
-      Allow sites to ask to become default handlers for protocols (recommended)
-    </message>
-    <message name="IDS_SETTINGS_SITE_SETTINGS_HANDLERS_BLOCKED" desc="The block label for protocol handlers in site settings.">
-      Do not allow any site to handle protocols
-    </message>
     <message name="IDS_SETTINGS_SITE_SETTINGS_WINDOW_MANAGEMENT_DESCRIPTION" desc="Description of the window management site setting.">
       Sites usually ask for information about your displays so they can open and place windows intelligently, like showing documents or full-screen content side by side
     </message>

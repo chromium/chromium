@@ -802,6 +802,7 @@ build_webui("build") {
     "site_settings/file_system_site_entry_item.css",
     "site_settings/md_select.css",
     "site_settings/media_picker.css",
+    "site_settings/protocol_handlers.css",
     "site_settings/search_highlight_style.css",
     "site_settings/settings_category_default_radio_group.css",
     "site_settings/site_entry.css",
