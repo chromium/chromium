@@ -795,9 +795,9 @@ void StyleAdjuster::AdjustStyleForDisplay(
     builder.SetIsInBlockifyingDisplay();
     if (builder.Display() != EDisplay::kContents) {
       builder.SetDisplay(EquivalentBlockDisplay(builder.Display()));
-      if (!builder.HasOutOfFlowPosition()) {
-        builder.SetIsFlexOrGridOrCustomItem();
-      }
+      builder.SetIsFlexOrGridOrCustomItem(!builder.HasOutOfFlowPosition());
+    } else {
+      builder.SetIsFlexOrGridOrCustomItem(false);
     }
     if (layout_parent_style.IsDisplayFlex() ||
         layout_parent_style.IsDisplayWebkitBox() ||
@@ -811,6 +811,8 @@ void StyleAdjuster::AdjustStyleForDisplay(
       builder.SetIsContentDrawableCanvasChild();
       builder.SetPosition(EPosition::kStatic);
     }
+  } else {
+    builder.SetIsFlexOrGridOrCustomItem(false);
   }
 
   if (layout_parent_style.InlinifiesChildren() &&
@@ -1269,6 +1271,7 @@ void StyleAdjuster::AdjustComputedStyle(StyleResolverState& state,
     }
   } else {
     builder.SetForcesBlockifiesChildren(false);
+    builder.SetIsFlexOrGridOrCustomItem(false);
     builder.SetIsInInlinifyingDisplay(false);
   }
 
