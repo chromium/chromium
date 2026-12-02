@@ -74,12 +74,6 @@ id<GREYMatcher> AddPaymentMethodMatcher() {
   return grey_accessibilityID(kAddPaymentMethodAccessibilityIdentifier);
 }
 
-id<GREYMatcher> CreditCardTableViewWindowMatcher() {
-  id<GREYMatcher> classMatcher = grey_kindOfClass([UIWindow class]);
-  id<GREYMatcher> parentMatcher = grey_descendant(CreditCardTableViewMatcher());
-  return grey_allOf(classMatcher, parentMatcher, nil);
-}
-
 id<GREYMatcher> SuggestPasswordMatcher() {
   return grey_accessibilityID(kSuggestPasswordAccessibilityIdentifier);
 }

@@ -60,9 +60,6 @@ id<GREYMatcher> ManagePaymentMethodsMatcher();
 // fallback.
 id<GREYMatcher> AddPaymentMethodMatcher();
 
-// Returns a matcher for the CreditCardTableView window.
-id<GREYMatcher> CreditCardTableViewWindowMatcher();
-
 // Returns a matcher for the button to trigger password generation on manual
 // fallback.
 id<GREYMatcher> SuggestPasswordMatcher();
