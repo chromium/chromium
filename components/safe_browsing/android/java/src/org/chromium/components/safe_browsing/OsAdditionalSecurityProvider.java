@@ -10,14 +10,15 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.security.advancedprotection.AdvancedProtectionManager;
 
-import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 import androidx.core.os.BuildCompat;
 
 import org.chromium.base.ContextUtils;
+import org.chromium.base.Log;
 import org.chromium.base.ObserverList;
 import org.chromium.base.ThreadUtils;
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
 
 /**
  * Placeholder provider class to query whether the operating system has granted various security
@@ -25,6 +26,8 @@ import org.chromium.build.annotations.NullMarked;
  */
 @NullMarked
 public class OsAdditionalSecurityProvider {
+    private static final String TAG = "OsAddSecProvider";
+
     public interface Observer {
         /** Called when the Android-OS advanced-protection-mode setting changes. */
         void onAdvancedProtectionOsSettingChanged();
@@ -52,22 +55,36 @@ public class OsAdditionalSecurityProvider {
             return;
         }
 
-        mIsAdvancedProtectionRequestedByOs = manager.isAdvancedProtectionEnabled();
-        manager.registerAdvancedProtectionCallback(
-                Runnable::run,
-                isAdvancedProtectionEnabled -> {
-                    if (isAdvancedProtectionEnabled == mIsAdvancedProtectionRequestedByOs) {
-                        return;
-                    }
+        try {
+            mIsAdvancedProtectionRequestedByOs = manager.isAdvancedProtectionEnabled();
+        } catch (SecurityException e) {
+            // App-cloning / virtualization containers or custom ContextWrappers may return
+            // PERMISSION_GRANTED from checkSelfPermission() though the host UID lacks
+            // QUERY_ADVANCED_PROTECTION_MODE.
+            Log.w(TAG, "Failed to query AdvancedProtectionManager", e);
+            return;
+        }
 
-                    ThreadUtils.postOnUiThread(
-                            () -> {
-                                mIsAdvancedProtectionRequestedByOs = isAdvancedProtectionEnabled;
-                                for (Observer observer : mObservers) {
-                                    observer.onAdvancedProtectionOsSettingChanged();
-                                }
-                            });
-                });
+        try {
+            manager.registerAdvancedProtectionCallback(
+                    Runnable::run,
+                    isAdvancedProtectionEnabled -> {
+                        if (isAdvancedProtectionEnabled == mIsAdvancedProtectionRequestedByOs) {
+                            return;
+                        }
+
+                        ThreadUtils.postOnUiThread(
+                                () -> {
+                                    mIsAdvancedProtectionRequestedByOs =
+                                            isAdvancedProtectionEnabled;
+                                    for (Observer observer : mObservers) {
+                                        observer.onAdvancedProtectionOsSettingChanged();
+                                    }
+                                });
+                    });
+        } catch (SecurityException e) {
+            Log.w(TAG, "Failed to register AdvancedProtectionManager callback", e);
+        }
     }
 
     public void addObserver(Observer observer) {
@@ -87,8 +104,7 @@ public class OsAdditionalSecurityProvider {
     }
 
     /** Returns intent which launches OS-advanced-protection settings. */
-    @Nullable
-    public Intent getIntentForOsAdvancedProtectionSettings() {
+    public @Nullable Intent getIntentForOsAdvancedProtectionSettings() {
         Intent intent = new Intent("com.google.android.gms.settings.ADVANCED_PROTECTION");
         intent.setPackage("com.google.android.gms");
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);

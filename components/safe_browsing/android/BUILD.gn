@@ -214,3 +214,14 @@ java_cpp_strings("switches_srcjar") {
       [ "//components/safe_browsing/core/common/safebrowsing_switches.cc" ]
   class_name = "org.chromium.chrome.browser.safe_browsing.SafeBrowsingSwitches"
 }
+
+robolectric_library("junit") {
+  sources = [ "junit/src/org/chromium/components/safe_browsing/OsAdditionalSecurityProviderUnitTest.java" ]
+  deps = [
+    ":safe_browsing_java",
+    "//base:base_java",
+    "//base:base_junit_test_support",
+    "//third_party/junit",
+    "//third_party/mockito:mockito_java",
+  ]
+}
