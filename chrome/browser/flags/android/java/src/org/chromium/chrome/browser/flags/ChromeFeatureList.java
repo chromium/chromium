@@ -594,6 +594,8 @@ public abstract class ChromeFeatureList {
     public static final String DEFER_ARCHIVED_TAB_MODEL_CREATION = "DeferArchivedTabModelCreation";
     public static final String DEFER_DETACHED_NATIVE_PAGE_FREEZE = "DeferDetachedNativePageFreeze";
     public static final String DEFER_NAVIGATION_STATE_CHANGED = "DeferNavigationStateChanged";
+    public static final String DENSITY_CHANGE_RECREATION_RACE_FIX =
+            "DensityChangeRecreationRaceFix";
     public static final String DESKTOP_ANDROID_LINK_CAPTURING = "DesktopAndroidLinkCapturing";
     public static final String DESKTOP_ANDROID_TWA_DELETE_BROWSER_DATA =
             "DesktopAndroidTWADeleteBrowserData";
@@ -1255,6 +1257,8 @@ public abstract class ChromeFeatureList {
                     DEFER_ARCHIVED_TAB_MODEL_CREATION,
                     /* defaultValue= */ false,
                     /* defaultValueInTests= */ true);
+    public static final CachedFlag sDensityChangeRecreationRaceFix =
+            newCachedFlag(DENSITY_CHANGE_RECREATION_RACE_FIX, /* defaultValue= */ true);
     public static final CachedFlag sDesktopAndroidLinkCapturing =
             newCachedFlag(DESKTOP_ANDROID_LINK_CAPTURING, true);
     public static final CachedFlag sDesktopAndroidTWADeleteBrowserData =
@@ -1669,6 +1673,7 @@ public abstract class ChromeFeatureList {
                     sCrossDeviceTabPaneAndroid,
                     sDefaultBrowserPromoEntryPoint,
                     sDeferArchivedTabModelCreation,
+                    sDensityChangeRecreationRaceFix,
                     sDesktopAndroidLinkCapturing,
                     sDesktopAndroidTWADeleteBrowserData,
                     sDesktopAndroidTWADisclosures,

@@ -73,6 +73,8 @@ import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
 import org.chromium.base.supplier.SettableNonNullObservableSupplier;
 import org.chromium.base.supplier.SettableNullableObservableSupplier;
 import org.chromium.base.supplier.SupplierUtils;
+import org.chromium.base.task.PostTask;
+import org.chromium.base.task.TaskTraits;
 import org.chromium.build.annotations.Initializer;
 import org.chromium.build.annotations.MonotonicNonNull;
 import org.chromium.build.annotations.NullMarked;
@@ -480,6 +482,10 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
      */
     private long mRecreationToken = AsyncTabParams.NO_RECREATION_TOKEN;
 
+    // Whether a configuration change that requires a recreation arrived before native
+    // initialization. See maybeRecreateForDeferredConfigChange().
+    private boolean mHasDeferredConfigChange;
+
     /** Listen to display change and start tab-reparenting if necessary. */
     private @Nullable DisplayAndroidObserver mDisplayAndroidObserver;
 
@@ -626,8 +632,13 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
             mBaseChromeLayout = new FrameLayout(this);
         }
 
-        // Ensure that mConfig is initialized before tablet mode changes.
-        mConfig = getResources().getConfiguration();
+        // Ensure that mConfig is initialized before tablet mode changes. Copy it: Resources may
+        // update its own instance in place, which would hide the next change from
+        // shouldRecreateForConfigChange().
+        mConfig =
+                ChromeFeatureList.sDensityChangeRecreationRaceFix.isEnabled()
+                        ? new Configuration(getResources().getConfiguration())
+                        : getResources().getConfiguration();
         mLastDisplayId = getCurrentDisplayId();
 
         // WindowAndroid is created in #onCreateInternal, happened before
@@ -2593,6 +2604,8 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
                                 / 100.0f);
             }
         }
+
+        maybeRecreateForDeferredConfigChange();
     }
 
     private void initializeManualFillingComponent(ProfileProvider profileProvider) {
@@ -2982,57 +2995,92 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
         }
         mLastDisplayId = displayId;
         if (mConfig != null) {
-            if (mTabReparentingControllerSupplier.get() != null && maybeOnTabletModeChange()) {
-                return;
-            }
-            // For UI mode type, we only need to recreate for TELEVISION to update refresh rate.
-            // Note that if UI mode night changes, with or without other changes, we will
-            // still recreate() when we get a callback from the
-            // ChromeBaseAppCompatActivity#onNightModeStateChanged or the overridden method in
-            // sub-classes if necessary.
-            if (didChangeUiModeType(
-                    mConfig.uiMode, newConfig.uiMode, Configuration.UI_MODE_TYPE_TELEVISION)) {
-                doRecreateActivity();
-                return;
-            }
-
-            if (newConfig.orientation != mConfig.orientation) {
-                RequestDesktopUtils.recordScreenOrientationChangedUkm(
-                        newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE,
-                        getActivityTab());
-            }
-
-            // On automotive, ignore density and fontScale changes to prevent Chrome from restarting
-            // when window size changes. See https://crbug.com/537023087.
-            if (newConfig.densityDpi != mConfig.densityDpi
-                    || !MathUtils.areFloatsEqual(newConfig.fontScale, mConfig.fontScale)) {
-                if (!DeviceInfo.isAutomotive()) {
+            if (ChromeFeatureList.sDensityChangeRecreationRaceFix.isEnabled()) {
+                boolean tabletModeChanged = getTabletMode().changed;
+                boolean shouldRecreate =
+                        tabletModeChanged || shouldRecreateForConfigChange(mConfig, newConfig);
+                if (shouldRecreate
+                        && (mTabReparentingControllerSupplier.get() == null
+                                || mHasDeferredConfigChange)) {
+                    // Before native initialization (or while a deferred check is already pending
+                    // for tab state initialization), keep mConfig untouched and let
+                    // maybeRecreateForDeferredConfigChange() re-check once ready.
+                    mHasDeferredConfigChange = true;
+                    return;
+                }
+                if (newConfig.orientation != mConfig.orientation) {
+                    RequestDesktopUtils.recordScreenOrientationChangedUkm(
+                            newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE,
+                            getActivityTab());
+                }
+                if (shouldRecreate) {
+                    recreateForConfigChange(tabletModeChanged);
+                    return;
+                }
+                mHasDeferredConfigChange = false;
+            } else {
+                if (mTabReparentingControllerSupplier.get() != null && maybeOnTabletModeChange()) {
+                    return;
+                }
+                if (newConfig.orientation != mConfig.orientation) {
+                    RequestDesktopUtils.recordScreenOrientationChangedUkm(
+                            newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE,
+                            getActivityTab());
+                }
+                if (shouldRecreateForConfigChange(mConfig, newConfig)) {
                     doRecreateActivity();
                     return;
                 }
             }
-
-            // Recreate (rather than letting the OS do so) to apply the "Bold text" accessibility
-            // setting so that tabs and tab-scoped UI (e.g. the side panel) are retained. Unlike
-            // density / fontScale, this is not affected by window resizing, so also applies on
-            // automotive.
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-                    && newConfig.fontWeightAdjustment != mConfig.fontWeightAdjustment) {
-                doRecreateActivity();
-                return;
-            }
-
-            // Maintain tab state by re-parenting tabs when a Chrome window is moved between
-            // displays.
-            if ((newConfig.touchscreen != mConfig.touchscreen
-                            || newConfig.colorMode != mConfig.colorMode)
-                    && !ChromeFeatureList.sAvoidRecreateOnTouchscreenOrColorModeChange
-                            .isEnabled()) {
-                doRecreateActivity();
-                return;
-            }
         }
-        mConfig = newConfig;
+        // Only reached when no recreation was triggered or deferred; mConfig remains at the older
+        // configuration until deferred recreation is handled (see
+        // maybeRecreateForDeferredConfigChange()).
+        mConfig =
+                ChromeFeatureList.sDensityChangeRecreationRaceFix.isEnabled()
+                        ? new Configuration(newConfig)
+                        : newConfig;
+    }
+
+    private static boolean shouldRecreateForConfigChange(
+            Configuration oldConfig, Configuration newConfig) {
+        // For UI mode type, we only need to recreate for TELEVISION to update refresh rate.
+        // Note that if UI mode night changes, with or without other changes, we will
+        // still recreate() when we get a callback from the
+        // ChromeBaseAppCompatActivity#onNightModeStateChanged or the overridden method in
+        // sub-classes if necessary.
+        if (didChangeUiModeType(
+                oldConfig.uiMode, newConfig.uiMode, Configuration.UI_MODE_TYPE_TELEVISION)) {
+            return true;
+        }
+        // On automotive, ignore density and fontScale changes to prevent Chrome from restarting
+        // when window size changes. See https://crbug.com/537023087.
+        if ((newConfig.densityDpi != oldConfig.densityDpi
+                        || !MathUtils.areFloatsEqual(newConfig.fontScale, oldConfig.fontScale))
+                && !DeviceInfo.isAutomotive()) {
+            return true;
+        }
+        // Recreate (rather than letting the OS do so) to apply the "Bold text" accessibility
+        // setting so that tabs and tab-scoped UI (e.g. the side panel) are retained. Unlike
+        // density / fontScale, this is not affected by window resizing, so also applies on
+        // automotive.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                && newConfig.fontWeightAdjustment != oldConfig.fontWeightAdjustment) {
+            return true;
+        }
+        // Maintain tab state by re-parenting tabs when a Chrome window is moved between
+        // displays.
+        return (newConfig.touchscreen != oldConfig.touchscreen
+                        || newConfig.colorMode != oldConfig.colorMode)
+                && !ChromeFeatureList.sAvoidRecreateOnTouchscreenOrColorModeChange.isEnabled();
+    }
+
+    private void recreateForConfigChange(boolean isTabletModeChange) {
+        if (isTabletModeChange) {
+            maybeOnTabletModeChange();
+        } else {
+            doRecreateActivity();
+        }
     }
 
     private int getCurrentDisplayId() {
@@ -3964,8 +4012,60 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
         return false;
     }
 
+    /**
+     * Recreates the activity if a configuration change requiring one (e.g. a density change while
+     * the window moved between displays) arrived before native initialization, when tabs could not
+     * be re-parented yet and {@link #mConfig} therefore still holds the inflation-time
+     * configuration. Called at the end of {@link #finishNativeInitialization()}; waits for tab
+     * state initialization and runs from a posted task so that tabs are never detached while
+     * subclass native initialization or tab state observers are still on the stack.
+     */
+    private void maybeRecreateForDeferredConfigChange() {
+        if (!ChromeFeatureList.sDensityChangeRecreationRaceFix.isEnabled()
+                || !mHasDeferredConfigChange) {
+            return;
+        }
+        TabModelUtils.runOnTabStateInitialized(
+                getTabModelSelector(),
+                unusedSelector ->
+                        PostTask.postTask(
+                                TaskTraits.UI_DEFAULT,
+                                () -> {
+                                    if (!mHasDeferredConfigChange) return;
+                                    mHasDeferredConfigChange = false;
+                                    // An intermediate synchronous caller (e.g.
+                                    // onNightModeStateChanged()) may have already prepared tab
+                                    // reparenting while recreate() is still pending on the Looper
+                                    // with isFinishing() == false.
+                                    if (mConfig == null
+                                            || mIsTabReparentingPrepared
+                                            || isActivityFinishingOrDestroyed()) {
+                                        return;
+                                    }
+                                    Configuration currentConfig = getResources().getConfiguration();
+                                    boolean tabletModeChanged = getTabletMode().changed;
+                                    if (tabletModeChanged
+                                            || shouldRecreateForConfigChange(
+                                                    mConfig, currentConfig)) {
+                                        recreateForConfigChange(tabletModeChanged);
+                                    } else {
+                                        mConfig = new Configuration(currentConfig);
+                                    }
+                                }));
+    }
+
     public void setTabReparentingControllerForTesting(TabReparentingController controller) {
         mTabReparentingControllerSupplier.set(controller);
+    }
+
+    /** Runs {@link #maybeRecreateForDeferredConfigChange()} for testing. */
+    public void maybeRecreateForDeferredConfigChangeForTesting() {
+        maybeRecreateForDeferredConfigChange();
+    }
+
+    /** Sets {@link #mShowContentRunnable} for testing. */
+    public void setShowContentRunnableForTesting(Runnable runnable) {
+        mShowContentRunnable = runnable;
     }
 
     public @Nullable BookmarkModel getBookmarkModelForTesting() {

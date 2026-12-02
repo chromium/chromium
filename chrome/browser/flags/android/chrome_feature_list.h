@@ -186,6 +186,7 @@ BASE_DECLARE_FEATURE(kDefaultBrowserPromoFre);
 BASE_DECLARE_FEATURE(kDeferArchivedTabModelCreation);
 BASE_DECLARE_FEATURE(kDeferDetachedNativePageFreeze);
 BASE_DECLARE_FEATURE(kDeferNavigationStateChanged);
+BASE_DECLARE_FEATURE(kDensityChangeRecreationRaceFix);
 BASE_DECLARE_FEATURE(kDesktopAndroidBackgroundTabLoading);
 BASE_DECLARE_FEATURE(kDesktopAndroidLinkCapturing);
 BASE_DECLARE_FEATURE(kDesktopAndroidTWADeleteBrowserData);
