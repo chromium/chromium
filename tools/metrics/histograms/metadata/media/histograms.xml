@@ -8742,6 +8742,21 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Media.VideoCapture.DesktopCaptureDevice.FrameProcessingTime"
+    units="microseconds" expires_after="2027-06-30">
+  <owner>jophba@chromium.org</owner>
+  <owner>openscreen-eng@google.com</owner>
+  <summary>
+    Time DesktopCaptureDevice spends getting one captured screen or window frame
+    into a capture buffer: scaling, letterboxing, pixel format conversion, and
+    copies. Recorded once per frame that the desktop capturer delivers,
+    including frames dropped because the capture buffer pool is full. Frames
+    skipped because nothing changed on screen and GPU texture frames are not
+    recorded. Used to compare the ZeroCopyDesktopCapture path against the legacy
+    path. Only recorded on clients with high-resolution clocks.
+  </summary>
+</histogram>
+
 <histogram name="Media.VideoCapture.Device.Opened.PixelFormat"
     enum="VideoPixelFormatUnion" expires_after="2027-11-15">
   <owner>bryantchandler@chromium.org</owner>

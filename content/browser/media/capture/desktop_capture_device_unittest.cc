@@ -71,6 +71,7 @@
 
 using ::testing::_;
 using ::testing::AnyNumber;
+using ::testing::AtLeast;
 using ::testing::DoAll;
 using ::testing::Expectation;
 using ::testing::Invoke;
@@ -106,6 +107,8 @@ const uint8_t kFakePixelValue = 1;
 const uint8_t kFakePixelValueFirst = 2;
 
 const char kFrameIsRefresh[] = "WebRTC.DesktopCapture.FrameIsRefresh.Screen";
+const char kFrameProcessingTime[] =
+    "Media.VideoCapture.DesktopCaptureDevice.FrameProcessingTime";
 
 // Creates a DesktopFrame that has the first pixel bytes set to
 // kFakePixelValueFirst, and the rest of the bytes set to kFakePixelValue, for
@@ -1159,6 +1162,50 @@ TEST_P(DesktopCaptureDeviceTest,
   histogram_tester_.ExpectTotalCount(kFrameIsRefresh, 4);
 
   capture_device_->StopAndDeAllocate();
+}
+
+// Both capture paths record how long it takes to get a frame into a buffer.
+TEST_P(DesktopCaptureDeviceTest, RecordsFrameProcessingTime) {
+  CreateScreenCaptureDevice(std::make_unique<FakeScreenCapturer>());
+
+  base::WaitableEvent done_event(
+      base::WaitableEvent::ResetPolicy::AUTOMATIC,
+      base::WaitableEvent::InitialState::NOT_SIGNALED);
+
+  std::unique_ptr<media::MockVideoCaptureDeviceClient> client(
+      CreateMockVideoCaptureDeviceClient());
+  EXPECT_CALL(*client, OnError).Times(0);
+  EXPECT_CALL(*client, OnStarted);
+  if (GetParam()) {
+    EXPECT_CALL(*client, DoOnIncomingCapturedBufferExt)
+        .Times(AtLeast(1))
+        .WillRepeatedly(
+            InvokeWithoutArgs(&done_event, &base::WaitableEvent::Signal));
+  } else {
+    EXPECT_CALL(*client, OnIncomingCapturedData)
+        .Times(AtLeast(1))
+        .WillRepeatedly(
+            InvokeWithoutArgs(&done_event, &base::WaitableEvent::Signal));
+  }
+
+  media::VideoCaptureParams capture_params;
+  capture_params.requested_format.frame_size.SetSize(kTestFrameWidth1,
+                                                     kTestFrameHeight1);
+  capture_params.requested_format.frame_rate = kFrameRate;
+  capture_params.requested_format.pixel_format = media::PIXEL_FORMAT_I420;
+  capture_device_->AllocateAndStart(capture_params, std::move(client));
+  EXPECT_TRUE(done_event.TimedWait(TestTimeouts::action_max_timeout()));
+  capture_device_->StopAndDeAllocate();
+
+  // Microsecond histograms are dropped on clients with low-resolution clocks.
+  if (base::TimeTicks::IsHighResolution()) {
+    base::HistogramBase::Count32 processed = 0;
+    for (const base::Bucket& bucket :
+         histogram_tester_.GetAllSamples(kFrameProcessingTime)) {
+      processed += bucket.count;
+    }
+    EXPECT_GE(processed, 1);
+  }
 }
 
 class DesktopCaptureDeviceThrottledTest : public DesktopCaptureDeviceTest {

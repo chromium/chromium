@@ -20,6 +20,7 @@
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/message_loop/message_pump_type.h"
+#include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/notreached.h"
 #include "base/numerics/checked_math.h"
@@ -737,11 +738,18 @@ void DesktopCaptureDevice::Core::OnCaptureResult(
     }
   }
 
+  // Time how long it takes to get the frame into a capture buffer, so the
+  // ZeroCopyDesktopCapture study can measure the copies it removes.
+  const base::TimeTicks processing_start = NowTicks();
   if (base::FeatureList::IsEnabled(media::kZeroCopyDesktopCapture)) {
     OnCaptureResultZeroCopy(frame_is_refresh, std::move(frame));
   } else {
     OnCaptureResultLegacy(frame_is_refresh, std::move(frame));
   }
+  base::UmaHistogramCustomMicrosecondsTimes(
+      "Media.VideoCapture.DesktopCaptureDevice.FrameProcessingTime",
+      NowTicks() - processing_start, base::Microseconds(1),
+      base::Milliseconds(100), 50);
 }
 
 void DesktopCaptureDevice::Core::OnCaptureResultZeroCopy(
