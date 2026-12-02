@@ -1169,11 +1169,14 @@ TEST_P(ResumableUploadSendContentRequestTest, HandlesFileTooLarge) {
       /*expected_bucket_count=*/1);
 }
 
-TEST_P(ResumableUploadSendContentRequestTest, HandlesEncryptedFile) {
+TEST_P(ResumableUploadSendContentRequestTest,
+       HandlesEncryptedFileWhenFeatureDisabled) {
   if (GetRequestType() == UploadRequestType::kString ||
       GetRequestType() == UploadRequestType::kNetworkRequest) {
     GTEST_SKIP();
   }
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(kEnableEncryptedFileUpload);
   base::HistogramTester histogram_tester;
   base::RunLoop run_loop;
 
@@ -1366,8 +1369,12 @@ TEST_P(ResumableUploadSendContentRequestTest,
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitAndEnableFeature(kEnableEncryptedFileUpload);
 
+  // The verdict comes from the content upload, not the metadata request.
   auto verdict_callback = base::BindLambdaForTesting(
       [&](bool success, int http_status, const std::string& response_data) {
+        EXPECT_TRUE(success);
+        EXPECT_EQ(net::HTTP_OK, http_status);
+        EXPECT_EQ("final_response", response_data);
         run_loop.Quit();
       });
 

@@ -249,10 +249,6 @@ class ResumableUploadRequest : public ConnectorUploadRequest {
 
   void OnSendHashCompleted(std::optional<std::string> response_body);
 
-  // Returns true if `kEnableEncryptedFileUpload`
-  // feature is enabled and the `scan_type_` is ASYNC.
-  bool ShouldUploadEncryptedFile();
-
   // Helper used by metrics logging code.
   std::string GetRequestType();
 

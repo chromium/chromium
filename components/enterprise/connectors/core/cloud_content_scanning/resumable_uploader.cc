@@ -670,7 +670,7 @@ void ResumableUploadRequest::OnMetadataUploadCompleted(
   // not be used.
   if (get_data_result_ == ScanRequestUploadResult::kFileTooLarge ||
       (get_data_result_ == ScanRequestUploadResult::kFileEncrypted &&
-       !ShouldUploadEncryptedFile())) {
+       !base::FeatureList::IsEnabled(kEnableEncryptedFileUpload))) {
     MaybeSendHashAndFinish(/*upload_offset=*/0, net::ERR_FAILED,
                            net::HTTP_BAD_REQUEST, std::move(response_body));
     return;
@@ -707,11 +707,6 @@ bool ResumableUploadRequest::CanUploadContent(
     upload_url_ = headers->GetNormalizedHeader(kUploadUrlHeader).value();
   }
   return is_active;
-}
-
-bool ResumableUploadRequest::ShouldUploadEncryptedFile() {
-  return base::FeatureList::IsEnabled(kEnableEncryptedFileUpload) &&
-         scan_type_ == ASYNC;
 }
 
 }  // namespace enterprise_connectors
