@@ -13,6 +13,7 @@
 #include "components/webui/user_actions/user_actions_ui.h"
 #include "components/webui/user_actions/user_actions_ui_constants.h"
 #include "content/public/browser/web_ui.h"
+#include "content/public/common/url_constants.h"
 #include "url/gurl.h"
 
 using content::WebUI;
@@ -35,6 +36,10 @@ WebUIController* NewWebUI(WebUI* web_ui, const GURL& url) {
 }
 
 WebUIFactoryFunctionPointer GetWebUIFactoryFunctionPointer(const GURL& url) {
+  if (!url.SchemeIs(content::kChromeUIScheme)) {
+    return nullptr;
+  }
+
   // WebUI pages here must remain in the base module instead of being moved to
   // the Developer UI Dynamic Feature Module (DevUI DFM). Therefore the hosts
   // here must not appear in IsWebUiHostInDevUiDfm().
@@ -49,6 +54,10 @@ WebUIFactoryFunctionPointer GetWebUIFactoryFunctionPointer(const GURL& url) {
 }
 
 WebUI::TypeID GetWebUITypeID(const GURL& url) {
+  if (!url.SchemeIs(content::kChromeUIScheme)) {
+    return WebUI::kNoWebUI;
+  }
+
   std::string_view host = url.host();
   if (host == safe_browsing::kChromeUISafeBrowsingHost) {
     return kSafeBrowsingID;
