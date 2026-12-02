@@ -11,6 +11,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "cc/slim/layer.h"
+#include "chrome/browser/actor/android/background_tabs/offscreen_frame_rate_throttler.h"
 #include "content/public/browser/android/compositor.h"
 #include "content/public/browser/android/compositor_client.h"
 #include "ui/gfx/geometry/size.h"
@@ -64,6 +65,7 @@ class OffscreenRenderingManagerAndroid : public content::CompositorClient {
   std::unique_ptr<content::Compositor> offscreen_compositor_;
   // The root layer of the offscreen compositor.
   scoped_refptr<cc::slim::Layer> root_layer_;
+  OffscreenFrameRateThrottler frame_rate_throttler_;
 };
 
 }  // namespace actor

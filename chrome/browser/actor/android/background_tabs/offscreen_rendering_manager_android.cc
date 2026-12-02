@@ -78,12 +78,14 @@ void OffscreenRenderingManagerAndroid::StartOffscreenRendering(
 
   root_layer_->AddChild(view->GetLayer());
   offscreen_compositor_->SetNeedsComposite();
+  frame_rate_throttler_.SetThrottled(web_contents, /*should_throttle=*/true);
 }
 
 void OffscreenRenderingManagerAndroid::StopOffscreenRendering(
     JNIEnv* env,
     content::WebContents* web_contents) {
   CHECK(web_contents);
+  frame_rate_throttler_.SetThrottled(web_contents, /*should_throttle=*/false);
 
   ui::ViewAndroid* view = web_contents->GetNativeView();
   CHECK(view && view->GetLayer());
