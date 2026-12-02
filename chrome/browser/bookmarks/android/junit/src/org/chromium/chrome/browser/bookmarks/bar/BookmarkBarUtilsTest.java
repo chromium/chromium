@@ -30,6 +30,7 @@ import org.robolectric.annotation.Config;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features;
+import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.bookmarks.bar.BookmarkBarUtils.BookmarkBarClickModifier;
 import org.chromium.chrome.browser.bookmarks.bar.BookmarkBarUtils.BookmarkBarSettingChangeOrigin;
 import org.chromium.chrome.browser.bookmarks.bar.BookmarkBarUtils.BookmarkBarShownReason;
@@ -128,6 +129,38 @@ public class BookmarkBarUtilsTest {
                 /* currentUserPref= */ state);
     }
 
+    private HistogramWatcher buildVisibilityStateToggledWatcher(
+            @BookmarkBarSettingChangeOrigin int origin, @BookmarkBarVisibilityState int state) {
+        String expectedToggledHistogram =
+                switch (origin) {
+                    case BookmarkBarSettingChangeOrigin.KEYBOARD_SHORTCUT ->
+                            BookmarkBarUtils.TOGGLED_KEYBOARD;
+                    case BookmarkBarSettingChangeOrigin.APPEARANCE_SETTINGS ->
+                            BookmarkBarUtils.TOGGLED_APPEARANCE_SETTINGS;
+                    case BookmarkBarSettingChangeOrigin.BOOKMARK_BAR_CONTEXT_MENU ->
+                            BookmarkBarUtils.TOGGLED_CONTEXT_MENU;
+                    case BookmarkBarSettingChangeOrigin.APP_MENU ->
+                            BookmarkBarUtils.TOGGLED_APP_MENU;
+                    default -> throw new IllegalArgumentException("Unexpected origin: " + origin);
+                };
+        HistogramWatcher.Builder builder =
+                newBuilder()
+                        .expectIntRecord(BookmarkBarUtils.VISIBILITY_STATE_CHANGE_ORIGIN, origin)
+                        .expectIntRecord(expectedToggledHistogram, state);
+        for (String histogram :
+                new String[] {
+                    BookmarkBarUtils.TOGGLED_KEYBOARD,
+                    BookmarkBarUtils.TOGGLED_APPEARANCE_SETTINGS,
+                    BookmarkBarUtils.TOGGLED_CONTEXT_MENU,
+                    BookmarkBarUtils.TOGGLED_APP_MENU
+                }) {
+            if (!histogram.equals(expectedToggledHistogram)) {
+                builder.expectNoRecords(histogram);
+            }
+        }
+        return builder.build();
+    }
+
     // ---------------------------------------------------------------------------------------------
     // Group 1: V1 (Boolean) - UserPrefs
     // ---------------------------------------------------------------------------------------------
@@ -142,24 +175,14 @@ public class BookmarkBarUtilsTest {
     @Test
     public void testShowBookmarkBar_UserPrefs_isEnabled_Default() {
         mOverrideContextRule.setIsDesktop(true);
-        setBooleanPref(
-                /* isManaged= */ false,
-                /* managedPolicyValue= */ false,
-                /* hasRecommendation= */ false,
-                /* isFollowing= */ false,
-                /* currentUserPref= */ false);
+        setUserPrefShowBookmarksBar(/* show= */ false);
         assertFalse(BookmarkBarUtils.isUserPrefsShowBookmarksBarEnabled(mProfile));
     }
 
     @Test
     public void testShowBookmarkBar_UserPrefs_isEnabled_WithUserChoice() {
         mOverrideContextRule.setIsDesktop(true);
-        setBooleanPref(
-                /* isManaged= */ false,
-                /* managedPolicyValue= */ false,
-                /* hasRecommendation= */ false,
-                /* isFollowing= */ false,
-                /* currentUserPref= */ true);
+        setUserPrefShowBookmarksBar(/* show= */ true);
         assertTrue(BookmarkBarUtils.isUserPrefsShowBookmarksBarEnabled(mProfile));
     }
 
@@ -207,12 +230,7 @@ public class BookmarkBarUtilsTest {
     public void testShowBookmarkBar_DevicePrefs_isEnabled_Default() {
         mOverrideContextRule.setIsDesktop(false);
         ContextUtils.getAppSharedPreferences().edit().clear().apply();
-        setBooleanPref(
-                /* isManaged= */ false,
-                /* managedPolicyValue= */ false,
-                /* hasRecommendation= */ false,
-                /* isFollowing= */ false,
-                /* currentUserPref= */ false);
+        setUserPrefShowBookmarksBar(/* show= */ false);
         assertFalse(BookmarkBarUtils.isDevicePrefShowBookmarksBarEnabled(mProfile));
     }
 
@@ -220,13 +238,9 @@ public class BookmarkBarUtilsTest {
     public void testShowBookmarkBar_DevicePrefs_isEnabled_WithUserChoice() {
         mOverrideContextRule.setIsDesktop(false);
         ContextUtils.getAppSharedPreferences().edit().clear().apply();
-        BookmarkBarUtils.setDevicePrefShowBookmarksBar(true, false);
-        setBooleanPref(
-                /* isManaged= */ false,
-                /* managedPolicyValue= */ false,
-                /* hasRecommendation= */ false,
-                /* isFollowing= */ false,
-                /* currentUserPref= */ false);
+        BookmarkBarUtils.setDevicePrefShowBookmarksBar(
+                /* enabled= */ true, /* fromKeyboardShortcut= */ false);
+        setUserPrefShowBookmarksBar(/* show= */ false);
 
         // UserPrefs fallback isn't used when device pref is set, so should be |true|.
         assertTrue(BookmarkBarUtils.isDevicePrefShowBookmarksBarEnabled(mProfile));
@@ -313,12 +327,7 @@ public class BookmarkBarUtilsTest {
     @Test
     public void testBookmarkBarVisibilityState_UserPrefs_isEnabled_Default() {
         mOverrideContextRule.setIsDesktop(true);
-        setIntegerPref(
-                /* isManaged= */ false,
-                /* managedPolicyValue= */ BookmarkBarVisibilityState.ALWAYS_HIDE,
-                /* hasRecommendation= */ false,
-                /* isFollowing= */ false,
-                /* currentUserPref= */ BookmarkBarVisibilityState.ALWAYS_HIDE);
+        setUserPrefState(BookmarkBarVisibilityState.ALWAYS_HIDE);
         assertEquals(
                 BookmarkBarVisibilityState.ALWAYS_HIDE,
                 BookmarkBarUtils.getUserPrefsBookmarkBarVisibilityState(mProfile));
@@ -327,12 +336,7 @@ public class BookmarkBarUtilsTest {
     @Test
     public void testBookmarkBarVisibilityState_UserPrefs_isEnabled_WithUserChoice() {
         mOverrideContextRule.setIsDesktop(true);
-        setIntegerPref(
-                /* isManaged= */ false,
-                /* managedPolicyValue= */ BookmarkBarVisibilityState.ALWAYS_HIDE,
-                /* hasRecommendation= */ false,
-                /* isFollowing= */ false,
-                /* currentUserPref= */ BookmarkBarVisibilityState.ONLY_SHOW_ON_NTP);
+        setUserPrefState(BookmarkBarVisibilityState.ONLY_SHOW_ON_NTP);
         assertEquals(
                 BookmarkBarVisibilityState.ONLY_SHOW_ON_NTP,
                 BookmarkBarUtils.getUserPrefsBookmarkBarVisibilityState(mProfile));
@@ -388,12 +392,7 @@ public class BookmarkBarUtilsTest {
     public void testBookmarkBarVisibilityState_DevicePrefs_isEnabled_Default() {
         mOverrideContextRule.setIsDesktop(false);
         ContextUtils.getAppSharedPreferences().edit().clear().apply();
-        setIntegerPref(
-                /* isManaged= */ false,
-                /* managedPolicyValue= */ BookmarkBarVisibilityState.ALWAYS_HIDE,
-                /* hasRecommendation= */ false,
-                /* isFollowing= */ false,
-                /* currentUserPref= */ BookmarkBarVisibilityState.ALWAYS_HIDE);
+        setUserPrefState(BookmarkBarVisibilityState.ALWAYS_HIDE);
         assertEquals(
                 BookmarkBarVisibilityState.ALWAYS_HIDE,
                 BookmarkBarUtils.getDevicePrefBookmarkBarVisibilityState(mProfile));
@@ -406,12 +405,7 @@ public class BookmarkBarUtilsTest {
         BookmarkBarUtils.setDevicePrefBookmarkBarVisibilityState(
                 BookmarkBarVisibilityState.ONLY_SHOW_ON_NTP,
                 BookmarkBarSettingChangeOrigin.APPEARANCE_SETTINGS);
-        setIntegerPref(
-                /* isManaged= */ false,
-                /* managedPolicyValue= */ BookmarkBarVisibilityState.ALWAYS_HIDE,
-                /* hasRecommendation= */ false,
-                /* isFollowing= */ false,
-                /* currentUserPref= */ BookmarkBarVisibilityState.ALWAYS_HIDE);
+        setUserPrefState(BookmarkBarVisibilityState.ALWAYS_HIDE);
         assertEquals(
                 BookmarkBarVisibilityState.ONLY_SHOW_ON_NTP,
                 BookmarkBarUtils.getDevicePrefBookmarkBarVisibilityState(mProfile));
@@ -533,21 +527,21 @@ public class BookmarkBarUtilsTest {
 
     @Test
     public void testIsActivityStateBookmarkBarCompatible() {
-        // Case: Below "w412dp" threshold w/ feature disabled.
+        // Case: Below "w412dp" threshold w/ incompatible device.
         RuntimeEnvironment.setQualifiers("w411dp");
         BookmarkBarUtils.setDeviceBookmarkBarCompatibleForTesting(false);
         assertFalse(BookmarkBarUtils.isActivityStateBookmarkBarCompatible(mActivity));
 
-        // Case: Below "w412dp" threshold w/ feature enabled.
+        // Case: Below "w412dp" threshold w/ compatible device.
         BookmarkBarUtils.setDeviceBookmarkBarCompatibleForTesting(true);
         assertFalse(BookmarkBarUtils.isActivityStateBookmarkBarCompatible(mActivity));
 
-        // Case: At "w412dp" threshold w/ feature disabled.
+        // Case: At "w412dp" threshold w/ incompatible device.
         RuntimeEnvironment.setQualifiers("w412dp");
         BookmarkBarUtils.setDeviceBookmarkBarCompatibleForTesting(false);
         assertFalse(BookmarkBarUtils.isActivityStateBookmarkBarCompatible(mActivity));
 
-        // Case: At "w412dp" threshold w/ feature enabled.
+        // Case: At "w412dp" threshold w/ compatible device.
         BookmarkBarUtils.setDeviceBookmarkBarCompatibleForTesting(true);
         assertTrue(BookmarkBarUtils.isActivityStateBookmarkBarCompatible(mActivity));
     }
@@ -612,16 +606,18 @@ public class BookmarkBarUtilsTest {
     public void testIsBookmarkBarVisible_XR() {
         mOverrideContextRule.setIsDesktop(false);
         BookmarkBarUtils.setActivityStateBookmarkBarCompatibleForTesting(true);
-        BookmarkBarUtils.setDevicePrefShowBookmarksBar(true, /* fromKeyboardShortcut= */ false);
+        BookmarkBarUtils.setDevicePrefShowBookmarksBar(
+                /* enabled= */ true, /* fromKeyboardShortcut= */ false);
 
         // Case: XR full space mode is enabled.
-        assertFalse(BookmarkBarUtils.isBookmarkBarVisible(mActivity, mProfile, true));
+        assertFalse(
+                BookmarkBarUtils.isBookmarkBarVisible(
+                        mActivity, mProfile, /* isXrFullSpaceMode= */ true));
 
         // Case: XR full space mode is disabled.
-        assertTrue(BookmarkBarUtils.isBookmarkBarVisible(mActivity, mProfile, false));
-
-        // Case: XR supplier is null.
-        assertTrue(BookmarkBarUtils.isBookmarkBarVisible(mActivity, mProfile, false));
+        assertTrue(
+                BookmarkBarUtils.isBookmarkBarVisible(
+                        mActivity, mProfile, /* isXrFullSpaceMode= */ false));
     }
 
     @Test
@@ -859,17 +855,9 @@ public class BookmarkBarUtilsTest {
 
         // 1. KEYBOARD_SHORTCUT -> ALWAYS_SHOW
         var watcher1 =
-                newBuilder()
-                        .expectIntRecord(
-                                BookmarkBarUtils.VISIBILITY_STATE_CHANGE_ORIGIN,
-                                BookmarkBarSettingChangeOrigin.KEYBOARD_SHORTCUT)
-                        .expectIntRecord(
-                                BookmarkBarUtils.TOGGLED_KEYBOARD,
-                                BookmarkBarVisibilityState.ALWAYS_SHOW)
-                        .expectNoRecords(BookmarkBarUtils.TOGGLED_APPEARANCE_SETTINGS)
-                        .expectNoRecords(BookmarkBarUtils.TOGGLED_CONTEXT_MENU)
-                        .expectNoRecords(BookmarkBarUtils.TOGGLED_APP_MENU)
-                        .build();
+                buildVisibilityStateToggledWatcher(
+                        BookmarkBarSettingChangeOrigin.KEYBOARD_SHORTCUT,
+                        BookmarkBarVisibilityState.ALWAYS_SHOW);
         BookmarkBarUtils.setUserPrefsBookmarkBarVisibilityState(
                 mProfile,
                 BookmarkBarVisibilityState.ALWAYS_SHOW,
@@ -881,17 +869,9 @@ public class BookmarkBarUtilsTest {
 
         // 2. APPEARANCE_SETTINGS -> ONLY_SHOW_ON_NTP
         var watcher2 =
-                newBuilder()
-                        .expectIntRecord(
-                                BookmarkBarUtils.VISIBILITY_STATE_CHANGE_ORIGIN,
-                                BookmarkBarSettingChangeOrigin.APPEARANCE_SETTINGS)
-                        .expectIntRecord(
-                                BookmarkBarUtils.TOGGLED_APPEARANCE_SETTINGS,
-                                BookmarkBarVisibilityState.ONLY_SHOW_ON_NTP)
-                        .expectNoRecords(BookmarkBarUtils.TOGGLED_KEYBOARD)
-                        .expectNoRecords(BookmarkBarUtils.TOGGLED_CONTEXT_MENU)
-                        .expectNoRecords(BookmarkBarUtils.TOGGLED_APP_MENU)
-                        .build();
+                buildVisibilityStateToggledWatcher(
+                        BookmarkBarSettingChangeOrigin.APPEARANCE_SETTINGS,
+                        BookmarkBarVisibilityState.ONLY_SHOW_ON_NTP);
         BookmarkBarUtils.setUserPrefsBookmarkBarVisibilityState(
                 mProfile,
                 BookmarkBarVisibilityState.ONLY_SHOW_ON_NTP,
@@ -904,17 +884,9 @@ public class BookmarkBarUtilsTest {
 
         // 3. BOOKMARK_BAR_CONTEXT_MENU -> ALWAYS_HIDE
         var watcher3 =
-                newBuilder()
-                        .expectIntRecord(
-                                BookmarkBarUtils.VISIBILITY_STATE_CHANGE_ORIGIN,
-                                BookmarkBarSettingChangeOrigin.BOOKMARK_BAR_CONTEXT_MENU)
-                        .expectIntRecord(
-                                BookmarkBarUtils.TOGGLED_CONTEXT_MENU,
-                                BookmarkBarVisibilityState.ALWAYS_HIDE)
-                        .expectNoRecords(BookmarkBarUtils.TOGGLED_KEYBOARD)
-                        .expectNoRecords(BookmarkBarUtils.TOGGLED_APPEARANCE_SETTINGS)
-                        .expectNoRecords(BookmarkBarUtils.TOGGLED_APP_MENU)
-                        .build();
+                buildVisibilityStateToggledWatcher(
+                        BookmarkBarSettingChangeOrigin.BOOKMARK_BAR_CONTEXT_MENU,
+                        BookmarkBarVisibilityState.ALWAYS_HIDE);
         BookmarkBarUtils.setUserPrefsBookmarkBarVisibilityState(
                 mProfile,
                 BookmarkBarVisibilityState.ALWAYS_HIDE,
@@ -926,17 +898,9 @@ public class BookmarkBarUtilsTest {
 
         // 4. APP_MENU -> ALWAYS_SHOW
         var watcher4 =
-                newBuilder()
-                        .expectIntRecord(
-                                BookmarkBarUtils.VISIBILITY_STATE_CHANGE_ORIGIN,
-                                BookmarkBarSettingChangeOrigin.APP_MENU)
-                        .expectIntRecord(
-                                BookmarkBarUtils.TOGGLED_APP_MENU,
-                                BookmarkBarVisibilityState.ALWAYS_SHOW)
-                        .expectNoRecords(BookmarkBarUtils.TOGGLED_KEYBOARD)
-                        .expectNoRecords(BookmarkBarUtils.TOGGLED_APPEARANCE_SETTINGS)
-                        .expectNoRecords(BookmarkBarUtils.TOGGLED_CONTEXT_MENU)
-                        .build();
+                buildVisibilityStateToggledWatcher(
+                        BookmarkBarSettingChangeOrigin.APP_MENU,
+                        BookmarkBarVisibilityState.ALWAYS_SHOW);
         BookmarkBarUtils.setUserPrefsBookmarkBarVisibilityState(
                 mProfile,
                 BookmarkBarVisibilityState.ALWAYS_SHOW,
@@ -951,17 +915,9 @@ public class BookmarkBarUtilsTest {
 
         // 1. KEYBOARD_SHORTCUT -> ALWAYS_SHOW
         var watcher1 =
-                newBuilder()
-                        .expectIntRecord(
-                                BookmarkBarUtils.VISIBILITY_STATE_CHANGE_ORIGIN,
-                                BookmarkBarSettingChangeOrigin.KEYBOARD_SHORTCUT)
-                        .expectIntRecord(
-                                BookmarkBarUtils.TOGGLED_KEYBOARD,
-                                BookmarkBarVisibilityState.ALWAYS_SHOW)
-                        .expectNoRecords(BookmarkBarUtils.TOGGLED_APPEARANCE_SETTINGS)
-                        .expectNoRecords(BookmarkBarUtils.TOGGLED_CONTEXT_MENU)
-                        .expectNoRecords(BookmarkBarUtils.TOGGLED_APP_MENU)
-                        .build();
+                buildVisibilityStateToggledWatcher(
+                        BookmarkBarSettingChangeOrigin.KEYBOARD_SHORTCUT,
+                        BookmarkBarVisibilityState.ALWAYS_SHOW);
         BookmarkBarUtils.setDevicePrefBookmarkBarVisibilityState(
                 BookmarkBarVisibilityState.ALWAYS_SHOW,
                 BookmarkBarSettingChangeOrigin.KEYBOARD_SHORTCUT);
@@ -972,17 +928,9 @@ public class BookmarkBarUtilsTest {
 
         // 2. APPEARANCE_SETTINGS -> ONLY_SHOW_ON_NTP
         var watcher2 =
-                newBuilder()
-                        .expectIntRecord(
-                                BookmarkBarUtils.VISIBILITY_STATE_CHANGE_ORIGIN,
-                                BookmarkBarSettingChangeOrigin.APPEARANCE_SETTINGS)
-                        .expectIntRecord(
-                                BookmarkBarUtils.TOGGLED_APPEARANCE_SETTINGS,
-                                BookmarkBarVisibilityState.ONLY_SHOW_ON_NTP)
-                        .expectNoRecords(BookmarkBarUtils.TOGGLED_KEYBOARD)
-                        .expectNoRecords(BookmarkBarUtils.TOGGLED_CONTEXT_MENU)
-                        .expectNoRecords(BookmarkBarUtils.TOGGLED_APP_MENU)
-                        .build();
+                buildVisibilityStateToggledWatcher(
+                        BookmarkBarSettingChangeOrigin.APPEARANCE_SETTINGS,
+                        BookmarkBarVisibilityState.ONLY_SHOW_ON_NTP);
         BookmarkBarUtils.setDevicePrefBookmarkBarVisibilityState(
                 BookmarkBarVisibilityState.ONLY_SHOW_ON_NTP,
                 BookmarkBarSettingChangeOrigin.APPEARANCE_SETTINGS);
@@ -993,17 +941,9 @@ public class BookmarkBarUtilsTest {
 
         // 3. BOOKMARK_BAR_CONTEXT_MENU -> ALWAYS_HIDE
         var watcher3 =
-                newBuilder()
-                        .expectIntRecord(
-                                BookmarkBarUtils.VISIBILITY_STATE_CHANGE_ORIGIN,
-                                BookmarkBarSettingChangeOrigin.BOOKMARK_BAR_CONTEXT_MENU)
-                        .expectIntRecord(
-                                BookmarkBarUtils.TOGGLED_CONTEXT_MENU,
-                                BookmarkBarVisibilityState.ALWAYS_HIDE)
-                        .expectNoRecords(BookmarkBarUtils.TOGGLED_KEYBOARD)
-                        .expectNoRecords(BookmarkBarUtils.TOGGLED_APPEARANCE_SETTINGS)
-                        .expectNoRecords(BookmarkBarUtils.TOGGLED_APP_MENU)
-                        .build();
+                buildVisibilityStateToggledWatcher(
+                        BookmarkBarSettingChangeOrigin.BOOKMARK_BAR_CONTEXT_MENU,
+                        BookmarkBarVisibilityState.ALWAYS_HIDE);
         BookmarkBarUtils.setDevicePrefBookmarkBarVisibilityState(
                 BookmarkBarVisibilityState.ALWAYS_HIDE,
                 BookmarkBarSettingChangeOrigin.BOOKMARK_BAR_CONTEXT_MENU);
@@ -1014,17 +954,9 @@ public class BookmarkBarUtilsTest {
 
         // 4. APP_MENU -> ALWAYS_SHOW
         var watcher4 =
-                newBuilder()
-                        .expectIntRecord(
-                                BookmarkBarUtils.VISIBILITY_STATE_CHANGE_ORIGIN,
-                                BookmarkBarSettingChangeOrigin.APP_MENU)
-                        .expectIntRecord(
-                                BookmarkBarUtils.TOGGLED_APP_MENU,
-                                BookmarkBarVisibilityState.ALWAYS_SHOW)
-                        .expectNoRecords(BookmarkBarUtils.TOGGLED_KEYBOARD)
-                        .expectNoRecords(BookmarkBarUtils.TOGGLED_APPEARANCE_SETTINGS)
-                        .expectNoRecords(BookmarkBarUtils.TOGGLED_CONTEXT_MENU)
-                        .build();
+                buildVisibilityStateToggledWatcher(
+                        BookmarkBarSettingChangeOrigin.APP_MENU,
+                        BookmarkBarVisibilityState.ALWAYS_SHOW);
         BookmarkBarUtils.setDevicePrefBookmarkBarVisibilityState(
                 BookmarkBarVisibilityState.ALWAYS_SHOW, BookmarkBarSettingChangeOrigin.APP_MENU);
         watcher4.assertExpected();
