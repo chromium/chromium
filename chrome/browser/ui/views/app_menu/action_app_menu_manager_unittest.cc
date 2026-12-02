@@ -5,7 +5,9 @@
 #include "chrome/browser/ui/views/app_menu/action_app_menu_manager.h"
 
 #include <algorithm>
+#include <memory>
 
+#include "base/functional/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/branding_buildflags.h"
 #include "build/build_config.h"
@@ -37,6 +39,7 @@
 #include "components/bookmarks/common/bookmark_pref_names.h"
 #include "components/enterprise/isolated_mode/scoped_isolated_mode_override_for_testing.h"
 #include "components/history/core/common/pref_names.h"
+#include "components/keyed_service/core/keyed_service.h"
 #include "components/prefs/pref_service.h"
 #include "components/search/ntp_features.h"
 #include "components/send_tab_to_self/entry_point_display_reason.h"
@@ -54,6 +57,7 @@
 #include "components/sync_device_info/remote_device_info.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "components/user_education/common/tutorial/tutorial_description.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/web_contents_tester.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -68,6 +72,37 @@
 #endif
 
 namespace {
+
+using testing::IsEmpty;
+using testing::Return;
+
+send_tab_to_self::StubSendTabToSelfSyncService*
+InstallStubSendTabToSelfSyncService(Profile* profile) {
+  return static_cast<send_tab_to_self::StubSendTabToSelfSyncService*>(
+      SendTabToSelfSyncServiceFactory::GetInstance()->SetTestingFactoryAndUse(
+          profile,
+          base::BindRepeating(
+              [](content::BrowserContext*) -> std::unique_ptr<KeyedService> {
+                return std::make_unique<
+                    send_tab_to_self::StubSendTabToSelfSyncService>();
+              })));
+}
+
+actions::BaseAction* FindSendTabToSelfAction(actions::ActionItem* root) {
+  for (const auto& section : root->GetChildren().children()) {
+    for (const auto& item : section->GetChildren().children()) {
+      if (item->GetActionItem()->GetActionId() != kActionSaveAndShareSubmenu) {
+        continue;
+      }
+      for (const auto& child : item->GetChildren().children()) {
+        if (child->GetActionItem()->GetActionId() == kActionSendTabToSelf) {
+          return child.get();
+        }
+      }
+    }
+  }
+  return nullptr;
+}
 
 class ActionAppMenuManagerTest : public ActionAppMenuTestBase {
  protected:
@@ -991,16 +1026,8 @@ TEST_F(ActionAppMenuManagerTest,
       },
       {});
 
-  auto* sync_service =
-      static_cast<send_tab_to_self::StubSendTabToSelfSyncService*>(
-          SendTabToSelfSyncServiceFactory::GetInstance()
-              ->SetTestingFactoryAndUse(
-                  profile_.get(),
-                  base::BindRepeating([](content::BrowserContext*)
-                                          -> std::unique_ptr<KeyedService> {
-                    return std::make_unique<
-                        send_tab_to_self::StubSendTabToSelfSyncService>();
-                  })));
+  send_tab_to_self::StubSendTabToSelfSyncService* sync_service =
+      InstallStubSendTabToSelfSyncService(profile_.get());
 
   std::unique_ptr<content::WebContents> web_contents =
       content::WebContentsTester::CreateTestWebContents(profile_.get(),
@@ -1008,31 +1035,14 @@ TEST_F(ActionAppMenuManagerTest,
   content::WebContentsTester::For(web_contents.get())
       ->NavigateAndCommit(GURL("https://example.com"));
   tabs::MockTabInterface mock_tab;
-  ON_CALL(mock_tab, GetContents())
-      .WillByDefault(testing::Return(web_contents.get()));
+  ON_CALL(mock_tab, GetContents()).WillByDefault(Return(web_contents.get()));
   ON_CALL(mock_window_interface_, GetActiveTabInterface())
-      .WillByDefault(testing::Return(&mock_tab));
+      .WillByDefault(Return(&mock_tab));
 
   ActionAppMenuManager menu_manager(&mock_window_interface_,
                                     &mock_drag_and_drop_host_);
   actions::ActionItem* root = menu_manager.GetAppMenuRoot();
   ASSERT_NE(root, nullptr);
-
-  auto find_send_tab_to_self = [root]() -> actions::BaseAction* {
-    for (const auto& section : root->GetChildren().children()) {
-      for (const auto& item : section->GetChildren().children()) {
-        if (item->GetActionItem()->GetActionId() ==
-            kActionSaveAndShareSubmenu) {
-          for (const auto& child : item->GetChildren().children()) {
-            if (child->GetActionItem()->GetActionId() == kActionSendTabToSelf) {
-              return child.get();
-            }
-          }
-        }
-      }
-    }
-    return nullptr;
-  };
 
   // 1. kOfferFeature with empty devices falls back to a flat item.
   sync_service->SetEntryPointDisplayReason(
@@ -1040,10 +1050,10 @@ TEST_F(ActionAppMenuManagerTest,
   sync_service->GetFakeSendTabToSelfModel()->SetTargetDeviceInfoSortedList({});
   root->ResetActionList();
   menu_manager.CreateMenuHierarchy();
-  actions::BaseAction* stts_action = find_send_tab_to_self();
+  actions::BaseAction* stts_action = FindSendTabToSelfAction(root);
   ASSERT_NE(stts_action, nullptr);
   EXPECT_FALSE(stts_action->HasPopulateChildActionsCallback());
-  EXPECT_TRUE(stts_action->GetChildren().children().empty());
+  EXPECT_THAT(stts_action->GetChildren().children(), IsEmpty());
 
   // 2. kOfferFeature with non-empty devices creates a dynamic submenu.
   sync_service->GetFakeSendTabToSelfModel()->SetTargetDeviceInfoSortedList(
@@ -1060,7 +1070,7 @@ TEST_F(ActionAppMenuManagerTest,
 
   root->ResetActionList();
   menu_manager.CreateMenuHierarchy();
-  stts_action = find_send_tab_to_self();
+  stts_action = FindSendTabToSelfAction(root);
   ASSERT_NE(stts_action, nullptr);
 
   EXPECT_TRUE(stts_action->HasPopulateChildActionsCallback());
@@ -1080,7 +1090,7 @@ TEST_F(ActionAppMenuManagerTest,
       send_tab_to_self::EntryPointDisplayReason::kOfferSignIn);
   root->ResetActionList();
   menu_manager.CreateMenuHierarchy();
-  stts_action = find_send_tab_to_self();
+  stts_action = FindSendTabToSelfAction(root);
   ASSERT_NE(stts_action, nullptr);
   EXPECT_TRUE(stts_action->HasPopulateChildActionsCallback());
   ASSERT_EQ(stts_action->GetChildren().children().size(), 2u);
@@ -1098,7 +1108,7 @@ TEST_F(ActionAppMenuManagerTest,
       send_tab_to_self::EntryPointDisplayReason::kInformNoTargetDevice);
   root->ResetActionList();
   menu_manager.CreateMenuHierarchy();
-  stts_action = find_send_tab_to_self();
+  stts_action = FindSendTabToSelfAction(root);
   ASSERT_NE(stts_action, nullptr);
   EXPECT_TRUE(stts_action->HasPopulateChildActionsCallback());
   ASSERT_EQ(stts_action->GetChildren().children().size(), 2u);

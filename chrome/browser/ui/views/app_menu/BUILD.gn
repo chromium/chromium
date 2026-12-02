@@ -272,6 +272,7 @@ if (toolkit_views) {
       "//components/enterprise/isolated_mode:test_support",
       "//components/favicon/core/test:test_support",
       "//components/history/core/common",
+      "//components/keyed_service/core",
       "//components/prefs",
       "//components/saved_tab_groups/public",
       "//components/saved_tab_groups/test_support",
