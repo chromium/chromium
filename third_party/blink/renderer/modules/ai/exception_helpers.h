@@ -44,7 +44,7 @@ MODULES_EXPORT void RejectPromiseWithInternalError(
 DOMException* CreateInternalErrorException();
 DOMException* CreateSessionDestroyedException();
 
-DOMException* ConvertModelStreamingResponseErrorToDOMException(
+MODULES_EXPORT DOMException* ConvertModelStreamingResponseErrorToDOMException(
     ModelStreamingResponseStatus error,
     mojom::blink::QuotaErrorInfoPtr quota_error_info);
 

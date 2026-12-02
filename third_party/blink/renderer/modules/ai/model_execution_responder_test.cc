@@ -22,9 +22,11 @@
 #include "third_party/blink/renderer/bindings/core/v8/v8_dom_exception.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_readable_stream_read_result.h"
 #include "third_party/blink/renderer/core/dom/abort_controller.h"
+#include "third_party/blink/renderer/core/dom/dom_exception.h"
 #include "third_party/blink/renderer/core/fetch/readable_stream_bytes_consumer.h"
 #include "third_party/blink/renderer/modules/ai/ai_metrics.h"
 #include "third_party/blink/renderer/modules/ai/ai_utils.h"
+#include "third_party/blink/renderer/modules/ai/exception_helpers.h"
 #include "third_party/blink/renderer/platform/bindings/v8_binding.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
@@ -235,6 +237,10 @@ TEST(CreateModelExecutionResponder, ErrorPermissionDenied) {
   ASSERT_TRUE(dom_exception);
   EXPECT_EQ(DOMException(DOMExceptionCode::kNotAllowedError).name(),
             dom_exception->name());
+  EXPECT_EQ(
+      "A user permission error occurred, such as not signed-in or not allowed "
+      "to execute model.",
+      dom_exception->message());
 
   // Check that the Mojo handle will be disconnected.
   runloop.Run();
