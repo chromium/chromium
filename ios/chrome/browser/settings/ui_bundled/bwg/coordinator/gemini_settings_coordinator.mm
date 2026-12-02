@@ -9,6 +9,7 @@
 #import "ios/chrome/browser/settings/ui_bundled/bwg/coordinator/gemini_settings_mediator.h"
 #import "ios/chrome/browser/settings/ui_bundled/bwg/coordinator/gemini_suggestions_coordinator.h"
 #import "ios/chrome/browser/settings/ui_bundled/bwg/ui/gemini_settings_view_controller.h"
+#import "ios/chrome/browser/settings/ui_bundled/bwg/utils/gemini_settings_metrics.h"
 #import "ios/chrome/browser/settings/ui_bundled/settings_navigation_controller.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
@@ -95,7 +96,9 @@
   [_suggestionsCoordinator stop];
   _suggestionsCoordinator = [[GeminiSuggestionsCoordinator alloc]
       initWithBaseNavigationController:self.baseNavigationController
-                               browser:self.browser];
+                               browser:self.browser
+                            entryPoint:IOSGeminiSuggestionsSettingsEntryPoint::
+                                           kGeminiSettings];
   _suggestionsCoordinator.delegate = self;
   [_suggestionsCoordinator start];
 }

@@ -8,6 +8,9 @@
 #import "base/metrics/user_metrics.h"
 #import "base/metrics/user_metrics_action.h"
 
+const char kGeminiSuggestionsSettingsOpenedHistogram[] =
+    "IOS.Gemini.Suggestions.Settings.Opened";
+
 void RecordGeminiSettingsOpened() {
   base::RecordAction(base::UserMetricsAction("MobileGeminiSettingsOpened"));
 }
@@ -80,4 +83,22 @@ void RecordGeminiSuggestionsSettingsToggled(bool enabled) {
     base::RecordAction(base::UserMetricsAction(
         "MobileGeminiSuggestionsSettingsSuggestionsToggledOff"));
   }
+}
+
+void RecordGeminiSuggestionsSettingsOpened(
+    IOSGeminiSuggestionsSettingsEntryPoint entry_point) {
+  base::RecordAction(
+      base::UserMetricsAction("MobileGeminiSuggestionsSettingsOpened"));
+  base::UmaHistogramEnumeration(kGeminiSuggestionsSettingsOpenedHistogram,
+                                entry_point);
+}
+
+void RecordGeminiSuggestionsSettingsLearnMoreTapped() {
+  base::RecordAction(base::UserMetricsAction(
+      "MobileGeminiSuggestionsSettingsLearnMoreTapped"));
+}
+
+void RecordGeminiSuggestionsSettingsSyncSettingsTapped() {
+  base::RecordAction(base::UserMetricsAction(
+      "MobileGeminiSuggestionsSettingsSyncSettingsTapped"));
 }

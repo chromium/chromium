@@ -588,3 +588,17 @@ TEST_F(GeminiMetricsTest, TestRecordGeminiAppSwitcherAccountStatus) {
   histogram_tester_.ExpectTotalCount("IOS.Gemini.AISummarization.AccountStatus",
                                      5);
 }
+
+// Tests that `RecordGeminiSuggestionsSettingEnabled` records both enabled and
+// disabled boolean samples.
+TEST_F(GeminiMetricsTest, RecordGeminiSuggestionsSettingEnabled) {
+  RecordGeminiSuggestionsSettingEnabled(true);
+  histogram_tester_.ExpectBucketCount(kGeminiSuggestionsSettingEnabledHistogram,
+                                      true, 1);
+
+  RecordGeminiSuggestionsSettingEnabled(false);
+  histogram_tester_.ExpectBucketCount(kGeminiSuggestionsSettingEnabledHistogram,
+                                      false, 1);
+  histogram_tester_.ExpectTotalCount(kGeminiSuggestionsSettingEnabledHistogram,
+                                     2);
+}

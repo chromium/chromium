@@ -1278,6 +1278,15 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(/ios/chrome/browser/settings/ui_bundled/bwg/utils/gemini_settings_metrics.h:IOSGeminiSettingsItem) -->
 
+<!-- LINT.IfChange(IOSGeminiSuggestionsSettingsEntryPoint) -->
+
+<enum name="IOSGeminiSuggestionsSettingsEntryPoint">
+  <int value="0" label="Gemini Settings"/>
+  <int value="1" label="Contextual Cue Sheet"/>
+</enum>
+
+<!-- LINT.ThenChange(//ios/chrome/browser/settings/ui_bundled/bwg/utils/gemini_settings_metrics.h:IOSGeminiSuggestionsSettingsEntryPoint) -->
+
 <!-- LINT.IfChange(IOSGeminiViewStateTransition) -->
 
 <enum name="IOSGeminiViewStateTransition">

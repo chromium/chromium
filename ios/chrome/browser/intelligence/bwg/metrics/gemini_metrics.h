@@ -797,4 +797,11 @@ enum class GeminiAppSwitcherAccountStatus {
 void RecordGeminiAppSwitcherAccountStatus(
     GeminiAppSwitcherAccountStatus status);
 
+// UMA histogram key for IOS.Gemini.Suggestions.Settings.Enabled.
+extern const char kGeminiSuggestionsSettingEnabledHistogram[];
+
+// Records whether the Gemini suggestions preference is `enabled`. Recorded once
+// per profile, when its `GeminiService` is created.
+void RecordGeminiSuggestionsSettingEnabled(bool enabled);
+
 #endif  // IOS_CHROME_BROWSER_INTELLIGENCE_BWG_METRICS_GEMINI_METRICS_H_

@@ -21358,6 +21358,23 @@ should be able to be added at any place in this file.
   </description>
 </action>
 
+<action name="MobileGeminiSuggestionsSettingsLearnMoreTapped">
+  <owner>kanouche@google.com</owner>
+  <owner>bling-alchemy-eng@google.com</owner>
+  <description>
+    Reported when the user taps the Learn more link in the Gemini Suggestions
+    Settings footer. iOS only.
+  </description>
+</action>
+
+<action name="MobileGeminiSuggestionsSettingsOpened">
+  <owner>kanouche@google.com</owner>
+  <owner>bling-alchemy-eng@google.com</owner>
+  <description>
+    Reported when the Gemini Suggestions Settings UI is opened. iOS only.
+  </description>
+</action>
+
 <action name="MobileGeminiSuggestionsSettingsSuggestionsToggledOff">
   <owner>kanouche@google.com</owner>
   <owner>bling-alchemy-eng@google.com</owner>
@@ -21373,6 +21390,15 @@ should be able to be added at any place in this file.
   <description>
     Reported when the user toggles the Gemini suggestions setting on from the
     Gemini Suggestions Settings UI. iOS only.
+  </description>
+</action>
+
+<action name="MobileGeminiSuggestionsSettingsSyncSettingsTapped">
+  <owner>kanouche@google.com</owner>
+  <owner>bling-alchemy-eng@google.com</owner>
+  <description>
+    Reported when the user taps the Sync/History settings row in the Gemini
+    Suggestions Settings UI. iOS only.
   </description>
 </action>
 

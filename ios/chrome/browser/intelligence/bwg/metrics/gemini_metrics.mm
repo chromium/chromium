@@ -254,6 +254,9 @@ const char kGlicContextualCueDecisionHistogram[] =
 const char kContextualCueingDecisionHistogram[] =
     "IOS.ContextualCueing.Decision";
 
+const char kGeminiSuggestionsSettingEnabledHistogram[] =
+    "IOS.Gemini.Suggestions.Settings.Enabled";
+
 void RecordFirstRunPromoAction(IOSGeminiFirstRunAction action) {
   switch (action) {
     case IOSGeminiFirstRunAction::kAccept:
@@ -930,4 +933,8 @@ void RecordGeminiAppSwitcherAccountStatus(
     GeminiAppSwitcherAccountStatus status) {
   base::UmaHistogramEnumeration("IOS.Gemini.AISummarization.AccountStatus",
                                 status);
+}
+
+void RecordGeminiSuggestionsSettingEnabled(bool enabled) {
+  base::UmaHistogramBoolean(kGeminiSuggestionsSettingEnabledHistogram, enabled);
 }

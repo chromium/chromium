@@ -8,6 +8,7 @@
 #import "ios/chrome/browser/shared/coordinator/chrome_coordinator/chrome_coordinator.h"
 
 @class GeminiSuggestionsCoordinator;
+enum class IOSGeminiSuggestionsSettingsEntryPoint;
 
 // Delegate for `GeminiSuggestionsCoordinator`.
 @protocol GeminiSuggestionsCoordinatorDelegate <NSObject>
@@ -30,9 +31,13 @@
 // Designated initializer.
 // `navigationController`: navigation controller.
 // `browser`: browser.
-- (instancetype)initWithBaseNavigationController:
-                    (UINavigationController*)navigationController
-                                         browser:(Browser*)browser
+// `entryPoint`: surface from which Gemini suggestions settings was opened.
+- (instancetype)
+    initWithBaseNavigationController:
+        (UINavigationController*)navigationController
+                             browser:(Browser*)browser
+                          entryPoint:
+                              (IOSGeminiSuggestionsSettingsEntryPoint)entryPoint
     NS_DESIGNATED_INITIALIZER;
 
 @end

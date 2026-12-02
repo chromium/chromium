@@ -3958,6 +3958,29 @@ chromium-metrics-reviews@google.com.
   </token>
 </histogram>
 
+<histogram name="IOS.Gemini.Suggestions.Settings.Enabled" enum="BooleanEnabled"
+    expires_after="2027-05-19">
+  <owner>kanouche@google.com</owner>
+  <owner>bling-alchemy-eng@google.com</owner>
+  <summary>
+    Records whether the Gemini suggestions preference is enabled. Recorded once
+    per profile per browser session, when the profile's GeminiService is first
+    created (which may be after startup), and only when Gemini contextual cues
+    are enabled.
+  </summary>
+</histogram>
+
+<histogram name="IOS.Gemini.Suggestions.Settings.Opened"
+    enum="IOSGeminiSuggestionsSettingsEntryPoint" expires_after="2027-05-19">
+  <owner>kanouche@google.com</owner>
+  <owner>bling-alchemy-eng@google.com</owner>
+  <summary>
+    Records the entry point from which the user opened the Gemini suggestions
+    settings page. Logged when the Gemini suggestions settings coordinator
+    starts.
+  </summary>
+</histogram>
+
 <histogram name="IOS.Gemini.Suggestions.Settings.SuggestionsToggled"
     enum="Boolean" expires_after="2027-02-06">
   <owner>kanouche@google.com</owner>

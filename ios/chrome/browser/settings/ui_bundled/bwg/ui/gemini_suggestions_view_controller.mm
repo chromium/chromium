@@ -246,16 +246,6 @@ TableViewTextHeaderFooterItem* HeaderItem(NSInteger item_type,
   }
 }
 
-- (void)tableView:(UITableView*)tableView
-    didSelectRowAtIndexPath:(NSIndexPath*)indexPath {
-  [super tableView:tableView didSelectRowAtIndexPath:indexPath];
-
-  if ([self.tableViewModel itemTypeForIndexPath:indexPath] ==
-      kItemTypeTurningOff) {
-    [self.mutator openSyncSettings];
-  }
-}
-
 - (UIView*)tableView:(UITableView*)tableView
     viewForFooterInSection:(NSInteger)section {
   UIView* footerView = [super tableView:tableView
@@ -269,6 +259,7 @@ TableViewTextHeaderFooterItem* HeaderItem(NSInteger item_type,
 #pragma mark - TableViewLinkHeaderFooterItemDelegate
 
 - (void)view:(TableViewLinkHeaderFooterView*)view didTapLinkURL:(CrURL*)URL {
+  RecordGeminiSuggestionsSettingsLearnMoreTapped();
   [self.mutator openNewTabWithURL:URL.gurl];
 }
 

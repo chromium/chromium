@@ -5,11 +5,14 @@
 #import "ios/chrome/browser/settings/ui_bundled/bwg/coordinator/gemini_settings_coordinator.h"
 
 #import "base/memory/raw_ptr.h"
+#import "base/test/metrics/histogram_tester.h"
+#import "base/test/metrics/user_action_tester.h"
 #import "components/sync/test/mock_sync_service.h"
 #import "ios/chrome/browser/settings/ui_bundled/bwg/coordinator/gemini_settings_mediator.h"
 #import "ios/chrome/browser/settings/ui_bundled/bwg/coordinator/gemini_suggestions_coordinator.h"
 #import "ios/chrome/browser/settings/ui_bundled/bwg/ui/gemini_settings_view_controller.h"
 #import "ios/chrome/browser/settings/ui_bundled/bwg/ui/gemini_suggestions_view_controller.h"
+#import "ios/chrome/browser/settings/ui_bundled/bwg/utils/gemini_settings_metrics.h"
 #import "ios/chrome/browser/settings/ui_bundled/settings_navigation_controller.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
@@ -72,15 +75,18 @@ TEST_F(GeminiSettingsCoordinatorTest,
 }
 
 // Tests that openSyncSettings does not push sync settings when user is signed
-// out.
+// out, and records the sync settings tapped user action.
 TEST_F(GeminiSettingsCoordinatorTest, OpenSyncSettingsSignedOut) {
+  base::UserActionTester user_action_tester;
   id base_navigation_controller =
       OCMPartialMock([[SettingsNavigationController alloc] init]);
 
-  GeminiSuggestionsCoordinator* coordinator =
-      [[GeminiSuggestionsCoordinator alloc]
-          initWithBaseNavigationController:base_navigation_controller
-                                   browser:browser_.get()];
+  GeminiSuggestionsCoordinator* coordinator = [[GeminiSuggestionsCoordinator
+      alloc]
+      initWithBaseNavigationController:base_navigation_controller
+                               browser:browser_.get()
+                            entryPoint:IOSGeminiSuggestionsSettingsEntryPoint::
+                                           kGeminiSettings];
 
   OCMReject([base_navigation_controller pushViewController:[OCMArg any]
                                                   animated:YES]);
@@ -89,19 +95,26 @@ TEST_F(GeminiSettingsCoordinatorTest, OpenSyncSettingsSignedOut) {
       static_cast<id<GeminiSettingsMediatorDelegate>>(coordinator);
   [mediatorDelegate openSyncSettings];
 
+  EXPECT_EQ(1, user_action_tester.GetActionCount(
+                   "MobileGeminiSuggestionsSettingsSyncSettingsTapped"));
   EXPECT_OCMOCK_VERIFY(base_navigation_controller);
 }
 
-// Test that starting `GeminiSuggestionsCoordinator` pushes
-// `GeminiSuggestionsViewController`.
+// Tests that starting `GeminiSuggestionsCoordinator` pushes
+// `GeminiSuggestionsViewController` and records the opened metrics with its
+// entry point.
 TEST_F(GeminiSettingsCoordinatorTest, StartSuggestionsCoordinator) {
+  base::HistogramTester histogram_tester;
+  base::UserActionTester user_action_tester;
   id base_navigation_controller =
       OCMPartialMock([[SettingsNavigationController alloc] init]);
 
-  GeminiSuggestionsCoordinator* coordinator =
-      [[GeminiSuggestionsCoordinator alloc]
-          initWithBaseNavigationController:base_navigation_controller
-                                   browser:browser_.get()];
+  GeminiSuggestionsCoordinator* coordinator = [[GeminiSuggestionsCoordinator
+      alloc]
+      initWithBaseNavigationController:base_navigation_controller
+                               browser:browser_.get()
+                            entryPoint:IOSGeminiSuggestionsSettingsEntryPoint::
+                                           kContextualCueSheet];
 
   OCMExpect([base_navigation_controller
       pushViewController:[OCMArg isKindOfClass:[GeminiSuggestionsViewController
@@ -110,15 +123,23 @@ TEST_F(GeminiSettingsCoordinatorTest, StartSuggestionsCoordinator) {
 
   [coordinator start];
 
+  EXPECT_EQ(1, user_action_tester.GetActionCount(
+                   "MobileGeminiSuggestionsSettingsOpened"));
+  histogram_tester.ExpectUniqueSample(
+      kGeminiSuggestionsSettingsOpenedHistogram,
+      IOSGeminiSuggestionsSettingsEntryPoint::kContextualCueSheet, 1);
   EXPECT_OCMOCK_VERIFY(base_navigation_controller);
   [coordinator stop];
 }
 
-// Test that selecting the suggestions row in `GeminiSettingsViewController`
-// starts `GeminiSuggestionsCoordinator` and pushes
-// `GeminiSuggestionsViewController`.
+// Tests that selecting the suggestions row in `GeminiSettingsViewController`
+// starts `GeminiSuggestionsCoordinator`, pushes
+// `GeminiSuggestionsViewController`, and records the Gemini settings entry
+// point metric.
 TEST_F(GeminiSettingsCoordinatorTest,
        DidSelectSuggestionsStartsSuggestionsCoordinator) {
+  base::HistogramTester histogram_tester;
+  base::UserActionTester user_action_tester;
   id base_navigation_controller =
       OCMPartialMock([[SettingsNavigationController alloc] init]);
 
@@ -149,6 +170,11 @@ TEST_F(GeminiSettingsCoordinatorTest,
   [presentationDelegate geminiSettingsViewControllerDidSelectSuggestions:
                             settings_view_controller];
 
+  EXPECT_EQ(1, user_action_tester.GetActionCount(
+                   "MobileGeminiSuggestionsSettingsOpened"));
+  histogram_tester.ExpectUniqueSample(
+      kGeminiSuggestionsSettingsOpenedHistogram,
+      IOSGeminiSuggestionsSettingsEntryPoint::kGeminiSettings, 1);
   EXPECT_OCMOCK_VERIFY(base_navigation_controller);
   [coordinator stop];
 }

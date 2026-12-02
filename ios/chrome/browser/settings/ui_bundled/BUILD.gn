@@ -176,6 +176,7 @@ source_set("ui_bundled") {
     "//ios/chrome/browser/settings/ui_bundled/autofill",
     "//ios/chrome/browser/settings/ui_bundled/bandwidth",
     "//ios/chrome/browser/settings/ui_bundled/bwg/coordinator",
+    "//ios/chrome/browser/settings/ui_bundled/bwg/utils",
     "//ios/chrome/browser/settings/ui_bundled/cells",
     "//ios/chrome/browser/settings/ui_bundled/cells:public",
     "//ios/chrome/browser/settings/ui_bundled/content_settings",

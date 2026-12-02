@@ -41,11 +41,15 @@ source_set("ui") {
 
 source_set("unit_tests") {
   testonly = true
-  sources = [ "gemini_settings_view_controller_unittest.mm" ]
+  sources = [
+    "gemini_settings_view_controller_unittest.mm",
+    "gemini_suggestions_view_controller_unittest.mm",
+  ]
   deps = [
     ":ui",
     "//base",
     "//base/test:test_support",
+    "//ios/chrome/browser/net/model:crurl",
     "//ios/chrome/browser/settings/ui_bundled/bwg/coordinator:protocols",
     "//ios/chrome/browser/shared/ui/table_view",
     "//ios/chrome/browser/shared/ui/table_view:test_support",
@@ -54,5 +58,6 @@ source_set("unit_tests") {
     "//ios/chrome/test/app:test_support",
     "//testing/gtest",
     "//third_party/ocmock",
+    "//url",
   ]
 }

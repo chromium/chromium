@@ -8,6 +8,7 @@
 #import "ios/chrome/browser/settings/manage_sync/coordinator/manage_sync_settings_coordinator.h"
 #import "ios/chrome/browser/settings/ui_bundled/bwg/coordinator/gemini_settings_mediator.h"
 #import "ios/chrome/browser/settings/ui_bundled/bwg/ui/gemini_suggestions_view_controller.h"
+#import "ios/chrome/browser/settings/ui_bundled/bwg/utils/gemini_settings_metrics.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
@@ -30,17 +31,23 @@
   GeminiSettingsMediator* _mediator;
   // Coordinator for the Manage Sync Settings table view.
   ManageSyncSettingsCoordinator* _manageSyncSettingsCoordinator;
+  // Surface from which the Gemini suggestions settings page was opened.
+  IOSGeminiSuggestionsSettingsEntryPoint _entryPoint;
 }
 
 @synthesize baseNavigationController = _baseNavigationController;
 
-- (instancetype)initWithBaseNavigationController:
-                    (UINavigationController*)navigationController
-                                         browser:(Browser*)browser {
+- (instancetype)
+    initWithBaseNavigationController:
+        (UINavigationController*)navigationController
+                             browser:(Browser*)browser
+                          entryPoint:(IOSGeminiSuggestionsSettingsEntryPoint)
+                                         entryPoint {
   self = [super initWithBaseViewController:navigationController
                                    browser:browser];
   if (self) {
     _baseNavigationController = navigationController;
+    _entryPoint = entryPoint;
   }
   return self;
 }
@@ -48,6 +55,7 @@
 #pragma mark - ChromeCoordinator
 
 - (void)start {
+  RecordGeminiSuggestionsSettingsOpened(_entryPoint);
   ProfileIOS* profile = self.profile;
   CommandDispatcher* commandDispatcher = self.browser->GetCommandDispatcher();
   _mediator = [[GeminiSettingsMediator alloc]
@@ -92,6 +100,7 @@
   if (_manageSyncSettingsCoordinator) {
     return;
   }
+  RecordGeminiSuggestionsSettingsSyncSettingsTapped();
   AuthenticationService* authService =
       AuthenticationServiceFactory::GetForProfile(self.profile);
   if (!authService || !authService->HasPrimaryIdentity() ||

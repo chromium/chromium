@@ -23,6 +23,12 @@ const char kSuggestionsSettingsToggledOff[] =
     "MobileGeminiSuggestionsSettingsSuggestionsToggledOff";
 const char kSuggestionsSettingsToggleHistogram[] =
     "IOS.Gemini.Suggestions.Settings.SuggestionsToggled";
+const char kSuggestionsSettingsOpened[] =
+    "MobileGeminiSuggestionsSettingsOpened";
+const char kSuggestionsSettingsLearnMoreTapped[] =
+    "MobileGeminiSuggestionsSettingsLearnMoreTapped";
+const char kSuggestionsSettingsSyncSettingsTapped[] =
+    "MobileGeminiSuggestionsSettingsSyncSettingsTapped";
 const char kUsageLimitsAction[] = "Settings.GeminiSettings.GeminiUsageLimits";
 const char kItemShownHistogram[] = "IOS.Gemini.DynamicSettings.ItemShown";
 const char kItemUsedHistogram[] = "IOS.Gemini.DynamicSettings.ItemUsed";
@@ -91,4 +97,42 @@ TEST_F(GeminiSettingsMetricsTest, RecordGeminiSuggestionsSettingsToggled) {
             user_action_tester_.GetActionCount(kSuggestionsSettingsToggledOn));
   EXPECT_EQ(1,
             user_action_tester_.GetActionCount(kSuggestionsSettingsToggledOff));
+}
+
+// Tests that `RecordGeminiSuggestionsSettingsOpened` records the user action
+// and entry point histogram for each entry point.
+TEST_F(GeminiSettingsMetricsTest, RecordGeminiSuggestionsSettingsOpened) {
+  RecordGeminiSuggestionsSettingsOpened(
+      IOSGeminiSuggestionsSettingsEntryPoint::kGeminiSettings);
+  histogram_tester_.ExpectBucketCount(
+      kGeminiSuggestionsSettingsOpenedHistogram,
+      IOSGeminiSuggestionsSettingsEntryPoint::kGeminiSettings, 1);
+  EXPECT_EQ(1, user_action_tester_.GetActionCount(kSuggestionsSettingsOpened));
+
+  RecordGeminiSuggestionsSettingsOpened(
+      IOSGeminiSuggestionsSettingsEntryPoint::kContextualCueSheet);
+  histogram_tester_.ExpectBucketCount(
+      kGeminiSuggestionsSettingsOpenedHistogram,
+      IOSGeminiSuggestionsSettingsEntryPoint::kContextualCueSheet, 1);
+  histogram_tester_.ExpectTotalCount(kGeminiSuggestionsSettingsOpenedHistogram,
+                                     2);
+  EXPECT_EQ(2, user_action_tester_.GetActionCount(kSuggestionsSettingsOpened));
+}
+
+// Tests that `RecordGeminiSuggestionsSettingsLearnMoreTapped` records the
+// expected user action.
+TEST_F(GeminiSettingsMetricsTest,
+       RecordGeminiSuggestionsSettingsLearnMoreTapped) {
+  RecordGeminiSuggestionsSettingsLearnMoreTapped();
+  EXPECT_EQ(1, user_action_tester_.GetActionCount(
+                   kSuggestionsSettingsLearnMoreTapped));
+}
+
+// Tests that `RecordGeminiSuggestionsSettingsSyncSettingsTapped` records the
+// expected user action.
+TEST_F(GeminiSettingsMetricsTest,
+       RecordGeminiSuggestionsSettingsSyncSettingsTapped) {
+  RecordGeminiSuggestionsSettingsSyncSettingsTapped();
+  EXPECT_EQ(1, user_action_tester_.GetActionCount(
+                   kSuggestionsSettingsSyncSettingsTapped));
 }

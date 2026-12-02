@@ -30,6 +30,7 @@
 #import "ios/chrome/browser/intelligence/bwg/metrics/gemini_metrics.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_service_factory.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
+#import "ios/chrome/browser/intelligence/contextual_cueing/features.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/optimization_guide/model/optimization_guide_service.h"
 #import "ios/chrome/browser/optimization_guide/model/optimization_guide_service_factory.h"
@@ -594,4 +595,53 @@ TEST_F(GeminiServiceImplTest,
   EXPECT_EQ(gemini_service_->GetModelQualityClientID(),
             optimization_guide::GetOrCreateGlicModelQualityClientId(
                 GetApplicationContext()->GetLocalState()));
+}
+
+// Tests that creating a `GeminiServiceImpl` records the state of the Gemini
+// suggestions preference when contextual cues are enabled.
+TEST_F(GeminiServiceImplTest, RecordsSuggestionsSettingWhenCuesEnabled) {
+  scoped_feature_list_.InitWithFeatures(
+      {kPageActionMenu, contextual_cueing::kGeminiContextualSuggestionsCues},
+      {});
+
+  base::HistogramTester enabled_histogram_tester;
+  GeminiServiceImpl enabled_service(
+      auth_service_, identity_manager_, pref_service_,
+      optimization_guide_service_,
+      policy::BrowserManagementServiceFactory::GetForProfile(profile_.get()),
+      policy::BrowserManagementServiceFactory::GetForPlatform(),
+      GetApplicationContext()->GetLocalState());
+  enabled_histogram_tester.ExpectUniqueSample(
+      kGeminiSuggestionsSettingEnabledHistogram, true, 1);
+  enabled_service.Shutdown();
+
+  pref_service_->SetBoolean(prefs::kIOSGeminiSuggestionsSetting, false);
+  base::HistogramTester disabled_histogram_tester;
+  GeminiServiceImpl disabled_service(
+      auth_service_, identity_manager_, pref_service_,
+      optimization_guide_service_,
+      policy::BrowserManagementServiceFactory::GetForProfile(profile_.get()),
+      policy::BrowserManagementServiceFactory::GetForPlatform(),
+      GetApplicationContext()->GetLocalState());
+  disabled_histogram_tester.ExpectUniqueSample(
+      kGeminiSuggestionsSettingEnabledHistogram, false, 1);
+  disabled_service.Shutdown();
+}
+
+// Tests that creating a `GeminiServiceImpl` does not record the state of the
+// Gemini suggestions preference when contextual cues are disabled.
+TEST_F(GeminiServiceImplTest, DoesNotRecordSuggestionsSettingWhenCuesDisabled) {
+  scoped_feature_list_.InitWithFeatures(
+      {kPageActionMenu}, {contextual_cueing::kGeminiContextualSuggestionsCues});
+
+  base::HistogramTester histogram_tester;
+  GeminiServiceImpl service(
+      auth_service_, identity_manager_, pref_service_,
+      optimization_guide_service_,
+      policy::BrowserManagementServiceFactory::GetForProfile(profile_.get()),
+      policy::BrowserManagementServiceFactory::GetForPlatform(),
+      GetApplicationContext()->GetLocalState());
+  histogram_tester.ExpectTotalCount(kGeminiSuggestionsSettingEnabledHistogram,
+                                    0);
+  service.Shutdown();
 }

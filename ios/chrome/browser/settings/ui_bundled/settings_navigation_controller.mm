@@ -42,6 +42,7 @@
 #import "ios/chrome/browser/settings/ui_bundled/autofill/autofill_profile_table_view_controller.h"
 #import "ios/chrome/browser/settings/ui_bundled/bwg/coordinator/gemini_settings_coordinator.h"
 #import "ios/chrome/browser/settings/ui_bundled/bwg/coordinator/gemini_suggestions_coordinator.h"
+#import "ios/chrome/browser/settings/ui_bundled/bwg/utils/gemini_settings_metrics.h"
 #import "ios/chrome/browser/settings/ui_bundled/content_settings/content_settings_coordinator.h"
 #import "ios/chrome/browser/settings/ui_bundled/content_settings/content_settings_table_view_controller.h"
 #import "ios/chrome/browser/settings/ui_bundled/default_browser/default_browser_settings_table_view_controller.h"
@@ -1530,7 +1531,9 @@ NSString* const kSettingsDoneButtonId = @"kSettingsDoneButtonId";
   [self stopGeminiSuggestionsCoordinator];
   self.geminiSuggestionsCoordinator = [[GeminiSuggestionsCoordinator alloc]
       initWithBaseNavigationController:self
-                               browser:self.browser];
+                               browser:self.browser
+                            entryPoint:IOSGeminiSuggestionsSettingsEntryPoint::
+                                           kContextualCueSheet];
   self.geminiSuggestionsCoordinator.delegate = self;
   [self.geminiSuggestionsCoordinator start];
 }

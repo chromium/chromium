@@ -22,6 +22,7 @@
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_feature_availability.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_prefs.h"
+#import "ios/chrome/browser/intelligence/contextual_cueing/features.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/optimization_guide/model/optimization_guide_service.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
@@ -54,6 +55,12 @@ GeminiServiceImpl::GeminiServiceImpl(
       prefs::kGeminiEnabledByPolicy,
       base::BindRepeating(&GeminiServiceImpl::OnPolicyPrefChanged,
                           base::Unretained(this)));
+  // The suggestions setting is only shown to, and only affects, users with
+  // contextual cues enabled.
+  if (contextual_cueing::IsGeminiContextualSuggestionsCuesEnabled()) {
+    RecordGeminiSuggestionsSettingEnabled(
+        pref_service_->GetBoolean(prefs::kIOSGeminiSuggestionsSetting));
+  }
 
   optimization_guide_ = optimization_guide;
   optimization_guide_->RegisterOptimizationTypes(
