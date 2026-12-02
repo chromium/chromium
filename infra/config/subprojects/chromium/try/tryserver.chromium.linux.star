@@ -564,7 +564,7 @@ try_.builder(
         # safely.
         add_default_filters = False,
         location_filters = [
-            "build/conifg/siso/.+",
+            "build/config/siso/.+",
         ],
     ),
     siso_configs = ["builder", "default-remote"],
