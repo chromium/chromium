@@ -231,8 +231,11 @@ SearchPreloadService::GetOrCreatePipelineManagerWithLimit(
 }
 
 void SearchPreloadService::OnAutocompleteResultChanged(
-    content::WebContents* web_contents,
+    content::WebContents* initiator_web_contents,
+    content::WebContents* target_web_contents,
     const AutocompleteResult& result) {
+  content::WebContents* web_contents =
+      initiator_web_contents ? initiator_web_contents : target_web_contents;
   if (!web_contents) {
     return;
   }
@@ -250,7 +253,10 @@ bool SearchPreloadService::OnNavigationLikely(
     size_t index,
     const AutocompleteMatch& match,
     omnibox::mojom::NavigationPredictor navigation_predictor,
-    content::WebContents* web_contents) {
+    content::WebContents* initiator_web_contents,
+    content::WebContents* target_web_contents) {
+  content::WebContents* web_contents =
+      initiator_web_contents ? initiator_web_contents : target_web_contents;
   if (!web_contents) {
     return false;
   }

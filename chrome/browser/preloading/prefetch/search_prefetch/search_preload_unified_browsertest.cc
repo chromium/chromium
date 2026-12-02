@@ -378,8 +378,9 @@ class SearchPreloadUnifiedBrowserTest : public PlatformBrowserTest,
         original_query, search_terms, prerender_hint, prefetch_hint);
     AutocompleteResult autocomplete_result;
     autocomplete_result.AppendMatches({autocomplete_match});
-    search_prefetch_service()->OnResultChanged(GetActiveWebContents(),
-                                               autocomplete_result);
+    search_prefetch_service()->OnResultChanged(
+        /*initiator_web_contents=*/nullptr,
+        /*target_web_contents=*/GetActiveWebContents(), autocomplete_result);
   }
 
   void WaitUntilStatusChangesTo(

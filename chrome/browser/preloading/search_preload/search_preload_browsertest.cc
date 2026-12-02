@@ -427,8 +427,9 @@ class SearchPreloadBrowserTestBase : public PlatformBrowserTest,
     AutocompleteResult autocomplete_result;
     autocomplete_result.AppendMatches({autocomplete_match});
 
-    GetSearchPreloadService().OnAutocompleteResultChanged(&GetWebContents(),
-                                                          autocomplete_result);
+    GetSearchPreloadService().OnAutocompleteResultChanged(
+        /*initiator_web_contents=*/nullptr,
+        /*target_web_contents=*/&GetWebContents(), autocomplete_result);
   }
 
   AutocompleteMatch CreateSearchSuggestionMatch(
@@ -963,7 +964,9 @@ IN_PROC_BROWSER_TEST_F(SearchPreloadBrowserTest,
     const bool is_triggered_prefetch =
         GetSearchPreloadService().OnNavigationLikely(
             1, autocomplete_match,
-            omnibox::mojom::NavigationPredictor::kMouseDown, &GetWebContents());
+            omnibox::mojom::NavigationPredictor::kMouseDown,
+            /*initiator_web_contents=*/nullptr,
+            /*target_web_contents=*/&GetWebContents());
     ASSERT_TRUE(is_triggered_prefetch);
 
     watcher.WaitUntilPrefetchResponseCompleted(std::nullopt,
@@ -1041,7 +1044,8 @@ IN_PROC_BROWSER_TEST_F(SearchPreloadBrowserTest,
     ASSERT_TRUE(GetSearchPreloadService().OnNavigationLikely(
         1, autocomplete_match,
         omnibox::mojom::NavigationPredictor::kUpOrDownArrowButton,
-        &GetWebContents()));
+        /*initiator_web_contents=*/nullptr,
+        /*target_web_contents=*/&GetWebContents()));
 
     watcher.WaitUntilPrefetchResponseCompleted(std::nullopt,
                                                urls.prefetch_on_press);
@@ -1049,7 +1053,8 @@ IN_PROC_BROWSER_TEST_F(SearchPreloadBrowserTest,
 
   ASSERT_FALSE(GetSearchPreloadService().OnNavigationLikely(
       1, autocomplete_match, omnibox::mojom::NavigationPredictor::kTouchDown,
-      &GetWebContents()));
+      /*initiator_web_contents=*/nullptr,
+      /*target_web_contents=*/&GetWebContents()));
 
   NavigateAndWaitFCP(urls.navigation);
   NavigateAwayToRecordHistogram();
@@ -1142,7 +1147,9 @@ IN_PROC_BROWSER_TEST_F(
   const bool is_triggered_prefetch =
       GetSearchPreloadService().OnNavigationLikely(
           1, autocomplete_match,
-          omnibox::mojom::NavigationPredictor::kMouseDown, &GetWebContents());
+          omnibox::mojom::NavigationPredictor::kMouseDown,
+          /*initiator_web_contents=*/nullptr,
+          /*target_web_contents=*/&GetWebContents());
   ASSERT_FALSE(is_triggered_prefetch);
 }
 
@@ -1190,7 +1197,9 @@ IN_PROC_BROWSER_TEST_F(SearchPreloadBrowserTest,
   const bool is_triggered_prefetch =
       GetSearchPreloadService().OnNavigationLikely(
           1, autocomplete_match,
-          omnibox::mojom::NavigationPredictor::kMouseDown, &GetWebContents());
+          omnibox::mojom::NavigationPredictor::kMouseDown,
+          /*initiator_web_contents=*/nullptr,
+          /*target_web_contents=*/&GetWebContents());
   ASSERT_FALSE(is_triggered_prefetch);
 
   // Navigate.
@@ -1299,7 +1308,9 @@ IN_PROC_BROWSER_TEST_F(
   const bool is_triggered_prefetch =
       GetSearchPreloadService().OnNavigationLikely(
           1, autocomplete_match,
-          omnibox::mojom::NavigationPredictor::kMouseDown, &GetWebContents());
+          omnibox::mojom::NavigationPredictor::kMouseDown,
+          /*initiator_web_contents=*/nullptr,
+          /*target_web_contents=*/&GetWebContents());
   ASSERT_FALSE(is_triggered_prefetch);
 
   // Navigate.
@@ -1758,7 +1769,8 @@ IN_PROC_BROWSER_TEST_F(SearchPreloadBrowserTest_Limit,
           GetSearchPreloadService().OnNavigationLikely(
               1, autocomplete_match,
               omnibox::mojom::NavigationPredictor::kMouseDown,
-              &GetWebContents());
+              /*initiator_web_contents=*/nullptr,
+              /*target_web_contents=*/&GetWebContents());
       ASSERT_EQ(is_triggered_expected, is_triggered_prefetch);
 
       if (is_triggered_expected) {
@@ -2191,7 +2203,9 @@ IN_PROC_BROWSER_TEST_F(SearchPreloadBrowserTest_Throttle,
   const bool is_triggered_prefetch =
       GetSearchPreloadService().OnNavigationLikely(
           1, autocomplete_match,
-          omnibox::mojom::NavigationPredictor::kMouseDown, &GetWebContents());
+          omnibox::mojom::NavigationPredictor::kMouseDown,
+          /*initiator_web_contents=*/nullptr,
+          /*target_web_contents=*/&GetWebContents());
   EXPECT_FALSE(is_triggered_prefetch);
 
   // Verify that prefetch did not start.
@@ -2448,7 +2462,9 @@ IN_PROC_BROWSER_TEST_F(SearchPreloadBrowserTest_OnPressIgnoreSaverModesEnabled,
     const bool is_triggered_prefetch =
         GetSearchPreloadService().OnNavigationLikely(
             1, autocomplete_match,
-            omnibox::mojom::NavigationPredictor::kMouseDown, &GetWebContents());
+            omnibox::mojom::NavigationPredictor::kMouseDown,
+            /*initiator_web_contents=*/nullptr,
+            /*target_web_contents=*/&GetWebContents());
     ASSERT_TRUE(is_triggered_prefetch);
 
     watcher.WaitUntilPrefetchResponseCompleted(std::nullopt,
@@ -2498,7 +2514,8 @@ IN_PROC_BROWSER_TEST_F(SearchPreloadBrowserTest_OnPressIgnoreSaverModesEnabled,
       GetSearchPreloadService().OnNavigationLikely(
           1, autocomplete_match,
           omnibox::mojom::NavigationPredictor::kUpOrDownArrowButton,
-          &GetWebContents());
+          /*initiator_web_contents=*/nullptr,
+          /*target_web_contents=*/&GetWebContents());
   ASSERT_TRUE(is_triggered_prefetch);
 
   base::RunLoop().RunUntilIdle();
@@ -2576,7 +2593,9 @@ IN_PROC_BROWSER_TEST_F(
   const bool is_triggered_prefetch =
       GetSearchPreloadService().OnNavigationLikely(
           1, autocomplete_match,
-          omnibox::mojom::NavigationPredictor::kMouseDown, &GetWebContents());
+          omnibox::mojom::NavigationPredictor::kMouseDown,
+          /*initiator_web_contents=*/nullptr,
+          /*target_web_contents=*/&GetWebContents());
   ASSERT_TRUE(is_triggered_prefetch);
 
   base::RunLoop().RunUntilIdle();
@@ -2730,7 +2749,9 @@ IN_PROC_BROWSER_TEST_F(SearchPreloadBrowserTest_AheadOfImminentNavigation,
   const bool is_triggered_prefetch =
       GetSearchPreloadService().OnNavigationLikely(
           1, autocomplete_match,
-          omnibox::mojom::NavigationPredictor::kMouseDown, &GetWebContents());
+          omnibox::mojom::NavigationPredictor::kMouseDown,
+          /*initiator_web_contents=*/nullptr,
+          /*target_web_contents=*/&GetWebContents());
   ASSERT_TRUE(is_triggered_prefetch);
 
   // Navigate without waiting for the head of the prefetch.
@@ -2774,7 +2795,9 @@ IN_PROC_BROWSER_TEST_F(SearchPreloadBrowserTest_AheadOfImminentNavigation,
   const bool is_triggered_prefetch =
       GetSearchPreloadService().OnNavigationLikely(
           1, autocomplete_match,
-          omnibox::mojom::NavigationPredictor::kTouchDown, &GetWebContents());
+          omnibox::mojom::NavigationPredictor::kTouchDown,
+          /*initiator_web_contents=*/nullptr,
+          /*target_web_contents=*/&GetWebContents());
   ASSERT_TRUE(is_triggered_prefetch);
 
   NavigateAndWaitFCP(urls.navigation);
@@ -2829,7 +2852,8 @@ IN_PROC_BROWSER_TEST_F(SearchPreloadBrowserTest_AheadOfImminentNavigation,
       GetSearchPreloadService().OnNavigationLikely(
           1, autocomplete_match,
           omnibox::mojom::NavigationPredictor::kEnterKeyDown,
-          &GetWebContents());
+          /*initiator_web_contents=*/nullptr,
+          /*target_web_contents=*/&GetWebContents());
   ASSERT_TRUE(is_triggered_prefetch);
 
   NavigateAndWaitFCP(urls.navigation);
@@ -2882,7 +2906,8 @@ IN_PROC_BROWSER_TEST_F(SearchPreloadBrowserTest_AheadOfImminentNavigation,
       GetSearchPreloadService().OnNavigationLikely(
           1, autocomplete_match,
           omnibox::mojom::NavigationPredictor::kUpOrDownArrowButton,
-          &GetWebContents());
+          /*initiator_web_contents=*/nullptr,
+          /*target_web_contents=*/&GetWebContents());
   ASSERT_TRUE(is_triggered_prefetch);
 
   NavigateAndWaitFCP(urls.navigation);
@@ -2975,7 +3000,9 @@ IN_PROC_BROWSER_TEST_F(
   const bool is_triggered_prefetch =
       GetSearchPreloadService().OnNavigationLikely(
           1, autocomplete_match,
-          omnibox::mojom::NavigationPredictor::kMouseDown, &GetWebContents());
+          omnibox::mojom::NavigationPredictor::kMouseDown,
+          /*initiator_web_contents=*/nullptr,
+          /*target_web_contents=*/&GetWebContents());
   ASSERT_TRUE(is_triggered_prefetch);
 
   NavigateAndWaitFCP(urls.navigation);
@@ -3030,8 +3057,9 @@ IN_PROC_BROWSER_TEST_F(
   AutocompleteResult result;
   result.AppendMatches({match});
 
-  GetSearchPreloadService().OnAutocompleteResultChanged(&GetWebContents(),
-                                                        result);
+  GetSearchPreloadService().OnAutocompleteResultChanged(
+      /*initiator_web_contents=*/nullptr,
+      /*target_web_contents=*/&GetWebContents(), result);
 
   EXPECT_EQ(request_collector().CountByPath(match.destination_url), 0);
   histogram_tester().ExpectBucketCount(
@@ -3056,8 +3084,9 @@ IN_PROC_BROWSER_TEST_F(
   AutocompleteResult result;
   result.AppendMatches({match});
 
-  GetSearchPreloadService().OnAutocompleteResultChanged(&GetWebContents(),
-                                                        result);
+  GetSearchPreloadService().OnAutocompleteResultChanged(
+      /*initiator_web_contents=*/nullptr,
+      /*target_web_contents=*/&GetWebContents(), result);
 
   EXPECT_EQ(request_collector().CountByPath(match.destination_url), 0);
   histogram_tester().ExpectBucketCount(

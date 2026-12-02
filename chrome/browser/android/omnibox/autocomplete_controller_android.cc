@@ -458,11 +458,15 @@ bool AutocompleteControllerAndroid::OnNavigationLikely(
   if (SearchPrefetchService* search_prefetch_service =
           SearchPrefetchServiceFactory::GetForProfile(profile_)) {
     started = search_prefetch_service->OnNavigationLikely(
-        match_index, match, navigation_predictor, web_contents);
+        match_index, match, navigation_predictor,
+        /*initiator_web_contents=*/nullptr,
+        /*target_web_contents=*/web_contents);
   } else if (SearchPreloadService* search_preload_service =
                  SearchPreloadServiceFactory::GetForProfile(profile_)) {
     started = search_preload_service->OnNavigationLikely(
-        match_index, match, navigation_predictor, web_contents);
+        match_index, match, navigation_predictor,
+        /*initiator_web_contents=*/nullptr,
+        /*target_web_contents=*/web_contents);
   }
 
   TRACE_EVENT("omnibox", "AutocompleteControllerAndroid::OnNavigationLikely",

@@ -592,8 +592,10 @@ void SearchPrefetchService::ReportFetchResult(bool error) {
   last_error_time_ticks_ = base::TimeTicks::Now();
 }
 
-void SearchPrefetchService::OnResultChanged(content::WebContents* web_contents,
-                                            const AutocompleteResult& result) {
+void SearchPrefetchService::OnResultChanged(
+    content::WebContents* initiator_web_contents,
+    content::WebContents* target_web_contents,
+    const AutocompleteResult& result) {
   auto* template_url_service =
       TemplateURLServiceFactory::GetForProfile(profile_);
   CHECK(template_url_service, base::NotFatalUntil::M163);
@@ -616,8 +618,11 @@ void SearchPrefetchService::OnResultChanged(content::WebContents* web_contents,
   }
 
   // Do not perform preloading if there is no active tab.
-  if (!web_contents)
+  content::WebContents* web_contents =
+      initiator_web_contents ? initiator_web_contents : target_web_contents;
+  if (!web_contents) {
     return;
+  }
 
   for (const auto& match : result) {
     // Return early if neither prefetch nor prerender are enabled for the match.
@@ -677,7 +682,8 @@ bool SearchPrefetchService::OnNavigationLikely(
     size_t index,
     const AutocompleteMatch& match,
     NavigationPredictor navigation_predictor,
-    content::WebContents* web_contents) {
+    content::WebContents* initiator_web_contents,
+    content::WebContents* target_web_contents) {
   if (!IsSearchNavigationPrefetchEnabled())
     return false;
 
@@ -698,6 +704,8 @@ bool SearchPrefetchService::OnNavigationLikely(
     return false;
   }
 
+  content::WebContents* web_contents =
+      initiator_web_contents ? initiator_web_contents : target_web_contents;
   if (!web_contents) {
     return false;
   }

@@ -87,15 +87,28 @@ class SearchPreloadService : public KeyedService,
       const std::optional<int>& response_code);
 
   // Called when autocomplete is updated.
-  void OnAutocompleteResultChanged(content::WebContents* web_contents,
+  //
+  // - `initiator_web_contents` is the `WebContents` hosting the search UI that
+  //   triggered the preload (e.g. `chrome://omnibox-popup.top-chrome` for WebUI
+  //   Omnibox Popup, `chrome://new-tab-page` for NTP Realbox, or `nullptr` for
+  //   Views/Android Omnibox).
+  // - `target_web_contents` is the `WebContents` where the search navigation is
+  //   scheduled to occur (e.g. the active tab, or `nullptr` if none).
+  //
+  // Neither pointer is retained beyond the call.
+  void OnAutocompleteResultChanged(content::WebContents* initiator_web_contents,
+                                   content::WebContents* target_web_contents,
                                    const AutocompleteResult& result);
 
-  // Called when a user is likely navigate to the match.
+  // Called when a user is likely to navigate to `match`.
+  // `initiator_web_contents` and `target_web_contents` follow the same
+  // convention as `OnAutocompleteResultChanged()`.
   bool OnNavigationLikely(
       size_t index,
       const AutocompleteMatch& match,
       omnibox::mojom::NavigationPredictor navigation_predictor,
-      content::WebContents* web_contents);
+      content::WebContents* initiator_web_contents,
+      content::WebContents* target_web_contents);
 
   const std::optional<net::HttpNoVarySearchData>&
   GetNoVarySearchDataCacheForTesting() const;

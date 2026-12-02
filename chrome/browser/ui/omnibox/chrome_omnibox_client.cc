@@ -673,13 +673,15 @@ void ChromeOmniboxClient::OnResultChanged(
     }
     if (SearchPrefetchService* search_prefetch_service =
             SearchPrefetchServiceFactory::GetForProfile(profile_)) {
-      search_prefetch_service->OnResultChanged(location_bar_->GetWebContents(),
-                                               result);
+      search_prefetch_service->OnResultChanged(
+          /*initiator_web_contents=*/nullptr,
+          /*target_web_contents=*/location_bar_->GetWebContents(), result);
     }
     if (auto* search_preload_service =
             SearchPreloadService::GetForProfile(profile_)) {
       search_preload_service->OnAutocompleteResultChanged(
-          location_bar_->GetWebContents(), result);
+          /*initiator_web_contents=*/nullptr,
+          /*target_web_contents=*/location_bar_->GetWebContents(), result);
     }
   }
 
@@ -894,12 +896,16 @@ void ChromeOmniboxClient::OnNavigationLikely(
   if (SearchPrefetchService* search_prefetch_service =
           SearchPrefetchServiceFactory::GetForProfile(profile_)) {
     search_prefetch_service->OnNavigationLikely(
-        index, match, navigation_predictor, location_bar_->GetWebContents());
+        index, match, navigation_predictor,
+        /*initiator_web_contents=*/nullptr,
+        /*target_web_contents=*/location_bar_->GetWebContents());
   }
   if (auto* search_preload_service =
           SearchPreloadService::GetForProfile(profile_)) {
     search_preload_service->OnNavigationLikely(
-        index, match, navigation_predictor, location_bar_->GetWebContents());
+        index, match, navigation_predictor,
+        /*initiator_web_contents=*/nullptr,
+        /*target_web_contents=*/location_bar_->GetWebContents());
   }
 }
 

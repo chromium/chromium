@@ -137,7 +137,17 @@ class SearchPrefetchService : public KeyedService,
   void OnTemplateURLServiceChanged() override;
 
   // Called when `AutocompleteController` receives updates on `result`.
-  void OnResultChanged(content::WebContents* web_contents,
+  //
+  // - `initiator_web_contents` is the `WebContents` hosting the search UI that
+  //   triggered the preload (e.g. `chrome://omnibox-popup.top-chrome` for WebUI
+  //   Omnibox Popup, `chrome://new-tab-page` for NTP Realbox, or `nullptr` for
+  //   Views/Android Omnibox).
+  // - `target_web_contents` is the `WebContents` where the search navigation is
+  //   scheduled to occur (e.g. the active tab, or `nullptr` if none).
+  //
+  // Neither pointer is retained beyond the call.
+  void OnResultChanged(content::WebContents* initiator_web_contents,
+                       content::WebContents* target_web_contents,
                        const AutocompleteResult& result);
 
   // Returns whether the prefetch started or not.
@@ -198,17 +208,17 @@ class SearchPrefetchService : public KeyedService,
   }
 
   // Considers if this prefetch is worth starting, and if so, starts a prefetch
-  // for |match|. |index| is the location within the omnibox drop down.
-  // |web_contents| represents the active WebContents this prefetch is started
-  // which can be nullptr in case no active WebContents is present.
-  // |navigation_predictor| indicates the omnibox event type that
-  // indicated a likely navigation. Returns whether or not a prefetch was
-  // started.
+  // for `match`. `index` is the location within the omnibox drop down.
+  // `initiator_web_contents` and `target_web_contents` follow the same
+  // convention as `OnResultChanged()`. `navigation_predictor` indicates the
+  // omnibox event type that indicated a likely navigation. Returns whether or
+  // not a prefetch was started.
   bool OnNavigationLikely(
       size_t index,
       const AutocompleteMatch& match,
       omnibox::mojom::NavigationPredictor navigation_predictor,
-      content::WebContents* web_contents);
+      content::WebContents* initiator_web_contents,
+      content::WebContents* target_web_contents);
 
   // Fires all timers.
   void FireAllExpiryTimerForTesting();

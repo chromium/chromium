@@ -1947,13 +1947,17 @@ void SearchboxHandler::OnNavigationLikely(
   if (auto* search_prefetch_service =
           SearchPrefetchServiceFactory::GetForProfile(profile_)) {
     search_prefetch_service->OnNavigationLikely(
-        line, *match, navigation_predictor, web_contents_);
+        line, *match, navigation_predictor,
+        /*initiator_web_contents=*/web_contents_.get(),
+        /*target_web_contents=*/nullptr);
   }
 
   if (SearchPreloadService* search_preload_service =
           SearchPreloadServiceFactory::GetForProfile(profile_)) {
     search_preload_service->OnNavigationLikely(
-        line, *match, navigation_predictor, web_contents_);
+        line, *match, navigation_predictor,
+        /*initiator_web_contents=*/web_contents_.get(),
+        /*target_web_contents=*/nullptr);
   }
 }
 
@@ -2126,13 +2130,17 @@ void SearchboxHandler::OnResultChanged(AutocompleteController* controller,
       if (SearchPrefetchService* search_prefetch_service =
               SearchPrefetchServiceFactory::GetForProfile(profile_)) {
         search_prefetch_service->OnResultChanged(
-            web_contents_, autocomplete_controller()->result());
+            /*initiator_web_contents=*/web_contents_.get(),
+            /*target_web_contents=*/nullptr,
+            autocomplete_controller()->result());
       }
 
       if (SearchPreloadService* search_preload_service =
               SearchPreloadServiceFactory::GetForProfile(profile_)) {
         search_preload_service->OnAutocompleteResultChanged(
-            web_contents_, autocomplete_controller()->result());
+            /*initiator_web_contents=*/web_contents_.get(),
+            /*target_web_contents=*/nullptr,
+            autocomplete_controller()->result());
       }
     }
   }
