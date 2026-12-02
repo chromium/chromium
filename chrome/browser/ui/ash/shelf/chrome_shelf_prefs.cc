@@ -658,7 +658,9 @@ void ChromeShelfPrefs::SetPinPosition(
     CHECK_NE(app_id_after, app_id_before, base::NotFatalUntil::M162);
     syncer::StringOrdinal position =
         syncable_service->GetPinPosition(app_id_after);
-    CHECK(position.IsValid(), base::NotFatalUntil::M162);
+    // TODO(crbug.com/588903119): CHECK-exclusion: Convert to a CHECK once we
+    // are confident it won't be triggered.
+    DCHECK(position.IsValid());
     if (!position.IsValid()) {
       LOG(ERROR) << "Sync pin position was not found for " << app_id_after;
       continue;
