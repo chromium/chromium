@@ -10,6 +10,7 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/test/bind.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/prefs/incognito_mode_prefs.h"
@@ -95,6 +96,8 @@ class TestReadingListPageHandlerTest : public ChromeRenderViewHostTestHarness {
 
     web_contents_ = content::WebContents::Create(
         content::WebContents::CreateParams(profile()));
+    ON_CALL(mock_browser_window_, OpenURL(testing::_, testing::_))
+        .WillByDefault(testing::Return(web_contents_.get()));
     webui::SetBrowserWindowInterface(web_contents_.get(),
                                      &mock_browser_window_);
     test_web_ui_ = std::make_unique<content::TestWebUI>();
@@ -302,6 +305,70 @@ TEST_F(TestReadingListPageHandlerTest, OpenURLNotInReadingList) {
       {std::make_pair(GURL(kTabUrl3), kTabName3),
        std::make_pair(GURL(kTabUrl1), kTabName1)},
       /* expected_read_data= */ {});
+}
+
+TEST_F(TestReadingListPageHandlerTest, OpenURLDestroysHandler) {
+  base::HistogramTester histogram_tester;
+  base::UserActionTester user_action_tester;
+
+  EXPECT_CALL(*mock_browser_window(), OpenURL(testing::_, testing::_))
+      .WillOnce([&](const content::OpenURLParams&,
+                    base::OnceCallback<void(content::NavigationHandle&)>) {
+        handler_.reset();
+        test_web_ui_.reset();
+        return web_contents_.get();
+      });
+
+  handler()->OpenURL(GURL(kTabUrl3), GetClickModifiers());
+
+  EXPECT_FALSE(handler());
+  EXPECT_EQ(
+      1, user_action_tester.GetActionCount("SidePanel.ReadingList.Navigation"));
+  EXPECT_EQ(1, user_action_tester.GetActionCount(
+                   "DesktopReadingList.Navigation.FromUnreadList"));
+  EXPECT_EQ(0, user_action_tester.GetActionCount(
+                   "DesktopReadingList.Navigation.FromReadList"));
+  histogram_tester.ExpectTotalCount("Bookmarks.LaunchLocation", 1);
+  histogram_tester.ExpectTotalCount("Bookmarks.UsageCountPerProfileType", 1);
+
+  // Expect `ItemsChanged()` to be called four times from the two
+  // `AddOrReplaceEntry()` calls in `SetUp()`.
+  EXPECT_CALL(page_, ItemsChanged(testing::_)).Times(4);
+  // Expect `CurrentPageActionButtonStateChanged()` to be called once.
+  EXPECT_CALL(page_, CurrentPageActionButtonStateChanged(testing::_)).Times(1);
+}
+
+TEST_F(TestReadingListPageHandlerTest, OpenURLReturnsNull) {
+  base::HistogramTester histogram_tester;
+  base::UserActionTester user_action_tester;
+
+  EXPECT_CALL(*mock_browser_window(), OpenURL(testing::_, testing::_))
+      .WillOnce(testing::Return(nullptr))
+      .WillOnce([&](const content::OpenURLParams&,
+                    base::OnceCallback<void(content::NavigationHandle&)>) {
+        handler_.reset();
+        test_web_ui_.reset();
+        return nullptr;
+      });
+
+  handler()->OpenURL(GURL(kTabUrl3), GetClickModifiers());
+  handler()->OpenURL(GURL(kTabUrl3), GetClickModifiers());
+
+  EXPECT_FALSE(handler());
+  EXPECT_EQ(
+      0, user_action_tester.GetActionCount("SidePanel.ReadingList.Navigation"));
+  EXPECT_EQ(0, user_action_tester.GetActionCount(
+                   "DesktopReadingList.Navigation.FromUnreadList"));
+  EXPECT_EQ(0, user_action_tester.GetActionCount(
+                   "DesktopReadingList.Navigation.FromReadList"));
+  histogram_tester.ExpectTotalCount("Bookmarks.LaunchLocation", 0);
+  histogram_tester.ExpectTotalCount("Bookmarks.UsageCountPerProfileType", 0);
+
+  // Expect `ItemsChanged()` to be called four times from the two
+  // `AddOrReplaceEntry()` calls in `SetUp()`.
+  EXPECT_CALL(page_, ItemsChanged(testing::_)).Times(4);
+  // Expect `CurrentPageActionButtonStateChanged()` to be called once.
+  EXPECT_CALL(page_, CurrentPageActionButtonStateChanged(testing::_)).Times(1);
 }
 
 TEST_F(TestReadingListPageHandlerTest, UpdateReadStatus) {

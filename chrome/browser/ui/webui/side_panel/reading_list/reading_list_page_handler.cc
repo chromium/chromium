@@ -205,17 +205,24 @@ void ReadingListPageHandler::OpenURL(
   if (!browser_window_interface) {
     return;
   }
-  browser_window_interface->OpenURL(params,
-                                    /*navigation_handle_callback=*/{});
 
-  base::RecordAction(base::UserMetricsAction(
-      entry->IsRead() ? "DesktopReadingList.Navigation.FromReadList"
-                      : "DesktopReadingList.Navigation.FromUnreadList"));
-  base::RecordAction(
-      base::UserMetricsAction("SidePanel.ReadingList.Navigation"));
-  RecordBookmarkLaunch(
-      BookmarkLaunchLocation::kSidePanelPendingList,
-      profile_metrics::GetBrowserProfileType(Profile::FromWebUI(web_ui_)));
+  // Opening a URL may synchronously close the side panel and destroy `this`.
+  // Capture the metric parameters before calling `OpenURL()` so `this`,
+  // `web_ui_`, and `entry` are not accessed afterward.
+  const bool is_read = entry->IsRead();
+  const profile_metrics::BrowserProfileType profile_type =
+      profile_metrics::GetBrowserProfileType(Profile::FromWebUI(web_ui_));
+
+  if (browser_window_interface->OpenURL(params,
+                                        /*navigation_handle_callback=*/{})) {
+    base::RecordAction(base::UserMetricsAction(
+        is_read ? "DesktopReadingList.Navigation.FromReadList"
+                : "DesktopReadingList.Navigation.FromUnreadList"));
+    base::RecordAction(
+        base::UserMetricsAction("SidePanel.ReadingList.Navigation"));
+    RecordBookmarkLaunch(BookmarkLaunchLocation::kSidePanelPendingList,
+                         profile_type);
+  }
 }
 
 void ReadingListPageHandler::UpdateReadStatus(const GURL& url, bool read) {
