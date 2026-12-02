@@ -325,25 +325,6 @@ InputMethodAuraLinux::CommitResult InputMethodAuraLinux::MaybeCommitResult(
   return CommitResult::kSuccess;
 }
 
-bool InputMethodAuraLinux::UpdateCompositionIfTextSelected() {
-  TextInputClient* client = GetTextInputClient();
-  if (!client || IsTextInputTypeNone()) {
-    return false;
-  }
-  // In the special case where (1) there is no composition and (2) there is a
-  // non-empty selection, calling SetCompositionText should delete the
-  // selection, even when the call would otherwise be considered redundant.
-  // For example, calling SetCompositionText('') when there is no composition
-  // seems like it would have no effect, but it does if there is a non-empty
-  // selection, so we make sure it is called in such cases. See b/223500609.
-  if (!client->HasCompositionText() && composition_.text.empty() &&
-      selection_range_.IsValid() && !selection_range_.is_empty()) {
-    client->SetCompositionText(composition_);
-    return true;
-  }
-  return false;
-}
-
 bool InputMethodAuraLinux::UpdateCompositionIfChanged(bool text_committed) {
   TextInputClient* client = GetTextInputClient();
   bool update_composition =
@@ -643,9 +624,7 @@ void InputMethodAuraLinux::OnPreeditUpdate(
     }
     ime_filtered_key_event_dispatched_ = true;
   }
-  if (!UpdateCompositionIfTextSelected()) {
-    UpdateCompositionIfChanged(last_commit_result_ == CommitResult::kSuccess);
-  }
+  UpdateCompositionIfChanged(last_commit_result_ == CommitResult::kSuccess);
   if (composition_.text.empty()) {
     composition_changed_ = false;
   }
