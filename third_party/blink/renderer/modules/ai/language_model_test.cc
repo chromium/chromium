@@ -4,18 +4,23 @@
 
 #include "third_party/blink/renderer/modules/ai/language_model.h"
 
+#include <memory>
 #include <optional>
 
 #include "base/notreached.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
+#include "base/values.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/ai/ai_language_model.mojom-blink.h"
 #include "third_party/blink/public/mojom/ai/ai_manager.mojom-blink-test-utils.h"
+#include "third_party/blink/public/mojom/ai/model_streaming_responder.mojom-blink.h"
 #include "third_party/blink/public/platform/browser_interface_broker_proxy.h"
+#include "third_party/blink/public/platform/web_v8_value_converter.h"
+#include "third_party/blink/renderer/bindings/core/v8/native_value_traits_impl.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_tester.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_value.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_testing.h"
@@ -35,6 +40,8 @@
 #include "third_party/blink/renderer/bindings/modules/v8/v8_union_language_model_message_value.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_union_language_model_prompt.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_union_languagemodelmessagecontentsequence_string.h"
+#include "third_party/blink/renderer/core/dom/abort_controller.h"
+#include "third_party/blink/renderer/core/dom/abort_signal.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/frame/web_feature.h"
@@ -44,11 +51,13 @@
 #include "third_party/blink/renderer/core/inspector/console_message_storage.h"
 #include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/core/streams/readable_stream.h"
+#include "third_party/blink/renderer/modules/ai/language_model_tool_call.h"
 #include "third_party/blink/renderer/platform/bindings/exception_code.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/graphics/unaccelerated_static_bitmap_image.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
+#include "third_party/blink/renderer/platform/testing/testing_platform_support.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
 #include "third_party/skia/include/core/SkSurface.h"
@@ -72,6 +81,8 @@ class MockAILanguageModel : public mojom::blink::AILanguageModel {
     call_count_++;
     if (reset_client_on_call_) {
       pending_responder.reset();
+    } else if (hold_responders_) {
+      held_responders_.emplace_back(std::move(pending_responder));
     } else {
       mojo::Remote<mojom::blink::ModelStreamingResponder> responder(
           std::move(pending_responder));
@@ -121,6 +132,10 @@ class MockAILanguageModel : public mojom::blink::AILanguageModel {
       last_thinking_effort_;
   int call_count_ = 0;
   bool reset_client_on_call_ = false;
+  // When set, Prompt() keeps its responder in `held_responders_`, in call
+  // order, instead of replying, so that tests can script each response.
+  bool hold_responders_ = false;
+  Vector<mojo::Remote<mojom::blink::ModelStreamingResponder>> held_responders_;
   // When set, Fork() creates `forked_model_` and reports this info for it.
   mojom::blink::AILanguageModelInstanceInfoPtr fork_info_;
   std::unique_ptr<MockAILanguageModel> forked_model_;
@@ -172,6 +187,58 @@ class MockAIManager : public mojom::blink::AIManagerInterceptorForTesting {
   mojo::Receiver<mojom::blink::AIManager> receiver_{this};
 };
 
+namespace {
+
+// Converts any value to an empty object. The converters otherwise available to
+// unit tests do not support the dictionaries that hold tool call arguments.
+class EmptyObjectV8ValueConverter : public WebV8ValueConverter {
+ public:
+  void SetDateAllowed(bool val) override {}
+  void SetRegExpAllowed(bool val) override {}
+  v8::Local<v8::Value> ToV8Value(base::ValueView value,
+                                 v8::Local<v8::Context> context) override {
+    return v8::Object::New(v8::Isolate::GetCurrent());
+  }
+  std::unique_ptr<base::Value> FromV8Value(
+      v8::Local<v8::Value> value,
+      v8::Local<v8::Context> context) override {
+    return nullptr;
+  }
+};
+
+// Lets tool calls received from the model be converted to script values.
+class ToolCallTestingPlatform : public TestingPlatformSupport {
+ public:
+  std::unique_ptr<WebV8ValueConverter> CreateWebV8ValueConverter() override {
+    return std::make_unique<EmptyObjectV8ValueConverter>();
+  }
+};
+
+Vector<mojom::blink::ToolCallPtr> MakeToolCalls(const String& call_id) {
+  Vector<mojom::blink::ToolCallPtr> tool_calls;
+  tool_calls.push_back(
+      mojom::blink::ToolCall::New(call_id, "get_weather", base::DictValue()));
+  return tool_calls;
+}
+
+// Describes each item of a prompt() result that is a message content sequence:
+// the call id for a tool call, and the type (e.g. "text") for anything else.
+Vector<String> DescribePromptResult(ScriptState* script_state,
+                                    const ScriptValue& result) {
+  Vector<String> description;
+  for (const auto& content :
+       NativeValueTraits<IDLSequence<LanguageModelMessageContent>>::NativeValue(
+           script_state->GetIsolate(), result.V8Value(), ASSERT_NO_EXCEPTION)) {
+    description.push_back(
+        content->value()->IsLanguageModelToolCall()
+            ? content->value()->GetAsLanguageModelToolCall()->callId()
+            : content->type().AsString());
+  }
+  return description;
+}
+
+}  // namespace
+
 class LanguageModelTest : public testing::Test {
  public:
   LanguageModel* CreateLanguageModel(
@@ -215,6 +282,40 @@ class LanguageModelTest : public testing::Test {
     HeapVector<Member<LanguageModelMessage>> messages;
     messages.push_back(message);
     return MakeGarbageCollected<V8LanguageModelPrompt>(messages);
+  }
+
+  // Creates a session that expects tool call outputs. Its prompt() requests
+  // are left for the test to answer via `mock_remote_->held_responders_`.
+  LanguageModel* CreateToolUseLanguageModel(ExecutionContext* context) {
+    auto info = mojom::blink::AILanguageModelInstanceInfo::New();
+    info->output_types = Vector<mojom::blink::AILanguageModelPromptType>{
+        mojom::blink::AILanguageModelPromptType::kText,
+        mojom::blink::AILanguageModelPromptType::kToolCall};
+    LanguageModel* language_model =
+        CreateLanguageModel(context, std::move(info));
+    mock_remote_->hold_responders_ = true;
+    return language_model;
+  }
+
+  // Calls prompt() and waits for the request to reach `mock_remote_`, which
+  // appends the request's responder to `held_responders_`.
+  ScriptPromise<V8LanguageModelPromptResult> StartPrompt(
+      ScriptState* script_state,
+      LanguageModel* language_model,
+      AbortSignal* signal = nullptr) {
+    auto* options = LanguageModelPromptOptions::Create();
+    if (signal) {
+      options->setSignal(signal);
+    }
+    const wtf_size_t responder_count =
+        mock_remote_->held_responders_.size() + 1;
+    auto promise =
+        language_model->prompt(script_state, CreateStringPrompt("Hello"),
+                               options, ASSERT_NO_EXCEPTION);
+    EXPECT_TRUE(base::test::RunUntil([&]() {
+      return mock_remote_->held_responders_.size() == responder_count;
+    }));
+    return promise;
   }
 
  protected:
@@ -576,6 +677,126 @@ TEST_F(LanguageModelTest,
   EXPECT_TRUE(tester.Value().V8Value()->IsArray());
   auto array = tester.Value().V8Value().As<v8::Array>();
   EXPECT_EQ(array->Length(), 1u);
+}
+
+// Tool calls received by a prompt() request that then fails must not be
+// returned by a later request on the same session.
+TEST_F(LanguageModelTest, PromptDoesNotReturnToolCallsOfFailedRequest) {
+  ScopedTestingPlatformSupport<ToolCallTestingPlatform> platform;
+  ScopedAIPromptAPIToolUseForTest scoped_tool_use(true);
+  V8TestingScope scope;
+  ScriptState* script_state = scope.GetScriptState();
+  LanguageModel* language_model =
+      CreateToolUseLanguageModel(scope.GetExecutionContext());
+
+  auto failed_promise = StartPrompt(script_state, language_model);
+  mock_remote_->held_responders_[0]->OnToolCalls(MakeToolCalls("stale_call"));
+  mock_remote_->held_responders_[0]->OnError(
+      mojom::blink::ModelStreamingResponseStatus::kErrorGenericFailure,
+      /*quota_error_info=*/nullptr);
+  ScriptPromiseTester failed_tester(script_state, failed_promise);
+  failed_tester.WaitUntilSettled();
+  EXPECT_TRUE(failed_tester.IsRejected());
+
+  auto promise = StartPrompt(script_state, language_model);
+  mock_remote_->held_responders_[1]->OnStreaming("Hello response");
+  mock_remote_->held_responders_[1]->OnCompletion(nullptr);
+  ScriptPromiseTester tester(script_state, promise);
+  tester.WaitUntilSettled();
+  ASSERT_TRUE(tester.IsFulfilled());
+  EXPECT_EQ(DescribePromptResult(script_state, tester.Value()),
+            Vector<String>({"text"}));
+}
+
+// Tool calls received by a prompt() request that is then aborted must not be
+// returned by a later request on the same session.
+TEST_F(LanguageModelTest, PromptDoesNotReturnToolCallsOfAbortedRequest) {
+  ScopedTestingPlatformSupport<ToolCallTestingPlatform> platform;
+  ScopedAIPromptAPIToolUseForTest scoped_tool_use(true);
+  V8TestingScope scope;
+  ScriptState* script_state = scope.GetScriptState();
+  LanguageModel* language_model =
+      CreateToolUseLanguageModel(scope.GetExecutionContext());
+
+  auto* controller = AbortController::Create(script_state);
+  auto aborted_promise =
+      StartPrompt(script_state, language_model, controller->signal());
+  mock_remote_->held_responders_[0]->OnToolCalls(MakeToolCalls("stale_call"));
+  // Make sure the tool call is received before the request is aborted.
+  mock_remote_->held_responders_[0].FlushForTesting();
+  controller->abort(script_state);
+  ScriptPromiseTester aborted_tester(script_state, aborted_promise);
+  aborted_tester.WaitUntilSettled();
+  EXPECT_TRUE(aborted_tester.IsRejected());
+
+  auto promise = StartPrompt(script_state, language_model);
+  mock_remote_->held_responders_[1]->OnStreaming("Hello response");
+  mock_remote_->held_responders_[1]->OnCompletion(nullptr);
+  ScriptPromiseTester tester(script_state, promise);
+  tester.WaitUntilSettled();
+  ASSERT_TRUE(tester.IsFulfilled());
+  EXPECT_EQ(DescribePromptResult(script_state, tester.Value()),
+            Vector<String>({"text"}));
+}
+
+// Tool calls are only returned by the prompt() request that received them,
+// including when requests on the same session overlap.
+TEST_F(LanguageModelTest, PromptToolCallsAreScopedToRequest) {
+  ScopedTestingPlatformSupport<ToolCallTestingPlatform> platform;
+  ScopedAIPromptAPIToolUseForTest scoped_tool_use(true);
+  V8TestingScope scope;
+  ScriptState* script_state = scope.GetScriptState();
+  LanguageModel* language_model =
+      CreateToolUseLanguageModel(scope.GetExecutionContext());
+
+  auto first_promise = StartPrompt(script_state, language_model);
+  auto second_promise = StartPrompt(script_state, language_model);
+
+  // The first request receives a tool call, then the second request completes
+  // while the first is still in progress.
+  mock_remote_->held_responders_[0]->OnToolCalls(MakeToolCalls("first_call"));
+  mock_remote_->held_responders_[0].FlushForTesting();
+  mock_remote_->held_responders_[1]->OnStreaming("Hello response");
+  mock_remote_->held_responders_[1]->OnCompletion(nullptr);
+  ScriptPromiseTester second_tester(script_state, second_promise);
+  second_tester.WaitUntilSettled();
+  ASSERT_TRUE(second_tester.IsFulfilled());
+  EXPECT_EQ(DescribePromptResult(script_state, second_tester.Value()),
+            Vector<String>({"text"}));
+
+  mock_remote_->held_responders_[0]->OnCompletion(nullptr);
+  ScriptPromiseTester first_tester(script_state, first_promise);
+  first_tester.WaitUntilSettled();
+  ASSERT_TRUE(first_tester.IsFulfilled());
+  EXPECT_EQ(DescribePromptResult(script_state, first_tester.Value()),
+            Vector<String>({"first_call"}));
+}
+
+// Sessions without kToolCall in output_types ignore OnToolCalls safely,
+// including non-text configurations such as kThought.
+TEST_F(LanguageModelTest, PromptIgnoresToolCallsWithoutToolCallOutputType) {
+  ScopedTestingPlatformSupport<ToolCallTestingPlatform> platform;
+  ScopedAIPromptAPIToolUseForTest scoped_tool_use(true);
+  V8TestingScope scope;
+  ScriptState* script_state = scope.GetScriptState();
+
+  auto info = mojom::blink::AILanguageModelInstanceInfo::New();
+  info->output_types = Vector<mojom::blink::AILanguageModelPromptType>{
+      mojom::blink::AILanguageModelPromptType::kText,
+      mojom::blink::AILanguageModelPromptType::kThought};
+  LanguageModel* language_model =
+      CreateLanguageModel(scope.GetExecutionContext(), std::move(info));
+  mock_remote_->hold_responders_ = true;
+
+  auto promise = StartPrompt(script_state, language_model);
+  mock_remote_->held_responders_[0]->OnToolCalls(MakeToolCalls("ignored_call"));
+  mock_remote_->held_responders_[0]->OnStreaming("Hello response");
+  mock_remote_->held_responders_[0]->OnCompletion(nullptr);
+  ScriptPromiseTester tester(script_state, promise);
+  tester.WaitUntilSettled();
+  ASSERT_TRUE(tester.IsFulfilled());
+  EXPECT_EQ(DescribePromptResult(script_state, tester.Value()),
+            Vector<String>({"text"}));
 }
 
 TEST_F(LanguageModelTest, SamplingModeTakesPrecedenceOverLegacyParams) {

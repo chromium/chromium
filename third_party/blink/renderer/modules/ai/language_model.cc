@@ -466,6 +466,28 @@ String GetSchemaForInput(
 
 }  // namespace
 
+// Tool calls accumulated for a single prompt() call and owned by its responder
+// callbacks so failed, aborted, or overlapping requests cannot leak tool calls
+// across turns.
+class LanguageModelPromptToolCalls final
+    : public GarbageCollected<LanguageModelPromptToolCalls> {
+ public:
+  void OnToolCalls(Vector<mojom::blink::ToolCallPtr> tool_calls) {
+    for (auto& tool_call : tool_calls) {
+      tool_calls_.push_back(std::move(tool_call));
+    }
+  }
+
+  const Vector<mojom::blink::ToolCallPtr>& tool_calls() const {
+    return tool_calls_;
+  }
+
+  void Trace(Visitor*) const {}
+
+ private:
+  Vector<mojom::blink::ToolCallPtr> tool_calls_;
+};
+
 // static
 mojom::blink::AILanguageModelPromptRole LanguageModel::ConvertRoleToMojo(
     V8LanguageModelMessageRole role) {
@@ -779,14 +801,26 @@ ScriptPromise<V8LanguageModelPromptResult> LanguageModel::prompt(
     thinking_effort = ConvertThinkingEffortToMojo(options->thinkingEffort());
   }
 
-  // Use WrapPersistent() to make sure LanguageModel is not garbage collected
-  // during the response.
+  LanguageModelPromptToolCalls* prompt_tool_calls = nullptr;
+  base::RepeatingCallback<void(Vector<mojom::blink::ToolCallPtr>)>
+      tool_call_callback;
+  if (info_ && info_->output_types &&
+      info_->output_types->Contains(
+          mojom::blink::AILanguageModelPromptType::kToolCall)) {
+    prompt_tool_calls = MakeGarbageCollected<LanguageModelPromptToolCalls>();
+    tool_call_callback =
+        BindRepeating(&LanguageModelPromptToolCalls::OnToolCalls,
+                      WrapPersistent(prompt_tool_calls));
+  }
+
+  // Use WrapPersistent() to make sure LanguageModel and per-request state are
+  // not garbage collected during the response.
   auto pending_remote = CreateModelExecutionResponder(
       script_state, options->getSignalOr(nullptr), task_runner_,
       AIMetrics::AISessionType::kLanguageModel,
       BindOnce(&LanguageModel::ResolvePromiseOnComplete, WrapPersistent(this),
-               WrapPersistent(resolver)),
-      BindRepeating(&LanguageModel::HandleToolCalls, WrapPersistent(this)),
+               WrapPersistent(resolver), WrapPersistent(prompt_tool_calls)),
+      std::move(tool_call_callback),
       BindRepeating(&LanguageModel::OnContextOverflow, WrapPersistent(this)),
       BindOnce(&RejectPromiseOnError<V8LanguageModelPromptResult>,
                WrapPersistent(resolver)),
@@ -1106,6 +1140,7 @@ void LanguageModel::destroy(ScriptState* script_state,
 
 void LanguageModel::ResolvePromiseOnComplete(
     ScriptPromiseResolver<V8LanguageModelPromptResult>* resolver,
+    LanguageModelPromptToolCalls* prompt_tool_calls,
     const String& response,
     mojom::blink::ModelExecutionContextInfoPtr context_info) {
   bool has_non_text_output =
@@ -1128,11 +1163,10 @@ void LanguageModel::ResolvePromiseOnComplete(
           MakeGarbageCollected<V8LanguageModelMessageValue>(response));
       messages.push_back(text_content);
     }
-    if (!pending_tool_calls_.empty()) {
+    if (prompt_tool_calls && !prompt_tool_calls->tool_calls().empty()) {
       ExceptionState exception_state(script_state->GetIsolate());
       messages.append_range(ConvertMojoToolCallsToMessages(
-          script_state, pending_tool_calls_, exception_state));
-      pending_tool_calls_.clear();
+          script_state, prompt_tool_calls->tool_calls(), exception_state));
       if (exception_state.HadException()) {
         resolver->Reject();
         return;
@@ -1144,13 +1178,6 @@ void LanguageModel::ResolvePromiseOnComplete(
     resolver->Resolve(response);
   }
   OnResponseComplete(std::move(context_info));
-}
-
-void LanguageModel::HandleToolCalls(
-    Vector<mojom::blink::ToolCallPtr> tool_calls) {
-  for (auto& tool_call : tool_calls) {
-    pending_tool_calls_.push_back(std::move(tool_call));
-  }
 }
 
 void LanguageModel::OnResponseComplete(

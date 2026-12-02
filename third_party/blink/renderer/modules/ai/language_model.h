@@ -37,6 +37,8 @@
 
 namespace blink {
 
+class LanguageModelPromptToolCalls;
+
 // The class that represents a `LanguageModel` object.
 class MODULES_EXPORT LanguageModel final : public EventTarget,
                                            public ExecutionContextClient {
@@ -147,9 +149,9 @@ class MODULES_EXPORT LanguageModel final : public EventTarget,
  private:
   void ResolvePromiseOnComplete(
       ScriptPromiseResolver<V8LanguageModelPromptResult>* resolver,
+      LanguageModelPromptToolCalls* prompt_tool_calls,
       const String& response,
       mojom::blink::ModelExecutionContextInfoPtr context_info);
-  void HandleToolCalls(Vector<mojom::blink::ToolCallPtr> tool_calls);
   void OnResponseComplete(
       mojom::blink::ModelExecutionContextInfoPtr context_info);
   void OnContextOverflow();
@@ -193,8 +195,6 @@ class MODULES_EXPORT LanguageModel final : public EventTarget,
   HeapMojoRemote<mojom::blink::AILanguageModel> language_model_remote_;
   // Info about the language model's supported types and instance state.
   blink::mojom::blink::AILanguageModelInstanceInfoPtr info_;
-  // Tool calls from the current response, populated by HandleToolCalls.
-  Vector<mojom::blink::ToolCallPtr> pending_tool_calls_;
   // Whether the session has any context, including pending requests.
   bool has_context_ = false;
   // Whether this session has already logged the non balanced sampling warning.
