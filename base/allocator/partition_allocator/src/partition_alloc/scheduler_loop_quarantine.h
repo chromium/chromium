@@ -223,9 +223,6 @@ class SchedulerLoopQuarantineBranch {
     }
     return branch_capacity_in_bytes_.load(std::memory_order_relaxed);
   }
-  // After shrinking the capacity, this branch may need to `Purge()` to meet the
-  // requirement.
-  void SetCapacityInBytes(size_t capacity_in_bytes);
 
   void Quarantine(Traits::QuarantineUnit unit) PA_LOCKS_EXCLUDED(lock_);
 

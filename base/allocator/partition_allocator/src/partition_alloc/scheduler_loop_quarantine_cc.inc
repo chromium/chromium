@@ -195,14 +195,6 @@ template <bool thread_bound,
           QuarantineTarget quarantine_target,
           typename Traits>
 void SchedulerLoopQuarantineBranch<thread_bound, quarantine_target, Traits>::
-    SetCapacityInBytes(size_t capacity_in_bytes) {
-  branch_capacity_in_bytes_.store(capacity_in_bytes, std::memory_order_relaxed);
-}
-
-template <bool thread_bound,
-          QuarantineTarget quarantine_target,
-          typename Traits>
-void SchedulerLoopQuarantineBranch<thread_bound, quarantine_target, Traits>::
     Purge() {
   ScopedGuardIfNeeded<kThreadBound> guard(lock_);
   PurgeInternal(0);

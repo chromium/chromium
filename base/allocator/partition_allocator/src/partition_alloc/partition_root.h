@@ -370,7 +370,6 @@ class alignas(internal::kPartitionCachelineSize)
   // prevent deadlocks. Instead, `TryAcquire()`.
   internal::Lock thread_cache_construction_lock_;
 
-  size_t scheduler_loop_quarantine_branch_capacity_in_bytes_ = 0;
   internal::SchedulerLoopQuarantineRoot<
       internal::PartitionAllocQuarantineTraits>
       scheduler_loop_quarantine_root_;
