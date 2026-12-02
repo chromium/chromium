@@ -6,7 +6,6 @@ package org.chromium.chrome.browser.history;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
@@ -22,6 +21,7 @@ import android.view.View;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import org.jni_zero.JniUniquePtr;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Rule;
@@ -1103,35 +1103,42 @@ public class HistoryAdapterTest {
         // Ensure the app ID passed from BrowsingHistoryBridge is stored in the item
         // object, and later gets passed down when marking the item for removal.
         BrowsingHistoryBridgeJni.setInstanceForTesting(mBrowsingHistoryBridgeJni);
+        doAnswer(inv -> JniUniquePtr.createForTesting(1L))
+                .when(mBrowsingHistoryBridgeJni)
+                .init(any(), any());
         BrowsingHistoryBridge browsingHistoryBridge = new BrowsingHistoryBridge(mProfile);
-        HistoryContentManager contentManager = Mockito.mock(HistoryContentManager.class);
-        HistoryAdapter adapter =
-                new HistoryAdapter(
-                        contentManager,
-                        browsingHistoryBridge,
-                        mHistorySyncPromoCoordinator,
-                        /* shouldClusterByDomain= */ false);
-        browsingHistoryBridge.setObserver(adapter);
+        try {
+            HistoryContentManager contentManager = Mockito.mock(HistoryContentManager.class);
+            HistoryAdapter adapter =
+                    new HistoryAdapter(
+                            contentManager,
+                            browsingHistoryBridge,
+                            mHistorySyncPromoCoordinator,
+                            /* shouldClusterByDomain= */ false);
+            browsingHistoryBridge.setObserver(adapter);
 
-        List<HistoryItem> items = new ArrayList<>();
-        List<GURL> urls = List.of(GURL.emptyGURL());
-        List<long[]> timestampsList = List.of(new long[0]);
-        String appId = "org.chromium.dino.Trex";
-        BrowsingHistoryBridge.createHistoryItemAndAddToList(
-                items,
-                GURL.emptyGURL(),
-                "domain.com",
-                "title",
-                appId,
-                0,
-                urls,
-                timestampsList,
-                false,
-                false,
-                /* criticalActions= */ List.of());
-        browsingHistoryBridge.onQueryHistoryComplete(items, false);
+            List<HistoryItem> items = new ArrayList<>();
+            List<GURL> urls = List.of(GURL.emptyGURL());
+            List<long[]> timestampsList = List.of(new long[0]);
+            String appId = "org.chromium.dino.Trex";
+            BrowsingHistoryBridge.createHistoryItemAndAddToList(
+                    items,
+                    GURL.emptyGURL(),
+                    "domain.com",
+                    "title",
+                    appId,
+                    0,
+                    urls,
+                    timestampsList,
+                    false,
+                    false,
+                    /* criticalActions= */ List.of());
+            browsingHistoryBridge.onQueryHistoryComplete(items, false);
 
-        adapter.markItemForRemoval(items.get(0));
-        verify(mBrowsingHistoryBridgeJni).markItemForRemoval(anyLong(), any(), eq(appId), any());
+            adapter.markItemForRemoval(items.get(0));
+            verify(mBrowsingHistoryBridgeJni).markItemForRemoval(any(), any(), eq(appId), any());
+        } finally {
+            browsingHistoryBridge.destroy();
+        }
     }
 }

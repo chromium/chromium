@@ -33,7 +33,7 @@ class BrowsingHistoryBridge : public ProfileBasedBrowsingHistoryDriver {
   BrowsingHistoryBridge(const BrowsingHistoryBridge&) = delete;
   BrowsingHistoryBridge& operator=(const BrowsingHistoryBridge&) = delete;
 
-  void Destroy();
+  ~BrowsingHistoryBridge() override;
 
   // Queries history matching `query` and the given filters. `begin_time_ms`
   // (inclusive) and `end_time_ms` (exclusive) restrict the visit time in
@@ -105,8 +105,6 @@ class BrowsingHistoryBridge : public ProfileBasedBrowsingHistoryDriver {
   Profile* GetProfile() override;
 
  private:
-  ~BrowsingHistoryBridge() override;
-
   std::unique_ptr<history::BrowsingHistoryService> browsing_history_service_;
   base::android::ScopedJavaGlobalRef<jobject> j_history_service_obj_;
   base::android::ScopedJavaGlobalRef<jobject> j_query_result_obj_;

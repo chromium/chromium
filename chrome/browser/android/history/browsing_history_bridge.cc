@@ -33,6 +33,7 @@
 #include "components/sync_device_info/device_info_tracker.h"
 #include "components/url_formatter/url_formatter.h"
 #include "third_party/jni_zero/default_conversions.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/android/gurl_android.h"
 
 using history::BrowsingHistoryService;
@@ -144,10 +145,6 @@ BrowsingHistoryBridge::BrowsingHistoryBridge(JNIEnv* env,
 }
 
 BrowsingHistoryBridge::~BrowsingHistoryBridge() = default;
-
-void BrowsingHistoryBridge::Destroy() {
-  delete this;
-}
 
 void BrowsingHistoryBridge::QueryHistory(
     JNIEnv* env,
@@ -393,11 +390,11 @@ void BrowsingHistoryBridge::GetPageTitleForUrl(
       tracker_ptr);
 }
 
-static int64_t JNI_BrowsingHistoryBridge_Init(JNIEnv* env,
-                                              const JavaRef<jobject>& obj,
-                                              Profile* profile) {
-  BrowsingHistoryBridge* bridge = new BrowsingHistoryBridge(env, obj, profile);
-  return reinterpret_cast<intptr_t>(bridge);
+static jni_zero::JniUniquePtr<BrowsingHistoryBridge>
+JNI_BrowsingHistoryBridge_Init(JNIEnv* env,
+                               const JavaRef<jobject>& obj,
+                               Profile* profile) {
+  return jni_zero::MakeUnique<BrowsingHistoryBridge>(env, obj, profile);
 }
 
 static void JNI_BrowsingHistoryBridge_GetPageTitleForUrl(

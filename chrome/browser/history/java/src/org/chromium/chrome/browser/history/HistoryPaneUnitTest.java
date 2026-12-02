@@ -8,8 +8,10 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 
+import org.jni_zero.JniUniquePtr;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -129,6 +131,9 @@ public class HistoryPaneUnitTest {
         doReturn(mProfile).when(mProfileProvider).getOriginalProfile();
         mProfileProviderSupplier.set(mProfileProvider);
         BrowsingHistoryBridgeJni.setInstanceForTesting(mBrowsingHistoryBridgeNatives);
+        doAnswer(inv -> JniUniquePtr.createForTesting(1L))
+                .when(mBrowsingHistoryBridgeNatives)
+                .init(any(), any());
         doReturn(mPrefService).when(mUserPrefsNatives).get(any());
         UserPrefsJni.setInstanceForTesting(mUserPrefsNatives);
         LargeIconBridgeJni.setInstanceForTesting(mLargeIconBridgeNatives);
