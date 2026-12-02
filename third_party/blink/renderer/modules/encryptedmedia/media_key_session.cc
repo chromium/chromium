@@ -149,6 +149,22 @@ static void ThrowAlreadyInitialized(ExceptionState& exception_state) {
                                     "The session is already initialized.");
 }
 
+static void ThrowInvalidContext(ExceptionState& exception_state) {
+  exception_state.ThrowDOMException(DOMExceptionCode::kInvalidStateError,
+                                    "The context provided is invalid.");
+}
+
+// Returns true if |script_state| has a valid V8 context whose ExecutionContext
+// is not destroyed. A MediaKeySession wrapper can live in a detached realm
+// (e.g. a removed iframe); promises created there can never settle.
+static bool IsValidScriptState(ScriptState* script_state) {
+  if (!script_state->ContextIsValid()) {
+    return false;
+  }
+  ExecutionContext* execution_context = ExecutionContext::From(script_state);
+  return execution_context && !execution_context->IsContextDestroyed();
+}
+
 // A class holding a pending action.
 class MediaKeySession::PendingAction final
     : public GarbageCollected<MediaKeySession::PendingAction> {
@@ -496,6 +512,13 @@ ScriptPromise<IDLUndefined> MediaKeySession::generateRequest(
   DVLOG(MEDIA_KEY_SESSION_LOG_LEVEL)
       << __func__ << "(" << this << ") " << init_data_type_string;
 
+  // Reject early if the receiver wrapper's realm is invalid or destroyed so we
+  // do not send work to the CDM for a promise that can never settle.
+  if (!IsValidScriptState(script_state)) {
+    ThrowInvalidContext(exception_state);
+    return EmptyPromise();
+  }
+
   // From https://w3c.github.io/encrypted-media/#generateRequest:
   // Generates a request based on the initData. When this method is invoked,
   // the user agent must run the following steps:
@@ -619,6 +642,11 @@ ScriptPromise<IDLBoolean> MediaKeySession::load(
     ExceptionState& exception_state) {
   DVLOG(MEDIA_KEY_SESSION_LOG_LEVEL)
       << __func__ << "(" << this << ") " << session_id;
+
+  if (!IsValidScriptState(script_state)) {
+    ThrowInvalidContext(exception_state);
+    return EmptyPromise();
+  }
 
   // From https://w3c.github.io/encrypted-media/#load:
   // Loads the data stored for the specified session into this object. When
@@ -763,6 +791,11 @@ ScriptPromise<IDLUndefined> MediaKeySession::update(
     ExceptionState& exception_state) {
   DVLOG(MEDIA_KEY_SESSION_LOG_LEVEL) << __func__ << "(" << this << ")";
 
+  if (!IsValidScriptState(script_state)) {
+    ThrowInvalidContext(exception_state);
+    return EmptyPromise();
+  }
+
   // From https://w3c.github.io/encrypted-media/#update:
   // Provides messages, including licenses, to the CDM. When this method is
   // invoked, the user agent must run the following steps:
@@ -828,6 +861,11 @@ ScriptPromise<IDLUndefined> MediaKeySession::close(
     ExceptionState& exception_state) {
   DVLOG(MEDIA_KEY_SESSION_LOG_LEVEL) << __func__ << "(" << this << ")";
 
+  if (!IsValidScriptState(script_state)) {
+    ThrowInvalidContext(exception_state);
+    return EmptyPromise();
+  }
+
   // From https://w3c.github.io/encrypted-media/#close:
   // Indicates that the application no longer needs the session and the CDM
   // should release any resources associated with the session and close it.
@@ -884,6 +922,11 @@ ScriptPromise<IDLUndefined> MediaKeySession::remove(
     ScriptState* script_state,
     ExceptionState& exception_state) {
   DVLOG(MEDIA_KEY_SESSION_LOG_LEVEL) << __func__ << "(" << this << ")";
+
+  if (!IsValidScriptState(script_state)) {
+    ThrowInvalidContext(exception_state);
+    return EmptyPromise();
+  }
 
   // From https://w3c.github.io/encrypted-media/#remove:
   // Removes stored session data associated with this object. When this
