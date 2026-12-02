@@ -6,7 +6,7 @@ import("//build/config/android/rules.gni")
 import("//build/config/python.gni")
 
 template("mustache_pass") {
-  action_foreach(target_name) {
+  python_action_foreach(target_name) {
     forward_variables_from(invoker, TESTONLY_AND_VISIBILITY + [ "deps" ])
     sources = invoker.inputs
 
@@ -19,7 +19,7 @@ template("mustache_pass") {
       inputs += [ invoker.delta_config_file ]
     }
 
-    script = "//chrome/android/webapk/shell_apk/mustache_pass.py"
+    python_binary = "//chrome/android/webapk/shell_apk:mustache_pass"
 
     outputs = [ "${invoker.output_dir}/{{source_file_part}}" ]
 

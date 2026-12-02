@@ -8,6 +8,10 @@ import("current_version/current_version.gni")
 import("generate_manifest_for_upload_outputs.gni")
 import("mustache_pass.gni")
 
+python_binary("mustache_pass") {
+  script = "mustache_pass.py"
+}
+
 h2o_junit_manifest_output =
     "${target_gen_dir}/junit_manifest/AndroidManifest.xml"
 
