@@ -99,6 +99,7 @@ public class BottomBarEducationCoordinator
     private final Supplier<@Nullable Profile> mProfileSupplier;
 
     private @Nullable AnchoredPopupWindow mPopupWindow;
+    private @Nullable RectProvider mBubbleRectProvider;
     private View.@Nullable OnTouchListener mTouchInterceptor;
     private boolean mPendingOutsideTap;
     private @Nullable PropertyModel mScrimModel;
@@ -312,10 +313,13 @@ public class BottomBarEducationCoordinator
     }
 
     private void dismissBubblePopup() {
-        AnchoredPopupWindow p = mPopupWindow;
+        AnchoredPopupWindow popupWindow = mPopupWindow;
         mPopupWindow = null;
+        RectProvider rectProvider = mBubbleRectProvider;
+        mBubbleRectProvider = null;
         mPendingOutsideTap = false;
-        if (p != null) p.dismiss();
+        if (rectProvider != null) rectProvider.stopObserving();
+        if (popupWindow != null) popupWindow.dismiss();
     }
 
     static boolean shouldUseGeminiVariant(boolean geminiFocusedParam, @Nullable View glicButton) {
@@ -457,54 +461,8 @@ public class BottomBarEducationCoordinator
         // Determine the horizontal anchor target. For the default variant, the bubble and its
         // arrow point to the center of the bottom bar. For the Gemini-focused variant, they
         // point to the Gemini (GLIC) button.
-        final View arrowTarget = selectAnchorTarget(geminiFocused, glicButton, mBottomBarView);
-
-        final int anchorGapPx =
-                mContext.getResources()
-                        .getDimensionPixelSize(R.dimen.bottom_bar_education_bubble_anchor_gap);
-        RectProvider rectProvider =
-                new RectProvider() {
-                    private final View.OnLayoutChangeListener mListener =
-                            (_, _, _, _, _, _, _, _, _) -> notifyRectChanged();
-
-                    @Override
-                    public void startObserving(Observer observer) {
-                        super.startObserving(observer);
-                        if (mControlContainer != null) {
-                            mControlContainer.addOnLayoutChangeListener(mListener);
-                        }
-                        mBottomBarView.addOnLayoutChangeListener(mListener);
-                    }
-
-                    @Override
-                    public void stopObserving() {
-                        if (mControlContainer != null) {
-                            mControlContainer.removeOnLayoutChangeListener(mListener);
-                        }
-                        mBottomBarView.removeOnLayoutChangeListener(mListener);
-                        super.stopObserving();
-                    }
-
-                    @Override
-                    public Rect getRect() {
-                        int[] bottomLoc = new int[2];
-                        mBottomBarView.getLocationInWindow(bottomLoc);
-                        int bottom = bottomLoc[1] + mBottomBarView.getHeight();
-                        int top =
-                                computeBubbleAnchorTop(
-                                        mBrowserControlsVisibilityManager.getControlsPosition(),
-                                        mBottomBarView,
-                                        mControlContainer);
-
-                        int[] targetLoc = new int[2];
-                        if (arrowTarget != null) {
-                            arrowTarget.getLocationInWindow(targetLoc);
-                        }
-                        int targetCenterX =
-                                arrowTarget != null ? targetLoc[0] + arrowTarget.getWidth() / 2 : 0;
-                        return new Rect(targetCenterX, top - anchorGapPx, targetCenterX, bottom);
-                    }
-                };
+        View arrowTarget = selectAnchorTarget(geminiFocused, glicButton, mBottomBarView);
+        RectProvider rectProvider = createBubbleRectProvider(bubbleView, arrowTarget);
 
         ArrowBubbleDrawable arrow = new ArrowBubbleDrawable(mContext, /* isRoundBubble= */ false);
         arrow.setShowArrow(true);
@@ -553,6 +511,7 @@ public class BottomBarEducationCoordinator
                     return true;
                 };
 
+        mBubbleRectProvider = rectProvider;
         mPopupWindow =
                 new AnchoredPopupWindow.Builder(
                                 mContext, rootView, arrow, () -> bubbleView, rectProvider)
@@ -586,7 +545,7 @@ public class BottomBarEducationCoordinator
                                         : mContext.getResources().getDisplayMetrics().widthPixels)
                         .build();
         mPopupWindow.show();
-        if (!mPopupWindow.isShowing()) {
+        if (!mPopupWindow.isShowing() || !isPopupAttachedToWindowManager(bubbleView)) {
             dismiss();
             return;
         }
@@ -598,6 +557,106 @@ public class BottomBarEducationCoordinator
                             : EducationOnboardingType.DEFAULT_BUBBLE;
             BottomBarMetrics.recordEducationOnboardingEvent(
                     mActiveBubbleOnboardingType, EducationOnboardingEvent.SHOWN);
+        }
+    }
+
+    /**
+     * Returns whether {@code bubbleView}'s popup decor view is attached to {@code WindowManager}.
+     * Android assigns the decor view's {@code ViewRootImpl} parent after {@code WindowManager}
+     * accepts the window and clears it on removal, so a null parent catches a swallowed {@code
+     * BadTokenException} without waiting for the first layout pass.
+     */
+    private static boolean isPopupAttachedToWindowManager(View bubbleView) {
+        return bubbleView.getRootView().getParent() != null;
+    }
+
+    /**
+     * Returns a {@link RectProvider} that tracks anchor layout changes for the education bubble.
+     */
+    private RectProvider createBubbleRectProvider(View bubbleView, @Nullable View arrowTarget) {
+        int anchorGapPx =
+                mContext.getResources()
+                        .getDimensionPixelSize(R.dimen.bottom_bar_education_bubble_anchor_gap);
+        return new BubbleRectProvider(bubbleView, arrowTarget, anchorGapPx);
+    }
+
+    /**
+     * Tracks anchor layout changes for the education bubble while its popup decor view is attached
+     * to {@code WindowManager}.
+     */
+    // TODO(crbug.com/592623940): Move the BadTokenException teardown, observer cleanup on failed
+    // show/dismiss, and unattached-popup update guard into AnchoredPopupWindow and
+    // ChromePopupWindow, then drop this workaround and mBubbleRectProvider.
+    private class BubbleRectProvider extends RectProvider implements View.OnLayoutChangeListener {
+        private final View mBubbleView;
+        private final @Nullable View mArrowTarget;
+        private final int mAnchorGapPx;
+
+        BubbleRectProvider(View bubbleView, @Nullable View arrowTarget, int anchorGapPx) {
+            mBubbleView = bubbleView;
+            mArrowTarget = arrowTarget;
+            mAnchorGapPx = anchorGapPx;
+        }
+
+        @Override
+        public void startObserving(Observer observer) {
+            super.startObserving(observer);
+            if (mControlContainer != null) {
+                mControlContainer.addOnLayoutChangeListener(this);
+            }
+            mBottomBarView.addOnLayoutChangeListener(this);
+        }
+
+        @Override
+        public void stopObserving() {
+            if (mControlContainer != null) {
+                mControlContainer.removeOnLayoutChangeListener(this);
+            }
+            mBottomBarView.removeOnLayoutChangeListener(this);
+            super.stopObserving();
+        }
+
+        @Override
+        public void onLayoutChange(
+                View view,
+                int left,
+                int top,
+                int right,
+                int bottom,
+                int oldLeft,
+                int oldTop,
+                int oldRight,
+                int oldBottom) {
+            if (!isPopupAttachedToWindowManager(mBubbleView)) {
+                stopObserving();
+                PostTask.postTask(
+                        TaskTraits.UI_DEFAULT,
+                        () -> {
+                            if (mBubbleRectProvider == this) dismiss();
+                        });
+                return;
+            }
+            notifyRectChanged();
+        }
+
+        @Override
+        public Rect getRect() {
+            int[] bottomLoc = new int[2];
+            mBottomBarView.getLocationInWindow(bottomLoc);
+            int bottom = bottomLoc[1] + mBottomBarView.getHeight();
+            int top =
+                    computeBubbleAnchorTop(
+                            mBrowserControlsVisibilityManager.getControlsPosition(),
+                            mBottomBarView,
+                            mControlContainer);
+
+            int[] targetLoc = new int[2];
+            if (mArrowTarget != null) {
+                mArrowTarget.getLocationInWindow(targetLoc);
+            }
+            int targetCenterX =
+                    mArrowTarget != null ? targetLoc[0] + mArrowTarget.getWidth() / 2 : 0;
+            return new Rect(targetCenterX, top - mAnchorGapPx, targetCenterX, bottom);
         }
     }
 

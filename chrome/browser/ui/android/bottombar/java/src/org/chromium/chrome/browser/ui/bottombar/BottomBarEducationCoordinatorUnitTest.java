@@ -28,6 +28,7 @@ import android.text.style.ClickableSpan;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 
@@ -47,6 +48,7 @@ import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowSystemClock;
 
 import org.chromium.base.Callback;
+import org.chromium.base.ResettersForTesting;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
@@ -76,8 +78,13 @@ import org.chromium.components.feature_engagement.Tracker;
 import org.chromium.ui.accessibility.AccessibilityState;
 import org.chromium.ui.accessibility.FakeAccessibilityStateDelegate;
 import org.chromium.ui.base.TestActivity;
+import org.chromium.ui.widget.AnchoredPopupWindow;
+import org.chromium.ui.widget.ChromePopupWindow;
+import org.chromium.ui.widget.UiWidgetFactory;
 
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 
 /** Unit tests for {@link BottomBarEducationCoordinator}. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -1655,6 +1662,159 @@ public class BottomBarEducationCoordinatorUnitTest {
 
         assertNotNull(mCoordinator.getCurrentTooltipForTesting());
         assertFalse(isBubbleShowing());
+    }
+
+    @Test
+    public void testBubbleLayoutChange_WhenPopupWindowAttached_UpdatesPopup() {
+        int[] updateCount = {0};
+        installPopupWindowUpdateCounter(updateCount);
+        setupForShow();
+        triggerShow();
+        assertTrue(isBubbleShowing());
+        updateCount[0] = 0;
+
+        mBottomBarView.layout(0, 10, 1080, 210);
+
+        assertTrue(isBubbleShowing());
+        assertEquals(1, updateCount[0]);
+        verify(mScrimManager, never()).hideScrim(any(), anyBoolean());
+    }
+
+    @Test
+    public void testShowBubble_WhenBadTokenExceptionOccurs_TearsDownScrimAndListeners() {
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords(
+                                "Android.BottomBar.Education.Onboarding.DefaultBubble.Event")
+                        .build();
+        setupForShow();
+        List<View.OnLayoutChangeListener> addedListeners = new ArrayList<>();
+        List<View.OnLayoutChangeListener> activeListeners = new ArrayList<>();
+        setCoordinatorWithTrackingControlContainer(addedListeners, activeListeners);
+        installBadTokenPopupWindowFactory();
+
+        triggerShow();
+
+        assertFalse(isBubbleShowing());
+        verify(mScrimManager).hideScrim(any(), anyBoolean());
+        assertEquals(BrowserControlsState.BOTH, mVisibilityDelegate.get().intValue());
+        verify(mTracker).dismissed(FeatureConstants.ANDROID_BOTTOM_BAR_EDUCATION);
+        assertEquals(1, addedListeners.size());
+        assertTrue(activeListeners.isEmpty());
+        watcher.assertExpected();
+    }
+
+    @Test
+    public void testBubbleLayoutChange_WhenPopupWindowDetached_DismissesWithoutCrash() {
+        setupForShow();
+        triggerShow();
+        assertTrue(isBubbleShowing());
+
+        View bubbleView = mCoordinator.getBubbleViewForTesting();
+        WindowManager windowManager =
+                (WindowManager) mActivity.getSystemService(Context.WINDOW_SERVICE);
+        windowManager.removeViewImmediate(bubbleView.getRootView());
+        assertNull(bubbleView.getRootView().getParent());
+
+        mBottomBarView.layout(0, 10, 1080, 210);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        assertFalse(isBubbleShowing());
+        verify(mScrimManager).hideScrim(any(), anyBoolean());
+        assertEquals(BrowserControlsState.BOTH, mVisibilityDelegate.get().intValue());
+        verify(mTracker).dismissed(FeatureConstants.ANDROID_BOTTOM_BAR_EDUCATION);
+    }
+
+    @Test
+    public void testShowBubble_WhenPopupFailsToShow_RemovesLayoutListeners() {
+        setupForShow();
+        List<View.OnLayoutChangeListener> addedListeners = new ArrayList<>();
+        List<View.OnLayoutChangeListener> activeListeners = new ArrayList<>();
+        setCoordinatorWithTrackingControlContainer(addedListeners, activeListeners);
+        AnchoredPopupWindow.setShowHookForTesting(() -> {});
+
+        triggerShow();
+
+        assertFalse(isBubbleShowing());
+        assertEquals(1, addedListeners.size());
+        assertTrue(activeListeners.isEmpty());
+    }
+
+    private void setCoordinatorWithTrackingControlContainer(
+            List<View.OnLayoutChangeListener> addedListeners,
+            List<View.OnLayoutChangeListener> activeListeners) {
+        FrameLayout trackingControlContainer =
+                new FrameLayout(mContext) {
+                    @Override
+                    public void addOnLayoutChangeListener(OnLayoutChangeListener listener) {
+                        addedListeners.add(listener);
+                        activeListeners.add(listener);
+                        super.addOnLayoutChangeListener(listener);
+                    }
+
+                    @Override
+                    public void removeOnLayoutChangeListener(OnLayoutChangeListener listener) {
+                        activeListeners.remove(listener);
+                        super.removeOnLayoutChangeListener(listener);
+                    }
+                };
+        mCoordinator =
+                new BottomBarEducationCoordinator(
+                        mScrimManager,
+                        mVisibilityManager,
+                        trackingControlContainer,
+                        (View) mBottomBarView.getParent(),
+                        mBottomBarView,
+                        () -> mProfile);
+    }
+
+    private void installBadTokenPopupWindowFactory() {
+        UiWidgetFactory originalFactory = UiWidgetFactory.getInstance();
+        UiWidgetFactory.setInstance(
+                new UiWidgetFactory() {
+                    @Override
+                    public ChromePopupWindow createPopupWindow(Context context) {
+                        return new ChromePopupWindow(context) {
+                            private boolean mShowing;
+
+                            @Override
+                            public void showAtLocation(View parent, int gravity, int x, int y) {
+                                mShowing = true;
+                                throw new WindowManager.BadTokenException("bad token");
+                            }
+
+                            @Override
+                            public boolean isShowing() {
+                                return mShowing;
+                            }
+
+                            @Override
+                            public void dismiss() {
+                                mShowing = false;
+                                super.dismiss();
+                            }
+                        };
+                    }
+                });
+        ResettersForTesting.register(() -> UiWidgetFactory.setInstance(originalFactory));
+    }
+
+    private void installPopupWindowUpdateCounter(int[] updateCount) {
+        UiWidgetFactory originalFactory = UiWidgetFactory.getInstance();
+        UiWidgetFactory.setInstance(
+                new UiWidgetFactory() {
+                    @Override
+                    public ChromePopupWindow createPopupWindow(Context context) {
+                        return new ChromePopupWindow(context) {
+                            @Override
+                            public void update(int x, int y, int width, int height) {
+                                super.update(x, y, width, height);
+                                updateCount[0]++;
+                            }
+                        };
+                    }
+                });
+        ResettersForTesting.register(() -> UiWidgetFactory.setInstance(originalFactory));
     }
 
     private static @DefaultPinState int readPinState() {
