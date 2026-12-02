@@ -6,6 +6,7 @@ package org.chromium.chrome.browser.touch_to_fill;
 
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
+import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 
 import static com.google.common.truth.Truth.assertThat;
@@ -16,6 +17,7 @@ import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 
 import static org.chromium.base.ThreadUtils.runOnUiThreadBlocking;
+import static org.chromium.base.test.transit.ViewFinder.waitForView;
 import static org.chromium.base.test.util.CriteriaHelper.pollUiThread;
 import static org.chromium.chrome.browser.autofill.AutofillTestHelper.singleMouseClickView;
 import static org.chromium.ui.test.util.DeviceRestriction.RESTRICTION_TYPE_NON_AUTO;
@@ -462,8 +464,7 @@ public class TouchToFillPasswordManagerIntegrationTest {
         // Device' button.
         runOnUiThreadBlocking(() -> sheetSupport.setSheetState(SheetState.FULL, false));
 
-        pollUiThread(() -> getMorePasskeysItem() != null);
-        TouchCommon.singleClickView(getMorePasskeysItem());
+        waitForView(withId(R.id.more_passkeys_label)).click();
         waitForEvent(mMockBridge).onShowMorePasskeysSelected();
         verify(mMockBridge, never()).onDismissed();
         verify(mMockBridge, never()).onCredentialSelected(any());
@@ -483,10 +484,6 @@ public class TouchToFillPasswordManagerIntegrationTest {
         return mActivityTestRule
                 .getActivity()
                 .findViewById(R.id.touch_to_fill_sheet_use_passkeys_other_device);
-    }
-
-    private TextView getMorePasskeysItem() {
-        return mActivityTestRule.getActivity().findViewById(R.id.more_passkeys_label);
     }
 
     public static <T> T waitForEvent(T mock) {
