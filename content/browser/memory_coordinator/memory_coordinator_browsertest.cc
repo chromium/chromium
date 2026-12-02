@@ -168,14 +168,14 @@ IN_PROC_BROWSER_TEST_F(MemoryCoordinatorBrowserTest, ChildProcessRegistration) {
       base::MemoryConsumerTraits::ReleaseMemoryDataAccess::kReads,
       base::MemoryConsumerTraits::InformationRetention::kLossless,
       base::MemoryConsumerTraits::ExecutionType::kSynchronous,
-      base::MemoryConsumerTraits::ReleaseGCReferences::kYes);
+      base::MemoryConsumerTraits::MemoryType::kV8Heap);
 
   base::MemoryConsumerTraits traits_b(
       base::MemoryConsumerTraits::EstimatedMemoryUsage::kLarge,
       base::MemoryConsumerTraits::ReleaseMemoryDataAccess::kReads,
       base::MemoryConsumerTraits::InformationRetention::kLossless,
       base::MemoryConsumerTraits::ExecutionType::kSynchronous,
-      base::MemoryConsumerTraits::ReleaseGCReferences::kYes);
+      base::MemoryConsumerTraits::MemoryType::kV8Heap);
 
   std::unique_ptr<ChildConsumerClient> consumer_a =
       RegisterChildConsumer("ConsumerA", traits_a);
@@ -214,7 +214,7 @@ IN_PROC_BROWSER_TEST_F(MemoryCoordinatorBrowserTest, ChildProcessRegistration) {
     run_loop.Run();
   }
 
-  // 3. Notify both consumers using a shared trait (ReleaseGCReferences::kYes).
+  // 3. Notify both consumers using a shared trait (MemoryType::kV8Heap).
   {
     base::RunLoop run_loop;
     base::RepeatingClosure barrier =
@@ -231,8 +231,8 @@ IN_PROC_BROWSER_TEST_F(MemoryCoordinatorBrowserTest, ChildProcessRegistration) {
         [](uint32_t consumer_id, std::string_view consumer_name,
            base::MemoryConsumerTraits traits, ProcessType process_type,
            ChildProcessId child_process_id) {
-          return traits.release_gc_references ==
-                 base::MemoryConsumerTraits::ReleaseGCReferences::kYes;
+          return traits.memory_type ==
+                 base::MemoryConsumerTraits::MemoryType::kV8Heap;
         },
         /*memory_limit=*/base::MemoryLimit::FromPercent(25),
         /*release_memory=*/false);
@@ -252,7 +252,7 @@ IN_PROC_BROWSER_TEST_F(MemoryCoordinatorBrowserTest,
       base::MemoryConsumerTraits::ReleaseMemoryDataAccess::kReads,
       base::MemoryConsumerTraits::InformationRetention::kLossless,
       base::MemoryConsumerTraits::ExecutionType::kSynchronous,
-      base::MemoryConsumerTraits::ReleaseGCReferences::kYes);
+      base::MemoryConsumerTraits::MemoryType::kV8Heap);
 
   base::RegisteredMockMemoryConsumer consumer("Consumer", traits);
 
@@ -310,7 +310,7 @@ IN_PROC_BROWSER_TEST_F(MemoryCoordinatorBrowserTest,
       base::MemoryConsumerTraits::ReleaseMemoryDataAccess::kReads,
       base::MemoryConsumerTraits::InformationRetention::kLossless,
       base::MemoryConsumerTraits::ExecutionType::kSynchronous,
-      base::MemoryConsumerTraits::ReleaseGCReferences::kYes);
+      base::MemoryConsumerTraits::MemoryType::kV8Heap);
 
   content::test::ScopedMemoryLimitOverride override("Consumer2");
   override.SetLimit(base::MemoryLimit::FromPercent(20));
@@ -334,7 +334,7 @@ IN_PROC_BROWSER_TEST_F(MemoryCoordinatorBrowserTest,
       base::MemoryConsumerTraits::ReleaseMemoryDataAccess::kReads,
       base::MemoryConsumerTraits::InformationRetention::kLossless,
       base::MemoryConsumerTraits::ExecutionType::kSynchronous,
-      base::MemoryConsumerTraits::ReleaseGCReferences::kYes);
+      base::MemoryConsumerTraits::MemoryType::kV8Heap);
 
   base::RegisteredMockMemoryConsumer consumer1("Consumer1", traits);
   base::RegisteredMockMemoryConsumer consumer2("Consumer2", traits);

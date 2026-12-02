@@ -43,38 +43,37 @@ base::MemoryConsumerTraits TraitsFromJava(int32_t packed) {
   const auto recreate_memory_cost =
       static_cast<base::MemoryConsumerTraits::RecreateMemoryCost>(
           (packed >> 11) & 0x3);
-  const auto release_gc_references =
-      static_cast<base::MemoryConsumerTraits::ReleaseGCReferences>(
-          (packed >> 13) & 0x1);
+  const auto memory_type =
+      static_cast<base::MemoryConsumerTraits::MemoryType>((packed >> 13) & 0x7);
   const auto garbage_collects_v8_heap =
       static_cast<base::MemoryConsumerTraits::GarbageCollectsV8Heap>(
-          (packed >> 14) & 0x1);
+          (packed >> 16) & 0x1);
   const auto is_stateful =
-      static_cast<base::MemoryConsumerTraits::IsStateful>((packed >> 15) & 0x1);
+      static_cast<base::MemoryConsumerTraits::IsStateful>((packed >> 17) & 0x1);
   const auto release_memory_cpu_cost =
       static_cast<base::MemoryConsumerTraits::ReleaseMemoryCpuCost>(
-          (packed >> 16) & 0x3);
+          (packed >> 18) & 0x3);
   const auto recovery_behavior =
-      static_cast<base::MemoryConsumerTraits::RecoveryBehavior>((packed >> 18) &
+      static_cast<base::MemoryConsumerTraits::RecoveryBehavior>((packed >> 20) &
                                                                 0x3);
   const auto affected_by_backgrounding =
       static_cast<base::MemoryConsumerTraits::AffectedByBackgrounding>(
-          (packed >> 20) & 0x3);
+          (packed >> 22) & 0x3);
   const auto affected_by_memory_pressure =
       static_cast<base::MemoryConsumerTraits::AffectedByMemoryPressure>(
-          (packed >> 22) & 0x1);
+          (packed >> 24) & 0x1);
 
   if (consumer_type == base::MemoryConsumerTraits::ConsumerType::kPassive) {
     return base::MemoryConsumerTraits(
-        consumer_type, supports_memory_limit, in_process, release_gc_references,
+        consumer_type, supports_memory_limit, in_process, memory_type,
         affected_by_backgrounding, affected_by_memory_pressure);
   }
 
   return base::MemoryConsumerTraits(
       estimated_memory_usage, release_memory_data_access, information_retention,
       execution_type, supports_memory_limit, in_process, recreate_memory_cost,
-      release_gc_references, garbage_collects_v8_heap, is_stateful,
-      recovery_behavior, release_memory_cpu_cost, affected_by_backgrounding,
+      memory_type, garbage_collects_v8_heap, is_stateful, recovery_behavior,
+      release_memory_cpu_cost, affected_by_backgrounding,
       affected_by_memory_pressure);
 }
 // LINT.ThenChange(//base/android/java/src/org/chromium/base/memory_coordinator/MemoryConsumerTraits.java)

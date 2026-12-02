@@ -19,7 +19,7 @@ public final class MemoryConsumerTraits {
     private final @SupportsMemoryLimit int mSupportsMemoryLimit;
     private final @InProcess int mInProcess;
     private final @RecreateMemoryCost int mRecreateMemoryCost;
-    private final @ReleaseGCReferences int mReleaseGCReferences;
+    private final @MemoryType int mMemoryType;
     private final @GarbageCollectsV8Heap int mGarbageCollectsV8Heap;
     private final @IsStateful int mIsStateful;
     private final @RecoveryBehavior int mRecoveryBehavior;
@@ -36,7 +36,7 @@ public final class MemoryConsumerTraits {
             @SupportsMemoryLimit int supportsMemoryLimit,
             @InProcess int inProcess,
             @RecreateMemoryCost int recreateMemoryCost,
-            @ReleaseGCReferences int releaseGCReferences,
+            @MemoryType int memoryType,
             @GarbageCollectsV8Heap int garbageCollectsV8Heap,
             @IsStateful int isStateful,
             @RecoveryBehavior int recoveryBehavior,
@@ -51,7 +51,7 @@ public final class MemoryConsumerTraits {
         mSupportsMemoryLimit = supportsMemoryLimit;
         mInProcess = inProcess;
         mRecreateMemoryCost = recreateMemoryCost;
-        mReleaseGCReferences = releaseGCReferences;
+        mMemoryType = memoryType;
         mGarbageCollectsV8Heap = garbageCollectsV8Heap;
         mIsStateful = isStateful;
         mRecoveryBehavior = recoveryBehavior;
@@ -65,7 +65,7 @@ public final class MemoryConsumerTraits {
         return createPassive(
                 SupportsMemoryLimit.YES,
                 InProcess.NA,
-                ReleaseGCReferences.NO,
+                MemoryType.JAVA_HEAP,
                 AffectedByBackgrounding.NO,
                 AffectedByMemoryPressure.YES);
     }
@@ -74,7 +74,7 @@ public final class MemoryConsumerTraits {
     public static MemoryConsumerTraits createPassive(
             @SupportsMemoryLimit int supportsMemoryLimit,
             @InProcess int inProcess,
-            @ReleaseGCReferences int releaseGCReferences,
+            @MemoryType int memoryType,
             @AffectedByBackgrounding int affectedByBackgrounding,
             @AffectedByMemoryPressure int affectedByMemoryPressure) {
         assert affectedByBackgrounding != AffectedByBackgrounding.NO
@@ -90,7 +90,7 @@ public final class MemoryConsumerTraits {
                 supportsMemoryLimit,
                 inProcess,
                 RecreateMemoryCost.NA,
-                releaseGCReferences,
+                memoryType,
                 GarbageCollectsV8Heap.NO,
                 IsStateful.YES,
                 RecoveryBehavior.NA,
@@ -109,13 +109,13 @@ public final class MemoryConsumerTraits {
                 | ((mSupportsMemoryLimit & 0x1) << 8)
                 | ((mInProcess & 0x3) << 9)
                 | ((mRecreateMemoryCost & 0x3) << 11)
-                | ((mReleaseGCReferences & 0x1) << 13)
-                | ((mGarbageCollectsV8Heap & 0x1) << 14)
-                | ((mIsStateful & 0x1) << 15)
-                | ((mReleaseMemoryCpuCost & 0x3) << 16)
-                | ((mRecoveryBehavior & 0x3) << 18)
-                | ((mAffectedByBackgrounding & 0x3) << 20)
-                | ((mAffectedByMemoryPressure & 0x1) << 22);
+                | ((mMemoryType & 0x7) << 13)
+                | ((mGarbageCollectsV8Heap & 0x1) << 16)
+                | ((mIsStateful & 0x1) << 17)
+                | ((mReleaseMemoryCpuCost & 0x3) << 18)
+                | ((mRecoveryBehavior & 0x3) << 20)
+                | ((mAffectedByBackgrounding & 0x3) << 22)
+                | ((mAffectedByMemoryPressure & 0x1) << 24);
     }
 
     // LINT.ThenChange(//base/memory_coordinator/memory_consumer_android.cc)
@@ -152,8 +152,8 @@ public final class MemoryConsumerTraits {
         return mRecreateMemoryCost;
     }
 
-    public @ReleaseGCReferences int getReleaseGCReferences() {
-        return mReleaseGCReferences;
+    public @MemoryType int getMemoryType() {
+        return mMemoryType;
     }
 
     public @GarbageCollectsV8Heap int getGarbageCollectsV8Heap() {
@@ -193,7 +193,7 @@ public final class MemoryConsumerTraits {
                 && mSupportsMemoryLimit == other.mSupportsMemoryLimit
                 && mInProcess == other.mInProcess
                 && mRecreateMemoryCost == other.mRecreateMemoryCost
-                && mReleaseGCReferences == other.mReleaseGCReferences
+                && mMemoryType == other.mMemoryType
                 && mGarbageCollectsV8Heap == other.mGarbageCollectsV8Heap
                 && mIsStateful == other.mIsStateful
                 && mRecoveryBehavior == other.mRecoveryBehavior
@@ -226,8 +226,8 @@ public final class MemoryConsumerTraits {
                 + mInProcess
                 + ", recreateMemoryCost="
                 + mRecreateMemoryCost
-                + ", releaseGCReferences="
-                + mReleaseGCReferences
+                + ", memoryType="
+                + mMemoryType
                 + ", garbageCollectsV8Heap="
                 + mGarbageCollectsV8Heap
                 + ", isStateful="
@@ -253,7 +253,7 @@ public final class MemoryConsumerTraits {
         private @SupportsMemoryLimit int mSupportsMemoryLimit = SupportsMemoryLimit.YES;
         private @InProcess int mInProcess = InProcess.YES;
         private @RecreateMemoryCost int mRecreateMemoryCost = RecreateMemoryCost.NA;
-        private @ReleaseGCReferences int mReleaseGCReferences = ReleaseGCReferences.NO;
+        private @MemoryType int mMemoryType = MemoryType.JAVA_HEAP;
         private @GarbageCollectsV8Heap int mGarbageCollectsV8Heap = GarbageCollectsV8Heap.NO;
         private @IsStateful int mIsStateful = IsStateful.YES;
         private @RecoveryBehavior int mRecoveryBehavior = RecoveryBehavior.NONE;
@@ -288,8 +288,8 @@ public final class MemoryConsumerTraits {
             return this;
         }
 
-        public Builder setReleaseGCReferences(@ReleaseGCReferences int releaseGCReferences) {
-            mReleaseGCReferences = releaseGCReferences;
+        public Builder setMemoryType(@MemoryType int memoryType) {
+            mMemoryType = memoryType;
             return this;
         }
 
@@ -339,7 +339,7 @@ public final class MemoryConsumerTraits {
                     mSupportsMemoryLimit,
                     mInProcess,
                     mRecreateMemoryCost,
-                    mReleaseGCReferences,
+                    mMemoryType,
                     mGarbageCollectsV8Heap,
                     mIsStateful,
                     mRecoveryBehavior,

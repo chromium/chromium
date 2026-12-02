@@ -25,7 +25,7 @@ using ExecutionType = base::MemoryConsumerTraits::ExecutionType;
 using SupportsMemoryLimit = base::MemoryConsumerTraits::SupportsMemoryLimit;
 using InProcess = base::MemoryConsumerTraits::InProcess;
 using RecreateMemoryCost = base::MemoryConsumerTraits::RecreateMemoryCost;
-using ReleaseGCReferences = base::MemoryConsumerTraits::ReleaseGCReferences;
+using MemoryType = base::MemoryConsumerTraits::MemoryType;
 using GarbageCollectsV8Heap = base::MemoryConsumerTraits::GarbageCollectsV8Heap;
 using IsStateful = base::MemoryConsumerTraits::IsStateful;
 using RecoveryBehavior = base::MemoryConsumerTraits::RecoveryBehavior;
@@ -104,8 +104,7 @@ TEST_F(MemoryConsumerTraitsTest, EchoAllTraits) {
         GenerateValue<ReleaseMemoryDataAccess>(i),
         GenerateValue<InformationRetention>(i), GenerateValue<ExecutionType>(i),
         GenerateValue<SupportsMemoryLimit>(i), GenerateValue<InProcess>(i),
-        GenerateValue<RecreateMemoryCost>(i),
-        GenerateValue<ReleaseGCReferences>(i),
+        GenerateValue<RecreateMemoryCost>(i), GenerateValue<MemoryType>(i),
         GenerateValue<GarbageCollectsV8Heap>(i), GenerateValue<IsStateful>(i),
         GenerateValue<RecoveryBehavior>(i),
         GenerateValue<ReleaseMemoryCpuCost>(i),

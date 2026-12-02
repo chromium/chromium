@@ -38,6 +38,7 @@ public class MemoryConsumerTraitsTest {
         assertEquals(ExecutionType.SYNCHRONOUS, traits.getExecutionType());
         assertEquals(SupportsMemoryLimit.YES, traits.getSupportsMemoryLimit());
         assertEquals(InProcess.YES, traits.getInProcess());
+        assertEquals(MemoryType.JAVA_HEAP, traits.getMemoryType());
         assertEquals(IsStateful.YES, traits.getIsStateful());
         assertEquals(RecoveryBehavior.IMMEDIATE, traits.getRecoveryBehavior());
         assertEquals(ReleaseMemoryCpuCost.EXPENSIVE, traits.getReleaseMemoryCpuCost());
@@ -57,7 +58,7 @@ public class MemoryConsumerTraitsTest {
         assertEquals(ExecutionType.SYNCHRONOUS, passive.getExecutionType());
         assertEquals(SupportsMemoryLimit.YES, passive.getSupportsMemoryLimit());
         assertEquals(InProcess.NA, passive.getInProcess());
-        assertEquals(ReleaseGCReferences.NO, passive.getReleaseGCReferences());
+        assertEquals(MemoryType.JAVA_HEAP, passive.getMemoryType());
         assertEquals(RecoveryBehavior.NA, passive.getRecoveryBehavior());
         assertEquals(ReleaseMemoryCpuCost.NA, passive.getReleaseMemoryCpuCost());
         assertEquals(AffectedByBackgrounding.NO, passive.getAffectedByBackgrounding());
@@ -106,6 +107,7 @@ public class MemoryConsumerTraitsTest {
                                 ExecutionType.SYNCHRONOUS)
                         .setSupportsMemoryLimit(SupportsMemoryLimit.YES)
                         .setInProcess(InProcess.YES)
+                        .setMemoryType(MemoryType.UNMANAGED)
                         .setIsStateful(IsStateful.YES)
                         .setRecoveryBehavior(RecoveryBehavior.IMMEDIATE)
                         .setReleaseMemoryCpuCost(ReleaseMemoryCpuCost.EXPENSIVE)
@@ -122,12 +124,12 @@ public class MemoryConsumerTraitsTest {
         assertEquals(SupportsMemoryLimit.YES, (packed >> 8) & 0x1);
         assertEquals(InProcess.YES, (packed >> 9) & 0x3);
         assertEquals(RecreateMemoryCost.NA, (packed >> 11) & 0x3);
-        assertEquals(ReleaseGCReferences.NO, (packed >> 13) & 0x1);
-        assertEquals(GarbageCollectsV8Heap.NO, (packed >> 14) & 0x1);
-        assertEquals(IsStateful.YES, (packed >> 15) & 0x1);
-        assertEquals(ReleaseMemoryCpuCost.EXPENSIVE, (packed >> 16) & 0x3);
-        assertEquals(RecoveryBehavior.IMMEDIATE, (packed >> 18) & 0x3);
-        assertEquals(AffectedByBackgrounding.AFTER_MEDIUM_DELAY, (packed >> 20) & 0x3);
-        assertEquals(AffectedByMemoryPressure.NO, (packed >> 22) & 0x1);
+        assertEquals(MemoryType.UNMANAGED, (packed >> 13) & 0x7);
+        assertEquals(GarbageCollectsV8Heap.NO, (packed >> 16) & 0x1);
+        assertEquals(IsStateful.YES, (packed >> 17) & 0x1);
+        assertEquals(ReleaseMemoryCpuCost.EXPENSIVE, (packed >> 18) & 0x3);
+        assertEquals(RecoveryBehavior.IMMEDIATE, (packed >> 20) & 0x3);
+        assertEquals(AffectedByBackgrounding.AFTER_MEDIUM_DELAY, (packed >> 22) & 0x3);
+        assertEquals(AffectedByMemoryPressure.NO, (packed >> 24) & 0x1);
     }
 }

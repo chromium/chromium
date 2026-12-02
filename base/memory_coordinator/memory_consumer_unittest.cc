@@ -196,8 +196,8 @@ TEST(MemoryConsumerTraitsTest, PassiveConsumerTraitsValidation) {
   EXPECT_EQ(kDefaultPassive.supports_memory_limit,
             MemoryConsumerTraits::SupportsMemoryLimit::kYes);
   EXPECT_EQ(kDefaultPassive.in_process, MemoryConsumerTraits::InProcess::kNA);
-  EXPECT_EQ(kDefaultPassive.release_gc_references,
-            MemoryConsumerTraits::ReleaseGCReferences::kNo);
+  EXPECT_EQ(kDefaultPassive.memory_type,
+            MemoryConsumerTraits::MemoryType::kNativeHeap);
 
   // Non-customizable traits for passive should have default passive values
   EXPECT_EQ(kDefaultPassive.estimated_memory_usage,
@@ -228,14 +228,14 @@ TEST(MemoryConsumerTraitsTest, PassiveConsumerTraitsValidation) {
       MemoryConsumerTraits::ConsumerType::kPassive,
       MemoryConsumerTraits::SupportsMemoryLimit::kNo,
       MemoryConsumerTraits::InProcess::kYes,
-      MemoryConsumerTraits::ReleaseGCReferences::kYes);
+      MemoryConsumerTraits::MemoryType::kV8Heap);
   EXPECT_EQ(kCustomPassive.consumer_type,
             MemoryConsumerTraits::ConsumerType::kPassive);
   EXPECT_EQ(kCustomPassive.supports_memory_limit,
             MemoryConsumerTraits::SupportsMemoryLimit::kNo);
   EXPECT_EQ(kCustomPassive.in_process, MemoryConsumerTraits::InProcess::kYes);
-  EXPECT_EQ(kCustomPassive.release_gc_references,
-            MemoryConsumerTraits::ReleaseGCReferences::kYes);
+  EXPECT_EQ(kCustomPassive.memory_type,
+            MemoryConsumerTraits::MemoryType::kV8Heap);
 
   // Non-customizable traits should still be default passive values
   EXPECT_EQ(kCustomPassive.estimated_memory_usage,

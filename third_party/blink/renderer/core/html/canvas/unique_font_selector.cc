@@ -28,7 +28,7 @@ constexpr base::MemoryConsumerTraits kUniqueFontSelectorTraits{
     // Re-instantiating a Font from a description needs minimal CPU overhead.
     base::MemoryConsumerTraits::RecreateMemoryCost::kCheap,
     // Holds references managed by Blink Oilpan GC.
-    base::MemoryConsumerTraits::ReleaseGCReferences::kYes};
+    base::MemoryConsumerTraits::MemoryType::kV8Heap};
 
 constexpr char kMemoryConsumerName[] = "UniqueFontSelector";
 

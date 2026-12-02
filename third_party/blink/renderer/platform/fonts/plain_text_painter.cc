@@ -36,7 +36,7 @@ constexpr base::MemoryConsumerTraits kPlainTextPainterTraits{
     // Shaping is relatively cheap.
     base::MemoryConsumerTraits::RecreateMemoryCost::kCheap,
     // Holds references managed by Blink Oilpan GC.
-    base::MemoryConsumerTraits::ReleaseGCReferences::kYes,
+    base::MemoryConsumerTraits::MemoryType::kV8Heap,
     // Performs a one-shot clear on memory pressure.
     base::MemoryConsumerTraits::IsStateful::kNo};
 

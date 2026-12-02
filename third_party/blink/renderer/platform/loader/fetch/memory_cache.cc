@@ -63,7 +63,7 @@ constexpr base::MemoryConsumerTraits kMemoryCacheTraits(
     // Synchronously prunes the references inline.
     base::MemoryConsumerTraits::ExecutionType::kSynchronous,
     // Holds references managed by Blink Oilpan GC.
-    base::MemoryConsumerTraits::ReleaseGCReferences::kYes);
+    base::MemoryConsumerTraits::MemoryType::kV8Heap);
 
 // Use function-local statics to cache the feature parameters. This avoids
 // global constructors and ensures the .Get() call happens only once.

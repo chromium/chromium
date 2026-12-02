@@ -12,6 +12,7 @@
 #include "base/base_export.h"
 #include "base/check_op.h"
 #include "base/traits_bag.h"
+#include "build/build_config.h"
 
 namespace mojo {
 struct DefaultConstruct;
@@ -102,7 +103,7 @@ struct BASE_EXPORT MemoryConsumerTraits {
   // This covers the work done in OnReleaseMemory() and, for stateful
   // consumers, the work done afterwards to stay under a lowered limit. It
   // excludes work deferred to a later garbage collection (see
-  // ReleaseGCReferences).
+  // MemoryType::kV8Heap).
   // GENERATED_JAVA_ENUM_PACKAGE: org.chromium.base.memory_coordinator
   // GENERATED_JAVA_PREFIX_TO_STRIP: k
   enum class ReleaseMemoryDataAccess : uint8_t {
@@ -205,16 +206,31 @@ struct BASE_EXPORT MemoryConsumerTraits {
     kDefaultValue = kNA,
   };
 
-  // Indicates if this consumer manages references to the v8 heap. In this case,
-  // no memory is actually released until a garbage collection is done.
+  // Indicates the type of memory managed by the consumer. Memory released by
+  // the consumer is returned to this type of memory, and may only be returned
+  // to the OS once it is cleaned up (e.g. by a V8 garbage collection, or by
+  // purging the allocator).
   // GENERATED_JAVA_ENUM_PACKAGE: org.chromium.base.memory_coordinator
   // GENERATED_JAVA_PREFIX_TO_STRIP: k
-  enum class ReleaseGCReferences : uint8_t {
-    kYes,
-    kNo,
+  enum class MemoryType : uint8_t {
+    // The native heap (e.g. malloc, PartitionAlloc).
+    kNativeHeap,
+    // The V8 heap, including Oilpan (cppgc). The memory of a consumer that
+    // releases references to the V8 heap is only freed by the next garbage
+    // collection.
+    kV8Heap,
+#if BUILDFLAG(IS_ANDROID)
+    // The Java heap. The memory of a consumer that releases references to Java
+    // objects is only freed by the next Java garbage collection.
+    kJavaHeap,
+#endif
+    // Memory that doesn't require a separate cleanup step after being released
+    // (e.g. memory mapped directly from the OS, discardable memory, GPU
+    // memory).
+    kUnmanaged,
 
-    kMaxValue = kNo,
-    kDefaultValue = kNo,
+    kMaxValue = kUnmanaged,
+    kDefaultValue = kNativeHeap,
   };
 
   // Indicates whether releasing memory runs a V8 garbage collection.
@@ -351,7 +367,7 @@ struct BASE_EXPORT MemoryConsumerTraits {
   using OptionalTraitsList = base::ParameterPack<SupportsMemoryLimit,
                                                  InProcess,
                                                  RecreateMemoryCost,
-                                                 ReleaseGCReferences,
+                                                 MemoryType,
                                                  GarbageCollectsV8Heap,
                                                  IsStateful,
                                                  RecoveryBehavior,
@@ -363,7 +379,7 @@ struct BASE_EXPORT MemoryConsumerTraits {
   using PassiveOptionalTraitsList =
       base::ParameterPack<SupportsMemoryLimit,
                           InProcess,
-                          ReleaseGCReferences,
+                          MemoryType,
                           AffectedByBackgrounding,
                           AffectedByMemoryPressure>;
 
@@ -378,20 +394,20 @@ struct BASE_EXPORT MemoryConsumerTraits {
   // to kNA or passive-safe defaults and cannot be customized.
   //
   // A limited subset of optional traits that are relevant for passive consumers
-  // (SupportsMemoryLimit, InProcess, ReleaseGCReferences,
-  // AffectedByBackgrounding and AffectedByMemoryPressure) can be optionally
-  // specified.
+  // (SupportsMemoryLimit, InProcess, MemoryType, AffectedByBackgrounding and
+  // AffectedByMemoryPressure) can be optionally specified.
   //
   // Examples:
-  //   // Default passive traits (supports limit, in-process is kNA, no GC
-  //   refs): constexpr base::MemoryConsumerTraits traits(
+  //   // Default passive traits (supports limit, in-process is kNA, native
+  //   // heap):
+  //   constexpr base::MemoryConsumerTraits traits(
   //       base::MemoryConsumerTraits::ConsumerType::kPassive);
   //
   //   // Passive with custom optional traits:
   //   constexpr base::MemoryConsumerTraits traits(
   //       base::MemoryConsumerTraits::ConsumerType::kPassive,
   //       base::MemoryConsumerTraits::InProcess::kYes,
-  //       base::MemoryConsumerTraits::ReleaseGCReferences::kYes);
+  //       base::MemoryConsumerTraits::MemoryType::kV8Heap);
   template <typename... Args>
     requires trait_helpers::AreValidTraits<PassiveOptionalTraitsList, Args...>
   constexpr explicit MemoryConsumerTraits(ConsumerType consumer_type,
@@ -408,10 +424,7 @@ struct BASE_EXPORT MemoryConsumerTraits {
         in_process(internal::GetTraitOrCustomDefault<InProcess, InProcess::kNA>(
             args...)),
         recreate_memory_cost(RecreateMemoryCost::kNA),
-        release_gc_references(
-            internal::GetTraitOrCustomDefault<ReleaseGCReferences,
-                                              ReleaseGCReferences::kNo>(
-                args...)),
+        memory_type(internal::GetTraitOrDefault<MemoryType>(args...)),
         garbage_collects_v8_heap(GarbageCollectsV8Heap::kNo),
         is_stateful(IsStateful::kYes),
         recovery_behavior(RecoveryBehavior::kNA),
@@ -466,8 +479,7 @@ struct BASE_EXPORT MemoryConsumerTraits {
         in_process(internal::GetTraitOrDefault<InProcess>(args...)),
         recreate_memory_cost(
             internal::GetTraitOrDefault<RecreateMemoryCost>(args...)),
-        release_gc_references(
-            internal::GetTraitOrDefault<ReleaseGCReferences>(args...)),
+        memory_type(internal::GetTraitOrDefault<MemoryType>(args...)),
         garbage_collects_v8_heap(
             internal::GetTraitOrDefault<GarbageCollectsV8Heap>(args...)),
         is_stateful(internal::GetTraitOrDefault<IsStateful>(args...)),
@@ -513,7 +525,7 @@ struct BASE_EXPORT MemoryConsumerTraits {
   SupportsMemoryLimit supports_memory_limit;
   InProcess in_process;
   RecreateMemoryCost recreate_memory_cost;
-  ReleaseGCReferences release_gc_references;
+  MemoryType memory_type;
   GarbageCollectsV8Heap garbage_collects_v8_heap;
   IsStateful is_stateful;
   RecoveryBehavior recovery_behavior;

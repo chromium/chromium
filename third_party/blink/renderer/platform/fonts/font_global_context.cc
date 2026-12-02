@@ -50,8 +50,10 @@ constexpr base::MemoryConsumerTraits kFontGlobalContextTraits(
     base::MemoryConsumerTraits::SupportsMemoryLimit::kNo,
     // Low CPU overhead to recreate from system font handles.
     base::MemoryConsumerTraits::RecreateMemoryCost::kCheap,
+    // TODO(crbug.com/441951621): Split into separate consumers for the Oilpan
+    // font data cache (kV8Heap) and the native typeface cache (kNativeHeap).
     // Caches hold references to GC-managed objects.
-    base::MemoryConsumerTraits::ReleaseGCReferences::kYes,
+    base::MemoryConsumerTraits::MemoryType::kV8Heap,
     // Performs a one-shot cache release under pressure.
     base::MemoryConsumerTraits::IsStateful::kNo);
 

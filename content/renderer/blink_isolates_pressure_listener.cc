@@ -29,8 +29,10 @@ constexpr base::MemoryConsumerTraits kBlinkIsolatesTraits(
     base::MemoryConsumerTraits::SupportsMemoryLimit::kYes,
     // Recreating V8 objects is N/A for stateless consumer.
     base::MemoryConsumerTraits::RecreateMemoryCost::kNA,
-    // Manages V8 GC references.
-    base::MemoryConsumerTraits::ReleaseGCReferences::kYes,
+    // TODO(crbug.com/441951621): Stop triggering V8 GC here (or replace this
+    // listener with a V8 cleaner) so it complies with MemoryType::kV8Heap.
+    // Garbage collection frees V8 heap memory.
+    base::MemoryConsumerTraits::MemoryType::kV8Heap,
     // Triggers V8 GC across isolates.
     base::MemoryConsumerTraits::GarbageCollectsV8Heap::kYes,
     // Stateless consumer. Performs one-shot notifications.

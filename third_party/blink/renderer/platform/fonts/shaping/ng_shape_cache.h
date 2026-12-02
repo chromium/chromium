@@ -227,7 +227,7 @@ class NGShapeCache : public GarbageCollected<NGShapeCache>,
       // Shaping short text runs is fast.
       base::MemoryConsumerTraits::RecreateMemoryCost::kCheap,
       // Drops pointers allocated on the Oilpan heap.
-      base::MemoryConsumerTraits::ReleaseGCReferences::kYes,
+      base::MemoryConsumerTraits::MemoryType::kV8Heap,
       // Performs a one-shot eviction of the whole cache when under pressure.
       base::MemoryConsumerTraits::IsStateful::kNo};
 

@@ -42,8 +42,8 @@ LastResortGCPolicy::LastResortGCPolicy(MemoryCoordinatorPolicyManager& manager)
                                  base::MemoryConsumerTraits traits,
                                  ProcessType process_type,
                                  ChildProcessId child_process_id) {
-            return traits.release_gc_references ==
-                   base::MemoryConsumerTraits::ReleaseGCReferences::kYes;
+            return traits.memory_type ==
+                   base::MemoryConsumerTraits::MemoryType::kV8Heap;
           })),
       policy_registration_(manager, *this) {
   CHECK(!g_instance);

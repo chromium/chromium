@@ -49,7 +49,7 @@ struct MemoryConsumerTraits {
   uint8 supports_memory_limit;
   uint8 in_process;
   uint8 recreate_memory_cost;
-  uint8 release_gc_references;
+  uint8 memory_type;
   uint8 garbage_collects_v8_heap;
   uint8 is_stateful;
   uint8 recovery_behavior;

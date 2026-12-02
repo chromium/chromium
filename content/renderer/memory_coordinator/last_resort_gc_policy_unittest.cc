@@ -23,19 +23,19 @@ using ::testing::Test;
 
 namespace {
 
-constexpr base::MemoryConsumerTraits kTraitsWithReleaseGC(
+constexpr base::MemoryConsumerTraits kV8HeapTraits(
     base::MemoryConsumerTraits::EstimatedMemoryUsage::kSmall,
     base::MemoryConsumerTraits::ReleaseMemoryDataAccess::kReads,
     base::MemoryConsumerTraits::InformationRetention::kLossy,
     base::MemoryConsumerTraits::ExecutionType::kSynchronous,
-    base::MemoryConsumerTraits::ReleaseGCReferences::kYes);
+    base::MemoryConsumerTraits::MemoryType::kV8Heap);
 
-constexpr base::MemoryConsumerTraits kTraitsWithoutReleaseGC(
+constexpr base::MemoryConsumerTraits kNativeHeapTraits(
     base::MemoryConsumerTraits::EstimatedMemoryUsage::kSmall,
     base::MemoryConsumerTraits::ReleaseMemoryDataAccess::kReads,
     base::MemoryConsumerTraits::InformationRetention::kLossy,
     base::MemoryConsumerTraits::ExecutionType::kSynchronous,
-    base::MemoryConsumerTraits::ReleaseGCReferences::kNo);
+    base::MemoryConsumerTraits::MemoryType::kNativeHeap);
 
 }  // namespace
 
@@ -57,9 +57,8 @@ TEST_F(LastResortGCPolicyTest, Enabled_NoTrait) {
   ChildMemoryCoordinator coordinator;
   LastResortGCPolicy policy{coordinator.policy_manager()};
 
-  // Create the consumer with the `ReleaseGCReferences::kNo` trait.
-  base::RegisteredMockMemoryConsumer consumer("Consumer",
-                                              kTraitsWithoutReleaseGC);
+  // Create the consumer with the `MemoryType::kNativeHeap` trait.
+  base::RegisteredMockMemoryConsumer consumer("Consumer", kNativeHeapTraits);
 
   // Does not get notified.
   EXPECT_CALL(consumer, OnUpdateMemoryLimit()).Times(0);
@@ -72,8 +71,8 @@ TEST_F(LastResortGCPolicyTest, Enabled_NoTimer) {
   ChildMemoryCoordinator coordinator;
   LastResortGCPolicy policy{coordinator.policy_manager()};
 
-  // Create the consumer with the `ReleaseGCReferences::kYes` trait.
-  base::RegisteredMockMemoryConsumer consumer("Consumer", kTraitsWithReleaseGC);
+  // Create the consumer with the `MemoryType::kV8Heap` trait.
+  base::RegisteredMockMemoryConsumer consumer("Consumer", kV8HeapTraits);
 
   InSequence s;
 
@@ -102,8 +101,8 @@ TEST_F(LastResortGCPolicyTest, Enabled_Timer) {
   ChildMemoryCoordinator coordinator;
   LastResortGCPolicy policy{coordinator.policy_manager()};
 
-  // Create the consumer with the `ReleaseGCReferences::kYes` trait.
-  base::RegisteredMockMemoryConsumer consumer("Consumer", kTraitsWithReleaseGC);
+  // Create the consumer with the `MemoryType::kV8Heap` trait.
+  base::RegisteredMockMemoryConsumer consumer("Consumer", kV8HeapTraits);
 
   InSequence s;
 
@@ -148,8 +147,8 @@ TEST_F(LastResortGCPolicyTest, Persistence) {
   // without OnUpdateMemoryLimit notification.
   EXPECT_CALL(consumer, OnUpdateMemoryLimit()).Times(0);
 
-  base::MemoryConsumerRegistration registration(
-      "Consumer", kTraitsWithReleaseGC, &consumer);
+  base::MemoryConsumerRegistration registration("Consumer", kV8HeapTraits,
+                                                &consumer);
   EXPECT_EQ(consumer.memory_limit(), base::MemoryLimit::FromPercent(0));
 }
 

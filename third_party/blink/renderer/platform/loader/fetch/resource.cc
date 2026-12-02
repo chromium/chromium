@@ -206,8 +206,12 @@ constexpr base::MemoryConsumerTraits kResourceTraits(
     base::MemoryConsumerTraits::InformationRetention::kLossless,
     // Pruning runs synchronously on the renderer thread.
     base::MemoryConsumerTraits::ExecutionType::kSynchronous,
+    // TODO(crbug.com/441951621): Split into per-subclass traits (or register
+    // only on subclasses that override DestroyDecodedDataIfPossible()) so
+    // ImageResource and ScriptResource use kNativeHeap while
+    // CSSStyleSheetResource uses kV8Heap.
     // Holds references managed by Blink Oilpan GC.
-    base::MemoryConsumerTraits::ReleaseGCReferences::kYes,
+    base::MemoryConsumerTraits::MemoryType::kV8Heap,
     // Does not maintain a lasting memory limit; performs one-time eviction.
     base::MemoryConsumerTraits::IsStateful::kNo,
     // Re-decoding from the encoded payload is computationally expensive.

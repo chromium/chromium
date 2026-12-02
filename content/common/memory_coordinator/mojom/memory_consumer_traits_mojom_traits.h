@@ -51,9 +51,8 @@ struct StructTraits<content::mojom::MemoryConsumerTraitsDataView,
   static uint8_t recreate_memory_cost(const base::MemoryConsumerTraits& input) {
     return std::to_underlying(input.recreate_memory_cost);
   }
-  static uint8_t release_gc_references(
-      const base::MemoryConsumerTraits& input) {
-    return std::to_underlying(input.release_gc_references);
+  static uint8_t memory_type(const base::MemoryConsumerTraits& input) {
+    return std::to_underlying(input.memory_type);
   }
   static uint8_t garbage_collects_v8_heap(
       const base::MemoryConsumerTraits& input) {
@@ -96,8 +95,7 @@ struct StructTraits<content::mojom::MemoryConsumerTraitsDataView,
           ConvertToEnum(input.in_process(), &output->in_process) &&
           ConvertToEnum(input.recreate_memory_cost(),
                         &output->recreate_memory_cost) &&
-          ConvertToEnum(input.release_gc_references(),
-                        &output->release_gc_references) &&
+          ConvertToEnum(input.memory_type(), &output->memory_type) &&
           ConvertToEnum(input.garbage_collects_v8_heap(),
                         &output->garbage_collects_v8_heap) &&
           ConvertToEnum(input.is_stateful(), &output->is_stateful) &&
