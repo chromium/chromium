@@ -118,5 +118,25 @@ TEST(PayloadUtilTest, SealPayloadWithInvalidKeySize) {
   EXPECT_FALSE(SealPayload(truncated_key, payload, storage_id).has_value());
 }
 
+TEST(PayloadUtilTest, OpenPayloadWithInvalidKeySize) {
+  std::vector<uint8_t> key = GenerateKeyForOtrPayloads();
+  std::vector<uint8_t> payload = {1, 2, 3, 4, 5};
+  StorageId storage_id = StorageId::Create();
+
+  std::optional<std::vector<uint8_t>> sealed_payload =
+      SealPayload(key, payload, storage_id);
+  ASSERT_TRUE(sealed_payload.has_value());
+
+  EXPECT_FALSE(OpenPayload({}, *sealed_payload, storage_id).has_value());
+
+  std::vector<uint8_t> truncated_key = {1, 2, 3};
+  EXPECT_FALSE(
+      OpenPayload(truncated_key, *sealed_payload, storage_id).has_value());
+
+  std::vector<uint8_t> oversized_key(key.size() + 1, 0);
+  EXPECT_FALSE(
+      OpenPayload(oversized_key, *sealed_payload, storage_id).has_value());
+}
+
 }  // namespace
 }  // namespace tabs

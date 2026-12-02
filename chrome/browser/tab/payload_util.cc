@@ -63,6 +63,10 @@ std::optional<std::vector<uint8_t>> OpenPayload(
     base::span<const uint8_t> key,
     base::span<const uint8_t> encrypted_payload,
     StorageId storage_id) {
+  if (key.size() != kKeyLength) {
+    LOG(WARNING) << "Failed to open payload, invalid key size: " << key.size();
+    return std::nullopt;
+  }
   const size_t nonce_length =
       crypto::aead::NonceSizeFor(crypto::aead::AES_128_CTR_HMAC_SHA256);
   if (encrypted_payload.size() < nonce_length) {
