@@ -96,6 +96,11 @@ class FindsOptInBottomSheetContent implements BottomSheetContent {
     }
 
     @Override
+    public boolean showHandlebar() {
+        return true;
+    }
+
+    @Override
     public String getSheetContentDescription(Context context) {
         return context.getString(R.string.chrome_finds_opt_in_bottom_sheet_content_description);
     }
