@@ -572,7 +572,6 @@ crbug.com/563391402 [ linux nvidia-0x2783 display-server-wayland ] Pixel_Offscre
 
 # Flaky ServiceFontManager NOTREACHED crash on Mac Release builds
 crbug.com/579448963 [ amd-0x67ef arch-x86_64 memory_ge_16gb no-asan no-clang-coverage release sonoma ] Pixel_WebGLGreenTriangle_NotInOverlay_AA_Alpha [ RetryOnFailure ]
-crbug.com/579448963 [ mac apple-angle-metal-renderer:-apple-m2 asan ] Pixel_WebGLGreenTriangle_NotInOverlay_AA_Alpha [ Failure ]
 
 crbug.com/582552066 [ android android-pixel-4 ] Pixel_Video_HEVC [ RetryOnFailure ]
 
