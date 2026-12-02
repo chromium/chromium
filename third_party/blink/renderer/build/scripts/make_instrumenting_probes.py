@@ -9,14 +9,6 @@ import os.path
 import re
 import sys
 
-# Path handling for libraries and templates
-# Paths have to be normalized because Jinja uses the exact template path to
-# determine the hash used in the cache filename, and we need a pre-caching step
-# to be concurrency-safe. Use absolute path because __file__ is absolute if
-# module is imported, and relative if executed directly.
-# If paths differ between pre-caching and individual file compilation, the cache
-# is regenerated, which causes a race condition and breaks concurrent build,
-# since some compile processes will try to read the partially written cache.
 _MODULE_PATH, _ = os.path.split(os.path.realpath(__file__))
 _THIRD_PARTY_DIR = os.path.normpath(
     os.path.join(_MODULE_PATH, os.pardir, os.pardir, os.pardir, os.pardir)
@@ -72,12 +64,9 @@ def agent_name_to_include(config, agent_name):
     return include_file.replace("dev_tools", "devtools")
 
 
-def initialize_jinja_env(config, cache_dir):
+def initialize_jinja_env(config):
     jinja_env = jinja2.Environment(
         loader=jinja2.FileSystemLoader(os.path.join(_MODULE_PATH, "templates")),
-        # Bytecode cache is not concurrency-safe unless pre-cached:
-        # if pre-cached this is read-only, but writing creates a race condition.
-        bytecode_cache=jinja2.FileSystemBytecodeCache(cache_dir),
         keep_trailing_newline=True,  # newline-terminate generated files
         lstrip_blocks=True,  # so can indent control flow tags
         trim_blocks=True,
@@ -273,7 +262,7 @@ def main():
         output_path_in_gen_dir = ''
 
     config = load_config(config_file_name)
-    jinja_env = initialize_jinja_env(config, output_dirpath)
+    jinja_env = initialize_jinja_env(config)
     base_name = os.path.splitext(os.path.basename(input_path))[0]
 
     fin = open(input_path, "r")
