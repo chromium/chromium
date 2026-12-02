@@ -16,6 +16,7 @@ import org.chromium.base.supplier.NonNullObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.cc.input.BrowserControlsSnapHintAction;
+import org.chromium.chrome.browser.browser_controls.BrowserControlsUtils;
 import org.chromium.chrome.browser.dragdrop.ChromeDragAndDropBrowserDelegate;
 import org.chromium.components.embedder_support.view.ContentView;
 import org.chromium.content_public.browser.ContentFeatureMap;
@@ -115,6 +116,9 @@ public class TabViewAndroidDelegate extends ViewAndroidDelegate {
             int bottomControlsOffsetY,
             int bottomControlsMinHeightOffsetY) {
         if (isDestroyed()) return;
+        // With CIB, the browser owns the controls and generates its own offsets. It should not
+        // listen to offset updates from other sources.
+        if (BrowserControlsUtils.isBrowserPositioningControls()) return;
         TabBrowserControlsOffsetHelper.get(mTab)
                 .setOffsets(
                         topControlsOffsetY,

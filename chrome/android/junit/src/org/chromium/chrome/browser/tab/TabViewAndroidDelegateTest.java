@@ -203,4 +203,40 @@ public class TabViewAndroidDelegateTest {
                 /* isScrollEndOrInertial= */ false);
         verify(helper, never()).notifyControlsSnapHintChanged(anyInt(), anyFloat(), anyBoolean());
     }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testOnControlsChanged_forwardsRendererOffsets() {
+        TabBrowserControlsOffsetHelper helper = mock(TabBrowserControlsOffsetHelper.class);
+        TabBrowserControlsOffsetHelper.setInstanceForTesting(helper);
+
+        mViewAndroidDelegate.onControlsChanged(
+                /* topControlsOffsetY= */ -10,
+                /* contentOffsetY= */ 20,
+                /* topControlsMinHeightOffsetY= */ 5,
+                /* bottomControlsOffsetY= */ 30,
+                /* bottomControlsMinHeightOffsetY= */ 15);
+        verify(helper)
+                .setOffsets(
+                        /* topControlsOffset= */ -10,
+                        /* contentOffset= */ 20,
+                        /* topControlsMinHeightOffset= */ 5,
+                        /* bottomControlsOffset= */ 30,
+                        /* bottomControlsMinHeightOffset= */ 15);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testOnControlsChanged_ignoresRendererOffsetsWithControlsInBrowser() {
+        TabBrowserControlsOffsetHelper helper = mock(TabBrowserControlsOffsetHelper.class);
+        TabBrowserControlsOffsetHelper.setInstanceForTesting(helper);
+
+        mViewAndroidDelegate.onControlsChanged(
+                /* topControlsOffsetY= */ -10,
+                /* contentOffsetY= */ 20,
+                /* topControlsMinHeightOffsetY= */ 5,
+                /* bottomControlsOffsetY= */ 30,
+                /* bottomControlsMinHeightOffsetY= */ 15);
+        verify(helper, never()).setOffsets(anyInt(), anyInt(), anyInt(), anyInt(), anyInt());
+    }
 }

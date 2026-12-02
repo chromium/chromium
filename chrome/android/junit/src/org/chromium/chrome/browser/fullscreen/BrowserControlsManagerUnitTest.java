@@ -1755,4 +1755,21 @@ public class BrowserControlsManagerUnitTest {
                 animator,
                 mBrowserControlsManager.getControlsAnimatorForTesting());
     }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testRestoreControlsPositions_withoutRendererOffsetsShowsControls() {
+        // With Controls-in-Browser, TabViewAndroidDelegate never records renderer offsets, so the
+        // tab's offsets stay uninitialized. The controls are then positioned by the browser.
+        when(mTabBrowserControlsOffsetHelper.offsetInitialized()).thenReturn(false);
+
+        mBrowserControlsManager.setPositionsForTab(-TOOLBAR_HEIGHT, 0, 0, 0, 0);
+        assertEquals(-TOOLBAR_HEIGHT, mBrowserControlsManager.getTopControlOffset());
+        assertEquals(0, mBrowserControlsManager.getContentOffset());
+
+        mBrowserControlsManager.restoreControlsPositions();
+
+        assertEquals(0, mBrowserControlsManager.getTopControlOffset());
+        assertEquals(TOOLBAR_HEIGHT, mBrowserControlsManager.getContentOffset());
+    }
 }
