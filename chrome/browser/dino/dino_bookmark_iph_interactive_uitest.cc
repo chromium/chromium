@@ -1,0 +1,161 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+#include <memory>
+
+#include "base/test/bind.h"
+#include "base/test/scoped_feature_list.h"
+#include "chrome/browser/bookmarks/bookmark_model_factory.h"
+#include "chrome/browser/dino/dino_bookmark_iph_controller.h"
+#include "chrome/browser/dino/dino_features.h"
+#include "chrome/browser/dino/dino_prefs.h"
+#include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/browser_element_identifiers.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/user_education/browser_user_education_interface.h"
+#include "chrome/browser/ui/views/bookmarks/bookmark_bubble_view.h"
+#include "chrome/grit/branded_strings.h"
+#include "chrome/test/base/ui_test_utils.h"
+#include "chrome/test/user_education/interactive_feature_promo_test.h"
+#include "components/bookmarks/browser/bookmark_model.h"
+#include "components/bookmarks/test/bookmark_test_helpers.h"
+#include "components/feature_engagement/public/feature_constants.h"
+#include "components/prefs/pref_service.h"
+#include "components/user_education/views/help_bubble_view.h"
+#include "content/public/test/browser_test.h"
+#include "content/public/test/browser_test_utils.h"
+#include "content/public/test/url_loader_interceptor.h"
+#include "net/base/net_errors.h"
+#include "services/network/public/cpp/url_loader_completion_status.h"
+#include "ui/base/l10n/l10n_util.h"
+#include "url/gurl.h"
+
+namespace dino {
+
+namespace {
+
+constexpr char kOfflineTestUrl[] = "https://dino-offline-test.example/";
+
+class DinoBookmarkIphInteractiveUiTest : public InteractiveFeaturePromoTest {
+ public:
+  explicit DinoBookmarkIphInteractiveUiTest(bool enable_dino_delight = true)
+      : InteractiveFeaturePromoTest(UseDefaultTrackerAllowingPromos(
+            {feature_engagement::kIPHDelightDinoBookmarkFeature})) {
+    if (enable_dino_delight) {
+      scoped_feature_list_.InitAndEnableFeature(kDinoDelight);
+    } else {
+      scoped_feature_list_.InitAndDisableFeature(kDinoDelight);
+    }
+  }
+  ~DinoBookmarkIphInteractiveUiTest() override = default;
+
+  void SetUpOnMainThread() override {
+    InteractiveFeaturePromoTest::SetUpOnMainThread();
+    bookmarks::BookmarkModel* bookmark_model = GetBookmarkModel();
+    ASSERT_TRUE(bookmark_model);
+    bookmarks::test::WaitForBookmarkModelToLoad(bookmark_model);
+
+    url_loader_interceptor_ = std::make_unique<content::URLLoaderInterceptor>(
+        base::BindLambdaForTesting(
+            [](content::URLLoaderInterceptor::RequestParams* params) {
+              if (params->url_request.url == GURL(kOfflineTestUrl)) {
+                params->client->OnComplete(network::URLLoaderCompletionStatus(
+                    net::ERR_INTERNET_DISCONNECTED));
+                return true;
+              }
+              return false;
+            }));
+  }
+
+  void TearDownOnMainThread() override {
+    url_loader_interceptor_.reset();
+    InteractiveFeaturePromoTest::TearDownOnMainThread();
+  }
+
+ protected:
+  bookmarks::BookmarkModel* GetBookmarkModel() {
+    return BookmarkModelFactory::GetForBrowserContext(browser()->GetProfile());
+  }
+
+  void NavigateToOfflineErrorPageAndTriggerGameOver() {
+    ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GURL(kOfflineTestUrl)));
+    content::WebContents* web_contents =
+        browser()->GetTabStripModel()->GetActiveWebContents();
+    ASSERT_TRUE(web_contents);
+    ASSERT_TRUE(content::ExecJs(
+        web_contents, "window.errorPageController.onEasterEggGameOver();"));
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+  std::unique_ptr<content::URLLoaderInterceptor> url_loader_interceptor_;
+};
+
+class DinoBookmarkIphDisabledInteractiveUiTest
+    : public DinoBookmarkIphInteractiveUiTest {
+ public:
+  DinoBookmarkIphDisabledInteractiveUiTest()
+      : DinoBookmarkIphInteractiveUiTest(/*enable_dino_delight=*/false) {}
+  ~DinoBookmarkIphDisabledInteractiveUiTest() override = default;
+};
+
+IN_PROC_BROWSER_TEST_F(DinoBookmarkIphInteractiveUiTest,
+                       ShowsToastIphAndBookmarksDinoOnStarClick) {
+  bookmarks::BookmarkModel* bookmark_model = GetBookmarkModel();
+  ASSERT_FALSE(bookmark_model->IsBookmarked(GURL(kDinoUrl)));
+
+  RunTestSequence(
+      Do([this]() { NavigateToOfflineErrorPageAndTriggerGameOver(); }),
+      WaitForPromo(feature_engagement::kIPHDelightDinoBookmarkFeature),
+      PressButton(kBookmarkStarViewElementId),
+      WaitForHide(
+          user_education::HelpBubbleView::kHelpBubbleElementIdForTesting),
+      WaitForShow(kBookmarkNameFieldId),
+      CheckResult(
+          [bookmark_model]() {
+            return bookmark_model->IsBookmarked(GURL(kDinoUrl));
+          },
+          true));
+
+  const bookmarks::BookmarkNode* node =
+      bookmark_model->GetMostRecentlyAddedUserNodeForURL(GURL(kDinoUrl));
+  ASSERT_TRUE(node);
+  EXPECT_EQ(l10n_util::GetStringUTF16(IDS_DELIGHT_DINO_BOOKMARK_TITLE),
+            node->GetTitle());
+  EXPECT_EQ(1, browser()->GetProfile()->GetPrefs()->GetInteger(
+                   prefs::kDinoBookmarkPromptMaxTimesShownCounter));
+}
+
+IN_PROC_BROWSER_TEST_F(DinoBookmarkIphInteractiveUiTest,
+                       DismissingToastIphDoesNotBookmarkDino) {
+  bookmarks::BookmarkModel* bookmark_model = GetBookmarkModel();
+  ASSERT_FALSE(bookmark_model->IsBookmarked(GURL(kDinoUrl)));
+
+  RunTestSequence(
+      Do([this]() { NavigateToOfflineErrorPageAndTriggerGameOver(); }),
+      WaitForPromo(feature_engagement::kIPHDelightDinoBookmarkFeature),
+      PressClosePromoButton(),
+      WaitForHide(
+          user_education::HelpBubbleView::kHelpBubbleElementIdForTesting));
+
+  EXPECT_FALSE(bookmark_model->IsBookmarked(GURL(kDinoUrl)));
+  EXPECT_EQ(1, browser()->GetProfile()->GetPrefs()->GetInteger(
+                   prefs::kDinoBookmarkPromptMaxTimesShownCounter));
+}
+
+IN_PROC_BROWSER_TEST_F(DinoBookmarkIphDisabledInteractiveUiTest,
+                       DoesNotShowPromoWhenDinoDelightDisabled) {
+  NavigateToOfflineErrorPageAndTriggerGameOver();
+  content::RunAllTasksUntilIdle();
+
+  EXPECT_FALSE(
+      BrowserUserEducationInterface::From(browser())->IsFeaturePromoActive(
+          feature_engagement::kIPHDelightDinoBookmarkFeature));
+  EXPECT_EQ(0, browser()->GetProfile()->GetPrefs()->GetInteger(
+                   prefs::kDinoBookmarkPromptMaxTimesShownCounter));
+}
+
+}  // namespace
+
+}  // namespace dino

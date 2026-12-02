@@ -3691,6 +3691,7 @@ if (!is_android && !is_chromeos_device) {
       "//chrome/browser/contextual_tasks:interactive_ui_tests",
       "//chrome/browser/devtools:interactive_ui_tests",
       "//chrome/browser/dictation:interactive_ui_tests",
+      "//chrome/browser/dino:interactive_ui_tests",
       "//chrome/browser/feedback:interactive_ui_tests",
       "//chrome/browser/glic/browser_ui/activity_list_bubble:interactive_ui_tests",
       "//chrome/browser/headless:interactive_ui_tests",

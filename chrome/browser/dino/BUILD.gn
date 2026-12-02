@@ -91,3 +91,37 @@ source_set("unit_tests") {
     ]
   }
 }
+
+source_set("interactive_ui_tests") {
+  testonly = true
+  defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
+  sources = []
+  deps = []
+
+  if (is_win || is_mac || is_linux) {
+    sources += [ "dino_bookmark_iph_interactive_uitest.cc" ]
+    deps += [
+      ":dino",
+      "//base/test:test_support",
+      "//chrome/app:branded_strings",
+      "//chrome/browser/bookmarks",
+      "//chrome/browser/profiles:profile",
+      "//chrome/browser/ui:browser_element_identifiers",
+      "//chrome/browser/ui/tabs:tab_strip",
+      "//chrome/browser/ui/user_education",
+      "//chrome/browser/ui/views/bookmarks",
+      "//chrome/test:test_support",
+      "//chrome/test/user_education",
+      "//components/bookmarks/browser",
+      "//components/bookmarks/test",
+      "//components/feature_engagement/public",
+      "//components/prefs",
+      "//components/user_education/views",
+      "//content/test:test_support",
+      "//net",
+      "//services/network/public/cpp",
+      "//ui/base",
+      "//url",
+    ]
+  }
+}
