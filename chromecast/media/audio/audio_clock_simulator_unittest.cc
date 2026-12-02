@@ -4,13 +4,16 @@
 
 #include "chromecast/media/api/audio_clock_simulator.h"
 
+#include <array>
 #include <cmath>
 #include <tuple>
 
 #include "base/check_op.h"
 #include "base/compiler_specific.h"
+#include "base/containers/span.h"
 #include "base/functional/callback.h"
 #include "base/logging.h"
+#include "base/numerics/safe_conversions.h"
 #include "media/base/sinc_resampler.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -54,9 +57,16 @@ class FakeAudioProvider : public AudioProvider {
   int FillFramesImpl(int num_frames,
                      int64_t playout_timestamp,
                      float* const* channel_data) {
-    for (int f = 0; f < num_frames; ++f) {
-      for (size_t c = 0; c < num_channels_; ++c) {
-        UNSAFE_TODO(channel_data[c][f]) = static_cast<float>(next_ + f);
+    // SAFETY: Per the AudioProvider contract, `channel_data` holds
+    // `num_channels()` pointers, each to at least `num_frames` frames.
+    base::span<float* const> channels =
+        UNSAFE_BUFFERS(base::span(channel_data, num_channels_));
+    for (float* channel : channels) {
+      // SAFETY: See above.
+      base::span<float> frames = UNSAFE_BUFFERS(
+          base::span(channel, base::checked_cast<size_t>(num_frames)));
+      for (int f = 0; f < num_frames; ++f) {
+        frames[f] = static_cast<float>(next_ + f);
       }
     }
     next_ += num_frames;
@@ -101,12 +111,14 @@ TEST_P(AudioClockSimulatorTest, Fill) {
 
   EXPECT_EQ(clock->SetRate(clock_rate), clock_rate);
 
-  float output[kBufferSize];
-  std::fill_n(output, kBufferSize, 0);
-  float* test_data[1] = {output};
+  std::array<float, kBufferSize> output = {};
+  float* test_data[1] = {output.data()};
   int i;
   for (i = 0; i + request_size <= kBufferSize; i += request_size) {
-    test_data[0] = UNSAFE_TODO(output + i);
+    test_data[0] = base::span(output)
+                       .subspan(base::checked_cast<size_t>(i),
+                                base::checked_cast<size_t>(request_size))
+                       .data();
     int64_t timestamp = FramesToTime(i, kSampleRate);
 
     EXPECT_CALL(provider, FillFrames(_, _, _)).Times(testing::AnyNumber());
@@ -126,23 +138,22 @@ TEST(AudioClockSimulatorTest, ChangeRateDuringFill) {
   NiceMock<FakeAudioProvider> provider(2);
   auto clock = AudioClockSimulator::Create(&provider);
 
-  double rates[] = {0.9999, 1.0001, 0.9998, 1.0002, 1.0};
-  int rate_index = 0;
+  static constexpr auto kRates =
+      std::to_array<double>({0.9999, 1.0001, 0.9998, 1.0002, 1.0});
+  size_t rate_index = 0;
   provider.SetFillCallback(base::BindRepeating(
-      [](AudioClockSimulator* clock, double* rates, int* rate_index) {
-        if (*rate_index >= 5) {
+      [](AudioClockSimulator* clock, size_t* rate_index) {
+        if (*rate_index >= kRates.size()) {
           return;
         }
-        clock->SetRate(UNSAFE_TODO(rates[*rate_index]));
+        clock->SetRate(kRates[*rate_index]);
         *rate_index += 1;
       },
-      clock.get(), rates, &rate_index));
+      clock.get(), &rate_index));
 
-  float output1[kBufferSize];
-  float output2[kBufferSize];
-  std::fill_n(output1, kBufferSize, 0);
-  std::fill_n(output2, kBufferSize, 0);
-  float* test_data[2] = {output1, output2};
+  std::array<float, kBufferSize> output1 = {};
+  std::array<float, kBufferSize> output2 = {};
+  float* test_data[2] = {output1.data(), output2.data()};
   int requested_frames = 0;
   while (true) {
     int64_t timestamp = FramesToTime(requested_frames, kSampleRate);
@@ -150,7 +161,7 @@ TEST(AudioClockSimulatorTest, ChangeRateDuringFill) {
     int provided = clock->FillFrames(kBufferSize, timestamp, test_data);
     EXPECT_EQ(provided, kBufferSize);
     testing::Mock::VerifyAndClearExpectations(&provider);
-    if (rate_index >= 5) {
+    if (rate_index >= kRates.size()) {
       return;
     }
   }
