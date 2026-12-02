@@ -204,9 +204,12 @@ public class NotificationManagerProxyImpl implements NotificationManagerProxy {
     @Override
     public @Nullable NotificationChannel getNotificationChannel(String channelId) {
         assert Build.VERSION.SDK_INT >= Build.VERSION_CODES.O;
-        try (TraceEvent e =
+        try (TraceEvent te =
                 TraceEvent.scoped("NotificationManagerProxyImpl.getNotificationChannel")) {
             return mNotificationManager.getNotificationChannel(channelId);
+        } catch (Exception e) {
+            Log.e(TAG, "Unable to get notification channel.", e);
+            return null;
         }
     }
 

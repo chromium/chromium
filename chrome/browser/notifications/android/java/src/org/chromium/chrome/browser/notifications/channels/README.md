@@ -82,9 +82,10 @@ for newly created channels, where appropriate. See [the setDescription documenta
 
 ## How to deprecate a channel
 
-Note, renaming an existing channel is free, just update the string and bump the
-`CHANNELS_VERSION` in `ChromeChannelDefinitions.java` so that updaters pick up the
-change.
+Note, renaming an existing startup channel is free: update the string and bump
+`CHANNELS_VERSION` in `ChromeChannelDefinitions.java` so `ChannelsUpdater` picks
+up the change. (Existing non-startup channels are only re-submitted on locale
+changes via `ChannelsInitializer.updateLocale()`.)
 
 To stop an existing channel showing up any more, follow the following steps:
 

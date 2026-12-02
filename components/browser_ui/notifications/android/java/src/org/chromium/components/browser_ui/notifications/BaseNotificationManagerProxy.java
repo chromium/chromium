@@ -121,6 +121,16 @@ public interface BaseNotificationManagerProxy {
     void getNotificationChannel(String channelId, Callback<NotificationChannel> callback);
 
     /**
+     * Synchronously retrieves a notification channel by ID. This is a blocking call into Android's
+     * NotificationManager (backed by an in-process cache on newer Android versions).
+     *
+     * @see <a
+     *     href="https://developer.android.com/reference/android/app/NotificationManager#getNotificationChannel(java.lang.String)">
+     *     https://developer.android.com/reference/android/app/NotificationManager#getNotificationChannel(java.lang.String)</a>
+     */
+    @Nullable NotificationChannel getNotificationChannel(String channelId);
+
+    /**
      * A proxy for Android's StatusBarNotification.
      *
      * <p>Instead of returning real StatusBarNotification instances through getActiveNotifications()

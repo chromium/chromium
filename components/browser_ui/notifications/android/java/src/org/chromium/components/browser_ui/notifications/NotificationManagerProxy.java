@@ -8,7 +8,6 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 
 import org.chromium.build.annotations.NullMarked;
-import org.chromium.build.annotations.Nullable;
 
 import java.util.List;
 
@@ -30,7 +29,4 @@ public interface NotificationManagerProxy extends BaseNotificationManagerProxy {
 
     @Deprecated
     void notify(String tag, int id, Notification notification);
-
-    @Nullable
-    NotificationChannel getNotificationChannel(String channelId);
 }

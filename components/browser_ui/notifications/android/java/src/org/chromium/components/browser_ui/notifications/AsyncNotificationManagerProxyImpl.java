@@ -179,6 +179,17 @@ import java.util.function.Function;
     }
 
     @Override
+    public @Nullable NotificationChannel getNotificationChannel(String channelId) {
+        try (TraceEvent te =
+                TraceEvent.scoped("AsyncNotificationManagerProxyImpl.getNotificationChannel")) {
+            return mNotificationManager.getNotificationChannel(channelId);
+        } catch (Exception e) {
+            Log.e(TAG, "Unable to get notification channel.", e);
+            return null;
+        }
+    }
+
+    @Override
     public void deleteNotificationChannelGroup(String groupId) {
         runRunnable(
                 "AsyncNotificationManagerProxyImpl.deleteNotificationChannelGroup",

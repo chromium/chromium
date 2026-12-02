@@ -36,10 +36,6 @@ public class ChannelsInitializer {
     private Resources mResources;
     private final Queue<Runnable> mPendingTasks = new ArrayDeque<>();
     private boolean mIsTaskRunning;
-    private static final Set<String> sInitializedChannels =
-            Collections.synchronizedSet(new HashSet<>());
-    private static final Set<String> sInitializedChannelGroups =
-            Collections.synchronizedSet(new HashSet<>());
 
     public ChannelsInitializer(
             BaseNotificationManagerProxy notificationManagerProxy,
@@ -57,7 +53,8 @@ public class ChannelsInitializer {
     public void initializeStartupChannels() {
         Set<String> groupIds = mChannelDefinitions.getStartupChannelGroupIds();
         Set<String> channelIds = mChannelDefinitions.getStartupChannelIds();
-        ensureInitialized(groupIds, channelIds);
+        ensureInitializedWithEnabledState(
+                groupIds, channelIds, /* enabled= */ true, /* forceUpdate= */ true);
     }
 
     /**
@@ -67,8 +64,6 @@ public class ChannelsInitializer {
      */
     public void updateLocale(Resources resources) {
         mResources = resources;
-        sInitializedChannels.clear();
-        sInitializedChannelGroups.clear();
         mPendingTasks.add(() -> runUpdateExistingKnownChannelsTask());
         processPendingTasks();
     }
@@ -96,7 +91,8 @@ public class ChannelsInitializer {
         // only re-initialize known channel ids, as we only want to update known & existing channels
         groupIds.retainAll(mChannelDefinitions.getAllChannelGroupIds());
         channelIds.retainAll(mChannelDefinitions.getAllChannelIds());
-        runEnsureInitializedWithEnabledStateTask(groupIds, channelIds, true);
+        runEnsureInitializedWithEnabledStateTask(
+                groupIds, channelIds, /* enabled= */ true, /* forceUpdate= */ true);
         onCurrentTaskFinished();
     }
 
@@ -154,8 +150,8 @@ public class ChannelsInitializer {
                             .getChannelGroupForChannel(predefinedChannel)
                             .toNotificationChannelGroup(mResources));
             NotificationChannel replacement = predefinedChannel.toNotificationChannel(mResources);
-            // The user hasn't changed the replacement yet, so ensureInitialized() would lower an
-            // importance above the predefined one anyway.
+            // Preserve a user-lowered importance from the legacy channel, while capping at the
+            // replacement channel's predefined importance.
             replacement.setImportance(
                     Math.min(legacyChannel.getImportance(), replacement.getImportance()));
             channelsToCreate.add(replacement);
@@ -188,16 +184,16 @@ public class ChannelsInitializer {
     }
 
     /**
-     * Ensures the given channel has been created on the notification manager so a notification
-     * can be safely posted to it. This should only be used for channel ids with an entry in
-     * {@link ChannelDefinitions.PredefinedChannels}, or that start with a known prefix.
+     * Ensures the given channel has been created on the notification manager so a notification can
+     * be safely posted to it. This should only be used for channel ids with an entry in {@link
+     * ChannelDefinitions.PredefinedChannels}, or that start with a known prefix.
      *
-     * Calling this is a (potentially lengthy) no-op if the channel has already been created.
+     * <p>Calling this is a (potentially lengthy) no-op if the channel has already been created.
      *
      * @param channelId The ID of the channel to be initialized.
      */
     public void ensureInitialized(String channelId) {
-        ensureInitializedWithEnabledState(channelId, true);
+        ensureInitializedWithEnabledState(channelId, /* enabled= */ true, /* forceUpdate= */ false);
     }
 
     /**
@@ -205,22 +201,25 @@ public class ChannelsInitializer {
      * can be safely posted to them. This should only be used for channel ids with an entry in
      * {@link ChannelDefinitions.PredefinedChannels}, or that start with a known prefix.
      *
-     * Calling this is a (potentially lengthy) no-op if the channels have already been created.
+     * <p>Calling this is a (potentially lengthy) no-op if the channels have already been created.
      *
      * @param groupIds The IDs of the channel groups to be initialized.
      * @param channelIds The IDs of the channel to be initialized.
      */
     public void ensureInitialized(Collection<String> groupIds, Collection<String> channelIds) {
-        ensureInitializedWithEnabledState(groupIds, channelIds, true);
+        ensureInitializedWithEnabledState(
+                groupIds, channelIds, /* enabled= */ true, /* forceUpdate= */ false);
     }
 
     /**
      * As ensureInitialized, but create the channel in disabled mode. The channel's importance will
-     * be set to IMPORTANCE_NONE, instead of using the value from
-     * {@link ChannelDefinitions.PredefinedChannels}.
+     * be set to IMPORTANCE_NONE, instead of using the value from {@link
+     * ChannelDefinitions.PredefinedChannels}. Unlike {@link #ensureInitialized(String)}, this
+     * always re-creates the channel even if it already exists so an untouched channel can be
+     * downgraded to {@link NotificationManager#IMPORTANCE_NONE}.
      */
     public void ensureInitializedAndDisabled(String channelId) {
-        ensureInitializedWithEnabledState(channelId, false);
+        ensureInitializedWithEnabledState(channelId, /* enabled= */ false, /* forceUpdate= */ true);
     }
 
     private ChannelDefinitions.@Nullable PredefinedChannel getPredefinedChannel(String channelId) {
@@ -233,24 +232,30 @@ public class ChannelsInitializer {
         return predefinedChannel;
     }
 
-    private void ensureInitializedWithEnabledState(String channelId, boolean enabled) {
+    private void ensureInitializedWithEnabledState(
+            String channelId, boolean enabled, boolean forceUpdate) {
         Collection<String> groupIds = Collections.emptyList();
         Collection<String> channelIds = Collections.singletonList(channelId);
-        ensureInitializedWithEnabledState(groupIds, channelIds, enabled);
+        ensureInitializedWithEnabledState(groupIds, channelIds, enabled, forceUpdate);
     }
 
     private void ensureInitializedWithEnabledState(
-            Collection<String> groupIds, Collection<String> channelIds, boolean enabled) {
-        runEnsureInitializedWithEnabledStateTask(groupIds, channelIds, enabled);
+            Collection<String> groupIds,
+            Collection<String> channelIds,
+            boolean enabled,
+            boolean forceUpdate) {
+        runEnsureInitializedWithEnabledStateTask(groupIds, channelIds, enabled, forceUpdate);
     }
 
     private void runEnsureInitializedWithEnabledStateTask(
-            Collection<String> groupIds, Collection<String> channelIds, boolean enabled) {
+            Collection<String> groupIds,
+            Collection<String> channelIds,
+            boolean enabled,
+            boolean forceUpdate) {
         HashMap<String, NotificationChannelGroup> channelGroups = new HashMap<>();
         HashMap<String, NotificationChannel> channels = new HashMap<>();
 
         for (String groupId : groupIds) {
-            if (sInitializedChannelGroups.contains(groupId)) continue;
             ChannelDefinitions.PredefinedChannelGroup predefinedChannelGroup =
                     mChannelDefinitions.getChannelGroup(groupId);
             if (predefinedChannelGroup == null) continue;
@@ -260,10 +265,12 @@ public class ChannelsInitializer {
         }
 
         for (String channelId : channelIds) {
-            if (sInitializedChannels.contains(channelId)) continue;
             ChannelDefinitions.PredefinedChannel predefinedChannel =
                     getPredefinedChannel(channelId);
             if (predefinedChannel == null) continue;
+            if (!forceUpdate && mNotificationManager.getNotificationChannel(channelId) != null) {
+                continue;
+            }
             NotificationChannelGroup channelGroup =
                     mChannelDefinitions
                             .getChannelGroupForChannel(predefinedChannel)
@@ -272,20 +279,16 @@ public class ChannelsInitializer {
             if (!enabled) {
                 channel.setImportance(NotificationManager.IMPORTANCE_NONE);
             }
-            if (!sInitializedChannelGroups.contains(channelGroup.getId())) {
-                channelGroups.put(channelGroup.getId(), channelGroup);
-            }
+            channelGroups.put(channelGroup.getId(), channelGroup);
             channels.put(channel.getId(), channel);
         }
 
         // Channel groups must be created before the channels.
         for (var channelGroup : channelGroups.values()) {
             mNotificationManager.createNotificationChannelGroup(channelGroup);
-            sInitializedChannelGroups.add(channelGroup.getId());
         }
         for (var channel : channels.values()) {
             mNotificationManager.createNotificationChannel(channel);
-            sInitializedChannels.add(channel.getId());
         }
     }
 
@@ -313,10 +316,5 @@ public class ChannelsInitializer {
     private void onCurrentTaskFinished() {
         mIsTaskRunning = false;
         processPendingTasks();
-    }
-
-    public static void resetForTesting() {
-        sInitializedChannels.clear();
-        sInitializedChannelGroups.clear();
     }
 }

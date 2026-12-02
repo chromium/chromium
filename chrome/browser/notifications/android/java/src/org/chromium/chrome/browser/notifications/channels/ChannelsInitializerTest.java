@@ -17,7 +17,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import android.app.NotificationChannel;
 import android.app.NotificationChannelGroup;
@@ -27,6 +29,7 @@ import android.content.Context;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
 import org.robolectric.RuntimeEnvironment;
 
 import org.chromium.base.Callback;
@@ -58,7 +61,6 @@ public class ChannelsInitializerTest {
 
     @Before
     public void setUp() {
-        ChannelsInitializer.resetForTesting();
         mContext = RuntimeEnvironment.getApplication();
         mNotificationManagerProxy = BaseNotificationManagerProxyFactory.create();
 
@@ -522,6 +524,180 @@ public class ChannelsInitializerTest {
                 is(mContext.getString(R.string.notification_category_serial)));
         assertThat(channel.getImportance(), is(NotificationManager.IMPORTANCE_LOW));
         assertThat(channel.getGroup(), is(ChromeChannelDefinitions.ChannelGroupId.GENERAL));
+    }
+
+    @Test
+    @Feature({"Browser", "Notifications"})
+    public void testEnsureInitialized_recreatesChannelAndGroupAfterCleared() {
+        mChannelsInitializer.ensureInitialized(ChromeChannelDefinitions.ChannelId.MEDIA_PLAYBACK);
+        assertThat(findChannel(ChromeChannelDefinitions.ChannelId.MEDIA_PLAYBACK), notNullValue());
+
+        // Simulate OS clearing all channels and groups (e.g. Settings -> Reset app preferences).
+        mNotificationManagerProxy.deleteNotificationChannelGroup(
+                ChromeChannelDefinitions.ChannelGroupId.GENERAL);
+        assertThat(getChannelsIgnoringDefault(), is(empty()));
+
+        mChannelsInitializer.ensureInitialized(ChromeChannelDefinitions.ChannelId.MEDIA_PLAYBACK);
+
+        NotificationChannel channel =
+                findChannel(ChromeChannelDefinitions.ChannelId.MEDIA_PLAYBACK);
+        assertThat(channel, notNullValue());
+        assertThat(channel.getGroup(), is(ChromeChannelDefinitions.ChannelGroupId.GENERAL));
+        mNotificationManagerProxy.getNotificationChannelGroups(
+                (channelGroups) -> {
+                    assertThat(channelGroups, hasSize(1));
+                    assertThat(
+                            channelGroups.get(0).getId(),
+                            is(ChromeChannelDefinitions.ChannelGroupId.GENERAL));
+                });
+        runUntilIdle();
+    }
+
+    @Test
+    @Feature({"Browser", "Notifications"})
+    public void testEnsureInitialized_skipsCreationIfChannelExists() {
+        BaseNotificationManagerProxy proxy = mock(BaseNotificationManagerProxy.class);
+        NotificationChannel existingChannel =
+                new NotificationChannel(
+                        ChromeChannelDefinitions.ChannelId.MEDIA_PLAYBACK,
+                        "Media",
+                        NotificationManager.IMPORTANCE_LOW);
+        when(proxy.getNotificationChannel(ChromeChannelDefinitions.ChannelId.MEDIA_PLAYBACK))
+                .thenReturn(existingChannel);
+        ChannelsInitializer channelsInitializer =
+                new ChannelsInitializer(
+                        proxy, ChromeChannelDefinitions.getInstance(), mContext.getResources());
+
+        channelsInitializer.ensureInitialized(ChromeChannelDefinitions.ChannelId.MEDIA_PLAYBACK);
+
+        verify(proxy, never()).createNotificationChannelGroup(any());
+        verify(proxy, never()).createNotificationChannel(any());
+    }
+
+    @Test
+    @Feature({"Browser", "Notifications"})
+    public void testEnsureInitialized_retriesAfterFailedCreation() {
+        BaseNotificationManagerProxy proxy = mock(BaseNotificationManagerProxy.class);
+        // Simulate creation failing silently so getNotificationChannel() keeps returning null.
+        when(proxy.getNotificationChannel(ChromeChannelDefinitions.ChannelId.MEDIA_PLAYBACK))
+                .thenReturn(null);
+        ChannelsInitializer channelsInitializer =
+                new ChannelsInitializer(
+                        proxy, ChromeChannelDefinitions.getInstance(), mContext.getResources());
+
+        channelsInitializer.ensureInitialized(ChromeChannelDefinitions.ChannelId.MEDIA_PLAYBACK);
+        channelsInitializer.ensureInitialized(ChromeChannelDefinitions.ChannelId.MEDIA_PLAYBACK);
+
+        verify(proxy, times(2)).createNotificationChannelGroup(any());
+        verify(proxy, times(2)).createNotificationChannel(any());
+    }
+
+    @Test
+    @Feature({"Browser", "Notifications"})
+    public void testUpdateLocale_recreatesExistingKnownChannels() {
+        BaseNotificationManagerProxy proxy = mock(BaseNotificationManagerProxy.class);
+        NotificationChannelGroup existingGroup =
+                new NotificationChannelGroup(
+                        ChromeChannelDefinitions.ChannelGroupId.GENERAL, "General");
+        NotificationChannel existingChannel =
+                new NotificationChannel(
+                        ChromeChannelDefinitions.ChannelId.MEDIA_PLAYBACK,
+                        "Old Name",
+                        NotificationManager.IMPORTANCE_LOW);
+        doAnswer(
+                        invocation -> {
+                            Callback<List<NotificationChannelGroup>> callback =
+                                    invocation.getArgument(0);
+                            callback.onResult(List.of(existingGroup));
+                            return null;
+                        })
+                .when(proxy)
+                .getNotificationChannelGroups(any());
+        doAnswer(
+                        invocation -> {
+                            Callback<List<NotificationChannel>> callback =
+                                    invocation.getArgument(0);
+                            callback.onResult(List.of(existingChannel));
+                            return null;
+                        })
+                .when(proxy)
+                .getNotificationChannels(any());
+        ChannelsInitializer channelsInitializer =
+                new ChannelsInitializer(
+                        proxy, ChromeChannelDefinitions.getInstance(), mContext.getResources());
+
+        channelsInitializer.updateLocale(mContext.getResources());
+        runUntilIdle();
+
+        verify(proxy, never()).getNotificationChannel(any());
+        verify(proxy).createNotificationChannelGroup(any());
+        ArgumentCaptor<NotificationChannel> channelCaptor =
+                ArgumentCaptor.forClass(NotificationChannel.class);
+        verify(proxy).createNotificationChannel(channelCaptor.capture());
+        assertThat(
+                channelCaptor.getValue().getId(),
+                is(ChromeChannelDefinitions.ChannelId.MEDIA_PLAYBACK));
+        assertThat(
+                channelCaptor.getValue().getName().toString(),
+                is(mContext.getString(R.string.notification_category_media_playback)));
+    }
+
+    @Test
+    @Feature({"Browser", "Notifications"})
+    public void testInitializeStartupChannels_updatesExistingStartupChannels() {
+        BaseNotificationManagerProxy proxy = mock(BaseNotificationManagerProxy.class);
+        ChannelsInitializer channelsInitializer =
+                new ChannelsInitializer(
+                        proxy, ChromeChannelDefinitions.getInstance(), mContext.getResources());
+
+        channelsInitializer.initializeStartupChannels();
+
+        verify(proxy, never()).getNotificationChannel(any());
+        verify(
+                        proxy,
+                        times(
+                                ChromeChannelDefinitions.getInstance()
+                                        .getStartupChannelGroupIds()
+                                        .size()))
+                .createNotificationChannelGroup(any());
+        ArgumentCaptor<NotificationChannel> channelCaptor =
+                ArgumentCaptor.forClass(NotificationChannel.class);
+        verify(proxy, times(ChromeChannelDefinitions.getInstance().getStartupChannelIds().size()))
+                .createNotificationChannel(channelCaptor.capture());
+        NotificationChannel mediaChannel = null;
+        for (NotificationChannel channel : channelCaptor.getAllValues()) {
+            if (ChromeChannelDefinitions.ChannelId.MEDIA_PLAYBACK.equals(channel.getId())) {
+                mediaChannel = channel;
+                break;
+            }
+        }
+        assertThat(mediaChannel, notNullValue());
+        assertThat(
+                mediaChannel.getName().toString(),
+                is(mContext.getString(R.string.notification_category_media_playback)));
+    }
+
+    @Test
+    @Feature({"Browser", "Notifications"})
+    public void testEnsureInitializedAndDisabled_updatesExistingChannel() {
+        BaseNotificationManagerProxy proxy = mock(BaseNotificationManagerProxy.class);
+        ChannelsInitializer channelsInitializer =
+                new ChannelsInitializer(
+                        proxy, ChromeChannelDefinitions.getInstance(), mContext.getResources());
+
+        channelsInitializer.ensureInitializedAndDisabled(
+                ChromeChannelDefinitions.ChannelId.CONTENT_SUGGESTIONS);
+
+        verify(proxy, never()).getNotificationChannel(any());
+        verify(proxy).createNotificationChannelGroup(any());
+        ArgumentCaptor<NotificationChannel> channelCaptor =
+                ArgumentCaptor.forClass(NotificationChannel.class);
+        verify(proxy).createNotificationChannel(channelCaptor.capture());
+        assertThat(
+                channelCaptor.getValue().getId(),
+                is(ChromeChannelDefinitions.ChannelId.CONTENT_SUGGESTIONS));
+        assertThat(
+                channelCaptor.getValue().getImportance(), is(NotificationManager.IMPORTANCE_NONE));
     }
 
     private void createChannel(String channelId, int importance) {
