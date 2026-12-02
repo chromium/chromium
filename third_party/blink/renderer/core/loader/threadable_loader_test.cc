@@ -9,6 +9,7 @@
 #include "base/containers/span.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "services/network/public/mojom/load_timing_info.mojom.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -516,6 +517,159 @@ TEST(ThreadableLoaderCCNSTest, IsDomainAllowedForCCNS) {
         KURL("http://example.com.evil.com")));
     EXPECT_FALSE(ThreadableLoader::IsDomainAllowedForCCNSForTesting(KURL()));
   }
+}
+
+TEST(ThreadableLoaderCCNSTest, ClassifyCCNSResponse) {
+  test::TaskEnvironment task_environment;
+  using Classification = ThreadableLoader::CCNSResponseClassification;
+  using RequestContext = mojom::blink::RequestContextType;
+  using ResponseType = network::mojom::FetchResponseType;
+
+  auto make_empty_opaque_204 = [](bool include_credentials) {
+    ResourceResponse response(KURL("https://analytics.example/g/collect"));
+    response.SetHttpStatusCode(204);
+    response.SetExpectedContentLength(-1);
+    response.SetType(ResponseType::kOpaque);
+    response.SetTimingAllowPassed(false);
+    response.SetRequestIncludeCredentials(include_credentials);
+    response.SetHttpHeaderField(AtomicString("Cache-Control"),
+                                AtomicString("no-store"));
+    return response;
+  };
+
+  auto make_empty_opaque_200 = [](bool include_credentials) {
+    ResourceResponse response(KURL("https://ads.example/ccm/collect"));
+    response.SetHttpStatusCode(200);
+    response.SetExpectedContentLength(0);
+    response.SetType(ResponseType::kOpaque);
+    response.SetTimingAllowPassed(false);
+    response.SetRequestIncludeCredentials(include_credentials);
+    response.SetHttpHeaderField(AtomicString("Cache-Control"),
+                                AtomicString("no-store"));
+    response.SetHttpHeaderField(AtomicString("Content-Length"),
+                                AtomicString("0"));
+    return response;
+  };
+
+  ResourceResponse r_204_cred = make_empty_opaque_204(true);
+  ResourceResponse r_204_omit = make_empty_opaque_204(false);
+  ResourceResponse r_200_cl0 = make_empty_opaque_200(true);
+
+  EXPECT_EQ(ThreadableLoader::ClassifyCCNSResponseForTesting(
+                RequestContext::FETCH, r_204_cred),
+            Classification::kOpaqueFetchEmptyNoTAOCredentialed);
+  EXPECT_EQ(ThreadableLoader::ClassifyCCNSResponseForTesting(
+                RequestContext::FETCH, r_204_omit),
+            Classification::kOpaqueFetchEmptyNoTAOUncredentialed);
+  EXPECT_EQ(ThreadableLoader::ClassifyCCNSResponseForTesting(
+                RequestContext::FETCH, r_200_cl0),
+            Classification::kOpaqueFetchEmptyNoTAOCredentialed);
+
+  // Non-FETCH `ThreadableLoader` callers must never be classified as fetch
+  // (guards DedicatedWorker `importScripts()`, `<video>`/`<audio>`, icons,
+  // and XHR).
+  for (RequestContext non_fetch_context :
+       {RequestContext::SCRIPT, RequestContext::VIDEO, RequestContext::AUDIO,
+        RequestContext::IMAGE, RequestContext::XML_HTTP_REQUEST}) {
+    EXPECT_EQ(ThreadableLoader::ClassifyCCNSResponseForTesting(
+                  non_fetch_context, r_204_omit),
+              Classification::kNonFetchContext);
+  }
+
+  // Same-origin (`kBasic`) and CORS (`kCors`) 204 responses must be rejected.
+  ResourceResponse r_basic_204 = make_empty_opaque_204(false);
+  r_basic_204.SetType(ResponseType::kBasic);
+  EXPECT_EQ(ThreadableLoader::ClassifyCCNSResponseForTesting(
+                RequestContext::FETCH, r_basic_204),
+            Classification::kNonOpaqueFetchEmpty);
+
+  ResourceResponse r_cors_204 = make_empty_opaque_204(false);
+  r_cors_204.SetType(ResponseType::kCors);
+  EXPECT_EQ(ThreadableLoader::ClassifyCCNSResponseForTesting(
+                RequestContext::FETCH, r_cors_204),
+            Classification::kNonOpaqueFetchEmpty);
+
+  ResourceResponse r_basic_nonempty = make_empty_opaque_200(false);
+  r_basic_nonempty.SetType(ResponseType::kBasic);
+  r_basic_nonempty.SetExpectedContentLength(12);
+  r_basic_nonempty.SetHttpHeaderField(AtomicString("Content-Length"),
+                                      AtomicString("12"));
+  EXPECT_EQ(ThreadableLoader::ClassifyCCNSResponseForTesting(
+                RequestContext::FETCH, r_basic_nonempty),
+            Classification::kNonOpaqueFetchNonEmpty);
+
+  // `Timing-Allow-Origin` passed exposes `Server-Timing` and body sizes.
+  ResourceResponse r_tao = make_empty_opaque_204(false);
+  r_tao.SetTimingAllowPassed(true);
+  EXPECT_EQ(ThreadableLoader::ClassifyCCNSResponseForTesting(
+                RequestContext::FETCH, r_tao),
+            Classification::kOpaqueFetchEmptyWithTimingAllow);
+
+  // Non-empty, unknown-length, default-0 without `Content-Length`, chunked,
+  // and Service Worker responses fail closed.
+  ResourceResponse r_nonempty = make_empty_opaque_200(false);
+  r_nonempty.SetExpectedContentLength(64);
+  r_nonempty.SetHttpHeaderField(AtomicString("Content-Length"),
+                                AtomicString("64"));
+  EXPECT_EQ(ThreadableLoader::ClassifyCCNSResponseForTesting(
+                RequestContext::FETCH, r_nonempty),
+            Classification::kOpaqueFetchNonEmpty);
+
+  ResourceResponse r_unknown_len = make_empty_opaque_200(false);
+  r_unknown_len.SetExpectedContentLength(-1);
+  r_unknown_len.ClearHttpHeaderField(AtomicString("Content-Length"));
+  EXPECT_EQ(ThreadableLoader::ClassifyCCNSResponseForTesting(
+                RequestContext::FETCH, r_unknown_len),
+            Classification::kOpaqueFetchNonEmpty);
+
+  // Default-initialized `expected_content_length_ == 0` without an explicit
+  // `Content-Length` header must fail closed.
+  ResourceResponse r_default_zero(KURL("https://ads.example/synthetic"));
+  r_default_zero.SetHttpStatusCode(200);
+  r_default_zero.SetType(ResponseType::kOpaque);
+  EXPECT_EQ(ThreadableLoader::ClassifyCCNSResponseForTesting(
+                RequestContext::FETCH, r_default_zero),
+            Classification::kOpaqueFetchNonEmpty);
+
+  // `Transfer-Encoding: chunked` overrides `Content-Length: 0`.
+  ResourceResponse r_chunked_cl0 = make_empty_opaque_200(false);
+  r_chunked_cl0.SetHttpHeaderField(AtomicString("Transfer-Encoding"),
+                                   AtomicString("chunked"));
+  EXPECT_EQ(ThreadableLoader::ClassifyCCNSResponseForTesting(
+                RequestContext::FETCH, r_chunked_cl0),
+            Classification::kOpaqueFetchNonEmpty);
+
+  // Service Worker responses fail closed.
+  ResourceResponse r_sw_204 = make_empty_opaque_204(false);
+  r_sw_204.SetWasFetchedViaServiceWorker(true);
+  EXPECT_EQ(ThreadableLoader::ClassifyCCNSResponseForTesting(
+                RequestContext::FETCH, r_sw_204),
+            Classification::kOpaqueFetchNonEmpty);
+}
+
+TEST_F(ThreadableLoaderTest, RecordsCCNSResponseClassificationHistogram) {
+  base::HistogramTester histogram_tester;
+  KURL ccns_url("http://example.com/ccns-no-body");
+  WebURLResponse response(ccns_url);
+  response.SetHttpStatusCode(204);
+  response.SetExpectedContentLength(-1);
+  response.AddHttpHeaderField("Cache-Control", "no-store");
+  url_test_helpers::RegisterMockedURLLoadWithCustomResponse(
+      ccns_url, test::CoreTestDataPath(kFileName), response);
+
+  CreateLoader();
+  EXPECT_CALL(*Client(), DidReceiveResponse(_, _));
+  EXPECT_CALL(*Client(), DidReceiveData(_)).Times(testing::AnyNumber());
+  EXPECT_CALL(*Client(), DidFinishLoading(_));
+
+  // `StartLoader` uses `RequestContextType::OBJECT`, which should record
+  // `kNonFetchContext`.
+  StartLoader(ccns_url);
+  ServeRequests();
+
+  histogram_tester.ExpectUniqueSample(
+      "BackForwardCache.CCNS.JSNetworkRequestResponseClassification",
+      ThreadableLoader::CCNSResponseClassification::kNonFetchContext, 1);
 }
 
 }  // namespace

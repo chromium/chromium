@@ -26,6 +26,20 @@ chromium-metrics-reviews@google.com.
 
 <enums>
 
+<!-- LINT.IfChange(BackForwardCacheCCNSJSNetworkRequestClassification) -->
+
+<enum name="BackForwardCacheCCNSJSNetworkRequestClassification">
+  <int value="0" label="Non-fetch request context"/>
+  <int value="1" label="Non-opaque fetch with non-empty or unknown body"/>
+  <int value="2" label="Non-opaque fetch with empty body (204 or CL=0)"/>
+  <int value="3" label="Opaque fetch with non-empty, unknown, or SW body"/>
+  <int value="4" label="Opaque empty fetch with Timing-Allow-Origin passed"/>
+  <int value="5" label="Opaque empty fetch without TAO, uncredentialed"/>
+  <int value="6" label="Opaque empty fetch without TAO, credentialed"/>
+</enum>
+
+<!-- LINT.ThenChange(//third_party/blink/renderer/core/loader/threadable_loader.h:BackForwardCacheCCNSJSNetworkRequestClassification) -->
+
 <!-- LINT.IfChange(BackForwardCacheEntryMatchResult) -->
 
 <enum name="BackForwardCacheEntryMatchResult">

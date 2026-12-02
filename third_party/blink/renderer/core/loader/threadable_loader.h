@@ -126,7 +126,48 @@ class CORE_EXPORT ThreadableLoader final
 
   void Trace(Visitor* visitor) const override;
 
+  // Classification of `Cache-Control: no-store` responses received by
+  // `ThreadableLoader` for sizing the empty opaque `fetch()` BFCache exemption.
+  // All values other than `kNonFetchContext` apply to
+  // `RequestContextType::FETCH`.
+  // These values are persisted to logs. Entries should not be renumbered and
+  // numeric values should never be reused.
+  //
+  // LINT.IfChange(BackForwardCacheCCNSJSNetworkRequestClassification)
+  enum class CCNSResponseClassification {
+    // Request context is not `RequestContextType::FETCH` (e.g., XHR,
+    // `EventSource`, DedicatedWorker `importScripts()`, `<video>`/`<audio>`,
+    // or icon loads).
+    kNonFetchContext = 0,
+    // Non-opaque response (`kBasic`/`kCors`/`kDefault`) with non-empty or
+    // unknown-length body.
+    kNonOpaqueFetchNonEmpty = 1,
+    // Non-opaque response with header-guaranteed empty body (HTTP 204 or
+    // `Content-Length: 0`).
+    kNonOpaqueFetchEmpty = 2,
+    // `kOpaque` response with non-empty, unknown-length, or Service
+    // Worker-handled body.
+    kOpaqueFetchNonEmpty = 3,
+    // `kOpaque` header-guaranteed empty response where `Timing-Allow-Origin`
+    // passed (exposing `Server-Timing` / body sizes).
+    kOpaqueFetchEmptyWithTimingAllow = 4,
+    // `kOpaque` header-guaranteed empty response with `!TimingAllowPassed()`
+    // and `!RequestIncludeCredentials()`.
+    kOpaqueFetchEmptyNoTAOUncredentialed = 5,
+    // `kOpaque` header-guaranteed empty response with `!TimingAllowPassed()`
+    // and `RequestIncludeCredentials()`.
+    kOpaqueFetchEmptyNoTAOCredentialed = 6,
+    kMaxValue = kOpaqueFetchEmptyNoTAOCredentialed,
+  };
+  // LINT.ThenChange(//tools/metrics/histograms/metadata/navigation/enums.xml:BackForwardCacheCCNSJSNetworkRequestClassification)
+
   static bool IsDomainAllowedForCCNSForTesting(const KURL& url);
+
+  // Classifies a `Cache-Control: no-store` response received for
+  // `request_context` into `CCNSResponseClassification`.
+  static CCNSResponseClassification ClassifyCCNSResponseForTesting(
+      mojom::blink::RequestContextType request_context,
+      const ResourceResponse& response);
 
  private:
   void Clear();
@@ -164,6 +205,11 @@ class CORE_EXPORT ThreadableLoader final
   // |resource| might be a reused one (e.g. preloaded resource) which can have a
   // different mode.
   network::mojom::RequestMode request_mode_;
+
+  // Saved from `Start()` so `ResponseReceived()` checks the caller's actual
+  // `RequestContextType` (e.g., `FETCH` vs `SCRIPT`/`VIDEO`/`IMAGE`) even if
+  // `resource` was reused.
+  mojom::blink::RequestContextType request_context_;
 
   // Set via SetTimeout() by a user before Start().
   base::TimeDelta timeout_;

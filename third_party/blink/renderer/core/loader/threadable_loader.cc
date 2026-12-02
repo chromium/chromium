@@ -98,6 +98,60 @@ bool IsDomainAllowedForCCNS(const KURL& url) {
   return allowed_domains->Contains(host);
 }
 
+// Returns true when HTTP response headers guarantee a 0-byte body without
+// needing to drain the body stream. Fails closed for unknown lengths,
+// `Transfer-Encoding` (which overrides `Content-Length` per RFC 9112 §6.3),
+// and Service Worker responses (where `ExpectedContentLength()` may default
+// to 0 even with a body stream).
+bool IsResponseGuaranteedEmptyByHeaders(const ResourceResponse& response) {
+  if (response.WasFetchedViaServiceWorker()) {
+    return false;
+  }
+  // RFC 9110 §15.3.5: 204 No Content must not include a message body.
+  if (response.HttpStatusCode() == 204) {
+    return true;
+  }
+  if (response.ExpectedContentLength() != 0) {
+    return false;
+  }
+  // Distinguish an explicit `Content-Length: 0` header from
+  // `ResourceResponse`'s default-initialized `expected_content_length_ = 0`.
+  if (response.HttpHeaderField(AtomicString("Content-Length")).empty()) {
+    return false;
+  }
+  if (!response.HttpHeaderField(AtomicString("Transfer-Encoding")).empty()) {
+    return false;
+  }
+  return true;
+}
+
+ThreadableLoader::CCNSResponseClassification ClassifyCCNSResponse(
+    mojom::blink::RequestContextType request_context,
+    const ResourceResponse& response) {
+  using Classification = ThreadableLoader::CCNSResponseClassification;
+  if (request_context != mojom::blink::RequestContextType::FETCH) {
+    return Classification::kNonFetchContext;
+  }
+
+  const bool is_empty = IsResponseGuaranteedEmptyByHeaders(response);
+  if (response.GetType() != network::mojom::FetchResponseType::kOpaque) {
+    return is_empty ? Classification::kNonOpaqueFetchEmpty
+                    : Classification::kNonOpaqueFetchNonEmpty;
+  }
+
+  if (!is_empty) {
+    return Classification::kOpaqueFetchNonEmpty;
+  }
+
+  if (response.TimingAllowPassed()) {
+    return Classification::kOpaqueFetchEmptyWithTimingAllow;
+  }
+
+  return response.RequestIncludeCredentials()
+             ? Classification::kOpaqueFetchEmptyNoTAOCredentialed
+             : Classification::kOpaqueFetchEmptyNoTAOUncredentialed;
+}
+
 }  // namespace
 
 // DetachedClient is a ThreadableLoaderClient for a "detached"
@@ -152,6 +206,7 @@ ThreadableLoader::ThreadableLoader(
       execution_context_(execution_context),
       resource_fetcher_(resource_fetcher),
       request_mode_(network::mojom::RequestMode::kSameOrigin),
+      request_context_(mojom::blink::RequestContextType::UNSPECIFIED),
       timeout_timer_(execution_context_->GetTaskRunner(TaskType::kNetworking),
                      this,
                      &ThreadableLoader::DidTimeout) {
@@ -179,6 +234,7 @@ void ThreadableLoader::Start(ResourceRequest request) {
 
   request_started_ = base::TimeTicks::Now();
   request_mode_ = request.GetMode();
+  request_context_ = request_context;
 
   // Set the service worker mode to none if "bypass for network" in DevTools is
   // enabled.
@@ -348,6 +404,9 @@ void ThreadableLoader::ResponseReceived(Resource* resource,
     base::UmaHistogramBoolean(
         "BackForwardCache.CCNS.JSNetworkRequestIncludesCredentials",
         response.RequestIncludeCredentials());
+    base::UmaHistogramEnumeration(
+        "BackForwardCache.CCNS.JSNetworkRequestResponseClassification",
+        ClassifyCCNSResponse(request_context_, response));
     if (!IsDomainAllowedForCCNS(resource->Url())) {
       execution_context_->GetScheduler()->RegisterStickyFeature(
           SchedulingPolicy::Feature::
@@ -449,6 +508,14 @@ scoped_refptr<base::SingleThreadTaskRunner> ThreadableLoader::GetTaskRunner() {
 // static
 bool ThreadableLoader::IsDomainAllowedForCCNSForTesting(const KURL& url) {
   return IsDomainAllowedForCCNS(url);
+}
+
+// static
+ThreadableLoader::CCNSResponseClassification
+ThreadableLoader::ClassifyCCNSResponseForTesting(
+    mojom::blink::RequestContextType request_context,
+    const ResourceResponse& response) {
+  return ClassifyCCNSResponse(request_context, response);
 }
 
 }  // namespace blink

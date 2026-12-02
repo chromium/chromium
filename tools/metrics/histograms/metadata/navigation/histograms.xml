@@ -332,6 +332,24 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="BackForwardCache.CCNS.JSNetworkRequestResponseClassification"
+    enum="BackForwardCacheCCNSJSNetworkRequestClassification"
+    expires_after="2027-05-02">
+  <owner>leimy@chromium.org</owner>
+  <owner>bfcache-dev@chromium.org</owner>
+  <summary>
+    Classifies each ThreadableLoader response carrying a Cache-Control: no-store
+    header by request context, opaque response type, header-guaranteed empty
+    body (HTTP 204 or Content-Length: 0 without Transfer-Encoding),
+    Timing-Allow-Origin pass status, and credentials inclusion.
+
+    Recorded every time ThreadableLoader receives a response with Cache-Control:
+    no-store, alongside
+    BackForwardCache.CCNS.JSNetworkRequestIncludesCredentials, to size the empty
+    opaque fetch BFCache exemption.
+  </summary>
+</histogram>
+
 <histogram name="BackForwardCache.EvictedAfterDocumentRestoredReason"
     enum="BackForwardCacheEvictedAfterDocumentRestoredReason"
     expires_after="2024-09-15">
