@@ -2636,7 +2636,7 @@ void DevToolsUIBindings::MaybeStartLogging() {
     session_start_time_ = base::TimeTicks::Now();
     base::DictValue sync_info = GetSyncInformationForProfile(profile_);
     int64_t session_tags = 0;
-    bool is_signed_in = sync_info.FindBool("accountEmail").has_value() &&
+    bool is_signed_in = sync_info.FindStr("accountEmail").has_value() &&
                         !sync_info.FindBool("isSyncPaused").value_or(false);
     if (is_signed_in) {
       session_tags |= SessionTags::kUserSignedIn;

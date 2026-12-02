@@ -16,6 +16,7 @@
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/callback_helpers.h"
+#include "base/json/values_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
@@ -39,6 +40,7 @@
 #include "chrome/common/pref_names.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/metrics/structured/test/test_structured_metrics_recorder.h"
 #include "components/prefs/pref_service.h"
 #include "components/prefs/scoped_user_pref_update.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
@@ -2910,4 +2912,105 @@ TEST_F(DevToolsUIBindingsDirectoryPermissionDialogTest, EnableInputProtection) {
   auto host = CreateDialogModelHost();
 
   EXPECT_TRUE(host->GetEnableInputProtection());
+}
+
+class DevToolsUIBindingsVisualLoggingTest : public testing::Test {
+ public:
+  void SetUp() override {
+    metrics_recorder_.Initialize();
+    profile_ = std::make_unique<TestingProfile>();
+    SyncServiceFactory::GetInstance()->SetTestingFactory(
+        profile_.get(), base::BindRepeating([](content::BrowserContext*) {
+          return static_cast<std::unique_ptr<KeyedService>>(
+              std::make_unique<syncer::TestSyncService>());
+        }));
+    sync_service_ = static_cast<syncer::TestSyncService*>(
+        SyncServiceFactory::GetForProfile(profile_.get()));
+  }
+
+  void TearDown() override {
+    sync_service_ = nullptr;
+    metrics_recorder_.Destroy();
+  }
+
+ protected:
+  static std::optional<int64_t> GetIntMetric(
+      const metrics::structured::Event& event,
+      const std::string& metric_name) {
+    auto it = event.metric_values().find(metric_name);
+    if (it == event.metric_values().end()) {
+      return std::nullopt;
+    }
+    if (it->second.value.is_int()) {
+      return it->second.value.GetInt();
+    }
+    return base::ValueToInt64(it->second.value);
+  }
+
+  content::BrowserTaskEnvironment task_environment_;
+  signin::IdentityTestEnvironment identity_test_env_;
+  metrics::structured::TestStructuredMetricsRecorder metrics_recorder_;
+  std::unique_ptr<TestingProfile> profile_;
+  raw_ptr<syncer::TestSyncService> sync_service_;
+  content::TestWebContentsFactory web_contents_factory_;
+};
+
+TEST_F(DevToolsUIBindingsVisualLoggingTest,
+       RecordsSignedOutStateInSessionStart) {
+  sync_service_->SetSignedOut();
+  content::WebContents* web_contents =
+      web_contents_factory_.CreateWebContents(profile_.get());
+  auto bindings = std::make_unique<DevToolsUIBindings>(web_contents);
+  static_cast<DevToolsEmbedderMessageDispatcher::Delegate*>(bindings.get())
+      ->RecordClick(ClickEvent{.veid = 42});
+
+  const auto& events = metrics_recorder_.GetEvents();
+  ASSERT_GE(events.size(), 1u);
+  EXPECT_EQ(events[0].event_name(), "SessionStart");
+  EXPECT_THAT(GetIntMetric(events[0], "IsSignedIn"), testing::Optional(0));
+  ASSERT_TRUE(GetIntMetric(events[0], "Tags").has_value());
+  EXPECT_EQ(*GetIntMetric(events[0], "Tags") & SessionTags::kUserSignedIn, 0);
+}
+
+TEST_F(DevToolsUIBindingsVisualLoggingTest,
+       RecordsSignedInStateInSessionStart) {
+  AccountInfo account_info = identity_test_env_.MakePrimaryAccountAvailable(
+      "sync@devtools.dev", signin::ConsentLevel::kSignin);
+  sync_service_->SetSignedIn(signin::ConsentLevel::kSignin,
+                             account_info.GetCoreAccountInfo());
+
+  content::WebContents* web_contents =
+      web_contents_factory_.CreateWebContents(profile_.get());
+  auto bindings = std::make_unique<DevToolsUIBindings>(web_contents);
+  static_cast<DevToolsEmbedderMessageDispatcher::Delegate*>(bindings.get())
+      ->RecordClick(ClickEvent{.veid = 42});
+
+  const auto& events = metrics_recorder_.GetEvents();
+  ASSERT_GE(events.size(), 1u);
+  EXPECT_EQ(events[0].event_name(), "SessionStart");
+  EXPECT_THAT(GetIntMetric(events[0], "IsSignedIn"), testing::Optional(1));
+  ASSERT_TRUE(GetIntMetric(events[0], "Tags").has_value());
+  EXPECT_NE(*GetIntMetric(events[0], "Tags") & SessionTags::kUserSignedIn, 0);
+}
+
+TEST_F(DevToolsUIBindingsVisualLoggingTest,
+       DoesNotMarkSyncPausedUserAsSignedIn) {
+  AccountInfo account_info = identity_test_env_.MakePrimaryAccountAvailable(
+      "sync@devtools.dev", signin::ConsentLevel::kSignin);
+  sync_service_->SetSignedIn(signin::ConsentLevel::kSignin,
+                             account_info.GetCoreAccountInfo());
+  sync_service_->SetPersistentAuthError();
+
+  content::WebContents* web_contents =
+      web_contents_factory_.CreateWebContents(profile_.get());
+  auto bindings = std::make_unique<DevToolsUIBindings>(web_contents);
+  static_cast<DevToolsEmbedderMessageDispatcher::Delegate*>(bindings.get())
+      ->RecordClick(ClickEvent{.veid = 42});
+
+  const auto& events = metrics_recorder_.GetEvents();
+  ASSERT_GE(events.size(), 1u);
+  EXPECT_EQ(events[0].event_name(), "SessionStart");
+  EXPECT_THAT(GetIntMetric(events[0], "IsSignedIn"), testing::Optional(0));
+  ASSERT_TRUE(GetIntMetric(events[0], "Tags").has_value());
+  EXPECT_EQ(*GetIntMetric(events[0], "Tags") & SessionTags::kUserSignedIn, 0);
 }
