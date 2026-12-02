@@ -6,6 +6,8 @@ package org.chromium.chrome.browser.bookmarks;
 
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 
 import android.app.Activity;
 import android.util.DisplayMetrics;
@@ -76,10 +78,13 @@ public class BookmarkPopupCoordinatorTest {
     @Test
     public void testShow() {
         BookmarkId bookmarkId = new BookmarkId(1, BookmarkType.NORMAL);
-        // show() doesn't return anything or have observable side-effects easily mocked without
-        // injecting Mediator,
-        // but calling it ensures no crash happens.
         mCoordinator.show(bookmarkId, BookmarkPopupLaunchType.BOOKMARK, /* isNewBookmark= */ true);
+
+        assertTrue(mCoordinator.getPopupWindowForTesting().isShowing());
+        verify(mBookmarkModel).finishLoadingBookmarkModel(/* runAfterModelLoaded= */ any());
+
+        mCoordinator.destroy();
+        assertFalse(mCoordinator.getPopupWindowForTesting().isShowing());
     }
 
     @Test

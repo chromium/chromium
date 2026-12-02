@@ -54,7 +54,8 @@ public class BookmarkPopupViewBinderTest {
         activity.setTheme(R.style.Theme_BrowserUI_DayNight);
         mView =
                 (BookmarkPopupView)
-                        LayoutInflater.from(activity).inflate(R.layout.bookmark_popup, null);
+                        LayoutInflater.from(activity)
+                                .inflate(R.layout.bookmark_popup, /* root= */ null);
         mModel = new PropertyModel(BookmarkPopupProperties.ALL_KEYS);
         PropertyModelChangeProcessor.create(mModel, mView, BookmarkPopupViewBinder::bind);
     }
@@ -92,14 +93,10 @@ public class BookmarkPopupViewBinderTest {
 
     @Test
     public void testBindClickListeners() {
-        mModel =
-                new PropertyModel.Builder(BookmarkPopupProperties.ALL_KEYS)
-                        .with(BookmarkPopupProperties.REMOVE_BUTTON_CLICK_LISTENER, mRemoveRunnable)
-                        .with(BookmarkPopupProperties.CLOSE_BUTTON_CLICK_LISTENER, mCloseRunnable)
-                        .with(BookmarkPopupProperties.DONE_BUTTON_CLICK_LISTENER, mDoneRunnable)
-                        .with(BookmarkPopupProperties.FOLDER_ROW_CLICK_LISTENER, mFolderRowRunnable)
-                        .build();
-        PropertyModelChangeProcessor.create(mModel, mView, BookmarkPopupViewBinder::bind);
+        mModel.set(BookmarkPopupProperties.REMOVE_BUTTON_CLICK_LISTENER, mRemoveRunnable);
+        mModel.set(BookmarkPopupProperties.CLOSE_BUTTON_CLICK_LISTENER, mCloseRunnable);
+        mModel.set(BookmarkPopupProperties.DONE_BUTTON_CLICK_LISTENER, mDoneRunnable);
+        mModel.set(BookmarkPopupProperties.FOLDER_ROW_CLICK_LISTENER, mFolderRowRunnable);
 
         mView.findViewById(R.id.remove_button).performClick();
         verify(mRemoveRunnable).run();
@@ -116,11 +113,7 @@ public class BookmarkPopupViewBinderTest {
 
     @Test
     public void testBindTitleChangedListener() {
-        mModel =
-                new PropertyModel.Builder(BookmarkPopupProperties.ALL_KEYS)
-                        .with(BookmarkPopupProperties.TITLE_CHANGED_LISTENER, mCallback)
-                        .build();
-        PropertyModelChangeProcessor.create(mModel, mView, BookmarkPopupViewBinder::bind);
+        mModel.set(BookmarkPopupProperties.TITLE_CHANGED_LISTENER, mCallback);
 
         EditText titleView = mView.findViewById(R.id.bookmark_title);
         titleView.setText("Updated title");
@@ -129,15 +122,11 @@ public class BookmarkPopupViewBinderTest {
 
     @Test
     public void testNullListenersDoNotCrash() {
-        mModel =
-                new PropertyModel.Builder(BookmarkPopupProperties.ALL_KEYS)
-                        .with(BookmarkPopupProperties.REMOVE_BUTTON_CLICK_LISTENER, mRemoveRunnable)
-                        .with(BookmarkPopupProperties.CLOSE_BUTTON_CLICK_LISTENER, mCloseRunnable)
-                        .with(BookmarkPopupProperties.DONE_BUTTON_CLICK_LISTENER, mDoneRunnable)
-                        .with(BookmarkPopupProperties.FOLDER_ROW_CLICK_LISTENER, mFolderRowRunnable)
-                        .with(BookmarkPopupProperties.TITLE_CHANGED_LISTENER, mCallback)
-                        .build();
-        PropertyModelChangeProcessor.create(mModel, mView, BookmarkPopupViewBinder::bind);
+        mModel.set(BookmarkPopupProperties.REMOVE_BUTTON_CLICK_LISTENER, mRemoveRunnable);
+        mModel.set(BookmarkPopupProperties.CLOSE_BUTTON_CLICK_LISTENER, mCloseRunnable);
+        mModel.set(BookmarkPopupProperties.DONE_BUTTON_CLICK_LISTENER, mDoneRunnable);
+        mModel.set(BookmarkPopupProperties.FOLDER_ROW_CLICK_LISTENER, mFolderRowRunnable);
+        mModel.set(BookmarkPopupProperties.TITLE_CHANGED_LISTENER, mCallback);
 
         // Clearing the listeners should detach them from the views.
         mModel.set(BookmarkPopupProperties.REMOVE_BUTTON_CLICK_LISTENER, null);
