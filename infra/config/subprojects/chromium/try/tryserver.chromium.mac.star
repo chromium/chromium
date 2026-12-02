@@ -58,6 +58,20 @@ consoles.list_view(
 )
 
 try_.builder(
+    name = "mac-annotator-rel",
+    mirrors = ["ci/mac-annotator-rel"],
+    gn_args = gn_args.config(
+        configs = [
+            "ci/mac-annotator-rel",
+            "release_try_builder",
+        ],
+    ),
+    cpu = cpu.ARM64,
+    contact_team_email = "cbe-compliance@google.com",
+    siso_remote_jobs = siso.remote_jobs.LOW_JOBS_FOR_CQ,
+)
+
+try_.builder(
     name = "mac-arm64-clobber-rel",
     mirrors = [
         "ci/mac-arm64-archive-rel",

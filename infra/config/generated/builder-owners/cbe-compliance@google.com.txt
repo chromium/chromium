@@ -1,8 +1,10 @@
 ci/android-annotator-rel
 ci/linux-annotator-rel
 ci/linux-chromeos-annotator-rel
+ci/mac-annotator-rel
 ci/win-annotator-rel
 try/android-annotator-rel
 try/linux-annotator-rel
 try/linux-chromeos-annotator-rel
+try/mac-annotator-rel
 try/win-annotator-rel

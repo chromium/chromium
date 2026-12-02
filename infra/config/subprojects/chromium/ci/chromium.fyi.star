@@ -768,6 +768,45 @@ ci.builder(
 )
 
 fyi_mac_builder(
+    name = "mac-annotator-rel",
+    description_html = "Runs tests for the Network Traffic Annotation Auditor on Mac.",
+    builder_spec = builder_config.builder_spec(
+        gclient_config = builder_config.gclient_config(config = "chromium"),
+        chromium_config = builder_config.chromium_config(
+            config = "chromium",
+            apply_configs = ["mb"],
+            build_config = builder_config.build_config.RELEASE,
+            target_arch = builder_config.target_arch.ARM,
+            target_bits = 64,
+            target_platform = builder_config.target_platform.MAC,
+        ),
+    ),
+    gn_args = gn_args.config(
+        configs = [
+            "release_builder",
+            "remoteexec",
+            "mac",
+            "arm64",
+        ],
+    ),
+    targets = targets.bundle(
+        targets = [
+            "test_traffic_annotation_auditor_script",
+        ],
+    ),
+    builderless = True,
+    cores = None,
+    cpu = cpu.ARM64,
+    console_view_entry = consoles.console_view_entry(
+        category = "network|traffic|annotations",
+        short_name = "mac",
+    ),
+    contact_team_email = "cbe-compliance@google.com",
+    notifies = ["annotator-rel"],
+    siso_remote_jobs = siso.remote_jobs.LOW_JOBS_FOR_CI,
+)
+
+fyi_mac_builder(
     name = "mac-perfetto-rel",
     description_html = "Builds and runs Perfetto tracing tests on Mac x64 release builds.",
     schedule = "triggered",
