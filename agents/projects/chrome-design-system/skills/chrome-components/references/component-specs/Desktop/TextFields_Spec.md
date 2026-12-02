@@ -42,8 +42,10 @@ Figma-to-code mapping:
     `<cr-textarea>` instead.
 - `Text Fields (WebUI)` → `<cr-input>`.
 
-The two designs are visually different (outlined vs. filled), so they don't map
-across platforms.
+The two Figma components are visually different (outlined vs. filled), so they
+don't map across platforms. In code, though, WebUI also has an outlined style,
+`<cr-input class="stroked">`, that looks like `Text Fields (Views)`. Figma has
+no WebUI variant for it (see gap W7 in §4).
 
 Related sources:
 
@@ -269,6 +271,15 @@ Figma uses translucent `state-disabled-container` (`#1f1f1f1f`) directly.
 - The label has `letter-spacing: .4px` (inherited from `.cr-form-field-label`)
   vs. `0` in Figma.
 - The font family and weight are inherited from the page.
+
+#### W7. The outlined (`.stroked`) style has no WebUI Figma variant
+
+Every `Text Fields (WebUI)` variant is filled and underlined. In code,
+`<cr-input class="stroked">`
+([cr_input_style_lit.css](//src/ui/webui/resources/cr_elements/cr_input/cr_input_style_lit.css))
+is an outlined style that looks like `Text Fields (Views)`. It's used in
+production WebUI (e.g. Print Preview, side panel bookmarks), but Figma has no
+WebUI variant for it.
 
 ### Cross-platform
 
