@@ -30,6 +30,7 @@ public class UrlBarData {
             Set.of(
                     UrlConstants.BLOB_SCHEME,
                     UrlConstants.DISTILLER_SCHEME,
+                    UrlConstants.FILESYSTEM_SCHEME,
                     UrlConstants.HTTP_SCHEME,
                     UrlConstants.HTTPS_SCHEME);
 
@@ -141,7 +142,8 @@ public class UrlBarData {
             }
 
             int schemeEndOffset = scheme.length();
-            if (UrlConstants.BLOB_SCHEME.equals(scheme)) {
+            if (UrlConstants.BLOB_SCHEME.equals(scheme)
+                    || UrlConstants.FILESYSTEM_SCHEME.equals(scheme)) {
                 int innerSchemeSearchOffset =
                         findFirstIndexAfterSchemeSeparator(displayTextStr, scheme.length());
                 Uri innerUri = Uri.parse(displayTextStr.substring(innerSchemeSearchOffset));

@@ -220,6 +220,23 @@ public class UrlBarMediatorUnitTest {
     }
 
     @Test
+    public void setUrlData_ScrollStateForFilesystemUrl() {
+        String displayText = "filesystem:https://accounts.google.com.attacker.com";
+        UrlBarData data =
+                UrlBarData.create(
+                        /* url= */ new GURL(displayText + "/temporary/index.html"),
+                        /* displayText= */ spannable(displayText),
+                        /* originStartIndex= */ 0,
+                        /* originEndIndex= */ displayText.length(),
+                        /* editingText= */ null);
+        assertTrue(
+                mMediator.setUrlBarData(data, ScrollType.SCROLL_TO_TLD, TextSelection.SELECT_ALL));
+
+        // Filesystem URLs embed a host origin and must keep SCROLL_TO_TLD to reveal the eTLD+1.
+        assertEquals(ScrollType.SCROLL_TO_TLD, mModel.get(UrlBarProperties.TEXT_STATE).scrollType);
+    }
+
+    @Test
     public void urlDataComparison_equals() {
         assertTrue(UrlBarMediator.isNewTextEquivalentToExistingText(null, null));
 

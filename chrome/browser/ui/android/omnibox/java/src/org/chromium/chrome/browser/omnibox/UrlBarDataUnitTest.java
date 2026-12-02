@@ -6,6 +6,9 @@ package org.chromium.chrome.browser.omnibox;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertSame;
+
+import android.text.SpannableString;
 
 import androidx.annotation.Nullable;
 
@@ -246,6 +249,45 @@ public class UrlBarDataUnitTest {
         assertEquals(displayText, data.displayText);
         assertEquals(0, data.originStartIndex);
         assertEquals(0, data.originEndIndex);
+    }
+
+    @Test
+    public void forUrlAndText_filesystemSchemeOriginBoundary() {
+        verifyOriginSpan(
+                "filesystem:https://accounts.google.com.attacker.com",
+                "/temporary/index.html",
+                "filesystem:https://accounts.google.com.attacker.com/temporary/index.html");
+        verifyOriginSpan(
+                "filesystem:http://accounts.google.com.attacker.com:8080",
+                "/temporary/spoof.html",
+                "filesystem:http://accounts.google.com.attacker.com:8080/temporary/spoof.html");
+        verifyOriginSpan(
+                "filesystem:https://origin",
+                "/persistent/file.txt",
+                "filesystem:https://origin/persistent/file.txt");
+    }
+
+    @Test
+    public void forUrlAndText_filesystemPreservesSpannableAndHandlesUppercaseDisplayText() {
+        String rawUrl = "filesystem:https://accounts.google.com.attacker.com/temporary/index.html";
+        SpannableString styledText = new SpannableString(rawUrl);
+        UrlBarData styledData = UrlBarData.forUrlAndText(new GURL(rawUrl), styledText);
+        assertSame(styledText, styledData.displayText);
+        assertEquals(0, styledData.originStartIndex);
+        assertEquals(
+                "filesystem:https://accounts.google.com.attacker.com".length(),
+                styledData.originEndIndex);
+
+        String upperDisplay =
+                "FILESYSTEM:HTTPS://accounts.google.com.attacker.com/temporary/index.html";
+        GURL upperUrl = new GURL(upperDisplay);
+        UrlBarData upperData = UrlBarData.forUrlAndText(upperUrl, upperDisplay);
+        assertEquals(upperUrl, upperData.url);
+        assertEquals(upperDisplay, upperData.displayText);
+        assertEquals(0, upperData.originStartIndex);
+        assertEquals(
+                "FILESYSTEM:HTTPS://accounts.google.com.attacker.com".length(),
+                upperData.originEndIndex);
     }
 
     private void verifyOriginSpan(
