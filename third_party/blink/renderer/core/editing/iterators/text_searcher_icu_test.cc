@@ -271,6 +271,53 @@ TEST(TextSearcherIcuTest, AsymmetricDiacriticSearchDisabledFallback) {
   EXPECT_FALSE(searcher.NextMatchResult().has_value());
 }
 
+TEST(TextSearcherIcuTest, SymmetricDiacriticMatchOption) {
+  ScopedFindInPageAsymmetricDiacriticSearchForTest scoped_feature(true);
+  TextSearcherIcu searcher;
+  const String text = MakeUtf16("e \u00e9");
+  searcher.SetText(text.Span16());
+
+  const FindOptions symmetric =
+      FindOptions().SetCaseInsensitive(true).SetSymmetricDiacriticMatch(true);
+  const FindOptions asymmetric = FindOptions().SetCaseInsensitive(true);
+  const FindOptions match_case = FindOptions().SetCaseInsensitive(false);
+
+  const String acute_e = MakeUtf16("\u00e9");
+  searcher.SetPattern(acute_e, symmetric);
+  std::optional<MatchResultIcu> result = searcher.NextMatchResult();
+  ASSERT_TRUE(result.has_value());
+  EXPECT_EQ(0u, result->start);
+  result = searcher.NextMatchResult();
+  ASSERT_TRUE(result.has_value());
+  EXPECT_EQ(2u, result->start);
+  EXPECT_FALSE(searcher.NextMatchResult().has_value());
+
+  // Switching the same global searcher back to asymmetric mode restores
+  // USEARCH_PATTERN_BASE_WEIGHT_IS_WILDCARD with no stale state.
+  searcher.SetPattern(acute_e, asymmetric);
+  searcher.SetOffset(0u);
+  result = searcher.NextMatchResult();
+  ASSERT_TRUE(result.has_value());
+  EXPECT_EQ(2u, result->start);
+  EXPECT_FALSE(searcher.NextMatchResult().has_value());
+
+  // Switching through case-sensitive mode back to symmetric mode works cleanly.
+  const String upper_acute_e = MakeUtf16("\u00c9");
+  searcher.SetPattern(upper_acute_e, match_case);
+  searcher.SetOffset(0u);
+  EXPECT_FALSE(searcher.NextMatchResult().has_value());
+
+  searcher.SetPattern(upper_acute_e, symmetric);
+  searcher.SetOffset(0u);
+  result = searcher.NextMatchResult();
+  ASSERT_TRUE(result.has_value());
+  EXPECT_EQ(0u, result->start);
+  result = searcher.NextMatchResult();
+  ASSERT_TRUE(result.has_value());
+  EXPECT_EQ(2u, result->start);
+  EXPECT_FALSE(searcher.NextMatchResult().has_value());
+}
+
 // Regression test for crbug.com/580881866
 TEST(TextSearcherIcuTest, PatternLengthLimit) {
   ScopedIcuSearchLengthLimitForTest scoped_feature(true);

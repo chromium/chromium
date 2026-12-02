@@ -177,7 +177,12 @@ void TextSearcherIcu::SetPattern(const StringView& pattern,
     }
   }
 #endif
-  SetCaseSensitivity(!options.IsCaseInsensitive());
+  const bool case_sensitive = !options.IsCaseInsensitive();
+  const bool use_asymmetric_diacritics =
+      !case_sensitive &&
+      RuntimeEnabledFeatures::FindInPageAsymmetricDiacriticSearchEnabled() &&
+      !options.IsSymmetricDiacriticMatch();
+  SetCollationOptions(case_sensitive, use_asymmetric_diacritics);
   SetPattern(pattern.Span16());
   SetAllowOverlapMatches(options.AllowOverlapMatches());
   if (ContainsKanaLetters(pattern)) {
@@ -283,14 +288,14 @@ void TextSearcherIcu::SetPattern(base::span<const UChar> pattern) {
   DCHECK(U_SUCCESS(status));
 }
 
-void TextSearcherIcu::SetCaseSensitivity(bool case_sensitive) {
-  const bool asymmetric_diacritics =
-      RuntimeEnabledFeatures::FindInPageAsymmetricDiacriticSearchEnabled();
+void TextSearcherIcu::SetCollationOptions(bool case_sensitive,
+                                          bool use_asymmetric_diacritics) {
   const UCollationStrength strength =
-      case_sensitive ? UCOL_TERTIARY
-                     : (asymmetric_diacritics ? UCOL_SECONDARY : UCOL_PRIMARY);
+      case_sensitive
+          ? UCOL_TERTIARY
+          : (use_asymmetric_diacritics ? UCOL_SECONDARY : UCOL_PRIMARY);
   const USearchAttributeValue comparator =
-      (!case_sensitive && asymmetric_diacritics)
+      (!case_sensitive && use_asymmetric_diacritics)
           ? USEARCH_PATTERN_BASE_WEIGHT_IS_WILDCARD
           : USEARCH_STANDARD_ELEMENT_COMPARISON;
 
@@ -300,6 +305,9 @@ void TextSearcherIcu::SetCaseSensitivity(bool case_sensitive) {
     usearch_reset(searcher_);
   }
 
+  // Must be called after usearch_reset(), which resets
+  // USEARCH_ELEMENT_COMPARISON to USEARCH_STANDARD_ELEMENT_COMPARISON, and
+  // unconditionally so reusing the global searcher never leaves stale state.
   UErrorCode status = U_ZERO_ERROR;
   usearch_setAttribute(searcher_, USEARCH_ELEMENT_COMPARISON, comparator,
                        &status);

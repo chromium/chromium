@@ -49,7 +49,7 @@ class CORE_EXPORT TextSearcherIcu {
 
  private:
   void SetPattern(base::span<const UChar> pattern);
-  void SetCaseSensitivity(bool case_sensitive);
+  void SetCollationOptions(bool case_sensitive, bool use_asymmetric_diacritics);
   void SetAllowOverlapMatches(bool overlap);
   bool ShouldSkipCurrentMatch(const MatchResultIcu&) const;
   std::optional<MatchResultIcu> NextMatchResultInternal();

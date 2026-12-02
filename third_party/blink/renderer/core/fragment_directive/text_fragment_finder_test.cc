@@ -6,6 +6,7 @@
 
 #include "third_party/blink/renderer/core/testing/sim/sim_request.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_test.h"
+#include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 
 using testing::_;
 using testing::Mock;
@@ -531,6 +532,63 @@ TEST_F(TextFragmentFinderTest, TextMatchPartialNodeNotInRange) {
   EXPECT_CALL(*client, DidFindMatch(_, _)).Times(0);
   finder->FindMatch();
   Mock::VerifyAndClearExpectations(client);
+}
+
+// Scroll-to-Text-Fragment must keep symmetric primary-strength diacritic
+// matching per spec even when FindInPageAsymmetricDiacriticSearch is enabled:
+// https://wicg.github.io/scroll-to-text-fragment/#find-a-range-from-a-node-list
+TEST_F(TextFragmentFinderTest, SymmetricDiacriticMatching) {
+  ScopedFindInPageAsymmetricDiacriticSearchForTest scoped_feature(true);
+  {
+    SimRequest request("https://example.com/symmetric_accented.html",
+                       "text/html");
+    LoadURL("https://example.com/symmetric_accented.html");
+    request.Complete(
+        String::FromUtf8("<!DOCTYPE html><meta charset='utf-8'>"
+                         "<p id='p1'>cafe</p><p id='p2'>caf\xC3\xA9</p>"));
+
+    TextFragmentSelector selector(TextFragmentSelector::SelectorType::kExact,
+                                  String::FromUtf8("caf\xC3\xA9"), "", "", "");
+    MockTextFragmentFinderClient* client =
+        MakeGarbageCollected<MockTextFragmentFinderClient>();
+
+    MockTextFragmentFinder* finder =
+        MakeGarbageCollected<MockTextFragmentFinder>(
+            *client, selector, &GetDocument(),
+            TextFragmentFinder::FindBufferRunnerType::kSynchronous);
+
+    EXPECT_CALL(*client, NoMatchFound()).Times(0);
+    EXPECT_CALL(*client, DidFindMatch(RangeContainedBy(GetElementById("p1")),
+                                      /*is_unique=*/false))
+        .Times(1);
+    finder->FindMatch();
+    Mock::VerifyAndClearExpectations(client);
+  }
+
+  {
+    SimRequest request("https://example.com/symmetric_base.html", "text/html");
+    LoadURL("https://example.com/symmetric_base.html");
+    request.Complete(
+        String::FromUtf8("<!DOCTYPE html><meta charset='utf-8'>"
+                         "<p id='p1'>caf\xC3\xA9</p>"));
+
+    TextFragmentSelector selector(TextFragmentSelector::SelectorType::kExact,
+                                  "cafe", "", "", "");
+    MockTextFragmentFinderClient* client =
+        MakeGarbageCollected<MockTextFragmentFinderClient>();
+
+    MockTextFragmentFinder* finder =
+        MakeGarbageCollected<MockTextFragmentFinder>(
+            *client, selector, &GetDocument(),
+            TextFragmentFinder::FindBufferRunnerType::kSynchronous);
+
+    EXPECT_CALL(*client, NoMatchFound()).Times(0);
+    EXPECT_CALL(*client, DidFindMatch(RangeContainedBy(GetElementById("p1")),
+                                      /*is_unique=*/true))
+        .Times(1);
+    finder->FindMatch();
+    Mock::VerifyAndClearExpectations(client);
+  }
 }
 
 }  // namespace blink

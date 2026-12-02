@@ -98,6 +98,17 @@ class FindOptions {
     return *this;
   }
 
+  // When true, case-insensitive matching uses symmetric primary-strength
+  // collation (UCOL_PRIMARY) even when FindInPageAsymmetricDiacriticSearch
+  // is enabled. Used by Scroll-to-Text-Fragment (`#:~:text=`), whose spec
+  // requires UTS #10 primary-level comparison:
+  // https://wicg.github.io/scroll-to-text-fragment/#find-a-range-from-a-node-list
+  bool IsSymmetricDiacriticMatch() const { return symmetric_diacritic_match_; }
+  constexpr FindOptions& SetSymmetricDiacriticMatch(bool flag) {
+    symmetric_diacritic_match_ = flag;
+    return *this;
+  }
+
  private:
   bool case_insensitive_ : 1 = false;
   bool backwards_ : 1 = false;
@@ -109,6 +120,7 @@ class FindOptions {
   bool require_word_bounded_end_ : 1 = false;
   bool allow_overlap_matches_ : 1 = false;
   bool match_across_ignored_nodes_ : 1 = false;
+  bool symmetric_diacritic_match_ : 1 = false;
 };
 
 }  // namespace blink

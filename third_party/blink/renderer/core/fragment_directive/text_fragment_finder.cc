@@ -128,7 +128,11 @@ void TextFragmentFinder::FindMatchInRange(String search_text,
           .SetRequireWordBoundedStart(word_start_bounded)
           .SetRequireWordBoundedEnd(word_end_bounded)
           .SetAllowOverlapMatches(true)
-          .SetMatchAcrossIgnoredNodes(true),
+          .SetMatchAcrossIgnoredNodes(true)
+          // The WICG URL Fragment Text Directives spec requires UTS #10
+          // primary-level (symmetric) comparison:
+          // https://wicg.github.io/scroll-to-text-fragment/#find-a-range-from-a-node-list
+          .SetSymmetricDiacriticMatch(true),
       BindOnce(&TextFragmentFinder::OnFindMatchInRangeComplete,
                WrapWeakPersistent(this), search_text,
                WrapWeakPersistent(search_range)));
