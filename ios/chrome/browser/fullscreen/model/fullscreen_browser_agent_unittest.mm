@@ -892,7 +892,8 @@ TEST_F(FullscreenBrowserAgentTest, ExitForceFullscreen) {
                          ForceFullscreenFeature::kFindInPage);
   EXPECT_TRUE(agent->IsForceFullscreen());
 
-  agent->ExitForceFullscreen(PassKey());
+  agent->ExitForceFullscreen(PassKey(),
+                             FullscreenModeTransitionTrigger::kForcedByUser);
   EXPECT_FALSE(agent->IsForceFullscreen());
   EXPECT_EQ(FullscreenState::kUIExpanded, agent->State());
 }

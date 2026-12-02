@@ -562,14 +562,15 @@ void FullscreenBrowserAgent::ForceFullscreen(PassKey pass_key,
   }
 }
 
-void FullscreenBrowserAgent::ExitForceFullscreen(PassKey pass_key) {
+void FullscreenBrowserAgent::ExitForceFullscreen(
+    PassKey pass_key,
+    FullscreenModeTransitionTrigger trigger) {
   if (!IsForceFullscreen()) {
     return;
   }
   forced_features_.Clear();
   if (IsEnabled()) {
-    ExitFullscreen(pass_key, FullscreenModeTransitionTrigger::kForcedByCode,
-                   /*animated=*/true);
+    ExitFullscreen(pass_key, trigger, /*animated=*/true);
   }
 }
 

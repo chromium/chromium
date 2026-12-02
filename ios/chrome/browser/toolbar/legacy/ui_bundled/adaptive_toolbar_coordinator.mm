@@ -180,7 +180,8 @@ using tab_groups::VersioningMessageController;
   if (IsFullscreenRefactoringEnabled()) {
     id<FullscreenCommands> fullscreenHandler = HandlerForProtocol(
         self.browser->GetCommandDispatcher(), FullscreenCommands);
-    [fullscreenHandler exitForceFullscreen];
+    [fullscreenHandler
+        exitForceFullscreenWithTrigger:fullscreenTransitionTrigger];
     [fullscreenHandler exitFullscreenWithTrigger:fullscreenTransitionTrigger
                                         animated:YES];
   } else {

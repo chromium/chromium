@@ -161,7 +161,9 @@
       FullscreenModeTransitionTrigger::kForcedByUser;
 
   if (IsFullscreenRefactoringEnabled()) {
-    [self.fullscreenCommands exitForceFullscreen];
+    [self.fullscreenCommands
+        exitForceFullscreenWithTrigger:FullscreenModeTransitionTrigger::
+                                           kForcedByCode];
     [self.fullscreenCommands exitFullscreenWithTrigger:trigger animated:YES];
     return;
   }

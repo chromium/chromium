@@ -112,7 +112,7 @@ UIScrollView* ActiveWebStateScrollView() {
 
   if (IsFullscreenRefactoringEnabled()) {
     id target = [browser->GetCommandDispatcher()
-        forwardingTargetForSelector:@selector(exitForceFullscreen)];
+        forwardingTargetForSelector:@selector(exitForceFullscreenWithTrigger:)];
     FullscreenMediator* mediator =
         base::apple::ObjCCast<FullscreenMediator>(target);
     return [mediator isScrolledToBottomForTesting];

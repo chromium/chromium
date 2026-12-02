@@ -15,6 +15,7 @@
 #import "ios/chrome/browser/assistant/coordinator/assistant_container_commands.h"
 #import "ios/chrome/browser/assistant/ui/assistant_container_detent.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
+#import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
 #import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_container_mediator.h"
 #import "ios/chrome/browser/intelligence/bwg/model/fake_gemini_block_data_types.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_browser_agent.h"
@@ -450,8 +451,12 @@ TEST_F(GeminiContainerCoordinatorTest,
   GeminiContainerMediator* mediator =
       base::apple::ObjCCastStrict<GeminiContainerMediator>(captured_delegate);
   ASSERT_NE(mediator.fullscreenHandler, nil);
-  OCMExpect([mock_fullscreen_handler_ exitForceFullscreen]);
-  [mediator.fullscreenHandler exitForceFullscreen];
+  OCMExpect([mock_fullscreen_handler_
+      exitForceFullscreenWithTrigger:FullscreenModeTransitionTrigger::
+                                         kForcedByCode]);
+  [mediator.fullscreenHandler
+      exitForceFullscreenWithTrigger:FullscreenModeTransitionTrigger::
+                                         kForcedByCode];
   EXPECT_OCMOCK_VERIFY(mock_fullscreen_handler_);
 
   [coordinator_ stop];

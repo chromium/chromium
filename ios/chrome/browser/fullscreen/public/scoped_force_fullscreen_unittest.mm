@@ -42,7 +42,8 @@
 }
 - (void)reenableFullscreen {
 }
-- (void)exitForceFullscreen {
+- (void)exitForceFullscreenWithTrigger:
+    (FullscreenModeTransitionTrigger)trigger {
 }
 
 - (void)forceFullscreen:(BOOL)enable feature:(ForceFullscreenFeature)feature {

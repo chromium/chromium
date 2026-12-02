@@ -530,8 +530,9 @@ inline base::PassKey<FullscreenMediatorPassKeyFactory> PassKey() {
   _browserAgent->ForceFullscreen(PassKey(), enable, feature);
 }
 
-- (void)exitForceFullscreen {
-  _browserAgent->ExitForceFullscreen(PassKey());
+- (void)exitForceFullscreenWithTrigger:
+    (FullscreenModeTransitionTrigger)trigger {
+  _browserAgent->ExitForceFullscreen(PassKey(), trigger);
 }
 
 #pragma mark - System Notifications
