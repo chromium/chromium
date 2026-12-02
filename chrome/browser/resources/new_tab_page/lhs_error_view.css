@@ -1,0 +1,91 @@
+/* Copyright 2026 The Chromium Authors
+ * Use of this source code is governed by a BSD-style license that can be
+ * found in the LICENSE file. */
+
+/* #css_wrapper_metadata_start
+ * #type=style-lit
+ * #css_wrapper_metadata_end */
+
+/* Layout and measurements follow the Figma spec of the expanded rail
+ * (NTP-Left-Rail, node 1150-110675). :host stays position: static so
+ * <ntp-lhs-expanded-header>'s close tooltip escapes overflow: hidden.
+ * Design: go/ntp-lhs-error-view. */
+:host {
+  background-color: var(--color-new-tab-page-threads-rail-background);
+  box-sizing: border-box;
+  color: var(--color-new-tab-page-threads-rail-primary-font);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.notice {
+  align-items: center;
+  box-sizing: border-box;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 24px;
+  justify-content: center;
+  min-block-size: 0;
+  padding-inline: 16px;
+  text-align: center;
+}
+
+.icon-container {
+  align-items: center;
+  background-color:
+      var(--color-new-tab-page-threads-rail-surface-container-high);
+  border-radius: 100px;
+  box-sizing: border-box;
+  display: flex;
+  flex-shrink: 0;
+  justify-content: center;
+  padding: 12px;
+}
+
+cr-icon {
+  --iron-icon-fill-color:
+      var(--color-new-tab-page-threads-rail-primary-font);
+  --iron-icon-height: 24px;
+  --iron-icon-width: 24px;
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  inline-size: 100%;
+}
+
+#title {
+  color: var(--color-new-tab-page-threads-rail-primary-font);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+}
+
+#description {
+  color: var(--color-new-tab-page-threads-rail-secondary-font);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 22px;
+}
+
+#retryButton {
+  --cr-button-background-color:
+      var(--color-new-tab-page-threads-rail-surface-container-highest);
+  --cr-button-border: none;
+  --cr-button-height: 36px;
+  --cr-button-text-color:
+      var(--color-new-tab-page-threads-rail-primary-font);
+  border-radius: 100px;
+  box-sizing: border-box;
+  font-size: 14px;
+  font-weight: 500;
+  inline-size: 100%;
+  line-height: 20px;
+  min-width: 0;
+  padding-block: 8px;
+  padding-inline: 20px;
+}
