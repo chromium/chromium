@@ -11,6 +11,7 @@
 
 #include "base/strings/string_util.h"
 #include "base/time/time.h"
+#include "build/build_config.h"
 #include "components/history/core/browser/history_types.h"
 #include "components/history/core/browser/url_database.h"
 #include "components/history/core/browser/visit_annotations_database.h"
@@ -2656,6 +2657,63 @@ TEST_F(VisitDatabaseTest, FillVisitVectorEmplaceBack) {
   for (size_t i = 1; i < visits.size(); i++) {
     EXPECT_GE(visits[i - 1].visit_time, visits[i].visit_time);
   }
+}
+
+TEST_F(VisitDatabaseTest,
+       RemoveDuplicatesPerDayAppIdReplacementPreservesOtherDays) {
+  const URLID url_id = 1;
+  const ui::PageTransition transition = ui::PageTransitionFromInt(
+      ui::PAGE_TRANSITION_TYPED | ui::PAGE_TRANSITION_CHAIN_START |
+      ui::PAGE_TRANSITION_CHAIN_END);
+  const Time day1_noon =
+      Time::Now().LocalMidnight() - base::Days(1) + base::Hours(12);
+  const Time day1_later = day1_noon + base::Hours(3);
+  const Time day2_morning = Time::Now().LocalMidnight() + base::Hours(10);
+
+  // Day 1 has an earlier visit with an app_id and a later visit without one.
+  // Day 2 has another visit to the same URL without an app_id.
+  VisitRow day1_app_visit(url_id, day1_noon, 0, transition, 0, true, 0);
+  day1_app_visit.source = SOURCE_BROWSED;
+  day1_app_visit.app_id = "org.chromium.dino";
+  ASSERT_TRUE(AddVisit(&day1_app_visit));
+
+  VisitRow day1_browser_visit(url_id, day1_later, 0, transition, 0, true, 0);
+  day1_browser_visit.source = SOURCE_BROWSED;
+  ASSERT_TRUE(AddVisit(&day1_browser_visit));
+
+  VisitRow day2_browser_visit(url_id, day2_morning, 0, transition, 0, true, 0);
+  day2_browser_visit.source = SOURCE_BROWSED;
+  ASSERT_TRUE(AddVisit(&day2_browser_visit));
+
+  // Baseline: keeping all duplicates returns all three visits in reverse
+  // chronological order.
+  VisitVector results;
+  QueryOptions keep_all_options;
+  keep_all_options.duplicate_policy = QueryOptions::KEEP_ALL_DUPLICATES;
+  GetVisibleVisitsInRange(keep_all_options, &results);
+  ASSERT_EQ(3U, results.size());
+  EXPECT_THAT(results[0], MatchesVisitInfo(day2_browser_visit));
+  EXPECT_THAT(results[1], MatchesVisitInfo(day1_browser_visit));
+  EXPECT_THAT(results[2], MatchesVisitInfo(day1_app_visit));
+
+  // Under REMOVE_DUPLICATES_PER_DAY, preferring `day1_app_visit` on Android
+  // must replace `day1_browser_visit` rather than overwriting
+  // `day2_browser_visit`.
+  QueryOptions per_day_options;
+  per_day_options.duplicate_policy = QueryOptions::REMOVE_DUPLICATES_PER_DAY;
+  GetVisibleVisitsInRange(per_day_options, &results);
+  ASSERT_EQ(2U, results.size());
+  EXPECT_THAT(results[0], MatchesVisitInfo(day2_browser_visit));
+  EXPECT_THAT(results[1],
+              MatchesVisitInfo(BUILDFLAG(IS_ANDROID) ? day1_app_visit
+                                                     : day1_browser_visit));
+
+  GetVisibleVisitsForURL(url_id, per_day_options, &results);
+  ASSERT_EQ(2U, results.size());
+  EXPECT_THAT(results[0], MatchesVisitInfo(day2_browser_visit));
+  EXPECT_THAT(results[1],
+              MatchesVisitInfo(BUILDFLAG(IS_ANDROID) ? day1_app_visit
+                                                     : day1_browser_visit));
 }
 
 }  // namespace history

@@ -362,10 +362,11 @@ bool VisitDatabase::FillVisitVectorWithOptions(sql::Statement& statement,
         // with a new one if it doesn't have an app ID but the new one does.
         VisitRow& ov = it->second;
         if (!ov.app_id && visit.app_id) {
-          auto is_matched = [ov](VisitRow v) {
-            return ov.url_id == v.url_id && ov.source == v.source;
-          };
-          auto pos = std::find_if(visits->begin(), visits->end(), is_matched);
+          // Match by `visit_id` rather than `url_id` and `source` so that under
+          // REMOVE_DUPLICATES_PER_DAY we replace the same day's visit instead
+          // of an earlier-processed day's visit in `visits`.
+          auto pos =
+              std::ranges::find(*visits, ov.visit_id, &VisitRow::visit_id);
           CHECK(pos != visits->end());
           *pos = visit;
           found_urls[key] = visit;
