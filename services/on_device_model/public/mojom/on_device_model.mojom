@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 //
-// Next MinVersion: 12
+// Next MinVersion: 13
 
 module on_device_model.mojom;
 
@@ -314,6 +314,13 @@ enum Priority {
   kBackground,
 };
 
+// Maximum number of candidate strings accepted by `Session.ScoreTokens()`.
+const uint32 kMaxScoreTokensBatchSize = 256;
+
+// Maximum aggregate UTF-8 byte length across all candidate strings in a single
+// `Session.ScoreTokens()` call.
+const uint32 kMaxScoreTokensTotalBytes = 8192;
+
 // A session for a model that allows adding context and then executing an input
 // with that context.
 [Stable]
@@ -364,6 +371,22 @@ interface Session {
   // Provides hints about future requests.
   [MinVersion=6]
   Hint@11(HintOptions options);
+
+  // Gets the probability score of the first token in each entry of `texts` on
+  // top of the current context without modifying the session's context.
+  // Executes in FIFO order with other queued requests on this session (after
+  // preceding `Append()` calls and before subsequent queued mutations).
+  //
+  // Returns one probability per entry in the same order as `texts`, or `null`
+  // if scoring fails while the session remains open. If the model is unloaded,
+  // shut down due to inactivity, or the service disconnects before completion,
+  // the `Session` pipe may close without invoking the callback; callers must
+  // handle connection errors on the `Session` remote.
+  // `texts` must contain between 1 and `kMaxScoreTokensBatchSize` non-empty
+  // entries with at most `kMaxScoreTokensTotalBytes` total bytes; violations
+  // are rejected as bad Mojo messages.
+  [MinVersion=12]
+  ScoreTokens@12(array<string> texts) => (array<float>? probabilities);
 };
 
 // A loaded model which can be queried. This interface must be controlled by the

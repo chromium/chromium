@@ -123,9 +123,10 @@ uint32_t GetMaxTokens(const optimization_guide::ModelClient& model_client) {
 }  // namespace
 
 // Executes a single `Decide()` call (see the flow diagram in the header).
-// Because `Append()` and `Score()` both mutate a session's context in place,
-// any shared prefix (`input_session_`, `question_session_`) is cloned before
-// appending the next part.
+// Because `Append()` mutates a session's context in place, `input_session_` is
+// cloned into `question_session_` before appending each question prompt, and
+// `ScoreTokens()` scores all options for that question without mutating
+// `question_session_`.
 //
 // Owned by `AILanguageModelDecisionModel`; `done_` is always the last step and
 // may delete `this`.
@@ -206,7 +207,7 @@ class AILanguageModelDecisionModel::DecideRequest
       StartQuestion();
       return;
     }
-    ScoreNextOption();
+    ScoreQuestionOptions();
   }
 
   void StartQuestion() {
@@ -223,29 +224,31 @@ class AILanguageModelDecisionModel::DecideRequest
                *schema_, question_index_)));
   }
 
-  // Because `Session::Score()` appends the scored token to the session, each
-  // option key is scored on a fresh clone of `question_session_`.
-  void ScoreNextOption() {
-    const size_t option_index = scores_[question_index_].size();
-    if (option_index == schema_->questions[question_index_].options.size()) {
-      ++question_index_;
-      StartQuestion();
-      return;
+  void ScoreQuestionOptions() {
+    const size_t num_options =
+        schema_->questions[question_index_].options.size();
+    std::vector<std::string> option_keys;
+    option_keys.reserve(num_options);
+    for (size_t i = 0; i < num_options; ++i) {
+      option_keys.push_back(DecisionModelPromptBuilder::GetOptionKey(i));
     }
-    question_session_->Clone(option_session_.BindNewPipeAndPassReceiver());
-    option_session_.set_disconnect_handler(base::BindOnce(
-        &DecideRequest::OnSessionFailed, base::Unretained(this)));
-    option_session_->Score(
-        DecisionModelPromptBuilder::GetOptionKey(option_index),
-        base::BindOnce(&DecideRequest::OnScore, weak_factory_.GetWeakPtr()));
+    question_session_->ScoreTokens(
+        std::move(option_keys), base::BindOnce(&DecideRequest::OnQuestionScored,
+                                               weak_factory_.GetWeakPtr()));
   }
 
-  void OnScore(float probability) {
-    // Discard `option_session_` since `Score()` appended the option token to
-    // it.
-    option_session_.reset();
-    scores_[question_index_].push_back(probability);
-    ScoreNextOption();
+  void OnQuestionScored(
+      const std::optional<std::vector<float>>& probabilities) {
+    if (!probabilities ||
+        probabilities->size() !=
+            schema_->questions[question_index_].options.size()) {
+      Fail(blink::mojom::ModelStreamingResponseStatus::kErrorGenericFailure);
+      return;
+    }
+    question_session_.reset();
+    scores_[question_index_] = *probabilities;
+    ++question_index_;
+    StartQuestion();
   }
 
   void Finish() {
@@ -276,8 +279,6 @@ class AILanguageModelDecisionModel::DecideRequest
   mojo::Remote<on_device_model::mojom::Session> input_session_;
   // Clone of `input_session_` with question `question_index_` appended.
   mojo::Remote<on_device_model::mojom::Session> question_session_;
-  // Clone of `question_session_` used to score a single option key.
-  mojo::Remote<on_device_model::mojom::Session> option_session_;
   mojo::Receiver<on_device_model::mojom::ContextClient> context_receiver_{this};
   size_t question_index_ = 0;
   // Raw option probabilities per question.

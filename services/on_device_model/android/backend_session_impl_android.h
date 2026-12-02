@@ -5,7 +5,9 @@
 #ifndef SERVICES_ON_DEVICE_MODEL_ANDROID_BACKEND_SESSION_IMPL_ANDROID_H_
 #define SERVICES_ON_DEVICE_MODEL_ANDROID_BACKEND_SESSION_IMPL_ANDROID_H_
 
+#include <optional>
 #include <string>
+#include <vector>
 
 #include "base/android/scoped_java_ref.h"
 #include "base/memory/weak_ptr.h"
@@ -72,6 +74,10 @@ class BackendSessionImplAndroid : public BackendSession {
                     base::OnceCallback<void(uint32_t)> callback) override;
   void Score(const std::string& text,
              base::OnceCallback<void(float)> callback) override;
+  void ScoreTokens(
+      std::vector<std::string> texts,
+      base::OnceCallback<void(const std::optional<std::vector<float>>&)>
+          callback) override;
   void GetProbabilitiesBlocking(
       const std::string& input,
       base::OnceCallback<void(const std::vector<float>&)> callback) override;

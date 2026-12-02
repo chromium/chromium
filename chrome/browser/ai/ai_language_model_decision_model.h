@@ -50,8 +50,8 @@ class ModelClient;
 //       `-- Append("<system>{system}<end><user>Input:\n{input}")
 //             +-- Clone -> `question_session_` (for each question q)
 //                   `-- Append("\n\nQuestion: {question q}<end><model>")
-//                         +-- Clone -> `option_session_` (for each option o)
-//                               `-- Score("A".."Z") -> raw option probability
+//                         `-- ScoreTokens(["A".."Z"]) -> raw option
+//                             probabilities
 //     `DecisionModelSchemaCompiler::DecodeResult()` normalizes each question's
 //     raw probabilities into the result.
 //
@@ -62,8 +62,9 @@ class ModelClient;
 // TODO(crbug.com/565849508): Append the system turn once at creation and clone
 // it per `Decide()` once LiteRT-LM fixes a KV-cache bug where cloning the same
 // session multiple times shifts scores on subsequent clones.
-// TODO(crbug.com/565849508): Score all options for a question in one pass
-// (e.g. LiteRT-LM's RunChoiceScoring) instead of cloning per option.
+// TODO(crbug.com/565849508): Override `BackendSession::ScoreTokens()` with
+// single-pass choice scoring (e.g. LiteRT-LM's RunChoiceScoring) to avoid
+// per-option cloning in the model service.
 class AILanguageModelDecisionModel : public AIContextBoundObject,
                                      public blink::mojom::AIDecisionModel {
  public:

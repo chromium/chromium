@@ -7,7 +7,9 @@
 #include <algorithm>
 #include <iterator>
 #include <memory>
+#include <optional>
 #include <string>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -177,6 +179,14 @@ void BackendSessionImplAndroid::Score(
     base::OnceCallback<void(float)> callback) {
   NOTIMPLEMENTED();
   std::move(callback).Run(0.0f);
+}
+
+void BackendSessionImplAndroid::ScoreTokens(
+    std::vector<std::string> texts,
+    base::OnceCallback<void(const std::optional<std::vector<float>>&)>
+        callback) {
+  NOTIMPLEMENTED();
+  std::move(callback).Run(std::nullopt);
 }
 
 void BackendSessionImplAndroid::GetProbabilitiesBlocking(

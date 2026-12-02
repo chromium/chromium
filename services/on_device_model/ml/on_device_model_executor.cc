@@ -9,6 +9,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -18,6 +19,7 @@
 #include "base/containers/unique_ptr_adapters.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/json/json_reader.h"
 #include "base/logging.h"
 #include "base/memory/raw_ref.h"
@@ -543,6 +545,84 @@ class ContextHolder final {
   base::WeakPtrFactory<ContextHolder> weak_ptr_factory_{this};
 };
 
+// Scores a batch of candidate strings sequentially on temporary clones of a
+// `SessionImpl`'s underlying `SessionAccessor` without mutating the caller's
+// session context.
+class BatchScorer final {
+ public:
+  BatchScorer(SessionImpl& session_impl,
+              std::vector<std::string> texts,
+              base::OnceCallback<void(BatchScorer*)> on_done,
+              base::OnceCallback<void(const std::optional<std::vector<float>>&)>
+                  callback)
+      : session_impl_(session_impl),
+        texts_(std::move(texts)),
+        on_done_(std::move(on_done)),
+        callback_(std::move(callback)) {
+    scores_.reserve(texts_.size());
+  }
+
+  BatchScorer(const BatchScorer&) = delete;
+  BatchScorer& operator=(const BatchScorer&) = delete;
+  ~BatchScorer() = default;
+
+  void Start() { ScoreNextToken(); }
+
+ private:
+  void ScoreNextToken() {
+    const size_t index = scores_.size();
+    if (index == texts_.size()) {
+      auto callback = std::move(callback_);
+      auto scores = std::move(scores_);
+      std::move(on_done_).Run(this);
+      std::move(callback).Run(std::move(scores));
+      return;
+    }
+    active_clone_ = session_impl_->CloneAccessor(base::PassKey<BatchScorer>());
+    // Use `ScopedClosureRunner` so dropping the `Score()` callback without
+    // invoking it resolves the batch with `nullopt` instead of stalling the
+    // model queue.
+    base::ScopedClosureRunner on_dropped(base::BindPostTaskToCurrentDefault(
+        base::BindOnce(&BatchScorer::OnScoreCallbackDropped,
+                       weak_ptr_factory_.GetWeakPtr())));
+    auto on_scored = base::BindOnce(&BatchScorer::OnTokenScored,
+                                    weak_ptr_factory_.GetWeakPtr());
+    active_clone_->Score(
+        texts_[index],
+        ConvertCallbackToFn(base::BindOnce(
+            [](base::ScopedClosureRunner on_dropped,
+               base::OnceCallback<void(float)> on_scored, float score) {
+              std::ignore = on_dropped.Release();
+              std::move(on_scored).Run(score);
+            },
+            std::move(on_dropped), std::move(on_scored))));
+  }
+
+  void OnScoreCallbackDropped() {
+    active_clone_.reset();
+    auto callback = std::move(callback_);
+    std::move(on_done_).Run(this);
+    std::move(callback).Run(std::nullopt);
+  }
+
+  void OnTokenScored(float score) {
+    // Destroy `active_clone_` before cloning the next candidate so at most one
+    // temporary candidate clone is live at a time.
+    active_clone_.reset();
+    scores_.push_back(score);
+    ScoreNextToken();
+  }
+
+  const raw_ref<SessionImpl> session_impl_;
+  SessionAccessor::Ptr active_clone_{nullptr,
+                                     base::OnTaskRunnerDeleter(nullptr)};
+  std::vector<std::string> texts_;
+  std::vector<float> scores_;
+  base::OnceCallback<void(BatchScorer*)> on_done_;
+  base::OnceCallback<void(const std::optional<std::vector<float>>&)> callback_;
+  base::WeakPtrFactory<BatchScorer> weak_ptr_factory_{this};
+};
+
 BackendImpl::BackendImpl(const ml::ChromeML* chrome_ml)
     : chrome_ml_(chrome_ml) {}
 
@@ -706,6 +786,21 @@ void SessionImpl::Score(const std::string& text,
   session_->Score(text, ConvertCallbackToFn(std::move(callback)));
 }
 
+void SessionImpl::ScoreTokens(
+    std::vector<std::string> texts,
+    base::OnceCallback<void(const std::optional<std::vector<float>>&)>
+        callback) {
+  TRACE_EVENT("optimization_guide", "SessionImpl::ScoreTokens");
+  CHECK(!texts.empty());
+  auto scorer = std::make_unique<BatchScorer>(
+      *this, std::move(texts),
+      base::BindOnce(&SessionImpl::RemoveBatchScorer, base::Unretained(this)),
+      std::move(callback));
+  BatchScorer* scorer_ptr = scorer.get();
+  batch_scorers_.insert(std::move(scorer));
+  scorer_ptr->Start();
+}
+
 void SessionImpl::GetProbabilitiesBlocking(
     const std::string& input,
     base::OnceCallback<void(const std::vector<float>&)> callback) {
@@ -763,9 +858,19 @@ void SessionImpl::ReplaceSession(SessionAccessor::Ptr new_session,
   session_ = std::move(new_session);
 }
 
+SessionAccessor::Ptr SessionImpl::CloneAccessor(
+    base::PassKey<BatchScorer> /*pass_key*/) {
+  return session_->Clone();
+}
+
 void SessionImpl::RemoveContext(ContextHolder* context) {
   TRACE_EVENT("optimization_guide", "SessionImpl::RemoveContext");
   std::erase_if(context_holders_, base::MatchesUniquePtr(context));
+}
+
+void SessionImpl::RemoveBatchScorer(BatchScorer* scorer) {
+  TRACE_EVENT("optimization_guide", "SessionImpl::RemoveBatchScorer");
+  std::erase_if(batch_scorers_, base::MatchesUniquePtr(scorer));
 }
 
 void DestroyModel(const ChromeML* chrome_ml, ChromeMLModel model) {

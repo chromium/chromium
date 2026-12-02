@@ -12,7 +12,7 @@
 #include "chrome/browser/ai/decision_model_schema_compiler.h"
 
 // Builds the language model prompts that `AILanguageModelDecisionModel`
-// scores with `on_device_model::mojom::Session::Score()`.
+// scores with `on_device_model::mojom::Session::ScoreTokens()`.
 //
 // Each scoring context consists of a system turn (`BuildSystemPrompt()`), a
 // user turn (`BuildInputPrompt()` followed by `BuildQuestionPrompt()`), and

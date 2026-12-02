@@ -78,6 +78,8 @@ class FakeSession : public on_device_model::mojom::Session {
   void GetSizeInTokens(on_device_model::mojom::InputPtr input,
                        GetSizeInTokensCallback callback) override {}
   void Score(const std::string& text, ScoreCallback callback) override {}
+  void ScoreTokens(const std::vector<std::string>& texts,
+                   ScoreTokensCallback callback) override {}
   void Clone(
       mojo::PendingReceiver<on_device_model::mojom::Session> session) override {
   }

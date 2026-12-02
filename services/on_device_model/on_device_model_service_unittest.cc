@@ -4,21 +4,37 @@
 
 #include "services/on_device_model/on_device_model_service.h"
 
+#include <algorithm>
+#include <memory>
+#include <optional>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "base/files/scoped_temp_file.h"
+#include "base/functional/callback_helpers.h"
 #include "base/json/json_reader.h"
+#include "base/location.h"
+#include "base/no_destructor.h"
+#include "base/run_loop.h"
 #include "base/strings/strcat.h"
+#include "base/synchronization/lock.h"
+#include "base/task/bind_post_task.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/repeating_test_future.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
+#include "base/thread_annotations.h"
 #include "base/threading/thread_restrictions.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/test_support/test_utils.h"
 #include "services/on_device_model/fake/fake_chrome_ml_api.h"
 #include "services/on_device_model/fake/on_device_model_fake.h"
+#include "services/on_device_model/ml/chrome_ml.h"
+#include "services/on_device_model/ml/chrome_ml_api.h"
 #include "services/on_device_model/ml/chrome_ml_types.h"
 #include "services/on_device_model/ml/gpu_blocklist.h"
 #include "services/on_device_model/on_device_model_mojom_impl.h"
@@ -395,14 +411,14 @@ class OnDeviceModelServiceTest : public testing::Test {
   void FlushService() { service_.FlushForTesting(); }
 
  protected:
+  base::test::ScopedFeatureList feature_list_{
+      ml::kOnDeviceModelAllowGpuForTesting};
   base::test::TaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
 
  private:
   mojo::Remote<mojom::OnDeviceModelService> service_;
   OnDeviceModelService service_impl_;
-  base::test::ScopedFeatureList feature_list_{
-      ml::kOnDeviceModelAllowGpuForTesting};
 };
 
 TEST_F(OnDeviceModelServiceTest, IdleTimeout) {
@@ -1167,6 +1183,461 @@ TEST_F(OnDeviceModelServiceTest, Score) {
     session->Score("y", future.GetCallback());
     EXPECT_EQ(future.Get(), float('y'));
   }
+}
+
+TEST_F(OnDeviceModelServiceTest, ScoreTokens) {
+  auto model = LoadModel();
+
+  const std::vector<std::vector<std::string>> valid_batches = {
+      {"z"},
+      {"x", "y", "z"},
+      std::vector<std::string>(mojom::kMaxScoreTokensBatchSize, "x"),
+      {std::string(mojom::kMaxScoreTokensTotalBytes - 1, 'x'), "y"},
+  };
+
+  for (const auto& batch : valid_batches) {
+    mojo::Remote<mojom::Session> session;
+    model->StartSession(session.BindNewPipeAndPassReceiver(), nullptr);
+    session->Append(MakeInput("hi"), {});
+
+    base::test::TestFuture<const std::optional<std::vector<float>>&> future;
+    session->ScoreTokens(batch, future.GetCallback());
+    std::optional<std::vector<float>> scores = future.Take();
+    ASSERT_TRUE(scores.has_value());
+    ASSERT_EQ(scores->size(), batch.size());
+    for (size_t i = 0; i < batch.size(); ++i) {
+      EXPECT_EQ((*scores)[i], static_cast<float>(batch[i][0]));
+    }
+
+    // `ScoreTokens()` must leave `session`'s context unchanged.
+    TestResponseHolder response;
+    session->Generate(mojom::GenerateOptions::New(), response.BindRemote());
+    response.WaitForCompletion();
+    EXPECT_THAT(response.responses(), ElementsAre("hi"));
+  }
+}
+
+TEST_F(OnDeviceModelServiceTest, ScoreTokensRejectsInvalidBatches) {
+  auto model = LoadModel();
+
+  auto expect_bad_batch = [&](std::vector<std::string> batch,
+                              std::string_view expected_error) {
+    mojo::Remote<mojom::Session> session;
+    model->StartSession(session.BindNewPipeAndPassReceiver(), nullptr);
+    session->Append(MakeInput("hi"), {});
+
+    mojo::test::BadMessageObserver bad_message_observer;
+    session->ScoreTokens(std::move(batch), base::DoNothing());
+    EXPECT_EQ(bad_message_observer.WaitForBadMessage(), expected_error);
+  };
+
+  expect_bad_batch({}, "ScoreTokens() batch size out of range");
+  expect_bad_batch(
+      std::vector<std::string>(mojom::kMaxScoreTokensBatchSize + 1, "x"),
+      "ScoreTokens() batch size out of range");
+  expect_bad_batch({"x", ""}, "ScoreTokens() text must not be empty");
+  expect_bad_batch({std::string(mojom::kMaxScoreTokensTotalBytes, 'x'), "y"},
+                   "ScoreTokens() total byte size exceeded");
+}
+
+// Exercises `ml::SessionImpl::ScoreTokens()` through `OnDeviceModelService`
+// with a custom `ChromeMLAPI` whose `SessionScore` records and mutates session
+// context, optionally holds `ChromeMLScoreFn` callbacks, and verifies all
+// sessions and temporary clones are destroyed before `DestroyModel`.
+class StatefulScoreChromeML {
+ public:
+  explicit StatefulScoreChromeML(bool hold_scores = false)
+      : hold_scores_(hold_scores),
+        on_score_held_(base::BindPostTaskToCurrentDefault(
+            held_scores_future_.GetCallback())),
+        on_model_destroyed_(base::BindPostTaskToCurrentDefault(
+            model_destroyed_future_.GetCallback())) {
+    CHECK_EQ(g_instance_, nullptr);
+    g_instance_ = this;
+
+    service_impl_ = std::make_unique<OnDeviceModelService>(
+        service_.BindNewPipeAndPassReceiver(), GetChromeML());
+  }
+
+  StatefulScoreChromeML(const StatefulScoreChromeML&) = delete;
+  StatefulScoreChromeML& operator=(const StatefulScoreChromeML&) = delete;
+
+  ~StatefulScoreChromeML() {
+    // Drop `service_` and `service_impl_` first so `OnDeviceModelExecutor`
+    // posts `DestroySession` and `DestroyModel` to its background task runner,
+    // then wait for `DestroyModel` before clearing `g_instance_`.
+    service_.reset();
+    service_impl_.reset();
+    if (has_created_model() && !model_destroyed_future_.IsReady()) {
+      EXPECT_TRUE(model_destroyed_future_.Wait());
+    }
+    g_instance_ = nullptr;
+  }
+
+  mojo::Remote<mojom::OnDeviceModel> LoadModel() {
+    mojo::Remote<mojom::OnDeviceModel> remote;
+    auto params = mojom::LoadModelParams::New();
+    params->backend_type = ml::ModelBackendType::kGpuBackend;
+    params->performance_hint = ml::ModelPerformanceHint::kHighestQuality;
+    params->max_tokens = 8000;
+    params->assets = ModelAssets::FromPath(base::FilePath());
+    base::test::TestFuture<mojom::LoadModelResult> future;
+    service_->LoadModel(std::move(params), remote.BindNewPipeAndPassReceiver(),
+                        future.GetCallback());
+    EXPECT_EQ(future.Get(), mojom::LoadModelResult::kSuccess);
+    return remote;
+  }
+
+  size_t NumModels() const { return service_impl_->NumModelsForTesting(); }
+
+  ChromeMLScoreFn TakeHeldScoreCallback() { return held_scores_future_.Take(); }
+
+  void PrepareZeroSessionsWaiter() {
+    zero_sessions_future_.emplace();
+    base::AutoLock auto_lock(lock_);
+    on_zero_sessions_ = base::BindPostTaskToCurrentDefault(
+        zero_sessions_future_->GetCallback());
+  }
+
+  bool WaitForZeroSessions() { return zero_sessions_future_->Wait(); }
+
+  bool WaitForModelDestroyed() { return model_destroyed_future_.Wait(); }
+
+  std::vector<std::string> scored_contexts() const {
+    base::AutoLock auto_lock(lock_);
+    return scored_contexts_;
+  }
+
+  size_t live_sessions() const {
+    base::AutoLock auto_lock(lock_);
+    return live_sessions_;
+  }
+
+  size_t max_live_sessions() const {
+    base::AutoLock auto_lock(lock_);
+    return max_live_sessions_;
+  }
+
+  bool model_destroyed() const {
+    base::AutoLock auto_lock(lock_);
+    return model_destroyed_;
+  }
+
+ private:
+  static const ml::ChromeML& GetChromeML() {
+    // `SessionAccessor::Canceler` requires `ChromeML` to have process-global
+    // lifetime because `DestroyChromeMLCancel` may run on the background model
+    // sequence after `DestroyModel`.
+    static const ChromeMLAPI kApi = [] {
+      ChromeMLAPI api = *fake_ml::GetFakeMlApi();
+      api.SessionCreateModel = &SessionCreateModel;
+      api.DestroyModel = &DestroyModel;
+      api.CreateSession = &CreateSession;
+      api.CloneSession = &CloneSession;
+      api.DestroySession = &DestroySession;
+      api.SessionScore = &SessionScore;
+      return api;
+    }();
+    static const base::NoDestructor<std::unique_ptr<ml::ChromeML>> kChromeML(
+        ml::ChromeML::CreateForTesting(&kApi));
+    return **kChromeML;
+  }
+
+  bool has_created_model() const {
+    base::AutoLock auto_lock(lock_);
+    return model_created_;
+  }
+
+  static ChromeMLModel SessionCreateModel(
+      const ChromeMLModelDescriptor* descriptor,
+      uintptr_t context,
+      ChromeMLScheduleFn schedule) {
+    {
+      base::AutoLock auto_lock(g_instance_->lock_);
+      g_instance_->model_created_ = true;
+    }
+    return fake_ml::GetFakeMlApi()->SessionCreateModel(descriptor, context,
+                                                       schedule);
+  }
+
+  static void DestroyModel(ChromeMLModel model) {
+    base::OnceClosure on_destroyed;
+    {
+      base::AutoLock auto_lock(g_instance_->lock_);
+      EXPECT_EQ(g_instance_->live_sessions_, 0u);
+      g_instance_->model_destroyed_ = true;
+      on_destroyed = std::move(g_instance_->on_model_destroyed_);
+    }
+    fake_ml::GetFakeMlApi()->DestroyModel(model);
+    if (on_destroyed) {
+      std::move(on_destroyed).Run();
+    }
+  }
+
+  static ChromeMLSession CreateSession(
+      ChromeMLModel model,
+      const ChromeMLAdaptationDescriptor* descriptor) {
+    {
+      base::AutoLock auto_lock(g_instance_->lock_);
+      EXPECT_FALSE(g_instance_->model_destroyed_);
+      ++g_instance_->live_sessions_;
+      g_instance_->max_live_sessions_ = std::max(
+          g_instance_->max_live_sessions_, g_instance_->live_sessions_);
+    }
+    return fake_ml::GetFakeMlApi()->CreateSession(model, descriptor);
+  }
+
+  static ChromeMLSession CloneSession(ChromeMLSession session) {
+    {
+      base::AutoLock auto_lock(g_instance_->lock_);
+      EXPECT_FALSE(g_instance_->model_destroyed_);
+      ++g_instance_->live_sessions_;
+      g_instance_->max_live_sessions_ = std::max(
+          g_instance_->max_live_sessions_, g_instance_->live_sessions_);
+    }
+    return fake_ml::GetFakeMlApi()->CloneSession(session);
+  }
+
+  static void DestroySession(ChromeMLSession session) {
+    base::OnceClosure on_zero;
+    {
+      base::AutoLock auto_lock(g_instance_->lock_);
+      EXPECT_FALSE(g_instance_->model_destroyed_);
+      --g_instance_->live_sessions_;
+      if (g_instance_->live_sessions_ == 0u) {
+        on_zero = std::move(g_instance_->on_zero_sessions_);
+      }
+    }
+    fake_ml::GetFakeMlApi()->DestroySession(session);
+    if (on_zero) {
+      std::move(on_zero).Run();
+    }
+  }
+
+  static void SessionScore(ChromeMLSession session,
+                           const std::string& text,
+                           const ChromeMLScoreFn& fn) {
+    const ChromeMLAPI* base_api = fake_ml::GetFakeMlApi();
+    std::string current_context;
+    ChromeMLExecutionOutputFn output_fn =
+        [&](const ChromeMLExecutionOutput* output) {
+          if (output->text) {
+            current_context += output->text;
+          }
+        };
+    ChromeMLGenerateOptions gen_options{.output_fn = &output_fn};
+    base_api->SessionGenerate(session, &gen_options, /*cancel=*/0);
+
+    // Mutate `session`'s context in place to match real `ChromeML` scoring.
+    ml::InputPiece piece(text);
+    ChromeMLAppendOptions append_options{
+        .input = &piece,
+        .input_size = 1,
+        .max_tokens = 8000,
+    };
+    base_api->SessionAppend(session, &append_options, /*cancel=*/0);
+
+    bool hold = false;
+    base::RepeatingCallback<void(ChromeMLScoreFn)> on_held;
+    {
+      base::AutoLock auto_lock(g_instance_->lock_);
+      EXPECT_FALSE(g_instance_->model_destroyed_);
+      g_instance_->scored_contexts_.push_back(std::move(current_context));
+      hold = g_instance_->hold_scores_;
+      on_held = g_instance_->on_score_held_;
+    }
+    if (hold) {
+      on_held.Run(fn);
+      return;
+    }
+    base_api->SessionScore(session, text, fn);
+  }
+
+  static inline StatefulScoreChromeML* g_instance_ = nullptr;
+
+  const bool hold_scores_;
+  base::test::RepeatingTestFuture<ChromeMLScoreFn> held_scores_future_;
+  base::RepeatingCallback<void(ChromeMLScoreFn)> on_score_held_;
+  std::optional<base::test::TestFuture<void>> zero_sessions_future_;
+  base::test::TestFuture<void> model_destroyed_future_;
+
+  mutable base::Lock lock_;
+  std::vector<std::string> scored_contexts_ GUARDED_BY(lock_);
+  size_t live_sessions_ GUARDED_BY(lock_) = 0;
+  size_t max_live_sessions_ GUARDED_BY(lock_) = 0;
+  bool model_created_ GUARDED_BY(lock_) = false;
+  bool model_destroyed_ GUARDED_BY(lock_) = false;
+  base::OnceClosure on_zero_sessions_ GUARDED_BY(lock_);
+  base::OnceClosure on_model_destroyed_ GUARDED_BY(lock_);
+
+  mojo::Remote<mojom::OnDeviceModelService> service_;
+  std::unique_ptr<OnDeviceModelService> service_impl_;
+};
+
+TEST_F(OnDeviceModelServiceTest, ScoreTokensIsolatesMutatingScoreCalls) {
+  StatefulScoreChromeML helper;
+  mojo::Remote<mojom::OnDeviceModel> model = helper.LoadModel();
+
+  mojo::Remote<mojom::Session> session;
+  model->StartSession(session.BindNewPipeAndPassReceiver(), nullptr);
+  session->Append(MakeInput("init"), {});
+
+  base::test::TestFuture<const std::optional<std::vector<float>>&> future;
+  session->ScoreTokens({"A", "B", "C"}, future.GetCallback());
+  std::optional<std::vector<float>> scores = future.Take();
+  ASSERT_TRUE(scores.has_value());
+  EXPECT_THAT(*scores,
+              ElementsAre(static_cast<float>('A'), static_cast<float>('B'),
+                          static_cast<float>('C')));
+
+  // Every candidate saw the unmodified `"init"` context despite `SessionScore`
+  // mutating its session, and at most 2 sessions (`session` + 1 active
+  // candidate clone) were ever live simultaneously.
+  EXPECT_THAT(helper.scored_contexts(), ElementsAre("init", "init", "init"));
+  EXPECT_EQ(helper.max_live_sessions(), 2u);
+
+  TestResponseHolder response;
+  session->Generate(mojom::GenerateOptions::New(), response.BindRemote());
+  response.WaitForCompletion();
+  EXPECT_THAT(response.responses(), ElementsAre("init"));
+  EXPECT_EQ(helper.NumModels(), 1u);
+}
+
+TEST_F(OnDeviceModelServiceTest,
+       ScoreTokensSessionDisconnectUnblocksModelQueue) {
+  StatefulScoreChromeML helper(/*hold_scores=*/true);
+  mojo::Remote<mojom::OnDeviceModel> model = helper.LoadModel();
+
+  mojo::Remote<mojom::Session> scoring_session;
+  model->StartSession(scoring_session.BindNewPipeAndPassReceiver(), nullptr);
+  scoring_session->Append(MakeInput("first"), {});
+
+  mojo::Remote<mojom::Session> queued_session;
+  model->StartSession(queued_session.BindNewPipeAndPassReceiver(), nullptr);
+  queued_session->Append(MakeInput("second"), {});
+
+  scoring_session->ScoreTokens({"A", "B", "C"}, base::DoNothing());
+  ChromeMLScoreFn held_fn = helper.TakeHeldScoreCallback();
+
+  // Queue work on `queued_session` while `scoring_session` holds the running
+  // task slot, then disconnect only `scoring_session`. Destroying `BatchScorer`
+  // must release the completion closure so `queued_session` runs immediately,
+  // and delivering the late `"A"` callback must not score `"B"` or `"C"`.
+  TestResponseHolder queued_response;
+  queued_session->Generate(mojom::GenerateOptions::New(),
+                           queued_response.BindRemote());
+  scoring_session.reset();
+  queued_response.WaitForCompletion();
+  EXPECT_THAT(queued_response.responses(), ElementsAre("second"));
+
+  held_fn(static_cast<float>('A'));
+  TestResponseHolder drain_response;
+  queued_session->Generate(mojom::GenerateOptions::New(),
+                           drain_response.BindRemote());
+  drain_response.WaitForCompletion();
+  EXPECT_THAT(helper.scored_contexts(), ElementsAre("first"));
+}
+
+TEST_F(OnDeviceModelServiceTest,
+       ScoreTokensDroppedScoreCallbackReturnsNullAndUnblocksQueue) {
+  StatefulScoreChromeML helper(/*hold_scores=*/true);
+  mojo::Remote<mojom::OnDeviceModel> model = helper.LoadModel();
+
+  mojo::Remote<mojom::Session> scoring_session;
+  model->StartSession(scoring_session.BindNewPipeAndPassReceiver(), nullptr);
+  scoring_session->Append(MakeInput("first"), {});
+
+  mojo::Remote<mojom::Session> queued_session;
+  model->StartSession(queued_session.BindNewPipeAndPassReceiver(), nullptr);
+  queued_session->Append(MakeInput("second"), {});
+
+  base::test::TestFuture<const std::optional<std::vector<float>>&> score_future;
+  scoring_session->ScoreTokens({"A", "B"}, score_future.GetCallback());
+  ChromeMLScoreFn held_fn = helper.TakeHeldScoreCallback();
+
+  TestResponseHolder queued_response;
+  queued_session->Generate(mojom::GenerateOptions::New(),
+                           queued_response.BindRemote());
+
+  // Dropping the backend's `Score()` callback without running it must resolve
+  // `ScoreTokens()` with `std::nullopt` and unblock `queued_session`.
+  held_fn = nullptr;
+  EXPECT_EQ(score_future.Take(), std::nullopt);
+  queued_response.WaitForCompletion();
+  EXPECT_THAT(queued_response.responses(), ElementsAre("second"));
+  EXPECT_THAT(helper.scored_contexts(), ElementsAre("first"));
+}
+
+TEST_F(OnDeviceModelServiceTest,
+       ScoreTokensBadMessageImmediatelyReleasesBackendSession) {
+  StatefulScoreChromeML helper;
+  mojo::Remote<mojom::OnDeviceModel> model = helper.LoadModel();
+
+  mojo::Remote<mojom::Session> session;
+  model->StartSession(session.BindNewPipeAndPassReceiver(), nullptr);
+  AppendAndFlush(session, "init")->WaitForCompletion();
+  ASSERT_EQ(helper.live_sessions(), 1u);
+  helper.PrepareZeroSessionsWaiter();
+
+  mojo::test::BadMessageObserver bad_message_observer;
+  session->ScoreTokens({}, base::DoNothing());
+  EXPECT_EQ(bad_message_observer.WaitForBadMessage(),
+            "ScoreTokens() batch size out of range");
+  ASSERT_TRUE(helper.WaitForZeroSessions());
+  EXPECT_EQ(helper.live_sessions(), 0u);
+  EXPECT_FALSE(helper.model_destroyed());
+}
+
+TEST_F(OnDeviceModelServiceTest,
+       ScoreTokensReleasesClonesBeforeModelDestruction) {
+  StatefulScoreChromeML helper(/*hold_scores=*/true);
+  mojo::Remote<mojom::OnDeviceModel> model = helper.LoadModel();
+
+  mojo::Remote<mojom::Session> session;
+  model->StartSession(session.BindNewPipeAndPassReceiver(), nullptr);
+  session->Append(MakeInput("init"), {});
+
+  bool in_flight_called = false;
+  bool queued_called = false;
+  session->ScoreTokens(
+      {"A", "B", "C"},
+      base::BindLambdaForTesting([&](const std::optional<std::vector<float>>&) {
+        in_flight_called = true;
+      }));
+  // Also queue a second batch so `pending_tasks_` holds an unstarted Mojo
+  // response callback during model-driven teardown.
+  session->ScoreTokens(
+      {"D", "E"},
+      base::BindLambdaForTesting([&](const std::optional<std::vector<float>>&) {
+        queued_called = true;
+      }));
+  ChromeMLScoreFn held_fn = helper.TakeHeldScoreCallback();
+  ASSERT_EQ(helper.live_sessions(), 2u);
+
+  base::RunLoop session_disconnected_loop;
+  session.set_disconnect_handler(session_disconnected_loop.QuitClosure());
+
+  // Disconnect only `model` while `session` stays bound with both an in-flight
+  // and a queued `ScoreTokens()` call. Tearing down `OnDeviceModelMojomImpl`
+  // must close `session`, drop both callbacks without tripping Mojo's
+  // uninvoked-callback check, and destroy `session` and all temporary
+  // `BatchScorer` clones before `DestroyModel()` runs.
+  model.reset();
+  ASSERT_TRUE(helper.WaitForModelDestroyed());
+  session_disconnected_loop.Run();
+  EXPECT_TRUE(helper.model_destroyed());
+  EXPECT_EQ(helper.live_sessions(), 0u);
+  EXPECT_FALSE(in_flight_called);
+  EXPECT_FALSE(queued_called);
+
+  held_fn(static_cast<float>('A'));
+  base::RunLoop flush_loop;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, flush_loop.QuitClosure());
+  flush_loop.Run();
+  EXPECT_THAT(helper.scored_contexts(), ElementsAre("init"));
+  EXPECT_FALSE(in_flight_called);
+  EXPECT_FALSE(queued_called);
 }
 
 TEST_F(OnDeviceModelServiceTest, AppendWithTokens) {

@@ -46,6 +46,7 @@ struct CapturedAsrStreamOptions {
   int32_t final_decoder_prefill_backoff = 0;
 };
 
+COMPONENT_EXPORT(ON_DEVICE_MODEL_FAKE)
 const ChromeMLAPI* GetFakeMlApi();
 
 COMPONENT_EXPORT(ON_DEVICE_MODEL_FAKE)

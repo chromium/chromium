@@ -4,7 +4,9 @@
 
 #include "services/on_device_model/android/backend_model_impl_android.h"
 
+#include <optional>
 #include <variant>
+#include <vector>
 
 #include "base/functional/callback_helpers.h"
 #include "base/notreached.h"
@@ -433,6 +435,18 @@ TEST_F(BackendModelImplAndroidTest, AppendBindsContextClient) {
   // tokens processed.
   ASSERT_TRUE(base::test::RunUntil(
       [&] { return context_client.tokens_processed() == 0u; }));
+}
+
+TEST_F(BackendModelImplAndroidTest, ScoreTokensReturnsNullopt) {
+  java_helper_.SetMockAiCoreFactory();
+
+  std::unique_ptr<BackendSession> session = model_->CreateSession(
+      /*adaptation=*/nullptr, /*has_post_processor=*/false,
+      MakeSessionParams(/*top_k=*/3, /*temperature=*/1.0f));
+
+  base::test::TestFuture<const std::optional<std::vector<float>>&> future;
+  session->ScoreTokens({"a", "b"}, future.GetCallback());
+  EXPECT_EQ(future.Get(), std::nullopt);
 }
 
 }  // namespace

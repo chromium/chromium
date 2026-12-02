@@ -54,14 +54,19 @@ struct FakeModel {
   // Canned scores keyed by a question substring in the context (e.g.
   // "Prompt for urgent") and then by the option key (e.g. "A").
   std::map<std::string, std::map<std::string, float>> scores;
-  // Contexts observed by `Score()`, in call order.
+  // Contexts observed when scoring each option, in call order.
   std::vector<std::string> scored_contexts;
-  // Priority of each session `Score()` ran on, in call order.
+  // Priority of each session options were scored on, in call order.
   std::vector<Priority> scored_priorities;
   // Text pieces passed to `Append()`, in call order.
   std::vector<std::string> appended_texts;
+  size_t clone_count = 0;
   // When true, the next `Clone()` drops the new session.
   bool fail_next_clone = false;
+  // When true, the next `ScoreTokens()` returns `std::nullopt`.
+  bool fail_next_score_tokens = false;
+  // When true, the next `ScoreTokens()` returns the wrong number of scores.
+  bool return_mismatched_score_count = false;
   // When true, `GetSizeInTokens()` returns 0 to simulate a token-count failure.
   bool fail_token_count = false;
   // When true, `Append()` holds its `ContextClient` remotes instead of calling
@@ -125,22 +130,38 @@ class FakeSession : public on_device_model::mojom::Session {
   }
   // Matches the real service by appending `text` to the session's context.
   void Score(const std::string& text, ScoreCallback callback) override {
+    float score = LookupScore(text);
     model_->scored_contexts.push_back(context_);
     model_->scored_priorities.push_back(priority_);
-    float score = 0.0f;
-    for (const auto& [question, by_key] : model_->scores) {
-      if (context_.find(question) != std::string::npos) {
-        auto it = by_key.find(text);
-        score = it == by_key.end() ? 0.0f : it->second;
-        break;
-      }
-    }
     context_ += text;
     std::move(callback).Run(score);
+  }
+  // Scores each entry on `context_` without modifying `context_`.
+  void ScoreTokens(const std::vector<std::string>& texts,
+                   ScoreTokensCallback callback) override {
+    if (model_->fail_next_score_tokens) {
+      model_->fail_next_score_tokens = false;
+      std::move(callback).Run(std::nullopt);
+      return;
+    }
+    if (model_->return_mismatched_score_count) {
+      model_->return_mismatched_score_count = false;
+      std::move(callback).Run(std::vector<float>());
+      return;
+    }
+    std::vector<float> result;
+    result.reserve(texts.size());
+    for (const std::string& text : texts) {
+      model_->scored_contexts.push_back(context_);
+      model_->scored_priorities.push_back(priority_);
+      result.push_back(LookupScore(text));
+    }
+    std::move(callback).Run(std::move(result));
   }
   // Matches the real service by inheriting the parent session's priority.
   void Clone(
       mojo::PendingReceiver<on_device_model::mojom::Session> session) override {
+    ++model_->clone_count;
     if (model_->fail_next_clone) {
       model_->fail_next_clone = false;
       return;  // Drops `session`.
@@ -163,6 +184,16 @@ class FakeSession : public on_device_model::mojom::Session {
   void Hint(on_device_model::mojom::HintOptionsPtr options) override {}
 
  private:
+  float LookupScore(const std::string& text) const {
+    for (const auto& [question, by_key] : model_->scores) {
+      if (context_.find(question) != std::string::npos) {
+        auto it = by_key.find(text);
+        return it == by_key.end() ? 0.0f : it->second;
+      }
+    }
+    return 0.0f;
+  }
+
   raw_ref<FakeModel> model_;
   raw_ref<mojo::UniqueReceiverSet<on_device_model::mojom::Session>> receivers_;
   std::string context_;
@@ -271,8 +302,8 @@ class AILanguageModelDecisionModelTest : public testing::Test {
 
 TEST_F(AILanguageModelDecisionModelTest, DecideNormalizesOptionScores) {
   ASSERT_EQ(CreateModel(), std::nullopt);
-  // Raw `Score()` probabilities need not sum to 1; `DecodeResult()` normalizes
-  // them across each question's options.
+  // Raw `ScoreTokens()` probabilities need not sum to 1; `DecodeResult()`
+  // normalizes them across each question's options.
   fake_model_.scores["Prompt for urgent"] = {{"A", 0.6f}, {"B", 0.2f}};
   fake_model_.scores["Prompt for category"] = {
       {"A", 0.1f}, {"B", 0.3f}, {"C", 0.1f}};
@@ -300,13 +331,17 @@ TEST_F(AILanguageModelDecisionModelTest,
   ASSERT_EQ(CreateModel(), std::nullopt);
   ASSERT_TRUE(Decide("Some input").has_value());
 
+  // Only one clone per question is created (2 questions total), not one per
+  // option.
+  EXPECT_EQ(fake_model_.clone_count, 2u);
+
   // 2 options for "urgent" + 3 options for "category".
   ASSERT_EQ(fake_model_.scored_contexts.size(), 5u);
   const std::string model_token = TokenString(ml::Token::kModel);
   for (size_t i = 0; i < fake_model_.scored_contexts.size(); ++i) {
     const std::string& context = fake_model_.scored_contexts[i];
-    // Each option is scored on a fresh clone ending at `kModel`, without tokens
-    // from previously scored options.
+    // Each option is scored on the question context ending at `kModel`, without
+    // tokens from previously scored options.
     EXPECT_TRUE(context.ends_with(model_token)) << context;
     EXPECT_EQ(context.find(model_token), context.size() - model_token.size());
     EXPECT_THAT(context, HasSubstr("Input:\nSome input"));
@@ -499,6 +534,27 @@ TEST_F(AILanguageModelDecisionModelTest, ReportsOnlySuccessfulDecides) {
   fake_model_.fail_next_clone = true;
   ASSERT_FALSE(Decide("Some input").has_value());
   EXPECT_EQ(decides_succeeded_, 1);
+}
+
+TEST_F(AILanguageModelDecisionModelTest,
+       ScoreTokensFailureOrMismatchedCountFailsDecide) {
+  ASSERT_EQ(CreateModel(), std::nullopt);
+
+  fake_model_.fail_next_score_tokens = true;
+  DecideResult null_result = Decide("First input");
+  ASSERT_FALSE(null_result.has_value());
+  EXPECT_EQ(null_result.error()->status, ResponseStatus::kErrorGenericFailure);
+  EXPECT_EQ(fake_model_.clone_count, 1u);
+
+  fake_model_.return_mismatched_score_count = true;
+  DecideResult mismatch_result = Decide("Second input");
+  ASSERT_FALSE(mismatch_result.has_value());
+  EXPECT_EQ(mismatch_result.error()->status,
+            ResponseStatus::kErrorGenericFailure);
+  // Stops immediately without cloning or scoring the second question.
+  EXPECT_EQ(fake_model_.clone_count, 2u);
+  EXPECT_TRUE(remote_.is_connected());
+  EXPECT_TRUE(Decide("Third input").has_value());
 }
 
 }  // namespace

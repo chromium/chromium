@@ -46,6 +46,7 @@ class COMPONENT_EXPORT(ON_DEVICE_MODEL) OnDeviceModelMojomImpl
   void AddSession(mojo::PendingReceiver<mojom::Session> receiver,
                   std::unique_ptr<BackendSession> session,
                   mojom::Priority priority);
+  void RemoveSession(SessionWrapper* ptr);
 
   void SetForceQueueingForTesting(bool force_queueing);
 
@@ -95,11 +96,14 @@ class COMPONENT_EXPORT(ON_DEVICE_MODEL) OnDeviceModelMojomImpl
   void OnIdleTimeout();
 
   std::unique_ptr<BackendModel> model_;
+  // Destroyed after `sessions_` and `receivers_` so all Mojo bindings are
+  // closed before any queued response callbacks are dropped, and before
+  // `model_` so backend resources outlive queued tasks.
+  std::list<std::unique_ptr<PendingTask>> pending_tasks_;
   mojo::ReceiverSet<mojom::OnDeviceModel, ReceiverContext> receivers_;
   std::set<std::unique_ptr<SessionWrapper>, base::UniquePtrComparator>
       sessions_;
   base::OnceCallback<void(base::WeakPtr<mojom::OnDeviceModel>)> on_delete_;
-  std::list<std::unique_ptr<PendingTask>> pending_tasks_;
   bool is_running_ = false;
   bool force_queueing_for_testing_ = false;
   // This timer is active if there are no pending tasks. If the timer triggers,

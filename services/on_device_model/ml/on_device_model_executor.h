@@ -8,6 +8,9 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
+#include <set>
+#include <string>
 #include <vector>
 
 #include "base/component_export.h"
@@ -32,6 +35,7 @@
 
 namespace ml {
 
+class BatchScorer;
 class ContextHolder;
 class OnDeviceModelExecutor;
 class Responder;
@@ -88,6 +92,10 @@ class COMPONENT_EXPORT(ON_DEVICE_MODEL_ML) SessionImpl final
                     base::OnceCallback<void(uint32_t)> callback) override;
   void Score(const std::string& text,
              base::OnceCallback<void(float)> callback) override;
+  void ScoreTokens(
+      std::vector<std::string> texts,
+      base::OnceCallback<void(const std::optional<std::vector<float>>&)>
+          callback) override;
   void GetProbabilitiesBlocking(
       const std::string& input,
       base::OnceCallback<void(const std::vector<float>&)> callback) override;
@@ -102,9 +110,11 @@ class COMPONENT_EXPORT(ON_DEVICE_MODEL_ML) SessionImpl final
   // Replace the underlying SessionAccessor backing this instance.
   void ReplaceSession(SessionAccessor::Ptr new_session,
                       base::PassKey<Responder> pass_key);
+  SessionAccessor::Ptr CloneAccessor(base::PassKey<BatchScorer> pass_key);
 
  private:
   void RemoveContext(ContextHolder* context);
+  void RemoveBatchScorer(BatchScorer* scorer);
 
   const raw_ref<OnDeviceModelExecutor> executor_;
   SessionAccessor::Ptr session_;
@@ -112,6 +122,7 @@ class COMPONENT_EXPORT(ON_DEVICE_MODEL_ML) SessionImpl final
   std::unique_ptr<Responder> responder_;
   std::unique_ptr<AsrStreamResponder> asr_responder_;
   std::set<std::unique_ptr<ContextHolder>> context_holders_;
+  std::set<std::unique_ptr<BatchScorer>> batch_scorers_;
   std::optional<uint32_t> adaptation_id_;
   std::optional<std::string> model_response_prefix_;
   // Whether tool declarations have been seen in input.

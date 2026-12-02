@@ -117,6 +117,8 @@ class FakeOnDeviceSession final : public mojom::Session {
                        GetSizeInTokensCallback callback) override;
 
   void Score(const std::string& text, ScoreCallback callback) override;
+  void ScoreTokens(const std::vector<std::string>& texts,
+                   ScoreTokensCallback callback) override;
   void GetProbabilitiesBlocking(
       const std::string& text,
       GetProbabilitiesBlockingCallback callback) override;

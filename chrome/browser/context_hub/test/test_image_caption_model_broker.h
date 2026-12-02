@@ -9,6 +9,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "base/test/test_future.h"
 #include "components/image_fetcher/core/image_fetcher_types.h"
@@ -143,6 +144,8 @@ class TestImageCaptionModelBroker
   void GetSizeInTokens(on_device_model::mojom::InputPtr input,
                        GetSizeInTokensCallback callback) override;
   void Score(const std::string& text, ScoreCallback callback) override;
+  void ScoreTokens(const std::vector<std::string>& texts,
+                   ScoreTokensCallback callback) override;
   void GetProbabilitiesBlocking(
       const std::string& text,
       GetProbabilitiesBlockingCallback callback) override;

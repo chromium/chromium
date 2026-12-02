@@ -219,6 +219,12 @@ void FakeOnDeviceSession::Score(const std::string& text,
   std::move(callback).Run(0.5);
 }
 
+void FakeOnDeviceSession::ScoreTokens(const std::vector<std::string>& texts,
+                                      ScoreTokensCallback callback) {
+  TRACE_EVENT("optimization_guide", "FakeOnDeviceSession::ScoreTokens");
+  std::move(callback).Run(std::vector<float>(texts.size(), 0.5f));
+}
+
 void FakeOnDeviceSession::GetProbabilitiesBlocking(
     const std::string& text,
     GetProbabilitiesBlockingCallback callback) {

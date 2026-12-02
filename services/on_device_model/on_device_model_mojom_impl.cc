@@ -6,6 +6,9 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include "base/memory/ptr_util.h"
@@ -66,6 +69,8 @@ class SessionWrapper final : public mojom::Session {
   void GetSizeInTokens(mojom::InputPtr input,
                        GetSizeInTokensCallback callback) override;
   void Score(const std::string& text, ScoreCallback callback) override;
+  void ScoreTokens(const std::vector<std::string>& texts,
+                   ScoreTokensCallback callback) override;
   void GetProbabilitiesBlocking(
       const std::string& text,
       GetProbabilitiesBlockingCallback callback) override;
@@ -115,6 +120,13 @@ class SessionWrapper final : public mojom::Session {
                      ScoreCallback callback,
                      base::OnceClosure on_complete) {
     session_->Score(text, std::move(callback).Then(std::move(on_complete)));
+  }
+
+  void ScoreTokensInternal(std::vector<std::string> texts,
+                           ScoreTokensCallback callback,
+                           base::OnceClosure on_complete) {
+    session_->ScoreTokens(std::move(texts),
+                          std::move(callback).Then(std::move(on_complete)));
   }
 
   void GetProbabilitiesBlockingInternal(
@@ -196,7 +208,11 @@ SessionWrapper::SessionWrapper(base::WeakPtr<OnDeviceModelMojomImpl> model,
       session_(std::move(session)),
       priority_(priority) {}
 
-SessionWrapper::~SessionWrapper() = default;
+SessionWrapper::~SessionWrapper() {
+  // Close `receiver_` before tearing down `session_` so any in-flight Mojo
+  // response callbacks owned by `session_` see a closed binding on destruction.
+  receiver_.reset();
+}
 
 void SessionWrapper::OnAsrStreamDisconnected() {
   UpdateIdleTimer();
@@ -259,6 +275,45 @@ void SessionWrapper::Score(const std::string& text, ScoreCallback callback) {
   model_->AddAndRunPendingTask(
       base::BindOnce(&SessionWrapper::ScoreInternal,
                      weak_ptr_factory_.GetWeakPtr(), text, std::move(callback)),
+      weak_ptr_factory_.GetWeakPtr());
+}
+
+void SessionWrapper::ScoreTokens(const std::vector<std::string>& texts,
+                                 ScoreTokensCallback callback) {
+  auto reject_bad_message = [&](std::string_view message) {
+    receiver_.ReportBadMessage(message);
+    if (model_) {
+      // `ReportBadMessage()` closes `receiver_` without running its disconnect
+      // handler; remove `this` immediately so its backend resources and any
+      // queued tasks are released.
+      model_->RemoveSession(this);
+    }
+  };
+  if (texts.empty() || texts.size() > mojom::kMaxScoreTokensBatchSize) {
+    reject_bad_message("ScoreTokens() batch size out of range");
+    return;
+  }
+  size_t total_bytes = 0;
+  for (const std::string& text : texts) {
+    if (text.empty()) {
+      reject_bad_message("ScoreTokens() text must not be empty");
+      return;
+    }
+    if (text.size() > mojom::kMaxScoreTokensTotalBytes - total_bytes) {
+      reject_bad_message("ScoreTokens() total byte size exceeded");
+      return;
+    }
+    total_bytes += text.size();
+  }
+  if (!model_) {
+    std::move(callback).Run(std::nullopt);
+    return;
+  }
+
+  model_->AddAndRunPendingTask(
+      base::BindOnce(&SessionWrapper::ScoreTokensInternal,
+                     weak_ptr_factory_.GetWeakPtr(), texts,
+                     std::move(callback)),
       weak_ptr_factory_.GetWeakPtr());
 }
 
@@ -456,6 +511,10 @@ void OnDeviceModelMojomImpl::SetForceQueueingForTesting(bool force_queueing) {
   if (!force_queueing) {
     RunTaskIfPossible();
   }
+}
+
+void OnDeviceModelMojomImpl::RemoveSession(SessionWrapper* ptr) {
+  SessionDisconnected(ptr);
 }
 
 void OnDeviceModelMojomImpl::SessionDisconnected(SessionWrapper* ptr) {

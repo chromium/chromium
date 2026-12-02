@@ -237,6 +237,12 @@ void TestImageCaptionModelBroker::Score(const std::string& text,
   std::move(callback).Run(0.0f);
 }
 
+void TestImageCaptionModelBroker::ScoreTokens(
+    const std::vector<std::string>& texts,
+    ScoreTokensCallback callback) {
+  std::move(callback).Run(std::vector<float>(texts.size(), 0.0f));
+}
+
 void TestImageCaptionModelBroker::GetProbabilitiesBlocking(
     const std::string& text,
     GetProbabilitiesBlockingCallback callback) {
