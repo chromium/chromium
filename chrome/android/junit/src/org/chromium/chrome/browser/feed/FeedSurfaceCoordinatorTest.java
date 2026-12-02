@@ -625,6 +625,7 @@ public class FeedSurfaceCoordinatorTest {
         FrameLayout rootView = mCoordinator.getRootViewForTesting();
         assertTrue(rootView.isFocusable());
         assertTrue(rootView.isFocusableInTouchMode());
+        assertFalse(rootView.getDefaultFocusHighlightEnabled());
 
         View otherView = new View(mActivity);
         otherView.setFocusableInTouchMode(true);

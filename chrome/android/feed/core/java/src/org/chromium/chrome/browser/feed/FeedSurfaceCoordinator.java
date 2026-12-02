@@ -178,6 +178,9 @@ public class FeedSurfaceCoordinator
             super(context);
             setFocusable(true);
             setFocusableInTouchMode(true);
+            // Prevent the system default focus highlight from tinting the entire NTP container when
+            // RootView holds focus (matches the child RecyclerView below).
+            setDefaultFocusHighlightEnabled(false);
         }
 
         @Override
