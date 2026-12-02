@@ -1596,6 +1596,19 @@ class NearbySharingServiceImplTestBase : public testing::Test {
     std::move(process_stopped_callback_).Run(shutdown_reason);
   }
 
+  void RegisterIncomingShareTargetInfoForTesting(
+      const ShareTarget& share_target,
+      const std::string& endpoint_id,
+      NearbyConnection* connection) {
+    ShareTargetInfo& info =
+        service_->GetOrCreateShareTargetInfo(share_target, endpoint_id);
+    info.set_connection(connection);
+  }
+
+  void EraseIncomingShareTargetInfoForTesting(const ShareTarget& share_target) {
+    service_->incoming_share_target_info_map_.erase(share_target.id);
+  }
+
   base::test::ScopedFeatureList scoped_feature_list_;
   base::ScopedTempDir temp_dir_;
   // We need to ensure that |network_notifier_| is created and destroyed after
@@ -5621,6 +5634,79 @@ TEST_P(NearbySharingServiceImplTest,
   session_controller_->SetScreenLocked(false);
   EXPECT_EQ(nearby_share::mojom::Visibility::kNoOne, GetVisibility());
   EXPECT_EQ(empty_set, contact_manager()->GetAllowedContacts());
+}
+
+TEST_P(NearbySharingServiceImplTest, ConcurrentIncomingConnectionRejected) {
+  NiceMock<MockTransferUpdateCallback> callback;
+  ShareTarget first_target = SetUpIncomingConnection(callback);
+  EXPECT_FALSE(connection_.IsClosed());
+
+  FakeNearbyConnection second_connection;
+  service_->OnIncomingConnectionAccepted(
+      "second_endpoint_id", ValidV1EndpointInfo(), &second_connection);
+  EXPECT_TRUE(second_connection.IsClosed());
+  EXPECT_FALSE(connection_.IsClosed());
+
+  // Clean up the active surface to avoid UAF in OnIncomingTransferUpdate().
+  service_->UnregisterReceiveSurface(&callback);
+}
+
+TEST_P(NearbySharingServiceImplTest,
+       ConcurrentIncomingConnectionRejectedDuringHandshake) {
+  base::RunLoop decode_run_loop;
+  EXPECT_CALL(
+      mock_decoder_,
+      DecodeAdvertisement(testing::Eq(ValidV1EndpointInfo()), testing::_))
+      .WillOnce([&](const std::vector<uint8_t>&,
+                    ash::nearby::MockNearbySharingDecoder::
+                        DecodeAdvertisementCallback callback) {
+        std::move(callback).Run(nullptr);
+        decode_run_loop.Quit();
+      });
+
+  service_->OnIncomingConnectionAccepted(kEndpointId, ValidV1EndpointInfo(),
+                                         &connection_);
+
+  // A second incoming connection arriving while the first is still pending
+  // advertisement decode / handshake should be rejected immediately.
+  FakeNearbyConnection second_connection;
+  service_->OnIncomingConnectionAccepted(
+      "second_endpoint_id", ValidV1EndpointInfo(), &second_connection);
+  EXPECT_TRUE(second_connection.IsClosed());
+  EXPECT_FALSE(connection_.IsClosed());
+
+  // Wait for the single pending DecodeAdvertisement Mojo call for the first
+  // connection to confirm the rejected connection does not invoke the decoder.
+  decode_run_loop.Run();
+}
+
+TEST_P(NearbySharingServiceImplTest, AcceptMismatchedShareTargetIdRejected) {
+  NiceMock<MockTransferUpdateCallback> callback;
+  ShareTarget active_target = SetUpIncomingConnection(callback);
+
+  // Simulate another incoming ShareTarget existing in
+  // |incoming_share_target_info_map_| while |last_incoming_metadata_| tracks
+  // |active_target| in kAwaitingLocalConfirmation.
+  ShareTarget other_target;
+  other_target.is_incoming = true;
+  EXPECT_NE(other_target.id, active_target.id);
+  FakeNearbyConnection other_connection;
+  RegisterIncomingShareTargetInfoForTesting(other_target, "other_endpoint_id",
+                                            &other_connection);
+
+  base::RunLoop run_loop;
+  service_->Accept(
+      other_target,
+      base::BindLambdaForTesting(
+          [&](NearbySharingServiceImpl::StatusCodes status_code) {
+            EXPECT_EQ(NearbySharingServiceImpl::StatusCodes::kOutOfOrderApiCall,
+                      status_code);
+            run_loop.Quit();
+          }));
+  run_loop.Run();
+
+  EraseIncomingShareTargetInfoForTesting(other_target);
+  service_->UnregisterReceiveSurface(&callback);
 }
 
 INSTANTIATE_TEST_SUITE_P(NearbySharingServiceImplTest,

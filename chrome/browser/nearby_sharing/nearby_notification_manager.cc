@@ -836,9 +836,15 @@ NearbyNotificationManager::~NearbyNotificationManager() {
 void NearbyNotificationManager::OnTransferUpdate(
     const ShareTarget& share_target,
     const TransferMetadata& transfer_metadata) {
-  if (!share_target_)
+  if (!share_target_) {
     share_target_ = share_target;
-  CHECK_EQ(share_target_->id, share_target.id, base::NotFatalUntil::M160);
+  } else if (share_target_->id != share_target.id) {
+    CD_LOG(WARNING, Feature::NS)
+        << __func__ << ": Ignoring transfer update for share target id "
+        << share_target.id << "; active share target id is "
+        << share_target_->id;
+    return;
+  }
 
   if (ShouldClearNotification(last_transfer_status_,
                               transfer_metadata.status())) {
@@ -1263,16 +1269,25 @@ void NearbyNotificationManager::OpenWifiNetworksList() {
 
 void NearbyNotificationManager::CancelTransfer() {
   CloseTransfer();
+  if (!share_target_) {
+    return;
+  }
   nearby_service_->Cancel(*share_target_, base::DoNothing());
 }
 
 void NearbyNotificationManager::RejectTransfer() {
   CloseTransfer();
+  if (!share_target_) {
+    return;
+  }
   nearby_service_->Reject(*share_target_, base::DoNothing());
 }
 
 void NearbyNotificationManager::AcceptTransfer() {
   // Do not close the notification as it will be replaced soon.
+  if (!share_target_) {
+    return;
+  }
   nearby_service_->Accept(*share_target_, base::DoNothing());
 }
 

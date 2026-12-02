@@ -692,13 +692,24 @@ void NearbyConnectionsManagerImpl::OnConnectionInitiated(
     return;
   }
 
-  auto result = connection_info_map_.emplace(endpoint_id, std::move(info));
-  if (!result.second) {
+  if (connection_info_map_.contains(endpoint_id)) {
     CD_LOG(WARNING, Feature::NEARBY_INFRA)
         << __func__ << ": Duplicate OnConnectionInitiated for endpoint "
         << endpoint_id << ", ignoring.";
     return;
   }
+
+  if (info->is_incoming_connection && !incoming_connection_listener_) {
+    CD_LOG(WARNING, Feature::NEARBY_INFRA)
+        << __func__ << ": Rejecting unexpected incoming connection from "
+        << endpoint_id << " while not advertising.";
+    process_reference_->GetNearbyConnections()->RejectConnection(
+        service_id_, endpoint_id, base::DoNothing());
+    return;
+  }
+
+  auto result = connection_info_map_.emplace(endpoint_id, std::move(info));
+  CHECK(result.second);
 
   bool is_incoming_connection = result.first->second->is_incoming_connection;
   const std::vector<uint8_t>& endpoint_info =

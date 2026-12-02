@@ -5,6 +5,7 @@
 #include "chrome/browser/nearby_sharing/nearby_notification_manager.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -2347,4 +2348,117 @@ TEST_F(NearbyNotificationManagerTest,
   // We can't auto-accept Wi-Fi credentials, so expect the confirmation
   // notification whether or not self share is enabled.
   ASSERT_EQ(1u, notifications.size());
+}
+
+TEST_F(NearbyNotificationManagerTest,
+       ConnectionRequest_ConcurrentIncoming_Ignored) {
+  ShareTarget target_a;
+  target_a.is_incoming = true;
+  target_a.device_name = "Device A";
+  target_a.file_attachments.push_back(
+      CreateFileAttachment(FileAttachment::Type::kUnknown));
+
+  ShareTarget target_b;
+  target_b.is_incoming = true;
+  target_b.device_name = "Device B";
+  target_b.file_attachments.push_back(
+      CreateFileAttachment(FileAttachment::Type::kImage));
+
+  TransferMetadata awaiting_metadata =
+      TransferMetadataBuilder()
+          .set_status(TransferMetadata::Status::kAwaitingLocalConfirmation)
+          .build();
+
+  manager()->OnTransferUpdate(target_a, awaiting_metadata);
+  manager()->OnTransferUpdate(target_b, awaiting_metadata);
+
+  std::vector<message_center::Notification> notifications =
+      GetDisplayedNotifications();
+  ASSERT_EQ(1u, notifications.size());
+  EXPECT_NE(notifications[0].message().find(u"Device A"), std::u16string::npos);
+  EXPECT_EQ(notifications[0].message().find(u"Device B"), std::u16string::npos);
+
+  EXPECT_CALL(*nearby_service_, Accept(MatchesTarget(target_a), testing::_));
+  message_center::MessageCenter::Get()->ClickOnNotificationButton(
+      notifications[0].id(), /*button_index=*/0);
+}
+
+TEST_F(NearbyNotificationManagerTest,
+       ConnectionRequest_ConcurrentFinalStatus_DoesNotResetActiveTransfer) {
+  ShareTarget target_a;
+  target_a.is_incoming = true;
+  target_a.device_name = "Device A";
+
+  ShareTarget target_b;
+  target_b.is_incoming = true;
+  target_b.device_name = "Device B";
+
+  manager()->OnTransferUpdate(
+      target_a,
+      TransferMetadataBuilder()
+          .set_status(TransferMetadata::Status::kAwaitingLocalConfirmation)
+          .build());
+  manager()->OnTransferUpdate(
+      target_b, TransferMetadataBuilder()
+                    .set_status(TransferMetadata::Status::kFailed)
+                    .build());
+
+  std::vector<message_center::Notification> notifications =
+      GetDisplayedNotifications();
+  ASSERT_EQ(1u, notifications.size());
+  EXPECT_NE(notifications[0].message().find(u"Device A"), std::u16string::npos);
+
+  EXPECT_CALL(*nearby_service_, Accept(MatchesTarget(target_a), testing::_));
+  message_center::MessageCenter::Get()->ClickOnNotificationButton(
+      notifications[0].id(), /*button_index=*/0);
+}
+
+TEST_F(NearbyNotificationManagerTest,
+       ConnectionRequest_SubsequentTargetAfterFinalStatus) {
+  ShareTarget target_a;
+  target_a.is_incoming = true;
+  target_a.device_name = "Device A";
+
+  ShareTarget target_b;
+  target_b.is_incoming = true;
+  target_b.device_name = "Device B";
+
+  TransferMetadata awaiting_metadata =
+      TransferMetadataBuilder()
+          .set_status(TransferMetadata::Status::kAwaitingLocalConfirmation)
+          .build();
+
+  manager()->OnTransferUpdate(target_a, awaiting_metadata);
+  manager()->OnTransferUpdate(
+      target_a, TransferMetadataBuilder()
+                    .set_status(TransferMetadata::Status::kRejected)
+                    .build());
+  manager()->OnTransferUpdate(target_b, awaiting_metadata);
+
+  std::vector<message_center::Notification> notifications =
+      GetDisplayedNotifications();
+  ASSERT_EQ(2u, notifications.size());
+  std::optional<std::string> target_b_notification_id;
+  for (const auto& notification : notifications) {
+    if (notification.id() != GetTransferResultNotificationId(target_a) &&
+        notification.message().find(u"Device B") != std::u16string::npos) {
+      target_b_notification_id = notification.id();
+      break;
+    }
+  }
+  ASSERT_TRUE(target_b_notification_id.has_value());
+
+  EXPECT_CALL(*nearby_service_, Accept(MatchesTarget(target_b), testing::_));
+  message_center::MessageCenter::Get()->ClickOnNotificationButton(
+      *target_b_notification_id, /*button_index=*/0);
+}
+
+TEST_F(NearbyNotificationManagerTest, ActionsIgnoredWhenNoActiveShareTarget) {
+  EXPECT_CALL(*nearby_service_, Accept).Times(0);
+  EXPECT_CALL(*nearby_service_, Reject).Times(0);
+  EXPECT_CALL(*nearby_service_, Cancel).Times(0);
+
+  manager()->AcceptTransfer();
+  manager()->RejectTransfer();
+  manager()->CancelTransfer();
 }

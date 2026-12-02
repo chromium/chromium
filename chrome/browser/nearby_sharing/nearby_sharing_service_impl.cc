@@ -895,10 +895,14 @@ void NearbySharingServiceImpl::Accept(
   std::optional<std::pair<ShareTarget, TransferMetadata>> metadata =
       share_target.is_incoming ? last_incoming_metadata_
                                : last_outgoing_metadata_;
-  if (!metadata || metadata->second.status() !=
-                       TransferMetadata::Status::kAwaitingLocalConfirmation) {
+  if (!metadata || metadata->first.id != share_target.id ||
+      metadata->second.status() !=
+          TransferMetadata::Status::kAwaitingLocalConfirmation) {
     RecordNearbyShareError(
         NearbyShareError::kAcceptNotAwaitingLocalConfirmation);
+    CD_LOG(WARNING, Feature::NS)
+        << __func__ << ": Accept invoked for share target " << share_target.id
+        << " not awaiting local confirmation.";
     std::move(status_codes_callback).Run(StatusCodes::kOutOfOrderApiCall);
     return;
   }
@@ -1287,6 +1291,15 @@ void NearbySharingServiceImpl::OnIncomingConnectionAccepted(
   // TODO(crbug.com/568672878): CHECK-exclusion: Convert to a CHECK once we are
   // confident it won't be triggered.
   DCHECK(process_reference_);
+
+  if (!incoming_share_target_info_map_.empty() || is_transferring_) {
+    CD_LOG(WARNING, Feature::NS)
+        << __func__ << ": Rejecting concurrent incoming connection from "
+        << "endpoint " << endpoint_id
+        << " because a transfer or incoming connection is already in progress.";
+    connection->Close();
+    return;
+  }
 
   sharing::mojom::NearbySharingDecoder* decoder = GetNearbySharingDecoder();
   if (!decoder) {

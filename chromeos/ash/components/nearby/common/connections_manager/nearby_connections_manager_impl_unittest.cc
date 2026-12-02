@@ -2210,3 +2210,43 @@ TEST_F(NearbyConnectionsManagerImplTest,
   nearby_connections_manager_->StopDiscovery();
   stop_discovery_run_loop.Run();
 }
+
+TEST_F(NearbyConnectionsManagerImplTest,
+       OnConnectionInitiated_NotAdvertising_RejectsConnection) {
+  mojo::Remote<ConnectionLifecycleListener> connection_listener_remote;
+  testing::NiceMock<MockIncomingConnectionListener>
+      incoming_connection_listener;
+  StartAdvertising(connection_listener_remote, incoming_connection_listener);
+
+  EXPECT_CALL(nearby_connections_, StopAdvertising)
+      .WillOnce([](const std::string&,
+                   NearbyConnectionsMojom::StopAdvertisingCallback callback) {
+        std::move(callback).Run(Status::kSuccess);
+      });
+  nearby_connections_manager_->StopAdvertising(base::DoNothing());
+
+  base::RunLoop reject_run_loop;
+  EXPECT_CALL(incoming_connection_listener, OnIncomingConnectionInitiated)
+      .Times(0);
+  EXPECT_CALL(nearby_connections_, AcceptConnection).Times(0);
+  EXPECT_CALL(nearby_connections_, RejectConnection)
+      .WillOnce([&](const std::string& service_id,
+                    const std::string& endpoint_id,
+                    NearbyConnectionsMojom::RejectConnectionCallback callback) {
+        EXPECT_EQ(kServiceId, service_id);
+        EXPECT_EQ(kRemoteEndpointId, endpoint_id);
+        std::move(callback).Run(Status::kSuccess);
+        reject_run_loop.Quit();
+      });
+
+  const std::vector<uint8_t> remote_endpoint_info(
+      std::begin(kRemoteEndpointInfo), std::end(kRemoteEndpointInfo));
+  const std::vector<uint8_t> raw_authentication_token(
+      std::begin(kRawAuthenticationToken), std::end(kRawAuthenticationToken));
+  connection_listener_remote->OnConnectionInitiated(
+      kRemoteEndpointId,
+      ConnectionInfo::New(kAuthenticationToken, raw_authentication_token,
+                          remote_endpoint_info,
+                          /*is_incoming_connection=*/true));
+  reject_run_loop.Run();
+}
