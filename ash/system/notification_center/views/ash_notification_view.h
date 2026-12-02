@@ -9,6 +9,7 @@
 
 #include "ash/ash_export.h"
 #include "base/memory/raw_ptr.h"
+#include "base/scoped_observation.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "ui/base/metadata/metadata_header_macros.h"
@@ -18,8 +19,6 @@
 #include "ui/message_center/views/notification_view.h"
 #include "ui/message_center/views/notification_view_base.h"
 #include "ui/views/metadata/view_factory.h"
-#include "ui/views/widget/widget.h"
-#include "ui/views/widget/widget_observer.h"
 
 namespace message_center {
 class Notification;
@@ -43,8 +42,7 @@ class TimestampView;
 // and list) except custom notification.
 class ASH_EXPORT AshNotificationView
     : public message_center::NotificationViewBase,
-      public message_center::MessageCenterObserver,
-      public views::WidgetObserver {
+      public message_center::MessageCenterObserver {
   METADATA_HEADER(AshNotificationView, message_center::NotificationViewBase)
 
  public:
@@ -97,7 +95,6 @@ class ASH_EXPORT AshNotificationView
       const message_center::Notification& notification) const override;
 
   // message_center::NotificationViewBase:
-  void AddedToWidget() override;
   void Layout(PassKey) override;
   void UpdateViewForExpandedState(bool expanded) override;
   void UpdateWithNotification(
@@ -232,11 +229,7 @@ class ASH_EXPORT AshNotificationView
   void OnNotificationRemoved(const std::string& notification_id,
                              bool by_user) override;
 
-  // views::WidgetObserver:
-  void OnWidgetClosing(views::Widget* widget) override;
-  void OnWidgetDestroying(views::Widget* widget) override;
-
-  // Abort all currently running layer animations. This includes any animatios
+  // Abort all currently running layer animations. This includes any animations
   // on child notifications for parent notification views.
   void AbortAllAnimations();
 
@@ -375,8 +368,6 @@ class ASH_EXPORT AshNotificationView
 
   base::ScopedObservation<message_center::MessageCenter, MessageCenterObserver>
       message_center_observer_{this};
-  base::ScopedObservation<views::Widget, views::WidgetObserver>
-      widget_observation_{this};
 
   base::WeakPtrFactory<AshNotificationView> weak_factory_{this};
 };
