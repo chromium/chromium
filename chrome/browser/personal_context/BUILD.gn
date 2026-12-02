@@ -53,6 +53,7 @@ if (!is_android) {
     deps = [
       ":personal_context",
       "//base",
+      "//base/i18n:language_tag",
       "//base/test:test_support",
       "//chrome/browser/account_settings",
       "//chrome/browser/signin",

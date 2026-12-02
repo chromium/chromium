@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "base/functional/bind.h"
+#include "base/i18n/language_tag.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/account_settings/account_setting_service_factory.h"
@@ -71,7 +72,7 @@ std::unique_ptr<KeyedService> BuildEligibilityService(
   return std::make_unique<PersonalContextEligibilityServiceImpl>(
       AccountSettingServiceFactory::GetForProfile(profile),
       IdentityManagerFactory::GetForProfile(profile), profile->GetPrefs(),
-      GeoIpCountryCode("US"), "en-US");
+      GeoIpCountryCode("US"), base::i18n::GetKnownLanguageTag("en-US"));
 }
 
 class PersonalContextEligibilityServiceImplBrowserTest

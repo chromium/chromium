@@ -9,6 +9,7 @@ source_set("eligibility_service_factory") {
   ]
   deps = [
     "//base",
+    "//base/i18n:language_tag",
     "//components/account_settings",
     "//components/application_locale_storage",
     "//components/personal_context/core",

@@ -88,9 +88,6 @@ PersonalContextEligibilityServiceFactory::BuildServiceInstanceForBrowserContext(
       personal_context::PersonalContextEligibilityServiceImpl>(
       account_settings_service, identity_manager, profile->GetPrefs(),
       GetCountryCodeFromVariations(),
-      std::string(g_browser_process->GetFeatures()
-                      ->application_locale_storage()
-                      ->GetTag()
-                      .tag_string()),
+      g_browser_process->GetFeatures()->application_locale_storage()->GetTag(),
       is_supported_glic_provider);
 }

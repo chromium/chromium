@@ -6,6 +6,7 @@
 #define COMPONENTS_PERSONAL_CONTEXT_CORE_PERSONAL_CONTEXT_ELIGIBILITY_SERVICE_IMPL_H_
 
 #include "base/functional/callback.h"
+#include "base/i18n/language_tag.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
@@ -34,7 +35,7 @@ class PersonalContextEligibilityServiceImpl
       signin::IdentityManager* identity_manager,
       PrefService* pref_service,
       GeoIpCountryCode country_code,
-      std::string locale,
+      base::i18n::LanguageTag locale,
       bool is_supported_glic_provider = true);
   PersonalContextEligibilityServiceImpl(
       const PersonalContextEligibilityServiceImpl&) = delete;
@@ -82,7 +83,7 @@ class PersonalContextEligibilityServiceImpl
   const raw_ptr<signin::IdentityManager> identity_manager_;
   const raw_ptr<PrefService> pref_service_;
   const GeoIpCountryCode country_code_;
-  const std::string locale_;
+  const base::i18n::LanguageTag locale_;
   const bool is_supported_glic_provider_;
   base::ObserverList<PersonalContextEligibilityService::Observer> observers_;
   base::ScopedObservation<signin::IdentityManager,

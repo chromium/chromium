@@ -7,6 +7,7 @@
 #import <string>
 #import <utility>
 
+#import "base/i18n/language_tag.h"
 #import "base/strings/string_util.h"
 #import "components/application_locale_storage/application_locale_storage.h"
 #import "components/personal_context/core/country_type.h"
@@ -55,15 +56,13 @@ IOSPersonalContextEligibilityServiceFactory::BuildServiceInstanceFor(
       IdentityManagerFactory::GetForProfile(profile);
 
   ApplicationContext* application_context = GetApplicationContext();
-  std::string locale =
+  base::i18n::LanguageTag locale =
       application_context && application_context->GetApplicationLocaleStorage()
-          ? std::string(application_context->GetApplicationLocaleStorage()
-                            ->GetTag()
-                            .tag_string())
-          : std::string();
+          ? application_context->GetApplicationLocaleStorage()->GetTag()
+          : base::i18n::GetKnownLanguageTag("und");
 
   return std::make_unique<
       personal_context::PersonalContextEligibilityServiceImpl>(
       account_settings_service, identity_manager, profile.GetPrefs(),
-      GetCountryCodeFromVariations(), locale);
+      GetCountryCodeFromVariations(), std::move(locale));
 }

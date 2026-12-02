@@ -10,6 +10,7 @@
 #include "base/containers/fixed_flat_set.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/i18n/language_tag.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/no_destructor.h"
 #include "base/strings/string_number_conversions.h"
@@ -169,7 +170,7 @@ SatisfiesPrefsRequirements(const PrefService* pref_service,
 [[nodiscard]] std::pair<bool,
                         std::optional<PersonalContextNonEligibilityReason>>
 SatisfiesMiscellaneousRequirements(GeoIpCountryCode country_code,
-                                   std::string_view locale,
+                                   const base::i18n::LanguageTag& locale,
                                    std::string* debug_message = nullptr) {
   if (country_code != GeoIpCountryCode("US")) {
     MaybeOutputReason(debug_message, "Unsupported GeoIp.");
@@ -177,8 +178,14 @@ SatisfiesMiscellaneousRequirements(GeoIpCountryCode country_code,
   }
 
   static constexpr auto kSupportedLocales =
-      base::MakeFixedFlatSet<std::string_view>(
-          {"en", "en-AU", "en-CA", "en-GB", "en-IN", "en-UK", "en-US"});
+      base::MakeFixedFlatSet<base::i18n::LanguageTag>({
+          base::i18n::GetKnownLanguageTag("en"),
+          base::i18n::GetKnownLanguageTag("en-AU"),
+          base::i18n::GetKnownLanguageTag("en-CA"),
+          base::i18n::GetKnownLanguageTag("en-GB"),
+          base::i18n::GetKnownLanguageTag("en-IN"),
+          base::i18n::GetKnownLanguageTag("en-US"),
+      });
   if (!kSupportedLocales.contains(locale)) {
     MaybeOutputReason(debug_message, "Unsupported locale.");
     return std::pair{false,
@@ -194,7 +201,7 @@ PersonalContextEligibilityServiceImpl::PersonalContextEligibilityServiceImpl(
     signin::IdentityManager* identity_manager,
     PrefService* pref_service,
     GeoIpCountryCode country_code,
-    std::string locale,
+    base::i18n::LanguageTag locale,
     bool is_supported_glic_provider)
     : account_settings_service_(account_settings_service),
       identity_manager_(identity_manager),

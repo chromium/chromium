@@ -6,6 +6,7 @@
 
 #include <utility>
 
+#include "base/i18n/language_tag.h"
 #include "base/scoped_observation.h"
 #include "base/strings/string_util.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -83,7 +84,8 @@ class PersonalContextEligibilityServiceImplTest : public testing::Test {
   }
 
   void CreateService(const std::string& country_code,
-                     const std::string& locale = "en-US",
+                     const base::i18n::LanguageTag& locale =
+                         base::i18n::GetKnownLanguageTag("en-US"),
                      bool is_supported_glic_provider = true) {
     service_ = std::make_unique<PersonalContextEligibilityServiceImpl>(
         &mock_account_settings_service_, identity_test_env_.identity_manager(),
@@ -222,7 +224,7 @@ TEST_F(PersonalContextEligibilityServiceImplTest,
        DisabledWhenAccountSettingsServiceNotAvailable) {
   service_ = std::make_unique<PersonalContextEligibilityServiceImpl>(
       nullptr, identity_test_env_.identity_manager(), &pref_service_,
-      GeoIpCountryCode("US"), "en-US");
+      GeoIpCountryCode("US"), base::i18n::GetKnownLanguageTag("en-US"));
 
   EXPECT_EQ(service().GetEligibilityState(),
             PersonalContextEligibilityState::kDisabledNotEligible);
@@ -377,31 +379,30 @@ TEST_P(PersonalContextEligibilityServiceImplGeolocationTest,
 class PersonalContextEligibilityServiceImplLocaleTest
     : public PersonalContextEligibilityServiceImplTest,
       public testing::WithParamInterface<
-          std::tuple<std::string, PersonalContextEligibilityState>> {};
+          std::tuple<base::i18n::LanguageTag,
+                     PersonalContextEligibilityState>> {};
 
 INSTANTIATE_TEST_SUITE_P(
     All,
     PersonalContextEligibilityServiceImplLocaleTest,
     testing::Values(
-        std::make_tuple(/*locale=*/"fr-FR",
+        std::make_tuple(/*locale=*/base::i18n::GetKnownLanguageTag("fr-FR"),
                         PersonalContextEligibilityState::kDisabledNotEligible),
-        std::make_tuple(/*locale=*/"de-DE",
+        std::make_tuple(/*locale=*/base::i18n::GetKnownLanguageTag("de-DE"),
                         PersonalContextEligibilityState::kDisabledNotEligible),
-        std::make_tuple(/*locale=*/"en-ZA",
+        std::make_tuple(/*locale=*/base::i18n::GetKnownLanguageTag("en-ZA"),
                         PersonalContextEligibilityState::kDisabledNotEligible),
-        std::make_tuple(/*locale=*/"en",
+        std::make_tuple(/*locale=*/base::i18n::GetKnownLanguageTag("en"),
                         PersonalContextEligibilityState::kEligible),
-        std::make_tuple(/*locale=*/"en-AU",
+        std::make_tuple(/*locale=*/base::i18n::GetKnownLanguageTag("en-AU"),
                         PersonalContextEligibilityState::kEligible),
-        std::make_tuple(/*locale=*/"en-CA",
+        std::make_tuple(/*locale=*/base::i18n::GetKnownLanguageTag("en-CA"),
                         PersonalContextEligibilityState::kEligible),
-        std::make_tuple(/*locale=*/"en-GB",
+        std::make_tuple(/*locale=*/base::i18n::GetKnownLanguageTag("en-GB"),
                         PersonalContextEligibilityState::kEligible),
-        std::make_tuple(/*locale=*/"en-IN",
+        std::make_tuple(/*locale=*/base::i18n::GetKnownLanguageTag("en-IN"),
                         PersonalContextEligibilityState::kEligible),
-        std::make_tuple(/*locale=*/"en-UK",
-                        PersonalContextEligibilityState::kEligible),
-        std::make_tuple(/*locale=*/"en-US",
+        std::make_tuple(/*locale=*/base::i18n::GetKnownLanguageTag("en-US"),
                         PersonalContextEligibilityState::kEligible)));
 
 // Verifies that the service is only enabled for supported English locales.
@@ -462,7 +463,8 @@ TEST_F(PersonalContextEligibilityServiceImplTest,
   ASSERT_EQ(pref_service_.GetInteger(::glic::prefs::kGlicCompletedFre),
             std::to_underlying(::glic::prefs::FreStatus::kCompleted));
 #endif
-  CreateService("us", "en-US", /*is_supported_glic_provider=*/false);
+  CreateService("us", base::i18n::GetKnownLanguageTag("en-US"),
+                /*is_supported_glic_provider=*/false);
 
   EXPECT_EQ(service().GetEligibilityState(),
             PersonalContextEligibilityState::kDisabledNotEligible);
@@ -484,7 +486,8 @@ TEST_F(PersonalContextEligibilityServiceImplTest,
         {{"state", "2"}}},
        {features::debug::kAutofillAmbientAutofillSkipEligibilityChecks, {}}},
       {});
-  CreateService("us", "en-US", /*is_supported_glic_provider=*/false);
+  CreateService("us", base::i18n::GetKnownLanguageTag("en-US"),
+                /*is_supported_glic_provider=*/false);
 
   EXPECT_EQ(service().GetEligibilityState(),
             PersonalContextEligibilityState::kDisabledNotEligible);
@@ -496,7 +499,8 @@ TEST_F(PersonalContextEligibilityServiceImplTest,
 // when the requirements it would otherwise depend on change.
 TEST_F(PersonalContextEligibilityServiceImplTest,
        UnsupportedGlicProviderStaysIneligible) {
-  CreateService("us", "en-US", /*is_supported_glic_provider=*/false);
+  CreateService("us", base::i18n::GetKnownLanguageTag("en-US"),
+                /*is_supported_glic_provider=*/false);
   MockPersonalContextEligibilityServiceObserver observer;
   base::ScopedObservation<PersonalContextEligibilityService,
                           PersonalContextEligibilityService::Observer>
