@@ -79,6 +79,7 @@ import org.chromium.base.supplier.OneshotSupplierImpl;
 import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
 import org.chromium.base.supplier.SettableNonNullObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.RobolectricUtil;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
@@ -3345,6 +3346,16 @@ public class MultiInstanceManagerApi31UnitTest {
         assertFalse(
                 ChromeMultiInstancePersistentStore.readAllInstanceIds()
                         .contains(MultiInstanceManager.INVALID_WINDOW_ID));
+    }
+
+    @Test
+    public void testInstanceCountMetricsRecordedOnUiThread() {
+        assertEquals(0, ChromeMultiInstancePersistentStore.readMaxCountHistogramStartTime());
+
+        mMultiInstanceManager.onActivityStateChange(mCurrentActivity, ActivityState.RESUMED);
+        // The store asserts that it is written on the UI thread.
+        RobolectricUtil.runAllBackgroundAndUi();
+        assertNotEquals(0, ChromeMultiInstancePersistentStore.readMaxCountHistogramStartTime());
     }
 
     @Test

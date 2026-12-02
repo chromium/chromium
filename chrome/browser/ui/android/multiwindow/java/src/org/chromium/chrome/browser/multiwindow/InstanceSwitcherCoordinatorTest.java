@@ -129,7 +129,8 @@ public class InstanceSwitcherCoordinatorTest {
 
     @After
     public void tearDown() throws Exception {
-        MultiInstancePersistentStore.writeCloseWindowSkipConfirm(false);
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> MultiInstancePersistentStore.writeCloseWindowSkipConfirm(false));
     }
 
     @Test
@@ -1022,7 +1023,7 @@ public class InstanceSwitcherCoordinatorTest {
 
         // Verify that the close callback skips the confirmation when the skip checkbox
         // was ticked on.
-        InstanceSwitcherCoordinator.setSkipCloseConfirmation();
+        ThreadUtils.runOnUiThreadBlocking(InstanceSwitcherCoordinator::setSkipCloseConfirmation);
         closeInstanceAt(
                 /* position= */ 1,
                 /* isActiveInstance= */ true,
@@ -1796,7 +1797,7 @@ public class InstanceSwitcherCoordinatorTest {
         InstanceInfo[] instances =
                 createPersistedInstances(
                         /* numActiveInstances= */ 4, /* numInactiveInstances= */ 0);
-        InstanceSwitcherCoordinator.setSkipCloseConfirmation();
+        ThreadUtils.runOnUiThreadBlocking(InstanceSwitcherCoordinator::setSkipCloseConfirmation);
 
         final CallbackHelper closeCallbackHelper = new CallbackHelper();
         int initialCloseCallCount = closeCallbackHelper.getCallCount();

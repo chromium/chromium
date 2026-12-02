@@ -12,6 +12,7 @@ import androidx.annotation.VisibleForTesting;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.Log;
 import org.chromium.base.StreamUtil;
+import org.chromium.base.ThreadUtils;
 import org.chromium.base.task.DebouncedTask;
 import org.chromium.base.task.TaskTraits;
 import org.chromium.build.annotations.NullMarked;
@@ -39,9 +40,11 @@ public class MultiInstancePersistentStore {
     private static final String DIR = "multi_instance";
     private static final long LAZY_WRITE_DELAY_MS = 1000;
 
+    // Accessed only on the UI thread.
     protected static @Nullable MultiInstanceData sData;
-    private static @Nullable AtomicFile sAtomicFile;
     private static @Nullable ProtoWriter sWriter;
+
+    private static @Nullable AtomicFile sAtomicFile;
     private static int sWriteCountForTesting;
 
     /** Writes the latest data, coalescing bursts of changes into a single write. */
@@ -129,6 +132,7 @@ public class MultiInstancePersistentStore {
     }
 
     protected static void saveProto() {
+        ThreadUtils.assertOnUiThread();
         MultiInstanceData data = sData;
         if (data == null) return;
         getWriter().save(data, /* lazily= */ false);
@@ -140,6 +144,7 @@ public class MultiInstancePersistentStore {
      * second of changes on a crash is acceptable.
      */
     protected static void saveProtoLazily() {
+        ThreadUtils.assertOnUiThread();
         MultiInstanceData data = sData;
         if (data == null) return;
         getWriter().save(data, /* lazily= */ true);
