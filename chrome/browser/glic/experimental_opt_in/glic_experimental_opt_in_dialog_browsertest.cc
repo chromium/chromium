@@ -157,8 +157,7 @@ class GlicExperimentalOptInTest
     enabled_features.push_back(
         {features::kGlicExperimentalTriggeringOptInTabFocus, tab_focus_params});
 
-    feature_list_.InitWithFeaturesAndParameters(enabled_features,
-                                                disabled_features_);
+    feature_list_.InitWithFeaturesAndParameters(enabled_features, {});
 
     BaseClass::SetUp();
   }
@@ -299,7 +298,6 @@ function isHidden(e) { return !!(e && e.hidden); }
 
   std::string opt_in_relative_path_ = "/test_data/page.html";
   std::string load_timeout_param_;
-  std::vector<base::test::FeatureRef> disabled_features_;
 
  private:
   // In a stripped-down browser test environment, dynamically created guest
@@ -1480,7 +1478,7 @@ IN_PROC_BROWSER_TEST_F(
 }
 
 IN_PROC_BROWSER_TEST_F(GlicExperimentalOptInTest,
-                       AccessibilityDialogRoleAndInitialFocusEnabled) {
+                       AccessibilityDialogRoleAndInitialFocus) {
   views::Widget* widget = ShowDialogAndWait();
   ASSERT_TRUE(widget);
 
@@ -1493,28 +1491,6 @@ IN_PROC_BROWSER_TEST_F(GlicExperimentalOptInTest,
 
   ASSERT_TRUE(content::WaitForLoadStop(web_view->GetWebContents()));
   EXPECT_EQ(widget->GetFocusManager()->GetFocusedView(), web_view);
-
-  service()->opt_in_controller().CloseDialog(false);
-}
-
-class GlicExperimentalOptInA11yFixDisabledTest
-    : public GlicExperimentalOptInTest {
- public:
-  GlicExperimentalOptInA11yFixDisabledTest() {
-    disabled_features_.push_back(features::kGlicOptInDialogA11yFix);
-  }
-};
-
-IN_PROC_BROWSER_TEST_F(GlicExperimentalOptInA11yFixDisabledTest,
-                       AccessibilityDialogRoleAndInitialFocusDisabled) {
-  views::Widget* widget = ShowDialogAndWait();
-  ASSERT_TRUE(widget);
-
-  views::WebView* web_view = GetDialogWebView();
-  ASSERT_TRUE(web_view);
-
-  EXPECT_EQ(widget->widget_delegate()->GetInitiallyFocusedView(), nullptr);
-  EXPECT_NE(widget->GetFocusManager()->GetFocusedView(), web_view);
 
   service()->opt_in_controller().CloseDialog(false);
 }

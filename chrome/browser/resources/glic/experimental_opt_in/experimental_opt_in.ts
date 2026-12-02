@@ -285,9 +285,7 @@ export class ExperimentalOptInApp {
     // correctly.
     this.webview_.offsetHeight;
     this.webview_.classList.add('visible');
-    if (loadTimeData.getBoolean('glicOptInDialogA11yFixEnabled')) {
-      this.focusWebview_();
-    }
+    this.focusWebview_();
 
     setTimeout(() => {
       if (skeleton) {
@@ -303,9 +301,6 @@ export class ExperimentalOptInApp {
   // in the focused document there is nothing for the screen reader to
   // announce when the dialog opens.
   private initDialogSemantics_() {
-    if (!loadTimeData.getBoolean('glicOptInDialogA11yFixEnabled')) {
-      return;
-    }
     const title = loadTimeData.getString('glicWindowTitle');
     document.title = title;
     this.dialogRoot_.setAttribute('role', 'dialog');
@@ -316,9 +311,6 @@ export class ExperimentalOptInApp {
   }
 
   private focusWebview_() {
-    if (!loadTimeData.getBoolean('glicOptInDialogA11yFixEnabled')) {
-      return;
-    }
     if (!this.webview_.checkVisibility()) {
       return;
     }

@@ -5,13 +5,11 @@
 #include "chrome/browser/glic/experimental_opt_in/glic_experimental_opt_in_ui.h"
 
 #include "base/command_line.h"
-#include "base/feature_list.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/time/time.h"
 #include "chrome/browser/glic/experimental_opt_in/glic_experimental_opt_in_metrics.h"
 #include "chrome/browser/glic/experimental_opt_in/glic_experimental_opt_in_page_handler.h"
 #include "chrome/browser/glic/experimental_opt_in/glic_experimental_opt_in_util.h"
-#include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_feature.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
@@ -161,9 +159,6 @@ GlicExperimentalOptInUI::GlicExperimentalOptInUI(content::WebUI* web_ui)
   source->AddBoolean(
       "glicDevEnabled",
       base::CommandLine::ForCurrentProcess()->HasSwitch(::switches::kGlicDev));
-  source->AddBoolean(
-      "glicOptInDialogA11yFixEnabled",
-      base::FeatureList::IsEnabled(features::kGlicOptInDialogA11yFix));
 
   static constexpr webui::LocalizedString kStrings[] = {
       {"offlineNoticeHeader", IDS_GLIC_OFFLINE_NOTICE_HEADER},
@@ -173,13 +168,9 @@ GlicExperimentalOptInUI::GlicExperimentalOptInUI(content::WebUI* web_ui)
       {"errorNoticeHeader", IDS_GLIC_ERROR_NOTICE_HEADER},
       {"experimentalOptInErrorNoticeMessage", IDS_GLIC_ERROR_NOTICE},
       {"tryAgainButtonLabel", IDS_GLIC_ERROR_NOTICE_ACTION_BUTTON},
+      {"glicWindowTitle", IDS_GLIC_EXPERIMENTAL_OPT_IN_TITLE},
   };
   source->AddLocalizedStrings(kStrings);
-  source->AddLocalizedString(
-      "glicWindowTitle",
-      base::FeatureList::IsEnabled(features::kGlicOptInDialogA11yFix)
-          ? IDS_GLIC_EXPERIMENTAL_OPT_IN_TITLE
-          : IDS_GLIC_WINDOW_TITLE);
 }
 
 GlicExperimentalOptInUI::~GlicExperimentalOptInUI() = default;

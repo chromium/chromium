@@ -1828,11 +1828,6 @@ inline constexpr char kGlicForceFcmExperimentalTriggerFailureDescription[] =
     "Test only. Drops incoming Glic experimental triggering task requests "
     "without a reply, as if the FCM message never arrived. Use it to test the "
     "'Preparing to start your task' timeout.";
-inline constexpr char kGlicOptInDialogA11yFixName[] =
-    "Glic Opt-in dialog accessibility fix";
-inline constexpr char kGlicOptInDialogA11yFixDescription[] =
-    "Fixes Glic opt-in dialog accessibility issues by adding an accessible "
-    "title and redirecting initial focus.";
 
 inline constexpr char kGlicActorAutofillName[] = "Glic actor autofill";
 inline constexpr char kGlicActorAutofillDescription[] =

@@ -134,13 +134,8 @@ class GlicExperimentalOptInUIHostDesktop : public GlicExperimentalOptInUIHost {
         gfx::Size(kGlicExperimentalOptInDefaultWidth, kMaxDialogHeight);
     params.size_to_content = true;
     params.suppress_first_auto_resize = true;
-    const bool a11y_fix =
-        base::FeatureList::IsEnabled(features::kGlicOptInDialogA11yFix);
-    params.focus_web_view_on_open = a11y_fix;
-    if (a11y_fix) {
-      params.accessible_title =
-          l10n_util::GetStringUTF16(IDS_GLIC_EXPERIMENTAL_OPT_IN_TITLE);
-    }
+    params.accessible_title =
+        l10n_util::GetStringUTF16(IDS_GLIC_EXPERIMENTAL_OPT_IN_TITLE);
     params.on_closed =
         base::BindOnce(&GlicExperimentalOptInUIHostDesktop::OnModalClosed,
                        weak_ptr_factory_.GetWeakPtr());
