@@ -99,6 +99,7 @@ void WriteFromUrlOperation::Download(base::OnceClosure continuation) {
             "URL of the image file to be downloaded. No other data or user "
             "identifier is sent."
           destination: GOOGLE_OWNED_SERVICE
+          static_content: true
         }
         policy {
           cookies_allowed: YES
