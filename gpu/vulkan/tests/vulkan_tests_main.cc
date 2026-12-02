@@ -9,7 +9,6 @@
 #include "base/test/test_suite.h"
 #include "build/build_config.h"
 #include "testing/gmock/include/gmock/gmock.h"
-#include "ui/events/platform/platform_event_source.h"
 
 #if BUILDFLAG(IS_OZONE)
 #include "ui/ozone/public/ozone_platform.h"
@@ -27,7 +26,6 @@ class VulkanTestSuite : public base::TestSuite {
 
     task_environment_ = std::make_unique<base::test::TaskEnvironment>(
         base::test::TaskEnvironment::MainThreadType::UI);
-    platform_event_source_ = ui::PlatformEventSource::CreateDefault();
 
 #if BUILDFLAG(IS_OZONE)
     // Make Ozone run in single-process mode.
@@ -42,7 +40,6 @@ class VulkanTestSuite : public base::TestSuite {
   }
 
  private:
-  std::unique_ptr<ui::PlatformEventSource> platform_event_source_;
   std::unique_ptr<base::test::TaskEnvironment> task_environment_;
 };
 

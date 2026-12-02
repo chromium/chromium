@@ -184,34 +184,6 @@ if (enable_vulkan) {
     }
   }
 
-  static_library("test_support") {
-    testonly = true
-    sources = [ "tests/native_window.h" ]
-
-    deps = [
-      "//ui/base:features",
-      "//ui/gfx",
-      "//ui/gfx:native_ui_types",
-    ]
-
-    if (use_ozone) {
-      sources += [ "tests/native_window.cc" ]
-      deps += [
-        "//ui/ozone",
-        "//ui/platform_window",
-      ]
-    }
-
-    if (is_win) {
-      sources += [ "tests/native_window_win.cc" ]
-    }
-
-    if (is_android) {
-      sources += [ "tests/native_window_android.cc" ]
-      deps += [ "//ui/gl" ]
-    }
-  }
-
   # TODO(penghuang): support more platforms
   # https://crbug.com/1065499
   if (is_android || is_win || use_ozone) {
@@ -221,7 +193,6 @@ if (enable_vulkan) {
       sources = [
         "tests/basic_vulkan_test.cc",
         "tests/basic_vulkan_test.h",
-        "tests/vulkan_test.cc",
         "tests/vulkan_tests_main.cc",
 
         # TODO(crbug.com/40781300): fix compile problem with the latest vulkan
@@ -232,7 +203,6 @@ if (enable_vulkan) {
       ]
 
       deps = [
-        ":test_support",
         "//base",
         "//base/test:test_support",
         "//gpu/command_buffer/service:gles2",
@@ -240,9 +210,7 @@ if (enable_vulkan) {
         "//gpu/vulkan/init",
         "//testing/gmock",
         "//testing/gtest",
-        "//ui/events/platform",
         "//ui/gfx",
-        "//ui/gfx:native_ui_types",
         "//ui/gfx:test_support",
         "//ui/gfx/geometry",
       ]

@@ -10,7 +10,6 @@
 #include "gpu/vulkan/vulkan_device_queue.h"
 #include "gpu/vulkan/vulkan_implementation.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "ui/gfx/native_ui_types.h"
 
 namespace gpu {
 
@@ -22,23 +21,16 @@ class BasicVulkanTest : public testing::Test {
   void SetUp() override;
   void TearDown() override;
 
-  gfx::AcceleratedWidget window() const { return window_; }
   VulkanImplementation* GetVulkanImplementation() {
     return vulkan_implementation_.get();
   }
   VulkanDeviceQueue* GetDeviceQueue() { return device_queue_.get(); }
   VkDevice device() { return device_queue_->GetVulkanDevice(); }
   VkQueue queue() { return device_queue_->GetVulkanQueue(); }
-  bool supports_swapchain() const {
-    return window_ != gfx::kNullAcceleratedWidget;
-  }
-  std::unique_ptr<VulkanSurface> CreateViewSurface(
-      gfx::AcceleratedWidget window);
 
  private:
   std::unique_ptr<VulkanImplementation> vulkan_implementation_;
   std::unique_ptr<VulkanDeviceQueue> device_queue_;
-  gfx::AcceleratedWidget window_ = gfx::kNullAcceleratedWidget;
 };
 
 }  // namespace gpu
