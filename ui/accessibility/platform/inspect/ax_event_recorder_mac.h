@@ -50,7 +50,7 @@ class COMPONENT_EXPORT(AX_PLATFORM) AXEventRecorderMac
   void EventReceived(AXUIElementRef element,
                      CFStringRef notification,
                      CFDictionaryRef user_info);
-  static std::string SerializeTextSelectionChangedProperties(
+  std::string SerializeTextSelectionChangedProperties(
       CFDictionaryRef user_info);
 
   void WaitForDoneRecording() override;
@@ -68,6 +68,13 @@ class COMPONENT_EXPORT(AX_PLATFORM) AXEventRecorderMac
   // scope with a marker accessibility identifier, so that an event target's
   // window can be classified through the accessibility API.
   void UpdateWindowScopeMarkers();
+
+  // Print an element based on the filters_.
+  std::string SerializeElement(id element);
+
+  // Print the string corresponding to the text marker range. If that is empty
+  // (the range has the length of zero) print the element the marker is in.
+  std::string SerializeTextMarkerRangeDescription(id marker_range, id element);
 
   base::WeakPtr<AXPlatformTreeManager> manager_;
 

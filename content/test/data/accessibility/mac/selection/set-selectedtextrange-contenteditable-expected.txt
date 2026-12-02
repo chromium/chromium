@@ -1,15 +1,15 @@
 // select 1st word
 ce.AXSelectedTextRange={loc: 0, len: 3}
-AXSelectedTextChanged on AXTextArea AXValue='The quick brown foxes jumps over the lazy dog' user_info={AXTextChangeElement=AXTextArea AXTextSelectionChangedFocus=true AXTextSelectionDirection=AXTextSelectionDirectionUnknown AXTextSelectionGranularity=AXTextSelectionGranularityUnknown AXTextStateChangeType=AXTextStateChangeTypeSelectionMove AXTextStateSync=true}
+AXSelectedTextChanged on AXTextArea AXValue='The quick brown foxes jumps over the lazy dog' user_info={AXSelectedTextMarkerRange='The' AXTextChangeElement=<AXTextArea AXValue='The quick brown foxes jumps over the lazy dog'> AXTextSelectionChangedFocus=true AXTextSelectionDirection=AXTextSelectionDirectionUnknown AXTextSelectionGranularity=AXTextSelectionGranularityUnknown AXTextStateChangeType=AXTextStateChangeTypeSelectionMove AXTextStateSync=true}
 ce.AXSelectedText='The'
 ce.accessibilitySelectedText='The'
 // select text inside span
 ce.AXSelectedTextRange={loc: 22, len: 4}
-AXSelectedTextChanged on AXTextArea AXValue='The quick brown foxes jumps over the lazy dog' user_info={AXTextChangeElement=AXTextArea AXTextSelectionChangedFocus=true AXTextSelectionDirection=AXTextSelectionDirectionUnknown AXTextSelectionGranularity=AXTextSelectionGranularityUnknown AXTextStateChangeType=AXTextStateChangeTypeUnknown AXTextStateSync=true}
+AXSelectedTextChanged on AXTextArea AXValue='The quick brown foxes jumps over the lazy dog' user_info={AXSelectedTextMarkerRange='jump' AXTextChangeElement=<AXTextArea AXValue='The quick brown foxes jumps over the lazy dog'> AXTextSelectionChangedFocus=true AXTextSelectionDirection=AXTextSelectionDirectionUnknown AXTextSelectionGranularity=AXTextSelectionGranularityUnknown AXTextStateChangeType=AXTextStateChangeTypeUnknown AXTextStateSync=true}
 ce.AXSelectedText='jump'
 ce.accessibilitySelectedText='jump'
 // select text that starts in the <span> and ends in the <em>
 ce.AXSelectedTextRange={loc: 24, len: 15}
-AXSelectedTextChanged on AXTextArea AXValue='The quick brown foxes jumps over the lazy dog' user_info={AXTextChangeElement=AXTextArea AXTextSelectionChangedFocus=true AXTextSelectionDirection=AXTextSelectionDirectionUnknown AXTextSelectionGranularity=AXTextSelectionGranularityUnknown AXTextStateChangeType=AXTextStateChangeTypeUnknown AXTextStateSync=true}
+AXSelectedTextChanged on AXTextArea AXValue='The quick brown foxes jumps over the lazy dog' user_info={AXSelectedTextMarkerRange='mps over the la' AXTextChangeElement=<AXTextArea AXValue='The quick brown foxes jumps over the lazy dog'> AXTextSelectionChangedFocus=true AXTextSelectionDirection=AXTextSelectionDirectionUnknown AXTextSelectionGranularity=AXTextSelectionGranularityUnknown AXTextStateChangeType=AXTextStateChangeTypeUnknown AXTextStateSync=true}
 ce.AXSelectedText='mps over the la'
 ce.accessibilitySelectedText='mps over the la'

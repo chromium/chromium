@@ -21,6 +21,7 @@
 #include "ui/accessibility/platform/ax_platform_node.h"
 #include "ui/accessibility/platform/ax_platform_tree_manager.h"
 #include "ui/accessibility/platform/ax_private_webkit_constants_mac.h"
+#include "ui/accessibility/platform/ax_utils_mac.h"
 #include "ui/accessibility/platform/inspect/ax_element_wrapper_mac.h"
 #include "ui/accessibility/platform/inspect/ax_inspect_utils_mac.h"
 #include "ui/accessibility/platform/inspect/ax_tree_formatter_mac.h"
@@ -214,6 +215,57 @@ bool AXEventRecorderMac::IsElementInWindowScope(AXUIElementRef element) {
   return ![identifier_string isEqualToString:kOutOfScopeWindowIdentifier];
 }
 
+std::string AXEventRecorderMac::SerializeElement(id element) {
+  auto formatter = AXTreeFormatterMac();
+  formatter.SetPropertyFilters(property_filters_,
+                               AXTreeFormatter::kFiltersDefaultSet);
+
+  gfx::NativeViewAccessible element_accessible(element);
+  std::string element_str =
+      formatter.FormatTree(formatter.BuildNode(element_accessible));
+
+  // Element dumps contain a new line character at the end, remove it.
+  if (!element_str.empty() && element_str.back() == '\n') {
+    element_str.pop_back();
+  }
+
+  return element_str;
+}
+
+std::string AXEventRecorderMac::SerializeTextMarkerRangeDescription(
+    id marker_range,
+    id element) {
+  if (!IsAXTextMarkerRange(marker_range) || (!element)) {
+    return "";
+  }
+
+  AXElementWrapper ax_element(element);
+  AXOptionalNSObject text = ax_element.GetParameterizedAttributeValue(
+      CFToNSPtrCast(kAXStringForTextMarkerRangeParameterizedAttribute),
+      marker_range);
+  if (text.HasValue()) {
+    NSString* text_string = base::apple::ObjCCast<NSString>(*text);
+    if (text_string.length) {
+      return "'" + base::SysNSStringToUTF8(text_string) + "'";
+    }
+  }
+
+  // When the anchor and focus text marker are the same, print
+  // the anchor element.
+  id start_marker = AXTextMarkerRangeStart(marker_range);
+  if (start_marker) {
+    AXOptionalNSObject start_element =
+        ax_element.GetParameterizedAttributeValue(
+            CFToNSPtrCast(kAXUIElementForTextMarkerParameterizedAttribute),
+            start_marker);
+    if (*start_element && start_element.HasValue()) {
+      std::string element_str = SerializeElement(*start_element);
+      return "Zero-width text marker range in <" + element_str + ">";
+    }
+  }
+  return "<error>";
+}
+
 void AXEventRecorderMac::EventReceived(AXUIElementRef element,
                                        CFStringRef notification,
                                        CFDictionaryRef user_info) {
@@ -246,19 +298,7 @@ void AXEventRecorderMac::EventReceived(AXUIElementRef element,
              << " with AXNodeData: " << ax_platform_node->ToString();
   }
 
-  auto formatter = AXTreeFormatterMac();
-  formatter.SetPropertyFilters(property_filters_,
-                               AXTreeFormatter::kFiltersDefaultSet);
-
-  gfx::NativeViewAccessible element_accessible((__bridge id)element);
-  std::string element_str =
-      formatter.FormatTree(formatter.BuildNode(element_accessible));
-
-  // Element dumps contain a new line character at the end, remove it.
-  if (!element_str.empty() && element_str.back() == '\n') {
-    element_str.pop_back();
-  }
-
+  std::string element_str = SerializeElement((__bridge id)element);
   std::string log = base::StringPrintf("%s on %s", notification_str.c_str(),
                                        element_str.c_str());
 
@@ -301,14 +341,11 @@ std::string AXEventRecorderMac::SerializeTextSelectionChangedProperties(
     } else if ([key isEqual:NSAccessibilityTextSelectionChangedFocus]) {
       value_string = value.boolValue ? "true" : "false";
     } else if ([key isEqual:NSAccessibilityTextChangeElement]) {
-      AXElementWrapper ax_element(ns_user_info[key]);
-      AXOptionalNSObject role =
-          ax_element.GetAttributeValue(NSAccessibilityRoleAttribute);
-      if (!role.HasValue()) {
-        continue;
-      }
-      NSString* role_string = *role;
-      value_string = base::SysNSStringToUTF8(role_string);
+      value_string = "<" + SerializeElement(ns_user_info[key]) + ">";
+    } else if ([key isEqual:CFToNSPtrCast(
+                                kAXSelectedTextMarkerRangeAttribute)]) {
+      value_string = SerializeTextMarkerRangeDescription(
+          ns_user_info[key], ns_user_info[NSAccessibilityTextChangeElement]);
     } else {
       continue;
     }
