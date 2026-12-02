@@ -1404,6 +1404,10 @@ export class Runner implements ImageSpriteProvider, GameStateProvider,
       this.saveHighScore(this.distanceRan);
     }
 
+    if (window.errorPageController) {
+      window.errorPageController.onEasterEggGameOver();
+    }
+
     // Reset the time clock.
     this.time = getTimeStamp();
 

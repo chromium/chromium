@@ -51,6 +51,9 @@ class NetErrorPageController : public gin::Wrappable<NetErrorPageController> {
     // preferences.
     virtual void ResetEasterEggHighScore() = 0;
 
+    // Notify the browser that a round of the easter egg game has ended.
+    virtual void OnEasterEggGameOver() = 0;
+
    protected:
     Delegate();
     virtual ~Delegate();
@@ -86,6 +89,7 @@ class NetErrorPageController : public gin::Wrappable<NetErrorPageController> {
   bool TrackEasterEgg();
   bool UpdateEasterEggHighScore(int high_score);
   bool ResetEasterEggHighScore();
+  bool OnEasterEggGameOver();
 
   // Execute a "Diagnose Errors" button click.
   bool DiagnoseErrorsButtonClick();

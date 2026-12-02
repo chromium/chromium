@@ -144,6 +144,9 @@ class NetErrorTabHelper : public content::WebContentsObserver,
   void GetHighScore(GetHighScoreCallback callback) override;
   void UpdateHighScore(uint32_t high_score) override;
   void ResetHighScore() override;
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+  void OnGameOver() override;
+#endif
 
   // Shows the diagnostics dialog after its been sanitized, virtual for
   // testing.

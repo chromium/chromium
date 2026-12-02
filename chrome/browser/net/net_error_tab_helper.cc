@@ -44,6 +44,10 @@
 #include "components/enterprise/net/content/enterprise_proxy_tab_helper.h"
 #endif
 
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#include "chrome/browser/dino/dino_bookmark_iph_controller.h"
+#endif
+
 using content::BrowserContext;
 using content::BrowserThread;
 using content::WebContents;
@@ -427,5 +431,26 @@ void NetErrorTabHelper::ResetHighScore() {
   }
   easter_egg_high_score_.SetValue(0);
 }
+
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+void NetErrorTabHelper::OnGameOver() {
+  content::RenderFrameHost& target_frame =
+      network_easter_egg_receivers_.CurrentTargetFrame();
+  if (!target_frame.IsErrorDocument()) {
+    // IsInMessageDispatch() is checked to avoid calling ReportBadMessage()
+    // and crashing when unit tests invoke these methods directly.
+    if (mojo::IsInMessageDispatch()) {
+      network_easter_egg_receivers_.ReportBadMessage(
+          "Easter egg game over notification from a non-error document");
+    }
+    return;
+  }
+  if (!target_frame.IsInPrimaryMainFrame()) {
+    return;
+  }
+
+  dino::MaybeTriggerDinoBookmarkPrompt(web_contents());
+}
+#endif
 
 }  // namespace chrome_browser_net

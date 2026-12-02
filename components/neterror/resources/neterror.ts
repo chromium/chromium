@@ -31,6 +31,7 @@ interface ErrorPageController {
   updateEasterEggHighScore(score: number): void;
   resetEasterEggHighScore(): void;
   trackEasterEgg(): void;
+  onEasterEggGameOver(): void;
 }
 
 interface TemplateData {

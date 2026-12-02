@@ -270,6 +270,10 @@ source_set("impl") {
     ]
   }
 
+  if (is_win || is_mac || is_linux) {
+    deps += [ "//chrome/browser/dino" ]
+  }
+
   if (is_win) {
     sources += [
       "chrome_mojo_proxy_resolver_win.cc",

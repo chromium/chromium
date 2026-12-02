@@ -4,6 +4,8 @@
 
 module chrome.mojom;
 
+// Used by the network error page renderer for notifications related to the
+// offline Dino game. Implemented in the browser process (NetErrorTabHelper).
 interface NetworkEasterEgg {
   // Retrieve current high score as stored in user's profile.
   GetHighScore() => (uint32 high_score);
@@ -14,4 +16,8 @@ interface NetworkEasterEgg {
 
   // Clear any high score stored in the user's profile.
   ResetHighScore();
+
+  // Notifies the browser that a round of the Dino game has completed.
+  [EnableIf=is_win|is_mac|is_linux]
+  OnGameOver();
 };

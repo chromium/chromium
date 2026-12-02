@@ -72,6 +72,13 @@ bool NetErrorPageController::ResetEasterEggHighScore() {
   return true;
 }
 
+bool NetErrorPageController::OnEasterEggGameOver() {
+  if (delegate_) {
+    delegate_->OnEasterEggGameOver();
+  }
+  return true;
+}
+
 bool NetErrorPageController::DiagnoseErrorsButtonClick() {
   return ButtonClick(NetErrorHelperCore::DIAGNOSE_ERROR);
 }
@@ -122,6 +129,8 @@ gin::ObjectTemplateBuilder NetErrorPageController::GetObjectTemplateBuilder(
           "updateEasterEggHighScore")
       .SetMethod<&NetErrorPageController::ResetEasterEggHighScore>(
           "resetEasterEggHighScore")
+      .SetMethod<&NetErrorPageController::OnEasterEggGameOver>(
+          "onEasterEggGameOver")
       .SetMethod<&NetErrorPageController::SavePageForLater>("savePageForLater")
       .SetMethod<&NetErrorPageController::CancelSavePage>("cancelSavePage");
 }

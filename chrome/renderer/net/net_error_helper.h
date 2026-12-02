@@ -56,6 +56,7 @@ class NetErrorHelper
   void CancelSavePage() override;
   void UpdateEasterEggHighScore(int high_score) override;
   void ResetEasterEggHighScore() override;
+  void OnEasterEggGameOver() override;
 
   // RenderFrameObserver implementation.
   void DidCommitProvisionalLoad(ui::PageTransition transition) override;
