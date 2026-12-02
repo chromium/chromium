@@ -22861,6 +22861,21 @@
             ]
         }
     ],
+    "WebviewSingleSharedContextState": [
+        {
+            "platforms": [
+                "android_webview"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "WebViewSingleSharedContextState"
+                    ]
+                }
+            ]
+        }
+    ],
     "WhatsNewHats": [
         {
             "platforms": [
