@@ -140,8 +140,7 @@ class CrostiniPortForwarderTest : public testing::Test {
         static_cast<int>(key.protocol_type),
         pref.value().GetDict().FindInt(crostini::kPortProtocolKey).value());
     EXPECT_EQ(key.container_id, guest_os::GuestId(pref.value()));
-    EXPECT_EQ(label,
-              *pref.value().GetDict().FindString(crostini::kPortLabelKey));
+    EXPECT_EQ(label, pref.value().GetDict().FindStr(crostini::kPortLabelKey));
   }
 
   void MakePortExistenceExpectation(CrostiniPortForwarder::PortRuleKey port,

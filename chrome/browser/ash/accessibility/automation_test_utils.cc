@@ -167,7 +167,7 @@ std::string AutomationTestUtils::ExecuteScriptInExtensionPage(
           /*context=*/AccessibilityManager::Get()->profile(),
           /*extension_id=*/extension_id_,
           /*script=*/script);
-  return value.GetString();
+  return std::string(value.GetStr());
 }
 
 }  // namespace ash

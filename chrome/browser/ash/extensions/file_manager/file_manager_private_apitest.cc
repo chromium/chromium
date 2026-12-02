@@ -22,6 +22,7 @@
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
 #include "base/test/gmock_callback_support.h"
+#include "base/test/gmock_expected_support.h"
 #include "base/test/mock_callback.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/threading/thread_restrictions.h"
@@ -570,12 +571,9 @@ IN_PROC_BROWSER_TEST_F(FileManagerPrivateRecentApiTest,
   ASSERT_TRUE(result->is_list());
   ASSERT_EQ(1u, result->GetList().size()) << *result;
   const base::DictValue& entry = result->GetList().front().GetDict();
-  const std::string* path = entry.FindString("fileFullPath");
-  ASSERT_TRUE(path);
-  EXPECT_EQ("/hello.html", *path);
-  const std::string* root = entry.FindString("fileSystemRoot");
-  ASSERT_TRUE(root);
-  EXPECT_THAT(*root, testing::HasSubstr("/external/fubomona%3Afsp."));
+  EXPECT_EQ("/hello.html", entry.FindStr("fileFullPath"));
+  ASSERT_OK_AND_ASSIGN(std::string_view root, entry.FindStr("fileSystemRoot"));
+  EXPECT_THAT(root, testing::HasSubstr("/external/fubomona%3Afsp."));
 }
 
 IN_PROC_BROWSER_TEST_F(FileManagerPrivateApiTest, MediaMetadata) {

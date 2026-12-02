@@ -77,17 +77,17 @@ TEST_F(FileManagerOfficeFileTasksTest,
                     {"application/msword"});
 
   std::string expected_task_id = MakeTaskID(app_id, task_type, activity);
-  ASSERT_EQ(*tasks_by_mime_type().FindString("application/msword"),
+  ASSERT_EQ(tasks_by_mime_type().FindStr("application/msword"),
             expected_task_id);
-  ASSERT_EQ(*tasks_by_mime_type().FindString(
+  ASSERT_EQ(tasks_by_mime_type().FindStr(
                 "application/"
                 "vnd.openxmlformats-officedocument.wordprocessingml.document"),
             expected_task_id);
 
-  ASSERT_EQ(*tasks_by_suffix().FindString(".doc"), expected_task_id);
-  ASSERT_EQ(*tasks_by_suffix().FindString(".docx"), expected_task_id);
-  ASSERT_EQ(tasks_by_suffix().FindString(".xls"), nullptr);
-  ASSERT_EQ(tasks_by_suffix().FindString(".pptx"), nullptr);
+  ASSERT_EQ(tasks_by_suffix().FindStr(".doc"), expected_task_id);
+  ASSERT_EQ(tasks_by_suffix().FindStr(".docx"), expected_task_id);
+  ASSERT_FALSE(tasks_by_suffix().FindStr(".xls"));
+  ASSERT_FALSE(tasks_by_suffix().FindStr(".pptx"));
 
   ClearPrefs();
 
@@ -95,21 +95,21 @@ TEST_F(FileManagerOfficeFileTasksTest,
                     {"application/"
                      "vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
 
-  ASSERT_EQ(*tasks_by_mime_type().FindString("application/vnd.ms-excel"),
+  ASSERT_EQ(tasks_by_mime_type().FindStr("application/vnd.ms-excel"),
             expected_task_id);
-  ASSERT_EQ(*tasks_by_mime_type().FindString(
+  ASSERT_EQ(tasks_by_mime_type().FindStr(
                 "application/vnd.ms-excel.sheet.macroEnabled.12"),
             expected_task_id);
-  ASSERT_EQ(*tasks_by_mime_type().FindString(
+  ASSERT_EQ(tasks_by_mime_type().FindStr(
                 "application/"
                 "vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
             expected_task_id);
 
-  ASSERT_EQ(*tasks_by_suffix().FindString(".xls"), expected_task_id);
-  ASSERT_EQ(*tasks_by_suffix().FindString(".xlsm"), expected_task_id);
-  ASSERT_EQ(*tasks_by_suffix().FindString(".xlsx"), expected_task_id);
-  ASSERT_EQ(tasks_by_suffix().FindString(".doc"), nullptr);
-  ASSERT_EQ(tasks_by_suffix().FindString(".pptx"), nullptr);
+  ASSERT_EQ(tasks_by_suffix().FindStr(".xls"), expected_task_id);
+  ASSERT_EQ(tasks_by_suffix().FindStr(".xlsm"), expected_task_id);
+  ASSERT_EQ(tasks_by_suffix().FindStr(".xlsx"), expected_task_id);
+  ASSERT_FALSE(tasks_by_suffix().FindStr(".doc"));
+  ASSERT_FALSE(tasks_by_suffix().FindStr(".pptx"));
 
   ClearPrefs();
 
@@ -118,18 +118,18 @@ TEST_F(FileManagerOfficeFileTasksTest,
       {"application/"
        "vnd.openxmlformats-officedocument.presentationml.presentation"});
 
-  ASSERT_EQ(*tasks_by_mime_type().FindString("application/vnd.ms-powerpoint"),
+  ASSERT_EQ(tasks_by_mime_type().FindStr("application/vnd.ms-powerpoint"),
             expected_task_id);
   ASSERT_EQ(
-      *tasks_by_mime_type().FindString(
+      tasks_by_mime_type().FindStr(
           "application/"
           "vnd.openxmlformats-officedocument.presentationml.presentation"),
       expected_task_id);
 
-  ASSERT_EQ(*tasks_by_suffix().FindString(".ppt"), expected_task_id);
-  ASSERT_EQ(*tasks_by_suffix().FindString(".pptx"), expected_task_id);
-  ASSERT_EQ(tasks_by_suffix().FindString(".doc"), nullptr);
-  ASSERT_EQ(tasks_by_suffix().FindString(".xlsm"), nullptr);
+  ASSERT_EQ(tasks_by_suffix().FindStr(".ppt"), expected_task_id);
+  ASSERT_EQ(tasks_by_suffix().FindStr(".pptx"), expected_task_id);
+  ASSERT_FALSE(tasks_by_suffix().FindStr(".doc"));
+  ASSERT_FALSE(tasks_by_suffix().FindStr(".xlsm"));
 }
 
 TEST_F(FileManagerOfficeFileTasksTest,
@@ -142,52 +142,49 @@ TEST_F(FileManagerOfficeFileTasksTest,
   UpdateDefaultTask(profile(), fake_office_task, {".doc"}, {});
 
   std::string expected_task_id = MakeTaskID(app_id, task_type, activity);
-  ASSERT_EQ(tasks_by_mime_type().FindString("application/msword"), nullptr);
-  ASSERT_EQ(tasks_by_mime_type().FindString(
-                "application/"
-                "vnd.openxmlformats-officedocument.wordprocessingml.document"),
-            nullptr);
+  ASSERT_FALSE(tasks_by_mime_type().FindStr("application/msword"));
+  ASSERT_FALSE(tasks_by_mime_type().FindStr(
+      "application/"
+      "vnd.openxmlformats-officedocument.wordprocessingml.document"));
 
-  ASSERT_EQ(*tasks_by_suffix().FindString(".doc"), expected_task_id);
-  ASSERT_EQ(tasks_by_suffix().FindString(".docx"), nullptr);
-  ASSERT_EQ(tasks_by_suffix().FindString(".xls"), nullptr);
-  ASSERT_EQ(tasks_by_suffix().FindString(".pptx"), nullptr);
+  ASSERT_EQ(tasks_by_suffix().FindStr(".doc"), expected_task_id);
+  ASSERT_FALSE(tasks_by_suffix().FindStr(".docx"));
+  ASSERT_FALSE(tasks_by_suffix().FindStr(".xls"));
+  ASSERT_FALSE(tasks_by_suffix().FindStr(".pptx"));
 
   ClearPrefs();
 
   UpdateDefaultTask(profile(), fake_office_task, {}, {"application/msword"});
 
-  ASSERT_EQ(*tasks_by_mime_type().FindString("application/msword"),
+  ASSERT_EQ(tasks_by_mime_type().FindStr("application/msword"),
             expected_task_id);
-  ASSERT_EQ(tasks_by_mime_type().FindString(
-                "application/"
-                "vnd.openxmlformats-officedocument.wordprocessingml.document"),
-            nullptr);
+  ASSERT_FALSE(tasks_by_mime_type().FindStr(
+      "application/"
+      "vnd.openxmlformats-officedocument.wordprocessingml.document"));
 
-  ASSERT_EQ(tasks_by_suffix().FindString(".doc"), nullptr);
-  ASSERT_EQ(tasks_by_suffix().FindString(".docx"), nullptr);
-  ASSERT_EQ(tasks_by_suffix().FindString(".xls"), nullptr);
-  ASSERT_EQ(tasks_by_suffix().FindString(".pptx"), nullptr);
+  ASSERT_FALSE(tasks_by_suffix().FindStr(".doc"));
+  ASSERT_FALSE(tasks_by_suffix().FindStr(".docx"));
+  ASSERT_FALSE(tasks_by_suffix().FindStr(".xls"));
+  ASSERT_FALSE(tasks_by_suffix().FindStr(".pptx"));
 
   ClearPrefs();
 
   UpdateDefaultTask(profile(), fake_office_task, {".doc", ".xls"},
                     {"application/msword", "application/vnd.ms-excel"});
 
-  ASSERT_EQ(*tasks_by_mime_type().FindString("application/msword"),
+  ASSERT_EQ(tasks_by_mime_type().FindStr("application/msword"),
             expected_task_id);
-  ASSERT_EQ(*tasks_by_mime_type().FindString("application/vnd.ms-excel"),
+  ASSERT_EQ(tasks_by_mime_type().FindStr("application/vnd.ms-excel"),
             expected_task_id);
-  ASSERT_EQ(tasks_by_mime_type().FindString(
-                "application/vnd.ms-excel.sheet.macroEnabled.12"),
-            nullptr);
+  ASSERT_FALSE(tasks_by_mime_type().FindStr(
+      "application/vnd.ms-excel.sheet.macroEnabled.12"));
 
-  ASSERT_EQ(*tasks_by_suffix().FindString(".doc"), expected_task_id);
-  ASSERT_EQ(tasks_by_suffix().FindString(".docx"), nullptr);
-  ASSERT_EQ(*tasks_by_suffix().FindString(".xls"), expected_task_id);
-  ASSERT_EQ(tasks_by_suffix().FindString(".xlsm"), nullptr);
-  ASSERT_EQ(tasks_by_suffix().FindString(".xlsx"), nullptr);
-  ASSERT_EQ(tasks_by_suffix().FindString(".pptx"), nullptr);
+  ASSERT_EQ(tasks_by_suffix().FindStr(".doc"), expected_task_id);
+  ASSERT_FALSE(tasks_by_suffix().FindStr(".docx"));
+  ASSERT_EQ(tasks_by_suffix().FindStr(".xls"), expected_task_id);
+  ASSERT_FALSE(tasks_by_suffix().FindStr(".xlsm"));
+  ASSERT_FALSE(tasks_by_suffix().FindStr(".xlsx"));
+  ASSERT_FALSE(tasks_by_suffix().FindStr(".pptx"));
 }
 
 // Test the setting of a default file task for Office files to a Files App SWA.

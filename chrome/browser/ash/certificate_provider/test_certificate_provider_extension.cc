@@ -207,7 +207,7 @@ void TestCertificateProviderExtension::HandleMessage(
   base::ListValue& message_list = message_value.GetList();
   CHECK(message_list.size());
   CHECK(message_list[0].is_string());
-  const std::string& request_type = message_list[0].GetString();
+  std::string_view request_type = message_list[0].GetStr();
   ReplyToJsCallback send_reply_to_js_callback =
       base::BindOnce(&SendReplyToJs, &message_listener_);
   if (request_type == "getCertificates") {
@@ -240,8 +240,8 @@ void TestCertificateProviderExtension::HandleSignatureRequest(
     ReplyToJsCallback callback) {
   CHECK_EQ(*sign_request.GetDict().Find("certificate"),
            ConvertBytesToValue(GetCertDer(*certificate_)));
-  const std::string pin_status_string = pin_status.GetString();
-  const std::string pin_string = pin.GetString();
+  std::string_view pin_status_string = pin_status.GetStr();
+  std::string_view pin_string = pin.GetStr();
 
   const int sign_request_id =
       sign_request.GetDict().FindInt("signRequestId").value();
@@ -310,7 +310,7 @@ void TestCertificateProviderExtension::HandleSignatureRequest(
   // Generate and return a valid signature.
   const extensions::api::certificate_provider::Algorithm algorithm =
       extensions::api::certificate_provider::ParseAlgorithm(
-          *sign_request.GetDict().FindString("algorithm"));
+          *sign_request.GetDict().FindStr("algorithm"));
   std::vector<uint8_t> signature = crypto::sign::Sign(
       SignatureKindFromProviderApi(algorithm), private_key_, input);
   response.Set("signature", ConvertBytesToValue(signature));

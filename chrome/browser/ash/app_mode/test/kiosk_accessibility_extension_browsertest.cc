@@ -93,7 +93,7 @@ std::string GetFromExtensionStorage(Profile& profile,
   auto result = extensions::browsertest_util::ExecuteScriptInBackgroundPage(
       &profile, extension_misc::kChromeVoxExtensionId, script);
   CHECK(result.is_string()) << "Script result: " << result.DebugString();
-  return result.GetString();
+  return std::string(result.GetStr());
 }
 
 }  // namespace

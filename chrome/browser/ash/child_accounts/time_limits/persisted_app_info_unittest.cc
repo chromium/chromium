@@ -113,8 +113,8 @@ TEST_F(PersistedAppInfoTest, InvalidActiveTimeInPref) {
   // Make the stored active time end before it starts.
   base::DictValue& stored_active_time =
       entry.FindList("active_times")->back().GetDict();
-  const std::string active_from = *stored_active_time.FindString("active_from");
-  const std::string active_to = *stored_active_time.FindString("active_to");
+  const std::string active_from(*stored_active_time.FindStr("active_from"));
+  const std::string active_to(*stored_active_time.FindStr("active_to"));
   stored_active_time.Set("active_from", active_to);
   stored_active_time.Set("active_to", active_from);
 

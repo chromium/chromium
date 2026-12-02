@@ -8,6 +8,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -24,6 +25,7 @@
 #include "base/time/time.h"
 #include "base/timer/elapsed_timer.h"
 #include "base/types/expected.h"
+#include "base/types/expected_macros.h"
 #include "base/values.h"
 #include "chrome/browser/ash/login/oobe_quick_start/connectivity/fido_assertion_info.h"
 #include "chromeos/ash/components/attestation/attestation_flow.h"
@@ -353,9 +355,7 @@ class SecondDeviceAuthBrokerTest : public ::testing::Test {
             return;
           }
 
-          const std::string* target_device_type =
-              request_body->FindString(kTargetDeviceType);
-          if (!target_device_type || *target_device_type != kChromeOS) {
+          if (request_body->FindStr(kTargetDeviceType) != kChromeOS) {
             SimulateBadRequest(kGetChallengeDataUrl);
             return;
           }
@@ -1044,15 +1044,13 @@ TEST_F(SecondDeviceAuthBrokerTest,
           return;
         }
 
-        const std::string* device_attestation_certificate =
-            chromeos_device_info->FindString(kDeviceAttestationCertificateKey);
-        if (!device_attestation_certificate) {
-          SimulateBadRequest(kStartSessionUrl);
-          return;
-        }
+        ASSIGN_OR_RETURN(
+            std::string_view device_attestation_certificate,
+            chromeos_device_info->FindStr(kDeviceAttestationCertificateKey),
+            [this] { SimulateBadRequest(kStartSessionUrl); });
 
         std::optional<std::vector<uint8_t>> decoded =
-            base::Base64Decode(*device_attestation_certificate);
+            base::Base64Decode(device_attestation_certificate);
         // The certificate must be Base64 encoded. If not, it is a bad request.
         if (!decoded) {
           SimulateBadRequest(kStartSessionUrl);

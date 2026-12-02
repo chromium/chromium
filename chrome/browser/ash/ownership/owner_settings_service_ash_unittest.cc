@@ -240,8 +240,7 @@ TEST_F(OwnerSettingsServiceAshTest, MultipleSetTest) {
 TEST_F(OwnerSettingsServiceAshTest, FailedSetRequest) {
   session_manager_client_.ForceStorePolicyFailure(true);
   ASSERT_TRUE(provider_->Get(kReleaseChannel)->is_string());
-  const std::string current_channel =
-      provider_->Get(kReleaseChannel)->GetString();
+  const std::string current_channel(provider_->Get(kReleaseChannel)->GetStr());
   ASSERT_NE("stable-channel", current_channel);
 
   // Check that DeviceSettingsProvider's cache is updated.

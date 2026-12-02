@@ -175,18 +175,15 @@ class ArcAppInstallEventLogCollectorTest : public testing::Test {
 
     net::NetworkChangeNotifier::ConnectionType connection_type =
         net::NetworkChangeNotifier::ConnectionType::CONNECTION_NONE;
-    const std::string* network_state =
-        network_handler_test_helper_->service_test()
+    if (network_handler_test_helper_->service_test()
             ->GetServiceProperties(kWifiServicePath)
-            ->FindString(shill::kStateProperty);
-    if (network_state && *network_state == shill::kStateOnline) {
+            ->FindStr(shill::kStateProperty) == shill::kStateOnline) {
       connection_type =
           net::NetworkChangeNotifier::ConnectionType::CONNECTION_WIFI;
     }
-    network_state = network_handler_test_helper_->service_test()
-                        ->GetServiceProperties(kEthernetServicePath)
-                        ->FindString(shill::kStateProperty);
-    if (network_state && *network_state == shill::kStateOnline) {
+    if (network_handler_test_helper_->service_test()
+            ->GetServiceProperties(kEthernetServicePath)
+            ->FindStr(shill::kStateProperty) == shill::kStateOnline) {
       connection_type =
           net::NetworkChangeNotifier::ConnectionType::CONNECTION_ETHERNET;
     }

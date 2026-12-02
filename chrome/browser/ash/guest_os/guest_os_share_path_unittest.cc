@@ -105,7 +105,7 @@ class GuestOsSharePathTest : public testing::Test {
         prefs.FindList(shared_path_.value());
     ASSERT_TRUE(shared_path_list);
     EXPECT_EQ(shared_path_list->size(), 1U);
-    EXPECT_EQ(shared_path_list->front().GetString(),
+    EXPECT_EQ(shared_path_list->front().GetStr(),
               crostini::kCrostiniDefaultVmName);
     EXPECT_EQ(prefs.size(), 1U);
     EXPECT_EQ(fake_seneschal_client_->share_path_called(),
@@ -674,7 +674,7 @@ TEST_F(GuestOsSharePathTest, RegisterPersistedPaths) {
       profile()->GetPrefs()->GetDict(prefs::kGuestOSPathsSharedToVms);
   EXPECT_EQ(prefs.size(), 1U);
   EXPECT_EQ(prefs.FindList("/a/a/a")->size(), 1U);
-  EXPECT_EQ(prefs.FindList("/a/a/a")->front().GetString(), "v1");
+  EXPECT_EQ(prefs.FindList("/a/a/a")->front().GetStr(), "v1");
 
   // Adding the same path again for same VM should not cause any changes.
   guest_os_share_path_->RegisterPersistedPaths("v1",
@@ -687,8 +687,8 @@ TEST_F(GuestOsSharePathTest, RegisterPersistedPaths) {
                                                {base::FilePath("/a/a/a")});
   EXPECT_EQ(prefs.size(), 1U);
   EXPECT_EQ(prefs.FindList("/a/a/a")->size(), 2U);
-  EXPECT_EQ(prefs.FindList("/a/a/a")->front().GetString(), "v1");
-  EXPECT_EQ(prefs.FindList("/a/a/a")->back().GetString(), "v2");
+  EXPECT_EQ(prefs.FindList("/a/a/a")->front().GetStr(), "v1");
+  EXPECT_EQ(prefs.FindList("/a/a/a")->back().GetStr(), "v2");
 
   // Add more paths.
   guest_os_share_path_->RegisterPersistedPaths(
@@ -705,35 +705,35 @@ TEST_F(GuestOsSharePathTest, RegisterPersistedPaths) {
   guest_os_share_path_->RegisterPersistedPaths("v1", {base::FilePath("/a/a")});
   EXPECT_EQ(prefs.size(), 4U);
   EXPECT_EQ(prefs.FindList("/a/a/a")->size(), 1U);
-  EXPECT_EQ(prefs.FindList("/a/a/a")->front().GetString(), "v2");
+  EXPECT_EQ(prefs.FindList("/a/a/a")->front().GetStr(), "v2");
   EXPECT_EQ(prefs.FindList("/a/b/a")->size(), 1U);
   EXPECT_EQ(prefs.FindList("/b/a/a")->size(), 1U);
   EXPECT_EQ(prefs.FindList("/a/a")->size(), 1U);
-  EXPECT_EQ(prefs.FindList("/a/a")->front().GetString(), "v1");
+  EXPECT_EQ(prefs.FindList("/a/a")->front().GetStr(), "v1");
 
   // Adding /a should remove /a/a, /a/b/a.
   guest_os_share_path_->RegisterPersistedPaths("v1", {base::FilePath("/a")});
   EXPECT_EQ(prefs.size(), 3U);
   EXPECT_EQ(prefs.FindList("/a/a/a")->size(), 1U);
-  EXPECT_EQ(prefs.FindList("/a/a/a")->front().GetString(), "v2");
+  EXPECT_EQ(prefs.FindList("/a/a/a")->front().GetStr(), "v2");
   EXPECT_EQ(prefs.FindList("/b/a/a")->size(), 1U);
   EXPECT_EQ(prefs.FindList("/a")->size(), 1U);
-  EXPECT_EQ(prefs.FindList("/a")->front().GetString(), "v1");
+  EXPECT_EQ(prefs.FindList("/a")->front().GetStr(), "v1");
 
   // Adding / should remove all others.
   guest_os_share_path_->RegisterPersistedPaths("v1", {base::FilePath("/")});
   EXPECT_EQ(prefs.size(), 2U);
   EXPECT_EQ(prefs.FindList("/a/a/a")->size(), 1U);
-  EXPECT_EQ(prefs.FindList("/a/a/a")->front().GetString(), "v2");
+  EXPECT_EQ(prefs.FindList("/a/a/a")->front().GetStr(), "v2");
   EXPECT_EQ(prefs.FindList("/")->size(), 1U);
-  EXPECT_EQ(prefs.FindList("/")->front().GetString(), "v1");
+  EXPECT_EQ(prefs.FindList("/")->front().GetStr(), "v1");
 
   // Add / for v2.
   guest_os_share_path_->RegisterPersistedPaths("v2", {base::FilePath("/")});
   EXPECT_EQ(prefs.size(), 1U);
   EXPECT_EQ(prefs.FindList("/")->size(), 2U);
-  EXPECT_EQ(prefs.FindList("/")->front().GetString(), "v1");
-  EXPECT_EQ(prefs.FindList("/")->back().GetString(), "v2");
+  EXPECT_EQ(prefs.FindList("/")->front().GetStr(), "v1");
+  EXPECT_EQ(prefs.FindList("/")->back().GetStr(), "v2");
 }
 
 TEST_F(GuestOsSharePathTest, UnsharePathSuccess) {

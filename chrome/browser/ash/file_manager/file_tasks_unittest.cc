@@ -861,9 +861,7 @@ TEST_F(FileManagerFileTaskPreferencesTest,
   // Check that the saved default preference is in the right format.
   std::string files_app_id = package + "/" + activity;
   std::string files_task_id = files_app_id + "|arc|view";
-  const std::string* default_task_id =
-      tasks_by_mime_type().FindString(mime_type);
-  ASSERT_EQ(*default_task_id, files_task_id);
+  ASSERT_EQ(tasks_by_mime_type().FindStr(mime_type), files_task_id);
 }
 
 TEST_F(FileManagerFileTaskPreferencesTest, RemoveDefaultTask) {
@@ -878,23 +876,23 @@ TEST_F(FileManagerFileTaskPreferencesTest, RemoveDefaultTask) {
   // Removing app1_edit or app2_view should not change app1_view.
   RemoveDefaultTask(profile(), app1_edit, {"ext1"}, {"mime1"});
   RemoveDefaultTask(profile(), app2_view, {"ext1"}, {"mime1"});
-  EXPECT_EQ("app1|file|view", *tasks_by_suffix().FindString("ext1"));
-  EXPECT_EQ("app1|file|view", *tasks_by_mime_type().FindString("mime1"));
+  EXPECT_EQ("app1|file|view", tasks_by_suffix().FindStr("ext1"));
+  EXPECT_EQ("app1|file|view", tasks_by_mime_type().FindStr("mime1"));
 
   // Suffix match should be case-insensitive. Only specified suffixes or mimes
   // should be removed, others should not change.
   RemoveDefaultTask(profile(), app1_view, {"Ext1"}, {"mime1"});
-  EXPECT_EQ(nullptr, tasks_by_suffix().FindString("ext1"));
-  EXPECT_EQ(nullptr, tasks_by_mime_type().FindString("mime1"));
-  EXPECT_EQ("app1|file|view", *tasks_by_suffix().FindString("ext2"));
-  EXPECT_EQ("app1|file|view", *tasks_by_mime_type().FindString("mime2"));
+  EXPECT_FALSE(tasks_by_suffix().FindStr("ext1"));
+  EXPECT_FALSE(tasks_by_mime_type().FindStr("mime1"));
+  EXPECT_EQ("app1|file|view", tasks_by_suffix().FindStr("ext2"));
+  EXPECT_EQ("app1|file|view", tasks_by_mime_type().FindStr("mime2"));
 
   // Remove all matches for app1_view.
   RemoveDefaultTask(profile(), app1_view, {"ext1", "ext2"}, {"mime1", "mime2"});
-  EXPECT_EQ(nullptr, tasks_by_suffix().FindString("ext1"));
-  EXPECT_EQ(nullptr, tasks_by_suffix().FindString("ext2"));
-  EXPECT_EQ(nullptr, tasks_by_mime_type().FindString("mime1"));
-  EXPECT_EQ(nullptr, tasks_by_mime_type().FindString("mime2"));
+  EXPECT_FALSE(tasks_by_suffix().FindStr("ext1"));
+  EXPECT_FALSE(tasks_by_suffix().FindStr("ext2"));
+  EXPECT_FALSE(tasks_by_mime_type().FindStr("mime1"));
+  EXPECT_FALSE(tasks_by_mime_type().FindStr("mime2"));
 }
 
 TEST_F(FileManagerFileTaskPreferencesTest, UpdateDefaultTask_ReplaceExisting) {
@@ -904,18 +902,18 @@ TEST_F(FileManagerFileTaskPreferencesTest, UpdateDefaultTask_ReplaceExisting) {
   // Replace-existing true or false both work when no existing task exists.
   UpdateDefaultTask(profile(), app1, {"ext1"}, {"mime1"}, true);
   UpdateDefaultTask(profile(), app2, {"ext2"}, {"mime2"}, false);
-  EXPECT_EQ("app1|file|view", *tasks_by_suffix().FindString("ext1"));
-  EXPECT_EQ("app2|file|view", *tasks_by_suffix().FindString("ext2"));
-  EXPECT_EQ("app1|file|view", *tasks_by_mime_type().FindString("mime1"));
-  EXPECT_EQ("app2|file|view", *tasks_by_mime_type().FindString("mime2"));
+  EXPECT_EQ("app1|file|view", tasks_by_suffix().FindStr("ext1"));
+  EXPECT_EQ("app2|file|view", tasks_by_suffix().FindStr("ext2"));
+  EXPECT_EQ("app1|file|view", tasks_by_mime_type().FindStr("mime1"));
+  EXPECT_EQ("app2|file|view", tasks_by_mime_type().FindStr("mime2"));
 
   // Replace-existing true should overwrite, false should not.
   UpdateDefaultTask(profile(), app2, {"ext1"}, {"mime1"}, true);
   UpdateDefaultTask(profile(), app1, {"ext2"}, {"mime2"}, false);
-  EXPECT_EQ("app2|file|view", *tasks_by_suffix().FindString("ext1"));
-  EXPECT_EQ("app2|file|view", *tasks_by_suffix().FindString("ext2"));
-  EXPECT_EQ("app2|file|view", *tasks_by_mime_type().FindString("mime1"));
-  EXPECT_EQ("app2|file|view", *tasks_by_mime_type().FindString("mime2"));
+  EXPECT_EQ("app2|file|view", tasks_by_suffix().FindStr("ext1"));
+  EXPECT_EQ("app2|file|view", tasks_by_suffix().FindStr("ext2"));
+  EXPECT_EQ("app2|file|view", tasks_by_mime_type().FindStr("mime1"));
+  EXPECT_EQ("app2|file|view", tasks_by_mime_type().FindStr("mime2"));
 }
 
 }  // namespace file_manager::file_tasks

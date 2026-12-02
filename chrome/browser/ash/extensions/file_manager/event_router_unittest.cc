@@ -5,6 +5,8 @@
 #include "chrome/browser/ash/extensions/file_manager/event_router.h"
 
 #include <memory>
+#include <optional>
+#include <string_view>
 
 #include "ash/constants/ash_features.h"
 #include "ash/constants/ash_pref_names.h"
@@ -213,8 +215,8 @@ MATCHER_P3(ExpectEventArgString, index, field, expected_value, "") {
   EXPECT_GT(outputs->size(), index)
       << "The supplied index on outputs is not available, size: "
       << outputs->size() << ", index: " << index;
-  const std::string* actual_value =
-      (*outputs)[index].GetDict().FindString(field);
+  std::optional<std::string_view> actual_value =
+      (*outputs)[index].GetDict().FindStr(field);
   EXPECT_TRUE(actual_value) << "Could not find the string with key: " << field;
   return testing::ExplainMatchResult(expected_value, *actual_value,
                                      result_listener);
@@ -245,14 +247,15 @@ MATCHER_P4(ExpectEventArgPauseParams,
       pause_params->FindDict("policyParams");
   EXPECT_TRUE(policy_pause_params)
       << "The policyParams field is not available on the event";
-  const std::string* actual_type = policy_pause_params->FindString("type");
+  std::optional<std::string_view> actual_type =
+      policy_pause_params->FindStr("type");
   EXPECT_TRUE(actual_type) << "Could not find the string with key: type";
   const std::optional<int> actual_count =
       policy_pause_params->FindInt("policyFileCount");
   EXPECT_TRUE(actual_count.has_value())
       << "Could not find the number with key: type";
-  const std::string* actual_file_name =
-      policy_pause_params->FindString("fileName");
+  std::optional<std::string_view> actual_file_name =
+      policy_pause_params->FindStr("fileName");
   EXPECT_TRUE(actual_file_name)
       << "Could not find the string with key: fileName";
   const std::optional<bool> actual_always_show_review =
@@ -285,13 +288,14 @@ MATCHER_P4(ExpectEventArgPolicyError,
   EXPECT_TRUE(policy_error)
       << "The policyError field is not available on the event";
 
-  const std::string* actual_type = policy_error->FindString("type");
+  std::optional<std::string_view> actual_type = policy_error->FindStr("type");
   EXPECT_TRUE(actual_type) << "Could not find the string with key: type";
   const std::optional<int> actual_count =
       policy_error->FindInt("policyFileCount");
   EXPECT_TRUE(actual_count.has_value())
       << "Could not find the string with key: type";
-  const std::string* actual_file_name = policy_error->FindString("fileName");
+  std::optional<std::string_view> actual_file_name =
+      policy_error->FindStr("fileName");
   EXPECT_TRUE(actual_file_name)
       << "Could not find the string with key: fileName";
   const std::optional<bool> actual_always_show_review =

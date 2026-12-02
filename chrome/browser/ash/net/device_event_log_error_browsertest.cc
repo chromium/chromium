@@ -3,7 +3,9 @@
 // found in the LICENSE file.
 
 #include <memory>
+#include <optional>
 #include <string>
+#include <string_view>
 
 #include "base/json/json_reader.h"
 #include "base/values.h"
@@ -57,13 +59,13 @@ class DeviceEventLogErrorBrowserTest : public LoginManagerTest {
     error_count = 0u;
 
     for (const auto& entry_json : device_event_logs->GetList()) {
-      auto entry = base::JSONReader::ReadDict(entry_json.GetString(),
+      auto entry = base::JSONReader::ReadDict(entry_json.GetStr(),
                                               base::JSON_ALLOW_TRAILING_COMMAS);
       if (!entry.has_value()) {
         error_count++;
         continue;
       }
-      const std::string* file = entry->FindString("file");
+      std::optional<std::string_view> file = entry->FindStr("file");
       if (!file) {
         error_count++;
         continue;
@@ -73,7 +75,7 @@ class DeviceEventLogErrorBrowserTest : public LoginManagerTest {
       // construction, but they are for the testing stack. This results in
       // attempts to look up the nicknames for devices before device prefs are
       // available which will always fail. Filter these errors out.
-      if (file->find("device_name_manager_impl.cc") == std::string::npos) {
+      if (!file->contains("device_name_manager_impl.cc")) {
         error_count++;
       }
     }

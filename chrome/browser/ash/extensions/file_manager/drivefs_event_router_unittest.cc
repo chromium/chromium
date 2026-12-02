@@ -68,10 +68,10 @@ MATCHER_P(MatchesIndividualFileTransferStatuses, matcher, "") {
   for (const auto& status : arg) {
     const auto& statusDict = status.GetDict();
     statuses.push_back(
-        {.file_path = *statusDict.FindStringByDottedPath("entry.fileFullPath"),
+        {.file_path = *statusDict.FindStrByDottedPath("entry.fileFullPath"),
          .transfer_state =
              extensions::api::file_manager_private::ParseTransferState(
-                 *statusDict.FindString("transferState")),
+                 *statusDict.FindStr("transferState")),
          .processed = statusDict.FindDouble("processed").value(),
          .total = statusDict.FindDouble("total").value()});
   }

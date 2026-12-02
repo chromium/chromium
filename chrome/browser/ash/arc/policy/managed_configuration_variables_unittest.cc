@@ -289,28 +289,28 @@ TEST_F(ManagedConfigurationVariablesTest, VariableChains) {
   // be returned.
   RecursivelyReplaceManagedConfigurationVariables(user(), device_attributes(),
                                                   dict);
-  EXPECT_EQ(*dict.FindString(kKey), kTestDeviceAnnotatedLocation);
+  EXPECT_EQ(dict.FindStr(kKey), kTestDeviceAnnotatedLocation);
 
   // Clear location and expect chain resolves to asset ID.
   device_attributes().SetFakeDeviceAnnotatedLocation("");
   dict.Set(kKey, kChain);
   RecursivelyReplaceManagedConfigurationVariables(user(), device_attributes(),
                                                   dict);
-  EXPECT_EQ(*dict.FindString(kKey), kTestDeviceAssetId);
+  EXPECT_EQ(dict.FindStr(kKey), kTestDeviceAssetId);
 
   // Clear asset ID and expect chain resolves to directory ID.
   device_attributes().SetFakeDeviceAssetId("");
   dict.Set(kKey, kChain);
   RecursivelyReplaceManagedConfigurationVariables(user(), device_attributes(),
                                                   dict);
-  EXPECT_EQ(*dict.FindString(kKey), kTestDeviceDirectoryId);
+  EXPECT_EQ(dict.FindStr(kKey), kTestDeviceDirectoryId);
 
   // Clear directory ID and expect chain resolves to the empty string.
   device_attributes().SetFakeDirectoryApiId("");
   dict.Set(kKey, kChain);
   RecursivelyReplaceManagedConfigurationVariables(user(), device_attributes(),
                                                   dict);
-  EXPECT_EQ(*dict.FindString(kKey), "");
+  EXPECT_EQ(dict.FindStr(kKey), "");
 }
 
 TEST_F(ManagedConfigurationVariablesTest, IgnoresInvalidVariables) {
@@ -342,11 +342,11 @@ TEST_F(ManagedConfigurationVariablesTest, IgnoresInvalidVariables) {
   RecursivelyReplaceManagedConfigurationVariables(user(), device_attributes(),
                                                   dict);
   // Expect the valid chain was replaced.
-  EXPECT_EQ(*dict.FindString(kValidKey), kTestDeviceAssetId);
+  EXPECT_EQ(dict.FindStr(kValidKey), kTestDeviceAssetId);
   // Expect none of the invalid chains were replaced.
-  EXPECT_EQ(*dict.FindString(kInvalidKey1), kInvalidChain1);
-  EXPECT_EQ(*dict.FindString(kInvalidKey2), kInvalidChain2);
-  EXPECT_EQ(*dict.FindString(kInvalidKey3), kInvalidChain3);
+  EXPECT_EQ(dict.FindStr(kInvalidKey1), kInvalidChain1);
+  EXPECT_EQ(dict.FindStr(kInvalidKey2), kInvalidChain2);
+  EXPECT_EQ(dict.FindStr(kInvalidKey3), kInvalidChain3);
 }
 
 TEST_F(ManagedConfigurationVariablesTest, RespectsSpecialCharacters) {
@@ -364,7 +364,7 @@ TEST_F(ManagedConfigurationVariablesTest, RespectsSpecialCharacters) {
   RecursivelyReplaceManagedConfigurationVariables(user(), device_attributes(),
                                                   dict);
   // Expect special characters were replaced correctly.
-  EXPECT_EQ(*dict.FindString(kKey1), kSpecialCharacters);
+  EXPECT_EQ(dict.FindStr(kKey1), kSpecialCharacters);
 }
 
 TEST_F(ManagedConfigurationVariablesTest,
@@ -385,8 +385,8 @@ TEST_F(ManagedConfigurationVariablesTest,
   RecursivelyReplaceManagedConfigurationVariables(user(), device_attributes(),
                                                   dict);
   // Expect variables are replaced only once without an infinite loop.
-  EXPECT_EQ(*dict.FindString(kKey1), kVariable2);
-  EXPECT_EQ(*dict.FindString(kKey2), kVariable1);
+  EXPECT_EQ(dict.FindStr(kKey1), kVariable2);
+  EXPECT_EQ(dict.FindStr(kKey2), kVariable1);
 }
 
 TEST_F(ManagedConfigurationVariablesTest, ReplacesVariablesInLists) {
@@ -407,7 +407,7 @@ TEST_F(ManagedConfigurationVariablesTest, ReplacesVariablesInLists) {
   ASSERT_NE(nullptr, nestedList);
   ASSERT_EQ(1U, nestedList->size());
   base::DictValue& leafDict = (*nestedList)[0].GetDict();
-  ASSERT_EQ(kTestDeviceAssetId, *leafDict.FindString(kKey2));
+  ASSERT_EQ(kTestDeviceAssetId, leafDict.FindStr(kKey2));
 }
 
 TEST_P(ManagedConfigurationVariablesAffiliatedTest, ReplacesVariables) {

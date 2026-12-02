@@ -6,6 +6,8 @@
 
 #include <errno.h>
 
+#include <optional>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -209,8 +211,8 @@ class ArcFileSystemBridgeTest : public testing::Test {
               if (!monikers) {
                 return;
               }
-              if (const std::string* entry =
-                      monikers->FindString(moniker.ToString())) {
+              if (std::optional<std::string_view> entry =
+                      monikers->FindStr(moniker.ToString())) {
                 result = *entry;
               }
             }));

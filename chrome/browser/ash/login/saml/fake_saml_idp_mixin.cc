@@ -8,6 +8,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "base/base64.h"
 #include "base/containers/span.h"
@@ -490,9 +491,9 @@ void FakeSamlIdpMixin::SaveChallengeResponse(const std::string& response) {
     return;
   }
 
-  const std::string* challenge_response_string =
-      parsed_value->FindString("challengeResponse");
-  const std::string* error_string = parsed_value->FindString("error");
+  std::optional<std::string_view> challenge_response_string =
+      parsed_value->FindStr("challengeResponse");
+  std::optional<std::string_view> error_string = parsed_value->FindStr("error");
 
   // Only one of those values should be set.
   EXPECT_NE(!!challenge_response_string, !!error_string);

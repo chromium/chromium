@@ -103,10 +103,10 @@ class AppUsageObserverTest : public ::apps::AppPlatformMetricsServiceTestBase {
         GetPrefService()->GetDict(::apps::kAppUsageTime);
     ASSERT_THAT(usage_dict_pref.Find(instance_id.ToString()), NotNull());
     EXPECT_THAT(*usage_dict_pref.FindDict(instance_id.ToString())
-                     ->FindString(::apps::kUsageTimeAppIdKey),
+                     ->FindStr(::apps::kUsageTimeAppIdKey),
                 StrEq(kTestAppId));
     EXPECT_THAT(*usage_dict_pref.FindDict(instance_id.ToString())
-                     ->FindString(::apps::kUsageTimeAppPublisherIdKey),
+                     ->FindStr(::apps::kUsageTimeAppPublisherIdKey),
                 StrEq(kTestAppPublisherId));
     EXPECT_THAT(base::ValueToTimeDelta(
                     usage_dict_pref.FindDict(instance_id.ToString())

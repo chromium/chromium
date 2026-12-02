@@ -2,10 +2,14 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <optional>
+#include <string_view>
+
 #include "ash/constants/ash_pref_names.h"
 #include "base/files/file_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/path_service.h"
+#include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/to_string.h"
 #include "base/test/bind.h"
@@ -138,8 +142,8 @@ class DlpFilesAppBrowserTestBase {
       ::dlp::GetFilesSourcesResponse response;
       for (unsigned long i = 0; i < file_names->size(); i++) {
         auto* metadata = response.add_files_metadata();
-        metadata->set_path(result.Append((*file_names)[i].GetString()).value());
-        metadata->set_source_url((*source_urls)[i].GetString());
+        metadata->set_path(result.Append((*file_names)[i].GetStr()).value());
+        metadata->set_source_url((*source_urls)[i].GetStr());
       }
 
       chromeos::DlpClient::Get()->GetTestInterface()->SetGetFilesSourceMock(
@@ -155,7 +159,7 @@ class DlpFilesAppBrowserTestBase {
       ::dlp::CheckFilesTransferResponse check_files_transfer_response;
       for (const auto& file_name : *file_names) {
         check_files_transfer_response.add_files_paths(
-            result.Append(file_name.GetString()).value());
+            result.Append(file_name.GetStr()).value());
       }
       chromeos::DlpClient::Get()->GetTestInterface()->SetIsAlive(true);
       chromeos::DlpClient::Get()
@@ -181,7 +185,8 @@ class DlpFilesAppBrowserTestBase {
       return true;
     }
     if (name == "setBlockedComponent") {
-      auto* component_str = value.FindString("component");
+      std::optional<std::string_view> component_str =
+          value.FindStr("component");
       EXPECT_TRUE(component_str);
       auto component = MapToPolicyComponent(*component_str);
       EXPECT_NE(data_controls::Component::kUnknownComponent, component);
@@ -254,9 +259,9 @@ class DlpFilesAppBrowserTestBase {
       for (unsigned long i = 0; i < file_names->size(); i++) {
         ::dlp::AddFileRequest* file_request =
             expected_request.add_add_file_requests();
-        file_request->set_file_path(download_path.value() + "/" +
-                                    (*file_names)[i].GetString());
-        file_request->set_source_url((*source_urls)[i].GetString());
+        file_request->set_file_path(base::StrCat(
+            {download_path.value(), "/", (*file_names)[i].GetStr()}));
+        file_request->set_source_url((*source_urls)[i].GetStr());
       }
       EXPECT_CALL(add_files_cb,
                   Run(EqualsAddFilesRequestsProto(expected_request),
@@ -275,10 +280,10 @@ class DlpFilesAppBrowserTestBase {
       EXPECT_TRUE(file_names);
       std::vector<base::FilePath> warning_files;
       for (const auto& file_name : *file_names) {
-        warning_files.emplace_back(download_path.value() + "/" +
-                                   file_name.GetString());
+        warning_files.emplace_back(
+            base::StrCat({download_path.value(), "/", file_name.GetStr()}));
       }
-      const std::string* action_str = value.FindString("action");
+      std::optional<std::string_view> action_str = value.FindStr("action");
       EXPECT_TRUE(action_str);
       EXPECT_TRUE(*action_str == "copy" || *action_str == "move");
       policy::dlp::FileAction action = *action_str == "copy"
@@ -349,7 +354,7 @@ class DlpFilesAppBrowserTestBase {
       base::MakeRefCounted<base::TestMockTimeTaskRunner>();
 
   // Maps |component| to data_controls::Component.
-  data_controls::Component MapToPolicyComponent(const std::string& component) {
+  data_controls::Component MapToPolicyComponent(std::string_view component) {
     if (component == "arc") {
       return data_controls::Component::kArc;
     }
@@ -380,8 +385,8 @@ class DlpFilesAppBrowserTestBase {
 
 // Returns a file transfer connectors policy for DLP with the given settings.
 std::string GetFileTransferConnectorsPolicyForDlp(
-    const std::string& source,
-    const std::string& destination,
+    std::string_view source,
+    std::string_view destination,
     bool report_only,
     bool require_user_justification) {
   auto sources = base::ListValue().Append(
@@ -525,9 +530,10 @@ class FileTransferConnectorFilesAppBrowserTestBase {
       // Set the analysis connector (enterprise_connectors) for FILE_TRANSFER.
       // It is also required for FileTransferAnalysisDelegate::IsEnabled() to
       // return a meaningful result.
-      const std::string* source = value.FindString("source");
+      std::optional<std::string_view> source = value.FindStr("source");
       CHECK(source);
-      const std::string* destination = value.FindString("destination");
+      std::optional<std::string_view> destination =
+          value.FindStr("destination");
       CHECK(destination);
       LOG(INFO) << "Setting file transfer policy for transfers from " << *source
                 << " to " << *destination;
@@ -546,7 +552,8 @@ class FileTransferConnectorFilesAppBrowserTestBase {
               base::BindRepeating(
                   &FileTransferConnectorFilesAppBrowserTestBase::
                       FakeFileUploadCallback,
-                  base::Unretained(this), *source, *destination)));
+                  base::Unretained(this), std::string(*source),
+                  std::string(*destination))));
 
       // Setup FileTransferAnalysisDelegate mock.
       enterprise_connectors::FileTransferAnalysisDelegate::SetFactoryForTesting(
@@ -623,10 +630,11 @@ class FileTransferConnectorFilesAppBrowserTestBase {
     if (name == "expectFileTransferReports") {
       // Setup expectations for the deep scan reports.
 
-      const std::string* source_volume_name = value.FindString("source_volume");
+      std::optional<std::string_view> source_volume_name =
+          value.FindStr("source_volume");
       CHECK(source_volume_name);
-      const std::string* destination_volume_name =
-          value.FindString("destination_volume");
+      std::optional<std::string_view> destination_volume_name =
+          value.FindStr("destination_volume");
       CHECK(destination_volume_name);
       const base::ListValue* entry_paths = value.FindList("entry_paths");
       CHECK(entry_paths);
@@ -643,9 +651,7 @@ class FileTransferConnectorFilesAppBrowserTestBase {
       std::vector<std::string> expected_scan_ids;
 
       for (const auto& path_value : *entry_paths) {
-        const std::string* path_str = path_value.GetIfString();
-        CHECK(path_str);
-        base::FilePath path(*path_str);
+        base::FilePath path(path_value.GetStr());
 
         auto file_name = path.BaseName().AsUTF8Unsafe();
 
@@ -950,16 +956,16 @@ class FileTransferConnectorFilesAppBrowserTest
                                          const base::DictValue& value,
                                          std::string* output) override {
     if (name == "verifyFileTransferErrorDialogAndDismiss") {
-      const std::string* app_id = value.FindString("app_id");
-      CHECK_NE(app_id, nullptr);
-      VerifyFileTransferErrorDialogAndDismiss(*app_id);
+      std::optional<std::string_view> app_id = value.FindStr("app_id");
+      CHECK(app_id);
+      VerifyFileTransferErrorDialogAndDismiss(std::string(*app_id));
       return true;
     }
     if (name == "verifyFileTransferWarningDialogAndProceed") {
-      const std::string* app_id = value.FindString("app_id");
-      CHECK_NE(app_id, nullptr);
+      std::optional<std::string_view> app_id = value.FindStr("app_id");
+      CHECK(app_id);
       VerifyFileTransferWarningDialogAndProceed(
-          *app_id, GetOptions().bypass_requires_justification);
+          std::string(*app_id), GetOptions().bypass_requires_justification);
       return true;
     } else {
       return FileTransferConnectorFilesAppBrowserTestBase::
@@ -1195,7 +1201,7 @@ class SkyVaultFilesAppBrowserTest
     }
 
     if (name == "skyvault:setMigrationDestination") {
-      const std::string* provider = value.FindString("provider");
+      std::optional<std::string_view> provider = value.FindStr("provider");
       CHECK(provider);
       CHECK(*provider == download_dir_util::kLocationGoogleDrive ||
             *provider == download_dir_util::kLocationOneDrive ||
@@ -1213,7 +1219,8 @@ class SkyVaultFilesAppBrowserTest
     }
 
     if (name == "skyvault:setDefaultLocation") {
-      const std::string* defaultLocation = value.FindString("defaultLocation");
+      std::optional<std::string_view> defaultLocation =
+          value.FindStr("defaultLocation");
       CHECK(defaultLocation &&
             (*defaultLocation == download_dir_util::kLocationGoogleDrive ||
              *defaultLocation == download_dir_util::kLocationOneDrive));

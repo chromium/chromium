@@ -6,6 +6,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "base/check_op.h"
 #include "base/functional/bind.h"
@@ -130,7 +131,7 @@ void FakeArcSupport::PostMessageFromNativeHost(
   CHECK(parsed_json, base::NotFatalUntil::M160);
 
   const base::DictValue& message = parsed_json->GetDict();
-  const std::string* action = message.FindString("action");
+  std::optional<std::string_view> action = message.FindStr("action");
   if (!action) {
     NOTREACHED() << message_string;
   }
@@ -138,7 +139,7 @@ void FakeArcSupport::PostMessageFromNativeHost(
   if (*action == "initialize") {
     // Do nothing as emulation.
   } else if (*action == "showPage") {
-    const std::string* page = message.FindString("page");
+    std::optional<std::string_view> page = message.FindStr("page");
     if (!page) {
       NOTREACHED() << message_string;
     }

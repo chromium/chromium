@@ -747,9 +747,9 @@ TEST_F(DeviceLocalAccountPolicyExtensionCacheTest, OnStoreLoaded) {
 
   base::DictValue extension_dict =
       broker->GetCachedExtensionsForTesting().FindDict(kExtensionID)->Clone();
-  EXPECT_EQ(*extension_dict.FindString(
-                extensions::ExternalProviderImpl::kExternalCrx),
-            full_crx_path.value());
+  EXPECT_EQ(
+      extension_dict.FindStr(extensions::ExternalProviderImpl::kExternalCrx),
+      full_crx_path.value());
 }
 
 // Verifies that while the deletion of orphaned cache directories is in
@@ -1074,8 +1074,7 @@ TEST_F(DeviceLocalAccountPolicyProviderTest, Policy) {
           .Get(PolicyNamespace(POLICY_DOMAIN_CHROME, std::string()))
           .Get(key::kShelfAutoHideBehavior);
   ASSERT_TRUE(policy_entry->value(base::Value::Type::STRING));
-  EXPECT_EQ("Never",
-            policy_entry->value(base::Value::Type::STRING)->GetString());
+  EXPECT_EQ("Never", policy_entry->value(base::Value::Type::STRING)->GetStr());
   EXPECT_EQ(POLICY_SOURCE_ENTERPRISE_DEFAULT, policy_entry->source);
 
   policy_entry = provider_->policies()

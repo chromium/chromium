@@ -265,7 +265,7 @@ TEST_F(OverviewTracingHandlerTest, SwitchWindowDuringTrace) {
   // active window. NOTE even if the below asserts are no longer valid, this
   // test is still important for what has occurred before this line.
   const auto& dict = model_.GetDict();
-  EXPECT_EQ(*dict.FindStringByDottedPath("information.title"), "the first app");
+  EXPECT_EQ(dict.FindStrByDottedPath("information.title"), "the first app");
 }
 
 TEST_F(OverviewTracingHandlerTest, SwitchWindowBeforeTraceStart) {
@@ -308,8 +308,7 @@ TEST_F(OverviewTracingHandlerTest, SwitchWindowBeforeTraceStart) {
   task_environment()->RunUntilIdle();
 
   const auto& dict = model_.GetDict();
-  EXPECT_EQ(*dict.FindStringByDottedPath("information.title"),
-            "i will be traced");
+  EXPECT_EQ(dict.FindStrByDottedPath("information.title"), "i will be traced");
 }
 
 TEST_F(OverviewTracingHandlerTest, CommitAndPresentTimestampsInModel) {

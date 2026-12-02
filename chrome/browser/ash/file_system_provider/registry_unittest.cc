@@ -7,12 +7,14 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "ash/constants/ash_pref_names.h"
 #include "base/files/file_path.h"
 #include "base/memory/raw_ptr.h"
+#include "base/test/gmock_expected_support.h"
 #include "chrome/browser/ash/file_system_provider/icon_set.h"
 #include "chrome/browser/ash/file_system_provider/provided_file_system_info.h"
 #include "chrome/test/base/testing_browser_process.h"
@@ -185,15 +187,9 @@ TEST_F(FileSystemProviderRegistryTest, RememberFileSystem) {
   const base::DictValue* file_system = file_systems->FindDict(kFileSystemId);
   ASSERT_TRUE(file_system);
 
-  const std::string* file_system_id =
-      file_system->FindString(kPrefKeyFileSystemId);
-  EXPECT_TRUE(file_system_id);
-  EXPECT_EQ(kFileSystemId, *file_system_id);
+  EXPECT_EQ(kFileSystemId, file_system->FindStr(kPrefKeyFileSystemId));
 
-  const std::string* display_name =
-      file_system->FindString(kPrefKeyDisplayName);
-  EXPECT_TRUE(display_name);
-  EXPECT_EQ(kDisplayName, *display_name);
+  EXPECT_EQ(kDisplayName, file_system->FindStr(kPrefKeyDisplayName));
 
   std::optional<bool> writable = file_system->FindBool(kPrefKeyWritable);
   EXPECT_TRUE(writable.has_value());
@@ -217,28 +213,24 @@ TEST_F(FileSystemProviderRegistryTest, RememberFileSystem) {
       watchers_dict->FindDict(fake_watcher_.entry_path.value());
   ASSERT_TRUE(watcher);
 
-  const std::string* entry_path = watcher->FindString(kPrefKeyWatcherEntryPath);
-  EXPECT_TRUE(entry_path);
-  EXPECT_EQ(fake_watcher_.entry_path.value(), *entry_path);
+  EXPECT_EQ(fake_watcher_.entry_path.value(),
+            watcher->FindStr(kPrefKeyWatcherEntryPath));
 
   std::optional<bool> recursive = watcher->FindBool(kPrefKeyWatcherRecursive);
   EXPECT_TRUE(recursive.has_value());
   EXPECT_EQ(fake_watcher_.recursive, recursive.value());
 
-  const std::string* last_tag = watcher->FindString(kPrefKeyWatcherLastTag);
-  EXPECT_TRUE(last_tag);
-  EXPECT_EQ(fake_watcher_.last_tag, *last_tag);
+  EXPECT_EQ(fake_watcher_.last_tag, watcher->FindStr(kPrefKeyWatcherLastTag));
 
   const base::ListValue* persistent_origins =
       watcher->FindList(kPrefKeyWatcherPersistentOrigins);
   ASSERT_TRUE(persistent_origins);
   ASSERT_GT(fake_watcher_.subscribers.size(), persistent_origins->size());
   ASSERT_EQ(1u, persistent_origins->size());
-  const std::string* persistent_origin =
-      persistent_origins->front().GetIfString();
-  ASSERT_TRUE(persistent_origin);
+  ASSERT_OK_AND_ASSIGN(std::string_view persistent_origin,
+                       persistent_origins->front().GetIfStr());
   const auto& fake_subscriber_it =
-      fake_watcher_.subscribers.find(GURL(*persistent_origin));
+      fake_watcher_.subscribers.find(GURL(persistent_origin));
   ASSERT_NE(fake_watcher_.subscribers.end(), fake_subscriber_it);
   EXPECT_TRUE(fake_subscriber_it->second.persistent);
 }
@@ -305,9 +297,7 @@ TEST_F(FileSystemProviderRegistryTest, UpdateWatcherTag) {
       watchers_dict->FindDict(fake_watcher_.entry_path.value());
   ASSERT_TRUE(watcher);
 
-  const std::string* last_tag = watcher->FindString(kPrefKeyWatcherLastTag);
-  EXPECT_TRUE(last_tag);
-  EXPECT_EQ(fake_watcher_.last_tag, *last_tag);
+  EXPECT_EQ(fake_watcher_.last_tag, watcher->FindStr(kPrefKeyWatcherLastTag));
 }
 
 }  // namespace ash::file_system_provider

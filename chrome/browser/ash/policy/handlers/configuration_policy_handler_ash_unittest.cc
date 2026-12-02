@@ -5,6 +5,7 @@
 #include "chrome/browser/ash/policy/handlers/configuration_policy_handler_ash.h"
 
 #include <memory>
+#include <string_view>
 #include <utility>
 
 #include "ash/constants/ash_pref_names.h"
@@ -302,9 +303,9 @@ TEST(NetworkConfigurationPolicyHandlerTest, Sanitization) {
       key::kOpenNetworkConfiguration, base::Value::Type::STRING);
   ASSERT_TRUE(sanitized);
   ASSERT_TRUE(sanitized->is_string());
-  const std::string& sanitized_onc = sanitized->GetString();
+  std::string_view sanitized_onc = sanitized->GetStr();
   EXPECT_FALSE(sanitized_onc.empty());
-  EXPECT_EQ(std::string::npos, sanitized_onc.find("pass"));
+  EXPECT_FALSE(sanitized_onc.contains("pass"));
 }
 
 TEST_F(LoginScreenPowerManagementPolicyHandlerTest, Empty) {

@@ -25,6 +25,7 @@
 #include "base/strings/string_tokenizer.h"
 #include "base/strings/string_util.h"
 #include "base/threading/thread_restrictions.h"
+#include "base/types/expected_macros.h"
 #include "base/values.h"
 #include "chrome/common/chrome_paths.h"
 #include "chrome/common/chrome_switches.h"
@@ -200,12 +201,9 @@ bool GetAppIdsFromRequestBody(const std::string& request_body,
       return false;
     }
 
-    const auto* app_id = app->FindString("appid");
-    if (app_id == nullptr) {
-      return false;
-    }
+    ASSIGN_OR_RETURN(std::string_view app_id, app->FindStr("appid"), false);
 
-    result.push_back(*app_id);
+    result.emplace_back(app_id);
   }
 
   ids->insert(ids->end(), result.begin(), result.end());

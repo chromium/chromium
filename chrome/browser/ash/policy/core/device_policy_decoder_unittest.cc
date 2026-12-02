@@ -581,7 +581,7 @@ TEST_F(DevicePolicyDecoderTest, DecodeDeviceAutofillSAMLUsername) {
   base::Value autofill_saml_username_value("login_hint");
   device_policy.mutable_saml_username()
       ->set_url_parameter_to_autofill_saml_username(
-          autofill_saml_username_value.GetString());
+          autofill_saml_username_value.GetStr());
 
   DecodeDevicePolicyTestHelper(device_policy, key::kDeviceAutofillSAMLUsername,
                                std::move(autofill_saml_username_value));
@@ -750,7 +750,7 @@ TEST_F(DevicePolicyDecoderTest, DecodeDeviceAuthenticationURLBlocklist) {
       base::ListValue().Append("example.com").Append("*.example.com");
 
   for (auto& item : blocklist_items) {
-    blocklist->add_entries(item.GetString());
+    blocklist->add_entries(item.GetStr());
   }
 
   DecodeDevicePolicyTestHelper(device_policy,
@@ -773,7 +773,7 @@ TEST_F(DevicePolicyDecoderTest, DecodeDeviceAuthenticationURLAllowlist) {
                              .Append("*.allow.example.com");
 
   for (auto& item : allowlist_items) {
-    allowlist->add_entries(item.GetString());
+    allowlist->add_entries(item.GetStr());
   }
 
   DecodeDevicePolicyTestHelper(device_policy,
@@ -1005,7 +1005,7 @@ TEST_F(DevicePolicyDecoderTest, DeviceLoginScreenSecurityKeyPermitAttestation) {
   auto list_items = base::ListValue().Append("example.com").Append("foo.com");
 
   for (auto& item : list_items) {
-    list->add_entries(item.GetString());
+    list->add_entries(item.GetStr());
   }
 
   DecodeDevicePolicyTestHelper(
@@ -1022,7 +1022,7 @@ TEST_F(DevicePolicyDecoderTest,
 
   base::Value deviceloginscreenpreferslowkexalgorithms("cnsa2");
   device_policy.mutable_deviceloginscreenpreferslowkexalgorithms()->set_value(
-      deviceloginscreenpreferslowkexalgorithms.GetString());
+      deviceloginscreenpreferslowkexalgorithms.GetStr());
 
   DecodeDevicePolicyTestHelper(
       device_policy, key::kDeviceLoginScreenPreferSlowKexAlgorithms,
@@ -1037,7 +1037,7 @@ TEST_F(DevicePolicyDecoderTest, DecodeDeviceLoginScreenPreferSlowCiphers) {
 
   base::Value deviceloginscreenpreferslowciphers("cnsa");
   device_policy.mutable_deviceloginscreenpreferslowciphers()->set_value(
-      deviceloginscreenpreferslowciphers.GetString());
+      deviceloginscreenpreferslowciphers.GetStr());
 
   DecodeDevicePolicyTestHelper(device_policy,
                                key::kDeviceLoginScreenPreferSlowCiphers,

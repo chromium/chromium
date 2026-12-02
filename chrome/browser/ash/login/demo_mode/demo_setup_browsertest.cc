@@ -1574,9 +1574,9 @@ IN_PROC_BROWSER_TEST_F(DemoSetupGrowthFrameworkEnabledTest,
       growth::Slot::kDemoModeApp);
   const auto* payload = campaign->FindDictByDottedPath("payload.demoModeApp");
   ASSERT_EQ("/asset/peripherals_lang1.mp4",
-            *payload->FindStringByDottedPath("attractionLoop.videoSrcLang1"));
+            payload->FindStrByDottedPath("attractionLoop.videoSrcLang1"));
   ASSERT_EQ("/asset/peripherals_lang2.mp4",
-            *payload->FindStringByDottedPath("attractionLoop.videoSrcLang2"));
+            payload->FindStrByDottedPath("attractionLoop.videoSrcLang2"));
 }
 
 }  // namespace

@@ -7,6 +7,8 @@
 #include <stddef.h>
 
 #include <array>
+#include <optional>
+#include <string_view>
 
 #include "base/check_deref.h"
 #include "base/command_line.h"
@@ -220,7 +222,7 @@ IN_PROC_BROWSER_TEST_P(CustomizationVPDTest, GetUILanguageList) {
     ASSERT_TRUE(language_info)
         << "Test failed for initial_locale='" << GetParam() << "', i=" << i;
 
-    std::string* value = language_info->FindString("value");
+    std::optional<std::string_view> value = language_info->FindStr("value");
     ASSERT_TRUE(value) << "Test failed for initial_locale='" << GetParam()
                        << "', i=" << i;
 

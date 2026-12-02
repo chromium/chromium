@@ -63,12 +63,11 @@ TEST_F(SessionContextTest, GetPrepareForUpdateInfo) {
       session_context_->GetPrepareForUpdateInfo();
   EXPECT_FALSE(prepare_for_update_info.empty());
   EXPECT_EQ(base::NumberToString(session_context_->session_id()),
-            *prepare_for_update_info.FindString(kPrepareForUpdateSessionIdKey));
-  EXPECT_EQ(
-      session_context_->advertising_id().ToString(),
-      *prepare_for_update_info.FindString(kPrepareForUpdateAdvertisingIdKey));
+            prepare_for_update_info.FindStr(kPrepareForUpdateSessionIdKey));
+  EXPECT_EQ(session_context_->advertising_id().ToString(),
+            prepare_for_update_info.FindStr(kPrepareForUpdateAdvertisingIdKey));
   EXPECT_EQ(GetSecondarySharedSecretString(),
-            *prepare_for_update_info.FindString(
+            prepare_for_update_info.FindStr(
                 kPrepareForUpdateSecondarySharedSecretKey));
   EXPECT_EQ(true, *prepare_for_update_info.FindBool(
                       kPrepareForUpdateDidTransferWifiKey));

@@ -206,7 +206,7 @@ class DeviceIDTest : public OobeBaseTest,
     FakeGaia::RefreshTokenToDeviceIdMap map;
     for (auto item : dictionary) {
       ASSERT_TRUE(item.second.is_string());
-      map[item.first] = item.second.GetString();
+      map[item.first] = item.second.GetStr();
     }
     fake_gaia_.fake_gaia()->SetRefreshTokenToDeviceIdMap(map);
   }

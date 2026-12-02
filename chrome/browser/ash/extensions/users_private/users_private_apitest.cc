@@ -65,7 +65,7 @@ class TestPrefsUtil : public PrefsUtil {
                                const base::Value& value) override {
     std::string email;
     if (value.is_string())
-      email = value.GetString();
+      email = value.GetStr();
 
     for (auto& user : user_list_) {
       if (email == user)
@@ -80,7 +80,7 @@ class TestPrefsUtil : public PrefsUtil {
                                  const base::Value& value) override {
     std::string email;
     if (value.is_string())
-      email = value.GetString();
+      email = value.GetStr();
 
     auto iter = std::ranges::find(user_list_, email);
     if (iter != user_list_.end())

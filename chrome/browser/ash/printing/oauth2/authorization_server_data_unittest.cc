@@ -32,7 +32,7 @@ void ExpectOneElementListOfStrings(const base::DictValue& dict,
   ASSERT_TRUE(list);
   ASSERT_EQ(list->size(), 1u);
   ASSERT_TRUE(list->front().is_string());
-  EXPECT_EQ(list->front().GetString(), value);
+  EXPECT_EQ(list->front().GetStr(), value);
 }
 
 TEST(PrintingOAuth2AuthorizationServerDataTest, InitialState) {

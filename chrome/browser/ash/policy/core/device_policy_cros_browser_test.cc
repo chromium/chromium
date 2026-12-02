@@ -91,8 +91,7 @@ bool DictionaryLocalStateValueWaiter::ExpectedValueFound() {
   const base::DictValue& pref =
       pref_change_registrar_.prefs()->GetDict(pref_.c_str());
 
-  const std::string* actual_value = pref.FindString(key_);
-  return actual_value && *actual_value == expected_value_.GetString();
+  return pref.FindStr(key_) == expected_value_.GetStr();
 }
 
 DevicePolicyCrosBrowserTest::DevicePolicyCrosBrowserTest() = default;

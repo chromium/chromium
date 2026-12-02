@@ -488,7 +488,7 @@ TEST_F(DeviceSettingsProviderTest, InitializationTestUnowned) {
   const base::Value* value = provider_->Get(kReleaseChannel);
   ASSERT_TRUE(value);
   ASSERT_TRUE(value->is_string());
-  EXPECT_TRUE(value->GetString().empty());
+  EXPECT_TRUE(value->GetStr().empty());
 
   // Sets should succeed though and be readable from the cache.
   EXPECT_CALL(*this, SettingChanged(_)).Times(AnyNumber());
@@ -506,7 +506,7 @@ TEST_F(DeviceSettingsProviderTest, InitializationTestUnowned) {
   const base::Value* saved_value = provider_->Get(kReleaseChannel);
   ASSERT_TRUE(saved_value);
   ASSERT_TRUE(saved_value->is_string());
-  ASSERT_EQ("stable-channel", saved_value->GetString());
+  ASSERT_EQ("stable-channel", saved_value->GetStr());
 }
 
 TEST_F(DeviceSettingsProviderTestEnterprise, NoPolicyDefaultsOn) {

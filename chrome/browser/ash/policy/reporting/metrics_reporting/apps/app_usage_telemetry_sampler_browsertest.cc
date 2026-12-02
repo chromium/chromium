@@ -203,7 +203,7 @@ class AppUsageTelemetrySamplerBrowserTest
     if (app_usage_dict.contains(app_usage.app_instance_id())) {
       EXPECT_THAT(
           *app_usage_dict.FindDictByDottedPath(app_usage.app_instance_id())
-               ->FindString(::apps::kReportingUsageTimeDurationKey),
+               ->FindStr(::apps::kReportingUsageTimeDurationKey),
           StrEq("0"));
     }
   }
@@ -238,7 +238,7 @@ class AppUsageTelemetrySamplerBrowserTest
         profile()->GetPrefs()->GetDict(::apps::kAppUsageTime);
     if (app_usage_dict.contains(instance_id)) {
       EXPECT_THAT(*app_usage_dict.FindDictByDottedPath(instance_id)
-                       ->FindString(::apps::kUsageTimeDurationKey),
+                       ->FindStr(::apps::kUsageTimeDurationKey),
                   StrEq("0"));
     }
   }

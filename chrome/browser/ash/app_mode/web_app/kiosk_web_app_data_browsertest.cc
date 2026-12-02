@@ -4,12 +4,15 @@
 
 #include "chrome/browser/ash/app_mode/web_app/kiosk_web_app_data.h"
 
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "base/check.h"
 #include "base/path_service.h"
+#include "base/test/gmock_expected_support.h"
 #include "base/test/repeating_test_future.h"
 #include "base/test/test_future.h"
 #include "base/values.h"
@@ -66,12 +69,12 @@ void PopulateIcon(web_app::WebAppInstallInfo* web_app_info,
   web_app::PopulateProductIcons(web_app_info, &icons_map);
 }
 
-const std::string* GetLastIconUrlForAppId() {
+std::optional<std::string_view> GetLastIconUrlForAppId() {
   return g_browser_process->local_state()
       ->GetDict(KioskWebAppManager::kWebKioskDictionaryName)
       .FindDict(KioskAppDataBase::kKeyApps)
       ->FindDict(kAppId)
-      ->FindString(kLastIconUrlKey);
+      ->FindStr(kLastIconUrlKey);
 }
 
 }  // namespace
@@ -171,9 +174,7 @@ IN_PROC_BROWSER_TEST_F(KioskWebAppDataTest, PRE_DownloadedIconPersists) {
 
   EXPECT_EQ(app_data.status(), KioskWebAppData::Status::kLoaded);
   EXPECT_EQ(app_data.name(), kAppTitle);
-  const std::string* icon_url_string = GetLastIconUrlForAppId();
-  ASSERT_TRUE(icon_url_string);
-  ASSERT_EQ(*icon_url_string, test_server.GetURL(kIconUrl).spec());
+  ASSERT_EQ(GetLastIconUrlForAppId(), test_server.GetURL(kIconUrl).spec());
 }
 
 IN_PROC_BROWSER_TEST_F(KioskWebAppDataTest, DownloadedIconPersists) {
@@ -181,11 +182,10 @@ IN_PROC_BROWSER_TEST_F(KioskWebAppDataTest, DownloadedIconPersists) {
   // cached icon.
   // We should still find the correct icon url in order to not initiate a
   // redownload.
-  const std::string* icon_url_string = GetLastIconUrlForAppId();
-  ASSERT_TRUE(icon_url_string);
-  const GURL icon_url = GURL(*icon_url_string);
+  ASSERT_OK_AND_ASSIGN(std::string_view icon_url_string,
+                       GetLastIconUrlForAppId());
 
-  KioskWebAppData app_data = CreateTestData(kAppTitle2, icon_url);
+  KioskWebAppData app_data = CreateTestData(kAppTitle2, GURL(icon_url_string));
   EXPECT_TRUE(app_data.LoadFromCache());
   // Icon is stored in cache.
   EXPECT_EQ(app_data.status(), KioskWebAppData::Status::kLoading);
@@ -299,7 +299,6 @@ IN_PROC_BROWSER_TEST_F(KioskWebAppDataTest, InvalidIcon) {
   app_data.LoadIcon();
   EXPECT_TRUE(waiter.Wait());
   EXPECT_EQ(app_data.status(), KioskWebAppData::Status::kLoaded);
-  const std::string* icon_url_string = GetLastIconUrlForAppId();
-  ASSERT_FALSE(icon_url_string);
+  ASSERT_FALSE(GetLastIconUrlForAppId());
 }
 }  // namespace ash

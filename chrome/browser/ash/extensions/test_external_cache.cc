@@ -43,11 +43,9 @@ void TestExternalCache::UpdateExtensionsList(base::DictValue prefs) {
 
 void TestExternalCache::OnDamagedFileDetected(const base::FilePath& path) {
   for (const auto [id, value] : cached_extensions_) {
-    const std::string* entry_path =
-        value.is_dict() ? value.GetDict().FindString(
-                              extensions::ExternalProviderImpl::kExternalCrx)
-                        : nullptr;
-    if (entry_path && *entry_path == path.value()) {
+    if (value.is_dict() &&
+        value.GetDict().FindStr(
+            extensions::ExternalProviderImpl::kExternalCrx) == path.value()) {
       RemoveExtensions({id});
       return;
     }

@@ -60,14 +60,14 @@ TEST(PrintingOAuth2TestAuthorizationServerTest, ParseURLParameters) {
 
 TEST(PrintingOAuth2TestAuthorizationServerTest, BuildMetadata) {
   auto data = BuildMetadata("server_uri", "auth", "token", "reg", "rev");
-  EXPECT_EQ(*data.FindString("issuer"), "server_uri");
-  EXPECT_EQ(*data.FindString("authorization_endpoint"), "auth");
-  EXPECT_EQ(*data.FindString("token_endpoint"), "token");
-  EXPECT_EQ(*data.FindString("registration_endpoint"), "reg");
-  EXPECT_EQ(*data.FindString("revocation_endpoint"), "rev");
+  EXPECT_EQ(data.FindStr("issuer"), "server_uri");
+  EXPECT_EQ(data.FindStr("authorization_endpoint"), "auth");
+  EXPECT_EQ(data.FindStr("token_endpoint"), "token");
+  EXPECT_EQ(data.FindStr("registration_endpoint"), "reg");
+  EXPECT_EQ(data.FindStr("revocation_endpoint"), "rev");
   ASSERT_TRUE(data.FindList("response_types_supported"));
   ASSERT_EQ(data.FindList("response_types_supported")->size(), 1u);
-  EXPECT_EQ(data.FindList("response_types_supported")->front().GetString(),
+  EXPECT_EQ(data.FindList("response_types_supported")->front().GetStr(),
             "code");
 }
 
@@ -117,8 +117,8 @@ TEST(PrintingOAuth2TestAuthorizationServerTest,
   base::DictValue content;
   ASSERT_EQ(server.ReceivePOSTWithJSON("https://abc/def", content), "");
   EXPECT_EQ(content.size(), 2u);
-  EXPECT_EQ(*content.FindString("field1"), "val1");
-  EXPECT_EQ(*content.FindString("field2"), "val2");
+  EXPECT_EQ(content.FindStr("field1"), "val1");
+  EXPECT_EQ(content.FindStr("field2"), "val2");
   content.Set("field3", "val3");
   server.ResponseWithJSON(net::HttpStatusCode::HTTP_OK, content);
 

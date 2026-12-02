@@ -432,11 +432,8 @@ TEST_F(ConnectionTest, RequestWifiCredentials) {
       parsed_wifi_request_json.value().GetDict();
 
   // Try to decode the payload written to Nearby Connections
-  std::string base64_encoded_payload =
-      *written_wifi_credentials_request.FindString("quickStartPayload");
-
-  std::optional<std::vector<uint8_t>> parsed_payload =
-      base::Base64Decode(base64_encoded_payload);
+  std::optional<std::vector<uint8_t>> parsed_payload = base::Base64Decode(
+      *written_wifi_credentials_request.FindStr("quickStartPayload"));
 
   EXPECT_TRUE(parsed_payload.has_value());
   std::string parsed_payload_string(parsed_payload->begin(),
@@ -451,12 +448,12 @@ TEST_F(ConnectionTest, RequestWifiCredentials) {
       parsed_wifi_request_payload_json.value().GetDict();
 
   EXPECT_TRUE(wifi_request_payload.FindBool("request_wifi"));
-  EXPECT_EQ(*wifi_request_payload.FindString("SESSION_ID"),
+  EXPECT_EQ(wifi_request_payload.FindStr("SESSION_ID"),
             base::NumberToString(kSessionId));
 
   std::string shared_secret_str(kSecondarySharedSecret.begin(),
                                 kSecondarySharedSecret.end());
-  EXPECT_EQ(*wifi_request_payload.FindString("shared_secret"),
+  EXPECT_EQ(wifi_request_payload.FindStr("shared_secret"),
             base::Base64Encode(shared_secret_str));
 
   const std::optional<mojom::WifiCredentials>& credentials = future.Get();
@@ -518,8 +515,8 @@ TEST_F(ConnectionTest, RequestAccountInfo) {
             kAccountRequirementSingle);
   EXPECT_EQ(*bootstrap_options.FindInt(kFlowTypeKey), kFlowTypeTargetChallenge);
   EXPECT_EQ(*bootstrap_options.FindInt(kDeviceTypeKey), kDeviceTypeChrome);
-  EXPECT_EQ(*bootstrap_options.FindDict(kPostTransferActionKey)
-                 ->FindString(kPostTransferActionURIKey),
+  EXPECT_EQ(bootstrap_options.FindDict(kPostTransferActionKey)
+                ->FindStr(kPostTransferActionURIKey),
             kPostTransferActionURIValue);
 
   // Emulate a BootstrapConfigurations response.
@@ -557,9 +554,8 @@ TEST_F(ConnectionTest, RequestAccountTransferAssertion) {
 
   // Verify that FIDO GetInfo request is written as expected
   base::DictValue* get_info_payload = get_info_request.value()->GetPayload();
-  std::string get_info_message = *get_info_payload->FindString("fidoMessage");
   std::optional<std::vector<uint8_t>> get_info_command =
-      base::Base64Decode(get_info_message);
+      base::Base64Decode(*get_info_payload->FindStr("fidoMessage"));
   EXPECT_TRUE(get_info_command);
   EXPECT_EQ(*get_info_command, expected_get_info_request_);
 
@@ -582,10 +578,9 @@ TEST_F(ConnectionTest, RequestAccountTransferAssertion) {
 
   ASSERT_TRUE(assertion_read_result.has_value());
 
-  std::string get_assertion_message_payload =
-      *assertion_read_result.value()->GetPayload()->FindString("fidoMessage");
   std::optional<std::vector<uint8_t>> get_assertion_command =
-      base::Base64Decode(get_assertion_message_payload);
+      base::Base64Decode(
+          *assertion_read_result.value()->GetPayload()->FindStr("fidoMessage"));
   EXPECT_TRUE(get_assertion_command);
   cbor::Value request = requests::GenerateGetAssertionRequest(
       AccountTransferClientData(kChallenge_).CreateHash());
@@ -684,12 +679,12 @@ TEST_F(ConnectionTest, NotifySourceOfUpdate_Success) {
 
   EXPECT_EQ(parsed_payload.FindBool(kNotifySourceOfUpdateMessageKey), true);
 
-  EXPECT_EQ(*parsed_payload.FindString("SESSION_ID"),
+  EXPECT_EQ(parsed_payload.FindStr("SESSION_ID"),
             base::NumberToString(kSessionId));
 
   std::string shared_secret_str(kSecondarySharedSecret.begin(),
                                 kSecondarySharedSecret.end());
-  EXPECT_EQ(*parsed_payload.FindString("shared_secret"),
+  EXPECT_EQ(parsed_payload.FindStr("shared_secret"),
             base::Base64Encode(shared_secret_str));
 
   EXPECT_TRUE(future.Get());
@@ -1085,8 +1080,8 @@ TEST_F(ConnectionTest, NotifyPhoneSetupComplete) {
 
   EXPECT_EQ(parsed_payload.FindInt(kBootstrapStateKey),
             kBootstrapStateComplete);
-  EXPECT_EQ(*parsed_payload.FindDict(kPostTransferActionKey)
-                 ->FindString(kPostTransferActionURIKey),
+  EXPECT_EQ(parsed_payload.FindDict(kPostTransferActionKey)
+                ->FindStr(kPostTransferActionURIKey),
             kPostTransferActionURIValue);
   TestMessageMetrics(
       /*should_succeed=*/true,
@@ -1122,8 +1117,7 @@ TEST_P(ConnectionBootstrapOptionsDeviceNameTest, DeviceNames) {
   ASSERT_TRUE(read_result.has_value());
   base::DictValue& bootstrap_options = *read_result.value()->GetPayload();
 
-  EXPECT_EQ(*bootstrap_options.FindString(kDeviceNameKey),
-            GetParam().device_name);
+  EXPECT_EQ(bootstrap_options.FindStr(kDeviceNameKey), GetParam().device_name);
 }
 
 INSTANTIATE_TEST_SUITE_P(ConnectionBootstrapOptionsDeviceNameTest,

@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "ash/constants/ash_pref_names.h"
@@ -18,6 +19,7 @@
 #include "base/logging.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/test/gmock_expected_support.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
@@ -416,10 +418,10 @@ TEST_F(DeviceCommandQueryGeolocationJobTest, GetLocationSuccess) {
   EXPECT_EQ(dict.FindDouble("latitude"), latitude);
   EXPECT_EQ(dict.FindDouble("longitude"), longitude);
   EXPECT_EQ(dict.FindDouble("accuracy"), accuracy);
-  const std::string* timestamp_str = dict.FindString("query_time_ms");
-  ASSERT_TRUE(timestamp_str);
+  ASSERT_OK_AND_ASSIGN(std::string_view timestamp_str,
+                       dict.FindStr("query_time_ms"));
   int64_t timestamp_val;
-  EXPECT_TRUE(base::StringToInt64(*timestamp_str, &timestamp_val));
+  EXPECT_TRUE(base::StringToInt64(timestamp_str, &timestamp_val));
 
   EXPECT_TRUE(TestingBrowserProcess::GetGlobal()
                   ->GetTestingLocalState()
@@ -501,7 +503,7 @@ TEST_F(DeviceCommandQueryGeolocationJobTest, GetLocationServerError) {
   EXPECT_EQ(dict.FindInt("result_code"),
             std::optional<int>(em::QueryGeolocationCommandResultCode::TIMEOUT));
   EXPECT_EQ(dict.FindInt("error_code"), std::optional<int>(400));
-  EXPECT_EQ(*dict.FindString("error_message"), "Internal server error");
+  EXPECT_EQ(dict.FindStr("error_message"), "Internal server error");
 }
 
 TEST_F(DeviceCommandQueryGeolocationJobTest, GetLocationTooManyRequests) {
@@ -525,7 +527,7 @@ TEST_F(DeviceCommandQueryGeolocationJobTest, GetLocationTooManyRequests) {
   EXPECT_EQ(
       dict.FindInt("result_code"),
       std::optional<int>(em::QueryGeolocationCommandResultCode::SERVER_ERROR));
-  EXPECT_THAT(*dict.FindString("error_message"),
+  EXPECT_THAT(*dict.FindStr("error_message"),
               testing::HasSubstr("No response received"));
 }
 

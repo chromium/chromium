@@ -11,6 +11,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/check.h"
@@ -308,26 +309,19 @@ class ChromeAppKioskAppManagerTest : public InProcessBrowserTest {
         local_state->GetDict(KioskChromeAppManager::kKioskDictionaryName);
 
     const std::string name_key = "apps." + app_id + ".name";
-    const std::string* name = dict.FindStringByDottedPath(name_key);
-    ASSERT_TRUE(name);
-    EXPECT_EQ(expected_app_name, *name);
+    EXPECT_EQ(expected_app_name, dict.FindStrByDottedPath(name_key));
 
     const std::string icon_path_key = "apps." + app_id + ".icon";
-    const std::string* icon_path_string =
-        dict.FindStringByDottedPath(icon_path_key);
-    ASSERT_TRUE(icon_path_string);
-
     const std::string required_platform_version_key =
         "apps." + app_id + ".required_platform_version";
-    const std::string* required_platform_version =
-        dict.FindStringByDottedPath(required_platform_version_key);
-    ASSERT_TRUE(required_platform_version);
-    EXPECT_EQ(expected_required_platform_version, *required_platform_version);
+    EXPECT_EQ(expected_required_platform_version,
+              dict.FindStrByDottedPath(required_platform_version_key));
 
     base::FilePath expected_icon_path = manager()->GetKioskAppIconCacheDir();
     expected_icon_path =
         expected_icon_path.AppendASCII(app_id).AddExtension(".png");
-    EXPECT_EQ(expected_icon_path.value(), *icon_path_string);
+    EXPECT_EQ(expected_icon_path.value(),
+              dict.FindStrByDottedPath(icon_path_key));
   }
 
   void RunAddNewAppTest(const std::string& id,

@@ -6,7 +6,9 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "ash/constants/ash_switches.h"
@@ -128,13 +130,14 @@ void SessionFlagsManager::LoadStateFromBackingFile() {
   }
 
   base::DictValue& value_dict = value->GetDict();
-  const std::string* user_id = value_dict.FindString(kUserIdKey);
-  if (user_id && !user_id->empty()) {
+  if (std::optional<std::string_view> user_id = value_dict.FindStr(kUserIdKey);
+      user_id && !user_id->empty()) {
     user_id_ = *user_id;
   }
 
-  const std::string* user_hash = value_dict.FindString(kUserHashKey);
-  if (user_hash && !user_hash->empty()) {
+  if (std::optional<std::string_view> user_hash =
+          value_dict.FindStr(kUserHashKey);
+      user_hash && !user_hash->empty()) {
     user_hash_ = *user_hash;
   }
 
@@ -143,9 +146,8 @@ void SessionFlagsManager::LoadStateFromBackingFile() {
     user_flags_ = std::vector<Switch>();
     for (const base::Value& flag : *user_flags) {
       const auto& flag_dict = flag.GetDict();
-      user_flags_->emplace_back(
-          std::make_pair(*flag_dict.FindString(kFlagNameKey),
-                         *flag_dict.FindString(kFlagValueKey)));
+      user_flags_->emplace_back(*flag_dict.FindStr(kFlagNameKey),
+                                *flag_dict.FindStr(kFlagValueKey));
     }
   }
 
@@ -154,9 +156,8 @@ void SessionFlagsManager::LoadStateFromBackingFile() {
     restart_job_ = std::vector<Switch>();
     for (const base::Value& job_switch : *restart_job) {
       const auto& job_switch_dict = job_switch.GetDict();
-      restart_job_->emplace_back(
-          std::make_pair(*job_switch_dict.FindString(kFlagNameKey),
-                         *job_switch_dict.FindString(kFlagValueKey)));
+      restart_job_->emplace_back(*job_switch_dict.FindStr(kFlagNameKey),
+                                 *job_switch_dict.FindStr(kFlagValueKey));
     }
   }
 }

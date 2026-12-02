@@ -80,7 +80,7 @@ TEST(CrosReportingSettingsTest, GetList) {
       ::ash::kReportDeviceSignalStrengthEventDrivenTelemetry, &list_value));
   ASSERT_THAT(list_value, Not(IsNull()));
   ASSERT_THAT(list_value->size(), Eq(1uL));
-  EXPECT_THAT(list_value->front().GetString(), Eq(kListSettingValue));
+  EXPECT_THAT(list_value->front().GetStr(), Eq(kListSettingValue));
 }
 
 TEST(CrosReportingSettingsTest, GetReportingEnabled) {

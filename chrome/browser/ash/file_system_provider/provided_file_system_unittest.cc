@@ -80,10 +80,7 @@ class FakeEventRouter : public extensions::EventRouter {
     ASSERT_TRUE(file_system_);
     const base::Value* dict = &event->args()[0];
     ASSERT_TRUE(dict->is_dict());
-    const std::string* file_system_id =
-        dict->GetDict().FindString("fileSystemId");
-    EXPECT_NE(file_system_id, nullptr);
-    EXPECT_EQ(kFileSystemId, *file_system_id);
+    EXPECT_EQ(kFileSystemId, dict->GetDict().FindStr("fileSystemId"));
     std::optional<int> id = dict->GetDict().FindInt("requestId");
     EXPECT_TRUE(id);
     int request_id = *id;

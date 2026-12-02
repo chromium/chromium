@@ -214,11 +214,11 @@ class UserImageManagerTestBase : public LoginManagerTest,
     ASSERT_TRUE(image_properties);
     std::optional<int> actual_image_index =
         image_properties->FindInt(UserImageManagerImpl::kImageIndexNodeName);
-    const std::string* actual_image_path =
-        image_properties->FindString(UserImageManagerImpl::kImagePathNodeName);
-    ASSERT_TRUE(actual_image_index.has_value() && actual_image_path);
+    ASSERT_TRUE(actual_image_index.has_value());
     EXPECT_EQ(image_index, actual_image_index.value());
-    EXPECT_EQ(image_path.value(), *actual_image_path);
+    EXPECT_EQ(
+        image_path.value(),
+        image_properties->FindStr(UserImageManagerImpl::kImagePathNodeName));
   }
 
   // Returns the image path for user `account_id` with specified `extension`.

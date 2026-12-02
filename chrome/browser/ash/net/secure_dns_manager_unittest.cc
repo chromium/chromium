@@ -82,7 +82,7 @@ void OnGetDictProperties(const std::string& prop_name,
     base::DictValue* value = result->FindDict(prop_name);
     if (value != nullptr) {
       for (const auto kv : *value) {
-        props_out->emplace(kv.first, kv.second.GetString());
+        props_out->emplace(kv.first, kv.second.GetStr());
       }
     }
   }
@@ -99,7 +99,7 @@ void OnGetStringsProperties(const std::string& prop_name,
     base::ListValue* value = result->FindList(prop_name);
     if (value != nullptr) {
       for (const auto& e : *value) {
-        props_out->push_back(e.GetString());
+        props_out->emplace_back(e.GetStr());
       }
     }
   }

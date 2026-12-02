@@ -924,11 +924,9 @@ IN_PROC_BROWSER_TEST_F(DeviceLocalAccountTest, MAYBE_DataIsRemoved) {
                    .Find(account_id_1_.GetUserEmail()));
 
   // The arbitrary data remains.
-  const std::string* value = g_browser_process->local_state()
-                                 ->GetDict("UserGivenName")
-                                 .FindString("sanity.check@example.com");
-  ASSERT_TRUE(value);
-  EXPECT_EQ("Anne", *value);
+  EXPECT_EQ("Anne", g_browser_process->local_state()
+                        ->GetDict("UserGivenName")
+                        .FindStr("sanity.check@example.com"));
 }
 
 // Test is flaky: https://crbug.com/1334470
@@ -995,7 +993,7 @@ IN_PROC_BROWSER_TEST_F(DeviceLocalAccountTest, CachedDisplayName) {
   const auto& dict =
       g_browser_process->local_state()->GetDict(key::kUserDisplayName);
   ASSERT_TRUE(dict.Find(account_id_1_.GetUserEmail()) != nullptr);
-  EXPECT_EQ(kDisplayName1, *dict.FindString(account_id_1_.GetUserEmail()));
+  EXPECT_EQ(kDisplayName1, dict.FindStr(account_id_1_.GetUserEmail()));
 }
 
 IN_PROC_BROWSER_TEST_F(DeviceLocalAccountTest, PolicyDownload) {
@@ -1533,11 +1531,9 @@ IN_PROC_BROWSER_TEST_F(DeviceLocalAccountTest, UserAvatarImage) {
       images_pref.FindDict(account_id_1_.GetUserEmail());
   ASSERT_TRUE(image_properties);
   std::optional<int> image_index = image_properties->FindInt("index");
-  const std::string* image_path = image_properties->FindString("path");
   ASSERT_TRUE(image_index.has_value());
-  ASSERT_TRUE(image_path);
   EXPECT_EQ(user_manager::UserImage::Type::kExternal, image_index.value());
-  EXPECT_EQ(saved_image_path.value(), *image_path);
+  EXPECT_EQ(saved_image_path.value(), image_properties->FindStr("path"));
 
   gfx::ImageSkia saved_image = ash::test::ImageLoader(saved_image_path).Load();
   ASSERT_FALSE(saved_image.isNull());

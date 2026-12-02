@@ -836,9 +836,7 @@ TEST_F(WizardControllerAfterRollbackTest, ImportNetworkConfigAfterRollback) {
   const base::Value& network = (*network_list)[0];
   ASSERT_TRUE(network.is_dict());
 
-  const std::string* guid = network.GetDict().FindString("GUID");
-  ASSERT_TRUE(guid);
-  EXPECT_EQ(*guid, "wpa-psk-network-guid");
+  EXPECT_EQ(network.GetDict().FindStr("GUID"), "wpa-psk-network-guid");
 }
 
 class WizardControllerDeviceMigrationTest : public WizardControllerTest {

@@ -38,11 +38,10 @@ TEST_F(AccountTransferClientDataTest, CreateFidoAccountTransferClientDataJson) {
   ASSERT_TRUE(parsed_json);
   ASSERT_TRUE(parsed_json->is_dict());
   base::DictValue& parsed_json_dict = parsed_json.value().GetDict();
-  EXPECT_EQ(*parsed_json_dict.FindString(kClientDataTypeKey), kCtapRequestType);
-  EXPECT_EQ(*parsed_json_dict.FindString(kClientDataChallengeKey),
+  EXPECT_EQ(parsed_json_dict.FindStr(kClientDataTypeKey), kCtapRequestType);
+  EXPECT_EQ(parsed_json_dict.FindStr(kClientDataChallengeKey),
             *Base64UrlString(kChallengeBase64Url));
-  EXPECT_EQ(*parsed_json_dict.FindString(kClientDataOriginKey),
-            origin.Serialize());
+  EXPECT_EQ(parsed_json_dict.FindStr(kClientDataOriginKey), origin.Serialize());
   EXPECT_FALSE(parsed_json_dict.FindBool(kClientDataCrossOriginKey).value());
 }
 

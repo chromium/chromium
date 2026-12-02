@@ -34,6 +34,7 @@
 #include "base/test/values_test_util.h"
 #include "base/threading/thread_restrictions.h"
 #include "base/types/expected.h"
+#include "base/types/expected_macros.h"
 #include "chrome/browser/ash/login/login_manager_test.h"
 #include "chrome/browser/ash/login/test/login_manager_mixin.h"
 #include "chrome/browser/policy/networking/network_configuration_updater.h"
@@ -97,9 +98,7 @@ using ::ash::ScopedNetworkPolicyApplicationObserver;
 using ::base::test::DictionaryHasValue;
 using ::base::test::DictionaryHasValues;
 using ::testing::ElementsAre;
-using ::testing::Eq;
 using ::testing::IsEmpty;
-using ::testing::IsNull;
 using ::testing::Not;
 using ::testing::Pointee;
 using ::testing::SizeIs;
@@ -143,12 +142,10 @@ class ServicePropertyValueWatcher : public ash::ShillPropertyChangedObserver {
     if (!initial_service_properties) {
       return;
     }
-    const std::string* property_value =
-        initial_service_properties->FindString(property_name);
-    if (!property_value) {
-      return;
+    if (std::optional<std::string_view> property_value =
+            initial_service_properties->FindStr(property_name)) {
+      values_.emplace_back(*property_value);
     }
-    values_.push_back(*property_value);
   }
 
   ~ServicePropertyValueWatcher() override {
@@ -168,12 +165,12 @@ class ServicePropertyValueWatcher : public ash::ShillPropertyChangedObserver {
     if (!value.is_string()) {
       return;
     }
-    if (!values_.empty() && values_.back() == value.GetString()) {
+    if (!values_.empty() && values_.back() == value.GetStr()) {
       return;
     }
-    values_.push_back(value.GetString());
+    values_.emplace_back(value.GetStr());
     if (wait_for_value_state_ &&
-        wait_for_value_state_->predicate.Run(value.GetString())) {
+        wait_for_value_state_->predicate.Run(values_.back())) {
       wait_for_value_state_->run_loop.Quit();
     }
   }
@@ -315,11 +312,7 @@ class ConfigureServiceObserver {
   ConfigureServiceObserver& operator=(const ConfigureServiceObserver&) = delete;
 
   void OnConfigure(const base::DictValue& properties) {
-    const std::string* type = properties.FindString(shill::kTypeProperty);
-    if (type == nullptr) {
-      return;
-    }
-    if (*type != service_type_) {
+    if (properties.FindStr(shill::kTypeProperty) != service_type_) {
       return;
     }
 
@@ -467,13 +460,11 @@ std::string GetStaticIPAddressFromShillProperties(
   if (!static_ip_config) {
     return std::string();
   }
-  const std::string* address =
-      static_ip_config->FindString(shill::kAddressProperty);
-  if (!address) {
-    return std::string();
-  }
-  EXPECT_THAT(*address, Not(IsEmpty()));
-  return *address;
+  ASSIGN_OR_RETURN(std::string_view address,
+                   static_ip_config->FindStr(shill::kAddressProperty),
+                   std::string());
+  EXPECT_THAT(address, Not(IsEmpty()));
+  return std::string(address);
 }
 
 // Returns the configured static name servers from `shill_properties`, or an
@@ -492,7 +483,7 @@ std::vector<std::string> GetStaticNameServersFromShillProperties(
   }
   std::vector<std::string> result;
   for (const base::Value& item : *nameservers) {
-    result.push_back(item.GetString());
+    result.emplace_back(item.GetStr());
   }
   EXPECT_THAT(result, Not(IsEmpty()));
   return result;
@@ -877,12 +868,10 @@ class NetworkPolicyApplicationTest : public ash::LoginManagerTest {
         shill_service_client_test_->GetServiceProperties(service_path);
     if (!properties)
       return {};
-    const std::string* ui_data_json =
-        properties->FindString(shill::kUIDataProperty);
-    if (!ui_data_json)
-      return {};
+    ASSIGN_OR_RETURN(std::string_view ui_data_json,
+                     properties->FindStr(shill::kUIDataProperty));
     std::optional<base::DictValue> ui_data_value = base::JSONReader::ReadDict(
-        *ui_data_json, base::JSON_PARSE_CHROMIUM_EXTENSIONS);
+        ui_data_json, base::JSON_PARSE_CHROMIUM_EXTENSIONS);
     if (!ui_data_value) {
       return {};
     }
@@ -922,11 +911,8 @@ class NetworkPolicyApplicationTest : public ash::LoginManagerTest {
         ui_data.FindDict(kUIDataKeyUserSettings);
     if (!user_settings)
       return std::string();
-    const std::string* guid =
-        user_settings->FindString(::onc::network_config::kGUID);
-    if (!guid)
-      return std::string();
-    return *guid;
+    return std::string(
+        user_settings->FindStr(::onc::network_config::kGUID).value_or(""));
   }
 
   const base::DictValue* GetWifiProps(const std::string& guid) {
@@ -962,13 +948,13 @@ class NetworkPolicyApplicationTest : public ash::LoginManagerTest {
 
   const std::string GetWifiStateFromShillClient(const std::string& guid) {
     const base::DictValue* wifi_properties = GetWifiProps(guid);
-    const std::string* wifi_state =
-        wifi_properties->FindString(shill::kStateProperty);
-    if (!wifi_state) {
-      ADD_FAILURE() << "Network has no WiFi state properties: " << guid;
-      return "";
-    }
-    return *wifi_state;
+    ASSIGN_OR_RETURN(std::string_view wifi_state,
+                     wifi_properties->FindStr(shill::kStateProperty), [&] {
+                       ADD_FAILURE()
+                           << "Network has no WiFi state properties: " << guid;
+                       return std::string();
+                     });
+    return std::string(wifi_state);
   }
 
   void AddPskWifiService(const std::string& service_path,
@@ -2973,11 +2959,10 @@ IN_PROC_BROWSER_TEST_F(NetworkPolicyApplicationEphemeralActionsEnabledTest,
     const base::DictValue* shill_properties =
         shill_service_client_test_->GetServiceProperties(*new_service_path);
     ASSERT_TRUE(shill_properties);
-    EXPECT_THAT(shill_properties->FindString(shill::kEapIdentityProperty),
-                IsNull());
+    EXPECT_FALSE(shill_properties->FindStr(shill::kEapIdentityProperty));
     // Also check some other property to see that it has not been wiped.
-    EXPECT_THAT(shill_properties->FindString(shill::kEapPhase2AuthProperty),
-                Pointee(Eq("auth=MSCHAPV2")));
+    EXPECT_EQ(shill_properties->FindStr(shill::kEapPhase2AuthProperty),
+              "auth=MSCHAPV2");
   }
 
   // Verify that the unmanaged wifi service has been wiped.
@@ -3006,8 +2991,7 @@ IN_PROC_BROWSER_TEST_F(NetworkPolicyApplicationEphemeralActionsEnabledTest,
     const base::DictValue* shill_properties =
         shill_service_client_test_->GetServiceProperties(*new_service_path);
     ASSERT_TRUE(shill_properties);
-    EXPECT_THAT(shill_properties->FindString(shill::kEapIdentityProperty),
-                IsNull());
+    EXPECT_FALSE(shill_properties->FindStr(shill::kEapIdentityProperty));
   }
 
   // Simulate user log-in
