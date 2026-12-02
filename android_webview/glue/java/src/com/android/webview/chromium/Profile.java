@@ -584,6 +584,9 @@ public class Profile {
                     "Cannot configure isolated sites for this profile anymore.");
         }
         Objects.requireNonNull(sites);
+        if (sites.isEmpty()) {
+            throw new IllegalArgumentException("At least one site must be provided.");
+        }
         browserContext.configureSiteIsolationPolicy(/* enablePartialSiteIsolation= */ false, sites);
     }
 
