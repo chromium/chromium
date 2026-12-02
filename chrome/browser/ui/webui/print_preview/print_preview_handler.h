@@ -258,9 +258,12 @@ class PrintPreviewHandler : public content::WebUIMessageHandler {
 
   // Called when an extension print job is completed.
   // |callback_id|: The javascript callback to run.
+  // `user_action`: The print action that initiated this job.
   // |error|: The returned print job error. Useful for reporting a specific
   //     error. None type implies no error.
-  void OnPrintResult(const std::string& callback_id, const base::Value& error);
+  void OnPrintResult(const std::string& callback_id,
+                     UserActionBuckets user_action,
+                     const base::Value& error);
 
 #if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
   // Called when enterprise policy returns a verdict.

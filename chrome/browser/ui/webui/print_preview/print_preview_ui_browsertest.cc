@@ -4,16 +4,23 @@
 
 #include "chrome/browser/ui/webui/print_preview/print_preview_ui.h"
 
+#include <vector>
+
+#include "base/callback_list.h"
+#include "base/functional/bind.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/run_until.h"
 #include "build/build_config.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/printing/print_preview_dialog_controller.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/task_manager/task_manager_browsertest_util.h"
 #include "chrome/browser/ui/browser_commands.h"
+#include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/dialogs/browser_dialogs.h"
+#include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/webui/print_preview/print_preview_metrics.h"
 #include "chrome/common/url_constants.h"
@@ -30,7 +37,10 @@
 #include "content/public/test/test_navigation_observer.h"
 #include "content/public/test/test_utils.h"
 #include "printing/buildflags/buildflags.h"
+#include "testing/gmock/include/gmock/gmock.h"
+#include "ui/base/interaction/element_tracker.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
+#include "ui/base/page_transition_types.h"
 #include "url/url_constants.h"
 
 #if BUILDFLAG(IS_WIN)
@@ -191,6 +201,144 @@ IN_PROC_BROWSER_TEST_F(PrintPreviewBrowserTest, PreviewStartedMetric) {
   histogram_tester.ExpectBucketCount(
       "PrintPreview.UserAction", printing::UserActionBuckets::kPreviewStarted,
       /*expected_count=*/1);
+}
+
+IN_PROC_BROWSER_TEST_F(PrintPreviewBrowserTest, CujEventsPrintInitiatedDedup) {
+  std::vector<ui::CustomElementEventType> events;
+  auto subscribe = [&](ui::CustomElementEventType event_type) {
+    return ui::ElementTracker::GetElementTracker()
+        ->AddCustomEventInAnyContextCallback(
+            event_type,
+            base::BindRepeating(
+                [](std::vector<ui::CustomElementEventType>* out,
+                   ui::CustomElementEventType type, ui::TrackedElement* el) {
+                  if (el->identifier() == kBrowserViewElementId) {
+                    out->push_back(type);
+                  }
+                },
+                &events, event_type));
+  };
+  base::CallbackListSubscription opened_sub =
+      subscribe(kPrintPreviewOpenedEventId);
+  base::CallbackListSubscription initiated_sub =
+      subscribe(kPrintPreviewPrintInitiatedEventId);
+  base::CallbackListSubscription cancelled_sub =
+      subscribe(kPrintPreviewCancelledEventId);
+
+  Print();
+  ASSERT_TRUE(base::test::RunUntil([&]() { return events.size() == 1u; }));
+  EXPECT_THAT(events, testing::ElementsAre(kPrintPreviewOpenedEventId));
+
+  content::WebContents* initiator =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(initiator);
+  auto* dialog_controller =
+      printing::PrintPreviewDialogController::GetInstance();
+  content::WebContents* preview_dialog =
+      dialog_controller->GetPrintPreviewForContents(initiator);
+  ASSERT_TRUE(preview_dialog);
+  auto* print_preview_ui = preview_dialog->GetWebUI()
+                               ->GetController()
+                               ->GetAs<printing::PrintPreviewUI>();
+  ASSERT_TRUE(print_preview_ui);
+
+  // Recording `kPrintInitiated` emits once and suppresses trailing Cancel on
+  // dialog teardown.
+  print_preview_ui->RecordCujOutcome(
+      printing::PrintPreviewUI::CujOutcome::kPrintInitiated);
+  EXPECT_THAT(events, testing::ElementsAre(kPrintPreviewOpenedEventId,
+                                           kPrintPreviewPrintInitiatedEventId));
+
+  print_preview_ui->OnClosePrintPreviewDialog();
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return dialog_controller->GetPrintPreviewForContents(initiator) == nullptr;
+  }));
+  EXPECT_THAT(events, testing::ElementsAre(kPrintPreviewOpenedEventId,
+                                           kPrintPreviewPrintInitiatedEventId));
+}
+
+IN_PROC_BROWSER_TEST_F(PrintPreviewBrowserTest,
+                       CujEventsCancelInitiatorClosedAndFiltering) {
+  std::vector<ui::CustomElementEventType> events;
+  auto subscribe = [&](ui::CustomElementEventType event_type) {
+    return ui::ElementTracker::GetElementTracker()
+        ->AddCustomEventInAnyContextCallback(
+            event_type,
+            base::BindRepeating(
+                [](std::vector<ui::CustomElementEventType>* out,
+                   ui::CustomElementEventType type, ui::TrackedElement* el) {
+                  if (el->identifier() == kBrowserViewElementId) {
+                    out->push_back(type);
+                  }
+                },
+                &events, event_type));
+  };
+  base::CallbackListSubscription opened_sub =
+      subscribe(kPrintPreviewOpenedEventId);
+  base::CallbackListSubscription cancelled_sub =
+      subscribe(kPrintPreviewCancelledEventId);
+  base::CallbackListSubscription initiator_closed_sub =
+      subscribe(kPrintPreviewInitiatorClosedEventId);
+
+  auto* dialog_controller =
+      printing::PrintPreviewDialogController::GetInstance();
+  auto open_preview_in = [&](BrowserWindowInterface* target_browser) {
+    content::TestNavigationObserver nav_observer(nullptr);
+    nav_observer.StartWatchingNewWebContents();
+    chrome::ExecuteCommand(target_browser, IDC_PRINT);
+    nav_observer.Wait();
+    nav_observer.StopWatchingNewWebContents();
+    content::WebContents* initiator =
+        target_browser->GetTabStripModel()->GetActiveWebContents();
+    content::WebContents* dialog =
+        dialog_controller->GetPrintPreviewForContents(initiator);
+    EXPECT_TRUE(dialog);
+    return dialog;
+  };
+
+  // Incognito profiles emit zero CUJ events.
+  BrowserWindowInterface* incognito_browser = CreateIncognitoBrowser();
+  ASSERT_TRUE(open_preview_in(incognito_browser));
+  CloseBrowserSynchronously(incognito_browser);
+  EXPECT_THAT(events, testing::IsEmpty());
+
+  // Closing the dialog without a prior outcome emits `kCancelled` from
+  // `~PrintPreviewUI()`.
+  content::WebContents* cancel_dialog = open_preview_in(browser());
+  ASSERT_TRUE(cancel_dialog);
+  ASSERT_TRUE(base::test::RunUntil([&]() { return events.size() == 1u; }));
+  cancel_dialog->GetWebUI()
+      ->GetController()
+      ->GetAs<printing::PrintPreviewUI>()
+      ->OnClosePrintPreviewDialog();
+  ASSERT_TRUE(base::test::RunUntil([&]() { return events.size() == 2u; }));
+  EXPECT_THAT(events, testing::ElementsAre(kPrintPreviewOpenedEventId,
+                                           kPrintPreviewCancelledEventId));
+
+  // Closing the initiator tab while the browser stays open emits
+  // `kInitiatorClosed`.
+  events.clear();
+  ASSERT_TRUE(
+      AddTabAtIndex(1, GURL(url::kAboutBlankURL), ui::PAGE_TRANSITION_TYPED));
+  browser()->GetTabStripModel()->ActivateTabAt(1);
+  ASSERT_TRUE(open_preview_in(browser()));
+  ASSERT_TRUE(base::test::RunUntil([&]() { return events.size() == 1u; }));
+  browser()->GetTabStripModel()->CloseWebContentsAt(
+      1, TabCloseTypes::CLOSE_USER_GESTURE);
+  ASSERT_TRUE(base::test::RunUntil([&]() { return events.size() == 2u; }));
+  EXPECT_THAT(events,
+              testing::ElementsAre(kPrintPreviewOpenedEventId,
+                                   kPrintPreviewInitiatorClosedEventId));
+
+  // Closing the entire browser window suppresses `kInitiatorClosed` /
+  // `kCancelled`.
+  events.clear();
+  BrowserWindowInterface* second_browser =
+      CreateBrowser(browser()->GetProfile());
+  ASSERT_TRUE(open_preview_in(second_browser));
+  ASSERT_TRUE(base::test::RunUntil([&]() { return events.size() == 1u; }));
+  CloseBrowserSynchronously(second_browser);
+  EXPECT_THAT(events, testing::ElementsAre(kPrintPreviewOpenedEventId));
 }
 
 }  // namespace

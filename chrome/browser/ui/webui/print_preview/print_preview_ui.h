@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "base/callback_list.h"
 #include "base/containers/span.h"
 #include "base/functional/callback_forward.h"
 #include "base/gtest_prod_util.h"
@@ -38,6 +39,7 @@
 #include "chrome/browser/printing/print_backend_service_manager.h"
 #endif
 
+class BrowserWindowInterface;
 class GURL;
 
 namespace base {
@@ -47,6 +49,7 @@ class RefCountedMemory;
 
 namespace content {
 class BrowserContext;
+class WebContents;
 }  // namespace content
 
 namespace printing {
@@ -69,6 +72,17 @@ class PrintPreviewUIConfig
 class PrintPreviewUI : public ConstrainedWebDialogUI,
                        public mojom::PrintPreviewUI {
  public:
+  // Outcomes for the Print Preview Critical User Journey. Recorded at most
+  // once per dialog instance.
+  enum class CujOutcome {
+    kPrintInitiated,
+    kCancelled,
+    kPreviewFailed,
+    kInitiatorClosed,
+    kSystemDialogFallback,
+    kPolicyBlocked,
+  };
+
   explicit PrintPreviewUI(content::WebUI* web_ui);
 
   PrintPreviewUI(const PrintPreviewUI&) = delete;
@@ -153,8 +167,8 @@ class PrintPreviewUI : public ConstrainedWebDialogUI,
   // with id = |request_id|.
   void OnPrintPreviewFailed(int request_id);
 
-  // Notified the Web UI that this print preview dialog's RenderProcess has been
-  // closed, which may occur for several reasons, e.g. tab closure or crash.
+  // Notifies the Web UI that this print preview dialog's renderer process
+  // exited unexpectedly (e.g., crash or OOM) while the dialog is still alive.
   void OnPrintPreviewDialogClosed();
 
   // Notifies the Web UI that initiator is closed, so we can disable all the
@@ -169,6 +183,15 @@ class PrintPreviewUI : public ConstrainedWebDialogUI,
 
   // Closes the print preview dialog.
   virtual void OnClosePrintPreviewDialog();
+
+  // Starts the Print Preview CUJ session for this dialog if `initiator` is in
+  // an eligible regular normal browser window and silent printing is disabled.
+  void MaybeStartCujSession(content::WebContents* initiator);
+
+  // Records the CUJ outcome for this dialog, emitting the corresponding
+  // ElementTracker custom event (if any) on the dialog's browser window and
+  // suppressing any subsequent outcomes for the same dialog.
+  virtual void RecordCujOutcome(CujOutcome outcome);
 
   // Allows tests to wait until the print preview dialog is loaded.
   class TestDelegate {
@@ -283,6 +306,10 @@ class PrintPreviewUI : public ConstrainedWebDialogUI,
   void UnregisterPrintBackendServiceManagerClient();
 #endif  // BUILDFLAG(ENABLE_OOP_PRINTING)
 
+  // Clears `cuj_browser_window_` when the cached browser window finishes
+  // closing.
+  void OnBrowserDidClose(BrowserWindowInterface* browser);
+
   WEB_UI_CONTROLLER_TYPE_DECL();
 
   base::TimeTicks initial_preview_start_time_;
@@ -327,6 +354,14 @@ class PrintPreviewUI : public ConstrainedWebDialogUI,
 
   // The printable area of the printed document pages.
   gfx::Rect printable_area_;
+
+  // Per-dialog Print Preview CUJ tracking state.
+  base::WeakPtr<content::WebContents> cuj_initiator_;
+  raw_ptr<BrowserWindowInterface> cuj_browser_window_ = nullptr;
+  base::CallbackListSubscription cuj_browser_did_close_subscription_;
+  bool cuj_session_initialized_ = false;
+  bool cuj_eligible_ = false;
+  bool cuj_outcome_emitted_ = false;
 
   mojo::AssociatedReceiver<mojom::PrintPreviewUI> receiver_{this};
 

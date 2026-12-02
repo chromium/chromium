@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/webui/print_preview/print_preview_ui.h"
 
 #include <algorithm>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -37,10 +38,16 @@
 #include "chrome/browser/printing/print_view_manager.h"
 #include "chrome/browser/printing/printer_query.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/browser_element_identifiers.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/browser_window/public/desktop_browser_window_capabilities.h"
 #include "chrome/browser/ui/chrome_pages.h"
+#include "chrome/browser/ui/interaction/browser_elements.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/webui/metrics_handler.h"
 #include "chrome/browser/ui/webui/plural_string_handler.h"
 #include "chrome/browser/ui/webui/print_preview/print_preview_handler.h"
+#include "chrome/browser/ui/webui/print_preview/print_preview_utils.h"
 #include "chrome/browser/ui/webui/theme_source.h"
 #include "chrome/common/buildflags.h"
 #include "chrome/common/pref_names.h"
@@ -49,11 +56,13 @@
 #include "chrome/grit/print_preview_resources.h"
 #include "chrome/grit/print_preview_resources_map.h"
 #include "components/device_event_log/device_event_log.h"
+#include "components/guest_view/browser/guest_view_base.h"
 #include "components/policy/core/common/management/management_service.h"
 #include "components/prefs/pref_service.h"
 #include "components/printing/browser/print_composite_client.h"
 #include "components/printing/browser/print_manager_utils.h"
 #include "components/strings/grit/components_strings.h"
+#include "components/tabs/public/tab_interface.h"
 #include "components/user_manager/user_manager.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/render_process_host.h"
@@ -70,6 +79,7 @@
 #include "printing/printing_utils.h"
 #include "services/network/public/mojom/content_security_policy.mojom.h"
 #include "ui/accessibility/ax_tree_update.h"
+#include "ui/base/interaction/element_tracker.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/webui/web_ui_util.h"
 #include "ui/gfx/geometry/rect.h"
@@ -435,6 +445,74 @@ bool IsValidMetafile(bool compositor_active,
   return has_valid_metafile;
 }
 
+BrowserWindowInterface* ResolveBrowserWindow(WebContents* initiator) {
+  if (!initiator) {
+    return nullptr;
+  }
+  WebContents* top_level = guest_view::GuestViewBase::GetTopLevelWebContents(
+      initiator->GetResponsibleWebContents());
+  if (!top_level) {
+    return nullptr;
+  }
+  if (auto* tab = tabs::TabInterface::MaybeGetFromContents(top_level)) {
+    return tab->GetBrowserWindowInterface();
+  }
+  return nullptr;
+}
+
+bool IsEligibleBrowserForCuj(BrowserWindowInterface* browser_window) {
+  if (!browser_window) {
+    return false;
+  }
+  Profile* profile = browser_window->GetProfile();
+  return profile && profile->IsRegularProfile() &&
+         browser_window->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL;
+}
+
+bool IsBrowserClosing(BrowserWindowInterface* browser_window) {
+  if (!browser_window || browser_window->IsDeleteScheduled()) {
+    return true;
+  }
+  if (TabStripModel* tab_strip_model = browser_window->GetTabStripModel();
+      tab_strip_model && tab_strip_model->closing_all()) {
+    return true;
+  }
+  if (DesktopBrowserWindowCapabilities* capabilities =
+          browser_window->capabilities();
+      capabilities && capabilities->IsAttemptingToCloseBrowser()) {
+    return true;
+  }
+  return false;
+}
+
+std::optional<ui::CustomElementEventType> OutcomeToCujEvent(
+    PrintPreviewUI::CujOutcome outcome) {
+  switch (outcome) {
+    case PrintPreviewUI::CujOutcome::kPrintInitiated:
+      return kPrintPreviewPrintInitiatedEventId;
+    case PrintPreviewUI::CujOutcome::kCancelled:
+      return kPrintPreviewCancelledEventId;
+    case PrintPreviewUI::CujOutcome::kPreviewFailed:
+      return kPrintPreviewFailedEventId;
+    case PrintPreviewUI::CujOutcome::kInitiatorClosed:
+      return kPrintPreviewInitiatorClosedEventId;
+    case PrintPreviewUI::CujOutcome::kSystemDialogFallback:
+    case PrintPreviewUI::CujOutcome::kPolicyBlocked:
+      return std::nullopt;
+  }
+}
+
+void EmitCujEventOnBrowser(BrowserWindowInterface* browser_window,
+                           ui::CustomElementEventType event_type) {
+  if (!IsEligibleBrowserForCuj(browser_window) ||
+      IsBrowserClosing(browser_window)) {
+    return;
+  }
+  if (auto* browser_elements = BrowserElements::From(browser_window)) {
+    browser_elements->NotifyEvent(kBrowserViewElementId, event_type);
+  }
+}
+
 }  // namespace
 
 PrintPreviewUIConfig::PrintPreviewUIConfig()
@@ -490,6 +568,17 @@ PrintPreviewUI::PrintPreviewUI(content::WebUI* web_ui)
 }
 
 PrintPreviewUI::~PrintPreviewUI() {
+  // Record `kCancelled` if the preview dialog is destroyed without a prior CUJ
+  // outcome (e.g., Esc / Cmd+. / WebUI `dialogClose(false)`), or
+  // `kInitiatorClosed` if its initiator is already destroyed or being
+  // destroyed.
+  if (cuj_eligible_ && !cuj_outcome_emitted_) {
+    const auto outcome = (!cuj_initiator_ || cuj_initiator_->IsBeingDestroyed())
+                             ? CujOutcome::kInitiatorClosed
+                             : CujOutcome::kCancelled;
+    RecordCujOutcome(outcome);
+  }
+
 #if BUILDFLAG(ENABLE_OOP_PRINTING)
   UnregisterPrintBackendServiceManagerClient();
 #endif
@@ -837,6 +926,10 @@ base::UnguessableToken PrintPreviewUI::GetIDForPrintPreviewUI() const {
 }
 
 void PrintPreviewUI::OnPrintPreviewDialogClosed() {
+  // Called from `PrintPreviewDialogController::RenderProcessGone()` while the
+  // dialog is alive (including during background printing, which also aborts),
+  // so record a failure.
+  RecordCujOutcome(CujOutcome::kPreviewFailed);
   WebContents* preview_dialog = web_ui()->GetWebContents();
   BackgroundPrintingManager* background_printing_manager =
       g_browser_process->background_printing_manager();
@@ -847,6 +940,7 @@ void PrintPreviewUI::OnPrintPreviewDialogClosed() {
 }
 
 void PrintPreviewUI::OnInitiatorClosed() {
+  RecordCujOutcome(CujOutcome::kInitiatorClosed);
   // Should only get here if the initiator was still tracked by the Print
   // Preview Dialog Controller, so the print job has not yet been sent.
   WebContents* preview_dialog = web_ui()->GetWebContents();
@@ -1003,6 +1097,62 @@ void PrintPreviewUI::OnClosePrintPreviewDialog() {
   }
   delegate->GetWebDialogDelegate()->OnDialogClosed(std::string());
   delegate->OnDialogCloseFromWebUI();
+}
+
+void PrintPreviewUI::MaybeStartCujSession(WebContents* initiator) {
+  if (cuj_session_initialized_) {
+    return;
+  }
+  cuj_session_initialized_ = true;
+
+  const bool silent_printing = g_browser_process &&
+                               g_browser_process->local_state() &&
+                               SilentPrintingEnabled();
+  BrowserWindowInterface* browser_window =
+      silent_printing ? nullptr : ResolveBrowserWindow(initiator);
+  if (!IsEligibleBrowserForCuj(browser_window) ||
+      IsBrowserClosing(browser_window)) {
+    return;
+  }
+
+  cuj_eligible_ = true;
+  cuj_initiator_ = initiator->GetWeakPtr();
+  cuj_browser_window_ = browser_window;
+  cuj_browser_did_close_subscription_ =
+      browser_window->RegisterBrowserDidClose(base::BindRepeating(
+          &PrintPreviewUI::OnBrowserDidClose, base::Unretained(this)));
+  EmitCujEventOnBrowser(browser_window, kPrintPreviewOpenedEventId);
+}
+
+void PrintPreviewUI::RecordCujOutcome(CujOutcome outcome) {
+  if (cuj_outcome_emitted_) {
+    return;
+  }
+  cuj_outcome_emitted_ = true;
+
+  if (!cuj_eligible_) {
+    return;
+  }
+
+  std::optional<ui::CustomElementEventType> event_type =
+      OutcomeToCujEvent(outcome);
+  if (!event_type.has_value()) {
+    return;
+  }
+
+  if (BrowserWindowInterface* current_window =
+          ResolveBrowserWindow(cuj_initiator_.get());
+      current_window && IsBrowserClosing(current_window)) {
+    return;
+  }
+  EmitCujEventOnBrowser(cuj_browser_window_.get(), *event_type);
+}
+
+void PrintPreviewUI::OnBrowserDidClose(BrowserWindowInterface* browser) {
+  if (cuj_browser_window_ == browser) {
+    cuj_browser_window_ = nullptr;
+    cuj_browser_did_close_subscription_ = {};
+  }
 }
 
 void PrintPreviewUI::SetOptionsFromDocument(

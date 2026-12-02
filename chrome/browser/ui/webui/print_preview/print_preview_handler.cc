@@ -610,6 +610,8 @@ void PrintPreviewHandler::HandleGetPreview(const base::ListValue& args) {
   RenderFrameHost* rfh = manager ? manager->print_preview_rfh() : nullptr;
   if (!rfh) {
     ReportUserActionHistogram(UserActionBuckets::kInitiatorClosed);
+    print_preview_ui()->RecordCujOutcome(
+        PrintPreviewUI::CujOutcome::kInitiatorClosed);
     print_preview_ui()->OnClosePrintPreviewDialog();
     return;
   }
@@ -691,6 +693,14 @@ void PrintPreviewHandler::HandleDoPrint(const base::ListValue& args) {
   }
   ReportUserActionHistogram(user_action);
 
+  // System dialog fallback on Windows is tracked via PrintPreview.UserAction
+  // only (not as CUJ completion or abandonment). Record it as the CUJ
+  // outcome so subsequent dialog teardown does not emit Cancel.
+  if (user_action == UserActionBuckets::kFallbackToAdvancedSettingsDialog) {
+    print_preview_ui()->RecordCujOutcome(
+        PrintPreviewUI::CujOutcome::kSystemDialogFallback);
+  }
+
 #if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
   std::string device_name = *settings.FindString(kSettingDeviceName);
 
@@ -740,7 +750,9 @@ void PrintPreviewHandler::OnVerdictByEnterprisePolicy(
     FinishHandleDoPrint(user_action, std::move(settings), std::move(data),
                         callback_id);
   } else {
-    OnPrintResult(callback_id, base::Value("NOT_ALLOWED"));
+    print_preview_ui()->RecordCujOutcome(
+        PrintPreviewUI::CujOutcome::kPolicyBlocked);
+    OnPrintResult(callback_id, user_action, base::Value("NOT_ALLOWED"));
   }
 }
 
@@ -756,10 +768,11 @@ void PrintPreviewHandler::FinishHandleDoPrint(
     const std::string& callback_id) {
   PrinterHandler* handler =
       GetPrinterHandler(GetPrinterTypeForUserAction(user_action));
-  handler->StartPrint(print_preview_ui()->initiator_title(),
-                      std::move(settings), std::move(data),
-                      base::BindOnce(&PrintPreviewHandler::OnPrintResult,
-                                     weak_factory_.GetWeakPtr(), callback_id));
+  handler->StartPrint(
+      print_preview_ui()->initiator_title(), std::move(settings),
+      std::move(data),
+      base::BindOnce(&PrintPreviewHandler::OnPrintResult,
+                     weak_factory_.GetWeakPtr(), callback_id, user_action));
 }
 
 void PrintPreviewHandler::HandleHidePreview(const base::ListValue& /*args*/) {
@@ -793,6 +806,8 @@ void PrintPreviewHandler::HandleShowSystemDialog(
     const base::ListValue& /*args*/) {
   ReportUserActionHistogram(
       UserActionBuckets::kFallbackToAdvancedSettingsDialog);
+  print_preview_ui()->RecordCujOutcome(
+      PrintPreviewUI::CujOutcome::kSystemDialogFallback);
 
   WebContents* initiator = GetInitiator();
   if (!initiator) {
@@ -815,6 +830,7 @@ void PrintPreviewHandler::HandleShowSystemDialog(
 void PrintPreviewHandler::HandleClosePreviewDialog(
     const base::ListValue& /*args*/) {
   ReportUserActionHistogram(UserActionBuckets::kCancel);
+  print_preview_ui()->RecordCujOutcome(PrintPreviewUI::CujOutcome::kCancelled);
 }
 
 void PrintPreviewHandler::GetLocaleInformation(base::DictValue* settings) {
@@ -853,6 +869,7 @@ void PrintPreviewHandler::HandleGetInitialSettings(
   CHECK(!callback_id.empty());
 
   AllowJavascript();
+  print_preview_ui()->MaybeStartCujSession(GetInitiator());
 
   PrinterHandler* handler = GetPrinterHandler(mojom::PrinterType::kLocal);
   base::OnceCallback<void(base::DictValue, const std::string&)> cb =
@@ -1002,6 +1019,8 @@ void PrintPreviewHandler::OnPrintPreviewFailed(int request_id) {
   if (!reported_failed_preview_) {
     reported_failed_preview_ = true;
     ReportUserActionHistogram(UserActionBuckets::kPreviewFailed);
+    print_preview_ui()->RecordCujOutcome(
+        PrintPreviewUI::CujOutcome::kPreviewFailed);
   }
 
   // Keep track of failures.
@@ -1165,8 +1184,21 @@ void PrintPreviewHandler::OnGetPrintersDone(const std::string& callback_id,
 }
 
 void PrintPreviewHandler::OnPrintResult(const std::string& callback_id,
+                                        UserActionBuckets user_action,
                                         const base::Value& error) {
   if (error.is_none()) {
+    switch (user_action) {
+      case UserActionBuckets::kPrintToPrinter:
+      case UserActionBuckets::kPrintWithExtension:
+      case UserActionBuckets::kOpenInMacPreview:
+      case UserActionBuckets::kPrintToPdf:
+      case UserActionBuckets::kPrintToGoogleDriveCros:
+        print_preview_ui()->RecordCujOutcome(
+            PrintPreviewUI::CujOutcome::kPrintInitiated);
+        break;
+      default:
+        break;
+    }
     ResolveJavascriptCallback(base::Value(callback_id), error);
   } else {
     RejectJavascriptCallback(base::Value(callback_id), error);
