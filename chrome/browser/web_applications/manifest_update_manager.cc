@@ -122,6 +122,11 @@ void ManifestUpdateManager::OnManifestSeenOnPrimaryPage(
         manifest.migrate_to()->install_url, base::DoNothing());
   }
 
+  if (!provider_->registrar_unsafe().AppMatches(
+          app_id, WebAppFilter::IsAppEligibleForManifestUpdate())) {
+    return;
+  }
+
   TriggerManifestUpdateProcess(web_contents, app_id);
 }
 
