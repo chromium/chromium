@@ -15,6 +15,7 @@
 #container {
   align-items: center;
   display: flex;
+  min-width: 0;
 }
 
 #indicator-chip {

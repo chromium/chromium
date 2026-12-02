@@ -63,7 +63,9 @@ permission-dashboard {
 }
 
 :host([is-side-panel-rearchitecture-enabled]) permission-dashboard {
+  flex: 0 1 auto;
   margin-inline-end: 12px;
+  min-width: 0;
 }
 
 permission-dashboard[hidden] {
@@ -155,6 +157,16 @@ permission-dashboard[hidden] {
   display: block;
 }
 
+@media (prefers-color-scheme: light) {
+  :host([is-side-panel-rearchitecture-enabled]) permission-dashboard {
+    --color-omnibox-chip-background: var(--color-sys-omnibox-container);
+    --color-omnibox-chip-blocked-activity-indicator-background:
+        var(--color-sys-omnibox-container);
+    --color-omnibox-chip-on-system-blocked-activity-indicator-background:
+        var(--color-sys-omnibox-container);
+  }
+}
+
 @media (prefers-color-scheme: dark) {
   :host([is-side-panel-rearchitecture-enabled])
       .top-toolbar-logo-button.clickable {
@@ -173,7 +185,7 @@ permission-dashboard[hidden] {
 
 .top-toolbar-action-buttons {
   align-items: center;
-  flex: 0;
+  flex: 0 0 auto;
   display: flex;
   flex-direction: row;
 }
