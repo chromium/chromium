@@ -53,7 +53,8 @@ class PrerenderBrowserAgent final
   //
   // Unless `policy` is `kNoDelay` the pre-rendering is only started after
   // a short delay, to prevent unnecessary pre-rendering while the user is
-  // typing.
+  // typing. When `policy` is `kNoDelay` and a matching pre-cloned WebState is
+  // ready, pre-rendering starts synchronously.
   void StartPrerender(const GURL& url,
                       const web::Referrer& referrer,
                       ui::PageTransition transition,
@@ -113,6 +114,9 @@ class PrerenderBrowserAgent final
   // Returns whether `url` is already pre-rendered or there is a scheduled
   // request to pre-render it.
   bool IsPrerenderdOrScheduled(const GURL& url) const;
+
+  // Returns whether a pre-cloned WebState is ready for `active_web_state`.
+  bool HasPreclonedWebStateFor(web::WebState* active_web_state) const;
 
   // Starts the pending request.
   void StartPendingRequest();
@@ -175,7 +179,6 @@ class PrerenderBrowserAgent final
   std::unique_ptr<web::WebState> precloned_web_state_;
   base::WeakPtr<web::WebState> precloned_source_web_state_;
   std::unique_ptr<Delegate> precloned_web_state_delegate_;
-  std::unique_ptr<Observer> precloned_web_state_observer_;
   std::unique_ptr<PolicyDecider> precloned_policy_decider_;
 
   // Pre-clones the active WebState in advance to speed up prerendering.

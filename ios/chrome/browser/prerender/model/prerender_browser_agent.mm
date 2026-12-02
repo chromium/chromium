@@ -41,6 +41,7 @@
 #import "ios/chrome/browser/supervised_user/model/supervised_user_capabilities.h"
 #import "ios/chrome/browser/tabs/model/tab_helper_util.h"
 #import "ios/chrome/browser/web/model/load_timing_tab_helper.h"
+#import "ios/web/public/navigation/navigation_context.h"
 #import "ios/web/public/navigation/navigation_manager.h"
 #import "ios/web/public/navigation/web_state_policy_decider.h"
 #import "ios/web/public/ui/java_script_dialog_presenter.h"
@@ -281,6 +282,11 @@ class PrerenderBrowserAgent::Delegate final
 };
 
 // WebStateObserver used by PrerenderBrowserAgent.
+// Attached right before LoadURLWithParams(), but WebState::Clone() restores
+// the cloned tab asynchronously as a renderer-initiated navigation whose
+// callbacks may still arrive after attachment (including DidFinishNavigation
+// or PageLoaded arriving before DidStartNavigation). Ignore callbacks until
+// a browser-initiated, non-same-document navigation starts and commits.
 class PrerenderBrowserAgent::Observer final : public web::WebStateObserver {
  public:
   Observer(web::WebState* web_state, PrerenderBrowserAgent* agent)
@@ -291,9 +297,6 @@ class PrerenderBrowserAgent::Observer final : public web::WebStateObserver {
   }
 
   ~Observer() final { web_state_->RemoveObserver(this); }
-
-  // Resets the start time when pre-rendering starts for a pre-cloned WebState.
-  void ResetStartTime() { start_time_ = base::TimeTicks::Now(); }
 
   // Returns whether the load was successfully completed.
   bool load_completed() const { return load_completed_; }
@@ -321,8 +324,26 @@ class PrerenderBrowserAgent::Observer final : public web::WebStateObserver {
   }
 
   // web::WebStateObserver implementation.
+  void DidStartNavigation(web::WebState* web_state,
+                          web::NavigationContext* context) final {
+    if (!navigation_started_ && context && !context->IsRendererInitiated() &&
+        !context->IsSameDocument()) {
+      navigation_started_ = true;
+    }
+  }
+
   void DidFinishNavigation(web::WebState* web_state,
                            web::NavigationContext* context) final {
+    if (!navigation_started_ || !context || !context->HasCommitted() ||
+        context->IsSameDocument()) {
+      return;
+    }
+    if (!navigation_committed_) {
+      if (context->IsRendererInitiated()) {
+        return;
+      }
+      navigation_committed_ = true;
+    }
     if (ShouldCancelPrerenderForMimeType(web_state_->GetContentsMimeType())) {
       agent_->ScheduleCancelPrerender();
     }
@@ -330,6 +351,9 @@ class PrerenderBrowserAgent::Observer final : public web::WebStateObserver {
 
   void PageLoaded(web::WebState* web_state,
                   web::PageLoadCompletionStatus status) final {
+    if (!navigation_committed_) {
+      return;
+    }
     if (ShouldCancelPrerenderForMimeType(web_state_->GetContentsMimeType())) {
       agent_->ScheduleCancelPrerender();
       return;
@@ -345,6 +369,8 @@ class PrerenderBrowserAgent::Observer final : public web::WebStateObserver {
 
   base::TimeTicks start_time_;
   base::TimeDelta time_saved_;
+  bool navigation_started_ = false;
+  bool navigation_committed_ = false;
   bool load_completed_ = false;
 };
 
@@ -470,6 +496,12 @@ void PrerenderBrowserAgent::StartPrerender(const GURL& url,
 
   scheduled_request_ = std::make_unique<Request<base::WeakPtr<web::WebState>>>(
       web_state->GetWeakPtr(), RequestInfos(url, referrer, transition));
+  if (policy == PrerenderPolicy::kNoDelay &&
+      HasPreclonedWebStateFor(web_state)) {
+    timer_.Stop();
+    StartPendingRequest();
+    return;
+  }
   timer_.Start(FROM_HERE, DelayForPolicy(policy),
                base::BindOnce(&PrerenderBrowserAgent::StartPendingRequest,
                               weak_ptr_factory_.GetWeakPtr()));
@@ -592,7 +624,6 @@ void PrerenderBrowserAgent::ClearPreclonedWebState() {
     crash_report_helper::StopMonitoringURLsForPreloadWebState(
         precloned_web_state_.get());
     precloned_web_state_delegate_.reset();
-    precloned_web_state_observer_.reset();
     precloned_policy_decider_.reset();
     precloned_web_state_.reset();
   }
@@ -607,8 +638,6 @@ std::unique_ptr<web::WebState> PrerenderBrowserAgent::GetWebStateToUse() {
   std::unique_ptr<web::WebState> web_state;
   if (precloned_web_state_) {
     web_state_delegate_ = std::move(precloned_web_state_delegate_);
-    web_state_observer_ = std::move(precloned_web_state_observer_);
-    web_state_observer_->ResetStartTime();
     policy_decider_ = std::move(precloned_policy_decider_);
     precloned_source_web_state_.reset();
     web_state = std::move(precloned_web_state_);
@@ -638,13 +667,10 @@ std::unique_ptr<web::WebState> PrerenderBrowserAgent::CreateWebState(
     precloned_source_web_state_ = active_web_state->GetWeakPtr();
     precloned_web_state_delegate_ =
         std::make_unique<Delegate>(web_state.get(), this);
-    precloned_web_state_observer_ =
-        std::make_unique<Observer>(web_state.get(), this);
     precloned_policy_decider_ =
         std::make_unique<PolicyDecider>(web_state.get(), this);
   } else {
     web_state_delegate_ = std::make_unique<Delegate>(web_state.get(), this);
-    web_state_observer_ = std::make_unique<Observer>(web_state.get(), this);
     policy_decider_ = std::make_unique<PolicyDecider>(web_state.get(), this);
   }
 
@@ -712,6 +738,13 @@ bool PrerenderBrowserAgent::IsPrerenderdOrScheduled(const GURL& url) const {
   return false;
 }
 
+bool PrerenderBrowserAgent::HasPreclonedWebStateFor(
+    web::WebState* active_web_state) const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  return active_web_state && precloned_web_state_ &&
+         precloned_source_web_state_.get() == active_web_state;
+}
+
 void PrerenderBrowserAgent::StartPendingRequest() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(scheduled_request_);
@@ -757,6 +790,11 @@ void PrerenderBrowserAgent::StartPendingRequest() {
 
   web_state->SetWebUsageEnabled(true);
   web_state->SetKeepRenderProcessAlive(true);
+
+  // Attach the observer only when starting the prerender load so that restore
+  // events on a pre-cloned WebState do not corrupt prerender load metrics or
+  // cancel an active prerender.
+  web_state_observer_ = std::make_unique<Observer>(web_state, this);
 
   // LoadIfNecessary() is needed because the view is not created (but needed)
   // when loading the page. TODO(crbug.com/41309809): remove this call.
