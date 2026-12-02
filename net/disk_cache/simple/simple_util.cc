@@ -6,19 +6,20 @@
 
 #include <string.h>
 
+#include <array>
 #include <limits>
 #include <string_view>
 
 #include "base/check_op.h"
 #include "base/files/file_util.h"
 #include "base/format_macros.h"
-#include "base/hash/sha1.h"
 #include "base/numerics/byte_conversions.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
 #include "base/threading/thread_restrictions.h"
 #include "base/time/time.h"
+#include "crypto/obsolete/sha1.h"
 #include "net/disk_cache/simple/simple_entry_format.h"
 #include "third_party/zlib/zlib.h"
 
@@ -52,8 +53,14 @@ bool GetEntryHashKeyFromHexString(std::string_view hash_key,
   return base::HexStringToUInt64(hash_key, hash_key_out);
 }
 
+std::array<uint8_t, crypto::obsolete::kSha1Size> Sha1ForEntryHashKey(
+    std::string_view key) {
+  return crypto::obsolete::Sha1::Hash(key);
+}
+
 uint64_t GetEntryHashKey(const std::string& key) {
-  base::SHA1Digest sha_hash = base::SHA1Hash(base::as_byte_span(key));
+  const std::array<uint8_t, crypto::obsolete::kSha1Size> sha_hash =
+      Sha1ForEntryHashKey(key);
   return base::U64FromLittleEndian(base::span(sha_hash).first<8u>());
 }
 

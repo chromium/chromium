@@ -62,6 +62,11 @@ namespace crx_file::id_util {
 std::string HashedIdInHex(std::string_view id);
 }  // namespace crx_file::id_util
 
+namespace disk_cache::simple_util {
+std::array<uint8_t, crypto::obsolete::kSha1Size> Sha1ForEntryHashKey(
+    std::string_view key);
+}  // namespace disk_cache::simple_util
+
 namespace image_fetcher {
 std::string HashUrlToKeyForImageCache(std::string_view input);
 }  // namespace image_fetcher
@@ -149,6 +154,8 @@ class CRYPTO_EXPORT Sha1 {
   friend uint64_t autofill::StrToHash64Bit(std::string_view str);
   friend std::string component_updater::HashUsername(std::string_view username);
   friend std::string crx_file::id_util::HashedIdInHex(std::string_view id);
+  friend std::array<uint8_t, crypto::obsolete::kSha1Size>
+  disk_cache::simple_util::Sha1ForEntryHashKey(std::string_view key);
   friend std::string image_fetcher::HashUrlToKeyForImageCache(
       std::string_view input);
   friend std::string net::ComputeSecWebSocketAccept(std::string_view key);
