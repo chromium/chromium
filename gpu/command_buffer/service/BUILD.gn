@@ -463,11 +463,16 @@ target(link_target_type, "gles2_sources") {
         "shared_image/external_vk_image_backing_factory.h",
         "shared_image/external_vk_image_gl_representation.cc",
         "shared_image/external_vk_image_gl_representation.h",
-        "shared_image/external_vk_image_overlay_representation.cc",
-        "shared_image/external_vk_image_overlay_representation.h",
         "shared_image/external_vk_image_skia_representation.cc",
         "shared_image/external_vk_image_skia_representation.h",
       ]
+
+      if (is_fuchsia) {
+        sources += [
+          "shared_image/external_vk_image_overlay_representation.cc",
+          "shared_image/external_vk_image_overlay_representation.h",
+        ]
+      }
     }
 
     if (use_ozone) {

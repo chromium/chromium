@@ -18,7 +18,6 @@
 #include "gpu/command_buffer/service/shared_context_state.h"
 #include "gpu/command_buffer/service/shared_image/compound_image_backing.h"
 #include "gpu/command_buffer/service/shared_image/external_vk_image_gl_representation.h"
-#include "gpu/command_buffer/service/shared_image/external_vk_image_overlay_representation.h"
 #include "gpu/command_buffer/service/shared_image/external_vk_image_skia_representation.h"
 #include "gpu/command_buffer/service/shared_image/gl_texture_holder.h"
 #include "gpu/command_buffer/service/shared_image/shared_image_format_service_utils.h"
@@ -61,6 +60,7 @@
 #endif
 
 #if BUILDFLAG(IS_FUCHSIA)
+#include "gpu/command_buffer/service/shared_image/external_vk_image_overlay_representation.h"
 #include "gpu/vulkan/fuchsia/vulkan_fuchsia_ext.h"
 #endif
 
@@ -972,8 +972,12 @@ ExternalVkImageBacking::ProduceSkiaGanesh(
 std::unique_ptr<OverlayImageRepresentation>
 ExternalVkImageBacking::ProduceOverlay(SharedImageManager* manager,
                                        MemoryTypeTracker* tracker) {
+#if BUILDFLAG(IS_FUCHSIA)
   return std::make_unique<ExternalVkImageOverlayImageRepresentation>(
       manager, this, tracker);
+#else
+  return nullptr;
+#endif
 }
 
 bool ExternalVkImageBacking::UploadToVkImage(
