@@ -1126,6 +1126,8 @@ should be able to be added at any place in this file.
   <variant name=".IndigoDeleteError"
       summary="Indigo delete uploaded photo error"/>
   <variant name=".IndigoInvokeError" summary="Indigo invocation error"/>
+  <variant name=".IndigoWebAndAppActivityOff"
+      summary="Indigo Web &amp; App Activity off"/>
   <variant name=".MultistepFilterSuggestion" summary="Filter suggested"/>
   <variant name=".SendTabToSelfFailure"
       summary="Send Tab To Self failed to send"/>

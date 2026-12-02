@@ -148,6 +148,8 @@ std::string_view GetToastName(ToastId toast_id) {
       return "ContextualTasksCitationNotFound";
     case ToastId::kTtcSafetyBlockedError:
       return "TtcSafetyBlockedError";
+    case ToastId::kIndigoWebAndAppActivityOff:
+      return "IndigoWebAndAppActivityOff";
   }
 
   NOTREACHED();

@@ -1305,6 +1305,9 @@ const base::FeatureParam<std::string> kIndigoOnboardingUrl{
     &kIndigo, "indigo_onboarding_url", ""};
 const base::FeatureParam<std::string> kIndigoSavedUrl{
     &kIndigo, "indigo_saved_url", "about:blank"};
+const base::FeatureParam<std::string> kIndigoWebAndAppActivityUrl{
+    &kIndigo, "indigo_web_and_app_activity_url",
+    "https://myactivity.google.com/personalization/settings/waa"};
 const base::FeatureParam<std::string> kIndigoScopes{
     &kIndigo, "indigo_scopes",
     "https://www.googleapis.com/auth/userinfo.email"};

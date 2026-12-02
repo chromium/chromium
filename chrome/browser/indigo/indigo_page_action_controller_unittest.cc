@@ -21,6 +21,7 @@
 #include "base/test/metrics/user_action_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
+#include "base/types/expected.h"
 #include "build/build_config.h"
 #include "chrome/browser/component_updater/indigo_component_installer.h"
 #include "chrome/browser/contextual_cueing/cue_target.h"
@@ -60,6 +61,9 @@
 #include "chrome/browser/ui/page_action/test_support/fake_tab_interface.h"
 #include "chrome/browser/ui/page_action/test_support/mock_page_action_controller.h"
 #include "chrome/browser/ui/side_panel/mock_side_panel_ui.h"
+#include "chrome/browser/ui/toasts/api/toast_id.h"
+#include "chrome/browser/ui/toasts/test/mock_toast_controller.h"
+#include "chrome/browser/ui/toasts/toast_controller.h"
 #include "chrome/browser/ui/views/chrome_layout_provider.h"
 #include "chrome/browser/user_education/user_education_service.h"
 #include "chrome/browser/user_education/user_education_service_factory.h"
@@ -1826,6 +1830,78 @@ TEST_P(IndigoPageActionControllerTest, InvokeActionErrorToastDoesNotOpenGlic) {
   EXPECT_CALL(*page_action_controller_, ShowAnchoredMessage(_, _)).Times(0);
 
   controller_->InvokeAction(EntryPoint::kErrorToast);
+}
+
+TEST_P(IndigoPageActionControllerTest,
+       ServiceNotSupportedShowsWebAndAppActivityToast) {
+  CreateController();
+  testing::StrictMock<MockToastController> toast_controller(
+      &mock_browser_window_interface_);
+  EXPECT_CALL(toast_controller, MaybeShowToast(testing::Field(
+                                    &ToastParams::toast_id,
+                                    ToastId::kIndigoWebAndAppActivityOff)))
+      .Times(2);
+  EXPECT_CALL(*mock_glic_keyed_service_, InvokeWithAutoSubmit(_, _)).Times(0);
+  base::HistogramTester histogram_tester;
+
+  CombinedEligibility eligibility;
+  eligibility.local_eligibility = LocalEligibility::kEligible;
+  eligibility.remote_eligibility = RemoteEligibility{
+      .is_service_supported_for_account = false, .has_user_image = true};
+  eligibility.has_onboarded_pref = true;
+  IndigoPageActionController::TestApi(controller_.get())
+      .CheckEligibilityForOnboarding(
+          base::TimeTicks::Now(),
+          IndigoTransformationTriggerSource::kPageAction, eligibility);
+
+  // Not onboarded yet: shows the toast instead of onboarding.
+  eligibility.remote_eligibility = RemoteEligibility{
+      .is_service_supported_for_account = false, .has_user_image = false};
+  eligibility.has_onboarded_pref = false;
+  IndigoPageActionController::TestApi(controller_.get())
+      .CheckEligibilityForOnboarding(
+          base::TimeTicks::Now(),
+          IndigoTransformationTriggerSource::kPageAction, eligibility);
+
+  histogram_tester.ExpectUniqueSample(
+      "Indigo.Transformation.Result",
+      IndigoTransformationResult::kServiceNotSupported, 2);
+}
+
+TEST_P(IndigoPageActionControllerTest,
+       OtherCannotGenerateReasonsDoNotShowWebAndAppActivityToast) {
+  CreateController();
+  // Fails on any `MaybeShowToast()` call.
+  testing::StrictMock<MockToastController> toast_controller(
+      &mock_browser_window_interface_);
+  base::HistogramTester histogram_tester;
+
+  // Locally ineligible, even though the account is also unsupported.
+  CombinedEligibility eligibility;
+  eligibility.local_eligibility = LocalEligibility::kCountryNotAllowed;
+  eligibility.remote_eligibility = RemoteEligibility{
+      .is_service_supported_for_account = false, .has_user_image = true};
+  eligibility.has_onboarded_pref = true;
+  IndigoPageActionController::TestApi(controller_.get())
+      .CheckEligibilityForOnboarding(
+          base::TimeTicks::Now(),
+          IndigoTransformationTriggerSource::kPageAction, eligibility);
+
+  // Remote eligibility is unavailable.
+  eligibility.local_eligibility = LocalEligibility::kEligible;
+  eligibility.remote_eligibility = base::unexpected("error");
+  IndigoPageActionController::TestApi(controller_.get())
+      .CheckEligibilityForOnboarding(
+          base::TimeTicks::Now(),
+          IndigoTransformationTriggerSource::kPageAction, eligibility);
+
+  histogram_tester.ExpectBucketCount(
+      "Indigo.Transformation.Result",
+      IndigoTransformationResult::kCountryNotAllowed, 1);
+  histogram_tester.ExpectBucketCount(
+      "Indigo.Transformation.Result",
+      IndigoTransformationResult::kRemoteStatusMissing, 1);
+  histogram_tester.ExpectTotalCount("Indigo.Transformation.Result", 2);
 }
 
 TEST_P(IndigoPageActionControllerTest, DelayAgentInvokeUntilGlicPanelOpened) {

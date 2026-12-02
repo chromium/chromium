@@ -57,6 +57,8 @@ found in the LICENSE file.
   <variant name="IndigoDeleteSuccess"
       summary="Indigo delete uploaded photo success"/>
   <variant name="IndigoInvokeError" summary="Indigo invocation error"/>
+  <variant name="IndigoWebAndAppActivityOff"
+      summary="Indigo Web &amp; App Activity off"/>
   <variant name="LinkCopied" summary="link copied"/>
   <variant name="LinkToHighlightCopied" summary="link to highlight"/>
   <variant name="MultistepFilterSuggestion" summary="filter suggestion"/>

@@ -184,6 +184,12 @@
       <message name="IDS_INDIGO_INVOKE_ERROR_TOAST_TRY_AGAIN_BUTTON" desc="Text for the try again button on the Indigo invocation error toast notification." translateable="false">
         Try again
       </message>
+      <message name="IDS_INDIGO_WEB_AND_APP_ACTIVITY_TOAST_BODY" desc="Text on a toast notification that is shown when Indigo can't generate an image because Web &amp; App Activity is off for the user's account." translateable="false">
+        To continue, turn on Web &amp; App Activity
+      </message>
+      <message name="IDS_INDIGO_WEB_AND_APP_ACTIVITY_TOAST_MANAGE_BUTTON" desc="Text for the button on the Indigo Web &amp; App Activity toast notification that opens the Web &amp; App Activity controls page." translateable="false">
+        Manage
+      </message>
 
       <!-- Delete Uploaded Photo Toasts -->
       <message name="IDS_INDIGO_DELETE_SUCCESS_TOAST_BODY" desc="Text on a toast notification that is shown when the uploaded photo is successfully deleted." translateable="false">

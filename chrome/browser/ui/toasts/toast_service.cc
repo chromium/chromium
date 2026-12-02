@@ -58,6 +58,7 @@
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/menus/simple_menu_model.h"
+#include "url/gurl.h"
 
 #if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
 #include "chrome/browser/enterprise/connectors/analysis/copy_warning_delegate_tracker.h"
@@ -656,6 +657,21 @@ void ToastService::RegisterToasts() {
         ToastSpecification::Builder(
             features::IsRoundedIconsEnabled() ? kCheckSmallIcon : kCheckOldIcon,
             IDS_INDIGO_DELETE_SUCCESS_TOAST_BODY)
+            .Build());
+    toast_registry_->RegisterToast(
+        ToastId::kIndigoWebAndAppActivityOff,
+        ToastSpecification::Builder(features::IsRoundedIconsEnabled()
+                                        ? vector_icons::kErrorIcon
+                                        : vector_icons::kErrorOutlineOldIcon,
+                                    IDS_INDIGO_WEB_AND_APP_ACTIVITY_TOAST_BODY)
+            .AddActionButton(
+                IDS_INDIGO_WEB_AND_APP_ACTIVITY_TOAST_MANAGE_BUTTON,
+                base::BindRepeating([](BrowserWindowInterface* window) {
+                  window->OpenGURL(
+                      GURL(features::kIndigoWebAndAppActivityUrl.Get()),
+                      ui::mojom::WindowOpenDisposition::kNewForegroundTab);
+                }))
+            .AddCloseButton()
             .Build());
   }
 
