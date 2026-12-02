@@ -5,32 +5,32 @@
 import 'chrome://resources/cr_elements/policy/cr_tooltip_icon.js';
 import 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import 'chrome://resources/cr_elements/cr_tooltip/cr_tooltip.js';
-import 'chrome://resources/cr_elements/cr_shared_style.css.js';
-import '../settings_shared.css.js';
+import '../icons.html.js';
 import '../site_favicon.js';
 import '../i18n_setup.js';
 
 import type {CrTooltipElement} from 'chrome://resources/cr_elements/cr_tooltip/cr_tooltip.js';
-import {I18nMixin} from 'chrome://resources/cr_elements/i18n_mixin.js';
+import {I18nMixinLit} from 'chrome://resources/cr_elements/i18n_mixin_lit.js';
 import type {CrTooltipIconElement} from 'chrome://resources/cr_elements/policy/cr_tooltip_icon.js';
+import {WebUiListenerMixinLit} from 'chrome://resources/cr_elements/web_ui_listener_mixin_lit.js';
 import {assert} from 'chrome://resources/js/assert.js';
 import {focusWithoutInk} from 'chrome://resources/js/focus_without_ink.js';
-import type {DomRepeatEvent} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
-import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
+import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import type {FocusConfig} from '../focus_config.js';
 import {routes} from '../route.js';
 import type {Route} from '../router.js';
-import {RouteObserverMixin, Router} from '../router.js';
-import type {ContentSettingsTypes} from '../site_settings/constants.js';
-import {AllSitesAction2, ContentSetting, SiteSettingSource} from '../site_settings/constants.js';
-import type {RawSiteException, RecentSitePermissions} from '../site_settings/site_settings_browser_proxy.js';
-import {SiteSettingsMixin} from '../site_settings/site_settings_mixin.js';
-import {getLocalizationStringForContentType} from '../site_settings/site_settings_util.js';
-import {TooltipMixin} from '../tooltip_mixin.js';
-import {WebUiListenerMixin} from '../web_ui_listener_mixin.js';
+import {RouteObserverMixinLit, Router} from '../router.js';
+import {TooltipMixinLit} from '../tooltip_mixin_lit.js';
 
-import {getTemplate} from './recent_site_permissions.html.js';
+import type {ContentSettingsTypes} from './constants.js';
+import {AllSitesAction2, ContentSetting, SiteSettingSource} from './constants.js';
+import {getCss} from './recent_site_permissions.css.js';
+import {getHtml} from './recent_site_permissions.html.js';
+import type {RawSiteException, RecentSitePermissions} from './site_settings_browser_proxy.js';
+import {SiteSettingsMixinLit} from './site_settings_mixin_lit.js';
+import {getLocalizationStringForContentType} from './site_settings_util.js';
 
 export interface SettingsRecentSitePermissionsElement {
   $: {
@@ -38,9 +38,11 @@ export interface SettingsRecentSitePermissionsElement {
   };
 }
 
+export type RecentSitePermissionsElement = SettingsRecentSitePermissionsElement;
+
 const SettingsRecentSitePermissionsElementBase =
-    TooltipMixin(RouteObserverMixin(
-        SiteSettingsMixin(WebUiListenerMixin(I18nMixin(PolymerElement)))));
+    TooltipMixinLit(RouteObserverMixinLit(SiteSettingsMixinLit(
+        WebUiListenerMixinLit(I18nMixinLit(CrLitElement)))));
 
 export class SettingsRecentSitePermissionsElement extends
     SettingsRecentSitePermissionsElementBase {
@@ -48,46 +50,71 @@ export class SettingsRecentSitePermissionsElement extends
     return 'settings-recent-site-permissions';
   }
 
-  static get template() {
-    return getTemplate();
+  static override get styles() {
+    return getCss();
   }
 
-  static get properties() {
+  override render() {
+    return getHtml.bind(this)();
+  }
+
+  static override get properties() {
     return {
       noRecentPermissions: {
         type: Boolean,
-        computed: 'computeNoRecentPermissions_(recentSitePermissionsList_)',
         notify: true,
       },
-
-      shouldFocusAfterPopulation_: Boolean,
 
       /**
        * List of recent site permissions grouped by source.
        */
-      recentSitePermissionsList_: {
-        type: Array,
-        value: () => [],
-      },
+      recentSitePermissionsList_: {type: Array},
     };
   }
 
-  declare noRecentPermissions: boolean;
-  declare private shouldFocusAfterPopulation_: boolean;
-  declare private recentSitePermissionsList_: RecentSitePermissions[];
+  accessor noRecentPermissions: boolean = true;
+  protected accessor recentSitePermissionsList_: RecentSitePermissions[] = [];
+
+  private shouldFocusAfterPopulation_: boolean = false;
+  /**
+   * When navigating to a site details sub-page, |lastSelected_| holds the
+   * origin and incognito bit associated with the link that sent the user
+   * there, as well as the index in recent permission list for that entry.
+   * This allows for an intelligent re-focus upon a back navigation.
+   */
   private lastSelected_: {origin: string, incognito: boolean, index: number}|
-      null;
+      null = null;
 
-  constructor() {
-    super();
+  override connectedCallback() {
+    super.connectedCallback();
 
-    /**
-     * When navigating to a site details sub-page, |lastSelected_| holds the
-     * origin and incognito bit associated with the link that sent the user
-     * there, as well as the index in recent permission list for that entry.
-     * This allows for an intelligent re-focus upon a back navigation.
-     */
-    this.lastSelected_ = null;
+    this.addWebUiListener(
+        'onIncognitoStatusChanged',
+        (hasIncognito: boolean) =>
+            this.onIncognitoStatusChanged_(hasIncognito));
+    this.browserProxy.updateIncognitoStatus();
+  }
+
+  override willUpdate(changedProperties: PropertyValues<this>) {
+    super.willUpdate(changedProperties);
+
+    const changedPrivateProperties =
+        changedProperties as Map<PropertyKey, unknown>;
+    if (changedPrivateProperties.has('recentSitePermissionsList_')) {
+      this.noRecentPermissions = this.recentSitePermissionsList_.length === 0;
+    }
+  }
+
+  override updated(changedProperties: PropertyValues<this>) {
+    super.updated(changedProperties);
+
+    const changedPrivateProperties =
+        changedProperties as Map<PropertyKey, unknown>;
+    if (changedPrivateProperties.has('recentSitePermissionsList_') &&
+        this.shouldFocusAfterPopulation_) {
+      this.focusLastSelected_();
+      this.shouldFocusAfterPopulation_ = false;
+    }
   }
 
   getFocusConfig(): FocusConfig {
@@ -112,21 +139,11 @@ export class SettingsRecentSitePermissionsElement extends
     }
   }
 
-  override ready() {
-    super.ready();
-
-    this.addWebUiListener(
-        'onIncognitoStatusChanged',
-        (hasIncognito: boolean) =>
-            this.onIncognitoStatusChanged_(hasIncognito));
-    this.browserProxy.updateIncognitoStatus();
-  }
-
   /**
    * @return a user-friendly name for the origin a set of recent permissions
    *     is associated with.
    */
-  private getDisplayName_(recentSitePermissions: RecentSitePermissions):
+  protected getDisplayName_(recentSitePermissions: RecentSitePermissions):
       string {
     return recentSitePermissions.displayName;
   }
@@ -134,17 +151,21 @@ export class SettingsRecentSitePermissionsElement extends
   /**
    * @return the site scheme for the origin of a set of recent permissions.
    */
-  private getSiteScheme_({origin}: RecentSitePermissions): string {
-    const scheme = this.toUrl(origin)!.protocol.slice(0, -1);
+  protected getSiteScheme_({origin}: RecentSitePermissions): string {
+    const url = this.toUrl(origin);
+    if (!url) {
+      return '';
+    }
+    const scheme = url.protocol.slice(0, -1);
     return scheme === 'https' ? '' : scheme;
   }
 
   /**
    * @return the display text which describes the set of recent permissions.
    */
-  private getPermissionsText_({recentPermissions}: RecentSitePermissions):
+  protected getPermissionsText_({recentPermissions}: RecentSitePermissions):
       string {
-    // Recently changed permisisons for a site are grouped into three buckets,
+    // Recently changed permissions for a site are grouped into three buckets,
     // each described by a single sentence.
     const groupSentences = [
       this.getPermissionGroupText_(
@@ -211,15 +232,8 @@ export class SettingsRecentSitePermissionsElement extends
    * @return the correct CSS class to apply depending on this recent site
    *     permissions entry based on the index.
    */
-  private getClassForIndex_(index: number): string {
+  protected getClassForIndex_(index: number): string {
     return index === 0 ? 'first' : '';
-  }
-
-  /**
-   * @return true if there are no recent site permissions to display
-   */
-  private computeNoRecentPermissions_(): boolean {
-    return this.recentSitePermissionsList_.length === 0;
   }
 
   /**
@@ -239,23 +253,37 @@ export class SettingsRecentSitePermissionsElement extends
   /**
    * A handler for selecting a recent site permissions entry.
    */
-  private onRecentSitePermissionClick_(
-      e: DomRepeatEvent<RecentSitePermissions>) {
-    const origin = this.recentSitePermissionsList_[e.model.index].origin;
+  protected onRecentSitePermissionClick_(e: Event) {
+    const index = Number((e.currentTarget as HTMLElement).dataset['index']);
+    const item = this.recentSitePermissionsList_[index];
+    assert(item);
     Router.getInstance().navigateTo(
-        routes.SITE_SETTINGS_SITE_DETAILS, new URLSearchParams({site: origin}));
+        routes.SITE_SETTINGS_SITE_DETAILS,
+        new URLSearchParams({site: item.origin}));
     this.browserProxy.recordAction(AllSitesAction2.ENTER_SITE_DETAILS);
     this.lastSelected_ = {
-      index: e.model.index,
-      origin: e.model.item.origin,
-      incognito: e.model.item.incognito,
+      index,
+      origin: item.origin,
+      incognito: item.incognito,
     };
   }
 
-  private onShowIncognitoTooltip_(e: Event) {
+  protected onIncognitoTooltipClick_(e: Event) {
+    this.showIncognitoTooltip_(e);
+  }
+
+  protected onIncognitoTooltipMouseenter_(e: Event) {
+    this.showIncognitoTooltip_(e);
+  }
+
+  protected onIncognitoTooltipFocus_(e: Event) {
+    this.showIncognitoTooltip_(e);
+  }
+
+  private showIncognitoTooltip_(e: Event) {
     e.stopPropagation();
 
-    this.showTooltipAtTarget(this.$.tooltip, e.target! as Element);
+    this.showTooltipAtTarget(this.$.tooltip, e.target as Element);
   }
 
   /**
@@ -269,28 +297,32 @@ export class SettingsRecentSitePermissionsElement extends
     if (this.noRecentPermissions) {
       return;
     }
+    assert(this.lastSelected_);
+    const lastSelected = this.lastSelected_;
     const currentIndex =
         this.recentSitePermissionsList_.findIndex((permissions) => {
-          return permissions.origin === this.lastSelected_!.origin &&
-              permissions.incognito === this.lastSelected_!.incognito;
+          return permissions.origin === lastSelected.origin &&
+              permissions.incognito === lastSelected.incognito;
         });
 
     const fallbackIndex = Math.min(
-        this.lastSelected_!.index, this.recentSitePermissionsList_.length - 1);
+        lastSelected.index, this.recentSitePermissionsList_.length - 1);
 
     const index = currentIndex > -1 ? currentIndex : fallbackIndex;
+    const item = this.recentSitePermissionsList_[index];
+    assert(item);
 
-    if (this.recentSitePermissionsList_[index].incognito) {
-      const icon = this.shadowRoot!.querySelector<CrTooltipIconElement>(
+    if (item.incognito) {
+      const icon = this.shadowRoot.querySelector<CrTooltipIconElement>(
           `#incognitoInfoIcon_${index}`);
-      assert(!!icon);
+      assert(icon);
       const toFocus = icon.getFocusableElement();
-      assert(!!toFocus);
+      assert(toFocus);
       focusWithoutInk(toFocus);
     } else {
-      const toFocus = this.shadowRoot!.querySelector<HTMLElement>(
+      const toFocus = this.shadowRoot.querySelector<HTMLElement>(
           `#siteEntryButton_${index}`);
-      assert(!!toFocus);
+      assert(toFocus);
       focusWithoutInk(toFocus);
     }
   }
@@ -302,17 +334,6 @@ export class SettingsRecentSitePermissionsElement extends
   private async populateList_() {
     this.recentSitePermissionsList_ =
         await this.browserProxy.getRecentSitePermissions(3);
-  }
-
-  /**
-   * Called when the dom-repeat DOM has changed. This allows updating the
-   * focused element after the elements have been adjusted.
-   */
-  private onDomChange_() {
-    if (this.shouldFocusAfterPopulation_) {
-      this.focusLastSelected_();
-      this.shouldFocusAfterPopulation_ = false;
-    }
   }
 }
 

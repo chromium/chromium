@@ -2,19 +2,14 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-// clang-format off
-import {flush} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 import type {SettingsRecentSitePermissionsElement} from 'chrome://settings/lazy_load.js';
-import {ContentSetting, ContentSettingsTypes, SiteSettingSource, SiteSettingsBrowserProxyImpl} from 'chrome://settings/lazy_load.js';
+import {ContentSetting, ContentSettingsTypes, SiteSettingsBrowserProxyImpl, SiteSettingSource} from 'chrome://settings/lazy_load.js';
 import {Router, routes} from 'chrome://settings/settings.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {isChildVisible, isVisible} from 'chrome://webui-test/test_util.js';
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
+import {isChildVisible, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {TestSiteSettingsBrowserProxy} from './test_site_settings_browser_proxy.js';
 import {createRawSiteException} from './test_util.js';
-
-// clang-format on
 
 suite('CrSettingsRecentSitePermissionsTest', function() {
   /**
@@ -31,7 +26,6 @@ suite('CrSettingsRecentSitePermissionsTest', function() {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     testElement = document.createElement('settings-recent-site-permissions');
     document.body.appendChild(testElement);
-    flush();
   });
 
   teardown(function() {
@@ -43,7 +37,7 @@ suite('CrSettingsRecentSitePermissionsTest', function() {
     browserProxy.setRecentSitePermissions([]);
     Router.getInstance().navigateTo(routes.SITE_SETTINGS);
     await browserProxy.whenCalled('getRecentSitePermissions');
-    flush();
+    await microtasksFinished();
     assertTrue(isChildVisible(testElement, '#noPermissionsText'));
   });
 
@@ -60,7 +54,6 @@ suite('CrSettingsRecentSitePermissionsTest', function() {
         continue;
       }
       Router.getInstance().navigateTo(routes.BASIC);
-      await flushTasks();
       const mockData = [{
         origin,
         displayName: 'bar.com',
@@ -73,6 +66,7 @@ suite('CrSettingsRecentSitePermissionsTest', function() {
       browserProxy.setRecentSitePermissions(mockData);
       Router.getInstance().navigateTo(routes.SITE_SETTINGS);
       await browserProxy.whenCalled('getRecentSitePermissions');
+      await microtasksFinished();
       browserProxy.reset();
     }
   });
@@ -136,13 +130,12 @@ suite('CrSettingsRecentSitePermissionsTest', function() {
     browserProxy.setRecentSitePermissions(mockData);
     Router.getInstance().navigateTo(routes.SITE_SETTINGS);
     await browserProxy.whenCalled('getRecentSitePermissions');
-    flush();
+    await microtasksFinished();
 
     assertFalse(testElement.noRecentPermissions);
     assertFalse(isChildVisible(testElement, '#noPermissionsText'));
 
-    const siteEntries =
-        testElement.shadowRoot!.querySelectorAll('.link-button');
+    const siteEntries = testElement.shadowRoot.querySelectorAll('.link-button');
     assertEquals(2, siteEntries.length);
 
     assertEquals(
@@ -155,8 +148,7 @@ suite('CrSettingsRecentSitePermissionsTest', function() {
                            '.url-directionality')!.textContent.trim());
 
     const incognitoIcons =
-        testElement.shadowRoot!.querySelectorAll<HTMLElement>(
-            '.incognito-icon');
+        testElement.shadowRoot.querySelectorAll<HTMLElement>('.incognito-icon');
     assertTrue(isVisible(incognitoIcons[0]!));
     assertFalse(isVisible(incognitoIcons[1]!));
 
