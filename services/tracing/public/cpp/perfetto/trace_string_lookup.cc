@@ -20,6 +20,7 @@ struct ThreadType {
 
 constexpr auto kThreadTypes = std::to_array<ThreadType>({
     {"CrBrowserMain", pbzero_enums::THREAD_BROWSER_MAIN},
+    {"CrWebMain", pbzero_enums::THREAD_BROWSER_MAIN},
     {"CrRendererMain", pbzero_enums::THREAD_RENDERER_MAIN},
     {"CrGpuMain", pbzero_enums::THREAD_GPU_MAIN},
     {"CrUtilityMain", pbzero_enums::THREAD_UTILITY_MAIN},
@@ -29,6 +30,7 @@ constexpr auto kThreadTypes = std::to_array<ThreadType>({
 
     {"Chrome_ChildIOThread", pbzero_enums::THREAD_CHILD_IO},
     {"Chrome_IOThread", pbzero_enums::THREAD_BROWSER_IO},
+    {"Web_IOThread", pbzero_enums::THREAD_BROWSER_IO},
     // Catch-all, should appear after the other I/O threads.
     {"Chrome*IOThread", pbzero_enums::THREAD_IO},
 

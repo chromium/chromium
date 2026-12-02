@@ -20,7 +20,9 @@
 #include "third_party/perfetto/include/perfetto/tracing/track.h"
 #include "third_party/perfetto/protos/perfetto/trace/track_event/chrome_process_descriptor.pb.h"
 #include "third_party/perfetto/protos/perfetto/trace/track_event/chrome_process_descriptor.pbzero.h"
+#include "third_party/perfetto/protos/perfetto/trace/track_event/chrome_thread_descriptor.pb.h"
 #include "third_party/perfetto/protos/perfetto/trace/track_event/process_descriptor.pb.h"
+#include "third_party/perfetto/protos/perfetto/trace/track_event/thread_descriptor.pb.h"
 #include "third_party/perfetto/protos/perfetto/trace/track_event/track_descriptor.gen.h"
 #include "third_party/perfetto/protos/perfetto/trace/track_event/track_descriptor.pb.h"
 #include "third_party/perfetto/protos/perfetto/trace/track_event/track_descriptor.pbzero.h"
@@ -206,6 +208,52 @@ TEST(TrackNameRecorderTest, StartRecordingSetsProcessTrackDescriptor) {
   ASSERT_TRUE(desc->has_chrome_process());
   EXPECT_EQ(desc->chrome_process().process_type(),
             static_cast<int32_t>(pbzero_enums::PROCESS_RENDERER));
+}
+
+TEST(TrackNameRecorderTest, WebIOThreadMappedToBrowserIO) {
+  base::test::TaskEnvironment task_environment;
+  base::test::TracingEnvironment tracing_environment;
+
+  auto* recorder = TrackNameRecorder::GetInstance();
+  recorder->StartRecording();
+  base::ScopedClosureRunner stop_recording(base::BindOnce(
+      &TrackNameRecorder::StopRecording, base::Unretained(recorder)));
+
+  recorder->OnThreadNameChanged("Web_IOThread");
+
+  auto track_info = perfetto::internal::TrackRegistry::Get()->FindTrackInfo(
+      perfetto::ThreadTrack::Current().uuid);
+  ASSERT_TRUE(track_info);
+  perfetto::protos::TrackDescriptor desc;
+  ASSERT_TRUE(desc.ParseFromString(track_info->desc));
+  ASSERT_TRUE(desc.has_thread());
+  EXPECT_EQ(desc.thread().thread_name(), "Web_IOThread");
+  ASSERT_TRUE(desc.has_chrome_thread());
+  EXPECT_EQ(desc.chrome_thread().thread_type(),
+            static_cast<int32_t>(pbzero_enums::THREAD_BROWSER_IO));
+}
+
+TEST(TrackNameRecorderTest, CrWebMainMappedToBrowserMain) {
+  base::test::TaskEnvironment task_environment;
+  base::test::TracingEnvironment tracing_environment;
+
+  auto* recorder = TrackNameRecorder::GetInstance();
+  recorder->StartRecording();
+  base::ScopedClosureRunner stop_recording(base::BindOnce(
+      &TrackNameRecorder::StopRecording, base::Unretained(recorder)));
+
+  recorder->OnThreadNameChanged("CrWebMain");
+
+  auto track_info = perfetto::internal::TrackRegistry::Get()->FindTrackInfo(
+      perfetto::ThreadTrack::Current().uuid);
+  ASSERT_TRUE(track_info);
+  perfetto::protos::TrackDescriptor desc;
+  ASSERT_TRUE(desc.ParseFromString(track_info->desc));
+  ASSERT_TRUE(desc.has_thread());
+  EXPECT_EQ(desc.thread().thread_name(), "CrWebMain");
+  ASSERT_TRUE(desc.has_chrome_thread());
+  EXPECT_EQ(desc.chrome_thread().thread_type(),
+            static_cast<int32_t>(pbzero_enums::THREAD_BROWSER_MAIN));
 }
 
 }  // namespace tracing
