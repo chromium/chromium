@@ -44,6 +44,19 @@ source_set("peer_verifier") {
   ]
 }
 
+# Receives requests for the local-actuation Mach service.
+source_set("mach_server") {
+  sources = [
+    "mach_request_server.cc",
+    "mach_request_server.h",
+  ]
+
+  deps = [
+    ":peer_verifier",
+    "//base",
+  ]
+}
+
 source_set("unit_tests") {
   testonly = true
 
@@ -51,13 +64,17 @@ source_set("unit_tests") {
     "local_actuation_peer_verifier_unittest.cc",
     "local_actuation_service_name_unittest.cc",
     "local_actuation_wire_format_unittest.cc",
+    "mach_request_server_unittest.cc",
   ]
 
   deps = [
+    ":mach_server",
     ":peer_verifier",
     ":service_name",
     "//base",
+    "//base/test:test_support",
     "//build:branding_buildflags",
+    "//components/browser_actuator/local_actuation/proto",
     "//testing/gtest",
   ]
 }
