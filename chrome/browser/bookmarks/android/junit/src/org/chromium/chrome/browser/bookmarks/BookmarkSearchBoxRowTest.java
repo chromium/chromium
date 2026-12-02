@@ -32,8 +32,6 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.components.browser_ui.widget.search.SearchBoxProperties;
 import org.chromium.ui.base.TestActivity;
 import org.chromium.ui.modelutil.PropertyModel;
-import org.chromium.ui.modelutil.PropertyModel.WritableBooleanPropertyKey;
-import org.chromium.ui.modelutil.PropertyModel.WritableObjectPropertyKey;
 import org.chromium.ui.modelutil.PropertyModelChangeProcessor;
 
 /** Non-render tests for {@link BookmarkSearchBoxRow}. */
@@ -103,14 +101,6 @@ public class BookmarkSearchBoxRowTest {
                 BookmarkSearchBoxRowViewBinder.createViewBinder());
     }
 
-    private <T> void setProperty(WritableObjectPropertyKey<T> property, T value) {
-        mPropertyModel.set(property, value);
-    }
-
-    private void setProperty(WritableBooleanPropertyKey property, boolean value) {
-        mPropertyModel.set(property, value);
-    }
-
     @Test
     public void testFocusAndEnter() {
         mEditText.requestFocus();
@@ -124,7 +114,7 @@ public class BookmarkSearchBoxRowTest {
     @Test
     public void testSearchTextAndChangeCallback() {
         String barText = "bar";
-        setProperty(SearchBoxProperties.SEARCH_TEXT, barText);
+        mPropertyModel.set(SearchBoxProperties.SEARCH_TEXT, barText);
         assertEquals(barText, mEditText.getText().toString());
         assertEquals(0, mSearchTextChangeCallbackHelper.getCallCount());
 
@@ -135,11 +125,11 @@ public class BookmarkSearchBoxRowTest {
 
     @Test
     public void testFocusChangeCallback() {
-        setProperty(SearchBoxProperties.HAS_FOCUS, true);
+        mPropertyModel.set(SearchBoxProperties.HAS_FOCUS, /* value= */ true);
         assertTrue(mEditText.hasFocus());
         assertEquals(0, mFocusChangeCallbackHelper.getCallCount());
 
-        setProperty(SearchBoxProperties.HAS_FOCUS, false);
+        mPropertyModel.set(SearchBoxProperties.HAS_FOCUS, /* value= */ false);
         assertFalse(mEditText.hasFocus());
         assertEquals(0, mFocusChangeCallbackHelper.getCallCount());
 
@@ -156,18 +146,21 @@ public class BookmarkSearchBoxRowTest {
     public void testShoppingChipVisibility() {
         assertTrue(mShoppingFilterChip.isShown());
 
-        setProperty(BookmarkSearchBoxRowProperties.SHOPPING_CHIP_VISIBILITY, false);
+        mPropertyModel.set(
+                BookmarkSearchBoxRowProperties.SHOPPING_CHIP_VISIBILITY, /* value= */ false);
         assertFalse(mShoppingFilterChip.isShown());
     }
 
     @Test
     public void testShoppingChipToggleCallback() {
-        setProperty(BookmarkSearchBoxRowProperties.SHOPPING_CHIP_SELECTED, false);
+        mPropertyModel.set(
+                BookmarkSearchBoxRowProperties.SHOPPING_CHIP_SELECTED, /* value= */ false);
         mShoppingFilterChip.performClick();
         assertTrue(mToggleCallbackHelper.getPayloadByIndexBlocking(0));
         assertEquals(1, mToggleCallbackHelper.getCallCount());
 
-        setProperty(BookmarkSearchBoxRowProperties.SHOPPING_CHIP_SELECTED, true);
+        mPropertyModel.set(
+                BookmarkSearchBoxRowProperties.SHOPPING_CHIP_SELECTED, /* value= */ true);
         mShoppingFilterChip.performClick();
         assertFalse(mToggleCallbackHelper.getPayloadByIndexBlocking(1));
         assertEquals(2, mToggleCallbackHelper.getCallCount());
@@ -190,7 +183,7 @@ public class BookmarkSearchBoxRowTest {
         View clearTextButton = mBookmarkSearchBoxRow.findViewById(R.id.clear_text_button);
         assertFalse(clearTextButton.isShown());
 
-        setProperty(SearchBoxProperties.CLEAR_BUTTON_VISIBILITY, true);
+        mPropertyModel.set(SearchBoxProperties.CLEAR_BUTTON_VISIBILITY, /* value= */ true);
         assertTrue(clearTextButton.isShown());
 
         clearTextButton.performClick();

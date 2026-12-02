@@ -4,7 +4,9 @@
 
 package org.chromium.chrome.browser.bookmarks;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
@@ -13,41 +15,29 @@ import android.view.LayoutInflater;
 import android.view.View;
 
 import androidx.test.core.app.ApplicationProvider;
-import androidx.test.ext.junit.rules.ActivityScenarioRule;
 
 import org.junit.Before;
-import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.mockito.junit.MockitoJUnit;
-import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.R;
-import org.chromium.ui.base.TestActivity;
 
 /** Unit tests for {@link BookmarkTextInputLayout}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class BookmarkTextInputLayoutTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
-
-    @Rule
-    public ActivityScenarioRule<TestActivity> mActivityScenarios =
-            new ActivityScenarioRule<>(TestActivity.class);
-
-    private Context mContext;
     private BookmarkTextInputLayout mBookmarkTextInputLayout;
 
     @Before
     public void setUp() {
-        mContext =
+        Context context =
                 new ContextThemeWrapper(
                         ApplicationProvider.getApplicationContext(),
                         R.style.Theme_BrowserUI_DayNight);
 
         View customView =
-                LayoutInflater.from(mContext)
-                        .inflate(R.layout.bookmark_add_new_folder_input_layout, null);
+                LayoutInflater.from(context)
+                        .inflate(R.layout.bookmark_add_new_folder_input_layout, /* root= */ null);
         mBookmarkTextInputLayout = customView.findViewById(R.id.folder_title);
     }
 
@@ -55,10 +45,28 @@ public class BookmarkTextInputLayoutTest {
     public void testValidate() {
         mBookmarkTextInputLayout.getEditText().setText("test");
         assertTrue(mBookmarkTextInputLayout.validate());
+        assertFalse(mBookmarkTextInputLayout.isErrorEnabled());
+        assertNull(mBookmarkTextInputLayout.getError());
     }
 
     @Test
     public void testValidate_empty() {
+        String expectedError =
+                mBookmarkTextInputLayout.getContext().getString(R.string.bookmark_missing_title);
+
         assertFalse(mBookmarkTextInputLayout.validate());
+        assertTrue(mBookmarkTextInputLayout.isErrorEnabled());
+        assertEquals(expectedError, mBookmarkTextInputLayout.getError());
+
+        // Typing non-empty text clears the active empty error via EmptyTextWatcher.
+        mBookmarkTextInputLayout.getEditText().setText("test");
+        assertFalse(mBookmarkTextInputLayout.isErrorEnabled());
+        assertNull(mBookmarkTextInputLayout.getError());
+
+        // Whitespace-only input is trimmed and treated as empty.
+        mBookmarkTextInputLayout.getEditText().setText("   ");
+        assertFalse(mBookmarkTextInputLayout.validate());
+        assertTrue(mBookmarkTextInputLayout.isErrorEnabled());
+        assertEquals(expectedError, mBookmarkTextInputLayout.getError());
     }
 }
