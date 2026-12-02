@@ -6942,6 +6942,7 @@ Called by update_use_counter_feature_enum.py.-->
   <int value="6167" label="V8WasmWideArithmetic"/>
   <int value="6168" label="SplitTabRequestNotGranted"/>
   <int value="6169" label="PrefersBoldTextMediaFeature"/>
+  <int value="6170" label="CapabilityDelegationOfPopup"/>
 </enum>
 
 <!-- LINT.ThenChange(//third_party/blink/public/mojom/use_counter/metrics/web_feature.mojom:WebFeature) -->

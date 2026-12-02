@@ -27,6 +27,7 @@
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
+#include "third_party/blink/renderer/core/frame/web_feature.h"
 #include "third_party/blink/renderer/core/page/focus_controller.h"
 #include "third_party/blink/renderer/core/testing/page_test_base.h"
 #include "third_party/blink/renderer/core/testing/wait_for_event.h"
@@ -35,6 +36,7 @@
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/heap/thread_state.h"
+#include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/weborigin/kurl.h"
 #include "third_party/blink/renderer/platform/weborigin/security_origin.h"
 #include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
@@ -593,6 +595,37 @@ TEST_F(ServiceWorkerContainerTest,
   EXPECT_EQ(To<MessageEvent>(event)->delegatedCapability(),
             mojom::blink::DelegatedCapability::kPaymentRequest);
   EXPECT_FALSE(window->IsPaymentRequestTokenActive());
+}
+
+TEST_F(ServiceWorkerContainerTest,
+       ReceiveMessageWithPopupDelegationRecordsUseCounter) {
+  ScopedCapabilityDelegationPopupForTest enable_popup_delegation(true);
+  SetPageURL("http://localhost/x/index.html");
+
+  StubWebServiceWorkerProvider stub_provider;
+  LocalDOMWindow* window = GetFrame().DomWindow();
+  ServiceWorkerContainer* container = ServiceWorkerContainer::CreateForTesting(
+      *window, stub_provider.Provider());
+  ASSERT_FALSE(window->document()->IsUseCounted(
+      WebFeature::kCapabilityDelegationOfPopup));
+
+  base::RunLoop run_loop;
+  auto* wait = MakeGarbageCollected<WaitForEvent>();
+  wait->AddEventListener(container, event_type_names::kMessage);
+  wait->AddEventListener(container, event_type_names::kMessageerror);
+  wait->AddCompletionClosure(run_loop.QuitClosure());
+  auto message = MakeTransferableMessage();
+  message.delegated_capability = mojom::blink::DelegatedCapability::kPopup;
+  container->ReceiveMessage(MakeServiceWorkerObjectInfo(), std::move(message));
+  run_loop.Run();
+
+  auto* event = wait->GetLastEvent();
+  ASSERT_EQ(event->type(), event_type_names::kMessage);
+  EXPECT_TRUE(event->isTrusted());
+  EXPECT_EQ(To<MessageEvent>(event)->delegatedCapability(),
+            mojom::blink::DelegatedCapability::kPopup);
+  EXPECT_TRUE(window->document()->IsUseCounted(
+      WebFeature::kCapabilityDelegationOfPopup));
 }
 
 }  // namespace

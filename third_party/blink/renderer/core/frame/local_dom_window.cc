@@ -1492,6 +1492,7 @@ void LocalDOMWindow::ActivateDelegatedCapability(
       return;
     case mojom::blink::DelegatedCapability::kPopup:
       if (RuntimeEnabledFeatures::CapabilityDelegationPopupEnabled(this)) {
+        UseCounter::Count(this, WebFeature::kCapabilityDelegationOfPopup);
         popup_request_token_.Activate();
       }
       return;

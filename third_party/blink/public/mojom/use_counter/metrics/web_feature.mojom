@@ -5518,6 +5518,7 @@ enum WebFeature {
   kV8WasmWideArithmetic = 6167,
   kSplitTabRequestNotGranted = 6168,
   kPrefersBoldTextMediaFeature = 6169,
+  kCapabilityDelegationOfPopup = 6170,
 
   // Add new features immediately above this line. Don't change the existing
   // numbers of any item, and don't reuse removed slots. Also don't add extra
