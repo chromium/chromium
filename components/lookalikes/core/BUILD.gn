@@ -2,6 +2,7 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//net/base/registry_controlled_domains/psl_dafsa.gni")
 import("//testing/libfuzzer/fuzzer_test.gni")
 import("//third_party/protobuf/proto_library.gni")
 
@@ -55,19 +56,10 @@ static_library("safety_tips") {
   ]
 }
 
-# Compiles the frozen Public Suffix List used by lookalike URL unit tests into a
-# DAFSA, the same way //net/base/registry_controlled_domains does.
-action("lookalike_test_psl") {
+psl_dafsa("lookalike_test_psl") {
   testonly = true
-  script = "//net/tools/dafsa/make_dafsa.py"
-  sources = [ "lookalike_test_psl.gperf" ]
-  outputs = [ "$target_gen_dir/lookalike_test_psl-reversed-inc.cc" ]
-  args = [
-    "--reverse",
-    "--namespace=lookalikes::test_psl",
-    rebase_path(sources[0], root_build_dir),
-    rebase_path(outputs[0], root_build_dir),
-  ]
+  source = "lookalike_test_psl.gperf"
+  namespace = "lookalikes::test_psl"
 }
 
 source_set("unit_tests") {

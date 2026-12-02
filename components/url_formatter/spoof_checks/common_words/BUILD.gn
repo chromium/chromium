@@ -2,6 +2,8 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//net/tools/dafsa/make_dafsa.gni")
+
 _gperf_files = [
   {
     source = "data/common_words.gperf"
@@ -18,21 +20,13 @@ _gperf_files = [
 _generated_targets = []
 _generated_test_targets = []
 foreach(_item, _gperf_files) {
-  _source = _item.source
   _source_name = get_path_info(_item.source, "name")
   _target_name = "generate_" + _source_name + "_dafsa"
 
-  action(_target_name) {
-    script = "//net/tools/dafsa/make_dafsa.py"
-    sources = [ _item.source ]
+  make_dafsa(_target_name) {
+    source = _item.source
+    namespace = _item.namespace
     testonly = _item.testonly
-
-    outputs = [ "${target_gen_dir}/${_source_name}-inc.cc" ]
-    args = [
-      "--namespace=${_item.namespace}",
-      rebase_path(_item.source, root_build_dir),
-      rebase_path("${target_gen_dir}/${_source_name}-inc.cc", root_build_dir),
-    ]
   }
 
   if (_item.testonly) {

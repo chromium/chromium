@@ -5,6 +5,8 @@
 import("//build/compiled_action.gni")
 import("//build/config/cronet/config.gni")
 import("//build/config/host_byteorder.gni")
+import("//net/base/registry_controlled_domains/psl_dafsa.gni")
+import("//net/tools/dafsa/make_dafsa.gni")
 import("//third_party/icu/config.gni")
 
 if (!is_cronet_for_aosp_build) {
@@ -81,24 +83,14 @@ _generated_reversed_targets = []
 _generated_reversed_test_targets = []
 _generated_lookup_string_test_set_targets = []
 foreach(_item, _gperf_files) {
-  _source = _item.source
   _source_name = get_path_info(_item.source, "name")
 
   _reversed_target_name = "generate_" + _source_name + "_reversed_dafsa"
 
-  action(_reversed_target_name) {
-    script = "//net/tools/dafsa/make_dafsa.py"
-    sources = [ _item.source ]
+  psl_dafsa(_reversed_target_name) {
+    source = _item.source
+    namespace = _item.namespace
     testonly = _item.testonly
-
-    outputs = [ "${target_gen_dir}/${_source_name}-reversed-inc.cc" ]
-    args = [
-      "--reverse",
-      "--namespace=${_item.namespace}",
-      rebase_path(_item.source, root_build_dir),
-      rebase_path("${target_gen_dir}/${_source_name}-reversed-inc.cc",
-                  root_build_dir),
-    ]
   }
   if (_item.testonly) {
     _generated_reversed_test_targets += [ ":${_reversed_target_name}" ]
@@ -108,17 +100,10 @@ foreach(_item, _gperf_files) {
 
   _string_test_set_target_name = "generate_" + _source_name + "_dafsa"
 
-  action(_string_test_set_target_name) {
-    script = "//net/tools/dafsa/make_dafsa.py"
-    sources = [ _item.source ]
+  make_dafsa(_string_test_set_target_name) {
+    source = _item.source
+    namespace = _item.namespace
     testonly = true
-
-    outputs = [ "${target_gen_dir}/${_source_name}-inc.cc" ]
-    args = [
-      "--namespace=${_item.namespace}",
-      rebase_path(_item.source, root_build_dir),
-      rebase_path("${target_gen_dir}/${_source_name}-inc.cc", root_build_dir),
-    ]
   }
   _generated_lookup_string_test_set_targets +=
       [ ":${_string_test_set_target_name}" ]

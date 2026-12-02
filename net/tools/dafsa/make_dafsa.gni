@@ -1,0 +1,54 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+# Compiles a .gperf file into a C++ DAFSA byte array using
+# //net/tools/dafsa/make_dafsa.py.
+#
+# Parameters:
+#   source (required):
+#       Path to the input .gperf file.
+#
+#   namespace (required):
+#       C++ namespace in which to place the generated `kDafsa` array.
+#
+#   reverse (optional, default false):
+#       If true, passes `--reverse` to make_dafsa.py and names the output
+#       `$target_gen_dir/<source_name>-reversed-inc.cc`; otherwise names it
+#       `$target_gen_dir/<source_name>-inc.cc`.
+#
+#   testonly, visibility (optional):
+#       Standard GN meanings.
+template("make_dafsa") {
+  assert(defined(invoker.source), "source must be defined for $target_name")
+  assert(defined(invoker.namespace),
+         "namespace must be defined for $target_name")
+
+  _reverse = defined(invoker.reverse) && invoker.reverse
+  _source_name = get_path_info(invoker.source, "name")
+  if (_reverse) {
+    _suffix = "-reversed-inc.cc"
+  } else {
+    _suffix = "-inc.cc"
+  }
+
+  action(target_name) {
+    forward_variables_from(invoker,
+                           [
+                             "testonly",
+                             "visibility",
+                           ])
+    script = "//net/tools/dafsa/make_dafsa.py"
+    sources = [ invoker.source ]
+    outputs = [ "$target_gen_dir/${_source_name}${_suffix}" ]
+    args = []
+    if (_reverse) {
+      args += [ "--reverse" ]
+    }
+    args += [
+      "--namespace=${invoker.namespace}",
+      rebase_path(invoker.source, root_build_dir),
+      rebase_path(outputs[0], root_build_dir),
+    ]
+  }
+}

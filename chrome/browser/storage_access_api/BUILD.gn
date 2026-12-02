@@ -4,6 +4,7 @@
 
 import("//build/config/sanitizers/sanitizers.gni")
 import("//components/guest_view/buildflags/buildflags.gni")
+import("//net/base/registry_controlled_domains/psl_dafsa.gni")
 
 source_set("storage_access_api") {
   sources = [
@@ -113,20 +114,10 @@ source_set("unit_tests") {
   }
 }
 
-# Compiles the frozen Public Suffix List used by storage_access_metrics_unittest
-# into a DAFSA, the same way //net/base/registry_controlled_domains does.
-action("storage_access_metrics_unittest_psl") {
+psl_dafsa("storage_access_metrics_unittest_psl") {
   testonly = true
-  script = "//net/tools/dafsa/make_dafsa.py"
-  sources = [ "storage_access_metrics_unittest_psl.gperf" ]
-  outputs =
-      [ "$target_gen_dir/storage_access_metrics_unittest_psl-reversed-inc.cc" ]
-  args = [
-    "--reverse",
-    "--namespace=storage_access_api_test_psl",
-    rebase_path(sources[0], root_build_dir),
-    rebase_path(outputs[0], root_build_dir),
-  ]
+  source = "storage_access_metrics_unittest_psl.gperf"
+  namespace = "storage_access_api_test_psl"
 }
 
 if (!is_android) {
