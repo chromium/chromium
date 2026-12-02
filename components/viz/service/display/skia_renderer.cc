@@ -705,16 +705,6 @@ SkiaRenderer::DrawQuadParams::DrawQuadParams(const gfx::Transform& cdt,
   }
 }
 
-gfx::RectF SkiaRenderer::GetRenderPassLogicalBounds(
-    AggregatedRenderPassId render_pass_id) const {
-  const AggregatedRenderPassList& render_passes =
-      *current_frame()->render_passes_in_draw_order;
-  auto render_pass = std::ranges::find(render_passes, render_pass_id,
-                                       &AggregatedRenderPass::id);
-  CHECK(render_pass != render_passes.end());
-  return gfx::RectF((*render_pass)->output_rect.size());
-}
-
 #if BUILDFLAG(IS_APPLE) || BUILDFLAG(IS_OZONE) || BUILDFLAG(IS_WIN)
 struct SkiaRenderer::RenderPassOverlayParams {
   RenderPassOverlayParams() = default;

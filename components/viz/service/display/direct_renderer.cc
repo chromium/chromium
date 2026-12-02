@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "base/auto_reset.h"
+#include "base/check.h"
 #include "base/containers/circular_deque.h"
 #include "base/lazy_instance.h"
 #include "base/logging.h"
@@ -1147,6 +1148,16 @@ gfx::Rect DirectRenderer::ComputeScissorRectForRenderPass(
                           false);
     return render_pass->output_rect;
   }
+}
+
+gfx::RectF DirectRenderer::GetRenderPassLogicalBounds(
+    AggregatedRenderPassId render_pass_id) const {
+  const AggregatedRenderPassList& render_passes =
+      *current_frame()->render_passes_in_draw_order;
+  auto render_pass = std::ranges::find(render_passes, render_pass_id,
+                                       &AggregatedRenderPass::id);
+  CHECK(render_pass != render_passes.end());
+  return gfx::RectF((*render_pass)->output_rect.size());
 }
 
 gfx::Size DirectRenderer::CalculateTextureSizeForRenderPass(

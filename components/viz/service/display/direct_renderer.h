@@ -37,6 +37,7 @@
 
 namespace gfx {
 class ColorSpace;
+class RectF;
 }  // namespace gfx
 
 namespace gpu {
@@ -247,6 +248,8 @@ class VIZ_SERVICE_EXPORT DirectRenderer {
 
   gfx::Size CalculateTextureSizeForRenderPass(
       const AggregatedRenderPass* render_pass) const;
+  gfx::RectF GetRenderPassLogicalBounds(
+      AggregatedRenderPassId render_pass_id) const;
   gfx::Size CalculateSizeForOutputSurface(
       const gfx::Size& device_viewport_size);
   RenderPassRequirements CalculateRenderPassRequirements(

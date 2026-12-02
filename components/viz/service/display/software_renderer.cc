@@ -619,8 +619,24 @@ void SoftwareRenderer::DrawRenderPassQuad(
   // Set to `nullptr` if there is no bitmap (e.g. if the backing has empty
   // size), in case this RPDQ contains a filter that does not require an input
   // image (e.g. a solid color fill).
-  const SkBitmap* source_bitmap =
-      it != render_pass_bitmaps_.end() ? &it->second.bitmap : nullptr;
+  const SkBitmap* source_bitmap = nullptr;
+  SkBitmap logical_bitmap;
+  if (base::FeatureList::IsEnabled(features::kRenderPassBackingLogicalBounds)) {
+    if (it != render_pass_bitmaps_.end()) {
+      const SkIRect logical_bounds =
+          gfx::RectFToSkRect(GetRenderPassLogicalBounds(quad->render_pass_id))
+              .roundOut();
+      // Keep source_bitmap null for an empty pass, even if it retains an old
+      // backing.
+      if (!logical_bounds.isEmpty()) {
+        CHECK(it->second.bitmap.extractSubset(&logical_bitmap, logical_bounds));
+        source_bitmap = &logical_bitmap;
+      }
+    }
+  } else {
+    source_bitmap =
+        it != render_pass_bitmaps_.end() ? &it->second.bitmap : nullptr;
+  }
 
   SkRect dest_rect = gfx::RectToSkRect(quad->rect);
   SkRect dest_visible_rect = gfx::RectToSkRect(quad->visible_rect);
