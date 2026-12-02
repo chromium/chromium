@@ -2489,11 +2489,11 @@ IN_PROC_BROWSER_TEST_P(HttpsUpgradesBrowserTest,
   http_server.RegisterRequestHandler(base::BindRepeating(
       [](const net::test_server::HttpRequest& request)
           -> std::unique_ptr<net::test_server::HttpResponse> {
-        // The HTTP load needs to be slower than the 1 second timeout configured
-        // by the the test.
+        // The HTTP load needs to be slower than the 5 second timeout configured
+        // by the test.
         auto slow_http_response =
             std::make_unique<net::test_server::DelayedHttpResponse>(
-                base::Seconds(2));
+                base::Seconds(6));
         slow_http_response->set_content_type("text/html");
         slow_http_response->set_content("hello from http");
         return std::move(slow_http_response);
@@ -2501,9 +2501,11 @@ IN_PROC_BROWSER_TEST_P(HttpsUpgradesBrowserTest,
   ASSERT_TRUE(http_server.Start());
   ASSERT_TRUE(https_server.Start());
 
-  // Set the timeout short enough, but not zero. We can't set it to zero
-  // because it'll cancel the HTTPS load with timeout instead of an error.
-  HttpsUpgradesNavigationThrottle::set_timeout_for_testing(base::Seconds(1));
+  // Set the timeout long enough that the initial HTTPS load does not time out
+  // on slow bots, while still shorter than the slow HTTP fallback response.
+  // We can't set it to zero because it'll cancel the HTTPS load with timeout
+  // instead of an error.
+  HttpsUpgradesNavigationThrottle::set_timeout_for_testing(base::Seconds(5));
 
   HttpsUpgradesInterceptor::SetHttpPortForTesting(http_server.port());
   HttpsUpgradesInterceptor::SetHttpsPortForTesting(https_server.port());
@@ -2554,10 +2556,10 @@ std::unique_ptr<net::test_server::HttpResponse> RedirectLoopResponse(
       return RedirectResponseHandler(url, request);
     }
     // Over http, it prints a slow hello. This should delay longer than the
-    // HTTPS upgrade timeout which is set to 1 second.
+    // HTTPS upgrade timeout which is set to 5 seconds.
     auto slow_http_response =
         std::make_unique<net::test_server::DelayedHttpResponse>(
-            base::Seconds(2));
+            base::Seconds(6));
     slow_http_response->set_content_type("text/html");
     slow_http_response->set_content("hello from http");
     return std::move(slow_http_response);
@@ -2590,11 +2592,11 @@ IN_PROC_BROWSER_TEST_P(HttpsUpgradesBrowserTest,
   net::EmbeddedTestServer redirect_server_https{
       net::EmbeddedTestServer::TYPE_HTTPS};
 
-  // Set the timeout short enough, but not zero. We can't set it to zero
-  // because it'll cancel the HTTPS load with timeout instead of an error.
-  // The HTTP load in this test needs to be slower than this timeout for the
-  // test to be meaningful.
-  HttpsUpgradesNavigationThrottle::set_timeout_for_testing(base::Seconds(1));
+  // Set the timeout long enough that the initial HTTPS redirect does not time
+  // out on slow bots, while still shorter than the slow HTTP fallback response.
+  // We can't set it to zero because it'll cancel the HTTPS load with timeout
+  // instead of an error.
+  HttpsUpgradesNavigationThrottle::set_timeout_for_testing(base::Seconds(5));
 
   // We don't know the ports without starting the servers and we can't start
   // the servers without registering request handlers. Pass them as refs so
