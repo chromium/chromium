@@ -91,13 +91,13 @@ message AutoTodoItem {
     repeated SourceReference references = 1;
   }
 
-  // Next-step agentic browser action executed via AutoBrowse.
-  message AutoBrowseAction {
-    // Resolved safe http(s) URL where AutoBrowse should start.
+  // Next-step agentic browser task action.
+  message BrowserTaskAction {
+    // Resolved safe http(s) URL where the browser task should start.
     string target_url = 1;
 
-    // Self-contained natural-language instruction prompt for AutoBrowse to
-    // execute the task.
+    // Self-contained natural-language instruction prompt for executing the
+    // task.
     string action_prompt = 2;
   }
 
@@ -115,7 +115,7 @@ message AutoTodoItem {
       ViewReferencesAction view_references_action = 3;
 
       // Agentic browser action starting from a URL with an instruction prompt.
-      AutoBrowseAction auto_browse_action = 4;
+      BrowserTaskAction browser_task_action = 4;
     }
   }
 
