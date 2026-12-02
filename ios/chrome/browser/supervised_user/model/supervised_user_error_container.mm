@@ -123,6 +123,14 @@ bool SupervisedUserErrorContainer::IsRemoteApprovalPendingForUrl(
   return requested_hosts_.contains(url.GetHost());
 }
 
+bool SupervisedUserErrorContainer::IsLocalWebApprovalSupported() const {
+  if (commands_handler_ != nil) {
+    return true;
+  }
+  return !base::FeatureList::IsEnabled(
+      supervised_user::kHideLocalWebApprovalWithoutHandler);
+}
+
 void SupervisedUserErrorContainer::URLFilterCheckCallback(
     supervised_user::WebFilteringResult result) {
   auto* blocking_tab_helper =

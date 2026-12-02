@@ -36,6 +36,12 @@ BASE_DECLARE_FEATURE(kSupervisedUserVerificationPageOnAndroid);
 BASE_DECLARE_FEATURE(kEnableSupervisedUserVersionSignOutDialog);
 #endif
 
+#if BUILDFLAG(IS_IOS)
+// Hides local web approvals on iOS surfaces where no `ParentAccessCommands`
+// handler is attached.
+BASE_DECLARE_FEATURE(kHideLocalWebApprovalWithoutHandler);
+#endif
+
 // Blocks downloads when any URL in the redirect chain is blocked by the
 // supervised user filter.
 BASE_DECLARE_FEATURE(kFilterDownloadUrls);

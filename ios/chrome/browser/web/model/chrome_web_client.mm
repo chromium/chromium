@@ -278,6 +278,10 @@ NSString* GetSupervisedUserErrorPageHTML(web::WebState* web_state,
 
   ProfileIOS* profile =
       ProfileIOS::FromBrowserState(web_state->GetBrowserState());
+  // Evaluated once when the page is built, so a handler attached later only
+  // takes effect after a reload.
+  const bool is_local_web_approvals_supported =
+      container->IsLocalWebApprovalSupported();
   std::string error_page_content =
       supervised_user::SupervisedUserInterstitial::GetHTMLContentsWithApprovals(
           supervised_user::SupervisedUserServiceFactory::GetForProfile(profile),
@@ -289,6 +293,7 @@ NSString* GetSupervisedUserErrorPageHTML(web::WebState* web_state,
            .already_sent_remote_request =
                container->IsRemoteApprovalPendingForUrl(url),
            .is_main_frame = error_info->is_main_frame(),
+           .is_local_web_approvals_supported = is_local_web_approvals_supported,
            .ios_font_size_multiplier =
                ui_util::SystemSuggestedFontSizeMultiplier()});
 

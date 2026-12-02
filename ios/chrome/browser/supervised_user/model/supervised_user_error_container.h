@@ -92,6 +92,11 @@ class SupervisedUserErrorContainer
   // Checks if the `url` host has been already requested for approval.
   bool IsRemoteApprovalPendingForUrl(const GURL& url);
 
+  // Returns true if local web approvals should be offered in this `WebState`,
+  // which is true when a `ParentAccessCommands` handler is attached or when
+  // `supervised_user::kHideLocalWebApprovalWithoutHandler` is disabled.
+  bool IsLocalWebApprovalSupported() const;
+
   void OnUrlFilteringServiceChanged() override;
 
   // Sets the parent access bottom sheet CommandDispatcher.

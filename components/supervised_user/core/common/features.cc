@@ -75,4 +75,9 @@ BASE_FEATURE(kSupervisedUserVerificationPageOnAndroid,
 BASE_FEATURE(kEnableSupervisedUserVersionSignOutDialog,
              base::FEATURE_ENABLED_BY_DEFAULT);
 #endif
+
+#if BUILDFLAG(IS_IOS)
+BASE_FEATURE(kHideLocalWebApprovalWithoutHandler,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+#endif
 }  // namespace supervised_user

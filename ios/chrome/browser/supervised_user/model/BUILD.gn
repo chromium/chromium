@@ -105,6 +105,7 @@ source_set("unit_tests") {
     "ios_web_content_handler_impl_unittest.mm",
     "list_family_members_service_factory_unittest.mm",
     "parent_access_tab_helper_unittest.mm",
+    "supervised_user_error_container_unittest.mm",
     "supervised_user_metrics_service_factory_unittest.mm",
     "supervised_user_service_factory_unittest.mm",
     "supervised_user_url_filter_tab_helper_unittest.mm",
