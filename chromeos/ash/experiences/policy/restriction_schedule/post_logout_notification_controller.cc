@@ -30,17 +30,13 @@ PostLogoutNotificationController::PostLogoutNotificationController(
     : local_state_(CHECK_DEREF(local_state)),
       message_center_(CHECK_DEREF(message_center)) {
   CHECK(session_manager);
+  CHECK(session_manager->sessions().empty());
   session_manager_observation_.Observe(session_manager);
   CHECK(device_restriction_schedule_controller);
   device_restriction_schedule_controller_observation_.Observe(
       device_restriction_schedule_controller);
 
-  // Must run before `MaybeSchedulePostLogoutNotification()` so any pending
-  // post-logout notification from a previous run is shown and cleared before
-  // re-setting `kDeviceRestrictionScheduleShowPostLogoutNotification` if a
-  // session already exists during an active restriction schedule.
   MaybeShowPostLogoutNotification();
-  MaybeSchedulePostLogoutNotification();
 }
 
 PostLogoutNotificationController::~PostLogoutNotificationController() = default;

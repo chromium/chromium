@@ -1055,6 +1055,11 @@ void ChromeBrowserMainPartsAsh::PreProfileInit() {
   // Enable per-user metrics support as soon as user_manager is created.
   g_browser_process->metrics_service()->InitPerUserMetrics();
 
+  // TODO(crbug.com/403154552): Pass `DeviceRestrictionScheduleController` to
+  // `UserAddingScreen` once it accepts dependencies via constructor.
+  g_browser_process->platform_part()
+      ->InitializeDeviceRestrictionScheduleController();
+
   user_adding_screen_ = std::make_unique<UserAddingScreen>();
 
   screen_locker_controller_ = std::make_unique<ScreenLockerController>(
@@ -1197,6 +1202,34 @@ void ChromeBrowserMainPartsAsh::PreProfileInit() {
   // ChromeBrowserMainExtraPartsAsh::PreProfileInit() which initializes
   // `Shell`.
   ChromeBrowserMainPartsLinux::PreProfileInit();
+
+  // Must be created after `ChromeBrowserMainPartsLinux::PreProfileInit()`
+  // (which initializes `Shell` and `MessageCenter`) and before
+  // `if (immediate_login)` (so it is not skipped by the early return for a
+  // removed device-local account and is constructed before
+  // `SessionManager::CreateSession()` on crash-restart to observe
+  // `OnSessionCreated()`).
+  restriction_schedule_upcoming_logout_notification_controller_ =
+      std::make_unique<
+          policy::restriction_schedule::UpcomingLogoutNotificationController>(
+          session_manager::SessionManager::Get(),
+          message_center::MessageCenter::Get(),
+          g_browser_process->platform_part()
+              ->device_restriction_schedule_controller());
+
+  // Must be created after `ChromeBrowserMainPartsLinux::PreProfileInit()`
+  // (which initializes `Shell` and `MessageCenter`), before
+  // `if (immediate_login)` (same reason as above), and before
+  // `DeviceDisablingManager` registers its observer in
+  // `ChromeBrowserMainExtraPartsAsh::PostProfileInit()` (so that
+  // `kDeviceRestrictionScheduleShowPostLogoutNotification` is set before
+  // `RestartToLoginScreen()` commits local state before exiting).
+  restriction_schedule_post_logout_notification_controller_ = std::make_unique<
+      policy::restriction_schedule::PostLogoutNotificationController>(
+      g_browser_process->local_state(), session_manager::SessionManager::Get(),
+      message_center::MessageCenter::Get(),
+      g_browser_process->platform_part()
+          ->device_restriction_schedule_controller());
 
   arc_service_launcher_->Initialize();
 
@@ -1438,33 +1471,6 @@ void ChromeBrowserMainPartsAsh::PostProfileInit(Profile* profile,
         g_browser_process->local_state(), ash::SessionController::Get());
 
     misconfigured_user_cleaner_->ScheduleCleanup();
-
-    // `DeviceRestrictionScheduleController` has to outlive
-    // `DeviceDisablingManager` and `ChromeSessionManager`.
-    g_browser_process->platform_part()
-        ->InitializeDeviceRestrictionScheduleController();
-
-    restriction_schedule_upcoming_logout_notification_controller_ =
-        std::make_unique<
-            policy::restriction_schedule::UpcomingLogoutNotificationController>(
-            session_manager::SessionManager::Get(),
-            message_center::MessageCenter::Get(),
-            g_browser_process->platform_part()
-                ->device_restriction_schedule_controller());
-
-    // Must be created (and registered as an observer of
-    // `DeviceRestrictionScheduleController`) before `DeviceDisablingManager` so
-    // that `kDeviceRestrictionScheduleShowPostLogoutNotification` is set before
-    // `DeviceDisablingManager` triggers `RestartToLoginScreen()` (which commits
-    // local state before exiting).
-    restriction_schedule_post_logout_notification_controller_ =
-        std::make_unique<
-            policy::restriction_schedule::PostLogoutNotificationController>(
-            g_browser_process->local_state(),
-            session_manager::SessionManager::Get(),
-            message_center::MessageCenter::Get(),
-            g_browser_process->platform_part()
-                ->device_restriction_schedule_controller());
 
     parent_access_service_ =
         std::make_unique<parent_access::ParentAccessService>(

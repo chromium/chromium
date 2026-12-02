@@ -33,7 +33,8 @@ class PostLogoutNotificationController
  public:
   // `local_state`, `session_manager`, `message_center`, and
   // `device_restriction_schedule_controller` must not be null and must outlive
-  // `this`.
+  // `this`. Must be constructed before any user session is created in
+  // `session_manager`.
   PostLogoutNotificationController(
       PrefService* local_state,
       session_manager::SessionManager* session_manager,

@@ -35,11 +35,11 @@ UpcomingLogoutNotificationController::UpcomingLogoutNotificationController(
     DeviceRestrictionScheduleController* device_restriction_schedule_controller)
     : message_center_(CHECK_DEREF(message_center)) {
   CHECK(session_manager);
+  CHECK(session_manager->sessions().empty());
   session_manager_observation_.Observe(session_manager);
   CHECK(device_restriction_schedule_controller);
   device_restriction_schedule_controller_observation_.Observe(
       device_restriction_schedule_controller);
-  Update();
 }
 
 UpcomingLogoutNotificationController::~UpcomingLogoutNotificationController() =
