@@ -29,6 +29,7 @@
 #include "ui/ozone/platform/wayland/test/test_compositor.h"
 #include "ui/ozone/platform/wayland/test/test_data_device_manager.h"
 #include "ui/ozone/platform/wayland/test/test_fractional_scale.h"
+#include "ui/ozone/platform/wayland/test/test_gtk_shell1.h"
 #include "ui/ozone/platform/wayland/test/test_org_kde_kwin_appmenu.h"
 #include "ui/ozone/platform/wayland/test/test_output.h"
 #include "ui/ozone/platform/wayland/test/test_overlay_prioritizer.h"
@@ -87,6 +88,8 @@ struct ServerConfig {
   bool supports_cursor_shape = true;
   // Whether to advertise the zxdg_decoration_manager_v1 global.
   bool supports_xdg_decoration = false;
+  // Whether to advertise the Mutter-specific gtk_shell1 global.
+  bool supports_gtk_shell = false;
 };
 
 class TestWaylandServerThread;
@@ -169,6 +172,7 @@ class TestWaylandServerThread : public base::Thread,
   MockZwpLinuxDmabufV1* zwp_linux_dmabuf_v1() { return &zwp_linux_dmabuf_v1_; }
   TestWpColorManager* wp_color_manager() { return &wp_color_manager_; }
   TestZwpTabletManager* zwp_tablet_manager() { return &zwp_tablet_manager_; }
+  TestGtkShell1* gtk_shell1() { return &gtk_shell1_; }
 
   wl_display* display() const { return display_.get(); }
 
@@ -263,6 +267,7 @@ class TestWaylandServerThread : public base::Thread,
   TestZwpTabletManager zwp_tablet_manager_;
   TestWpCursorShapeManager wp_cursor_shape_manager_;
   TestZxdgDecorationManagerV1 zxdg_decoration_manager_v1_;
+  TestGtkShell1 gtk_shell1_;
   std::unique_ptr<TestSelectionDeviceManager> primary_selection_device_manager_;
 
   std::vector<std::unique_ptr<GlobalObject>> globals_;

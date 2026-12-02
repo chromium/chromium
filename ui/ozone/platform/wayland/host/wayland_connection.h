@@ -42,6 +42,7 @@ struct TouchscreenDevice;
 
 class ExtIdleNotifier;
 class GtkPrimarySelectionDeviceManager;
+class GtkShell1;
 class OrgKdeKwinAppmenuManager;
 class OrgKdeKwinIdle;
 class OverlayPrioritizer;
@@ -201,6 +202,8 @@ class WaylandConnection {
     return gtk_primary_selection_device_manager_.get();
   }
 
+  GtkShell1* gtk_shell1() const { return gtk_shell1_.get(); }
+
   OrgKdeKwinAppmenuManager* org_kde_kwin_appmenu_manager() const {
     return org_kde_kwin_appmenu_manager_.get();
   }
@@ -324,6 +327,7 @@ class WaylandConnection {
   friend class ExtIdleNotifier;
   friend class FractionalScaleManager;
   friend class GtkPrimarySelectionDeviceManager;
+  friend class GtkShell1;
   friend class OrgKdeKwinAppmenuManager;
   friend class OrgKdeKwinIdle;
   friend class OverlayPrioritizer;
@@ -483,6 +487,9 @@ class WaylandConnection {
 
   // Objects specific to KDE Plasma desktop environment.
   std::unique_ptr<OrgKdeKwinAppmenuManager> org_kde_kwin_appmenu_manager_;
+
+  // Objects specific to GNOME (Mutter).
+  std::unique_ptr<GtkShell1> gtk_shell1_;
   std::unique_ptr<OrgKdeKwinIdle> org_kde_kwin_idle_;
 
   std::unique_ptr<WaylandDataDragController> data_drag_controller_;

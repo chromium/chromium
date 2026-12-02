@@ -188,6 +188,9 @@ bool TestWaylandServerThread::Start() {
       !zxdg_decoration_manager_v1_.Initialize(display_.get())) {
     return false;
   }
+  if (config_.supports_gtk_shell && !gtk_shell1_.Initialize(display_.get())) {
+    return false;
+  }
 
   client_ = wl_client_create(display_.get(), server_fd.release());
   if (!client_)

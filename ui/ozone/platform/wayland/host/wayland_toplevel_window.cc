@@ -27,6 +27,7 @@
 #include "ui/gfx/geometry/rect.h"
 #include "ui/ozone/common/features.h"
 #include "ui/ozone/platform/wayland/host/dump_util.h"
+#include "ui/ozone/platform/wayland/host/gtk_shell1.h"
 #include "ui/ozone/platform/wayland/host/org_kde_kwin_appmenu.h"
 #include "ui/ozone/platform/wayland/host/wayland_bubble.h"
 #include "ui/ozone/platform/wayland/host/wayland_buffer_manager_host.h"
@@ -1265,6 +1266,18 @@ void WaylandToplevelWindow::UnsetAppmenu() {
   appmenu_object_path_.clear();
 }
 
+void WaylandToplevelWindow::SetGtkApplicationDBusProperties(
+    const std::string& unique_bus_name,
+    const std::string& application_object_path) {
+  gtk_unique_bus_name_ = unique_bus_name;
+  gtk_application_object_path_ = application_object_path;
+
+  if (xdg_toplevel_) {
+    TryAnnounceGtkApplicationDBusProperties();
+    connection()->Flush();
+  }
+}
+
 void WaylandToplevelWindow::SetSystemModal(bool modal) {
   system_modal_ = modal;
   if (xdg_toplevel_) {
@@ -1611,6 +1624,7 @@ void WaylandToplevelWindow::SetUpShellIntegration() {
   // This method should be called after the XDG surface is initialized.
   CHECK(xdg_toplevel_, base::NotFatalUntil::M163);
   TryAnnounceAppmenu();
+  TryAnnounceGtkApplicationDBusProperties();
 }
 
 void WaylandToplevelWindow::OnDecorationModeChanged() {
@@ -1697,6 +1711,26 @@ void WaylandToplevelWindow::MaybeUpdateOcclusionState() {
     occlusion_state_ = occlusion_state;
     delegate()->OnOcclusionStateChanged(occlusion_state);
   }
+}
+
+void WaylandToplevelWindow::TryAnnounceGtkApplicationDBusProperties() {
+  auto* gtk_shell1 = connection()->gtk_shell1();
+  if (!gtk_shell1) {
+    return;
+  }
+  // Empty properties only need to be sent to clear ones sent before.
+  const bool clear =
+      gtk_unique_bus_name_.empty() || gtk_application_object_path_.empty();
+  if (clear && !gtk_surface1_) {
+    return;
+  }
+  if (!gtk_surface1_) {
+    gtk_surface1_ = gtk_shell1->GetGtkSurface1(root_surface()->surface());
+  }
+  // Mutter applies the properties to the current toplevel window, so they are
+  // sent again for each new xdg_toplevel.
+  gtk_surface1_->SetDbusProperties(gtk_unique_bus_name_,
+                                   gtk_application_object_path_);
 }
 
 }  // namespace ui

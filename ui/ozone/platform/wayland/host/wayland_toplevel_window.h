@@ -34,6 +34,7 @@ enum class TooltipTrigger;
 
 namespace ui {
 
+class GtkSurface1;
 class OrgKdeKwinAppmenu;
 class XdgToplevel;
 
@@ -136,6 +137,9 @@ class WaylandToplevelWindow : public WaylandWindow,
       std::optional<std::vector<gfx::Rect>> region_px) override;
   void SetInputRegion(std::optional<std::vector<gfx::Rect>> region_px) override;
   bool IsClientControlledWindowMovementSupported() const override;
+  void SetGtkApplicationDBusProperties(
+      const std::string& unique_bus_name,
+      const std::string& application_object_path) override;
 
   // WmMoveLoopHandler:
   bool RunMoveLoop(const gfx::Vector2d& drag_offset) override;
@@ -296,6 +300,9 @@ class WaylandToplevelWindow : public WaylandWindow,
 
   void MaybeUpdateOcclusionState();
 
+  // Sends the GTK application D-Bus properties, if there are any.
+  void TryAnnounceGtkApplicationDBusProperties();
+
   std::unique_ptr<XdgToplevel> xdg_toplevel_;
 
   // True if it's maximized before requesting the window state change from the
@@ -404,6 +411,13 @@ class WaylandToplevelWindow : public WaylandWindow,
   std::unique_ptr<OrgKdeKwinAppmenu> appmenu_;
   std::string appmenu_service_name_;
   std::string appmenu_object_path_;
+
+  // GNOME Shell integration. `gtk_surface1_` lives as long as the root
+  // surface: gtk_shell1 allows only one gtk_surface1 per wl_surface, and
+  // compositors with gtk_shell1 older than version 4 cannot release it.
+  std::unique_ptr<GtkSurface1> gtk_surface1_;
+  std::string gtk_unique_bus_name_;
+  std::string gtk_application_object_path_;
 
   base::WeakPtrFactory<WaylandToplevelWindow> weak_ptr_factory_{this};
 };

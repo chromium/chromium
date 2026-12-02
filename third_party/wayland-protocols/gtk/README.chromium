@@ -1,0 +1,22 @@
+Name: gtk-shell
+URL: https://gitlab.gnome.org/GNOME/gtk/-/blob/main/gdk/wayland/protocol/gtk-shell.xml
+Version: N/A
+Revision: 73ac4262b033245dabadd94ba075eac5fa7c87e5
+Date: 2026-11-11
+Update Mechanism: Manual
+License: LGPL-2.0
+License File: COPYING
+Security Critical: yes
+Shipped: yes
+
+Description:
+gtk-shell.xml is the gtk_shell1 Wayland protocol extension exposed by the
+Mutter Wayland compositor, which is used by the GNOME desktop environment.
+//third_party/wayland-protocols builds :gtk_shell_protocol from it.
+
+It is copied from gdk/wayland/protocol/gtk-shell.xml in the GTK repository at
+the revision above, with GTK's COPYING. To update, copy the file from a newer
+GTK revision and update the revision and date above.
+
+Local Modifications:
+None.
