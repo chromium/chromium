@@ -239,6 +239,16 @@ template("rust_target") {
     if (_override_crate_type_as_dylib) {
       _configs += invoker.library_configs
       _configs += default_component_configs - default_compiler_configs
+
+      # Other crates link against the symbols of a `dylib`, so the `dylib` has
+      # to export them (they can't be hidden).
+      _hidden_visibility =
+          filter_include(_configs,
+                         [ "//build/config/gcc:symbol_visibility_hidden" ])
+      if (_hidden_visibility != []) {
+        _configs -= _hidden_visibility
+        _configs += [ "//build/config/gcc:symbol_visibility_default" ]
+      }
     } else {
       _configs += invoker.shared_library_configs
     }

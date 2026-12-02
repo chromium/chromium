@@ -140,6 +140,14 @@ cargo_crate("alloc") {
     "//build/config/compiler:disallow_unstable_features",
   ]
   library_configs += [ "//build/config/compiler:no_chromium_code" ]
+  if (rust_dylibs_in_component_build &&
+      filter_include(library_configs,
+                     [ "//build/config/gcc:symbol_visibility_hidden" ]) != []) {
+    # The `std` `dylib` has to export the symbols of this crate (see
+    # `linked_into_std_dylib` in `//build/rust/std/gnrt_config.toml`).
+    library_configs -= [ "//build/config/gcc:symbol_visibility_hidden" ]
+    library_configs += [ "//build/config/gcc:symbol_visibility_default" ]
+  }
   executable_configs -= [
     "//build/config/compiler:chromium_code",
     "//build/config/compiler:disallow_unstable_features",
@@ -183,6 +191,14 @@ cargo_crate("cfg_if") {
     "//build/config/compiler:disallow_unstable_features",
   ]
   library_configs += [ "//build/config/compiler:no_chromium_code" ]
+  if (rust_dylibs_in_component_build &&
+      filter_include(library_configs,
+                     [ "//build/config/gcc:symbol_visibility_hidden" ]) != []) {
+    # The `std` `dylib` has to export the symbols of this crate (see
+    # `linked_into_std_dylib` in `//build/rust/std/gnrt_config.toml`).
+    library_configs -= [ "//build/config/gcc:symbol_visibility_hidden" ]
+    library_configs += [ "//build/config/gcc:symbol_visibility_default" ]
+  }
   executable_configs -= [
     "//build/config/compiler:chromium_code",
     "//build/config/compiler:disallow_unstable_features",
@@ -453,6 +469,14 @@ cargo_crate("compiler_builtins") {
     "//build/config/compiler:no_chromium_code",
     ":max_codegen_units",
   ]
+  if (rust_dylibs_in_component_build &&
+      filter_include(library_configs,
+                     [ "//build/config/gcc:symbol_visibility_hidden" ]) != []) {
+    # The `std` `dylib` has to export the symbols of this crate (see
+    # `linked_into_std_dylib` in `//build/rust/std/gnrt_config.toml`).
+    library_configs -= [ "//build/config/gcc:symbol_visibility_hidden" ]
+    library_configs += [ "//build/config/gcc:symbol_visibility_default" ]
+  }
   executable_configs -= [
     "//build/config/compiler:chromium_code",
     "//build/config/compiler:disallow_unstable_features",
@@ -1035,6 +1059,14 @@ cargo_crate("core") {
     "//build/config/compiler:no_chromium_code",
     "//build/rust:panic_immediate_abort",
   ]
+  if (rust_dylibs_in_component_build &&
+      filter_include(library_configs,
+                     [ "//build/config/gcc:symbol_visibility_hidden" ]) != []) {
+    # The `std` `dylib` has to export the symbols of this crate (see
+    # `linked_into_std_dylib` in `//build/rust/std/gnrt_config.toml`).
+    library_configs -= [ "//build/config/gcc:symbol_visibility_hidden" ]
+    library_configs += [ "//build/config/gcc:symbol_visibility_default" ]
+  }
   executable_configs -= [
     "//build/config/compiler:chromium_code",
     "//build/config/compiler:disallow_unstable_features",
@@ -1156,6 +1188,14 @@ cargo_crate("hashbrown") {
     "//build/config/compiler:disallow_unstable_features",
   ]
   library_configs += [ "//build/config/compiler:no_chromium_code" ]
+  if (rust_dylibs_in_component_build &&
+      filter_include(library_configs,
+                     [ "//build/config/gcc:symbol_visibility_hidden" ]) != []) {
+    # The `std` `dylib` has to export the symbols of this crate (see
+    # `linked_into_std_dylib` in `//build/rust/std/gnrt_config.toml`).
+    library_configs -= [ "//build/config/gcc:symbol_visibility_hidden" ]
+    library_configs += [ "//build/config/gcc:symbol_visibility_default" ]
+  }
   executable_configs -= [
     "//build/config/compiler:chromium_code",
     "//build/config/compiler:disallow_unstable_features",
@@ -1654,6 +1694,14 @@ cargo_crate("libc") {
     "//build/config/coverage:default_coverage",
   ]
   library_configs += [ "//build/config/compiler:no_chromium_code" ]
+  if (rust_dylibs_in_component_build &&
+      filter_include(library_configs,
+                     [ "//build/config/gcc:symbol_visibility_hidden" ]) != []) {
+    # The `std` `dylib` has to export the symbols of this crate (see
+    # `linked_into_std_dylib` in `//build/rust/std/gnrt_config.toml`).
+    library_configs -= [ "//build/config/gcc:symbol_visibility_hidden" ]
+    library_configs += [ "//build/config/gcc:symbol_visibility_default" ]
+  }
   executable_configs -= [
     "//build/config/compiler:chromium_code",
     "//build/config/compiler:disallow_unstable_features",
@@ -1749,6 +1797,14 @@ cargo_crate("memchr") {
     "//build/config/compiler:disallow_unstable_features",
   ]
   library_configs += [ "//build/config/compiler:no_chromium_code" ]
+  if (rust_dylibs_in_component_build &&
+      filter_include(library_configs,
+                     [ "//build/config/gcc:symbol_visibility_hidden" ]) != []) {
+    # The `std` `dylib` has to export the symbols of this crate (see
+    # `linked_into_std_dylib` in `//build/rust/std/gnrt_config.toml`).
+    library_configs -= [ "//build/config/gcc:symbol_visibility_hidden" ]
+    library_configs += [ "//build/config/gcc:symbol_visibility_default" ]
+  }
   executable_configs -= [
     "//build/config/compiler:chromium_code",
     "//build/config/compiler:disallow_unstable_features",
@@ -1885,6 +1941,14 @@ cargo_crate("object") {
     "//build/config/compiler:disallow_unstable_features",
   ]
   library_configs += [ "//build/config/compiler:no_chromium_code" ]
+  if (rust_dylibs_in_component_build &&
+      filter_include(library_configs,
+                     [ "//build/config/gcc:symbol_visibility_hidden" ]) != []) {
+    # The `std` `dylib` has to export the symbols of this crate (see
+    # `linked_into_std_dylib` in `//build/rust/std/gnrt_config.toml`).
+    library_configs -= [ "//build/config/gcc:symbol_visibility_hidden" ]
+    library_configs += [ "//build/config/gcc:symbol_visibility_default" ]
+  }
   executable_configs -= [
     "//build/config/compiler:chromium_code",
     "//build/config/compiler:disallow_unstable_features",
@@ -1955,6 +2019,14 @@ cargo_crate("panic_abort") {
     "//build/config/compiler:disallow_unstable_features",
   ]
   library_configs += [ "//build/config/compiler:no_chromium_code" ]
+  if (rust_dylibs_in_component_build &&
+      filter_include(library_configs,
+                     [ "//build/config/gcc:symbol_visibility_hidden" ]) != []) {
+    # The `std` `dylib` has to export the symbols of this crate (see
+    # `linked_into_std_dylib` in `//build/rust/std/gnrt_config.toml`).
+    library_configs -= [ "//build/config/gcc:symbol_visibility_hidden" ]
+    library_configs += [ "//build/config/gcc:symbol_visibility_default" ]
+  }
   executable_configs -= [
     "//build/config/compiler:chromium_code",
     "//build/config/compiler:disallow_unstable_features",
@@ -2065,6 +2137,14 @@ cargo_crate("profiler_builtins") {
     "//build/config/coverage:default_coverage",
   ]
   library_configs += [ "//build/config/compiler:no_chromium_code" ]
+  if (rust_dylibs_in_component_build &&
+      filter_include(library_configs,
+                     [ "//build/config/gcc:symbol_visibility_hidden" ]) != []) {
+    # The `std` `dylib` has to export the symbols of this crate (see
+    # `linked_into_std_dylib` in `//build/rust/std/gnrt_config.toml`).
+    library_configs -= [ "//build/config/gcc:symbol_visibility_hidden" ]
+    library_configs += [ "//build/config/gcc:symbol_visibility_default" ]
+  }
   executable_configs -= [
     "//build/config/compiler:chromium_code",
     "//build/config/compiler:disallow_unstable_features",
@@ -2111,6 +2191,14 @@ cargo_crate("rustc_demangle") {
     "//build/config/compiler:disallow_unstable_features",
   ]
   library_configs += [ "//build/config/compiler:no_chromium_code" ]
+  if (rust_dylibs_in_component_build &&
+      filter_include(library_configs,
+                     [ "//build/config/gcc:symbol_visibility_hidden" ]) != []) {
+    # The `std` `dylib` has to export the symbols of this crate (see
+    # `linked_into_std_dylib` in `//build/rust/std/gnrt_config.toml`).
+    library_configs -= [ "//build/config/gcc:symbol_visibility_hidden" ]
+    library_configs += [ "//build/config/gcc:symbol_visibility_default" ]
+  }
   executable_configs -= [
     "//build/config/compiler:chromium_code",
     "//build/config/compiler:disallow_unstable_features",
@@ -2204,6 +2292,14 @@ cargo_crate("rustc_std_workspace_alloc") {
     "//build/config/coverage:default_coverage",
   ]
   library_configs += [ "//build/config/compiler:no_chromium_code" ]
+  if (rust_dylibs_in_component_build &&
+      filter_include(library_configs,
+                     [ "//build/config/gcc:symbol_visibility_hidden" ]) != []) {
+    # The `std` `dylib` has to export the symbols of this crate (see
+    # `linked_into_std_dylib` in `//build/rust/std/gnrt_config.toml`).
+    library_configs -= [ "//build/config/gcc:symbol_visibility_hidden" ]
+    library_configs += [ "//build/config/gcc:symbol_visibility_default" ]
+  }
   executable_configs -= [
     "//build/config/compiler:chromium_code",
     "//build/config/compiler:disallow_unstable_features",
@@ -2244,6 +2340,14 @@ cargo_crate("rustc_std_workspace_core") {
     "//build/config/coverage:default_coverage",
   ]
   library_configs += [ "//build/config/compiler:no_chromium_code" ]
+  if (rust_dylibs_in_component_build &&
+      filter_include(library_configs,
+                     [ "//build/config/gcc:symbol_visibility_hidden" ]) != []) {
+    # The `std` `dylib` has to export the symbols of this crate (see
+    # `linked_into_std_dylib` in `//build/rust/std/gnrt_config.toml`).
+    library_configs -= [ "//build/config/gcc:symbol_visibility_hidden" ]
+    library_configs += [ "//build/config/gcc:symbol_visibility_default" ]
+  }
   executable_configs -= [
     "//build/config/compiler:chromium_code",
     "//build/config/compiler:disallow_unstable_features",
@@ -3174,6 +3278,14 @@ cargo_crate("std_detect") {
     "//build/config/compiler:disallow_unstable_features",
   ]
   library_configs += [ "//build/config/compiler:no_chromium_code" ]
+  if (rust_dylibs_in_component_build &&
+      filter_include(library_configs,
+                     [ "//build/config/gcc:symbol_visibility_hidden" ]) != []) {
+    # The `std` `dylib` has to export the symbols of this crate (see
+    # `linked_into_std_dylib` in `//build/rust/std/gnrt_config.toml`).
+    library_configs -= [ "//build/config/gcc:symbol_visibility_hidden" ]
+    library_configs += [ "//build/config/gcc:symbol_visibility_default" ]
+  }
   executable_configs -= [
     "//build/config/compiler:chromium_code",
     "//build/config/compiler:disallow_unstable_features",
@@ -3350,6 +3462,14 @@ cargo_crate("unwind") {
     "//build/config/compiler:disallow_unstable_features",
   ]
   library_configs += [ "//build/config/compiler:no_chromium_code" ]
+  if (rust_dylibs_in_component_build &&
+      filter_include(library_configs,
+                     [ "//build/config/gcc:symbol_visibility_hidden" ]) != []) {
+    # The `std` `dylib` has to export the symbols of this crate (see
+    # `linked_into_std_dylib` in `//build/rust/std/gnrt_config.toml`).
+    library_configs -= [ "//build/config/gcc:symbol_visibility_hidden" ]
+    library_configs += [ "//build/config/gcc:symbol_visibility_default" ]
+  }
   executable_configs -= [
     "//build/config/compiler:chromium_code",
     "//build/config/compiler:disallow_unstable_features",
@@ -3398,6 +3518,14 @@ cargo_crate("windows_link") {
     "//build/config/compiler:disallow_unstable_features",
   ]
   library_configs += [ "//build/config/compiler:no_chromium_code" ]
+  if (rust_dylibs_in_component_build &&
+      filter_include(library_configs,
+                     [ "//build/config/gcc:symbol_visibility_hidden" ]) != []) {
+    # The `std` `dylib` has to export the symbols of this crate (see
+    # `linked_into_std_dylib` in `//build/rust/std/gnrt_config.toml`).
+    library_configs -= [ "//build/config/gcc:symbol_visibility_hidden" ]
+    library_configs += [ "//build/config/gcc:symbol_visibility_default" ]
+  }
   executable_configs -= [
     "//build/config/compiler:chromium_code",
     "//build/config/compiler:disallow_unstable_features",

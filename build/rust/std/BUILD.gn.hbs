@@ -87,6 +87,16 @@ cargo_crate("{{../name}}") {
     ":max_codegen_units"
     {{/if}}
   ]
+  {{#if extra_kv.linked_into_std_dylib}}
+  if (rust_dylibs_in_component_build &&
+      filter_include(library_configs,
+                     [ "//build/config/gcc:symbol_visibility_hidden" ]) != []) {
+    # The `std` `dylib` has to export the symbols of this crate (see
+    # `linked_into_std_dylib` in `//build/rust/std/gnrt_config.toml`).
+    library_configs -= [ "//build/config/gcc:symbol_visibility_hidden" ]
+    library_configs += [ "//build/config/gcc:symbol_visibility_default" ]
+  }
+  {{/if}}
   executable_configs -= [
     "//build/config/compiler:chromium_code",
     "//build/config/compiler:disallow_unstable_features",

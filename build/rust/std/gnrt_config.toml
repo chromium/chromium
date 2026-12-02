@@ -43,7 +43,12 @@ build_file_template = "BUILD.gn.hbs"
 #
 # rustc_metadata = "libstd"
 
-extra_kv = { include_coverage = true }
+# When `std` is a `dylib` (see `rust_dylibs_in_component_build`), then the
+# crates that `std` depends on are linked into it, and it has to export their
+# symbols.  `linked_into_std_dylib` is `true` by default, so that new `std`
+# dependencies need no changes here.  Crates that `std` doesn't depend on
+# (e.g. `test`, `proc_macro`, and their dependencies) set it to `false`.
+extra_kv = { include_coverage = true, linked_into_std_dylib = true }
 
 [crate.alloc.extra_kv]
 cpp_api_from_rust = { bindings_deps = [ "core" ] }
@@ -76,6 +81,9 @@ include_coverage = false
 immediate_abort = true
 cpp_api_from_rust = { bindings_deps = [] }
 
+[crate.getopts]
+extra_kv = { linked_into_std_dylib = false }
+
 [crate.hashbrown]
 # Workaround for Cargo issue: hashbrown's Cargo.toml uses an unstable Cargo
 # feature that leads to incorrect `cargo metadata` output.
@@ -89,6 +97,9 @@ remove_deps = ['allocator-api2']
 # profiling.
 extra_kv = { include_coverage = false }
 
+[crate.proc_macro]
+extra_kv = { linked_into_std_dylib = false }
+
 [crate.profiler_builtins]
 # The build script is used to compile a profiler-rt library, but we get
 # the profiler rt library from clang, so we skip this.
@@ -97,6 +108,9 @@ extra_kv = { include_coverage = false }
 # instrumentation.
 extra_kv = { include_coverage = false, skip_build_rs = true }
 
+[crate.rustc-literal-escaper]
+extra_kv = { linked_into_std_dylib = false }
+
 [crate.rustc-std-workspace-alloc]
 # This target is #[no_core] which is incompatible with profiling.
 extra_kv = { include_coverage = false }
@@ -104,6 +118,9 @@ extra_kv = { include_coverage = false }
 [crate.rustc-std-workspace-core]
 # Dependencies of profiler_builtins must have instrumentation disabled
 extra_kv = { include_coverage = false }
+
+[crate.rustc-std-workspace-std]
+extra_kv = { linked_into_std_dylib = false }
 
 [crate.std]
 extra_input_roots = [
@@ -126,6 +143,10 @@ cpp_api_from_rust = { bindings_deps = [ "alloc", "core" ] }
 # A single copy of the global state of `std` (e.g. the panic hook) is needed
 # in component builds (https://crbug.com/498216362).
 override_crate_type_as_dylib_in_component_builds = true
+linked_into_std_dylib = false  # `std` is the `dylib` itself
+
+[crate.sysroot]
+extra_kv = { linked_into_std_dylib = false }
 
 [crate.test]
 # test only depends on proc_macro as an internal detail of the Rust build, so
@@ -133,6 +154,7 @@ override_crate_type_as_dylib_in_component_builds = true
 # construct the sysroot explicitly. We don't need this, and we don't even want
 # it during cross-compiles (since we will only build host proc_macro crates).
 exclude_deps_in_gn = ['proc_macro']
+extra_kv = { linked_into_std_dylib = false }
 
 [crate.unwind]
 # The build script is used to set up the link directives which we skip below.

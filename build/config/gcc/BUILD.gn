@@ -46,6 +46,7 @@ config("symbol_visibility_hidden") {
 # which would error out otherwise (e.g. -fsanitize=cfi-unrelated-cast)
 config("symbol_visibility_default") {
   cflags = [ "-fvisibility=default" ]
+  rustflags = [ "-Zdefault-visibility=interposable" ]
 }
 
 # The rpath is the dynamic library search path. Setting this config on a link
