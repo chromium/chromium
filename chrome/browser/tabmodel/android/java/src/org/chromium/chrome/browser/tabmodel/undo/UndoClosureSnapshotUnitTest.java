@@ -192,6 +192,43 @@ public class UndoClosureSnapshotUnitTest {
                         .hasReopenableHiddenGroups());
     }
 
+    @Test
+    public void testHasSelectedTab() {
+        assertFalse(createTabsSnapshot().hasSelectedTab());
+        assertFalse(
+                createTabsSnapshot(
+                                createClosedTab(/* id= */ 1, /* wasSelected= */ false),
+                                createClosedTab(/* id= */ 2, /* wasSelected= */ false))
+                        .hasSelectedTab());
+        assertTrue(
+                createTabsSnapshot(
+                                createClosedTab(/* id= */ 1, /* wasSelected= */ false),
+                                createClosedTab(/* id= */ 2, /* wasSelected= */ true))
+                        .hasSelectedTab());
+    }
+
+    private static UndoClosureSnapshot createTabsSnapshot(ClosedTab... tabs) {
+        return forTabModel(
+                List.of(tabs),
+                /* groups= */ Map.of(),
+                /* isTabGroupSyncEnabled= */ false,
+                /* isAllTabs= */ false,
+                /* entryId= */ TabRestoreEntryId.INVALID_TAB_RESTORE_ENTRY_ID,
+                /* closingSource= */ TabClosingSource.UNKNOWN,
+                /* undoRunnable= */ null);
+    }
+
+    private static ClosedTab createClosedTab(int id, boolean wasSelected) {
+        return new ClosedTab(
+                id,
+                "Tab " + id,
+                /* groupId= */ null,
+                /* indexInGroup= */ TabList.INVALID_TAB_INDEX,
+                /* modelIndex= */ TabList.INVALID_TAB_INDEX,
+                /* pinned= */ false,
+                wasSelected);
+    }
+
     private static UndoClosureSnapshot createGroupSnapshot(
             boolean isHiding, boolean survivesInModel, @Nullable String savedTabGroupSyncId) {
         return forTabModel(
