@@ -9,8 +9,9 @@ import type {PointF, RectF} from '//resources/mojo/ui/gfx/geometry/mojom/geometr
 import type {PostSelectionRendererElement} from 'chrome-untrusted://lens-overlay/post_selection_renderer.js';
 import {RegionSource, SelectionOverlayBaseHandler} from 'chrome-untrusted://lens-overlay/selection_overlay_base_handler.js';
 import type {SelectedRegion} from 'chrome-untrusted://lens-overlay/selection_overlay_base_handler.js';
+import {GestureState} from 'chrome-untrusted://lens-overlay/selection_utils.js';
 import {loadTimeData} from 'chrome-untrusted://resources/js/load_time_data.js';
-import {assertEquals, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
+import {assertEquals, assertFalse, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 import {waitAfterNextRender} from 'chrome-untrusted://webui-test/polymer_test_util.js';
 
 const TEST_WIDTH = 800;
@@ -217,7 +218,7 @@ suite('MultiRegionSelection', () => {
       activatedRegionId = customEvent.detail.id;
     });
 
-    // Dispatch pointermove to trigger handlePointerMoveForFocus
+    // Dispatch pointermove to trigger updateRegionFocusFromPoint.
     postSelectionRenderer.dispatchEvent(new PointerEvent('pointermove', {
       clientX: 100,
       clientY: 100,
@@ -255,4 +256,208 @@ suite('MultiRegionSelection', () => {
     assertEquals('region-a', deletedRegion.id);
     assertEquals(RegionSource.KEYBOARD, deletedRegion.source);
   });
+
+  test(
+      'TouchAndPenTap_ActivatesStaticRegionWithoutSwallowingPointerDown',
+      async () => {
+        const regions: SelectedRegion[] = [
+          {
+            id: 'region-a',
+            region: {x: 0.2, y: 0.3, width: 0.1, height: 0.1},
+          },
+          {
+            id: 'region-b',
+            region: {x: 0.6, y: 0.6, width: 0.2, height: 0.2},
+          },
+        ];
+
+        fakeSelectionHandler.triggerMultiRegionSelectionUpdated(regions);
+        postSelectionRenderer.setActiveRegionIdForTesting('region-a');
+        await waitAfterNextRender(postSelectionRenderer);
+
+        const staticRegionElement =
+            postSelectionRenderer.shadowRoot!.querySelector<HTMLElement>(
+                '.static-region');
+        assertTrue(!!staticRegionElement);
+
+        postSelectionRenderer.shadowRoot!.elementsFromPoint =
+            (_x: number, _y: number) => [staticRegionElement];
+
+        let activatedRegionId = '';
+        postSelectionRenderer.addEventListener(
+            'activate-region', (e: Event) => {
+              activatedRegionId = (e as CustomEvent).detail.id;
+            });
+
+        let parentSawPointerDown = false;
+        const onBodyPointerDown = () => {
+          parentSawPointerDown = true;
+        };
+        document.body.addEventListener('pointerdown', onBodyPointerDown);
+        try {
+          // Touch pointermove must not switch focus.
+          postSelectionRenderer.dispatchEvent(new PointerEvent('pointermove', {
+            clientX: 100,
+            clientY: 100,
+            pointerType: 'touch',
+            isPrimary: true,
+            bubbles: true,
+            composed: true,
+          }));
+          assertEquals('', activatedRegionId);
+
+          // Touch and pen pointerdown must NOT activate immediately or stop
+          // propagation, so drags starting inside a large inactive static
+          // region still reach the parent overlay.
+          for (const pointerType of ['touch', 'pen']) {
+            parentSawPointerDown = false;
+            postSelectionRenderer.dispatchEvent(
+                new PointerEvent('pointerdown', {
+                  clientX: 100,
+                  clientY: 100,
+                  pointerType,
+                  isPrimary: true,
+                  button: 0,
+                  bubbles: true,
+                  composed: true,
+                }));
+            assertEquals('', activatedRegionId);
+            assertTrue(parentSawPointerDown);
+          }
+
+          // Mouse tap gesture is ignored (mouse uses pointermove hover).
+          assertFalse(postSelectionRenderer.handleTapGesture({
+            state: GestureState.STARTING,
+            startX: 100,
+            startY: 100,
+            clientX: 100,
+            clientY: 100,
+            pointerType: 'mouse',
+          }));
+          assertEquals('', activatedRegionId);
+
+          // Touch tap gesture activates the inactive static region.
+          assertTrue(postSelectionRenderer.handleTapGesture({
+            state: GestureState.STARTING,
+            startX: 100,
+            startY: 100,
+            clientX: 100,
+            clientY: 100,
+            pointerType: 'touch',
+          }));
+          assertEquals('region-b', activatedRegionId);
+
+          // Pen tap gesture also activates an inactive static region.
+          postSelectionRenderer.setActiveRegionIdForTesting('region-a');
+          await waitAfterNextRender(postSelectionRenderer);
+          activatedRegionId = '';
+          assertTrue(postSelectionRenderer.handleTapGesture({
+            state: GestureState.STARTING,
+            startX: 100,
+            startY: 100,
+            clientX: 100,
+            clientY: 100,
+            pointerType: 'pen',
+          }));
+          assertEquals('region-b', activatedRegionId);
+
+          // Tapping the already-active region returns false.
+          postSelectionRenderer.setActiveRegionIdForTesting('region-b');
+          await waitAfterNextRender(postSelectionRenderer);
+          const activeEl =
+              postSelectionRenderer.shadowRoot!.querySelector<HTMLElement>(
+                  '#postSelection');
+          assertTrue(!!activeEl);
+          postSelectionRenderer.shadowRoot!.elementsFromPoint =
+              () => [activeEl];
+          activatedRegionId = '';
+          assertFalse(postSelectionRenderer.handleTapGesture({
+            state: GestureState.STARTING,
+            startX: 100,
+            startY: 100,
+            clientX: 100,
+            clientY: 100,
+            pointerType: 'touch',
+          }));
+          assertEquals('', activatedRegionId);
+        } finally {
+          document.body.removeEventListener('pointerdown', onBodyPointerDown);
+        }
+      });
+
+  test(
+      'PolylineCloseButton_BlocksFocusSwitchAndHandlesGestureStart',
+      async () => {
+        const regions: SelectedRegion[] = [
+          {
+            id: 'region-a',
+            region: {x: 0.3, y: 0.3, width: 0.2, height: 0.2},
+            polyline: [
+              {x: 0.2, y: 0.2},
+              {x: 0.4, y: 0.2},
+              {x: 0.4, y: 0.4},
+              {x: 0.2, y: 0.4},
+            ],
+          },
+          {
+            id: 'region-b',
+            region: {x: 0.35, y: 0.25, width: 0.1, height: 0.1},
+          },
+        ];
+
+        fakeSelectionHandler.triggerMultiRegionSelectionUpdated(regions);
+        postSelectionRenderer.setActiveRegionIdForTesting('region-a');
+        await waitAfterNextRender(postSelectionRenderer);
+
+        const polylineCloseButton =
+            postSelectionRenderer.shadowRoot!.querySelector<HTMLElement>(
+                '.close-button-polyline');
+        const staticRegionElement =
+            postSelectionRenderer.shadowRoot!.querySelector<HTMLElement>(
+                '.static-region');
+        assertTrue(!!polylineCloseButton);
+        assertTrue(!!staticRegionElement);
+
+        postSelectionRenderer.shadowRoot!.elementsFromPoint =
+            (_x: number,
+             _y: number) => [polylineCloseButton, staticRegionElement];
+
+        let activatedRegionId = '';
+        postSelectionRenderer.addEventListener(
+            'activate-region', (e: Event) => {
+              activatedRegionId = (e as CustomEvent).detail.id;
+            });
+
+        postSelectionRenderer.dispatchEvent(new PointerEvent('pointermove', {
+          clientX: 100,
+          clientY: 100,
+          pointerType: 'mouse',
+          bubbles: true,
+          composed: true,
+        }));
+        assertFalse(postSelectionRenderer.handleTapGesture({
+          state: GestureState.STARTING,
+          startX: 100,
+          startY: 100,
+          clientX: 100,
+          clientY: 100,
+          pointerType: 'touch',
+        }));
+        assertEquals('', activatedRegionId);
+
+        assertTrue(postSelectionRenderer.handleGestureStart({
+          state: GestureState.STARTING,
+          startX: 100,
+          startY: 100,
+          clientX: 100,
+          clientY: 100,
+          pointerType: 'touch',
+        }));
+
+        // Clicking the polyline close button deletes the active polyline
+        // region.
+        polylineCloseButton.click();
+        assertEquals(1, fakeSelectionHandler.deletedRegions.length);
+        assertEquals('region-a', fakeSelectionHandler.deletedRegions[0]!.id);
+      });
 });

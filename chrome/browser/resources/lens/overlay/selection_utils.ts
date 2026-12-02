@@ -80,6 +80,9 @@ export interface GestureEvent {
   clientY: number;
   // The pointer type (e.g. 'mouse', 'touch', 'pen') that started this gesture.
   pointerType?: string;
+  // High-frequency or inter-frame pointer coordinates collected since the
+  // previous drag frame, in client coordinates.
+  coalescedPoints?: Point[];
 }
 
 /** A simple interface representing a point. */

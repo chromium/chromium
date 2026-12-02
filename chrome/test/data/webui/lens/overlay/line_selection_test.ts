@@ -193,11 +193,89 @@ suite('LineSelection', () => {
     const adjustEvent = fakeSelectionHandler.adjustedPolylines[0]!;
     assertEquals(RegionSource.SELECTION, adjustEvent.source);
 
-    // Points should be normalized to (800, 500)
+    // Points should be normalized to (800, 500) and include the start point.
     const points = adjustEvent.points;
-    assertTrue(points.length > 2);
-    assertEquals(120 / TEST_WIDTH, points[0]!.x);
-    assertEquals(130 / TEST_HEIGHT, points[0]!.y);
+    assertEquals(4, points.length);
+    assertEquals(100 / TEST_WIDTH, points[0]!.x);
+    assertEquals(100 / TEST_HEIGHT, points[0]!.y);
+    assertEquals(120 / TEST_WIDTH, points[1]!.x);
+    assertEquals(130 / TEST_HEIGHT, points[1]!.y);
+  });
+
+  test('PolylineSelection_ConsumesCoalescedPointsAndDeduplicates', () => {
+    const start = {
+      state: GestureState.STARTING,
+      startX: 100,
+      startY: 100,
+      clientX: 100,
+      clientY: 100,
+      pointerType: 'touch',
+    };
+    regionSelection.handleGestureStart(start);
+    regionSelection.handleGestureDrag({
+      ...start,
+      state: GestureState.DRAGGING,
+      clientX: 160,
+      clientY: 150,
+      coalescedPoints: [
+        {x: 100, y: 100},
+        {x: 130, y: 120},
+        {x: 130, y: 120},
+        {x: 160, y: 150},
+      ],
+    });
+    regionSelection.handleGestureEnd({
+      ...start,
+      state: GestureState.FINISHED,
+      clientX: 160,
+      clientY: 150,
+    });
+
+    assertEquals(1, fakeSelectionHandler.adjustedPolylines.length);
+    const points = fakeSelectionHandler.adjustedPolylines[0]!.points;
+    assertEquals(3, points.length);
+    assertEquals(100 / TEST_WIDTH, points[0]!.x);
+    assertEquals(100 / TEST_HEIGHT, points[0]!.y);
+    assertEquals(130 / TEST_WIDTH, points[1]!.x);
+    assertEquals(120 / TEST_HEIGHT, points[1]!.y);
+    assertEquals(160 / TEST_WIDTH, points[2]!.x);
+    assertEquals(150 / TEST_HEIGHT, points[2]!.y);
+  });
+
+  test('PolylineSelection_EmptyCoalescedPointsDoesNotReinsertClient', () => {
+    const start = {
+      state: GestureState.STARTING,
+      startX: 100,
+      startY: 100,
+      clientX: 100,
+      clientY: 100,
+      pointerType: 'touch',
+    };
+    regionSelection.handleGestureStart(start);
+    regionSelection.handleGestureDrag({
+      ...start,
+      state: GestureState.DRAGGING,
+      clientX: 106,
+      clientY: 100,
+      coalescedPoints: [{x: 106, y: 100}],
+    });
+    // An explicitly empty `coalescedPoints` array means all samples in this
+    // frame were decimated; `clientX`/`clientY` must not be re-inserted.
+    regionSelection.handleGestureDrag({
+      ...start,
+      state: GestureState.DRAGGING,
+      clientX: 106.5,
+      clientY: 100,
+      coalescedPoints: [],
+    });
+    regionSelection.handleGestureEnd({
+      ...start,
+      state: GestureState.FINISHED,
+      clientX: 106.5,
+      clientY: 100,
+    });
+
+    assertEquals(0, fakeSelectionHandler.adjustedPolylines.length);
   });
 
   test('PostSelectionRenderer_RendersStaticPolylineRegion', async () => {

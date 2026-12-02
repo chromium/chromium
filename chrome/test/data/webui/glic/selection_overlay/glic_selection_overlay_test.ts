@@ -1653,6 +1653,478 @@ suite('GlicSelectionOverlayClick', () => {
     assertTrue(penPolyline.length > 2);
     assertFalse(penPolyline.some((pt: {x: number, y: number}) => pt.x > 0.8));
   });
+
+  test('TouchHidesFloatingCursorAndMouseRestoresIt', async () => {
+    await showOverlay(
+        /*enablePromptBox=*/ true,
+        {lineSelection: false, lineSelectionForTouch: true});
+    page.setSidePanelOpen(true);
+    await page.$.flushForTesting();
+    await overlay.updateComplete;
+
+    // Mouse enter shows the floating cursor.
+    overlay.$.selectionOverlay.dispatchEvent(
+        new PointerEvent('pointerenter', {pointerType: 'mouse'}));
+    await overlay.updateComplete;
+    assertEquals('visible', getComputedStyle(overlay.$.cursor).visibility);
+
+    // Touch enter, down, drag, and up keep the floating cursor hidden.
+    overlay.$.selectionOverlay.dispatchEvent(
+        new PointerEvent('pointerenter', {pointerType: 'touch'}));
+    await overlay.updateComplete;
+    assertEquals('hidden', getComputedStyle(overlay.$.cursor).visibility);
+
+    const p0 = toClient(0.1, 0.1);
+    const p1 = toClient(0.25, 0.25);
+    const p2 = toClient(0.35, 0.15);
+    overlay.dispatchEvent(
+        pointerEvent('pointerdown', p0.x, p0.y, LEFT_BUTTON, 'touch'));
+    await overlay.updateComplete;
+    assertEquals('hidden', getComputedStyle(overlay.$.cursor).visibility);
+
+    overlay.dispatchEvent(
+        pointerEvent('pointermove', p1.x, p1.y, LEFT_BUTTON, 'touch'));
+    await overlay.updateComplete;
+    assertEquals('hidden', getComputedStyle(overlay.$.cursor).visibility);
+
+    overlay.dispatchEvent(
+        pointerEvent('pointerup', p2.x, p2.y, LEFT_BUTTON, 'touch'));
+    await overlay.updateComplete;
+    assertEquals('hidden', getComputedStyle(overlay.$.cursor).visibility);
+
+    // Touch pointerleave does not clear mouse hover state; moving the mouse
+    // restores the cursor immediately.
+    overlay.$.selectionOverlay.dispatchEvent(
+        new PointerEvent('pointerleave', {pointerType: 'touch'}));
+    overlay.dispatchEvent(
+        pointerEvent('pointermove', p1.x, p1.y, LEFT_BUTTON, 'mouse'));
+    await overlay.updateComplete;
+    assertEquals('visible', getComputedStyle(overlay.$.cursor).visibility);
+
+    // Touch hides the cursor again, and pen pointerenter restores it directly
+    // from touch-suppressed state.
+    overlay.$.selectionOverlay.dispatchEvent(
+        new PointerEvent('pointerenter', {pointerType: 'touch'}));
+    await overlay.updateComplete;
+    assertEquals('hidden', getComputedStyle(overlay.$.cursor).visibility);
+
+    overlay.$.selectionOverlay.dispatchEvent(
+        new PointerEvent('pointerenter', {pointerType: 'pen'}));
+    await overlay.updateComplete;
+    assertEquals('visible', getComputedStyle(overlay.$.cursor).visibility);
+
+    // Resting palm touch enter/move during an active pen drag does not hide
+    // the pen cursor.
+    overlay.dispatchEvent(
+        pointerEvent('pointerdown', p0.x, p0.y, LEFT_BUTTON, 'pen', 1, true));
+    overlay.dispatchEvent(
+        pointerEvent('pointermove', p1.x, p1.y, LEFT_BUTTON, 'pen', 1, true));
+    overlay.$.selectionOverlay.dispatchEvent(new PointerEvent(
+        'pointerenter', {pointerType: 'touch', pointerId: 2, isPrimary: true}));
+    overlay.dispatchEvent(
+        pointerEvent('pointermove', p2.x, p2.y, LEFT_BUTTON, 'touch', 2, true));
+    await overlay.updateComplete;
+    assertEquals('visible', getComputedStyle(overlay.$.cursor).visibility);
+    overlay.dispatchEvent(
+        pointerEvent('pointerup', p2.x, p2.y, LEFT_BUTTON, 'pen', 1, true));
+    await flushTasks();
+
+    // Incidental mouse pointerenter/move during an active touch drag does not
+    // unhide the cursor during or immediately after touch-up.
+    overlay.$.selectionOverlay.dispatchEvent(
+        new PointerEvent('pointerenter', {pointerType: 'touch'}));
+    overlay.dispatchEvent(
+        pointerEvent('pointerdown', p0.x, p0.y, LEFT_BUTTON, 'touch', 1, true));
+    overlay.dispatchEvent(
+        pointerEvent('pointermove', p1.x, p1.y, LEFT_BUTTON, 'touch', 1, true));
+    overlay.$.selectionOverlay.dispatchEvent(new PointerEvent(
+        'pointerenter', {pointerType: 'mouse', pointerId: 2, isPrimary: true}));
+    overlay.dispatchEvent(
+        pointerEvent('pointermove', p2.x, p2.y, LEFT_BUTTON, 'mouse', 2, true));
+    await overlay.updateComplete;
+    assertEquals('hidden', getComputedStyle(overlay.$.cursor).visibility);
+    overlay.dispatchEvent(
+        pointerEvent('pointerup', p2.x, p2.y, LEFT_BUTTON, 'touch', 1, true));
+    await overlay.updateComplete;
+    assertEquals('hidden', getComputedStyle(overlay.$.cursor).visibility);
+
+    // Tapping inside `#floatingPromptContainer` (where `onPromptPointerdown`
+    // stops propagation) after a mouse hover still switches to touch modality
+    // and hides the floating cursor.
+    await setRegion(REGION_ID);
+    await overlay.updateComplete;
+    assertTrue(overlay.showFloatingPrompt);
+    overlay.$.selectionOverlay.dispatchEvent(
+        new PointerEvent('pointerenter', {pointerType: 'mouse'}));
+    await overlay.updateComplete;
+    assertEquals('visible', getComputedStyle(overlay.$.cursor).visibility);
+
+    const pill =
+        overlay.shadowRoot.querySelector<HTMLElement>('.searchbox-pill')!;
+    pill.dispatchEvent(
+        pointerEvent('pointerdown', p0.x, p0.y, LEFT_BUTTON, 'touch', 1, true));
+    await overlay.updateComplete;
+    assertEquals('hidden', getComputedStyle(overlay.$.cursor).visibility);
+  });
+
+  test(
+      'FastSingleFrameTouchStrokeAndCoalescedEventsSelectPolyline',
+      async () => {
+        await showOverlay(
+            /*enablePromptBox=*/ true,
+            {lineSelection: false, lineSelectionForTouch: true});
+        page.setSidePanelOpen(true);
+        await page.$.flushForTesting();
+        await overlay.updateComplete;
+
+        const assertPointNear =
+            (actual: {x: number, y: number}, expectedX: number,
+             expectedY: number) => {
+              assertTrue(Math.abs(actual.x - expectedX) < 0.01);
+              assertTrue(Math.abs(actual.y - expectedY) < 0.01);
+            };
+
+        // 1. Multiple pointermoves + pointerup within a single animation frame
+        // preserve every intermediate point in order.
+        const p0 = toClient(0.1, 0.1);
+        const p1 = toClient(0.2, 0.25);
+        const p2 = toClient(0.35, 0.3);
+        const p3 = toClient(0.4, 0.15);
+        overlay.dispatchEvent(
+            pointerEvent('pointerdown', p0.x, p0.y, LEFT_BUTTON, 'touch'));
+        overlay.dispatchEvent(
+            pointerEvent('pointermove', p1.x, p1.y, LEFT_BUTTON, 'touch'));
+        overlay.dispatchEvent(
+            pointerEvent('pointermove', p2.x, p2.y, LEFT_BUTTON, 'touch'));
+        overlay.dispatchEvent(
+            pointerEvent('pointerup', p3.x, p3.y, LEFT_BUTTON, 'touch'));
+        await flushTasks();
+
+        assertEquals(1, handler.getCallCount('adjustRegion'));
+        const fastPolyline =
+            handler.getArgs('adjustRegion')[0][0].shape.polyline;
+        assertTrue(!!fastPolyline);
+        assertEquals(4, fastPolyline.length);
+        assertPointNear(fastPolyline[0], 0.1, 0.1);
+        assertPointNear(fastPolyline[1], 0.2, 0.25);
+        assertPointNear(fastPolyline[2], 0.35, 0.3);
+        assertPointNear(fastPolyline[3], 0.4, 0.15);
+
+        // 2. Cancelled drag clears buffered points so they do not leak into
+        // the next stroke.
+        const stale = toClient(0.9, 0.9);
+        overlay.dispatchEvent(pointerEvent(
+            'pointerdown', stale.x, stale.y, LEFT_BUTTON, 'touch'));
+        overlay.dispatchEvent(
+            pointerEvent('pointermove', p1.x, p1.y, LEFT_BUTTON, 'touch'));
+        overlay.dispatchEvent(
+            pointerEvent('pointercancel', p1.x, p1.y, LEFT_BUTTON, 'touch'));
+        await flushTasks();
+
+        // 3. A single pointermove with coalesced events over an existing
+        // selection preserves ordered samples while decimating subpixel jitter.
+        await setRegion(REGION_ID);
+        const moveEvent =
+            pointerEvent('pointermove', p3.x, p3.y, LEFT_BUTTON, 'touch');
+        Object.defineProperty(moveEvent, 'getCoalescedEvents', {
+          value: () =>
+              [pointerEvent('pointermove', p1.x, p1.y, LEFT_BUTTON, 'touch'),
+               pointerEvent(
+                   'pointermove', p1.x + 0.5, p1.y + 0.5, LEFT_BUTTON, 'touch'),
+               pointerEvent('pointermove', p2.x, p2.y, LEFT_BUTTON, 'touch'),
+               pointerEvent('pointermove', p3.x, p3.y, LEFT_BUTTON, 'touch'),
+        ],
+        });
+        overlay.dispatchEvent(
+            pointerEvent('pointerdown', p0.x, p0.y, LEFT_BUTTON, 'touch'));
+        overlay.dispatchEvent(moveEvent);
+        overlay.dispatchEvent(
+            pointerEvent('pointerup', p3.x, p3.y, LEFT_BUTTON, 'touch'));
+        await flushTasks();
+
+        assertEquals(2, handler.getCallCount('adjustRegion'));
+        const coalescedPolyline =
+            handler.getArgs('adjustRegion')[1][0].shape.polyline;
+        assertTrue(!!coalescedPolyline);
+        assertEquals(4, coalescedPolyline.length);
+        assertPointNear(coalescedPolyline[0], 0.1, 0.1);
+        assertPointNear(coalescedPolyline[1], 0.2, 0.25);
+        assertPointNear(coalescedPolyline[2], 0.35, 0.3);
+        assertPointNear(coalescedPolyline[3], 0.4, 0.15);
+      });
+
+  test('PalmActivateRegionDuringPenDragDoesNotHijackActiveRegion', async () => {
+    await showOverlay(
+        /*enablePromptBox=*/ false,
+        {lineSelection: false, lineSelectionForTouch: true});
+    page.setSidePanelOpen(true);
+    await setRegions([REGION_ID, REGION_ID_2]);
+    assertEquals(REGION_ID, overlay.activeRegionId);
+
+    const p0 = toClient(0.1, 0.1);
+    const p1 = toClient(0.2, 0.2);
+    const p2 = toClient(0.3, 0.25);
+    const p3 = toClient(0.35, 0.15);
+
+    overlay.dispatchEvent(
+        pointerEvent('pointerdown', p0.x, p0.y, LEFT_BUTTON, 'pen', 1, true));
+    overlay.dispatchEvent(
+        pointerEvent('pointermove', p1.x, p1.y, LEFT_BUTTON, 'pen', 1, true));
+    await waitAfterNextRender(overlay);
+
+    // Simulate a palm touch on a static region firing `activate-region` while
+    // the pen drag is in flight.
+    const postSelectionRenderer =
+        overlay.shadowRoot.querySelector('post-selection-renderer')!;
+    postSelectionRenderer.dispatchEvent(new CustomEvent(
+        'activate-region',
+        {bubbles: true, composed: true, detail: {id: REGION_ID_2}}));
+    await overlay.updateComplete;
+    assertNotEquals(REGION_ID_2, overlay.activeRegionId);
+
+    overlay.dispatchEvent(
+        pointerEvent('pointermove', p2.x, p2.y, LEFT_BUTTON, 'pen', 1, true));
+    await waitAfterNextRender(overlay);
+    overlay.dispatchEvent(
+        pointerEvent('pointerup', p3.x, p3.y, LEFT_BUTTON, 'pen', 1, true));
+    await flushTasks();
+
+    assertEquals(1, handler.getCallCount('adjustRegion'));
+    const target = handler.getArgs('adjustRegion')[0][0];
+    assertNotEquals(REGION_ID_2, target.id);
+    assertTrue(!!target.shape.polyline);
+  });
+
+  test(
+      'TouchAndPenInInactiveStaticRegion_TapActivatesAndDragDraws',
+      async () => {
+        loadTimeData.overrideValues({enableMultiRegionSelection: true});
+        await showOverlay(
+            /*enablePromptBox=*/ false,
+            {lineSelection: false, lineSelectionForTouch: true});
+        page.setSidePanelOpen(true);
+        await page.$.flushForTesting();
+        await overlay.updateComplete;
+
+        // Create two regions: REGION_ID active (left) and REGION_ID_2 large
+        // inactive static region (right).
+        page.setPostRegionSelections([
+          {
+            id: REGION_ID,
+            shape: {rect: {x: 0.15, y: 0.2, width: 0.2, height: 0.2}},
+          },
+          {
+            id: REGION_ID_2,
+            shape: {rect: {x: 0.65, y: 0.5, width: 0.5, height: 0.6}},
+          },
+        ]);
+        await page.$.flushForTesting();
+        await overlay.updateComplete;
+        await waitAfterNextRender(overlay);
+        assertEquals(REGION_ID, overlay.activeRegionId);
+
+        const renderer = overlay.$.postSelectionRenderer;
+        const staticRegion = renderer.shadowRoot!.querySelector<HTMLElement>(
+            `.static-region[data-id="${REGION_ID_2}"]`);
+        assertTrue(!!staticRegion);
+
+        // 1. Starting a touch drag inside the large inactive static region must
+        // not be swallowed and should draw a new polyline selection.
+        const d0 = toClient(0.5, 0.35);
+        const d1 = toClient(0.6, 0.5);
+        const d2 = toClient(0.75, 0.55);
+        const d3 = toClient(0.8, 0.4);
+        staticRegion.dispatchEvent(
+            pointerEvent('pointerdown', d0.x, d0.y, LEFT_BUTTON, 'touch'));
+        overlay.dispatchEvent(
+            pointerEvent('pointermove', d1.x, d1.y, LEFT_BUTTON, 'touch'));
+        await waitAfterNextRender(overlay);
+        overlay.dispatchEvent(
+            pointerEvent('pointermove', d2.x, d2.y, LEFT_BUTTON, 'touch'));
+        await waitAfterNextRender(overlay);
+        overlay.dispatchEvent(
+            pointerEvent('pointerup', d3.x, d3.y, LEFT_BUTTON, 'touch'));
+        await flushTasks();
+
+        assertEquals(1, handler.getCallCount('adjustRegion'));
+        assertTrue(!!handler.getArgs('adjustRegion')[0][0].shape.polyline);
+        assertEquals(0, handler.getCallCount('dismissOverlay'));
+
+        // 2. Starting a pen drag inside the large inactive static region also
+        // draws a new polyline selection.
+        overlay.activeRegionId = REGION_ID;
+        await overlay.updateComplete;
+        await waitAfterNextRender(overlay);
+        const penStaticRegion = renderer.shadowRoot!.querySelector<HTMLElement>(
+            `.static-region[data-id="${REGION_ID_2}"]`);
+        assertTrue(!!penStaticRegion);
+        penStaticRegion.dispatchEvent(
+            pointerEvent('pointerdown', d0.x, d0.y, LEFT_BUTTON, 'pen'));
+        overlay.dispatchEvent(
+            pointerEvent('pointermove', d1.x, d1.y, LEFT_BUTTON, 'pen'));
+        await waitAfterNextRender(overlay);
+        overlay.dispatchEvent(
+            pointerEvent('pointermove', d2.x, d2.y, LEFT_BUTTON, 'pen'));
+        await waitAfterNextRender(overlay);
+        overlay.dispatchEvent(
+            pointerEvent('pointerup', d3.x, d3.y, LEFT_BUTTON, 'pen'));
+        await flushTasks();
+
+        assertEquals(2, handler.getCallCount('adjustRegion'));
+        assertTrue(!!handler.getArgs('adjustRegion')[1][0].shape.polyline);
+
+        // 3. Tapping (without dragging) inside the inactive static region
+        // activates it without creating a region or dismissing the overlay,
+        // even when the side panel is closed.
+        page.setSidePanelOpen(false);
+        await page.$.flushForTesting();
+        overlay.activeRegionId = REGION_ID;
+        await overlay.updateComplete;
+        await waitAfterNextRender(overlay);
+        const tapStaticRegion = renderer.shadowRoot!.querySelector<HTMLElement>(
+            `.static-region[data-id="${REGION_ID_2}"]`);
+        assertTrue(!!tapStaticRegion);
+        const tapPoint = toClient(0.65, 0.5);
+        tapStaticRegion.dispatchEvent(pointerEvent(
+            'pointerdown', tapPoint.x, tapPoint.y, LEFT_BUTTON, 'touch'));
+        overlay.dispatchEvent(pointerEvent(
+            'pointerup', tapPoint.x, tapPoint.y, LEFT_BUTTON, 'touch'));
+        await flushTasks();
+        await overlay.updateComplete;
+
+        assertEquals(REGION_ID_2, overlay.activeRegionId);
+        assertEquals(2, handler.getCallCount('adjustRegion'));
+        assertEquals(0, handler.getCallCount('dismissOverlay'));
+      });
+
+  test('TouchDragDecimatesAcrossFramesAndCancelsSubpixelLiftSlip', async () => {
+    await showOverlay(
+        /*enablePromptBox=*/ true,
+        {lineSelection: false, lineSelectionForTouch: true});
+    page.setSidePanelOpen(true);
+    await page.$.flushForTesting();
+    await overlay.updateComplete;
+
+    // 1. Short single-move slip past DRAG_THRESHOLD (5px) with subpixel
+    // lift jitter must decimate the lift sample and cancel instead of
+    // committing a 3-point degenerate polyline.
+    const p0 = toClient(0.2, 0.2);
+    overlay.dispatchEvent(
+        pointerEvent('pointerdown', p0.x, p0.y, LEFT_BUTTON, 'touch'));
+    overlay.dispatchEvent(
+        pointerEvent('pointermove', p0.x + 8, p0.y, LEFT_BUTTON, 'touch'));
+    await waitAfterNextRender(overlay);
+    overlay.dispatchEvent(
+        pointerEvent('pointerup', p0.x + 8.5, p0.y, LEFT_BUTTON, 'touch'));
+    await flushTasks();
+    assertEquals(0, handler.getCallCount('adjustRegion'));
+
+    // 2. Subpixel moves across consecutive animation frames and on the
+    // first coalesced sample near startX/startY are decimated against
+    // `lastDragPoint`.
+    const p1 = toClient(0.35, 0.3);
+    const p2 = toClient(0.5, 0.2);
+    const firstMove =
+        pointerEvent('pointermove', p1.x, p1.y, LEFT_BUTTON, 'touch');
+    Object.defineProperty(firstMove, 'getCoalescedEvents', {
+      value: () =>
+          [pointerEvent(
+               'pointermove', p0.x + 0.5, p0.y + 0.5, LEFT_BUTTON, 'touch'),
+           pointerEvent('pointermove', p1.x, p1.y, LEFT_BUTTON, 'touch')],
+    });
+    overlay.dispatchEvent(
+        pointerEvent('pointerdown', p0.x, p0.y, LEFT_BUTTON, 'touch'));
+    overlay.dispatchEvent(firstMove);
+    await waitAfterNextRender(overlay);
+    // Three separate frames of subpixel jitter (< 2px from p1).
+    overlay.dispatchEvent(
+        pointerEvent('pointermove', p1.x + 0.5, p1.y, LEFT_BUTTON, 'touch'));
+    await waitAfterNextRender(overlay);
+    overlay.dispatchEvent(
+        pointerEvent('pointermove', p1.x + 1.0, p1.y, LEFT_BUTTON, 'touch'));
+    await waitAfterNextRender(overlay);
+    overlay.dispatchEvent(
+        pointerEvent('pointermove', p1.x + 1.5, p1.y, LEFT_BUTTON, 'touch'));
+    await waitAfterNextRender(overlay);
+    // Real movement to p2, followed by subpixel lift jitter on pointerup.
+    overlay.dispatchEvent(
+        pointerEvent('pointermove', p2.x, p2.y, LEFT_BUTTON, 'touch'));
+    await waitAfterNextRender(overlay);
+    overlay.dispatchEvent(
+        pointerEvent('pointerup', p2.x + 0.5, p2.y, LEFT_BUTTON, 'touch'));
+    await flushTasks();
+
+    assertEquals(1, handler.getCallCount('adjustRegion'));
+    const polyline = handler.getArgs('adjustRegion')[0][0].shape.polyline;
+    assertTrue(!!polyline);
+    assertEquals(3, polyline.length);
+  });
+
+  test('OverlayClosingResetsCursorWhenDraggingAndSkipsIdleCancel', async () => {
+    const CLOSING_LISTENER_ID = 9999;
+    let closingCallback: (() => void)|null = null;
+    class ClosingTestHandler extends SelectionOverlayBaseHandlerImpl {
+      override addNotifyOverlayClosingListener(callback: () => void): number {
+        closingCallback = callback;
+        return CLOSING_LISTENER_ID;
+      }
+      override removeListener(id: number): boolean {
+        if (id === CLOSING_LISTENER_ID) {
+          closingCallback = null;
+          return true;
+        }
+        return super.removeListener(id);
+      }
+    }
+    SelectionOverlayBaseHandler.setInstance(new ClosingTestHandler());
+
+    await showOverlay(
+        /*enablePromptBox=*/ true,
+        {lineSelection: false, lineSelectionForTouch: true});
+    assertTrue(closingCallback !== null);
+
+    let cancelCalls = 0;
+    const origCancel = overlay.$.regionSelectionLayer.cancelGesture.bind(
+        overlay.$.regionSelectionLayer);
+    overlay.$.regionSelectionLayer.cancelGesture = () => {
+      cancelCalls++;
+      origCancel();
+    };
+
+    // Idle close does not call cancelGesture() needlessly.
+    (closingCallback as () => void)();
+    assertEquals(0, cancelCalls);
+
+    // Re-create overlay for mid-drag close verification.
+    document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    SelectionOverlayBaseHandler.setInstance(new ClosingTestHandler());
+    await showOverlay(
+        /*enablePromptBox=*/ true,
+        {lineSelection: false, lineSelectionForTouch: true});
+    assertTrue(closingCallback !== null);
+
+    cancelCalls = 0;
+    const origCancel2 = overlay.$.regionSelectionLayer.cancelGesture.bind(
+        overlay.$.regionSelectionLayer);
+    overlay.$.regionSelectionLayer.cancelGesture = () => {
+      cancelCalls++;
+      origCancel2();
+    };
+
+    const p0 = toClient(0.1, 0.1);
+    const p1 = toClient(0.3, 0.3);
+    overlay.dispatchEvent(
+        pointerEvent('pointerdown', p0.x, p0.y, LEFT_BUTTON, 'mouse'));
+    overlay.dispatchEvent(
+        pointerEvent('pointermove', p1.x, p1.y, LEFT_BUTTON, 'mouse'));
+    await waitAfterNextRender(overlay);
+    assertEquals('crosshair', document.body.style.cursor);
+
+    // Mid-drag close cancels the gesture and resets the body cursor.
+    (closingCallback as () => void)();
+    assertEquals(1, cancelCalls);
+    assertNotEquals('crosshair', document.body.style.cursor);
+  });
 });
 
 // Where the prompt and the chips go. The browser's messages are sent through

@@ -21,6 +21,7 @@ import type {PostSelectionBoundingBox, PostSelectionRendererElement} from '/lens
 import type {RegionSelectionElement} from '/lens/region_selection.js';
 import {SelectionOverlayBaseLitElement} from '/lens/selection_overlay_base_lit.js';
 import {DragFeature, GestureState} from '/lens/selection_utils.js';
+import type {GestureEvent} from '/lens/selection_utils.js';
 
 import {PromptEndpointId} from './action.mojom-webui.js';
 import {getCss} from './glic_selection_overlay.css.js';
@@ -824,7 +825,8 @@ export class GlicSelectionOverlayElement extends
     }
   }
 
-  protected override handleGestureDrag(event: PointerEvent) {
+  protected override handleGestureDrag(
+      event: PointerEvent, gesture: GestureEvent = this.currentGesture) {
     assert(this.currentGesture.state === GestureState.DRAGGING);
     // Capture pointer events so gestures still work if the users pointer
     // leaves the selection overlay div. Pointer capture is implicitly
@@ -833,8 +835,7 @@ export class GlicSelectionOverlayElement extends
 
     if (this.draggingRespondent === DragFeature.POST_SELECTION) {
       this.showFloatingPrompt = false;
-      this.selectionElements.postSelectionRenderer.handleGestureDrag(
-          this.currentGesture);
+      this.selectionElements.postSelectionRenderer.handleGestureDrag(gesture);
       return;
     }
 
@@ -863,18 +864,26 @@ export class GlicSelectionOverlayElement extends
       // should return true if its handling the gesture, and draggingRespondent
       // should be updated. Currently used to trigger the fade in of the
       // darkened scrim.
-      this.selectionElements.regionSelectionLayer.handleGestureStart(
-          this.currentGesture);
+      this.selectionElements.regionSelectionLayer.handleGestureStart(gesture);
     }
 
     if (this.draggingRespondent === DragFeature.MANUAL_REGION) {
       this.showFloatingPrompt = false;
-      this.selectionElements.regionSelectionLayer.handleGestureDrag(
-          this.currentGesture);
+      this.selectionElements.regionSelectionLayer.handleGestureDrag(gesture);
     }
   }
 
   protected override handleGestureEnd() {
+    if (this.currentGesture.state === GestureState.STARTING &&
+        this.draggingRespondent === DragFeature.NONE &&
+        !this.isRightButtonGesture_ &&
+        this.selectionElements.postSelectionRenderer.handleTapGesture(
+            this.currentGesture)) {
+      this.resetCursor();
+      this.updateFloatingPromptPosition();
+      return;
+    }
+
     if (!this.canSelectRegion_() &&
         this.draggingRespondent === DragFeature.NONE) {
       if (!this.enableSelectionOverlayPromptBox) {

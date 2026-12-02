@@ -18,7 +18,7 @@ import {renderScreenshot} from './screenshot_utils.js';
 import type {SelectedRegion} from './selection_overlay_base_handler.js';
 import {SelectionOverlayBaseHandler} from './selection_overlay_base_handler.js';
 import {CursorType, DRAG_THRESHOLD, DragFeature, emptyGestureEvent, focusShimmerOnRegion, GestureState, ShimmerControlRequester} from './selection_utils.js';
-import type {GestureEvent, OverlayShimmerFocusedRegion} from './selection_utils.js';
+import type {GestureEvent, OverlayShimmerFocusedRegion, Point} from './selection_utils.js';
 
 // The amountf of margins in pixels to add to the screenshot when the window is
 // resized.
@@ -33,6 +33,14 @@ export const CURSOR_SIZE_PIXEL = 32;
 
 // The cursor image url css variable name.
 export const CURSOR_IMG_URL = '--cursor-img-url';
+
+// Minimum squared distance (in CSS pixels) between consecutive buffered
+// coalesced drag samples to avoid vertex explosion from high-frequency
+// digitizers.
+const MIN_DRAG_POINT_DISTANCE_SQ = 4;
+
+// Upper bound on buffered samples between animation frames.
+const MAX_PENDING_DRAG_POINTS = 512;
 
 export interface CursorData {
   cursor: CursorType;
@@ -66,6 +74,7 @@ export abstract class SelectionOverlayBaseLitElement extends
       canvasHeight: {type: Number},
       canvasWidth: {type: Number},
       isPointerInside: {type: Boolean},
+      isTouchPointer: {type: Boolean},
       currentGesture: {type: Object},
       isClosing: {
         type: Boolean,
@@ -132,6 +141,9 @@ export abstract class SelectionOverlayBaseLitElement extends
   protected accessor hideBackgroundImageCanvas: boolean = false;
 
   protected accessor isPointerInside: boolean = false;
+  // Whether the most recent pointer interaction was touch (used to suppress
+  // the floating cursor icon).
+  protected accessor isTouchPointer: boolean = false;
 
   accessor activeRegionId: string = '';
 
@@ -164,6 +176,12 @@ export abstract class SelectionOverlayBaseLitElement extends
   // pointer types (e.g. palm touch during pen drag) cannot corrupt or cancel
   // the in-flight gesture.
   private activePointerId: number|null = null;
+  // Pointer samples buffered between animation frames so fast touch/pen
+  // strokes keep intermediate points.
+  private pendingDragPoints: Point[] = [];
+  // Last accepted drag sample across animation frames, used to decimate slow
+  // drags and subpixel jitter consistently across frame boundaries.
+  private lastDragPoint: Point|null = null;
 
   getSelectionElementColor(): string {
     return '#EEF0F9';
@@ -189,7 +207,10 @@ export abstract class SelectionOverlayBaseLitElement extends
     this.listenerIds = [
       this.baseHandler.addNotifyOverlayClosingListener(() => {
         this.isClosing = true;
-        this.removeDragListeners();
+        this.cancelPendingCursorUpdate();
+        if (this.activePointerId !== null) {
+          this.cancelActiveGesture();
+        }
       }),
       this.baseHandler.addMultiRegionSelectionListener((regions) => {
         // Identify if a new region has been added by comparing against the
@@ -276,14 +297,23 @@ export abstract class SelectionOverlayBaseLitElement extends
           });
     }
 
+    this.eventTracker_.add(
+        this, 'pointerdown', this.onPointerDownCapture, /*capture=*/ true);
+
     this.updateSelectionOverlayRect();
     this.updateDevicePixelRatioListener();
   }
 
   override disconnectedCallback() {
     super.disconnectedCallback();
+    this.cancelPendingCursorUpdate();
     this.cancelPendingDragAnimationFrame();
+    if (this.activePointerId !== null) {
+      this.resetCursor();
+    }
     this.activePointerId = null;
+    this.lastDragPoint = null;
+    this.pendingDragPoints = [];
     this.resizeObserver.unobserve(this);
     this.eventTracker_.removeAll();
     this.listenerIds.forEach(id => assert(this.baseHandler.removeListener(id)));
@@ -328,8 +358,11 @@ export abstract class SelectionOverlayBaseLitElement extends
   }
 
   protected onActivateRegion(event: CustomEvent<{id: string}>) {
-    this.activeRegionId = event.detail.id;
     event.stopPropagation();
+    if (this.isClosing || this.activePointerId !== null) {
+      return;
+    }
+    this.activeRegionId = event.detail.id;
   }
 
   private addDragListeners() {
@@ -341,6 +374,8 @@ export abstract class SelectionOverlayBaseLitElement extends
   private removeDragListeners() {
     this.cancelPendingDragAnimationFrame();
     this.activePointerId = null;
+    this.lastDragPoint = null;
+    this.pendingDragPoints = [];
     this.eventTracker_.remove(document, 'pointerup');
     this.eventTracker_.remove(document, 'pointermove');
     this.eventTracker_.remove(document, 'pointercancel');
@@ -368,11 +403,27 @@ export abstract class SelectionOverlayBaseLitElement extends
         this.selectionOverlayRect.width, this.selectionOverlayRect.height);
   }
 
-  private updateCursorPosition(event: PointerEvent) {
-    // Cancel a pending event to prevent multiple updates per frame.
+  private cancelPendingCursorUpdate() {
     if (this.updateCursorPositionRequestId) {
       cancelAnimationFrame(this.updateCursorPositionRequestId);
+      this.updateCursorPositionRequestId = undefined;
     }
+  }
+
+  private updateCursorPosition(event: PointerEvent) {
+    if (this.activePointerId !== null &&
+        event.pointerId !== this.activePointerId) {
+      return;
+    }
+    if (event.pointerType === 'touch') {
+      this.isTouchPointer = true;
+      this.cancelPendingCursorUpdate();
+      return;
+    }
+    this.isTouchPointer = false;
+
+    // Cancel a pending event to prevent multiple updates per frame.
+    this.cancelPendingCursorUpdate();
 
     // Use requestAnimationFrame to only update the cursor once a frame instead
     // of multiple times per frame. This helps ensure the cursor is being
@@ -426,6 +477,9 @@ export abstract class SelectionOverlayBaseLitElement extends
 
   protected getHiddenCursorClass(
       isPointerInside: boolean, state?: GestureState): string {
+    if (this.isTouchPointer) {
+      return 'hidden';
+    }
     // Always show when dragging, even if outside the selection overlay.
     if (!isPointerInside && state !== GestureState.DRAGGING) {
       return 'hidden';
@@ -479,13 +533,41 @@ export abstract class SelectionOverlayBaseLitElement extends
     this.baseHandler.notifyOverlayInitialized();
   }
 
-  protected onPointerenter() {
+  protected onPointerenter(event: PointerEvent) {
+    if (event.pointerType === 'touch') {
+      if (this.activePointerId === null) {
+        this.isTouchPointer = true;
+        this.cancelPendingCursorUpdate();
+      }
+      return;
+    }
+    if (this.activePointerId === null) {
+      this.isTouchPointer = false;
+    }
     this.isPointerInside = true;
   }
 
-  protected onPointerleave() {
+  protected onPointerleave(event: PointerEvent) {
+    if (event.pointerType === 'touch') {
+      return;
+    }
     this.isPointerInside = false;
   }
+
+  // Capture-phase listener so tapping UI elements that stop pointerdown
+  // propagation (such as the floating prompt container or close button) still
+  // updates pointer modality and hides the floating cursor on touch.
+  private onPointerDownCapture = (event: PointerEvent) => {
+    if (this.isClosing || this.activePointerId !== null || !event.isPrimary) {
+      return;
+    }
+    if (event.pointerType === 'touch') {
+      this.isTouchPointer = true;
+      this.cancelPendingCursorUpdate();
+    } else {
+      this.isTouchPointer = false;
+    }
+  };
 
   protected onPointerDown(event: PointerEvent) {
     if (this.shouldIgnoreEvent(event)) {
@@ -498,6 +580,8 @@ export abstract class SelectionOverlayBaseLitElement extends
     }
 
     this.activePointerId = event.pointerId;
+    this.lastDragPoint = {x: event.clientX, y: event.clientY};
+    this.pendingDragPoints = [];
     this.addDragListeners();
 
     this.currentGesture = {
@@ -524,6 +608,37 @@ export abstract class SelectionOverlayBaseLitElement extends
     this.selectionElements.postSelectionRenderer.handleRightClick(event);
   }
 
+  private collectPointerPoints(event: PointerEvent) {
+    const coalesced = event.getCoalescedEvents?.();
+    const samples = coalesced && coalesced.length > 0 ? coalesced : [event];
+    for (const sample of samples) {
+      if (this.lastDragPoint) {
+        const dx = sample.clientX - this.lastDragPoint.x;
+        const dy = sample.clientY - this.lastDragPoint.y;
+        if (dx * dx + dy * dy < MIN_DRAG_POINT_DISTANCE_SQ) {
+          continue;
+        }
+      }
+      const point: Point = {x: sample.clientX, y: sample.clientY};
+      if (this.pendingDragPoints.length >= MAX_PENDING_DRAG_POINTS) {
+        this.pendingDragPoints[this.pendingDragPoints.length - 1] = point;
+      } else {
+        this.pendingDragPoints.push(point);
+      }
+      this.lastDragPoint = point;
+    }
+  }
+
+  private flushDragPoints(event: PointerEvent) {
+    const coalescedPoints = this.pendingDragPoints;
+    this.pendingDragPoints = [];
+    const gesture: GestureEvent = {
+      ...this.currentGesture,
+      coalescedPoints,
+    };
+    this.handleGestureDrag(event, gesture);
+  }
+
   protected onPointerUp = (event: PointerEvent) => {
     if (!this.currentGesture || event.pointerId !== this.activePointerId) {
       return;
@@ -538,8 +653,13 @@ export abstract class SelectionOverlayBaseLitElement extends
       // Cancel the animation frame and handle the drag event immediately so
       // handleGestureEnd is not in an unexpected state.
       this.cancelPendingDragAnimationFrame();
-      this.handleGestureDrag(event);
+      this.collectPointerPoints(event);
+      this.flushDragPoints(event);
     }
+
+    // Clear active drag tracking before handleGestureEnd() so tap-triggered
+    // region activation isn't suppressed as an in-flight gesture.
+    this.removeDragListeners();
 
     // Allow the clients to respond to the gesture, IFF a gesture has started.
     if (this.currentGesture.state !== GestureState.NOT_STARTED) {
@@ -549,7 +669,6 @@ export abstract class SelectionOverlayBaseLitElement extends
     // After features have responded to the event, reset the current drag state.
     this.currentGesture = emptyGestureEvent();
     this.draggingRespondent = DragFeature.NONE;
-    this.removeDragListeners();
   };
 
   protected onPointerMove = (event: PointerEvent) => {
@@ -580,11 +699,13 @@ export abstract class SelectionOverlayBaseLitElement extends
     // If we haven't exited early, we must be in the dragging state.
     assert(this.currentGesture.state === GestureState.DRAGGING);
 
+    this.collectPointerPoints(event);
+
     // Handle the drag.
     this.cancelPendingDragAnimationFrame();
     this.onPointerMoveRequestId = requestAnimationFrame(() => {
-      this.handleGestureDrag(event);
       this.onPointerMoveRequestId = undefined;
+      this.flushDragPoints(event);
     });
   };
 
@@ -595,17 +716,20 @@ export abstract class SelectionOverlayBaseLitElement extends
     }
   }
 
+  private cancelActiveGesture() {
+    this.handleGestureCancel();
+    this.currentGesture = emptyGestureEvent();
+    this.draggingRespondent = DragFeature.NONE;
+    this.removeDragListeners();
+    this.resetCursor();
+  }
+
   protected onPointerCancel = (event: PointerEvent) => {
     if (event.pointerId !== this.activePointerId) {
       return;
     }
     // Pointer cancelled, so cancel any pending gestures.
-    this.handleGestureCancel();
-
-    this.currentGesture = emptyGestureEvent();
-    this.draggingRespondent = DragFeature.NONE;
-    this.removeDragListeners();
-    this.resetCursor();
+    this.cancelActiveGesture();
   };
 
   protected handleGestureStart() {
@@ -637,7 +761,8 @@ export abstract class SelectionOverlayBaseLitElement extends
     }
   }
 
-  protected handleGestureDrag(event: PointerEvent) {
+  protected handleGestureDrag(
+      event: PointerEvent, _gesture: GestureEvent = this.currentGesture) {
     if (!this.currentGesture) {
       return;
     }

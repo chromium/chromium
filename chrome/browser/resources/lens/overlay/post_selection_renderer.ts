@@ -349,7 +349,10 @@ export class PostSelectionRendererElement extends
       }
     });
     this.eventTracker_.add(this, 'pointermove', (e: PointerEvent) => {
-      this.handlePointerMoveForFocus(e);
+      if (e.pointerType === 'touch') {
+        return;
+      }
+      this.updateRegionFocusFromPoint(e.clientX, e.clientY);
     });
     this.resizeObserver.observe(this);
     // Set up listener to listen to events from C++.
@@ -377,21 +380,29 @@ export class PostSelectionRendererElement extends
     this.listenerIds = [];
   }
 
-  private handlePointerMoveForFocus(event: PointerEvent) {
-    // Don't switch focus if the user is currently dragging/resizing.
-    if (this.currentDragTarget !== DragTarget.NONE) {
-      return;
+  private isCloseButton(element: Element): boolean {
+    return element.classList.contains('close-button') ||
+        element.classList.contains('close-button-polyline');
+  }
+
+  private updateRegionFocusFromPoint(clientX: number, clientY: number):
+      boolean {
+    // Don't switch focus if multi-region is disabled or the user is currently
+    // dragging/resizing.
+    if (!this.multiRegionSelectionEnabled ||
+        this.currentDragTarget !== DragTarget.NONE) {
+      return false;
     }
 
-    const elements = this.shadowRoot!.elementsFromPoint(
-                         event.clientX, event.clientY) as HTMLElement[];
+    const elements =
+        this.shadowRoot!.elementsFromPoint(clientX, clientY) as HTMLElement[];
 
-    // If we're hovering over the active region's controls (close button,
+    // If the pointer is over the active region's controls (close button,
     // corners), don't switch focus.
     if (elements.some(
-            el => el.classList.contains('close-button') ||
+            el => this.isCloseButton(el) ||
                 el.classList.contains('corner-hit-box'))) {
-      return;
+      return false;
     }
 
     // Filter for elements that represent a selection region and map them to
@@ -423,7 +434,9 @@ export class PostSelectionRendererElement extends
         composed: true,
         detail: {id: smallestRegion.id},
       }));
+      return true;
     }
+    return false;
   }
 
   private onCloseActiveButtonClick(event: Event) {
@@ -576,7 +589,17 @@ export class PostSelectionRendererElement extends
     // Check if the user is clicking on a close button.
     const elementsAtPoint =
         this.shadowRoot!.elementsFromPoint(event.startX, event.startY);
-    return elementsAtPoint.some(el => el.classList.contains('close-button'));
+    return elementsAtPoint.some(el => this.isCloseButton(el));
+  }
+
+  // Attempts to activate an inactive static region on a touch/pen tap (which
+  // may not hover before tapping). Deferred to tap completion so touch/pen
+  // drags starting inside a large inactive static region are not swallowed.
+  handleTapGesture(event: GestureEvent): boolean {
+    if (event.pointerType !== 'touch' && event.pointerType !== 'pen') {
+      return false;
+    }
+    return this.updateRegionFocusFromPoint(event.clientX, event.clientY);
   }
 
   handleGestureDrag(event: GestureEvent) {

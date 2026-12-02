@@ -514,6 +514,11 @@ export class SelectionOverlayElement extends SelectionOverlayBaseElement {
           // there is no selectable text on the screen at all.
           break;
         }
+        if (this.draggingRespondent === DragFeature.NONE &&
+            this.$.postSelectionRenderer.handleTapGesture(
+                this.currentGesture)) {
+          break;
+        }
         if (this.$.objectSelectionLayer.handleGestureEnd(this.currentGesture)) {
           break;
         }

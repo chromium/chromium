@@ -295,27 +295,46 @@ export class RegionSelectionElement extends RegionSelectionElementBase {
     return getShaderLayerColorHexes();
   }
 
-  handleGestureStart(event: GestureEvent) {
+  private appendPolylinePoint(point: Point) {
+    const last =
+        this.currentPolylinePoints[this.currentPolylinePoints.length - 1];
+    if (!last || last.x !== point.x || last.y !== point.y) {
+      this.currentPolylinePoints.push(point);
+    }
+  }
+
+  private latchGestureMode(event: GestureEvent) {
     this.activeGestureMode = this.isLineSelectionForGesture(event) ?
         GestureSelectionMode.LINE :
         GestureSelectionMode.RECT;
+    this.currentPolylinePoints = [];
+    if (this.activeGestureMode === GestureSelectionMode.LINE) {
+      this.appendPolylinePoint({x: event.startX, y: event.startY});
+    }
+  }
+
+  handleGestureStart(event: GestureEvent) {
+    this.latchGestureMode(event);
     this.isSelecting = true;
     if (this.activeGestureMode !== GestureSelectionMode.LINE) {
       this.hasSelected = false;
     }
-    this.currentPolylinePoints = [];
   }
 
   // Handles a drag gesture by drawing a bounded box on the canvas.
   handleGestureDrag(event: GestureEvent) {
     this.clearCanvas();
     if (this.activeGestureMode === GestureSelectionMode.NONE) {
-      this.activeGestureMode = this.isLineSelectionForGesture(event) ?
-          GestureSelectionMode.LINE :
-          GestureSelectionMode.RECT;
+      this.latchGestureMode(event);
     }
     if (this.activeGestureMode === GestureSelectionMode.LINE) {
-      this.currentPolylinePoints.push({x: event.clientX, y: event.clientY});
+      if (event.coalescedPoints) {
+        for (const point of event.coalescedPoints) {
+          this.appendPolylinePoint(point);
+        }
+      } else {
+        this.appendPolylinePoint({x: event.clientX, y: event.clientY});
+      }
       this.renderPolyline();
     } else {
       this.renderBoundingBox(event);
@@ -461,12 +480,14 @@ export class RegionSelectionElement extends RegionSelectionElementBase {
     this.hasSelected = true;
     this.isSelecting = false;
     this.activeGestureMode = GestureSelectionMode.NONE;
+    this.currentPolylinePoints = [];
   }
 
   handlePostSelectionCleared(): void {
     this.hasSelected = false;
     this.isSelecting = false;
     this.activeGestureMode = GestureSelectionMode.NONE;
+    this.currentPolylinePoints = [];
   }
 
   cancelGesture() {
