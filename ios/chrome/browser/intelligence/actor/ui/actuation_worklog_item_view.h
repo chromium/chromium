@@ -58,6 +58,21 @@ enum class ActuationWorklogConnectorVisibility {
 // +------------------------------+
 // |     Overlay buffer area      |
 // +------------------------------+
+//
+// `kLabeledFreeform` items display a `kLabeled` row followed by the subtitle
+// as `kFreeform` text. Connectors never extend below the row, not even through
+// the overlay buffer area, which is still reserved when `bottomBufferHeight` is
+// non-zero.
+//
+// +------+  +--------------------+
+// | Icon |  | Title              |
+// +------+  +--------------------+
+// +------------------------------+
+// | Subtitle                     |
+// +------------------------------+
+// +------------------------------+
+// |     Overlay buffer area      |
+// +------------------------------+
 @interface ActuationWorklogItemView : UIView
 
 // Delegate for user interaction events.
@@ -65,14 +80,16 @@ enum class ActuationWorklogConnectorVisibility {
 
 // Defines the visibility of the connector lines. Updating this property will
 // trigger a layout. Defaults to `ActuationWorklogConnectorVisibility::kNone`.
-// Ignored for `kFreeform` items, which never draw connectors.
+// Ignored for `kFreeform` items, which never draw connectors. The bottom line
+// is ignored for `kLabeledFreeform` items.
 @property(nonatomic, assign)
     ActuationWorklogConnectorVisibility connectorVisibility;
 
 // Extra vertical space reserved at the bottom of the cell to accommodate
 // overlays (such as floating tool chips). Setting a non-zero height extends the
 // vertical dashed connector line on the left through the buffer area to ensure
-// visual continuity (except for `kFreeform` items). Defaults to 0.0.
+// visual continuity (except for `kFreeform` and `kLabeledFreeform` items).
+// Defaults to 0.0.
 @property(nonatomic, assign) CGFloat bottomBufferHeight;
 
 // Controls whether the item is collapsible and displays a caret indicator.

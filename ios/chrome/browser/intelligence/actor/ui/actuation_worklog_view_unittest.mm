@@ -110,6 +110,47 @@ TEST_F(ActuationWorklogViewTest, OnlyTrailingItemIsCurrentWhileActuating) {
   EXPECT_FALSE(views[1].current);
 }
 
+// Tests that a labeled freeform item links a connector to the item above it,
+// but not to the item below it, as it would cross its freeform text.
+TEST_F(ActuationWorklogViewTest, LabeledFreeformItemOnlyLinksAbove) {
+  [worklog_view_ setItems:@[
+    [ActuationWorklogItem simpleItemWithTitle:@"Step 1"],
+    [ActuationWorklogItem labeledFreeformItemWithTitle:@"Help needed"
+                                                  text:@"Which size?"
+                                                  icon:nil],
+    [ActuationWorklogItem simpleItemWithTitle:@"Step 2"],
+  ]];
+  NSArray<ActuationWorklogItemView*>* views =
+      FindViewsByClass<ActuationWorklogItemView>(worklog_view_);
+  ASSERT_EQ(3u, views.count);
+
+  EXPECT_EQ(views[0].connectorVisibility,
+            ActuationWorklogConnectorVisibility::kBottom);
+  EXPECT_EQ(views[1].connectorVisibility,
+            ActuationWorklogConnectorVisibility::kTop);
+  EXPECT_EQ(views[2].connectorVisibility,
+            ActuationWorklogConnectorVisibility::kNone);
+}
+
+// Tests that a pending labeled freeform item stays visible while collapsed.
+TEST_F(ActuationWorklogViewTest, CollapseKeepsTrailingLabeledFreeformVisible) {
+  [worklog_view_ setItems:@[
+    [ActuationWorklogItem simpleItemWithTitle:@"Task started"],
+    [ActuationWorklogItem simpleItemWithTitle:@"Step 1"],
+    [ActuationWorklogItem labeledFreeformItemWithTitle:@"Help needed"
+                                                  text:@"Which size?"
+                                                  icon:nil],
+  ]];
+  NSArray<ActuationWorklogItemView*>* views =
+      FindViewsByClass<ActuationWorklogItemView>(worklog_view_);
+  ASSERT_EQ(3u, views.count);
+
+  worklog_view_.collapsed = YES;
+  EXPECT_FALSE(views[0].hidden);
+  EXPECT_TRUE(views[1].hidden);
+  EXPECT_FALSE(views[2].hidden);
+}
+
 // Tests that tapping the first item toggles the collapsed state.
 TEST_F(ActuationWorklogViewTest, TappingFirstItemTogglesCollapsed) {
   [worklog_view_ setItems:@[

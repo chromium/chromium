@@ -22,6 +22,10 @@ enum class ActuationWorklogItemStyle {
   // Freeform text-only style (e.g. a question or clarification) spanning the
   // full width, without any timeline decoration (no dot, icon or connector).
   kFreeform,
+  // Labeled timeline row (icon and title) followed by the subtitle as
+  // `kFreeform` text, e.g. a clarification question. Links connectors above
+  // but not below, as they would cross the text.
+  kLabeledFreeform,
 };
 
 // View data object describing a nested accessory card inside an actuation
@@ -113,6 +117,12 @@ enum class ActuationWorklogItemStyle {
 // Creates a freeform text-only item without timeline decoration. `text` is
 // exposed through `title`.
 + (instancetype)freeformItemWithText:(NSString*)text;
+
+// Creates a labeled timeline row with `title` and `icon`, followed by freeform
+// `text`. `text` is exposed through `subtitle` and must be non-empty.
++ (instancetype)labeledFreeformItemWithTitle:(NSString*)title
+                                        text:(NSString*)text
+                                        icon:(UIImage*)icon;
 
 @end
 

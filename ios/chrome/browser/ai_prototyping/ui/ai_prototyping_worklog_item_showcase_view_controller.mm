@@ -46,6 +46,11 @@ ActuationWorklogItemView* CreateWorklogItemView(
     case ActuationWorklogItemStyle::kFreeform:
       item = [ActuationWorklogItem freeformItemWithText:config.title];
       break;
+    case ActuationWorklogItemStyle::kLabeledFreeform:
+      item = [ActuationWorklogItem labeledFreeformItemWithTitle:config.title
+                                                           text:config.subtitle
+                                                           icon:icon];
+      break;
   }
 
   ActuationWorklogItemView* view = [[ActuationWorklogItemView alloc] init];
@@ -134,6 +139,11 @@ ActuationWorklogItemView* CreateWorklogItemView(
       {.title = @"Freeform: which shipping address should I use?",
        .style = ActuationWorklogItemStyle::kFreeform,
        .visibility = ActuationWorklogConnectorVisibility::kNone},
+      {.title = @"Labeled freeform: Your help is needed with this step",
+       .subtitle = @"The AMC Georgetown 14 is out of tickets for this Friday. "
+                   @"Are you ok with the AMC Courthouse Plaza 8?",
+       .style = ActuationWorklogItemStyle::kLabeledFreeform,
+       .visibility = ActuationWorklogConnectorVisibility::kBoth},
   };
 
   for (const ShowcaseItemConfig& config : timelineConfigs) {

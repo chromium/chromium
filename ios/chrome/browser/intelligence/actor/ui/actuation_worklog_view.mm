@@ -37,6 +37,33 @@ ActuationWorklogConnectorVisibility ConnectorVisibility(BOOL top, BOOL bottom) {
   return ActuationWorklogConnectorVisibility::kNone;
 }
 
+// Returns whether items with `style` are part of the timeline.
+bool IsTimelineStyle(ActuationWorklogItemStyle style) {
+  switch (style) {
+    case ActuationWorklogItemStyle::kSimple:
+    case ActuationWorklogItemStyle::kLabeled:
+    case ActuationWorklogItemStyle::kCard:
+    case ActuationWorklogItemStyle::kLabeledFreeform:
+      return true;
+    case ActuationWorklogItemStyle::kFreeform:
+      return false;
+  }
+}
+
+// Returns whether items with `style` can link a connector to the next item.
+// Items ending with freeform text can't, as the connector would cross it.
+bool StyleLinksToNext(ActuationWorklogItemStyle style) {
+  switch (style) {
+    case ActuationWorklogItemStyle::kSimple:
+    case ActuationWorklogItemStyle::kLabeled:
+    case ActuationWorklogItemStyle::kCard:
+      return true;
+    case ActuationWorklogItemStyle::kFreeform:
+    case ActuationWorklogItemStyle::kLabeledFreeform:
+      return false;
+  }
+}
+
 }  // namespace
 
 @interface ActuationWorklogView () <ActuationWorklogItemViewDelegate>
@@ -392,8 +419,8 @@ ActuationWorklogConnectorVisibility ConnectorVisibility(BOOL top, BOOL bottom) {
   BOOL isLast = (index == count - 1);
   // Freeform items break the timeline, so segments only link adjacent timeline
   // items to avoid dangling dashes next to a freeform item.
-  BOOL hasTop = [self isTimelineItemAtIndex:index - 1];
-  BOOL hasBottom = isLast ? hasChip : [self isTimelineItemAtIndex:index + 1];
+  BOOL hasTop = [self isItemLinkedToNextAtIndex:index - 1];
+  BOOL hasBottom = isLast ? hasChip : [self isItemLinkedToNextAtIndex:index];
   return ConnectorVisibility(hasTop, hasBottom);
 }
 
@@ -425,7 +452,15 @@ ActuationWorklogConnectorVisibility ConnectorVisibility(BOOL top, BOOL bottom) {
   if (index < 0 || index >= (NSInteger)_itemViews.count) {
     return NO;
   }
-  return _itemViews[index].item.style != ActuationWorklogItemStyle::kFreeform;
+  return IsTimelineStyle(_itemViews[index].item.style);
+}
+
+// Returns whether a connector links the item at `index` to the next item: both
+// must be timeline items, and the first must not end with freeform text.
+- (BOOL)isItemLinkedToNextAtIndex:(NSInteger)index {
+  return [self isTimelineItemAtIndex:index] &&
+         [self isTimelineItemAtIndex:index + 1] &&
+         StyleLinksToNext(_itemViews[index].item.style);
 }
 
 @end

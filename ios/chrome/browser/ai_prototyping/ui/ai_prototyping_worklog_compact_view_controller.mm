@@ -139,6 +139,13 @@ struct MockStepConfig {
        .chipText = @"Google Wallet",
        .chipIconSymbol = SymbolCreditCardFill},
       {.title = @"Done.", .style = ActuationWorklogItemStyle::kSimple},
+
+      // 8. Simple -> Labeled freeform (no chip)
+      {.title = @"Your help is needed with this step",
+       .subtitle = @"The AMC Georgetown 14 is out of tickets for this Friday. "
+                   @"Are you ok with the AMC Courthouse Plaza 8?",
+       .iconSymbol = SymbolExclamationMarkBubble,
+       .style = ActuationWorklogItemStyle::kLabeledFreeform},
   };
 
   NSMutableArray<ActuationWorklogItem*>* steps = [NSMutableArray array];

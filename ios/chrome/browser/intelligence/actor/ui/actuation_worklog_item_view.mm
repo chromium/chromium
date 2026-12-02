@@ -26,6 +26,10 @@ const CGFloat kConnectorLineWidth = 2.0;
 const CGFloat kDotBorderWidth = 2.0;
 const CGFloat kDotSizeSimple = 8.0;
 const CGFloat kDotSizeLabeled = 32.0;
+// Leading inset of freeform text, aligned with the leading edge of the large
+// circle.
+const CGFloat kFreeformLeadingInset =
+    (kTimelineGutterWidth - kDotSizeLabeled) / 2.0;
 
 const CGFloat kIconSize = 16.0;
 const CGFloat kCaretSize = 14.0;
@@ -49,10 +53,16 @@ struct ItemStyleConfig {
   // Whether the content is wrapped in a card container, which can host an
   // accessory item.
   bool is_card = false;
+  // Whether the subtitle is full-width freeform text below the title row.
+  // Connectors stop at the title row so they don't cross it.
+  bool freeform_subtitle = false;
   // Leading inset of the content from the view's leading edge.
   CGFloat content_leading_inset = kTimelineGutterWidth;
   UIFont* title_font = nil;
   UIColor* title_color = nil;
+  UIFont* subtitle_font =
+      [UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline];
+  UIColor* subtitle_color = [UIColor colorNamed:kTextSecondaryColor];
 };
 
 // Returns the visual configuration for `style`. This is the single place where
@@ -60,6 +70,7 @@ struct ItemStyleConfig {
 ItemStyleConfig ConfigForStyle(ActuationWorklogItemStyle style) {
   UIFont* boldSubheadline =
       PreferredFontForTextStyle(UIFontTextStyleSubheadline, UIFontWeightBold);
+  UIFont* body = [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
   UIColor* primaryColor = [UIColor colorNamed:kTextPrimaryColor];
 
   switch (style) {
@@ -88,10 +99,20 @@ ItemStyleConfig ConfigForStyle(ActuationWorklogItemStyle style) {
     case ActuationWorklogItemStyle::kFreeform:
       // Freeform text aligns with the leading edge of the large circle.
       return {
-          .content_leading_inset =
-              (kTimelineGutterWidth - kDotSizeLabeled) / 2.0,
-          .title_font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody],
+          .content_leading_inset = kFreeformLeadingInset,
+          .title_font = body,
           .title_color = primaryColor,
+      };
+    case ActuationWorklogItemStyle::kLabeledFreeform:
+      return {
+          .indicator = IndicatorKind::kLargeCircle,
+          .shows_details = true,
+          .freeform_subtitle = true,
+          .content_leading_inset = kFreeformLeadingInset,
+          .title_font = boldSubheadline,
+          .title_color = primaryColor,
+          .subtitle_font = body,
+          .subtitle_color = primaryColor,
       };
   }
 }
@@ -220,8 +241,16 @@ ItemStyleConfig ConfigForStyle(ActuationWorklogItemStyle style) {
 
 // Updates the connector line's shape path and dash phase alignment.
 - (void)updateConnectorPath {
+  BOOL hasTopLine =
+      (_connectorVisibility == ActuationWorklogConnectorVisibility::kBoth ||
+       _connectorVisibility == ActuationWorklogConnectorVisibility::kTop);
+  BOOL hasBottomLine =
+      !_config.freeform_subtitle &&
+      (_connectorVisibility == ActuationWorklogConnectorVisibility::kBottom ||
+       _connectorVisibility == ActuationWorklogConnectorVisibility::kBoth);
   // Connectors link indicators, so items without one never draw a connector.
-  if (_connectorVisibility == ActuationWorklogConnectorVisibility::kNone ||
+  // Clears the path rather than drawing a zero-length one when no line shows.
+  if ((!hasTopLine && !hasBottomLine) ||
       _config.indicator == IndicatorKind::kNone) {
     _connectorLayer.path = nil;
     return;
@@ -230,12 +259,6 @@ ItemStyleConfig ConfigForStyle(ActuationWorklogItemStyle style) {
   // dashed lines are positioned at the end instead of the start.
   CGFloat lineCenterX = kTimelineGutterWidth / 2.0;
 
-  BOOL hasTopLine =
-      (_connectorVisibility == ActuationWorklogConnectorVisibility::kBoth ||
-       _connectorVisibility == ActuationWorklogConnectorVisibility::kTop);
-  BOOL hasBottomLine =
-      (_connectorVisibility == ActuationWorklogConnectorVisibility::kBottom ||
-       _connectorVisibility == ActuationWorklogConnectorVisibility::kBoth);
   CGFloat start = hasTopLine ? 0.0 : _dotView.center.y;
   CGFloat end = hasBottomLine ? self.bounds.size.height : _dotView.center.y;
 
@@ -301,15 +324,13 @@ ItemStyleConfig ConfigForStyle(ActuationWorklogItemStyle style) {
       initWithArrangedSubviews:@[ _titleLabel, _caretImageView ]];
   _titleStackView.alignment = UIStackViewAlignmentCenter;
   _titleStackView.spacing = kSpacingTiny;
+  _titleStackView.layoutMarginsRelativeArrangement = YES;
   _titleStackView.translatesAutoresizingMaskIntoConstraints = NO;
   [_mainRowStack addArrangedSubview:_titleStackView];
 
   _subtitleLabel = [[UILabel alloc] init];
   _subtitleLabel.numberOfLines = 0;
   _subtitleLabel.adjustsFontForContentSizeCategory = YES;
-  _subtitleLabel.font =
-      [UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline];
-  _subtitleLabel.textColor = [UIColor colorNamed:kTextSecondaryColor];
   _subtitleLabel.translatesAutoresizingMaskIntoConstraints = NO;
   [_mainRowStack addArrangedSubview:_subtitleLabel];
 
@@ -423,12 +444,27 @@ ItemStyleConfig ConfigForStyle(ActuationWorklogItemStyle style) {
   if (isCard && _item.accessoryItem) {
     [_mainRowStack setCustomSpacing:kSpacingMedium afterView:_subtitleLabel];
   }
+
+  // Keeps the title row in the timeline while a freeform subtitle spans from
+  // the content's leading edge.
+  BOOL freeformSubtitle = _config.freeform_subtitle;
+  CGFloat titleIndent =
+      freeformSubtitle ? kTimelineGutterWidth - _config.content_leading_inset
+                       : 0.0;
+  _titleStackView.directionalLayoutMargins =
+      NSDirectionalEdgeInsetsMake(0.0, titleIndent, 0.0, 0.0);
+  [_mainRowStack
+      setCustomSpacing:freeformSubtitle ? kSpacingMedium
+                                        : UIStackViewSpacingUseDefault
+             afterView:_titleStackView];
 }
 
 // Updates the font and color based on the view style.
 - (void)updateFontsAndColors {
   _titleLabel.font = _config.title_font;
   _titleLabel.textColor = _config.title_color;
+  _subtitleLabel.font = _config.subtitle_font;
+  _subtitleLabel.textColor = _config.subtitle_color;
 }
 
 // Updates the indicator's visibility, size and colors based on its kind and

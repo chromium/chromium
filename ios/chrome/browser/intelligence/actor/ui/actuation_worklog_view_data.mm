@@ -125,6 +125,18 @@ constexpr NSUInteger kMaxColumnActionCount = 3;
       accessoryItem:nil];
 }
 
++ (instancetype)labeledFreeformItemWithTitle:(NSString*)title
+                                        text:(NSString*)text
+                                        icon:(UIImage*)icon {
+  CHECK(text.length);
+  return [[ActuationWorklogItem alloc]
+      initWithTitle:title
+           subtitle:text
+               icon:icon
+              style:ActuationWorklogItemStyle::kLabeledFreeform
+      accessoryItem:nil];
+}
+
 @end
 
 @implementation ActuationWorklogChip
