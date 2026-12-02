@@ -12,6 +12,7 @@
 #include <unordered_map>
 
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/ash/app_list/arc/arc_app_list_prefs.h"
 #include "chrome/browser/ash/app_list/arc/arc_app_sync_metrics_helper.h"
@@ -48,6 +49,7 @@ class ArcPackageSyncableService : public syncer::SyncableService,
   };
 
   // Use ArcPackageSyncableServiceFactory instead.
+  // `prefs` must not be null and must outlive `this`.
   ArcPackageSyncableService(Profile* profile, ArcAppListPrefs* prefs);
   ArcPackageSyncableService(const ArcPackageSyncableService&) = delete;
   ArcPackageSyncableService& operator=(const ArcPackageSyncableService&) =
@@ -55,6 +57,7 @@ class ArcPackageSyncableService : public syncer::SyncableService,
 
   ~ArcPackageSyncableService() override;
 
+  // `prefs` must not be null and must outlive the returned instance.
   static std::unique_ptr<ArcPackageSyncableService> Create(
       Profile* profile,
       ArcAppListPrefs* prefs);
@@ -147,7 +150,7 @@ class ArcPackageSyncableService : public syncer::SyncableService,
   // asynchronously via MergeDataAndStartSyncing as soon as possible.
   syncer::SyncableService::StartSyncFlare flare_;
 
-  const raw_ptr<ArcAppListPrefs> prefs_;
+  const raw_ref<ArcAppListPrefs> prefs_;
 
   ArcAppSyncMetricsHelper metrics_helper_;
 

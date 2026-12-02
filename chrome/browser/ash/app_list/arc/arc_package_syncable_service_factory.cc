@@ -34,12 +34,8 @@ ArcPackageSyncableServiceFactory::ArcPackageSyncableServiceFactory()
           // the original browser context.
           ProfileSelections::Builder()
               .WithRegular(ProfileSelection::kRedirectedToOriginal)
-              // TODO(crbug.com/40257657): Check if this service is needed in
-              // Guest mode.
-              .WithGuest(ProfileSelection::kRedirectedToOriginal)
-              // TODO(crbug.com/41488885): Check if this service is needed for
-              // Ash Internals.
-              .WithAshInternals(ProfileSelection::kRedirectedToOriginal)
+              .WithGuest(ProfileSelection::kNone)
+              .WithAshInternals(ProfileSelection::kNone)
               .Build()) {
   DependsOn(ArcAppListPrefsFactory::GetInstance());
 }
@@ -52,8 +48,12 @@ ArcPackageSyncableServiceFactory::BuildServiceInstanceForBrowserContext(
   Profile* profile = static_cast<Profile*>(context);
   CHECK(profile, base::NotFatalUntil::M160);
 
-  return ArcPackageSyncableService::Create(profile,
-                                           ArcAppListPrefs::Get(profile));
+  ArcAppListPrefs* prefs = ArcAppListPrefs::Get(profile);
+  if (!prefs) {
+    return nullptr;
+  }
+
+  return ArcPackageSyncableService::Create(profile, prefs);
 }
 
 }  // namespace arc

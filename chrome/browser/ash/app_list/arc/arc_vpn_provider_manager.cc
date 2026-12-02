@@ -5,6 +5,7 @@
 #include "chrome/browser/ash/app_list/arc/arc_vpn_provider_manager.h"
 
 #include "base/check.h"
+#include "base/check_deref.h"
 #include "chrome/browser/ash/app_list/arc/arc_vpn_provider_manager_factory.h"
 
 namespace app_list {
@@ -48,7 +49,7 @@ std::string GetArcVPNProviderAppIdFromPackage(
 
 ArcVpnProviderManager::ArcVpnProviderManager(
     ArcAppListPrefs* arc_app_list_prefs)
-    : arc_app_list_prefs_(arc_app_list_prefs) {
+    : arc_app_list_prefs_(CHECK_DEREF(arc_app_list_prefs)) {
   arc_app_list_prefs_->AddObserver(this);
 }
 
@@ -60,16 +61,6 @@ ArcVpnProviderManager::~ArcVpnProviderManager() {
 ArcVpnProviderManager* ArcVpnProviderManager::Get(
     content::BrowserContext* context) {
   return ArcVpnProviderManagerFactory::GetForBrowserContext(context);
-}
-
-// static
-std::unique_ptr<ArcVpnProviderManager> ArcVpnProviderManager::Create(
-    content::BrowserContext* context) {
-  ArcAppListPrefs* arc_app_list_prefs = ArcAppListPrefs::Get(context);
-  if (!arc_app_list_prefs)
-    return nullptr;
-
-  return std::make_unique<ArcVpnProviderManager>(arc_app_list_prefs);
 }
 
 void ArcVpnProviderManager::AddObserver(Observer* observer) {
@@ -89,11 +80,13 @@ ArcVpnProviderManager::GetArcVpnProviders() {
   const std::vector<std::string> package_names =
       arc_app_list_prefs_->GetPackagesFromPrefs();
   for (const auto& package_name : package_names) {
-    if (!IsPackageArcVPNProvider(package_name, arc_app_list_prefs_))
+    if (!IsPackageArcVPNProvider(package_name, &arc_app_list_prefs_.get())) {
       continue;
+    }
     auto arc_vpn_provider = CreateArcVPNProviderFromApp(
-        GetArcVPNProviderAppIdFromPackage(package_name, arc_app_list_prefs_),
-        arc_app_list_prefs_);
+        GetArcVPNProviderAppIdFromPackage(package_name,
+                                          &arc_app_list_prefs_.get()),
+        &arc_app_list_prefs_.get());
     if (!arc_vpn_provider)
       continue;
     arc_vpn_providers.push_back(std::move(arc_vpn_provider));
@@ -115,7 +108,7 @@ void ArcVpnProviderManager::OnAppLastLaunchTimeUpdated(
 void ArcVpnProviderManager::OnPackageInstalled(
     const arc::mojom::ArcPackageInfo& package_info) {
   MaybeNotifyArcVpnProviderUpdate(GetArcVPNProviderAppIdFromPackage(
-      package_info.package_name, arc_app_list_prefs_));
+      package_info.package_name, &arc_app_list_prefs_.get()));
 }
 
 void ArcVpnProviderManager::OnPackageRemoved(const std::string& package_name,
@@ -140,7 +133,7 @@ void ArcVpnProviderManager::MaybeNotifyArcVpnProviderUpdate(
     return;
 
   auto arc_vpn_provider =
-      CreateArcVPNProviderFromApp(app_id, arc_app_list_prefs_);
+      CreateArcVPNProviderFromApp(app_id, &arc_app_list_prefs_.get());
   if (!arc_vpn_provider)
     return;
 

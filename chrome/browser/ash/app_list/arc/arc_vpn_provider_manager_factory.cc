@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ash/app_list/arc/arc_vpn_provider_manager_factory.h"
 
+#include "chrome/browser/ash/app_list/arc/arc_app_list_prefs.h"
 #include "chrome/browser/ash/app_list/arc/arc_app_list_prefs_factory.h"
 #include "chrome/browser/ash/app_list/arc/arc_vpn_provider_manager.h"
 #include "content/public/browser/browser_context.h"
@@ -30,12 +31,8 @@ ArcVpnProviderManagerFactory::ArcVpnProviderManagerFactory()
           // the original browser context.
           ProfileSelections::Builder()
               .WithRegular(ProfileSelection::kRedirectedToOriginal)
-              // TODO(crbug.com/40257657): Check if this service is needed in
-              // Guest mode.
-              .WithGuest(ProfileSelection::kRedirectedToOriginal)
-              // TODO(crbug.com/41488885): Check if this service is needed for
-              // Ash Internals.
-              .WithAshInternals(ProfileSelection::kRedirectedToOriginal)
+              .WithGuest(ProfileSelection::kNone)
+              .WithAshInternals(ProfileSelection::kNone)
               .Build()) {
   DependsOn(ArcAppListPrefsFactory::GetInstance());
 }
@@ -45,7 +42,12 @@ ArcVpnProviderManagerFactory::~ArcVpnProviderManagerFactory() = default;
 std::unique_ptr<KeyedService>
 ArcVpnProviderManagerFactory::BuildServiceInstanceForBrowserContext(
     content::BrowserContext* context) const {
-  return ArcVpnProviderManager::Create(context);
+  ArcAppListPrefs* arc_app_list_prefs = ArcAppListPrefs::Get(context);
+  if (!arc_app_list_prefs) {
+    return nullptr;
+  }
+
+  return std::make_unique<ArcVpnProviderManager>(arc_app_list_prefs);
 }
 
 }  // namespace app_list

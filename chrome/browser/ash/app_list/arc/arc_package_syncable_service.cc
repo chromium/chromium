@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "ash/constants/ash_pref_names.h"
+#include "base/check_deref.h"
 #include "base/containers/flat_set.h"
 #include "chrome/browser/ash/app_list/arc/arc_app_list_prefs.h"
 #include "chrome/browser/ash/app_list/arc/arc_package_install_priority_handler.h"
@@ -92,9 +93,8 @@ ArcSyncItem::SyncItem(const std::string& package_name,
 // ArcPackageSyncableService public
 ArcPackageSyncableService::ArcPackageSyncableService(Profile* profile,
                                                      ArcAppListPrefs* prefs)
-    : profile_(profile), sync_processor_(nullptr), prefs_(prefs) {
-  if (prefs_)
-    prefs_->AddObserver(this);
+    : profile_(profile), sync_processor_(nullptr), prefs_(CHECK_DEREF(prefs)) {
+  prefs_->AddObserver(this);
 
   auto* arc_session_manager = arc::ArcSessionManager::Get();
   CHECK(arc_session_manager, base::NotFatalUntil::M160);
@@ -102,8 +102,7 @@ ArcPackageSyncableService::ArcPackageSyncableService(Profile* profile,
 }
 
 ArcPackageSyncableService::~ArcPackageSyncableService() {
-  if (prefs_)
-    prefs_->RemoveObserver(this);
+  prefs_->RemoveObserver(this);
 
   // arc::ArcSessionManager may be released first.
   if (auto* arc_session_manager = ArcSessionManager::Get()) {
@@ -281,12 +280,6 @@ void ArcPackageSyncableService::InstallPendingPackage(
   }
   const ArcSyncItem* pending_item = iter->second.get();
   CHECK(pending_item, base::NotFatalUntil::M160);
-
-  if (!prefs_) {
-    VLOG(2) << "Request to install package when bridge service is not ready: "
-            << package_name << ".";
-    return;
-  }
 
   auto* instance = ARC_GET_INSTANCE_FOR_METHOD(prefs_->app_connection_holder(),
                                                InstallPackage);
@@ -479,12 +472,6 @@ bool ArcPackageSyncableService::DeleteSyncItemSpecifics(
 
 void ArcPackageSyncableService::UninstallPackage(const ArcSyncItem* sync_item) {
   CHECK(sync_item, base::NotFatalUntil::M160);
-  if (!prefs_) {
-    VLOG(2) << "Request to uninstall package when bridge service is not ready: "
-            << sync_item->package_name << ".";
-    return;
-  }
-
   auto* instance = ARC_GET_INSTANCE_FOR_METHOD(prefs_->app_connection_holder(),
                                                UninstallPackage);
   if (!instance)
