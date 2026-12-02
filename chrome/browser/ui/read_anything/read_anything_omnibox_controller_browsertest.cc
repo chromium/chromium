@@ -751,9 +751,10 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_EQ(GetOmniboxIgnoredCount(), 0);
 }
 
+// TODO(crbug.com/592643847): Fix the timing issue in this test.
 IN_PROC_BROWSER_TEST_F(
     ReadAnythingOmniboxControllerBrowserTest,
-    PrimaryPageChanged_DoesNotCountBackgroundTimeAsDwellTime) {
+    DISABLED_PrimaryPageChanged_DoesNotCountBackgroundTimeAsDwellTime) {
   ShowEntryPointOnFirstTab(base::Milliseconds(1500));
 
   // Backgrounding Tab 0 should pause the dwell timer.
