@@ -4,8 +4,13 @@
 
 package org.chromium.chrome.browser.bookmarks;
 
+import static org.chromium.build.NullUtil.assertNonNull;
+
+import android.graphics.drawable.Drawable;
+import android.util.Pair;
 import android.view.View;
 
+import org.chromium.base.supplier.LazyOneshotSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.bookmarks.ImprovedBookmarkRowProperties.ImageVisibility;
 import org.chromium.components.browser_ui.widget.highlight.ViewHighlighter;
@@ -34,6 +39,10 @@ public class ImprovedBookmarkRowViewBinder {
             assert startImageVisibility != ImageVisibility.MENU;
             row.setStartImageVisible(startImageVisibility == ImageVisibility.DRAWABLE);
             row.setFolderViewVisible(startImageVisibility == ImageVisibility.FOLDER_DRAWABLE);
+            if (startImageVisibility != ImageVisibility.FOLDER_DRAWABLE) {
+                // Non-folder models leave FOLDER_START_IMAGE_FOLDER_DRAWABLES unset.
+                folderView.setPendingDrawablesSupplier(/* supplier= */ null);
+            }
         } else if (key == ImprovedBookmarkRowProperties.START_IMAGE_SIZE) {
             row.setStartImageSize(model.get(ImprovedBookmarkRowProperties.START_IMAGE_SIZE));
         } else if (key == ImprovedBookmarkRowProperties.START_IMAGE_CORNER_RADIUS) {
@@ -45,6 +54,7 @@ public class ImprovedBookmarkRowViewBinder {
         } else if (key == ImprovedBookmarkRowProperties.START_ICON_TINT) {
             row.setStartIconTint(model.get(ImprovedBookmarkRowProperties.START_ICON_TINT));
         } else if (key == ImprovedBookmarkRowProperties.START_ICON_DRAWABLE) {
+            // TODO(crbug.com/592298268): Guard stale callbacks and avoid clearing before .get().
             row.setStartIconDrawable(null);
             model.get(ImprovedBookmarkRowProperties.START_ICON_DRAWABLE)
                     .onAvailable(row::setStartIconDrawable);
@@ -106,10 +116,28 @@ public class ImprovedBookmarkRowViewBinder {
             folderView.setStartIconDrawable(
                     model.get(ImprovedBookmarkRowProperties.FOLDER_START_ICON_DRAWABLE));
         } else if (key == ImprovedBookmarkRowProperties.FOLDER_START_IMAGE_FOLDER_DRAWABLES) {
-            folderView.setStartImageDrawables(null, null);
-            model.get(ImprovedBookmarkRowProperties.FOLDER_START_IMAGE_FOLDER_DRAWABLES)
-                    .onAvailable(folderView::setStartImageDrawablePair);
-            model.get(ImprovedBookmarkRowProperties.FOLDER_START_IMAGE_FOLDER_DRAWABLES).get();
+            // Apply synchronously-available drawables directly to avoid flashing the placeholder on
+            // Promise's posted callback; track the pending supplier so recycled rows ignore stale
+            // async loads.
+            LazyOneshotSupplier<Pair<Drawable, Drawable>> drawablesSupplier =
+                    model.get(ImprovedBookmarkRowProperties.FOLDER_START_IMAGE_FOLDER_DRAWABLES);
+            Pair<Drawable, Drawable> drawables = drawablesSupplier.get();
+            if (drawablesSupplier.hasValue()) {
+                folderView.setPendingDrawablesSupplier(/* supplier= */ null);
+                folderView.setStartImageDrawablePair(assertNonNull(drawables));
+            } else {
+                folderView.setPendingDrawablesSupplier(drawablesSupplier);
+                folderView.setStartImageDrawables(
+                        /* primaryDrawable= */ null, /* secondaryDrawable= */ null);
+                drawablesSupplier.onAvailable(
+                        pair -> {
+                            if (folderView.getPendingDrawablesSupplier() != drawablesSupplier) {
+                                return;
+                            }
+                            folderView.setPendingDrawablesSupplier(/* supplier= */ null);
+                            folderView.setStartImageDrawablePair(pair);
+                        });
+            }
         } else if (key == ImprovedBookmarkRowProperties.FOLDER_CHILD_COUNT) {
             folderView.setChildCount(model.get(ImprovedBookmarkRowProperties.FOLDER_CHILD_COUNT));
         } else if (key == ImprovedBookmarkRowProperties.FOLDER_CHILD_COUNT_TEXT_STYLE) {

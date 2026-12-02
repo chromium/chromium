@@ -19,6 +19,7 @@ import android.widget.TextView;
 import androidx.annotation.ColorInt;
 import androidx.annotation.StyleRes;
 
+import org.chromium.base.supplier.LazyOneshotSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.components.browser_ui.styles.SemanticColorUtils;
@@ -45,6 +46,7 @@ public class ImprovedBookmarkFolderView extends FrameLayout {
     private RoundedCornerImageView mChildCountBackgroundTwoImages;
     private RoundedCornerImageView mChildCountContainer;
     private TextView mChildCount;
+    private @Nullable LazyOneshotSupplier<Pair<Drawable, Drawable>> mPendingDrawablesSupplier;
 
     /** Constructor for inflating from XML. */
     public ImprovedBookmarkFolderView(Context context, AttributeSet attrs) {
@@ -118,6 +120,15 @@ public class ImprovedBookmarkFolderView extends FrameLayout {
 
     void setStartImageDrawablePair(Pair<Drawable, Drawable> drawablePair) {
         setStartImageDrawables(drawablePair.first, drawablePair.second);
+    }
+
+    void setPendingDrawablesSupplier(
+            @Nullable LazyOneshotSupplier<Pair<Drawable, Drawable>> supplier) {
+        mPendingDrawablesSupplier = supplier;
+    }
+
+    @Nullable LazyOneshotSupplier<Pair<Drawable, Drawable>> getPendingDrawablesSupplier() {
+        return mPendingDrawablesSupplier;
     }
 
     void setStartImageDrawables(
