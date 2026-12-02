@@ -5,14 +5,8 @@
 group("web") {
   deps = [
     ":cobalt",
-    ":navigation",
     ":zoom",
   ]
-}
-
-source_set("navigation") {
-  sources = [ "navigation_api.h" ]
-  frameworks = [ "WebKit.framework" ]
 }
 
 source_set("cobalt") {

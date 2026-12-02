@@ -5,15 +5,8 @@
 group("providers") {
   deps = [
     ":cobalt",
-    ":navigation",
     ":zoom",
   ]
-}
-
-source_set("navigation") {
-  sources = [ "web_navigation.mm" ]
-  deps = [ "//ios/public/provider/web:navigation" ]
-  frameworks = [ "WebKit.framework" ]
 }
 
 source_set("cobalt") {
