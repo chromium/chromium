@@ -328,4 +328,14 @@ public final class UndoClosureSnapshot {
         }
         return false;
     }
+
+    /** Returns whether any tab in this snapshot was selected prior to closure. */
+    public boolean hasSelectedTab() {
+        for (ClosedTab tab : tabs) {
+            if (tab.wasSelected) {
+                return true;
+            }
+        }
+        return false;
+    }
 }

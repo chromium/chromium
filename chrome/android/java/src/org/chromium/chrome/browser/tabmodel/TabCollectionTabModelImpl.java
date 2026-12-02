@@ -33,6 +33,7 @@ import org.chromium.base.MathUtils;
 import org.chromium.base.ObserverList;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.Token;
+import org.chromium.base.UserDataHost;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.base.process_launcher.ScopedServiceBindingBatch;
@@ -70,6 +71,7 @@ import org.chromium.chrome.browser.tab_ui.TabContentManager;
 import org.chromium.chrome.browser.tabmodel.NextTabPolicy.NextTabPolicySupplier;
 import org.chromium.chrome.browser.tabmodel.PendingTabClosureManager.PendingTabClosureDelegate;
 import org.chromium.chrome.browser.tabmodel.TabGroupObserver.DidRemoveTabGroupReason;
+import org.chromium.chrome.browser.tabmodel.undo.UndoBarCallbackHost;
 import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot;
 import org.chromium.chrome.browser.ui.android.split_view.SplitViewEnabledFn;
 import org.chromium.components.split_tabs.SplitTabId;
@@ -355,6 +357,8 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
     // from returning true for an uninitialized TabModel.
     private @Nullable Integer mClosingTabsCount;
 
+    private @Nullable UserDataHost mUserDataHost;
+
     /**
      * @param profile The {@link Profile} tabs in the tab collection tab model belongs to.
      * @param activityType The type of activity this tab collection tab model is for.
@@ -390,6 +394,7 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
             boolean supportUndo) {
         super(profile);
         assertOnUiThread();
+        mUserDataHost = isOffTheRecord() ? null : new UserDataHost();
         mTabModelType = tabModelType;
         mRegularTabCreator = regularTabCreator;
         mIncognitoTabCreator = incognitoTabCreator;
@@ -469,6 +474,12 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
         mClosingTabsCount = null;
         mTabContentManager = null;
 
+        if (mUserDataHost != null) {
+            UserDataHost host = mUserDataHost;
+            mUserDataHost = null;
+            host.destroy();
+        }
+
         super.destroy();
         return status;
     }
@@ -526,6 +537,11 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
     @Override
     public @TabModelType int getTabModelType() {
         return mTabModelType;
+    }
+
+    @Override
+    public @Nullable UserDataHost getUserDataHost() {
+        return mUserDataHost;
     }
 
     @Override
@@ -2103,6 +2119,11 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
                 observers.next().onTabClosePending(tabsToClose, isAllTabs, params.tabClosingSource);
             }
         } else {
+            if (finalizeUndoableClosure) {
+                // Wait until didRemoveTabForClosure updates model and dialog visibility, and
+                // dispatch before finalizeTabClosure destroys the tabs.
+                UndoBarCallbackHost.dispatchPendingClosure(this);
+            }
             for (Tab tab : tabsToClose) {
                 finalizeTabClosure(tab, finalizeUndoableClosure, params.tabClosingSource);
             }

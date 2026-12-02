@@ -39,6 +39,7 @@ public class StubTabModelUnitTest {
                     Arrays.asList(
                             "getTabModelType",
                             "getProfile",
+                            "getUserDataHost",
                             "isIncognito",
                             "isOffTheRecord",
                             "isIncognitoBranded",

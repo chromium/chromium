@@ -8,6 +8,7 @@ import androidx.annotation.IntDef;
 
 import org.jni_zero.JniPtr;
 
+import org.chromium.base.UserDataHost;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.supplier.LazyOneshotSupplier;
 import org.chromium.base.supplier.NonNullObservableSupplier;
@@ -75,6 +76,19 @@ public interface TabModel extends TabList {
 
     /** Returns the profile associated with the current model. */
     @Nullable Profile getProfile();
+
+    /**
+     * Returns the {@link UserDataHost} associated with this {@link TabModel}, or {@code null} if
+     * this model does not support per-model user data (e.g., {@link EmptyTabModel}) or has been
+     * destroyed.
+     *
+     * <p>Incognito models currently return {@code null} because per-model user data is not needed
+     * for incognito yet. If needed in the future, it should be scoped to {@code
+     * IncognitoTabModelImpl}'s lifetime and shared with its delegate model.
+     */
+    default @Nullable UserDataHost getUserDataHost() {
+        return null;
+    }
 
     /**
      * Associates this tab model with a native {@code AndroidBrowserWindow}. This should be called
