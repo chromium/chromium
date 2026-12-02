@@ -64,9 +64,32 @@ static_library("test_support") {
     "//third_party/abseil-cpp:absl",
   ]
 
+  if (enable_remoting_host) {
+    sources += [
+      "video_pipeline_telemetry.cc",
+      "video_pipeline_telemetry.h",
+    ]
+  }
+
   # TODO(crbug.com/40031409): Fix code that adds exit-time destructors and
   # enable the diagnostic by removing this line.
   configs += [ "//build/config/compiler:no_exit_time_destructors" ]
+}
+
+if (enable_remoting_host) {
+  source_set("unit_tests") {
+    testonly = true
+
+    sources = [ "video_pipeline_telemetry_unittest.cc" ]
+
+    deps = [
+      ":test_support",
+      "//base",
+      "//remoting/protocol",
+      "//testing/gtest",
+      "//third_party/webrtc_overrides:webrtc_component",
+    ]
+  }
 }
 
 if (enable_remoting_host && !is_android && !is_chromeos) {

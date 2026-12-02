@@ -113,6 +113,7 @@ test("remoting_unittests") {
     deps += [
       "//remoting/host:unit_tests",
       "//remoting/host/base:unit_tests",
+      "//remoting/test:unit_tests",
       "//ui/gfx",
     ]
     if (is_posix) {
