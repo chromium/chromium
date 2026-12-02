@@ -50,7 +50,11 @@ public class MediaCapturePickerHeadlessFragment extends Fragment {
     }
 
     interface Delegate {
-        void onPicked(@CaptureAction int action, ActivityResult result);
+        /**
+         * {@code activity} is the fragment's current host. It differs from the Activity that
+         * started the prompt if that Activity was recreated while the prompt was showing.
+         */
+        void onPicked(Activity activity, @CaptureAction int action, ActivityResult result);
     }
 
     private MediaProjectionManager mMediaProjectionManager;
@@ -108,13 +112,15 @@ public class MediaCapturePickerHeadlessFragment extends Fragment {
                             // No pending request: the process was restarted while the prompt was
                             // showing, so there is nothing to deliver the result to.
                             if (delegate == null) return;
+                            Activity activity = requireActivity();
                             if (result.getResultCode() == Activity.RESULT_OK
                                     && result.getData() != null) {
                                 // There is currently no way to differentiate between window and
                                 // screen sharing.
-                                delegate.onPicked(CaptureAction.CAPTURE_WINDOW, result);
+                                delegate.onPicked(activity, CaptureAction.CAPTURE_WINDOW, result);
                             } else {
-                                delegate.onPicked(CaptureAction.CAPTURE_CANCELLED, result);
+                                delegate.onPicked(
+                                        activity, CaptureAction.CAPTURE_CANCELLED, result);
                             }
                         });
     }
@@ -124,11 +130,13 @@ public class MediaCapturePickerHeadlessFragment extends Fragment {
         super.onDestroy();
         // Keep the entry across recreate() / a configuration relaunch, where the pending result is
         // delivered to the new instance; otherwise cancel so picker state is cleaned up.
-        if (!requireActivity().isChangingConfigurations()) {
+        Activity activity = requireActivity();
+        if (!activity.isChangingConfigurations()) {
             Delegate delegate = sNextDelegates.get(mTaskId);
             sNextDelegates.remove(mTaskId);
             if (delegate != null) {
                 delegate.onPicked(
+                        activity,
                         CaptureAction.CAPTURE_CANCELLED,
                         new ActivityResult(Activity.RESULT_CANCELED, null));
             }
@@ -145,6 +153,7 @@ public class MediaCapturePickerHeadlessFragment extends Fragment {
             // Callers are expected to check hasPendingRequest() first; cancel the new request
             // rather than overwriting the one that owns the prompt.
             delegate.onPicked(
+                    requireActivity(),
                     CaptureAction.CAPTURE_CANCELLED,
                     new ActivityResult(Activity.RESULT_CANCELED, null));
             return;
