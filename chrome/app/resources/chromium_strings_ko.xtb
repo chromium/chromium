@@ -607,7 +607,7 @@
 <translation id="7288567540154601580">탭 및 확장 프로그램</translation>
 <translation id="7295544978856094497">{NUM_EXTENSIONS,plural, =1{Chromium에서 삭제할 것을 권장합니다.}other{Chromium에서 삭제할 것을 권장합니다.}}</translation>
 <translation id="7296334833518879294">시스템 오디오를 공유하려면 시스템 설정을 열고 Chromium에 대해 '시스템 오디오 녹음만'을 허용하세요. 그런 다음 Chromium을 다시 시작해야 합니다.</translation>
-<translation id="7299899569525778554">데스크톱에서 검색하세요</translation>
+<translation id="7299899569525778554">데스크톱에서 검색</translation>
 <translation id="731795002583552498">Chromium 업데이트 중</translation>
 <translation id="7318036098707714271">환경설정 파일이 손상되었거나 잘못되었습니다.
 

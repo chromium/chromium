@@ -59,6 +59,7 @@
 <translation id="1183189057400844278">Pokud chcete mít vždy možnost použít hesla ve svém účtu Google, ověřte svou totožnost</translation>
 <translation id="1187810343066461819">Také z tohoto auta vymazat záložky, historii a další položky</translation>
 <translation id="1191987227666124897">Žádost o odhlášení</translation>
+<translation id="119220636935771414">Neaktivní karty, skupiny z jiných zařízení</translation>
 <translation id="1193729455103054076">Použít silné heslo?</translation>
 <translation id="11947597112837849">e‑mailová adresa</translation>
 <translation id="1197267115302279827">Přesunutí záložek</translation>
@@ -115,6 +116,7 @@
 Další nastavení využití dat ke zlepšení prostředí v prohlížeči Chrome najdete v sekci <ph name="BEGIN_LINK2" />Služby Google<ph name="END_LINK2" />.</translation>
 <translation id="1407069428457324124">Tmavý motiv</translation>
 <translation id="1407135791313364759">Otevřít vše</translation>
+<translation id="1408135466133328510">Výchozí přiblížení, titulky</translation>
 <translation id="1409879593029778104">Stažení souboru <ph name="FILE_NAME" /> bylo zabráněno, protože soubor již existuje.</translation>
 <translation id="1413446866325418126">Ukládat data do účtu Google</translation>
 <translation id="1414919006379339073">Zavřít aktuální okno</translation>
@@ -177,6 +179,7 @@ Vaše šifrovaná data mohou číst pouze uživatelé, kteří mají vaši heslo
 <translation id="1672586136351118594">Tuto zprávu již nezobrazovat</translation>
 <translation id="1683774088349393383">\u0020a po <ph name="MONTHS_ARCHIVED" /> měsících se zavřou</translation>
 <translation id="1689333818294560261">Přezdívka</translation>
+<translation id="1692712537475336402">Údaje o prohlížení, bezpečnostní kontrola</translation>
 <translation id="1696555181932908973">Můžete na <ph name="SITE_ETLD_PLUS_ONE" /> zkusit pokračovat jinými způsoby.</translation>
 <translation id="1702543251015153180">Změnit nastavení tmavého motivu?</translation>
 <translation id="1702907158640575240">Spravovaný prohlížeč</translation>
@@ -2085,6 +2088,7 @@ Pokud toto nastavení chcete změnit, <ph name="BEGIN_LINK" />vymažte data proh
 <translation id="8863714995118816041">Oprávnění webu <ph name="SITE_NAME" /> jsou opět povolena</translation>
 <translation id="8864055848767439877">Sdílení karty <ph name="TAB_NAME" /> s aplikací <ph name="APP_NAME" /></translation>
 <translation id="8865415417596392024">Data Chromu ve vašem účtu</translation>
+<translation id="8866771569205959287">Preferované jazyky, překlady</translation>
 <translation id="886968456388055613">Filtrovat podle toho, kdo si prohlížel</translation>
 <translation id="8872506776304248286">Otevřít v aplikaci</translation>
 <translation id="8876112961028111440">Přihlaste se, ať máte své záložky, hesla, údaje pro automatické vyplňování a další položky k dispozici na všech svých zařízeních.</translation>
@@ -2159,6 +2163,7 @@ Pokud toto nastavení chcete změnit, <ph name="BEGIN_LINK" />vymažte data proh
 <translation id="9106148373857059373">Postup uložení záložky je zavřený</translation>
 <translation id="9108808586816295166">Zabezpečené DNS nemusí být vždy k dispozici</translation>
 <translation id="9112483451228487295">Rychlé vymazání údajů o prohlížení</translation>
+<translation id="9114157328827328761">Motiv, domovská stránka, zkratka na liště</translation>
 <translation id="9124978074365039456">Nakupujte, překládejte a identifikujte různé věci pomocí fotoaparátu a galerie fotek</translation>
 <translation id="9130135798965366513">Aby bylo možné pokračovat, bude <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> s tímto webem sdílet tyto vaše údaje: <ph name="FIELDS_STRING" />. Přečtěte si <ph name="BEGIN_LINK1" />zásady ochrany soukromí<ph name="END_LINK1" /> a <ph name="BEGIN_LINK2" />smluvní podmínky<ph name="END_LINK2" /> tohoto webu.</translation>
 <translation id="9133397713400217035">Prozkoumat offline</translation>

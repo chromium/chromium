@@ -497,6 +497,15 @@ PromptInTab으로 설정하면, 사용자의 인증이 만료되는 즉시 Googl
 <translation id="1386369130542976774">ChromeOS 기기를 사용할 수 없는 주간 간격 지정</translation>
 <translation id="138847842893090358">OS 업데이트 상태 보고</translation>
 <translation id="1389138080311956934">최대 수준으로 메모리 절약</translation>
+<translation id="1389862042962362405"><ph name="YOUTUBE_PRODUCT_NAME" /> 쿠키의 수동 삭제를 방지합니다.
+
+이 정책은 사용자가 사이트 설정 페이지에서 <ph name="YOUTUBE_PRODUCT_NAME" /> 쿠키를 수동으로 삭제한 후 무단으로 <ph name="YOUTUBE_PRODUCT_NAME" />에 액세스하는 일을 방지합니다.
+
+이 정책을 사용 설정하면 <ph name="YOUTUBE_PRODUCT_NAME" /> 쿠키가 수동으로 삭제되는 일이 방지됩니다.
+
+이 정책을 사용 중지하거나 값을 설정하지 않으면 <ph name="YOUTUBE_PRODUCT_NAME" /> 쿠키의 정상적인 삭제가 가능합니다.
+
+참고: 이 정책은 사이트 설정 UI에서만 수동 삭제를 방지합니다. <ph name="CLEAR_BROWSING_DATA_ON_EXIT_LIST_POLICY_NAME" /> 또는 <ph name="BROWSING_DATA_LIFETIME_POLICY_NAME" /> 정책에 의한 자동 삭제는 방지하지 않습니다. 사용자는 이 정책과 관계없이 인터넷 사용 기록 삭제 대화상자를 통해 모든 쿠키를 삭제할 수 있습니다.</translation>
 <translation id="1390529781843037070">정책을 사용 설정하거나 설정하지 않으면 사용자가 <ph name="PRODUCT_NAME" /> 인쇄 대화상자에서 <ph name="CLOUD_PRINT_NAME" />(으)로 인쇄할 수 있습니다. <ph name="PRODUCT_NAME" />에서 인쇄를 위해 <ph name="CLOUD_PRINT_NAME" />에 문서를 보낼 수 있습니다. 이렇게 해도 사용자는 웹사이트에서 계속 인쇄 작업을 제출할 수 있습니다.
 
       정책을 사용 중지하면 사용자가 <ph name="PRODUCT_NAME" /> 인쇄 대화상자에서 <ph name="CLOUD_PRINT_NAME" />(으)로 인쇄할 수 없습니다.
@@ -3772,6 +3781,13 @@ ClearCrossSiteCrossBrowsingContextGroupWindowName 변형은 크로스 사이트 
 
       구성된 웹사이트는 자동으로 <ph name="PRODUCT_NAME" />이(가) 아닌 다른 브라우저에서 열립니다.</translation>
 <translation id="3252724033247471310">출처의 동일한 출처 탭 캡처 허용</translation>
+<translation id="3253165262360868986">URL 패턴 목록을 설정하여 Gemini 앱 통합이 웹페이지에서 직접 작동해서는 안 되는 사이트를 지정할 수 있습니다.
+
+허용 목록 또는 차단 목록과 일치하지 않는 URL에는 <ph name="GEMINI_ACT_ON_WEB_SETTINGS_POLICY_NAME" /> 정책이 사용됩니다.
+
+URL이 허용 목록 및 차단 목록과 모두 일치하는 경우 가장 구체적인 필터에 따라 허용 또는 차단 여부가 결정됩니다. 두 목록의 동일하게 구체적인 필터가 일치하는 경우 허용 목록이 우선 적용됩니다.
+
+유효한 URL 패턴에 관해 자세히 알아보려면 https://support.google.com/chrome/a?p=url_blocklist_filter_format 페이지를 참고하세요.</translation>
 <translation id="325374928725737694">정책이 사용 중지되면 키오스크 웹 앱이 오프라인으로 작동할 수 없음을 나타냅니다. 기기가 오프라인인 경우에만 키오스크 세션 시작 시 네트워크 메시지가 표시됩니다. 이렇게 하면 앱이 실행되기 전에 기기가 온라인 상태인지 확인할 수 있습니다.
 
 앱이 자동 실행되도록 설정되어 있고 <ph name="PROMPT_POLICY_NAME" />(<ph name="PROMPT_POLICY_URL" />)이 사용 중지된 경우 이 네트워크 메시지가 표시되지 않을 수 있습니다.
@@ -4663,6 +4679,8 @@ HTTPS용 RSA 인증서에 두 가지를 모두 포함해야 합니다.</translat
 
 <ph name="MAC_OS_NAME" />의 경우 이 정책은 MDM을 통해 관리되거나, MCX를 통해 도메인에 연결되거나, <ph name="CHROME_ENTERPRISE_CORE_NAME" />에 등록된 인스턴스에서만 사용할 수 있습니다.</translation>
 <translation id="3845318141474759319">AI 모델을 개선하지 않고 생성형 AI 배경화면 허용</translation>
+<translation id="3847544623017056918">셀룰러 네트워크가 아닌 모든 네트워크에서 네트워크 작업을 예측합니다.
+          (버전 50에서 지원 중단되었으며, <ph name="IOS_NAME" /> 이외의 플랫폼에서는 버전 52에서 삭제되었습니다. <ph name="IOS_NAME" />에서 값 1을 설정하면 웹페이지 미리 로드가 Wi-Fi 연결로 제한됩니다. 52 이후의 다른 플랫폼에서는 0으로 취급되어 모든 네트워크 연결에서 네트워크 작업을 예측합니다.)</translation>
 <translation id="3848302969721895938">ServiceWorkerAutoPreload 사용 중지</translation>
 <translation id="3849923496599301707">키오스크 모드에서 Chrome 앱 강제 허용</translation>
 <translation id="3851443303439635700">자바스크립트 setTimeout() 함수가 고정되기 전에 중첩 기준점 제어</translation>
@@ -8242,6 +8260,11 @@ URL이 <ph name="AUTOMATIC_DOWNLOADS_ALLOWED_FOR_URLS_POLICY_NAME" /> 및 <ph na
 <translation id="602318745029752898">텍스트 읽어주기의 향상된 네트워크 텍스트 음성 변환 음성 허용</translation>
 <translation id="6026722971789064331">쓰기 관련 File System API 사용 제어</translation>
 <translation id="602728333950205286">기본 검색 공급자 순간 검색 URL</translation>
+<translation id="6029494776986262071">이 정책은 <ph name="PRODUCT_NAME" />의 네트워크 예측을 제어합니다. 또한 DNS 미리 가져오기, TCP 및 SSL 사전 연결, 웹페이지 사전 렌더링을 제어합니다.
+
+      이 정책을 설정하면 사용자가 변경할 수 없습니다. 설정하지 않으면 네트워크 예측이 사용 설정되지만 사용자가 이를 변경할 수 있습니다.
+
+      <ph name="IOS_NAME" />에서 이 정책은 <ph name="PRODUCT_NAME" />의 웹페이지 미리 로드를 제어합니다. 1로 설정하면 웹페이지 미리 로드가 Wi-Fi 연결로 제한됩니다. 이 정책을 설정하지 않으면 웹페이지 미리 로드가 Wi-Fi 전용으로 설정되며 사용자가 변경할 수 있습니다.</translation>
 <translation id="603410445099326293">POST를 사용하는 추천 URL용 매개변수</translation>
 <translation id="6034341625190551415">공개 세션 및 키오스크 계정 유형을 제어합니다.</translation>
 <translation id="6035597431797865964">관리 게스트 세션에서 화면 속성을 유지하도록 허용</translation>
@@ -12088,6 +12111,13 @@ M159 이전까지 이 기능은 앱, 웹페이지 등 볼 만한 신규 콘텐�
 
       정책을 설정하지 않으면 기본 속도인 15분이 적용됩니다.</translation>
 <translation id="8420426128163801949">사용자가 블루투스를 사용 설정 또는 중지하도록 허용</translation>
+<translation id="8420679458381299852">URL 패턴 목록을 설정하여 Gemini 앱 통합이 웹페이지에서 직접 작동해도 되는 사이트를 지정할 수 있습니다.
+
+허용 목록 또는 차단 목록과 일치하지 않는 URL에는 <ph name="GEMINI_ACT_ON_WEB_SETTINGS_POLICY_NAME" /> 정책이 사용됩니다.
+
+URL이 허용 목록 및 차단 목록과 모두 일치하는 경우 가장 구체적인 필터에 따라 허용 또는 차단 여부가 결정됩니다. 두 목록의 동일하게 구체적인 필터가 일치하는 경우 허용 목록이 우선 적용됩니다.
+
+유효한 URL 패턴에 관해 자세히 알아보려면 https://support.google.com/chrome/a?p=url_blocklist_filter_format 페이지를 참고하세요.</translation>
 <translation id="8421202694245456861"><ph name="CLASS_TOOLS_NAME" /> 자막 기능 구성</translation>
 <translation id="8422658829373743789">disabled 양식 컨트롤에서 이벤트 전달을 위한 새 동작을 제어합니다.</translation>
 <translation id="8423237137411858515">로컬 파일을 읽기 전용 모드로 유지</translation>
