@@ -504,10 +504,14 @@ void WorkerThread::RunWorker() {
         hang_watch_scope.emplace();
       }
 
+      // Thread type needs to be updated before SwapProcessedTask, which may
+      // call JobTaskSource::WillRunTask() and push a ScopedBoostablePriority
+      // on top of |priority_boost_|.
+      MaybeUpdateThreadType();
+
       RegisteredTaskSource new_task_source =
           delegate()->SwapProcessedTask(std::move(task_source), this);
 
-      MaybeUpdateThreadType();
 #if BUILDFLAG(IS_MAC) && defined(ARCH_CPU_ARM64)
       if (mac::ShouldJoinProcessForegroundWorkgroup(thread_type_hint_)) {
         mac::MaybeSyncCurrentThreadToForegroundWorkgroup(

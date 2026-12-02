@@ -36,6 +36,7 @@
 #include "base/task/task_runner.h"
 #include "base/task/thread_pool/delayed_task_manager.h"
 #include "base/task/thread_pool/environment_config.h"
+#include "base/task/thread_pool/job_task_source.h"
 #include "base/task/thread_pool/pooled_task_runner_delegate.h"
 #include "base/task/thread_pool/sequence.h"
 #include "base/task/thread_pool/task_source_sort_key.h"
@@ -758,6 +759,54 @@ TEST_F(BackgroundThreadGroupImplTest, UpdatePriorityBlockingStarted) {
   }
   threads_running.Wait();
 
+  task_tracker_.StartShutdown();
+  blocking_threads_continue.Signal();
+  task_tracker_.FlushForTesting();
+}
+
+// Verify that a background worker swapping from a finished task into a
+// JobTaskSource after shutdown starts updates its thread type before
+// JobTaskSource::WillRunTask() pushes a ScopedBoostablePriority.
+TEST_F(BackgroundThreadGroupImplTest, SwapIntoJobTaskSourceDuringShutdown) {
+  if (!CanUseBackgroundThreadTypeForWorkerThread()) {
+    GTEST_SKIP() << "Background worker threads are not supported.";
+  }
+
+  // Occupy all workers with a task that blocks until released.
+  const scoped_refptr<TaskRunner> task_runner = test::CreatePooledTaskRunner(
+      {WithBaseSyncPrimitives(), TaskPriority::BEST_EFFORT},
+      &mock_pooled_task_runner_delegate_);
+  TestWaitableEvent threads_running;
+  RepeatingClosure threads_running_barrier = BarrierClosure(
+      kMaxTasks,
+      BindOnce(&TestWaitableEvent::Signal, Unretained(&threads_running)));
+  TestWaitableEvent blocking_threads_continue;
+  for (size_t i = 0; i < kMaxTasks; ++i) {
+    task_runner->PostTask(FROM_HERE, BindLambdaForTesting([&] {
+                            threads_running_barrier.Run();
+                            blocking_threads_continue.Wait();
+                          }));
+  }
+  threads_running.Wait();
+
+  // Queue a job. No worker is free, so a worker will pick it up in
+  // SwapProcessedTask() when its current task returns.
+  auto job_task = base::MakeRefCounted<test::MockJobTask>(
+      DoNothing(), /* num_tasks_to_run */ 1);
+  scoped_refptr<JobTaskSource> task_source =
+      job_task->GetJobTaskSource(FROM_HERE, {TaskPriority::BEST_EFFORT},
+                                 &mock_pooled_task_runner_delegate_);
+  auto registered_task_source = task_tracker_.RegisterTaskSource(task_source);
+  ASSERT_TRUE(registered_task_source);
+  static_cast<ThreadGroup*>(thread_group_.get())
+      ->PushTaskSourceAndWakeUpWorkers(
+          RegisteredTaskSourceAndTransaction::FromTaskSource(
+              std::move(registered_task_source)));
+
+  // Start shutdown while all workers are occupied. When released, the worker
+  // that swaps into `task_source` must adopt `priority_boost_` into its
+  // shutdown lease before JobTaskSource::WillRunTask() pushes a nested
+  // ScopedBoostablePriority.
   task_tracker_.StartShutdown();
   blocking_threads_continue.Signal();
   task_tracker_.FlushForTesting();
