@@ -139,16 +139,16 @@ BuildInputStateDebugState(const contextual_search::InputStateModel& model) {
       omnibox::GetToolModeString(input_state.active_tool);
   input_debug->active_model =
       omnibox::GetModelModeString(input_state.active_model);
-  for (omnibox::ToolMode tool : input_state.allowed_tools) {
+  for (omnibox::ToolKey tool : input_state.allowed_tools) {
     input_debug->allowed_tools.push_back(omnibox::GetToolModeString(tool));
   }
-  for (omnibox::ToolMode tool : input_state.disabled_tools) {
+  for (omnibox::ToolKey tool : input_state.disabled_tools) {
     input_debug->disabled_tools.push_back(omnibox::GetToolModeString(tool));
   }
-  for (omnibox::ModelMode m : input_state.allowed_models) {
+  for (omnibox::ModelKey m : input_state.allowed_models) {
     input_debug->allowed_models.push_back(omnibox::GetModelModeString(m));
   }
-  for (omnibox::ModelMode m : input_state.disabled_models) {
+  for (omnibox::ModelKey m : input_state.disabled_models) {
     input_debug->disabled_models.push_back(omnibox::GetModelModeString(m));
   }
   for (omnibox::InputType input_type : input_state.allowed_input_types) {

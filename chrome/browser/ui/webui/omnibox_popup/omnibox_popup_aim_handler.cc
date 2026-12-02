@@ -22,8 +22,8 @@ searchbox::mojom::SearchContextPtr ToSearchContext(
   auto search_context = searchbox::mojom::SearchContext::New();
   search_context->input = context->text;
   search_context->attachments = std::move(context->file_infos);
-  search_context->tool_mode = context->mode;
-  search_context->model_mode = context->model;
+  search_context->tool_mode = static_cast<omnibox::ToolMode>(context->mode);
+  search_context->model_mode = static_cast<omnibox::ModelMode>(context->model);
   return search_context;
 }
 
