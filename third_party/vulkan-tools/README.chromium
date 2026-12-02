@@ -3,7 +3,7 @@ Short Name: Vulkan Tools
 Version: N/A
 URL: https://github.com/KhronosGroup/Vulkan-Tools
 SOURCE CODE: git clone https://github.com/KhronosGroup/Vulkan-Tools.git
-Revision: 01d98ef3721bf2a3bf5a1b09ba24b43eb2232fa8
+Revision: 0b0cd1e63a30f340ca79b9df422025876a7b247f
 Update Mechanism: Autoroll
 Security Critical: no
 Shipped: no
