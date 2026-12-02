@@ -10,9 +10,11 @@
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/metrics/metrics_hashes.h"
+#include "base/scoped_observation.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/run_until.h"
 #include "base/test/test_mock_time_task_runner.h"
 #include "base/test/test_timeouts.h"
 #include "base/types/expected.h"
@@ -25,6 +27,7 @@
 #include "content/browser/renderer_host/navigation_entry_impl.h"
 #include "content/browser/renderer_host/navigation_request.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
+#include "content/browser/renderer_host/render_frame_proxy_host.h"
 #include "content/browser/renderer_host/render_process_host_impl.h"
 #include "content/browser/storage_partition_impl.h"
 #include "content/browser/web_contents/web_contents_impl.h"
@@ -38,6 +41,7 @@
 #include "content/public/browser/dedicated_worker_service.h"
 #include "content/public/browser/disallow_activation_reason.h"
 #include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/render_process_host_observer.h"
 #include "content/public/browser/web_contents_delegate.h"
 #include "content/public/common/content_client.h"
 #include "content/public/common/content_features.h"
@@ -46,6 +50,7 @@
 #include "content/public/test/back_forward_cache_util.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "content/public/test/content_browser_test_content_browser_client.h"
 #include "content/public/test/content_browser_test_utils.h"
 #include "content/public/test/mock_web_contents_observer.h"
 #include "content/public/test/scoped_accessibility_mode_override.h"
@@ -5315,6 +5320,352 @@ IN_PROC_BROWSER_TEST_F(BackForwardCacheBrowserTest,
   ASSERT_TRUE(HistoryGoBack(web_contents()));
   ExpectNotRestored({NotRestoredReason::kRfhEnforceInsecureRequestPolicy}, {},
                     {}, {}, {}, FROM_HERE);
+}
+
+namespace {
+
+class PageLifecycleStateManagerDeletedWaiter
+    : public PageLifecycleStateManager::TestDelegate {
+ public:
+  explicit PageLifecycleStateManagerDeletedWaiter(
+      PageLifecycleStateManager* manager)
+      : manager_(manager) {
+    manager_->SetDelegateForTesting(this);
+  }
+
+  ~PageLifecycleStateManagerDeletedWaiter() override {
+    if (manager_) {
+      manager_->SetDelegateForTesting(nullptr);
+    }
+  }
+
+  bool deleted() const { return deleted_; }
+
+  // Number of times `OnLastAcknowledgedStateChanged()` has fired. It fires at
+  // the end of `PageLifecycleStateManager::OnPageLifecycleStateChanged()`.
+  int ack_state_changed_count() const { return ack_state_changed_count_; }
+
+  void WaitUntilDeleted() {
+    if (!deleted_) {
+      run_loop_.Run();
+    }
+  }
+
+  // PageLifecycleStateManager::TestDelegate:
+  void OnLastAcknowledgedStateChanged(
+      const blink::mojom::PageLifecycleState& old_state,
+      const blink::mojom::PageLifecycleState& new_state) override {
+    ++ack_state_changed_count_;
+  }
+
+  void OnDeleted() override {
+    deleted_ = true;
+    manager_ = nullptr;
+    run_loop_.Quit();
+  }
+
+ private:
+  raw_ptr<PageLifecycleStateManager> manager_;
+  bool deleted_ = false;
+  int ack_state_changed_count_ = 0;
+  base::RunLoop run_loop_;
+};
+
+class PrioritizingLifecycleTestBrowserClient
+    : public ContentBrowserTestContentBrowserClient {
+ public:
+  explicit PrioritizingLifecycleTestBrowserClient(const GURL& prioritized_url)
+      : prioritized_url_(prioritized_url) {}
+
+  void set_on_prioritize_check(base::OnceClosure on_prioritize_check) {
+    on_prioritize_check_ = std::move(on_prioritize_check);
+  }
+
+  bool ShouldPrioritizeForBackForwardCache(BrowserContext* browser_context,
+                                           const GURL& url) override {
+    if (url == prioritized_url_) {
+      if (on_prioritize_check_) {
+        std::move(on_prioritize_check_).Run();
+      }
+      return true;
+    }
+    return false;
+  }
+
+ private:
+  const GURL prioritized_url_;
+  base::OnceClosure on_prioritize_check_;
+};
+
+class RunClosureOnProcessExitObserver : public RenderProcessHostObserver {
+ public:
+  RunClosureOnProcessExitObserver(RenderProcessHost* process,
+                                  base::OnceClosure on_exit)
+      : on_exit_(std::move(on_exit)) {
+    observation_.Observe(process);
+  }
+
+  bool exited() const { return !on_exit_; }
+
+  // RenderProcessHostObserver:
+  void RenderProcessExited(RenderProcessHost* host,
+                           const ChildProcessTerminationInfo& info) override {
+    observation_.Reset();
+    if (on_exit_) {
+      std::move(on_exit_).Run();
+    }
+  }
+
+  void RenderProcessHostDestroyed(RenderProcessHost* host) override {
+    observation_.Reset();
+  }
+
+ private:
+  base::ScopedObservation<RenderProcessHost, RenderProcessHostObserver>
+      observation_{this};
+  base::OnceClosure on_exit_;
+};
+
+}  // namespace
+
+class BackForwardCachePrioritizedLifecycleBrowserTest
+    : public BackForwardCacheBrowserTest {
+ protected:
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    EnableFeatureAndSetParams(kBackForwardCachePrioritizedEntry, "level",
+                              "prioritize-unless-should-clear-all");
+    BackForwardCacheBrowserTest::SetUpCommandLine(command_line);
+  }
+};
+
+// Regression test for https://crbug.com/590106539: verifies that if
+// `EnforceBackForwardCacheSizeLimit()` inside
+// `PageLifecycleStateManager::OnPageLifecycleStateChanged()` synchronously
+// discards a speculative `RenderFrameHostImpl` that holds the last reference to
+// `render_view_host_impl_` (destroying `this`), `OnPageLifecycleStateChanged()`
+// returns early instead of dereferencing freed members.
+IN_PROC_BROWSER_TEST_F(BackForwardCachePrioritizedLifecycleBrowserTest,
+                       OnPageLifecycleStateChangedDestroysSelf) {
+  IsolateAllSitesForTesting(base::CommandLine::ForCurrentProcess());
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  GURL url_a(embedded_test_server()->GetURL("a.com", "/title1.html"));
+  GURL url_b(embedded_test_server()->GetURL("b.com", "/title1.html"));
+  GURL url_c(embedded_test_server()->GetURL("c.com", "/title1.html"));
+  GURL url_d(embedded_test_server()->GetURL("d.com", "/title1.html"));
+
+  PrioritizingLifecycleTestBrowserClient browser_client(url_a);
+
+  // Cache size limit is 1, and `url_a` is prioritized, so navigating
+  // `url_a -> url_b -> url_d` keeps both `rfh_b` (within limit) and `rfh_a`
+  // (prioritized extra entry) in BFCache once acked.
+  EXPECT_TRUE(NavigateToURL(shell(), url_a));
+  RenderFrameHostImplWrapper rfh_a(current_frame_host());
+  EXPECT_TRUE(NavigateToURL(shell(), url_b));
+  RenderFrameHostImplWrapper rfh_b(current_frame_host());
+  EXPECT_TRUE(NavigateToURL(shell(), url_d));
+  ASSERT_TRUE(rfh_a->IsInBackForwardCache());
+  ASSERT_TRUE(rfh_b->IsInBackForwardCache());
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return rfh_a->render_view_host()->DidReceiveBackForwardCacheAck() &&
+           rfh_b->render_view_host()->DidReceiveBackForwardCacheAck();
+  }));
+
+  // Start a cross-site navigation to `url_c` paused at response so `spec_rfh_c`
+  // is the sole owner of `rvh_c` (and its `PageLifecycleStateManager`).
+  TestNavigationManager paused_c_nav(web_contents(), url_c);
+  shell()->LoadURL(url_c);
+  ASSERT_TRUE(paused_c_nav.WaitForResponse());
+
+  RenderFrameHostImpl* spec_rfh_c = web_contents()
+                                        ->GetPrimaryFrameTree()
+                                        .root()
+                                        ->render_manager()
+                                        ->speculative_frame_host();
+  ASSERT_TRUE(spec_rfh_c);
+  RenderViewHostImpl* rvh_c = spec_rfh_c->render_view_host();
+  PageLifecycleStateManager* manager_c = rvh_c->GetPageLifecycleStateManager();
+  PageLifecycleStateManagerDeletedWaiter manager_deleted_waiter(manager_c);
+  ASSERT_EQ(blink::mojom::PageVisibilityState::kVisible,
+            manager_c->last_acknowledged_state().visibility);
+
+  bool destroyed_synchronously = false;
+  int ack_count_before_hide = 0;
+  browser_client.set_on_prioritize_check(base::BindLambdaForTesting([&]() {
+    // Check that we are inside `manager_c->OnPageLifecycleStateChanged()` for
+    // the hidden ack: `last_acknowledged_state_` has already been updated, but
+    // `OnLastAcknowledgedStateChanged()` (fired at the end of that function)
+    // hasn't run yet.
+    ASSERT_FALSE(manager_deleted_waiter.deleted());
+    EXPECT_EQ(blink::mojom::PageVisibilityState::kHidden,
+              manager_c->last_acknowledged_state().visibility);
+    EXPECT_EQ(ack_count_before_hide,
+              manager_deleted_waiter.ack_state_changed_count());
+    web_contents()->Stop();
+    EXPECT_TRUE(manager_deleted_waiter.deleted());
+    destroyed_synchronously = true;
+  }));
+
+  // Hide only `rvh_c`, sending `SetPageLifecycleState` to it alone; when the
+  // renderer acknowledges it, `OnPageLifecycleStateChanged()` calls
+  // `EnforceBackForwardCacheSizeLimit()`, which invokes
+  // `ShouldPrioritizeForBackForwardCache()`, stops `url_c`, discards
+  // `spec_rfh_c`, and synchronously destroys `rvh_c` and `this`.
+  ack_count_before_hide = manager_deleted_waiter.ack_state_changed_count();
+  rvh_c->SetFrameTreeVisibility(blink::mojom::PageVisibilityState::kHidden);
+  manager_deleted_waiter.WaitUntilDeleted();
+  EXPECT_TRUE(destroyed_synchronously);
+}
+
+// Regression test for https://crbug.com/590106542: verifies that when
+// `RenderFrameHostManager::CommitPending()` clears cross-BrowsingInstance
+// proxies (`clear_proxies_on_commit`), if deleting an earlier proxy triggers
+// in-place renderer cleanup that synchronously deletes a later proxy in the
+// list, the loop skips the destroyed proxy instead of dereferencing a dangling
+// pointer.
+IN_PROC_BROWSER_TEST_F(BackForwardCacheBrowserTest,
+                       CommitPendingClearProxiesDeletesSiblingProxy) {
+  IsolateAllSitesForTesting(base::CommandLine::ForCurrentProcess());
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  GURL url_a(embedded_test_server()->GetURL("a.com", "/title1.html"));
+  GURL url_b(embedded_test_server()->GetURL("b.com", "/title1.html"));
+  GURL url_c(embedded_test_server()->GetURL("c.com", "/title1.html"));
+  // Use `localhost` (a potentially trustworthy origin over HTTP) so the
+  // `Cross-Origin-Opener-Policy: same-origin` header is honored.
+  GURL url_coop(embedded_test_server()->GetURL(
+      "localhost", "/set-header?Cross-Origin-Opener-Policy: same-origin"));
+
+  // 1) Navigate the main window to `a.com` and open two cross-site popups
+  // `popup_b` (`b.com`) and `popup_c` (`c.com`), creating two cross-site
+  // opener proxies in `old_bcs->proxy_hosts()`.
+  EXPECT_TRUE(NavigateToURL(shell(), url_a));
+
+  ShellAddedObserver popup_b_observer;
+  EXPECT_TRUE(ExecJs(shell(), JsReplace("window.open($1, 'p_b');", url_b)));
+  Shell* popup_b = popup_b_observer.GetShell();
+  EXPECT_TRUE(WaitForLoadStop(popup_b->web_contents()));
+  SiteInstanceGroup* group_b =
+      static_cast<RenderFrameHostImpl*>(
+          popup_b->web_contents()->GetPrimaryMainFrame())
+          ->GetSiteInstance()
+          ->group();
+
+  ShellAddedObserver popup_c_observer;
+  EXPECT_TRUE(ExecJs(shell(), JsReplace("window.open($1, 'p_c');", url_c)));
+  Shell* popup_c = popup_c_observer.GetShell();
+  EXPECT_TRUE(WaitForLoadStop(popup_c->web_contents()));
+  SiteInstanceGroup* group_c =
+      static_cast<RenderFrameHostImpl*>(
+          popup_c->web_contents()->GetPrimaryMainFrame())
+          ->GetSiteInstance()
+          ->group();
+
+  scoped_refptr<BrowsingContextState> old_bcs =
+      current_frame_host()->browsing_context_state();
+  ASSERT_TRUE(old_bcs->GetRenderFrameProxyHost(group_b));
+  ASSERT_TRUE(old_bcs->GetRenderFrameProxyHost(group_c));
+
+  // `proxy_hosts()` is an `absl::flat_hash_map` with randomized iteration
+  // order. Pick whichever of `group_b` / `group_c` appears first in
+  // `proxy_hosts()` as `first_group` (whose proxy deletion triggers in-place
+  // renderer cleanup), and the other as `second_group`.
+  //
+  // Reserve spare capacity first so that any proxy insertions into `old_bcs`
+  // before `CommitPending()` iterates it can't rehash the table and reorder
+  // `group_b` / `group_c`. Besides growth-triggered rehashes, sanitizer builds
+  // (ASan/MSan) randomly rehash with a new seed on insertion to detect iterator
+  // invalidation, unless the insertion is within reserved growth.
+  old_bcs->proxy_hosts().reserve(old_bcs->proxy_hosts().size() + 16);
+  SiteInstanceGroup* first_group = nullptr;
+  SiteInstanceGroup* second_group = nullptr;
+  Shell* second_popup = nullptr;
+  GURL second_url;
+  for (const auto& [group_id, proxy] : old_bcs->proxy_hosts()) {
+    if (group_id == group_b->GetId()) {
+      first_group = group_b;
+      second_group = group_c;
+      second_popup = popup_c;
+      second_url = url_c;
+      break;
+    }
+    if (group_id == group_c->GetId()) {
+      first_group = group_c;
+      second_group = group_b;
+      second_popup = popup_b;
+      second_url = url_b;
+      break;
+    }
+  }
+  ASSERT_TRUE(first_group);
+  RenderProcessHost* first_process = first_group->process();
+  const GlobalRoutingID first_proxy_id =
+      old_bcs->GetRenderFrameProxyHost(first_group)->GetGlobalID();
+  const GlobalRoutingID second_proxy_id =
+      old_bcs->GetRenderFrameProxyHost(second_group)->GetGlobalID();
+
+  // 2) Crash `first_process` so `first_popup`'s current RFH in `first_group`
+  // stays non-live (keeping `first_group->active_frame_count() == 1` and
+  // making `first_process->HasOnlyNonLiveRenderFrameHosts()` true). Open
+  // `popup_nav` (`a.com`), start a paused navigation to `second_url` (creating
+  // a speculative RFH in `second_group`), close `second_popup` so that
+  // speculative RFH is the sole active frame in `second_group`, and
+  // re-initialize `first_proxy_id` in `first_process`.
+  {
+    RenderProcessHostWatcher crash_observer(
+        first_process, RenderProcessHostWatcher::WATCH_FOR_PROCESS_EXIT);
+    EXPECT_TRUE(first_process->Shutdown(0));
+    crash_observer.Wait();
+  }
+
+  ShellAddedObserver popup_nav_observer;
+  EXPECT_TRUE(ExecJs(shell(), JsReplace("window.open($1);", url_a)));
+  Shell* popup_nav = popup_nav_observer.GetShell();
+  EXPECT_TRUE(WaitForLoadStop(popup_nav->web_contents()));
+
+  TestNavigationManager paused_second_nav(popup_nav->web_contents(),
+                                          second_url);
+  EXPECT_TRUE(ExecJs(popup_nav, JsReplace("location.href = $1;", second_url)));
+  ASSERT_TRUE(paused_second_nav.WaitForResponse());
+
+  {
+    RenderFrameHostImplWrapper second_rfh(static_cast<RenderFrameHostImpl*>(
+        second_popup->web_contents()->GetPrimaryMainFrame()));
+    WebContentsDestroyedWatcher destroyed_watcher(second_popup->web_contents());
+    second_popup->Close();
+    destroyed_watcher.Wait();
+    ASSERT_TRUE(second_rfh.WaitUntilRenderFrameDeleted());
+  }
+
+  ASSERT_TRUE(first_process->Init());
+  ASSERT_TRUE(RenderFrameProxyHost::FromID(first_proxy_id));
+  RenderFrameProxyHost::FromID(first_proxy_id)
+      ->InitRenderFrameProxy(/*navigation_metrics_token=*/std::nullopt);
+  ASSERT_TRUE(first_process->IsInitializedAndNotDead());
+  ASSERT_TRUE(RenderFrameProxyHost::FromID(first_proxy_id));
+  ASSERT_TRUE(RenderFrameProxyHost::FromID(second_proxy_id));
+
+  // 3) When deleting `first_proxy_id` destroys `rvh_first`,
+  // `RenderProcessHostImpl::Cleanup()` sees `has_only_non_live_rfhs` and calls
+  // `FastShutdown()`, firing `RenderProcessExited` synchronously. Stopping
+  // `popup_nav` there discards the sole active frame in `second_group` and
+  // synchronously re-enters `DeleteRenderFrameProxyHost(second_group)` while
+  // `CommitPending` is still iterating `removed_proxy_ids`.
+  bool deleted_sibling_proxy_synchronously = false;
+  RunClosureOnProcessExitObserver first_process_exit_observer(
+      first_process, base::BindLambdaForTesting([&]() {
+        EXPECT_FALSE(old_bcs->GetRenderFrameProxyHost(first_group));
+        EXPECT_TRUE(RenderFrameProxyHost::FromID(second_proxy_id));
+        popup_nav->web_contents()->Stop();
+        EXPECT_FALSE(RenderFrameProxyHost::FromID(second_proxy_id));
+        deleted_sibling_proxy_synchronously = true;
+      }));
+
+  EXPECT_TRUE(NavigateToURL(shell(), url_coop));
+  EXPECT_TRUE(first_process_exit_observer.exited());
+  EXPECT_TRUE(deleted_sibling_proxy_synchronously);
+  EXPECT_FALSE(RenderFrameProxyHost::FromID(first_proxy_id));
+  EXPECT_FALSE(RenderFrameProxyHost::FromID(second_proxy_id));
 }
 
 }  // namespace content

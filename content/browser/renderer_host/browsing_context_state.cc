@@ -4,6 +4,9 @@
 
 #include "content/browser/renderer_host/browsing_context_state.h"
 
+#include <tuple>
+#include <utility>
+
 #include "base/memory/ptr_util.h"
 #include "content/browser/renderer_host/frame_tree_node.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
@@ -114,7 +117,10 @@ void BrowsingContextState::DeleteRenderFrameProxyHost(
               ChromeTrackEvent::kBrowsingContextState, this,
               ChromeTrackEvent::kSiteInstanceGroup, site_instance_group);
   site_instance_group->RemoveObserver(this);
-  proxy_hosts_.erase(site_instance_group->GetId());
+  // Extract the proxy before destroying it, so that a re-entrant
+  // `DeleteRenderFrameProxyHost()` from `~RenderFrameProxyHost()` sees a
+  // consistent `proxy_hosts_`.
+  std::ignore = proxy_hosts_.extract(site_instance_group->GetId());
 }
 
 RenderFrameProxyHost* BrowsingContextState::CreateRenderFrameProxyHost(
@@ -504,7 +510,10 @@ void BrowsingContextState::ResetProxyHosts() {
   for (const auto& pair : proxy_hosts_) {
     pair.second->site_instance_group()->RemoveObserver(this);
   }
-  proxy_hosts_.clear();
+  // Empty `proxy_hosts_` before destroying the proxies, so that a re-entrant
+  // `DeleteRenderFrameProxyHost()` from `~RenderFrameProxyHost()` sees a
+  // consistent `proxy_hosts_`.
+  std::ignore = std::exchange(proxy_hosts_, {});
 }
 
 void BrowsingContextState::UpdateOpener(

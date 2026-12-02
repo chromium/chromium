@@ -5647,8 +5647,11 @@ void RenderFrameHostManager::CommitPending(
     }
 
     // Now that opener references are gone in both direction, we can clear the
-    // underlying proxies that were used for that purpose.
-    std::vector<RenderFrameProxyHost*> removed_proxies;
+    // underlying proxies that were used for that purpose. Collect IDs rather
+    // than raw pointers: deleting one proxy can synchronously delete other
+    // proxies in the list (e.g. via renderer fast shutdown when a
+    // SiteInstanceGroup's active frame count drops to zero).
+    std::vector<GlobalRoutingID> removed_proxy_ids;
     for (auto& it :
          render_frame_host_->browsing_context_state()->proxy_hosts()) {
       const auto& proxy = it.second;
@@ -5658,7 +5661,7 @@ void RenderFrameHostManager::CommitPending(
                ->group()
                ->IsRelatedSiteInstanceGroup(proxy->site_instance_group()) &&
           proxy.get() != GetProxyToOuterDelegate()) {
-        removed_proxies.push_back(proxy.get());
+        removed_proxy_ids.push_back(proxy->GetGlobalID());
       }
     }
 
@@ -5667,7 +5670,11 @@ void RenderFrameHostManager::CommitPending(
                 "DeleteProxiesFromOldBrowsingContextState",
                 ChromeTrackEvent::kBrowsingContextState,
                 old_browsing_context_state);
-    for (auto* proxy : removed_proxies) {
+    for (const GlobalRoutingID& proxy_id : removed_proxy_ids) {
+      RenderFrameProxyHost* proxy = RenderFrameProxyHost::FromID(proxy_id);
+      if (!proxy) {
+        continue;
+      }
       // After deleting the proxy we will not have either a proxy or
       // main frame associated with the RenderViewHost. Do not allow
       // it to be used for new navigations in this inconsistent state.
