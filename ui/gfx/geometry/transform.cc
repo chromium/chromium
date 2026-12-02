@@ -5,6 +5,9 @@
 #include "ui/gfx/geometry/transform.h"
 
 #include <array>
+#include <cmath>
+#include <limits>
+#include <optional>
 #include <ostream>
 
 #include "base/check_op.h"
@@ -33,6 +36,54 @@ namespace gfx {
 namespace {
 
 const double kEpsilon = std::numeric_limits<float>::epsilon();
+constexpr double kMinNormalFloat = std::numeric_limits<float>::min();
+constexpr double kMaxFloat = std::numeric_limits<float>::max();
+
+struct Abs2x2 {
+  double m00;
+  double m01;
+  double m10;
+  double m11;
+};
+
+// Returns true iff `x` is within the normal `float` range (excludes 0, NaN,
+// infinities, float subnormals, and float overflows) without narrowing.
+inline bool IsNormalFloat(double x) {
+  const double abs_x = std::abs(x);
+  return abs_x >= kMinNormalFloat && abs_x <= kMaxFloat;
+}
+
+// Extracts the magnitudes of the upper-left 2x2 submatrix of `matrix`,
+// normalizing by homogeneous W when `w != 1.0` and `w != 0.0`. Returns
+// `std::nullopt` if any raw or normalized entry exceeds the finite `float`
+// range (or is NaN/Inf).
+inline std::optional<Abs2x2> GetNormalizedAbs2x2(const Matrix44& matrix,
+                                                 double w) {
+  Abs2x2 m{
+      std::abs(matrix.rc(0, 0)),
+      std::abs(matrix.rc(0, 1)),
+      std::abs(matrix.rc(1, 0)),
+      std::abs(matrix.rc(1, 1)),
+  };
+  auto within_float_max = [](const Abs2x2& v) {
+    return v.m00 <= kMaxFloat && v.m01 <= kMaxFloat && v.m10 <= kMaxFloat &&
+           v.m11 <= kMaxFloat;
+  };
+  if (!within_float_max(m)) {
+    return std::nullopt;
+  }
+  if (w != 1.0 && w != 0.0) [[unlikely]] {
+    const double abs_w_inverse = 1.0 / std::abs(w);
+    m.m00 *= abs_w_inverse;
+    m.m01 *= abs_w_inverse;
+    m.m10 *= abs_w_inverse;
+    m.m11 *= abs_w_inverse;
+    if (!within_float_max(m)) {
+      return std::nullopt;
+    }
+  }
+  return m;
+}
 
 double TanDegrees(double degrees) {
   return std::tan(base::DegToRad(degrees));
@@ -548,7 +599,8 @@ bool Transform::Preserves2dAffine() const {
 
 bool Transform::Preserves2dAxisAlignment() const {
   if (!full_matrix_) [[likely]] {
-    return true;
+    return std::isfinite(axis_2d_.scale().x()) &&
+           std::isfinite(axis_2d_.scale().y());
   }
 
   // Check whether an axis aligned 2-dimensional rect would remain axis-aligned
@@ -569,60 +621,95 @@ bool Transform::Preserves2dAxisAlignment() const {
   // values: The current implementation conservatively assumes that axis
   // alignment is not preserved.
 
-  bool has_x_or_y_perspective = matrix_.rc(3, 0) != 0 || matrix_.rc(3, 1) != 0;
+  const double w = matrix_.rc(3, 3);
+
+  // Reject if we have x or y perspective.
+  if (matrix_.rc(3, 0) != 0 || matrix_.rc(3, 1) != 0) {
+    return false;
+  }
+
+  // Reject homogeneous W that would lead to incorrect normalization (w == 0.0
+  // is ignored and w == 1.0 is already normalized).
+  if (w != 1.0 && w != 0.0 && !IsNormalFloat(w)) [[unlikely]] {
+    return false;
+  }
+
+  // Normalize the 2x2 submatrix by homogeneous W before comparing against
+  // kEpsilon so that small-W rotations or skews are not mistaken for degenerate
+  // axis-aligned matrices.
+  std::optional<Abs2x2> m = GetNormalizedAbs2x2(matrix_, w);
+  if (!m) {
+    return false;
+  }
 
   int num_non_zero_in_row_0 = 0;
   int num_non_zero_in_row_1 = 0;
   int num_non_zero_in_col_0 = 0;
   int num_non_zero_in_col_1 = 0;
 
-  if (std::abs(matrix_.rc(0, 0)) > kEpsilon) {
+  if (m->m00 > kEpsilon) {
     num_non_zero_in_row_0++;
     num_non_zero_in_col_0++;
   }
 
-  if (std::abs(matrix_.rc(0, 1)) > kEpsilon) {
+  if (m->m01 > kEpsilon) {
     num_non_zero_in_row_0++;
     num_non_zero_in_col_1++;
   }
 
-  if (std::abs(matrix_.rc(1, 0)) > kEpsilon) {
+  if (m->m10 > kEpsilon) {
     num_non_zero_in_row_1++;
     num_non_zero_in_col_0++;
   }
 
-  if (std::abs(matrix_.rc(1, 1)) > kEpsilon) {
+  if (m->m11 > kEpsilon) {
     num_non_zero_in_row_1++;
     num_non_zero_in_col_1++;
   }
 
   return num_non_zero_in_row_0 <= 1 && num_non_zero_in_row_1 <= 1 &&
-         num_non_zero_in_col_0 <= 1 && num_non_zero_in_col_1 <= 1 &&
-         !has_x_or_y_perspective;
+         num_non_zero_in_col_0 <= 1 && num_non_zero_in_col_1 <= 1;
 }
 
 bool Transform::NonDegeneratePreserves2dAxisAlignment() const {
   if (!full_matrix_) [[likely]] {
-    return axis_2d_.scale().x() > kEpsilon && axis_2d_.scale().y() > kEpsilon;
+    return std::isfinite(axis_2d_.scale().x()) &&
+           axis_2d_.scale().x() > kEpsilon &&
+           std::isfinite(axis_2d_.scale().y()) &&
+           axis_2d_.scale().y() > kEpsilon;
   }
 
   // See comments above for Preserves2dAxisAlignment.
 
   // This function differs from it by requiring:
   //  (1) that there are exactly two nonzero values on a diagonal in
-  //      the upper left 2x2 submatrix, and
-  //  (2) that the w perspective value is positive.
+  //      the upper left 2x2 submatrix (after normalizing by w), and
+  //  (2) that the w perspective value is positive and representable as a
+  //      normal float.
 
-  bool has_x_or_y_perspective = matrix_.rc(3, 0) != 0 || matrix_.rc(3, 1) != 0;
-  bool positive_w_perspective = matrix_.rc(3, 3) > kEpsilon;
+  const double w = matrix_.rc(3, 3);
+  // Reject if we have x or y perspective.
+  if (matrix_.rc(3, 0) != 0 || matrix_.rc(3, 1) != 0) {
+    return false;
+  }
 
-  bool have_0_0 = std::abs(matrix_.rc(0, 0)) > kEpsilon;
-  bool have_0_1 = std::abs(matrix_.rc(0, 1)) > kEpsilon;
-  bool have_1_0 = std::abs(matrix_.rc(1, 0)) > kEpsilon;
-  bool have_1_1 = std::abs(matrix_.rc(1, 1)) > kEpsilon;
+  // Reject homogeneous W that would lead to incorrect normalization (w == 0.0
+  // is ignored and w == 1.0 is already normalized) or if W is not positive.
+  if (w != 1.0 && (!(w > kEpsilon) || !IsNormalFloat(w))) [[unlikely]] {
+    return false;
+  }
 
-  return have_0_0 == have_1_1 && have_0_1 == have_1_0 && have_0_0 != have_0_1 &&
-         !has_x_or_y_perspective && positive_w_perspective;
+  std::optional<Abs2x2> m = GetNormalizedAbs2x2(matrix_, w);
+  if (!m) {
+    return false;
+  }
+
+  bool have_0_0 = m->m00 > kEpsilon;
+  bool have_0_1 = m->m01 > kEpsilon;
+  bool have_1_0 = m->m10 > kEpsilon;
+  bool have_1_1 = m->m11 > kEpsilon;
+
+  return have_0_0 == have_1_1 && have_0_1 == have_1_0 && have_0_0 != have_0_1;
 }
 
 void Transform::Transpose() {

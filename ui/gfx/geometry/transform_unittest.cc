@@ -3473,6 +3473,99 @@ TEST(XFormTest, Preserves2dAxisAlignment) {
   EXPECT_TRUE(EmpiricallyPreserves2dAxisAlignment(transform));
   EXPECT_TRUE(transform.Preserves2dAxisAlignment());
   EXPECT_FALSE(transform.NonDegeneratePreserves2dAxisAlignment());
+
+  // clang-format off
+  transform = Transform::RowMajor(0.5, 0.0, 0.0, 0.0,
+                                  0.0, 0.5, 0.0, 0.0,
+                                  0.0, 0.0, 1.0, 0.0,
+                                  0.0, 0.0, 0.0, 0.5);
+  // clang-format on
+  EXPECT_TRUE(EmpiricallyPreserves2dAxisAlignment(transform));
+  EXPECT_TRUE(transform.Preserves2dAxisAlignment());
+  EXPECT_TRUE(transform.NonDegeneratePreserves2dAxisAlignment());
+
+  // clang-format off
+  transform = Transform::RowMajor(7.0e-8, -7.0e-8, 0.0, 0.0,
+                                  7.0e-8,  7.0e-8, 0.0, 0.0,
+                                  0.0,     0.0,    1.0, 0.0,
+                                  0.0,     0.0,    0.0, 1e-7);
+  // clang-format on
+  EXPECT_FALSE(EmpiricallyPreserves2dAxisAlignment(transform));
+  EXPECT_FALSE(transform.Preserves2dAxisAlignment());
+  EXPECT_FALSE(transform.NonDegeneratePreserves2dAxisAlignment());
+
+  // clang-format off
+  transform = Transform::RowMajor(1.7e-7, -1e-7,   0.0, 0.0,
+                                  1e-7,    1.7e-7, 0.0, 0.0,
+                                  0.0,     0.0,    1.0, 0.0,
+                                  0.0,     0.0,    0.0, 2e-7);
+  // clang-format on
+  EXPECT_FALSE(EmpiricallyPreserves2dAxisAlignment(transform));
+  EXPECT_FALSE(transform.Preserves2dAxisAlignment());
+  EXPECT_FALSE(transform.NonDegeneratePreserves2dAxisAlignment());
+
+  const double kInf = std::numeric_limits<double>::infinity();
+  const double kNan = std::numeric_limits<double>::quiet_NaN();
+  for (double bad : {kInf, -kInf, kNan}) {
+    // clang-format off
+    transform = Transform::RowMajor(1.0, 0.0, 0.0, 0.0,
+                                    0.0, 1.0, 0.0, 0.0,
+                                    0.0, 0.0, 1.0, 0.0,
+                                    0.0, 0.0, 0.0, bad);
+    // clang-format on
+    EXPECT_FALSE(transform.Preserves2dAxisAlignment());
+    EXPECT_FALSE(transform.NonDegeneratePreserves2dAxisAlignment());
+
+    // clang-format off
+    transform = Transform::RowMajor(bad, 0.0, 0.0, 0.0,
+                                    0.0, 1.0, 0.0, 0.0,
+                                    0.0, 0.0, 1.0, 0.0,
+                                    0.0, 0.0, 0.0, 1.0);
+    // clang-format on
+    EXPECT_FALSE(transform.Preserves2dAxisAlignment());
+    EXPECT_FALSE(transform.NonDegeneratePreserves2dAxisAlignment());
+  }
+
+  for (double extreme_w : {1e-50, 1e-40, 1e40}) {
+    // clang-format off
+    transform = Transform::RowMajor(extreme_w, 0.0,       0.0, 0.0,
+                                    0.0,       extreme_w, 0.0, 0.0,
+                                    0.0,       0.0,       1.0, 0.0,
+                                    0.0,       0.0,       0.0, extreme_w);
+    // clang-format on
+    EXPECT_FALSE(transform.Preserves2dAxisAlignment());
+    EXPECT_FALSE(transform.NonDegeneratePreserves2dAxisAlignment());
+  }
+
+  // Normal float entries whose W-normalized scale overflows float (> FLT_MAX).
+  // clang-format off
+  transform = Transform::RowMajor(1e20, 0.0,  0.0, 0.0,
+                                  0.0,  1e20, 0.0, 0.0,
+                                  0.0,  0.0,  1.0, 0.0,
+                                  0.0,  0.0,  0.0, 1e-20);
+  // clang-format on
+  EXPECT_FALSE(transform.Preserves2dAxisAlignment());
+  EXPECT_FALSE(transform.NonDegeneratePreserves2dAxisAlignment());
+
+  // clang-format off
+  transform = Transform::RowMajor(1e40, 0.0,  0.0, 0.0,
+                                  0.0,  1e40, 0.0, 0.0,
+                                  0.0,  0.0,  1.0, 0.0,
+                                  0.0,  0.0,  0.0, 1.0);
+  // clang-format on
+  EXPECT_FALSE(transform.Preserves2dAxisAlignment());
+  EXPECT_FALSE(transform.NonDegeneratePreserves2dAxisAlignment());
+
+  // Raw entries exceeding FLT_MAX that would be normalized into range are also
+  // rejected.
+  // clang-format off
+  transform = Transform::RowMajor(1e40, 0.0,  0.0, 0.0,
+                                  0.0,  1e40, 0.0, 0.0,
+                                  0.0,  0.0,  1.0, 0.0,
+                                  0.0,  0.0,  0.0, 1e20);
+  // clang-format on
+  EXPECT_FALSE(transform.Preserves2dAxisAlignment());
+  EXPECT_FALSE(transform.NonDegeneratePreserves2dAxisAlignment());
 }
 
 TEST(XFormTest, To2dTranslation) {

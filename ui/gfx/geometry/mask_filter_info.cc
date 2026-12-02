@@ -20,10 +20,12 @@ void MaskFilterInfo::ApplyTransform(const Transform& transform) {
   // We want this to fail only in cases where our
   // Transform::Preserves2dAxisAlignment() returns false.  However,
   // SkMatrix::preservesAxisAlignment() is stricter (it lacks the kEpsilon
-  // test).  So after converting our Matrix44 to SkMatrix, round
-  // relevant values less than kEpsilon to zero.
+  // test and rejects matrices with kMPersp2 != 1).  So after converting our
+  // Matrix44 to SkMatrix, normalize perspective and round relevant values less
+  // than kEpsilon to zero.
   constexpr float kEpsilon = std::numeric_limits<float>::epsilon();
   SkMatrix rounded_matrix = TransformToFlattenedSkMatrix(transform);
+  rounded_matrix.normalizePerspective();
   if (std::abs(rounded_matrix.get(SkMatrix::kMScaleX)) < kEpsilon)
     rounded_matrix.set(SkMatrix::kMScaleX, 0.0f);
   if (std::abs(rounded_matrix.get(SkMatrix::kMSkewX)) < kEpsilon)
