@@ -7,6 +7,7 @@
 #include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
+#include "chrome/browser/browser_process.h"
 #include "chrome/browser/dino/dino_bookmark_iph_controller.h"
 #include "chrome/browser/dino/dino_features.h"
 #include "chrome/browser/dino/dino_prefs.h"
@@ -15,10 +16,12 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/user_education/browser_user_education_interface.h"
 #include "chrome/browser/ui/views/bookmarks/bookmark_bubble_view.h"
+#include "chrome/common/pref_names.h"
 #include "chrome/grit/branded_strings.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "chrome/test/user_education/interactive_feature_promo_test.h"
 #include "components/bookmarks/browser/bookmark_model.h"
+#include "components/bookmarks/common/bookmark_pref_names.h"
 #include "components/bookmarks/test/bookmark_test_helpers.h"
 #include "components/feature_engagement/public/feature_constants.h"
 #include "components/prefs/pref_service.h"
@@ -147,6 +150,87 @@ IN_PROC_BROWSER_TEST_F(DinoBookmarkIphInteractiveUiTest,
 IN_PROC_BROWSER_TEST_F(DinoBookmarkIphDisabledInteractiveUiTest,
                        DoesNotShowPromoWhenDinoDelightDisabled) {
   NavigateToOfflineErrorPageAndTriggerGameOver();
+  content::RunAllTasksUntilIdle();
+
+  EXPECT_FALSE(
+      BrowserUserEducationInterface::From(browser())->IsFeaturePromoActive(
+          feature_engagement::kIPHDelightDinoBookmarkFeature));
+  EXPECT_EQ(0, browser()->GetProfile()->GetPrefs()->GetInteger(
+                   prefs::kDinoBookmarkPromptMaxTimesShownCounter));
+}
+
+IN_PROC_BROWSER_TEST_F(DinoBookmarkIphInteractiveUiTest,
+                       DoesNotShowPromoWhenAlreadyBookmarked) {
+  bookmarks::BookmarkModel* bookmark_model = GetBookmarkModel();
+  bookmark_model->AddURL(bookmark_model->bookmark_bar_node(), 0, u"Dino Game",
+                         GURL(kDinoUrl));
+  ASSERT_TRUE(bookmark_model->IsBookmarked(GURL(kDinoUrl)));
+
+  NavigateToOfflineErrorPageAndTriggerGameOver();
+  content::RunAllTasksUntilIdle();
+
+  EXPECT_FALSE(
+      BrowserUserEducationInterface::From(browser())->IsFeaturePromoActive(
+          feature_engagement::kIPHDelightDinoBookmarkFeature));
+  EXPECT_EQ(0, browser()->GetProfile()->GetPrefs()->GetInteger(
+                   prefs::kDinoBookmarkPromptMaxTimesShownCounter));
+}
+
+IN_PROC_BROWSER_TEST_F(DinoBookmarkIphInteractiveUiTest,
+                       DoesNotShowPromoWhenPromotionsDisabledByPolicy) {
+  g_browser_process->local_state()->SetBoolean(::prefs::kPromotionsEnabled,
+                                               false);
+
+  NavigateToOfflineErrorPageAndTriggerGameOver();
+  content::RunAllTasksUntilIdle();
+
+  EXPECT_FALSE(
+      BrowserUserEducationInterface::From(browser())->IsFeaturePromoActive(
+          feature_engagement::kIPHDelightDinoBookmarkFeature));
+  EXPECT_EQ(0, browser()->GetProfile()->GetPrefs()->GetInteger(
+                   prefs::kDinoBookmarkPromptMaxTimesShownCounter));
+}
+
+IN_PROC_BROWSER_TEST_F(DinoBookmarkIphInteractiveUiTest,
+                       DoesNotShowPromoWhenEditBookmarksDisabled) {
+  browser()->GetProfile()->GetPrefs()->SetBoolean(
+      bookmarks::prefs::kEditBookmarksEnabled, false);
+
+  NavigateToOfflineErrorPageAndTriggerGameOver();
+  content::RunAllTasksUntilIdle();
+
+  EXPECT_FALSE(
+      BrowserUserEducationInterface::From(browser())->IsFeaturePromoActive(
+          feature_engagement::kIPHDelightDinoBookmarkFeature));
+  EXPECT_EQ(0, browser()->GetProfile()->GetPrefs()->GetInteger(
+                   prefs::kDinoBookmarkPromptMaxTimesShownCounter));
+}
+
+IN_PROC_BROWSER_TEST_F(DinoBookmarkIphInteractiveUiTest,
+                       DoesNotShowPromoAfterMaxTimesShownReached) {
+  browser()->GetProfile()->GetPrefs()->SetInteger(
+      prefs::kDinoBookmarkPromptMaxTimesShownCounter,
+      kDinoBookmarkPromptMaxTimesShown);
+
+  NavigateToOfflineErrorPageAndTriggerGameOver();
+  content::RunAllTasksUntilIdle();
+
+  EXPECT_FALSE(
+      BrowserUserEducationInterface::From(browser())->IsFeaturePromoActive(
+          feature_engagement::kIPHDelightDinoBookmarkFeature));
+  EXPECT_EQ(kDinoBookmarkPromptMaxTimesShown,
+            browser()->GetProfile()->GetPrefs()->GetInteger(
+                prefs::kDinoBookmarkPromptMaxTimesShownCounter));
+}
+
+IN_PROC_BROWSER_TEST_F(DinoBookmarkIphInteractiveUiTest,
+                       DoesNotShowPromoOnDirectChromeDinoNavigation) {
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GURL(kDinoUrl)));
+  content::WebContents* web_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(web_contents);
+  ASSERT_TRUE(content::ExecJs(
+      web_contents, "window.errorPageController.onEasterEggGameOver();"));
   content::RunAllTasksUntilIdle();
 
   EXPECT_FALSE(
