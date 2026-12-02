@@ -12,12 +12,17 @@
 #include "build/build_config.h"
 #include "components/ukm/test_ukm_recorder.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
+#include "third_party/blink/public/web/web_frame_widget.h"
 #include "third_party/blink/renderer/core/dom/dom_high_res_time_stamp.h"
 #include "third_party/blink/renderer/core/dom/dom_node_ids.h"
+#include "third_party/blink/renderer/core/exported/web_view_impl.h"
+#include "third_party/blink/renderer/core/frame/visual_viewport.h"
 #include "third_party/blink/renderer/core/html/html_image_element.h"
 #include "third_party/blink/renderer/core/html/media/html_video_element.h"
 #include "third_party/blink/renderer/core/loader/resource/image_resource.h"
+#include "third_party/blink/renderer/core/loader/resource/image_resource_content.h"
 #include "third_party/blink/renderer/core/loader/resource/video_timing.h"
+#include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/core/paint/timing/largest_contentful_paint_manager.h"
 #include "third_party/blink/renderer/core/paint/timing/paint_timing.h"
 #include "third_party/blink/renderer/core/paint/timing/paint_timing_detector.h"
@@ -25,12 +30,18 @@
 #include "third_party/blink/renderer/core/scroll/scroll_types.h"
 #include "third_party/blink/renderer/core/svg/svg_image_element.h"
 #include "third_party/blink/renderer/core/testing/core_unit_test_helper.h"
+#include "third_party/blink/renderer/core/testing/sim/sim_request.h"
+#include "third_party/blink/renderer/core/testing/sim/sim_test.h"
+#include "third_party/blink/renderer/core/timing/dom_window_performance.h"
+#include "third_party/blink/renderer/core/timing/window_performance.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/heap/thread_state.h"
 #include "third_party/blink/renderer/platform/testing/paint_test_configurations.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/url_test_helpers.h"
+#include "third_party/blink/renderer/platform/wtf/text/strcat.h"
+#include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
 
 namespace blink {
@@ -1193,6 +1204,70 @@ TEST_P(ImagePaintTimingDetectorTest, NotUseIntrinsicSizeIfLarger_Image) {
   EXPECT_EQ(LcpDetailsForReporting().image_paint_size, 1u);
 }
 
+TEST_P(ImagePaintTimingDetectorTest, UseIntrinsicSizeIfSmaller_ImageTransform) {
+  // The image is displayed at 50x50 and scaled 2x, so it is upscaled. The
+  // effective visual size should account for the transform and report the
+  // natural size.
+  SetMainFrameBodyContent(R"HTML(
+    <img height="50" width="50" id="target"
+         style="position: absolute; left: 100px; top: 100px;
+                transform: scale(2)">
+    </img>
+  )HTML");
+  SetImageContent("target", 10, 10);
+  SimulateRenderingAndPresentationTime();
+  EXPECT_EQ(LcpDetailsForReporting().image_paint_size, 100u);
+}
+
+TEST_P(ImagePaintTimingDetectorTest,
+       UseIntrinsicSizeIfSmaller_ImageTransformClipped) {
+  // The 50x50 image scaled 2x has a 100x100 client content rect, but the
+  // 100x50 overflow:hidden container clips it in half. The effective visual
+  // size should be half the natural size.
+  SetMainFrameBodyContent(R"HTML(
+    <div style="position: absolute; left: 100px; top: 100px;
+                width: 100px; height: 50px; overflow: hidden">
+      <img height="50" width="50" id="target"
+           style="display: block; margin-left: 25px; transform: scale(2)">
+    </div>
+  )HTML");
+  SetImageContent("target", 10, 10);
+  SimulateRenderingAndPresentationTime();
+  EXPECT_EQ(LcpDetailsForReporting().image_paint_size, 50u);
+}
+
+TEST_P(ImagePaintTimingDetectorTest,
+       UseIntrinsicSizeIfSmaller_ImageTransform_FeatureDisabled) {
+  ScopedLcpImageUpscalingForTest enable_upscaling(false);
+  // With the feature disabled the client content rect ignores transforms, so
+  // the upscaling adjustment reports the displayed size: 100x100 displayed,
+  // 50x50 client rect => 10000 * 100 / 2500 = 400. Use enough image bytes to
+  // pass the LCP entropy check for the larger reported size.
+  SetMainFrameBodyContent(R"HTML(
+    <img height="50" width="50" id="target"
+         style="position: absolute; left: 100px; top: 100px;
+                transform: scale(2)">
+    </img>
+  )HTML");
+  SetImageContent("target", 10, 10, /*bytes=*/10);
+  SimulateRenderingAndPresentationTime();
+  EXPECT_EQ(LcpDetailsForReporting().image_paint_size, 400u);
+}
+
+TEST_P(ImagePaintTimingDetectorTest, EffectiveVisualSizeRoundsUp) {
+  // Scaling 133x106 by 0.5 produces a 66.5x53 visual rect. The effective
+  // visual size rounds each dimension up to the nearest integer: 67 * 53.
+  SetMainFrameBodyContent(R"HTML(
+    <img height="106" width="133" id="target"
+         style="position: absolute; left: 100px; top: 100px;
+                transform: scale(0.5)">
+    </img>
+  )HTML");
+  SetImageContent("target", 133, 106);
+  SimulateRenderingAndPresentationTime();
+  EXPECT_EQ(LcpDetailsForReporting().image_paint_size, 3551u);
+}
+
 TEST_P(ImagePaintTimingDetectorTest,
        UseIntrinsicSizeIfSmaller_BackgroundImage) {
   SetMainFrameBodyContent(R"HTML(
@@ -1936,6 +2011,74 @@ TEST_P(ImagePaintTimingDetectorAnimatedImageTest,
             IsReportFirstFrameTimeAsRenderTimeEnabled()
                 ? String("http://test.com/animated.gif")
                 : String("http://test.com/video"));
+}
+
+// Tests that LCP image sizes are consistent at fractional device scale
+// factors, where converting between Blink space and DIPs produces fractional
+// viewport and image rects. See https://crbug.com/1484431.
+class ImagePaintTimingDetectorFractionalDsfTest : public SimTest,
+                                                  public LcpTestSupport {
+ protected:
+  void RunViewportImageTest(bool enable_upscaling, const char* img_width) {
+    ScopedLcpImageUpscalingForTest upscaling_feature(enable_upscaling);
+
+    // 803x603 DIPs at DSF 1.25 -> 1004x754 physical pixels (803.2x603.2 DIPs).
+    ResizeView(gfx::Size(803, 603));
+    WebView().MainFrameWidget()->SetDeviceScaleFactorForTesting(1.25f);
+
+    SimRequest main_resource("https://example.com/test.html", "text/html");
+    LoadURL("https://example.com/test.html");
+    main_resource.Complete(
+        StrCat({"<!DOCTYPE html><style>body { margin: 0; }</style>"
+                "<img id=\"target\" width=\"",
+                img_width, "\" height=\"603\" style=\"display: block\">"}));
+
+    auto* mock_callback_manager =
+        MakeGarbageCollected<MockPaintTimingCallbackManager>();
+    PaintTiming::From(GetDocument())
+        .SetCallbackManagerForTest(mock_callback_manager);
+    DOMWindowPerformance::performance(*GetDocument().domWindow())
+        ->SetCrossOriginIsolatedCapabilityForTesting(true);
+    AttachTo(GetDocument());
+
+    To<HTMLImageElement>(GetElementById("target"))
+        ->SetImageForTest(PaintTimingTestBase::CreateImageForTest(1004, 754));
+
+    Compositor().BeginFrame();
+    EXPECT_EQ(GetDocument().GetPage()->GetVisualViewport().VisibleContentRect(
+                  kExcludeScrollbars),
+              gfx::Rect(0, 0, 1004, 754));
+    mock_callback_manager->OnAnimationFrameComplete();
+    mock_callback_manager->OnAnimationFramePresented(base::TimeTicks::Now() +
+                                                     base::Milliseconds(10));
+    mock_callback_manager->InvokeCallbacksForNextAnimationFrame();
+    mock_callback_manager->Shutdown();
+  }
+};
+
+TEST_F(ImagePaintTimingDetectorFractionalDsfTest,
+       SubViewportImage_FlagDisabled) {
+  RunViewportImageTest(/*enable_upscaling=*/false, /*img_width=*/"802");
+  EXPECT_EQ(LcpCandidateCount(), 1u);
+  EXPECT_EQ(LcpDetailsForReporting().image_paint_size, 484007u);
+}
+
+TEST_F(ImagePaintTimingDetectorFractionalDsfTest,
+       SubViewportImage_FlagEnabled) {
+  RunViewportImageTest(/*enable_upscaling=*/true, /*img_width=*/"802");
+  // Without ceil-rounding the viewport size, the ceiled image size (485012)
+  // exceeds the unrounded viewport area (803.2 * 603.2) and is incorrectly
+  // treated as covering the viewport. With a rounded viewport (804 * 604 =
+  // 485616), the image is correctly considered a candidate.
+  EXPECT_EQ(LcpCandidateCount(), 1u);
+  EXPECT_EQ(LcpDetailsForReporting().image_paint_size, 485012u);
+}
+
+TEST_F(ImagePaintTimingDetectorFractionalDsfTest,
+       FullViewportImage_FlagEnabled) {
+  RunViewportImageTest(/*enable_upscaling=*/true, /*img_width=*/"803");
+  EXPECT_EQ(LcpCandidateCount(), 0u);
+  EXPECT_EQ(LcpDetailsForReporting().image_paint_size, 0u);
 }
 
 }  // namespace blink

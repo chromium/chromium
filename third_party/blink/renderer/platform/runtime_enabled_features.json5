@@ -4409,6 +4409,13 @@
       name: "LazyParseInlineStyleSheets",
     },
     {
+      // Enables the effective visual size rounding from the LCP spec and takes
+      // element transforms into account when adjusting for image upscaling.
+      // https://crbug.com/1484431
+      name: "LcpImageUpscaling",
+      status: "experimental",
+    },
+    {
       // Allow triggering the word suggestion from left click.
       // From crbug.com/433209485
       name: "LeftClickToHandleSuggestion",

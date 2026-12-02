@@ -108,6 +108,10 @@ class CORE_EXPORT PaintTimingDetector
   gfx::RectF BlinkSpaceToDIPs(const gfx::RectF& float_rect) const;
   gfx::RectF CalculateVisualRect(const gfx::Rect& visual_rect,
                                  const PropertyTreeStateOrAlias&) const;
+  // Returns `visual_rect` with the paint chunk's transforms applied, in DIPs,
+  // without clipping. OOPIF rects are projected into the top frame's space.
+  gfx::RectF CalculateTransformedRect(const gfx::Rect& visual_rect,
+                                      const PropertyTreeStateOrAlias&) const;
 
   TextPaintTimingDetector& GetTextPaintTimingDetector() const {
     DCHECK(text_paint_timing_detector_);

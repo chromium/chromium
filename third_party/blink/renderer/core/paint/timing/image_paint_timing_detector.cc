@@ -8,6 +8,7 @@
 
 #include "base/check_deref.h"
 #include "base/feature_list.h"
+#include "base/numerics/safe_conversions.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/renderer/core/dom/dom_node_ids.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
@@ -194,10 +195,22 @@ void ImagePaintTimingDetector::RecordImage(
   //   will end up being ignored.
   if (!record || ignore_paint_depth > 0) {
     // Compute the effective visual size for LCP and ICP.
-    EffectiveVisualSizeResult effective_visual_size_result =
-        LargestContentfulPaintCalculator::ComputeEffectiveVisualSize(
-            image_layout_object, media_timing, image_border, mapped_visual_rect,
-            intrinsic_size, ViewportSize(), *paint_timing_detector_);
+    EffectiveVisualSizeResult effective_visual_size_result;
+    if (!mapped_visual_rect.IsEmpty()) {
+      // `client_content_rect` is the LCP spec's "client content rect": the
+      // image content rect with transforms applied, in DIPs, without clipping.
+      // It determines the upscaling adjustment.
+      const gfx::RectF client_content_rect =
+          RuntimeEnabledFeatures::LcpImageUpscalingEnabled()
+              ? paint_timing_detector_->CalculateTransformedRect(
+                    image_border, current_paint_chunk_properties)
+              : paint_timing_detector_->BlinkSpaceToDIPs(
+                    gfx::RectF(image_border));
+      effective_visual_size_result =
+          LargestContentfulPaintCalculator::ComputeEffectiveVisualSize(
+              media_timing, mapped_visual_rect, client_content_rect,
+              intrinsic_size, ViewportSize());
+    }
 
     // Don't process the image yet if it is invisible, as it may later become
     // visible, potentially making it eligible to be an LCP candidate.
@@ -358,7 +371,15 @@ uint64_t ImagePaintTimingDetector::ViewportSize() {
       page->GetVisualViewport().VisibleContentRect(kExcludeScrollbars);
   gfx::RectF viewport =
       paint_timing_detector_->BlinkSpaceToDIPs(gfx::RectF(viewport_int_rect));
-  viewport_size_ = viewport.size().GetArea();
+  if (RuntimeEnabledFeatures::LcpImageUpscalingEnabled()) {
+    // Round the viewport dimensions up too, to stay consistent with the
+    // rounded intersection size used for the `is_viewport_covered` check at
+    // fractional device scale factors.
+    viewport_size_ = base::ClampCeil<uint64_t>(viewport.width()) *
+                     base::ClampCeil<uint64_t>(viewport.height());
+  } else {
+    viewport_size_ = viewport.size().GetArea();
+  }
   return *viewport_size_;
 }
 

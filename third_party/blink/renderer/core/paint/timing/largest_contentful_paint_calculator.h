@@ -17,13 +17,11 @@
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 
 namespace gfx {
-class Rect;
 class RectF;
 class Size;
 }  // namespace gfx
 
 namespace blink {
-class PaintTimingDetector;
 
 // Kill switch for filtering entropy check on CORS. When enabled, the entropy
 // check only applies to images that are CORS-same-origin.
@@ -111,13 +109,11 @@ class CORE_EXPORT LargestContentfulPaintCalculator final
   // See also:
   // https://www.w3.org/TR/largest-contentful-paint/#sec-effective-visual-size
   static EffectiveVisualSizeResult ComputeEffectiveVisualSize(
-      const LayoutObject&,
       const MediaTiming&,
-      const gfx::Rect& image_border,
       const gfx::RectF& mapped_visual_rect,
+      const gfx::RectF& client_content_rect,
       const gfx::Size& intrinsic_size,
-      uint64_t viewport_area,
-      const PaintTimingDetector&);
+      uint64_t viewport_area);
 
   LargestContentfulPaintCalculator(WindowPerformance*, Delegate*);
 

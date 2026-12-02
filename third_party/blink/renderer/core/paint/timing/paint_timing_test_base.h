@@ -158,11 +158,11 @@ class PaintTimingTestBase : public RenderingTest {
       : RenderingTest(base::test::TaskEnvironment::TimeSource::MOCK_TIME,
                       MakeGarbageCollected<SingleChildLocalFrameClient>()) {}
 
- protected:
-  static constexpr base::TimeDelta kQuantumOfTime = base::Milliseconds(10);
-
   enum class ImageStatus { kLoaded, kPending };
 
+  // Creates a loaded or pending image of the given dimensions. `bytes` is the
+  // encoded size used for the LCP entropy check; if 0, a size proportional to
+  // the image's area is used.
   static ImageResourceContent* CreateImageForTest(
       int width,
       int height,
@@ -187,6 +187,9 @@ class PaintTimingTestBase : public RenderingTest {
                : ImageResourceContent::CreatePendingForTest(
                      original_image_data.get());
   }
+
+ protected:
+  static constexpr base::TimeDelta kQuantumOfTime = base::Milliseconds(10);
 
   void SetUp() override {
     EnableCompositing();

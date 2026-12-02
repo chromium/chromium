@@ -637,24 +637,18 @@ TEST_F(LargestContentfulPaintCalculatorTest,
   EXPECT_FALSE(CurrentLcpCandidate());
   EXPECT_EQ(LcpDetailsForReporting().image_paint_size, 0u);
 
-  const LayoutObject* layout_object =
-      GetElementById("target")->GetLayoutObject();
-  ASSERT_TRUE(layout_object);
-
   EffectiveVisualSizeResult truncated_result =
       LargestContentfulPaintCalculator::ComputeEffectiveVisualSize(
-          *layout_object, *content, gfx::Rect(0, 0, 200, 200),
-          gfx::RectF(0, 0, 10, 10), gfx::Size(1, 1), /*viewport_area=*/480000u,
-          GetPaintTimingDetector());
+          *content, gfx::RectF(0, 0, 10, 10), gfx::RectF(0, 0, 200, 200),
+          gfx::Size(1, 1), /*viewport_area=*/480000u);
   EXPECT_EQ(truncated_result.size, 0u);
   EXPECT_EQ(truncated_result.entropy, 0.0);
   EXPECT_FALSE(truncated_result.is_viewport_covered);
 
   EffectiveVisualSizeResult empty_rect_result =
       LargestContentfulPaintCalculator::ComputeEffectiveVisualSize(
-          *layout_object, *content, gfx::Rect(0, 0, 200, 200), gfx::RectF(),
-          gfx::Size(200, 200), /*viewport_area=*/480000u,
-          GetPaintTimingDetector());
+          *content, gfx::RectF(), gfx::RectF(0, 0, 200, 200),
+          gfx::Size(200, 200), /*viewport_area=*/480000u);
   EXPECT_EQ(empty_rect_result.size, 0u);
   EXPECT_EQ(empty_rect_result.entropy, 0.0);
   EXPECT_FALSE(empty_rect_result.is_viewport_covered);

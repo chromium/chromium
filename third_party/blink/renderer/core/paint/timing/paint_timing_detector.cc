@@ -114,6 +114,34 @@ void ReportImagePixelInaccuracy(HTMLImageElement* image_element) {
   }
 }
 
+// Maps a rect in the local root's space to DIPs. OOPIF rects are projected into
+// the top frame's space; `apply_clip` controls whether they are clipped to
+// overflow clips and the remote viewport.
+gfx::RectF MapLocalRootRectToViewportInDIPs(const PaintTimingDetector& detector,
+                                            const gfx::RectF& rect,
+                                            const LocalFrame& local_root,
+                                            bool apply_clip) {
+  if (local_root.IsOutermostMainFrame()) {
+    return detector.BlinkSpaceToDIPs(rect);
+  }
+
+  // TODO(crbug.com/1346602): Enabling frames from a fenced frame tree to map
+  // to the outermost main frame enables fenced content to learn about its
+  // position in the embedder. Return the rect in the local root for now.
+  if (local_root.IsInFencedFrameTree()) {
+    return detector.BlinkSpaceToDIPs(rect);
+  }
+
+  // OOPIF. The final rect lives in the iframe's root frame space. Project it to
+  // the top frame space.
+  auto layout_rect = PhysicalRect::EnclosingRect(rect);
+  local_root.View()->MapToVisualRectInRemoteRootFrame(
+      layout_rect, /*apply_overflow_clip=*/apply_clip,
+      /*apply_viewport_transform=*/false,
+      /*apply_viewport_clip=*/apply_clip);
+  return detector.BlinkSpaceToDIPs(gfx::RectF(layout_rect));
+}
+
 }  // namespace
 
 PaintTimingDetector::PaintTimingDetector(PaintTiming* paint_timing)
@@ -249,6 +277,22 @@ gfx::RectF PaintTimingDetector::BlinkSpaceToDIPs(const gfx::RectF& rect) const {
   return widget->BlinkSpaceToDIPs(rect);
 }
 
+gfx::RectF PaintTimingDetector::CalculateTransformedRect(
+    const gfx::Rect& visual_rect,
+    const PropertyTreeStateOrAlias& current_paint_chunk_properties) const {
+  gfx::RectF transformed_rect(visual_rect);
+  const LocalFrame& local_root = GetFrame().LocalFrameRoot();
+  GeometryMapper::SourceToDestinationRect(
+      current_paint_chunk_properties.Transform(),
+      local_root.ContentLayoutObject()
+          ->FirstFragment()
+          .LocalBorderBoxProperties()
+          .Transform(),
+      transformed_rect);
+  return MapLocalRootRectToViewportInDIPs(*this, transformed_rect, local_root,
+                                          /*apply_clip=*/false);
+}
+
 gfx::RectF PaintTimingDetector::CalculateVisualRect(
     const gfx::Rect& visual_rect,
     const PropertyTreeStateOrAlias& current_paint_chunk_properties) const {
@@ -264,27 +308,8 @@ gfx::RectF PaintTimingDetector::CalculateVisualRect(
                                                 ->FirstFragment()
                                                 .LocalBorderBoxProperties(),
                                             float_clip_visual_rect);
-  if (local_root.IsOutermostMainFrame()) {
-    return BlinkSpaceToDIPs(float_clip_visual_rect.Rect());
-  }
-
-  // TODO(crbug.com/1346602): Enabling frames from a fenced frame tree to map
-  // to the outermost main frame enables fenced content to learn about its
-  // position in the embedder which can be used to communicate from embedder to
-  // embeddee. For now, return the rect in the local root (not great for remote
-  // frames) to avoid introducing a side channel but this will require design
-  // work to fix in the long term.
-  if (local_root.IsInFencedFrameTree()) {
-    return BlinkSpaceToDIPs(float_clip_visual_rect.Rect());
-  }
-
-  // OOPIF. The final rect lives in the iframe's root frame space. We need to
-  // project it to the top frame space.
-  auto layout_visual_rect =
-      PhysicalRect::EnclosingRect(float_clip_visual_rect.Rect());
-  GetFrame().LocalFrameRoot().View()->MapToVisualRectInRemoteRootFrame(
-      layout_visual_rect);
-  return BlinkSpaceToDIPs(gfx::RectF(layout_visual_rect));
+  return MapLocalRootRectToViewportInDIPs(*this, float_clip_visual_rect.Rect(),
+                                          local_root, /*apply_clip=*/true);
 }
 
 void PaintTimingDetector::NotifyWillPaint() {

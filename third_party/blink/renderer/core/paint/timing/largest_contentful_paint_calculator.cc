@@ -9,6 +9,8 @@
 
 #include "base/check.h"
 #include "base/no_destructor.h"
+#include "base/numerics/clamped_math.h"
+#include "base/numerics/safe_conversions.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/renderer/core/dom/dom_node_ids.h"
 #include "third_party/blink/renderer/core/dom/element.h"
@@ -27,6 +29,7 @@
 #include "third_party/blink/renderer/platform/heap/persistent.h"
 #include "third_party/blink/renderer/platform/instrumentation/tracing/trace_event.h"
 #include "third_party/blink/renderer/platform/instrumentation/tracing/traced_value.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
 #include "ui/gfx/geometry/rect_conversions.h"
 
@@ -604,21 +607,32 @@ bool LargestContentfulPaintCalculator::IsEligibleForLcp(
 // static
 EffectiveVisualSizeResult
 LargestContentfulPaintCalculator::ComputeEffectiveVisualSize(
-    const LayoutObject& object,
     const MediaTiming& media_timing,
-    const gfx::Rect& image_border,
     const gfx::RectF& mapped_visual_rect,
+    const gfx::RectF& client_content_rect,
     const gfx::Size& intrinsic_size,
-    uint64_t viewport_area,
-    const PaintTimingDetector& detector) {
+    uint64_t viewport_area) {
   EffectiveVisualSizeResult result;
+  const bool use_upscaling_fix =
+      RuntimeEnabledFeatures::LcpImageUpscalingEnabled();
 
-  // "1. Let width be intersectionRect’s width, rounded up to the nearest
-  //     integer."
-  // "2. Let height be intersectionRect’s height, rounded up to the nearest
-  //    integer."
-  // "3. Let size be width * height."
-  uint64_t size = mapped_visual_rect.size().GetArea();
+  uint64_t size;
+  if (use_upscaling_fix) {
+    // "1. Let width be intersectionRect’s width, rounded up to the nearest
+    //     integer."
+    const uint64_t width =
+        base::ClampCeil<uint64_t>(mapped_visual_rect.width());
+
+    // "2. Let height be intersectionRect’s height, rounded up to the nearest
+    //    integer."
+    const uint64_t height =
+        base::ClampCeil<uint64_t>(mapped_visual_rect.height());
+
+    // "3. Let size be width * height."
+    size = base::ClampMul(width, height);
+  } else {
+    size = mapped_visual_rect.size().GetArea();
+  }
 
   // If the rect occupies the whole viewport, disregard this candidate by saying
   // the size is 0.
@@ -657,11 +671,20 @@ LargestContentfulPaintCalculator::ComputeEffectiveVisualSize(
 
   // "8.11 Let boundingClientArea be clientContentRect’s width *
   //       clientContentRect’s height."
-  //
-  // Transform visual rect to window before downscaling.
-  gfx::RectF bounding_client_rect =
-      detector.BlinkSpaceToDIPs(gfx::RectF(image_border));
-  const uint64_t bounding_client_area = bounding_client_rect.size().GetArea();
+  double bounding_client_area;
+  if (use_upscaling_fix) {
+    // Round the client content rect dimensions up too. At fractional device
+    // scale factors the rect can be device-pixel snapped; rounding both keeps
+    // the upscaling adjustment consistent with the rounded intersection size.
+    const uint64_t client_width =
+        base::ClampCeil<uint64_t>(client_content_rect.width());
+    const uint64_t client_height =
+        base::ClampCeil<uint64_t>(client_content_rect.height());
+    bounding_client_area = static_cast<double>(client_width) * client_height;
+  } else {
+    bounding_client_area =
+        static_cast<uint64_t>(client_content_rect.size().GetArea());
+  }
 
   // "8.12 Let scaleFactor be boundingClientArea / naturalArea."
   // "8.13 If scaleFactor is greater than 1, then divide size by scaleFactor."
