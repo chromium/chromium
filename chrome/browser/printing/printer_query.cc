@@ -122,7 +122,9 @@ PrinterQuery::PrinterQuery(content::GlobalRenderFrameHostId rfh_id)
 
 PrinterQuery::~PrinterQuery() {
   // The job should be finished (or at least canceled) when it is destroyed.
-  CHECK(!is_print_dialog_box_shown_, base::NotFatalUntil::M162);
+  // TODO(crbug.com/588916303): CHECK-exclusion: Convert to a CHECK once we
+  // are confident it won't be triggered.
+  DCHECK(!is_print_dialog_box_shown_);
 }
 
 void PrinterQuery::GetSettingsDone(base::OnceClosure callback,
