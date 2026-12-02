@@ -4,7 +4,7 @@ URL: https://github.com/google/compact_enc_det
 Version: N/A
 Revision: d127078cedef9c6642cbe592dacdd2292b50bb19
 Date: 2024-02-12
-Update Mechanism: Static (https://crbug.com/589761642)
+Update Mechanism: Static (https://crbug.com/592433536)
 License: Apache-2.0
 License File: LICENSE
 Security Critical: yes
