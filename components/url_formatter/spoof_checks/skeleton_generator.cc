@@ -7,6 +7,7 @@
 #include <ostream>
 #include <queue>
 #include <string_view>
+#include <utility>
 
 #include "base/compiler_specific.h"
 #include "base/i18n/unicodestring.h"
@@ -106,6 +107,9 @@ SkeletonGenerator::~SkeletonGenerator() = default;
 
 std::u16string SkeletonGenerator::MaybeRemoveDiacritics(
     std::u16string_view hostname) {
+  if (hostname.empty()) {
+    return std::u16string();
+  }
   size_t hostname_length = hostname.length() - (hostname.back() == '.' ? 1 : 0);
   std::u16string_view host(hostname.data(), hostname_length);
   // If input has any characters outside Latin-Greek-Cyrillic and [0-9._-],
@@ -149,12 +153,21 @@ Skeletons SkeletonGenerator::GetSkeletons(std::u16string_view input_hostname) {
                                       character_map_);
     all_variants.insert(diacritic_variants.begin(), diacritic_variants.end());
   }
+  if (!hostname_no_diacritics.empty()) {
+    // Supplemental hostname generation is skipped if the input is too long or
+    // contains too many characters with multiple skeletons. Ensure the
+    // normalized hostname is always included.
+    all_variants.insert(std::move(hostname_no_diacritics));
+  }
 
   // Extract skeletons of all hostname variants.
   Skeletons skeletons;
   for (const std::u16string& hostname : all_variants) {
     size_t hostname_length =
         hostname.length() - (hostname.back() == '.' ? 1 : 0);
+    if (hostname_length == 0) {
+      continue;
+    }
     std::u16string transliterated = extra_confusable_mapper_->Transliterate(
         std::u16string_view(hostname.data(), hostname_length));
     icu::UnicodeString hostname_unicode(transliterated.data(),

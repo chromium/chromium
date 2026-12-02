@@ -1066,9 +1066,15 @@ const IDNTestCase kIdnCases[] = {
 
     // crbug.com/769547: Subdomains of top domains should be allowed.
     {"xn--xample-9ua.test.net", u"\u00e9xample.test.net", kSafe},
+    {"aaaaaaaaaaaaaaaaaaa.xn--xample-9ua.test.net",
+     u"aaaaaaaaaaaaaaaaaaa.\u00e9xample.test.net", kSafe},
     // Skeleton of the eTLD+1 matches a top domain, but the eTLD+1 itself is
     // not a top domain. Should not be decoded to unicode.
     {"xn--xample-9ua.test.xn--nt-bja", u"\u00e9xample.test.n\u00e9t", kUnsafe},
+    {"aaaaaaaaaaaaaaaaaaa.xn--xample-9ua.test.xn--nt-bja",
+     u"aaaaaaaaaaaaaaaaaaa.\u00e9xample.test.n\u00e9t", kUnsafe},
+    {"aaaaaaaaaaaaaaaaaaaaaaaa.xn--tst-bma.net",
+     u"aaaaaaaaaaaaaaaaaaaaaaaa.t\u00e9st.net", kUnsafe},
 
     // Digit lookalike check of 16კ.com with character “კ” (U+10D9)
     // Test case for https://crbug.com/1156531
@@ -1305,7 +1311,13 @@ TEST_F(IDNSpoofCheckerTest, GetSimilarTopDomain) {
       {u"ੜ9.com", "39.com"},
       // Test cases for https://crbug.com/563001657:
       {u"digk\u0269mo68.com", "digklmo68.com"},
-      {u"d\u0269gklmo68.com", "digklmo68.com"}};
+      {u"d\u0269gklmo68.com", "digklmo68.com"},
+      // Hostnames longer than 32 characters or with more than 5 characters
+      // with multiple skeletons should still match top domains via their
+      // normalized skeleton.
+      {u"aaaaaaaaaaaaaaaaaaaaaaaa.tést.net", "test.net"},
+      {u"aaaaaaaaaaaaaaaaaaa.subdómain.test.net", ""},
+      {u"ıııııı.tést.net", "test.net"}};
   for (const TestCase& test_case : kTestCases) {
     const TopDomainEntry entry =
         IDNSpoofChecker().GetSimilarTopDomain(test_case.hostname);
@@ -1448,7 +1460,10 @@ TEST(IDNSpoofCheckerNoFixtureTest, Skeletons) {
       {GURL("http://cy乂e.com"), "cyxe.corn"},
       {GURL("http://丩3.com"), "43.corn"},
       {GURL("http://уоџтџье.com"), "youtube.corn"},
-      {GURL("http://џрѕ.com"), "ups.corn"}};
+      {GURL("http://џрѕ.com"), "ups.corn"},
+      {GURL("http://aaaaaaaaaaaaaaaaaaaaaaaa.tést.net"),
+       "aaaaaaaaaaaaaaaaaaaaaaaa.test.net"},
+      {GURL("http://œœœœœœ.com"), "oeoeoeoeoeoe.corn"}};
 
   IDNSpoofChecker checker;
   for (const TestCase& test_case : kTestCases) {
@@ -1458,6 +1473,8 @@ TEST(IDNSpoofCheckerNoFixtureTest, Skeletons) {
     EXPECT_EQ(1u, skeletons.size());
     EXPECT_EQ(test_case.expected_skeleton, *skeletons.begin());
   }
+  EXPECT_TRUE(checker.GetSkeletons(u"").empty());
+  EXPECT_TRUE(checker.GetSkeletons(u".").empty());
 }
 
 TEST(IDNSpoofCheckerNoFixtureTest, MultipleSkeletons) {
