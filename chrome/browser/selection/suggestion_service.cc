@@ -11,7 +11,6 @@
 #include <string>
 #include <string_view>
 #include <utility>
-#include <variant>
 #include <vector>
 
 #include "base/check.h"
@@ -47,10 +46,10 @@
 #include "services/metrics/public/cpp/ukm_builders.h"
 #include "services/metrics/public/cpp/ukm_recorder.h"
 #include "skia/ext/image_operations.h"
-#include "third_party/abseil-cpp/absl/functional/overload.h"
 #include "ui/gfx/codec/jpeg_codec.h"
 #include "ui/gfx/codec/png_codec.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/size.h"
 #include "ui/gfx/geometry/skia_conversions.h"
 
 namespace selection {
@@ -89,20 +88,26 @@ void MaybeCropScreenshot(SkBitmap& screenshot, gfx::Rect& selection) {
 
 // If `kSmartSelectionServerMaxScreenshotDimension` is non-negative and
 // `screenshot` exceeds this size, downscales `screenshot` so that its longest
-// side is at most this value, and scales `selection` accordingly.
-void MaybeDownscaleScreenshot(SkBitmap& screenshot, gfx::Rect& selection) {
+// side is at most this value, and scales `selection` accordingly when present.
+// When `kSmartSelectionServerMaxScreenshotDimension` is 0, drops `screenshot`
+// and resets `selection`.
+void MaybeDownscaleScreenshot(SkBitmap& screenshot,
+                              std::optional<gfx::Rect>& selection) {
   const int max_dimension = kSmartSelectionServerMaxScreenshotDimension.Get();
-  if (max_dimension < 0 || screenshot.drawsNothing()) {
+  if (max_dimension < 0) {
+    return;
+  }
+  if (max_dimension == 0) {
+    screenshot.reset();
+    selection.reset();
+    return;
+  }
+  if (screenshot.drawsNothing()) {
     return;
   }
   const int longest_side = std::max(screenshot.width(), screenshot.height());
   if (longest_side <= max_dimension) {
     return;  // Prevent upscaling.
-  }
-  if (max_dimension == 0) {
-    screenshot.reset();
-    selection = gfx::Rect();
-    return;
   }
 
   const float scale = static_cast<float>(max_dimension) / longest_side;
@@ -113,7 +118,18 @@ void MaybeDownscaleScreenshot(SkBitmap& screenshot, gfx::Rect& selection) {
   if (downscaled.drawsNothing()) {
     return;
   }
-  selection = gfx::ScaleToEnclosingRect(selection, scale);
+  if (selection.has_value()) {
+    const float x_scale =
+        static_cast<float>(downscaled.width()) / screenshot.width();
+    const float y_scale =
+        static_cast<float>(downscaled.height()) / screenshot.height();
+    const bool was_in_bounds =
+        gfx::SkIRectToRect(screenshot.bounds()).Intersects(*selection);
+    *selection = gfx::ScaleToEnclosingRect(*selection, x_scale, y_scale);
+    if (was_in_bounds) {
+      selection->Intersect(gfx::SkIRectToRect(downscaled.bounds()));
+    }
+  }
   screenshot = std::move(downscaled);
 }
 
@@ -128,19 +144,23 @@ AreaOfInterestWithScreenshot ToProtoAreaOfInterest(
     const PageContextWithSelection& context) {
   SkBitmap screenshot = context.page_context.screenshot;
   proto::AreaOfInterest proto_aoi;
-  std::visit(absl::Overload{
-                 [&](gfx::Rect selection_rect) {
-                   MaybeCropScreenshot(screenshot, selection_rect);
-                   MaybeDownscaleScreenshot(screenshot, selection_rect);
-                   proto::Rectangle& selection = *proto_aoi.mutable_selection();
-                   selection.set_x(selection_rect.x());
-                   selection.set_y(selection_rect.y());
-                   selection.set_width(selection_rect.width());
-                   selection.set_height(selection_rect.height());
-                 },
-                 [](base::span<const gfx::Point> coordinates) {},
-             },
-             context.area_of_interest.bounds);
+  const gfx::Size screenshot_size =
+      screenshot.drawsNothing()
+          ? gfx::Size()
+          : gfx::Size(screenshot.width(), screenshot.height());
+  std::optional<gfx::Rect> selection_rect =
+      context.area_of_interest.GetBoundingRect(screenshot_size);
+  if (selection_rect.has_value()) {
+    MaybeCropScreenshot(screenshot, *selection_rect);
+  }
+  MaybeDownscaleScreenshot(screenshot, selection_rect);
+  if (selection_rect.has_value()) {
+    proto::Rectangle& selection = *proto_aoi.mutable_selection();
+    selection.set_x(selection_rect->x());
+    selection.set_y(selection_rect->y());
+    selection.set_width(selection_rect->width());
+    selection.set_height(selection_rect->height());
+  }
   if (kSmartSelectionServerAppendApc.Get()) {
     *proto_aoi.mutable_annotated_page_content() = context.page_context.apc;
   }

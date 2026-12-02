@@ -209,5 +209,61 @@ TEST_F(LensSuggestionToolTest,
   run_loop.Run();
 }
 
+TEST_F(LensSuggestionToolTest,
+       ExecuteSuggestionWithCollinearPolylineBoundsOpensLensOverlay) {
+  ::selection::PageContextWithSelection context;
+  context.page_context.screenshot.allocN32Pixels(200, 100);
+  context.page_context.screenshot.eraseColor(SK_ColorGREEN);
+  context.area_of_interest.bounds = std::vector<gfx::Point>{
+      gfx::Point(40, 50),
+      gfx::Point(120, 50),
+  };
+
+  optimization_guide::proto::SmartSelectionSuggestion server_suggestion;
+  server_suggestion.set_label("Search underline");
+
+  std::unique_ptr<::selection::Suggestion> suggestion =
+      tool().CreateSuggestion(context, server_suggestion);
+  ASSERT_NE(suggestion, nullptr);
+
+  base::RunLoop run_loop;
+  EXPECT_CALL(
+      lens_search_controller(),
+      OpenLensOverlayWithPendingRegion(
+          lens::LensOverlayInvocationSource::kSelectionSuggestion, _, _))
+      .WillOnce([&run_loop](lens::LensOverlayInvocationSource invocation_source,
+                            lens::mojom::CenterRotatedBoxPtr region,
+                            const SkBitmap& region_bitmap) {
+        ASSERT_TRUE(region);
+        // Horizontal underline (40, 50)..(120, 50) expands to (40, 50, 80, 1).
+        EXPECT_FLOAT_EQ(region->box.x(), 0.4f);
+        EXPECT_NEAR(region->box.y(), 0.505f, 1e-5f);
+        EXPECT_FLOAT_EQ(region->box.width(), 0.4f);
+        EXPECT_NEAR(region->box.height(), 0.01f, 1e-5f);
+        EXPECT_EQ(region_bitmap.width(), 80);
+        EXPECT_EQ(region_bitmap.height(), 1);
+        run_loop.Quit();
+      });
+
+  suggestion->Execute(mojo::GenericPendingAssociatedReceiver());
+  run_loop.Run();
+}
+
+TEST_F(LensSuggestionToolTest,
+       CreateSuggestionWithOutOfBoundsPolylineReturnsNullptr) {
+  ::selection::PageContextWithSelection context;
+  context.page_context.screenshot.allocN32Pixels(200, 100);
+  context.page_context.screenshot.eraseColor(SK_ColorGREEN);
+  context.area_of_interest.bounds = std::vector<gfx::Point>{
+      gfx::Point(300, 50),
+      gfx::Point(400, 80),
+  };
+
+  optimization_guide::proto::SmartSelectionSuggestion server_suggestion;
+  server_suggestion.set_label("Search region");
+
+  EXPECT_EQ(tool().CreateSuggestion(context, server_suggestion), nullptr);
+}
+
 }  // namespace
 }  // namespace lens

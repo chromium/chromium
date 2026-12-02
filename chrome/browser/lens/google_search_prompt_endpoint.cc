@@ -24,6 +24,7 @@
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search/search.h"
+#include "chrome/browser/selection/area_of_interest.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/lens/lens_overlay_image_helper.h"
 #include "chrome/browser/ui/lens/lens_overlay_url_builder.h"
@@ -87,64 +88,21 @@ mojom::CenterRotatedBoxPtr
 GoogleSearchPromptEndpoint::ConvertBoundsToCenterRotatedBox(
     const std::variant<gfx::Rect, std::vector<gfx::Point>>& bounds,
     const gfx::Size& image_size) {
-  if (image_size.width() <= 0 || image_size.height() <= 0) {
+  if (image_size.IsEmpty()) {
+    return nullptr;
+  }
+  const std::optional<gfx::Rect> bounding_rect =
+      ::selection::GetBoundingRect(bounds, image_size);
+  if (!bounding_rect.has_value()) {
     return nullptr;
   }
   const gfx::Rect viewport(image_size);
-
-  if (const auto* rect = std::get_if<gfx::Rect>(&bounds)) {
-    const gfx::Rect clipped = gfx::IntersectRects(*rect, viewport);
-    if (clipped.IsEmpty()) {
-      return nullptr;
-    }
-    return GetCenterRotatedBoxFromTabViewAndImageBounds(viewport, viewport,
-                                                        clipped);
+  const gfx::Rect clipped = gfx::IntersectRects(*bounding_rect, viewport);
+  if (clipped.IsEmpty()) {
+    return nullptr;
   }
-
-  if (const auto* points = std::get_if<std::vector<gfx::Point>>(&bounds)) {
-    if (points->empty()) {
-      return nullptr;
-    }
-    int min_x = points->front().x();
-    int max_x = min_x;
-    int min_y = points->front().y();
-    int max_y = min_y;
-    for (const gfx::Point& pt : *points) {
-      min_x = std::min(min_x, pt.x());
-      max_x = std::max(max_x, pt.x());
-      min_y = std::min(min_y, pt.y());
-      max_y = std::max(max_y, pt.y());
-    }
-    // Ensure in-bounds collinear (e.g. horizontal or vertical) polylines retain
-    // a non-zero bounding box so region cropping succeeds. Out-of-bounds
-    // collinear polylines are left empty so clamping yields nullptr.
-    if (min_x == max_x) {
-      if (min_x == image_size.width()) {
-        --min_x;
-      } else if (min_x >= 0 && min_x < image_size.width()) {
-        ++max_x;
-      }
-    }
-    if (min_y == max_y) {
-      if (min_y == image_size.height()) {
-        --min_y;
-      } else if (min_y >= 0 && min_y < image_size.height()) {
-        ++max_y;
-      }
-    }
-    min_x = std::clamp(min_x, 0, image_size.width());
-    max_x = std::clamp(max_x, 0, image_size.width());
-    min_y = std::clamp(min_y, 0, image_size.height());
-    max_y = std::clamp(max_y, 0, image_size.height());
-    const gfx::Rect clipped(min_x, min_y, max_x - min_x, max_y - min_y);
-    if (clipped.IsEmpty()) {
-      return nullptr;
-    }
-    return GetCenterRotatedBoxFromTabViewAndImageBounds(viewport, viewport,
-                                                        clipped);
-  }
-
-  return nullptr;
+  return GetCenterRotatedBoxFromTabViewAndImageBounds(viewport, viewport,
+                                                      clipped);
 }
 
 // static

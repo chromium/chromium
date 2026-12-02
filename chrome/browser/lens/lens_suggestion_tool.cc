@@ -4,17 +4,16 @@
 
 #include "chrome/browser/lens/lens_suggestion_tool.h"
 
-#include <algorithm>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
-#include <variant>
-#include <vector>
 
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/sequenced_task_runner.h"
+#include "chrome/browser/selection/area_of_interest.h"
 #include "chrome/browser/selection/mojom/action.mojom.h"
 #include "chrome/browser/selection/page_context.h"
 #include "chrome/browser/selection/suggestion.h"
@@ -28,36 +27,14 @@
 #include "content/public/browser/web_contents.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/base/l10n/l10n_util.h"
-#include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/size.h"
 
 namespace lens {
 
 BASE_FEATURE(kLensSelectionSuggestions, base::FEATURE_DISABLED_BY_DEFAULT);
 
 namespace {
-
-gfx::Rect GetBoundsRect(
-    const std::variant<gfx::Rect, std::vector<gfx::Point>>& bounds) {
-  if (const gfx::Rect* const rect = std::get_if<gfx::Rect>(&bounds)) {
-    return *rect;
-  }
-  const auto& points = std::get<std::vector<gfx::Point>>(bounds);
-  if (points.empty()) {
-    return gfx::Rect();
-  }
-  int min_x = points.front().x();
-  int min_y = points.front().y();
-  int max_x = min_x;
-  int max_y = min_y;
-  for (const gfx::Point& point : points) {
-    min_x = std::min(min_x, point.x());
-    min_y = std::min(min_y, point.y());
-    max_x = std::max(max_x, point.x());
-    max_y = std::max(max_y, point.y());
-  }
-  return gfx::Rect(min_x, min_y, max_x - min_x, max_y - min_y);
-}
 
 class LensSuggestion : public ::selection::Suggestion {
  public:
@@ -150,16 +127,28 @@ std::unique_ptr<::selection::Suggestion> LensSuggestionTool::CreateSuggestion(
     const ::selection::PageContextWithSelection& context,
     const optimization_guide::proto::SmartSelectionSuggestion&
         server_suggestion) {
-  const gfx::Rect bounds = GetBoundsRect(context.area_of_interest.bounds);
-  if (bounds.IsEmpty()) {
+  const SkBitmap& screenshot = context.page_context.screenshot;
+  const gfx::Size screenshot_size =
+      screenshot.drawsNothing()
+          ? gfx::Size()
+          : gfx::Size(screenshot.width(), screenshot.height());
+  std::optional<gfx::Rect> bounds =
+      context.area_of_interest.GetBoundingRect(screenshot_size);
+  if (!bounds.has_value()) {
+    return nullptr;
+  }
+  if (!screenshot_size.IsEmpty()) {
+    bounds->Intersect(gfx::Rect(screenshot_size));
+  }
+  if (bounds->IsEmpty()) {
     return nullptr;
   }
   std::u16string label = server_suggestion.label().empty()
                              ? l10n_util::GetStringUTF16(
                                    IDS_LENS_SELECTION_SUGGESTION_DEFAULT_LABEL)
                              : base::UTF8ToUTF16(server_suggestion.label());
-  return std::make_unique<LensSuggestion>(*tab_, std::move(label), bounds,
-                                          context.page_context.screenshot);
+  return std::make_unique<LensSuggestion>(*tab_, std::move(label), *bounds,
+                                          screenshot);
 }
 
 }  // namespace lens
