@@ -1635,15 +1635,6 @@
       status: "stable",
     },
     {
-      // Enable support for requesting SecurityInfo in WebRequest API
-      // for controlled frames. See
-      // https://wicg.github.io/controlled-frame/#dictdef-securityinfo for more
-      // info.
-      name: "ControlledFrameWebRequestSecurityInfo",
-      status: "stable",
-      depends_on: ["ControlledFrame"],
-    },
-    {
       // Enables setting the `maxAge` option when creating a cookie in the
       // Cookie Store API.
       name: "CookieStoreAPIMaxAge",

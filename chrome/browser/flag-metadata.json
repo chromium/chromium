@@ -2579,11 +2579,6 @@
     "expiry_milestone": 165
   },
   {
-    "name": "controlled-frame-web-request-security-info",
-    "owners": ["vkrot@google.com", "bhaskarsharma@google.com"],
-    "expiry_milestone": 160
-  },
-  {
     "name": "controls-in-browser",
     "owners": [ "peilinwang@google.com" ],
     "expiry_milestone": 160

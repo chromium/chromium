@@ -11591,12 +11591,6 @@ const FeatureEntry kFeatureEntries[] = {
 #endif  // BUILDFLAG(IS_ANDROID)
 
 #if !BUILDFLAG(IS_ANDROID)
-    {"controlled-frame-web-request-security-info",
-     flag_descriptions::kControlledFrameWebRequestSecurityInfoName,
-     flag_descriptions::kControlledFrameWebRequestSecurityInfoDescription,
-     kOsDesktop,
-     FEATURE_VALUE_TYPE(
-         blink::features::kControlledFrameWebRequestSecurityInfo)},
     {"source-specific-multicast-in-direct-sockets",
      flag_descriptions::kSourceSpecificMulticastInDirectSocketsName,
      flag_descriptions::kSourceSpecificMulticastInDirectSocketsDescription,

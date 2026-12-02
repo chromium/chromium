@@ -78,7 +78,6 @@
 #include "net/http/http_util.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
 #include "services/network/public/mojom/web_transport.mojom.h"
-#include "third_party/blink/public/common/features_generated.h"
 #include "third_party/blink/public/mojom/devtools/console_message.mojom.h"
 #include "url/gurl.h"
 
@@ -539,16 +538,11 @@ void WebRequestAPI::OnListenerAdded(const EventListenerInfo& details) {
       return;
     }
 
-    // Select the appropriate feature flag and error key based on the context.
-    const auto& feature =
-        extension ? extensions_features::kWebRequestSecurityInfo
-                  : blink::features::kControlledFrameWebRequestSecurityInfo;
-    const char* error_key =
-        extension ? keys::kSecurityInfoFlagAbsentInExtensions
-                  : keys::kSecurityInfoFlagAbsentInControlledFrame;
-    if (!base::FeatureList::IsEnabled(feature)) {
-      AddMessageToConsoleForListener(
-          details, blink::mojom::ConsoleMessageLevel::kError, error_key);
+    if (extension && !base::FeatureList::IsEnabled(
+                         extensions_features::kWebRequestSecurityInfo)) {
+      AddMessageToConsoleForListener(details,
+                                     blink::mojom::ConsoleMessageLevel::kError,
+                                     keys::kSecurityInfoFlagAbsentInExtensions);
       return;
     }
   }
@@ -1368,17 +1362,9 @@ WebRequestInternalAddEventListenerFunction::Run() {
               extensions_features::kWebRequestSecurityInfo)) {
         return RespondNow(Error(keys::kSecurityInfoFlagAbsentInExtensions));
       }
-    } else {
-      if (!GetContextData()->HasControlledFrameCapability()) {
-        // Available only in extensions and Controlled Frame.
-        return RespondNow(Error(keys::kSecurityInfoAPINotAvailable));
-      }
-
-      if (!base::FeatureList::IsEnabled(
-              blink::features::kControlledFrameWebRequestSecurityInfo)) {
-        return RespondNow(
-            Error(keys::kSecurityInfoFlagAbsentInControlledFrame));
-      }
+    } else if (!GetContextData()->HasControlledFrameCapability()) {
+      // Available only in extensions and Controlled Frame.
+      return RespondNow(Error(keys::kSecurityInfoAPINotAvailable));
     }
   }
 

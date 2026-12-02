@@ -92,8 +92,5 @@ const char kSecurityInfoAPINotAvailable[] =
 const char kSecurityInfoFlagAbsentInExtensions[] =
     "ExtraInfoSpec.securityInfo is allowed only with WebRequestSecurityInfo "
     "developer flag";
-const char kSecurityInfoFlagAbsentInControlledFrame[] =
-    "ExtraInfoSpec.securityInfo is allowed only with "
-    "controlled_frame_security_info developer flag";
 
 }  // namespace extension_web_request_api_constants
