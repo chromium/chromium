@@ -891,16 +891,23 @@ IN_PROC_BROWSER_TEST_F(WebNavigationApiTest, PendingDeletion) {
 }
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
+class WebNavigationApiCrashTest : public WebNavigationApiTest {
+ public:
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    WebNavigationApiTest::SetUpCommandLine(command_line);
+#if BUILDFLAG(IS_WIN)
+    // Avoid timeouts symbolizing stack traces in the intentionally crashed
+    // renderer process on Windows. This must be set before browser startup so
+    // pre-spawned (e.g. spare) renderers also inherit the switch.
+    command_line->AppendSwitch(::switches::kDisableInProcessStackTraces);
+#endif
+  }
+};
+
 // TODO(crbug.com/371432404): Port to desktop Android. Fails due to differences
 // in behavior between ExtensionBrowserTest::NavigateToURL() and
 // ui_test_utils::NavigateToURL().
-IN_PROC_BROWSER_TEST_F(WebNavigationApiTest, Crash) {
-#if BUILDFLAG(IS_WIN)
-  // Avoid timeouts symbolizing stack traces in the intentionally crashed
-  // renderer process on Windows.
-  base::CommandLine::ForCurrentProcess()->AppendSwitch(
-      ::switches::kDisableInProcessStackTraces);
-#endif
+IN_PROC_BROWSER_TEST_F(WebNavigationApiCrashTest, Crash) {
   // TODO(crbug.com/40248833): Use https in the test and remove this allowlist
   // entry.
   ScopedAllowHttpForHostnamesForTesting scoped_allow_http(
