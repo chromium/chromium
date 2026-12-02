@@ -1219,12 +1219,11 @@ void StyleAdjuster::AdjustComputedStyle(StyleResolverState& state,
       builder.SetDisplay(EquivalentBlockDisplay(builder.Display()));
     }
 
-    // A <mtd> element creates an anonymous mrow. All children within MahtML
+    // A <mtd> element creates an anonymous mrow. All children within MathML
     // objects must be blockified.
-    if (IsA<MathMLTableCellElement>(element) &&
-        builder.Display() == EDisplay::kTableCell) {
-      builder.SetForcesBlockifiesChildren();
-    }
+    builder.SetForcesBlockifiesChildren(IsA<MathMLTableCellElement>(element) &&
+                                        builder.Display() ==
+                                            EDisplay::kTableCell);
     // "math" display values on non-MathML elements compute to flow display
     // values.
     if (!IsA<MathMLElement>(element) && builder.IsDisplayMath()) {
@@ -1269,6 +1268,7 @@ void StyleAdjuster::AdjustComputedStyle(StyleResolverState& state,
       builder.ClearAnimatedSource(CSSPropertyID::kBackdropFilter);
     }
   } else {
+    builder.SetForcesBlockifiesChildren(false);
     builder.SetIsInInlinifyingDisplay(false);
   }
 

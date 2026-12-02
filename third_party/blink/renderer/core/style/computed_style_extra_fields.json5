@@ -943,7 +943,8 @@
     // Should be set if we need our children blockified for non-display reasons.
     {
       name: "ForcesBlockifiesChildren",
-      field_template: "monotonic_flag",
+      field_template: "primitive",
+      type_name: "bool",
       field_group: "*",
       default_value: "false",
     },
