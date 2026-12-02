@@ -4125,8 +4125,10 @@ void BrowserView::OnWidgetActivationChanged(views::Widget* widget,
         restore_focus_on_activation_ = false;
 
         // Set initial focus change on the first activation if there is no
-        // modal dialog.
-        if (!WidgetHasChildModalDialog(GetWidget())) {
+        // modal dialog. Skip it while the organizer tray is open: the tray
+        // takes focus when shown and closes when focus moves outside of it.
+        if (!WidgetHasChildModalDialog(GetWidget()) &&
+            !(organizer_tray_ && organizer_tray_->GetVisible())) {
           RestoreFocus();
         }
       }

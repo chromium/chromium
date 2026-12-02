@@ -6,6 +6,7 @@
 # switch between two shown browser windows. See crbug.com/483363917 for context.
 -GlobalBrowserCollectionTest.TestObservationWithSingleProfile
 -GlobalBrowserCollectionTest.TestObservationWithMultipleProfiles
+-OrganizerPanelUiTest.TrayStaysOpenAfterTabSwitchWhileInactive
 
 # Failing interactive ui tests
 -BookmarkBarViewTest29.DNDToEmptyMenu

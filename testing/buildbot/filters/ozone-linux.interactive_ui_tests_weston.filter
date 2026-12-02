@@ -6,6 +6,7 @@
 # switch between two shown browser windows. See crbug.com/483363917 for context.
 -GlobalBrowserCollectionTest.TestObservationWithSingleProfile
 -GlobalBrowserCollectionTest.TestObservationWithMultipleProfiles
+-OrganizerPanelUiTest.TrayStaysOpenAfterTabSwitchWhileInactive
 
 # TODO(crbug.com/40927367): This test relies on popups being destroyed when the user clicks on the
 # desktop. This currently only works in Chromium when passing `--use-wayland-explicit-grab` (see

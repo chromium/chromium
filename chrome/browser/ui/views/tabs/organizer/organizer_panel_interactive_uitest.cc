@@ -47,6 +47,7 @@
 #include "chrome/common/url_constants.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/in_process_browser_test.h"
+#include "chrome/test/base/interactive_test_utils.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "chrome/test/interaction/interactive_browser_test.h"
 #include "components/metrics/content/subprocess_metrics_provider.h"
@@ -71,6 +72,8 @@
 #include "ui/views/interaction/view_focus_observer.h"
 #include "ui/views/view_decoration.h"
 #include "ui/views/view_tracker.h"
+#include "url/gurl.h"
+#include "url/url_constants.h"
 
 namespace {
 constexpr int kBrowserWindowWidth = 1400;
@@ -468,6 +471,33 @@ IN_PROC_BROWSER_TEST_F(OrganizerPanelUiTest, TrayClosesOnFocusLost) {
                   // Focus the web contents.
                   FocusElement(ContentsWebView::kContentsWebViewElementId),
                   WaitForPanelClose(), CheckControllerState(false));
+}
+
+// Switching tabs while the browser window is inactive must not make the tray
+// lose focus and close when the window is activated again.
+IN_PROC_BROWSER_TEST_F(OrganizerPanelUiTest,
+                       TrayStaysOpenAfterTabSwitchWhileInactive) {
+  RunTestSequence(
+      SetVerticalTabsEnabled(false), Do([this]() {
+        BrowserWindowInterface* const other_browser =
+            CreateBrowser(browser()->GetProfile());
+        ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(other_browser));
+        ASSERT_FALSE(browser_view()->GetWidget()->IsActive());
+        // Switching tabs while inactive defers focus restoration to the next
+        // activation.
+        ASSERT_TRUE(AddTabAtIndex(0, GURL(url::kAboutBlankURL),
+                                  ui::PAGE_TRANSITION_LINK));
+        organizer_panel_controller()->SetOrganizerVisible(true,
+                                                          /*immediate=*/true);
+      }),
+      // The tray requests focus once its WebUI loads, which activates the
+      // window. The tray must keep focus and stay open.
+      WaitForPanelLoad(), Do([this]() {
+        ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(browser()));
+      }),
+      CheckControllerState(true),
+      CheckViewProperty(OrganizerPanelView::kWebViewElementId,
+                        &views::View::HasFocus, true));
 }
 
 IN_PROC_BROWSER_TEST_F(OrganizerPanelUiTest,
