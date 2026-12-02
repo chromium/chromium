@@ -325,14 +325,20 @@ struct GlicButtonState {
   // programmatically parsed.
   string? nudge_label;
   // Whether the Glic button is joined with the actor task icon as a split
-  // button (collapsed to icon-only with a flattened trailing edge).
+  // button (flattened trailing edge).
   bool is_split = false;
+  // Whether the button is collapsed to icon-only, hiding its default label. A
+  // nudge label still shows while collapsed. Mirrors
+  // `glic::GlicButton::Collapse()`.
+  bool is_collapsed = false;
 };
 
-// State of the Glic actor task icon (the autobrowse task indicator) in the
-// toolbar. It is only shown next to the Glic button, forming a split button.
+// State of the Glic actor task icon in the toolbar: the autobrowse task
+// indicator, or with `features::kGlicActivityHub` the Glic activity indicator.
+// It is only shown next to the Glic button, forming a split button.
 struct GlicActorTaskIconState {
-  // Whether the icon should be shown (i.e. an actor task is active).
+  // Whether the icon should be shown (i.e. an actor task is active, or with
+  // `features::kGlicActivityHub` there are Glic activities).
   bool should_show = false;
   // Nudge text to display next to the icon when a nudge is active, if
   // available. This string is for display only and must not be
@@ -341,9 +347,12 @@ struct GlicActorTaskIconState {
   // Tooltip and accessible name for the icon. This string is for display only
   // and must not be programmatically parsed.
   string tooltip;
-  // Whether the icon is in its pressed state (i.e. while the actor task list
-  // bubble is showing).
+  // Whether the icon is in its pressed state (i.e. while the bubble it opens
+  // is showing: the actor task list bubble, or with
+  // `features::kGlicActivityHub` the activity list bubble).
   bool is_pressed = false;
+  // Handle to the glyph shown in the icon (from IconTable).
+  IconHandle icon;
 };
 
 // The type of icon state for the app menu. These values drive the visual

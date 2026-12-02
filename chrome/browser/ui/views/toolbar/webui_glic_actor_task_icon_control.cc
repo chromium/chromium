@@ -8,6 +8,7 @@
 
 #include "base/check.h"
 #include "base/strings/utf_string_conversions.h"
+#include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/actor/ui/actor_ui_metrics.h"
 #include "chrome/browser/glic/browser_ui/activity_list_bubble/glic_activity_list_bubble_controller.h"
 #include "chrome/browser/glic/public/service/legacy_glic_activity_manager.h"
@@ -16,6 +17,7 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/views/toolbar/webui_toolbar_web_view.h"
+#include "chrome/browser/ui/webui/webui_toolbar/icon_table.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/browser_apis/ui_controllers/toolbar/toolbar_ui_api_data_model.mojom.h"
 #include "ui/base/interaction/element_tracker.h"
@@ -32,6 +34,10 @@ WebUIGlicActorTaskIconControl::~WebUIGlicActorTaskIconControl() = default;
 void WebUIGlicActorTaskIconControl::Init() {
   CHECK(!is_initialized_);
   is_initialized_ = true;
+  // Registered without an ImageModel, so the handle carries no color and
+  // glic_actor_task_icon.css colors the icon.
+  icon_handle_ =
+      delegate_->GetIconTable().RegisterVectorIcon(kCursorSparkIcon).value();
   UpdateState();
 }
 
@@ -195,5 +201,6 @@ void WebUIGlicActorTaskIconControl::UpdateState() {
     state->tooltip = l10n_util::GetStringUTF8(IDS_ACTOR_TASK_INDICATOR_TOOLTIP);
   }
   state->is_pressed = is_pressed_;
+  state->icon = icon_handle_;
   delegate_->OnGlicActorTaskIconStateChanged(std::move(state));
 }

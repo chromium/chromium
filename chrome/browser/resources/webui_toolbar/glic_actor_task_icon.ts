@@ -3,8 +3,7 @@
 // found in the LICENSE file.
 
 import './toolbar_chip_button.js';
-import '//resources/cr_elements/cr_icon/cr_icon.js';
-import './icons.js';
+import '/shared/icon_from_table.js';
 
 import {TrackedElementManager} from '//resources/js/tracked_element/tracked_element_manager.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
@@ -31,7 +30,7 @@ const GlicActorTaskIconElementBase =
 /**
  * WebUI counterpart of the native ToolbarGlicActorTaskIcon. While a Glic actor
  * task is active, it is shown as the trailing half of the Glic split button
- * (flat start edge, next to `<glic-button>`). It renders a cursor-spark icon,
+ * (flat start edge, next to `<glic-button>`). It renders the `state.icon` icon,
  * optionally followed by a nudge label (e.g. "Check task") when a task needs
  * attention. The label collapses when toolbar space is constrained. Clicking it
  * toggles the task list bubble; `state.isPressed` reflects whether that bubble
@@ -62,6 +61,7 @@ export class GlicActorTaskIconElement extends GlicActorTaskIconElementBase {
     nudgeLabel: null,
     tooltip: '',
     isPressed: false,
+    icon: {handleId: 0n},
   };
 
   highlightTracker: HighlightTracker = new HighlightTracker();

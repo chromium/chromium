@@ -56,11 +56,6 @@
   color: var(--color-toolbar-button-icon);
 }
 
-/* ToolbarButton flips its canvas in RTL, which mirrors the icon. */
-:host-context([dir=rtl]) #icon {
-  transform: scaleX(-1);
-}
-
 /* The nudge label uses LabelButton's default kColorLabelForeground, since
  * ToolbarGlicActorTaskIcon never sets a highlight text color. */
 #text {

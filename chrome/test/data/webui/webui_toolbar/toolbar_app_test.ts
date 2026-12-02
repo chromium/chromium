@@ -123,12 +123,14 @@ function createMockToolbarState() {
       useCustomThemeFallback: false,
       nudgeLabel: null as string | null,
       isSplit: false,
+      isCollapsed: false,
     },
     glicActorTaskIconState: {
       shouldShow: false,
       nudgeLabel: null as string | null,
       tooltip: '',
       isPressed: false,
+      icon: {handleId: 0n},
     },
     overflowButtonControlState: {
       isContextMenuVisible: false,
@@ -1218,6 +1220,7 @@ suite('ToolbarAppTest', () => {
     const splitState = createMockToolbarState();
     splitState.glicButtonState.shouldShow = true;
     splitState.glicButtonState.isSplit = true;
+    splitState.glicButtonState.isCollapsed = true;
     splitState.glicActorTaskIconState.shouldShow = true;
     splitState.glicActorTaskIconState.nudgeLabel = 'Check task';
     browserProxy.fireToolbarStateListener([], splitState);
@@ -1260,6 +1263,7 @@ suite('ToolbarAppTest', () => {
     // An active actor task shows the icon next to the split Glic button.
     state.glicButtonState.shouldShow = true;
     state.glicButtonState.isSplit = true;
+    state.glicButtonState.isCollapsed = true;
     state.glicActorTaskIconState.shouldShow = true;
     browserProxy.fireToolbarStateListener([], state);
     await microtasksFinished();
@@ -1377,6 +1381,7 @@ suite('ToolbarAppTest', () => {
     state.appMenuControlState.labelText = 'Update';
     state.glicButtonState.shouldShow = true;
     state.glicButtonState.isSplit = true;
+    state.glicButtonState.isCollapsed = true;
     state.glicActorTaskIconState.shouldShow = true;
     state.glicActorTaskIconState.nudgeLabel = 'Needs review';
     state.locationBarState.selectedKeyword = {

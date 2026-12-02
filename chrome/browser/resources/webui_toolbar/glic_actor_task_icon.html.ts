@@ -17,8 +17,9 @@ export function getHtml(this: GlicActorTaskIconElement) {
     .ariaExpanded="${this.state.isPressed ? 'true' : 'false'}"
     .ariaHasPopup="${'dialog'}" @pointerdown="${this.onPointerdown_}"
     @click="${this.onClick_}" @keydown="${this.onKeydown_}">
-  <cr-icon slot="prefix-icon" id="icon" icon="webui-toolbar:cursor_spark">
-  </cr-icon>
+  <icon-from-table slot="prefix-icon" id="icon" flip-in-rtl
+      .iconHandle="${this.state.icon}">
+  </icon-from-table>
   ${this.getLabel_() ? html`
     <span id="text">${this.getLabel_()}</span>
   ` : ''}

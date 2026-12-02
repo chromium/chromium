@@ -9,10 +9,17 @@ import {assert} from 'chrome://resources/js/assert.js';
 import {isMac} from 'chrome://resources/js/platform.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
-import {BrowserProxyImpl, HighlightTracker, TrackedElementManager} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
-import type {GlicActorTaskIconElement} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
+import {BrowserProxyImpl, HighlightTracker, IconTable, IconType, TrackedElementManager} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
+import type {GlicActorTaskIconElement, IconFromTableElement} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 
 import {TestToolbarBrowserProxy} from './test_toolbar_browser_proxy.js';
+
+const CURSOR_SPARK_HANDLE = {
+  handleId: 1n,
+};
+const CHEVRON_HANDLE = {
+  handleId: 2n,
+};
 
 suite('GlicActorTaskIconTest', function() {
   let element: GlicActorTaskIconElement;
@@ -20,6 +27,20 @@ suite('GlicActorTaskIconTest', function() {
 
   setup(async function() {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    IconTable.getInstance().applyUpdates([
+      {
+        handleId: CURSOR_SPARK_HANDLE.handleId,
+        iconUrlOrName: 'webui-toolbar:cursor_spark',
+        iconType: IconType.kIconSet,
+        color: null,
+      },
+      {
+        handleId: CHEVRON_HANDLE.handleId,
+        iconUrlOrName: 'webui-toolbar:keyboard_arrow_down',
+        iconType: IconType.kIconSet,
+        color: null,
+      },
+    ]);
     browserProxy = new TestToolbarBrowserProxy();
     BrowserProxyImpl.setInstance(browserProxy);
 
@@ -30,18 +51,39 @@ suite('GlicActorTaskIconTest', function() {
     await microtasksFinished();
   });
 
-  test('CreatesElementWithStartFlatEdgeAndCursorSparkIcon', function() {
+  teardown(function() {
+    IconTable.getInstance().reset();
+  });
+
+  test('CreatesElementWithStartFlatEdgeAndIconFromTable', function() {
     assertEquals('GLIC-ACTOR-TASK-ICON', element.tagName);
     const chip = element.$.button;
     assertEquals('TOOLBAR-CHIP-BUTTON', chip.tagName);
     assertEquals('start', chip.flatEdge);
     assertEquals('start', chip.getAttribute('flat-edge'));
 
-    const icon =
-        element.shadowRoot.querySelector<CrIconElement>('cr-icon#icon');
+    const icon = element.shadowRoot.querySelector<IconFromTableElement>(
+        'icon-from-table#icon');
     assert(icon);
     assertEquals('prefix-icon', icon.getAttribute('slot'));
-    assertEquals('webui-toolbar:cursor_spark', icon.icon);
+  });
+
+  test('IconFollowsStateHandle', async function() {
+    const icon = element.shadowRoot.querySelector<IconFromTableElement>(
+        'icon-from-table#icon');
+    assert(icon);
+
+    element.state = {...element.state, icon: CURSOR_SPARK_HANDLE};
+    await microtasksFinished();
+    let crIcon = icon.shadowRoot.querySelector<CrIconElement>('cr-icon');
+    assert(crIcon);
+    assertEquals('webui-toolbar:cursor_spark', crIcon.icon);
+
+    element.state = {...element.state, icon: CHEVRON_HANDLE};
+    await microtasksFinished();
+    crIcon = icon.shadowRoot.querySelector<CrIconElement>('cr-icon');
+    assert(crIcon);
+    assertEquals('webui-toolbar:keyboard_arrow_down', crIcon.icon);
   });
 
   test('DefaultIconOnlyStateAndTooltip', async function() {
@@ -54,6 +96,7 @@ suite('GlicActorTaskIconTest', function() {
       nudgeLabel: null,
       tooltip: 'Gemini is working',
       isPressed: false,
+      icon: CURSOR_SPARK_HANDLE,
     };
     await element.updateComplete;
     await chip.updateComplete;
@@ -111,6 +154,7 @@ suite('GlicActorTaskIconTest', function() {
       nudgeLabel: null,
       tooltip: 'Gemini is working',
       isPressed: false,
+      icon: CURSOR_SPARK_HANDLE,
     };
     await element.updateComplete;
     await chip.updateComplete;
@@ -122,6 +166,7 @@ suite('GlicActorTaskIconTest', function() {
       nudgeLabel: null,
       tooltip: 'Updated tooltip',
       isPressed: true,
+      icon: CURSOR_SPARK_HANDLE,
     };
     await element.updateComplete;
     await chip.updateComplete;
@@ -133,6 +178,7 @@ suite('GlicActorTaskIconTest', function() {
       nudgeLabel: 'Needs review',
       tooltip: 'Needs review',
       isPressed: false,
+      icon: CURSOR_SPARK_HANDLE,
     };
     await element.updateComplete;
     await chip.updateComplete;
@@ -152,6 +198,7 @@ suite('GlicActorTaskIconTest', function() {
       nudgeLabel: null,
       tooltip: 'Gemini is working',
       isPressed: false,
+      icon: CURSOR_SPARK_HANDLE,
     };
     await element.updateComplete;
     await chip.updateComplete;
@@ -171,6 +218,7 @@ suite('GlicActorTaskIconTest', function() {
       nudgeLabel: 'Check task',
       tooltip: 'Check task',
       isPressed: false,
+      icon: CURSOR_SPARK_HANDLE,
     };
     await element.updateComplete;
     await element.$.button.updateComplete;
@@ -212,6 +260,7 @@ suite('GlicActorTaskIconTest', function() {
       nudgeLabel: null,
       tooltip: 'Gemini is working',
       isPressed: false,
+      icon: CURSOR_SPARK_HANDLE,
     };
     await element.updateComplete;
     element.setToMinWidth();
@@ -231,6 +280,7 @@ suite('GlicActorTaskIconTest', function() {
       nudgeLabel: null,
       tooltip: 'Gemini is working',
       isPressed: true,
+      icon: CURSOR_SPARK_HANDLE,
     };
     await element.updateComplete;
     await chip.updateComplete;
@@ -247,6 +297,7 @@ suite('GlicActorTaskIconTest', function() {
       nudgeLabel: null,
       tooltip: 'Gemini is working',
       isPressed: false,
+      icon: CURSOR_SPARK_HANDLE,
     };
     await element.updateComplete;
     await chip.updateComplete;
@@ -433,6 +484,7 @@ suite('GlicActorTaskIconTest', function() {
       nudgeLabel: 'Check task',
       tooltip: 'Check task',
       isPressed: false,
+      icon: CURSOR_SPARK_HANDLE,
     };
     await element.updateComplete;
     await microtasksFinished();

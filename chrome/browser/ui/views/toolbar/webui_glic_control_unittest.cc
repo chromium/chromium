@@ -300,9 +300,14 @@ TEST_F(WebUIGlicControlTest, OnThemeChangedUpdatesCustomThemeFallback) {
 TEST_F(WebUIGlicControlTest, SetIsSplitNotifiesDelegate) {
   EXPECT_FALSE(control_->GetIsSplit());
 
-  EXPECT_CALL(*delegate_,
-              OnGlicButtonStateChanged(testing::Pointee(testing::Field(
-                  &toolbar_ui_api::mojom::GlicButtonState::is_split, true))));
+  // A split button is collapsed to icon-only.
+  EXPECT_CALL(
+      *delegate_,
+      OnGlicButtonStateChanged(testing::Pointee(testing::AllOf(
+          testing::Field(&toolbar_ui_api::mojom::GlicButtonState::is_split,
+                         true),
+          testing::Field(&toolbar_ui_api::mojom::GlicButtonState::is_collapsed,
+                         true)))));
   control_->SetIsSplit(true);
   EXPECT_TRUE(control_->GetIsSplit());
   testing::Mock::VerifyAndClearExpectations(delegate_.get());
@@ -312,9 +317,13 @@ TEST_F(WebUIGlicControlTest, SetIsSplitNotifiesDelegate) {
   control_->SetIsSplit(true);
   testing::Mock::VerifyAndClearExpectations(delegate_.get());
 
-  EXPECT_CALL(*delegate_,
-              OnGlicButtonStateChanged(testing::Pointee(testing::Field(
-                  &toolbar_ui_api::mojom::GlicButtonState::is_split, false))));
+  EXPECT_CALL(
+      *delegate_,
+      OnGlicButtonStateChanged(testing::Pointee(testing::AllOf(
+          testing::Field(&toolbar_ui_api::mojom::GlicButtonState::is_split,
+                         false),
+          testing::Field(&toolbar_ui_api::mojom::GlicButtonState::is_collapsed,
+                         false)))));
   control_->SetIsSplit(false);
   EXPECT_FALSE(control_->GetIsSplit());
 }

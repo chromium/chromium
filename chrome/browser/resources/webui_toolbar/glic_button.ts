@@ -59,6 +59,7 @@ export class GlicButtonElement extends GlicButtonElementBase {
     useCustomThemeFallback: false,
     nudgeLabel: null,
     isSplit: false,
+    isCollapsed: false,
   };
   accessor label: string = loadTimeData.getString('glicButtonLabel');
 
@@ -71,7 +72,8 @@ export class GlicButtonElement extends GlicButtonElementBase {
     const stateNeedsLayout = changedProperties.has('state') &&
         (!oldState || oldState.shouldShow !== this.state.shouldShow ||
          oldState.nudgeLabel !== this.state.nudgeLabel ||
-         oldState.isSplit !== this.state.isSplit);
+         oldState.isSplit !== this.state.isSplit ||
+         oldState.isCollapsed !== this.state.isCollapsed);
     if (stateNeedsLayout || changedProperties.has('label')) {
       this.fire('request-layout');
     }
@@ -91,9 +93,12 @@ export class GlicButtonElement extends GlicButtonElementBase {
 
   protected getLabel_(): string {
     // TODO(crbug.com/583827259): Animate hiding and showing the label when
-    // entering and leaving split mode, matching GlicButton::Collapse() and
+    // collapsing and expanding, matching GlicButton::Collapse() and
     // GlicButton::Expand() in Views.
-    return this.state.nudgeLabel || (this.state.isSplit ? '' : this.label);
+    // `state.isCollapsed` hides only the default label. The `collapsed`
+    // attribute from CollapsibleLabelButtonMixin is separate: it hides any
+    // label, including a nudge, when toolbar space is constrained.
+    return this.state.nudgeLabel || (this.state.isCollapsed ? '' : this.label);
   }
 
   protected getTooltip_(): string {

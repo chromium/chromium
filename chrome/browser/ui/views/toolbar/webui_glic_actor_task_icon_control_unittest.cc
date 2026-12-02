@@ -16,6 +16,8 @@
 #include "chrome/browser/ui/views/toolbar/mock_webui_toolbar_control_delegate.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/browser_apis/ui_controllers/toolbar/icon_handle.h"
+#include "components/browser_apis/ui_controllers/toolbar/icon_handle.mojom.h"
 #include "components/browser_apis/ui_controllers/toolbar/toolbar_ui_api_data_model.mojom.h"
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -116,6 +118,24 @@ TEST_F(WebUIGlicActorTaskIconControlTest, InitPushesDefaultState) {
                               /*should_show=*/false, std::nullopt,
                               DefaultTooltip(), /*is_pressed=*/false)));
   control_->Init();
+}
+
+TEST_F(WebUIGlicActorTaskIconControlTest, InitPushesCursorSparkIcon) {
+  toolbar_ui_api::IconHandle icon;
+  EXPECT_CALL(*delegate_, OnGlicActorTaskIconStateChanged)
+      .WillOnce([&](toolbar_ui_api::mojom::GlicActorTaskIconStatePtr state) {
+        icon = state->icon;
+      });
+  control_->Init();
+  ASSERT_FALSE(icon.is_null());
+
+  std::optional<std::string> icon_name;
+  for (const auto& update : delegate_->GetIconTable().GetFullState()) {
+    if (update->handle_id == icon.HandleId().value()) {
+      icon_name = update->icon_url_or_name;
+    }
+  }
+  EXPECT_EQ("webui-toolbar:cursor_spark", icon_name);
 }
 
 TEST_F(WebUIGlicActorTaskIconControlTest, NoStateUpdatesBeforeInit) {

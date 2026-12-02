@@ -281,5 +281,7 @@ void WebUIGlicControl::UpdateState() {
     state->nudge_label = nudge_label_;
   }
   state->is_split = is_split_;
+  // The button is collapsed to icon-only whenever it is split.
+  state->is_collapsed = is_split_;
   delegate_->OnGlicButtonStateChanged(std::move(state));
 }

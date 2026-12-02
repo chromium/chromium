@@ -77,6 +77,7 @@ suite('GlicButtonTest', function() {
       useCustomThemeFallback: false,
       nudgeLabel: null,
       isSplit: false,
+      isCollapsed: false,
     };
     await element.updateComplete;
     assertTrue(element.state.open);
@@ -99,6 +100,7 @@ suite('GlicButtonTest', function() {
       useCustomThemeFallback: false,
       nudgeLabel: null,
       isSplit: false,
+      isCollapsed: false,
     };
     await element.updateComplete;
     await chip.updateComplete;
@@ -123,6 +125,7 @@ suite('GlicButtonTest', function() {
       useCustomThemeFallback: false,
       nudgeLabel: null,
       isSplit: false,
+      isCollapsed: false,
     };
     await element.updateComplete;
     await chip.updateComplete;
@@ -150,6 +153,7 @@ suite('GlicButtonTest', function() {
       useCustomThemeFallback: false,
       nudgeLabel: null,
       isSplit: false,
+      isCollapsed: false,
     };
     await element.updateComplete;
     await chip.updateComplete;
@@ -167,6 +171,7 @@ suite('GlicButtonTest', function() {
       useCustomThemeFallback: false,
       nudgeLabel: null,
       isSplit: false,
+      isCollapsed: false,
     };
     await element.updateComplete;
     await chip.updateComplete;
@@ -212,6 +217,7 @@ suite('GlicButtonTest', function() {
       useCustomThemeFallback: false,
       nudgeLabel: 'Summarize this page',
       isSplit: false,
+      isCollapsed: false,
     };
     await element.updateComplete;
     await chip.updateComplete;
@@ -235,6 +241,7 @@ suite('GlicButtonTest', function() {
       useCustomThemeFallback: false,
       nudgeLabel: 'Summarize this page',
       isSplit: false,
+      isCollapsed: false,
     };
     await element.updateComplete;
     await chip.updateComplete;
@@ -249,6 +256,7 @@ suite('GlicButtonTest', function() {
       useCustomThemeFallback: false,
       nudgeLabel: null,
       isSplit: false,
+      isCollapsed: false,
     };
     await element.updateComplete;
     await chip.updateComplete;
@@ -331,6 +339,7 @@ suite('GlicButtonTest', function() {
       useCustomThemeFallback: false,
       nudgeLabel: null,
       isSplit: false,
+      isCollapsed: false,
     };
     await element.updateComplete;
     assertTrue(element.state.shouldShow);
@@ -344,6 +353,7 @@ suite('GlicButtonTest', function() {
       useCustomThemeFallback: false,
       nudgeLabel: null,
       isSplit: false,
+      isCollapsed: false,
     };
     await element.updateComplete;
     assertFalse(element.state.shouldShow);
@@ -398,6 +408,7 @@ suite('GlicButtonTest', function() {
       useCustomThemeFallback: false,
       nudgeLabel: null,
       isSplit: false,
+      isCollapsed: false,
     };
     await element.updateComplete;
     await element.$.button.updateComplete;
@@ -424,6 +435,7 @@ suite('GlicButtonTest', function() {
       useCustomThemeFallback: false,
       nudgeLabel: 'Summarize this page',
       isSplit: false,
+      isCollapsed: false,
     };
     await element.updateComplete;
     await element.$.button.updateComplete;
@@ -448,6 +460,7 @@ suite('GlicButtonTest', function() {
       useCustomThemeFallback: false,
       nudgeLabel: null,
       isSplit: false,
+      isCollapsed: false,
     };
     await element.updateComplete;
     await element.$.button.updateComplete;
@@ -539,6 +552,7 @@ suite('GlicButtonTest', function() {
       useCustomThemeFallback: false,
       nudgeLabel: null,
       isSplit: false,
+      isCollapsed: false,
     };
     await element.updateComplete;
     assertEquals(1, requestLayoutCount);
@@ -552,6 +566,7 @@ suite('GlicButtonTest', function() {
       useCustomThemeFallback: false,
       nudgeLabel: null,
       isSplit: false,
+      isCollapsed: false,
     };
     await element.updateComplete;
     assertEquals(1, requestLayoutCount);
@@ -565,6 +580,7 @@ suite('GlicButtonTest', function() {
       useCustomThemeFallback: false,
       nudgeLabel: 'Summarize',
       isSplit: false,
+      isCollapsed: false,
     };
     await element.updateComplete;
     assertEquals(2, requestLayoutCount);
@@ -646,7 +662,7 @@ suite('GlicButtonTest', function() {
     assertEquals('', chipVar('--toolbar-chip-fg-color'));
   });
 
-  test('SplitStateFlattensTrailingEdgeAndHidesDefaultLabel', async function() {
+  test('CollapsedSplitFlattensEdgeAndHidesDefaultLabel', async function() {
     const chip = element.$.button;
     element.label = 'Ask Gemini';
     element.state = {
@@ -657,6 +673,7 @@ suite('GlicButtonTest', function() {
       useCustomThemeFallback: false,
       nudgeLabel: null,
       isSplit: false,
+      isCollapsed: false,
     };
     await element.updateComplete;
     await chip.updateComplete;
@@ -675,11 +692,12 @@ suite('GlicButtonTest', function() {
       requestLayoutCount++;
     });
 
-    // Entering split mode sets flatEdge='end', hides default label, preserves
-    // ariaLabel 'Ask Gemini', and fires request-layout.
+    // Entering split and collapsed mode sets flatEdge='end', hides the default
+    // label, preserves ariaLabel 'Ask Gemini', and fires request-layout.
     element.state = {
       ...element.state,
       isSplit: true,
+      isCollapsed: true,
     };
     await element.updateComplete;
     await chip.updateComplete;
@@ -697,10 +715,12 @@ suite('GlicButtonTest', function() {
     assertEquals('39px', window.getComputedStyle(chip.$.button).minWidth);
     assertEquals('2px', window.getComputedStyle(chip).paddingInlineEnd);
 
-    // Exiting split mode clears flatEdge and restores the default label.
+    // Leaving split and collapsed mode clears flatEdge and restores the default
+    // label.
     element.state = {
       ...element.state,
       isSplit: false,
+      isCollapsed: false,
     };
     await element.updateComplete;
     await chip.updateComplete;
@@ -714,5 +734,56 @@ suite('GlicButtonTest', function() {
         'Ask Gemini',
         element.shadowRoot.querySelector('#text')?.textContent?.trim());
     assertEquals('Ask Gemini', chip.ariaLabel);
+  });
+
+  test('SplitWithoutCollapseKeepsDefaultLabel', async function() {
+    const chip = element.$.button;
+    element.label = 'Ask Gemini';
+    element.state = {
+      open: false,
+      shouldShow: true,
+      isContextMenuVisible: false,
+      shouldMatchToolbarStyle: false,
+      useCustomThemeFallback: false,
+      nudgeLabel: null,
+      isSplit: true,
+      isCollapsed: false,
+    };
+    await element.updateComplete;
+    await chip.updateComplete;
+    await microtasksFinished();
+
+    assertEquals('end', chip.flatEdge);
+    assertTrue(chip.hasAttribute('has-label'));
+    assertEquals(
+        'Ask Gemini',
+        element.shadowRoot.querySelector('#text')?.textContent?.trim());
+
+    let requestLayoutCount = 0;
+    element.addEventListener('request-layout', () => {
+      requestLayoutCount++;
+    });
+
+    // Collapsing hides the default label and fires request-layout.
+    element.state = {...element.state, isCollapsed: true};
+    await element.updateComplete;
+    await chip.updateComplete;
+    await microtasksFinished();
+
+    assertEquals(1, requestLayoutCount);
+    assertEquals('end', chip.flatEdge);
+    assertFalse(chip.hasAttribute('has-label'));
+    assertEquals(null, element.shadowRoot.querySelector('#text'));
+
+    // A nudge label still shows while collapsed.
+    element.state = {...element.state, nudgeLabel: 'Summarize'};
+    await element.updateComplete;
+    await chip.updateComplete;
+    await microtasksFinished();
+
+    assertTrue(chip.hasAttribute('has-label'));
+    assertEquals(
+        'Summarize',
+        element.shadowRoot.querySelector('#text')?.textContent?.trim());
   });
 });

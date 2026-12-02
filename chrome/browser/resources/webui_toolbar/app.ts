@@ -294,12 +294,14 @@ export class ToolbarAppElement extends AppElementBase {
       useCustomThemeFallback: false,
       nudgeLabel: null,
       isSplit: false,
+      isCollapsed: false,
     },
     glicActorTaskIconState: {
       shouldShow: false,
       nudgeLabel: null,
       tooltip: '',
       isPressed: false,
+      icon: {handleId: 0n},
     },
     layoutConstantsVersion: this.initialState_.getInteger(
         ToolbarStateKey.LAYOUT_CONSTANTS_VERSION),
