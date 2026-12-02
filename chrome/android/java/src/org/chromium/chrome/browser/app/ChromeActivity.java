@@ -6,6 +6,7 @@ package org.chromium.chrome.browser.app;
 
 import static org.chromium.build.NullUtil.assertNonNull;
 import static org.chromium.build.NullUtil.assumeNonNull;
+import static org.chromium.chrome.browser.handoff.HandoffController.HANDOFF_SDK_VERSION;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
@@ -339,10 +340,6 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
 
     private static final String TAG = "ChromeActivity";
     private static final int CONTENT_VIS_DELAY_MS = 5;
-
-    // TODO(crbug.com/503422619): Replace this with the official SDK version constant once it is
-    //  integrated into the Chrome build.
-    public static final int HANDOFF_SDK_VERSION = 37;
 
     /** Used to generate a unique ID for each ChromeActivity. */
     private static long sNextActivityId;

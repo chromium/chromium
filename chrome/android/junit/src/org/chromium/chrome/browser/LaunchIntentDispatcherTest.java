@@ -20,10 +20,13 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.robolectric.Shadows.shadowOf;
 
+import static org.chromium.chrome.browser.handoff.HandoffController.HANDOFF_INTENT_DISPATCHER_CLASS_NAME;
+
 import android.app.Activity;
 import android.app.ActivityManager;
 import android.app.ActivityManager.AppTask;
 import android.app.ComponentCaller;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
@@ -54,9 +57,11 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
+import org.robolectric.annotation.Config;
 import org.robolectric.shadow.api.Shadow;
 import org.robolectric.shadows.ShadowContextImpl;
 
+import org.chromium.base.ContextUtils;
 import org.chromium.base.IntentUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
@@ -75,11 +80,14 @@ import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntent
 import org.chromium.chrome.browser.customtabs.CustomTabActivity;
 import org.chromium.chrome.browser.customtabs.CustomTabIntentDataProvider;
 import org.chromium.chrome.browser.customtabs.CustomTabsConnection;
+import org.chromium.chrome.browser.document.ChromeLauncherActivity;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.glic.GlicEnabling;
 import org.chromium.chrome.browser.glic.GlicEnablingJni;
 import org.chromium.chrome.browser.glic.GlicIntentConstants;
+import org.chromium.chrome.browser.handoff.HandoffController;
 import org.chromium.chrome.browser.init.ChromeBrowserInitializer;
+import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.multiwindow.MultiWindowTestUtils;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
 import org.chromium.chrome.browser.notifications.NotificationConstants;
@@ -1561,6 +1569,109 @@ public class LaunchIntentDispatcherTest {
 
         Intent launchedIntent = shadowOf(mActivity).getNextStartedActivity();
         assertNull(launchedIntent.getStringExtra(IntentHandler.EXTRA_CALLING_ACTIVITY_PACKAGE));
+    }
+
+    @Test
+    @Config(sdk = HandoffController.HANDOFF_SDK_VERSION)
+    public void
+            testDispatchToTabbedActivity_HandoffIntentDispatcher_AttachesTrustTokenAndKeepsOuterUntrusted() {
+        Intent incomingIntent = createHandoffLaunchIntent(HANDOFF_INTENT_DISPATCHER_CLASS_NAME);
+        ChromeLauncherActivity launcherActivity =
+                Robolectric.buildActivity(ChromeLauncherActivity.class, incomingIntent).get();
+        LaunchIntentDispatcher.dispatchToTabbedActivity(launcherActivity, incomingIntent);
+
+        Intent launchedIntent = shadowOf(launcherActivity).getNextStartedActivity();
+        assertNotNull(launchedIntent);
+        assertEquals(
+                "AQIDBA==",
+                launchedIntent.getStringExtra(IntentHandler.EXTRA_HANDOFF_PAGE_CONTEXT));
+        Intent trustToken =
+                IntentUtils.safeGetParcelableExtra(
+                        launchedIntent, IntentHandler.EXTRA_HANDOFF_TRUST_TOKEN);
+        assertTrue(IntentUtils.isTrustedIntentFromSelf(trustToken));
+        assertFalse(IntentUtils.isTrustedIntentFromSelf(launchedIntent));
+    }
+
+    @Test
+    @Config(sdk = HandoffController.HANDOFF_SDK_VERSION)
+    public void testDispatchToTabbedActivity_UntrustedHandoffPaths_StripTrustTokenAndPageContext() {
+        // 1. Exported IntentDispatcher alias.
+        assertLauncherStripsHandoffExtras(
+                createForgedHandoffLaunchIntent(
+                        BrowserIntentUtils.CHROME_LAUNCHER_ACTIVITY_CLASS_NAME));
+
+        // 2. HandoffIntentDispatcher without EXTRA_INVOKED_FROM_HANDOFF.
+        Intent nonHandoffIntent =
+                createForgedHandoffLaunchIntent(HANDOFF_INTENT_DISPATCHER_CLASS_NAME);
+        nonHandoffIntent.removeExtra(IntentHandler.EXTRA_INVOKED_FROM_HANDOFF);
+        assertLauncherStripsHandoffExtras(nonHandoffIntent);
+
+        // 3. Self-trusted Chrome intent cloning external extras onto HandoffIntentDispatcher
+        // (e.g. createBaseTrustedNewWindowIntent) does not mint a Handoff token.
+        Intent selfClonedIntent =
+                createForgedHandoffLaunchIntent(HANDOFF_INTENT_DISPATCHER_CLASS_NAME);
+        IntentUtils.addTrustedIntentExtras(selfClonedIntent);
+        assertLauncherStripsHandoffExtras(selfClonedIntent);
+
+        // 4. Direct ChromeLauncherActivity component (not HandoffIntentDispatcher).
+        assertLauncherStripsHandoffExtras(
+                createForgedHandoffLaunchIntent(ChromeLauncherActivity.class.getName()));
+
+        // 5. Non-ChromeLauncherActivity hosting the HandoffIntentDispatcher component.
+        Intent nonLauncherIntent =
+                createForgedHandoffLaunchIntent(HANDOFF_INTENT_DISPATCHER_CLASS_NAME);
+        assertDispatchStripsHandoffExtras(
+                Robolectric.buildActivity(TestActivity.class, nonLauncherIntent).get(),
+                nonLauncherIntent);
+    }
+
+    @Test
+    @Config(sdk = HandoffController.HANDOFF_SDK_VERSION)
+    public void
+            testDispatchToTabbedActivity_HandoffIntentDispatcherWithoutPageContext_DoesNotAttachTrustToken() {
+        Intent noPageContextIntent =
+                createForgedHandoffLaunchIntent(HANDOFF_INTENT_DISPATCHER_CLASS_NAME);
+        noPageContextIntent.removeExtra(IntentHandler.EXTRA_HANDOFF_PAGE_CONTEXT);
+        assertLauncherStripsHandoffExtras(noPageContextIntent);
+    }
+
+    @Test
+    @Config(sdk = HandoffController.HANDOFF_SDK_VERSION - 1)
+    public void testDispatchToTabbedActivity_PreHandoffSdk_StripsTrustTokenAndPageContext() {
+        assertLauncherStripsHandoffExtras(
+                createForgedHandoffLaunchIntent(HANDOFF_INTENT_DISPATCHER_CLASS_NAME));
+    }
+
+    private static Intent createHandoffLaunchIntent(String className) {
+        return new Intent()
+                .setComponent(
+                        new ComponentName(
+                                ContextUtils.getApplicationContext().getPackageName(), className))
+                .putExtra(IntentHandler.EXTRA_INVOKED_FROM_HANDOFF, true)
+                .putExtra(Browser.EXTRA_CREATE_NEW_TAB, true)
+                .putExtra(IntentHandler.EXTRA_HANDOFF_URL, "https://example.com/form")
+                .putExtra(IntentHandler.EXTRA_HANDOFF_PAGE_CONTEXT, "AQIDBA==");
+    }
+
+    private static Intent createForgedHandoffLaunchIntent(String className) {
+        Intent forgedToken =
+                new Intent().setPackage(ContextUtils.getApplicationContext().getPackageName());
+        IntentUtils.addTrustedIntentExtras(forgedToken);
+        return createHandoffLaunchIntent(className)
+                .putExtra(IntentHandler.EXTRA_HANDOFF_TRUST_TOKEN, forgedToken);
+    }
+
+    private static void assertLauncherStripsHandoffExtras(Intent intent) {
+        assertDispatchStripsHandoffExtras(
+                Robolectric.buildActivity(ChromeLauncherActivity.class, intent).get(), intent);
+    }
+
+    private static void assertDispatchStripsHandoffExtras(Activity activity, Intent intent) {
+        LaunchIntentDispatcher.dispatchToTabbedActivity(activity, intent);
+        Intent launchedIntent = shadowOf(activity).getNextStartedActivity();
+        assertNotNull(launchedIntent);
+        assertFalse(launchedIntent.hasExtra(IntentHandler.EXTRA_HANDOFF_TRUST_TOKEN));
+        assertFalse(launchedIntent.hasExtra(IntentHandler.EXTRA_HANDOFF_PAGE_CONTEXT));
     }
 
     private void useMockActivityManager() {

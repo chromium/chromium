@@ -177,6 +177,7 @@ BASE_DECLARE_FEATURE(kControlsInBrowserToolbarSwipeMock);
 BASE_DECLARE_FEATURE(kCopyLinkToHighlight);
 BASE_DECLARE_FEATURE(kCrossDeviceTabPaneAndroid);
 BASE_DECLARE_FEATURE(kCrossDeviceTaskHandoff);
+BASE_DECLARE_FEATURE(kCrossDeviceTaskHandoffPropagateFormFields);
 BASE_DECLARE_FEATURE(kCrossWindowTabGroupOperations);
 BASE_DECLARE_FEATURE(kDebugToolbarPositioning);
 BASE_DECLARE_FEATURE(kDedupeMediaRouterSessionRegistration);

@@ -1,0 +1,42 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+assert(is_android)
+
+source_set("handoff") {
+  sources = [
+    "handoff_bridge.cc",
+    "handoff_bridge.h",
+  ]
+  deps = [
+    "//chrome/android:chrome_jni_headers",
+    "//chrome/browser/send_tab_to_self",
+    "//components/send_tab_to_self",
+    "//components/sync/protocol",
+    "//content/public/browser",
+    "//third_party/jni_zero",
+    "//url",
+  ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "handoff_bridge_unittest.cc" ]
+  deps = [
+    ":handoff",
+    "//chrome/browser/profiles:profile",
+    "//chrome/test/base:chrome_render_view_host_test_harness",
+    "//chrome/test/base:testing_profile",
+    "//components/autofill/content/browser:test_support",
+    "//components/autofill/core/browser",
+    "//components/autofill/core/browser:test_support",
+    "//components/autofill/core/common:test_support",
+    "//components/send_tab_to_self",
+    "//components/sync/protocol",
+    "//content/public/browser",
+    "//content/test:test_support",
+    "//testing/gtest",
+    "//url",
+  ]
+}

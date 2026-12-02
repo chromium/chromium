@@ -4,6 +4,7 @@
 
 package org.chromium.chrome.browser;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
@@ -25,6 +26,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.PowerManager;
 import android.provider.Browser;
+import android.util.Base64;
 import android.view.Display;
 
 import androidx.browser.customtabs.CustomTabsSessionToken;
@@ -1158,5 +1160,82 @@ public class IntentHandlerRobolectricTest {
                 IntentHandler.getBringTabToFrontId(actorIntent));
 
         ActorKeyedServiceFactory.setForTesting(null);
+    }
+
+    @Test
+    public void testGetHandoffPageContext() {
+        assertNull(IntentHandler.getHandoffPageContext(null));
+
+        byte[] expectedBytes = new byte[] {10, 20, 30, 40};
+        String encoded = Base64.encodeToString(expectedBytes, Base64.NO_WRAP);
+
+        // Missing EXTRA_INVOKED_FROM_HANDOFF.
+        Intent intent = new Intent(Intent.ACTION_VIEW);
+        intent.putExtra(IntentHandler.EXTRA_HANDOFF_URL, "https://example.com");
+        intent.putExtra(IntentHandler.EXTRA_HANDOFF_PAGE_CONTEXT, encoded);
+        assertNull(IntentHandler.getHandoffPageContext(intent));
+
+        // Missing EXTRA_HANDOFF_URL.
+        Intent missingUrlIntent = new Intent(Intent.ACTION_VIEW);
+        missingUrlIntent.putExtra(IntentHandler.EXTRA_INVOKED_FROM_HANDOFF, true);
+        missingUrlIntent.putExtra(IntentHandler.EXTRA_HANDOFF_PAGE_CONTEXT, encoded);
+        assertNull(IntentHandler.getHandoffPageContext(missingUrlIntent));
+
+        // Non-null data URI is rejected by isIntentFromHandoff().
+        Intent withDataIntent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com"));
+        withDataIntent.putExtra(IntentHandler.EXTRA_INVOKED_FROM_HANDOFF, true);
+        withDataIntent.putExtra(IntentHandler.EXTRA_HANDOFF_URL, "https://example.com");
+        withDataIntent.putExtra(IntentHandler.EXTRA_HANDOFF_PAGE_CONTEXT, encoded);
+        assertNull(IntentHandler.getHandoffPageContext(withDataIntent));
+
+        // CATEGORY_BROWSABLE is rejected by isIntentFromHandoff().
+        Intent browsableIntent = new Intent(Intent.ACTION_MAIN);
+        browsableIntent.addCategory(Intent.CATEGORY_BROWSABLE);
+        browsableIntent.putExtra(IntentHandler.EXTRA_INVOKED_FROM_HANDOFF, true);
+        browsableIntent.putExtra(IntentHandler.EXTRA_HANDOFF_URL, "https://example.com");
+        browsableIntent.putExtra(IntentHandler.EXTRA_HANDOFF_PAGE_CONTEXT, encoded);
+        assertNull(IntentHandler.getHandoffPageContext(browsableIntent));
+
+        // Non-HTTP(S) Handoff URLs are rejected by getUrlForHandoff().
+        for (String disallowedUrl :
+                new String[] {"file:///sdcard/test.html", "javascript:alert(1)"}) {
+            Intent disallowedUrlIntent = new Intent();
+            disallowedUrlIntent.putExtra(IntentHandler.EXTRA_INVOKED_FROM_HANDOFF, true);
+            disallowedUrlIntent.putExtra(IntentHandler.EXTRA_HANDOFF_URL, disallowedUrl);
+            disallowedUrlIntent.putExtra(IntentHandler.EXTRA_HANDOFF_PAGE_CONTEXT, encoded);
+            assertNull(
+                    "Disallowed Handoff URL should return null: " + disallowedUrl,
+                    IntentHandler.getHandoffPageContext(disallowedUrlIntent));
+        }
+
+        // Valid Handoff intent with PageContext.
+        intent.putExtra(IntentHandler.EXTRA_INVOKED_FROM_HANDOFF, true);
+        assertArrayEquals(expectedBytes, IntentHandler.getHandoffPageContext(intent));
+
+        // Malformed Base64 string.
+        intent.putExtra(IntentHandler.EXTRA_HANDOFF_PAGE_CONTEXT, "!!!not-base64!!!");
+        assertNull(IntentHandler.getHandoffPageContext(intent));
+
+        // Exact upper-bound payload (4096 bytes) succeeds.
+        byte[] maxBytes = new byte[4096];
+        maxBytes[0] = 42;
+        intent.putExtra(
+                IntentHandler.EXTRA_HANDOFF_PAGE_CONTEXT,
+                Base64.encodeToString(maxBytes, Base64.NO_WRAP));
+        assertArrayEquals(maxBytes, IntentHandler.getHandoffPageContext(intent));
+
+        // Oversized payload (4097 bytes, 5464 Base64 chars) rejected by post-decode byte check.
+        byte[] oversizedBytes = new byte[4097];
+        intent.putExtra(
+                IntentHandler.EXTRA_HANDOFF_PAGE_CONTEXT,
+                Base64.encodeToString(oversizedBytes, Base64.NO_WRAP));
+        assertNull(IntentHandler.getHandoffPageContext(intent));
+
+        // Oversized Base64 string (4099 bytes, 5468 Base64 chars > 5464) rejected pre-decode.
+        byte[] oversizedBase64Bytes = new byte[4099];
+        intent.putExtra(
+                IntentHandler.EXTRA_HANDOFF_PAGE_CONTEXT,
+                Base64.encodeToString(oversizedBase64Bytes, Base64.NO_WRAP));
+        assertNull(IntentHandler.getHandoffPageContext(intent));
     }
 }

@@ -738,6 +738,7 @@ if (is_android) {
       "//chrome/browser/android/discards",
       "//chrome/browser/android/extensions:android",
       "//chrome/browser/android/extensions:jni_headers",
+      "//chrome/browser/android/handoff",
       "//chrome/browser/android/httpclient:android",
       "//chrome/browser/android/httpclient:jni_headers",
       "//chrome/browser/android/locale",

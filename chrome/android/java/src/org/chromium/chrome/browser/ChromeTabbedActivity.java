@@ -160,6 +160,7 @@ import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.gesturenav.NavigationSheet;
 import org.chromium.chrome.browser.glic.GlicKeyedService;
 import org.chromium.chrome.browser.glic.toolbar_button.GlicButtonDelegate;
+import org.chromium.chrome.browser.handoff.HandoffController;
 import org.chromium.chrome.browser.history.HistoryFeatures;
 import org.chromium.chrome.browser.history.HistoryManagerUtils;
 import org.chromium.chrome.browser.history.HistoryPane;
@@ -3305,6 +3306,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
             hideOverview(/* animate= */ false);
         }
         maybeAttachSendTabToSelfObservers(resultTab, intent, loadUrlParams);
+        HandoffController.maybeRestoreHandoffState(resultTab, intent, loadUrlParams);
 
         return resultTab;
     }

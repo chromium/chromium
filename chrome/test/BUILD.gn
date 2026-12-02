@@ -2906,6 +2906,7 @@ test("unit_tests") {
       "//chrome/android:delegate_public_impl_java",
       "//chrome/browser/android:unit_tests",
       "//chrome/browser/android/extensions:unit_tests",
+      "//chrome/browser/android/handoff:unit_tests",
       "//chrome/browser/android/httpclient:unittests",
       "//chrome/browser/android/locale:unit_tests",
       "//chrome/browser/android/webapk:unit_tests",

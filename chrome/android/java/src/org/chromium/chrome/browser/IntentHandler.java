@@ -23,6 +23,7 @@ import android.os.PowerManager;
 import android.provider.Browser;
 import android.speech.RecognizerResultsIntent;
 import android.text.TextUtils;
+import android.util.Base64;
 import android.util.Pair;
 
 import androidx.annotation.IntDef;
@@ -185,6 +186,28 @@ public class IntentHandler {
      * Handoff feature to launch the target page on the receiver device.
      */
     public static final String EXTRA_HANDOFF_URL = "org.chromium.chrome.browser.handoff_url";
+
+    /**
+     * Base64-encoded serialized PageContext proto bytes for cross-device Handoff form field
+     * propagation.
+     */
+    public static final String EXTRA_HANDOFF_PAGE_CONTEXT =
+            "org.chromium.chrome.browser.handoff_page_context";
+
+    /**
+     * Nested self-trusted {@link Intent} attached by {@link LaunchIntentDispatcher} when a Handoff
+     * {@link Intent} arrives through permission-gated {@code HandoffIntentDispatcher}.
+     */
+    public static final String EXTRA_HANDOFF_TRUST_TOKEN =
+            "org.chromium.chrome.browser.handoff_trust_token";
+
+    // Current initial PageContext size cap (4 KB), shared with handoff_bridge.cc (which currently
+    // uses send_tab_to_self::kMaxPageContextSizeBytes). Handoff is not bound by Sync's limit and
+    // can grow up to the platform payload cap as long as both sides are updated together.
+    public static final int MAX_HANDOFF_PAGE_CONTEXT_BYTES = 4096;
+    // Padded Base64 (NO_WRAP) emits 4 chars per started 3-byte group: 4 * ceil(N / 3).
+    private static final int MAX_HANDOFF_PAGE_CONTEXT_BASE64_LENGTH =
+            ((MAX_HANDOFF_PAGE_CONTEXT_BYTES + 2) / 3) * 4;
 
     /** Intent extra used to deliver the original activity referrer. */
     public static final String EXTRA_ACTIVITY_REFERRER =
@@ -1442,6 +1465,35 @@ public class IntentHandler {
                 && intent.getData() == null
                 && !intent.hasCategory(Intent.CATEGORY_BROWSABLE)
                 && IntentUtils.safeGetBooleanExtra(intent, EXTRA_INVOKED_FROM_HANDOFF, false);
+    }
+
+    /**
+     * Extracts and Base64-decodes the serialized PageContext protobuf from a Handoff {@link
+     * Intent}, or returns null if the intent is not a valid Handoff intent or the payload is
+     * missing, malformed, or exceeds {@link #MAX_HANDOFF_PAGE_CONTEXT_BYTES}.
+     */
+    public static byte @Nullable [] getHandoffPageContext(@Nullable Intent intent) {
+        // 1. Verify the intent is a valid Handoff intent with a non-empty target URL.
+        if (intent == null || TextUtils.isEmpty(getUrlForHandoff(intent))) {
+            return null;
+        }
+
+        // 2. Reject missing or oversized Base64 strings before allocating a decoded buffer.
+        String encoded = IntentUtils.safeGetStringExtra(intent, EXTRA_HANDOFF_PAGE_CONTEXT);
+        if (TextUtils.isEmpty(encoded)
+                || encoded.length() > MAX_HANDOFF_PAGE_CONTEXT_BASE64_LENGTH) {
+            return null;
+        }
+
+        // 3. Base64-decode and enforce the 4 KB serialized proto size limit.
+        try {
+            byte[] decoded = Base64.decode(encoded, Base64.NO_WRAP);
+            return (decoded.length > 0 && decoded.length <= MAX_HANDOFF_PAGE_CONTEXT_BYTES)
+                    ? decoded
+                    : null;
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     public static @Nullable String maybeAddAdditionalContentHeaders(

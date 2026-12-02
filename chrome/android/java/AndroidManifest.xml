@@ -164,6 +164,9 @@ by a child template that "extends" this file.
     <permission android:name="{{ manifest_package }}.permission.DEBUG"
                 android:label="Debug web pages"
                 android:protectionLevel="signature" />
+    <!-- Restricts HandoffIntentDispatcher to system_server and Chrome-signed callers. -->
+    <permission android:name="{{ manifest_package }}.permission.HANDOFF"
+                android:protectionLevel="signature" />
 
     <uses-permission android:name="{{ manifest_package }}.permission.C2D_MESSAGE" />
     <uses-permission android:name="{{ manifest_package }}.permission.READ_WRITE_BOOKMARK_FOLDERS" />
@@ -259,6 +262,13 @@ by a child template that "extends" this file.
             android:excludeFromRecents="true"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|mcc|mnc|screenLayout|smallestScreenSize|uiMode|density">
         </activity>
+        <!-- Exported Handoff entry point gated by a signature-level permission so
+             Android's HandoffActivityStarter can deliver sensitive Handoff extras while
+             third-party local apps cannot launch it. -->
+        <activity-alias android:name="org.chromium.chrome.browser.handoff.HandoffIntentDispatcher"
+            android:targetActivity="org.chromium.chrome.browser.document.ChromeLauncherActivity"
+            android:permission="{{ manifest_package }}.permission.HANDOFF"
+            android:exported="true" />
         <activity-alias android:name="com.google.android.apps.chrome.IntentDispatcher"
             android:targetActivity="org.chromium.chrome.browser.document.ChromeLauncherActivity"
             android:exported="true">

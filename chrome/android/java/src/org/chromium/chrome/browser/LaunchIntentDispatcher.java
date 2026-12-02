@@ -10,9 +10,11 @@ import static org.chromium.build.NullUtil.assumeNonNull;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.ActivityManager.RecentTaskInfo;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Build;
 import android.text.TextUtils;
 
 import androidx.annotation.IntDef;
@@ -24,6 +26,7 @@ import androidx.core.os.BuildCompat;
 import org.chromium.base.ApiCompatibilityUtils;
 import org.chromium.base.ApplicationStatus;
 import org.chromium.base.CommandLine;
+import org.chromium.base.ContextUtils;
 import org.chromium.base.IntentUtils;
 import org.chromium.base.Log;
 import org.chromium.base.metrics.RecordHistogram;
@@ -53,6 +56,7 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.glic.GlicEnabling;
 import org.chromium.chrome.browser.glic.GlicIntentConstants;
+import org.chromium.chrome.browser.handoff.HandoffController;
 import org.chromium.chrome.browser.init.ChromeBrowserInitializer;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.PersistedInstanceType;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
@@ -574,6 +578,31 @@ public class LaunchIntentDispatcher {
         }
     }
 
+    // Unconditionally strips any incoming EXTRA_HANDOFF_TRUST_TOKEN, attaches a nested
+    // self-trusted token only when a Handoff form payload arrives via permission-gated
+    // HandoffIntentDispatcher, and otherwise strips EXTRA_HANDOFF_PAGE_CONTEXT.
+    private void maybeAttachHandoffTrustToken(Intent newIntent) {
+        IntentUtils.safeRemoveExtra(newIntent, IntentHandler.EXTRA_HANDOFF_TRUST_TOKEN);
+        Intent activityIntent = mActivity.getIntent();
+        ComponentName activityComponent =
+                activityIntent != null ? activityIntent.getComponent() : null;
+        if (Build.VERSION.SDK_INT >= HandoffController.HANDOFF_SDK_VERSION
+                && mActivity instanceof ChromeLauncherActivity
+                && activityComponent != null
+                && HandoffController.HANDOFF_INTENT_DISPATCHER_CLASS_NAME.equals(
+                        activityComponent.getClassName())
+                && IntentHandler.isIntentFromHandoff(newIntent)
+                && IntentUtils.safeHasExtra(newIntent, IntentHandler.EXTRA_HANDOFF_PAGE_CONTEXT)
+                && !IntentUtils.isTrustedIntentFromSelf(newIntent)) {
+            Intent trustToken =
+                    new Intent().setPackage(ContextUtils.getApplicationContext().getPackageName());
+            IntentUtils.addTrustedIntentExtras(trustToken);
+            newIntent.putExtra(IntentHandler.EXTRA_HANDOFF_TRUST_TOKEN, trustToken);
+        } else {
+            IntentUtils.safeRemoveExtra(newIntent, IntentHandler.EXTRA_HANDOFF_PAGE_CONTEXT);
+        }
+    }
+
     private boolean maybeStartNavigation() {
         if (!ProfileManager.isInitialized()) return false;
         if (IntentHandler.willLaunchIncognitoCustomTab(mIntent)) return false;
@@ -605,6 +634,7 @@ public class LaunchIntentDispatcher {
         maybePrefetchDnsInBackground();
 
         Intent newIntent = new Intent(mIntent);
+        maybeAttachHandoffTrustToken(newIntent);
 
         if (Intent.ACTION_VIEW.equals(newIntent.getAction())
                 && !IntentHandler.wasIntentSenderChrome(newIntent)) {
