@@ -84,6 +84,12 @@ extern const base::FeatureParam<std::string> kCsdClipboardCopyApiRemoteRunners;
 extern const base::FeatureParam<std::string> kCsdClipboardCopyApiDecoders;
 extern const base::FeatureParam<bool> kCSDClipboardCopyApiSuspiciousTokenFilter;
 
+// Extracts obfuscation signals (additional delimiters, scheme-relative URLs,
+// locator wildcards, and variable expansions) from copied clipboard payloads.
+BASE_DECLARE_FEATURE(kClientSideDetectionClipboardObfuscationSignals);
+extern const base::FeatureParam<std::string>
+    kCsdClipboardCopyApiAdditionalDelimiters;
+
 // Runs client-side phishing visual classification and image embedding in the
 // browser process, capturing page pixels via
 // `RenderWidgetHostView::CopyFromSurface`, instead of in the renderer process.

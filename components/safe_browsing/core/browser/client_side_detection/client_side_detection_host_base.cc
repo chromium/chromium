@@ -150,8 +150,16 @@ std::string NormalizeToken(std::u16string_view token) {
   return base::ToLowerASCII(filename);
 }
 
-bool IsPossibleURL(const std::string& token) {
-  GURL url = url_formatter::FixupURL(token, "");
+bool IsPossibleURL(std::string_view token, bool obfuscation_signals_enabled) {
+  if (obfuscation_signals_enabled) {
+    if (token.starts_with("//")) {
+      token.remove_prefix(2);
+    }
+    if (std::ranges::all_of(token, &base::IsAsciiDigit<char>)) {
+      return false;
+    }
+  }
+  GURL url = url_formatter::FixupURL(std::string(token), "");
   if (!url.is_valid()) {
     return false;
   }
@@ -1118,10 +1126,19 @@ ClipboardExtractedData ClientSideDetectionHostBase::ExtractClipboardData(
     has_runner = true;
   }
 
+  const bool obfuscation_signals_enabled = base::FeatureList::IsEnabled(
+      kClientSideDetectionClipboardObfuscationSignals);
+
   // Replace shell and scripting delimiters with space to simplify tokenization.
   std::vector<std::u16string> delimiters = {u"&&", u"||", u"$(", u"|",
                                             u";",  u")",  u"`",  u"(",
                                             u"{",  u"}",  u"::", u"\""};
+  if (obfuscation_signals_enabled) {
+    for (char16_t c :
+         base::UTF8ToUTF16(kCsdClipboardCopyApiAdditionalDelimiters.Get())) {
+      delimiters.emplace_back(1, c);
+    }
+  }
   for (const auto& delimiter : delimiters) {
     base::ReplaceSubstringsAfterOffset(&processed_payload, 0, delimiter, u" ");
   }
@@ -1189,7 +1206,7 @@ ClipboardExtractedData ClientSideDetectionHostBase::ExtractClipboardData(
 
     std::string token_utf8 = base::UTF16ToUTF8(tokens[i]);
     std::string lower_token = base::ToLowerASCII(token_utf8);
-    if (IsPossibleURL(token_utf8) ||
+    if (IsPossibleURL(token_utf8, obfuscation_signals_enabled) ||
         lower_token.find("%localappdata%") != std::string::npos ||
         lower_token.find("%userprofile%") != std::string::npos) {
       has_endpoint = true;
