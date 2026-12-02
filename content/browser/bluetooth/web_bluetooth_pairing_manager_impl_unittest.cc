@@ -46,29 +46,6 @@ struct TestData {
   const std::string pincode;
 };
 
-// Test instance data that are valid and are the ID's of the fake objects
-// managed by these tests.
-const TestData kValidTestData = {
-    .characteristic_instance_id = "valid-test-characteristic-id",
-    .descriptor_instance_id = "valid-test-descriptor-id",
-    .device_id = WebBluetoothDeviceId("000000000000000000000A=="),
-    .device_address = "00:11:22:33:44:55",
-    .device_name = "test device",
-    .pincode = "123456",
-};
-
-// All valid data, but does not represent any object managed by these tests.
-const TestData kValidNonTestData = {
-    .characteristic_instance_id = "valid-non-test-characteristic-id",
-    .descriptor_instance_id = "valid-non-test-descriptor-id",
-    .device_id = WebBluetoothDeviceId("111111111111111111111A=="),
-    .device_address = "66:77:88:99:00:11",
-    .device_name = "non test device",
-    .pincode = "789012",
-};
-
-const TestData kInvalidTestData;
-
 }  // namespace
 
 class BluetoothPairingManagerTest : public testing::Test,
@@ -318,6 +295,29 @@ class BluetoothPairingManagerTest : public testing::Test,
   }
 
  protected:
+  // Test instance data that are valid and are the ID's of the fake objects
+  // managed by these tests.
+  const TestData kValidTestData = {
+      .characteristic_instance_id = "valid-test-characteristic-id",
+      .descriptor_instance_id = "valid-test-descriptor-id",
+      .device_id = WebBluetoothDeviceId("000000000000000000000A=="),
+      .device_address = "00:11:22:33:44:55",
+      .device_name = "test device",
+      .pincode = "123456",
+  };
+
+  // All valid data, but does not represent any object managed by these tests.
+  const TestData kValidNonTestData = {
+      .characteristic_instance_id = "valid-non-test-characteristic-id",
+      .descriptor_instance_id = "valid-non-test-descriptor-id",
+      .device_id = WebBluetoothDeviceId("111111111111111111111A=="),
+      .device_address = "66:77:88:99:00:11",
+      .device_name = "non test device",
+      .pincode = "789012",
+  };
+
+  const TestData kInvalidTestData;
+
   BluetoothDevice::ConnectCallback pair_callback_;
 
  private:
