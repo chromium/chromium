@@ -8,6 +8,7 @@
 #include <memory>
 #include <vector>
 
+#include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ptr_exclusion.h"
 #include "base/memory/weak_ptr.h"
@@ -165,11 +166,18 @@ class CONTENT_EXPORT RenderAccessibilityImpl : public RenderAccessibility,
   // sent to the browser process, indicating it was received.
   void OnSerializationReceived();
 
+  void RunActionAfterLayout(base::OnceClosure callback);
+  void HitTestAfterLayout(
+      const gfx::Point& point,
+      ax::mojom::Event event_to_fire,
+      int request_id,
+      blink::mojom::RenderAccessibility::HitTestCallback callback);
+  void PerformActionAfterLayout(const ui::AXActionData& data);
+
   // RenderFrameObserver implementation.
   void OnDestruct() override;
 
   // Handlers for messages from the browser to the renderer.
-  void OnLoadInlineTextBoxes(const ui::AXActionTarget* target);
   void OnGetImageData(const ui::AXActionTarget* target,
                       const gfx::Size& max_size);
 
@@ -264,6 +272,11 @@ class CONTENT_EXPORT RenderAccessibilityImpl : public RenderAccessibility,
   // So we can queue up tasks to be executed later.
   base::WeakPtrFactory<RenderAccessibilityImpl>
       weak_factory_for_pending_events_{this};
+
+  // Used for deferred HitTest / PerformAction callbacks waiting on clean
+  // layout and AX (kept separate from |weak_factory_for_pending_events_| which
+  // enforces single in-flight HandleAXEvents serialization ACKs).
+  base::WeakPtrFactory<RenderAccessibilityImpl> weak_factory_for_actions_{this};
 
   friend class AXImageAnnotatorTest;
   friend class PluginActionHandlingTest;

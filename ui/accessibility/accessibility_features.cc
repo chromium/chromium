@@ -146,6 +146,12 @@ bool IsCollectAccessibilityHeuristicInCanvasUkmEnabled() {
       ::features::kEnableCollectAccessibilityHeuristicInCanvasUkm);
 }
 
+BASE_FEATURE(kAccessibilityAsyncActions, base::FEATURE_DISABLED_BY_DEFAULT);
+
+bool IsAccessibilityAsyncActionsEnabled() {
+  return base::FeatureList::IsEnabled(::features::kAccessibilityAsyncActions);
+}
+
 #if BUILDFLAG(IS_WIN)
 BASE_FEATURE(kAccessibilityWinAXFragmentRootParent,
              base::FEATURE_ENABLED_BY_DEFAULT);

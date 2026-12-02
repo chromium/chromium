@@ -205,13 +205,6 @@ void WebAXObject::AddDirtyObjectToSerializationQueue(
       private_.Get(), event_from, event_from_action, event_intents);
 }
 
-void WebAXObject::OnLoadInlineTextBoxes() const {
-  if (IsDetached())
-    return;
-
-  private_->LoadInlineTextBoxes();
-}
-
 BLINK_EXPORT void WebAXObject::SetImageAsDataNodeId(
     const gfx::Size& max_size) const {
   if (IsDetached())
@@ -447,16 +440,6 @@ WebString WebAXObject::Language() const {
 bool WebAXObject::PerformAction(const ui::AXActionData& action_data) const {
   if (IsDetached())
     return false;
-
-  Document* document = private_->GetDocument();
-  if (!document)
-    return false;
-
-  document->View()->UpdateAllLifecyclePhasesExceptPaint(
-      DocumentUpdateReason::kAccessibility);
-
-  if (IsDetached())
-    return false;  // Updating lifecycle could detach object.
 
   ScopedActionAnnotator annotater(*private_, action_data.action);
   return private_->PerformAction(action_data);

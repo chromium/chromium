@@ -31,6 +31,7 @@ class MODULES_EXPORT AXPostLayoutCallbackQueue final
   explicit AXPostLayoutCallbackQueue(AXObjectCacheImpl& cache);
 
   static bool IsDocumentLayoutClean(const Document& doc);
+  static bool IsFrameTreeLayoutClean(const AXObjectCacheImpl& cache);
 
   void Enqueue(base::OnceClosure callback, bool allow_unthrottle);
   void DidFinishPostLifecycleSteps(const LocalFrameView& view) override;

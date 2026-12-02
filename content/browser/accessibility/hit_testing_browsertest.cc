@@ -8,9 +8,13 @@
 #include "base/command_line.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/bind.h"
+#include "base/test/run_until.h"
+#include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "build/chromecast_buildflags.h"
 #include "content/browser/accessibility/accessibility_tree_formatter_blink.h"
+#include "content/browser/renderer_host/cross_process_frame_connector.h"
+#include "content/browser/renderer_host/render_frame_proxy_host.h"
 #include "content/browser/web_contents/web_contents_impl.h"
 #include "content/public/browser/ax_inspect_factory.h"
 #include "content/public/browser/web_contents.h"
@@ -24,6 +28,7 @@
 #include "content/shell/browser/shell.h"
 #include "content/test/content_browser_test_utils_internal.h"
 #include "net/dns/mock_host_resolver.h"
+#include "ui/accessibility/accessibility_features.h"
 #include "ui/accessibility/ax_action_data.h"
 #include "ui/accessibility/ax_action_handler_base.h"
 #include "ui/accessibility/ax_clipping_behavior.h"
@@ -161,9 +166,11 @@ AccessibilityHitTestingBrowserTest::HitTestAndWaitForResult(
 
 ui::BrowserAccessibility*
 AccessibilityHitTestingBrowserTest::AsyncHitTestAndWaitForCallback(
-    const gfx::Point& point) {
-  ui::BrowserAccessibilityManager* manager =
-      GetRootBrowserAccessibilityManager();
+    const gfx::Point& point,
+    ui::BrowserAccessibilityManager* manager) {
+  if (!manager) {
+    manager = GetRootBrowserAccessibilityManager();
+  }
 
   gfx::Point target_point = CSSToFramePoint(point);
   base::RunLoop run_loop;
@@ -181,10 +188,10 @@ AccessibilityHitTestingBrowserTest::AsyncHitTestAndWaitForCallback(
       base::BindLambdaForTesting(callback));
   run_loop.Run();
 
-  ui::BrowserAccessibility* hit_node =
-      static_cast<ui::BrowserAccessibilityManager*>(hit_manager)
-          ->GetFromID(hit_node_id);
-  return hit_node;
+  return hit_manager
+             ? static_cast<ui::BrowserAccessibilityManager*>(hit_manager)
+                   ->GetFromID(hit_node_id)
+             : nullptr;
 }
 
 ui::BrowserAccessibility*
@@ -937,5 +944,96 @@ IN_PROC_BROWSER_TEST_P(AccessibilityHitTestingBrowserTest,
   }
 }
 #endif
+
+class AccessibilityHitTestingCrossProcessAsyncActionsBrowserTest
+    : public AccessibilityHitTestingCrossProcessBrowserTest {
+ public:
+  AccessibilityHitTestingCrossProcessAsyncActionsBrowserTest() {
+    feature_list_.InitAndEnableFeature(features::kAccessibilityAsyncActions);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    AccessibilityHitTestingCrossProcessAsyncActionsBrowserTest,
+    ::testing::Values(1, 2),
+    AccessibilityHitTestingBrowserTest::TestPassToString());
+
+IN_PROC_BROWSER_TEST_P(
+    AccessibilityHitTestingCrossProcessAsyncActionsBrowserTest,
+    HitTestingInOffscreenThrottledCrossProcessIframe) {
+  GURL main_url(embedded_test_server()->GetURL("a.com", "/title1.html"));
+  GURL child_url(embedded_test_server()->GetURL(
+      "b.com",
+      "/accessibility/hit_testing/simple_rectangles_scrolling_iframe.html"));
+  EXPECT_TRUE(NavigateToURL(shell(), main_url));
+
+  ASSERT_TRUE(
+      EvalJs(shell(),
+             content::JsReplace(
+                 "new Promise(resolve => {"
+                 "  const spacer = document.createElement('div');"
+                 "  spacer.id = 'spacer';"
+                 "  spacer.style.height = '0px';"
+                 "  document.body.appendChild(spacer);"
+                 "  const f = document.createElement('iframe');"
+                 "  f.id = 'offscreen';"
+                 "  f.style.cssText = 'width:200px;height:200px;border:0';"
+                 "  f.onload = () => resolve(true);"
+                 "  f.src = $1;"
+                 "  document.body.appendChild(f);"
+                 "})",
+                 child_url))
+          .ExtractBool());
+
+  WaitForAccessibilityTreeToContainNodeWithName(shell()->web_contents(),
+                                                "rectA");
+
+  RenderFrameHostImpl* child_rfh = static_cast<RenderFrameHostImpl*>(
+      ChildFrameAt(shell()->web_contents()->GetPrimaryMainFrame(), 0));
+  ASSERT_NE(nullptr, child_rfh);
+  ASSERT_TRUE(child_rfh->IsCrossProcessSubframe());
+  RenderFrameProxyHost* proxy_to_parent = child_rfh->GetProxyToParent();
+  ASSERT_TRUE(proxy_to_parent &&
+              proxy_to_parent->cross_process_frame_connector());
+  CrossProcessFrameConnector* connector =
+      proxy_to_parent->cross_process_frame_connector();
+  ASSERT_FALSE(connector->IsThrottled());
+
+  // Push the OOPIF far offscreen after initial AX tree load and wait until
+  // cross-origin render throttling actually engages on the child frame.
+  ASSERT_TRUE(ExecJs(
+      shell(), "document.getElementById('spacer').style.height = '5000px';"));
+  ASSERT_TRUE(base::test::RunUntil([&] { return connector->IsThrottled(); }));
+
+  ui::BrowserAccessibility* rect_a =
+      FindNode(ax::mojom::Role::kGenericContainer, "rectA");
+  ASSERT_NE(nullptr, rect_a);
+
+  ui::BrowserAccessibilityManager* child_manager =
+      child_rfh->browser_accessibility_manager();
+  ASSERT_NE(nullptr, child_manager);
+  ASSERT_NE(nullptr, child_manager->delegate());
+
+  const gfx::Point pre_shift_center =
+      rect_a
+          ->GetBoundsRect(ui::AXCoordinateSystem::kFrame,
+                          ui::AXClippingBehavior::kUnclipped)
+          .CenterPoint();
+
+  // Keep the OOPIF offscreen (throttled) and dirty its layout so rectA moves
+  // horizontally by 40 CSS pixels without forcing layout beforehand, then
+  // hit-test directly at rectA's post-layout shifted coordinate.
+  ASSERT_TRUE(ExecJs(child_rfh, "document.body.style.paddingLeft = '40px';"));
+
+  const gfx::Point shifted_css_point =
+      FrameToCSSPoint(pre_shift_center) + gfx::Vector2d(40, 0);
+  ui::BrowserAccessibility* hit_node =
+      AsyncHitTestAndWaitForCallback(shifted_css_point, child_manager);
+  EXPECT_EQ(FindNode(ax::mojom::Role::kGenericContainer, "rectA"), hit_node);
+}
 
 }  // namespace content

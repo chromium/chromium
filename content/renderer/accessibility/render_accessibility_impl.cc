@@ -10,6 +10,7 @@
 #include <string>
 #include <utility>
 
+#include "base/check.h"
 #include "base/debug/crash_logging.h"
 #include "base/functional/bind.h"
 #include "base/metrics/histogram_macros.h"
@@ -22,6 +23,7 @@
 #include "content/renderer/accessibility/blink_ax_action_target.h"
 #include "content/renderer/accessibility/render_accessibility_manager.h"
 #include "content/renderer/render_frame_impl.h"
+#include "mojo/public/cpp/bindings/callback_helpers.h"
 #include "services/metrics/public/cpp/mojo_ukm_recorder.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
 #include "third_party/blink/public/platform/task_type.h"
@@ -30,6 +32,7 @@
 #include "third_party/blink/public/web/web_page_popup.h"
 #include "third_party/blink/public/web/web_settings.h"
 #include "third_party/blink/public/web/web_view.h"
+#include "ui/accessibility/accessibility_features.h"
 #include "ui/accessibility/ax_event_intent.h"
 #include "ui/accessibility/ax_mode_histogram_logger.h"
 #include "ui/accessibility/ax_tree_id.h"
@@ -119,6 +122,7 @@ RenderAccessibilityImpl::~RenderAccessibilityImpl() {
 }
 
 void RenderAccessibilityImpl::DidCreateNewDocument() {
+  weak_factory_for_actions_.InvalidateWeakPtrs();
   const WebDocument& document = GetMainDocument();
   DCHECK(!document.IsNull());
   ax_context_ = std::make_unique<WebAXContext>(document, accessibility_mode_);
@@ -147,6 +151,7 @@ void RenderAccessibilityImpl::DidCommitProvisionalLoad(
   // serialization sent by the old document.
   ax_context_->OnSerializationCancelled();
   weak_factory_for_pending_events_.InvalidateWeakPtrs();
+  weak_factory_for_actions_.InvalidateWeakPtrs();
 
   loading_stage_ = LoadingStage::kPreload;
 }
@@ -227,6 +232,20 @@ void RenderAccessibilityImpl::FireLoadCompleteIfLoaded() {
   }
 }
 
+void RenderAccessibilityImpl::RunActionAfterLayout(base::OnceClosure callback) {
+  CHECK(callback);
+  if (!ax_context_ || !ax_context_->HasActiveDocument()) {
+    return;
+  }
+  if (!features::IsAccessibilityAsyncActionsEnabled()) {
+    ax_context_->UpdateAXForAllDocuments();
+    std::move(callback).Run();
+    return;
+  }
+  WebAXObject::RunAfterLayoutClean(GetMainDocument(), std::move(callback),
+                                   /*allow_unthrottle=*/true);
+}
+
 // This function expects the |point| passed by parameter to be relative to the
 // page viewport, always. This means that when the position is within a popup,
 // the |point| should still be relative to the web page's viewport.
@@ -235,14 +254,29 @@ void RenderAccessibilityImpl::HitTest(
     ax::mojom::Event event_to_fire,
     int request_id,
     blink::mojom::RenderAccessibility::HitTestCallback callback) {
-  const WebDocument& document = GetMainDocument();
-  DCHECK(!document.IsNull());
-  DCHECK(ax_context_);
-  ax_context_->UpdateAXForAllDocuments();
+  RunActionAfterLayout(base::BindOnce(
+      &RenderAccessibilityImpl::HitTestAfterLayout,
+      weak_factory_for_actions_.GetWeakPtr(), point, event_to_fire, request_id,
+      mojo::WrapCallbackWithDefaultInvokeIfNotRun(std::move(callback),
+                                                  nullptr)));
+}
 
-  WebAXObject ax_object;
-  auto root_obj = WebAXObject::FromWebDocument(document);
-  ax_object = root_obj.HitTest(point);
+void RenderAccessibilityImpl::HitTestAfterLayout(
+    const gfx::Point& point,
+    ax::mojom::Event event_to_fire,
+    int request_id,
+    blink::mojom::RenderAccessibility::HitTestCallback callback) {
+  if (!ax_context_ || !ax_context_->HasActiveDocument()) {
+    std::move(callback).Run(/*hit_test_response=*/nullptr);
+    return;
+  }
+  const WebDocument& document = GetMainDocument();
+  if (document.IsNull()) {
+    std::move(callback).Run(/*hit_test_response=*/nullptr);
+    return;
+  }
+
+  WebAXObject ax_object = WebAXObject::FromWebDocument(document).HitTest(point);
 
   // Return if no attached accessibility object was found for the main document.
   if (ax_object.IsDetached()) {
@@ -322,13 +356,17 @@ void RenderAccessibilityImpl::HitTest(
 }
 
 void RenderAccessibilityImpl::PerformAction(const ui::AXActionData& data) {
-  if (!ax_context_) {
+  RunActionAfterLayout(
+      base::BindOnce(&RenderAccessibilityImpl::PerformActionAfterLayout,
+                     weak_factory_for_actions_.GetWeakPtr(), data));
+}
+
+void RenderAccessibilityImpl::PerformActionAfterLayout(
+    const ui::AXActionData& data) {
+  if (!ax_context_ || !ax_context_->HasActiveDocument()) {
     return;
   }
-  // Update layout and AX first before attempting to perform the action.
-  ax_context_->UpdateAXForAllDocuments();
-
-  WebDocument document = GetMainDocument();
+  const WebDocument& document = GetMainDocument();
   if (document.IsNull()) {
     return;
   }
@@ -362,9 +400,6 @@ void RenderAccessibilityImpl::PerformAction(const ui::AXActionData& data) {
       OnGetImageData(target.get(),
                      data.target_rect.value_or(gfx::Rect()).size());
       break;
-    case ax::mojom::Action::kLoadInlineTextBoxes:
-      OnLoadInlineTextBoxes(target.get());
-      break;
     case ax::mojom::Action::kSetSelection:
       anchor->SetSelection(anchor.get(), data.anchor_offset,
                            data.anchor_offset_type, focus.get(),
@@ -388,6 +423,7 @@ void RenderAccessibilityImpl::PerformAction(const ui::AXActionData& data) {
     case ax::mojom::Action::kDoDefault:
     case ax::mojom::Action::kExpand:
     case ax::mojom::Action::kIncrement:
+    case ax::mojom::Action::kLoadInlineTextBoxes:
     case ax::mojom::Action::kReplaceRanges:
     case ax::mojom::Action::kRequestLayoutBasedAction:
     case ax::mojom::Action::kScrollToPoint:
@@ -612,22 +648,6 @@ bool RenderAccessibilityImpl::SendAccessibilitySerialization(
 void RenderAccessibilityImpl::OnSerializationReceived() {
   DCHECK(ax_context_);
   ax_context_->OnSerializationReceived();
-}
-
-void RenderAccessibilityImpl::OnLoadInlineTextBoxes(
-    const ui::AXActionTarget* target) {
-  const BlinkAXActionTarget* blink_target =
-      BlinkAXActionTarget::FromAXActionTarget(target);
-  if (!blink_target) {
-    return;
-  }
-  const WebAXObject& obj = blink_target->WebAXObject();
-
-  DCHECK(ax_context_);
-  obj.OnLoadInlineTextBoxes();
-
-  // Explicitly send a tree change update event now.
-  HandleAXEvent(ui::AXEvent(obj.AxID(), ax::mojom::Event::kTreeChanged));
 }
 
 void RenderAccessibilityImpl::OnGetImageData(const ui::AXActionTarget* target,

@@ -47,7 +47,8 @@ class AccessibilityHitTestingBrowserTest
 
   // Test the hit test mojo RPC that calls a callback function.
   ui::BrowserAccessibility* AsyncHitTestAndWaitForCallback(
-      const gfx::Point& point);
+      const gfx::Point& point,
+      ui::BrowserAccessibilityManager* manager = nullptr);
 
   // Test the caching async hit test.
   ui::BrowserAccessibility* CallCachingAsyncHitTest(

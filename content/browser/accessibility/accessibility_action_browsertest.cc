@@ -19,6 +19,9 @@
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "content/browser/accessibility/accessibility_test_helpers.h"
+#include "content/browser/renderer_host/cross_process_frame_connector.h"
+#include "content/browser/renderer_host/render_frame_host_impl.h"
+#include "content/browser/renderer_host/render_frame_proxy_host.h"
 #include "content/browser/web_contents/web_contents_impl.h"
 #include "content/public/test/accessibility_notification_waiter.h"
 #include "content/public/test/browser_test.h"
@@ -31,8 +34,13 @@
 #include "content/shell/browser/shell.h"
 #include "content/test/content_browser_test_utils_internal.h"
 #include "net/base/data_url.h"
+#include "net/dns/mock_host_resolver.h"
+#include "net/test/embedded_test_server/embedded_test_server.h"
+#include "net/test/embedded_test_server/http_request.h"
+#include "net/test/embedded_test_server/http_response.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features_generated.h"
+#include "ui/accessibility/accessibility_features.h"
 #include "ui/accessibility/accessibility_switches.h"
 #include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/accessibility/ax_node_position.h"
@@ -136,6 +144,12 @@ class AccessibilityActionBrowserTest : public ContentBrowserTest {
     if (wait_for_event) {
       ASSERT_TRUE(waiter.WaitForNotification());
     }
+  }
+
+  void PerformAction(ui::BrowserAccessibility* node, ax::mojom::Action action) {
+    ui::AXActionData data;
+    data.action = action;
+    node->AccessibilityPerformAction(data);
   }
 
   void ScrollToTop(bool will_scroll_horizontally = false) {
@@ -1597,5 +1611,104 @@ IN_PROC_BROWSER_TEST_F(AccessibilityActionBrowserTest,
   EXPECT_TRUE(target->IsLeaf());
 }
 #endif  // BUILDFLAG(IS_ANDROID)
+
+class AccessibilityCrossProcessActionBrowserTest
+    : public AccessibilityActionBrowserTest {
+ public:
+  AccessibilityCrossProcessActionBrowserTest() {
+    async_actions_feature_list_.InitAndEnableFeature(
+        features::kAccessibilityAsyncActions);
+  }
+
+  void SetUp() override { ContentBrowserTest::SetUp(); }
+
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    AccessibilityActionBrowserTest::SetUpCommandLine(command_line);
+    IsolateAllSitesForTesting(command_line);
+  }
+
+  void SetUpOnMainThread() override {
+    AccessibilityActionBrowserTest::SetUpOnMainThread();
+    host_resolver()->AddRule("*", "127.0.0.1");
+  }
+
+ private:
+  base::test::ScopedFeatureList async_actions_feature_list_;
+};
+
+// Regression test verifying PerformAction (kDoDefault, kLoadInlineTextBoxes)
+// succeeds on an offscreen throttled cross-process iframe even when its layout
+// is dirty (exercises allow_unthrottle = true).
+IN_PROC_BROWSER_TEST_F(AccessibilityCrossProcessActionBrowserTest,
+                       PerformActionInOffscreenThrottledCrossProcessIframe) {
+  embedded_test_server()->RegisterRequestHandler(base::BindRepeating(
+      [](const net::test_server::HttpRequest& request)
+          -> std::unique_ptr<net::test_server::HttpResponse> {
+        auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+        response->set_code(net::HTTP_OK);
+        response->set_content_type("text/html");
+        if (request.relative_url == "/offscreen_child.html") {
+          response->set_content(
+              R"HTML(<button id="b" onclick="window.__clicked=(window.__clicked||0)+1">OffscreenBtn</button>
+                     <p aria-label="OffscreenPara">Hello offscreen world</p>)HTML");
+          return response;
+        }
+        if (request.relative_url == "/offscreen_main.html") {
+          response->set_content(
+              R"HTML(<body style="margin:0"><div id="spacer" style="height:0px"></div>
+                     <iframe style="width:300px;height:200px" src="/cross-site/b.com/offscreen_child.html"></iframe></body>)HTML");
+          return response;
+        }
+        return nullptr;
+      }));
+  SetupCrossSiteRedirector(embedded_test_server());
+  ASSERT_TRUE(embedded_test_server()->Start());
+  EXPECT_TRUE(NavigateToURL(shell(), embedded_test_server()->GetURL(
+                                         "a.com", "/offscreen_main.html")));
+  WaitForAccessibilityTreeToContainNodeWithName(shell()->web_contents(),
+                                                "OffscreenBtn");
+
+  RenderFrameHostImpl* child_rfh = static_cast<RenderFrameHostImpl*>(
+      ChildFrameAt(shell()->web_contents()->GetPrimaryMainFrame(), 0));
+  ASSERT_TRUE(child_rfh && child_rfh->IsCrossProcessSubframe());
+  RenderFrameProxyHost* proxy_to_parent = child_rfh->GetProxyToParent();
+  ASSERT_TRUE(proxy_to_parent &&
+              proxy_to_parent->cross_process_frame_connector());
+  CrossProcessFrameConnector* connector =
+      proxy_to_parent->cross_process_frame_connector();
+  ASSERT_FALSE(connector->IsThrottled());
+
+  // Move the OOPIF offscreen and wait until cross-origin render throttling
+  // actually engages on the child frame.
+  ASSERT_TRUE(ExecJs(
+      shell(), "document.getElementById('spacer').style.height = '5000px';"));
+  ASSERT_TRUE(base::test::RunUntil([&] { return connector->IsThrottled(); }));
+
+  // Dirty layout inside the offscreen throttled OOPIF before each action and
+  // verify kDoDefault and kLoadInlineTextBoxes wake and complete.
+  ASSERT_TRUE(ExecJs(child_rfh, "document.body.style.paddingTop = '16px';"));
+  ui::BrowserAccessibility* button =
+      FindNode(ax::mojom::Role::kButton, "OffscreenBtn");
+  ASSERT_TRUE(button);
+  PerformAction(button, ax::mojom::Action::kDoDefault);
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return EvalJs(child_rfh, "window.__clicked === 1").ExtractBool();
+  }));
+
+  ASSERT_TRUE(ExecJs(child_rfh, "document.body.style.paddingTop = '20px';"));
+  ui::BrowserAccessibility* para =
+      FindNode(ax::mojom::Role::kParagraph, "OffscreenPara");
+  ASSERT_TRUE(para && para->InternalChildCount() > 0u);
+  ui::BrowserAccessibility* static_text = para->InternalGetChild(0);
+  AccessibilityNotificationWaiter tree_changed_waiter(
+      shell()->web_contents(), ax::mojom::Event::kTreeChanged);
+  static_text->manager()->LoadInlineTextBoxes(*static_text);
+  ASSERT_TRUE(tree_changed_waiter.WaitForNotification());
+  para = FindNode(ax::mojom::Role::kParagraph, "OffscreenPara");
+  ASSERT_TRUE(para && para->InternalChildCount() > 0u &&
+              para->InternalGetChild(0)->InternalChildCount() > 0u);
+  EXPECT_EQ(ax::mojom::Role::kInlineTextBox,
+            para->InternalGetChild(0)->InternalGetChild(0)->GetRole());
+}
 
 }  // namespace content

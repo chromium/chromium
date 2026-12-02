@@ -947,6 +947,14 @@ class AXObjectCacheSerializationTest : public SimTest {
   static void ScheduleImmediateSerialization(AXObjectCacheImpl& cache) {
     cache.ScheduleImmediateSerialization();
   }
+  static wtf_size_t PendingEventsToSerializeCount(
+      const AXObjectCacheImpl& cache) {
+    return cache.pending_events_to_serialize_.size();
+  }
+  static wtf_size_t PendingObjectsToSerializeCount(
+      const AXObjectCacheImpl& cache) {
+    return cache.pending_objects_to_serialize_.size();
+  }
 };
 
 std::unique_ptr<frame_test_helpers::TestWebFrameClient>
@@ -4477,6 +4485,82 @@ TEST_F(PostLayoutCallbackTest,
   AckAndAdvance();
   Flush();
   EXPECT_TRUE(ran);
+}
+
+struct WithAsyncActionsEnabled {
+  WithAsyncActionsEnabled() {
+    feature_list.InitAndEnableFeature(::features::kAccessibilityAsyncActions);
+  }
+  base::test::ScopedFeatureList feature_list;
+};
+
+class PostLayoutCallbackAsyncActionsTest : private WithAsyncActionsEnabled,
+                                           public PostLayoutCallbackTest {};
+
+TEST_F(PostLayoutCallbackAsyncActionsTest,
+       DirectPerformActionCleansDirtyParentFrameLayout) {
+  SimRequest main_req("https://example.com/", "text/html");
+  SimRequest child_req("https://example.com/c.html", "text/html");
+  LoadURL("https://example.com/");
+  main_req.Complete(R"HTML(
+    <div id="spacer" style="height:10px"></div>
+    <iframe id="child" src="https://example.com/c.html"></iframe>
+  )HTML");
+  child_req.Complete(R"HTML(<button id="btn">ChildBtn</button>)HTML");
+  Compositor().BeginFrame();
+  Document& main_doc = GetDocument();
+  main_doc.GetFrame()->SetEmbeddingToken(
+      ui::AXTreeID::CreateNewAXTreeID().token().value());
+  Document* child_doc = FrameDoc("child");
+  ASSERT_TRUE(child_doc);
+  ax_context_ =
+      std::make_unique<AXContext>(main_doc, ui::kAXModeDefaultForTests);
+  AXContext child_ax(*child_doc, ui::kAXModeDefaultForTests);
+  Step();
+  Flush();
+
+  WebAXObject child_btn = FromNodeNoLayout(ById("btn", child_doc));
+  ASSERT_FALSE(child_btn.IsDetached());
+  ASSERT_TRUE(AXPostLayoutCallbackQueue::IsDocumentLayoutClean(*child_doc));
+
+  // Dirty parent layout (with parent style clean so child's own
+  // NeedsLayoutTreeUpdate() does not notice the parent's dirty layout).
+  Dirty(ById("spacer", &main_doc), "80px");
+  main_doc.UpdateStyleAndLayoutTree();
+  ASSERT_FALSE(main_doc.NeedsLayoutTreeUpdate());
+  ASSERT_TRUE(main_doc.View()->NeedsLayout());
+  ASSERT_TRUE(AXPostLayoutCallbackQueue::IsDocumentLayoutClean(*child_doc));
+
+  ui::AXActionData action;
+  action.action = ax::mojom::Action::kBlur;
+  EXPECT_TRUE(child_btn.PerformAction(action));
+  EXPECT_FALSE(main_doc.View()->NeedsLayout());
+}
+
+TEST_F(PostLayoutCallbackTest,
+       LoadInlineTextBoxesOnUnincludedObjectDoesNotQueueOrphanEvent) {
+  LoadPage(
+      R"HTML(<button id="btn">Ok</button>
+             <div id="hidden" aria-hidden="true">Hidden text</div>)HTML");
+  Element* hidden = ById("hidden");
+  ASSERT_TRUE(hidden && hidden->firstChild());
+  AXObject* text_obj = Cache().Get(hidden->firstChild());
+  ASSERT_TRUE(text_obj);
+  ASSERT_FALSE(text_obj->IsIncludedInTree());
+
+  ui::AXActionData action;
+  action.action = ax::mojom::Action::kLoadInlineTextBoxes;
+  EXPECT_TRUE(text_obj->PerformAction(action));
+  EXPECT_TRUE(text_obj->PerformAction(action));
+  EXPECT_EQ(0u, PendingEventsToSerializeCount(Cache()));
+  EXPECT_EQ(0u, PendingObjectsToSerializeCount(Cache()));
+  // Mark one included node dirty so serialization actually runs and checks
+  // DCHECK_GE(pending_objects_to_serialize_.size(),
+  //           pending_events_to_serialize_.size()).
+  Cache().MarkElementDirty(ById("btn"));
+  AckAndFlush();
+  EXPECT_EQ(0u, PendingEventsToSerializeCount(Cache()));
+  EXPECT_EQ(0u, PendingObjectsToSerializeCount(Cache()));
 }
 
 }  // namespace blink

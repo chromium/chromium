@@ -133,6 +133,12 @@ AX_BASE_EXPORT BASE_DECLARE_FEATURE(
     kEnableCollectAccessibilityHeuristicInCanvasUkm);
 AX_BASE_EXPORT bool IsCollectAccessibilityHeuristicInCanvasUkmEnabled();
 
+// Defers renderer accessibility actions, hit tests, image annotations,
+// Canvas2D, Autofill, and PDF accessibility updates until Blink layout, paint
+// properties, and accessibility state are clean.
+AX_BASE_EXPORT BASE_DECLARE_FEATURE(kAccessibilityAsyncActions);
+AX_BASE_EXPORT bool IsAccessibilityAsyncActionsEnabled();
+
 #if BUILDFLAG(IS_WIN)
 // This is a killswitch. Controls whether
 // HWNDMessageHandler::GetParentOfAXFragmentRoot returns nullptr (legacy) or

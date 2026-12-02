@@ -88,6 +88,12 @@ bool AXPostLayoutCallbackQueue::IsDocumentLayoutClean(const Document& doc) {
                                        /*check_invalidation_disallowed=*/true);
 }
 
+// static
+bool AXPostLayoutCallbackQueue::IsFrameTreeLayoutClean(
+    const AXObjectCacheImpl& cache) {
+  return GetFrameTreeState(cache) == FrameTreeState::kCleanLayout;
+}
+
 void AXPostLayoutCallbackQueue::Enqueue(base::OnceClosure callback,
                                         bool allow_unthrottle) {
   CHECK(callback);

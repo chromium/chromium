@@ -144,6 +144,7 @@
 #include "third_party/blink/renderer/modules/accessibility/ax_inline_text_box.h"
 #include "third_party/blink/renderer/modules/accessibility/ax_object-inl.h"
 #include "third_party/blink/renderer/modules/accessibility/ax_object_cache_impl.h"
+#include "third_party/blink/renderer/modules/accessibility/ax_post_layout_callback_queue.h"
 #include "third_party/blink/renderer/modules/accessibility/ax_range.h"
 #include "third_party/blink/renderer/modules/accessibility/ax_relation_cache.h"
 #include "third_party/blink/renderer/modules/accessibility/ax_selection.h"
@@ -166,6 +167,7 @@
 #include "ui/accessibility/ax_action_data.h"
 #include "ui/accessibility/ax_common.h"
 #include "ui/accessibility/ax_enums.mojom-blink-forward.h"
+#include "ui/accessibility/ax_event.h"
 #include "ui/accessibility/ax_node_data.h"
 #include "ui/accessibility/ax_role_properties.h"
 #include "ui/accessibility/ax_tree_id.h"
@@ -8158,7 +8160,7 @@ void AXObject::UpdateStyleAndLayoutTreeForNode(Node& node) {
 
 bool AXObject::PerformAction(const ui::AXActionData& action_data) {
   Document* document = GetDocument();
-  if (!document) {
+  if (!document || !document->View()) {
     return false;
   }
   AXObjectCacheImpl& cache = AXObjectCache();
@@ -8170,8 +8172,13 @@ bool AXObject::PerformAction(const ui::AXActionData& action_data) {
     }
   }
 
-  UpdateStyleAndLayoutTreeForNode(*node);
-  cache.UpdateAXForAllDocuments();
+  if (!::features::IsAccessibilityAsyncActionsEnabled() ||
+      !AXPostLayoutCallbackQueue::IsFrameTreeLayoutClean(cache) ||
+      document->NeedsLayoutTreeUpdateForNodeIncludingDisplayLocked(*node) ||
+      cache.IsDirty()) {
+    UpdateStyleAndLayoutTreeForNode(*node);
+    cache.UpdateAXForAllDocuments();
+  }
 
   // Updating style and layout for the node can cause it to gain layout,
   // detaching the original AXNodeObject to make room for a new one with layout.
@@ -8197,6 +8204,21 @@ bool AXObject::PerformAction(const ui::AXActionData& action_data) {
       return RequestFocusAction();
     case ax::mojom::blink::Action::kIncrement:
       return RequestIncrementAction();
+    case ax::mojom::blink::Action::kLoadInlineTextBoxes: {
+      const AXID ax_id = AXObjectID();
+      LoadInlineTextBoxes();
+      if (cache.CanProcessPostLayoutCallbacks()) {
+        if (AXObject* obj = cache.ObjectFromAXID(ax_id);
+            obj && obj->IsIncludedInTree()) {
+          cache.AddEventToSerializationQueue(
+              ui::AXEvent(ax_id, ax::mojom::blink::Event::kTreeChanged,
+                          ax::mojom::blink::EventFrom::kAction,
+                          ax::mojom::blink::Action::kLoadInlineTextBoxes),
+              /*immediate_serialization=*/true);
+        }
+      }
+      return true;
+    }
     case ax::mojom::blink::Action::kReplaceRanges:
       return RequestReplaceRangesAction(action_data);
     case ax::mojom::blink::Action::kScrollToPoint:
@@ -8260,7 +8282,6 @@ bool AXObject::PerformAction(const ui::AXActionData& action_data) {
     case ax::mojom::blink::Action::kGetTextLocation:
     case ax::mojom::blink::Action::kHitTest:
     case ax::mojom::blink::Action::kInternalInvalidateTree:
-    case ax::mojom::blink::Action::kLoadInlineTextBoxes:
     case ax::mojom::blink::Action::kNone:
     case ax::mojom::blink::Action::kReplaceSelectedText:
     case ax::mojom::blink::Action::kSetSelection:

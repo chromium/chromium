@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "base/strings/string_number_conversions.h"
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "content/public/common/buildflags.h"
@@ -23,6 +24,7 @@
 #include "services/metrics/public/mojom/ukm_interface.mojom.h"
 #include "third_party/blink/public/web/web_testing_support.h"
 #include "third_party/blink/public/web/web_view.h"
+#include "ui/accessibility/accessibility_features.h"
 #include "ui/accessibility/ax_action_target.h"
 #include "ui/accessibility/ax_location_and_scroll_updates.h"
 #include "ui/accessibility/ax_tree.h"
@@ -365,9 +367,10 @@ TEST_F(RenderAccessibilityImplTest, TestFocusConsistency) {
   action.action = ax::mojom::Action::kDoDefault;
   GetRenderAccessibilityImpl()->PerformAction(action);
 
-  // The events and updates from the previous operation would normally be
-  // processed in the next frame, but the initial focus operation caused a
-  // ScheduleSendPendingAccessibilityEvents.
+  // The first pass commits kFocus and drains the queued kDoDefault click
+  // handler (which reveals and focuses the button); the second pass serializes
+  // the resulting visibility and focus updates.
+  SendPendingAccessibilityEvents();
   SendPendingAccessibilityEvents();
 
   // The pattern up DOM/style updates above result in multiple AXTreeUpdates
@@ -421,24 +424,38 @@ TEST_F(RenderAccessibilityImplTest, TestHitTestPopupDoesNotCrash) {
   WebAXObject body = html_elem.ChildAt(0);
   WebAXObject select = body.ChildAt(0);
 
-  // Open the popup.
+  // Open the popup and hit test it while it is open (before RenderViewTest's
+  // unbound PopupWidgetHost closes the popup in a subsequent task).
   ui::AXActionData action;
   action.target_node_id = select.AxID();
   action.action = ax::mojom::Action::kDoDefault;
   GetRenderAccessibilityImpl()->PerformAction(action);
 
-  blink::WebPagePopup* popup = frame()->GetWebView()->GetPagePopup();
-  DCHECK_NE(popup, nullptr);
+  blink::WebPagePopup* popup = nullptr;
+  if (features::IsAccessibilityAsyncActionsEnabled()) {
+    WebAXObject::RunAfterLayoutClean(
+        document, base::BindLambdaForTesting([&]() {
+          popup = frame()->GetWebView()->GetPagePopup();
+        }),
+        /*allow_unthrottle=*/true);
+  } else {
+    popup = frame()->GetWebView()->GetPagePopup();
+  }
 
   // Hit test the popup and ignore the result. This test is ensuring that hit
   // testing can occur while processing deferred events, which means the cache
   // needs to be frozen.
+  bool hit_test_ran = false;
   GetRenderAccessibilityImpl()->HitTest(
       select.GetBoundsInFrameCoordinates().CenterPoint(),
       ax::mojom::Event::kHover, /*request_id*/ 0,
-      base::BindOnce(
-          [](mojo::StructPtr<blink::mojom::HitTestResponse>) { return; }));
+      base::BindLambdaForTesting(
+          [&hit_test_ran](mojo::StructPtr<blink::mojom::HitTestResponse>) {
+            hit_test_ran = true;
+          }));
   SendPendingAccessibilityEvents();
+  EXPECT_NE(popup, nullptr);
+  EXPECT_TRUE(hit_test_ran);
 }
 #endif  // #if !BUILDFLAG(USE_EXTERNAL_POPUP_MENU)
 
@@ -1064,6 +1081,199 @@ TEST_F(RenderAccessibilityImplUKMTest, TestFireUKMs) {
   // Now we should have yet another UKM recorded because of the page
   // transition.
   EXPECT_EQ(2, ukm_recorder()->calls());
+}
+
+namespace {
+
+struct HitTestResult {
+  bool ran = false;
+  blink::mojom::HitTestResponsePtr response;
+};
+
+void RunHitTest(RenderAccessibilityImpl* rai,
+                const gfx::Point& point,
+                ax::mojom::Event event,
+                HitTestResult* result) {
+  rai->HitTest(point, event, /*request_id=*/1,
+               base::BindLambdaForTesting(
+                   [result](blink::mojom::HitTestResponsePtr response) {
+                     result->ran = true;
+                     result->response = std::move(response);
+                   }));
+}
+
+void PerformAction(RenderAccessibilityImpl* rai,
+                   ui::AXNodeID target_id,
+                   ax::mojom::Action action) {
+  ui::AXActionData data;
+  data.target_node_id = target_id;
+  data.action = action;
+  rai->PerformAction(data);
+}
+
+WebAXObject AXById(const WebDocument& doc, const blink::WebString& id) {
+  return WebAXObject::FromWebNode(doc.GetElementById(id));
+}
+
+}  // namespace
+
+class RenderAccessibilityImplAsyncActionsTest
+    : public RenderAccessibilityImplTest {
+ public:
+  RenderAccessibilityImplAsyncActionsTest() {
+    feature_list_.InitAndEnableFeature(features::kAccessibilityAsyncActions);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+TEST_F(RenderAccessibilityImplAsyncActionsTest,
+       PerformActionAndHitTestDetachedTargetMidQueue) {
+  LoadHTMLAndRefreshAccessibilityTree(R"HTML(
+      <body>
+        <div id="spacer" style="height:20px"></div>
+        <button id="trigger"
+                onclick="document.body.dataset.triggered='1'; spacer.style.height='80px'; victim.remove();">
+          Trigger
+        </button>
+        <button id="victim"
+                onclick="document.body.dataset.victimClicked='1';">
+          Victim
+        </button>
+        <button id="survivor"
+                onclick="document.body.dataset.survivorClicked='1';">
+          Survivor
+        </button>
+      </body>)HTML");
+  WebDocument document = GetMainFrame()->GetDocument();
+  WebAXObject trigger = AXById(document, "trigger");
+  WebAXObject victim = AXById(document, "victim");
+  WebAXObject survivor = AXById(document, "survivor");
+  ASSERT_FALSE(trigger.IsDetached() || victim.IsDetached() ||
+               survivor.IsDetached());
+
+  ExecuteJavaScriptForTests("spacer.style.height='50px';");
+  RenderAccessibilityImpl* rai = GetRenderAccessibilityImpl();
+  // Queue all actions before victim is removed: trigger's onclick removes
+  // victim and dirties layout while victim's and survivor's actions wait in
+  // the queue.
+  PerformAction(rai, trigger.AxID(), ax::mojom::Action::kDoDefault);
+  PerformAction(rai, victim.AxID(), ax::mojom::Action::kDoDefault);
+  PerformAction(rai, victim.AxID(), ax::mojom::Action::kLoadInlineTextBoxes);
+  PerformAction(rai, survivor.AxID(), ax::mojom::Action::kDoDefault);
+  HitTestResult hit;
+  RunHitTest(rai, gfx::Point(5, 5), ax::mojom::Event::kHover, &hit);
+  EXPECT_FALSE(hit.ran);
+
+  // Pass 1 cleans layout and runs trigger's onclick (which removes victim and
+  // dirties layout); pass 2 cleans layout and drains the remaining actions and
+  // hit test without invoking victim's onclick.
+  SendPendingAccessibilityEvents();
+  SendPendingAccessibilityEvents();
+  EXPECT_EQ("1", document.Body().GetAttribute("data-triggered").Utf8());
+  EXPECT_EQ("", document.Body().GetAttribute("data-victim-clicked").Utf8());
+  EXPECT_EQ("1", document.Body().GetAttribute("data-survivor-clicked").Utf8());
+  EXPECT_TRUE(hit.ran);
+}
+
+TEST_F(RenderAccessibilityImplAsyncActionsTest,
+       HitTestCallbackDropsWithNullOnNavigation) {
+  LoadHTMLAndRefreshAccessibilityTree(
+      R"HTML(<body><div id="spacer" style="height:10px"></div>
+             <button id="btn" style="width:100px;height:40px">Hit</button></body>)HTML");
+  // Navigating before layout cleans invokes the wrapped callback with null.
+  ExecuteJavaScriptForTests("spacer.style.height='40px';");
+  HitTestResult nav_hit;
+  RunHitTest(GetRenderAccessibilityImpl(), gfx::Point(5, 5),
+             ax::mojom::Event::kNone, &nav_hit);
+  EXPECT_FALSE(nav_hit.ran);
+  LoadHTMLAndRefreshAccessibilityTree("<body><p>Next page</p></body>");
+  EXPECT_TRUE(nav_hit.ran && !nav_hit.response);
+}
+
+TEST_F(RenderAccessibilityImplAsyncActionsTest,
+       DeferredActionAndHitTestBurstPreservesStrictFifoOrder) {
+  LoadHTMLAndRefreshAccessibilityTree(R"HTML(
+      <body style="margin:0">
+        <div id="spacer" style="height:10px"></div>
+        <button id="b1" onclick="document.body.dataset.log=(document.body.dataset.log||'')+'a1,'; spacer.style.height='40px';">B1</button>
+        <button id="b2" onclick="document.body.dataset.log=(document.body.dataset.log||'')+'a2:'+spacer.offsetHeight+','; target.style.left='120px';">B2</button>
+        <div id="target" role="button" aria-label="Target" style="position:absolute;top:100px;left:0px;width:80px;height:40px"></div>
+      </body>)HTML");
+  WebDocument document = GetMainFrame()->GetDocument();
+  WebAXObject b1 = AXById(document, "b1"), b2 = AXById(document, "b2"),
+              target = AXById(document, "target");
+  ASSERT_FALSE(b1.IsDetached() || b2.IsDetached() || target.IsDetached());
+
+  ExecuteJavaScriptForTests("spacer.style.height='20px';");
+  RenderAccessibilityImpl* rai = GetRenderAccessibilityImpl();
+  PerformAction(rai, b1.AxID(), ax::mojom::Action::kDoDefault);
+  PerformAction(rai, b2.AxID(), ax::mojom::Action::kDoDefault);
+  HitTestResult hit;
+  RunHitTest(rai, gfx::Point(150, 120), ax::mojom::Event::kNone, &hit);
+  EXPECT_EQ("", document.Body().GetAttribute("data-log").Utf8());
+  EXPECT_FALSE(hit.ran);
+
+  SendPendingAccessibilityEvents();
+  EXPECT_EQ("a1,a2:40,", document.Body().GetAttribute("data-log").Utf8());
+  ASSERT_TRUE(hit.ran && hit.response);
+  EXPECT_EQ(target.AxID(), hit.response->hit_node_id);
+}
+
+class RenderAccessibilityImplAsyncActionsDisabledTest
+    : public RenderAccessibilityImplTest {
+ public:
+  RenderAccessibilityImplAsyncActionsDisabledTest() {
+    feature_list_.InitAndDisableFeature(features::kAccessibilityAsyncActions);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+TEST_F(RenderAccessibilityImplAsyncActionsDisabledTest,
+       KillSwitchFallsBackToSynchronousPerformActionAndHitTest) {
+  SetMode(ui::kAXModeDefaultForTests);
+  LoadHTMLAndRefreshAccessibilityTree(
+      R"HTML(<body style="margin:0"><div id="spacer" style="height:10px"></div>
+             <button id="btn" aria-label="Act"
+                     style="display:block;width:100px;height:40px"></button>
+             <p id="para">Hello text</p></body>)HTML");
+  WebDocument document = GetMainFrame()->GetDocument();
+  WebAXObject btn = AXById(document, "btn");
+  WebAXObject para = AXById(document, "para");
+  ASSERT_FALSE(btn.IsDetached() || para.IsDetached());
+  ASSERT_GE(para.ChildCount(), 1u);
+  WebAXObject text = para.ChildAt(0);
+  ASSERT_FALSE(text.IsDetached());
+
+  const gfx::Rect initial_btn_bounds = btn.GetBoundsInFrameCoordinates();
+  const gfx::Point post_shift_point =
+      initial_btn_bounds.CenterPoint() + gfx::Vector2d(0, 60);
+  ASSERT_FALSE(initial_btn_bounds.Contains(post_shift_point));
+
+  RenderAccessibilityImpl* rai = GetRenderAccessibilityImpl();
+  // Shift the button down by 60px (beyond its 40px height) so post_shift_point
+  // only hits the button if the synchronous layout flush runs.
+  ExecuteJavaScriptForTests("spacer.style.height='70px';");
+  HitTestResult hit;
+  RunHitTest(rai, post_shift_point, ax::mojom::Event::kNone, &hit);
+  ASSERT_TRUE(hit.ran && hit.response);
+  EXPECT_EQ(btn.AxID(), hit.response->hit_node_id);
+
+  ExecuteJavaScriptForTests("spacer.style.height='30px';");
+  PerformAction(rai, btn.AxID(), ax::mojom::Action::kFocus);
+  EXPECT_EQ(document.GetElementById("btn"), document.FocusedElement());
+
+  SendPendingAccessibilityEvents();
+  ClearHandledUpdates();
+  ExecuteJavaScriptForTests("spacer.style.height='40px';");
+  PerformAction(rai, text.AxID(), ax::mojom::Action::kLoadInlineTextBoxes);
+  SendPendingAccessibilityEvents();
+  ASSERT_GT(text.ChildCount(), 0u);
+  EXPECT_EQ(ax::mojom::Role::kInlineTextBox, text.ChildAt(0).Role());
+  EXPECT_FALSE(GetHandledAccUpdates().empty());
 }
 
 }  // namespace content
