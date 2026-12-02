@@ -13,6 +13,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
+#include "base/task/cancelable_task_tracker.h"
 #include "chrome/browser/command_observer.h"
 #include "chrome/browser/profiles/avatar_menu.h"
 #include "chrome/browser/profiles/avatar_menu_observer.h"
@@ -26,6 +27,10 @@
 #include "components/sessions/core/tab_restore_service_observer.h"
 #include "ui/aura/window_tree_host.h"
 #include "ui/menus/simple_menu_model.h"
+
+namespace favicon_base {
+struct FaviconImageResult;
+}  // namespace favicon_base
 
 namespace ui {
 class Accelerator;
@@ -69,6 +74,8 @@ class DbusAppmenu : public AvatarMenuObserver,
   ui::PlatformWindow* platform_window() const { return platform_window_; }
 
  private:
+  friend class DbusAppmenuBrowserTest;
+
   struct HistoryItem;
 
   // Creates a whole menu defined with |commands| and titled with the string
@@ -81,10 +88,19 @@ class DbusAppmenu : public AvatarMenuObserver,
   std::unique_ptr<HistoryItem> HistoryItemForTab(
       const sessions::tab_restore::Tab& entry);
 
-  // Creates a menu item form |item| and inserts it in |menu| at |index|.
+  // Creates a menu item form |item| and inserts it in |menu| at |index|. The
+  // favicon of the item is requested with |favicon_tracker|, which must be
+  // cancelled before |menu| or the item is removed.
   void AddHistoryItemToMenu(std::unique_ptr<HistoryItem> item,
                             ui::SimpleMenuModel* menu,
-                            int index);
+                            int index,
+                            base::CancelableTaskTracker& favicon_tracker);
+
+  // Sets the favicon of the item with |command_id| in |menu|.
+  void OnFaviconDataAvailable(
+      int command_id,
+      ui::SimpleMenuModel* menu,
+      const favicon_base::FaviconImageResult& image_result);
 
   // Creates a menu item with the given |id| and |title| and inserts it in the
   // history_menu_ at |index|. The creates a submenu with some standard items
@@ -198,6 +214,11 @@ class DbusAppmenu : public AvatarMenuObserver,
   int active_profile_index_ = -1;
 
   base::flat_set<int> observed_commands_;
+
+  // Track the favicon requests of the Recently Closed and Most Visited
+  // sections, which are cancelled when the section is rebuilt.
+  base::CancelableTaskTracker recently_closed_favicon_tracker_;
+  base::CancelableTaskTracker most_visited_favicon_tracker_;
 
   int last_command_id_;
 

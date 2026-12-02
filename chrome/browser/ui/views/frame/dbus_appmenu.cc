@@ -9,6 +9,7 @@
 #include <array>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -21,6 +22,7 @@
 #include "build/branding_buildflags.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/favicon/favicon_service_factory.h"
 #include "chrome/browser/feedback/report_unsafe_site_dialog.h"
 #include "chrome/browser/history/top_sites_factory.h"
 #include "chrome/browser/profiles/profile.h"
@@ -39,14 +41,19 @@
 #include "chrome/browser/ui/views/frame/dbus_appmenu_registrar.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/bookmarks/common/bookmark_pref_names.h"
+#include "components/favicon/core/favicon_service.h"
+#include "components/favicon_base/favicon_types.h"
 #include "components/history/core/browser/top_sites.h"
+#include "components/keyed_service/core/service_access_type.h"
 #include "components/prefs/pref_service.h"
 #include "components/sessions/core/session_id.h"
 #include "components/sessions/core/tab_restore_service.h"
 #include "components/strings/grit/components_strings.h"
 #include "content/public/browser/navigation_entry.h"
 #include "dbus/object_path.h"
+#include "ui/base/accelerators/menu_label_accelerator_util.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "ui/base/models/image_model.h"
 #include "ui/base/models/menu_model.h"
 #include "ui/base/models/menu_separator_types.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
@@ -225,6 +232,8 @@ DbusAppmenu::~DbusAppmenu() {
     return;
   }
 
+  // Destroy the menu service first, since it refers to the exported object.
+  menu_service_.reset();
   registrar->bus()->UnregisterExportedObject(dbus::ObjectPath(GetPath()));
 
   for (int command : observed_commands_) {
@@ -333,9 +342,11 @@ std::unique_ptr<DbusAppmenu::HistoryItem> DbusAppmenu::HistoryItemForTab(
   return item;
 }
 
-void DbusAppmenu::AddHistoryItemToMenu(std::unique_ptr<HistoryItem> item,
-                                       ui::SimpleMenuModel* menu,
-                                       int index) {
+void DbusAppmenu::AddHistoryItemToMenu(
+    std::unique_ptr<HistoryItem> item,
+    ui::SimpleMenuModel* menu,
+    int index,
+    base::CancelableTaskTracker& favicon_tracker) {
   std::u16string title = item->title;
   std::string url_string = item->url.possibly_invalid_spec();
 
@@ -345,8 +356,38 @@ void DbusAppmenu::AddHistoryItemToMenu(std::unique_ptr<HistoryItem> item,
   gfx::ElideString(title, kMaximumMenuWidthInChars, &title);
 
   int command_id = NextCommandId();
-  menu->InsertItemAt(index, command_id, title);
+  menu->InsertItemAt(index, command_id, ui::EscapeMenuLabelAmpersands(title));
+
+  // Request only from local storage to avoid leaking user data.
+  favicon::FaviconService* favicon_service =
+      FaviconServiceFactory::GetForProfile(profile_,
+                                           ServiceAccessType::EXPLICIT_ACCESS);
+  if (favicon_service) {
+    favicon_service->GetFaviconImageForPageURL(
+        item->url,
+        base::BindOnce(&DbusAppmenu::OnFaviconDataAvailable,
+                       weak_ptr_factory_.GetWeakPtr(), command_id, menu),
+        &favicon_tracker);
+  }
+
   history_items_[command_id] = std::move(item);
+}
+
+void DbusAppmenu::OnFaviconDataAvailable(
+    int command_id,
+    ui::SimpleMenuModel* menu,
+    const favicon_base::FaviconImageResult& image_result) {
+  if (image_result.image.IsEmpty()) {
+    return;
+  }
+  std::optional<size_t> index = menu->GetIndexOfCommandId(command_id);
+  if (!index) {
+    return;
+  }
+  menu->SetIcon(*index, ui::ImageModel::FromImage(image_result.image));
+  if (menu_service_) {
+    menu_service_->MenuItemsPropertiesUpdated({{menu, *index}});
+  }
 }
 
 void DbusAppmenu::AddEntryToHistoryMenu(
@@ -369,7 +410,8 @@ void DbusAppmenu::AddEntryToHistoryMenu(
   int subindex = 2;
   for (const auto& tab : tabs) {
     std::unique_ptr<HistoryItem> tab_item = HistoryItemForTab(*tab);
-    AddHistoryItemToMenu(std::move(tab_item), parent_menu.get(), subindex++);
+    AddHistoryItemToMenu(std::move(tab_item), parent_menu.get(), subindex++,
+                         recently_closed_favicon_tracker_);
   }
 
   history_items_[command] = std::move(item);
@@ -385,6 +427,7 @@ void DbusAppmenu::GetTopSitesData() {
 
 void DbusAppmenu::OnTopSitesReceived(
     const history::MostVisitedURLList& visited_list) {
+  most_visited_favicon_tracker_.TryCancelAll();
   int index = ClearHistoryMenuSection(kTagMostVisited);
 
   for (size_t i = 0; i < visited_list.size() && i < kMostVisitedCount; ++i) {
@@ -397,7 +440,8 @@ void DbusAppmenu::OnTopSitesReceived(
     item->title = visited.title;
     item->url = visited.url;
 
-    AddHistoryItemToMenu(std::move(item), history_menu_, index++);
+    AddHistoryItemToMenu(std::move(item), history_menu_, index++,
+                         most_visited_favicon_tracker_);
   }
 
   if (menu_service_) {
@@ -431,7 +475,8 @@ void DbusAppmenu::RebuildProfilesMenu() {
 
     int command = NextCommandId();
     profile_commands_[command] = i;
-    profiles_menu_->InsertCheckItemAt(i, command, title);
+    profiles_menu_->InsertCheckItemAt(i, command,
+                                      ui::EscapeMenuLabelAmpersands(title));
   }
 
   if (menu_service_) {
@@ -505,6 +550,7 @@ void DbusAppmenu::TabRestoreServiceChanged(
     sessions::TabRestoreService* service) {
   const sessions::TabRestoreService::Entries& entries = service->entries();
 
+  recently_closed_favicon_tracker_.TryCancelAll();
   int index = ClearHistoryMenuSection(kTagRecentlyClosed);
   // Delay destruction of old submenu models until after `menu_service_` is
   // updated to prevent `DbusMenu::MenuItem` from holding dangling pointers.
@@ -538,7 +584,8 @@ void DbusAppmenu::TabRestoreServiceChanged(
       case sessions::tab_restore::Type::TAB: {
         sessions::tab_restore::Tab* tab =
             static_cast<sessions::tab_restore::Tab*>(entry);
-        AddHistoryItemToMenu(HistoryItemForTab(*tab), history_menu_, index);
+        AddHistoryItemToMenu(HistoryItemForTab(*tab), history_menu_, index,
+                             recently_closed_favicon_tracker_);
         ++index;
         ++added_count;
         break;
@@ -560,7 +607,8 @@ void DbusAppmenu::TabRestoreServiceChanged(
           title = l10n_util::GetPluralStringFUTF16(IDS_RECENTLY_CLOSED_GROUP,
                                                    tabs.size());
           title = base::ReplaceStringPlaceholders(
-              title, group->visual_data.title(), nullptr);
+              title, ui::EscapeMenuLabelAmpersands(group->visual_data.title()),
+              nullptr);
         }
 
         AddEntryToHistoryMenu(group->id, title, index, tabs,

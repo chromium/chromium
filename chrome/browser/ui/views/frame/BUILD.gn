@@ -2342,6 +2342,22 @@ source_set("browser_tests") {
       "//ui/views",
     ]
 
+    if (use_dbus) {
+      sources += [ "dbus_appmenu_browsertest.cc" ]
+      deps += [
+        ":dbus_appmenu",
+        "//chrome/browser:browser_process",
+        "//chrome/browser/favicon",
+        "//chrome/browser/profiles:profile",
+        "//chrome/browser/profiles:profile_manager",
+        "//components/dbus/menu",
+        "//components/favicon/core",
+        "//components/history/core/browser",
+        "//components/keyed_service/core",
+        "//ui/gfx:test_support",
+      ]
+    }
+
     if (ozone_platform_x11) {
       sources += [ "browser_native_widget_aura_linux_browsertest.cc" ]
       deps += [
@@ -2630,6 +2646,7 @@ if (is_linux) {
         "//chrome/app:command_ids",
         "//chrome/app:generated_resources",
         "//chrome/browser:browser_process",
+        "//chrome/browser/favicon",
         "//chrome/browser/feedback:feedback_impl",
         "//chrome/browser/history",
         "//chrome/browser/profiles:profile",
@@ -2641,7 +2658,10 @@ if (is_linux) {
         "//chrome/browser/ui/profiles",
         "//chrome/browser/ui/views/frame:browser_view_header",
         "//components/bookmarks/common",
+        "//components/favicon/core",
+        "//components/favicon_base",
         "//components/history/core/browser",
+        "//components/keyed_service/core",
         "//components/prefs",
         "//components/sessions",
         "//components/strings:components_strings",
