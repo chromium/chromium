@@ -2188,7 +2188,9 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                 IntentHandler.createLoadUrlParamsForIntent(
                         assumeNonNull(url), intent, mIntentHandlingTimeMs);
 
-        if (IntentHandler.isIntentForMhtmlFileOrContent(intent)
+        if ((ChromeFeatureList.sClankStartupTabOptimizations.isEnabled()
+                        ? IntentHandler.isIntentForMhtmlFileOrContent(intent, url)
+                        : IntentHandler.isIntentForMhtmlFileOrContent(intent))
                 && tabOpenType == TabOpenType.OPEN_NEW_TAB
                 && loadUrlParams.getReferrer() == null
                 && loadUrlParams.getVerbatimHeaders() == null) {
@@ -2438,7 +2440,9 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
         // 1. Set intent tabId and url for each iteration.
         IntentHandler.setTabId(intent, tabId);
         intent.setData(Uri.parse(url));
-        assert !IntentHandler.isIntentForMhtmlFileOrContent(intent)
+        assert !(ChromeFeatureList.sClankStartupTabOptimizations.isEnabled()
+                        ? IntentHandler.isIntentForMhtmlFileOrContent(intent, url)
+                        : IntentHandler.isIntentForMhtmlFileOrContent(intent))
                 : "Attempt to drop a TabGroup/MultiSelected tabs with a MHTML tab";
 
         // 2. Create LoadUrlParams for the given URL.

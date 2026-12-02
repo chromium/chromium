@@ -608,7 +608,10 @@ public class IntentHandler {
         String appId = IntentUtils.safeGetStringExtra(intent, Browser.EXTRA_APPLICATION_ID);
         @ExternalAppId int externalId = ExternalAppId.OTHER;
         if (appId == null) {
-            String url = getUrlFromIntent(intent);
+            String url =
+                    ChromeFeatureList.sClankStartupTabOptimizations.isEnabled()
+                            ? getTargetUrlFromIntent(intent)
+                            : getUrlFromIntent(intent);
             String referrer = getReferrerUrl(intent);
             if (url != null && url.startsWith(TWITTER_LINK_PREFIX)) {
                 externalId = ExternalAppId.TWITTER;
@@ -1530,7 +1533,15 @@ public class IntentHandler {
      */
     @VisibleForTesting
     static boolean isIntentForMhtmlFileOrContent(Intent intent) {
-        String url = getUrlFromIntent(intent);
+        return isIntentForMhtmlFileOrContent(intent, getUrlFromIntent(intent));
+    }
+
+    /**
+     * @param intent An Intent to be checked.
+     * @param url The URL already extracted from the intent, or null.
+     * @return Whether the intent has a file:// or content:// URL with MHTML MIME type.
+     */
+    static boolean isIntentForMhtmlFileOrContent(Intent intent, @Nullable String url) {
         if (url == null) return false;
         String scheme = ExternalNavigationHandler.getSanitizedUrlScheme(url);
         boolean isContentUriScheme = TextUtils.equals(scheme, UrlConstants.CONTENT_SCHEME);

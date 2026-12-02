@@ -13,6 +13,8 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import static org.chromium.chrome.browser.url_constants.UrlConstantResolver.getOriginalNativeNtpUrl;
@@ -21,6 +23,7 @@ import android.app.Activity;
 import android.app.ActivityOptions;
 import android.app.KeyguardManager;
 import android.content.ComponentName;
+import android.content.ContentProvider;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
@@ -46,6 +49,7 @@ import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
+import org.robolectric.shadows.ShadowContentResolver;
 import org.robolectric.shadows.ShadowDisplayManager;
 import org.robolectric.shadows.ShadowKeyguardManager;
 import org.robolectric.shadows.ShadowPowerManager;
@@ -55,6 +59,7 @@ import org.chromium.base.IntentUtils;
 import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Feature;
+import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.IntentHandler.ExternalAppId;
@@ -216,6 +221,7 @@ public class IntentHandlerRobolectricTest {
 
     @Mock IntentHandler.Natives mNativeMock;
     @Mock ExternalIntentUrlChecker.Natives mExternalIntentUrlCheckerNativeMock;
+    @Mock private ContentProvider mContentProvider;
 
     private ShadowPowerManager mShadowPowerManager;
     private ShadowKeyguardManager mShadowKeyguardManager;
@@ -471,6 +477,26 @@ public class IntentHandlerRobolectricTest {
     public void testIsIntentForMhtmlFileOrContent() {
         checkIntentForMhtmlFileOrContent(INTENT_URLS_AND_TYPES_FOR_MHTML, true);
         checkIntentForMhtmlFileOrContent(INTENT_URLS_AND_TYPES_NOT_FOR_MHTML, false);
+    }
+
+    @Test
+    @Feature({"Android-AppBase"})
+    public void testIsIntentForMhtmlFileOrContent_WithPreResolvedUrl() {
+        ShadowContentResolver.registerProviderInternal("com.example.mhtml", mContentProvider);
+
+        Intent intent = new Intent(Intent.ACTION_VIEW);
+        intent.setDataAndType(
+                Uri.parse("content://com.example.mhtml/archive"), "multipart/related");
+
+        assertTrue(
+                IntentHandler.isIntentForMhtmlFileOrContent(
+                        intent, "content://com.example.mhtml/archive"));
+        assertFalse(IntentHandler.isIntentForMhtmlFileOrContent(intent, null));
+        assertFalse(
+                IntentHandler.isIntentForMhtmlFileOrContent(
+                        intent,
+                        "chrome-native://pdf/link?url=content://com.example.mhtml/archive"));
+        verify(mContentProvider, never()).getType(any());
     }
 
     @Test
@@ -875,6 +901,35 @@ public class IntentHandlerRobolectricTest {
         assertEquals(
                 ExternalAppId.SAMSUNG_LAUNCHER,
                 IntentHandler.determineExternalIntentSource(intent, activity));
+    }
+
+    @Test
+    @Feature({"Android-AppBase"})
+    @EnableFeatures(ChromeFeatureList.CLANK_STARTUP_TAB_OPTIMIZATIONS)
+    public void testDetermineExternalIntentSource_ContentUriDoesNotQueryContentResolver() {
+        ShadowContentResolver.registerProviderInternal("com.example.pdf", mContentProvider);
+
+        Intent intent = new Intent(Intent.ACTION_VIEW);
+        intent.setData(Uri.parse("content://com.example.pdf/document.pdf"));
+
+        assertEquals(
+                ExternalAppId.OTHER, IntentHandler.determineExternalIntentSource(intent, null));
+        verify(mContentProvider, never()).getType(any());
+    }
+
+    @Test
+    @Feature({"Android-AppBase"})
+    @DisableFeatures(ChromeFeatureList.CLANK_STARTUP_TAB_OPTIMIZATIONS)
+    public void
+            testDetermineExternalIntentSource_ContentUriQueriesContentResolverWhenFlagDisabled() {
+        ShadowContentResolver.registerProviderInternal("com.example.pdf", mContentProvider);
+
+        Intent intent = new Intent(Intent.ACTION_VIEW);
+        intent.setData(Uri.parse("content://com.example.pdf/document.pdf"));
+
+        assertEquals(
+                ExternalAppId.OTHER, IntentHandler.determineExternalIntentSource(intent, null));
+        verify(mContentProvider).getType(any());
     }
 
     @Test
