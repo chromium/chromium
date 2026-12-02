@@ -8,12 +8,12 @@
 #include <tuple>
 #include <utility>
 
-#include "base/cancelable_callback.h"
 #include "base/check.h"
 #include "base/check_deref.h"
 #include "base/functional/bind.h"
 #include "base/functional/function_ref.h"
 #include "base/location.h"
+#include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
 #include "base/scoped_observation.h"
@@ -95,26 +95,16 @@ class NavigationWaiter : public content::WebContentsObserver,
                    base::OnceCallback<void(const std::string&)> callback)
       : callback_(std::move(callback)) {
     content::WebContents* web_contents = browser->GetActiveWebContents();
-    if (!web_contents) {
-      // If no WebContents is present, we'll continue to triaging without a url.
-      // This is more restrictive and will likely result in the browser window
-      // being closed.
-      // One known case of this is a picture-in-picture browser.
-      LOG(WARNING) << "New browser without WebContents detected.";
-      RunCallback(std::string());
-      return;
-    }
-
-    if (web_contents->GetVisibleURL().is_empty()) {
-      LOG(WARNING)
-          << "New browser with empty url detected, Waiting for navigation.";
-      Observe(web_contents);
-      // Observe the browser's widget visibility changes if someone wants to
-      // show it in between.
-      widget_observation_.Observe(
-          views::Widget::GetWidgetForNativeWindow(browser->GetNativeWindow()));
-    } else {
-      RunCallback(web_contents->GetVisibleURL().spec());
+    CHECK(web_contents);
+    CHECK(web_contents->GetVisibleURL().is_empty());
+    LOG(WARNING)
+        << "New browser with empty url detected, Waiting for navigation.";
+    Observe(web_contents);
+    // Observe the browser's widget visibility changes if someone wants to
+    // show it in between.
+    if (views::Widget* widget = views::Widget::GetWidgetForNativeWindow(
+            browser->GetNativeWindow())) {
+      widget_observation_.Observe(widget);
     }
   }
 
@@ -128,14 +118,17 @@ class NavigationWaiter : public content::WebContentsObserver,
   }
 
   void RunCallback(std::string url) {
-    // The callback should be called only once.
-    if (callback_.is_null()) {
-      return;
-    }
-    pending_callback_.Reset(
-        base::BindOnce(std::move(callback_), std::move(url)));
+    // Stop observing, so that the callback is scheduled only once.
+    Observe(nullptr);
+    widget_observation_.Reset();
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE, pending_callback_.callback());
+        FROM_HERE,
+        base::BindOnce(&NavigationWaiter::Finish,
+                       weak_ptr_factory_.GetWeakPtr(), std::move(url)));
+  }
+
+  void Finish(const std::string& url) {
+    std::move(callback_).Run(url);  // Deletes `this`.
   }
 
   // views::WidgetObserver:
@@ -157,7 +150,7 @@ class NavigationWaiter : public content::WebContentsObserver,
   base::ScopedObservation<views::Widget, WidgetObserver> widget_observation_{
       this};
   base::OnceCallback<void(const std::string&)> callback_;
-  base::CancelableOnceClosure pending_callback_;
+  base::WeakPtrFactory<NavigationWaiter> weak_ptr_factory_{this};
 };
 
 KioskBrowserWindowHandler::KioskBrowserWindowHandler(
@@ -185,7 +178,7 @@ KioskBrowserWindowHandler::KioskBrowserWindowHandler(
 
 KioskBrowserWindowHandler::~KioskBrowserWindowHandler() = default;
 
-bool KioskBrowserWindowHandler::TriageNewSettingsBrowserWindow(
+void KioskBrowserWindowHandler::TriageNewSettingsBrowserWindow(
     ash::BrowserDelegate* browser,
     const std::string& url) {
   url_waiters_.erase(browser);
@@ -199,7 +192,7 @@ bool KioskBrowserWindowHandler::TriageNewSettingsBrowserWindow(
                                   KioskBrowserWindowType::kSettingsPage);
     HandleNewSettingsWindow(browser, url_string);
     on_browser_window_added_callback_.Run(/*is_closing=*/false);
-    return WINDOW_ALLOWED;
+    return;
   }
 
   base::UmaHistogramEnumeration(kKioskNewBrowserWindowHistogram,
@@ -208,7 +201,6 @@ bool KioskBrowserWindowHandler::TriageNewSettingsBrowserWindow(
                << ", url=" << url_string;
   CloseBrowserAndSetTimer(browser);
   on_browser_window_added_callback_.Run(/*is_closing=*/true);
-  return !WINDOW_ALLOWED;
 }
 
 bool KioskBrowserWindowHandler::PreTriageNewBrowserWindowWithoutUrl(
@@ -322,18 +314,29 @@ void KioskBrowserWindowHandler::OnCompleteBrowserAdded(
   // Hide the window until it is triaged.
   browser->GetWindow().Hide();
 
-  // At this point the URL being opened might still be unknown.
+  content::WebContents* web_contents = browser->GetActiveWebContents();
+  if (!web_contents) {
+    // If no WebContents is present, we'll continue to triaging without a url.
+    // This is more restrictive and will likely result in the browser window
+    // being closed.
+    // One known case of this is a picture-in-picture browser.
+    LOG(WARNING) << "New browser without WebContents detected.";
+    TriageNewSettingsBrowserWindow(browser, std::string());
+    return;
+  }
+
+  if (!web_contents->GetVisibleURL().is_empty()) {
+    TriageNewSettingsBrowserWindow(browser,
+                                   web_contents->GetVisibleURL().spec());
+    return;
+  }
+
+  // At this point the URL being opened is still unknown.
   // This URL is required for our triaging, so we'll wait for it.
   url_waiters_[browser] = std::make_unique<NavigationWaiter>(
       browser, base::BindOnce(
-                   &KioskBrowserWindowHandler::OnBrowserNavigationWatchEnded,
+                   &KioskBrowserWindowHandler::TriageNewSettingsBrowserWindow,
                    weak_ptr_factory_.GetWeakPtr(), base::Unretained(browser)));
-}
-
-void KioskBrowserWindowHandler::OnBrowserNavigationWatchEnded(
-    ash::BrowserDelegate* browser,
-    const std::string& url) {
-  TriageNewSettingsBrowserWindow(browser, url);
 }
 
 void KioskBrowserWindowHandler::OnBrowserClosed(ash::BrowserDelegate* browser) {

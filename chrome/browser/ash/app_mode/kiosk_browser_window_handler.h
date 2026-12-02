@@ -79,24 +79,17 @@ class KioskBrowserWindowHandler : public ash::BrowserController::Observer {
  private:
   void OnCompleteBrowserAdded(ash::BrowserDelegate* browser);
 
-  // Signals the end of the navigation monitoring phase.
-  // Invoked in one of the two scenarios:
-  // 1. The browser navigation has successfully started.
-  // 2. An unexpected event changed the window visibility (e.g. new tab being
-  // opened).
-  void OnBrowserNavigationWatchEnded(ash::BrowserDelegate* browser,
-                                     const std::string& url = std::string());
   // Returns true if the browser window is allowed to be opened in kiosk mode
   // independent of the navigation URL with no need to wait for navigation to
   // happen.
   bool PreTriageNewBrowserWindowWithoutUrl(ash::BrowserDelegate* browser);
-  // Returns true if it's a valid settings window and closes the browser window
-  // otherwise.
+  // Allows the window if it's a valid settings window and closes the browser
+  // window otherwise.
   // Once the navigation has started or is considered not necessary to wait for,
   // triage the settings browser window, since all other cases have been triaged
   // in scope of `PreTriageNewBrowserWindowWithoutUrl`.
-  bool TriageNewSettingsBrowserWindow(ash::BrowserDelegate* browser,
-                                      const std::string& url = std::string());
+  void TriageNewSettingsBrowserWindow(ash::BrowserDelegate* browser,
+                                      const std::string& url);
   void HandleNewSettingsWindow(ash::BrowserDelegate* browser,
                                const std::string& url_string);
 
