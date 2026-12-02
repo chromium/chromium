@@ -748,11 +748,7 @@ public class SearchActivity extends AsyncInitializationActivity
 
     @VisibleForTesting
     /* package */ ViewGroup createContentView() {
-        var contentView =
-                (ViewGroup) getLayoutInflater().inflate(R.layout.search_activity, null, false);
-        contentView.setOnClickListener(
-                v -> finish(TerminationReason.TAP_OUTSIDE, /* loadUrlParams= */ null));
-        return contentView;
+        return (ViewGroup) getLayoutInflater().inflate(R.layout.search_activity, null, false);
     }
 
     /**

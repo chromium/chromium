@@ -737,15 +737,15 @@ public class SearchActivityUnitTest {
     }
 
     @Test
-    public void cancelSearch_onTapOutside() {
+    public void tapOutside_doesNotCancelSearch() {
         mActivity.handleNewIntent(new Intent(), false);
 
         assertFalse(mActivity.isFinishing());
         assertFalse(mActivity.isActivityFinishingOrDestroyed());
         var view = mActivity.createContentView();
         view.performClick();
-        assertTrue(mActivity.isActivityFinishingOrDestroyed());
-        assertTrue(mActivity.isFinishing());
+        assertFalse(mActivity.isActivityFinishingOrDestroyed());
+        assertFalse(mActivity.isFinishing());
     }
 
     @Test
