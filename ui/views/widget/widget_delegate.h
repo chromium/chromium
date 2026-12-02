@@ -29,7 +29,6 @@ class AutoPipSettingView;
 class DesktopMediaPickerDialogView;
 class DigitalIdentityMultiStepDialogDelegate;
 class ExtensionsMenuCoordinator;
-class ExternalProtocolNoHandlersTelSchemeDialog;
 class ForceInstalledDeprecatedAppsDialogView;
 class ForceInstalledPreinstalledDeprecatedAppDialogView;
 class HoverDetectionBubbleView;
@@ -42,8 +41,6 @@ class MessageBoxDialog;
 class OverlayWindowWidgetDelegate;
 class ParentAccessView;
 class PresentationReceiverWindowView;
-class PrivacySandboxDialog;
-class ProcessSharingInfobarDelegate;
 class ProfilePickerView;
 class SSLClientCertificateSelector;
 class ScheduledRebootDialog;
@@ -51,7 +48,6 @@ class ScreenCaptureNotificationUIViews;
 class SearchEngineChoiceDialog;
 class ShareThisTabDialogView;
 class SigninViewControllerDelegateViews;
-class SimpleWebViewDialog;
 class TabModalConfirmDialogViews;
 class TestBaseWidgetDelegate;
 class UpdateRecommendedMessageBox;
@@ -59,7 +55,6 @@ class ViewTracker;
 class WebDialogBrowserTest;
 FORWARD_DECLARE_TEST(AcceleratorCommandsFullscreenBrowserTest,
                      ToggleFullscreen);
-FORWARD_DECLARE_TEST(TabStripScrollContainerTest, AnchoredWidgetHidesOnScroll);
 
 #if !BUILDFLAG(IS_CHROMEOS)
 class DownloadBubbleContentsViewTest;
@@ -69,14 +64,12 @@ class DownloadToolbarUIController;
 
 namespace arc {
 class ArcTaskWindowBuilder;
-class ArcVmDataMigrationConfirmationDialog;
 }  // namespace arc
 
 namespace ash {
 class ActiveSessionAuthControllerImpl;
 class AmbientWidgetDelegate;
 class AppListView;
-class AssistantWebContainerView;
 class AuthDialogContentsViewPixelTest;
 class AuthDialogContentsViewTest;
 class BootingAnimationController;
@@ -176,10 +169,6 @@ namespace extensions {
 class WebFileHandlersPermissionHandler;
 }
 
-namespace eye_dropper {
-class EyeDropperView;
-}
-
 namespace gfx {
 class Rect;
 }
@@ -233,12 +222,7 @@ FORWARD_DECLARE_TEST(DesktopWidgetTest, LockPaintAsActiveAndCloseParent);
 
 namespace web_app {
 class IsolatedWebAppInstallerViewController;
-class SubAppsInstallDialogController;
 }  // namespace web_app
-
-namespace webid {
-class TestAccountSelectionView;
-}  // namespace webid
 
 namespace views {
 
@@ -363,7 +347,6 @@ class VIEWS_EXPORT WidgetDelegate {
     friend class ::DownloadToolbarUIController;
 #endif
     friend class ::ExtensionsMenuCoordinator;
-    friend class ::ExternalProtocolNoHandlersTelSchemeDialog;
     friend class ::ForceInstalledDeprecatedAppsDialogView;
     friend class ::ForceInstalledPreinstalledDeprecatedAppDialogView;
     friend class ::HoverDetectionBubbleView;
@@ -372,8 +355,6 @@ class VIEWS_EXPORT WidgetDelegate {
     friend class ::MessageBoxDialog;
     friend class ::OverlayWindowWidgetDelegate;
     friend class ::ParentAccessView;
-    friend class ::PrivacySandboxDialog;
-    friend class ::ProcessSharingInfobarDelegate;
     friend class ::ProfilePickerView;
     friend class ::ScheduledRebootDialog;
     friend class ::SearchEngineChoiceDialog;
@@ -381,10 +362,7 @@ class VIEWS_EXPORT WidgetDelegate {
     friend class ::TestBaseWidgetDelegate;
     friend class ::UpdateRecommendedMessageBox;
     friend class ::WebDialogBrowserTest;
-    FRIEND_TEST_ALL_PREFIXES(::TabStripScrollContainerTest,
-                             AnchoredWidgetHidesOnScroll);
     friend class ::arc::ArcTaskWindowBuilder;
-    friend class ::arc::ArcVmDataMigrationConfirmationDialog;
     friend class ::ash::ActiveSessionAuthControllerImpl;
     friend class ::ash::AmbientWidgetDelegate;
     friend class ::ash::AuthDialogContentsViewPixelTest;
@@ -406,7 +384,6 @@ class VIEWS_EXPORT WidgetDelegate {
     friend class ::ash::ShelfNavigationWidgetDelegate;
     friend class ::ash::ShelfWidgetDelegateView;
     friend class ::ash::ShellTest;
-    friend class ::SimpleWebViewDialog;
     friend class ::ash::StatusAreaWidgetDelegate;
     friend class ::ash::StuckWidgetDelegate;
     friend class ::ash::SystemUIComponentsStyleViewerView;
@@ -423,7 +400,6 @@ class VIEWS_EXPORT WidgetDelegate {
     friend class FocusTraversalTest;
     FRIEND_TEST_ALL_PREFIXES(BubbleUmaLoggerTest, LogMetricFromDelegate);
     friend class ::web_app::IsolatedWebAppInstallerViewController;
-    friend class ::web_app::SubAppsInstallDialogController;
 
     OwnedByWidgetPassKey() = default;
   };
@@ -934,7 +910,6 @@ class VIEWS_EXPORT WidgetDelegateView : public WidgetDelegate, public View {
   FRIEND_TEST_ALL_PREFIXES(::AcceleratorCommandsFullscreenBrowserTest,
                            ToggleFullscreen);
   friend class ::ash::AppListView;
-  friend class ::ash::AssistantWebContainerView;
   friend class ::ash::ClientControlledStateTestWidgetDelegate;
   friend class ::ash::ConnectionErrorDialogDelegateView;
   friend class ::ash::DeskButtonWidgetDelegateView;
@@ -973,7 +948,6 @@ class VIEWS_EXPORT WidgetDelegateView : public WidgetDelegate, public View {
   friend class ::ash::sharesheet::TestWidgetDelegate;
   friend class ::ash::shell::ToplevelWindow;
   friend class ::autofill::PopupBaseView;
-  friend class ::eye_dropper::EyeDropperView;
   friend class ::message_center::MessagePopupView;
   friend class ::native_app_window::NativeAppWindowViews;
   friend class ::ui::ime::CandidateViewTest;
@@ -983,7 +957,6 @@ class VIEWS_EXPORT WidgetDelegateView : public WidgetDelegate, public View {
                            FocusManagerUpdatedDuringDestruction);
   friend class test::GetNativeThemeFromDestructorView;
   friend class test::TestingWidgetDelegateView;
-  friend class webid::TestAccountSelectionView;
   FRIEND_TEST_ALL_PREFIXES(test::WidgetOwnsNativeWidgetTest,
                            WidgetDelegateView);
 
