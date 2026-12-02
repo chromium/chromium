@@ -328,32 +328,25 @@ class ChromeAimEligibilityServiceBrowserTest
     AimEligibilityTestBase::TearDownOnMainThread();
   }
 
-
-
   base::test::ScopedFeatureList feature_list_;
   std::unique_ptr<ScopedBrowserLocale> scoped_browser_locale_;
 };
 
-INSTANTIATE_TEST_SUITE_P(,
-                         ChromeAimEligibilityServiceBrowserTest,
-                         ::testing::Combine(
-                             // Values for the locale.
-                             ::testing::Values("en-US", "es-MX"),
-                             // Values for the country.
-                             ::testing::Values("us", "ca"),
-                             // Values for server eligibility enabled.
-                             ::testing::Values(true, false),
-                             // Values for allowed by policy.
-                             ::testing::Values(true, false),
-                             // Values for Google DSE.
-                             ::testing::Values(true, false),
-                             // Values for server response eligibility.
-                             ::testing::Values(true, false),
-                             // Values for Pdf server response eligibility.
-                             ::testing::Values(true, false)));
+// Full 128-case eligibility matrix is covered by
+// `ChromeAimEligibilityServiceTest.ComprehensiveEligibilityTest` in
+// `chrome_aim_eligibility_service_unittest.cc`. Keep a representative browser
+// smoke subset here to verify end-to-end profile/factory/browser-process
+// wiring.
+INSTANTIATE_TEST_SUITE_P(
+    ,
+    ChromeAimEligibilityServiceBrowserTest,
+    ::testing::Values(
+        // Eligible Google DSE with en-US / us, policy allowed, server enabled.
+        std::make_tuple("en-US", "us", true, true, true, true, true),
+        // Non-Google DSE with es-MX / ca, policy disallowed, server disabled.
+        std::make_tuple("es-MX", "ca", false, false, false, false, false)));
 
-#if BUILDFLAG(IS_CHROMEOS) || \
-    (BUILDFLAG(IS_WIN) && defined(ADDRESS_SANITIZER))
+#if BUILDFLAG(IS_CHROMEOS) || (BUILDFLAG(IS_WIN) && defined(ADDRESS_SANITIZER))
 // TODO(crbug.com/488467253): Fix and re-enable this test on CrOS and win-asan.
 #define MAYBE_ComprehensiveEligibilityTest DISABLED_ComprehensiveEligibilityTest
 #else
@@ -706,8 +699,7 @@ class ChromeAimEligibilityServiceStartupRequestBrowserTest
   void SetUp() override {
     feature_list_.InitWithFeatures(
         // Enabled features.
-        {omnibox::kAimEnabled,
-         omnibox::kAimServerEligibilityEnabled,
+        {omnibox::kAimEnabled, omnibox::kAimServerEligibilityEnabled,
          omnibox::kAimServerRequestOnStartupEnabled,
          omnibox::kAimStartupRequestDelayedUntilNetworkAvailableEnabled},
         // Disabled features.
@@ -1034,8 +1026,7 @@ class ChromeAimEligibilityServiceRetryRequestBrowserTest
   void SetUp() override {
     feature_list_.InitWithFeatures(
         // Enabled features.
-        {omnibox::kAimEnabled,
-         omnibox::kAimServerEligibilityEnabled,
+        {omnibox::kAimEnabled, omnibox::kAimServerEligibilityEnabled,
          omnibox::kAimServerRequestOnStartupEnabled,
          omnibox::kAimServerEligibilityCustomRetryPolicyEnabled},
         // Disabled features.
@@ -1156,8 +1147,7 @@ class ChromeAimEligibilityServiceCacheBrowserTest
   void SetUp() override {
     feature_list_.InitWithFeatures(
         // Enabled features.
-        {omnibox::kAimEnabled,
-         omnibox::kAimServerEligibilityEnabled,
+        {omnibox::kAimEnabled, omnibox::kAimServerEligibilityEnabled,
          omnibox::kAimServerRequestOnStartupEnabled},
         // Disabled features.
         {contextual_tasks::kContextualTasks});
