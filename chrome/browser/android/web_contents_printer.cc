@@ -24,7 +24,7 @@
 #include "printing/units.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
-#include "chrome/android/chrome_jni_headers/WebContentsPrinter_jni.h"
+#include "chrome/browser/printing/android/jni_headers/WebContentsPrinter_jni.h"
 
 using base::android::ScopedJavaLocalRef;
 

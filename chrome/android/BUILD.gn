@@ -936,9 +936,9 @@ if (_is_default_toolchain) {
         "java/src/org/chromium/chrome/browser/printing/PrintHelper.java",
         "java/src/org/chromium/chrome/browser/printing/PrintingDelegateImpl.java",
         "java/src/org/chromium/chrome/browser/printing/TabPrinter.java",
-        "java/src/org/chromium/chrome/browser/printing/WebContentsPrinter.java",
       ]
       deps += [
+        "//chrome/browser/printing/android:impl_java",
         "//components/thin_webview/internal:internal_java",
         "//printing:printing_java",
       ]
@@ -1353,7 +1353,10 @@ if (_is_default_toolchain) {
     }
 
     if (enable_printing) {
-      deps += [ "//printing:printing_junit_tests" ]
+      deps += [
+        "//chrome/browser/printing/android:junit",
+        "//printing:printing_junit_tests",
+      ]
     }
   }
 
@@ -2979,10 +2982,8 @@ if (_is_default_toolchain) {
     ]
 
     if (enable_printing) {
-      sources += [
-        "java/src/org/chromium/chrome/browser/printing/TabPrinter.java",
-        "java/src/org/chromium/chrome/browser/printing/WebContentsPrinter.java",
-      ]
+      sources +=
+          [ "java/src/org/chromium/chrome/browser/printing/TabPrinter.java" ]
     }
 
     if (enable_screen_capture) {

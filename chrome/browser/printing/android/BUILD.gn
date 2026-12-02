@@ -3,6 +3,8 @@
 # found in the LICENSE file.
 
 import("//build/config/android/rules.gni")
+import("//printing/buildflags/buildflags.gni")
+import("//third_party/jni_zero/jni_zero.gni")
 
 # Printing interfaces that are available whether or not printing is built.
 android_library("java") {
@@ -15,4 +17,40 @@ android_library("java") {
     "//chrome/browser/tab:java",
     "//components/prefs/android:java",
   ]
+}
+
+if (enable_printing) {
+  android_library("impl_java") {
+    resources_package = "org.chromium.chrome.browser.printing"
+    srcjar_deps = [ ":jni_headers" ]
+    sources = [
+      "java/src/org/chromium/chrome/browser/printing/WebContentsPrinter.java",
+    ]
+    deps = [
+      "//base:base_java",
+      "//build/android:build_java",
+      "//chrome/browser/ui/android/strings:ui_strings_grd",
+      "//content/public/android:content_java",
+      "//printing:printing_java",
+      "//third_party/jni_zero:jni_zero_java",
+      "//url:url_java",
+    ]
+  }
+
+  generate_jni("jni_headers") {
+    sources = [
+      "java/src/org/chromium/chrome/browser/printing/WebContentsPrinter.java",
+    ]
+  }
+
+  robolectric_library("junit") {
+    sources = [ "junit/src/org/chromium/chrome/browser/printing/WebContentsPrinterUnitTest.java" ]
+    deps = [
+      ":impl_java",
+      "//base:base_junit_test_support",
+      "//content/public/android:content_java",
+      "//third_party/junit",
+      "//third_party/mockito:mockito_java",
+    ]
+  }
 }

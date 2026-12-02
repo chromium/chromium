@@ -1141,6 +1141,7 @@ if (is_android) {
       sources += [ "web_contents_printer.cc" ]
       deps += [
         "//chrome/browser/printing",
+        "//chrome/browser/printing/android:jni_headers",
         "//components/printing/browser",
       ]
     }

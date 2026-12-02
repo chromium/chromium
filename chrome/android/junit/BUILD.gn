@@ -1830,13 +1830,6 @@ if (is_android) {
       "src/org/chromium/chrome/browser/webauthn/AuthenticatorIncognitoConfirmationBottomsheetTest.java",
     ]
 
-    if (enable_printing) {
-      sources += [
-        "src/org/chromium/chrome/browser/printing/TabPrinterUnitTest.java",
-        "src/org/chromium/chrome/browser/printing/WebContentsPrinterUnitTest.java",
-      ]
-    }
-
     deps = [
       ":chrome_junit_tests_helper",
       "//base:flagged_apis_java",
@@ -1866,6 +1859,12 @@ if (is_android) {
       "//ui/accessibility:ui_accessibility_test_support_java",
       "//ui/android:ui_android_features_java",
     ]
+
+    if (enable_printing) {
+      sources +=
+          [ "src/org/chromium/chrome/browser/printing/TabPrinterUnitTest.java" ]
+      deps += [ "//chrome/browser/printing/android:impl_java" ]
+    }
   }
 
   robolectric_library(
