@@ -48,6 +48,19 @@ class BaseSearchProvider : public AutocompleteProvider {
   BaseSearchProvider(const BaseSearchProvider&) = delete;
   BaseSearchProvider& operator=(const BaseSearchProvider&) = delete;
 
+  // Recorded in `Omnibox.SuggestDeletionUrl.ThirdPartyStatus` for non-Google
+  // search engines when a non-empty deletion URL is supplied.
+  // These values are persisted to logs. Entries should not be renumbered and
+  // numeric values should never be reused.
+  // LINT.IfChange(SuggestDeletionUrlThirdPartyStatus)
+  enum class SuggestDeletionUrlThirdPartyStatus {
+    kSameOrigin = 0,
+    kCrossOrigin = 1,
+    kInvalidOrNonHttp = 2,
+    kMaxValue = kInvalidOrNonHttp,
+  };
+  // LINT.ThenChange(//tools/metrics/histograms/metadata/omnibox/enums.xml:SuggestDeletionUrlThirdPartyStatus)
+
   // Returns whether |match| is flagged as a query that should be prefetched.
   static bool ShouldPrefetch(const AutocompleteMatch& match);
 
@@ -210,10 +223,13 @@ class BaseSearchProvider : public AutocompleteProvider {
                                       const TemplateURL& template_url,
                                       const SearchTermsData& search_terms_data);
 
-  // If the |deletion_url| is valid, then set |match.deletable| to true and
-  // save the |deletion_url| into the |match|'s additional info under
-  // the key |kDeletionUrlKey|.
+  // If `deletion_url` is non-empty and (when
+  // `omnibox::kOmniboxValidateDeletionUrl` is enabled) resolves to a valid
+  // HTTP(S) URL with the same origin as `template_url`'s search URL, sets
+  // `match->deletable` to true and saves the resolved URL into `match`'s
+  // additional info under `kDeletionUrlKey`.
   void SetDeletionURL(const std::string& deletion_url,
+                      const TemplateURL* template_url,
                       AutocompleteMatch* match);
 
   // Creates an `AutocompleteMatch` from `result` and `input` to search for the

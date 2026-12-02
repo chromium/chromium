@@ -831,6 +831,20 @@ chromium-metrics-reviews@google.com.
   </int>
 </enum>
 
+<!-- LINT.IfChange(SuggestDeletionUrlThirdPartyStatus) -->
+
+<enum name="SuggestDeletionUrlThirdPartyStatus">
+  <summary>
+    Validation status of a non-empty suggestion deletion URL supplied by a
+    third-party (non-Google) search engine.
+  </summary>
+  <int value="0" label="Same-origin HTTP(S)"/>
+  <int value="1" label="Cross-origin HTTP(S)"/>
+  <int value="2" label="Invalid or non-HTTP(S)"/>
+</enum>
+
+<!-- LINT.ThenChange(//components/omnibox/browser/base_search_provider.h:SuggestDeletionUrlThirdPartyStatus) -->
+
 <enum name="SuggestionPedalType">
   <summary>
     Type of pedal shown or selected in the omnibox suggestion list.

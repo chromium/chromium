@@ -1481,7 +1481,9 @@ AutocompleteMatch SearchProvider::NavigationToMatch(
   for (const int subtype : navigation.subtypes()) {
     match.subtypes.insert(SuggestSubtypeForNumber(subtype));
   }
-  BaseSearchProvider::SetDeletionURL(navigation.deletion_url(), &match);
+  BaseSearchProvider::SetDeletionURL(navigation.deletion_url(),
+                                     GetTemplateURL(navigation.from_keyword()),
+                                     &match);
   // First look for the user's input inside the formatted url as it would be
   // without trimming the scheme, so we can find matches at the beginning of the
   // scheme.

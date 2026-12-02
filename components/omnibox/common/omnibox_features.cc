@@ -505,6 +505,11 @@ BASE_FEATURE(kOmniboxMobileParityUpdateV2, ENABLED);
 // permission, rather than sending the precise coordinates tagged as coarse.
 BASE_FEATURE(kOmniboxXGeoFailClosedOnPreciseLeak, ENABLED);
 
+// Kill switch. If enabled, BaseSearchProvider::SetDeletionURL() validates that
+// the deletion URL is valid, uses HTTP or HTTPS, and is same-origin with the
+// suggesting TemplateURL's search URL.
+BASE_FEATURE(kOmniboxValidateDeletionUrl, ENABLED);
+
 // When the first suggestion is a url, the favicon is shown in the status view.
 BASE_FEATURE(kExactMatchFavicons, ENABLED);
 
