@@ -220,12 +220,17 @@ public class NtpCustomizationConfigManager {
     @VisibleForTesting
     void onBackgroundImageLoadedFromDisk(
             @Nullable Bitmap bitmap, @Nullable BackgroundImageInfo imageInfo) {
+        // Ignore stale completions from the async startup read if the background was reset or
+        // replaced before disk I/O finished.
+        if ((mBackgroundType != IMAGE_FROM_DISK && mBackgroundType != THEME_COLLECTION)
+                || mOriginalBitmap != null) {
+            return;
+        }
+
         if (bitmap == null) {
             // TODO(crbug.com/423579377): need to update the trailing icons in the NTP appearance
             // bottom sheet.
-            if (mBackgroundType != NtpBackgroundType.DEFAULT) {
-                onBackgroundInitializationFailed();
-            }
+            onBackgroundInitializationFailed();
             return;
         }
 

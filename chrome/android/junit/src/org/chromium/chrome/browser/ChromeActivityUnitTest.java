@@ -153,6 +153,7 @@ public class ChromeActivityUnitTest {
     @Mock ProfileManager.Natives mProfileManagerJni;
     @Mock private TabStateThemeResourceProvider mThemeResourceProvider;
     @Mock LayoutManagerImpl mLayoutManagerMock;
+    @Mock TabReparentingController mTabReparentingController;
     @Captor ArgumentCaptor<LoadUrlParams> mLoadUrlParamsCaptor;
 
     private final SettableMonotonicObservableSupplier<ReadAloudController>
@@ -164,6 +165,8 @@ public class ChromeActivityUnitTest {
         private boolean mAreTabModelsInitialized;
         private boolean mIsTablet;
         private boolean mIsFinishing;
+        private boolean mStubDoRecreateActivity;
+        private int mDoRecreateActivityCount;
         private @Nullable Intent mStartedActivityIntent;
         private @Nullable View mCurrentFocus;
         private @Nullable Resources mResources;
@@ -335,7 +338,16 @@ public class ChromeActivityUnitTest {
         }
 
         @Override
+        protected void recreateActivity() {
+            super.recreateActivity();
+        }
+
+        @Override
         protected boolean doRecreateActivity() {
+            mDoRecreateActivityCount++;
+            if (mStubDoRecreateActivity) {
+                return true;
+            }
             return super.doRecreateActivity();
         }
 
@@ -863,14 +875,28 @@ public class ChromeActivityUnitTest {
 
     @Test
     public void testDoRecreateActivity_SkipsPrepareWhenFinishing() {
-        TabReparentingController reparentingController = mock(TabReparentingController.class);
         TestChromeActivity chromeActivity = new TestChromeActivity();
-        chromeActivity.setTabReparentingControllerForTesting(reparentingController);
+        chromeActivity.setTabReparentingControllerForTesting(mTabReparentingController);
         chromeActivity.mIsFinishing = true;
 
         assertFalse(chromeActivity.doRecreateActivity());
         verify(mRootUiCoordinatorMock, never()).prepareUiState();
-        verify(reparentingController, never()).prepareTabsForReparenting(anyLong());
+        verify(mTabReparentingController, never()).prepareTabsForReparenting(anyLong());
+    }
+
+    @Test
+    public void testRecreateActivity_delegatesToDoRecreateActivity() {
+        TestChromeActivity chromeActivity = new TestChromeActivity();
+        chromeActivity.mStubDoRecreateActivity = true;
+        chromeActivity.setTabReparentingControllerForTesting(mTabReparentingController);
+
+        chromeActivity.mIsFinishing = true;
+        chromeActivity.recreateActivity();
+        assertEquals(0, chromeActivity.mDoRecreateActivityCount);
+
+        chromeActivity.mIsFinishing = false;
+        chromeActivity.recreateActivity();
+        assertEquals(1, chromeActivity.mDoRecreateActivityCount);
     }
 
     @Test

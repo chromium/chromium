@@ -431,4 +431,18 @@ public class NtpThemeMediatorUnitTest {
         verify(mThemePropertyModel).set(IS_SECTION_SELECTED, new Pair<>(THEME_COLLECTION, true));
         verify(mThemePropertyModel).set(IS_SECTION_SELECTED, new Pair<>(COLOR_FROM_HEX, false));
     }
+
+    @Test
+    public void testSkipOsThemeColor_unselectsDefaultAndNotifiesOnReset() {
+        NtpCustomizationUtils.setShouldSkipOsThemeColor(true);
+        when(mNtpCustomizationConfigManager.getBackgroundType())
+                .thenReturn(NtpBackgroundType.DEFAULT);
+
+        createMediator(/* shouldShowAlone= */ true);
+        verify(mThemePropertyModel).set(IS_SECTION_SELECTED, new Pair<>(DEFAULT, false));
+
+        mMediator.handleChromeDefaultSectionClick(mView);
+        verify(mBottomSheetDelegate).onNewColorSelected(/* isDifferentColor= */ eq(true));
+        verify(mNtpCustomizationConfigManager).onBackgroundDataChanged(eq(mContext), eq(null));
+    }
 }

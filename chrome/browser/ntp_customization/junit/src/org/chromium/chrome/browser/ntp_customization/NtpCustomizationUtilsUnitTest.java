@@ -2365,6 +2365,34 @@ public class NtpCustomizationUtilsUnitTest {
                         /* syncedBackgroundData= */ null));
     }
 
+    @Test
+    public void testShouldSkipOsThemeColor_andPolicyReset() {
+        SharedPreferencesManager prefsManager = ChromeSharedPreferences.getInstance();
+        assertFalse(NtpCustomizationUtils.shouldSkipOsThemeColor());
+
+        NtpCustomizationUtils.setShouldSkipOsThemeColor(true);
+        assertTrue(
+                prefsManager.readBoolean(
+                        ChromePreferenceKeys.NTP_CUSTOMIZATION_SKIP_OS_THEME_COLOR, false));
+        assertTrue(NtpCustomizationUtils.shouldSkipOsThemeColor());
+
+        NtpCustomizationUtils.setShouldSkipOsThemeColor(false);
+        assertFalse(
+                prefsManager.contains(ChromePreferenceKeys.NTP_CUSTOMIZATION_SKIP_OS_THEME_COLOR));
+        assertFalse(NtpCustomizationUtils.shouldSkipOsThemeColor());
+
+        // Policy-disabled state forces OS dynamic colors on, and policy cleanup removes the key.
+        NtpCustomizationUtils.setShouldSkipOsThemeColor(true);
+        NtpCustomizationPolicyManager.setInstanceForTesting(mPolicyManager);
+        when(mPolicyManager.isNtpCustomBackgroundEnabled()).thenReturn(false);
+        assertFalse(NtpCustomizationUtils.shouldSkipOsThemeColor());
+
+        when(mPolicyManager.isNtpCustomBackgroundEnabled()).thenReturn(true);
+        NtpCustomizationUtils.resetNtpCustomBackgroundDataForPolicy();
+        RobolectricUtil.runAllBackgroundAndUi();
+        assertFalse(NtpCustomizationUtils.shouldSkipOsThemeColor());
+    }
+
     private NtpBackgroundDataColor createColorData(
             @NtpThemeColorId int colorId, boolean isDailyRefreshEnabled) {
         return new NtpBackgroundDataColor(

@@ -1238,6 +1238,34 @@ public class NtpThemeSyncHistoryCoordinatorUnitTest {
         assertBackgroundDataChangedImpl(inMemoryTheme, /* expectedRecreate= */ true);
     }
 
+    @Test
+    public void testPrepareToShow_whenSkippingOsThemeColor_defaultNotHighlightedAndClickable() {
+        NtpCustomizationUtils.setShouldSkipOsThemeColor(true);
+        when(mNtpCustomizationConfigManager.getNtpBackgroundData()).thenReturn(null);
+
+        mCoordinator.prepareToShow();
+
+        assertEquals(
+                Integer.valueOf(RecyclerView.NO_POSITION),
+                mPropertyModel.get(NtpThemeSyncHistoryProperties.HIGHLIGHTED_ITEM_INDEX));
+
+        NtpThemeSyncHistoryRecyclerViewAdaptor adapter = getAdapterImpl(mCoordinator);
+        adapter.setSelectedPosition(0, /* isFromClick= */ true);
+        assertBackgroundDataChangedImpl(
+                mCoordinator.getDataShowingListForTesting().get(0), /* expectedRecreate= */ true);
+
+        // Re-showing the sheet keeps mInitiallySelectedNtpBackgroundData latched to null so
+        // switching away and back to Default still requests recreation.
+        NtpCustomizationUtils.setShouldSkipOsThemeColor(false);
+        mCoordinator.prepareToShow();
+        adapter = getAdapterImpl(mCoordinator);
+        adapter.setSelectedPosition(1, /* isFromClick= */ true);
+        clearInvocations(mBottomSheetDelegate, mNtpCustomizationConfigManager);
+        adapter.setSelectedPosition(0, /* isFromClick= */ true);
+        assertBackgroundDataChangedImpl(
+                mCoordinator.getDataShowingListForTesting().get(0), /* expectedRecreate= */ true);
+    }
+
     private NtpBackgroundDataThemeCollection createRemoteThemeCollectionImpl(
             boolean isBitmapSaved) {
         CustomBackgroundInfo info =

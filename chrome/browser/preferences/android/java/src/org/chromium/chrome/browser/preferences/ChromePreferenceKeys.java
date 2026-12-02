@@ -209,6 +209,10 @@ public final class ChromePreferenceKeys {
     public static final String NTP_CUSTOMIZATION_CHROME_COLOR_DAILY_REFRESH_ENABLED =
             "Chrome.NtpCustomization.ChromeColorDailyRefreshEnabled";
 
+    /** Whether to skip applying OS dynamic theme colors when no custom NTP theme is active. */
+    public static final String NTP_CUSTOMIZATION_SKIP_OS_THEME_COLOR =
+            "Chrome.NtpCustomization.SkipOsThemeColor";
+
     /** The timestamp of when the theme tip bottom sheet has been shown. */
     public static final String NTP_CUSTOMIZATION_THEME_TIP_BOTTOM_SHEET_SHOWN_TIMESTAMP_MS =
             "Chrome.NtpCustomization.ThemeTipBottomSheetShownTimestampMs";
@@ -1079,6 +1083,7 @@ public final class ChromePreferenceKeys {
                 NTP_BACKGROUND_IMAGE_LANDSCAPE_INFO,
                 NTP_CUSTOMIZATION_BACKGROUND_INFO,
                 NTP_CUSTOMIZATION_CHROME_COLOR_DAILY_REFRESH_ENABLED,
+                NTP_CUSTOMIZATION_SKIP_OS_THEME_COLOR,
                 NTP_CUSTOMIZATION_THEME_TIP_BOTTOM_SHEET_SHOWN_TIMESTAMP_MS,
                 NTP_CUSTOMIZATION_BACKGROUND_IMAGE_FILE_PATH,
                 NTP_CUSTOMIZATION_THEME_IS_SNACKBAR_SHOWN,

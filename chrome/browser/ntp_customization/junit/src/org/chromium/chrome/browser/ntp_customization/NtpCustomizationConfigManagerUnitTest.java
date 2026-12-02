@@ -2043,6 +2043,24 @@ public class NtpCustomizationConfigManagerUnitTest {
         verify(mNtpSyncedThemeManager, never()).onThemeCommitted(any());
     }
 
+    @Test
+    public void testOnBackgroundImageLoadedFromDisk_whenResetBeforeLoadCompletes_ignored() {
+        mNtpCustomizationConfigManager.setBackgroundTypeForTesting(NtpBackgroundType.DEFAULT);
+        mNtpCustomizationConfigManager.onBackgroundImageLoadedFromDisk(
+                mBitmap, mBackgroundImageInfo);
+        assertNull(mNtpCustomizationConfigManager.getOriginalBitmapForTesting());
+
+        mNtpCustomizationConfigManager.onBackgroundDataChanged(
+                mContext,
+                createTestUploadImageData(mBitmap, /* primaryColor= */ null, "file_id_hash"),
+                /* shouldNotifySyncedThemeManager= */ false);
+        mNtpCustomizationConfigManager.onBackgroundImageLoadedFromDisk(
+                /* bitmap= */ null, /* imageInfo= */ null);
+        assertEquals(
+                NtpBackgroundType.IMAGE_FROM_DISK,
+                mNtpCustomizationConfigManager.getBackgroundType());
+    }
+
     private NtpCustomizationConfigManager createConfigManagerWithListener() {
         NtpCustomizationConfigManager manager =
                 ThreadUtils.runOnUiThreadBlocking(NtpCustomizationConfigManager::new);

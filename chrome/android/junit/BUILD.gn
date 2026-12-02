@@ -477,6 +477,7 @@ if (is_android) {
     deps = [
       ":chrome_junit_tests_helper",
       "//chrome/browser/lifetime/android:java",
+      "//chrome/browser/ntp_customization:public_java",
       "//chrome/browser/settings:java",
       "//chrome/browser/tabpersistence:java",
       "//third_party/android_deps:playcore_app_update_java",

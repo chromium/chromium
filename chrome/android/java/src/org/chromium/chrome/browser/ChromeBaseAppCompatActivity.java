@@ -270,11 +270,12 @@ public class ChromeBaseAppCompatActivity extends AppCompatActivity
     protected void onStart() {
         super.onStart();
 
-        if (NtpCustomizationUtils.isNtpThemeCustomizationEnabledByPolicy()) {
-            if (mNtpThemeStateObserver == null) {
-                mNtpThemeStateObserver = this::recreate;
-                NtpThemeStateProvider.getInstance().addObserver(mNtpThemeStateObserver);
-            }
+        if (shouldApplyDynamicColors()
+                && shouldApplyNtpThemeCustomization()
+                && NtpCustomizationUtils.isNtpThemeCustomizationEnabledByPolicy()
+                && mNtpThemeStateObserver == null) {
+            mNtpThemeStateObserver = this::recreateActivity;
+            NtpThemeStateProvider.getInstance().addObserver(mNtpThemeStateObserver);
         }
     }
 
@@ -602,9 +603,7 @@ public class ChromeBaseAppCompatActivity extends AppCompatActivity
         // UI that's pre-inflated using a themed application context as part of CCT warmup.
         // Note: this should be called before any calls to `Window#getDecorView`.
         if (shouldApplyDynamicColors()) {
-            if (!maybeApplyCustomizedColors()) {
-                DynamicColors.applyToActivityIfAvailable(this);
-            }
+            applyDynamicColors();
         }
 
         // TODO(https://crbug.com/392634251): Explore setting elegantTextHeight to 'true' on older
@@ -644,6 +643,11 @@ public class ChromeBaseAppCompatActivity extends AppCompatActivity
     // NightModeStateProvider.Observer implementation.
     @Override
     public void onNightModeStateChanged() {
+        recreateActivity();
+    }
+
+    /** Recreates the activity when a theme or night-mode state changes. */
+    protected void recreateActivity() {
         if (!isFinishing()) recreate();
     }
 
@@ -838,20 +842,27 @@ public class ChromeBaseAppCompatActivity extends AppCompatActivity
         return true;
     }
 
-    /**
-     * Applies a selected color theme generated using DynamicColors API if exists.
-     *
-     * @return whether a color theme has been applied.
-     */
-    protected boolean maybeApplyCustomizedColors() {
-        @ColorInt
-        Integer primaryColor =
-                NtpCustomizationUtils.getPrimaryColorFromCustomizedThemeColor(
-                        this, /* checkDailyRefresh= */ true);
-        if (primaryColor != null) {
-            NtpCustomizationUtils.applyDynamicColorToActivity(this, primaryColor);
-            return true;
+    /** Returns whether NTP theme customization should be applied to this activity. */
+    protected boolean shouldApplyNtpThemeCustomization() {
+        return true;
+    }
+
+    private void applyDynamicColors() {
+        if (shouldApplyNtpThemeCustomization()) {
+            @ColorInt
+            Integer primaryColor =
+                    NtpCustomizationUtils.getPrimaryColorFromCustomizedThemeColor(
+                            this, /* checkDailyRefresh= */ true);
+            if (primaryColor != null) {
+                NtpCustomizationUtils.applyDynamicColorToActivity(this, primaryColor);
+                return;
+            }
+
+            if (NtpCustomizationUtils.shouldSkipOsThemeColor()) {
+                return;
+            }
         }
-        return false;
+
+        DynamicColors.applyToActivityIfAvailable(this);
     }
 }

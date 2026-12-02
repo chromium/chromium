@@ -59,6 +59,7 @@ public class NtpThemeMediator {
     // TODO(crbug.com/423579377): Update the url for learn more button.
     private static final String LEARN_MORE_CLICK_URL =
             "https://support.google.com/chrome/?p=new_tab";
+    private static final int NO_SECTION_SELECTED = -1;
     private final PropertyModel mBottomSheetPropertyModel;
     private final PropertyModel mThemePropertyModel;
     private final BottomSheetDelegate mBottomSheetDelegate;
@@ -142,10 +143,11 @@ public class NtpThemeMediator {
      * Updates the visibility of the trailing icon for each theme section. The icon is made visible
      * for the section that matches {@code sectionType}, and hidden for all other sections.
      *
-     * @param sectionType The {@link NtpBackgroundType} to show the trailing icon for.
+     * @param sectionType The {@link NtpBackgroundType} to show the trailing icon for, or {@link
+     *     #NO_SECTION_SELECTED} if none should be selected.
      */
     @VisibleForTesting
-    void updateTrailingIconVisibilityForSectionType(@NtpBackgroundType int sectionType) {
+    void updateTrailingIconVisibilityForSectionType(int sectionType) {
         for (int i = 0; i < NtpBackgroundType.NUM_ENTRIES; i++) {
             if (i == COLOR_FROM_HEX && sectionType == CHROME_COLOR) {
                 // Prevents overriding the visibility from visible to invisible if the user chooses
@@ -200,8 +202,9 @@ public class NtpThemeMediator {
 
         @NtpBackgroundType
         int currentBackgroundType = mNtpCustomizationConfigManager.getBackgroundType();
-        if (currentBackgroundType != DEFAULT) {
-            // We need to update the app's theme when a customized background color is removed.
+        if (currentBackgroundType != DEFAULT || NtpCustomizationUtils.shouldSkipOsThemeColor()) {
+            // We need to update the app's theme when a customized background color is removed or
+            // Chrome resumes following OS dynamic colors.
             mBottomSheetDelegate.onNewColorSelected(/* isDifferentColor= */ true);
         }
         mNtpCustomizationConfigManager.onBackgroundDataChanged(
@@ -241,9 +244,12 @@ public class NtpThemeMediator {
 
     /** Sets the initial visibility of the trailing icon based on the current theme settings. */
     private void initTrailingIcon() {
-        @NtpBackgroundType
-        int imageType = NtpCustomizationUtils.getNtpBackgroundTypeFromSharedPreference();
-        updateTrailingIconVisibilityForSectionType(imageType);
+        // An @NtpBackgroundType value, or NO_SECTION_SELECTED when no section is selected.
+        int sectionType = NtpCustomizationUtils.getNtpBackgroundTypeFromSharedPreference();
+        if (sectionType == DEFAULT && NtpCustomizationUtils.shouldSkipOsThemeColor()) {
+            sectionType = NO_SECTION_SELECTED;
+        }
+        updateTrailingIconVisibilityForSectionType(sectionType);
     }
 
     /** Updates trailing icon visibility when the user selects a Chrome color. */

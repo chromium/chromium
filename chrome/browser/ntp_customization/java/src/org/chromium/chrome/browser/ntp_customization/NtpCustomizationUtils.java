@@ -29,6 +29,7 @@ import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.NTP_C
 import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.NTP_CUSTOMIZATION_PRIMARY_COLOR;
 import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.NTP_CUSTOMIZATION_PRIMARY_COLOR_DARK;
 import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.NTP_CUSTOMIZATION_PRIMARY_COLOR_FOR_DAILY_REFRESH;
+import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.NTP_CUSTOMIZATION_SKIP_OS_THEME_COLOR;
 import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.NTP_CUSTOMIZATION_THEME_IS_SNACKBAR_SHOWN;
 import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.NTP_CUSTOMIZATION_THEME_TIP_BOTTOM_SHEET_SHOWN_TIMESTAMP_MS;
 import static org.chromium.chrome.browser.url_constants.UrlOverrideUtils.isWebUiNtpOverrideEnabled;
@@ -517,6 +518,35 @@ public class NtpCustomizationUtils {
         }
 
         return getNtpBackgroundTypeFromSharedPreference();
+    }
+
+    /**
+     * Sets whether the browser UI should skip OS dynamic theme colors when the NTP background type
+     * is {@link NtpBackgroundType#DEFAULT}.
+     *
+     * @param skip Whether to skip applying OS dynamic theme colors.
+     */
+    public static void setShouldSkipOsThemeColor(boolean skip) {
+        SharedPreferencesManager prefsManager = ChromeSharedPreferences.getInstance();
+        if (skip) {
+            prefsManager.writeBoolean(NTP_CUSTOMIZATION_SKIP_OS_THEME_COLOR, true);
+        } else {
+            prefsManager.removeKey(NTP_CUSTOMIZATION_SKIP_OS_THEME_COLOR);
+        }
+    }
+
+    /**
+     * Returns whether the browser UI should skip OS dynamic theme colors when no custom NTP theme
+     * is active. Defaults to false, and returns false if NTP theme customization is disabled by
+     * policy.
+     */
+    public static boolean shouldSkipOsThemeColor() {
+        if (!isNtpThemeCustomizationEnabledByPolicy()) {
+            return false;
+        }
+
+        return ChromeSharedPreferences.getInstance()
+                .readBoolean(NTP_CUSTOMIZATION_SKIP_OS_THEME_COLOR, false);
     }
 
     /**
@@ -1151,6 +1181,7 @@ public class NtpCustomizationUtils {
         prefsManager.removeKey(ChromePreferenceKeys.NTP_CUSTOMIZATION_THEME_COLOR_ID);
         prefsManager.removeKey(
                 ChromePreferenceKeys.NTP_CUSTOMIZATION_CHROME_COLOR_DAILY_REFRESH_ENABLED);
+        prefsManager.removeKey(NTP_CUSTOMIZATION_SKIP_OS_THEME_COLOR);
         prefsManager.removeKey(NTP_CUSTOMIZATION_BACKGROUND_IMAGE_FILE_PATH);
         prefsManager.removeKey(NTP_CUSTOMIZATION_PRIMARY_COLOR);
         prefsManager.removeKey(NTP_CUSTOMIZATION_PRIMARY_COLOR_DARK);
@@ -1171,6 +1202,7 @@ public class NtpCustomizationUtils {
     public static void resetNtpCustomBackgroundDataForPolicy() {
         SharedPreferencesManager prefsManager = ChromeSharedPreferences.getInstance();
         if (!prefsManager.contains(NTP_CUSTOMIZATION_BACKGROUND_TYPE)
+                && !prefsManager.contains(NTP_CUSTOMIZATION_SKIP_OS_THEME_COLOR)
                 && prefsManager
                         .readStringsWithPrefix(
                                 ChromePreferenceKeys.NTP_CUSTOMIZATION_SYNC_HISTORY_DATA)

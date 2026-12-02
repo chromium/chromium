@@ -1188,8 +1188,8 @@ public abstract class BaseCustomTabActivity extends ChromeActivity {
     @Override
     protected boolean shouldApplyBrowserThemeToWindow() {
         // BaseCustomTabActivity (including popups) uses CustomTabNightModeStateController and
-        // returns false from maybeApplyCustomizedColors(), so keep its WindowAndroid on Activity
-        // night mode rather than Chrome's ThemeService.
+        // returns false from shouldApplyNtpThemeCustomization(), so keep its WindowAndroid on
+        // Activity night mode rather than Chrome's ThemeService.
         return false;
     }
 
@@ -1200,7 +1200,7 @@ public abstract class BaseCustomTabActivity extends ChromeActivity {
     }
 
     @Override
-    protected boolean maybeApplyCustomizedColors() {
+    protected boolean shouldApplyNtpThemeCustomization() {
         return false;
     }
 

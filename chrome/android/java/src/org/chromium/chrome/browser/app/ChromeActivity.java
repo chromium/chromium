@@ -3931,16 +3931,18 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
         return false;
     }
 
-    // NightModeStateProvider.Observer implementation.
     @Override
-    public void onNightModeStateChanged() {
+    protected void recreateActivity() {
+        if (isFinishing()) return;
+
         // Note: it's possible for this method to be called before TabReparentingController
         // is constructed.
         if (mTabReparentingControllerSupplier.get() != null) {
             doRecreateActivity();
             return;
         }
-        super.onNightModeStateChanged();
+
+        super.recreateActivity();
     }
 
     @VisibleForTesting

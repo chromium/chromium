@@ -34,7 +34,9 @@ import org.chromium.base.ContextUtils;
 import org.chromium.base.DeviceInfo;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.HistogramWatcher;
+import org.chromium.chrome.R;
 import org.chromium.chrome.browser.PointerDownProvenanceRecorder.PointerDownProvenance;
+import org.chromium.chrome.browser.ntp_customization.theme.NtpThemeStateProvider;
 import org.chromium.chrome.test.OverrideContextWrapperTestRule;
 import org.chromium.ui.display.DisplayUtil;
 
@@ -235,5 +237,46 @@ public class ChromeBaseAppCompatActivityUnitTest {
                         /* metaState= */ 0));
 
         watcher.assertExpected();
+    }
+
+    @Test
+    public void testNtpThemeObserver_respectsDynamicColorAndNtpCustomizationPredicates() {
+        for (boolean applyDynamic : new boolean[] {false, true}) {
+            for (boolean applyNtp : new boolean[] {false, true}) {
+                var controller = Robolectric.buildActivity(TestNtpThemeActivity.class);
+                TestNtpThemeActivity activity = controller.get();
+                activity.setTheme(R.style.Theme_BrowserUI_DayNight);
+                activity.mShouldApplyDynamicColors = applyDynamic;
+                activity.mShouldApplyNtpThemeCustomization = applyNtp;
+                controller.create().start();
+
+                NtpThemeStateProvider.getInstance().notifyApplyThemeChanges();
+                assertEquals(applyDynamic && applyNtp ? 1 : 0, activity.mRecreateCount);
+
+                controller.stop().destroy();
+            }
+        }
+    }
+
+    /** Test activity exposing theme predicates and counting {@link #recreateActivity()} calls. */
+    public static class TestNtpThemeActivity extends ChromeBaseAppCompatActivity {
+        boolean mShouldApplyDynamicColors = true;
+        boolean mShouldApplyNtpThemeCustomization = true;
+        int mRecreateCount;
+
+        @Override
+        protected boolean shouldApplyDynamicColors() {
+            return mShouldApplyDynamicColors;
+        }
+
+        @Override
+        protected boolean shouldApplyNtpThemeCustomization() {
+            return mShouldApplyNtpThemeCustomization;
+        }
+
+        @Override
+        protected void recreateActivity() {
+            mRecreateCount++;
+        }
     }
 }
