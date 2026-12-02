@@ -69,9 +69,14 @@ PasswordStatusCheckServiceFactory::BuildServiceInstanceForBrowserContext(
 
 bool PasswordStatusCheckServiceFactory::ServiceIsCreatedWithBrowserContext()
     const {
-  if (base::FeatureList::IsEnabled(features::kLazyKeyedServiceInstantiation) &&
-      features::kLazyKeyedServiceInstantiationSafetyHub.Get()) {
-    return false;
-  }
-  return true;
+  return !ServiceIsCreatedAfterStartup();
+}
+
+bool PasswordStatusCheckServiceFactory::ServiceIsCreatedAfterStartup() const {
+  // `PasswordStatusCheckService` schedules proactive background password
+  // checks, so it must still be created once browser startup completes rather
+  // than only on demand.
+  return base::FeatureList::IsEnabled(
+             features::kLazyKeyedServiceInstantiation) &&
+         features::kLazyKeyedServiceInstantiationSafetyHub.Get();
 }
