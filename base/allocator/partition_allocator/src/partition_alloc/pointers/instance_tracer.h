@@ -9,6 +9,7 @@
 
 #include "partition_alloc/buildflags.h"
 #include "partition_alloc/partition_alloc_base/compiler_specific.h"
+#include "partition_alloc/untagged_addr.h"
 
 #if PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_INSTANCE_TRACER)
 #include <array>
@@ -42,7 +43,7 @@ class PA_TRIVIAL_ABI InstanceTracer {
 
   constexpr static void Trace(uint64_t owner_id,
                               bool may_dangle,
-                              uintptr_t address) {
+                              partition_alloc::tagging::UntaggedAddr address) {
     if (std::is_constant_evaluated() || owner_id == 0) {
       return;
     }
@@ -65,7 +66,9 @@ class PA_TRIVIAL_ABI InstanceTracer {
 
  private:
   PA_COMPONENT_EXPORT(RAW_PTR)
-  static void TraceImpl(uint64_t owner_id, bool may_dangle, uintptr_t address);
+  static void TraceImpl(uint64_t owner_id,
+                        bool may_dangle,
+                        partition_alloc::tagging::UntaggedAddr address);
   PA_COMPONENT_EXPORT(RAW_PTR) static void UntraceImpl(uint64_t owner_id);
 
   constexpr uint64_t CreateOwnerId() {
@@ -90,8 +93,9 @@ class InstanceTracer {
  public:
   constexpr uint64_t owner_id() const { return 0; }
 
-  constexpr static void Trace([[maybe_unused]] uint64_t owner_id,
-                              [[maybe_unused]] uintptr_t address) {}
+  constexpr static void Trace(
+      [[maybe_unused]] uint64_t owner_id,
+      [[maybe_unused]] partition_alloc::tagging::UntaggedAddr address) {}
   constexpr static void Untrace([[maybe_unused]] uint64_t owner_id) {}
 };
 

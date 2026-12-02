@@ -3154,4 +3154,18 @@ static_assert(
                    RawPtrIfPtrT<raw_ptr<char>,
                                 AllowPtrArithmetic | UnprotectedInRelease>>);
 
+TEST_F(RawPtrTest, SentinelPointersWithHighBits) {
+  // `raw_ptr.md` explicitly allows sentinel values such as
+  // `reinterpret_cast<T*>(-1)`. Wrapping, copying, extracting, and resetting
+  // such sentinels must not trip top-byte DCHECKs on any platform.
+  int* const minus_one = reinterpret_cast<int*>(static_cast<uintptr_t>(-1));
+  raw_ptr<int> sentinel(minus_one);
+  EXPECT_EQ(sentinel.get(), minus_one);
+
+  raw_ptr<int> copy = sentinel;
+  EXPECT_EQ(copy, sentinel);
+  sentinel = nullptr;
+  copy = nullptr;
+}
+
 }  // namespace base::internal

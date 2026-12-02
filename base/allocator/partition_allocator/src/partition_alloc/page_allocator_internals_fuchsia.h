@@ -183,7 +183,7 @@ uintptr_t TrimMappingInternal(uintptr_t base_address,
 
 PA_ALWAYS_INLINE zx::unowned_vmar GetVmarForAddress(uintptr_t address) {
 #if PA_BUILDFLAG(HAS_64_BIT_POINTERS)
-  if (PartitionAddressSpace::IsInConfigurablePool(address)) {
+  if (PartitionAddressSpace::IsInConfigurablePool(tagging::StripTag(address))) {
     return PartitionAddressSpace::GetConfigurablePoolVmar();
   }
 #endif  // PA_BUILDFLAG(HAS_64_BIT_POINTERS)

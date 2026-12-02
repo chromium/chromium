@@ -23,7 +23,7 @@ namespace partition_alloc {
 namespace {
 
 PA_ALWAYS_INLINE SlotAddressAndSize
-FromDirectMap(const uintptr_t address,
+FromDirectMap(const tagging::UntaggedAddr address,
               const internal::pool_handle pool,
               uintptr_t reservation_start,
               std::ptrdiff_t metadata_offset) {
@@ -59,7 +59,7 @@ FromDirectMap(const uintptr_t address,
 }  // namespace
 
 SlotAddressAndSize SlotAddressAndSize::From(
-    uintptr_t address,
+    tagging::UntaggedAddr address,
     internal::pool_handle pool,
     internal::ReservationOffsetTableAddressInfo reservation_info,
     std::ptrdiff_t metadata_offset) {
@@ -74,12 +74,12 @@ SlotAddressAndSize SlotAddressAndSize::From(
   }
 
   auto* slot_span =
-      internal::SlotSpanMetadata::FromAddr(address, metadata_offset);
+      internal::SlotSpanMetadata::FromAddr(address.value(), metadata_offset);
 
   // Get the offset from the beginning of the slot span.
   internal::SlotSpanStart slot_span_start =
       internal::SlotSpanMetadata::ToSlotSpanStart(slot_span, metadata_offset);
-  size_t offset_in_slot_span = address - slot_span_start.value();
+  size_t offset_in_slot_span = address.value() - slot_span_start.value();
 
   auto* bucket = slot_span->bucket;
 
@@ -89,7 +89,8 @@ SlotAddressAndSize SlotAddressAndSize::From(
   //
   // See also: https://crrev.com/c/7953898
   if (!bucket) [[unlikely]] {
-    PA_DEBUG_DATA_ON_STACK("address", address);
+    uintptr_t raw_address = address.value();
+    PA_DEBUG_DATA_ON_STACK("address", raw_address);
     PA_DEBUG_DATA_ON_STACK("pool", pool);
     PA_IMMEDIATE_CRASH();
   }
@@ -100,10 +101,11 @@ SlotAddressAndSize SlotAddressAndSize::From(
       .size = bucket->slot_size};
 }
 
-SlotAddressAndSize SlotAddressAndSize::From(uintptr_t address,
+SlotAddressAndSize SlotAddressAndSize::From(tagging::UntaggedAddr address,
                                             internal::pool_handle pool) {
   auto reservation_info =
-      internal::ReservationOffsetTable::Get(pool).GetAddressInfo(address);
+      internal::ReservationOffsetTable::Get(pool).GetAddressInfo(
+          address.value());
   return SlotAddressAndSize::From(address, pool, reservation_info,
                                   internal::GetMetadataOffset(pool));
 }

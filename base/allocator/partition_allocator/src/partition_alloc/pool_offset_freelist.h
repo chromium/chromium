@@ -91,8 +91,8 @@ class EncodedPoolOffset {
     if (!ptr) {
       return kEncodeedNullptr;
     }
-    uintptr_t address = SlotStart::Unchecked(ptr).Untag().value();
-    PoolInfo pool_info = PartitionAddressSpace::GetPoolInfo(address);
+    PoolInfo pool_info = PartitionAddressSpace::GetPoolInfo(
+        SlotStart::Unchecked(ptr).Untag().AsUntaggedAddr());
     // Save a MTE tag as well as an offset.
     uintptr_t tagged_offset =
         reinterpret_cast<uintptr_t>(ptr) & (kPtrTagMask | ~pool_info.base_mask);
@@ -112,8 +112,7 @@ class EncodedPoolOffset {
 
   // Given `pool_info`, decodes a `tagged_offset` into a tagged pointer.
   PA_ALWAYS_INLINE FreelistEntry* Decode(size_t slot_size) const {
-    PoolInfo pool_info =
-        GetPoolInfo(SlotStart::Unchecked(this).Untag().value());
+    PoolInfo pool_info = GetPoolInfo(tagging::StripTag(this));
     uintptr_t tagged_offset = Transform(encoded_);
 
     // `tagged_offset` must not have bits set in the pool base mask, except MTE

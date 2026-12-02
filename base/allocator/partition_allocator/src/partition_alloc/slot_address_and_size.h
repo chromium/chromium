@@ -34,18 +34,20 @@ struct PA_COMPONENT_EXPORT(PARTITION_ALLOC) SlotAddressAndSize {
   // obtaining BackupRefPtr's in-slot metadata. The caller is responsible for
   // ensuring that the in-slot metadata is in place for this allocation.
   static SlotAddressAndSize From(
-      uintptr_t address,
+      tagging::UntaggedAddr address,
       internal::pool_handle pool,
       internal::ReservationOffsetTableAddressInfo reservation_info,
       std::ptrdiff_t metadata_offset);
 
   // Same as above but will manually look up `ReservationOffsetTableAddressInfo`
   // and `metadata_offset` for the given `pool`.
-  static SlotAddressAndSize From(uintptr_t address, internal::pool_handle pool);
+  static SlotAddressAndSize From(tagging::UntaggedAddr address,
+                                 internal::pool_handle pool);
 
   // Terse BRP-specific version of `From()`. Caller must ensure that
   // `address` lies in the BRP pool.
-  PA_ALWAYS_INLINE static SlotAddressAndSize FromBRPPool(uintptr_t address) {
+  PA_ALWAYS_INLINE static SlotAddressAndSize FromBRPPool(
+      tagging::UntaggedAddr address) {
     return From(address, internal::pool_handle::kBRPPoolHandle);
   }
 };

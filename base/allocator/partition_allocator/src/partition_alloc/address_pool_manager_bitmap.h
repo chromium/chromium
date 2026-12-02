@@ -18,6 +18,7 @@
 #include "partition_alloc/partition_alloc_constants.h"
 #include "partition_alloc/partition_alloc_public_constants.h"
 #include "partition_alloc/partition_lock.h"
+#include "partition_alloc/untagged_addr.h"
 
 #if !PA_BUILDFLAG(HAS_64_BIT_POINTERS)
 
@@ -147,32 +148,57 @@ class PA_COMPONENT_EXPORT(PARTITION_ALLOC) AddressPoolManagerBitmap {
 }  // namespace internal
 
 // Returns false for nullptr.
-PA_ALWAYS_INLINE bool IsManagedByPartitionAlloc(uintptr_t address) {
+[[nodiscard]] PA_ALWAYS_INLINE bool IsManagedByPartitionAlloc(
+    tagging::UntaggedAddr address) {
   // When ENABLE_BACKUP_REF_PTR_SUPPORT is off, BRP pool isn't used.
   // No need to add IsManagedByConfigurablePool, because Configurable Pool
   // doesn't exist on 32-bit.
 #if !PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SUPPORT)
-  PA_DCHECK(!internal::AddressPoolManagerBitmap::IsManagedByBRPPool(address));
+  PA_DCHECK(
+      !internal::AddressPoolManagerBitmap::IsManagedByBRPPool(address.value()));
 #endif
-  return internal::AddressPoolManagerBitmap::IsManagedByRegularPool(address)
+  return internal::AddressPoolManagerBitmap::IsManagedByRegularPool(
+             address.value())
 #if PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SUPPORT)
-         || internal::AddressPoolManagerBitmap::IsManagedByBRPPool(address)
+         ||
+         internal::AddressPoolManagerBitmap::IsManagedByBRPPool(address.value())
 #endif
       ;
 }
-
-// Returns false for nullptr.
-PA_ALWAYS_INLINE bool IsManagedByPartitionAllocRegularPool(uintptr_t address) {
-  return internal::AddressPoolManagerBitmap::IsManagedByRegularPool(address);
+[[nodiscard]] PA_ALWAYS_INLINE bool IsManagedByPartitionAlloc(
+    uintptr_t address) {
+  return IsManagedByPartitionAlloc(tagging::StripTag(address));
 }
 
 // Returns false for nullptr.
-PA_ALWAYS_INLINE bool IsManagedByPartitionAllocBRPPool(uintptr_t address) {
-  return internal::AddressPoolManagerBitmap::IsManagedByBRPPool(address);
+[[nodiscard]] PA_ALWAYS_INLINE bool IsManagedByPartitionAllocRegularPool(
+    tagging::UntaggedAddr address) {
+  return internal::AddressPoolManagerBitmap::IsManagedByRegularPool(
+      address.value());
+}
+[[nodiscard]] PA_ALWAYS_INLINE bool IsManagedByPartitionAllocRegularPool(
+    uintptr_t address) {
+  return IsManagedByPartitionAllocRegularPool(tagging::StripTag(address));
 }
 
 // Returns false for nullptr.
-PA_ALWAYS_INLINE bool IsManagedByPartitionAllocConfigurablePool(
+[[nodiscard]] PA_ALWAYS_INLINE bool IsManagedByPartitionAllocBRPPool(
+    tagging::UntaggedAddr address) {
+  return internal::AddressPoolManagerBitmap::IsManagedByBRPPool(
+      address.value());
+}
+[[nodiscard]] PA_ALWAYS_INLINE bool IsManagedByPartitionAllocBRPPool(
+    uintptr_t address) {
+  return IsManagedByPartitionAllocBRPPool(tagging::StripTag(address));
+}
+
+// Returns false for nullptr.
+[[nodiscard]] PA_ALWAYS_INLINE bool IsManagedByPartitionAllocConfigurablePool(
+    tagging::UntaggedAddr address) {
+  // The Configurable Pool is only available on 64-bit builds.
+  return false;
+}
+[[nodiscard]] PA_ALWAYS_INLINE bool IsManagedByPartitionAllocConfigurablePool(
     uintptr_t address) {
   // The Configurable Pool is only available on 64-bit builds.
   return false;

@@ -112,10 +112,14 @@
 // In the MTE world, the upper bits of a pointer can be decorated with a tag,
 // thus allowing many versions of the same pointer to exist. These macros take
 // that into account when comparing.
-#define PA_EXPECT_PTR_EQ(ptr1, ptr2) \
-  { EXPECT_EQ(UntagPtr(ptr1), UntagPtr(ptr2)); }
-#define PA_EXPECT_PTR_NE(ptr1, ptr2) \
-  { EXPECT_NE(UntagPtr(ptr1), UntagPtr(ptr2)); }
+#define PA_EXPECT_PTR_EQ(ptr1, ptr2)           \
+  {                                            \
+    EXPECT_EQ(UntagPtr(ptr1), UntagPtr(ptr2)); \
+  }
+#define PA_EXPECT_PTR_NE(ptr1, ptr2)           \
+  {                                            \
+    EXPECT_NE(UntagPtr(ptr1), UntagPtr(ptr2)); \
+  }
 
 namespace {
 
@@ -1555,7 +1559,7 @@ TEST_P(PartitionAllocTest, AllocGetSizeAndStart) {
   EXPECT_LT(requested_size, actual_capacity);
 #if PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SUPPORT)
   if (UseBRPPool()) {
-    uintptr_t address = UntagPtr(ptr);
+    UntaggedAddr address = tagging::StripTag(ptr);
     for (size_t offset = 0; offset < requested_size; ++offset) {
       EXPECT_EQ(SlotAddressAndSize::FromBRPPool(address + offset).slot_start,
                 slot_start.Untag());
@@ -1578,7 +1582,7 @@ TEST_P(PartitionAllocTest, AllocGetSizeAndStart) {
   EXPECT_EQ(requested_size, actual_capacity);
 #if PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SUPPORT)
   if (UseBRPPool()) {
-    uintptr_t address = UntagPtr(ptr);
+    UntaggedAddr address = tagging::StripTag(ptr);
     for (size_t offset = 0; offset < requested_size; offset += 877) {
       EXPECT_EQ(SlotAddressAndSize::FromBRPPool(address + offset).slot_start,
                 slot_start.Untag());
@@ -1607,7 +1611,7 @@ TEST_P(PartitionAllocTest, AllocGetSizeAndStart) {
   EXPECT_EQ(requested_size + SystemPageSize(), actual_capacity);
 #if PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SUPPORT)
   if (UseBRPPool()) {
-    uintptr_t address = UntagPtr(ptr);
+    UntaggedAddr address = tagging::StripTag(ptr);
     for (size_t offset = 0; offset < requested_size; offset += 4999) {
       EXPECT_EQ(SlotAddressAndSize::FromBRPPool(address + offset).slot_start,
                 slot_start.Untag());
@@ -1630,7 +1634,7 @@ TEST_P(PartitionAllocTest, AllocGetSizeAndStart) {
   EXPECT_EQ(requested_size, actual_capacity);
 #if PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SUPPORT)
   if (UseBRPPool()) {
-    uintptr_t address = UntagPtr(ptr);
+    UntaggedAddr address = tagging::StripTag(ptr);
     for (size_t offset = 0; offset < requested_size; offset += 4999) {
       EXPECT_EQ(SlotAddressAndSize::FromBRPPool(address + offset).slot_start,
                 slot_start.Untag());
@@ -1659,7 +1663,7 @@ TEST_P(PartitionAllocTest, AllocGetSizeAndStart) {
 
 #if PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SUPPORT)
     if (UseBRPPool()) {
-      uintptr_t address = UntagPtr(ptr);
+      UntaggedAddr address = tagging::StripTag(ptr);
       for (size_t offset = 0; offset < requested_size; offset += 16111) {
         EXPECT_EQ(SlotAddressAndSize::FromBRPPool(address + offset).slot_start,
                   slot_start.Untag());
@@ -1971,7 +1975,7 @@ TEST_P(PartitionAllocTest, IsPtrWithinSameAlloc) {
                       slot_start.Untag()));
       }
 
-      uintptr_t address = UntagPtr(ptr);
+      UntaggedAddr address = tagging::StripTag(ptr);
       EXPECT_EQ(IsPtrWithinSameAllocInBRPPool(address,
                                               address - kFarFarAwayDelta, 0u),
                 PtrPosWithinAlloc::kFarOOB);
@@ -2120,7 +2124,7 @@ TEST_P(PartitionAllocTest, GetSlotStartMultiplePages) {
     ptrs.push_back(allocator.root()->Alloc(requested_size, type_name));
   }
   for (void* ptr : ptrs) {
-    uintptr_t address = UntagPtr(ptr);
+    UntaggedAddr address = tagging::StripTag(ptr);
     SlotStart slot_start = SlotStart::Unchecked(ptr);
     EXPECT_EQ(
         allocator.root()->AllocationCapacityFromSlotStart(slot_start.Untag()),
@@ -3264,7 +3268,8 @@ TEST_P(PartitionAllocDeathTest, NumAllocatedSlotsDoubleFree) {
 }
 
 #endif  // !PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SUPPORT) || \
-        // (PA_BUILDFLAG(HAS_64_BIT_POINTERS) && PA_BUILDFLAG(PA_ARCH_CPU_LITTLE_ENDIAN))
+        // (PA_BUILDFLAG(HAS_64_BIT_POINTERS) &&
+        // PA_BUILDFLAG(PA_ARCH_CPU_LITTLE_ENDIAN))
 
 // Check that guard pages are present where expected.
 TEST_P(PartitionAllocDeathTest, DirectMapGuardPages) {
@@ -4995,8 +5000,10 @@ TEST_P(PartitionAllocTest, IntendedLeakWithoutTypeIdHint) {
   uint64_t value_after_intended_leaked = *reinterpret_cast<uint64_t*>(ptr);
   EXPECT_EQ(value_after_intended_leaked & internal::kIntendedLeakQuarantineMask,
             internal::kIntendedLeakQuarantineMarker);
-  EXPECT_EQ((value_after_intended_leaked & ~internal::kIntendedLeakQuarantineMask) >> 8u,
-            internal::kIntendedLeakUnknownTypeId);
+  EXPECT_EQ(
+      (value_after_intended_leaked & ~internal::kIntendedLeakQuarantineMask) >>
+          8u,
+      internal::kIntendedLeakUnknownTypeId);
 
   root->Free(ptr_to_keep_slot_span);
 }
@@ -5912,8 +5919,8 @@ TEST_P(PartitionAllocTest, RefCountBasic) {
   // quarantine.
   in_slot_metadata = TagPtr(in_slot_metadata);
   EXPECT_TRUE(in_slot_metadata->ReleaseFromUnprotectedPtr());
-  auto slot_info = partition_alloc::SlotAddressAndSize::FromBRPPool(
-      reinterpret_cast<uintptr_t>(ptr1));
+  auto slot_info =
+      partition_alloc::SlotAddressAndSize::FromBRPPool(tagging::StripTag(ptr1));
   PartitionRoot::FreeAfterBRPQuarantine(slot_info);
   uint64_t* ptr3 =
       static_cast<uint64_t*>(allocator.root()->Alloc(alloc_size, type_name));
@@ -6006,7 +6013,7 @@ void PartitionAllocTest::RunRefCountReallocSubtest(size_t orig_size,
     EXPECT_TRUE(in_slot_metadata1->ReleaseFromUnprotectedPtr());
 
     auto slot_info = partition_alloc::SlotAddressAndSize::FromBRPPool(
-        reinterpret_cast<uintptr_t>(ptr1));
+        tagging::StripTag(ptr1));
     PartitionRoot::FreeAfterBRPQuarantine(slot_info);
   }
 
@@ -6191,8 +6198,8 @@ TEST_P(UnretainedDanglingRawPtrTest, UnretainedDanglingPtrShouldReport) {
   EXPECT_EQ(g_unretained_dangling_raw_ptr_detected_count, 1);
   EXPECT_TRUE(in_slot_metadata->ReleaseFromUnprotectedPtr());
 
-  auto slot_info = partition_alloc::SlotAddressAndSize::FromBRPPool(
-      reinterpret_cast<uintptr_t>(ptr));
+  auto slot_info =
+      partition_alloc::SlotAddressAndSize::FromBRPPool(tagging::StripTag(ptr));
   PartitionRoot::FreeAfterBRPQuarantine(slot_info);
 }
 
@@ -6362,8 +6369,8 @@ TEST_P(PartitionAllocTest, DanglingPtr) {
   EXPECT_EQ(g_dangling_raw_ptr_detected_count, 1);
   EXPECT_EQ(g_dangling_raw_ptr_released_count, 2);
 
-  auto slot_info = partition_alloc::SlotAddressAndSize::FromBRPPool(
-      reinterpret_cast<uintptr_t>(ptr));
+  auto slot_info =
+      partition_alloc::SlotAddressAndSize::FromBRPPool(tagging::StripTag(ptr));
   PartitionRoot::FreeAfterBRPQuarantine(slot_info);
 }
 
@@ -6410,8 +6417,8 @@ TEST_P(PartitionAllocTest, DanglingDanglingPtr) {
   EXPECT_EQ(g_dangling_raw_ptr_detected_count, 0);
   EXPECT_EQ(g_dangling_raw_ptr_released_count, 0);
 
-  auto slot_info = partition_alloc::SlotAddressAndSize::FromBRPPool(
-      reinterpret_cast<uintptr_t>(ptr));
+  auto slot_info =
+      partition_alloc::SlotAddressAndSize::FromBRPPool(tagging::StripTag(ptr));
   PartitionRoot::FreeAfterBRPQuarantine(slot_info);
 }
 
@@ -6449,8 +6456,8 @@ TEST_P(PartitionAllocTest, DanglingMixedReleaseRawPtrFirst) {
   EXPECT_EQ(g_dangling_raw_ptr_detected_count, 1);
   EXPECT_EQ(g_dangling_raw_ptr_released_count, 1);
 
-  auto slot_info = partition_alloc::SlotAddressAndSize::FromBRPPool(
-      reinterpret_cast<uintptr_t>(ptr));
+  auto slot_info =
+      partition_alloc::SlotAddressAndSize::FromBRPPool(tagging::StripTag(ptr));
   PartitionRoot::FreeAfterBRPQuarantine(slot_info);
 }
 
@@ -6490,8 +6497,8 @@ TEST_P(PartitionAllocTest, DanglingMixedReleaseDanglingPtrFirst) {
   EXPECT_EQ(g_dangling_raw_ptr_detected_count, 1);
   EXPECT_EQ(g_dangling_raw_ptr_released_count, 1);
 
-  auto slot_info = partition_alloc::SlotAddressAndSize::FromBRPPool(
-      reinterpret_cast<uintptr_t>(ptr));
+  auto slot_info =
+      partition_alloc::SlotAddressAndSize::FromBRPPool(tagging::StripTag(ptr));
   PartitionRoot::FreeAfterBRPQuarantine(slot_info);
 }
 
@@ -6534,8 +6541,8 @@ TEST_P(PartitionAllocTest, DanglingPtrUsedToAcquireNewRawPtr) {
   EXPECT_EQ(g_dangling_raw_ptr_detected_count, 0);
   EXPECT_EQ(g_dangling_raw_ptr_released_count, 0);
 
-  auto slot_info = partition_alloc::SlotAddressAndSize::FromBRPPool(
-      reinterpret_cast<uintptr_t>(ptr));
+  auto slot_info =
+      partition_alloc::SlotAddressAndSize::FromBRPPool(tagging::StripTag(ptr));
   PartitionRoot::FreeAfterBRPQuarantine(slot_info);
 }
 
@@ -6577,8 +6584,8 @@ TEST_P(PartitionAllocTest, DanglingPtrUsedToAcquireNewRawPtrVariant) {
   EXPECT_EQ(g_dangling_raw_ptr_detected_count, 0);
   EXPECT_EQ(g_dangling_raw_ptr_released_count, 0);
 
-  auto slot_info = partition_alloc::SlotAddressAndSize::FromBRPPool(
-      reinterpret_cast<uintptr_t>(ptr));
+  auto slot_info =
+      partition_alloc::SlotAddressAndSize::FromBRPPool(tagging::StripTag(ptr));
   PartitionRoot::FreeAfterBRPQuarantine(slot_info);
 }
 
@@ -6617,8 +6624,8 @@ TEST_P(PartitionAllocTest, RawPtrReleasedBeforeFree) {
   EXPECT_EQ(g_dangling_raw_ptr_detected_count, 0);
   EXPECT_EQ(g_dangling_raw_ptr_released_count, 0);
 
-  auto slot_info = partition_alloc::SlotAddressAndSize::FromBRPPool(
-      reinterpret_cast<uintptr_t>(ptr));
+  auto slot_info =
+      partition_alloc::SlotAddressAndSize::FromBRPPool(tagging::StripTag(ptr));
   PartitionRoot::FreeAfterBRPQuarantine(slot_info);
 }
 
@@ -6678,8 +6685,8 @@ TEST_P(PartitionAllocTest, DanglingPtrReleaseToSchedulerLoopQuarantine) {
   EXPECT_EQ(g_dangling_raw_ptr_detected_count, 1);
   EXPECT_EQ(g_dangling_raw_ptr_released_count, 2);
 
-  auto slot_info = partition_alloc::SlotAddressAndSize::FromBRPPool(
-      reinterpret_cast<uintptr_t>(ptr));
+  auto slot_info =
+      partition_alloc::SlotAddressAndSize::FromBRPPool(tagging::StripTag(ptr));
   PartitionRoot::FreeAfterBRPQuarantine(slot_info);
 
   EXPECT_TRUE(branch.IsQuarantined(ptr));
@@ -6880,9 +6887,9 @@ TEST_P(PartitionAllocTest, DirectMapIsAllocatedFromTopOfPool) {
   void* large_ptr2 = allocator.root()->Alloc(large_size, type_name);
   ASSERT_TRUE(large_ptr2);
 
-  uintptr_t small_address = UntagPtr(small_ptr);
-  uintptr_t large_address = UntagPtr(large_ptr);
-  uintptr_t large_address2 = UntagPtr(large_ptr2);
+  UntaggedAddr small_address = tagging::StripTag(small_ptr);
+  UntaggedAddr large_address = tagging::StripTag(large_ptr);
+  UntaggedAddr large_address2 = tagging::StripTag(large_ptr2);
   auto small_info = PartitionAddressSpace::GetPoolInfo(small_address);
   auto large_info = PartitionAddressSpace::GetPoolInfo(large_address);
   ASSERT_EQ(small_info.handle, large_info.handle);

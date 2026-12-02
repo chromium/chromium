@@ -57,7 +57,7 @@ std::atomic<uint64_t> InstanceTracer::counter_ = 0;
 
 void InstanceTracer::TraceImpl(uint64_t owner_id,
                                bool may_dangle,
-                               uintptr_t address) {
+                               partition_alloc::tagging::UntaggedAddr address) {
   PA_CHECK(owner_id);
   const auto slot_and_size =
       partition_alloc::SlotAddressAndSize::FromBRPPool(address);
@@ -89,7 +89,7 @@ InstanceTracer::GetStackTracesForDanglingRefs(uintptr_t allocation) {
 std::vector<std::array<const void*, 32>>
 InstanceTracer::GetStackTracesForAddressForTest(const void* address) {
   const auto slot_and_size = partition_alloc::SlotAddressAndSize::FromBRPPool(
-      partition_alloc::UntagPtr(address));
+      partition_alloc::tagging::StripTag(address));
   const uintptr_t slot_count = reinterpret_cast<uintptr_t>(
       partition_alloc::internal::InSlotMetadata::From(slot_and_size));
   return GetStackTracesForDanglingRefs(slot_count);

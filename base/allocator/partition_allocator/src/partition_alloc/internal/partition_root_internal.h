@@ -99,10 +99,10 @@ void RecordAllocOrFree(uintptr_t addr, size_t size);
 // call to IsManagedByPartitionAllocBRPPool into the .cc file.
 #if PA_BUILDFLAG(DCHECKS_ARE_ON)
 PA_COMPONENT_EXPORT(PARTITION_ALLOC)
-void DCheckIfManagedByPartitionAllocBRPPool(uintptr_t address);
+void DCheckIfManagedByPartitionAllocBRPPool(tagging::UntaggedAddr address);
 #else
 PA_ALWAYS_INLINE void DCheckIfManagedByPartitionAllocBRPPool(
-    uintptr_t address) {}
+    tagging::UntaggedAddr address) {}
 #endif
 
 #if PA_BUILDFLAG(CHECKED_SPAN_HAS_METADATA_SUPPORT)
@@ -581,8 +581,7 @@ PartitionRoot::GetSlotStartAndSlotSpanFromAddress(void* object) {
   // PartitionFree() in the shim.
 #if PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC) && \
     !PA_BUILDFLAG(ENABLE_SYSTEM_FREE_FALLBACK)
-  uintptr_t object_addr = SlotStart::Unchecked(object).Untag().value();
-  PA_CHECK(IsManagedByPartitionAlloc(object_addr));
+  PA_CHECK(IsManagedByPartitionAlloc(tagging::StripTag(object)));
 #endif
 
 #if PA_BUILDFLAG(EXPENSIVE_DCHECKS_ARE_ON)
@@ -1024,7 +1023,8 @@ PA_ALWAYS_INLINE PartitionRoot* PartitionRoot::FromFirstSuperPage(
   PA_DCHECK(internal::ReservationOffsetTable::Get(super_page)
                 .IsReservationStart(super_page));
   // Slow
-  const std::ptrdiff_t offset = internal::GetMetadataOffsetFromAddr(super_page);
+  const std::ptrdiff_t offset = internal::GetMetadataOffsetFromAddr(
+      tagging::UntaggedAddr::FromUntaggedValue(super_page));
   auto* extent_entry = internal::PartitionSuperPageToExtent(super_page, offset);
   PartitionRoot* root = extent_entry->root;
   PA_DCHECK(root->inverted_self_ == ~reinterpret_cast<uintptr_t>(root));

@@ -107,7 +107,7 @@ class PA_COMPONENT_EXPORT(PARTITION_ALLOC) PartitionAddressSpace {
   }
 #endif
 
-  PA_ALWAYS_INLINE static PoolInfo GetPoolInfo(uintptr_t address);
+  PA_ALWAYS_INLINE static PoolInfo GetPoolInfo(tagging::UntaggedAddr address);
   PA_ALWAYS_INLINE static constexpr size_t ConfigurablePoolMaxSize() {
     return kConfigurablePoolMaxSize;
   }
@@ -193,25 +193,26 @@ class PA_COMPONENT_EXPORT(PARTITION_ALLOC) PartitionAddressSpace {
 #endif
 
   // Returns false for nullptr.
-  PA_ALWAYS_INLINE static bool IsInRegularPool(uintptr_t address) {
+  PA_ALWAYS_INLINE static bool IsInRegularPool(tagging::UntaggedAddr address) {
 #if PA_CONFIG(DYNAMICALLY_SELECT_POOL_SIZE)
     const uintptr_t regular_pool_base_mask = setup_.core_pool_base_mask_;
 #else
     constexpr uintptr_t regular_pool_base_mask = kCorePoolBaseMask;
 #endif
-    return (address & regular_pool_base_mask) ==
+    return (address.value() & regular_pool_base_mask) ==
            setup_.regular_pool_base_address_;
   }
 
   PA_ALWAYS_INLINE static uintptr_t RegularPoolBase();
   // Returns false for nullptr.
-  PA_ALWAYS_INLINE static bool IsInBRPPool(uintptr_t address) {
+  PA_ALWAYS_INLINE static bool IsInBRPPool(tagging::UntaggedAddr address) {
 #if PA_CONFIG(DYNAMICALLY_SELECT_POOL_SIZE)
     const uintptr_t brp_pool_base_mask = setup_.core_pool_base_mask_;
 #else
     constexpr uintptr_t brp_pool_base_mask = kCorePoolBaseMask;
 #endif
-    return (address & brp_pool_base_mask) == setup_.brp_pool_base_address_;
+    return (address.value() & brp_pool_base_mask) ==
+           setup_.brp_pool_base_address_;
   }
 
 #if PA_CONFIG(MOVE_METADATA_OUT_OF_GIGACAGE)
@@ -220,7 +221,7 @@ class PA_COMPONENT_EXPORT(PARTITION_ALLOC) PartitionAddressSpace {
 
   // Checks whether the address belongs to either regular or BRP pool.
   // Returns false for nullptr.
-  PA_ALWAYS_INLINE static bool IsInCorePools(uintptr_t address) {
+  PA_ALWAYS_INLINE static bool IsInCorePools(tagging::UntaggedAddr address) {
 #if PA_CONFIG(DYNAMICALLY_SELECT_POOL_SIZE)
     const uintptr_t core_pools_base_mask = setup_.glued_pools_base_mask_;
 #else
@@ -229,8 +230,8 @@ class PA_COMPONENT_EXPORT(PARTITION_ALLOC) PartitionAddressSpace {
     // appropriately.
     constexpr uintptr_t core_pools_base_mask = kCorePoolBaseMask << 1;
 #endif  // PA_CONFIG(DYNAMICALLY_SELECT_POOL_SIZE)
-    bool ret =
-        (address & core_pools_base_mask) == setup_.regular_pool_base_address_;
+    bool ret = (address.value() & core_pools_base_mask) ==
+               setup_.regular_pool_base_address_;
     PA_DCHECK(ret == (IsInRegularPool(address) || IsInBRPPool(address)));
     return ret;
   }
@@ -243,10 +244,12 @@ class PA_COMPONENT_EXPORT(PARTITION_ALLOC) PartitionAddressSpace {
   }
 #endif  // PA_CONFIG(DYNAMICALLY_SELECT_POOL_SIZE)
 
-  PA_ALWAYS_INLINE static uintptr_t OffsetInBRPPool(uintptr_t address);
+  PA_ALWAYS_INLINE static uintptr_t OffsetInBRPPool(
+      tagging::UntaggedAddr address);
   // Returns false for nullptr.
-  PA_ALWAYS_INLINE static bool IsInConfigurablePool(uintptr_t address) {
-    return (address & setup_.configurable_pool_base_mask_) ==
+  PA_ALWAYS_INLINE static bool IsInConfigurablePool(
+      tagging::UntaggedAddr address) {
+    return (address.value() & setup_.configurable_pool_base_mask_) ==
            setup_.configurable_pool_base_address_;
   }
 
@@ -254,8 +257,9 @@ class PA_COMPONENT_EXPORT(PARTITION_ALLOC) PartitionAddressSpace {
 
 #if PA_BUILDFLAG(ENABLE_THREAD_ISOLATION)
   // Returns false for nullptr.
-  PA_ALWAYS_INLINE static bool IsInThreadIsolatedPool(uintptr_t address) {
-    return (address & kThreadIsolatedPoolBaseMask) ==
+  PA_ALWAYS_INLINE static bool IsInThreadIsolatedPool(
+      tagging::UntaggedAddr address) {
+    return (address.value() & kThreadIsolatedPoolBaseMask) ==
            setup_.thread_isolated_pool_base_address_;
   }
 #endif
@@ -275,7 +279,7 @@ class PA_COMPONENT_EXPORT(PARTITION_ALLOC) PartitionAddressSpace {
   PA_ALWAYS_INLINE static std::ptrdiff_t MetadataOffset(pool_handle pool);
 
   PA_ALWAYS_INLINE static std::ptrdiff_t MetadataOffsetFromAddr(
-      uintptr_t address);
+      tagging::UntaggedAddr address);
 
   // TODO(crbug.com/40238514): Confirm we can use kConfigurablePoolMaxSize/4
   // for iOS and confirm iOS EarlyGrey tests pass when the external  metadata
@@ -290,7 +294,8 @@ class PA_COMPONENT_EXPORT(PARTITION_ALLOC) PartitionAddressSpace {
   PA_ALWAYS_INLINE static bool IsInMetadataRegion(uintptr_t address);
 #endif  // PA_BUILDFLAG(DCHECKS_ARE_ON)
 
-  PA_ALWAYS_INLINE static pool_handle GetPoolHandle(uintptr_t address);
+  PA_ALWAYS_INLINE static pool_handle GetPoolHandle(
+      tagging::UntaggedAddr address);
 
   static void InitMetadataRegionAndOffsets();
 #endif  // PA_CONFIG(MOVE_METADATA_OUT_OF_GIGACAGE)
@@ -467,7 +472,8 @@ class PA_COMPONENT_EXPORT(PARTITION_ALLOC) PartitionAddressSpace {
 }  // namespace internal
 
 // Returns false for nullptr.
-PA_ALWAYS_INLINE bool IsManagedByPartitionAlloc(uintptr_t address) {
+[[nodiscard]] PA_ALWAYS_INLINE bool IsManagedByPartitionAlloc(
+    tagging::UntaggedAddr address) {
   // When ENABLE_BACKUP_REF_PTR_SUPPORT is off, BRP pool isn't used.
 #if !PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SUPPORT)
   PA_DCHECK(!internal::PartitionAddressSpace::IsInBRPPool(address));
@@ -479,10 +485,19 @@ PA_ALWAYS_INLINE bool IsManagedByPartitionAlloc(uintptr_t address) {
 #endif
          || internal::PartitionAddressSpace::IsInConfigurablePool(address);
 }
+[[nodiscard]] PA_ALWAYS_INLINE bool IsManagedByPartitionAlloc(
+    uintptr_t address) {
+  return IsManagedByPartitionAlloc(tagging::StripTag(address));
+}
 
 // Returns false for nullptr.
-PA_ALWAYS_INLINE bool IsManagedByPartitionAllocBRPPool(uintptr_t address) {
+[[nodiscard]] PA_ALWAYS_INLINE bool IsManagedByPartitionAllocBRPPool(
+    tagging::UntaggedAddr address) {
   return internal::PartitionAddressSpace::IsInBRPPool(address);
+}
+[[nodiscard]] PA_ALWAYS_INLINE bool IsManagedByPartitionAllocBRPPool(
+    uintptr_t address) {
+  return IsManagedByPartitionAllocBRPPool(tagging::StripTag(address));
 }
 
 }  // namespace partition_alloc

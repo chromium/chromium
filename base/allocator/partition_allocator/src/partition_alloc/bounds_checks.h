@@ -17,6 +17,21 @@
 
 namespace partition_alloc {
 
+namespace tagging {
+// Forward-declared rather than including `untagged_addr.h` because
+// `base/containers/span.h` includes `bounds_checks.h` across most TUs.
+template <size_t kShift, size_t kBits, uint64_t kStrip>
+struct TagSpec;
+template <typename Spec>
+class BasicUntaggedAddr;
+#if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
+using ActiveTagSpec = TagSpec<56, 4, 0xff00000000000000ULL>;
+#else
+using ActiveTagSpec = TagSpec<0, 0, 0>;
+#endif
+using UntaggedAddr = BasicUntaggedAddr<ActiveTagSpec>;
+}  // namespace tagging
+
 // Return values to indicate where a pointer is pointing relative to the bounds
 // of an allocation.
 enum class PtrPosWithinAlloc {
@@ -40,9 +55,10 @@ enum class PtrPosWithinAlloc {
 // such as a base class or char*. It is used to detect pointers near the end of
 // the allocation but not strictly beyond it.
 PA_COMPONENT_EXPORT(PARTITION_ALLOC)
-PtrPosWithinAlloc IsPtrWithinSameAllocInBRPPool(uintptr_t orig_address,
-                                                uintptr_t test_address,
-                                                size_t type_size);
+PtrPosWithinAlloc IsPtrWithinSameAllocInBRPPool(
+    tagging::UntaggedAddr orig_address,
+    tagging::UntaggedAddr test_address,
+    size_t type_size);
 
 // Prefer to use the templated version below this function.
 //

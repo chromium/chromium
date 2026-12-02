@@ -31,7 +31,8 @@ namespace base::internal {
 #if PA_BUILDFLAG(EXPENSIVE_DCHECKS_ARE_ON) || \
     PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SLOW_CHECKS)
 PA_COMPONENT_EXPORT(RAW_PTR)
-void CheckThatAddressIsntWithinFirstPartitionPage(uintptr_t address);
+void CheckThatAddressIsntWithinFirstPartitionPage(
+    partition_alloc::tagging::UntaggedAddr address);
 #endif
 
 // Note that `RawPtrBackupRefImpl` itself is not thread-safe. If multiple
@@ -49,11 +50,13 @@ struct RawPtrBackupRefImpl {
   static constexpr bool kMustZeroOnDestruct = true;
 
  private:
-  PA_ALWAYS_INLINE static bool UseBrp(uintptr_t address) {
+  PA_ALWAYS_INLINE static bool UseBrp(
+      partition_alloc::tagging::UntaggedAddr address) {
     return partition_alloc::IsManagedByPartitionAllocBRPPool(address);
   }
 
-  PA_ALWAYS_INLINE static bool IsSupportedAndNotNull(uintptr_t address) {
+  PA_ALWAYS_INLINE static bool IsSupportedAndNotNull(
+      partition_alloc::tagging::UntaggedAddr address) {
     // There are many situations where the compiler can prove that
     // `ReleaseWrappedPtr` is called on a value that is always nullptr, but the
     // way `IsManagedByPartitionAllocBRPPool` is written, the compiler can't
@@ -62,8 +65,14 @@ struct RawPtrBackupRefImpl {
     // the runtime check slower, tell the compiler to skip
     // `IsManagedByPartitionAllocBRPPool` when it can statically determine that
     // address is nullptr.
+    //
+    // Bind `raw_address` to a local scalar first: Clang's frontend treats any
+    // member function call (`address.value()`) inside `__builtin_constant_p` as
+    // potentially side-effecting and folds `__builtin_constant_p` to `false`
+    // before inlining.
 #if PA_HAS_BUILTIN(__builtin_constant_p)
-    if (__builtin_constant_p(address == 0) && (address == 0)) {
+    const uintptr_t raw_address = address.value();
+    if (__builtin_constant_p(raw_address == 0) && (raw_address == 0)) {
 #if PA_BUILDFLAG(DCHECKS_ARE_ON) || \
     PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SLOW_CHECKS)
       PA_BASE_CHECK(
@@ -149,7 +158,8 @@ struct RawPtrBackupRefImpl {
     if (std::is_constant_evaluated()) {
       return ptr;
     }
-    uintptr_t address = partition_alloc::UntagPtr(UnpoisonPtr(ptr));
+    partition_alloc::tagging::UntaggedAddr address =
+        partition_alloc::tagging::StripTag(UnpoisonPtr(ptr));
     if (IsSupportedAndNotNull(address)) {
 #if PA_BUILDFLAG(DCHECKS_ARE_ON) || \
     PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SLOW_CHECKS)
@@ -158,19 +168,20 @@ struct RawPtrBackupRefImpl {
       AcquireInternal(address);
     } else {
 #if !PA_BUILDFLAG(HAS_64_BIT_POINTERS)
+      const uintptr_t raw_address = address.value();
 #if PA_HAS_BUILTIN(__builtin_constant_p)
       // Similarly to `IsSupportedAndNotNull` above, elide the
       // `BanSuperPageFromBRPPool` call if the compiler can prove that `address`
       // is zero since PA won't be able to map anything at that address anyway.
       bool known_constant_zero =
-          __builtin_constant_p(address == 0) && (address == 0);
+          __builtin_constant_p(raw_address == 0) && (raw_address == 0);
 #else   // PA_HAS_BUILTIN(__builtin_constant_p)
       bool known_constant_zero = false;
 #endif  // PA_HAS_BUILTIN(__builtin_constant_p)
 
       if (!known_constant_zero) {
         partition_alloc::internal::AddressPoolManagerBitmap::
-            BanSuperPageFromBRPPool(address);
+            BanSuperPageFromBRPPool(raw_address);
       }
 #endif  // !PA_BUILDFLAG(HAS_64_BIT_POINTERS)
     }
@@ -184,7 +195,8 @@ struct RawPtrBackupRefImpl {
     if (std::is_constant_evaluated()) {
       return;
     }
-    uintptr_t address = partition_alloc::UntagPtr(UnpoisonPtr(wrapped_ptr));
+    partition_alloc::tagging::UntaggedAddr address =
+        partition_alloc::tagging::StripTag(UnpoisonPtr(wrapped_ptr));
     if (IsSupportedAndNotNull(address)) {
 #if PA_BUILDFLAG(DCHECKS_ARE_ON) || \
     PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SLOW_CHECKS)
@@ -210,7 +222,8 @@ struct RawPtrBackupRefImpl {
     if (!wrapped_ptr) {
       return false;
     }
-    uintptr_t address = partition_alloc::UntagPtr(UnpoisonPtr(wrapped_ptr));
+    const partition_alloc::tagging::UntaggedAddr address =
+        partition_alloc::tagging::StripTag(UnpoisonPtr(wrapped_ptr));
     if (IsSupportedAndNotNull(address)) {
       return IsPointeeAlive(address);
     }
@@ -234,7 +247,8 @@ struct RawPtrBackupRefImpl {
         // PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SLOW_CHECKS)
 #if PA_BUILDFLAG(EXPENSIVE_DCHECKS_ARE_ON) || \
     PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SLOW_CHECKS)
-    uintptr_t address = partition_alloc::UntagPtr(wrapped_ptr);
+    partition_alloc::tagging::UntaggedAddr address =
+        partition_alloc::tagging::StripTag(wrapped_ptr);
     if (IsSupportedAndNotNull(address)) {
       PA_BASE_CHECK(wrapped_ptr != nullptr);
       PA_BASE_CHECK(IsPointeeAlive(address));  // Detects use-after-free.
@@ -258,7 +272,8 @@ struct RawPtrBackupRefImpl {
     // be passed through unchanged during extraction. The following check will
     // pass invalid values through if those values do not fall within the BRP
     // pool after being unpoisoned.
-    if (!IsSupportedAndNotNull(partition_alloc::UntagPtr(unpoisoned_ptr))) {
+    if (!IsSupportedAndNotNull(
+            partition_alloc::tagging::StripTag(unpoisoned_ptr))) {
       return wrapped_ptr;
     }
     // Poison-based OOB checks do not extend to extracted pointers. The
@@ -322,8 +337,10 @@ struct RawPtrBackupRefImpl {
     // doesn't exist in the modes that involve putting extras after the
     // allocation, because the end-of-allocation address belongs to the same
     // slot.
-    const uintptr_t before_addr = partition_alloc::UntagPtr(unpoisoned_ptr);
-    const uintptr_t after_addr = partition_alloc::UntagPtr(new_ptr);
+    const partition_alloc::tagging::UntaggedAddr before_addr =
+        partition_alloc::tagging::StripTag(unpoisoned_ptr);
+    const partition_alloc::tagging::UntaggedAddr after_addr =
+        partition_alloc::tagging::StripTag(new_ptr);
     // TODO(bartekn): Consider adding support for non-BRP pools too (without
     // removing the cross-pool migration check).
     if (IsSupportedAndNotNull(before_addr)) {
@@ -419,15 +436,17 @@ struct RawPtrBackupRefImpl {
     if (std::is_constant_evaluated()) {
       return unpoisoned_ptr1 - unpoisoned_ptr2;
     }
-    uintptr_t address1 = partition_alloc::UntagPtr(unpoisoned_ptr1);
-    uintptr_t address2 = partition_alloc::UntagPtr(unpoisoned_ptr2);
+    partition_alloc::tagging::UntaggedAddr address1 =
+        partition_alloc::tagging::StripTag(unpoisoned_ptr1);
+    partition_alloc::tagging::UntaggedAddr address2 =
+        partition_alloc::tagging::StripTag(unpoisoned_ptr2);
     // Ensure that both pointers are within the same slot, and pool!
     // TODO(bartekn): Consider adding support for non-BRP pool too.
     if (IsSupportedAndNotNull(address1)) {
       PA_BASE_CHECK(IsSupportedAndNotNull(address2));
-      PA_BASE_CHECK(partition_alloc::internal::IsPtrWithinSameAllocInBRPPool(
+      PA_BASE_CHECK(partition_alloc::IsPtrWithinSameAllocInBRPPool(
                         address2, address1, sizeof(T)) !=
-                    partition_alloc::internal::PtrPosWithinAlloc::kFarOOB);
+                    partition_alloc::PtrPosWithinAlloc::kFarOOB);
     } else {
       PA_BASE_CHECK(!IsSupportedAndNotNull(address2));
     }
@@ -449,7 +468,7 @@ struct RawPtrBackupRefImpl {
   // Report the current wrapped pointer if pointee isn't alive anymore.
   template <typename T>
   PA_ALWAYS_INLINE static void ReportIfDangling(T* wrapped_ptr) {
-    ReportIfDanglingInternal(partition_alloc::UntagPtr(wrapped_ptr));
+    ReportIfDanglingInternal(partition_alloc::tagging::StripTag(wrapped_ptr));
   }
 
   // `WrapRawPtrForDuplication` and `UnsafelyUnwrapPtrForDuplication` are used
@@ -480,7 +499,8 @@ struct RawPtrBackupRefImpl {
       return;
     }
 
-    uintptr_t address = partition_alloc::UntagPtr(UnpoisonPtr(wrapped_ptr));
+    partition_alloc::tagging::UntaggedAddr address =
+        partition_alloc::tagging::StripTag(UnpoisonPtr(wrapped_ptr));
 
     if (!IsSupportedAndNotNull(address)) {
       return;
@@ -516,13 +536,13 @@ struct RawPtrBackupRefImpl {
   // Therefore, we've extracted the rest into the functions below and marked
   // them as PA_NOINLINE to prevent unintended LTO effects.
   PA_NOINLINE static PA_COMPONENT_EXPORT(RAW_PTR) void AcquireInternal(
-      uintptr_t address);
+      partition_alloc::tagging::UntaggedAddr address);
   PA_NOINLINE static PA_COMPONENT_EXPORT(RAW_PTR) void ReleaseInternal(
-      uintptr_t address);
+      partition_alloc::tagging::UntaggedAddr address);
   PA_NOINLINE static PA_COMPONENT_EXPORT(RAW_PTR) bool IsPointeeAlive(
-      uintptr_t address);
+      partition_alloc::tagging::UntaggedAddr address);
   PA_NOINLINE static PA_COMPONENT_EXPORT(RAW_PTR) void ReportIfDanglingInternal(
-      uintptr_t address);
+      partition_alloc::tagging::UntaggedAddr address);
 
   // CHECK if `before_addr` and `after_addr` are in the same allocation, for a
   // given `type_size`.
@@ -530,8 +550,10 @@ struct RawPtrBackupRefImpl {
   // is at the end.
   // If BACKUP_REF_PTR_POISON_OOB_PTR is disable, return false.
   PA_NOINLINE static PA_COMPONENT_EXPORT(
-      RAW_PTR) bool CheckPointerWithinSameAlloc(uintptr_t before_addr,
-                                                uintptr_t after_addr,
+      RAW_PTR) bool CheckPointerWithinSameAlloc(partition_alloc::tagging::
+                                                    UntaggedAddr before_addr,
+                                                partition_alloc::tagging::
+                                                    UntaggedAddr after_addr,
                                                 size_t type_size);
 };
 

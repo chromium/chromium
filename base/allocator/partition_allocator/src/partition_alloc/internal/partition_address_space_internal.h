@@ -31,7 +31,7 @@ namespace partition_alloc {
 namespace internal {
 
 PA_ALWAYS_INLINE PartitionAddressSpace::PoolInfo
-PartitionAddressSpace::GetPoolInfo(uintptr_t address) {
+PartitionAddressSpace::GetPoolInfo(tagging::UntaggedAddr address) {
   // When USE_BACKUP_REF_PTR is off, BRP pool isn't used.
 #if !PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SUPPORT)
   PA_DCHECK(!IsInBRPPool(address));
@@ -67,7 +67,7 @@ PartitionAddressSpace::GetPoolInfo(uintptr_t address) {
   return PartitionAddressSpace::PoolInfo{.handle = pool,
                                          .base = base,
                                          .base_mask = base_mask,
-                                         .offset = address - base};
+                                         .offset = address.value() - base};
 }
 
 PA_ALWAYS_INLINE PoolOffsetLookup
@@ -120,9 +120,9 @@ PA_ALWAYS_INLINE uintptr_t PartitionAddressSpace::BRPPoolBase() {
 #endif  // PA_CONFIG(MOVE_METADATA_OUT_OF_GIGACAGE)
 
 PA_ALWAYS_INLINE uintptr_t
-PartitionAddressSpace::OffsetInBRPPool(uintptr_t address) {
+PartitionAddressSpace::OffsetInBRPPool(tagging::UntaggedAddr address) {
   PA_DCHECK(IsInBRPPool(address));
-  return address - setup_.brp_pool_base_address_;
+  return address.value() - setup_.brp_pool_base_address_;
 }
 
 PA_ALWAYS_INLINE uintptr_t PartitionAddressSpace::ConfigurablePoolBase() {
@@ -151,7 +151,7 @@ PA_ALWAYS_INLINE std::ptrdiff_t PartitionAddressSpace::MetadataOffset(
 }
 
 PA_ALWAYS_INLINE std::ptrdiff_t PartitionAddressSpace::MetadataOffsetFromAddr(
-    uintptr_t address) {
+    tagging::UntaggedAddr address) {
   return MetadataOffset(GetPoolHandle(address));
 }
 
@@ -164,7 +164,7 @@ PA_ALWAYS_INLINE bool PartitionAddressSpace::IsInMetadataRegion(
 #endif  // PA_BUILDFLAG(DCHECKS_ARE_ON)
 
 PA_ALWAYS_INLINE pool_handle
-PartitionAddressSpace::GetPoolHandle(uintptr_t address) {
+PartitionAddressSpace::GetPoolHandle(tagging::UntaggedAddr address) {
 #if PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SUPPORT)
   if (IsInBRPPool(address)) [[likely]] {
     return kBRPPoolHandle;
@@ -186,42 +186,61 @@ PartitionAddressSpace::GetPoolHandle(uintptr_t address) {
 #endif  // PA_CONFIG(MOVE_METADATA_OUT_OF_GIGACAGE)
 
 PA_ALWAYS_INLINE PartitionAddressSpace::PoolInfo GetPoolInfo(
-    uintptr_t address) {
+    tagging::UntaggedAddr address) {
   return PartitionAddressSpace::GetPoolInfo(address);
 }
 
-PA_ALWAYS_INLINE pool_handle GetPool(uintptr_t address) {
+PA_ALWAYS_INLINE pool_handle GetPool(tagging::UntaggedAddr address) {
   return GetPoolInfo(address).handle;
 }
 
-PA_ALWAYS_INLINE uintptr_t OffsetInBRPPool(uintptr_t address) {
+PA_ALWAYS_INLINE uintptr_t OffsetInBRPPool(tagging::UntaggedAddr address) {
   return PartitionAddressSpace::OffsetInBRPPool(address);
 }
 
 }  // namespace internal
 
 // Returns false for nullptr.
-PA_ALWAYS_INLINE bool IsManagedByPartitionAllocRegularPool(uintptr_t address) {
+[[nodiscard]] PA_ALWAYS_INLINE bool IsManagedByPartitionAllocRegularPool(
+    tagging::UntaggedAddr address) {
   return internal::PartitionAddressSpace::IsInRegularPool(address);
+}
+[[nodiscard]] PA_ALWAYS_INLINE bool IsManagedByPartitionAllocRegularPool(
+    uintptr_t address) {
+  return IsManagedByPartitionAllocRegularPool(tagging::StripTag(address));
 }
 
 // Checks whether the address belongs to either regular or BRP pool.
 // Returns false for nullptr.
-PA_ALWAYS_INLINE bool IsManagedByPartitionAllocCorePools(uintptr_t address) {
+[[nodiscard]] PA_ALWAYS_INLINE bool IsManagedByPartitionAllocCorePools(
+    tagging::UntaggedAddr address) {
   return internal::PartitionAddressSpace::IsInCorePools(address);
+}
+[[nodiscard]] PA_ALWAYS_INLINE bool IsManagedByPartitionAllocCorePools(
+    uintptr_t address) {
+  return IsManagedByPartitionAllocCorePools(tagging::StripTag(address));
 }
 
 // Returns false for nullptr.
-PA_ALWAYS_INLINE bool IsManagedByPartitionAllocConfigurablePool(
-    uintptr_t address) {
+[[nodiscard]] PA_ALWAYS_INLINE bool IsManagedByPartitionAllocConfigurablePool(
+    tagging::UntaggedAddr address) {
   return internal::PartitionAddressSpace::IsInConfigurablePool(address);
+}
+[[nodiscard]] PA_ALWAYS_INLINE bool IsManagedByPartitionAllocConfigurablePool(
+    uintptr_t address) {
+  return IsManagedByPartitionAllocConfigurablePool(tagging::StripTag(address));
 }
 
 #if PA_BUILDFLAG(ENABLE_THREAD_ISOLATION)
 // Returns false for nullptr.
-PA_ALWAYS_INLINE bool IsManagedByPartitionAllocThreadIsolatedPool(
-    uintptr_t address) {
+[[nodiscard]] PA_ALWAYS_INLINE bool IsManagedByPartitionAllocThreadIsolatedPool(
+    tagging::UntaggedAddr address) {
   return internal::PartitionAddressSpace::IsInThreadIsolatedPool(address);
+}
+[[nodiscard]] PA_ALWAYS_INLINE bool IsManagedByPartitionAllocThreadIsolatedPool(
+    uintptr_t address) {
+  return IsManagedByPartitionAllocThreadIsolatedPool(
+      tagging::StripTag(address));
 }
 #endif
 
@@ -249,7 +268,8 @@ PA_ALWAYS_INLINE std::ptrdiff_t GetMetadataOffset(pool_handle pool) {
 
 // On 32-bit platforms, METADATA_OUT_OF_GIGACAGE is not supported and thus
 // offset is always 0.
-PA_ALWAYS_INLINE std::ptrdiff_t GetMetadataOffsetFromAddr(uintptr_t address) {
+PA_ALWAYS_INLINE std::ptrdiff_t GetMetadataOffsetFromAddr(
+    tagging::UntaggedAddr address) {
 #if PA_CONFIG(MOVE_METADATA_OUT_OF_GIGACAGE)
   return PartitionAddressSpace::MetadataOffsetFromAddr(address);
 #else

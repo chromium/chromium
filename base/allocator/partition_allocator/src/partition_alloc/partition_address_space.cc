@@ -233,25 +233,26 @@ void PartitionAddressSpace::Init() {
   PA_DCHECK(!(setup_.regular_pool_base_address_ & (glued_pool_sizes - 1)));
 
   // Sanity check pool belonging.
-  PA_DCHECK(!IsInRegularPool(setup_.regular_pool_base_address_ - 1));
-  PA_DCHECK(IsInRegularPool(setup_.regular_pool_base_address_));
-  PA_DCHECK(
-      IsInRegularPool(setup_.regular_pool_base_address_ + core_pool_size - 1));
-  PA_DCHECK(
-      !IsInRegularPool(setup_.regular_pool_base_address_ + core_pool_size));
-  PA_DCHECK(!IsInBRPPool(setup_.brp_pool_base_address_ - 1));
-  PA_DCHECK(IsInBRPPool(setup_.brp_pool_base_address_));
-  PA_DCHECK(IsInBRPPool(setup_.brp_pool_base_address_ + core_pool_size - 1));
-  PA_DCHECK(!IsInBRPPool(setup_.brp_pool_base_address_ + core_pool_size));
-  PA_DCHECK(!IsInCorePools(setup_.regular_pool_base_address_ - 1));
-  PA_DCHECK(IsInCorePools(setup_.regular_pool_base_address_));
-  PA_DCHECK(
-      IsInCorePools(setup_.regular_pool_base_address_ + core_pool_size - 1));
-  PA_DCHECK(IsInCorePools(setup_.regular_pool_base_address_ + core_pool_size));
-  PA_DCHECK(IsInCorePools(setup_.brp_pool_base_address_ - 1));
-  PA_DCHECK(IsInCorePools(setup_.brp_pool_base_address_));
-  PA_DCHECK(IsInCorePools(setup_.brp_pool_base_address_ + core_pool_size - 1));
-  PA_DCHECK(!IsInCorePools(setup_.brp_pool_base_address_ + core_pool_size));
+  const auto regular_base = tagging::UntaggedAddr::FromUntaggedValue(
+      setup_.regular_pool_base_address_);
+  const auto brp_base =
+      tagging::UntaggedAddr::FromUntaggedValue(setup_.brp_pool_base_address_);
+  PA_DCHECK(!IsInRegularPool(regular_base - 1));
+  PA_DCHECK(IsInRegularPool(regular_base));
+  PA_DCHECK(IsInRegularPool(regular_base + (core_pool_size - 1)));
+  PA_DCHECK(!IsInRegularPool(regular_base + core_pool_size));
+  PA_DCHECK(!IsInBRPPool(brp_base - 1));
+  PA_DCHECK(IsInBRPPool(brp_base));
+  PA_DCHECK(IsInBRPPool(brp_base + (core_pool_size - 1)));
+  PA_DCHECK(!IsInBRPPool(brp_base + core_pool_size));
+  PA_DCHECK(!IsInCorePools(regular_base - 1));
+  PA_DCHECK(IsInCorePools(regular_base));
+  PA_DCHECK(IsInCorePools(regular_base + (core_pool_size - 1)));
+  PA_DCHECK(IsInCorePools(regular_base + core_pool_size));
+  PA_DCHECK(IsInCorePools(brp_base - 1));
+  PA_DCHECK(IsInCorePools(brp_base));
+  PA_DCHECK(IsInCorePools(brp_base + (core_pool_size - 1)));
+  PA_DCHECK(!IsInCorePools(brp_base + core_pool_size));
 
 #if PA_BUILDFLAG(ENABLE_POINTER_COMPRESSION)
   CompressedPointerBaseGlobal::SetBase(setup_.regular_pool_base_address_);
@@ -343,13 +344,12 @@ void PartitionAddressSpace::InitThreadIsolatedPool(
       kThreadIsolatedPoolHandle, setup_.thread_isolated_pool_base_address_,
       pool_size);
 
-  PA_DCHECK(
-      !IsInThreadIsolatedPool(setup_.thread_isolated_pool_base_address_ - 1));
-  PA_DCHECK(IsInThreadIsolatedPool(setup_.thread_isolated_pool_base_address_));
-  PA_DCHECK(IsInThreadIsolatedPool(setup_.thread_isolated_pool_base_address_ +
-                                   pool_size - 1));
-  PA_DCHECK(!IsInThreadIsolatedPool(setup_.thread_isolated_pool_base_address_ +
-                                    pool_size));
+  const auto ti_base = tagging::UntaggedAddr::FromUntaggedValue(
+      setup_.thread_isolated_pool_base_address_);
+  PA_DCHECK(!IsInThreadIsolatedPool(ti_base - 1));
+  PA_DCHECK(IsInThreadIsolatedPool(ti_base));
+  PA_DCHECK(IsInThreadIsolatedPool(ti_base + (pool_size - 1)));
+  PA_DCHECK(!IsInThreadIsolatedPool(ti_base + pool_size));
 
 #if PA_CONFIG(MOVE_METADATA_OUT_OF_GIGACAGE)
   if (setup_.metadata_region_start_ != kUninitializedPoolBaseAddress) {

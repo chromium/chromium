@@ -296,7 +296,8 @@ SlotSpanMetadata::ToSlotSpanStart(const SlotSpanMetadata* slot_span,
 // partition page.
 PA_ALWAYS_INLINE SlotSpanMetadata* SlotSpanMetadata::FromAddr(
     uintptr_t address) {
-  const std::ptrdiff_t metadata_offset = GetMetadataOffsetFromAddr(address);
+  const std::ptrdiff_t metadata_offset = GetMetadataOffsetFromAddr(
+      tagging::UntaggedAddr::FromUntaggedValue(address));
   return FromAddr(address, metadata_offset);
 }
 
@@ -351,7 +352,7 @@ PA_ALWAYS_INLINE SlotSpanMetadata* SlotSpanMetadata::FromAddr(
 PA_ALWAYS_INLINE SlotSpanMetadata* SlotSpanMetadata::FromSlotStart(
     UntaggedSlotStart slot_start) {
   const std::ptrdiff_t metadata_offset =
-      GetMetadataOffsetFromAddr(slot_start.value());
+      GetMetadataOffsetFromAddr(slot_start.AsUntaggedAddr());
   return FromSlotStart(slot_start, metadata_offset);
 }
 

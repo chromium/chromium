@@ -745,7 +745,7 @@ static void PartitionDumpBucketStats(PartitionBucketMemoryStats* stats_out,
 }
 
 #if PA_BUILDFLAG(DCHECKS_ARE_ON)
-void DCheckIfManagedByPartitionAllocBRPPool(uintptr_t address) {
+void DCheckIfManagedByPartitionAllocBRPPool(tagging::UntaggedAddr address) {
   PA_DCHECK(IsManagedByPartitionAllocBRPPool(address));
 }
 #endif
@@ -1462,17 +1462,17 @@ namespace {
 // reads its usable size from its metadata.
 PA_ALWAYS_INLINE size_t GetExternalUsableSizeFromMetadata(const void* ptr) {
   const std::ptrdiff_t offset =
-      internal::GetMetadataOffsetFromAddr(internal::ObjectInnerPtr2Addr(ptr));
+      internal::GetMetadataOffsetFromAddr(tagging::StripTag(ptr));
   auto* slot_span =
       PartitionRoot::SlotSpanMetadata::FromObjectInnerPtr(ptr, offset);
   auto* root = PartitionRoot::FromSlotSpanMetadata(slot_span);
   size_t usable = root->GetSlotUsableSize(slot_span);
 #if PA_BUILDFLAG(CHECKED_SPAN_HAS_METADATA_SUPPORT)
   if (root->brp_enabled()) [[likely]] {
-    const uintptr_t address = UntagPtr(ptr);
+    const tagging::UntaggedAddr address = tagging::StripTag(ptr);
     const auto reservation_info = internal::ReservationOffsetTable::Get(
                                       internal::pool_handle::kBRPPoolHandle)
-                                      .GetAddressInfo(address);
+                                      .GetAddressInfo(address.value());
     const auto slot_address_and_size =
         partition_alloc::SlotAddressAndSize::From(
             address, internal::pool_handle::kBRPPoolHandle, reservation_info,

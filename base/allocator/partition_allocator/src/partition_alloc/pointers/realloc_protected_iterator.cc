@@ -28,7 +28,8 @@ std::optional<partition_alloc::SlotAddressAndSize> WrapBackingSlot(
   if (!p) {
     return std::nullopt;
   }
-  const uintptr_t addr = partition_alloc::UntagPtr(p);
+  const partition_alloc::tagging::UntaggedAddr addr =
+      partition_alloc::tagging::StripTag(p);
   if (!partition_alloc::IsManagedByPartitionAllocBRPPool(addr)) {
     return std::nullopt;
   }

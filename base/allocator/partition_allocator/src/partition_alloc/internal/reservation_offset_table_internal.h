@@ -74,7 +74,9 @@ PA_ALWAYS_INLINE ReservationOffsetTable
 ReservationOffsetTable::Get(uintptr_t address) {
 #if PA_BUILDFLAG(HAS_64_BIT_POINTERS)
   return ReservationOffsetTable::Get(
-      PartitionAddressSpace::GetPoolInfo(address).handle);
+      PartitionAddressSpace::GetPoolInfo(
+          tagging::UntaggedAddr::FromUntaggedValue(address))
+          .handle);
 #else
   return ReservationOffsetTable(reservation_offset_table_);
 #endif  // PA_BUILDFLAG(HAS_64_BIT_POINTERS)

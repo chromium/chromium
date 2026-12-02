@@ -22,7 +22,8 @@
 namespace base::internal {
 
 template <bool AllowDangling>
-void RawPtrBackupRefImpl<AllowDangling>::AcquireInternal(uintptr_t address) {
+void RawPtrBackupRefImpl<AllowDangling>::AcquireInternal(
+    partition_alloc::tagging::UntaggedAddr address) {
 #if PA_BUILDFLAG(DCHECKS_ARE_ON) || \
     PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SLOW_CHECKS)
   PA_BASE_CHECK(UseBrp(address));
@@ -39,7 +40,8 @@ void RawPtrBackupRefImpl<AllowDangling>::AcquireInternal(uintptr_t address) {
 }
 
 template <bool AllowDangling>
-void RawPtrBackupRefImpl<AllowDangling>::ReleaseInternal(uintptr_t address) {
+void RawPtrBackupRefImpl<AllowDangling>::ReleaseInternal(
+    partition_alloc::tagging::UntaggedAddr address) {
 #if PA_BUILDFLAG(DCHECKS_ARE_ON) || \
     PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SLOW_CHECKS)
   PA_BASE_CHECK(UseBrp(address));
@@ -61,7 +63,7 @@ void RawPtrBackupRefImpl<AllowDangling>::ReleaseInternal(uintptr_t address) {
 
 template <bool AllowDangling>
 void RawPtrBackupRefImpl<AllowDangling>::ReportIfDanglingInternal(
-    uintptr_t address) {
+    partition_alloc::tagging::UntaggedAddr address) {
   if (partition_alloc::internal::IsUnretainedDanglingRawPtrCheckEnabled()) {
     if (IsSupportedAndNotNull(address)) {
       const auto slot_and_size =
@@ -75,8 +77,8 @@ void RawPtrBackupRefImpl<AllowDangling>::ReportIfDanglingInternal(
 // static
 template <bool AllowDangling>
 bool RawPtrBackupRefImpl<AllowDangling>::CheckPointerWithinSameAlloc(
-    uintptr_t before_addr,
-    uintptr_t after_addr,
+    partition_alloc::tagging::UntaggedAddr before_addr,
+    partition_alloc::tagging::UntaggedAddr after_addr,
     size_t type_size) {
   partition_alloc::PtrPosWithinAlloc ptr_pos_within_alloc =
       partition_alloc::IsPtrWithinSameAllocInBRPPool(before_addr, after_addr,
@@ -95,7 +97,8 @@ bool RawPtrBackupRefImpl<AllowDangling>::CheckPointerWithinSameAlloc(
 }
 
 template <bool AllowDangling>
-bool RawPtrBackupRefImpl<AllowDangling>::IsPointeeAlive(uintptr_t address) {
+bool RawPtrBackupRefImpl<AllowDangling>::IsPointeeAlive(
+    partition_alloc::tagging::UntaggedAddr address) {
 #if PA_BUILDFLAG(DCHECKS_ARE_ON) || \
     PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SLOW_CHECKS)
   PA_BASE_CHECK(UseBrp(address));
@@ -113,17 +116,19 @@ template struct RawPtrBackupRefImpl</*AllowDangling=*/true>;
 
 #if PA_BUILDFLAG(EXPENSIVE_DCHECKS_ARE_ON) || \
     PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SLOW_CHECKS)
-void CheckThatAddressIsntWithinFirstPartitionPage(uintptr_t address) {
+void CheckThatAddressIsntWithinFirstPartitionPage(
+    partition_alloc::tagging::UntaggedAddr address) {
   auto reservation_offset_table =
-      partition_alloc::internal::ReservationOffsetTable::Get(address);
-  if (reservation_offset_table.IsManagedByDirectMap(address)) {
+      partition_alloc::internal::ReservationOffsetTable::Get(address.value());
+  if (reservation_offset_table.IsManagedByDirectMap(address.value())) {
     uintptr_t reservation_start =
-        reservation_offset_table.GetDirectMapReservationStart(address);
-    PA_BASE_CHECK(address - reservation_start >=
+        reservation_offset_table.GetDirectMapReservationStart(address.value());
+    PA_BASE_CHECK(address.value() - reservation_start >=
                   partition_alloc::PartitionPageSize());
   } else {
-    PA_BASE_CHECK(reservation_offset_table.IsManagedByNormalBuckets(address));
-    PA_BASE_CHECK(address % partition_alloc::internal::kSuperPageSize >=
+    PA_BASE_CHECK(
+        reservation_offset_table.IsManagedByNormalBuckets(address.value()));
+    PA_BASE_CHECK(address.value() % partition_alloc::internal::kSuperPageSize >=
                   partition_alloc::PartitionPageSize());
   }
 }
