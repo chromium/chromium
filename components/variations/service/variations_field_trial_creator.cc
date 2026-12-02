@@ -865,10 +865,12 @@ void VariationsFieldTrialCreator::LoadSeedFromJsonFile(
     client_->ExitWithMessage(
         base::StrCat({"Failed to decode seed data in contents of \"",
                       json_seed_path.AsUTF8Unsafe(), "\""}));
-    return;
   }
+  std::optional<bool> store_success;
   seed_store_->StoreSeedData(
-      /*done_callback=*/base::DoNothing(),
+      base::BindOnce([](std::optional<bool>* store_success, bool success,
+                        VariationsSeed seed) { *store_success = success; },
+                     &store_success),
       std::string(base::as_string_view(decoded_seed.value())),
       seed_signature->GetString(), /*country_code=*/"",
       /*geo_level1=*/"",
@@ -876,6 +878,13 @@ void VariationsFieldTrialCreator::LoadSeedFromJsonFile(
       /*is_delta_compressed=*/false,
       /*is_gzip_compressed=*/true,
       /*require_synchronous=*/true);
+  CHECK(store_success.has_value())
+      << "StoreSeedData callback should have run synchronously.";
+  if (!store_success.value()) {
+    client_->ExitWithMessage(
+        base::StrCat({"Failed to store seed data in contents of \"",
+                      json_seed_path.AsUTF8Unsafe(), "\""}));
+  }
 }
 
 VariationsSeedStore* VariationsFieldTrialCreator::GetSeedStore() {

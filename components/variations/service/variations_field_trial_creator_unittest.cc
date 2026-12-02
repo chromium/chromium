@@ -341,6 +341,7 @@ class MockVariationsServiceClient : public TestVariationsServiceClient {
               (PrefService*),
               (override));
   MOCK_METHOD(Study::FormFactor, GetCurrentFormFactor, (), (override));
+  MOCK_METHOD(void, ExitWithMessage, (const std::string&), (override));
 };
 
 class TestVariationsServiceClientWithoutEnterpriseSupport
@@ -1085,6 +1086,108 @@ TEST_F(FieldTrialCreatorTest, LoadSeedFromTestSeedJsonPath) {
   EXPECT_EQ(
       local_state()->GetInteger(prefs::kVariationsFailedToFetchSeedStreak), 0);
   EXPECT_EQ(local_state()->GetInteger(prefs::kVariationsCrashStreak), 0);
+}
+
+TEST_F(FieldTrialCreatorTest,
+       LoadSeedFromTestSeedJsonPath_LegacyKeyDistrustedExitsWithMessage) {
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  const base::FilePath test_seed_file =
+      temp_dir.GetPath().Append(FILE_PATH_LITERAL("TEST SEED"));
+
+  ASSERT_TRUE(base::WriteFile(
+      test_seed_file,
+      base::StringPrintf("{\"variations_compressed_seed\": \"%s\","
+                         "\"variations_seed_signature\": \"%s\"}",
+                         TestSeedData().base64_compressed_data,
+                         TestSeedData().base64_signature)));
+
+  // Simulate a profile that previously verified a hybrid-signed seed.
+  local_state()->SetBoolean(prefs::kVariationsLegacySeedKeyDistrusted, true);
+
+  base::CommandLine::ForCurrentProcess()->AppendSwitchPath(
+      variations::switches::kVariationsTestSeedJsonPath, test_seed_file);
+
+  NiceMock<MockVariationsServiceClient> variations_service_client;
+  EXPECT_CALL(
+      variations_service_client,
+      ExitWithMessage(::testing::HasSubstr("Failed to store seed data")))
+      .Times(1);
+
+  auto seed_store = CreateSeedStore(local_state(), seed_file_path());
+  VariationsFieldTrialCreator field_trial_creator(&variations_service_client,
+                                                  std::move(seed_store));
+  metrics::TestEnabledStateProvider enabled_state_provider(
+      /*consent=*/true,
+      /*enabled=*/true);
+  auto metrics_state_manager = metrics::MetricsStateManager::Create(
+      local_state(), &enabled_state_provider, std::wstring(), base::FilePath());
+  metrics_state_manager->InstantiateFieldTrialList();
+
+  PlatformFieldTrials platform_field_trials;
+  NiceMock<MockSafeSeedManager> safe_seed_manager(local_state());
+
+  EXPECT_FALSE(field_trial_creator.SetUpFieldTrials(
+      /*variation_ids=*/{},
+      std::vector<base::FeatureList::FeatureOverrideInfo>(),
+      std::make_unique<base::FeatureList>(), metrics_state_manager.get(),
+      &platform_field_trials, &safe_seed_manager,
+      metrics_state_manager->GetLowEntropySource(),
+      *metrics_state_manager->CreateEntropyProviders(
+          /*enable_limited_entropy_mode=*/false)));
+
+  EXPECT_FALSE(
+      base::FieldTrialList::TrialExists(TestSeedData().study_names[0]));
+  // The one-way distrust pref must not be reset by a test seed.
+  EXPECT_TRUE(
+      local_state()->GetBoolean(prefs::kVariationsLegacySeedKeyDistrusted));
+}
+
+TEST_F(FieldTrialCreatorTest,
+       LoadSeedFromTestSeedJsonPath_InvalidSignatureExitsWithMessage) {
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  const base::FilePath test_seed_file =
+      temp_dir.GetPath().Append(FILE_PATH_LITERAL("TEST SEED"));
+
+  ASSERT_TRUE(base::WriteFile(
+      test_seed_file,
+      base::StringPrintf("{\"variations_compressed_seed\": \"%s\","
+                         "\"variations_seed_signature\": \"invalid_sig\"}",
+                         TestSeedData().base64_compressed_data)));
+
+  base::CommandLine::ForCurrentProcess()->AppendSwitchPath(
+      variations::switches::kVariationsTestSeedJsonPath, test_seed_file);
+
+  NiceMock<MockVariationsServiceClient> variations_service_client;
+  EXPECT_CALL(
+      variations_service_client,
+      ExitWithMessage(::testing::HasSubstr("Failed to store seed data")))
+      .Times(1);
+
+  auto seed_store = CreateSeedStore(local_state(), seed_file_path());
+  VariationsFieldTrialCreator field_trial_creator(&variations_service_client,
+                                                  std::move(seed_store));
+  metrics::TestEnabledStateProvider enabled_state_provider(
+      /*consent=*/true,
+      /*enabled=*/true);
+  auto metrics_state_manager = metrics::MetricsStateManager::Create(
+      local_state(), &enabled_state_provider, std::wstring(), base::FilePath());
+  metrics_state_manager->InstantiateFieldTrialList();
+
+  PlatformFieldTrials platform_field_trials;
+  NiceMock<MockSafeSeedManager> safe_seed_manager(local_state());
+
+  EXPECT_FALSE(field_trial_creator.SetUpFieldTrials(
+      /*variation_ids=*/{},
+      std::vector<base::FeatureList::FeatureOverrideInfo>(),
+      std::make_unique<base::FeatureList>(), metrics_state_manager.get(),
+      &platform_field_trials, &safe_seed_manager,
+      metrics_state_manager->GetLowEntropySource(),
+      *metrics_state_manager->CreateEntropyProviders(
+          /*enable_limited_entropy_mode=*/false)));
+  EXPECT_FALSE(
+      base::FieldTrialList::TrialExists(TestSeedData().study_names[0]));
 }
 
 TEST_F(FieldTrialCreatorTest, LoadPermanentConsistencyCountry) {

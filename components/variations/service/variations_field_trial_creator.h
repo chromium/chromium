@@ -315,9 +315,10 @@ class VariationsFieldTrialCreator {
 
   // Reads a seed's data and signature from the file at |json_seed_path| and
   // writes them to Local State. Exits Chrome if (A) the file's contents can't
-  // be loaded or (B) if the contents do not contain |kVariationsCompressedSeed|
-  // or |kVariationsSeedSignature|. Also forces Chrome to not run in variations
-  // safe mode. Used for variations seed testing.
+  // be loaded, (B) the contents do not contain |kVariationsCompressedSeed| or
+  // |kVariationsSeedSignature|, or (C) the seed data cannot be decoded,
+  // validated, and stored. Also forces Chrome to not run in variations safe
+  // mode. Used for variations seed testing.
   void LoadSeedFromJsonFile(const base::FilePath& json_seed_path);
 
   // Returns the seed store. Virtual for testing.
