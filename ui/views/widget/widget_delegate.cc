@@ -38,10 +38,6 @@ std::unique_ptr<FrameView> CreateDefaultFrameView(Widget* widget) {
   return nullptr;
 }
 
-std::unique_ptr<View> CreateDefaultOverlayView() {
-  return nullptr;
-}
-
 }  // namespace
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -53,8 +49,7 @@ WidgetDelegate::Params::~Params() = default;
 WidgetDelegate::WidgetDelegate()
     : widget_initialized_callbacks_(std::make_unique<ClosureVector>()),
       client_view_factory_(base::BindOnce(&CreateDefaultClientView)),
-      frame_view_factory_(base::BindRepeating(&CreateDefaultFrameView)),
-      overlay_view_factory_(base::BindOnce(&CreateDefaultOverlayView)) {}
+      frame_view_factory_(base::BindRepeating(&CreateDefaultFrameView)) {}
 
 WidgetDelegate::~WidgetDelegate() {
   CHECK(can_delete_this_) << "A WidgetDelegate must outlive its Widget";
@@ -395,8 +390,7 @@ std::unique_ptr<FrameView> WidgetDelegate::CreateFrameView(Widget* widget) {
 }
 
 std::unique_ptr<View> WidgetDelegate::CreateOverlayView() {
-  CHECK(overlay_view_factory_, base::NotFatalUntil::M163);
-  return std::move(overlay_view_factory_).Run();
+  return nullptr;
 }
 
 bool WidgetDelegate::WidgetHasHitTestMask() const {
@@ -566,11 +560,6 @@ void WidgetDelegate::SetFrameViewFactory(FrameViewFactory factory) {
   frame_view_factory_ = std::move(factory);
 }
 
-void WidgetDelegate::SetOverlayViewFactory(OverlayViewFactory factory) {
-  CHECK(!GetWidget(), base::NotFatalUntil::M163);
-  overlay_view_factory_ = std::move(factory);
-}
-
 void WidgetDelegate::SetContentsViewImpl(std::unique_ptr<View> contents) {
   CHECK(!contents->owned_by_client(), base::NotFatalUntil::M163);
   CHECK(!unowned_contents_view_, base::NotFatalUntil::M163);
@@ -581,7 +570,7 @@ void WidgetDelegate::SetContentsViewImpl(std::unique_ptr<View> contents) {
 gfx::Rect WidgetDelegate::GetDesiredWidgetBounds() {
   CHECK(GetWidget(), base::NotFatalUntil::M163);
 
-  if (has_desired_bounds_delegate()) {
+  if (params_.desired_bounds_delegate) {
     const gfx::Rect desired_bounds = params_.desired_bounds_delegate.Run();
     // This can for instance be empty during browser shutdown where the delegate
     // fails to find the appropriate Widget native view to generate bounds. See
