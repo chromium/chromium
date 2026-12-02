@@ -2779,17 +2779,6 @@ Keep consistent with active providers. Doesn't need to include every provider in
   </summary>
 </histogram>
 
-<histogram name="Omnibox.MobileFusebox.AttachmentButtonUsed"
-    enum="FuseboxAttachmentButtonType" expires_after="2027-10-01">
-  <owner>pnoland@google.com</owner>
-  <owner>ender@google.com</owner>
-  <owner>chrome-mobile-search@google.com</owner>
-  <summary>
-    Counts attachment button clicks, enumerated by the type of button. Recorded
-    once per button click.
-  </summary>
-</histogram>
-
 <histogram
     name="Omnibox.MobileFusebox.AttachmentButtonUsedInSession{FuseboxAttachmentButtonType}{Entrypoint}"
     enum="Boolean" expires_after="2027-10-01">
@@ -2804,6 +2793,22 @@ Keep consistent with active providers. Doesn't need to include every provider in
   <token key="FuseboxAttachmentButtonType"
       variants="FuseboxAttachmentButtonType"/>
   <token key="Entrypoint" variants="ComposeboxEntrypoint"/>
+</histogram>
+
+<histogram name="Omnibox.MobileFusebox.AttachmentButtonUsed{Surface}"
+    enum="FuseboxAttachmentButtonType" expires_after="2027-10-01">
+  <owner>pnoland@google.com</owner>
+  <owner>ender@google.com</owner>
+  <owner>peterkang@google.com</owner>
+  <owner>chrome-mobile-search@google.com</owner>
+  <summary>
+    Counts attachment button clicks, enumerated by the type of button, sliced by
+    {Surface}. Recorded once per button click.
+
+    Emitted to both the aggregate histogram and the surface-specific slice.
+    Surface-specific slices are recorded on Android only.
+  </summary>
+  <token key="Surface" variants="MobileFuseboxSurface"/>
 </histogram>
 
 <histogram name="Omnibox.MobileFusebox.AttachmentCountAtSubmission.{Type}"
@@ -3022,15 +3027,22 @@ Keep consistent with active providers. Doesn't need to include every provider in
   </summary>
 </histogram>
 
-<histogram name="Omnibox.MobileFusebox.AttachmentsPopupButtonClickedInSession"
+<histogram
+    name="Omnibox.MobileFusebox.AttachmentsPopupButtonClickedInSession{Surface}"
     enum="Boolean" expires_after="2027-10-01">
   <owner>pnoland@google.com</owner>
   <owner>ender@google.com</owner>
+  <owner>peterkang@google.com</owner>
   <owner>chrome-mobile-search@google.com</owner>
   <summary>
     Records whether the attachments popup button was clicked or not during an
-    omnibox session. Recorded when the omnibox session ends.
+    omnibox session, sliced by {Surface}. Recorded when the omnibox session
+    ends.
+
+    Emitted to both the aggregate histogram and the surface-specific slice.
+    Surface-specific slices are recorded on Android only.
   </summary>
+  <token key="Surface" variants="MobileFuseboxSurface"/>
 </histogram>
 
 <histogram name="Omnibox.MobileFusebox.AttachmentsPopupItemSelected{Source}"
@@ -3103,6 +3115,38 @@ Keep consistent with active providers. Doesn't need to include every provider in
     present at submission, or if the session is not Fusebox-eligible.
 
     Note: recorded on Android only; iOS does not emit this histogram.
+  </summary>
+  <token key="Surface" variants="MobileFuseboxSurface"/>
+</histogram>
+
+<histogram name="Omnibox.MobileFusebox.AttachmentUploadFailed{Surface}"
+    enum="FuseboxAttachmentButtonType" expires_after="2027-10-01">
+  <owner>peterkang@google.com</owner>
+  <owner>chrome-mobile-search@google.com</owner>
+  <summary>
+    Records the attachment button type whenever a user-initiated attachment
+    upload fails, sliced by {Surface}. Matches the emission point of
+    Omnibox.MobileFusebox.AttachmentFailed (excluding auto-attached suggested
+    tabs).
+
+    Emitted to both the aggregate histogram and the surface-specific slice.
+    Recorded on Android only.
+  </summary>
+  <token key="Surface" variants="MobileFuseboxSurface"/>
+</histogram>
+
+<histogram name="Omnibox.MobileFusebox.AttachmentUploadSucceeded{Surface}"
+    enum="FuseboxAttachmentButtonType" expires_after="2027-10-01">
+  <owner>peterkang@google.com</owner>
+  <owner>chrome-mobile-search@google.com</owner>
+  <summary>
+    Records the attachment button type whenever a user-initiated attachment
+    upload succeeds for the first time, sliced by {Surface}. Matches the
+    emission point of Omnibox.MobileFusebox.AttachmentSucceeded (excluding
+    auto-attached suggested tabs and retry successes after expiration).
+
+    Emitted to both the aggregate histogram and the surface-specific slice.
+    Recorded on Android only.
   </summary>
   <token key="Surface" variants="MobileFuseboxSurface"/>
 </histogram>
@@ -3290,35 +3334,51 @@ Keep consistent with active providers. Doesn't need to include every provider in
   </summary>
 </histogram>
 
-<histogram name="Omnibox.MobileFusebox.ModelAtAbandon" enum="OmniboxModelMode"
-    expires_after="2027-05-23">
-  <owner>skym@chromium.org</owner>
-  <owner>chrome-mobile-search@google.com</owner>
-  <summary>
-    Records the active model when a AI Omnibox session is ended. The model id
-    comes from the server driven config.
-  </summary>
-</histogram>
-
-<histogram name="Omnibox.MobileFusebox.ModelAtNavigation"
+<histogram name="Omnibox.MobileFusebox.ModelAtAbandon{Surface}"
     enum="OmniboxModelMode" expires_after="2027-05-23">
   <owner>skym@chromium.org</owner>
+  <owner>peterkang@google.com</owner>
   <owner>chrome-mobile-search@google.com</owner>
   <summary>
-    Records the active model when a AI Omnibox session turns into a navigation.
-    The model id comes from the server driven config.
+    Records the active model when a AI Omnibox session is ended, sliced by
+    {Surface}. The model id comes from the server driven config.
+
+    Emitted to both the aggregate histogram and the surface-specific slice.
+    Surface-specific slices are recorded on Android only.
   </summary>
+  <token key="Surface" variants="MobileFuseboxSurface"/>
 </histogram>
 
-<histogram name="Omnibox.MobileFusebox.ModelButtonSelected"
+<histogram name="Omnibox.MobileFusebox.ModelAtNavigation{Surface}"
     enum="OmniboxModelMode" expires_after="2027-05-23">
   <owner>skym@chromium.org</owner>
+  <owner>peterkang@google.com</owner>
+  <owner>chrome-mobile-search@google.com</owner>
+  <summary>
+    Records the active model when a AI Omnibox session turns into a navigation,
+    sliced by {Surface}. The model id comes from the server driven config.
+
+    Emitted to both the aggregate histogram and the surface-specific slice.
+    Surface-specific slices are recorded on Android only.
+  </summary>
+  <token key="Surface" variants="MobileFuseboxSurface"/>
+</histogram>
+
+<histogram name="Omnibox.MobileFusebox.ModelButtonSelected{Surface}"
+    enum="OmniboxModelMode" expires_after="2027-05-23">
+  <owner>skym@chromium.org</owner>
+  <owner>peterkang@google.com</owner>
   <owner>chrome-mobile-search@google.com</owner>
   <summary>
     Records the model that is selected when the user interacts with a model
-    button on the popup. This may or may not be the model used to fulfill a
-    subsequent query. The model id comes from the server driven config.
+    button on the popup, sliced by {Surface}. This may or may not be the model
+    used to fulfill a subsequent query. The model id comes from the server
+    driven config.
+
+    Emitted to both the aggregate histogram and the surface-specific slice.
+    Surface-specific slices are recorded on Android only.
   </summary>
+  <token key="Surface" variants="MobileFuseboxSurface"/>
 </histogram>
 
 <histogram name="Omnibox.MobileFusebox.ModelButtonShown"
@@ -3423,15 +3483,20 @@ Keep consistent with active providers. Doesn't need to include every provider in
   </summary>
 </histogram>
 
-<histogram name="Omnibox.MobileFusebox.ToolButtonSelected"
+<histogram name="Omnibox.MobileFusebox.ToolButtonSelected{Surface}"
     enum="OmniboxToolMode" expires_after="2027-05-23">
   <owner>skym@chromium.org</owner>
+  <owner>peterkang@google.com</owner>
   <owner>chrome-mobile-search@google.com</owner>
   <summary>
     Records the tool mode whenever it is selected by the user in the AI Mode
-    popup. This may or may not be the tool used to fulfill a subsequent query.
-    The tool id comes from the server driven config.
+    popup, sliced by {Surface}. This may or may not be the tool used to fulfill
+    a subsequent query. The tool id comes from the server driven config.
+
+    Emitted to both the aggregate histogram and the surface-specific slice.
+    Surface-specific slices are recorded on Android only.
   </summary>
+  <token key="Surface" variants="MobileFuseboxSurface"/>
 </histogram>
 
 <histogram name="Omnibox.MobileFusebox.ToolButtonShown" enum="OmniboxToolMode"

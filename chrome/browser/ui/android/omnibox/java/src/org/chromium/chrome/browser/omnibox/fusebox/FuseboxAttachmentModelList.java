@@ -26,6 +26,7 @@ import org.chromium.chrome.browser.tab.utilities.TabLoadingService;
 import org.chromium.chrome.browser.ui.theme.BrandedColorScheme;
 import org.chromium.components.contextual_search.ContextUploadErrorType;
 import org.chromium.components.contextual_search.ContextUploadStatus;
+import org.chromium.components.metrics.OmniboxEventProtosIntDef.PageClassification;
 import org.chromium.ui.modelutil.ListObservable.ListObserver;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
@@ -36,6 +37,7 @@ import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
+import java.util.function.IntSupplier;
 import java.util.function.Predicate;
 
 /**
@@ -57,6 +59,7 @@ public class FuseboxAttachmentModelList
     private @Nullable ComposeboxQueryControllerBridge mComposeboxQueryControllerBridge;
     private @BrandedColorScheme int mBrandedColorScheme;
     private @Nullable Runnable mAttachmentUploadFailedListener;
+    private IntSupplier mPageClassificationSupplier = () -> PageClassification.INVALID_SPEC;
     private int mBatchEditDepth;
     private boolean mListModified;
 
@@ -199,10 +202,16 @@ public class FuseboxAttachmentModelList
         mAttachmentUploadFailedListener = attachmentUploadFailedListener;
     }
 
+    /** Sets the supplier of the session's raw {@link PageClassification} for metrics slicing. */
+    public void setPageClassificationSupplier(IntSupplier pageClassificationSupplier) {
+        mPageClassificationSupplier = pageClassificationSupplier;
+    }
+
     /** Release all resources and mark this instance ready for recycling. */
     public void destroy() {
         setComposeboxQueryControllerBridge(null);
         mAttachmentUploadFailedListener = null;
+        mPageClassificationSupplier = () -> PageClassification.INVALID_SPEC;
     }
 
     /**
@@ -279,7 +288,10 @@ public class FuseboxAttachmentModelList
 
         // Suggested tabs are attached automatically, so they have no attachment outcome.
         if (isFailure && !attachment.isSuggestedTab) {
-            FuseboxMetrics.notifyAttachmentFailed(attachment.startTime, attachment.buttonType);
+            FuseboxMetrics.notifyAttachmentFailed(
+                    attachment.startTime,
+                    attachment.buttonType,
+                    mPageClassificationSupplier.getAsInt());
         } else if (!isFailure && attachment.isAbandonedIfRemoved()) {
             FuseboxMetrics.notifyAttachmentAbandoned(attachment.startTime, attachment.buttonType);
         }
@@ -418,7 +430,9 @@ public class FuseboxAttachmentModelList
                 pendingAttachment.markUploadSucceeded();
                 if (isFirstSuccess && !pendingAttachment.isSuggestedTab) {
                     FuseboxMetrics.notifyAttachmentSucceeded(
-                            pendingAttachment.startTime, pendingAttachment.buttonType);
+                            pendingAttachment.startTime,
+                            pendingAttachment.buttonType,
+                            mPageClassificationSupplier.getAsInt());
                     maybeRecordTabAttachmentEffectiveDuration(pendingAttachment);
                 }
                 break;

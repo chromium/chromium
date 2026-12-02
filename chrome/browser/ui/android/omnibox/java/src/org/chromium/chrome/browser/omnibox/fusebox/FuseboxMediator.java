@@ -293,12 +293,12 @@ class FuseboxMediator implements BackPressHandler {
      * launched: dismissPopup() synchronously dismisses the popup, and the pending flag keeps that
      * dismissal from completing the interaction.
      */
-    @RequiresNonNull("mMetrics")
+    @RequiresNonNull({"mMetrics", "mInput"})
     private void beginPickerInteraction(@FuseboxAttachmentButtonType int buttonType) {
         mIsPickerPending = true;
         mPopupItemSelected = true;
         dismissPopup();
-        mMetrics.notifyAttachmentButtonUsed(buttonType);
+        mMetrics.notifyAttachmentButtonUsed(buttonType, mInput.getRawPageClassification());
     }
 
     boolean handleKeyEvent(int keyCode, KeyEvent event) {
@@ -941,7 +941,7 @@ class FuseboxMediator implements BackPressHandler {
 
     private void addTabAttachment(Tab tab, @FuseboxAttachmentButtonType int source) {
         if (!isInInputSession()) return;
-        mMetrics.notifyAttachmentButtonUsed(source);
+        mMetrics.notifyAttachmentButtonUsed(source, mInput.getRawPageClassification());
         mPopupItemSelected = true;
         maybeActivateAiMode(AiModeActivationSource.IMPLICIT);
         // Handle sessions where the popup does not imply Omnibox focus (NTP plus menu): hiding
@@ -1944,16 +1944,19 @@ class FuseboxMediator implements BackPressHandler {
     }
 
     private void onDynamicButtonClicked(PopupButtonData data) {
+        if (!isInInputSession()) return;
         mPopupItemSelected = true;
         mNeedUnfocusOnCancel = false;
         if (data.type == PopupButtonType.MODEL) {
-            FuseboxMetrics.notifyModelButtonSelected(data.protoId);
+            FuseboxMetrics.notifyModelButtonSelected(
+                    data.protoId, mInput.getRawPageClassification());
             setModelMode(data.protoId);
         } else if (data.type == PopupButtonType.TOOL) {
             if (data.selected) {
                 activateSearchMode();
             } else {
-                FuseboxMetrics.notifyToolButtonSelected(data.protoId);
+                FuseboxMetrics.notifyToolButtonSelected(
+                        data.protoId, mInput.getRawPageClassification());
                 @AutocompleteRequestType
                 int requestType = ToolModeUtils.getRequestTypeForToolMode(data.protoId);
                 activateAiMode(requestType, AiModeActivationSource.TOOL_MENU);

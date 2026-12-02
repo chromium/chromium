@@ -287,6 +287,8 @@ public class FuseboxSessionState implements UserData {
             mMetrics = new FuseboxMetrics();
             // Create attachments list only if allowed.
             mFuseboxAttachmentModelList = new FuseboxAttachmentModelList();
+            mFuseboxAttachmentModelList.setPageClassificationSupplier(
+                    mAutocompleteInput::getRawPageClassification);
             mFuseboxAttachmentModelList.setComposeboxQueryControllerBridge(
                     mComposeBoxQueryControllerBridge);
             mFuseboxAttachmentModelList.addAttachmentChangeListener(

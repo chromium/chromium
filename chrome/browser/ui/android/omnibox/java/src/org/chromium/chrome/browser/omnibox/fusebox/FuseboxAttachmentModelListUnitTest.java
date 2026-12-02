@@ -41,6 +41,7 @@ import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.utilities.TabLoadingService;
 import org.chromium.components.contextual_search.ContextUploadErrorType;
 import org.chromium.components.contextual_search.ContextUploadStatus;
+import org.chromium.components.metrics.OmniboxEventProtosIntDef.PageClassification;
 import org.chromium.content_public.browser.RenderWidgetHostView;
 import org.chromium.content_public.browser.WebContents;
 
@@ -483,6 +484,38 @@ public class FuseboxAttachmentModelListUnitTest {
 
         assertEquals(0, mFuseboxAttachmentModelList.indexOf(preTokenizedAttachment));
         assertEquals(-1, mFuseboxAttachmentModelList.indexOf(uploadedAttachment));
+    }
+
+    @Test
+    public void testUploadOutcome_recordsSurfaceSlicedHistograms() {
+        mFuseboxAttachmentModelList.setPageClassificationSupplier(
+                () -> PageClassification.ANDROID_SHORTCUTS_WIDGET);
+        when(mComposeboxQueryControllerBridge.addFile(anyString(), anyString(), any()))
+                .thenReturn("ok-token", "fail-token");
+        mFuseboxAttachmentModelList.add(createTestAttachment("ok"));
+        mFuseboxAttachmentModelList.add(createTestAttachment("fail"));
+
+        var watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                FuseboxMetrics.ATTACHMENT_UPLOAD_SUCCEEDED_HISTOGRAM
+                                        + ".ShortcutsWidget",
+                                FuseboxAttachmentButtonType.FILES)
+                        .expectIntRecord(
+                                FuseboxMetrics.ATTACHMENT_UPLOAD_FAILED_HISTOGRAM
+                                        + ".ShortcutsWidget",
+                                FuseboxAttachmentButtonType.FILES)
+                        .build();
+
+        mFuseboxAttachmentModelList.onContextUploadStatusChanged(
+                "ok-token",
+                ContextUploadStatus.UPLOAD_SUCCESSFUL,
+                ContextUploadErrorType.UNKNOWN);
+        mFuseboxAttachmentModelList.onContextUploadStatusChanged(
+                "fail-token",
+                ContextUploadStatus.UPLOAD_FAILED,
+                ContextUploadErrorType.UNKNOWN);
+        watcher.assertExpected();
     }
 
     @Test

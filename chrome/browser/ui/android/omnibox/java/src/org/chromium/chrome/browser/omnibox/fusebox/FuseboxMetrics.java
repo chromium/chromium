@@ -114,6 +114,18 @@ public class FuseboxMetrics {
             "Omnibox.MobileFusebox.AttachmentLabelFallback";
 
     @VisibleForTesting
+    static final String ATTACHMENT_UPLOAD_FAILED_HISTOGRAM =
+            "Omnibox.MobileFusebox.AttachmentUploadFailed";
+
+    @VisibleForTesting
+    static final String ATTACHMENT_UPLOAD_SUCCEEDED_HISTOGRAM =
+            "Omnibox.MobileFusebox.AttachmentUploadSucceeded";
+
+    @VisibleForTesting
+    static final String ATTACHMENTS_POPUP_BUTTON_CLICKED_IN_SESSION_HISTOGRAM =
+            "Omnibox.MobileFusebox.AttachmentsPopupButtonClickedInSession";
+
+    @VisibleForTesting
     static final String ATTACHMENTS_POPUP_ITEM_SELECTED_HISTOGRAM =
             "Omnibox.MobileFusebox.AttachmentsPopupItemSelected";
 
@@ -491,11 +503,14 @@ public class FuseboxMetrics {
         mAttachmentButtonsShownInSession[attachmentType] = true;
     }
 
-    void notifyAttachmentButtonUsed(@FuseboxAttachmentButtonType int attachmentType) {
-        RecordHistogram.recordEnumeratedHistogram(
+    void notifyAttachmentButtonUsed(
+            @FuseboxAttachmentButtonType int attachmentType,
+            @PageClassification int pageClassification) {
+        recordEnumeratedHistogramWithSurface(
                 "Omnibox.MobileFusebox.AttachmentButtonUsed",
                 attachmentType,
-                FuseboxAttachmentButtonType.COUNT);
+                FuseboxAttachmentButtonType.COUNT,
+                pageClassification);
         mAttachmentButtonsUsedInSession[attachmentType] = true;
     }
 
@@ -510,14 +525,43 @@ public class FuseboxMetrics {
         }
     }
 
-    static void notifyToolButtonSelected(@ToolMode int toolMode) {
-        RecordHistogram.recordEnumeratedHistogram(
-                "Omnibox.MobileFusebox.ToolButtonSelected", toolMode, TOOL_MODE_HISTOGRAM_BOUND);
+    static void notifyToolButtonSelected(
+            @ToolMode int toolMode, @PageClassification int pageClassification) {
+        recordEnumeratedHistogramWithSurface(
+                "Omnibox.MobileFusebox.ToolButtonSelected",
+                toolMode,
+                TOOL_MODE_HISTOGRAM_BOUND,
+                pageClassification);
     }
 
-    static void notifyModelButtonSelected(@ModelMode int modelMode) {
+    static void notifyModelButtonSelected(
+            @ModelMode int modelMode, @PageClassification int pageClassification) {
+        recordEnumeratedHistogramWithSurface(
+                "Omnibox.MobileFusebox.ModelButtonSelected",
+                modelMode,
+                MODEL_MODE_HISTOGRAM_BOUND,
+                pageClassification);
+    }
+
+    /** Records {@code sample} to the aggregate histogram and to its {@code Surface} slice. */
+    private static void recordBooleanHistogramWithSurface(
+            String histogramName, boolean sample, @PageClassification int pageClassification) {
+        RecordHistogram.recordBooleanHistogram(histogramName, sample);
+        RecordHistogram.recordBooleanHistogram(
+                histogramName + TOKEN_SEPARATOR + getStringForSurface(pageClassification), sample);
+    }
+
+    /** Records {@code sample} to the aggregate histogram and to its {@code Surface} slice. */
+    private static void recordEnumeratedHistogramWithSurface(
+            String histogramName,
+            int sample,
+            int exclusiveMax,
+            @PageClassification int pageClassification) {
+        RecordHistogram.recordEnumeratedHistogram(histogramName, sample, exclusiveMax);
         RecordHistogram.recordEnumeratedHistogram(
-                "Omnibox.MobileFusebox.ModelButtonSelected", modelMode, MODEL_MODE_HISTOGRAM_BOUND);
+                histogramName + TOKEN_SEPARATOR + getStringForSurface(pageClassification),
+                sample,
+                exclusiveMax);
     }
 
     static void notifyAttachmentIconFallback(@InputSource int inputSource) {
@@ -570,9 +614,10 @@ public class FuseboxMetrics {
                 recordAttachmentTypeAtSubmission(attachment.buttonType, pageClassification);
             }
         }
-        RecordHistogram.recordBooleanHistogram(
-                "Omnibox.MobileFusebox.AttachmentsPopupButtonClickedInSession",
-                mAttachmentsPopupButtonUsedInSession);
+        recordBooleanHistogramWithSurface(
+                ATTACHMENTS_POPUP_BUTTON_CLICKED_IN_SESSION_HISTOGRAM,
+                mAttachmentsPopupButtonUsedInSession,
+                pageClassification);
         if (mAttachmentsPopupButtonUsedInSession && OmniboxFeatures.hasAccordion()) {
             RecordHistogram.recordBooleanHistogram(
                     "Omnibox.MobileFusebox.AccordionExpandedInSession",
@@ -602,15 +647,14 @@ public class FuseboxMetrics {
                 userDidNavigate
                         ? "Omnibox.MobileFusebox.ModelAtNavigation"
                         : "Omnibox.MobileFusebox.ModelAtAbandon";
-        RecordHistogram.recordEnumeratedHistogram(
-                requestTypeHistogram, autocompleteRequestType, AutocompleteRequestType.COUNT);
-        RecordHistogram.recordEnumeratedHistogram(
-                requestTypeHistogram + TOKEN_SEPARATOR + getStringForSurface(pageClassification),
+        recordEnumeratedHistogramWithSurface(
+                requestTypeHistogram,
                 autocompleteRequestType,
-                AutocompleteRequestType.COUNT);
+                AutocompleteRequestType.COUNT,
+                pageClassification);
         if (ToolModeUtils.isAimRequest(autocompleteRequestType)) {
-            RecordHistogram.recordEnumeratedHistogram(
-                    modelHistogram, modelMode, MODEL_MODE_HISTOGRAM_BOUND);
+            recordEnumeratedHistogramWithSurface(
+                    modelHistogram, modelMode, MODEL_MODE_HISTOGRAM_BOUND, pageClassification);
         }
 
         mSessionStarted = false;
@@ -624,12 +668,28 @@ public class FuseboxMetrics {
         notifyAttachmentTime(startTime, type, ABANDONED_HISTOGRAM);
     }
 
-    static void notifyAttachmentFailed(long startTime, @FuseboxAttachmentButtonType int type) {
+    static void notifyAttachmentFailed(
+            long startTime,
+            @FuseboxAttachmentButtonType int type,
+            @PageClassification int pageClassification) {
         notifyAttachmentTime(startTime, type, FAILED_HISTOGRAM);
+        recordEnumeratedHistogramWithSurface(
+                ATTACHMENT_UPLOAD_FAILED_HISTOGRAM,
+                type,
+                FuseboxAttachmentButtonType.COUNT,
+                pageClassification);
     }
 
-    static void notifyAttachmentSucceeded(long startTime, @FuseboxAttachmentButtonType int type) {
+    static void notifyAttachmentSucceeded(
+            long startTime,
+            @FuseboxAttachmentButtonType int type,
+            @PageClassification int pageClassification) {
         notifyAttachmentTime(startTime, type, SUCCEEDED_HISTOGRAM);
+        recordEnumeratedHistogramWithSurface(
+                ATTACHMENT_UPLOAD_SUCCEEDED_HISTOGRAM,
+                type,
+                FuseboxAttachmentButtonType.COUNT,
+                pageClassification);
     }
 
     /**
@@ -867,14 +927,11 @@ public class FuseboxMetrics {
 
     static void recordAttachmentTypeAtSubmission(
             @FuseboxAttachmentButtonType int type, @PageClassification int pageClassification) {
-        RecordHistogram.recordEnumeratedHistogram(
-                ATTACHMENT_TYPE_AT_SUBMISSION_HISTOGRAM, type, FuseboxAttachmentButtonType.COUNT);
-        RecordHistogram.recordEnumeratedHistogram(
-                ATTACHMENT_TYPE_AT_SUBMISSION_HISTOGRAM
-                        + TOKEN_SEPARATOR
-                        + getStringForSurface(pageClassification),
+        recordEnumeratedHistogramWithSurface(
+                ATTACHMENT_TYPE_AT_SUBMISSION_HISTOGRAM,
                 type,
-                FuseboxAttachmentButtonType.COUNT);
+                FuseboxAttachmentButtonType.COUNT,
+                pageClassification);
     }
 
     // LINT.IfChange(getStringForSurface)
