@@ -2092,4 +2092,54 @@ TEST_F(MediaControlsImplTest, MediaControlElementsAreReadOnly) {
   }
 }
 
+TEST_F(MediaControlsImplTest, CastButtonClearedWhenRemotePlaybackTerminated) {
+  EnsureSizing();
+
+  MediaControlCastButtonElement* cast_button = CastButtonElement();
+  ASSERT_NE(nullptr, cast_button);
+  MediaControlInputElement* cast_overflow_button =
+      cast_button->OverflowElementForTests();
+  ASSERT_NE(nullptr, cast_overflow_button);
+  Element* cast_overlay_button = GetElementByShadowPseudoId(
+      MediaControls(), "-internal-media-controls-overlay-cast-button");
+  ASSERT_NE(nullptr, cast_overlay_button);
+  Element* panel = GetElementByShadowPseudoId(MediaControls(),
+                                              "-webkit-media-controls-panel");
+  ASSERT_NE(nullptr, panel);
+
+  SimulateRemotePlaybackAvailable();
+  EXPECT_FALSE(cast_button->classList().contains(AtomicString("on")));
+  EXPECT_FALSE(cast_overflow_button->classList().contains(AtomicString("on")));
+  EXPECT_FALSE(cast_overlay_button->classList().contains(AtomicString("on")));
+
+  MediaControls().MediaElement().SetSrc(AtomicString("http://example.com"));
+  MediaControls().MediaElement().Play();
+  test::RunPendingTasks();
+
+  RemotePlayback& remote_playback =
+      RemotePlayback::From(MediaControls().MediaElement());
+  remote_playback.DidChangeState(
+      mojom::blink::PresentationConnectionState::CONNECTING);
+  remote_playback.DidChangeState(
+      mojom::blink::PresentationConnectionState::CONNECTED);
+  EXPECT_TRUE(cast_button->classList().contains(AtomicString("on")));
+  EXPECT_TRUE(cast_overflow_button->classList().contains(AtomicString("on")));
+  EXPECT_TRUE(cast_overlay_button->classList().contains(AtomicString("on")));
+
+  MediaControls().MaybeShow();
+  SimulateHideMediaControlsTimerFired();
+  EXPECT_TRUE(IsElementVisible(*panel));
+
+  // Stopping a Cast route (e.g. MediaRouterAndroid::OnRouteTerminated) sets
+  // PresentationConnectionState::TERMINATED rather than CLOSED.
+  remote_playback.DidChangeState(
+      mojom::blink::PresentationConnectionState::TERMINATED);
+  EXPECT_FALSE(cast_button->classList().contains(AtomicString("on")));
+  EXPECT_FALSE(cast_overflow_button->classList().contains(AtomicString("on")));
+  EXPECT_FALSE(cast_overlay_button->classList().contains(AtomicString("on")));
+
+  SimulateHideMediaControlsTimerFired();
+  EXPECT_FALSE(IsElementVisible(*panel));
+}
+
 }  // namespace blink

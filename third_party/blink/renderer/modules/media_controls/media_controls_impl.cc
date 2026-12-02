@@ -1187,8 +1187,12 @@ bool MediaControlsImpl::ShouldHideMediaControls(unsigned behavior_flags) const {
     return false;
   }
 
-  if (RemotePlayback::From(MediaElement()).GetState() !=
-      mojom::blink::PresentationConnectionState::CLOSED) {
+  const mojom::blink::PresentationConnectionState remote_playback_state =
+      RemotePlayback::From(MediaElement()).GetState();
+  if (remote_playback_state ==
+          mojom::blink::PresentationConnectionState::CONNECTING ||
+      remote_playback_state ==
+          mojom::blink::PresentationConnectionState::CONNECTED) {
     return false;
   }
 

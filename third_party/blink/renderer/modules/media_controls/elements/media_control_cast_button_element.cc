@@ -113,8 +113,10 @@ bool MediaControlCastButtonElement::KeepEventInNode(const Event& event) const {
 }
 
 bool MediaControlCastButtonElement::IsPlayingRemotely() const {
-  return RemotePlayback::From(MediaElement()).GetState() !=
-         mojom::blink::PresentationConnectionState::CLOSED;
+  const mojom::blink::PresentationConnectionState state =
+      RemotePlayback::From(MediaElement()).GetState();
+  return state == mojom::blink::PresentationConnectionState::CONNECTING ||
+         state == mojom::blink::PresentationConnectionState::CONNECTED;
 }
 
 }  // namespace blink
