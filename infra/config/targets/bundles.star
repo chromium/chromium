@@ -3036,9 +3036,6 @@ targets.bundle(
             linux_args = [
                 "--no-xvfb",
             ],
-            swarming = targets.swarming(
-                shards = 2,
-            ),
         ),
     },
 )
@@ -3400,9 +3397,6 @@ targets.bundle(
             linux_args = [
                 "--no-xvfb",
             ],
-            swarming = targets.swarming(
-                shards = 2,
-            ),
         ),
         "gl_unittests": [
             targets.mixin(
@@ -3433,9 +3427,6 @@ targets.bundle(
             args = [
                 "--use-gl=angle",
             ],
-            swarming = targets.swarming(
-                shards = 2,
-            ),
         ),
         "gl_unittests": [
             "skia_gold_test",
