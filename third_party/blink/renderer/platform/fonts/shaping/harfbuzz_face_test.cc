@@ -6,6 +6,8 @@
 
 #include <hb.h>
 
+#include <tuple>
+
 #include "build/buildflag.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/renderer/platform/fonts/buildflags.h"
@@ -94,13 +96,22 @@ hb_codepoint_t GetGlyphForCjkVsFromFontWithVs(
 
 }  // namespace
 
-class HarfBuzzFaceTest : public FontTestBase,
-                         public testing::WithParamInterface<bool> {
+// The parameters are whether HarfRust does the shaping, and whether the shaper
+// shares a typeface's font tables or gets a copy of each of them. Sharing only
+// makes a difference for a face that has no access to its font's data as one
+// block of memory, which is every face on Apple platforms.
+class HarfBuzzFaceTest
+    : public FontTestBase,
+      public testing::WithParamInterface<std::tuple<bool, bool>> {
  protected:
-  ScopedHarfRustShapingForTest scoped_harfrust_{GetParam()};
+  ScopedHarfRustShapingForTest scoped_harfrust_{std::get<0>(GetParam())};
+  ScopedHarfBuzzSharedFontTablesForTest scoped_shared_tables_{
+      std::get<1>(GetParam())};
 };
 
-INSTANTIATE_TEST_SUITE_P(All, HarfBuzzFaceTest, testing::Bool());
+INSTANTIATE_TEST_SUITE_P(All,
+                         HarfBuzzFaceTest,
+                         testing::Combine(testing::Bool(), testing::Bool()));
 
 TEST_P(HarfBuzzFaceTest, HarfBuzzGetNominalGlyph_TestFontWithVs) {
   hb_codepoint_t glyph =

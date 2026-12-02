@@ -60,6 +60,7 @@
 #include "third_party/blink/renderer/platform/wtf/text/character_names.h"
 #include "third_party/blink/renderer/platform/wtf/thread_specific.h"
 #include "third_party/blink/renderer/platform/wtf/wtf.h"
+#include "third_party/skia/include/core/SkData.h"
 #include "third_party/skia/include/core/SkPaint.h"
 #include "third_party/skia/include/core/SkPath.h"
 #include "third_party/skia/include/core/SkPoint.h"
@@ -174,6 +175,13 @@ struct BackendTraits<false> {
       hb_font_get_glyph_extents_func_t func) {
     hb_font_funcs_set_glyph_extents_func(ffuncs, func, nullptr, nullptr);
   }
+  static Blob* blob_create_readonly(const char* data,
+                                    unsigned int length,
+                                    void* user_data,
+                                    hb_destroy_func_t destroy) {
+    return hb_blob_create(data, length, HB_MEMORY_MODE_READONLY, user_data,
+                          destroy);
+  }
   static Blob* blob_create_writable(char* data,
                                     unsigned int length,
                                     void* user_data,
@@ -263,6 +271,13 @@ struct BackendTraits<true> {
       FontFuncs* ffuncs,
       hr_font_get_glyph_extents_func_t func) {
     hr_font_funcs_set_glyph_extents_func(ffuncs, func, nullptr, nullptr);
+  }
+  static Blob* blob_create_readonly(const char* data,
+                                    unsigned int length,
+                                    void* user_data,
+                                    hr_destroy_func_t destroy) {
+    return hr_blob_create(data, length, HR_MEMORY_MODE_READONLY, user_data,
+                          destroy);
   }
   static Blob* blob_create_writable(char* data,
                                     unsigned int length,
@@ -835,6 +850,23 @@ typename BackendTraits<kUseHarfRust>::Blob* HarfBuzzSkiaGetTable(
     hb_tag_t tag,
     void* user_data) {
   SkTypeface* typeface = reinterpret_cast<SkTypeface*>(user_data);
+
+  if (RuntimeEnabledFeatures::HarfBuzzSharedFontTablesEnabled()) {
+    // Ask for the table as an SkData rather than for a copy of its bytes: a
+    // typeface that can hand out its tables without copying them (CoreText and
+    // DirectWrite typefaces do) then shares them with HarfBuzz, and the table
+    // of a system font costs this process no memory of its own. HarfBuzz only
+    // reads tables, so the blob is read-only.
+    sk_sp<SkData> table = typeface->copyTableData(tag);
+    if (!table || table->empty()) {
+      return nullptr;
+    }
+    const char* data = reinterpret_cast<const char*>(table->data());
+    const unsigned size = base::checked_cast<unsigned>(table->size());
+    return BackendTraits<kUseHarfRust>::blob_create_readonly(
+        data, size, table.release(),
+        [](void* sk_data) { static_cast<SkData*>(sk_data)->unref(); });
+  }
 
   const wtf_size_t table_size =
       base::checked_cast<wtf_size_t>(typeface->getTableSize(tag));

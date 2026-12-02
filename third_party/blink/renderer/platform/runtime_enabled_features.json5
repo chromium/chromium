@@ -3837,6 +3837,14 @@
       },
     },
     {
+      // Kill switch for crbug.com/576572140: HarfBuzz and HarfRust read a
+      // font's tables from the SkData that SkTypeface::copyTableData() hands
+      // out, which CoreText and DirectWrite typefaces provide without copying
+      // the table. When disabled, every face gets its own copy of each table.
+      name: "HarfBuzzSharedFontTables",
+      status: "stable",
+    },
+    {
       name: "HarfRustShaping",
     },
     {
