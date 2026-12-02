@@ -7,9 +7,11 @@ package org.chromium.base;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -26,6 +28,7 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Parcel;
+import android.os.ParcelFileDescriptor;
 import android.os.Process;
 import android.provider.DocumentsContract;
 import android.provider.OpenableColumns;
@@ -56,6 +59,7 @@ public class ContentUriUtilsUnitTest {
     @Mock private PackageManager mMockPackageManager;
     @Mock private Cursor mMockCursor;
     @Mock private AssetFileDescriptor mMockAfd;
+    @Mock private ParcelFileDescriptor mMockPfd;
 
     private AutoCloseable mCloseable;
 
@@ -562,11 +566,59 @@ public class ContentUriUtilsUnitTest {
                         Uri.parse("content://10@exported@unexported/path")));
     }
 
+    private Uri mockVirtualDocumentUri() throws Exception {
+        String authority = "org.chromium.test.documents";
+        Uri uri = Uri.parse("content://" + authority + "/document/virtual-doc-id");
+        ResolveInfo info = new ResolveInfo();
+        info.providerInfo = new ProviderInfo();
+        info.providerInfo.authority = authority;
+        when(mMockPackageManager.queryIntentContentProviders(any(Intent.class), anyInt()))
+                .thenReturn(List.of(info));
+        when(mMockContentResolver.query(uri, null, null, null, null)).thenReturn(mMockCursor);
+        when(mMockCursor.getCount()).thenReturn(1);
+        when(mMockCursor.moveToFirst()).thenReturn(true);
+        when(mMockCursor.getColumnIndex(DocumentsContract.Document.COLUMN_FLAGS)).thenReturn(0);
+        when(mMockCursor.getLong(0))
+                .thenReturn((long) DocumentsContract.Document.FLAG_VIRTUAL_DOCUMENT);
+        when(mMockContentResolver.getStreamTypes(uri, "*/*"))
+                .thenReturn(new String[] {"text/plain"});
+        when(mMockContentResolver.openTypedAssetFileDescriptor(uri, "text/plain", null))
+                .thenReturn(mMockAfd);
+        when(mMockAfd.getStartOffset()).thenReturn(0L);
+        when(mMockAfd.getParcelFileDescriptor()).thenReturn(mMockPfd);
+        return uri;
+    }
+
     @Test
     public void testOpenContentUriWithStatus_DisallowsModeW() {
         ContentUriUtils.OpenResult result =
                 ContentUriUtils.openContentUriWithStatus("content://tmp/test/file.txt", "w");
         assertEquals(FileError.FILE_ERROR_INVALID_OPERATION, result.getStatus());
         assertNull(result.getParcelFileDescriptor());
+    }
+
+    @Test
+    public void testOpenContentUriWithStatus_VirtualDocumentRejectsWriteModes() throws Exception {
+        Uri uri = mockVirtualDocumentUri();
+        for (String mode : new String[] {"wt", "rwt", "rw", "wa"}) {
+            ContentUriUtils.OpenResult result =
+                    ContentUriUtils.openContentUriWithStatus(uri.toString(), mode);
+            assertEquals(mode, FileError.FILE_ERROR_INVALID_OPERATION, result.getStatus());
+            assertNull(mode, result.getParcelFileDescriptor());
+        }
+        verify(mMockContentResolver, never()).openTypedAssetFileDescriptor(any(), any(), any());
+        verify(mMockContentResolver, never()).openAssetFileDescriptor(any(), any());
+    }
+
+    @Test
+    public void testOpenContentUriWithStatus_VirtualDocumentAllowsReadMode() throws Exception {
+        Uri uri = mockVirtualDocumentUri();
+
+        ContentUriUtils.OpenResult result =
+                ContentUriUtils.openContentUriWithStatus(uri.toString(), "r");
+        assertEquals(FileError.FILE_OK, result.getStatus());
+        assertSame(mMockPfd, result.getParcelFileDescriptor());
+        verify(mMockContentResolver).openTypedAssetFileDescriptor(uri, "text/plain", null);
+        verify(mMockContentResolver, never()).openAssetFileDescriptor(any(), any());
     }
 }
