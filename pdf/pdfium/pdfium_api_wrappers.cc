@@ -158,6 +158,24 @@ std::optional<PdfRect> GetAnnotRect(FPDF_ANNOTATION annot) {
   return rect;
 }
 
+std::string GetBaseFontName(FPDF_FONT font) {
+  // FPDFFont_GetBaseFontName() naturally handles null `font` inputs, so no
+  // explicit check.
+  std::string name;
+  const size_t expected_size = FPDFFont_GetBaseFontName(font, nullptr, 0);
+  if (expected_size == 0) {
+    return name;
+  }
+
+  PDFiumAPIStringBufferAdapter adapter(&name, expected_size,
+                                       /*check_expected_size=*/true);
+  const size_t actual_size = FPDFFont_GetBaseFontName(
+      font, static_cast<char*>(adapter.GetData()), expected_size);
+  CHECK_EQ(actual_size, expected_size);
+  adapter.Close(actual_size);
+  return name;
+}
+
 std::optional<PdfRect> GetPageBoundingBox(FPDF_PAGE page) {
   PdfRect rect;
   if (!FPDF_GetPageBoundingBox(page, &FsRectFFromPdfRect(rect))) {

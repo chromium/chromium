@@ -290,15 +290,7 @@ AccessibilityTextStyleInfo CalculateTextRunStyleInfo(FPDF_TEXTPAGE text_page,
   }
 
   FPDF_FONT font = FPDFTextObj_GetFont(text_object);
-  size_t buffer_size = FPDFFont_GetBaseFontName(font, nullptr, 0);
-  if (buffer_size > 0) {
-    PDFiumAPIStringBufferAdapter<std::string> api_string_adapter(
-        &style_info.font_name, buffer_size, true);
-    char* data = static_cast<char*>(api_string_adapter.GetData());
-    size_t bytes_written = FPDFFont_GetBaseFontName(font, data, buffer_size);
-    // Trim the null character.
-    api_string_adapter.Close(bytes_written);
-  }
+  style_info.font_name = GetBaseFontName(font);
 
   // As defined in ISO 32000-1:2008, table 123.
   constexpr int kFlagItalic = (1 << 6);

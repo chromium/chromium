@@ -46,6 +46,10 @@ ScopedFPDFDocument LoadPdfDataWithPassword(base::span<const uint8_t> pdf_data,
 // std::nullopt on failure.
 std::optional<PdfRect> GetAnnotRect(FPDF_ANNOTATION annot);
 
+// Wrapper around FPDFFont_GetBaseFontName(). Returns the base name of `font`,
+// or an empty string on failure.
+std::string GetBaseFontName(FPDF_FONT font);
+
 // Wrapper around FPDF_GetPageBoundingBox(). Returns the bounds for `page`, or
 // std::nullopt on failure.
 std::optional<PdfRect> GetPageBoundingBox(FPDF_PAGE page);
