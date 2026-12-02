@@ -11370,7 +11370,8 @@ void Element::UpdateColumnPseudoElements(const StyleRecalcChange change,
   if (!CanGeneratePseudoElement(kPseudoIdColumn)) {
     return ClearColumnPseudoElements();
   }
-  for (ColumnPseudoElement* column : *columns) {
+  HeapVector<Member<ColumnPseudoElement>> columns_copy(*columns);
+  for (ColumnPseudoElement* column : columns_copy) {
     if (change.ShouldUpdatePseudoElement(*column)) {
       column->RecalcStyle(change, context);
     }

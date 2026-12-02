@@ -1641,7 +1641,10 @@ Element* Node::FlatTreeParentForChildDirty() const {
   }
   if (IsChildOfShadowHost()) {
     if (auto* data = GetFlatTreeNodeData()) {
-      return data->AssignedSlot();
+      HTMLSlotElement* slot = data->AssignedSlot();
+      if (slot && slot->OwnerShadowHost() == parentElement()) {
+        return slot;
+      }
     }
     return nullptr;
   }
@@ -3837,7 +3840,10 @@ HTMLSlotElement* Node::AssignedSlotWithoutRecalc() const {
   }
 
   if (FlatTreeNodeData* data = GetFlatTreeNodeData()) {
-    return data->AssignedSlot();
+    HTMLSlotElement* slot = data->AssignedSlot();
+    if (slot && slot->OwnerShadowHost() == parentElement()) {
+      return slot;
+    }
   }
 
   return nullptr;
