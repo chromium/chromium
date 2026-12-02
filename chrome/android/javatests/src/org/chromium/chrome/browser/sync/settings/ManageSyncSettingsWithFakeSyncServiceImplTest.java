@@ -48,6 +48,7 @@ import org.mockito.junit.MockitoRule;
 import org.chromium.base.Promise;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.CommandLineFlags;
+import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.HistogramWatcher;
@@ -342,11 +343,18 @@ public class ManageSyncSettingsWithFakeSyncServiceImplTest {
         ManageSyncSettings fragment = startManageSyncPreferences();
         waitForView(is(fragment.getView()));
 
-        Preference encryption = fragment.findPreference(ManageSyncSettings.PREF_ENCRYPTION);
+        Preference encryption =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> fragment.findPreference(ManageSyncSettings.PREF_ENCRYPTION));
 
         // Check text summary.
         String expectedSummary = fragment.getString(R.string.identity_error_card_button_verify);
-        Assert.assertEquals(expectedSummary, encryption.getSummary().toString());
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    CharSequence summary = encryption.getSummary();
+                    Criteria.checkThat(
+                            summary == null ? null : summary.toString(), is(expectedSummary));
+                });
 
         // Mimic the user tapping on Encryption.
         clickPreference(encryption);
