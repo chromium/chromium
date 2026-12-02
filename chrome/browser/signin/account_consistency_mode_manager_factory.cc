@@ -39,7 +39,9 @@ AccountConsistencyModeManagerFactory::~AccountConsistencyModeManagerFactory() =
 std::unique_ptr<KeyedService>
 AccountConsistencyModeManagerFactory::BuildServiceInstanceForBrowserContext(
     content::BrowserContext* context) const {
-  CHECK(!context->IsOffTheRecord(), base::NotFatalUntil::M162);
+  // TODO(crbug.com/591192454): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(!context->IsOffTheRecord());
   Profile* profile = Profile::FromBrowserContext(context);
 
   return std::make_unique<AccountConsistencyModeManager>(profile);
