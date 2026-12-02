@@ -9,11 +9,6 @@
         "project": "chromium-m156",
         "ref": "refs/branch-heads/8078"
     },
-    "157": {
-        "name": "m157",
-        "project": "chromium-m157",
-        "ref": "refs/branch-heads/8103"
-    },
     "158": {
         "name": "m158",
         "project": "chromium-m158",
