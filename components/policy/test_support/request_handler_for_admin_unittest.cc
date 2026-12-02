@@ -11,6 +11,9 @@
 #include <utility>
 #include <vector>
 
+#include "base/files/file_path.h"
+#include "base/files/file_util.h"
+#include "base/files/scoped_temp_dir.h"
 #include "base/run_loop.h"
 #include "base/test/bind.h"
 #include "base/test/values_test_util.h"
@@ -52,6 +55,9 @@ constexpr char kUsername[] = "user@example.com";
 // FakeDMServerTest covers the policy endpoints with the real delegate.
 class FakeAdminDelegate : public RequestHandlerForAdmin::Delegate {
  public:
+  base::FilePath GetPoliciesFilePath() const override {
+    return base::FilePath(FILE_PATH_LITERAL("/tmp/policy.json"));
+  }
   std::string GetPoliciesJson() const override { return "{}"; }
   bool UpdatePoliciesJson(const std::string&) override { return true; }
   std::optional<bool> TriggerPolicyInvalidation() override {
@@ -106,8 +112,8 @@ class RequestHandlerForAdminTest : public EmbeddedPolicyTestServerTestBase {
           run_loop.Quit();
         }));
     run_loop.Run();
-    return {url_loader->ResponseInfo()->headers->response_code(),
-            response_body};
+    last_response_headers_ = url_loader->ResponseInfo()->headers;
+    return {last_response_headers_->response_code(), response_body};
   }
 
   std::pair<int, std::string> Get(const std::string& path) {
@@ -120,15 +126,19 @@ class RequestHandlerForAdminTest : public EmbeddedPolicyTestServerTestBase {
   }
 
   FakeAdminDelegate delegate_;
+  scoped_refptr<net::HttpResponseHeaders> last_response_headers_;
 };
 
 TEST_F(RequestHandlerForAdminTest, HandleAdminApiReportsBrowser) {
+  const base::FilePath report_file(
+      FILE_PATH_LITERAL("/reports/desktop_report.textproto"));
   em::ChromeDesktopReportRequest desktop_report;
   desktop_report.set_computer_name(kComputerName);
   desktop_report.set_os_user_name(kOsUser);
   desktop_report.set_serial_number(kSerialNumber);
   desktop_report.mutable_browser_report()->set_browser_version(kBrowserVersion);
-  report_storage()->AddBrowserReport(kDeviceId, std::move(desktop_report));
+  report_storage()->AddBrowserReport(kDeviceId, std::move(desktop_report),
+                                     base::Time::Now(), report_file);
 
   auto [status, body] = Get("/admin/api/reports/browser");
 
@@ -144,9 +154,12 @@ TEST_F(RequestHandlerForAdminTest, HandleAdminApiReportsBrowser) {
   EXPECT_EQ(*dict.FindString("os_user"), kOsUser);
   EXPECT_EQ(*dict.FindString("serial_number"), kSerialNumber);
   EXPECT_EQ(*dict.FindString("browser_version"), kBrowserVersion);
+  EXPECT_EQ(*dict.FindStr("file_path"), report_file.AsUTF8Unsafe());
 }
 
 TEST_F(RequestHandlerForAdminTest, HandleAdminApiReportsProfile) {
+  const base::FilePath report_file(
+      FILE_PATH_LITERAL("/reports/profile_report.textproto"));
   // Without a stable profile ID, the ID falls back to the profile path.
   for (const char* profile_id : {"stable-profile-id-1", ""}) {
     em::ChromeProfileReportRequest profile_report;
@@ -158,7 +171,9 @@ TEST_F(RequestHandlerForAdminTest, HandleAdminApiReportsProfile) {
     if (*profile_id) {
       profile_info->set_profile_id(profile_id);
     }
-    report_storage()->AddProfileReport(kDeviceId, std::move(profile_report));
+    report_storage()->AddProfileReport(
+        kDeviceId, std::move(profile_report), base::Time::Now(),
+        *profile_id ? report_file : base::FilePath());
   }
 
   auto [status, body] = Get("/admin/api/reports/profile");
@@ -174,7 +189,9 @@ TEST_F(RequestHandlerForAdminTest, HandleAdminApiReportsProfile) {
   EXPECT_EQ(*dict.FindString("name"), kProfileName);
   EXPECT_EQ(*dict.FindString("id"), "stable-profile-id-1");
   EXPECT_EQ(*dict.FindString("profile_path"), "/path/to/profile");
+  EXPECT_EQ(*dict.FindStr("file_path"), report_file.AsUTF8Unsafe());
   EXPECT_EQ(*(*list)[1].GetDict().FindString("id"), "/path/to/profile");
+  EXPECT_FALSE((*list)[1].GetDict().FindStr("file_path"));
 }
 
 TEST_F(RequestHandlerForAdminTest, HandleAdminApiClients) {
@@ -348,14 +365,19 @@ TEST_F(RequestHandlerForAdminTest, HandleAdminApiCommandsGetStatusAndResult) {
 }
 
 TEST_F(RequestHandlerForAdminTest, HandleAdminApiReportsEvents) {
+  const base::FilePath event_file(
+      FILE_PATH_LITERAL("/reports/realtime_login_event.textproto"));
   ::chrome::cros::reporting::proto::UploadEventsRequest request;
   request.add_events()->mutable_login_event()->set_url(
       "https://example.com/login");
-  request.add_events()
+  report_storage()->AddRealtimeEvents(request, event_file);
+
+  ::chrome::cros::reporting::proto::UploadEventsRequest second_request;
+  second_request.add_events()
       ->mutable_password_breach_event()
       ->add_identities()
       ->set_username("alice");
-  report_storage()->AddRealtimeEvents(request);
+  report_storage()->AddRealtimeEvents(second_request);
 
   auto [status, body] = Get("/admin/api/reports/events");
   EXPECT_EQ(status, net::HTTP_OK);
@@ -363,9 +385,12 @@ TEST_F(RequestHandlerForAdminTest, HandleAdminApiReportsEvents) {
   const base::ListValue* events = dict.FindList("events");
   ASSERT_TRUE(events);
   ASSERT_EQ(events->size(), 2u);
-  EXPECT_EQ(*(*events)[0].GetDict().FindString("event_type"), "loginEvent");
-  EXPECT_EQ(*(*events)[1].GetDict().FindString("event_type"),
-            "passwordBreachEvent");
+  const base::DictValue& first = (*events)[0].GetDict();
+  EXPECT_EQ(*first.FindStr("event_type"), "loginEvent");
+  EXPECT_EQ(*first.FindStr("file_path"), event_file.AsUTF8Unsafe());
+  const base::DictValue& second = (*events)[1].GetDict();
+  EXPECT_EQ(*second.FindStr("event_type"), "passwordBreachEvent");
+  EXPECT_FALSE(second.FindStr("file_path"));
 }
 
 TEST_F(RequestHandlerForAdminTest, HandleAdminApiPoliciesInvalidate) {
@@ -388,6 +413,39 @@ TEST_F(RequestHandlerForAdminTest, HandleAdminApiPoliciesInvalidate) {
   EXPECT_EQ(status, net::HTTP_BAD_REQUEST);
   EXPECT_EQ(*base::test::ParseJsonDict(body).FindString("error"),
             "Invalid policy file");
+}
+
+TEST_F(RequestHandlerForAdminTest, HandleAdminApiPoliciesGet) {
+  auto [status, body] = Get("/admin/api/policies");
+  EXPECT_EQ(status, net::HTTP_OK);
+  EXPECT_EQ(body, "{}");
+  EXPECT_EQ(last_response_headers_->GetNormalizedHeader("X-Policy-Path"),
+            "/tmp/policy.json");
+}
+
+TEST_F(RequestHandlerForAdminTest, HandleAdminApiFiles) {
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  base::FilePath secret_file = temp_dir.GetPath().AppendASCII("secret.txt");
+  ASSERT_TRUE(base::WriteFile(secret_file, "top-secret"));
+  base::FilePath report_file =
+      temp_dir.GetPath().AppendASCII("desktop_report_20261103144847.textproto");
+  ASSERT_TRUE(base::WriteFile(report_file, "report"));
+  report_storage()->AddBrowserReport(kDeviceId,
+                                     em::ChromeDesktopReportRequest(),
+                                     base::Time::Now(), report_file);
+
+  auto [status, body] =
+      Get("/admin/api/files/desktop_report_20261103144847.textproto");
+  EXPECT_EQ(status, net::HTTP_OK);
+  EXPECT_EQ(body, "report");
+
+  // Unknown filenames, sibling files, and traversal paths must be rejected.
+  EXPECT_EQ(Get("/admin/api/files/secret.txt").first, net::HTTP_NOT_FOUND);
+  EXPECT_EQ(Get("/admin/api/files/missing.textproto").first,
+            net::HTTP_NOT_FOUND);
+  EXPECT_EQ(Get("/admin/api/files/..%2Fsecret.txt").first, net::HTTP_NOT_FOUND);
+  EXPECT_EQ(Get("/admin/api/files/").first, net::HTTP_NOT_FOUND);
 }
 
 }  // namespace policy

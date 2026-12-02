@@ -61,6 +61,22 @@
       cursor: pointer;
     }
     .status { margin-top: 12px; font-weight: bold; }
+    .file-actions { display: inline-flex; align-items: center; gap: 8px; }
+    td a { color: #1a73e8; text-decoration: none; }
+    td a:hover { text-decoration: underline; }
+    .dep code { word-break: break-all; }
+    .icon-btn {
+      display: inline-flex;
+      padding: 5px;
+      background: transparent;
+      color: #5f6368;
+      border-radius: 50%;
+    }
+    .icon-btn:hover { background: rgba(60, 64, 67, 0.08); color: #202124; }
+    .icon-btn:active { background: rgba(60, 64, 67, 0.16); }
+    .icon-btn.copied { color: #137333; }
+    .icon-btn svg { width: 18px; height: 18px; fill: currentColor; }
+    .icon-btn:not(.copied) .check, .icon-btn.copied .copy { display: none; }
     [data-active=true] { color: #137333; }
     [data-active=false] { color: #c5221f; }
     button[data-active] { color: #fff; }
@@ -145,8 +161,11 @@
 
     <section id="tab-policies" hidden>
       <div class="section">
-        <h2>Policies (policy.json)</h2>
-        <textarea id="policy-json-editor" rows="12"></textarea>
+        <div class="section-header">
+          <h2>Policies</h2>
+          <div class="dep" id="policy-file-info"></div>
+        </div>
+        <textarea id="policy-json-editor" rows="40"></textarea>
         <p>
           <button id="save-policies-btn" type="button">
             Save &amp; Push Policies
@@ -177,6 +196,61 @@
     // Tables. `rows` maps the JSON response of `url` to table rows.
     const formatTime = ms => ms ? new Date(ms).toISOString() : '';
 
+    const COPY_ICON =
+        '<svg viewBox="0 0 24 24">' +
+        '<path class="copy" d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 ' +
+        '4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-' +
+        '2-2-2zm0 16H8V7h11v14z"></path>' +
+        '<path class="check" d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 ' +
+        '7l-1.41-1.41z"></path>' +
+        '</svg>';
+
+    async function copyText(text) {
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch {
+        const input = document.createElement('textarea');
+        input.value = text;
+        document.body.appendChild(input);
+        input.select();
+        document.execCommand('copy');
+        input.remove();
+      }
+    }
+
+    // Returns a button that copies `path`, and shows a check mark for a moment.
+    function copyButton(path) {
+      const button = document.createElement('button');
+      button.className = 'icon-btn';
+      button.type = 'button';
+      button.title = 'Copy path';
+      button.innerHTML = COPY_ICON;
+      let timer;
+      button.addEventListener('click', async () => {
+        await copyText(path);
+        button.classList.add('copied');
+        clearTimeout(timer);
+        timer = setTimeout(() => button.classList.remove('copied'), 1500);
+      });
+      return button;
+    }
+
+    function buildFileCell(path) {
+      if (!path) {
+        return '';
+      }
+      const link = document.createElement('a');
+      link.href = '/admin/api/files/' +
+          encodeURIComponent(path.split(/[/\\]/).pop());
+      link.target = '_blank';
+      link.title = path;
+      link.textContent = 'View';
+      const wrapper = document.createElement('span');
+      wrapper.className = 'file-actions';
+      wrapper.append(link, copyButton(path));
+      return wrapper;
+    }
+
     const TABLES = [
       {
         id: 'clients-table',
@@ -191,20 +265,23 @@
         url: '/admin/api/reports/browser',
         columns: [
           'Device ID', 'Timestamp', 'Computer Name', 'OS User',
-          'Serial Number', 'Browser Version',
+          'Serial Number', 'Browser Version', 'File',
         ],
         rows: data => (data.reports || []).map(r => [
           r.device_id, formatTime(r.timestamp_ms), r.computer_name,
           r.os_user, r.serial_number, r.browser_version,
+          buildFileCell(r.file_path),
         ]),
       },
       {
         id: 'profile-reports-table',
         url: '/admin/api/reports/profile',
-        columns: ['Device ID', 'Timestamp', 'Name', 'ID', 'Profile Path'],
+        columns: [
+          'Device ID', 'Timestamp', 'Name', 'ID', 'Profile Path', 'File',
+        ],
         rows: data => (data.reports || []).map(r => [
           r.device_id, formatTime(r.timestamp_ms), r.name, r.id,
-          r.profile_path,
+          r.profile_path, buildFileCell(r.file_path),
         ]),
       },
       {
@@ -218,8 +295,9 @@
       {
         id: 'events-table',
         url: '/admin/api/reports/events',
-        columns: ['Index', 'Event Type'],
-        rows: data => (data.events || []).map((e, i) => [i, e.event_type]),
+        columns: ['Index', 'Event Type', 'File'],
+        rows: data => (data.events || []).map(
+            (e, i) => [i, e.event_type, buildFileCell(e.file_path)]),
       },
       {
         id: 'commands-table',
@@ -237,7 +315,7 @@
     function addRow(parent, cells, tag) {
       const tr = parent.insertRow();
       for (const cell of cells) {
-        tr.appendChild(document.createElement(tag)).textContent = cell ?? '';
+        tr.appendChild(document.createElement(tag)).append(cell ?? '');
       }
     }
 
@@ -376,7 +454,14 @@
 
     async function loadPolicies() {
       try {
-        const text = await (await fetch('/admin/api/policies')).text();
+        const response = await fetch('/admin/api/policies');
+        const policyPath = response.headers.get('X-Policy-Path');
+        if (policyPath) {
+          const code = document.createElement('code');
+          code.textContent = policyPath;
+          $('policy-file-info').replaceChildren(code, copyButton(policyPath));
+        }
+        const text = await response.text();
         $('policy-json-editor').value = text;
         updateDeps(text);
       } catch (e) {

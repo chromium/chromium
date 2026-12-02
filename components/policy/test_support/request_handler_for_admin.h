@@ -12,6 +12,10 @@
 #include "base/memory/raw_ref.h"
 #include "components/policy/test_support/embedded_policy_test_server.h"
 
+namespace base {
+class FilePath;
+}  // namespace base
+
 namespace net::test_server {
 struct HttpRequest;
 class HttpResponse;
@@ -28,6 +32,9 @@ class RequestHandlerForAdmin : public EmbeddedPolicyTestServer::RequestHandler {
   class Delegate {
    public:
     virtual ~Delegate() = default;
+
+    // Returns the path of the policy file.
+    virtual base::FilePath GetPoliciesFilePath() const = 0;
 
     // Returns the raw JSON content of the policy file, or "{}\n" if it cannot
     // be read.

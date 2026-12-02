@@ -264,16 +264,18 @@ class FakeDMServerTest : public testing::Test {
   }
 
   // Sends `body` with `content_type`, or no body if `content_type` is empty.
-  Response SendRequest(const GURL& server_url,
-                       const std::string& request_path,
-                       const std::string& body,
-                       const std::string& content_type) {
+  Response SendRequest(
+      const GURL& server_url,
+      const std::string& request_path,
+      const std::string& body,
+      const std::string& content_type,
+      const std::string& method = net::HttpRequestHeaders::kPostMethod) {
     std::string request_url =
         base::StringPrintf("http://%s:%s%s", server_url.GetHost().c_str(),
                            server_url.GetPort().c_str(), request_path.c_str());
     std::unique_ptr<network::ResourceRequest> resource_request =
         std::make_unique<network::ResourceRequest>();
-    resource_request->method = net::HttpRequestHeaders::kPostMethod;
+    resource_request->method = method;
     resource_request->url = GURL(request_url);
     resource_request->headers.SetHeader(
         "Authorization", "GoogleDMToken token=fake_device_token");
@@ -2061,6 +2063,46 @@ TEST_F(FakeDMServerTest, PersistedReportsAreLoadedAtStartup) {
     send_report(server, policy::dm_protocol::kValueRequestChromeProfileReport,
                 std::move(request_proto));
   };
+  auto verify_admin_files = [&](FakeDMServer& server) {
+    auto get = [&](const std::string& path) {
+      return SendRequest(server.GetServiceURL(), path, "", "", "GET");
+    };
+    // Returns the content of the file of each item in the `key` list of
+    // `path`.
+    auto get_files = [&](const std::string& path, const std::string& key) {
+      std::vector<std::string> files;
+      Response resp = get(path);
+      EXPECT_EQ(resp.status, net::HTTP_OK);
+      base::DictValue dict = base::test::ParseJsonDict(resp.text());
+      const base::ListValue* list = dict.FindList(key);
+      if (!list) {
+        ADD_FAILURE() << "No list in " << path;
+        return files;
+      }
+      for (const auto& item : *list) {
+        std::string_view file_path =
+            item.GetDict().FindStr("file_path").value_or("");
+        Response file_resp =
+            get("/admin/api/files/" + base::FilePath::FromUTF8Unsafe(file_path)
+                                          .BaseName()
+                                          .AsUTF8Unsafe());
+        EXPECT_EQ(file_resp.status, net::HTTP_OK);
+        files.push_back(file_resp.text());
+      }
+      return files;
+    };
+    EXPECT_THAT(
+        get_files("/admin/api/reports/browser", "reports"),
+        testing::UnorderedElementsAre(testing::HasSubstr("130.0.6723.58"),
+                                      testing::HasSubstr("131.0.6778.10")));
+    EXPECT_THAT(
+        get_files("/admin/api/reports/profile", "reports"),
+        testing::UnorderedElementsAre(testing::HasSubstr("130.0.6723.58"),
+                                      testing::HasSubstr("131.0.6778.10")));
+    EXPECT_THAT(get_files("/admin/api/reports/events", "events"),
+                testing::UnorderedElementsAre(testing::HasSubstr("event_1"),
+                                              testing::HasSubstr("event_2")));
+  };
   {
     FakeDMServer fake_dmserver = CreateFakeDMServer();
     ASSERT_TRUE(fake_dmserver.StartFakeServer());
@@ -2079,6 +2121,7 @@ TEST_F(FakeDMServerTest, PersistedReportsAreLoadedAtStartup) {
                           "application/x-protobuffer")
                   .status,
               net::HTTP_OK);
+    verify_admin_files(fake_dmserver);
   }
 
   EXPECT_EQ(CountDataFiles(FILE_PATH_LITERAL("desktop_report_*.pb")), 2u);
@@ -2116,6 +2159,8 @@ TEST_F(FakeDMServerTest, PersistedReportsAreLoadedAtStartup) {
     event_ids.push_back(event.event_id());
   }
   EXPECT_THAT(event_ids, testing::UnorderedElementsAre("event_1", "event_2"));
+
+  verify_admin_files(fake_dmserver);
 }
 
 }  // namespace fakedms

@@ -172,8 +172,8 @@ const PolicyTypeEntry kExtensionPolicyTypeMapping[] = {
 
 // Matches {desktop,profile}_report_YYYYMMDDHHMMSS_<n>[_<device_id>].pb.
 constexpr char kReportFileNameRegex[] =
-    R"((desktop|profile)_report_(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2}))"
-    R"(_\d+(?:_(.+))?\.pb)";
+    R"(((desktop|profile)_report_(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2}))"
+    R"(_\d+)(?:_(.+))?\.pb)";
 
 // Returns the local time as YYYYMMDDHHMMSS, for use in file names.
 std::string FileTimestamp() {
@@ -182,6 +182,14 @@ std::string FileTimestamp() {
   return absl::StrFormat("%04d%02d%02d%02d%02d%02d", exploded.year,
                          exploded.month, exploded.day_of_month, exploded.hour,
                          exploded.minute, exploded.second);
+}
+
+base::FilePath ResolveAbsolutePath(const base::FilePath& path) {
+  return base::MakeAbsoluteFilePathNoResolveSymbolicLinks(path).value_or(path);
+}
+
+base::FilePath ExistingPathOrEmpty(base::FilePath path) {
+  return base::PathExists(path) ? path : base::FilePath();
 }
 
 // Writes a textproto file by running protoc with the --decode flag.
@@ -262,10 +270,13 @@ static void WriteTextprotoWithProtoc(const base::FilePath& output_path,
 // serialize to .textproto. As a workaround, use `protoc --decode=...` to write
 // the textproto file, while writing raw protobuf bytes directly to the .pb
 // file for fast deserialization on startup.
-static void WriteReportFile(const base::FilePath& data_dir,
-                            std::string_view report_prefix,
-                            std::string_view device_id,
-                            const em::DeviceManagementRequest& wrapper) {
+//
+// Returns the path of the textproto file, or an empty path if the write
+// failed.
+base::FilePath WriteReportFile(const base::FilePath& data_dir,
+                               std::string_view report_prefix,
+                               std::string_view device_id,
+                               const em::DeviceManagementRequest& wrapper) {
   static base::AtomicSequenceNumber file_count;
   const int seq = file_count.GetNext();
   const std::string time_str = FileTimestamp();
@@ -279,23 +290,27 @@ static void WriteReportFile(const base::FilePath& data_dir,
   std::string serialized = wrapper.SerializeAsString();
   base::WriteFile(data_dir.AppendASCII(pb_filename), serialized);
 
-  std::string filename =
-      absl::StrFormat("%s%s_%d.textproto", report_prefix, time_str, seq);
+  base::FilePath textproto_path = data_dir.AppendASCII(
+      absl::StrFormat("%s%s_%d.textproto", report_prefix, time_str, seq));
   WriteTextprotoWithProtoc(
-      data_dir.AppendASCII(filename),
-      "enterprise_management.DeviceManagementRequest",
+      textproto_path, "enterprise_management.DeviceManagementRequest",
       "components/policy/proto/device_management_backend.proto", serialized);
+  return ExistingPathOrEmpty(std::move(textproto_path));
 }
 
 // Writes each event of `request` to
 // realtime_<event_type>_YYYYMMDDHHMMSS_<n>.{pb,textproto} in `reports_dir`.
-static void WriteRealtimeReport(
+//
+// Returns the textproto path of each event, in order. A path is empty if the
+// write failed.
+std::vector<base::FilePath> WriteRealtimeReport(
     const base::FilePath& reports_dir,
     ::chrome::cros::reporting::proto::UploadEventsRequest request) {
   static base::AtomicSequenceNumber file_count;
   if (reports_dir.empty() || !base::CreateDirectory(reports_dir)) {
-    return;
+    return std::vector<base::FilePath>(request.events_size());
   }
+  std::vector<base::FilePath> textproto_paths;
   const std::string timestamp = FileTimestamp();
   const auto events = request.events();
   request.clear_events();
@@ -308,25 +323,30 @@ static void WriteRealtimeReport(
                         enterprise_connectors::GetEventName(event.event_case()),
                         timestamp, file_count.GetNext()));
     base::WriteFile(base_path.AddExtensionASCII("pb"), serialized);
+    base::FilePath textproto_path = base_path.AddExtensionASCII("textproto");
     WriteTextprotoWithProtoc(
-        base_path.AddExtensionASCII("textproto"),
-        "chrome.cros.reporting.proto.UploadEventsRequest",
+        textproto_path, "chrome.cros.reporting.proto.UploadEventsRequest",
         "components/enterprise/common/proto/upload_request_response.proto",
         serialized);
+    textproto_paths.push_back(ExistingPathOrEmpty(std::move(textproto_path)));
   }
+  return textproto_paths;
 }
 
-template <typename Entry, typename SetReport>
+// Writes the files of `reports` from `start_count`, and passes the index and
+// the textproto path of each report to `set_path`.
+template <typename Entry, typename SetReport, typename SetPath>
 void WriteNewReportFiles(const base::FilePath& reports_dir,
                          const char* prefix,
                          const std::vector<Entry>& reports,
                          size_t start_count,
-                         SetReport set_report) {
+                         SetReport set_report,
+                         SetPath set_path) {
   for (size_t i = start_count; i < reports.size(); ++i) {
     em::DeviceManagementRequest wrapper;
     set_report(wrapper, reports[i].report);
-    WriteReportFile(reports_dir, prefix, reports[i].device_id,
-                    std::move(wrapper));
+    set_path(i, WriteReportFile(reports_dir, prefix, reports[i].device_id,
+                                std::move(wrapper)));
   }
 }
 
@@ -937,8 +957,9 @@ FakeDMServer::FakeDMServer(
     const std::string& grpc_unix_socket_uri,
     scoped_refptr<base::SequencedTaskRunner> debounce_task_runner,
     base::OnceClosure shutdown_cb)
-    : policy_blob_path_(policy_blob_path),
-      client_state_path_(client_state_path),
+    : policy_blob_path_(ResolveAbsolutePath(base::FilePath(policy_blob_path))),
+      client_state_path_(
+          ResolveAbsolutePath(base::FilePath(client_state_path))),
       grpc_unix_socket_uri_(grpc_unix_socket_uri),
       main_task_runner_(base::SequencedTaskRunner::GetCurrentDefault()),
       policy_invalidator_(
@@ -975,6 +996,10 @@ bool FakeDMServer::ReloadPoliciesFromFile() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(fake_dmserver_main_sequence_checker_);
   ResetServerState();
   return ReadPolicyBlobFile();
+}
+
+base::FilePath FakeDMServer::GetPoliciesFilePath() const {
+  return policy_blob_path_;
 }
 
 std::string FakeDMServer::GetPoliciesJson() const {
@@ -1061,11 +1086,11 @@ static std::vector<base::FilePath> EnumerateSortedReportFiles(
 void FakeDMServer::LoadPersistedReports(const base::FilePath& data_dir) {
   for (const auto& file : EnumerateSortedReportFiles(
            data_dir, FILE_PATH_LITERAL("*_report_*.pb"))) {
-    std::string kind, device_id, content;
+    std::string stem, kind, device_id, content;
     base::Time::Exploded exploded = {};
     em::DeviceManagementRequest req;
     if (!RE2::FullMatch(file.BaseName().MaybeAsASCII(), kReportFileNameRegex,
-                        &kind, &exploded.year, &exploded.month,
+                        &stem, &kind, &exploded.year, &exploded.month,
                         &exploded.day_of_month, &exploded.hour,
                         &exploded.minute, &exploded.second, &device_id) ||
         !base::ReadFileToString(file, &content) ||
@@ -1076,12 +1101,16 @@ void FakeDMServer::LoadPersistedReports(const base::FilePath& data_dir) {
     if (!base::Time::FromLocalExploded(exploded, &timestamp)) {
       timestamp = base::Time::Now();
     }
+    base::FilePath textproto_path =
+        ExistingPathOrEmpty(data_dir.AppendASCII(stem + ".textproto"));
     if (kind == "desktop" && req.has_chrome_desktop_report_request()) {
-      report_storage()->AddBrowserReport(
-          std::move(device_id), req.chrome_desktop_report_request(), timestamp);
+      report_storage()->AddBrowserReport(std::move(device_id),
+                                         req.chrome_desktop_report_request(),
+                                         timestamp, std::move(textproto_path));
     } else if (kind == "profile" && req.has_chrome_profile_report_request()) {
-      report_storage()->AddProfileReport(
-          std::move(device_id), req.chrome_profile_report_request(), timestamp);
+      report_storage()->AddProfileReport(std::move(device_id),
+                                         req.chrome_profile_report_request(),
+                                         timestamp, std::move(textproto_path));
     }
   }
 }
@@ -1097,7 +1126,9 @@ void FakeDMServer::LoadPersistedRealtimeReports(
 
     ::chrome::cros::reporting::proto::UploadEventsRequest request;
     if (request.ParseFromString(content)) {
-      report_storage()->AddRealtimeEvents(request);
+      report_storage()->AddRealtimeEvents(
+          request, ExistingPathOrEmpty(
+                       file.ReplaceExtension(FILE_PATH_LITERAL("textproto"))));
     }
   }
 }
@@ -1212,16 +1243,23 @@ FakeDMServer::HandleRequestOnMainThread(
       prev_browser_count,
       [](em::DeviceManagementRequest& wrapper, const auto& report) {
         *wrapper.mutable_chrome_desktop_report_request() = report;
+      },
+      [this](size_t index, base::FilePath path) {
+        report_storage()->SetBrowserReportPath(index, std::move(path));
       });
   WriteNewReportFiles(
       reports_dir, "profile_report_", report_storage()->GetProfileReports(),
       prev_profile_count,
       [](em::DeviceManagementRequest& wrapper, const auto& report) {
         *wrapper.mutable_chrome_profile_report_request() = report;
+      },
+      [this](size_t index, base::FilePath path) {
+        report_storage()->SetProfileReportPath(index, std::move(path));
       });
   const auto realtime_reports = report_storage()->GetRealtimeReports();
   for (size_t i = prev_realtime_count; i < realtime_reports.size(); ++i) {
-    WriteRealtimeReport(reports_dir, realtime_reports[i]);
+    report_storage()->SetRealtimeReportEventPaths(
+        i, WriteRealtimeReport(reports_dir, realtime_reports[i]));
   }
 
   if (!WriteClientStateFile()) {

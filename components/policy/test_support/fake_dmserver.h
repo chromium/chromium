@@ -188,6 +188,7 @@ class FakeDMServer : public policy::EmbeddedPolicyTestServer,
       net::test_server::HttpRequest request);
 
   // policy::RequestHandlerForAdmin::Delegate:
+  base::FilePath GetPoliciesFilePath() const override;
   std::optional<bool> TriggerPolicyInvalidation() override;
   std::string GetPoliciesJson() const override;
   bool UpdatePoliciesJson(const std::string& json_content) override;

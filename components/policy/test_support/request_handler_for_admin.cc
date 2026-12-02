@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
@@ -94,6 +95,12 @@ std::unique_ptr<HttpResponse> CheckPostRequest(
   return nullptr;
 }
 
+void AddFilePath(const base::FilePath& file_path, base::DictValue& dict) {
+  if (!file_path.empty()) {
+    dict.Set("file_path", file_path.AsUTF8Unsafe());
+  }
+}
+
 template <typename EntryType, typename FieldExtractor>
 base::ListValue BuildReportList(const std::vector<EntryType>& reports,
                                 FieldExtractor extract_fields) {
@@ -104,6 +111,7 @@ base::ListValue BuildReportList(const std::vector<EntryType>& reports,
     dict.Set(
         "timestamp_ms",
         static_cast<double>(entry.timestamp.InMillisecondsSinceUnixEpoch()));
+    AddFilePath(entry.file_path, dict);
     extract_fields(entry, dict);
     list.Append(std::move(dict));
   }
@@ -238,12 +246,29 @@ std::unique_ptr<HttpResponse> RequestHandlerForAdmin::HandleRequest(
 
   if (path == "/admin/api/reports/events") {
     base::ListValue events_list;
-    for (const auto& event : report_storage()->GetRealtimeEvents()) {
-      events_list.Append(base::DictValue().Set(
-          "event_type",
-          enterprise_connectors::GetEventName(event.event_case())));
+    for (const auto& entry : report_storage()->GetRealtimeEventEntries()) {
+      base::DictValue dict;
+      dict.Set("event_type",
+               enterprise_connectors::GetEventName(entry.event.event_case()));
+      AddFilePath(entry.file_path, dict);
+      events_list.Append(std::move(dict));
     }
     return CreateJsonListResponse("events", std::move(events_list));
+  }
+
+  static constexpr std::string_view kFilesPrefix = "/admin/api/files/";
+  if (base::StartsWith(path, kFilesPrefix)) {
+    if (request.method != net::test_server::METHOD_GET) {
+      return CreateHttpResponse(net::HTTP_METHOD_NOT_ALLOWED, "");
+    }
+    base::FilePath file_path = report_storage()->FindReportFile(
+        std::string_view(path).substr(kFilesPrefix.size()));
+    std::string contents;
+    if (file_path.empty() || !base::ReadFileToString(file_path, &contents)) {
+      return CreateHttpResponse(net::HTTP_NOT_FOUND, "File not found.");
+    }
+    return CreateHttpResponse(net::HTTP_OK, contents,
+                              "text/plain; charset=utf-8");
   }
 
   if (path == "/admin/api/clients") {
@@ -300,8 +325,13 @@ std::unique_ptr<HttpResponse> RequestHandlerForAdmin::HandleRequest(
 
   if (path == "/admin/api/policies") {
     if (request.method == net::test_server::METHOD_GET) {
-      return CreateHttpResponse(net::HTTP_OK, delegate_->GetPoliciesJson(),
-                                "application/json");
+      auto response = std::make_unique<CustomHttpResponse>();
+      response->set_code(net::HTTP_OK);
+      response->set_content_type("application/json");
+      response->set_content(delegate_->GetPoliciesJson());
+      response->AddCustomHeader(
+          "X-Policy-Path", delegate_->GetPoliciesFilePath().AsUTF8Unsafe());
+      return response;
     }
 
     if (request.method == net::test_server::METHOD_POST) {
