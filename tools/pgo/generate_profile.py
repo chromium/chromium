@@ -613,6 +613,37 @@ def get_crossbench_pgo_probe_args(args: OptionsNamespace):
     return [f'--probe=chromium_pgo:{{remote_pgo_root_path: "{root}"}}']
 
 
+def _find_builddir_processes(builddir: str) -> list[psutil.Process]:
+    builddir_abs = os.path.join(os.path.abspath(builddir).lower(), '')
+    running_processes = []
+    for proc in psutil.process_iter(['exe']):
+        exe_path = proc.info['exe']
+        if not exe_path:
+            continue
+        if os.path.abspath(exe_path).lower().startswith(builddir_abs):
+            running_processes.append(proc)
+    return running_processes
+
+
+def _wait_for_builddir_processes(builddir: str, max_wait_seconds: int) -> None:
+    _LOGGER.info(f'Waiting for all child processes in {builddir} to exit...')
+    running_processes: list[psutil.Process] = []
+    start_time = time.time()
+    while time.time() - start_time < max_wait_seconds:
+        running_processes = _find_builddir_processes(builddir)
+        if not running_processes:
+            return
+        _LOGGER.info(
+            'Still waiting for child PIDs to exit: '
+            f'{[p.pid for p in running_processes]}...'
+        )
+        time.sleep(1)
+    _LOGGER.warning(
+        'Timed out waiting for child processes to exit after '
+        f'{max_wait_seconds}s: {[p.pid for p in running_processes]}'
+    )
+
+
 def run_benchmark(benchmark: Benchmark, args: OptionsNamespace):
     '''Puts profdata in {profiledir}/{benchmark.name}.profdata'''
     global _android_browser_installed
@@ -817,45 +848,11 @@ def run_benchmark(benchmark: Benchmark, args: OptionsNamespace):
             env=env,
             cwd=_ROOT_DIR,
         )
-
-    # When using separate renderer binaries, child processes (e.g., renderers
-    # or helpers) need time to exit cleanly so that LLVM profile handlers
-    # write out all .profraw files before classification and merging begin.
-    if not args.dry_run:
-        builddir_abs = os.path.join(os.path.abspath(args.builddir).lower(), '')
-        _LOGGER.info(
-            f"Waiting for all child processes in {args.builddir} to exit..."
-        )
-        max_wait_seconds = 30
-        start_time = time.time()
-        while time.time() - start_time < max_wait_seconds:
-            running_processes = []
-            for proc in psutil.process_iter(['name', 'exe', 'pid']):
-                try:
-                    exe_path = proc.info['exe']
-                    if exe_path and os.path.abspath(
-                        exe_path
-                    ).lower().startswith(builddir_abs):
-                        running_processes.append(proc.info['pid'])
-                except (
-                    psutil.NoSuchProcess,
-                    psutil.AccessDenied,
-                    psutil.ZombieProcess,
-                ):
-                    pass
-                except Exception:
-                    pass
-            if not running_processes:
-                break
-            _LOGGER.info(
-                f"Still waiting for child PIDs to exit: {running_processes}..."
-            )
-            time.sleep(1)
-        else:
-            _LOGGER.warning(
-                f"Timed out waiting for child processes to exit after "
-                f"{max_wait_seconds}s: {running_processes}"
-            )
+        # When using separate renderer binaries, child processes (e.g.,
+        # renderers or helpers) need time to exit cleanly so that LLVM profile
+        # handlers write out all .profraw files before classification and
+        # merging begin.
+        _wait_for_builddir_processes(args.builddir, max_wait_seconds=30)
 
     if args.skip_profdata or args.dry_run:
         _LOGGER.info("Skipping profdata merging")
