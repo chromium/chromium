@@ -12,6 +12,48 @@
 use crate::bit_depth::ByteEndian;
 use crate::colorspace::ColorSpace;
 
+/// Native JPEG reduced-IDCT output ratios. Dimensions are rounded up.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum JpegScale {
+    /// Decode at one half of the coded width and height.
+    Half,
+    /// Decode at one quarter of the coded width and height.
+    Quarter,
+    /// Decode at one eighth of the coded width and height.
+    Eighth,
+    /// Decode at three eighths of the coded width and height.
+    ThreeEighths,
+    /// Decode at five eighths of the coded width and height.
+    FiveEighths,
+    /// Decode at three quarters of the coded width and height.
+    ThreeQuarters,
+    /// Decode at seven eighths of the coded width and height.
+    SevenEighths
+}
+
+impl JpegScale {
+    /// The numerator of the reduced output ratio.
+    #[must_use]
+    pub const fn numerator(self) -> usize {
+        match self {
+            Self::Half | Self::Quarter | Self::Eighth => 1,
+            Self::ThreeEighths | Self::ThreeQuarters => 3,
+            Self::FiveEighths => 5,
+            Self::SevenEighths => 7
+        }
+    }
+
+    /// The denominator of the reduced output ratio (2, 4, or 8).
+    #[must_use]
+    pub const fn denominator(self) -> usize {
+        match self {
+            Self::Half => 2,
+            Self::Quarter | Self::ThreeQuarters => 4,
+            Self::Eighth | Self::ThreeEighths | Self::FiveEighths | Self::SevenEighths => 8
+        }
+    }
+}
+
 /// A decoder that can handle errors
 fn decoder_error_tolerance_mode() -> DecoderFlags {
     // similar to fast options currently, so no need to write a new one
@@ -145,6 +187,7 @@ pub struct DecoderOptions {
     /// - Default value: `ColorSpace::RGB`
     /// - Respected by: `jpeg`
     out_colorspace: ColorSpace,
+    jpeg_scale:     Option<JpegScale>,
 
     /// Maximum number of scans allowed
     /// for progressive jpeg images
@@ -330,7 +373,7 @@ impl DecoderOptions {
     /// This can be used e.g to implement threads used in 
     /// heic tile decoding  
     pub  fn set_num_threads(mut self, num_threads: u8) -> Self {
-        self.num_threads = num_threads.min(1);
+        self.num_threads = num_threads.max(1);
         self
     }
     
@@ -454,6 +497,22 @@ impl DecoderOptions {
         self.out_colorspace = colorspace;
         self
     }
+
+    /// Get the scale for packed JPEG output, or `None` for full size.
+    #[must_use]
+    pub const fn jpeg_get_scale(&self) -> Option<JpegScale> {
+        self.jpeg_scale
+    }
+
+    /// Select native reduced-IDCT output for packed JPEG decoding.
+    ///
+    /// Pass `None` to restore full-size output. This does not change coded
+    /// dimensions, raw component output, or scanline sessions.
+    #[must_use]
+    pub fn jpeg_set_scale(mut self, scale: impl Into<Option<JpegScale>>) -> Self {
+        self.jpeg_scale = scale.into();
+        self
+    }
 }
 
 /// Intrinsics support
@@ -468,7 +527,7 @@ impl DecoderOptions {
     /// false if it's not present
     #[allow(unreachable_code)]
     pub fn use_sse2(&self) -> bool {
-        let opt = self.flags.zune_use_sse2 | self.flags.zune_use_unsafe;
+        let opt = self.flags.zune_use_sse2 & self.flags.zune_use_unsafe;
         // options says no
         if !opt {
             return false;
@@ -501,7 +560,7 @@ impl DecoderOptions {
     /// it's not present
     #[allow(unreachable_code)]
     pub fn use_sse3(&self) -> bool {
-        let opt = self.flags.zune_use_sse3 | self.flags.zune_use_unsafe;
+        let opt = self.flags.zune_use_sse3 & self.flags.zune_use_unsafe;
         // options says no
         if !opt {
             return false;
@@ -533,7 +592,7 @@ impl DecoderOptions {
     /// is not present
     #[allow(unreachable_code)]
     pub fn use_sse41(&self) -> bool {
-        let opt = self.flags.zune_use_sse41 | self.flags.zune_use_unsafe;
+        let opt = self.flags.zune_use_sse41 & self.flags.zune_use_unsafe;
         // options says no
         if !opt {
             return false;
@@ -565,7 +624,7 @@ impl DecoderOptions {
     /// not present
     #[allow(unreachable_code)]
     pub fn use_avx(&self) -> bool {
-        let opt = self.flags.zune_use_avx | self.flags.zune_use_unsafe;
+        let opt = self.flags.zune_use_avx & self.flags.zune_use_unsafe;
         // options says no
         if !opt {
             return false;
@@ -597,7 +656,7 @@ impl DecoderOptions {
     /// present
     #[allow(unreachable_code)]
     pub fn use_avx2(&self) -> bool {
-        let opt = self.flags.zune_use_avx2 | self.flags.zune_use_unsafe;
+        let opt = self.flags.zune_use_avx2 & self.flags.zune_use_unsafe;
         // options says no
         if !opt {
             return false;
@@ -625,7 +684,7 @@ impl DecoderOptions {
 
     #[allow(unreachable_code)]
     pub fn use_neon(&self) -> bool {
-        let opt = self.flags.zune_use_neon | self.flags.zune_use_unsafe;
+        let opt = self.flags.zune_use_neon & self.flags.zune_use_unsafe;
         // options says no
         if !opt {
             return false;
@@ -718,6 +777,7 @@ impl Default for DecoderOptions {
     fn default() -> Self {
         Self {
             out_colorspace:     ColorSpace::RGB,
+            jpeg_scale:         None,
             max_width:          1 << 14,
             max_height:         1 << 14,
             max_scans:          100,
@@ -728,5 +788,21 @@ impl Default for DecoderOptions {
             num_threads:        4,
             endianness:         ByteEndian::BE
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::DecoderOptions;
+
+    #[test]
+    fn set_use_unsafe_false_disables_intrinsics() {
+        let options = DecoderOptions::default().set_use_unsafe(false);
+        assert!(!options.use_sse2());
+        assert!(!options.use_sse3());
+        assert!(!options.use_sse41());
+        assert!(!options.use_avx());
+        assert!(!options.use_avx2());
+        assert!(!options.use_neon());
     }
 }

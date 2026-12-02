@@ -14,7 +14,17 @@ use zune_core::bytestream::ZCursor;
 use zune_core::colorspace::ColorSpace;
 use zune_core::options::DecoderOptions;
 
-use crate::{JpegDecoder, RawImcuRowStatus};
+use crate::{JpegDecoder, JpegScale, RawImcuRowStatus};
+
+const SCALES: [JpegScale; 7] = [
+    JpegScale::Half,
+    JpegScale::Quarter,
+    JpegScale::Eighth,
+    JpegScale::ThreeEighths,
+    JpegScale::FiveEighths,
+    JpegScale::ThreeQuarters,
+    JpegScale::SevenEighths
+];
 
 // Small generated sequential streams with a unit DC step in spatial samples.
 fn frame(width: u16, height: u16, components: &[(u8, u8)]) -> Vec<u8> {
@@ -99,6 +109,171 @@ fn options(strict: bool) -> DecoderOptions {
 }
 
 #[test]
+fn scaled_sampled_subset_scan_keeps_each_luma_block() {
+    let mut data = frame(16, 16, &[(1, 0x22), (2, 0x11), (3, 0x11)]);
+    scan(
+        &mut data,
+        &[1, 2],
+        &[
+            (16, false),
+            (16, false),
+            (16, false),
+            (16, false),
+            (0, false)
+        ]
+    );
+    scan(&mut data, &[3], &[(0, false)]);
+    data.extend_from_slice(&[0xff, 0xd9]);
+
+    for scale in SCALES {
+        for use_simd in [false, true] {
+            for format in [
+                ColorSpace::RGB,
+                ColorSpace::RGBA,
+                ColorSpace::BGR,
+                ColorSpace::BGRA
+            ] {
+                let options = options(true)
+                    .set_use_unsafe(use_simd)
+                    .jpeg_set_out_colorspace(format)
+                    .jpeg_set_scale(scale);
+                let mut decoder = JpegDecoder::new_with_options(ZCursor::new(&data), options);
+                decoder.decode_headers().unwrap();
+                let (width, height) = decoder.scaled_dimensions(scale).unwrap();
+                let size = decoder.output_buffer_size().unwrap();
+                let mut pixels = vec![0xa5; size + 7];
+                assert!(matches!(
+                    decoder.decode_into(&mut pixels[..size - 1]),
+                    Err(crate::errors::DecodeErrors::TooSmallOutput(..))
+                ));
+                assert!(pixels.iter().all(|&pixel| pixel == 0xa5));
+                decoder.decode_into(&mut pixels).unwrap();
+                assert_eq!(decoder.buffered_output_rows(), Some(16));
+                for (index, pixel) in pixels[..size]
+                    .chunks_exact(format.num_components())
+                    .enumerate()
+                {
+                    let block = usize::from(index % width >= width / 2)
+                        + 2 * usize::from(index / width >= height / 2);
+                    let value = 128 + 16 * u8::try_from(block + 1).unwrap();
+                    assert_eq!(
+                        &pixel[..3],
+                        &[value; 3],
+                        "{scale:?}, {format:?}, pixel={index}"
+                    );
+                    if pixel.len() == 4 {
+                        assert_eq!(pixel[3], 255);
+                    }
+                }
+                let expected = pixels.clone();
+                pixels[..size].fill(0);
+                decoder.decode_into(&mut pixels).unwrap();
+                assert_eq!(pixels, expected);
+                assert_eq!(&pixels[size..], &[0xa5; 7]);
+            }
+        }
+    }
+}
+
+fn sampled_scan_jpeg(width: u16, height: u16, sampling: [u8; 3], scans: &[&[u8]]) -> Vec<u8> {
+    let components = [(1, sampling[0]), (2, sampling[1]), (3, sampling[2])];
+    let mut data = frame(width, height, &components);
+    let h_max = usize::from(*sampling.iter().max_by_key(|&&s| s >> 4).unwrap() >> 4);
+    let v_max = usize::from(*sampling.iter().max_by_key(|&&s| s & 15).unwrap() & 15);
+    for &ids in scans {
+        let sampled = ids.len() > 1;
+        let first = usize::from(ids[0] - 1);
+        let columns = if sampled {
+            usize::from(width).div_ceil(h_max * 8)
+        } else {
+            (usize::from(width) * usize::from(sampling[first] >> 4)).div_ceil(h_max * 8)
+        };
+        let rows = if sampled {
+            usize::from(height).div_ceil(v_max * 8)
+        } else {
+            (usize::from(height) * usize::from(sampling[first] & 15)).div_ceil(v_max * 8)
+        };
+        let mut predictors = [0; 3];
+        let mut blocks = Vec::new();
+        for row in 0..rows {
+            for column in 0..columns {
+                for &id in ids {
+                    let component = usize::from(id - 1);
+                    let horizontal =
+                        if sampled { usize::from(sampling[component] >> 4) } else { 1 };
+                    let vertical = if sampled { usize::from(sampling[component] & 15) } else { 1 };
+                    for y in 0..vertical {
+                        for x in 0..horizontal {
+                            let dc = i32::try_from(
+                                (component * 13
+                                    + (column * horizontal + x) * 7
+                                    + (row * vertical + y) * 11)
+                                    % 65
+                            )
+                            .unwrap()
+                                - 32;
+                            blocks.push((dc - predictors[component], false));
+                            predictors[component] = dc;
+                        }
+                    }
+                }
+            }
+        }
+        scan(&mut data, ids, &blocks);
+    }
+    data.extend_from_slice(&[0xff, 0xd9]);
+    data
+}
+
+#[test]
+fn scaled_sampled_scans_match_separate_component_scans() {
+    for sampling in [
+        [0x11; 3],
+        [0x21, 0x11, 0x11],
+        [0x12, 0x11, 0x11],
+        [0x22, 0x11, 0x11],
+        [0x11, 0x22, 0x11]
+    ] {
+        for (width, height) in [(1, 1), (9, 9), (19, 17), (33, 35)] {
+            let separate = sampled_scan_jpeg(width, height, sampling, &[&[1], &[2], &[3]]);
+            for scale in SCALES {
+                for use_simd in [false, true] {
+                    for format in [ColorSpace::RGB, ColorSpace::BGRA] {
+                        let decode = |data: &[u8], strict: bool| {
+                            let options = options(strict)
+                                .set_use_unsafe(use_simd)
+                                .jpeg_set_out_colorspace(format)
+                                .jpeg_set_scale(scale);
+                            let mut decoder =
+                                JpegDecoder::new_with_options(ZCursor::new(data), options);
+                            decoder.decode_headers().unwrap();
+                            let size = decoder.output_buffer_size().unwrap();
+                            let mut pixels = vec![0xa5; size + 7];
+                            decoder.decode_into(&mut pixels).unwrap();
+                            assert_eq!(&pixels[size..], &[0xa5; 7]);
+                            assert_eq!(decoder.buffered_output_rows(), Some(usize::from(height)));
+                            pixels
+                        };
+                        let expected = decode(&separate, true);
+                        for (scans, strict) in [
+                            ([&[1, 2][..], &[3][..]], true),
+                            ([&[3, 1][..], &[2][..]], false),
+                            ([&[3][..], &[2, 1][..]], false)
+                        ] {
+                            let data = sampled_scan_jpeg(width, height, sampling, &scans);
+                            assert_eq!(
+                                decode(&data, strict), expected,
+                                "{sampling:?}, {width}x{height}, {scale:?}, {scans:?}, {format:?}, simd={use_simd}"
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
 fn bad_huffman_code_consumes_seventeen_bits_only_in_lenient_mode() {
     let mut data = frame(8, 8, &[(1, 0x11)]);
     data.extend_from_slice(&[
@@ -176,17 +351,73 @@ fn subset_scan_uses_frame_mcu_geometry_and_neutral_missing_components() {
 fn repeated_sequential_scan_preserves_ac_and_resets_dc_prediction() {
     let mut data = frame(8, 8, &[(1, 0x11), (2, 0x11), (3, 0x11)]);
     scan(&mut data, &[1], &[(4, true)]);
-    scan(&mut data, &[2, 3], &[(0, false); 2]);
+    scan(&mut data, &[2], &[(0, false)]);
     // Redefine the AC table between repeated scans.
     data.extend_from_slice(&[0xFF, 0xC4, 0, 20, 0x10]);
     data.extend_from_slice(&[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
     data.push(0);
     // This table's EOB is one bit, so encode the scan explicitly.
     data.extend_from_slice(&[0xFF, 0xDA, 0, 8, 1, 1, 0, 0, 63, 0, 0x1B]);
+    // Complete the image only after the repeated scan; a later SOS is ignored.
+    data.extend_from_slice(&[0xFF, 0xDA, 0, 8, 1, 3, 0, 0, 63, 0, 0x07]);
     data.extend_from_slice(&[0xFF, 0xD9]);
     let mut decoder = JpegDecoder::new_with_options(ZCursor::new(&data), options(false));
     decoder.decode().unwrap();
     assert_eq!(&decoder.baseline_coefficients[0][..2], &[8, 8]);
+
+    // A single scan with the final DC and the retained AC is the pixel oracle.
+    let mut reference = frame(8, 8, &[(1, 0x11), (2, 0x11), (3, 0x11)]);
+    scan(&mut reference, &[1, 2, 3], &[(1, true), (0, false), (0, false)]);
+    reference.extend_from_slice(&[0xFF, 0xD9]);
+    let scaled_options = options(false).jpeg_set_scale(crate::JpegScale::Half);
+    let expected = JpegDecoder::new_with_options(ZCursor::new(&reference), scaled_options)
+        .decode()
+        .unwrap();
+    let actual = JpegDecoder::new_with_options(ZCursor::new(&data), scaled_options)
+        .decode()
+        .unwrap();
+    assert_eq!(actual, expected);
+}
+
+#[test]
+fn repeated_sequential_scan_after_complete_image_keeps_committed_coefficients() {
+    let mut data = frame(8, 8, &[(1, 0x11), (2, 0x11), (3, 0x11)]);
+    scan(&mut data, &[1], &[(4, true)]);
+    scan(&mut data, &[2, 3], &[(0, false); 2]);
+    let mut complete_data = data.clone();
+    complete_data.extend_from_slice(&[0xFF, 0xD9]);
+    let mut complete = JpegDecoder::new_with_options(ZCursor::new(&complete_data), options(false));
+    let expected = complete.decode().unwrap();
+    let mut direct = data.clone();
+    scan(&mut direct, &[1], &[(1, false)]);
+    direct.extend_from_slice(&[0xFF, 0xD9]);
+    let mut lenient = JpegDecoder::new_with_options(ZCursor::new(&direct), options(false));
+    assert_eq!(lenient.decode().unwrap(), expected);
+    let mut strict = JpegDecoder::new_with_options(ZCursor::new(&direct), options(true));
+    assert!(matches!(
+        strict.decode(),
+        Err(crate::errors::DecodeErrors::FormatStatic(
+            "SOS after a baseline scan that already had all components"
+        ))
+    ));
+    data.extend_from_slice(&[0xFF, 0xC4, 0, 20, 0x10]);
+    data.extend_from_slice(&[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    data.push(0);
+    data.extend_from_slice(&[0xFF, 0xDA, 0, 8, 1, 1, 0, 0, 63, 0, 0x1B, 0xFF, 0xD9]);
+    let mut lenient = JpegDecoder::new_with_options(ZCursor::new(&data), options(false));
+    assert_eq!(lenient.decode().unwrap(), expected);
+    assert_eq!(
+        lenient.baseline_coefficients,
+        complete.baseline_coefficients
+    );
+    assert_eq!(&lenient.baseline_coefficients[0][..2], &[32, 8]);
+    let mut strict = JpegDecoder::new_with_options(ZCursor::new(&data), options(true));
+    assert!(matches!(
+        strict.decode(),
+        Err(crate::errors::DecodeErrors::FormatStatic(
+            "SOS after a baseline scan that already had all components"
+        ))
+    ));
 }
 
 #[test]
@@ -323,33 +554,55 @@ fn raw_rows_preserve_caller_padding() {
 }
 
 #[test]
+fn truncated_next_sos_preserves_completed_component_data() {
+    let mut data = frame(8, 8, &[(1, 0x11), (2, 0x11), (3, 0x11)]);
+    scan(&mut data, &[1], &[(4, true)]);
+    let mut control = data.clone();
+    control.extend_from_slice(&[0xFF, 0xD9]);
+    data.extend_from_slice(&[0xFF, 0xDA, 0, 8, 1]);
+    for opts in [options(false), options(false).jpeg_set_scale(crate::JpegScale::Half)] {
+        let mut expected = JpegDecoder::new_with_options(ZCursor::new(&control), opts);
+        let mut actual = JpegDecoder::new_with_options(ZCursor::new(&data), opts);
+        let expected = expected.decode().unwrap();
+        assert!(expected.iter().any(|&value| value != 128));
+        assert_eq!(actual.decode().unwrap(), expected);
+    }
+}
+
+#[test]
 fn raw_subset_scan_does_not_publish_never_seen_components() {
     let mut data = frame(8, 8, &[(1, 0x11), (2, 0x11), (3, 0x11)]);
     scan(&mut data, &[2, 3], &[(1, false); 2]);
-    data.extend_from_slice(&[0xFF, 0xD9]);
-    let mut decoder = JpegDecoder::new_with_options(ZCursor::new(&data), options(false));
-    decoder.decode_headers().unwrap();
-    let mut raw = decoder.raw_output();
-    raw.set_input_complete();
-    let mut y = [0xA5; 64];
-    let mut cb = y;
-    let mut cr = y;
-    assert!(raw
-        .decode_next_imcu_row(&mut [&mut y, &mut cb, &mut cr], &[8; 3])
-        .unwrap_err()
-        .is_recoverable_eof());
-    assert!(y
-        .iter()
-        .chain(cb.iter())
-        .chain(cr.iter())
-        .all(|&value| value == 0xA5));
+    for empty_scan in [false, true] {
+        let mut data = data.clone();
+        if empty_scan {
+            scan(&mut data, &[1], &[]);
+        }
+        data.extend_from_slice(&[0xFF, 0xD9]);
+        let mut decoder = JpegDecoder::new_with_options(ZCursor::new(&data), options(false));
+        decoder.decode_headers().unwrap();
+        let mut raw = decoder.raw_output();
+        raw.set_input_complete();
+        let mut y = [0xA5; 64];
+        let mut cb = y;
+        let mut cr = y;
+        assert!(raw
+            .decode_next_imcu_row(&mut [&mut y, &mut cb, &mut cr], &[8; 3])
+            .unwrap_err()
+            .is_recoverable_eof());
+        assert!(y
+            .iter()
+            .chain(cb.iter())
+            .chain(cr.iter())
+            .all(|&value| value == 0xA5));
+    }
 }
 
 #[cfg(feature = "std")]
 mod growing {
+    use alloc::rc::Rc;
     use std::cell::Cell;
     use std::io::{self, BufRead, Read, Seek, SeekFrom};
-    use std::rc::Rc;
 
     use super::*;
 
@@ -403,13 +656,65 @@ mod growing {
                 data[len - 2..].copy_from_slice(&[1, 0]);
             }
             scan_with_codes(&mut data, &[1], &[(1, true); 16], zero_is_ac);
-            scan_with_codes(&mut data, &[2, 3], &[(1, true); 16], zero_is_ac);
             // Resuming inside an all-component scan must not change the first
             // scan's buffered reconstruction strategy.
             scan_with_codes(&mut data, &[1, 2, 3], &[(0, false); 32], zero_is_ac);
-            scan_with_codes(&mut data, &[1], &[(0, false); 16], zero_is_ac);
             data.extend_from_slice(&[0xFF, 0xD9]);
             assert_retry(data);
+        }
+    }
+
+    #[test]
+    fn scaled_sampled_subset_scan_retries_without_publishing_partial_pixels() {
+        for sampling in [[0x21, 0x11, 0x11], [0x12, 0x11, 0x11], [0x22, 0x11, 0x11]] {
+            let data = sampled_scan_jpeg(33, 35, sampling, &[&[1, 2], &[3]]);
+            let separate = sampled_scan_jpeg(33, 35, sampling, &[&[1], &[2], &[3]]);
+            for scale in SCALES {
+                let mut reference = JpegDecoder::new_with_options(
+                    ZCursor::new(&separate),
+                    options(true).jpeg_set_scale(scale)
+                );
+                reference.decode_headers().unwrap();
+                let size = reference.output_buffer_size().unwrap();
+                let mut expected = vec![0xa5; size + 7];
+                reference.decode_into(&mut expected).unwrap();
+                let visible = Rc::new(Cell::new(data.len()));
+                let input = GrowingInput {
+                    data:     data.clone(),
+                    visible:  Rc::clone(&visible),
+                    position: 0
+                };
+                let mut decoder =
+                    JpegDecoder::new_with_options(input, options(true).jpeg_set_scale(scale));
+                decoder.decode_headers().unwrap();
+                decoder.set_incremental_mode(true);
+                let mut output = vec![0xa5; size + 7];
+                let mut suspensions = 0;
+                for end in 0..=data.len() {
+                    visible.set(end);
+                    match decoder.decode_into(&mut output) {
+                        Ok(()) => {
+                            assert_eq!(end, data.len());
+                            assert_eq!(output, expected);
+                            assert_eq!(decoder.buffered_output_rows(), Some(35));
+                            break;
+                        }
+                        Err(error) => {
+                            assert!(
+                                error.is_recoverable_eof(),
+                                "{scale:?}, byte={end}: {error:?}"
+                            );
+                            assert!(end < data.len());
+                            assert!(output.iter().all(|&byte| byte == 0xa5));
+                            suspensions += 1;
+                        }
+                    }
+                }
+                assert!(suspensions > 0);
+                output[..size].fill(0);
+                decoder.decode_into(&mut output).unwrap();
+                assert_eq!(output, expected);
+            }
         }
     }
 
@@ -471,8 +776,8 @@ mod growing {
         let mut data = frame(32, 16, &[(1, 0x11), (2, 0x11), (3, 0x11)]);
         data.extend_from_slice(&[0xFF, 0xDD, 0, 4, 0, 1]);
         restarted_scan(&mut data, &[1], 1, &[(1, true); 8]);
-        restarted_scan(&mut data, &[2, 3], 2, &[(1, true); 16]);
         restarted_scan(&mut data, &[1], 1, &[(0, false); 8]);
+        restarted_scan(&mut data, &[2, 3], 2, &[(1, true); 16]);
         data.extend_from_slice(&[0xFF, 0xD9]);
         assert_retry(data);
     }

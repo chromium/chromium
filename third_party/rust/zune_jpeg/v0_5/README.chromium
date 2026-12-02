@@ -11,63 +11,29 @@ Security Critical: yes
 Description: A fast, correct and safe jpeg decoder
 
 Local Modifications:
-- Keep the age-eligible 0.5.16-rc2 package as the download base. Chromium's
-  minimum publish-age policy currently excludes 0.5.16-rc3.
-- Backport the accepted upstream prerequisites at
-  2f9086b07cdf5a36621ce18f79d310f99b751de9, including merged raw/scanline and
-  YCCK-to-CMYK support. Preserve the existing PR443 fix and its attribution.
-- Apply provenance-labelled, non-duplicated Rust-source deltas from:
-  https://github.com/etemesi254/zune-image/pull/487
-  https://github.com/etemesi254/zune-image/pull/494
-  https://github.com/etemesi254/zune-image/pull/499
-  https://github.com/etemesi254/zune-image/pull/498
+- Keep the 0.5.16-rc2 crates.io package as the download base.
+- Patch 0001-Upstream-dev.patch applies upstream dev Rust-source changes from
+  0.5.16-rc2 to 220ce39f55734ff765d248dc810d924ea3045395, subsuming previously
+  backported PRs that landed on dev (#443, #487, #494, #498, #499, #505, #507)
+  and importing newly merged upstream fixes and optimizations (#488, #510, #524,
+  #536, #538, #539, #541, #542, #543).
+- Patches 0002 through 0010 stack the remaining open PRs on top of upstream dev:
   https://github.com/etemesi254/zune-image/pull/504
   https://github.com/etemesi254/zune-image/pull/506
   https://github.com/etemesi254/zune-image/pull/508
-  https://github.com/etemesi254/zune-image/pull/505
-  https://github.com/etemesi254/zune-image/pull/507
   https://github.com/etemesi254/zune-image/pull/525
   https://github.com/etemesi254/zune-image/pull/526
   https://github.com/etemesi254/zune-image/pull/534
   https://github.com/etemesi254/zune-image/pull/516
   https://github.com/etemesi254/zune-image/pull/518
-  Each patch records its published PR head and source-stage provenance.
-  PR498 includes its eighth-step extension; subsequent patches are rebased
-  onto that revision rather than carrying a second patch for the same PR.
-- The source through patch 0010 is byte-identical to the validated combination
-  of PR487 through PR507. Keep coded/raw geometry, strict errors, growing
-  input and full-frame recovery separate from buffered publication bounds.
-  Reduced output supports every n/8 ratio for n from 1 through 7 and is
-  frame-buffered. Include PR498's eighth-step extension at
-  50e283a32a465cdeaa0d235e0187791b227f6e21; the cumulative source matches
-  8f3ad58e9a7dc6bca100cf276ecc11324e339cef.
-- Patch 0011 backports PR525 at
-  5dbe923c726ded1405960ecf5ed924034b8412cf, including configured row dispatch.
-  Patch 0012 backports PR526 at
-  a2a2f4684166c8815bcff5b0df6c2031677e4966 on top of it, including the
-  optional scan-resume snapshot boxing follow-up. Full and progressive
-  retries use additional short-lived heap allocations for these snapshots.
-  Both are rebased onto the existing stack rather than replacing it.
-  Preserve PR505's single-rounding chroma filter in fused AVX2 upsampling,
-  i32 sequential coefficient storage and native recovery behavior. Adapt
-  dispatch and marker-state tests to the existing types and state.
-  Leave zune-core unchanged. Dispatch tests follow its effective SIMD policy;
-  explicit scalar references and no-SIMD builds cover scalar output separately.
-- Patch 0013 backports PR534 at
-  2ace9c7facb843e92edb1251945075e346f294d4 for opt-in final-input
-  recovery in converted scanlines. Preserve growing/strict behavior and
-  the preceding scaled-output, dispatch and component-scan fixes.
-- Patch 0014 backports PR516 at
-  f7d10ff8e5e80dd23b2d43f14f49b21a3982bd17 for 8-bit predictive lossless
-  Huffman and arithmetic JPEG, including sample-preserving RGB output.
-  Keep lossless raw/scaled output unsupported and withhold raw component
-  metadata so Blink does not advertise YUV.
-- Patch 0015 backports PR518 at
-  52376a5ae851b0bff9b7934a1e4ceb8ed5329b0c for permissive baseline Huffman
-  recovery with bounded neutral reconstruction and fatal unknown markers.
-  Use box reconstruction for one- or two-sample visible chroma widths.
-  Apply both patches after PR534 without replacing it or the preceding
-  PR525/PR526 optimizations.
+  https://github.com/etemesi254/zune-image/pull/555
+  PR555 (head 669224e7d284edc74a4aef5c1b4aafc7f4436612) is adapted onto the
+  preceding stack so AVX2 row/IDCT paths (PR525/PR526) and malformed baseline
+  Huffman recovery (PR518) are preserved alongside the AArch64 NEON pipeline,
+  Huffman refill, and flat baseline MCU loop optimizations.
+- Patch 0011-ScaledJpegDecoder-compat.patch retains a thin ScaledJpegDecoder /
+  JpegDecoder::into_scaled forwarding wrapper over merged PR498's JpegDecoder
+  scaled API until Skia migrates to DecoderOptions::jpeg_set_scale.
 - Track upstream acceptance and release availability in:
   https://github.com/etemesi254/zune-image/issues/503
   Remove maintained patches only after verifying their complete behavior is

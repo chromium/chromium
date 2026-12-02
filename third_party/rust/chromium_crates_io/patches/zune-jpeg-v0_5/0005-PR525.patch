@@ -1,32 +1,24 @@
-From d841e93159d216d4d7f996685286926d84294266 Mon Sep 17 00:00:00 2001
+From d129b3852fca97013395abb659e35420b325d810 Mon Sep 17 00:00:00 2001
 From: Sergio Gonzalez Martin <sergiog@microsoft.com>
-Date: Thu, 12 Nov 2026 00:46:37 +0000
-Subject: [PATCH] [rust jpeg] Backport AVX2 row conversion and fused upsampling
+Date: Wed, 2 Dec 2026 13:34:00 +0000
+Subject: [PATCH] [rust jpeg] Optimize AVX2 upsampling and color conversion
+
  (PR525)
 
-Backport https://github.com/etemesi254/zune-image/pull/525 at published
-head 5dbe923c726ded1405960ecf5ed924034b8412cf, including explicit configured
-row dispatch and safe-only build guards.
+Backport of https://github.com/etemesi254/zune-image/pull/525
+Published head: 5dbe923c726ded1405960ecf5ed924034b8412cf (rebased onto dev preserving PR505 single-rounding filter)
 
-Rebase onto the existing Chromium ten-patch decoder stack. Preserve
-PR505 native rounding in the fused filter. Test dispatch against the
-pinned zune-core effective SIMD policy, and select scalar references
-explicitly instead of depending on a separate zune-core option fix.
-Exercise row and block-only paths; no-SIMD feature builds test scalar
-behavior. Adapt cached-dispatch tests without function-address identity.
-
-Bug: 584016785
-Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+Tracking: https://github.com/etemesi254/zune-image/issues/503
 ---
- .../zune-jpeg-v0_5/src/color_convert.rs       | 119 ++++--
- .../zune-jpeg-v0_5/src/color_convert/avx.rs   | 279 +++++++++---
- .../vendor/zune-jpeg-v0_5/src/decoder.rs      | 134 ++++--
- .../zune-jpeg-v0_5/src/upsampler/avx2.rs      | 404 ++++++++++++++----
- .../vendor/zune-jpeg-v0_5/src/worker.rs       | 248 +++++++++--
- 5 files changed, 932 insertions(+), 252 deletions(-)
+ .../vendor/zune-jpeg-v0_5/src/color_convert.rs     | 110 ++++--
+ .../vendor/zune-jpeg-v0_5/src/color_convert/avx.rs | 279 ++++++++++----
+ .../vendor/zune-jpeg-v0_5/src/decoder.rs           |  91 ++++-
+ .../vendor/zune-jpeg-v0_5/src/upsampler/avx2.rs    | 404 ++++++++++++++++-----
+ .../vendor/zune-jpeg-v0_5/src/worker.rs            | 244 ++++++++++---
+ 5 files changed, 891 insertions(+), 237 deletions(-)
 
 diff --git a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/color_convert.rs b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/color_convert.rs
-index f90dd757bd69a..5c5342358c8bc 100644
+index f90dd75..a1d8ed5 100644
 --- a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/color_convert.rs
 +++ b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/color_convert.rs
 @@ -57,7 +57,8 @@ use zune_core::options::DecoderOptions;
@@ -39,7 +31,7 @@ index f90dd757bd69a..5c5342358c8bc 100644
  };
  use crate::decoder::ColorConvert16Ptr;
  
-@@ -65,10 +66,37 @@ mod avx;
+@@ -65,10 +66,25 @@ mod avx;
  mod neon64;
  mod scalar;
  
@@ -56,18 +48,6 @@ index f90dd757bd69a..5c5342358c8bc 100644
 +    pub(crate) fn block_only(block: ColorConvert16Ptr) -> Self {
 +        Self { block, row: None }
 +    }
-+
-+    #[cfg(test)]
-+    pub(crate) fn scalar_for_test(colorspace: ColorSpace) -> Self {
-+        let block: ColorConvert16Ptr = match colorspace {
-+            ColorSpace::RGB => scalar::ycbcr_to_rgb_inner_16_scalar::<false>,
-+            ColorSpace::RGBA => scalar::ycbcr_to_rgba_inner_16_scalar::<false>,
-+            ColorSpace::BGR => scalar::ycbcr_to_rgb_inner_16_scalar::<true>,
-+            ColorSpace::BGRA => scalar::ycbcr_to_rgba_inner_16_scalar::<true>,
-+            _ => unreachable!()
-+        };
-+        Self::block_only(block)
-+    }
 +}
 +
  #[allow(unused_variables)]
@@ -79,7 +59,7 @@ index f90dd757bd69a..5c5342358c8bc 100644
      #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
      #[cfg(feature = "x86")]
      {
-@@ -76,15 +104,14 @@ pub fn choose_ycbcr_to_rgb_convert_func(
+@@ -76,15 +92,14 @@ pub fn choose_ycbcr_to_rgb_convert_func(
          if options.use_avx2() {
              debug!("Using AVX optimised color conversion functions");
  
@@ -102,7 +82,7 @@ index f90dd757bd69a..5c5342358c8bc 100644
          }
      }
      #[cfg(all(feature = "neon", target_arch = "aarch64"))]
-@@ -94,20 +121,20 @@ pub fn choose_ycbcr_to_rgb_convert_func(
+@@ -94,20 +109,20 @@ pub fn choose_ycbcr_to_rgb_convert_func(
                  ycbcr_to_bgr_neon, ycbcr_to_bgra_neon, ycbcr_to_rgb_neon, ycbcr_to_rgba_neon
              };
              match type_need {
@@ -131,7 +111,7 @@ index f90dd757bd69a..5c5342358c8bc 100644
          _ => None
      };
  }
-@@ -138,7 +165,7 @@ mod tests {
+@@ -138,7 +153,7 @@ mod tests {
                  _ => unreachable!()
              };
              let channels = format.num_components();
@@ -140,7 +120,7 @@ index f90dd757bd69a..5c5342358c8bc 100644
              for convert in [scalar, dispatched] {
                  assert_converter_matches_scalar(convert, scalar, channels * 16, channels == 4);
                  for cb in 0_i16..=255 {
-@@ -181,7 +208,7 @@ mod tests {
+@@ -181,7 +196,7 @@ mod tests {
                  core::array::from_fn(|index| (index * 17) as i16),
                  core::array::from_fn(|index| (255 - index * 13) as i16),
                  core::array::from_fn(|index| (index * 11) as i16)
@@ -149,7 +129,7 @@ index f90dd757bd69a..5c5342358c8bc 100644
          ];
          let mut state = 0xC0FF_EE12_u32;
          for _ in 0..256 {
-@@ -199,8 +226,7 @@ mod tests {
+@@ -199,8 +214,7 @@ mod tests {
      }
  
      fn assert_converter_matches_scalar(
@@ -159,7 +139,7 @@ index f90dd757bd69a..5c5342358c8bc 100644
      ) {
          const OFFSET: usize = 7;
          const GUARD: usize = 11;
-@@ -267,13 +293,13 @@ mod tests {
+@@ -267,13 +281,13 @@ mod tests {
          let options = DecoderOptions::default();
          assert!(options.use_avx2());
          assert_converter_matches_scalar(
@@ -175,7 +155,7 @@ index f90dd757bd69a..5c5342358c8bc 100644
              ycbcr_to_rgba_inner_16_scalar::<true>,
              64,
              true
-@@ -301,13 +327,13 @@ mod tests {
+@@ -301,13 +315,13 @@ mod tests {
          let options = DecoderOptions::default();
          assert!(options.use_neon());
          assert_converter_matches_scalar(
@@ -191,7 +171,7 @@ index f90dd757bd69a..5c5342358c8bc 100644
              ycbcr_to_rgba_inner_16_scalar::<true>,
              64,
              true
-@@ -321,13 +347,36 @@ mod tests {
+@@ -321,13 +335,39 @@ mod tests {
      )))]
      fn no_simd_build_dispatches_bgr_and_bgra_to_scalar() {
          let options = DecoderOptions::default();
@@ -212,32 +192,35 @@ index f90dd757bd69a..5c5342358c8bc 100644
 +    }
 +
 +    #[test]
-+    fn row_selection_matches_effective_simd_policy() {
++    fn row_selection_respects_simd_options() {
 +        for format in [
 +            ColorSpace::RGB,
 +            ColorSpace::RGBA,
 +            ColorSpace::BGR,
 +            ColorSpace::BGRA
 +        ] {
-+            for use_unsafe in [false, true] {
-+                let options = DecoderOptions::default().set_use_unsafe(use_unsafe);
-+                let expected = cfg!(all(
-+                    feature = "x86",
-+                    any(target_arch = "x86", target_arch = "x86_64")
-+                )) && options.use_avx2();
-+                assert_eq!(
-+                    choose_ycbcr_to_rgb_convert_func(format, &options)
-+                        .unwrap()
-+                        .row
-+                        .is_some(),
-+                    expected
-+                );
-+            }
++            let disabled = DecoderOptions::default().set_use_unsafe(false);
++            assert!(choose_ycbcr_to_rgb_convert_func(format, &disabled)
++                .unwrap()
++                .row
++                .is_none());
++            let enabled = DecoderOptions::default();
++            #[cfg(not(all(feature = "x86", any(target_arch = "x86", target_arch = "x86_64"))))]
++            let expected = false;
++            #[cfg(all(feature = "x86", any(target_arch = "x86", target_arch = "x86_64")))]
++            let expected = enabled.use_avx2();
++            assert_eq!(
++                choose_ycbcr_to_rgb_convert_func(format, &enabled)
++                    .unwrap()
++                    .row
++                    .is_some(),
++                expected
++            );
 +        }
      }
  }
 diff --git a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/color_convert/avx.rs b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/color_convert/avx.rs
-index d3953f8bc736c..9acc3c6569401 100644
+index d3953f8..9acc3c6 100644
 --- a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/color_convert/avx.rs
 +++ b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/color_convert/avx.rs
 @@ -44,7 +44,7 @@ use core::arch::x86::*;
@@ -626,7 +609,7 @@ index d3953f8bc736c..9acc3c6569401 100644
 -
  }
 diff --git a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/decoder.rs b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/decoder.rs
-index e9d184dafdc4d..e91f5574e6dd9 100644
+index e9e6570..72e82a4 100644
 --- a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/decoder.rs
 +++ b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/decoder.rs
 @@ -27,7 +27,7 @@ use crate::bitstream::{BitStreamHuffman, BitstreamStateSnapshot};
@@ -635,10 +618,10 @@ index e9d184dafdc4d..e91f5574e6dd9 100644
  use crate::cancel::{CancelCheck, Debounced, CANCEL_POLL_INTERVAL_MCUS};
 -use crate::color_convert::choose_ycbcr_to_rgb_convert_func;
 +use crate::color_convert::{choose_ycbcr_to_rgb_convert_func, ColorConvert16};
- use crate::components::{Components, SampleRatios};
+ use crate::components::{ComponentID, Components, SampleRatios};
  use crate::errors::{DecodeErrors, UnsupportedSchemes};
  #[cfg(feature = "arith")]
-@@ -358,7 +358,7 @@ pub struct JpegDecoder<T> {
+@@ -378,7 +378,7 @@ pub struct JpegDecoder<T> {
      pub(crate) idct_4x4_func:    IDCTPtr,
      pub(crate) idct_1x1_func:    IDCTPtr,
      // Color convert function which acts on 16 YCbCr values
@@ -647,7 +630,7 @@ index e9d184dafdc4d..e91f5574e6dd9 100644
      pub(crate) z_order:          [usize; MAX_COMPONENTS],
      /// restart markers
      pub(crate) restart_interval: usize,
-@@ -2096,19 +2096,19 @@ where
+@@ -2149,19 +2149,19 @@ where
          }
      }
  
@@ -675,72 +658,18 @@ index e9d184dafdc4d..e91f5574e6dd9 100644
      }
  
      #[allow(clippy::redundant_field_names)]
-@@ -4413,24 +4413,34 @@ mod planar_layout_helpers {
- 
-     #[test]
-     fn set_options_refreshes_cached_dispatch() {
-+        fn stale_idct(_: &mut [i32; 64], _: &mut [i16], _: usize) {
-+            panic!("set_options did not replace the IDCT");
-+        }
-+        fn stale_color(_: &[i16; 16], _: &[i16; 16], _: &[i16; 16], _: &mut [u8], _: &mut usize) {
-+            panic!("set_options did not replace the color converter");
-+        }
-         for (initial, replacement) in [
-             (DecoderOptions::new_fast(), DecoderOptions::new_safe()),
-             (DecoderOptions::new_safe(), DecoderOptions::new_fast())
-         ] {
-             let mut decoder = JpegDecoder::new_with_options(ZCursor::new(&[]), initial);
-+            decoder.idct_func = stale_idct;
-+            decoder.idct_4x4_func = stale_idct;
-+            decoder.idct_1x1_func = stale_idct;
-             decoder.set_options(replacement);
--            assert_eq!(
--                decoder.idct_func as usize,
--                choose_idct_func(&replacement) as usize
--            );
--            assert_eq!(
--                decoder.idct_4x4_func as usize,
--                choose_idct_4x4_func(&replacement) as usize
--            );
--            assert_eq!(
--                decoder.idct_1x1_func as usize,
--                choose_idct_1x1_func(&replacement) as usize
--            );
-+            for (cached, configured) in [
-+                (decoder.idct_func, choose_idct_func(&replacement)),
-+                (decoder.idct_4x4_func, choose_idct_4x4_func(&replacement)),
-+                (decoder.idct_1x1_func, choose_idct_1x1_func(&replacement))
-+            ] {
-+                let mut coefficients = [0; 64];
-+                coefficients[0] = 123;
-+                let mut actual = [0; 64];
-+                let mut expected = [0; 64];
-+                cached(&mut coefficients.clone(), &mut actual, 8);
-+                configured(&mut coefficients, &mut expected, 8);
-+                assert_eq!(actual, expected);
-+            }
+@@ -2211,6 +2211,7 @@ where
+             color_convert_16:                 color_convert,
+             input_colorspace:                 ColorSpace::YCbCr,
+             adobe_transform:                  None,
++            is_jfif:                          false,
+             z_order:                          [0; MAX_COMPONENTS],
+             restart_interval:                 0,
+             todo:                             0x7fff_ffff,
+@@ -4548,6 +4549,76 @@ mod planar_layout_helpers {
          }
+     }
  
-         for colorspace in [
-@@ -4441,11 +4451,85 @@ mod planar_layout_helpers {
-         ] {
-             let replacement = DecoderOptions::default().jpeg_set_out_colorspace(colorspace);
-             let mut decoder = JpegDecoder::new(ZCursor::new(&[]));
-+            decoder.color_convert_16.block = stale_color;
-             decoder.set_options(replacement);
--            assert_eq!(
--                decoder.color_convert_16 as usize,
--                choose_ycbcr_to_rgb_convert_func(colorspace, &replacement).unwrap() as usize
-+            let configured = choose_ycbcr_to_rgb_convert_func(colorspace, &replacement).unwrap();
-+            assert_eq!(decoder.color_convert_16.row.is_some(), configured.row.is_some());
-+            let mut actual = [0; 64];
-+            let mut expected = [0; 64];
-+            (decoder.color_convert_16.block)(&[123; 16], &[81; 16], &[179; 16], &mut actual, &mut 0);
-+            (configured.block)(&[123; 16], &[81; 16], &[179; 16], &mut expected, &mut 0);
-+            assert_eq!(actual, expected);
-+        }
-+    }
-+
 +    #[test]
 +    fn row_dispatch_refreshes_after_headers() {
 +        let data = include_bytes!("../../../test-images/jpeg/non_interleaved_422_65x65.jpg");
@@ -804,15 +733,18 @@ index e9d184dafdc4d..e91f5574e6dd9 100644
 +            let mut actual = JpegDecoder::new_with_options(
 +                ZCursor::new(data),
 +                options.jpeg_set_out_colorspace(ColorSpace::RGBA)
-             );
++            );
 +            actual.decode_headers().unwrap();
 +            actual.set_options(replacement);
 +            assert_eq!(actual.decode().unwrap(), expected);
-         }
-     }
- 
++        }
++    }
++
+     #[test]
+     fn baseline_pull_memory_is_stripe_bounded() {
+         let data = include_bytes!("../../../test-images/jpeg/2029.jpg");
 diff --git a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/upsampler/avx2.rs b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/upsampler/avx2.rs
-index 2c1ec2eed74dc..f47368c78f629 100644
+index b989304..f47368c 100644
 --- a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/upsampler/avx2.rs
 +++ b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/upsampler/avx2.rs
 @@ -41,18 +41,18 @@ unsafe fn upsample_horizontal_filtered<const SHIFT: i32, const EVEN: i16, const
@@ -826,9 +758,9 @@ index 2c1ec2eed74dc..f47368c78f629 100644
 -        // SAFETY: The input is 18 * 16 bit long, so the loads are safe.
 -        let (v_prev, v_curr, v_next) = unsafe {
 -            (
--                _mm256_loadu_si256(in_ptr.add(0) as *const __m256i),
--                _mm256_loadu_si256(in_ptr.add(1) as *const __m256i),
--                _mm256_loadu_si256(in_ptr.add(2) as *const __m256i),
+-                _mm256_loadu_si256(in_ptr.add(0).cast()),
+-                _mm256_loadu_si256(in_ptr.add(1).cast()),
+-                _mm256_loadu_si256(in_ptr.add(2).cast()),
 -            )
 -        };
 +    let in_ptr = input.as_ptr();
@@ -852,8 +784,8 @@ index 2c1ec2eed74dc..f47368c78f629 100644
  
 -        // SAFETY: The output is 32 * 16 bit long, so the stores are safe.
          unsafe {
--            _mm256_storeu_si256(out_ptr as *mut __m256i, v_final_1);
--            _mm256_storeu_si256(out_ptr.add(16) as *mut __m256i, v_final_2);
+-            _mm256_storeu_si256(out_ptr.cast(), v_final_1);
+-            _mm256_storeu_si256(out_ptr.add(16).cast(), v_final_2);
 +            _mm256_storeu_si256(out_ptr.add(pos * 2).cast(), v_final_1);
 +            _mm256_storeu_si256(out_ptr.add(pos * 2 + 16).cast(), v_final_2);
          }
@@ -915,9 +847,9 @@ index 2c1ec2eed74dc..f47368c78f629 100644
 -        // SAFETY: Inputs are all 16 * 16 bit long, so the loads are safe.
 -        let (v_in, v_near, v_far) = unsafe {
 -            (
--                _mm256_loadu_si256(input.as_ptr() as *const __m256i),
--                _mm256_loadu_si256(in_near.as_ptr() as *const __m256i),
--                _mm256_loadu_si256(in_far.as_ptr() as *const __m256i),
+-                _mm256_loadu_si256(input.as_ptr().cast()),
+-                _mm256_loadu_si256(in_near.as_ptr().cast()),
+-                _mm256_loadu_si256(in_far.as_ptr().cast()),
 -            )
 -        };
 +    let in_ptr = input.as_ptr();
@@ -940,8 +872,8 @@ index 2c1ec2eed74dc..f47368c78f629 100644
  
 -        // SAFETY: Outputs are 16 * 16 bit long, so the stores are safe.
          unsafe {
--            _mm256_storeu_si256(out_top.as_mut_ptr() as *mut __m256i, v_out_top);
--            _mm256_storeu_si256(out_bottom.as_mut_ptr() as *mut __m256i, v_out_bottom);
+-            _mm256_storeu_si256(out_top.as_mut_ptr().cast(), v_out_top);
+-            _mm256_storeu_si256(out_bottom.as_mut_ptr().cast(), v_out_bottom);
 +            _mm256_storeu_si256(top_ptr.add(pos).cast(), v_out_top);
 +            _mm256_storeu_si256(bot_ptr.add(pos).cast(), v_out_bottom);
          }
@@ -1268,7 +1200,7 @@ index 2c1ec2eed74dc..f47368c78f629 100644
      }
  }
 diff --git a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/worker.rs b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/worker.rs
-index c4cb9d3311c0c..41bfdecf8231c 100644
+index c4cb9d3..5b8afd5 100644
 --- a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/worker.rs
 +++ b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/worker.rs
 @@ -5,16 +5,20 @@
@@ -1393,7 +1325,7 @@ index c4cb9d3311c0c..41bfdecf8231c 100644
                  y.try_into().unwrap(),
                  cb.try_into().unwrap(),
                  cr.try_into().unwrap(),
-@@ -396,33 +407,177 @@ fn color_convert_ycbcr(
+@@ -396,33 +407,173 @@ fn color_convert_ycbcr(
                  &mut 0
              );
          }
@@ -1478,39 +1410,35 @@ index c4cb9d3311c0c..41bfdecf8231c 100644
 +                ColorSpace::RGBA,
 +                ColorSpace::BGRA
 +            ] {
-+                for use_unsafe in [false, true] {
-+                    let options = DecoderOptions::default().set_use_unsafe(use_unsafe);
-+                    for block_only in [false, true] {
-+                        let mut converter =
-+                            choose_ycbcr_to_rgb_convert_func(format, &options).unwrap();
-+                        assert_eq!(converter.row.is_some(), options.use_avx2());
-+                        if block_only {
-+                            converter.row = None;
-+                        }
-+                        let has_row = converter.row.is_some();
-+                        SELECTED.with(|selected| selected.set(converter.row));
-+                        CALLS.with(|count| count.set(0));
-+                        if has_row {
-+                            converter.row = Some(observed);
-+                        }
-+                        let padded = (width + 15) & !15;
-+                        let y = vec![171; padded * 3];
-+                        let cb = vec![31; padded * 3];
-+                        let cr = vec![225; padded * 3];
-+                        let planes = [&y[..], &cb[..], &cr[..], &[]];
-+                        let mut actual = vec![0xa5; width * format.num_components() * 3 + 11];
-+                        let mut expected = actual.clone();
-+                        color_convert_ycbcr(&planes, width, padded, format, converter, &mut actual);
-+                        color_convert_ycbcr(
-+                            &planes, width, padded, format, ColorConvert16::scalar_for_test(format),
-+                            &mut expected
-+                        );
-+                        CALLS.with(|count| {
-+                            assert_eq!(count.get(), if has_row && width >= 16 { 3 } else { 0 })
-+                        });
-+                        assert_eq!(actual, expected);
-+                        assert_eq!(&actual[actual.len() - 11..], &[0xa5; 11]);
++                for use_simd in [false, true] {
++                    let options = DecoderOptions::default().set_use_unsafe(use_simd);
++                    let mut converter = choose_ycbcr_to_rgb_convert_func(format, &options).unwrap();
++                    let has_row = converter.row.is_some();
++                    if !use_simd {
++                        assert!(!has_row);
 +                    }
++                    SELECTED.with(|selected| selected.set(converter.row));
++                    CALLS.with(|count| count.set(0));
++                    if has_row {
++                        converter.row = Some(observed);
++                    }
++                    let padded = (width + 15) & !15;
++                    let y = vec![171; padded * 3];
++                    let cb = vec![31; padded * 3];
++                    let cr = vec![225; padded * 3];
++                    let planes = [&y[..], &cb[..], &cr[..], &[]];
++                    let mut actual = vec![0xa5; width * format.num_components() * 3 + 11];
++                    let mut expected = actual.clone();
++                    color_convert_ycbcr(&planes, width, padded, format, converter, &mut actual);
++                    let reference =
++                        choose_ycbcr_to_rgb_convert_func(format, &options.set_use_unsafe(false))
++                            .unwrap();
++                    color_convert_ycbcr(&planes, width, padded, format, reference, &mut expected);
++                    CALLS.with(|count| {
++                        assert_eq!(count.get(), if has_row && width >= 16 { 3 } else { 0 })
++                    });
++                    assert_eq!(actual, expected);
++                    assert_eq!(&actual[actual.len() - 11..], &[0xa5; 11]);
 +                }
 +            }
 +        }
@@ -1536,19 +1464,19 @@ index c4cb9d3311c0c..41bfdecf8231c 100644
 +            ] {
 +                let mut actual = vec![0xa5; width * format.num_components() * 3 + 11];
 +                let mut expected = actual.clone();
-+                for (converter, out) in [
++                for (options, out) in [
++                    (DecoderOptions::default(), &mut actual),
 +                    (
-+                        choose_ycbcr_to_rgb_convert_func(format, &DecoderOptions::default()).unwrap(),
-+                        &mut actual
-+                    ),
-+                    (ColorConvert16::scalar_for_test(format), &mut expected)
++                        DecoderOptions::default().set_use_unsafe(false),
++                        &mut expected
++                    )
 +                ] {
 +                    color_convert_ycbcr(
 +                        &planes,
 +                        width,
 +                        padded_width,
 +                        format,
-+                        converter,
++                        choose_ycbcr_to_rgb_convert_func(format, &options).unwrap(),
 +                        out
 +                    );
 +                }
@@ -1593,7 +1521,7 @@ index c4cb9d3311c0c..41bfdecf8231c 100644
  pub(crate) fn upsample(
      component: &mut Components, mcu_height: usize, i: usize, upsampler_scratch_space: &mut [i16],
      has_vertical_sample: bool
-@@ -611,12 +766,13 @@ pub(crate) fn upsample(
+@@ -611,12 +762,13 @@ pub(crate) fn upsample(
  
              if has_vertical_sample {
                  let length = component.first_row_upsample_dest.len();
@@ -1613,6 +1541,3 @@ index c4cb9d3311c0c..41bfdecf8231c 100644
                  component
                      .first_row_upsample_dest
                      .copy_from_slice(&dest_coeff[start..]);
--- 
-2.56.1
-

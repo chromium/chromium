@@ -17,6 +17,7 @@ use core::ops::{Add, AddAssign, BitOr, BitOrAssign, Mul, MulAssign, Sub};
 
 pub type VecType = int32x4x2_t;
 
+#[inline(always)]
 pub unsafe fn loadu(src: *const i32) -> VecType {
     unsafe { vld1q_s32_x2(src.cast()) }
 }
@@ -45,6 +46,7 @@ impl YmmRegister {
         }
     }
 
+    #[allow(dead_code)]
     #[inline]
     pub fn all_zero(self) -> bool {
         unsafe {

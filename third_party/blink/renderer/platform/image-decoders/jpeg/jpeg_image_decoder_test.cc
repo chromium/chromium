@@ -671,9 +671,20 @@ TEST(JPEGImageDecoderTest, RustLosslessRGBExactSamples) {
     auto original = ReadFileToSharedBuffer(path);
     ASSERT_TRUE(original);
     const Vector<char> bytes = original->CopyAs<Vector<char>>();
+    // Strip the APP0 JFIF segment before inserting Adobe APP14 transform=0 so
+    // the fixture represents Adobe RGB rather than JFIF YCbCr (matching
+    // libjpeg-turbo's default_decompress_parms() precedence).
+    ASSERT_GT(bytes.size(), 6u);
+    ASSERT_EQ(static_cast<uint8_t>(bytes[2]), 0xff);
+    ASSERT_EQ(static_cast<uint8_t>(bytes[3]), 0xe0);
+    const wtf_size_t jfif_len =
+        (static_cast<wtf_size_t>(static_cast<uint8_t>(bytes[4])) << 8) |
+        static_cast<uint8_t>(bytes[5]);
+    const wtf_size_t after_jfif = 4u + jfif_len;
+    ASSERT_LT(after_jfif, bytes.size());
     auto data = SharedBuffer::Create(base::span(bytes).first<2>());
     data->Append(base::as_chars(base::span(kAdobeRgb)));
-    data->Append(base::span(bytes).subspan<2>());
+    data->Append(base::span(bytes).subspan(after_jfif));
     for (bool use_factory : {false, true}) {
       SCOPED_TRACE(use_factory);
       auto decoder =

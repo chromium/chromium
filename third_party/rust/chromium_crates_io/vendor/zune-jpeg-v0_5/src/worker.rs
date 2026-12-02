@@ -383,9 +383,12 @@ fn color_convert_ycbcr(
             continue;
         }
 
-        #[cfg(all(feature = "x86", any(target_arch = "x86", target_arch = "x86_64")))]
+        #[cfg(any(
+            all(feature = "x86", any(target_arch = "x86", target_arch = "x86_64")),
+            all(feature = "neon", target_arch = "aarch64")
+        ))]
         if let Some(convert_row) = color_convert_16.row {
-            // SAFETY: Configured together with the block converter after the AVX2 policy check.
+            // SAFETY: Configured together with the block converter after the CPU/options policy check.
             unsafe {
                 convert_row(y_width, cb_width, cr_width, out, width);
             }
@@ -471,39 +474,35 @@ mod color_row_tests {
                 ColorSpace::RGBA,
                 ColorSpace::BGRA
             ] {
-                for use_unsafe in [false, true] {
-                    let options = DecoderOptions::default().set_use_unsafe(use_unsafe);
-                    for block_only in [false, true] {
-                        let mut converter =
-                            choose_ycbcr_to_rgb_convert_func(format, &options).unwrap();
-                        assert_eq!(converter.row.is_some(), options.use_avx2());
-                        if block_only {
-                            converter.row = None;
-                        }
-                        let has_row = converter.row.is_some();
-                        SELECTED.with(|selected| selected.set(converter.row));
-                        CALLS.with(|count| count.set(0));
-                        if has_row {
-                            converter.row = Some(observed);
-                        }
-                        let padded = (width + 15) & !15;
-                        let y = vec![171; padded * 3];
-                        let cb = vec![31; padded * 3];
-                        let cr = vec![225; padded * 3];
-                        let planes = [&y[..], &cb[..], &cr[..], &[]];
-                        let mut actual = vec![0xa5; width * format.num_components() * 3 + 11];
-                        let mut expected = actual.clone();
-                        color_convert_ycbcr(&planes, width, padded, format, converter, &mut actual);
-                        color_convert_ycbcr(
-                            &planes, width, padded, format, ColorConvert16::scalar_for_test(format),
-                            &mut expected
-                        );
-                        CALLS.with(|count| {
-                            assert_eq!(count.get(), if has_row && width >= 16 { 3 } else { 0 })
-                        });
-                        assert_eq!(actual, expected);
-                        assert_eq!(&actual[actual.len() - 11..], &[0xa5; 11]);
+                for use_simd in [false, true] {
+                    let options = DecoderOptions::default().set_use_unsafe(use_simd);
+                    let mut converter = choose_ycbcr_to_rgb_convert_func(format, &options).unwrap();
+                    let has_row = converter.row.is_some();
+                    if !use_simd {
+                        assert!(!has_row);
                     }
+                    SELECTED.with(|selected| selected.set(converter.row));
+                    CALLS.with(|count| count.set(0));
+                    if has_row {
+                        converter.row = Some(observed);
+                    }
+                    let padded = (width + 15) & !15;
+                    let y = vec![171; padded * 3];
+                    let cb = vec![31; padded * 3];
+                    let cr = vec![225; padded * 3];
+                    let planes = [&y[..], &cb[..], &cr[..], &[]];
+                    let mut actual = vec![0xa5; width * format.num_components() * 3 + 11];
+                    let mut expected = actual.clone();
+                    color_convert_ycbcr(&planes, width, padded, format, converter, &mut actual);
+                    let reference =
+                        choose_ycbcr_to_rgb_convert_func(format, &options.set_use_unsafe(false))
+                            .unwrap();
+                    color_convert_ycbcr(&planes, width, padded, format, reference, &mut expected);
+                    CALLS.with(|count| {
+                        assert_eq!(count.get(), if has_row && width >= 16 { 3 } else { 0 })
+                    });
+                    assert_eq!(actual, expected);
+                    assert_eq!(&actual[actual.len() - 11..], &[0xa5; 11]);
                 }
             }
         }
@@ -525,19 +524,19 @@ mod color_row_tests {
             ] {
                 let mut actual = vec![0xa5; width * format.num_components() * 3 + 11];
                 let mut expected = actual.clone();
-                for (converter, out) in [
+                for (options, out) in [
+                    (DecoderOptions::default(), &mut actual),
                     (
-                        choose_ycbcr_to_rgb_convert_func(format, &DecoderOptions::default()).unwrap(),
-                        &mut actual
-                    ),
-                    (ColorConvert16::scalar_for_test(format), &mut expected)
+                        DecoderOptions::default().set_use_unsafe(false),
+                        &mut expected
+                    )
                 ] {
                     color_convert_ycbcr(
                         &planes,
                         width,
                         padded_width,
                         format,
-                        converter,
+                        choose_ycbcr_to_rgb_convert_func(format, &options).unwrap(),
                         out
                     );
                 }

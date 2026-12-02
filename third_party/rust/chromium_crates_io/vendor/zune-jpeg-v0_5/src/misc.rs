@@ -359,8 +359,12 @@ mod abbreviated_tests {
         let mut ac = dc.clone();
         let mut counts = [0; 17];
         counts[1] = 1;
-        dc[0] = Some(HuffmanTable::new_unfilled(&counts, &[7], true, false).unwrap());
-        ac[1] = Some(HuffmanTable::new_unfilled(&counts, &[0], false, false).unwrap());
+        dc[0] = Some(alloc::sync::Arc::new(
+            HuffmanTable::new_unfilled(&counts, &[7], true, false).unwrap()
+        ));
+        ac[1] = Some(alloc::sync::Arc::new(
+            HuffmanTable::new_unfilled(&counts, &[0], false, false).unwrap()
+        ));
         fill_default_mjpeg_tables(false, &mut dc, &mut ac);
         assert_eq!(dc[0].as_ref().unwrap().values[0], 7);
         assert_eq!(ac[1].as_ref().unwrap().values[0], 0);
@@ -378,15 +382,15 @@ mod abbreviated_tests {
 //  segment to them, or else the decoder won't have any idea how to decompress the data.
 //  The exact table necessary is given in the OpenDML spec.""
 pub fn fill_default_mjpeg_tables(
-    is_progressive: bool, dc_huffman_tables: &mut [Option<HuffmanTable>],
-    ac_huffman_tables: &mut [Option<HuffmanTable>]
+    is_progressive: bool, dc_huffman_tables: &mut [Option<alloc::sync::Arc<HuffmanTable>>],
+    ac_huffman_tables: &mut [Option<alloc::sync::Arc<HuffmanTable>>]
 ) {
     // Section K.3.3
     trace!("Filling with default mjpeg tables");
 
     if dc_huffman_tables[0].is_none() {
         // Table K.3
-        dc_huffman_tables[0] = Some(
+        dc_huffman_tables[0] = Some(alloc::sync::Arc::new(
             HuffmanTable::new_unfilled(
                 &[
                     0x00, 0x00, 0x01, 0x05, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x00, 0x00, 0x00,
@@ -399,11 +403,11 @@ pub fn fill_default_mjpeg_tables(
                 is_progressive
             )
             .unwrap()
-        );
+        ));
     }
     if dc_huffman_tables[1].is_none() {
         // Table K.4
-        dc_huffman_tables[1] = Some(
+        dc_huffman_tables[1] = Some(alloc::sync::Arc::new(
             HuffmanTable::new_unfilled(
                 &[
                     0x00, 0x00, 0x03, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x00,
@@ -416,11 +420,11 @@ pub fn fill_default_mjpeg_tables(
                 is_progressive
             )
             .unwrap()
-        );
+        ));
     }
     if ac_huffman_tables[0].is_none() {
         // Table K.5
-        ac_huffman_tables[0] = Some(
+        ac_huffman_tables[0] = Some(alloc::sync::Arc::new(
             HuffmanTable::new_unfilled(
                 &[
                     0x00, 0x00, 0x02, 0x01, 0x03, 0x03, 0x02, 0x04, 0x03, 0x05, 0x05, 0x04, 0x04,
@@ -445,11 +449,11 @@ pub fn fill_default_mjpeg_tables(
                 is_progressive
             )
             .unwrap()
-        );
+        ));
     }
     if ac_huffman_tables[1].is_none() {
         // Table K.6
-        ac_huffman_tables[1] = Some(
+        ac_huffman_tables[1] = Some(alloc::sync::Arc::new(
             HuffmanTable::new_unfilled(
                 &[
                     0x00, 0x00, 0x02, 0x01, 0x02, 0x04, 0x04, 0x03, 0x04, 0x07, 0x05, 0x04, 0x04,
@@ -474,6 +478,6 @@ pub fn fill_default_mjpeg_tables(
                 is_progressive
             )
             .unwrap()
-        );
+        ));
     }
 }

@@ -1,31 +1,24 @@
-From 84adf421773c295199c7e517ab07cfd6b3ee367b Mon Sep 17 00:00:00 2001
+From 2de96d95e2130cfe66769998e686ec2300d6b57d Mon Sep 17 00:00:00 2001
 From: Sergio Gonzalez Martin <sergiog@microsoft.com>
-Date: Sun, 15 Nov 2026 20:03:46 +0000
-Subject: [PATCH] Backport final-input recovery for JPEG scanlines
+Date: Wed, 2 Dec 2026 13:34:01 +0000
+Subject: [PATCH] [rust jpeg] Support final input in converted scanline
 
-Backport zune-image PR534:
-https://github.com/etemesi254/zune-image/pull/534
-Upstream head: 2ace9c7facb843e92edb1251945075e346f294d4
-Upstream base: fa80e24b17ff388ac850d6042bdca391f9913c4e
+ sessions (PR534)
 
-Apply after the twelve maintained patches without changing the crate
-version or defaults. Retain the existing scaled-output variant, configured
-dispatch and component-scan recovery policy.
+Backport of https://github.com/etemesi254/zune-image/pull/534
+Published head: 91a6801094850cd7e02b018aceb291b81e06ff0e
 
-The existing PR506/component-scan backport already avoids the two unsafe
-multi-scan pixel-fill paths corrected in the reviewed upstream revision.
-Preserve that behavior and include the expanded padding, row-counter,
-guard-byte and retry regressions.
+Tracking: https://github.com/etemesi254/zune-image/issues/503
 ---
- .../vendor/zune-jpeg-v0_5/src/decoder.rs      | 362 +++++++++++++++++-
- .../vendor/zune-jpeg-v0_5/src/mcu.rs          |  53 ++-
- 2 files changed, 399 insertions(+), 16 deletions(-)
+ .../vendor/zune-jpeg-v0_5/src/decoder.rs           | 360 ++++++++++++++++++++-
+ .../vendor/zune-jpeg-v0_5/src/mcu.rs               |  51 ++-
+ 2 files changed, 395 insertions(+), 16 deletions(-)
 
 diff --git a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/decoder.rs b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/decoder.rs
-index c4e82ae..0ecdc63 100644
+index e6632b4..ef582c7 100644
 --- a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/decoder.rs
 +++ b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/decoder.rs
-@@ -664,6 +664,7 @@ struct ScanlineState {
+@@ -687,6 +687,7 @@ struct ScanlineState {
      staged_rows:     usize,
      staging:         Vec<u8>,
      source_complete: bool,
@@ -33,7 +26,7 @@ index c4e82ae..0ecdc63 100644
      entropy_tables:  Option<Box<EntropyTables>>
  }
  
-@@ -678,6 +679,7 @@ impl Default for ScanlineState {
+@@ -701,6 +702,7 @@ impl Default for ScanlineState {
              staged_rows:     0,
              staging:         Vec::new(),
              source_complete: false,
@@ -41,7 +34,7 @@ index c4e82ae..0ecdc63 100644
              entropy_tables:  None
          }
      }
-@@ -745,6 +747,10 @@ pub struct RawDecodeSession<'decoder, T> {
+@@ -768,6 +770,10 @@ pub struct RawDecodeSession<'decoder, T> {
  /// Output dimensions always match the JPEG frame dimensions. This API does not
  /// provide libjpeg's scaled-IDCT or horizontal crop operations; callers must
  /// perform scaling or cropping after row conversion.
@@ -52,7 +45,7 @@ index c4e82ae..0ecdc63 100644
  pub struct ScanlineDecodeSession<'decoder, T> {
      decoder: &'decoder mut JpegDecoder<T>,
      previous_incremental_mode: bool,
-@@ -766,6 +772,17 @@ impl<T> ScanlineDecodeSession<'_, T>
+@@ -789,6 +795,17 @@ impl<T> ScanlineDecodeSession<'_, T>
  where
      T: ZByteReaderTrait
  {
@@ -70,7 +63,7 @@ index c4e82ae..0ecdc63 100644
      /// Parse enough input to make converted output geometry available.
      ///
      /// A suspended start does not advance output and can be retried on the
-@@ -1061,6 +1078,12 @@ where
+@@ -1084,6 +1101,12 @@ where
      fn decode_scanline_stripe(
          &mut self, pixels: &mut [u8], stride: usize
      ) -> Result<ScanlineReadStatus, DecodeErrors> {
@@ -83,7 +76,7 @@ index c4e82ae..0ecdc63 100644
          let prepared = if self.decoder.scanline_state.phase == ScanlinePhase::Start {
              self.decoder.prepare_for_scan_decode()?;
              let buffered = self.decoder.is_progressive
-@@ -1105,8 +1128,10 @@ where
+@@ -1128,8 +1151,10 @@ where
              ScanlinePhase::Start | ScanlinePhase::Complete => unreachable!()
          };
  
@@ -96,7 +89,7 @@ index c4e82ae..0ecdc63 100644
              McuDecodeOutput::Pixels(_)
              | McuDecodeOutput::RawPlanes(_)
              | McuDecodeOutput::Scaled(_) => unreachable!()
-@@ -1117,6 +1142,14 @@ where
+@@ -1140,6 +1165,14 @@ where
              }
              return Err(error);
          }
@@ -111,7 +104,7 @@ index c4e82ae..0ecdc63 100644
  
          let remaining = usize::from(self.decoder.height())
              .saturating_sub(self.decoder.scanline_state.output_scanline);
-@@ -1132,6 +1165,35 @@ where
+@@ -1155,6 +1188,35 @@ where
          Ok(ScanlineReadStatus::RowsProcessed { rows: rows_written })
      }
  
@@ -147,7 +140,7 @@ index c4e82ae..0ecdc63 100644
      #[cfg(feature = "arith")]
      fn restore_arithmetic_context(&mut self) -> Result<(), DecodeErrors> {
          if !self.decoder.is_arithmetic {
-@@ -2468,7 +2530,14 @@ where
+@@ -2545,7 +2607,14 @@ where
      /// Strict mode rejects truncated scans, while incremental mode uses the
      /// error to signal that the caller should provide more input.
      pub(crate) fn scan_eof_is_error(&self) -> bool {
@@ -163,16 +156,16 @@ index c4e82ae..0ecdc63 100644
      }
  
      /// Return the number of output scanlines known to be stable after the
-@@ -3860,7 +3929,7 @@ where
+@@ -3934,7 +4003,7 @@ where
      }
  
-     fn abort_scanline_sequence(&mut self) {
+     pub(crate) fn abort_scanline_sequence(&mut self) {
 -        if !self.scanline_state.started {
 +        if !self.scanline_state.started && !self.scanline_state.input_complete {
              return;
          }
          self.scanline_state = ScanlineState::default();
-@@ -4286,15 +4355,17 @@ mod extended_xmp_tests {
+@@ -4394,8 +4463,10 @@ mod extended_xmp_tests {
  
  #[cfg(test)]
  mod planar_layout_helpers {
@@ -183,15 +176,7 @@ index c4e82ae..0ecdc63 100644
  
      use zune_core::bytestream::ZCursor;
      use zune_core::colorspace::ColorSpace;
-     use zune_core::options::DecoderOptions;
- 
--    use crate::color_convert::choose_ycbcr_to_rgb_convert_func;
-     use super::{round_up_pow2, JpegDecoder, RawImcuRowStatus, ScanlineReadStatus, ScanlineStatus};
-+    use crate::color_convert::choose_ycbcr_to_rgb_convert_func;
-     use crate::idct::{choose_idct_1x1_func, choose_idct_4x4_func, choose_idct_func};
- 
-     fn dc_only_progressive_jpeg(with_eoi: bool) -> Vec<u8> {
-@@ -4315,6 +4386,287 @@ mod planar_layout_helpers {
+@@ -4421,6 +4492,287 @@ mod planar_layout_helpers {
          data
      }
  
@@ -480,10 +465,10 @@ index c4e82ae..0ecdc63 100644
      fn final_raw_input_renders_truncated_progressive_planes() {
          let data = dc_only_progressive_jpeg(false);
 diff --git a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/mcu.rs b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/mcu.rs
-index e6ae44f..ea9b01d 100644
+index d64183d..478e7db 100644
 --- a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/mcu.rs
 +++ b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/mcu.rs
-@@ -477,10 +477,13 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+@@ -481,10 +481,13 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
                          return Err(DecodeErrors::ExhaustedData);
                      }
                      if all_components_in_first_scan {
@@ -501,7 +486,25 @@ index e6ae44f..ea9b01d 100644
                          }
                          return Ok(());
                      }
-@@ -645,7 +648,23 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+@@ -608,13 +611,15 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+                 let pull_stripe = output.requested_output_stripe().is_some();
+                 let past_end = stream.consumed_past_end();
+                 let eof_is_error = self.scan_eof_is_error();
++                let reject_pull_eof =
++                    pull_stripe && (eof_is_error || !self.scanline_input_complete());
+                 let overread_rejected =
+-                    stream.overread_by() > 0 && (eof_is_error || pull_stripe);
++                    stream.overread_by() > 0 && (eof_is_error || reject_pull_eof);
+                 let rollback_row = match &terminate_result {
+                     Err(error) => !error.is_recoverable_eof() || eof_is_error,
+                     Ok(_) if past_end => eof_is_error,
+                     Ok(terminate) => overread_rejected
+-                        || (pull_stripe && matches!(terminate, McuContinuation::Terminate(_)))
++                        || (reject_pull_eof && matches!(terminate, McuContinuation::Terminate(_)))
+                 };
+                 if rollback_row {
+                     for (index, range) in backed_up.into_iter().enumerate() {
+@@ -662,7 +667,23 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
                                  McuDecodeOutput::RawPlanes(raw_planes) => {
                                      self.copy_raw_planes_for_mcu_stripe(i, raw_planes)?;
                                  }
@@ -526,7 +529,7 @@ index e6ae44f..ea9b01d 100644
                                  McuDecodeOutput::Scaled(_) => {},
                              }
                          } else {
-@@ -682,10 +701,13 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+@@ -699,10 +720,13 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
                          return Err(DecodeErrors::ExhaustedData);
                      }
                      if all_components_in_first_scan {
@@ -544,29 +547,16 @@ index e6ae44f..ea9b01d 100644
                          }
                          return Ok(());
                      }
-@@ -695,13 +717,19 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
-                 // Neither a pull request nor the stable packed prefix may
-                 // publish a row assembled after exhausting growing input.
-                 if stream.overread_by() > 0
--                    && (self.scan_eof_is_error() || output.requested_output_stripe().is_some())
-+                    && (self.scan_eof_is_error()
-+                        || (output.requested_output_stripe().is_some()
-+                            && !self.scanline_input_complete()))
-                 {
+@@ -714,7 +738,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+                 if overread_rejected {
                      return Err(DecodeErrors::ExhaustedData);
                  }
-                 if output.requested_output_stripe().is_some() {
+-                if pull_stripe {
++                if reject_pull_eof {
                      if let McuContinuation::Terminate(reason) = &terminate {
--                        return Err(reason.raw_error());
-+                        if self.scan_eof_is_error()
-+                            || !self.scanline_input_complete()
-+                        {
-+                            return Err(reason.raw_error());
-+                        }
+                         return Err(reason.raw_error());
                      }
-                 }
- 
-@@ -792,6 +820,9 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+@@ -807,6 +831,9 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
                                  upsampler_scratch_space,
                              )?;
                              scanlines.rows_written = stripe_written / scanlines.stride;
@@ -576,6 +566,3 @@ index e6ae44f..ea9b01d 100644
                          }
                      }
                      if pull_row_ready && !final_pull_row {
--- 
-2.56.1
-

@@ -422,6 +422,10 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
         let mut scans_seen = self.baseline_scans_seen();
         let mut resuming_current_scan = resuming && scans_seen != 0;
         let mut all_required_components_seen = self.baseline_components_complete();
+        // Set when the scan loop stopped at an SOS that follows a complete image; that SOS
+        // was not parsed, so there is no EOI to look for after it.
+        let mut stopped_at_extra_sos = false;
+        let mut row_backup: [Vec<i32>; MAX_COMPONENTS] = core::array::from_fn(|_| Vec::new());
         let mut last_scan_rows_decoded: usize;
         'sos: loop {
             last_scan_rows_decoded = 0;
@@ -532,26 +536,31 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
                 // A truncated refill can speculatively decode zero-padded
                 // symbols before detecting EOF. Replaying a repeated scan
                 // must start with the original coefficients, not those writes.
-                let row_backup: Vec<_> = if !all_components_in_first_scan
-                    && self.mcu_checkpoints_enabled
-                {
-                    self.z_order[..usize::from(self.num_scans)]
-                        .iter()
-                        .map(|&index| {
-                            let component = &self.components[index];
-                            let rows = if self.num_scans > 1 {
-                                component.vertical_sample
-                            } else {
-                                1
-                            };
-                            let start = i * rows * component.width_stride * 8;
-                            let end = start + rows * component.width_stride * 8;
-                            (index, start, progressive_mcus[index][start..end].to_vec())
-                        })
-                        .collect()
-                } else {
-                    Vec::new()
-                };
+                let mut backed_up: [Option<core::ops::Range<usize>>; MAX_COMPONENTS] =
+                    core::array::from_fn(|_| None);
+                if !all_components_in_first_scan && self.mcu_checkpoints_enabled {
+                    for &index in &scan_components[..scan_component_count] {
+                        let component = &self.components[index];
+                        let rows = if scan_component_count > 1 {
+                            component.vertical_sample
+                        } else {
+                            1
+                        };
+                        let len = rows * component.width_stride * 8;
+                        let start = i * len;
+                        let range = start..start + len;
+                        let coefficients = progressive_mcus[index].get(range.clone()).ok_or(
+                            DecodeErrors::FormatStatic("Invalid baseline coefficient row")
+                        )?;
+                        let backup = &mut row_backup[index];
+                        backup.clear();
+                        backup.try_reserve_exact(len).map_err(|_| {
+                            DecodeErrors::FormatStatic("Could not allocate baseline row backup")
+                        })?;
+                        backup.extend_from_slice(coefficients);
+                        backed_up[index] = Some(range);
+                    }
+                }
                 let seen_components = self.baseline_seen_components;
                 let baseline_corrupt = self.baseline_corrupt;
 
@@ -599,14 +608,24 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
                     }
                 };
 
-                if terminate_result.as_ref().is_err_and(|error| {
-                    !error.is_recoverable_eof() || self.scan_eof_is_error()
-                })
-                    || (stream.overread_by() > 0 && self.scan_eof_is_error())
-                {
-                    for (index, start, coefficients) in &row_backup {
-                        progressive_mcus[*index][*start..][..coefficients.len()]
-                            .copy_from_slice(coefficients);
+                let pull_stripe = output.requested_output_stripe().is_some();
+                let past_end = stream.consumed_past_end();
+                let eof_is_error = self.scan_eof_is_error();
+                let reject_pull_eof =
+                    pull_stripe && (eof_is_error || !self.scanline_input_complete());
+                let overread_rejected =
+                    stream.overread_by() > 0 && (eof_is_error || reject_pull_eof);
+                let rollback_row = match &terminate_result {
+                    Err(error) => !error.is_recoverable_eof() || eof_is_error,
+                    Ok(_) if past_end => eof_is_error,
+                    Ok(terminate) => overread_rejected
+                        || (reject_pull_eof && matches!(terminate, McuContinuation::Terminate(_)))
+                };
+                if rollback_row {
+                    for (index, range) in backed_up.into_iter().enumerate() {
+                        if let Some(range) = range {
+                            progressive_mcus[index][range].copy_from_slice(&row_backup[index]);
+                        }
                     }
                     self.baseline_seen_components = seen_components;
                     self.baseline_corrupt = baseline_corrupt;
@@ -614,7 +633,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
 
                 let terminate = match terminate_result {
                     Ok(terminate) => terminate,
-                    Err(e) if e.is_recoverable_eof() && !self.scan_eof_is_error() => {
+                    Err(e) if e.is_recoverable_eof() && !eof_is_error => {
                         error!("{e}");
                         if all_components_in_first_scan {
                             match output {
@@ -696,8 +715,8 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
                 // return a recoverable EOF and resume from this row's checkpoint,
                 // which was saved while the row still started on real bits;
                 // lenient ones leave the row and everything after it neutral.
-                if stream.consumed_past_end() {
-                    if self.scan_eof_is_error() {
+                if past_end {
+                    if eof_is_error {
                         return Err(DecodeErrors::ExhaustedData);
                     }
                     if all_components_in_first_scan {
@@ -716,20 +735,12 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
 
                 // Neither a pull request nor the stable packed prefix may
                 // publish a row assembled after exhausting growing input.
-                if stream.overread_by() > 0
-                    && (self.scan_eof_is_error()
-                        || (output.requested_output_stripe().is_some()
-                            && !self.scanline_input_complete()))
-                {
+                if overread_rejected {
                     return Err(DecodeErrors::ExhaustedData);
                 }
-                if output.requested_output_stripe().is_some() {
+                if reject_pull_eof {
                     if let McuContinuation::Terminate(reason) = &terminate {
-                        if self.scan_eof_is_error()
-                            || !self.scanline_input_complete()
-                        {
-                            return Err(reason.raw_error());
-                        }
+                        return Err(reason.raw_error());
                     }
                 }
 
@@ -854,50 +865,80 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
                             "JPEG with DNL cannot contain multiple scans",
                         ));
                     }
-                    McuContinuation::AnotherSos if all_components_in_first_scan => {
-                        if self.scan_eof_is_error() {
-                            return Err(DecodeErrors::FormatStatic(
-                                "Unexpected SOS after completed scan"
-                            ));
+                    McuContinuation::AnotherSos
+                        if all_components_in_first_scan || all_required_components_seen =>
+                    {
+                        // Decided before parsing the SOS header, so the committed SOS
+                        // and checkpoint state still describe the scan that was decoded.
+                        if self.options.strict_mode() {
+                            return Err(DecodeErrors::FormatStatic(SOS_AFTER_COMPLETE_SCAN));
                         }
+                        stream.marker().take();
                         warn!("More than one SOS despite already having all components");
+                        if !all_components_in_first_scan {
+                            stopped_at_extra_sos = true;
+                            break 'sos;
+                        }
                         if let McuDecodeOutput::RawPlanes(raw_planes) = output {
                             self.copy_raw_planes_for_mcu_stripe(i, raw_planes)?;
                             self.invalidate_scan_checkpoint();
                         }
                         return Ok(());
                     }
-                    McuContinuation::AnotherSos => continue 'sos,
+                    McuContinuation::AnotherSos => {
+                        match self.parse_marker_inner(Marker::SOS) {
+                            Ok(()) => {}
+                            // Same handling as input ending inside the scan data above
+                            // (this header used to be parsed during the row decode).
+                            Err(e) if e.is_recoverable_eof() && !self.scan_eof_is_error() => {
+                                error!("{e}");
+                                stream.marker().take();
+                                break 'sos;
+                            }
+                            Err(e) => return Err(e)
+                        }
+                        self.invalidate_scan_checkpoint();
+                        stream.marker().take();
+                        stream.reset();
+                        B::reset_arith_tables(&mut self.entropy_tables);
+                        trace!("Found SOS marker");
+                        continue 'sos;
+                    }
                     McuContinuation::InterScanMarker(marker) => {
                         // Handle inter-scan markers (DHT/DQT/etc) uniformly here.
                         // This keeps all marker handling in the outer loop.
-                        if self.advance_to_next_sos(
+                        match self.advance_to_next_sos(
                             marker,
                             &mut stream,
                             all_required_components_seen,
                         )? {
-                            if self.dnl_image {
-                                return Err(DecodeErrors::FormatStatic(
-                                    "JPEG with DNL cannot contain multiple scans",
-                                ));
-                            }
-                            if all_components_in_first_scan {
-                                if self.scan_eof_is_error() {
+                            InterScanEnd::Sos => {
+                                if self.dnl_image {
                                     return Err(DecodeErrors::FormatStatic(
-                                        "Unexpected SOS after completed scan"
+                                        "JPEG with DNL cannot contain multiple scans"
                                     ));
                                 }
+                                continue 'sos;
+                            }
+                            InterScanEnd::SosAfterCompleteScan => {
+                                // The extra SOS was not parsed, so the committed SOS and
+                                // checkpoint state still describe the scan that was decoded.
                                 warn!("More than one SOS despite already having all components");
+                                if !all_components_in_first_scan {
+                                    // Multi-SOS: the component scans are only rendered by
+                                    // finish_baseline_decoding after the loop.
+                                    stopped_at_extra_sos = true;
+                                    break 'sos;
+                                }
                                 if let McuDecodeOutput::RawPlanes(raw_planes) = output {
                                     self.copy_raw_planes_for_mcu_stripe(i, raw_planes)?;
                                     self.invalidate_scan_checkpoint();
                                 }
                                 return Ok(());
                             }
-                            continue 'sos;
+                            // Hit EOI
+                            InterScanEnd::Eoi => break
                         }
-                        // Hit EOI
-                        break;
                     }
                     McuContinuation::Terminate(_) => {
                         warn!("Got terminate signal, will not process further");
@@ -933,22 +974,35 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
                         break;
                     }
                     Ok(Marker::SOS) => {
-                        self.parse_marker_inner(Marker::SOS)?;
+                        if all_required_components_seen {
+                            if self.options.strict_mode() {
+                                return Err(DecodeErrors::FormatStatic(SOS_AFTER_COMPLETE_SCAN));
+                            }
+                            warn!("More than one SOS despite already having all components");
+                            stopped_at_extra_sos = true;
+                            break 'sos;
+                        }
+                        match self.parse_marker_inner(Marker::SOS) {
+                            Ok(()) => {}
+                            Err(e) if e.is_recoverable_eof() && !self.scan_eof_is_error() => {
+                                error!("{e}");
+                                break 'sos;
+                            }
+                            Err(e) => return Err(e)
+                        }
                         self.invalidate_scan_checkpoint();
                         stream.reset();
                         B::reset_arith_tables(&mut self.entropy_tables);
                         continue 'sos;
                     }
-                    Ok(marker) => {
-                        if self.advance_to_next_sos(
-                            marker,
-                            &mut stream,
-                            all_required_components_seen,
-                        )? {
-                            continue 'sos;
-                        }
-                        break;
-                    }
+                    Ok(marker) => match self.advance_to_next_sos(
+                        marker,
+                        &mut stream,
+                        all_required_components_seen
+                    )? {
+                        InterScanEnd::Sos => continue 'sos,
+                        InterScanEnd::Eoi | InterScanEnd::SosAfterCompleteScan => break
+                    },
                     Err(e) if e.is_recoverable_eof() => {
                         if self.scan_eof_is_error() {
                             return Err(e);
@@ -1018,7 +1072,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
             }
         }
 
-        if !all_components_in_first_scan && !matches!(output, McuDecodeOutput::Scaled(_)) {
+        if !all_components_in_first_scan {
             self.finish_baseline_decoding(progressive_mcus, mcu_width, output)?;
         }
 
@@ -1030,7 +1084,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
         // SOI markers, it may happen that we do not reach this image end of image
         // So this ensures we reach it
         // Ensure we read EOI
-        if !*stream.seen_eoi() {
+        if !*stream.seen_eoi() && !stopped_at_extra_sos {
             let marker = self.get_baseline_marker(&mut stream);
             match marker {
                 Ok(Marker::EOI) => {
@@ -1047,23 +1101,36 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
                     | Marker::APP(_)
                     | Marker::DNL),
                 ) => {
-                    if self.advance_to_next_sos(
+                    match self.advance_to_next_sos(
                         marker,
                         &mut stream,
                         all_required_components_seen,
                     )? {
-                        if self.dnl_image {
-                            return Err(DecodeErrors::FormatStatic(
-                                "JPEG with DNL cannot contain multiple scans",
-                            ));
+                        InterScanEnd::Sos => {
+                            if self.dnl_image {
+                                return Err(DecodeErrors::FormatStatic(
+                                    "JPEG with DNL cannot contain multiple scans"
+                                ));
+                            }
+                            warn!("More than one SOS despite already having all components");
                         }
-                        warn!("More than one SOS despite already having all components");
+                        InterScanEnd::SosAfterCompleteScan => {
+                            warn!("More than one SOS despite already having all components");
+                        }
+                        InterScanEnd::Eoi => {}
                     }
                 }
                 Ok(Marker::SOS) if self.dnl_image => {
                     return Err(DecodeErrors::FormatStatic(
                         "JPEG with DNL cannot contain multiple scans",
                     ));
+                }
+                // Decided before parsing the SOS header, as in the scan loop above.
+                Ok(Marker::SOS) if all_required_components_seen => {
+                    if self.options.strict_mode() {
+                        return Err(DecodeErrors::FormatStatic(SOS_AFTER_COMPLETE_SCAN));
+                    }
+                    warn!("More than one SOS despite already having all components");
                 }
                 Ok(marker) => {
                     if self.scan_eof_is_error() {
@@ -1215,7 +1282,14 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
                 for row in 0..blocks_high {
                     for col in 0..blocks_wide {
                         let offset = ((i * blocks_high + row) * blocks_wide + col) * 64;
-                        coefficients.copy_from_slice(&block[position][offset..][..64]);
+                        let source = block[position].get(offset..offset + 64).ok_or(
+                            DecodeErrors::FormatStatic("Component buffer too small")
+                        )?;
+                        coefficients.copy_from_slice(source);
+                        if let McuDecodeOutput::Scaled(scaled) = output {
+                            scaled.write_block(position, col, i * blocks_high + row, &coefficients)?;
+                            continue;
+                        }
                         let offset = row * 8 * component.width_stride + col * 8;
                         (self.idct_func)(
                             &mut coefficients,
@@ -1319,7 +1393,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
 
         let z_order = self.z_order;
         let z_scans = &z_order[..usize::from(self.num_scans)];
-        let blocks_in_mcu = z_scans
+        let blocks_in_mcu: usize = z_scans
             .iter()
             .map(|&index| {
                 if SAMPLED {
@@ -1339,6 +1413,8 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
         let mut prev_len: u16 = 64;
         #[cfg(all(feature = "x86", any(target_arch = "x86", target_arch = "x86_64")))]
         let use_avx2 = self.options.use_avx2();
+        #[cfg(all(feature = "neon", target_arch = "aarch64"))]
+        let use_neon = self.options.use_neon();
 
         // A one-component scan consists of individual data units, regardless
         // of whether full-image buffering (PROGRESSIVE) is required.
@@ -1351,22 +1427,284 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
             mcu_width
         };
 
+        // Fast flat-loop path for the common baseline Huffman case: no restart
+        // markers in this row, no DNL pending, not multi-SOS progressive, not
+        // scaled, and every scan component is needed. Precomputing the flat
+        // per-block descriptor array eliminates the 3-deep nested component/v/h
+        // loop overhead and per-MCU table/bounds checks.
+        if !PROGRESSIVE
+            && !self.baseline_corrupt
+            && B::marker_ends_data()
+            && self.pending_dnl_height.is_none()
+            && self.restart_interval == 0
+            && self.todo > scan_du_width.saturating_sub(start_col)
+            && context.scaled.is_none()
+            && blocks_in_mcu <= 10
+            && !stream.remaining_mcus_are_neutral()
+            && stream.marker().is_none()
+            && z_scans.iter().all(|&k| self.components[k].needed)
+        {
+            #[derive(Clone, Copy)]
+            struct FastBlockDesc {
+                comp_idx: usize,
+                row_base: usize,
+                col_base: usize,
+                col_step: usize,
+                stride:   usize,
+                dc_idx:   usize,
+                ac_idx:   usize
+            }
+
+            let mut fast_blocks = [FastBlockDesc {
+                comp_idx: 0,
+                row_base: 0,
+                col_base: 0,
+                col_step: 8,
+                stride:   8,
+                dc_idx:   0,
+                ac_idx:   0
+            }; 10];
+            let mut n_blocks = 0usize;
+            for &k in z_scans {
+                let comp = &self.components[k];
+                let stride = comp.width_stride;
+                let dc_idx = comp.dc_huff_table % MAX_COMPONENTS;
+                let ac_idx = comp.ac_huff_table % MAX_COMPONENTS;
+                let _ = B::get_dc_ac_tables(&mut self.entropy_tables, dc_idx, ac_idx)?;
+                let v_cnt = if SAMPLED { comp.vertical_sample } else { 1 };
+                let h_cnt = if SAMPLED { comp.horizontal_sample } else { 1 };
+                let col_step = h_cnt * 8;
+                for v_samp in 0..v_cnt {
+                    let row_base = if SAMPLED { stride * (v_samp * 8) } else { 0 };
+                    for h_samp in 0..h_cnt {
+                        fast_blocks[n_blocks] = FastBlockDesc {
+                            comp_idx: k,
+                            row_base,
+                            col_base: if SAMPLED { h_samp * 8 } else { 0 },
+                            col_step,
+                            stride,
+                            dc_idx,
+                            ac_idx
+                        };
+                        n_blocks += 1;
+                    }
+                }
+            }
+            let fast_blocks = &fast_blocks[..n_blocks];
+
+            for j in start_col..scan_du_width {
+                stream.begin_mcu();
+                if !self.dnl_image && stream.remaining_mcus_are_neutral() {
+                    for &component in z_scans {
+                        let component = &mut self.components[component];
+                        let first = j
+                            .checked_mul(component.horizontal_sample)
+                            .and_then(|column| column.checked_mul(8))
+                            .ok_or(DecodeErrors::FormatStatic("Missing MCU position overflow"))?;
+                        for row in component.raw_coeff.chunks_exact_mut(component.width_stride) {
+                            row.get_mut(first..)
+                                .ok_or(DecodeErrors::FormatStatic("Invalid missing MCU geometry"))?
+                                .fill(128);
+                        }
+                    }
+                    break;
+                }
+                for blk in fast_blocks {
+                    if prev_len <= 1 {
+                        tmp[0] = 0;
+                    } else if prev_len <= 10 {
+                        tmp[..32].fill(0);
+                    } else {
+                        tmp.fill(0);
+                    }
+
+                    let component = &mut self.components[blk.comp_idx];
+                    let (dc_table, ac_table) =
+                        B::get_dc_ac_tables(&mut self.entropy_tables, blk.dc_idx, blk.ac_idx)?;
+                    let qt_table = &component.quantization_table;
+
+                    let fast_len = stream.decode_mcu_block_fast(
+                        &mut self.stream,
+                        dc_table,
+                        ac_table,
+                        qt_table,
+                        tmp,
+                        &mut component.dc_pred,
+                        &mut component.dc_diff
+                    );
+                    let len = if fast_len >= 0 {
+                        fast_len as u16
+                    } else {
+                        let result = if fast_len <= -2 {
+                            stream.decode_mcu_block_resume_ac(
+                                &mut self.stream,
+                                ac_table,
+                                qt_table,
+                                tmp,
+                                fast_len
+                            )
+                        } else {
+                            stream.decode_mcu_block(
+                                &mut self.stream,
+                                dc_table,
+                                ac_table,
+                                qt_table,
+                                tmp,
+                                &mut component.dc_pred,
+                                &mut component.dc_diff
+                            )
+                        };
+                        match result {
+                            Ok(l) => l,
+                            Err(err) => {
+                                if err.is_recoverable_eof() {
+                                    return Err(err);
+                                }
+                                if matches!(stream.marker(), Some(Marker::UNKNOWN(_))) {
+                                    return Err(err);
+                                }
+                                if self.stream.eof()? {
+                                    return Err(DecodeErrors::ExhaustedData);
+                                }
+                                self.baseline_corrupt = true;
+                                return if self.options.strict_mode() {
+                                    Err(err)
+                                } else {
+                                    error!("{}", err);
+                                    Ok(McuContinuation::Terminate(
+                                        TerminationReason::CorruptEntropy
+                                    ))
+                                };
+                            }
+                        }
+                    };
+
+                    prev_len = len;
+                    let idct_position = blk.row_base + j * blk.col_step + blk.col_base;
+                    let idct_pos = component.raw_coeff.get_mut(idct_position..).unwrap();
+                    let stride = blk.stride;
+
+                    #[cfg(test)]
+                    {
+                        self.idct_blocks_for_test += 1;
+                    }
+                    if len <= 1 {
+                        #[cfg(all(feature = "neon", target_arch = "aarch64"))]
+                        if use_neon {
+                            // SAFETY: use_neon checks CPU support above.
+                            unsafe {
+                                crate::idct::neon::idct_neon_1x1(tmp, idct_pos, stride);
+                            }
+                            continue;
+                        }
+                        #[cfg(all(
+                            feature = "x86",
+                            any(target_arch = "x86", target_arch = "x86_64")
+                        ))]
+                        if use_avx2 {
+                            let coeff = ((tmp[0].wrapping_add(1028)) >> 3).clamp(0, 255) as i16;
+                            let row_val = [coeff; 8];
+                            assert!(stride >= 8 && stride <= idct_pos.len().saturating_sub(8) / 7);
+                            for row in 0..8 {
+                                let offset = row * stride;
+                                idct_pos[offset..offset + 8].copy_from_slice(&row_val);
+                            }
+                            continue;
+                        }
+                        (self.idct_1x1_func)(tmp, idct_pos, stride);
+                    } else if len <= 10 {
+                        #[cfg(all(
+                            feature = "x86",
+                            any(target_arch = "x86", target_arch = "x86_64")
+                        ))]
+                        if use_avx2 {
+                            // SAFETY: use_avx2 checks CPU support above.
+                            unsafe {
+                                crate::idct::avx2::idct_avx2_4x4(tmp, idct_pos, stride);
+                            }
+                            continue;
+                        }
+                        #[cfg(all(feature = "neon", target_arch = "aarch64"))]
+                        if use_neon {
+                            // SAFETY: use_neon checks CPU support above.
+                            unsafe {
+                                crate::idct::neon::idct_neon_4x4(tmp, idct_pos, stride);
+                            }
+                            continue;
+                        }
+                        (self.idct_4x4_func)(tmp, idct_pos, stride);
+                    } else {
+                        #[cfg(all(
+                            feature = "x86",
+                            any(target_arch = "x86", target_arch = "x86_64")
+                        ))]
+                        if use_avx2 {
+                            // SAFETY: use_avx2 checks CPU support above.
+                            unsafe {
+                                crate::idct::avx2::idct_avx2(tmp, idct_pos, stride);
+                            }
+                            continue;
+                        }
+                        #[cfg(all(feature = "neon", target_arch = "aarch64"))]
+                        if use_neon {
+                            // SAFETY: use_neon checks CPU support above.
+                            unsafe {
+                                crate::idct::neon::idct_neon_nonzero(tmp, idct_pos, stride);
+                            }
+                            continue;
+                        }
+                        (self.idct_func)(tmp, idct_pos, stride);
+                    }
+                }
+
+                self.todo = self.todo.wrapping_sub(1);
+                if stream.marker().is_some() && stream.bits_left() == 0 {
+                    if matches!(stream.marker(), Some(Marker::DNL)) && j + 1 < mcu_width {
+                        return Err(DecodeErrors::FormatStatic(
+                            "DNL marker found before the end of an MCU row"
+                        ));
+                    }
+                    if !self.dnl_image && stream.remaining_mcus_are_neutral() && j + 1 < scan_du_width {
+                        for &component in z_scans {
+                            let component = &mut self.components[component];
+                            let first = (j + 1)
+                                .checked_mul(component.horizontal_sample)
+                                .and_then(|column| column.checked_mul(8))
+                                .ok_or(DecodeErrors::FormatStatic("Missing MCU position overflow"))?;
+                            for row in component.raw_coeff.chunks_exact_mut(component.width_stride) {
+                                row.get_mut(first..)
+                                    .ok_or(DecodeErrors::FormatStatic("Invalid missing MCU geometry"))?
+                                    .fill(128);
+                            }
+                        }
+                    }
+                    break;
+                }
+            }
+
+            return self.check_stream_marker_after_mcu_width(stream, is_last_row, mcu_row);
+        }
+
         for j in start_col..scan_du_width {
             let native_fast_window = PROGRESSIVE && !self.baseline_corrupt
                 && self.restart_interval == 0 && stream.marker().is_none()
                 && self.native_fast_huffman_window(blocks_in_mcu)?;
             stream.begin_mcu();
             if !PROGRESSIVE && !self.dnl_image && stream.remaining_mcus_are_neutral() {
-                for &component in z_scans {
-                    let component = &mut self.components[component];
-                    if !component.needed {
-                        continue;
-                    }
-                    let first = j.checked_mul(component.horizontal_sample)
-                        .and_then(|column| column.checked_mul(8))
-                        .ok_or(DecodeErrors::FormatStatic("Missing MCU position overflow"))?;
-                    for row in component.raw_coeff.chunks_exact_mut(component.width_stride) {
-                        row.get_mut(first..).ok_or(DecodeErrors::FormatStatic("Invalid missing MCU geometry"))?.fill(128);
+                if context.scaled.is_none() {
+                    for &component in z_scans {
+                        let component = &mut self.components[component];
+                        if !component.needed {
+                            continue;
+                        }
+                        let first = j.checked_mul(component.horizontal_sample)
+                            .and_then(|column| column.checked_mul(8))
+                            .ok_or(DecodeErrors::FormatStatic("Missing MCU position overflow"))?;
+                        for row in component.raw_coeff.chunks_exact_mut(component.width_stride) {
+                            row.get_mut(first..)
+                                .ok_or(DecodeErrors::FormatStatic("Invalid missing MCU geometry"))?
+                                .fill(128);
+                        }
                     }
                 }
                 break;
@@ -1421,7 +1759,8 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
                                 // Sequential decoders do not clear coefficients
                                 // between repeated component scans. EOB leaves
                                 // previously transmitted AC coefficients intact.
-                                let previous = progressive[k].get(block_offset..block_offset + 64)
+                                let previous = progressive[k]
+                                    .get(block_offset..block_offset + 64)
                                     .ok_or(DecodeErrors::FormatStatic(
                                         "Invalid baseline block geometry"
                                     ))?;
@@ -1462,18 +1801,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
                         // See example in https://github.com/etemesi254/zune-image/issues/293
                         let Ok(len) = result else {
                             let err = result.err().unwrap();
-                            let moved_past_dnl = if let Some(position) = self.pending_dnl_stream_position {
-                                self.stream.position()? != position
-                            } else {
-                                false
-                            };
-                            if self.pending_dnl_height.is_some()
-                                && (moved_past_dnl || stream.marker().is_some() || stream.overread_by() > 0)
-                            {
-                                return Err(DecodeErrors::FormatStatic(
-                                    "Entropy data ended before the height declared by DNL"
-                                ));
-                            }
+                            self.check_pending_dnl_entropy(stream)?;
                             // Always propagate ExhaustedData for incremental
                             // decoding support — the caller can retry with more
                             // data.
@@ -1503,13 +1831,12 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
 
                             if PROGRESSIVE {
                                 progressive[k][block_offset..][..64].copy_from_slice(tmp);
-                                self.baseline_seen_components[k] = true;
+                                self.baseline_seen_components[k] |=
+                                    !stream.consumed_marker_padding() && !stream.consumed_past_end();
+                                continue;
                             }
                             if let Some(scaled) = context.scaled.as_deref_mut() {
                                 scaled.write_block(k, block_x, block_y, tmp)?;
-                                continue;
-                            }
-                            if PROGRESSIVE {
                                 continue;
                             }
 
@@ -1532,6 +1859,14 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
                                 self.idct_blocks_for_test += 1;
                             }
                             if len <= 1 {
+                                #[cfg(all(feature = "neon", target_arch = "aarch64"))]
+                                if use_neon {
+                                    // SAFETY: use_neon checks CPU support above.
+                                    unsafe {
+                                        crate::idct::neon::idct_neon_1x1(tmp, idct_pos, stride);
+                                    }
+                                    continue;
+                                }
                                 let coeff = ((tmp[0].wrapping_add(1028)) >> 3).clamp(0, 255) as i16;
                                 let row_val = [coeff; 8];
                                 assert!(stride >= 8 && stride <= idct_pos.len().saturating_sub(8) / 7);
@@ -1551,6 +1886,14 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
                                     }
                                     continue;
                                 }
+                                #[cfg(all(feature = "neon", target_arch = "aarch64"))]
+                                if use_neon {
+                                    // SAFETY: use_neon checks CPU support above.
+                                    unsafe {
+                                        crate::idct::neon::idct_neon_4x4(tmp, idct_pos, stride);
+                                    }
+                                    continue;
+                                }
                                 (self.idct_4x4_func)(tmp, idct_pos, stride);
                             } else {
                                 #[cfg(all(
@@ -1562,6 +1905,14 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
                                     unsafe {
                                         // ZRL can advance len without setting any AC coefficient.
                                         crate::idct::avx2::idct_avx2(tmp, idct_pos, stride);
+                                    }
+                                    continue;
+                                }
+                                #[cfg(all(feature = "neon", target_arch = "aarch64"))]
+                                if use_neon {
+                                    // SAFETY: use_neon checks CPU support above.
+                                    unsafe {
+                                        crate::idct::neon::idct_neon_nonzero(tmp, idct_pos, stride);
                                     }
                                     continue;
                                 }
@@ -1717,6 +2068,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
         if self.pending_dnl_height.is_some() {
             return self.handle_pending_dnl(mcu_row);
         }
+        let bits_left = stream.bits_left();
         if let Some(m) = stream.marker() {
             if *m == Marker::DNL && self.dnl_image {
                 self.check_cancelled()?;
@@ -1747,7 +2099,13 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
                     | Marker::COM
                     | Marker::APP(_)
             );
-            if (ends_scan || *m == Marker::EOI) && !is_last_row {
+            if !is_last_row
+                && if B::marker_ends_data() {
+                    ends_scan || *m == Marker::EOI
+                } else {
+                    ends_scan && bits_left > 0
+                }
+            {
                 return Ok(McuContinuation::Ok);
             }
             if *m == Marker::EOI {
@@ -1762,17 +2120,14 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
                 // https://github.com/google/libultrahdr
                 *stream.seen_eoi() = true;
             } else if let Marker::RST(_) = m {
-                // Lookahead may see RST before all MCUs of its interval are consumed.
+                // Read-ahead can latch RST while buffered MCUs still belong to
+                // this interval. Only reset the stream when the interval is due.
                 if self.todo == 0 {
                     self.handle_rst(stream)?;
                 }
             } else if let Marker::SOS = m {
-                self.parse_marker_inner(Marker::SOS)?;
-                self.invalidate_scan_checkpoint();
-                stream.marker().take();
-                stream.reset();
-                B::reset_arith_tables(&mut self.entropy_tables);
-                trace!("Found SOS marker");
+                // Left latched and unparsed: the caller decides whether another
+                // scan is valid before parsing its header.
                 return Ok(McuContinuation::AnotherSos);
             } else if matches!(
                 m,
@@ -1834,15 +2189,20 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
     /// # Arguments
     /// * `first_marker` - The first marker that was already detected (not yet parsed)
     /// * `stream` - The bitstream state
-    /// * `final_scan` - Preserve lenient completion when no further scan is expected
+    /// * `final_scan` - Every component has been decoded, so no further scan is
+    ///   expected: lenient completion is preserved, and a following SOS is not
+    ///   baseline data
     ///
     /// # Returns
-    /// * `Ok(true)` - Found SOS, ready to continue decoding
-    /// * `Ok(false)` - Found EOI, decoding complete
-    /// * `Err(_)` - Error (too many markers, unexpected marker in strict mode, etc.)
+    /// * `Ok(InterScanEnd::Sos)` - Found SOS, ready to continue decoding
+    /// * `Ok(InterScanEnd::Eoi)` - Found EOI (or stopped leniently), decoding complete
+    /// * `Ok(InterScanEnd::SosAfterCompleteScan)` - Found SOS when `final_scan`
+    ///   (lenient mode); the SOS is left unparsed
+    /// * `Err(_)` - Error (too many markers, unexpected marker in strict mode, an SOS
+    ///   after a complete scan in strict mode, etc.)
     fn advance_to_next_sos<B: BitStream>(
-        &mut self, first_marker: Marker, stream: &mut B, final_scan: bool
-    ) -> Result<bool, DecodeErrors> {
+        &mut self, first_marker: Marker, stream: &mut B, final_scan: bool,
+    ) -> Result<InterScanEnd, DecodeErrors> {
         // Limit iterations to prevent DoS from malicious files.
         const MAX_INTER_SCAN_MARKERS: usize = 64;
 
@@ -1865,7 +2225,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
                     Err(e) => {
                         if final_scan && e.is_recoverable_eof() && !self.scan_eof_is_error() {
                             self.reassemble_extended_xmp();
-                            return Ok(false);
+                            return Ok(InterScanEnd::Eoi);
                         }
                         if e.is_recoverable_eof() || matches!(e, DecodeErrors::Cancelled) {
                             if let Some((append_snapshot, header_snapshot)) = &inter_scan_snapshot {
@@ -1896,6 +2256,25 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
             let marker = restore_inter_scan_on_suspend!(self.get_baseline_marker(stream));
 
             match marker {
+                // Decided before parsing the SOS header: the image is already complete.
+                // The marker limit and the DNL rule still apply first.
+                Marker::SOS if final_scan => {
+                    if markers_seen > MAX_INTER_SCAN_MARKERS {
+                        return Err(DecodeErrors::FormatStatic(
+                            "Too many markers between scans (exceeded limit of 64)"
+                        ));
+                    }
+                    if self.dnl_image {
+                        return Err(DecodeErrors::FormatStatic(
+                            "JPEG with DNL cannot contain multiple scans"
+                        ));
+                    }
+                    if self.options.strict_mode() {
+                        return Err(DecodeErrors::FormatStatic(SOS_AFTER_COMPLETE_SCAN));
+                    }
+                    self.reassemble_extended_xmp();
+                    return Ok(InterScanEnd::SosAfterCompleteScan);
+                }
                 Marker::SOS => {
                     if markers_seen > MAX_INTER_SCAN_MARKERS {
                         return Err(DecodeErrors::FormatStatic(
@@ -1908,13 +2287,13 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
                     stream.reset();
                     B::reset_arith_tables(&mut self.entropy_tables);
                     trace!("Found SOS marker, continuing decode");
-                    return Ok(true);
+                    return Ok(InterScanEnd::Sos);
                 }
                 Marker::EOI => {
                     self.reassemble_extended_xmp();
                     *stream.seen_eoi() = true;
                     trace!("Found EOI marker");
-                    return Ok(false);
+                    return Ok(InterScanEnd::Eoi);
                 }
                 Marker::DAC
                 | Marker::DHT
@@ -1934,7 +2313,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
                         if !self.scan_eof_is_error() {
                             warn!("Stopping after unexpected final marker {other:?}");
                             self.reassemble_extended_xmp();
-                            return Ok(false);
+                            return Ok(InterScanEnd::Eoi);
                         }
                         if let Some((append_snapshot, header_snapshot)) = &inter_scan_snapshot {
                             append_snapshot.rollback(self);
@@ -2101,13 +2480,15 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
             if valid_rows == 0 {
                 continue;
             }
-            for row in component
-                .raw_coeff
-                .chunks_exact_mut(stride)
-                .take(valid_rows)
-            {
-                let edge = row[visible_width - 1];
-                row[visible_width..].fill(edge);
+            if visible_width < stride {
+                for row in component
+                    .raw_coeff
+                    .chunks_exact_mut(stride)
+                    .take(valid_rows)
+                {
+                    let edge = row[visible_width - 1];
+                    row[visible_width..].fill(edge);
+                }
             }
             for row in valid_rows..rows {
                 component
@@ -2163,6 +2544,270 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
             };
 
         let comps = &mut self.components[..];
+
+        #[cfg(all(feature = "neon", target_arch = "aarch64"))]
+        let out_cs = self.options.jpeg_get_out_colorspace();
+        #[cfg(all(feature = "neon", target_arch = "aarch64"))]
+        if self.is_interleaved
+            && self.options.use_neon()
+            && self.input_colorspace == ColorSpace::YCbCr
+            && matches!(
+                out_cs,
+                ColorSpace::RGBA | ColorSpace::BGRA | ColorSpace::RGB | ColorSpace::BGR
+            )
+            && comps.len() == 3
+            && width >= 16
+            && self.coeff == 1
+            && self.v_max == 2
+            && self.h_max == 1
+            && comps[0].sample_ratio == SampleRatios::None
+            && comps[1].sample_ratio == SampleRatios::V
+            && comps[2].sample_ratio == SampleRatios::V
+            && comps[0].width_stride == padded_width
+            && comps[1].width_stride == padded_width
+            && comps[2].width_stride == padded_width
+            && comps[0].raw_coeff.len() == 16 * padded_width
+            && comps[1].raw_coeff.len() == 8 * padded_width
+            && comps[2].raw_coeff.len() == 8 * padded_width
+        {
+            use crate::color_convert::neon64::ycbcr_h1v2_pair_neon;
+
+            macro_rules! emit_pair {
+                ($yt:expr, $yb:expr, $cbi:expr, $cbn:expr, $cbf:expr, $cri:expr, $crn:expr, $crf:expr) => {{
+                    let rem_bytes = pixels.len().saturating_sub(px);
+                    if rem_bytes >= output_stride {
+                        let has_second = rem_bytes >= output_stride * 2;
+                        let (row0, rest) = pixels[px..].split_at_mut(output_stride);
+                        let row1 = if has_second {
+                            Some(&mut rest[..row_bytes])
+                        } else {
+                            None
+                        };
+                        // SAFETY: AArch64 NEON is enabled and slice bounds are checked inside.
+                        unsafe {
+                            match out_cs {
+                                ColorSpace::BGRA => ycbcr_h1v2_pair_neon::<4, true>(
+                                    $yt, $yb, $cbi, $cbn, $cbf, $cri, $crn, $crf,
+                                    &mut row0[..row_bytes], row1, width
+                                ),
+                                ColorSpace::RGBA => ycbcr_h1v2_pair_neon::<4, false>(
+                                    $yt, $yb, $cbi, $cbn, $cbf, $cri, $crn, $crf,
+                                    &mut row0[..row_bytes], row1, width
+                                ),
+                                ColorSpace::BGR => ycbcr_h1v2_pair_neon::<3, true>(
+                                    $yt, $yb, $cbi, $cbn, $cbf, $cri, $crn, $crf,
+                                    &mut row0[..row_bytes], row1, width
+                                ),
+                                ColorSpace::RGB => ycbcr_h1v2_pair_neon::<3, false>(
+                                    $yt, $yb, $cbi, $cbn, $cbf, $cri, $crn, $crf,
+                                    &mut row0[..row_bytes], row1, width
+                                ),
+                                _ => unreachable!()
+                            }
+                        }
+                        px += if has_second { output_stride * 2 } else { output_stride };
+                    }
+                }};
+            }
+
+            if i > 0 {
+                let y_carry = &comps[0].first_row_upsample_dest;
+                emit_pair!(
+                    &y_carry[..padded_width],
+                    &y_carry[padded_width..2 * padded_width],
+                    &comps[1].row,
+                    &comps[1].row_up,
+                    &comps[1].raw_coeff[..padded_width],
+                    &comps[2].row,
+                    &comps[2].row_up,
+                    &comps[2].raw_coeff[..padded_width]
+                );
+            }
+
+            let is_last_mcu = i == mcu_height.saturating_sub(1);
+            let pair_count = if is_last_mcu { 8 } else { 7 };
+            for pos in 0..pair_count {
+                let yt = &comps[0].raw_coeff[(2 * pos) * padded_width..(2 * pos + 1) * padded_width];
+                let yb = &comps[0].raw_coeff[(2 * pos + 1) * padded_width..(2 * pos + 2) * padded_width];
+                let cbi = &comps[1].raw_coeff[pos * padded_width..(pos + 1) * padded_width];
+                let cbn = if pos == 0 {
+                    if i == 0 { cbi } else { &comps[1].row[..] }
+                } else {
+                    &comps[1].raw_coeff[(pos - 1) * padded_width..pos * padded_width]
+                };
+                let cbf = if pos == 7 {
+                    cbi
+                } else {
+                    &comps[1].raw_coeff[(pos + 1) * padded_width..(pos + 2) * padded_width]
+                };
+                let cri = &comps[2].raw_coeff[pos * padded_width..(pos + 1) * padded_width];
+                let crn = if pos == 0 {
+                    if i == 0 { cri } else { &comps[2].row[..] }
+                } else {
+                    &comps[2].raw_coeff[(pos - 1) * padded_width..pos * padded_width]
+                };
+                let crf = if pos == 7 {
+                    cri
+                } else {
+                    &comps[2].raw_coeff[(pos + 1) * padded_width..(pos + 2) * padded_width]
+                };
+                emit_pair!(yt, yb, cbi, cbn, cbf, cri, crn, crf);
+            }
+
+            if !is_last_mcu {
+                comps[0]
+                    .first_row_upsample_dest[..2 * padded_width]
+                    .copy_from_slice(&comps[0].raw_coeff[14 * padded_width..16 * padded_width]);
+                comps[1]
+                    .row_up
+                    .copy_from_slice(&comps[1].raw_coeff[6 * padded_width..7 * padded_width]);
+                comps[1]
+                    .row
+                    .copy_from_slice(&comps[1].raw_coeff[7 * padded_width..8 * padded_width]);
+                comps[2]
+                    .row_up
+                    .copy_from_slice(&comps[2].raw_coeff[6 * padded_width..7 * padded_width]);
+                comps[2]
+                    .row
+                    .copy_from_slice(&comps[2].raw_coeff[7 * padded_width..8 * padded_width]);
+            }
+
+            *pixels_written = px;
+            return Ok(());
+        }
+
+        #[cfg(all(feature = "neon", target_arch = "aarch64"))]
+        if self.is_interleaved
+            && self.options.use_neon()
+            && self.input_colorspace == ColorSpace::YCbCr
+            && matches!(
+                out_cs,
+                ColorSpace::RGBA | ColorSpace::BGRA | ColorSpace::RGB | ColorSpace::BGR
+            )
+            && comps.len() == 3
+            && width >= 32
+            && width == padded_width
+            && width % 16 == 0
+            && self.coeff == 1
+            && self.v_max == 2
+            && self.h_max == 2
+            && comps[0].sample_ratio == SampleRatios::None
+            && comps[1].sample_ratio == SampleRatios::HV
+            && comps[2].sample_ratio == SampleRatios::HV
+            && comps[0].width_stride == padded_width
+            && comps[1].width_stride == padded_width / 2
+            && comps[2].width_stride == padded_width / 2
+            && comps[0].raw_coeff.len() == 16 * padded_width
+            && comps[1].raw_coeff.len() == 8 * (padded_width / 2)
+            && comps[2].raw_coeff.len() == 8 * (padded_width / 2)
+        {
+            use crate::color_convert::neon64::ycbcr_h2v2_pair_neon;
+
+            let cw = padded_width / 2;
+
+            macro_rules! emit_hv_pair {
+                ($yt:expr, $yb:expr, $cbi:expr, $cbn:expr, $cbf:expr, $cri:expr, $crn:expr, $crf:expr) => {{
+                    let rem_bytes = pixels.len().saturating_sub(px);
+                    if rem_bytes >= output_stride {
+                        let has_second = rem_bytes >= output_stride * 2;
+                        let (row0, rest) = pixels[px..].split_at_mut(output_stride);
+                        let row1 = if has_second {
+                            Some(&mut rest[..row_bytes])
+                        } else {
+                            None
+                        };
+                        // SAFETY: AArch64 NEON is enabled and slice bounds are checked inside.
+                        unsafe {
+                            match out_cs {
+                                ColorSpace::BGRA => ycbcr_h2v2_pair_neon::<4, true>(
+                                    $yt, $yb, $cbi, $cbn, $cbf, $cri, $crn, $crf,
+                                    &mut row0[..row_bytes], row1, width
+                                ),
+                                ColorSpace::RGBA => ycbcr_h2v2_pair_neon::<4, false>(
+                                    $yt, $yb, $cbi, $cbn, $cbf, $cri, $crn, $crf,
+                                    &mut row0[..row_bytes], row1, width
+                                ),
+                                ColorSpace::BGR => ycbcr_h2v2_pair_neon::<3, true>(
+                                    $yt, $yb, $cbi, $cbn, $cbf, $cri, $crn, $crf,
+                                    &mut row0[..row_bytes], row1, width
+                                ),
+                                ColorSpace::RGB => ycbcr_h2v2_pair_neon::<3, false>(
+                                    $yt, $yb, $cbi, $cbn, $cbf, $cri, $crn, $crf,
+                                    &mut row0[..row_bytes], row1, width
+                                ),
+                                _ => unreachable!()
+                            }
+                        }
+                        px += if has_second { output_stride * 2 } else { output_stride };
+                    }
+                }};
+            }
+
+            if i > 0 {
+                let y_carry = &comps[0].first_row_upsample_dest;
+                emit_hv_pair!(
+                    &y_carry[..padded_width],
+                    &y_carry[padded_width..2 * padded_width],
+                    &comps[1].row,
+                    &comps[1].row_up,
+                    &comps[1].raw_coeff[..cw],
+                    &comps[2].row,
+                    &comps[2].row_up,
+                    &comps[2].raw_coeff[..cw]
+                );
+            }
+
+            let is_last_mcu = i == mcu_height.saturating_sub(1);
+            let pair_count = if is_last_mcu { 8 } else { 7 };
+            for pos in 0..pair_count {
+                let yt = &comps[0].raw_coeff[(2 * pos) * padded_width..(2 * pos + 1) * padded_width];
+                let yb = &comps[0].raw_coeff[(2 * pos + 1) * padded_width..(2 * pos + 2) * padded_width];
+                let cbi = &comps[1].raw_coeff[pos * cw..(pos + 1) * cw];
+                let cbn = if pos == 0 {
+                    if i == 0 { cbi } else { &comps[1].row[..] }
+                } else {
+                    &comps[1].raw_coeff[(pos - 1) * cw..pos * cw]
+                };
+                let cbf = if pos == 7 {
+                    cbi
+                } else {
+                    &comps[1].raw_coeff[(pos + 1) * cw..(pos + 2) * cw]
+                };
+                let cri = &comps[2].raw_coeff[pos * cw..(pos + 1) * cw];
+                let crn = if pos == 0 {
+                    if i == 0 { cri } else { &comps[2].row[..] }
+                } else {
+                    &comps[2].raw_coeff[(pos - 1) * cw..pos * cw]
+                };
+                let crf = if pos == 7 {
+                    cri
+                } else {
+                    &comps[2].raw_coeff[(pos + 1) * cw..(pos + 2) * cw]
+                };
+                emit_hv_pair!(yt, yb, cbi, cbn, cbf, cri, crn, crf);
+            }
+
+            if !is_last_mcu {
+                comps[0]
+                    .first_row_upsample_dest[..2 * padded_width]
+                    .copy_from_slice(&comps[0].raw_coeff[14 * padded_width..16 * padded_width]);
+                comps[1]
+                    .row_up
+                    .copy_from_slice(&comps[1].raw_coeff[6 * cw..7 * cw]);
+                comps[1]
+                    .row
+                    .copy_from_slice(&comps[1].raw_coeff[7 * cw..8 * cw]);
+                comps[2]
+                    .row_up
+                    .copy_from_slice(&comps[2].raw_coeff[6 * cw..7 * cw]);
+                comps[2]
+                    .row
+                    .copy_from_slice(&comps[2].raw_coeff[7 * cw..8 * cw]);
+            }
+
+            *pixels_written = px;
+            return Ok(());
+        }
 
         if self.is_interleaved && self.options.jpeg_get_out_colorspace() != ColorSpace::Luma {
             for comp in comps.iter_mut() {
@@ -2276,8 +2921,23 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
     }
 }
 
+const SOS_AFTER_COMPLETE_SCAN: &str = "SOS after a baseline scan that already had all components";
+
+/// Where [`JpegDecoder::advance_to_next_sos`] stopped.
+enum InterScanEnd {
+    /// An SOS was parsed; decode the next scan.
+    Sos,
+    /// EOI was reached, or decoding stopped leniently with the image complete.
+    Eoi,
+    /// An SOS follows a scan that already had every component. It was not
+    /// parsed (lenient mode only; strict mode returns an error).
+    SosAfterCompleteScan
+}
+
 enum McuContinuation {
     Ok,
+    /// An SOS marker follows the entropy-coded data. It is still latched in the
+    /// bitstream and its header has not been parsed.
     AnotherSos,
     /// Found an inter-scan marker (DHT/DQT/DRI/COM/APP) that needs handling.
     /// The caller should parse it and scan for the next SOS.

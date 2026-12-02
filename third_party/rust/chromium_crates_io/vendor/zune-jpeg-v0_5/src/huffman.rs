@@ -15,7 +15,7 @@ use alloc::string::ToString;
 use crate::errors::DecodeErrors;
 
 /// Determines how many bits of lookahead we have for our bitstream decoder.
-pub const HUFF_LOOKAHEAD: u8 = 9;
+pub const HUFF_LOOKAHEAD: u8 = 10;
 
 /// A struct which contains necessary tables for decoding a JPEG
 /// huffman encoded bitstream
@@ -238,8 +238,8 @@ impl HuffmanTable {
 
                     if mag_bits != 0 && (len + mag_bits) <= i16::from(HUFF_LOOKAHEAD) {
                         // magnitude code followed by receive_extend code
-                        let mut k = (((i as i16) << len) & ((1 << HUFF_LOOKAHEAD) - 1))
-                            >> (i16::from(HUFF_LOOKAHEAD) - mag_bits);
+                        let mut k = ((((i as u16) << (len as u8)) & ((1_u16 << HUFF_LOOKAHEAD) - 1))
+                            >> (HUFF_LOOKAHEAD - (mag_bits as u8))) as i16;
                         let m = 1 << (mag_bits - 1);
 
                         if k < m {

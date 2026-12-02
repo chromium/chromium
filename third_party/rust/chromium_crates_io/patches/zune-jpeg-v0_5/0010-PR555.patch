@@ -1,0 +1,3776 @@
+From 669224e7d284edc74a4aef5c1b4aafc7f4436612 Mon Sep 17 00:00:00 2001
+From: Sergio Gonzalez Martin <sergiog@microsoft.com>
+Date: Wed, 2 Dec 2026 13:30:00 +0000
+Subject: [PATCH] [rust jpeg] Optimize AArch64 NEON pipeline, Huffman refill, and baseline MCU loop (PR555)
+
+Backport Rust-source changes from zune-image PR555:
+https://github.com/etemesi254/zune-image/pull/555
+Upstream head: 669224e7d284edc74a4aef5c1b4aafc7f4436612
+Upstream base: 220ce39f55734ff765d248dc810d924ea3045395
+
+Adapted onto the preceding open PR stack to preserve PR525/PR526 AVX2
+row conversion and IDCT dispatch alongside NEON row/fused/IDCT paths,
+and to preserve PR518 malformed baseline Huffman recovery in the flat
+MCU loop and slow Huffman fallback.
+---
+ .../vendor/zune-jpeg-v0_5/src/bitstream.rs         | 544 ++++++++++++--
+ .../vendor/zune-jpeg-v0_5/src/color_convert.rs     | 150 +++-
+ .../zune-jpeg-v0_5/src/color_convert/neon64.rs     | 670 ++++++++++++++++--
+ .../vendor/zune-jpeg-v0_5/src/decoder.rs           |   4 +-
+ .../vendor/zune-jpeg-v0_5/src/headers.rs           |   1 +
+ .../vendor/zune-jpeg-v0_5/src/huffman.rs           |   6 +-
+ .../vendor/zune-jpeg-v0_5/src/idct.rs              |  17 +-
+ .../vendor/zune-jpeg-v0_5/src/idct/neon.rs         | 782 +++++++++++++++++----
+ .../vendor/zune-jpeg-v0_5/src/mcu.rs               | 566 ++++++++++++++-
+ .../vendor/zune-jpeg-v0_5/src/misc.rs              |  28 +-
+ .../vendor/zune-jpeg-v0_5/src/unsafe_utils_neon.rs |   2 +
+ .../vendor/zune-jpeg-v0_5/src/upsampler/neon.rs    | 419 ++++++++---
+ .../vendor/zune-jpeg-v0_5/src/worker.rs            |   7 +-
+ 13 files changed, 2773 insertions(+), 423 deletions(-)
+
+diff --git a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/bitstream.rs b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/bitstream.rs
+index a681e2c..1de3540 100644
+--- a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/bitstream.rs
++++ b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/bitstream.rs
+@@ -48,6 +48,7 @@
+ //! Knock yourself out.
+ use alloc::format;
+ use alloc::string::ToString;
++use alloc::sync::Arc;
+ 
+ use zune_core::bytestream::{ZByteReaderTrait, ZReader};
+ use zune_core::log::warn;
+@@ -204,6 +205,36 @@ pub(crate) trait BitStream {
+     where
+         T: ZByteReaderTrait;
+ 
++    /// Fast register-return MCU block decode.
++    ///
++    /// Returns `>= 0` (the decoded ZigZag length) on fast-path completion, `-1` to
++    /// fall back to `decode_mcu_block`, or `<= -2` to resume AC decoding via
++    /// `decode_mcu_block_resume_ac`.
++    #[allow(clippy::too_many_arguments)]
++    #[inline(always)]
++    fn decode_mcu_block_fast<T>(
++        &mut self, _reader: &mut ZReader<T>, _dc_table: &mut Self::DCEntropyTable,
++        _ac_table: &mut Self::ACEntropyTable, _qt_table: &[i32; DCT_BLOCK],
++        _block: &mut [i32; 64], _dc_prediction: &mut i32, _last_dc_diff: &mut i32
++    ) -> i32
++    where
++        T: ZByteReaderTrait
++    {
++        -1
++    }
++
++    #[cold]
++    #[inline(never)]
++    fn decode_mcu_block_resume_ac<T>(
++        &mut self, _reader: &mut ZReader<T>, _ac_table: &mut Self::ACEntropyTable,
++        _qt_table: &[i32; DCT_BLOCK], _block: &mut [i32; 64], _code: i32
++    ) -> Result<u16, DecodeErrors>
++    where
++        T: ZByteReaderTrait
++    {
++        unreachable!("decode_mcu_block_resume_ac called when decode_mcu_block_fast returned -1")
++    }
++
+     fn discard_mcu_block<T>(
+         &mut self, reader: &mut ZReader<T>, dc_table: &mut Self::DCEntropyTable,
+         ac_table: &mut Self::ACEntropyTable, last_dc_diff: &mut i32
+@@ -390,7 +421,11 @@ impl BitStreamHuffman {
+         //debug_assert!(self.bits_left >= n);
+         //self.bits_left -= n;
+         self.bits_left = self.bits_left.saturating_sub(n);
+-        self.aligned_buffer <<= n;
++        self.aligned_buffer = if self.bits_left == 0 {
++            0
++        } else {
++            self.aligned_buffer << n
++        };
+     }
+ 
+     /// Read `n_bits` from the buffer  and discard them
+@@ -401,10 +436,15 @@ impl BitStreamHuffman {
+             self.fill_marker_zeros();
+         }
+         self.consume_marker_bits(n_bits);
+-        let mask = (1_u64 << n_bits) - 1;
+-
+-        self.aligned_buffer = self.aligned_buffer.rotate_left(u32::from(n_bits));
+-        let bits = (self.aligned_buffer & mask) as i32;
++        if n_bits == 0 {
++            return 0;
++        }
++        let bits = (self.aligned_buffer >> (64 - n_bits)) as i32;
++        self.aligned_buffer = if n_bits >= 64 {
++            0
++        } else {
++            self.aligned_buffer << n_bits
++        };
+         let (left, exhausted) = self.bits_left.overflowing_sub(n_bits);
+         self.bits_left = if exhausted { 0 } else { left };
+         self.exhausted |= exhausted;
+@@ -438,6 +478,116 @@ impl BitStreamHuffman {
+         Ok(position)
+     }
+ 
++    #[cold]
++    #[inline(never)]
++    fn refill_slow_from_fast<T: ZByteReaderTrait>(
++        &mut self, reader: &mut ZReader<T>, rewind_bytes: usize
++    ) -> Result<bool, DecodeErrors> {
++        if rewind_bytes != 0 {
++            reader.rewind(rewind_bytes)?;
++        }
++        for _ in 0..4 {
++            if !self.refill_byte::<T, false>(reader)? {
++                return Ok(false);
++            }
++        }
++        self.aligned_buffer = if self.bits_left == 0 {
++            0
++        } else {
++            self.buffer << (64 - self.bits_left)
++        };
++        Ok(self.marker.is_none()
++            && !self.seen_eoi
++            && self.overread_by == 0
++            && self.marker_bits.is_none()
++            && self.bits_left >= 32)
++    }
++
++    #[cold]
++    #[inline(never)]
++    #[allow(
++        clippy::many_single_char_names,
++        clippy::cast_possible_truncation,
++        clippy::cast_sign_loss
++    )]
++    fn decode_mcu_block_slow<T: ZByteReaderTrait>(
++        &mut self, reader: &mut ZReader<T>, dc_table: &HuffmanTable,
++        ac_table: &HuffmanTable, qt_table: &[i32; DCT_BLOCK], block: &mut [i32; 64],
++        dc_prediction: &mut i32
++    ) -> Result<u16, DecodeErrors> {
++        if self.skip_mcu {
++            return Ok(0);
++        }
++        if self.strict && self.bits_left < 1 && self.marker.is_some() {
++            return Err(DecodeErrors::Format(
++                "No more bytes left in stream before marker".to_string()
++            ));
++        }
++        self.decode_dc(reader, dc_table, dc_prediction)?;
++        block[0] = dc_prediction.wrapping_mul(qt_table[0]);
++        self.decode_mcu_block_slow_ac(reader, ac_table, qt_table, block, 1, false)
++    }
++
++    #[cold]
++    #[inline(never)]
++    #[allow(
++        clippy::many_single_char_names,
++        clippy::cast_possible_truncation,
++        clippy::cast_sign_loss
++    )]
++    fn decode_mcu_block_slow_ac<T: ZByteReaderTrait>(
++        &mut self, reader: &mut ZReader<T>, ac_table: &HuffmanTable,
++        qt_table: &[i32; DCT_BLOCK], block: &mut [i32; 64], mut pos: usize,
++        mut skip_first_refill: bool
++    ) -> Result<u16, DecodeErrors> {
++        let ac_lookup = ac_table.ac_lookup.as_ref().unwrap();
++        let (mut symbol, mut r, mut fast_ac);
++        let mut last_nz = pos;
++        while pos < 64 {
++            if skip_first_refill {
++                skip_first_refill = false;
++            } else {
++                self.refill(reader)?;
++            }
++            symbol = self.peek_bits::<HUFF_LOOKAHEAD>();
++            fast_ac = ac_lookup[symbol as usize];
++            symbol = ac_table.lookup[symbol as usize];
++
++            if fast_ac != 0 {
++                pos += ((fast_ac >> 4) & 15) as usize;
++                let t_pos = UN_ZIGZAG[self.ac_position(pos)?] & 63;
++
++                block[t_pos] = i32::from(fast_ac >> 8).wrapping_mul(qt_table[t_pos]);
++                self.drop_bits((fast_ac & 15) as u8);
++                pos += 1;
++                last_nz = pos;
++            } else {
++                decode_huff!(self, symbol, ac_table);
++
++                r = symbol >> 4;
++                symbol &= 15;
++
++                if symbol != 0 {
++                    pos += r as usize;
++                    r = self.get_bits(symbol as u8);
++                    symbol = huff_extend(r, symbol);
++                    let t_pos = UN_ZIGZAG[self.ac_position(pos)?] & 63;
++
++                    block[t_pos] = symbol.wrapping_mul(qt_table[t_pos]);
++
++                    pos += 1;
++                    last_nz = pos;
++                } else if r != 15 {
++                    return self.finish_block(last_nz as u16);
++                } else {
++                    pos += 16;
++                }
++            }
++        }
++
++        self.finish_block(last_nz.min(64) as u16)
++    }
++
+     /// Decode the DC coefficient in a MCU block.
+     ///
+     /// The decoded coefficient is written to `dc_prediction`
+@@ -640,8 +790,8 @@ impl BitStreamHuffman {
+ 
+ impl BitStream for BitStreamHuffman {
+     type State = HuffmanBitstreamState;
+-    type DCEntropyTable = HuffmanTable;
+-    type ACEntropyTable = HuffmanTable;
++    type DCEntropyTable = Arc<HuffmanTable>;
++    type ACEntropyTable = Arc<HuffmanTable>;
+ 
+     #[inline(always)]
+     fn get_dc_table(
+@@ -960,94 +1110,354 @@ impl BitStream for BitStreamHuffman {
+                 }
+             }
+             // Construct an MSB buffer whose top bits are the bitstream we are currently holding.
+-            self.aligned_buffer = self.buffer << (64 - self.bits_left);
++            self.aligned_buffer = if self.bits_left == 0 {
++                0
++            } else {
++                self.buffer << (64 - self.bits_left)
++            };
+         }
+         return Ok(true);
+     }
+ 
+-    /// Decode a Minimum Code Unit(MCU) as quickly as possible
+-    ///
+-    /// # Arguments
+-    /// - reader: The bitstream from where we read more bits.
+-    /// - dc_table: The Huffman table used to decode the DC coefficient
+-    /// - ac_table: The Huffman table used to decode AC values
+-    /// - block: A memory region where we will write out the decoded values
+-    /// - DC prediction: Last DC value for this component
+-    ///
+     #[allow(
+         clippy::many_single_char_names,
+         clippy::cast_possible_truncation,
+         clippy::cast_sign_loss
+     )]
+     #[inline(never)]
+-    fn decode_mcu_block<T>(
+-        &mut self, reader: &mut ZReader<T>, dc_table: &mut HuffmanTable,
+-        ac_table: &mut HuffmanTable, qt_table: &[i32; DCT_BLOCK], block: &mut [i32; 64],
++    fn decode_mcu_block_fast<T>(
++        &mut self, reader: &mut ZReader<T>, dc_table: &mut Arc<HuffmanTable>,
++        ac_table: &mut Arc<HuffmanTable>, qt_table: &[i32; DCT_BLOCK], block: &mut [i32; 64],
+         dc_prediction: &mut i32, _last_dc_diff: &mut i32
+-    ) -> Result<u16, DecodeErrors>
++    ) -> i32
+     where
+         T: ZByteReaderTrait
+     {
+-        // Get fast AC table as a reference before we enter the hot path
+-        let ac_lookup = ac_table.ac_lookup.as_ref().unwrap();
++        if self.skip_mcu
++            || self.marker.is_some()
++            || self.seen_eoi
++            || self.overread_by > 0
++            || self.marker_bits.is_some()
++        {
++            return -1;
++        }
+ 
+-        let (mut symbol, mut r, mut fast_ac);
+-        // Decode AC coefficients
+-        let mut pos: usize = 1;
+-        if self.skip_mcu {
+-            return Ok(0);
++        let Some(ac_lookup) = ac_table.ac_lookup.as_ref() else {
++            return -1;
++        };
++        let strict = self.strict;
++
++        let mut aligned_buffer = self.aligned_buffer;
++        let mut bits_left = self.bits_left;
++
++        macro_rules! sync_to_self {
++            () => {
++                self.aligned_buffer = aligned_buffer;
++                self.bits_left = bits_left;
++                self.buffer = if bits_left == 0 {
++                    0
++                } else {
++                    aligned_buffer >> (64 - bits_left)
++                };
++            };
+         }
+-        if self.strict && self.bits_left < 1 && self.marker.is_some() {
+-            return Err(DecodeErrors::Format(
+-                "No more bytes left in stream before marker".to_string()
+-            ));
++
++        macro_rules! refill_32_dc {
++            () => {
++                if let Ok(bytes) = reader.read_fixed_bytes_or_error::<4>() {
++                    let msb_buf = u32::from_be_bytes(bytes);
++                    if !has_byte(msb_buf, 255) {
++                        aligned_buffer |= u64::from(msb_buf) << (32 - bits_left);
++                        bits_left += 32;
++                    } else {
++                        let _ = reader.rewind(4);
++                        sync_to_self!();
++                        return -1;
++                    }
++                } else {
++                    sync_to_self!();
++                    return -1;
++                }
++            };
+         }
+-        // decode DC, dc prediction will contain the value
+-        self.decode_dc(reader, dc_table, dc_prediction)?;
+ 
+-        // set dc to be the dc prediction.
++        macro_rules! refill_48_dc {
++            () => {
++                if let Ok(bytes) = reader.read_fixed_bytes_or_error::<6>() {
++                    let v = u64::from_be_bytes([
++                        0, 0, bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5]
++                    ]);
++                    let x = v ^ 0x0000_FFFF_FFFF_FFFF;
++                    if ((x.wrapping_sub(0x0000_0101_0101_0101)) & !x & 0x0000_8080_8080_8080) == 0 {
++                        aligned_buffer |= v << (16 - bits_left);
++                        bits_left += 48;
++                    } else {
++                        let _ = reader.rewind(6);
++                        sync_to_self!();
++                        return -1;
++                    }
++                } else {
++                    refill_32_dc!();
++                }
++            };
++        }
++
++        macro_rules! refill_32 {
++            ($pos:expr) => {
++                if let Ok(bytes) = reader.read_fixed_bytes_or_error::<4>() {
++                    let msb_buf = u32::from_be_bytes(bytes);
++                    if !has_byte(msb_buf, 255) {
++                        aligned_buffer |= u64::from(msb_buf) << (32 - bits_left);
++                        bits_left += 32;
++                    } else {
++                        sync_to_self!();
++                        match self.refill_slow_from_fast(reader, 4) {
++                            Ok(true) => {
++                                aligned_buffer = self.aligned_buffer;
++                                bits_left = self.bits_left;
++                            }
++                            Ok(false) => return -(($pos as i32) + 2),
++                            Err(_) => return -101,
++                        }
++                    }
++                } else {
++                    sync_to_self!();
++                    return -(($pos as i32) + 200);
++                }
++            };
++        }
++
++        // Refill 6 bytes (48 bits) whenever bits_left < 16 (cuts refills by 33%).
++        macro_rules! refill_48 {
++            ($pos:expr) => {
++                if let Ok(bytes) = reader.read_fixed_bytes_or_error::<6>() {
++                    let v = u64::from_be_bytes([
++                        0, 0, bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5]
++                    ]);
++                    let x = v ^ 0x0000_FFFF_FFFF_FFFF;
++                    if ((x.wrapping_sub(0x0000_0101_0101_0101)) & !x & 0x0000_8080_8080_8080) == 0 {
++                        aligned_buffer |= v << (16 - bits_left);
++                        bits_left += 48;
++                    } else {
++                        sync_to_self!();
++                        match self.refill_slow_from_fast(reader, 6) {
++                            Ok(true) => {
++                                aligned_buffer = self.aligned_buffer;
++                                bits_left = self.bits_left;
++                            }
++                            Ok(false) => return -(($pos as i32) + 2),
++                            Err(_) => return -101,
++                        }
++                    }
++                } else {
++                    refill_32!($pos);
++                }
++            };
++        }
++
++        // Decode DC (needs up to 16 + 15 = 31 bits).
++        if bits_left < 16 {
++            refill_48_dc!();
++        } else if bits_left < 32 {
++            refill_32_dc!();
++        }
++
++        let dc_idx = (aligned_buffer >> (64 - HUFF_LOOKAHEAD)) as usize;
++        let dc_entry = dc_table.lookup[dc_idx];
++        let mut dc_len = dc_entry >> HUFF_LOOKAHEAD;
++        let mut dc_sym = dc_entry & ((1 << HUFF_LOOKAHEAD) - 1);
++        if dc_len > i32::from(HUFF_LOOKAHEAD) {
++            let peek16 = (aligned_buffer >> 48) as i32;
++            while dc_len < 17 {
++                if peek16 < dc_table.maxcode[dc_len as usize] {
++                    break;
++                }
++                dc_len += 1;
++            }
++            if dc_len == 17 {
++                sync_to_self!();
++                return -1;
++            }
++            dc_sym = i32::from(
++                dc_table.values
++                    [(((peek16 >> (16 - dc_len)) + dc_table.offset[dc_len as usize]) & 0xFF) as usize]
++            );
++        }
++        if dc_sym > 15 {
++            sync_to_self!();
++            return -1;
++        }
++        aligned_buffer <<= dc_len as u8;
++        bits_left -= dc_len as u8;
++
++        if dc_sym != 0 {
++            let s = dc_sym as u8;
++            let val = (aligned_buffer >> (64 - s)) as i32;
++            let sign_mask = (aligned_buffer as i64) >> 63;
++            aligned_buffer <<= s;
++            bits_left -= s;
++            dc_sym = val + ((!sign_mask) as i32 & ((-1_i32 << s) + 1));
++        }
++        let saved_dc_pred = *dc_prediction;
++        *dc_prediction = saved_dc_pred.wrapping_add(dc_sym);
+         block[0] = dc_prediction.wrapping_mul(qt_table[0]);
+ 
++        // Decode AC coefficients.
++        // Fast-AC needs at most HUFF_LOOKAHEAD (10) bits, so only refill when bits_left < 16.
++        let mut pos: usize = 1;
++        let mut last_nz: usize = 1;
+         while pos < 64 {
+-            if self.bits_left < 32 {
+-                self.refill(reader)?;
++            if bits_left < 16 {
++                refill_48!(pos);
+             }
+-            symbol = self.peek_bits::<HUFF_LOOKAHEAD>();
+-            fast_ac = ac_lookup[symbol as usize];
+ 
+-            if fast_ac != 0 {
+-                //  FAST AC path
+-                pos += ((fast_ac >> 4) & 15) as usize; // run
+-                let t_pos = UN_ZIGZAG[self.ac_position(pos)?] & 63;
++            let idx = (aligned_buffer >> (64 - HUFF_LOOKAHEAD)) as usize;
++            let fast_ac = ac_lookup[idx];
+ 
+-                block[t_pos] = i32::from(fast_ac >> 8).wrapping_mul(qt_table[t_pos]); // Value
+-                self.drop_bits((fast_ac & 15) as u8);
++            if fast_ac != 0 {
++                let drop_n = (fast_ac & 15) as u8;
++                aligned_buffer <<= drop_n;
++                bits_left -= drop_n;
++                pos += ((fast_ac >> 4) & 15) as usize;
++                if strict && pos > 63 {
++                    sync_to_self!();
++                    return -100;
++                }
++                let t_pos = UN_ZIGZAG[pos] & 63;
++                block[t_pos] = i32::from(fast_ac >> 8).wrapping_mul(qt_table[t_pos]);
+                 pos += 1;
++                last_nz = pos;
+             } else {
+-                symbol = ac_table.lookup[symbol as usize];
+-                decode_huff!(self, symbol, ac_table);
+-
+-                r = symbol >> 4;
+-                symbol &= 15;
+-
+-                if symbol != 0 {
++                if bits_left < 32 {
++                    refill_32!(pos);
++                }
++                let idx = (aligned_buffer >> (64 - HUFF_LOOKAHEAD)) as usize;
++                let entry = ac_table.lookup[idx];
++                let mut code_length = entry >> HUFF_LOOKAHEAD;
++                let mut symbol = entry & ((1 << HUFF_LOOKAHEAD) - 1);
++                if code_length > i32::from(HUFF_LOOKAHEAD) {
++                    let peek16 = (aligned_buffer >> 48) as i32;
++                    while code_length < 17 {
++                        if peek16 < ac_table.maxcode[code_length as usize] {
++                            break;
++                        }
++                        code_length += 1;
++                    }
++                    if code_length == 17 {
++                        sync_to_self!();
++                        return -((pos as i32) + 200);
++                    }
++                    symbol = i32::from(
++                        ac_table.values[(((peek16 >> (16 - code_length))
++                            + ac_table.offset[code_length as usize])
++                            & 0xFF) as usize]
++                    );
++                }
++                aligned_buffer <<= code_length as u8;
++                bits_left -= code_length as u8;
++
++                let r = symbol >> 4;
++                let s = symbol & 15;
++
++                if s != 0 {
++                    let s_u8 = s as u8;
++                    let val = (aligned_buffer >> (64 - s_u8)) as i32;
++                    let sign_mask = (aligned_buffer as i64) >> 63;
++                    aligned_buffer <<= s_u8;
++                    bits_left -= s_u8;
+                     pos += r as usize;
+-                    r = self.get_bits(symbol as u8);
+-                    symbol = huff_extend(r, symbol);
+-                    let t_pos = UN_ZIGZAG[self.ac_position(pos)?] & 63;
+-
+-                    block[t_pos] = symbol.wrapping_mul(qt_table[t_pos]);
+-
++                    if strict && pos > 63 {
++                        sync_to_self!();
++                        return -100;
++                    }
++                    let coeff = val + ((!sign_mask) as i32 & ((-1_i32 << s_u8) + 1));
++                    let t_pos = UN_ZIGZAG[pos] & 63;
++                    block[t_pos] = coeff.wrapping_mul(qt_table[t_pos]);
+                     pos += 1;
++                    last_nz = pos;
+                 } else if r != 15 {
+-                    return self.finish_block(pos as u16);
++                    sync_to_self!();
++                    return last_nz as i32;
+                 } else {
+                     pos += 16;
+                 }
+             }
+         }
+ 
+-        return self.finish_block(64);
++        sync_to_self!();
++        last_nz.min(64) as i32
++    }
++
++    #[cold]
++    #[inline(never)]
++    fn decode_mcu_block_resume_ac<T>(
++        &mut self, reader: &mut ZReader<T>, ac_table: &mut Arc<HuffmanTable>,
++        qt_table: &[i32; DCT_BLOCK], block: &mut [i32; 64], code: i32
++    ) -> Result<u16, DecodeErrors>
++    where
++        T: ZByteReaderTrait
++    {
++        if code == -100 {
++            return Err(DecodeErrors::FormatStatic(
++                "AC coefficient run past the end of the block"
++            ));
++        }
++        if code == -101 {
++            return Err(DecodeErrors::Format(
++                "Unknown marker in bit stream".to_string()
++            ));
++        }
++        if code <= -200 {
++            let resume_pos = ((-code) - 200) as usize;
++            return self.decode_mcu_block_slow_ac(reader, ac_table, qt_table, block, resume_pos, false);
++        }
++        let resume_pos = ((-code) - 2) as usize;
++        self.decode_mcu_block_slow_ac(reader, ac_table, qt_table, block, resume_pos, true)
++    }
++
++    /// Decode a Minimum Code Unit(MCU) as quickly as possible
++    ///
++    /// # Arguments
++    /// - reader: The bitstream from where we read more bits.
++    /// - dc_table: The Huffman table used to decode the DC coefficient
++    /// - ac_table: The Huffman table used to decode AC values
++    /// - block: A memory region where we will write out the decoded values
++    /// - DC prediction: Last DC value for this component
++    ///
++    #[allow(
++        clippy::many_single_char_names,
++        clippy::cast_possible_truncation,
++        clippy::cast_sign_loss
++    )]
++    #[cold]
++    #[inline(never)]
++    fn decode_mcu_block<T>(
++        &mut self, reader: &mut ZReader<T>, dc_table: &mut Arc<HuffmanTable>,
++        ac_table: &mut Arc<HuffmanTable>, qt_table: &[i32; DCT_BLOCK], block: &mut [i32; 64],
++        dc_prediction: &mut i32, last_dc_diff: &mut i32
++    ) -> Result<u16, DecodeErrors>
++    where
++        T: ZByteReaderTrait
++    {
++        if self.skip_mcu {
++            return Ok(0);
++        }
++        let fast = self.decode_mcu_block_fast(
++            reader,
++            dc_table,
++            ac_table,
++            qt_table,
++            block,
++            dc_prediction,
++            last_dc_diff
++        );
++        if fast >= 0 {
++            return Ok(fast as u16);
++        }
++        if fast <= -2 {
++            return self.decode_mcu_block_resume_ac(reader, ac_table, qt_table, block, fast);
++        }
++        self.decode_mcu_block_slow(reader, dc_table, ac_table, qt_table, block, dc_prediction)
+     }
+ 
+     /// Advance the bitstream over a block but ignore the data contained.
+@@ -1055,8 +1465,8 @@ impl BitStream for BitStreamHuffman {
+     /// This updates DC prediction but we never dequantize and we never do any Zig-Zag translation
+     /// either. Still returns the index of the last component read.
+     fn discard_mcu_block<T>(
+-        &mut self, reader: &mut ZReader<T>, dc_table: &mut HuffmanTable,
+-        ac_table: &mut HuffmanTable, _last_dc_diff: &mut i32
++        &mut self, reader: &mut ZReader<T>, dc_table: &mut Arc<HuffmanTable>,
++        ac_table: &mut Arc<HuffmanTable>, _last_dc_diff: &mut i32
+     ) -> Result<u16, DecodeErrors>
+     where
+         T: ZByteReaderTrait
+@@ -1114,7 +1524,7 @@ impl BitStream for BitStreamHuffman {
+     #[allow(clippy::cast_possible_truncation)]
+     #[inline]
+     fn decode_prog_dc_first<T>(
+-        &mut self, reader: &mut ZReader<T>, dc_table: &mut HuffmanTable, block: &mut i16,
++        &mut self, reader: &mut ZReader<T>, dc_table: &mut Arc<HuffmanTable>, block: &mut i16,
+         dc_prediction: &mut i32, _last_dc_diff: &mut i32, suspend_at_eof: bool
+     ) -> Result<(), DecodeErrors>
+     where
+@@ -1156,7 +1566,7 @@ impl BitStream for BitStreamHuffman {
+     }
+ 
+     fn decode_mcu_ac_first<T>(
+-        &mut self, reader: &mut ZReader<T>, ac_table: &mut HuffmanTable, block: &mut [i16; 64]
++        &mut self, reader: &mut ZReader<T>, ac_table: &mut Arc<HuffmanTable>, block: &mut [i16; 64]
+     ) -> Result<bool, DecodeErrors>
+     where
+         T: ZByteReaderTrait
+@@ -1214,7 +1624,7 @@ impl BitStream for BitStreamHuffman {
+     }
+     #[allow(clippy::too_many_lines)]
+     fn decode_mcu_ac_refine<T>(
+-        &mut self, reader: &mut ZReader<T>, table: &mut HuffmanTable, block: &mut [i16; 64]
++        &mut self, reader: &mut ZReader<T>, table: &mut Arc<HuffmanTable>, block: &mut [i16; 64]
+     ) -> Result<bool, DecodeErrors>
+     where
+         T: ZByteReaderTrait
+@@ -1429,11 +1839,13 @@ mod marker_padding_tests {
+             for bits_left in [5, 31, 32, 33, 63] {
+                 let mut results = Vec::new();
+                 for fast in [true, false] {
+-                    let mut dc = HuffmanTable::new(&dc_codes, [0; 256], true, false).unwrap();
++                    let dc = HuffmanTable::new(&dc_codes, [0; 256], true, false).unwrap();
+                     let mut ac = HuffmanTable::new(&ac_codes, ac_values, false, false).unwrap();
+                     if !fast {
+                         ac.ac_lookup.as_mut().unwrap().fill(0);
+                     }
++                    let mut dc = alloc::sync::Arc::new(dc);
++                    let mut ac = alloc::sync::Arc::new(ac);
+                     let bytes = [0xFF, 0x00, 0xFF, 0xD9];
+                     let mut reader = ZReader::new(ZCursor::new(&bytes));
+                     let mut stream = BitStreamHuffman::new();
+diff --git a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/color_convert.rs b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/color_convert.rs
+index 12cdf3d..e803681 100644
+--- a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/color_convert.rs
++++ b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/color_convert.rs
+@@ -63,6 +63,9 @@ pub use crate::color_convert::avx::{
+ use crate::decoder::ColorConvert16Ptr;
+ 
+ mod avx;
++#[cfg(all(feature = "neon", target_arch = "aarch64"))]
++pub(crate) mod neon64;
++#[cfg(not(all(feature = "neon", target_arch = "aarch64")))]
+ mod neon64;
+ mod scalar;
+ 
+@@ -106,15 +109,17 @@ pub(crate) fn choose_ycbcr_to_rgb_convert_func(
+     {
+         if options.use_neon() {
+             use crate::color_convert::neon64::{
+-                ycbcr_to_bgr_neon, ycbcr_to_bgra_neon, ycbcr_to_rgb_neon, ycbcr_to_rgba_neon
++                ycbcr_to_bgr_neon, ycbcr_to_bgra_neon, ycbcr_to_rgb_neon, ycbcr_to_rgb_row_neon,
++                ycbcr_to_rgba_neon, ycbcr_to_rgba_row_neon
+             };
+-            match type_need {
+-                ColorSpace::RGB => return Some(ColorConvert16::block_only(ycbcr_to_rgb_neon)),
+-                ColorSpace::RGBA => return Some(ColorConvert16::block_only(ycbcr_to_rgba_neon)),
+-                ColorSpace::BGR => return Some(ColorConvert16::block_only(ycbcr_to_bgr_neon)),
+-                ColorSpace::BGRA => return Some(ColorConvert16::block_only(ycbcr_to_bgra_neon)),
+-                _ => () // fall through to scalar, which has more types
+-            }
++            let (block, row): (ColorConvert16Ptr, ColorConvertRowPtr) = match type_need {
++                ColorSpace::RGB => (ycbcr_to_rgb_neon, ycbcr_to_rgb_row_neon::<false>),
++                ColorSpace::RGBA => (ycbcr_to_rgba_neon, ycbcr_to_rgba_row_neon::<false>),
++                ColorSpace::BGR => (ycbcr_to_bgr_neon, ycbcr_to_rgb_row_neon::<true>),
++                ColorSpace::BGRA => (ycbcr_to_bgra_neon, ycbcr_to_rgba_row_neon::<true>),
++                _ => return None
++            };
++            return Some(ColorConvert16 { block, row: Some(row) });
+         }
+     }
+     // when there is no x86 or we haven't returned by here, resort to scalar
+@@ -390,6 +395,135 @@ mod tests {
+         );
+     }
+ 
++    #[test]
++    #[cfg(all(feature = "neon", target_arch = "aarch64"))]
++    fn neon_row_and_fused_converters_match_scalar() {
++        use crate::color_convert::neon64::{ycbcr_h1v2_pair_neon, ycbcr_h2v2_pair_neon};
++        use crate::upsampler::{choose_hv_samp_function, choose_v_samp_function};
++
++        let scalar_opts = DecoderOptions::default().set_use_unsafe(false);
++        let upsample_vertical_scalar = choose_v_samp_function(&scalar_opts);
++        let upsample_hv_scalar = choose_hv_samp_function(&scalar_opts);
++
++        let options = DecoderOptions::default();
++        assert!(options.use_neon());
++
++        for width in [16usize, 17, 31, 32, 33, 48, 63, 64] {
++            let y: Vec<i16> = (0..width).map(|i| ((i * 17 + 5) % 256) as i16).collect();
++            let cb: Vec<i16> = (0..width).map(|i| ((i * 29 + 11) % 256) as i16).collect();
++            let cr: Vec<i16> = (0..width).map(|i| ((i * 43 + 19) % 256) as i16).collect();
++
++            for (cs, comps, bgr) in [
++                (ColorSpace::RGB, 3usize, false),
++                (ColorSpace::BGR, 3, true),
++                (ColorSpace::RGBA, 4, false),
++                (ColorSpace::BGRA, 4, true)
++            ] {
++                let row_fn = choose_ycbcr_to_rgb_convert_func(cs, &options)
++                    .unwrap()
++                    .row
++                    .unwrap();
++                let mut got = vec![0x5Au8; width * comps];
++                unsafe {
++                    row_fn(&y, &cb, &cr, &mut got, width);
++                }
++
++                let mut expected = vec![0u8; width * comps];
++                for x in 0..width {
++                    let mut y16 = [0i16; 16];
++                    let mut cb16 = [0i16; 16];
++                    let mut cr16 = [0i16; 16];
++                    let mut out16 = [0u8; 64];
++                    y16[0] = y[x];
++                    cb16[0] = cb[x];
++                    cr16[0] = cr[x];
++                    let mut offset = 0;
++                    match (comps, bgr) {
++                        (3, false) => {
++                            ycbcr_to_rgb_inner_16_scalar::<false>(
++                                &y16, &cb16, &cr16, &mut out16, &mut offset
++                            );
++                        }
++                        (3, true) => {
++                            ycbcr_to_rgb_inner_16_scalar::<true>(
++                                &y16, &cb16, &cr16, &mut out16, &mut offset
++                            );
++                        }
++                        (4, false) => {
++                            ycbcr_to_rgba_inner_16_scalar::<false>(
++                                &y16, &cb16, &cr16, &mut out16, &mut offset
++                            );
++                        }
++                        (4, true) => {
++                            ycbcr_to_rgba_inner_16_scalar::<true>(
++                                &y16, &cb16, &cr16, &mut out16, &mut offset
++                            );
++                        }
++                        _ => unreachable!()
++                    }
++                    expected[x * comps..(x + 1) * comps].copy_from_slice(&out16[..comps]);
++                }
++                assert_eq!(got, expected, "row neon mismatch for {cs:?} width={width}");
++            }
++        }
++
++        // Verify fused h1v2 (4:4:0) and h2v2 (4:2:0) kernels against scalar upsample + convert.
++        for width in [32usize, 48, 64] {
++            let yt: Vec<i16> = (0..width).map(|i| ((i * 13 + 3) % 256) as i16).collect();
++            let yb: Vec<i16> = (0..width).map(|i| ((i * 19 + 7) % 256) as i16).collect();
++            let cbi: Vec<i16> = (0..width).map(|i| ((i * 23 + 17) % 256) as i16).collect();
++            let cbn: Vec<i16> = (0..width).map(|i| ((i * 31 + 29) % 256) as i16).collect();
++            let cbf: Vec<i16> = (0..width).map(|i| ((i * 37 + 41) % 256) as i16).collect();
++            let cri: Vec<i16> = (0..width).map(|i| ((i * 47 + 53) % 256) as i16).collect();
++            let crn: Vec<i16> = (0..width).map(|i| ((i * 59 + 61) % 256) as i16).collect();
++            let crf: Vec<i16> = (0..width).map(|i| ((i * 67 + 71) % 256) as i16).collect();
++
++            let mut cb_v = vec![0i16; width * 2];
++            let mut cr_v = vec![0i16; width * 2];
++            upsample_vertical_scalar(&cbi, &cbn, &cbf, &mut [], &mut cb_v);
++            upsample_vertical_scalar(&cri, &crn, &crf, &mut [], &mut cr_v);
++
++            let row_bgra = choose_ycbcr_to_rgb_convert_func(ColorSpace::BGRA, &options)
++                .unwrap()
++                .row
++                .unwrap();
++            let mut exp0 = vec![0u8; width * 4];
++            let mut exp1 = vec![0u8; width * 4];
++            unsafe {
++                row_bgra(&yt, &cb_v[..width], &cr_v[..width], &mut exp0, width);
++                row_bgra(&yb, &cb_v[width..], &cr_v[width..], &mut exp1, width);
++            }
++
++            let mut got0 = vec![0u8; width * 4];
++            let mut got1 = vec![0u8; width * 4];
++            unsafe {
++                ycbcr_h1v2_pair_neon::<4, true>(
++                    &yt, &yb, &cbi, &cbn, &cbf, &cri, &crn, &crf, &mut got0, Some(&mut got1), width
++                );
++            }
++            assert_eq!(got0, exp0, "h1v2 top row mismatch width={width}");
++            assert_eq!(got1, exp1, "h1v2 bottom row mismatch width={width}");
++
++            let cw = width / 2;
++            let mut cb_hv = vec![0i16; width * 2];
++            let mut cr_hv = vec![0i16; width * 2];
++            let mut scratch = vec![0i16; width];
++            upsample_hv_scalar(&cbi[..cw], &cbn[..cw], &cbf[..cw], &mut scratch, &mut cb_hv);
++            upsample_hv_scalar(&cri[..cw], &crn[..cw], &crf[..cw], &mut scratch, &mut cr_hv);
++            row_bgra(&yt, &cb_hv[..width], &cr_hv[..width], &mut exp0, width);
++            row_bgra(&yb, &cb_hv[width..], &cr_hv[width..], &mut exp1, width);
++
++            unsafe {
++                ycbcr_h2v2_pair_neon::<4, true>(
++                    &yt, &yb, &cbi[..cw], &cbn[..cw], &cbf[..cw],
++                    &cri[..cw], &crn[..cw], &crf[..cw], &mut got0, Some(&mut got1), width
++                );
++            }
++            assert_eq!(got0, exp0, "h2v2 top row mismatch width={width}");
++            assert_eq!(got1, exp1, "h2v2 bottom row mismatch width={width}");
++        }
++    }
++
+     #[test]
+     #[cfg(not(any(
+         all(feature = "x86", any(target_arch = "x86", target_arch = "x86_64")),
+diff --git a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/color_convert/neon64.rs b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/color_convert/neon64.rs
+index 3813724..1e7caca 100644
+--- a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/color_convert/neon64.rs
++++ b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/color_convert/neon64.rs
+@@ -11,84 +11,99 @@
+ 
+ #![cfg(all(feature = "neon", target_arch = "aarch64"))]
+ use core::arch::aarch64::{
+-    int16x8_t, uint8x16_t, uint8x16x3_t, uint8x16x4_t, uint8x8_t, vaddq_s16, vcombine_u8,
+-    vdupq_n_s16, vdupq_n_u8, vget_low_s16, vld1q_s16, vmlal_high_n_s16, vmlal_n_s16,
+-    vmull_high_n_s16, vmull_n_s16, vqaddq_s16, vqmovun_s16, vrshrn_high_n_s32, vrshrn_n_s32,
+-    vst3q_u8, vst4q_u8, vsubq_s16
++    int16x8_t, uint8x16_t, uint8x16x3_t, uint8x16x4_t, vaddq_s16, vcombine_s16, vcreate_s16,
++    vdupq_n_s16, vdupq_n_u8, vget_low_s16, vld1q_s16, vmlal_high_laneq_s16, vmlal_laneq_s16,
++    vmull_high_laneq_s16, vmull_laneq_s16, vqmovun_high_s16, vqmovun_s16, vqrdmulhq_laneq_s16,
++    vrshrn_high_n_s32, vrshrn_n_s32, vshlq_n_s16, vst3q_u8, vst4q_u8, vsubq_s16
+ };
+ 
+-use super::scalar::{CB_FRAC, CR_FRAC, C_G_CB_FRAC, C_G_CR_FRAC};
++// Match native 16-bit fixed-point YCbCr -> RGB conversion bit-for-bit:
++//   R = Y + (( 91881 * (Cr - 128) + 32768) >> 16)
++//   G = Y + ((-46802 * (Cr - 128) - 22554 * (Cb - 128) + 32768) >> 16)
++//   B = Y + ((116130 * (Cb - 128) + 32768) >> 16)
++// For all Cb, Cr in 0..=255 (Cb - 128, Cr - 128 in -128..=127):
++//   -46802 = 2 * -23401, -22554 = 2 * -11277, 32768 = 2 * 16384 -> exact vrshrn_n_s32::<15>
++//   vqrdmulhq_s16(2 * (Cr - 128), 22971) = (91884 * (Cr - 128) + 32768) >> 16 == exact R - Y
++//   vqrdmulhq_s16(2 * (Cb - 128), 29033) = (116132 * (Cb - 128) + 32768) >> 16 == exact B - Y
++const C_G_CB: i16 = -11_277;
++const C_G_CR: i16 = -23_401;
++const C_R_CR: i16 = 22_971;
++const C_B_CB: i16 = 29_033;
++
++const CONSTS_LO: u64 = u64::from_ne_bytes([
++    C_G_CB.to_ne_bytes()[0],
++    C_G_CB.to_ne_bytes()[1],
++    C_G_CR.to_ne_bytes()[0],
++    C_G_CR.to_ne_bytes()[1],
++    C_R_CR.to_ne_bytes()[0],
++    C_R_CR.to_ne_bytes()[1],
++    C_B_CB.to_ne_bytes()[0],
++    C_B_CB.to_ne_bytes()[1]
++]);
+ 
+-/// `(a * cr + 32768) >> 16` for the eight lanes of `cr`.
+-///
+-/// `vrshrn` adds the rounding constant before the shift, so this matches the scalar
+-/// code exactly while only needing a 16x16->32 multiply per lane.
+ #[inline(always)]
+-unsafe fn mul_round_shr16(cr: int16x8_t, a: i16) -> int16x8_t {
+-    unsafe {
+-        vrshrn_high_n_s32::<16>(
+-            vrshrn_n_s32::<16>(vmull_n_s16(vget_low_s16(cr), a)),
+-            vmull_high_n_s16(cr, a)
+-        )
+-    }
++unsafe fn load_consts() -> int16x8_t {
++    unsafe { vcombine_s16(vcreate_s16(CONSTS_LO), vcreate_s16(0)) }
+ }
+ 
+-/// Convert eight pixels (`cb` and `cr` still biased by 128) to R, G, B.
+-///
+-/// Computes the same integers as the scalar code. Its 16-bit coefficients are
+-/// `1 + CR_FRAC / 65536` etc., so the whole-number part of each chroma contribution
+-/// (`cr`, `-cr`, `2 * cb`) is added directly and only the fractional part is
+-/// multiplied, which fits a signed 16-bit multiply with a rounding narrowing shift.
+ #[inline(always)]
+-unsafe fn convert8(
+-    y: int16x8_t, cb: int16x8_t, cr: int16x8_t
+-) -> (uint8x8_t, uint8x8_t, uint8x8_t) {
++unsafe fn ycbcr_to_rgb_16_ptr(
++    y: *const i16, cb: *const i16, cr: *const i16, cb_cr_bias: int16x8_t, consts: int16x8_t
++) -> (uint8x16_t, uint8x16_t, uint8x16_t) {
++    // SAFETY: Caller guarantees at least 16 readable i16 elements at y, cb, cr
++    // and AArch64 NEON availability.
+     unsafe {
+-        let bias = vdupq_n_s16(128);
+-        let (cb, cr) = (vsubq_s16(cb, bias), vsubq_s16(cr, bias));
++        let y0 = vld1q_s16(y);
++        let y1 = vld1q_s16(y.add(8));
+ 
+-        let r = vqaddq_s16(y, vaddq_s16(cr, mul_round_shr16(cr, CR_FRAC)));
++        let cb0 = vsubq_s16(vld1q_s16(cb), cb_cr_bias);
++        let cb1 = vsubq_s16(vld1q_s16(cb.add(8)), cb_cr_bias);
+ 
+-        let g_lo = vmlal_n_s16(
+-            vmull_n_s16(vget_low_s16(cr), C_G_CR_FRAC),
+-            vget_low_s16(cb),
+-            C_G_CB_FRAC
+-        );
+-        let g_hi = vmlal_high_n_s16(vmull_high_n_s16(cr, C_G_CR_FRAC), cb, C_G_CB_FRAC);
+-        let g_frac = vrshrn_high_n_s32::<16>(vrshrn_n_s32::<16>(g_lo), g_hi);
+-        let g = vqaddq_s16(y, vsubq_s16(g_frac, cr));
++        let cr0 = vsubq_s16(vld1q_s16(cr), cb_cr_bias);
++        let cr1 = vsubq_s16(vld1q_s16(cr.add(8)), cb_cr_bias);
+ 
+-        let b = vqaddq_s16(
+-            y,
+-            vaddq_s16(vaddq_s16(cb, cb), mul_round_shr16(cb, CB_FRAC))
++        let g0_lo = vmlal_laneq_s16::<1>(
++            vmull_laneq_s16::<0>(vget_low_s16(cb0), consts),
++            vget_low_s16(cr0),
++            consts
+         );
+-
+-        (vqmovun_s16(r), vqmovun_s16(g), vqmovun_s16(b))
+-    }
+-}
+-
+-#[inline(always)]
+-unsafe fn ycbcr_to_rgb_baseline_no_clamp(
+-    y: &[i16; 16], cb: &[i16; 16], cr: &[i16; 16]
+-) -> (uint8x16_t, uint8x16_t, uint8x16_t) {
+-    // SAFETY: Each load reads 8 i16 values from an 8-element slice, and this module
+-    // is compiled only for AArch64 targets where NEON is available.
+-    unsafe {
+-        let (r0, g0, b0) = convert8(
+-            vld1q_s16(y[..8].as_ptr()),
+-            vld1q_s16(cb[..8].as_ptr()),
+-            vld1q_s16(cr[..8].as_ptr())
++        let g0_hi = vmlal_high_laneq_s16::<1>(
++            vmull_high_laneq_s16::<0>(cb0, consts),
++            cr0,
++            consts
++        );
++        let g1_lo = vmlal_laneq_s16::<1>(
++            vmull_laneq_s16::<0>(vget_low_s16(cb1), consts),
++            vget_low_s16(cr1),
++            consts
+         );
+-        let (r1, g1, b1) = convert8(
+-            vld1q_s16(y[8..16].as_ptr()),
+-            vld1q_s16(cb[8..16].as_ptr()),
+-            vld1q_s16(cr[8..16].as_ptr())
++        let g1_hi = vmlal_high_laneq_s16::<1>(
++            vmull_high_laneq_s16::<0>(cb1, consts),
++            cr1,
++            consts
+         );
+-        (
+-            vcombine_u8(r0, r1),
+-            vcombine_u8(g0, g1),
+-            vcombine_u8(b0, b1)
+-        )
++
++        let g_sub_y0 = vrshrn_high_n_s32::<15>(vrshrn_n_s32::<15>(g0_lo), g0_hi);
++        let g_sub_y1 = vrshrn_high_n_s32::<15>(vrshrn_n_s32::<15>(g1_lo), g1_hi);
++
++        let r_sub_y0 = vqrdmulhq_laneq_s16::<2>(vshlq_n_s16::<1>(cr0), consts);
++        let r_sub_y1 = vqrdmulhq_laneq_s16::<2>(vshlq_n_s16::<1>(cr1), consts);
++
++        let b_sub_y0 = vqrdmulhq_laneq_s16::<3>(vshlq_n_s16::<1>(cb0), consts);
++        let b_sub_y1 = vqrdmulhq_laneq_s16::<3>(vshlq_n_s16::<1>(cb1), consts);
++
++        let r0 = vaddq_s16(y0, r_sub_y0);
++        let r1 = vaddq_s16(y1, r_sub_y1);
++        let g0 = vaddq_s16(y0, g_sub_y0);
++        let g1 = vaddq_s16(y1, g_sub_y1);
++        let b0 = vaddq_s16(y0, b_sub_y0);
++        let b1 = vaddq_s16(y1, b_sub_y1);
++
++        let r = vqmovun_high_s16(vqmovun_s16(r0), r1);
++        let g = vqmovun_high_s16(vqmovun_s16(g0), g1);
++        let b = vqmovun_high_s16(vqmovun_s16(b0), b1);
++
++        (r, g, b)
+     }
+ }
+ 
+@@ -106,7 +121,13 @@ pub fn ycbcr_to_rgb_neon(
+     // SAFETY: `out` is a validated 48-byte destination, and `vst3q_u8` writes
+     // exactly three interleaved 16-byte vectors.
+     unsafe {
+-        let (r, g, b) = ycbcr_to_rgb_baseline_no_clamp(y, cb, cr);
++        let (r, g, b) = ycbcr_to_rgb_16_ptr(
++            y.as_ptr(),
++            cb.as_ptr(),
++            cr.as_ptr(),
++            vdupq_n_s16(128),
++            load_consts()
++        );
+         vst3q_u8(out.as_mut_ptr(), uint8x16x3_t(r, g, b));
+     }
+     *offset += 48;
+@@ -125,7 +146,13 @@ pub fn ycbcr_to_bgr_neon(
+     // SAFETY: `out` is a validated 48-byte destination, and `vst3q_u8` writes
+     // exactly three interleaved 16-byte vectors.
+     unsafe {
+-        let (r, g, b) = ycbcr_to_rgb_baseline_no_clamp(y, cb, cr);
++        let (r, g, b) = ycbcr_to_rgb_16_ptr(
++            y.as_ptr(),
++            cb.as_ptr(),
++            cr.as_ptr(),
++            vdupq_n_s16(128),
++            load_consts()
++        );
+         vst3q_u8(out.as_mut_ptr(), uint8x16x3_t(b, g, r));
+     }
+     *offset += 48;
+@@ -145,7 +172,13 @@ pub fn ycbcr_to_rgba_neon(
+     // SAFETY: `out` is a validated 64-byte destination, and `vst4q_u8` writes
+     // exactly four interleaved 16-byte vectors.
+     unsafe {
+-        let (r, g, b) = ycbcr_to_rgb_baseline_no_clamp(y, cb, cr);
++        let (r, g, b) = ycbcr_to_rgb_16_ptr(
++            y.as_ptr(),
++            cb.as_ptr(),
++            cr.as_ptr(),
++            vdupq_n_s16(128),
++            load_consts()
++        );
+         vst4q_u8(out.as_mut_ptr(), uint8x16x4_t(r, g, b, vdupq_n_u8(255)));
+     }
+     *offset += 64;
+@@ -164,8 +197,509 @@ pub fn ycbcr_to_bgra_neon(
+     // SAFETY: `out` is a validated 64-byte destination, and `vst4q_u8` writes
+     // exactly four interleaved 16-byte vectors.
+     unsafe {
+-        let (r, g, b) = ycbcr_to_rgb_baseline_no_clamp(y, cb, cr);
++        let (r, g, b) = ycbcr_to_rgb_16_ptr(
++            y.as_ptr(),
++            cb.as_ptr(),
++            cr.as_ptr(),
++            vdupq_n_s16(128),
++            load_consts()
++        );
+         vst4q_u8(out.as_mut_ptr(), uint8x16x4_t(b, g, r, vdupq_n_u8(255)));
+     }
+     *offset += 64;
+ }
++
++#[inline(always)]
++unsafe fn ycbcr_to_rgb_16_vecs(
++    y0: int16x8_t, y1: int16x8_t, cb0: int16x8_t, cb1: int16x8_t, cr0: int16x8_t, cr1: int16x8_t,
++    cb_cr_bias: int16x8_t, consts: int16x8_t
++) -> (uint8x16_t, uint8x16_t, uint8x16_t) {
++    unsafe {
++        let cb0 = vsubq_s16(cb0, cb_cr_bias);
++        let cb1 = vsubq_s16(cb1, cb_cr_bias);
++        let cr0 = vsubq_s16(cr0, cb_cr_bias);
++        let cr1 = vsubq_s16(cr1, cb_cr_bias);
++
++        let g0_lo = vmlal_laneq_s16::<1>(
++            vmull_laneq_s16::<0>(vget_low_s16(cb0), consts),
++            vget_low_s16(cr0),
++            consts
++        );
++        let g0_hi = vmlal_high_laneq_s16::<1>(
++            vmull_high_laneq_s16::<0>(cb0, consts),
++            cr0,
++            consts
++        );
++        let g1_lo = vmlal_laneq_s16::<1>(
++            vmull_laneq_s16::<0>(vget_low_s16(cb1), consts),
++            vget_low_s16(cr1),
++            consts
++        );
++        let g1_hi = vmlal_high_laneq_s16::<1>(
++            vmull_high_laneq_s16::<0>(cb1, consts),
++            cr1,
++            consts
++        );
++
++        let g_sub_y0 = vrshrn_high_n_s32::<15>(vrshrn_n_s32::<15>(g0_lo), g0_hi);
++        let g_sub_y1 = vrshrn_high_n_s32::<15>(vrshrn_n_s32::<15>(g1_lo), g1_hi);
++
++        let r_sub_y0 = vqrdmulhq_laneq_s16::<2>(vshlq_n_s16::<1>(cr0), consts);
++        let r_sub_y1 = vqrdmulhq_laneq_s16::<2>(vshlq_n_s16::<1>(cr1), consts);
++
++        let b_sub_y0 = vqrdmulhq_laneq_s16::<3>(vshlq_n_s16::<1>(cb0), consts);
++        let b_sub_y1 = vqrdmulhq_laneq_s16::<3>(vshlq_n_s16::<1>(cb1), consts);
++
++        let r0 = vaddq_s16(y0, r_sub_y0);
++        let r1 = vaddq_s16(y1, r_sub_y1);
++        let g0 = vaddq_s16(y0, g_sub_y0);
++        let g1 = vaddq_s16(y1, g_sub_y1);
++        let b0 = vaddq_s16(y0, b_sub_y0);
++        let b1 = vaddq_s16(y1, b_sub_y1);
++
++        let r = vqmovun_high_s16(vqmovun_s16(r0), r1);
++        let g = vqmovun_high_s16(vqmovun_s16(g0), g1);
++        let b = vqmovun_high_s16(vqmovun_s16(b0), b1);
++
++        (r, g, b)
++    }
++}
++
++/// Fused h1v2 (4:4:0) vertical chroma upsampling + YCbCr -> RGBA/BGRA/RGB/BGR
++/// conversion for a pair of rows (`top` and `bot`), keeping upsampled Cb/Cr in
++/// NEON registers without writing/rereading intermediate upsample buffers.
++///
++/// # Safety
++/// Caller guarantees AArch64 NEON availability and all input samples in `0..=255`.
++#[allow(clippy::too_many_arguments)]
++pub unsafe fn ycbcr_h1v2_pair_neon<const CHANNELS: usize, const SWAP_RB: bool>(
++    y_top: &[i16], y_bot: &[i16],
++    cb_in: &[i16], cb_near: &[i16], cb_far: &[i16],
++    cr_in: &[i16], cr_near: &[i16], cr_far: &[i16],
++    out_top: &mut [u8], out_bot: Option<&mut [u8]>, width: usize
++) {
++    use core::arch::aarch64::{vrshrq_n_s16, vshrq_n_s16};
++
++    assert!(
++        width >= 16
++            && y_top.len() >= width
++            && y_bot.len() >= width
++            && cb_in.len() >= width
++            && cb_near.len() >= width
++            && cb_far.len() >= width
++            && cr_in.len() >= width
++            && cr_near.len() >= width
++            && cr_far.len() >= width
++            && out_top.len() / CHANNELS >= width
++    );
++    if let Some(ref bot) = out_bot {
++        assert!(bot.len() / CHANNELS >= width);
++    }
++
++    let y_top_ptr = y_top.as_ptr();
++    let y_bot_ptr = y_bot.as_ptr();
++    let cb_in_ptr = cb_in.as_ptr();
++    let cb_near_ptr = cb_near.as_ptr();
++    let cb_far_ptr = cb_far.as_ptr();
++    let cr_in_ptr = cr_in.as_ptr();
++    let cr_near_ptr = cr_near.as_ptr();
++    let cr_far_ptr = cr_far.as_ptr();
++    let out_top_ptr = out_top.as_mut_ptr();
++    let out_bot_ptr = out_bot.map(|b| b.as_mut_ptr());
++
++    unsafe {
++        let cb_cr_bias = vdupq_n_s16(128);
++        let consts = load_consts();
++        let alpha = vdupq_n_u8(255);
++        let v_one = vdupq_n_s16(1);
++
++        macro_rules! process_16 {
++            ($x:expr, $has_bot:expr) => {{
++                let x = $x;
++                let cb_i0 = vld1q_s16(cb_in_ptr.add(x));
++                let cb_i1 = vld1q_s16(cb_in_ptr.add(x + 8));
++                let cb_n0 = vld1q_s16(cb_near_ptr.add(x));
++                let cb_n1 = vld1q_s16(cb_near_ptr.add(x + 8));
++                let cb_3_0 = vaddq_s16(cb_i0, vshlq_n_s16::<1>(cb_i0));
++                let cb_3_1 = vaddq_s16(cb_i1, vshlq_n_s16::<1>(cb_i1));
++                let cb_t0 = vshrq_n_s16::<2>(vaddq_s16(vaddq_s16(cb_3_0, cb_n0), v_one));
++                let cb_t1 = vshrq_n_s16::<2>(vaddq_s16(vaddq_s16(cb_3_1, cb_n1), v_one));
++
++                let cr_i0 = vld1q_s16(cr_in_ptr.add(x));
++                let cr_i1 = vld1q_s16(cr_in_ptr.add(x + 8));
++                let cr_n0 = vld1q_s16(cr_near_ptr.add(x));
++                let cr_n1 = vld1q_s16(cr_near_ptr.add(x + 8));
++                let cr_3_0 = vaddq_s16(cr_i0, vshlq_n_s16::<1>(cr_i0));
++                let cr_3_1 = vaddq_s16(cr_i1, vshlq_n_s16::<1>(cr_i1));
++                let cr_t0 = vshrq_n_s16::<2>(vaddq_s16(vaddq_s16(cr_3_0, cr_n0), v_one));
++                let cr_t1 = vshrq_n_s16::<2>(vaddq_s16(vaddq_s16(cr_3_1, cr_n1), v_one));
++
++                let yt0 = vld1q_s16(y_top_ptr.add(x));
++                let yt1 = vld1q_s16(y_top_ptr.add(x + 8));
++                let (rt, gt, bt) = ycbcr_to_rgb_16_vecs(
++                    yt0, yt1, cb_t0, cb_t1, cr_t0, cr_t1, cb_cr_bias, consts
++                );
++                if CHANNELS == 4 {
++                    let out_vec = if SWAP_RB {
++                        uint8x16x4_t(bt, gt, rt, alpha)
++                    } else {
++                        uint8x16x4_t(rt, gt, bt, alpha)
++                    };
++                    vst4q_u8(out_top_ptr.add(x * 4), out_vec);
++                } else {
++                    let out_vec = if SWAP_RB {
++                        uint8x16x3_t(bt, gt, rt)
++                    } else {
++                        uint8x16x3_t(rt, gt, bt)
++                    };
++                    vst3q_u8(out_top_ptr.add(x * 3), out_vec);
++                }
++
++                if let Some(bot_ptr) = $has_bot {
++                    let cb_f0 = vld1q_s16(cb_far_ptr.add(x));
++                    let cb_f1 = vld1q_s16(cb_far_ptr.add(x + 8));
++                    let cb_b0 = vrshrq_n_s16::<2>(vaddq_s16(cb_3_0, cb_f0));
++                    let cb_b1 = vrshrq_n_s16::<2>(vaddq_s16(cb_3_1, cb_f1));
++
++                    let cr_f0 = vld1q_s16(cr_far_ptr.add(x));
++                    let cr_f1 = vld1q_s16(cr_far_ptr.add(x + 8));
++                    let cr_b0 = vrshrq_n_s16::<2>(vaddq_s16(cr_3_0, cr_f0));
++                    let cr_b1 = vrshrq_n_s16::<2>(vaddq_s16(cr_3_1, cr_f1));
++
++                    let yb0 = vld1q_s16(y_bot_ptr.add(x));
++                    let yb1 = vld1q_s16(y_bot_ptr.add(x + 8));
++                    let (rb, gb, bb) = ycbcr_to_rgb_16_vecs(
++                        yb0, yb1, cb_b0, cb_b1, cr_b0, cr_b1, cb_cr_bias, consts
++                    );
++                    if CHANNELS == 4 {
++                        let out_vec = if SWAP_RB {
++                            uint8x16x4_t(bb, gb, rb, alpha)
++                        } else {
++                            uint8x16x4_t(rb, gb, bb, alpha)
++                        };
++                        vst4q_u8(bot_ptr.add(x * 4), out_vec);
++                    } else {
++                        let out_vec = if SWAP_RB {
++                            uint8x16x3_t(bb, gb, rb)
++                        } else {
++                            uint8x16x3_t(rb, gb, bb)
++                        };
++                        vst3q_u8(bot_ptr.add(x * 3), out_vec);
++                    }
++                }
++            }};
++        }
++
++        let mut x = 0usize;
++        if let Some(bot_ptr) = out_bot_ptr {
++            while x + 16 <= width {
++                process_16!(x, Some(bot_ptr));
++                x += 16;
++            }
++            if x < width {
++                process_16!(width - 16, Some(bot_ptr));
++            }
++        } else {
++            while x + 16 <= width {
++                process_16!(x, Option::<*mut u8>::None);
++                x += 16;
++            }
++            if x < width {
++                process_16!(width - 16, Option::<*mut u8>::None);
++            }
++        }
++    }
++}
++
++/// Fused h2v2 (4:2:0) HV fancy chroma upsampling + YCbCr -> RGBA/BGRA/RGB/BGR
++/// conversion for a pair of rows (`top` and `bot`) when `width` is a multiple of 16
++/// (`chroma_width = width / 2 >= 16`). Eliminates all intermediate scratch and
++/// upsample_dest memory traffic for Cb and Cr.
++///
++/// # Safety
++/// Caller guarantees AArch64 NEON availability and all input samples in `0..=255`.
++#[allow(clippy::too_many_arguments)]
++pub unsafe fn ycbcr_h2v2_pair_neon<const CHANNELS: usize, const SWAP_RB: bool>(
++    y_top: &[i16], y_bot: &[i16],
++    cb_in: &[i16], cb_near: &[i16], cb_far: &[i16],
++    cr_in: &[i16], cr_near: &[i16], cr_far: &[i16],
++    out_top: &mut [u8], out_bot: Option<&mut [u8]>, width: usize
++) {
++    use core::arch::aarch64::{vdupq_laneq_s16, vextq_s16, vshrq_n_s16, vzip1q_s16, vzip2q_s16};
++
++    let chroma_w = width / 2;
++    assert!(
++        width >= 32
++            && width % 16 == 0
++            && y_top.len() >= width
++            && y_bot.len() >= width
++            && cb_in.len() >= chroma_w
++            && cb_near.len() >= chroma_w
++            && cb_far.len() >= chroma_w
++            && cr_in.len() >= chroma_w
++            && cr_near.len() >= chroma_w
++            && cr_far.len() >= chroma_w
++            && out_top.len() / CHANNELS >= width
++    );
++    if let Some(ref bot) = out_bot {
++        assert!(bot.len() / CHANNELS >= width);
++    }
++
++    let y_top_ptr = y_top.as_ptr();
++    let y_bot_ptr = y_bot.as_ptr();
++    let cb_in_ptr = cb_in.as_ptr();
++    let cb_near_ptr = cb_near.as_ptr();
++    let cb_far_ptr = cb_far.as_ptr();
++    let cr_in_ptr = cr_in.as_ptr();
++    let cr_near_ptr = cr_near.as_ptr();
++    let cr_far_ptr = cr_far.as_ptr();
++    let out_top_ptr = out_top.as_mut_ptr();
++    let out_bot_ptr = out_bot.map(|b| b.as_mut_ptr());
++
++    unsafe {
++        let cb_cr_bias = vdupq_n_s16(128);
++        let consts = load_consts();
++        let alpha = vdupq_n_u8(255);
++        let v_even = vdupq_n_s16(8);
++        let v_odd = vdupq_n_s16(7);
++
++        #[inline(always)]
++        unsafe fn load_vert(
++            in_p: *const i16, near_p: *const i16, far_p: *const i16
++        ) -> (int16x8_t, int16x8_t) {
++            unsafe {
++                let v = vld1q_s16(in_p);
++                let n = vld1q_s16(near_p);
++                let f = vld1q_s16(far_p);
++                let c = vaddq_s16(v, vshlq_n_s16::<1>(v));
++                (vaddq_s16(c, n), vaddq_s16(c, f))
++            }
++        }
++
++        #[inline(always)]
++        unsafe fn horiz_pair(
++            prev: int16x8_t, cur: int16x8_t, next: int16x8_t, v_even: int16x8_t, v_odd: int16x8_t
++        ) -> (int16x8_t, int16x8_t) {
++            unsafe {
++                let p = vextq_s16::<7>(prev, cur);
++                let n = vextq_s16::<1>(cur, next);
++                let common = vaddq_s16(cur, vshlq_n_s16::<1>(cur));
++                let even = vshrq_n_s16::<4>(vaddq_s16(vaddq_s16(common, p), v_even));
++                let odd = vshrq_n_s16::<4>(vaddq_s16(vaddq_s16(common, n), v_odd));
++                (vzip1q_s16(even, odd), vzip2q_s16(even, odd))
++            }
++        }
++
++        macro_rules! emit_16 {
++            ($x:expr, $cb_tp:expr, $cb_tc:expr, $cb_tn:expr, $cb_bp:expr, $cb_bc:expr, $cb_bn:expr,
++             $cr_tp:expr, $cr_tc:expr, $cr_tn:expr, $cr_bp:expr, $cr_bc:expr, $cr_bn:expr, $bot_opt:expr) => {{
++                let x = $x;
++                let (cbt0, cbt1) = horiz_pair($cb_tp, $cb_tc, $cb_tn, v_even, v_odd);
++                let (crt0, crt1) = horiz_pair($cr_tp, $cr_tc, $cr_tn, v_even, v_odd);
++                let yt0 = vld1q_s16(y_top_ptr.add(x));
++                let yt1 = vld1q_s16(y_top_ptr.add(x + 8));
++                let (rt, gt, bt) = ycbcr_to_rgb_16_vecs(
++                    yt0, yt1, cbt0, cbt1, crt0, crt1, cb_cr_bias, consts
++                );
++                if CHANNELS == 4 {
++                    let out_vec = if SWAP_RB {
++                        uint8x16x4_t(bt, gt, rt, alpha)
++                    } else {
++                        uint8x16x4_t(rt, gt, bt, alpha)
++                    };
++                    vst4q_u8(out_top_ptr.add(x * 4), out_vec);
++                } else {
++                    let out_vec = if SWAP_RB {
++                        uint8x16x3_t(bt, gt, rt)
++                    } else {
++                        uint8x16x3_t(rt, gt, bt)
++                    };
++                    vst3q_u8(out_top_ptr.add(x * 3), out_vec);
++                }
++
++                if let Some(bot_ptr) = $bot_opt {
++                    let (cbb0, cbb1) = horiz_pair($cb_bp, $cb_bc, $cb_bn, v_even, v_odd);
++                    let (crb0, crb1) = horiz_pair($cr_bp, $cr_bc, $cr_bn, v_even, v_odd);
++                    let yb0 = vld1q_s16(y_bot_ptr.add(x));
++                    let yb1 = vld1q_s16(y_bot_ptr.add(x + 8));
++                    let (rb, gb, bb) = ycbcr_to_rgb_16_vecs(
++                        yb0, yb1, cbb0, cbb1, crb0, crb1, cb_cr_bias, consts
++                    );
++                    if CHANNELS == 4 {
++                        let out_vec = if SWAP_RB {
++                            uint8x16x4_t(bb, gb, rb, alpha)
++                        } else {
++                            uint8x16x4_t(rb, gb, bb, alpha)
++                        };
++                        vst4q_u8(bot_ptr.add(x * 4), out_vec);
++                    } else {
++                        let out_vec = if SWAP_RB {
++                            uint8x16x3_t(bb, gb, rb)
++                        } else {
++                            uint8x16x3_t(rb, gb, bb)
++                        };
++                        vst3q_u8(bot_ptr.add(x * 3), out_vec);
++                    }
++                }
++            }};
++        }
++
++        macro_rules! run_row {
++            ($bot_opt:expr) => {{
++                let (mut cb_tc, mut cb_bc) = load_vert(cb_in_ptr, cb_near_ptr, cb_far_ptr);
++                let (mut cr_tc, mut cr_bc) = load_vert(cr_in_ptr, cr_near_ptr, cr_far_ptr);
++                let mut cb_tp = vdupq_laneq_s16::<0>(cb_tc);
++                let mut cb_bp = vdupq_laneq_s16::<0>(cb_bc);
++                let mut cr_tp = vdupq_laneq_s16::<0>(cr_tc);
++                let mut cr_bp = vdupq_laneq_s16::<0>(cr_bc);
++
++                let mut c = 0usize;
++                while c + 16 <= chroma_w {
++                    let (cb_tn, cb_bn) =
++                        load_vert(cb_in_ptr.add(c + 8), cb_near_ptr.add(c + 8), cb_far_ptr.add(c + 8));
++                    let (cr_tn, cr_bn) =
++                        load_vert(cr_in_ptr.add(c + 8), cr_near_ptr.add(c + 8), cr_far_ptr.add(c + 8));
++                    emit_16!(
++                        c * 2,
++                        cb_tp, cb_tc, cb_tn, cb_bp, cb_bc, cb_bn,
++                        cr_tp, cr_tc, cr_tn, cr_bp, cr_bc, cr_bn,
++                        $bot_opt
++                    );
++                    cb_tp = cb_tc;
++                    cb_bp = cb_bc;
++                    cb_tc = cb_tn;
++                    cb_bc = cb_bn;
++                    cr_tp = cr_tc;
++                    cr_bp = cr_bc;
++                    cr_tc = cr_tn;
++                    cr_bc = cr_bn;
++                    c += 8;
++                }
++                // Final 8 chroma samples (replicate lane 7 for right edge)
++                let cb_tn = vdupq_laneq_s16::<7>(cb_tc);
++                let cb_bn = vdupq_laneq_s16::<7>(cb_bc);
++                let cr_tn = vdupq_laneq_s16::<7>(cr_tc);
++                let cr_bn = vdupq_laneq_s16::<7>(cr_bc);
++                emit_16!(
++                    c * 2,
++                    cb_tp, cb_tc, cb_tn, cb_bp, cb_bc, cb_bn,
++                    cr_tp, cr_tc, cr_tn, cr_bp, cr_bc, cr_bn,
++                    $bot_opt
++                );
++            }};
++        }
++
++        if let Some(bot_ptr) = out_bot_ptr {
++            run_row!(Some(bot_ptr));
++        } else {
++            run_row!(Option::<*mut u8>::None);
++        }
++    }
++}
++
++/// Convert a row of at least 16 pixels to RGB or BGR, overlapping the final vector for a tail.
++///
++/// # Safety
++/// The caller must ensure AArch64 NEON is available and input samples are in `0..=255`.
++pub unsafe fn ycbcr_to_rgb_row_neon<const BGR: bool>(
++    y_row: &[i16], cb_row: &[i16], cr_row: &[i16], out_row: &mut [u8], width: usize
++) {
++    assert!(
++        width >= 16
++            && y_row.len() >= width
++            && cb_row.len() >= width
++            && cr_row.len() >= width
++            && out_row.len() / 3 >= width
++    );
++    let y_ptr = y_row.as_ptr();
++    let cb_ptr = cb_row.as_ptr();
++    let cr_ptr = cr_row.as_ptr();
++    let out_ptr = out_row.as_mut_ptr();
++
++    unsafe {
++        let cb_cr_bias = vdupq_n_s16(128);
++        let consts = load_consts();
++        let mut x = 0usize;
++        while x + 16 <= width {
++            let (r, g, b) =
++                ycbcr_to_rgb_16_ptr(y_ptr.add(x), cb_ptr.add(x), cr_ptr.add(x), cb_cr_bias, consts);
++            let out_vec = if BGR {
++                uint8x16x3_t(b, g, r)
++            } else {
++                uint8x16x3_t(r, g, b)
++            };
++            vst3q_u8(out_ptr.add(x * 3), out_vec);
++            x += 16;
++        }
++        if x < width {
++            let last = width - 16;
++            let (r, g, b) = ycbcr_to_rgb_16_ptr(
++                y_ptr.add(last),
++                cb_ptr.add(last),
++                cr_ptr.add(last),
++                cb_cr_bias,
++                consts
++            );
++            let out_vec = if BGR {
++                uint8x16x3_t(b, g, r)
++            } else {
++                uint8x16x3_t(r, g, b)
++            };
++            vst3q_u8(out_ptr.add(last * 3), out_vec);
++        }
++    }
++}
++
++/// Convert a row of at least 16 pixels to RGBA or BGRA, overlapping the final vector for a tail.
++///
++/// # Safety
++/// The caller must ensure AArch64 NEON is available and input samples are in `0..=255`.
++pub unsafe fn ycbcr_to_rgba_row_neon<const BGRA: bool>(
++    y_row: &[i16], cb_row: &[i16], cr_row: &[i16], out_row: &mut [u8], width: usize
++) {
++    assert!(
++        width >= 16
++            && y_row.len() >= width
++            && cb_row.len() >= width
++            && cr_row.len() >= width
++            && out_row.len() / 4 >= width
++    );
++    let y_ptr = y_row.as_ptr();
++    let cb_ptr = cb_row.as_ptr();
++    let cr_ptr = cr_row.as_ptr();
++    let out_ptr = out_row.as_mut_ptr();
++
++    unsafe {
++        let cb_cr_bias = vdupq_n_s16(128);
++        let consts = load_consts();
++        let alpha = vdupq_n_u8(255);
++        let mut x = 0usize;
++        while x + 16 <= width {
++            let (r, g, b) =
++                ycbcr_to_rgb_16_ptr(y_ptr.add(x), cb_ptr.add(x), cr_ptr.add(x), cb_cr_bias, consts);
++            let out_vec = if BGRA {
++                uint8x16x4_t(b, g, r, alpha)
++            } else {
++                uint8x16x4_t(r, g, b, alpha)
++            };
++            vst4q_u8(out_ptr.add(x * 4), out_vec);
++            x += 16;
++        }
++        if x < width {
++            let last = width - 16;
++            let (r, g, b) = ycbcr_to_rgb_16_ptr(
++                y_ptr.add(last),
++                cb_ptr.add(last),
++                cr_ptr.add(last),
++                cb_cr_bias,
++                consts
++            );
++            let out_vec = if BGRA {
++                uint8x16x4_t(b, g, r, alpha)
++            } else {
++                uint8x16x4_t(r, g, b, alpha)
++            };
++            vst4q_u8(out_ptr.add(last * 4), out_vec);
++        }
++    }
++}
+diff --git a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/decoder.rs b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/decoder.rs
+index 134b152..906d141 100644
+--- a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/decoder.rs
++++ b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/decoder.rs
+@@ -302,9 +302,9 @@ pub(crate) struct ICCChunk {
+ #[derive(Clone)]
+ pub(crate) struct EntropyTables {
+     /// DC Huffman Tables with a maximum of 4 tables for each  component
+-    pub(crate) dc_huffman:    [Option<HuffmanTable>; MAX_COMPONENTS],
++    pub(crate) dc_huffman:    [Option<Arc<HuffmanTable>>; MAX_COMPONENTS],
+     /// AC Huffman Tables with a maximum of 4 tables for each component
+-    pub(crate) ac_huffman:    [Option<HuffmanTable>; MAX_COMPONENTS],
++    pub(crate) ac_huffman:    [Option<Arc<HuffmanTable>>; MAX_COMPONENTS],
+     /// Arithmetic coding initial conditioning parameters and statistics (has a default value)
+     #[cfg(feature = "arith")]
+     pub(crate) dc_arithmetic: [ArithDCTables; MAX_COMPONENTS],
+diff --git a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/headers.rs b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/headers.rs
+index 014e75d..5d08677 100644
+--- a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/headers.rs
++++ b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/headers.rs
+@@ -187,6 +187,7 @@ where
+         }
+         // Commit phase: only after the entire body parsed cleanly.
+         for (dc_or_ac, index, table) in new_tables {
++            let table = alloc::sync::Arc::new(table);
+             if dc_or_ac == 0 {
+                 decoder.entropy_tables.dc_huffman[index] = Some(table);
+             } else {
+diff --git a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/huffman.rs b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/huffman.rs
+index 737a4bd..4679cb4 100644
+--- a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/huffman.rs
++++ b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/huffman.rs
+@@ -15,7 +15,7 @@ use alloc::string::ToString;
+ use crate::errors::DecodeErrors;
+ 
+ /// Determines how many bits of lookahead we have for our bitstream decoder.
+-pub const HUFF_LOOKAHEAD: u8 = 9;
++pub const HUFF_LOOKAHEAD: u8 = 10;
+ 
+ /// A struct which contains necessary tables for decoding a JPEG
+ /// huffman encoded bitstream
+@@ -238,8 +238,8 @@ impl HuffmanTable {
+ 
+                     if mag_bits != 0 && (len + mag_bits) <= i16::from(HUFF_LOOKAHEAD) {
+                         // magnitude code followed by receive_extend code
+-                        let mut k = (((i as i16) << len) & ((1 << HUFF_LOOKAHEAD) - 1))
+-                            >> (i16::from(HUFF_LOOKAHEAD) - mag_bits);
++                        let mut k = ((((i as u16) << (len as u8)) & ((1_u16 << HUFF_LOOKAHEAD) - 1))
++                            >> (HUFF_LOOKAHEAD - (mag_bits as u8))) as i16;
+                         let m = 1 << (mag_bits - 1);
+ 
+                         if k < m {
+diff --git a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/idct.rs b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/idct.rs
+index 84641c2..0ae7b57 100644
+--- a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/idct.rs
++++ b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/idct.rs
+@@ -108,13 +108,10 @@ pub fn choose_idct_4x4_func(options: &DecoderOptions) -> IDCTPtr {
+     #[cfg(feature = "neon")]
+     {
+         if options.use_neon() {
+-            debug!("Using vector integer IDCT");
+-            // The full NEON IDCT is faster than the scalar 4x4 one. It never writes to
+-            // its input, so a block with only the top-left 4x4 filled stays that way
+-            // and the contract above holds.
++            debug!("Using vector integer 4x4 IDCT");
+             return |a: &mut [i32; 64], b: &mut [i16], c: usize| {
+                 // SAFETY: `options.use_neon()` only returns true if neon is supported.
+-                unsafe { neon::idct_neon(a, b, c) }
++                unsafe { neon::idct_neon_4x4(a, b, c) }
+             };
+         }
+     }
+@@ -134,6 +131,16 @@ pub fn choose_idct_1x1_func(options: &DecoderOptions) -> IDCTPtr {
+             };
+         }
+     }
++    #[cfg(target_arch = "aarch64")]
++    #[cfg(feature = "neon")]
++    {
++        if options.use_neon() {
++            return |a: &mut [i32; 64], b: &mut [i16], c: usize| {
++                // SAFETY: `options.use_neon()` only returns true if neon is supported.
++                unsafe { neon::idct_neon_1x1(a, b, c) }
++            };
++        }
++    }
+     idct_int_1x1
+ }
+ 
+diff --git a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/idct/neon.rs b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/idct/neon.rs
+index 5956b60..cf7b2d3 100644
+--- a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/idct/neon.rs
++++ b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/idct/neon.rs
+@@ -7,27 +7,6 @@
+  */
+ 
+ #![cfg(target_arch = "aarch64")]
+-//! AVX optimised IDCT.
+-//!
+-//! Okay not thaat optimised.
+-//!
+-//!
+-//! # The implementation
+-//! - The implementation is neatly broken down into two operations.
+-//!
+-//! 1. Test for zeroes
+-//! > There is a shortcut method for idct  where when all AC values are zero, we can get the answer really quickly.
+-//! > by scaling the 1/8th of the DCT coefficient of the block to the whole block and level shifting.
+-//!
+-//! 2. If above fails, we proceed to carry out IDCT as a two pass one dimensional algorithm.
+-//!    IT does two whole scans where it carries out IDCT on all items
+-//!    After each successive scan, data is transposed in register(thank you x86 SIMD powers). and the second
+-//!    pass is carried out.
+-//!
+-//! The code is not super optimized, it produces bit identical results with scalar code hence it's
+-//! `mm256_add_epi16`
+-//! and it also has the advantage of making this implementation easy to maintain.
+-
+ #![cfg(feature = "neon")]
+ 
+ use core::arch::aarch64::*;
+@@ -35,6 +14,593 @@ use core::arch::aarch64::*;
+ use super::{CONST_BITS, OUTPUT_SHIFT, PASS1_ROUND, PASS1_SHIFT, SCALE_BITS};
+ use crate::unsafe_utils::{transpose, YmmRegister};
+ 
++// Sparse 4x4 constants:
++// SC0: [4433, -10704, 10703, 9633, 2260, -6436, -11363, 6437]
++// SC1: [-11362, 2261, -2259, 11363, 0, 0, 0, 0]
++// Factored 8x8 constants (12 odd muls instead of 16):
++// FC0: [4433, -10704, 10703, 9633, -6436, 6437, -7373, -20995]
++// FC1: [-4927, 4926, -4176, 4177, 0, 0, 0, 0]
++#[repr(align(16))]
++struct AlignedConsts([i16; 16]);
++
++static SPARSE_CONSTS: AlignedConsts = AlignedConsts([
++    4433, -10704, 10703, 9633, 2260, -6436, -11363, 6437,
++    -11362, 2261, -2259, 11363, 0, 0, 0, 0
++]);
++
++static FULL_CONSTS: AlignedConsts = AlignedConsts([
++    4433, -10704, 10703, 9633, -6436, 6437, -7373, -20995,
++    -4927, 4926, -4176, 4177, 0, 0, 0, 0
++]);
++
++#[inline(always)]
++unsafe fn load_sparse_consts() -> (int16x8_t, int16x8_t) {
++    unsafe {
++        let ptr = core::hint::black_box(SPARSE_CONSTS.0.as_ptr());
++        (vld1q_s16(ptr), vld1q_s16(ptr.add(8)))
++    }
++}
++
++#[inline(always)]
++unsafe fn load_full_consts() -> (int16x8_t, int16x8_t) {
++    unsafe {
++        let ptr = core::hint::black_box(FULL_CONSTS.0.as_ptr());
++        (vld1q_s16(ptr), vld1q_s16(ptr.add(8)))
++    }
++}
++
++#[inline(always)]
++fn check_output_bounds(out_len: usize, stride: usize) {
++    assert!(
++        stride >= 8
++            && stride
++                .checked_mul(7)
++                .is_some_and(|n| n <= out_len.saturating_sub(8))
++    );
++}
++
++/// Returns true when |r0| <= 4095 and |r1..r3| <= 1023, which guarantees both
++/// the 4x4 inputs AND all Pass-1 outputs (<= 32,216) fit in i16.
++#[inline(always)]
++unsafe fn fits_fast_4x4(v0: int32x4_t, v1: int32x4_t, v2: int32x4_t, v3: int32x4_t) -> bool {
++    unsafe {
++        let ac_bias = vdupq_n_s32(1024);
++        let ac_or = vorrq_s32(
++            vorrq_s32(vaddq_s32(v1, ac_bias), vaddq_s32(v2, ac_bias)),
++            vaddq_s32(v3, ac_bias)
++        );
++        let dc_shifted = vshrq_n_u32::<2>(vreinterpretq_u32_s32(vaddq_s32(v0, vdupq_n_s32(4096))));
++        let combined = vorrq_u32(vreinterpretq_u32_s32(ac_or), dc_shifted);
++        vmaxvq_u32(combined) < 2048
++    }
++}
++
++/// Returns true when |DC| <= 4095 and all 63 AC coeffs satisfy |ac| <= 511.
++/// This guarantees:
++/// - All inputs fit in i16, and |r7+r3|, |r5+r1| <= 1022 in Pass 1
++/// - All Pass-1 outputs fit in i16 (|col0| <= 29,610, |col1..7| <= 15,273 < 16,383)
++/// - Factored odd sums |q7+q3|, |q5+q1| <= 30,546 < 32,767 in Pass 2
++#[inline(always)]
++#[allow(clippy::too_many_arguments)]
++unsafe fn fits_fast_8x8(
++    dc: i32,
++    r0_ac_lo: int32x4_t, r0_hi: int32x4_t,
++    r1: int32x4x2_t, r2: int32x4x2_t, r3: int32x4x2_t,
++    r4: int32x4x2_t, r5: int32x4x2_t, r6: int32x4x2_t, r7: int32x4x2_t
++) -> bool {
++    if (dc.wrapping_add(4096) as u32) >= 8192 {
++        return false;
++    }
++    unsafe {
++        let ac_bias = vdupq_n_s32(512);
++        let o0 = vorrq_s32(vaddq_s32(r0_ac_lo, ac_bias), vaddq_s32(r0_hi, ac_bias));
++        let o1 = vorrq_s32(vaddq_s32(r1.0, ac_bias), vaddq_s32(r1.1, ac_bias));
++        let o2 = vorrq_s32(vaddq_s32(r2.0, ac_bias), vaddq_s32(r2.1, ac_bias));
++        let o3 = vorrq_s32(vaddq_s32(r3.0, ac_bias), vaddq_s32(r3.1, ac_bias));
++        let o4 = vorrq_s32(vaddq_s32(r4.0, ac_bias), vaddq_s32(r4.1, ac_bias));
++        let o5 = vorrq_s32(vaddq_s32(r5.0, ac_bias), vaddq_s32(r5.1, ac_bias));
++        let o6 = vorrq_s32(vaddq_s32(r6.0, ac_bias), vaddq_s32(r6.1, ac_bias));
++        let o7 = vorrq_s32(vaddq_s32(r7.0, ac_bias), vaddq_s32(r7.1, ac_bias));
++        let ac_or = vorrq_s32(
++            vorrq_s32(vorrq_s32(o0, o1), vorrq_s32(o2, o3)),
++            vorrq_s32(vorrq_s32(o4, o5), vorrq_s32(o6, o7))
++        );
++        vmaxvq_u32(vreinterpretq_u32_s32(ac_or)) < 1024
++    }
++}
++
++#[inline(always)]
++#[allow(clippy::too_many_arguments)]
++unsafe fn transpose_8x8_s16(
++    r0: int16x8_t, r1: int16x8_t, r2: int16x8_t, r3: int16x8_t,
++    r4: int16x8_t, r5: int16x8_t, r6: int16x8_t, r7: int16x8_t
++) -> [int16x8_t; 8] {
++    unsafe {
++        let a0 = vtrn1q_s16(r0, r1);
++        let a1 = vtrn2q_s16(r0, r1);
++        let a2 = vtrn1q_s16(r2, r3);
++        let a3 = vtrn2q_s16(r2, r3);
++        let a4 = vtrn1q_s16(r4, r5);
++        let a5 = vtrn2q_s16(r4, r5);
++        let a6 = vtrn1q_s16(r6, r7);
++        let a7 = vtrn2q_s16(r6, r7);
++
++        let b0 = vreinterpretq_s16_s32(vtrn1q_s32(vreinterpretq_s32_s16(a0), vreinterpretq_s32_s16(a2)));
++        let b1 = vreinterpretq_s16_s32(vtrn1q_s32(vreinterpretq_s32_s16(a1), vreinterpretq_s32_s16(a3)));
++        let b2 = vreinterpretq_s16_s32(vtrn2q_s32(vreinterpretq_s32_s16(a0), vreinterpretq_s32_s16(a2)));
++        let b3 = vreinterpretq_s16_s32(vtrn2q_s32(vreinterpretq_s32_s16(a1), vreinterpretq_s32_s16(a3)));
++        let b4 = vreinterpretq_s16_s32(vtrn1q_s32(vreinterpretq_s32_s16(a4), vreinterpretq_s32_s16(a6)));
++        let b5 = vreinterpretq_s16_s32(vtrn1q_s32(vreinterpretq_s32_s16(a5), vreinterpretq_s32_s16(a7)));
++        let b6 = vreinterpretq_s16_s32(vtrn2q_s32(vreinterpretq_s32_s16(a4), vreinterpretq_s32_s16(a6)));
++        let b7 = vreinterpretq_s16_s32(vtrn2q_s32(vreinterpretq_s32_s16(a5), vreinterpretq_s32_s16(a7)));
++
++        let c0 = vreinterpretq_s16_s64(vtrn1q_s64(vreinterpretq_s64_s16(b0), vreinterpretq_s64_s16(b4)));
++        let c1 = vreinterpretq_s16_s64(vtrn1q_s64(vreinterpretq_s64_s16(b1), vreinterpretq_s64_s16(b5)));
++        let c2 = vreinterpretq_s16_s64(vtrn1q_s64(vreinterpretq_s64_s16(b2), vreinterpretq_s64_s16(b6)));
++        let c3 = vreinterpretq_s16_s64(vtrn1q_s64(vreinterpretq_s64_s16(b3), vreinterpretq_s64_s16(b7)));
++        let c4 = vreinterpretq_s16_s64(vtrn2q_s64(vreinterpretq_s64_s16(b0), vreinterpretq_s64_s16(b4)));
++        let c5 = vreinterpretq_s16_s64(vtrn2q_s64(vreinterpretq_s64_s16(b1), vreinterpretq_s64_s16(b5)));
++        let c6 = vreinterpretq_s16_s64(vtrn2q_s64(vreinterpretq_s64_s16(b2), vreinterpretq_s64_s16(b6)));
++        let c7 = vreinterpretq_s16_s64(vtrn2q_s64(vreinterpretq_s64_s16(b3), vreinterpretq_s64_s16(b7)));
++
++        [c0, c1, c2, c3, c4, c5, c6, c7]
++    }
++}
++
++/// Factored 12-mul 1D IDCT Pass 1 on 4 columns (rows 0..7 in i16), narrowing directly
++/// via vrshrn_n_s32::<11> to 8 int16x4_t outputs.
++#[inline(always)]
++#[allow(clippy::too_many_arguments)]
++unsafe fn idct_pass1_4_factored(
++    r0: int16x4_t, r1: int16x4_t, r2: int16x4_t, r3: int16x4_t,
++    r4: int16x4_t, r5: int16x4_t, r6: int16x4_t, r7: int16x4_t,
++    c0: int16x8_t, c1: int16x8_t
++) -> [int16x4_t; 8] {
++    unsafe {
++        let even_t2 = vmlal_laneq_s16::<1>(vmull_laneq_s16::<0>(r2, c0), r6, c0);
++        let even_t3 = vmlal_laneq_s16::<0>(vmull_laneq_s16::<2>(r2, c0), r6, c0);
++
++        let t0_r = vshlq_n_s32::<CONST_BITS>(vaddl_s16(r0, r4));
++        let t1_r = vshlq_n_s32::<CONST_BITS>(vsubl_s16(r0, r4));
++
++        let x0 = vaddq_s32(t0_r, even_t3);
++        let x3 = vsubq_s32(t0_r, even_t3);
++        let x1 = vaddq_s32(t1_r, even_t2);
++        let x2 = vsubq_s32(t1_r, even_t2);
++
++        let z3 = vadd_s16(r7, r3);
++        let z4 = vadd_s16(r5, r1);
++        let z3_32 = vmlal_laneq_s16::<3>(vmull_laneq_s16::<4>(z3, c0), z4, c0);
++        let z4_32 = vmlal_laneq_s16::<5>(vmull_laneq_s16::<3>(z3, c0), z4, c0);
++
++        let t0 = vmlal_laneq_s16::<6>(vmlal_laneq_s16::<0>(z3_32, r7, c1), r1, c0);
++        let t3 = vmlal_laneq_s16::<1>(vmlal_laneq_s16::<6>(z4_32, r7, c0), r1, c1);
++        let t1 = vmlal_laneq_s16::<7>(vmlal_laneq_s16::<2>(z4_32, r5, c1), r3, c0);
++        let t2 = vmlal_laneq_s16::<3>(vmlal_laneq_s16::<7>(z3_32, r5, c0), r3, c1);
++
++        [
++            vrshrn_n_s32::<PASS1_SHIFT>(vaddq_s32(x0, t3)),
++            vrshrn_n_s32::<PASS1_SHIFT>(vaddq_s32(x1, t2)),
++            vrshrn_n_s32::<PASS1_SHIFT>(vaddq_s32(x2, t1)),
++            vrshrn_n_s32::<PASS1_SHIFT>(vaddq_s32(x3, t0)),
++            vrshrn_n_s32::<PASS1_SHIFT>(vsubq_s32(x3, t0)),
++            vrshrn_n_s32::<PASS1_SHIFT>(vsubq_s32(x2, t1)),
++            vrshrn_n_s32::<PASS1_SHIFT>(vsubq_s32(x1, t2)),
++            vrshrn_n_s32::<PASS1_SHIFT>(vsubq_s32(x0, t3))
++        ]
++    }
++}
++
++/// Store 4 output rows (rows 0..3 or 4..7) from 8 column sums (x0±t3, x1±t2, x2±t1, x3±t0)
++/// using libjpeg-turbo's exact vaddhn/vsubhn + vqrshrn_n_s16::<2> + 128 + 8-bit transpose.
++#[inline(always)]
++#[allow(clippy::too_many_arguments)]
++unsafe fn descale_transpose_store_4rows(
++    x0: int32x4_t, x1: int32x4_t, x2: int32x4_t, x3: int32x4_t,
++    t0: int32x4_t, t1: int32x4_t, t2: int32x4_t, t3: int32x4_t,
++    out_ptr: *mut i16, stride: usize
++) {
++    unsafe {
++        let cols_02 = vcombine_s16(vaddhn_s32(x0, t3), vaddhn_s32(x2, t1));
++        let cols_13 = vcombine_s16(vaddhn_s32(x1, t2), vaddhn_s32(x3, t0));
++        let cols_46 = vcombine_s16(vsubhn_s32(x3, t0), vsubhn_s32(x1, t2));
++        let cols_57 = vcombine_s16(vsubhn_s32(x2, t1), vsubhn_s32(x0, t3));
++
++        let v_128 = vdup_n_u8(128);
++        let u_02 = vadd_u8(vreinterpret_u8_s8(vqrshrn_n_s16::<2>(cols_02)), v_128);
++        let u_13 = vadd_u8(vreinterpret_u8_s8(vqrshrn_n_s16::<2>(cols_13)), v_128);
++        let u_46 = vadd_u8(vreinterpret_u8_s8(vqrshrn_n_s16::<2>(cols_46)), v_128);
++        let u_57 = vadd_u8(vreinterpret_u8_s8(vqrshrn_n_s16::<2>(cols_57)), v_128);
++
++        let z0 = vreinterpret_u16_u8(vzip1_u8(u_02, u_13));
++        let z1 = vreinterpret_u16_u8(vzip2_u8(u_02, u_13));
++        let z2 = vreinterpret_u16_u8(vzip1_u8(u_46, u_57));
++        let z3 = vreinterpret_u16_u8(vzip2_u8(u_46, u_57));
++
++        let w0 = vreinterpret_u32_u16(vzip1_u16(z0, z1));
++        let w1 = vreinterpret_u32_u16(vzip2_u16(z0, z1));
++        let w2 = vreinterpret_u32_u16(vzip1_u16(z2, z3));
++        let w3 = vreinterpret_u32_u16(vzip2_u16(z2, z3));
++
++        let row0 = vreinterpret_u8_u32(vzip1_u32(w0, w2));
++        let row1 = vreinterpret_u8_u32(vzip2_u32(w0, w2));
++        let row2 = vreinterpret_u8_u32(vzip1_u32(w1, w3));
++        let row3 = vreinterpret_u8_u32(vzip2_u32(w1, w3));
++
++        vst1q_u16(out_ptr.cast(), vmovl_u8(row0));
++        vst1q_u16(out_ptr.add(stride).cast(), vmovl_u8(row1));
++        vst1q_u16(out_ptr.add(2 * stride).cast(), vmovl_u8(row2));
++        vst1q_u16(out_ptr.add(3 * stride).cast(), vmovl_u8(row3));
++    }
++}
++
++/// Factored 12-mul 1D IDCT Pass 2 on 4 rows, writing directly to out_ptr[0..4*stride].
++#[inline(always)]
++#[allow(clippy::too_many_arguments)]
++unsafe fn idct_pass2_4_factored_store(
++    r0: int16x4_t, r1: int16x4_t, r2: int16x4_t, r3: int16x4_t,
++    r4: int16x4_t, r5: int16x4_t, r6: int16x4_t, r7: int16x4_t,
++    c0: int16x8_t, c1: int16x8_t, out_ptr: *mut i16, stride: usize
++) {
++    unsafe {
++        let even_t2 = vmlal_laneq_s16::<1>(vmull_laneq_s16::<0>(r2, c0), r6, c0);
++        let even_t3 = vmlal_laneq_s16::<0>(vmull_laneq_s16::<2>(r2, c0), r6, c0);
++
++        let t0_r = vshlq_n_s32::<CONST_BITS>(vaddl_s16(r0, r4));
++        let t1_r = vshlq_n_s32::<CONST_BITS>(vsubl_s16(r0, r4));
++
++        let x0 = vaddq_s32(t0_r, even_t3);
++        let x3 = vsubq_s32(t0_r, even_t3);
++        let x1 = vaddq_s32(t1_r, even_t2);
++        let x2 = vsubq_s32(t1_r, even_t2);
++
++        let z3 = vadd_s16(r7, r3);
++        let z4 = vadd_s16(r5, r1);
++        let z3_32 = vmlal_laneq_s16::<3>(vmull_laneq_s16::<4>(z3, c0), z4, c0);
++        let z4_32 = vmlal_laneq_s16::<5>(vmull_laneq_s16::<3>(z3, c0), z4, c0);
++
++        let t0 = vmlal_laneq_s16::<6>(vmlal_laneq_s16::<0>(z3_32, r7, c1), r1, c0);
++        let t3 = vmlal_laneq_s16::<1>(vmlal_laneq_s16::<6>(z4_32, r7, c0), r1, c1);
++        let t1 = vmlal_laneq_s16::<7>(vmlal_laneq_s16::<2>(z4_32, r5, c1), r3, c0);
++        let t2 = vmlal_laneq_s16::<3>(vmlal_laneq_s16::<7>(z3_32, r5, c0), r3, c1);
++
++        descale_transpose_store_4rows(x0, x1, x2, x3, t0, t1, t2, t3, out_ptr, stride);
++    }
++}
++
++/// Sparse 1D IDCT Pass 1 on 4 columns where r4..r7 == 0, with fused vrshrn_n_s32::<11>.
++#[inline(always)]
++#[allow(clippy::too_many_arguments)]
++unsafe fn idct_pass1_4_sparse_s16(
++    r0: int16x4_t, r1: int16x4_t, r2: int16x4_t, r3: int16x4_t,
++    c0: int16x8_t, c1: int16x8_t
++) -> [int16x4_t; 8] {
++    unsafe {
++        let even_t2 = vmull_laneq_s16::<0>(r2, c0);
++        let even_t3 = vmull_laneq_s16::<2>(r2, c0);
++        let t0_r = vshll_n_s16::<CONST_BITS>(r0);
++
++        let x0 = vaddq_s32(t0_r, even_t3);
++        let x3 = vsubq_s32(t0_r, even_t3);
++        let x1 = vaddq_s32(t0_r, even_t2);
++        let x2 = vsubq_s32(t0_r, even_t2);
++
++        let t0 = vmlal_laneq_s16::<5>(vmull_laneq_s16::<4>(r1, c0), r3, c0);
++        let t1 = vmlal_laneq_s16::<0>(vmull_laneq_s16::<7>(r1, c0), r3, c1);
++        let t2 = vmlal_laneq_s16::<2>(vmull_laneq_s16::<3>(r1, c0), r3, c1);
++        let t3 = vmlal_laneq_s16::<3>(vmull_laneq_s16::<3>(r1, c1), r3, c0);
++
++        [
++            vrshrn_n_s32::<PASS1_SHIFT>(vaddq_s32(x0, t3)),
++            vrshrn_n_s32::<PASS1_SHIFT>(vaddq_s32(x1, t2)),
++            vrshrn_n_s32::<PASS1_SHIFT>(vaddq_s32(x2, t1)),
++            vrshrn_n_s32::<PASS1_SHIFT>(vaddq_s32(x3, t0)),
++            vrshrn_n_s32::<PASS1_SHIFT>(vsubq_s32(x3, t0)),
++            vrshrn_n_s32::<PASS1_SHIFT>(vsubq_s32(x2, t1)),
++            vrshrn_n_s32::<PASS1_SHIFT>(vsubq_s32(x1, t2)),
++            vrshrn_n_s32::<PASS1_SHIFT>(vsubq_s32(x0, t3))
++        ]
++    }
++}
++
++/// Sparse 1D IDCT Pass 2 on 4 rows where r4..r7 == 0, writing directly to out_ptr[0..4*stride].
++#[inline(always)]
++#[allow(clippy::too_many_arguments)]
++unsafe fn idct_pass2_4_sparse_store(
++    r0: int16x4_t, r1: int16x4_t, r2: int16x4_t, r3: int16x4_t,
++    c0: int16x8_t, c1: int16x8_t, out_ptr: *mut i16, stride: usize
++) {
++    unsafe {
++        let even_t2 = vmull_laneq_s16::<0>(r2, c0);
++        let even_t3 = vmull_laneq_s16::<2>(r2, c0);
++        let t0_r = vshll_n_s16::<CONST_BITS>(r0);
++
++        let x0 = vaddq_s32(t0_r, even_t3);
++        let x3 = vsubq_s32(t0_r, even_t3);
++        let x1 = vaddq_s32(t0_r, even_t2);
++        let x2 = vsubq_s32(t0_r, even_t2);
++
++        let t0 = vmlal_laneq_s16::<5>(vmull_laneq_s16::<4>(r1, c0), r3, c0);
++        let t1 = vmlal_laneq_s16::<0>(vmull_laneq_s16::<7>(r1, c0), r3, c1);
++        let t2 = vmlal_laneq_s16::<2>(vmull_laneq_s16::<3>(r1, c0), r3, c1);
++        let t3 = vmlal_laneq_s16::<3>(vmull_laneq_s16::<3>(r1, c1), r3, c0);
++
++        descale_transpose_store_4rows(x0, x1, x2, x3, t0, t1, t2, t3, out_ptr, stride);
++    }
++}
++
++#[inline(always)]
++unsafe fn finish_right_zero_pass2(
++    p_lo: [int16x4_t; 8], sc0: int16x8_t, sc1: int16x8_t, out_ptr: *mut i16, stride: usize
++) {
++    unsafe {
++        let a0 = vcombine_s16(p_lo[0], p_lo[4]);
++        let a1 = vcombine_s16(p_lo[1], p_lo[5]);
++        let a2 = vcombine_s16(p_lo[2], p_lo[6]);
++        let a3 = vcombine_s16(p_lo[3], p_lo[7]);
++
++        let t0 = vtrn1q_s16(a0, a1);
++        let t1 = vtrn2q_s16(a0, a1);
++        let t2 = vtrn1q_s16(a2, a3);
++        let t3 = vtrn2q_s16(a2, a3);
++
++        let q0 = vreinterpretq_s16_s32(vtrn1q_s32(vreinterpretq_s32_s16(t0), vreinterpretq_s32_s16(t2)));
++        let q1 = vreinterpretq_s16_s32(vtrn1q_s32(vreinterpretq_s32_s16(t1), vreinterpretq_s32_s16(t3)));
++        let q2 = vreinterpretq_s16_s32(vtrn2q_s32(vreinterpretq_s32_s16(t0), vreinterpretq_s32_s16(t2)));
++        let q3 = vreinterpretq_s16_s32(vtrn2q_s32(vreinterpretq_s32_s16(t1), vreinterpretq_s32_s16(t3)));
++
++        idct_pass2_4_sparse_store(
++            vget_low_s16(q0),
++            vget_low_s16(q1),
++            vget_low_s16(q2),
++            vget_low_s16(q3),
++            sc0,
++            sc1,
++            out_ptr,
++            stride
++        );
++        idct_pass2_4_sparse_store(
++            vget_high_s16(q0),
++            vget_high_s16(q1),
++            vget_high_s16(q2),
++            vget_high_s16(q3),
++            sc0,
++            sc1,
++            out_ptr.add(4 * stride),
++            stride
++        );
++    }
++}
++
++#[target_feature(enable = "neon")]
++pub unsafe fn idct_neon_1x1(in_vector: &mut [i32; 64], out_vector: &mut [i16], stride: usize) {
++    check_output_bounds(out_vector.len(), stride);
++    let coeff = ((in_vector[0].wrapping_add(1028)) >> 3).clamp(0, 255) as i16;
++    let out_ptr = out_vector.as_mut_ptr();
++    unsafe {
++        let idct_value = vdupq_n_s16(coeff);
++        vst1q_s16(out_ptr, idct_value);
++        vst1q_s16(out_ptr.add(stride), idct_value);
++        vst1q_s16(out_ptr.add(2 * stride), idct_value);
++        vst1q_s16(out_ptr.add(3 * stride), idct_value);
++        vst1q_s16(out_ptr.add(4 * stride), idct_value);
++        vst1q_s16(out_ptr.add(5 * stride), idct_value);
++        vst1q_s16(out_ptr.add(6 * stride), idct_value);
++        vst1q_s16(out_ptr.add(7 * stride), idct_value);
++    }
++}
++
++#[target_feature(enable = "neon")]
++pub unsafe fn idct_neon_4x4(in_vector: &mut [i32; 64], out_vector: &mut [i16], stride: usize) {
++    check_output_bounds(out_vector.len(), stride);
++    let out_ptr = out_vector.as_mut_ptr();
++    unsafe {
++        let v0 = vld1q_s32(in_vector.as_ptr());
++        let v1 = vld1q_s32(in_vector.as_ptr().add(8));
++        let v2 = vld1q_s32(in_vector.as_ptr().add(16));
++        let v3 = vld1q_s32(in_vector.as_ptr().add(24));
++
++        if !fits_fast_4x4(v0, v1, v2, v3) {
++            return idct_neon_i32(in_vector, out_ptr, stride);
++        }
++
++        let (sc0, sc1) = load_sparse_consts();
++        let p = idct_pass1_4_sparse_s16(
++            vmovn_s32(v0),
++            vmovn_s32(v1),
++            vmovn_s32(v2),
++            vmovn_s32(v3),
++            sc0,
++            sc1
++        );
++        finish_right_zero_pass2(p, sc0, sc1, out_ptr, stride);
++    }
++}
++
++#[inline]
++#[target_feature(enable = "neon")]
++unsafe fn idct_neon_impl<const CHECK_DC: bool>(
++    in_vector: &[i32; 64], out_ptr: *mut i16, stride: usize
++) {
++    unsafe {
++        let ptr = in_vector.as_ptr();
++        let r0 = vld1q_s32_x2(ptr);
++        let r1 = vld1q_s32_x2(ptr.add(8));
++        let r2 = vld1q_s32_x2(ptr.add(16));
++        let r3 = vld1q_s32_x2(ptr.add(24));
++        let r4 = vld1q_s32_x2(ptr.add(32));
++        let r5 = vld1q_s32_x2(ptr.add(40));
++        let r6 = vld1q_s32_x2(ptr.add(48));
++        let r7 = vld1q_s32_x2(ptr.add(56));
++
++        let r0_ac_lo = vsetq_lane_s32::<0>(0, r0.0);
++        let bot_or = vorrq_s32(
++            vorrq_s32(vorrq_s32(r4.0, r4.1), vorrq_s32(r5.0, r5.1)),
++            vorrq_s32(vorrq_s32(r6.0, r6.1), vorrq_s32(r7.0, r7.1))
++        );
++        if CHECK_DC {
++            let top_ac_or = vorrq_s32(
++                vorrq_s32(vorrq_s32(r0_ac_lo, r0.1), vorrq_s32(r1.0, r1.1)),
++                vorrq_s32(vorrq_s32(r2.0, r2.1), vorrq_s32(r3.0, r3.1))
++            );
++            if vmaxvq_u32(vreinterpretq_u32_s32(vorrq_s32(bot_or, top_ac_or))) == 0 {
++                let coeff = ((in_vector[0].wrapping_add(1028)) >> 3).clamp(0, 255) as i16;
++                let idct_value = vdupq_n_s16(coeff);
++                vst1q_s16(out_ptr, idct_value);
++                vst1q_s16(out_ptr.add(stride), idct_value);
++                vst1q_s16(out_ptr.add(2 * stride), idct_value);
++                vst1q_s16(out_ptr.add(3 * stride), idct_value);
++                vst1q_s16(out_ptr.add(4 * stride), idct_value);
++                vst1q_s16(out_ptr.add(5 * stride), idct_value);
++                vst1q_s16(out_ptr.add(6 * stride), idct_value);
++                vst1q_s16(out_ptr.add(7 * stride), idct_value);
++                return;
++            }
++        }
++
++        if !fits_fast_8x8(in_vector[0], r0_ac_lo, r0.1, r1, r2, r3, r4, r5, r6, r7) {
++            return idct_neon_i32(in_vector, out_ptr, stride);
++        }
++
++        // Narrow immediately to 8 int16x8_t registers (8 Q-regs instead of 16)
++        let m0 = vmovn_high_s32(vmovn_s32(r0.0), r0.1);
++        let m1 = vmovn_high_s32(vmovn_s32(r1.0), r1.1);
++        let m2 = vmovn_high_s32(vmovn_s32(r2.0), r2.1);
++        let m3 = vmovn_high_s32(vmovn_s32(r3.0), r3.1);
++        let m4 = vmovn_high_s32(vmovn_s32(r4.0), r4.1);
++        let m5 = vmovn_high_s32(vmovn_s32(r5.0), r5.1);
++        let m6 = vmovn_high_s32(vmovn_s32(r6.0), r6.1);
++        let m7 = vmovn_high_s32(vmovn_s32(r7.0), r7.1);
++
++        let bot_or_16 = vorrq_s16(vorrq_s16(m4, m5), vorrq_s16(m6, m7));
++        let top_ac_16 = vorrq_s16(vorrq_s16(m1, m2), m3);
++        let all_ac_16 = vorrq_s16(bot_or_16, top_ac_16);
++
++        let bot_lo_zero = vget_lane_u64::<0>(vreinterpret_u64_s16(vget_low_s16(bot_or_16))) == 0;
++        let left_ac_zero = vget_lane_u64::<0>(vreinterpret_u64_s16(vget_low_s16(all_ac_16))) == 0;
++        let right_ac_zero = vget_lane_u64::<0>(vreinterpret_u64_s16(vget_high_s16(all_ac_16))) == 0;
++        let right_zero = right_ac_zero
++            && vget_lane_u64::<0>(vreinterpret_u64_s16(vget_high_s16(m0))) == 0;
++
++        let (fc0, fc1) = load_full_consts();
++
++        let p_lo = if left_ac_zero {
++            let dc = vshl_n_s16::<2>(vget_low_s16(m0));
++            [dc, dc, dc, dc, dc, dc, dc, dc]
++        } else if bot_lo_zero {
++            let (sc0, sc1) = load_sparse_consts();
++            idct_pass1_4_sparse_s16(
++                vget_low_s16(m0),
++                vget_low_s16(m1),
++                vget_low_s16(m2),
++                vget_low_s16(m3),
++                sc0,
++                sc1
++            )
++        } else {
++            idct_pass1_4_factored(
++                vget_low_s16(m0),
++                vget_low_s16(m1),
++                vget_low_s16(m2),
++                vget_low_s16(m3),
++                vget_low_s16(m4),
++                vget_low_s16(m5),
++                vget_low_s16(m6),
++                vget_low_s16(m7),
++                fc0,
++                fc1
++            )
++        };
++
++        if right_zero {
++            let (sc0, sc1) = load_sparse_consts();
++            finish_right_zero_pass2(p_lo, sc0, sc1, out_ptr, stride);
++            return;
++        }
++
++        let bot_hi_zero = vget_lane_u64::<0>(vreinterpret_u64_s16(vget_high_s16(bot_or_16))) == 0;
++        let p_hi = if right_ac_zero {
++            let dc = vshl_n_s16::<2>(vget_high_s16(m0));
++            [dc, dc, dc, dc, dc, dc, dc, dc]
++        } else if bot_hi_zero {
++            let (sc0, sc1) = load_sparse_consts();
++            idct_pass1_4_sparse_s16(
++                vget_high_s16(m0),
++                vget_high_s16(m1),
++                vget_high_s16(m2),
++                vget_high_s16(m3),
++                sc0,
++                sc1
++            )
++        } else {
++            idct_pass1_4_factored(
++                vget_high_s16(m0),
++                vget_high_s16(m1),
++                vget_high_s16(m2),
++                vget_high_s16(m3),
++                vget_high_s16(m4),
++                vget_high_s16(m5),
++                vget_high_s16(m6),
++                vget_high_s16(m7),
++                fc0,
++                fc1
++            )
++        };
++
++        let q = transpose_8x8_s16(
++            vcombine_s16(p_lo[0], p_hi[0]),
++            vcombine_s16(p_lo[1], p_hi[1]),
++            vcombine_s16(p_lo[2], p_hi[2]),
++            vcombine_s16(p_lo[3], p_hi[3]),
++            vcombine_s16(p_lo[4], p_hi[4]),
++            vcombine_s16(p_lo[5], p_hi[5]),
++            vcombine_s16(p_lo[6], p_hi[6]),
++            vcombine_s16(p_lo[7], p_hi[7])
++        );
++
++        idct_pass2_4_factored_store(
++            vget_low_s16(q[0]),
++            vget_low_s16(q[1]),
++            vget_low_s16(q[2]),
++            vget_low_s16(q[3]),
++            vget_low_s16(q[4]),
++            vget_low_s16(q[5]),
++            vget_low_s16(q[6]),
++            vget_low_s16(q[7]),
++            fc0,
++            fc1,
++            out_ptr,
++            stride
++        );
++        idct_pass2_4_factored_store(
++            vget_high_s16(q[0]),
++            vget_high_s16(q[1]),
++            vget_high_s16(q[2]),
++            vget_high_s16(q[3]),
++            vget_high_s16(q[4]),
++            vget_high_s16(q[5]),
++            vget_high_s16(q[6]),
++            vget_high_s16(q[7]),
++            fc0,
++            fc1,
++            out_ptr.add(4 * stride),
++            stride
++        );
++    }
++}
++
++#[target_feature(enable = "neon")]
++pub unsafe fn idct_neon(in_vector: &mut [i32; 64], out_vector: &mut [i16], stride: usize) {
++    check_output_bounds(out_vector.len(), stride);
++    unsafe { idct_neon_impl::<true>(in_vector, out_vector.as_mut_ptr(), stride) }
++}
++
++#[target_feature(enable = "neon")]
++pub unsafe fn idct_neon_nonzero(in_vector: &mut [i32; 64], out_vector: &mut [i16], stride: usize) {
++    check_output_bounds(out_vector.len(), stride);
++    unsafe { idct_neon_impl::<false>(in_vector, out_vector.as_mut_ptr(), stride) }
++}
++
+ #[inline]
+ #[target_feature(enable = "neon")]
+ unsafe fn pack_16(a: int32x4x2_t) -> int16x8_t {
+@@ -47,6 +613,8 @@ unsafe fn condense_bottom_16(a: int32x4x2_t, b: int32x4x2_t) -> int16x8x2_t {
+     unsafe { int16x8x2_t(pack_16(a), pack_16(b)) }
+ }
+ 
++/// Full-precision 32-bit fallback for coefficients or intermediates exceeding i16 range.
++#[cold]
+ #[target_feature(enable = "neon")]
+ #[allow(
+     clippy::too_many_lines,
+@@ -56,15 +624,8 @@ unsafe fn condense_bottom_16(a: int32x4x2_t, b: int32x4x2_t) -> int16x8x2_t {
+     unused_assignments,
+     clippy::zero_prefixed_literal
+ )]
+-pub unsafe fn idct_neon(in_vector: &mut [i32; 64], out_vector: &mut [i16], stride: usize) {
++unsafe fn idct_neon_i32(in_vector: &[i32; 64], out_ptr: *mut i16, stride: usize) {
+     unsafe {
+-        let mut pos = 0;
+-
+-        // load into registers
+-        //
+-        // We sign extend i16's to i32's and calculate them with extended precision and
+-        // later reduce them to i16's when we are done carrying out IDCT
+-
+         let mut row0 = YmmRegister::load(in_vector[00..].as_ptr().cast());
+         let mut row1 = YmmRegister::load(in_vector[08..].as_ptr().cast());
+         let mut row2 = YmmRegister::load(in_vector[16..].as_ptr().cast());
+@@ -74,74 +635,9 @@ pub unsafe fn idct_neon(in_vector: &mut [i32; 64], out_vector: &mut [i16], strid
+         let mut row6 = YmmRegister::load(in_vector[48..].as_ptr().cast());
+         let mut row7 = YmmRegister::load(in_vector[56..].as_ptr().cast());
+ 
+-        // Forward DCT and quantization may cause all the AC terms to be zero, for such
+-        // cases we can try to accelerate it
+-
+-        // Basically the poop is that whenever the array has 63 zeroes, its idct is
+-        // (arr[0]>>3)or (arr[0]/8) propagated to all the elements.
+-        // We first test to see if the array contains zero elements and if it does, we go the
+-        // short way.
+-        //
+-        // This reduces IDCT overhead from about 39% to 18 %, almost half
+-
+-        // Do another load for the first row, we don't want to check DC value, because
+-        // we only care about AC terms
+-        // TODO this should be a shift/shuffle, not a likely unaligned load
+-        let row8 = YmmRegister::load(in_vector[1..].as_ptr().cast());
+-
+-        let or_tree = (((row1 | row8) | (row2 | row3)) | ((row4 | row5) | (row6 | row7)));
+-
+-        if or_tree.all_zero() {
+-            // AC terms all zero, idct of the block is ( coeff[0] * qt[0] )/8 + 128 (bias)
+-            // (and clamped to 255)
+-            // Round by adding 0.5 * (1 << 3) and offset by adding (128 << 3) before scaling
+-            let coeff = ((in_vector[0] + 4 + 1024) >> 3).clamp(0, 255) as i16;
+-            let idct_value = vdupq_n_s16(coeff);
+-            // to prevent some bad images from crashing
+-
+-
+-            macro_rules! store {
+-                ($pos:tt,$value:tt) => {
+-                    let mut tmp = [0; 8];
+-
+-                    // store
+-                    vst1q_s16(
+-                        out_vector
+-                            .get_mut($pos..$pos + 8)
+-                            .unwrap_or(&mut tmp)
+-                            .as_mut_ptr()
+-                            .cast(),
+-                        $value,
+-                    );
+-                    $pos += stride;
+-                };
+-            }
+-            store!(pos, idct_value);
+-            store!(pos, idct_value);
+-            store!(pos, idct_value);
+-            store!(pos, idct_value);
+-
+-            store!(pos, idct_value);
+-            store!(pos, idct_value);
+-            store!(pos, idct_value);
+-            store!(pos, idct_value);
+-
+-            return;
+-        }
+-
+         macro_rules! dct_pass {
+             ($SCALE_BITS:tt,$scale:tt) => {
+-                // There are a lot of ways to do this
+-                // but to keep it simple(and beautiful), ill make a direct translation of the
+-                // scalar code to also make this code fully transparent(this version and the non
+-                // avx one should produce identical code.)
+-
+-                // Compiler does a pretty good job of optimizing add + mul pairs
+-                // into multiply-acumulate pairs
+-
+-                // even part
+                 let p1 = (row2 + row6) * 4433;
+-
+                 let mut t2 = p1 + row6 * -15137;
+                 let mut t3 = p1 + row2 * 6270;
+ 
+@@ -186,60 +682,31 @@ pub unsafe fn idct_neon(in_vector: &mut [i32; 64], out_vector: &mut [i16], strid
+             };
+         }
+ 
+-        // Process rows
+         dct_pass!(PASS1_ROUND, PASS1_SHIFT);
+         transpose(
+             &mut row0, &mut row1, &mut row2, &mut row3, &mut row4, &mut row5, &mut row6, &mut row7,
+         );
+ 
+-        // process columns
+         dct_pass!(SCALE_BITS, OUTPUT_SHIFT);
+         transpose(
+             &mut row0, &mut row1, &mut row2, &mut row3, &mut row4, &mut row5, &mut row6, &mut row7,
+         );
+ 
+-        // Pack i32 to i16's,
+-        // clamp them to be between 0-255
+-        // Undo shuffling
+-        // Store back to array
+-
+-        // This could potentially be reorganized to take advantage of the multi-register stores
++        let mut pos = 0;
+         macro_rules! permute_store {
+-            ($x:tt,$y:tt,$index:tt,$out:tt) => {
++            ($x:tt,$y:tt) => {
+                 let a = condense_bottom_16($x, $y);
+-
+-                let mut tmp = [0;8];
+-
+-                // Clamp the values after packing, we can clamp more values at once
+                 let b = clamp256_neon(a);
+-
+-                // store first vector
+-                vst1q_s16(
+-                    ($out)
+-                        .get_mut($index..$index + 8)
+-                        .unwrap_or(&mut tmp)
+-                        .as_mut_ptr()
+-                        .cast(),
+-                    b.0,
+-                );
+-                $index += stride;
+-                // second vector
+-                vst1q_s16(
+-                    ($out)
+-                        .get_mut($index..$index + 8)
+-                        .unwrap_or(&mut tmp)
+-                        .as_mut_ptr()
+-                        .cast(),
+-                    b.1,
+-                );
+-                $index += stride;
++                vst1q_s16(out_ptr.add(pos), b.0);
++                pos += stride;
++                vst1q_s16(out_ptr.add(pos), b.1);
++                pos += stride;
+             };
+         }
+-        // Pack and write the values back to the array
+-        permute_store!((row0.mm256), (row1.mm256), pos, out_vector);
+-        permute_store!((row2.mm256), (row3.mm256), pos, out_vector);
+-        permute_store!((row4.mm256), (row5.mm256), pos, out_vector);
+-        permute_store!((row6.mm256), (row7.mm256), pos, out_vector);
++        permute_store!((row0.mm256), (row1.mm256));
++        permute_store!((row2.mm256), (row3.mm256));
++        permute_store!((row4.mm256), (row5.mm256));
++        permute_store!((row6.mm256), (row7.mm256));
+     }
+ }
+ 
+@@ -280,4 +747,53 @@ mod test {
+             );
+         }
+     }
++
++    #[test]
++    fn test_neon_idct_4x4_1x1_and_fallback_match_scalar() {
++        use crate::idct::idct_int_1x1;
++        use crate::idct::scalar::{idct4x4, idct_int};
++
++        // 1x1 DC-only across negative, mid, and saturated extremes.
++        for dc in [-4096i32, -1029, -1028, -5, 0, 3, 512, 1020, 4096, 32767] {
++            let mut in_s = [0i32; 64];
++            let mut in_n = [0i32; 64];
++            in_s[0] = dc;
++            in_n[0] = dc;
++            let mut out_s = [0i16; 64];
++            let mut out_n = [0i16; 64];
++            idct_int_1x1(&mut in_s, &mut out_s, 8);
++            unsafe { idct_neon_1x1(&mut in_n, &mut out_n, 8) };
++            assert_eq!(out_n, out_s, "idct_neon_1x1 mismatch for dc={dc}");
++        }
++
++        // 4x4 top-left block (in-range fast path and out-of-range fallback).
++        for scale in [1i32, 37, 500] {
++            let mut in_s = [0i32; 64];
++            for r in 0..4 {
++                for c in 0..4 {
++                    in_s[r * 8 + c] = (((r * 7 + c * 11) as i32) - 20) * scale;
++                }
++            }
++            let mut in_n = in_s;
++            let mut out_s = [0i16; 64];
++            let mut out_n = [0i16; 64];
++            idct4x4(&mut in_s, &mut out_s, 8);
++            unsafe { idct_neon_4x4(&mut in_n, &mut out_n, 8) };
++            assert_eq!(out_n, out_s, "idct_neon_4x4 mismatch for scale={scale}");
++        }
++
++        // Full 8x8 block: normal fast path (|DC|<=4095, |AC|<=511) and fallback (|AC|>511).
++        for scale in [1i32, 11, 200] {
++            let mut in_s = [0i32; 64];
++            for (idx, v) in in_s.iter_mut().enumerate() {
++                *v = ((idx as i32 * 17) % 41 - 20) * scale;
++            }
++            let mut in_n = in_s;
++            let mut out_s = [0i16; 64];
++            let mut out_n = [0i16; 64];
++            idct_int(&mut in_s, &mut out_s, 8);
++            unsafe { idct_neon(&mut in_n, &mut out_n, 8) };
++            assert_eq!(out_n, out_s, "idct_neon mismatch for scale={scale}");
++        }
++    }
+ }
+diff --git a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/mcu.rs b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/mcu.rs
+index df44a65..db67b09 100644
+--- a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/mcu.rs
++++ b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/mcu.rs
+@@ -1393,7 +1393,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+ 
+         let z_order = self.z_order;
+         let z_scans = &z_order[..usize::from(self.num_scans)];
+-        let blocks_in_mcu = z_scans
++        let blocks_in_mcu: usize = z_scans
+             .iter()
+             .map(|&index| {
+                 if SAMPLED {
+@@ -1413,6 +1413,8 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+         let mut prev_len: u16 = 64;
+         #[cfg(all(feature = "x86", any(target_arch = "x86", target_arch = "x86_64")))]
+         let use_avx2 = self.options.use_avx2();
++        #[cfg(all(feature = "neon", target_arch = "aarch64"))]
++        let use_neon = self.options.use_neon();
+ 
+         // A one-component scan consists of individual data units, regardless
+         // of whether full-image buffering (PROGRESSIVE) is required.
+@@ -1425,6 +1427,264 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+             mcu_width
+         };
+ 
++        // Fast flat-loop path for the common baseline Huffman case: no restart
++        // markers in this row, no DNL pending, not multi-SOS progressive, not
++        // scaled, and every scan component is needed. Precomputing the flat
++        // per-block descriptor array eliminates the 3-deep nested component/v/h
++        // loop overhead and per-MCU table/bounds checks.
++        if !PROGRESSIVE
++            && !self.baseline_corrupt
++            && B::marker_ends_data()
++            && self.pending_dnl_height.is_none()
++            && self.restart_interval == 0
++            && self.todo > scan_du_width.saturating_sub(start_col)
++            && context.scaled.is_none()
++            && blocks_in_mcu <= 10
++            && !stream.remaining_mcus_are_neutral()
++            && stream.marker().is_none()
++            && z_scans.iter().all(|&k| self.components[k].needed)
++        {
++            #[derive(Clone, Copy)]
++            struct FastBlockDesc {
++                comp_idx: usize,
++                row_base: usize,
++                col_base: usize,
++                col_step: usize,
++                stride:   usize,
++                dc_idx:   usize,
++                ac_idx:   usize
++            }
++
++            let mut fast_blocks = [FastBlockDesc {
++                comp_idx: 0,
++                row_base: 0,
++                col_base: 0,
++                col_step: 8,
++                stride:   8,
++                dc_idx:   0,
++                ac_idx:   0
++            }; 10];
++            let mut n_blocks = 0usize;
++            for &k in z_scans {
++                let comp = &self.components[k];
++                let stride = comp.width_stride;
++                let dc_idx = comp.dc_huff_table % MAX_COMPONENTS;
++                let ac_idx = comp.ac_huff_table % MAX_COMPONENTS;
++                let _ = B::get_dc_ac_tables(&mut self.entropy_tables, dc_idx, ac_idx)?;
++                let v_cnt = if SAMPLED { comp.vertical_sample } else { 1 };
++                let h_cnt = if SAMPLED { comp.horizontal_sample } else { 1 };
++                let col_step = h_cnt * 8;
++                for v_samp in 0..v_cnt {
++                    let row_base = if SAMPLED { stride * (v_samp * 8) } else { 0 };
++                    for h_samp in 0..h_cnt {
++                        fast_blocks[n_blocks] = FastBlockDesc {
++                            comp_idx: k,
++                            row_base,
++                            col_base: if SAMPLED { h_samp * 8 } else { 0 },
++                            col_step,
++                            stride,
++                            dc_idx,
++                            ac_idx
++                        };
++                        n_blocks += 1;
++                    }
++                }
++            }
++            let fast_blocks = &fast_blocks[..n_blocks];
++
++            for j in start_col..scan_du_width {
++                stream.begin_mcu();
++                if !self.dnl_image && stream.remaining_mcus_are_neutral() {
++                    for &component in z_scans {
++                        let component = &mut self.components[component];
++                        let first = j
++                            .checked_mul(component.horizontal_sample)
++                            .and_then(|column| column.checked_mul(8))
++                            .ok_or(DecodeErrors::FormatStatic("Missing MCU position overflow"))?;
++                        for row in component.raw_coeff.chunks_exact_mut(component.width_stride) {
++                            row.get_mut(first..)
++                                .ok_or(DecodeErrors::FormatStatic("Invalid missing MCU geometry"))?
++                                .fill(128);
++                        }
++                    }
++                    break;
++                }
++                for blk in fast_blocks {
++                    if prev_len <= 1 {
++                        tmp[0] = 0;
++                    } else if prev_len <= 10 {
++                        tmp[..32].fill(0);
++                    } else {
++                        tmp.fill(0);
++                    }
++
++                    let component = &mut self.components[blk.comp_idx];
++                    let (dc_table, ac_table) =
++                        B::get_dc_ac_tables(&mut self.entropy_tables, blk.dc_idx, blk.ac_idx)?;
++                    let qt_table = &component.quantization_table;
++
++                    let fast_len = stream.decode_mcu_block_fast(
++                        &mut self.stream,
++                        dc_table,
++                        ac_table,
++                        qt_table,
++                        tmp,
++                        &mut component.dc_pred,
++                        &mut component.dc_diff
++                    );
++                    let len = if fast_len >= 0 {
++                        fast_len as u16
++                    } else {
++                        let result = if fast_len <= -2 {
++                            stream.decode_mcu_block_resume_ac(
++                                &mut self.stream,
++                                ac_table,
++                                qt_table,
++                                tmp,
++                                fast_len
++                            )
++                        } else {
++                            stream.decode_mcu_block(
++                                &mut self.stream,
++                                dc_table,
++                                ac_table,
++                                qt_table,
++                                tmp,
++                                &mut component.dc_pred,
++                                &mut component.dc_diff
++                            )
++                        };
++                        match result {
++                            Ok(l) => l,
++                            Err(err) => {
++                                if err.is_recoverable_eof() {
++                                    return Err(err);
++                                }
++                                if matches!(stream.marker(), Some(Marker::UNKNOWN(_))) {
++                                    return Err(err);
++                                }
++                                if self.stream.eof()? {
++                                    return Err(DecodeErrors::ExhaustedData);
++                                }
++                                self.baseline_corrupt = true;
++                                return if self.options.strict_mode() {
++                                    Err(err)
++                                } else {
++                                    error!("{}", err);
++                                    Ok(McuContinuation::Terminate(
++                                        TerminationReason::CorruptEntropy
++                                    ))
++                                };
++                            }
++                        }
++                    };
++
++                    prev_len = len;
++                    let idct_position = blk.row_base + j * blk.col_step + blk.col_base;
++                    let idct_pos = component.raw_coeff.get_mut(idct_position..).unwrap();
++                    let stride = blk.stride;
++
++                    #[cfg(test)]
++                    {
++                        self.idct_blocks_for_test += 1;
++                    }
++                    if len <= 1 {
++                        #[cfg(all(feature = "neon", target_arch = "aarch64"))]
++                        if use_neon {
++                            // SAFETY: use_neon checks CPU support above.
++                            unsafe {
++                                crate::idct::neon::idct_neon_1x1(tmp, idct_pos, stride);
++                            }
++                            continue;
++                        }
++                        #[cfg(all(
++                            feature = "x86",
++                            any(target_arch = "x86", target_arch = "x86_64")
++                        ))]
++                        if use_avx2 {
++                            let coeff = ((tmp[0].wrapping_add(1028)) >> 3).clamp(0, 255) as i16;
++                            let row_val = [coeff; 8];
++                            assert!(stride >= 8 && stride <= idct_pos.len().saturating_sub(8) / 7);
++                            for row in 0..8 {
++                                let offset = row * stride;
++                                idct_pos[offset..offset + 8].copy_from_slice(&row_val);
++                            }
++                            continue;
++                        }
++                        (self.idct_1x1_func)(tmp, idct_pos, stride);
++                    } else if len <= 10 {
++                        #[cfg(all(
++                            feature = "x86",
++                            any(target_arch = "x86", target_arch = "x86_64")
++                        ))]
++                        if use_avx2 {
++                            // SAFETY: use_avx2 checks CPU support above.
++                            unsafe {
++                                crate::idct::avx2::idct_avx2_4x4(tmp, idct_pos, stride);
++                            }
++                            continue;
++                        }
++                        #[cfg(all(feature = "neon", target_arch = "aarch64"))]
++                        if use_neon {
++                            // SAFETY: use_neon checks CPU support above.
++                            unsafe {
++                                crate::idct::neon::idct_neon_4x4(tmp, idct_pos, stride);
++                            }
++                            continue;
++                        }
++                        (self.idct_4x4_func)(tmp, idct_pos, stride);
++                    } else {
++                        #[cfg(all(
++                            feature = "x86",
++                            any(target_arch = "x86", target_arch = "x86_64")
++                        ))]
++                        if use_avx2 {
++                            // SAFETY: use_avx2 checks CPU support above.
++                            unsafe {
++                                crate::idct::avx2::idct_avx2(tmp, idct_pos, stride);
++                            }
++                            continue;
++                        }
++                        #[cfg(all(feature = "neon", target_arch = "aarch64"))]
++                        if use_neon {
++                            // SAFETY: use_neon checks CPU support above.
++                            unsafe {
++                                crate::idct::neon::idct_neon_nonzero(tmp, idct_pos, stride);
++                            }
++                            continue;
++                        }
++                        (self.idct_func)(tmp, idct_pos, stride);
++                    }
++                }
++
++                self.todo = self.todo.wrapping_sub(1);
++                if stream.marker().is_some() && stream.bits_left() == 0 {
++                    if matches!(stream.marker(), Some(Marker::DNL)) && j + 1 < mcu_width {
++                        return Err(DecodeErrors::FormatStatic(
++                            "DNL marker found before the end of an MCU row"
++                        ));
++                    }
++                    if !self.dnl_image && stream.remaining_mcus_are_neutral() && j + 1 < scan_du_width {
++                        for &component in z_scans {
++                            let component = &mut self.components[component];
++                            let first = (j + 1)
++                                .checked_mul(component.horizontal_sample)
++                                .and_then(|column| column.checked_mul(8))
++                                .ok_or(DecodeErrors::FormatStatic("Missing MCU position overflow"))?;
++                            for row in component.raw_coeff.chunks_exact_mut(component.width_stride) {
++                                row.get_mut(first..)
++                                    .ok_or(DecodeErrors::FormatStatic("Invalid missing MCU geometry"))?
++                                    .fill(128);
++                            }
++                        }
++                    }
++                    break;
++                }
++            }
++
++            return self.check_stream_marker_after_mcu_width(stream, is_last_row, mcu_row);
++        }
++
+         for j in start_col..scan_du_width {
+             let native_fast_window = PROGRESSIVE && !self.baseline_corrupt
+                 && self.restart_interval == 0 && stream.marker().is_none()
+@@ -1599,6 +1859,14 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+                                 self.idct_blocks_for_test += 1;
+                             }
+                             if len <= 1 {
++                                #[cfg(all(feature = "neon", target_arch = "aarch64"))]
++                                if use_neon {
++                                    // SAFETY: use_neon checks CPU support above.
++                                    unsafe {
++                                        crate::idct::neon::idct_neon_1x1(tmp, idct_pos, stride);
++                                    }
++                                    continue;
++                                }
+                                 let coeff = ((tmp[0].wrapping_add(1028)) >> 3).clamp(0, 255) as i16;
+                                 let row_val = [coeff; 8];
+                                 assert!(stride >= 8 && stride <= idct_pos.len().saturating_sub(8) / 7);
+@@ -1618,6 +1886,14 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+                                     }
+                                     continue;
+                                 }
++                                #[cfg(all(feature = "neon", target_arch = "aarch64"))]
++                                if use_neon {
++                                    // SAFETY: use_neon checks CPU support above.
++                                    unsafe {
++                                        crate::idct::neon::idct_neon_4x4(tmp, idct_pos, stride);
++                                    }
++                                    continue;
++                                }
+                                 (self.idct_4x4_func)(tmp, idct_pos, stride);
+                             } else {
+                                 #[cfg(all(
+@@ -1632,6 +1908,14 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+                                     }
+                                     continue;
+                                 }
++                                #[cfg(all(feature = "neon", target_arch = "aarch64"))]
++                                if use_neon {
++                                    // SAFETY: use_neon checks CPU support above.
++                                    unsafe {
++                                        crate::idct::neon::idct_neon_nonzero(tmp, idct_pos, stride);
++                                    }
++                                    continue;
++                                }
+                                 //  call idct.
+                                 (self.idct_func)(tmp, idct_pos, stride);
+                             }
+@@ -2196,13 +2480,15 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+             if valid_rows == 0 {
+                 continue;
+             }
+-            for row in component
+-                .raw_coeff
+-                .chunks_exact_mut(stride)
+-                .take(valid_rows)
+-            {
+-                let edge = row[visible_width - 1];
+-                row[visible_width..].fill(edge);
++            if visible_width < stride {
++                for row in component
++                    .raw_coeff
++                    .chunks_exact_mut(stride)
++                    .take(valid_rows)
++                {
++                    let edge = row[visible_width - 1];
++                    row[visible_width..].fill(edge);
++                }
+             }
+             for row in valid_rows..rows {
+                 component
+@@ -2259,6 +2545,270 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+ 
+         let comps = &mut self.components[..];
+ 
++        #[cfg(all(feature = "neon", target_arch = "aarch64"))]
++        let out_cs = self.options.jpeg_get_out_colorspace();
++        #[cfg(all(feature = "neon", target_arch = "aarch64"))]
++        if self.is_interleaved
++            && self.options.use_neon()
++            && self.input_colorspace == ColorSpace::YCbCr
++            && matches!(
++                out_cs,
++                ColorSpace::RGBA | ColorSpace::BGRA | ColorSpace::RGB | ColorSpace::BGR
++            )
++            && comps.len() == 3
++            && width >= 16
++            && self.coeff == 1
++            && self.v_max == 2
++            && self.h_max == 1
++            && comps[0].sample_ratio == SampleRatios::None
++            && comps[1].sample_ratio == SampleRatios::V
++            && comps[2].sample_ratio == SampleRatios::V
++            && comps[0].width_stride == padded_width
++            && comps[1].width_stride == padded_width
++            && comps[2].width_stride == padded_width
++            && comps[0].raw_coeff.len() == 16 * padded_width
++            && comps[1].raw_coeff.len() == 8 * padded_width
++            && comps[2].raw_coeff.len() == 8 * padded_width
++        {
++            use crate::color_convert::neon64::ycbcr_h1v2_pair_neon;
++
++            macro_rules! emit_pair {
++                ($yt:expr, $yb:expr, $cbi:expr, $cbn:expr, $cbf:expr, $cri:expr, $crn:expr, $crf:expr) => {{
++                    let rem_bytes = pixels.len().saturating_sub(px);
++                    if rem_bytes >= output_stride {
++                        let has_second = rem_bytes >= output_stride * 2;
++                        let (row0, rest) = pixels[px..].split_at_mut(output_stride);
++                        let row1 = if has_second {
++                            Some(&mut rest[..row_bytes])
++                        } else {
++                            None
++                        };
++                        // SAFETY: AArch64 NEON is enabled and slice bounds are checked inside.
++                        unsafe {
++                            match out_cs {
++                                ColorSpace::BGRA => ycbcr_h1v2_pair_neon::<4, true>(
++                                    $yt, $yb, $cbi, $cbn, $cbf, $cri, $crn, $crf,
++                                    &mut row0[..row_bytes], row1, width
++                                ),
++                                ColorSpace::RGBA => ycbcr_h1v2_pair_neon::<4, false>(
++                                    $yt, $yb, $cbi, $cbn, $cbf, $cri, $crn, $crf,
++                                    &mut row0[..row_bytes], row1, width
++                                ),
++                                ColorSpace::BGR => ycbcr_h1v2_pair_neon::<3, true>(
++                                    $yt, $yb, $cbi, $cbn, $cbf, $cri, $crn, $crf,
++                                    &mut row0[..row_bytes], row1, width
++                                ),
++                                ColorSpace::RGB => ycbcr_h1v2_pair_neon::<3, false>(
++                                    $yt, $yb, $cbi, $cbn, $cbf, $cri, $crn, $crf,
++                                    &mut row0[..row_bytes], row1, width
++                                ),
++                                _ => unreachable!()
++                            }
++                        }
++                        px += if has_second { output_stride * 2 } else { output_stride };
++                    }
++                }};
++            }
++
++            if i > 0 {
++                let y_carry = &comps[0].first_row_upsample_dest;
++                emit_pair!(
++                    &y_carry[..padded_width],
++                    &y_carry[padded_width..2 * padded_width],
++                    &comps[1].row,
++                    &comps[1].row_up,
++                    &comps[1].raw_coeff[..padded_width],
++                    &comps[2].row,
++                    &comps[2].row_up,
++                    &comps[2].raw_coeff[..padded_width]
++                );
++            }
++
++            let is_last_mcu = i == mcu_height.saturating_sub(1);
++            let pair_count = if is_last_mcu { 8 } else { 7 };
++            for pos in 0..pair_count {
++                let yt = &comps[0].raw_coeff[(2 * pos) * padded_width..(2 * pos + 1) * padded_width];
++                let yb = &comps[0].raw_coeff[(2 * pos + 1) * padded_width..(2 * pos + 2) * padded_width];
++                let cbi = &comps[1].raw_coeff[pos * padded_width..(pos + 1) * padded_width];
++                let cbn = if pos == 0 {
++                    if i == 0 { cbi } else { &comps[1].row[..] }
++                } else {
++                    &comps[1].raw_coeff[(pos - 1) * padded_width..pos * padded_width]
++                };
++                let cbf = if pos == 7 {
++                    cbi
++                } else {
++                    &comps[1].raw_coeff[(pos + 1) * padded_width..(pos + 2) * padded_width]
++                };
++                let cri = &comps[2].raw_coeff[pos * padded_width..(pos + 1) * padded_width];
++                let crn = if pos == 0 {
++                    if i == 0 { cri } else { &comps[2].row[..] }
++                } else {
++                    &comps[2].raw_coeff[(pos - 1) * padded_width..pos * padded_width]
++                };
++                let crf = if pos == 7 {
++                    cri
++                } else {
++                    &comps[2].raw_coeff[(pos + 1) * padded_width..(pos + 2) * padded_width]
++                };
++                emit_pair!(yt, yb, cbi, cbn, cbf, cri, crn, crf);
++            }
++
++            if !is_last_mcu {
++                comps[0]
++                    .first_row_upsample_dest[..2 * padded_width]
++                    .copy_from_slice(&comps[0].raw_coeff[14 * padded_width..16 * padded_width]);
++                comps[1]
++                    .row_up
++                    .copy_from_slice(&comps[1].raw_coeff[6 * padded_width..7 * padded_width]);
++                comps[1]
++                    .row
++                    .copy_from_slice(&comps[1].raw_coeff[7 * padded_width..8 * padded_width]);
++                comps[2]
++                    .row_up
++                    .copy_from_slice(&comps[2].raw_coeff[6 * padded_width..7 * padded_width]);
++                comps[2]
++                    .row
++                    .copy_from_slice(&comps[2].raw_coeff[7 * padded_width..8 * padded_width]);
++            }
++
++            *pixels_written = px;
++            return Ok(());
++        }
++
++        #[cfg(all(feature = "neon", target_arch = "aarch64"))]
++        if self.is_interleaved
++            && self.options.use_neon()
++            && self.input_colorspace == ColorSpace::YCbCr
++            && matches!(
++                out_cs,
++                ColorSpace::RGBA | ColorSpace::BGRA | ColorSpace::RGB | ColorSpace::BGR
++            )
++            && comps.len() == 3
++            && width >= 32
++            && width == padded_width
++            && width % 16 == 0
++            && self.coeff == 1
++            && self.v_max == 2
++            && self.h_max == 2
++            && comps[0].sample_ratio == SampleRatios::None
++            && comps[1].sample_ratio == SampleRatios::HV
++            && comps[2].sample_ratio == SampleRatios::HV
++            && comps[0].width_stride == padded_width
++            && comps[1].width_stride == padded_width / 2
++            && comps[2].width_stride == padded_width / 2
++            && comps[0].raw_coeff.len() == 16 * padded_width
++            && comps[1].raw_coeff.len() == 8 * (padded_width / 2)
++            && comps[2].raw_coeff.len() == 8 * (padded_width / 2)
++        {
++            use crate::color_convert::neon64::ycbcr_h2v2_pair_neon;
++
++            let cw = padded_width / 2;
++
++            macro_rules! emit_hv_pair {
++                ($yt:expr, $yb:expr, $cbi:expr, $cbn:expr, $cbf:expr, $cri:expr, $crn:expr, $crf:expr) => {{
++                    let rem_bytes = pixels.len().saturating_sub(px);
++                    if rem_bytes >= output_stride {
++                        let has_second = rem_bytes >= output_stride * 2;
++                        let (row0, rest) = pixels[px..].split_at_mut(output_stride);
++                        let row1 = if has_second {
++                            Some(&mut rest[..row_bytes])
++                        } else {
++                            None
++                        };
++                        // SAFETY: AArch64 NEON is enabled and slice bounds are checked inside.
++                        unsafe {
++                            match out_cs {
++                                ColorSpace::BGRA => ycbcr_h2v2_pair_neon::<4, true>(
++                                    $yt, $yb, $cbi, $cbn, $cbf, $cri, $crn, $crf,
++                                    &mut row0[..row_bytes], row1, width
++                                ),
++                                ColorSpace::RGBA => ycbcr_h2v2_pair_neon::<4, false>(
++                                    $yt, $yb, $cbi, $cbn, $cbf, $cri, $crn, $crf,
++                                    &mut row0[..row_bytes], row1, width
++                                ),
++                                ColorSpace::BGR => ycbcr_h2v2_pair_neon::<3, true>(
++                                    $yt, $yb, $cbi, $cbn, $cbf, $cri, $crn, $crf,
++                                    &mut row0[..row_bytes], row1, width
++                                ),
++                                ColorSpace::RGB => ycbcr_h2v2_pair_neon::<3, false>(
++                                    $yt, $yb, $cbi, $cbn, $cbf, $cri, $crn, $crf,
++                                    &mut row0[..row_bytes], row1, width
++                                ),
++                                _ => unreachable!()
++                            }
++                        }
++                        px += if has_second { output_stride * 2 } else { output_stride };
++                    }
++                }};
++            }
++
++            if i > 0 {
++                let y_carry = &comps[0].first_row_upsample_dest;
++                emit_hv_pair!(
++                    &y_carry[..padded_width],
++                    &y_carry[padded_width..2 * padded_width],
++                    &comps[1].row,
++                    &comps[1].row_up,
++                    &comps[1].raw_coeff[..cw],
++                    &comps[2].row,
++                    &comps[2].row_up,
++                    &comps[2].raw_coeff[..cw]
++                );
++            }
++
++            let is_last_mcu = i == mcu_height.saturating_sub(1);
++            let pair_count = if is_last_mcu { 8 } else { 7 };
++            for pos in 0..pair_count {
++                let yt = &comps[0].raw_coeff[(2 * pos) * padded_width..(2 * pos + 1) * padded_width];
++                let yb = &comps[0].raw_coeff[(2 * pos + 1) * padded_width..(2 * pos + 2) * padded_width];
++                let cbi = &comps[1].raw_coeff[pos * cw..(pos + 1) * cw];
++                let cbn = if pos == 0 {
++                    if i == 0 { cbi } else { &comps[1].row[..] }
++                } else {
++                    &comps[1].raw_coeff[(pos - 1) * cw..pos * cw]
++                };
++                let cbf = if pos == 7 {
++                    cbi
++                } else {
++                    &comps[1].raw_coeff[(pos + 1) * cw..(pos + 2) * cw]
++                };
++                let cri = &comps[2].raw_coeff[pos * cw..(pos + 1) * cw];
++                let crn = if pos == 0 {
++                    if i == 0 { cri } else { &comps[2].row[..] }
++                } else {
++                    &comps[2].raw_coeff[(pos - 1) * cw..pos * cw]
++                };
++                let crf = if pos == 7 {
++                    cri
++                } else {
++                    &comps[2].raw_coeff[(pos + 1) * cw..(pos + 2) * cw]
++                };
++                emit_hv_pair!(yt, yb, cbi, cbn, cbf, cri, crn, crf);
++            }
++
++            if !is_last_mcu {
++                comps[0]
++                    .first_row_upsample_dest[..2 * padded_width]
++                    .copy_from_slice(&comps[0].raw_coeff[14 * padded_width..16 * padded_width]);
++                comps[1]
++                    .row_up
++                    .copy_from_slice(&comps[1].raw_coeff[6 * cw..7 * cw]);
++                comps[1]
++                    .row
++                    .copy_from_slice(&comps[1].raw_coeff[7 * cw..8 * cw]);
++                comps[2]
++                    .row_up
++                    .copy_from_slice(&comps[2].raw_coeff[6 * cw..7 * cw]);
++                comps[2]
++                    .row
++                    .copy_from_slice(&comps[2].raw_coeff[7 * cw..8 * cw]);
++            }
++
++            *pixels_written = px;
++            return Ok(());
++        }
++
+         if self.is_interleaved && self.options.jpeg_get_out_colorspace() != ColorSpace::Luma {
+             for comp in comps.iter_mut() {
+                 upsample(
+diff --git a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/misc.rs b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/misc.rs
+index 65352d6..7812b80 100644
+--- a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/misc.rs
++++ b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/misc.rs
+@@ -359,8 +359,12 @@ mod abbreviated_tests {
+         let mut ac = dc.clone();
+         let mut counts = [0; 17];
+         counts[1] = 1;
+-        dc[0] = Some(HuffmanTable::new_unfilled(&counts, &[7], true, false).unwrap());
+-        ac[1] = Some(HuffmanTable::new_unfilled(&counts, &[0], false, false).unwrap());
++        dc[0] = Some(alloc::sync::Arc::new(
++            HuffmanTable::new_unfilled(&counts, &[7], true, false).unwrap()
++        ));
++        ac[1] = Some(alloc::sync::Arc::new(
++            HuffmanTable::new_unfilled(&counts, &[0], false, false).unwrap()
++        ));
+         fill_default_mjpeg_tables(false, &mut dc, &mut ac);
+         assert_eq!(dc[0].as_ref().unwrap().values[0], 7);
+         assert_eq!(ac[1].as_ref().unwrap().values[0], 0);
+@@ -378,15 +382,15 @@ mod abbreviated_tests {
+ //  segment to them, or else the decoder won't have any idea how to decompress the data.
+ //  The exact table necessary is given in the OpenDML spec.""
+ pub fn fill_default_mjpeg_tables(
+-    is_progressive: bool, dc_huffman_tables: &mut [Option<HuffmanTable>],
+-    ac_huffman_tables: &mut [Option<HuffmanTable>]
++    is_progressive: bool, dc_huffman_tables: &mut [Option<alloc::sync::Arc<HuffmanTable>>],
++    ac_huffman_tables: &mut [Option<alloc::sync::Arc<HuffmanTable>>]
+ ) {
+     // Section K.3.3
+     trace!("Filling with default mjpeg tables");
+ 
+     if dc_huffman_tables[0].is_none() {
+         // Table K.3
+-        dc_huffman_tables[0] = Some(
++        dc_huffman_tables[0] = Some(alloc::sync::Arc::new(
+             HuffmanTable::new_unfilled(
+                 &[
+                     0x00, 0x00, 0x01, 0x05, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x00, 0x00, 0x00,
+@@ -399,11 +403,11 @@ pub fn fill_default_mjpeg_tables(
+                 is_progressive
+             )
+             .unwrap()
+-        );
++        ));
+     }
+     if dc_huffman_tables[1].is_none() {
+         // Table K.4
+-        dc_huffman_tables[1] = Some(
++        dc_huffman_tables[1] = Some(alloc::sync::Arc::new(
+             HuffmanTable::new_unfilled(
+                 &[
+                     0x00, 0x00, 0x03, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x00,
+@@ -416,11 +420,11 @@ pub fn fill_default_mjpeg_tables(
+                 is_progressive
+             )
+             .unwrap()
+-        );
++        ));
+     }
+     if ac_huffman_tables[0].is_none() {
+         // Table K.5
+-        ac_huffman_tables[0] = Some(
++        ac_huffman_tables[0] = Some(alloc::sync::Arc::new(
+             HuffmanTable::new_unfilled(
+                 &[
+                     0x00, 0x00, 0x02, 0x01, 0x03, 0x03, 0x02, 0x04, 0x03, 0x05, 0x05, 0x04, 0x04,
+@@ -445,11 +449,11 @@ pub fn fill_default_mjpeg_tables(
+                 is_progressive
+             )
+             .unwrap()
+-        );
++        ));
+     }
+     if ac_huffman_tables[1].is_none() {
+         // Table K.6
+-        ac_huffman_tables[1] = Some(
++        ac_huffman_tables[1] = Some(alloc::sync::Arc::new(
+             HuffmanTable::new_unfilled(
+                 &[
+                     0x00, 0x00, 0x02, 0x01, 0x02, 0x04, 0x04, 0x03, 0x04, 0x07, 0x05, 0x04, 0x04,
+@@ -474,6 +478,6 @@ pub fn fill_default_mjpeg_tables(
+                 is_progressive
+             )
+             .unwrap()
+-        );
++        ));
+     }
+ }
+diff --git a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/unsafe_utils_neon.rs b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/unsafe_utils_neon.rs
+index 3ecdf14..c1a2364 100644
+--- a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/unsafe_utils_neon.rs
++++ b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/unsafe_utils_neon.rs
+@@ -17,6 +17,7 @@ use core::ops::{Add, AddAssign, BitOr, BitOrAssign, Mul, MulAssign, Sub};
+ 
+ pub type VecType = int32x4x2_t;
+ 
++#[inline(always)]
+ pub unsafe fn loadu(src: *const i32) -> VecType {
+     unsafe { vld1q_s32_x2(src.cast()) }
+ }
+@@ -45,6 +46,7 @@ impl YmmRegister {
+         }
+     }
+ 
++    #[allow(dead_code)]
+     #[inline]
+     pub fn all_zero(self) -> bool {
+         unsafe {
+diff --git a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/upsampler/neon.rs b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/upsampler/neon.rs
+index 7edf953..6ca864e 100644
+--- a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/upsampler/neon.rs
++++ b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/upsampler/neon.rs
+@@ -7,7 +7,10 @@
+  */
+ 
+ #[cfg(target_arch = "aarch64")]
+-use core::arch::aarch64::{vdupq_n_s16, vld1q_s16, vaddq_s16, vmulq_s16, vshrq_n_s16, vzip1q_s16, vzip2q_s16, vst1q_s16};
++use core::arch::aarch64::{
++    int16x8_t, vaddq_s16, vdupq_n_s16, vextq_s16, vld1q_s16, vrshrq_n_s16, vshlq_n_s16,
++    vshrq_n_s16, vst1q_s16, vzip1q_s16, vzip2q_s16
++};
+ 
+ #[cfg(target_arch = "aarch64")]
+ #[target_feature(enable = "neon")]
+@@ -17,6 +20,28 @@ pub unsafe fn upsample_horizontal_neon(
+     unsafe { upsample_horizontal_filtered::<2, 1, 2>(input, output) }
+ }
+ 
++#[cfg(target_arch = "aarch64")]
++#[inline(always)]
++unsafe fn upsample_horizontal_8<const SHIFT: i32>(
++    in_ptr: *const i16, out_ptr: *mut i16, v_even_bias: int16x8_t, v_odd_bias: int16x8_t
++) {
++    unsafe {
++        let v_prev = vld1q_s16(in_ptr);
++        let v_curr = vld1q_s16(in_ptr.add(1));
++        let v_next = vld1q_s16(in_ptr.add(2));
++
++        let v_common = vaddq_s16(v_curr, vshlq_n_s16::<1>(v_curr));
++        let v_even =
++            vshrq_n_s16::<SHIFT>(vaddq_s16(vaddq_s16(v_common, v_prev), v_even_bias));
++        let v_odd = vshrq_n_s16::<SHIFT>(vaddq_s16(vaddq_s16(v_common, v_next), v_odd_bias));
++
++        let v_res_1 = vzip1q_s16(v_even, v_odd);
++        let v_res_2 = vzip2q_s16(v_even, v_odd);
++        vst1q_s16(out_ptr, v_res_1);
++        vst1q_s16(out_ptr.add(8), v_res_2);
++    }
++}
++
+ #[cfg(target_arch = "aarch64")]
+ #[target_feature(enable = "neon")]
+ unsafe fn upsample_horizontal_filtered<const SHIFT: i32, const EVEN: i16, const ODD: i16>(
+@@ -35,52 +60,47 @@ unsafe fn upsample_horizontal_filtered<const SHIFT: i32, const EVEN: i16, const
+     output[0] = (4 * input[0] + EVEN) >> SHIFT;
+     output[1] = (input[0] * 3 + input[1] + ODD) >> SHIFT;
+ 
+-    let v_three = vdupq_n_s16(3);
+     let v_even_bias = vdupq_n_s16(EVEN);
+     let v_odd_bias = vdupq_n_s16(ODD);
+ 
+-    let upsample8 = |input: &[i16; 10], output: &mut [i16; 16]| {
+-        let in_ptr = input.as_ptr();
+-        let out_ptr = output.as_mut_ptr();
+-
+-        // SAFETY: The input is 10 * 16 bit long, so the loads are safe.
+-        let (v_prev, v_curr, v_next) = unsafe {
+-            (
+-                vld1q_s16(in_ptr),
+-                vld1q_s16(in_ptr.add(1)),
+-                vld1q_s16(in_ptr.add(2))
+-            )
+-        };
+-
+-        let v_common = vmulq_s16(v_curr, v_three);
+-        let v_even = vshrq_n_s16::<SHIFT>(
+-            vaddq_s16(vaddq_s16(v_common, v_prev), v_even_bias));
+-        let v_odd = vshrq_n_s16::<SHIFT>(
+-            vaddq_s16(vaddq_s16(v_common, v_next), v_odd_bias));
+-
+-        let v_res_1 = vzip1q_s16(v_even, v_odd);
+-        let v_res_2 = vzip2q_s16(v_even, v_odd);
++    let in_ptr = input.as_ptr();
++    let out_ptr = output.as_mut_ptr();
++    let inner_end = len - 2;
++    let mut x = 0usize;
+ 
+-        // SAFETY: The output is 16 * 16 bit long, so the stores are safe.
+-        unsafe {
+-            vst1q_s16(out_ptr, v_res_1);
+-            vst1q_s16(out_ptr.add(8), v_res_2);
++    unsafe {
++        while x + 16 <= inner_end {
++            upsample_horizontal_8::<SHIFT>(
++                in_ptr.add(x),
++                out_ptr.add(2 + x * 2),
++                v_even_bias,
++                v_odd_bias
++            );
++            upsample_horizontal_8::<SHIFT>(
++                in_ptr.add(x + 8),
++                out_ptr.add(2 + (x + 8) * 2),
++                v_even_bias,
++                v_odd_bias
++            );
++            x += 16;
+         }
+-    };
+-
+-    for (input, output) in input
+-        .windows(10)
+-        .step_by(8)
+-        .zip(output[2..].chunks_exact_mut(16))
+-    {
+-        upsample8(input.try_into().unwrap(), output.try_into().unwrap());
+-    }
+-
+-    // Upsample the remainder. This may have some overlap, but that's fine.
+-    if let Some(rest_input) = input.last_chunk::<10>() {
+-        let end = output.len() - 2;
+-        if let Some(rest_output) = output[..end].last_chunk_mut::<16>() {
+-            upsample8(rest_input, rest_output);
++        while x + 8 <= inner_end {
++            upsample_horizontal_8::<SHIFT>(
++                in_ptr.add(x),
++                out_ptr.add(2 + x * 2),
++                v_even_bias,
++                v_odd_bias
++            );
++            x += 8;
++        }
++        if x < inner_end {
++            let last = inner_end - 8;
++            upsample_horizontal_8::<SHIFT>(
++                in_ptr.add(last),
++                out_ptr.add(2 + last * 2),
++                v_even_bias,
++                v_odd_bias
++            );
+         }
+     }
+ 
+@@ -97,6 +117,36 @@ pub unsafe fn upsample_vertical_neon(
+     unsafe { upsample_vertical_filtered::<true>(input, in_near, in_far, output) }
+ }
+ 
++#[cfg(target_arch = "aarch64")]
++#[inline(always)]
++unsafe fn upsample_vertical_8<const ROUND: bool>(
++    in_ptr: *const i16, near_ptr: *const i16, far_ptr: *const i16, top_ptr: *mut i16,
++    bot_ptr: *mut i16, v_one: int16x8_t
++) {
++    unsafe {
++        let v_in = vld1q_s16(in_ptr);
++        let v_near = vld1q_s16(near_ptr);
++        let v_far = vld1q_s16(far_ptr);
++
++        let v_common = vaddq_s16(v_in, vshlq_n_s16::<1>(v_in));
++        let top = vaddq_s16(v_common, v_near);
++        let bottom = vaddq_s16(v_common, v_far);
++        let v_out_top = if ROUND {
++            vshrq_n_s16::<2>(vaddq_s16(top, v_one))
++        } else {
++            top
++        };
++        let v_out_bottom = if ROUND {
++            vrshrq_n_s16::<2>(bottom)
++        } else {
++            bottom
++        };
++
++        vst1q_s16(top_ptr, v_out_top);
++        vst1q_s16(bot_ptr, v_out_bottom);
++    }
++}
++
+ #[cfg(target_arch = "aarch64")]
+ #[target_feature(enable = "neon")]
+ unsafe fn upsample_vertical_filtered<const ROUND: bool>(
+@@ -108,76 +158,106 @@ unsafe fn upsample_vertical_filtered<const ROUND: bool>(
+ 
+     let len = input.len();
+ 
+-    if len < 16 {
++    if len < 8 {
+         return super::scalar::upsample_vertical_filtered::<ROUND>(input, in_near, in_far, output);
+     }
+ 
+-    let middle = output.len() / 2;
+-    let (out_top, out_bottom) = output.split_at_mut(middle);
+-
+-    let v_three = vdupq_n_s16(3);
+     let v_one = vdupq_n_s16(1);
+-    let v_two = vdupq_n_s16(2);
+-
+-    let upsample8 = |input: &[i16; 8],
+-                     in_near: &[i16; 8],
+-                     in_far: &[i16; 8],
+-                     out_top: &mut [i16; 8],
+-                     out_bottom: &mut [i16; 8]| {
+-        // SAFETY: Inputs are all 8 * 16 bit long, so the loads are safe.
+-        let (v_in, v_near, v_far) = unsafe {
+-            (
+-                vld1q_s16(input.as_ptr()),
+-                vld1q_s16(in_near.as_ptr()),
+-                vld1q_s16(in_far.as_ptr())
+-            )
+-        };
+-
+-        let v_common = vmulq_s16(v_in, v_three);
+-        let top = vaddq_s16(v_common, v_near);
+-        let bottom = vaddq_s16(v_common, v_far);
+-        let v_out_top = if ROUND {
+-            vshrq_n_s16::<2>(vaddq_s16(top, v_one))
+-        } else { top };
+-        let v_out_bottom = if ROUND {
+-            vshrq_n_s16::<2>(vaddq_s16(bottom, v_two))
+-        } else { bottom };
++    let in_ptr = input.as_ptr();
++    let near_ptr = in_near.as_ptr();
++    let far_ptr = in_far.as_ptr();
++    let top_ptr = output.as_mut_ptr();
++    let bot_ptr = unsafe { top_ptr.add(len) };
+ 
+-        // SAFETY: Outputs are 8 * 16 bit long, so the stores are safe.
+-        unsafe {
+-            vst1q_s16(out_top.as_mut_ptr(), v_out_top);
+-            vst1q_s16(out_bottom.as_mut_ptr(), v_out_bottom);
++    let mut x = 0usize;
++    unsafe {
++        while x + 16 <= len {
++            upsample_vertical_8::<ROUND>(
++                in_ptr.add(x),
++                near_ptr.add(x),
++                far_ptr.add(x),
++                top_ptr.add(x),
++                bot_ptr.add(x),
++                v_one
++            );
++            upsample_vertical_8::<ROUND>(
++                in_ptr.add(x + 8),
++                near_ptr.add(x + 8),
++                far_ptr.add(x + 8),
++                top_ptr.add(x + 8),
++                bot_ptr.add(x + 8),
++                v_one
++            );
++            x += 16;
++        }
++        while x + 8 <= len {
++            upsample_vertical_8::<ROUND>(
++                in_ptr.add(x),
++                near_ptr.add(x),
++                far_ptr.add(x),
++                top_ptr.add(x),
++                bot_ptr.add(x),
++                v_one
++            );
++            x += 8;
++        }
++        if x < len {
++            let last = len - 8;
++            upsample_vertical_8::<ROUND>(
++                in_ptr.add(last),
++                near_ptr.add(last),
++                far_ptr.add(last),
++                top_ptr.add(last),
++                bot_ptr.add(last),
++                v_one
++            );
+         }
+-    };
+-
+-    let chunks = input
+-        .chunks_exact(8)
+-        .zip(in_near.chunks_exact(8))
+-        .zip(in_far.chunks_exact(8))
+-        .zip(out_top.chunks_exact_mut(8))
+-        .zip(out_bottom.chunks_exact_mut(8));
+-
+-    for ((((input, in_near), in_far), out_top), out_bottom) in chunks {
+-        upsample8(
+-            input.try_into().unwrap(),
+-            in_near.try_into().unwrap(),
+-            in_far.try_into().unwrap(),
+-            out_top.try_into().unwrap(),
+-            out_bottom.try_into().unwrap()
+-        );
+     }
++}
+ 
+-    // Upsample the remainder.
+-    if let Some(rest) = input.last_chunk::<8>() {
+-        if let Some(rest_near) = in_near.last_chunk::<8>() {
+-            if let Some(rest_far) = in_far.last_chunk::<8>() {
+-                if let Some(rest_top) = out_top.last_chunk_mut::<8>() {
+-                    if let Some(rest_bottom) = out_bottom.last_chunk_mut::<8>() {
+-                        upsample8(rest, rest_near, rest_far, rest_top, rest_bottom);
+-                    }
+-                }
+-            }
+-        }
++#[cfg(target_arch = "aarch64")]
++#[inline(always)]
++unsafe fn upsample_hv_8(
++    in_ptr: *const i16, near_ptr: *const i16, far_ptr: *const i16,
++    out_top_ptr: *mut i16, out_bot_ptr: *mut i16, v_even: int16x8_t, v_odd: int16x8_t
++) {
++    unsafe {
++        // Vertical 3*in + near / far for 3 overlapping 8-wide windows (offsets 0, 1, 2)
++        let in0 = vld1q_s16(in_ptr);
++        let in1 = vld1q_s16(in_ptr.add(1));
++        let in2 = vld1q_s16(in_ptr.add(2));
++
++        let n0 = vld1q_s16(near_ptr);
++        let n1 = vld1q_s16(near_ptr.add(1));
++        let n2 = vld1q_s16(near_ptr.add(2));
++
++        let f0 = vld1q_s16(far_ptr);
++        let f1 = vld1q_s16(far_ptr.add(1));
++        let f2 = vld1q_s16(far_ptr.add(2));
++
++        let c0 = vaddq_s16(in0, vshlq_n_s16::<1>(in0));
++        let c1 = vaddq_s16(in1, vshlq_n_s16::<1>(in1));
++        let c2 = vaddq_s16(in2, vshlq_n_s16::<1>(in2));
++
++        // Top row horizontal filter
++        let t_prev = vaddq_s16(c0, n0);
++        let t_curr = vaddq_s16(c1, n1);
++        let t_next = vaddq_s16(c2, n2);
++        let t_common = vaddq_s16(t_curr, vshlq_n_s16::<1>(t_curr));
++        let t_even = vshrq_n_s16::<4>(vaddq_s16(vaddq_s16(t_common, t_prev), v_even));
++        let t_odd = vshrq_n_s16::<4>(vaddq_s16(vaddq_s16(t_common, t_next), v_odd));
++        vst1q_s16(out_top_ptr, vzip1q_s16(t_even, t_odd));
++        vst1q_s16(out_top_ptr.add(8), vzip2q_s16(t_even, t_odd));
++
++        // Bottom row horizontal filter
++        let b_prev = vaddq_s16(c0, f0);
++        let b_curr = vaddq_s16(c1, f1);
++        let b_next = vaddq_s16(c2, f2);
++        let b_common = vaddq_s16(b_curr, vshlq_n_s16::<1>(b_curr));
++        let b_even = vshrq_n_s16::<4>(vaddq_s16(vaddq_s16(b_common, b_prev), v_even));
++        let b_odd = vshrq_n_s16::<4>(vaddq_s16(vaddq_s16(b_common, b_next), v_odd));
++        vst1q_s16(out_bot_ptr, vzip1q_s16(b_even, b_odd));
++        vst1q_s16(out_bot_ptr.add(8), vzip2q_s16(b_even, b_odd));
+     }
+ }
+ 
+@@ -187,21 +267,128 @@ pub unsafe fn upsample_hv_neon(
+     input: &[i16], in_near: &[i16], in_far: &[i16], scratch_space: &mut [i16], output: &mut [i16]
+ ) {
+     assert_eq!(input.len() * 4, output.len());
++    assert_eq!(in_near.len(), input.len());
++    assert_eq!(in_far.len(), input.len());
+ 
+-    assert!(input.len() * 2 <= scratch_space.len());
+-    let scratch_space = &mut scratch_space[..input.len() * 2];
++    let len = input.len();
++    if len < 10 {
++        assert!(len * 2 <= scratch_space.len());
++        let scratch_space = &mut scratch_space[..len * 2];
++        unsafe {
++            upsample_vertical_filtered::<false>(input, in_near, in_far, scratch_space);
++            let (scratch_top, scratch_bottom) = scratch_space.split_at_mut(len);
++            let (out_top, out_bottom) = output.split_at_mut(len * 2);
++            upsample_horizontal_filtered::<4, 8, 7>(scratch_top, out_top);
++            upsample_horizontal_filtered::<4, 8, 7>(scratch_bottom, out_bottom);
++        }
++        return;
++    }
+ 
+-    // SAFETY: caller guarantees NEON is available
++    let out_row_len = len * 2;
++    let (out_top, out_bot) = output.split_at_mut(out_row_len);
++
++    // First two pixels of top and bottom rows
++    let t0 = 3 * input[0] + in_near[0];
++    let t1 = 3 * input[1] + in_near[1];
++    out_top[0] = (4 * t0 + 8) >> 4;
++    out_top[1] = (3 * t0 + t1 + 7) >> 4;
++
++    let b0 = 3 * input[0] + in_far[0];
++    let b1 = 3 * input[1] + in_far[1];
++    out_bot[0] = (4 * b0 + 8) >> 4;
++    out_bot[1] = (3 * b0 + b1 + 7) >> 4;
++
++    let v_even = vdupq_n_s16(8);
++    let v_odd = vdupq_n_s16(7);
++    let in_ptr = input.as_ptr();
++    let near_ptr = in_near.as_ptr();
++    let far_ptr = in_far.as_ptr();
++    let top_ptr = out_top.as_mut_ptr();
++    let bot_ptr = out_bot.as_mut_ptr();
++
++    let inner_end = len - 2;
++    let mut x = 0usize;
+     unsafe {
+-        upsample_vertical_filtered::<false>(input, in_near, in_far, scratch_space);
+-
+-        let scratch_half = scratch_space.len() / 2;
+-        let output_half = output.len() / 2;
++        if inner_end >= 8 {
++            // Sliding-window HV filter: computes vertical 3*in + near/far once per
++            // 8-element block (3 loads instead of 9) and shifts via vextq_s16.
++            let mut in_cur = vld1q_s16(in_ptr);
++            let mut near_cur = vld1q_s16(near_ptr);
++            let mut far_cur = vld1q_s16(far_ptr);
++            let mut c_cur = vaddq_s16(in_cur, vshlq_n_s16::<1>(in_cur));
++            let mut t_cur = vaddq_s16(c_cur, near_cur);
++            let mut b_cur = vaddq_s16(c_cur, far_cur);
++
++            while x + 16 <= len {
++                let in_next = vld1q_s16(in_ptr.add(x + 8));
++                let near_next = vld1q_s16(near_ptr.add(x + 8));
++                let far_next = vld1q_s16(far_ptr.add(x + 8));
++                let c_next = vaddq_s16(in_next, vshlq_n_s16::<1>(in_next));
++                let t_next_blk = vaddq_s16(c_next, near_next);
++                let b_next_blk = vaddq_s16(c_next, far_next);
++
++                let t_prev = t_cur;
++                let t_mid = vextq_s16::<1>(t_cur, t_next_blk);
++                let t_nxt = vextq_s16::<2>(t_cur, t_next_blk);
++                let t_common = vaddq_s16(t_mid, vshlq_n_s16::<1>(t_mid));
++                let t_even = vshrq_n_s16::<4>(vaddq_s16(vaddq_s16(t_common, t_prev), v_even));
++                let t_odd = vshrq_n_s16::<4>(vaddq_s16(vaddq_s16(t_common, t_nxt), v_odd));
++                vst1q_s16(top_ptr.add(2 + x * 2), vzip1q_s16(t_even, t_odd));
++                vst1q_s16(top_ptr.add(2 + x * 2 + 8), vzip2q_s16(t_even, t_odd));
++
++                let b_prev = b_cur;
++                let b_mid = vextq_s16::<1>(b_cur, b_next_blk);
++                let b_nxt = vextq_s16::<2>(b_cur, b_next_blk);
++                let b_common = vaddq_s16(b_mid, vshlq_n_s16::<1>(b_mid));
++                let b_even = vshrq_n_s16::<4>(vaddq_s16(vaddq_s16(b_common, b_prev), v_even));
++                let b_odd = vshrq_n_s16::<4>(vaddq_s16(vaddq_s16(b_common, b_nxt), v_odd));
++                vst1q_s16(bot_ptr.add(2 + x * 2), vzip1q_s16(b_even, b_odd));
++                vst1q_s16(bot_ptr.add(2 + x * 2 + 8), vzip2q_s16(b_even, b_odd));
++
++                in_cur = in_next;
++                near_cur = near_next;
++                far_cur = far_next;
++                c_cur = c_next;
++                t_cur = t_next_blk;
++                b_cur = b_next_blk;
++                let _ = (in_cur, near_cur, far_cur, c_cur);
++                x += 8;
++            }
++        }
++        while x + 8 <= inner_end {
++            upsample_hv_8(
++                in_ptr.add(x),
++                near_ptr.add(x),
++                far_ptr.add(x),
++                top_ptr.add(2 + x * 2),
++                bot_ptr.add(2 + x * 2),
++                v_even,
++                v_odd
++            );
++            x += 8;
++        }
++        if x < inner_end {
++            let last = inner_end - 8;
++            upsample_hv_8(
++                in_ptr.add(last),
++                near_ptr.add(last),
++                far_ptr.add(last),
++                top_ptr.add(2 + last * 2),
++                bot_ptr.add(2 + last * 2),
++                v_even,
++                v_odd
++            );
++        }
++    }
+ 
+-        let (scratch_top, scratch_bottom) = scratch_space.split_at_mut(scratch_half);
+-        let (out_top, out_bottom) = output.split_at_mut(output_half);
++    // Last two pixels of top and bottom rows
++    let tn1 = 3 * input[len - 1] + in_near[len - 1];
++    let tn2 = 3 * input[len - 2] + in_near[len - 2];
++    out_top[out_row_len - 2] = (3 * tn1 + tn2 + 8) >> 4;
++    out_top[out_row_len - 1] = (4 * tn1 + 7) >> 4;
+ 
+-        upsample_horizontal_filtered::<4, 8, 7>(scratch_top, out_top);
+-        upsample_horizontal_filtered::<4, 8, 7>(scratch_bottom, out_bottom);
+-    }
++    let bn1 = 3 * input[len - 1] + in_far[len - 1];
++    let bn2 = 3 * input[len - 2] + in_far[len - 2];
++    out_bot[out_row_len - 2] = (3 * bn1 + bn2 + 8) >> 4;
++    out_bot[out_row_len - 1] = (4 * bn1 + 7) >> 4;
+ }
+diff --git a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/worker.rs b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/worker.rs
+index 5b8afd5..3aa1a8b 100644
+--- a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/worker.rs
++++ b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/worker.rs
+@@ -383,9 +383,12 @@ fn color_convert_ycbcr(
+             continue;
+         }
+ 
+-        #[cfg(all(feature = "x86", any(target_arch = "x86", target_arch = "x86_64")))]
++        #[cfg(any(
++            all(feature = "x86", any(target_arch = "x86", target_arch = "x86_64")),
++            all(feature = "neon", target_arch = "aarch64")
++        ))]
+         if let Some(convert_row) = color_convert_16.row {
+-            // SAFETY: Configured together with the block converter after the AVX2 policy check.
++            // SAFETY: Configured together with the block converter after the CPU/options policy check.
+             unsafe {
+                 convert_row(y_width, cb_width, cr_width, out, width);
+             }

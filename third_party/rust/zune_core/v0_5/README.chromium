@@ -9,3 +9,11 @@ Shipped: yes
 Security Critical: yes
 
 Description: Core utilities for image processing in the zune family of crates
+
+Local Modifications:
+- Patch 0001-Upstream-dev.patch backports upstream dev changes from 0.5.3 to
+  220ce39f55734ff765d248dc810d924ea3045395, including DecoderOptions::jpeg_set_scale
+  / JpegScale (PR #498), the set_use_unsafe(false) fix, and buffered exact
+  ZCursor reads (PR #543).
+- Track upstream release availability in:
+  https://github.com/etemesi254/zune-image/issues/503

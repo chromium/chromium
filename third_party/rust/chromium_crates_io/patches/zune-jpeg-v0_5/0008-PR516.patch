@@ -1,52 +1,29 @@
-From 62ee8261da3de963d7126a2d1dc1e42772e20bd9 Mon Sep 17 00:00:00 2001
+From 96e08a3390afdc37dc65c93bd582db6f666d4b90 Mon Sep 17 00:00:00 2001
 From: Sergio Gonzalez Martin <sergiog@microsoft.com>
-Date: Wed, 18 Nov 2026 21:21:30 +0000
-Subject: [PATCH] Backport 8-bit predictive lossless JPEG decoding
+Date: Wed, 2 Dec 2026 13:34:01 +0000
+Subject: [PATCH] [rust jpeg] Support 8-bit predictive lossless JPEG (PR516)
 
-Backport Rust-source changes from zune-image PR516:
-https://github.com/etemesi254/zune-image/pull/516
-Upstream head: f7d10ff8e5e80dd23b2d43f14f49b21a3982bd17
-Upstream base: ba9fc2448b71ae1e23268d9d0f404816ac869abe
+Backport of https://github.com/etemesi254/zune-image/pull/516
+Published head: 97acf2fc5f2636b20c9110bc6908aefea55a1d12
 
-Support 8-bit grayscale and full-resolution interleaved YCbCr/RGB
-predictive lossless JPEG through decode() and decode_into(). Decode
-Huffman SOF3 and, with arith enabled, arithmetic SOF11. Preserve predictors,
-point transforms, component/table/scan ordering, restart contexts,
-incremental replay and packed output bounds.
-
-Preserve reconstructed RGB samples, channel order and opaque alpha for
-RGB/BGR/RGBA/BGRA output, including Adobe APP14 ColorTransform=0 input.
-Reject unsupported RGB conversions before writing output.
-
-Reuse the QM engine with lossless-specific residual contexts, conditioning
-and restart resets. Reject other precisions, sampled/split-scan color and
-DNL. Raw and scanline lossless output remain unsupported.
-
-Retain the PR498 Scaled-output rejection and withhold lossless raw
-component metadata so Skia does not advertise unsupported YUV decoding.
-Keep PR525's configured block converter for YCbCr output.
-
-Keep the rc2 package/version and the preceding thirteen maintained patches,
-including PR534's final-input recovery. Apply the PR516-owned changes,
-not unrelated changes inherited from its rebased upstream base.
+Tracking: https://github.com/etemesi254/zune-image/issues/503
 ---
- .../zune-jpeg-v0_5/src/bitstream_arith.rs     |   9 +-
- .../vendor/zune-jpeg-v0_5/src/decoder.rs      |  49 +-
- .../vendor/zune-jpeg-v0_5/src/errors.rs       |   4 +-
- .../vendor/zune-jpeg-v0_5/src/headers.rs      |   4 +-
- .../vendor/zune-jpeg-v0_5/src/lib.rs          |   3 +
- .../vendor/zune-jpeg-v0_5/src/lossless.rs     | 436 ++++++++++++++++++
- .../zune-jpeg-v0_5/src/lossless_arith.rs      | 154 +++++++
- 7 files changed, 641 insertions(+), 18 deletions(-)
- create mode 100644 third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/lossless.rs
- create mode 100644 third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/lossless_arith.rs
+ .../vendor/zune-jpeg-v0_5/src/bitstream_arith.rs   |   9 +-
+ .../vendor/zune-jpeg-v0_5/src/decoder.rs           |  44 ++-
+ .../vendor/zune-jpeg-v0_5/src/errors.rs            |   4 +-
+ .../vendor/zune-jpeg-v0_5/src/headers.rs           |   4 +-
+ .../vendor/zune-jpeg-v0_5/src/lib.rs               |   3 +
+ .../vendor/zune-jpeg-v0_5/src/lossless.rs          | 436 +++++++++++++++++++++
+ .../vendor/zune-jpeg-v0_5/src/lossless_arith.rs    | 154 ++++++++
+ .../vendor/zune-jpeg-v0_5/src/scaled.rs            |  15 +-
+ 8 files changed, 654 insertions(+), 15 deletions(-)
 
 diff --git a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/bitstream_arith.rs b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/bitstream_arith.rs
-index 4d27cf33cd7ae..add5a8464f719 100644
+index 4d27cf3..add5a84 100644
 --- a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/bitstream_arith.rs
 +++ b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/bitstream_arith.rs
 @@ -152,7 +152,7 @@ static STATE_MACHINE: [(u16, u8, u8, u8); 113] = [
-
+ 
  /// A statistics entry; used to dynamically estimate the local probability of a decision
  #[derive(Clone, Copy, Default, Debug)]
 -struct StatisticsEntry {
@@ -56,7 +33,7 @@ index 4d27cf33cd7ae..add5a8464f719 100644
      mps: bool,
 @@ -293,7 +293,10 @@ impl BitStreamArithmetic {
          };
-
+ 
          if b == 0xFF {
 -            let b2 = reader.read_u8_err()?;
 +            let mut b2 = reader.read_u8_err()?;
@@ -68,7 +45,7 @@ index 4d27cf33cd7ae..add5a8464f719 100644
              } else {
 @@ -362,7 +365,7 @@ impl BitStreamArithmetic {
      }
-
+ 
      /// Decode the next bit, using the provided context index
 -    fn decode_bit<T>(
 +    pub(crate) fn decode_bit<T>(
@@ -76,51 +53,53 @@ index 4d27cf33cd7ae..add5a8464f719 100644
      ) -> Result<u8, DecodeErrors>
      where
 diff --git a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/decoder.rs b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/decoder.rs
-index 0ecdc633fba4c..72c5d005e2b78 100644
+index ef582c7..6fe77c0 100644
 --- a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/decoder.rs
 +++ b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/decoder.rs
-@@ -1232,9 +1232,10 @@ where
-         self.decoder.raw_pull_state.input_complete = true;
-     }
-
--    /// Number of components in SOF declaration order.
-+    /// Number of components available to raw output, in SOF declaration order.
+@@ -1260,7 +1260,8 @@ where
+ 
+     /// Number of components in SOF declaration order.
      ///
 -    /// Returns `None` when headers have not been decoded yet.
-+    /// Returns `None` before headers are decoded or for lossless JPEG, whose
-+    /// raw sample output is unsupported.
++    /// Returns `None` when headers have not been decoded yet or the JPEG is
++    /// lossless, because raw sample output is unsupported for lossless JPEG.
      #[must_use]
      pub fn num_components(&self) -> Option<usize> {
          self.decoder.raw_num_components()
-@@ -1246,8 +1247,8 @@ where
-     /// `[b'R', b'G', b'B']`. Selectors are returned exactly as encoded so
+@@ -1273,7 +1274,8 @@ where
      /// callers can identify nonstandard component layouts.
      ///
--    /// Returns `None` when headers have not been decoded yet or contain no
+     /// Returns `None` when headers have not been decoded yet or contain no
 -    /// components.
-+    /// Returns `None` before headers are decoded, when there are no components,
-+    /// or for lossless JPEG, whose raw sample output is unsupported.
++    /// components, or the JPEG is lossless because raw sample output is
++    /// unsupported for lossless JPEG.
      #[must_use]
      pub fn component_ids(&self) -> Option<Vec<u8>> {
          self.decoder.raw_component_ids()
-@@ -1255,8 +1256,9 @@ where
-
-     /// Per-component raw plane geometry and sampling metadata.
+@@ -1291,6 +1293,8 @@ where
      ///
--    /// Indices `0..num_components()` are populated in SOF declaration order;
--    /// trailing entries are [`PlaneInfo::default`]. The sampling-factor fields
-+    /// Encoded components are populated in SOF declaration order; trailing
-+    /// entries are [`PlaneInfo::default`]. Geometry remains available even when
-+    /// raw sample output is unsupported. The sampling-factor fields
-     /// preserve the exact SOF values, so callers can identify subsampling
-     /// without inferring it from rounded dimensions.
-     ///
-@@ -2627,10 +2629,10 @@ where
+     /// Returns `None` when headers have not been decoded yet, contain no
+     /// components, or a component selects a table that was never defined.
++    /// Also returns `None` for lossless JPEG, which does not use quantization
++    /// tables and does not support raw sample output.
+     #[must_use]
+     pub fn quantization_tables(&self) -> Option<Vec<QuantizationTable>> {
+         self.decoder.raw_quantization_tables()
+@@ -2331,6 +2335,7 @@ where
+     pub fn decode(&mut self) -> Result<Vec<u8>, DecodeErrors> {
+         if self.options.jpeg_get_scale().is_some() {
+             self.decode_headers()?;
++            self.ensure_scaled_encoding()?;
+             let size = self.output_buffer_size().ok_or(Self::SCALED_OUTPUT_SIZE_ERROR)?;
+             let mut out = vec![0; size];
+             self.decode_into(&mut out)?;
+@@ -2706,10 +2711,11 @@ where
      ///
      /// # Returns
      /// - `Some(n)`: number of components in the input scan
 -    /// - `None`: headers have not been decoded yet
-+    /// - `None`: headers have not been decoded or lossless raw output is unsupported
++    /// - `None`: headers have not been decoded yet, or the JPEG is lossless
++    ///   because raw sample output is unsupported for lossless JPEG
      #[must_use]
      fn raw_num_components(&self) -> Option<usize> {
 -        if self.headers_decoded {
@@ -128,17 +107,8 @@ index 0ecdc633fba4c..72c5d005e2b78 100644
              Some(self.components.len())
          } else {
              None
-@@ -2641,7 +2643,7 @@ where
-     ///
-     /// Returns one [`PlaneInfo`] per component in declaration order
-     /// (Y, Cb, Cr for YCbCr; Y for grayscale; C, M, Y, K for CMYK; etc.).
--    /// Indices `0..num_components()` are populated; trailing entries are
-+    /// Encoded components are populated; trailing entries are
-     /// the default zero-sized [`PlaneInfo`].
-     /// [`PlaneInfo::horizontal_sampling_factor`] and
-     /// [`PlaneInfo::vertical_sampling_factor`] expose each component's exact
-@@ -3437,8 +3439,19 @@ where
-
+@@ -3518,8 +3524,19 @@ where
+ 
      fn ensure_supported_encoding(&self) -> Result<(), DecodeErrors> {
          let unsupported = match self.info.sof {
 -            SOFMarkers::LosslessHuffman => Some(UnsupportedSchemes::LosslessHuffman),
@@ -159,18 +129,17 @@ index 0ecdc633fba4c..72c5d005e2b78 100644
              _ => None
          };
          if let Some(unsupported) = unsupported {
-@@ -3840,6 +3853,18 @@ where
+@@ -3914,6 +3931,17 @@ where
      fn decode_mcu_output(
          &mut self, output: &mut McuDecodeOutput<'_, '_>
      ) -> Result<(), DecodeErrors> {
 +        if self.info.sof.is_lossless() {
 +            return match output {
 +                McuDecodeOutput::Pixels(pixels) => self.decode_lossless(pixels),
-+                McuDecodeOutput::RawPlanes(_)
-+                | McuDecodeOutput::Scanlines(_)
-+                | McuDecodeOutput::Scaled(_) => {
++                McuDecodeOutput::Scaled(_) => Err(Self::LOSSLESS_SCALE_ERROR),
++                McuDecodeOutput::RawPlanes(_) | McuDecodeOutput::Scanlines(_) => {
 +                    Err(DecodeErrors::FormatStatic(
-+                        "Lossless JPEG supports decode and decode_into, not raw, scanline or scaled output"
++                        "Lossless JPEG supports decode and decode_into, not raw or scanline output"
 +                    ))
 +                }
 +            };
@@ -178,17 +147,26 @@ index 0ecdc633fba4c..72c5d005e2b78 100644
          if self.is_arithmetic {
              #[cfg(feature = "arith")]
              {
-@@ -3937,7 +3962,7 @@ where
+@@ -4011,7 +4039,7 @@ where
      }
-
+ 
      fn raw_component_ids(&self) -> Option<Vec<u8>> {
 -        if !self.headers_decoded || self.components.is_empty() {
 +        if !self.headers_decoded || self.components.is_empty() || self.info.sof.is_lossless() {
              return None;
          }
          Some(
+@@ -4023,7 +4051,7 @@ where
+     }
+ 
+     fn raw_quantization_tables(&self) -> Option<Vec<QuantizationTable>> {
+-        if !self.headers_decoded || self.components.is_empty() {
++        if !self.headers_decoded || self.components.is_empty() || self.info.sof.is_lossless() {
+             return None;
+         }
+         let qt_tables = &self.scan_state.as_deref()?.header_snapshot.qt_tables;
 diff --git a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/errors.rs b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/errors.rs
-index 774b2a328df9b..2c9f45f63dd35 100644
+index 774b2a3..2c9f45f 100644
 --- a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/errors.rs
 +++ b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/errors.rs
 @@ -156,7 +156,7 @@ impl Debug for UnsupportedSchemes {
@@ -210,13 +188,13 @@ index 774b2a328df9b..2c9f45f63dd35 100644
          }
      }
 diff --git a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/headers.rs b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/headers.rs
-index 57ac309d2b925..54e3503f2a1b3 100644
+index f8835b8..014e75d 100644
 --- a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/headers.rs
 +++ b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/headers.rs
 @@ -230,7 +230,9 @@ where
                  )));
              }
-
+ 
 -            // todo: value 1 is also forbidden in lossless mode
 +            if decoder.seen_sof && decoder.info.sof.is_lossless() && dc_or_ac != 0 {
 +                return Err(DecodeErrors::FormatStatic("Lossless JPEG only permits DC arithmetic conditioning"));
@@ -225,10 +203,10 @@ index 57ac309d2b925..54e3503f2a1b3 100644
                  0 => {
                      /* DC */
 diff --git a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/lib.rs b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/lib.rs
-index 4a7d932aafa09..05b060113cecf 100644
+index 2f10b5e..6d2899d 100644
 --- a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/lib.rs
 +++ b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/lib.rs
-@@ -353,6 +353,9 @@ mod huffman;
+@@ -359,6 +359,9 @@ mod huffman;
  mod idct;
  #[cfg(fuzzing)]
  pub mod idct;
@@ -240,7 +218,7 @@ index 4a7d932aafa09..05b060113cecf 100644
  mod mcu_prog;
 diff --git a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/lossless.rs b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/lossless.rs
 new file mode 100644
-index 0000000000000..1c9f9494dcf9a
+index 0000000..1c9f949
 --- /dev/null
 +++ b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/lossless.rs
 @@ -0,0 +1,436 @@
@@ -682,7 +660,7 @@ index 0000000000000..1c9f9494dcf9a
 +}
 diff --git a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/lossless_arith.rs b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/lossless_arith.rs
 new file mode 100644
-index 0000000000000..7b88e6861b938
+index 0000000..7b88e68
 --- /dev/null
 +++ b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/lossless_arith.rs
 @@ -0,0 +1,154 @@
@@ -840,3 +818,47 @@ index 0000000000000..7b88e6861b938
 +        ))
 +    }
 +}
+diff --git a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/scaled.rs b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/scaled.rs
+index 5117c2b..83fdb96 100644
+--- a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/scaled.rs
++++ b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/scaled.rs
+@@ -35,11 +35,13 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+     /// Reduced width and height, each rounded up from the coded dimensions.
+     ///
+     /// Returns `None` if headers or nonzero dimensions are unavailable at
+-    /// scan start, including images whose height is declared after SOS.
++    /// scan start, including images whose height is declared after SOS, or
++    /// if the frame uses predictive lossless coding instead of the DCT.
+     /// This does not select an output mode or change coded metadata.
+     #[must_use]
+     pub fn scaled_dimensions(&self, scale: JpegScale) -> Option<(usize, usize)> {
+         if !self.headers_decoded
++            || self.info.sof.is_lossless()
+             || self.info.width == 0
+             || self.info.height == 0
+             || self.scan_starts_with_unknown_height()
+@@ -83,6 +85,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+         self.pixels_decoded = 0;
+         self.progressive_displayed_scans = 0;
+         self.decode_headers()?;
++        self.ensure_scaled_encoding()?;
+         let length = self
+             .scaled_output_buffer_size(scale)
+             .ok_or(Self::SCALED_OUTPUT_SIZE_ERROR)?;
+@@ -121,6 +124,16 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+     pub(crate) const SCALED_OUTPUT_SIZE_ERROR: DecodeErrors =
+         DecodeErrors::FormatStatic("scaled output size overflow or unknown image dimensions");
+ 
++    pub(crate) const LOSSLESS_SCALE_ERROR: DecodeErrors =
++        DecodeErrors::FormatStatic("Reduced-IDCT output is not supported for lossless JPEG");
++
++    pub(crate) fn ensure_scaled_encoding(&self) -> Result<(), DecodeErrors> {
++        if self.info.sof.is_lossless() {
++            return Err(Self::LOSSLESS_SCALE_ERROR);
++        }
++        Ok(())
++    }
++
+     pub(crate) fn abort_scaled_sequence(&mut self) {
+         if self.scaled_output.take().is_some() {
+             self.clear_scan_checkpoints();

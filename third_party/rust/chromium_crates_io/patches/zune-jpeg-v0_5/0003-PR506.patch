@@ -1,32 +1,26 @@
-From aba31d22abc922725190c3ac85ce72330504713e Mon Sep 17 00:00:00 2001
+From 10437df4b8b1dd930ca9af4a6a457ebd4514f19a Mon Sep 17 00:00:00 2001
 From: Sergio Gonzalez Martin <sergiog@microsoft.com>
-Date: Mon, 26 Oct 2026 19:32:59 +0000
-Subject: [PATCH] [rust jpeg] Sequential component recovery (PR506)
+Date: Wed, 2 Dec 2026 13:34:00 +0000
+Subject: [PATCH] [rust jpeg] Recover sequential component scans safely (PR506)
 
 Backport of https://github.com/etemesi254/zune-image/pull/506
-Published head: 6901007d535ac13e6fcdef9b946d089455c77fa4
-
-Original cumulative source stage: de184ef7817c1fee4365b9d85e0e0cc75f196e66
-Only this stage's new Rust-source delta is carried. Prerequisite changes are not duplicated in later PR patches.
+Published head: b8fb47c2d83465dc037747a326c21deacd0380ec
 
 Tracking: https://github.com/etemesi254/zune-image/issues/503
-
-Rebased onto published PR498 revision 50e283a32a465cdeaa0d235e0187791b227f6e21.
 ---
- .../vendor/zune-jpeg-v0_5/src/bitstream.rs    | 104 +++-
- .../vendor/zune-jpeg-v0_5/src/decoder.rs      |  24 +-
- .../vendor/zune-jpeg-v0_5/src/headers.rs      |   7 +
- .../vendor/zune-jpeg-v0_5/src/lib.rs          |   2 +
- .../vendor/zune-jpeg-v0_5/src/mcu.rs          | 348 +++++++++----
- .../zune-jpeg-v0_5/src/recovery_tests.rs      | 481 ++++++++++++++++++
- 6 files changed, 842 insertions(+), 124 deletions(-)
- create mode 100644 third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/recovery_tests.rs
+ .../vendor/zune-jpeg-v0_5/src/bitstream.rs         |  59 ++-
+ .../vendor/zune-jpeg-v0_5/src/decoder.rs           |  24 +-
+ .../vendor/zune-jpeg-v0_5/src/headers.rs           |  11 +-
+ .../vendor/zune-jpeg-v0_5/src/lib.rs               |   2 +
+ .../vendor/zune-jpeg-v0_5/src/mcu.rs               | 410 +++++++++++----
+ .../vendor/zune-jpeg-v0_5/src/recovery_tests.rs    | 557 +++++++++++++++++++++
+ 6 files changed, 936 insertions(+), 127 deletions(-)
 
 diff --git a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/bitstream.rs b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/bitstream.rs
-index 37dc8d8..263994c 100644
+index 0f120c8..065a7c5 100644
 --- a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/bitstream.rs
 +++ b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/bitstream.rs
-@@ -84,20 +84,19 @@ macro_rules! decode_huff {
+@@ -83,20 +83,19 @@ macro_rules! decode_huff {
              }
  
              if code_length == 17{
@@ -59,36 +53,7 @@ index 37dc8d8..263994c 100644
          }
          if code_length> i32::from(($stream).bits_left){
              return Err(DecodeErrors::Format(format!("Code length {code_length}  more than bits left {}",($stream).bits_left)))
-@@ -114,16 +113,18 @@ macro_rules! decode_huff {
- /// entropy data.
- #[derive(Clone, Copy)]
- pub(crate) struct HuffmanBitstreamState {
--    pub(crate) buffer:         u64,
--    pub(crate) aligned_buffer: u64,
--    pub(crate) bits_left:      u8,
--    pub(crate) marker:         Option<Marker>,
--    pub(crate) overread_by:    usize,
--    pub(crate) zeros_past_end: usize,
--    pub(crate) exhausted:      bool,
--    pub(crate) stuffed_past_end: bool,
--    pub(crate) seen_eoi:       bool,
--    pub(crate) eob_run:        i32
-+    pub(crate) buffer:            u64,
-+    pub(crate) aligned_buffer:    u64,
-+    pub(crate) bits_left:         u8,
-+    pub(crate) marker:            Option<Marker>,
-+    pub(crate) overread_by:       usize,
-+    pub(crate) zeros_past_end:    usize,
-+    pub(crate) exhausted:         bool,
-+    pub(crate) stuffed_past_end:  bool,
-+    pub(crate) seen_eoi:          bool,
-+    pub(crate) eob_run:           i32,
-+    pub(crate) marker_bits:       Option<u8>,
-+    pub(crate) insufficient_data: bool
- }
- 
- /// Type-erased bitstream state snapshot stored in `ScanCheckpoint`.
-@@ -149,6 +150,8 @@ pub(crate) trait BitStream {
+@@ -150,6 +149,8 @@ pub(crate) trait BitStream {
  
      fn new() -> Self;
  
@@ -97,112 +62,47 @@ index 37dc8d8..263994c 100644
      /// Create a new Bitstream for progressive decoding
      fn new_progressive(al: u8, spec_start: u8, spec_end: u8) -> Self;
  
-@@ -305,6 +308,12 @@ pub(crate) struct BitStreamHuffman {
+@@ -314,6 +315,8 @@ pub(crate) struct BitStreamHuffman {
      seen_eoi:            bool,
      /// Strict mode, see [`BitStream::set_strict`].
      strict:              bool,
-+    // Real entropy bits remaining before the latched marker. Lookahead may
-+    // include zero padding, but consuming it marks subsequent MCUs as missing.
-+    marker_bits:         Option<u8>,
-+    insufficient_data:   bool,
 +    // Latched at the MCU boundary, not between components of the same MCU.
 +    skip_mcu:            bool,
  }
  
  impl BitStreamHuffman {
-@@ -344,6 +353,7 @@ impl BitStreamHuffman {
-     /// Discard the next `N` bits without checking
-     #[inline]
-     fn drop_bits(&mut self, n: u8) {
-+        self.consume_marker_bits(n);
-         // PS: Its a good check, but triggers fuzzer and a lot of false positives
-         //debug_assert!(self.bits_left >= n);
-         //self.bits_left -= n;
-@@ -355,6 +365,7 @@ impl BitStreamHuffman {
-     #[inline(always)]
-     #[allow(clippy::cast_possible_truncation)]
-     fn get_bits(&mut self, n_bits: u8) -> i32 {
-+        self.consume_marker_bits(n_bits);
-         let mask = (1_u64 << n_bits) - 1;
- 
-         self.aligned_buffer = self.aligned_buffer.rotate_left(u32::from(n_bits));
-@@ -365,6 +376,12 @@ impl BitStreamHuffman {
-         bits
-     }
- 
-+    fn consume_marker_bits(&mut self, bits: u8) {
-+        if let Some(remaining) = &mut self.marker_bits {
-+            self.insufficient_data |= bits > *remaining;
-+            *remaining = remaining.saturating_sub(bits);
-+        }
-+    }
- 
-     /// Decode the DC coefficient in a MCU block.
-     ///
-@@ -467,6 +484,7 @@ impl BitStreamHuffman {
-                 }
-                 let marker = Marker::from_u8(next_byte as u8);
-                 self.marker = marker;
-+                self.marker_bits = Some(self.bits_left);
-                 if let Some(Marker::UNKNOWN(_)) = marker {
-                     return Err(DecodeErrors::Format(
-                         "Unknown marker in bit stream".to_string()
-@@ -656,6 +674,9 @@ impl BitStream for BitStreamHuffman {
+@@ -681,6 +684,7 @@ impl BitStream for BitStreamHuffman {
              stuffed_past_end:    false,
              seen_eoi:            false,
              strict:              false,
-+            marker_bits:         None,
-+            insufficient_data:   false,
 +            skip_mcu:            false,
          }
      }
  
-@@ -679,6 +700,9 @@ impl BitStream for BitStreamHuffman {
+@@ -706,6 +710,7 @@ impl BitStream for BitStreamHuffman {
              stuffed_past_end:    false,
              seen_eoi:            false,
              strict:              false,
-+            marker_bits:         None,
-+            insufficient_data:   false,
 +            skip_mcu:            false,
          }
      }
  
-@@ -686,6 +710,10 @@ impl BitStream for BitStreamHuffman {
+@@ -713,6 +718,10 @@ impl BitStream for BitStreamHuffman {
          self.strict = strict;
      }
  
 +    fn begin_mcu(&mut self) {
-+        self.skip_mcu = self.insufficient_data && !self.strict;
++        self.skip_mcu = self.marker_padding_consumed && !self.strict;
 +    }
 +
      #[inline(always)]
      fn overread_by(&self) -> usize {
          self.overread_by
-@@ -736,7 +764,9 @@ impl BitStream for BitStreamHuffman {
-             exhausted:        self.exhausted,
-             stuffed_past_end: self.stuffed_past_end,
-             seen_eoi:       self.seen_eoi,
--            eob_run:        self.eob_run
-+            eob_run:        self.eob_run,
-+            marker_bits:    self.marker_bits,
-+            insufficient_data: self.insufficient_data,
-         }
-     }
- 
-@@ -752,6 +782,8 @@ impl BitStream for BitStreamHuffman {
-         self.stuffed_past_end = state.stuffed_past_end;
-         self.seen_eoi = state.seen_eoi;
-         self.eob_run = state.eob_run;
-+        self.marker_bits = state.marker_bits;
-+        self.insufficient_data = state.insufficient_data;
-     }
- 
-     #[inline(always)]
-@@ -869,7 +901,10 @@ impl BitStream for BitStreamHuffman {
+@@ -904,7 +913,10 @@ impl BitStream for BitStreamHuffman {
          let (mut symbol, mut r, mut fast_ac);
          // Decode AC coefficients
          let mut pos: usize = 1;
--        if  self.bits_left < 1 && self.marker.is_some() {
+-        if self.bits_left < 1 && self.marker.is_some() {
 +        if self.skip_mcu {
 +            return Ok(0);
 +        }
@@ -210,27 +110,27 @@ index 37dc8d8..263994c 100644
              return Err(DecodeErrors::Format(
                  "No more bytes left in stream before marker".to_string()
              ));
-@@ -910,6 +945,9 @@ impl BitStream for BitStreamHuffman {
+@@ -945,6 +957,9 @@ impl BitStream for BitStreamHuffman {
  
                      pos += 1;
                  } else if r != 15 {
-+                    if self.strict && self.insufficient_data {
++                    if self.strict && self.marker_padding_consumed {
 +                        return Err(DecodeErrors::FormatStatic("Premature marker in JPEG scan"));
 +                    }
                      return Ok(pos as u16);
                  } else {
                      pos += 16;
-@@ -917,6 +955,9 @@ impl BitStream for BitStreamHuffman {
+@@ -952,6 +967,9 @@ impl BitStream for BitStreamHuffman {
              }
          }
  
-+        if self.strict && self.insufficient_data {
++        if self.strict && self.marker_padding_consumed {
 +            return Err(DecodeErrors::FormatStatic("Premature marker in JPEG scan"));
 +        }
          return Ok(64);
      }
  
-@@ -937,6 +978,9 @@ impl BitStream for BitStreamHuffman {
+@@ -972,6 +990,9 @@ impl BitStream for BitStreamHuffman {
          let (mut symbol, mut r, mut fast_ac);
          // Decode AC coefficients
          let mut pos: usize = 1;
@@ -240,49 +140,49 @@ index 37dc8d8..263994c 100644
  
          // decode DC, dc prediction will contain the value
          self.discard_dc(reader, dc_table)?;
-@@ -950,7 +994,6 @@ impl BitStream for BitStreamHuffman {
+@@ -985,8 +1006,7 @@ impl BitStream for BitStreamHuffman {
              if fast_ac != 0 {
                  //  FAST AC path
                  pos += ((fast_ac >> 4) & 15) as usize; // run
 -
-                 // nothing is written, but strict mode must reject the same streams
+-                // nothing is written, but strict mode must reject the same streams
++                                                       // nothing is written, but strict mode must reject the same streams
                  self.ac_position(pos)?;
                  self.drop_bits((fast_ac & 15) as u8);
-@@ -969,6 +1012,9 @@ impl BitStream for BitStreamHuffman {
+                 pos += 1;
+@@ -1004,6 +1024,9 @@ impl BitStream for BitStreamHuffman {
  
                      pos += 1;
                  } else if r != 15 {
-+                    if self.strict && self.insufficient_data {
++                    if self.strict && self.marker_padding_consumed {
 +                        return Err(DecodeErrors::FormatStatic("Premature marker in JPEG scan"));
 +                    }
                      return Ok(pos as u16);
                  } else {
                      pos += 16;
-@@ -976,6 +1022,9 @@ impl BitStream for BitStreamHuffman {
+@@ -1011,6 +1034,9 @@ impl BitStream for BitStreamHuffman {
              }
          }
  
-+        if self.strict && self.insufficient_data {
++        if self.strict && self.marker_padding_consumed {
 +            return Err(DecodeErrors::FormatStatic("Premature marker in JPEG scan"));
 +        }
          return Ok(64);
      }
  
-@@ -1239,6 +1288,9 @@ impl BitStream for BitStreamHuffman {
+@@ -1285,6 +1311,7 @@ impl BitStream for BitStreamHuffman {
          self.eob_run = 0;
          // the zeros went with the buffer
          self.zeros_past_end = 0;
-+        self.marker_bits = None;
-+        self.insufficient_data = false;
 +        self.skip_mcu = false;
      }
  }
  
 diff --git a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/decoder.rs b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/decoder.rs
-index 17a4d6b..4a984c7 100644
+index f5b8c05..9ad95e7 100644
 --- a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/decoder.rs
 +++ b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/decoder.rs
-@@ -396,15 +396,12 @@ pub struct JpegDecoder<T> {
+@@ -416,15 +416,12 @@ pub struct JpegDecoder<T> {
      /// Number of output bytes known to be stable after the most recent
      /// `decode_into` attempt.
      pub(crate) pixels_decoded:              usize,
@@ -303,7 +203,7 @@ index 17a4d6b..4a984c7 100644
      /// Active progressive scan scratch buffers.
      ///
      /// Storage is retained across EOF or cancellation so retries can reuse its
-@@ -2175,6 +2172,8 @@ where
+@@ -2227,6 +2224,8 @@ where
              incremental_mode:            false,
              scan_decode_attempted:       false,
              progressive_mcus_buffer:     core::array::from_fn(|_| Vec::new()),
@@ -312,7 +212,7 @@ index 17a4d6b..4a984c7 100644
              progressive_scan_buffer: core::array::from_fn(|_| Vec::new()),
              upsampler_scratch: Vec::new(),
              progressive_completed_scans: 0,
-@@ -2489,7 +2488,10 @@ where
+@@ -2556,7 +2555,10 @@ where
                      .get(index)
                      .map_or(0, |component| component.raw_coeff.capacity())
              }),
@@ -324,7 +224,7 @@ index 17a4d6b..4a984c7 100644
          )
      }
  
-@@ -4443,6 +4445,10 @@ mod planar_layout_helpers {
+@@ -4531,6 +4533,10 @@ mod planar_layout_helpers {
              .progressive_mcus_buffer
              .iter()
              .all(|buffer| buffer.capacity() == 0));
@@ -336,10 +236,10 @@ index 17a4d6b..4a984c7 100644
          assert!(decoder.scanline_state.staging.capacity() < row_bytes * height);
          for component in &decoder.components {
 diff --git a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/headers.rs b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/headers.rs
-index 25cf3e9..57ac309 100644
+index b932f31..f8835b8 100644
 --- a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/headers.rs
 +++ b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/headers.rs
-@@ -604,6 +604,8 @@ pub(crate) fn parse_sos<T: ZByteReaderTrait>(
+@@ -682,6 +682,8 @@ pub(crate) fn parse_sos<T: ZByteReaderTrait>(
              let component = &mut image.components[j];
              component.dc_huff_table = usize::from((y >> 4) & 0xF);
              component.ac_huff_table = usize::from(y & 0xF);
@@ -348,10 +248,20 @@ index 25cf3e9..57ac309 100644
              trace!(
                  "Assigned huffman tables {}/{} to component {j}, id={}",
                  component.dc_huff_table,
-@@ -615,6 +617,11 @@ pub(crate) fn parse_sos<T: ZByteReaderTrait>(
+@@ -693,16 +695,17 @@ pub(crate) fn parse_sos<T: ZByteReaderTrait>(
          image.spec_end = spec_end;
          image.succ_high = succ_high;
          image.succ_low = succ_low;
+-
+         // A restart interval is scan-local: each scan restarts the counter, since a scan's
+         // data units are counted from its own SOS. Not resetting it here lets a scan whose
+         // data-unit count is not a multiple of the interval leak its remainder into the next
+         // component's scan, shifting every later restart boundary. In a non-interleaved file
+         // each component is its own scan (ITU-T.81 A.2.1), so the leaked remainder misplaces
+         // RST markers for the remaining components.
+-        if image.restart_interval != 0 {
+-            image.todo = image.restart_interval;
+-        }
 +        image.todo = if image.restart_interval == 0 {
 +            0x7fff_ffff
 +        } else {
@@ -361,20 +271,20 @@ index 25cf3e9..57ac309 100644
          trace!("Ss={spec_start}, Se={spec_end} Ah={succ_high} Al={succ_low}");
  
 diff --git a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/lib.rs b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/lib.rs
-index df4ae28..4a7d932 100644
+index 49ec1db..2f10b5e 100644
 --- a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/lib.rs
 +++ b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/lib.rs
-@@ -358,6 +358,8 @@ mod mcu;
+@@ -363,6 +363,8 @@ mod marker;
+ mod mcu;
  mod mcu_prog;
  mod misc;
- mod scaled;
 +#[cfg(test)]
 +mod recovery_tests;
+ mod scaled;
  mod unsafe_utils;
  mod unsafe_utils_avx2;
- mod unsafe_utils_neon;
 diff --git a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/mcu.rs b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/mcu.rs
-index b8527cf..b6d61ef 100644
+index 6a184c1..afa9322 100644
 --- a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/mcu.rs
 +++ b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/mcu.rs
 @@ -28,6 +28,113 @@ use crate::JpegDecoder;
@@ -581,7 +491,15 @@ index b8527cf..b6d61ef 100644
              }
          }
  
-@@ -296,7 +407,8 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+@@ -279,6 +390,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+         // Set when the scan loop stopped at an SOS that follows a complete image; that SOS
+         // was not parsed, so there is no EOI to look for after it.
+         let mut stopped_at_extra_sos = false;
++        let mut row_backup: [Vec<i32>; MAX_COMPONENTS] = core::array::from_fn(|_| Vec::new());
+         let mut last_scan_rows_decoded: usize;
+         'sos: loop {
+             last_scan_rows_decoded = 0;
+@@ -299,7 +411,8 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
  
              let scan_components = self.z_order;
              let scan_component_count = usize::from(self.num_scans);
@@ -591,58 +509,75 @@ index b8527cf..b6d61ef 100644
                  mcu_height
              } else {
                  let component_index = self.z_order.first().copied().unwrap_or(0);
-@@ -379,6 +491,31 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+@@ -382,6 +495,36 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
                      )?;
                  }
  
 +                // A truncated refill can speculatively decode zero-padded
 +                // symbols before detecting EOF. Replaying a repeated scan
 +                // must start with the original coefficients, not those writes.
-+                let row_backup: Vec<_> = if !all_components_in_first_scan
-+                    && self.mcu_checkpoints_enabled
-+                {
-+                    self.z_order[..usize::from(self.num_scans)]
-+                        .iter()
-+                        .map(|&index| {
-+                            let component = &self.components[index];
-+                            let rows = if self.num_scans > 1 {
-+                                component.vertical_sample
-+                            } else {
-+                                1
-+                            };
-+                            let start = i * rows * component.width_stride * 8;
-+                            let end = start + rows * component.width_stride * 8;
-+                            (index, start, progressive_mcus[index][start..end].to_vec())
-+                        })
-+                        .collect()
-+                } else {
-+                    Vec::new()
-+                };
++                let mut backed_up: [Option<core::ops::Range<usize>>; MAX_COMPONENTS] =
++                    core::array::from_fn(|_| None);
++                if !all_components_in_first_scan && self.mcu_checkpoints_enabled {
++                    for &index in &scan_components[..scan_component_count] {
++                        let component = &self.components[index];
++                        let rows = if scan_component_count > 1 {
++                            component.vertical_sample
++                        } else {
++                            1
++                        };
++                        let len = rows * component.width_stride * 8;
++                        let start = i * len;
++                        let range = start..start + len;
++                        let coefficients = progressive_mcus[index].get(range.clone()).ok_or(
++                            DecodeErrors::FormatStatic("Invalid baseline coefficient row")
++                        )?;
++                        let backup = &mut row_backup[index];
++                        backup.clear();
++                        backup.try_reserve_exact(len).map_err(|_| {
++                            DecodeErrors::FormatStatic("Could not allocate baseline row backup")
++                        })?;
++                        backup.extend_from_slice(coefficients);
++                        backed_up[index] = Some(range);
++                    }
++                }
 +                let seen_components = self.baseline_seen_components;
 +
                  // decode a whole MCU width,
                  // this takes into account interleaved components.
                  if cancel.is_cancelled() {
-@@ -423,6 +560,18 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+@@ -426,9 +569,29 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
                      }
                  };
  
-+                if terminate_result.as_ref().is_err_and(|error| {
-+                    !error.is_recoverable_eof() || self.scan_eof_is_error()
-+                })
-+                    || (stream.overread_by() > 0 && self.scan_eof_is_error())
-+                {
-+                    for (index, start, coefficients) in &row_backup {
-+                        progressive_mcus[*index][*start..][..coefficients.len()]
-+                            .copy_from_slice(coefficients);
++                let pull_stripe = output.requested_output_stripe().is_some();
++                let past_end = stream.consumed_past_end();
++                let eof_is_error = self.scan_eof_is_error();
++                let overread_rejected =
++                    stream.overread_by() > 0 && (eof_is_error || pull_stripe);
++                let rollback_row = match &terminate_result {
++                    Err(error) => !error.is_recoverable_eof() || eof_is_error,
++                    Ok(_) if past_end => eof_is_error,
++                    Ok(terminate) => overread_rejected
++                        || (pull_stripe && matches!(terminate, McuContinuation::Terminate(_)))
++                };
++                if rollback_row {
++                    for (index, range) in backed_up.into_iter().enumerate() {
++                        if let Some(range) = range {
++                            progressive_mcus[index][range].copy_from_slice(&row_backup[index]);
++                        }
 +                    }
 +                    self.baseline_seen_components = seen_components;
 +                }
 +
                  let terminate = match terminate_result {
                      Ok(terminate) => terminate,
-                     Err(e) if e.is_recoverable_eof() && !self.scan_eof_is_error() => {
-@@ -462,8 +611,8 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+-                    Err(e) if e.is_recoverable_eof() && !self.scan_eof_is_error() => {
++                    Err(e) if e.is_recoverable_eof() && !eof_is_error => {
+                         error!("{e}");
+                         if all_components_in_first_scan {
+                             match output {
+@@ -465,8 +628,8 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
                                  McuDecodeOutput::Scanlines(_) => return Err(e),
                                  McuDecodeOutput::Scaled(_) => {},
                              }
@@ -653,7 +588,18 @@ index b8527cf..b6d61ef 100644
                          }
                          return Ok(());
                      }
-@@ -506,9 +655,11 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+@@ -494,8 +657,8 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+                 // return a recoverable EOF and resume from this row's checkpoint,
+                 // which was saved while the row still started on real bits;
+                 // lenient ones leave the row and everything after it neutral.
+-                if stream.consumed_past_end() {
+-                    if self.scan_eof_is_error() {
++                if past_end {
++                    if eof_is_error {
+                         return Err(DecodeErrors::ExhaustedData);
+                     }
+                     if all_components_in_first_scan {
+@@ -509,12 +672,12 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
                      break 'sos;
                  }
  
@@ -662,13 +608,50 @@ index b8527cf..b6d61ef 100644
 -                if output.requested_output_stripe().is_some() && stream.overread_by() > 0 {
 +                // Neither a pull request nor the stable packed prefix may
 +                // publish a row assembled after exhausting growing input.
-+                if stream.overread_by() > 0
-+                    && (self.scan_eof_is_error() || output.requested_output_stripe().is_some())
-+                {
++                if overread_rejected {
                      return Err(DecodeErrors::ExhaustedData);
                  }
-                 if output.requested_output_stripe().is_some() {
-@@ -670,6 +821,9 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+-                if output.requested_output_stripe().is_some() {
++                if pull_stripe {
+                     if let McuContinuation::Terminate(reason) = &terminate {
+                         return Err(reason.raw_error());
+                     }
+@@ -626,7 +789,9 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+                             "JPEG with DNL cannot contain multiple scans",
+                         ));
+                     }
+-                    McuContinuation::AnotherSos if all_components_in_first_scan => {
++                    McuContinuation::AnotherSos
++                        if all_components_in_first_scan || all_required_components_seen =>
++                    {
+                         // Decided before parsing the SOS header, so the committed SOS
+                         // and checkpoint state still describe the scan that was decoded.
+                         if self.options.strict_mode() {
+@@ -634,6 +799,10 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+                         }
+                         stream.marker().take();
+                         warn!("More than one SOS despite already having all components");
++                        if !all_components_in_first_scan {
++                            stopped_at_extra_sos = true;
++                            break 'sos;
++                        }
+                         if let McuDecodeOutput::RawPlanes(raw_planes) = output {
+                             self.copy_raw_planes_for_mcu_stripe(i, raw_planes)?;
+                             self.invalidate_scan_checkpoint();
+@@ -647,10 +816,8 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+                             // (this header used to be parsed during the row decode).
+                             Err(e) if e.is_recoverable_eof() && !self.scan_eof_is_error() => {
+                                 error!("{e}");
+-                                if let Some(pixels) = output.pixels_mut() {
+-                                    pixels.fill(128);
+-                                }
+-                                return Ok(());
++                                stream.marker().take();
++                                break 'sos;
+                             }
+                             Err(e) => return Err(e)
+                         }
+@@ -699,6 +866,9 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
                      }
                      McuContinuation::Terminate(_) => {
                          warn!("Got terminate signal, will not process further");
@@ -678,7 +661,40 @@ index b8527cf..b6d61ef 100644
                          if let Some(v) = output
                              .pixels_mut()
                              .and_then(|p| p.get_mut(pixels_written..))
-@@ -875,15 +1029,20 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+@@ -728,7 +898,22 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+                         break;
+                     }
+                     Ok(Marker::SOS) => {
+-                        self.parse_marker_inner(Marker::SOS)?;
++                        if all_required_components_seen {
++                            if self.options.strict_mode() {
++                                return Err(DecodeErrors::FormatStatic(SOS_AFTER_COMPLETE_SCAN));
++                            }
++                            warn!("More than one SOS despite already having all components");
++                            stopped_at_extra_sos = true;
++                            break 'sos;
++                        }
++                        match self.parse_marker_inner(Marker::SOS) {
++                            Ok(()) => {}
++                            Err(e) if e.is_recoverable_eof() && !self.scan_eof_is_error() => {
++                                error!("{e}");
++                                break 'sos;
++                            }
++                            Err(e) => return Err(e)
++                        }
+                         self.invalidate_scan_checkpoint();
+                         stream.reset();
+                         B::reset_arith_tables(&mut self.entropy_tables);
+@@ -811,7 +996,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+             }
+         }
+ 
+-        if !all_components_in_first_scan && !matches!(output, McuDecodeOutput::Scaled(_)) {
++        if !all_components_in_first_scan {
+             self.finish_baseline_decoding(progressive_mcus, mcu_width, output)?;
+         }
+ 
+@@ -915,15 +1100,20 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
      }
  
      /// Process all MCUs when baseline decoding has been processing them component-after-component.
@@ -702,7 +718,7 @@ index b8527cf..b6d61ef 100644
  
          // Size of our output image(width*height)
          let raw_mode = output.is_raw();
-@@ -922,7 +1081,6 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+@@ -962,7 +1152,6 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
              mcu_height
          };
  
@@ -710,7 +726,7 @@ index b8527cf..b6d61ef 100644
          let mut cancel = self.cancel_debounced(self.mcu_x);
          for i in stripe_start..stripe_end {
              if cancel.is_cancelled() {
-@@ -936,18 +1094,21 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+@@ -976,18 +1165,28 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
                      continue 'component;
                  }
  
@@ -732,7 +748,14 @@ index b8527cf..b6d61ef 100644
 +                for row in 0..blocks_high {
 +                    for col in 0..blocks_wide {
 +                        let offset = ((i * blocks_high + row) * blocks_wide + col) * 64;
-+                        coefficients.copy_from_slice(&block[position][offset..][..64]);
++                        let source = block[position].get(offset..offset + 64).ok_or(
++                            DecodeErrors::FormatStatic("Component buffer too small")
++                        )?;
++                        coefficients.copy_from_slice(source);
++                        if let McuDecodeOutput::Scaled(scaled) = output {
++                            scaled.write_block(position, col, i * blocks_high + row, &coefficients)?;
++                            continue;
++                        }
 +                        let offset = row * 8 * component.width_stride + col * 8;
 +                        (self.idct_func)(
 +                            &mut coefficients,
@@ -744,7 +767,7 @@ index b8527cf..b6d61ef 100644
              }
  
              // process that whole stripe of MCUs
-@@ -991,16 +1152,16 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+@@ -1031,16 +1230,16 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
      pub(crate) fn render_buffered_baseline_stripe(
          &mut self, output: &mut McuDecodeOutput<'_, '_>
      ) -> Result<(), DecodeErrors> {
@@ -764,7 +787,7 @@ index b8527cf..b6d61ef 100644
  
          // The definition of MCU depends on the sampling factor of involved scans. When components
          // have different factors then each Minimal-Coding-Unit is the least common multiple such
-@@ -1038,7 +1199,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+@@ -1078,7 +1277,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
          let ctx_pixels_written = context.pixels_written;
          let tmp: &mut [i32; 64] = &mut *context.tmp;
          let stream: &mut B = &mut *context.stream;
@@ -773,7 +796,7 @@ index b8527cf..b6d61ef 100644
          let is_last_row = context.is_last_row;
  
          let z_order = self.z_order;
-@@ -1051,10 +1212,9 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+@@ -1091,10 +1290,9 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
          // coefficient data which was written into `tmp`.
          let mut clobber_more_than_4x4 = true;
  
@@ -787,7 +810,7 @@ index b8527cf..b6d61ef 100644
              let k = z_scans[0];
              let comp = &self.components[k];
              // Calculate actual data units for this component: ceil(width / (8 * subsampling_ratio))
-@@ -1062,18 +1222,9 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+@@ -1102,18 +1300,9 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
          } else {
              mcu_width
          };
@@ -807,7 +830,7 @@ index b8527cf..b6d61ef 100644
              // iterate over components
              for &k in z_scans {
                  // we made this loop body massive due to several different paths that depend on
-@@ -1090,20 +1241,6 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+@@ -1130,20 +1319,6 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
                  )?;
  
                  let qt_table = &component.quantization_table;
@@ -828,7 +851,7 @@ index b8527cf..b6d61ef 100644
                  let component_samples_needed = component.needed;
  
                  // If image is interleaved iterate over scan components,
-@@ -1113,16 +1250,26 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+@@ -1153,16 +1328,26 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
                  // Turn the bounds into a compile time constant for a common special case. This
                  // allows the compiler to unroll the loop and then do a bunch of interleaving.
                  //
@@ -859,7 +882,7 @@ index b8527cf..b6d61ef 100644
                          let result = if component_samples_needed {
                              // Fill the array with zeroes, decode_mcu_block expects
                              // a zero based array. Clobber is in zig-zag order though.
-@@ -1134,7 +1281,18 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+@@ -1174,7 +1359,18 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
                              // we attempt to overwrite exactly one coefficient.
                              let clobber_len = if clobber_more_than_4x4 { 64 } else { 32 };
  
@@ -879,7 +902,7 @@ index b8527cf..b6d61ef 100644
  
                              stream.decode_mcu_block(
                                  &mut self.stream,
-@@ -1164,6 +1322,18 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+@@ -1204,6 +1400,18 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
                          // See example in https://github.com/etemesi254/zune-image/issues/293
                          let Ok(len) = result else {
                              let err = result.err().unwrap();
@@ -898,13 +921,15 @@ index b8527cf..b6d61ef 100644
                              // Always propagate ExhaustedData for incremental
                              // decoding support — the caller can retry with more
                              // data.
-@@ -1187,20 +1357,19 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+@@ -1227,20 +1435,18 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
                              // tmp was only written partially, note that len is in ZigZag order.
                              clobber_more_than_4x4 = len > 10;
  
 +                            if PROGRESSIVE {
 +                                progressive[k][block_offset..][..64].copy_from_slice(tmp);
-+                                self.baseline_seen_components[k] = true;
++                                self.baseline_seen_components[k] |=
++                                    !stream.consumed_marker_padding() && !stream.consumed_past_end();
++                                continue;
 +                            }
                              if let Some(scaled) = context.scaled.as_deref_mut() {
 -                                let (block_x, block_y) = if PROGRESSIVE || !SAMPLED {
@@ -918,16 +943,13 @@ index b8527cf..b6d61ef 100644
                                  scaled.write_block(k, block_x, block_y, tmp)?;
                                  continue;
                              }
-+                            if PROGRESSIVE {
-+                                continue;
-+                            }
  
 -                            let idct_position = if PROGRESSIVE {
 +                            let idct_position = if !SAMPLED {
                                  // For non-interleaved, j indexes data units directly
                                  j * 8
                              } else {
-@@ -1211,7 +1380,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+@@ -1251,7 +1457,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
                                  component.width_stride * c2 + c3
                              };
  
@@ -936,7 +958,7 @@ index b8527cf..b6d61ef 100644
  
                              if len <= 1 {
                                  (self.idct_1x1_func)(tmp, idct_pos, component.width_stride);
-@@ -1243,7 +1412,9 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+@@ -1283,7 +1489,9 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
  
              if self.todo == 0 {
                  let handled_restart = self.handle_rst_main_with_status(stream)?;
@@ -947,38 +969,27 @@ index b8527cf..b6d61ef 100644
                      // Coefficient buffers (`raw_coeff` and `progressive`)
                      // live on the decoder across `decode_into` calls, so
                      // they don't need to be snapshotted here. We only
-@@ -1342,7 +1513,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
-     }
- 
-     fn check_stream_marker_after_mcu_width<B: BitStream>(
--        &mut self, stream: &mut B, is_last_row: bool, mcu_row: usize,
-+        &mut self, stream: &mut B, is_last_row: bool, mcu_row: usize
-     ) -> Result<McuContinuation, DecodeErrors> {
-         // After all interleaved components, that's an MCU
-         // handle stream markers
-@@ -1357,7 +1528,6 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
-         if self.pending_dnl_height.is_some() {
-             return self.handle_pending_dnl(mcu_row);
-         }
--        let bits_left = stream.bits_left();
-         if let Some(m) = stream.marker() {
-             if *m == Marker::DNL && self.dnl_image {
-                 self.check_cancelled()?;
-@@ -1388,7 +1558,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+@@ -1428,7 +1636,13 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
                      | Marker::COM
                      | Marker::APP(_)
              );
 -            if ends_scan && !is_last_row && bits_left > 0 {
-+            if (ends_scan || *m == Marker::EOI) && !is_last_row {
++            if !is_last_row
++                && if B::marker_ends_data() {
++                    ends_scan || *m == Marker::EOI
++                } else {
++                    ends_scan && bits_left > 0
++                }
++            {
                  return Ok(McuContinuation::Ok);
              }
              if *m == Marker::EOI {
 diff --git a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/recovery_tests.rs b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/recovery_tests.rs
 new file mode 100644
-index 0000000..9e81a80
+index 0000000..6e835c6
 --- /dev/null
 +++ b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/recovery_tests.rs
-@@ -0,0 +1,481 @@
+@@ -0,0 +1,557 @@
 +/*
 + * Copyright (c) 2026.
 + *
@@ -1135,17 +1146,73 @@ index 0000000..9e81a80
 +fn repeated_sequential_scan_preserves_ac_and_resets_dc_prediction() {
 +    let mut data = frame(8, 8, &[(1, 0x11), (2, 0x11), (3, 0x11)]);
 +    scan(&mut data, &[1], &[(4, true)]);
-+    scan(&mut data, &[2, 3], &[(0, false); 2]);
++    scan(&mut data, &[2], &[(0, false)]);
 +    // Redefine the AC table between repeated scans.
 +    data.extend_from_slice(&[0xFF, 0xC4, 0, 20, 0x10]);
 +    data.extend_from_slice(&[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
 +    data.push(0);
 +    // This table's EOB is one bit, so encode the scan explicitly.
 +    data.extend_from_slice(&[0xFF, 0xDA, 0, 8, 1, 1, 0, 0, 63, 0, 0x1B]);
++    // Complete the image only after the repeated scan; a later SOS is ignored.
++    data.extend_from_slice(&[0xFF, 0xDA, 0, 8, 1, 3, 0, 0, 63, 0, 0x07]);
 +    data.extend_from_slice(&[0xFF, 0xD9]);
 +    let mut decoder = JpegDecoder::new_with_options(ZCursor::new(&data), options(false));
 +    decoder.decode().unwrap();
 +    assert_eq!(&decoder.baseline_coefficients[0][..2], &[8, 8]);
++
++    // A single scan with the final DC and the retained AC is the pixel oracle.
++    let mut reference = frame(8, 8, &[(1, 0x11), (2, 0x11), (3, 0x11)]);
++    scan(&mut reference, &[1, 2, 3], &[(1, true), (0, false), (0, false)]);
++    reference.extend_from_slice(&[0xFF, 0xD9]);
++    let scaled_options = options(false).jpeg_set_scale(crate::JpegScale::Half);
++    let expected = JpegDecoder::new_with_options(ZCursor::new(&reference), scaled_options)
++        .decode()
++        .unwrap();
++    let actual = JpegDecoder::new_with_options(ZCursor::new(&data), scaled_options)
++        .decode()
++        .unwrap();
++    assert_eq!(actual, expected);
++}
++
++#[test]
++fn repeated_sequential_scan_after_complete_image_keeps_committed_coefficients() {
++    let mut data = frame(8, 8, &[(1, 0x11), (2, 0x11), (3, 0x11)]);
++    scan(&mut data, &[1], &[(4, true)]);
++    scan(&mut data, &[2, 3], &[(0, false); 2]);
++    let mut complete_data = data.clone();
++    complete_data.extend_from_slice(&[0xFF, 0xD9]);
++    let mut complete = JpegDecoder::new_with_options(ZCursor::new(&complete_data), options(false));
++    let expected = complete.decode().unwrap();
++    let mut direct = data.clone();
++    scan(&mut direct, &[1], &[(1, false)]);
++    direct.extend_from_slice(&[0xFF, 0xD9]);
++    let mut lenient = JpegDecoder::new_with_options(ZCursor::new(&direct), options(false));
++    assert_eq!(lenient.decode().unwrap(), expected);
++    let mut strict = JpegDecoder::new_with_options(ZCursor::new(&direct), options(true));
++    assert!(matches!(
++        strict.decode(),
++        Err(crate::errors::DecodeErrors::FormatStatic(
++            "SOS after a baseline scan that already had all components"
++        ))
++    ));
++    data.extend_from_slice(&[0xFF, 0xC4, 0, 20, 0x10]);
++    data.extend_from_slice(&[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
++    data.push(0);
++    data.extend_from_slice(&[0xFF, 0xDA, 0, 8, 1, 1, 0, 0, 63, 0, 0x1B, 0xFF, 0xD9]);
++    let mut lenient = JpegDecoder::new_with_options(ZCursor::new(&data), options(false));
++    assert_eq!(lenient.decode().unwrap(), expected);
++    assert_eq!(
++        lenient.baseline_coefficients,
++        complete.baseline_coefficients
++    );
++    assert_eq!(&lenient.baseline_coefficients[0][..2], &[32, 8]);
++    let mut strict = JpegDecoder::new_with_options(ZCursor::new(&data), options(true));
++    assert!(matches!(
++        strict.decode(),
++        Err(crate::errors::DecodeErrors::FormatStatic(
++            "SOS after a baseline scan that already had all components"
++        ))
++    ));
 +}
 +
 +#[test]
@@ -1214,33 +1281,55 @@ index 0000000..9e81a80
 +}
 +
 +#[test]
++fn truncated_next_sos_preserves_completed_component_data() {
++    let mut data = frame(8, 8, &[(1, 0x11), (2, 0x11), (3, 0x11)]);
++    scan(&mut data, &[1], &[(4, true)]);
++    let mut control = data.clone();
++    control.extend_from_slice(&[0xFF, 0xD9]);
++    data.extend_from_slice(&[0xFF, 0xDA, 0, 8, 1]);
++    for opts in [options(false), options(false).jpeg_set_scale(crate::JpegScale::Half)] {
++        let mut expected = JpegDecoder::new_with_options(ZCursor::new(&control), opts);
++        let mut actual = JpegDecoder::new_with_options(ZCursor::new(&data), opts);
++        let expected = expected.decode().unwrap();
++        assert!(expected.iter().any(|&value| value != 128));
++        assert_eq!(actual.decode().unwrap(), expected);
++    }
++}
++
++#[test]
 +fn raw_subset_scan_does_not_publish_never_seen_components() {
 +    let mut data = frame(8, 8, &[(1, 0x11), (2, 0x11), (3, 0x11)]);
 +    scan(&mut data, &[2, 3], &[(1, false); 2]);
-+    data.extend_from_slice(&[0xFF, 0xD9]);
-+    let mut decoder = JpegDecoder::new_with_options(ZCursor::new(&data), options(false));
-+    decoder.decode_headers().unwrap();
-+    let mut raw = decoder.raw_output();
-+    raw.set_input_complete();
-+    let mut y = [0xA5; 64];
-+    let mut cb = y;
-+    let mut cr = y;
-+    assert!(raw
-+        .decode_next_imcu_row(&mut [&mut y, &mut cb, &mut cr], &[8; 3])
-+        .unwrap_err()
-+        .is_recoverable_eof());
-+    assert!(y
-+        .iter()
-+        .chain(cb.iter())
-+        .chain(cr.iter())
-+        .all(|&value| value == 0xA5));
++    for empty_scan in [false, true] {
++        let mut data = data.clone();
++        if empty_scan {
++            scan(&mut data, &[1], &[]);
++        }
++        data.extend_from_slice(&[0xFF, 0xD9]);
++        let mut decoder = JpegDecoder::new_with_options(ZCursor::new(&data), options(false));
++        decoder.decode_headers().unwrap();
++        let mut raw = decoder.raw_output();
++        raw.set_input_complete();
++        let mut y = [0xA5; 64];
++        let mut cb = y;
++        let mut cr = y;
++        assert!(raw
++            .decode_next_imcu_row(&mut [&mut y, &mut cb, &mut cr], &[8; 3])
++            .unwrap_err()
++            .is_recoverable_eof());
++        assert!(y
++            .iter()
++            .chain(cb.iter())
++            .chain(cr.iter())
++            .all(|&value| value == 0xA5));
++    }
 +}
 +
 +#[cfg(feature = "std")]
 +mod growing {
++    use alloc::rc::Rc;
 +    use std::cell::Cell;
 +    use std::io::{self, BufRead, Read, Seek, SeekFrom};
-+    use std::rc::Rc;
 +
 +    use super::*;
 +
@@ -1294,11 +1383,9 @@ index 0000000..9e81a80
 +                data[len - 2..].copy_from_slice(&[1, 0]);
 +            }
 +            scan_with_codes(&mut data, &[1], &[(1, true); 16], zero_is_ac);
-+            scan_with_codes(&mut data, &[2, 3], &[(1, true); 16], zero_is_ac);
 +            // Resuming inside an all-component scan must not change the first
 +            // scan's buffered reconstruction strategy.
 +            scan_with_codes(&mut data, &[1, 2, 3], &[(0, false); 32], zero_is_ac);
-+            scan_with_codes(&mut data, &[1], &[(0, false); 16], zero_is_ac);
 +            data.extend_from_slice(&[0xFF, 0xD9]);
 +            assert_retry(data);
 +        }
@@ -1362,8 +1449,8 @@ index 0000000..9e81a80
 +        let mut data = frame(32, 16, &[(1, 0x11), (2, 0x11), (3, 0x11)]);
 +        data.extend_from_slice(&[0xFF, 0xDD, 0, 4, 0, 1]);
 +        restarted_scan(&mut data, &[1], 1, &[(1, true); 8]);
-+        restarted_scan(&mut data, &[2, 3], 2, &[(1, true); 16]);
 +        restarted_scan(&mut data, &[1], 1, &[(0, false); 8]);
++        restarted_scan(&mut data, &[2, 3], 2, &[(1, true); 16]);
 +        data.extend_from_slice(&[0xFF, 0xD9]);
 +        assert_retry(data);
 +    }

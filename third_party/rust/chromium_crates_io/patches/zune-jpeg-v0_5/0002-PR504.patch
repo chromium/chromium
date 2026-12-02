@@ -1,0 +1,852 @@
+From 58cba089f52bbc937518c8335606b0e6eac84766 Mon Sep 17 00:00:00 2001
+From: Sergio Gonzalez Martin <sergiog@microsoft.com>
+Date: Wed, 2 Dec 2026 13:34:00 +0000
+Subject: [PATCH] [rust jpeg] Packed progressive smoothing and EOF (PR504)
+
+Backport of https://github.com/etemesi254/zune-image/pull/504
+Published head: 83fe8008c6457f663abeeb3da3e368a0bc7b142e
+
+Tracking: https://github.com/etemesi254/zune-image/issues/503
+---
+ .../vendor/zune-jpeg-v0_5/src/bitstream.rs         | 267 ++++++++++++---------
+ .../vendor/zune-jpeg-v0_5/src/bitstream_arith.rs   |   4 +-
+ .../vendor/zune-jpeg-v0_5/src/mcu_prog.rs          | 187 ++++++++++-----
+ 3 files changed, 294 insertions(+), 164 deletions(-)
+
+diff --git a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/bitstream.rs b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/bitstream.rs
+index bd13b41..0f120c8 100644
+--- a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/bitstream.rs
++++ b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/bitstream.rs
+@@ -190,7 +190,7 @@ pub(crate) trait BitStream {
+ 
+     fn decode_prog_dc_first<T>(
+         &mut self, reader: &mut ZReader<T>, dc_table: &mut Self::DCEntropyTable, block: &mut i16,
+-        dc_prediction: &mut i32, last_dc_diff: &mut i32
++        dc_prediction: &mut i32, last_dc_diff: &mut i32, suspend_at_eof: bool
+     ) -> Result<(), DecodeErrors>
+     where
+         T: ZByteReaderTrait;
+@@ -384,7 +384,6 @@ impl BitStreamHuffman {
+         }
+     }
+ 
+-
+     /// Decode the DC coefficient in a MCU block.
+     ///
+     /// The decoded coefficient is written to `dc_prediction`
+@@ -399,7 +398,7 @@ impl BitStreamHuffman {
+         &mut self, reader: &mut ZReader<T>, dc_table: &HuffmanTable, dc_prediction: &mut i32
+     ) -> Result<bool, DecodeErrors>
+     where
+-    T: ZByteReaderTrait
++        T: ZByteReaderTrait
+     {
+         let (mut symbol, r);
+ 
+@@ -428,7 +427,7 @@ impl BitStreamHuffman {
+         &mut self, reader: &mut ZReader<T>, dc_table: &HuffmanTable
+     ) -> Result<bool, DecodeErrors>
+     where
+-    T: ZByteReaderTrait
++        T: ZByteReaderTrait
+     {
+         let mut symbol;
+ 
+@@ -449,6 +448,136 @@ impl BitStreamHuffman {
+     }
+ }
+ 
++impl BitStreamHuffman {
++    #[inline(always)]
++    fn refill_byte<T: ZByteReaderTrait, const SUSPEND: bool>(
++        &mut self, reader: &mut ZReader<T>
++    ) -> Result<bool, DecodeErrors> {
++        let read_byte = |reader: &mut ZReader<T>| -> Result<u64, DecodeErrors> {
++            if SUSPEND && reader.eof()? {
++                return Err(DecodeErrors::ExhaustedData);
++            }
++            Ok(u64::from(reader.read_u8()))
++        };
++        let past_end = reader.eof()?;
++        let byte = read_byte(reader)?;
++        self.overread_by += usize::from(reader.eof()?);
++        self.zeros_past_end += 8 * usize::from(past_end);
++        self.buffer = (self.buffer << 8) | byte;
++        self.bits_left += 8;
++        if byte == 0xff {
++            let stuffed_past_end = reader.eof()?;
++            let mut next_byte = read_byte(reader)?;
++            self.stuffed_past_end |= stuffed_past_end;
++            while next_byte == 0xff {
++                let more_past_end = reader.eof()?;
++                next_byte = read_byte(reader)?;
++                self.stuffed_past_end |= more_past_end;
++            }
++            if next_byte == 0 {
++                self.overread_by += usize::from(reader.eof()?);
++            }
++            if next_byte != 0 {
++                self.buffer >>= 8;
++                self.bits_left -= 8;
++                if self.bits_left != 0 {
++                    self.aligned_buffer = self.buffer << (64 - self.bits_left);
++                }
++                let marker = Marker::from_u8(next_byte as u8);
++                self.marker = marker;
++                self.marker_bits = Some(self.bits_left);
++                if let Some(Marker::UNKNOWN(_)) = marker {
++                    return Err(DecodeErrors::Format(
++                        "Unknown marker in bit stream".to_string()
++                    ));
++                }
++                if next_byte == 0xd9 {
++                    self.buffer <<= 8;
++                    self.bits_left += 8;
++                    self.aligned_buffer = self.buffer << (64 - self.bits_left);
++                }
++                return Ok(false);
++            }
++        }
++        Ok(true)
++    }
++
++    fn refill_progressive_dc<T: ZByteReaderTrait>(
++        &mut self, reader: &mut ZReader<T>
++    ) -> Result<(), DecodeErrors> {
++        if self.marker.is_some() || self.seen_eoi {
++            self.refill(reader)?;
++            return Ok(());
++        }
++        // Match libjpeg-turbo's native word-sized refill frontier, not the
++        // width of our accumulator. At physical EOF a partial refill can
++        // leave this local bitstream changed; the caller drops it and retries
++        // from the decoder's scan checkpoint.
++        let minimum_bits = (usize::BITS - 7) as u8;
++        while self.bits_left < minimum_bits {
++            if !self.refill_byte::<T, true>(reader)? {
++                break;
++            }
++        }
++        if self.bits_left < 8 {
++            self.refill(reader)?;
++        }
++        self.aligned_buffer = self.buffer << (64 - self.bits_left);
++        Ok(())
++    }
++
++    fn decode_progressive_dc<T: ZByteReaderTrait>(
++        &mut self, reader: &mut ZReader<T>, table: &HuffmanTable
++    ) -> Result<i32, DecodeErrors> {
++        // A suspending source cannot commit a partial refill. Use the native
++        // eight-bit lookup and word-sized prefetch before publishing a DC.
++        if self.bits_left < 8 {
++            self.refill_progressive_dc(reader)?;
++        }
++        let mut entry = table.lookup[self.peek_bits::<HUFF_LOOKAHEAD>() as usize];
++        let mut length = entry >> HUFF_LOOKAHEAD;
++        if length > 8 && self.bits_left < HUFF_LOOKAHEAD {
++            self.refill_progressive_dc(reader)?;
++            entry = table.lookup[self.peek_bits::<HUFF_LOOKAHEAD>() as usize];
++            length = entry >> HUFF_LOOKAHEAD;
++        }
++        let mut symbol = entry & ((1 << HUFF_LOOKAHEAD) - 1);
++        if length > i32::from(HUFF_LOOKAHEAD) {
++            while length < 17 {
++                if i32::from(self.bits_left) < length {
++                    self.refill_progressive_dc(reader)?;
++                }
++                let code = self.peek_bits::<16>() as i32;
++                if code < table.maxcode[length as usize] {
++                    symbol = i32::from(
++                        table.values[(((code >> (16 - length)) + table.offset[length as usize])
++                            & 0xff) as usize]
++                    );
++                    break;
++                }
++                length += 1;
++            }
++            if length == 17 {
++                if self.strict {
++                    return Err(DecodeErrors::FormatStatic("Bad Huffman Code Corrupt JPEG"));
++                }
++                symbol = 0;
++            }
++        }
++        if i32::from(self.bits_left) < length {
++            self.refill_progressive_dc(reader)?;
++        }
++        self.drop_bits(length as u8);
++        if symbol == 0 {
++            return Ok(0);
++        }
++        if self.bits_left < symbol as u8 {
++            self.refill_progressive_dc(reader)?;
++        }
++        Ok(huff_extend(self.get_bits(symbol as u8), symbol))
++    }
++}
++
+ impl BitStream for BitStreamHuffman {
+     type State = HuffmanBitstreamState;
+     type DCEntropyTable = HuffmanTable;
+@@ -629,18 +758,18 @@ impl BitStream for BitStreamHuffman {
+     #[inline(always)]
+     fn save_state(&self) -> HuffmanBitstreamState {
+         HuffmanBitstreamState {
+-            buffer:         self.buffer,
+-            aligned_buffer: self.aligned_buffer,
+-            bits_left:      self.bits_left,
+-            marker:         self.marker,
+-            marker_bits:    self.marker_bits,
++            buffer:                  self.buffer,
++            aligned_buffer:          self.aligned_buffer,
++            bits_left:               self.bits_left,
++            marker:                  self.marker,
++            marker_bits:             self.marker_bits,
+             marker_padding_consumed: self.marker_padding_consumed,
+-            overread_by:      self.overread_by,
+-            zeros_past_end:   self.zeros_past_end,
+-            exhausted:        self.exhausted,
+-            stuffed_past_end: self.stuffed_past_end,
+-            seen_eoi:       self.seen_eoi,
+-            eob_run:        self.eob_run
++            overread_by:             self.overread_by,
++            zeros_past_end:          self.zeros_past_end,
++            exhausted:               self.exhausted,
++            stuffed_past_end:        self.stuffed_past_end,
++            seen_eoi:                self.seen_eoi,
++            eob_run:                 self.eob_run
+         }
+     }
+ 
+@@ -671,7 +800,7 @@ impl BitStream for BitStreamHuffman {
+             BitstreamStateSnapshot::Huffman(s) => self.restore_state(s),
+             BitstreamStateSnapshot::None => {}
+             #[cfg(feature = "arith")]
+-            _ => unreachable!("Huffman stream given arithmetic snapshot"),
++            _ => unreachable!("Huffman stream given arithmetic snapshot")
+         }
+     }
+ 
+@@ -687,82 +816,6 @@ impl BitStream for BitStreamHuffman {
+     where
+         T: ZByteReaderTrait
+     {
+-        /// Macro version of a single byte refill.
+-        /// Arguments
+-        /// buffer-> our io buffer, because rust macros cannot get values from
+-        /// the surrounding environment bits_left-> number of bits left
+-        /// to full refill
+-        macro_rules! refill {
+-            ($buffer:expr,$byte:expr,$bits_left:expr) => {
+-                // read a byte from the stream; one read once the data has ended is a zero
+-                // the data never held
+-                let past_end = reader.eof()?;
+-                $byte = u64::from(reader.read_u8());
+-                self.overread_by += usize::from(reader.eof()?);
+-                self.zeros_past_end += 8 * usize::from(past_end);
+-                // append to the buffer
+-                // JPEG is a MSB type buffer so that means we append this
+-                // to the lower end (0..8) of the buffer and push the rest bits above..
+-                $buffer = ($buffer << 8) | $byte;
+-                // Increment bits left
+-                $bits_left += 8;
+-                // Check for special case  of OxFF, to see if it's a stream or a marker
+-                if $byte == 0xff {
+-                    // read next byte; when the data has ended this read is a zero the data
+-                    // never held, and resolving the stuffing against it consumed it: whether
+-                    // the 0xFF was data or the first half of a marker is what the missing
+-                    // byte would have said, and a row that reached it is not publishable
+-                    let stuffed_past_end = reader.eof()?;
+-                    let mut next_byte = u64::from(reader.read_u8());
+-                    self.stuffed_past_end |= stuffed_past_end;
+-                    // Byte snuffing, if we encounter byte snuff, we skip the byte
+-                    if next_byte != 0x00 {
+-                        // skip that byte we read
+-                        while next_byte == 0xFF {
+-                            let more_past_end = reader.eof()?;
+-                            next_byte = u64::from(reader.read_u8());
+-                            self.stuffed_past_end |= more_past_end;
+-                        }
+-                    }
+-                    // read_u8 gives 0 once the input runs out. That 0 is not a stuffed
+-                    // byte: the 0xFF bytes may be fill bytes before a marker that has
+-                    // not arrived yet. Count it as an over-read so the scan stops (or,
+-                    // in incremental mode, retries) instead of decoding a 0xFF data byte.
+-                    if next_byte == 0x00 {
+-                        self.overread_by += usize::from(reader.eof()?);
+-                    }
+-                    if next_byte != 0x00 {
+-                        {
+-                            // Undo the byte append and return
+-                            $buffer >>= 8;
+-                            $bits_left -= 8;
+-
+-                            if $bits_left != 0 {
+-                                self.aligned_buffer = $buffer << (64 - $bits_left);
+-                            }
+-
+-                            let marker = Marker::from_u8(next_byte as u8);
+-                            self.marker = marker;
+-                            self.marker_bits = Some(self.bits_left);
+-
+-                            if let Some(Marker::UNKNOWN(_)) = marker{
+-                                return Err(DecodeErrors::Format("Unknown marker in bit stream".to_string()));
+-                            }
+-                            if next_byte == 0xD9 {
+-                                // special handling for eoi, fill some bytes,even if its zero,
+-                                // removes some panics
+-                                self.buffer <<= 8;
+-                                self.bits_left += 8;
+-                                self.aligned_buffer = self.buffer << (64 - self.bits_left);
+-                            }
+-
+-                            return Ok(false);
+-                        }
+-                    }
+-                }
+-            };
+-        }
+-
+         // 32 bits is enough for a decode(16 bits) and receive_extend(max 16 bits)
+         if self.bits_left < 32 {
+             if self.marker.is_some() || self.seen_eoi {
+@@ -811,16 +864,11 @@ impl BitStream for BitStreamHuffman {
+ 
+                 reader.rewind(4)?;
+             }
+-            // This serves two reasons,
+-            // 1: Make clippy shut up
+-            // 2: Favour register reuse
+-            let mut byte;
+-            // 4 refills, if all succeed the stream should contain enough bits to decode a
+-            // value
+-            refill!(self.buffer, byte, self.bits_left);
+-            refill!(self.buffer, byte, self.bits_left);
+-            refill!(self.buffer, byte, self.bits_left);
+-            refill!(self.buffer, byte, self.bits_left);
++            for _ in 0..4 {
++                if !self.refill_byte::<T, false>(reader)? {
++                    return Ok(false);
++                }
++            }
+             // Construct an MSB buffer whose top bits are the bitstream we are currently holding.
+             self.aligned_buffer = self.buffer << (64 - self.bits_left);
+         }
+@@ -856,7 +904,7 @@ impl BitStream for BitStreamHuffman {
+         let (mut symbol, mut r, mut fast_ac);
+         // Decode AC coefficients
+         let mut pos: usize = 1;
+-        if  self.bits_left < 1 && self.marker.is_some() {
++        if self.bits_left < 1 && self.marker.is_some() {
+             return Err(DecodeErrors::Format(
+                 "No more bytes left in stream before marker".to_string()
+             ));
+@@ -878,7 +926,7 @@ impl BitStream for BitStreamHuffman {
+                 pos += ((fast_ac >> 4) & 15) as usize; // run
+                 let t_pos = UN_ZIGZAG[self.ac_position(pos)?] & 63;
+ 
+-                block[t_pos] = i32::from(fast_ac >> 8).wrapping_mul (qt_table[t_pos]); // Value
++                block[t_pos] = i32::from(fast_ac >> 8).wrapping_mul(qt_table[t_pos]); // Value
+                 self.drop_bits((fast_ac & 15) as u8);
+                 pos += 1;
+             } else {
+@@ -893,7 +941,7 @@ impl BitStream for BitStreamHuffman {
+                     symbol = huff_extend(r, symbol);
+                     let t_pos = UN_ZIGZAG[self.ac_position(pos)?] & 63;
+ 
+-                    block[t_pos] = symbol .wrapping_mul( qt_table[t_pos]);
++                    block[t_pos] = symbol.wrapping_mul(qt_table[t_pos]);
+ 
+                     pos += 1;
+                 } else if r != 15 {
+@@ -971,12 +1019,17 @@ impl BitStream for BitStreamHuffman {
+     #[inline]
+     fn decode_prog_dc_first<T>(
+         &mut self, reader: &mut ZReader<T>, dc_table: &mut HuffmanTable, block: &mut i16,
+-        dc_prediction: &mut i32, _last_dc_diff: &mut i32
++        dc_prediction: &mut i32, _last_dc_diff: &mut i32, suspend_at_eof: bool
+     ) -> Result<(), DecodeErrors>
+     where
+         T: ZByteReaderTrait
+     {
+-        self.decode_dc(reader, dc_table, dc_prediction)?;
++        if suspend_at_eof {
++            *dc_prediction =
++                dc_prediction.wrapping_add(self.decode_progressive_dc(reader, dc_table)?);
++        } else {
++            self.decode_dc(reader, dc_table, dc_prediction)?;
++        }
+         *block = (*dc_prediction as i16).wrapping_mul(self.successive_low_mask);
+         return Ok(());
+     }
+diff --git a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/bitstream_arith.rs b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/bitstream_arith.rs
+index c274aff..4d27cf3 100644
+--- a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/bitstream_arith.rs
++++ b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/bitstream_arith.rs
+@@ -872,10 +872,10 @@ impl BitStream for BitStreamArithmetic {
+     #[inline]
+     fn decode_prog_dc_first<T>(
+         &mut self, reader: &mut ZReader<T>, dc_table: &mut ArithDCTables, block: &mut i16,
+-        dc_prediction: &mut i32, last_dc_diff: &mut i32,
++        dc_prediction: &mut i32, last_dc_diff: &mut i32, _suspend_at_eof: bool
+     ) -> Result<(), DecodeErrors>
+     where
+-        T: ZByteReaderTrait,
++        T: ZByteReaderTrait
+     {
+         self.decode_dc(reader, dc_table, dc_prediction, last_dc_diff)?;
+         *block = (*dc_prediction as i16).wrapping_mul(self.successive_low_mask);
+diff --git a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/mcu_prog.rs b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/mcu_prog.rs
+index 6c1727e..5c0157a 100644
+--- a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/mcu_prog.rs
++++ b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/mcu_prog.rs
+@@ -219,7 +219,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+     )]
+     #[inline(never)]
+     pub(crate) fn decode_mcu_ycbcr_progressive<B: BitStream>(
+-        &mut self, output: &mut McuDecodeOutput<'_, '_>,
++        &mut self, output: &mut McuDecodeOutput<'_, '_>
+     ) -> Result<(), DecodeErrors> {
+         // Move the coefficient buffers out so scan helpers can borrow `self`
+         // while receiving the buffers separately.
+@@ -230,7 +230,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+             output,
+             &mut block,
+             &mut scan_block,
+-            &mut upsampler_scratch,
++            &mut upsampler_scratch
+         );
+         if matches!(&result, Err(error) if error.is_recoverable_eof() || matches!(error, DecodeErrors::Cancelled))
+         {
+@@ -323,7 +323,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+             scan_block,
+             output,
+             preserve_progressive_scans,
+-            upsampler_scratch,
++            upsampler_scratch
+         )? {
+             return self.finish_progressive_decoding(block, output, upsampler_scratch);
+         }
+@@ -342,7 +342,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+                     block,
+                     output,
+                     preserve_progressive_scans,
+-                    upsampler_scratch,
++                    upsampler_scratch
+                 )
+             }
+         };
+@@ -358,7 +358,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+                             block,
+                             output,
+                             preserve_progressive_scans,
+-                            upsampler_scratch,
++                            upsampler_scratch
+                         );
+                     }
+                     self.reassemble_extended_xmp();
+@@ -367,7 +367,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+                         self.succ_high,
+                         self.succ_low,
+                         self.spec_start,
+-                        self.spec_end,
++                        self.spec_end
+                     );
+                     if !self.decode_progressive_scan(
+                         &mut stream,
+@@ -375,7 +375,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+                         scan_block,
+                         output,
+                         preserve_progressive_scans,
+-                        upsampler_scratch,
++                        upsampler_scratch
+                     )? {
+                         break 'eoi;
+                     }
+@@ -400,7 +400,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+                                 block,
+                                 output,
+                                 preserve_progressive_scans,
+-                                upsampler_scratch,
++                                upsampler_scratch
+                             )
+                         }
+                     }
+@@ -415,7 +415,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+                             block,
+                             output,
+                             preserve_progressive_scans,
+-                            upsampler_scratch,
++                            upsampler_scratch
+                         );
+                     }
+                 }
+@@ -431,7 +431,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+                         block,
+                         output,
+                         preserve_progressive_scans,
+-                        upsampler_scratch,
++                        upsampler_scratch
+                     )
+                 }
+             }
+@@ -484,7 +484,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+                 scan_block[idx].extend_from_slice(&block[idx]);
+             } else if scan_block[idx].len() != block[idx].len() {
+                 return Err(DecodeErrors::FormatStatic(
+-                    "Progressive resume scratch buffer has invalid length",
++                    "Progressive resume scratch buffer has invalid length"
+                 ));
+             }
+         }
+@@ -653,7 +653,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+     fn handle_progressive_inter_scan_error(
+         &mut self, error: DecodeErrors, block: &[Vec<i16>; MAX_COMPONENTS],
+         output: &mut McuDecodeOutput<'_, '_>, preserve_completed_scans: bool,
+-        upsampler_scratch: &mut Vec<i16>,
++        upsampler_scratch: &mut Vec<i16>
+     ) -> Result<(), DecodeErrors> {
+         if matches!(error, DecodeErrors::Cancelled) {
+             return Err(error);
+@@ -684,7 +684,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+ 
+     fn finish_progressive_partial(
+         &mut self, block: &[Vec<i16>; MAX_COMPONENTS], output: &mut McuDecodeOutput<'_, '_>,
+-        upsampler_scratch: &mut Vec<i16>,
++        upsampler_scratch: &mut Vec<i16>
+     ) -> Result<(), DecodeErrors> {
+         if self.progressive_completed_scans == 0 {
+             self.pixels_decoded = 0;
+@@ -777,7 +777,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+             // Safety checks
+             if self.spec_end != 0 && self.spec_start == 0 {
+                 return Err(DecodeErrors::FormatStatic(
+-                    "Can't merge DC and AC corrupt jpeg",
++                    "Can't merge DC and AC corrupt jpeg"
+                 ));
+             }
+ 
+@@ -794,7 +794,11 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+                     let resume_position =
+                         fine_resume.map(|checkpoint| (checkpoint.mcu_row, checkpoint.mcu_col));
+                     self.parse_dc_first_non_interleaved(
+-                        stream, buffer, k, resume_position, require_real_dc,
++                        stream,
++                        buffer,
++                        k,
++                        resume_position,
++                        require_real_dc
+                     )?;
+                 } else {
+                     self.parse_dc_refine_non_interleaved(stream, buffer, k)?;
+@@ -807,7 +811,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+         } else {
+             if self.spec_end != 0 {
+                 return Err(DecodeErrors::HuffmanDecode(
+-                    "Can't merge dc and AC corrupt jpeg".to_string(),
++                    "Can't merge dc and AC corrupt jpeg".to_string()
+                 ));
+             }
+ 
+@@ -826,9 +830,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+             if self.succ_high == 0 {
+                 let resume_position =
+                     fine_resume.map(|checkpoint| (checkpoint.mcu_row, checkpoint.mcu_col));
+-                self.parse_dc_first_interleaved(
+-                    stream, buffer, resume_position, require_real_dc,
+-                )?;
++                self.parse_dc_first_interleaved(stream, buffer, resume_position, require_real_dc)?;
+             } else {
+                 self.parse_dc_refine_interleaved(stream, buffer)?;
+             }
+@@ -874,9 +876,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+                 let dc_pred_opt: Option<&mut i16> = buffer[k].get_mut(start);
+ 
+                 if let Some(dc_pred) = dc_pred_opt {
+-                    self.decode_progressive_dc_first(
+-                        stream, dc_pred, k, dc_pos, require_real_dc,
+-                    )?;
++                    self.decode_progressive_dc_first(stream, dc_pred, k, dc_pos, require_real_dc)?;
+ 
+                     self.todo -= 1;
+                     self.handle_rst_main(stream)?;
+@@ -1015,7 +1015,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+                         component.horizontal_sample,
+                         component.vertical_sample,
+                         component.width_stride,
+-                        component.dc_huff_table,
++                        component.dc_huff_table
+                     );
+                     for v_samp in 0..vertical {
+                         for h_samp in 0..horizontal {
+@@ -1028,7 +1028,11 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+                             };
+ 
+                             self.decode_progressive_dc_first(
+-                                stream, data, n, dc_pos, require_real_dc,
++                                stream,
++                                data,
++                                n,
++                                dc_pos,
++                                require_real_dc
+                             )?;
+                         }
+                     }
+@@ -1054,7 +1058,8 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+             dc_table,
+             &mut decoded,
+             &mut prediction,
+-            &mut difference
++            &mut difference,
++            !require_real_dc
+         )?;
+         let seen = !stream.consumed_past_end() && !stream.consumed_marker_padding();
+         if require_real_dc && !seen {
+@@ -1117,13 +1122,13 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+     /// [`Self::handle_rst_main_with_status`] instead.
+     #[allow(clippy::used_underscore_binding)]
+     pub(crate) fn handle_rst_main<B: BitStream>(
+-        &mut self, stream: &mut B,
++        &mut self, stream: &mut B
+     ) -> Result<(), DecodeErrors> {
+         self.handle_rst_main_inner(stream).map(|_| ())
+     }
+ 
+     fn handle_rst_main_inner<B: BitStream>(
+-        &mut self, stream: &mut B,
++        &mut self, stream: &mut B
+     ) -> Result<bool, DecodeErrors> {
+         if self.todo == 0 {
+             stream.refill(&mut self.stream)?;
+@@ -1198,7 +1203,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+     /// the two formulations could disagree — `todo == 0`, no marker, no
+     /// interval — is unreachable.
+     pub(crate) fn handle_rst_main_with_status<B: BitStream>(
+-        &mut self, stream: &mut B,
++        &mut self, stream: &mut B
+     ) -> Result<bool, DecodeErrors> {
+         let was_due = self.todo == 0;
+         let handled_restart = self.handle_rst_main_inner(stream)?;
+@@ -1271,18 +1276,16 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+         let mut tmp = [0_i32; DCT_BLOCK];
+ 
+         let raw_mode = output.is_raw();
+-        let smoothing_enabled = raw_mode
+-            && self.components.iter().all(|component| {
+-                component.progressive_bits[0] >= 0
+-                    && SMOOTHING_COEFFICIENTS
+-                        .iter()
+-                        .all(|&index| component.quantization_table[index] != 0)
+-            })
+-            && self.components.iter().any(|component| {
+-                component.progressive_bits[1..10]
++        let smoothing_enabled = self.components.iter().all(|component| {
++            component.progressive_bits[0] >= 0
++                && SMOOTHING_COEFFICIENTS
+                     .iter()
+-                    .any(|&bits| bits != 0)
+-            });
++                    .all(|&index| component.quantization_table[index] != 0)
++        }) && self.components.iter().any(|component| {
++            component.progressive_bits[1..10]
++                .iter()
++                .any(|&bits| bits != 0)
++        });
+ 
+         for (pos, comp) in self.components.iter_mut().enumerate() {
+             // Allocate only needed components.
+@@ -1294,7 +1297,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+             if raw_mode
+                 || min(
+                     self.options.jpeg_get_out_colorspace().num_components() - 1,
+-                    pos,
++                    pos
+                 ) == pos
+                 || self.input_colorspace == ColorSpace::YCCK
+                 || self.input_colorspace == ColorSpace::CMYK
+@@ -1333,14 +1336,14 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+                 }
+                 let qt_table = &component.quantization_table;
+                 let smoothing = smoothing_enabled.then(|| ProgressiveSmoothing {
+-                    blocks: &block[position],
+-                    stride: component.width_stride / 8,
+-                    width: (width * component.horizontal_sample).div_ceil(self.h_max * 8),
+-                    height: (usize::from(self.info.height) * component.vertical_sample)
++                    blocks:          &block[position],
++                    stride:          component.width_stride / 8,
++                    width:           (width * component.horizontal_sample).div_ceil(self.h_max * 8),
++                    height:          (usize::from(self.info.height) * component.vertical_sample)
+                         .div_ceil(self.v_max * 8),
+                     vertical_sample: component.vertical_sample,
+-                    imcu_rows: mcu_height,
+-                    bits: if i > self.progressive_last_good_row {
++                    imcu_rows:       mcu_height,
++                    bits:            if i > self.progressive_last_good_row {
+                         if self.progressive_smoothing_first_scan {
+                             &[-1; 10]
+                         } else {
+@@ -1349,7 +1352,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+                     } else {
+                         &component.progressive_bits[..10]
+                     },
+-                    quantization: qt_table,
++                    quantization:    qt_table
+                 });
+ 
+                 // step is the number of pixels this iteration wil be handling
+@@ -1390,7 +1393,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+                         // See https://github.com/etemesi254/zune-image/issues/262 sample 3.
+                         let Some(qt_slice) = slice.get(start..start + 64) else {
+                             return Err(DecodeErrors::FormatStatic(
+-                                "Invalid slice , would panic, invalid image",
++                                "Invalid slice , would panic, invalid image"
+                             ));
+                         };
+                         // dequantize
+@@ -1437,7 +1440,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+                     width,
+                     padded_width,
+                     &mut pixels_written,
+-                    upsampler_scratch_space,
++                    upsampler_scratch_space
+                 )?,
+                 McuDecodeOutput::RawPlanes(raw_planes) => {
+                     self.copy_raw_planes_for_mcu_stripe(i, raw_planes)?;
+@@ -1452,7 +1455,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+                         width,
+                         padded_width,
+                         &mut stripe_written,
+-                        upsampler_scratch_space,
++                        upsampler_scratch_space
+                     )?;
+                     scanlines.rows_written = stripe_written / scanlines.stride;
+                 }
+@@ -1469,7 +1472,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+     }
+ 
+     pub(crate) fn render_buffered_progressive_stripe(
+-        &mut self, output: &mut McuDecodeOutput<'_, '_>,
++        &mut self, output: &mut McuDecodeOutput<'_, '_>
+     ) -> Result<(), DecodeErrors> {
+         let block = core::mem::take(&mut self.progressive_mcus_buffer);
+         let mut upsampler_scratch = core::mem::take(&mut self.upsampler_scratch);
+@@ -1504,10 +1507,10 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+ ///
+ /// This reads until it gets a marker or end of file is encountered
+ pub fn get_marker<T, B: BitStream>(
+-    reader: &mut ZReader<T>, stream: &mut B,
++    reader: &mut ZReader<T>, stream: &mut B
+ ) -> Result<Marker, DecodeErrors>
+ where
+-    T: ZByteReaderTrait,
++    T: ZByteReaderTrait
+ {
+     if let Some(marker) = stream.marker().take() {
+         return Ok(marker);
+@@ -2167,6 +2170,28 @@ mod tests {
+         }
+     }
+ 
++    #[test]
++    fn packed_progressive_dc_eof_preserves_suspension_frontier() {
++        use zune_core::colorspace::ColorSpace;
++
++        for (truncated, eoi) in [(false, true), (false, false), (true, false)] {
++            let data = noninterleaved_dc_jpeg(3, truncated, eoi);
++            let options = DecoderOptions::default()
++                .set_strict_mode(false)
++                .jpeg_set_out_colorspace(ColorSpace::RGB);
++            let mut decoder = JpegDecoder::new_with_options(ZCursor::new(&data), options);
++            let pixels = decoder.decode().unwrap();
++            assert_eq!(decoder.progressive_mcus_buffer[0][0], 128);
++            assert_eq!(decoder.progressive_mcus_buffer[1][0], 128);
++            assert_eq!(
++                decoder.progressive_mcus_buffer[2][0],
++                if eoi { 128 } else { 0 }
++            );
++            let expected = if eoi { [166, 127, 172] } else { [144, 138, 172] };
++            assert!(pixels.chunks_exact(3).all(|pixel| pixel == expected));
++        }
++    }
++
+     #[test]
+     fn packed_progressive_best_effort_preserves_supported_malformed_scans() {
+         use zune_core::colorspace::ColorSpace;
+@@ -2270,6 +2295,58 @@ mod tests {
+         }
+     }
+ 
++    #[test]
++    fn progressive_packed_smoothing_matches_libjpeg() {
++        for (complete_ac, expected) in [
++            (false, 0xa007_fba6_4972_7faa),
++            (true, 0xd39b_63bf_88b1_b6ed)
++        ] {
++            let data = smoothing_jpeg(complete_ac);
++            for options in [DecoderOptions::new_safe(), DecoderOptions::new_fast()] {
++                let mut decoder = JpegDecoder::new_with_options(
++                    ZCursor::new(&data),
++                    options
++                        .set_strict_mode(false)
++                        .jpeg_set_out_colorspace(zune_core::colorspace::ColorSpace::Luma)
++                );
++                let pixels = decoder.decode().unwrap();
++                assert_eq!(pixels.len(), 22 * 19);
++                assert_eq!(plane_hash(&pixels, 22), expected);
++                assert!(decoder.progressive_mcus_buffer[0]
++                    .chunks_exact(64)
++                    .all(|block| block[1..].iter().all(|&value| value == 0)));
++            }
++        }
++    }
++
++    #[test]
++    fn reduced_progressive_dc_only_smoothing_matches_libjpeg() {
++        use crate::JpegScale;
++
++        let mut data = smoothing_jpeg(false);
++        // Isolate smoothing from the missing-EOI refill policy.
++        data.extend_from_slice(&[0xFF, 0xD9]);
++        let options = DecoderOptions::new_safe()
++            .set_strict_mode(false)
++            .jpeg_set_out_colorspace(zune_core::colorspace::ColorSpace::Luma);
++        // libjpeg-turbo afad69da, djpeg -dct int -scale 1/{2,4,8}.
++        for (scale, width, height, hash) in [
++            (JpegScale::Half, 11, 10, 0xe573_aa2a_fec2_1de8),
++            (JpegScale::Quarter, 6, 5, 0x059f_0191_f054_b098),
++            (JpegScale::Eighth, 3, 3, 0xba4d_ad14_3831_6b98)
++        ] {
++            let mut decoder =
++                JpegDecoder::new_with_options(ZCursor::new(&data), options.jpeg_set_scale(scale));
++            let pixels = decoder.decode().unwrap();
++            assert_eq!(decoder.output_dimensions(), Some((width, height)));
++            assert_eq!(pixels.len(), width * height);
++            assert_eq!(logical_plane_hash(&pixels, width, width), hash, "{scale:?}");
++            assert!(decoder.progressive_mcus_buffer[0]
++                .chunks_exact(64)
++                .all(|block| block[1..].iter().all(|&value| value == 0)));
++        }
++    }
++
+     #[test]
+     fn smoothing_preserves_known_coefficients_and_precision_bounds() {
+         let mut blocks = [0; 9 * 64];
+@@ -2561,7 +2638,7 @@ mod tests {
+             0x3f, 0x21, 0xf1, 0x1f, 0xff, 0xda, 0x00, 0x08, 0x01, 0x01, 0x00, 0x03, 0x3f, 0x10,
+             0xd2, 0x57, 0xa9, 0xa4, 0xd2, 0x7f, 0xff, 0xda, 0x00, 0x08, 0x01, 0x02, 0x00, 0x03,
+             0x3f, 0x10, 0xb3, 0xff, 0xda, 0x00, 0x08, 0x01, 0x03, 0x00, 0x03, 0x3f, 0x10, 0xfa,
+-            0x8f, 0xff, 0xd9,
++            0x8f, 0xff, 0xd9
+         ];
+ 
+         let mut decoder = JpegDecoder::new(ZCursor::new(JPEG));
+@@ -2614,7 +2691,7 @@ mod tests {
+             248, 248, 248, 248, 248, 248, 248, 248, 248, 248, 248, 248, 248, 248, 248, 248, 248,
+             248, 248, 248, 248, 248, 248, 248, 255, 192, 0, 17, 8, 0, 32, 0, 32, 3, 1, 34, 0, 2,
+             17, 1, 3, 17, 1, 255, 196, 0, 24, 0, 1, 1, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+-            2, 0, 126, 0, 0, 0, 0, 0, 0, 0, 255, 255, 255, 255, 255, 255, 255, 198,
++            2, 0, 126, 0, 0, 0, 0, 0, 0, 0, 255, 255, 255, 255, 255, 255, 255, 198
+         ]);
+         let mut decoder = JpegDecoder::new(data);
+         decoder.decode().unwrap();
