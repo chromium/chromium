@@ -379,6 +379,23 @@ TEST_F(NativeInputMethodEngineTest,
   EXPECT_TRUE(engine.IsConnectedForTesting());
 }
 
+TEST_F(NativeInputMethodEngineTest, DoesNotLaunchImeServiceOnLoginScreen) {
+  TestingProfile testing_profile;
+  SetEmptyPrefs(testing_profile);
+  StrictMock<MockInputMethod> mock_input_method;
+  ScopedInputMethodManagerForTesting<TestInputMethodManager>
+      input_method_manager(&mock_input_method);
+  input_method_manager->GetActiveIMEState()->SetUIStyle(
+      InputMethodManager::UIStyle::kLogin);
+  NativeInputMethodEngine engine;
+  engine.Initialize(std::make_unique<StubInputMethodEngineObserver>(),
+                    /*extension_id=*/"", &testing_profile);
+
+  engine.Enable(kEngineIdUs);
+  engine.FlushForTesting();
+  EXPECT_FALSE(engine.IsConnectedForTesting());
+}
+
 TEST_F(NativeInputMethodEngineTest, TogglesImeServiceWhenAutocorrectChanges) {
   TestingProfile testing_profile;
   SetInputMethodOptions(testing_profile, /*autocorrect_enabled=*/false,

@@ -833,10 +833,16 @@ void NativeInputMethodEngineObserver::OnActivate(const std::string& engine_id) {
   }
 
   if (ShouldHandleWithoutExtension(use_ime_service_, engine_id)) {
+    const auto ui_style =
+        InputMethodManager::Get()->GetActiveIMEState()->GetUIStyle();
+    const bool is_login_screen =
+        ui_style == InputMethodManager::UIStyle::kLogin ||
+        ui_style == InputMethodManager::UIStyle::kSecondaryLogin;
     if (IsDirectXkbEngineWithoutXkbPrefix(engine_id) ||
         (HasXkbPrefix(engine_id) &&
-         !IsPhysicalKeyboardAutocorrectEnabled(prefs_, engine_id) &&
-         !IsPredictiveWritingEnabled(prefs_, engine_id))) {
+         (is_login_screen ||
+          (!IsPhysicalKeyboardAutocorrectEnabled(prefs_, engine_id) &&
+           !IsPredictiveWritingEnabled(prefs_, engine_id))))) {
       DisconnectFromImeService();
     } else {
       ConnectToImeService(engine_id);
