@@ -1,0 +1,19 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+#ifndef CHROME_BROWSER_TEXT_SELECTION_FEATURES_H_
+#define CHROME_BROWSER_TEXT_SELECTION_FEATURES_H_
+
+#include "base/feature_list.h"
+
+namespace text_selection::features {
+
+// Enables on-device classification of highlighted webpage text to surface
+// contextual actions (such as timezone/unit conversion and maps lookup) on
+// Desktop Chrome.
+BASE_DECLARE_FEATURE(kTextSelectionActions);
+
+}  // namespace text_selection::features
+
+#endif  // CHROME_BROWSER_TEXT_SELECTION_FEATURES_H_
