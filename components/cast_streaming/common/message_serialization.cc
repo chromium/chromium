@@ -48,7 +48,8 @@ const char kInitialConnectMessage[] = R"(
         "urn:x-cast:com.google.cast.media",
         "urn:x-cast:com.google.cast.exo.bootstrap",
         "urn:x-cast:com.google.cast.exo.input",
-        "urn:x-cast:com.google.cast.exo.capability"
+        "urn:x-cast:com.google.cast.exo.capability",
+        "urn:x-cast:com.google.cast.exo.display"
       ],
       "version": "2.0.0",
       "messagesVersion": "1.0"

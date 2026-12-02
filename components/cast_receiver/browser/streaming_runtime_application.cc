@@ -4,6 +4,8 @@
 
 #include "components/cast_receiver/browser/streaming_runtime_application.h"
 
+#include <utility>
+
 #include "base/functional/bind.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/stringprintf.h"
@@ -141,12 +143,19 @@ void StreamingRuntimeApplication::Launch(StatusCallback callback) {
         embedder_application().GetWebContents();
     CHECK(web_contents);
 
+    DisplayInfo display_info = GetDisplayInfo(web_contents);
+    std::string serialized_display_info;
+    if (display_info.SerializeToString(&serialized_display_info)) {
+      last_serialized_display_info_ = std::move(serialized_display_info);
+    }
+
     auto exo_channel = std::make_unique<StreamingReceiverChannel>(
-        std::move(server_port), GetDisplayInfo(web_contents),
+        std::move(server_port), std::move(display_info),
         base::BindOnce(&StreamingRuntimeApplication::OnBootstrapComplete,
                        weak_factory_.GetWeakPtr()));
     streaming_receiver_channel_ = exo_channel->GetWeakPtr();
     server_port = std::move(exo_channel);
+    display_observer_.emplace(this);
   }
 
   // Initialize the streaming receiver.
@@ -177,6 +186,8 @@ void StreamingRuntimeApplication::StopApplication(
                   << " stop.";
   }
 
+  display_observer_.reset();
+  last_serialized_display_info_.reset();
   streaming_input_observer_.reset();
   streaming_input_capabilities_observer_.reset();
   streaming_receiver_channel_ = nullptr;
@@ -200,6 +211,37 @@ void StreamingRuntimeApplication::OnInputCapabilitiesChanged(
     const cast_receiver::InputCapabilities& caps) {
   if (streaming_receiver_channel_) {
     streaming_receiver_channel_->SendInputCapabilities(caps);
+  }
+}
+
+void StreamingRuntimeApplication::OnDisplayMetricsChanged(
+    const display::Display& display,
+    uint32_t changed_metrics) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (changed_metrics &
+      (display::DisplayObserver::DISPLAY_METRIC_BOUNDS |
+       display::DisplayObserver::DISPLAY_METRIC_DEVICE_SCALE_FACTOR |
+       display::DisplayObserver::DISPLAY_METRIC_ROTATION)) {
+    UpdateDisplayInfo();
+  }
+}
+
+void StreamingRuntimeApplication::UpdateDisplayInfo() {
+  if (!streaming_receiver_channel_) {
+    return;
+  }
+  content::WebContents* web_contents = embedder_application().GetWebContents();
+  if (!web_contents) {
+    return;
+  }
+  DisplayInfo display_info = GetDisplayInfo(web_contents);
+  std::string serialized;
+  if (display_info.SerializeToString(&serialized)) {
+    if (!last_serialized_display_info_ ||
+        serialized != *last_serialized_display_info_) {
+      last_serialized_display_info_ = std::move(serialized);
+      streaming_receiver_channel_->SendDisplayInfo(display_info);
+    }
   }
 }
 

@@ -65,6 +65,12 @@ class StreamingReceiverChannelTest : public ::testing::Test {
         ->mutable_data_channel_options()
         ->set_label("test_input_caps_label");
 
+    auto* display_res = bootstrap_info->add_resolutions();
+    display_res->mutable_service_identifier()->set_service_name("DisplayInfo");
+    display_res->add_transport_options()
+        ->mutable_data_channel_options()
+        ->set_label("test_display_info_label");
+
     std::string serialized_request;
     EXPECT_TRUE(request.SerializeToString(&serialized_request));
 
@@ -128,7 +134,7 @@ TEST_F(StreamingReceiverChannelTest, VerifyBootstrapResponse) {
                 .height_px(),
             1080);
 
-  ASSERT_EQ(response.bootstrap_info().resolutions_size(), 2);
+  ASSERT_EQ(response.bootstrap_info().resolutions_size(), 3);
   EXPECT_EQ(response.bootstrap_info().resolutions(0).service_identifier().service_name(),
             "InputEvent");
   EXPECT_EQ(response.bootstrap_info().resolutions(0)
@@ -144,6 +150,17 @@ TEST_F(StreamingReceiverChannelTest, VerifyBootstrapResponse) {
                 .data_channel_options()
                 .label(),
             "test_input_caps_label");
+
+  EXPECT_EQ(response.bootstrap_info()
+                .resolutions(2)
+                .service_identifier()
+                .service_name(),
+            "DisplayInfo");
+  EXPECT_EQ(response.bootstrap_info().resolutions(2)
+                .transport_options(0)
+                .data_channel_options()
+                .label(),
+            "test_display_info_label");
 }
 
 TEST_F(StreamingReceiverChannelTest, SerializeMouseEvent) {
@@ -406,6 +423,40 @@ TEST_F(StreamingReceiverChannelTest, SerializeInputCapabilities) {
   EXPECT_EQ(received_device.vendor_id(), 0x1111);
   EXPECT_EQ(received_device.product_id(), 0x2222);
   EXPECT_FALSE(received_device.keyboard_metadata().is_virtual());
+}
+
+TEST_F(StreamingReceiverChannelTest, SerializeDisplayInfo) {
+  DisplayInfo display_info;
+  display_info.set_width_px(2560);
+  display_info.set_height_px(1600);
+  display_info.set_orientation(DisplayInfo::DEGREES_90);
+  display_info.set_dpi(320);
+  display_info.set_resizable(true);
+
+  channel_->SendDisplayInfo(display_info);
+
+  ASSERT_TRUE(client_receiver_.RunUntilMessageCountEqual(2));
+  std::string sender_id;
+  std::string message_namespace;
+  std::string data;
+  ASSERT_TRUE(cast_streaming::DeserializeCastMessage(
+      client_receiver_.buffer()[1].first, &sender_id, &message_namespace,
+      &data));
+
+  EXPECT_EQ(sender_id, "test-sender");
+  EXPECT_EQ(message_namespace, "test_display_info_label");
+
+  std::string decoded_info;
+  ASSERT_TRUE(base::Base64Decode(data, &decoded_info));
+
+  DisplayInfo received_info;
+  ASSERT_TRUE(received_info.ParseFromString(decoded_info));
+
+  EXPECT_EQ(received_info.width_px(), 2560);
+  EXPECT_EQ(received_info.height_px(), 1600);
+  EXPECT_EQ(received_info.orientation(), DisplayInfo::DEGREES_90);
+  EXPECT_EQ(received_info.dpi(), 320);
+  EXPECT_TRUE(received_info.resizable());
 }
 
 TEST_F(StreamingReceiverChannelTest, BufferPendingMessagesWhenReceiverNull) {

@@ -29,9 +29,12 @@ constexpr char kExoBootstrapNamespace[] =
 constexpr char kExoInputNamespace[] = "urn:x-cast:com.google.cast.exo.input";
 constexpr char kExoCapabilityNamespace[] =
     "urn:x-cast:com.google.cast.exo.capability";
+constexpr char kExoDisplayNamespace[] =
+    "urn:x-cast:com.google.cast.exo.display";
 
 constexpr char kInputEventServiceName[] = "InputEvent";
 constexpr char kInputCapabilitiesServiceName[] = "InputCapabilities";
+constexpr char kDisplayInfoServiceName[] = "DisplayInfo";
 
 std::string GetLabelForService(const ExoBootstrapMessage& message,
                                std::string_view service_name) {
@@ -140,9 +143,13 @@ bool StreamingReceiverChannel::OnMessage(
     std::string caps_namespace = input_capabilities_handler_
                                      ? input_capabilities_handler_->message_namespace()
                                      : kExoCapabilityNamespace;
+    std::string display_namespace =
+        display_info_handler_ ? display_info_handler_->message_namespace()
+                              : kExoDisplayNamespace;
 
     if (message_namespace != input_namespace &&
         message_namespace != caps_namespace &&
+        message_namespace != display_namespace &&
         message_namespace != kExoBootstrapNamespace) {
       if (receiver_) {
         return receiver_->OnMessage(message, std::move(ports));
@@ -191,6 +198,15 @@ void StreamingReceiverChannel::SendInputCapabilities(
   SendProtoMessage(input_capabilities_handler_.get(), capabilities);
 }
 
+void StreamingReceiverChannel::SendDisplayInfo(
+    const DisplayInfo& display_info) {
+  display_info_ = display_info;
+  if (!display_info_handler_) {
+    return;
+  }
+  SendProtoMessage(display_info_handler_.get(), display_info);
+}
+
 bool StreamingReceiverChannel::SendProtoMessage(
     SubChannelHandler* handler,
     const google::protobuf::MessageLite& message) {
@@ -199,8 +215,13 @@ bool StreamingReceiverChannel::SendProtoMessage(
   }
   std::string ns = handler->message_namespace();
   if (ns.empty()) {
-    ns = (handler->name() == kInputEventServiceName) ? kExoInputNamespace
-                                                     : kExoCapabilityNamespace;
+    if (handler->name() == kInputEventServiceName) {
+      ns = kExoInputNamespace;
+    } else if (handler->name() == kDisplayInfoServiceName) {
+      ns = kExoDisplayNamespace;
+    } else {
+      ns = kExoCapabilityNamespace;
+    }
   }
 
   std::string serialized;
@@ -236,6 +257,14 @@ void StreamingReceiverChannel::OnBootstrapRequest(
   }
   input_capabilities_handler_ =
       ConnectSubChannel(kInputCapabilitiesServiceName, caps_label);
+
+  std::string display_label =
+      GetLabelForService(request, kDisplayInfoServiceName);
+  if (display_label.empty()) {
+    display_label = kExoDisplayNamespace;
+  }
+  display_info_handler_ =
+      ConnectSubChannel(kDisplayInfoServiceName, display_label);
 
   if (request.has_bootstrap_action() &&
       request.bootstrap_action().action() ==
@@ -274,6 +303,15 @@ void StreamingReceiverChannel::SendBootstrapResponse(
     input_caps_res->add_transport_options()
         ->mutable_data_channel_options()
         ->set_label(input_capabilities_handler_->message_namespace());
+  }
+
+  if (display_info_handler_) {
+    auto* display_info_res = bootstrap_info->add_resolutions();
+    display_info_res->mutable_service_identifier()->set_service_name(
+        kDisplayInfoServiceName);
+    display_info_res->add_transport_options()
+        ->mutable_data_channel_options()
+        ->set_label(display_info_handler_->message_namespace());
   }
 
   std::string serialized;

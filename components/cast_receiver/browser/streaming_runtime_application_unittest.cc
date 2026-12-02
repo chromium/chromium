@@ -4,8 +4,11 @@
 
 #include "components/cast_receiver/browser/streaming_runtime_application.h"
 
+#include <stddef.h>
+
 #include <memory>
 #include <string>
+#include <utility>
 
 #include "base/base64.h"
 #include "base/memory/raw_ptr.h"
@@ -272,6 +275,127 @@ TEST_F(StreamingRuntimeApplicationTest,
   EXPECT_EQ(display_info.height_px(), 1600);
   EXPECT_EQ(display_info.dpi(), 320);
   EXPECT_EQ(display_info.orientation(), DisplayInfo::DEGREES_90);
+}
+
+TEST_F(StreamingRuntimeApplicationTest,
+       DisplayMetricsChangedSendsDisplayInfoOverExoDisplayChannel) {
+  InitializeDeviceDataManager();
+
+  display::Display custom_display(1);
+  custom_display.set_bounds(gfx::Rect(0, 0, 1280, 800));
+  custom_display.set_device_scale_factor(2.0f);
+  custom_display.set_size_in_pixels(gfx::Size(2560, 1600));
+  custom_display.set_rotation(display::Display::ROTATE_0);
+
+  TestScreenWithViewOverride test_screen(/*create_display=*/true,
+                                         /*register_screen=*/false);
+  ScopedScreenOverride screen_override(&test_screen);
+  test_screen.display_list().UpdateDisplay(custom_display);
+
+  ApplicationConfig app_config;
+  app_config.is_extended_input_supported = true;
+
+  StreamingRuntimeApplication app("test_session", std::move(app_config),
+                                  app_client_);
+  app.SetEmbedderApplication(embedder_app_);
+
+  std::unique_ptr<cast_api_bindings::MessagePort> client_port;
+  EXPECT_CALL(message_port_service_,
+              ConnectToPortAsync("cast.__platform__.cast_transport", _))
+      .WillOnce(
+          [&client_port](std::string_view port_name,
+                         std::unique_ptr<cast_api_bindings::MessagePort> port) {
+            client_port = std::move(port);
+          });
+
+  base::MockCallback<RuntimeApplication::StatusCallback> callback;
+  EXPECT_CALL(callback, Run(_));
+  static_cast<RuntimeApplication&>(app).Launch(callback.Get());
+
+  ASSERT_TRUE(client_port);
+  cast_api_bindings::TestMessagePortReceiver client_receiver;
+  client_port->SetReceiver(&client_receiver);
+
+  // Simulate a display change before START_BOOTSTRAP; the updated DisplayInfo
+  // should be cached and returned in the bootstrap response.
+  display::Display pre_bootstrap_display = custom_display;
+  pre_bootstrap_display.set_bounds(gfx::Rect(0, 0, 960, 540));
+  pre_bootstrap_display.set_size_in_pixels(gfx::Size(1920, 1080));
+  test_screen.display_list().UpdateDisplay(pre_bootstrap_display);
+
+  ExoBootstrapMessage request;
+  request.set_session_id(42);
+  request.mutable_bootstrap_action()->set_action(
+      BootstrapAction::START_BOOTSTRAP);
+  std::string serialized_request;
+  ASSERT_TRUE(request.SerializeToString(&serialized_request));
+
+  std::string cast_msg = cast_streaming::SerializeCastMessage(
+      "test-sender", "urn:x-cast:com.google.cast.exo.bootstrap",
+      base::Base64Encode(serialized_request));
+  EXPECT_TRUE(client_port->PostMessage(cast_msg));
+
+  // Wait for bootstrap response and completion callback.
+  ASSERT_TRUE(client_receiver.RunUntilMessageCountEqual(1));
+  std::string bootstrap_sender_id;
+  std::string bootstrap_ns;
+  std::string bootstrap_data;
+  ASSERT_TRUE(cast_streaming::DeserializeCastMessage(
+      client_receiver.buffer()[0].first, &bootstrap_sender_id, &bootstrap_ns,
+      &bootstrap_data));
+  std::string decoded_bootstrap;
+  ASSERT_TRUE(base::Base64Decode(bootstrap_data, &decoded_bootstrap));
+  ExoBootstrapMessage bootstrap_response;
+  ASSERT_TRUE(bootstrap_response.ParseFromString(decoded_bootstrap));
+  EXPECT_EQ(bootstrap_response.bootstrap_action()
+                .launch_info()
+                .display_info()
+                .width_px(),
+            1920);
+  EXPECT_EQ(bootstrap_response.bootstrap_action()
+                .launch_info()
+                .display_info()
+                .height_px(),
+            1080);
+
+  task_environment()->RunUntilIdle();
+  const size_t expected_message_count = client_receiver.buffer().size() + 1;
+
+  // Simulate display rotation to 90 degrees (1600x2560).
+  display::Display rotated_display = custom_display;
+  rotated_display.set_bounds(gfx::Rect(0, 0, 800, 1280));
+  rotated_display.set_size_in_pixels(gfx::Size(1600, 2560));
+  rotated_display.set_rotation(display::Display::ROTATE_90);
+  test_screen.display_list().UpdateDisplay(rotated_display);
+
+  ASSERT_TRUE(
+      client_receiver.RunUntilMessageCountEqual(expected_message_count));
+  std::string sender_id;
+  std::string message_namespace;
+  std::string data;
+  ASSERT_TRUE(cast_streaming::DeserializeCastMessage(
+      client_receiver.buffer().back().first, &sender_id, &message_namespace,
+      &data));
+
+  EXPECT_EQ(sender_id, "test-sender");
+  EXPECT_EQ(message_namespace, "urn:x-cast:com.google.cast.exo.display");
+
+  std::string decoded_info;
+  ASSERT_TRUE(base::Base64Decode(data, &decoded_info));
+  DisplayInfo received_info;
+  ASSERT_TRUE(received_info.ParseFromString(decoded_info));
+
+  EXPECT_EQ(received_info.width_px(), 1600);
+  EXPECT_EQ(received_info.height_px(), 2560);
+  EXPECT_EQ(received_info.dpi(), 320);
+  EXPECT_EQ(received_info.orientation(), DisplayInfo::DEGREES_90);
+
+  // Changing bounds origin fires DISPLAY_METRIC_BOUNDS without changing
+  // DisplayInfo; deduplication should suppress sending a duplicate message.
+  rotated_display.set_bounds(gfx::Rect(10, 0, 800, 1280));
+  test_screen.display_list().UpdateDisplay(rotated_display);
+  task_environment()->RunUntilIdle();
+  EXPECT_EQ(client_receiver.buffer().size(), expected_message_count);
 }
 
 }  // namespace cast_receiver

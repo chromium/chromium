@@ -5,6 +5,11 @@
 #ifndef COMPONENTS_CAST_RECEIVER_BROWSER_STREAMING_RUNTIME_APPLICATION_H_
 #define COMPONENTS_CAST_RECEIVER_BROWSER_STREAMING_RUNTIME_APPLICATION_H_
 
+#include <stdint.h>
+
+#include <optional>
+#include <string>
+
 #include "base/memory/raw_ptr.h"
 #include "components/cast_receiver/browser/public/application_config.h"
 #include "components/cast_receiver/browser/runtime_application_base.h"
@@ -14,6 +19,7 @@
 #include "components/cast_receiver/proto/input_event.pb.h"
 #include "net/base/net_errors.h"
 #include "services/network/public/cpp/network_context_getter.h"
+#include "ui/display/display_observer.h"
 
 namespace cast_receiver {
 
@@ -24,7 +30,8 @@ class StreamingReceiverChannel;
 
 class StreamingRuntimeApplication final
     : public RuntimeApplicationBase,
-      public StreamingReceiverSessionClient::Handler {
+      public StreamingReceiverSessionClient::Handler,
+      public display::DisplayObserver {
  public:
   // |application_client| is expected to exist for the lifetime of this
   // instance.
@@ -48,7 +55,12 @@ class StreamingRuntimeApplication final
   void OnStreamingSessionStarted() override;
   void OnError() override;
 
+  // display::DisplayObserver implementation:
+  void OnDisplayMetricsChanged(const display::Display& display,
+                               uint32_t changed_metrics) override;
+
   void OnBootstrapComplete(ExoBootstrapMessage request);
+  void UpdateDisplayInfo();
 
   // Returns the network context used by |receiver_session_client_|.
   const network::NetworkContextGetter network_context_getter_;
@@ -64,6 +76,10 @@ class StreamingRuntimeApplication final
   std::unique_ptr<StreamingInputObserver> streaming_input_observer_;
   std::unique_ptr<StreamingInputCapabilitiesObserver>
       streaming_input_capabilities_observer_;
+  std::optional<display::ScopedOptionalDisplayObserver> display_observer_;
+  // Serialized `DisplayInfo` last sent to the sender, used to deduplicate
+  // unchanged display metric updates.
+  std::optional<std::string> last_serialized_display_info_;
 
   void OnInputEvent(const cast_receiver::InputEvent& event);
   void OnInputCapabilitiesChanged(const cast_receiver::InputCapabilities& caps);

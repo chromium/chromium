@@ -50,6 +50,10 @@ class StreamingReceiverChannel
   // Sends InputCapabilities to the sender.
   void SendInputCapabilities(const InputCapabilities& capabilities);
 
+  // Caches `display_info` and sends it to the sender if the display subchannel
+  // is connected.
+  void SendDisplayInfo(const DisplayInfo& display_info);
+
   base::WeakPtr<StreamingReceiverChannel> GetWeakPtr() {
     return weak_factory_.GetWeakPtr();
   }
@@ -123,6 +127,7 @@ class StreamingReceiverChannel
 
   std::unique_ptr<SubChannelHandler> input_event_handler_;
   std::unique_ptr<SubChannelHandler> input_capabilities_handler_;
+  std::unique_ptr<SubChannelHandler> display_info_handler_;
 
   base::WeakPtrFactory<StreamingReceiverChannel> weak_factory_{this};
 };
