@@ -10,7 +10,8 @@
 
 namespace base::i18n {
 
-// Feature to enable using ICU4X normalizer. It is turned on by default.
+// Feature to enable using ICU4X normalizer. Enabled by default; the ICU4C
+// normalizer implementation has been removed, so this flag is a no-op.
 BASE_I18N_EXPORT BASE_DECLARE_FEATURE(kUseIcu4xNormalizer);
 
 }  // namespace base::i18n

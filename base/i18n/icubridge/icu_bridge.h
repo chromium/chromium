@@ -84,7 +84,6 @@ class BASE_I18N_EXPORT IcuBridge {
       list_formatters_ GUARDED_BY(list_formatters_lock_);
   std::unique_ptr<Calendar> calendar_;
   std::unique_ptr<Normalizer> icu4x_normalizer_;
-  std::unique_ptr<Normalizer> icu4c_normalizer_;
 };
 
 }  // namespace base::i18n

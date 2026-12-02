@@ -14,11 +14,7 @@
 
 namespace base::i18n {
 
-// Interface for Unicode string normalization.
-//
-// Implementations of this interface (such as Icu4xNormalizer and
-// Icu4cNormalizer) provide Unicode normalization capabilities via different
-// underlying engines (ICU4X and ICU4C).
+// Interface for Unicode string normalization backed by ICU4X.
 class BASE_I18N_EXPORT IcuBridge::Normalizer {
  public:
   // Unicode normalization forms.
@@ -42,20 +38,13 @@ class BASE_I18N_EXPORT IcuBridge::Normalizer {
   // Normalize() would return it unchanged. It does not build the normalized
   // string, so it is cheaper than Normalize(), and callers can use it to skip
   // Normalize() in the common case of normalized input.
-  // This also holds for input with an unpaired surrogate, but what Normalize()
-  // does with one depends on the backend: the ICU4C backend keeps it, and the
-  // ICU4X backend replaces it with U+FFFD.
-  // If the check fails inside ICU, this returns false, so that callers fall
-  // back to Normalize(), even though Normalize() then returns `input`
-  // unchanged.
+  // This also holds for input with an unpaired surrogate, which Normalize()
+  // replaces with U+FFFD (so IsNormalized() returns false).
   virtual bool IsNormalized(NormalizationForm normalization_form,
                             std::u16string_view input) const = 0;
 };
 
 BASE_I18N_EXPORT std::unique_ptr<IcuBridge::Normalizer> CreateIcu4xNormalizer(
-    base::PassKey<IcuBridge> pass_key);
-
-BASE_I18N_EXPORT std::unique_ptr<IcuBridge::Normalizer> CreateIcu4cNormalizer(
     base::PassKey<IcuBridge> pass_key);
 
 }  // namespace base::i18n

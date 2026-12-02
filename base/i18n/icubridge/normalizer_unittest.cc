@@ -8,30 +8,17 @@
 #include <string_view>
 
 #include "base/i18n/icu_util.h"
-#include "base/i18n/icubridge/features.h"
 #include "base/i18n/icubridge/icu_bridge.h"
-#include "base/test/scoped_feature_list.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace base::i18n {
 
-class NormalizerParameterizedTest : public testing::TestWithParam<bool> {
+class NormalizerTest : public testing::Test {
  public:
-  void SetUp() override {
-    base::i18n::InitializeICU();
-    bool use_icu4x = GetParam();
-    if (use_icu4x) {
-      feature_list_.InitAndEnableFeature(kUseIcu4xNormalizer);
-    } else {
-      feature_list_.InitAndDisableFeature(kUseIcu4xNormalizer);
-    }
-  }
-
- protected:
-  base::test::ScopedFeatureList feature_list_;
+  void SetUp() override { base::i18n::InitializeICU(); }
 };
 
-TEST_P(NormalizerParameterizedTest, NormalizationTests) {
+TEST_F(NormalizerTest, NormalizationTests) {
   const IcuBridge::Normalizer& normalizer =
       IcuBridge::GetInstance().normalizer();
 
@@ -55,7 +42,7 @@ TEST_P(NormalizerParameterizedTest, NormalizationTests) {
                                  ligature));
 }
 
-TEST_P(NormalizerParameterizedTest, IcuBridgeNormalizerDefaultInstance) {
+TEST_F(NormalizerTest, IcuBridgeNormalizerDefaultInstance) {
   const IcuBridge::Normalizer& normalizer =
       IcuBridge::GetInstance().normalizer();
 
@@ -68,7 +55,7 @@ TEST_P(NormalizerParameterizedTest, IcuBridgeNormalizerDefaultInstance) {
                                  decomposed));
 }
 
-TEST_P(NormalizerParameterizedTest, IsNormalized) {
+TEST_F(NormalizerTest, IsNormalized) {
   using NormalizationForm = IcuBridge::Normalizer::NormalizationForm;
   const IcuBridge::Normalizer& normalizer =
       IcuBridge::GetInstance().normalizer();
@@ -116,13 +103,12 @@ TEST_P(NormalizerParameterizedTest, IsNormalized) {
   }
 }
 
-// IsNormalized() agrees with Normalize() for an unpaired surrogate too, though
-// the backends handle one differently.
-TEST_P(NormalizerParameterizedTest, IsNormalizedUnpairedSurrogate) {
+// IsNormalized() agrees with Normalize() for an unpaired surrogate too, which
+// ICU4X replaces with U+FFFD.
+TEST_F(NormalizerTest, IsNormalizedUnpairedSurrogate) {
   using NormalizationForm = IcuBridge::Normalizer::NormalizationForm;
   const IcuBridge::Normalizer& normalizer =
       IcuBridge::GetInstance().normalizer();
-  const bool use_icu4x = GetParam();
 
   // Built from arrays, since a string literal can't hold an unpaired
   // surrogate.
@@ -133,14 +119,12 @@ TEST_P(NormalizerParameterizedTest, IsNormalizedUnpairedSurrogate) {
     for (const auto form : {NormalizationForm::NFC, NormalizationForm::NFD,
                             NormalizationForm::NFKC}) {
       const std::u16string normalized = normalizer.Normalize(form, input);
-      // ICU4C keeps the surrogate; ICU4X replaces it with U+FFFD.
-      EXPECT_EQ(normalized == input, !use_icu4x) << static_cast<int>(form);
-      EXPECT_EQ(normalizer.IsNormalized(form, input), normalized == input)
+      // ICU4X replaces unpaired surrogates with U+FFFD.
+      EXPECT_NE(normalized, input) << static_cast<int>(form);
+      EXPECT_FALSE(normalizer.IsNormalized(form, input))
           << static_cast<int>(form);
     }
   }
 }
-
-INSTANTIATE_TEST_SUITE_P(All, NormalizerParameterizedTest, testing::Bool());
 
 }  // namespace base::i18n
