@@ -34,6 +34,9 @@ extern NSString* const kTabGroupRecentActivityIdentifier;
 // Accessibility identifiers for the tab groups panel in Tab Grid.
 extern NSString* const kTabGroupsPanelIdentifier;
 
+// Accessibility identifier of the tab group confirmation dialog view.
+extern NSString* const kTabGroupConfirmationDialogIdentifier;
+
 // Accessibility identifiers of cells in the tab groups panel.
 extern NSString* const kTabGroupsPanelOutOfDateMessageCellIdentifier;
 extern NSString* const kTabGroupsPanelNotificationCellIdentifierPrefix;

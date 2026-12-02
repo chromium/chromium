@@ -14,6 +14,7 @@
 #import "ios/chrome/browser/shared/public/commands/tab_group_confirmation_commands.h"
 #import "ios/chrome/browser/signin/model/authentication_service.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_groups_constants.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_group_action_type.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ui/base/l10n/l10n_util.h"
@@ -82,6 +83,10 @@
 
   _actionSheetCoordinator.popoverArrowDirection =
       UIPopoverArrowDirectionDown | UIPopoverArrowDirectionUp;
+  // Accessing `alertController` creates it, so it must be done after the
+  // style and the popover arrow direction are set.
+  _actionSheetCoordinator.alertController.view.accessibilityIdentifier =
+      kTabGroupConfirmationDialogIdentifier;
 
   __weak TabGroupConfirmationCoordinator* weakSelf = self;
   [_actionSheetCoordinator addItemWithTitle:[self primaryItemTitle]

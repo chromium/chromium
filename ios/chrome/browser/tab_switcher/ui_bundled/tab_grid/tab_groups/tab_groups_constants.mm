@@ -40,6 +40,9 @@ NSString* const kTabGroupRecentActivityIdentifier =
 
 NSString* const kTabGroupsPanelIdentifier = @"kTabGroupsPanelIdentifier";
 
+NSString* const kTabGroupConfirmationDialogIdentifier =
+    @"kTabGroupConfirmationDialogIdentifier";
+
 NSString* const kTabGroupsPanelOutOfDateMessageCellIdentifier =
     @"kTabGroupsPanelOutOfDateMessageCellIdentifier";
 NSString* const kTabGroupsPanelNotificationCellIdentifierPrefix =

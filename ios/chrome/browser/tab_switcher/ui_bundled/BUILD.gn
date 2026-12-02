@@ -73,6 +73,7 @@ source_set("tab_group_confirmation") {
     "//ios/chrome/browser/shared/public/commands",
     "//ios/chrome/browser/signin/model:authentication_service",
     "//ios/chrome/browser/signin/model:authentication_service_factory",
+    "//ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups:tab_groups_constant",
     "//ui/base",
     "//ui/strings",
   ]
