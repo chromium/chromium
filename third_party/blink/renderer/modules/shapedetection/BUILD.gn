@@ -20,5 +20,33 @@ blink_modules_sources("shapedetection") {
     "//services/shape_detection/public/mojom:mojom_blink",
     "//skia/public/mojom",
   ]
-  deps = [ "//third_party/blink/renderer/modules/canvas" ]
+  deps = [
+    "//skia",
+    "//third_party/blink/renderer/modules/canvas",
+  ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "barcode_detector_unittest.cc" ]
+
+  configs += [
+    "//third_party/blink/renderer:config",
+    "//third_party/blink/renderer:inside_blink",
+    "//third_party/blink/renderer/core:blink_core_pch",
+  ]
+
+  deps = [
+    "//base/test:test_support",
+    "//services/shape_detection/public/mojom:mojom_blink",
+    "//skia",
+    "//testing/gmock",
+    "//testing/gtest",
+    "//third_party/blink/renderer/controller:blink_bindings_test_sources",
+    "//third_party/blink/renderer/core:unit_test_support",
+    "//third_party/blink/renderer/modules",
+    "//third_party/blink/renderer/platform",
+    "//third_party/blink/renderer/platform:test_support",
+    "//third_party/blink/renderer/platform/wtf",
+  ]
 }
