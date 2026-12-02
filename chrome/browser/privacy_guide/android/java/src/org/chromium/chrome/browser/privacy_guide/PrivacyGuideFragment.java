@@ -119,16 +119,22 @@ public class PrivacyGuideFragment extends Fragment
             @Nullable ViewGroup container,
             @Nullable Bundle savedInstanceState) {
         modifyAppBar();
+        return inflater.inflate(R.layout.privacy_guide_steps, container, false);
+    }
+
+    @Override
+    public void onViewCreated(View view, @Nullable Bundle savedInstanceState) {
+        super.onViewCreated(view, savedInstanceState);
         mViewHolder =
                 new ViewHolder(
                         this,
-                        inflater.inflate(R.layout.privacy_guide_steps, container, false),
+                        view,
                         new PrivacyGuidePagerAdapter(
-                                this,
+                                getChildFragmentManager(),
+                                getViewLifecycleOwner().getLifecycle(),
                                 new StepDisplayHandlerImpl(mProfile),
                                 ALL_FRAGMENT_TYPE_ORDER),
                         createOnPageChangeCallback());
-        return mViewHolder.mView;
     }
 
     private OnPageChangeCallback createOnPageChangeCallback() {
@@ -173,14 +179,19 @@ public class PrivacyGuideFragment extends Fragment
     }
 
     @Override
+    public void onDestroyView() {
+        if (mViewHolder != null) {
+            mViewHolder.destroy();
+            mViewHolder = null;
+        }
+        super.onDestroyView();
+    }
+
+    @Override
     public void onDestroy() {
         super.onDestroy();
         if (mOnBackPressedCallback != null) {
             mOnBackPressedCallback.remove();
-        }
-        if (mViewHolder != null) {
-            mViewHolder.mViewPager.unregisterOnPageChangeCallback(
-                    mViewHolder.mOnPageChangeCallback);
         }
     }
 
@@ -347,6 +358,14 @@ public class PrivacyGuideFragment extends Fragment
                 && mViewHolder.mViewPager.getScrollState() == ViewPager2.SCROLL_STATE_IDLE;
     }
 
+    boolean hasViewHolderForTesting() {
+        return mViewHolder != null;
+    }
+
+    @Nullable OnPageChangeCallback getOnPageChangeCallbackForTesting() {
+        return mViewHolder != null ? mViewHolder.mOnPageChangeCallback : null;
+    }
+
     @Initializer
     @Override
     public void setProfile(Profile profile) {
@@ -370,6 +389,7 @@ public class PrivacyGuideFragment extends Fragment
         final ButtonCompat mDoneButton;
         final NavbarVisibilityDelegate mNavbarVisibilityDelegate;
         final OnPageChangeCallback mOnPageChangeCallback;
+        final TabLayoutMediator mTabLayoutMediator;
 
         ViewHolder(
                 PrivacyGuideFragment fragment,
@@ -399,7 +419,8 @@ public class PrivacyGuideFragment extends Fragment
 
             mTabLayout = mView.findViewById(R.id.tab_layout);
             mTabLayout.setFocusable(false);
-            new TabLayoutMediator(
+            mTabLayoutMediator =
+                    new TabLayoutMediator(
                             mTabLayout,
                             mViewPager,
                             (tab, position) -> {
@@ -410,8 +431,7 @@ public class PrivacyGuideFragment extends Fragment
                                 if (position == 0 || position == pagerAdapter.getItemCount() - 1) {
                                     tab.view.setVisibility(View.GONE);
                                 }
-                            })
-                    .attach();
+                            });
 
             mStartButton = mView.findViewById(R.id.start_button);
             mStartButton.setOnClickListener((View v) -> fragment.nextStep());
@@ -435,6 +455,12 @@ public class PrivacyGuideFragment extends Fragment
                     });
 
             mViewPager.registerOnPageChangeCallback(mOnPageChangeCallback);
+            mTabLayoutMediator.attach();
+        }
+
+        void destroy() {
+            mTabLayoutMediator.detach();
+            mViewPager.unregisterOnPageChangeCallback(mOnPageChangeCallback);
         }
     }
 }

@@ -6,18 +6,23 @@ package org.chromium.chrome.browser.privacy_guide;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import android.os.Bundle;
 import android.view.MenuItem;
+import android.view.View;
 
 import androidx.activity.OnBackPressedDispatcher;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentFactory;
 import androidx.fragment.app.testing.FragmentScenario;
+import androidx.lifecycle.Lifecycle;
 import androidx.viewpager2.widget.ViewPager2;
+import androidx.viewpager2.widget.ViewPager2.OnPageChangeCallback;
 
 import org.junit.After;
 import org.junit.Before;
@@ -28,7 +33,9 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.robolectric.shadows.ShadowLooper;
 
+import org.chromium.base.supplier.OneshotSupplierImpl;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.safe_browsing.SafeBrowsingBridge;
@@ -108,6 +115,8 @@ public class PrivacyGuideFragmentTest {
                         Fragment fragment = super.instantiate(classLoader, className);
                         if (fragment instanceof PrivacyGuideFragment privacyGuide) {
                             privacyGuide.setProfile(mProfile);
+                            privacyGuide.setBottomSheetControllerSupplier(
+                                    new OneshotSupplierImpl<>());
                         }
                         return fragment;
                     }
@@ -189,5 +198,71 @@ public class PrivacyGuideFragmentTest {
         // Back on the first step, the fragment must stop intercepting so the host can close it.
         assertEquals(0, viewPager.getCurrentItem());
         assertFalse(dispatcher.hasEnabledCallbacks());
+    }
+
+    @Test
+    public void testOnDestroyView_clearsViewReferences() {
+        ViewPager2 viewPager = mFragment.requireView().findViewById(R.id.review_viewpager);
+        OnPageChangeCallback pageChangeCallback = mFragment.getOnPageChangeCallbackForTesting();
+        assertTrue(mFragment.hasViewHolderForTesting());
+        assertNotNull(pageChangeCallback);
+        assertNotNull(viewPager.getAdapter());
+
+        mScenario.moveToState(Lifecycle.State.CREATED);
+
+        assertNull(mFragment.getView());
+        assertFalse(mFragment.hasViewHolderForTesting());
+        assertNull(mFragment.getOnPageChangeCallbackForTesting());
+
+        // Verify the callback is safe even if invoked after the view is destroyed.
+        pageChangeCallback.onPageScrollStateChanged(ViewPager2.SCROLL_STATE_IDLE);
+    }
+
+    @Test
+    public void testOnDestroyView_recreateView_restoresNavigation() {
+        ViewPager2 initialViewPager = mFragment.requireView().findViewById(R.id.review_viewpager);
+        mFragment.requireView().findViewById(R.id.start_button).performClick();
+        assertEquals(1, initialViewPager.getCurrentItem());
+        layoutFragmentView();
+        assertFalse(mFragment.getChildFragmentManager().getFragments().isEmpty());
+
+        mScenario.moveToState(Lifecycle.State.CREATED);
+
+        assertFalse(mFragment.hasViewHolderForTesting());
+
+        mScenario.moveToState(Lifecycle.State.RESUMED);
+        layoutFragmentView();
+
+        assertTrue(mFragment.hasViewHolderForTesting());
+        assertNotNull(mFragment.getView());
+        assertFalse(mFragment.getChildFragmentManager().getFragments().isEmpty());
+        ViewPager2 recreatedViewPager = mFragment.requireView().findViewById(R.id.review_viewpager);
+        assertNotNull(recreatedViewPager.getAdapter());
+        assertEquals(1, recreatedViewPager.getCurrentItem());
+        assertEquals(
+                View.VISIBLE,
+                mFragment.requireView().findViewById(R.id.next_button).getVisibility());
+        assertEquals(
+                View.VISIBLE,
+                mFragment.requireView().findViewById(R.id.back_button).getVisibility());
+
+        mFragment.requireView().findViewById(R.id.next_button).performClick();
+        assertEquals(2, recreatedViewPager.getCurrentItem());
+
+        mFragment.requireView().findViewById(R.id.back_button).performClick();
+        assertEquals(1, recreatedViewPager.getCurrentItem());
+
+        mFragment.requireView().findViewById(R.id.back_button).performClick();
+        assertEquals(0, recreatedViewPager.getCurrentItem());
+    }
+
+    private void layoutFragmentView() {
+        View rootView = mFragment.requireView();
+        rootView.measure(
+                View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY));
+        rootView.layout(0, 0, rootView.getMeasuredWidth(), rootView.getMeasuredHeight());
+        ShadowLooper.idleMainLooper();
+        mFragment.getChildFragmentManager().executePendingTransactions();
     }
 }

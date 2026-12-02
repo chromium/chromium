@@ -108,7 +108,8 @@ public class PrivacyGuidePagerAdapterTest {
                 };
         mPagerAdapter =
                 new PrivacyGuidePagerAdapter(
-                        mFragment,
+                        mFragment.getChildFragmentManager(),
+                        mFragment.getLifecycle(),
                         mStepDisplayHandler,
                         PrivacyGuideFragment.ALL_FRAGMENT_TYPE_ORDER);
     }

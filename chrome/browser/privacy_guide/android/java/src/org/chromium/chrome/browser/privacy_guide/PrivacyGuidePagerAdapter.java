@@ -7,6 +7,8 @@ package org.chromium.chrome.browser.privacy_guide;
 import static org.chromium.build.NullUtil.assumeNonNull;
 
 import androidx.fragment.app.Fragment;
+import androidx.fragment.app.FragmentManager;
+import androidx.lifecycle.Lifecycle;
 import androidx.viewpager2.adapter.FragmentStateAdapter;
 
 import org.chromium.build.annotations.NullMarked;
@@ -23,11 +25,22 @@ import java.util.Set;
 public class PrivacyGuidePagerAdapter extends FragmentStateAdapter {
     private final List<Integer> mFragmentTypeList;
 
+    /**
+     * Constructs an adapter for Privacy Guide steps scoped to the given fragment manager and
+     * lifecycle.
+     *
+     * @param fragmentManager The {@link FragmentManager} managing child step fragments.
+     * @param lifecycle The {@link Lifecycle} controlling child step fragment max states.
+     * @param displayHandler Determines which optional steps are included in the guide.
+     * @param allFragmentTypesInOrder The ordered list of all {@link
+     *     PrivacyGuideFragment.FragmentType} values.
+     */
     public PrivacyGuidePagerAdapter(
-            Fragment parent,
+            FragmentManager fragmentManager,
+            Lifecycle lifecycle,
             StepDisplayHandler displayHandler,
             List<Integer> allFragmentTypesInOrder) {
-        super(parent);
+        super(fragmentManager, lifecycle);
         Set<Integer> fragmentTypesToDisplay = getFragmentTypesToDisplay(displayHandler);
         mFragmentTypeList =
                 getFragmentTypesToDisplayInOrder(fragmentTypesToDisplay, allFragmentTypesInOrder);
