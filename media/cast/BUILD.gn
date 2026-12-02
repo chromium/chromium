@@ -112,15 +112,6 @@ source_set("encoding") {
     "//third_party/openscreen/src/cast/streaming:common",
     "//third_party/opus",
   ]
-
-  # Necessary for AAC audio encoding.
-  if (is_apple) {
-    frameworks = [
-      "AudioToolbox.framework",
-      "CoreFoundation.framework",
-      "CoreMedia.framework",
-    ]
-  }
 }
 
 source_set("sender") {

@@ -20,7 +20,6 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_span.h"
 #include "base/time/time.h"
-#include "build/build_config.h"
 #include "media/base/audio_bus.h"
 #include "media/base/audio_codecs.h"
 #include "media/base/media.h"
@@ -183,12 +182,6 @@ class AudioEncoderTest : public ::testing::TestWithParam<TestScenario>,
 TEST_P(AudioEncoderTest, EncodeOpus) {
   RunTestForCodec(AudioCodec::kOpus);
 }
-
-#if BUILDFLAG(IS_MAC)
-TEST_P(AudioEncoderTest, EncodeAac) {
-  RunTestForCodec(AudioCodec::kAAC);
-}
-#endif
 
 static constexpr auto kOneCall_3Millis = std::to_array<int64_t>({3});
 static constexpr auto kOneCall_10Millis = std::to_array<int64_t>({10});
