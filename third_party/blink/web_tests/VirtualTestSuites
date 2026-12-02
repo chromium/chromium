@@ -3213,26 +3213,6 @@
     ]
   },
   {
-    "prefix": "script-src-hashes-v1-enabled",
-    "owners": [
-      "carlosil@chromium.org",
-      "meacer@chromium.org"
-    ],
-    "platforms": [
-      "Linux",
-      "Mac",
-      "Win"
-    ],
-    "bases": [
-      "external/wpt/content-security-policy/unsafe-eval/tentative",
-      "external/wpt/content-security-policy/script-src/tentative"
-    ],
-    "args": [
-      "--enable-features=ScriptSrcHashesV1"
-    ],
-    "expires": "Jul 1, 2026"
-  },
-  {
     "prefix": "select-audio-output",
     "platforms": [
       "Linux",
@@ -4414,16 +4394,6 @@
     "args": ["--disable-features=WebAudioRemoveAudioDestinationResampler"],
     "owners": ["kmaheshb@google.com"],
     "expires": "Nov 1, 2027"
-  },
-  {
-    "prefix": "webaudio-playback-stats",
-    "platforms": ["Linux", "Mac", "Win"],
-    "bases": [
-      "external/wpt/webaudio/the-audio-api/the-audiocontext-interface/audiocontext-playbackstats.html"
-    ],
-    "args": ["--enable-blink-features=AudioContextPlaybackStats"],
-    "owners": ["hongchan@chromium.org"],
-    "expires": "Jan 1, 2027"
   },
   "--webauthn-remote-desktop-support can be toggled with enterprise policies, ",
   "so we need to support this long term.",
