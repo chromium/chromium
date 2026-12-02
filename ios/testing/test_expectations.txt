@@ -719,3 +719,5 @@ crbug.com/591879811 [ iOS27 Simulator ] AutofillEditCreditCardCvcMetricTestCase/
 
 # Gardening suppression 2026-12-02
 crbug.com/592673095 [ iPhone Simulator ] AdaptiveToolbarBottomOmniboxTestCase/testNavigationButtons [ Pass Failure ]
+crbug.com/592652013 PageInfoSecurityTestCase/testSecurity [ Pass Failure ]
+crbug.com/592650421 PasswordManagerDetailsTestCase/testTappingInfoButtonForHiddenPasskey [ Pass Failure ]
