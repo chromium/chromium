@@ -9,6 +9,7 @@
 
 #include <stdint.h>
 
+#include <memory>
 #include <string>
 #include <string_view>
 
@@ -17,18 +18,16 @@
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "components/background_task_scheduler/task_ids.h"
-#include "components/metrics/data_use_tracker.h"
 #include "components/metrics/metrics_log_uploader.h"
 #include "components/metrics/metrics_logs_event_manager.h"
+#include "components/prefs/pref_registry_simple.h"
+#include "components/prefs/pref_service.h"
 #include "third_party/metrics_proto/reporting_info.pb.h"
 #include "url/gurl.h"
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/types/pass_key.h"
 #endif  // BUILDFLAG(IS_ANDROID)
-
-class PrefService;
-class PrefRegistrySimple;
 
 namespace metrics {
 
@@ -134,7 +133,6 @@ class ReportingService {
 
   // Methods for recording data to histograms.
   virtual void LogActualUploadInterval(base::TimeDelta interval) {}
-  virtual void LogCellularConstraint(bool upload_canceled) {}
   virtual void LogResponseOrErrorCode(int response_code,
                                       int error_code,
                                       bool was_https) {}
@@ -202,9 +200,6 @@ class ReportingService {
 
   // The scheduler for determining when uploads should happen.
   std::unique_ptr<MetricsUploadScheduler> upload_scheduler_;
-
-  // Pointer used for obtaining data use pref updater callback on above layers.
-  std::unique_ptr<DataUseTracker> data_use_tracker_;
 
   // The tick count of the last time log upload has been finished and null if no
   // upload has been done yet.

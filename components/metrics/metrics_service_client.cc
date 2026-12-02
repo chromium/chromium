@@ -216,10 +216,6 @@ EnableMetricsDefault MetricsServiceClient::GetMetricsReportingDefaultState() {
   return EnableMetricsDefault::DEFAULT_UNKNOWN;
 }
 
-bool MetricsServiceClient::IsOnCellularConnection() {
-  return false;
-}
-
 bool MetricsServiceClient::IsUkmAllowedForAllProfiles() {
   return false;
 }

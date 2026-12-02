@@ -251,17 +251,6 @@ inline constexpr char kStabilityStatsVersion[] =
 inline constexpr char kStabilitySystemCrashCount[] =
     "user_experience_metrics.stability.system_crash_count";
 
-// For measuring data use for throttling UMA log uploads on cellular.
-
-// Dictionary for measuring cellular data used by UMA service during last 7
-// days.
-inline constexpr char kUmaCellDataUse[] =
-    "user_experience_metrics.uma_cell_datause";
-// Dictionary for measuring cellular data used by user including chrome services
-// per day.
-inline constexpr char kUserCellDataUse[] =
-    "user_experience_metrics.user_call_datause";
-
 // For supporting per-user collection on Chrome OS.
 
 // String for holding user ID associated with the current ongoing UMA

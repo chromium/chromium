@@ -25,9 +25,6 @@ const double kBackoffMultiplier = 2;
 // The maximum backoff interval in hours.
 const int kMaxBackoffIntervalHours = 24;
 
-// Minutes to wait if we are unable to upload due to data usage cap.
-const int kOverDataUsageIntervalMinutes = 5;
-
 // Increases the upload interval each time it's called, to handle the case
 // where the server is having issues.
 base::TimeDelta BackOffUploadInterval(base::TimeDelta interval) {
@@ -87,10 +84,6 @@ void MetricsUploadScheduler::RestartWithUnsentLogsInterval() {
   Stop();
   SetInterval(unsent_logs_interval_);
   Start();
-}
-
-void MetricsUploadScheduler::UploadOverDataUsageCap() {
-  TaskDone(base::Minutes(kOverDataUsageIntervalMinutes));
 }
 
 }  // namespace metrics

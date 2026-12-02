@@ -58,7 +58,6 @@ class MetricsReportingService : public ReportingService {
   std::string_view upload_mime_type() const override;
   MetricsLogUploader::MetricServiceType service_type() const override;
   void LogActualUploadInterval(base::TimeDelta interval) override;
-  void LogCellularConstraint(bool upload_canceled) override;
   void LogResponseOrErrorCode(int response_code,
                               int error_code,
                               bool was_https) override;

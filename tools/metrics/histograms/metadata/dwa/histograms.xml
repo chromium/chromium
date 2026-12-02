@@ -44,16 +44,6 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="DWA.LogUpload.Canceled.CellularConstraint"
-    enum="BooleanCanceled" expires_after="2026-10-04">
-  <owner>zhouzj@google.com</owner>
-  <owner>kurtosis-team@google.com</owner>
-  <summary>
-    Logs whether a log was not uploaded due to cellular log throttling logic.
-    Android only.
-  </summary>
-</histogram>
-
 <histogram name="DWA.LogUpload.ResponseOrErrorCode"
     enum="CombinedHttpResponseAndNetErrorCode" expires_after="2026-03-01">
   <owner>zhouzj@google.com</owner>

@@ -1373,10 +1373,6 @@ void ChromeMetricsServiceClient::OnURLOpenedFromOmnibox(OmniboxLog* log) {
   NotifyApplicationNotIdle();
 }
 
-bool ChromeMetricsServiceClient::IsOnCellularConnection() {
-  return metrics::ShouldUseCellularUploadInterval();
-}
-
 void ChromeMetricsServiceClient::OnHistoryDeleted() {
   if (ukm_service_) {
     ukm_service_->Purge();

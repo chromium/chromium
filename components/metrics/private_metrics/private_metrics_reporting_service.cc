@@ -117,18 +117,6 @@ PrivateMetricsReportingService::service_type() const {
   }
 }
 
-void PrivateMetricsReportingService::LogCellularConstraint(
-    bool upload_canceled) {
-  if (dwa_compatibility_) {
-    base::UmaHistogramBoolean("DWA.LogUpload.Canceled.CellularConstraint",
-                              upload_canceled);
-  } else {
-    base::UmaHistogramBoolean(
-        "PrivateMetrics.LogUpload.Canceled.CellularConstraint",
-        upload_canceled);
-  }
-}
-
 void PrivateMetricsReportingService::LogResponseOrErrorCode(int response_code,
                                                             int error_code,
                                                             bool was_https) {

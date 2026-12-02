@@ -39,10 +39,6 @@ class MetricsUploadScheduler : public MetricsScheduler {
   // a callback is pending.
   void RestartWithUnsentLogsInterval();
 
-  // Callback from MetricsService when an upload is cancelled because it would
-  // be over the allowed data usage cap.
-  void UploadOverDataUsageCap();
-
   // Time delay after a log is uploaded successfully before attempting another.
   // On mobile, keeping the radio on is very expensive, so prefer to keep this
   // short and send in bursts.

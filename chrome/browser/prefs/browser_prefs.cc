@@ -1234,6 +1234,14 @@ inline constexpr char
 inline constexpr char kPrivacySandboxRelatedWebsiteSetsEnabled[] =
     "privacy_sandbox.first_party_sets_enabled";
 
+#if BUILDFLAG(IS_ANDROID)
+// Deprecated 12/2026.
+inline constexpr char kUmaCellDataUse[] =
+    "user_experience_metrics.uma_cell_datause";
+inline constexpr char kUserCellDataUse[] =
+    "user_experience_metrics.user_call_datause";
+#endif  // BUILDFLAG(IS_ANDROID)
+
 #if !BUILDFLAG(IS_ANDROID)
 // Deprecated 11/2026.
 constexpr char kObsoleteAccessibilityAXTreeFixingEnabled[] =
@@ -1344,6 +1352,12 @@ void RegisterLocalStatePrefsForMigration(PrefRegistrySimple* registry) {
 
   // Deprecated 11/2026.
   registry->RegisterUint64Pref(kPumaRcClientId, 0u);
+
+#if BUILDFLAG(IS_ANDROID)
+  // Deprecated 12/2026.
+  registry->RegisterDictionaryPref(kUmaCellDataUse);
+  registry->RegisterDictionaryPref(kUserCellDataUse);
+#endif  // BUILDFLAG(IS_ANDROID)
 }
 
 // Register prefs used only for migration (clearing or moving to a new key).
@@ -2854,6 +2868,12 @@ void MigrateObsoleteLocalStatePrefs(PrefService* local_state) {
 
   // Added 11/2026.
   local_state->ClearPref(kPumaRcClientId);
+
+#if BUILDFLAG(IS_ANDROID)
+  // Added 12/2026.
+  local_state->ClearPref(kUmaCellDataUse);
+  local_state->ClearPref(kUserCellDataUse);
+#endif  // BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_CHROMEOS)
   // Added 11/2026. User-set secure DNS settings are stored in profile prefs;

@@ -48,16 +48,6 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="PrivateMetrics.LogUpload.Canceled.CellularConstraint"
-    enum="BooleanCanceled" expires_after="2026-11-01">
-  <owner>zhouzj@google.com</owner>
-  <owner>private-metrics@google.com</owner>
-  <summary>
-    Logs whether a log was not uploaded due to cellular log throttling logic.
-    Android only.
-  </summary>
-</histogram>
-
 <histogram name="PrivateMetrics.LogUpload.ResponseOrErrorCode"
     enum="CombinedHttpResponseAndNetErrorCode" expires_after="2027-02-28">
   <owner>zhouzj@google.com</owner>

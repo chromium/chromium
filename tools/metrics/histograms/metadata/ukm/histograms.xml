@@ -200,16 +200,6 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="UKM.LogUpload.Canceled.CellularConstraint"
-    enum="BooleanCanceled" expires_after="2027-09-01">
-  <owner>rkaplow@chromium.org</owner>
-  <owner>chrome-metrics-team@google.com</owner>
-  <summary>
-    Logs whether a log was not uploaded due to cellular log throttling logic.
-    Android only.
-  </summary>
-</histogram>
-
 <histogram name="UKM.LogUpload.ResponseOrErrorCode"
     enum="CombinedHttpResponseAndNetErrorCode" expires_after="2027-09-01">
   <owner>rkaplow@chromium.org</owner>

@@ -117,11 +117,6 @@ UkmReportingService::service_type() const {
   return metrics::MetricsLogUploader::UKM;
 }
 
-void UkmReportingService::LogCellularConstraint(bool upload_canceled) {
-  UMA_HISTOGRAM_BOOLEAN("UKM.LogUpload.Canceled.CellularConstraint",
-                        upload_canceled);
-}
-
 void UkmReportingService::LogResponseOrErrorCode(int response_code,
                                                  int error_code,
                                                  bool was_https) {

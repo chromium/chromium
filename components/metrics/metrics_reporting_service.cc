@@ -73,11 +73,6 @@ void MetricsReportingService::LogActualUploadInterval(
                               base::Hours(12).InMinutes(), 50);
 }
 
-void MetricsReportingService::LogCellularConstraint(bool upload_canceled) {
-  UMA_HISTOGRAM_BOOLEAN("UMA.LogUpload.Canceled.CellularConstraint",
-                        upload_canceled);
-}
-
 void MetricsReportingService::LogResponseOrErrorCode(int response_code,
                                                      int error_code,
                                                      bool was_https) {

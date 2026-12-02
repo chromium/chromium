@@ -131,7 +131,6 @@ class ChromeMetricsServiceClient
   void LoadingStateChanged(bool is_loading) override;
   bool IsReportingPolicyManaged() override;
   metrics::EnableMetricsDefault GetMetricsReportingDefaultState() override;
-  bool IsOnCellularConnection() override;
   bool IsUkmAllowedForAllProfiles() override;
   bool IsDwaAllowedForAllProfiles() override;
   bool AreNotificationListenersEnabledOnAllProfiles() override;
