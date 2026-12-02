@@ -146,6 +146,10 @@ void EmailVerificationHandler::WillSendSubmitEvent(
       if (!element) {
         continue;
       }
+      // `SetValue()` and `ExtractFormData()` can synchronously run script that
+      // modifies `email_verification_tokens_` and invalidates the references
+      // into it, so copy `email_field_id` first.
+      const FieldRendererId submitted_email_field_id = email_field_id;
       element.SetValue(blink::WebString::FromUtf8(info.token));
 
       if (auto* driver = agent_->unsafe_autofill_driver()) {
@@ -153,8 +157,8 @@ void EmailVerificationHandler::WillSendSubmitEvent(
                 form.GetDocument(), form_util::GetFormRendererId(form),
                 CallTimerState::CallSite::
                     kFormWithEmailVerificationTokenSubmitted)) {
-          driver->FormWithEmailVerificationTokenSubmitted(*form_data,
-                                                          email_field_id);
+          driver->FormWithEmailVerificationTokenSubmitted(
+              *form_data, submitted_email_field_id);
         }
       }
       return;
