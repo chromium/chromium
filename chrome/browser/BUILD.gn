@@ -2263,6 +2263,7 @@ source_set("browser") {
     "//chrome/browser/policy/messaging_layer/proto:log_upload_event_proto",
     "//chrome/browser/predictors:resource_prefetch_predictor_proto",
     "//chrome/browser/predictors/lcp_critical_path_predictor:lcp_critical_path_predictor_proto",
+    "//chrome/browser/privacy:traffic_annotation_proto",
     "//chrome/browser/privacy_sandbox:headers",
     "//chrome/browser/regional_capabilities",
     "//chrome/browser/resource_coordinator:mojo_bindings",
@@ -4086,8 +4087,6 @@ source_set("browser") {
       "Carbon.framework",
       "Quartz.framework",
     ]
-  } else {
-    public_deps += [ "//chrome/browser/privacy:traffic_annotation_proto" ]
   }
   if (enable_extensions_core) {
     if (enable_guest_view) {

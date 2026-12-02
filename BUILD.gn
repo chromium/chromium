@@ -934,6 +934,23 @@ if (is_android && !is_cronet_build) {
   }
 }
 
+if (is_mac) {
+  # On CQ, run the Traffic Annotation Auditor when a change affects one of these
+  # targets.
+  group("traffic_annotation_auditor_dependencies") {
+    deps = [
+      "//chrome",
+      "//tools/traffic_annotation:annotations_xml",
+    ]
+    if (enable_remoting) {
+      deps += [ "//remoting/host" ]
+    }
+    if (enable_enterprise_companion) {
+      deps += [ "//chrome/enterprise_companion" ]
+    }
+  }
+}
+
 if (is_fuchsia) {
   # TODO(https://crbug.com/731217): This can't practically be in //v8 without
   # duplicating all the Fuchsia running infrastructure there.

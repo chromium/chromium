@@ -9,3 +9,6 @@ to keep file size manageable.
 
 out/Android contains an args.gn file with `target_os="android"`, so we can test
 `get_current_platform()` in auditor.py.
+
+out/Ios contains an args.gn file with `target_os="ios"`, so we can test that
+`get_current_platform()` doesn't mistake an iOS build directory for a Mac one.

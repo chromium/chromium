@@ -19,6 +19,7 @@ from typing import cast, Tuple, List
 
 from auditor import *
 from error import *
+import util
 from util import *
 
 # Path to the test_data/ dir.
@@ -1186,21 +1187,47 @@ class AuditorTest(unittest.TestCase):
     self.assertEqual(ErrorType.REMOVE_FROM_SAFE_LIST, errors[0].type)
 
   def test_get_current_platform(self) -> None:
-    host_platform = platform.system().lower()
+    """Tests that the platform comes from the host OS, or from `target_os` in
+    args.gn when the host can cross-compile to it."""
+    debug_path = TEST_DATA_DIR / "out" / "Debug"
+    android_path = TEST_DATA_DIR / "out" / "Android"
+    ios_path = TEST_DATA_DIR / "out" / "Ios"
 
-    if host_platform == "windows":
-      self.assertEqual(
-        "windows", get_current_platform(TEST_DATA_DIR / "out" / "Debug")
-      )
-    elif host_platform == "linux":
-      self.assertEqual(
-        "linux", get_current_platform(TEST_DATA_DIR / "out" / "Debug")
-      )
-      self.assertEqual(
-        "android", get_current_platform(TEST_DATA_DIR / "out" / "Android")
-      )
-    else:
-      raise ValueError("Unrecognized host platform {}".format(host_platform))
+    # The host OS is mocked so that every host's logic is tested on every
+    # host: no bot runs these tests on Mac.
+    with mock.patch.object(
+      platform, "system", autospec=True, return_value="Windows"
+    ):
+      self.assertEqual("windows", get_current_platform(debug_path))
+
+    with mock.patch.object(
+      platform, "system", autospec=True, return_value="Linux"
+    ):
+      self.assertEqual("linux", get_current_platform(debug_path))
+      self.assertEqual("android", get_current_platform(android_path))
+
+    with mock.patch.object(
+      platform, "system", autospec=True, return_value="Darwin"
+    ):
+      self.assertEqual("mac", get_current_platform(debug_path))
+      self.assertEqual("ios", get_current_platform(ios_path))
+      # Android can't be built on a Mac host, so `target_os` is not trusted.
+      self.assertEqual("mac", get_current_platform(android_path))
+
+  def test_unsupported_platform_rejected_before_proto_import(self) -> None:
+    """Tests that a build directory for an unsupported platform is reported as
+    unsupported, rather than as missing the compiled proto."""
+    with (
+      mock.patch.object(
+        util, "get_current_platform", autospec=True, return_value="ios"
+      ),
+      mock.patch.object(
+        util, "import_compiled_proto", autospec=True
+      ) as mock_import_proto,
+    ):
+      with self.assertRaisesRegex(ValueError, "Unsupported platform ios"):
+        AuditorUI(TEST_DATA_DIR / "out" / "Ios", [])
+      mock_import_proto.assert_not_called()
 
   def test_write_annotations_tsv_file(self) -> None:
     annotation, errors = self.deserialize("good_complete_annotation.txt")

@@ -84,7 +84,7 @@ NO_ANNOTATION_ID = UniqueId("undefined")
 RESERVED_IDS = TEST_IDS + [MISSING_ID, NO_ANNOTATION_ID]
 
 # Host platforms that support running auditor.py.
-SUPPORTED_PLATFORMS = ["linux", "windows", "android", "chromeos"]
+SUPPORTED_PLATFORMS = ["linux", "windows", "android", "chromeos", "mac"]
 
 # These platforms populate the "os_list" field in annotations.xml for
 # newly-added annotations (i.e., assume they're present on these platforms).
@@ -2443,15 +2443,19 @@ class AuditorUI:
     self.skip_compdb = skip_compdb
     self.skip_stale_build_check = skip_stale_build_check
 
+    # Created before importing the proto: build directories for unsupported
+    # platforms (e.g. iOS) never contain the proto, and should be reported as
+    # unsupported rather than as not built.
+    self.auditor = Auditor(
+      util.get_current_platform(self.build_path), self.no_filtering
+    )
+
     # Exposed for testing.
     global traffic_annotation_pb2
     global traffic_annotation
     traffic_annotation_pb2 = util.import_compiled_proto(self.build_path)
     traffic_annotation = traffic_annotation_pb2.NetworkTrafficAnnotation
     self.traffic_annotation = traffic_annotation
-    self.auditor = Auditor(
-      util.get_current_platform(self.build_path), self.no_filtering
-    )
 
   def main(self) -> int:
     if not self.skip_stale_build_check and self.is_stale_build(self.build_path):
