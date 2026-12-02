@@ -84,10 +84,6 @@ PrintViewManagerBasic::~PrintViewManagerBasic() {
   if (scripted_print_callback_) {
     std::move(scripted_print_callback_).Run();
   }
-  // Must do this call here and not let ~PrintViewManagerBase do it as
-  // TerminatePrintJob() calls PdfWritingDone() and if that is done from
-  // ~PrintViewManagerBase then a pure virtual call is done.
-  DisconnectFromCurrentPrintJob();
 #endif
 }
 
@@ -113,8 +109,7 @@ bool PrintViewManagerBasic::PrintNowAndroid(
   CHECK(settings);
   CHECK(file_descriptor.is_valid());
 
-  bool print_selection_only = settings->selection_only();
-  if (!StartPrintCommon(rfh, print_selection_only)) {
+  if (!StartPrintCommon(rfh)) {
     return false;
   }
 
