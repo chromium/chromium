@@ -940,15 +940,8 @@ TEST_F(ClipboardHistoryControllerWithTextfieldTest,
             textfield_->GetText());
 }
 
-// TODO(crbug.com/592392285): Fails on debug builds.
-#if !defined(NDEBUG)
-#define MAYBE_TextServicesSubMenuMultiLinkItem \
-  DISABLED_TextServicesSubMenuMultiLinkItem
-#else
-#define MAYBE_TextServicesSubMenuMultiLinkItem TextServicesSubMenuMultiLinkItem
-#endif
 TEST_F(ClipboardHistoryControllerWithTextfieldTest,
-       MAYBE_TextServicesSubMenuMultiLinkItem) {
+       TextServicesSubMenuMultiLinkItem) {
   WriteTextToClipboardAndConfirm(u"plain");
   {
     ui::ScopedClipboardWriter scw(ui::ClipboardBuffer::kCopyPaste);
@@ -978,23 +971,28 @@ TEST_F(ClipboardHistoryControllerWithTextfieldTest,
   ASSERT_TRUE(submenu_model);
   ASSERT_EQ(submenu_model->GetItemCount(), 4u);
 
+  // Compare vector icon names rather than pointers, because vector icon targets
+  // are statically linked into each component in component builds.
   // The multi-link item shows "+N more links" and the multi-item icon.
   EXPECT_EQ(submenu_model->GetLabelAt(0), u"Title 1");
   EXPECT_EQ(submenu_model->GetSecondaryLabelAt(0), u"+2 more links");
-  EXPECT_EQ(submenu_model->GetIconAt(0).GetVectorIcon().vector_icon(),
-            ::features::IsRoundedIconsEnabled()
-                ? &vector_icons::kContentCopyIcon
-                : &vector_icons::kContentCopyOldIcon);
+  EXPECT_STREQ(
+      submenu_model->GetIconAt(0).GetVectorIcon().vector_icon()->name,
+      (::features::IsRoundedIconsEnabled() ? vector_icons::kContentCopyIcon
+                                           : vector_icons::kContentCopyOldIcon)
+          .name);
 
   // Single-link items use the link icon, and plain-text items use the text
   // icon.
   EXPECT_EQ(submenu_model->GetSecondaryLabelAt(1), u"");
-  EXPECT_EQ(submenu_model->GetIconAt(1).GetVectorIcon().vector_icon(),
-            ::features::IsRoundedIconsEnabled() ? &vector_icons::kLinkIcon
-                                                : &vector_icons::kLinkOldIcon);
+  EXPECT_STREQ(
+      submenu_model->GetIconAt(1).GetVectorIcon().vector_icon()->name,
+      (::features::IsRoundedIconsEnabled() ? vector_icons::kLinkIcon
+                                           : vector_icons::kLinkOldIcon)
+          .name);
   EXPECT_EQ(submenu_model->GetSecondaryLabelAt(2), u"");
-  EXPECT_EQ(submenu_model->GetIconAt(2).GetVectorIcon().vector_icon(),
-            &chromeos::kTextIcon);
+  EXPECT_STREQ(submenu_model->GetIconAt(2).GetVectorIcon().vector_icon()->name,
+               chromeos::kTextIcon.name);
 }
 
 // Regression test for crbug.com/541925193: verifies that clicking an unselected
