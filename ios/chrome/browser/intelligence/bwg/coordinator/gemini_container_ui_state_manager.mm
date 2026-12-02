@@ -58,6 +58,10 @@ GeminiContainerUIState GeminiContainerUIState::Actuating() {
   };
 }
 
+bool GeminiContainerUIState::InputPlateVisible() const {
+  return !actuating;
+}
+
 std::optional<ActuationWorklogDisplayMode>
 GeminiContainerUIState::WorklogDisplayMode() const {
   if (!actuating) {
@@ -157,6 +161,12 @@ GeminiContainerUIState::WorklogDisplayMode() const {
 }
 
 - (void)handleActuationStateChanged:(BOOL)actuating {
+  // The actuation UI (e.g. the worklog replacing the input plate) only exists
+  // with the bottom sheet migration.
+  if (!IsIOSGeminiBottomSheetMigrationEnabled()) {
+    return;
+  }
+
   if (_currentUIState.actuating == actuating) {
     return;
   }

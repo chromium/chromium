@@ -272,6 +272,7 @@ BOOL GetLastUpdatePromptActionShouldAutoSubmit();
 int GetUpdateActivePageContextCallCount();
 UIImage* GetLastAttachedImage();
 std::optional<bool> GetLastShouldShowSuggestionChips();
+std::optional<bool> GetLastShouldShowInputPlate();
 std::optional<bool> GetLastBlockQuerySubmissionWhileLoading();
 std::optional<bool> GetLastShowPageLoadingSnackbarOnOpeningInvocation();
 bool WasShowAccountSnackbarCalled();
@@ -1485,6 +1486,63 @@ TEST_F(GeminiContainerMediatorTest, TestGeminiActuationTaskNotifiesDelegate) {
   [mediator_ actorTaskStoreManager:nil didDisconnectStore:store];
   EXPECT_TRUE(delegate.taskStopped);
   EXPECT_FALSE(delegate.actuationActiveOnStop);
+}
+
+// Tests that the input plate is hidden while a Gemini actuation task runs, and
+// shown again once it stops.
+TEST_F(GeminiContainerMediatorTest, TestActuationTaskTogglesInputPlate) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {kAssistantContainer, kIOSGeminiBottomSheetMigration}, {});
+  ios::provider::ResetGemini();
+  FakeGeminiContainerConsumer* consumer =
+      [[FakeGeminiContainerConsumer alloc] init];
+  mediator_.consumer = consumer;
+
+  GeminiActorTaskStore* store =
+      [[GeminiActorTaskStore alloc] initWithTaskID:kTaskId
+                                      actorService:nullptr];
+  [mediator_ actorTaskStoreManager:nil didCreateStore:store];
+  EXPECT_EQ(std::make_optional(false),
+            ios::provider::GetLastShouldShowInputPlate());
+
+  [mediator_ actorTaskStoreManager:nil didDisconnectStore:store];
+  EXPECT_EQ(std::make_optional(true),
+            ios::provider::GetLastShouldShowInputPlate());
+}
+
+// Tests that the input plate is left untouched during actuation without the
+// bottom sheet migration, as no worklog replaces it.
+TEST_F(GeminiContainerMediatorTest,
+       TestActuationTaskKeepsInputPlateWithoutMigration) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures({kAssistantContainer},
+                                       {kIOSGeminiBottomSheetMigration});
+  ios::provider::ResetGemini();
+
+  GeminiActorTaskStore* store =
+      [[GeminiActorTaskStore alloc] initWithTaskID:kTaskId
+                                      actorService:nullptr];
+  [mediator_ actorTaskStoreManager:nil didCreateStore:store];
+  EXPECT_FALSE(ios::provider::GetLastShouldShowInputPlate().has_value());
+}
+
+// Tests that presenting the container shows the input plate. Reopening Gemini
+// after a dismissal during actuation presents a new mediator, and the SDK reset
+// on dismissal discards the hidden input plate.
+TEST_F(GeminiContainerMediatorTest, TestPresentingContainerShowsInputPlate) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {kAssistantContainer, kIOSGeminiBottomSheetMigration}, {});
+  ios::provider::ResetGemini();
+  AppendActiveWebState();
+  FakeGeminiContainerConsumer* consumer =
+      [[FakeGeminiContainerConsumer alloc] init];
+  mediator_.consumer = consumer;
+
+  [mediator_ didPresentContainer];
+  EXPECT_EQ(std::make_optional(true),
+            ios::provider::GetLastShouldShowInputPlate());
 }
 
 // Tests that the reported actuation height drives the medium detent height and

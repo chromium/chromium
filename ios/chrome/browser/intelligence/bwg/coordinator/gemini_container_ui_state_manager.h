@@ -39,6 +39,10 @@ struct GeminiContainerUIState {
   // when the worklog is hidden (i.e. outside of actuation).
   std::optional<ActuationWorklogDisplayMode> WorklogDisplayMode() const;
 
+  // Returns whether the Gemini input plate should be shown. Hidden while
+  // actuating, as the worklog takes over the UI.
+  bool InputPlateVisible() const;
+
   bool operator==(const GeminiContainerUIState& other) const = default;
 
   AssistantContainerDetent detent;
