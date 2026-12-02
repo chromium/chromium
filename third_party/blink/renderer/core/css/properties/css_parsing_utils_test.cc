@@ -4,14 +4,20 @@
 
 #include "third_party/blink/renderer/core/css/properties/css_parsing_utils.h"
 
+#include <cmath>
+#include <limits>
+
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/renderer/core/css/css_math_function_value.h"
 #include "third_party/blink/renderer/core/css/css_progress_value.h"
 #include "third_party/blink/renderer/core/css/css_revert_rule_value.h"
 #include "third_party/blink/renderer/core/css/css_scroll_value.h"
+#include "third_party/blink/renderer/core/css/css_timing_function_value.h"
 #include "third_party/blink/renderer/core/css/css_to_length_conversion_data.h"
 #include "third_party/blink/renderer/core/css/css_url_pattern_value.h"
+#include "third_party/blink/renderer/core/css/css_value_list.h"
 #include "third_party/blink/renderer/core/css/css_view_value.h"
+#include "third_party/blink/renderer/core/css/parser/css_parser.h"
 #include "third_party/blink/renderer/core/css/parser/css_parser_context.h"
 #include "third_party/blink/renderer/core/css/parser/css_parser_local_context.h"
 #include "third_party/blink/renderer/core/css/parser/css_parser_token_stream.h"
@@ -574,6 +580,59 @@ TEST(CSSParsingUtilsTest, ConsumeUrlPattern) {
     // On failure, ConsumeUrlPattern should return the stream
     // in its origin state:
     EXPECT_EQ(CSSValueID::kUrlPattern, stream.Peek().FunctionId());
+  }
+}
+
+TEST(CSSParsingUtilsTest, ConsumeAnimationTimingFunctionClampsExtremeValues) {
+  test::TaskEnvironment task_environment;
+  constexpr double kFloatMax = std::numeric_limits<float>::max();
+  auto* context = MakeContext();
+  auto parse_timing_function = [&](const String& text) -> const CSSValue* {
+    const CSSValue* parsed = CSSParser::ParseSingleValue(
+        CSSPropertyID::kAnimationTimingFunction, text, context);
+    const auto* list = DynamicTo<CSSValueList>(parsed);
+    return (list && list->length() == 1u) ? &list->Item(0) : nullptr;
+  };
+
+  // Omitted stop inputs interpolated between extreme percentages must remain
+  // finite and monotonically non-decreasing.
+  {
+    const CSSValue* value = parse_timing_function(
+        "linear(0 calc(-infinity * 1%), 0.25, 0.75, 1 calc(infinity * 1%))");
+    ASSERT_TRUE(value);
+    const auto& linear = To<cssvalue::CSSLinearTimingFunctionValue>(*value);
+    ASSERT_EQ(linear.Points().size(), 4u);
+    EXPECT_EQ(linear.Points()[0].input, -kFloatMax);
+    EXPECT_EQ(linear.Points()[3].input, kFloatMax);
+    for (wtf_size_t i = 0; i < linear.Points().size(); ++i) {
+      EXPECT_TRUE(std::isfinite(linear.Points()[i].input));
+      EXPECT_TRUE(std::isfinite(linear.Points()[i].output));
+      if (i > 0) {
+        EXPECT_LE(linear.Points()[i - 1].input, linear.Points()[i].input);
+      }
+    }
+  }
+
+  // Output values from calc(±infinity) are clamped to float range.
+  {
+    const CSSValue* value = parse_timing_function(
+        "linear(calc(-infinity), calc(infinity) 1%, 0.5 50%, 1)");
+    ASSERT_TRUE(value);
+    const auto& linear = To<cssvalue::CSSLinearTimingFunctionValue>(*value);
+    ASSERT_EQ(linear.Points().size(), 4u);
+    EXPECT_EQ(linear.Points()[0].output, -kFloatMax);
+    EXPECT_EQ(linear.Points()[1].output, kFloatMax);
+  }
+
+  // cubic-bezier() y-coordinates from calc(±infinity) are clamped to float
+  // range.
+  {
+    const CSSValue* value = parse_timing_function(
+        "cubic-bezier(0, calc(-infinity), 1, calc(infinity))");
+    ASSERT_TRUE(value);
+    const auto& cubic = To<cssvalue::CSSCubicBezierTimingFunctionValue>(*value);
+    EXPECT_EQ(cubic.Y1(), -kFloatMax);
+    EXPECT_EQ(cubic.Y2(), kFloatMax);
   }
 }
 

@@ -128,6 +128,7 @@ class GFX_KEYFRAME_ANIMATION_EXPORT StepsTimingFunction
 };
 
 struct GFX_KEYFRAME_ANIMATION_EXPORT LinearEasingPoint {
+  // Input position stored as a percentage (e.g. 50 represents 50%, i.e. 0.5).
   double input;
   double output;
 
@@ -136,6 +137,9 @@ struct GFX_KEYFRAME_ANIMATION_EXPORT LinearEasingPoint {
     this->input = input;
     this->output = output;
   }
+
+  // Converts the percentage input to a fractional progress value.
+  double InputAsFraction() const { return input / 100.0; }
 
   friend bool operator==(const LinearEasingPoint&,
                          const LinearEasingPoint&) = default;

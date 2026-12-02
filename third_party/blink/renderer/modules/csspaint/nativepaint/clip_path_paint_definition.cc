@@ -4,6 +4,8 @@
 
 #include "third_party/blink/renderer/modules/csspaint/nativepaint/clip_path_paint_definition.h"
 
+#include <cmath>
+
 #include "cc/paint/paint_recorder.h"
 #include "third_party/blink/renderer/core/animation/basic_shape_interpolation_functions.h"
 #include "third_party/blink/renderer/core/animation/css/compositor_keyframe_double.h"
@@ -715,6 +717,10 @@ std::optional<gfx::RectF> ComputeKeyframeUnionIncludingExtrapolation(
   double min_total_progress = 0.0;
   double max_total_progress = 1.0;
   effect_timing->Range(&min_total_progress, &max_total_progress);
+  if (!std::isfinite(min_total_progress) ||
+      !std::isfinite(max_total_progress)) {
+    return std::nullopt;
+  }
 
   for (unsigned i = 0; i < frames->size(); i++) {
     const BasicShape* cur_shape = animated_shapes[i];
@@ -742,7 +748,7 @@ std::optional<gfx::RectF> ComputeKeyframeUnionIncludingExtrapolation(
     // This can happen when an effect timing function prevents global progress
     // from reaching certain keyframe pairs. In this case, we do nothing, as no
     // interpolation will occur.
-    if (min_progress >= max_progress) {
+    if (!(min_progress < max_progress)) {
       continue;
     }
 
@@ -758,6 +764,10 @@ std::optional<gfx::RectF> ComputeKeyframeUnionIncludingExtrapolation(
 
     TimingFunction& timing = frames->at(i)->Easing();
     timing.Range(&min_progress, &max_progress);
+    if (!std::isfinite(static_cast<float>(min_progress)) ||
+        !std::isfinite(static_cast<float>(max_progress))) {
+      return std::nullopt;
+    }
 
     // If the timing function results in values outside [0,1], this
     // will result in extrapolated values that could potentially be

@@ -203,6 +203,17 @@ CSSValue* ConsumeBaseline(CSSParserTokenStream& stream) {
   return baseline;
 }
 
+double ClampEasingValue(double value) {
+  if (std::isnan(value)) {
+    return 0.0;
+  }
+  // Clamp to float range (matching numeric literal tokens in CSSParserToken)
+  // so subsequent double-precision arithmetic (stop interpolation, evaluation,
+  // and range calculation) cannot overflow.
+  constexpr double kMax = std::numeric_limits<float>::max();
+  return ClampTo<double>(value, -kMax, kMax);
+}
+
 std::optional<cssvalue::CSSLinearStop> ConsumeLinearStop(
     CSSParserTokenStream& stream,
     const CSSParserContext& context,
@@ -223,6 +234,7 @@ std::optional<cssvalue::CSSLinearStop> ConsumeLinearStop(
     if (!number.has_value() && value && value->IsNumber()) {
       number = value->GetValueIfKnown();
       if (number.has_value()) {
+        number = ClampEasingValue(*number);
         continue;
       }
       return {};
@@ -234,6 +246,7 @@ std::optional<cssvalue::CSSLinearStop> ConsumeLinearStop(
       if (!length_a.has_value()) {
         return {};
       }
+      length_a = ClampEasingValue(*length_a);
       value = ConsumePercent(stream, context, local_context,
                              CSSPrimitiveValue::ValueRange::kAll);
       if (value && value->IsPercentage()) {
@@ -241,6 +254,7 @@ std::optional<cssvalue::CSSLinearStop> ConsumeLinearStop(
         if (!length_b.has_value()) {
           return {};
         }
+        length_b = ClampEasingValue(*length_b);
       }
       continue;
     }
@@ -449,7 +463,7 @@ CSSValue* ConsumeCubicBezier(CSSParserTokenStream& stream,
     if (!number.has_value()) {
       return nullptr;
     }
-    args[i] = number.value();
+    args[i] = ClampEasingValue(number.value());
   }
   if (args[0] < 0 || args[0] > 1 || args[2] < 0 || args[2] > 1) {
     return nullptr;
