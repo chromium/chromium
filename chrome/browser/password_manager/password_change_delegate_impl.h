@@ -122,7 +122,7 @@ class PasswordChangeDelegateImpl
     CHECK(!actuator_);
     actuator_ = std::move(actuator);
     if (actuator_) {
-      actuator_->AddObserver(this);
+      actuator_observation_.Observe(actuator_.get());
     }
   }
 #endif
@@ -178,10 +178,12 @@ class PasswordChangeDelegateImpl
   void StopAndClearOriginator();
 
   // Marks an ongoing login check as interrupted, cancels the actuator, and
-  // resets all internal helpers.
+  // resets internal helpers. Keeps `actuator_` alive so a subsequent
+  // `OpenPasswordChangeTab()` from the canceled toast can still open the
+  // actuation tab.
   void CancelOngoingFlow();
 
-  // Resets all internal helpers.
+  // Resets internal helpers other than `actuator_`.
   void ResetInternalState();
 
   void ObserveCrossOriginNavigationInOriginator();
@@ -201,6 +203,9 @@ class PasswordChangeDelegateImpl
   std::unique_ptr<ModelQualityLogsUploader> logs_uploader_;
 
   std::unique_ptr<PasswordChangeActuator> actuator_;
+  base::ScopedObservation<PasswordChangeActuator,
+                          PasswordChangeActuator::Observer>
+      actuator_observation_{this};
 
   // Helper class for checking the login state in the main tab.
   std::unique_ptr<LoginStateChecker> login_state_checker_;

@@ -496,8 +496,9 @@ void GlicPasswordChangeActuator::OnActorTaskStateChanged(
 
 void GlicPasswordChangeActuator::CloseGlicSession() {
   updates_receiver_.reset();
-  if (glic_instance_) {
-    glic_instance_->CancelInvoke();
+  if (base::WeakPtr<glic::GlicInstance> glic_instance =
+          std::exchange(glic_instance_, nullptr)) {
+    glic_instance->CancelInvoke();
   }
 }
 

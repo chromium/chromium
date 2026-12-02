@@ -27,7 +27,9 @@
 #include "chrome/browser/glic/glic_profile_manager.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
+#include "chrome/browser/glic/public/glic_invoke_options.h"
 #include "chrome/browser/glic/public/glic_keyed_service_factory.h"
+#include "chrome/browser/glic/test_support/mock_glic_instance.h"
 #include "chrome/browser/glic/test_support/mock_glic_keyed_service.h"
 #include "chrome/browser/password_manager/password_change/password_change_actuator.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
@@ -679,6 +681,24 @@ TEST_F(GlicPasswordChangeActuatorTest,
       url::Origin::Create(GURL(kAffiliatedRealm)), kClickTool));
   EXPECT_FALSE(slot.value().IsActuationAllowed(
       url::Origin::Create(GURL("https://attacker.com")), kClickTool));
+}
+
+TEST_F(GlicPasswordChangeActuatorTest,
+       CancelClosesGlicSessionOnceAcrossDestruction) {
+  NiceMock<glic::MockGlicInstance> mock_instance;
+  EXPECT_CALL(*mock_glic_service(), InvokeWithAutoSubmit(_, _, _))
+      .WillOnce(Return(glic::GlicInvocationHandle(mock_instance.GetWeakPtr())));
+
+  auto local_actuator = std::make_unique<GlicPasswordChangeActuator>(
+      CreateTestCredential(), web_contents());
+  local_actuator->Start();
+
+  EXPECT_CALL(mock_instance, CancelInvoke()).Times(1);
+  local_actuator->Cancel();
+  testing::Mock::VerifyAndClearExpectations(&mock_instance);
+
+  EXPECT_CALL(mock_instance, CancelInvoke()).Times(0);
+  local_actuator.reset();
 }
 
 // Tests for `GlicPasswordChangeActuator::GetOrGenerateNewPassword()`.

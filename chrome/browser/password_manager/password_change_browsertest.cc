@@ -28,6 +28,7 @@
 #include "chrome/browser/password_manager/password_change/features.h"
 #include "chrome/browser/password_manager/password_change/login_state_checker.h"
 #include "chrome/browser/password_manager/password_change/model_quality_logs_uploader.h"
+#include "chrome/browser/password_manager/password_change/password_change_actuator.h"
 #include "chrome/browser/password_manager/password_change/password_change_submission_verifier.h"
 #include "chrome/browser/password_manager/password_change_delegate.h"
 #include "chrome/browser/password_manager/password_change_delegate_impl.h"
@@ -787,6 +788,51 @@ IN_PROC_BROWSER_TEST_P(PasswordChangeBrowserTest, CancelFromToast) {
           PasswordChangeQuality_StepQuality_SubmissionStatus_UNKNOWN_STATUS,
       /*final_status=*/
       FinalModelStatus::FINAL_MODEL_STATUS_UNSPECIFIED);
+}
+
+IN_PROC_BROWSER_TEST_P(PasswordChangeBrowserTest, OpenTabFromCanceledToast) {
+  SetPrivacyNoticeAcceptedPref();
+  PasswordChangeDelegateImpl* delegate = OfferUiAndStartFlow(
+      CreatePasswordForm(WebContents()->GetLastCommittedURL(), u"test",
+                         u"pa$$word", "/password/done.html"));
+  ASSERT_TRUE(delegate);
+
+  content::WebContents* executor_contents =
+      delegate->actuator()->GetExecutorWebContents();
+  ASSERT_TRUE(executor_contents);
+
+  PasswordChangeUIController* ui_controller = delegate->ui_controller();
+  ASSERT_TRUE(ui_controller->toast_view());
+  ASSERT_TRUE(ui_controller->toast_view()->close_button());
+  ASSERT_TRUE(ui_controller->toast_view()->close_button()->GetVisible());
+
+  // Click the close button to cancel the flow.
+  views::test::ButtonTestApi(ui_controller->toast_view()->close_button())
+      .NotifyClick(ui::test::TestEvent());
+
+  EXPECT_EQ(PasswordChangeUIDelegate::State::kCanceled,
+            delegate->GetCurrentState());
+  ASSERT_TRUE(ui_controller->toast_view());
+  ASSERT_TRUE(ui_controller->toast_view()->action_button());
+  ASSERT_TRUE(ui_controller->toast_view()->action_button()->GetVisible());
+
+  TabStripModel* tab_strip = browser()->tab_strip_model();
+  ASSERT_EQ(tab_strip->count(), 1);
+  EXPECT_EQ(tab_strip->active_index(), 0);
+
+  base::WeakPtr<PasswordChangeDelegate> delegate_weak_ptr =
+      delegate->AsWeakPtr();
+  delegate = nullptr;
+  // Click the canceled toast action button to open the actuation tab.
+  views::test::ButtonTestApi(
+      std::exchange(ui_controller, nullptr)->toast_view()->action_button())
+      .NotifyClick(ui::test::TestEvent());
+
+  EXPECT_EQ(tab_strip->count(), 2);
+  EXPECT_EQ(tab_strip->active_index(), 1);
+  EXPECT_EQ(tab_strip->GetActiveWebContents(), executor_contents);
+  EXPECT_TRUE(base::test::RunUntil(
+      [&delegate_weak_ptr]() { return !delegate_weak_ptr; }));
 }
 
 IN_PROC_BROWSER_TEST_P(PasswordChangeBrowserTest,

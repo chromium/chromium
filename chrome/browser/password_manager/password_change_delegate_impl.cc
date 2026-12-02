@@ -236,9 +236,6 @@ void PasswordChangeDelegateImpl::OnOtpNotFound() {
 }
 
 PasswordChangeDelegateImpl::~PasswordChangeDelegateImpl() {
-  if (actuator_) {
-    actuator_->RemoveObserver(this);
-  }
   if (logs_uploader_) {
     logs_uploader_->UploadFinalLog();
   }
@@ -300,7 +297,7 @@ void PasswordChangeDelegateImpl::StartPasswordChangeFlow() {
       actuator_ = std::make_unique<ScriptPasswordChangeActuator>(
           leak_details_, profile_, logs_uploader_.get());
     }
-    actuator_->AddObserver(this);
+    actuator_observation_.Observe(actuator_.get());
   }
 
   if (base::FeatureList::IsEnabled(
@@ -450,6 +447,8 @@ void PasswordChangeDelegateImpl::StopAndClearOriginator() {
   tab_will_detach_subscription_ = {};
   tab_will_discard_contents_subscription_ = {};
   CancelOngoingFlow();
+  actuator_observation_.Reset();
+  actuator_.reset();
   originator_ = nullptr;
   ui_controller_.reset();
   Stop();
@@ -458,7 +457,8 @@ void PasswordChangeDelegateImpl::StopAndClearOriginator() {
 bool PasswordChangeDelegateImpl::IsPasswordChangeOngoing(
     content::WebContents* web_contents) {
   return (originator_ == web_contents) ||
-         (actuator_ && actuator_->GetExecutorWebContents() == web_contents);
+         (actuator_ && current_state_ != State::kCanceled &&
+          actuator_->GetExecutorWebContents() == web_contents);
 }
 
 PasswordChangeUIDelegate::State PasswordChangeDelegateImpl::GetCurrentState()
@@ -539,7 +539,7 @@ void PasswordChangeDelegateImpl::RetryLoginCheck() {
 base::expected<password_manager::PasswordString,
                PasswordChangeDelegateImpl::Error>
 PasswordChangeDelegateImpl::GetOldPassword() const {
-  if (!actuator_) {
+  if (!actuator_ || current_state_ == State::kCanceled) {
     return base::unexpected(Error::kNoPasswordChangeFlow);
   }
   return leak_details_.credentials.password_value;
@@ -552,7 +552,7 @@ PasswordChangeDelegateImpl::GetNewPassword(
   // Only the Glic actuator generates the new password on request.
   CHECK(base::FeatureList::IsEnabled(
       password_change::features::kPasswordChangeWithGlic));
-  if (!actuator_) {
+  if (!actuator_ || current_state_ == State::kCanceled) {
     return base::unexpected(Error::kNoPasswordChangeFlow);
   }
   return actuator_->GetOrGenerateNewPassword(form_manager);
@@ -624,7 +624,8 @@ void PasswordChangeDelegateImpl::CancelOngoingFlow() {
         ModelQualityLogsUploader::QualityStatus::
             PasswordChangeQuality_StepQuality_SubmissionStatus_FLOW_INTERRUPTED);
   }
-  if (actuator_) {
+  if (actuator_ && current_state_ != State::kCanceled) {
+    actuator_observation_.Reset();
     actuator_->Cancel();
   }
   ResetInternalState();
@@ -634,10 +635,6 @@ void PasswordChangeDelegateImpl::ResetInternalState() {
   navigation_observer_.reset();
   login_state_checker_.reset();
   login_check_result_.reset();
-  if (actuator_) {
-    actuator_->RemoveObserver(this);
-    actuator_.reset();
-  }
   otp_fields_submitted_subscription_ = {};
 }
 
