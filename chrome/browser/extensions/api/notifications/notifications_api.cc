@@ -7,6 +7,7 @@
 #include <stddef.h>
 #include <string.h>
 
+#include <optional>
 #include <utility>
 
 #include "base/functional/callback.h"
@@ -84,6 +85,8 @@ const char kExtraImageProvided[] =
     "Image resource provided for notification type != image";
 const char kNotificationIdTooLong[] =
     "The notification's ID should be %d characters or less";
+const char kInvalidPriorityValue[] =
+    "The priority value should range from -2 to 2";
 
 #if !BUILDFLAG(IS_CHROMEOS)
 const char kLowPriorityDeprecatedOnPlatform[] =
@@ -199,6 +202,32 @@ bool ShouldShowOverCurrentFullscreenWindow(Profile* profile,
   return false;
 }
 
+// Returns whether `priority`, if specified, can be used for an extension's
+// notification. Populates `error` otherwise.
+bool ValidatePriority(std::optional<int> priority, std::string* error) {
+  if (!priority) {
+    return true;
+  }
+
+  // The Linux notification bridge hits a `NOTREACHED()` for values outside of
+  // the documented range, and `message_center::SYSTEM_PRIORITY` is reserved
+  // for system notifications.
+  if (*priority < message_center::MIN_PRIORITY ||
+      *priority > message_center::MAX_PRIORITY) {
+    *error = kInvalidPriorityValue;
+    return false;
+  }
+
+#if !BUILDFLAG(IS_CHROMEOS)
+  if (*priority < message_center::DEFAULT_PRIORITY) {
+    *error = kLowPriorityDeprecatedOnPlatform;
+    return false;
+  }
+#endif
+
+  return true;
+}
+
 }  // namespace
 
 bool NotificationsApiFunction::IsNotificationsApiAvailable() {
@@ -226,13 +255,9 @@ bool NotificationsApiFunction::CreateNotification(
     return false;
   }
 
-#if !BUILDFLAG(IS_CHROMEOS)
-  if (options->priority &&
-      *options->priority < message_center::DEFAULT_PRIORITY) {
-    *error = kLowPriorityDeprecatedOnPlatform;
+  if (!ValidatePriority(options->priority, error)) {
     return false;
   }
-#endif
 
   NotificationBitmapSizes bitmap_sizes = GetNotificationBitmapSizes();
 
@@ -387,13 +412,9 @@ bool NotificationsApiFunction::UpdateNotification(
     api::notifications::NotificationOptions* options,
     message_center::Notification* notification,
     std::string* error) {
-#if !BUILDFLAG(IS_CHROMEOS)
-  if (options->priority &&
-      *options->priority < message_center::DEFAULT_PRIORITY) {
-    *error = kLowPriorityDeprecatedOnPlatform;
+  if (!ValidatePriority(options->priority, error)) {
     return false;
   }
-#endif
 
   NotificationBitmapSizes bitmap_sizes = GetNotificationBitmapSizes();
   const float image_scale = ui::GetScaleForMaxSupportedResourceScaleFactor();
@@ -608,8 +629,7 @@ NotificationsCreateFunction::RunNotificationsApi() {
   // TODO(dewittj): Add more human-readable error strings if this fails.
   std::string error;
   if (!CreateNotification(notification_id, &params_->options, &error)) {
-    return RespondNow(ErrorWithArgumentsDoNotUse(
-        api::notifications::Create::Results::Create(notification_id), error));
+    return RespondNow(Error(std::move(error)));
   }
 
   return RespondNow(WithArguments(notification_id));
@@ -638,15 +658,13 @@ NotificationsUpdateFunction::RunNotificationsApi() {
   message_center::Notification notification = *matched_notification;
 
   // If we have trouble updating the notification (could be improper use of API
-  // or some other reason), mark the function as failed, calling the callback
-  // with false.
+  // or some other reason), mark the function as failed.
   // TODO(dewittj): Add more human-readable error strings if this fails.
   std::string error;
   bool could_update_notification = UpdateNotification(
       params_->notification_id, &params_->options, &notification, &error);
   if (!could_update_notification) {
-    return RespondNow(ErrorWithArgumentsDoNotUse(
-        api::notifications::Update::Results::Create(false), error));
+    return RespondNow(Error(std::move(error)));
   }
 
   // No trouble, created the notification, send true to the callback and

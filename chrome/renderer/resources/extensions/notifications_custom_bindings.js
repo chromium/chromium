@@ -104,6 +104,22 @@ function replaceNotificationOptionURLs(notification_details, callback) {
   });
 }
 
+// Returns a callback for the request sent to the browser. An error from the
+// browser is re-emitted through |failure_callback| so that it reaches the
+// caller as a rejected promise, or as |lastError| for a callback.
+function createResponseCallback(success_callback, failure_callback) {
+  return function(result) {
+    if (bindingUtil.hasLastError()) {
+      const error = bindingUtil.getLastErrorMessage();
+      // Clear the error so that this instance isn't reported as unchecked.
+      bindingUtil.clearLastError();
+      failure_callback(error);
+      return;
+    }
+    success_callback(result);
+  };
+}
+
 function generateHandler(name) {
   return function(
       id, notification_details, success_callback, failure_callback) {
@@ -116,7 +132,13 @@ function generateHandler(name) {
     replaceNotificationOptionURLs(notification_details_copy, function(success) {
       if (success) {
         bindingUtil.sendRequest(
-            name, [id, notification_details_copy, success_callback], undefined);
+            name,
+            [
+              id,
+              notification_details_copy,
+              createResponseCallback(success_callback, failure_callback),
+            ],
+            undefined);
         return;
       }
       failure_callback('Unable to download all specified images.');

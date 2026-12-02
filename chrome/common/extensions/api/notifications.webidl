@@ -89,7 +89,9 @@ dictionary NotificationOptions {
   // Priority ranges from -2 to 2. -2 is lowest priority. 2 is highest. Zero is
   // default.  On platforms that don't support a notification center (Windows,
   // Linux & Mac), -2 and -1 result in an error as notifications with those
-  // priorities will not be shown at all.
+  // priorities will not be shown at all. On all platforms, values outside of
+  // -2 to 2 result in an error. The priority is otherwise ignored on Windows
+  // and Mac.
   long priority;
 
   // A timestamp associated with the notification, in milliseconds past the

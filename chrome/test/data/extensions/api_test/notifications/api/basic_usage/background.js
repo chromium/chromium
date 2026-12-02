@@ -391,6 +391,39 @@ function testProgress() {
       .then(fail, succeed);
 }
 
+// Regression test for crbug.com/451090965: priorities outside of the documented
+// [-2, 2] range are rejected instead of being passed on to the notification
+// system.
+async function testPriorityOutOfRange() {
+  const error = 'The priority value should range from -2 to 2';
+  const id = 'priority';
+
+  for (const priority of [3, -3]) {
+    await chrome.test.assertPromiseRejects(
+        notifications.create(id, {...basicNotificationOptions, priority}),
+        `Error: ${error}`);
+  }
+  chrome.test.assertEq([], await getAll());
+
+  // The highest supported priority is accepted. Updating an existing
+  // notification is subject to the same range check.
+  await notifications.create(id, {...basicNotificationOptions, priority: 2});
+  await chrome.test.assertPromiseRejects(
+      notifications.update(id, {priority: 3}), `Error: ${error}`);
+
+  // Callers that pass a callback get the error through runtime.lastError.
+  await new Promise((resolve) => {
+    notifications.update(id, {priority: -3}, (wasUpdated) => {
+      chrome.test.assertLastError(error);
+      chrome.test.assertEq(undefined, wasUpdated);
+      resolve();
+    });
+  });
+
+  await clearAll();
+  chrome.test.succeed();
+}
+
 function testLargeImage() {
   const testName = 'testLargeImage';
   console.info(`Starting ${testName}`);
@@ -437,6 +470,7 @@ chrome.test.runTests([
   testListItem,
   testGetAll,
   testProgress,
+  testPriorityOutOfRange,
   testLargeImage,
   testOptionalParameters,
 ]);
