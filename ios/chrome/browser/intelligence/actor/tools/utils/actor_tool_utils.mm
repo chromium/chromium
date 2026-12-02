@@ -8,6 +8,10 @@
 
 #import "base/notreached.h"
 #import "components/optimization_guide/proto/features/actions_data.pb.h"
+#import "ios/web/public/js_messaging/content_world.h"
+#import "ios/web/public/js_messaging/web_frame.h"
+#import "ios/web/public/js_messaging/web_frames_manager.h"
+#import "ios/web/public/web_state.h"
 
 namespace actor {
 
@@ -88,6 +92,26 @@ std::optional<std::string> ActorActionCaseToToolName(Action::ActionCase tool) {
     default:
       return std::nullopt;
   }
+}
+
+web::WebFramesManager* FindFramesManagerForFrame(web::WebState* web_state,
+                                                 web::WebFrame* target_frame) {
+  if (!web_state || !target_frame) {
+    return nullptr;
+  }
+  const std::string frame_id = target_frame->GetFrameId();
+  web::WebFramesManager* isolated_manager =
+      web_state->GetWebFramesManager(web::ContentWorld::kIsolatedWorld);
+  if (isolated_manager &&
+      isolated_manager->GetFrameWithId(frame_id) == target_frame) {
+    return isolated_manager;
+  }
+  web::WebFramesManager* page_manager =
+      web_state->GetPageWorldWebFramesManager();
+  if (page_manager && page_manager->GetFrameWithId(frame_id) == target_frame) {
+    return page_manager;
+  }
+  return nullptr;
 }
 
 }  // namespace actor

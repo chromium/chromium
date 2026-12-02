@@ -135,8 +135,8 @@ void OnDevicePageClassificationService::ClassifyWebState(
   classification->request_id = request_id;
 
   if (IsPageStabilityEnabled()) {
-    auto stability_monitor =
-        std::make_unique<actor::PageStabilityMonitor>(main_frame->AsWeakPtr());
+    auto stability_monitor = std::make_unique<actor::PageStabilityMonitor>(
+        main_frame->AsWeakPtr(), web_state);
     auto* monitor_ptr = stability_monitor.get();
     classification->stability_monitor = std::move(stability_monitor);
     active_classifications_[web_state->GetUniqueIdentifier()] =

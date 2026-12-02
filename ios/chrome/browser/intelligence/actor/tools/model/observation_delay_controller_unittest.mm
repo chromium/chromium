@@ -636,4 +636,82 @@ TEST_F(ObservationDelayControllerTest, ResumeAllowsNormalCompletionAfterPause) {
           ObservationDelayController::State::kDone));
 }
 
+// Tests that when `WebState` is already loading when `Wait()` is called (e.g.
+// after restarting on `kPageNavigated`, or when a click started a navigation
+// before `Wait()`), `ObservationDelayController` skips `PageStabilityMonitor`
+// on the old frame and goes straight to `kWaitForLoadCompletion`.
+TEST_F(ObservationDelayControllerTest,
+       Wait_WhileLoading_SkipsPageStabilityOnOldFrame) {
+  std::unique_ptr<web::FakeWebFrame> old_main_frame =
+      CreateFakeFrameWithBrowserState(/*is_main=*/true);
+  web::FakeWebState fake_web_state;
+  fake_web_state.SetLoading(true);
+
+  base::test::TestFuture<ObservationDelayController::Result> future;
+  controller_->Wait(/*web_state=*/fake_web_state.GetWeakPtr(),
+                    /*web_frame=*/old_main_frame->AsWeakPtr(),
+                    future.GetCallback());
+
+  WaitForState(ObservationDelayController::State::kWaitForLoadCompletion);
+  ASSERT_FALSE(future.IsReady());
+
+  // Finishing load completes observation promptly without ever hitting the 4s
+  // page stability timeout on the old frame.
+  TriggerDidStopLoading(&fake_web_state);
+  EXPECT_EQ(future.Get(), ObservationDelayController::Result::kOk);
+  EXPECT_THAT(
+      controller_->StateHistoryForTesting(),
+      testing::ElementsAre(
+          ObservationDelayController::State::kInitial,
+          ObservationDelayController::State::kWaitForPageStability,
+          ObservationDelayController::State::kWaitForLoadCompletion,
+          ObservationDelayController::State::kDelayForLcp,
+          ObservationDelayController::State::kWaitForAutofillPredictions,
+          ObservationDelayController::State::kDone));
+}
+
+// Tests that if a cross-document navigation commits while
+// `PageStabilityMonitor` is monitoring a frame (e.g. when
+// `DidStartNavigation()` was ignored), the monitor exits immediately and
+// advances to `kWaitForLoadCompletion` instead of waiting for the 4s page
+// stability timeout.
+TEST_F(ObservationDelayControllerTest,
+       CommittedNavigationDuringPageStability_ExitsWithoutTimeout) {
+  std::unique_ptr<web::FakeWebFrame> fake_main_frame =
+      CreateFakeFrameWithBrowserState(/*is_main=*/true);
+  web::FakeWebState fake_web_state;
+
+  base::test::TestFuture<ObservationDelayController::Result> future;
+  controller_->Wait(/*web_state=*/fake_web_state.GetWeakPtr(),
+                    /*web_frame=*/fake_main_frame->AsWeakPtr(),
+                    future.GetCallback());
+
+  WaitForState(ObservationDelayController::State::kWaitForPageStability);
+  ASSERT_FALSE(future.IsReady());
+
+  // Flush the 0ms start delay so PageStabilityMonitor is in kStartMonitoring.
+  task_environment_.FastForwardBy(base::Milliseconds(10));
+  ASSERT_FALSE(future.IsReady());
+
+  web::FakeNavigationContext context;
+  context.SetIsSameDocument(false);
+  context.SetHasCommitted(true);
+  fake_web_state.OnNavigationFinished(&context);
+
+  // Should transition immediately to kWaitForLoadCompletion and then
+  // kDelayForLcp without waiting for the 4s PageStabilityMonitor timeout.
+  WaitForState(ObservationDelayController::State::kDelayForLcp);
+  TriggerOnLcpDelayFinished();
+  EXPECT_EQ(future.Get(), ObservationDelayController::Result::kOk);
+  EXPECT_THAT(
+      controller_->StateHistoryForTesting(),
+      testing::ElementsAre(
+          ObservationDelayController::State::kInitial,
+          ObservationDelayController::State::kWaitForPageStability,
+          ObservationDelayController::State::kWaitForLoadCompletion,
+          ObservationDelayController::State::kDelayForLcp,
+          ObservationDelayController::State::kWaitForAutofillPredictions,
+          ObservationDelayController::State::kDone));
+}
+
 }  // namespace actor

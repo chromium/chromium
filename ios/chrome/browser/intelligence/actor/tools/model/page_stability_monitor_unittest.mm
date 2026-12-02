@@ -20,7 +20,11 @@
 #import "ios/chrome/browser/intelligence/actor/tools/model/ios_page_stability_monitor_delegate.h"
 #import "ios/chrome/browser/intelligence/actor/util/actor_test_utils.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
+#import "ios/web/public/js_messaging/content_world.h"
+#import "ios/web/public/test/fakes/fake_navigation_context.h"
 #import "ios/web/public/test/fakes/fake_web_frame.h"
+#import "ios/web/public/test/fakes/fake_web_frames_manager.h"
+#import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/gmock/include/gmock/gmock-matchers.h"
 #import "testing/gtest/include/gtest/gtest.h"
@@ -106,7 +110,7 @@ class PageStabilityMonitorTest : public PlatformTest {
     auto delegate = std::make_unique<TestPageStabilityMonitorDelegate>();
     TestPageStabilityMonitorDelegate* test_delegate = delegate.get();
     PageStabilityMonitor monitor(fake_main_frame->AsWeakPtr(),
-                                 std::move(delegate));
+                                 std::move(delegate), /*web_state=*/nullptr);
 
     base::test::TestFuture<void> future;
     monitor.NotifyWhenStable(base::TimeDelta(), future.GetCallback());
@@ -141,7 +145,8 @@ class PageStabilityMonitorTest : public PlatformTest {
         TaskId::FromUnsafeValue(123), journal.GetWeakPtr());
     TestPageStabilityMonitorDelegate* test_delegate = delegate.get();
     std::optional<PageStabilityMonitor> monitor;
-    monitor.emplace(fake_main_frame->AsWeakPtr(), std::move(delegate));
+    monitor.emplace(fake_main_frame->AsWeakPtr(), std::move(delegate),
+                    /*web_state=*/nullptr);
 
     switch (active_state) {
       case PageStabilityMonitor::State::kMonitorStartDelay:
@@ -224,7 +229,8 @@ TEST_F(PageStabilityMonitorTest, NotifyWhenStable_FrameWentAway) {
     weak_frame = fake_main_frame->AsWeakPtr();
   }  // fake_main_frame destroyed here.
 
-  PageStabilityMonitor monitor(weak_frame, CreateFakeDelegate());
+  PageStabilityMonitor monitor(weak_frame, CreateFakeDelegate(),
+                               /*web_state=*/nullptr);
   monitor.NotifyWhenStable(base::TimeDelta(), future.GetCallback());
 
   EXPECT_TRUE(future.Wait());
@@ -246,7 +252,7 @@ TEST_F(PageStabilityMonitorTest, NotifyWhenStable_NoObservationDelay) {
   auto fake_main_frame = web::FakeWebFrame::CreateMainWebFrame();
 
   PageStabilityMonitor monitor(fake_main_frame->AsWeakPtr(),
-                               CreateFakeDelegate());
+                               CreateFakeDelegate(), /*web_state=*/nullptr);
 
   base::test::TestFuture<void> future;
   monitor.NotifyWhenStable(base::TimeDelta(), future.GetCallback());
@@ -279,7 +285,7 @@ TEST_F(PageStabilityMonitorTest, NotifyWhenStable_NoObservationDelay) {
 TEST_F(PageStabilityMonitorTest, NotifyWhenStable_ObservesAfterDelay) {
   auto fake_main_frame = web::FakeWebFrame::CreateMainWebFrame();
   PageStabilityMonitor monitor(fake_main_frame->AsWeakPtr(),
-                               CreateFakeDelegate());
+                               CreateFakeDelegate(), /*web_state=*/nullptr);
 
   base::test::TestFuture<void> future;
   const base::TimeDelta observation_delay = base::Seconds(1);
@@ -320,7 +326,7 @@ TEST_F(PageStabilityMonitorTest, NotifyWhenStable_TimesOut) {
   base::HistogramTester histogram_tester;
   auto fake_main_frame = web::FakeWebFrame::CreateMainWebFrame();
   PageStabilityMonitor monitor(fake_main_frame->AsWeakPtr(),
-                               CreateFakeDelegate());
+                               CreateFakeDelegate(), /*web_state=*/nullptr);
 
   base::test::TestFuture<void> future;
   monitor.NotifyWhenStable(base::TimeDelta(), future.GetCallback());
@@ -446,7 +452,7 @@ TEST_F(PageStabilityMonitorTest,
   std::unique_ptr<web::FakeWebFrame> fake_main_frame =
       web::FakeWebFrame::CreateMainWebFrame();
   PageStabilityMonitor monitor(fake_main_frame->AsWeakPtr(),
-                               CreateFakeDelegate());
+                               CreateFakeDelegate(), /*web_state=*/nullptr);
 
   base::test::TestFuture<void> future;
   monitor.NotifyWhenStable(base::TimeDelta(), future.GetCallback());
@@ -500,7 +506,7 @@ TEST_F(PageStabilityMonitorTest,
   std::unique_ptr<web::FakeWebFrame> fake_main_frame =
       web::FakeWebFrame::CreateMainWebFrame();
   PageStabilityMonitor monitor(fake_main_frame->AsWeakPtr(),
-                               CreateFakeDelegate());
+                               CreateFakeDelegate(), /*web_state=*/nullptr);
 
   base::test::TestFuture<void> future;
   monitor.NotifyWhenStable(kObservationDelay, future.GetCallback());
@@ -544,7 +550,8 @@ TEST_F(PageStabilityMonitorTest,
   std::unique_ptr<web::FakeWebFrame> fake_main_frame =
       web::FakeWebFrame::CreateMainWebFrame();
   std::optional<PageStabilityMonitor> monitor;
-  monitor.emplace(fake_main_frame->AsWeakPtr(), CreateFakeDelegate());
+  monitor.emplace(fake_main_frame->AsWeakPtr(), CreateFakeDelegate(),
+                  /*web_state=*/nullptr);
 
   base::test::TestFuture<void> future;
   monitor->NotifyWhenStable(base::TimeDelta(), future.GetCallback());
@@ -564,6 +571,145 @@ TEST_F(PageStabilityMonitorTest,
   histogram_tester.ExpectUniqueTimeSample(
       kIOSActorPageStabilityTotalTimeToWebFrameGoingAwayMetricName,
       kElapsedDuration, 1);
+}
+
+// Tests that a committed cross-document navigation exits monitoring immediately
+// with `kRenderFrameGoingAway` instead of waiting for the stability timeout.
+TEST_F(PageStabilityMonitorTest,
+       DidFinishNavigation_CrossDocumentCommitted_ExitsImmediately) {
+  base::HistogramTester histogram_tester;
+  web::FakeWebState fake_web_state;
+  std::unique_ptr<web::FakeWebFrame> fake_main_frame =
+      web::FakeWebFrame::CreateMainWebFrame();
+  auto delegate = std::make_unique<TestPageStabilityMonitorDelegate>();
+  TestPageStabilityMonitorDelegate* test_delegate = delegate.get();
+  PageStabilityMonitor monitor(fake_main_frame->AsWeakPtr(),
+                               std::move(delegate), &fake_web_state);
+
+  base::test::TestFuture<void> future;
+  monitor.NotifyWhenStable(base::TimeDelta(), future.GetCallback());
+  test_delegate->WaitForState(PageStabilityMonitor::State::kStartMonitoring);
+  task_environment_.FastForwardBy(kElapsedDuration);
+  ASSERT_FALSE(future.IsReady());
+
+  web::FakeNavigationContext context;
+  context.SetIsSameDocument(false);
+  context.SetHasCommitted(true);
+  fake_web_state.OnNavigationFinished(&context);
+
+  EXPECT_TRUE(future.IsReady());
+  EXPECT_EQ(GetFinalResult(monitor).code(),
+            mojom::ActionResultCode::kFrameWentAway);
+  EXPECT_THAT(
+      monitor.StateHistoryForTesting(),
+      testing::ElementsAre(PageStabilityMonitor::State::kInitial,
+                           PageStabilityMonitor::State::kMonitorStartDelay,
+                           PageStabilityMonitor::State::kStartMonitoring,
+                           PageStabilityMonitor::State::kRenderFrameGoingAway,
+                           PageStabilityMonitor::State::kInvokeCallback,
+                           PageStabilityMonitor::State::kDone));
+  histogram_tester.ExpectUniqueSample(
+      kIOSActorPageStabilityOutcomeMetricName,
+      static_cast<base::HistogramBase::Sample32>(
+          PageStabilityOutcome::kWebFrameGoingAway),
+      1);
+  histogram_tester.ExpectUniqueTimeSample(
+      kIOSActorPageStabilityTotalTimeToWebFrameGoingAwayMetricName,
+      kElapsedDuration, 1);
+}
+
+// Tests that same-document and uncommitted navigations do not abort
+// `PageStabilityMonitor`.
+TEST_F(PageStabilityMonitorTest,
+       DidFinishNavigation_SameDocumentAndUncommitted_ContinuesMonitoring) {
+  web::FakeWebState fake_web_state;
+  std::unique_ptr<web::FakeWebFrame> fake_main_frame =
+      web::FakeWebFrame::CreateMainWebFrame();
+  auto delegate = std::make_unique<TestPageStabilityMonitorDelegate>();
+  TestPageStabilityMonitorDelegate* test_delegate = delegate.get();
+  PageStabilityMonitor monitor(fake_main_frame->AsWeakPtr(),
+                               std::move(delegate), &fake_web_state);
+
+  base::test::TestFuture<void> future;
+  monitor.NotifyWhenStable(base::TimeDelta(), future.GetCallback());
+  test_delegate->WaitForState(PageStabilityMonitor::State::kStartMonitoring);
+
+  web::FakeNavigationContext same_doc_context;
+  same_doc_context.SetIsSameDocument(true);
+  same_doc_context.SetHasCommitted(true);
+  fake_web_state.OnNavigationFinished(&same_doc_context);
+  EXPECT_FALSE(future.IsReady());
+  EXPECT_EQ(monitor.StateHistoryForTesting().back(),
+            PageStabilityMonitor::State::kStartMonitoring);
+
+  web::FakeNavigationContext uncommitted_context;
+  uncommitted_context.SetIsSameDocument(false);
+  uncommitted_context.SetHasCommitted(false);
+  fake_web_state.OnNavigationFinished(&uncommitted_context);
+  EXPECT_FALSE(future.IsReady());
+  EXPECT_EQ(monitor.StateHistoryForTesting().back(),
+            PageStabilityMonitor::State::kStartMonitoring);
+}
+
+// Tests that removing the target frame from its `WebFramesManager` exits
+// monitoring immediately with `kRenderFrameGoingAway`.
+TEST_F(PageStabilityMonitorTest, WebFrameBecameUnavailable_ExitsImmediately) {
+  web::FakeWebState fake_web_state;
+  auto frames_manager = std::make_unique<web::FakeWebFramesManager>();
+  web::FakeWebFramesManager* frames_manager_ptr = frames_manager.get();
+  std::unique_ptr<web::FakeWebFrame> fake_frame =
+      web::FakeWebFrame::CreateChildWebFrame();
+  const std::string frame_id = fake_frame->GetFrameId();
+  base::WeakPtr<web::WebFrame> weak_frame = fake_frame->AsWeakPtr();
+  frames_manager_ptr->AddWebFrame(std::move(fake_frame));
+  fake_web_state.SetWebFramesManager(web::ContentWorld::kIsolatedWorld,
+                                     std::move(frames_manager));
+
+  auto delegate = std::make_unique<TestPageStabilityMonitorDelegate>();
+  TestPageStabilityMonitorDelegate* test_delegate = delegate.get();
+  PageStabilityMonitor monitor(weak_frame, std::move(delegate),
+                               &fake_web_state);
+
+  base::test::TestFuture<void> future;
+  monitor.NotifyWhenStable(base::TimeDelta(), future.GetCallback());
+  test_delegate->WaitForState(PageStabilityMonitor::State::kStartMonitoring);
+  ASSERT_FALSE(future.IsReady());
+
+  frames_manager_ptr->RemoveWebFrame(frame_id);
+
+  EXPECT_TRUE(future.IsReady());
+  EXPECT_EQ(GetFinalResult(monitor).code(),
+            mojom::ActionResultCode::kFrameWentAway);
+  EXPECT_THAT(
+      monitor.StateHistoryForTesting(),
+      testing::ElementsAre(PageStabilityMonitor::State::kInitial,
+                           PageStabilityMonitor::State::kMonitorStartDelay,
+                           PageStabilityMonitor::State::kStartMonitoring,
+                           PageStabilityMonitor::State::kRenderFrameGoingAway,
+                           PageStabilityMonitor::State::kInvokeCallback,
+                           PageStabilityMonitor::State::kDone));
+}
+
+// Tests that destroying the `WebState` exits monitoring immediately.
+TEST_F(PageStabilityMonitorTest, WebStateDestroyed_ExitsImmediately) {
+  auto fake_web_state = std::make_unique<web::FakeWebState>();
+  std::unique_ptr<web::FakeWebFrame> fake_main_frame =
+      web::FakeWebFrame::CreateMainWebFrame();
+  auto delegate = std::make_unique<TestPageStabilityMonitorDelegate>();
+  TestPageStabilityMonitorDelegate* test_delegate = delegate.get();
+  PageStabilityMonitor monitor(fake_main_frame->AsWeakPtr(),
+                               std::move(delegate), fake_web_state.get());
+
+  base::test::TestFuture<void> future;
+  monitor.NotifyWhenStable(base::TimeDelta(), future.GetCallback());
+  test_delegate->WaitForState(PageStabilityMonitor::State::kStartMonitoring);
+  ASSERT_FALSE(future.IsReady());
+
+  fake_web_state.reset();
+
+  EXPECT_TRUE(future.IsReady());
+  EXPECT_EQ(GetFinalResult(monitor).code(),
+            mojom::ActionResultCode::kFrameWentAway);
 }
 
 }  // namespace actor

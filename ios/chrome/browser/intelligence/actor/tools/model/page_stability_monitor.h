@@ -9,13 +9,18 @@
 
 #import "base/functional/callback.h"
 #import "base/memory/weak_ptr.h"
+#import "base/scoped_observation.h"
 #import "base/timer/timer.h"
 #import "base/types/expected.h"
 #import "components/page_content_annotations/core/page_stability_state.h"
 #import "ios/chrome/browser/intelligence/actor/tools/public/actor_tool_types.h"
+#import "ios/web/public/js_messaging/web_frames_manager.h"
+#import "ios/web/public/web_state_observer.h"
 
 namespace web {
+class NavigationContext;
 class WebFrame;
+class WebState;
 }  // namespace web
 
 namespace actor {
@@ -26,17 +31,20 @@ class IOSPageStabilityMonitorDelegate;
 //
 // Mostly mirrored from the class used by the Desktop actor:
 // https://source.chromium.org/chromium/chromium/src/+/main:components/page_content_annotations/content/renderer/page_stability_monitor.h;l=32;drc=924b5bcf53a392fa97f0d517c0d8df67d2cffb1f
-class PageStabilityMonitor {
+class PageStabilityMonitor : public web::WebStateObserver,
+                             public web::WebFramesManager::Observer {
  public:
   using PageStabilityState = ::page_content_annotations::PageStabilityState;
   using State = PageStabilityState;
   using NotifyWhenStableCallback = base::OnceCallback<void()>;
 
-  explicit PageStabilityMonitor(base::WeakPtr<web::WebFrame> target_frame);
+  PageStabilityMonitor(base::WeakPtr<web::WebFrame> target_frame,
+                       web::WebState* web_state);
   PageStabilityMonitor(
       base::WeakPtr<web::WebFrame> target_frame,
-      std::unique_ptr<IOSPageStabilityMonitorDelegate> delegate);
-  ~PageStabilityMonitor();
+      std::unique_ptr<IOSPageStabilityMonitorDelegate> delegate,
+      web::WebState* web_state);
+  ~PageStabilityMonitor() override;
 
   // Invokes the given callback when the page is deemed stable enough for an
   // observation to take place or when the document is no longer active.
@@ -52,6 +60,15 @@ class PageStabilityMonitor {
 
  private:
   friend class PageStabilityMonitorTest;
+
+  // web::WebStateObserver:
+  void DidFinishNavigation(web::WebState* web_state,
+                           web::NavigationContext* navigation_context) override;
+  void WebStateDestroyed(web::WebState* web_state) override;
+
+  // web::WebFramesManager::Observer:
+  void WebFrameBecameUnavailable(web::WebFramesManager* web_frames_manager,
+                                 const std::string& frame_id) override;
 
   // Synchronously moves to the given state.
   void MoveToState(PageStabilityState new_state);
@@ -77,6 +94,7 @@ class PageStabilityMonitor {
   void Teardown();
 
   base::WeakPtr<web::WebFrame> target_frame_;
+  bool web_frame_did_go_away_ = false;
   PageStabilityState state_ = PageStabilityState::kInitial;
 
   NotifyWhenStableCallback is_stable_callback_;
@@ -99,6 +117,12 @@ class PageStabilityMonitor {
   std::vector<State> state_history_ = {State::kInitial};
 
   std::unique_ptr<IOSPageStabilityMonitorDelegate> delegate_;
+
+  base::ScopedObservation<web::WebState, web::WebStateObserver>
+      web_state_observation_{this};
+  base::ScopedObservation<web::WebFramesManager,
+                          web::WebFramesManager::Observer>
+      web_frames_manager_observation_{this};
 
   base::WeakPtrFactory<PageStabilityMonitor> weak_ptr_factory_{this};
 };

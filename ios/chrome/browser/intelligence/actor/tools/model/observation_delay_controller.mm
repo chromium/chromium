@@ -68,13 +68,19 @@ void ObservationDelayController::Wait(base::WeakPtr<web::WebState> web_state,
   }
   web_state_ = web_state;
   web_state_observation_.Observe(web_state.get());
-  if (web_frame) {
-    web_frame_ = web_frame;
-    page_stability_monitor_ = std::make_unique<PageStabilityMonitor>(
-        web_frame,
-        std::make_unique<IOSPageStabilityMonitorDelegate>(task_id_, journal_));
-  } else {
-    UpdateTargetFrameIfNeeded();
+  // If a navigation is already loading (e.g. after restarting on
+  // `kPageNavigated`, or a navigation started during tool execution), skip
+  // page stability on the old frame and wait for load completion instead.
+  if (!web_state_->IsLoading()) {
+    if (web_frame) {
+      web_frame_ = web_frame;
+      page_stability_monitor_ = std::make_unique<PageStabilityMonitor>(
+          web_frame,
+          std::make_unique<IOSPageStabilityMonitorDelegate>(task_id_, journal_),
+          web_state_.get());
+    } else {
+      UpdateTargetFrameIfNeeded();
+    }
   }
   ready_callback_ = std::move(callback);
   metrics_ = std::make_unique<ObservationDelayMetrics>();
@@ -141,8 +147,9 @@ void ObservationDelayController::UpdateTargetFrameIfNeeded() {
         (state_ == State::kInitial || state_ == State::kWaitForPageStability) &&
         !page_stability_monitor_) {
       page_stability_monitor_ = std::make_unique<PageStabilityMonitor>(
-          web_frame_, std::make_unique<IOSPageStabilityMonitorDelegate>(
-                          task_id_, journal_));
+          web_frame_,
+          std::make_unique<IOSPageStabilityMonitorDelegate>(task_id_, journal_),
+          web_state_.get());
     }
   }
 }
