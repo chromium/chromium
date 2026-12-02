@@ -1069,7 +1069,9 @@ bool Textfield::CanDrop(const OSExchangeData& data) {
 }
 
 int Textfield::OnDragUpdated(const ui::DropTargetEvent& event) {
-  CHECK(CanDrop(event.data()), base::NotFatalUntil::M163);
+  // TODO(crbug.com/592035859): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(CanDrop(event.data()));
   gfx::RenderText* render_text = GetRenderText();
   const gfx::Range& selection = render_text->selection();
   drop_cursor_position_ = render_text->FindCursorPosition(event.location());
