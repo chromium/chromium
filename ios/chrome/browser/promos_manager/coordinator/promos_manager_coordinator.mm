@@ -564,6 +564,7 @@
   [self dismissViewControllers];
 }
 
+// LINT.IfChange(PromosManagerRegisteredPromos)
 - (void)registerStandardPromoDisplayHandlerPromos {
   // App Store rating promo handler.
   if (IsAppStoreRatingEnabled()) {
@@ -707,6 +708,9 @@
   [self registerBanneredPromoViewProviderPromos];
   [self registerStandardPromoAlertProviderPromos];
 }
+// LINT.ThenChange(
+//   /ios/chrome/browser/catalogs/ui/promos_manager_catalog_view_controller.mm:PromosManagerRegisteredPromos
+// )
 
 - (PromoConfigsSet)promoConfigs {
   PromoConfigsSet result;

@@ -49,6 +49,7 @@ typedef NS_ENUM(NSInteger, SettingsItemType) {
   SettingsItemTypeViewControllerCatalog,
   SettingsItemTypeViewCatalog,
   SettingsItemTypeLottieCatalog,
+  SettingsItemTypePromosManagerCatalog,
   SettingsItemTypeArticlesForYou,
   SettingsItemTypeManagedArticlesForYou,
   SettingsItemTypeSafetyCheck,

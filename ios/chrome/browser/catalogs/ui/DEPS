@@ -17,3 +17,29 @@ include_rules = [
   "+ios/chrome/browser/signin/model",
   # keep-sorted end
 ]
+
+specific_include_rules = {
+  "promo_catalog_view_controller\\.mm": [
+    # keep-sorted start
+    "+ios/chrome/browser/default_browser/promo/ui/default_browser_instructions_view_controller.h",
+    "+ios/chrome/browser/promos_manager/coordinator",
+    # keep-sorted end
+  ],
+  "promos_manager_catalog_view_controller\\.mm": [
+    # keep-sorted start
+    "+ios/chrome/browser/authentication/fullscreen_signin_screen/ui/fullscreen_signin_screen_view_controller.h",
+    "+ios/chrome/browser/authentication/ui_bundled/signin/signin_context_style.h",
+    "+ios/chrome/browser/credential_provider_promo/ui_bundled",
+    "+ios/chrome/browser/default_browser/promo/post_default_abandonment/ui/post_default_abandonment_promo_provider.h",
+    "+ios/chrome/browser/default_browser/promo/post_restore/coordinator/post_restore_default_browser_promo_provider.h",
+    "+ios/chrome/browser/default_browser/promo/tailored/ui",
+    "+ios/chrome/browser/home_customization/ui",
+    "+ios/chrome/browser/home_customization/utils/home_customization_constants.h",
+    "+ios/chrome/browser/level_up/ui/level_up_promo_view_controller.h",
+    "+ios/chrome/browser/post_restore_signin/ui_bundled/post_restore_signin_provider.h",
+    "+ios/chrome/browser/promos_manager/model",
+    "+ios/chrome/browser/safari_data_import/ui/safari_data_import_entry_point_view_controller.h",
+    "+ios/chrome/browser/whats_new/ui",
+    # keep-sorted end
+  ],
+}

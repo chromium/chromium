@@ -31,6 +31,7 @@
 #import "ios/chrome/test/earl_grey/chrome_earl_grey_ui.h"
 #import "ios/chrome/test/earl_grey/chrome_matchers.h"
 #import "ios/chrome/test/earl_grey/chrome_test_case.h"
+#import "ios/chrome/test/earl_grey/scoped_disable_timer_tracking.h"
 #import "ios/testing/earl_grey/earl_grey_test.h"
 #import "net/test/embedded_test_server/embedded_test_server.h"
 #import "ui/base/l10n/l10n_util.h"
@@ -63,6 +64,9 @@ enum MetricsServiceType {
 // Timeout for waiting on preference updates to propagate.
 constexpr base::TimeDelta kWaitForPrefUpdateTimeout = base::Seconds(5);
 
+// Step displacement when scrolling down the Settings menu during a search.
+constexpr CGFloat kSettingsMenuScrollDisplacement = 150;
+
 // Matcher for the Clear Browsing Data cell on the Privacy screen.
 id<GREYMatcher> ClearBrowsingDataCell() {
   return ButtonWithAccessibilityLabelId(IDS_IOS_CLEAR_BROWSING_DATA_TITLE);
@@ -71,6 +75,24 @@ id<GREYMatcher> ClearBrowsingDataCell() {
 // Matcher for the `Safari Import` button in the Settings menu.
 id<GREYMatcher> SafariImportButton() {
   return ButtonWithAccessibilityLabelId(IDS_IOS_SETTINGS_SAFARI_IMPORT_TITLE);
+}
+
+// Searches the Settings menu step by step for the `Safari Import` button and
+// asserts that the resulting interaction matches `matcher`.
+void AssertSafariImportButtonInSettingsMenu(id<GREYMatcher> matcher) {
+  // Search step by step rather than scrolling straight to the bottom edge:
+  // whether the row stays in the viewport at the bottom depends on how many
+  // rows (such as debug catalog entries) appear below it. Timer tracking is
+  // disabled as in `-[ChromeEarlGreyUI tapSettingsMenuButton:]` because cell
+  // reuse on iPad schedules timers that otherwise stall the search.
+  ScopedDisableTimerTracking disabler;
+  [[[EarlGrey
+      selectElementWithMatcher:grey_allOf(SafariImportButton(),
+                                          grey_sufficientlyVisible(), nil)]
+         usingSearchAction:grey_scrollInDirection(
+                               kGREYDirectionDown,
+                               kSettingsMenuScrollDisplacement)
+      onElementWithMatcher:SettingsCollectionView()] assertWithMatcher:matcher];
 }
 
 }  // namespace
@@ -396,12 +418,7 @@ id<GREYMatcher> SafariImportButton() {
     MergePolicy(true, "SavingBrowserHistoryDisabled");
 
     [ChromeEarlGreyUI openSettingsMenu];
-
-    [[EarlGrey selectElementWithMatcher:SettingsCollectionView()]
-        performAction:grey_scrollToContentEdge(kGREYContentEdgeBottom)];
-
-    [[EarlGrey selectElementWithMatcher:SafariImportButton()]
-        assertWithMatcher:grey_notVisible()];
+    AssertSafariImportButtonInSettingsMenu(grey_nil());
   } else {
     EARL_GREY_TEST_DISABLED(@"This test requires iOS 18.2 or later.");
   }
@@ -417,12 +434,7 @@ id<GREYMatcher> SafariImportButton() {
     MergePolicy(true, "SavingBrowserHistoryDisabled");
 
     [ChromeEarlGreyUI openSettingsMenu];
-
-    [[EarlGrey selectElementWithMatcher:SettingsCollectionView()]
-        performAction:grey_scrollToContentEdge(kGREYContentEdgeBottom)];
-
-    [[EarlGrey selectElementWithMatcher:SafariImportButton()]
-        assertWithMatcher:grey_sufficientlyVisible()];
+    AssertSafariImportButtonInSettingsMenu(grey_notNil());
   } else {
     EARL_GREY_TEST_DISABLED(@"This test requires iOS 18.2 or later.");
   }
