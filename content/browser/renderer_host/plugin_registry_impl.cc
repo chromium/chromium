@@ -4,7 +4,12 @@
 
 #include "content/browser/renderer_host/plugin_registry_impl.h"
 
-#include "base/functional/bind.h"
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "base/containers/flat_set.h"
+#include "base/functional/callback.h"
 #include "content/browser/plugin_service_impl.h"
 #include "content/public/browser/content_browser_client.h"
 #include "content/public/browser/plugin_service_filter.h"
@@ -14,7 +19,7 @@
 
 namespace content {
 
-PluginRegistryImpl::PluginRegistryImpl(int render_process_id)
+PluginRegistryImpl::PluginRegistryImpl(ChildProcessId render_process_id)
     : render_process_id_(render_process_id) {}
 
 PluginRegistryImpl::~PluginRegistryImpl() = default;
@@ -27,7 +32,7 @@ void PluginRegistryImpl::Bind(
 void PluginRegistryImpl::GetPlugins(GetPluginsCallback callback) {
   RenderProcessHost* rph = RenderProcessHost::FromID(render_process_id_);
   if (!rph) {
-    std::move(callback).Run(std::vector<blink::mojom::PluginInfoPtr>());
+    std::move(callback).Run({});
     return;
   }
 

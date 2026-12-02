@@ -294,7 +294,7 @@ void RenderProcessHostImpl::RegisterMojoInterfaces() {
   // Initialization can happen more than once (in the case of a child process
   // crash), but we don't want to lose the plugin registry in this case.
   if (!plugin_registry_) {
-    plugin_registry_ = std::make_unique<PluginRegistryImpl>(GetDeprecatedID());
+    plugin_registry_ = std::make_unique<PluginRegistryImpl>(GetID());
   }
   AddUIThreadInterface(
       registry.get(),

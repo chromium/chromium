@@ -5,6 +5,7 @@
 #ifndef CONTENT_BROWSER_RENDERER_HOST_PLUGIN_REGISTRY_IMPL_H_
 #define CONTENT_BROWSER_RENDERER_HOST_PLUGIN_REGISTRY_IMPL_H_
 
+#include "content/public/common/child_process_id.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/receiver_set.h"
 #include "third_party/blink/public/mojom/plugins/plugin_registry.mojom.h"
@@ -13,7 +14,7 @@ namespace content {
 
 class PluginRegistryImpl : public blink::mojom::PluginRegistry {
  public:
-  explicit PluginRegistryImpl(int render_process_id);
+  explicit PluginRegistryImpl(ChildProcessId render_process_id);
   ~PluginRegistryImpl() override;
 
   void Bind(mojo::PendingReceiver<blink::mojom::PluginRegistry> receiver);
@@ -22,7 +23,7 @@ class PluginRegistryImpl : public blink::mojom::PluginRegistry {
   void GetPlugins(GetPluginsCallback callback) override;
 
  private:
-  const int render_process_id_;
+  const ChildProcessId render_process_id_;
   mojo::ReceiverSet<PluginRegistry> receivers_;
 };
 
