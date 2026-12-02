@@ -454,9 +454,9 @@ class NativeScreenCapturePickerMacTest : public testing::Test {
     }
   }
 
-  // Takes a screenshot of `session_id` and returns it. This advances the mock
-  // time by `kScreenshotFadeOutDelay` and expects the capture to complete
-  // synchronously at that point.
+  // Takes a screenshot of `session_id` and returns it. Advancing mock time by
+  // `kScreenshotFadeOutDelay` covers the initial post-picker fade-out delay;
+  // repeat captures complete before the advance.
   SkBitmap CaptureScreenshotAndWait(DesktopMediaID::Id session_id) {
     if (@available(macOS 14.0, *)) {
       base::test::TestFuture<const SkBitmap&> future;
@@ -914,6 +914,7 @@ TEST_F(NativeScreenCapturePickerMacTest, CaptureScreenshotInvalidSession) {
         999, future.GetCallback());
 
     // Should return immediately with empty bitmap (no task delay).
+    ASSERT_TRUE(future.IsReady());
     const SkBitmap& bitmap = future.Get();
     EXPECT_TRUE(bitmap.drawsNothing());
     EXPECT_FALSE(g_fake_picker.active);
@@ -1504,6 +1505,173 @@ TEST_F(NativeScreenCapturePickerMacTest,
     ASSERT_TRUE(future.IsReady());
     EXPECT_TRUE(future.Get().drawsNothing());
     EXPECT_FALSE(HasSession(session_id));
+  }
+}
+
+TEST_F(NativeScreenCapturePickerMacTest,
+       FirstScreenshotWaitsForFadeOutAndRepeatSkipsDelay) {
+  if (@available(macOS 14.0, *)) {
+    const DesktopMediaID::Id session_id =
+        OpenPickerAndSelect(DesktopMediaID::TYPE_SCREEN);
+    NativeScreenCapturePickerMac* picker_mac =
+        NativeScreenCapturePickerMac::GetInstance();
+    ASSERT_TRUE(
+        picker_mac->RetainSessionForScreenshots(session_id, kTestIdleTimeout));
+    ASSERT_NO_FATAL_FAILURE(SetUpFakeFrame());
+
+    // The first screenshot after picking waits `kScreenshotFadeOutDelay` so the
+    // system picker UI finishes fading out.
+    base::test::TestFuture<const SkBitmap&> first_future;
+    picker_mac->CaptureScreenshot(session_id, first_future.GetCallback());
+    EXPECT_FALSE(first_future.IsReady());
+
+    task_environment_.FastForwardBy(kScreenshotFadeOutDelay -
+                                    base::Milliseconds(1));
+    EXPECT_FALSE(first_future.IsReady());
+
+    task_environment_.FastForwardBy(base::Milliseconds(1));
+    ASSERT_TRUE(first_future.IsReady());
+    EXPECT_FALSE(first_future.Get().drawsNothing());
+    EXPECT_EQ(first_future.Get().width(), kTestFrameWidth);
+    EXPECT_EQ(first_future.Get().height(), kTestFrameHeight);
+
+    // Repeat screenshots on the retained session skip the fade-out delay and
+    // start capturing immediately without advancing the clock.
+    for (int i = 0; i < 2; ++i) {
+      SCOPED_TRACE(i);
+      base::test::TestFuture<const SkBitmap&> repeat_future;
+      picker_mac->CaptureScreenshot(session_id, repeat_future.GetCallback());
+      ASSERT_TRUE(repeat_future.IsReady());
+      EXPECT_FALSE(repeat_future.Get().drawsNothing());
+      EXPECT_EQ(repeat_future.Get().width(), kTestFrameWidth);
+      EXPECT_EQ(repeat_future.Get().height(), kTestFrameHeight);
+      EXPECT_TRUE(HasSession(session_id));
+      EXPECT_FALSE(g_fake_picker.active);
+    }
+  }
+}
+
+TEST_F(NativeScreenCapturePickerMacTest,
+       RepeatScreenshotStartsStreamImmediatelyAndRestartsIdleTimer) {
+  if (@available(macOS 14.0, *)) {
+    const DesktopMediaID::Id session_id =
+        OpenPickerAndSelect(DesktopMediaID::TYPE_SCREEN);
+    NativeScreenCapturePickerMac* picker_mac =
+        NativeScreenCapturePickerMac::GetInstance();
+    ASSERT_TRUE(
+        picker_mac->RetainSessionForScreenshots(session_id, kTestIdleTimeout));
+    ASSERT_NO_FATAL_FAILURE(SetUpFakeFrame());
+
+    // Complete the initial screenshot so `has_captured_screenshot` is set.
+    ASSERT_FALSE(CaptureScreenshotAndWait(session_id).drawsNothing());
+
+    // Advance until 1 ms before the idle timeout expires, then start a repeat
+    // screenshot whose frame delivery is deferred.
+    task_environment_.FastForwardBy(kTestIdleTimeout - base::Milliseconds(1));
+    ASSERT_TRUE(HasSession(session_id));
+    g_defer_fake_stream_delivery = true;
+
+    base::test::TestFuture<const SkBitmap&> repeat_future;
+    picker_mac->CaptureScreenshot(session_id, repeat_future.GetCallback());
+
+    // The `SCStream` starts immediately, without advancing the clock for
+    // `kScreenshotFadeOutDelay`, and the idle timer is restarted so the session
+    // survives while waiting for ScreenCaptureKit to deliver the frame.
+    ASSERT_EQ(g_deferred_fake_streams.count, 1u);
+    EXPECT_FALSE(repeat_future.IsReady());
+
+    task_environment_.FastForwardBy(base::Seconds(1));
+    EXPECT_TRUE(HasSession(session_id));
+    EXPECT_FALSE(repeat_future.IsReady());
+
+    [g_deferred_fake_streams[0] deliverFakeFrame];
+    ASSERT_TRUE(repeat_future.IsReady());
+    EXPECT_FALSE(repeat_future.Get().drawsNothing());
+
+    // Completion restarts the idle timeout again from that point.
+    task_environment_.FastForwardBy(kTestIdleTimeout - base::Milliseconds(1));
+    EXPECT_TRUE(HasSession(session_id));
+    task_environment_.FastForwardBy(base::Milliseconds(1));
+    EXPECT_FALSE(HasSession(session_id));
+  }
+}
+
+TEST_F(NativeScreenCapturePickerMacTest,
+       ScreenshotRequestedDuringInitialFadeOutStillWaitsForFadeOut) {
+  if (@available(macOS 14.0, *)) {
+    const DesktopMediaID::Id session_id =
+        OpenPickerAndSelect(DesktopMediaID::TYPE_SCREEN);
+    NativeScreenCapturePickerMac* picker_mac =
+        NativeScreenCapturePickerMac::GetInstance();
+    ASSERT_TRUE(
+        picker_mac->RetainSessionForScreenshots(session_id, kTestIdleTimeout));
+    ASSERT_NO_FATAL_FAILURE(SetUpFakeFrame());
+
+    base::test::TestFuture<const SkBitmap&> first_future;
+    picker_mac->CaptureScreenshot(session_id, first_future.GetCallback());
+    EXPECT_FALSE(first_future.IsReady());
+
+    // A second request arriving before the first screenshot has completed must
+    // not skip `kScreenshotFadeOutDelay` while the picker UI is still fading
+    // out.
+    task_environment_.FastForwardBy(base::Milliseconds(50));
+    ASSERT_FALSE(first_future.IsReady());
+
+    base::test::TestFuture<const SkBitmap&> second_future;
+    picker_mac->CaptureScreenshot(session_id, second_future.GetCallback());
+    EXPECT_FALSE(second_future.IsReady());
+
+    task_environment_.FastForwardBy(kScreenshotFadeOutDelay -
+                                    base::Milliseconds(50));
+    ASSERT_TRUE(first_future.IsReady());
+    EXPECT_FALSE(first_future.Get().drawsNothing());
+    EXPECT_FALSE(second_future.IsReady());
+
+    task_environment_.FastForwardBy(base::Milliseconds(50));
+    ASSERT_TRUE(second_future.IsReady());
+    EXPECT_FALSE(second_future.Get().drawsNothing());
+  }
+}
+
+TEST_F(NativeScreenCapturePickerMacTest,
+       FailedRepeatScreenshotReleasesRetainedSession) {
+  if (@available(macOS 14.0, *)) {
+    const DesktopMediaID::Id session_id =
+        OpenPickerAndSelect(DesktopMediaID::TYPE_SCREEN);
+    NativeScreenCapturePickerMac* picker_mac =
+        NativeScreenCapturePickerMac::GetInstance();
+    ASSERT_TRUE(
+        picker_mac->RetainSessionForScreenshots(session_id, kTestIdleTimeout));
+    ASSERT_NO_FATAL_FAILURE(SetUpFakeFrame());
+
+    // Complete one valid screenshot so `has_captured_screenshot` is set and the
+    // next capture takes the immediate path in `CaptureScreenshot()`.
+    ASSERT_FALSE(CaptureScreenshotAndWait(session_id).drawsNothing());
+    ASSERT_TRUE(HasSession(session_id));
+
+    g_fake_stream_error = [NSError errorWithDomain:@"TestDomain"
+                                              code:-1
+                                          userInfo:nil];
+    base::test::TestFuture<const SkBitmap&> failed_repeat_future;
+    picker_mac->CaptureScreenshot(session_id,
+                                  failed_repeat_future.GetCallback());
+
+    // The failing repeat capture finishes without waiting for
+    // `kScreenshotFadeOutDelay`, releases the retained session, and leaves the
+    // picker inactive.
+    ASSERT_TRUE(failed_repeat_future.IsReady());
+    EXPECT_TRUE(failed_repeat_future.Get().drawsNothing());
+    EXPECT_FALSE(HasSession(session_id));
+    EXPECT_FALSE(g_fake_picker.active);
+
+    // Once released, a subsequent capture on the same session id returns an
+    // empty bitmap immediately without waiting for `kScreenshotFadeOutDelay`.
+    ASSERT_NO_FATAL_FAILURE(SetUpFakeFrame());
+    base::test::TestFuture<const SkBitmap&> after_release_future;
+    picker_mac->CaptureScreenshot(session_id,
+                                  after_release_future.GetCallback());
+    ASSERT_TRUE(after_release_future.IsReady());
+    EXPECT_TRUE(after_release_future.Get().drawsNothing());
   }
 }
 
