@@ -23,7 +23,6 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/shared_memory_mapping.h"
 #include "base/memory/unsafe_shared_memory_region.h"
-#include "base/metrics/histogram_macros.h"
 #include "base/numerics/checked_math.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/task/bind_post_task.h"
@@ -48,13 +47,6 @@
 namespace media {
 
 namespace {
-
-void ReportToVAJDAResponseToClientUMA(
-    chromeos_camera::MjpegDecodeAccelerator::Error response) {
-  UMA_HISTOGRAM_ENUMERATION(
-      "Media.VAJDA.ResponseToClient", response,
-      chromeos_camera::MjpegDecodeAccelerator::Error::MJDA_ERROR_CODE_MAX + 1);
-}
 
 chromeos_camera::MjpegDecodeAccelerator::Error VaapiJpegDecodeStatusToError(
     VaapiImageDecodeStatus status) {
@@ -614,15 +606,12 @@ void VaapiMjpegDecodeAccelerator::NotifyError(int32_t task_id, Error error) {
   // |error| shouldn't be NO_ERRORS because successful decodes should be handled
   // by VideoFrameReady().
   DCHECK_NE(chromeos_camera::MjpegDecodeAccelerator::Error::NO_ERRORS, error);
-  ReportToVAJDAResponseToClientUMA(error);
   DCHECK(client_);
   client_->NotifyError(task_id, error);
 }
 
 void VaapiMjpegDecodeAccelerator::VideoFrameReady(int32_t task_id) {
   DCHECK(io_task_runner_->BelongsToCurrentThread());
-  ReportToVAJDAResponseToClientUMA(
-      chromeos_camera::MjpegDecodeAccelerator::Error::NO_ERRORS);
   client_->VideoFrameReady(task_id);
 }
 

@@ -2330,15 +2330,6 @@ chromium-metrics-reviews@google.com.
   <int value="2" label="Offscreen Tab"/>
 </enum>
 
-<enum name="MjpegDecodeAcceleratorErrorCode">
-  <int value="0" label="NO_ERRORS"/>
-  <int value="1" label="INVALID_ARGUMENT"/>
-  <int value="2" label="UNREADABLE_INPUT"/>
-  <int value="3" label="PARSE_JPEG_FAILED"/>
-  <int value="4" label="UNSUPPORTED_JPEG"/>
-  <int value="5" label="PLATFORM_FAILURE"/>
-</enum>
-
 <!-- LINT.IfChange(MSECodec) -->
 
 <enum name="MSECodec">

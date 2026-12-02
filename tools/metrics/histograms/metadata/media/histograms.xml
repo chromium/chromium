@@ -8568,17 +8568,6 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="Media.VAJDA.ResponseToClient"
-    enum="MjpegDecodeAcceleratorErrorCode" expires_after="2022-01-07">
-  <owner>andrescj@chromium.org</owner>
-  <owner>chromeos-gfx@chromium.org</owner>
-  <summary>
-    The response given to the client by VaapiJpegDecodeAccelerator for a decode
-    request. This is recorded when the decode succeeds or fails. The recorded
-    value corresponds to a MjpegDecodeAccelerator::Error.
-  </summary>
-</histogram>
-
 <histogram name="Media.VAVDA.VaapiWrapperCreationSuccess" enum="BooleanSuccess"
     expires_after="2026-09-01">
   <owner>hiroh@chromium.org</owner>
