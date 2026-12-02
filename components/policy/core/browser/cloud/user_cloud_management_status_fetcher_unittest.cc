@@ -15,6 +15,7 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "components/policy/core/browser/signin/profile_separation_policies.h"
@@ -24,7 +25,10 @@
 #include "components/policy/core/common/features.h"
 #include "components/policy/proto/cloud_policy.pb.h"
 #include "components/policy/proto/device_management_backend.pb.h"
+#include "components/signin/public/base/consent_level.h"
+#include "components/signin/public/base/oauth_consumer_id.h"
 #include "components/signin/public/identity_manager/account_info.h"
+#include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "google_apis/gaia/core_account_id.h"
 #include "google_apis/gaia/google_service_auth_error.h"
@@ -65,13 +69,17 @@ struct FetchTestResult {
 
 class UserCloudManagementStatusFetcherTestBase : public testing::Test {
  public:
-  UserCloudManagementStatusFetcherTestBase()
+  explicit UserCloudManagementStatusFetcherTestBase(
+      bool sign_in_primary_account = true)
       : task_environment_(base::test::TaskEnvironment::TimeSource::MOCK_TIME),
-        account_id_(
-            identity_test_env_
-                .MakePrimaryAccountAvailable(kTestEmail,
-                                             signin::ConsentLevel::kSignin)
-                .GetAccountId()) {
+        account_id_(sign_in_primary_account
+                        ? identity_test_env_
+                              .MakePrimaryAccountAvailable(
+                                  kTestEmail,
+                                  signin::ConsentLevel::kSignin)
+                              .GetAccountId()
+                        : identity_test_env_.MakeAccountAvailable(kTestEmail)
+                              .GetAccountId()) {
     scoped_feature_list_.InitAndEnableFeature(
         policy::features::kMigrateSecureConnectApiToDmServer);
     service_.ScheduleInitialization(0);
@@ -738,6 +746,54 @@ TEST_F(UserCloudManagementStatusFetcherParsingTest,
   histogram_tester_.ExpectTotalCount(kResultHistogram, 0);
   histogram_tester_.ExpectTotalCount(kLatencyHistogram, 0);
   histogram_tester_.ExpectTotalCount(kPolicyParseResultHistogram, 0);
+}
+
+class UserCloudManagementStatusFetcherUnsignedInTest
+    : public UserCloudManagementStatusFetcherTestBase {
+ public:
+  UserCloudManagementStatusFetcherUnsignedInTest()
+      : UserCloudManagementStatusFetcherTestBase(
+            /*sign_in_primary_account=*/false) {}
+};
+
+TEST_F(UserCloudManagementStatusFetcherUnsignedInTest,
+       FetchSucceedsWithoutPrimaryAccount) {
+  ASSERT_FALSE(identity_test_env_.identity_manager()->HasPrimaryAccount(
+      signin::ConsentLevel::kSignin));
+
+  enterprise_management::DeviceManagementResponse response;
+  auto* status_response =
+      response.mutable_user_management_status_and_policies_response();
+  status_response->set_is_account_managed(true);
+  status_response->set_is_chrome_profile_management_enabled(true);
+
+  EXPECT_CALL(job_creation_handler_, OnJobCreation(testing::_))
+      .WillOnce(service_.SendJobOKAsync(response));
+
+  base::test::TestFuture<std::optional<UserManagementStatus>,
+                         ProfileSeparationPolicies>
+      future;
+  UserCloudManagementStatusFetcher::FetchStatusAndPolicies(
+      kTestCaller, &service_, test_url_loader_factory_.GetSafeWeakWrapper(),
+      identity_test_env_.identity_manager(), account_id_,
+      /*should_fetch_policies=*/false, future.GetCallback());
+
+  identity_test_env_
+      .WaitForAccessTokenRequestIfNecessaryAndRespondWithTokenForConsumerId(
+          kTestAccessToken, base::Time::Now() + base::Hours(1),
+          signin::OAuthConsumerId::kUserCloudManagementStatusFetcher);
+
+  ASSERT_TRUE(future.Wait());
+  auto [status, policies] = future.Take();
+  ASSERT_TRUE(status.has_value());
+  EXPECT_TRUE(status->is_account_managed);
+  EXPECT_TRUE(status->is_chrome_profile_management_enabled);
+  EXPECT_TRUE(policies.Empty());
+  histogram_tester_.ExpectUniqueSample(
+      "Signin.AccessTokenFetch.Success",
+      signin::OAuthConsumerId::kUserCloudManagementStatusFetcher, 1);
+  histogram_tester_.ExpectUniqueSample(
+      kResultHistogram, UserCloudManagementStatusFetchResult::kSuccess, 1);
 }
 
 }  // namespace

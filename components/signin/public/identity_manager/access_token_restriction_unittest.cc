@@ -6,6 +6,7 @@
 
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
+#include "components/signin/public/base/oauth_consumer_id.h"
 #include "components/signin/public/base/signin_switches.h"
 #include "google_apis/gaia/gaia_constants.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -77,15 +78,25 @@ TEST(AccessTokenRestrictionTest, ConsumerAllowlistedForScope) {
       signin::OAuthConsumerId::kSyncDeviceStatisticsMetrics,
       GaiaConstants::kChromeSyncOAuth2Scope));
 
+  EXPECT_TRUE(signin::IsConsumerAllowlistedForScope(
+      signin::OAuthConsumerId::kUserCloudManagementStatusFetcher,
+      GaiaConstants::kDeviceManagementServiceOAuth));
+
   // Same consumer, different scope.
   EXPECT_FALSE(signin::IsConsumerAllowlistedForScope(
       signin::OAuthConsumerId::kSyncDeviceStatisticsMetrics,
       GaiaConstants::kGoogleUserInfoEmail));
+  EXPECT_FALSE(signin::IsConsumerAllowlistedForScope(
+      signin::OAuthConsumerId::kUserCloudManagementStatusFetcher,
+      GaiaConstants::kOAuth1LoginScope));
 
   // Different consumer, same scope.
   EXPECT_FALSE(signin::IsConsumerAllowlistedForScope(
       signin::OAuthConsumerId::kOptimizationGuideGetHints,
       GaiaConstants::kChromeSyncOAuth2Scope));
+  EXPECT_FALSE(signin::IsConsumerAllowlistedForScope(
+      signin::OAuthConsumerId::kCloudPolicyClientRegistration,
+      GaiaConstants::kDeviceManagementServiceOAuth));
 }
 
 // Move this test `AccessTokenRestrictionParamTest.VerifyScope` when

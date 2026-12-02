@@ -90,6 +90,10 @@ bool IsConsumerAllowlistedForScope(OAuthConsumerId oauth_consumer_id,
            GaiaConstants::kChromeSyncOAuth2Scope},
           {OAuthConsumerId::kSyncDeviceStatisticsMetrics,
            GaiaConstants::kChromeSyncOAuth2Scope},
+          // Required to check management status and fetch profile separation
+          // policies during web sign-in interception before sign-in completes.
+          {OAuthConsumerId::kUserCloudManagementStatusFetcher,
+           GaiaConstants::kDeviceManagementServiceOAuth},
       });
 
   return kAllowlist.contains({oauth_consumer_id, scope});

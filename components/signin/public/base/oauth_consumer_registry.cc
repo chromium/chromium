@@ -330,6 +330,8 @@ constexpr char kRemoteActorLoginCredentialsServiceName[] =
 constexpr char kDeviceAuthorizationRequestName[] =
     "device_authorization_request";
 constexpr char kCmtgDeviceKeyProviderName[] = "cmtg_device_key_provider";
+constexpr char kUserCloudManagementStatusFetcherName[] =
+    "user_cloud_management_status_fetcher";
 }  // namespace
 
 namespace signin {
@@ -795,6 +797,10 @@ OAuthConsumer OAuthConsumerRegistry::GetOAuthConsumerFromId(
       return OAuthConsumer(
           /*name=*/kCmtgDeviceKeyProviderName,
           /*scopes=*/{kCryptAuthOAuth2Scope});
+    case OAuthConsumerId::kUserCloudManagementStatusFetcher:
+      return OAuthConsumer(
+          /*name=*/kUserCloudManagementStatusFetcherName,
+          /*scopes=*/{GaiaConstants::kDeviceManagementServiceOAuth});
   }
 }
 

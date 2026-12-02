@@ -214,7 +214,7 @@ void UserCloudManagementStatusFetcher::Start(
                      weak_factory_.GetWeakPtr()));
 
   token_fetcher_ = identity_manager->CreateAccessTokenFetcherForAccount(
-      account_id, signin::OAuthConsumerId::kCloudPolicyClientRegistration,
+      account_id, signin::OAuthConsumerId::kUserCloudManagementStatusFetcher,
       base::BindOnce(
           &UserCloudManagementStatusFetcher::OnAccessTokenFetchComplete,
           weak_factory_.GetWeakPtr()),
