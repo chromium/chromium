@@ -3309,10 +3309,13 @@ IN_PROC_BROWSER_TEST_F(StartupBrowserWebAppUrlLaunchAtStartupTest,
 
 IN_PROC_BROWSER_TEST_F(StartupBrowserWebAppUrlLaunchAtStartupTest,
                        InScopeUrlOpensWebAppWindow) {
-  // The app window may open after the test starts.
+  // The --app window may open after startup, once the web app registry has
+  // loaded. It may already exist by now even though browser() wasn't set.
   if (!browser()) {
-    ui_test_utils::BrowserCreatedObserver browser_created_observer;
-    SetBrowser(browser_created_observer.Wait());
+    std::vector<BrowserWindowInterface*> browsers =
+        GetAllBrowserWindowInterfaces();
+    SetBrowser(browsers.empty() ? ui_test_utils::WaitForBrowserToOpen()
+                                : browsers[0]);
   }
   WebAppProvider* const provider = WebAppProvider::GetForTest(profile());
   web_app::test::WaitUntilWebAppProviderAndSubsystemsReady(provider);
