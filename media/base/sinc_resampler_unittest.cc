@@ -4,6 +4,10 @@
 
 #include "media/base/sinc_resampler.h"
 
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <limits>
 #include <memory>
 #include <numbers>
 
@@ -11,6 +15,7 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/test/gtest_util.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -630,6 +635,49 @@ TEST_F(SincResamplerKernelSizeTest, ResampleAtMinimumRequestSize) {
       .WillRepeatedly(ClearBuffer());
   auto output = base::HeapArray<float>::Uninit(resampler.ChunkSize() * 2);
   resampler.Resample(output);
+}
+
+TEST(SincResamplerDeathTest, InvalidRatio) {
+  constexpr std::array<double, 6> kInvalidRatios = {
+      0.0,
+      -0.0,
+      -1.0,
+      std::numeric_limits<double>::quiet_NaN(),
+      std::numeric_limits<double>::infinity(),
+      -std::numeric_limits<double>::infinity(),
+  };
+
+  for (double invalid_ratio : kInvalidRatios) {
+    EXPECT_CHECK_DEATH(SincResampler(
+        invalid_ratio, SincResampler::kDefaultRequestSize, base::DoNothing()));
+  }
+
+  SincResampler resampler(kSampleRateRatio, SincResampler::kDefaultRequestSize,
+                          base::DoNothing());
+  for (double invalid_ratio : kInvalidRatios) {
+    EXPECT_CHECK_DEATH(resampler.SetRatio(invalid_ratio));
+  }
+}
+
+TEST(SincResamplerTest, ResampleWithBoundaryRatios) {
+  const std::array<double, 4> boundary_ratios = {
+      std::nextafter(1.0, 0.0),
+      1.0 - std::numeric_limits<double>::epsilon(),
+      44100.0 / 48000.0,
+      48000.0 / 44100.0,
+  };
+
+  for (double ratio : boundary_ratios) {
+    SincResampler resampler(
+        ratio, SincResampler::kMinRequestSize,
+        base::BindRepeating([](base::span<float> destination) {
+          std::ranges::fill(destination, 0.5f);
+        }));
+    auto output = base::HeapArray<float>::Uninit(resampler.ChunkSize() * 3);
+    resampler.Resample(output);
+    EXPECT_TRUE(std::ranges::all_of(
+        output, [](float sample) { return std::isfinite(sample); }));
+  }
 }
 
 }  // namespace media

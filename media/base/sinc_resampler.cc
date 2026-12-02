@@ -76,6 +76,8 @@
 
 #include "media/base/sinc_resampler.h"
 
+#include <algorithm>
+#include <cmath>
 #include <limits>
 #include <numbers>
 #include <numeric>
@@ -170,6 +172,8 @@ SincResampler::SincResampler(double io_sample_rate_ratio,
       input_buffer_(base::AlignedUninit<float>(input_buffer_size_, kAlignment)),
       r1_(input_buffer_),
       r2_(input_buffer_.subspan(kernel_size_ / 2)) {
+  CHECK_GT(io_sample_rate_ratio, 0.0);
+  CHECK(std::isfinite(io_sample_rate_ratio));
   CHECK_GE(request_frames, static_cast<int>(kMinRequestSize))
       << "request_frames must be at least 1.5 kernels to allow sufficient "
          "data for resampling";
@@ -247,6 +251,8 @@ void SincResampler::InitializeKernel() {
 }
 
 void SincResampler::SetRatio(double io_sample_rate_ratio) {
+  CHECK_GT(io_sample_rate_ratio, 0.0);
+  CHECK(std::isfinite(io_sample_rate_ratio));
   if (fabs(io_sample_rate_ratio_ - io_sample_rate_ratio) <
       std::numeric_limits<double>::epsilon()) {
     return;
@@ -304,7 +310,11 @@ void SincResampler::Resample(base::span<float> destination) {
         const size_t source_idx = static_cast<size_t>(virtual_source_idx_);
         const double virtual_offset_idx =
             (virtual_source_idx_ - source_idx) * kKernelOffsetCount;
-        const int offset_idx = static_cast<int>(virtual_offset_idx);
+        // Clamp `offset_idx` defensively in case floating-point rounding or
+        // excess precision pushes `virtual_offset_idx` outside
+        // [0, kKernelOffsetCount), which would make `k1`/`k2` out of bounds.
+        const int offset_idx = std::clamp(static_cast<int>(virtual_offset_idx),
+                                          0, kKernelOffsetCount - 1);
 
         // We'll compute "convolutions" for the two kernels which straddle
         // |virtual_source_idx_|.
@@ -337,9 +347,10 @@ void SincResampler::Resample(base::span<float> destination) {
       }
     }
 
-    // Wrap back around to the start.
+    // Wrap back around to the start, clamping defensively against negative
+    // values or -0.0 from floating-point rounding.
     DCHECK_GE(virtual_source_idx_, block_size_);
-    virtual_source_idx_ -= block_size_;
+    virtual_source_idx_ = std::max(0.0, virtual_source_idx_ - block_size_);
 
     // Step (3) -- Copy r3_, r4_ to r1_, r2_.
     // This wraps the last input frames back to the start of the buffer.

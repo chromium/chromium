@@ -108,11 +108,19 @@ TEST(AudioBusTest, TryCreateBySampleRateConvertingInvalidSampleRate) {
       AudioBus::TryCreateBySampleRateConverting(
           bus.get(), false, audio_utilities::MaxAudioBufferSampleRate() + 1),
       nullptr);
+  EXPECT_EQ(AudioBus::TryCreateBySampleRateConverting(
+                bus.get(), false, std::numeric_limits<double>::quiet_NaN()),
+            nullptr);
+  EXPECT_EQ(AudioBus::TryCreateBySampleRateConverting(
+                bus.get(), false, std::numeric_limits<double>::infinity()),
+            nullptr);
+  EXPECT_EQ(AudioBus::TryCreateBySampleRateConverting(
+                bus.get(), false, -std::numeric_limits<double>::infinity()),
+            nullptr);
 
   // Both source and target sample rates are valid.
-  EXPECT_NE(
-      AudioBus::TryCreateBySampleRateConverting(bus.get(), false, 48000),
-      nullptr);
+  EXPECT_NE(AudioBus::TryCreateBySampleRateConverting(bus.get(), false, 48000),
+            nullptr);
 }
 
 namespace {
