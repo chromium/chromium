@@ -5,29 +5,30 @@
 import 'chrome://resources/cr_elements/cr_view_manager/cr_view_manager.js';
 import '../safety_hub/safety_hub_entry_point.js';
 import '../settings_page/settings_section.js';
-import '../settings_shared.css.js';
 import './privacy_guide/privacy_guide_promo.js';
 import './privacy_page.js';
 
+import {PrefServiceObserverMixinLit} from '/shared/settings/prefs2/pref_service_observer_mixin_lit.js';
 import type {CrViewManagerElement} from 'chrome://resources/cr_elements/cr_view_manager/cr_view_manager.js';
 import {assert} from 'chrome://resources/js/assert.js';
 import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
-import {beforeNextRender, PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
+import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import {loadTimeData} from '../i18n_setup.js';
 import {pageVisibility} from '../page_visibility.js';
 import type {PageVisibility} from '../page_visibility.js';
-import {PrefServiceObserverMixin} from '../pref_service_observer_mixin.js';
 import {routes} from '../route.js';
-import {RouteObserverMixin} from '../router.js';
+import {RouteObserverMixinLit} from '../router.js';
 import type {Route, SettingsRoutes} from '../router.js';
 import type {SettingsPlugin} from '../settings_main/settings_plugin.js';
-import {SearchableViewContainerMixin} from '../settings_page/searchable_view_container_mixin.js';
+import {SearchableViewContainerMixinLit} from '../settings_page/searchable_view_container_mixin_lit.js';
 
-import {PrivacyGuideAvailabilityMixin} from './privacy_guide/privacy_guide_availability_mixin.js';
+import {PrivacyGuideAvailabilityMixinLit} from './privacy_guide/privacy_guide_availability_mixin_lit.js';
 import type {PrivacyGuideBrowserProxy} from './privacy_guide/privacy_guide_browser_proxy.js';
 import {MAX_PRIVACY_GUIDE_PROMO_IMPRESSION, PrivacyGuideBrowserProxyImpl} from './privacy_guide/privacy_guide_browser_proxy.js';
-import {getTemplate} from './privacy_page_index.html.js';
+import {getCss} from './privacy_page_index.css.js';
+import {getHtml} from './privacy_page_index.html.js';
 
 // clang-format off
 // <if expr="is_chromeos">
@@ -35,16 +36,17 @@ import {getTopLevelRoute} from '../route.js';
 // </if>
 // clang-format on
 
-
 export interface SettingsPrivacyPageIndexElement {
   $: {
     viewManager: CrViewManagerElement,
   };
 }
 
+export type PrivacyPageIndexElement = SettingsPrivacyPageIndexElement;
+
 const SettingsPrivacyPageIndexElementBase =
-    SearchableViewContainerMixin(PrivacyGuideAvailabilityMixin(
-        PrefServiceObserverMixin(RouteObserverMixin(PolymerElement))));
+    SearchableViewContainerMixinLit(PrivacyGuideAvailabilityMixinLit(
+        PrefServiceObserverMixinLit(RouteObserverMixinLit(CrLitElement))));
 
 export class SettingsPrivacyPageIndexElement extends
     SettingsPrivacyPageIndexElementBase implements SettingsPlugin {
@@ -52,157 +54,64 @@ export class SettingsPrivacyPageIndexElement extends
     return 'settings-privacy-page-index';
   }
 
-  static get template() {
-    return getTemplate();
+  static override get styles() {
+    return getCss();
   }
 
-  static get properties() {
+  override render() {
+    return getHtml.bind(this)();
+  }
+
+  static override get properties() {
     return {
-      privacyGuideViewedPref_: Object,
-
-      pageVisibility_: {
-        type: Object,
-        value: () => {
-          return pageVisibility || {};
-        },
-      },
-
-      routes_: {
-        type: Object,
-        value: () => routes,
-      },
-
-      showPrivacyGuidePromo_: {
-        type: Boolean,
-        value: false,
-      },
-
-      enableCapturedSurfaceControl_: {
-        type: Boolean,
-        value: () => loadTimeData.getBoolean('enableCapturedSurfaceControl'),
-      },
-
-      enableFederatedIdentityApiContentSetting_: {
-        type: Boolean,
-        value: () => {
-          return loadTimeData.getBoolean(
-              'enableFederatedIdentityApiContentSetting');
-        },
-      },
-
-      enableExperimentalWebPlatformFeatures_: {
-        type: Boolean,
-        value: () => {
-          return loadTimeData.getBoolean(
-              'enableExperimentalWebPlatformFeatures');
-        },
-      },
-
-      enableHandTrackingContentSetting_: {
-        type: Boolean,
-        value: () => {
-          return loadTimeData.getBoolean('enableHandTrackingContentSetting');
-        },
-      },
-
-      enablePaymentHandlerContentSetting_: {
-        type: Boolean,
-        value: () => {
-          return loadTimeData.getBoolean('enablePaymentHandlerContentSetting');
-        },
-      },
-
-      enablePersistentPermissions_: {
-        type: Boolean,
-        readOnly: true,
-        value: () => loadTimeData.getBoolean('enablePersistentPermissions'),
-      },
-
-      enableSecurityKeysSubpage_: {
-        type: Boolean,
-        readOnly: true,
-        value: () => loadTimeData.getBoolean('enableSecurityKeysSubpage'),
-      },
-
-      // <if expr="enable_smart_card">
-      enableSmartCardReadersContentSetting_: {
-        type: Boolean,
-        value: () => {
-          return loadTimeData.getBoolean(
-              'enableSmartCardReadersContentSetting');
-        },
-      },
-      // </if>
-
-      // <if expr="is_chromeos">
-      enableWebPrintingContentSetting_: {
-        type: Boolean,
-        value: () => loadTimeData.getBoolean('enableWebPrintingContentSetting'),
-      },
-      // </if>
-
-      enableSafeBrowsingSubresourceFilter_: {
-        type: Boolean,
-        value: () => {
-          return loadTimeData.getBoolean('enableSafeBrowsingSubresourceFilter');
-        },
-      },
-
-      enableKeyboardLockPrompt_: {
-        type: Boolean,
-        value: () => loadTimeData.getBoolean('enableKeyboardLockPrompt'),
-      },
-
-      enableLocalNetworkAccessSetting_: {
-        type: Boolean,
-        value: () => loadTimeData.getBoolean('enableLocalNetworkAccessSetting'),
-      },
-
-      enableWebAppInstallation_: {
-        type: Boolean,
-        value: () => loadTimeData.getBoolean('enableWebAppInstallation'),
-      },
-
-      enableWebBluetoothNewPermissionsBackend_: {
-        type: Boolean,
-        value: () =>
-            loadTimeData.getBoolean('enableWebBluetoothNewPermissionsBackend'),
-      },
+      privacyGuideViewedPref_: {type: Object},
+      showPrivacyGuidePromo_: {type: Boolean},
     };
   }
 
-  static get observers() {
-    return [
-      'updatePrivacyGuidePromoVisibility_(isPrivacyGuideAvailable, privacyGuideViewedPref_)',
-    ];
-  }
-
-  declare private privacyGuideViewedPref_:
+  private accessor privacyGuideViewedPref_:
       chrome.settingsPrivate.PrefObject<boolean>|undefined;
-  declare private pageVisibility_: PageVisibility;
-  declare private routes_: SettingsRoutes;
-  declare private showPrivacyGuidePromo_: boolean;
-  declare private enableCapturedSurfaceControl_: boolean;
-  declare private enableFederatedIdentityApiContentSetting_: boolean;
-  declare private enableExperimentalWebPlatformFeatures_: boolean;
-  declare private enableHandTrackingContentSetting_: boolean;
+  protected accessor showPrivacyGuidePromo_: boolean = false;
+
+  protected readonly pageVisibility_: PageVisibility = pageVisibility || {};
+  protected readonly routes_: SettingsRoutes = routes;
+  protected readonly enableCapturedSurfaceControl_: boolean =
+      loadTimeData.getBoolean('enableCapturedSurfaceControl');
+  protected readonly enableFederatedIdentityApiContentSetting_: boolean =
+      loadTimeData.getBoolean('enableFederatedIdentityApiContentSetting');
+  protected readonly enableExperimentalWebPlatformFeatures_: boolean =
+      loadTimeData.getBoolean('enableExperimentalWebPlatformFeatures');
+  protected readonly enableHandTrackingContentSetting_: boolean =
+      loadTimeData.getBoolean('enableHandTrackingContentSetting');
+  protected readonly enablePaymentHandlerContentSetting_: boolean =
+      loadTimeData.getBoolean('enablePaymentHandlerContentSetting');
+  protected readonly enablePersistentPermissions_: boolean =
+      loadTimeData.getBoolean('enablePersistentPermissions');
+  protected readonly enableSecurityKeysSubpage_: boolean =
+      loadTimeData.getBoolean('enableSecurityKeysSubpage');
   // <if expr="enable_smart_card">
-  declare private enableSmartCardReadersContentSetting_: boolean;
+  protected readonly enableSmartCardReadersContentSetting_: boolean =
+      loadTimeData.getBoolean('enableSmartCardReadersContentSetting');
   // </if>
   // <if expr="is_chromeos">
-  declare private enableWebPrintingContentSetting_: boolean;
+  protected readonly enableWebPrintingContentSetting_: boolean =
+      loadTimeData.getBoolean('enableWebPrintingContentSetting');
   // </if>
-  declare private enableSafeBrowsingSubresourceFilter_: boolean;
-  declare private enableKeyboardLockPrompt_: boolean;
-  declare private enableLocalNetworkAccessSetting_: boolean;
-  declare private enablePaymentHandlerContentSetting_: boolean;
-  declare private enablePersistentPermissions_: boolean;
-  declare private enableSecurityKeysSubpage_: boolean;
-  declare private enableWebAppInstallation_: boolean;
-  declare private enableWebBluetoothNewPermissionsBackend_: boolean;
+  protected readonly enableSafeBrowsingSubresourceFilter_: boolean =
+      loadTimeData.getBoolean('enableSafeBrowsingSubresourceFilter');
+  protected readonly enableKeyboardLockPrompt_: boolean =
+      loadTimeData.getBoolean('enableKeyboardLockPrompt');
+  protected readonly enableLocalNetworkAccessSetting_: boolean =
+      loadTimeData.getBoolean('enableLocalNetworkAccessSetting');
+  protected readonly enableWebAppInstallation_: boolean =
+      loadTimeData.getBoolean('enableWebAppInstallation');
+  protected readonly enableWebBluetoothNewPermissionsBackend_: boolean =
+      loadTimeData.getBoolean('enableWebBluetoothNewPermissionsBackend');
 
+  private hasEnteredSearchMode_: boolean = false;
+  private visitedRoutes_: Set<Route> = new Set();
   private pendingViewSwitching_: PromiseResolver<void> = new PromiseResolver();
-  private privacyGuidePromoWasShown_: boolean;
+  private privacyGuidePromoWasShown_: boolean = false;
   private privacyGuideBrowserProxy_: PrivacyGuideBrowserProxy =
       PrivacyGuideBrowserProxyImpl.getInstance();
 
@@ -212,10 +121,23 @@ export class SettingsPrivacyPageIndexElement extends
     this.mirrorPref('privacy_guide.viewed', 'privacyGuideViewedPref_');
   }
 
-  private beforeNextRenderPromise_(): Promise<void> {
-    return new Promise(res => {
-      beforeNextRender(this, res);
-    });
+  override willUpdate(changedProperties: PropertyValues<this>) {
+    super.willUpdate(changedProperties);
+
+    if (changedProperties.has('inSearchMode') && this.inSearchMode) {
+      this.hasEnteredSearchMode_ = true;
+    }
+    if (changedProperties.has('currentRoute') && this.currentRoute) {
+      this.visitedRoutes_.add(this.currentRoute);
+    }
+
+    const changedPrivateProperties =
+        changedProperties as Map<PropertyKey, unknown>;
+    if (changedProperties.has('isPrivacyGuideAvailable') ||
+        changedPrivateProperties.has('privacyGuideViewedPref_') ||
+        changedProperties.has('currentRoute')) {
+      this.updatePrivacyGuidePromoVisibility_();
+    }
   }
 
   private getDefaultViews_(): string[] {
@@ -225,7 +147,7 @@ export class SettingsPrivacyPageIndexElement extends
       defaultViews.push('privacyGuidePromo');
     }
 
-    if (this.showPage_(this.pageVisibility_.safetyHub)) {
+    if (this.shouldShowPage_(this.pageVisibility_.safetyHub)) {
       defaultViews.push('safetyHubEntryPoint');
     }
 
@@ -242,7 +164,7 @@ export class SettingsPrivacyPageIndexElement extends
 
   // Return the list of view IDs to be displayed, or null if a view should
   // exist but was not found. Caller is responsible for re-querying the DOM
-  // after any conditional elements have been stamped.
+  // after any conditional elements have been rendered.
   private getViewIdsForRoute_(route: Route): string[]|null {
     switch (route) {
       case routes.PRIVACY:
@@ -283,10 +205,6 @@ export class SettingsPrivacyPageIndexElement extends
   override currentRouteChanged(newRoute: Route, oldRoute?: Route) {
     super.currentRouteChanged(newRoute, oldRoute);
 
-    if (newRoute === routes.PRIVACY) {
-      this.updatePrivacyGuidePromoVisibility_();
-    }
-
     this.pendingViewSwitching_ = new PromiseResolver();
 
     // Need to wait for currentRouteChanged observers on child views to run
@@ -301,29 +219,29 @@ export class SettingsPrivacyPageIndexElement extends
         return;
       }
 
-      const allViewsExist = viewIds !== null &&
-          this.$.viewManager.querySelectorAll(viewIds.join(',')).length ===
-              viewIds.length;
-      if (!allViewsExist) {
-        // Wait once for any lazy render <dom-if>s to render.
-        await this.beforeNextRenderPromise_();
+      // Wait for any pending Lit render pass so lazy views are in the DOM.
+      await this.updateComplete;
 
-        if (this.currentRoute !== newRoute || !this.isConnected) {
-          // A newer currentRouteChanged call happened while awaiting or no
-          // longer connected (both can happen in tests). Do nothing.
-          this.pendingViewSwitching_.resolve();
-          return;
-        }
-
-        // Re-query for the elements to be displayed, as they must exist.
-        viewIds = this.getViewIdsForRoute_(newRoute);
+      if (this.currentRoute !== newRoute || !this.isConnected) {
+        // A newer currentRouteChanged call happened while awaiting or no
+        // longer connected (both can happen in tests). Do nothing.
+        this.pendingViewSwitching_.resolve();
+        return;
       }
 
+      viewIds = this.getViewIdsForRoute_(newRoute);
       assert(viewIds !== null, `No views found for route ${newRoute.path}`);
       await this.$.viewManager.switchViews(
           viewIds, 'no-animation', 'no-animation');
       this.pendingViewSwitching_.resolve();
     });
+  }
+
+  override async searchContents(query: string) {
+    // Wait for any pending render pass so lazy views gated on `inSearchMode`
+    // are rendered in the DOM before searching.
+    await this.updateComplete;
+    return super.searchContents(query);
   }
 
   // Exposed for tests, to allow making visibility assertions about
@@ -333,29 +251,28 @@ export class SettingsPrivacyPageIndexElement extends
     return this.pendingViewSwitching_.promise;
   }
 
-  private showPage_(visibility?: boolean): boolean {
+  protected shouldShowPage_(visibility?: boolean): boolean {
     return visibility !== false;
   }
 
-  private renderView_(route: Route): boolean {
-    return this.inSearchMode ||
-        (!!this.currentRoute && this.currentRoute === route);
+  protected shouldRenderView_(route: Route): boolean {
+    return this.hasEnteredSearchMode_ || this.visitedRoutes_.has(route);
   }
 
-  private renderPrivacyView_(): boolean {
+  protected shouldRenderPrivacyView_(): boolean {
     // <if expr="is_chromeos">
     if (getTopLevelRoute() === routes.PRIVACY &&
-        this.currentRoute === routes.BASIC) {
+        this.visitedRoutes_.has(routes.BASIC)) {
       // On CrOS guest mode the "Privacy" section should be displayed when
       // on chrome://settings/.
       return true;
     }
     // </if>
 
-    return this.inSearchMode ||
-        (!!this.currentRoute &&
-         (this.currentRoute === routes.PRIVACY ||
-          this.isRouteHostedWithinPrivacyView_(this.currentRoute)));
+    return this.hasEnteredSearchMode_ ||
+        this.visitedRoutes_.has(routes.PRIVACY) ||
+        Array.from(this.visitedRoutes_)
+            .some(route => this.isRouteHostedWithinPrivacyView_(route));
   }
 
   private updatePrivacyGuidePromoVisibility_() {

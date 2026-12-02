@@ -2,20 +2,18 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-// clang-format off
 import 'chrome://settings/settings.js';
 import 'chrome://settings/lazy_load.js';
 
 import {webUIListenerCallback} from 'chrome://resources/js/cr.js';
 import type {SettingsPrivacyPageIndexElement, SyncStatus} from 'chrome://settings/settings.js';
-import {loadTimeData, MetricsBrowserProxyImpl, PrefService, PrefsBrowserProxy, PrivacyGuideBrowserProxyImpl, PrivacyGuideInteractions, resetRouterForTesting, routes, Router, StatusAction} from 'chrome://settings/settings.js';
+import {loadTimeData, MetricsBrowserProxyImpl, PrefsBrowserProxy, PrefService, PrivacyGuideBrowserProxyImpl, PrivacyGuideInteractions, resetRouterForTesting, Router, routes, StatusAction} from 'chrome://settings/settings.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
-import {isChildVisible} from 'chrome://webui-test/test_util.js';
+import {isChildVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
-import {TestPrivacyGuideBrowserProxy} from './test_privacy_guide_browser_proxy.js';
 import {TestMetricsBrowserProxy} from './test_metrics_browser_proxy.js';
 import {TestPrefsBrowserProxy} from './test_prefs_browser_proxy.js';
+import {TestPrivacyGuideBrowserProxy} from './test_privacy_guide_browser_proxy.js';
 
 // TODO(crbug.com/40184479): Remove once the privacy guide promo has been
 // removed.
@@ -57,7 +55,7 @@ suite('PrivacyGuidePromoVisibility', () => {
 
     page = document.createElement('settings-privacy-page-index');
     document.body.appendChild(page);
-    await flushTasks();
+    await microtasksFinished();
 
     // Necessary for isChildVisible() calls below to not behave flakily.
     return page.whenViewSwitchingDone();
@@ -78,14 +76,14 @@ suite('PrivacyGuidePromoVisibility', () => {
       statusAction: StatusAction.NO_ACTION,
     };
     webUIListenerCallback('sync-status-changed', syncStatus);
-    await flushTasks();
+    await microtasksFinished();
     assertFalse(isChildVisible(page, '#privacyGuidePromo'));
 
     // The user is no longer signed in to a supervised user account. This
     // doesn't show the promo.
     syncStatus = {supervisedUser: false, statusAction: StatusAction.NO_ACTION};
     webUIListenerCallback('sync-status-changed', syncStatus);
-    await flushTasks();
+    await microtasksFinished();
     assertFalse(isChildVisible(page, '#privacyGuidePromo'));
   });
 
@@ -94,12 +92,12 @@ suite('PrivacyGuidePromoVisibility', () => {
 
     // The user becomes managed. This hides the privacy guide promo.
     webUIListenerCallback('is-managed-changed', true);
-    await flushTasks();
+    await microtasksFinished();
     assertFalse(isChildVisible(page, '#privacyGuidePromo'));
 
     // The user is no longer managed. This doesn't show the promo.
     webUIListenerCallback('is-managed-changed', false);
-    await flushTasks();
+    await microtasksFinished();
     assertFalse(isChildVisible(page, '#privacyGuidePromo'));
   });
 
@@ -108,7 +106,7 @@ suite('PrivacyGuidePromoVisibility', () => {
     assertFalse(prefService.getPref<boolean>('privacy_guide.viewed').value);
 
     // Click the no thanks button.
-    const privacyGuidePromo = page.shadowRoot!.querySelector<HTMLElement>(
+    const privacyGuidePromo = page.shadowRoot.querySelector(
         '#privacyGuidePromo settings-privacy-guide-promo');
     assertTrue(!!privacyGuidePromo);
     const noThanksButton =
@@ -116,7 +114,7 @@ suite('PrivacyGuidePromoVisibility', () => {
             '#noThanksButton');
     assertTrue(!!noThanksButton);
     noThanksButton.click();
-    await flushTasks();
+    await microtasksFinished();
 
     // The privacy guide should be marked as seen and the promo no longer
     // visible.
@@ -128,7 +126,7 @@ suite('PrivacyGuidePromoVisibility', () => {
     assertTrue(isChildVisible(page, '#privacyGuidePromo'));
 
     // Click the start button.
-    const privacyGuidePromo = page.shadowRoot!.querySelector<HTMLElement>(
+    const privacyGuidePromo = page.shadowRoot.querySelector(
         '#privacyGuidePromo settings-privacy-guide-promo');
     assertTrue(!!privacyGuidePromo);
     const startButton =
@@ -136,7 +134,7 @@ suite('PrivacyGuidePromoVisibility', () => {
             '#startButton');
     assertTrue(!!startButton);
     startButton.click();
-    await flushTasks();
+    await microtasksFinished();
 
     const result = await testMetricsBrowserProxy.whenCalled(
         'recordPrivacyGuideEntryExitHistogram');

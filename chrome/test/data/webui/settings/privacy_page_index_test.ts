@@ -9,7 +9,7 @@ import {SiteSettingsBrowserProxyImpl} from 'chrome://settings/lazy_load.js';
 import type {Route, SettingsPrivacyPageIndexElement} from 'chrome://settings/settings.js';
 import {loadTimeData, PrefService, resetPageVisibilityForTesting, resetRouterForTesting, Router, routes} from 'chrome://settings/settings.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {flushTasks, waitBeforeNextRender} from 'chrome://webui-test/polymer_test_util.js';
+import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {TestSiteSettingsBrowserProxy} from './test_site_settings_browser_proxy.js';
 
@@ -59,14 +59,15 @@ suite('PrivacyPageIndex', function() {
     Router.getInstance().navigateTo(routes.BASIC);
     document.body.appendChild(index);
     await PrefService.getInstance().whenInitialized();
-    return flushTasks();
+    await index.whenViewSwitchingDone();
+    return microtasksFinished();
   }
 
   async function testViewsForRoute(
       route: Route, viewIds: string[], parentViewId: string|null = null) {
     Router.getInstance().navigateTo(route);
-    await flushTasks();
-    await waitBeforeNextRender(index);
+    await index.whenViewSwitchingDone();
+    await microtasksFinished();
 
     for (const id of viewIds) {
       assertTrue(
@@ -121,8 +122,6 @@ suite('PrivacyPageIndex', function() {
 
     test('RoutingLazyRender', async function() {
       assertEquals(routes.BASIC, Router.getInstance().getCurrentRoute());
-      await flushTasks();
-      await waitBeforeNextRender(index);
       assertFalse(!!index.$.viewManager.querySelector('#privacy'));
       await testViewsForRoute(routes.PRIVACY, ['privacy']);
     });
@@ -144,11 +143,11 @@ suite('PrivacyPageIndex', function() {
     });
     // </if>
 
-    // Minimal (non-exhaustive) tests to ensure SearchableViewContainerMixin is
-    // inherited correctly.
+    // Minimal (non-exhaustive) tests to ensure
+    // SearchableViewContainerMixinLit is inherited correctly.
     test('Search', async function() {
       index.inSearchMode = true;
-      await flushTasks();
+      await microtasksFinished();
 
       // Case1: Results within the "Privacy and security" card.
       let result = await index.searchContents('Privacy and security');
@@ -449,7 +448,6 @@ suite('PrivacyPageIndex', function() {
           routes.SITE_SETTINGS_LOOPBACK_NETWORK,
           ['siteSettingsLoopbackNetwork'], 'privacy');
     });
-
 
     test('RoutingPaymentHandler', async function() {
       assertFalse(
