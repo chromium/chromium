@@ -28,7 +28,7 @@ constexpr CGFloat kLeadingSymbolImagePointSize = 18.0;
 constexpr CGFloat kSubtitleBottomMargin = 24.0;
 
 // Top margin above the header image.
-constexpr CGFloat kHeaderImageTopMargin = 24.0;
+constexpr CGFloat kHeaderImageTopMargin = 48.0;
 
 // Returns the header image name for the promo screen.
 NSString* HeaderImageName() {
