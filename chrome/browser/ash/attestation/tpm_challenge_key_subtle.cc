@@ -661,7 +661,9 @@ void TpmChallengeKeySubtleImpl::StartSignChallengeStep(
     const std::string& challenge,
     TpmChallengeKeyCallback callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  CHECK(callback_.is_null(), base::NotFatalUntil::M161);
+  // TODO(crbug.com/587850244): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(callback_.is_null());
 
   callback_ = std::move(callback);
 
