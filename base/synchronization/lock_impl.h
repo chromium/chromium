@@ -102,7 +102,7 @@ class BASE_EXPORT LockImpl {
 #endif
 
   // Must only be called after an initial `Try()` has failed under contention.
-  void LockInternal(const LockMetricTagList& tags);
+  NOINLINE void LockInternal(const LockMetricTagList& tags);
   NativeHandle native_handle_;
 };
 
