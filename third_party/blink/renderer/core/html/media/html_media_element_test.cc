@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/core/html/media/html_media_element.h"
 
+#include "base/functional/callback.h"
 #include "base/functional/function_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
@@ -39,8 +40,10 @@
 #include "third_party/blink/renderer/core/html/html_source_element.h"
 #include "third_party/blink/renderer/core/html/media/html_audio_element.h"
 #include "third_party/blink/renderer/core/html/media/html_video_element.h"
+#include "third_party/blink/renderer/core/html/media/media_controls.h"
 #include "third_party/blink/renderer/core/html/media/media_error.h"
 #include "third_party/blink/renderer/core/html/media/media_source_attachment.h"
+#include "third_party/blink/renderer/core/html/media/media_source_handle.h"
 #include "third_party/blink/renderer/core/html/media/media_video_visibility_tracker.h"
 #include "third_party/blink/renderer/core/html/time_ranges.h"
 #include "third_party/blink/renderer/core/html/track/audio_track_list.h"
@@ -153,13 +156,19 @@ class StubMediaSourceAttachment : public MediaSourceAttachment {
   void Unregister() override {}
   MediaSourceTracer* StartAttachingToMediaElement(HTMLMediaElement*,
                                                   bool* success) override {
+    ++start_count_;
     *success = true;
     return nullptr;
   }
   void CompleteAttachingToMediaElement(
       MediaSourceTracer* tracer,
       std::unique_ptr<WebMediaSource>) override {}
-  void Close(MediaSourceTracer* tracer) override {}
+  void Close(MediaSourceTracer* tracer) override {
+    ++close_count_;
+    if (on_close_) {
+      on_close_.Run();
+    }
+  }
   WebTimeRanges BufferedInternal(MediaSourceTracer* tracer) const override {
     return {};
   }
@@ -170,6 +179,78 @@ class StubMediaSourceAttachment : public MediaSourceAttachment {
   void OnElementTimeUpdate(double time) override {}
   void OnElementError() override {}
   void OnElementContextDestroyed() override {}
+
+  void SetOnClose(base::RepeatingClosure callback) {
+    on_close_ = std::move(callback);
+  }
+  int start_count() const { return start_count_; }
+  int close_count() const { return close_count_; }
+
+ private:
+  base::RepeatingClosure on_close_;
+  int start_count_ = 0;
+  int close_count_ = 0;
+};
+
+class StubMediaSourceHandle final
+    : public GarbageCollected<StubMediaSourceHandle>,
+      public MediaSourceHandle {
+ public:
+  explicit StubMediaSourceHandle(
+      scoped_refptr<MediaSourceAttachment> attachment,
+      String blob_url =
+          "blob:http://example.com/00000000-0000-0000-0000-000000000000")
+      : attachment_(std::move(attachment)), blob_url_(std::move(blob_url)) {}
+
+  scoped_refptr<MediaSourceAttachment> TakeAttachment() override {
+    mark_used();
+    return std::move(attachment_);
+  }
+
+  String GetInternalBlobURL() override { return blob_url_; }
+
+  void Trace(Visitor* visitor) const override {
+    MediaSourceHandle::Trace(visitor);
+  }
+
+ private:
+  scoped_refptr<MediaSourceAttachment> attachment_;
+  String blob_url_;
+};
+
+class ReentrantMediaControls final
+    : public GarbageCollected<ReentrantMediaControls>,
+      public MediaControls {
+ public:
+  explicit ReentrantMediaControls(HTMLMediaElement& media_element)
+      : MediaControls(media_element) {}
+
+  void SetOnNetworkStateChanged(base::RepeatingClosure callback) {
+    on_network_state_changed_ = std::move(callback);
+  }
+
+  void MaybeShow() override {}
+  void Hide() override {}
+  void Reset() override {}
+  void OnControlsListUpdated() override {}
+  void OnTrackElementFailedToLoad() override {}
+  void NetworkStateChanged() override {
+    if (on_network_state_changed_) {
+      on_network_state_changed_.Run();
+    }
+  }
+  LayoutObject* PanelLayoutObject() override { return nullptr; }
+  LayoutObject* TimelineLayoutObject() override { return nullptr; }
+  LayoutObject* ButtonPanelLayoutObject() override { return nullptr; }
+  LayoutObject* ContainerLayoutObject() override { return nullptr; }
+  void SetTestMode(bool) override {}
+  HTMLDivElement* PanelElement() override { return nullptr; }
+  void OnMediaControlsEnabledChange() override {}
+
+  void Trace(Visitor* visitor) const override { MediaControls::Trace(visitor); }
+
+ private:
+  base::RepeatingClosure on_network_state_changed_;
 };
 
 class MockWebMediaPlayer : public EmptyWebMediaPlayer {
@@ -682,6 +763,22 @@ class HTMLMediaElementTestBase : public testing::Test {
       scoped_refptr<MediaSourceAttachment> attachment) {
     Media()->media_source_attachment_ = std::move(attachment);
   }
+
+  void SetMediaControlsForTesting(MediaControls* controls) {
+    Media()->media_controls_ = controls;
+  }
+
+  void CallLoadResourceForTesting(const WebMediaPlayerSource& source,
+                                  const String& content_type) {
+    Media()->LoadResource(source, content_type);
+  }
+
+  void CallMediaSourceOpenedForTesting(
+      std::unique_ptr<WebMediaSource> web_media_source) {
+    Media()->MediaSourceOpened(std::move(web_media_source));
+  }
+
+  void TearDown() override { SetMediaControlsForTesting(nullptr); }
 
   void WrapAudioSourceProviderForTesting(
       scoped_refptr<WebAudioSourceProviderImpl> provider) {
@@ -4342,6 +4439,196 @@ TEST_P(HTMLMediaElementTest,
   EXPECT_EQ(p1->State(), v8::Promise::kFulfilled);
   EXPECT_EQ(p2->State(), v8::Promise::kFulfilled);
   EXPECT_EQ(p3.Get(isolate)->State(), v8::Promise::kFulfilled);
+}
+
+TEST_P(HTMLMediaElementTest,
+       NestedLoadDuringLazyResumptionClosesActiveMediaSource) {
+  ScopedLazyLoadVideoAndAudioForTest scoped_feature(true);
+  SetSecurityOrigin("http://example.com");
+  Media()->GetDocument().GetSettings()->SetScriptEnabled(true);
+  Media()->GetDocument().body()->appendChild(Media());
+
+  auto attachment = base::MakeRefCounted<StubMediaSourceAttachment>();
+  auto* handle = MakeGarbageCollected<StubMediaSourceHandle>(attachment);
+
+  auto* controls = MakeGarbageCollected<ReentrantMediaControls>(*Media());
+  SetMediaControlsForTesting(controls);
+
+  Media()->setAttribute(html_names::kLoadingAttr, AtomicString("lazy"));
+  Media()->SetSrcObjectVariant(handle);
+  test::RunPendingTasks();
+  ASSERT_TRUE(Media()->IsLazyLoadDeferred());
+  EXPECT_EQ(attachment->start_count(), 0);
+
+  bool reentered = false;
+  controls->SetOnNetworkStateChanged(BindRepeating(
+      [](HTMLMediaElement* media, bool* reentered) {
+        if (*reentered ||
+            media->getNetworkState() != HTMLMediaElement::kNetworkLoading) {
+          return;
+        }
+        *reentered = true;
+        media->load();
+      },
+      WrapWeakPersistent(Media()), Unretained(&reentered)));
+
+  // Resume lazy loading via microtask. The re-entrant load() during
+  // SetNetworkState(kNetworkLoading) schedules a follow-up load_timer_; when
+  // that second LoadResource() runs against the spent single-use handle, it
+  // must close the active MediaSourceAttachment before overwriting it.
+  Media()->setAttribute(html_names::kLoadingAttr, AtomicString("eager"));
+  PerformMicrotaskCheckpoint();
+  EXPECT_TRUE(reentered);
+  EXPECT_EQ(attachment->start_count(), 1);
+  EXPECT_EQ(attachment->close_count(), 0);
+
+  test::RunPendingTasks();
+  EXPECT_EQ(attachment->start_count(), 1);
+  EXPECT_EQ(attachment->close_count(), 1);
+  EXPECT_FALSE(Media()->HasMediaSource());
+  EXPECT_FALSE(Media()->GetWebMediaPlayer());
+}
+
+TEST_P(HTMLMediaElementTest,
+       ReentrantSrcObjectClearDuringSelectMediaResourceIsSafe) {
+  SetSecurityOrigin("http://example.com");
+  Media()->GetDocument().body()->appendChild(Media());
+
+  auto attachment = base::MakeRefCounted<StubMediaSourceAttachment>();
+  auto* handle = MakeGarbageCollected<StubMediaSourceHandle>(attachment);
+
+  auto* controls = MakeGarbageCollected<ReentrantMediaControls>(*Media());
+  SetMediaControlsForTesting(controls);
+
+  bool reentered = false;
+  controls->SetOnNetworkStateChanged(BindRepeating(
+      [](HTMLMediaElement* media, bool* reentered) {
+        if (*reentered ||
+            media->getNetworkState() != HTMLMediaElement::kNetworkLoading) {
+          return;
+        }
+        *reentered = true;
+        media->SetSrcObjectVariant(
+            static_cast<MediaStreamDescriptor*>(nullptr));
+      },
+      WrapWeakPersistent(Media()), Unretained(&reentered)));
+
+  Media()->SetSrcObjectVariant(handle);
+  test::RunPendingTasks();
+
+  EXPECT_TRUE(reentered);
+  EXPECT_EQ(attachment->start_count(), 0);
+  EXPECT_EQ(attachment->close_count(), 0);
+  EXPECT_FALSE(Media()->HasMediaSource());
+  EXPECT_FALSE(Media()->GetWebMediaPlayer());
+}
+
+TEST_P(HTMLMediaElementTest,
+       LoadResourceClosesActiveMediaSourceBeforeReattaching) {
+  SetSecurityOrigin("http://example.com");
+
+  auto attachment = base::MakeRefCounted<StubMediaSourceAttachment>();
+  auto* handle = MakeGarbageCollected<StubMediaSourceHandle>(attachment);
+  Media()->SetSrcObjectVariant(handle);
+  test::RunPendingTasks();
+
+  ASSERT_EQ(attachment->start_count(), 1);
+  ASSERT_EQ(attachment->close_count(), 0);
+  ASSERT_TRUE(Media()->HasMediaSource());
+  ASSERT_TRUE(Media()->GetWebMediaPlayer());
+
+  // Re-entering LoadResource() while the single-use MediaSourceHandle is
+  // already spent must close the active attachment before attempting to attach
+  // again (so it cannot be overwritten and orphaned without Close()).
+  CallLoadResourceForTesting(
+      WebMediaPlayerSource(WebURL(KURL(SrcSchemeToURL(TestURLScheme::kBlob)))),
+      String());
+
+  EXPECT_EQ(attachment->close_count(), 1);
+  EXPECT_FALSE(Media()->HasMediaSource());
+  EXPECT_FALSE(Media()->GetWebMediaPlayer());
+}
+
+TEST_P(HTMLMediaElementTest, CloseMediaSourceDoesNotDoubleCloseOnReentrancy) {
+  SetSecurityOrigin("http://example.com");
+
+  auto attachment = base::MakeRefCounted<StubMediaSourceAttachment>();
+  attachment->SetOnClose(BindRepeating(
+      [](HTMLMediaElement* media) {
+        if (media) {
+          media->CloseMediaSource();
+        }
+      },
+      WrapWeakPersistent(Media())));
+  auto* handle = MakeGarbageCollected<StubMediaSourceHandle>(attachment);
+  Media()->SetSrcObjectVariant(handle);
+  test::RunPendingTasks();
+
+  ASSERT_TRUE(Media()->HasMediaSource());
+  Media()->CloseMediaSource();
+
+  EXPECT_EQ(attachment->close_count(), 1);
+  EXPECT_FALSE(Media()->HasMediaSource());
+}
+
+TEST_P(HTMLMediaElementTest, MediaSourceOpenedWithoutAttachmentIsIgnored) {
+  ASSERT_FALSE(Media()->HasMediaSource());
+  CallMediaSourceOpenedForTesting(nullptr);
+  EXPECT_FALSE(Media()->HasMediaSource());
+}
+
+TEST_P(HTMLMediaElementTest, LoadDeferredMediaCancelsPendingLoadTimer) {
+  ScopedLazyLoadVideoAndAudioForTest scoped_feature(true);
+  SetSecurityOrigin("http://example.com");
+  Media()->GetDocument().GetSettings()->SetScriptEnabled(true);
+  Media()->GetDocument().body()->appendChild(Media());
+
+  // Put the element into lazy-deferred state with NETWORK_EMPTY.
+  Media()->setAttribute(html_names::kLoadingAttr, AtomicString("lazy"));
+  SetLazyMediaLoadStateToDeferredForTesting();
+  ASSERT_EQ(Media()->getNetworkState(), HTMLMediaElement::kNetworkEmpty);
+
+  // Switching to eager queues LoadDeferredMediaIfNeededInternal() while
+  // appending <source> in the same turn arms load_timer_ via
+  // InvokeResourceSelectionAlgorithm().
+  Media()->setAttribute(html_names::kLoadingAttr, AtomicString("eager"));
+  auto* source =
+      Media()->GetDocument().CreateRawElement(html_names::kSourceTag);
+  source->setAttribute(html_names::kSrcAttr,
+                       SrcSchemeToURL(TestURLScheme::kHttp));
+  Media()->appendChild(source);
+
+  PerformMicrotaskCheckpoint();
+  ASSERT_TRUE(Media()->GetWebMediaPlayer());
+  ASSERT_EQ(Media()->getNetworkState(), HTMLMediaElement::kNetworkLoading);
+
+  // The pending load_timer_ must have been cancelled so a second selection pass
+  // does not run and transition the element to NETWORK_NO_SOURCE.
+  test::RunPendingTasks();
+  EXPECT_TRUE(Media()->GetWebMediaPlayer());
+  EXPECT_EQ(Media()->getNetworkState(), HTMLMediaElement::kNetworkLoading);
+}
+
+TEST_P(HTMLMediaElementTest, StartPlayerLoadHandlesPlayerClearedDuringLoad) {
+  SetSecurityOrigin("http://example.com");
+  Media()->GetDocument().body()->appendChild(Media());
+
+  // Simulate WebMediaPlayer::Load() synchronously clearing `web_media_player_`
+  // (e.g., via an immediate load failure that re-entrantly invokes load() or
+  // ClearMediaPlayer()). StartPlayerLoad() must return without dereferencing
+  // the cleared player.
+  EXPECT_CALL(*MockMediaPlayer(), Load(_, _, _, _))
+      .WillOnce([this](WebMediaPlayer::LoadType, const WebMediaPlayerSource&,
+                       WebMediaPlayer::CorsMode, bool) {
+        ClearMediaPlayer();
+        return WebMediaPlayer::LoadTiming::kImmediate;
+      });
+  EXPECT_CALL(*MockMediaPlayer(), SetLatencyHint(_)).Times(0);
+
+  Media()->SetSrc(SrcSchemeToURL(TestURLScheme::kHttp));
+  test::RunPendingTasks();
+
+  EXPECT_FALSE(Media()->GetWebMediaPlayer());
 }
 
 }  // namespace blink
