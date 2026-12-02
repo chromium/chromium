@@ -105,7 +105,7 @@ found in the LICENSE file.
 
         <org.chromium.ui.widget.ButtonCompat
             android:id="@+id/adaptive_ui_sheet_secondary_button"
-            style="@style/OutlinedButton"
+            style="@style/TextButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/adaptive_ui_sheet_button_spacing"
