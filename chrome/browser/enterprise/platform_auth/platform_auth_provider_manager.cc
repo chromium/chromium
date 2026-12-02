@@ -40,6 +40,7 @@
 #include "chrome/browser/enterprise/platform_auth/cloud_ap_provider_win.h"
 #elif BUILDFLAG(IS_MAC)
 #include "base/features.h"
+#include "base/values.h"
 #include "chrome/browser/enterprise/browser_management/management_service_factory.h"
 #include "chrome/browser/enterprise/platform_auth/extensible_enterprise_sso_metadata.h"
 #include "chrome/browser/enterprise/platform_auth/extensible_enterprise_sso_prefs_handler.h"
@@ -103,6 +104,11 @@ bool ShouldBeEnabled(PrefService* local_state) {
         current_mdm_config->team_id, current_mdm_config->extension_id);
     if (!idp_metadata) {
       // Only support known IdPs.
+      return false;
+    }
+
+    if (!local_state->GetList(prefs::kExtensibleEnterpriseSSOEnabledIdps)
+             .contains(idp_metadata->idp_name)) {
       return false;
     }
   }

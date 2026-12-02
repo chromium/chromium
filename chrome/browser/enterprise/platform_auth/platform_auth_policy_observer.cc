@@ -33,10 +33,17 @@
 PlatformAuthPolicyObserver::PlatformAuthPolicyObserver(
     PrefService* local_state) {
   pref_change_registrar_.Init(local_state);
+#if BUILDFLAG(IS_MAC)
+  pref_change_registrar_.Add(
+      prefs::kExtensibleEnterpriseSSOEnabledIdps,
+      base::BindRepeating(&PlatformAuthPolicyObserver::OnPrefChanged,
+                          base::Unretained(this)));
+#else
   pref_change_registrar_.Add(
       GetPrefName(),
       base::BindRepeating(&PlatformAuthPolicyObserver::OnPrefChanged,
                           base::Unretained(this)));
+#endif
 
   // Initialize `PlatformAuthProviderManager` using the current policy
   // value.

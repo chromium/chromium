@@ -23,21 +23,27 @@
 #include "net/test/embedded_test_server/default_handlers.h"
 
 #if BUILDFLAG(IS_MAC)
+#include <initializer_list>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/apple/scoped_cftyperef.h"
 #include "base/containers/flat_set.h"
 #include "base/strings/sys_string_conversions.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/values.h"
+#include "chrome/browser/browser_process.h"
 #include "chrome/browser/enterprise/browser_management/management_service_factory.h"
 #include "chrome/browser/enterprise/platform_auth/extensible_enterprise_sso_metadata.h"
 #include "chrome/browser/enterprise/platform_auth/extensible_enterprise_sso_prefs_handler.h"
 #include "chrome/browser/enterprise/platform_auth/platform_auth_features.h"
 #include "chrome/browser/enterprise/platform_auth/scoped_cf_prefs_observer_override.h"
+#include "chrome/common/pref_names.h"
 #include "components/policy/core/common/management/management_service.h"
 #include "components/policy/core/common/management/scoped_management_service_override_for_testing.h"
+#include "components/prefs/pref_service.h"
 #include "content/public/test/test_utils.h"
 #include "url/gurl.h"
 #include "url/origin.h"
@@ -338,6 +344,16 @@ class PlatformAuthManagerMdmConfigBrowserTest : public PlatformBrowserTest {
     content::RunAllTasksUntilIdle();
   }
 
+  void SetEnabledIdps(std::initializer_list<std::string_view> idps) {
+    base::ListValue list;
+    for (std::string_view idp : idps) {
+      list.Append(idp);
+    }
+    g_browser_process->local_state()->SetList(
+        prefs::kExtensibleEnterpriseSSOEnabledIdps, std::move(list));
+    content::RunAllTasksUntilIdle();
+  }
+
   bool IsManagerEnabled() const {
     return PlatformAuthProviderManager::GetInstance().IsEnabled();
   }
@@ -396,6 +412,53 @@ IN_PROC_BROWSER_TEST_F(PlatformAuthManagerMdmConfigBrowserTest,
   UpdateConfigAndWait();
 
   EXPECT_FALSE(IsManagerEnabled());
+}
+
+// Tests that the manager stays disabled when the configured IdP is not in
+// `kExtensibleEnterpriseSSOEnabledIdps`, and enables if the MDM config
+// switches to an allowed IdP.
+IN_PROC_BROWSER_TEST_F(PlatformAuthManagerMdmConfigBrowserTest,
+                       DisabledWhenConfiguredIdpNotEnabled) {
+  SetEnabledIdps({kMicrosoftIdentityProvider, kOktaIdentityProvider});
+
+  mdm_config_ = MdmConfig{.extension_id = kPingSsoExtensionId,
+                          .team_id = kPingSsoTeamId,
+                          .urls = std::vector<std::string>{kSsoUrl}};
+  UpdateConfigAndWait();
+
+  EXPECT_FALSE(IsManagerEnabled());
+  EXPECT_TRUE(GetManagerOrigins().empty());
+
+  mdm_config_ = MdmConfig{.extension_id = kMicrosoftSsoExtensionId,
+                          .team_id = kMicrosoftSsoTeamId,
+                          .urls = std::vector<std::string>{kSsoUrl}};
+  UpdateConfigAndWait();
+
+  EXPECT_TRUE(IsManagerEnabled());
+  EXPECT_TRUE(IsManagerEnabledFor(kSsoUrl));
+}
+
+// Tests that updating `kExtensibleEnterpriseSSOEnabledIdps` at runtime
+// disables and re-enables the manager for the currently configured IdP even
+// while other IdPs remain enabled.
+IN_PROC_BROWSER_TEST_F(PlatformAuthManagerMdmConfigBrowserTest,
+                       ToggledWhenEnabledIdpsPrefChanges) {
+  mdm_config_ = MdmConfig{.extension_id = kPingSsoExtensionId,
+                          .team_id = kPingSsoTeamId,
+                          .urls = std::vector<std::string>{kSsoUrl}};
+  UpdateConfigAndWait();
+  ASSERT_TRUE(IsManagerEnabled());
+  ASSERT_TRUE(IsManagerEnabledFor(kSsoUrl));
+
+  SetEnabledIdps({kMicrosoftIdentityProvider});
+
+  EXPECT_FALSE(IsManagerEnabled());
+  EXPECT_TRUE(GetManagerOrigins().empty());
+
+  SetEnabledIdps({kMicrosoftIdentityProvider, kPingIdentityProvider});
+
+  EXPECT_TRUE(IsManagerEnabled());
+  EXPECT_TRUE(IsManagerEnabledFor(kSsoUrl));
 }
 
 // Tests that the manager is enabled for a known IdP config without a `URLs`
