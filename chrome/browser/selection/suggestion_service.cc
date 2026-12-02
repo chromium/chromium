@@ -194,6 +194,17 @@ SuggestionRequestWithScreenshot BuildServerSuggestionsRequest(
     if (!IsToolAllowedForEndpoint(*tool, active_endpoint_id)) {
       continue;
     }
+    if (active_endpoint_id == mojom::PromptEndpointId::kGoogleSearch &&
+        tool_id == proto::SMART_SELECTION_TOOL_GOOGLE_SEARCH) {
+      // Request bare GEMINI_IN_CHROME (without GiC-only capabilities) so MES
+      // reuses the GiC prompt while ExtractSuggestionsFromResponse() maps it
+      // back to GOOGLE_SEARCH.
+      // TODO(b/587425707): Remove this `if` statement once MES handles
+      // GOOGLE_SEARCH.
+      capabilities.add_available_tools()->set_tool(
+          proto::SMART_SELECTION_TOOL_GEMINI_IN_CHROME);
+      continue;
+    }
     proto::SmartSelectionToolWithCapabilities& tool_cap =
         *capabilities.add_available_tools();
     tool_cap.set_tool(tool_id);
@@ -227,8 +238,15 @@ std::vector<std::unique_ptr<Suggestion>> ExtractSuggestionsFromResponse(
   suggestions.reserve(response.suggestions().size());
   for (const proto::SmartSelectionSuggestion& server_suggestion :
        response.suggestions()) {
+    SuggestionTool::ToolId tool_id = server_suggestion.tool();
+    if (active_endpoint_id == mojom::PromptEndpointId::kGoogleSearch &&
+        tool_id == proto::SMART_SELECTION_TOOL_GEMINI_IN_CHROME) {
+      // TODO(b/587425707): Remove once MES returns GOOGLE_SEARCH suggestions
+      // directly when GOOGLE_SEARCH is advertised without GEMINI_IN_CHROME.
+      tool_id = proto::SMART_SELECTION_TOOL_GOOGLE_SEARCH;
+    }
     if (const raw_ptr<SuggestionTool>* tool =
-            base::FindOrNull(tools, server_suggestion.tool())) {
+            base::FindOrNull(tools, tool_id)) {
       if (!IsToolAllowedForEndpoint(**tool, active_endpoint_id)) {
         continue;
       }

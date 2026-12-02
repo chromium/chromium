@@ -626,10 +626,11 @@ class SuggestionServiceEndpointUnitTest : public SuggestionServiceUnitTest {
   std::vector<std::unique_ptr<CustomTestTool>> registered_tools_;
 };
 
-// Tests that the Google Search endpoint omits GEMINI_IN_CHROME from the request
-// and drops any GEMINI_IN_CHROME suggestions returned by MES while preserving
+// Tests that the Google Search endpoint temporarily advertises bare
+// GEMINI_IN_CHROME (without GiC-only capabilities) and remaps returned
+// GEMINI_IN_CHROME suggestions to GOOGLE_SEARCH while preserving native
 // GOOGLE_SEARCH, GOOGLE_LENS, and QUICK_ANSWERS.
-TEST_F(SuggestionServiceEndpointUnitTest, GoogleSearchFiltersOutGeminiTool) {
+TEST_F(SuggestionServiceEndpointUnitTest, GoogleSearchRemapsGeminiTool) {
   RegisterTool(optimization_guide::proto::SMART_SELECTION_TOOL_GEMINI_IN_CHROME,
                /*capabilities=*/{"calendar_mcp"},
                mojom::PromptEndpointId::kGemini);
@@ -643,7 +644,7 @@ TEST_F(SuggestionServiceEndpointUnitTest, GoogleSearchFiltersOutGeminiTool) {
       {{optimization_guide::proto::SMART_SELECTION_TOOL_GOOGLE_SEARCH,
         "Search this equation"},
        {optimization_guide::proto::SMART_SELECTION_TOOL_GEMINI_IN_CHROME,
-        "Ignored Gemini Action"},
+        "Remapped Gemini Action"},
        {optimization_guide::proto::SMART_SELECTION_TOOL_GOOGLE_LENS,
         "Search with Google Lens"},
        {optimization_guide::proto::SMART_SELECTION_TOOL_QUICK_ANSWERS,
@@ -653,7 +654,7 @@ TEST_F(SuggestionServiceEndpointUnitTest, GoogleSearchFiltersOutGeminiTool) {
       result.request.client_capabilities().available_tools(),
       UnorderedElementsAre(
           ToolWithCapabilities(
-              optimization_guide::proto::SMART_SELECTION_TOOL_GOOGLE_SEARCH,
+              optimization_guide::proto::SMART_SELECTION_TOOL_GEMINI_IN_CHROME,
               IsEmpty()),
           ToolWithCapabilities(
               optimization_guide::proto::SMART_SELECTION_TOOL_GOOGLE_LENS,
@@ -668,11 +669,36 @@ TEST_F(SuggestionServiceEndpointUnitTest, GoogleSearchFiltersOutGeminiTool) {
               optimization_guide::proto::SMART_SELECTION_TOOL_GOOGLE_SEARCH,
               u"Search this equation"),
           SuggestionWith(
+              optimization_guide::proto::SMART_SELECTION_TOOL_GOOGLE_SEARCH,
+              u"Remapped Gemini Action"),
+          SuggestionWith(
               optimization_guide::proto::SMART_SELECTION_TOOL_GOOGLE_LENS,
               u"Search with Google Lens"),
           SuggestionWith(
               optimization_guide::proto::SMART_SELECTION_TOOL_QUICK_ANSWERS,
               u"Explain")));
+}
+
+// Tests that the Google Search endpoint still requests bare GEMINI_IN_CHROME
+// and remaps responses even when no GEMINI_IN_CHROME tool is registered.
+TEST_F(SuggestionServiceEndpointUnitTest,
+       GoogleSearchWorksWithoutGeminiToolRegistered) {
+  RegisterTool(optimization_guide::proto::SMART_SELECTION_TOOL_GOOGLE_SEARCH);
+
+  RequestResult result = ExecuteRequest(
+      mojom::PromptEndpointId::kGoogleSearch,
+      {{optimization_guide::proto::SMART_SELECTION_TOOL_GEMINI_IN_CHROME,
+        "Search this term"}});
+
+  EXPECT_THAT(
+      result.request.client_capabilities().available_tools(),
+      ElementsAre(ToolWithCapabilities(
+          optimization_guide::proto::SMART_SELECTION_TOOL_GEMINI_IN_CHROME,
+          IsEmpty())));
+  EXPECT_THAT(result.suggestions,
+              ElementsAre(SuggestionWith(
+                  optimization_guide::proto::SMART_SELECTION_TOOL_GOOGLE_SEARCH,
+                  u"Search this term")));
 }
 
 // Tests that requesting suggestions for Google Search skips the MES call when
