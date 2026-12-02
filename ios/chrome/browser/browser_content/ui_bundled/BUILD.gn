@@ -147,6 +147,7 @@ source_set("unit_tests") {
     "//third_party/ocmock",
     "//ui/base",
     "//ui/strings:ui_strings_grit",
+    "//url",
   ]
 }
 

@@ -16,12 +16,12 @@
 #import "ios/chrome/browser/overlays/model/public/web_content_area/http_auth_overlay.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/web/public/web_state.h"
-#import "url/gurl.h"
+#import "url/origin.h"
 
 namespace {
-// Checks whether an HTTP authentication dialog is being shown by
-// `overlay_presenter` for a page whose host does not match `web_state_list`'s
-// active WebState's last committed URL.
+// Checks whether an HTTP authentication dialog is being shown for a page whose
+// origin does not match `web_state_list`'s active WebState's last committed
+// URL (including when either URL has an opaque or invalid origin).
 bool IsActiveOverlayRequestForNonCommittedHttpAuthentication(
     WebStateList* web_state_list) {
   DCHECK(web_state_list);
@@ -44,7 +44,8 @@ bool IsActiveOverlayRequestForNonCommittedHttpAuthentication(
     return false;
   }
 
-  return config->url().GetHost() != web_state->GetLastCommittedURL().GetHost();
+  return !url::IsSameOriginWith(config->url(),
+                                web_state->GetLastCommittedURL());
 }
 }  // namespace
 
@@ -57,8 +58,8 @@ bool IsActiveOverlayRequestForNonCommittedHttpAuthentication(
 }
 // The Browser's WebStateList.
 @property(nonatomic, readonly) WebStateList* webStateList;
-// Whether an HTTP authentication dialog is displayed for a page whose host does
-// not match the active WebState's last committed URL.
+// Whether an HTTP authentication dialog is displayed for a page whose origin
+// does not match the active WebState's last committed URL.
 @property(nonatomic, readonly, getter=isShowingAuthDialogForNonCommittedURL)
     BOOL showingAuthDialogForNonCommittedURL;
 @end

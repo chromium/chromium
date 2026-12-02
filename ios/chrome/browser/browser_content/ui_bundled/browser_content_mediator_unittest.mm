@@ -19,6 +19,7 @@
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/platform_test.h"
+#import "url/gurl.h"
 
 using base::test::ios::kWaitForUIElementTimeout;
 using base::test::ios::WaitUntilConditionOrTimeout;
@@ -64,34 +65,43 @@ class BrowserContentMediatorTest : public PlatformTest {
   FakeBrowserContentConsumer* consumer_ = nil;
 };
 
-// Tests that the content area is blocked when an HTTP authentication dialog is
-// shown for a page whose host does not match the last committed URL.
+// Tests that the content area is blocked when an HTTP authentication dialog's
+// origin does not match the last committed URL, and unblocked when dismissed.
 TEST_F(BrowserContentMediatorTest, BlockContentForHTTPAuthDialog) {
   ASSERT_FALSE(consumer_.contentBlocked);
 
-  // Add and activate a WebState with kWebStateUrl.
-  const GURL kWebStateUrl("http://www.committed.test");
   auto passed_web_state = std::make_unique<web::FakeWebState>();
   web::FakeWebState* web_state = passed_web_state.get();
-  web_state->SetCurrentURL(kWebStateUrl);
   browser_->GetWebStateList()->InsertWebState(
       std::move(passed_web_state),
       WebStateList::InsertionParams::Automatic().Activate());
-
-  // Show an HTTP authentication dialog from a different URL.
-  const GURL kHttpAuthUrl("http://www.http_auth.test");
   OverlayRequestQueue* queue = OverlayRequestQueue::FromWebState(
       web_state, OverlayModality::kWebContentArea);
-  std::unique_ptr<OverlayRequest> request =
-      OverlayRequest::CreateWithConfig<HTTPAuthOverlayRequestConfig>(
-          kHttpAuthUrl, /*message=*/"", /*default_username=*/"");
-  queue->AddRequest(std::move(request));
 
-  // Verify that the content is blocked since kHttpAuthUrl is a different host
-  // than kWebStateUrl.
-  EXPECT_TRUE(consumer_.contentBlocked);
+  const struct {
+    const char* committed_url;
+    const char* auth_url;
+    bool expect_blocked;
+  } kTestCases[] = {
+      {"https://example.test/page", "https://example.test:443/", false},
+      {"http://www.committed.test", "http://www.http_auth.test", true},
+      {"https://example.test/page", "http://example.test/", true},
+      {"https://example.test/page", "https://example.test:8443/", true},
+      {"", "", true},
+      {"about:blank", "about:blank", true},
+  };
 
-  // Cancel the request and verify that the content is no longer blocked.
-  queue->CancelAllRequests();
-  EXPECT_FALSE(consumer_.contentBlocked);
+  for (const auto& test_case : kTestCases) {
+    SCOPED_TRACE(testing::Message() << "committed=" << test_case.committed_url
+                                    << " auth=" << test_case.auth_url);
+    web_state->SetCurrentURL(GURL(test_case.committed_url));
+    queue->AddRequest(
+        OverlayRequest::CreateWithConfig<HTTPAuthOverlayRequestConfig>(
+            GURL(test_case.auth_url), /*message=*/"", /*default_username=*/""));
+    ASSERT_TRUE(overlay_presenter_->IsShowingOverlayUI());
+    EXPECT_EQ(test_case.expect_blocked, consumer_.contentBlocked);
+
+    queue->CancelAllRequests();
+    EXPECT_FALSE(consumer_.contentBlocked);
+  }
 }
