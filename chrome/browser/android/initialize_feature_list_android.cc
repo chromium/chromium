@@ -89,7 +89,6 @@ void EnsureFeatureListInitialized() {
 
   // The FeatureList needs to be created before starting the ThreadPool.
   content::StartThreadPool();
-  content::InstallPartitionAllocSchedulerLoopQuarantineTaskObserver();
 
   // No specified process type means this is the Browser process.
   base::allocator::PartitionAllocSupport::Get()

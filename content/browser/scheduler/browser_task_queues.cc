@@ -327,12 +327,6 @@ void BrowserTaskQueues::SetOnTaskCompletedHandler(
   }
 }
 
-void BrowserTaskQueues::AddTaskObserver(base::TaskObserver* task_observer) {
-  for (const auto& queue : queue_data_) {
-    queue.task_queue->AddTaskObserver(task_observer);
-  }
-}
-
 base::sequence_manager::TaskQueue::QueuePriority
 BrowserTaskQueues::GetQueuePriorityForTesting(QueueType type) const {
   return GetBrowserTaskQueue(type)->GetQueuePriority();

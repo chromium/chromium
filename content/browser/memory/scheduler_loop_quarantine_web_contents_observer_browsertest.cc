@@ -11,7 +11,6 @@
 #include "base/strings/escape.h"
 #include "base/strings/string_util.h"
 #include "base/test/scoped_feature_list.h"
-#include "content/common/features.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -89,12 +88,7 @@ class SchedulerLoopQuarantineWebContentsObserverBrowserTest
           }},
          { base::features::kPartitionAllocWithAdvancedChecks,
            {} }},
-        // Disable the task observer because the test body is not considered
-        // to be inside a "task".
-        // TODO(https://crbug.com/351974425): Convert the test to run inside a
-        // task.
-        {features::
-             kPartitionAllocSchedulerLoopQuarantineTaskObserverForBrowserUIThread});
+        {});
 #else
     feature_list_.InitWithFeatures(
         {},

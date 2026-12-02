@@ -388,13 +388,6 @@ BASE_FEATURE(kGroupNIKByJoiningOrigin, base::FEATURE_DISABLED_BY_DEFAULT);
 // https://crbug.com/369342694.
 BASE_FEATURE(kRemoveRendererProcessLimit, base::FEATURE_ENABLED_BY_DEFAULT);
 
-// Purge PartitionAlloc's Scheduler-Loop quarantine when the UI thread is done
-// executing a task. This allow purging memory without scanning the stack. See:
-// https://crbug.com/329027914
-BASE_FEATURE(
-    kPartitionAllocSchedulerLoopQuarantineTaskObserverForBrowserUIThread,
-    base::FEATURE_DISABLED_BY_DEFAULT);
-
 // Killswitch for prefetch devtools UA override (crbug.com/422193319).
 BASE_FEATURE(kPrefetchDevtoolsUserAgentOverride,
              base::FEATURE_ENABLED_BY_DEFAULT);

@@ -184,8 +184,6 @@ class CONTENT_EXPORT BrowserTaskQueues {
 
   scoped_refptr<Handle> GetHandle() { return handle_; }
 
-  void AddTaskObserver(base::TaskObserver* task_observer);
-
   base::sequence_manager::TaskQueue::QueuePriority GetQueuePriorityForTesting(
       QueueType type) const;
 

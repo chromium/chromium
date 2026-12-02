@@ -1426,9 +1426,6 @@ int ContentMainRunnerImpl::RunBrowser(MainFunctionParams main_params,
     if (!delegate_->DidPerformEarlyInitialization()) {
       // The FeatureList needs to be created before starting the ThreadPool.
       StartBrowserThreadPool();
-
-      BrowserTaskExecutor::
-          InstallPartitionAllocSchedulerLoopQuarantineTaskObserver();
     }
 
     // PowerMonitor is needed in reduced mode. BrowserMainLoop will safely skip

@@ -8,22 +8,13 @@
 #include <utility>
 #include <vector>
 
-#include "base/feature_list.h"
 #include "base/functional/callback_helpers.h"
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/task/thread_pool/thread_pool_instance.h"
 #include "base/test/bind.h"
 #include "base/test/mock_callback.h"
-#include "base/test/scoped_feature_list.h"
-#include "base/test/test_future.h"
-#include "content/common/features.h"
 #include "content/public/browser/browser_thread.h"
-#include "partition_alloc/buildflags.h"
-#include "partition_alloc/extended_api.h"
-#include "partition_alloc/partition_alloc_for_testing.h"
-#include "partition_alloc/partition_alloc_public_constants.h"
-#include "partition_alloc/scheduler_loop_quarantine_support.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace content {
@@ -74,7 +65,7 @@ TEST(BrowserUIThreadSchedulerTest, DestructorPostChainDuringShutdown) {
 
 TEST(BrowserUIThreadSchedulerTest,
      PrioritizeMainFrameNavigationNetworkResponse) {
-  auto scheduler = BrowserUIThreadScheduler::CreateForTesting();
+  auto scheduler = std::make_unique<BrowserUIThreadScheduler>();
   scheduler->GetHandle()->OnStartupComplete();
 
   auto default_tq = scheduler->GetHandle()->GetBrowserTaskRunner(
@@ -109,7 +100,7 @@ TEST(BrowserUIThreadSchedulerTest, PreemptionByUserInputUnderContention) {
   // When posted before UserInput tasks (Priority 1) while the UI thread is
   // busy, the subsequent UserInput tasks preempt it and execute first.
   {
-    auto scheduler = BrowserUIThreadScheduler::CreateForTesting();
+    auto scheduler = std::make_unique<BrowserUIThreadScheduler>();
     scheduler->GetHandle()->OnStartupComplete();
 
     auto default_tq = scheduler->GetHandle()->GetBrowserTaskRunner(
@@ -157,7 +148,7 @@ TEST(BrowserUIThreadSchedulerTest, PreemptionByUserInputUnderContention) {
   // busy, it is in the same highest-priority tier and is NOT preempted by later
   // UserInput tasks.
   {
-    auto scheduler = BrowserUIThreadScheduler::CreateForTesting();
+    auto scheduler = std::make_unique<BrowserUIThreadScheduler>();
     scheduler->GetHandle()->OnStartupComplete();
 
     auto default_tq = scheduler->GetHandle()->GetBrowserTaskRunner(
@@ -210,7 +201,7 @@ TEST(BrowserUIThreadSchedulerTest,
   // frame response (kMainFrameNavigationNetworkResponse, Priority 1) is posted
   // afterwards, the main frame response preempts the subframe response and runs
   // first.
-  auto scheduler = BrowserUIThreadScheduler::CreateForTesting();
+  auto scheduler = std::make_unique<BrowserUIThreadScheduler>();
   scheduler->GetHandle()->OnStartupComplete();
 
   auto default_tq = scheduler->GetHandle()->GetBrowserTaskRunner(
@@ -250,7 +241,7 @@ TEST(BrowserUIThreadSchedulerTest,
 }
 
 TEST(BrowserUIThreadSchedulerTest, ConcurrentMainFrameNavigationsFIFO) {
-  auto scheduler = BrowserUIThreadScheduler::CreateForTesting();
+  auto scheduler = std::make_unique<BrowserUIThreadScheduler>();
   scheduler->GetHandle()->OnStartupComplete();
 
   auto default_tq = scheduler->GetHandle()->GetBrowserTaskRunner(
@@ -283,7 +274,7 @@ TEST(BrowserUIThreadSchedulerTest, ConcurrentMainFrameNavigationsFIFO) {
 
 TEST(BrowserUIThreadSchedulerTest,
      MixedContentionUserInputMainFrameAndSubframe) {
-  auto scheduler = BrowserUIThreadScheduler::CreateForTesting();
+  auto scheduler = std::make_unique<BrowserUIThreadScheduler>();
   scheduler->GetHandle()->OnStartupComplete();
 
   auto default_tq = scheduler->GetHandle()->GetBrowserTaskRunner(
@@ -335,7 +326,7 @@ TEST(BrowserUIThreadSchedulerTest,
      StarvationResistanceUnderContinuousUserInput) {
   auto measure_steps_until_run =
       [](BrowserUIThreadScheduler::QueueType nav_queue_type) -> int {
-    auto scheduler = BrowserUIThreadScheduler::CreateForTesting();
+    auto scheduler = std::make_unique<BrowserUIThreadScheduler>();
     scheduler->GetHandle()->OnStartupComplete();
 
     auto user_input_tq = scheduler->GetHandle()->GetBrowserTaskRunner(
@@ -376,70 +367,6 @@ TEST(BrowserUIThreadSchedulerTest,
   EXPECT_EQ(treatment_step, 1);
   // Baseline is starved until the input stream terminates (step 20).
   EXPECT_GE(baseline_step, 20);
-}
-
-class BrowserUIThreadSchedulerLoopQuarantineTest : public testing::Test {
- private:
-  base::test::ScopedFeatureList scoped_feature_list_{
-      features::
-          kPartitionAllocSchedulerLoopQuarantineTaskObserverForBrowserUIThread};
-};
-
-TEST_F(BrowserUIThreadSchedulerLoopQuarantineTest,
-       TestAllocationGetPurgedFromQuarantineAfterTaskCompletion) {
-#if PA_BUILDFLAG(MEMORY_TOOL_REPLACES_ALLOCATOR)
-  GTEST_SKIP() << "This test does not work with memory tools.";
-#elif !PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC) || \
-    !PA_CONFIG(THREAD_CACHE_SUPPORTED)
-  GTEST_SKIP() << "This test requires PA-E and ThreadCache.";
-#else
-  // Prepare PA root for testing.
-  // IMPORTANT: The root (and thus the SchedulerLoopQuarantineBranch) must be
-  // declared first in this test before the BrowserUIThreadScheduler so that
-  // when it gets destroyed in reverse order the branch is still a valid
-  // pointer.
-  partition_alloc::PartitionOptions opts;
-  opts.scheduler_loop_quarantine_thread_local_config.enable_quarantine = true;
-  opts.scheduler_loop_quarantine_thread_local_config.branch_capacity_in_bytes =
-      4096;
-  partition_alloc::PartitionAllocatorForTesting allocator(opts);
-  partition_alloc::PartitionRoot& root = *allocator.root();
-
-  // Disables ThreadCache for the default allocator and enables it for the
-  // testing allocator.
-  partition_alloc::internal::ThreadCacheProcessScopeForTesting tcache_scope(
-      &root);
-
-  partition_alloc::internal::
-      ScopedSchedulerLoopQuarantineBranchAccessorForTesting branch_accessor(
-          &root);
-
-  std::unique_ptr<BrowserUIThreadScheduler> browser_ui_thread_scheduler =
-      BrowserUIThreadScheduler::CreateForTesting();
-  browser_ui_thread_scheduler->GetHandle()->OnStartupComplete();
-
-  // Pick up a queue.
-  auto task_queue =
-      browser_ui_thread_scheduler->GetHandle()->GetBrowserTaskRunner(
-          BrowserUIThreadScheduler::QueueType::kUserBlocking);
-
-  void* ptr = root.Alloc(16);
-
-  base::test::TestFuture<void> future;
-  task_queue->PostTaskAndReply(
-      FROM_HERE, base::BindLambdaForTesting([&]() {
-        EXPECT_FALSE(branch_accessor.IsQuarantined(ptr));
-        root.Free<
-            partition_alloc::internal::FreeFlags::kSchedulerLoopQuarantine>(
-            ptr);
-        EXPECT_TRUE(branch_accessor.IsQuarantined(ptr));
-      }),
-      future.GetCallback());
-  EXPECT_TRUE(future.Wait());
-
-  // `ptr` must not be in the quarantine as the scheduler finished its loop.
-  EXPECT_FALSE(branch_accessor.IsQuarantined(ptr));
-#endif
 }
 
 }  // namespace

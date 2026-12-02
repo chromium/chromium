@@ -15817,8 +15817,7 @@
                         "PartitionAllocWithAdvancedChecks"
                     ],
                     "disable_features": [
-                        "ExcludeOopRasterizationFromSafetyChecks",
-                        "PartitionAllocSchedulerLoopQuarantineTaskObserverForBrowserUIThread"
+                        "ExcludeOopRasterizationFromSafetyChecks"
                     ]
                 }
             ]
@@ -15841,8 +15840,7 @@
                         "PartitionAllocWithAdvancedChecks"
                     ],
                     "disable_features": [
-                        "ExcludeOopRasterizationFromSafetyChecks",
-                        "PartitionAllocSchedulerLoopQuarantineTaskObserverForBrowserUIThread"
+                        "ExcludeOopRasterizationFromSafetyChecks"
                     ]
                 }
             ]

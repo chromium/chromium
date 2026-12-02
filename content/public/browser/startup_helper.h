@@ -18,9 +18,6 @@ namespace content {
 // via //base/task/post_task.h.
 CONTENT_EXPORT void CreateBrowserTaskExecutor();
 
-// Installs the partition alloc scheduler loop quarantine task observer.
-CONTENT_EXPORT void InstallPartitionAllocSchedulerLoopQuarantineTaskObserver();
-
 // Starts the thread pool based on the field trial param settings.
 CONTENT_EXPORT void StartThreadPool();
 
