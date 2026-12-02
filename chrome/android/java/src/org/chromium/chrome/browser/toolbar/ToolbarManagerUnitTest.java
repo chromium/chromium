@@ -189,6 +189,8 @@ import org.chromium.components.browser_ui.desktop_windowing.DesktopWindowStateMa
 import org.chromium.components.browser_ui.device_lock.DeviceLockActivityLauncher;
 import org.chromium.components.browser_ui.styles.IncognitoColors;
 import org.chromium.components.browser_ui.util.BrowserControlsVisibilityDelegate;
+import org.chromium.components.browser_ui.widget.gesture.BackPressHandler;
+import org.chromium.components.browser_ui.widget.gesture.BackPressHandler.BackPressResult;
 import org.chromium.components.browser_ui.widget.scrim.ScrimManager;
 import org.chromium.components.favicon.LargeIconBridge;
 import org.chromium.components.favicon.LargeIconBridgeJni;
@@ -207,6 +209,7 @@ import org.chromium.components.signin.SigninFeatures;
 import org.chromium.components.sync.SyncService;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.content_public.browser.NavigationHandle;
+import org.chromium.content_public.browser.WebContents;
 import org.chromium.net.NetError;
 import org.chromium.ui.KeyboardVisibilityDelegate;
 import org.chromium.ui.base.ActivityResultTracker;
@@ -324,8 +327,11 @@ public class ToolbarManagerUnitTest {
     @Mock private ButtonDataProvider mAdaptiveButtonProvider;
     @Mock private HubManager mHubManager;
     @Mock private TabCreator mTabCreator;
+    @Mock private TabBrowserControlsConstraintsHelper mConstraintsHelper;
+    @Mock private WebContents mWebContents;
 
     @Captor private ArgumentCaptor<ButtonDataObserver> mAdaptiveButtonObserverCaptor;
+    @Captor private ArgumentCaptor<BackPressHandler> mBackPressHandlerCaptor;
 
     private List<ButtonDataProvider> mButtonDataProviders;
     private ActivityController<TestActivity> mActivityController;
@@ -1804,5 +1810,58 @@ public class ToolbarManagerUnitTest {
                 /* requestNewFrame= */ false,
                 /* isVisibilityForced= */ false);
         assertEquals(statusBarHeight, layoutParams.topMargin);
+    }
+
+    @Test
+    public void testHandleBackPress_showsBrowserControls() {
+        TabBrowserControlsConstraintsHelper.setForTesting(mTab, mConstraintsHelper);
+        when(mTab.canGoBack()).thenReturn(true);
+        when(mTab.getWebContents()).thenReturn(mWebContents);
+
+        assertEquals(BackPressResult.SUCCESS, mToolbarManager.handleBackPress());
+        when(mTab.getWebContents()).thenReturn(null);
+
+        verify(mConstraintsHelper).update(BrowserControlsState.SHOWN, /* animate= */ true);
+        verify(mTab).goBack();
+    }
+
+    @Test
+    public void testHandleBackPress_doesNotShowBrowserControlsWhenNotHandled() {
+        TabBrowserControlsConstraintsHelper.setForTesting(mTab, mConstraintsHelper);
+        when(mTab.canGoBack()).thenReturn(false);
+        when(mTab.getWebContents()).thenReturn(mWebContents);
+
+        assertEquals(BackPressResult.FAILURE, mToolbarManager.handleBackPress());
+        when(mTab.getWebContents()).thenReturn(null);
+
+        verify(mConstraintsHelper, never()).update(anyInt(), anyBoolean());
+    }
+
+    @Test
+    public void testHandleBackPress_doesNotShowBrowserControlsWithoutWebContents() {
+        TabBrowserControlsConstraintsHelper.setForTesting(mTab, mConstraintsHelper);
+        when(mTab.canGoBack()).thenReturn(true);
+
+        assertEquals(BackPressResult.SUCCESS, mToolbarManager.handleBackPress());
+
+        verify(mConstraintsHelper, never()).update(anyInt(), anyBoolean());
+        verify(mTab).goBack();
+    }
+
+    @Test
+    public void testTabHistoryBackPressHandler_showsBrowserControls() {
+        verify(mBackPressManager)
+                .addHandler(
+                        mBackPressHandlerCaptor.capture(), eq(BackPressHandler.Type.TAB_HISTORY));
+
+        TabBrowserControlsConstraintsHelper.setForTesting(mTab, mConstraintsHelper);
+        when(mTab.canGoBack()).thenReturn(true);
+        when(mTab.getWebContents()).thenReturn(mWebContents);
+
+        assertEquals(BackPressResult.SUCCESS, mBackPressHandlerCaptor.getValue().handleBackPress());
+        when(mTab.getWebContents()).thenReturn(null);
+
+        verify(mConstraintsHelper).update(BrowserControlsState.SHOWN, /* animate= */ true);
+        verify(mTab).goBack();
     }
 }

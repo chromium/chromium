@@ -3984,6 +3984,16 @@ public class ToolbarManager
 
     public @BackPressResult int handleBackPress() {
         boolean ret = back();
+        if (ret) {
+            Tab tab = mActivityTabProvider.get();
+            if (tab != null && tab.getWebContents() != null) {
+                // Reveal the browser controls when a back press navigates tab history. The page
+                // may be handling all touch input, in which case no scroll gesture can bring the
+                // controls back on screen.
+                TabBrowserControlsConstraintsHelper.update(
+                        tab, BrowserControlsState.SHOWN, /* animate= */ true);
+            }
+        }
         onBackPressStateChanged();
         return ret ? BackPressResult.SUCCESS : BackPressResult.FAILURE;
     }
