@@ -60,6 +60,8 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.test.transit.ViewElement;
+import org.chromium.base.test.transit.ViewPresence;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
@@ -271,7 +273,6 @@ public class SendTabToSelfCoordinatorTest {
     @Test
     @LargeTest
     @EnableFeatures({SigninFeatures.ENABLE_ACTIVITYLESS_SIGNIN_ALL_ENTRY_POINT})
-    @DisabledTest(message = "crbug.com/555079457")
     public void testShowSigninPromoIfSignedOut_activitylessSignin() {
         // An account must be added to the device so the promo is offered.
         mSyncTestRule.addAccount(TestAccounts.ACCOUNT1);
@@ -290,13 +291,13 @@ public class SendTabToSelfCoordinatorTest {
         buildAndShowCoordinator();
 
         // Check the promo is displayed, in particular the sign-in button.
-        onView(
+        waitForDisplayedView(
                         allOf(
                                 withId(R.id.account_picker_continue_as_button),
                                 withParent(withId(R.id.account_picker_state_collapsed))))
-                .perform(click());
+                .click();
 
-        onView(withId(R.id.sheet_item_list)).check(matches(isDisplayed()));
+        waitForDisplayedView(withId(R.id.sheet_item_list));
         histogramWatcher.assertExpected();
     }
 
@@ -634,6 +635,10 @@ public class SendTabToSelfCoordinatorTest {
                     View target = view.findViewById(id);
                     return target == null || target.getVisibility() != View.VISIBLE;
                 });
+    }
+
+    private ViewPresence<View> waitForDisplayedView(Matcher<View> viewMatcher) {
+        return waitForView(viewMatcher, ViewElement.displayingAtLeastOption(90));
     }
 
     private static Matcher<View> deviceRowMatcher(String deviceName) {
