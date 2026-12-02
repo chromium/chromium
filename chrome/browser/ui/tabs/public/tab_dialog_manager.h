@@ -12,6 +12,7 @@
 #include "base/callback_list.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/web_contents.h"
@@ -36,8 +37,8 @@ class TabDialogWidgetObserver;
 
 // Class provides a mechanism to show a tab-scoped dialog on desktop platforms.
 // Please file a bug if you encounter any issues.
-class TabDialogManager : public content::WebContentsObserver,
-                         public gfx::AnimationDelegate {
+class TabDialogManager final : public content::WebContentsObserver,
+                               public gfx::AnimationDelegate {
  public:
   DECLARE_USER_DATA(TabDialogManager);
 
@@ -130,7 +131,8 @@ class TabDialogManager : public content::WebContentsObserver,
   // Called in two different circumstances:
   //  * From an internal WidgetObserver when the Widget is in the process of
   //    being destroyed by external code.
-  //  * From CloseDialog(), right before calling Close() on the widget.
+  //  * From CloseDialog(), right before calling Close() on the widget (if it is
+  //    still alive).
   void WidgetDestroyed(views::Widget* widget);
 
   // Returns the widget associated with the browser window. This widget is used
@@ -207,6 +209,8 @@ class TabDialogManager : public content::WebContentsObserver,
   std::unique_ptr<gfx::LinearAnimation> bounds_animation_;
 
   ui::ScopedUnownedUserData<TabDialogManager> scoped_unowned_user_data_;
+
+  base::WeakPtrFactory<TabDialogManager> weak_ptr_factory_{this};
 };
 
 }  // namespace tabs

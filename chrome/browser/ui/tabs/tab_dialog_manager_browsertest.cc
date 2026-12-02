@@ -7,11 +7,16 @@
 #include <memory>
 #include <utility>
 
+#include "base/callback_list.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/bind.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
+#include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
 #include "chrome/browser/ui/test/test_browser_dialog.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/test/base/in_process_browser_test.h"
@@ -25,13 +30,16 @@
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "ui/base/interaction/polling_state_observer.h"
 #include "ui/base/models/dialog_model.h"
+#include "ui/base/page_transition_types.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/views/background.h"
 #include "ui/views/bubble/bubble_dialog_model_host.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/view_class_properties.h"
+#include "ui/views/widget/widget.h"
 #include "ui/views/window/dialog_delegate.h"
+#include "url/url_constants.h"
 
 namespace tabs {
 
@@ -112,6 +120,34 @@ std::unique_ptr<views::Widget> CreateWidgetWithDialogModel() {
 
   return widget;
 }
+
+// Observes TabStripModel rather than TabInterface::RegisterBlockedStateChanged
+// so closing the tab does not destroy TabModel mid-notification.
+class CloseTabOnUnblockObserver : public TabStripModelObserver {
+ public:
+  CloseTabOnUnblockObserver(TabStripModel* model, TabHandle target_tab)
+      : model_(model), target_tab_(target_tab) {
+    model_->AddObserver(this);
+  }
+
+  void OnTabBlockedStateChanged(TabHandle changed_tab) override {
+    if (changed_tab != target_tab_ || tab_closed_) {
+      return;
+    }
+    const int index = model_->GetIndexOfTab(changed_tab.Get());
+    if (index != TabStripModel::kNoTab && !model_->IsTabBlocked(index)) {
+      tab_closed_ = true;
+      model_->CloseWebContentsAt(index, TabCloseTypes::CLOSE_NONE);
+    }
+  }
+
+  bool tab_closed() const { return tab_closed_; }
+
+ private:
+  raw_ptr<TabStripModel> model_;
+  TabHandle target_tab_;
+  bool tab_closed_ = false;
+};
 
 }  // namespace
 
@@ -399,6 +435,441 @@ IN_PROC_BROWSER_TEST_F(TabDialogManagerBrowserTest,
       Do([&]() { browser_widget->SetBounds(gfx::Rect(50, 50, 400, 400)); }),
       // Verify no crash and widget remains valid.
       CheckResult([&]() { return widget && widget->IsVisible(); }, true));
+}
+
+// Verifies that replacing or closing a dialog handles synchronous widget
+// destruction triggered while unblocking the WebContents, and that normal
+// replacement still closes a surviving widget.
+IN_PROC_BROWSER_TEST_F(TabDialogManagerBrowserTest,
+                       ShowDialogReplacesDialogDestroyedDuringUnblock) {
+  TabInterface* const tab = browser()->GetActiveTabInterface();
+  ASSERT_TRUE(tab);
+  TabDialogManager* const manager = GetTabDialogManager();
+  ASSERT_TRUE(manager);
+
+  std::unique_ptr<views::Widget> widget1 =
+      CreateWidgetWithNoNonClientView(GetHostNativeView());
+  auto params1 = std::make_unique<TabDialogManager::Params>();
+  params1->block_new_modal = false;
+  params1->disable_input = true;
+  manager->ShowDialog(widget1.get(), std::move(params1));
+  ASSERT_TRUE(manager->IsDialogManaged(widget1.get()));
+  ASSERT_TRUE(tab->IsBlocked());
+
+  bool destroyed_on_unblock = false;
+  base::CallbackListSubscription subscription =
+      tab->RegisterBlockedStateChanged(
+          base::BindLambdaForTesting([&](TabInterface*, bool blocked) {
+            if (!blocked && widget1) {
+              destroyed_on_unblock = true;
+              widget1.reset();
+            }
+          }));
+
+  std::unique_ptr<views::Widget> widget2 =
+      CreateWidgetWithNoNonClientView(GetHostNativeView());
+  auto params2 = std::make_unique<TabDialogManager::Params>();
+  params2->block_new_modal = false;
+  params2->disable_input = true;
+  manager->ShowDialog(widget2.get(), std::move(params2));
+
+  EXPECT_TRUE(destroyed_on_unblock);
+  EXPECT_EQ(widget1, nullptr);
+  EXPECT_TRUE(manager->IsDialogManaged(widget2.get()));
+  EXPECT_TRUE(widget2->IsVisible());
+  EXPECT_TRUE(tab->IsBlocked());
+
+  // Verify normal dialog replacement still closes a surviving widget.
+  subscription = {};
+  bool widget2_closed = false;
+  widget2->MakeCloseSynchronous(
+      base::BindLambdaForTesting([&](views::Widget::ClosedReason) {
+        widget2_closed = true;
+        widget2.reset();
+      }));
+
+  std::unique_ptr<views::Widget> widget3 =
+      CreateWidgetWithNoNonClientView(GetHostNativeView());
+  auto params3 = std::make_unique<TabDialogManager::Params>();
+  params3->block_new_modal = false;
+  manager->ShowDialog(widget3.get(), std::move(params3));
+
+  EXPECT_TRUE(widget2_closed);
+  EXPECT_EQ(widget2, nullptr);
+  EXPECT_TRUE(manager->IsDialogManaged(widget3.get()));
+  EXPECT_TRUE(widget3->IsVisible());
+}
+
+// Verifies that CloseDialog() handles synchronous widget destruction during
+// ScopedTabModalUI release notifications.
+IN_PROC_BROWSER_TEST_F(TabDialogManagerBrowserTest,
+                       CloseDialogWhenWidgetDestroyedDuringModalUIRelease) {
+  TabInterface* const tab = browser()->GetActiveTabInterface();
+  ASSERT_TRUE(tab);
+  TabDialogManager* const manager = GetTabDialogManager();
+  ASSERT_TRUE(manager);
+
+  std::unique_ptr<views::Widget> widget =
+      CreateWidgetWithNoNonClientView(GetHostNativeView());
+  auto params = std::make_unique<TabDialogManager::Params>();
+  params->block_new_modal = true;
+  params->disable_input = false;
+  manager->ShowDialog(widget.get(), std::move(params));
+  ASSERT_TRUE(manager->IsDialogManaged(widget.get()));
+  ASSERT_FALSE(tab->CanShowModalUI());
+
+  bool destroyed_on_modal_ui_release = false;
+  base::CallbackListSubscription subscription = tab->RegisterModalUIChanged(
+      base::BindLambdaForTesting([&](TabInterface* updated_tab) {
+        if (updated_tab->CanShowModalUI() && widget) {
+          destroyed_on_modal_ui_release = true;
+          widget.reset();
+        }
+      }));
+
+  manager->CloseDialog();
+
+  EXPECT_TRUE(destroyed_on_modal_ui_release);
+  EXPECT_EQ(widget, nullptr);
+  EXPECT_TRUE(tab->CanShowModalUI());
+}
+
+// Verifies that CloseDialog() safely handles synchronous tab destruction
+// (destroying TabDialogManager) triggered while unblocking the WebContents.
+IN_PROC_BROWSER_TEST_F(TabDialogManagerBrowserTest,
+                       CloseDialogWhenTabClosedDuringUnblock) {
+  ASSERT_TRUE(
+      AddTabAtIndex(1, GURL(url::kAboutBlankURL), ui::PAGE_TRANSITION_TYPED));
+  ASSERT_EQ(2, browser()->tab_strip_model()->count());
+  ASSERT_EQ(1, browser()->tab_strip_model()->active_index());
+
+  TabInterface* const tab = browser()->GetActiveTabInterface();
+  ASSERT_TRUE(tab);
+  TabDialogManager* const manager = GetTabDialogManager();
+  ASSERT_TRUE(manager);
+
+  std::unique_ptr<views::Widget> widget =
+      CreateWidgetWithNoNonClientView(GetHostNativeView());
+  bool widget_closed = false;
+  widget->MakeCloseSynchronous(
+      base::BindLambdaForTesting([&](views::Widget::ClosedReason) {
+        widget_closed = true;
+        widget.reset();
+      }));
+
+  auto params = std::make_unique<TabDialogManager::Params>();
+  params->block_new_modal = true;
+  params->disable_input = true;
+  manager->ShowDialog(widget.get(), std::move(params));
+  ASSERT_TRUE(manager->IsDialogManaged(widget.get()));
+  ASSERT_TRUE(tab->IsBlocked());
+  ASSERT_FALSE(tab->CanShowModalUI());
+
+  const TabHandle tab_handle = tab->GetHandle();
+  CloseTabOnUnblockObserver observer(browser()->tab_strip_model(), tab_handle);
+  manager->CloseDialog();
+
+  EXPECT_TRUE(observer.tab_closed());
+  EXPECT_EQ(nullptr, tab_handle.Get());
+  EXPECT_EQ(1, browser()->tab_strip_model()->count());
+  EXPECT_TRUE(widget_closed);
+  EXPECT_EQ(widget, nullptr);
+}
+
+// Verifies that WidgetDestroyed() safely handles synchronous tab destruction
+// when triggered by external widget destruction rather than CloseDialog().
+IN_PROC_BROWSER_TEST_F(
+    TabDialogManagerBrowserTest,
+    WidgetDestroyedViaExternalResetWhenTabClosedDuringUnblock) {
+  ASSERT_TRUE(
+      AddTabAtIndex(1, GURL(url::kAboutBlankURL), ui::PAGE_TRANSITION_TYPED));
+  ASSERT_EQ(2, browser()->tab_strip_model()->count());
+  ASSERT_EQ(1, browser()->tab_strip_model()->active_index());
+
+  TabInterface* const tab = browser()->GetActiveTabInterface();
+  ASSERT_TRUE(tab);
+  TabDialogManager* const manager = GetTabDialogManager();
+  ASSERT_TRUE(manager);
+
+  std::unique_ptr<views::Widget> widget =
+      CreateWidgetWithNoNonClientView(GetHostNativeView());
+  auto params = std::make_unique<TabDialogManager::Params>();
+  params->block_new_modal = true;
+  params->disable_input = true;
+  manager->ShowDialog(widget.get(), std::move(params));
+  ASSERT_TRUE(manager->IsDialogManaged(widget.get()));
+  ASSERT_TRUE(tab->IsBlocked());
+  ASSERT_FALSE(tab->CanShowModalUI());
+
+  const TabHandle tab_handle = tab->GetHandle();
+  CloseTabOnUnblockObserver observer(browser()->tab_strip_model(), tab_handle);
+  widget.reset();
+
+  EXPECT_TRUE(observer.tab_closed());
+  EXPECT_EQ(nullptr, tab_handle.Get());
+  EXPECT_EQ(1, browser()->tab_strip_model()->count());
+}
+
+// Verifies that WidgetDestroyed() destroys `params_` after unblocking
+// WebContents, so a params destructor that opens a new dialog observes the tab
+// unblocked and does not have the new dialog's blocked state cleared.
+IN_PROC_BROWSER_TEST_F(TabDialogManagerBrowserTest,
+                       WidgetDestroyedGuardsParamsDestructorReentrancy) {
+  TabInterface* const tab = browser()->GetActiveTabInterface();
+  ASSERT_TRUE(tab);
+  TabDialogManager* const manager = GetTabDialogManager();
+  ASSERT_TRUE(manager);
+
+  bool params_destroyed = false;
+  bool unblocked_before_params_destroyed = false;
+  std::unique_ptr<views::Widget> widget2 =
+      CreateWidgetWithNoNonClientView(GetHostNativeView());
+  std::unique_ptr<views::Widget> widget1 =
+      CreateWidgetWithNoNonClientView(GetHostNativeView());
+
+  auto on_params_destroyed = std::make_unique<base::ScopedClosureRunner>(
+      base::BindLambdaForTesting([&]() {
+        params_destroyed = true;
+        unblocked_before_params_destroyed = !tab->IsBlocked();
+        auto params2 = std::make_unique<TabDialogManager::Params>();
+        params2->block_new_modal = false;
+        params2->disable_input = true;
+        manager->ShowDialog(widget2.get(), std::move(params2));
+      }));
+
+  auto params1 = std::make_unique<TabDialogManager::Params>();
+  params1->block_new_modal = false;
+  params1->disable_input = true;
+  params1->should_show_callback =
+      base::BindRepeating([](base::ScopedClosureRunner*, bool&) {},
+                          base::Owned(std::move(on_params_destroyed)));
+  manager->ShowDialog(widget1.get(), std::move(params1));
+  ASSERT_TRUE(manager->IsDialogManaged(widget1.get()));
+  ASSERT_TRUE(tab->IsBlocked());
+
+  manager->CloseDialog();
+
+  EXPECT_TRUE(params_destroyed);
+  EXPECT_TRUE(unblocked_before_params_destroyed);
+  EXPECT_TRUE(manager->IsDialogManaged(widget2.get()));
+  EXPECT_TRUE(widget2->IsVisible());
+  EXPECT_TRUE(tab->IsBlocked());
+}
+
+// Verifies that WidgetDestroyed() destroys `params_` before releasing
+// `ScopedTabModalUI`, so modal-UI observers run after callback-owned state in
+// `params_` has been torn down.
+IN_PROC_BROWSER_TEST_F(TabDialogManagerBrowserTest,
+                       WidgetDestroyedDestroysParamsBeforeModalUIRelease) {
+  TabInterface* const tab = browser()->GetActiveTabInterface();
+  ASSERT_TRUE(tab);
+  TabDialogManager* const manager = GetTabDialogManager();
+  ASSERT_TRUE(manager);
+
+  bool params_destroyed = false;
+  bool params_destroyed_before_modal_ui_release = false;
+  std::unique_ptr<views::Widget> widget =
+      CreateWidgetWithNoNonClientView(GetHostNativeView());
+
+  auto on_params_destroyed = std::make_unique<base::ScopedClosureRunner>(
+      base::BindLambdaForTesting([&]() { params_destroyed = true; }));
+
+  auto params = std::make_unique<TabDialogManager::Params>();
+  params->block_new_modal = true;
+  params->disable_input = true;
+  params->should_show_callback =
+      base::BindRepeating([](base::ScopedClosureRunner*, bool&) {},
+                          base::Owned(std::move(on_params_destroyed)));
+  manager->ShowDialog(widget.get(), std::move(params));
+  ASSERT_TRUE(manager->IsDialogManaged(widget.get()));
+  ASSERT_FALSE(tab->CanShowModalUI());
+
+  base::CallbackListSubscription subscription = tab->RegisterModalUIChanged(
+      base::BindLambdaForTesting([&](TabInterface* updated_tab) {
+        if (updated_tab->CanShowModalUI()) {
+          params_destroyed_before_modal_ui_release = params_destroyed;
+        }
+      }));
+
+  manager->CloseDialog();
+
+  EXPECT_TRUE(params_destroyed);
+  EXPECT_TRUE(params_destroyed_before_modal_ui_release);
+  EXPECT_FALSE(tab->IsBlocked());
+  EXPECT_TRUE(tab->CanShowModalUI());
+}
+
+// Verifies that ShowDialog() ignores a CLIENT_OWNS_WIDGET dialog whose native
+// widget was closed synchronously while dismissing the previous dialog.
+IN_PROC_BROWSER_TEST_F(TabDialogManagerBrowserTest,
+                       ShowDialogSkipsIncomingWidgetClosedDuringCloseDialog) {
+  TabInterface* const tab = browser()->GetActiveTabInterface();
+  ASSERT_TRUE(tab);
+  TabDialogManager* const manager = GetTabDialogManager();
+  ASSERT_TRUE(manager);
+
+  std::unique_ptr<views::Widget> widget1 =
+      CreateWidgetWithNoNonClientView(GetHostNativeView());
+  auto params1 = std::make_unique<TabDialogManager::Params>();
+  params1->block_new_modal = false;
+  params1->disable_input = true;
+  manager->ShowDialog(widget1.get(), std::move(params1));
+  ASSERT_TRUE(manager->IsDialogManaged(widget1.get()));
+  ASSERT_TRUE(tab->IsBlocked());
+
+  std::unique_ptr<views::Widget> widget2 =
+      CreateWidgetWithNoNonClientView(GetHostNativeView());
+  bool closed_incoming_widget = false;
+  base::CallbackListSubscription subscription =
+      tab->RegisterBlockedStateChanged(
+          base::BindLambdaForTesting([&](TabInterface*, bool blocked) {
+            if (!blocked && !closed_incoming_widget) {
+              closed_incoming_widget = true;
+              widget2->CloseNow();
+            }
+          }));
+
+  auto params2 = std::make_unique<TabDialogManager::Params>();
+  params2->block_new_modal = true;
+  params2->disable_input = true;
+  manager->ShowDialog(widget2.get(), std::move(params2));
+
+  EXPECT_TRUE(closed_incoming_widget);
+  EXPECT_TRUE(widget2->IsClosed());
+  EXPECT_FALSE(manager->IsDialogManaged(widget2.get()));
+  EXPECT_FALSE(tab->IsBlocked());
+  EXPECT_TRUE(tab->CanShowModalUI());
+}
+
+// Verifies that ShowDialog() aborts cleanly when the incoming widget is
+// synchronously destroyed while dismissing the previous dialog.
+IN_PROC_BROWSER_TEST_F(
+    TabDialogManagerBrowserTest,
+    ShowDialogSkipsIncomingWidgetDestroyedDuringCloseDialog) {
+  TabInterface* const tab = browser()->GetActiveTabInterface();
+  ASSERT_TRUE(tab);
+  TabDialogManager* const manager = GetTabDialogManager();
+  ASSERT_TRUE(manager);
+
+  std::unique_ptr<views::Widget> widget1 =
+      CreateWidgetWithNoNonClientView(GetHostNativeView());
+  auto params1 = std::make_unique<TabDialogManager::Params>();
+  params1->block_new_modal = false;
+  params1->disable_input = true;
+  manager->ShowDialog(widget1.get(), std::move(params1));
+  ASSERT_TRUE(manager->IsDialogManaged(widget1.get()));
+  ASSERT_TRUE(tab->IsBlocked());
+
+  std::unique_ptr<views::Widget> widget2 =
+      CreateWidgetWithNoNonClientView(GetHostNativeView());
+  bool destroyed_incoming_widget = false;
+  base::CallbackListSubscription subscription =
+      tab->RegisterBlockedStateChanged(
+          base::BindLambdaForTesting([&](TabInterface*, bool blocked) {
+            if (!blocked && widget2) {
+              destroyed_incoming_widget = true;
+              widget2.reset();
+            }
+          }));
+
+  auto params2 = std::make_unique<TabDialogManager::Params>();
+  params2->block_new_modal = true;
+  params2->disable_input = true;
+  manager->ShowDialog(widget2.get(), std::move(params2));
+
+  EXPECT_TRUE(destroyed_incoming_widget);
+  EXPECT_EQ(widget2, nullptr);
+  EXPECT_FALSE(tab->IsBlocked());
+  EXPECT_TRUE(tab->CanShowModalUI());
+}
+
+// Verifies that ShowDialog() does not clobber a competing dialog opened
+// re-entrantly while dismissing the previous dialog.
+IN_PROC_BROWSER_TEST_F(TabDialogManagerBrowserTest,
+                       ShowDialogAbortsWhenCloseDialogOpensCompetingDialog) {
+  TabInterface* const tab = browser()->GetActiveTabInterface();
+  ASSERT_TRUE(tab);
+  TabDialogManager* const manager = GetTabDialogManager();
+  ASSERT_TRUE(manager);
+
+  std::unique_ptr<views::Widget> widget1 =
+      CreateWidgetWithNoNonClientView(GetHostNativeView());
+  auto params1 = std::make_unique<TabDialogManager::Params>();
+  params1->block_new_modal = false;
+  params1->disable_input = true;
+  manager->ShowDialog(widget1.get(), std::move(params1));
+  ASSERT_TRUE(manager->IsDialogManaged(widget1.get()));
+  ASSERT_TRUE(tab->IsBlocked());
+
+  std::unique_ptr<views::Widget> competing_widget =
+      CreateWidgetWithNoNonClientView(GetHostNativeView());
+  std::unique_ptr<views::Widget> widget2 =
+      CreateWidgetWithNoNonClientView(GetHostNativeView());
+  bool showed_competing_dialog = false;
+  base::CallbackListSubscription subscription =
+      tab->RegisterBlockedStateChanged(
+          base::BindLambdaForTesting([&](TabInterface*, bool blocked) {
+            if (!blocked && !showed_competing_dialog) {
+              showed_competing_dialog = true;
+              auto competing_params =
+                  std::make_unique<TabDialogManager::Params>();
+              competing_params->disable_input = false;
+              manager->ShowDialog(competing_widget.get(),
+                                  std::move(competing_params));
+            }
+          }));
+
+  auto params2 = std::make_unique<TabDialogManager::Params>();
+  params2->block_new_modal = true;
+  params2->disable_input = true;
+  manager->ShowDialog(widget2.get(), std::move(params2));
+
+  EXPECT_TRUE(showed_competing_dialog);
+  EXPECT_TRUE(manager->IsDialogManaged(competing_widget.get()));
+  EXPECT_TRUE(competing_widget->IsVisible());
+  EXPECT_FALSE(manager->IsDialogManaged(widget2.get()));
+  EXPECT_FALSE(widget2->IsVisible());
+  EXPECT_FALSE(tab->IsBlocked());
+  EXPECT_FALSE(tab->CanShowModalUI());
+}
+
+// Verifies that ShowDialog() aborts cleanly when closing the previous dialog
+// synchronously closes the tab (destroying TabDialogManager).
+IN_PROC_BROWSER_TEST_F(TabDialogManagerBrowserTest,
+                       ShowDialogAbortsWhenTabClosedDuringReplace) {
+  ASSERT_TRUE(
+      AddTabAtIndex(1, GURL(url::kAboutBlankURL), ui::PAGE_TRANSITION_TYPED));
+  ASSERT_EQ(2, browser()->tab_strip_model()->count());
+  ASSERT_EQ(1, browser()->tab_strip_model()->active_index());
+
+  TabInterface* const tab = browser()->GetActiveTabInterface();
+  ASSERT_TRUE(tab);
+  TabDialogManager* const manager = GetTabDialogManager();
+  ASSERT_TRUE(manager);
+
+  std::unique_ptr<views::Widget> widget1 =
+      CreateWidgetWithNoNonClientView(GetHostNativeView());
+  auto params1 = std::make_unique<TabDialogManager::Params>();
+  params1->block_new_modal = false;
+  params1->disable_input = true;
+  manager->ShowDialog(widget1.get(), std::move(params1));
+  ASSERT_TRUE(manager->IsDialogManaged(widget1.get()));
+  ASSERT_TRUE(tab->IsBlocked());
+
+  std::unique_ptr<views::Widget> widget2 =
+      CreateWidgetWithNoNonClientView(GetHostNativeView());
+  const TabHandle tab_handle = tab->GetHandle();
+  CloseTabOnUnblockObserver observer(browser()->tab_strip_model(), tab_handle);
+  auto params2 = std::make_unique<TabDialogManager::Params>();
+  params2->block_new_modal = true;
+  params2->disable_input = true;
+  manager->ShowDialog(widget2.get(), std::move(params2));
+
+  EXPECT_TRUE(observer.tab_closed());
+  EXPECT_EQ(nullptr, tab_handle.Get());
+  EXPECT_EQ(1, browser()->tab_strip_model()->count());
+  EXPECT_TRUE(widget1->IsClosed());
+  EXPECT_FALSE(widget2->IsVisible());
 }
 
 class TabDialogManagerPixelTest : public DialogBrowserTest {

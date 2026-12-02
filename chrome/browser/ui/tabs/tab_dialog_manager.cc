@@ -10,6 +10,7 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/memory/ptr_util.h"
+#include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -335,7 +336,14 @@ void TabDialogManager::ShowDialog(views::Widget* widget,
       << "Animated widgets are not compatible with autosized.";
 
   if (params_ && !params_->block_new_modal && widget_) {
+    base::WeakPtr<TabDialogManager> weak_this = weak_ptr_factory_.GetWeakPtr();
+    base::WeakPtr<views::Widget> weak_widget = widget->GetWeakPtr();
     CloseDialog();
+    // Observers notified during CloseDialog() may synchronously destroy `this`,
+    // close or destroy the incoming widget, or show another dialog.
+    if (!weak_this || !weak_widget || weak_widget->IsClosed() || widget_) {
+      return;
+    }
   }
   widget_ = widget;
   params_ = std::move(params);
@@ -389,15 +397,17 @@ std::unique_ptr<views::Widget> TabDialogManager::CreateAndShowDialog(
 
 void TabDialogManager::CloseDialog() {
   if (widget_) {
-    views::Widget* widget = widget_;
+    base::WeakPtr<views::Widget> widget = widget_->GetWeakPtr();
 
     // First reset all state tracked by this class.
-    WidgetDestroyed(widget_);
+    WidgetDestroyed(widget_.get());
 
-    // Now destroy the Widget. We don't know whether destruction will be
-    // synchronous or asynchronous, but we no longer hold any state at this
-    // point so it doesn't matter.
-    widget->Close();
+    // Now destroy the Widget if it was not already destroyed while resetting
+    // state. Re-entrant observers inside WidgetDestroyed() may also have
+    // destroyed `this`, so do not access member state after this point.
+    if (widget) {
+      widget->Close();
+    }
   }
 }
 
@@ -421,7 +431,12 @@ void TabDialogManager::WidgetDestroyed(views::Widget* widget) {
   // Check if we had blocked the web contents in this iteration.
   const bool did_block_web_contents = params_ && params_->disable_input;
   widget_ = nullptr;
-  params_.reset();
+  // Move state whose destruction may run callbacks into locals so re-entrant
+  // callbacks cannot observe stale state on `this`, and later resets cannot
+  // clobber a newly shown dialog or touch `this` after destruction.
+  std::unique_ptr<Params> params = std::move(params_);
+  std::unique_ptr<ScopedTabModalUI> showing_modal_ui =
+      std::move(showing_modal_ui_);
   tab_dialog_widget_observer_.reset();
   scoped_ignore_input_events_.reset();
   web_contents_modal_dialog_host_observer_.reset();
@@ -437,10 +452,15 @@ void TabDialogManager::WidgetDestroyed(views::Widget* widget) {
           /*blocked=*/false);
     }
   }
+  // Destroy `params` after unblocking WebContents so callback destructors that
+  // open a new dialog do not get unblocked by SetWebContentsBlocked(...,
+  // false), and before releasing modal UI so callback-owned state is torn down
+  // before modal-UI observers run.
+  params.reset();
   // Resetting ScopedTabModalUI may cause the showing of a new dialog.
   // Leaving it at the end of the function to prevent its side effects
   // from being overridden.
-  showing_modal_ui_.reset();
+  showing_modal_ui.reset();
 }
 
 views::Widget* TabDialogManager::GetHostWidget() const {
