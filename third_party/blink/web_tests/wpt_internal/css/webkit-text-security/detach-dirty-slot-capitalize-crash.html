@@ -1,0 +1,19 @@
+<!doctype html>
+<title>Do not crash when detaching a shadow host with dirty slot assignment and -webkit-text-security</title>
+<link rel="help" href="https://crbug.com/589800521">
+<style>
+  #h {
+    text-transform: capitalize;
+    -webkit-text-security: square;
+  }
+</style>
+<div id="h">
+  <template shadowrootmode="open"><slot name="a"></slot><slot></slot></template>
+  <div slot="a">x</div>text
+</div>
+<script>
+  const h = document.getElementById('h');
+  h.offsetTop;
+  h.appendChild(document.createElement('div'));
+  h.remove();
+</script>
