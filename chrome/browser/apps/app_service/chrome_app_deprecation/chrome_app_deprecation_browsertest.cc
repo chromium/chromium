@@ -87,7 +87,7 @@ class ChromeAppDeprecationAdminInstalledAppsBrowserTest
  public:
   void SetUpOnMainThread() override {
     extensions::PlatformAppBrowserTest::SetUpOnMainThread();
-    ASSERT_TRUE(base::FeatureList::IsEnabled(kAllowAdminInstalledChromeApps));
+    ASSERT_FALSE(base::FeatureList::IsEnabled(kAllowAdminInstalledChromeApps));
   }
 
  protected:
@@ -105,38 +105,7 @@ class ChromeAppDeprecationAdminInstalledAppsBrowserTest
 };
 
 IN_PROC_BROWSER_TEST_F(ChromeAppDeprecationAdminInstalledAppsBrowserTest,
-                       DefaultFeatureFlagAllowsLaunch) {
-  const Extension* app = LoadAdminInstalledPlatformApp();
-  ASSERT_TRUE(app);
-
-  ExtensionTestMessageListener launched_listener("Launched");
-  RunPlatformApp(app);
-  ASSERT_TRUE(launched_listener.WaitUntilSatisfied());
-
-  histogram_tester_.ExpectUniqueSample(
-      "Apps.AppLaunch.ChromeAppsDeprecationCheck",
-      /*DeprecationCheckOutcome::kManagedAllowedByFlag*/ 7, 1);
-}
-
-class ChromeAppDeprecationAdminInstalledAppsDisabledFlagBrowserTest
-    : public ChromeAppDeprecationAdminInstalledAppsBrowserTest {
- public:
-  ChromeAppDeprecationAdminInstalledAppsDisabledFlagBrowserTest() {
-    scoped_feature_list_.InitAndDisableFeature(kAllowAdminInstalledChromeApps);
-  }
-
-  void SetUpOnMainThread() override {
-    extensions::PlatformAppBrowserTest::SetUpOnMainThread();
-    ASSERT_FALSE(base::FeatureList::IsEnabled(kAllowAdminInstalledChromeApps));
-  }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_F(
-    ChromeAppDeprecationAdminInstalledAppsDisabledFlagBrowserTest,
-    NotAllowlistedBlocked) {
+                       NotAllowlistedBlocked) {
   const Extension* app = LoadAdminInstalledPlatformApp();
   ASSERT_TRUE(app);
 
@@ -148,9 +117,8 @@ IN_PROC_BROWSER_TEST_F(
       /*DeprecationCheckOutcome::kManagedBlocked*/ 10, 1);
 }
 
-IN_PROC_BROWSER_TEST_F(
-    ChromeAppDeprecationAdminInstalledAppsDisabledFlagBrowserTest,
-    AllowlistedAllowsLaunch) {
+IN_PROC_BROWSER_TEST_F(ChromeAppDeprecationAdminInstalledAppsBrowserTest,
+                       AllowlistedAllowsLaunch) {
   const Extension* app = LoadAdminInstalledPlatformApp();
   ASSERT_TRUE(app);
 
@@ -165,9 +133,8 @@ IN_PROC_BROWSER_TEST_F(
       /*DeprecationCheckOutcome::kManagedAllowedByAllowlist*/ 8, 1);
 }
 
-IN_PROC_BROWSER_TEST_F(
-    ChromeAppDeprecationAdminInstalledAppsDisabledFlagBrowserTest,
-    PolicyOverrideAllowsLaunch) {
+IN_PROC_BROWSER_TEST_F(ChromeAppDeprecationAdminInstalledAppsBrowserTest,
+                       PolicyOverrideAllowsLaunch) {
   const Extension* app = LoadAdminInstalledPlatformApp();
   ASSERT_TRUE(app);
 
@@ -181,6 +148,37 @@ IN_PROC_BROWSER_TEST_F(
   histogram_tester_.ExpectUniqueSample(
       "Apps.AppLaunch.ChromeAppsDeprecationCheck",
       /*DeprecationCheckOutcome::kManagedAllowedByAdminPolicy*/ 9, 1);
+}
+
+class ChromeAppDeprecationAdminInstalledAppsEnabledFlagBrowserTest
+    : public ChromeAppDeprecationAdminInstalledAppsBrowserTest {
+ public:
+  ChromeAppDeprecationAdminInstalledAppsEnabledFlagBrowserTest() {
+    scoped_feature_list_.InitAndEnableFeature(kAllowAdminInstalledChromeApps);
+  }
+
+  void SetUpOnMainThread() override {
+    extensions::PlatformAppBrowserTest::SetUpOnMainThread();
+    ASSERT_TRUE(base::FeatureList::IsEnabled(kAllowAdminInstalledChromeApps));
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(
+    ChromeAppDeprecationAdminInstalledAppsEnabledFlagBrowserTest,
+    EnabledFeatureFlagAllowsLaunch) {
+  const Extension* app = LoadAdminInstalledPlatformApp();
+  ASSERT_TRUE(app);
+
+  ExtensionTestMessageListener launched_listener("Launched");
+  RunPlatformApp(app);
+  ASSERT_TRUE(launched_listener.WaitUntilSatisfied());
+
+  histogram_tester_.ExpectUniqueSample(
+      "Apps.AppLaunch.ChromeAppsDeprecationCheck",
+      /*DeprecationCheckOutcome::kManagedAllowedByFlag*/ 7, 1);
 }
 
 }  // namespace apps::chrome_app_deprecation

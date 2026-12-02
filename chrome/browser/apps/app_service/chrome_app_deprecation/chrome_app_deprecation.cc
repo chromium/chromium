@@ -34,7 +34,7 @@ BASE_FEATURE(kAllowUserInstalledChromeApps, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kAllowChromeAppsInKioskSessions,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
-BASE_FEATURE(kAllowAdminInstalledChromeApps, base::FEATURE_ENABLED_BY_DEFAULT);
+BASE_FEATURE(kAllowAdminInstalledChromeApps, base::FEATURE_DISABLED_BY_DEFAULT);
 
 BASE_FEATURE(kChromeAppsDeprecationComponentUpdater,
              base::FEATURE_ENABLED_BY_DEFAULT);
