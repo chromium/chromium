@@ -171,7 +171,8 @@ IN_PROC_BROWSER_TEST_P(SingleClientCookiesSyncTest, DownloadAndDelete) {
       CreatePredefinedCookieSpecificsForTest(
           0, /*creation_time=*/base::Time::Now(), /*persistent=*/true);
   AddCookieOnTheServer(remote_cookie);
-  ASSERT_TRUE(ServerCountMatchStatusChecker(syncer::COOKIES, 1).Wait());
+  ASSERT_TRUE(ServerCountMatchStatusChecker(GetFakeServer(), syncer::COOKIES, 1)
+                  .Wait());
 
   ASSERT_TRUE(SetupSync());
   ASSERT_TRUE(GetSyncService(0)->GetActiveDataTypes().Has(syncer::COOKIES));
@@ -184,7 +185,8 @@ IN_PROC_BROWSER_TEST_P(SingleClientCookiesSyncTest, DownloadAndDelete) {
   // Delete `remote_cookie` on the client and check that the server reflects
   // this.
   DeleteCookieOnTheClient(remote_cookie);
-  EXPECT_TRUE(ServerCountMatchStatusChecker(syncer::COOKIES, 0).Wait());
+  EXPECT_TRUE(ServerCountMatchStatusChecker(GetFakeServer(), syncer::COOKIES, 0)
+                  .Wait());
 }
 
 IN_PROC_BROWSER_TEST_P(SingleClientCookiesSyncTest,
@@ -202,7 +204,8 @@ IN_PROC_BROWSER_TEST_P(SingleClientCookiesSyncTest, DownloadOnExistingClient) {
           0, /*creation_time=*/base::Time::Now(), /*persistent=*/true);
   AddCookieOnTheServer(remote_cookie);
   ASSERT_TRUE(SetupClients());
-  ASSERT_TRUE(ServerCountMatchStatusChecker(syncer::COOKIES, 1).Wait());
+  ASSERT_TRUE(ServerCountMatchStatusChecker(GetFakeServer(), syncer::COOKIES, 1)
+                  .Wait());
 
   // Check that the client downloaded `remote_cookie`.
   EXPECT_TRUE(CookiePresenceChecker(GetSyncService(0), GetFloatingSsoBridge(),
@@ -215,7 +218,8 @@ IN_PROC_BROWSER_TEST_P(SingleClientCookiesSyncTest, Upload) {
   ASSERT_TRUE(GetSyncService(0)->GetActiveDataTypes().Has(syncer::COOKIES));
 
   // Make sure that the server has no cookies initially.
-  ASSERT_TRUE(ServerCountMatchStatusChecker(syncer::COOKIES, 0).Wait());
+  ASSERT_TRUE(ServerCountMatchStatusChecker(GetFakeServer(), syncer::COOKIES, 0)
+                  .Wait());
 
   // Add a new cookie on the client.
   sync_pb::CookieSpecifics cookie_from_client =
@@ -224,7 +228,8 @@ IN_PROC_BROWSER_TEST_P(SingleClientCookiesSyncTest, Upload) {
   AddCookieOnTheClient(cookie_from_client);
 
   // Check that the server receives the cookie.
-  EXPECT_TRUE(ServerCountMatchStatusChecker(syncer::COOKIES, 1).Wait());
+  EXPECT_TRUE(ServerCountMatchStatusChecker(GetFakeServer(), syncer::COOKIES, 1)
+                  .Wait());
 }
 
 IN_PROC_BROWSER_TEST_P(SingleClientCookiesSyncTest, FloatingSsoPolicyDisabled) {

@@ -278,8 +278,9 @@ IN_PROC_BROWSER_TEST_P(SingleClientSendTabToSelfSyncTest,
                   send_tab_to_self::ShareEntryPoint::kShareSheet);
 
   // Wait for the entry to be committed to the server.
-  ASSERT_TRUE(
-      ServerCountMatchStatusChecker(syncer::SEND_TAB_TO_SELF, 1).Wait());
+  ASSERT_TRUE(ServerCountMatchStatusChecker(GetFakeServer(),
+                                            syncer::SEND_TAB_TO_SELF, 1)
+                  .Wait());
 
   // Read the proto from the fake server and verify.
   const std::vector<sync_pb::SyncEntity> entities =
@@ -476,7 +477,9 @@ IN_PROC_BROWSER_TEST_P(SingleClientSendTabToSelfSyncTest,
   user_event_service->RecordUserEvent(
       std::make_unique<sync_pb::UserEventSpecifics>(
           user_events_helper::CreateTestEvent(base::Time::Now())));
-  ASSERT_TRUE(ServerCountMatchStatusChecker(syncer::USER_EVENTS, 1).Wait());
+  ASSERT_TRUE(
+      ServerCountMatchStatusChecker(GetFakeServer(), syncer::USER_EVENTS, 1)
+          .Wait());
 
   // Repurpose the deleted checker to ensure `url` wasn't added.
   EXPECT_TRUE(
@@ -595,8 +598,9 @@ IN_PROC_BROWSER_TEST_P(SingleClientSendTabToSelfSyncTest,
   controller->OnDeviceSelected(kTargetDeviceSyncCacheGuid, kSenderDeviceName,
                                FormFactor::kDesktop);
 
-  ASSERT_TRUE(
-      ServerCountMatchStatusChecker(syncer::SEND_TAB_TO_SELF, 1).Wait());
+  ASSERT_TRUE(ServerCountMatchStatusChecker(GetFakeServer(),
+                                            syncer::SEND_TAB_TO_SELF, 1)
+                  .Wait());
 
   const std::vector<sync_pb::SyncEntity> entities =
       fake_server_->GetSyncEntitiesByDataType(syncer::SEND_TAB_TO_SELF);
@@ -645,8 +649,9 @@ IN_PROC_BROWSER_TEST_P(SingleClientSendTabToSelfSyncTest, ShouldSendEmptyPage) {
   controller->OnDeviceSelected(kTargetDeviceSyncCacheGuid, kSenderDeviceName,
                                FormFactor::kDesktop);
 
-  ASSERT_TRUE(
-      ServerCountMatchStatusChecker(syncer::SEND_TAB_TO_SELF, 1).Wait());
+  ASSERT_TRUE(ServerCountMatchStatusChecker(GetFakeServer(),
+                                            syncer::SEND_TAB_TO_SELF, 1)
+                  .Wait());
 
   const std::vector<sync_pb::SyncEntity> entities =
       fake_server_->GetSyncEntitiesByDataType(syncer::SEND_TAB_TO_SELF);

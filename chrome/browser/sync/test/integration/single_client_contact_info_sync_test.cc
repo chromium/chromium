@@ -501,7 +501,9 @@ IN_PROC_BROWSER_TEST_P(SingleClientContactInfoSyncTest,
   autofill::AutofillProfile profile2 = BuildTestAccountProfile();
   GetPersonalDataManager()->address_data_manager().AddProfile(profile2);
 
-  ASSERT_TRUE(ServerCountMatchStatusChecker(syncer::CONTACT_INFO, 2).Wait());
+  ASSERT_TRUE(
+      ServerCountMatchStatusChecker(GetFakeServer(), syncer::CONTACT_INFO, 2)
+          .Wait());
   // Verifies that `profile` has preserved unknown_fields.
   EXPECT_THAT(fake_server_->GetSyncEntitiesByDataType(syncer::CONTACT_INFO),
               UnorderedElementsAre(
@@ -586,7 +588,9 @@ IN_PROC_BROWSER_TEST_P(SingleClientContactInfoSyncTest,
 
   GetSyncService(0)->TriggerLocalDataMigration({syncer::CONTACT_INFO});
 
-  EXPECT_TRUE(ServerCountMatchStatusChecker(syncer::CONTACT_INFO, 2).Wait());
+  EXPECT_TRUE(
+      ServerCountMatchStatusChecker(GetFakeServer(), syncer::CONTACT_INFO, 2)
+          .Wait());
   EXPECT_THAT(fake_server_->GetSyncEntitiesByDataType(syncer::CONTACT_INFO),
               UnorderedElementsAre(
                   HasContactInfoWithAddress(profile1.GetRawInfo(
@@ -639,7 +643,9 @@ IN_PROC_BROWSER_TEST_P(SingleClientContactInfoSyncTest,
   GetSyncService(0)->TriggerLocalDataMigrationForItems(
       {{syncer::CONTACT_INFO, {profile1.guid()}}});
 
-  EXPECT_TRUE(ServerCountMatchStatusChecker(syncer::CONTACT_INFO, 1).Wait());
+  EXPECT_TRUE(
+      ServerCountMatchStatusChecker(GetFakeServer(), syncer::CONTACT_INFO, 1)
+          .Wait());
   EXPECT_THAT(fake_server_->GetSyncEntitiesByDataType(syncer::CONTACT_INFO),
               ElementsAre(HasContactInfoWithAddress(profile1.GetRawInfo(
                   autofill::FieldType::ADDRESS_HOME_STREET_ADDRESS))));

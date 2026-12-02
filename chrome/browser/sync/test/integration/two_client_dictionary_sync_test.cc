@@ -148,8 +148,9 @@ IN_PROC_BROWSER_TEST_P(TwoClientDictionarySyncTest, Limit) {
   ASSERT_TRUE(AddWords(0, chunk_size, "foo-0-"));
   ASSERT_EQ(chunk_size, GetDictionarySize(0));
 
-  ASSERT_TRUE(
-      ServerCountMatchStatusChecker(syncer::DICTIONARY, chunk_size).Wait());
+  ASSERT_TRUE(ServerCountMatchStatusChecker(GetFakeServer(), syncer::DICTIONARY,
+                                            chunk_size)
+                  .Wait());
   ASSERT_TRUE(NumDictionaryEntriesChecker(1, chunk_size).Wait());
 
   // Now add 2x `chunk_size` words to client #1, this will cause the count of
@@ -158,7 +159,7 @@ IN_PROC_BROWSER_TEST_P(TwoClientDictionarySyncTest, Limit) {
   ASSERT_TRUE(AddWords(1, 2 * chunk_size, "foo-1-"));
   ASSERT_EQ(3 * chunk_size, GetDictionarySize(1));
 
-  ASSERT_TRUE(ServerCountMatchStatusChecker(syncer::DICTIONARY,
+  ASSERT_TRUE(ServerCountMatchStatusChecker(GetFakeServer(), syncer::DICTIONARY,
                                             kMaxSyncableDictionaryWords)
                   .Wait());
   ASSERT_TRUE(

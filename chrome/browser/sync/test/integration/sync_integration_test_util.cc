@@ -21,9 +21,10 @@ void SetCustomTheme(Profile* profile, int theme_index) {
 }
 
 ServerCountMatchStatusChecker::ServerCountMatchStatusChecker(
+    fake_server::FakeServer* fake_server,
     syncer::DataType type,
     size_t count)
-    : type_(type), count_(count) {}
+    : FakeServerMatchStatusChecker(fake_server), type_(type), count_(count) {}
 
 bool ServerCountMatchStatusChecker::IsExitConditionSatisfied(std::ostream* os) {
   size_t actual_count = fake_server()->GetSyncEntitiesByDataType(type_).size();

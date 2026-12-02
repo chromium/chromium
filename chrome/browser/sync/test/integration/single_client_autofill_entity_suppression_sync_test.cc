@@ -57,9 +57,9 @@ IN_PROC_BROWSER_TEST_P(SingleClientAutofillEntitySuppressionSyncTest,
   ASSERT_TRUE(
       GetEntityMetadataManager()->SuppressEntity(GetPassportEntityInstance()));
 
-  EXPECT_TRUE(
-      ServerCountMatchStatusChecker(syncer::AUTOFILL_ENTITY_SUPPRESSION, 1)
-          .Wait());
+  EXPECT_TRUE(ServerCountMatchStatusChecker(
+                  GetFakeServer(), syncer::AUTOFILL_ENTITY_SUPPRESSION, 1)
+                  .Wait());
 }
 
 IN_PROC_BROWSER_TEST_P(SingleClientAutofillEntitySuppressionSyncTest,
@@ -67,16 +67,16 @@ IN_PROC_BROWSER_TEST_P(SingleClientAutofillEntitySuppressionSyncTest,
   const EntityInstance passport = GetPassportEntityInstance();
   ASSERT_TRUE(SetupSync());
   ASSERT_TRUE(GetEntityMetadataManager()->SuppressEntity(passport));
-  ASSERT_TRUE(
-      ServerCountMatchStatusChecker(syncer::AUTOFILL_ENTITY_SUPPRESSION, 1)
-          .Wait());
+  ASSERT_TRUE(ServerCountMatchStatusChecker(
+                  GetFakeServer(), syncer::AUTOFILL_ENTITY_SUPPRESSION, 1)
+                  .Wait());
 
   ASSERT_TRUE(GetEntityMetadataManager()->UndoInSessionSuppressedEntity(
       passport.guid()));
 
-  EXPECT_TRUE(
-      ServerCountMatchStatusChecker(syncer::AUTOFILL_ENTITY_SUPPRESSION, 0)
-          .Wait());
+  EXPECT_TRUE(ServerCountMatchStatusChecker(
+                  GetFakeServer(), syncer::AUTOFILL_ENTITY_SUPPRESSION, 0)
+                  .Wait());
 }
 
 IN_PROC_BROWSER_TEST_P(SingleClientAutofillEntitySuppressionSyncTest,
@@ -84,16 +84,16 @@ IN_PROC_BROWSER_TEST_P(SingleClientAutofillEntitySuppressionSyncTest,
   ASSERT_TRUE(SetupSync());
   ASSERT_TRUE(
       GetEntityMetadataManager()->SuppressEntity(GetPassportEntityInstance()));
-  ASSERT_TRUE(
-      ServerCountMatchStatusChecker(syncer::AUTOFILL_ENTITY_SUPPRESSION, 1)
-          .Wait());
+  ASSERT_TRUE(ServerCountMatchStatusChecker(
+                  GetFakeServer(), syncer::AUTOFILL_ENTITY_SUPPRESSION, 1)
+                  .Wait());
 
   ASSERT_TRUE(GetEntityMetadataManager()->ClearEntries(
       /*delete_begin=*/base::Time(), /*delete_end=*/base::Time::Max()));
 
-  EXPECT_TRUE(
-      ServerCountMatchStatusChecker(syncer::AUTOFILL_ENTITY_SUPPRESSION, 0)
-          .Wait());
+  EXPECT_TRUE(ServerCountMatchStatusChecker(
+                  GetFakeServer(), syncer::AUTOFILL_ENTITY_SUPPRESSION, 0)
+                  .Wait());
 }
 
 }  // namespace

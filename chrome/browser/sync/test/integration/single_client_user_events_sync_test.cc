@@ -250,7 +250,9 @@ IN_PROC_BROWSER_TEST_P(SingleClientUserEventsSyncTest, Encryption) {
   // entries, one for the window/header and two for tabs (one opened
   // automatically by the framework and the second one opened below).
   sessions_helper::OpenTab(0, GURL("https://www.one.com/"));
-  EXPECT_TRUE(ServerCountMatchStatusChecker(syncer::SESSIONS, 3).Wait());
+  EXPECT_TRUE(
+      ServerCountMatchStatusChecker(GetFakeServer(), syncer::SESSIONS, 3)
+          .Wait());
   EXPECT_TRUE(ExpectUserEvents({test_event1}));
 }
 
@@ -292,7 +294,9 @@ IN_PROC_BROWSER_TEST_P(SingleClientUserEventsSyncTest,
   // something else through the system that we can wait on before checking.
   bookmarks_helper::AddURL(0, u"title", GURL("http://www.example.com"),
                            GetStoreType());
-  EXPECT_TRUE(ServerCountMatchStatusChecker(syncer::BOOKMARKS, 1).Wait());
+  EXPECT_TRUE(
+      ServerCountMatchStatusChecker(GetFakeServer(), syncer::BOOKMARKS, 1)
+          .Wait());
 
   // No event should get synced up.
   EXPECT_TRUE(ExpectUserEvents({}));

@@ -7,14 +7,8 @@
 #include <string_view>
 
 #include "base/check.h"
-#include "chrome/browser/sync/test/integration/sync_datatype_helper.h"
-#include "chrome/browser/sync/test/integration/sync_test.h"
 
 namespace fake_server {
-
-FakeServerMatchStatusChecker::FakeServerMatchStatusChecker()
-    : FakeServerMatchStatusChecker(
-          sync_datatype_helper::test()->GetFakeServer()) {}
 
 FakeServerMatchStatusChecker::FakeServerMatchStatusChecker(
     FakeServer* fake_server)

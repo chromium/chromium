@@ -20,9 +20,6 @@ namespace fake_server {
 class FakeServerMatchStatusChecker : public StatusChangeChecker,
                                      public FakeServer::Observer {
  public:
-  // TODO(crbug.com/589735127): Remove default constructor once all subclasses
-  // pass `fake_server` explicitly.
-  FakeServerMatchStatusChecker();
   // `fake_server` must not be null and must outlive `this`.
   explicit FakeServerMatchStatusChecker(FakeServer* fake_server);
   ~FakeServerMatchStatusChecker() override;

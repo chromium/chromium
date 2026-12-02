@@ -182,7 +182,9 @@ IN_PROC_BROWSER_TEST_P(TwoClientPasswordsSyncTest, MergeWithTheMostRecent) {
     ASSERT_TRUE(GetClient(0)->SignInNoWaitForCompletion());
     ASSERT_TRUE(GetClient(0)->AwaitSyncTransportActive());
   }
-  ASSERT_TRUE(ServerCountMatchStatusChecker(syncer::PASSWORDS, 2).Wait());
+  ASSERT_TRUE(
+      ServerCountMatchStatusChecker(GetFakeServer(), syncer::PASSWORDS, 2)
+          .Wait());
 
   // Add the passwords to Client 1.
   GetPasswordStore(1)->AddLogin(password_manager::FromPasswordForm(form0_old));
@@ -501,7 +503,9 @@ IN_PROC_BROWSER_TEST_P(TwoClientPasswordsSyncTest,
     ASSERT_TRUE(GetClient(0)->SignInNoWaitForCompletion());
     ASSERT_TRUE(GetClient(0)->AwaitSyncTransportActive());
   }
-  ASSERT_TRUE(ServerCountMatchStatusChecker(syncer::PASSWORDS, 1).Wait());
+  ASSERT_TRUE(
+      ServerCountMatchStatusChecker(GetFakeServer(), syncer::PASSWORDS, 1)
+          .Wait());
 
   // Add the passwords and security issues to Client 1.
   GetPasswordStore(1)->AddLogin(password_manager::FromPasswordForm(form1));

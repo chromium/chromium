@@ -206,7 +206,9 @@ IN_PROC_BROWSER_TEST_F(SelectTypeAndMigrateLocalDataItemsWhenActiveTest,
   GetSyncService(0)->SelectTypeAndMigrateLocalDataItemsWhenActive(
       syncer::CONTACT_INFO, {address().guid()});
 
-  EXPECT_TRUE(ServerCountMatchStatusChecker(syncer::CONTACT_INFO, 1).Wait());
+  EXPECT_TRUE(
+      ServerCountMatchStatusChecker(GetFakeServer(), syncer::CONTACT_INFO, 1)
+          .Wait());
   EXPECT_EQ(0u, GetLocalAddresses().size());
 }
 
@@ -227,7 +229,9 @@ IN_PROC_BROWSER_TEST_F(SelectTypeAndMigrateLocalDataItemsWhenActiveTest,
   GetSyncService(0)->SelectTypeAndMigrateLocalDataItemsWhenActive(
       syncer::PASSWORDS, {PasswordFormUniqueKey(password())});
 
-  EXPECT_TRUE(ServerCountMatchStatusChecker(syncer::PASSWORDS, 1).Wait());
+  EXPECT_TRUE(
+      ServerCountMatchStatusChecker(GetFakeServer(), syncer::PASSWORDS, 1)
+          .Wait());
   EXPECT_EQ(0u, GetLocalPasswords().size());
 }
 
@@ -246,7 +250,9 @@ IN_PROC_BROWSER_TEST_F(SelectTypeAndMigrateLocalDataItemsWhenActiveTest,
   GetSyncService(0)->SelectTypeAndMigrateLocalDataItemsWhenActive(
       syncer::BOOKMARKS, {bookmark->id()});
 
-  EXPECT_TRUE(ServerCountMatchStatusChecker(syncer::BOOKMARKS, 1).Wait());
+  EXPECT_TRUE(
+      ServerCountMatchStatusChecker(GetFakeServer(), syncer::BOOKMARKS, 1)
+          .Wait());
   EXPECT_EQ(0u, bookmark_model()->bookmark_bar_node()->children().size());
   EXPECT_EQ(1u,
             bookmark_model()->account_bookmark_bar_node()->children().size());
@@ -267,7 +273,9 @@ IN_PROC_BROWSER_TEST_F(SelectTypeAndMigrateLocalDataItemsWhenActiveTest,
   GetSyncService(0)->SelectTypeAndMigrateLocalDataItemsWhenActive(
       syncer::EXTENSIONS, {extension_id});
 
-  EXPECT_TRUE(ServerCountMatchStatusChecker(syncer::EXTENSIONS, 1).Wait());
+  EXPECT_TRUE(
+      ServerCountMatchStatusChecker(GetFakeServer(), syncer::EXTENSIONS, 1)
+          .Wait());
   EXPECT_EQ(
       AccountExtensionTracker::AccountExtensionType::kAccountInstalledSignedIn,
       AccountExtensionTracker::Get(GetProfile(0))
@@ -296,7 +304,9 @@ IN_PROC_BROWSER_TEST_F(SelectTypeAndMigrateLocalDataItemsWhenActiveTest,
       syncer::PASSWORDS, {PasswordFormUniqueKey(password()),
                           PasswordFormUniqueKey(second_password)});
 
-  EXPECT_TRUE(ServerCountMatchStatusChecker(syncer::PASSWORDS, 2).Wait());
+  EXPECT_TRUE(
+      ServerCountMatchStatusChecker(GetFakeServer(), syncer::PASSWORDS, 2)
+          .Wait());
   EXPECT_EQ(0u, GetLocalPasswords().size());
 }
 
@@ -333,7 +343,9 @@ IN_PROC_BROWSER_TEST_F(SelectTypeAndMigrateLocalDataItemsWhenActiveTest,
       kCustomPassphraseKeyParams.password));
   ASSERT_TRUE(PassphraseAcceptedChecker(GetSyncService(0)).Wait());
 
-  EXPECT_TRUE(ServerCountMatchStatusChecker(syncer::PASSWORDS, 1).Wait());
+  EXPECT_TRUE(
+      ServerCountMatchStatusChecker(GetFakeServer(), syncer::PASSWORDS, 1)
+          .Wait());
   EXPECT_EQ(0u, GetLocalPasswords().size());
 }
 
@@ -502,7 +514,9 @@ IN_PROC_BROWSER_TEST_F(SelectTypeAndMigrateLocalDataItemsWhenActiveTest,
   GetSyncService(0)->SelectTypeAndMigrateLocalDataItemsWhenActive(
       syncer::CONTACT_INFO, {address().guid()});
 
-  EXPECT_TRUE(ServerCountMatchStatusChecker(syncer::CONTACT_INFO, 1).Wait());
+  EXPECT_TRUE(
+      ServerCountMatchStatusChecker(GetFakeServer(), syncer::CONTACT_INFO, 1)
+          .Wait());
   EXPECT_EQ(0u, GetLocalAddresses().size());
 }
 
@@ -558,7 +572,9 @@ IN_PROC_BROWSER_TEST_F(SelectTypeAndMigrateLocalDataItemsWhenActiveTest,
   GetSyncService(0)->SelectTypeAndMigrateLocalDataItemsWhenActive(
       syncer::CONTACT_INFO, {address().guid()});
 
-  EXPECT_TRUE(ServerCountMatchStatusChecker(syncer::CONTACT_INFO, 1).Wait());
+  EXPECT_TRUE(
+      ServerCountMatchStatusChecker(GetFakeServer(), syncer::CONTACT_INFO, 1)
+          .Wait());
   EXPECT_EQ(0u, GetLocalAddresses().size());
   EXPECT_EQ(0u,
             GetSyncService(0)->GetQueuedLocalDataMigrationItemCountForTest());

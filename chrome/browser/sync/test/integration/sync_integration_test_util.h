@@ -11,6 +11,10 @@
 
 class Profile;
 
+namespace fake_server {
+class FakeServer;
+}  // namespace fake_server
+
 // Sets a custom theme and wait until the asynchronous process is done.
 void SetCustomTheme(Profile* profile, int theme_index = 0);
 
@@ -18,7 +22,10 @@ void SetCustomTheme(Profile* profile, int theme_index = 0);
 class ServerCountMatchStatusChecker
     : public fake_server::FakeServerMatchStatusChecker {
  public:
-  ServerCountMatchStatusChecker(syncer::DataType type, size_t count);
+  // `fake_server` must not be null and must outlive `this`.
+  ServerCountMatchStatusChecker(fake_server::FakeServer* fake_server,
+                                syncer::DataType type,
+                                size_t count);
 
   // StatusChangeChecker implementation.
   bool IsExitConditionSatisfied(std::ostream* os) override;
