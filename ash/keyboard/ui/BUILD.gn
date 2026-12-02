@@ -132,7 +132,7 @@ copy("resources") {
 build_closure("inputview") {
   sources = inputview_sources
   target = "$target_gen_dir/resources/inputview.js"
-  path = rebase_path("//third_party/google_input_tools")
+  path = "//third_party/google_input_tools"
 }
 
 test("keyboard_unittests") {

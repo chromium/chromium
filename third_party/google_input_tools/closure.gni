@@ -10,7 +10,13 @@ template("build_closure") {
     script = "//third_party/google_input_tools/builder.py"
     sources = invoker.sources
     outputs = [ invoker.target ]
-    response_file_contents = sources
+    if (defined(invoker.path)) {
+      # builder.py joins each entry in sources-list with --path, so rebase
+      # relative to invoker.path instead of writing absolute paths.
+      response_file_contents = rebase_path(sources, invoker.path)
+    } else {
+      response_file_contents = rebase_path(sources, root_build_dir)
+    }
     args = [
       "--target",
       rebase_path(invoker.target, root_build_dir),

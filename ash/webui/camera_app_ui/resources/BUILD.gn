@@ -23,7 +23,7 @@ action("gen_preload_images_js") {
   }
 
   outputs = [ "$target_gen_dir/js/preload_images.js" ]
-  response_file_contents = rebase_path(in_app_image_paths)
+  response_file_contents = rebase_path(in_app_image_paths, root_build_dir)
   args = [
            "--output_file",
            rebase_path(outputs[0], root_build_dir),

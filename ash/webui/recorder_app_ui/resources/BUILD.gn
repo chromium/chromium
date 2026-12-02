@@ -24,13 +24,13 @@ action("gen_images_js") {
   inputs = image_paths
 
   outputs = [ "$target_gen_dir/images/images.js" ]
-  response_file_contents = rebase_path(image_paths)
+  response_file_contents = rebase_path(image_paths, root_build_dir)
   args = [
     "--output_file",
     rebase_path(outputs[0], root_build_dir),
     "--images_file={{response_file_name}}",
     "--root_dir",
-    rebase_path("images"),
+    rebase_path("images", root_build_dir),
   ]
 }
 
