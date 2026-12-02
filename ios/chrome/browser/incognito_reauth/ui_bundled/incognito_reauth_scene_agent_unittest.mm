@@ -613,6 +613,45 @@ TEST_F(IncognitoReauthSceneAgentTest, TestScreenTransitionToTab) {
   EXPECT_TRUE(future.Get());
 }
 
+// Tests that, if authentication fails or is skipped, the screen does not
+// transition from the tab grid back to the tab.
+TEST_F(IncognitoReauthSceneAgentTest,
+       TestNoScreenTransitionToTabOnFailedReauth) {
+  SetUpTestObjects(/*tab_count=*/1,
+                   /*reauth_enabled=*/true,
+                   /*soft_lock_feature_enabled=*/true,
+                   /*soft_lock_pref_enabled=*/false);
+  __block BOOL tab_grid_visible = NO;
+  OCMStub([scene_controller_mock_ isTabGridVisible])
+      .andDo(^(NSInvocation* invocation) {
+        [invocation setReturnValue:&tab_grid_visible];
+      });
+  OCMExpect([scene_handler_mock_
+      displayTabGridInMode:TabGridOpeningMode::kIncognito]);
+  scene_state_.incognitoState.incognitoContentVisible = YES;
+
+  // Go to foreground to trigger transitioning to the Incognito tab grid.
+  scene_state_.activationLevel = SceneActivationLevelForegroundActive;
+  EXPECT_OCMOCK_VERIFY(scene_handler_mock_);
+
+  tab_grid_visible = YES;
+  OCMReject([tab_grid_commands_handler_mock_ exitTabGrid]);
+
+  fake_reauth_module_.expectedResult = ReauthenticationResult::kFailure;
+  base::test::TestFuture<BOOL> failure_future;
+  [agent_ authenticateIncognitoContentWithCompletionBlock:
+              base::CallbackToBlock(failure_future.GetRepeatingCallback())];
+  EXPECT_FALSE(failure_future.Get());
+  EXPECT_TRUE(scene_state_.incognitoState.authenticationRequired);
+
+  fake_reauth_module_.expectedResult = ReauthenticationResult::kSkipped;
+  base::test::TestFuture<BOOL> skipped_future;
+  [agent_ authenticateIncognitoContentWithCompletionBlock:
+              base::CallbackToBlock(skipped_future.GetRepeatingCallback())];
+  EXPECT_FALSE(skipped_future.Get());
+  EXPECT_TRUE(scene_state_.incognitoState.authenticationRequired);
+}
+
 // Test that, if the conditions are not met, the screen does not transition to
 // the tab.
 TEST_F(IncognitoReauthSceneAgentTest, TestNoScreenTransitionToTab) {

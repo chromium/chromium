@@ -462,7 +462,9 @@
         base::UmaHistogramBoolean(
             "IOS.Incognito.BiometricReauthAttemptSuccessful", success);
 
-        [weakSelf maybeExitTabGrid];
+        if (success) {
+          [weakSelf maybeExitTabGrid];
+        }
         weakSelf.authenticatedSinceLastForeground = success;
         if (completion) {
           completion(success);
