@@ -108,10 +108,6 @@ namespace printing {
 
 namespace {
 
-// TODO(crbug.com/558757898): Remove flag once it is fully rolled out.
-// Enables sending non-modifiable (PDF) documents to the print compositor.
-BASE_FEATURE(kPdfWatermarkPrintCompositor, base::FEATURE_ENABLED_BY_DEFAULT);
-
 #if BUILDFLAG(IS_CHROMEOS)
 // If enabled, update the layout setting values in print preview based on the
 // destination's page orientation capabilities.
@@ -705,15 +701,7 @@ void PrintPreviewUI::NotifyUIPreviewDocumentReady(
 }
 
 bool PrintPreviewUI::ShouldUseCompositor() const {
-  if (!IsOopifEnabled()) {
-    return false;
-  }
-
-  if (base::FeatureList::IsEnabled(kPdfWatermarkPrintCompositor)) {
-    return true;
-  }
-
-  return IsSourceModifiable(web_ui());
+  return IsOopifEnabled();
 }
 
 void PrintPreviewUI::OnCompositePdfPageDone(
