@@ -5,20 +5,17 @@
 import 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 
 import type {LineSpacingMenuElement} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
-import {ToolbarEvent} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import {LineSpacing, ToolbarEvent} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 import {eventToPromise, microtasksFinished} from 'chrome-untrusted://webui-test/test_util.js';
 
 import {setupTestEnvironment, stubAnimationFrame} from './common.js';
-import type {TestVisualBrowserProxy} from './test_visual_browser_proxy.js';
 
 suite('LineSpacing', () => {
   let lineSpacingMenu: LineSpacingMenuElement;
-  let visualBrowserProxy: TestVisualBrowserProxy;
 
   setup(() => {
-    const result = setupTestEnvironment();
-    visualBrowserProxy = result.visualBrowserProxy;
+    setupTestEnvironment();
 
     lineSpacingMenu = document.createElement('line-spacing-menu');
     document.body.appendChild(lineSpacingMenu);
@@ -27,13 +24,12 @@ suite('LineSpacing', () => {
   test('spacing change closes all menus', async () => {
     const closePromise = eventToPromise(ToolbarEvent.CLOSE_ALL_MENUS, document);
     lineSpacingMenu.$.menu.dispatchEvent(new CustomEvent(
-        ToolbarEvent.LINE_SPACING,
-        {detail: {data: visualBrowserProxy.getVeryLooseLineSpacing()}}));
+        ToolbarEvent.LINE_SPACING, {detail: {data: LineSpacing.kVeryLoose}}));
     await closePromise;
   });
 
   test('restores saved spacing option', async () => {
-    const spacing = visualBrowserProxy.getVeryLooseLineSpacing();
+    const spacing = LineSpacing.kVeryLoose;
     assertNotEquals(spacing, lineSpacingMenu.$.menu.selectedValue);
 
     lineSpacingMenu.lineSpacing = spacing;

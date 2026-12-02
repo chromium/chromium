@@ -5,7 +5,7 @@
 import 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 
 import type {TextMenuElement} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
-import {LetterSpacing, ToolbarEvent} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import {LetterSpacing, LineSpacing, ToolbarEvent} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 import {microtasksFinished} from 'chrome-untrusted://webui-test/test_util.js';
 
@@ -55,8 +55,7 @@ suite('TextMenuElement', () => {
         ToolbarEvent.CLOSE_ALL_MENUS, () => closeAllMenusCount += 1);
 
     textMenu.$.menu.dispatchEvent(new CustomEvent(
-        ToolbarEvent.LINE_SPACING,
-        {detail: {data: visualBrowserProxy.looseLineSpacing}}));
+        ToolbarEvent.LINE_SPACING, {detail: {data: LineSpacing.kLoose}}));
     await microtasksFinished();
 
     assertEquals(0, closeAllMenusCount);
@@ -113,13 +112,14 @@ suite('TextMenuElement', () => {
       });
 
   test('restores saved line spacing option', async () => {
-    const looseSpacing = visualBrowserProxy.looseLineSpacing;
-    assertNotEquals(looseSpacing, textMenu.$.menu.menuGroups[1]!.selectedValue);
+    assertNotEquals(
+        LineSpacing.kLoose, textMenu.$.menu.menuGroups[1]!.selectedValue);
 
-    textMenu.lineSpacing = looseSpacing;
+    textMenu.lineSpacing = LineSpacing.kLoose;
     await microtasksFinished();
 
-    assertEquals(looseSpacing, textMenu.$.menu.menuGroups[1]!.selectedValue);
+    assertEquals(
+        LineSpacing.kLoose, textMenu.$.menu.menuGroups[1]!.selectedValue);
   });
 
   test('open and close methods control menu visibility', () => {

@@ -239,9 +239,6 @@ class ReadAnythingAppController
   int LastNonDisabledLineFocus() const;
   bool IsLineFocusOn() const;
   bool IsHighlightOn();
-  int StandardLineSpacing() const;
-  int LooseLineSpacing() const;
-  int VeryLooseLineSpacing() const;
   int DefaultTheme() const;
   int LightTheme() const;
   int DarkTheme() const;

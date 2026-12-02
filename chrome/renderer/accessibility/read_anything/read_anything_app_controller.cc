@@ -1361,12 +1361,6 @@ gin::ObjectTemplateBuilder ReadAnythingAppController::GetObjectTemplateBuilder(
       .SetProperty<&ReadAnythingAppController::ImagesEnabled>("imagesEnabled")
       .SetProperty<&ReadAnythingAppController::LetterSpacing>("letterSpacing")
       .SetProperty<&ReadAnythingAppController::LineSpacing>("lineSpacing")
-      .SetProperty<&ReadAnythingAppController::StandardLineSpacing>(
-          "standardLineSpacing")
-      .SetProperty<&ReadAnythingAppController::LooseLineSpacing>(
-          "looseLineSpacing")
-      .SetProperty<&ReadAnythingAppController::VeryLooseLineSpacing>(
-          "veryLooseLineSpacing")
       .SetProperty<&ReadAnythingAppController::ColorTheme>("colorTheme")
       .SetProperty<&ReadAnythingAppController::HighlightGranularity>(
           "highlightGranularity")
@@ -1706,18 +1700,6 @@ int ReadAnythingAppController::LastNonDisabledLineFocus() const {
 
 bool ReadAnythingAppController::IsLineFocusOn() const {
   return model_.line_focus_enabled();
-}
-
-int ReadAnythingAppController::StandardLineSpacing() const {
-  return std::to_underlying(read_anything::mojom::LineSpacing::kStandard);
-}
-
-int ReadAnythingAppController::LooseLineSpacing() const {
-  return std::to_underlying(read_anything::mojom::LineSpacing::kLoose);
-}
-
-int ReadAnythingAppController::VeryLooseLineSpacing() const {
-  return std::to_underlying(read_anything::mojom::LineSpacing::kVeryLoose);
 }
 
 int ReadAnythingAppController::DefaultTheme() const {
@@ -2495,7 +2477,7 @@ void ReadAnythingAppController::OnLetterSpacingChange(int value) {
 
 void ReadAnythingAppController::OnLineSpacingChange(int value) {
   if (const auto maybe_enum =
-          ToEnum<read_anything::mojom::LineSpacing>(value)) {
+          ToMojomEnum<read_anything::mojom::LineSpacing>(value)) {
     page_handler_->OnLineSpaceChange(maybe_enum.value());
     model_.set_line_spacing(maybe_enum.value());
   }
@@ -2576,8 +2558,8 @@ double ReadAnythingAppController::GetLineSpacingValue(int line_spacing) const {
           {LineSpacing::kLoose, 1.5},
           {LineSpacing::kVeryLoose, 2.0},
       });
-  return kEnumToValue.at(
-      ToEnum<LineSpacing>(line_spacing).value_or(LineSpacing::kDefaultValue));
+  return kEnumToValue.at(ToMojomEnum<LineSpacing>(line_spacing)
+                             .value_or(LineSpacing::kDefaultValue));
 }
 
 double ReadAnythingAppController::GetLetterSpacingValue(

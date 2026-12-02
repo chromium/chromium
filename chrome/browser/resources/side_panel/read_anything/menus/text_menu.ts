@@ -14,7 +14,7 @@ import type {VisualBrowserProxy} from '../app/visual_browser_proxy.js';
 import {VisualBrowserProxyImpl} from '../app/visual_browser_proxy.js';
 import {ToolbarEvent} from '../content/read_anything_types.js';
 import type {ShowAtConfigPrefs} from '../content/read_anything_types.js';
-import {LetterSpacing} from '../read_anything_webui_enums.mojom-webui.js';
+import {LetterSpacing, LineSpacing} from '../read_anything_webui_enums.mojom-webui.js';
 
 import type {GroupedActionMenuElement} from './grouped_action_menu.js';
 import type {MenuGroup, MenuStateItem, ToolbarMenu} from './menu_util.js';
@@ -65,17 +65,17 @@ export class TextMenuElement extends TextMenuElementBase implements
     {
       title: loadTimeData.getString('lineSpacingStandardTitle'),
       icon: 'read-anything:line-spacing-standard-custom',
-      data: this.visualBrowserProxy_.getStandardLineSpacing(),
+      data: LineSpacing.kStandard,
     },
     {
       title: loadTimeData.getString('lineSpacingLooseTitle'),
       icon: 'read-anything:line-spacing-loose-custom',
-      data: this.visualBrowserProxy_.getLooseLineSpacing(),
+      data: LineSpacing.kLoose,
     },
     {
       title: loadTimeData.getString('lineSpacingVeryLooseTitle'),
       icon: 'read-anything:line-spacing-very-loose-custom',
-      data: this.visualBrowserProxy_.getVeryLooseLineSpacing(),
+      data: LineSpacing.kVeryLoose,
     },
   ];
 

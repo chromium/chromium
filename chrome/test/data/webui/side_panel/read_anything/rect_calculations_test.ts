@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {calculateTextBounds, getLineForRect, getMostCommonPitch, getRectIndexAtY, isRectMostlyVisible, isRectVisible, MOSTLY_VISIBLE_PERCENT} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import {calculateTextBounds, getLineForRect, getMostCommonPitch, getRectIndexAtY, isRectMostlyVisible, isRectVisible, LineSpacing, MOSTLY_VISIBLE_PERCENT} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {assertEquals, assertFalse, assertNull, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 
 import {setupTestEnvironment, setWindowSize} from './common.js';
@@ -153,7 +153,7 @@ suite('RectCalculations', () => {
     test('simple text returns bounds', () => {
       container.textContent = 'Hello world';
       visualBrowserProxy.fontSize = 12;
-      visualBrowserProxy.lineSpacing = visualBrowserProxy.standardLineSpacing;
+      visualBrowserProxy.lineSpacing = LineSpacing.kStandard;
 
       const result = calculateTextBounds(container, 500);
 
@@ -185,7 +185,7 @@ suite('RectCalculations', () => {
       container.appendChild(line2);
 
       visualBrowserProxy.fontSize = 10;
-      visualBrowserProxy.lineSpacing = visualBrowserProxy.standardLineSpacing;
+      visualBrowserProxy.lineSpacing = LineSpacing.kStandard;
 
       const result = calculateTextBounds(container, 500);
 
@@ -211,8 +211,7 @@ suite('RectCalculations', () => {
           container.appendChild(line2);
 
           visualBrowserProxy.fontSize = 1;
-          visualBrowserProxy.lineSpacing =
-              visualBrowserProxy.veryLooseLineSpacing;
+          visualBrowserProxy.lineSpacing = LineSpacing.kVeryLoose;
 
           const result = calculateTextBounds(container, 500);
 
@@ -236,7 +235,7 @@ suite('RectCalculations', () => {
       container.appendChild(line2);
 
       visualBrowserProxy.fontSize = 5;
-      visualBrowserProxy.lineSpacing = visualBrowserProxy.standardLineSpacing;
+      visualBrowserProxy.lineSpacing = LineSpacing.kStandard;
 
       const result = calculateTextBounds(container, 500);
 
@@ -260,7 +259,7 @@ suite('RectCalculations', () => {
       container.appendChild(line2);
 
       visualBrowserProxy.fontSize = 2;
-      visualBrowserProxy.lineSpacing = visualBrowserProxy.veryLooseLineSpacing;
+      visualBrowserProxy.lineSpacing = LineSpacing.kVeryLoose;
 
       const result = calculateTextBounds(container, 500);
 

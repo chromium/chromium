@@ -123,17 +123,6 @@ enum Colors {
 };
 // LINT.ThenChange(/tools/metrics/histograms/metadata/accessibility/enums.xml:ReadAnythingColor)
 
-[Extensible, Stable, Uuid="49212e28-ae8a-4244-94df-0cbb7fcdf5bc",
- RenamedFrom="read_anything.mojom.Spacing"]
-// LINT.IfChange(LineSpacing)
-enum LineSpacing {
-  kTightDeprecated = 0,
-  kStandard = 1,
-  [Default]kLoose = 2,
-  kVeryLoose = 3,
-};
-// LINT.ThenChange(/tools/metrics/histograms/metadata/accessibility/enums.xml:ReadAnythingLineSpacing)
-
 [Extensible, Stable, Uuid="b8c27619-fe28-44a6-bb89-f4eda846b0f8"]
 // Granularity used for highlighting text as it's spoken.
 enum HighlightGranularity {

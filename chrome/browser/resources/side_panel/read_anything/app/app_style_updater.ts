@@ -8,6 +8,7 @@ import type {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import {LineFocusType} from '../content/read_anything_types.js';
 import type {AudioBrowserProxy} from '../read_aloud/audio_browser_proxy.js';
 import {AudioBrowserProxyImpl} from '../read_aloud/audio_browser_proxy.js';
+import {LineSpacing} from '../read_anything_webui_enums.mojom-webui.js';
 
 import type {VisualBrowserProxy} from './visual_browser_proxy.js';
 import {VisualBrowserProxyImpl} from './visual_browser_proxy.js';
@@ -162,8 +163,8 @@ export class AppStyleUpdater {
         this.visualBrowserProxy_.getLineSpacing());
     this.setStyle_('--line-height', `${lineHeight}`);
 
-    const minLineHeight = this.visualBrowserProxy_.getLineSpacingValue(
-        this.visualBrowserProxy_.getStandardLineSpacing());
+    const minLineHeight =
+        this.visualBrowserProxy_.getLineSpacingValue(LineSpacing.kStandard);
     const pSpacing = minLineHeight ? (lineHeight / minLineHeight) : lineHeight;
     this.setStyle_('--paragraph-spacing', `${pSpacing}em`);
   }

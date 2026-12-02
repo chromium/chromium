@@ -41,9 +41,6 @@ export interface VisualBrowserProxy {
   getAllFonts(): string[];
   getValidatedFontName(font: string): string;
 
-  getStandardLineSpacing(): number;
-  getLooseLineSpacing(): number;
-  getVeryLooseLineSpacing(): number;
   getLineSpacing(): number;
   getLineSpacingValue(lineSpacing: number): number;
   getMinFontSize(): number;
@@ -170,18 +167,6 @@ export class VisualBrowserProxyImpl implements VisualBrowserProxy {
 
   getValidatedFontName(font: string): string {
     return chrome.readingMode.getValidatedFontName(font);
-  }
-
-  getStandardLineSpacing(): number {
-    return chrome.readingMode.standardLineSpacing;
-  }
-
-  getLooseLineSpacing(): number {
-    return chrome.readingMode.looseLineSpacing;
-  }
-
-  getVeryLooseLineSpacing(): number {
-    return chrome.readingMode.veryLooseLineSpacing;
   }
 
   getLineSpacing(): number {

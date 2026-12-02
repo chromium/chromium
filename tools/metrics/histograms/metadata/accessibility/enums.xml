@@ -2357,7 +2357,7 @@ Unknown properties are collapsed to zero. -->
   <int value="3" label="Very Loose"/>
 </enum>
 
-<!-- LINT.ThenChange(//chrome/common/read_anything/read_anything.mojom:LineSpacing) -->
+<!-- LINT.ThenChange(//chrome/common/read_anything/read_anything_webui_enums.mojom:LineSpacing) -->
 
 <!-- LINT.IfChange(ReadAnythingMathMlDistillationStatus) -->
 

@@ -18,9 +18,6 @@ export class TestVisualBrowserProxy extends TestBrowserProxy implements
   fontName: string = 'Poppins';
   supportedFonts: string[] = [];
   allFonts: string[] = ['Poppins', 'Sans-serif', 'Serif'];
-  standardLineSpacing: number = 0;
-  looseLineSpacing: number = 1;
-  veryLooseLineSpacing: number = 2;
   defaultTheme: number = 0;
   lightTheme: number = 1;
   darkTheme: number = 2;
@@ -76,9 +73,6 @@ export class TestVisualBrowserProxy extends TestBrowserProxy implements
       'getSupportedFonts',
       'getAllFonts',
       'getValidatedFontName',
-      'getStandardLineSpacing',
-      'getLooseLineSpacing',
-      'getVeryLooseLineSpacing',
       'getLineSpacing',
       'getLineSpacingValue',
       'getMinFontSize',
@@ -153,21 +147,6 @@ export class TestVisualBrowserProxy extends TestBrowserProxy implements
   getSupportedFonts(): string[] {
     this.methodCalled('getSupportedFonts');
     return this.supportedFonts;
-  }
-
-  getStandardLineSpacing(): number {
-    this.methodCalled('getStandardLineSpacing');
-    return this.standardLineSpacing;
-  }
-
-  getLooseLineSpacing(): number {
-    this.methodCalled('getLooseLineSpacing');
-    return this.looseLineSpacing;
-  }
-
-  getVeryLooseLineSpacing(): number {
-    this.methodCalled('getVeryLooseLineSpacing');
-    return this.veryLooseLineSpacing;
   }
 
   getLineSpacing(): number {

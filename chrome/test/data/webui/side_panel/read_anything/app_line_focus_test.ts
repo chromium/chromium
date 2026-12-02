@@ -5,7 +5,7 @@
 import 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 
 import type {AppElement, ContentController, ContentPosition, SelectionController, SpeechController} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
-import {calculateTextBounds, ContentPositionSource, ContentType, LineFocusController, LineFocusMovement, LineFocusStyle, ReadAloudNode, ToolbarEvent} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import {calculateTextBounds, ContentPositionSource, ContentType, LetterSpacing, LineFocusController, LineFocusMovement, LineFocusStyle, LineSpacing, ReadAloudNode, ToolbarEvent} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {assertEquals, assertFalse, assertLT, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 import {eventToPromise, microtasksFinished, whenCheck} from 'chrome-untrusted://webui-test/test_util.js';
 
@@ -478,8 +478,12 @@ suite('AppLineFocus', () => {
 
     test('settings changes do not hit test', async () => {
       emitEvent(app, ToolbarEvent.FONT_SIZE, {detail: {data: true}});
-      emitEvent(app, ToolbarEvent.LINE_SPACING, {detail: {data: 3}});
-      emitEvent(app, ToolbarEvent.LETTER_SPACING, {detail: {data: 3}});
+      emitEvent(
+          app, ToolbarEvent.LINE_SPACING,
+          {detail: {data: LineSpacing.kVeryLoose}});
+      emitEvent(
+          app, ToolbarEvent.LETTER_SPACING,
+          {detail: {data: LetterSpacing.kVeryWide}});
       await microtasksFinished();
 
       assertEquals(0, caretCalls);
