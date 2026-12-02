@@ -3480,8 +3480,8 @@
   },
   {
     "name": "enable-accessibility-shake-to-locate",
-    "owners": [ "katie@chromium.org", "//ash/accessibility/OWNERS" ],
-    "expiry_milestone": 160
+    "owners": [ "jackgeng@google.com", "katie@chromium.org", "//ash/accessibility/OWNERS" ],
+    "expiry_milestone": 165
   },
   {
     "name": "enable-accessibility-text-formatting",
