@@ -275,6 +275,13 @@ inline constexpr auto kKnownEPs = base::MakeFixedFlatMap<std::string_view,
             //     declares a bytecode payload, which a host VM runtime would
             //     run on the CPU in the GPU process; an ELF blob is parsed by
             //     the NPU driver and runs on the NPU.
+            //
+            // Without `NPU_COMPILER_DYNAMIC_QUANTIZATION`, the NPU compiler
+            // converts quantized weights that are graph inputs to fp16 with a
+            // shave kernel at every inference, writing a full fp16 copy to
+            // memory. With it, the matmul and convolution units read the
+            // quantized weights directly. It does not quantize activations, so
+            // it does not conflict with `ACCURACY`.
             .config_entries =
                 (const SessionConfigEntry[]){
                     {.key = "ep.openvinoexecutionprovider.load_config",
@@ -286,7 +293,8 @@ inline constexpr auto kKnownEPs = base::MakeFixedFlatMap<std::string_view,
                             "NPU": {
                                 "EXECUTION_MODE_HINT": "ACCURACY",
                                 "NPU_USE_NPUW": "NO",
-                                "NPU_ALLOW_BYTECODE": "NO"
+                                "NPU_ALLOW_BYTECODE": "NO",
+                                "NPU_COMPILER_DYNAMIC_QUANTIZATION": "YES"
                             }
                         })"},
                 },
