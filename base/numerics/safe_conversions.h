@@ -10,6 +10,7 @@
 #include <cmath>
 #include <concepts>
 #include <limits>
+#include <optional>
 #include <type_traits>
 
 #include "base/numerics/safe_conversions_impl.h"  // IWYU pragma: export
@@ -106,6 +107,20 @@ constexpr Dst checked_cast(Src value) {
     return static_cast<Dst>(static_cast<UnderlyingType<Src>>(value));
   }
   return CheckHandler::template HandleFailure<Dst>();
+}
+
+// try_cast<> is analogous to checked_cast<> for numeric types, except that
+// it returns std::nullopt instead of CHECKing when the specified numeric
+// conversion would overflow or underflow. NaN source will always return
+// std::nullopt.
+template <typename Dst, typename Src>
+  requires(IsNumeric<Src> && std::is_arithmetic_v<Dst> &&
+           std::numeric_limits<Dst>::lowest() < std::numeric_limits<Dst>::max())
+constexpr std::optional<Dst> try_cast(Src value) {
+  if (IsValueInRangeForNumericType<Dst>(value)) [[likely]] {
+    return static_cast<Dst>(static_cast<UnderlyingType<Src>>(value));
+  }
+  return std::nullopt;
 }
 
 // Default boundaries for integral/float: max/infinity, lowest/-infinity, 0/NaN.
@@ -337,6 +352,7 @@ using numerics_internal::SafeUnsignedAbs;
 using numerics_internal::saturated_cast;
 using numerics_internal::strict_cast;
 using numerics_internal::StrictNumeric;
+using numerics_internal::try_cast;
 
 // Explicitly make a shorter size_t alias for convenience.
 using SizeT = StrictNumeric<size_t>;

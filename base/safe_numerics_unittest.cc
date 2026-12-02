@@ -7,6 +7,7 @@
 
 #include <concepts>
 #include <limits>
+#include <optional>
 #include <type_traits>
 
 #include "base/compiler_specific.h"
@@ -1661,6 +1662,37 @@ TEST(SafeNumerics, IsValueInRangeForNumericType) {
       static_cast<int64_t>(std::numeric_limits<int32_t>::lowest())));
   EXPECT_TRUE(IsValueInRangeForNumericType<int64_t>(
       std::numeric_limits<int64_t>::lowest()));
+}
+
+TEST(SafeNumerics, TryCast) {
+  static_assert(try_cast<uint8_t>(255) == 255);
+  static_assert(!try_cast<uint8_t>(256).has_value());
+  static_assert(!try_cast<uint8_t>(-1).has_value());
+
+  static_assert(try_cast<int>(static_cast<size_t>(0)) == 0);
+  static_assert(try_cast<int>(static_cast<size_t>(42)) == 42);
+  static_assert(try_cast<int>(std::numeric_limits<size_t>::max()) ==
+                std::nullopt);
+  static_assert(try_cast<size_t>(-1) == std::nullopt);
+  static_assert(try_cast<size_t>(123) == 123u);
+
+  static_assert(try_cast<int32_t>(INT64_C(0x7fffffff)) == 0x7fffffff);
+  static_assert(try_cast<int32_t>(INT64_C(0x80000000)) == std::nullopt);
+  static_assert(try_cast<int32_t>(INT64_C(-0x80000001)) == std::nullopt);
+  static_assert(try_cast<int64_t>(UINT64_C(0x8000000000000000)) ==
+                std::nullopt);
+
+  static_assert(try_cast<uint8_t>(SizeT(42u)) == 42u);
+  static_assert(try_cast<uint8_t>(SizeT(300u)) == std::nullopt);
+
+  static_assert(try_cast<int>(42.5) == 42);
+  static_assert(try_cast<int>(numeric_limits<double>::max()) == std::nullopt);
+  static_assert(try_cast<int>(numeric_limits<double>::infinity()) ==
+                std::nullopt);
+  static_assert(try_cast<int>(-numeric_limits<double>::infinity()) ==
+                std::nullopt);
+  static_assert(try_cast<int>(numeric_limits<double>::quiet_NaN()) ==
+                std::nullopt);
 }
 
 TEST(SafeNumerics, CompoundNumericOperations) {
