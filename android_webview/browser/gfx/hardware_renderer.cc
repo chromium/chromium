@@ -192,9 +192,17 @@ class HardwareRenderer::OnViz : public viz::DisplayClient {
       std::pair<gl::GLSurface::PresentationCallback,
                 std::optional<gfx::SurfaceControl::TransactionStats>>>;
 
+  static std::unique_ptr<OnViz> Create(
+      OutputSurfaceProviderWebView* output_surface_provider,
+      const scoped_refptr<RootFrameSink>& root_frame_sink,
+      RenderThreadManager* render_thread_manager);
+
   OnViz(OutputSurfaceProviderWebView* output_surface_provider,
         const scoped_refptr<RootFrameSink>& root_frame_sink,
-        RenderThreadManager* render_thread_manager);
+        RenderThreadManager* render_thread_manager,
+        std::unique_ptr<viz::DisplayCompositorMemoryAndTaskController>
+            display_controller,
+        std::unique_ptr<viz::OutputSurface> output_surface);
 
   OnViz(const OnViz&) = delete;
   OnViz& operator=(const OnViz&) = delete;
@@ -293,21 +301,37 @@ class HardwareRenderer::OnViz : public viz::DisplayClient {
   base::WeakPtrFactory<OnViz> weak_factory_{this};
 };
 
+// static
+std::unique_ptr<HardwareRenderer::OnViz> HardwareRenderer::OnViz::Create(
+    OutputSurfaceProviderWebView* output_surface_provider,
+    const scoped_refptr<RootFrameSink>& root_frame_sink,
+    RenderThreadManager* render_thread_manager) {
+  std::unique_ptr<viz::DisplayCompositorMemoryAndTaskController>
+      display_controller = output_surface_provider->CreateDisplayController();
+  std::unique_ptr<viz::OutputSurface> output_surface =
+      output_surface_provider->CreateOutputSurface(display_controller.get());
+  if (!output_surface) {
+    LOG(ERROR) << "Failed to create SkiaOutputSurface.";
+    return nullptr;
+  }
+  return std::make_unique<OnViz>(
+      output_surface_provider, root_frame_sink, render_thread_manager,
+      std::move(display_controller), std::move(output_surface));
+}
+
 HardwareRenderer::OnViz::OnViz(
     OutputSurfaceProviderWebView* output_surface_provider,
     const scoped_refptr<RootFrameSink>& root_frame_sink,
-    RenderThreadManager* render_thread_manager)
+    RenderThreadManager* render_thread_manager,
+    std::unique_ptr<viz::DisplayCompositorMemoryAndTaskController>
+        display_controller,
+    std::unique_ptr<viz::OutputSurface> output_surface)
     : without_gpu_(root_frame_sink),
       render_thread_manager_(render_thread_manager),
       frame_sink_id_(without_gpu_->root_frame_sink_id()),
       viz_frame_submission_(::features::IsUsingVizFrameSubmissionForWebView()) {
   DCHECK_CALLED_ON_VALID_THREAD(viz_thread_checker_);
   weak_ptr_ = weak_factory_.GetWeakPtr();
-
-  std::unique_ptr<viz::DisplayCompositorMemoryAndTaskController>
-      display_controller = output_surface_provider->CreateDisplayController();
-  std::unique_ptr<viz::OutputSurface> output_surface =
-      output_surface_provider->CreateOutputSurface(display_controller.get());
 
   stub_begin_frame_source_ = std::make_unique<viz::StubBeginFrameSource>();
 
@@ -722,9 +746,13 @@ HardwareRenderer::HardwareRenderer(RenderThreadManager* state,
         ::features::ShouldUseAdpfForSoc(soc_allowlist, soc);
   }
 
+  CrashOnContextLoss();
+
   VizCompositorThreadRunnerWebView::GetInstance()->ScheduleOnVizAndBlock(
       base::BindOnce(&HardwareRenderer::InitializeOnViz, base::Unretained(this),
                      std::move(root_frame_sink_getter)));
+
+  CrashOnContextLoss();
 }
 
 void HardwareRenderer::InitializeOnViz(
@@ -732,17 +760,18 @@ void HardwareRenderer::InitializeOnViz(
   scoped_refptr<RootFrameSink> root_frame_sink =
       std::move(root_frame_sink_getter).Run();
   if (root_frame_sink) {
-    on_viz_ = std::make_unique<OnViz>(&output_surface_provider_,
-                                      std::move(root_frame_sink),
-                                      render_thread_manager_);
+    on_viz_ = OnViz::Create(&output_surface_provider_,
+                            std::move(root_frame_sink), render_thread_manager_);
   }
 }
 
 HardwareRenderer::~HardwareRenderer() {
   DCHECK_CALLED_ON_VALID_THREAD(render_thread_checker_);
   output_surface_provider_.shared_context_state()->MakeCurrent(nullptr);
-  VizCompositorThreadRunnerWebView::GetInstance()->ScheduleOnVizAndBlock(
-      base::DoNothingWithBoundArgs(std::move(on_viz_)));
+  if (on_viz_) {
+    VizCompositorThreadRunnerWebView::GetInstance()->ScheduleOnVizAndBlock(
+        base::DoNothingWithBoundArgs(std::move(on_viz_)));
+  }
 
   // Reset draw constraints.
   if (child_frame_) {
@@ -797,6 +826,10 @@ void HardwareRenderer::DrawAndSwap(
       CrashOnContextLoss();
       return;
     }
+  }
+
+  if (!on_viz_) {
+    return;
   }
 
   viz::FrameTimingDetailsMap timing_details;
@@ -965,6 +998,9 @@ void HardwareRenderer::DrawAndSwap(
 
 void HardwareRenderer::RemoveOverlays(
     OverlaysParams::MergeTransactionFn merge_transaction) {
+  if (!on_viz_) {
+    return;
+  }
   VizCompositorThreadRunnerWebView::GetInstance()->ScheduleOnVizAndBlock(
       base::BindOnce(&HardwareRenderer::OnViz::RemoveOverlaysOnViz,
                      base::Unretained(on_viz_.get())));
@@ -974,6 +1010,9 @@ void HardwareRenderer::RemoveOverlays(
 
 void HardwareRenderer::MergeTransactionIfNeeded(
     OverlaysParams::MergeTransactionFn merge_transaction) {
+  if (!on_viz_) {
+    return;
+  }
   auto* overlay_processor = on_viz_->overlay_processor();
   if (overlay_processor) {
     auto transaction = overlay_processor->TakeSurfaceTransactionOnRT();

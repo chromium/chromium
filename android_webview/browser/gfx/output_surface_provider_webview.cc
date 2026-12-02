@@ -101,6 +101,7 @@ scoped_refptr<gpu::SharedContextState> CreateSharedContextStateHelper(
   // |gl_surface| is a AWGLSurface, which wraps the real GLSurface that was
   // used to create a context.
   scoped_refptr<gl::GLSurface> gl_surface_for_scs;
+  bool context_made_current = true;
   if (!enable_vulkan ||
       !base::FeatureList::IsEnabled(::features::kSkipDisabledGLContextOnDrDC)) {
     // If failed to create real context for vulkan, just fallback to using
@@ -129,8 +130,12 @@ scoped_refptr<gpu::SharedContextState> CreateSharedContextStateHelper(
 #endif
       gl_context =
           gl::init::CreateGLContext(share_group.get(), gl_surface, attribs);
-      gl_context->MakeCurrent(gl_surface);
-      gl_surface_for_scs = gl_surface;
+      if (gl_context) {
+        context_made_current = gl_context->MakeCurrent(gl_surface);
+        gl_surface_for_scs = gl_surface;
+      } else {
+        context_made_current = false;
+      }
     }
   }
 
@@ -146,14 +151,24 @@ scoped_refptr<gpu::SharedContextState> CreateSharedContextStateHelper(
       /*peak_memory_monitor=*/nullptr,
       /*direct_rendering_display_compositor_enabled=*/false,
       /*created_on_compositor_gpu_thread=*/false, gr_context_options_provider);
-  if (!enable_vulkan) {
-    shared_context_state->InitializeGL(
+  bool initialized = enable_vulkan || context_made_current;
+  if (initialized && !enable_vulkan) {
+    initialized = shared_context_state->InitializeGL(
         GpuServiceWebView::GetInstance()->gpu_preferences(), workarounds,
         GpuServiceWebView::GetInstance()->gpu_feature_info());
   }
 
-  shared_context_state->InitializeSkia(
-      GpuServiceWebView::GetInstance()->gpu_preferences(), workarounds);
+  if (initialized) {
+    initialized = shared_context_state->InitializeSkia(
+        GpuServiceWebView::GetInstance()->gpu_preferences(), workarounds);
+  }
+
+  if (!initialized && !shared_context_state->context_lost()) {
+    shared_context_state->MarkContextLost(
+        (!enable_vulkan && !context_made_current)
+            ? gpu::error::kMakeCurrentFailed
+            : gpu::error::kUnknown);
+  }
 
   return shared_context_state;
 }
@@ -224,8 +239,10 @@ scoped_refptr<gpu::SharedContextState> GetOrCreateSharedContextState(
           dummy_surface ? dummy_surface.get() : gl_surface,
           std::move(real_context));
 
-  *cached_shared_context_state = shared_context_state->GetWeakPtr();
-  cached_is_angle = is_angle;
+  if (!shared_context_state->context_lost()) {
+    *cached_shared_context_state = shared_context_state->GetWeakPtr();
+    cached_is_angle = is_angle;
+  }
   return shared_context_state;
 }
 
