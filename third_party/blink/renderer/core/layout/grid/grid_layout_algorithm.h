@@ -61,9 +61,8 @@ class CORE_EXPORT GridLayoutAlgorithm
       bool can_inherit_line_names_from_parent = true) const;
 
   // Builds a sizing track collection for `track_direction` and sets it on
-  // `layout_data`. `sizing_constraint`, `needs_intrinsic_track_size`, and
-  // `opt_virtual_items` are not used in Grid. However, they are needed to
-  // maintain the same method signature as grid lanes for common use.
+  // `layout_data`, including virtual contributions from grid-lanes subgrids.
+  // The sizing arguments keep the same signature as grid-lanes.
   void BuildSizingCollection(
       GridTrackSizingDirection track_direction,
       const GridLineResolver& line_resolver,
@@ -137,12 +136,20 @@ class CORE_EXPORT GridLayoutAlgorithm
 
   // Returns the size that a grid item will distribute across the tracks with an
   // intrinsic sizing function it spans in the relevant track direction.
+  // `opt_virtual_item_contributions` collects group contributions for
+  // virtual items representing children of grid-lanes subgrids.
   LayoutUnit ContributionSizeForGridItem(
       const GridSizingSubtree& sizing_subtree,
       GridItemContributionType contribution_type,
       GridTrackSizingDirection track_direction,
       SizingConstraint sizing_constraint,
-      GridItemData* grid_item) const;
+      GridItemData* grid_item,
+      GridItemData::VirtualItemContributions* opt_virtual_item_contributions =
+          nullptr) const;
+
+  void MeasureGridLanesSubgridGroups(const GridSizingSubtree& sizing_subtree,
+                                     GridTrackSizingDirection track_direction,
+                                     SizingConstraint sizing_constraint) const;
 
   // Subgrids compute auto repetitions differently than standalone grids.
   wtf_size_t ComputeAutomaticRepetitionsForSubgrid(

@@ -36,7 +36,7 @@ class GridLayoutAlgorithmTest : public BaseLayoutAlgorithmTest {
  protected:
   void SetUp() override { BaseLayoutAlgorithmTest::SetUp(); }
 
-  void BuildGridGeometry(const GridLayoutAlgorithm& algorithm) {
+  GridSizingTree BuildGridGeometry(const GridLayoutAlgorithm& algorithm) {
     auto grid_sizing_tree = BuildGridSizingTree<GridLayoutAlgorithm>(
         algorithm, algorithm.BuildGridLineResolver());
 
@@ -57,6 +57,21 @@ class GridLayoutAlgorithmTest : public BaseLayoutAlgorithmTest {
       item_data.resolved_position = grid_item.resolved_position;
       grid_items_data_.emplace_back(std::move(item_data));
     }
+    return grid_sizing_tree;
+  }
+
+  GridSizingTree BuildSizingTreeForElement(const char* id) {
+    BlockNode node(GetLayoutBoxByElementId(id));
+    const auto space = ConstructBlockLayoutTestConstraintSpace(
+        {WritingMode::kHorizontalTb, TextDirection::kLtr},
+        LogicalSize(LayoutUnit(1000), kIndefiniteSize),
+        /*stretch_inline_size_if_auto=*/true,
+        /*is_new_formatting_context=*/true);
+    const auto geometry =
+        CalculateInitialFragmentGeometry(space, node, /*break_token=*/nullptr);
+    GridLayoutAlgorithm algorithm({node, geometry, space});
+    return BuildGridSizingTree<GridLayoutAlgorithm>(
+        algorithm, algorithm.BuildGridLineResolver());
   }
 
   const GridSizingTrackCollection& TrackCollection(
@@ -168,6 +183,195 @@ class GridLayoutAlgorithmTest : public BaseLayoutAlgorithmTest {
   Vector<GridItemCachedData> grid_items_data_;
   Persistent<GridLayoutData> layout_data_;
 };
+
+TEST_F(GridLayoutAlgorithmTest, CollectGridLanesSubgridItemGroups) {
+  SetBodyInnerHTML(R"HTML(
+    <div id="grid" style="display:grid;grid-template-columns:repeat(5,auto)">
+      <div id="subgrid" style="display:grid-lanes;
+          grid-template-columns:subgrid;grid-column:2 / span 3">
+        <div></div>
+        <div style="grid-column:1"></div>
+        <div style="grid-column:1 / 4"></div>
+        <div style="grid-column:span 3"></div>
+        <div style="grid-column:span 3 / 4"></div>
+        <div></div>
+      </div>
+    </div>
+  )HTML");
+  auto tree = BuildSizingTreeForElement("grid");
+  const auto& grid_items = tree.GetGridItems();
+  ASSERT_EQ(grid_items.Size(), 7u);
+  EXPECT_TRUE(grid_items.At(0).IsSubgrid());
+  for (const auto& item : grid_items.ItemsSubgriddedToParent()) {
+    EXPECT_FALSE(item.IsConsideredForSizing(kForColumns));
+  }
+  const auto& item_groups = tree.GetGridLanesSubgriddedItemGroups();
+  for (const auto& group : item_groups) {
+    EXPECT_EQ(group->Direction(), kForColumns);
+    EXPECT_TRUE(group->contribution_sizes);
+    const auto& items = group->items;
+    ASSERT_FALSE(items.empty());
+    const auto& first = *items.front();
+    const auto span =
+        first.is_auto_placed
+            ? GridSpan::IndefiniteGridSpan(first.SpanSize(kForColumns))
+            : first.Span(kForColumns);
+    if (span == GridSpan::IndefiniteGridSpan(1)) {
+      EXPECT_EQ(items.size(), 2u);
+    } else if (span == GridSpan::TranslatedDefiniteGridSpan(1, 2)) {
+      EXPECT_EQ(items.size(), 1u);
+    } else if (span == GridSpan::TranslatedDefiniteGridSpan(1, 4)) {
+      EXPECT_EQ(items.size(), 2u);
+    } else {
+      EXPECT_EQ(span, GridSpan::IndefiniteGridSpan(3));
+      EXPECT_EQ(items.size(), 1u);
+    }
+  }
+}
+
+TEST_F(GridLayoutAlgorithmTest, ExplicitlyPlacedVirtualItems) {
+  LoadAhem();
+  SetBodyInnerHTML(R"HTML(
+    <style>body { font: 10px/1 Ahem }</style>
+    <div id="grid" style="display:grid;grid-template-columns:repeat(5,auto)">
+      <div style="display:grid-lanes;
+          grid-template-columns:subgrid;grid-column:2 / span 3">
+        <div style="grid-column:1;height:10px">XX XX</div>
+        <div style="grid-column:span 1 / 2;height:20px">XXX</div>
+        <div style="grid-column:2 / 4;height:30px">X XX X</div>
+        <div style="grid-column:span 2 / 4;height:40px">XXXX</div>
+      </div>
+    </div>
+  )HTML");
+  BlockNode node(GetLayoutBoxByElementId("grid"));
+  const auto space = ConstructBlockLayoutTestConstraintSpace(
+      {WritingMode::kHorizontalTb, TextDirection::kLtr},
+      LogicalSize(LayoutUnit(1000), kIndefiniteSize),
+      /*stretch_inline_size_if_auto=*/true,
+      /*is_new_formatting_context=*/true);
+  const auto geometry =
+      CalculateInitialFragmentGeometry(space, node, /*break_token=*/nullptr);
+  GridLayoutAlgorithm algorithm({node, geometry, space});
+  auto tree = BuildGridGeometry(algorithm);
+  ASSERT_TRUE(tree.HasVirtualItems());
+  EXPECT_EQ(tree.GetVirtualItems().Size(), 2u);
+
+  for (const auto& item : tree.GetVirtualItems()) {
+    const auto& span = item.resolved_position.columns;
+    LayoutUnit expected_min_size, expected_max_size;
+    if (span == GridSpan::TranslatedDefiniteGridSpan(1, 2)) {
+      expected_min_size = LayoutUnit(30);
+      expected_max_size = LayoutUnit(50);
+    } else {
+      ASSERT_EQ(span, GridSpan::TranslatedDefiniteGridSpan(2, 4));
+      expected_min_size = LayoutUnit(40);
+      expected_max_size = LayoutUnit(60);
+    }
+    const auto& contribution_sizes =
+        item.contribution_sizes->min_max_contribution;
+    EXPECT_EQ(contribution_sizes.min_size, expected_min_size);
+    EXPECT_EQ(contribution_sizes.max_size, expected_max_size);
+  }
+}
+
+TEST_F(GridLayoutAlgorithmTest, AutoPlacedVirtualItems) {
+  LoadAhem();
+  SetBodyInnerHTML(R"HTML(
+    <style>body { font: 10px/1 Ahem }</style>
+    <div id="grid" style="display:grid;grid-template-columns:repeat(5,auto)">
+      <div style="display:grid-lanes;
+          grid-template-columns:subgrid;grid-column:2 / span 3">
+        <div style="height:10px">X X X X X</div>
+        <div style="grid-column:span 2;height:20px">XXX X</div>
+        <div style="height:30px">XX XX XX XX XX</div>
+        <div style="grid-column:span 2;height:40px">X XX X</div>
+        <div style="height:50px">X XX XXX XX X</div>
+      </div>
+    </div>
+  )HTML");
+  BlockNode node(GetLayoutBoxByElementId("grid"));
+  const auto space = ConstructBlockLayoutTestConstraintSpace(
+      {WritingMode::kHorizontalTb, TextDirection::kLtr},
+      LogicalSize(LayoutUnit(1000), kIndefiniteSize),
+      /*stretch_inline_size_if_auto=*/true,
+      /*is_new_formatting_context=*/true);
+  const auto geometry =
+      CalculateInitialFragmentGeometry(space, node, /*break_token=*/nullptr);
+  GridLayoutAlgorithm algorithm({node, geometry, space});
+  auto tree = BuildGridGeometry(algorithm);
+  ASSERT_TRUE(tree.HasVirtualItems());
+  EXPECT_EQ(tree.GetVirtualItems().Size(), 5u);
+
+  for (const auto& item : tree.GetVirtualItems()) {
+    const auto& span = item.resolved_position.columns;
+    LayoutUnit expected_min_size, expected_max_size;
+    if (span.IntegerSpan() == 1) {
+      expected_min_size = LayoutUnit(30);
+      expected_max_size = LayoutUnit(140);
+    } else {
+      ASSERT_EQ(span.IntegerSpan(), 2u);
+      expected_min_size = LayoutUnit(30);
+      expected_max_size = LayoutUnit(60);
+    }
+    const auto& contribution_sizes =
+        item.contribution_sizes->min_max_contribution;
+    EXPECT_EQ(contribution_sizes.min_size, expected_min_size);
+    EXPECT_EQ(contribution_sizes.max_size, expected_max_size);
+  }
+}
+
+TEST_F(GridLayoutAlgorithmTest,
+       CollectGridLanesSubgridItemGroupsAcrossDifferentSubgrids) {
+  SetBodyInnerHTML(R"HTML(
+    <div id="grid" style="display:grid;grid-template-columns:repeat(6,auto)">
+      <div style="display:grid-lanes;grid-template-columns:subgrid;
+          grid-column:2 / span 3">
+        <div style="width:70px"></div>
+        <div style="width:30px"></div>
+        <div style="grid-column:span 2;width:50px"></div>
+        <div style="justify-self:end;width:40px"></div>
+        <div style="writing-mode:vertical-rl;width:20px"></div>
+        <div style="grid-column:1"></div>
+        <div style="grid-column:1"></div>
+        <div style="grid-column:2"></div>
+      </div>
+      <div style="display:grid-lanes;grid-template-columns:subgrid;
+          grid-column:4 / span 2">
+        <div style="width:60px"></div>
+      </div>
+      <div style="display:grid-lanes;grid-template-columns:subgrid;
+          grid-column:2 / span 3">
+        <div style="width:80px"></div>
+      </div>
+    </div>
+  )HTML");
+  auto tree = BuildSizingTreeForElement("grid");
+  EXPECT_EQ(tree.GetGridItems().Size(), 13u);
+  const auto& item_groups = tree.GetGridLanesSubgriddedItemGroups();
+  ASSERT_EQ(item_groups.size(), 5u);
+  EXPECT_EQ(tree.GetVirtualItems().Size(), 9u);
+  for (const auto& group : item_groups) {
+    const auto& items = group->items;
+    ASSERT_FALSE(items.empty());
+    const auto& first = *items.front();
+    const auto& span = first.Span(kForColumns);
+    if (first.is_auto_placed) {
+      if (span == GridSpan::TranslatedDefiniteGridSpan(1, 2)) {
+        EXPECT_EQ(items.size(), 5u);
+      } else if (span == GridSpan::TranslatedDefiniteGridSpan(1, 3)) {
+        EXPECT_EQ(items.size(), 1u);
+      } else {
+        EXPECT_EQ(span, GridSpan::TranslatedDefiniteGridSpan(3, 4));
+        EXPECT_EQ(items.size(), 1u);
+      }
+    } else if (span == GridSpan::TranslatedDefiniteGridSpan(1, 2)) {
+      EXPECT_EQ(items.size(), 2u);
+    } else {
+      EXPECT_EQ(span, GridSpan::TranslatedDefiniteGridSpan(2, 3));
+      EXPECT_EQ(items.size(), 1u);
+    }
+  }
+}
 
 TEST_F(GridLayoutAlgorithmTest, GridLayoutAlgorithmAvailableRowSizes) {
   SetBodyInnerHTML(R"HTML(

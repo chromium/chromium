@@ -139,6 +139,10 @@ class CORE_EXPORT GridSizingTree {
     return *At(index).virtual_items->items;
   }
 
+  bool HasVirtualItems(wtf_size_t index = 0) const {
+    return At(index).virtual_items != nullptr;
+  }
+
   const GridLanesItemGroups& GetVirtualItemGroups(wtf_size_t index = 0) const {
     DCHECK(At(index).virtual_items);
     return At(index).virtual_items->item_groups;
@@ -186,12 +190,12 @@ class CORE_EXPORT GridSizingTree {
   // Includes baseline alignment in descendant subgrids, not just the root.
   bool HasBaselines() const { return tree_has_baselines_; }
 
-  bool HasSubgridWithIndefiniteStandaloneAxis() const {
-    return has_subgrid_with_indefinite_standalone_axis_;
+  bool HasSubgridWithIndefiniteAxis() const {
+    return has_subgrid_with_indefinite_axis_;
   }
 
-  void SetSubgridHasIndefiniteStandaloneAxis() {
-    has_subgrid_with_indefinite_standalone_axis_ = true;
+  void SetSubgridHasIndefiniteAxis() {
+    has_subgrid_with_indefinite_axis_ = true;
   }
 
   // True if any grid item in the tree (at any depth) has a contribution that
@@ -244,8 +248,9 @@ class CORE_EXPORT GridSizingTree {
   HeapVector<GridTreeNode, 16> tree_data_;
   bool tree_has_baselines_{false};
 
-  // True if any subgrid in the tree has an indefinite standalone-axis track.
-  bool has_subgrid_with_indefinite_standalone_axis_{false};
+  // True if a subgrid starts with unresolved tracks or an unresolved
+  // grid-lanes stacking-axis constraint.
+  bool has_subgrid_with_indefinite_axis_{false};
 
   // True if any grid item in the tree depends on the block-size of its area.
   bool has_block_size_dependent_grid_item_{false};
@@ -316,6 +321,13 @@ class GridSizingSubtree : public GridSubtree<GridSizingTree> {
     return SizingTree().GetVirtualItems(subtree_root_);
   }
 
+  // Returns the real and virtual items used for track sizing.
+  GridItems* GetSizingItems() const;
+
+  bool HasVirtualItems() const {
+    return SizingTree().HasVirtualItems(subtree_root_);
+  }
+
   const GridLanesItemGroups& GetVirtualItemGroups() const {
     return SizingTree().GetVirtualItemGroups(subtree_root_);
   }
@@ -341,8 +353,8 @@ class GridSizingSubtree : public GridSubtree<GridSizingTree> {
     return SizingTree().FinalizeSubtreeAt(subtree_root_);
   }
 
-  void SetSubgridHasIndefiniteStandaloneAxis() const {
-    SizingTree().SetSubgridHasIndefiniteStandaloneAxis();
+  void SetSubgridHasIndefiniteAxis() const {
+    SizingTree().SetSubgridHasIndefiniteAxis();
   }
 
   void SetHasBlockSizeDependentGridItem() const {

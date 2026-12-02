@@ -6,6 +6,30 @@
 
 namespace blink {
 
+GridItems* GridSizingSubtree::GetSizingItems() const {
+  auto& real_items = GetGridItems();
+  if (!HasVirtualItems()) {
+    return &real_items;
+  }
+  auto& virtual_items = GetVirtualItems();
+  // TODO(yanlingwang): Investigate the cost of constructing this combined list
+  // across repeated track-sizing passes.
+  auto* sizing_items = MakeGarbageCollected<GridItems>();
+  sizing_items->ReserveInitialCapacity(real_items.Size() +
+                                       virtual_items.Size());
+  for (auto& item : real_items) {
+    sizing_items->Append(&item);
+  }
+  for (auto& item : virtual_items) {
+    sizing_items->Append(&item);
+  }
+  // Append subgridded descendants last to preserve the direct-item partition.
+  for (auto& item : real_items.ItemsSubgriddedToParent()) {
+    sizing_items->Append(&item);
+  }
+  return sizing_items;
+}
+
 void GridSizingTree::AddToPreorderTraversal(const BlockNode& grid_node) {
   DCHECK(grid_node.IsGrid() || grid_node.IsGridLanes());
 

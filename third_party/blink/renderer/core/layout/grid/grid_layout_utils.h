@@ -533,10 +533,14 @@ LayoutUnit GetSynthesizedLogicalBaseline(
 // Returns the largest possible per-track contribution that an auto-placed
 // subgrid could impose on any single grid-lanes track, given the subgrid's
 // accumulated start/end extra margins and gutter-size delta.
+// For an auto-placed child of a grid-lanes subgrid in regular grid,
+// `item_span_size` generalizes this edge/gutter contribution to the child's
+// inherited-track span across its possible placements.
 LayoutUnit LargestAutoPlacedSubgridContribution(LayoutUnit start_extra_margin,
                                                 LayoutUnit end_extra_margin,
                                                 LayoutUnit gutter_delta,
-                                                wtf_size_t subgrid_span_size);
+                                                wtf_size_t subgrid_span_size,
+                                                wtf_size_t item_span_size = 1);
 
 // Accommodates extra margins from subgrid items in the given track collection.
 // A subgrid's border/padding/margin can extend beyond the parent's track edges

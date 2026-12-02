@@ -307,7 +307,7 @@ LayoutUnit GridLanesLayoutAlgorithm::ComputeSubgridStackingSize(
   const auto& tracks =
       direction == kForColumns ? layout_data.Columns() : layout_data.Rows();
   if (tracks.HasIndefiniteSet()) {
-    sizing_subtree.SetSubgridHasIndefiniteStandaloneAxis();
+    sizing_subtree.SetSubgridHasIndefiniteAxis();
     if (sizing_constraint == SizingConstraint::kLayout) {
       // Layout measurement cannot use unresolved inherited geometry.
       sizing_constraint = SizingConstraint::kMaxContent;
@@ -398,6 +398,12 @@ LayoutUnit GridLanesLayoutAlgorithm::ComputeSubgridIntrinsicBlockSize(
     const GridSizingSubtree& sizing_subtree,
     SizingConstraint sizing_constraint) {
   CHECK_EQ(Style().GridLanesTrackSizingDirection(), kForColumns);
+  // The parent's min-content column query must not also apply a min-content
+  // constraint to the subgrid's stacking axis. Its automatic block size uses
+  // max-content sizing.
+  if (sizing_constraint == SizingConstraint::kMinContent) {
+    sizing_constraint = SizingConstraint::kMaxContent;
+  }
   return ComputeSubgridStackingSize(sizing_subtree, sizing_constraint) +
          BorderScrollbarPadding().BlockSum();
 }
@@ -3685,9 +3691,13 @@ GridSizingTree GridLanesLayoutAlgorithm::ComputeGridLanesSizingTree(
   // (column) axis only. During the first pass the subgrids' standalone-axis
   // sizes are unresolved, so item measurements that feed into the column
   // sizing algorithm are inaccurate, which can result in incorrect track sizes.
+  //
+  // The same applies to a grid-lanes subgrid whose stacking-axis constraint is
+  // initially indefinite: resolving it can change block-size-dependent column
+  // contributions.
   const bool needs_additional_pass_for_column_subtree =
       grid_axis_direction == kForColumns &&
-      sizing_tree.HasSubgridWithIndefiniteStandaloneAxis() &&
+      sizing_tree.HasSubgridWithIndefiniteAxis() &&
       sizing_tree.HasBlockSizeDependentGridItem();
 
   if (needs_additional_pass || needs_additional_pass_for_column_subtree) {
@@ -3847,10 +3857,30 @@ void GridLanesLayoutAlgorithm::InitializeTrackSizes(
     const std::optional<GridTrackSizingDirection>& opt_track_direction) const {
   const auto& style = Style();
   const auto grid_axis_direction = style.GridLanesTrackSizingDirection();
+  if (opt_subgrid_data) {
+    const auto stacking_size = grid_axis_direction == kForColumns
+                                   ? grid_lanes_available_size_.block_size
+                                   : grid_lanes_available_size_.inline_size;
+    sizing_subtree.LayoutData().SetSubgridStackingAxisAvailableSize(
+        stacking_size);
+    // Column contributions can change when the stacking-axis size resolves.
+    // Check both the computed size and its input constraint: intrinsic sizing
+    // can supply a definite fallback size even if the input is indefinite.
+    const auto& available_size = GetConstraintSpace().AvailableSize();
+    const auto stacking_constraint = grid_axis_direction == kForColumns
+                                         ? available_size.block_size
+                                         : available_size.inline_size;
+    if (stacking_size == kIndefiniteSize ||
+        stacking_constraint == kIndefiniteSize) {
+      sizing_subtree.SetSubgridHasIndefiniteAxis();
+    }
+  }
   // Only initialize track sizes when this is the grid axis.
   if (opt_track_direction && *opt_track_direction != grid_axis_direction) {
     return;
   }
+
+  // TODO(yanlingwang): Handle nested subgrids in stacking-axis sizing passes.
 
   auto& layout_data = sizing_subtree.LayoutData();
 
@@ -3934,7 +3964,14 @@ void GridLanesLayoutAlgorithm::CompleteTrackSizingAlgorithm(
     bool* opt_needs_additional_pass,
     bool needs_intrinsic_track_size) const {
   const auto& style = Style();
-  if (track_direction == style.GridLanesTrackSizingDirection()) {
+  const auto grid_axis_direction = style.GridLanesTrackSizingDirection();
+  if (opt_subgrid_data) {
+    sizing_subtree.LayoutData().SetSubgridStackingAxisAvailableSize(
+        grid_axis_direction == kForColumns
+            ? grid_lanes_available_size_.block_size
+            : grid_lanes_available_size_.inline_size);
+  }
+  if (track_direction == grid_axis_direction) {
     auto& layout_data = sizing_subtree.LayoutData();
 
     const bool has_non_definite_track =

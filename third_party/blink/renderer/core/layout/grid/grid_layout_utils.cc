@@ -903,6 +903,8 @@ void CollectAndPrepareGridLanesSubgridItems(
         }
       }
 
+      // TODO(yanlingwang): Preserve and compose candidate ranges through nested
+      // auto-placed subgrids instead of propagating temporary positions.
       // Items excluded from grouping still need a definite span to size nested
       // subgrids. Use the start of the parent bounds as a temporary position;
       // final placement is resolved later.
@@ -1259,17 +1261,16 @@ FragmentGeometry CalculateInitialFragmentGeometryForSubgrid(
     // tracks are subgridded, i.e., their sizes can't be resolved by the subgrid
     // itself, or if `sizing_subtree` is not provided, i.e., the grid sizing
     // tree it's not completed at this step of the sizing algorithm.
-    // When needed to resolve initial inline geometry, regular grid subgrids
-    // with standalone columns obtain min/max sizes from the available sizing
-    // subtree. A grid-lanes subgrid has only an inherited grid track axis; its
-    // other axis is a stacking axis whose intrinsic size is resolved during
-    // placement, so there is no standalone column track cache to use here.
-    if (node.IsGrid() && subgrid_has_standalone_columns && sizing_subtree) {
-      const auto& grid_node = To<GridNode>(node);
+    // For grid-lanes subgrids of grid-lanes parents, inherited track geometry
+    // may not be final until placement.
+    const bool can_compute_intrinsic_columns =
+        node.IsGrid() || node.GetLayoutBox()->Parent()->IsLayoutGrid();
+    if (can_compute_intrinsic_columns && subgrid_has_standalone_columns &&
+        sizing_subtree) {
       return CalculateInitialFragmentGeometry(
-          space, grid_node, /* break_token */ nullptr,
+          space, node, /* break_token */ nullptr,
           [&](SizeType) -> MinMaxSizesResult {
-            return grid_node.ComputeSubgridMinMaxSizes(sizing_subtree, space);
+            return ComputeMinMaxSizesForSubgrid(node, sizing_subtree, space);
           });
     }
   }
@@ -1518,17 +1519,23 @@ LayoutUnit GetSynthesizedLogicalBaseline(
 LayoutUnit LargestAutoPlacedSubgridContribution(LayoutUnit start_extra_margin,
                                                 LayoutUnit end_extra_margin,
                                                 LayoutUnit gutter_delta,
-                                                wtf_size_t subgrid_span_size) {
+                                                wtf_size_t subgrid_span_size,
+                                                wtf_size_t item_span_size) {
   // For span 1 subgrids, both edge margins land in the same track, with no
-  // internal gap possible.
-  if (subgrid_span_size == 1) {
+  // internal gap possible, which is the default `item_span_size = 1` case for
+  // Grid subgrids. For grid-lanes subgrids, this applies to full-span children.
+  if (item_span_size == subgrid_span_size) {
     return start_extra_margin + end_extra_margin;
   }
 
   // For span 2 subgrids, a single internal gap is split between the two tracks,
   // and each track is also an edge track.
+  // For grid-lanes subgrids, if a child spans exactly one track fewer than its
+  // subgrid, every possible placement of its grid area touches exactly one
+  // outer edge of the subgrid.
   const LayoutUnit half_gutter_delta = gutter_delta / 2;
-  if (subgrid_span_size == 2) {
+  CHECK_LE(item_span_size, subgrid_span_size);
+  if (subgrid_span_size - item_span_size == 1) {
     return std::max(start_extra_margin + half_gutter_delta,
                     end_extra_margin + half_gutter_delta);
   }

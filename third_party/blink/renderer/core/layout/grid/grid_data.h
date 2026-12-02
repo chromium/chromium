@@ -164,6 +164,7 @@ class CORE_EXPORT GridLayoutData : public GarbageCollected<GridLayoutData> {
       rows_->ReleaseTrackSizingData();
     }
     intrinsic_repeat_track_sizes_.reset();
+    subgrid_stacking_axis_available_size_.reset();
 #if DCHECK_IS_ON()
     sizing_data_released_ = true;
 #endif
@@ -173,6 +174,17 @@ class CORE_EXPORT GridLayoutData : public GarbageCollected<GridLayoutData> {
 #if DCHECK_IS_ON()
     DCHECK(!sizing_data_released_);
 #endif
+  }
+
+  LayoutUnit SubgridStackingAxisAvailableSize() const {
+    ValidateSizingData();
+    CHECK(subgrid_stacking_axis_available_size_);
+    return *subgrid_stacking_axis_available_size_;
+  }
+
+  void SetSubgridStackingAxisAvailableSize(LayoutUnit size) {
+    ValidateSizingData();
+    subgrid_stacking_axis_available_size_ = size;
   }
 
   // Returns true if any existing axis has an indefinite set. Handles the case
@@ -307,6 +319,10 @@ class CORE_EXPORT GridLayoutData : public GarbageCollected<GridLayoutData> {
   // definition.
   std::optional<HashMap<GridTrackSize, LayoutUnit>>
       intrinsic_repeat_track_sizes_;
+
+  // Refreshed per sizing pass for grid-lanes subgrids. Like intrinsic repeat
+  // sizes, this is neither copied to layout-only data nor part of its equality.
+  std::optional<LayoutUnit> subgrid_stacking_axis_available_size_;
 
 #if DCHECK_IS_ON()
   bool sizing_data_released_ = false;

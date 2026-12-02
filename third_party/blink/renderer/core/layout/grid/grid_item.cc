@@ -141,13 +141,21 @@ AxisEdge AxisEdgeFromItemPosition(GridTrackSizingDirection track_direction,
     case ItemPosition::kLastBaseline:
       return AxisEdge::kLastBaseline;
     case ItemPosition::kLeft:
-      DCHECK(is_for_columns);
-      return root_grid_writing_direction.IsLtr() ? AxisEdge::kStart
-                                                 : AxisEdge::kEnd;
-    case ItemPosition::kRight:
-      DCHECK(is_for_columns);
-      return root_grid_writing_direction.IsRtl() ? AxisEdge::kStart
-                                                 : AxisEdge::kEnd;
+    case ItemPosition::kRight: {
+      // TODO(yanlingwang): Adjust alignment for orthogonal grid-lanes subgrids.
+      //
+      // Resolve left/right along the immediate parent's inline axis, then map
+      // the result to the root grid's axis.
+      const auto parent_writing_direction =
+          parent_grid_style.GetWritingDirection();
+      const LogicalToLogical<AxisEdge> parent_edges(
+          root_grid_writing_direction, parent_writing_direction,
+          AxisEdge::kStart, AxisEdge::kEnd, AxisEdge::kStart, AxisEdge::kEnd);
+      const bool is_inline_start = (item_position == ItemPosition::kLeft) ==
+                                   parent_writing_direction.IsLtr();
+      return is_inline_start ? parent_edges.InlineStart()
+                             : parent_edges.InlineEnd();
+    }
     case ItemPosition::kNormal:
       if (applies_alignment) {
         *auto_behavior = is_replaced ? AutoSizeBehavior::kFitContent
@@ -203,11 +211,7 @@ GridItemData::GridItemData(
   //   https://drafts.csswg.org/css-contain-2/#containment-layout
   //   https://drafts.csswg.org/css-contain-2/#containment-paint
   //
-  // TODO(yanlingwang): Allow grid-lanes subgrids inside regular grid
-  // containers once that combination is supported.
-  const bool may_be_grid_lanes_subgrid =
-      node.IsGridLanes() && parent_grid_style.IsDisplayGridLanes();
-  if ((node.IsGrid() || may_be_grid_lanes_subgrid) &&
+  if ((node.IsGrid() || node.IsGridLanes()) &&
       !node.ShouldApplyLayoutContainment() &&
       !node.ShouldApplyPaintContainment() &&
       !style.IsContainerForSizeContainerQueries()) {
@@ -365,6 +369,36 @@ void GridItemData::UpdateSpan(
   MaybeTranslateSpan(start_offset, track_direction);
   ResetPlacementIndices();
   ComputeSetIndices(track_collection);
+}
+
+bool GridItemData::MustCachePlacementIndices(
+    GridTrackSizingDirection track_direction) const {
+  if (contribution_sizes && !node) {
+    // These virtual items aren't laid out and don't propagate subgrid sizing.
+    // They only need indices when contributing to track sizing in this axis.
+    return IsConsideredForSizing(track_direction);
+  }
+  // Cache indices for direct grid items, items contributing to sizing in this
+  // axis, and subgrids whose descendants contribute in this axis.
+  if (!is_subgridded_to_parent_grid || IsConsideredForSizing(track_direction) ||
+      MustConsiderGridItemsForSizing(track_direction)) {
+    return true;
+  }
+
+  // Grouped grid-lanes children still need indices in the inherited grid axis.
+  const auto& parent_style = node.GetLayoutBox()->Parent()->Style();
+  if (!parent_style.IsDisplayGridLanes() ||
+      !Span(track_direction).IsTranslatedDefinite()) {
+    return false;
+  }
+  const bool is_parent_parallel_with_root =
+      is_parallel_with_root_grid ==
+      IsParallelWritingMode(node.Style().GetWritingMode(),
+                            parent_style.GetWritingMode());
+  const auto direction_in_parent = is_parent_parallel_with_root
+                                       ? track_direction
+                                       : OppositeDirection(track_direction);
+  return parent_style.HasGridTrackAxis(direction_in_parent);
 }
 
 void GridItemData::ComputeSetIndices(
