@@ -142,7 +142,9 @@ void TranslateInternalsHandler::OnTranslateInit(
   dict.Set("auto_translate_target", details.decision.auto_translate_target);
   dict.Set("href_translate_target", details.decision.href_translate_target);
   dict.Set("predefined_translate_target",
-           details.decision.predefined_translate_target);
+           details.decision.predefined_translate_target
+               ? details.decision.predefined_translate_target->tag_string()
+               : "");
 
   dict.Set("ui_shown", details.ui_shown);
   SendMessageToJs("translateInitDetailsAdded", dict);

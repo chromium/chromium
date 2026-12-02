@@ -143,7 +143,8 @@ class LanguageState {
   const std::string& href_translate() const { return href_translate_; }
   bool navigation_from_google() const { return navigation_from_google_; }
 
-  const std::string& GetPredefinedTargetLanguage() const {
+  const std::optional<base::i18n::LanguageTag>& GetPredefinedTargetLanguage()
+      const {
     return predefined_target_language_;
   }
   void SetPredefinedTargetLanguage(const base::i18n::LanguageTag& language,
@@ -237,7 +238,7 @@ class LanguageState {
   bool navigation_from_google_ = false;
 
   // Target language set by client.
-  std::string predefined_target_language_;
+  std::optional<base::i18n::LanguageTag> predefined_target_language_;
 
   // Indicates that the page should be automatically translated to
   // |predefined_target_language_| if possible.

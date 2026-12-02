@@ -5,8 +5,11 @@
 #ifndef COMPONENTS_TRANSLATE_CORE_BROWSER_TRANSLATE_TRIGGER_DECISION_H_
 #define COMPONENTS_TRANSLATE_CORE_BROWSER_TRANSLATE_TRIGGER_DECISION_H_
 
+#include <optional>
 #include <string>
 #include <vector>
+
+#include "base/i18n/language_tag.h"
 #include "components/translate/core/browser/translate_browser_metrics.h"
 
 namespace translate {
@@ -67,8 +70,9 @@ struct TranslateTriggerDecision {
   std::string auto_translate_target;
   std::string href_translate_source;
   std::string href_translate_target;
-  std::string predefined_translate_source;
-  std::string predefined_translate_target;
+  base::i18n::LanguageTag predefined_translate_source =
+      base::i18n::GetKnownLanguageTag("und");
+  std::optional<base::i18n::LanguageTag> predefined_translate_target;
 
  private:
   // These fields are private because they should only be set one way. Filters

@@ -1175,8 +1175,9 @@ IN_PROC_BROWSER_TEST_F(TranslateManagerBrowserTest,
 
   // Set target language manually
   manager->SetPredefinedTargetLanguage(base::i18n::GetKnownLanguageTag("ru"));
-  EXPECT_EQ("ru", chrome_translate_client->GetLanguageState()
-                      .GetPredefinedTargetLanguage());
+  EXPECT_EQ(base::i18n::GetKnownLanguageTag("ru"),
+            chrome_translate_client->GetLanguageState()
+                .GetPredefinedTargetLanguage());
 
   SetTranslateScript(kTestValidScript);
 

@@ -134,8 +134,8 @@ void LanguageState::SetIsPageTranslated(bool value) {
 void LanguageState::SetPredefinedTargetLanguage(
     const base::i18n::LanguageTag& language,
     bool should_auto_translate) {
-  predefined_target_language_ = std::string(
-      GetTranslateLanguageMatcher().MatchOrDefault(language).tag_string());
+  predefined_target_language_ =
+      GetTranslateLanguageMatcher().MatchOrDefault(language);
   if (should_auto_translate) {
     should_auto_translate_to_predefined_target_language_ = language;
   } else {

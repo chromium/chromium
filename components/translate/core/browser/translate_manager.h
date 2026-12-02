@@ -12,6 +12,7 @@
 
 #include "base/callback_list.h"
 #include "base/functional/callback.h"
+#include "base/i18n/language_tag.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "components/language_detection/core/constants.h"
@@ -342,7 +343,7 @@ class TranslateManager {
   // Writes the results to |decision|.
   void FilterForPredefinedTarget(TranslateTriggerDecision* decision,
                                  TranslatePrefs* translate_prefs,
-                                 std::string_view page_language_code);
+                                 const base::i18n::LanguageTag& page_language);
 
   // See description of the public |GetTargetLanguage|. This is the actual
   // implementation that also takes a reference to |target_language_origin| for

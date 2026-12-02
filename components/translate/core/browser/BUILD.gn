@@ -84,6 +84,7 @@ static_library("browser") {
 
   public_deps = [
     ":translate_pref_names",
+    "//base/i18n:language_tag",
     "//components/translate/core/common",
   ]
 

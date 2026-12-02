@@ -1073,7 +1073,7 @@ TEST_F(TranslateManagerTest, PredefinedTargetLanguage) {
 
   translate_manager_->SetPredefinedTargetLanguage(GetKnownLanguageTag("ru"));
   EXPECT_EQ(
-      "ru",
+      GetKnownLanguageTag("ru"),
       translate_manager_->GetLanguageState()->GetPredefinedTargetLanguage());
 
   translate_manager_->GetLanguageState()->LanguageDetermined("zu", true);
@@ -1236,7 +1236,7 @@ TEST_F(TranslateManagerTest,
   translate_manager_->SetPredefinedTargetLanguage(GetKnownLanguageTag("ru"),
                                                   true);
   EXPECT_EQ(
-      "ru",
+      GetKnownLanguageTag("ru"),
       translate_manager_->GetLanguageState()->GetPredefinedTargetLanguage());
 
   translate_manager_->GetLanguageState()->LanguageDetermined("fr", true);
@@ -1269,7 +1269,7 @@ TEST_F(TranslateManagerTest, PredefinedTargetLanguage_BlockedLanguage) {
 
   translate_manager_->SetPredefinedTargetLanguage(GetKnownLanguageTag("ru"));
   EXPECT_EQ(
-      "ru",
+      GetKnownLanguageTag("ru"),
       translate_manager_->GetLanguageState()->GetPredefinedTargetLanguage());
 
   translate_manager_->GetLanguageState()->LanguageDetermined("de", true);
@@ -1296,7 +1296,7 @@ TEST_F(TranslateManagerTest, PredefinedTargetLanguage_OverrideBlockedLanguage) {
   translate_manager_->SetPredefinedTargetLanguage(
       GetKnownLanguageTag("ru"), /*should_auto_translate=*/true);
   EXPECT_EQ(
-      "ru",
+      GetKnownLanguageTag("ru"),
       translate_manager_->GetLanguageState()->GetPredefinedTargetLanguage());
   EXPECT_TRUE(translate_manager_->GetLanguageState()
                   ->should_auto_translate_to_predefined_target_language()
@@ -1346,7 +1346,7 @@ TEST_F(TranslateManagerTest, PredefinedTargetLanguage_BlockedSite) {
 
   translate_manager_->SetPredefinedTargetLanguage(GetKnownLanguageTag("ru"));
   EXPECT_EQ(
-      "ru",
+      GetKnownLanguageTag("ru"),
       translate_manager_->GetLanguageState()->GetPredefinedTargetLanguage());
 
   translate_manager_->GetLanguageState()->LanguageDetermined("de", true);
@@ -1372,7 +1372,7 @@ TEST_F(TranslateManagerTest, PredefinedTargetLanguage_AutoTranslate) {
   translate_manager_->SetPredefinedTargetLanguage(
       GetKnownLanguageTag("ru"), /*should_auto_translate=*/true);
   EXPECT_EQ(
-      "ru",
+      GetKnownLanguageTag("ru"),
       translate_manager_->GetLanguageState()->GetPredefinedTargetLanguage());
   EXPECT_TRUE(translate_manager_->GetLanguageState()
                   ->should_auto_translate_to_predefined_target_language()
