@@ -7,9 +7,11 @@
 
 #import <Cocoa/Cocoa.h>
 
+#include <optional>
 #include <string>
 
 #include "base/functional/callback.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "chrome/browser/status_icons/desktop_notification_balloon.h"
@@ -50,6 +52,18 @@ class StatusIconMac : public StatusIcon, public StatusIconMenuModel::Observer {
     return open_menu_with_secondary_click_;
   }
 
+  // Returns true when `open_menu_with_secondary_click_` should keep
+  // `item_.menu` unset and build/open the menu lazily on secondary click.
+  // Used on macOS 27+ where `NSSceneStatusItem` bypasses
+  // `-[NSStatusBarButton mouseDown:]` when `item_.menu` is populated
+  // (b/592288911).
+  bool ShouldUseLazySecondaryClickMenu() const;
+
+  // Builds `menu_` from `menu_model_`, pops it open via the status item button,
+  // and clears `item_.menu` afterward. Used when
+  // `ShouldUseLazySecondaryClickMenu()` is true.
+  void CreateAndOpenMenu();
+
   // Posts a deferred `menu_` rebuild if a model state change arrived while
   // `menu_` was open.
   void OnMenuDidEndTracking();
@@ -60,6 +74,7 @@ class StatusIconMac : public StatusIcon, public StatusIconMenuModel::Observer {
 
   NSStatusItem* GetItemForTesting() { return item(); }
   void SetOpenMenuForTesting(base::RepeatingClosure callback);
+  void SetLazySecondaryClickMenuForTesting(bool use_lazy);
 
  protected:
   // Overridden from StatusIcon.
@@ -68,6 +83,7 @@ class StatusIconMac : public StatusIcon, public StatusIconMenuModel::Observer {
  private:
   void CreateMenu(ui::MenuModel* model);
   void FlushDeferredMenuRebuild();
+  void UpdateSecondaryClickMode(bool was_lazy);
 
   // Getter for item_ that allows lazy initialization.
   NSStatusItem* item();
@@ -77,13 +93,15 @@ class StatusIconMac : public StatusIcon, public StatusIconMenuModel::Observer {
   DesktopNotificationBalloon notification_;
 
   // Status menu attached to `item_` when created by
-  // `UpdatePlatformContextMenu`.
+  // `UpdatePlatformContextMenu` (or lazily by `CreateAndOpenMenu`).
   MenuControllerCocoa* __strong menu_;
 
   // Boolean which determines whether the menu should be opened with secondary
   // clicks. When true, plain left clicks dispatch a click event even if a menu
-  // exists, while right clicks, control-clicks, VoiceOver (AXPress), and
-  // Ctrl+F8 status menu navigation open `item_.menu`.
+  // exists, while right clicks and control-clicks open the menu. On macOS <= 26
+  // `item_.menu` stays populated so VoiceOver (AXPress) and Ctrl+F8 status menu
+  // navigation open the menu natively; on macOS 27+ `item_.menu` stays nil so
+  // plain left clicks are not intercepted by `NSSceneStatusItem` (b/592288911).
   bool open_menu_with_secondary_click_ = false;
 
   // Set when `OnMenuStateChanged` fires while `menu_` is actively tracking, so
@@ -91,6 +109,10 @@ class StatusIconMac : public StatusIcon, public StatusIconMenuModel::Observer {
   // menu.
   bool menu_needs_rebuild_ = false;
 
+  // Not owned; cleared in `UpdatePlatformContextMenu(nullptr)`.
+  raw_ptr<StatusIconMenuModel> menu_model_ = nullptr;
+
+  std::optional<bool> lazy_secondary_click_menu_for_testing_;
   base::RepeatingClosure open_menu_for_testing_;
 
   base::ScopedObservation<StatusIconMenuModel, StatusIconMenuModel::Observer>
