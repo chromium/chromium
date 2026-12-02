@@ -1732,7 +1732,7 @@ deps = {
       'packages': [
         {
           'package': 'chromium/third_party/enterprise_companion/chromium_linux64',
-          'version': 'A-OxSUn-oByGkV56pTF-0_-6kb_gOOWeq55l8LeILcoC',
+          'version': '0ZWMTI0AuiTW85nol9wP1Lxqkxg5qYvpBtU50MhOuNsC',
         },
       ],
   },
