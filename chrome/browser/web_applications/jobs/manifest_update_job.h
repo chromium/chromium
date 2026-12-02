@@ -28,6 +28,7 @@ class DictValue;
 }
 
 namespace content {
+class Page;
 class WebContents;
 }
 
@@ -146,11 +147,13 @@ class ManifestUpdateJob {
       std::optional<proto::PendingUpdateInfo> pending_update);
   void Complete(Result result);
   bool IsWebContentsDestroyed();
+  bool IsPrimaryPageChanged() const;
 
   const raw_ref<Profile> profile_;
   const raw_ref<Lock> lock_;
   const raw_ref<WithAppResources> lock_resources_;
   const base::WeakPtr<content::WebContents> web_contents_;
+  const base::WeakPtr<content::Page> initiating_page_;
   const raw_ref<base::DictValue> debug_value_;
   const blink::Manifest manifest_;
   const raw_ref<WebAppDataRetriever> data_retriever_;

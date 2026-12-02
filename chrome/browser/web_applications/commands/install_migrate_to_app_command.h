@@ -6,7 +6,9 @@
 #define CHROME_BROWSER_WEB_APPLICATIONS_COMMANDS_INSTALL_MIGRATE_TO_APP_COMMAND_H_
 
 #include <memory>
+#include <optional>
 
+#include "base/location.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/web_applications/commands/web_app_command.h"
 #include "chrome/browser/web_applications/locks/shared_web_contents_lock.h"
@@ -15,6 +17,7 @@
 #include "components/webapps/browser/installable/installable_logging.h"
 #include "components/webapps/browser/web_contents/web_app_url_loader.h"
 #include "components/webapps/common/web_app_id.h"
+#include "content/public/browser/web_contents_observer.h"
 #include "third_party/blink/public/common/manifest/manifest.h"
 #include "url/gurl.h"
 
@@ -23,6 +26,10 @@ class Profile;
 namespace base {
 class DictValue;
 }
+
+namespace content {
+class Page;
+}  // namespace content
 
 namespace web_app {
 
@@ -56,7 +63,8 @@ class WebAppDataRetriever;
 //     * Trigger a `MigrationTargetInstallJob` given the parsed manifest and
 //       current web contents
 class InstallMigrateToAppCommand
-    : public WebAppCommand<SharedWebContentsLock, InstallMigrateToAppResult> {
+    : public WebAppCommand<SharedWebContentsLock, InstallMigrateToAppResult>,
+      public content::WebContentsObserver {
  public:
   InstallMigrateToAppCommand(const webapps::ManifestId& source_manifest_id,
                              const webapps::ManifestId& target_manifest_id,
@@ -68,6 +76,9 @@ class InstallMigrateToAppCommand
   // WebAppCommand:
   void StartWithLock(std::unique_ptr<SharedWebContentsLock> lock) override;
 
+  // content::WebContentsObserver:
+  void PrimaryPageChanged(content::Page& page) override;
+
  private:
   void OnUrlLoaded(webapps::WebAppUrlLoaderResult result);
   void OnManifestFetched(std::optional<blink::Manifest> manifest,
@@ -77,6 +88,11 @@ class InstallMigrateToAppCommand
 
   void OnInstallJobFinished(MigrationTargetInstallJobResult result);
   void OnUpdateJobFinished(ManifestUpdateJobResultWithTimestamp result);
+  void AbortForPrimaryPageChanged(content::Page& page,
+                                  const base::Location& location = FROM_HERE);
+  void CompleteCommand(CommandResult command_result,
+                       InstallMigrateToAppResult result,
+                       const base::Location& location = FROM_HERE);
 
   const webapps::ManifestId source_manifest_id_;
   const webapps::ManifestId target_manifest_id_;

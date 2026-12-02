@@ -138,6 +138,8 @@ class WebAppLockManager {
 
   base::Value ToDebugValue() const;
 
+  bool HasQueuedAppLockRequestForTesting(const webapps::AppId& app_id) const;
+
   WebAppProvider& provider() const { return *provider_; }
 
   base::WeakPtr<WebAppLockManager> GetWeakPtr();

@@ -51,6 +51,7 @@
 #include "components/webapps/browser/install_result_code.h"
 #include "components/webapps/browser/installable/installable_metrics.h"
 #include "components/webapps/common/web_app_id.h"
+#include "content/public/browser/page.h"
 #include "content/public/browser/web_contents.h"
 #include "third_party/blink/public/common/manifest/manifest.h"
 #include "third_party/blink/public/mojom/manifest/manifest.mojom.h"
@@ -192,6 +193,9 @@ ManifestUpdateJob::ManifestUpdateJob(Profile& profile,
       lock_(*lock),
       lock_resources_(*lock_resources),
       web_contents_(web_contents->GetWeakPtr()),
+      initiating_page_(web_contents->IsBeingDestroyed()
+                           ? nullptr
+                           : web_contents->GetPrimaryPage().GetWeakPtr()),
       debug_value_(*debug_value),
       manifest_(std::move(manifest)),
       data_retriever_(*data_retriever),
@@ -263,6 +267,10 @@ void ManifestUpdateJob::OnWebAppInfoCreated(
     std::unique_ptr<WebAppInstallInfo> install_info) {
   if (IsWebContentsDestroyed()) {
     Complete(Result::kWebContentsDestroyed);
+    return;
+  }
+  if (IsPrimaryPageChanged()) {
+    Complete(Result::kUserNavigated);
     return;
   }
 
@@ -390,6 +398,10 @@ void ManifestUpdateJob::ContinueToFetchIcons() {
     Complete(Result::kWebContentsDestroyed);
     return;
   }
+  if (IsPrimaryPageChanged()) {
+    Complete(Result::kUserNavigated);
+    return;
+  }
 
   // Skip downloading icons from the network if they didn't change and we are
   // configured to skip them.
@@ -413,6 +425,10 @@ void ManifestUpdateJob::ContinueToFetchIcons() {
 void ManifestUpdateJob::OnIconsFetched() {
   if (IsWebContentsDestroyed()) {
     Complete(Result::kWebContentsDestroyed);
+    return;
+  }
+  if (IsPrimaryPageChanged()) {
+    Complete(Result::kUserNavigated);
     return;
   }
 
@@ -777,6 +793,10 @@ void ManifestUpdateJob::Complete(Result result) {
 
 bool ManifestUpdateJob::IsWebContentsDestroyed() {
   return !web_contents_ || web_contents_->IsBeingDestroyed();
+}
+
+bool ManifestUpdateJob::IsPrimaryPageChanged() const {
+  return !initiating_page_ || !initiating_page_->IsPrimary();
 }
 
 }  // namespace web_app

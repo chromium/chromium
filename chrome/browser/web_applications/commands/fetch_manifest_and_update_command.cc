@@ -26,8 +26,11 @@
 #include "chrome/browser/web_applications/web_contents/web_contents_manager.h"
 #include "components/webapps/browser/installable/installable_metrics.h"
 #include "components/webapps/common/web_app_id.h"
+#include "content/public/browser/page.h"
 #include "content/public/browser/page_manifest_manager.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_observer.h"
 #include "third_party/blink/public/common/manifest/manifest.h"
 #include "third_party/blink/public/common/manifest/manifest_util.h"
 #include "third_party/blink/public/mojom/manifest/manifest_manager.mojom.h"
@@ -79,6 +82,10 @@ void FetchManifestAndUpdateCommand::StartWithLock(
                      weak_factory_.GetWeakPtr()));
 }
 
+void FetchManifestAndUpdateCommand::PrimaryPageChanged(content::Page& page) {
+  AbortForPrimaryPageChanged(page);
+}
+
 void FetchManifestAndUpdateCommand::OnUrlLoaded(
     webapps::WebAppUrlLoaderResult result) {
   switch (result) {
@@ -89,16 +96,24 @@ void FetchManifestAndUpdateCommand::OnUrlLoaded(
     case webapps::WebAppUrlLoaderResult::kFailedPageTookTooLong:
     case webapps::WebAppUrlLoaderResult::kFailedWebContentsDestroyed:
     case webapps::WebAppUrlLoaderResult::kFailedErrorPageLoaded:
-      CompleteAndSelfDestruct(
-          CommandResult::kSuccess,
-          FetchManifestAndUpdateCompletionInfo(
-              FetchManifestAndUpdateResult::kUrlLoadingError));
+      CompleteCommand(CommandResult::kSuccess,
+                      FetchManifestAndUpdateCompletionInfo(
+                          FetchManifestAndUpdateResult::kUrlLoadingError));
       return;
   }
+
+  content::WebContents& web_contents =
+      web_contents_lock_->shared_web_contents();
+  if (IsCrossOriginCommittedDocument(web_contents, install_url_)) {
+    AbortForPrimaryPageChanged(web_contents.GetPrimaryPage());
+    return;
+  }
+  Observe(&web_contents);
+
   data_retriever_ =
       web_contents_lock_->web_contents_manager().CreateDataRetriever();
   data_retriever_->GetPrimaryPageFirstSpecifiedManifest(
-      web_contents_lock_->shared_web_contents(),
+      web_contents,
       base::BindOnce(&FetchManifestAndUpdateCommand::OnManifestRetrieved,
                      weak_factory_.GetWeakPtr()));
 }
@@ -114,10 +129,9 @@ void FetchManifestAndUpdateCommand::OnManifestRetrieved(
           .EnsureList("manifest_error_details")
           ->Append(error->message);
     }
-    CompleteAndSelfDestruct(
-        CommandResult::kSuccess,
-        FetchManifestAndUpdateCompletionInfo(
-            FetchManifestAndUpdateResult::kManifestRetrievalError));
+    CompleteCommand(CommandResult::kSuccess,
+                    FetchManifestAndUpdateCompletionInfo(
+                        FetchManifestAndUpdateResult::kManifestRetrievalError));
     return;
   }
 
@@ -127,19 +141,17 @@ void FetchManifestAndUpdateCommand::OnManifestRetrieved(
     GetMutableDebugValue().Set("foundmanifest_id",
                                manifest.id().possibly_invalid_spec());
     GetMutableDebugValue().Set("manifest_error", "manifest_id_mismatch");
-    CompleteAndSelfDestruct(
-        CommandResult::kSuccess,
-        FetchManifestAndUpdateCompletionInfo(
-            FetchManifestAndUpdateResult::kInvalidManifest));
+    CompleteCommand(CommandResult::kSuccess,
+                    FetchManifestAndUpdateCompletionInfo(
+                        FetchManifestAndUpdateResult::kInvalidManifest));
     return;
   }
 
   if (!manifest.has_valid_specified_start_url()) {
     GetMutableDebugValue().Set("manifest_error", "no_specified_start_url");
-    CompleteAndSelfDestruct(
-        CommandResult::kSuccess,
-        FetchManifestAndUpdateCompletionInfo(
-            FetchManifestAndUpdateResult::kInvalidManifest));
+    CompleteCommand(CommandResult::kSuccess,
+                    FetchManifestAndUpdateCompletionInfo(
+                        FetchManifestAndUpdateResult::kInvalidManifest));
     return;
   }
 
@@ -153,10 +165,9 @@ void FetchManifestAndUpdateCommand::OnManifestRetrieved(
   }
   if (!has_any_icon) {
     GetMutableDebugValue().Set("manifest_error", "no_any_icon");
-    CompleteAndSelfDestruct(
-        CommandResult::kFailure,
-        FetchManifestAndUpdateCompletionInfo(
-            FetchManifestAndUpdateResult::kInvalidManifest));
+    CompleteCommand(CommandResult::kSuccess,
+                    FetchManifestAndUpdateCompletionInfo(
+                        FetchManifestAndUpdateResult::kInvalidManifest));
     return;
   }
 
@@ -170,13 +181,19 @@ void FetchManifestAndUpdateCommand::OnManifestRetrieved(
 
 void FetchManifestAndUpdateCommand::OnAppLockAcquired(
     blink::Manifest manifest) {
+  if (IsCrossOriginCommittedDocument(app_lock_->shared_web_contents(),
+                                     install_url_)) {
+    AbortForPrimaryPageChanged(
+        app_lock_->shared_web_contents().GetPrimaryPage());
+    return;
+  }
+
   if (!app_lock_->registrar().AppMatches(
           GenerateAppIdFromManifestId(expected_manifest_id_),
           WebAppFilter::InstalledInChrome())) {
-    CompleteAndSelfDestruct(
-        CommandResult::kSuccess,
-        FetchManifestAndUpdateCompletionInfo(
-            FetchManifestAndUpdateResult::kAppNotInstalled));
+    CompleteCommand(CommandResult::kSuccess,
+                    FetchManifestAndUpdateCompletionInfo(
+                        FetchManifestAndUpdateResult::kAppNotInstalled));
     return;
   }
 
@@ -187,6 +204,13 @@ void FetchManifestAndUpdateCommand::OnAppLockAcquired(
   options.bypass_icon_generation_if_no_url = true;
   options.fail_if_any_icon_download_fails = true;
   options.use_manifest_icons_as_trusted = force_trusted_silent_update_;
+
+  // Hand off primary page observation to `ManifestUpdateJob` (which tracks
+  // `initiating_page_` through `OnIconsFetched`) and `WebAppIconDownloader`
+  // (which observes `PrimaryPageChanged` during downloads), so a navigation
+  // during finalization cannot destroy the job and release `AppLock` while disk
+  // writes and OS integration are in flight.
+  Observe(nullptr);
 
   manifest_update_job_ = ManifestUpdateJob::CreateAndStart(
       *Profile::FromBrowserContext(
@@ -256,9 +280,29 @@ void FetchManifestAndUpdateCommand::OnUpdateJobCompleted(
       break;
   }
 
-  CompleteAndSelfDestruct(command_result,
-                          FetchManifestAndUpdateCompletionInfo(
-                              result, result_info.time_for_icon_diff_check()));
+  CompleteCommand(command_result,
+                  FetchManifestAndUpdateCompletionInfo(
+                      result, result_info.time_for_icon_diff_check()));
+}
+
+void FetchManifestAndUpdateCommand::AbortForPrimaryPageChanged(
+    content::Page& page,
+    const base::Location& location) {
+  GetMutableDebugValue().Set(
+      "primary_page_changed",
+      page.GetMainDocument().GetLastCommittedURL().possibly_invalid_spec());
+  CompleteCommand(CommandResult::kSuccess,
+                  FetchManifestAndUpdateCompletionInfo(
+                      FetchManifestAndUpdateResult::kPrimaryPageChanged),
+                  location);
+}
+
+void FetchManifestAndUpdateCommand::CompleteCommand(
+    CommandResult command_result,
+    FetchManifestAndUpdateCompletionInfo completion_info,
+    const base::Location& location) {
+  Observe(nullptr);
+  CompleteAndSelfDestruct(command_result, std::move(completion_info), location);
 }
 
 }  // namespace web_app

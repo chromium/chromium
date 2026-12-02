@@ -8,6 +8,7 @@
 #include <memory>
 #include <optional>
 
+#include "base/location.h"
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
 #include "chrome/browser/web_applications/commands/fetch_manifest_and_update_result.h"
@@ -20,9 +21,14 @@
 #include "components/webapps/browser/installable/installable_logging.h"
 #include "components/webapps/browser/web_contents/web_app_url_loader.h"
 #include "components/webapps/common/web_app_id.h"
+#include "content/public/browser/web_contents_observer.h"
 #include "third_party/blink/public/common/manifest/manifest.h"
 #include "third_party/blink/public/mojom/manifest/manifest_manager.mojom-forward.h"
 #include "url/gurl.h"
+
+namespace content {
+class Page;
+}  // namespace content
 
 namespace webapps {
 enum class WebAppUrlLoaderResult;
@@ -48,7 +54,8 @@ class WebAppDataRetriever;
 // - This command will call the OnWebAppManifestUpdated observer method.
 class FetchManifestAndUpdateCommand
     : public WebAppCommand<SharedWebContentsLock,
-                           FetchManifestAndUpdateCompletionInfo> {
+                           FetchManifestAndUpdateCompletionInfo>,
+      public content::WebContentsObserver {
  public:
   FetchManifestAndUpdateCommand(
       const GURL& install_url,
@@ -58,7 +65,11 @@ class FetchManifestAndUpdateCommand
       FetchManifestAndUpdateCallback callback);
   ~FetchManifestAndUpdateCommand() override;
 
+  // WebAppCommand:
   void StartWithLock(std::unique_ptr<SharedWebContentsLock> lock) override;
+
+  // content::WebContentsObserver:
+  void PrimaryPageChanged(content::Page& page) override;
 
  private:
   void OnUrlLoaded(webapps::WebAppUrlLoaderResult result);
@@ -67,6 +78,11 @@ class FetchManifestAndUpdateCommand
                            blink::mojom::RequestManifestErrorPtr>& result);
   void OnAppLockAcquired(blink::Manifest manifest);
   void OnUpdateJobCompleted(ManifestUpdateJobResultWithTimestamp result_info);
+  void AbortForPrimaryPageChanged(content::Page& page,
+                                  const base::Location& location = FROM_HERE);
+  void CompleteCommand(CommandResult command_result,
+                       FetchManifestAndUpdateCompletionInfo completion_info,
+                       const base::Location& location = FROM_HERE);
 
   const GURL install_url_;
   const webapps::ManifestId expected_manifest_id_;

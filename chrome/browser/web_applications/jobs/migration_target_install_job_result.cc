@@ -30,6 +30,9 @@ std::ostream& operator<<(std::ostream& os,
     case MigrationTargetInstallJobResult::kWebContentsWasDestroyed:
       os << "kWebContentsWasDestroyed";
       break;
+    case MigrationTargetInstallJobResult::kUserNavigated:
+      os << "kUserNavigated";
+      break;
   }
   return os;
 }

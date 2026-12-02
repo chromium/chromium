@@ -42,6 +42,8 @@ WebAppInstallFromMigrateFromFieldResult MapJobResult(
       return WebAppInstallFromMigrateFromFieldResult::kUpdateFailed;
     case MigrationTargetInstallJobResult::kWebContentsWasDestroyed:
       return WebAppInstallFromMigrateFromFieldResult::kWebContentsWasDestroyed;
+    case MigrationTargetInstallJobResult::kUserNavigated:
+      return WebAppInstallFromMigrateFromFieldResult::kUserNavigated;
   }
 }
 

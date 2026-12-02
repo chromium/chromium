@@ -6,10 +6,12 @@
 
 #include "base/check.h"
 #include "base/functional/callback.h"
+#include "base/location.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/strings/to_string.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/values.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/web_applications/jobs/install_from_info_job.h"
@@ -17,6 +19,7 @@
 #include "chrome/browser/web_applications/jobs/migration_target_install_job_result.h"
 #include "chrome/browser/web_applications/locks/with_app_resources.h"
 #include "chrome/browser/web_applications/proto/web_app_install_state.pb.h"
+#include "chrome/browser/web_applications/web_app_constants.h"
 #include "chrome/browser/web_applications/web_app_filter.h"
 #include "chrome/browser/web_applications/web_app_helpers.h"
 #include "chrome/browser/web_applications/web_app_install_info.h"
@@ -24,6 +27,7 @@
 #include "chrome/browser/web_applications/web_contents/web_app_data_retriever.h"
 #include "components/webapps/browser/install_result_code.h"
 #include "components/webapps/browser/installable/installable_metrics.h"
+#include "content/public/browser/page.h"
 #include "content/public/browser/web_contents.h"
 #include "third_party/blink/public/common/manifest/manifest.h"
 
@@ -66,6 +70,9 @@ MigrationTargetInstallJob::MigrationTargetInstallJob(
     MigrationTargetInstallCallback callback)
     : manifest_(std::move(manifest)),
       web_contents_(web_contents),
+      initiating_page_(web_contents->IsBeingDestroyed()
+                           ? nullptr
+                           : web_contents->GetPrimaryPage().GetWeakPtr()),
       profile_(profile),
       data_retriever_(*data_retriever),
       debug_value_(*debug_value),
@@ -74,6 +81,15 @@ MigrationTargetInstallJob::MigrationTargetInstallJob(
       callback_(std::move(callback)) {}
 
 void MigrationTargetInstallJob::Start() {
+  if (!web_contents_ || web_contents_->IsBeingDestroyed()) {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE,
+        base::BindOnce(
+            &MigrationTargetInstallJob::Complete, weak_factory_.GetWeakPtr(),
+            MigrationTargetInstallJobResult::kWebContentsWasDestroyed));
+    return;
+  }
+
   std::optional<webapps::ManifestId> manifest_id =
       webapps::ManifestId::Create(manifest_.id());
   if (!manifest_id.has_value()) {
@@ -108,14 +124,21 @@ void MigrationTargetInstallJob::Start() {
 
 void MigrationTargetInstallJob::OnManifestToWebAppInstallInfoJobFinished(
     std::unique_ptr<WebAppInstallInfo> install_info) {
-  if (!install_info) {
-    Complete(
-        MigrationTargetInstallJobResult::kManifestToWebAppInstallInfoError);
+  if (!web_contents_ || web_contents_->IsBeingDestroyed()) {
+    Complete(MigrationTargetInstallJobResult::kWebContentsWasDestroyed);
     return;
   }
 
-  if (!web_contents_) {
-    Complete(MigrationTargetInstallJobResult::kWebContentsWasDestroyed);
+  if (IsPrimaryPageChanged() ||
+      manifest_to_install_info_job_->icon_download_result() ==
+          IconsDownloadedResult::kPrimaryPageChanged) {
+    Complete(MigrationTargetInstallJobResult::kUserNavigated);
+    return;
+  }
+
+  if (!install_info) {
+    Complete(
+        MigrationTargetInstallJobResult::kManifestToWebAppInstallInfoError);
     return;
   }
 
@@ -150,6 +173,10 @@ void MigrationTargetInstallJob::Complete(
     MigrationTargetInstallJobResult result) {
   debug_value_->Set("result", base::ToString(result));
   std::move(callback_).Run(result);
+}
+
+bool MigrationTargetInstallJob::IsPrimaryPageChanged() const {
+  return !initiating_page_ || !initiating_page_->IsPrimary();
 }
 
 }  // namespace web_app

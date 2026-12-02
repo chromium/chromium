@@ -21,6 +21,7 @@ class DictValue;
 }
 
 namespace content {
+class Page;
 class WebContents;
 }
 
@@ -78,9 +79,11 @@ class MigrationTargetInstallJob {
                                     webapps::InstallResultCode code);
 
   void Complete(MigrationTargetInstallJobResult result);
+  bool IsPrimaryPageChanged() const;
 
   blink::Manifest manifest_;
   const base::WeakPtr<content::WebContents> web_contents_;
+  const base::WeakPtr<content::Page> initiating_page_;
   const raw_ptr<Profile> profile_;
   const raw_ref<WebAppDataRetriever> data_retriever_;
   const raw_ref<base::DictValue> debug_value_;

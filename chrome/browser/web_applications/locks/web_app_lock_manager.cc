@@ -118,13 +118,16 @@ PartitionedLockManager::PartitionedLockRequest GetSharedWebContentsLock() {
       PartitionedLockManager::LockType::kExclusive);
 }
 
+PartitionedLockId GetAppLockId(const webapps::AppId& app_id) {
+  return PartitionedLockId({static_cast<int>(LockPartition::kApp), app_id});
+}
+
 std::vector<PartitionedLockManager::PartitionedLockRequest>
 GetExclusiveAppIdLocks(const base::flat_set<webapps::AppId>& app_ids) {
   std::vector<PartitionedLockManager::PartitionedLockRequest> lock_requests;
   for (const webapps::AppId& app_id : app_ids) {
-    lock_requests.emplace_back(
-        PartitionedLockId({static_cast<int>(LockPartition::kApp), app_id}),
-        PartitionedLockManager::LockType::kExclusive);
+    lock_requests.emplace_back(GetAppLockId(app_id),
+                               PartitionedLockManager::LockType::kExclusive);
   }
   return lock_requests;
 }
@@ -405,6 +408,11 @@ base::Value WebAppLockManager::ToDebugValue() const {
       }
     }
   });
+}
+
+bool WebAppLockManager::HasQueuedAppLockRequestForTesting(
+    const webapps::AppId& app_id) const {
+  return !lock_manager_.GetQueuedRequests(GetAppLockId(app_id)).empty();
 }
 
 base::WeakPtr<WebAppLockManager> WebAppLockManager::GetWeakPtr() {

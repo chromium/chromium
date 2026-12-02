@@ -8,10 +8,13 @@
 #include <utility>
 
 #include "base/strings/utf_string_conversions.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/test_future.h"
+#include "chrome/browser/web_applications/locks/app_lock.h"
 #include "chrome/browser/web_applications/locks/shared_web_contents_with_app_lock.h"
+#include "chrome/browser/web_applications/locks/web_app_lock_manager.h"
 #include "chrome/browser/web_applications/proto/web_app_install_state.pb.h"
 #include "chrome/browser/web_applications/scheduler/install_migrate_to_app_result.h"
 #include "chrome/browser/web_applications/test/fake_web_app_origin_association_manager.h"
@@ -31,8 +34,12 @@
 #include "components/webapps/browser/installable/installable_metrics.h"
 #include "components/webapps/browser/web_contents/web_app_url_loader.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/test/navigation_simulator.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/manifest/manifest.h"
+#include "third_party/blink/public/mojom/manifest/manifest.mojom.h"
+#include "third_party/skia/include/core/SkColor.h"
+#include "ui/gfx/image/image_unittest_util.h"
 
 namespace web_app {
 
@@ -290,6 +297,176 @@ TEST_F(InstallMigrateToAppCommandTest, SuccessInstallSameSiteCrossOrigin) {
                   .has_value());
   EXPECT_EQ(fake_provider().registrar_unsafe().GetInstallState(target_app_id),
             proto::InstallState::SUGGESTED_FROM_MIGRATION);
+}
+
+TEST_F(InstallMigrateToAppCommandTest, PrimaryPageChangedDuringLockUpgrade) {
+  InstallSourceApp();
+  webapps::AppId target_app_id = GenerateAppIdFromManifestId(kTargetManifestId);
+  SetupTargetPageState(kTargetManifestId.value(), kSourceManifestId.value());
+
+  const GURL kTargetIconUrl("https://victim.example/action?delete=1");
+  blink::Manifest::ImageResource icon;
+  icon.src = kTargetIconUrl;
+  icon.sizes = {{144, 144}};
+  icon.purpose = {blink::mojom::ManifestImageResource_Purpose::ANY};
+  auto& page_state =
+      web_contents_manager().GetOrCreatePageState(kTargetInstallUrl);
+  page_state.opt_manifest =
+      page_state.opt_manifest->ToBuilder().SetIcons({icon}).BuildChecked();
+
+  bool icon_fetched = false;
+  auto& icon_state =
+      web_contents_manager().GetOrCreateIconState(kTargetIconUrl);
+  icon_state.bitmaps = {gfx::test::CreateBitmap(144, SK_ColorRED)};
+  icon_state.on_icon_fetched =
+      base::BindLambdaForTesting([&]() { icon_fetched = true; });
+
+  auto app_lock = std::make_unique<AppLock>();
+  base::test::TestFuture<void> lock_acquired_future;
+  fake_provider().command_manager().lock_manager().AcquireLock(
+      AppLockDescription(target_app_id), *app_lock,
+      lock_acquired_future.GetCallback(), FROM_HERE);
+  ASSERT_TRUE(lock_acquired_future.Wait());
+
+  base::test::TestFuture<void> manifest_fetched_future;
+  page_state.on_manifest_fetch = manifest_fetched_future.GetCallback();
+
+  base::test::TestFuture<InstallMigrateToAppResult> result_future;
+  fake_provider().scheduler().ScheduleInstallMigrateToApp(
+      kSourceManifestId, kTargetManifestId, kTargetInstallUrl,
+      result_future.GetCallback());
+
+  ASSERT_TRUE(manifest_fetched_future.Wait());
+
+  // Flush the posted OnManifestFetched task so the command executes through
+  // UpgradeAndAcquireLock and parks waiting on `app_lock`.
+  base::test::TestFuture<void> flush_future;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, flush_future.GetCallback());
+  ASSERT_TRUE(flush_future.Wait());
+  EXPECT_TRUE(fake_provider()
+                  .command_manager()
+                  .lock_manager()
+                  .HasQueuedAppLockRequestForTesting(target_app_id));
+  EXPECT_FALSE(result_future.IsReady());
+
+  content::WebContents* shared_web_contents =
+      fake_provider().command_manager().web_contents_for_testing();
+  ASSERT_TRUE(shared_web_contents);
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      shared_web_contents, GURL("https://victim.example/landing.html"));
+
+  ASSERT_TRUE(result_future.Wait());
+  app_lock.reset();
+
+  EXPECT_EQ(result_future.Get(), InstallMigrateToAppResult::kUserNavigated);
+  EXPECT_FALSE(icon_fetched);
+  EXPECT_FALSE(fake_provider()
+                   .registrar_unsafe()
+                   .GetInstallState(target_app_id)
+                   .has_value());
+  histogram_tester_.ExpectUniqueSample(
+      "WebApp.InstallMigrateToApp.Result",
+      InstallMigrateToAppResult::kUserNavigated, 1);
+}
+
+TEST_F(InstallMigrateToAppCommandTest,
+       CrossOriginCommittedOriginOnLoadRejected) {
+  InstallSourceApp();
+  webapps::AppId target_app_id = GenerateAppIdFromManifestId(kTargetManifestId);
+  SetupTargetPageState(kTargetManifestId.value(), kSourceManifestId.value());
+
+  const GURL kTargetIconUrl("https://victim.example/action?delete=1");
+  blink::Manifest::ImageResource icon;
+  icon.src = kTargetIconUrl;
+  icon.sizes = {{144, 144}};
+  icon.purpose = {blink::mojom::ManifestImageResource_Purpose::ANY};
+  auto& page_state =
+      web_contents_manager().GetOrCreatePageState(kTargetInstallUrl);
+  page_state.opt_manifest =
+      page_state.opt_manifest->ToBuilder().SetIcons({icon}).BuildChecked();
+
+  bool manifest_fetched = false;
+  page_state.on_manifest_fetch =
+      base::BindLambdaForTesting([&]() { manifest_fetched = true; });
+
+  bool icon_fetched = false;
+  auto& icon_state =
+      web_contents_manager().GetOrCreateIconState(kTargetIconUrl);
+  icon_state.bitmaps = {gfx::test::CreateBitmap(144, SK_ColorRED)};
+  icon_state.on_icon_fetched =
+      base::BindLambdaForTesting([&]() { icon_fetched = true; });
+
+  web_contents_manager().TrackLoadUrlCalls(base::BindLambdaForTesting(
+      [&](content::NavigationController::LoadURLParams& load_url_params,
+          content::WebContents* web_contents,
+          webapps::WebAppUrlLoader::UrlComparison url_comparison) {
+        content::NavigationSimulator::NavigateAndCommitFromBrowser(
+            web_contents, GURL("https://victim.example/landing.html"));
+      }));
+
+  EXPECT_EQ(ScheduleCommandAndWait(kSourceManifestId, kTargetManifestId,
+                                   kTargetInstallUrl),
+            InstallMigrateToAppResult::kUserNavigated);
+  EXPECT_FALSE(manifest_fetched);
+  EXPECT_FALSE(icon_fetched);
+  EXPECT_FALSE(fake_provider()
+                   .registrar_unsafe()
+                   .GetInstallState(target_app_id)
+                   .has_value());
+  histogram_tester_.ExpectUniqueSample(
+      "WebApp.InstallMigrateToApp.Result",
+      InstallMigrateToAppResult::kUserNavigated, 1);
+}
+
+TEST_F(InstallMigrateToAppCommandTest,
+       PrimaryPageChangedDuringMigrationTargetInstallJob) {
+  InstallSourceApp();
+  webapps::AppId target_app_id = GenerateAppIdFromManifestId(kTargetManifestId);
+  SetupTargetPageState(kTargetManifestId.value(), kSourceManifestId.value());
+
+  const GURL kTargetIconUrl("https://app.com/target/icon.png");
+  blink::Manifest::ImageResource icon;
+  icon.src = kTargetIconUrl;
+  icon.sizes = {{144, 144}};
+  icon.purpose = {blink::mojom::ManifestImageResource_Purpose::ANY};
+  auto& page_state =
+      web_contents_manager().GetOrCreatePageState(kTargetInstallUrl);
+  page_state.opt_manifest =
+      page_state.opt_manifest->ToBuilder().SetIcons({icon}).BuildChecked();
+
+  base::test::TestFuture<InstallMigrateToAppResult> result_future;
+  bool icon_fetched = false;
+  auto& icon_state =
+      web_contents_manager().GetOrCreateIconState(kTargetIconUrl);
+  icon_state.bitmaps = {gfx::test::CreateBitmap(144, SK_ColorRED)};
+  icon_state.on_icon_fetched = base::BindLambdaForTesting([&]() {
+    icon_fetched = true;
+    content::WebContents* shared_web_contents =
+        fake_provider().command_manager().web_contents_for_testing();
+    ASSERT_TRUE(shared_web_contents);
+    content::NavigationSimulator::NavigateAndCommitFromBrowser(
+        shared_web_contents, GURL("https://victim.example/landing.html"));
+    // Because InstallMigrateToAppCommand handed off observation via
+    // Observe(nullptr) before starting MigrationTargetInstallJob, this
+    // navigation does not complete the command synchronously.
+    EXPECT_FALSE(result_future.IsReady());
+  });
+
+  fake_provider().scheduler().ScheduleInstallMigrateToApp(
+      kSourceManifestId, kTargetManifestId, kTargetInstallUrl,
+      result_future.GetCallback());
+
+  ASSERT_TRUE(result_future.Wait());
+  EXPECT_TRUE(icon_fetched);
+  EXPECT_EQ(result_future.Get(), InstallMigrateToAppResult::kUserNavigated);
+  EXPECT_FALSE(fake_provider()
+                   .registrar_unsafe()
+                   .GetInstallState(target_app_id)
+                   .has_value());
+  histogram_tester_.ExpectUniqueSample(
+      "WebApp.InstallMigrateToApp.Result",
+      InstallMigrateToAppResult::kUserNavigated, 1);
 }
 
 }  // namespace web_app

@@ -132,6 +132,17 @@ bool HomeTabIconsExistInTabStrip(const WebAppInstallInfo& web_app_info);
 
 bool IsSyncEnabledForApps(Profile* profile);
 
+// Returns true if `web_contents`'s primary main frame has committed a document
+// whose origin differs from `expected_url`. Callers must pass a live
+// `WebContents` (not being destroyed) after a completed load: an uncommitted
+// `WebContents` returns false because `FakeWebContentsManager::FakeUrlLoader`
+// does not commit navigations (unless a test explicitly commits one), whereas
+// in production `WebAppUrlLoader` only emits `kUrlLoaded` after a non-empty
+// committed navigation and once committed `GetLastCommittedURL()` never reverts
+// to empty.
+bool IsCrossOriginCommittedDocument(const content::WebContents& web_contents,
+                                    const GURL& expected_url);
+
 }  // namespace web_app
 
 #endif  // CHROME_BROWSER_WEB_APPLICATIONS_WEB_APP_INSTALL_UTILS_H_

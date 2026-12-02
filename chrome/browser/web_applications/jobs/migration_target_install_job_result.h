@@ -25,6 +25,8 @@ enum class MigrationTargetInstallJobResult {
   kUpdateFailed,
   // The web contents was destroyed before the job could complete.
   kWebContentsWasDestroyed,
+  // The user navigated away from the page before the job could complete.
+  kUserNavigated,
 };
 
 std::ostream& operator<<(std::ostream& os,

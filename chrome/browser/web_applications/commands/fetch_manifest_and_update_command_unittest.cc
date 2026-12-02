@@ -4,14 +4,18 @@
 
 #include "chrome/browser/web_applications/commands/fetch_manifest_and_update_command.h"
 
+#include <memory>
 #include <vector>
 
+#include "base/task/sequenced_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/gmock_expected_support.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/test_future.h"
 #include "chrome/browser/web_applications/commands/fetch_manifest_and_update_result.h"
 #include "chrome/browser/web_applications/commands/manifest_silent_update_command.h"
+#include "chrome/browser/web_applications/locks/app_lock.h"
+#include "chrome/browser/web_applications/locks/web_app_lock_manager.h"
 #include "chrome/browser/web_applications/test/fake_web_app_provider.h"
 #include "chrome/browser/web_applications/test/fake_web_contents_manager.h"
 #include "chrome/browser/web_applications/test/test_file_utils.h"
@@ -19,6 +23,7 @@
 #include "chrome/browser/web_applications/test/web_app_test.h"
 #include "chrome/browser/web_applications/test/web_app_test_observers.h"
 #include "chrome/browser/web_applications/web_app.h"
+#include "chrome/browser/web_applications/web_app_command_manager.h"
 #include "chrome/browser/web_applications/web_app_command_scheduler.h"
 #include "chrome/browser/web_applications/web_app_helpers.h"
 #include "chrome/browser/web_applications/web_app_icon_manager.h"
@@ -26,6 +31,8 @@
 #include "chrome/browser/web_applications/web_app_registrar.h"
 #include "chrome/browser/web_applications/web_contents/web_contents_manager.h"
 #include "components/webapps/browser/installable/installable_metrics.h"
+#include "content/public/browser/web_contents.h"
+#include "content/public/test/navigation_simulator.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/manifest/manifest.h"
@@ -315,6 +322,225 @@ TEST_F(FetchManifestAndUpdateTest, PrimaryPageChangedDuringIconFetch) {
   histogram_tester_.ExpectUniqueSample(
       "WebApp.FetchManifestAndUpdate.Result",
       FetchManifestAndUpdateResult::kPrimaryPageChanged, 1);
+}
+
+TEST_F(FetchManifestAndUpdateTest, PrimaryPageChangedBeforeIconFetch) {
+  ASSERT_OK_AND_ASSIGN(webapps::AppId app_id, InstallApp());
+
+  const GURL kNewIconUrl("https://victim.example/action?delete=1");
+  UpdatePageManifest([&](blink::Manifest::Builder& builder) {
+    auto icons = GetPageManifest().icons();
+    ASSERT_FALSE(icons.empty());
+    icons[0].src = kNewIconUrl;
+    builder.SetIcons(std::move(icons));
+  });
+  bool icon_fetched_callback_called = false;
+  auto& icon_state = web_contents_manager().GetOrCreateIconState(kNewIconUrl);
+  icon_state.bitmaps = {gfx::test::CreateBitmap(144, SK_ColorRED)};
+  icon_state.on_icon_fetched = base::BindLambdaForTesting(
+      [&]() { icon_fetched_callback_called = true; });
+
+  // Simulate the install_url page navigating the shared WebContents
+  // cross-origin immediately after the manifest is retrieved (before icon
+  // downloading begins).
+  auto& page_state =
+      web_contents_manager().GetOrCreatePageState(GURL(kInstallUrl));
+  page_state.on_manifest_fetch = base::BindLambdaForTesting([&]() {
+    content::WebContents* shared_web_contents =
+        provider().command_manager().web_contents_for_testing();
+    ASSERT_TRUE(shared_web_contents);
+    content::NavigationSimulator::NavigateAndCommitFromBrowser(
+        shared_web_contents, GURL("https://victim.example/landing.html"));
+  });
+
+  ASSERT_OK_AND_ASSIGN(FetchManifestAndUpdateResult result, RunUpdate());
+  EXPECT_EQ(result, FetchManifestAndUpdateResult::kPrimaryPageChanged);
+  EXPECT_FALSE(icon_fetched_callback_called);
+  histogram_tester_.ExpectUniqueSample(
+      "WebApp.FetchManifestAndUpdate.Result",
+      FetchManifestAndUpdateResult::kPrimaryPageChanged, 1);
+  ExpectInstalledIconsUnchanged(app_id);
+}
+
+TEST_F(FetchManifestAndUpdateTest, PrimaryPageChangedDuringLockUpgrade) {
+  ASSERT_OK_AND_ASSIGN(webapps::AppId app_id, InstallApp());
+
+  const GURL kNewIconUrl("https://victim.example/action?delete=1");
+  UpdatePageManifest([&](blink::Manifest::Builder& builder) {
+    auto icons = GetPageManifest().icons();
+    ASSERT_FALSE(icons.empty());
+    icons[0].src = kNewIconUrl;
+    builder.SetIcons(std::move(icons));
+  });
+  bool icon_fetched_callback_called = false;
+  auto& icon_state = web_contents_manager().GetOrCreateIconState(kNewIconUrl);
+  icon_state.bitmaps = {gfx::test::CreateBitmap(144, SK_ColorRED)};
+  icon_state.on_icon_fetched = base::BindLambdaForTesting(
+      [&]() { icon_fetched_callback_called = true; });
+
+  // Hold the AppLock so FetchManifestAndUpdateCommand suspends in
+  // UpgradeAndAcquireLock after retrieving the manifest.
+  auto app_lock = std::make_unique<AppLock>();
+  base::test::TestFuture<void> lock_acquired_future;
+  provider().command_manager().lock_manager().AcquireLock(
+      AppLockDescription(app_id), *app_lock, lock_acquired_future.GetCallback(),
+      FROM_HERE);
+  ASSERT_TRUE(lock_acquired_future.Wait());
+
+  base::test::TestFuture<void> manifest_fetched_future;
+  web_contents_manager()
+      .GetOrCreatePageState(GURL(kInstallUrl))
+      .on_manifest_fetch = manifest_fetched_future.GetCallback();
+
+  base::test::TestFuture<FetchManifestAndUpdateCompletionInfo> update_future;
+  provider().scheduler().FetchManifestAndUpdate(
+      GURL(kInstallUrl), GenerateManifestIdFromStartUrlOnly(GURL(kStartUrl)),
+      /*previous_time_for_silent_icon_update=*/std::nullopt,
+      /*force_trusted_silent_update=*/true, update_future.GetCallback());
+
+  ASSERT_TRUE(manifest_fetched_future.Wait());
+
+  // Flush the posted OnManifestRetrieved task so the command executes through
+  // UpgradeAndAcquireLock and parks waiting on `app_lock`.
+  base::test::TestFuture<void> flush_future;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, flush_future.GetCallback());
+  ASSERT_TRUE(flush_future.Wait());
+  EXPECT_TRUE(provider()
+                  .command_manager()
+                  .lock_manager()
+                  .HasQueuedAppLockRequestForTesting(app_id));
+  EXPECT_FALSE(update_future.IsReady());
+
+  // Navigate the shared WebContents cross-origin while the command is parked
+  // in UpgradeAndAcquireLock.
+  content::WebContents* shared_web_contents =
+      provider().command_manager().web_contents_for_testing();
+  ASSERT_TRUE(shared_web_contents);
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      shared_web_contents, GURL("https://victim.example/landing.html"));
+
+  ASSERT_TRUE(update_future.Wait());
+  app_lock.reset();
+  EXPECT_EQ(update_future.Get().result,
+            FetchManifestAndUpdateResult::kPrimaryPageChanged);
+  EXPECT_FALSE(icon_fetched_callback_called);
+  histogram_tester_.ExpectUniqueSample(
+      "WebApp.FetchManifestAndUpdate.Result",
+      FetchManifestAndUpdateResult::kPrimaryPageChanged, 1);
+  ExpectInstalledIconsUnchanged(app_id);
+}
+
+TEST_F(FetchManifestAndUpdateTest, PrimaryPageChangedDuringManifestUpdateJob) {
+  ASSERT_OK_AND_ASSIGN(webapps::AppId app_id, InstallApp());
+
+  const GURL kNewIconUrl("https://victim.example/action?delete=1");
+  UpdatePageManifest([&](blink::Manifest::Builder& builder) {
+    auto icons = GetPageManifest().icons();
+    ASSERT_FALSE(icons.empty());
+    icons[0].src = kNewIconUrl;
+    builder.SetIcons(std::move(icons));
+  });
+  bool icon_fetched_callback_called = false;
+  auto& icon_state = web_contents_manager().GetOrCreateIconState(kNewIconUrl);
+  icon_state.bitmaps = {gfx::test::CreateBitmap(144, SK_ColorRED)};
+  icon_state.on_icon_fetched = base::BindLambdaForTesting(
+      [&]() { icon_fetched_callback_called = true; });
+
+  // Hold the AppLock so FetchManifestAndUpdateCommand suspends in
+  // UpgradeAndAcquireLock after retrieving the manifest.
+  auto app_lock = std::make_unique<AppLock>();
+  base::test::TestFuture<void> lock_acquired_future;
+  provider().command_manager().lock_manager().AcquireLock(
+      AppLockDescription(app_id), *app_lock, lock_acquired_future.GetCallback(),
+      FROM_HERE);
+  ASSERT_TRUE(lock_acquired_future.Wait());
+
+  base::test::TestFuture<void> manifest_fetched_future;
+  web_contents_manager()
+      .GetOrCreatePageState(GURL(kInstallUrl))
+      .on_manifest_fetch = manifest_fetched_future.GetCallback();
+
+  base::test::TestFuture<FetchManifestAndUpdateCompletionInfo> update_future;
+  provider().scheduler().FetchManifestAndUpdate(
+      GURL(kInstallUrl), GenerateManifestIdFromStartUrlOnly(GURL(kStartUrl)),
+      /*previous_time_for_silent_icon_update=*/std::nullopt,
+      /*force_trusted_silent_update=*/true, update_future.GetCallback());
+
+  ASSERT_TRUE(manifest_fetched_future.Wait());
+
+  // Flush the posted OnManifestRetrieved task so the command executes through
+  // UpgradeAndAcquireLock and parks waiting on `app_lock`.
+  base::test::TestFuture<void> flush_upgrade_future;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, flush_upgrade_future.GetCallback());
+  ASSERT_TRUE(flush_upgrade_future.Wait());
+  EXPECT_TRUE(provider()
+                  .command_manager()
+                  .lock_manager()
+                  .HasQueuedAppLockRequestForTesting(app_id));
+  EXPECT_FALSE(update_future.IsReady());
+
+  // Release `app_lock`, which posts `OnAppLockAcquired`. Flushing one task
+  // ensures `OnAppLockAcquired` runs (calling `Observe(nullptr)` and creating
+  // `ManifestUpdateJob`), while `ManifestUpdateJob`'s deferred
+  // `OnWebAppInfoCreated` callback is still queued behind
+  // `flush_handoff_future`.
+  app_lock.reset();
+  base::test::TestFuture<void> flush_handoff_future;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, flush_handoff_future.GetCallback());
+  ASSERT_TRUE(flush_handoff_future.Wait());
+  EXPECT_FALSE(update_future.IsReady());
+
+  // Navigate cross-origin after `Observe(nullptr)` has already been called.
+  // Because `FetchManifestAndUpdateCommand` is no longer observing
+  // `WebContents`, the navigation does not complete the command synchronously;
+  // `ManifestUpdateJob::IsPrimaryPageChanged()` catches it once
+  // `OnWebAppInfoCreated` runs.
+  content::WebContents* shared_web_contents =
+      provider().command_manager().web_contents_for_testing();
+  ASSERT_TRUE(shared_web_contents);
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      shared_web_contents, GURL("https://victim.example/landing.html"));
+  EXPECT_FALSE(update_future.IsReady());
+
+  ASSERT_TRUE(update_future.Wait());
+  EXPECT_EQ(update_future.Get().result,
+            FetchManifestAndUpdateResult::kPrimaryPageChanged);
+  EXPECT_FALSE(icon_fetched_callback_called);
+  histogram_tester_.ExpectUniqueSample(
+      "WebApp.FetchManifestAndUpdate.Result",
+      FetchManifestAndUpdateResult::kPrimaryPageChanged, 1);
+  EXPECT_EQ(provider().registrar_unsafe().GetAppShortName(app_id),
+            "Basic app name");
+  ExpectInstalledIconsUnchanged(app_id);
+}
+
+TEST_F(FetchManifestAndUpdateTest, CrossOriginCommittedOriginOnLoadRejected) {
+  ASSERT_OK_AND_ASSIGN(webapps::AppId app_id, InstallApp());
+
+  bool manifest_fetched = false;
+  web_contents_manager()
+      .GetOrCreatePageState(GURL(kInstallUrl))
+      .on_manifest_fetch =
+      base::BindLambdaForTesting([&]() { manifest_fetched = true; });
+
+  web_contents_manager().TrackLoadUrlCalls(base::BindLambdaForTesting(
+      [&](content::NavigationController::LoadURLParams& load_url_params,
+          content::WebContents* web_contents,
+          webapps::WebAppUrlLoader::UrlComparison url_comparison) {
+        content::NavigationSimulator::NavigateAndCommitFromBrowser(
+            web_contents, GURL("https://victim.example/landing.html"));
+      }));
+
+  ASSERT_OK_AND_ASSIGN(FetchManifestAndUpdateResult result, RunUpdate());
+  EXPECT_EQ(result, FetchManifestAndUpdateResult::kPrimaryPageChanged);
+  EXPECT_FALSE(manifest_fetched);
+  histogram_tester_.ExpectUniqueSample(
+      "WebApp.FetchManifestAndUpdate.Result",
+      FetchManifestAndUpdateResult::kPrimaryPageChanged, 1);
+  ExpectInstalledIconsUnchanged(app_id);
 }
 
 TEST_F(FetchManifestAndUpdateTest, IconDownloadError) {

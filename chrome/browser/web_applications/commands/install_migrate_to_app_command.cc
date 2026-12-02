@@ -25,6 +25,7 @@
 #include "chrome/browser/web_applications/web_app.h"
 #include "chrome/browser/web_applications/web_app_command_manager.h"
 #include "chrome/browser/web_applications/web_app_helpers.h"
+#include "chrome/browser/web_applications/web_app_install_utils.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
 #include "chrome/browser/web_applications/web_app_registrar.h"
 #include "chrome/browser/web_applications/web_contents/web_app_data_retriever.h"
@@ -33,7 +34,10 @@
 #include "components/webapps/browser/installable/installable_params.h"
 #include "components/webapps/browser/web_contents/web_app_url_loader.h"
 #include "components/webapps/common/web_app_id.h"
+#include "content/public/browser/page.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_observer.h"
 #include "third_party/blink/public/common/manifest/manifest.h"
 
 namespace web_app {
@@ -77,14 +81,26 @@ void InstallMigrateToAppCommand::StartWithLock(
                                       weak_factory_.GetWeakPtr()));
 }
 
+void InstallMigrateToAppCommand::PrimaryPageChanged(content::Page& page) {
+  AbortForPrimaryPageChanged(page);
+}
+
 void InstallMigrateToAppCommand::OnUrlLoaded(
     webapps::WebAppUrlLoaderResult result) {
   GetMutableDebugValue().Set("url_load_result", base::ToString(result));
   if (result != webapps::WebAppUrlLoaderResult::kUrlLoaded) {
-    CompleteAndSelfDestruct(CommandResult::kFailure,
-                            InstallMigrateToAppResult::kUrlLoadFailed);
+    CompleteCommand(CommandResult::kFailure,
+                    InstallMigrateToAppResult::kUrlLoadFailed);
     return;
   }
+
+  content::WebContents& web_contents =
+      shared_web_contents_lock_->shared_web_contents();
+  if (IsCrossOriginCommittedDocument(web_contents, target_install_url_)) {
+    AbortForPrimaryPageChanged(web_contents.GetPrimaryPage());
+    return;
+  }
+  Observe(&web_contents);
 
   data_retriever_ =
       shared_web_contents_lock_->web_contents_manager().CreateDataRetriever();
@@ -100,7 +116,7 @@ void InstallMigrateToAppCommand::OnUrlLoaded(
   params.installable_criteria =
       webapps::InstallableCriteria::kValidManifestIgnoreDisplay;
   data_retriever_->CheckInstallabilityAndRetrieveManifest(
-      &shared_web_contents_lock_->shared_web_contents(),
+      &web_contents,
       base::BindOnce(&InstallMigrateToAppCommand::OnManifestFetched,
                      weak_factory_.GetWeakPtr()),
       params);
@@ -113,8 +129,8 @@ void InstallMigrateToAppCommand::OnManifestFetched(
   GetMutableDebugValue().Set("installable_status",
                              base::ToString(installable_status));
   if (!manifest || !valid_manifest_for_web_app) {
-    CompleteAndSelfDestruct(CommandResult::kFailure,
-                            InstallMigrateToAppResult::kInstallError);
+    CompleteCommand(CommandResult::kFailure,
+                    InstallMigrateToAppResult::kInstallError);
     return;
   }
 
@@ -122,8 +138,8 @@ void InstallMigrateToAppCommand::OnManifestFetched(
   if (manifest->id() != target_manifest_id_) {
     GetMutableDebugValue().Set("manifest_id_mismatch", true);
     GetMutableDebugValue().Set("actual_manifest_id", manifest->id().spec());
-    CompleteAndSelfDestruct(CommandResult::kFailure,
-                            InstallMigrateToAppResult::kManifestIdMismatch);
+    CompleteCommand(CommandResult::kFailure,
+                    InstallMigrateToAppResult::kManifestIdMismatch);
     return;
   }
 
@@ -138,8 +154,8 @@ void InstallMigrateToAppCommand::OnManifestFetched(
 
   if (!migrate_from_match) {
     GetMutableDebugValue().Set("migrate_from_mismatch", true);
-    CompleteAndSelfDestruct(CommandResult::kFailure,
-                            InstallMigrateToAppResult::kMigrateFromMismatch);
+    CompleteCommand(CommandResult::kFailure,
+                    InstallMigrateToAppResult::kMigrateFromMismatch);
     return;
   }
 
@@ -157,6 +173,15 @@ void InstallMigrateToAppCommand::OnManifestFetched(
 }
 
 void InstallMigrateToAppCommand::OnAppLockAcquired() {
+  if (IsCrossOriginCommittedDocument(
+          shared_web_contents_with_app_lock_->shared_web_contents(),
+          target_install_url_)) {
+    AbortForPrimaryPageChanged(
+        shared_web_contents_with_app_lock_->shared_web_contents()
+            .GetPrimaryPage());
+    return;
+  }
+
   webapps::AppId target_app_id =
       GenerateAppIdFromManifestId(target_manifest_id_);
   std::optional<proto::InstallState> install_state =
@@ -167,6 +192,13 @@ void InstallMigrateToAppCommand::OnAppLockAcquired() {
       install_state.has_value() ? base::ToString(*install_state) : "nullopt");
   CHECK(manifest_.has_value());
   if (install_state.has_value()) {
+    // Hand off primary page observation to `ManifestUpdateJob` (which tracks
+    // `initiating_page_` through `OnIconsFetched`) and `WebAppIconDownloader`
+    // (which observes `PrimaryPageChanged` during downloads), so a navigation
+    // during finalization cannot destroy the job and release `AppLock` while
+    // disk writes and OS integration are in flight.
+    Observe(nullptr);
+
     update_job_ = ManifestUpdateJob::CreateAndStart(
         *profile_, shared_web_contents_with_app_lock_.get(),
         shared_web_contents_with_app_lock_.get(),
@@ -178,6 +210,14 @@ void InstallMigrateToAppCommand::OnAppLockAcquired() {
                        weak_factory_.GetWeakPtr()),
         ManifestUpdateJob::Options());
   } else {
+    // Hand off primary page observation to `MigrationTargetInstallJob` (which
+    // tracks `initiating_page_` through
+    // `OnManifestToWebAppInstallInfoJobFinished`) and `WebAppIconDownloader`
+    // (which observes `PrimaryPageChanged` during downloads), so a navigation
+    // during `InstallFromInfoJob` finalization cannot destroy the job and
+    // release `AppLock` while disk writes are in flight.
+    Observe(nullptr);
+
     install_job_ = MigrationTargetInstallJob::CreateAndStart(
         std::move(*manifest_),
         shared_web_contents_with_app_lock_->shared_web_contents().GetWeakPtr(),
@@ -219,8 +259,12 @@ void InstallMigrateToAppCommand::OnInstallJobFinished(
           web_app::InstallMigrateToAppResult::kWebContentsDestroyed;
       cmd_res = CommandResult::kSuccess;
       break;
+    case MigrationTargetInstallJobResult::kUserNavigated:
+      command_result = InstallMigrateToAppResult::kUserNavigated;
+      cmd_res = CommandResult::kSuccess;
+      break;
   }
-  CompleteAndSelfDestruct(cmd_res, command_result);
+  CompleteCommand(cmd_res, command_result);
 }
 
 void InstallMigrateToAppCommand::OnUpdateJobFinished(
@@ -270,7 +314,25 @@ void InstallMigrateToAppCommand::OnUpdateJobFinished(
       command_result = InstallMigrateToAppResult::kUserNavigated;
       break;
   }
-  CompleteAndSelfDestruct(cmd_res, command_result);
+  CompleteCommand(cmd_res, command_result);
+}
+
+void InstallMigrateToAppCommand::AbortForPrimaryPageChanged(
+    content::Page& page,
+    const base::Location& location) {
+  GetMutableDebugValue().Set(
+      "primary_page_changed",
+      page.GetMainDocument().GetLastCommittedURL().possibly_invalid_spec());
+  CompleteCommand(CommandResult::kSuccess,
+                  InstallMigrateToAppResult::kUserNavigated, location);
+}
+
+void InstallMigrateToAppCommand::CompleteCommand(
+    CommandResult command_result,
+    InstallMigrateToAppResult result,
+    const base::Location& location) {
+  Observe(nullptr);
+  CompleteAndSelfDestruct(command_result, result, location);
 }
 
 }  // namespace web_app
