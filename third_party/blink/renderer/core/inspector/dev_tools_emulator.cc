@@ -112,6 +112,8 @@ DevToolsEmulator::DevToolsEmulator(WebViewImpl* web_view)
           web_view->GetPage()->GetSettings().GetViewportMetaEnabled()),
       embedder_text_size_adjust_enabled_(
           web_view->GetPage()->GetSettings().GetTextSizeAdjustEnabled()),
+      embedder_scrollbar_type_override_(
+          web_view->GetPage()->GetSettings().GetScrollbarTypeOverride()),
       touch_event_emulation_enabled_(false),
       double_tap_to_zoom_enabled_(false),
       embedder_max_touch_points_(
@@ -122,8 +124,6 @@ DevToolsEmulator::DevToolsEmulator(WebViewImpl* web_view)
       embedder_hide_scrollbars_(
           web_view->GetPage()->GetSettings().GetHideScrollbars()),
       scrollbars_hidden_(false),
-      force_android_overlay_scrollbar_(
-          web_view->GetPage()->GetSettings().GetForceAndroidOverlayScrollbar()),
       embedder_cookie_enabled_(
           web_view->GetPage()->GetSettings().GetCookieEnabled()),
       document_cookie_disabled_(false),
@@ -249,6 +249,12 @@ void DevToolsEmulator::SetTextSizeAdjustEnabled(bool enabled) {
   }
 }
 
+void DevToolsEmulator::SetScrollbarTypeOverride(
+    mojom::blink::ScrollbarTypeOverride scrollbar_type_override) {
+  embedder_scrollbar_type_override_ = scrollbar_type_override;
+  ApplyScrollbarTypeOverride();
+}
+
 void DevToolsEmulator::SetMaxTouchPoints(int max_touch_points) {
   embedder_max_touch_points_ = max_touch_points;
   if (!touch_event_emulation_enabled_) {
@@ -297,10 +303,9 @@ gfx::Transform DevToolsEmulator::EnableDeviceEmulation(
       emulation_params_.scale == params.scale &&
       emulation_params_.viewport_offset == params.viewport_offset &&
       emulation_params_.viewport_scale == params.viewport_scale &&
-      emulation_params_.force_android_overlay_scrollbar ==
-          params.force_android_overlay_scrollbar &&
-      emulation_params_.force_viewport_meta ==
-          params.force_viewport_meta &&
+      emulation_params_.scrollbar_type_override ==
+          params.scrollbar_type_override &&
+      emulation_params_.force_viewport_meta == params.force_viewport_meta &&
       emulation_params_.force_text_size_adjust ==
           params.force_text_size_adjust) {
     return ComputeRootLayerTransform();
@@ -333,9 +338,7 @@ gfx::Transform DevToolsEmulator::EnableDeviceEmulation(
 
   needs_lifecycle_update |= SetForceViewportMeta(params.force_viewport_meta);
   needs_lifecycle_update |= SetForceTextSizeAdjust(params.force_text_size_adjust);
-  needs_lifecycle_update |= SetForceAndroidOverlayScrollbar(
-      params.force_android_overlay_scrollbar);
-
+  needs_lifecycle_update |= ApplyScrollbarTypeOverride();
   if (needs_lifecycle_update) {
     UpdateLifecycleAfterEmulationProfileChange();
   }
@@ -371,9 +374,9 @@ void DevToolsEmulator::DisableDeviceEmulation() {
   }
   device_metrics_enabled_ = false;
   bool needs_lifecycle_update = ApplyViewportEmulationMode(previous_mode);
-  needs_lifecycle_update |= SetForceAndroidOverlayScrollbar(false);
   needs_lifecycle_update |= SetForceViewportMeta(false);
   needs_lifecycle_update |= SetForceTextSizeAdjust(false);
+  needs_lifecycle_update |= ApplyScrollbarTypeOverride();
 
   if (needs_lifecycle_update) {
     UpdateLifecycleAfterEmulationProfileChange();
@@ -648,21 +651,25 @@ void DevToolsEmulator::SetScrollbarsHidden(bool hidden) {
       scrollbars_hidden_ || embedder_hide_scrollbars_);
 }
 
-bool DevToolsEmulator::SetForceAndroidOverlayScrollbar(
-    bool force_android_overlay_scrollbar) {
-  if (force_android_overlay_scrollbar_ == force_android_overlay_scrollbar) {
+bool DevToolsEmulator::ApplyScrollbarTypeOverride() {
+  const mojom::blink::ScrollbarTypeOverride scrollbar_type_override =
+      device_metrics_enabled_ &&
+              emulation_params_.scrollbar_type_override !=
+                  mojom::blink::ScrollbarTypeOverride::kDefault
+          ? emulation_params_.scrollbar_type_override
+          : embedder_scrollbar_type_override_;
+  Settings& settings = web_view_->GetPage()->GetSettings();
+  if (settings.GetScrollbarTypeOverride() == scrollbar_type_override) {
     return false;
   }
-  force_android_overlay_scrollbar_ = force_android_overlay_scrollbar;
-  web_view_->GetPage()->GetSettings().SetForceAndroidOverlayScrollbar(
-      force_android_overlay_scrollbar_);
+  CHECK(IsScrollbarTypeOverrideSupported(scrollbar_type_override));
+  settings.SetScrollbarTypeOverride(scrollbar_type_override);
 
   if (web_view_->GetPage()->GetVisualViewport().IsActiveViewport()) {
     web_view_->GetPage()->GetVisualViewport().InitializeScrollbars();
   }
 
-  web_view_->GetPage()->UsesOverlayScrollbarsChanged();
-
+  web_view_->GetPage()->InvalidateUsesOverlayScrollbars();
   return true;
 }
 

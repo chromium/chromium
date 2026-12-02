@@ -10,6 +10,15 @@ import "ui/display/mojom/screen_orientation.mojom";
 
 enum EmulatedScreenType { kDesktop, kMobile };
 
+enum ScrollbarTypeOverride {
+  // Platform scrollbars.
+  kDefault,
+  // Overlay scrollbars.
+  kOverlay,
+  // Classic scrollbars.
+  kClassic,
+};
+
 struct DeviceEmulationParams {
   EmulatedScreenType screen_type;
 
@@ -54,8 +63,8 @@ struct DeviceEmulationParams {
   // Posture of the device.
   blink.mojom.DevicePostureType device_posture;
 
-  // Forces Android Overlay Scrollbar.
-  bool force_android_overlay_scrollbar;
+  // Forces the scrollbar type.
+  ScrollbarTypeOverride scrollbar_type_override;
 
   // Forces viewport meta tag to be enabled.
   bool force_viewport_meta;

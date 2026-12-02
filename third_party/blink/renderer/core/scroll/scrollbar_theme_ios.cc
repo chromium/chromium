@@ -12,4 +12,9 @@ ScrollbarTheme& ScrollbarTheme::NativeTheme() {
   return ScrollbarThemeOverlayMobile::GetInstance();
 }
 
+ScrollbarTheme& ScrollbarTheme::NativeClassicTheme() {
+  // No classic scrollbars on mobile.
+  return NativeTheme();
+}
+
 }  // namespace blink

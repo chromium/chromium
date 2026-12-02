@@ -192,6 +192,7 @@ class WebThemeEngine {
     bool right_to_left = false;
     std::optional<SkColor> thumb_color;
     std::optional<SkColor> track_color;
+    bool is_overlay = false;
   };
 
 #if BUILDFLAG(IS_MAC)

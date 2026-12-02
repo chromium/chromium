@@ -105,19 +105,31 @@ PartPaintingParams ButtonPartPaintingParams(const Scrollbar& scrollbar,
                                 : state);
 }
 
+ScrollbarThemeAura& ClassicAuraTheme() {
+  static base::NoDestructor<ScrollbarThemeAura> theme;
+  return *theme;
+}
+
 }  // namespace
 
 ScrollbarTheme& ScrollbarTheme::NativeTheme() {
   if (FluentScrollbarsEnabled()) {
-    return ScrollbarThemeFluent::GetInstance();
+    return ScrollbarThemeFluent::GetInstance(GlobalMode());
   }
 
   if (OverlayScrollbarsEnabled()) {
     return ScrollbarThemeOverlay::GetInstance();
   }
 
-  static base::NoDestructor<ScrollbarThemeAura> theme;
-  return *theme;
+  return ClassicAuraTheme();
+}
+
+ScrollbarTheme& ScrollbarTheme::NativeClassicTheme() {
+  if (FluentScrollbarsEnabled()) {
+    return ScrollbarThemeFluent::GetInstance(Mode::kClassic);
+  }
+
+  return ClassicAuraTheme();
 }
 
 bool ScrollbarThemeAura::SupportsDragSnapBack() const {
@@ -322,6 +334,7 @@ void ScrollbarThemeAura::PaintButton(const PaintInfo& paint_info,
   // adjacent to the scroll corner.
   scrollbar_button.needs_rounded_corner = scrollbar.ContainerIsFormControl();
   scrollbar_button.right_to_left = scrollbar.ContainerIsRightToLeft();
+  scrollbar_button.is_overlay = UsesOverlayScrollbars();
   if (scrollbar.ScrollbarThumbColor().has_value()) {
     scrollbar_button.thumb_color =
         scrollbar.ScrollbarThumbColor().value().toSkColor4f().toSkColor();

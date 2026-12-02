@@ -293,6 +293,10 @@ ScrollbarTheme& ScrollbarTheme::GetTheme() {
   return NativeTheme();
 }
 
+ScrollbarTheme& ScrollbarTheme::GetClassicTheme() {
+  return NativeClassicTheme();
+}
+
 void ScrollbarTheme::PaintTrackBackgroundAndButtons(const PaintInfo& paint_info,
                                                     const Scrollbar& scrollbar,
                                                     const gfx::Rect& rect) {

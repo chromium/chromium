@@ -6,8 +6,12 @@
 
 #include "base/notimplemented.h"
 #include "third_party/blink/public/common/input/web_mouse_event.h"
+#include "third_party/blink/public/mojom/widget/device_emulation_params.mojom-blink.h"
+#include "third_party/blink/renderer/core/frame/settings.h"
+#include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/core/paint/paint_info.h"
 #include "third_party/blink/renderer/core/scroll/scrollbar_test_suite.h"
+#include "third_party/blink/renderer/core/testing/page_test_base.h"
 #include "third_party/blink/renderer/platform/graphics/graphics_context.h"
 #include "third_party/blink/renderer/platform/graphics/paint/paint_controller.h"
 #include "third_party/blink/renderer/platform/heap/thread_state.h"
@@ -502,6 +506,19 @@ TEST_P(ScrollbarThemeAuraTest, ThumbColorAfterDispose) {
   mock_scrollable_area->Dispose();
   EXPECT_CALL(*mock_scrollable_area, UsedColorSchemeScrollbars());
   EXPECT_EQ(SkColors::kRed, theme.ThumbColor(*scrollbar));
+}
+
+using ScrollbarThemeAuraPageTest = PageTestBase;
+
+// Forced classic scrollbars must not get an overlay theme when the global
+// overlay setting is on (via PageTestBase) and Fluent scrollbars are off.
+TEST_F(ScrollbarThemeAuraPageTest, ForcedClassicWithoutFluent) {
+  EXPECT_TRUE(GetPage().GetScrollbarTheme().UsesOverlayScrollbars());
+  GetPage().GetSettings().SetScrollbarTypeOverride(
+      mojom::blink::ScrollbarTypeOverride::kClassic);
+  const ScrollbarTheme& theme = GetPage().GetScrollbarTheme();
+  ASSERT_FALSE(theme.UsesFluentScrollbars());
+  EXPECT_FALSE(theme.UsesOverlayScrollbars());
 }
 
 INSTANTIATE_TEST_SUITE_P(All,

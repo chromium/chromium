@@ -7615,6 +7615,47 @@ TEST_F(WebViewTest, SetFromStringsRespectsTouchEmulation) {
   EXPECT_TRUE(settings.GetScrollAnimatorEnabled());
 }
 
+// Like other emulated settings, the scrollbar type from --blink-settings must
+// not clobber an active emulation override, and is restored afterwards.
+TEST_F(WebViewTest, SetFromStringsRespectsScrollbarTypeEmulation) {
+  if (!IsScrollbarTypeOverrideSupported(
+          mojom::ScrollbarTypeOverride::kClassic)) {
+    GTEST_SKIP();
+  }
+  WebViewImpl* web_view_impl = web_view_helper_.Initialize();
+  Settings& settings = web_view_impl->GetPage()->GetSettings();
+  WebSettings* web_settings = web_view_impl->GetSettings();
+
+  const String kOverlay = String::Number(
+      static_cast<int>(mojom::blink::ScrollbarTypeOverride::kOverlay));
+  web_settings->SetFromStrings("scrollbarTypeOverride", kOverlay);
+  EXPECT_EQ(mojom::blink::ScrollbarTypeOverride::kOverlay,
+            settings.GetScrollbarTypeOverride());
+
+  DeviceEmulationParams params;
+  params.scrollbar_type_override = mojom::ScrollbarTypeOverride::kClassic;
+  web_view_impl->EnableDeviceEmulation(params);
+  EXPECT_EQ(mojom::blink::ScrollbarTypeOverride::kClassic,
+            settings.GetScrollbarTypeOverride());
+
+  // Re-applying the command line keeps the override visible.
+  web_settings->SetFromStrings("scrollbarTypeOverride", kOverlay);
+  EXPECT_EQ(mojom::blink::ScrollbarTypeOverride::kClassic,
+            settings.GetScrollbarTypeOverride());
+
+  // Emulation without an explicit scrollbar type uses the embedder value.
+  params.scrollbar_type_override = mojom::ScrollbarTypeOverride::kDefault;
+  web_view_impl->EnableDeviceEmulation(params);
+  EXPECT_EQ(mojom::blink::ScrollbarTypeOverride::kOverlay,
+            settings.GetScrollbarTypeOverride());
+
+  params.scrollbar_type_override = mojom::ScrollbarTypeOverride::kClassic;
+  web_view_impl->EnableDeviceEmulation(params);
+  web_view_impl->DisableDeviceEmulation();
+  EXPECT_EQ(mojom::blink::ScrollbarTypeOverride::kOverlay,
+            settings.GetScrollbarTypeOverride());
+}
+
 TEST_F(WebViewTest, ApplyWebPreferencesSkipsPrewarmingEmptyFontFamilies) {
   WebViewImpl* web_view_impl = web_view_helper_.Initialize();
   GenericFontFamilySettings& font_settings =

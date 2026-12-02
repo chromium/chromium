@@ -2193,7 +2193,8 @@ TEST_P(ScrollbarAppearanceTest, NativeScrollbarChangeToMobileByEmulator) {
 
   // Force scrollbars to overlay theme.
   DeviceEmulationParams params;
-  params.force_android_overlay_scrollbar = true;
+  params.scrollbar_type_override =
+      mojom::blink::ScrollbarTypeOverride::kOverlay;
   WebView().EnableDeviceEmulation(params);
 
   // For root Scrollbar, device emulator will change them to page VisualViewport

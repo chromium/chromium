@@ -70,9 +70,9 @@ struct BLINK_COMMON_EXPORT
     return r.device_posture;
   }
 
-  static bool force_android_overlay_scrollbar(
+  static blink::mojom::ScrollbarTypeOverride scrollbar_type_override(
       const blink::DeviceEmulationParams& r) {
-    return r.force_android_overlay_scrollbar;
+    return r.scrollbar_type_override;
   }
 
   static bool force_viewport_meta(const blink::DeviceEmulationParams& r) {

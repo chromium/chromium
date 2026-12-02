@@ -7,6 +7,7 @@
 
 #include <optional>
 
+#include "build/build_config.h"
 #include "third_party/blink/public/mojom/device_posture/device_posture_provider.mojom-shared.h"
 #include "third_party/blink/public/mojom/widget/device_emulation_params.mojom-shared.h"
 #include "ui/display/mojom/screen_orientation.mojom.h"
@@ -64,8 +65,9 @@ struct DeviceEmulationParams {
   mojom::DevicePostureType device_posture =
       mojom::DevicePostureType::kContinuous;
 
-  // Forces Android Overlay Scrollbar.
-  bool force_android_overlay_scrollbar = false;
+  // Forces the scrollbar type.
+  mojom::ScrollbarTypeOverride scrollbar_type_override =
+      mojom::ScrollbarTypeOverride::kDefault;
 
   // Forces viewport meta tag to be enabled.
   bool force_viewport_meta = false;
@@ -74,24 +76,32 @@ struct DeviceEmulationParams {
   bool force_text_size_adjust = false;
 
   DeviceEmulationParams() = default;
+
+  friend bool operator==(const DeviceEmulationParams&,
+                         const DeviceEmulationParams&) = default;
 };
 
-inline bool operator==(const DeviceEmulationParams& a,
-                       const DeviceEmulationParams& b) {
-  return a.screen_type == b.screen_type && a.screen_size == b.screen_size &&
-         a.view_position == b.view_position &&
-         a.device_scale_factor == b.device_scale_factor &&
-         a.view_size == b.view_size && a.scale == b.scale &&
-         a.screen_orientation_type == b.screen_orientation_type &&
-         a.screen_orientation_angle == b.screen_orientation_angle &&
-         a.viewport_offset == b.viewport_offset &&
-         a.viewport_scale == b.viewport_scale &&
-         a.viewport_segments == b.viewport_segments &&
-         a.device_posture == b.device_posture &&
-         a.force_android_overlay_scrollbar ==
-             b.force_android_overlay_scrollbar &&
-         a.force_viewport_meta == b.force_viewport_meta &&
-         a.force_text_size_adjust == b.force_text_size_adjust;
+// Whether scrollbars of `type` can be enabled on this platform.
+constexpr bool IsScrollbarTypeOverrideSupported(
+    mojom::ScrollbarTypeOverride type) {
+  switch (type) {
+    case mojom::ScrollbarTypeOverride::kDefault:
+    case mojom::ScrollbarTypeOverride::kOverlay:
+      return true;
+    case mojom::ScrollbarTypeOverride::kClassic:
+      // Classic scrollbars require NativeClassicTheme() to return a classic
+      // theme: ScrollbarThemeFluent or ScrollbarThemeAura on Win and Linux,
+      // ScrollbarThemeMac on Mac. On ChromeOS the web theme engine is an
+      // overlay NativeThemeAura with its mode fixed at construction, so it
+      // cannot paint classic scrollbars. On Android and iOS
+      // NativeClassicTheme() falls back to NativeTheme(). Keep this gate in
+      // sync with NativeClassicTheme().
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
+      return true;
+#else
+      return false;
+#endif
+  }
 }
 
 }  // namespace blink

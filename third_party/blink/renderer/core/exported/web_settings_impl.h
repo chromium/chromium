@@ -35,6 +35,7 @@
 #include "third_party/blink/public/mojom/manifest/display_mode.mojom-blink-forward.h"
 #include "third_party/blink/public/mojom/v8_cache_options.mojom-blink.h"
 #include "third_party/blink/public/mojom/webpreferences/web_preferences.mojom-blink.h"
+#include "third_party/blink/public/mojom/widget/device_emulation_params.mojom-blink-forward.h"
 #include "third_party/blink/public/web/web_settings.h"
 #include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
@@ -268,7 +269,7 @@ class CORE_EXPORT WebSettingsImpl final : public WebSettings {
   void SetDisallowFetchForDocWrittenScriptsInMainFrameOnSlowConnections(bool);
   void SetDisplayModeOverride(mojom::blink::DisplayMode);
   void SetDoHtmlPreloadScanning(bool);
-  void SetForceAndroidOverlayScrollbar(bool);
+  void SetScrollbarTypeOverride(mojom::blink::ScrollbarTypeOverride);
   void SetEditingBehaviorType(mojom::blink::EditingBehavior);
   void SetForceTouchEventFeatureDetectionForInspector(bool);
   void SetLogDnsPrefetchAndPreconnect(bool);

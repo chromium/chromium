@@ -19,12 +19,17 @@
 
 namespace blink {
 
-ScrollbarThemeFluent& ScrollbarThemeFluent::GetInstance() {
-  static base::NoDestructor<ScrollbarThemeFluent> theme;
-  return *theme;
+ScrollbarThemeFluent& ScrollbarThemeFluent::GetInstance(Mode mode) {
+  if (mode == Mode::kOverlay) {
+    static base::NoDestructor<ScrollbarThemeFluent> overlay_theme(
+        Mode::kOverlay);
+    return *overlay_theme;
+  }
+  static base::NoDestructor<ScrollbarThemeFluent> classic_theme(Mode::kClassic);
+  return *classic_theme;
 }
 
-ScrollbarThemeFluent::ScrollbarThemeFluent() {
+ScrollbarThemeFluent::ScrollbarThemeFluent(Mode mode) : mode_(mode) {
   WebThemeEngine* theme_engine = WebThemeEngineHelper::GetNativeThemeEngine();
   scrollbar_thumb_thickness_ =
       theme_engine->GetSize(WebThemeEngine::kPartScrollbarVerticalThumb)
@@ -39,7 +44,7 @@ ScrollbarThemeFluent::ScrollbarThemeFluent() {
           : theme_engine->GetSize(WebThemeEngine::kPartScrollbarUpArrow)
                 .height();
 
-  if (!OverlayScrollbarsEnabled()) {
+  if (mode_ != Mode::kOverlay) {
     return;
   }
   // Hit testable invisible border around the scrollbar's track.
@@ -115,7 +120,7 @@ gfx::Size ScrollbarThemeFluent::ButtonSize(const Scrollbar& scrollbar) const {
 }
 
 bool ScrollbarThemeFluent::UsesOverlayScrollbars() const {
-  return OverlayScrollbarsEnabled();
+  return mode_ == Mode::kOverlay;
 }
 
 bool ScrollbarThemeFluent::UsesFluentScrollbars() const {

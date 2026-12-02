@@ -14,6 +14,7 @@
 #include "third_party/blink/public/common/widget/device_emulation_params.h"
 #include "third_party/blink/public/mojom/page/widget.mojom-blink.h"
 #include "third_party/blink/public/mojom/webpreferences/web_preferences.mojom-blink.h"
+#include "third_party/blink/public/mojom/widget/device_emulation_params.mojom-blink-forward.h"
 #include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/platform/fonts/generic_font_family_settings.h"
 #include "third_party/blink/renderer/platform/graphics/lcd_text_preference.h"
@@ -61,6 +62,7 @@ class CORE_EXPORT DevToolsEmulator final
   void SetViewportEnabled(bool);
   void SetViewportMetaEnabled(bool);
   void SetTextSizeAdjustEnabled(bool);
+  void SetScrollbarTypeOverride(mojom::blink::ScrollbarTypeOverride);
   void SetForceDarkModeEnabled(bool);
   void SetGenericFontFamily(GenericFontFamily,
                             const AtomicString&,
@@ -134,7 +136,9 @@ class CORE_EXPORT DevToolsEmulator final
   void EnableMobileEmulation();
   void DisableMobileEmulation();
   void UpdateLifecycleAfterEmulationProfileChange();
-  bool SetForceAndroidOverlayScrollbar(bool);
+  // Applies the emulated scrollbar type if set, else the embedder's one.
+  // Returns whether the page settings changed.
+  bool ApplyScrollbarTypeOverride();
   bool SetForceViewportMeta(bool);
   bool SetForceTextSizeAdjust(bool);
 
@@ -187,6 +191,7 @@ class CORE_EXPORT DevToolsEmulator final
   bool embedder_viewport_enabled_;
   bool embedder_viewport_meta_enabled_;
   bool embedder_text_size_adjust_enabled_;
+  mojom::blink::ScrollbarTypeOverride embedder_scrollbar_type_override_;
 
   bool touch_event_emulation_enabled_;
   bool double_tap_to_zoom_enabled_;
@@ -197,7 +202,6 @@ class CORE_EXPORT DevToolsEmulator final
 
   bool embedder_hide_scrollbars_;
   bool scrollbars_hidden_;
-  bool force_android_overlay_scrollbar_;
   bool force_viewport_meta_=false;
   bool force_text_size_adjust_ = false;
 

@@ -519,5 +519,19 @@ TEST_F(PaintedScrollbarLayerImplFluentOverlayTest,
   EXPECT_CHECK_DEATH(impl_->AppendQuads(scrollbar_layer_impl));
 }
 
+// A classic scrollbar (e.g. forced by emulation) is not treated as a Fluent
+// overlay one even if the tree-wide setting enables them.
+TEST_F(PaintedScrollbarLayerImplFluentOverlayTest,
+       ClassicScrollbarIsNotFluent) {
+  const PaintedScrollbarLayerImpl* scrollbar_layer_impl =
+      SetUpScrollbarLayerImpl(ScrollbarOrientation::kVertical,
+                              /*is_left_side_vertical_scrollbar=*/false,
+                              gfx::Rect(0, 0, 14, 100), 6, 30,
+                              /*is_overlay=*/false);
+  EXPECT_FALSE(scrollbar_layer_impl->IsFluentOverlayScrollbarEnabled());
+  EXPECT_EQ(LayerTreeSettings::NO_ANIMATOR,
+            scrollbar_layer_impl->GetScrollbarAnimator());
+}
+
 }  // namespace
 }  // namespace cc

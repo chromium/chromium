@@ -2795,31 +2795,17 @@ bool PaintLayerScrollableArea::UsesCompositedScrolling() const {
 
 bool PaintLayerScrollableArea::VisualViewportSuppliesScrollbars() const {
   LocalFrame* frame = GetLayoutBox()->GetFrame();
-  if (!frame || !frame->GetSettings())
+  if (!frame || !frame->GetPage()) {
     return false;
-
-  // If we are forcing mobile-style scrollbars (can be set by emulation of
-  // overlay scrollbars or mobile emulation), the VisualViewport must supply
-  // them regardless of other settings.
-  if (!frame->GetSettings()->GetForceAndroidOverlayScrollbar()) {
-    // The VisualViewport is distinct from the LayoutViewport only when the
-    // mobile-style viewport logic is enabled. On desktop, the LayoutViewport
-    // handles all scrollbars.
-    if (!frame->GetSettings()->GetViewportEnabled()) {
-      return false;
-    }
-
-    // Even if the mobile viewport is enabled, on "desktop Android" (e.g.
-    // large screen optimizations), we prefer the LayoutViewport to handle
-    // scrollbars for a desktop-like experience.
-    if (ScrollbarTheme::DesktopAndroidScrollbarsEnabled()) {
-      return false;
-    }
   }
 
-  const TopDocumentRootScrollerController& controller =
-      GetLayoutBox()->GetDocument().GetPage()->GlobalRootScrollerController();
-  return controller.RootScrollerArea() == this;
+  Page* page = frame->GetPage();
+  if (!page->GetVisualViewport().VisualViewportSuppliesScrollbars()) {
+    return false;
+  }
+
+  // The VisualViewport supplies the scrollbars only for the root scroller.
+  return page->GlobalRootScrollerController().RootScrollerArea() == this;
 }
 
 bool PaintLayerScrollableArea::ShouldAvoidHidingOverlayScrollbars() const {

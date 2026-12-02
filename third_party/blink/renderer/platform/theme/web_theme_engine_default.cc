@@ -174,6 +174,7 @@ static ui::NativeTheme::ExtraParams GetNativeThemeExtraParams(
       native_scrollbar_arrow.right_to_left = scrollbar_button.right_to_left;
       native_scrollbar_arrow.thumb_color = scrollbar_button.thumb_color;
       native_scrollbar_arrow.track_color = scrollbar_button.track_color;
+      native_scrollbar_arrow.is_overlay = scrollbar_button.is_overlay;
       return ui::NativeTheme::ExtraParams(native_scrollbar_arrow);
     }
     default: {

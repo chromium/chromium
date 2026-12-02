@@ -302,6 +302,10 @@ domain Emulation
         # Emulates scrollbars that float over the content, typically appearing
         # only when scrolling.
         overlay
+        # Emulates classic scrollbars that occupy space within the layout.
+        # Overrides `mobile`. Not supported on Android, iOS and ChromeOS, where
+        # the command fails.
+        classic
         # Restores the platform's default scrollbar behavior, which might be
         # classic (occupying space within the layout) or overlay, depending
         # on the platform. Note: if `mobile` is `true`, the default scrollbar type is `overlay`.

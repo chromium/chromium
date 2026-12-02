@@ -876,11 +876,17 @@ bool VisualViewport::VisualViewportSuppliesScrollbars() const {
 
   const auto& settings = GetPage().GetSettings();
 
-  // If we are forcing mobile-style scrollbars (can be set by emulation of
-  // overlay scrollbars or mobile emulation), the VisualViewport must supply
-  // them regardless of other settings.
-  if (settings.GetForceAndroidOverlayScrollbar()) {
-    return true;
+  switch (settings.GetScrollbarTypeOverride()) {
+    case mojom::blink::ScrollbarTypeOverride::kOverlay:
+      // If we are forcing mobile-style scrollbars (can be set by emulation of
+      // overlay scrollbars or mobile emulation), the VisualViewport must
+      // supply them regardless of other settings.
+      return true;
+    case mojom::blink::ScrollbarTypeOverride::kClassic:
+      // Forced classic scrollbars are supplied by the LayoutViewport.
+      return false;
+    case mojom::blink::ScrollbarTypeOverride::kDefault:
+      break;
   }
 
   // The VisualViewport is distinct from the LayoutViewport only when the

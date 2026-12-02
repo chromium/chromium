@@ -2659,11 +2659,13 @@
     "prefix": "overlay-scrollbar",
     "platforms": [
       "Linux",
+      "Mac",
       "Win"
     ],
     "bases": [
       "external/wpt/css/css-ui/pointer-events-no-scrollbars-001.html",
-      "external/wpt/css/css-ui/pointer-events-no-scrollbars-002.html"
+      "external/wpt/css/css-ui/pointer-events-no-scrollbars-002.html",
+      "inspector-protocol/emulation/set-device-metrics-override-scrollbar-type.js"
     ],
     "args": [
       "--enable-features=OverlayScrollbar:mode/overlay"

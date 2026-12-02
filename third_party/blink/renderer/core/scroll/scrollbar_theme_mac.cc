@@ -94,18 +94,19 @@ const NSScrollerImpValues& GetScrollbarPainterValues(bool overlay,
   }
 }
 
-const NSScrollerImpValues& GetScrollbarPainterValues(
-    const Scrollbar& scrollbar) {
-  return GetScrollbarPainterValues(
-      ScrollbarThemeMac::OverlayScrollbarsEnabled(),
-      scrollbar.CSSScrollbarWidth());
-}
-
-ScrollbarThemeMac::ScrollbarThemeMac() {}
+ScrollbarThemeMac::ScrollbarThemeMac(Mode mode) : mode_(mode) {}
 
 ScrollbarTheme& ScrollbarTheme::NativeTheme() {
-  static base::NoDestructor<ScrollbarThemeMac> overlay_theme;
-  return *overlay_theme;
+  if (OverlayScrollbarsEnabled()) {
+    static base::NoDestructor<ScrollbarThemeMac> overlay_theme(Mode::kOverlay);
+    return *overlay_theme;
+  }
+  return NativeClassicTheme();
+}
+
+ScrollbarTheme& ScrollbarTheme::NativeClassicTheme() {
+  static base::NoDestructor<ScrollbarThemeMac> classic_theme(Mode::kClassic);
+  return *classic_theme;
 }
 
 void ScrollbarThemeMac::PaintTickmarks(const PaintInfo& paint_info,
@@ -327,11 +328,12 @@ int ScrollbarThemeMac::ScrollbarThickness(
 }
 
 bool ScrollbarThemeMac::UsesOverlayScrollbars() const {
-  return OverlayScrollbarsEnabled();
+  return mode_ == Mode::kOverlay;
 }
 
 bool ScrollbarThemeMac::HasThumb(const Scrollbar& scrollbar) const {
-  const auto& painter_values = GetScrollbarPainterValues(scrollbar);
+  const auto& painter_values = GetScrollbarPainterValues(
+      UsesOverlayScrollbars(), scrollbar.CSSScrollbarWidth());
   int min_length_for_thumb =
       painter_values.knob_min_length + painter_values.track_overlap_end_inset +
       painter_values.knob_overlap_end_inset +
@@ -356,7 +358,8 @@ gfx::Rect ScrollbarThemeMac::TrackRect(const Scrollbar& scrollbar) const {
 }
 
 int ScrollbarThemeMac::MinimumThumbLength(const Scrollbar& scrollbar) const {
-  const auto& painter_values = GetScrollbarPainterValues(scrollbar);
+  const auto& painter_values = GetScrollbarPainterValues(
+      UsesOverlayScrollbars(), scrollbar.CSSScrollbarWidth());
   if (RuntimeEnabledFeatures::CustomScrollbarApplyMinimumThumbLengthEnabled()) {
     return painter_values.knob_min_length * scrollbar.ScaleFromDIP();
   }

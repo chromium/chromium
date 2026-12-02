@@ -163,8 +163,10 @@ class CORE_EXPORT Page final : public GarbageCollected<Page>,
   HeapVector<Member<Page>> RelatedPages();
 
   // Should be called when |GetScrollbarTheme().UsesOverlayScrollbars()|
-  // changes.
+  // changes for all pages.
   static void UsesOverlayScrollbarsChanged();
+  // Same as above, but only for this page.
+  void InvalidateUsesOverlayScrollbars();
   // TODO(crbug.com/40280130): Remove once kThemeChangeOptimizationV2 launches.
   static void ForcedColorsChanged();
   static void PlatformColorsChanged();

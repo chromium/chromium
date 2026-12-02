@@ -31,6 +31,8 @@ constexpr int kOffsetFromViewport = 100;
 
 class ScrollbarThemeFluentMock : public ScrollbarThemeFluent {
  public:
+  ScrollbarThemeFluentMock() : ScrollbarThemeFluent(GlobalMode()) {}
+
   int ButtonLength(const Scrollbar& scrollbar) const {
     gfx::Size size = ButtonSize(scrollbar);
     return scrollbar.Orientation() == kVerticalScrollbar ? size.height()
@@ -47,6 +49,7 @@ class ScrollbarThemeFluentMock : public ScrollbarThemeFluent {
   int scrollbar_thumb_thickness() const { return scrollbar_thumb_thickness_; }
   int scrollbar_track_thickness() const { return scrollbar_track_thickness_; }
   int scrollbar_track_inset() const { return scrollbar_track_inset_; }
+  Mode mode() const { return mode_; }
 
   using ScrollbarThemeFluent::ButtonSize;
   using ScrollbarThemeFluent::InsetButtonRect;
@@ -60,6 +63,8 @@ class ScrollbarThemeFluentMock : public ScrollbarThemeFluent {
 class ScrollbarThemeFluentTest : public ::testing::TestWithParam<float> {
  protected:
   void SetUp() override {
+    fluent_scrollbars_were_enabled_ =
+        ScrollbarThemeSettings::FluentScrollbarsEnabled();
     ScrollbarThemeSettings::SetFluentScrollbarsEnabled(true);
     mock_scrollable_area_ = MakeGarbageCollected<MockScrollableArea>(
         /*maximum_scroll_offset=*/ScrollOffset(0, 1000));
@@ -69,7 +74,11 @@ class ScrollbarThemeFluentTest : public ::testing::TestWithParam<float> {
     theme_ = std::make_unique<ScrollbarThemeFluentMock>();
   }
 
-  void TearDown() override { theme_.reset(); }
+  void TearDown() override {
+    theme_.reset();
+    ScrollbarThemeSettings::SetFluentScrollbarsEnabled(
+        fluent_scrollbars_were_enabled_);
+  }
 
   int TrackLength(const Scrollbar& scrollbar) const {
     return kScrollbarLength - 2 * theme_->ButtonLength(scrollbar);
@@ -96,6 +105,7 @@ class ScrollbarThemeFluentTest : public ::testing::TestWithParam<float> {
 
  private:
   Persistent<MockScrollableArea> mock_scrollable_area_;
+  bool fluent_scrollbars_were_enabled_ = false;
 };
 
 class OverlayScrollbarThemeFluentTest : public ScrollbarThemeFluentTest {
@@ -125,7 +135,8 @@ TEST_P(ScrollbarThemeFluentTest, ScrollbarThicknessScalesProperly) {
 // Test that Scrollbar objects are correctly sized with Fluent theme parts.
 TEST_P(ScrollbarThemeFluentTest, VerticalScrollbarPartsSizes) {
   Scrollbar* vertical_scrollbar = Scrollbar::CreateForTesting(
-      mock_scrollable_area(), kVerticalScrollbar, &(theme_->GetInstance()));
+      mock_scrollable_area(), kVerticalScrollbar,
+      &ScrollbarThemeFluent::GetInstance(theme_->mode()));
   int scrollbar_thickness = ScrollbarThickness();
   vertical_scrollbar->SetFrameRect(
       gfx::Rect(kOffsetFromViewport, 0, scrollbar_thickness, kScrollbarLength));
@@ -153,7 +164,8 @@ TEST_P(ScrollbarThemeFluentTest, VerticalScrollbarPartsSizes) {
 // Test that Scrollbar objects are correctly sized with Fluent theme parts.
 TEST_P(ScrollbarThemeFluentTest, HorizontalScrollbarPartsSizes) {
   Scrollbar* horizontal_scrollbar = Scrollbar::CreateForTesting(
-      mock_scrollable_area(), kHorizontalScrollbar, &(theme_->GetInstance()));
+      mock_scrollable_area(), kHorizontalScrollbar,
+      &ScrollbarThemeFluent::GetInstance(theme_->mode()));
   int scrollbar_thickness = ScrollbarThickness();
   horizontal_scrollbar->SetFrameRect(
       gfx::Rect(0, kOffsetFromViewport, kScrollbarLength, scrollbar_thickness));
@@ -184,7 +196,8 @@ TEST_P(ScrollbarThemeFluentTest, HorizontalScrollbarPartsSizes) {
 // Fluent scrollbars do not change the arrow buttons color in this case.
 TEST_P(ScrollbarThemeFluentTest, ScrollbarBackgroundInvalidationTest) {
   Scrollbar* scrollbar = Scrollbar::CreateForTesting(
-      mock_scrollable_area(), kVerticalScrollbar, &(theme_->GetInstance()));
+      mock_scrollable_area(), kVerticalScrollbar,
+      &ScrollbarThemeFluent::GetInstance(theme_->mode()));
   ON_CALL(*mock_scrollable_area(), VerticalScrollbar())
       .WillByDefault(Return(scrollbar));
 
@@ -225,7 +238,8 @@ TEST_P(OverlayScrollbarThemeFluentTest, OverlaySetsCorrectTrackAndInsetSize) {
 
   EXPECT_TRUE(theme_->UsesOverlayScrollbars());
   Scrollbar* horizontal_scrollbar = Scrollbar::CreateForTesting(
-      mock_scrollable_area(), kHorizontalScrollbar, &(theme_->GetInstance()));
+      mock_scrollable_area(), kHorizontalScrollbar,
+      &ScrollbarThemeFluent::GetInstance(theme_->mode()));
   int scrollbar_thickness = ScrollbarThickness();
   horizontal_scrollbar->SetFrameRect(
       gfx::Rect(0, kOffsetFromViewport, kScrollbarLength, scrollbar_thickness));
@@ -253,7 +267,8 @@ TEST_P(OverlayScrollbarThemeFluentTest, ScrollbarThicknessScalesProperly) {
 TEST_P(OverlayScrollbarThemeFluentTest, TestVerticalInsetTrackRect) {
   int scrollbar_thickness = ScrollbarThickness();
   Scrollbar* vertical_scrollbar = Scrollbar::CreateForTesting(
-      mock_scrollable_area(), kVerticalScrollbar, &(theme_->GetInstance()));
+      mock_scrollable_area(), kVerticalScrollbar,
+      &ScrollbarThemeFluent::GetInstance(theme_->mode()));
   vertical_scrollbar->SetFrameRect(
       gfx::Rect(kOffsetFromViewport, 0, scrollbar_thickness, kScrollbarLength));
   gfx::Rect track_rect(kOffsetFromViewport, 0, scrollbar_thickness,
@@ -270,7 +285,8 @@ TEST_P(OverlayScrollbarThemeFluentTest, TestVerticalInsetTrackRect) {
 TEST_P(OverlayScrollbarThemeFluentTest, TestHorizontalInsetTrackRect) {
   int scrollbar_thickness = ScrollbarThickness();
   Scrollbar* horizontal_scrollbar = Scrollbar::CreateForTesting(
-      mock_scrollable_area(), kHorizontalScrollbar, &(theme_->GetInstance()));
+      mock_scrollable_area(), kHorizontalScrollbar,
+      &ScrollbarThemeFluent::GetInstance(theme_->mode()));
   horizontal_scrollbar->SetFrameRect(
       gfx::Rect(0, kOffsetFromViewport, kScrollbarLength, scrollbar_thickness));
   gfx::Rect track_rect(0, kOffsetFromViewport, kScrollbarLength,
@@ -287,7 +303,8 @@ TEST_P(OverlayScrollbarThemeFluentTest, TestHorizontalInsetTrackRect) {
 TEST_P(OverlayScrollbarThemeFluentTest, TestVerticalInsetButtonRect) {
   int scrollbar_thickness = ScrollbarThickness();
   Scrollbar* vertical_scrollbar = Scrollbar::CreateForTesting(
-      mock_scrollable_area(), kVerticalScrollbar, &(theme_->GetInstance()));
+      mock_scrollable_area(), kVerticalScrollbar,
+      &ScrollbarThemeFluent::GetInstance(theme_->mode()));
   vertical_scrollbar->SetFrameRect(
       gfx::Rect(kOffsetFromViewport, 0, scrollbar_thickness, kScrollbarLength));
   int inset = ScrollbarTrackInsetPx();
@@ -311,7 +328,8 @@ TEST_P(OverlayScrollbarThemeFluentTest, TestVerticalInsetButtonRect) {
 TEST_P(OverlayScrollbarThemeFluentTest, TestHorizontalInsetButtonRect) {
   int scrollbar_thickness = ScrollbarThickness();
   Scrollbar* horizontal_scrollbar = Scrollbar::CreateForTesting(
-      mock_scrollable_area(), kHorizontalScrollbar, &(theme_->GetInstance()));
+      mock_scrollable_area(), kHorizontalScrollbar,
+      &ScrollbarThemeFluent::GetInstance(theme_->mode()));
   horizontal_scrollbar->SetFrameRect(
       gfx::Rect(0, kOffsetFromViewport, kScrollbarLength, scrollbar_thickness));
   int inset = ScrollbarTrackInsetPx();

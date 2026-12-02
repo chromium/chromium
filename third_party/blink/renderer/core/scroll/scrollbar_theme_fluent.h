@@ -22,7 +22,7 @@ class CORE_EXPORT ScrollbarThemeFluent : public ScrollbarThemeAura {
   ScrollbarThemeFluent(const ScrollbarThemeFluent&) = delete;
   ScrollbarThemeFluent& operator=(const ScrollbarThemeFluent&) = delete;
 
-  static ScrollbarThemeFluent& GetInstance();
+  static ScrollbarThemeFluent& GetInstance(Mode mode);
   ~ScrollbarThemeFluent() override = default;
 
   int ScrollbarThickness(float scale_from_dip,
@@ -41,7 +41,7 @@ class CORE_EXPORT ScrollbarThemeFluent : public ScrollbarThemeAura {
   bool UsesNinePatchTrackAndButtonsResource() const override;
 
  protected:
-  ScrollbarThemeFluent();
+  explicit ScrollbarThemeFluent(Mode mode);
 
   gfx::Rect ThumbRect(const Scrollbar&) const override;
   gfx::Size ButtonSize(const Scrollbar&) const override;
@@ -73,6 +73,8 @@ class CORE_EXPORT ScrollbarThemeFluent : public ScrollbarThemeAura {
                             ScrollbarPart part) const;
   gfx::Rect InsetTrackRect(const Scrollbar& scrollbar, gfx::Rect rect) const;
   int ScrollbarTrackInsetPx(float scale) const;
+
+  const Mode mode_;
 
   // Button's height for vertical and width for the horizontal scrollbar.
   int scrollbar_button_length_;

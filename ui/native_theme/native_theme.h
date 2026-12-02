@@ -246,6 +246,8 @@ class COMPONENT_EXPORT(NATIVE_THEME) NativeTheme {
     // element-specific web platform CSS.
     std::optional<SkColor> thumb_color;
     std::optional<SkColor> track_color;
+    // Overrides the theme's overlay scrollbar mode if set.
+    std::optional<bool> is_overlay;
   };
 
   struct ScrollbarTrackExtraParams {

@@ -85,6 +85,73 @@
           `ERROR: Scrollbar width is expected to be ${
               initialScrollbarWidth}, but got ${defaultWidth}`);
 
+  // Test 5: Mobile: false, ScrollbarType: classic
+  testRunner.log('5. Mobile: false, ScrollbarType: classic');
+  await dp.Emulation.setDeviceMetricsOverride({
+    width: 0,
+    height: 0,
+    deviceScaleFactor: 0,
+    mobile: false,
+    scrollbarType: 'classic'
+  });
+  const classicWidth = await getScrollbarWidth();
+  testRunner.log(
+      classicWidth > 0 ?
+          'Scrollbar width is non-zero (classic)' :
+          `ERROR: Scrollbar width is expected to be non-zero, but got ${
+              classicWidth}`);
+
+  // Test 6: Mobile: true, ScrollbarType: classic
+  testRunner.log('6. Mobile: true, ScrollbarType: classic');
+  await dp.Emulation.setDeviceMetricsOverride({
+    width: 400,
+    height: 600,
+    deviceScaleFactor: 2,
+    mobile: true,
+    scrollbarType: 'classic'
+  });
+  const mobileClassicWidth = await getScrollbarWidth();
+  testRunner.log(
+      mobileClassicWidth > 0 ?
+          'Scrollbar width is non-zero (classic overrides mobile)' :
+          `ERROR: Scrollbar width is expected to be non-zero, but got ${
+              mobileClassicWidth}`);
+
+  // Test 7: Mobile: true, ScrollbarType: classic
+  // clientWidth on the viewport element must still be layout-updated, even
+  // though mobile emulation sets the global overlay flag.
+  // Regression test for the element.cc fast path that previously skipped
+  // UpdateStyleAndLayoutForNode() when the global flag was set.
+  testRunner.log(
+      '7. Mobile: true, ScrollbarType: classic; clientWidth is layout-updated');
+  // Set override before navigating so the page loads at the emulated size.
+  await dp.Emulation.setDeviceMetricsOverride({
+    width: 400,
+    height: 600,
+    deviceScaleFactor: 2,
+    mobile: true,
+    scrollbarType: 'classic'
+  });
+  await session.navigate('data:text/html,<!DOCTYPE html><body></body>');
+  const clientWidthResult = await session.evaluate(`
+    (function() {
+      // Record baseline (clean layout), then create vertical overflow without
+      // any intervening forced layout. clientWidth must reflect the classic
+      // scrollbar taking space, so it must be less than the baseline.
+      const baseline = document.documentElement.clientWidth;
+      const div = document.createElement('div');
+      div.style.height = '2000px';
+      document.body.appendChild(div);
+      return {baseline, withOverflow: document.documentElement.clientWidth};
+    })()
+  `);
+  testRunner.log(
+      clientWidthResult.withOverflow < clientWidthResult.baseline ?
+          'clientWidth is reduced by classic scrollbar (layout updated correctly)' :
+          `ERROR: clientWidth should decrease when overflow is added, ` +
+              `baseline=${clientWidthResult.baseline}, got ${
+                  clientWidthResult.withOverflow}`);
+
   await dp.Emulation.clearDeviceMetricsOverride();
   testRunner.completeTest();
 })

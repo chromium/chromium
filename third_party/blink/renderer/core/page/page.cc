@@ -577,12 +577,16 @@ SVGDocumentResourceTracker& Page::GetSVGDocumentResourceTracker() {
 
 void Page::UsesOverlayScrollbarsChanged() {
   for (Page* page : AllPages()) {
-    for (Frame* frame = page->MainFrame(); frame;
-         frame = frame->Tree().TraverseNext()) {
-      if (auto* local_frame = DynamicTo<LocalFrame>(frame)) {
-        if (LocalFrameView* view = local_frame->View()) {
-          view->UsesOverlayScrollbarsChanged();
-        }
+    page->InvalidateUsesOverlayScrollbars();
+  }
+}
+
+void Page::InvalidateUsesOverlayScrollbars() {
+  for (Frame* frame = MainFrame(); frame;
+       frame = frame->Tree().TraverseNext()) {
+    if (auto* local_frame = DynamicTo<LocalFrame>(frame)) {
+      if (LocalFrameView* view = local_frame->View()) {
+        view->UsesOverlayScrollbarsChanged();
       }
     }
   }
@@ -1444,8 +1448,14 @@ void Page::WillBeDestroyed() {
 }
 
 ScrollbarTheme& Page::GetScrollbarTheme() const {
-  if (settings_->GetForceAndroidOverlayScrollbar())
-    return ScrollbarThemeOverlayMobile::GetInstance();
+  switch (settings_->GetScrollbarTypeOverride()) {
+    case mojom::blink::ScrollbarTypeOverride::kOverlay:
+      return ScrollbarThemeOverlayMobile::GetInstance();
+    case mojom::blink::ScrollbarTypeOverride::kClassic:
+      return ScrollbarTheme::GetClassicTheme();
+    case mojom::blink::ScrollbarTypeOverride::kDefault:
+      break;
+  }
 
   // Ensures that renderer preferences are set.
   DCHECK(main_frame_);

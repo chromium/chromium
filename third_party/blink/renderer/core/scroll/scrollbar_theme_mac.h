@@ -33,7 +33,7 @@ struct PaintInfo;
 
 class CORE_EXPORT ScrollbarThemeMac : public ScrollbarTheme {
  public:
-  ScrollbarThemeMac();
+  explicit ScrollbarThemeMac(Mode mode);
   ~ScrollbarThemeMac() override;
 
   void RegisterScrollbar(Scrollbar&) override;
@@ -70,7 +70,6 @@ class CORE_EXPORT ScrollbarThemeMac : public ScrollbarTheme {
   void UpdateEnabledState(const Scrollbar&) override;
   int ScrollbarThickness(float scale_from_dip,
                          EScrollbarWidth scrollbar_width) const override;
-  using ScrollbarTheme::OverlayScrollbarsEnabled;
   bool UsesOverlayScrollbars() const override;
 
   void PaintThumb(const PaintInfo&,
@@ -108,6 +107,9 @@ class CORE_EXPORT ScrollbarThemeMac : public ScrollbarTheme {
                          const ScrollableArea&,
                          const DisplayItemClient&,
                          const gfx::Rect& corner_rect) override;
+
+ private:
+  const Mode mode_;
 };
 }  // namespace blink
 

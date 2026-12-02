@@ -48,6 +48,9 @@ class CORE_EXPORT ScrollbarTheme {
   USING_FAST_MALLOC(ScrollbarTheme);
 
  public:
+  // Whether a theme instance paints overlay or classic scrollbars.
+  enum class Mode { kClassic, kOverlay };
+
   ScrollbarTheme() = default;
   ScrollbarTheme(const ScrollbarTheme&) = delete;
   ScrollbarTheme& operator=(const ScrollbarTheme&) = delete;
@@ -279,9 +282,15 @@ class CORE_EXPORT ScrollbarTheme {
   // different native scrollbar theme base on page settings.
   // See http://crrev.com/c/646727.
   static ScrollbarTheme& GetTheme();
+  // Get the non-overlay native theme, regardless of global scrollbar settings.
+  // Falls back to the regular theme on platforms without classic scrollbars.
+  static ScrollbarTheme& GetClassicTheme();
 
   static bool OverlayScrollbarsEnabled() {
     return ScrollbarThemeSettings::OverlayScrollbarsEnabled();
+  }
+  static Mode GlobalMode() {
+    return OverlayScrollbarsEnabled() ? Mode::kOverlay : Mode::kClassic;
   }
   static bool MockScrollbarsEnabled() {
     return ScrollbarThemeSettings::MockScrollbarsEnabled();
@@ -293,6 +302,7 @@ class CORE_EXPORT ScrollbarTheme {
  private:
   // Must be implemented to return the correct theme subclass.
   static ScrollbarTheme& NativeTheme();
+  static ScrollbarTheme& NativeClassicTheme();
 };
 
 }  // namespace blink

@@ -2715,8 +2715,10 @@ int Element::clientWidth() {
   if (IsViewportScrollElement()) {
     auto* layout_view = GetDocument().GetLayoutView();
     if (layout_view) {
-      // TODO(crbug.com/740879): Use per-page overlay scrollbar settings.
-      if (!ScrollbarThemeSettings::OverlayScrollbarsEnabled() ||
+      if (!GetDocument()
+               .GetPage()
+               ->GetScrollbarTheme()
+               .UsesOverlayScrollbars() ||
           !GetDocument().GetFrame()->IsLocalRoot()) {
         GetDocument().UpdateStyleAndLayoutForNode(
             this, DocumentUpdateReason::kJavaScript);
@@ -2758,8 +2760,10 @@ int Element::clientHeight() {
   if (IsViewportScrollElement()) {
     auto* layout_view = GetDocument().GetLayoutView();
     if (layout_view) {
-      // TODO(crbug.com/740879): Use per-page overlay scrollbar settings.
-      if (!ScrollbarThemeSettings::OverlayScrollbarsEnabled() ||
+      if (!GetDocument()
+               .GetPage()
+               ->GetScrollbarTheme()
+               .UsesOverlayScrollbars() ||
           !GetDocument().GetFrame()->IsLocalRoot()) {
         GetDocument().UpdateStyleAndLayoutForNode(
             this, DocumentUpdateReason::kJavaScript);

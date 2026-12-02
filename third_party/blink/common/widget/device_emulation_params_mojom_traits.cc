@@ -26,7 +26,7 @@ bool StructTraits<blink::mojom::DeviceEmulationParamsDataView,
   out->viewport_scale = data.viewport_scale();
   out->screen_orientation_type = data.screen_orientation_type();
   out->screen_orientation_angle = data.screen_orientation_angle();
-  out->force_android_overlay_scrollbar = data.force_android_overlay_scrollbar();
+  out->scrollbar_type_override = data.scrollbar_type_override();
   out->force_viewport_meta = data.force_viewport_meta();
   out->force_text_size_adjust = data.force_text_size_adjust();
   return true;

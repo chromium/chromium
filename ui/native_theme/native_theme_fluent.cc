@@ -170,9 +170,12 @@ void NativeThemeFluent::PaintArrowButton(
     bool dark_mode,
     PreferredContrast contrast,
     const ScrollbarArrowExtraParams& extra_params) const {
-  const auto paint_button = [this, canvas, part](const gfx::RectF& paint_rect,
-                                                 cc::PaintFlags paint_flags) {
-    if (!use_overlay_scrollbar()) {
+  const bool is_overlay =
+      extra_params.is_overlay.value_or(use_overlay_scrollbar());
+  const auto paint_button = [canvas, part, is_overlay](
+                                const gfx::RectF& paint_rect,
+                                cc::PaintFlags paint_flags) {
+    if (!is_overlay) {
       canvas->drawRect(gfx::RectFToSkRect(paint_rect), paint_flags);
       return;
     }

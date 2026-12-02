@@ -787,6 +787,28 @@ Response EmulationHandler::SetDeviceMetricsOverride(
     }
   }
 
+  namespace ScrollbarTypeEnum =
+      Emulation::SetDeviceMetricsOverride::ScrollbarTypeEnum;
+  const std::string scrollbar_type_value =
+      scrollbar_type.value_or(ScrollbarTypeEnum::Default);
+  blink::mojom::ScrollbarTypeOverride scrollbar_type_override;
+  if (scrollbar_type_value == ScrollbarTypeEnum::Classic) {
+    scrollbar_type_override = blink::mojom::ScrollbarTypeOverride::kClassic;
+  } else if (scrollbar_type_value == ScrollbarTypeEnum::Overlay) {
+    scrollbar_type_override = blink::mojom::ScrollbarTypeOverride::kOverlay;
+  } else if (scrollbar_type_value == ScrollbarTypeEnum::Default) {
+    scrollbar_type_override =
+        mobile ? blink::mojom::ScrollbarTypeOverride::kOverlay
+               : blink::mojom::ScrollbarTypeOverride::kDefault;
+  } else {
+    return Response::InvalidParams("Invalid scrollbarType: " +
+                                   scrollbar_type_value);
+  }
+  if (!blink::IsScrollbarTypeOverrideSupported(scrollbar_type_override)) {
+    return Response::InvalidParams("scrollbarType '" + scrollbar_type_value +
+                                   "' is not supported on this platform");
+  }
+
   blink::DeviceEmulationParams params;
   params.screen_type = mobile ? blink::mojom::EmulatedScreenType::kMobile
                               : blink::mojom::EmulatedScreenType::kDesktop;
@@ -815,14 +837,7 @@ Response EmulationHandler::SetDeviceMetricsOverride(
     SetDevicePostureOverride(std::move(device_posture));
   }
 
-  if (mobile ||
-      (scrollbar_type &&
-       *scrollbar_type ==
-           Emulation::SetDeviceMetricsOverride::ScrollbarTypeEnum::Overlay)) {
-    params.force_android_overlay_scrollbar = true;
-  } else {
-    params.force_android_overlay_scrollbar = false;
-  }
+  params.scrollbar_type_override = scrollbar_type_override;
 
   params.force_viewport_meta =
       mobile ||
