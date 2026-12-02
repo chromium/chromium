@@ -354,7 +354,8 @@ public class ToolbarManagerUnitTest {
         FaviconHelperJni.setInstanceForTesting(mFaviconHelperNatives);
         when(mFaviconHelperNatives.init()).thenReturn(1L);
         LargeIconBridgeJni.setInstanceForTesting(mLargeIconBridgeNatives);
-        when(mLargeIconBridgeNatives.init()).thenReturn(1L);
+        when(mLargeIconBridgeNatives.init())
+                .thenAnswer(invocation -> JniUniquePtr.createForTesting(1L));
         PictureInPictureWindowManagerBridgeJni.setInstanceForTesting(
                 mPictureInPictureBridgeNatives);
         PaintPreviewTabServiceFactoryJni.setInstanceForTesting(

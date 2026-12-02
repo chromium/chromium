@@ -6,7 +6,6 @@ package org.chromium.chrome.browser.glic.actor_login;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.when;
 
@@ -84,7 +83,8 @@ public class GlicActorLoginPermissionsFragmentRenderTest {
         when(mGlicActorLoginBridgeJniMock.init(any()))
                 .thenReturn(JniUniquePtr.createForTesting(1L));
         LargeIconBridgeJni.setInstanceForTesting(mLargeIconBridgeNatives);
-        when(mLargeIconBridgeNatives.init()).thenReturn(1L);
+        when(mLargeIconBridgeNatives.init())
+                .thenAnswer(invocation -> JniUniquePtr.createForTesting(1L));
         UserPrefs.setPrefServiceForTesting(mPrefService);
         doAnswer(
                         invocation -> {
@@ -93,7 +93,7 @@ public class GlicActorLoginPermissionsFragmentRenderTest {
                             return true;
                         })
                 .when(mLargeIconBridgeNatives)
-                .getLargeIconForURL(anyLong(), any(), any(), anyInt(), anyInt(), any());
+                .getLargeIconForURL(any(), any(), any(), anyInt(), anyInt(), any());
     }
 
     @Test

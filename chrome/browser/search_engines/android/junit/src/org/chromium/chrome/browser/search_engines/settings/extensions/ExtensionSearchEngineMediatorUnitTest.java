@@ -13,6 +13,8 @@ import static org.mockito.Mockito.when;
 
 import android.content.Context;
 
+import org.jni_zero.JniUniquePtr;
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -70,6 +72,7 @@ public class ExtensionSearchEngineMediatorUnitTest {
         mContext = RuntimeEnvironment.getApplication();
         TemplateUrlServiceFactory.setInstanceForTesting(mTemplateUrlService);
         LargeIconBridgeJni.setInstanceForTesting(mLargeIconBridgeJni);
+        doAnswer(inv -> JniUniquePtr.createForTesting(1L)).when(mLargeIconBridgeJni).init();
         ExtensionControlHandler.setFactoryForTesting(() -> mMockExtensionControlHandler);
 
         when(mSettingsDataProvider.getTemplateUrlsByCategory(TemplateUrlCategory.EXTENSION))
@@ -92,6 +95,13 @@ public class ExtensionSearchEngineMediatorUnitTest {
                         mContext, mModelList, mProfile, mSettingsDataProvider, mCustomTabLauncher);
 
         Mockito.clearInvocations(mModelList, mTemplateUrlService, mSettingsDataProvider);
+    }
+
+    @After
+    public void tearDown() {
+        if (mMediator != null) {
+            mMediator.destroy();
+        }
     }
 
     @Test
@@ -185,5 +195,6 @@ public class ExtensionSearchEngineMediatorUnitTest {
         mMediator.destroy();
         verify(mTemplateUrlService).removeObserver(mMediator);
         verify(mMockExtensionControlHandler).destroy();
+        mMediator = null;
     }
 }

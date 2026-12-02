@@ -24,8 +24,8 @@ class LargeIconBridge {
   LargeIconBridge();
   LargeIconBridge(const LargeIconBridge& bridge) = delete;
   LargeIconBridge& operator=(const LargeIconBridge& bridge) = delete;
+  ~LargeIconBridge();
 
-  void Destroy(JNIEnv* env);
   bool GetLargeIconForURL(
       JNIEnv* env,
       const base::android::JavaRef<jobject>& j_browser_context,
@@ -46,8 +46,6 @@ class LargeIconBridge {
       const base::android::JavaRef<jobject>& j_page_url);
 
  private:
-  virtual ~LargeIconBridge();
-
   void OnGoogleFaviconServerResponse(
       const base::android::JavaRef<jobject>& j_callback,
       favicon_base::GoogleFaviconServerRequestStatus status) const;

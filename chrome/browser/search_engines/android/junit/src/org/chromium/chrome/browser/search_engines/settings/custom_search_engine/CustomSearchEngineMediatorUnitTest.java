@@ -14,6 +14,8 @@ import static org.mockito.Mockito.when;
 import android.content.Context;
 import android.content.res.Resources;
 
+import org.jni_zero.JniUniquePtr;
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -71,6 +73,7 @@ public class CustomSearchEngineMediatorUnitTest {
         mResources = mContext.getResources();
         TemplateUrlServiceFactory.setInstanceForTesting(mTemplateUrlService);
         LargeIconBridgeJni.setInstanceForTesting(mLargeIconBridgeJni);
+        doAnswer(inv -> JniUniquePtr.createForTesting(1L)).when(mLargeIconBridgeJni).init();
 
         List<TemplateUrl> urls = new ArrayList<>();
         urls.add(mTemplateUrl);
@@ -96,6 +99,11 @@ public class CustomSearchEngineMediatorUnitTest {
                         mSettingsDataProvider,
                         mOnEditSearchEngine,
                         mOnRemoveSearchEngine);
+    }
+
+    @After
+    public void tearDown() {
+        mMediator.destroy();
     }
 
     @Test

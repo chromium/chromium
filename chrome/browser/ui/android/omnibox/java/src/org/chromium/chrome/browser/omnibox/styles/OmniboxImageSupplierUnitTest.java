@@ -33,6 +33,8 @@ import android.graphics.drawable.LayerDrawable;
 import androidx.annotation.Nullable;
 import androidx.annotation.Px;
 
+import org.jni_zero.JniUniquePtr;
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -110,11 +112,14 @@ public final class OmniboxImageSupplierUnitTest {
         assertThat(mFaviconSize).isNotEqualTo(0);
         mSupplier = new OmniboxImageSupplier(context);
 
-        lenient().doReturn(1L).when(mLargeIconBridgeJni).init();
+        lenient()
+                .doAnswer(inv -> JniUniquePtr.createForTesting(1L))
+                .when(mLargeIconBridgeJni)
+                .init();
         lenient()
                 .doReturn(true)
                 .when(mLargeIconBridgeJni)
-                .getLargeIconForURL(anyLong(), any(), any(), anyInt(), anyInt(), any());
+                .getLargeIconForURL(any(), any(), any(), anyInt(), anyInt(), any());
         lenient()
                 .doAnswer(
                         invocation -> {
@@ -131,6 +136,11 @@ public final class OmniboxImageSupplierUnitTest {
                 .formatUrlForDisplayOmitScheme(any());
     }
 
+    @After
+    public void tearDown() {
+        mSupplier.destroy();
+    }
+
     /**
      * Confirm that icon of expected size was requested from LargeIconBridge, and report a supplied
      * bitmap back to the caller.
@@ -142,7 +152,7 @@ public final class OmniboxImageSupplierUnitTest {
         RobolectricUtil.runAllBackgroundAndUi();
         verify(mLargeIconBridgeJni)
                 .getLargeIconForURL(
-                        anyLong(),
+                        any(),
                         eq(mProfile),
                         eq(url),
                         eq(mFaviconSize / 2),
@@ -275,28 +285,13 @@ public final class OmniboxImageSupplierUnitTest {
     }
 
     @Test
-    public void destroy_releasesLargeIconBridgeIfSet() {
-        mSupplier.setProfile(mProfile);
-        verify(mLargeIconBridgeJni).init();
-        verifyNoMoreInteractions(mLargeIconBridgeJni);
-        mSupplier.destroy();
-        verify(mLargeIconBridgeJni).destroy(anyLong());
-        verifyNoMoreInteractions(mLargeIconBridgeJni);
-    }
-
-    @Test
     public void setProfile_destroysOldLargeIconBridgeIfPresent() {
         mSupplier.setProfile(mProfile);
         verify(mLargeIconBridgeJni).init();
-        verifyNoMoreInteractions(mLargeIconBridgeJni);
         clearInvocations(mLargeIconBridgeJni);
 
-        // We technically don't expect the change to be "to the same profile", we don't check for
-        // this.
         mSupplier.setProfile(mProfile);
-        verify(mLargeIconBridgeJni).destroy(anyLong());
         verify(mLargeIconBridgeJni).init();
-        verifyNoMoreInteractions(mLargeIconBridgeJni);
     }
 
     @Test

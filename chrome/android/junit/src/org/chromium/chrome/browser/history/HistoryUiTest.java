@@ -55,6 +55,7 @@ import androidx.test.espresso.intent.matcher.IntentMatchers;
 import androidx.test.ext.junit.rules.ActivityScenarioRule;
 
 import org.hamcrest.Matcher;
+import org.jni_zero.JniUniquePtr;
 import org.junit.After;
 import org.junit.Assert;
 import org.junit.Before;
@@ -239,7 +240,7 @@ public class HistoryUiTest {
         ProfileManager.setLastUsedProfileForTesting(mProfile);
 
         LargeIconBridgeJni.setInstanceForTesting(mMockLargeIconBridgeJni);
-        doReturn(1L).when(mMockLargeIconBridgeJni).init();
+        doAnswer(inv -> JniUniquePtr.createForTesting(1L)).when(mMockLargeIconBridgeJni).init();
         UserPrefsJni.setInstanceForTesting(mUserPrefsJni);
         doReturn(mPrefService).when(mUserPrefsJni).get(mProfile);
         doReturn(true).when(mPrefService).getBoolean(Pref.ALLOW_DELETING_BROWSER_HISTORY);

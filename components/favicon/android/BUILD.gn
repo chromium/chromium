@@ -44,6 +44,7 @@ source_set("android") {
     "//components/favicon_base",
     "//content/public/browser",
     "//skia",
+    "//third_party/jni_zero",
     "//ui/gfx",
     "//url",
   ]
