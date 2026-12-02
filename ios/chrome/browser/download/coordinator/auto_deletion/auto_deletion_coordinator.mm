@@ -4,7 +4,9 @@
 
 #import "ios/chrome/browser/download/coordinator/auto_deletion/auto_deletion_coordinator.h"
 
+#import "base/check.h"
 #import "base/ios/block_types.h"
+#import "base/memory/weak_ptr.h"
 #import "base/metrics/user_metrics.h"
 #import "base/metrics/user_metrics_action.h"
 #import "components/feature_engagement/public/feature_constants.h"
@@ -21,6 +23,7 @@
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/grit/ios_strings.h"
+#import "ios/web/public/download/download_task.h"
 #import "ui/base/l10n/l10n_util_mac.h"
 
 namespace {
@@ -45,6 +48,8 @@ constexpr CGFloat kLargeFileSizeThreshold = 20.0;
 @end
 
 @implementation AutoDeletionCoordinator {
+  // Weak pointer to the download task associated with this coordinator.
+  base::WeakPtr<web::DownloadTask> _downloadTask;
   // The coordinator that manages the Auto-deletion action sheet.
   ActionSheetCoordinator* _actionSheetCoordinator;
   // The view controller for the Auto-deletion promo.
@@ -57,8 +62,24 @@ constexpr CGFloat kLargeFileSizeThreshold = 20.0;
   BOOL _stopped;
 }
 
+- (instancetype)initWithBaseViewController:(UIViewController*)viewController
+                                   browser:(Browser*)browser
+                              downloadTask:(web::DownloadTask*)downloadTask {
+  self = [super initWithBaseViewController:viewController browser:browser];
+  if (self) {
+    CHECK(downloadTask);
+    _downloadTask = downloadTask->GetWeakPtr();
+  }
+  return self;
+}
+
 - (void)start {
   _stopped = NO;
+  if (!_downloadTask) {
+    [self dismiss];
+    return;
+  }
+
   PrefService* localState = GetApplicationContext()->GetLocalState();
   BOOL isAutoDeletionEnabled =
       localState->GetBoolean(prefs::kDownloadAutoDeletionEnabled);
@@ -253,9 +274,8 @@ constexpr CGFloat kLargeFileSizeThreshold = 20.0;
 // 5. The user is actively downloading content in Incognito.
 - (BOOL)shouldPromoBeShown {
   int64_t byteThreshold = kLargeFileSizeThreshold * kBytesInMegaBytes;
-  BOOL downloadFileIsLarge = GetApplicationContext()
-                                 ->GetAutoDeletionService()
-                                 ->GetDownloadSizeInBytes() >= byteThreshold;
+  BOOL downloadFileIsLarge =
+      _downloadTask && _downloadTask->GetTotalBytes() >= byteThreshold;
   BOOL deviceIsNearCapacity =
       [self percentOfStorageAvailable] < kAvailableStorageThreshold;
   BOOL downloadedWhileInIncognito =

@@ -68,9 +68,6 @@ class AutoDeletionService : public web::DownloadTaskObserver {
   // Sets the file path where the downloaded content is permanently located.
   void SetDownloadPath(const base::FilePath& path);
 
-  // Returns the download's content size in bytes.
-  int64_t GetDownloadSizeInBytes();
-
   // Deletes the files that have been marked as ready for deletion.
   void RemoveScheduledFilesReadyForDeletion(base::OnceClosure closure);
 

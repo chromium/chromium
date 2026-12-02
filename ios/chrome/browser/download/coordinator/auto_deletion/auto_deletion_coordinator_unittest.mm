@@ -19,10 +19,12 @@
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/chrome/test/scoped_key_window.h"
+#import "ios/web/public/test/fakes/fake_download_task.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
+#import "url/gurl.h"
 
 using base::test::ios::kWaitForUIElementTimeout;
 using base::test::ios::WaitUntilConditionOrTimeout;
@@ -62,13 +64,20 @@ class AutoDeletionCoordinatorTest : public PlatformTest {
   // `base_view_controller_` otherwise.
   AutoDeletionCoordinator* CreateCoordinator(
       bool incognito = false,
-      UIViewController* base_view_controller = nil) {
+      UIViewController* base_view_controller = nil,
+      web::DownloadTask* download_task = nullptr) {
     ProfileIOS* profile =
         incognito ? profile_->GetOffTheRecordProfile() : profile_.get();
     browser_ = std::make_unique<TestBrowser>(profile);
+    if (!download_task) {
+      download_task_ = std::make_unique<web::FakeDownloadTask>(
+          GURL("https://example.test/"), "application/pdf");
+      download_task = download_task_.get();
+    }
     coordinator_ = [[AutoDeletionCoordinator alloc]
         initWithBaseViewController:base_view_controller ?: base_view_controller_
-                           browser:browser_.get()];
+                           browser:browser_.get()
+                      downloadTask:download_task];
     coordinator_.delegate = delegate_mock_;
     return coordinator_;
   }
@@ -104,11 +113,13 @@ class AutoDeletionCoordinatorTest : public PlatformTest {
   }
 
   // Declaration order matters: `task_environment_` and `profile_` / `browser_`
-  // must outlive `coordinator_`.
+  // must outlive `coordinator_`, and `download_task_` must be destroyed before
+  // `scoped_testing_local_state_` resets `AutoDeletionService`.
   web::WebTaskEnvironment task_environment_;
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
   std::unique_ptr<TestProfileIOS> profile_;
   std::unique_ptr<TestBrowser> browser_;
+  std::unique_ptr<web::FakeDownloadTask> download_task_;
   ScopedKeyWindow scoped_key_window_;
   UIViewController* base_view_controller_;
   id delegate_mock_;

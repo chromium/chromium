@@ -152,15 +152,6 @@ void AutoDeletionService::SetDownloadPath(const base::FilePath& path) {
   MaybeScheduleFileForDeletion();
 }
 
-int64_t AutoDeletionService::GetDownloadSizeInBytes() {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (!download_task_) {
-    return -1;
-  }
-
-  return download_task_->GetTotalBytes();
-}
-
 void AutoDeletionService::RemoveScheduledFilesReadyForDeletion(
     base::OnceClosure closure) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);

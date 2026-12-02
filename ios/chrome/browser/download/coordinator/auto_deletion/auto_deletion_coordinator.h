@@ -7,6 +7,10 @@
 
 #import "ios/chrome/browser/shared/coordinator/chrome_coordinator/chrome_coordinator.h"
 
+namespace web {
+class DownloadTask;
+}  // namespace web
+
 @protocol AutoDeletionCoordinatorDelegate;
 
 // Coordinator for the Auto-deletion promo & action-sheet.
@@ -14,6 +18,15 @@
 
 // Delegate notified when the coordinator should be stopped.
 @property(nonatomic, weak) id<AutoDeletionCoordinatorDelegate> delegate;
+
+// Initializes the coordinator for `downloadTask`.
+- (instancetype)initWithBaseViewController:(UIViewController*)viewController
+                                   browser:(Browser*)browser
+                              downloadTask:(web::DownloadTask*)downloadTask
+    NS_DESIGNATED_INITIALIZER;
+
+- (instancetype)initWithBaseViewController:(UIViewController*)viewController
+                                   browser:(Browser*)browser NS_UNAVAILABLE;
 
 @end
 

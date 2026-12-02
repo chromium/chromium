@@ -652,13 +652,14 @@
 // is enabled.
 - (void)maybePresentAutoDeletionActionSheet {
   if (!IsDownloadAutoDeletionFeatureEnabled() || _autoDeletionCoordinator ||
-      !_viewController) {
+      !_viewController || !_downloadTask) {
     return;
   }
 
   _autoDeletionCoordinator = [[AutoDeletionCoordinator alloc]
       initWithBaseViewController:_viewController
-                         browser:self.browser];
+                         browser:self.browser
+                    downloadTask:_downloadTask.get()];
   _autoDeletionCoordinator.delegate = self;
   [_autoDeletionCoordinator start];
 }
