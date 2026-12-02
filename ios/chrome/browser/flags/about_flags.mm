@@ -798,38 +798,6 @@ constexpr FeatureEntry::FeatureVariation
         {" - Variant F: Show address bar promo",
          kBestFeaturesScreenInFirstRunArm6, nullptr}};
 
-constexpr FeatureEntry::FeatureParam
-    kIOSOneTapMiniMapRestrictionCrossValidate[] = {
-        {kIOSOneTapMiniMapRestrictionCrossValidateParamName, "true"}};
-constexpr FeatureEntry::FeatureParam
-    kIOSOneTapMiniMapRestrictionThreshold999[] = {
-        {kIOSOneTapMiniMapRestrictionThreshholdParamName, "0.999"}};
-constexpr FeatureEntry::FeatureParam kIOSOneTapMiniMapRestrictionMinLength20[] =
-    {{kIOSOneTapMiniMapRestrictionMinCharsParamName, "20"}};
-constexpr FeatureEntry::FeatureParam
-    kIOSOneTapMiniMapRestrictionMaxSections6[] = {
-        {kIOSOneTapMiniMapRestrictionMaxSectionsParamName, "6"}};
-constexpr FeatureEntry::FeatureParam kIOSOneTapMiniMapRestrictionLongWords4[] =
-    {{kIOSOneTapMiniMapRestrictionLongestWordMinCharsParamName, "4"}};
-constexpr FeatureEntry::FeatureParam
-    kIOSOneTapMiniMapRestrictionMinAlphaNum60[] = {
-        {kIOSOneTapMiniMapRestrictionMinAlphanumProportionParamName, "0.6"}};
-
-constexpr FeatureEntry::FeatureVariation
-    kIOSOneTapMiniMapRestrictionsVariations[] = {
-        {"Revalidate with NSDataDetector",
-         kIOSOneTapMiniMapRestrictionCrossValidate, nullptr},
-        {"Confidence Level (0.999)", kIOSOneTapMiniMapRestrictionThreshold999,
-         nullptr},
-        {"Minimum address length (20 chars)",
-         kIOSOneTapMiniMapRestrictionMinLength20, nullptr},
-        {"Maximum sections (6)", kIOSOneTapMiniMapRestrictionMaxSections6,
-         nullptr},
-        {"Longest word length (4)", kIOSOneTapMiniMapRestrictionLongWords4,
-         nullptr},
-        {"Proportion of alnum chars (60%)",
-         kIOSOneTapMiniMapRestrictionMinAlphaNum60, nullptr}};
-
 constexpr FeatureEntry::FeatureParam kFeedSwipeInProductHelpStaticInFirstRun[] =
     {{kFeedSwipeInProductHelpArmParam, "1"}};
 constexpr FeatureEntry::FeatureParam
@@ -2087,13 +2055,6 @@ constexpr auto kFeatureEntries = std::to_array<flags_ui::FeatureEntry>({
      FEATURE_WITH_PARAMS_VALUE_TYPE(first_run::kBestFeaturesScreenInFirstRun,
                                     kBestFeaturesScreenInFirstRunVariations,
                                     "BestFeaturesScreenInFirstRun")},
-    {"ios-one-tap-mini-map-restrictions",
-     flag_descriptions::kIOSOneTapMiniMapRestrictionsName,
-     flag_descriptions::kIOSOneTapMiniMapRestrictionsDescription,
-     flags_ui::kOsIos,
-     FEATURE_WITH_PARAMS_VALUE_TYPE(kIOSOneTapMiniMapRestrictions,
-                                    kIOSOneTapMiniMapRestrictionsVariations,
-                                    "IOSOneTapMiniMapRestrictions")},
     {"enhanced-calendar", flag_descriptions::kEnhancedCalendarName,
      flag_descriptions::kEnhancedCalendarDescription, flags_ui::kOsIos,
      FEATURE_VALUE_TYPE(kEnhancedCalendar)},

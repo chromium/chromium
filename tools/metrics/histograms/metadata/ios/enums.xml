@@ -290,12 +290,12 @@ chromium-metrics-reviews@google.com.
   <int value="0" label="Address is valid for Long Press"/>
   <int value="1" label="Address is valid for One Tap"/>
   <int value="2" label="Address has no component"/>
-  <int value="3" label="Address is low confidence"/>
-  <int value="4" label="Address has too many sections"/>
+  <int value="3" label="(Obsolete) Address is low confidence"/>
+  <int value="4" label="(Obsolete) Address has too many sections"/>
   <int value="5" label="Address is too short"/>
   <int value="6" label="Address has too many symbols"/>
-  <int value="7" label="Address has no long word"/>
-  <int value="8" label="Address is not validated by NSDataDetector"/>
+  <int value="7" label="(Obsolete) Address has no long word"/>
+  <int value="8" label="(Obsolete) Address is not validated by NSDataDetector"/>
 </enum>
 
 <!-- LINT.IfChange(IOSAIHubAction) -->

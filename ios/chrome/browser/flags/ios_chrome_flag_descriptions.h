@@ -1219,11 +1219,6 @@ inline constexpr char kIOSOmniboxAimShortcutDescription[] =
     "When enabled, an aim shortcut entrypoint will be displayed when the "
     "omnibox is on edit mode.";
 
-inline constexpr char kIOSOneTapMiniMapRestrictionsName[] =
-    "Revalidate detected addresses for one tap Mini Map.";
-inline constexpr char kIOSOneTapMiniMapRestrictionsDescription[] =
-    "Different restrictions to block false positive for one tap Mini Map.";
-
 inline constexpr char kIOSPasskeyConditionalLoginWithShimName[] =
     "Conditional Passkey Login with JS Shim";
 inline constexpr char kIOSPasskeyConditionalLoginWithShimDescription[] =

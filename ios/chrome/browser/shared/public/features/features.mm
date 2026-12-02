@@ -482,51 +482,6 @@ bool IsIPHGestureRecognitionImprovementEnabled() {
       kIPHGestureRecognitionAblation, kIPHGestureRecognitionImprovement, false);
 }
 
-BASE_FEATURE(kIOSOneTapMiniMapRestrictions, base::FEATURE_ENABLED_BY_DEFAULT);
-
-const char kIOSOneTapMiniMapRestrictionCrossValidateParamName[] =
-    "ios-one-tap-minimap-cross-validate";
-constexpr base::FeatureParam<bool>
-    kIOSOneTapMiniMapRestrictionCrossValidateParam{
-        &kIOSOneTapMiniMapRestrictions,
-        /*name=*/kIOSOneTapMiniMapRestrictionCrossValidateParamName,
-        /*default_value=*/false};
-const char kIOSOneTapMiniMapRestrictionThreshholdParamName[] =
-    "ios-one-tap-minimap-threshhold";
-constexpr base::FeatureParam<double>
-    kIOSOneTapMiniMapRestrictionThreshholdParam{
-        &kIOSOneTapMiniMapRestrictions,
-        /*name=*/kIOSOneTapMiniMapRestrictionThreshholdParamName,
-        /*default_value=*/0};
-const char kIOSOneTapMiniMapRestrictionMinCharsParamName[] =
-    "ios-one-tap-minimap-min-chars";
-BASE_FEATURE_PARAM(int,
-                   kIOSOneTapMiniMapRestrictionMinCharsParam,
-                   &kIOSOneTapMiniMapRestrictions,
-                   kIOSOneTapMiniMapRestrictionMinCharsParamName,
-                   14);
-const char kIOSOneTapMiniMapRestrictionMaxSectionsParamName[] =
-    "ios-one-tap-minimap-max-section";
-BASE_FEATURE_PARAM(int,
-                   kIOSOneTapMiniMapRestrictionMaxSectionsParam,
-                   &kIOSOneTapMiniMapRestrictions,
-                   kIOSOneTapMiniMapRestrictionMaxSectionsParamName,
-                   0);
-const char kIOSOneTapMiniMapRestrictionLongestWordMinCharsParamName[] =
-    "ios-one-tap-minimap-longest-word-min-chars";
-BASE_FEATURE_PARAM(int,
-                   kIOSOneTapMiniMapRestrictionLongestWordMinCharsParam,
-                   &kIOSOneTapMiniMapRestrictions,
-                   kIOSOneTapMiniMapRestrictionLongestWordMinCharsParamName,
-                   0);
-const char kIOSOneTapMiniMapRestrictionMinAlphanumProportionParamName[] =
-    "ios-one-tap-minimap-min-alphanum-proportion";
-constexpr base::FeatureParam<double>
-    kIOSOneTapMiniMapRestrictionMinAlphanumProportionParam{
-        &kIOSOneTapMiniMapRestrictions,
-        /*name=*/kIOSOneTapMiniMapRestrictionMinAlphanumProportionParamName,
-        /*default_value=*/0.8};
-
 namespace {
 
 // Country codes where Mini Map Universal Links are excluded.
