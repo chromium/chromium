@@ -155,6 +155,12 @@ void ContextualTasksExtensionHandler::OnPermissionPromptChanged(
   }
 }
 
+void ContextualTasksExtensionHandler::OnSpeechAudioLevelChanged(float level) {
+  if (searchbox_page_) {
+    searchbox_page_->OnSpeechAudioLevelChanged(level);
+  }
+}
+
 void ContextualTasksExtensionHandler::BindComposeboxFactory(
     mojo::PendingReceiver<composebox::mojom::PageHandlerFactory> receiver) {
   composebox_factory_receiver_.reset();
@@ -182,6 +188,12 @@ void ContextualTasksExtensionHandler::CreatePageHandler(
             PermissionPromptObserver::FromWebContents(web_contents)) {
       permission_prompt_observation_.Reset();
       permission_prompt_observation_.Observe(observer);
+    }
+    speech::SpeechAudioLevelObserver::CreateForWebContents(web_contents);
+    if (auto* speech_observer =
+            speech::SpeechAudioLevelObserver::FromWebContents(web_contents)) {
+      speech_audio_level_observation_.Reset();
+      speech_audio_level_observation_.Observe(speech_observer);
     }
   }
 

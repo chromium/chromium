@@ -404,6 +404,49 @@ TEST_F(SearchboxHandlerTest, KeywordSpaceTriggeringDynamicPrefChange) {
   page_.FlushForTesting();
 }
 
+TEST_F(SearchboxHandlerTest, OnSpeechAudioLevelChangedForwardsToPage) {
+  auto web_contents = content::WebContents::Create(
+      content::WebContents::CreateParams(profile()));
+  testing::NiceMock<MockBrowserWindowInterface> browser_window_interface;
+  ui::UnownedUserDataHost unowned_user_data_host;
+#if !BUILDFLAG(IS_ANDROID)
+  BrowserWindowFeatures browser_window_features;
+  SetupMockBrowserWindowInterface(browser_window_interface, profile(),
+                                  browser_window_features,
+                                  unowned_user_data_host);
+#else
+  ON_CALL(browser_window_interface, GetProfile())
+      .WillByDefault(testing::Return(profile()));
+  ON_CALL(browser_window_interface, GetUnownedUserDataHost())
+      .WillByDefault(testing::ReturnRef(unowned_user_data_host));
+#endif
+  webui::SetBrowserWindowInterface(web_contents.get(),
+                                   &browser_window_interface);
+
+  auto handler = std::make_unique<RealboxHandlerPublic>(
+      mojo::PendingReceiver<searchbox::mojom::PageHandler>(),
+      page_.BindAndGetRemote(), profile(), web_contents.get(),
+      base::BindLambdaForTesting(
+          []() -> contextual_search::ContextualSearchSessionHandle* {
+            return nullptr;
+          }));
+  page_.FlushForTesting();
+
+  auto* observer =
+      speech::SpeechAudioLevelObserver::FromWebContents(web_contents.get());
+  ASSERT_NE(nullptr, observer);
+
+  EXPECT_CALL(page_,
+              OnSpeechAudioLevelChanged(testing::FloatNear(0.65f, 1e-4f)));
+  observer->NotifySpeechAudioLevelChanged(0.65f);
+  page_.FlushForTesting();
+
+  EXPECT_CALL(page_,
+              OnSpeechAudioLevelChanged(testing::FloatNear(0.0f, 1e-4f)));
+  observer->NotifySpeechAudioLevelChanged(0.0f);
+  page_.FlushForTesting();
+}
+
 TEST_F(SearchboxHandlerTest, AvailableKeywordModels) {
   auto* template_url_service =
       TemplateURLServiceFactory::GetForProfile(profile());

@@ -18,6 +18,7 @@
 #include "chrome/browser/contextual_tasks/contextual_tasks.mojom.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_types.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service.h"
+#include "chrome/browser/speech/speech_audio_level_observer.h"
 #include "chrome/browser/ui/views/permissions/permission_prompt_observer.h"
 #include "components/omnibox/browser/searchbox.mojom.h"
 #include "content/public/browser/document_user_data.h"
@@ -66,7 +67,8 @@ class ContextualTasksExtensionHandler
       public composebox::mojom::PageHandlerFactory,
       public composebox::mojom::PageHandler,
       public searchbox::mojom::PageHandler,
-      public PermissionPromptObserver::Observer {
+      public PermissionPromptObserver::Observer,
+      public speech::SpeechAudioLevelObserver::Observer {
  public:
   ~ContextualTasksExtensionHandler() override;
 
@@ -75,6 +77,9 @@ class ContextualTasksExtensionHandler
   // PermissionPromptObserver::Observer:
   void OnPermissionPromptChanged(bool is_showing,
                                  const gfx::Size& prompt_size) override;
+
+  // speech::SpeechAudioLevelObserver::Observer:
+  void OnSpeechAudioLevelChanged(float level) override;
 
   void BindContextualTasksFactory(
       mojo::PendingReceiver<
@@ -314,6 +319,9 @@ class ContextualTasksExtensionHandler
   base::ScopedObservation<PermissionPromptObserver,
                           PermissionPromptObserver::Observer>
       permission_prompt_observation_{this};
+  base::ScopedObservation<speech::SpeechAudioLevelObserver,
+                          speech::SpeechAudioLevelObserver::Observer>
+      speech_audio_level_observation_{this};
 
   omnibox::ToolMode active_tool_ = omnibox::TOOL_MODE_UNSPECIFIED;
   omnibox::ModelMode active_model_ = omnibox::MODEL_MODE_UNSPECIFIED;
