@@ -36,7 +36,7 @@ OverscrollRefreshHandler::~OverscrollRefreshHandler() {
   }
 }
 
-bool OverscrollRefreshHandler::PullStart(
+OverscrollStartResult OverscrollRefreshHandler::PullStart(
     OverscrollAction type,
     std::optional<BackGestureEventSwipeEdge> initiating_edge) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);

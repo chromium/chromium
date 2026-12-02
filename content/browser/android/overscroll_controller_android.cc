@@ -214,9 +214,10 @@ void OverscrollControllerAndroid::OnOverscrolled(
     bool refresh_effect_active = refresh_effect_->IsActive();
     is_handling_sequence_ |= refresh_effect_active;
 
-    if (refresh_effect_active || refresh_effect_->IsAwaitingScrollUpdateAck()) {
-      // An active (or potentially active) refresh effect should always pre-empt
-      // the passive glow effect.
+    if (refresh_effect_active || refresh_effect_->IsAwaitingScrollUpdateAck() ||
+        refresh_effect_->IsSuppressed()) {
+      // An active, potentially active, or suppressed refresh effect should
+      // always preempt the passive glow effect.
       return;
     }
   }

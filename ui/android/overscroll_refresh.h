@@ -85,9 +85,6 @@ class UI_ANDROID_EXPORT OverscrollRefresh {
                               gfx::Vector2dF accumulated_overscroll,
                               blink::WebGestureDevice source_device);
 
-  // Disables scroll consumption if the activation shouldn't have happened.
-  void MaybeDisableScrollConsumption(const gfx::Vector2dF& scroll_delta);
-
   // Returns true if the effect has consumed the |scroll_delta|.
   bool WillHandleScrollUpdate(const gfx::Vector2dF& scroll_delta);
 
@@ -118,6 +115,12 @@ class UI_ANDROID_EXPORT OverscrollRefresh {
   // This method is made virtual for mocking.
   virtual bool IsAwaitingScrollUpdateAck() const;
 
+  // Returns true if the handler suppressed the overscroll action (and passive
+  // glow fallback) without consuming input. Persists across OnScrollEnd() so
+  // trailing overscroll acks stay suppressed until OnScrollBegin() or Reset().
+  // This method is made virtual for mocking.
+  virtual bool IsSuppressed() const;
+
   void SetTouchpadOverscrollHistoryNavigation(bool enabled);
   void SetIsGestureNavigationMode(bool is_gesture_navigation_mode);
 
@@ -127,6 +130,9 @@ class UI_ANDROID_EXPORT OverscrollRefresh {
 
  private:
   void Release(OverscrollActivationStatus status);
+
+  // Disables scroll consumption if the activation shouldn't have happened.
+  void MaybeDisableScrollConsumption(const gfx::Vector2dF& scroll_delta);
 
   // Returns velocity in the active action direction.
   float GetVelocityInActiveActionDirection(const gfx::Vector2dF& velocity);
@@ -149,6 +155,7 @@ class UI_ANDROID_EXPORT OverscrollRefresh {
 
   struct Disabled {};
   struct AwaitingScrollUpdateAck {};
+  struct Suppressed {};
   struct ActiveAction {
     OverscrollAction action = OverscrollAction::kNone;
     std::optional<BackGestureEventSwipeEdge> edge;
@@ -167,14 +174,21 @@ class UI_ANDROID_EXPORT OverscrollRefresh {
    public:
     void Reset() { state_ = Disabled{}; }
     void StartAwaitingAck() { state_ = AwaitingScrollUpdateAck{}; }
+    void SetSuppressed() {
+      CHECK(IsAwaitingAck());
+      state_ = Suppressed{};
+    }
     void SetEnabled(const ActiveAction& action) {
-      CHECK(!IsEnabled());
+      CHECK(IsAwaitingAck());
       state_ = action;
     }
 
     bool IsDisabled() const { return std::holds_alternative<Disabled>(state_); }
     bool IsAwaitingAck() const {
       return std::holds_alternative<AwaitingScrollUpdateAck>(state_);
+    }
+    bool IsSuppressed() const {
+      return std::holds_alternative<Suppressed>(state_);
     }
     bool IsEnabled() const {
       return std::holds_alternative<ActiveAction>(state_);
@@ -186,8 +200,8 @@ class UI_ANDROID_EXPORT OverscrollRefresh {
     }
 
    private:
-    std::variant<Disabled, AwaitingScrollUpdateAck, ActiveAction> state_ =
-        Disabled{};
+    std::variant<Disabled, AwaitingScrollUpdateAck, Suppressed, ActiveAction>
+        state_ = Disabled{};
   } scroll_state_;
 };
 

@@ -36,11 +36,15 @@ class OverscrollRefreshTest : public OverscrollRefreshHandler,
   }
 
   // OverscrollRefreshHandler implementation.
-  bool PullStart(
+  OverscrollStartResult PullStart(
       OverscrollAction type,
       std::optional<BackGestureEventSwipeEdge> initiating_edge) override {
     started_ = true;
-    return true;
+    return pull_start_result_;
+  }
+
+  void set_pull_start_result(OverscrollStartResult result) {
+    pull_start_result_ = result;
   }
 
   void PullUpdate(float x_delta, float y_delta) override {
@@ -116,6 +120,7 @@ class OverscrollRefreshTest : public OverscrollRefreshHandler,
   bool reset_ = false;
   OverscrollActivationStatus activation_status_ =
       OverscrollActivationStatus::kDisallowActivation;
+  OverscrollStartResult pull_start_result_ = OverscrollStartResult::kConsumed;
 };
 
 TEST_F(OverscrollRefreshTest, TriggerPullToRefreshWithTouchscreen) {
@@ -737,6 +742,84 @@ TEST_F(OverscrollRefreshTest, MultidimensionalOverscroll) {
   // Scroll ends -> cleanly releases without crashing!
   effect_.OnScrollEnd(gfx::Vector2dF());
   EXPECT_TRUE(GetAndResetPullReleased());
+}
+
+TEST_F(OverscrollRefreshTest, SuppressedPullDoesNotConsumeOrResetOnScrollEnd) {
+  set_pull_start_result(OverscrollStartResult::kSuppressed);
+
+  effect_.OnScrollBegin(kStartPos);
+  gfx::Vector2dF scroll_down(0, 10);
+  EXPECT_FALSE(effect_.WillHandleScrollUpdate(scroll_down));
+  EXPECT_TRUE(effect_.IsAwaitingScrollUpdateAck());
+
+  effect_.OnOverscrolled(cc::OverscrollBehavior(), -scroll_down,
+                         blink::WebGestureDevice::kTouchscreen);
+  EXPECT_TRUE(GetAndResetPullStarted());
+  EXPECT_TRUE(effect_.IsSuppressed());
+  EXPECT_FALSE(effect_.IsActive());
+  EXPECT_FALSE(effect_.IsAwaitingScrollUpdateAck());
+
+  // Further scroll updates and overscrolls during the same gesture are neither
+  // consumed nor re-dispatched to PullStart(), including opposite-direction
+  // overscrolls that would otherwise reset scroll consumption.
+  EXPECT_FALSE(effect_.WillHandleScrollUpdate(gfx::Vector2dF(0, 50)));
+  EXPECT_EQ(0.f, GetAndResetPullDeltaY());
+  effect_.OnOverscrolled(cc::OverscrollBehavior(), gfx::Vector2dF(0, -50),
+                         blink::WebGestureDevice::kTouchscreen);
+  EXPECT_FALSE(GetAndResetPullStarted());
+  EXPECT_TRUE(effect_.IsSuppressed());
+  effect_.OnOverscrolled(cc::OverscrollBehavior(), gfx::Vector2dF(0, 20),
+                         blink::WebGestureDevice::kTouchscreen);
+  EXPECT_FALSE(GetAndResetPullStarted());
+  EXPECT_TRUE(effect_.IsSuppressed());
+
+  // OnScrollEnd keeps the suppressed state so trailing overscroll/fling acks
+  // stay suppressed, and never calls PullRelease().
+  effect_.OnScrollEnd(gfx::Vector2dF(0, 100));
+  EXPECT_FALSE(GetAndResetPullReleased());
+  EXPECT_TRUE(effect_.IsSuppressed());
+  effect_.OnOverscrolled(cc::OverscrollBehavior(), gfx::Vector2dF(0, -20),
+                         blink::WebGestureDevice::kTouchscreen);
+  EXPECT_FALSE(GetAndResetPullStarted());
+  EXPECT_TRUE(effect_.IsSuppressed());
+
+  // Starting a new scroll clears suppression and allows pull-to-refresh.
+  set_pull_start_result(OverscrollStartResult::kConsumed);
+  effect_.OnScrollBegin(kStartPos);
+  EXPECT_FALSE(GetAndResetPullReleased());
+  EXPECT_FALSE(effect_.IsSuppressed());
+  EXPECT_TRUE(effect_.IsAwaitingScrollUpdateAck());
+  effect_.OnOverscrolled(cc::OverscrollBehavior(), -scroll_down,
+                         blink::WebGestureDevice::kTouchscreen);
+  EXPECT_TRUE(GetAndResetPullStarted());
+  EXPECT_TRUE(effect_.IsActive());
+}
+
+TEST_F(OverscrollRefreshTest, ResetClearsSuppressedState) {
+  set_pull_start_result(OverscrollStartResult::kSuppressed);
+
+  effect_.OnScrollBegin(kStartPos);
+  effect_.OnOverscrolled(cc::OverscrollBehavior(), gfx::Vector2dF(0, -10),
+                         blink::WebGestureDevice::kTouchscreen);
+  EXPECT_TRUE(effect_.IsSuppressed());
+
+  effect_.Reset();
+  EXPECT_FALSE(effect_.IsSuppressed());
+  EXPECT_TRUE(GetAndResetPullReset());
+}
+
+TEST_F(OverscrollRefreshTest, NotHandledPullResetsWithoutSuppressing) {
+  set_pull_start_result(OverscrollStartResult::kNotHandled);
+
+  effect_.OnScrollBegin(kStartPos);
+  gfx::Vector2dF scroll_down(0, 10);
+  effect_.OnOverscrolled(cc::OverscrollBehavior(), -scroll_down,
+                         blink::WebGestureDevice::kTouchscreen);
+  EXPECT_TRUE(GetAndResetPullStarted());
+  EXPECT_FALSE(GetAndResetPullReset());
+  EXPECT_FALSE(effect_.IsActive());
+  EXPECT_FALSE(effect_.IsAwaitingScrollUpdateAck());
+  EXPECT_FALSE(effect_.IsSuppressed());
 }
 
 }  // namespace ui

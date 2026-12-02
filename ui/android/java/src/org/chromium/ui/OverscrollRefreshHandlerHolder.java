@@ -54,7 +54,7 @@ final class OverscrollRefreshHandlerHolder {
     // TODO(bokan): Can we make the initiatingEdge param nullable in JNI?
     @CalledByNative
     @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
-    static boolean onPullStart(
+    static @JniType("OverscrollStartResult") @OverscrollStartResult int onPullStart(
             long nativePtr,
             @JniType("OverscrollAction") @OverscrollAction int type,
             @JniType("ui::BackGestureEventSwipeEdge") @BackGestureEventSwipeEdge int edge) {

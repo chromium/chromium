@@ -4,9 +4,8 @@
 
 package org.chromium.ui;
 
-import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
-import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -35,23 +34,34 @@ public class OverscrollRefreshHandlerHolderUnitTest {
     @Test
     public void testDispatchForwardsToRegisteredHandler() {
         when(mHandler1.start(OverscrollAction.PULL_TO_REFRESH, BackGestureEventSwipeEdge.LEFT))
-                .thenReturn(true);
+                .thenReturn(OverscrollStartResult.CONSUMED);
         when(mHandler1.start(OverscrollAction.HISTORY_NAVIGATION, BackGestureEventSwipeEdge.RIGHT))
-                .thenReturn(false);
+                .thenReturn(OverscrollStartResult.NOT_HANDLED);
+        when(mHandler1.start(
+                        OverscrollAction.PULL_FROM_BOTTOM_EDGE, BackGestureEventSwipeEdge.LEFT))
+                .thenReturn(OverscrollStartResult.SUPPRESSED);
 
         OverscrollRefreshHandlerHolder.setRef(NATIVE_PTR_1, mHandler1);
         OverscrollRefreshHandlerHolder.setRef(NATIVE_PTR_2, mHandler2);
         try {
-            assertTrue(
+            assertEquals(
+                    OverscrollStartResult.CONSUMED,
                     OverscrollRefreshHandlerHolder.onPullStart(
                             NATIVE_PTR_1,
                             OverscrollAction.PULL_TO_REFRESH,
                             BackGestureEventSwipeEdge.LEFT));
-            assertFalse(
+            assertEquals(
+                    OverscrollStartResult.NOT_HANDLED,
                     OverscrollRefreshHandlerHolder.onPullStart(
                             NATIVE_PTR_1,
                             OverscrollAction.HISTORY_NAVIGATION,
                             BackGestureEventSwipeEdge.RIGHT));
+            assertEquals(
+                    OverscrollStartResult.SUPPRESSED,
+                    OverscrollRefreshHandlerHolder.onPullStart(
+                            NATIVE_PTR_1,
+                            OverscrollAction.PULL_FROM_BOTTOM_EDGE,
+                            BackGestureEventSwipeEdge.LEFT));
             OverscrollRefreshHandlerHolder.onPullUpdate(NATIVE_PTR_1, 1.5f, -2.5f);
             OverscrollRefreshHandlerHolder.onPullRelease(
                     NATIVE_PTR_1, OverscrollActivationStatus.ALLOW_ACTIVATION);
@@ -61,6 +71,8 @@ public class OverscrollRefreshHandlerHolderUnitTest {
                     .start(OverscrollAction.PULL_TO_REFRESH, BackGestureEventSwipeEdge.LEFT);
             verify(mHandler1)
                     .start(OverscrollAction.HISTORY_NAVIGATION, BackGestureEventSwipeEdge.RIGHT);
+            verify(mHandler1)
+                    .start(OverscrollAction.PULL_FROM_BOTTOM_EDGE, BackGestureEventSwipeEdge.LEFT);
             verify(mHandler1).pull(1.5f, -2.5f);
             verify(mHandler1).release(OverscrollActivationStatus.ALLOW_ACTIVATION);
             verify(mHandler1).reset();

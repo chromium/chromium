@@ -40,6 +40,7 @@ import org.chromium.third_party.android.swiperefresh.SwipeRefreshLayout;
 import org.chromium.ui.OverscrollAction;
 import org.chromium.ui.OverscrollActivationStatus;
 import org.chromium.ui.OverscrollRefreshHandler;
+import org.chromium.ui.OverscrollStartResult;
 import org.chromium.ui.base.BackGestureEventSwipeEdge;
 import org.chromium.ui.base.WindowAndroid;
 
@@ -297,30 +298,36 @@ public class SwipeRefreshHandler extends TabWebContentsUserData
     }
 
     @Override
-    public boolean start(
+    public @OverscrollStartResult int start(
             @OverscrollAction int type, @BackGestureEventSwipeEdge int initiatingEdge) {
         mSwipeType = type;
         if (type == OverscrollAction.PULL_TO_REFRESH) {
             if (mSwipeRefreshLayout == null) initSwipeRefreshLayout(mTab.getContext());
             assumeNonNull(mSwipeRefreshLayout);
             attachSwipeRefreshLayoutIfNecessary();
-            return mSwipeRefreshLayout.start();
+            return mSwipeRefreshLayout.start()
+                    ? OverscrollStartResult.CONSUMED
+                    : OverscrollStartResult.NOT_HANDLED;
         } else if (type == OverscrollAction.HISTORY_NAVIGATION) {
             if (mNavigationCoordinator != null) {
                 mNavigationCoordinator.startGesture();
                 // Note: triggerUi returns true as long as the handler is in a valid state, i.e.
                 // even if the navigation direction doesn't have further history entries.
                 boolean navigable = mNavigationCoordinator.triggerUi(initiatingEdge);
-                return navigable;
+                return navigable
+                        ? OverscrollStartResult.CONSUMED
+                        : OverscrollStartResult.NOT_HANDLED;
             }
         } else if (type == OverscrollAction.PULL_FROM_BOTTOM_EDGE) {
             if (mBottomOverscrollHandler != null) {
-                return mBottomOverscrollHandler.start();
+                return mBottomOverscrollHandler.start()
+                        ? OverscrollStartResult.CONSUMED
+                        : OverscrollStartResult.NOT_HANDLED;
             }
         }
 
         mSwipeType = OverscrollAction.NONE;
-        return false;
+        return OverscrollStartResult.NOT_HANDLED;
     }
 
     /** Sets {@link HistoryNavigationCoordinator} object. */

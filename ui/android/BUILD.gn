@@ -209,6 +209,7 @@ java_cpp_enum("java_enums_srcjar") {
     "../gfx/overlay_transform.h",
     "accelerator_manager_android.h",
     "overscroll_refresh.h",
+    "overscroll_refresh_handler.h",
     "resources/resource_manager.h",
     "resources/system_ui_resource_type.h",
   ]

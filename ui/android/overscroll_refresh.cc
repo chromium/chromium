@@ -75,6 +75,12 @@ void OverscrollRefresh::OnScrollBegin(const gfx::PointF& pos) {
 }
 
 void OverscrollRefresh::OnScrollEnd(const gfx::Vector2dF& scroll_velocity) {
+  // Keep suppressed state across scroll end so trailing in-flight or fling
+  // overscroll acks from this gesture do not trigger passive glow; the next
+  // OnScrollBegin() or Reset() clears it.
+  if (IsSuppressed()) {
+    return;
+  }
   // Reached when a user scrolls but not overscrolls
   if (!IsActive()) {
     Release(OverscrollActivationStatus::kReset);
@@ -86,6 +92,9 @@ void OverscrollRefresh::OnScrollEnd(const gfx::Vector2dF& scroll_velocity) {
 void OverscrollRefresh::OnOverscrolled(const cc::OverscrollBehavior& behavior,
                                        gfx::Vector2dF accumulated_overscroll,
                                        blink::WebGestureDevice source_device) {
+  if (IsSuppressed()) {
+    return;
+  }
   // `accumulated_overscroll` is in the opposite direction of the scroll_deltas
   // sent to the renderer.
   MaybeDisableScrollConsumption(-accumulated_overscroll);
@@ -148,12 +157,19 @@ void OverscrollRefresh::OnOverscrolled(const cc::OverscrollBehavior& behavior,
            type == OverscrollAction::kHistoryNavigation);
 
   if (type != OverscrollAction::kNone) {
-    if (handler_->PullStart(type, overscroll_edge)) {
-      scroll_state_.SetEnabled(
-          ActiveAction{type, overscroll_edge, source_device});
-    } else {
-      scroll_state_.Reset();
+    switch (handler_->PullStart(type, overscroll_edge)) {
+      case OverscrollStartResult::kConsumed:
+        scroll_state_.SetEnabled(
+            ActiveAction{type, overscroll_edge, source_device});
+        return;
+      case OverscrollStartResult::kSuppressed:
+        scroll_state_.SetSuppressed();
+        return;
+      case OverscrollStartResult::kNotHandled:
+        scroll_state_.Reset();
+        return;
     }
+    NOTREACHED();
   }
 }
 
@@ -182,7 +198,7 @@ void OverscrollRefresh::MaybeDisableScrollConsumption(
 
 bool OverscrollRefresh::WillHandleScrollUpdate(
     const gfx::Vector2dF& scroll_delta) {
-  if (scroll_state_.IsDisabled()) {
+  if (scroll_state_.IsDisabled() || scroll_state_.IsSuppressed()) {
     return false;
   }
   if (IsAwaitingScrollUpdateAck()) {
@@ -207,6 +223,10 @@ bool OverscrollRefresh::IsActive() const {
 
 bool OverscrollRefresh::IsAwaitingScrollUpdateAck() const {
   return scroll_state_.IsAwaitingAck();
+}
+
+bool OverscrollRefresh::IsSuppressed() const {
+  return scroll_state_.IsSuppressed();
 }
 
 void OverscrollRefresh::OnFrameUpdated(float view_width,

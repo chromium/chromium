@@ -13,6 +13,25 @@
 #include "ui/android/ui_android_export.h"
 #include "ui/events/back_gesture_event.h"
 
+// Java counterpart will be generated for this enum.
+// GENERATED_JAVA_ENUM_PACKAGE: org.chromium.ui
+// Result of OverscrollRefreshHandler::PullStart().
+enum class OverscrollStartResult {
+  // Handler does not consume touch input; passive effects (such as
+  // OverscrollGlow) may handle the overscroll instead.
+  kNotHandled = 0,
+  // Handler consumes touch input via PullUpdate/PullRelease and preempts
+  // passive overscroll effects.
+  kConsumed = 1,
+  // Handler intentionally suppresses the overscroll action without consuming
+  // touch input, while still preempting passive OverscrollGlow on all edges
+  // (e.g., even if the same gesture flings into the bottom edge) until the next
+  // scroll begins or Reset() is called. After returning kSuppressed, the
+  // handler receives no PullUpdate() or PullRelease() calls, and no end signal
+  // on the next scroll begin (PullReset() is only called on explicit Reset()).
+  kSuppressed = 2,
+};
+
 namespace ui {
 
 // Must be constructed, used, and destroyed on the same sequence (the UI thread
@@ -31,9 +50,10 @@ class UI_ANDROID_EXPORT OverscrollRefreshHandler {
   virtual ~OverscrollRefreshHandler();
 
   // Signals the start of an overscrolling pull. Returns whether the handler
-  // will consume the overscroll gesture, in which case it will receive the
-  // remaining pull updates.
-  virtual bool PullStart(
+  // will consume the overscroll sequence (in which case it will receive the
+  // remaining pull updates), suppress it along with passive glow fallback, or
+  // leave it unhandled.
+  virtual OverscrollStartResult PullStart(
       OverscrollAction type,
       std::optional<BackGestureEventSwipeEdge> initiating_edge);
 

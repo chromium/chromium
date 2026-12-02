@@ -21,9 +21,11 @@ public interface OverscrollRefreshHandler {
      * @param type Type of the overscroll action.
      * @param initiatingEdge Whether the history gesture is being initiated from the LEFT or RIGHT
      *     edge of the screen. Only used with the HISTORY_NAVIGATION `type`.
-     * @return Whether the handler will consume the overscroll sequence.
+     * @return An {@link OverscrollStartResult} indicating whether the handler consumes the
+     *     sequence, suppresses it along with passive glow fallback, or leaves it unhandled.
      */
-    boolean start(@OverscrollAction int type, @BackGestureEventSwipeEdge int initiatingEdge);
+    @OverscrollStartResult
+    int start(@OverscrollAction int type, @BackGestureEventSwipeEdge int initiatingEdge);
 
     /**
      * Signals a pull update.

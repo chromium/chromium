@@ -27,7 +27,7 @@ class MockOverscrollRefreshHandlerAndroid : public ui::OverscrollRefreshHandler,
   ~MockOverscrollRefreshHandlerAndroid() override;
 
   // ui::OverscrollRefreshHandler:
-  bool PullStart(
+  OverscrollStartResult PullStart(
       OverscrollAction type,
       std::optional<ui::BackGestureEventSwipeEdge> initiating_edge) override;
   void PullUpdate(float, float) override;

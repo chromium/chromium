@@ -13,14 +13,14 @@ MockOverscrollRefreshHandlerAndroid::MockOverscrollRefreshHandlerAndroid()
 
 MockOverscrollRefreshHandlerAndroid::~MockOverscrollRefreshHandlerAndroid() {}
 
-bool MockOverscrollRefreshHandlerAndroid::PullStart(
+OverscrollStartResult MockOverscrollRefreshHandlerAndroid::PullStart(
     OverscrollAction type,
     std::optional<ui::BackGestureEventSwipeEdge> initiating_edge) {
   // The first GestureScrollUpdate starts the pull, but does not update the
   // pull. For the purpose of testing, we'll be consistent with aura
   // overscroll and consider this an update.
   OnPullUpdate();
-  return true;
+  return OverscrollStartResult::kConsumed;
 }
 
 void MockOverscrollRefreshHandlerAndroid::PullUpdate(float, float) {

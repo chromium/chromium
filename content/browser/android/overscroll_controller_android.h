@@ -108,6 +108,9 @@ class CONTENT_EXPORT OverscrollControllerAndroid
  private:
   FRIEND_TEST_ALL_PREFIXES(OverscrollControllerAndroidUnitTest,
                            ConsumedBeginDoesNotResetEnabledRefresh);
+  FRIEND_TEST_ALL_PREFIXES(
+      OverscrollControllerAndroidUnitTest,
+      SuppressedRefreshPreventsGlowAcrossScrollEndAndAllowsNextPull);
 
   bool ShouldHandleInputEvents();
   void OnGestureEvent(const blink::WebGestureEvent& event);

@@ -63,6 +63,7 @@ import org.chromium.content_public.browser.test.mock.MockWebContents;
 import org.chromium.third_party.android.swiperefresh.SwipeRefreshLayout;
 import org.chromium.ui.OverscrollAction;
 import org.chromium.ui.OverscrollActivationStatus;
+import org.chromium.ui.OverscrollStartResult;
 import org.chromium.ui.base.BackGestureEventSwipeEdge;
 import org.chromium.ui.base.WindowAndroid;
 
@@ -280,6 +281,23 @@ public class SwipeRefreshHandlerUnitTest {
     }
 
     @Test
+    public void testStart_WhenAlreadyRefreshing_ReturnsNotHandled() {
+        SwipeRefreshHandler handler =
+                SwipeRefreshHandler.from(mTab, context -> mSwipeRefreshLayout);
+        handler.initWebContents(mWebContents);
+
+        assertEquals(
+                OverscrollStartResult.CONSUMED,
+                handler.start(OverscrollAction.PULL_TO_REFRESH, BackGestureEventSwipeEdge.LEFT));
+        performPullAndRelease(handler);
+        assertTrue(mSwipeRefreshLayout.isRefreshing());
+
+        assertEquals(
+                OverscrollStartResult.NOT_HANDLED,
+                handler.start(OverscrollAction.PULL_TO_REFRESH, BackGestureEventSwipeEdge.LEFT));
+    }
+
+    @Test
     @DisabledTest(message = "crbug.com/579544393")
     @EnableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
     public void testPullToRefresh_SuppressedWhenControlsNotFullyVisible() {
@@ -290,7 +308,8 @@ public class SwipeRefreshHandlerUnitTest {
         // Suppressed when controls are fully hidden; pull/release before lazy layout creation must
         // be ignored because mSwipeType is reset to NONE.
         setTopControlsOffset(HIDDEN_TOP_CONTROLS_OFFSET);
-        assertFalse(
+        assertEquals(
+                OverscrollStartResult.SUPPRESSED,
                 handler.start(OverscrollAction.PULL_TO_REFRESH, BackGestureEventSwipeEdge.LEFT));
         performPullAndRelease(handler);
         assertNull(mSwipeRefreshLayout.getParent());
@@ -298,7 +317,8 @@ public class SwipeRefreshHandlerUnitTest {
 
         // Also suppressed when controls are only partially revealed mid-pull.
         setTopControlsOffset(PARTIAL_REVEAL_TOP_CONTROLS_OFFSET);
-        assertFalse(
+        assertEquals(
+                OverscrollStartResult.SUPPRESSED,
                 handler.start(OverscrollAction.PULL_TO_REFRESH, BackGestureEventSwipeEdge.LEFT));
         performPullAndRelease(handler);
         assertNull(mSwipeRefreshLayout.getParent());
@@ -306,7 +326,9 @@ public class SwipeRefreshHandlerUnitTest {
 
         // Once controls are fully visible, the full pull-to-refresh gesture triggers refreshing.
         setTopControlsOffset(FULL_REVEAL_TOP_CONTROLS_OFFSET);
-        assertTrue(handler.start(OverscrollAction.PULL_TO_REFRESH, BackGestureEventSwipeEdge.LEFT));
+        assertEquals(
+                OverscrollStartResult.CONSUMED,
+                handler.start(OverscrollAction.PULL_TO_REFRESH, BackGestureEventSwipeEdge.LEFT));
         assertSame(mContentView, mSwipeRefreshLayout.getParent());
         performPullAndRelease(handler);
         assertTrue(mSwipeRefreshLayout.isRefreshing());
@@ -315,7 +337,8 @@ public class SwipeRefreshHandlerUnitTest {
         handler.reset();
         assertFalse(mSwipeRefreshLayout.isRefreshing());
         setTopControlsOffset(PARTIAL_REVEAL_TOP_CONTROLS_OFFSET);
-        assertFalse(
+        assertEquals(
+                OverscrollStartResult.SUPPRESSED,
                 handler.start(OverscrollAction.PULL_TO_REFRESH, BackGestureEventSwipeEdge.LEFT));
         performPullAndRelease(handler);
         assertFalse(mSwipeRefreshLayout.isRefreshing());
@@ -335,7 +358,8 @@ public class SwipeRefreshHandlerUnitTest {
         mBrowserControlsManager.setTopControlsHeight(TOP_CONTROLS_HEIGHT, pinnedStripMinHeight);
         setTopControlsOffset(-(TOP_CONTROLS_HEIGHT - pinnedStripMinHeight));
         assertTrue(mBrowserControlsManager.areBrowserControlsAtMinHeight());
-        assertFalse(
+        assertEquals(
+                OverscrollStartResult.SUPPRESSED,
                 handler.start(OverscrollAction.PULL_TO_REFRESH, BackGestureEventSwipeEdge.LEFT));
         performPullAndRelease(handler);
         assertNull(mSwipeRefreshLayout.getParent());
@@ -346,7 +370,9 @@ public class SwipeRefreshHandlerUnitTest {
         mBrowserControlsManager.setTopControlsHeight(TOP_CONTROLS_HEIGHT, TOP_CONTROLS_HEIGHT);
         setTopControlsOffset(FULL_REVEAL_TOP_CONTROLS_OFFSET);
         assertTrue(mBrowserControlsManager.areBrowserControlsAtMinHeight());
-        assertTrue(handler.start(OverscrollAction.PULL_TO_REFRESH, BackGestureEventSwipeEdge.LEFT));
+        assertEquals(
+                OverscrollStartResult.CONSUMED,
+                handler.start(OverscrollAction.PULL_TO_REFRESH, BackGestureEventSwipeEdge.LEFT));
         performPullAndRelease(handler);
         assertTrue(mSwipeRefreshLayout.isRefreshing());
     }
@@ -398,7 +424,9 @@ public class SwipeRefreshHandlerUnitTest {
                 SwipeRefreshHandler.from(mTab, context -> mSwipeRefreshLayout);
         handler.initWebContents(mWebContents);
 
-        assertTrue(handler.start(OverscrollAction.PULL_TO_REFRESH, BackGestureEventSwipeEdge.LEFT));
+        assertEquals(
+                OverscrollStartResult.CONSUMED,
+                handler.start(OverscrollAction.PULL_TO_REFRESH, BackGestureEventSwipeEdge.LEFT));
         performPullAndRelease(handler);
         assertTrue(mSwipeRefreshLayout.isRefreshing());
     }
@@ -470,7 +498,9 @@ public class SwipeRefreshHandlerUnitTest {
         SwipeRefreshHandler handler =
                 SwipeRefreshHandler.from(mTab, context -> mSwipeRefreshLayout);
         handler.initWebContents(mWebContents);
-        assertTrue(handler.start(OverscrollAction.PULL_TO_REFRESH, BackGestureEventSwipeEdge.LEFT));
+        assertEquals(
+                OverscrollStartResult.CONSUMED,
+                handler.start(OverscrollAction.PULL_TO_REFRESH, BackGestureEventSwipeEdge.LEFT));
         performPullAndRelease(handler);
         assertTrue(mSwipeRefreshLayout.isRefreshing());
     }
