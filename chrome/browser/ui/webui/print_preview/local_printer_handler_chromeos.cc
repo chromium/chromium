@@ -95,15 +95,6 @@ base::DictValue AddProfileUsernameToJobSettings(
   return settings;
 }
 
-base::DictValue AddOAuthTokenToJobSettings(
-    base::DictValue settings,
-    base::optional_ref<const std::string> oauth_token) {
-  if (oauth_token.has_value() && !oauth_token->empty()) {
-    settings.Set(kSettingChromeOSAccessOAuthToken, *oauth_token);
-  }
-  return settings;
-}
-
 base::DictValue AddIppClientInfoToJobSettings(
     base::DictValue settings,
     std::vector<mojom::IppClientInfoPtr> client_infos) {
@@ -477,16 +468,13 @@ void LocalPrinterHandlerChromeos::GetAshJobSettings(
     return;
   }
 
-  // Start a chain of async calls, `GetUsernamePerPolicy()` -> `GetOAuthToken()`
-  // -> `GetIppClientInfo()` -> `callback()`.
-  auto get_client_info_callback = base::BindOnce(
-      &LocalPrinterHandlerChromeos::GetIppClientInfo,
-      weak_ptr_factory_.GetWeakPtr(), printer_id, std::move(callback));
-  auto get_oauth_token_callback =
-      base::BindOnce(&LocalPrinterHandlerChromeos::GetOAuthToken,
-                     weak_ptr_factory_.GetWeakPtr(), printer_id,
-                     std::move(get_client_info_callback));
-  GetUsernamePerPolicy(std::move(get_oauth_token_callback),
+  // Start a chain of async calls, `GetUsernamePerPolicy()` ->
+  // `GetIppClientInfo()` -> `callback()`.
+  auto get_client_info_callback =
+      base::BindOnce(&LocalPrinterHandlerChromeos::GetIppClientInfo,
+                     weak_ptr_factory_.GetWeakPtr(), std::move(printer_id),
+                     std::move(callback));
+  GetUsernamePerPolicy(std::move(get_client_info_callback),
                        std::move(settings));
 }
 
@@ -515,22 +503,6 @@ void LocalPrinterHandlerChromeos::GetUsernamePerPolicy(
   } else {
     std::move(add_profile_username_callback).Run(std::nullopt);
   }
-}
-
-void LocalPrinterHandlerChromeos::GetOAuthToken(
-    const std::string& printer_id,
-    AshJobSettingsCallback callback,
-    base::DictValue settings) const {
-  auto add_oauth_token_callback =
-      base::BindOnce(AddOAuthTokenToJobSettings, std::move(settings))
-          .Then(std::move(callback));
-
-  local_printer_->GetOAuthAccessToken(
-      // TODO(crbug.com/354842935): Replace by ash::AnnotatedAccountId.
-      // TODO(crbug.com/479647640): Check if we should use current user than
-      // primary user.
-      session_manager::SessionManager::Get()->GetPrimarySession()->account_id(),
-      printer_id, std::move(add_oauth_token_callback));
 }
 
 void LocalPrinterHandlerChromeos::GetIppClientInfo(

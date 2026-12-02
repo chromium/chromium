@@ -135,19 +135,11 @@ class LocalPrinterHandlerChromeos : public PrinterHandler {
   // Step 1 of the `GetAshJobSettings` chain.
   // Examines the `kPrintingSendUsernameAndFilenameEnabled` profile preference
   // to determine if the user's email can be shared. If permitted, adds the
-  // email to `settings`. Invokes `callback` to proceed to `GetOAuthToken`.
+  // email to `settings`. Invokes `callback` to proceed to `GetIppClientInfo`.
   void GetUsernamePerPolicy(AshJobSettingsCallback callback,
                             base::DictValue settings) const;
 
   // Step 2 of the `GetAshJobSettings` chain.
-  // Obtains an OAuth access token from ash::LocalPrinter to authorize the print
-  // job for the given printer. Adds the token to `settings` if available, and
-  // invokes `callback` to proceed to `GetIppClientInfo`.
-  void GetOAuthToken(const std::string& printer_id,
-                     AshJobSettingsCallback callback,
-                     base::DictValue settings) const;
-
-  // Step 3 of the `GetAshJobSettings` chain.
   // Populates client metadata (OS and device info) into `settings` using
   // `IppClientInfoCalculator` and `LocalPrinter::GetPrinter()`. Device info
   // is only added for managed printers with secure connections for affiliated

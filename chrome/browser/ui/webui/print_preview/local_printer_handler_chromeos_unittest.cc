@@ -343,25 +343,6 @@ TEST_F(LocalPrinterHandlerChromeosWithAshTest, GetEulaUrl) {
   EXPECT_EQ(1, local_printer().get_eula_url_call_count());
 }
 
-TEST_F(LocalPrinterHandlerChromeosWithAshTest, GetAshJobSettingsOAuthToken) {
-  local_printer().AddPrinter(chromeos::Printer("printer1"));
-  local_printer().SetOAuthAccessToken("printer1", "token");
-
-  base::DictValue fetched_settings;
-  local_printer_handler()->GetAshJobSettingsForTesting(
-      "printer1",
-      base::BindOnce(&RecordAshJobSettings, std::ref(fetched_settings)),
-      kInitialJobSettings.Clone());
-
-  // Test that oauth token is in job settings, together with the old settings.
-  const base::DictValue kExpectedValue = base::test::ParseJsonDict(R"({
-    "key": "value",
-    "chromeos-access-oauth-token": "token"
-  })");
-  EXPECT_EQ(fetched_settings, kExpectedValue);
-  EXPECT_EQ(1, local_printer().get_oauth_token_call_count());
-}
-
 TEST_F(LocalPrinterHandlerChromeosWithAshTest,
        GetAshJobSettingsClientInfoEmptyPrinterId) {
   base::DictValue fetched_settings;
