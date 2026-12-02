@@ -280,6 +280,14 @@ BASE_FEATURE(kEnforceGamepadPermissionsPolicy,
 BASE_FEATURE(kEnforceSameDocumentOriginInvariants,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+// Enforces same-origin validation for dedicated and shared worker main script
+// loads and redirects. This acts as a kill switch for
+// https://crbug.com/585384388.
+// TODO(crbug.com/585384388): Remove this kill switch once the checks have
+// shipped safely.
+BASE_FEATURE(kEnforceWorkerScriptSameOriginCheck,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 // Content counterpart of ExperimentalContentSecurityPolicyFeatures in
 // third_party/blink/renderer/platform/runtime_enabled_features.json5. Enables
 // experimental Content Security Policy features ('navigate-to').
