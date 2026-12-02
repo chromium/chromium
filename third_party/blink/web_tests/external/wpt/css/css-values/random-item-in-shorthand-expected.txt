@@ -1,0 +1,19 @@
+This is a testharness.js-based test.
+[FAIL] random-item(auto, ...) in a shorthand gives every longhand the same item
+  assert_in_array: value "rgb(0, 0, 0)" not in array ["rgb(1, 0, 0)", "rgb(2, 0, 0)", "rgb(3, 0, 0)", "rgb(4, 0, 0)", "rgb(5, 0, 0)", "rgb(6, 0, 0)", "rgb(7, 0, 0)", "rgb(8, 0, 0)"]
+[FAIL] random-item(property-scoped, ...) in a shorthand gives every longhand the same item
+  assert_in_array: value "rgb(0, 0, 0)" not in array ["rgb(1, 0, 0)", "rgb(2, 0, 0)", "rgb(3, 0, 0)", "rgb(4, 0, 0)", "rgb(5, 0, 0)", "rgb(6, 0, 0)", "rgb(7, 0, 0)", "rgb(8, 0, 0)"]
+[FAIL] random-item(property-index-scoped, ...) in a shorthand gives every longhand the same item
+  assert_in_array: value "rgb(0, 0, 0)" not in array ["rgb(1, 0, 0)", "rgb(2, 0, 0)", "rgb(3, 0, 0)", "rgb(4, 0, 0)", "rgb(5, 0, 0)", "rgb(6, 0, 0)", "rgb(7, 0, 0)", "rgb(8, 0, 0)"]
+[FAIL] random-item(element-scoped property-scoped, ...) in a shorthand gives every longhand the same item
+  assert_in_array: value "rgb(0, 0, 0)" not in array ["rgb(1, 0, 0)", "rgb(2, 0, 0)", "rgb(3, 0, 0)", "rgb(4, 0, 0)", "rgb(5, 0, 0)", "rgb(6, 0, 0)", "rgb(7, 0, 0)", "rgb(8, 0, 0)"]
+[FAIL] random-item(element-scoped property-index-scoped, ...) in a shorthand gives every longhand the same item
+  assert_in_array: value "rgb(0, 0, 0)" not in array ["rgb(1, 0, 0)", "rgb(2, 0, 0)", "rgb(3, 0, 0)", "rgb(4, 0, 0)", "rgb(5, 0, 0)", "rgb(6, 0, 0)", "rgb(7, 0, 0)", "rgb(8, 0, 0)"]
+[FAIL] random-item() functions in a shorthand are indexed before the shorthand is expanded
+  assert_in_array: value "0px" not in array ["1px", "2px", "3px", "4px", "5px", "6px", "7px", "8px"]
+[FAIL] random-item() in a longhand is not shared with random-item() in its shorthand
+  assert_true: padding-bottom and padding-top should not always be equal expected true got false
+[FAIL] random-item(property-scoped) in a longhand is not shared with random-item(property-scoped) in its shorthand
+  assert_true: border-bottom-color and border-top-color should not always be equal expected true got false
+Harness: the test ran to completion.
+

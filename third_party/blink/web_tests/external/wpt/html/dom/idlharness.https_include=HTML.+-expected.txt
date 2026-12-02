@@ -1,9 +1,13 @@
 This is a testharness.js-based test.
-Found 76 FAIL, 0 TIMEOUT, 0 NOTRUN.
+Found 78 FAIL, 0 TIMEOUT, 0 NOTRUN.
+[FAIL] HTMLElement interface: attribute htmlCustomElementRegistry
+  assert_true: The prototype object must have a property "htmlCustomElementRegistry" expected true got false
 [FAIL] HTMLElement interface: attribute headingOffset
   assert_own_property: expected property "headingOffset" missing
 [FAIL] HTMLElement interface: attribute headingReset
   assert_own_property: expected property "headingReset" missing
+[FAIL] HTMLElement interface: document.createElement("noscript") must inherit property "htmlCustomElementRegistry" with the proper type
+  assert_inherits: property "htmlCustomElementRegistry" not found in prototype chain
 [FAIL] HTMLBodyElement interface: attribute onpagereveal
   assert_true: The prototype object must have a property "onpagereveal" expected true got false
 [FAIL] HTMLBodyElement interface: attribute onpageswap

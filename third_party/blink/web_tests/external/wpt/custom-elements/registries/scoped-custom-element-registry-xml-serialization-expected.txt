@@ -29,5 +29,11 @@ This is a testharness.js-based test.
   assert_array_equals: expected property 1 to be true but got false (expected array [false, true] got [false, false])
 [FAIL] An XML-serialized scoped registry boundary reparses as null and can be initialized
   assert_equals: expected null but got object "[object CustomElementRegistry]"
+[FAIL] XML serialization generates the registry attribute before the other attributes
+  assert_equals: expected "<section xmlns=\\"http://www.w3.org/1999/xhtml\\" customelementregistry=\\"\\" id=\\"x\\"></section>" but got "<section xmlns=\\"http://www.w3.org/1999/xhtml\\" id=\\"x\\"></section>"
+[FAIL] XML serialization generates the registry attribute on a prefixed HTML element
+  assert_equals: expected "<h:section xmlns:h=\\"http://www.w3.org/1999/xhtml\\" customelementregistry=\\"\\"></h:section>" but got "<h:section xmlns:h=\\"http://www.w3.org/1999/xhtml\\"></h:section>"
+[FAIL] XML serialization generates the registry attribute for a scoped element in template contents
+  assert_equals: expected "<template xmlns=\\"http://www.w3.org/1999/xhtml\\"><span customelementregistry=\\"\\"></span></template>" but got "<template xmlns=\\"http://www.w3.org/1999/xhtml\\"><span></span></template>"
 Harness: the test ran to completion.
 

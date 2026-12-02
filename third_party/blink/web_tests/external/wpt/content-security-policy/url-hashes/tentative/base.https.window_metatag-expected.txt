@@ -1,0 +1,21 @@
+This is a testharness.js-based test.
+[FAIL] url hashes should allow script relative to a same-origin base URL by its URL string
+  assert_equals: expected "SCRIPT_RAN" but got "CSP_VIOLATION script-src-elem https://web-platform.test:8444/content-security-policy/url-hashes/tentative/support/child_dir/externalScript.js"
+[FAIL] url hashes should not allow script relative to a same-origin base URL by its URL relative to the document
+  assert_equals: expected "CSP_VIOLATION script-src-elem <the script being tested>" but got "SCRIPT_RAN"
+[FAIL] url hashes should not allow script relative to a same-origin base URL by its absolute URL
+  assert_equals: expected "CSP_VIOLATION script-src-elem <the script being tested>" but got "SCRIPT_RAN"
+[FAIL] url hashes should allow script relative to a base URL of a parent directory by its URL string
+  assert_equals: expected "SCRIPT_RAN" but got "CSP_VIOLATION script-src-elem https://web-platform.test:8444/content-security-policy/url-hashes/tentative/support/externalScript.js"
+[FAIL] url hashes should allow script relative to an injected cross-origin base URL without base-uri by its URL string
+  assert_equals: expected "SCRIPT_RAN" but got "CSP_VIOLATION script-src-elem https://www1.web-platform.test:8444/content-security-policy/url-hashes/tentative/support/externalScript.js"
+[FAIL] url hashes should allow script relative to the document's own cross-origin base URL allowed by base-uri by its URL string
+  assert_equals: expected "SCRIPT_RAN" but got "CSP_VIOLATION script-src-elem https://www1.web-platform.test:8444/content-security-policy/url-hashes/tentative/support/externalScript.js"
+[FAIL] url hashes should not allow script relative to a cross-origin base URL by its absolute URL
+  assert_equals: expected "CSP_VIOLATION script-src-elem <the script being tested>" but got "SCRIPT_RAN"
+[FAIL] url hashes should allow script relative to an injected same-origin base URL not blocked by base-uri 'self' by its URL string
+  assert_equals: expected "SCRIPT_RAN" but got "CSP_VIOLATION script-src-elem https://web-platform.test:8444/content-security-policy/url-hashes/tentative/support/child_dir/externalScript.js"
+[FAIL] url hashes should allow script relative to an injected base URL in a subdirectory of a base URL allowed by base-uri by its URL string
+  assert_equals: expected "SCRIPT_RAN" but got "CSP_VIOLATION script-src-elem https://web-platform.test:8444/content-security-policy/url-hashes/tentative/support/child_dir/externalScript.js"
+Harness: the test ran to completion.
+

@@ -1,0 +1,5 @@
+This is a testharness.js-based test.
+[FAIL] Releasing the pointer after moving the pressed element clears :active everywhere
+  assert_false: the old parent is not active after release expected false got true
+Harness: the test ran to completion.
+

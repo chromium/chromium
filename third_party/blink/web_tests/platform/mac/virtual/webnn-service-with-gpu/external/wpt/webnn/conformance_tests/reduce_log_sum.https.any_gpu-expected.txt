@@ -1,0 +1,29 @@
+This is a testharness.js-based test.
+[FAIL] [required] reduceLogSum float32 0D constant tensor default options
+  assert_equals: assert_array_approx_equals_ulp: test reduceLogSum float32 actual 4.167413234710693 and expected 4.167413234710693 differ in finite/infinite classification at index 0 expected true but got false
+[FAIL] [required] reduceLogSum float32 0D tensor default options
+  assert_equals: assert_array_approx_equals_ulp: test reduceLogSum float32 actual 4.167413234710693 and expected 4.167413234710693 differ in finite/infinite classification at index 0 expected true but got false
+[FAIL] [required] reduceLogSum float32 0D constant tensor empty axes
+  assert_equals: assert_array_approx_equals_ulp: test reduceLogSum float32 actual 4.167413234710693 and expected 4.167413234710693 differ in finite/infinite classification at index 0 expected true but got false
+[FAIL] [required] reduceLogSum float32 0D tensor empty axes
+  assert_equals: assert_array_approx_equals_ulp: test reduceLogSum float32 actual 4.167413234710693 and expected 4.167413234710693 differ in finite/infinite classification at index 0 expected true but got false
+[FAIL] [required] reduceLogSum float32 1D constant tensor all non-negative default options
+  assert_equals: assert_array_approx_equals_ulp: test reduceLogSum float32 actual 7.0391011238098145 and expected 7.039101600646973 differ in finite/infinite classification at index 0 expected true but got false
+[FAIL] [required] reduceLogSum float32 1D tensor all non-negative default options
+  assert_equals: assert_array_approx_equals_ulp: test reduceLogSum float32 actual 7.0391011238098145 and expected 7.039101600646973 differ in finite/infinite classification at index 0 expected true but got false
+[FAIL] [required] reduceLogSum float32 1D tensor all non-negative integers default options
+  assert_equals: assert_array_approx_equals_ulp: test reduceLogSum float32 actual 7.063047885894775 and expected 7.063048362731934 differ in finite/infinite classification at index 0 expected true but got false
+[FAIL] [required] reduceLogSum float32 2D tensor default options
+  assert_equals: assert_array_approx_equals_ulp: test reduceLogSum float32 actual 7.0391011238098145 and expected 7.039101600646973 differ in finite/infinite classification at index 0 expected true but got false
+[FAIL] [required] reduceLogSum float32 3D tensor default options
+  assert_equals: assert_array_approx_equals_ulp: test reduceLogSum float32 actual 7.0391011238098145 and expected 7.039101600646973 differ in finite/infinite classification at index 0 expected true but got false
+[FAIL] [required] reduceLogSum float32 4D tensor default options
+  assert_equals: assert_array_approx_equals_ulp: test reduceLogSum float32 actual 7.0391011238098145 and expected 7.039101600646973 differ in finite/infinite classification at index 0 expected true but got false
+[FAIL] [required] reduceLogSum float32 5D tensor default options
+  assert_equals: assert_array_approx_equals_ulp: test reduceLogSum float32 actual 7.0391011238098145 and expected 7.039101600646973 differ in finite/infinite classification at index 0 expected true but got false
+[FAIL] [required] reduceLogSum float32 3D tensor options.keepDimensions=false
+  assert_equals: assert_array_approx_equals_ulp: test reduceLogSum float32 actual 7.0391011238098145 and expected 7.039101600646973 differ in finite/infinite classification at index 0 expected true but got false
+[FAIL] [required] reduceLogSum float32 4D tensor options.keepDimensions=false
+  assert_equals: assert_array_approx_equals_ulp: test reduceLogSum float32 actual 7.0391011238098145 and expected 7.039101600646973 differ in finite/infinite classification at index 0 expected true but got false
+Harness: the test ran to completion.
+

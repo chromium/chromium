@@ -1,0 +1,11 @@
+This is a testharness.js-based test.
+[FAIL] 1 interrupted transition(s) involving currentcolor resolve correctly
+  assert_approx_equals: child component 0 expected 255 +/- 1 but got 128
+[FAIL] 2 interrupted transition(s) involving currentcolor resolve correctly
+  assert_approx_equals: child component 0 expected 127.5 +/- 1 but got 64
+[FAIL] 3 interrupted transition(s) involving currentcolor resolve correctly
+  assert_approx_equals: child component 0 expected 191.25 +/- 1 but got 32
+[FAIL] 60 interrupted transition(s) involving currentcolor resolve correctly
+  assert_approx_equals: child component 0 expected 182.1428571428571 +/- 1 but got 36
+Harness: the test ran to completion.
+

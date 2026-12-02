@@ -1,0 +1,9 @@
+This is a testharness.js-based test.
+[FAIL] A pending request in an iframe makes a request from the top page fail.
+  promise_test: Unhandled rejection with value: "error: Action set_virtual_wallet_behavior not implemented"
+[FAIL] Navigating away from the initial about:blank document lets the next request start.
+  promise_test: Unhandled rejection with value: "error: Action set_virtual_wallet_behavior not implemented"
+[FAIL] Navigating away from the initial about:blank document rejects its pending request.
+  promise_test: Unhandled rejection with value: "error: Action set_virtual_wallet_behavior not implemented"
+Harness: the test ran to completion.
+

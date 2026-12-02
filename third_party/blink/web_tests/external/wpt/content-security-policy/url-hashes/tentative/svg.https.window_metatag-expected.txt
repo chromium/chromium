@@ -1,0 +1,9 @@
+This is a testharness.js-based test.
+[FAIL] url hashes should allow SVG script by the URL string of its href attribute
+  assert_equals: expected "SCRIPT_RAN" but got "CSP_VIOLATION script-src-elem https://web-platform.test:8444/content-security-policy/url-hashes/tentative/support/externalScript.js"
+[FAIL] url hashes should allow SVG script by the URL string of its xlink:href attribute
+  assert_equals: expected "SCRIPT_RAN" but got "CSP_VIOLATION script-src-elem https://web-platform.test:8444/content-security-policy/url-hashes/tentative/support/externalScript.js"
+[FAIL] url hashes should allow SVG script with both attributes by the URL string of its href attribute
+  assert_equals: expected "SCRIPT_RAN" but got "CSP_VIOLATION script-src-elem https://web-platform.test:8444/content-security-policy/url-hashes/tentative/support/externalScript.js"
+Harness: the test ran to completion.
+

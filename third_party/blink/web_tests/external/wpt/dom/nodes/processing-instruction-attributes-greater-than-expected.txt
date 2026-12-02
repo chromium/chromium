@@ -1,0 +1,35 @@
+This is a testharness.js-based test.
+[FAIL] "name=\\"p\\" ><lol" yields no attributes (source: html-dom)
+  assert_false: expected false got true
+[FAIL] "name=\\"p\\" ><lol></oops>" yields no attributes (source: html-dom)
+  assert_false: expected false got true
+[FAIL] "name=\\"p\\" ><lol=\\"lol\\" other=\\"q\\"" yields no attributes (source: html-dom)
+  assert_false: expected false got true
+[FAIL] "name=\\"p\\">" yields no attributes (source: html-dom)
+  assert_false: expected false got true
+[FAIL] "name=\\"p\\" ><lol" yields no attributes (source: xml-dom)
+  assert_false: expected false got true
+[FAIL] "name=\\"p\\" ><lol></oops>" yields no attributes (source: xml-dom)
+  assert_false: expected false got true
+[FAIL] "name=\\"p\\" ><lol=\\"lol\\" other=\\"q\\"" yields no attributes (source: xml-dom)
+  assert_false: expected false got true
+[FAIL] "name=\\"p\\">" yields no attributes (source: xml-dom)
+  assert_false: expected false got true
+[FAIL] "name=\\"p\\" ><lol" yields no attributes (source: xml-parser)
+  assert_false: expected false got true
+[FAIL] "name=\\"p\\" ><lol></oops>" yields no attributes (source: xml-parser)
+  assert_false: expected false got true
+[FAIL] "name=\\"p\\" ><lol=\\"lol\\" other=\\"q\\"" yields no attributes (source: xml-parser)
+  assert_false: expected false got true
+[FAIL] "name=\\"p\\">" yields no attributes (source: xml-parser)
+  assert_false: expected false got true
+[FAIL] "name=\\"p\\" ><lol" yields no attributes (source: data setter)
+  assert_false: expected false got true
+[FAIL] "name=\\"p\\" ><lol></oops>" yields no attributes (source: data setter)
+  assert_false: expected false got true
+[FAIL] "name=\\"p\\" ><lol=\\"lol\\" other=\\"q\\"" yields no attributes (source: data setter)
+  assert_false: expected false got true
+[FAIL] "name=\\"p\\">" yields no attributes (source: data setter)
+  assert_false: expected false got true
+Harness: the test ran to completion.
+

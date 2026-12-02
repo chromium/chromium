@@ -1,0 +1,11 @@
+This is a testharness.js-based test.
+[FAIL] No style sheet: href="…" ><lol
+  assert_equals: sheet expected null but got object "[object CSSStyleSheet]"
+[FAIL] No style sheet: href="…" ><lol></oops>
+  assert_equals: sheet expected null but got object "[object CSSStyleSheet]"
+[FAIL] No style sheet: href="…" ><lol="lol" media="print"
+  assert_equals: sheet expected null but got object "[object CSSStyleSheet]"
+[FAIL] No style sheet: ><lol="lol" href="…"
+  assert_equals: sheet expected null but got object "[object CSSStyleSheet]"
+Harness: the test ran to completion.
+

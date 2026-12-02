@@ -1,0 +1,33 @@
+This is a testharness.js-based test.
+[FAIL] [required] reduceMean float32 0D constant tensor default options
+  assert_equals: assert_array_approx_equals_ulp: test reduceMean float32 actual 95.84498596191406 and expected 95.84498596191406 differ in finite/infinite classification at index 0 expected true but got false
+[FAIL] [required] reduceMean float32 0D tensor default options
+  assert_equals: assert_array_approx_equals_ulp: test reduceMean float32 actual 95.84498596191406 and expected 95.84498596191406 differ in finite/infinite classification at index 0 expected true but got false
+[FAIL] [required] reduceMean float32 0D constant tensor empty axes
+  assert_equals: assert_array_approx_equals_ulp: test reduceMean float32 actual 95.84498596191406 and expected 95.84498596191406 differ in finite/infinite classification at index 0 expected true but got false
+[FAIL] [required] reduceMean float32 0D tensor empty axes
+  assert_equals: assert_array_approx_equals_ulp: test reduceMean float32 actual 95.84498596191406 and expected 95.84498596191406 differ in finite/infinite classification at index 0 expected true but got false
+[FAIL] [required] reduceMean float32 1D constant tensor all positive default options
+  assert_equals: assert_array_approx_equals_ulp: test reduceMean float32 actual 40.31047439575195 and expected 40.31047439575195 differ in finite/infinite classification at index 0 expected true but got false
+[FAIL] [required] reduceMean float32 1D tensor all positive default options
+  assert_equals: assert_array_approx_equals_ulp: test reduceMean float32 actual 40.310482025146484 and expected 40.31047439575195 differ in finite/infinite classification at index 0 expected true but got false
+[FAIL] [required] reduceMean float32 1D tensor all negative default options
+  assert_equals: assert_array_approx_equals_ulp: test reduceMean float32 actual -34.743202209472656 and expected -34.74319839477539 differ in finite/infinite classification at index 0 expected true but got false
+[FAIL] [required] reduceMean float32 1D tensor all positive integers default options
+  assert_equals: assert_array_approx_equals_ulp: test reduceMean float32 actual 48.41666793823242 and expected 48.41666793823242 differ in finite/infinite classification at index 0 expected true but got false
+[FAIL] [required] reduceMean float32 1D tensor all negative integers default options
+  assert_equals: assert_array_approx_equals_ulp: test reduceMean float32 actual -47.54166793823242 and expected -47.54166793823242 differ in finite/infinite classification at index 0 expected true but got false
+[FAIL] [required] reduceMean float32 2D tensor default options
+  assert_equals: assert_array_approx_equals_ulp: test reduceMean float32 actual 40.31047439575195 and expected 40.31047439575195 differ in finite/infinite classification at index 0 expected true but got false
+[FAIL] [required] reduceMean float32 3D tensor default options
+  assert_equals: assert_array_approx_equals_ulp: test reduceMean float32 actual 40.31047821044922 and expected 40.31047439575195 differ in finite/infinite classification at index 0 expected true but got false
+[FAIL] [required] reduceMean float32 4D tensor default options
+  assert_equals: assert_array_approx_equals_ulp: test reduceMean float32 actual 40.31047439575195 and expected 40.31047439575195 differ in finite/infinite classification at index 0 expected true but got false
+[FAIL] [required] reduceMean float32 5D tensor default options
+  assert_equals: assert_array_approx_equals_ulp: test reduceMean float32 actual 40.31047439575195 and expected 40.31047439575195 differ in finite/infinite classification at index 0 expected true but got false
+[FAIL] [required] reduceMean float32 3D tensor options.keepDimensions=false
+  assert_equals: assert_array_approx_equals_ulp: test reduceMean float32 actual 40.31047821044922 and expected 40.31047439575195 differ in finite/infinite classification at index 0 expected true but got false
+[FAIL] [required] reduceMean float32 4D tensor options.keepDimensions=false
+  assert_equals: assert_array_approx_equals_ulp: test reduceMean float32 actual 40.31047439575195 and expected 40.31047439575195 differ in finite/infinite classification at index 0 expected true but got false
+Harness: the test ran to completion.
+

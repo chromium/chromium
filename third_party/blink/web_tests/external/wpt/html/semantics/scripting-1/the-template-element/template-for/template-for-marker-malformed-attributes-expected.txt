@@ -1,0 +1,5 @@
+This is a testharness.js-based test.
+[FAIL] Markers whose data doesn't match the pseudo-attribute grammar have no name
+  assert_equals: expected "d" but got "abd"
+Harness: the test ran to completion.
+

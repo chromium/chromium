@@ -1,0 +1,9 @@
+This is a testharness.js-based test.
+[FAIL] getSettings() of an ended camera track only exposes inherent properties
+  assert_in_array: backgroundBlur is not exposed once the track is ended value "backgroundBlur" not in array ["deviceId", "facingMode", "groupId"]
+[FAIL] getSettings() of an ended microphone track only exposes inherent properties
+  assert_in_array: autoGainControl is not exposed once the track is ended value "autoGainControl" not in array ["deviceId", "facingMode", "groupId"]
+[FAIL] getSettings() of an ended WebAudio track only exposes inherent properties
+  assert_in_array: channelCount is not exposed once the track is ended value "channelCount" not in array ["deviceId", "facingMode", "groupId"]
+Harness: the test ran to completion.
+

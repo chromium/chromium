@@ -1,0 +1,9 @@
+This is a testharness.js-based test.
+[FAIL] Cloning an option into selectedcontent does not clone the contents of omitted elements
+  assert_array_equals: Only the original should be constructed lengths differ, expected array [Element node <x-tracked id="in-object"></x-tracked>] length 1, got [Element node <x-tracked id="in-object"></x-tracked>, Element node <x-tracked id="in-object"></x-tracked>] length 2
+[FAIL] Cloning an option into selectedcontent does not clone the contents of omitted elements in a shadow tree
+  assert_array_equals: Only the original should be constructed lengths differ, expected array [Element node <x-tracked id="in-shadow-tree"></x-tracked>] length 1, got [Element node <x-tracked id="in-shadow-tree"></x-tracked>, Element node <x-tracked id="in-shadow-tree"></x-tracked>] length 2
+[FAIL] Selecting an option does not clone the contents of its omitted elements into selectedcontent
+  assert_array_equals: Only the original should be constructed lengths differ, expected array [Element node <x-tracked id="dynamic"></x-tracked>] length 1, got [Element node <x-tracked id="dynamic"></x-tracked>, Element node <x-tracked id="dynamic"></x-tracked>] length 2
+Harness: the test ran to completion.
+

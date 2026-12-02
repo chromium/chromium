@@ -1,0 +1,5 @@
+This is a testharness.js-based test.
+[FAIL] Mutating rel during the navigate event does not affect the download request
+  assert_equals: Referer header reflects initial rel=noreferrer expected "" but got "http://web-platform.test:8001/html/semantics/links/downloading-resources/download-referrerpolicy-navigate-event.html"
+Harness: the test ran to completion.
+

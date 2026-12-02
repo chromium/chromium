@@ -1,0 +1,7 @@
+This is a testharness.js-based test.
+[FAIL] <a download rel=noreferrer> wins over referrerpolicy
+  assert_equals: Referer header of the download request expected "" but got "http://web-platform.test:8001/html/semantics/links/downloading-resources/download-referrerpolicy.html"
+[FAIL] <area download rel=noreferrer> wins over referrerpolicy
+  assert_equals: Referer header of the download request expected "" but got "http://web-platform.test:8001/html/semantics/links/downloading-resources/download-referrerpolicy.html"
+Harness: the test ran to completion.
+

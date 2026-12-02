@@ -1,0 +1,21 @@
+This is a testharness.js-based test.
+[FAIL] url hashes should allow dedicated worker with an absolute URL string by its URL string
+  assert_equals: expected "SCRIPT_RAN" but got "CSP_VIOLATION worker-src https://web-platform.test:8444/content-security-policy/url-hashes/tentative/support/workerScript.js"
+[FAIL] url hashes should allow dedicated worker with a single-dot segment in its URL string by its URL string
+  assert_equals: expected "SCRIPT_RAN" but got "CSP_VIOLATION worker-src https://web-platform.test:8444/content-security-policy/url-hashes/tentative/support/workerScript.js"
+[FAIL] worker-src should allow dedicated worker with an absolute URL string by its URL string
+  assert_equals: expected "SCRIPT_RAN" but got "CSP_VIOLATION worker-src https://web-platform.test:8444/content-security-policy/url-hashes/tentative/support/workerScript.js"
+[FAIL] url hashes should allow shared worker with an absolute URL string by its URL string
+  assert_equals: expected "SCRIPT_RAN" but got "CSP_VIOLATION worker-src https://web-platform.test:8444/content-security-policy/url-hashes/tentative/support/workerScript.js"
+[FAIL] url hashes should allow shared worker with a single-dot segment in its URL string by its URL string
+  assert_equals: expected "SCRIPT_RAN" but got "CSP_VIOLATION worker-src https://web-platform.test:8444/content-security-policy/url-hashes/tentative/support/workerScript.js"
+[FAIL] worker-src should allow shared worker with an absolute URL string by its URL string
+  assert_equals: expected "SCRIPT_RAN" but got "CSP_VIOLATION worker-src https://web-platform.test:8444/content-security-policy/url-hashes/tentative/support/workerScript.js"
+[FAIL] url hashes should allow service worker with an absolute URL string by its URL string
+  assert_equals: expected "SCRIPT_RAN" but got "LOAD_FAILED"
+[FAIL] url hashes should allow service worker with a single-dot segment in its URL string by its URL string
+  assert_equals: expected "SCRIPT_RAN" but got "LOAD_FAILED"
+[FAIL] worker-src should allow service worker with an absolute URL string by its URL string
+  assert_equals: expected "SCRIPT_RAN" but got "LOAD_FAILED"
+Harness: the test ran to completion.
+

@@ -1,0 +1,13 @@
+This is a testharness.js-based test.
+[FAIL] formData() with Content-Type: multipart/form-data;boundary=;boundary=b
+  promise_test: Unhandled rejection with value: object "TypeError: Invalid MIME type"
+[FAIL] formData() with Content-Type: multipart/form-data;boundary= ;boundary=b
+  promise_test: Unhandled rejection with value: object "TypeError: Invalid MIME type"
+[FAIL] formData() with Content-Type: multipart/form-data;boundary=b;BOUNDARY=c
+  promise_test: Unhandled rejection with value: object "TypeError: Failed to fetch"
+[FAIL] formData() rejects Content-Type: multipart/ form-data;boundary=b
+  assert_unreached: Should have rejected: undefined Reached unreachable code
+[FAIL] formData() rejects Content-Type: application/ x-www-form-urlencoded
+  assert_unreached: Should have rejected: undefined Reached unreachable code
+Harness: the test ran to completion.
+

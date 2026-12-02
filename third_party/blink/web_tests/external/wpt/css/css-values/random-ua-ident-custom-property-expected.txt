@@ -1,0 +1,9 @@
+This is a testharness.js-based test.
+[FAIL] random() in a typed attr() in a custom property is named ua-early---a-1
+  assert_true: --b matches --a expected true got false
+[FAIL] ua---c-1 names the 1st random() in --c when its syntax has several types
+  assert_true: --d matches --c expected true got false
+[FAIL] ua-early---c-1 names the 1st random() in a typed attr() whose syntax has several types
+  assert_true: --d matches --c expected true got false
+Harness: the test ran to completion.
+

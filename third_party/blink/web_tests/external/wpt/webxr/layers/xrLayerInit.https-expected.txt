@@ -1,0 +1,5 @@
+This is a testharness.js-based test.
+[FAIL] Ensure XrWebGLBinding's create layer methods throw the appropriate errors. - webgl
+  assert_throws_dom: colorFormat for webgl2 only function "() => createLayerFn(invalid_color_format)" threw object "TypeError: Failed to execute 'createQuadLayer' on 'XRWebGLBinding': Specified colorFormat only available with WebGL 2 contexts." that is not a DOMException NotSupportedError: property "code" is equal to undefined, expected 9
+Harness: the test ran to completion.
+
