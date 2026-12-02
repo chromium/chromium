@@ -75,11 +75,6 @@ const PolicyToPreferenceMapEntry kDefaultSearchPolicyDataMap[] = {
      DefaultSearchManager::kAlternateURLs, base::Value::Type::LIST},
     {key::kDefaultSearchProviderImageURL, DefaultSearchManager::kImageURL,
      base::Value::Type::STRING},
-    {key::kDefaultSearchProviderSearchURLPostParams,
-     DefaultSearchManager::kSearchURLPostParams, base::Value::Type::STRING},
-    {key::kDefaultSearchProviderSuggestURLPostParams,
-     DefaultSearchManager::kSuggestionsURLPostParams,
-     base::Value::Type::STRING},
     {key::kDefaultSearchProviderImageURLPostParams,
      DefaultSearchManager::kImageURLPostParams, base::Value::Type::STRING},
 #if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
@@ -174,10 +169,6 @@ void DefaultSearchPolicyHandler::ApplyPolicySettings(const PolicyMap& policies,
                 DefaultSearchManager::kAlternateURLs, dict);
   SetStringInPref(policies, key::kDefaultSearchProviderImageURL,
                   DefaultSearchManager::kImageURL, dict);
-  SetStringInPref(policies, key::kDefaultSearchProviderSearchURLPostParams,
-                  DefaultSearchManager::kSearchURLPostParams, dict);
-  SetStringInPref(policies, key::kDefaultSearchProviderSuggestURLPostParams,
-                  DefaultSearchManager::kSuggestionsURLPostParams, dict);
   SetStringInPref(policies, key::kDefaultSearchProviderImageURLPostParams,
                   DefaultSearchManager::kImageURLPostParams, dict);
 #if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
@@ -188,9 +179,9 @@ void DefaultSearchPolicyHandler::ApplyPolicySettings(const PolicyMap& policies,
                   DefaultSearchManager::kKeyword, dict);
   SetStringInPref(policies, key::kDefaultSearchProviderNewTabURL,
                   DefaultSearchManager::kNewTabURL, dict);
-  size_t policyCount = 13;
+  size_t policyCount = 11;
 #else
-  size_t policyCount = 10;
+  size_t policyCount = 8;
 #endif
 
   CHECK_EQ(policyCount, std::size(kDefaultSearchPolicyDataMap));
@@ -202,6 +193,13 @@ void DefaultSearchPolicyHandler::ApplyPolicySettings(const PolicyMap& policies,
   dict.Set(DefaultSearchManager::kStarterPackId, 0);
   dict.Set(DefaultSearchManager::kSyncGUID, std::string());
   dict.Set(DefaultSearchManager::kOriginatingURL, std::string());
+  // POST is only configurable for image search, see
+  // DefaultSearchProviderImageURLPostParams.
+  // TODO(crbug.com/589637776): Clean up `kSearchURLPostParams` and
+  // `kSuggestionsURLPostParams` from the default search provider pref
+  // dictionary.
+  dict.Set(DefaultSearchManager::kSearchURLPostParams, std::string());
+  dict.Set(DefaultSearchManager::kSuggestionsURLPostParams, std::string());
   dict.Set(DefaultSearchManager::kSafeForAutoReplace, true);
   dict.Set(DefaultSearchManager::kDateCreated,
            static_cast<double>(base::Time::Now().ToInternalValue()));

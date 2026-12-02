@@ -43,9 +43,7 @@
 //ios/chrome/test/data/policy/pref_mapping/DefaultSearchProviderName.json
 //ios/chrome/test/data/policy/pref_mapping/DefaultSearchProviderNewTabURL.json
 //ios/chrome/test/data/policy/pref_mapping/DefaultSearchProviderSearchURL.json
-//ios/chrome/test/data/policy/pref_mapping/DefaultSearchProviderSearchURLPostParams.json
 //ios/chrome/test/data/policy/pref_mapping/DefaultSearchProviderSuggestURL.json
-//ios/chrome/test/data/policy/pref_mapping/DefaultSearchProviderSuggestURLPostParams.json
 //ios/chrome/test/data/policy/pref_mapping/DeletingUndecryptablePasswordsEnabled.json
 //ios/chrome/test/data/policy/pref_mapping/DeveloperToolsAvailability.json
 //ios/chrome/test/data/policy/pref_mapping/DisableSafeBrowsingProceedAnyway.json
