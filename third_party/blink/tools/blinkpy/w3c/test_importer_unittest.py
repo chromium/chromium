@@ -668,8 +668,11 @@ class TestImporterTest(LoggingTestCase):
                 NOAUTOREVERT=true
                 No-Export: true
                 Validate-Test-Flakiness: skip
-                Cq-Include-Trybots: luci.chromium.try:cq-builder-a
-                Cq-Include-Trybots: luci.chromium.try:cq-builder-b
+                Cq-Include-Trybots: luci.chromium.try:linux-blink-rel
+                Cq-Include-Trybots: luci.chromium.try:mac13.arm64-blink-rel
+                Cq-Include-Trybots: luci.chromium.try:mac14.arm64-blink-rel
+                Cq-Include-Trybots: luci.chromium.try:mac15.arm64-blink-rel
+                Cq-Include-Trybots: luci.chromium.try:mac26-arm64-blink-rel
                 """),
         )
 
@@ -708,8 +711,11 @@ class TestImporterTest(LoggingTestCase):
                 NOAUTOREVERT=true
                 No-Export: true
                 Validate-Test-Flakiness: skip
-                Cq-Include-Trybots: luci.chromium.try:cq-builder-a
-                Cq-Include-Trybots: luci.chromium.try:cq-builder-b
+                Cq-Include-Trybots: luci.chromium.try:linux-blink-rel
+                Cq-Include-Trybots: luci.chromium.try:mac13.arm64-blink-rel
+                Cq-Include-Trybots: luci.chromium.try:mac14.arm64-blink-rel
+                Cq-Include-Trybots: luci.chromium.try:mac15.arm64-blink-rel
+                Cq-Include-Trybots: luci.chromium.try:mac26-arm64-blink-rel
                 """),
             ),
         )

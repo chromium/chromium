@@ -699,14 +699,21 @@ class TestImporter:
 
         # If this starts blocking the importer unnecessarily, revert
         # https://chromium-review.googlesource.com/c/chromium/src/+/2451504
-        # Try `*-blink-rel` to make sure no breakage in webdriver tests or for
-        # any OS versions not covered in CQ.
-        for builder in self.host.builders.all_try_builder_names():
-            if (
-                self.host.builders.main_for_builder(builder)
-                == 'tryserver.blink'
-            ):
-                buf.write(f'Cq-Include-Trybots: luci.chromium.try:{builder}\n')
+        # TODO(crbug.com/546600858): Re-enable skipped `*-blink-rel` builders
+        # (macOS x64 and Windows) once they are healthy and fast enough.
+        cq_include_trybots = [
+            # For wdspec coverage (`webdriver_wpt_tests`), which is not run on
+            # `linux-rel`.
+            'linux-blink-rel',
+            # macOS arm64 builders are generally more stable than x64; Windows
+            # `*-blink-rel` builders are skipped because they are often slow.
+            'mac13.arm64-blink-rel',
+            'mac14.arm64-blink-rel',
+            'mac15.arm64-blink-rel',
+            'mac26-arm64-blink-rel',
+        ]
+        for builder in cq_include_trybots:
+            buf.write(f'Cq-Include-Trybots: luci.chromium.try:{builder}\n')
 
         return buf.getvalue()
 
