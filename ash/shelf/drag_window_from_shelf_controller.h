@@ -30,6 +30,10 @@ namespace gfx {
 class PointF;
 }  // namespace gfx
 
+namespace ui {
+class PresentationTimeRecorder;
+}  // namespace ui
+
 namespace ash {
 
 // The window drag controller that will be used when a window is dragged up by

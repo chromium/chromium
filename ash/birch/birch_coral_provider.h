@@ -23,6 +23,7 @@
 #include "base/token.h"
 #include "chromeos/ash/services/coral/public/mojom/coral_service.mojom.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
+#include "mojo/public/cpp/bindings/receiver.h"
 #include "ui/aura/window_observer.h"
 
 class PrefRegistrySimple;

@@ -52,6 +52,7 @@
 #include "ui/aura/window.h"
 #include "ui/aura/window_occlusion_tracker.h"
 #include "ui/aura/window_tree_host.h"
+#include "ui/compositor/compositor.h"
 #include "ui/compositor/layer_with_external_texture.h"
 #include "ui/compositor/test/begin_main_frame_waiter.h"
 #include "ui/display/manager/display_configurator.h"

@@ -8,7 +8,6 @@
 #include "ash/ash_export.h"
 #include "ash/wm/overview/overview_types.h"
 #include "base/time/time.h"
-#include "ui/compositor/presentation_time_recorder.h"
 
 namespace ash {
 
@@ -74,9 +73,6 @@ inline constexpr char kExitOverviewPresentationHistogram[] =
     "Ash.Overview.Exit.PresentationTime2";
 inline constexpr char kOverviewDelayedDeskBarPresentationHistogram[] =
     "Ash.Overview.DelayedDeskBar.PresentationTime";
-
-ui::PresentationTimeRecorder::BucketParams
-GetOverviewPresentationTimeBucketParams();
 
 // Returns metric name with format:
 // "Ash.Overview.Enter.PresentationTime.{OverviewStartReason}"

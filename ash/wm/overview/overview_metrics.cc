@@ -10,8 +10,6 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/strings/strcat.h"
-#include "base/time/time.h"
-#include "ui/compositor/presentation_time_recorder.h"
 #include "ui/display/screen.h"
 
 namespace ash {
@@ -25,12 +23,6 @@ void RecordOverviewStartAction(OverviewStartAction type) {
 
 void RecordOverviewEndAction(OverviewEndAction type) {
   UMA_HISTOGRAM_ENUMERATION(kOverviewEndActionHistogram, type);
-}
-
-ui::PresentationTimeRecorder::BucketParams
-GetOverviewPresentationTimeBucketParams() {
-  return ui::PresentationTimeRecorder::BucketParams(
-      base::Milliseconds(20), base::Seconds(30), 100);
 }
 
 const char* GetOverviewEnterPresentationTimeMetricName(

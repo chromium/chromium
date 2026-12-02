@@ -6,6 +6,7 @@
 #include "components/exo/shell_surface.h"
 #include "components/exo/test/exo_test_base.h"
 #include "components/exo/test/shell_surface_builder.h"
+#include "ui/compositor/compositor.h"
 #include "ui/compositor/test/test_utils.h"
 
 namespace exo {

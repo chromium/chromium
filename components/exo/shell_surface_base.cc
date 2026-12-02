@@ -57,6 +57,7 @@
 #include "ui/base/class_property.h"
 #include "ui/base/mojom/ui_base_types.mojom-shared.h"
 #include "ui/base/mojom/window_show_state.mojom.h"
+#include "ui/compositor/compositor.h"
 #include "ui/compositor/layer.h"
 #include "ui/decoration/decoration.h"
 #include "ui/decoration/shadow.h"

@@ -16,6 +16,7 @@
 #include "components/exo/surface.h"
 #include "components/exo/test/exo_test_base.h"
 #include "components/exo/test/shell_surface_builder.h"
+#include "components/viz/common/gpu/raster_context_provider.h"
 #include "components/viz/test/test_raster_interface.h"
 #include "gpu/config/gpu_feature_info.h"
 #include "testing/gmock/include/gmock/gmock.h"
