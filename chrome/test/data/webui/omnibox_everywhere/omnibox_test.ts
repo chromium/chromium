@@ -4069,7 +4069,12 @@ suite('OmniboxEverywhereAppTest', () => {
             dynamicApp.shadowRoot.querySelector('omnibox-everywhere-omnibox')!;
         assertTrue(!!searchbox);
 
-        // Demote window to enter resting state in persistent mode.
+        // Persistent mode starts expanded on cold start, and demoting shrinks
+        // to the 408px resting state (3 tiles).
+        assertFalse(dynamicApp.hasAttribute('small-loomnibox'));
+        assertEquals('5', mv.getAttribute('max-tiles'));
+
+        // Demote window enters resting state in persistent mode.
         testEverywherePage.onDemoted();
         await testEverywherePage.$.flushForTesting();
         await microtasksFinished();
@@ -4082,12 +4087,24 @@ suite('OmniboxEverywhereAppTest', () => {
         await microtasksFinished();
         assertTrue(dynamicApp.hasAttribute('small-loomnibox'));
         assertEquals('3', mv.getAttribute('max-tiles'));
+        assertTrue(window.getComputedStyle(dynamicApp)
+                       .transitionProperty.includes('width'));
+        assertEquals(
+            '220ms',
+            window.getComputedStyle(dynamicApp)
+                .getPropertyValue('--loomnibox-animation-duration')
+                .trim());
 
         searchbox.$.input.inputElement.dispatchEvent(
             new FocusEvent('focusin', {bubbles: true, composed: true}));
         await microtasksFinished();
         assertFalse(dynamicApp.hasAttribute('small-loomnibox'));
         assertEquals('5', mv.getAttribute('max-tiles'));
+        assertEquals(
+            '340ms',
+            window.getComputedStyle(dynamicApp)
+                .getPropertyValue('--loomnibox-animation-duration')
+                .trim());
 
         // A transient window blur (e.g. a native menu) keeps it expanded; only
         // demotion shrinks it back.
@@ -4099,6 +4116,107 @@ suite('OmniboxEverywhereAppTest', () => {
         await microtasksFinished();
         assertTrue(dynamicApp.hasAttribute('small-loomnibox'));
         assertEquals('3', mv.getAttribute('max-tiles'));
+      });
+
+  test(
+      'dynamicSizing fades mostVisitedContainer between 3 and 5 tiles',
+      async () => {
+        document.body.innerHTML = window.trustedTypes!.emptyHTML;
+        loadTimeData.overrideValues({
+          omniboxEverywhereMostVisitedEnabled: true,
+          dynamicSizing: true,
+          isPersistentMode: true,
+          initialFreStage: 0,
+        });
+        const mvHandler = TestMock.fromClass(MostVisitedPageHandlerRemote);
+        const {instance: mvInstance, remote: mvRemote} =
+            browserProxyFactory.createForTest(mvHandler);
+        browserProxyFactory.setInstance(mvInstance);
+        mvHandler.setResultFor(
+            'getMostVisitedExpandedState',
+            Promise.resolve({isExpanded: false}));
+
+        const dynamicApp = document.createElement('omnibox-everywhere-app');
+        document.body.appendChild(dynamicApp);
+        await microtasksFinished();
+
+        const testTiles = Array.from(
+            {length: 5}, (_, i) => ({
+                           title: `Site ${i}`,
+                           titleDirection: TextDirection.LEFT_TO_RIGHT,
+                           url: `https://site${i}.example/`,
+                           source: 0,
+                           titleSource: 0,
+                           isQueryTile: false,
+                           allowUserEdit: false,
+                           allowUserDelete: false,
+                         }));
+        mvRemote.setMostVisitedInfo({
+          customLinksEnabled: false,
+          enterpriseShortcutsEnabled: false,
+          tiles: testTiles,
+          visible: true,
+        });
+        await mvRemote.$.flushForTesting();
+        await microtasksFinished();
+
+        const mv = dynamicApp.shadowRoot.querySelector('cr-most-visited')!;
+        const mvContainer = dynamicApp.shadowRoot.querySelector<HTMLElement>(
+            '#mostVisitedContainer')!;
+        const searchbox =
+            dynamicApp.shadowRoot.querySelector('omnibox-everywhere-omnibox')!;
+        assertTrue(!!mv && !!mvContainer && !!searchbox);
+
+        testEverywherePage.onDemoted();
+        await testEverywherePage.$.flushForTesting();
+        await mv.updateComplete;
+        await microtasksFinished();
+        assertEquals('3', mv.getAttribute('max-tiles'));
+        mvContainer.getAnimations().forEach(a => a.cancel());
+
+        // Expanding triggers a fade animation on #mostVisitedContainer.
+        searchbox.$.input.inputElement.dispatchEvent(
+            new FocusEvent('focusin', {bubbles: true, composed: true}));
+        await microtasksFinished();
+        assertEquals('5', mv.getAttribute('max-tiles'));
+        const expandAnims = mvContainer.getAnimations();
+        assertEquals(1, expandAnims.length);
+        assertEquals(180, expandAnims[0]!.effect?.getComputedTiming().duration);
+        assertEquals(80, expandAnims[0]!.effect?.getComputedTiming().delay);
+        expandAnims[0]!.cancel();
+
+        // Shrinking triggers a fade animation on #mostVisitedContainer.
+        testEverywherePage.onDemoted();
+        await testEverywherePage.$.flushForTesting();
+        await microtasksFinished();
+        assertEquals('3', mv.getAttribute('max-tiles'));
+        const shrinkAnims = mvContainer.getAnimations();
+        assertEquals(1, shrinkAnims.length);
+        assertEquals(180, shrinkAnims[0]!.effect?.getComputedTiming().duration);
+        shrinkAnims[0]!.cancel();
+
+        // Reduced motion skips the MVT fade animation.
+        const origMatchMedia = window.matchMedia;
+        window.matchMedia = ((query: string) =>
+                                 ({
+                                   matches: query ===
+                                       '(prefers-reduced-motion: reduce)',
+                                   media: query,
+                                   onchange: null,
+                                   addListener: () => {},
+                                   removeListener: () => {},
+                                   addEventListener: () => {},
+                                   removeEventListener: () => {},
+                                   dispatchEvent: () => false,
+                                 }) as MediaQueryList);
+        try {
+          searchbox.$.input.inputElement.dispatchEvent(
+              new FocusEvent('focusin', {bubbles: true, composed: true}));
+          await microtasksFinished();
+          assertEquals(0, mvContainer.getAnimations().length);
+        } finally {
+          window.matchMedia = origMatchMedia;
+        }
       });
 
   test('dynamicSizing in ephemeral mode uses 5 max-tiles', async () => {
@@ -4115,9 +4233,26 @@ suite('OmniboxEverywhereAppTest', () => {
     await microtasksFinished();
 
     const mv = ephemeralApp.shadowRoot.querySelector('cr-most-visited')!;
-    assertTrue(!!mv);
+    const mvContainer = ephemeralApp.shadowRoot.querySelector<HTMLElement>(
+        '#mostVisitedContainer')!;
+    const searchbox =
+        ephemeralApp.shadowRoot.querySelector('omnibox-everywhere-omnibox')!;
+    assertTrue(!!mv && !!mvContainer && !!searchbox);
     assertFalse(ephemeralApp.hasAttribute('small-loomnibox'));
     assertEquals('5', mv.getAttribute('max-tiles'));
+
+    // Focus and demotion in ephemeral (non-persistent) mode do not trigger
+    // persistent width-transition attributes or MVT animations.
+    searchbox.$.input.inputElement.dispatchEvent(
+        new FocusEvent('focusin', {bubbles: true, composed: true}));
+    await microtasksFinished();
+    testEverywherePage.onDemoted();
+    await testEverywherePage.$.flushForTesting();
+    await microtasksFinished();
+    assertFalse(ephemeralApp.hasAttribute('small-loomnibox'));
+    assertEquals('5', mv.getAttribute('max-tiles'));
+    assertEquals(0, mvContainer.getAnimations().length);
+    assertEquals(0, mv.getAnimations().length);
   });
 
   test(
@@ -4414,21 +4549,15 @@ suite('OmniboxEverywhereAppTest', () => {
         const dynamicApp = document.createElement('omnibox-everywhere-app');
         document.body.appendChild(dynamicApp);
         await microtasksFinished();
-        assertTrue(!!dynamicApp.shadowRoot.querySelector('fre-modal'));
-        assertDeepEquals(
-            [FreStage.kIntroModal],
-            testProxy.handler.getArgs('recordFreImpression'));
-
         testEverywherePage.onDemoted();
         await testEverywherePage.$.flushForTesting();
         await microtasksFinished();
         assertTrue(dynamicApp.hasAttribute('small-loomnibox'));
-        assertFalse(dynamicApp.hasAttribute('is-active'));
         assertFalse(!!dynamicApp.shadowRoot.querySelector('fre-modal'));
+        assertEquals(1, testProxy.handler.getCallCount('recordFreImpression'));
 
         // The input can't take focus under the modal, but the hotkey still
-        // expands Loomnibox and restores the FRE modal without counting a new
-        // impression.
+        // expands Loomnibox and shows the FRE modal.
         testEverywherePage.focusInput();
         await testEverywherePage.$.flushForTesting();
         await microtasksFinished();
@@ -4437,6 +4566,23 @@ suite('OmniboxEverywhereAppTest', () => {
         assertFalse(
             dynamicApp.shadowRoot.querySelector('fre-modal')!.hasAttribute(
                 'small-loomnibox'));
+        assertDeepEquals(
+            [FreStage.kIntroModal],
+            testProxy.handler.getArgs('recordFreImpression'));
+
+        // Demoting shrinks back to resting width and hides FRE without counting
+        // a new impression on re-expand.
+        testEverywherePage.onDemoted();
+        await testEverywherePage.$.flushForTesting();
+        await microtasksFinished();
+        assertTrue(dynamicApp.hasAttribute('small-loomnibox'));
+        assertFalse(dynamicApp.hasAttribute('is-active'));
+        assertFalse(!!dynamicApp.shadowRoot.querySelector('fre-modal'));
+
+        testEverywherePage.focusInput();
+        await testEverywherePage.$.flushForTesting();
+        await microtasksFinished();
+        assertFalse(dynamicApp.hasAttribute('small-loomnibox'));
         assertEquals(1, testProxy.handler.getCallCount('recordFreImpression'));
       });
 
@@ -5469,15 +5615,12 @@ suite('OmniboxEverywhereAppTest', () => {
         const dynamicApp = document.createElement('omnibox-everywhere-app');
         document.body.appendChild(dynamicApp);
         await microtasksFinished();
-        assertTrue(!!dynamicApp.shadowRoot.querySelector('fre-modal'));
-        assertEquals(1, testProxy.handler.getCallCount('recordFreImpression'));
-
-        // Demoting shrinks to resting width and hides FRE.
         testEverywherePage.onDemoted();
         await testEverywherePage.$.flushForTesting();
         await microtasksFinished();
         assertTrue(dynamicApp.hasAttribute('small-loomnibox'));
         assertFalse(!!dynamicApp.shadowRoot.querySelector('fre-modal'));
+        assertEquals(1, testProxy.handler.getCallCount('recordFreImpression'));
 
         // Focusing the window alone (e.g. drag or non-input click) keeps the
         // compact resting width and keeps FRE hidden so it is never clipped.
@@ -5486,9 +5629,10 @@ suite('OmniboxEverywhereAppTest', () => {
         assertTrue(dynamicApp.hasAttribute('is-active'));
         assertTrue(dynamicApp.hasAttribute('small-loomnibox'));
         assertFalse(!!dynamicApp.shadowRoot.querySelector('fre-modal'));
+        assertEquals(1, testProxy.handler.getCallCount('recordFreImpression'));
 
-        // Focusing the text input expands Loomnibox and restores FRE at full
-        // width without counting a new impression.
+        // Focusing the text input expands Loomnibox and shows FRE at full
+        // width.
         const searchbox =
             dynamicApp.shadowRoot.querySelector('omnibox-everywhere-omnibox')!;
         searchbox.$.input.inputElement.dispatchEvent(
@@ -5498,6 +5642,22 @@ suite('OmniboxEverywhereAppTest', () => {
         const freModal = dynamicApp.shadowRoot.querySelector('fre-modal');
         assertTrue(!!freModal);
         assertFalse(freModal.hasAttribute('small-loomnibox'));
+        assertEquals(1, testProxy.handler.getCallCount('recordFreImpression'));
+
+        // Demoting shrinks to resting width and hides FRE; re-expanding
+        // restores FRE without counting a new impression.
+        testEverywherePage.onDemoted();
+        await testEverywherePage.$.flushForTesting();
+        await microtasksFinished();
+        assertTrue(dynamicApp.hasAttribute('small-loomnibox'));
+        assertFalse(!!dynamicApp.shadowRoot.querySelector('fre-modal'));
+
+        window.dispatchEvent(new Event('focus'));
+        searchbox.$.input.inputElement.dispatchEvent(
+            new FocusEvent('focusin', {bubbles: true, composed: true}));
+        await microtasksFinished();
+        assertFalse(dynamicApp.hasAttribute('small-loomnibox'));
+        assertTrue(!!dynamicApp.shadowRoot.querySelector('fre-modal'));
         assertEquals(1, testProxy.handler.getCallCount('recordFreImpression'));
       });
 
