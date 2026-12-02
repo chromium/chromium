@@ -76,6 +76,7 @@
 <translation id="1820835682567584003">Chromium се обидува да <ph name="AUTHENTICATION_PURPOSE" /></translation>
 <translation id="1828328511398219809">Корисникот <ph name="EXISTING_USER" /> веќе е најавен. За да прелистувате одделно, најавете се на Chromium во вашиот профил како <ph name="USER_EMAIL_ADDRESS" />. Ќе ги добиете и вашите екстензии, а и друго од <ph name="DEVICE" />.</translation>
 <translation id="183031085822326697">Следниот пат кога ќе го отворите Chromium на вашиот <ph name="DEVICE_TYPE" />, ќе видите барање да ја користите Google Password Manager.</translation>
+<translation id="1833464938462854539">За да може секогаш да се враќате на сајтовите што сте ги обележале, скенирајте го QR-кодот со камерата на телефонот за да се најавите на Chromium.</translation>
 <translation id="1838374766361614909">Исчисти го пребарувањето</translation>
 <translation id="18552579716432081">За да ги избришете податоците од прелистување само од овој уред, а притоа да ги задржите во сметката на Google, <ph name="BEGIN_LINK" />одјавете се од Chromium<ph name="END_LINK" />.</translation>
 <translation id="1857749206890802997">Преземете го Chromium на телефонот за да отворате или да создавате нови групи картички во движење.</translation>
@@ -143,6 +144,7 @@
 <translation id="2425157128016763890">Кликнете го копчето „Резимирај“ за да го споделите документов со Gemini во Chromium со цел да добиете брз преглед и да поставувате дополнителни прашања</translation>
 <translation id="2440750600860946460">Со <ph name="BEGIN_LINK" />алатките од Chromium<ph name="END_LINK" />, може да прелистувате безбедно и да ја контролирате ситуацијата</translation>
 <translation id="2449487342837813167">Корисникот <ph name="EXISTING_USER" /> веќе е најавен. За да прелистувате одделно, најавете се на Chromium во вашиот профил како <ph name="USER_EMAIL_ADDRESS" />. Ќе ги добиете и вашите лозинки и друго на сите ваши уреди.</translation>
+<translation id="2450352156071813659">За да ги користите зачуваните лозинки на уредите, скенирајте го QR-кодот со камерата на телефонот за да се најавите на Chromium.</translation>
 <translation id="2451727308784734061">Користете ја вашата кратенка за да го отворите Password Manager брзо. Кратенката може да ја преместите на почетниот екран или „Стартерот на апликации“ на вашиот компјутер.</translation>
 <translation id="2478295928299953161">Chromium ќе се затвори наскоро</translation>
 <translation id="2483889755041906834">Во Chromium</translation>

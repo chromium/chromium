@@ -2,6 +2,7 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="sq">
 <translation id="1001534784610492198">Arkivi i instaluesit është i dëmtuar ose i pavlefshëm. Shkarko përsëri Google Chrome.</translation>
+<translation id="1003032879891166432">Për të përdorur fjalëkalimet e ruajtura nëpër pajisje, skano kodin QR me kamerën e telefonit për t'u identifikuar në Chrome.</translation>
 <translation id="1006034097353797313">Vazhdo aty ku e ke lënë: Chrome i restauron skedat e tua sa herë që e rinis. Për ta çaktivizuar këtë, shko te</translation>
 <translation id="1018937009655463387">Për të ndarë dritaren tënde, lejo regjistrimin e ekranit për Chrome te "Cilësimet e sistemit".</translation>
 <translation id="1026101648481255140">Rifillo instalimin</translation>
@@ -492,6 +493,7 @@ Google Chrome nuk është në gjendje të rikuperojë cilësimet e tua.</transla
 <translation id="5947104538377036631">Shkurtorja e Chrome</translation>
 <translation id="5960071705175224773">Cilësimet e tua u ndryshuan nga një aplikacion i panjohur</translation>
 <translation id="5980111191913430208">Shtesat, aplikacionet dhe temat nga burime të panjohura mund ta dëmtojnë pajisjen tënde. Chrome rekomandon që t'i instalosh ato vetëm nga "<ph name="IDS_EXTENSION_WEB_STORE_TITLE" />"</translation>
+<translation id="5985355560468572884">Për t'u kthyer gjithmonë te sajtet që ke shënuar si faqeshënues, skano kodin QR me kamerën e telefonit për t'u identifikuar në Chrome.</translation>
 <translation id="6004427865367382148">{COUNT,plural, =1{Administratori yt kërkon që të nisësh sërish Chrome për të zbatuar këtë përditësim. Është hapur një "Dritare e izoluar" ose "E fshehtë". Ajo nuk do të rihapet pasi ta nisësh sërish.}other{Administratori yt kërkon që të nisësh sërish Chrome për të zbatuar këtë përditësim. Janë hapur # "Dritare të izoluara" dhe "Të fshehta" nëpër profile. Ato nuk do të rihapen pasi ta nisësh sërish.}}</translation>
 <translation id="6009821354356307391">Kërko një përgjigje vijuese</translation>
 <translation id="6014316319780893079">Me <ph name="BEGIN_LINK" />veglat nga Chrome<ph name="END_LINK" />, mund të shfletosh në mënyrë të sigurt dhe të qëndrosh në kontroll</translation>
