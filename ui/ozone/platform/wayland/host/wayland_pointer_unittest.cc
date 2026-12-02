@@ -35,7 +35,9 @@
 
 using ::testing::_;
 using ::testing::AllOf;
+using ::testing::DoAll;
 using ::testing::Ge;
+using ::testing::InSequence;
 using ::testing::Le;
 using ::testing::Mock;
 using ::testing::Ne;
@@ -495,6 +497,7 @@ TEST_F(WaylandPointerTest, AxisLegacyFlagDisabled) {
 
 TEST_F(WaylandPointerTest, SetBitmap) {
   SendEnter();
+  wl_resource* surface_resource = nullptr;
 
   PostToServerAndWait([](wl::TestWaylandServerThread* server) {
     auto* const pointer = server->seat()->pointer();
@@ -510,10 +513,11 @@ TEST_F(WaylandPointerTest, SetBitmap) {
     Mock::VerifyAndClearExpectations(pointer);
   });
 
-  PostToServerAndWait([](wl::TestWaylandServerThread* server) {
+  PostToServerAndWait([&surface_resource](wl::TestWaylandServerThread* server) {
     auto* const pointer = server->seat()->pointer();
 
-    EXPECT_CALL(*pointer, SetCursor(Ne(nullptr), 5, 8));
+    EXPECT_CALL(*pointer, SetCursor(Ne(nullptr), 5, 8))
+        .WillOnce(SaveArg<0>(&surface_resource));
   });
 
   SkBitmap dummy_cursor;
@@ -525,6 +529,30 @@ TEST_F(WaylandPointerTest, SetBitmap) {
     auto* const pointer = server->seat()->pointer();
 
     Mock::VerifyAndClearExpectations(pointer);
+  });
+  ASSERT_TRUE(surface_resource);
+
+  // A hotspot change must be applied atomically with the new buffer: the
+  // hotspot passed to set_cursor stays the same and the buffer offset moves it.
+  // The new hotspot is then also set directly for compositors that ignore the
+  // offset.
+  PostToServerAndWait([surface_resource](wl::TestWaylandServerThread* server) {
+    auto* const pointer = server->seat()->pointer();
+    auto* const surface = wl::MockSurface::FromResource(surface_resource);
+
+    InSequence s;
+    EXPECT_CALL(*surface, Attach(Ne(nullptr), 3, 5));
+    EXPECT_CALL(*pointer, SetCursor(surface_resource, 5, 8));
+    EXPECT_CALL(*surface, Commit());
+    EXPECT_CALL(*pointer, SetCursor(surface_resource, 2, 3));
+  });
+
+  connection_->SetCursorBitmap({dummy_cursor}, gfx::Point(2, 3), 1.0);
+
+  PostToServerAndWait([surface_resource](wl::TestWaylandServerThread* server) {
+    Mock::VerifyAndClearExpectations(server->seat()->pointer());
+    Mock::VerifyAndClearExpectations(
+        wl::MockSurface::FromResource(surface_resource));
   });
 
   SendLeave();
@@ -554,18 +582,16 @@ TEST_F(WaylandPointerTest, SetBitmapAndScaleOnPointerFocus) {
 
     // Set a cursor.
     wl_resource* surface_resource = nullptr;
+    int32_t hotspot_x = 0;
+    int32_t hotspot_y = 0;
 
-    PostToServerAndWait([&surface_resource,
-                         hotspot_dip](wl::TestWaylandServerThread* server) {
+    PostToServerAndWait([&](wl::TestWaylandServerThread* server) {
       auto* const pointer = server->seat()->pointer();
 
-      // Allow up to 1 DIP of precision loss.
-      EXPECT_CALL(
-          *pointer,
-          SetCursor(Ne(nullptr),
-                    AllOf(Ge(hotspot_dip.x() - 1), Le(hotspot_dip.x() + 1)),
-                    AllOf(Ge(hotspot_dip.y() - 1), Le(hotspot_dip.y() + 1))))
-          .WillOnce(SaveArg<0>(&surface_resource));
+      EXPECT_CALL(*pointer, SetCursor(Ne(nullptr), _, _))
+          .WillRepeatedly(DoAll(SaveArg<0>(&surface_resource),
+                                SaveArg<1>(&hotspot_x),
+                                SaveArg<2>(&hotspot_y)));
     });
 
     window_->SetCursor(cursor);
@@ -581,13 +607,17 @@ TEST_F(WaylandPointerTest, SetBitmapAndScaleOnPointerFocus) {
 
     ASSERT_TRUE(surface_resource);
 
-    PostToServerAndWait([surface_resource, scale,
-                         hotspot_dip](wl::TestWaylandServerThread* server) {
+    PostToServerAndWait([&](wl::TestWaylandServerThread* server) {
       auto* const pointer = server->seat()->pointer();
 
       auto* mock_pointer_surface =
           wl::MockSurface::FromResource(surface_resource);
       EXPECT_EQ(mock_pointer_surface->buffer_scale(), std::ceil(scale - 0.2f));
+
+      // The last set_cursor has the new hotspot.  Allow up to 1 DIP of
+      // precision loss.
+      EXPECT_NEAR(hotspot_x, hotspot_dip.x(), 1);
+      EXPECT_NEAR(hotspot_y, hotspot_dip.y(), 1);
 
       // Update the focus.
       EXPECT_CALL(

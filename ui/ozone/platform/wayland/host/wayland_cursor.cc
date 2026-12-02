@@ -112,6 +112,7 @@ void WaylandCursor::HideCursor() {
 
   wl_surface_attach(pointer_surface_.get(), nullptr, 0, 0);
   wl_surface_commit(pointer_surface_.get());
+  hotspot_dip_.reset();
 
   connection_->Flush();
 
@@ -165,9 +166,22 @@ void WaylandCursor::AttachAndCommit(wl_buffer* buffer,
     return;
   }
 
+  // set_cursor updates the hotspot immediately, but the buffer only on commit,
+  // so passing the new hotspot could show the old buffer with the new hotspot
+  // for a frame.  Instead, keep the current hotspot and move it with the
+  // buffer offset, which is applied atomically with the new buffer on commit.
+  const gfx::Point new_hotspot(hotspot_x_dip, hotspot_y_dip);
+  const gfx::Point hotspot = hotspot_dip_.value_or(new_hotspot);
+  const int32_t dx = hotspot.x() - new_hotspot.x();
+  const int32_t dy = hotspot.y() - new_hotspot.y();
   wl_surface_damage(pointer_surface_.get(), 0, 0, buffer_width, buffer_height);
-  // Note: should the offset be non-zero, use wl_surface_offset() to set it.
-  wl_surface_attach(pointer_surface_.get(), buffer, 0, 0);
+  if (wl::get_version_of_object(pointer_surface_.get()) <
+      WL_SURFACE_OFFSET_SINCE_VERSION) {
+    wl_surface_attach(pointer_surface_.get(), buffer, dx, dy);
+  } else {
+    wl_surface_attach(pointer_surface_.get(), buffer, 0, 0);
+    wl_surface_offset(pointer_surface_.get(), dx, dy);
+  }
   // Set cursor before commit to ensure a role is set on the surface, so that
   // the compositor can exclude this surface from being checked that its buffer
   // size is divisible by the buffer scale.
@@ -179,9 +193,17 @@ void WaylandCursor::AttachAndCommit(wl_buffer* buffer,
   // Gnome in particular made a change which expects a role to be set, or it
   // will throw a protocol error when the size is not divisible by the scale:
   // https://gitlab.gnome.org/GNOME/mutter/-/commit/98c8c03729fd3fe72980d55fc3dccd8a0e9702e9
-  device_->SetCursorSurface(*serial, pointer_surface_.get(), hotspot_x_dip,
-                            hotspot_y_dip);
+  device_->SetCursorSurface(*serial, pointer_surface_.get(), hotspot.x(),
+                            hotspot.y());
   wl_surface_commit(pointer_surface_.get());
+  // Some compositors (e.g. Hyprland) ignore the buffer offset for cursors, so
+  // also set the new hotspot directly.  This is a no-op on compositors that
+  // already applied the offset.
+  if (hotspot != new_hotspot) {
+    device_->SetCursorSurface(*serial, pointer_surface_.get(), new_hotspot.x(),
+                              new_hotspot.y());
+  }
+  hotspot_dip_ = new_hotspot;
 
   connection_->Flush();
 }
