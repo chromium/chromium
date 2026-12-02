@@ -37,9 +37,7 @@ import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.multiwindow.MultiWindowTestHelper;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabGroupMetadata;
-import org.chromium.chrome.browser.tabmodel.TabGroupMetadataExtractor;
 import org.chromium.chrome.browser.tabmodel.TabModel;
-import org.chromium.chrome.browser.tabmodel.TabModelUtils;
 import org.chromium.chrome.browser.tabstrip.StripVisibilityState;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.tabmodel.TabGroupCreatedCondition;
@@ -1126,39 +1124,6 @@ public class TabGroupDragDropTest extends TabStripDragDropTestBase {
                 .waitForAnd(groupCreated)
                 .reach(mTabStrip.settled());
         return groupCreated.getFromPast();
-    }
-
-    private List<Integer> startSimulatedDragForGroup(
-            ChromeTabbedActivity sourceActivity, int tabIndexInGroup) {
-        return ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    TabModel sourceModel = sourceActivity.getCurrentTabModel();
-                    Tab groupedTab = sourceModel.getTabAt(tabIndexInGroup);
-                    TabGroupId groupId = groupedTab.getTabGroupId();
-                    int sourceInstanceId =
-                            sourceActivity
-                                    .getMultiInstanceMangerForTesting()
-                                    .getCurrentInstanceId();
-                    List<Tab> groupTabs = sourceModel.getTabsInGroup(groupId);
-                    TabGroupMetadata metadata =
-                            TabGroupMetadataExtractor.extractTabGroupMetadata(
-                                    sourceModel,
-                                    groupTabs,
-                                    sourceInstanceId,
-                                    TabModelUtils.getCurrentTabId(sourceModel));
-                    ChromeDropDataAndroid dropData =
-                            new ChromeTabGroupDropDataAndroid.Builder()
-                                    .withTabs(groupTabs)
-                                    .withTabGroupMetadata(metadata)
-                                    .build();
-                    startSimulatedDrag(sourceActivity, dropData);
-
-                    List<Integer> tabIds = new ArrayList<>();
-                    for (Tab tab : groupTabs) {
-                        tabIds.add(tab.getId());
-                    }
-                    return tabIds;
-                });
     }
 
     private float getDropXPxForGroupTitle(ChromeTabbedActivity destActivity, TabGroupId groupId) {

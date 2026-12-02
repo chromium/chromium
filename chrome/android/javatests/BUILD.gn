@@ -714,6 +714,7 @@ android_library("chrome_test_java_org.chromium.chrome.browser.compositor") {
     "src/org/chromium/chrome/browser/compositor/overlays/strip/TabStripRenderTest.java",
     "src/org/chromium/chrome/browser/compositor/overlays/strip/TabStripTest.java",
     "src/org/chromium/chrome/browser/compositor/overlays/strip/TabStripTestUtils.java",
+    "src/org/chromium/chrome/browser/compositor/overlays/strip/TabStripToContentDragDropTest.java",
   ]
 
   deps = [

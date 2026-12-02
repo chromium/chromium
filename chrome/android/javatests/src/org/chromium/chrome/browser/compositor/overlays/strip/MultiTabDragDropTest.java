@@ -44,7 +44,6 @@ import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.base.LocalizationUtils;
 import org.chromium.ui.base.MimeTypeUtils;
 
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
@@ -1219,35 +1218,6 @@ public class MultiTabDragDropTest extends TabStripDragDropTestBase {
                     assertFalse(
                             "Unpinned tab should remain unpinned in destination window",
                             destModel.getTabById(unpinnedTabId).getIsPinned());
-                });
-    }
-
-    private List<Integer> startSimulatedDragForTabs(
-            ChromeTabbedActivity sourceActivity,
-            List<Integer> tabIndicesToDrag,
-            int primaryTabIndex) {
-        return ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    TabModel sourceModel = sourceActivity.getCurrentTabModel();
-                    List<Tab> tabsToDrag = new ArrayList<>();
-                    List<Integer> draggedTabIds = new ArrayList<>();
-                    // Multi-tab reparenting inserts each tab at the same start index, which
-                    // reverses their final order in the destination window. Reverse the list
-                    // so tabs land in their original sequence.
-                    for (int i = tabIndicesToDrag.size() - 1; i >= 0; i--) {
-                        tabsToDrag.add(sourceModel.getTabAt(tabIndicesToDrag.get(i)));
-                    }
-                    for (int index : tabIndicesToDrag) {
-                        draggedTabIds.add(sourceModel.getTabAt(index).getId());
-                    }
-                    Tab primaryTab = sourceModel.getTabAt(primaryTabIndex);
-                    ChromeDropDataAndroid dropData =
-                            new ChromeMultiTabDropDataAndroid.Builder()
-                                    .withTabs(tabsToDrag)
-                                    .withPrimaryTab(primaryTab)
-                                    .build();
-                    startSimulatedDrag(sourceActivity, dropData);
-                    return draggedTabIds;
                 });
     }
 

@@ -28,9 +28,16 @@ import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.compositor.overlays.strip.reorder.TabStripDragHandler;
 import org.chromium.chrome.browser.dragdrop.ChromeDropDataAndroid;
+import org.chromium.chrome.browser.dragdrop.ChromeMultiTabDropDataAndroid;
+import org.chromium.chrome.browser.dragdrop.ChromeTabDropDataAndroid;
+import org.chromium.chrome.browser.dragdrop.ChromeTabGroupDropDataAndroid;
 import org.chromium.chrome.browser.multiwindow.MultiWindowTestHelper;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
+import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tabmodel.TabGroupMetadata;
+import org.chromium.chrome.browser.tabmodel.TabGroupMetadataExtractor;
 import org.chromium.chrome.browser.tabmodel.TabModel;
+import org.chromium.chrome.browser.tabmodel.TabModelUtils;
 import org.chromium.chrome.browser.tasks.tab_management.TabDragHandlerBase;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
@@ -39,6 +46,7 @@ import org.chromium.chrome.test.transit.page.CtaPageStation;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.transit.tab_strip.TabStripFacility;
 import org.chromium.chrome.test.transit.tabmodel.TabsPinnedStatusCondition;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.dragdrop.DragDropGlobalState;
 
@@ -171,6 +179,83 @@ public abstract class TabStripDragDropTestBase {
         getTabStripDragHandler(sourceActivity)
                 .setDragSourceViewForTesting(sourceActivity.findViewById(R.id.control_container));
         assertTrue("DragDropGlobalState should have value", DragDropGlobalState.hasValue());
+    }
+
+    protected int startSimulatedDragForTab(ChromeTabbedActivity sourceActivity, int tabIndex) {
+        return ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    TabModel sourceModel = sourceActivity.getCurrentTabModel();
+                    Tab tab = sourceModel.getTabAt(tabIndex);
+                    startSimulatedDrag(
+                            sourceActivity,
+                            new ChromeTabDropDataAndroid.Builder()
+                                    .withTab(tab)
+                                    .withTabInGroup(sourceModel.isTabInTabGroup(tab))
+                                    .build());
+                    return tab.getId();
+                });
+    }
+
+    protected List<Integer> startSimulatedDragForGroup(
+            ChromeTabbedActivity sourceActivity, int tabIndexInGroup) {
+        return ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    TabModel sourceModel = sourceActivity.getCurrentTabModel();
+                    Tab groupedTab = sourceModel.getTabAt(tabIndexInGroup);
+                    TabGroupId groupId = groupedTab.getTabGroupId();
+                    int sourceInstanceId =
+                            sourceActivity
+                                    .getMultiInstanceMangerForTesting()
+                                    .getCurrentInstanceId();
+                    List<Tab> groupTabs = sourceModel.getTabsInGroup(groupId);
+                    TabGroupMetadata metadata =
+                            TabGroupMetadataExtractor.extractTabGroupMetadata(
+                                    sourceModel,
+                                    groupTabs,
+                                    sourceInstanceId,
+                                    TabModelUtils.getCurrentTabId(sourceModel));
+                    ChromeDropDataAndroid dropData =
+                            new ChromeTabGroupDropDataAndroid.Builder()
+                                    .withTabs(groupTabs)
+                                    .withTabGroupMetadata(metadata)
+                                    .build();
+                    startSimulatedDrag(sourceActivity, dropData);
+
+                    List<Integer> tabIds = new ArrayList<>();
+                    for (Tab tab : groupTabs) {
+                        tabIds.add(tab.getId());
+                    }
+                    return tabIds;
+                });
+    }
+
+    protected List<Integer> startSimulatedDragForTabs(
+            ChromeTabbedActivity sourceActivity,
+            List<Integer> tabIndicesToDrag,
+            int primaryTabIndex) {
+        return ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    TabModel sourceModel = sourceActivity.getCurrentTabModel();
+                    List<Tab> tabsToDrag = new ArrayList<>();
+                    List<Integer> draggedTabIds = new ArrayList<>();
+                    // Multi-tab reparenting inserts each tab at the same start index, which
+                    // reverses their final order in the destination window. Reverse the list
+                    // so tabs land in their original sequence.
+                    for (int i = tabIndicesToDrag.size() - 1; i >= 0; i--) {
+                        tabsToDrag.add(sourceModel.getTabAt(tabIndicesToDrag.get(i)));
+                    }
+                    for (int index : tabIndicesToDrag) {
+                        draggedTabIds.add(sourceModel.getTabAt(index).getId());
+                    }
+                    Tab primaryTab = sourceModel.getTabAt(primaryTabIndex);
+                    ChromeDropDataAndroid dropData =
+                            new ChromeMultiTabDropDataAndroid.Builder()
+                                    .withTabs(tabsToDrag)
+                                    .withPrimaryTab(primaryTab)
+                                    .build();
+                    startSimulatedDrag(sourceActivity, dropData);
+                    return draggedTabIds;
+                });
     }
 
     protected TabStripDragHandler getTabStripDragHandler(ChromeTabbedActivity activity) {

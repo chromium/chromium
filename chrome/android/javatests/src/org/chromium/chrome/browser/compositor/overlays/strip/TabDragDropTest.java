@@ -970,17 +970,6 @@ public class TabDragDropTest extends TabStripDragDropTestBase {
                 });
     }
 
-    private int startSimulatedDragForTab(ChromeTabbedActivity sourceActivity, int tabIndex) {
-        return ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    Tab tab = sourceActivity.getCurrentTabModel().getTabAt(tabIndex);
-                    startSimulatedDrag(
-                            sourceActivity,
-                            new ChromeTabDropDataAndroid.Builder().withTab(tab).build());
-                    return tab.getId();
-                });
-    }
-
     private Tab verifyTabDroppedAtIndex(
             ChromeTabbedActivity sourceActivity,
             ChromeTabbedActivity destActivity,
