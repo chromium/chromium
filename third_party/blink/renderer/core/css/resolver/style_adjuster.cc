@@ -1401,6 +1401,7 @@ void StyleAdjuster::AdjustComputedStyle(StyleResolverState& state,
     builder.SetHasLayoutContainmentForOverscrollContainer(
         !is_root_scrolled_body);
   } else {
+    builder.SetIsInOverscrollContainer(parent_style.IsInOverscrollContainer());
     builder.SetHasLayoutContainmentForOverscrollContainer(false);
   }
 

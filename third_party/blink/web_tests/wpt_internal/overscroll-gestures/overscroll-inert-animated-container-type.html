@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<title>Overscroll Gestures: Animating overscroll-container-type to none clears content inertness</title>
+<link rel="help" href="https://open-ui.org/components/overscroll-actions.explainer/">
+<link rel="help" href="https://issues.chromium.org/issues/591709658">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  @keyframes make-none {
+    from, to { overscroll-container-type: none; }
+  }
+  .container {
+    width: 200px;
+    height: 200px;
+    overflow: auto;
+  }
+  .area {
+    width: 100px;
+    height: 100px;
+    right: 100%;
+  }
+</style>
+
+<button id="outsideBtn">Outside</button>
+
+<div id="c1" class="container" overscrollcontainer>
+  <div id="a1" class="area" overscrollarea></div>
+  <div id="content1"><button id="btn1">Content 1</button></div>
+</div>
+<button id="inv1" command="toggle-overscroll" commandfor="a1">Toggle 1</button>
+
+<script>
+  test(() => {
+    document.body.offsetTop;
+    inv1.click();
+    document.body.offsetTop;
+    assert_true(a1.matches(':overscroll-open'), 'Area is open');
+
+    outsideBtn.focus();
+    btn1.focus();
+    assert_equals(document.activeElement, outsideBtn, 'Content is inert while area is open');
+
+    c1.style.animation = 'make-none 1000s';
+    assert_equals(getComputedStyle(c1).overscrollContainerType, 'none');
+    outsideBtn.focus();
+    btn1.focus();
+    assert_equals(document.activeElement, btn1,
+                  'Content is not inert after CSS animation sets overscroll-container-type: none');
+  }, 'CSS animation to overscroll-container-type: none clears content inertness');
+</script>
