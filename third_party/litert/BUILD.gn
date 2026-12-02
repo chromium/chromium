@@ -750,8 +750,8 @@ if (build_with_chromium && build_litert_with_ml_drift) {
         "//third_party/eigen3:eigen_includes",
         "//third_party/gemmlowp:gemmlowp_include",
         "//third_party/ml_drift:ml_drift_config",
-        ":litert_config",
         ":tflite_config",
+        ":litert_config",
         ":warnings_config",
       ]
 
