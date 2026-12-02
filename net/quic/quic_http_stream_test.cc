@@ -85,7 +85,10 @@
 #include "net/third_party/quiche/src/quiche/quic/core/crypto/crypto_protocol.h"
 #include "net/third_party/quiche/src/quiche/quic/core/crypto/quic_decrypter.h"
 #include "net/third_party/quiche/src/quiche/quic/core/crypto/quic_encrypter.h"
+#include "net/third_party/quiche/src/quiche/quic/core/http/http_encoder.h"
+#include "net/third_party/quiche/src/quiche/quic/core/http/http_frames.h"
 #include "net/third_party/quiche/src/quiche/quic/core/quic_connection.h"
+#include "net/third_party/quiche/src/quiche/quic/core/quic_stream_priority.h"
 #include "net/third_party/quiche/src/quiche/quic/core/quic_utils.h"
 #include "net/third_party/quiche/src/quiche/quic/core/quic_write_blocked_list.h"
 #include "net/third_party/quiche/src/quiche/quic/core/tls_client_handshaker.h"
@@ -120,11 +123,15 @@ const uint16_t kDefaultServerPort = 443;
 
 struct TestParams {
   quic::ParsedQuicVersion version;
+  bool set_priority_to_internal_stream_enabled = false;
 };
 
 // Used by ::testing::PrintToStringParamName().
 std::string PrintToString(const TestParams& p) {
-  return ParsedQuicVersionToString(p.version);
+  return base::StrCat({ParsedQuicVersionToString(p.version),
+                       p.set_priority_to_internal_stream_enabled
+                           ? "_SetPriorityToInternalStream"
+                           : "_NoSetPriorityToInternalStream"});
 }
 
 std::vector<TestParams> GetTestParams() {
@@ -132,7 +139,8 @@ std::vector<TestParams> GetTestParams() {
   quic::ParsedQuicVersionVector all_supported_versions =
       AllSupportedQuicVersions();
   for (const auto& version : all_supported_versions) {
-    params.push_back(TestParams{version});
+    params.push_back(TestParams{version, false});
+    params.push_back(TestParams{version, true});
   }
   return params;
 }
@@ -305,6 +313,9 @@ class QuicHttpStreamTest : public ::testing::TestWithParam<TestParams>,
                       /*client_priority_uses_incremental=*/false,
                       /*use_priority_header=*/false),
         printer_(version_) {
+    AddScopedFeatureList().InitWithFeatureState(
+        features::kQuicSetPriorityToInternalStream,
+        GetParam().set_priority_to_internal_stream_enabled);
     FLAGS_quic_enable_http3_grease_randomness = false;
     quic::QuicEnableVersion(version_);
     IPAddress ip(192, 0, 2, 33);
@@ -2602,6 +2613,162 @@ TEST_P(QuicHttpStreamTest, Priority) {
   EXPECT_EQ(spdy_request_headers_frame_length,
             stream_->GetTotalSentBytes().InBytes());
   EXPECT_EQ(response_size, stream_->GetTotalReceivedBytes().InBytes());
+}
+
+TEST_P(QuicHttpStreamTest, SetPriority) {
+  SetRequest("GET", "/", MEDIUM);
+  size_t spdy_request_headers_frame_length;
+  int packet_number = 1;
+  AddWrite(ConstructInitialSettingsPacket(packet_number++));
+  AddWrite(InnerConstructRequestHeadersPacket(
+      packet_number++, GetNthClientInitiatedBidirectionalStreamId(0), kFin,
+      MEDIUM, &spdy_request_headers_frame_length));
+  if (GetParam().set_priority_to_internal_stream_enabled) {
+    // Expect PRIORITY_UPDATE frames when SetPriority() is called after
+    // SendRequest() and after ReadResponseBody() (when request_info_ has been
+    // cleared).
+    AddWrite(client_maker_.MakePriorityPacket(
+        packet_number++, GetNthClientInitiatedBidirectionalStreamId(0),
+        ConvertRequestPriorityToQuicPriority(HIGHEST)));
+    quic::PriorityUpdateFrame low_priority_update{
+        GetNthClientInitiatedBidirectionalStreamId(0),
+        quic::SerializePriorityFieldValue(
+            quic::HttpStreamPriority{ConvertRequestPriorityToQuicPriority(LOW),
+                                     kDefaultPriorityIncremental})};
+    AddWrite(
+        client_maker_.Packet(packet_number++)
+            .AddAckFrame(1, 2, 1)
+            .AddStreamFrame(2, false,
+                            quic::HttpEncoder::SerializePriorityUpdateFrame(
+                                low_priority_update))
+            .Build());
+  } else {
+    // No PRIORITY_UPDATE frames are sent; only the delayed ACK after receiving
+    // server packets 2 and 3 is sent.
+    AddWrite(ConstructClientAckPacket(packet_number++, 3, 1));
+  }
+  Initialize();
+
+  request_.method = "GET";
+  request_.url = GURL("https://www.example.org/");
+
+  stream_->RegisterRequest(&request_);
+  // Calling SetPriority before InitializeStream should not crash.
+  stream_->SetPriority(LOWEST);
+  EXPECT_EQ(OK, stream_->InitializeStream(true, LOW, net_log_with_source_,
+                                          callback_.callback()));
+  // Calling SetPriority after InitializeStream but before SendRequest should
+  // not flush a standalone PRIORITY_UPDATE packet; the updated priority
+  // (MEDIUM) is sent bundled with HEADERS in SendRequest.
+  stream_->SetPriority(MEDIUM);
+
+  EXPECT_EQ(OK,
+            stream_->SendRequest(headers_, &response_, callback_.callback()));
+
+  stream_->SetPriority(HIGHEST);
+
+  // Ack the request.
+  ProcessPacket(ConstructServerAckPacket(1, 1, 1, 1));
+  EXPECT_THAT(stream_->ReadResponseHeaders(callback_.callback()),
+              IsError(ERR_IO_PENDING));
+
+  // Receive response headers without FIN so ReadResponseBody clears
+  // request_info_ while the stream is still open.
+  SetResponse("200", std::string());
+  size_t response_size = 0;
+  ProcessPacket(ConstructResponseHeadersPacket(2, !kFin, &response_size));
+  EXPECT_EQ(OK, callback_.WaitForResult());
+
+  EXPECT_THAT(
+      stream_->ReadResponseBody(read_buffer_.get(), read_buffer_->size(),
+                                callback_.callback()),
+      IsError(ERR_IO_PENDING));
+
+  stream_->SetPriority(LOW);
+
+  std::string body = "hello world!";
+  std::string header = ConstructDataHeader(body.size());
+  ProcessPacket(ConstructServerDataPacket(3, kFin, header + body));
+  EXPECT_EQ(static_cast<int>(body.size()), callback_.WaitForResult());
+  EXPECT_EQ(body, std::string(read_buffer_->data(), body.size()));
+
+  EXPECT_TRUE(AtEof());
+}
+
+TEST_P(QuicHttpStreamTest, SetPriorityUsesCachedNonDefaultIncremental) {
+  QuicTestPacketMaker client_maker(version_, connection_id_, &clock_,
+                                   kDefaultServerHostName,
+                                   quic::Perspective::IS_CLIENT,
+                                   /*client_priority_uses_incremental=*/false,
+                                   /*use_priority_header=*/true);
+  size_t spdy_request_headers_frame_length;
+  int packet_number = 1;
+  AddWrite(client_maker.MakeInitialSettingsPacket(packet_number++));
+  AddWrite(client_maker.MakeRequestHeadersPacket(
+      packet_number++, GetNthClientInitiatedBidirectionalStreamId(0), kFin,
+      ConvertRequestPriorityToQuicPriority(MEDIUM),
+      client_maker.GetRequestHeaders("GET", "https", "/"),
+      &spdy_request_headers_frame_length));
+  if (GetParam().set_priority_to_internal_stream_enabled) {
+    // Expect a PRIORITY_UPDATE frame with the cached `incremental = false` even
+    // after `request_.priority_incremental` is mutated to `true`.
+    quic::PriorityUpdateFrame high_priority_update{
+        GetNthClientInitiatedBidirectionalStreamId(0),
+        quic::SerializePriorityFieldValue(quic::HttpStreamPriority{
+            ConvertRequestPriorityToQuicPriority(HIGHEST),
+            /*incremental=*/false})};
+    AddWrite(
+        client_maker.Packet(packet_number++)
+            .AddAckFrame(1, 2, 1)
+            .AddStreamFrame(2, false,
+                            quic::HttpEncoder::SerializePriorityUpdateFrame(
+                                high_priority_update))
+            .Build());
+  } else {
+    AddWrite(client_maker.Packet(packet_number++).AddAckFrame(1, 3, 1).Build());
+  }
+  Initialize();
+
+  request_.method = "GET";
+  request_.url = GURL("https://www.example.org/");
+  request_.priority_incremental = false;
+
+  stream_->RegisterRequest(&request_);
+  EXPECT_EQ(OK, stream_->InitializeStream(true, MEDIUM, net_log_with_source_,
+                                          callback_.callback()));
+  EXPECT_EQ(OK,
+            stream_->SendRequest(headers_, &response_, callback_.callback()));
+
+  // Ack the request.
+  ProcessPacket(ConstructServerAckPacket(1, 1, 1, 1));
+  EXPECT_THAT(stream_->ReadResponseHeaders(callback_.callback()),
+              IsError(ERR_IO_PENDING));
+
+  // Receive final response headers without FIN so the stream remains open for
+  // ReadResponseBody().
+  SetResponse("200", std::string());
+  size_t response_size = 0;
+  ProcessPacket(ConstructResponseHeadersPacket(2, !kFin, &response_size));
+  EXPECT_EQ(OK, callback_.WaitForResult());
+
+  // Mutate `request_.priority_incremental` to `true` and call SetPriority()
+  // before ReadResponseBody() (while `request_info_` is still set), to verify
+  // the cached `priority_incremental_` (`false`) is used.
+  request_.priority_incremental = true;
+  stream_->SetPriority(HIGHEST);
+
+  EXPECT_THAT(
+      stream_->ReadResponseBody(read_buffer_.get(), read_buffer_->size(),
+                                callback_.callback()),
+      IsError(ERR_IO_PENDING));
+
+  std::string body = "hello world!";
+  std::string header = ConstructDataHeader(body.size());
+  ProcessPacket(ConstructServerDataPacket(3, kFin, header + body));
+  EXPECT_EQ(static_cast<int>(body.size()), callback_.WaitForResult());
+  EXPECT_EQ(body, std::string(read_buffer_->data(), body.size()));
+
+  EXPECT_TRUE(AtEof());
 }
 
 TEST_P(QuicHttpStreamTest, SessionClosedDuringDoLoop) {

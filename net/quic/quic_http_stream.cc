@@ -82,6 +82,7 @@ void QuicHttpStream::RegisterRequest(const HttpRequestInfo* request_info) {
   DCHECK(request_info);
   DCHECK(request_info->traffic_annotation.is_valid());
   request_info_ = request_info;
+  priority_incremental_ = request_info->priority_incremental;
 }
 
 int QuicHttpStream::InitializeStream(bool can_send_early,
@@ -361,6 +362,17 @@ void QuicHttpStream::PopulateNetErrorDetails(NetErrorDetails* details) {
 
 void QuicHttpStream::SetPriority(RequestPriority priority) {
   priority_ = priority;
+  // Check `response_info_` because it is only set once `SendRequest()` starts
+  // (matching `ComputeResponseStatus()`), so `SetPriority()` before
+  // `SendRequest()` does not flush a standalone PRIORITY_UPDATE packet before
+  // HEADERS.
+  if (base::FeatureList::IsEnabled(
+          features::kQuicSetPriorityToInternalStream) &&
+      stream_ && response_info_) {
+    uint8_t urgency = ConvertRequestPriorityToQuicPriority(priority_);
+    stream_->SetPriority(quic::QuicStreamPriority(
+        quic::HttpStreamPriority{urgency, priority_incremental_}));
+  }
 }
 
 void QuicHttpStream::OnReadResponseHeadersComplete(int rv) {
