@@ -41,9 +41,7 @@ void ScrollAnimatorCompositorCoordinator::Dispose() {
 void ScrollAnimatorCompositorCoordinator::DetachElement() {
   DCHECK(!element_detached_);
   element_detached_ = true;
-  if (RuntimeEnabledFeatures::ProgrammaticScrollPromiseEnabled()) {
-    CancelAnimation();
-  }
+  CancelAnimation();
   ReattachCompositorAnimationIfNeeded(
       GetScrollableArea()->GetCompositorAnimationTimeline());
 }

@@ -5655,12 +5655,6 @@
       origin_trial_feature_name: "JSSelfProfilingInDedicatedWorker",
       status: "experimental",
     },
-    // Promisify programmatic scroll methods in Element and Window.
-    // https://crbug.com/41406914
-    {
-      name: "ProgrammaticScrollPromise",
-      status: "stable",
-    },
     {
       // Expose `ProgressEvent` in service workers.
       // https://xhr.spec.whatwg.org/#interface-progressevent
