@@ -5723,10 +5723,6 @@ inline constexpr char kNtpAuroraV2Name[] = "New Tab Page Aurora V2";
 inline constexpr char kNtpAuroraV2Description[] =
     "Enables Phase 2 of the Aurora design for the new tab page";
 
-inline constexpr char kNtpVisionName[] = "New tab page vision";
-inline constexpr char kNtpVisionDescription[] =
-    "Enable the new vision of the new tab page";
-
 inline constexpr char kOnDemandBackgroundTabContextCaptureOptimizationName[] =
     "On-Demand Background Tab Context Capture Optimization";
 inline constexpr char

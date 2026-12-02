@@ -13143,11 +13143,6 @@ const FeatureEntry kFeatureEntries[] = {
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_ANDROID)
-    {"ntp-vision", flag_descriptions::kNtpVisionName,
-     flag_descriptions::kNtpVisionDescription, kOsAndroid,
-     FEATURE_VALUE_TYPE(chrome::android::kNtpVision)},
-#endif
-#if BUILDFLAG(IS_ANDROID)
     {"toolbar-progress-bar-refactor",
      flag_descriptions::kToolbarProgressBarRefactorName,
      flag_descriptions::kToolbarProgressBarRefactorDescription, kOsAndroid,
