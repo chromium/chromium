@@ -104,18 +104,6 @@ _rebaseline_builder(
         mixins = [
             "linux-jammy",
         ],
-        per_test_modifications = {
-            "blink_wpt_tests": targets.mixin(
-                swarming = targets.swarming(
-                    hard_timeout_sec = 2400,
-                ),
-            ),
-            "blink_web_tests": targets.mixin(
-                swarming = targets.swarming(
-                    hard_timeout_sec = 2400,
-                ),
-            ),
-        },
     ),
     os = os.LINUX_DEFAULT,
     ssd = True,
@@ -180,22 +168,11 @@ _rebaseline_builder(
             "chromium_blink_isolated_scripts",
         ],
         mixins = [
-            targets.mixin(
-                swarming = targets.swarming(
-                    hard_timeout_sec = 900,
-                ),
-            ),
             "win10",
         ],
         per_test_modifications = {
-            "blink_wpt_tests": targets.mixin(
-                swarming = targets.swarming(
-                    hard_timeout_sec = 2400,
-                ),
-            ),
             "blink_web_tests": targets.mixin(
                 swarming = targets.swarming(
-                    hard_timeout_sec = 2400,
                     shards = 6,
                 ),
             ),
@@ -232,23 +209,10 @@ _rebaseline_builder(
                     dimensions = {
                         "os": "Windows-11",
                     },
-                    hard_timeout_sec = 900,
                 ),
             ),
             "arm64",
         ],
-        per_test_modifications = {
-            "blink_wpt_tests": targets.mixin(
-                swarming = targets.swarming(
-                    hard_timeout_sec = 2400,
-                ),
-            ),
-            "blink_web_tests": targets.mixin(
-                swarming = targets.swarming(
-                    hard_timeout_sec = 2400,
-                ),
-            ),
-        },
     ),
     os = os.WINDOWS_ANY,
     siso_remote_linking = True,
@@ -278,25 +242,8 @@ _rebaseline_builder(
             "chromium_websocket_h3_isolated_scripts",
         ],
         mixins = [
-            targets.mixin(
-                swarming = targets.swarming(
-                    hard_timeout_sec = 900,
-                ),
-            ),
             "win11-any",
         ],
-        per_test_modifications = {
-            "blink_wpt_tests": targets.mixin(
-                swarming = targets.swarming(
-                    hard_timeout_sec = 2400,
-                ),
-            ),
-            "blink_web_tests": targets.mixin(
-                swarming = targets.swarming(
-                    hard_timeout_sec = 2400,
-                ),
-            ),
-        },
     ),
     os = os.WINDOWS_ANY,
 )
