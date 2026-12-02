@@ -32,6 +32,7 @@ namespace {
 using mojom::SettingId;
 
 constexpr int kAppearanceBreadcrumbs[] = {IDS_SETTINGS_APPEARANCE};
+constexpr int kAccessibilityBreadcrumbs[] = {IDS_SETTINGS_ACCESSIBILITY};
 
 // Shared by non-Linux registration and Linux theme pref updates.
 void AddColorSchemeModeItem(SettingsSearchRegistry* registry) {
@@ -84,8 +85,10 @@ void AppearanceSection::RegisterSearchItems() {
                  IDS_SETTINGS_SIDE_PANEL_POSITION,
                  IDS_SETTINGS_TAG_SIDE_PANEL_POSITION);
   appearance.Add(SettingId::kFontSize, IDS_SETTINGS_FONT_SIZE_LABEL);
-  appearance.AddLink(SettingId::kCustomizeFonts, chrome::kFontsSubPage,
-                     IDS_SETTINGS_CUSTOMIZE_FONTS);
+  // TODO(b/549886348): Move to AccessibilitySection once it is implemented.
+  Page(registry(), chrome::kAccessibilitySubPage, kAccessibilityBreadcrumbs)
+      .AddLink(SettingId::kCustomizeFonts, chrome::kAccessibilityFontSubPage,
+               IDS_SETTINGS_CUSTOMIZE_FONTS);
   appearance.Add(SettingId::kSplitViewDragAndDrop,
                  IDS_SETTINGS_ALLOW_SPLIT_VIEW_DRAG_AND_DROP);
 

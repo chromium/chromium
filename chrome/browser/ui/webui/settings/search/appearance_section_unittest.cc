@@ -151,7 +151,11 @@ TEST_F(AppearanceSectionTest, ItemMetadata) {
               ElementsAre(u"house", u"icon", u"toolbar", u"homepage", u"start",
                           u"url", u"shortcut"));
 
-  EXPECT_EQ("/fonts", GetItem(SettingId::kCustomizeFonts).route_path());
+  const SettingsSearchItem& fonts = GetItem(SettingId::kCustomizeFonts);
+  EXPECT_EQ("/accessibility/font", fonts.route_path());
+  EXPECT_THAT(
+      fonts.breadcrumbs(),
+      ElementsAre(l10n_util::GetStringUTF16(IDS_SETTINGS_ACCESSIBILITY)));
 }
 
 TEST_F(AppearanceSectionTest, OrganizerPanelHidesTabGroupItems) {

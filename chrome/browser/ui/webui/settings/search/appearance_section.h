@@ -17,8 +17,10 @@ class Profile;
 
 namespace settings_search {
 
-// Searchable settings on the Appearance page and its Fonts subpage. Each item
-// is registered under the same conditions that show its control on the page.
+// Searchable settings on the Appearance page. Each item is registered under the
+// same conditions that show its control on the page.
+// TODO(b/549886348): Move SettingId::kCustomizeFonts to AccessibilitySection
+// once it is implemented.
 class AppearanceSection : public SettingsSection {
  public:
   AppearanceSection(SettingsSearchRegistry* registry, Profile* profile);
