@@ -1071,8 +1071,7 @@ class TabStripModel {
   // split related observations within the group.
   void NotifyTabGroupDetached(
       tabs::TabGroupTabCollection* group_collection,
-      std::map<split_tabs::SplitTabId,
-               std::vector<std::pair<tabs::TabInterface*, int>>>
+      std::map<split_tabs::SplitTabId, std::vector<tabs::TabHandle>>
           splits_in_group);
 
   // Notify observers that `group` is attached to the model. This also sends
@@ -1089,7 +1088,7 @@ class TabStripModel {
   // Notify observers that split with `split_id` has been created.
   void NotifySplitTabCreated(
       split_tabs::SplitTabId split_id,
-      const std::vector<std::pair<tabs::TabInterface*, int>>& tabs_with_indices,
+      const std::vector<tabs::TabHandle>& tab_handles,
       SplitTabChange::SplitTabAddReason reason,
       const split_tabs::SplitTabVisualData& visual_data,
       std::optional<split_tabs::SplitTabCreatedSource> source = std::nullopt);
@@ -1105,20 +1104,19 @@ class TabStripModel {
   // Notify observers that contents of a split has been reordered.
   void NotifySplitTabContentsUpdated(
       split_tabs::SplitTabId split_id,
-      const std::vector<std::pair<tabs::TabInterface*, int>>& prev_tabs,
-      const std::vector<std::pair<tabs::TabInterface*, int>>& new_tabs);
+      const std::vector<tabs::TabHandle>& prev_tabs,
+      const std::vector<tabs::TabHandle>& new_tabs);
 
   // Notify observers that split with `split_id` has been removed.
-  void NotifySplitTabRemoved(
-      split_tabs::SplitTabId split_id,
-      const std::vector<std::pair<tabs::TabInterface*, int>>& tabs_with_indices,
-      SplitTabChange::SplitTabRemoveReason reason);
+  void NotifySplitTabRemoved(split_tabs::SplitTabId split_id,
+                             const std::vector<tabs::TabHandle>& tab_handles,
+                             SplitTabChange::SplitTabRemoveReason reason);
 
   // Notify observers that a split was detached from this tabstrip model.
   // This also sends any group related notification.
   void NotifySplitTabDetached(
       tabs::SplitTabCollection* split_collection,
-      std::vector<std::pair<tabs::TabInterface*, int>> tabs_in_split,
+      std::vector<tabs::TabHandle> tabs_in_split,
       std::optional<tab_groups::TabGroupId> previous_group_state);
 
   // Notify observers that a split was attached to this tabstrip model.
@@ -1530,8 +1528,8 @@ class TabStripModel {
                    tabs::DanglingUntriagedTabCollection> tab_or_collection)
       const;
 
-  std::vector<std::pair<tabs::TabInterface*, int>> GetTabsAndIndicesInSplit(
-      split_tabs::SplitTabId split_id);
+  std::vector<tabs::TabHandle> GetTabHandlesInSplit(
+      split_tabs::SplitTabId split_id) const;
 
   // Returns [start, end) where the leftmost tab in the split has index start
   // and the rightmost tab in the split has index end - 1.

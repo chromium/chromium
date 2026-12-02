@@ -651,18 +651,16 @@ void TabListBridge::OnTabStripModelChanged(
 }
 
 void TabListBridge::OnSplitTabChanged(const SplitTabChange& change) {
-  // Extracts the ordered `TabInterface` pointers from `(tab, index)` pairs.
-  auto extract_tabs = [](const std::vector<std::pair<tabs::TabInterface*, int>>&
-                             tabs_with_indices) {
-    return base::ToVector(tabs_with_indices,
-                          &std::pair<tabs::TabInterface*, int>::first);
+  // Extracts the ordered `TabInterface` pointers from `TabHandle`s.
+  auto extract_tabs = [](const std::vector<tabs::TabHandle>& tab_handles) {
+    return base::ToVector(tab_handles, &tabs::TabHandle::Get);
   };
 
   switch (change.type) {
     case SplitTabChange::Type::kAdded: {
       const auto* added_change = change.GetAddedChange();
       std::vector<tabs::TabInterface*> tabs =
-          extract_tabs(added_change->tabs());
+          extract_tabs(added_change->tab_handles());
       for (auto& observer : observers_) {
         observer.OnSplitTabAdded(*this, change.split_id, tabs,
                                  added_change->visual_data());
@@ -681,9 +679,9 @@ void TabListBridge::OnSplitTabChanged(const SplitTabChange& change) {
     case SplitTabChange::Type::kContentsChanged: {
       const auto* contents_change = change.GetContentsChange();
       std::vector<tabs::TabInterface*> prev_tabs =
-          extract_tabs(contents_change->prev_tabs());
+          extract_tabs(contents_change->prev_tab_handles());
       std::vector<tabs::TabInterface*> new_tabs =
-          extract_tabs(contents_change->new_tabs());
+          extract_tabs(contents_change->new_tab_handles());
       for (auto& observer : observers_) {
         observer.OnSplitTabContentsChanged(*this, change.split_id, prev_tabs,
                                            new_tabs);
@@ -693,7 +691,7 @@ void TabListBridge::OnSplitTabChanged(const SplitTabChange& change) {
     case SplitTabChange::Type::kRemoved: {
       const auto* removed_change = change.GetRemovedChange();
       std::vector<tabs::TabInterface*> tabs =
-          extract_tabs(removed_change->tabs());
+          extract_tabs(removed_change->tab_handles());
       for (auto& observer : observers_) {
         observer.OnSplitTabRemoved(*this, change.split_id, tabs);
       }

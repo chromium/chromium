@@ -97,23 +97,26 @@ void TabsEventRouterPlatformDelegate::OnSplitTabChanged(
   if (change.type == SplitTabChange::Type::kAdded &&
       change.GetAddedChange()->reason() !=
           SplitTabChange::SplitTabAddReason::kInsertedFromAnotherTabstrip) {
-    for (const std::pair<tabs::TabInterface*, int>& tab :
-         change.GetAddedChange()->tabs()) {
-      std::set<std::string> changed_property_names;
-      changed_property_names.insert(kSplitIdKey);
-      router_->DispatchTabUpdatedEvent(tab.first->GetContents(),
-                                       std::move(changed_property_names));
+    for (tabs::TabHandle tab_handle : change.GetAddedChange()->tab_handles()) {
+      if (tabs::TabInterface* tab = tab_handle.Get()) {
+        std::set<std::string> changed_property_names;
+        changed_property_names.insert(kSplitIdKey);
+        router_->DispatchTabUpdatedEvent(tab->GetContents(),
+                                         std::move(changed_property_names));
+      }
     }
   }
   if (change.type == SplitTabChange::Type::kRemoved &&
       change.GetRemovedChange()->reason() !=
           SplitTabChange::SplitTabRemoveReason::kDetachedToAnotherTabstrip) {
-    for (const std::pair<tabs::TabInterface*, int>& tab :
-         change.GetRemovedChange()->tabs()) {
-      std::set<std::string> changed_property_names;
-      changed_property_names.insert(kSplitIdKey);
-      router_->DispatchTabUpdatedEvent(tab.first->GetContents(),
-                                       std::move(changed_property_names));
+    for (tabs::TabHandle tab_handle :
+         change.GetRemovedChange()->tab_handles()) {
+      if (tabs::TabInterface* tab = tab_handle.Get()) {
+        std::set<std::string> changed_property_names;
+        changed_property_names.insert(kSplitIdKey);
+        router_->DispatchTabUpdatedEvent(tab->GetContents(),
+                                         std::move(changed_property_names));
+      }
     }
   }
 }

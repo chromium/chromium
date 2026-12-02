@@ -336,9 +336,11 @@ void SplitViewCujController::OnSplitTabChanged(const SplitTabChange& change) {
     return;
   }
 
-  if (std::ranges::none_of(removed->tabs(), [profile](const auto& entry) {
-        return IsUnpopulatedTab(entry.first, profile);
-      })) {
+  if (std::ranges::none_of(removed->tab_handles(),
+                           [profile](tabs::TabHandle handle) {
+                             tabs::TabInterface* tab = handle.Get();
+                             return tab && IsUnpopulatedTab(tab, profile);
+                           })) {
     state.had_populated_split = true;
   }
   // Keep the session alive while other splits remain open or mid-drag in the

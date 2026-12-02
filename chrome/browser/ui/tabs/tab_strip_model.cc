@@ -773,8 +773,7 @@ TabStripModel::DetachTabGroupForInsertion(
   CHECK(group_model_);
   CHECK(group_model_->ContainsTabGroup(group_id));
 
-  std::map<split_tabs::SplitTabId,
-           std::vector<std::pair<tabs::TabInterface*, int>>>
+  std::map<split_tabs::SplitTabId, std::vector<tabs::TabHandle>>
       splits_in_group;
 
   std::optional<int> active_index_in_collection;
@@ -787,7 +786,7 @@ TabStripModel::DetachTabGroupForInsertion(
     if (tab->IsSplit()) {
       split_tabs::SplitTabId split_id = tab->GetSplit().value();
       if (!splits_in_group.contains(split_id)) {
-        splits_in_group[split_id] = GetTabsAndIndicesInSplit(split_id);
+        splits_in_group[split_id] = GetTabHandlesInSplit(split_id);
       }
     }
     index++;
@@ -825,11 +824,10 @@ TabStripModel::DetachSplitTabForInsertion(
 
   CHECK(GetSplitData(split_id));
 
-  std::vector<std::pair<tabs::TabInterface*, int>> tabs_in_split =
-      GetTabsAndIndicesInSplit(split_id);
-  const bool previous_pinned_state = tabs_in_split[0].first->IsPinned();
+  std::vector<tabs::TabHandle> tabs_in_split = GetTabHandlesInSplit(split_id);
+  const bool previous_pinned_state = tabs_in_split[0].Get()->IsPinned();
   const std::optional<tab_groups::TabGroupId> previous_group_state =
-      tabs_in_split[0].first->GetGroup();
+      tabs_in_split[0].Get()->GetGroup();
 
   std::optional<int> active_index_in_collection;
   int index = 0;
@@ -1408,18 +1406,17 @@ void TabStripModel::MoveSplitTo(
 
   to_index = ConstrainMoveIndex(to_index, pinned);
 
-  std::vector<std::pair<tabs::TabInterface*, int>> tabs_with_indices =
-      GetTabsAndIndicesInSplit(split_id);
+  gfx::Range split_range = GetIndexRangeOfSplit(split_id);
 
   // Invalid to move an to an index that breaks another split.
   std::optional<split_tabs::SplitTabId> destination_split =
-      MoveBreaksSplitContiguity(tabs_with_indices[0].second,
-                                tabs_with_indices.size(), to_index);
+      MoveBreaksSplitContiguity(split_range.start(), split_range.length(),
+                                to_index);
   CHECK(!destination_split.has_value());
 
   std::vector<int> tab_indices;
-  for (const auto& tab_pair : tabs_with_indices) {
-    tab_indices.push_back(tab_pair.second);
+  for (size_t i = split_range.start(); i < split_range.end(); ++i) {
+    tab_indices.push_back(i);
   }
 
   MoveTabsWithNotifications(
@@ -3041,8 +3038,7 @@ void TabStripModel::NotifyTabGroupClosed(const tab_groups::TabGroupId& group) {
 
 void TabStripModel::NotifyTabGroupDetached(
     tabs::TabGroupTabCollection* group_collection,
-    std::map<split_tabs::SplitTabId,
-             std::vector<std::pair<tabs::TabInterface*, int>>>
+    std::map<split_tabs::SplitTabId, std::vector<tabs::TabHandle>>
         splits_in_group) {
   TabGroupChange change(
       this, group_collection->GetTabGroupId(),
@@ -3056,9 +3052,9 @@ void TabStripModel::NotifyTabGroupDetached(
   group_model_->RemoveTabGroup(group_collection->GetTabGroupId(),
                                base::PassKey<TabStripModel>());
 
-  for (auto const& [split_id, tabs_with_indices] : splits_in_group) {
+  for (auto const& [split_id, tab_handles] : splits_in_group) {
     NotifySplitTabRemoved(
-        split_id, tabs_with_indices,
+        split_id, tab_handles,
         SplitTabChange::SplitTabRemoveReason::kDetachedToAnotherTabstrip);
   }
 }
@@ -3083,7 +3079,7 @@ void TabStripModel::NotifyTabGroupAttached(
 
   for (const split_tabs::SplitTabId& split_id : splits_in_group) {
     NotifySplitTabCreated(
-        split_id, GetTabsAndIndicesInSplit(split_id),
+        split_id, GetTabHandlesInSplit(split_id),
         SplitTabChange::SplitTabAddReason::kInsertedFromAnotherTabstrip,
         *GetSplitData(split_id)->visual_data());
   }
@@ -3100,13 +3096,13 @@ void TabStripModel::NotifyTabGroupedStateChanged(
 
 void TabStripModel::NotifySplitTabCreated(
     split_tabs::SplitTabId split_id,
-    const std::vector<std::pair<tabs::TabInterface*, int>>& tabs_with_indices,
+    const std::vector<tabs::TabHandle>& tab_handles,
     SplitTabChange::SplitTabAddReason reason,
     const split_tabs::SplitTabVisualData& visual_data,
     std::optional<split_tabs::SplitTabCreatedSource> source) {
-  SplitTabChange change(this, split_id,
-                        SplitTabChange::AddedChange(tabs_with_indices, reason,
-                                                    visual_data, source));
+  SplitTabChange change(
+      this, split_id,
+      SplitTabChange::AddedChange(tab_handles, reason, visual_data, source));
 
   for (auto& observer : observers_) {
     observer.OnSplitTabChanged(change);
@@ -3131,8 +3127,8 @@ void TabStripModel::NotifySplitTabVisualsChanged(
 
 void TabStripModel::NotifySplitTabContentsUpdated(
     split_tabs::SplitTabId split_id,
-    const std::vector<std::pair<tabs::TabInterface*, int>>& prev_tabs,
-    const std::vector<std::pair<tabs::TabInterface*, int>>& new_tabs) {
+    const std::vector<tabs::TabHandle>& prev_tabs,
+    const std::vector<tabs::TabHandle>& new_tabs) {
   SplitTabChange change(this, split_id,
                         SplitTabChange::ContentsChange(prev_tabs, new_tabs));
 
@@ -3143,10 +3139,10 @@ void TabStripModel::NotifySplitTabContentsUpdated(
 
 void TabStripModel::NotifySplitTabRemoved(
     split_tabs::SplitTabId split_id,
-    const std::vector<std::pair<tabs::TabInterface*, int>>& tabs_with_indices,
+    const std::vector<tabs::TabHandle>& tab_handles,
     SplitTabChange::SplitTabRemoveReason reason) {
-  SplitTabChange change(
-      this, split_id, SplitTabChange::RemovedChange(tabs_with_indices, reason));
+  SplitTabChange change(this, split_id,
+                        SplitTabChange::RemovedChange(tab_handles, reason));
 
   for (auto& observer : observers_) {
     observer.OnSplitTabChanged(change);
@@ -3155,12 +3151,14 @@ void TabStripModel::NotifySplitTabRemoved(
 
 void TabStripModel::NotifySplitTabDetached(
     tabs::SplitTabCollection* split_collection,
-    std::vector<std::pair<tabs::TabInterface*, int>> tabs_in_split,
+    std::vector<tabs::TabHandle> tabs_in_split,
     std::optional<tab_groups::TabGroupId> previous_group_state) {
   // Send possible group notification of removal of grouped tabs.
   if (group_model_ && previous_group_state) {
-    for (auto [tab, index] : tabs_in_split) {
-      TabGroupStateChanged(tab, previous_group_state, std::nullopt);
+    for (tabs::TabHandle tab_handle : tabs_in_split) {
+      if (tabs::TabInterface* tab = tab_handle.Get()) {
+        TabGroupStateChanged(tab, previous_group_state, std::nullopt);
+      }
     }
   }
 
@@ -3175,12 +3173,13 @@ void TabStripModel::NotifySplitTabAttached(
   std::optional<tab_groups::TabGroupId> group_id =
       split_collection->GetTabAtIndexRecursive(0)->GetGroup();
   const split_tabs::SplitTabId& split_id = split_collection->GetSplitTabId();
-  std::vector<std::pair<tabs::TabInterface*, int>> tabs_in_split =
-      GetTabsAndIndicesInSplit(split_id);
+  std::vector<tabs::TabHandle> tabs_in_split = GetTabHandlesInSplit(split_id);
 
   if (group_model_ && group_id.has_value()) {
-    for (auto [tab, i] : tabs_in_split) {
-      TabGroupStateChanged(tab, std::nullopt, group_id);
+    for (tabs::TabHandle tab_handle : tabs_in_split) {
+      if (tabs::TabInterface* tab = tab_handle.Get()) {
+        TabGroupStateChanged(tab, std::nullopt, group_id);
+      }
     }
   }
 
@@ -5349,10 +5348,8 @@ split_tabs::SplitTabId TabStripModel::AddToSplitImpl(
   contents_data_->CreateSplit(split_id, tabs, visual_data);
   selection_model_.InvalidateListSelectionModel(base::PassKey<TabStripModel>());
 
-  std::vector<std::pair<tabs::TabInterface*, int>> tabs_with_indices;
-  for (tabs::TabInterface* tab : tabs) {
-    tabs_with_indices.emplace_back(tab, GetIndexOfTab(tab));
-  }
+  std::vector<tabs::TabHandle> tab_handles =
+      base::ToVector(tabs, &tabs::TabInterface::GetHandle);
 
   bool add_to_selection = std::any_of(
       contents_data_->GetSplitTabCollection(split_id)->begin(),
@@ -5364,8 +5361,8 @@ split_tabs::SplitTabId TabStripModel::AddToSplitImpl(
   tabs::TabStripModelSelectionState old_selection_model = selection_model_;
 
   if (add_to_selection) {
-    for (auto split_tab : tabs_with_indices) {
-      selection_model_.AddTabToSelection(split_tab.first);
+    for (tabs::TabInterface* split_tab : tabs) {
+      selection_model_.AddTabToSelection(split_tab);
     }
   }
 
@@ -5380,21 +5377,17 @@ split_tabs::SplitTabId TabStripModel::AddToSplitImpl(
              selection);
   }
 
-  NotifySplitTabCreated(split_id, tabs_with_indices, reason, visual_data,
-                        source);
+  NotifySplitTabCreated(split_id, tab_handles, reason, visual_data, source);
   return split_id;
 }
 
 void TabStripModel::RemoveSplitImpl(
     split_tabs::SplitTabId split_id,
     SplitTabChange::SplitTabRemoveReason reason) {
-  std::vector<std::pair<tabs::TabInterface*, int>> tabs_with_indices =
-      GetTabsAndIndicesInSplit(split_id);
-  std::vector<tabs::TabInterface*> split_tabs;
-  split_tabs.reserve(tabs_with_indices.size());
-  for (const auto& [tab, index] : tabs_with_indices) {
-    split_tabs.push_back(tab);
-  }
+  std::vector<tabs::TabInterface*> split_tabs =
+      GetSplitData(split_id)->ListTabs();
+  std::vector<tabs::TabHandle> tab_handles =
+      base::ToVector(split_tabs, &tabs::TabInterface::GetHandle);
   ScopedSplitUpdate split_update(base::PassKey<TabStripModel>(), split_tabs);
 
   contents_data_->Unsplit(split_id);
@@ -5402,9 +5395,9 @@ void TabStripModel::RemoveSplitImpl(
 
   tabs::TabStripModelSelectionState old_selection_model = selection_model_;
 
-  for (const auto& [t, i] : tabs_with_indices) {
-    if (selection_model_.IsSelected(t) && t != GetActiveTab()) {
-      selection_model_.RemoveTabFromSelection(t);
+  for (tabs::TabInterface* tab : split_tabs) {
+    if (selection_model_.IsSelected(tab) && tab != GetActiveTab()) {
+      selection_model_.RemoveTabFromSelection(tab);
     }
   }
 
@@ -5423,7 +5416,7 @@ void TabStripModel::RemoveSplitImpl(
              selection);
   }
 
-  NotifySplitTabRemoved(split_id, tabs_with_indices, reason);
+  NotifySplitTabRemoved(split_id, tab_handles, reason);
 }
 
 void TabStripModel::UpdateTabInSplitImpl(tabs::TabHandle split_tab,
@@ -5865,9 +5858,9 @@ void TabStripModel::MoveTabToIndexImpl(
   // must be a move within a split.
   bool move_within_split =
       initial_index != final_index && tab->GetSplit().has_value();
-  std::vector<std::pair<tabs::TabInterface*, int>> initial_split_tabs;
+  std::vector<tabs::TabHandle> initial_split_tabs;
   if (move_within_split) {
-    initial_split_tabs = GetTabsAndIndicesInSplit(tab->GetSplit().value());
+    initial_split_tabs = GetTabHandlesInSplit(tab->GetSplit().value());
   }
 
   if (initial_index != final_index) {
@@ -5900,7 +5893,7 @@ void TabStripModel::MoveTabToIndexImpl(
   if (move_within_split) {
     NotifySplitTabContentsUpdated(
         tab->GetSplit().value(), initial_split_tabs,
-        GetTabsAndIndicesInSplit(tab->GetSplit().value()));
+        GetTabHandlesInSplit(tab->GetSplit().value()));
   }
 
   if (initial_pinned_state != tab->IsPinned()) {
@@ -6079,12 +6072,11 @@ void TabStripModel::CompleteModelUpdateTransaction() {
   // For all splits that have at least one tab selected, check that all tabs are
   // selected.
   for (split_tabs::SplitTabId split_id : selected_splits) {
-    std::vector<std::pair<tabs::TabInterface*, int>> tabs_in_split =
-        GetTabsAndIndicesInSplit(split_id);
-    CHECK(std::all_of(tabs_in_split.begin(), tabs_in_split.end(),
-                      [&](std::pair<tabs::TabInterface*, int> tab) {
-                        return IsTabSelected(tab.second);
-                      }));
+    std::vector<tabs::TabInterface*> tabs_in_split =
+        GetSplitData(split_id)->ListTabs();
+    CHECK(std::ranges::all_of(tabs_in_split, [this](tabs::TabInterface* tab) {
+      return selection_model_.IsSelected(tab);
+    }));
   }
 }
 
@@ -6780,26 +6772,16 @@ std::optional<int> TabStripModel::DetermineNewSelectedIndex(
   return last_tab_in_block + 1 - block_tabs.length();
 }
 
-std::vector<std::pair<tabs::TabInterface*, int>>
-TabStripModel::GetTabsAndIndicesInSplit(split_tabs::SplitTabId split_id) {
-  std::vector<std::pair<tabs::TabInterface*, int>> split_tabs_with_indices;
-
+std::vector<tabs::TabHandle> TabStripModel::GetTabHandlesInSplit(
+    split_tabs::SplitTabId split_id) const {
+  std::vector<tabs::TabHandle> tab_handles;
   split_tabs::SplitTabData* split_data = GetSplitData(split_id);
   std::vector<tabs::TabInterface*> split_tabs = split_data->ListTabs();
-
-  if (split_tabs.empty()) {
-    return split_tabs_with_indices;
+  tab_handles.reserve(split_tabs.size());
+  for (tabs::TabInterface* split_tab : split_tabs) {
+    tab_handles.push_back(split_tab->GetHandle());
   }
-
-  // All the tabs in a split should be contiguous. Instead of using
-  // GetIndexOfTab multiple times, call it on the first tab, then increment by
-  // one for each subsequent tab.
-  for (size_t index = GetIndexOfTab(split_tabs[0]);
-       tabs::TabInterface* split_tab : split_tabs) {
-    split_tabs_with_indices.emplace_back(split_tab, index++);
-  }
-
-  return split_tabs_with_indices;
+  return tab_handles;
 }
 
 gfx::Range TabStripModel::GetIndexRangeOfSplit(
