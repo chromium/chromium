@@ -15,6 +15,7 @@
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/ptr_util.h"
+#include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -25,6 +26,8 @@
 #include "base/uuid.h"
 #include "content/browser/renderer_host/frame_tree_node.h"
 #include "content/browser/renderer_host/policy_container_host.h"
+#include "content/browser/renderer_host/render_frame_host_impl.h"
+#include "content/browser/renderer_host/render_widget_host_impl.h"
 #include "content/browser/service_worker/embedded_worker_test_helper.h"
 #include "content/browser/service_worker/fake_embedded_worker_instance_client.h"
 #include "content/browser/service_worker/fake_service_worker.h"
@@ -34,23 +37,30 @@
 #include "content/browser/service_worker/service_worker_info.h"
 #include "content/browser/service_worker/service_worker_metrics.h"
 #include "content/browser/service_worker/service_worker_ping_controller.h"
+#include "content/browser/service_worker/service_worker_process_manager.h"
 #include "content/browser/service_worker/service_worker_registration.h"
 #include "content/browser/service_worker/service_worker_security_utils.h"
 #include "content/browser/service_worker/service_worker_test_utils.h"
 #include "content/browser/storage_partition_impl.h"
 #include "content/common/features.h"
+#include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_delegate.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/mock_render_process_host.h"
 #include "content/public/test/test_browser_context.h"
 #include "content/public/test/test_content_browser_client.h"
+#include "content/public/test/test_renderer_host.h"
 #include "content/public/test/test_service.mojom.h"
 #include "content/public/test/test_utils.h"
+#include "content/public/test/web_contents_tester.h"
+#include "content/test/test_render_view_host.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/test_support/test_utils.h"
 #include "net/base/test_completion_callback.h"
 #include "net/cookies/site_for_cookies.h"
 #include "services/metrics/public/cpp/ukm_recorder.h"
+#include "services/network/public/mojom/cross_origin_embedder_policy.mojom-shared.h"
 #include "services/network/public/mojom/network_context.mojom.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features_generated.h"
@@ -3189,6 +3199,404 @@ TEST_P(ServiceWorkerVersionTest, FocusClient_NoPendingEvent) {
       "Received WindowClient#focus() request without a pending event that "
       "allows window interaction.",
       bad_message_observer.WaitForBadMessage());
+}
+
+namespace {
+
+// Test view that runs a callback from Focus() so tests can observe or inject
+// re-entrant WebContents destruction during RenderWidgetHostView::Focus() in
+// FocusWindowClient().
+class FocusCallbackRenderWidgetHostView : public TestRenderWidgetHostView {
+ public:
+  FocusCallbackRenderWidgetHostView(RenderWidgetHost* rwh,
+                                    base::OnceClosure on_focus)
+      : TestRenderWidgetHostView(rwh), on_focus_(std::move(on_focus)) {}
+  ~FocusCallbackRenderWidgetHostView() override = default;
+
+  void Focus() override {
+    if (on_focus_) {
+      // Move the callback to the stack before running it, as it may
+      // synchronously destroy the WebContents and `this`.
+      base::OnceClosure callback = std::move(on_focus_);
+      std::move(callback).Run();
+    }
+  }
+
+ private:
+  base::OnceClosure on_focus_;
+};
+
+// Test delegate that runs a callback from ActivateContents() so tests can
+// observe activation or inject synchronous destruction during
+// WebContentsImpl::Activate().
+class ActivateCallbackWebContentsDelegate : public WebContentsDelegate {
+ public:
+  explicit ActivateCallbackWebContentsDelegate(
+      base::OnceClosure on_activate = base::NullCallback())
+      : on_activate_(std::move(on_activate)) {}
+  ~ActivateCallbackWebContentsDelegate() override = default;
+
+  void set_on_activate(base::OnceClosure on_activate) {
+    on_activate_ = std::move(on_activate);
+  }
+
+  void ActivateContents(WebContents* contents) override {
+    if (on_activate_) {
+      // Move to the stack before running in case the callback destroys the
+      // WebContents or resets state referenced by `this`.
+      base::OnceClosure callback = std::move(on_activate_);
+      std::move(callback).Run();
+    }
+  }
+
+ private:
+  base::OnceClosure on_activate_;
+};
+
+// Embedder stub that synchronously hands a test WebContents to DidOpenURL()
+// when OpenWindow() calls ContentBrowserClient::OpenURL().
+class OpenURLCallbackContentBrowserClient : public TestContentBrowserClient {
+ public:
+  explicit OpenURLCallbackContentBrowserClient(WebContents* web_contents)
+      : web_contents_(web_contents) {}
+
+  void OpenURL(SiteInstance* site_instance,
+               const OpenURLParams& params,
+               base::OnceCallback<void(WebContents*)> callback) override {
+    // Clear `web_contents_` before running `callback` so the `raw_ptr` does
+    // not dangle if DidOpenURL() synchronously destroys the WebContents inside
+    // Activate().
+    WebContents* contents = web_contents_;
+    web_contents_ = nullptr;
+    std::move(callback).Run(contents);
+  }
+
+ private:
+  raw_ptr<WebContents> web_contents_;
+};
+
+// Bundles the WebContents, custom focus/activate hooks, and committed window
+// ServiceWorkerClient needed to drive FocusWindowClient() end-to-end.
+struct WindowClientFocusHarness {
+  WindowClientFocusHarness(EmbeddedWorkerTestHelper* helper,
+                           ServiceWorkerRegistration* registration,
+                           const GURL& scope,
+                           base::OnceClosure on_focus,
+                           base::OnceClosure on_activate)
+      : delegate(std::move(on_activate)) {
+    // 1. Create a WebContents backed by `delegate` so Activate() routes into
+    //    `on_activate`.
+    web_contents = WebContentsTester::CreateTestWebContents(
+        helper->browser_context(), nullptr);
+    web_contents->SetDelegate(&delegate);
+
+    // 2. Swap out the default TestRenderWidgetHostView with one that invokes
+    //    `on_focus` during Focus(). RenderWidgetHostViewBase is
+    //    self-owned; TestRenderWidgetHostView's constructor registers `this`
+    //    via `rwh->SetView(this)` and RenderWidgetHostImpl deletes it via
+    //    DestroyImpl(), so the raw `new` here does not leak.
+    auto* frame_host =
+        static_cast<RenderFrameHostImpl*>(web_contents->GetPrimaryMainFrame());
+    RenderWidgetHostImpl* rwh = frame_host->GetRenderWidgetHost();
+    CHECK(rwh->GetView());
+    rwh->GetView()->DestroyOrDefer();
+    new FocusCallbackRenderWidgetHostView(rwh, std::move(on_focus));
+
+    // 3. Register a committed window ServiceWorkerClient matching the worker's
+    //    storage key and bound to `frame_host` so FocusClient() resolves this
+    //    WebContents as the target client.
+    ScopedServiceWorkerClient sw_client =
+        CreateServiceWorkerClient(helper->context(), scope);
+    sw_client->UpdateUrls(registration->scope(), registration->key().origin(),
+                          registration->key());
+    client_uuid = sw_client->client_uuid();
+    committed_client.emplace(std::move(sw_client), frame_host->GetGlobalId());
+  }
+
+  ~WindowClientFocusHarness() {
+    if (web_contents) {
+      web_contents->SetDelegate(nullptr);
+    }
+  }
+
+  // Declaration order is load-bearing: `web_contents` must be destroyed before
+  // `rvh_test_enabler` (which owns the test RenderViewHost environment) and
+  // before `delegate` (to prevent `WebContentsImpl::delegate_` from dangling
+  // if a test fails before clearing it).
+  ActivateCallbackWebContentsDelegate delegate;
+  RenderViewHostTestEnabler rvh_test_enabler;
+  std::unique_ptr<WebContents> web_contents;
+  std::optional<CommittedServiceWorkerClient> committed_client;
+  std::string client_uuid;
+};
+
+}  // namespace
+
+// Verifies that FocusClient() focuses and activates the target window client
+// when a pending window interaction event is present.
+TEST_P(ServiceWorkerVersionTest, FocusClient_Success) {
+  // Start and activate the service worker so we can send FocusClient() over
+  // its ServiceWorkerHost Mojo interface.
+  auto* service_worker =
+      helper_->AddNewPendingServiceWorker<FakeServiceWorker>(helper_.get());
+  ASSERT_EQ(blink::ServiceWorkerStatusCode::kOk,
+            StartServiceWorker(version_.get()));
+  service_worker->RunUntilInitializeGlobalScope();
+  version_->SetStatus(ServiceWorkerVersion::ACTIVATED);
+  registration_->SetActiveVersion(version_);
+
+  // Set up a live window client whose view and delegate record Focus() and
+  // Activate() without destroying any objects (baseline happy path).
+  bool focused = false;
+  bool activated = false;
+  WindowClientFocusHarness harness(
+      helper_.get(), registration_.get(), scope_,
+      base::BindLambdaForTesting([&]() { focused = true; }),
+      base::BindLambdaForTesting([&]() { activated = true; }));
+
+  // Start a NOTIFICATION_CLICK request to satisfy the browser-side window
+  // interaction gate; otherwise FocusClient() rejects with a bad message.
+  int request_id = version_->StartRequest(
+      ServiceWorkerMetrics::EventType::NOTIFICATION_CLICK, base::DoNothing());
+
+  EXPECT_FALSE(focused);
+  EXPECT_FALSE(activated);
+
+  // Trigger WindowClient#focus() and verify it focuses the view, activates the
+  // WebContents, and resolves with the target client's info.
+  base::test::TestFuture<blink::mojom::FocusResultPtr> future;
+  service_worker->host()->FocusClient(harness.client_uuid,
+                                      future.GetCallback());
+
+  blink::mojom::FocusResultPtr result = future.Take();
+  ASSERT_TRUE(result);
+  ASSERT_TRUE(result->is_client());
+  EXPECT_EQ(harness.client_uuid, result->get_client()->client_uuid);
+  EXPECT_TRUE(focused);
+  EXPECT_TRUE(activated);
+
+  version_->FinishRequest(request_id, /*was_handled=*/true);
+}
+
+// Verifies that FocusClient() handles synchronous WebContents destruction
+// during RenderWidgetHostView::Focus() and returns CLIENT_NOT_FOUND.
+TEST_P(ServiceWorkerVersionTest, FocusClient_WebContentsDestroyedDuringFocus) {
+  // Start and activate the service worker to obtain its ServiceWorkerHost.
+  auto* service_worker =
+      helper_->AddNewPendingServiceWorker<FakeServiceWorker>(helper_.get());
+  ASSERT_EQ(blink::ServiceWorkerStatusCode::kOk,
+            StartServiceWorker(version_.get()));
+  service_worker->RunUntilInitializeGlobalScope();
+  version_->SetStatus(ServiceWorkerVersion::ACTIVATED);
+  registration_->SetActiveVersion(version_);
+
+  // Inject synchronous WebContents destruction inside view->Focus(), modeling
+  // a synchronous platform or delegate callback that destroys the WebContents.
+  // Only `web_contents` is destroyed here (matching production, where
+  // ServiceWorkerClient teardown waits for async Mojo pipe disconnect), and
+  // `harness` is heap-allocated so the focus callback can capture it before
+  // construction completes.
+  bool activated = false;
+  std::unique_ptr<WindowClientFocusHarness> harness;
+  harness = std::make_unique<WindowClientFocusHarness>(
+      helper_.get(), registration_.get(), scope_,
+      base::BindLambdaForTesting([&]() { harness->web_contents.reset(); }),
+      base::BindLambdaForTesting([&]() { activated = true; }));
+
+  // Satisfy the browser-side window interaction gate for FocusClient().
+  int request_id = version_->StartRequest(
+      ServiceWorkerMetrics::EventType::NOTIFICATION_CLICK, base::DoNothing());
+
+  ASSERT_TRUE(harness->web_contents);
+
+  // Call FocusClient(). After view->Focus() destroys the WebContents,
+  // FocusWindowClient() must detect the invalidated WeakPtr, skip Activate(),
+  // and return CLIENT_NOT_FOUND.
+  base::test::TestFuture<blink::mojom::FocusResultPtr> future;
+  service_worker->host()->FocusClient(harness->client_uuid,
+                                      future.GetCallback());
+
+  blink::mojom::FocusResultPtr result = future.Take();
+  ASSERT_TRUE(result);
+  ASSERT_TRUE(result->is_error_code());
+  EXPECT_EQ(blink::mojom::FocusError::CLIENT_NOT_FOUND,
+            result->get_error_code());
+  EXPECT_FALSE(harness->web_contents);
+  EXPECT_FALSE(activated);
+
+  version_->FinishRequest(request_id, /*was_handled=*/true);
+}
+
+// Verifies that FocusClient() handles synchronous WebContents destruction
+// during WebContents::Activate() and returns CLIENT_NOT_FOUND.
+TEST_P(ServiceWorkerVersionTest,
+       FocusClient_WebContentsDestroyedDuringActivate) {
+  // Start and activate the service worker to obtain its ServiceWorkerHost.
+  auto* service_worker =
+      helper_->AddNewPendingServiceWorker<FakeServiceWorker>(helper_.get());
+  ASSERT_EQ(blink::ServiceWorkerStatusCode::kOk,
+            StartServiceWorker(version_.get()));
+  service_worker->RunUntilInitializeGlobalScope();
+  version_->SetStatus(ServiceWorkerVersion::ACTIVATED);
+  registration_->SetActiveVersion(version_);
+
+  // Allow view->Focus() to succeed, then synchronously destroy only
+  // `web_contents` inside WebContents::Activate() to isolate the
+  // `!weak_web_contents` / `!weak_render_frame_host` post-Activate() check.
+  bool focused = false;
+  std::unique_ptr<WindowClientFocusHarness> harness;
+  harness = std::make_unique<WindowClientFocusHarness>(
+      helper_.get(), registration_.get(), scope_,
+      base::BindLambdaForTesting([&]() { focused = true; }),
+      base::BindLambdaForTesting([&]() { harness->web_contents.reset(); }));
+
+  // Satisfy the browser-side window interaction gate for FocusClient().
+  int request_id = version_->StartRequest(
+      ServiceWorkerMetrics::EventType::NOTIFICATION_CLICK, base::DoNothing());
+
+  ASSERT_TRUE(harness->web_contents);
+
+  // Call FocusClient(). Focus() runs normally, Activate() destroys the
+  // WebContents, and FocusWindowClient() must return CLIENT_NOT_FOUND.
+  base::test::TestFuture<blink::mojom::FocusResultPtr> future;
+  service_worker->host()->FocusClient(harness->client_uuid,
+                                      future.GetCallback());
+
+  blink::mojom::FocusResultPtr result = future.Take();
+  ASSERT_TRUE(result);
+  ASSERT_TRUE(result->is_error_code());
+  EXPECT_EQ(blink::mojom::FocusError::CLIENT_NOT_FOUND,
+            result->get_error_code());
+  EXPECT_TRUE(focused);
+  EXPECT_FALSE(harness->web_contents);
+
+  version_->FinishRequest(request_id, /*was_handled=*/true);
+}
+
+// Verifies that FocusClient() handles synchronous ServiceWorkerClient
+// destruction during WebContents::Activate() and returns CLIENT_NOT_FOUND.
+TEST_P(ServiceWorkerVersionTest,
+       FocusClient_ServiceWorkerClientDestroyedDuringActivate) {
+  // Start and activate the service worker to obtain its ServiceWorkerHost.
+  auto* service_worker =
+      helper_->AddNewPendingServiceWorker<FakeServiceWorker>(helper_.get());
+  ASSERT_EQ(blink::ServiceWorkerStatusCode::kOk,
+            StartServiceWorker(version_.get()));
+  service_worker->RunUntilInitializeGlobalScope();
+  version_->SetStatus(ServiceWorkerVersion::ACTIVATED);
+  registration_->SetActiveVersion(version_);
+
+  // Allow view->Focus() to succeed, then synchronously destroy only the
+  // ServiceWorkerClient inside WebContents::Activate() while keeping
+  // `web_contents` alive so `!weak_service_worker_client` is exercised without
+  // short-circuiting on `!weak_web_contents`.
+  bool focused = false;
+  std::unique_ptr<WindowClientFocusHarness> harness;
+  harness = std::make_unique<WindowClientFocusHarness>(
+      helper_.get(), registration_.get(), scope_,
+      base::BindLambdaForTesting([&]() { focused = true; }),
+      base::BindLambdaForTesting([&]() {
+        helper_->context()
+            ->service_worker_client_owner()
+            .DestroyServiceWorkerClient(harness->committed_client->AsWeakPtr());
+      }));
+
+  // Satisfy the browser-side window interaction gate for FocusClient().
+  int request_id = version_->StartRequest(
+      ServiceWorkerMetrics::EventType::NOTIFICATION_CLICK, base::DoNothing());
+
+  ASSERT_TRUE(harness->web_contents);
+  ASSERT_TRUE(harness->committed_client->AsWeakPtr());
+
+  // Call FocusClient(). Focus() runs normally, Activate() destroys only the
+  // ServiceWorkerClient, and FocusWindowClient() must bail with
+  // CLIENT_NOT_FOUND before reading fields from `weak_service_worker_client`.
+  base::test::TestFuture<blink::mojom::FocusResultPtr> future;
+  service_worker->host()->FocusClient(harness->client_uuid,
+                                      future.GetCallback());
+
+  blink::mojom::FocusResultPtr result = future.Take();
+  ASSERT_TRUE(result);
+  ASSERT_TRUE(result->is_error_code());
+  EXPECT_EQ(blink::mojom::FocusError::CLIENT_NOT_FOUND,
+            result->get_error_code());
+  EXPECT_TRUE(focused);
+  EXPECT_TRUE(harness->web_contents);
+  EXPECT_FALSE(harness->committed_client->AsWeakPtr());
+
+  version_->FinishRequest(request_id, /*was_handled=*/true);
+}
+
+// Verifies that OpenNewTab() handles synchronous WebContents destruction during
+// WebContents::Activate() in DidOpenURL().
+TEST_P(ServiceWorkerVersionTest,
+       OpenNewTab_WebContentsDestroyedDuringActivate) {
+  // Start and activate the service worker to obtain its ServiceWorkerHost.
+  auto* service_worker =
+      helper_->AddNewPendingServiceWorker<FakeServiceWorker>(helper_.get());
+  ASSERT_EQ(blink::ServiceWorkerStatusCode::kOk,
+            StartServiceWorker(version_.get()));
+  service_worker->RunUntilInitializeGlobalScope();
+  version_->SetStatus(ServiceWorkerVersion::ACTIVATED);
+
+  // Create the WebContents that OpenURL() will return to DidOpenURL(), and
+  // wire its delegate to destroy it synchronously inside Activate().
+  // Note that `delegate` is declared before `web_contents` (and its callback is
+  // bound afterward) so `web_contents` is always torn down before `delegate`
+  // even if an assertion fails early.
+  ActivateCallbackWebContentsDelegate delegate;
+  RenderViewHostTestEnabler rvh_test_enabler;
+  std::unique_ptr<WebContents> web_contents =
+      WebContentsTester::CreateTestWebContents(helper_->browser_context(),
+                                               nullptr);
+  delegate.set_on_activate(
+      base::BindLambdaForTesting([&]() { web_contents.reset(); }));
+  web_contents->SetDelegate(&delegate);
+
+  // EmbeddedWorkerTestHelper sets `process_id_for_test_`, which
+  // short-circuits AllocateWorkerProcess() and leaves `worker_process_map_`
+  // empty. Clear that shortcut and allocate a real SiteInstance for the
+  // running worker so OpenWindow() resolves a non-null SiteInstance and
+  // reaches ContentBrowserClient::OpenURL() -> DidOpenURL().
+  ServiceWorkerProcessManager* process_manager =
+      helper_->context_wrapper()->process_manager();
+  process_manager->SetProcessIdForTest(ChildProcessId());
+  ServiceWorkerProcessManager::AllocatedProcessInfo allocated_info;
+  ASSERT_EQ(
+      blink::ServiceWorkerStatusCode::kOk,
+      process_manager->AllocateWorkerProcess(
+          version_->embedded_worker()->embedded_worker_id(),
+          version_->script_url(),
+          network::mojom::CrossOriginEmbedderPolicyValue::kNone,
+          /*can_use_existing_process=*/true,
+          blink::mojom::AncestorFrameType::kNormalFrame, &allocated_info));
+
+  // Override the ContentBrowserClient for this test so OpenURL() invokes
+  // DidOpenURL() with our test WebContents; restore the prior client on exit.
+  OpenURLCallbackContentBrowserClient browser_client(web_contents.get());
+  ScopedContentBrowserClientSetting browser_client_setting(&browser_client);
+
+  // Satisfy the browser-side window interaction gate for OpenNewTab().
+  int request_id = version_->StartRequest(
+      ServiceWorkerMetrics::EventType::NOTIFICATION_CLICK, base::DoNothing());
+
+  ASSERT_TRUE(web_contents);
+
+  // Trigger Clients#openWindow(). DidOpenURL() calls Activate(), which
+  // destroys `web_contents`; DidOpenURL() must detect the invalid WeakPtr,
+  // skip GetPrimaryMainFrame() / OpenURLObserver creation, and report failure.
+  base::test::TestFuture<bool, ServiceWorkerClientInfoPtr,
+                         const std::optional<std::string>&>
+      future;
+  service_worker->host()->OpenNewTab(scope_.Resolve("page.html"),
+                                     future.GetCallback());
+
+  ASSERT_TRUE(future.Wait());
+  EXPECT_FALSE(std::get<0>(future.Get()));
+  EXPECT_FALSE(std::get<1>(future.Get()));
+  EXPECT_FALSE(web_contents);
+
+  version_->FinishRequest(request_id, /*was_handled=*/true);
 }
 
 TEST_P(ServiceWorkerVersionTest, SetStatus_ReentrantSkipWaiting) {
