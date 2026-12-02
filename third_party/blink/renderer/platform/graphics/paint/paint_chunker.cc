@@ -354,7 +354,7 @@ void PaintChunker::ProcessBackgroundColorCandidate(const DisplayItem& item) {
   // set the candidate to be this item.
   auto& chunk = chunks_.back();
   if (item.IsDrawing() && item.DrawsContent()) {
-    PaintChunk::BackgroundColorInfo item_background_color =
+    DrawingDisplayItem::BackgroundColorInfo item_background_color =
         To<DrawingDisplayItem>(item).BackgroundColor();
     float min_background_area = kMinBackgroundColorCoverageRatio *
                                 chunk.bounds.width() * chunk.bounds.height();
@@ -368,7 +368,9 @@ void PaintChunker::ProcessBackgroundColorCandidate(const DisplayItem& item) {
                 item_background_color.color.toSkColor(),
                 chunk.background_color.color.toSkColor()));
       } else {
-        chunk.background_color = item_background_color;
+        chunk.background_color.color = item_background_color.color;
+        chunk.background_color.area = item_background_color.area;
+        chunk.is_solid_color = item_background_color.is_solid_color;
       }
     }
   }
@@ -384,7 +386,7 @@ void PaintChunker::FinalizeLastChunkProperties() {
   if (chunk.size() > 1 ||
       chunk.background_color.area !=
           static_cast<float>(chunk.bounds.width()) * chunk.bounds.height()) {
-    chunk.background_color.is_solid_color = false;
+    chunk.is_solid_color = false;
   }
 }
 

@@ -543,22 +543,22 @@ TEST_P(PaintControllerPaintTest, PaintChunkIsSolidColor) {
   auto chunks = ContentPaintChunks();
   ASSERT_EQ(6u, chunks.size());
   // View background.
-  EXPECT_TRUE(chunks[0].background_color.is_solid_color);
+  EXPECT_TRUE(chunks[0].is_solid_color);
   EXPECT_EQ(SkColors::kWhite, chunks[0].background_color.color);
   // target1.
-  EXPECT_TRUE(chunks[1].background_color.is_solid_color);
+  EXPECT_TRUE(chunks[1].is_solid_color);
   EXPECT_EQ(SkColors::kBlue, chunks[1].background_color.color);
   // target2.
-  EXPECT_FALSE(chunks[2].background_color.is_solid_color);
+  EXPECT_FALSE(chunks[2].is_solid_color);
   EXPECT_EQ(SkColors::kBlue, chunks[2].background_color.color);
   // target3.
-  EXPECT_FALSE(chunks[3].background_color.is_solid_color);
+  EXPECT_FALSE(chunks[3].is_solid_color);
   EXPECT_EQ(SkColors::kBlue, chunks[3].background_color.color);
   // target4.
-  EXPECT_FALSE(chunks[4].background_color.is_solid_color);
+  EXPECT_FALSE(chunks[4].is_solid_color);
   EXPECT_EQ(SkColors::kBlue, chunks[4].background_color.color);
   // target5.
-  EXPECT_TRUE(chunks[5].background_color.is_solid_color);
+  EXPECT_TRUE(chunks[5].is_solid_color);
   EXPECT_EQ(SkColors::kBlue, chunks[5].background_color.color);
 }
 

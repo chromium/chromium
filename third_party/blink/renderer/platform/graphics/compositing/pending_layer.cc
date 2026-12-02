@@ -50,8 +50,7 @@ PendingLayer::PendingLayer(const PaintArtifact& artifact,
       property_tree_state_(first_chunk.properties.Unalias()),
       bounds_(first_chunk.bounds),
       rect_known_to_be_opaque_(first_chunk.rect_known_to_be_opaque),
-      solid_color_chunk_index_(
-          first_chunk.background_color.is_solid_color ? 0 : kNotFound),
+      solid_color_chunk_index_(first_chunk.is_solid_color ? 0 : kNotFound),
       compositing_type_(compositing_type),
       hit_test_opaqueness_(first_chunk.hit_test_opaqueness),
       canvas_drawable_id_(canvas_drawable_id),
@@ -752,7 +751,7 @@ bool PendingLayer::UsesSolidColorLayer() const {
 
 SkColor4f PendingLayer::GetSolidColor() const {
   CHECK_NE(solid_color_chunk_index_, kNotFound);
-  DCHECK(chunks_[solid_color_chunk_index_].background_color.is_solid_color);
+  DCHECK(chunks_[solid_color_chunk_index_].is_solid_color);
   return chunks_[solid_color_chunk_index_].background_color.color;
 }
 

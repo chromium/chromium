@@ -118,7 +118,7 @@ TestPaintArtifact& TestPaintArtifact::RectDrawing(
   chunk.background_color.color = background_color.color;
   chunk.background_color.area = background_color.area;
   // is_solid_color should be set explicitly with IsSolidColor().
-  chunk.background_color.is_solid_color = false;
+  chunk.is_solid_color = false;
   DidAddDisplayItem();
   return *this;
 }
@@ -197,7 +197,7 @@ TestPaintArtifact& TestPaintArtifact::HasText() {
 TestPaintArtifact& TestPaintArtifact::IsSolidColor() {
   auto& chunk = paint_artifact_->GetPaintChunks().back();
   DCHECK_EQ(chunk.size(), 1u);
-  chunk.background_color.is_solid_color = true;
+  chunk.is_solid_color = true;
   return *this;
 }
 

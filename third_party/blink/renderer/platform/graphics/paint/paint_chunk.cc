@@ -18,13 +18,13 @@ struct SameSizeAsPaintChunk {
   wtf_size_t begin_index;
   wtf_size_t end_index;
   PaintChunk::Id id;
-  PaintChunk::BackgroundColorInfo background_color;
   TraceablePropertyTreeState properties;
   Member<HitTestData> hit_test_data;
   Member<RegionCaptureData> region_capture_data;
   Member<LayerSelectionData> layer_selection;
   Member<TrackedElementRects> tracked_element_rects;
   Member<const PaintFrameSecurityOrigin> frame_origin;
+  PaintChunk::BackgroundColorInfo background_color;
   gfx::Rect bounds;
   gfx::Rect drawable_bounds;
   gfx::Rect rect_known_to_be_opaque;
@@ -34,6 +34,11 @@ struct SameSizeAsPaintChunk {
 };
 
 ASSERT_SIZE(PaintChunk, SameSizeAsPaintChunk);
+
+// Catches a performance cliff when growing `PaintChunk` past 128 bytes with
+// compressed GC pointers, though it is okay to remove if the Oilpan page size
+// risks are understood (crbug.com/592026462).
+static_assert(sizeof(Member<void*>) > 4 || sizeof(PaintChunk) <= 128);
 
 bool PaintChunk::EqualsForUnderInvalidationChecking(
     const PaintChunk& other) const {
