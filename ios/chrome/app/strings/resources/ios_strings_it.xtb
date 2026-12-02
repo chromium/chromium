@@ -150,6 +150,7 @@
 <translation id="1408847409015257906">Tocca l'opzione "Privacy e sicurezza".</translation>
 <translation id="1411386976162024013">Ricerca visiva di Lens</translation>
 <translation id="1414315029670184034">Non consentire ai siti di usare la fotocamera</translation>
+<translation id="141484693809490782"><ph name="WEBSITE" /> vuole scaricare un file e aprirlo nel tuo Wallet.</translation>
 <translation id="1426410128494586442">Sì</translation>
 <translation id="1430915738399379752">Stampa</translation>
 <translation id="1433478348197382180">Modalità Lettura</translation>
@@ -2594,6 +2595,7 @@ Puoi ricominciare in qualsiasi momento.</translation>
 <translation id="8909459547399237818">Seleziona Gestore delle password, quindi tocca Aggiungi widget</translation>
 <translation id="891282356902782456">La password viene salvata solo su questo dispositivo. Per usarla sugli altri tuoi dispositivi, salvala nel tuo Account Google <ph name="EMAIL" />.</translation>
 <translation id="8915916167043355778">Chiudi tutte</translation>
+<translation id="8917404568798356367"><ph name="WEBSITE" /> vuole scaricare un file e aggiungerlo al tuo calendario.</translation>
 <translation id="892185197271200809">Tutte le persone perderanno immediatamente l'accesso al gruppo di schede "<ph name="GROUP_NAME" />", che verrà eliminato da tutti i dispositivi</translation>
 <translation id="8923178205567790913">Password</translation>
 <translation id="8926498511977337209">Naviga in Incognito</translation>

@@ -150,6 +150,7 @@
 <translation id="1408847409015257906">点按“隐私与安全”。</translation>
 <translation id="1411386976162024013">智能镜头视觉搜索</translation>
 <translation id="1414315029670184034">不允许网站使用您的摄像头</translation>
+<translation id="141484693809490782"><ph name="WEBSITE" /> 想下载文件并在“钱包”中将其打开。</translation>
 <translation id="1426410128494586442">是</translation>
 <translation id="1430915738399379752">打印</translation>
 <translation id="1433478348197382180">阅读模式</translation>
@@ -2594,6 +2595,7 @@
 <translation id="8909459547399237818">选择“密码管理工具”，然后点按“添加小组件”</translation>
 <translation id="891282356902782456">这个密码仅会保存到此设备上。如果想在您的其他设备上使用它，请将它保存到您的 Google 账号 <ph name="EMAIL" /> 中。</translation>
 <translation id="8915916167043355778">全部关闭</translation>
+<translation id="8917404568798356367"><ph name="WEBSITE" /> 想下载文件并将其添加到您的日历中。</translation>
 <translation id="892185197271200809">所有人将立即失去对标签页分组“<ph name="GROUP_NAME" />”的访问权限，并且该分组将从所有设备中删除</translation>
 <translation id="8923178205567790913">密码</translation>
 <translation id="8926498511977337209">试试无痕浏览</translation>

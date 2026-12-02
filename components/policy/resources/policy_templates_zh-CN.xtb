@@ -496,6 +496,15 @@
 <translation id="1386369130542976774">指定 ChromeOS 设备每周哪些时段无法使用</translation>
 <translation id="138847842893090358">报告操作系统更新状态</translation>
 <translation id="1389138080311956934">尽可能节省内存。</translation>
+<translation id="1389862042962362405">防止手动删除 <ph name="YOUTUBE_PRODUCT_NAME" /> Cookie。
+
+此政策旨在防止用户从网站设置页面手动清除 <ph name="YOUTUBE_PRODUCT_NAME" /> Cookie 后，访问未经授权的 <ph name="YOUTUBE_PRODUCT_NAME" />。
+
+如果启用此政策，系统会阻止用户手动删除 <ph name="YOUTUBE_PRODUCT_NAME" /> Cookie。
+
+如果停用此政策或不设置任何值，系统会允许用户正常删除 <ph name="YOUTUBE_PRODUCT_NAME" /> Cookie。
+
+注意：此政策仅能阻止从网站设置界面中手动删除，而不会阻止通过 <ph name="CLEAR_BROWSING_DATA_ON_EXIT_LIST_POLICY_NAME" /> 或 <ph name="BROWSING_DATA_LIFETIME_POLICY_NAME" /> 政策自动删除。无论此政策如何设置，用户仍可通过“清除浏览数据”对话框清除所有 Cookie。</translation>
 <translation id="1390529781843037070">如果此政策已启用或未设置，用户便可通过 <ph name="PRODUCT_NAME" /> 的打印对话框使用 <ph name="CLOUD_PRINT_NAME" />进行打印<ph name="PRODUCT_NAME" /> 可以将文档提交到 <ph name="CLOUD_PRINT_NAME" />进行打印。这不会妨碍用户在网站上提交打印任务。
 
       如果此政策已停用，用户将无法通过 <ph name="PRODUCT_NAME" /> 的打印对话框使用 <ph name="CLOUD_PRINT_NAME" />进行打印。
@@ -3692,6 +3701,13 @@ ClearCrossSiteCrossBrowsingContextGroupWindowName 变体可控制是否为顶层
 
       配置的网站将自动在其他浏览器（而非 <ph name="PRODUCT_NAME" />）中打开。</translation>
 <translation id="3252724033247471310">允许这些来源使用同源标签页截取功能</translation>
+<translation id="3253165262360868986">允许设置网址格式清单，指定 Gemini 应用集成功能无法直接对哪些网站的网页执行操作。
+
+如果网址既不匹配许可清单也不匹配屏蔽清单，系统会使用 <ph name="GEMINI_ACT_ON_WEB_SETTINGS_POLICY_NAME" />。
+
+如果某个网址同时匹配许可清单和屏蔽清单，则由最具体的过滤条件决定是允许还是屏蔽该网址。如果两个清单中匹配的过滤条件同等具体，则以许可清单为准。
+
+如需详细了解有效网址格式，请访问 https://support.google.com/chrome/a?p=url_blocklist_filter_format。</translation>
 <translation id="325374928725737694">如果此政策已停用，则自助服务终端 Web 应用无法离线运行。只有在设备处于离线状态时，启动的自助服务终端会话才会显示网络提示。这可确保设备在成功启动应用之前处于在线状态。
 
 如果应用已设置为自动启动，且 <ph name="PROMPT_POLICY_NAME" /> (<ph name="PROMPT_POLICY_URL" />) 已停用，则此网络提示可能不会显示。
@@ -4544,6 +4560,8 @@ SwiftShader 曾用于在没有 GPU 加速的系统（例如无头系统或虚拟
 
 在 <ph name="MAC_OS_NAME" /> 上，此政策仅适用于通过 MDM 进行管理的实例、已通过 MCX 加入网域的实例或已在 <ph name="CHROME_ENTERPRISE_CORE_NAME" />中注册的实例。</translation>
 <translation id="3845318141474759319">允许使用生成式 AI 壁纸，但不改进 AI 模型</translation>
+<translation id="3847544623017056918">在任何非移动网络上预测网络操作。
+          （自版本 50 起弃用，对于除 <ph name="IOS_NAME" /> 以外的平台，自版本 52 起已移除。在 <ph name="IOS_NAME" /> 上，如果此政策的值设为 1，则系统仅会在连接到 Wi-Fi 时预加载网页；在版本 52 之后的其他平台上，此政策的值会被视为 0，即在连接到任何网络时都会预测网络操作。）</translation>
 <translation id="3848302969721895938">停用 ServiceWorkerAutoPreload</translation>
 <translation id="3849923496599301707">强制允许在自助服务终端模式下运行 Chrome 应用</translation>
 <translation id="3851443303439635700">控制嵌套阈值，以指定何时开始将 JavaScript setTimeout() 函数强制设为下限值</translation>
@@ -8006,6 +8024,11 @@ IP 地址空间覆盖有两种形式：
 <translation id="602318745029752898">允许在“随选朗读”功能中使用增强型网络文字转语音的语音</translation>
 <translation id="6026722971789064331">控制 File System API 在写入方面的使用</translation>
 <translation id="602728333950205286">默认搜索服务提供商的即搜即得网址</translation>
+<translation id="6029494776986262071">此政策旨在控制 <ph name="PRODUCT_NAME" /> 中的网络预测功能。它可控制 DNS 预提取、TCP 和 SSL 预连接以及网页预渲染。
+
+      如果您设置了此政策，用户便无法更改相关设置。如果您未设置此政策，系统会开启网络预测功能，但用户可以更改此设置。
+
+      在 <ph name="IOS_NAME" /> 上，此政策可控制 <ph name="PRODUCT_NAME" /> 中的网页预加载行为，如果将其设为 1，则仅在连接到 Wi-Fi 时预加载网页。如果您未设置此政策，系统会默认仅在连接到 Wi-Fi 时预加载网页，但用户可以更改此设置。</translation>
 <translation id="603410445099326293">在使用 POST 的建议网址中所需的参数</translation>
 <translation id="6034341625190551415">控制公用自助终端和自助服务终端账号类型。</translation>
 <translation id="6035597431797865964">允许受管理访客会话保留显示属性</translation>
@@ -11749,6 +11772,13 @@ Gemini 只能在部分国家/地区启用，并且仅支持部分语言。设置
 
       如果此政策未设置，系统会应用默认时间间隔（15 分钟）。</translation>
 <translation id="8420426128163801949">允许用户开启或关闭蓝牙</translation>
+<translation id="8420679458381299852">允许设置网址格式清单，指定 Gemini 应用集成功能可以直接对哪些网站的网页执行操作。
+
+如果网址既不匹配许可清单也不匹配屏蔽清单，系统会使用 <ph name="GEMINI_ACT_ON_WEB_SETTINGS_POLICY_NAME" />。
+
+如果某个网址同时匹配许可清单和屏蔽清单，则由最具体的过滤条件决定是允许还是屏蔽该网址。如果两个清单中匹配的过滤条件同等具体，则以许可清单为准。
+
+如需详细了解有效网址格式，请访问 https://support.google.com/chrome/a?p=url_blocklist_filter_format。</translation>
 <translation id="8421202694245456861">配置“<ph name="CLASS_TOOLS_NAME" />”的字幕功能</translation>
 <translation id="8422658829373743789">控制针对已停用的表单控件分派事件的新行为</translation>
 <translation id="8423237137411858515">本地文件保持只读模式</translation>

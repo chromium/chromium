@@ -21,6 +21,7 @@
 <translation id="1015318665228971643">Қалта атауын өзгерту</translation>
 <translation id="1016566241875885511">Қосымша ақпарат (міндетті емес)</translation>
 <translation id="1016876401615857435">Осы құрылғыда кіру кілттерін пайдалану үшін жеке басыңызды растаңыз</translation>
+<translation id="1017274157068243337">Қазіргі Gemini-ды пайдалануды жалғастыру үшін қайта іске қосыңыз</translation>
 <translation id="1017280919048282932">&amp;Сөздікке қосу</translation>
 <translation id="1018656279737460067">Бас тартылды</translation>
 <translation id="1020008977311763380">Номиналды өнімділік деңгейі: <ph name="CPU_TIER" /></translation>
@@ -212,6 +213,7 @@
 <translation id="1203247227716551969">Аккаунтыңызды растаңыз</translation>
 <translation id="1203942045716040624">Shared Worker: <ph name="SCRIPT_URL" /></translation>
 <translation id="1206832039833782423">Қауіпсіздік коды картаңыздың артқы жағында</translation>
+<translation id="1207569719181453240">Ұсынылған аккаунтты пайдалану</translation>
 <translation id="1208339823324516598">{GROUP_COUNT,plural, =1{Топты жою}other{Топтарды жою}}</translation>
 <translation id="1210376751550516429">Аудио шығысы құрылғысын таңдаңыз</translation>
 <translation id="1211769675100312947">Таңбашаларды сіз сұрыптайсыз</translation>
@@ -478,6 +480,7 @@
 <translation id="1517467582299994451">Код арқылы трансляциялау үшін Chrome браузерін синхрондау параметрлерін іске қосыңыз.</translation>
 <translation id="1521442365706402292">Сертификаттар басқару</translation>
 <translation id="1524903662136734524">Drive-тан қосу</translation>
+<translation id="1525266364271290250">Ұйымыңыз саясаттарды жаңартты және Chrome-дағы Gemini Enterprise-ды пайдалануды жалғастыру үшін браузерді қайта іске қосуды талап етеді.</translation>
 <translation id="1526274304859009691"><ph name="DEVICE" /> құрылғысынан кеңейтімдер мен басқа деректерді алу үшін аккаунтқа кіріңіз.</translation>
 <translation id="1526560967942511387">Атаусыз құжат</translation>
 <translation id="1529769834253316556">Жол биіктігі</translation>
@@ -1024,6 +1027,7 @@
 <translation id="2135420518376202233">Bluetooth құрылғысының атаулары</translation>
 <translation id="21354425047973905">PIN кодтарын жасыру</translation>
 <translation id="2135787500304447609">&amp;Жалғастыру</translation>
+<translation id="2135817401849813046">Профиль жасау керек пе?</translation>
 <translation id="2136476978468204130">Енгізілген құпия фраза дұрыс емес</translation>
 <translation id="2137871148058020508">Өнімдегі анықтама: PDF аудармалары оқу режимінің бүйірлік панелінде көрсетіледі.</translation>
 <translation id="2142328300403846845">Сілтемені басқа атпен ашу</translation>
@@ -1158,6 +1162,7 @@
 <translation id="2271452184061378400">Қойындылар топтары осы жерде сақталады.</translation>
 <translation id="2271986192355138465">Веб-қолданбаларды орнату жолын білу</translation>
 <translation id="2275352532065325930">Қойынды іздеу орны</translation>
+<translation id="2276192166848926921">Аккаунтты ауыстыру керек пе?</translation>
 <translation id="227763434929139750">Сайттардың қозғалыс немесе жарық датчиктерін пайдалануына рұқсат бермеу</translation>
 <translation id="2278193750452754829">Бұл сайтта кеңейтімдерге рұқсат беріледі. Мәзірді ашу үшін таңдаңыз</translation>
 <translation id="2278562042389100163">Браузер терезесін ашу</translation>
@@ -1219,6 +1224,7 @@
 <translation id="2343160676229467122"><ph name="SITE_NAME" /> сайтында кеңейтімдерге рұқсат берілмейді</translation>
 <translation id="2343390523044483367">"Жартасты таулар" ұлттық саябағы</translation>
 <translation id="234559068082989648">Chrome қолданбаларының ескі нұсқалары 2022 жылдың желтоқсанынан кейін ашылмайды. Қолданбаның жаңа нұсқасын орнату немесе оны жою үшін әкімшіге хабарласыңыз.</translation>
+<translation id="2346930159146218161">Осы компьютерде</translation>
 <translation id="2348729153658512593"><ph name="WINDOW_TITLE" /> – рұқсат сұралды, жауап беру үшін Ctrl + Forward пернелер тіркесімін басыңыз.</translation>
 <translation id="2349610121459545414">Осы сайтқа геодерегіңізді пайдалану рұқсатын беруді жалғастыру</translation>
 <translation id="2350133097354918058">Қайта жүктелді.</translation>
@@ -1353,6 +1359,7 @@
 <translation id="2491587035099903063"><ph name="LANGUAGE" /> тіліндегі дауысты алдын ала тыңдау</translation>
 <translation id="2492461744635776704">Сертификатқа қол қою сұрауы дайындалуда</translation>
 <translation id="2496180316473517155">Шолу журналы</translation>
+<translation id="2496341582341465204">Gemini-мен шолуды және жұмыс істеуді жалғастыра аласыз, бірақ ол ұйымыңыздың дереккөздеріне қосылмайды. Жауаптар ұйымыңыздың файлдары мен қызметтеріне негізделмейді және чат тарихыңыз тасымалданбайды.</translation>
 <translation id="2496616243169085015">Фотосурет</translation>
 <translation id="24977856422126200"><ph name="WINDOW_TITLE" />: бұл қойындыны Gemini-мен осы әңгіме бойы бөлісіп жатырсыз</translation>
 <translation id="2498539833203011245">Жию</translation>
@@ -1506,6 +1513,7 @@
 <translation id="2658941648214598230">Бастапқы контент көрсетілсін бе?</translation>
 <translation id="2660779039299703961">Оқиға</translation>
 <translation id="2661315027005813059">Алға-артқа өту кэшінде сақталған бет: <ph name="BACK_FORWARD_CACHE_PAGE_URL" /></translation>
+<translation id="2662584500881661299">Chrome-дағы Gemini-ды пайдалана беруіңізге болады, бірақ ол бұдан былай ұйымыңыз басқаратын ақпаратты таппайды немесе оған сілтеме жасамайды. Чат тарихыңыз тасымалданбайды.</translation>
 <translation id="2662876636500006917">Chrome Web Store</translation>
 <translation id="2665056444046933274">Сайттар бұл функцияны осы құрылғыдағы басқа қолданбалар мен қызметтерді пайдалану үшін қолдана алады.</translation>
 <translation id="2665394472441560184">Жаңа сөз қосу</translation>
@@ -1744,6 +1752,7 @@
 <translation id="2920346489891435227">Сілтемені оң жақ көріністе ашу</translation>
 <translation id="2920852127376356161">Протоколдарды өңдеуге рұқсаты жоқтар</translation>
 <translation id="292371311537977079">Chrome параметрлері</translation>
+<translation id="2924766244879918241">Профиль жасалды</translation>
 <translation id="2926085873880284723">Әдепкі таңбашаларды қалпына келтіру</translation>
 <translation id="2926708162326352948">Тақырып жүктеп салынған кескінге жаңартылды.</translation>
 <translation id="2928030851119977280">Таңдауыңыз сақталды. Ол басқа Google қызметтеріне кірген кезіңізде қолданылады.</translation>
@@ -1874,6 +1883,7 @@
 <translation id="3048742847101793553">Ұйымыңыз бұл файлды блоктады, себебі сканерлеу сәтсіз аяқталды.</translation>
 <translation id="3048917188684939573">Cast және құрылғы журналдары</translation>
 <translation id="3049356453907822148">Жаңа дағды қосу</translation>
+<translation id="3049518648433463756">Бар</translation>
 <translation id="3053273573829329829">Пайдаланушы PIN кодын қосу</translation>
 <translation id="3057938290530993634">Келесі жолы оңай кіргіңіз келсе, жиі кіретін веб-сайттарды бекіту үшін түртіп, ұстап тұрыңыз.</translation>
 <translation id="3058498974290601450">Синхрондау функциясын кез келген уақытта "Параметрлер" бөлімінен қоса аласыз.</translation>
@@ -1968,6 +1978,7 @@
 <translation id="3159335509547415276">Блокталған аккаунттар туралы ақпарат</translation>
 <translation id="3159493096109238499">Қоңыр сарғыш</translation>
 <translation id="3163085718713826852">Сертификат құпия сөзін енгізіңіз</translation>
+<translation id="3163123168164085995">Енді Chrome-дағы Gemini Enterprise қолжетімді</translation>
 <translation id="3163201441334626963">Жеткізуші <ph name="VENDOR_ID" /> ұсынған белгісіз өнім <ph name="PRODUCT_ID" /></translation>
 <translation id="3164329792803560526">Бұл қойынды <ph name="APP_NAME" /> қолданбасына жіберілуде.</translation>
 <translation id="3164924738522238507">Үй, жұмыс және т.б.</translation>
@@ -2518,6 +2529,7 @@
 <translation id="3721119614952978349">Сіз және Google</translation>
 <translation id="3721178866505920080">Кеңейтілген алдын ала жүктеуді қосу туралы қосымша ақпарат</translation>
 <translation id="3722624153992426516"><ph name="IMPORT_CERTIFICATE__INSTRUCTION_NAME" /> нұсқауы алынды</translation>
+<translation id="3722965255780629153">Аккаунт ауыстырылды</translation>
 <translation id="3726334084188857295"><ph name="SITE_ETLD_PLUS_ONE" /> • <ph name="LAST_USED" /></translation>
 <translation id="3726965532284929944">QT</translation>
 <translation id="3727187387656390258">Қалқымалы терезені тексеру</translation>
@@ -2764,6 +2776,7 @@
 <translation id="3950479158728806902">Тезірек кіру үшін кіру кілтін автоматты түрде жасау</translation>
 <translation id="3950755269510650933">Gemini қызметтерді жекелендіру үшін пайдалана алатын ақпаратты басқару</translation>
 <translation id="3950820424414687140">Кіру</translation>
+<translation id="3953908535048190971">Ұйымыңыздың саясаттарына байланысты Chrome-дағы Gemini Enterprise қолжетімді емес. Gemini-мен шолуды және жұмыс істеуді жалғастыра аласыз, бірақ ол ұйымыңыздың дереккөздеріне қосылмайды. Жауаптар ұйымыңыздың файлдары мен қызметтеріне негізделмейді.</translation>
 <translation id="3954953195017194676">Жақында WebRTC оқиға журналдарын жазып алмадыңыз</translation>
 <translation id="3955321697524543127">Сайттардың USB құрылғыларына қосылуына рұқсат бермеу</translation>
 <translation id="3957663711862465084">USB параметрлері</translation>
@@ -3081,6 +3094,7 @@
 <translation id="4330963457501417204">Жиылған қойындыларға курсорды апару арқылы жаю</translation>
 <translation id="4334768748331667190"><ph name="MODULE_NAME" /> енді қайта көрсетілмейтін болады.</translation>
 <translation id="4335835283689002019">"Қауіпсіз шолу" функциясы өшірулі.</translation>
+<translation id="4336342431188283719">Ұсынылған аккаунтты пайдалану</translation>
 <translation id="4336967529148557673">Chromium бұл тапсырманы аяқтауы үшін, аккаунтқа кіру қажет.</translation>
 <translation id="433776600277609450">Сүзгі қосу</translation>
 <translation id="4339203724549370495">Қолданбаны жою</translation>
@@ -3116,6 +3130,7 @@
 <translation id="4370759810292068807">Бұл функциялар жасанды интеллект технологиясын қолданады, олар әзірлеу циклінің бастапқы сатысында және кейде қате жіберуі мүмкін.</translation>
 <translation id="4373973310429385827">Шамшырақ</translation>
 <translation id="4375035964737468845">Жүктелген файлдарды ашу</translation>
+<translation id="4375713324844644827">Құрылғы: <ph name="DEVICE" /></translation>
 <translation id="4376226992615520204">Локация өшірулі.</translation>
 <translation id="4377363674125277448">Сервер сертификатында ақау болды.</translation>
 <translation id="4378154925671717803">Телефон</translation>
@@ -3250,6 +3265,7 @@
 <translation id="4522570452068850558">Мәліметтер</translation>
 <translation id="4522600456902129422">Бұл сайттың буферді әрі қарай көре беруіне рұқсат беру</translation>
 <translation id="4523876148417776526">XML сайт тізімдері әлі алынбады.</translation>
+<translation id="4525145875333990752">Chrome-дағы Gemini Enterprise қолжетімді емес</translation>
 <translation id="4526051299161934899">Жасырын сақталған қойындылар топтары</translation>
 <translation id="4528216716764031072">Заманауи (мөлдір)</translation>
 <translation id="4529455689802245339">Chrome-дағы автоматты субтитр жұмыс істемеуі мүмкін.</translation>
@@ -3375,6 +3391,7 @@
 <translation id="4666483368282673356">Gemini тарихын басқару</translation>
 <translation id="4667646546186544608">кішірейту, тарылту, кішірек, азайту, кеміту, масштабты кішірейту, бетті масштабтау</translation>
 <translation id="4668929960204016307">,</translation>
+<translation id="4670516938999126440">Бастапқыда Google аккаунтыңызбен байланыстырылған Gemini-мен шолуды жалғастыру үшін Chrome-ды қайта іске қосу қажет.</translation>
 <translation id="4670909875730475086">Құттықтаймыз! <ph name="APP_NAME" /> құрылғыңызға орнатылды.</translation>
 <translation id="4672759829555593783"><ph name="FILE_NAME" /> файлын қазір ашу</translation>
 <translation id="4673785607287397025">Қосылу кезінде қиындық туындады. Chromecast пен компьютер бір желіде екеніне көз жеткізіп, әрекетті қайталаңыз.</translation>
@@ -3411,8 +3428,10 @@
 <translation id="4699172675775169585">Кэштелген кескіндер мен файлдар</translation>
 <translation id="4699357559218762027">(автоматты іске қосу)</translation>
 <translation id="4699473989647132421">Жағалық сызық</translation>
+<translation id="4700248816060146237">Chrome-дағы Gemini Enterprise-ға қош келдіңіз!</translation>
 <translation id="4700734033170984447">Бұл бетті Gemini-мен қысқаша мазмұндау</translation>
 <translation id="4705082603944362042">{MIN_PIN_LENGTH,plural, =1{Жаңа PIN кодыңызды енгізіңіз. PIN коды кемінде бір таңбадан тұруы қажет және онда әріптер, сандар мен басқа таңбалар болуы мүмкін.}other{Жаңа PIN кодыңызды енгізіңіз. PIN коды кемінде # таңбадан тұруы қажет және онда әріптер, сандар мен басқа таңбалар болуы мүмкін.}}</translation>
+<translation id="4705416609012354006"><ph name="USER_EMAIL_ADDRESS" /> аккаунтын жаңа профиль терезесінде пайдаланыңыз. Қазіргі қойындыларыңыз ашық қалады.</translation>
 <translation id="4707337002099455863">Әрдайым барлық сайтта</translation>
 <translation id="4708849949179781599"><ph name="PRODUCT_NAME" /> жүйесінен шығу</translation>
 <translation id="4708892882822652439">Қойынды дыбысына да рұқсат беру</translation>
@@ -3746,6 +3765,7 @@
 <translation id="5068553687099139861">құпия сөздерді көрсету</translation>
 <translation id="5068919226082848014">Пицца</translation>
 <translation id="5070630163913211970">Жаңа чат бастаған кезде, қазіргі қойынды Gemini-ға жіберіледі. <ph name="LINK_BEGIN" />Жасанды интеллект және құпиялық туралы толық ақпарат<ph name="LINK_END" /></translation>
+<translation id="5071044909215005741">Gemini Enterprise-бен шолуды бастау үшін Chrome-ды қайта іске қосыңыз.</translation>
 <translation id="5071295820492622726">Соңғы жүктеп алынғандарға оралу</translation>
 <translation id="5071892329440114717">Стандартты қорғаныс туралы мәліметтерді көрсету</translation>
 <translation id="5072836811783999860">Басқарылатын бетбелгілерді көрсету</translation>
@@ -4840,6 +4860,7 @@
 <translation id="6334414747317381822">Дағдыларыңызды осы жерден табасыз</translation>
 <translation id="6336496072159969591">Осы белгішені басып, оны компьютеріңізге сақтаңыз.</translation>
 <translation id="6337543438445391085">Кейбір жеке ақпарат әлі де деректерге қосылуы мүмкін. Экспортталған файлдарды қарап шыққаныңызға көз жеткізіңіз.</translation>
+<translation id="633872643108308775">Аккаунт ауыстырылды</translation>
 <translation id="6339668969738228384"><ph name="USER_EMAIL_ADDRESS" /> үшін жаңа профиль жасау</translation>
 <translation id="6341850831632289108">Нақты орналасқан жеріңізді анықтау</translation>
 <translation id="6342069812937806050">Қазір ғана</translation>
@@ -4891,6 +4912,7 @@
 <translation id="6393550101331051049">Қорғалмаған контент көрсетуге рұқсаты барлар</translation>
 <translation id="6394634179843537518">Файл қосу</translation>
 <translation id="6395423953133416962"><ph name="BEGIN_LINK1" />Жүйе ақпараты<ph name="END_LINK1" /> мен <ph name="BEGIN_LINK2" />көрсеткіштерді<ph name="END_LINK2" /> жіберу</translation>
+<translation id="6397487714290370018">Chrome-дағы Gemini Enterprise-бен шолуды бастау үшін қайта іске қосыңыз</translation>
 <translation id="6398765197997659313">Толық экраннан шығу</translation>
 <translation id="639880411171387127">Google Lens-дегі таңдауыңыз. Оны жою үшін Enter немесе Backspace пернесін басыңыз.</translation>
 <translation id="6400360390396538896"><ph name="ORIGIN" /> сайтында рұқсат ету</translation>
@@ -5018,6 +5040,7 @@
 <translation id="6540488083026747005">Сіз осы сайтта үшінші тарап cookie файлдарына рұқсат еттіңіз.</translation>
 <translation id="6541638731489116978">Бұл сайттың қозғалыс датчиктеріңізді пайдалануына тыйым салынды.</translation>
 <translation id="6542417422899025860">Көптеген жеке ақпаратты автоматты түрде өшіру</translation>
+<translation id="6543442716664192638">Профиль жасау керек пе?</translation>
 <translation id="654871471440386944">Белсенді курсор режимі қосылсын ба?</translation>
 <translation id="6549689063733911810">Соңғы</translation>
 <translation id="6550675742724504774">Опциялар</translation>
@@ -5137,6 +5160,7 @@
 <translation id="6659594942844771486">Қойынды</translation>
 <translation id="6660099350750552197"><ph name="WINDOW_TITLE" /> – камерамен жазып жатыр</translation>
 <translation id="6660301751798595791">Дауыс таңдау</translation>
+<translation id="6660618475263683726">Gemini-мен шолуды жалғастыру үшін Chrome-ды қайта іске қосыңыз.</translation>
 <translation id="666099631117081440">Баспа серверлері</translation>
 <translation id="6662339038589469159">Gemini-дан сұрау үшін мәтінді таңдау</translation>
 <translation id="6662394424395160792">Құрылғылардың кез келгенінен сайттарға жылдам кіру үшін Google Password Manager пайдаланыңыз.</translation>
@@ -5151,6 +5175,7 @@
 <translation id="6670767097276846646">Кейбір кеңейтімдер Chrome-ға іздеу жүйелерін қоса алады.</translation>
 <translation id="6672697278890207089">Құпия фразаңызды енгізу</translation>
 <translation id="6673353404516008367">Инкогнито режимі <ph name="BEGIN_LINK" />браузерді қолдану әрекетіңізді<ph name="END_LINK" /> құрылғыңызды пайдаланатын басқа адамдардан құпия сақтайды.</translation>
+<translation id="6675643386639799976">Ауыссаңыз, чат тарихыңыз тасымалданбайды, бірақ параметрлерден кез келген уақытта қайта ауыса аласыз.</translation>
 <translation id="6675717447295898330">Бұрыннан бар деректерімді қоспай, жұмысқа арналған жаңа профиль жасау</translation>
 <translation id="6678604587151240716">Теңізде биік толқын тулайды. Алыста жер көрінеді. Қошқыл аспан көлегейлеп, көкжиектен қызғылт сары жарық ұшқындары сығалайды.</translation>
 <translation id="6678717876183468697">Сұрау URL мекенжайы</translation>
@@ -5170,6 +5195,7 @@
 <translation id="6694634756612002311">Бөлісу әрекетін басқару</translation>
 <translation id="6697172646384837537">Құпия сөздер импортталатын орынды таңдаңыз.</translation>
 <translation id="6698810901424468597"><ph name="WEBSITE_1" /> және <ph name="WEBSITE_2" /> сайттарындағы деректеріңізді оқу және өзгерту</translation>
+<translation id="6698843902793742388">Профильдер арасында кез келген уақытта ауысыңыз</translation>
 <translation id="6700480081846086223"><ph name="HOST_NAME" /> хостын трансляциялау</translation>
 <translation id="670121579181704262">&amp;Синхрондау қосулы</translation>
 <translation id="6701535245008341853">Профильді алу мүмкін емес.</translation>
@@ -5488,6 +5514,7 @@
 <translation id="7015135594296285641">Кеңейтімдерге рұқсат беру</translation>
 <translation id="7017219178341817193">Жаңа бет қосу</translation>
 <translation id="7017354871202642555">Терезе орнатылғаннан кейін режимді орнату мүмкін емес.</translation>
+<translation id="7017401995560463366">Бұл браузердің әкімшісі Chrome-дағы Gemini Enterprise-ды қосты. Оны <ph name="DOMAIN" /> жұмыс үшін реттеген. Ол ұйымның файлдары мен қызметтеріне негізделген ақпаратты тауып, жауап бере алады.</translation>
 <translation id="7020606255631609371">Ауысу үшін Chrome-ды қайта іске қосу қажет.</translation>
 <translation id="7020810150082302220">Әдепкі браузеріңіз өзгертілді</translation>
 <translation id="7020961208013161090">Кеңейтімдер және дағдылар</translation>
@@ -5607,6 +5634,7 @@
 <translation id="7165263843655074092">Бұл құрылғыда стандартты қауіпсіздік қорғанысын алып жатырсыз</translation>
 <translation id="7166017546802325772">Бұл топқа қатысты өзгеріс жоқ.</translation>
 <translation id="7167486101654761064">&amp;Түрі осындай файлдарды әрқашан ашу</translation>
+<translation id="7167492035723448423"><ph name="USER_EMAIL" /> аккаунтына қайта ауысу</translation>
 <translation id="7168109975831002660">Ең кіші қаріп өлшемі</translation>
 <translation id="7171000599584840888">Профиль қосу…</translation>
 <translation id="7172470549472604877">{NUM_TABS,plural, =1{Жаңа топқа қойынды қосу}other{Жаңа топқа қойындылар қосу}}</translation>
@@ -5677,11 +5705,13 @@
 <translation id="7227458944009118910">Төменде көрсетілген қолданбалар протокол сілтемелерін де өңдей алады. Басқа қолданбаларға рұқсат қажет.</translation>
 <translation id="7232962679391151113">{BOOKMARK_COUNT,plural, =1{1 бетбелгі және басқа элементтер тек осы құрылғыға сақталды. Оларды басқа құрылғыларыңызда пайдалану үшін Google аккаунтына сақтаңыз.}other{{BOOKMARK_COUNT} бетбелгі және басқа элементтер тек осы құрылғыға сақталды. Оларды басқа құрылғыларыңызда пайдалану үшін Google аккаунтына сақтаңыз.}}</translation>
 <translation id="723343421145275488">Суреттерді <ph name="VISUAL_SEARCH_PROVIDER" /> арқылы іздеу</translation>
+<translation id="7234562059184754703">Осы терезеде <ph name="USER_EMAIL_ADDRESS" /> аккаунтына ауысыңыз. Қазіргі қойындыларыңыз ашық қалады.</translation>
 <translation id="7235716375204803342">Әрекеттер журналы алынуда...</translation>
 <translation id="7235737137505019098">Басқа аккаунттар үшін қауіпсіздік кілтіндегі орын жеткіліксіз.</translation>
 <translation id="7235873936132740888">Белгілі бір сілтемелерге (мысалы, электрондық пошта клиентінде жаңа хабар жасау немесе онлайн күнтізбеге жаңа іс-шаралар қосу) басқан кезде, сайттар арнайы тапсырмаларды орындайды.</translation>
 <translation id="7237454422623102448">Жүйе параметрлері</translation>
 <translation id="7237820815228048635"><ph name="EXAMPLE_DOMAIN_1" /> және <ph name="EXAMPLE_DOMAIN_2" /> домендеріне арналған</translation>
+<translation id="7238677216545503547">Gmail немесе YouTube сияқты кейбір Google қолданбаларының беттерін жаңарту қажет болуы мүмкін.</translation>
 <translation id="7239401402533584029">Қосымша өзгеріс енгізіп, шабыт беріп, интернетте кез келген нәрсені жазуға көмектеседі.</translation>
 <translation id="7241763419756062043">Іздеу және шолу сапасын таңдаңыз</translation>
 <translation id="7243092385765551741">Кіру кілтін жою керек пе?</translation>
@@ -6241,6 +6271,7 @@
 <translation id="7870005751202275328">Мекенжай жолағын басыңыз.</translation>
 <translation id="7876027585589532670">Таңбашаны өзгерту мүмкін емес.</translation>
 <translation id="7876243839304621966">Барлығын алып тастау</translation>
+<translation id="7876303817029245204">Чат тарихыңыз тасымалданбайды.</translation>
 <translation id="7877212753140190672">Осы сурет жайында сұрау</translation>
 <translation id="7877451762676714207">Белгісіз сервер қатесі. Әрекетті қайталап көріңіз немесе сервер әкімшісіне хабарласыңыз.</translation>
 <translation id="7879631849810108578">Пернелер тіркесімі орнатылды: <ph name="IDS_SHORT_SET_COMMAND" /></translation>
@@ -6307,6 +6338,7 @@
 <translation id="7946243258100028201">Бұл сайттың барлық қойындысын жапқанша, <ph name="ORIGIN" /> сайты <ph name="FOLDERNAME" /> қалтасындағы файлдарды көріп, көшіре алады</translation>
 <translation id="7946586320617670168">Дереккөз қауіпсіз болуы қажет</translation>
 <translation id="794676567536738329">Рұқсаттарды растау</translation>
+<translation id="7947179918742716848"><ph name="USER_EMAIL" /> үшін профиль жасалды. Осы мәзірде басқа профиліңізге орала аласыз.</translation>
 <translation id="7947962633355574091">Бейне мекенжайын к&amp;өшіру</translation>
 <translation id="7947964080535614577">Сайттар әдетте жарнамалар көрсетеді, сондықтан олар контентті немесе қызметтерді тегін ұсынады. Бірақ кейбір сайтта мезі қылатын немесе жалған ақпаратты жарнамалар кездесетіні белгілі.</translation>
 <translation id="7949038991703929816">Тарих жүктелмеді. Файлдарда жаңарту қызметінің жарамды журналдары бар екеніне көз жеткізіңіз.</translation>
@@ -6426,6 +6458,7 @@
 <translation id="8054517699425078995">Файлдың бұл түрі құрылғыңызға зиян келтіруі мүмкін. Бәрібір <ph name="FILE_NAME" /> сақтауды қалайсыз ба?</translation>
 <translation id="8054883179223321715">Арнайы бейне сайттар үшін қолжетімді</translation>
 <translation id="8058655154417507695">Жарамдылық мерзімі бітетін жыл</translation>
+<translation id="8058859727260002063"><ph name="USER_EMAIL" /> аккаунтына ауыстырылды</translation>
 <translation id="8058986560951482265">Үзік</translation>
 <translation id="8059417245945632445">&amp;Құрылғыларды тексеру</translation>
 <translation id="8061091456562007989">Оны қайта өзгерту</translation>
@@ -6518,11 +6551,13 @@
 <translation id="8163152278172770963">Сайттарға "суреттегі сурет" режимін автоматты түрде ашуға рұқсат бермеу</translation>
 <translation id="8163708146810922598">ең ескі</translation>
 <translation id="8164842729077473463">Бұл сайтты қорғалған контентті ойнату үшін идентификаторларды пайдаланудан блоктауды жалғастыру</translation>
+<translation id="8168423969194642240">Енді жұмысқа арналған Gemini-мен шола аласыз. Ол ұйымыңыздың файлдары мен қызметтеріне негізделген ақпаратты тауып, жауап бере алады.</translation>
 <translation id="8168435359814927499">Контент</translation>
 <translation id="8169165065843881617">{NUM_TABS,plural, =1{Қойындыны оқу тізіміне қосу}other{Қойындыларды оқу тізіміне қосу}}</translation>
 <translation id="8174047975335711832">Құрылғы туралы ақпарат</translation>
 <translation id="8176332201990304395">Ашық қызғылт және ақ</translation>
 <translation id="8177318697334260664">{NUM_TABS,plural, =1{Қойындыны жаңа терезеден ашу}other{Қойындыларды жаңа терезеден ашу}}</translation>
+<translation id="8177438555390725227">Профиль жасалды</translation>
 <translation id="8178657161962192959">Кеше аштыңыз</translation>
 <translation id="8180785270975217276">Қуат үнемдеу режимі қосылды</translation>
 <translation id="8181132988581553950">Gemini сіз кірген сайттарды қоса алғанда, сіз пайдаланатын сайттарды қолдана алады. Ол қажетті ақпаратты үшінші тараптарға жібереді. Бұл ақпаратқа сіз құпия деп санайтын жеке ақпарат кіруі мүмкін.</translation>
@@ -6754,6 +6789,7 @@
 <translation id="8434837876193928924">Қойындылар тобының мәліметтері</translation>
 <translation id="8435951291982398331">{NUM_TABS,plural, =1{Осы қойындыға қатысты ақауларды түзету}other{Осы қойындыларға қатысты ақауларды түзету}}</translation>
 <translation id="8436800506934625875">Google Password Manager-ге арналған қалпына келтірудің әріптік-цифрлық PIN кодын жасаңыз.</translation>
+<translation id="8437114898564982762">Бұл компьютердегі басқа Google қолданбаларына <ph name="USER_EMAIL" /> ретінде кіргенсіз.</translation>
 <translation id="8438518537545182071">Ата-анаңыздың таңдауымен енді интернетті қауіпсіз пайдалана аласыз.</translation>
 <translation id="8438566539970814960">Іздеу және сайттарды шолу жұмысын жақсарту</translation>
 <translation id="8439351243086395033">Төмен энергия режимінде Bluetooth құрылғыларына хабар жіберу және алу.</translation>
@@ -6911,6 +6947,7 @@
 <translation id="8606857385325125054">Бұл қолданбаны <ph name="PARENT_APP_NAME" /> орнатты. <ph name="APP_NAME" /> қолданбасын жойсаңыз, <ph name="PARENT_APP_NAME" /> қолданбасына немесе ол орнатқан басқа қолданбаларға әсер етпейді.</translation>
 <translation id="8607661817136110841">Қойындылар топтарыңыз</translation>
 <translation id="860907040896565281">Пернелер тіркесімін бейімдеу...</translation>
+<translation id="8609384931113445781">Чат тарихыңыз тасымалданбайды, бірақ оны <ph name="GEMINI_URL" /> бетінен таба аласыз. Сондай-ақ параметрлерден бастапқыда Google аккаунтыңызбен байланыстырылған Gemini-ға кез келген уақытта ауыса аласыз.</translation>
 <translation id="8609465669617005112">Жоғары қарай жылжыту</translation>
 <translation id="8611922158252451755">Сілтемені алған кез келген адам барлық қойындыны өзгерте алады, сол себепті тек тиісті адамдармен бөлісіңіз. Сілтеме мерзімі 48 сағаттан кейін аяқталады.</translation>
 <translation id="8612252270453580753">Бейнекадрды <ph name="VISUAL_SEARCH_PROVIDER" /> көмегімен іздеу</translation>
@@ -7029,6 +7066,7 @@
 <translation id="8715480913140015283">Фондық қойынды камераңызды пайдалануда</translation>
 <translation id="8716050156658570300">Сайттар қозғалыс және жарық датчиктерін пайдалануға рұқсат сұрай алады</translation>
 <translation id="8717864919010420084">Сілтемені көшіру</translation>
+<translation id="871802252366489669"><ph name="USER_EMAIL" /> аккаунтына қайта ауысу</translation>
 <translation id="8719472795285728850">Кеңейтім әрекеттерін тыңдау…</translation>
 <translation id="8721093493695533465">Бұл көрсетілген сайттар мен орнатылған қолданбаларда сақталған <ph name="TOTAL_USAGE" /> деректерді жояды.</translation>
 <translation id="8724859055372736596">&amp;Қалтада көрсету</translation>
@@ -7160,6 +7198,7 @@
 <translation id="8863753581171631212">Сілтемені жаңа <ph name="APP" /> қолданбасында ашу</translation>
 <translation id="8864055848767439877">"<ph name="TAB_NAME" />" қойындысы <ph name="APP_NAME" /> қолданбасына жіберілуде.</translation>
 <translation id="8864104359314908853">Құпия сөзіңіз сақталды</translation>
+<translation id="8864621997418130768">Gemini-мен шолуды жалғастыру үшін қайта іске қосыңыз</translation>
 <translation id="8866424952450451412">Келесі қызмет ұсынған арнаулы жұмыс процестерін басқару:</translation>
 <translation id="8867102760244540173">Қойындыларды іздеу…</translation>
 <translation id="8867568208303837180">Жіберілуде…</translation>
@@ -7417,6 +7456,7 @@
 <translation id="9148126808321036104">Қайта кіру</translation>
 <translation id="9148963623915467028">Бұл сайт геодерегіңізді пайдалана алады.</translation>
 <translation id="9149350223856106714">Google-дан осы бет жайында сұрау</translation>
+<translation id="9149838591339335235">Аккаунтты ауыстыру керек пе?</translation>
 <translation id="9149866541089851383">Өзгерту…</translation>
 <translation id="9150045010208374699">Камераңызды пайдалану</translation>
 <translation id="9154194610265714752">Жаңартылды</translation>

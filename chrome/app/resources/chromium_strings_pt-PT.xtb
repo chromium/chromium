@@ -420,6 +420,7 @@ Se esta página não estiver a funcionar conforme esperado, experimente permitir
 <translation id="5595526984151073167">{NUM_TABS,plural, =1{Partilhar separador com a Pesquisa}other{Partilhar # separadores com a Pesquisa}}</translation>
 <translation id="5596063723521813107">{COUNT,plural, =1{O seu administrador precisa que reinicie o Chromium para aplicar uma atualização. A janela isolada não vai ser reaberta.}other{O seu administrador precisa que reinicie o Chromium para aplicar uma atualização. As suas # janelas isoladas não vão ser reabertas.}}</translation>
 <translation id="5596627076506792578">Mais opções</translation>
+<translation id="5602727230429365683">Está a perder novas funcionalidades e correções de segurança. Para atualizar o Chromium, use o gestor de pacotes.</translation>
 <translation id="5608863008645990586">Mude para o Gemini Enterprise gerido por <ph name="DOMAIN" /></translation>
 <translation id="5614149501995591823">Está disponível uma <ph name="IMPORTANT_UPDATE" />. Pode reiniciar agora ou definir o Chromium para ser atualizado na próxima vez que o ecrã permanecer ligado e não for usado durante <ph name="IDLE_DURATION" />.</translation>
 <translation id="5623402015214259806">{0,plural, =0{Está disponível uma atualização do Chromium}=1{Está disponível uma atualização do Chromium}other{Está disponível uma atualização do Chromium há # dias}}</translation>

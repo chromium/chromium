@@ -497,6 +497,15 @@ Si elle est définie sur "PromptInTab", lorsque l'authentification de l'utilisat
 <translation id="1386369130542976774">Spécifie des intervalles hebdomadaires pendant lesquels les appareils ChromeOS ne peuvent pas être utilisés</translation>
 <translation id="138847842893090358">Indiquer l'état de la mise à jour du système</translation>
 <translation id="1389138080311956934">Économies de mémoire maximales.</translation>
+<translation id="1389862042962362405">Empêche la suppression manuelle des cookies <ph name="YOUTUBE_PRODUCT_NAME" />.
+
+Cette règle vise à empêcher les utilisateurs d'accéder à <ph name="YOUTUBE_PRODUCT_NAME" /> alors qu'ils n'y sont pas autorisés, après avoir supprimé manuellement les cookies <ph name="YOUTUBE_PRODUCT_NAME" /> à partir de la page des paramètres du site.
+
+Si cette règle est activée, les cookies <ph name="YOUTUBE_PRODUCT_NAME" /> ne peuvent pas être supprimés manuellement.
+
+Si cette règle est désactivée ou qu'elle n'est pas configurée, les cookies <ph name="YOUTUBE_PRODUCT_NAME" /> peuvent être supprimés normalement.
+
+Remarque : Cette règle empêche uniquement la suppression manuelle depuis l'UI des paramètres du site. Elle n'empêche pas la suppression automatique par les règles <ph name="CLEAR_BROWSING_DATA_ON_EXIT_LIST_POLICY_NAME" /> ou <ph name="BROWSING_DATA_LIFETIME_POLICY_NAME" />. Les utilisateurs peuvent toujours effacer tous leurs cookies via la boîte de dialogue "Effacer les données de navigation", indépendamment de cette règle.</translation>
 <translation id="1390529781843037070">Si vous activez cette règle, ou si vous ne la configurez pas, les utilisateurs peuvent imprimer sur <ph name="CLOUD_PRINT_NAME" /> à partir de la boîte de dialogue d'impression de <ph name="PRODUCT_NAME" />. <ph name="PRODUCT_NAME" /> peut envoyer des documents à <ph name="CLOUD_PRINT_NAME" /> pour impression. Cela n'empêche pas les utilisateurs d'envoyer des tâches d'impression sur des sites Web.
 
       Si vous désactivez cette règle, les utilisateurs ne peuvent pas imprimer sur <ph name="CLOUD_PRINT_NAME" /> à partir de la boîte de dialogue d'impression de <ph name="PRODUCT_NAME" />.
@@ -3707,6 +3716,13 @@ Cette règle est spécifique à <ph name="PRODUCT_NAME" /> et n'affecte pas <ph 
 
       Les sites Web configurés s'ouvrent automatiquement dans un navigateur autre que <ph name="PRODUCT_NAME" />.</translation>
 <translation id="3252724033247471310">Autoriser la capture d'onglet de même origine selon ces origines</translation>
+<translation id="3253165262360868986">Permet de définir une liste de formats d'URL indiquant les sites sur lesquels les intégrations de l'appli Gemini ne peuvent pas agir directement sur les pages Web.
+
+Les URL qui ne correspondent ni à la liste d'autorisation, ni à la liste de blocage utilisent <ph name="GEMINI_ACT_ON_WEB_SETTINGS_POLICY_NAME" />.
+
+Si une URL correspond à la fois à la liste d'autorisation et à la liste de blocage, le filtre le plus spécifique détermine si elle est autorisée ou bloquée. Si des filtres d'une précision équivalente correspondent dans les deux listes, la liste d'autorisation prévaut.
+
+Pour en savoir plus sur les formats d'URL valides, veuillez consulter https://support.google.com/chrome/a?p=url_blocklist_filter_format.</translation>
 <translation id="325374928725737694">Si la règle est désactivée, l'appli Web kiosque ne peut pas fonctionner hors connexion. Une invite réseau n'est affichée au démarrage d'une session Kiosque que si l'appareil est hors connexion. Cela permet de s'assurer que l'appareil est en ligne avant le lancement de l'appli avec succès.
 
 Il se peut que cette invite réseau ne s'affiche pas si une appli est configurée pour se lancer automatiquement et que <ph name="PROMPT_POLICY_NAME" /> (<ph name="PROMPT_POLICY_URL" />) est désactivé.
@@ -4576,6 +4592,7 @@ Sous <ph name="MS_WIN_NAME" />, cette règle n'est disponible que sur les instan
 
 Sous <ph name="MAC_OS_NAME" />, cette règle n'est disponible que sur les instances gérées via MDM, associées à un domaine via MCX ou qui bénéficient de <ph name="CHROME_ENTERPRISE_CORE_NAME" />.</translation>
 <translation id="3845318141474759319">Autoriser le fond d'écran par IA générative sans améliorer les modèles d'IA</translation>
+<translation id="3847544623017056918">Prédire les actions réseau sur tout réseau non cellulaire (obsolète dans la version 50, supprimé dans la version 52 sur les plates-formes autres que <ph name="IOS_NAME" />. Sur <ph name="IOS_NAME" />, définir la valeur sur "1" limite le préchargement des pages Web aux connexions Wi-Fi. Sur les autres plates-formes après la version 52, la valeur est traitée comme si définie sur "0" (prédire les actions réseau sur n'importe quelle connexion réseau).</translation>
 <translation id="3848302969721895938">Désactiver ServiceWorkerAutoPreload</translation>
 <translation id="3849923496599301707">Forcer l'autorisation des applis Chrome en mode Kiosque</translation>
 <translation id="3851443303439635700">Contrôlez le seuil d'imbrication avant que la fonction JavaScript setTimeout() commence à être limitée</translation>
@@ -8089,6 +8106,11 @@ Cette règle a été abandonnée dans la version M124.</translation>
 <translation id="602318745029752898">Autoriser la synthèse vocale améliorée via le réseau pour Sélectionner pour écouter</translation>
 <translation id="6026722971789064331">Contrôler l'utilisation de l'API File System pour l'accès en écriture</translation>
 <translation id="602728333950205286">URL de recherche instantanée du moteur de recherche par défaut</translation>
+<translation id="6029494776986262071">Cette règle permet de contrôler la prédiction réseau dans <ph name="PRODUCT_NAME" />. Elle contrôle le préchargement des DNS, ainsi que la préconnexion et le prérendu TCP et SSL des pages Web.
+
+      Si vous configurez cette règle, les utilisateurs ne peuvent pas la modifier. Si cette règle n'est pas configurée, la prédiction réseau est activée. Toutefois, les utilisateurs peuvent modifier ce paramètre.
+
+      Sous <ph name="IOS_NAME" />, cette règle contrôle le préchargement des pages Web dans <ph name="PRODUCT_NAME" />. Si elle est définie sur "1", le préchargement des pages Web est limité aux connexions Wi-Fi. Si cette règle n'est pas configurée, le préchargement des pages Web est défini par défaut sur "Wi-Fi uniquement", et l'utilisateur peut modifier ce paramètre.</translation>
 <translation id="603410445099326293">Paramètres pour l'URL de suggestion utilisant POST</translation>
 <translation id="6034341625190551415">Contrôle les types de comptes kiosque et les sessions publiques.</translation>
 <translation id="6035597431797865964">Autoriser la session Invité gérée à conserver les propriétés d'affichage</translation>
@@ -11861,6 +11883,13 @@ Si cette règle n'est pas configurée, la valeur globale par défaut est utilis�
 
       Si la règle n'est pas configurée, la fréquence par défaut (15 minutes) est appliquée.</translation>
 <translation id="8420426128163801949">Autoriser les utilisateurs à activer ou désactiver le Bluetooth</translation>
+<translation id="8420679458381299852">Permet de définir une liste de formats d'URL indiquant les sites sur lesquels les intégrations de l'appli Gemini peuvent agir directement sur les pages Web.
+
+Les URL qui ne correspondent ni à la liste d'autorisation, ni à la liste de blocage utilisent <ph name="GEMINI_ACT_ON_WEB_SETTINGS_POLICY_NAME" />.
+
+Si une URL correspond à la fois à la liste d'autorisation et à la liste de blocage, le filtre le plus spécifique détermine si elle est autorisée ou bloquée. Si des filtres d'une précision équivalente correspondent dans les deux listes, la liste d'autorisation prévaut.
+
+Pour en savoir plus sur les formats d'URL valides, veuillez consulter https://support.google.com/chrome/a?p=url_blocklist_filter_format.</translation>
 <translation id="8421202694245456861">Configurer la fonctionnalité de <ph name="CLASS_TOOLS_NAME" /> permettant d'activer les sous-titres</translation>
 <translation id="8422658829373743789">Contrôler le nouveau comportement d'envoi des événements sur les commandes de formulaire désactivées</translation>
 <translation id="8423237137411858515">Conserver les fichiers locaux en mode lecture seule</translation>

@@ -59,6 +59,7 @@
 <translation id="1183189057400844278">Google аккаунтыңыздағы құпия сөздерді пайдалана алу үшін жеке басыңызды растаңыз.</translation>
 <translation id="1187810343066461819">Бұл көліктен бетбелгілерді, тарих пен т.б. мәліметтерді де жою</translation>
 <translation id="1191987227666124897">Бас тарту туралы сұрау</translation>
+<translation id="119220636935771414">Әрекетсіз қойындылар, басқа құрылғылардағы топтар</translation>
 <translation id="1193729455103054076">Күрделі құпия сөз пайдаланылсын ба?</translation>
 <translation id="11947597112837849">электрондық пошта мекенжайы</translation>
 <translation id="1197267115302279827">Бетбелгілерді жылжыту</translation>
@@ -115,6 +116,7 @@
 Chrome тәжірибесін жақсарту үшін деректерді қолданатын басқа параметрлерді <ph name="BEGIN_LINK2" />Google қызметтерінен<ph name="END_LINK2" /> қараңыз.</translation>
 <translation id="1407069428457324124">Қараңғы режим</translation>
 <translation id="1407135791313364759">Барлығын ашу</translation>
+<translation id="1408135466133328510">Әдепкі масштаб, жазулар</translation>
 <translation id="1409879593029778104"><ph name="FILE_NAME" /> жүктелмеді, себебі файл бұрыннан бар.</translation>
 <translation id="1413446866325418126">Деректерді Google аккаунтыңызға сақтаңыз</translation>
 <translation id="1414919006379339073">Ағымдағы терезені жабу</translation>
@@ -177,6 +179,7 @@ Chrome тәжірибесін жақсарту үшін деректерді қ�
 <translation id="1672586136351118594">Қайта көрсетілмесін</translation>
 <translation id="1683774088349393383">\u0020және <ph name="MONTHS_ARCHIVED" /> айдан кейін жабылады</translation>
 <translation id="1689333818294560261">Лақап ат</translation>
+<translation id="1692712537475336402">Браузерді пайдалану дерегі, қауіпсіздік тексерісі</translation>
 <translation id="1696555181932908973"><ph name="SITE_ETLD_PLUS_ONE" /> сайтында жұмысты жалғастырудың басқа жолдарын байқап көрсеңіз болады.</translation>
 <translation id="1702543251015153180">Қараңғы режим параметрлері өзгертілсін бе?</translation>
 <translation id="1702907158640575240">Басқарылатын браузер</translation>
@@ -2085,6 +2088,7 @@ Google аккаунтының шолу тарихы басқа Google қызме
 <translation id="8863714995118816041"><ph name="SITE_NAME" /> үшін қайта рұқсат берілді.</translation>
 <translation id="8864055848767439877">"<ph name="TAB_NAME" />" қойындысы <ph name="APP_NAME" /> қолданбасына жіберілуде.</translation>
 <translation id="8865415417596392024">Аккаунтыңыздағы Chrome деректері</translation>
+<translation id="8866771569205959287">Қолданатын тілдер, аудармалар</translation>
 <translation id="886968456388055613">Шолушы бойынша іріктеу</translation>
 <translation id="8872506776304248286">Қолданбадан ашу</translation>
 <translation id="8876112961028111440">Барлық құрылғыда бетбелгілер, құпия сөздер, автотолтыру ақпараты және т.б. алу үшін аккаунтқа кіріңіз.</translation>
@@ -2159,6 +2163,7 @@ Google аккаунтының шолу тарихы басқа Google қызме
 <translation id="9106148373857059373">Бетбелгілерді сақтау ағыны жабық.</translation>
 <translation id="9108808586816295166">Қауіпсіз DNS барлық уақытта қолжетімді болмауы мүмкін.</translation>
 <translation id="9112483451228487295">Браузер дерегін жылдам жою</translation>
+<translation id="9114157328827328761">Тақырып, негізгі бет, құралдар тақтасы таңбашасы</translation>
 <translation id="9124978074365039456">Камера мен фотосуреттер галереясындағы нәрселерді сатып алуға, аударуға және анықтауға болады.</translation>
 <translation id="9130135798965366513">Жалғастыру үшін <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> сіздің <ph name="FIELDS_STRING" /> деректеріңізді осы сайтпен бөліседі. Бұл сайттың <ph name="BEGIN_LINK1" />Құпиялық саясатын<ph name="END_LINK1" /> және <ph name="BEGIN_LINK2" />Қызмет көрсету шарттарын<ph name="END_LINK2" /> көріңіз.</translation>
 <translation id="9133397713400217035">Офлайн режимде</translation>

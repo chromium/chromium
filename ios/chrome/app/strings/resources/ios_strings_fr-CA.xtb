@@ -150,6 +150,7 @@
 <translation id="1408847409015257906">Touchez « Confidentialité et sécurité ».</translation>
 <translation id="1411386976162024013">Recherche visuelle de Lentille</translation>
 <translation id="1414315029670184034">Ne pas autoriser les sites à utiliser votre caméra</translation>
+<translation id="141484693809490782"><ph name="WEBSITE" /> veut télécharger un fichier et l'ouvrir dans votre Portefeuille.</translation>
 <translation id="1426410128494586442">Oui</translation>
 <translation id="1430915738399379752">Imprimer</translation>
 <translation id="1433478348197382180">Mode de lecture</translation>
@@ -2594,6 +2595,7 @@ Vous pouvez le redémarrer à tout moment.</translation>
 <translation id="8909459547399237818">Sélectionnez Gestionnaire de mots de passe, puis touchez Ajouter un widget</translation>
 <translation id="891282356902782456">Ce mot de passe est enregistré uniquement sur cet appareil. Pour l'utiliser sur vos autres appareils, enregistrez-le dans votre compte Google, <ph name="EMAIL" />.</translation>
 <translation id="8915916167043355778">Tout fermer</translation>
+<translation id="8917404568798356367"><ph name="WEBSITE" /> veut télécharger un fichier et l'ajouter à votre agenda.</translation>
 <translation id="892185197271200809">Tous les utilisateurs perdront immédiatement l'accès au groupe d'onglets « <ph name="GROUP_NAME" /> », et celui-ci sera supprimé de tous les appareils</translation>
 <translation id="8923178205567790913">Mots de passe</translation>
 <translation id="8926498511977337209">Naviguer en mode Navigation privée</translation>

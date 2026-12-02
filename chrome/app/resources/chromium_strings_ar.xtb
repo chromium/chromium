@@ -117,6 +117,7 @@
 <translation id="2174917724755363426">لم يكتمل التثبيت. هل تريد فعلاً الإلغاء؟</translation>
 <translation id="2185166961232948079">‏Chromium - تسجيل الدخول إلى الشبكة - <ph name="PAGE_TITLE" /></translation>
 <translation id="2190166659037789668">خطأ في عملية التحقق من التحديث: <ph name="UPDATE_CHECK_ERROR" />.</translation>
+<translation id="2197044454642338662">‏عند استخدام حساب Chromium نفسه على جميع أجهزتك، يمكنك الوصول إلى المزيد من بياناتك والمتابعة من حيث توقفت.</translation>
 <translation id="2199210295479376551">‏إزالة الحساب من Chromium</translation>
 <translation id="2199625713624030299">‏إغلاق "بحث Google في Chrome"</translation>
 <translation id="2209877494277346829">‏عزل Chromium عن التطبيقات الأخرى</translation>
@@ -355,6 +356,7 @@
 <translation id="4746050847053251315">‏هل تريد الخروج من Chromium على أي حال؟</translation>
 <translation id="4748217263233248895">‏تم للتو تطبيق تحديث أمان خاص لمتصفِّح Chromium. يمكنك إعادة التشغيل الآن وستتم استعادة علامات التبويب.</translation>
 <translation id="4771701986670315895">‏لم تتم زيارة هذا الموقع الإلكتروني مؤخرًا، لذلك أزال Chromium إذنَي <ph name="PERMISSION_1" /> و<ph name="PERMISSION_2" /> وأذونات أخرى (<ph name="COUNT" />).</translation>
+<translation id="4780594963498128279">‏الوصول إلى المزيد من معلوماتك المحفوظة في Chromium</translation>
 <translation id="4786083865378785874">‏إذا كان "Gemini في Chromium" مفتوحًا، ستبقى اللوحة الجانبية مفتوحة عند إنشاء علامات تبويب جديدة</translation>
 <translation id="479167709087336770">‏يستخدم ذلك المدقق الإملائي نفسه الذي يتم استخدامه في "بحث Google". ويتم إرسال النص الذي تكتبه في المتصفّح إلى Google. يمكنك دائمًا تغيير هذا السلوك في الإعدادات.</translation>
 <translation id="4814736265800133385">‏استخدام Chromium بدون حساب</translation>
@@ -452,6 +454,7 @@
 <translation id="5924017743176219022">جارٍ الاتصال بالإنترنت...</translation>
 <translation id="5941711191222866238">تصغير</translation>
 <translation id="5953657885167112863">‏تخصيص Chromium</translation>
+<translation id="5959107183803051449">‏يمكنك في أي وقت إدارة حسابك في Chromium من هذه القائمة.</translation>
 <translation id="5960071705175224773">غيَّرَ تطبيق غير معروف إعداداتك</translation>
 <translation id="5986585015444752010">{COUNT,plural, =1{‏استنادًا إلى إعدادات مؤسستك، يتم إغلاق متصفِّح Chromium تلقائيًا عند عدم استخدامه لمدة دقيقة واحدة.}zero{‏استنادًا إلى إعدادات مؤسستك، يتم إغلاق متصفِّح Chromium تلقائيًا عند عدم استخدامه لمدة # دقيقة.}two{‏استنادًا إلى إعدادات مؤسستك، يتم إغلاق متصفِّح Chromium تلقائيًا عند عدم استخدامه لمدة دقيقتَين.}few{‏استنادًا إلى إعدادات مؤسستك، يتم إغلاق متصفِّح Chromium تلقائيًا عند عدم استخدامه لمدة # دقائق.}many{‏استنادًا إلى إعدادات مؤسستك، يتم إغلاق متصفِّح Chromium تلقائيًا عند عدم استخدامه لمدة # دقيقة.}other{‏استنادًا إلى إعدادات مؤسستك، يتم إغلاق متصفِّح Chromium تلقائيًا عند عدم استخدامه لمدة # دقيقة.}}</translation>
 <translation id="5990360079535151574">من خلال زر "المهام السياقية" في شريط الأدوات، يمكنك إعادة فتح "المهام السياقية" لطرح الأسئلة أثناء التصفّح</translation>
@@ -605,7 +608,7 @@
 <translation id="7288567540154601580">علامات التبويب والإضافات</translation>
 <translation id="7295544978856094497">{NUM_EXTENSIONS,plural, =1{‏ينصح متصفّح Chromium بإزالتها}zero{‏ينصح متصفّح Chromium بإزالتها}two{‏ينصح متصفّح Chromium بإزالتهما}few{‏ينصح متصفّح Chromium بإزالتها}many{‏ينصح متصفّح Chromium بإزالتها}other{‏ينصح متصفّح Chromium بإزالتها}}</translation>
 <translation id="7296334833518879294">‏لمشاركة صوت النظام، افتح "إعدادات النظام" (System Settings) وفعِّل خيار "تسجيل صوت النظام فقط" (System Audio Recording Only) لمتصفّح Chromium، ثم أعِد تشغيل المتصفّح.</translation>
-<translation id="7299899569525778554">البحث من خلال الكمبيوتر المكتبي</translation>
+<translation id="7299899569525778554">البحث من الكمبيوتر</translation>
 <translation id="731795002583552498">‏تحديث Chromium</translation>
 <translation id="7318036098707714271">‏ملف الإعدادات المفضّلة تالف أو غير صالح.
 

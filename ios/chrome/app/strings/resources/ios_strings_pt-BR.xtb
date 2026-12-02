@@ -150,6 +150,7 @@
 <translation id="1408847409015257906">Toque em "Privacidade e segurança".</translation>
 <translation id="1411386976162024013">Pesquisa visual com o Lens</translation>
 <translation id="1414315029670184034">Não permitir que os sites usem a câmera</translation>
+<translation id="141484693809490782">O site <ph name="WEBSITE" /> quer baixar e abrir um arquivo na sua Carteira.</translation>
 <translation id="1426410128494586442">Sim</translation>
 <translation id="1430915738399379752">Imprimir</translation>
 <translation id="1433478348197382180">Modo de leitura</translation>
@@ -2594,6 +2595,7 @@ Você pode reiniciar a qualquer momento.</translation>
 <translation id="8909459547399237818">Selecione o Gerenciador de senhas e toque em "Adicionar widget".</translation>
 <translation id="891282356902782456">A senha é salva apenas neste dispositivo. Para usar em outros dispositivos, salve-a na sua Conta do Google <ph name="EMAIL" />.</translation>
 <translation id="8915916167043355778">Fechar todas</translation>
+<translation id="8917404568798356367"><ph name="WEBSITE" /> quer baixar e adicionar um arquivo à sua agenda.</translation>
 <translation id="892185197271200809">Todos vão perder imediatamente o acesso ao grupo de guias "<ph name="GROUP_NAME" />", e ele será excluído de todos os dispositivos</translation>
 <translation id="8923178205567790913">Senhas</translation>
 <translation id="8926498511977337209">Utilize a navegação anônima</translation>
