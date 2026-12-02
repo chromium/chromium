@@ -92,7 +92,7 @@ class PlaybackRateShifterTest : public testing::Test, public AudioProvider {
   void ReadAll(int total_frames) {
     int read = 0;
     while (read < total_frames) {
-      int frames = (rand() % 32 + 8) * 16;
+      int frames = (base::RandIntInclusive(0, 31) + 8) * 16;
       Read(frames);
       read += frames;
     }

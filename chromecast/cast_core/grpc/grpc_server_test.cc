@@ -8,6 +8,8 @@
 #include <string_view>
 #include <utility>
 
+#include "base/rand_util.h"
+
 #if BUILDFLAG(IS_LINUX)
 #include <linux/un.h>
 #elif BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_CHROMEOS)
@@ -205,7 +207,7 @@ TEST_F(GrpcServerTest, StartsIPv4Server) {
 
 // This test might be flaky if the port is not available.
 TEST_F(GrpcServerTest, StartsIPv4ServerWithFixedPort) {
-  int port = std::rand() % 40000 + 20000;
+  int port = base::RandIntInclusive(0, 39999) + 20000;
   std::string endpoint = base::StringPrintf("127.0.0.1:%d", port);
 
   GrpcServer server;
@@ -243,7 +245,7 @@ TEST_F(GrpcServerTest, StartsIPv6Server) {
 
 // This test might be flaky if the port is not available.
 TEST_F(GrpcServerTest, StartsIPv6ServerWithFixedPort) {
-  int port = std::rand() % 40000 + 20000;
+  int port = base::RandIntInclusive(0, 39999) + 20000;
   std::string endpoint = base::StringPrintf("[::]:%d", port);
 
   GrpcServer server;

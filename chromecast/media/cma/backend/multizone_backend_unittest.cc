@@ -17,6 +17,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/logging.h"
 #include "base/memory/ref_counted.h"
+#include "base/rand_util.h"
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/task_environment.h"
@@ -263,7 +264,7 @@ void BufferFeeder::FeedBuffer() {
     feeding_completed_ = true;
     last_push_length_us_ = 0;
   } else {
-    int size_bytes = (rand() % 96 + 32) * 16;
+    int size_bytes = (base::RandIntInclusive(0, 95) + 32) * 16;
     int num_samples =
         size_bytes / (config_.bytes_per_channel * config_.channel_number);
     last_push_length_us_ = num_samples * base::Time::kMicrosecondsPerSecond /
