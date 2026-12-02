@@ -7,13 +7,17 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 
+#include "base/check.h"
 #include "base/command_line.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/safety_checks.h"
+#include "base/strings/strcat.h"
 #include "build/build_config.h"
 #include "content/browser/blob_storage/chrome_blob_storage_context.h"
 #include "content/browser/broadcast_channel/broadcast_channel_provider.h"
@@ -56,6 +60,7 @@
 #include "content/public/common/child_process_id_util.h"
 #include "content/public/common/content_client.h"
 #include "content/public/common/content_switches.h"
+#include "mojo/public/cpp/bindings/message.h"
 #include "mojo/public/cpp/bindings/self_owned_receiver.h"
 #include "mojo/public/cpp/system/message_pipe.h"
 #include "net/base/isolation_info.h"
@@ -80,6 +85,7 @@
 #include "third_party/blink/public/mojom/devtools/console_message.mojom.h"
 #include "third_party/blink/public/mojom/loader/fetch_client_settings_object.mojom.h"
 #include "third_party/blink/public/mojom/script_source_location.mojom.h"
+#include "third_party/blink/public/mojom/worker/dedicated_worker_host_factory.mojom.h"
 #include "third_party/perfetto/include/perfetto/tracing/track.h"
 
 #if !BUILDFLAG(IS_ANDROID)
@@ -496,6 +502,44 @@ void DedicatedWorkerHost::ReportNoBinderForInterface(const std::string& error) {
   broker_receiver_.ReportBadMessage(error + " for the dedicated worker scope");
 }
 
+DedicatedWorkerHost::DedicatedWorkerInterfaceBroker::
+    DedicatedWorkerInterfaceBroker(DedicatedWorkerHost& host)
+    : host_(host), impl_(&host) {}
+
+DedicatedWorkerHost::DedicatedWorkerInterfaceBroker::
+    ~DedicatedWorkerInterfaceBroker() = default;
+
+void DedicatedWorkerHost::DedicatedWorkerInterfaceBroker::GetInterface(
+    mojo::GenericPendingReceiver receiver) {
+  CHECK(receiver.interface_name().has_value());
+  const std::string& interface_name = *receiver.interface_name();
+  const bool bypass_killswitch =
+      interface_name == blink::mojom::DedicatedWorkerHostFactory::Name_;
+  if (!host_->VerifyScriptLoadStarted(interface_name, bypass_killswitch)) {
+    return;
+  }
+  impl_.GetInterface(std::move(receiver));
+}
+
+bool DedicatedWorkerHost::VerifyScriptLoadStarted(
+    std::string_view interface_name,
+    bool bypass_killswitch) {
+  CHECK_CURRENTLY_ON(BrowserThread::UI);
+  if (script_load_started_) {
+    return true;
+  }
+  if (!bypass_killswitch &&
+      !base::FeatureList::IsEnabled(
+          features::kVerifyScriptLoadStartedForDedicatedWorkerBinders)) {
+    return true;
+  }
+  if (broker_receiver_.is_bound() && mojo::IsInMessageDispatch()) {
+    broker_receiver_.ReportBadMessage(
+        base::StrCat({interface_name, " called before script load started"}));
+  }
+  return false;
+}
+
 void DedicatedWorkerHost::DidStartScriptLoad(
     std::optional<WorkerScriptFetcherResult> result) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M160);
@@ -736,6 +780,7 @@ void DedicatedWorkerHost::DidStartScriptLoad(
                 ukm::kInvalidSourceId);
   }
 
+  script_load_started_ = true;
   client_->OnScriptLoadStarted(
       std::move(container_info), std::move(result->main_script_load_params),
       std::move(result->subresource_loader_factories),
@@ -1068,16 +1113,6 @@ void DedicatedWorkerHost::BindCacheStorage(
 void DedicatedWorkerHost::CreateNestedDedicatedWorker(
     mojo::PendingReceiver<blink::mojom::DedicatedWorkerHostFactory> receiver) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M160);
-  if (!policy_container_host_) {
-    // A non-compromised worker will always set its `policy_container_host_` in
-    // DidStartScriptLoad before it starts executing its script, and therefore
-    // will never create a nested worker without first setting
-    // `policy_container_host_`.
-    broker_receiver_.ReportBadMessage(
-        "CreateNestedDedicatedWorker called before policy_container_host_ was "
-        "set");
-    return;
-  }
   RenderFrameHost* ancestor_render_frame_host =
       ancestor_document_.AsRenderFrameHostIfValid();
   if (!ancestor_render_frame_host) {

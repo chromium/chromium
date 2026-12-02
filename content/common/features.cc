@@ -973,6 +973,11 @@ BASE_FEATURE(kValidateNetworkServiceProcessIdentity,
              base::FEATURE_DISABLED_BY_DEFAULT);
 #endif  // BUILDFLAG(IS_MAC)
 
+// Gates DedicatedWorker BrowserInterfaceBroker binders until script load starts
+// (killswitch for crbug.com/585386594).
+BASE_FEATURE(kVerifyScriptLoadStartedForDedicatedWorkerBinders,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 // Pre-warm up the network process on browser startup.
 #if BUILDFLAG(IS_ANDROID)
 BASE_FEATURE(kWarmUpNetworkProcess, base::FEATURE_DISABLED_BY_DEFAULT);

@@ -294,21 +294,24 @@ void DedicatedWorkerGlobalScope::Initialize(
   // then set worker global scope's cross-origin isolated capability to false."
   if (response_url.ProtocolIsData()) {
     cross_origin_isolated_capability_ = false;
+  }
 
+  // Clear isolated-context capabilities and DirectSockets access whenever the
+  // worker is loaded from a data: URL (even if DataUrlWorkerOpaqueOrigin or
+  // DataUrlInWebWorkerOpaqueOriginEnabled is disabled) or has an opaque origin
+  // (e.g., CSP-sandboxed or nested opaque-origin workers).
+  const bool is_opaque_origin = GetSecurityOrigin()->IsOpaque();
+  if (response_url.ProtocolIsData() || is_opaque_origin) {
     // TODO(mkwst): This needs a spec.
     is_isolated_context_ = false;
-
     GetRuntimeFeatureStateOverrideContext()->SetDirectSocketsForceDisabled();
   }
 
-  // Clear inherited Storage Access API status and isolated-context capabilities
-  // when the worker has an opaque origin (e.g. from CSP `sandbox` without
-  // `allow-same-origin`).
-  if (base::FeatureList::IsEnabled(features::kCSPSandboxedWorkerOpaqueOrigin) &&
-      GetSecurityOrigin()->IsOpaque()) {
+  // Clear inherited Storage Access API status when the worker has an opaque
+  // origin (e.g. from CSP `sandbox` without `allow-same-origin`).
+  if (is_opaque_origin &&
+      base::FeatureList::IsEnabled(features::kCSPSandboxedWorkerOpaqueOrigin)) {
     storage_access_api_status_ = net::StorageAccessApiStatus::kNone;
-    is_isolated_context_ = false;
-    GetRuntimeFeatureStateOverrideContext()->SetDirectSocketsForceDisabled();
   }
 
   // This should be called after OriginTrialContext::AddTokens() to install
