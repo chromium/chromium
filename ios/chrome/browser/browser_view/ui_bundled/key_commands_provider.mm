@@ -27,6 +27,7 @@
 #import "ios/chrome/browser/shared/coordinator/layout_guide/layout_guide_util.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state_observer.h"
+#import "ios/chrome/browser/shared/coordinator/scene/state/incognito_state.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/model/url/chrome_url_constants.h"
@@ -64,6 +65,17 @@
 
 using base::RecordAction;
 using base::UserMetricsAction;
+
+namespace {
+
+// Returns true if `browser` is an Incognito browser whose scene currently
+// requires authentication.
+bool IsLockedIncognitoBrowser(Browser* browser) {
+  return browser && browser->GetProfile()->IsOffTheRecord() &&
+         browser->GetSceneState().incognitoState.authenticationRequired;
+}
+
+}  // namespace
 
 @interface KeyCommandsProvider () <SceneStateObserver> {
   // The current browser object.
@@ -159,8 +171,9 @@ using base::UserMetricsAction;
 }
 
 - (BOOL)canPerformAction:(SEL)action withSender:(id)sender {
-  // If the browser disappeared, prevent any command handling.
-  if (!_browser) {
+  // If the browser disappeared or Incognito content is locked, prevent any
+  // command handling.
+  if (!_browser || IsLockedIncognitoBrowser(_browser.get())) {
     return NO;
   }
 
@@ -275,6 +288,10 @@ using base::UserMetricsAction;
 // Changes the title to display the most appropriate string in the shortcut
 // menu.
 - (void)validateCommand:(UICommand*)command {
+  if (!_browser || IsLockedIncognitoBrowser(_browser.get())) {
+    [super validateCommand:command];
+    return;
+  }
   NSString* newTitle;
   if (command.action == @selector(keyCommand_find)) {
     newTitle = l10n_util::GetNSStringWithFixup(IDS_IOS_KEYBOARD_FIND_IN_PAGE);

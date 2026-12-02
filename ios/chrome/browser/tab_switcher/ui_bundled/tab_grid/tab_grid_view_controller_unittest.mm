@@ -144,6 +144,18 @@ TEST_F(TabGridViewControllerTest, TestTargetForAction) {
   id unhandledTarget = [view_controller_ targetForAction:@selector(copy:)
                                               withSender:nil];
   EXPECT_EQ(unhandledTarget, nil);
+
+  tab_grid_state_.tabGridVisible = NO;
+  EXPECT_EQ([view_controller_ targetForAction:@selector(keyCommand_find)
+                                   withSender:nil],
+            nil);
+  EXPECT_EQ([view_controller_ targetForAction:@selector(keyCommand_closeAll)
+                                   withSender:nil],
+            nil);
+  EXPECT_EQ(
+      [view_controller_ targetForAction:@selector(keyCommand_openNewRegularTab)
+                             withSender:nil],
+      nil);
 }
 
 // Checks whether TabGridViewController can perform the actions to open tabs.
@@ -379,6 +391,47 @@ TEST_F(TabGridViewControllerTest, AccessibilityElementsWithInactiveTabs) {
 
   tab_grid_state_.inactiveTabsVisible = NO;
   EXPECT_NE(view_controller_.view.accessibilityElements, nil);
+}
+
+// Tests that Incognito tab creation and closing shortcuts are blocked while the
+// Incognito grid requires authentication, while regular tab shortcuts remain
+// available.
+TEST_F(TabGridViewControllerTest,
+       CantPerformIncognitoShortcutsWhenAuthenticationRequired) {
+  IncognitoGridViewController* incognito_grid =
+      [[IncognitoGridViewController alloc] init];
+  id mock_incognito_grid = OCMPartialMock(incognito_grid);
+  OCMStub([mock_incognito_grid isGridEmpty]).andReturn(NO);
+  incognito_grid.contentNeedsAuthentication = YES;
+  view_controller_.incognitoTabsViewController = incognito_grid;
+
+  [view_controller_ setActivePageFromPage:TabGridPageIncognitoTabs
+                                 behavior:TabGridScrollBehaviorNone];
+  [view_controller_ setCurrentPageAndPageControl:TabGridPageIncognitoTabs
+                                        animated:NO];
+  EXPECT_FALSE(CanPerform(@"keyCommand_openNewTab"));
+  EXPECT_FALSE(CanPerform(@"keyCommand_openNewIncognitoTab"));
+  EXPECT_FALSE(CanPerform(@"keyCommand_closeTab"));
+  EXPECT_TRUE(CanPerform(@"keyCommand_openNewRegularTab"));
+
+  // Switching to the Regular panel while the Incognito tab remains active must
+  // still block Incognito tab creation and closing the locked Incognito tab.
+  [view_controller_ setCurrentPageAndPageControl:TabGridPageRegularTabs
+                                        animated:NO];
+  EXPECT_FALSE(CanPerform(@"keyCommand_openNewIncognitoTab"));
+  EXPECT_FALSE(CanPerform(@"keyCommand_closeTab"));
+  EXPECT_TRUE(CanPerform(@"keyCommand_openNewTab"));
+  EXPECT_TRUE(CanPerform(@"keyCommand_openNewRegularTab"));
+
+  // Unlocking Incognito re-enables the Incognito shortcuts.
+  incognito_grid.contentNeedsAuthentication = NO;
+  [view_controller_ setCurrentPageAndPageControl:TabGridPageIncognitoTabs
+                                        animated:NO];
+  EXPECT_TRUE(CanPerform(@"keyCommand_openNewTab"));
+  EXPECT_TRUE(CanPerform(@"keyCommand_openNewIncognitoTab"));
+  EXPECT_TRUE(CanPerform(@"keyCommand_closeTab"));
+
+  [mock_incognito_grid stopMocking];
 }
 
 }  // namespace

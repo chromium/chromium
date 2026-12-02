@@ -32,6 +32,8 @@
 #import "ios/chrome/browser/sessions/model/ios_chrome_tab_restore_service_factory.h"
 #import "ios/chrome/browser/shared/coordinator/layout_guide/layout_guide_scene_agent.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
+#import "ios/chrome/browser/shared/coordinator/scene/state/incognito_lock_state.h"
+#import "ios/chrome/browser/shared/coordinator/scene/state/incognito_state.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/url/chrome_url_constants.h"
@@ -1126,4 +1128,99 @@ TEST_F(KeyCommandsProviderTest, CanPerform_ReloadAndStopDuringActuation) {
   actor_tab_helper->SetControlState(actor::ActorControlState::kInactive);
   EXPECT_TRUE(CanPerform(@"keyCommand_reload"));
   EXPECT_TRUE(CanPerform(@"keyCommand_stop"));
+}
+
+// Tests that an Incognito `KeyCommandsProvider` blocks all commands and does
+// not mutate command titles when Incognito content requires authentication,
+// while a regular `KeyCommandsProvider` in the same scene remains unaffected.
+TEST_F(KeyCommandsProviderTest, LockedIncognitoBrowserBlocksCommands) {
+  GURL url("https://test/url");
+  auto regular_web_state = CreateFakeWebStateWithURL(url);
+  browser_->GetWebStateList()->InsertWebState(
+      std::move(regular_web_state),
+      WebStateList::InsertionParams::Automatic().Activate());
+
+  ProfileIOS* incognito_profile = profile_->GetOffTheRecordProfile();
+  TestBrowser otr_browser(incognito_profile, scene_state_);
+  WebNavigationBrowserAgent::CreateForBrowser(&otr_browser);
+  KeyCommandsProvider* otr_provider =
+      [[KeyCommandsProvider alloc] initWithBrowser:&otr_browser];
+
+  auto otr_web_state_1 = CreateFakeWebStateWithURL(url);
+  otr_web_state_1->SetBrowserState(incognito_profile);
+  web::FakeWebState* active_otr_web_state = otr_web_state_1.get();
+  NewTabPageTabHelper::CreateForWebState(active_otr_web_state);
+  FindTabHelper::CreateForWebState(active_otr_web_state);
+  otr_browser.GetWebStateList()->InsertWebState(
+      std::move(otr_web_state_1),
+      WebStateList::InsertionParams::Automatic().Activate());
+  auto otr_web_state_2 = CreateFakeWebStateWithURL(GURL("https://test/url2"));
+  otr_web_state_2->SetBrowserState(incognito_profile);
+  otr_browser.GetWebStateList()->InsertWebState(
+      std::move(otr_web_state_2), WebStateList::InsertionParams::AtIndex(1));
+
+  const bookmarks::BookmarkNode* bookmark_bar =
+      bookmark_model_->bookmark_bar_node();
+  const bookmarks::BookmarkNode* bookmark =
+      bookmark_model_->AddURL(bookmark_bar, 0, u"", url);
+
+  NSArray<NSString*>* actions = @[
+    @"keyCommand_openNewTab",
+    @"keyCommand_openNewRegularTab",
+    @"keyCommand_openNewIncognitoTab",
+    @"keyCommand_openLocation",
+    @"keyCommand_closeTab",
+    @"keyCommand_showNextTab",
+    @"keyCommand_showPreviousTab",
+    @"keyCommand_select1",
+    @"keyCommand_showBookmarks",
+    @"keyCommand_addToBookmarks",
+    @"keyCommand_addToReadingList",
+    @"keyCommand_showReadingList",
+    @"keyCommand_find",
+    @"keyCommand_reload",
+    @"keyCommand_goToTabGrid",
+    @"keyCommand_showSettings",
+  ];
+
+  UIKeyCommand* expected_command = UIKeyCommand.cr_addToBookmarks;
+
+  // Verify locking via biometric reauth and soft lock both block OTR commands.
+  for (IncognitoLockState lock_state :
+       {IncognitoLockState::kReauth, IncognitoLockState::kSoftLock}) {
+    scene_state_.incognitoState.lockState = lock_state;
+
+    for (NSString* action in actions) {
+      EXPECT_FALSE([otr_provider canPerformAction:NSSelectorFromString(action)
+                                       withSender:nil]);
+    }
+
+    UIKeyCommand* add_bookmark_command = UIKeyCommand.cr_addToBookmarks;
+    [otr_provider validateCommand:add_bookmark_command];
+    EXPECT_NSEQ(add_bookmark_command.title, expected_command.title);
+    EXPECT_NSEQ(add_bookmark_command.discoverabilityTitle,
+                expected_command.discoverabilityTitle);
+    EXPECT_NSEQ(add_bookmark_command.image, expected_command.image);
+
+    // Regular browser commands in the same scene stay enabled.
+    EXPECT_TRUE(CanPerform(@"keyCommand_openNewTab"));
+    EXPECT_TRUE(CanPerform(@"keyCommand_openNewRegularTab"));
+    EXPECT_TRUE(CanPerform(@"keyCommand_addToBookmarks"));
+  }
+
+  // Unlocking restores OTR commands and command validation.
+  scene_state_.incognitoState.lockState = IncognitoLockState::kNone;
+  for (NSString* action in actions) {
+    EXPECT_TRUE([otr_provider canPerformAction:NSSelectorFromString(action)
+                                    withSender:nil]);
+  }
+  UIKeyCommand* add_bookmark_command = UIKeyCommand.cr_addToBookmarks;
+  EXPECT_NSEQ(add_bookmark_command.discoverabilityTitle,
+              expected_command.discoverabilityTitle);
+  [otr_provider validateCommand:add_bookmark_command];
+  EXPECT_NSEQ(add_bookmark_command.discoverabilityTitle,
+              l10n_util::GetNSStringWithFixup(IDS_IOS_KEYBOARD_EDIT_BOOKMARK));
+
+  bookmark_model_->Remove(
+      bookmark, bookmarks::metrics::BookmarkEditSource::kOther, FROM_HERE);
 }
