@@ -21174,6 +21174,24 @@
             ]
         }
     ],
+    "V8WasmRevectorize": [
+        {
+            "platforms": [
+                "chromeos",
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "V8Flag_wasm_revectorize"
+                    ]
+                }
+            ]
+        }
+    ],
     "VariationsFeatureAccessLogging": [
         {
             "platforms": [
