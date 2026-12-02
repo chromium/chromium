@@ -720,11 +720,12 @@ TEST_F(MimeHandlerStreamManagerTest, IsExtensionHost) {
   EXPECT_FALSE(manager->IsExtensionHost(other_host));
 }
 
-// `MimeHandlerStreamManager::IsExtensionHostForUrl()` additionally requires
-// the destination URL to belong to the registered handler extension, so a
-// same-FTN navigation to a different extension -- which `IsExtensionHost()`
-// alone accepts because it keys only on `FrameTreeNodeId` -- is rejected.
-TEST_F(MimeHandlerStreamManagerTest, IsExtensionHostForUrl) {
+// `MimeHandlerStreamManager::IsExtensionFrameTreeNodeIdForUrl()` additionally
+// requires the destination URL to belong to the registered handler extension,
+// so a same-FTN navigation to a different extension -- which
+// `IsExtensionFrameTreeNodeId()` alone accepts because it keys only on
+// `FrameTreeNodeId` -- is rejected.
+TEST_F(MimeHandlerStreamManagerTest, IsExtensionFrameTreeNodeIdForUrl) {
   auto* embedder_host = CreateAndNavigateChild(main_rfh(), GURL(kOriginalUrl1));
 
   auto* extension_host = CreateChildRenderFrameHost(embedder_host);
@@ -737,24 +738,26 @@ TEST_F(MimeHandlerStreamManagerTest, IsExtensionHostForUrl) {
       manager->GetStreamContainer(embedder_host);
   ASSERT_TRUE(stream);
   const ExtensionId& handler_id = stream->extension_id();
+  const content::FrameTreeNodeId extension_ftn_id =
+      extension_host->GetFrameTreeNodeId();
 
   // The structural check alone accepts the extension host.
-  ASSERT_TRUE(manager->IsExtensionHost(extension_host));
+  ASSERT_TRUE(
+      manager->IsExtensionFrameTreeNodeId(embedder_host, extension_ftn_id));
 
   // A URL owned by the registered handler extension is accepted.
-  EXPECT_TRUE(manager->IsExtensionHostForUrl(
-      extension_host, Extension::GetBaseURLFromExtensionId(handler_id)));
+  EXPECT_TRUE(manager->IsExtensionFrameTreeNodeIdForUrl(
+      embedder_host, extension_ftn_id,
+      Extension::GetBaseURLFromExtensionId(handler_id)));
 
   // A same-FTN navigation to a different extension is rejected.
-  EXPECT_FALSE(manager->IsExtensionHostForUrl(
-      extension_host,
+  EXPECT_FALSE(manager->IsExtensionFrameTreeNodeIdForUrl(
+      embedder_host, extension_ftn_id,
       Extension::GetBaseURLFromExtensionId(handler_id + "other")));
 
   // A non-extension destination is rejected.
-  EXPECT_FALSE(manager->IsExtensionHostForUrl(
-      extension_host, GURL("https://example.test/index.html")));
   EXPECT_FALSE(manager->IsExtensionFrameTreeNodeIdForUrl(
-      embedder_host, extension_host->GetFrameTreeNodeId(),
+      embedder_host, extension_ftn_id,
       GURL("https://" + handler_id + "/index.html")));
 }
 
@@ -783,13 +786,14 @@ TEST_F(MimeHandlerStreamManagerTest, SameOriginChildOfExtensionHostIsNotRoot) {
   ASSERT_EQ(extension_host, same_origin_child->GetParent());
 
   // The parent (the extension host under the embedder) is a root.
-  EXPECT_TRUE(manager->IsExtensionHostForUrl(extension_host, extension_url));
+  EXPECT_TRUE(manager->IsExtensionFrameTreeNodeIdForUrl(
+      embedder_host, extension_host->GetFrameTreeNodeId(), extension_url));
 
   // The same-origin child is not -- its parent (the extension host) is not an
   // embedder key.
   EXPECT_FALSE(manager->IsExtensionHost(same_origin_child));
-  EXPECT_FALSE(
-      manager->IsExtensionHostForUrl(same_origin_child, extension_url));
+  EXPECT_FALSE(manager->IsExtensionFrameTreeNodeIdForUrl(
+      extension_host, same_origin_child->GetFrameTreeNodeId(), extension_url));
 }
 
 // `MimeHandlerStreamManager::IsContentHost()` should correctly identify the

@@ -281,18 +281,6 @@ bool MimeHandlerStreamManager::IsExtensionHost(
                                     render_frame_host->GetFrameTreeNodeId());
 }
 
-bool MimeHandlerStreamManager::IsExtensionHostForUrl(
-    const content::RenderFrameHost* render_frame_host,
-    const GURL& url) const {
-  if (!IsExtensionHost(render_frame_host)) {
-    return false;
-  }
-  const extensions::StreamInfo* stream_info =
-      GetClaimedStreamInfo(render_frame_host->GetParent());
-  CHECK(stream_info);
-  return url.host() == stream_info->stream()->extension_id();
-}
-
 std::optional<ExtensionId>
 MimeHandlerStreamManager::GetTopLevelHandlerExtensionId() const {
   content::RenderFrameHost* main_rfh = web_contents()->GetPrimaryMainFrame();
