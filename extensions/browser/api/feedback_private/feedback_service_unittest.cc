@@ -99,7 +99,7 @@ class MockFeedbackPrivateDelegate : public FeedbackPrivateDelegate {
                           system_logs::SysLogsFetcherCallback callback) {
           auto sys_info = std::make_unique<system_logs::SystemLogsResponse>();
           sys_info->emplace(kFakeKey, kFakeValue);
-          sys_info->emplace(feedback::FeedbackReport::kMemUsageWithTabTitlesKey,
+          sys_info->emplace(feedback::FeedbackReport::kMemUsageWithTabInfoKey,
                             kTabTitleValue);
           std::move(callback).Run(std::move(sys_info));
         });
@@ -220,7 +220,7 @@ class FeedbackServiceTest : public ApiUnitTest {
 
   void TestSendFeedbackConcerningTabTitles(bool send_tab_titles) {
     feedback_data_->AddLog(kFakeKey, kFakeValue);
-    feedback_data_->AddLog(feedback::FeedbackReport::kMemUsageWithTabTitlesKey,
+    feedback_data_->AddLog(feedback::FeedbackReport::kMemUsageWithTabInfoKey,
                            kTabTitleValue);
     const FeedbackParams params{/*is_internal_email=*/false,
                                 /*load_system_info=*/false,
@@ -433,20 +433,20 @@ TEST_F(FeedbackServiceTest, SendFeedbackLoadSysInfo) {
   RunUntilFeedbackIsSent(feedback_service, params, mock_callback.Get());
   EXPECT_EQ(1u, feedback_data_->sys_info()->count(kFakeKey));
   EXPECT_EQ(1u, feedback_data_->sys_info()->count(
-                    feedback::FeedbackReport::kMemUsageWithTabTitlesKey));
+                    feedback::FeedbackReport::kMemUsageWithTabInfoKey));
 }
 
 // TODO(crbug.com/40908623): Re-enable this test
 TEST_F(FeedbackServiceTest, DISABLED_SendFeedbackDoNotSendTabTitles) {
   TestSendFeedbackConcerningTabTitles(false);
   EXPECT_EQ(0u, feedback_data_->sys_info()->count(
-                    feedback::FeedbackReport::kMemUsageWithTabTitlesKey));
+                    feedback::FeedbackReport::kMemUsageWithTabInfoKey));
 }
 
 TEST_F(FeedbackServiceTest, SendFeedbackDoSendTabTitles) {
   TestSendFeedbackConcerningTabTitles(true);
   EXPECT_EQ(1u, feedback_data_->sys_info()->count(
-                    feedback::FeedbackReport::kMemUsageWithTabTitlesKey));
+                    feedback::FeedbackReport::kMemUsageWithTabInfoKey));
 }
 
 TEST_F(FeedbackServiceTest, SendFeedbackAutofillMetadata) {

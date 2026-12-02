@@ -422,7 +422,7 @@ void ChromeOsFeedbackDelegate::OpenSystemInfoDialog(bool include_tab_info) {
   // when it won't be sent (see FeedbackService::OnAllLogsFetched).
   base::ListValue excluded_keys;
   if (!include_tab_info) {
-    excluded_keys.Append(feedback::FeedbackReport::kMemUsageWithTabTitlesKey);
+    excluded_keys.Append(feedback::FeedbackReport::kMemUsageWithTabInfoKey);
   }
   base::DictValue args;
   args.Set("excludedKeys", std::move(excluded_keys));

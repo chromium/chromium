@@ -65,6 +65,13 @@ struct ProcessMemoryInformation {
   RendererProcessType renderer_type;
   // A collection of titles used, i.e. for a tab it'll show all the page titles.
   std::vector<std::u16string> titles;
+  // For a renderer process, the registrable domain (e.g. "google.com") of each
+  // page it hosts, or its host or scheme if it has none. Extension pages are in
+  // `extension_names` instead.
+  std::vector<std::string> domains;
+  // For a renderer process, the extension name of each extension page it hosts.
+  // Extension names aren't PII, and are more useful than extension IDs.
+  std::vector<std::string> extension_names;
   // Consistent memory metric for all platforms.
   size_t private_memory_footprint_kb;
 };
@@ -115,6 +122,9 @@ class MemoryDetails : public base::RefCountedThreadSafe<MemoryDetails> {
     kNone,
     // The page titles, which may contain PII (e.g. email subjects).
     kTitles,
+    // The registrable domains (see `ProcessMemoryInformation::domains`), and
+    // the extension names of extension pages.
+    kDomains,
   };
 
   // Constructor.

@@ -154,7 +154,7 @@ void FakeFeedbackPrivateDelegate::FetchSystemInformation(
     system_logs::SysLogsFetcherCallback callback) const {
   auto sys_info = std::make_unique<system_logs::SystemLogsResponse>();
   sys_info->emplace(kFakeKey, kFakeValue);
-  sys_info->emplace(feedback::FeedbackReport::kMemUsageWithTabTitlesKey,
+  sys_info->emplace(feedback::FeedbackReport::kMemUsageWithTabInfoKey,
                     kTabTitleValue);
   std::move(callback).Run(std::move(sys_info));
 
@@ -906,7 +906,7 @@ IN_PROC_BROWSER_TEST_F(ChromeOsFeedbackDelegateTest,
   EXPECT_EQ(kFakeValue, feedback_data->sys_info()->find(kFakeKey)->second);
   EXPECT_EQ(kTabTitleValue,
             feedback_data->sys_info()
-                ->find(feedback::FeedbackReport::kMemUsageWithTabTitlesKey)
+                ->find(feedback::FeedbackReport::kMemUsageWithTabInfoKey)
                 ->second);
 }
 

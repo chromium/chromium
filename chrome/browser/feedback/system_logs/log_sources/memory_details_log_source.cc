@@ -13,8 +13,8 @@ namespace system_logs {
 // Reads Chrome memory usage.
 class SystemLogsMemoryHandler : public MemoryDetails {
  public:
-  explicit SystemLogsMemoryHandler(SysLogsSourceCallback callback)
-      : callback_(std::move(callback)) {}
+  SystemLogsMemoryHandler(TabInfo tab_info, SysLogsSourceCallback callback)
+      : tab_info_(tab_info), callback_(std::move(callback)) {}
 
   SystemLogsMemoryHandler(const SystemLogsMemoryHandler&) = delete;
   SystemLogsMemoryHandler& operator=(const SystemLogsMemoryHandler&) = delete;
@@ -26,20 +26,20 @@ class SystemLogsMemoryHandler : public MemoryDetails {
 
     auto response = std::make_unique<SystemLogsResponse>();
     (*response)["mem_usage"] = ToLogString(TabInfo::kNone);
-    (*response)[feedback::FeedbackReport::kMemUsageWithTabTitlesKey] =
-        ToLogString(TabInfo::kTitles);
+    (*response)[feedback::FeedbackReport::kMemUsageWithTabInfoKey] =
+        ToLogString(tab_info_);
     CHECK(!callback_.is_null(), base::NotFatalUntil::M161);
     std::move(callback_).Run(std::move(response));
   }
 
  private:
   ~SystemLogsMemoryHandler() override = default;
+  const TabInfo tab_info_;
   SysLogsSourceCallback callback_;
 };
 
-MemoryDetailsLogSource::MemoryDetailsLogSource()
-    : SystemLogsSource("MemoryDetails") {
-}
+MemoryDetailsLogSource::MemoryDetailsLogSource(MemoryDetails::TabInfo tab_info)
+    : SystemLogsSource("MemoryDetails"), tab_info_(tab_info) {}
 
 MemoryDetailsLogSource::~MemoryDetailsLogSource() = default;
 
@@ -48,7 +48,7 @@ void MemoryDetailsLogSource::Fetch(SysLogsSourceCallback callback) {
   CHECK(!callback.is_null(), base::NotFatalUntil::M161);
 
   scoped_refptr<SystemLogsMemoryHandler> handler(
-      new SystemLogsMemoryHandler(std::move(callback)));
+      new SystemLogsMemoryHandler(tab_info_, std::move(callback)));
   handler->StartFetch();
 }
 

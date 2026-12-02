@@ -55,8 +55,10 @@ class FeedbackReport : public base::RefCountedThreadSafe<FeedbackReport> {
   static const char kAllCrashReportIdsKey[];
 
   // The ID of the product specific data for the system logs entry containing
-  // mem_usage entries with tab names.
-  static const char kMemUsageWithTabTitlesKey[];
+  // mem_usage entries with tab info: the titles or the domains of the pages.
+  // The key string still says "title" to stay compatible with existing
+  // reports.
+  static const char kMemUsageWithTabInfoKey[];
 
   // The ID of the product specific data indicating whether the users want to be
   // contacted back with any additional questions or updates about the issue

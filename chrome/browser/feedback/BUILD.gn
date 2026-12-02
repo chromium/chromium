@@ -3,6 +3,7 @@
 # found in the LICENSE file.
 
 import("//build/config/ui.gni")
+import("//extensions/buildflags/buildflags.gni")
 
 assert(is_win || is_mac || is_linux || is_chromeos || is_android)
 
@@ -76,7 +77,6 @@ source_set("feedback_impl") {
   deps = [
     ":feedback",
     "//chrome/browser:browser_process",
-    "//chrome/browser:memory_details",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/signin",
     "//chrome/common:constants",
@@ -111,6 +111,7 @@ source_set("feedback_impl") {
       "system_logs/log_sources/performance_log_source.h",
     ]
     public_deps += [
+      "//chrome/browser:memory_details",
       "//chrome/browser/feedback:feedback_enum",
       "//components/feedback/content:factory",
       "//components/supervised_user/core/browser:fetcher",
@@ -255,12 +256,15 @@ if (!is_android) {
     sources = [
       "report_unsafe_site_dialog_browsertest.cc",
       "system_logs/log_sources/chrome_internal_log_source_browsertest.cc",
+      "system_logs/log_sources/memory_details_log_source_browsertest.cc",
     ]
 
     deps = [
       ":feedback",
       ":feedback_impl",
       "//base",
+      "//base/test:test_support",
+      "//chrome/browser:memory_details",
       "//chrome/browser/ui:browser_commands",
       "//chrome/browser/ui/webui/feedback",
       "//chrome/browser/updater",
@@ -270,8 +274,21 @@ if (!is_android) {
       "//chrome/test/base:platform_browser_test",
       "//components/feedback",
       "//content/test:test_support",
+      "//extensions/buildflags",
+      "//net:test_support",
+      "//testing/gmock",
       "//testing/gtest",
+      "//url",
     ]
+
+    if (enable_extensions_core) {
+      deps += [
+        "//chrome/browser/extensions:test_support",
+        "//chrome/browser/profiles:profile",
+        "//extensions:test_support",
+        "//extensions/common",
+      ]
+    }
 
     if (is_chromeos) {
       sources += [ "show_feedback_page_browsertest.cc" ]

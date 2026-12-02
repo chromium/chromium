@@ -7,11 +7,15 @@
 #include <algorithm>
 #include <ranges>
 #include <set>
+#include <string_view>
 #include <vector>
 
+#include "base/containers/flat_map.h"
 #include "base/file_version_info.h"
 #include "base/functional/bind.h"
 #include "base/process/process.h"
+#include "base/strings/strcat.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
@@ -36,9 +40,12 @@
 #include "content/public/common/process_type.h"
 #include "content/public/common/zygote/zygote_buildflags.h"
 #include "extensions/buildflags/buildflags.h"
+#include "net/base/registry_controlled_domains/registry_controlled_domain.h"
 #include "services/resource_coordinator/public/cpp/memory_instrumentation/global_memory_dump.h"
 #include "services/resource_coordinator/public/cpp/memory_instrumentation/memory_instrumentation.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "url/gurl.h"
+#include "url/origin.h"
 
 #if BUILDFLAG(USE_ZYGOTE)
 #include "content/public/browser/zygote_host/zygote_host_linux.h"
@@ -66,17 +73,59 @@ using extensions::Extension;
 
 namespace {
 
+// Returns how ToLogString() identifies a page at `url` with TabInfo::kDomains:
+// its registrable domain (e.g. "google.com"), else its host (e.g. for IP
+// addresses or chrome:// URLs), else its scheme (e.g. "about:"). Private
+// registries are excluded, so "user.github.io" is logged as "github.io".
+std::string GetDomainForLog(const GURL& url) {
+  if (!url.is_valid()) {
+    return "(unknown)";
+  }
+  // Use the origin, so that e.g. "blob:https://mail.google.com/<uuid>" is
+  // attributed to "google.com".
+  const url::Origin origin = url::Origin::Create(url);
+  std::string domain = net::registry_controlled_domains::GetDomainAndRegistry(
+      origin, net::registry_controlled_domains::EXCLUDE_PRIVATE_REGISTRIES);
+  if (!domain.empty()) {
+    return domain;
+  }
+  if (!origin.host().empty()) {
+    return origin.host();
+  }
+  return base::StrCat({url.scheme(), ":"});
+}
+
+// Lists the pages of a renderer process for TabInfo::kDomains: by domain, or by
+// extension name for extension pages. An entry shared by several pages is
+// listed once, with a count, e.g. "google.com x3".
+std::string JoinPagesForLog(const ProcessMemoryInformation& process) {
+  base::flat_map<std::string_view, int> counts;
+  for (const std::string& domain : process.domains) {
+    ++counts[domain];
+  }
+  for (const std::string& name : process.extension_names) {
+    ++counts[name];
+  }
+  std::vector<std::string> entries;
+  entries.reserve(counts.size());
+  for (const auto& [entry, count] : counts) {
+    entries.push_back(
+        count == 1 ? std::string(entry)
+                   : base::StrCat({entry, " x", base::NumberToString(count)}));
+  }
+  return base::JoinString(entries, "|");
+}
+
 void UpdateProcessTypeAndTitles(
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
     const extensions::ExtensionSet* extension_set,
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
     ProcessMemoryInformation& process,
     content::RenderFrameHost* rfh) {
-  // We check the title and the renderer type only of the primary main
+  // We check the title, domain and renderer type only of the primary main
   // RenderFrameHost, not subframes or non-primary main RenderFrameHosts. It is
-  // OK because this logic is used to get the title and the renderer type only
-  // for chrome://system and for printing the details to the error log when the
-  // tab is oom-killed.
+  // OK because they are only used for diagnostics, e.g. in chrome://system,
+  // feedback reports and the error log when the tab is oom-killed.
   if (!rfh->IsInPrimaryMainFrame())
     return;
 
@@ -97,11 +146,16 @@ void UpdateProcessTypeAndTitles(
     const Extension* extension = extension_set->GetByID(page_url.GetHost());
     if (extension) {
       process.titles.push_back(base::UTF8ToUTF16(extension->name()));
+      process.extension_names.push_back(extension->name());
       process.renderer_type = ProcessMemoryInformation::RENDERER_EXTENSION;
       return;
     }
   }
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
+  process.domains.push_back(GetDomainForLog(page_url));
+
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
   extensions::mojom::ViewType type = extensions::GetViewType(contents);
   if (type == extensions::mojom::ViewType::kBackgroundContents) {
     process.titles.push_back(base::UTF8ToUTF16(page_url.spec()));
@@ -237,9 +291,16 @@ std::string MemoryDetails::ToLogString(TabInfo tab_info) {
     log += ProcessMemoryInformation::GetFullTypeNameInEnglish(
         process_info.process_type, process_info.renderer_type);
     // The title of a renderer may contain PII.
-    if ((process_info.process_type != content::PROCESS_TYPE_RENDERER ||
-         tab_info == TabInfo::kTitles) &&
-        !process_info.titles.empty()) {
+    // TabInfo::kDomains logs the coarser domains and extension names instead.
+    const bool is_renderer =
+        process_info.process_type == content::PROCESS_TYPE_RENDERER;
+    if (is_renderer && tab_info == TabInfo::kDomains) {
+      if (!process_info.domains.empty() ||
+          !process_info.extension_names.empty()) {
+        log += base::StrCat({" [", JoinPagesForLog(process_info), "]"});
+      }
+    } else if ((!is_renderer || tab_info == TabInfo::kTitles) &&
+               !process_info.titles.empty()) {
       log += " [";
       bool first_title = true;
       for (const std::u16string& title : process_info.titles) {
@@ -330,7 +391,7 @@ void MemoryDetails::CollectChildInfoOnUIThread() {
       // Use the list of RenderFrameHosts to iterate over the WebContents
       // instances whose primary main RenderFrameHosts are in `process`. Refine
       // our determination of the `process.renderer_type`, and record the page
-      // titles.
+      // titles and domains.
       render_process_host->ForEachRenderFrameHost(
           [&](content::RenderFrameHost* frame) {
             UpdateProcessTypeAndTitles(

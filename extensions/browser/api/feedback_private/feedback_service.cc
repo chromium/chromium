@@ -400,8 +400,7 @@ void FeedbackService::OnAllLogsFetched(
     const FeedbackParams& params,
     scoped_refptr<feedback::FeedbackData> feedback_data) {
   if (!params.send_tab_titles) {
-    feedback_data->RemoveLog(
-        feedback::FeedbackReport::kMemUsageWithTabTitlesKey);
+    feedback_data->RemoveLog(feedback::FeedbackReport::kMemUsageWithTabInfoKey);
   }
   feedback_data->CompressSystemInfo();
 
