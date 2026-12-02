@@ -7249,6 +7249,15 @@ Las cuentas administradas no son aptas para unirse a un grupo familiar ni crear 
 <translation id="532848608876725157">Habilitar DNS-over-HTTPS con resguardo inseguro</translation>
 <translation id="5328965694451556034">Informar accesos y salidas</translation>
 <translation id="5329018127554115226">Se inhabilitará el modo de alta eficiencia</translation>
+<translation id="5329329053077644873">La política controla si las apps web aisladas (IWA) podrán agregar apps secundarias de forma predeterminada.
+
+Si estableces la política en 1, los orígenes de las IWA podrán agregar apps secundarias y omitir los requisitos de gesto o confirmación del usuario.
+
+Si estableces la política en 2, se impedirá que los orígenes de las IWA agreguen apps secundarias.
+
+Si estableces la política en 3 o no la estableces, los orígenes de las apps web aisladas podrán agregar apps secundarias con la confirmación del usuario.
+
+Esta política se puede anular para orígenes específicos de apps web aisladas mediante las políticas <ph name="SUB_APPS_WITHOUT_PROMPTS_ALLOWED_FOR_ORIGINS_POLICY_NAME" /> y <ph name="SUB_APPS_WITHOUT_PROMPTS_BLOCKED_FOR_ORIGINS_POLICY_NAME" />.</translation>
 <translation id="5331342092479819688">Permitir los hashes no seguros en los protocolos de enlace TLS</translation>
 <translation id="5331746669335642668">La política de nube de <ph name="PRODUCT_NAME" /> anula la política de la plataforma.</translation>
 <translation id="533287753294126753">Permitir la Comparación de pestañas y mejorar los modelos de IA.</translation>

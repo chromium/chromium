@@ -2,6 +2,7 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="pt-BR">
 <translation id="1001534784610492198">O arquivo do instalador está corrompido ou é inválido. Baixe o Google Chrome novamente.</translation>
+<translation id="1003032879891166432">Para usar suas senhas salvas em vários dispositivos, leia o QR code com a câmera do seu celular para fazer login no Chrome.</translation>
 <translation id="1006034097353797313">Continue de onde você parou: o Chrome restaura suas guias sempre que você reinicia. Para desativar essa opção, acesse as</translation>
 <translation id="1018937009655463387">Para compartilhar a janela, use os Ajustes do Sistema para permitir a gravação de tela do Chrome.</translation>
 <translation id="1026101648481255140">Retomar instalação</translation>
@@ -485,6 +486,7 @@ Se esta página não funcionar como o esperado, ative a otimização.</translati
 <translation id="5947104538377036631">Atalho do Chrome</translation>
 <translation id="5960071705175224773">Suas configurações foram alteradas por um app desconhecido</translation>
 <translation id="5980111191913430208">Extensões, apps e temas de fontes desconhecidas podem danificar o dispositivo. O Chrome recomenda a instalação apenas pela <ph name="IDS_EXTENSION_WEB_STORE_TITLE" /></translation>
+<translation id="5985355560468572884">Para sempre voltar aos sites que você adicionou aos favoritos, leia o QR code com a câmera do seu celular para fazer login no Chrome.</translation>
 <translation id="6004427865367382148">{COUNT,plural, =1{Seu admin exige que você reinicie o Chrome para que uma atualização seja feita. Há uma janela isolada ou de navegação anônima aberta. Ela não será reaberta após a reinicialização.}one{Seu admin exige que você reinicie o Chrome para que uma atualização seja feita. Há # janela isolada ou de navegação anônima aberta em todos os perfis. Ela não será reaberta após a reinicialização.}other{Seu admin exige que você reinicie o Chrome para que uma atualização seja feita. Há # janelas isoladas e de navegação anônima abertas em todos os perfis. Elas não serão reabertas após a reinicialização.}}</translation>
 <translation id="6009821354356307391">Faça uma pergunta complementar</translation>
 <translation id="6014316319780893079">Com as <ph name="BEGIN_LINK" />ferramentas do Chrome<ph name="END_LINK" />, você pode navegar com segurança e ficar no controle</translation>

@@ -6685,6 +6685,7 @@ Keep your key file in a safe place. You will need it to create new versions of y
 <translation id="8323317289166663449">Read and change all your data on your computer and all websites</translation>
 <translation id="8323518750352551353">Separate browsing?</translation>
 <translation id="8323744572398547859">To get your tabs from your other devices, sign in and sync history. You'll also get your passwords and more on all your devices. You can stop syncing at any time in settings. Google may personalise Search and other services based on your history.</translation>
+<translation id="8324035203198677529">Your organisation turned off Gemini Enterprise in Chrome. You can continue using Gemini in Chrome, but it will no longer find or reference information managed by your organisation. Your chat history may not carry over.</translation>
 <translation id="8325413836429495820">Not allowed to see your clipboard</translation>
 <translation id="8326478304147373412">PKCS #7, certificate chain</translation>
 <translation id="8327386430364625757">Mathematical font</translation>
@@ -6984,6 +6985,7 @@ Keep your key file in a safe place. You will need it to create new versions of y
 <translation id="8651806635673244884">You can move your tabs back to the top by right-clicking any tab and selecting 'Show tabs horizontally'</translation>
 <translation id="8652400352452647993">Pack extension error</translation>
 <translation id="8654151524613148204">The file is too large for your computer to handle. Sorry.</translation>
+<translation id="8654872240409864765">Your organisation set up Gemini Enterprise in Chrome. Ask Gemini about anything as you browse, and get answers grounded in files and services across your organisation.</translation>
 <translation id="8657393004602556571">Do you want to discard the feedback?</translation>
 <translation id="865857184419171576">Translate captions to</translation>
 <translation id="865936634714975126">Add a query param in the URL to select types on page load. Example: chrome://device-log/?types=Bluetooth,USB</translation>
@@ -7187,6 +7189,7 @@ This can include information about installed software, files, your browser, the 
 <translation id="8863753581171631212">Open link in new <ph name="APP" /></translation>
 <translation id="8864055848767439877">Sharing <ph name="TAB_NAME" /> to <ph name="APP_NAME" /></translation>
 <translation id="8864104359314908853">Your password is saved</translation>
+<translation id="8865924457197342642">Gemini Enterprise is no longer available</translation>
 <translation id="8866424952450451412">Manage your custom workflows powered by</translation>
 <translation id="8867102760244540173">Search tabs…</translation>
 <translation id="8867568208303837180">Sending...</translation>

@@ -541,6 +541,7 @@ Kontrolloji fjalëkalimet e tua në çdo kohë te <ph name="GOOGLE_PASSWORD_MANA
 <translation id="1594703455918849716">Shko te faqja e "Përfundimit të blerjes"</translation>
 <translation id="1596286373007273895">I disponueshëm</translation>
 <translation id="1596780725094407793">- përfshin nëndomenet</translation>
+<translation id="1597359766734075461">Merr faqeshënuesit në telefonin tënd</translation>
 <translation id="1598163867407640634">Përdor <ph name="SITE_ETLD_PLUS_ONE" /> me <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
 <translation id="1598233202702788831">Përditësimet janë çaktivizuar nga administratori.</translation>
 <translation id="1598293830962835699">Krijo me një shpejtësi një pamje të ndarë kur të nevojitet</translation>
@@ -3227,6 +3228,7 @@ Për ndihmë lidhur me zgjidhjen e problemeve të transmetimit, drejtohu te <ph 
 <translation id="4490798467014431984">Shtesat nuk lejohen në këtë sajt</translation>
 <translation id="4492265221907525667">Identifikohu për të përdorur këtë veçori të re eksperimentale.</translation>
 <translation id="449232563137139956">Sajtet shfaqin zakonisht imazhe për të ofruar ilustrime, si p.sh. fotografi për dyqanet online ose artikujt e lajmeve</translation>
+<translation id="4492544090316143330">Merr fjalëkalimet në telefonin tënd</translation>
 <translation id="4493167769966437077">Hiqe gjuhën <ph name="LANGUAGE_NAME" /> nga gjuhët për të cilat nuk ofrohet asnjëherë përkthim</translation>
 <translation id="4495002167047709180">Të lejohet kjo shtesë në <ph name="SITE" />?</translation>
 <translation id="4500055235123625757">Gemini mund t'u përgjigjet pyetjeve rreth videos ose audios që ke luajtur në <ph name="LINK_BEGIN" />disa uebsajte<ph name="LINK_END" />.</translation>

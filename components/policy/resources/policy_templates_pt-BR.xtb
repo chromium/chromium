@@ -7249,6 +7249,15 @@ As contas gerenciadas não podem participar nem criar um grupo familiar. Por iss
 <translation id="532848608876725157">Ativar DNS sobre HTTPS com substituto inseguro</translation>
 <translation id="5328965694451556034">Informar login/logout</translation>
 <translation id="5329018127554115226">O modo de alta eficiência vai ser desativado.</translation>
+<translation id="5329329053077644873">A política controla se os Apps Isolados da Web (AIWs) vão poder adicionar Sub Apps por padrão.
+
+Se a política for definida como 1, as origens de AIW poderão adicionar Sub Apps e ignorar os requisitos de interação ou confirmação do usuário.
+
+Se ela for definida como 2, as origens do AIW não poderão adicionar Sub Apps.
+
+Se a política for definida como 3 ou deixada sem definição, as origens de Apps Isolados da Web poderão adicionar Sub Apps após a confirmação do usuário.
+
+Essa política pode ser substituída para origens específicas de Apps Isolados da Web usando as políticas <ph name="SUB_APPS_WITHOUT_PROMPTS_ALLOWED_FOR_ORIGINS_POLICY_NAME" /> e <ph name="SUB_APPS_WITHOUT_PROMPTS_BLOCKED_FOR_ORIGINS_POLICY_NAME" />.</translation>
 <translation id="5331342092479819688">Permitir hashes não seguros em handshakes do TLS</translation>
 <translation id="5331746669335642668">A política de nuvem do <ph name="PRODUCT_NAME" /> substitui a política da plataforma.</translation>
 <translation id="533287753294126753">Permitir o uso da Tabela de comparação e melhorar os modelos de IA.</translation>

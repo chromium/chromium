@@ -541,6 +541,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="1594703455918849716">Ir a la página de verificación</translation>
 <translation id="1596286373007273895">Disponible</translation>
 <translation id="1596780725094407793">- incluye subdominios</translation>
+<translation id="1597359766734075461">Lleva tus favoritos en el teléfono</translation>
 <translation id="1598163867407640634">Usar <ph name="SITE_ETLD_PLUS_ONE" /> con <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
 <translation id="1598233202702788831">Tu administrador inhabilitó las actualizaciones.</translation>
 <translation id="1598293830962835699">Crea una vista dividida rápido cuando la necesites</translation>
@@ -3227,6 +3228,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="4490798467014431984">No se permiten las extensiones en este sitio</translation>
 <translation id="4492265221907525667">Para usar esta nueva función experimental, accede a tu cuenta.</translation>
 <translation id="449232563137139956">Por lo general los sitios muestran imágenes para proporcionar una referencia visual, como fotos de tiendas en línea o artículos de noticias.</translation>
+<translation id="4492544090316143330">Lleva tus contraseñas en el teléfono</translation>
 <translation id="4493167769966437077">Quitar el idioma <ph name="LANGUAGE_NAME" /> de los idiomas para los que nunca se ofrece la traducción</translation>
 <translation id="4495002167047709180">¿Deseas permitir esta extensión en <ph name="SITE" />?</translation>
 <translation id="4500055235123625757">Gemini puede responder preguntas sobre el video o el audio que reprodujiste en <ph name="LINK_BEGIN" />algunos sitios web<ph name="LINK_END" />.</translation>
