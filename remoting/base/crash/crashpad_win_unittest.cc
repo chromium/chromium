@@ -374,9 +374,9 @@ TEST(CrashpadWinTest, ReadRegistryConfig) {
   EXPECT_FALSE(config.disable_rate_limit);
 
   base::win::RegKey key;
-  ASSERT_EQ(
-      key.Create(HKEY_LOCAL_MACHINE, kCrashpadRegistryKeyPath, KEY_SET_VALUE),
-      ERROR_SUCCESS);
+  ASSERT_EQ(key.Create(HKEY_LOCAL_MACHINE, kCrashpadRegistryKeyPath,
+                       KEY_READ | KEY_SET_VALUE),
+            ERROR_SUCCESS);
 
   // Valid HTTPS staging URL and rate-limit override.
   ASSERT_EQ(key.WriteValue(kCrashpadUploadUrlValue,
@@ -385,6 +385,12 @@ TEST(CrashpadWinTest, ReadRegistryConfig) {
   ASSERT_EQ(key.WriteValue(kCrashpadDisableRateLimitValue, DWORD{1}),
             ERROR_SUCCESS);
   config = CrashpadWin::ReadRegistryConfig();
+  EXPECT_EQ(config.upload_url, "https://clients2.google.com/cr/staging_report");
+  EXPECT_TRUE(config.disable_rate_limit);
+
+  // Direct ReadRegistryConfigFromKey() with default silent logging matches
+  // ReadRegistryConfig().
+  config = CrashpadWin::ReadRegistryConfigFromKey(key);
   EXPECT_EQ(config.upload_url, "https://clients2.google.com/cr/staging_report");
   EXPECT_TRUE(config.disable_rate_limit);
 
@@ -481,6 +487,12 @@ TEST(CrashpadWinTest, ReadRegistryConfig) {
                            sizeof(qword_one), REG_QWORD),
             ERROR_SUCCESS);
   config = CrashpadWin::ReadRegistryConfig();
+  EXPECT_FALSE(config.disable_rate_limit);
+
+  // Also verify invalid values through the silent ReadRegistryConfigFromKey()
+  // overload directly.
+  config = CrashpadWin::ReadRegistryConfigFromKey(key);
+  EXPECT_FALSE(config.upload_url.has_value());
   EXPECT_FALSE(config.disable_rate_limit);
 }
 

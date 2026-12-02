@@ -14,6 +14,10 @@
 #include "base/no_destructor.h"
 #include "remoting/base/crash/crashpad_database_manager.h"
 
+namespace base::win {
+class RegKey;
+}  // namespace base::win
+
 namespace crashpad {
 class CrashpadClient;
 }  // namespace crashpad
@@ -23,12 +27,16 @@ namespace remoting {
 // Matches the OFFICIAL_BUILD registry/directory branding split in
 // remoting/base/branding.cc, remoting/base/host_settings_win.cc, and
 // remoting/host/daemon_process_win.cc.
-#if defined(OFFICIAL_BUILD)
-inline constexpr wchar_t kCrashpadRegistryKeyPath[] =
+inline constexpr wchar_t kCrashpadOfficialRegistryKeyPath[] =
     L"SOFTWARE\\Google\\Chrome Remote Desktop\\crashpad";
-#else
-inline constexpr wchar_t kCrashpadRegistryKeyPath[] =
+inline constexpr wchar_t kCrashpadChromiumRegistryKeyPath[] =
     L"SOFTWARE\\Chromoting\\crashpad";
+#if defined(OFFICIAL_BUILD)
+inline constexpr const wchar_t* kCrashpadRegistryKeyPath =
+    kCrashpadOfficialRegistryKeyPath;
+#else
+inline constexpr const wchar_t* kCrashpadRegistryKeyPath =
+    kCrashpadChromiumRegistryKeyPath;
 #endif
 inline constexpr wchar_t kCrashpadUploadUrlValue[] = L"UploadUrl";
 inline constexpr wchar_t kCrashpadDisableRateLimitValue[] = L"DisableRateLimit";
@@ -56,6 +64,13 @@ class CrashpadWin : CrashpadDatabaseManager::Logger {
   // ...\logging and HostSettings keys are read. Unreadable keys or invalid
   // UploadUrl and DisableRateLimit values are logged and ignored.
   static RegistryConfig ReadRegistryConfig();
+
+  // Reads and validates Crashpad overrides from an already-opened registry key.
+  // When `key_path_for_logging` is non-empty, unreadable or invalid values are
+  // logged with that path; pass an empty view to suppress error logging.
+  static RegistryConfig ReadRegistryConfigFromKey(
+      const base::win::RegKey& crashpad_reg_key,
+      std::wstring_view key_path_for_logging = {});
 
   static bool GrantLocalServiceAccessToHandlerPipeForTesting(
       const std::wstring& handler_ipc_pipe);

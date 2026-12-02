@@ -391,7 +391,6 @@ CrashpadWin& CrashpadWin::GetInstance() {
 
 // static
 CrashpadWin::RegistryConfig CrashpadWin::ReadRegistryConfig() {
-  RegistryConfig config;
   base::win::RegKey crashpad_reg_key;
   const LONG open_res = crashpad_reg_key.Open(
       HKEY_LOCAL_MACHINE, kCrashpadRegistryKeyPath, KEY_READ);
@@ -400,8 +399,16 @@ CrashpadWin::RegistryConfig CrashpadWin::ReadRegistryConfig() {
       LOG(ERROR) << "Failed to open HKLM\\" << kCrashpadRegistryKeyPath
                  << " (error=" << open_res << ")";
     }
-    return config;
+    return {};
   }
+  return ReadRegistryConfigFromKey(crashpad_reg_key, kCrashpadRegistryKeyPath);
+}
+
+// static
+CrashpadWin::RegistryConfig CrashpadWin::ReadRegistryConfigFromKey(
+    const base::win::RegKey& crashpad_reg_key,
+    std::wstring_view key_path_for_logging) {
+  RegistryConfig config;
 
   // Matches base::win::RegKey::ReadValue's 1024-wchar limit (including NUL);
   // longer values return ERROR_MORE_DATA and are rejected below.
@@ -413,10 +420,12 @@ CrashpadWin::RegistryConfig CrashpadWin::ReadRegistryConfig() {
   if (url_res != ERROR_FILE_NOT_FOUND) {
     if (url_res != ERROR_SUCCESS || url_type != REG_SZ ||
         url_bytes % sizeof(wchar_t) != 0) {
-      LOG(ERROR) << "Ignoring unreadable or non-REG_SZ Crashpad UploadUrl in "
-                    "HKLM\\"
-                 << kCrashpadRegistryKeyPath << " (error=" << url_res
-                 << ", type=" << url_type << ")";
+      if (!key_path_for_logging.empty()) {
+        LOG(ERROR) << "Ignoring unreadable or non-REG_SZ Crashpad UploadUrl in "
+                      "HKLM\\"
+                   << key_path_for_logging << " (error=" << url_res
+                   << ", type=" << url_type << ")";
+      }
     } else {
       size_t url_len = url_bytes / sizeof(wchar_t);
       if (url_len > 0 && raw_url[url_len - 1] == L'\0') {
@@ -427,9 +436,9 @@ CrashpadWin::RegistryConfig CrashpadWin::ReadRegistryConfig() {
                            &upload_url) &&
           IsValidCrashpadUploadUrlOverride(upload_url)) {
         config.upload_url = std::move(upload_url);
-      } else {
+      } else if (!key_path_for_logging.empty()) {
         LOG(ERROR) << "Ignoring invalid Crashpad UploadUrl in HKLM\\"
-                   << kCrashpadRegistryKeyPath;
+                   << key_path_for_logging;
       }
     }
   }
@@ -444,11 +453,11 @@ CrashpadWin::RegistryConfig CrashpadWin::ReadRegistryConfig() {
     if (rate_res == ERROR_SUCCESS && rate_type == REG_DWORD &&
         rate_bytes == sizeof(disable_rate_limit)) {
       config.disable_rate_limit = (disable_rate_limit != 0);
-    } else {
+    } else if (!key_path_for_logging.empty()) {
       LOG(ERROR)
           << "Ignoring unreadable or non-REG_DWORD Crashpad DisableRateLimit "
              "in HKLM\\"
-          << kCrashpadRegistryKeyPath << " (error=" << rate_res
+          << key_path_for_logging << " (error=" << rate_res
           << ", type=" << rate_type << ")";
     }
   }

@@ -14,6 +14,8 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "base/base_paths.h"
 #include "base/command_line.h"
@@ -22,6 +24,7 @@
 #include "base/files/file_util.h"
 #include "base/logging.h"
 #include "base/path_service.h"
+#include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/threading/platform_thread.h"
 #include "base/time/time.h"
@@ -38,6 +41,91 @@ namespace remoting {
 namespace {
 
 constexpr wchar_t kCrashpadSubdir[] = L"crashpad";
+constexpr wchar_t kOfficialUserDataSubdir[] = L"Google\\Chrome Remote Desktop";
+constexpr wchar_t kChromiumUserDataSubdir[] = L"Chromoting";
+
+constexpr wchar_t kOfficialParentRegistryKeyPath[] =
+    L"SOFTWARE\\Google\\Chrome Remote Desktop";
+constexpr wchar_t kChromiumParentRegistryKeyPath[] = L"SOFTWARE\\Chromoting";
+
+struct RegistryTarget {
+  const wchar_t* key_path;
+  const wchar_t* parent_key_path;
+  REGSAM wow64_access;
+  std::string_view display_path;
+};
+
+bool IsWindows64Bit() {
+#if defined(ARCH_CPU_64_BITS)
+  return true;
+#else
+  USHORT process_machine = IMAGE_FILE_MACHINE_UNKNOWN;
+  USHORT native_machine = IMAGE_FILE_MACHINE_UNKNOWN;
+  return ::IsWow64Process2(::GetCurrentProcess(), &process_machine,
+                           &native_machine) &&
+         process_machine != IMAGE_FILE_MACHINE_UNKNOWN;
+#endif
+}
+
+std::vector<RegistryTarget> GetCrashpadRegistryTargets() {
+  if (IsWindows64Bit()) {
+    return {
+        {kCrashpadOfficialRegistryKeyPath, kOfficialParentRegistryKeyPath,
+         KEY_WOW64_64KEY,
+         "HKLM\\SOFTWARE\\Google\\Chrome Remote Desktop\\crashpad"},
+        {kCrashpadOfficialRegistryKeyPath, kOfficialParentRegistryKeyPath,
+         KEY_WOW64_32KEY,
+         "HKLM\\SOFTWARE\\WOW6432Node\\Google\\Chrome Remote Desktop\\"
+         "crashpad"},
+        {kCrashpadChromiumRegistryKeyPath, kChromiumParentRegistryKeyPath,
+         KEY_WOW64_64KEY, "HKLM\\SOFTWARE\\Chromoting\\crashpad"},
+        {kCrashpadChromiumRegistryKeyPath, kChromiumParentRegistryKeyPath,
+         KEY_WOW64_32KEY, "HKLM\\SOFTWARE\\WOW6432Node\\Chromoting\\crashpad"},
+    };
+  }
+  return {
+      {kCrashpadOfficialRegistryKeyPath, kOfficialParentRegistryKeyPath, 0,
+       "HKLM\\SOFTWARE\\Google\\Chrome Remote Desktop\\crashpad"},
+      {kCrashpadChromiumRegistryKeyPath, kChromiumParentRegistryKeyPath, 0,
+       "HKLM\\SOFTWARE\\Chromoting\\crashpad"},
+  };
+}
+
+LONG DeleteRegistryKey(const wchar_t* key_path, REGSAM wow64_access) {
+  return wow64_access != 0
+             ? ::RegDeleteKeyExW(HKEY_LOCAL_MACHINE, key_path, wow64_access,
+                                 /*Reserved=*/0)
+             : ::RegDeleteKeyW(HKEY_LOCAL_MACHINE, key_path);
+}
+
+// Deletes `key_path` only if it contains no subkeys and no values, avoiding
+// empty keys left behind after `--enable-rate-limit` or `--clear-overrides`.
+// Returns true if the key was deleted (or already absent).
+bool DeleteRegistryKeyIfEmpty(const wchar_t* key_path, REGSAM wow64_access) {
+  base::win::RegKey key;
+  const LONG open_res =
+      key.Open(HKEY_LOCAL_MACHINE, key_path, KEY_QUERY_VALUE | wow64_access);
+  if (open_res == ERROR_FILE_NOT_FOUND) {
+    return true;
+  }
+  if (open_res != ERROR_SUCCESS) {
+    return false;
+  }
+  DWORD subkeys = 0;
+  DWORD values = 0;
+  const LONG info_res = ::RegQueryInfoKeyW(
+      key.Handle(), /*lpClass=*/nullptr, /*lpcchClass=*/nullptr,
+      /*lpReserved=*/nullptr, &subkeys, /*lpcbMaxSubKeyLen=*/nullptr,
+      /*lpcbMaxClassLen=*/nullptr, &values, /*lpcbMaxValueNameLen=*/nullptr,
+      /*lpcbMaxValueLen=*/nullptr, /*lpcbSecurityDescriptor=*/nullptr,
+      /*lpftLastWriteTime=*/nullptr);
+  key.Close();
+  if (info_res != ERROR_SUCCESS || subkeys != 0 || values != 0) {
+    return false;
+  }
+  const LONG del_res = DeleteRegistryKey(key_path, wow64_access);
+  return del_res == ERROR_SUCCESS || del_res == ERROR_FILE_NOT_FOUND;
+}
 
 // When the Crashpad handler does not respond to a crash, the Crashpad client in
 // the target process waits 60 seconds (kMillisecondsUntilTerminate in
@@ -246,87 +334,91 @@ std::string_view GetCrashpadTesterUsageNotes() {
   return "\n"
          "Note: Crashing or inspecting LocalSystem host processes requires an\n"
          "elevated Administrator (or SYSTEM) command prompt.\n\n"
-         "Note: Use a tester built with the same branding (official or\n"
-         "Chromium) and bitness (32-bit vs. 64-bit) as the installed host.\n"
-         "Branding determines the HKLM subkey and per-user database path,\n"
-         "and bitness determines the registry view (native vs. WOW6432Node);\n"
-         "a mismatch causes --status, --set-*, --*-rate-limit, and\n"
-         "--clear-overrides to read or modify a different registry key than\n"
-         "the host uses.\n";
+         "Note: Override flags (--set-*, --*-rate-limit, --clear-overrides)\n"
+         "and --status apply across both official and Chromium registry keys\n"
+         "(and both 64-bit and 32-bit/WOW6432Node views on 64-bit Windows).\n"
+         "Only --crash-pid requires matching the target process bitness\n"
+         "(32-bit vs. 64-bit).\n";
 }
 
 bool PrintCrashpadOverrideStatus() {
-  std::cout << "Registry overrides (HKLM\\"
-            << base::WideToUTF8(kCrashpadRegistryKeyPath) << "):\n";
-  base::win::RegKey key;
-  const LONG open_res =
-      key.Open(HKEY_LOCAL_MACHINE, kCrashpadRegistryKeyPath, KEY_READ);
-  if (open_res != ERROR_SUCCESS) {
+  bool ok = true;
+  bool any_present = false;
+  for (const RegistryTarget& target : GetCrashpadRegistryTargets()) {
+    base::win::RegKey key;
+    const LONG open_res = key.Open(HKEY_LOCAL_MACHINE, target.key_path,
+                                   KEY_READ | target.wow64_access);
     if (open_res == ERROR_FILE_NOT_FOUND) {
-      std::cout
-          << "  <not configured> (using production upload URL and default "
-             "rate limit)\n";
-      return true;
+      continue;
     }
-    std::cerr << "  ERROR: Unable to open registry key (error=" << open_res
-              << ")\n";
-    return false;
-  }
+    if (!any_present) {
+      std::cout << "Registry overrides:\n"
+                << "  (Read by the host at startup; restart the host to apply "
+                   "changes.)\n";
+      any_present = true;
+    }
+    std::cout << "  " << target.display_path << ":\n";
+    if (open_res != ERROR_SUCCESS) {
+      std::cerr << "    ERROR: Unable to open registry key (error=" << open_res
+                << ")\n";
+      ok = false;
+      continue;
+    }
 
-  // The host reads these values once, in CrashpadWin::Initialize(), so the
-  // values shown here can differ from what a running host was started with.
-  std::cout << "  (Read by the host at startup; restart the host to apply "
-               "changes.)\n";
-
-  // ReadRegistryConfig() logs each value it rejects. Silence those log lines
-  // because every rejected value is also reported in the output below.
-  const int previous_min_log_level = logging::GetMinLogLevel();
-  logging::SetMinLogLevel(logging::LOGGING_FATAL);
-  const CrashpadWin::RegistryConfig config = CrashpadWin::ReadRegistryConfig();
-  logging::SetMinLogLevel(previous_min_log_level);
-  if (config.upload_url.has_value()) {
-    std::cout << "  UploadUrl: " << *config.upload_url << '\n';
-  } else {
-    DWORD url_bytes = 0;
-    DWORD url_type = 0;
-    const LONG url_res =
-        key.ReadValue(kCrashpadUploadUrlValue, nullptr, &url_bytes, &url_type);
-    if (url_res == ERROR_FILE_NOT_FOUND) {
-      std::cout << "  UploadUrl: <default production URL>\n";
-    } else if (url_res != ERROR_SUCCESS || url_type != REG_SZ) {
-      std::cout << "  UploadUrl: <unreadable or non-REG_SZ (error=" << url_res
-                << ", type=" << url_type
-                << ")> (ignored; using production URL)\n";
+    const CrashpadWin::RegistryConfig config =
+        CrashpadWin::ReadRegistryConfigFromKey(key);
+    if (config.upload_url.has_value()) {
+      std::cout << "    UploadUrl: " << *config.upload_url << '\n';
     } else {
-      std::cout
-          << "  UploadUrl: <invalid REG_SZ value> (ignored; using production "
-             "URL)\n";
+      DWORD url_bytes = 0;
+      DWORD url_type = 0;
+      const LONG url_res = key.ReadValue(kCrashpadUploadUrlValue, nullptr,
+                                         &url_bytes, &url_type);
+      if (url_res == ERROR_FILE_NOT_FOUND) {
+        std::cout << "    UploadUrl: <default production URL>\n";
+      } else if (url_res != ERROR_SUCCESS || url_type != REG_SZ) {
+        std::cout << "    UploadUrl: <unreadable or non-REG_SZ (error="
+                  << url_res << ", type=" << url_type
+                  << ")> (ignored; using production URL)\n";
+      } else {
+        std::cout << "    UploadUrl: <invalid REG_SZ value> (ignored; using "
+                     "production URL)\n";
+      }
+    }
+
+    DWORD rate_val = 0;
+    DWORD rate_bytes = sizeof(rate_val);
+    DWORD rate_type = 0;
+    const LONG rate_res = key.ReadValue(kCrashpadDisableRateLimitValue,
+                                        &rate_val, &rate_bytes, &rate_type);
+    if (rate_res != ERROR_FILE_NOT_FOUND &&
+        (rate_res != ERROR_SUCCESS || rate_type != REG_DWORD ||
+         rate_bytes != sizeof(rate_val))) {
+      std::cout << "    DisableRateLimit: <unreadable or non-REG_DWORD (error="
+                << rate_res << ", type=" << rate_type
+                << ")> (ignored; using false)\n";
+    } else {
+      std::cout << "    DisableRateLimit: "
+                << (config.disable_rate_limit ? "true (--no-rate-limit)"
+                                              : "false")
+                << '\n';
     }
   }
 
-  DWORD rate_val = 0;
-  DWORD rate_bytes = sizeof(rate_val);
-  DWORD rate_type = 0;
-  const LONG rate_res = key.ReadValue(kCrashpadDisableRateLimitValue, &rate_val,
-                                      &rate_bytes, &rate_type);
-  if (rate_res != ERROR_FILE_NOT_FOUND &&
-      (rate_res != ERROR_SUCCESS || rate_type != REG_DWORD ||
-       rate_bytes != sizeof(rate_val))) {
-    std::cout << "  DisableRateLimit: <unreadable or non-REG_DWORD (error="
-              << rate_res << ", type=" << rate_type
-              << ")> (ignored; using false)\n";
-  } else {
-    std::cout << "  DisableRateLimit: "
-              << (config.disable_rate_limit ? "true (--no-rate-limit)"
-                                            : "false")
-              << '\n';
+  if (!any_present) {
+    std::cout
+        << "Registry overrides:\n"
+        << "  <not configured> (using production upload URL and default rate "
+           "limit)\n";
   }
-  return true;
+  return ok;
 }
 
 bool PrintDefaultCrashpadDatabasesStatus() {
+  const std::optional<base::FilePath> installed_service_db_path =
+      QueryInstalledServiceDatabasePath();
   base::FilePath system_db_path =
-      QueryInstalledServiceDatabasePath().value_or(base::FilePath());
+      installed_service_db_path.value_or(base::FilePath());
   if (system_db_path.empty()) {
     base::FilePath assets_dir;
     if (base::PathService::Get(base::DIR_ASSETS, &assets_dir)) {
@@ -342,14 +434,60 @@ bool PrintDefaultCrashpadDatabasesStatus() {
   }
 
   if (!IsCurrentProcessLocalSystem()) {
-    const base::FilePath user_data_dir = GetPerUserDataDir();
-    if (!user_data_dir.empty()) {
-      const base::FilePath user_db_path = user_data_dir.Append(kCrashpadSubdir);
-      if (user_db_path != system_db_path) {
-        ok = PrintCrashpadDatabaseStatus("Per-user Crashpad database",
-                                         user_db_path,
+    base::FilePath local_app_data;
+    if (base::PathService::Get(base::DIR_LOCAL_APP_DATA, &local_app_data) &&
+        !local_app_data.empty()) {
+      const base::FilePath official_user_db =
+          local_app_data.Append(kOfficialUserDataSubdir)
+              .Append(kCrashpadSubdir);
+      const base::FilePath chromium_user_db =
+          local_app_data.Append(kChromiumUserDataSubdir)
+              .Append(kCrashpadSubdir);
+
+      bool printed_any_user_db = false;
+      for (const auto& [label, candidate_path] :
+           std::initializer_list<std::pair<std::string_view, base::FilePath>>{
+               {"Per-user Crashpad database (Official)", official_user_db},
+               {"Per-user Crashpad database (Chromium)", chromium_user_db},
+           }) {
+        if (candidate_path == system_db_path ||
+            !base::PathExists(candidate_path)) {
+          continue;
+        }
+        printed_any_user_db = true;
+        ok = PrintCrashpadDatabaseStatus(label, candidate_path,
                                          /*is_explicit_path=*/false) &&
              ok;
+      }
+
+      if (!printed_any_user_db) {
+        // Infer the active installation's branding only from an installed
+        // service path (not from a local DIR_ASSETS build directory), falling
+        // back to this binary's compiled default.
+        base::FilePath fallback_user_db;
+        if (installed_service_db_path.has_value()) {
+          const std::string lower_service_path =
+              base::ToLowerASCII(installed_service_db_path->AsUTF8Unsafe());
+          if (lower_service_path.find("\\google\\chrome remote desktop\\") !=
+              std::string::npos) {
+            fallback_user_db = official_user_db;
+          } else if (lower_service_path.find("\\chromoting\\") !=
+                     std::string::npos) {
+            fallback_user_db = chromium_user_db;
+          }
+        }
+        if (fallback_user_db.empty()) {
+          const base::FilePath user_data_dir = GetPerUserDataDir();
+          if (!user_data_dir.empty()) {
+            fallback_user_db = user_data_dir.Append(kCrashpadSubdir);
+          }
+        }
+        if (!fallback_user_db.empty() && fallback_user_db != system_db_path) {
+          ok = PrintCrashpadDatabaseStatus("Per-user Crashpad database",
+                                           fallback_user_db,
+                                           /*is_explicit_path=*/false) &&
+               ok;
+        }
       }
     }
   }
@@ -474,58 +612,64 @@ bool SetCrashpadUploadUrlOverride(std::string_view url) {
     return false;
   }
 
-  base::win::RegKey key;
-  const LONG create_res =
-      key.Create(HKEY_LOCAL_MACHINE, kCrashpadRegistryKeyPath, KEY_SET_VALUE);
-  if (create_res != ERROR_SUCCESS) {
-    ::SetLastError(create_res);
-    PLOG(ERROR) << "Failed to open HKLM\\" << kCrashpadRegistryKeyPath
-                << " for writing (run as Administrator)";
-    return false;
-  }
-
   const std::wstring wide_url = base::UTF8ToWide(url);
-  const LONG write_res =
-      key.WriteValue(kCrashpadUploadUrlValue, wide_url.c_str());
-  if (write_res != ERROR_SUCCESS) {
-    ::SetLastError(write_res);
-    PLOG(ERROR) << "Failed to write " << kCrashpadUploadUrlValue;
-    return false;
-  }
+  for (const RegistryTarget& target : GetCrashpadRegistryTargets()) {
+    base::win::RegKey key;
+    const LONG create_res = key.Create(HKEY_LOCAL_MACHINE, target.key_path,
+                                       KEY_SET_VALUE | target.wow64_access);
+    if (create_res != ERROR_SUCCESS) {
+      ::SetLastError(create_res);
+      PLOG(ERROR) << "Failed to open " << target.display_path
+                  << " for writing (run as Administrator)";
+      return false;
+    }
 
-  std::cout << "Set HKLM\\" << base::WideToUTF8(kCrashpadRegistryKeyPath)
-            << "\\" << base::WideToUTF8(kCrashpadUploadUrlValue) << " = " << url
-            << '\n';
+    const LONG write_res =
+        key.WriteValue(kCrashpadUploadUrlValue, wide_url.c_str());
+    if (write_res != ERROR_SUCCESS) {
+      ::SetLastError(write_res);
+      PLOG(ERROR) << "Failed to write " << kCrashpadUploadUrlValue << " in "
+                  << target.display_path;
+      return false;
+    }
+
+    std::cout << "Set " << target.display_path << "\\"
+              << base::WideToUTF8(kCrashpadUploadUrlValue) << " = " << url
+              << '\n';
+  }
   return true;
 }
 
 bool SetCrashpadDisableRateLimitOverride(bool disable) {
-  base::win::RegKey key;
+  const std::vector<RegistryTarget> targets = GetCrashpadRegistryTargets();
   if (disable) {
-    const LONG create_res =
-        key.Create(HKEY_LOCAL_MACHINE, kCrashpadRegistryKeyPath, KEY_SET_VALUE);
-    if (create_res != ERROR_SUCCESS) {
-      ::SetLastError(create_res);
-      PLOG(ERROR) << "Failed to open HKLM\\" << kCrashpadRegistryKeyPath
-                  << " for writing (run as Administrator)";
-      return false;
+    bool all_have_upload_url = true;
+    for (const RegistryTarget& target : targets) {
+      base::win::RegKey key;
+      const LONG create_res =
+          key.Create(HKEY_LOCAL_MACHINE, target.key_path,
+                     KEY_READ | KEY_SET_VALUE | target.wow64_access);
+      if (create_res != ERROR_SUCCESS) {
+        ::SetLastError(create_res);
+        PLOG(ERROR) << "Failed to open " << target.display_path
+                    << " for writing (run as Administrator)";
+        return false;
+      }
+      const LONG write_res =
+          key.WriteValue(kCrashpadDisableRateLimitValue, DWORD{1});
+      if (write_res != ERROR_SUCCESS) {
+        ::SetLastError(write_res);
+        PLOG(ERROR) << "Failed to write " << kCrashpadDisableRateLimitValue
+                    << " in " << target.display_path;
+        return false;
+      }
+      std::cout << "Set " << target.display_path << "\\"
+                << base::WideToUTF8(kCrashpadDisableRateLimitValue) << " = 1\n";
+      if (!CrashpadWin::ReadRegistryConfigFromKey(key).upload_url.has_value()) {
+        all_have_upload_url = false;
+      }
     }
-    const LONG write_res =
-        key.WriteValue(kCrashpadDisableRateLimitValue, DWORD{1});
-    if (write_res != ERROR_SUCCESS) {
-      ::SetLastError(write_res);
-      PLOG(ERROR) << "Failed to write " << kCrashpadDisableRateLimitValue;
-      return false;
-    }
-    std::cout << "Set HKLM\\" << base::WideToUTF8(kCrashpadRegistryKeyPath)
-              << "\\" << base::WideToUTF8(kCrashpadDisableRateLimitValue)
-              << " = 1\n";
-    const int previous_min_log_level = logging::GetMinLogLevel();
-    logging::SetMinLogLevel(logging::LOGGING_FATAL);
-    const bool has_upload_url =
-        CrashpadWin::ReadRegistryConfig().upload_url.has_value();
-    logging::SetMinLogLevel(previous_min_log_level);
-    if (!has_upload_url) {
+    if (!all_have_upload_url) {
       std::cout << "Warning: No valid UploadUrl override is set; crashes will "
                    "upload unthrottled to the production endpoint. Run "
                    "--clear-overrides after testing.\n";
@@ -536,77 +680,104 @@ bool SetCrashpadDisableRateLimitOverride(bool disable) {
     return true;
   }
 
-  const LONG open_res =
-      key.Open(HKEY_LOCAL_MACHINE, kCrashpadRegistryKeyPath, KEY_SET_VALUE);
-  if (open_res == ERROR_FILE_NOT_FOUND) {
-    std::cout << "HKLM\\" << base::WideToUTF8(kCrashpadRegistryKeyPath)
-              << " is not set.\n";
-    return true;
+  bool ok = true;
+  bool removed_any = false;
+  for (const RegistryTarget& target : targets) {
+    base::win::RegKey key;
+    const LONG open_res = key.Open(HKEY_LOCAL_MACHINE, target.key_path,
+                                   KEY_SET_VALUE | target.wow64_access);
+    if (open_res == ERROR_FILE_NOT_FOUND) {
+      continue;
+    }
+    if (open_res != ERROR_SUCCESS) {
+      ::SetLastError(open_res);
+      PLOG(ERROR) << "Failed to open " << target.display_path
+                  << " for writing (run as Administrator)";
+      ok = false;
+      continue;
+    }
+    const LONG del_res = key.DeleteValue(kCrashpadDisableRateLimitValue);
+    if (del_res == ERROR_FILE_NOT_FOUND) {
+      continue;
+    }
+    if (del_res != ERROR_SUCCESS) {
+      ::SetLastError(del_res);
+      PLOG(ERROR) << "Failed to delete " << kCrashpadDisableRateLimitValue
+                  << " in " << target.display_path;
+      ok = false;
+      continue;
+    }
+    key.Close();
+    if (DeleteRegistryKeyIfEmpty(target.key_path, target.wow64_access)) {
+      DeleteRegistryKeyIfEmpty(target.parent_key_path, target.wow64_access);
+    }
+    removed_any = true;
+    std::cout << "Removed " << target.display_path << "\\"
+              << base::WideToUTF8(kCrashpadDisableRateLimitValue) << '\n';
   }
-  if (open_res != ERROR_SUCCESS) {
-    ::SetLastError(open_res);
-    PLOG(ERROR) << "Failed to open HKLM\\" << kCrashpadRegistryKeyPath
-                << " for writing (run as Administrator)";
-    return false;
+  if (!removed_any && ok) {
+    std::cout << base::WideToUTF8(kCrashpadDisableRateLimitValue)
+              << " is not set in any Crashpad registry key.\n";
   }
-  const LONG del_res = key.DeleteValue(kCrashpadDisableRateLimitValue);
-  if (del_res == ERROR_FILE_NOT_FOUND) {
-    std::cout << "HKLM\\" << base::WideToUTF8(kCrashpadRegistryKeyPath) << "\\"
-              << base::WideToUTF8(kCrashpadDisableRateLimitValue)
-              << " is not set.\n";
-    return true;
-  }
-  if (del_res != ERROR_SUCCESS) {
-    ::SetLastError(del_res);
-    PLOG(ERROR) << "Failed to delete " << kCrashpadDisableRateLimitValue;
-    return false;
-  }
-  std::cout << "Removed HKLM\\" << base::WideToUTF8(kCrashpadRegistryKeyPath)
-            << "\\" << base::WideToUTF8(kCrashpadDisableRateLimitValue) << '\n';
-  return true;
+  return ok;
 }
 
 bool ClearCrashpadOverrides() {
-  base::win::RegKey key;
-  const LONG open_res =
-      key.Open(HKEY_LOCAL_MACHINE, kCrashpadRegistryKeyPath, KEY_SET_VALUE);
-  if (open_res == ERROR_FILE_NOT_FOUND) {
-    std::cout << "No Crashpad registry overrides present under HKLM\\"
-              << base::WideToUTF8(kCrashpadRegistryKeyPath) << ".\n";
-    return true;
-  }
-  if (open_res != ERROR_SUCCESS) {
-    ::SetLastError(open_res);
-    PLOG(ERROR) << "Failed to open HKLM\\" << kCrashpadRegistryKeyPath
-                << " (run as Administrator)";
-    return false;
-  }
-
-  // Delete override values explicitly first as a fallback in case the crashpad
-  // subkey contains unexpected child subkeys that prevent RegDeleteKeyW.
-  for (const wchar_t* value_name :
-       {kCrashpadUploadUrlValue, kCrashpadDisableRateLimitValue}) {
-    const LONG del_res = key.DeleteValue(value_name);
-    if (del_res != ERROR_SUCCESS && del_res != ERROR_FILE_NOT_FOUND) {
-      ::SetLastError(del_res);
-      PLOG(ERROR) << "Failed to delete registry value " << value_name;
-      return false;
+  bool ok = true;
+  bool cleared_any = false;
+  for (const RegistryTarget& target : GetCrashpadRegistryTargets()) {
+    base::win::RegKey key;
+    const LONG open_res = key.Open(HKEY_LOCAL_MACHINE, target.key_path,
+                                   KEY_SET_VALUE | target.wow64_access);
+    if (open_res == ERROR_FILE_NOT_FOUND) {
+      continue;
     }
-  }
-  key.Close();
+    if (open_res != ERROR_SUCCESS) {
+      ::SetLastError(open_res);
+      PLOG(ERROR) << "Failed to open " << target.display_path
+                  << " (run as Administrator)";
+      ok = false;
+      continue;
+    }
 
-  const LONG del_key_res =
-      ::RegDeleteKeyW(HKEY_LOCAL_MACHINE, kCrashpadRegistryKeyPath);
-  if (del_key_res != ERROR_SUCCESS && del_key_res != ERROR_FILE_NOT_FOUND) {
-    LOG(WARNING) << "Cleared Crashpad override values, but could not delete "
-                    "subkey HKLM\\"
-                 << kCrashpadRegistryKeyPath << " (error " << del_key_res
-                 << ").";
-  } else {
-    std::cout << "Cleared Crashpad registry overrides under HKLM\\"
-              << base::WideToUTF8(kCrashpadRegistryKeyPath) << ".\n";
+    // Delete override values explicitly first as a fallback in case the
+    // crashpad subkey contains unexpected child subkeys that prevent deleting
+    // the key itself.
+    bool values_cleared = true;
+    for (const wchar_t* value_name :
+         {kCrashpadUploadUrlValue, kCrashpadDisableRateLimitValue}) {
+      const LONG del_res = key.DeleteValue(value_name);
+      if (del_res != ERROR_SUCCESS && del_res != ERROR_FILE_NOT_FOUND) {
+        ::SetLastError(del_res);
+        PLOG(ERROR) << "Failed to delete registry value " << value_name
+                    << " in " << target.display_path;
+        values_cleared = false;
+        ok = false;
+      }
+    }
+    key.Close();
+    if (!values_cleared) {
+      continue;
+    }
+
+    const LONG del_key_res =
+        DeleteRegistryKey(target.key_path, target.wow64_access);
+    if (del_key_res != ERROR_SUCCESS && del_key_res != ERROR_FILE_NOT_FOUND) {
+      LOG(WARNING) << "Cleared Crashpad override values, but could not delete "
+                      "subkey "
+                   << target.display_path << " (error " << del_key_res << ").";
+    } else {
+      DeleteRegistryKeyIfEmpty(target.parent_key_path, target.wow64_access);
+      std::cout << "Cleared Crashpad registry overrides under "
+                << target.display_path << ".\n";
+    }
+    cleared_any = true;
   }
-  return true;
+
+  if (!cleared_any && ok) {
+    std::cout << "No Crashpad registry overrides present.\n";
+  }
+  return ok;
 }
 
 bool RestartChromotingHostService() {
