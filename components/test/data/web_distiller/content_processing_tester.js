@@ -110,7 +110,205 @@ suite('ContentProcessing.sanitizeLinks', function() {
         assert.equal(
             links[0].getAttributeNS('http://www.w3.org/1999/xlink', 'href'),
             'https://example.com');
-        assert.equal(links[0].target, '_blank');
+        assert.equal(links[0].getAttribute('target'), '_blank');
+        assert.equal(links[0].target.baseVal, '_blank');
+        assert.equal(links[0].target.animVal, '_blank');
+      });
+
+  test(
+      'sanitizeLinks should strip inline SVG SMIL animations targeting href',
+      async function() {
+        const {assert} = await import('./index.js');
+        testContainer.innerHTML =
+            '<svg xmlns:xlink="http://www.w3.org/1999/xlink">' +
+            '<a id="a-href" href="https://example.com/">' +
+            '<set attributeName="href" to="chrome-distiller://forged" ' +
+            'begin="0s"/>' +
+            '<animateMotion path="M0,0 L10,10" begin="0s" dur="10s"/>' +
+            '<animateTransform attributeName="transform" type="scale" ' +
+            'from="1" to="2" begin="0s" dur="10s"/>' +
+            '<animateColor attributeName="fill" to="red" begin="0s"/>' +
+            '<text>SVG Link</text>' +
+            '</a>' +
+            '<a id="a-xlink" xlink:href="https://example.com/">' +
+            '<animate attributeName="xlink:href" ' +
+            'values="javascript:alert(1)" begin="0s" dur="10s"/>' +
+            '<text>XLink SVG Link</text>' +
+            '</a></svg>';
+        const svg = testContainer.querySelector('svg');
+        const hrefLink = svg.querySelector('#a-href');
+        const xlinkLink = svg.querySelector('#a-xlink');
+
+        // Confirm SMIL actively overrides animVal prior to sanitization.
+        svg.setCurrentTime(1);
+        assert.equal(hrefLink.href.animVal, 'chrome-distiller://forged');
+        assert.equal(xlinkLink.href.animVal, 'javascript:alert(1)');
+
+        sanitizeLinks(testContainer);
+        // Clearing must take effect synchronously before any future timeline
+        // tick as well as after advancing the SVG clock.
+        assert.equal(hrefLink.href.animVal, 'https://example.com/');
+        assert.equal(xlinkLink.href.animVal, 'https://example.com/');
+
+        svg.setCurrentTime(2);
+
+        assert.deepEqual(
+            Array.from(svg.querySelectorAll('*')).map(el => el.localName),
+            ['a', 'text', 'a', 'text']);
+        assert.equal(hrefLink.href.baseVal, 'https://example.com/');
+        assert.equal(hrefLink.href.animVal, 'https://example.com/');
+        assert.equal(hrefLink.target.animVal, '_blank');
+        assert.equal(xlinkLink.href.animVal, 'https://example.com/');
+        assert.equal(xlinkLink.target.animVal, '_blank');
+      });
+
+  test(
+      'sanitizeLinks should strip external SVG SMIL animations targeting ' +
+          'anchor by id',
+      async function() {
+        const {assert} = await import('./index.js');
+        testContainer.innerHTML =
+            '<svg id="svg1" xmlns:xlink="http://www.w3.org/1999/xlink">' +
+            '<a id="svg-link" href="https://example.com/">' +
+            '<text>SVG Link</text></a>' +
+            '<set href="#svg-link" attributeName="href" ' +
+            'to="chrome-distiller://forged" begin="0s"/>' +
+            '</svg>' +
+            '<svg id="svg2" xmlns:xlink="http://www.w3.org/1999/xlink">' +
+            '<animate xlink:href="#svg-link" attributeName="target" ' +
+            'values="_self" begin="0s" dur="10s"/>' +
+            '</svg>';
+        const svg1 = testContainer.querySelector('#svg1');
+        const svg2 = testContainer.querySelector('#svg2');
+        const link = testContainer.querySelector('#svg-link');
+
+        // Confirm external SMIL actively mutates href and target before
+        // sanitization.
+        svg1.setCurrentTime(1);
+        svg2.setCurrentTime(1);
+        assert.equal(link.href.animVal, 'chrome-distiller://forged');
+        assert.equal(link.target.animVal, '_self');
+
+        sanitizeLinks(testContainer);
+        assert.equal(link.href.animVal, 'https://example.com/');
+        assert.equal(link.target.animVal, '_blank');
+
+        svg1.setCurrentTime(2);
+        svg2.setCurrentTime(2);
+
+        assert.deepEqual(
+            Array.from(svg1.querySelectorAll('*')).map(el => el.localName),
+            ['a', 'text']);
+        assert.deepEqual(
+            Array.from(svg2.querySelectorAll('*')).map(el => el.localName), []);
+        assert.equal(link.href.animVal, 'https://example.com/');
+        assert.equal(link.target.animVal, '_blank');
+      });
+
+  test(
+      'sanitizeLinks should unwrap bare SVG anchors targeted by SMIL',
+      async function() {
+        const {assert} = await import('./index.js');
+        testContainer.innerHTML = '<svg>' +
+            '<a id="bare-svg-link"><text>Bare SVG Link</text></a>' +
+            '<set href="#bare-svg-link" attributeName="href" ' +
+            'to="chrome-distiller://forged" begin="0s"/>' +
+            '</svg>';
+        const svg = testContainer.querySelector('svg');
+        svg.setCurrentTime(1);
+        assert.equal(
+            svg.querySelector('#bare-svg-link').href.animVal,
+            'chrome-distiller://forged');
+
+        sanitizeLinks(testContainer);
+        svg.setCurrentTime(2);
+
+        assert.deepEqual(
+            Array.from(svg.querySelectorAll('*')).map(el => el.localName),
+            ['text']);
+        assert.equal(svg.innerHTML, '<text>Bare SVG Link</text>');
+      });
+
+  test(
+      'sanitizeLinks should not remove non-SVG elements named set or animate',
+      async function() {
+        const {assert} = await import('./index.js');
+        testContainer.innerHTML =
+            '<set>HTML Set</set><animate>HTML Animate</animate>';
+        sanitizeLinks(testContainer);
+        assert.equal(testContainer.querySelectorAll('set').length, 1);
+        assert.equal(testContainer.querySelectorAll('animate').length, 1);
+      });
+
+  test(
+      'sanitizeLinks should strip SVG discard and xlink:show, and remove ' +
+          'target on fragment SVG links',
+      async function() {
+        const {assert} = await import('./index.js');
+        testContainer.innerHTML =
+            '<svg xmlns:xlink="http://www.w3.org/1999/xlink">' +
+            '<a id="ext" href="https://example.com" xlink:show="replace">' +
+            '<text>External SVG</text></a>' +
+            '<a id="frag" href="#sec" target="_blank" xlink:show="new">' +
+            '<text>Fragment SVG</text></a>' +
+            '<discard href="#ext" begin="0s"/>' +
+            '</svg>';
+        sanitizeLinks(testContainer);
+
+        assert.equal(testContainer.querySelectorAll('discard').length, 0);
+
+        const ext = testContainer.querySelector('#ext');
+        assert.isNotNull(ext);
+        assert.equal(ext.getAttribute('target'), '_blank');
+        assert.isNull(
+            ext.getAttributeNS('http://www.w3.org/1999/xlink', 'show'));
+
+        const frag = testContainer.querySelector('#frag');
+        assert.isNotNull(frag);
+        assert.isNull(frag.getAttribute('target'));
+        assert.isNull(
+            frag.getAttributeNS('http://www.w3.org/1999/xlink', 'show'));
+      });
+
+  test(
+      'sanitizeLinks should unwrap SVG anchors with empty, unsafe, or ' +
+          'conflicting href and xlink:href',
+      async function() {
+        const {assert} = await import('./index.js');
+        testContainer.innerHTML =
+            '<svg xmlns:xlink="http://www.w3.org/1999/xlink">' +
+            '<a href="" xlink:href="https://example.com">' +
+            '<text>Empty Href</text></a>' +
+            '<a href="https://example.com" xlink:href="javascript:alert(1)">' +
+            '<text>Mixed Href</text></a>' +
+            '<a href="#sec" xlink:href="https://example.com">' +
+            '<text>Conflicting Href</text></a>' +
+            '<a href="https://example.com" xlink:href="https://example.com">' +
+            '<text>Valid Both</text></a>' +
+            '</svg>';
+        sanitizeLinks(testContainer);
+        const svg = testContainer.querySelector('svg');
+        const links = svg.querySelectorAll('a');
+        assert.equal(links.length, 1);
+        assert.equal(links[0].textContent, 'Valid Both');
+        assert.equal(links[0].getAttribute('target'), '_blank');
+        assert.isTrue(svg.textContent.includes('Empty Href'));
+        assert.isTrue(svg.textContent.includes('Mixed Href'));
+        assert.isTrue(svg.textContent.includes('Conflicting Href'));
+      });
+
+  test(
+      'sanitizeLinks should keep placeholder HTML anchors without href and ' +
+          'unwrap empty href',
+      async function() {
+        const {assert} = await import('./index.js');
+        testContainer.innerHTML = '<a id="placeholder">Section</a>' +
+            '<a href="">Empty</a>';
+        sanitizeLinks(testContainer);
+        const links = testContainer.querySelectorAll('a');
+        assert.equal(links.length, 1);
+        assert.equal(links[0].id, 'placeholder');
+        assert.isTrue(testContainer.textContent.includes('Empty'));
       });
 });
 

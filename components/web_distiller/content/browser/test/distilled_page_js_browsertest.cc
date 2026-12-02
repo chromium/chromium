@@ -111,5 +111,9 @@ IN_PROC_BROWSER_TEST_F(DistilledPageJsTest, WrapTablesTest) {
   LoadAndExecuteTestScript("wrap_tables_tester.js");
 }
 
+IN_PROC_BROWSER_TEST_F(DistilledPageJsTest, ContentProcessingTest) {
+  LoadAndExecuteTestScript("content_processing_tester.js");
+}
+
 }  // namespace
 }  // namespace web_distiller

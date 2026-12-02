@@ -2,58 +2,111 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
+const XLINK_NAMESPACE = 'http://www.w3.org/1999/xlink';
+const SMIL_TAG_NAMES = new Set([
+  'animate',
+  'animateColor',
+  'animateMotion',
+  'animateTransform',
+  'discard',
+  'set',
+]);
+
 /**
- * Visits all links on the page, preserve http and https links and have them
- * open to new tab. Remove (i.e., unwrap) otherwise.
+ * Classifies an anchor href attribute value.
+ * @param {string} href The raw attribute value.
+ * @return {'external'|'fragment'|'invalid'}
+ */
+function classifyHref(href) {
+  if (!href) {
+    return 'invalid';
+  }
+  if (href.startsWith('#')) {
+    return href.length > 1 ? 'fragment' : 'invalid';
+  }
+  // Use a try-catch block to handle malformed URLs gracefully.
+  try {
+    const url = new URL(href, window.location.href);
+    // In particular, reject javascript:.
+    if (url.protocol === 'http:' || url.protocol === 'https:') {
+      return 'external';
+    }
+  } catch (error) {
+    // URL is malformed.
+  }
+  return 'invalid';
+}
+
+/**
+ * Visits all links on the page, strip SVG SMIL animation elements, preserve
+ * http and https links and have them open to new tab, and preserve non-empty
+ * #in-page links. Remove (i.e., unwrap) otherwise.
  * @param {HTMLElement} element The element to sanitize links in.
  */
 function sanitizeLinks(element) {
+  // Remove SVG SMIL animation elements across the subtree before inspecting
+  // links so they cannot animate href/xlink:href/target or discard nodes.
+  // Use getElementsByTagNameNS() to avoid HTML/XML camelCase CSS selector
+  // mismatches and leave non-SVG elements untouched.
+  [...element.getElementsByTagNameNS(SVG_NAMESPACE, '*')].forEach(svgEl => {
+    if (SMIL_TAG_NAMES.has(svgEl.localName)) {
+      svgEl.remove();
+    }
+  });
+
+  const unwrapElement = (el) => {
+    const parent = el.parentNode;
+    if (parent) {
+      // Iterate through the link's child nodes and move them to the parent.
+      // Using a spread operator to create a copy, as childNodes is a live
+      // list.
+      [...el.childNodes].forEach(node => {
+        parent.insertBefore(node, el);
+      });
+
+      // Remove the original anchor tag.
+      el.remove();
+    }
+  };
+
   const allLinks = element.querySelectorAll('a');
 
   allLinks.forEach(linkElement => {
-    const href = linkElement.getAttribute('href') ||
-        linkElement.getAttributeNS('http://www.w3.org/1999/xlink', 'href');
+    const href = linkElement.getAttribute('href');
+    const xlinkHref = linkElement.getAttributeNS(XLINK_NAMESPACE, 'href');
 
-    if (href) {
-      let keepLink = false;
-      if (href.startsWith('#')) {
-        if (href.length > 1) {
-          // Preserve non-empty #in-page links, don't open to new tab.
-          keepLink = true;
-        }
-      } else {
-        // Use a try-catch block to handle malformed URLs gracefully.
-        try {
-          const url = new URL(href, window.location.href);
-          // In particular, reject javascript:.
-          if (url.protocol === 'http:' || url.protocol === 'https:') {
-            keepLink = true;
-            // Open to new tab.
-            linkElement.target = '_blank';
-          }
-        } catch (error) {
-          // URL is malformed.
-        }
+    if (href === null && xlinkHref === null) {
+      // Without href, an HTML anchor can be a placeholder. Unwrap bare SVG
+      // anchors as defense in depth.
+      if (linkElement.namespaceURI === SVG_NAMESPACE) {
+        unwrapElement(linkElement);
       }
-
-      if (!keepLink) {
-        // If the protocol is invalid or the URL is malformed, unwrap the link.
-        const parent = linkElement.parentNode;
-
-        if (parent) {
-          // Iterate through the link's child nodes and move them to the parent.
-          // Using a spread operator to create a copy, as childNodes is a live
-          // list.
-          [...linkElement.childNodes].forEach(node => {
-            parent.insertBefore(node, linkElement);
-          });
-
-          // Remove the original anchor tag.
-          linkElement.remove();
-        }
-      }
+      return;
     }
-    // With href, an anchor can be a placeholder. Leave these alone.
+
+    const hrefKind = href !== null ? classifyHref(href) : null;
+    const xlinkHrefKind = xlinkHref !== null ? classifyHref(xlinkHref) : null;
+
+    if (hrefKind === 'invalid' || xlinkHrefKind === 'invalid' ||
+        (hrefKind !== null && xlinkHrefKind !== null &&
+         hrefKind !== xlinkHrefKind)) {
+      unwrapElement(linkElement);
+      return;
+    }
+
+    const effectiveKind = hrefKind ?? xlinkHrefKind;
+    // Strip xlink:show so SVG links cannot override target="_blank" or open
+    // fragments in a new tab.
+    linkElement.removeAttributeNS(XLINK_NAMESPACE, 'show');
+    if (effectiveKind === 'external') {
+      // Open to new tab. Use setAttribute() because SVGAElement.target is a
+      // read-only SVGAnimatedString.
+      linkElement.setAttribute('target', '_blank');
+    } else {
+      // Preserve non-empty #in-page links in the current document.
+      linkElement.removeAttribute('target');
+    }
   });
 }
 
