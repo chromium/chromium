@@ -8,13 +8,12 @@
 #include <errno.h>
 #include <libgen.h>
 #include <mach-o/dyld.h>
-#include <stdio.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
-#include <memory>
-
-#include "base/compiler_specific.h"
+#include <iostream>
+#include <string>
 
 #define VIEWS_EXAMPLES_NAME "Views Examples"
 
@@ -22,49 +21,45 @@ int main(int argc, char** argv) {
   uint32_t exec_path_size = 0;
   int rv = _NSGetExecutablePath(nullptr, &exec_path_size);
   if (rv != -1) {
-    fprintf(stderr, "_NSGetExecutablePath: get length failed\n");
+    std::cerr << "_NSGetExecutablePath: get length failed\n";
     abort();
   }
 
-  std::unique_ptr<char[]> exec_path(new char[exec_path_size]);
-  rv = _NSGetExecutablePath(exec_path.get(), &exec_path_size);
+  std::string exec_path(exec_path_size, '\0');
+  rv = _NSGetExecutablePath(exec_path.data(), &exec_path_size);
   if (rv != 0) {
-    fprintf(stderr, "_NSGetExecutablePath: get path failed\n");
+    std::cerr << "_NSGetExecutablePath: get path failed\n";
     abort();
   }
 
   // Slice off the last part of the main executable path, and append the
   // version framework information.
-  const char* parent_dir = dirname(exec_path.get());
+  const char* parent_dir = dirname(exec_path.data());
   if (!parent_dir) {
-    UNSAFE_TODO(
-        fprintf(stderr, "dirname %s: %s\n", exec_path.get(), strerror(errno)));
+    std::cerr << "dirname " << exec_path.c_str() << ": " << strerror(errno)
+              << '\n';
     abort();
   }
 
-  const char rel_path[] =
-      "../Frameworks/" VIEWS_EXAMPLES_NAME
-      " Framework.framework/" VIEWS_EXAMPLES_NAME " Framework";
-  const size_t parent_dir_len = strlen(parent_dir);
-  const size_t rel_path_len = strlen(rel_path);
-  // 2 accounts for a trailing NUL byte and the '/' in the middle of the paths.
-  const size_t framework_path_size = parent_dir_len + rel_path_len + 2;
-  std::unique_ptr<char[]> framework_path(new char[framework_path_size]);
-  UNSAFE_TODO(snprintf(framework_path.get(), framework_path_size, "%s/%s",
-                       parent_dir, rel_path));
+  const std::string framework_path = std::string(parent_dir) +
+                                     "/../Frameworks/" VIEWS_EXAMPLES_NAME
+                                     " Framework.framework/" VIEWS_EXAMPLES_NAME
+                                     " Framework";
 
   void* library =
-      dlopen(framework_path.get(), RTLD_LAZY | RTLD_LOCAL | RTLD_FIRST);
+      dlopen(framework_path.c_str(), RTLD_LAZY | RTLD_LOCAL | RTLD_FIRST);
   if (!library) {
-    UNSAFE_TODO(
-        fprintf(stderr, "dlopen %s: %s\n", framework_path.get(), dlerror()));
+    const char* error = dlerror();
+    std::cerr << "dlopen " << framework_path << ": "
+              << (error ? error : "unknown error") << '\n';
     abort();
   }
 
   auto* views_examples_main = reinterpret_cast<decltype(ViewsExamplesMain)*>(
       dlsym(library, "ViewsExamplesMain"));
   if (!views_examples_main) {
-    UNSAFE_TODO(fprintf(stderr, "dlsym main: %s\n", dlerror()));
+    const char* error = dlerror();
+    std::cerr << "dlsym main: " << (error ? error : "unknown error") << '\n';
     abort();
   }
   rv = views_examples_main(argc, argv);
