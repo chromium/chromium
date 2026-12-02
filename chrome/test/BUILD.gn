@@ -3116,6 +3116,7 @@ test("unit_tests") {
       "//chrome/browser/ui/webui/flags:unit_tests",
       "//chrome/browser/ui/webui/history:unit_tests",
       "//chrome/browser/ui/webui/image:unit_tests",
+      "//chrome/browser/ui/webui/launchpad:unit_tests",
       "//chrome/browser/ui/webui/metrics_reporter:unit_tests",
       "//chrome/browser/ui/webui/new_tab_footer:unit_tests",
       "//chrome/browser/ui/webui/new_tab_page/composebox/variations:unit_tests",

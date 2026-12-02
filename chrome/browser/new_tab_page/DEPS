@@ -1,10 +1,7 @@
 include_rules = [
   "-chrome/browser",
   "+chrome/browser/browser_process.h",
-  "+chrome/browser/launchpad/launchpad_service.h",
   "+chrome/browser/launchpad/launchpad_service_factory.h",
-  "+chrome/browser/launchpad/launchpad_task.h",
-  "+chrome/browser/launchpad/mojom",
   "+chrome/browser/new_tab_page",
   "+chrome/browser/profiles/profile.h",
   "+chrome/browser/profiles/profile_keyed_service_factory.h",
@@ -44,7 +41,6 @@ include_rules = [
 ]
 
 test_rules = [
-  "+chrome/browser/glic",
   "+chrome/browser/launchpad/features.h",
   "+chrome/browser/personal_context/personal_context_service_factory.h",
   "+chrome/browser/signin/chrome_signin_client_factory.h",
@@ -80,11 +76,8 @@ test_rules = [
   "+chrome/browser/ui/webui/new_tab_page/ntp_promo/ntp_promo.mojom.h",
   "+chrome/browser/user_education/ntp_promo_identifiers.h",
   "+chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h",
-  "+chrome/browser/ui/tabs/tab_enums.h",
   "+chrome/browser/ui/tabs/tab_group_model.h",
-  "+chrome/browser/ui/tabs/tab_model.h",
   "+chrome/browser/ui/tabs/public/tab_features.h",
-  "+components/personal_context/proto",
   "+chrome/browser/ui/views/test/tab_strip_interactive_test_mixin.h",
   "+chrome/browser/ui/views",
   "+chrome/browser/global_features.h",

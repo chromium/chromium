@@ -57,8 +57,8 @@
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/new_tab_page/modules/file_suggestion/microsoft_files_page_handler.h"
 #include "chrome/browser/new_tab_page/modules/v2/calendar/outlook_calendar_page_handler.h"
-#include "chrome/browser/new_tab_page/modules/v2/launchpad/launchpad_page_handler.h"
 #include "chrome/browser/new_tab_page/modules/v2/tab_groups/tab_groups_page_handler.h"
+#include "chrome/browser/ui/webui/launchpad/launchpad_page_handler.h"
 #include "chrome/browser/ui/webui/new_tab_page/ntp_promo/ntp_promo_handler.h"
 #include "components/user_education/webui/help_bubble_handler.h"  // nogncheck
 #endif  // !BUILDFLAG(IS_ANDROID)

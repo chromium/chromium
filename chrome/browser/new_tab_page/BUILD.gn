@@ -67,11 +67,9 @@ source_set("new_tab_page") {
       "modules/file_suggestion/microsoft_files_page_handler.h",
       "modules/microsoft_modules_helper.h",
       "modules/v2/calendar/outlook_calendar_page_handler.h",
-      "modules/v2/launchpad/launchpad_page_handler.h",
       "modules/v2/tab_groups/tab_groups_page_handler.h",
     ]
     public_deps += [
-      "//chrome/browser/launchpad/mojom:mojo_bindings",
       "//chrome/browser/themes",
       "//chrome/browser/ui/webui/ntp",
     ]
@@ -149,11 +147,9 @@ source_set("impl") {
       "modules/file_suggestion/microsoft_files_page_handler.cc",
       "modules/microsoft_modules_helper.cc",
       "modules/v2/calendar/outlook_calendar_page_handler.cc",
-      "modules/v2/launchpad/launchpad_page_handler.cc",
       "modules/v2/tab_groups/tab_groups_page_handler.cc",
     ]
     deps += [
-      "//chrome/browser/launchpad:types",
       "//chrome/browser/ui:browser_command_controller",
       "//chrome/browser/ui:browser_window_header",
       "//chrome/browser/ui/signin",
@@ -243,34 +239,20 @@ source_set("unit_tests") {
       "microsoft_auth/microsoft_auth_service_unittest.cc",
       "modules/file_suggestion/microsoft_files_page_handler_unittest.cc",
       "modules/v2/calendar/outlook_calendar_page_handler_unittest.cc",
-      "modules/v2/launchpad/launchpad_page_handler_unittest.cc",
       "modules/v2/tab_groups/tab_groups_page_handler_unittest.cc",
     ]
     deps += [
-      "//chrome/browser/glic",
-      "//chrome/browser/glic/test_support",
-      "//chrome/browser/launchpad:types",
-      "//chrome/browser/launchpad/mojom:mojo_bindings",
       "//chrome/browser/tab_group_sync:factories",
       "//chrome/browser/ui/actions:actions_headers",
       "//chrome/browser/ui/browser_window",
       "//chrome/browser/ui/browser_window/test:test_support",
       "//chrome/browser/ui/side_panel:test_support",
-      "//chrome/browser/ui/tabs:tab_group",
       "//chrome/browser/ui/tabs:tab_strip",
       "//chrome/browser/ui/tabs:test_support",
       "//chrome/browser/ui/views/user_education",
       "//chrome/browser/user_education",
-      "//chrome/test/base:testing_browser_process",
       "//chrome/test/user_education:impl",
-      "//components/keyed_service/content",
-      "//components/personal_context/core:test_support",
-      "//components/personal_context/proto:personal_context_proto",
-      "//components/tab_groups",
-      "//components/tabs:public",
       "//mojo/public/cpp/bindings",
-      "//ui/base:test_support",
-      "//url",
     ]
   }
 }

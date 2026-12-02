@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/new_tab_page/modules/v2/launchpad/launchpad_page_handler.h"
+#include "chrome/browser/ui/webui/launchpad/launchpad_page_handler.h"
 
 #include <memory>
 #include <optional>
