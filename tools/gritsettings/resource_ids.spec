@@ -294,10 +294,6 @@
     "META": {"sizes": {"includes": [5]}},
     "includes": [3140],
   },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/chromeos/desk_api/resources.grd": {
-    "META": {"sizes": {"includes": [10],}},
-    "includes": [3145],
-  },
   "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/chromeos/drive_internals/resources.grd": {
     "META": {"sizes": {"includes": [5]}},
     "includes": [3155],

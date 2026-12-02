@@ -384,7 +384,6 @@ template("chrome_extra_paks") {
         "$root_gen_dir/chrome/cloud_upload_resources.pak",
         "$root_gen_dir/chrome/crostini_installer_resources.pak",
         "$root_gen_dir/chrome/cryptohome_resources.pak",
-        "$root_gen_dir/chrome/desk_api_resources.pak",
         "$root_gen_dir/chrome/dlp_internals_resources.pak",
         "$root_gen_dir/chrome/drive_internals_resources.pak",
         "$root_gen_dir/chrome/edu_coexistence_resources.pak",
