@@ -464,18 +464,14 @@ void ServiceWorkerHost::OnRestrictedCookieManagerDisconnected(
 void ServiceWorkerHost::BindUsbService(
     mojo::PendingReceiver<blink::mojom::WebUsbService> receiver) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
-  if (container_host_->top_frame_origin().opaque()) {
-    // Service worker should not be available to a window/worker client whose
-    // origin is opaque according to Service Worker specification. However, this
-    // can possibly be triggered by a compromised renderer, so reject it and
-    // report a bad mojo message.
+  // Service workers use their own origin for WebUSB permissions.
+  const url::Origin& origin = version_->key().origin();
+  if (origin.opaque()) {
     mojo::ReportBadMessage(
-        "WebUSB is not allowed for the service worker scope when the top-level "
-        "frame has an opaque origin.");
+        "WebUSB is blocked for an opaque service worker origin.");
     return;
   }
-  version_->embedded_worker()->BindUsbService(
-      container_host_->top_frame_origin(), std::move(receiver));
+  version_->embedded_worker()->BindUsbService(origin, std::move(receiver));
 }
 
 net::NetworkIsolationKey ServiceWorkerHost::GetNetworkIsolationKey() const {

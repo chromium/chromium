@@ -6,6 +6,7 @@
 
 #include <cstddef>
 #include <memory>
+#include <utility>
 #include <vector>
 
 #include "base/memory/scoped_refptr.h"
@@ -16,6 +17,7 @@
 #include "base/test/test_future.h"
 #include "content/browser/service_worker/embedded_worker_test_helper.h"
 #include "content/browser/service_worker/service_worker_device_delegate_observer_unittest.h"
+#include "content/browser/service_worker/service_worker_host.h"
 #include "content/browser/service_worker/service_worker_registration.h"
 #include "content/browser/service_worker/service_worker_test_utils.h"
 #include "content/browser/service_worker/service_worker_version.h"
@@ -29,10 +31,12 @@
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
+#include "net/base/schemeful_site.h"
 #include "services/device/public/cpp/test/fake_usb_device_manager.h"
 #include "services/device/public/mojom/usb_manager_client.mojom.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/service_worker/service_worker_status_code.h"
+#include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "third_party/blink/public/mojom/usb/web_usb_service.mojom.h"
 #include "url/origin.h"
 
@@ -158,6 +162,33 @@ class ServiceWorkerUsbDelegateObserverTest
         });
   }
 
+  struct PartitionedWorker {
+    scoped_refptr<ServiceWorkerRegistration> registration;
+    scoped_refptr<ServiceWorkerVersion> version;
+    std::unique_ptr<ServiceWorkerHost> host;
+  };
+
+  PartitionedWorker CreatePartitionedWorker(
+      const GURL& worker_url,
+      const url::Origin& top_frame_origin) {
+    const auto key = blink::StorageKey::Create(
+        url::Origin::Create(worker_url), net::SchemefulSite(top_frame_origin),
+        blink::mojom::AncestorChainBit::kCrossSite,
+        /*third_party_partitioning_allowed=*/true);
+    blink::mojom::ServiceWorkerRegistrationOptions options;
+    options.scope = worker_url.GetWithoutFilename();
+    auto registration =
+        CreateNewServiceWorkerRegistration(registry(), options, key);
+    auto version =
+        CreateNewServiceWorkerVersion(registry(), registration, worker_url,
+                                      blink::mojom::ScriptType::kClassic);
+    auto worker_host = CreateServiceWorkerHost(
+        helper()->mock_render_process_id(),
+        /*is_parent_frame_secure=*/true, *version, context()->AsWeakPtr());
+    return {std::move(registration), std::move(version),
+            std::move(worker_host)};
+  }
+
   void RegisterUsbManagerClient(
       const mojo::Remote<blink::mojom::WebUsbService>& service,
       MockDeviceManagerClient& device_manager_client) {
@@ -258,6 +289,58 @@ class ServiceWorkerUsbDelegateObserverNoEventHandlersTest
 };
 
 }  // namespace
+
+TEST_F(ServiceWorkerUsbDelegateObserverTest,
+       BindUsbServiceRejectsDisallowedWorkerOrigin) {
+  const GURL worker_url("https://worker.example/sw.js");
+  const auto worker_origin = url::Origin::Create(worker_url);
+  const auto top_frame_origin =
+      url::Origin::Create(GURL("https://embedder.example"));
+  auto worker = CreatePartitionedWorker(worker_url, top_frame_origin);
+
+  // The embedder is eligible, but its eligibility must not authorize the
+  // worker.
+  ON_CALL(usb_delegate(), IsServiceWorkerAllowedForOrigin(top_frame_origin))
+      .WillByDefault(Return(true));
+  EXPECT_CALL(usb_delegate(), IsServiceWorkerAllowedForOrigin(top_frame_origin))
+      .Times(0);
+  EXPECT_CALL(usb_delegate(), IsServiceWorkerAllowedForOrigin(worker_origin))
+      .WillOnce(Return(false));
+
+  mojo::Remote<blink::mojom::WebUsbService> service;
+  worker.host->BindUsbService(service.BindNewPipeAndPassReceiver());
+  service.FlushForTesting();
+  EXPECT_FALSE(service.is_connected());
+}
+
+TEST_F(ServiceWorkerUsbDelegateObserverTest,
+       BindUsbServiceUsesWorkerOriginForDevicePermissions) {
+  const GURL worker_url("https://worker.example/sw.js");
+  const auto worker_origin = url::Origin::Create(worker_url);
+  // An opaque top-level site does not make the worker itself opaque.
+  const url::Origin top_frame_origin;
+  auto worker = CreatePartitionedWorker(worker_url, top_frame_origin);
+  auto device_info = ConnectDevice(CreateFakeDevice(), nullptr);
+
+  EXPECT_CALL(usb_delegate(),
+              IsServiceWorkerAllowedForOrigin(testing::Ne(worker_origin)))
+      .Times(0);
+  EXPECT_CALL(usb_delegate(), IsServiceWorkerAllowedForOrigin(worker_origin))
+      .Times(2)
+      .WillRepeatedly(Return(true));
+  EXPECT_CALL(usb_delegate(),
+              HasDevicePermission(_, nullptr, testing::Ne(worker_origin), _))
+      .Times(0);
+  EXPECT_CALL(usb_delegate(), HasDevicePermission(_, nullptr, worker_origin, _))
+      .WillOnce(Return(true));
+
+  mojo::Remote<blink::mojom::WebUsbService> service;
+  worker.host->BindUsbService(service.BindNewPipeAndPassReceiver());
+  TestFuture<std::vector<device::mojom::UsbDeviceInfoPtr>> devices;
+  service->GetDevices(devices.GetCallback());
+  ASSERT_EQ(devices.Get().size(), 1u);
+  EXPECT_EQ(devices.Get()[0]->guid, device_info->guid);
+}
 
 TEST_F(ServiceWorkerUsbDelegateObserverTest, OnDeviceAdded) {
   size_t num_workers = 10;
