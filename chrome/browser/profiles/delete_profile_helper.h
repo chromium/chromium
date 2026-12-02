@@ -36,13 +36,24 @@ class ScopedProfileKeepAlive;
 //    updates the stage to MARKED, appends the basename to the
 //    `kProfilesDeleted` Local State pref, and marks the profile as ephemeral
 //    in `ProfileAttributesStorage`.
-// 3. Cleanup: The profile is loaded (if not already) to perform polite
-//    in-memory cleanup (Sync sign-out, etc.).
+// 3. Cleanup (by runtime state in `FinishDeletingProfile()`):
+//    - Loaded (`Profile*` in memory): Runs `FinalizeProfileDeletion(profile)`
+//      synchronously (Sync sign-out, browsing-data wipe, etc.).
+//    - Mid-async-load: Attaches `FinalizeProfileDeletion` to `init_callbacks`
+//      and marks `MARKED` so cleanup runs as soon as initialization finishes.
+//    - Pending destruction (`profiles_pending_destruction_`): Queues behind
+//      `ProfileDestroyer` via `CreateProfileAsync()` and marks `MARKED`; once
+//      `~ProfileImpl()` closes DB files, replay sees `MARKED` and runs
+//      `FinalizeProfileDeletion(nullptr)` without reloading the profile.
+//    - Unloaded: Loaded from disk on desktop for polite cleanup; skipped on
+//      Android (`CanDeleteWithoutLoading()`), running
+//      `FinalizeProfileDeletion(nullptr)` immediately.
 // 4. Orphaning: `storage.RemoveProfile()` removes the profile from the known
 //    attributes. The directory is now "orphaned" on disk but still tracked in
 //    the `kProfilesDeleted` preference.
 // 5. Disk Deletion:
-//    - On load failure: Nuked immediately.
+//    - On load failure (or on Android when loading an unloaded profile is
+//      skipped): Nuked immediately.
 //    - On load success: Nuked on the next startup to avoid file locks while the
 //      Profile object is still alive in memory.
 //
@@ -110,13 +121,20 @@ class DeleteProfileHelper {
   // last non-supervised profile.
   void EnsureActiveProfileExistsBeforeDeletion(DeletionContext context);
 
+  // Returns whether `profile_dir` is an unloaded profile whose deletion can
+  // skip loading a `Profile` instance into memory.
+  bool CanDeleteWithoutLoading(const base::FilePath& profile_dir) const;
+
   // Schedules the profile at the given path to be deleted on shutdown,
   // and marks the new profile as active.
   void FinishDeletingProfile(
       const base::FilePath& profile_dir,
       const base::FilePath& new_active_profile_dir,
       std::unique_ptr<ScopedProfileKeepAlive> keep_alive);
-  void OnLoadProfileForProfileDeletion(
+  // Marks `profile_dir` for deletion, cleans up in-memory state if `profile`
+  // is non-null (or nukes from disk immediately if null due to load failure or
+  // skipping load on Android), and removes it from `ProfileAttributesStorage`.
+  void FinalizeProfileDeletion(
       const base::FilePath& profile_dir,
       std::unique_ptr<ScopedProfileKeepAlive> keep_alive,
       Profile* profile);

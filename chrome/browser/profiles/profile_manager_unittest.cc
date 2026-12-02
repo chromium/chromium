@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "base/auto_reset.h"
+#include "base/base_paths.h"
 #include "base/command_line.h"
 #include "base/files/file_path.h"
 #include "base/files/file_path_watcher.h"
@@ -31,6 +32,7 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/scoped_path_override.h"
 #include "base/values.h"
 #include "build/build_config.h"
 #include "build/chromeos_buildflags.h"
@@ -53,7 +55,9 @@
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
 #include "chrome/common/chrome_constants.h"
+#include "chrome/common/chrome_features.h"
 #include "chrome/common/chrome_paths.h"
+#include "chrome/common/chrome_paths_internal.h"
 #include "chrome/common/chrome_switches.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/grit/generated_resources.h"
@@ -1881,10 +1885,16 @@ class TestProfileDeletionObserver : public ProfileManagerObserver {
     observation_.Observe(manager);
   }
 
+  void OnProfileAdded(Profile* profile) override {
+    added_profiles_.push_back(profile);
+  }
   void OnProfileMarkedForPermanentDeletion(Profile* profile) override {
     marked_for_deletion_profiles_.push_back(profile);
   }
 
+  const std::vector<raw_ptr<Profile>>& added_profiles() const {
+    return added_profiles_;
+  }
   const std::vector<raw_ptr<Profile>>& marked_for_deletion_profiles() const {
     return marked_for_deletion_profiles_;
   }
@@ -1892,6 +1902,7 @@ class TestProfileDeletionObserver : public ProfileManagerObserver {
  private:
   base::ScopedObservation<ProfileManager, ProfileManagerObserver> observation_{
       this};
+  std::vector<raw_ptr<Profile>> added_profiles_;
   std::vector<raw_ptr<Profile>> marked_for_deletion_profiles_;
 };
 
@@ -1967,6 +1978,119 @@ TEST_F(ProfileManagerMultiProfileTest,
             GetSharedPrefs().ReadString(
                 profiles::kLastUsedProfileBaseNameSharedPreferenceKey,
                 std::string()));
+}
+
+TEST_F(ProfileManagerMultiProfileTest,
+       DeleteUnloadedSecondaryProfileNukesImmediately) {
+  base::ScopedTempDir temp_cache_dir;
+  ASSERT_TRUE(temp_cache_dir.CreateUniqueTempDir());
+  base::ScopedPathOverride cache_override(base::DIR_CACHE,
+                                          temp_cache_dir.GetPath(),
+                                          /*is_absolute=*/true,
+                                          /*create=*/false);
+  base::ScopedPathOverride user_data_override(chrome::DIR_USER_DATA,
+                                              temp_dir_.GetPath(),
+                                              /*is_absolute=*/true,
+                                              /*create=*/false);
+  const base::FilePath shared_cache_marker =
+      temp_cache_dir.GetPath().AppendASCII("shared_marker");
+  ASSERT_TRUE(base::WriteFile(shared_cache_marker, "default"));
+
+  ProfileManager* profile_manager = g_browser_process->profile_manager();
+  ProfileAttributesStorage& storage =
+      profile_manager->GetProfileAttributesStorage();
+  PrefService* local_state = TestingBrowserProcess::GetGlobal()->local_state();
+  Profile* default_profile = profile_manager->GetProfile(
+      temp_dir_.GetPath().AppendASCII(chrome::kInitialProfile));
+  ASSERT_TRUE(default_profile);
+  profile_manager->SetProfileAsLastUsed(default_profile);
+
+  // Without cache partitioning, `DIR_CACHE` root is preserved.
+  const base::FilePath unloaded_path =
+      temp_dir_.GetPath().AppendASCII("Profile 2");
+  ASSERT_TRUE(base::CreateDirectory(unloaded_path));
+  ProfileAttributesInitParams params;
+  params.profile_path = unloaded_path;
+  params.profile_name = u"Work";
+  storage.AddProfile(std::move(params));
+
+  TestProfileDeletionObserver deletion_observer(profile_manager);
+  {
+    base::test::ScopedFeatureList no_partition;
+    no_partition.InitAndDisableFeature(
+        features::kAndroidKeepProfilePartitionDirsInCacheDir);
+    profile_manager->GetDeleteProfileHelper().MaybeScheduleProfileForDeletion(
+        unloaded_path, base::DoNothing(),
+        ProfileMetrics::DELETE_PROFILE_SETTINGS);
+    content::RunAllTasksUntilIdle();
+  }
+  EXPECT_TRUE(deletion_observer.added_profiles().empty());
+  EXPECT_EQ(nullptr, storage.GetProfileAttributesWithPath(unloaded_path));
+  EXPECT_FALSE(base::PathExists(unloaded_path));
+  EXPECT_TRUE(local_state->GetList(prefs::kProfilesDeleted).empty());
+  EXPECT_TRUE(base::PathExists(shared_cache_marker));
+
+  // With cache partitioning, the profile's cache subdir under `DIR_CACHE` is
+  // deleted while the `DIR_CACHE` root survives.
+  {
+    base::test::ScopedFeatureList partition_enabled(
+        features::kAndroidKeepProfilePartitionDirsInCacheDir);
+    const base::FilePath partitioned_path =
+        temp_dir_.GetPath().AppendASCII("Profile 3");
+    ASSERT_TRUE(base::CreateDirectory(partitioned_path));
+    ProfileAttributesInitParams params3;
+    params3.profile_path = partitioned_path;
+    params3.profile_name = u"School";
+    storage.AddProfile(std::move(params3));
+
+    base::FilePath partitioned_cache;
+    chrome::GetUserCacheDirectory(partitioned_path, &partitioned_cache);
+    ASSERT_TRUE(temp_cache_dir.GetPath().IsParent(partitioned_cache));
+    ASSERT_TRUE(base::CreateDirectory(partitioned_cache));
+
+    profile_manager->GetDeleteProfileHelper().MaybeScheduleProfileForDeletion(
+        partitioned_path, base::DoNothing(),
+        ProfileMetrics::DELETE_PROFILE_SETTINGS);
+    content::RunAllTasksUntilIdle();
+
+    EXPECT_TRUE(deletion_observer.added_profiles().empty());
+    EXPECT_FALSE(base::PathExists(partitioned_path));
+    EXPECT_FALSE(base::PathExists(partitioned_cache));
+    EXPECT_TRUE(base::PathExists(shared_cache_marker));
+  }
+}
+
+TEST_F(ProfileManagerMultiProfileTest, DeleteSecondaryProfileWhileLoading) {
+  ProfileManager* profile_manager = g_browser_process->profile_manager();
+  ProfileAttributesStorage& storage =
+      profile_manager->GetProfileAttributesStorage();
+  Profile* default_profile = profile_manager->GetProfile(
+      temp_dir_.GetPath().AppendASCII(chrome::kInitialProfile));
+  ASSERT_TRUE(default_profile);
+  profile_manager->SetProfileAsLastUsed(default_profile);
+
+  const base::FilePath loading_path =
+      temp_dir_.GetPath().AppendASCII("Profile 2");
+  ProfileAttributesInitParams params;
+  params.profile_path = loading_path;
+  params.profile_name = u"Work";
+  storage.AddProfile(std::move(params));
+
+  profile_manager->CreateProfileAsync(loading_path, base::DoNothing());
+  ASSERT_EQ(nullptr, profile_manager->GetProfileByPath(loading_path));
+  ASSERT_TRUE(
+      profile_manager->HasProfileInstanceOrPendingDestruction(loading_path));
+
+  TestProfileDeletionObserver deletion_observer(profile_manager);
+  profile_manager->GetDeleteProfileHelper().MaybeScheduleProfileForDeletion(
+      loading_path, base::DoNothing(), ProfileMetrics::DELETE_PROFILE_SETTINGS);
+  content::RunAllTasksUntilIdle();
+
+  EXPECT_EQ(nullptr, storage.GetProfileAttributesWithPath(loading_path));
+  EXPECT_TRUE(IsProfileDirectoryMarkedForDeletion(loading_path));
+  ASSERT_EQ(1u, deletion_observer.marked_for_deletion_profiles().size());
+  EXPECT_EQ(loading_path,
+            deletion_observer.marked_for_deletion_profiles()[0]->GetPath());
 }
 
 TEST_F(ProfileManagerMultiProfileTest, DeleteActiveProfileFallsBackToDefault) {
@@ -2073,6 +2197,53 @@ TEST_F(ProfileManagerMultiProfileTest,
             local_state->GetString(prefs::kProfileLastUsed));
   EXPECT_TRUE(IsProfileDirectoryMarkedForDeletion(path_2));
 }
+
+#if !BUILDFLAG(IS_CHROMEOS)
+TEST_F(ProfileManagerMultiProfileTest,
+       DeleteSecondaryProfileWhilePendingDestruction) {
+  ProfileManager* profile_manager = g_browser_process->profile_manager();
+  ProfileAttributesStorage& storage =
+      profile_manager->GetProfileAttributesStorage();
+  PrefService* local_state = TestingBrowserProcess::GetGlobal()->local_state();
+
+  Profile* default_profile = profile_manager->GetProfile(
+      temp_dir_.GetPath().AppendASCII(chrome::kInitialProfile));
+  ASSERT_TRUE(default_profile);
+  profile_manager->SetProfileAsLastUsed(default_profile);
+
+  const base::FilePath secondary_path =
+      temp_dir_.GetPath().AppendASCII("Profile 2");
+  Profile* secondary_profile = profile_manager->GetProfile(secondary_path);
+  ASSERT_TRUE(secondary_profile);
+  ASSERT_TRUE(base::DirectoryExists(secondary_path));
+
+  auto keep_alive_rph =
+      std::make_unique<KeepAliveRenderProcessHost>(secondary_profile);
+  ProfileDestroyer::SetDestroyProfileTimeoutForTesting(base::Days(1));
+  profile_manager->profiles_info_.erase(secondary_path);
+  ASSERT_EQ(nullptr, profile_manager->GetProfileInfoByPath(secondary_path));
+  ASSERT_TRUE(
+      profile_manager->HasProfileInstanceOrPendingDestruction(secondary_path));
+
+  profile_manager->GetDeleteProfileHelper().MaybeScheduleProfileForDeletion(
+      secondary_path, base::DoNothing(),
+      ProfileMetrics::DELETE_PROFILE_SETTINGS);
+  content::RunAllTasksUntilIdle();
+
+  // Directory must survive until `ProfileDestroyer` finishes tearing down.
+  EXPECT_TRUE(base::DirectoryExists(secondary_path));
+  EXPECT_TRUE(IsProfileDirectoryMarkedForDeletion(secondary_path));
+
+  keep_alive_rph.reset();
+  content::RunAllTasksUntilIdle();
+
+  EXPECT_FALSE(
+      profile_manager->HasProfileInstanceOrPendingDestruction(secondary_path));
+  EXPECT_EQ(nullptr, storage.GetProfileAttributesWithPath(secondary_path));
+  EXPECT_FALSE(base::PathExists(secondary_path));
+  EXPECT_TRUE(local_state->GetList(prefs::kProfilesDeleted).empty());
+}
+#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 #if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
 // There's no Browser object on Android and there's no multi-profiles on Chrome.

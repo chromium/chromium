@@ -430,7 +430,14 @@ class ProfileManager : public Profile::Delegate {
   friend class TestingProfileManager;
   FRIEND_TEST_ALL_PREFIXES(ProfileManagerBrowserTest, DeleteAllProfiles);
   FRIEND_TEST_ALL_PREFIXES(ProfileManagerBrowserTest, SwitchToProfile);
+  FRIEND_TEST_ALL_PREFIXES(ProfileManagerMultiProfileTest,
+                           DeleteSecondaryProfileWhileLoading);
+  FRIEND_TEST_ALL_PREFIXES(ProfileManagerMultiProfileTest,
+                           DeleteSecondaryProfileWhilePendingDestruction);
   FRIEND_TEST_ALL_PREFIXES(ProfileManagerTestWithParam, ScopedProfileKeepAlive);
+
+  // For `HasProfileInstanceOrPendingDestruction()`.
+  friend class DeleteProfileHelper;
 
   // For AddKeepAlive() and RemoveKeepAlive().
   friend class ScopedProfileKeepAlive;
@@ -551,6 +558,11 @@ class ProfileManager : public Profile::Delegate {
   // Returns ProfileInfo associated with given |path|, registered earlier with
   // RegisterProfile.
   ProfileInfo* GetProfileInfoByPath(const base::FilePath& path) const;
+
+  // Returns true if `path` currently has a `ProfileInfo` entry (either fully
+  // created or mid-asynchronous initialization) or is pending asynchronous
+  // destruction by `ProfileDestroyer`.
+  bool HasProfileInstanceOrPendingDestruction(const base::FilePath& path) const;
 
   // Returns a registered profile. In contrast to GetProfileByPath(), this will
   // also return a profile that is not fully initialized yet, so this method

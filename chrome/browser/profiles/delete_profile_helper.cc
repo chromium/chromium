@@ -475,6 +475,28 @@ void DeleteProfileHelper::EnsureActiveProfileExistsBeforeDeletion(
                      std::move(context)));
 }
 
+bool DeleteProfileHelper::CanDeleteWithoutLoading(
+    const base::FilePath& profile_dir) const {
+#if BUILDFLAG(IS_ANDROID)
+  // On Android, skip loading an unloaded profile into memory:
+  // - Sync sign-out is only needed when `Profile::Wipe()` runs on a loaded
+  //   profile (to keep local deletions from syncing to the server), and OS
+  //   device accounts are preserved on profile deletion.
+  // - Per-profile data (cookies, history, storage, `Preferences`, partitioned
+  //   cache) lives under `profile_dir` (or its cache subdir) and is removed by
+  //   `NukeProfileFromDisk()`, with no desktop shortcuts/app shims to remove;
+  //   out-of-directory Java state is cleaned up by profile identifier without
+  //   needing a `Profile*`.
+  // - Loading the profile would open its databases and defer disk deletion to
+  //   the next startup, whereas an unloaded profile holds no file locks and
+  //   can be nuked immediately. Profiles that are mid-async-load or pending
+  //   destruction may still have open files and are not treated as unloaded.
+  return !profile_manager_->HasProfileInstanceOrPendingDestruction(profile_dir);
+#else
+  return false;
+#endif
+}
+
 void DeleteProfileHelper::FinishDeletingProfile(
     const base::FilePath& profile_dir,
     const base::FilePath& new_active_profile_dir,
@@ -483,11 +505,25 @@ void DeleteProfileHelper::FinishDeletingProfile(
   // way the correct last used profile is set for any notification observers.
   profiles::SetLastUsedProfile(new_active_profile_dir.BaseName());
 
-  // Attempt to load the profile before deleting it to properly clean up
-  // profile-specific data stored outside the profile directory.
+  if (CanDeleteWithoutLoading(profile_dir)) {
+    MarkProfileDirectoryForDeletion(profile_dir);
+    FinalizeProfileDeletion(profile_dir, std::move(keep_alive),
+                            /*profile=*/nullptr);
+    return;
+  }
+
+  // `LoadProfileByPath()` must precede `MarkProfileDirectoryForDeletion()`
+  // because `CanCreateProfileAtPath()` rejects already-marked paths (for an
+  // already-loaded profile, `FinalizeProfileDeletion()` runs synchronously
+  // inside `LoadProfileByPath()` and marks the directory there).
+  // Subtle case: if `profile_dir` is in `profiles_pending_destruction_` (e.g.
+  // window-close unload in flight), `CreateProfileAsync()` queues the request
+  // until `ProfileDestroyer` closes all DBs; when replayed, it sees the path
+  // is now marked and runs `FinalizeProfileDeletion(nullptr)` to nuke from
+  // disk without reloading the profile.
   profile_manager_->LoadProfileByPath(
       profile_dir, false,
-      base::BindOnce(&DeleteProfileHelper::OnLoadProfileForProfileDeletion,
+      base::BindOnce(&DeleteProfileHelper::FinalizeProfileDeletion,
                      base::Unretained(this), profile_dir,
                      std::move(keep_alive)));
   if (!IsProfileDirectoryMarkedForDeletion(profile_dir)) {
@@ -496,7 +532,7 @@ void DeleteProfileHelper::FinishDeletingProfile(
   }
 }
 
-void DeleteProfileHelper::OnLoadProfileForProfileDeletion(
+void DeleteProfileHelper::FinalizeProfileDeletion(
     const base::FilePath& profile_dir,
     std::unique_ptr<ScopedProfileKeepAlive> keep_alive,
     Profile* profile) {
@@ -531,8 +567,8 @@ void DeleteProfileHelper::OnLoadProfileForProfileDeletion(
     // Clean-up pref data that won't be cleaned up by deleting the profile dir.
     profile->GetPrefs()->OnStoreDeletionFromDisk();
   } else {
-    // We failed to load the profile, but it's safe to delete a not yet loaded
-    // Profile from disk.
+    // We failed to load the profile (or skipped loading an unloaded profile),
+    // so it is safe to delete its directory from disk immediately.
     PostNukeProfileFromDisk(profile_dir);
   }
 

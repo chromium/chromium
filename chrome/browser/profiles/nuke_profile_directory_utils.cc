@@ -26,7 +26,28 @@
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
 
+#if BUILDFLAG(IS_ANDROID)
+#include "base/base_paths.h"
+#include "base/path_service.h"
+#endif
+
 namespace {
+
+bool ShouldDeleteCacheDirectory(const base::FilePath& cache_path) {
+#if BUILDFLAG(IS_ANDROID)
+  // On Android, `GetUserCacheDirectory()` places secondary profiles' caches
+  // under `base::DIR_CACHE` when `kAndroidKeepProfilePartitionDirsInCacheDir`
+  // is enabled and the profile lives under `DIR_USER_DATA`. Otherwise (e.g.,
+  // killswitch disabled, tests with profiles outside `DIR_USER_DATA`, or the
+  // initial profile), it returns the shared `base::DIR_CACHE` root itself,
+  // which must never be deleted.
+  base::FilePath cache_root;
+  return base::PathService::Get(base::DIR_CACHE, &cache_root) &&
+         cache_root.IsParent(cache_path);
+#else
+  return true;
+#endif
+}
 
 // Used in metrics for NukeProfileFromDisk(). Keep in sync with enums.xml.
 //
@@ -93,7 +114,9 @@ void NukeProfileFromDiskImpl(const base::FilePath& profile_path,
   chrome::GetUserCacheDirectory(profile_path, &cache_path);
 
   bool success = base::DeletePathRecursively(profile_path);
-  success = base::DeletePathRecursively(cache_path) && success;
+  if (ShouldDeleteCacheDirectory(cache_path)) {
+    success = base::DeletePathRecursively(cache_path) && success;
+  }
 
   base::UmaHistogramEnumeration("Profile.NukeFromDisk.Result",
                                 GetNukeProfileResult(retry_count, success));
