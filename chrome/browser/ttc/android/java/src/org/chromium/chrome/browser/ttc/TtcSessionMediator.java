@@ -265,8 +265,12 @@ class TtcSessionMediator
 
     @Override
     public void onStopWithNative() {
-        // Only ends the session if no other window is still showing it.
-        if (mService != null) mService.getWindowTracker().removeVisibleWindow(this);
+        // Only ends the session if no other window is still showing it. An activity that is being
+        // recreated stops before its replacement starts, so the tracker waits for the replacement.
+        if (mService == null) return;
+        Activity activity = mWindowAndroid.getActivity().get();
+        boolean recreating = activity != null && activity.isChangingConfigurations();
+        mService.getWindowTracker().removeVisibleWindow(this, recreating);
     }
 
     // TtcKeyedService.Observer:
