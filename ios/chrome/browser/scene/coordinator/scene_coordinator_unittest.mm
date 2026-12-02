@@ -33,6 +33,8 @@
 #import "ios/chrome/browser/scene/coordinator/signin_modal_host.h"
 #import "ios/chrome/browser/scene/ui/scene_view_controller.h"
 #import "ios/chrome/browser/scene/ui/scene_view_controller_delegate.h"
+#import "ios/chrome/browser/settings/ui_bundled/password/password_settings/password_settings_coordinator.h"
+#import "ios/chrome/browser/settings/ui_bundled/password/password_settings/password_settings_coordinator_delegate.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
 #import "ios/chrome/browser/shared/coordinator/scene/state/incognito_state.h"
 #import "ios/chrome/browser/shared/coordinator/scene/test/fake_scene_state.h"
@@ -1159,6 +1161,44 @@ TEST_F(
                 geminiDismissalBehavior:GeminiDismissalBehavior::kDismiss];
   EXPECT_TRUE(completed);
   EXPECT_OCMOCK_VERIFY(mocks.gemini_handler);
+}
+
+// Tests that stopping `SceneCoordinator` stops and releases an active
+// standalone `PasswordSettingsCoordinator`.
+TEST_F(SceneCoordinatorTest, StopStopsPasswordSettingsCoordinator) {
+  scene_state_.activationLevel = SceneActivationLevelForegroundActive;
+  SetUpDismissModalDialogsHandlers();
+
+  __block __weak PasswordSettingsCoordinator* weak_password_settings = nil;
+  __block bool stop_called = false;
+  auto start_swizzler = std::make_unique<ScopedBlockSwizzler>(
+      [PasswordSettingsCoordinator class], @selector(start),
+      ^(PasswordSettingsCoordinator* self_coordinator) {
+        weak_password_settings = self_coordinator;
+      });
+  auto stop_swizzler = std::make_unique<ScopedBlockSwizzler>(
+      [PasswordSettingsCoordinator class], @selector(stop),
+      ^(PasswordSettingsCoordinator* self_coordinator) {
+        if (self_coordinator == weak_password_settings) {
+          stop_called = true;
+        }
+      });
+
+  @autoreleasepool {
+    [coordinator_ showPasswordSettingsFromViewController:base_view_controller_];
+    ASSERT_NE(weak_password_settings, nil);
+    EXPECT_EQ([coordinator_ valueForKey:@"_passwordSettingsCoordinator"],
+              weak_password_settings);
+    EXPECT_EQ(
+        weak_password_settings.delegate,
+        static_cast<id<PasswordSettingsCoordinatorDelegate>>(coordinator_));
+
+    [coordinator_ stop];
+  }
+
+  EXPECT_TRUE(stop_called);
+  EXPECT_EQ([coordinator_ valueForKey:@"_passwordSettingsCoordinator"], nil);
+  EXPECT_EQ(weak_password_settings, nil);
 }
 
 }  // namespace

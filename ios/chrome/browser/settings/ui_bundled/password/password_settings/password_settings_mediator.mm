@@ -118,7 +118,8 @@ bool IsCredentialLocalPassword(const CredentialUIEntry& credential) {
 
   // Handles showing alerts for user interactions with the bulk move passwords
   // to account section in settings.
-  id<BulkMoveLocalPasswordsToAccountHandler> _bulkMovePasswordsToAccountHandler;
+  __weak id<BulkMoveLocalPasswordsToAccountHandler>
+      _bulkMovePasswordsToAccountHandler;
 
   // Delegate capable of showing alerts needed in the password export flow.
   __weak id<PasswordExportHandler> _exportHandler;

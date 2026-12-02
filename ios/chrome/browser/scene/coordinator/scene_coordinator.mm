@@ -375,6 +375,7 @@ inline LayoutStateScenePassKey PassKey() {
   [self stopUndoSignoutCoordinator];
   [self stopSafariDataImportCoordinator];
   [self stopPasswordCheckupCoordinator];
+  [self stopPasswordSettingsCoordinator];
   [self stopHistoryCoordinator];
   [self stopYoutubeIncognitoCoordinator];
   [self stopIncognitoInterstitialCoordinator];
