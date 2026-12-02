@@ -9,6 +9,7 @@
 
 #include "ash/constants/ash_features.h"
 #include "base/check.h"
+#include "base/check_deref.h"
 #include "base/no_destructor.h"
 #include "chrome/browser/ash/nearby/nearby_process_manager_factory.h"
 #include "chrome/browser/nearby_sharing/common/nearby_share_prefs.h"
@@ -24,6 +25,7 @@
 #include "components/pref_registry/pref_registry_syncable.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/pref_service.h"
+#include "components/user_manager/user.h"
 #include "components/user_manager/user_manager.h"
 #include "content/public/browser/browser_context.h"
 
@@ -110,9 +112,9 @@ NearbySharingServiceFactory::BuildServiceInstanceForBrowserContext(
 
   // GetForBrowserContext() must be called after the initialization of
   // Profile initialization, because the service depends on its preferences.
-  auto* user =
-      ash::BrowserContextHelper::Get()->GetUserByBrowserContext(context);
-  CHECK(user->is_profile_created());
+  user_manager::User& user = CHECK_DEREF(
+      ash::BrowserContextHelper::Get()->GetUserByBrowserContext(context));
+  CHECK(user.is_profile_created());
 
   Profile* profile = Profile::FromBrowserContext(context);
 
@@ -127,7 +129,7 @@ NearbySharingServiceFactory::BuildServiceInstanceForBrowserContext(
       << __func__ << ": creating NearbySharingService for primary profile";
 
   return std::make_unique<NearbySharingServiceImpl>(
-      *user, profile, std::move(nearby_connections_manager), process_manager,
+      user, profile, std::move(nearby_connections_manager), process_manager,
       std::make_unique<PowerClientChromeos>(),
       std::make_unique<WifiNetworkConfigurationHandler>());
 }
