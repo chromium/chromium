@@ -4,6 +4,12 @@
 
 #include "base/metrics/persistent_histogram_allocator.h"
 
+#include <stdint.h>
+
+#include <limits>
+#include <memory>
+#include <string>
+
 #include "base/compiler_specific.h"
 #include "base/containers/heap_array.h"
 #include "base/containers/span.h"
@@ -537,6 +543,47 @@ TEST_F(PersistentHistogramAllocatorTest, StatisticsRecorderMerge) {
   snapshot = found->SnapshotSamples();
   EXPECT_EQ(3, snapshot->TotalCount());
   EXPECT_EQ(3, snapshot->GetCount(0));  // kSuccess.
+}
+
+TEST_F(PersistentHistogramAllocatorTest,
+       AllocateHistogramNameLengthValidation) {
+  constexpr size_t kLocalMemorySize = 256 << 10;  // 256 KiB
+  PersistentHistogramAllocator local_allocator(
+      std::make_unique<LocalPersistentMemoryAllocator>(kLocalMemorySize, 0,
+                                                       "AllocNameLengthTest"));
+
+  constexpr PersistentHistogramAllocator::Reference kSentinelRef = 0x12345678u;
+  constexpr size_t kMaxValidNameLen = std::numeric_limits<uint16_t>::max() - 1;
+  const size_t initial_used = local_allocator.used();
+
+  // Reject empty name, length UINT16_MAX, and length UINT16_MAX + 1, leaving
+  // `*ref_ptr` and allocator usage untouched.
+  for (const std::string& bad_name :
+       {std::string(), std::string(kMaxValidNameLen + 1, 'x'),
+        std::string(kMaxValidNameLen + 2, 'x')}) {
+    PersistentHistogramAllocator::Reference ref = kSentinelRef;
+    EXPECT_EQ(nullptr,
+              local_allocator.AllocateHistogram(
+                  SPARSE_HISTOGRAM, bad_name, HashMetricName(bad_name), 0, 0,
+                  /*bucket_ranges=*/nullptr,
+                  HistogramBase::kUmaTargetedHistogramFlag, &ref));
+    EXPECT_EQ(kSentinelRef, ref);
+    EXPECT_EQ(initial_used, local_allocator.used());
+  }
+
+  // Accept minimum valid length (1) and maximum valid length (UINT16_MAX - 1).
+  for (const std::string& valid_name :
+       {std::string("a"), std::string(kMaxValidNameLen, 'y')}) {
+    PersistentHistogramAllocator::Reference ref = 0;
+    std::unique_ptr<HistogramBase> histogram =
+        local_allocator.AllocateHistogram(
+            SPARSE_HISTOGRAM, valid_name, HashMetricName(valid_name), 0, 0,
+            /*bucket_ranges=*/nullptr, HistogramBase::kUmaTargetedHistogramFlag,
+            &ref);
+    ASSERT_TRUE(histogram);
+    EXPECT_NE(0u, ref);
+    EXPECT_EQ(valid_name, histogram->histogram_name());
+  }
 }
 
 // Verify that when merging histograms from an allocator with the global

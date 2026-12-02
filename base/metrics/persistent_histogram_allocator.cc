@@ -323,6 +323,10 @@ std::unique_ptr<HistogramBase> PersistentHistogramAllocator::AllocateHistogram(
     return nullptr;
   }
 
+  if (name.empty() || name.size() >= std::numeric_limits<uint16_t>::max()) {
+    return nullptr;
+  }
+
   // Create the metadata necessary for a persistent sparse histogram. This
   // is done first because it is a small subset of what is required for
   // other histograms. The type is "under construction" so that a crash
