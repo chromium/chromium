@@ -79,15 +79,50 @@ class CachedStorageAreaTest : public testing::Test {
                                ->DomWindow());
     source_area2_ =
         MakeGarbageCollected<FakeAreaSource>(kPageUrl2, local_dom_window2);
-    cached_area_->RegisterSource(source_area2_);
+    source_area2_id_ = cached_area_->RegisterSource(source_area2_);
   }
 
   virtual bool IsSessionStorage() { return false; }
 
-  bool IsCacheLoaded() { return cached_area_->map_.get(); }
+  static bool IsCacheLoaded(const CachedStorageArea& area) {
+    return area.map_.get();
+  }
 
-  bool IsIgnoringKeyMutations(const String& key) {
-    return cached_area_->pending_mutations_by_key_.Contains(key);
+  bool IsCacheLoaded() const { return IsCacheLoaded(*cached_area_); }
+
+  static bool IsIgnoringKeyMutations(const CachedStorageArea& area,
+                                     const String& key) {
+    return area.pending_mutations_by_key_.Contains(key);
+  }
+
+  bool IsIgnoringKeyMutations(const String& key) const {
+    return IsIgnoringKeyMutations(*cached_area_, key);
+  }
+
+  static bool HasPendingMutationsForSource(const CachedStorageArea& area,
+                                           const base::Token& source_id) {
+    return area.pending_mutations_by_source_.contains(source_id);
+  }
+
+  bool HasPendingMutationsForSource(const base::Token& source_id) const {
+    return HasPendingMutationsForSource(*cached_area_, source_id);
+  }
+
+  static base::Token GetSourceId(const CachedStorageArea& area,
+                                 CachedStorageArea::Source* source) {
+    return area.areas_->at(source);
+  }
+
+  base::Token GetSourceId(CachedStorageArea::Source* source) const {
+    return GetSourceId(*cached_area_, source);
+  }
+
+  bool ShouldSendOldValueOnMutations() const {
+    return cached_area_->should_send_old_value_on_mutations_;
+  }
+
+  static bool IsObserverBound(const CachedStorageArea& area) {
+    return area.receiver_.is_bound();
   }
 
   static Vector<uint8_t> StringToUint8Vector(const String& input,
@@ -170,6 +205,7 @@ class CachedStorageAreaTest : public testing::Test {
   Persistent<FakeAreaSource> source_area2_;
   scoped_refptr<CachedStorageArea> cached_area_;
   base::Token source_area_id_;
+  base::Token source_area2_id_;
   frame_test_helpers::WebViewHelper web_view_helper_root_;
   frame_test_helpers::WebViewHelper web_view_helper_;
   frame_test_helpers::WebViewHelper web_view_helper2_;
@@ -912,6 +948,474 @@ TEST_F(CachedStorageAreaTest, RecoveryWhenNoLocalDOMWindowPresent) {
   // If we add an active source then re-bind it should work
   cached_area->RegisterSource(source_area);
   EXPECT_EQ(0u, cached_area->GetLength());
+}
+
+// Regression test for crbug.com/588924710:
+// Verifies `ResetConnection()` while writes remain in-flight on a backend
+// `StorageArea`.  `ResetConnection` must generate new source ID tokens to
+// prevent delayed `StorageAreaObserver` notifications from processing.
+TEST_F(CachedStorageAreaTest,
+       ResetConnectionRefreshesSourceIdsForPendingMutations) {
+  const base::Token pre_reset_source_id_1 = source_area_id_;
+  const base::Token pre_reset_source_id_2 = source_area2_id_;
+
+  const String kPreResetValue1 = "pre_reset_value_1";
+  const String kPreResetValue2 = "pre_reset_value_2";
+
+  // Bind `cached_area_` to `capturing_area` before loading so we can observe
+  // both the pre-reset and post-reset `StorageAreaObserver` mojo pipes. Because
+  // `map_` is not yet loaded, the initial source IDs remain unchanged.
+  MockStorageArea capturing_area;
+  cached_area_->ResetConnection(capturing_area.GetInterfaceRemote());
+  capturing_area.Flush();
+
+  ASSERT_EQ(pre_reset_source_id_1, GetSourceId(source_area_));
+  ASSERT_EQ(pre_reset_source_id_2, GetSourceId(source_area2_));
+
+  // Queue two pre-reset `SetItem()` mutations on `kKey` from `source_area2_`.
+  // The first `SetItem()` primes the cache via `GetAll()`, binding an observer
+  // that records both pending mutations using `pre_reset_source_id_2`.
+  EXPECT_TRUE(cached_area_->SetItem(kKey, kPreResetValue1, source_area2_));
+  EXPECT_TRUE(cached_area_->SetItem(kKey, kPreResetValue2, source_area2_));
+  capturing_area.Flush();
+
+  Vector<mojo::Remote<mojom::blink::StorageAreaObserver>*> connected_observers =
+      capturing_area.GetConnectedObservers();
+  ASSERT_EQ(1u, connected_observers.size());
+  mojo::Remote<mojom::blink::StorageAreaObserver>& pre_reset_observer =
+      *connected_observers[0];
+
+  EXPECT_TRUE(IsIgnoringKeyMutations(kKey));
+  EXPECT_TRUE(HasPendingMutationsForSource(pre_reset_source_id_2));
+  EXPECT_THAT(
+      capturing_area.observed_puts(),
+      ElementsAre(ObservedPut(kKey, kPreResetValue1,
+                              MakeSource(kPageUrl2, pre_reset_source_id_2)),
+                  ObservedPut(kKey, kPreResetValue2,
+                              MakeSource(kPageUrl2, pre_reset_source_id_2))));
+
+  // Reset the connection, simulating a storage service reconnect while writes
+  // from above remained queued on the back end area.  Verify that:
+  capturing_area.ResetObservations();
+  cached_area_->ResetConnection(capturing_area.GetInterfaceRemote());
+  capturing_area.Flush();
+
+  //  Resetting the connection must create exactly one new mojo observer pipe.
+  connected_observers = capturing_area.GetConnectedObservers();
+  ASSERT_EQ(1u, connected_observers.size());
+  mojo::Remote<mojom::blink::StorageAreaObserver>& post_reset_observer =
+      *connected_observers[0];
+  EXPECT_TRUE(post_reset_observer.is_connected());
+
+  // The `pre_reset_observer` pipe must close and ignore messages.
+  EXPECT_FALSE(pre_reset_observer.is_connected());
+  pre_reset_observer->KeyChanged(
+      KeyToUint8Vector(kKey), ValueToUint8Vector(kPreResetValue1), std::nullopt,
+      MakeSource(kPageUrl2, pre_reset_source_id_2));
+  pre_reset_observer.FlushForTesting();
+
+  // Resetting the connection must clear the pending mutation queues.
+  EXPECT_FALSE(IsIgnoringKeyMutations(kKey));
+  EXPECT_FALSE(HasPendingMutationsForSource(pre_reset_source_id_2));
+
+  source_area_->events.clear();
+  source_area2_->events.clear();
+
+  // Resetting the connection must generate new source IDs.
+  const base::Token post_reset_source_id_1 = GetSourceId(source_area_);
+  const base::Token post_reset_source_id_2 = GetSourceId(source_area2_);
+  EXPECT_NE(post_reset_source_id_1, post_reset_source_id_2);
+
+  EXPECT_FALSE(post_reset_source_id_1.is_zero());
+  EXPECT_FALSE(post_reset_source_id_2.is_zero());
+
+  EXPECT_NE(pre_reset_source_id_1, post_reset_source_id_1);
+  EXPECT_NE(pre_reset_source_id_2, post_reset_source_id_2);
+
+  // Queue mutations on `kKey` from both sources on the new connection,
+  // with `source_area_` first and `source_area2_` second. Now the front of
+  // `pending_mutations_by_key_[kKey]` belongs to `source_area_`, while
+  // the back of the queue contains `source_area2_`.
+  EXPECT_TRUE(cached_area_->SetItem(kKey, kValue, source_area_));
+  EXPECT_TRUE(cached_area_->SetItem(kKey, kValue2, source_area2_));
+  capturing_area.Flush();
+
+  EXPECT_THAT(
+      capturing_area.observed_puts(),
+      ElementsAre(ObservedPut(kKey, kValue,
+                              MakeSource(kPageUrl, post_reset_source_id_1)),
+                  ObservedPut(kKey, kValue2,
+                              MakeSource(kPageUrl2, post_reset_source_id_2))));
+
+  EXPECT_TRUE(IsIgnoringKeyMutations(kKey));
+  EXPECT_TRUE(HasPendingMutationsForSource(post_reset_source_id_1));
+  EXPECT_TRUE(HasPendingMutationsForSource(post_reset_source_id_2));
+  EXPECT_EQ(kValue2, cached_area_->GetItem(kKey));
+
+  // Deliver delayed pre-reset `KeyChanged() and `KeyChangeFailed()` callbacks
+  // using `pre_reset_source_id_2` over the current mojo observer pipe. Because
+  // `source_area2_` now uses `post_reset_source_id_2`, these callbacks:
+  //   - must NOT pop either post-reset pending mutation,
+  //   - must stash `kPreResetValue2` as the fallback `old_value` at the front
+  //     of the mutations queue,
+  //   - must dispatch `KeyChanged()` storage events to both sources (since
+  //     `pre_reset_source_id_2` is now treated as a remote source), and
+  //   - must ignore the remote `KeyChangeFailed()` without firing any event.
+  post_reset_observer->KeyChanged(
+      KeyToUint8Vector(kKey), ValueToUint8Vector(kPreResetValue1), std::nullopt,
+      MakeSource(kPageUrl2, pre_reset_source_id_2));
+
+  post_reset_observer->KeyChanged(KeyToUint8Vector(kKey),
+                                  ValueToUint8Vector(kPreResetValue2),
+                                  ValueToUint8Vector(kPreResetValue1),
+                                  MakeSource(kPageUrl2, pre_reset_source_id_2));
+
+  post_reset_observer->KeyChangeFailed(
+      KeyToUint8Vector(kKey), MakeSource(kPageUrl2, pre_reset_source_id_2));
+  post_reset_observer.FlushForTesting();
+
+  EXPECT_TRUE(IsIgnoringKeyMutations(kKey));
+  EXPECT_TRUE(HasPendingMutationsForSource(post_reset_source_id_1));
+  EXPECT_TRUE(HasPendingMutationsForSource(post_reset_source_id_2));
+  EXPECT_EQ(kValue2, cached_area_->GetItem(kKey));
+
+  const auto expected_stale_events = ElementsAre(
+      FakeAreaSource::Event{kKey, String(), kPreResetValue1, kPageUrl2},
+      FakeAreaSource::Event{kKey, kPreResetValue1, kPreResetValue2, kPageUrl2});
+  EXPECT_THAT(source_area_->events, expected_stale_events);
+  EXPECT_THAT(source_area2_->events, expected_stale_events);
+  source_area_->events.clear();
+  source_area2_->events.clear();
+
+  // Fail both post-reset mutations in FIFO order. Failing the first
+  // (`post_reset_source_id_1`) keeps `kValue2` cached and forwards `old_value`
+  // (`kPreResetValue2`) to the second mutation; failing the second
+  // (`post_reset_source_id_2`) drains the queue and reverts the cached value to
+  // `kPreResetValue2`.
+  post_reset_observer->KeyChangeFailed(
+      KeyToUint8Vector(kKey), MakeSource(kPageUrl, post_reset_source_id_1));
+  post_reset_observer.FlushForTesting();
+
+  EXPECT_TRUE(IsIgnoringKeyMutations(kKey));
+  EXPECT_FALSE(HasPendingMutationsForSource(post_reset_source_id_1));
+  EXPECT_TRUE(HasPendingMutationsForSource(post_reset_source_id_2));
+
+  EXPECT_EQ(kValue2, cached_area_->GetItem(kKey));
+  EXPECT_TRUE(source_area_->events.empty());
+  EXPECT_TRUE(source_area2_->events.empty());
+
+  post_reset_observer->KeyChangeFailed(
+      KeyToUint8Vector(kKey), MakeSource(kPageUrl2, post_reset_source_id_2));
+  post_reset_observer.FlushForTesting();
+
+  EXPECT_FALSE(IsIgnoringKeyMutations(kKey));
+  EXPECT_FALSE(HasPendingMutationsForSource(post_reset_source_id_2));
+
+  EXPECT_EQ(kPreResetValue2, cached_area_->GetItem(kKey));
+  EXPECT_THAT(source_area_->events,
+              ElementsAre(FakeAreaSource::Event{kKey, kValue2, kPreResetValue2,
+                                                kPageUrl2}));
+  EXPECT_TRUE(source_area2_->events.empty());
+
+  // Queue one more post-reset `SetItem()` from `source_area_` and verify
+  // that delayed `KeyDeleted()` and `AllDeleted()` callbacks using
+  // `pre_reset_source_id_1` do not consume the `SetItem().
+  EXPECT_TRUE(cached_area_->SetItem(kKey, kValue, source_area_));
+  EXPECT_TRUE(IsIgnoringKeyMutations(kKey));
+  EXPECT_TRUE(HasPendingMutationsForSource(post_reset_source_id_1));
+
+  post_reset_observer->KeyDeleted(KeyToUint8Vector(kKey),
+                                  ValueToUint8Vector(kPreResetValue2),
+                                  MakeSource(kPageUrl, pre_reset_source_id_1));
+
+  post_reset_observer->AllDeleted(/*was_nonempty=*/true,
+                                  MakeSource(kPageUrl, pre_reset_source_id_1));
+  post_reset_observer.FlushForTesting();
+
+  EXPECT_TRUE(IsIgnoringKeyMutations(kKey));
+  EXPECT_TRUE(HasPendingMutationsForSource(post_reset_source_id_1));
+  EXPECT_EQ(kValue, cached_area_->GetItem(kKey));
+  source_area_->events.clear();
+  source_area2_->events.clear();
+
+  // Acknowledge the `SetItem()` as successful using `post_reset_source_id_1`.
+  // Then confirm self-event suppression still suppresses `source_area_` while
+  // notifying `source_area2_`.
+  post_reset_observer->KeyChanged(KeyToUint8Vector(kKey),
+                                  ValueToUint8Vector(kValue), std::nullopt,
+                                  MakeSource(kPageUrl, post_reset_source_id_1));
+  post_reset_observer.FlushForTesting();
+
+  EXPECT_FALSE(IsIgnoringKeyMutations(kKey));
+  EXPECT_FALSE(HasPendingMutationsForSource(post_reset_source_id_1));
+  EXPECT_EQ(kValue, cached_area_->GetItem(kKey));
+
+  EXPECT_TRUE(source_area_->events.empty());
+  EXPECT_THAT(source_area2_->events, ElementsAre(FakeAreaSource::Event{
+                                         kKey, String(), kValue, kPageUrl}));
+}
+
+// Regression test for crbug.com/588924710:
+// Like the test above `ResetConnectionRefreshesSourceIdsForPendingMutations`,
+// but for `DeleteAll()`.  `DeleteAll()` enqueues a null-key `PendingMutation`
+// in `pending_mutations_by_source_` without adding an entry to
+// `pending_mutations_by_key_`.  `DeleteAll()` also initializes an empty `map_`
+// without calling `GetAll()` when invoked on an unloaded area, which skips
+// loading from the database..
+TEST_F(CachedStorageAreaTest,
+       ResetConnectionRefreshesSourceIdsForPendingClear) {
+  const base::Token pre_reset_source_id_1 = source_area_id_;
+  const String kBackendValue = "backend_value";
+
+  MockStorageArea capturing_area;
+  cached_area_->ResetConnection(capturing_area.GetInterfaceRemote());
+  capturing_area.Flush();
+  ASSERT_FALSE(IsCacheLoaded());
+
+  // Call `Clear()` on an unloaded area. This creates an empty `map_`.
+  // It also rebinds the observer through `DeleteAll(), and queues a null-key
+  // `PendingMutation` in `pending_mutations_by_source_[pre_reset_source_id_1]`.
+  cached_area_->Clear(source_area_);
+  capturing_area.Flush();
+
+  EXPECT_TRUE(IsCacheLoaded());
+  EXPECT_TRUE(HasPendingMutationsForSource(pre_reset_source_id_1));
+
+  ASSERT_EQ(1u, capturing_area.observed_delete_alls().size());
+  EXPECT_EQ(MakeSource(kPageUrl, pre_reset_source_id_1),
+            capturing_area.observed_delete_alls()[0]);
+
+  // Populate backend state in `capturing_area` and call `ResetConnection()`.
+  capturing_area.InjectKeyValue(KeyToUint8Vector(kKey),
+                                ValueToUint8Vector(kBackendValue));
+  capturing_area.ResetObservations();
+  cached_area_->ResetConnection(capturing_area.GetInterfaceRemote());
+  capturing_area.Flush();
+
+  // `ResetConnection()` must  generate new source IDs.
+  const base::Token post_reset_source_id_1 = GetSourceId(source_area_);
+  const base::Token post_reset_source_id_2 = GetSourceId(source_area2_);
+  EXPECT_NE(pre_reset_source_id_1, post_reset_source_id_1);
+
+  // `ResetConnection()` must reset the pending `Clear()` and reload
+  // `kBackendValue` from the backend.
+  EXPECT_FALSE(HasPendingMutationsForSource(pre_reset_source_id_1));
+  EXPECT_EQ(kBackendValue, cached_area_->GetItem(kKey));
+
+  // Using the new connection, queue a `Clear()` from `source_area_`
+  // (null-key entry in `pending_mutations_by_source_[post_reset_source_id_1]`)
+  // followed by a `SetItem()` from `source_area2_`.
+  cached_area_->Clear(source_area_);
+  EXPECT_TRUE(cached_area_->SetItem(kKey, kValue, source_area2_));
+  capturing_area.Flush();
+
+  EXPECT_TRUE(HasPendingMutationsForSource(post_reset_source_id_1));
+  EXPECT_TRUE(HasPendingMutationsForSource(post_reset_source_id_2));
+  EXPECT_TRUE(IsIgnoringKeyMutations(kKey));
+
+  // Deliver delayed pre-reset `AllDeleted()` and `KeyChanged()` callbacks
+  // using `pre_reset_source_id_1`. Without source ID rotation, `KeyChanged()`
+  // with `pre_reset_source_id_1` would pop the post-reset null-key `Clear()`
+  // mutation!  With token rotation, both callbacks are treated as non-local,
+  // preserving both pending mutations and re-applying `kValue` in the local
+  // cache.
+  Vector<mojo::Remote<mojom::blink::StorageAreaObserver>*> connected_observers =
+      capturing_area.GetConnectedObservers();
+  ASSERT_EQ(1u, connected_observers.size());
+  mojo::Remote<mojom::blink::StorageAreaObserver>& post_reset_observer =
+      *connected_observers[0];
+
+  post_reset_observer->AllDeleted(/*was_nonempty=*/true,
+                                  MakeSource(kPageUrl, pre_reset_source_id_1));
+
+  post_reset_observer->KeyChanged(
+      KeyToUint8Vector(kKey), ValueToUint8Vector(kBackendValue), std::nullopt,
+      MakeSource(kPageUrl, pre_reset_source_id_1));
+  post_reset_observer.FlushForTesting();
+
+  EXPECT_TRUE(HasPendingMutationsForSource(post_reset_source_id_1));
+  EXPECT_TRUE(HasPendingMutationsForSource(post_reset_source_id_2));
+  EXPECT_TRUE(IsIgnoringKeyMutations(kKey));
+
+  EXPECT_EQ(kValue, cached_area_->GetItem(kKey));
+  source_area_->events.clear();
+  source_area2_->events.clear();
+
+  // Acknowledge the post-reset `Clear()` and `SetItem()` as successful.
+  post_reset_observer->AllDeleted(/*was_nonempty=*/true,
+                                  MakeSource(kPageUrl, post_reset_source_id_1));
+
+  post_reset_observer->KeyChanged(
+      KeyToUint8Vector(kKey), ValueToUint8Vector(kValue), std::nullopt,
+      MakeSource(kPageUrl2, post_reset_source_id_2));
+
+  post_reset_observer.FlushForTesting();
+
+  // Verify both pending queues drain.
+  EXPECT_FALSE(HasPendingMutationsForSource(post_reset_source_id_1));
+  EXPECT_FALSE(HasPendingMutationsForSource(post_reset_source_id_2));
+  EXPECT_FALSE(IsIgnoringKeyMutations(kKey));
+  EXPECT_EQ(kValue, cached_area_->GetItem(kKey));
+
+  // Each event must be suppressed only for its originating source.
+  EXPECT_THAT(source_area_->events, ElementsAre(FakeAreaSource::Event{
+                                        kKey, String(), kValue, kPageUrl2}));
+  EXPECT_THAT(source_area2_->events,
+              ElementsAre(FakeAreaSource::Event{String(), String(), String(),
+                                                kPageUrl}));
+}
+
+// Verifies connection-state management across `ResetConnection()` when the
+// cache has not yet been loaded (`map_ == nullptr`) as well as cache eviction
+// via `EvictCachedData()`.
+TEST_F(CachedStorageAreaTest, ResetConnectionBeforeLoadResetsConnectionState) {
+  mojom::blink::StorageAreaObserver* observer = cached_area_.get();
+  ASSERT_FALSE(IsCacheLoaded());
+  EXPECT_TRUE(ShouldSendOldValueOnMutations());
+
+  // Simulate the prior backend connection configuring the client to omit old
+  // values on mutations (`KEYS_AND_VALUES` cache mode).
+  observer->ShouldSendOldValueOnMutations(false);
+  EXPECT_FALSE(ShouldSendOldValueOnMutations());
+
+  // `ResetConnection()` before `map_` is loaded must restore
+  // `should_send_old_value_on_mutations_` to its default (`true`) and rebind
+  // `receiver_` without eagerly loading `map_`. Because no mutations could have
+  // been sent while `map_` was null, existing source IDs remain valid and
+  // unchanged.
+  cached_area_->ResetConnection(mock_storage_area_.GetInterfaceRemote());
+  EXPECT_FALSE(IsCacheLoaded());
+  EXPECT_TRUE(ShouldSendOldValueOnMutations());
+  EXPECT_TRUE(IsObserverBound(*cached_area_));
+  EXPECT_EQ(source_area_id_, GetSourceId(source_area_));
+  EXPECT_EQ(source_area2_id_, GetSourceId(source_area2_));
+
+  // Perform a `SetItem()` to load `map_` and queue a pending mutation using
+  // `source_area_id_`.
+  EXPECT_TRUE(cached_area_->SetItem(kKey, kValue, source_area_));
+  mock_storage_area_.Flush();
+  EXPECT_TRUE(IsCacheLoaded());
+  EXPECT_TRUE(IsIgnoringKeyMutations(kKey));
+  EXPECT_TRUE(HasPendingMutationsForSource(source_area_id_));
+  EXPECT_THAT(mock_storage_area_.observed_puts(),
+              ElementsAre(ObservedPut(kKey, kValue,
+                                      MakeSource(kPageUrl, source_area_id_))));
+
+  // `EvictCachedData()` invokes `ResetMap()`, which must drop `map_`,
+  // clear both pending mutation maps, and regenerate all source IDs so the
+  // in-flight mutations from above cannot match any post-eviction mutations.
+  cached_area_->EvictCachedData();
+  EXPECT_FALSE(IsCacheLoaded());
+  EXPECT_FALSE(IsIgnoringKeyMutations(kKey));
+  EXPECT_FALSE(HasPendingMutationsForSource(source_area_id_));
+  EXPECT_NE(source_area_id_, GetSourceId(source_area_));
+  EXPECT_NE(source_area2_id_, GetSourceId(source_area2_));
+}
+
+// Verifies `ResetConnection()` on a loaded `CachedStorageArea` with pending
+// mutations where all of its registered frames detach.
+TEST_F(CachedStorageAreaTest,
+       ResetConnectionWithDetachedSourcesClearsMutationsAndRecovers) {
+  StorageController::DomStorageConnection connection;
+  std::ignore = connection.dom_storage_remote.BindNewPipeAndPassReceiver();
+  StorageController controller(std::move(connection), 100);
+
+  auto* local_storage_namespace =
+      MakeGarbageCollected<StorageNamespace>(&controller);
+  auto* initial_window = To<LocalDOMWindow>(
+      web_view_helper_.GetWebView()->GetPage()->MainFrame()->DomWindow());
+
+  MockStorageArea capturing_area;
+  auto detached_area = base::MakeRefCounted<CachedStorageArea>(
+      CachedStorageArea::AreaType::kLocalStorage, kRootStorageKey,
+      initial_window, local_storage_namespace,
+      /*is_session_storage_for_prerendering=*/false,
+      capturing_area.GetInterfaceRemote());
+
+  // Register a detachable source backed by `initial_window` and call
+  // `SetItem()` so `detached_area` has a loaded `map_`, a bound observer pipe,
+  // and an unacknowledged pending mutation under `initial_detached_id`.
+  FakeAreaSource* detachable_source =
+      MakeGarbageCollected<FakeAreaSource>(kPageUrl, initial_window);
+  const base::Token initial_detached_id =
+      detached_area->RegisterSource(detachable_source);
+  ASSERT_TRUE(IsObserverBound(*detached_area));
+
+  EXPECT_TRUE(detached_area->SetItem(kKey, kValue, detachable_source));
+  capturing_area.Flush();
+
+  Vector<mojo::Remote<mojom::blink::StorageAreaObserver>*> connected_observers =
+      capturing_area.GetConnectedObservers();
+  ASSERT_EQ(1u, connected_observers.size());
+  mojo::Remote<mojom::blink::StorageAreaObserver>& pre_detach_observer =
+      *connected_observers[0];
+
+  EXPECT_TRUE(IsCacheLoaded(*detached_area));
+  EXPECT_TRUE(IsIgnoringKeyMutations(*detached_area, kKey));
+  EXPECT_TRUE(
+      HasPendingMutationsForSource(*detached_area, initial_detached_id));
+
+  // Detach the window so `GetBestCurrentDOMWindow()` returns nullptr, then call
+  // `ResetConnection()`. `BindStorageArea()` cannot bind without a
+  // `LocalDOMWindow` and calls `ResetMap()` instead
+  detachable_source->DetachDOMWindow();
+  detached_area->ResetConnection(capturing_area.GetInterfaceRemote());
+  capturing_area.Flush();
+
+  // The prior observer pipe must close.
+  EXPECT_EQ(0u, capturing_area.GetConnectedObservers().size());
+  EXPECT_FALSE(pre_detach_observer.is_connected());
+  EXPECT_FALSE(IsObserverBound(*detached_area));
+
+  // `map_` and pending mutations must clear.
+  EXPECT_FALSE(IsCacheLoaded(*detached_area));
+  EXPECT_FALSE(IsIgnoringKeyMutations(*detached_area, kKey));
+  EXPECT_FALSE(
+      HasPendingMutationsForSource(*detached_area, initial_detached_id));
+
+  // The source ID must regenerate.
+  EXPECT_NE(initial_detached_id,
+            GetSourceId(*detached_area, detachable_source));
+
+  // Attach a new source with an active `LocalDOMWindow`. Accessing
+  // `GetLength()` triggers `EnsureLoaded()` -> `BindStorageArea()` via
+  // `local_storage_namespace`, rebinding the observer and priming `map_`.
+  auto* recovery_window = To<LocalDOMWindow>(
+      web_view_helper2_.GetWebView()->GetPage()->MainFrame()->DomWindow());
+  auto* live_source =
+      MakeGarbageCollected<FakeAreaSource>(kPageUrl2, recovery_window);
+  const base::Token live_source_id = detached_area->RegisterSource(live_source);
+  EXPECT_EQ(0u, detached_area->GetLength());
+  EXPECT_TRUE(IsObserverBound(*detached_area));
+  EXPECT_TRUE(IsCacheLoaded(*detached_area));
+
+  // Reconnect to `capturing_area` and  queue a post-recovery `SetItem()`.
+  capturing_area.ResetObservations();
+  detached_area->ResetConnection(capturing_area.GetInterfaceRemote());
+  capturing_area.Flush();
+
+  const base::Token refreshed_live_id =
+      GetSourceId(*detached_area, live_source);
+  EXPECT_NE(live_source_id, refreshed_live_id);
+
+  EXPECT_TRUE(detached_area->SetItem(kKey, kValue2, live_source));
+  capturing_area.Flush();
+
+  // Verify that a late pre-detach `KeyChanged()` carrying `initial_detached_id`
+  // does not pop the new pending mutation.
+  connected_observers = capturing_area.GetConnectedObservers();
+  ASSERT_EQ(1u, connected_observers.size());
+  mojo::Remote<mojom::blink::StorageAreaObserver>& recovery_observer =
+      *connected_observers[0];
+
+  recovery_observer->KeyChanged(KeyToUint8Vector(kKey),
+                                ValueToUint8Vector(kValue), std::nullopt,
+                                MakeSource(kPageUrl, initial_detached_id));
+  recovery_observer.FlushForTesting();
+
+  EXPECT_TRUE(IsIgnoringKeyMutations(*detached_area, kKey));
+  EXPECT_TRUE(HasPendingMutationsForSource(*detached_area, refreshed_live_id));
+  EXPECT_EQ(kValue2, detached_area->GetItem(kKey));
 }
 
 }  // namespace blink

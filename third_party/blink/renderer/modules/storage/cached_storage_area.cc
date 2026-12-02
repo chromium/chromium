@@ -8,7 +8,10 @@
 
 #include <algorithm>
 
+#include "base/check.h"
+#include "base/check_op.h"
 #include "base/compiler_specific.h"
+#include "base/feature_list.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/metrics/histogram_functions.h"
@@ -37,6 +40,9 @@ enum class StorageFormat : uint8_t { UTF16 = 0, Latin1 = 1 };
 // Default values used when a StorageAreaSource is null (e.g. browser-initiated
 // mutations like clearing browsing data).
 constexpr base::Token kNoSourceId;
+
+// A killswitch for crbug.com/588924710.
+BASE_FEATURE(kRefreshStorageAreaSourceTokens, base::FEATURE_ENABLED_BY_DEFAULT);
 
 // Makes a callback which holds onto a paused WebScopedVirtualTimePauser until
 // invoked, ensuring virtual time remains paused for the duration of the async
@@ -220,9 +226,7 @@ void CachedStorageArea::BindStorageArea(
   if (!local_dom_window) {
     // If there isn't a local_dom_window to bind to, clear out storage areas and
     // mutations. When EnsureLoaded is called it will attempt to re-bind.
-    map_ = nullptr;
-    pending_mutations_by_key_.clear();
-    pending_mutations_by_source_.clear();
+    ResetMap();
     return;
   }
 
@@ -250,18 +254,23 @@ void CachedStorageArea::BindStorageArea(
 void CachedStorageArea::ResetConnection(
     mojo::PendingRemote<mojom::blink::StorageArea> new_area) {
   DCHECK(!is_session_storage_for_prerendering_);
+
   remote_area_.reset();
+  receiver_.reset();
+  should_send_old_value_on_mutations_ = true;
+
   BindStorageArea(std::move(new_area));
 
   // If we had not yet initialized a local cache, there's no synchronization to
   // be done.
-  if (!map_)
+  if (!map_) {
+    CHECK(pending_mutations_by_key_.empty());
+    CHECK(pending_mutations_by_source_.empty());
     return;
+  }
 
-  std::unique_ptr<StorageAreaMap> old_map;
-  std::swap(map_, old_map);
-  pending_mutations_by_key_.clear();
-  pending_mutations_by_source_.clear();
+  std::unique_ptr<StorageAreaMap> old_map = std::move(map_);
+  ResetMap();
 
   // Fully repopulate the cache from the loaded backend state.
   EnsureLoaded();
@@ -545,7 +554,7 @@ CachedStorageArea::PopPendingMutation(const base::Token& source_id) {
   }
 
   OwnedPendingMutationQueue& mutations_for_source = source_queue_iter->second;
-  DCHECK(!mutations_for_source.empty());
+  CHECK(!mutations_for_source.empty());
   std::unique_ptr<PendingMutation> mutation =
       std::move(mutations_for_source.front());
   mutations_for_source.pop_front();
@@ -560,7 +569,8 @@ CachedStorageArea::PopPendingMutation(const base::Token& source_id) {
   if (!key.IsNull()) {
     auto key_queue_iter = pending_mutations_by_key_.find(key);
     CHECK(key_queue_iter != pending_mutations_by_key_.end());
-    DCHECK_EQ(key_queue_iter->value.front(), mutation.get());
+    CHECK(!key_queue_iter->value.empty());
+    CHECK_EQ(key_queue_iter->value.front(), mutation.get());
     key_queue_iter->value.pop_front();
     if (key_queue_iter->value.empty())
       pending_mutations_by_key_.erase(key_queue_iter);
@@ -648,6 +658,18 @@ void CachedStorageArea::EnsureLoaded() {
   } else {
     base::UmaHistogramTimes("LocalStorage.MojoTimeToPrimeFor1MBTo5MB",
                             time_to_prime);
+  }
+}
+
+void CachedStorageArea::ResetMap() {
+  map_.reset();
+  pending_mutations_by_key_.clear();
+  pending_mutations_by_source_.clear();
+
+  if (base::FeatureList::IsEnabled(kRefreshStorageAreaSourceTokens)) {
+    for (auto& area : *areas_) {
+      area.value = base::Token::CreateRandom();
+    }
   }
 }
 
@@ -821,7 +843,7 @@ Vector<uint8_t> CachedStorageArea::StringToUint8Vector(
 }
 
 void CachedStorageArea::EvictCachedData() {
-  map_.reset();
+  ResetMap();
 }
 
 }  // namespace blink
