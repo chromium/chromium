@@ -17,11 +17,14 @@
 #include "services/device/public/mojom/wake_lock_provider.mojom.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
+#include "base/time/time.h"
 #include "extensions/browser/api/idle/idle_manager.h"
 #include "extensions/browser/api/idle/idle_manager_factory.h"
 #include "extensions/test/extension_test_message_listener.h"
 #include "extensions/test/result_catcher.h"
-#include "ui/base/idle/scoped_set_idle_state.h"
+#include "ui/base/user_activity/user_activity_detector.h"
 #endif
 
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
@@ -145,26 +148,36 @@ IN_PROC_BROWSER_TEST_P(PowerReportActivityApiTest,
 
   ExtensionTestMessageListener ready_listener("ready");
   ready_listener.set_extension_id(kExtensionId);
+  ExtensionTestMessageListener idle_listener("idle");
+  idle_listener.set_extension_id(kExtensionId);
+
+  // IdleManager::UpdateIdleState() polls UserActivityDetector via
+  // ui::CalculateIdleTime() on ChromeOS rather than ui::ScopedSetIdleState.
+  // Pin UserActivityDetector's clock in the past before LoadExtension() (when
+  // OnListenerAdded() starts the 1s poll timer) so stray platform events
+  // cannot reset last_activity_time_ to Now() before "idle" is observed.
+  auto* idle_manager = IdleManagerFactory::GetForBrowserContext(profile());
+  auto threshold = idle_manager->GetThresholdForTest(kExtensionId);
+  auto* detector = ui::UserActivityDetector::Get();
+  base::ScopedClosureRunner reset_now(
+      base::BindOnce(&ui::UserActivityDetector::set_now_for_test,
+                     base::Unretained(detector), base::TimeTicks()));
+  const base::TimeTicks past =
+      base::TimeTicks::Now() - base::Seconds(threshold + 10);
+  detector->set_now_for_test(past.is_null() ? past - base::Seconds(1) : past);
+  detector->set_last_activity_time_for_test(past);
 
   LoadExtension(test_data_dir_.AppendASCII(kExtensionRelativePath));
 
-  // Wait for idle state listener for be set up.
+  // Wait for idle state listener to be set up and transition to idle.
   ASSERT_TRUE(ready_listener.WaitUntilSatisfied());
+  ASSERT_TRUE(idle_listener.WaitUntilSatisfied());
 
-  {
-    // Wait for the state to change to idle.
-    ExtensionTestMessageListener idle_listener("idle");
-    ui::ScopedSetIdleState idle(ui::IDLE_STATE_IDLE);
-    ASSERT_TRUE(idle_listener.WaitUntilSatisfied());
-
-    // Allow the idle state to go out of scope to reset it.
-    // Otherwise the QueryState() call is always going to return
-    // the test state, even though it actually changed.
-  }
-
-  auto* idle_manager = IdleManagerFactory::GetForBrowserContext(profile());
-  auto threshold = idle_manager->GetThresholdForTest(kExtensionId);
   ASSERT_EQ(idle_manager->QueryState(threshold), ui::IDLE_STATE_IDLE);
+
+  // Restore real clock before reporting activity so HandleExternalUserActivity
+  // updates last_activity_time_ to Now().
+  reset_now.RunAndReset();
 
   // Report activity.
   BackgroundScriptExecutor script_executor(profile());
