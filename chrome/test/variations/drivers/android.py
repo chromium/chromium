@@ -96,10 +96,11 @@ class AndroidDriverFactory(DriverFactory):
     return self._instance.device
 
   def _push_seed(self, seed_file: str):
+    staged_seed_file = self.prepare_seed_file(seed_file)
     local_seed_file = posixpath.join(
-      self.device_temp_dir.name, os.path.basename(seed_file)
+      self.device_temp_dir.name, os.path.basename(staged_seed_file)
     )
-    self.device.adb.Push(seed_file, local_seed_file)
+    self.device.adb.Push(staged_seed_file, local_seed_file)
 
     # GetUidForPackage returns the uid for device.target_user, which
     # EnsureMainUser sets to the main user on Android desktop.
@@ -136,6 +137,8 @@ class AndroidDriverFactory(DriverFactory):
       logging.info('Installed seed at (%s)', installed_seed_path)
       options.add_argument(f'variations-test-seed-path={installed_seed_path}')
       options.add_argument(f'--fake-variations-channel={self.channel}')
+      options.add_argument('--accept-empty-variations-seed-signature')
+      options.add_argument('--disable-variations-seed-fetch')
     driver = None
     try:
       yield (driver := self.get_driver(options))
