@@ -274,7 +274,6 @@ void XSLStyleSheet::LoadChildSheet(const String& href) {
       this, url_string, resource->GetResponse().CurrentRequestUrl());
   children_.push_back(style_sheet);
   style_sheet->ParseString(resource->Sheet());
-  CheckLoaded();
 }
 
 xsltStylesheetPtr XSLStyleSheet::CompileStyleSheet() {
