@@ -12,6 +12,7 @@
 #include "ash/in_session_auth/auth_dialog_contents_view.h"
 #include "ash/in_session_auth/in_session_auth_dialog.h"
 #include "ash/in_session_auth/webauthn_request_registrar_impl.h"
+#include "ash/multi_user/multi_user_window_manager.h"
 #include "ash/public/cpp/in_session_auth_dialog_client.h"
 #include "ash/public/cpp/login_types.h"
 #include "ash/public/cpp/session/session_types.h"
@@ -27,6 +28,21 @@
 #include "ui/aura/window.h"
 
 namespace ash {
+
+namespace {
+
+// The user `window` belongs to. Windows are given an owner only while
+// multi-user sign-in is enabled; without it the active user is the only one
+// the window could belong to.
+AccountId WindowOwner(aura::Window* window) {
+  const AccountId& owner =
+      Shell::Get()->multi_user_window_manager()->GetWindowOwner(window);
+  return owner.is_valid()
+             ? owner
+             : Shell::Get()->session_controller()->GetActiveAccountId();
+}
+
+}  // namespace
 
 WebAuthNDialogControllerImpl::WebAuthNDialogControllerImpl()
     : webauthn_request_registrar_(
@@ -47,12 +63,19 @@ void WebAuthNDialogControllerImpl::ShowAuthenticationDialog(
   // Concurrent requests are not supported.
   DCHECK(!dialog_);
 
+  CHECK(!account_id_.is_valid());
+  const AccountId account_id = WindowOwner(source_window);
+  if (!account_id.is_valid()) {
+    // Nobody is signed in, or the window belongs to a user who is not. There
+    // is no one to ask, so refuse rather than authenticate someone else.
+    LOG(ERROR) << "No user to authenticate for the requesting window.";
+    std::move(finish_callback).Run(false);
+    return;
+  }
+
   source_window_tracker_.Add(source_window);
   finish_callback_ = std::move(finish_callback);
-
-  CHECK(!account_id_.is_valid());
-  // TODO(b/156258540): Use the account of the source browser window.
-  account_id_ = Shell::Get()->session_controller()->GetActiveAccountId();
+  account_id_ = account_id;
   // GAIA password option is not offered.
   uint32_t auth_methods = AuthDialogContentsView::kAuthPassword;
 

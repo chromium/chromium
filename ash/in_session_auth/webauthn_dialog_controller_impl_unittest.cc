@@ -5,10 +5,12 @@
 #include "ash/in_session_auth/webauthn_dialog_controller_impl.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
 #include "ash/in_session_auth/mock_in_session_auth_dialog_client.h"
+#include "ash/multi_user/multi_user_window_manager.h"
 #include "ash/public/cpp/webauthn_dialog_controller.h"
 #include "ash/shell.h"
 #include "ash/test/ash_test_base.h"
@@ -285,6 +287,59 @@ TEST_F(WebAuthNDialogControllerImplTest, DropsRepliesToACancelledRequest) {
 
   // The client answers a request the controller has already given up on.
   std::move(fingerprint_session).Run(true);
+}
+
+TEST_F(WebAuthNDialogControllerImplTest, AuthenticatesTheWindowsOwner) {
+  // Another user is active, and the request comes from a window its owner has
+  // teleported onto their desktop.
+  const AccountId owner = AccountId::FromUserEmail("owner@example.com");
+  SimulateUserLogin({.account_id = owner});
+  SimulateUserLogin(
+      {.account_id = AccountId::FromUserEmail("other@example.com")});
+
+  std::unique_ptr<aura::Window> window = CreateToplevelTestWindow();
+  Shell::Get()->multi_user_window_manager()->SetWindowOwner(window.get(),
+                                                            owner);
+
+  auto client = std::make_unique<MockInSessionAuthDialogClient>();
+  EXPECT_CALL(*client, StartAuthSession(owner, _));
+
+  Shell::Get()->webauthn_dialog_controller()->ShowAuthenticationDialog(
+      window.get(), "example.com", base::DoNothing());
+}
+
+TEST_F(WebAuthNDialogControllerImplTest,
+       AuthenticatesTheActiveUserWithoutAnOwner) {
+  // Windows have no owner unless multi-user sign-in is on, and then there is
+  // only the active user to ask about.
+  const AccountId active = AccountId::FromUserEmail("active@example.com");
+  SimulateUserLogin({.account_id = active});
+
+  std::unique_ptr<aura::Window> window = CreateToplevelTestWindow();
+
+  auto client = std::make_unique<MockInSessionAuthDialogClient>();
+  EXPECT_CALL(*client, StartAuthSession(active, _));
+
+  Shell::Get()->webauthn_dialog_controller()->ShowAuthenticationDialog(
+      window.get(), "example.com", base::DoNothing());
+}
+
+TEST_F(WebAuthNDialogControllerImplTest, RefusesWhenThereIsNoUser) {
+  // Nobody is signed in, so neither the window nor the session names a user.
+  ClearLogin();
+  std::unique_ptr<aura::Window> window = CreateToplevelTestWindow();
+
+  auto client = std::make_unique<MockInSessionAuthDialogClient>();
+  EXPECT_CALL(*client, StartAuthSession).Times(0);
+
+  std::optional<bool> result;
+  Shell::Get()->webauthn_dialog_controller()->ShowAuthenticationDialog(
+      window.get(), "example.com",
+      base::BindLambdaForTesting(
+          [&result](bool success) { result = success; }));
+
+  ASSERT_TRUE(result.has_value());
+  EXPECT_FALSE(*result);
 }
 
 }  // namespace
