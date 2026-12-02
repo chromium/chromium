@@ -290,7 +290,8 @@ message WebApp {
   optional string description = 4;
   optional DisplayMode display_mode = 5;
   optional string scope = 6;
-  optional Sources sources = 7;  // Required.
+  // DEPRECATED: Use `management_data` instead.
+  optional Sources sources = 7 [deprecated = true];
   // This used to be `bool is_locally_installed`.
   required proto.InstallState install_state = 8;  // Required.
 
@@ -453,10 +454,9 @@ message WebApp {
 
   reserved 51;
 
-  // Map of WebAppManagement enum to placeholder info and install_urls.
-  // There should be only one entry per WebAppManagement source.
+  // DEPRECATED: Use `management_data` instead.
   repeated ManagementToExternalConfigInfo management_to_external_config_info =
-      52;
+      52 [deprecated = true];
 
   reserved 53;
 
@@ -575,6 +575,6 @@ message WebApp {
   // ms since the Unix epoch. See sync/base/time.h.
   optional int64 origin_association_last_validation_check_time = 83;
 
-  optional ManagementData management_data = 84;
+  optional ManagementData management_data = 84;  // Required.
   // LINT.ThenChange(//chrome/browser/web_applications/web_app.h)
 }

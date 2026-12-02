@@ -60,7 +60,7 @@ std::tuple<proto::WebApp, webapps::AppId> CreateWebAppProtoForTesting(
           WebAppSpecifics_UserDisplayMode_STANDALONE);
 #endif
   web_app.set_scope(start_url.GetWithoutFilename().spec());
-  web_app.mutable_sources()->set_user_installed(true);
+  web_app.mutable_management_data()->mutable_user_installed();
 #if BUILDFLAG(IS_CHROMEOS)
   web_app.mutable_chromeos_data();
 #endif
@@ -206,22 +206,73 @@ TEST_F(WebAppDatabaseSerializationTest,
   EXPECT_THAT(ParseWebAppProto(proto, app_id), IsNull());
 }
 
-TEST_F(WebAppDatabaseSerializationTest, ParseWebAppProto_MissingSources) {
+TEST_F(WebAppDatabaseSerializationTest,
+       ParseWebAppProto_MissingManagementData) {
+  base::HistogramTester tester;
   proto::WebApp proto;
   webapps::AppId app_id;
   std::tie(proto, app_id) =
       CreateWebAppProtoForTesting("Test App", GURL("https://example.com/"));
-  proto.clear_sources();
+  proto.clear_management_data();
   EXPECT_THAT(ParseWebAppProto(proto, app_id), IsNull());
+  EXPECT_THAT(
+      tester.GetAllSamples("WebAppProto.Parse.Result"),
+      base::BucketsAre(base::Bucket(ProtoParseResult::kNoManagementData, 1)));
 }
 
-TEST_F(WebAppDatabaseSerializationTest, ParseWebAppProto_EmptySources) {
+TEST_F(WebAppDatabaseSerializationTest, ParseWebAppProto_EmptyManagementData) {
+  base::HistogramTester tester;
   proto::WebApp proto;
   webapps::AppId app_id;
   std::tie(proto, app_id) =
       CreateWebAppProtoForTesting("Test App", GURL("https://example.com/"));
-  proto.mutable_sources()->Clear();  // Clears all source booleans
+  proto.mutable_management_data()->Clear();
   EXPECT_THAT(ParseWebAppProto(proto, app_id), IsNull());
+  EXPECT_THAT(
+      tester.GetAllSamples("WebAppProto.Parse.Result"),
+      base::BucketsAre(base::Bucket(
+          ProtoParseResult::kNoSourcesInManagementDataAndNotUninstalling, 1)));
+
+  // Uninstalling apps with zero sources in management_data should parse
+  // successfully and round-trip through WebAppToProto() cleanly.
+  proto.set_is_uninstalling(true);
+  std::unique_ptr<WebApp> uninstalling_app = ParseWebAppProto(proto, app_id);
+  ASSERT_THAT(uninstalling_app, NotNull());
+  EXPECT_TRUE(uninstalling_app->GetSources().empty());
+  EXPECT_TRUE(uninstalling_app->is_uninstalling());
+
+  std::unique_ptr<proto::WebApp> round_trip_proto =
+      WebAppToProto(*uninstalling_app);
+  ASSERT_THAT(round_trip_proto, NotNull());
+  EXPECT_TRUE(round_trip_proto->has_management_data());
+  std::unique_ptr<WebApp> reparsed_app =
+      ParseWebAppProto(*round_trip_proto, app_id);
+  ASSERT_THAT(reparsed_app, NotNull());
+  EXPECT_EQ(*uninstalling_app, *reparsed_app);
+}
+
+TEST_F(WebAppDatabaseSerializationTest,
+       ParseWebAppProto_DeprecatedSourcesOrExternalConfigPresent) {
+  base::HistogramTester tester;
+  proto::WebApp proto_sources;
+  webapps::AppId app_id1;
+  std::tie(proto_sources, app_id1) =
+      CreateWebAppProtoForTesting("Test App 1", GURL("https://example.com/"));
+  proto_sources.mutable_sources()->set_user_installed(true);
+  EXPECT_THAT(ParseWebAppProto(proto_sources, app_id1), IsNull());
+
+  proto::WebApp proto_external_config;
+  webapps::AppId app_id2;
+  std::tie(proto_external_config, app_id2) =
+      CreateWebAppProtoForTesting("Test App 2", GURL("https://example2.com/"));
+  proto_external_config.add_management_to_external_config_info()
+      ->set_management(proto::WEB_APP_MANAGEMENT_TYPE_POLICY);
+  EXPECT_THAT(ParseWebAppProto(proto_external_config, app_id2), IsNull());
+
+  EXPECT_THAT(
+      tester.GetAllSamples("WebAppProto.Parse.Result"),
+      base::BucketsAre(base::Bucket(
+          ProtoParseResult::kDeprecatedSourcesOrExternalConfigPresent, 2)));
 }
 
 TEST_F(WebAppDatabaseSerializationTest, ParseWebAppProto_MissingName) {
@@ -532,26 +583,30 @@ TEST_F(WebAppDatabaseSerializationTest, ParseWebAppProto_InvalidManifestUrl) {
 }
 
 TEST_F(WebAppDatabaseSerializationTest,
-       ParseWebAppProto_InvalidExternalManagementConfig) {
+       ParseWebAppProto_InvalidManagementData) {
+  base::HistogramTester tester;
   proto::WebApp proto;
   webapps::AppId app_id;
   std::tie(proto, app_id) =
       CreateWebAppProtoForTesting("Test App", GURL("https://example.com/"));
-  auto* config = proto.add_management_to_external_config_info();
-  config->set_management(proto::WEB_APP_MANAGEMENT_TYPE_POLICY);
-  config->set_is_placeholder(false);
-  config->add_install_urls("invalid-url");  // Invalid install URL
+  auto* policy_config = proto.mutable_management_data()->mutable_policy();
+  policy_config->set_is_placeholder(false);
+  policy_config->add_install_urls("invalid-url");  // Invalid install URL
   EXPECT_THAT(ParseWebAppProto(proto, app_id), IsNull());
 
   proto::WebApp proto2;
   webapps::AppId app_id2;
   std::tie(proto2, app_id2) =
       CreateWebAppProtoForTesting("Test App 2", GURL("https://example2.com/"));
-  auto* config2 = proto2.add_management_to_external_config_info();
-  config2->set_management(proto::WEB_APP_MANAGEMENT_TYPE_POLICY);
-  config2->set_is_placeholder(false);
-  config2->add_additional_policy_ids("");  // Empty policy ID
+  auto* store_config =
+      proto2.mutable_management_data()->mutable_web_app_store();
+  store_config->add_additional_policy_ids("");  // Empty policy ID
   EXPECT_THAT(ParseWebAppProto(proto2, app_id2), IsNull());
+
+  EXPECT_THAT(
+      tester.GetAllSamples("WebAppProto.Parse.Result"),
+      base::BucketsAre(base::Bucket(ProtoParseResult::kInvalidInstallUrl, 1),
+                       base::Bucket(ProtoParseResult::kEmptyPolicyId, 1)));
 }
 
 // --- Tests for IsolationData ---

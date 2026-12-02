@@ -763,6 +763,23 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//chrome/browser/web_applications/scheduler/launch_or_reparent_result.h:LaunchOrReparentResult) -->
 
+<!-- LINT.IfChange(WebAppManagementDataMigrationAnomaly) -->
+
+<enum name="WebAppManagementDataMigrationAnomaly">
+  <int value="0" label="DeprecatedFieldsWithManagementDataPresent"/>
+  <int value="1" label="OrphanedExternalConfigWithoutSources"/>
+  <int value="2" label="UnknownManagementType"/>
+  <int value="3" label="ConfigForInactiveSource"/>
+  <int value="4" label="ConfigForDisallowedSource"/>
+  <int value="5" label="DuplicateConfigEntry"/>
+  <int value="6" label="InvalidInstallUrl"/>
+  <int value="7" label="DisallowedPlaceholder"/>
+  <int value="8" label="EmptyAdditionalPolicyId"/>
+  <int value="9" label="DisallowedAdditionalPolicyIds"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/web_applications/web_app_database.h:ManagementDataMigrationAnomaly) -->
+
 <enum name="WebAppManifestIdParseResult">
   <int value="0" label="Success"/>
   <int value="1" label="Invalid Manifest Id"/>
@@ -858,8 +875,8 @@ chromium-metrics-reviews@google.com.
   <int value="9" label="InvalidManifestId"/>
   <int value="10" label="NoUserDisplayModeInSync"/>
   <int value="11" label="MissingUserDisplayModeForCurrentPlatform"/>
-  <int value="12" label="NoSources"/>
-  <int value="13" label="NoSourcesAndNotUninstalling"/>
+  <int value="12" label="(Obsolete) NoSources"/>
+  <int value="13" label="(Obsolete) NoSourcesAndNotUninstalling"/>
   <int value="14" label="NoName"/>
   <int value="15" label="NoInstallState"/>
   <int value="16" label="InvalidInstallState"/>
@@ -920,6 +937,9 @@ chromium-metrics-reviews@google.com.
   <int value="71" label="MigratedFromManifestIdInvalid"/>
   <int value="72" label="AppIdMismatch"/>
   <int value="73" label="AppIdMismatchForSubApp"/>
+  <int value="74" label="NoManagementData"/>
+  <int value="75" label="NoSourcesInManagementDataAndNotUninstalling"/>
+  <int value="76" label="DeprecatedSourcesOrExternalConfigPresent"/>
 </enum>
 
 <!-- LINT.ThenChange(/chrome/browser/web_applications/web_app_database_serialization.h:ProtoParseResult) -->

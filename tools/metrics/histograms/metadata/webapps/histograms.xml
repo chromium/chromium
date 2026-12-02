@@ -2363,6 +2363,33 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="WebApp.Migrations.SourcesAndExternalConfigToManagementData"
+    units="apps" expires_after="2027-11-10">
+  <owner>dmurph@chromium.org</owner>
+  <owner>pwa-team@google.com</owner>
+  <summary>
+    Records the number of app records that the v7-to-v8 migration rewrote
+    (converting deprecated `sources` and `management_to_external_config_info` to
+    per-source `management_data`, or clearing deprecated fields on records that
+    cannot be migrated). Migration occurs once per user profile on database open
+    during profile startup.
+  </summary>
+</histogram>
+
+<histogram
+    name="WebApp.Migrations.SourcesAndExternalConfigToManagementData.Anomaly"
+    enum="WebAppManagementDataMigrationAnomaly" expires_after="2027-11-10">
+  <owner>dmurph@chromium.org</owner>
+  <owner>pwa-team@google.com</owner>
+  <summary>
+    Recorded once per anomaly while migrating a web app record from v7 to v8.
+    OrphanedExternalConfigWithoutSources, InvalidInstallUrl, and
+    EmptyAdditionalPolicyId are recorded at most once per app and mean that the
+    app stays unloadable, as in v7. Other buckets mean that ignored or redundant
+    legacy data was dropped.
+  </summary>
+</histogram>
+
 <histogram name="WebApp.MlInstall.DialogResponse"
     enum="WebAppMlInstallResponse" expires_after="2027-02-09">
   <owner>dmurph@chromium.org</owner>

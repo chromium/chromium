@@ -17,6 +17,7 @@
 #include "base/strings/to_string.h"
 #include "base/trace_event/trace_event.h"
 #include "build/build_config.h"
+#include "chrome/browser/web_applications/model/management_data.h"
 #include "chrome/browser/web_applications/proto/web_app.pb.h"
 #include "chrome/browser/web_applications/proto/web_app.to_value.h"
 #include "chrome/browser/web_applications/proto/web_app_launch_handler.pb.h"
@@ -25,6 +26,7 @@
 #include "chrome/browser/web_applications/web_app_database_serialization.h"
 #include "chrome/browser/web_applications/web_app_helpers.h"
 #include "chrome/browser/web_applications/web_app_logging.h"
+#include "chrome/browser/web_applications/web_app_management_type.h"
 #include "chrome/browser/web_applications/web_app_proto_utils.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
 #include "chrome/browser/web_applications/web_app_registry_update.h"
@@ -68,6 +70,43 @@ bool CorruptDownloadedSizeMetadata(
     }
   }
   return false;
+}
+
+std::optional<WebAppManagement::Type> ProtoToWebAppManagement(
+    proto::WebAppManagementType type) {
+  switch (type) {
+    case proto::WEB_APP_MANAGEMENT_TYPE_UNSPECIFIED:
+      return std::nullopt;
+    case proto::WEB_APP_MANAGEMENT_TYPE_SYSTEM:
+      return WebAppManagement::Type::kSystem;
+    case proto::WEB_APP_MANAGEMENT_TYPE_KIOSK:
+      return WebAppManagement::Type::kKiosk;
+    case proto::WEB_APP_MANAGEMENT_TYPE_POLICY:
+      return WebAppManagement::Type::kPolicy;
+    case proto::WEB_APP_MANAGEMENT_TYPE_SUB_APP:
+      return WebAppManagement::Type::kSubApp;
+    case proto::WEB_APP_MANAGEMENT_TYPE_WEB_APP_STORE:
+      return WebAppManagement::Type::kWebAppStore;
+    case proto::WEB_APP_MANAGEMENT_TYPE_SYNC:
+      return WebAppManagement::Type::kSync;
+    case proto::WEB_APP_MANAGEMENT_TYPE_USER_INSTALLED:
+      return WebAppManagement::Type::kUserInstalled;
+    case proto::WEB_APP_MANAGEMENT_TYPE_DEFAULT:
+      return WebAppManagement::Type::kDefault;
+    case proto::WEB_APP_MANAGEMENT_TYPE_IWA_SHIMLESS_RMA:
+      return WebAppManagement::Type::kIwaShimlessRma;
+    case proto::WEB_APP_MANAGEMENT_TYPE_IWA_POLICY:
+      return WebAppManagement::Type::kIwaPolicy;
+    case proto::WEB_APP_MANAGEMENT_TYPE_IWA_USER_INSTALLED:
+      return WebAppManagement::Type::kIwaUserInstalled;
+    case proto::WEB_APP_MANAGEMENT_TYPE_OEM:
+      return WebAppManagement::Type::kOem;
+    case proto::WEB_APP_MANAGEMENT_TYPE_ONE_DRIVE_INTEGRATION:
+      return WebAppManagement::Type::kOneDriveIntegration;
+    case proto::WEB_APP_MANAGEMENT_TYPE_APS_DEFAULT:
+      return WebAppManagement::Type::kApsDefault;
+  }
+  return std::nullopt;
 }
 
 }  // namespace
@@ -144,7 +183,7 @@ void WebAppDatabase::Write(
 
 // static
 int WebAppDatabase::GetCurrentDatabaseVersion() {
-  return 7;
+  return 8;
 }
 
 void WebAppDatabase::SetDatabaseVersionForTesting(int version,
@@ -269,6 +308,14 @@ WebAppDatabase::MigrationResult WebAppDatabase::MigrateDatabase(
     MigrateScopeToStartUrlGetWithoutFilenameIfInvalid(state, changed_apps);
     base::UmaHistogramSparse("WebApp.Database.VersionUpgradedTo", 7);
     state.metadata.set_version(7);
+    did_change_metadata = true;
+  }
+
+  // Upgrade from version 7 to version 8.
+  if (state.metadata.version() < 8 && GetCurrentDatabaseVersion() >= 8) {
+    MigrateSourcesAndExternalConfigToManagementData(state, changed_apps);
+    base::UmaHistogramSparse("WebApp.Database.VersionUpgradedTo", 8);
+    state.metadata.set_version(8);
     did_change_metadata = true;
   }
 
@@ -746,6 +793,229 @@ void WebAppDatabase::MigrateScopeToStartUrlGetWithoutFilenameIfInvalid(
 
   base::UmaHistogramCounts1000("WebApp.Migrations.ScopeMismatchedWithStartUrl",
                                apps_migrated_count);
+}
+
+void WebAppDatabase::MigrateSourcesAndExternalConfigToManagementData(
+    ProtobufState& state,
+    std::set<webapps::AppId>& changed_apps) {
+  // Migrating from version 7 to version 8.
+  CHECK_LT(state.metadata.version(), 8);
+  int apps_migrated_count = 0;
+
+  auto record_anomaly = [&](const webapps::AppId& app_id,
+                            ManagementDataMigrationAnomaly anomaly_type,
+                            std::string_view anomaly,
+                            base::DictValue extra = base::DictValue()) {
+    base::UmaHistogramEnumeration(
+        "WebApp.Migrations.SourcesAndExternalConfigToManagementData.Anomaly",
+        anomaly_type);
+    base::DictValue entry;
+    entry.Set("migration", "SourcesAndExternalConfigToManagementData");
+    entry.Set("app_id", app_id);
+    entry.Set("anomaly", anomaly);
+    entry.Merge(std::move(extra));
+    log_->Append(std::move(entry));
+  };
+
+  for (auto& [app_id, app_proto] : state.apps) {
+    if (!app_proto.has_sources() &&
+        app_proto.management_to_external_config_info_size() == 0) {
+      continue;
+    }
+
+    // No Chrome version dual-writes `management_data` and `sources` (v7 writes
+    // only `sources`; v8 writes only `management_data`). If both are present
+    // (e.g. from an interrupted upgrade or test fixture), prefer
+    // `management_data` as the newer schema and clear the deprecated fields,
+    // matching `MigrateDisplayModeOverrideToDisplayOverrides()`.
+    if (app_proto.has_management_data()) {
+      record_anomaly(
+          app_id,
+          ManagementDataMigrationAnomaly::
+              kDeprecatedFieldsWithManagementDataPresent,
+          "Cleared deprecated fields because management_data was already "
+          "present");
+      app_proto.clear_sources();
+      app_proto.clear_management_to_external_config_info();
+      changed_apps.insert(app_id);
+      apps_migrated_count++;
+      continue;
+    }
+
+    if (!app_proto.has_sources()) {
+      record_anomaly(
+          app_id,
+          ManagementDataMigrationAnomaly::kOrphanedExternalConfigWithoutSources,
+          "Cleared orphaned management_to_external_config_info "
+          "without sources");
+      app_proto.clear_management_to_external_config_info();
+      changed_apps.insert(app_id);
+      apps_migrated_count++;
+      continue;
+    }
+
+    // Preserve pre-v8 ParseWebAppProto() rejection for unparsable config
+    // values (invalid install_urls or empty additional_policy_ids) across all
+    // entries rather than stripping them and resurrecting dormant records.
+    bool has_unparseable_config_entry = false;
+    for (const proto::ManagementToExternalConfigInfo& config_proto :
+         app_proto.management_to_external_config_info()) {
+      for (const std::string& url_str : config_proto.install_urls()) {
+        if (!GURL(url_str).is_valid()) {
+          record_anomaly(
+              app_id, ManagementDataMigrationAnomaly::kInvalidInstallUrl,
+              "Cleared deprecated fields without migrating because of invalid "
+              "install_url",
+              base::DictValue()
+                  .Set("management",
+                       static_cast<int>(config_proto.management()))
+                  .Set("install_url", url_str));
+          has_unparseable_config_entry = true;
+          break;
+        }
+      }
+      if (has_unparseable_config_entry) {
+        break;
+      }
+      for (const std::string& policy_id :
+           config_proto.additional_policy_ids()) {
+        if (policy_id.empty()) {
+          record_anomaly(
+              app_id, ManagementDataMigrationAnomaly::kEmptyAdditionalPolicyId,
+              "Cleared deprecated fields without migrating because of empty "
+              "additional_policy_id",
+              base::DictValue().Set(
+                  "management", static_cast<int>(config_proto.management())));
+          has_unparseable_config_entry = true;
+          break;
+        }
+      }
+      if (has_unparseable_config_entry) {
+        break;
+      }
+    }
+    if (has_unparseable_config_entry) {
+      // Clear deprecated fields instead of leaving the record untouched so
+      // `ParseWebAppProto()` rejects it as `kNoManagementData` rather than
+      // firing `kDeprecatedSourcesOrExternalConfigPresent` (which is reserved
+      // for migration/serialization bugs) on every future startup, matching
+      // the `!app_proto.has_sources()` branch above.
+      app_proto.clear_sources();
+      app_proto.clear_management_to_external_config_info();
+      changed_apps.insert(app_id);
+      apps_migrated_count++;
+      continue;
+    }
+
+    WebAppManagementTypes active_sources;
+    active_sources.PutOrRemove(WebAppManagement::kSystem,
+                               app_proto.sources().system());
+    active_sources.PutOrRemove(WebAppManagement::kPolicy,
+                               app_proto.sources().policy());
+    active_sources.PutOrRemove(WebAppManagement::kWebAppStore,
+                               app_proto.sources().web_app_store());
+    active_sources.PutOrRemove(WebAppManagement::kSync,
+                               app_proto.sources().sync());
+    active_sources.PutOrRemove(WebAppManagement::kUserInstalled,
+                               app_proto.sources().user_installed());
+    active_sources.PutOrRemove(WebAppManagement::kDefault,
+                               app_proto.sources().default_());
+    active_sources.PutOrRemove(WebAppManagement::kOem,
+                               app_proto.sources().oem());
+    active_sources.PutOrRemove(WebAppManagement::kSubApp,
+                               app_proto.sources().sub_app());
+    active_sources.PutOrRemove(WebAppManagement::kKiosk,
+                               app_proto.sources().kiosk());
+    active_sources.PutOrRemove(WebAppManagement::kIwaShimlessRma,
+                               app_proto.sources().iwa_shimless_rma());
+    active_sources.PutOrRemove(WebAppManagement::kIwaPolicy,
+                               app_proto.sources().iwa_policy());
+    active_sources.PutOrRemove(WebAppManagement::kIwaUserInstalled,
+                               app_proto.sources().iwa_user_installed());
+    active_sources.PutOrRemove(WebAppManagement::kOneDriveIntegration,
+                               app_proto.sources().one_drive_integration());
+    active_sources.PutOrRemove(WebAppManagement::kApsDefault,
+                               app_proto.sources().aps_default());
+
+    ManagementData management_data;
+    for (WebAppManagement::Type source : active_sources) {
+      management_data.AddSource(source);
+    }
+
+    WebAppManagementTypes seen_config_sources;
+    for (const proto::ManagementToExternalConfigInfo& config_proto :
+         app_proto.management_to_external_config_info()) {
+      std::optional<WebAppManagement::Type> type =
+          ProtoToWebAppManagement(config_proto.management());
+      if (!type.has_value()) {
+        record_anomaly(
+            app_id, ManagementDataMigrationAnomaly::kUnknownManagementType,
+            "Dropped config entry with unknown management",
+            base::DictValue().Set("management",
+                                  static_cast<int>(config_proto.management())));
+        continue;
+      }
+      if (!active_sources.Has(*type)) {
+        record_anomaly(app_id,
+                       ManagementDataMigrationAnomaly::kConfigForInactiveSource,
+                       "Dropped config entry for inactive source",
+                       base::DictValue().Set("source", base::ToString(*type)));
+        continue;
+      }
+      if (!kSourcesWithInstallUrls.Has(*type)) {
+        record_anomaly(
+            app_id, ManagementDataMigrationAnomaly::kConfigForDisallowedSource,
+            "Dropped config entry for disallowed source",
+            base::DictValue().Set("source", base::ToString(*type)));
+        continue;
+      }
+      if (seen_config_sources.Has(*type)) {
+        record_anomaly(app_id,
+                       ManagementDataMigrationAnomaly::kDuplicateConfigEntry,
+                       "Overwrote duplicate config entry",
+                       base::DictValue().Set("source", base::ToString(*type)));
+        management_data.RemoveSource(*type);
+        management_data.AddSource(*type);
+      }
+      seen_config_sources.Put(*type);
+
+      for (const std::string& url_str : config_proto.install_urls()) {
+        management_data.AddInstallUrl(*type, GURL(url_str));
+      }
+
+      if (kSourcesWithPlaceholder.Has(*type)) {
+        management_data.SetIsPlaceholder(*type, config_proto.is_placeholder());
+      } else if (config_proto.is_placeholder()) {
+        record_anomaly(app_id,
+                       ManagementDataMigrationAnomaly::kDisallowedPlaceholder,
+                       "Stripped disallowed is_placeholder",
+                       base::DictValue().Set("source", base::ToString(*type)));
+      }
+
+      if (kSourcesWithAdditionalPolicyIds.Has(*type)) {
+        for (const std::string& policy_id :
+             config_proto.additional_policy_ids()) {
+          management_data.AddAdditionalPolicyId(policy_id);
+        }
+      } else if (config_proto.additional_policy_ids_size() > 0) {
+        record_anomaly(
+            app_id,
+            ManagementDataMigrationAnomaly::kDisallowedAdditionalPolicyIds,
+            "Stripped disallowed additional_policy_ids",
+            base::DictValue().Set("source", base::ToString(*type)));
+      }
+    }
+
+    *app_proto.mutable_management_data() = management_data.ToProto();
+    app_proto.clear_sources();
+    app_proto.clear_management_to_external_config_info();
+    changed_apps.insert(app_id);
+    apps_migrated_count++;
+  }
+
+  base::UmaHistogramCounts1000(
+      "WebApp.Migrations.SourcesAndExternalConfigToManagementData",
+      apps_migrated_count);
 }
 
 void WebAppDatabase::OnDatabaseOpened(

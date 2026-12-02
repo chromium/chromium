@@ -35,8 +35,8 @@ enum class ProtoParseResult {
   kInvalidManifestId = 9,
   kNoUserDisplayModeInSync = 10,
   kMissingUserDisplayModeForCurrentPlatform = 11,
-  kNoSources = 12,
-  kNoSourcesAndNotUninstalling = 13,
+  kObsolete_NoSources = 12,
+  kObsolete_NoSourcesAndNotUninstalling = 13,
   kNoName = 14,
   kNoInstallState = 15,
   kInvalidInstallState = 16,
@@ -97,7 +97,10 @@ enum class ProtoParseResult {
   kMigratedFromManifestIdInvalid = 71,
   kAppIdMismatch = 72,
   kAppIdMismatchForSubApp = 73,
-  kMaxValue = kAppIdMismatchForSubApp,
+  kNoManagementData = 74,
+  kNoSourcesInManagementDataAndNotUninstalling = 75,
+  kDeprecatedSourcesOrExternalConfigPresent = 76,
+  kMaxValue = kDeprecatedSourcesOrExternalConfigPresent,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/webapps/enums.xml:WebAppProtoParseResult)
 

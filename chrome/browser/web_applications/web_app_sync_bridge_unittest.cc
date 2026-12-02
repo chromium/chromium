@@ -92,7 +92,7 @@ proto::WebApp CreateWebAppProtoForTesting(const std::string& name,
       WebAppSpecifics_UserDisplayMode::
           WebAppSpecifics_UserDisplayMode_STANDALONE);
   web_app.set_scope(start_url.GetWithoutFilename().spec());
-  web_app.mutable_sources()->set_user_installed(true);
+  web_app.mutable_management_data()->mutable_user_installed();
 #if BUILDFLAG(IS_CHROMEOS)
   web_app.mutable_chromeos_data();
   web_app.mutable_sync_data()->set_user_display_mode_cros(
@@ -1000,13 +1000,13 @@ TEST_F(WebAppSyncBridgeTest, InstallAppsFromSyncAndPendingInstallation) {
 TEST_F(WebAppSyncBridgeTest, CanDeleteNonUserInstallableApps) {
   proto::WebApp web_app_proto_uninstalling = CreateWebAppProtoForTesting(
       "UninstallingSystemApp", GURL("https://example.com/"));
-  web_app_proto_uninstalling.mutable_sources()->set_system(true);
+  web_app_proto_uninstalling.mutable_management_data()->mutable_system();
   web_app_proto_uninstalling.set_is_uninstalling(true);
 
   proto::WebApp web_app_proto =
       CreateWebAppProtoForTesting("System App", GURL("https://example2.com/"));
-  web_app_proto.mutable_sources()->set_system(true);
-  web_app_proto.mutable_sources()->set_user_installed(false);
+  web_app_proto.mutable_management_data()->mutable_system();
+  web_app_proto.mutable_management_data()->clear_user_installed();
 
   database_factory().WriteProtos({web_app_proto, web_app_proto_uninstalling});
   StartWebAppProvider();

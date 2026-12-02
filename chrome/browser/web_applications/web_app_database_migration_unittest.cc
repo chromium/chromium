@@ -2,15 +2,21 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "base/check_op.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_future.h"
 #include "chrome/browser/web_applications/model/display_override.h"
+#include "chrome/browser/web_applications/model/management_data.h"
 #include "chrome/browser/web_applications/proto/web_app.pb.h"
 #include "chrome/browser/web_applications/proto/web_app_database_metadata.pb.h"
 #include "chrome/browser/web_applications/test/fake_web_app_database_factory.h"
 #include "chrome/browser/web_applications/test/fake_web_app_provider.h"
 #include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
 #include "chrome/browser/web_applications/test/web_app_test.h"
+#include "chrome/browser/web_applications/web_app.h"
+#include "chrome/browser/web_applications/web_app_database.h"
+#include "chrome/browser/web_applications/web_app_database_serialization.h"
 #include "chrome/browser/web_applications/web_app_helpers.h"
 #include "chrome/browser/web_applications/web_app_proto_utils.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
@@ -74,6 +80,17 @@ void VerifyDatabaseRegistryEqualToRegistrar(FakeWebAppProvider* provider) {
       provider->registrar_unsafe().registry_for_testing();
 
   EXPECT_TRUE(IsRegistryEqual(registrar_registry, db_registry));
+}
+
+// Initializes `WebAppSyncBridge` and `WebAppDatabase` without starting
+// `WebAppPolicyManager` (whose empty policy list would uninstall `kPolicy` apps
+// before migration assertions run).
+void InitSyncBridgeOnly(FakeWebAppProvider* provider) {
+  base::test::TestFuture<WebAppDatabaseOpenResult,
+                         std::vector<std::pair<webapps::AppId, GURL>>>
+      init_future;
+  provider->sync_bridge_unsafe().Init(init_future.GetCallback());
+  CHECK_EQ(init_future.Get<0>(), WebAppDatabaseOpenResult::kSuccess);
 }
 
 using WebAppDatabaseMigrationTest = WebAppTest;
@@ -1859,6 +1876,505 @@ TEST_F(WebAppDatabaseMigrationTest,
       registrar.GetAppById(GetAppIdFromWebAppProto(app_invalid_scope));
   ASSERT_TRUE(app5);
   EXPECT_EQ(app5->scope(), GURL("https://example.com/app5/"));
+
+  VerifyDatabaseRegistryEqualToRegistrar(&fake_provider());
+}
+
+TEST_F(WebAppDatabaseMigrationTest,
+       MigrateSourcesAndExternalConfigToManagementData_AllSources) {
+  FakeWebAppDatabaseFactory* database_factory =
+      fake_provider().GetDatabaseFactory().AsFakeWebAppDatabaseFactory();
+  ASSERT_TRUE(database_factory);
+
+  // App 1: All 14 management sources active plus per-source external config.
+  proto::WebApp app_all_sources = CreateWebAppProtoForTesting(
+      "All Sources App", GURL("https://example.com/all/"));
+  auto* sources = app_all_sources.mutable_sources();
+  sources->set_system(true);
+  sources->set_policy(true);
+  sources->set_web_app_store(true);
+  sources->set_sync(true);
+  sources->set_user_installed(true);
+  sources->set_default_(true);
+  sources->set_oem(true);
+  sources->set_sub_app(true);
+  sources->set_kiosk(true);
+  sources->set_iwa_shimless_rma(true);
+  sources->set_iwa_policy(true);
+  sources->set_iwa_user_installed(true);
+  sources->set_one_drive_integration(true);
+  sources->set_aps_default(true);
+
+  auto add_config = [&](proto::WebAppManagementType type,
+                        std::optional<bool> is_placeholder,
+                        std::vector<std::string> urls,
+                        std::vector<std::string> policy_ids = {}) {
+    auto* config = app_all_sources.add_management_to_external_config_info();
+    config->set_management(type);
+    if (is_placeholder.has_value()) {
+      config->set_is_placeholder(*is_placeholder);
+    }
+    for (const auto& url : urls) {
+      config->add_install_urls(url);
+    }
+    for (const auto& policy_id : policy_ids) {
+      config->add_additional_policy_ids(policy_id);
+    }
+  };
+  add_config(proto::WEB_APP_MANAGEMENT_TYPE_SYSTEM, std::nullopt,
+             {"https://example.com/system"});
+  add_config(proto::WEB_APP_MANAGEMENT_TYPE_POLICY, true,
+             {"https://example.com/policy"});
+  add_config(proto::WEB_APP_MANAGEMENT_TYPE_KIOSK, false,
+             {"https://example.com/kiosk"});
+  add_config(proto::WEB_APP_MANAGEMENT_TYPE_WEB_APP_STORE, std::nullopt,
+             {"https://example.com/store"}, {"policy-a", "policy-b"});
+  // Legacy serialization wrote `is_placeholder: false` even for URL-only
+  // sources like `kDefault`; migrating it must not log a false anomaly.
+  add_config(proto::WEB_APP_MANAGEMENT_TYPE_DEFAULT, false,
+             {"https://example.com/default"});
+  add_config(proto::WEB_APP_MANAGEMENT_TYPE_SUB_APP, std::nullopt,
+             {"https://example.com/subapp"});
+  add_config(proto::WEB_APP_MANAGEMENT_TYPE_OEM, std::nullopt,
+             {"https://example.com/oem"});
+  add_config(proto::WEB_APP_MANAGEMENT_TYPE_ONE_DRIVE_INTEGRATION, std::nullopt,
+             {"https://example.com/onedrive"});
+  add_config(proto::WEB_APP_MANAGEMENT_TYPE_APS_DEFAULT, std::nullopt,
+             {"https://example.com/aps"});
+
+  // App 2: Source without any external config info entries.
+  proto::WebApp app_default_only = CreateWebAppProtoForTesting(
+      "Default Only App", GURL("https://example.com/default_only/"));
+  app_default_only.clear_sources();
+  app_default_only.mutable_sources()->set_default_(true);
+
+  // App 3: Already in v8 native `management_data` format with no deprecated
+  // fields (should be skipped without incrementing migration count).
+  proto::WebApp app_native_v8 = CreateWebAppProtoForTesting(
+      "Native V8 App", GURL("https://example.com/v8/"));
+  app_native_v8.clear_sources();
+  app_native_v8.mutable_management_data()->mutable_user_installed();
+
+  database_factory->WriteProtos(
+      {app_all_sources, app_default_only, app_native_v8});
+
+  proto::DatabaseMetadata metadata;
+  metadata.set_version(7);
+  database_factory->WriteMetadata(metadata);
+
+  base::HistogramTester histograms;
+  InitSyncBridgeOnly(&fake_provider());
+
+  EXPECT_THAT(histograms.GetAllSamples(
+                  "WebApp.Migrations.SourcesAndExternalConfigToManagementData"),
+              base::BucketsAre(base::Bucket(/*min=*/2, /*count=*/1)));
+  histograms.ExpectBucketCount("WebApp.Database.VersionUpgradedTo", 8, 1);
+  histograms.ExpectTotalCount(
+      "WebApp.Migrations.SourcesAndExternalConfigToManagementData.Anomaly", 0);
+
+  WebAppRegistrar& registrar = fake_provider().registrar_unsafe();
+  const WebApp* migrated_all =
+      registrar.GetAppById(GetAppIdFromWebAppProto(app_all_sources));
+  ASSERT_TRUE(migrated_all);
+  EXPECT_EQ(migrated_all->GetSources(), WebAppManagementTypes::All());
+  EXPECT_TRUE(
+      migrated_all->management_data().IsPlaceholder(WebAppManagement::kPolicy));
+  EXPECT_FALSE(
+      migrated_all->management_data().IsPlaceholder(WebAppManagement::kKiosk));
+  EXPECT_THAT(
+      migrated_all->management_data().GetInstallUrls(WebAppManagement::kPolicy),
+      testing::ElementsAre(GURL("https://example.com/policy")));
+  EXPECT_THAT(migrated_all->management_data().GetInstallUrls(
+                  WebAppManagement::kWebAppStore),
+              testing::ElementsAre(GURL("https://example.com/store")));
+  EXPECT_THAT(migrated_all->management_data().GetAdditionalPolicyIds(),
+              testing::ElementsAre("policy-a", "policy-b"));
+  EXPECT_THAT(migrated_all->management_data().GetInstallUrls(
+                  WebAppManagement::kDefault),
+              testing::ElementsAre(GURL("https://example.com/default")));
+  EXPECT_THAT(
+      migrated_all->management_data().GetInstallUrls(WebAppManagement::kSystem),
+      testing::ElementsAre(GURL("https://example.com/system")));
+  EXPECT_THAT(
+      migrated_all->management_data().GetInstallUrls(WebAppManagement::kSubApp),
+      testing::ElementsAre(GURL("https://example.com/subapp")));
+  EXPECT_THAT(
+      migrated_all->management_data().GetInstallUrls(WebAppManagement::kOem),
+      testing::ElementsAre(GURL("https://example.com/oem")));
+  EXPECT_THAT(migrated_all->management_data().GetInstallUrls(
+                  WebAppManagement::kOneDriveIntegration),
+              testing::ElementsAre(GURL("https://example.com/onedrive")));
+  EXPECT_THAT(migrated_all->management_data().GetInstallUrls(
+                  WebAppManagement::kApsDefault),
+              testing::ElementsAre(GURL("https://example.com/aps")));
+
+  const WebApp* migrated_default =
+      registrar.GetAppById(GetAppIdFromWebAppProto(app_default_only));
+  ASSERT_TRUE(migrated_default);
+  EXPECT_EQ(migrated_default->GetSources(),
+            WebAppManagementTypes{WebAppManagement::kDefault});
+
+  const WebApp* untouched_v8 =
+      registrar.GetAppById(GetAppIdFromWebAppProto(app_native_v8));
+  ASSERT_TRUE(untouched_v8);
+  EXPECT_EQ(untouched_v8->GetSources(),
+            WebAppManagementTypes{WebAppManagement::kUserInstalled});
+
+  VerifyDatabaseRegistryEqualToRegistrar(&fake_provider());
+}
+
+TEST_F(
+    WebAppDatabaseMigrationTest,
+    MigrateSourcesAndExternalConfigToManagementData_ZeroSourcesUninstalling) {
+  FakeWebAppDatabaseFactory* database_factory =
+      fake_provider().GetDatabaseFactory().AsFakeWebAppDatabaseFactory();
+  ASSERT_TRUE(database_factory);
+
+  proto::WebApp uninstalling_app =
+      CreateWebAppProtoForTesting("Uninstalling Zero Source App",
+                                  GURL("https://example.com/uninstalling/"));
+  uninstalling_app.mutable_sources()->Clear();
+  uninstalling_app.set_is_uninstalling(true);
+
+  database_factory->WriteProtos({uninstalling_app});
+
+  proto::DatabaseMetadata metadata;
+  metadata.set_version(7);
+  database_factory->WriteMetadata(metadata);
+
+  base::HistogramTester histograms;
+  InitSyncBridgeOnly(&fake_provider());
+
+  EXPECT_THAT(histograms.GetAllSamples(
+                  "WebApp.Migrations.SourcesAndExternalConfigToManagementData"),
+              base::BucketsAre(base::Bucket(/*min=*/1, /*count=*/1)));
+  histograms.ExpectUniqueSample("WebAppProto.Parse.Result",
+                                ProtoParseResult::kSuccess, 1);
+  histograms.ExpectTotalCount(
+      "WebApp.Migrations.SourcesAndExternalConfigToManagementData.Anomaly", 0);
+
+  const WebApp* app = fake_provider().registrar_unsafe().GetAppById(
+      GetAppIdFromWebAppProto(uninstalling_app));
+  ASSERT_TRUE(app);
+  EXPECT_TRUE(app->GetSources().empty());
+  EXPECT_TRUE(app->is_uninstalling());
+
+  VerifyDatabaseRegistryEqualToRegistrar(&fake_provider());
+}
+
+TEST_F(WebAppDatabaseMigrationTest,
+       MigrateSourcesAndExternalConfigToManagementData_SanitizesAnomalies) {
+  FakeWebAppDatabaseFactory* database_factory =
+      fake_provider().GetDatabaseFactory().AsFakeWebAppDatabaseFactory();
+  ASSERT_TRUE(database_factory);
+
+  // App 1: Parseable legacy app with ignored config anomalies (inactive orphan
+  // config, disallowed config types, unknown / unspecified enum values,
+  // duplicate configs with last-entry-wins, disallowed `is_placeholder=true`,
+  // and disallowed `additional_policy_ids`).
+  proto::WebApp app_anomalies = CreateWebAppProtoForTesting(
+      "Anomaly App", GURL("https://example.com/anomalies/"));
+  auto* sources = app_anomalies.mutable_sources();
+  sources->set_policy(true);
+  sources->set_default_(true);
+  sources->set_web_app_store(true);
+  sources->set_sync(true);
+  sources->set_iwa_policy(true);
+
+  // Orphan config for inactive source `kKiosk`.
+  auto* orphan_kiosk = app_anomalies.add_management_to_external_config_info();
+  orphan_kiosk->set_management(proto::WEB_APP_MANAGEMENT_TYPE_KIOSK);
+  orphan_kiosk->set_is_placeholder(true);
+  orphan_kiosk->add_install_urls("https://example.com/orphan_kiosk");
+
+  // Disallowed configs for `kSync`, `kUserInstalled`, `kIwaPolicy`.
+  auto* disallowed_sync =
+      app_anomalies.add_management_to_external_config_info();
+  disallowed_sync->set_management(proto::WEB_APP_MANAGEMENT_TYPE_SYNC);
+  disallowed_sync->add_install_urls("https://example.com/sync");
+  auto* disallowed_user =
+      app_anomalies.add_management_to_external_config_info();
+  disallowed_user->set_management(
+      proto::WEB_APP_MANAGEMENT_TYPE_USER_INSTALLED);
+  disallowed_user->add_install_urls("https://example.com/user");
+  auto* disallowed_iwa = app_anomalies.add_management_to_external_config_info();
+  disallowed_iwa->set_management(proto::WEB_APP_MANAGEMENT_TYPE_IWA_POLICY);
+  disallowed_iwa->add_install_urls("https://example.com/iwa");
+
+  // Unspecified and unknown wire enum values should be ignored without
+  // crashing. In proto2, an unrecognized wire varint (`999` on field 1) goes
+  // to `unknown_fields()`, leaving `management()` at `UNSPECIFIED` (`0`).
+  auto* unspecified_type =
+      app_anomalies.add_management_to_external_config_info();
+  unspecified_type->set_management(proto::WEB_APP_MANAGEMENT_TYPE_UNSPECIFIED);
+  auto* unknown_type = app_anomalies.add_management_to_external_config_info();
+  ASSERT_TRUE(unknown_type->ParseFromString(std::string("\x08\xe7\x07", 3)));
+
+  // Duplicate `kPolicy` entries: second entry must win.
+  auto* policy_first = app_anomalies.add_management_to_external_config_info();
+  policy_first->set_management(proto::WEB_APP_MANAGEMENT_TYPE_POLICY);
+  policy_first->set_is_placeholder(true);
+  policy_first->add_install_urls("https://example.com/policy_stale");
+
+  auto* policy_second = app_anomalies.add_management_to_external_config_info();
+  policy_second->set_management(proto::WEB_APP_MANAGEMENT_TYPE_POLICY);
+  policy_second->set_is_placeholder(false);
+  policy_second->add_install_urls("https://example.com/policy_latest");
+  policy_second->add_additional_policy_ids("disallowed-policy-id");
+
+  // Disallowed `is_placeholder=true` on `kDefault`.
+  auto* default_config = app_anomalies.add_management_to_external_config_info();
+  default_config->set_management(proto::WEB_APP_MANAGEMENT_TYPE_DEFAULT);
+  default_config->set_is_placeholder(true);
+  default_config->add_install_urls("https://example.com/default");
+
+  // Valid config on `kWebAppStore` for App 1.
+  auto* store_config = app_anomalies.add_management_to_external_config_info();
+  store_config->set_management(proto::WEB_APP_MANAGEMENT_TYPE_WEB_APP_STORE);
+  store_config->add_install_urls("https://example.com/store_valid");
+  store_config->add_additional_policy_ids("valid-policy-id");
+
+  // App 2: Pre-existing `management_data` alongside deprecated `sources`.
+  proto::WebApp app_both_fields = CreateWebAppProtoForTesting(
+      "Both Fields App", GURL("https://example.com/both/"));
+  app_both_fields.mutable_management_data()->mutable_user_installed();
+  app_both_fields.add_management_to_external_config_info()->set_management(
+      proto::WEB_APP_MANAGEMENT_TYPE_POLICY);
+
+  // App 3: Missing `sources` and `management_data`, only orphaned
+  // `management_to_external_config_info` (deprecated field cleared -> fails
+  // `kNoManagementData` parse cleanly rather than triggering crash or `kDep*`).
+  proto::WebApp app_orphan_only = CreateWebAppProtoForTesting(
+      "Orphan Only App", GURL("https://example.com/orphan_only/"));
+  app_orphan_only.clear_sources();
+  app_orphan_only.add_management_to_external_config_info()->set_management(
+      proto::WEB_APP_MANAGEMENT_TYPE_POLICY);
+
+  // App 4: Active external source (`kPolicy`) whose only anomaly is an invalid
+  // `install_url` (must preserve v7 rejection rather than turning into a
+  // zero-URL `kPolicy` source).
+  proto::WebApp app_invalid_url = CreateWebAppProtoForTesting(
+      "Invalid Url App", GURL("https://example.com/invalid_url/"));
+  app_invalid_url.clear_sources();
+  app_invalid_url.mutable_sources()->set_policy(true);
+  auto* invalid_policy_config =
+      app_invalid_url.add_management_to_external_config_info();
+  invalid_policy_config->set_management(proto::WEB_APP_MANAGEMENT_TYPE_POLICY);
+  invalid_policy_config->add_install_urls("not-a-valid-url");
+
+  // App 5: Active `kWebAppStore` with a valid `install_url` and an empty
+  // `additional_policy_id` (must also preserve v7 rejection).
+  proto::WebApp app_empty_policy_id = CreateWebAppProtoForTesting(
+      "Empty Policy Id App", GURL("https://example.com/empty_policy_id/"));
+  app_empty_policy_id.clear_sources();
+  app_empty_policy_id.mutable_sources()->set_web_app_store(true);
+  auto* empty_policy_store_config =
+      app_empty_policy_id.add_management_to_external_config_info();
+  empty_policy_store_config->set_management(
+      proto::WEB_APP_MANAGEMENT_TYPE_WEB_APP_STORE);
+  empty_policy_store_config->add_install_urls("https://example.com/store");
+  empty_policy_store_config->add_additional_policy_ids("");
+
+  database_factory->WriteProtos({app_anomalies, app_both_fields,
+                                 app_orphan_only, app_invalid_url,
+                                 app_empty_policy_id});
+
+  proto::DatabaseMetadata metadata;
+  metadata.set_version(7);
+  database_factory->WriteMetadata(metadata);
+
+  base::HistogramTester histograms;
+  InitSyncBridgeOnly(&fake_provider());
+
+  EXPECT_THAT(histograms.GetAllSamples(
+                  "WebApp.Migrations.SourcesAndExternalConfigToManagementData"),
+              base::BucketsAre(base::Bucket(/*min=*/5, /*count=*/1)));
+  histograms.ExpectBucketCount("WebAppProto.Parse.Result",
+                               ProtoParseResult::kNoManagementData, 3);
+
+  EXPECT_THAT(
+      histograms.GetAllSamples(
+          "WebApp.Migrations.SourcesAndExternalConfigToManagementData.Anomaly"),
+      base::BucketsAre(
+          base::Bucket(ManagementDataMigrationAnomaly::
+                           kDeprecatedFieldsWithManagementDataPresent,
+                       1),
+          base::Bucket(ManagementDataMigrationAnomaly::
+                           kOrphanedExternalConfigWithoutSources,
+                       1),
+          base::Bucket(ManagementDataMigrationAnomaly::kUnknownManagementType,
+                       2),
+          base::Bucket(ManagementDataMigrationAnomaly::kConfigForInactiveSource,
+                       1),
+          base::Bucket(
+              ManagementDataMigrationAnomaly::kConfigForDisallowedSource, 3),
+          base::Bucket(ManagementDataMigrationAnomaly::kDuplicateConfigEntry,
+                       1),
+          base::Bucket(ManagementDataMigrationAnomaly::kInvalidInstallUrl, 1),
+          base::Bucket(ManagementDataMigrationAnomaly::kDisallowedPlaceholder,
+                       1),
+          base::Bucket(ManagementDataMigrationAnomaly::kEmptyAdditionalPolicyId,
+                       1),
+          base::Bucket(
+              ManagementDataMigrationAnomaly::kDisallowedAdditionalPolicyIds,
+              1)));
+
+  WebAppRegistrar& registrar = fake_provider().registrar_unsafe();
+  const WebApp* migrated_anomalies =
+      registrar.GetAppById(GetAppIdFromWebAppProto(app_anomalies));
+  ASSERT_TRUE(migrated_anomalies);
+  EXPECT_EQ(
+      migrated_anomalies->GetSources(),
+      (WebAppManagementTypes{
+          WebAppManagement::kPolicy, WebAppManagement::kDefault,
+          WebAppManagement::kWebAppStore, WebAppManagement::kSync,
+          WebAppManagement::kUserInstalled, WebAppManagement::kIwaPolicy}));
+  EXPECT_FALSE(migrated_anomalies->management_data().IsPlaceholder(
+      WebAppManagement::kPolicy));
+  EXPECT_THAT(migrated_anomalies->management_data().GetInstallUrls(
+                  WebAppManagement::kPolicy),
+              testing::ElementsAre(GURL("https://example.com/policy_latest")));
+  EXPECT_THAT(migrated_anomalies->management_data().GetInstallUrls(
+                  WebAppManagement::kDefault),
+              testing::ElementsAre(GURL("https://example.com/default")));
+  EXPECT_THAT(migrated_anomalies->management_data().GetInstallUrls(
+                  WebAppManagement::kWebAppStore),
+              testing::ElementsAre(GURL("https://example.com/store_valid")));
+  EXPECT_THAT(migrated_anomalies->management_data().GetAdditionalPolicyIds(),
+              testing::ElementsAre("valid-policy-id"));
+
+  const WebApp* migrated_both =
+      registrar.GetAppById(GetAppIdFromWebAppProto(app_both_fields));
+  ASSERT_TRUE(migrated_both);
+  EXPECT_EQ(migrated_both->GetSources(),
+            WebAppManagementTypes{WebAppManagement::kUserInstalled});
+
+  EXPECT_FALSE(registrar.GetAppById(GetAppIdFromWebAppProto(app_orphan_only)));
+  EXPECT_FALSE(registrar.GetAppById(GetAppIdFromWebAppProto(app_invalid_url)));
+  EXPECT_FALSE(
+      registrar.GetAppById(GetAppIdFromWebAppProto(app_empty_policy_id)));
+
+  VerifyDatabaseRegistryEqualToRegistrar(&fake_provider());
+}
+
+TEST_F(
+    WebAppDatabaseMigrationTest,
+    MigrateSourcesAndExternalConfigToManagementData_UnparsableInactiveOrDisallowedConfig) {
+  FakeWebAppDatabaseFactory* database_factory =
+      fake_provider().GetDatabaseFactory().AsFakeWebAppDatabaseFactory();
+  ASSERT_TRUE(database_factory);
+
+  // 1. Active `kPolicy` source plus an inactive `kKiosk` entry with an invalid
+  // `install_url`.
+  proto::WebApp app_inactive_kiosk_invalid_url = CreateWebAppProtoForTesting(
+      "Inactive Kiosk Invalid Url App",
+      GURL("https://example.com/inactive_kiosk_invalid_url/"));
+  app_inactive_kiosk_invalid_url.clear_sources();
+  app_inactive_kiosk_invalid_url.mutable_sources()->set_policy(true);
+  auto* active_policy_config =
+      app_inactive_kiosk_invalid_url.add_management_to_external_config_info();
+  active_policy_config->set_management(proto::WEB_APP_MANAGEMENT_TYPE_POLICY);
+  active_policy_config->add_install_urls("https://example.com/policy");
+  auto* inactive_kiosk_config =
+      app_inactive_kiosk_invalid_url.add_management_to_external_config_info();
+  inactive_kiosk_config->set_management(proto::WEB_APP_MANAGEMENT_TYPE_KIOSK);
+  inactive_kiosk_config->add_install_urls("not-a-valid-url");
+
+  // 2. Active `kPolicy` entry carrying an empty `additional_policy_id`
+  // (disallowed field on `kPolicy`).
+  proto::WebApp app_policy_empty_policy_id = CreateWebAppProtoForTesting(
+      "Policy Empty Policy Id App",
+      GURL("https://example.com/policy_empty_policy_id/"));
+  app_policy_empty_policy_id.clear_sources();
+  app_policy_empty_policy_id.mutable_sources()->set_policy(true);
+  auto* policy_empty_id_config =
+      app_policy_empty_policy_id.add_management_to_external_config_info();
+  policy_empty_id_config->set_management(proto::WEB_APP_MANAGEMENT_TYPE_POLICY);
+  policy_empty_id_config->add_install_urls("https://example.com/policy2");
+  policy_empty_id_config->add_additional_policy_ids("");
+
+  // 3. `WEB_APP_MANAGEMENT_TYPE_UNSPECIFIED` entry with an invalid
+  // `install_url`.
+  proto::WebApp app_unspecified_invalid_url = CreateWebAppProtoForTesting(
+      "Unspecified Invalid Url App",
+      GURL("https://example.com/unspecified_invalid_url/"));
+  auto* unspecified_invalid_config =
+      app_unspecified_invalid_url.add_management_to_external_config_info();
+  unspecified_invalid_config->set_management(
+      proto::WEB_APP_MANAGEMENT_TYPE_UNSPECIFIED);
+  unspecified_invalid_config->add_install_urls("not-a-valid-url");
+
+  database_factory->WriteProtos({app_inactive_kiosk_invalid_url,
+                                 app_policy_empty_policy_id,
+                                 app_unspecified_invalid_url});
+
+  proto::DatabaseMetadata metadata;
+  metadata.set_version(7);
+  database_factory->WriteMetadata(metadata);
+
+  base::HistogramTester histograms;
+  InitSyncBridgeOnly(&fake_provider());
+
+  EXPECT_THAT(histograms.GetAllSamples(
+                  "WebApp.Migrations.SourcesAndExternalConfigToManagementData"),
+              base::BucketsAre(base::Bucket(/*min=*/3, /*count=*/1)));
+  histograms.ExpectBucketCount("WebAppProto.Parse.Result",
+                               ProtoParseResult::kNoManagementData, 3);
+  EXPECT_THAT(
+      histograms.GetAllSamples(
+          "WebApp.Migrations.SourcesAndExternalConfigToManagementData.Anomaly"),
+      base::BucketsAre(
+          base::Bucket(ManagementDataMigrationAnomaly::kInvalidInstallUrl, 2),
+          base::Bucket(ManagementDataMigrationAnomaly::kEmptyAdditionalPolicyId,
+                       1)));
+
+  WebAppRegistrar& registrar = fake_provider().registrar_unsafe();
+  EXPECT_FALSE(registrar.GetAppById(
+      GetAppIdFromWebAppProto(app_inactive_kiosk_invalid_url)));
+  EXPECT_FALSE(registrar.GetAppById(
+      GetAppIdFromWebAppProto(app_policy_empty_policy_id)));
+  EXPECT_FALSE(registrar.GetAppById(
+      GetAppIdFromWebAppProto(app_unspecified_invalid_url)));
+
+  VerifyDatabaseRegistryEqualToRegistrar(&fake_provider());
+}
+
+TEST_F(WebAppDatabaseMigrationTest,
+       MigrateSourcesAndExternalConfigToManagementData_IdempotentAtV8) {
+  FakeWebAppDatabaseFactory* database_factory =
+      fake_provider().GetDatabaseFactory().AsFakeWebAppDatabaseFactory();
+  ASSERT_TRUE(database_factory);
+
+  proto::WebApp native_app = CreateWebAppProtoForTesting(
+      "Already V8 App", GURL("https://example.com/already_v8/"));
+  native_app.clear_sources();
+  auto* policy_config = native_app.mutable_management_data()->mutable_policy();
+  policy_config->set_is_placeholder(true);
+  policy_config->add_install_urls("https://example.com/policy");
+
+  database_factory->WriteProtos({native_app});
+
+  proto::DatabaseMetadata metadata;
+  metadata.set_version(8);
+  database_factory->WriteMetadata(metadata);
+
+  base::HistogramTester histograms;
+  InitSyncBridgeOnly(&fake_provider());
+
+  histograms.ExpectTotalCount(
+      "WebApp.Migrations.SourcesAndExternalConfigToManagementData", 0);
+  histograms.ExpectTotalCount(
+      "WebApp.Migrations.SourcesAndExternalConfigToManagementData.Anomaly", 0);
+  histograms.ExpectBucketCount("WebApp.Database.VersionUpgradedTo", 8, 0);
+
+  const WebApp* app = fake_provider().registrar_unsafe().GetAppById(
+      GetAppIdFromWebAppProto(native_app));
+  ASSERT_TRUE(app);
+  EXPECT_EQ(app->GetSources(),
+            WebAppManagementTypes{WebAppManagement::kPolicy});
+  EXPECT_TRUE(app->management_data().IsPlaceholder(WebAppManagement::kPolicy));
+  EXPECT_THAT(app->management_data().GetInstallUrls(WebAppManagement::kPolicy),
+              testing::ElementsAre(GURL("https://example.com/policy")));
 
   VerifyDatabaseRegistryEqualToRegistrar(&fake_provider());
 }

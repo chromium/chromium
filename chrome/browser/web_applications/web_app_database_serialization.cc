@@ -21,7 +21,6 @@
 #include "base/containers/span.h"
 #include "base/logging.h"
 #include "base/metrics/histogram_functions.h"
-#include "base/notreached.h"
 #include "base/pickle.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
@@ -209,77 +208,6 @@ proto::WebAppFileHandler::LaunchType LaunchTypeToProto(
       return proto::WebAppFileHandler::LAUNCH_TYPE_SINGLE_CLIENT;
     case apps::FileHandler::LaunchType::kMultipleClients:
       return proto::WebAppFileHandler::LAUNCH_TYPE_MULTIPLE_CLIENTS;
-  }
-}
-
-std::optional<WebAppManagement::Type> ProtoToWebAppManagement(
-    proto::WebAppManagementType type) {
-  switch (type) {
-    case proto::WEB_APP_MANAGEMENT_TYPE_UNSPECIFIED:
-      return std::nullopt;
-    case proto::WEB_APP_MANAGEMENT_TYPE_SYSTEM:
-      return WebAppManagement::Type::kSystem;
-    case proto::WEB_APP_MANAGEMENT_TYPE_KIOSK:
-      return WebAppManagement::Type::kKiosk;
-    case proto::WEB_APP_MANAGEMENT_TYPE_POLICY:
-      return WebAppManagement::Type::kPolicy;
-    case proto::WEB_APP_MANAGEMENT_TYPE_SUB_APP:
-      return WebAppManagement::Type::kSubApp;
-    case proto::WEB_APP_MANAGEMENT_TYPE_WEB_APP_STORE:
-      return WebAppManagement::Type::kWebAppStore;
-    case proto::WEB_APP_MANAGEMENT_TYPE_SYNC:
-      return WebAppManagement::Type::kSync;
-    case proto::WEB_APP_MANAGEMENT_TYPE_USER_INSTALLED:
-      return WebAppManagement::Type::kUserInstalled;
-    case proto::WEB_APP_MANAGEMENT_TYPE_DEFAULT:
-      return WebAppManagement::Type::kDefault;
-    case proto::WEB_APP_MANAGEMENT_TYPE_IWA_SHIMLESS_RMA:
-      return WebAppManagement::Type::kIwaShimlessRma;
-    case proto::WEB_APP_MANAGEMENT_TYPE_IWA_POLICY:
-      return WebAppManagement::Type::kIwaPolicy;
-    case proto::WEB_APP_MANAGEMENT_TYPE_IWA_USER_INSTALLED:
-      return WebAppManagement::Type::kIwaUserInstalled;
-    case proto::WEB_APP_MANAGEMENT_TYPE_OEM:
-      return WebAppManagement::Type::kOem;
-    case proto::WEB_APP_MANAGEMENT_TYPE_ONE_DRIVE_INTEGRATION:
-      return WebAppManagement::Type::kOneDriveIntegration;
-    case proto::WEB_APP_MANAGEMENT_TYPE_APS_DEFAULT:
-      return WebAppManagement::Type::kApsDefault;
-  }
-  return std::nullopt;
-}
-
-proto::WebAppManagementType WebAppManagementToProto(
-    WebAppManagement::Type type) {
-  switch (type) {
-    case WebAppManagement::Type::kSystem:
-      return proto::WEB_APP_MANAGEMENT_TYPE_SYSTEM;
-    case WebAppManagement::Type::kKiosk:
-      return proto::WEB_APP_MANAGEMENT_TYPE_KIOSK;
-    case WebAppManagement::Type::kPolicy:
-      return proto::WEB_APP_MANAGEMENT_TYPE_POLICY;
-    case WebAppManagement::Type::kSubApp:
-      return proto::WEB_APP_MANAGEMENT_TYPE_SUB_APP;
-    case WebAppManagement::Type::kWebAppStore:
-      return proto::WEB_APP_MANAGEMENT_TYPE_WEB_APP_STORE;
-    case WebAppManagement::Type::kSync:
-      return proto::WEB_APP_MANAGEMENT_TYPE_SYNC;
-    case WebAppManagement::Type::kUserInstalled:
-      return proto::WEB_APP_MANAGEMENT_TYPE_USER_INSTALLED;
-    case WebAppManagement::Type::kDefault:
-      return proto::WEB_APP_MANAGEMENT_TYPE_DEFAULT;
-    case WebAppManagement::Type::kIwaShimlessRma:
-      return proto::WEB_APP_MANAGEMENT_TYPE_IWA_SHIMLESS_RMA;
-    case WebAppManagement::Type::kIwaPolicy:
-      return proto::WEB_APP_MANAGEMENT_TYPE_IWA_POLICY;
-    case WebAppManagement::Type::kIwaUserInstalled:
-      return proto::WEB_APP_MANAGEMENT_TYPE_IWA_USER_INSTALLED;
-    case WebAppManagement::Type::kOem:
-      return proto::WEB_APP_MANAGEMENT_TYPE_OEM;
-    case WebAppManagement::Type::kOneDriveIntegration:
-      return proto::WEB_APP_MANAGEMENT_TYPE_ONE_DRIVE_INTEGRATION;
-    case WebAppManagement::Type::kApsDefault:
-      return proto::WEB_APP_MANAGEMENT_TYPE_APS_DEFAULT;
   }
 }
 
@@ -532,44 +460,45 @@ std::unique_ptr<WebApp> ParseWebAppProto(
   }
 
   // Required fields:
-  if (!proto.has_sources()) {
-    DLOG(ERROR) << "WebApp proto parse error: no sources field";
-    RecordProtoParseResult(ProtoParseResult::kNoSources);
+  if (proto.has_sources() ||
+      proto.management_to_external_config_info_size() > 0) {
+    RecordProtoParseResult(
+        ProtoParseResult::kDeprecatedSourcesOrExternalConfigPresent);
+    DLOG(ERROR) << "WebApp proto parse error: deprecated sources or "
+                   "management_to_external_config_info field present";
     return nullptr;
   }
 
-  WebAppManagementTypes sources;
-  sources.PutOrRemove(WebAppManagement::kSystem, proto.sources().system());
-  sources.PutOrRemove(WebAppManagement::kPolicy, proto.sources().policy());
-  sources.PutOrRemove(WebAppManagement::kWebAppStore,
-                      proto.sources().web_app_store());
-  sources.PutOrRemove(WebAppManagement::kSync, proto.sources().sync());
-  sources.PutOrRemove(WebAppManagement::kUserInstalled,
-                      proto.sources().user_installed());
-  sources.PutOrRemove(WebAppManagement::kDefault, proto.sources().default_());
-  sources.PutOrRemove(WebAppManagement::kOem, proto.sources().oem());
-  sources.PutOrRemove(WebAppManagement::kSubApp, proto.sources().sub_app());
-  sources.PutOrRemove(WebAppManagement::kKiosk, proto.sources().kiosk());
-  sources.PutOrRemove(WebAppManagement::kIwaShimlessRma,
-                      proto.sources().iwa_shimless_rma());
-  sources.PutOrRemove(WebAppManagement::kIwaPolicy,
-                      proto.sources().iwa_policy());
-  sources.PutOrRemove(WebAppManagement::kIwaUserInstalled,
-                      proto.sources().iwa_user_installed());
-  sources.PutOrRemove(WebAppManagement::kOneDriveIntegration,
-                      proto.sources().one_drive_integration());
-  sources.PutOrRemove(WebAppManagement::kApsDefault,
-                      proto.sources().aps_default());
-
-  if (sources.empty() && !proto.is_uninstalling()) {
-    RecordProtoParseResult(ProtoParseResult::kNoSourcesAndNotUninstalling);
-    DLOG(ERROR) << "WebApp proto parse error: no source in sources field, "
-                   "and is_uninstalling isn't true.";
+  if (!proto.has_management_data()) {
+    RecordProtoParseResult(ProtoParseResult::kNoManagementData);
+    DLOG(ERROR) << "WebApp proto parse error: no management_data field";
     return nullptr;
   }
-  for (WebAppManagement::Type source : sources) {
-    web_app->AddSource(source);
+
+  base::expected<ManagementData, ManagementData::ParseError> management_data =
+      ManagementData::Parse(proto.management_data());
+  if (!management_data.has_value()) {
+    switch (management_data.error()) {
+      case ManagementData::ParseError::kInvalidInstallUrl:
+        RecordProtoParseResult(ProtoParseResult::kInvalidInstallUrl);
+        DLOG(ERROR) << "WebApp proto management_data install_url parse error";
+        return nullptr;
+      case ManagementData::ParseError::kEmptyPolicyId:
+        RecordProtoParseResult(ProtoParseResult::kEmptyPolicyId);
+        DLOG(ERROR) << "WebApp proto management_data empty policy_id";
+        return nullptr;
+    }
   }
+
+  if (!management_data->HasAnySources() && !proto.is_uninstalling()) {
+    RecordProtoParseResult(
+        ProtoParseResult::kNoSourcesInManagementDataAndNotUninstalling);
+    DLOG(ERROR) << "WebApp proto parse error: no source in "
+                   "management_data field, and is_uninstalling isn't "
+                   "true.";
+    return nullptr;
+  }
+  web_app->SetManagementData(*std::move(management_data));
 
   if (!proto.has_name()) {
     RecordProtoParseResult(ProtoParseResult::kNoName);
@@ -1143,55 +1072,6 @@ std::unique_ptr<WebApp> ParseWebAppProto(
     web_app->SetLaunchHandler(ProtoToLaunchHandler(proto.launch_handler()));
   }
 
-  ManagementData management_data = web_app->management_data();
-  for (const auto& management_proto :
-       proto.management_to_external_config_info()) {
-    std::vector<GURL> install_urls;
-    for (const auto& install_url_proto : management_proto.install_urls()) {
-      GURL install_url(install_url_proto);
-      if (install_url.is_empty() || !install_url.is_valid()) {
-        RecordProtoParseResult(ProtoParseResult::kInvalidInstallUrl);
-        DLOG(ERROR) << "WebApp proto install_url parse error: "
-                    << install_url.possibly_invalid_spec();
-        return nullptr;
-      }
-      install_urls.push_back(std::move(install_url));
-    }
-    std::vector<std::string> additional_policy_ids;
-    for (const auto& policy_id : management_proto.additional_policy_ids()) {
-      if (policy_id.empty()) {
-        RecordProtoParseResult(ProtoParseResult::kEmptyPolicyId);
-        DLOG(ERROR) << "WebApp proto empty policy_id";
-        return nullptr;
-      }
-      additional_policy_ids.push_back(policy_id);
-    }
-
-    std::optional<WebAppManagement::Type> type =
-        ProtoToWebAppManagement(management_proto.management());
-    if (!type.has_value() || !sources.Has(*type) ||
-        !kSourcesWithInstallUrls.Has(*type)) {
-      continue;
-    }
-
-    // Last entry wins if duplicate management entries exist in the proto.
-    management_data.RemoveSource(*type);
-    management_data.AddSource(*type);
-    for (GURL& install_url : install_urls) {
-      management_data.AddInstallUrl(*type, std::move(install_url));
-    }
-    if (kSourcesWithPlaceholder.Has(*type)) {
-      management_data.SetIsPlaceholder(*type,
-                                       management_proto.is_placeholder());
-    }
-    if (kSourcesWithAdditionalPolicyIds.Has(*type)) {
-      for (std::string& policy_id : additional_policy_ids) {
-        management_data.AddAdditionalPolicyId(std::move(policy_id));
-      }
-    }
-  }
-  web_app->SetManagementData(std::move(management_data));
-
   if (proto.has_tab_strip()) {
     web_app->SetTabStrip(ProtoToTabStrip(proto.tab_strip()));
   }
@@ -1578,33 +1458,7 @@ std::unique_ptr<proto::WebApp> WebAppToProto(const WebApp& web_app) {
 
   CHECK(web_app.HasAnySources() || web_app.is_uninstalling(),
         base::NotFatalUntil::M162);
-  const WebAppManagementTypes sources = web_app.GetSources();
-  local_data->mutable_sources()->set_system(
-      sources.Has(WebAppManagement::kSystem));
-  local_data->mutable_sources()->set_policy(
-      sources.Has(WebAppManagement::kPolicy));
-  local_data->mutable_sources()->set_web_app_store(
-      sources.Has(WebAppManagement::kWebAppStore));
-  local_data->mutable_sources()->set_sync(sources.Has(WebAppManagement::kSync));
-  local_data->mutable_sources()->set_user_installed(
-      sources.Has(WebAppManagement::kUserInstalled));
-  local_data->mutable_sources()->set_default_(
-      sources.Has(WebAppManagement::kDefault));
-  local_data->mutable_sources()->set_sub_app(
-      sources.Has(WebAppManagement::kSubApp));
-  local_data->mutable_sources()->set_kiosk(
-      sources.Has(WebAppManagement::kKiosk));
-  local_data->mutable_sources()->set_iwa_shimless_rma(
-      sources.Has(WebAppManagement::kIwaShimlessRma));
-  local_data->mutable_sources()->set_iwa_policy(
-      sources.Has(WebAppManagement::kIwaPolicy));
-  local_data->mutable_sources()->set_iwa_user_installed(
-      sources.Has(WebAppManagement::kIwaUserInstalled));
-  local_data->mutable_sources()->set_oem(sources.Has(WebAppManagement::kOem));
-  local_data->mutable_sources()->set_one_drive_integration(
-      sources.Has(WebAppManagement::kOneDriveIntegration));
-  local_data->mutable_sources()->set_aps_default(
-      sources.Has(WebAppManagement::kApsDefault));
+  *local_data->mutable_management_data() = web_app.management_data().ToProto();
 
   local_data->set_install_state(web_app.install_state());
 
@@ -1889,28 +1743,6 @@ std::unique_ptr<proto::WebApp> WebAppToProto(const WebApp& web_app) {
 
   if (web_app.parent_app_id_) {
     local_data->set_parent_app_id(*web_app.parent_app_id_);
-  }
-
-  for (WebAppManagement::Type source : web_app.GetSources()) {
-    if (!kSourcesWithInstallUrls.Has(source)) {
-      continue;
-    }
-    proto::ManagementToExternalConfigInfo* management_config_proto =
-        local_data->add_management_to_external_config_info();
-    management_config_proto->set_management(WebAppManagementToProto(source));
-    management_config_proto->set_is_placeholder(
-        web_app.management_data().IsPlaceholder(source));
-    for (const GURL& url : web_app.management_data().GetInstallUrls(source)) {
-      CHECK(url.is_valid(), base::NotFatalUntil::M162);
-      management_config_proto->add_install_urls(url.spec());
-    }
-    if (kSourcesWithAdditionalPolicyIds.Has(source)) {
-      for (const std::string& policy_id :
-           web_app.management_data().GetAdditionalPolicyIds()) {
-        CHECK(!policy_id.empty(), base::NotFatalUntil::M162);
-        management_config_proto->add_additional_policy_ids(policy_id);
-      }
-    }
   }
 
   if (web_app.tab_strip()) {

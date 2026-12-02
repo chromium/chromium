@@ -49,6 +49,26 @@ enum class WebAppDatabaseOpenResult {
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/webapps/enums.xml:WebAppDatabaseOpenResult)
 
+// Anomalies encountered during the v7-to-v8 database migration into
+// `ManagementData`. These values are persisted to logs. Entries should not be
+// renumbered and numeric values should never be reused.
+//
+// LINT.IfChange(ManagementDataMigrationAnomaly)
+enum class ManagementDataMigrationAnomaly {
+  kDeprecatedFieldsWithManagementDataPresent = 0,
+  kOrphanedExternalConfigWithoutSources = 1,
+  kUnknownManagementType = 2,
+  kConfigForInactiveSource = 3,
+  kConfigForDisallowedSource = 4,
+  kDuplicateConfigEntry = 5,
+  kInvalidInstallUrl = 6,
+  kDisallowedPlaceholder = 7,
+  kEmptyAdditionalPolicyId = 8,
+  kDisallowedAdditionalPolicyIds = 9,
+  kMaxValue = kDisallowedAdditionalPolicyIds,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/webapps/enums.xml:WebAppManagementDataMigrationAnomaly)
+
 namespace proto {
 class WebApp;
 }  // namespace proto
@@ -95,6 +115,15 @@ class WebAppDatabase {
   // - Version 3 migrates deprecated launch handler fields to client_mode,
   //   removes query/ref from scope, and ensures relative_manifest_id exists
   //   without fragments.
+  // - Version 4 initializes `pending_update_info.was_ignored` to `false` if
+  //   unset.
+  // - Version 5 clears corrupted icon metadata in `pending_update_info`.
+  // - Version 6 migrates deprecated `display_mode_override` to
+  //   `display_overrides`.
+  // - Version 7 updates `scope` to `start_url.GetWithoutFilename()` if
+  //   `start_url` is not in scope.
+  // - Version 8 migrates `sources` and `management_to_external_config_info`
+  //   into per-source `management_data`.
   static int GetCurrentDatabaseVersion();
 
   void SetDatabaseVersionForTesting(int version, base::OnceClosure callback);
@@ -185,6 +214,14 @@ class WebAppDatabase {
   // Migration: If start_url is not in scope, sets scope to
   // start_url.GetWithoutFilename().
   void MigrateScopeToStartUrlGetWithoutFilenameIfInvalid(
+      ProtobufState& state,
+      std::set<webapps::AppId>& changed_apps);
+
+  // Migrates deprecated `sources` and `management_to_external_config_info`
+  // fields into per-source `management_data`, stripping ignored legacy config
+  // anomalies, preserving rejection of unparsable records, and recording
+  // anomalies to UMA and `log_`.
+  void MigrateSourcesAndExternalConfigToManagementData(
       ProtobufState& state,
       std::set<webapps::AppId>& changed_apps);
 
