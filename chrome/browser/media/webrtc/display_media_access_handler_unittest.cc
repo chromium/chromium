@@ -29,12 +29,20 @@
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/desktop_media_id.h"
 #include "content/public/browser/media_stream_request.h"
+#include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_ui.h"
+#include "content/public/browser/web_ui_controller.h"
+#include "content/public/browser/webui_config.h"
+#include "content/public/common/bindings_policy.h"
 #include "content/public/common/content_features.h"
+#include "content/public/common/url_constants.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/navigation_simulator.h"
+#include "content/public/test/scoped_web_ui_controller_factory_registration.h"
 #include "content/public/test/test_renderer_host.h"
 #include "media/audio/audio_features.h"
 #include "net/base/net_errors.h"
@@ -43,6 +51,7 @@
 #include "third_party/blink/public/common/mediastream/media_stream_request.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
 #include "ui/base/page_transition_types.h"
+#include "ui/webui/webui_allowlist.h"
 #include "url/origin.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -182,6 +191,27 @@ class DisplayMediaAccessHandlerTest : public WebAppTest {
         web_contents(), request,
         MakeCallback(wait_loop, request_result, devices_result),
         nullptr /* extension */);
+  }
+
+  blink::mojom::MediaStreamRequestResult RunSystemAudioOnlyRequest(
+      content::RenderFrameHost* rfh,
+      blink::mojom::StreamDevices& devices) {
+    content::MediaStreamRequest request(
+        rfh->GetProcess()->GetDeprecatedID(), rfh->GetRoutingID(), 0,
+        rfh->GetLastCommittedOrigin(), false, blink::MEDIA_GENERATE_STREAM,
+        /*requested_audio_device_ids=*/{}, /*requested_video_device_ids=*/{},
+        blink::mojom::MediaStreamType::DISPLAY_AUDIO_CAPTURE,
+        blink::mojom::MediaStreamType::NO_SERVICE,
+        /*disable_local_echo=*/false,
+        /*request_pan_tilt_zoom_permission=*/false,
+        /*captured_surface_control_active=*/false);
+
+    base::RunLoop wait_loop;
+    blink::mojom::MediaStreamRequestResult result =
+        blink::mojom::MediaStreamRequestResult::kMaxValue;
+    HandleRequest(request, &wait_loop, &result, devices);
+    wait_loop.Run();
+    return result;
   }
 
   void SetTestFlags(
@@ -1827,6 +1857,132 @@ TEST_F(DisplayMediaAccessHandlerTest, WindowWithAudioDefaultsToSystemAudio) {
   EXPECT_EQ("loopback", devices.audio_device->id);
   EXPECT_EQ("System Audio", devices.audio_device->name);
 }
+
+#if !BUILDFLAG(IS_ANDROID)
+namespace {
+
+class TestMojoWebUIController : public content::WebUIController {
+ public:
+  explicit TestMojoWebUIController(content::WebUI* web_ui)
+      : content::WebUIController(web_ui) {
+    web_ui->SetBindings(
+        content::BindingsPolicySet({content::BindingsPolicyValue::kMojoWebUi}));
+  }
+};
+
+}  // namespace
+
+TEST_F(DisplayMediaAccessHandlerTest,
+       SystemAudioBypassRejectedForSpoofedVirtualUrl) {
+  const GURL kChromeUiUrl("chrome://recorder-app/");
+  const GURL kRealUrl(
+      "chrome-extension://abcdefghijklmnopabcdefghijklmnop/page.html");
+
+  auto navigation = content::NavigationSimulator::CreateBrowserInitiated(
+      kRealUrl, web_contents());
+  navigation->Commit();
+  web_contents()->GetController().GetLastCommittedEntry()->SetVirtualURL(
+      kChromeUiUrl);
+  ASSERT_EQ(web_contents()->GetLastCommittedURL(), kChromeUiUrl);
+
+  WebUIAllowlist::GetOrCreate(web_contents()->GetBrowserContext())
+      ->RegisterAutoGrantedPermission(
+          url::Origin::Create(kChromeUiUrl),
+          ContentSettingsType::DISPLAY_MEDIA_SYSTEM_AUDIO);
+
+  blink::mojom::StreamDevices devices;
+  blink::mojom::MediaStreamRequestResult result =
+      RunSystemAudioOnlyRequest(web_contents()->GetPrimaryMainFrame(), devices);
+
+  EXPECT_EQ(blink::mojom::MediaStreamRequestResult::NOT_SUPPORTED, result);
+  EXPECT_EQ(0u, blink::CountDevices(devices));
+}
+
+TEST_F(DisplayMediaAccessHandlerTest,
+       SystemAudioBypassRejectedWithoutWebUIBindings) {
+  const GURL kChromeUiUrl("chrome://recorder-app/");
+  auto navigation = content::NavigationSimulator::CreateBrowserInitiated(
+      kChromeUiUrl, web_contents());
+  navigation->Commit();
+
+  content::RenderFrameHost* rfh = web_contents()->GetPrimaryMainFrame();
+  ASSERT_EQ(url::Origin::Create(kChromeUiUrl), rfh->GetLastCommittedOrigin());
+  ASSERT_FALSE(
+      rfh->GetEnabledBindings().HasAny(content::kWebUIBindingsPolicySet));
+
+  WebUIAllowlist::GetOrCreate(web_contents()->GetBrowserContext())
+      ->RegisterAutoGrantedPermission(
+          url::Origin::Create(kChromeUiUrl),
+          ContentSettingsType::DISPLAY_MEDIA_SYSTEM_AUDIO);
+
+  blink::mojom::StreamDevices devices;
+  blink::mojom::MediaStreamRequestResult result =
+      RunSystemAudioOnlyRequest(rfh, devices);
+
+  EXPECT_EQ(blink::mojom::MediaStreamRequestResult::NOT_SUPPORTED, result);
+  EXPECT_EQ(0u, blink::CountDevices(devices));
+}
+
+TEST_F(DisplayMediaAccessHandlerTest,
+       SystemAudioBypassAllowedForWebUIWithMojoBindings) {
+  content::ScopedWebUIConfigRegistration registration(
+      std::make_unique<content::DefaultWebUIConfig<TestMojoWebUIController>>(
+          content::kChromeUIScheme, "recorder-app"));
+  const GURL kChromeUiUrl("chrome://recorder-app/");
+  auto navigation = content::NavigationSimulator::CreateBrowserInitiated(
+      kChromeUiUrl, web_contents());
+  navigation->Commit();
+
+  content::RenderFrameHost* rfh = web_contents()->GetPrimaryMainFrame();
+  ASSERT_TRUE(
+      rfh->GetEnabledBindings().HasAny(content::kWebUIBindingsPolicySet));
+
+  WebUIAllowlist::GetOrCreate(web_contents()->GetBrowserContext())
+      ->RegisterAutoGrantedPermission(
+          url::Origin::Create(kChromeUiUrl),
+          ContentSettingsType::DISPLAY_MEDIA_SYSTEM_AUDIO);
+
+  blink::mojom::StreamDevices devices;
+  blink::mojom::MediaStreamRequestResult result =
+      RunSystemAudioOnlyRequest(rfh, devices);
+
+  EXPECT_EQ(blink::mojom::MediaStreamRequestResult::OK, result);
+  EXPECT_TRUE(devices.audio_device.has_value());
+  EXPECT_FALSE(devices.video_device.has_value());
+}
+
+TEST_F(DisplayMediaAccessHandlerTest,
+       SystemAudioBypassRejectedForNonWebUISubframe) {
+  content::ScopedWebUIConfigRegistration registration(
+      std::make_unique<content::DefaultWebUIConfig<TestMojoWebUIController>>(
+          content::kChromeUIScheme, "recorder-app"));
+  const GURL kChromeUiUrl("chrome://recorder-app/");
+  auto navigation = content::NavigationSimulator::CreateBrowserInitiated(
+      kChromeUiUrl, web_contents());
+  navigation->Commit();
+
+  content::RenderFrameHost* main_rfh = web_contents()->GetPrimaryMainFrame();
+  ASSERT_TRUE(
+      main_rfh->GetEnabledBindings().HasAny(content::kWebUIBindingsPolicySet));
+
+  content::RenderFrameHost* subframe =
+      content::RenderFrameHostTester::For(main_rfh)->AppendChild("child");
+  subframe = content::NavigationSimulator::NavigateAndCommitFromDocument(
+      GURL("https://example.com/"), subframe);
+
+  WebUIAllowlist::GetOrCreate(web_contents()->GetBrowserContext())
+      ->RegisterAutoGrantedPermission(
+          url::Origin::Create(kChromeUiUrl),
+          ContentSettingsType::DISPLAY_MEDIA_SYSTEM_AUDIO);
+
+  blink::mojom::StreamDevices devices;
+  blink::mojom::MediaStreamRequestResult result =
+      RunSystemAudioOnlyRequest(subframe, devices);
+
+  EXPECT_EQ(blink::mojom::MediaStreamRequestResult::NOT_SUPPORTED, result);
+  EXPECT_EQ(0u, blink::CountDevices(devices));
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 class DisplayMediaAccessHandlerTestWithSelfBrowserSurface
     : public DisplayMediaAccessHandlerTest,

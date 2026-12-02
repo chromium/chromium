@@ -35,6 +35,7 @@
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/common/bindings_policy.h"
 #include "content/public/common/url_constants.h"
 #include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom.h"
 #include "third_party/blink/public/common/features.h"
@@ -80,6 +81,19 @@ std::u16string GetApplicationTitle(WebContents* web_contents) {
   return url_identity.name;
 }
 
+// Returns true if `rfh` is a committed chrome:// WebUI frame. Checking the
+// committed origin alone is insufficient because `blob:chrome://` /
+// `filesystem:chrome://` URLs or `chrome://` documents without a WebUI
+// controller can have a `chrome://` origin while intentionally lacking WebUI
+// bindings (per `WebUIConfigMap::GetConfig()`). Checking the full
+// `kWebUIBindingsPolicySet` (rather than only `kWebUi`) is required so
+// Mojo-based WebUIs (such as `MojoWebUIController` using `kMojoWebUi`) are
+// also recognized.
+bool IsWebUIFrame(RenderFrameHost& rfh) {
+  return rfh.GetLastCommittedOrigin().scheme() == content::kChromeUIScheme &&
+         rfh.GetEnabledBindings().HasAny(content::kWebUIBindingsPolicySet);
+}
+
 #if !BUILDFLAG(IS_ANDROID)
 
 bool IsGlicWebUI(const WebContents* web_contents) {
@@ -91,14 +105,13 @@ bool IsGlicWebUI(const WebContents* web_contents) {
 DesktopMediaID GetMediaForSelectionDialogBypass(
     const HostContentSettingsMap& content_settings,
     WebContents* web_contents,
+    RenderFrameHost& rfh,
     const content::MediaStreamRequest& request) {
-  // Only bypass for chrome:// URLs.
-  if (web_contents->GetLastCommittedURL().GetScheme() !=
-      content::kChromeUIScheme) {
+  // Only bypass when the primary main frame is a chrome:// WebUI.
+  if (!IsWebUIFrame(*web_contents->GetPrimaryMainFrame())) {
     return DesktopMediaID();
   }
 
-  const GURL& origin_url = web_contents->GetLastCommittedURL();
   // Special behavior for chrome://glic: skip tab capture dialog.
   if (request.video_type ==
           blink::mojom::MediaStreamType::DISPLAY_VIDEO_CAPTURE_THIS_TAB &&
@@ -115,13 +128,16 @@ DesktopMediaID GetMediaForSelectionDialogBypass(
     return media_id;
   } else if (request.video_type == blink::mojom::MediaStreamType::NO_SERVICE &&
              request.audio_type != blink::mojom::MediaStreamType::NO_SERVICE &&
-             !request.exclude_system_audio &&
-             content_settings.GetContentSetting(
-                 origin_url, origin_url,
-                 ContentSettingsType::DISPLAY_MEDIA_SYSTEM_AUDIO) ==
-                 ContentSetting::CONTENT_SETTING_ALLOW) {
-    return DesktopMediaID(DesktopMediaID::TYPE_SCREEN, DesktopMediaID::kNullId,
-                          /*audio_share=*/true);
+             !request.exclude_system_audio && IsWebUIFrame(rfh)) {
+    const GURL origin_url = rfh.GetLastCommittedOrigin().GetURL();
+    if (content_settings.GetContentSetting(
+            origin_url, origin_url,
+            ContentSettingsType::DISPLAY_MEDIA_SYSTEM_AUDIO) ==
+        ContentSetting::CONTENT_SETTING_ALLOW) {
+      return DesktopMediaID(DesktopMediaID::TYPE_SCREEN,
+                            DesktopMediaID::kNullId,
+                            /*audio_share=*/true);
+    }
   }
   return DesktopMediaID();
 }
@@ -267,7 +283,7 @@ void DisplayMediaAccessHandler::HandleRequest(
           web_contents->GetBrowserContext());
   CHECK(content_settings);
   DesktopMediaID media_id = GetMediaForSelectionDialogBypass(
-      *content_settings, web_contents, request);
+      *content_settings, web_contents, *rfh, request);
   if (!media_id.is_null()) {
     BypassMediaSelectionDialog(web_contents, request, media_id,
                                std::move(callback));
@@ -354,8 +370,7 @@ void DisplayMediaAccessHandler::BypassMediaSelectionDialog(
     const DesktopMediaID& media_id,
     content::MediaResponseCallback callback) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M161);
-  if (web_contents->GetLastCommittedURL().GetScheme() !=
-      content::kChromeUIScheme) {
+  if (!IsWebUIFrame(*web_contents->GetPrimaryMainFrame())) {
     std::move(callback).Run(blink::mojom::StreamDevicesSet(),
                             MediaStreamRequestResult::NOT_SUPPORTED,
                             /*ui=*/nullptr);
