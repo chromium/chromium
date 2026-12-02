@@ -10,7 +10,6 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/scoped_feature_list.h"
-#include "build/build_config.h"
 #include "chrome/browser/enterprise/connectors/reporting/download_extension_actor_data.h"
 #include "chrome/browser/extensions/api/tabs/tabs_api.h"
 #include "chrome/browser/extensions/extension_tab_util.h"
@@ -23,6 +22,7 @@
 #include "components/download/public/common/download_item.h"
 #include "components/download/public/common/download_source.h"
 #include "components/enterprise/connectors/core/features.h"
+#include "components/enterprise/connectors/core/reporting_constants.h"
 #include "components/enterprise/connectors/core/reporting_test_utils.h"
 #include "components/policy/core/common/cloud/dm_token.h"
 #include "content/public/browser/download_manager.h"
@@ -54,9 +54,15 @@ class ExtensionActorTrackerBrowserTest : public InProcessBrowserTest {
   void SetUpOnMainThread() override {
     InProcessBrowserTest::SetUpOnMainThread();
     ASSERT_TRUE(embedded_test_server()->Start());
+    // `ExtensionActorTracker` only tracks the tabs of a profile that reports
+    // security events. Only download events are enabled: installing an
+    // extension (e.g., ChromeOS's lazy-loaded Image Loader component
+    // extension when thumbnailing downloaded images) would otherwise report
+    // an event, which requires a client ID that these tests do not have.
     policy::SetDMTokenForTesting(policy::DMToken::CreateValidToken("dm_token"));
-    test::SetOnSecurityEventReporting(browser()->GetProfile()->GetPrefs(),
-                                      true);
+    test::SetOnSecurityEventReporting(
+        browser()->GetProfile()->GetPrefs(), /*enabled=*/true,
+        /*enabled_event_names=*/{kKeyDangerousDownloadEvent});
   }
 
  protected:
@@ -144,16 +150,8 @@ IN_PROC_BROWSER_TEST_F(ExtensionActorTrackerBrowserTest,
 // A script injected with scripting.executeScript can start a download from the
 // page. The extension is saved on the download, so that it is still known when
 // the download is reported.
-// TODO(crbug.com/592003446): Failing on M160 ChromeOS (fixed on main by
-// crrev.com/c/8890185 after branch point).
-#if BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_ExecuteScriptDownloadIsTagged \
-  DISABLED_ExecuteScriptDownloadIsTagged
-#else
-#define MAYBE_ExecuteScriptDownloadIsTagged ExecuteScriptDownloadIsTagged
-#endif
 IN_PROC_BROWSER_TEST_F(ExtensionActorTrackerBrowserTest,
-                       MAYBE_ExecuteScriptDownloadIsTagged) {
+                       ExecuteScriptDownloadIsTagged) {
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(), embedded_test_server()->GetURL("/title1.html")));
 
@@ -196,17 +194,8 @@ IN_PROC_BROWSER_TEST_F(ExtensionActorTrackerBrowserTest,
 // The injected script can also click a link that has the `download` attribute.
 // The renderer then requests the download itself instead of navigating to the
 // file, and the extension is saved on that download too.
-// TODO(crbug.com/592003446): Failing on M160 ChromeOS (fixed on main by
-// crrev.com/c/8890185 after branch point).
-#if BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_ExecuteScriptAnchorDownloadIsTagged \
-  DISABLED_ExecuteScriptAnchorDownloadIsTagged
-#else
-#define MAYBE_ExecuteScriptAnchorDownloadIsTagged \
-  ExecuteScriptAnchorDownloadIsTagged
-#endif
 IN_PROC_BROWSER_TEST_F(ExtensionActorTrackerBrowserTest,
-                       MAYBE_ExecuteScriptAnchorDownloadIsTagged) {
+                       ExecuteScriptAnchorDownloadIsTagged) {
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(), embedded_test_server()->GetURL("/title1.html")));
 
