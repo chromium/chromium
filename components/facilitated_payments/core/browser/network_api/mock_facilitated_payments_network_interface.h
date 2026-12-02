@@ -36,7 +36,7 @@ class MockFacilitatedPaymentsNetworkInterface
                const std::vector<uint8_t>&,
                base::DictValue,
                GetDetailsForCreatePaymentInstrumentResponseCallback,
-               const std::string&),
+               const base::i18n::LanguageTag&),
               (override));
 };
 

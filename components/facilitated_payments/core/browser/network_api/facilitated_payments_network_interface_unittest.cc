@@ -72,7 +72,7 @@ class FacilitatedPaymentsNetworkInterfaceTest
             &FacilitatedPaymentsNetworkInterfaceTest::
                 OnGetDetailsForCreatePaymentInstrumentResponseReceived,
             weak_ptr_factory_.GetWeakPtr()),
-        "language-LOCALE");
+        base::i18n::GetKnownLanguageTag("en-US"));
   }
 
   // TODO: crbug.com/362787977 - After single request PaymentsNetworkInterface

@@ -5,6 +5,7 @@
 #include "components/facilitated_payments/core/browser/network_api/get_details_for_pix_account_linking_request.h"
 
 #include "base/functional/callback_helpers.h"
+#include "base/i18n/language_tag.h"
 #include "base/json/json_reader.h"
 #include "base/values.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -16,7 +17,8 @@ using GetDetailsForPixAccountLinkingRequestTest = testing::Test;
 TEST_F(GetDetailsForPixAccountLinkingRequestTest, VerifyRequestContent) {
   auto request = std::make_unique<GetDetailsForPixAccountLinkingRequest>(
       123, std::vector<uint8_t>{}, /*response_callback=*/base::DoNothing(),
-      /*app_locale=*/"US", /*full_sync_enabled=*/true);
+      /*app_locale=*/base::i18n::GetKnownLanguageTag("en-US"),
+      /*full_sync_enabled=*/true);
 
   EXPECT_EQ(request->GetRequestUrlPath(),
             "payments/apis/chromepaymentsservice/"
@@ -26,7 +28,7 @@ TEST_F(GetDetailsForPixAccountLinkingRequestTest, VerifyRequestContent) {
   EXPECT_EQ(request->GetRequestContent(),
             "{\"chrome_user_context\":{\"full_sync_enabled\":true},\"context\":"
             "{\"billable_service\":70073,\"customer_context\":{\"external_"
-            "customer_id\":\"123\"},\"language_code\":\"US\"},\"pix_account_"
+            "customer_id\":\"123\"},\"language_code\":\"en-US\"},\"pix_account_"
             "linking_info\":{}}");
 }
 
@@ -35,7 +37,8 @@ TEST_F(GetDetailsForPixAccountLinkingRequestTest,
   auto request = std::make_unique<GetDetailsForPixAccountLinkingRequest>(
       123, std::vector<uint8_t>{'a', 'b', 'c'},
       /*response_callback=*/base::DoNothing(),
-      /*app_locale=*/"US", /*full_sync_enabled=*/true);
+      /*app_locale=*/base::i18n::GetKnownLanguageTag("en-US"),
+      /*full_sync_enabled=*/true);
 
   EXPECT_EQ(request->GetRequestUrlPath(),
             "payments/apis/chromepaymentsservice/"
@@ -46,7 +49,7 @@ TEST_F(GetDetailsForPixAccountLinkingRequestTest,
             "token\":\"YWJj\","
             "\"context\":{\"billable_service\":70073,\"customer_context\":{"
             "\"external_"
-            "customer_id\":\"123\"},\"language_code\":\"US\"},\"pix_account_"
+            "customer_id\":\"123\"},\"language_code\":\"en-US\"},\"pix_account_"
             "linking_info\":{}}");
 }
 
@@ -57,11 +60,12 @@ TEST_F(GetDetailsForPixAccountLinkingRequestTest,
   auto request = std::make_unique<GetDetailsForPixAccountLinkingRequest>(
       /*billing_customer_number=*/0, std::vector<uint8_t>{},
       /*response_callback=*/base::DoNothing(),
-      /*app_locale=*/"US", /*full_sync_enabled=*/true);
+      /*app_locale=*/base::i18n::GetKnownLanguageTag("en-US"),
+      /*full_sync_enabled=*/true);
 
   EXPECT_EQ(request->GetRequestContent(),
             "{\"chrome_user_context\":{\"full_sync_enabled\":true},\"context\":"
-            "{\"billable_service\":70073,\"language_code\":\"US\"},\"pix_"
+            "{\"billable_service\":70073,\"language_code\":\"en-US\"},\"pix_"
             "account_linking_info\":{}}");
 }
 
@@ -69,7 +73,8 @@ TEST_F(GetDetailsForPixAccountLinkingRequestTest,
        ParseResponse_Success_AccountLinkingEligibilitySetToTrue) {
   auto request = std::make_unique<GetDetailsForPixAccountLinkingRequest>(
       123, std::vector<uint8_t>{}, /*response_callback=*/base::DoNothing(),
-      /*app_locale=*/"US", /*full_sync_enabled=*/true);
+      /*app_locale=*/base::i18n::GetKnownLanguageTag("en-US"),
+      /*full_sync_enabled=*/true);
   std::optional<base::Value> response = base::JSONReader::Read(
       R"({"pix_account_linking_details":{"action_token":"YWJj"}})",
       base::JSON_PARSE_CHROMIUM_EXTENSIONS);
@@ -93,7 +98,8 @@ TEST_F(GetDetailsForPixAccountLinkingRequestTest,
             *out_token = action_token;
           },
           &result_action_token),
-      /*app_locale=*/"US", /*full_sync_enabled=*/true);
+      /*app_locale=*/base::i18n::GetKnownLanguageTag("en-US"),
+      /*full_sync_enabled=*/true);
 
   // "YWJj" is Base64 for "abc" ({'a', 'b', 'c'})
   std::optional<base::Value> response = base::JSONReader::Read(
@@ -122,7 +128,8 @@ TEST_F(
             *out_token = action_token;
           },
           &result_action_token),
-      /*app_locale=*/"US", /*full_sync_enabled=*/true);
+      /*app_locale=*/base::i18n::GetKnownLanguageTag("en-US"),
+      /*full_sync_enabled=*/true);
 
   std::optional<base::Value> response =
       base::JSONReader::Read(R"({"pix_account_linking_details":{}})",
@@ -141,7 +148,8 @@ TEST_F(
     ParseResponse_SuccessWithoutPixAccountLinkingDetails_AccountLinkingEligibilitySetToFalse) {
   auto request = std::make_unique<GetDetailsForPixAccountLinkingRequest>(
       123, std::vector<uint8_t>{}, /*response_callback=*/base::DoNothing(),
-      /*app_locale=*/"US", /*full_sync_enabled=*/true);
+      /*app_locale=*/base::i18n::GetKnownLanguageTag("en-US"),
+      /*full_sync_enabled=*/true);
   std::optional<base::Value> response =
       base::JSONReader::Read("{}", base::JSON_PARSE_CHROMIUM_EXTENSIONS);
 
@@ -154,7 +162,8 @@ TEST_F(
 TEST_F(GetDetailsForPixAccountLinkingRequestTest, ParseResponse_Error) {
   auto request = std::make_unique<GetDetailsForPixAccountLinkingRequest>(
       123, std::vector<uint8_t>{}, /*response_callback=*/base::DoNothing(),
-      /*app_locale=*/"US", /*full_sync_enabled=*/true);
+      /*app_locale=*/base::i18n::GetKnownLanguageTag("en-US"),
+      /*full_sync_enabled=*/true);
   std::optional<base::Value> response = base::JSONReader::Read(
       "{\"error\":\"error\"}", base::JSON_PARSE_CHROMIUM_EXTENSIONS);
 

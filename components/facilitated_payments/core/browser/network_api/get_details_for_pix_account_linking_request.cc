@@ -33,7 +33,7 @@ GetDetailsForPixAccountLinkingRequest::GetDetailsForPixAccountLinkingRequest(
         void(autofill::payments::PaymentsAutofillClient::PaymentsRpcResult,
              bool,
              const std::vector<uint8_t>&)> response_callback,
-    const std::string& app_locale,
+    const base::i18n::LanguageTag& app_locale,
     const bool full_sync_enabled)
     : billing_customer_number_(billing_customer_number),
       client_token_(client_token),
@@ -55,7 +55,7 @@ std::string GetDetailsForPixAccountLinkingRequest::GetRequestContentType() {
 std::string GetDetailsForPixAccountLinkingRequest::GetRequestContent() {
   base::DictValue context =
       base::DictValue()
-          .Set("language_code", app_locale_)
+          .Set("language_code", app_locale_.tag_string())
           .Set("billable_service", kChromePaymentsBillableServiceNumber);
   // A billing customer number of 0 means the user does not have a Google
   // Payments customer profile yet, so the customer context is omitted.

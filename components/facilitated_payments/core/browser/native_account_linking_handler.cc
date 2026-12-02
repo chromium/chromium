@@ -4,7 +4,6 @@
 
 #include "components/facilitated_payments/core/browser/native_account_linking_handler.h"
 
-#include <string>
 #include <utility>
 
 #include "base/check_deref.h"
@@ -139,8 +138,7 @@ void NativeAccountLinkingHandler::InitiateAccountLinkingNetworkCall(
       base::BindOnce(&NativeAccountLinkingHandler::
                          OnGetDetailsForCreatePaymentInstrumentResponseReceived,
                      GetWeakPtr(), base::TimeTicks::Now()),
-      std::string(
-          client_->GetPaymentsDataManager()->app_locale().tag_string()));
+      client_->GetPaymentsDataManager()->app_locale());
 }
 
 void NativeAccountLinkingHandler::InvokeInstrumentManager(
@@ -158,7 +156,6 @@ void NativeAccountLinkingHandler::InvokeInstrumentManager(
       base::BindOnce(&NativeAccountLinkingHandler::OnAccountLinkingResult,
                      GetWeakPtr()));
 }
-
 
 void NativeAccountLinkingHandler::ShowAccountLinkingPrompt() {
   std::optional<AccountLinkingParams> params = CreateAccountLinkingParams();

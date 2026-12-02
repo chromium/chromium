@@ -45,7 +45,7 @@ FacilitatedPaymentsNetworkInterface::GetDetailsForCreatePaymentInstrument(
     const std::vector<uint8_t>& client_token,
     base::DictValue account_linking_payload,
     GetDetailsForCreatePaymentInstrumentResponseCallback response_callback,
-    const std::string& app_locale) {
+    const base::i18n::LanguageTag& app_locale) {
   if (account_linking_payload.FindDict("ewallet_account_linking_info")) {
     return IssueRequest(
         std::make_unique<GetDetailsForEwalletAccountLinkingRequest>(

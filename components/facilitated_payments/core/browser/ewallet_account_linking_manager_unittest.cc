@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "base/functional/bind.h"
+#include "base/i18n/language_tag.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
@@ -194,10 +195,11 @@ TEST_F(EwalletAccountLinkingManagerTest, DoOnClientTokenReceived) {
 
   EXPECT_CALL(
       *payments_network_interface_,
-      GetDetailsForCreatePaymentInstrument(0, client_token, _, _, "en-US"))
+      GetDetailsForCreatePaymentInstrument(
+          0, client_token, _, _, base::i18n::GetKnownLanguageTag("en-US")))
       .WillOnce([&expected_payload](long, const std::vector<uint8_t>&,
                                     base::DictValue payload, auto,
-                                    const std::string&) {
+                                    const base::i18n::LanguageTag&) {
         EXPECT_EQ(payload, expected_payload);
         return base::StrongAlias<autofill::payments::RequestIdTag,
                                  std::string>();

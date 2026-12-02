@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "base/gtest_prod_util.h"
+#include "base/i18n/language_tag.h"
 #include "base/values.h"
 #include "components/autofill/core/browser/payments/payments_autofill_client.h"
 #include "components/autofill/core/browser/payments/payments_requests/payments_request.h"
@@ -30,7 +31,7 @@ class GetDetailsForEwalletAccountLinkingRequest
           void(autofill::payments::PaymentsAutofillClient::PaymentsRpcResult,
                bool,
                const std::vector<uint8_t>&)> response_callback,
-      const std::string& app_locale,
+      const base::i18n::LanguageTag& app_locale,
       const bool full_sync_enabled,
       base::DictValue account_linking_payload);
   GetDetailsForEwalletAccountLinkingRequest(
@@ -77,7 +78,7 @@ class GetDetailsForEwalletAccountLinkingRequest
       bool,
       const std::vector<uint8_t>&)>
       response_callback_;
-  const std::string app_locale_;
+  const base::i18n::LanguageTag app_locale_;
   const bool full_sync_enabled_;
   base::DictValue account_linking_payload_;
 

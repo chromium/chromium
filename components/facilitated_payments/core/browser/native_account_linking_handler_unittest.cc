@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "base/functional/callback.h"
+#include "base/i18n/language_tag.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/task_environment.h"
 #include "base/types/strong_alias.h"
@@ -268,7 +269,7 @@ TEST_F(NativeAccountLinkingHandlerTest,
               GetDetailsForCreatePaymentInstrument(_, client_token, _, _, _))
       .WillOnce([](long billing_customer_id, const std::vector<uint8_t>& token,
                    base::DictValue payload, auto callback,
-                   const std::string& app_locale) {
+                   const base::i18n::LanguageTag& app_locale) {
         std::move(callback).Run(
             autofill::payments::PaymentsAutofillClient::PaymentsRpcResult::
                 kSuccess,
@@ -304,7 +305,7 @@ TEST_F(NativeAccountLinkingHandlerTest,
               GetDetailsForCreatePaymentInstrument(_, client_token, _, _, _))
       .WillOnce([&test_payload](long, const std::vector<uint8_t>&,
                                 base::DictValue payload, auto,
-                                const std::string&) {
+                                const base::i18n::LanguageTag&) {
         EXPECT_EQ(payload, test_payload);
         return base::StrongAlias<autofill::payments::RequestIdTag,
                                  std::string>();
@@ -320,7 +321,7 @@ TEST_F(NativeAccountLinkingHandlerTest,
               GetDetailsForCreatePaymentInstrument(_, client_token, _, _, _))
       .WillOnce([](long billing_customer_id, const std::vector<uint8_t>& token,
                    base::DictValue account_linking_payload, auto callback,
-                   const std::string& app_locale) {
+                   const base::i18n::LanguageTag& app_locale) {
         std::move(callback).Run(autofill::payments::PaymentsAutofillClient::
                                     PaymentsRpcResult::kPermanentFailure,
                                 /*is_eligible=*/false,
@@ -356,7 +357,7 @@ TEST_F(NativeAccountLinkingHandlerTest,
               GetDetailsForCreatePaymentInstrument(_, client_token, _, _, _))
       .WillOnce([](long billing_customer_id, const std::vector<uint8_t>& token,
                    base::DictValue account_linking_payload, auto callback,
-                   const std::string& app_locale) {
+                   const base::i18n::LanguageTag& app_locale) {
         std::move(callback).Run(autofill::payments::PaymentsAutofillClient::
                                     PaymentsRpcResult::kSuccess,
                                 /*is_eligible=*/false,
@@ -392,7 +393,7 @@ TEST_F(NativeAccountLinkingHandlerTest, OnAccepted_Success) {
               GetDetailsForCreatePaymentInstrument(_, client_token, _, _, _))
       .WillOnce([&](long billing_customer_id, const std::vector<uint8_t>& token,
                     base::DictValue account_linking_payload, auto callback,
-                    const std::string& app_locale) {
+                    const base::i18n::LanguageTag& app_locale) {
         std::move(callback).Run(autofill::payments::PaymentsAutofillClient::
                                     PaymentsRpcResult::kSuccess,
                                 /*is_eligible=*/true, expected_action_token);
@@ -425,7 +426,7 @@ TEST_F(NativeAccountLinkingHandlerTest, OnAccepted_InstrumentManagerFails) {
               GetDetailsForCreatePaymentInstrument(_, client_token, _, _, _))
       .WillOnce([&](long billing_customer_id, const std::vector<uint8_t>& token,
                     base::DictValue account_linking_payload, auto callback,
-                    const std::string& app_locale) {
+                    const base::i18n::LanguageTag& app_locale) {
         std::move(callback).Run(autofill::payments::PaymentsAutofillClient::
                                     PaymentsRpcResult::kSuccess,
                                 /*is_eligible=*/true, expected_action_token);
@@ -463,7 +464,7 @@ TEST_F(NativeAccountLinkingHandlerTest, OnAccepted_InstrumentManagerCanceled) {
               GetDetailsForCreatePaymentInstrument(_, client_token, _, _, _))
       .WillOnce([&](long billing_customer_id, const std::vector<uint8_t>& token,
                     base::DictValue account_linking_payload, auto callback,
-                    const std::string& app_locale) {
+                    const base::i18n::LanguageTag& app_locale) {
         std::move(callback).Run(autofill::payments::PaymentsAutofillClient::
                                     PaymentsRpcResult::kSuccess,
                                 /*is_eligible=*/true, expected_action_token);
@@ -503,7 +504,7 @@ TEST_F(NativeAccountLinkingHandlerTest,
               GetDetailsForCreatePaymentInstrument(_, client_token, _, _, _))
       .WillOnce([&](long billing_customer_id, const std::vector<uint8_t>& token,
                     base::DictValue account_linking_payload, auto callback,
-                    const std::string& app_locale) {
+                    const base::i18n::LanguageTag& app_locale) {
         std::move(callback).Run(autofill::payments::PaymentsAutofillClient::
                                     PaymentsRpcResult::kSuccess,
                                 /*is_eligible=*/true, expected_action_token);
@@ -534,7 +535,7 @@ TEST_F(NativeAccountLinkingHandlerTest, OnAccepted_ApiClientNull) {
               GetDetailsForCreatePaymentInstrument(_, client_token, _, _, _))
       .WillOnce([&](long billing_customer_id, const std::vector<uint8_t>& token,
                     base::DictValue account_linking_payload, auto callback,
-                    const std::string& app_locale) {
+                    const base::i18n::LanguageTag& app_locale) {
         std::move(callback).Run(autofill::payments::PaymentsAutofillClient::
                                     PaymentsRpcResult::kSuccess,
                                 /*is_eligible=*/true, expected_action_token);
@@ -581,7 +582,7 @@ TEST_F(NativeAccountLinkingHandlerTest, OnDeclined) {
               GetDetailsForCreatePaymentInstrument(_, client_token, _, _, _))
       .WillOnce([](long billing_customer_id, const std::vector<uint8_t>& token,
                    base::DictValue account_linking_payload, auto callback,
-                   const std::string& app_locale) {
+                   const base::i18n::LanguageTag& app_locale) {
         std::move(callback).Run(
             autofill::payments::PaymentsAutofillClient::PaymentsRpcResult::
                 kSuccess,

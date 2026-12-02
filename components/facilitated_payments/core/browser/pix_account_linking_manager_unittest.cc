@@ -7,6 +7,7 @@
 #include <memory>
 
 #include "base/functional/callback.h"
+#include "base/i18n/language_tag.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
@@ -98,7 +99,7 @@ class PixAccountLinkingManagerTest : public testing::Test {
             GetDetailsForCreatePaymentInstrument(
                 testing::_, testing::_, testing::_, testing::_, testing::_))
         .WillByDefault([](long, const std::vector<uint8_t>&, base::DictValue,
-                          auto callback, const std::string&) {
+                          auto callback, const base::i18n::LanguageTag&) {
           std::move(callback).Run(autofill::payments::PaymentsAutofillClient::
                                       PaymentsRpcResult::kSuccess,
                                   true, std::vector<uint8_t>{1, 2, 3});
@@ -180,7 +181,7 @@ TEST_F(PixAccountLinkingManagerTest,
                   testing::_, testing::_, testing::_, testing::_, testing::_))
       .WillOnce([&pending_rpc_callback](long, const std::vector<uint8_t>&,
                                         base::DictValue, auto callback,
-                                        const std::string&) {
+                                        const base::i18n::LanguageTag&) {
         pending_rpc_callback = std::move(callback);
         return base::StrongAlias<autofill::payments::RequestIdTag,
                                  std::string>();
@@ -283,7 +284,7 @@ TEST_F(PixAccountLinkingManagerTest,
               GetDetailsForCreatePaymentInstrument(0, testing::_, testing::_,
                                                    testing::_, testing::_))
       .WillOnce([](long, const std::vector<uint8_t>&, base::DictValue,
-                   auto callback, const std::string&) {
+                   auto callback, const base::i18n::LanguageTag&) {
         std::move(callback).Run(autofill::payments::PaymentsAutofillClient::
                                     PaymentsRpcResult::kSuccess,
                                 /*is_eligible=*/true, std::vector<uint8_t>{});
@@ -318,7 +319,7 @@ TEST_F(PixAccountLinkingManagerTest,
               GetDetailsForCreatePaymentInstrument(
                   testing::_, testing::_, testing::_, testing::_, testing::_))
       .WillOnce([](long, const std::vector<uint8_t>&, base::DictValue,
-                   auto callback, const std::string&) {
+                   auto callback, const base::i18n::LanguageTag&) {
         std::move(callback).Run(autofill::payments::PaymentsAutofillClient::
                                     PaymentsRpcResult::kSuccess,
                                 false, std::vector<uint8_t>{});
@@ -417,7 +418,7 @@ TEST_F(PixAccountLinkingManagerTest,
               GetDetailsForCreatePaymentInstrument(
                   testing::_, testing::_, testing::_, testing::_, testing::_))
       .WillOnce([](long, const std::vector<uint8_t>&, base::DictValue,
-                   auto callback, const std::string&) {
+                   auto callback, const base::i18n::LanguageTag&) {
         std::move(callback).Run(autofill::payments::PaymentsAutofillClient::
                                     PaymentsRpcResult::kSuccess,
                                 /*is_eligible=*/true, std::vector<uint8_t>{});
@@ -656,7 +657,7 @@ TEST_F(PixAccountLinkingManagerTest,
                   testing::_, testing::_, testing::_, testing::_, testing::_))
       .WillOnce([&pending_rpc_callback](long, const std::vector<uint8_t>&,
                                         base::DictValue, auto callback,
-                                        const std::string&) {
+                                        const base::i18n::LanguageTag&) {
         pending_rpc_callback = std::move(callback);
         return base::StrongAlias<autofill::payments::RequestIdTag,
                                  std::string>();
@@ -690,7 +691,7 @@ TEST_F(PixAccountLinkingManagerTest,
               GetDetailsForCreatePaymentInstrument(
                   testing::_, testing::_, testing::_, testing::_, testing::_))
       .WillOnce([](long, const std::vector<uint8_t>&, base::DictValue,
-                   auto callback, const std::string&) {
+                   auto callback, const base::i18n::LanguageTag&) {
         std::move(callback).Run(autofill::payments::PaymentsAutofillClient::
                                     PaymentsRpcResult::kSuccess,
                                 false, std::vector<uint8_t>{});
@@ -713,7 +714,7 @@ TEST_F(PixAccountLinkingManagerTest,
               GetDetailsForCreatePaymentInstrument(
                   testing::_, testing::_, testing::_, testing::_, testing::_))
       .WillOnce([](long, const std::vector<uint8_t>&, base::DictValue,
-                   auto callback, const std::string&) {
+                   auto callback, const base::i18n::LanguageTag&) {
         std::move(callback).Run(
             autofill::payments::PaymentsAutofillClient::PaymentsRpcResult::
                 kSuccess,
@@ -881,7 +882,7 @@ TEST_F(PixAccountLinkingManagerTest,
               GetDetailsForCreatePaymentInstrument(
                   testing::_, testing::_, testing::_, testing::_, testing::_))
       .WillOnce([](long, const std::vector<uint8_t>&, base::DictValue,
-                   auto callback, const std::string&) {
+                   auto callback, const base::i18n::LanguageTag&) {
         std::move(callback).Run(autofill::payments::PaymentsAutofillClient::
                                     PaymentsRpcResult::kSuccess,
                                 /*is_eligible=*/true,
@@ -1022,11 +1023,10 @@ TEST_F(PixAccountLinkingManagerTest, DoOnClientTokenReceived) {
   EXPECT_CALL(
       *payments_network_interface(),
       GetDetailsForCreatePaymentInstrument(testing::_, expected_token,
-                                           testing::_, testing::_,
-                                           testing::_))
+                                           testing::_, testing::_, testing::_))
       .WillOnce([&expected_payload](long, const std::vector<uint8_t>&,
                                     base::DictValue payload, auto,
-                                    const std::string&) {
+                                    const base::i18n::LanguageTag&) {
         EXPECT_EQ(payload, expected_payload);
         return base::StrongAlias<autofill::payments::RequestIdTag,
                                  std::string>();
@@ -1081,11 +1081,10 @@ TEST_F(PixAccountLinkingManagerTest, DoOnAccountLinkingResult_Canceled) {
   base::HistogramTester histogram_tester;
 
   EXPECT_CALL(*payments_network_interface(),
-              GetDetailsForCreatePaymentInstrument(testing::_, testing::_,
-                                                   testing::_, testing::_,
-                                                   testing::_))
+              GetDetailsForCreatePaymentInstrument(
+                  testing::_, testing::_, testing::_, testing::_, testing::_))
       .WillOnce([](long, const std::vector<uint8_t>&, base::DictValue,
-                   auto callback, const std::string&) {
+                   auto callback, const base::i18n::LanguageTag&) {
         std::move(callback).Run(autofill::payments::PaymentsAutofillClient::
                                     PaymentsRpcResult::kSuccess,
                                 /*is_eligible=*/true,

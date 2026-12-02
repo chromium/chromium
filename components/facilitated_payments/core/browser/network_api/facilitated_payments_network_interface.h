@@ -80,7 +80,7 @@ class FacilitatedPaymentsNetworkInterface
       const std::vector<uint8_t>& client_token,
       base::DictValue account_linking_payload,
       GetDetailsForCreatePaymentInstrumentResponseCallback response_callback,
-      const std::string& app_locale);
+      const base::i18n::LanguageTag& app_locale);
 
  private:
   raw_ref<autofill::AccountInfoGetter> account_info_getter_;
