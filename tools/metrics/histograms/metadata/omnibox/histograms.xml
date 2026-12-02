@@ -3150,6 +3150,17 @@ Keep consistent with active providers. Doesn't need to include every provider in
   <token key="Surface" variants="MobileFuseboxSurface"/>
 </histogram>
 
+<histogram name="Omnibox.MobileFusebox.ChipRemovedByUser"
+    enum="MobileFuseboxChipType" expires_after="2027-11-20">
+  <owner>jkoblinsky@google.com</owner>
+  <owner>chrome-mobile-search@google.com</owner>
+  <summary>
+    Recorded when the user presses an attachment or tool chip in the Omnibox to
+    remove it from their search. Emitted once per removal, and not emitted for
+    programmatic clears. Recorded on Android only.
+  </summary>
+</histogram>
+
 <histogram name="Omnibox.MobileFusebox.ContextUploadError"
     enum="ContextUploadErrorType" expires_after="2027-05-19">
   <owner>skym@chromium.org</owner>

@@ -20,6 +20,7 @@ import org.chromium.chrome.browser.omnibox.fusebox.ComposeboxQueryControllerBrid
 import org.chromium.chrome.browser.omnibox.fusebox.FuseboxAttachmentRecyclerViewAdapter.FuseboxAttachmentType;
 import org.chromium.chrome.browser.omnibox.fusebox.FuseboxMetrics.FuseboxAttachmentButtonType;
 import org.chromium.chrome.browser.omnibox.fusebox.FuseboxMetrics.FuseboxTabAttachStartFailureReason;
+import org.chromium.chrome.browser.omnibox.fusebox.FuseboxMetrics.MobileFuseboxChipType;
 import org.chromium.chrome.browser.omnibox.styles.OmniboxResourceProvider;
 import org.chromium.chrome.browser.tab.utilities.TabLoadingService;
 import org.chromium.chrome.browser.ui.theme.BrandedColorScheme;
@@ -247,11 +248,17 @@ public class FuseboxAttachmentModelList
         }
 
         attachment.model.set(FuseboxAttachmentProperties.COLOR_SCHEME, mBrandedColorScheme);
-        attachment.setOnRemoveCallback(() -> remove(attachment, /* isFailure= */ false));
+        attachment.setOnRemoveCallback(() -> removeByUser(attachment));
         mModelList.add(attachment);
 
         maybeEmitListChangedEvent(/* asResultOfChange= */ true);
         return true;
+    }
+
+    private void removeByUser(FuseboxAttachment attachment) {
+        if (indexOf(attachment) < 0) return;
+        FuseboxMetrics.recordChipRemovedByUser(MobileFuseboxChipType.ATTACHMENT);
+        remove(attachment, /* isFailure= */ false);
     }
 
     /**

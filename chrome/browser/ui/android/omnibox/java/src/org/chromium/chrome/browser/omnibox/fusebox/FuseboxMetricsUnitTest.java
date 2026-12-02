@@ -26,6 +26,7 @@ import org.chromium.chrome.browser.omnibox.fusebox.FuseboxMetrics.AttachmentsPop
 import org.chromium.chrome.browser.omnibox.fusebox.FuseboxMetrics.DrivePermissionDeniedReason;
 import org.chromium.chrome.browser.omnibox.fusebox.FuseboxMetrics.FuseboxAttachmentButtonType;
 import org.chromium.chrome.browser.omnibox.fusebox.FuseboxMetrics.FuseboxAttachmentSizeLimitCheck;
+import org.chromium.chrome.browser.omnibox.fusebox.FuseboxMetrics.MobileFuseboxChipType;
 import org.chromium.chrome.browser.omnibox.fusebox.FuseboxMetrics.MobileFuseboxPickerAttachmentType;
 import org.chromium.chrome.browser.omnibox.fusebox.FuseboxMetrics.MobileFuseboxPickerOutcome;
 import org.chromium.chrome.browser.omnibox.fusebox.PopupButtonData.PopupButtonType;
@@ -932,6 +933,22 @@ public class FuseboxMetricsUnitTest {
                 ModelMode.MODEL_MODE_GEMINI_REGULAR,
                 mModelList);
 
+        watcher.assertExpected();
+    }
+
+    @Test
+    public void testRecordChipRemovedByUser() {
+        var watcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        FuseboxMetrics.CHIP_REMOVED_BY_USER_HISTOGRAM,
+                        MobileFuseboxChipType.ATTACHMENT);
+        FuseboxMetrics.recordChipRemovedByUser(MobileFuseboxChipType.ATTACHMENT);
+        watcher.assertExpected();
+
+        watcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        FuseboxMetrics.CHIP_REMOVED_BY_USER_HISTOGRAM, MobileFuseboxChipType.TOOL);
+        FuseboxMetrics.recordChipRemovedByUser(MobileFuseboxChipType.TOOL);
         watcher.assertExpected();
     }
 

@@ -366,6 +366,15 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//components/search_engines/template_url_prepopulate_data_resolver.cc:MigrationMatch) -->
 
+<!-- LINT.IfChange(MobileFuseboxChipType) -->
+
+<enum name="MobileFuseboxChipType">
+  <int value="0" label="Attachment"/>
+  <int value="1" label="Tool"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/fusebox/FuseboxMetrics.java:MobileFuseboxChipType) -->
+
 <!-- LINT.IfChange(MobileFuseboxDriveDocumentType) -->
 
 <enum name="MobileFuseboxDriveDocumentType">

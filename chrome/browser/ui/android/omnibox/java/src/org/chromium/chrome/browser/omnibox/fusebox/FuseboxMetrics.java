@@ -117,6 +117,9 @@ public class FuseboxMetrics {
     static final String ATTACHMENTS_POPUP_ITEM_SELECTED_HISTOGRAM =
             "Omnibox.MobileFusebox.AttachmentsPopupItemSelected";
 
+    @VisibleForTesting
+    static final String CHIP_REMOVED_BY_USER_HISTOGRAM = "Omnibox.MobileFusebox.ChipRemovedByUser";
+
     // LINT.IfChange(ToolMode)
     @VisibleForTesting /* package */ static final int TOOL_MODE_HISTOGRAM_BOUND = 13;
     // LINT.ThenChange(//tools/metrics/histograms/metadata/omnibox/enums.xml:OmniboxToolMode)
@@ -295,6 +298,23 @@ public class FuseboxMetrics {
         /** Auto-opened directly from an unfocused NTP '+' button. */
         int NTP_PLUS_BUTTON = 1;
     }
+
+    // LINT.IfChange(MobileFuseboxChipType)
+    @IntDef({
+        MobileFuseboxChipType.ATTACHMENT,
+        MobileFuseboxChipType.TOOL,
+        MobileFuseboxChipType.COUNT,
+    })
+    @Retention(RetentionPolicy.SOURCE)
+    @Target({ElementType.TYPE_USE})
+    @NullMarked
+    @interface MobileFuseboxChipType {
+        int ATTACHMENT = 0;
+        int TOOL = 1;
+        int COUNT = 2;
+    }
+
+    // LINT.ThenChange(//tools/metrics/histograms/metadata/omnibox/enums.xml:MobileFuseboxChipType)
 
     // LINT.IfChange(MobileFuseboxDriveDocumentType)
     @IntDef({
@@ -523,6 +543,12 @@ public class FuseboxMetrics {
                 ATTACHMENTS_POPUP_ITEM_SELECTED_HISTOGRAM, itemSelected);
         RecordHistogram.recordBooleanHistogram(
                 getAttachmentsPopupItemSelectedHistogram(source), itemSelected);
+    }
+
+    /** Records explicit user removal of a Fusebox chip. */
+    static void recordChipRemovedByUser(@MobileFuseboxChipType int chipType) {
+        RecordHistogram.recordEnumeratedHistogram(
+                CHIP_REMOVED_BY_USER_HISTOGRAM, chipType, MobileFuseboxChipType.COUNT);
     }
 
     void notifyOmniboxSessionStarted() {

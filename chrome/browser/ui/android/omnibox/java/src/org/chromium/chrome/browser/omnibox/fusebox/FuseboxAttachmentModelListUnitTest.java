@@ -71,6 +71,14 @@ public class FuseboxAttachmentModelListUnitTest {
                 FuseboxAttachmentButtonType.FILES);
     }
 
+    private FuseboxAttachment addTestAttachment() {
+        when(mComposeboxQueryControllerBridge.addFile(anyString(), anyString(), any()))
+                .thenReturn("test-token");
+        FuseboxAttachment attachment = createTestAttachment("test");
+        mFuseboxAttachmentModelList.add(attachment);
+        return attachment;
+    }
+
     @Before
     public void setUp() {
         TabLoadingService.setInstanceForTesting(mTabLoadingService);
@@ -1086,5 +1094,37 @@ public class FuseboxAttachmentModelListUnitTest {
         verify(mComposeboxQueryControllerBridge, never()).notifySessionAbandoned();
         verify(mListener, never()).onAttachmentListChanged();
         verify(mListener, never()).onAttachmentUploadStatusChanged();
+    }
+
+    @Test
+    public void testOnRemoveCallback_RecordsChipRemovedByUser() {
+        // User taps remove on a user-added attachment chip.
+        FuseboxAttachment attachment = addTestAttachment();
+
+        var watcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        FuseboxMetrics.CHIP_REMOVED_BY_USER_HISTOGRAM,
+                        FuseboxMetrics.MobileFuseboxChipType.ATTACHMENT);
+
+        attachment.model.get(FuseboxAttachmentProperties.ON_REMOVE).run();
+        attachment.model.get(FuseboxAttachmentProperties.ON_REMOVE).run();
+
+        watcher.assertExpected();
+    }
+
+    @Test
+    public void testProgrammaticClear_DoesNotRecordChipRemovedByUser() {
+        // Attachments are cleared programmatically (e.g. session end or leaving AI Mode) rather
+        // than removed by the user tapping the chip.
+        addTestAttachment();
+
+        var watcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords(FuseboxMetrics.CHIP_REMOVED_BY_USER_HISTOGRAM)
+                        .build();
+
+        mFuseboxAttachmentModelList.clear();
+
+        watcher.assertExpected();
     }
 }

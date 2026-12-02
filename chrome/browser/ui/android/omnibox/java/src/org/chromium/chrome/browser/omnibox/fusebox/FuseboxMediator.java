@@ -55,6 +55,7 @@ import org.chromium.chrome.browser.omnibox.fusebox.FuseboxMetrics.AiModeActivati
 import org.chromium.chrome.browser.omnibox.fusebox.FuseboxMetrics.AttachmentsPopupSource;
 import org.chromium.chrome.browser.omnibox.fusebox.FuseboxMetrics.DrivePermissionDeniedReason;
 import org.chromium.chrome.browser.omnibox.fusebox.FuseboxMetrics.FuseboxAttachmentButtonType;
+import org.chromium.chrome.browser.omnibox.fusebox.FuseboxMetrics.MobileFuseboxChipType;
 import org.chromium.chrome.browser.omnibox.fusebox.FuseboxMetrics.MobileFuseboxPickerOutcome;
 import org.chromium.chrome.browser.omnibox.fusebox.FuseboxMetrics.SetActiveModelSource;
 import org.chromium.chrome.browser.omnibox.fusebox.FuseboxProperties.AnchoringMode;
@@ -523,6 +524,9 @@ class FuseboxMediator implements BackPressHandler {
 
     private void onRequestTypeButtonClicked() {
         if (!isInInputSession()) return;
+
+        // Assumes that clicking the request type button always removes a visible tool/mode chip.
+        FuseboxMetrics.recordChipRemovedByUser(MobileFuseboxChipType.TOOL);
 
         // On Desktop, dedicated button shows in specialized modes only, and reverts to AI Mode.
         if (ToolModeUtils.isAimRequest(mInput.getRequestType()) && !mIsDesktopPlatform) {

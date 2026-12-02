@@ -4502,4 +4502,17 @@ public class FuseboxMediatorUnitTest {
 
         assertFalse(isAiModeHighlighted());
     }
+
+    @Test
+    public void testToolChipRemoved_viaRequestTypeButton_recordsToolChipRemovedByUser() {
+        mInput.setRequestType(AutocompleteRequestType.IMAGE_GENERATION);
+        var watcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        FuseboxMetrics.CHIP_REMOVED_BY_USER_HISTOGRAM,
+                        FuseboxMetrics.MobileFuseboxChipType.TOOL);
+
+        mModel.get(FuseboxProperties.REQUEST_TYPE_BUTTON_CLICKED).run();
+
+        watcher.assertExpected();
+    }
 }
