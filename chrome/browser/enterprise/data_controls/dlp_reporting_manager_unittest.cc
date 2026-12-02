@@ -386,4 +386,78 @@ TEST_F(DlpReportingManagerTest, ReportLongEvent) {
   EXPECT_EQ(events_[0].triggered_rule_id(), kRuleId);
 }
 
+TEST_F(DlpReportingManagerTest,
+       ReportEventStripsCredentialsFromSourceAndDestination) {
+  manager_->ReportEvent(
+      "https://alice:secret@source.example.com/path/report.pdf?q=1#frag",
+      "https://bob:pass@dest.example.com/upload", Rule::Restriction::kFiles,
+      Rule::Level::kBlock, kRuleName, kRuleId);
+
+  ASSERT_EQ(events_.size(), 1u);
+  EXPECT_EQ(events_[0].source().url(),
+            "https://source.example.com/path/report.pdf?q=1#frag");
+  EXPECT_EQ(events_[0].destination().url(), "https://dest.example.com/upload");
+
+  std::unique_ptr<DlpPolicyEventBuilder> warning_proceeded =
+      DlpPolicyEventBuilder::WarningProceededEvent(
+          "https://onlyuser@source.example.com/file", kRuleName, kRuleId,
+          Rule::Restriction::kFiles);
+  warning_proceeded->SetDestinationUrl("https://:onlypass@dest.example.com/");
+  DlpPolicyEvent warn_event = warning_proceeded->Create();
+  EXPECT_EQ(warn_event.source().url(), "https://source.example.com/file");
+  EXPECT_EQ(warn_event.destination().url(), "https://dest.example.com/");
+
+  DlpPolicyEvent blob_event = CreateDlpPolicyEvent(
+      "blob:https://alice:secret@source.example.com/uuid",
+      "filesystem:https://bob:pass@dest.example.com/temporary/file",
+      Rule::Restriction::kFiles, kRuleName, kRuleId, Rule::Level::kReport);
+  EXPECT_EQ(blob_event.source().url(), "https://source.example.com/");
+  EXPECT_EQ(blob_event.destination().url(),
+            "filesystem:https://dest.example.com/temporary/file");
+}
+
+TEST_F(DlpReportingManagerTest, ReportEventPreservesPatternsAndCleanUrls) {
+  DlpPolicyEvent pattern_event =
+      CreateDlpPolicyEvent(kCompanyUrl, "*", Rule::Restriction::kClipboard,
+                           kRuleName, kRuleId, Rule::Level::kBlock);
+  EXPECT_EQ(pattern_event.source().url(), kCompanyUrl);
+  EXPECT_EQ(pattern_event.destination().url(), "*");
+
+  DlpPolicyEvent clean_url_event = CreateDlpPolicyEvent(
+      "https://source.example.com", "", Rule::Restriction::kFiles, kRuleName,
+      kRuleId, Rule::Level::kReport);
+  EXPECT_EQ(clean_url_event.source().url(), "https://source.example.com");
+  EXPECT_EQ(clean_url_event.destination().url(), "");
+
+  DlpPolicyEvent clean_blob_event = CreateDlpPolicyEvent(
+      "blob:https://source.example.com/uuid",
+      "blob:null/12345678-1234-1234-1234-1234567890ab",
+      Rule::Restriction::kFiles, kRuleName, kRuleId, Rule::Level::kReport);
+  EXPECT_EQ(clean_blob_event.source().url(),
+            "blob:https://source.example.com/uuid");
+  EXPECT_EQ(clean_blob_event.destination().url(),
+            "blob:null/12345678-1234-1234-1234-1234567890ab");
+}
+
+TEST_F(DlpReportingManagerTest,
+       ReportLongEventStripsCredentialsBeforeTruncate) {
+  const std::string long_path(64 * 1024, 'x');
+  const std::string src_url =
+      "https://alice:secret@source.example.com/" + long_path;
+  const std::string dst_url = "https://bob:pass@dest.example.com/" + long_path;
+
+  manager_->ReportEvent(src_url, dst_url, Rule::Restriction::kFiles,
+                        Rule::Level::kBlock, kRuleName, kRuleId);
+
+  ASSERT_EQ(events_.size(), 1u);
+  EXPECT_EQ(events_[0].source().url().length(), 32u * 1024u);
+  EXPECT_TRUE(
+      events_[0].source().url().starts_with("https://source.example.com/"));
+  EXPECT_EQ(events_[0].source().url().find("secret"), std::string::npos);
+  EXPECT_EQ(events_[0].destination().url().length(), 32u * 1024u);
+  EXPECT_TRUE(
+      events_[0].destination().url().starts_with("https://dest.example.com/"));
+  EXPECT_EQ(events_[0].destination().url().find("pass"), std::string::npos);
+}
+
 }  // namespace data_controls

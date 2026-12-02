@@ -10,6 +10,7 @@
 #include "base/logging.h"
 #include "chromeos/dbus/dlp/dlp_client.h"
 #include "chromeos/dbus/dlp/dlp_service.pb.h"
+#include "components/services/quarantine/common.h"
 #include "url/gurl.h"
 
 namespace quarantine {
@@ -38,8 +39,10 @@ void QuarantineFile(const base::FilePath& file,
   ::dlp::AddFilesRequest request;
   ::dlp::AddFileRequest* add_request = request.add_add_file_requests();
   add_request->set_file_path(file.value());
-  add_request->set_source_url(source_url_unsafe.spec());
-  add_request->set_referrer_url(referrer_url_unsafe.spec());
+  add_request->set_source_url(
+      SanitizeUrlForQuarantine(source_url_unsafe).spec());
+  add_request->set_referrer_url(
+      SanitizeUrlForQuarantine(referrer_url_unsafe).spec());
   chromeos::DlpClient::Get()->AddFiles(
       request, base::BindOnce(&OnFileAdded, std::move(callback)));
 }

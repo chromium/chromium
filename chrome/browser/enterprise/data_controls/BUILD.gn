@@ -81,6 +81,7 @@ source_set("data_controls") {
       "//components/reporting/proto:record_constants",
       "//components/reporting/util:status",
       "//components/web_modal",
+      "//net",
       "//ui/views",
     ]
   }

@@ -285,4 +285,195 @@ TEST_F(DlpDownloadObserverTest, DaemonAliveAtCreation_FileIsTracked) {
   item.NotifyObserversDownloadUpdated();
 }
 
+TEST_F(DlpDownloadObserverTest, StripsCredentialsFromSourceAndReferrerUrls) {
+  base::MockRepeatingCallback<void(const dlp::AddFilesRequest,
+                                   chromeos::DlpClient::AddFilesCallback)>
+      add_files_cb;
+  EXPECT_CALL(
+      add_files_cb,
+      Run(testing::Property(
+              &dlp::AddFilesRequest::add_file_requests,
+              testing::ElementsAre(testing::AllOf(
+                  testing::Property(&dlp::AddFileRequest::source_url,
+                                    "https://example.com/https?q=1#frag"),
+                  testing::Property(&dlp::AddFileRequest::referrer_url,
+                                    "https://referrer.example.com/page")))),
+          _))
+      .WillOnce(base::test::RunOnceCallback<1>(
+          dlp::AddFilesResponse::default_instance()));
+  auto* dlp_client = chromeos::DlpClient::Get()->GetTestInterface();
+  dlp_client->SetAddFilesMock(add_files_cb.Get());
+
+  testing::NiceMock<download::MockDownloadItem> item;
+  base::FilePath file_path(kFilePath);
+  GURL credentialed_url("https://alice:secret@example.com/https?q=1#frag");
+  GURL credentialed_referrer(
+      "https://refuser:refpass@referrer.example.com/page");
+  GURL tab_url(kTabUrl);
+
+  ON_CALL(item, IsSavePackageDownload).WillByDefault(testing::Return(false));
+  ON_CALL(item, GetState)
+      .WillByDefault(
+          testing::Return(download::DownloadItem::DownloadState::COMPLETE));
+  ON_CALL(item, GetFullPath).WillByDefault(testing::ReturnRef(file_path));
+  ON_CALL(item, GetURL).WillByDefault(testing::ReturnRef(credentialed_url));
+  ON_CALL(item, GetReferrerUrl)
+      .WillByDefault(testing::ReturnRef(credentialed_referrer));
+  ON_CALL(item, GetTabUrl).WillByDefault(testing::ReturnRef(tab_url));
+
+  observer()->OnDownloadUpdated(&item);
+}
+
+TEST_F(DlpDownloadObserverTest, StripsCredentialsFromDataUrlTabUrl) {
+  base::MockRepeatingCallback<void(const dlp::AddFilesRequest,
+                                   chromeos::DlpClient::AddFilesCallback)>
+      add_files_cb;
+  EXPECT_CALL(
+      add_files_cb,
+      Run(testing::Property(&dlp::AddFilesRequest::add_file_requests,
+                            testing::ElementsAre(testing::Property(
+                                &dlp::AddFileRequest::source_url, kTabUrl))),
+          _))
+      .WillOnce(base::test::RunOnceCallback<1>(
+          dlp::AddFilesResponse::default_instance()));
+  auto* dlp_client = chromeos::DlpClient::Get()->GetTestInterface();
+  dlp_client->SetAddFilesMock(add_files_cb.Get());
+
+  testing::NiceMock<download::MockDownloadItem> item;
+  base::FilePath file_path(kFilePath);
+  GURL data_url(kDataUrl);
+  GURL referrer_url(kReferrerUrl);
+  GURL credentialed_tab_url("https://alice:secret@example.com/tab");
+
+  ON_CALL(item, IsSavePackageDownload).WillByDefault(testing::Return(false));
+  ON_CALL(item, GetState)
+      .WillByDefault(
+          testing::Return(download::DownloadItem::DownloadState::COMPLETE));
+  ON_CALL(item, GetFullPath).WillByDefault(testing::ReturnRef(file_path));
+  ON_CALL(item, GetURL).WillByDefault(testing::ReturnRef(data_url));
+  ON_CALL(item, GetReferrerUrl).WillByDefault(testing::ReturnRef(referrer_url));
+  ON_CALL(item, GetTabUrl)
+      .WillByDefault(testing::ReturnRef(credentialed_tab_url));
+
+  observer()->OnDownloadUpdated(&item);
+}
+
+TEST_F(DlpDownloadObserverTest, StripsCredentialsFromBlobAndFileSystemUrls) {
+  base::MockRepeatingCallback<void(const dlp::AddFilesRequest,
+                                   chromeos::DlpClient::AddFilesCallback)>
+      add_files_cb;
+  EXPECT_CALL(
+      add_files_cb,
+      Run(testing::Property(&dlp::AddFilesRequest::add_file_requests,
+                            testing::ElementsAre(testing::Property(
+                                &dlp::AddFileRequest::source_url, kOriginUrl))),
+          _))
+      .Times(2)
+      .WillRepeatedly(base::test::RunOnceCallbackRepeatedly<1>(
+          dlp::AddFilesResponse::default_instance()));
+  auto* dlp_client = chromeos::DlpClient::Get()->GetTestInterface();
+  dlp_client->SetAddFilesMock(add_files_cb.Get());
+
+  base::FilePath file_path(kFilePath);
+  GURL referrer_url(kReferrerUrl);
+  GURL tab_url(kTabUrl);
+
+  for (const char* url_str : {
+           "blob:https://alice:secret@example.com/uuid",
+           "filesystem:https://alice:secret@example.com/temporary/file",
+       }) {
+    testing::NiceMock<download::MockDownloadItem> item;
+    GURL source_url(url_str);
+    ON_CALL(item, IsSavePackageDownload).WillByDefault(testing::Return(false));
+    ON_CALL(item, GetState)
+        .WillByDefault(
+            testing::Return(download::DownloadItem::DownloadState::COMPLETE));
+    ON_CALL(item, GetFullPath).WillByDefault(testing::ReturnRef(file_path));
+    ON_CALL(item, GetURL).WillByDefault(testing::ReturnRef(source_url));
+    ON_CALL(item, GetReferrerUrl)
+        .WillByDefault(testing::ReturnRef(referrer_url));
+    ON_CALL(item, GetTabUrl).WillByDefault(testing::ReturnRef(tab_url));
+
+    observer()->OnDownloadUpdated(&item);
+  }
+}
+
+TEST_F(DlpDownloadObserverTest, StripsCredentialsFromSavePackageItems) {
+  base::MockRepeatingCallback<void(const dlp::AddFilesRequest,
+                                   chromeos::DlpClient::AddFilesCallback)>
+      add_files_cb;
+  EXPECT_CALL(
+      add_files_cb,
+      Run(testing::Property(
+              &dlp::AddFilesRequest::add_file_requests,
+              testing::ElementsAre(testing::AllOf(
+                  testing::Property(&dlp::AddFileRequest::file_path,
+                                    "/path/to/saved.html"),
+                  testing::Property(&dlp::AddFileRequest::source_url,
+                                    "https://example.com/page.html"),
+                  testing::Property(&dlp::AddFileRequest::referrer_url,
+                                    "https://referrer.example.com/index")))),
+          _))
+      .WillOnce(base::test::RunOnceCallback<1>(
+          dlp::AddFilesResponse::default_instance()));
+  auto* dlp_client = chromeos::DlpClient::Get()->GetTestInterface();
+  dlp_client->SetAddFilesMock(add_files_cb.Get());
+
+  testing::NiceMock<download::MockDownloadItem> item;
+  base::FilePath file_path(kFilePath);
+  GURL tab_url(kTabUrl);
+  download::DownloadSaveItemData::AttachItemData(
+      &item, {download::DownloadSaveItemData::ItemInfo{
+                 base::FilePath("/path/to/saved.html"),
+                 GURL("https://alice:secret@example.com/page.html"),
+                 GURL("https://refuser:refpass@referrer.example.com/index")}});
+
+  ON_CALL(item, IsSavePackageDownload).WillByDefault(testing::Return(true));
+  ON_CALL(item, GetState)
+      .WillByDefault(
+          testing::Return(download::DownloadItem::DownloadState::COMPLETE));
+  ON_CALL(item, GetFullPath).WillByDefault(testing::ReturnRef(file_path));
+  ON_CALL(item, GetTabUrl).WillByDefault(testing::ReturnRef(tab_url));
+
+  observer()->OnDownloadUpdated(&item);
+}
+
+TEST_F(DlpDownloadObserverTest, SanitizesBlobReferrerAndDataUrlFromBlobTab) {
+  base::MockRepeatingCallback<void(const dlp::AddFilesRequest,
+                                   chromeos::DlpClient::AddFilesCallback)>
+      add_files_cb;
+  EXPECT_CALL(add_files_cb,
+              Run(testing::Property(
+                      &dlp::AddFilesRequest::add_file_requests,
+                      testing::ElementsAre(testing::AllOf(
+                          testing::Property(&dlp::AddFileRequest::source_url,
+                                            kOriginUrl),
+                          testing::Property(&dlp::AddFileRequest::referrer_url,
+                                            "https://referrer.example.com/")))),
+                  _))
+      .WillOnce(base::test::RunOnceCallback<1>(
+          dlp::AddFilesResponse::default_instance()));
+  auto* dlp_client = chromeos::DlpClient::Get()->GetTestInterface();
+  dlp_client->SetAddFilesMock(add_files_cb.Get());
+
+  testing::NiceMock<download::MockDownloadItem> item;
+  base::FilePath file_path(kFilePath);
+  GURL data_url(kDataUrl);
+  GURL blob_referrer("blob:https://refuser:refpass@referrer.example.com/uuid");
+  GURL credentialed_blob_tab("blob:https://alice:secret@example.com/uuid");
+
+  ON_CALL(item, IsSavePackageDownload).WillByDefault(testing::Return(false));
+  ON_CALL(item, GetState)
+      .WillByDefault(
+          testing::Return(download::DownloadItem::DownloadState::COMPLETE));
+  ON_CALL(item, GetFullPath).WillByDefault(testing::ReturnRef(file_path));
+  ON_CALL(item, GetURL).WillByDefault(testing::ReturnRef(data_url));
+  ON_CALL(item, GetReferrerUrl)
+      .WillByDefault(testing::ReturnRef(blob_referrer));
+  ON_CALL(item, GetTabUrl)
+      .WillByDefault(testing::ReturnRef(credentialed_blob_tab));
+
+  observer()->OnDownloadUpdated(&item);
+}
+
 }  // namespace policy

@@ -5,6 +5,7 @@
 #include "chrome/browser/enterprise/data_controls/dlp_reporting_manager.h"
 
 #include <memory>
+#include <string>
 
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -19,7 +20,9 @@
 #include "components/reporting/proto/synced/record_constants.pb.h"
 #include "components/reporting/util/status.h"
 #include "content/public/common/content_constants.h"
+#include "net/base/url_util.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "components/user_manager/user.h"
@@ -27,6 +30,35 @@
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
 namespace data_controls {
+namespace {
+
+std::string SanitizeUrlForReporting(const std::string& url_str) {
+  GURL url(url_str);
+  if (!url.is_valid()) {
+    return url_str.substr(0, content::kMaxURLDisplayChars);
+  }
+  if (url.has_username() || url.has_password()) {
+    return net::RemoveCredentialsFromUrl(url).spec().substr(
+        0, content::kMaxURLDisplayChars);
+  }
+  if (url.SchemeIsFileSystem()) {
+    // GURL canonicalization strips embedded credentials from filesystem: inner
+    // URLs, so return `url.spec()` rather than the raw input string.
+    return url.spec().substr(0, content::kMaxURLDisplayChars);
+  }
+  if (url.SchemeIsBlob()) {
+    const GURL inner_url(url.GetContentPiece());
+    if (inner_url.is_valid() &&
+        (inner_url.has_username() || inner_url.has_password())) {
+      return url::Origin::Create(url).GetURL().spec().substr(
+          0, content::kMaxURLDisplayChars);
+    }
+  }
+  return url_str.substr(0, content::kMaxURLDisplayChars);
+}
+
+}  // namespace
+
 // TODO(1187477, marcgrimme): revisit if this should be refactored.
 DlpPolicyEvent_Mode RuleLevel2DlpEventMode(
     Rule::Level level) {
@@ -164,7 +196,7 @@ DlpPolicyEventBuilder::DlpPolicyEventBuilder() {
 
 void DlpPolicyEventBuilder::SetDestinationUrl(const std::string& dst_url) {
   DlpPolicyEventDestination* event_destination = new DlpPolicyEventDestination;
-  event_destination->set_url(dst_url.substr(0, content::kMaxURLDisplayChars));
+  event_destination->set_url(SanitizeUrlForReporting(dst_url));
   event.set_allocated_destination(event_destination);
 }
 
@@ -214,7 +246,7 @@ DlpPolicyEvent DlpPolicyEventBuilder::Create() {
 
 void DlpPolicyEventBuilder::SetSourceUrl(const std::string& src_url) {
   DlpPolicyEventSource* event_source = new DlpPolicyEventSource;
-  event_source->set_url(src_url.substr(0, content::kMaxURLDisplayChars));
+  event_source->set_url(SanitizeUrlForReporting(src_url));
   event.set_allocated_source(event_source);
 }
 

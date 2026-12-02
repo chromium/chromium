@@ -147,4 +147,12 @@ source_set("unit_tests") {
       "Foundation.framework",
     ]
   }
+
+  if (is_chromeos) {
+    sources += [ "quarantine_chromeos_unittest.cc" ]
+    deps += [
+      "//chromeos/dbus/dlp",
+      "//chromeos/dbus/dlp:dlp_proto",
+    ]
+  }
 }

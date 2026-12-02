@@ -91,6 +91,7 @@ static_library("dlp") {
     "//components/keyed_service/core",
     "//components/policy/core/common:common_constants",
     "//components/prefs",
+    "//components/services/quarantine:common",
     "//components/strings:components_strings",
     "//components/tabs:public",
     "//components/url_matcher",
