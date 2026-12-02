@@ -106,6 +106,7 @@ source_set("unit_tests") {
     "list_family_members_service_factory_unittest.mm",
     "parent_access_tab_helper_unittest.mm",
     "supervised_user_error_container_unittest.mm",
+    "supervised_user_interstitial_java_script_feature_unittest.mm",
     "supervised_user_metrics_service_factory_unittest.mm",
     "supervised_user_service_factory_unittest.mm",
     "supervised_user_url_filter_tab_helper_unittest.mm",
@@ -114,9 +115,11 @@ source_set("unit_tests") {
     ":capabilities",
     ":model",
     ":sync_settings_factory",
+    "//base",
     "//base/test:test_support",
     "//components/prefs",
     "//components/prefs:test_support",
+    "//components/security_interstitials/core",
     "//components/signin/public/identity_manager",
     "//components/signin/public/identity_manager:test_support",
     "//components/supervised_user/core/browser",
@@ -131,10 +134,13 @@ source_set("unit_tests") {
     "//ios/chrome/browser/signin/model:test_support",
     "//ios/chrome/test:test_support",
     "//ios/components/security_interstitials",
+    "//ios/web/public/js_messaging",
     "//ios/web/public/test",
+    "//ios/web/public/test/fakes",
     "//services/network:test_support",
     "//testing/gtest",
     "//third_party/ocmock",
+    "//url",
   ]
 }
 

@@ -6,6 +6,7 @@
 #define IOS_CHROME_BROWSER_SUPERVISED_USER_MODEL_SUPERVISED_USER_INTERSTITIAL_JAVA_SCRIPT_FEATURE_H_
 
 #import <optional>
+#import <string>
 
 #import "base/no_destructor.h"
 #import "ios/web/public/js_messaging/java_script_feature.h"
@@ -18,14 +19,16 @@ class SupervisedUserInterstitialJavaScriptFeature
   // needed.
   static SupervisedUserInterstitialJavaScriptFeature* GetInstance();
 
- private:
-  friend class base::NoDestructor<SupervisedUserInterstitialJavaScriptFeature>;
+ protected:
   // JavaScriptFeature implementation.
   std::optional<std::string> GetScriptMessageHandlerName() const override;
   void ScriptMessageReceived(web::WebState* web_state,
                              const web::ScriptMessage& script_message) override;
   SupervisedUserInterstitialJavaScriptFeature();
   ~SupervisedUserInterstitialJavaScriptFeature() override;
+
+ private:
+  friend class base::NoDestructor<SupervisedUserInterstitialJavaScriptFeature>;
   SupervisedUserInterstitialJavaScriptFeature(
       const SupervisedUserInterstitialJavaScriptFeature&) = delete;
   SupervisedUserInterstitialJavaScriptFeature& operator=(
