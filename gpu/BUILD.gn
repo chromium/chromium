@@ -393,7 +393,10 @@ test("gl_tests") {
   data_deps = [ "//testing/buildbot/filters:gl_tests_filters" ]
 
   if (is_android && enable_chrome_android_internal) {
-    data_deps += [ "//clank/build/bot/filters:gl_tests_filters" ]
+    data_deps += [
+      "//clank/build/bot/filters:gl_tests_filters",
+      "//internal/testing/filters:gl_tests_filters",
+    ]
   }
 
   if (is_chromeos) {

@@ -4440,7 +4440,10 @@ test("base_unittests") {
   }
 
   if (is_android && enable_chrome_android_internal) {
-    data_deps += [ "//clank/build/bot/filters:base_unittests_filters" ]
+    data_deps += [
+      "//clank/build/bot/filters:base_unittests_filters",
+      "//internal/testing/filters:base_unittests_filters",
+    ]
   }
 
   # Since cpu_unittest depends on __ARM_FEATURE_MEMORY_TAGGING, needs to

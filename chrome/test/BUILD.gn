@@ -1043,7 +1043,10 @@ if (is_android) {
     }
 
     if (enable_chrome_android_internal) {
-      data_deps += [ "//clank/build/bot/filters:android_browsertests_filters" ]
+      data_deps += [
+        "//clank/build/bot/filters:android_browsertests_filters",
+        "//internal/testing/filters:android_browsertests_filters",
+      ]
     }
 
     # Add unwind tables in android_browsertests apk to support enabling
@@ -3000,7 +3003,10 @@ test("unit_tests") {
     }
 
     if (enable_chrome_android_internal) {
-      data_deps += [ "//clank/build/bot/filters:unit_tests_filters" ]
+      data_deps += [
+        "//clank/build/bot/filters:unit_tests_filters",
+        "//internal/testing/filters:unit_tests_filters",
+      ]
     }
 
     if (dfmify_dev_ui) {

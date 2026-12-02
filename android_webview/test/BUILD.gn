@@ -610,8 +610,10 @@ base_webview_instrumentation_test_apk("webview_instrumentation_test_apk") {
   data_deps =
       [ "//testing/buildbot/filters:webview_instrumentation_test_apk_filters" ]
   if (enable_chrome_android_internal) {
-    data_deps +=
-        [ "//clank/build/bot/filters:webview_instrumentation_test_apk_filters" ]
+    data_deps += [
+      "//clank/build/bot/filters:webview_instrumentation_test_apk_filters",
+      "//internal/testing/filters:webview_instrumentation_test_apk_filters",
+    ]
   }
 }
 

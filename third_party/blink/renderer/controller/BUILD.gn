@@ -175,7 +175,10 @@ test("blink_unittests") {
     ]
 
     if (enable_chrome_android_internal) {
-      data_deps += [ "//clank/build/bot/filters:blink_unittests_filters" ]
+      data_deps += [
+        "//clank/build/bot/filters:blink_unittests_filters",
+        "//internal/testing/filters:blink_unittests_filters",
+      ]
     }
   }
 

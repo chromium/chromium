@@ -163,7 +163,10 @@ test("device_unittests") {
   ]
 
   if (is_android && enable_chrome_android_internal) {
-    data_deps += [ "//clank/build/bot/filters:device_unittests_filters" ]
+    data_deps += [
+      "//clank/build/bot/filters:device_unittests_filters",
+      "//internal/testing/filters:device_unittests_filters",
+    ]
   }
 
   if (!is_ios) {

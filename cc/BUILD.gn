@@ -1049,7 +1049,10 @@ cc_test("cc_unittests") {
   ]
 
   if (is_android && enable_chrome_android_internal) {
-    data_deps += [ "//clank/build/bot/filters:cc_unittests_filters" ]
+    data_deps += [
+      "//clank/build/bot/filters:cc_unittests_filters",
+      "//internal/testing/filters:cc_unittests_filters",
+    ]
   }
 
   if (skia_support_skottie) {

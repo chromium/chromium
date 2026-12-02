@@ -2313,7 +2313,10 @@ test("content_browsertests") {
     ]
 
     if (enable_chrome_android_internal) {
-      data_deps += [ "//clank/build/bot/filters:content_browsertests_filters" ]
+      data_deps += [
+        "//clank/build/bot/filters:content_browsertests_filters",
+        "//internal/testing/filters:content_browsertests_filters",
+      ]
     }
   } else {
     # Non-Android.
@@ -3747,7 +3750,10 @@ test("content_unittests") {
     ]
 
     if (enable_chrome_android_internal) {
-      data_deps += [ "//clank/build/bot/filters:content_unittests_filters" ]
+      data_deps += [
+        "//clank/build/bot/filters:content_unittests_filters",
+        "//internal/testing/filters:content_unittests_filters",
+      ]
     }
     defines += [ "APPCACHE_USE_SIMPLE_CACHE" ]
   } else {

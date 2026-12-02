@@ -3852,7 +3852,10 @@ target(_test_target_type, "net_unittests") {
     shard_timeout = 300
 
     if (enable_chrome_android_internal) {
-      data_deps += [ "//clank/build/bot/filters:net_unittests_filters" ]
+      data_deps += [
+        "//clank/build/bot/filters:net_unittests_filters",
+        "//internal/testing/filters:net_unittests_filters",
+      ]
     }
   }
 

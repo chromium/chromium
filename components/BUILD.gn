@@ -781,7 +781,10 @@ test("components_unittests") {
     ]
 
     if (enable_chrome_android_internal) {
-      data_deps += [ "//clank/build/bot/filters:components_unittests_filters" ]
+      data_deps += [
+        "//clank/build/bot/filters:components_unittests_filters",
+        "//internal/testing/filters:components_unittests_filters",
+      ]
     }
   } else {  #!is_android
     deps += [

@@ -2369,8 +2369,10 @@ if (_is_default_toolchain) {
     ]
 
     if (enable_chrome_android_internal) {
-      data_deps +=
-          [ "//clank/build/bot/filters:chrome_public_unit_test_apk_filters" ]
+      data_deps += [
+        "//clank/build/bot/filters:chrome_public_unit_test_apk_filters",
+        "//internal/testing/filters:chrome_public_unit_test_apk_filters",
+      ]
     }
 
     # Required by //build/config/android/test/resource_overlay:javatests
@@ -2446,8 +2448,10 @@ if (_is_default_toolchain) {
     ]
 
     if (enable_chrome_android_internal) {
-      data_deps +=
-          [ "//clank/build/bot/filters:chrome_public_test_apk_filters" ]
+      data_deps += [
+        "//clank/build/bot/filters:chrome_public_test_apk_filters",
+        "//internal/testing/filters:chrome_public_test_apk_filters",
+      ]
     }
 
     additional_apks = [
