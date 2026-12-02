@@ -2,20 +2,18 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-// clang-format off
 import 'chrome://webui-test/cr_elements/cr_policy_strings.js';
 
-import {flush} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
-import type {SiteDetailsPermissionElement} from 'chrome://settings/lazy_load.js';
-import {ChooserType, ContentSetting, ContentSettingsTypes, SiteSettingSource, SiteSettingsBrowserProxyImpl} from 'chrome://settings/lazy_load.js';
-import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {webUIListenerCallback} from 'chrome://resources/js/cr.js';
+import type {SiteDetailsPermissionElement} from 'chrome://settings/lazy_load.js';
+import {ChooserType, ContentSetting, ContentSettingsTypes, SiteSettingsBrowserProxyImpl, SiteSettingSource} from 'chrome://settings/lazy_load.js';
+import {assertDeepEquals, assertEquals, assertFalse, assertNull, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {TestSiteSettingsBrowserProxy} from './test_site_settings_browser_proxy.js';
 import type {SiteSettingsPref} from './test_util.js';
 import {createContentSettingTypeToValuePair, createDefaultContentSetting, createRawChooserException, createRawSiteException, createSiteSettingsPrefs} from './test_util.js';
-// clang-format on
 
 /** @fileoverview Suite of tests for site-details. */
 suite('SiteDetailsPermission', function() {
@@ -80,6 +78,7 @@ suite('SiteDetailsPermission', function() {
 
     const args = await browserProxy.whenCalled('getDefaultValueForContentType');
     assertEquals(contentType, args);
+    await microtasksFinished();
 
     // The default option will always be the first in the menu.
     assertEquals(
@@ -97,8 +96,9 @@ suite('SiteDetailsPermission', function() {
       embeddingOrigin: '',
       source: SiteSettingSource.PREFERENCE,
     });
+    await microtasksFinished();
 
-    assertFalse(testElement.$.details.hidden);
+    assertTrue(isVisible(testElement.$.details));
 
     const header =
         testElement.$.details.querySelector<HTMLElement>('#permissionHeader')!;
@@ -124,6 +124,7 @@ suite('SiteDetailsPermission', function() {
       setting: ContentSetting.ALLOW,
       source: SiteSettingSource.PREFERENCE,
     });
+    await microtasksFinished();
 
     await verifyDefaultOptionText(
         ContentSetting.ALLOW, ContentSettingsTypes.CAMERA, 'Allow (default)');
@@ -147,6 +148,7 @@ suite('SiteDetailsPermission', function() {
           source: SiteSettingSource.PREFERENCE,
         });
         testElement.useBlockIfUnfamiliarLabelForDefault = true;
+        await microtasksFinished();
 
         await verifyDefaultOptionText(
             ContentSetting.ALLOW, ContentSettingsTypes.JAVASCRIPT_OPTIMIZER,
@@ -164,7 +166,7 @@ suite('SiteDetailsPermission', function() {
             'Block (default)');
       });
 
-  test('info string is correct', function() {
+  test('info string is correct', async function() {
     const origin = 'https://www.example.com';
     testElement.category = ContentSettingsTypes.CAMERA;
 
@@ -188,10 +190,14 @@ suite('SiteDetailsPermission', function() {
         setting: ContentSetting.BLOCK,
         source,
       });
+      await microtasksFinished();
+      const defaultOption = source === SiteSettingSource.DEFAULT ?
+          'Block (default)' :
+          'Ask (default)';
       assertEquals(
           str +
-              (str.length === 0 ? 'Block (default)\nAllow\nBlock\nAsk' :
-                                  '\nBlock (default)\nAllow\nBlock\nAsk'),
+              (str.length === 0 ? `${defaultOption}\nAllow\nBlock\nAsk` :
+                                  `\n${defaultOption}\nAllow\nBlock\nAsk`),
           testElement.$.permissionItem.innerText.trim());
       assertEquals(
           str !== '',
@@ -220,8 +226,9 @@ suite('SiteDetailsPermission', function() {
         setting,
         source: SiteSettingSource.EXTENSION,
       });
+      await microtasksFinished();
       assertEquals(
-          str + '\nBlock (default)\nAllow\nBlock\nAsk',
+          str + '\nAsk (default)\nAllow\nBlock\nAsk',
           testElement.$.permissionItem.innerText.trim());
       assertTrue(testElement.$.permissionItem.classList.contains('two-line'));
       assertTrue(testElement.$.permission.disabled);
@@ -242,8 +249,9 @@ suite('SiteDetailsPermission', function() {
         setting,
         source: SiteSettingSource.POLICY,
       });
+      await microtasksFinished();
       assertEquals(
-          str + '\nBlock (default)\nAllow\nBlock\nAsk',
+          str + '\nAsk (default)\nAllow\nBlock\nAsk',
           testElement.$.permissionItem.innerText.trim());
       assertTrue(testElement.$.permissionItem.classList.contains('two-line'));
       assertTrue(testElement.$.permission.disabled);
@@ -258,6 +266,7 @@ suite('SiteDetailsPermission', function() {
       setting: ContentSetting.ASK,
       source: SiteSettingSource.DEFAULT,
     });
+    await microtasksFinished();
     assertEquals(
         'Ask (default)\nAllow\nBlock\nAsk',
         testElement.$.permissionItem.innerText.trim());
@@ -265,7 +274,7 @@ suite('SiteDetailsPermission', function() {
     assertFalse(testElement.$.permission.disabled);
   });
 
-  test('info string correct for ads', function() {
+  test('info string correct for ads', async function() {
     const origin = 'https://www.example.com';
     testElement.category = ContentSettingsTypes.ADS;
     testElement.site = createRawSiteException(origin, {
@@ -274,9 +283,10 @@ suite('SiteDetailsPermission', function() {
       setting: ContentSetting.BLOCK,
       source: SiteSettingSource.ADS_FILTER_BLACKLIST,
     });
+    await microtasksFinished();
     assertEquals(
         'Site shows intrusive or misleading ads' +
-            '\nAllow\nBlock\nAsk',
+            '\nBlock (default)\nAllow\nBlock\nAsk',
         testElement.$.permissionItem.innerText.trim());
     assertTrue(testElement.$.permissionItem.classList.contains('two-line'));
     assertFalse(testElement.$.permission.disabled);
@@ -288,9 +298,10 @@ suite('SiteDetailsPermission', function() {
       setting: ContentSetting.BLOCK,
       source: SiteSettingSource.PREFERENCE,
     });
+    await microtasksFinished();
     assertEquals(
         'Block if site shows intrusive or misleading ads' +
-            '\nAllow\nBlock\nAsk',
+            '\nBlock (default)\nAllow\nBlock\nAsk',
         testElement.$.permissionItem.innerText.trim());
     assertTrue(testElement.$.permissionItem.classList.contains('two-line'));
     assertFalse(testElement.$.permission.disabled);
@@ -302,6 +313,7 @@ suite('SiteDetailsPermission', function() {
       setting: ContentSetting.BLOCK,
       source: SiteSettingSource.DEFAULT,
     });
+    await microtasksFinished();
     assertEquals(
         'Block if site shows intrusive or misleading ads' +
             '\nBlock (default)\nAllow\nBlock\nAsk',
@@ -316,6 +328,7 @@ suite('SiteDetailsPermission', function() {
       setting: ContentSetting.ALLOW,
       source: SiteSettingSource.PREFERENCE,
     });
+    await microtasksFinished();
     assertEquals(
         'Block (default)\nAllow\nBlock\nAsk',
         testElement.$.permissionItem.innerText.trim());
@@ -323,18 +336,18 @@ suite('SiteDetailsPermission', function() {
     assertFalse(testElement.$.permission.disabled);
   });
 
-  test('info string correct for allowlisted source', function() {
+  test('info string correct for allowlisted source', async function() {
     const origin = 'chrome://test';
     testElement.category = ContentSettingsTypes.NOTIFICATIONS;
-    testElement.$.details.hidden = false;
     testElement.site = createRawSiteException(origin, {
       origin: origin,
       embeddingOrigin: origin,
       setting: ContentSetting.ALLOW,
       source: SiteSettingSource.ALLOWLIST,
     });
+    await microtasksFinished();
     assertEquals(
-        'Allowlisted internally\nAllow\nBlock\nAsk',
+        'Allowlisted internally\nAsk (default)\nAllow\nBlock\nAsk',
         testElement.$.permissionItem.innerText.trim());
     assertTrue(testElement.$.permissionItem.classList.contains('two-line'));
     assertTrue(testElement.$.permission.disabled);
@@ -350,26 +363,28 @@ suite('SiteDetailsPermission', function() {
     for (const category of categoryList) {
       for (const disabled of [true, false]) {
         testElement.category = category;
-        testElement.$.details.hidden = false;
         testElement.site = createRawSiteException(origin, {
           origin: origin,
           embeddingOrigin: origin,
           setting: ContentSetting.ALLOW,
           source: SiteSettingSource.PREFERENCE,
         });
+        await microtasksFinished();
 
         const blockedPermissions = disabled ? [category] : [];
         webUIListenerCallback('osGlobalPermissionChanged', blockedPermissions);
+        await microtasksFinished();
 
         const warningElement =
-            testElement.$.permissionItem.querySelector('#permissionSecondary');
+            testElement.$.permissionItem.querySelector<HTMLElement>(
+                '#permissionSecondary');
         assertTrue(!!warningElement);
         if (!disabled) {
-          assertTrue(warningElement.hasAttribute('hidden'));
+          assertFalse(isVisible(warningElement));
           return;
         }
 
-        assertFalse(warningElement.hasAttribute('hidden'));
+        assertTrue(isVisible(warningElement));
 
         const sensor =
             (() => {
@@ -395,8 +410,9 @@ suite('SiteDetailsPermission', function() {
             `To use your ${sensor}, give ${variant} access in system settings`,
             warningElement.textContent);
 
-        const linkElement = testElement.$.permissionItem.querySelector(
-            '#openSystemSettingsLink');
+        const linkElement =
+            testElement.$.permissionItem.querySelector<HTMLElement>(
+                '#openSystemSettingsLink');
         assertTrue(!!linkElement);
         // Check that the link covers the right part of the warning.
         assertEquals('system settings', linkElement.innerHTML);
@@ -409,7 +425,7 @@ suite('SiteDetailsPermission', function() {
             linkElement.getAttribute('aria-label'));
 
         browserProxy.resetResolver('openSystemPermissionSettings');
-        linkElement.dispatchEvent(new MouseEvent('click'));
+        linkElement.click();
         const contentType =
             await browserProxy.whenCalled('openSystemPermissionSettings');
         assertEquals(category, contentType);
@@ -428,6 +444,7 @@ suite('SiteDetailsPermission', function() {
       setting: ContentSetting.ALLOW,
       source: SiteSettingSource.PREFERENCE,
     });
+    await microtasksFinished();
 
     await verifyDefaultOptionText(
         ContentSetting.ALLOW, ContentSettingsTypes.SOUND, 'Allow (default)');
@@ -456,6 +473,7 @@ suite('SiteDetailsPermission', function() {
 
     // Check getDefaultValueForContentType was called for sound category.
     assertEquals(ContentSettingsTypes.SOUND, args);
+    await microtasksFinished();
 
     // The block option will always be the third in the menu.
     assertEquals(
@@ -463,7 +481,7 @@ suite('SiteDetailsPermission', function() {
         'Block setting string should match prefs');
   });
 
-  test('ASK can be chosen as a preference by users', function() {
+  test('ASK can be chosen as a preference by users', async function() {
     const origin = 'https://www.example.com';
     testElement.category = ContentSettingsTypes.USB_DEVICES;
     testElement.label = 'USB';
@@ -473,6 +491,7 @@ suite('SiteDetailsPermission', function() {
       setting: ContentSetting.ASK,
       source: SiteSettingSource.PREFERENCE,
     });
+    await microtasksFinished();
 
     // In addition to the assertions below, the main goal of this test is to
     // ensure we do not hit any assertions when choosing ASK as a setting.
@@ -484,7 +503,7 @@ suite('SiteDetailsPermission', function() {
 
   test(
       'Bluetooth scanning: ASK/BLOCK can be chosen as a preference by users',
-      function() {
+      async function() {
         const origin = 'https://www.example.com';
         testElement.category = ContentSettingsTypes.BLUETOOTH_SCANNING;
         testElement.label = 'Bluetooth-scanning';
@@ -494,6 +513,7 @@ suite('SiteDetailsPermission', function() {
           setting: ContentSetting.ASK,
           source: SiteSettingSource.PREFERENCE,
         });
+        await microtasksFinished();
 
         // In addition to the assertions below, the main goal of this test is to
         // ensure we do not hit any assertions when choosing ASK as a setting.
@@ -508,6 +528,7 @@ suite('SiteDetailsPermission', function() {
           setting: ContentSetting.BLOCK,
           source: SiteSettingSource.PREFERENCE,
         });
+        await microtasksFinished();
 
         // In addition to the assertions below, the main goal of this test is to
         // ensure we do not hit any assertions when choosing BLOCK as a setting.
@@ -520,7 +541,7 @@ suite('SiteDetailsPermission', function() {
 
   test(
       'File System Write: ASK/BLOCK can be chosen as a preference by users',
-      function() {
+      async function() {
         const origin = 'https://www.example.com';
         testElement.category = ContentSettingsTypes.FILE_SYSTEM_WRITE;
         testElement.label = 'Save to original files';
@@ -530,6 +551,7 @@ suite('SiteDetailsPermission', function() {
           setting: ContentSetting.ASK,
           source: SiteSettingSource.PREFERENCE,
         });
+        await microtasksFinished();
 
         // In addition to the assertions below, the main goal of this test is to
         // ensure we do not hit any assertions when choosing ASK as a setting.
@@ -544,6 +566,7 @@ suite('SiteDetailsPermission', function() {
           setting: ContentSetting.BLOCK,
           source: SiteSettingSource.PREFERENCE,
         });
+        await microtasksFinished();
 
         // In addition to the assertions below, the main goal of this test is to
         // ensure we do not hit any assertions when choosing BLOCK as a setting.
@@ -557,7 +580,7 @@ suite('SiteDetailsPermission', function() {
   // <if expr="enable_smart_card">
   test(
       'Smart Card Readers: ASK/BLOCK can be chosen as a preference by users',
-      function() {
+      async function() {
         const origin = 'https://www.example.com';
         testElement.category = ContentSettingsTypes.SMART_CARD_READERS;
         testElement.label = 'Smart card readers';
@@ -567,6 +590,7 @@ suite('SiteDetailsPermission', function() {
           setting: ContentSetting.ASK,
           source: SiteSettingSource.PREFERENCE,
         });
+        await microtasksFinished();
 
         // In addition to the assertions below, the main goal of this test is to
         // ensure we do not hit any assertions when choosing ASK as a setting.
@@ -581,6 +605,7 @@ suite('SiteDetailsPermission', function() {
           setting: ContentSetting.BLOCK,
           source: SiteSettingSource.PREFERENCE,
         });
+        await microtasksFinished();
 
         // In addition to the assertions below, the main goal of this test is to
         // ensure we do not hit any assertions when choosing BLOCK as a setting.
@@ -637,13 +662,11 @@ suite('SiteDetailsPermission', function() {
     const chooserType =
         await browserProxy.whenCalled('getChooserExceptionList');
     assertEquals(ChooserType.SMART_CARD_READERS_DEVICES, chooserType);
-
-    // Flush the container to ensure that the container is populated.
-    flush();
+    await microtasksFinished();
 
     // Ensure that only the chooser exceptions with the same origin are
     // rendered.
-    const deviceEntries = testElement.shadowRoot!.querySelectorAll(
+    const deviceEntries = testElement.shadowRoot.querySelectorAll(
         'site-details-permission-device-entry');
 
     assertEquals(2, deviceEntries.length);
@@ -653,9 +676,9 @@ suite('SiteDetailsPermission', function() {
         deviceEntries[0]!.shadowRoot.querySelector('.url-directionality');
     assertTrue(!!firstDeviceDisplayName);
     assertEquals('Reader 1', firstDeviceDisplayName.textContent.trim());
-    assertFalse(!!deviceEntries[0]!.shadowRoot.querySelector(
-        'cr-policy-pref-indicator'));
-    assertFalse(deviceEntries[0]!.$.resetSite.hidden);
+    assertNull(
+        deviceEntries[0]!.shadowRoot.querySelector('cr-policy-pref-indicator'));
+    assertTrue(isVisible(deviceEntries[0]!.$.resetSite));
 
     // The second device entry is a policy granted exception.
     const secondDeviceDisplayName =
@@ -664,7 +687,7 @@ suite('SiteDetailsPermission', function() {
     assertEquals('All readers', secondDeviceDisplayName.textContent.trim());
     assertTrue(!!deviceEntries[1]!.shadowRoot.querySelector(
         'cr-policy-pref-indicator'));
-    assertTrue(deviceEntries[1]!.$.resetSite.hidden);
+    assertFalse(isVisible(deviceEntries[1]!.$.resetSite));
   });
   // </if>
 
@@ -706,13 +729,11 @@ suite('SiteDetailsPermission', function() {
     const chooserType =
         await browserProxy.whenCalled('getChooserExceptionList');
     assertEquals(ChooserType.USB_DEVICES, chooserType);
-
-    // Flush the container to ensure that the container is populated.
-    flush();
+    await microtasksFinished();
 
     // Ensure that only the chooser exceptions with the same origin are
     // rendered.
-    const deviceEntries = testElement.shadowRoot!.querySelectorAll(
+    const deviceEntries = testElement.shadowRoot.querySelectorAll(
         'site-details-permission-device-entry');
 
     assertEquals(deviceEntries.length, 2);
@@ -722,9 +743,9 @@ suite('SiteDetailsPermission', function() {
         deviceEntries[0]!.shadowRoot.querySelector('.url-directionality');
     assertTrue(!!firstDeviceDisplayName);
     assertEquals(firstDeviceDisplayName.textContent.trim(), 'Gadget');
-    assertFalse(!!deviceEntries[0]!.shadowRoot.querySelector(
-        'cr-policy-pref-indicator'));
-    assertFalse(deviceEntries[0]!.$.resetSite.hidden);
+    assertNull(
+        deviceEntries[0]!.shadowRoot.querySelector('cr-policy-pref-indicator'));
+    assertTrue(isVisible(deviceEntries[0]!.$.resetSite));
 
     // The second device entry is a policy granted exception.
     const secondDeviceDisplayName =
@@ -733,7 +754,7 @@ suite('SiteDetailsPermission', function() {
     assertEquals(secondDeviceDisplayName.textContent.trim(), 'Gizmo');
     assertTrue(!!deviceEntries[1]!.shadowRoot.querySelector(
         'cr-policy-pref-indicator'));
-    assertTrue(deviceEntries[1]!.$.resetSite.hidden);
+    assertFalse(isVisible(deviceEntries[1]!.$.resetSite));
   });
 
   test(
@@ -767,14 +788,12 @@ suite('SiteDetailsPermission', function() {
 
         const chooserType =
             await browserProxy.whenCalled('getChooserExceptionList');
+        await microtasksFinished();
         assertEquals(ChooserType.USB_DEVICES, chooserType);
-
-        // Flush the container to ensure that the container is populated.
-        flush();
 
         // Ensure that no any device entry as the chooser exception only has
         // incognito permission.
-        const deviceEntries = testElement.shadowRoot!.querySelectorAll(
+        const deviceEntries = testElement.shadowRoot.querySelectorAll(
             'site-details-permission-device-entry');
 
         assertEquals(deviceEntries.length, 0);
@@ -812,22 +831,21 @@ suite('SiteDetailsPermission', function() {
 
         const chooserType =
             await browserProxy.whenCalled('getChooserExceptionList');
+        await microtasksFinished();
         assertEquals(ChooserType.USB_DEVICES, chooserType);
-
-        // Flush the container to ensure that the container is populated.
-        flush();
 
         // Ensure that the chooser exception site origin with slash ending
         // still shows up.
-        const deviceEntries = testElement.shadowRoot!.querySelectorAll(
+        const deviceEntries = testElement.shadowRoot.querySelectorAll(
             'site-details-permission-device-entry');
         assertEquals(deviceEntries.length, 1);
         const deviceDisplayName =
             deviceEntries[0]!.shadowRoot.querySelector('.url-directionality');
         assertTrue(!!deviceDisplayName);
         assertEquals(deviceDisplayName.textContent.trim(), 'Gadget');
-        assertFalse(!!deviceEntries[0]!.shadowRoot.querySelector(
-            'cr-policy-pref-indicator'));
-        assertFalse(deviceEntries[0]!.$.resetSite.hidden);
+        assertNull(
+            deviceEntries[0]!.shadowRoot.querySelector(
+                'cr-policy-pref-indicator'));
+        assertTrue(isVisible(deviceEntries[0]!.$.resetSite));
       });
 });

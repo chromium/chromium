@@ -8,36 +8,49 @@
  * as Geolocation, for a given origin.
  */
 import 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
-import '../settings_shared.css.js';
-import '../settings_vars.css.js';
-import '../i18n_setup.js';
-import './md_select.css.js';
 import './site_details_permission_device_entry.js';
 
-import {I18nMixin} from 'chrome://resources/cr_elements/i18n_mixin.js';
+import {I18nMixinLit} from 'chrome://resources/cr_elements/i18n_mixin_lit.js';
+import {getCss as getMdSelectLitCss} from 'chrome://resources/cr_elements/md_select_lit.css.js';
+import {WebUiListenerMixinLit} from 'chrome://resources/cr_elements/web_ui_listener_mixin_lit.js';
 import {assert, assertNotReached, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {sanitizeInnerHtml} from 'chrome://resources/js/parse_html_subset.js';
-import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
+import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
-import {WebUiListenerMixin} from '../web_ui_listener_mixin.js';
+import {loadTimeData} from '../i18n_setup.js';
+import {getCss as getSettingsSharedCss} from '../settings_shared_lit.css.js';
 
 import {ChooserType, ContentSetting, ContentSettingsTypes, SiteSettingSource} from './constants.js';
-import {ListPropertyUpdateMixin} from './list_property_update_mixin.js';
-import {getTemplate} from './site_details_permission.html.js';
+import {getHtml} from './site_details_permission.html.js';
 import type {ChooserException, RawChooserException, RawSiteException} from './site_settings_browser_proxy.js';
-import {SiteSettingsMixin} from './site_settings_mixin.js';
+import {SiteSettingsMixinLit} from './site_settings_mixin_lit.js';
 
 export interface SiteDetailsPermissionElement {
   $: {
     details: HTMLElement,
     permission: HTMLSelectElement,
     permissionItem: HTMLElement,
-    permissionSecondary: HTMLElement,
   };
 }
 
-const SiteDetailsPermissionElementBase = ListPropertyUpdateMixin(
-    SiteSettingsMixin(WebUiListenerMixin(I18nMixin(PolymerElement))));
+function isNonDefaultAsk(
+    setting: ContentSetting, source: SiteSettingSource): boolean {
+  if (setting !== ContentSetting.ASK || source === SiteSettingSource.DEFAULT) {
+    return false;
+  }
+
+  assert(
+      source === SiteSettingSource.EXTENSION ||
+          source === SiteSettingSource.POLICY ||
+          source === SiteSettingSource.PREFERENCE,
+      'Only extensions, enterprise policy or preferences can change ' +
+          'the setting to ASK.');
+  return true;
+}
+
+const SiteDetailsPermissionElementBase =
+    SiteSettingsMixinLit(WebUiListenerMixinLit(I18nMixinLit(CrLitElement)));
 
 export class SiteDetailsPermissionElement extends
     SiteDetailsPermissionElementBase {
@@ -45,96 +58,76 @@ export class SiteDetailsPermissionElement extends
     return 'site-details-permission';
   }
 
-  static get template() {
-    return getTemplate();
+  static override get styles() {
+    return [
+      getSettingsSharedCss(),
+      getMdSelectLitCss(),
+    ];
   }
 
-  static get properties() {
+  override render() {
+    return getHtml.bind(this)();
+  }
+
+  static override get properties() {
     return {
       /**
        * If this is a sound content setting, then this controls whether it
        * should use "Automatic" instead of "Allow" as the default setting
        * allow label.
        */
-      useAutomaticLabel: {type: Boolean, value: false},
+      useAutomaticLabel: {type: Boolean},
 
       /**
        * Controls whether the content setting should use "Block if site is
        * unfamiliar" as the default setting label.
        */
-      useBlockIfUnfamiliarLabelForDefault: {type: Boolean, value: false},
+      useBlockIfUnfamiliarLabelForDefault: {type: Boolean},
 
       /**
        * The site that this widget is showing details for, or null if this
        * widget should be hidden.
        */
-      site: Object,
+      site: {type: Object},
 
       /**
        * The default setting for this permission category.
        */
-      defaultSetting_: String,
+      defaultSetting_: {type: String},
 
-      label: String,
+      label: {type: String},
 
-      icon: String,
-
-      /**
-       * Expose ContentSetting enum to HTML bindings.
-       */
-      contentSettingEnum_: {
-        type: Object,
-        value: ContentSetting,
-      },
+      icon: {type: String},
 
       /**
        * Array of chooser exceptions to display in the widget.
        */
-      chooserExceptions_: {
-        type: Array,
-        value() {
-          return [];
-        },
-      },
+      chooserExceptions_: {type: Array},
 
       /**
        * The chooser type that this element is displaying data for.
        * See site_settings/constants.js for possible values.
        */
-      chooserType: {
-        type: String,
-        value: ChooserType.NONE,
-      },
+      chooserType: {type: String},
 
       /**
        * If the permission for this category permission is blocked on the system
        * level, this will be populated with the key that can be used to look up
        * the warning to be shown in the UI.
        */
-      systemPermissionWarningKey_: {
-        type: String,
-        value: null,
-        observer: 'attachSystemPermissionSettingsLinkClick_',
-      },
+      systemPermissionWarningKey_: {type: String},
     };
   }
 
-  static get observers() {
-    return [
-      'siteChanged_(site)',
-      'updateChooserExceptions_(site, chooserType)',
-    ];
-  }
-
-  declare useAutomaticLabel: boolean;
-  declare useBlockIfUnfamiliarLabelForDefault: boolean;
-  declare site: RawSiteException;
-  declare private chooserExceptions_: ChooserException[];
-  declare chooserType: ChooserType;
-  declare private systemPermissionWarningKey_: string;
-  declare private defaultSetting_: ContentSetting;
-  declare label: string;
-  declare icon: string;
+  accessor useAutomaticLabel: boolean = false;
+  accessor useBlockIfUnfamiliarLabelForDefault: boolean = false;
+  accessor site: RawSiteException|null = null;
+  accessor label: string = '';
+  accessor icon: string = '';
+  accessor chooserType: ChooserType = ChooserType.NONE;
+  protected accessor chooserExceptions_: ChooserException[] = [];
+  private accessor defaultSetting_: ContentSetting|undefined = undefined;
+  private accessor systemPermissionWarningKey_: string|null = null;
 
   override connectedCallback() {
     super.connectedCallback();
@@ -156,6 +149,40 @@ export class SiteDetailsPermissionElement extends
         'osGlobalPermissionChanged', (messages: ContentSettingsTypes[]) => {
           this.setSystemPermissionWarningKey_(messages);
         });
+  }
+
+  override willUpdate(changedProperties: PropertyValues<this>) {
+    super.willUpdate(changedProperties);
+
+    if (changedProperties.has('site') || changedProperties.has('chooserType')) {
+      this.updateChooserExceptions_();
+    }
+
+    if (changedProperties.has('site') && this.site) {
+      this.updateOsPermissionWarning_();
+      if (this.site.source === SiteSettingSource.DEFAULT) {
+        this.defaultSetting_ = this.site.setting;
+      } else {
+        // The default setting is unknown, so consult the C++ backend for it.
+        this.updateDefaultPermission_();
+      }
+    }
+  }
+
+  override updated(changedProperties: PropertyValues<this>) {
+    super.updated(changedProperties);
+
+    if (changedProperties.has('site') && this.site) {
+      this.$.permission.value = this.site.source === SiteSettingSource.DEFAULT ?
+          ContentSetting.DEFAULT :
+          this.site.setting;
+
+      if (isNonDefaultAsk(this.site.setting, this.site.source)) {
+        assert(
+            this.$.permission.value === ContentSetting.ASK,
+            '\'Ask\' should only show up when it\'s currently selected.');
+      }
+    }
   }
 
   /**
@@ -185,6 +212,10 @@ export class SiteDetailsPermissionElement extends
    * sites of exception that doesn't match |this.site|.
    */
   private processChooserExceptions_(exceptionList: RawChooserException[]) {
+    if (!this.site) {
+      return;
+    }
+    const currentSite = this.site;
     // TODO(crbug.com/40887747): Move this processing logic to the backend and
     // remove this function.
     const siteFilter = (site: RawSiteException) => {
@@ -192,15 +223,15 @@ export class SiteDetailsPermissionElement extends
       // hence converting it to URL and using URL.origin for
       // comparison to avoid mismatch due to the slash ending.
       const url = this.toUrl(site.origin);
-      const targetUrl = this.toUrl(this.site.origin);
+      const targetUrl = this.toUrl(currentSite.origin);
       if (!url || !targetUrl) {
         return false;
       }
-      return site.incognito === this.site.incognito &&
+      return site.incognito === currentSite.incognito &&
           url.origin === targetUrl.origin;
     };
 
-    const exceptions =
+    this.chooserExceptions_ =
         exceptionList
             .filter(exception => {
               // Filters out exceptions that don't have any site matching
@@ -214,43 +245,15 @@ export class SiteDetailsPermissionElement extends
                                 .map(site => this.expandSiteException(site));
               return Object.assign(exception, {sites});
             });
-    this.updateList(
-        'chooserExceptions_', x => x.displayName, exceptions,
-        /*identityBasedUpdate=*/ true);
-  }
-
-  /**
-   * Updates the drop-down value after |site| has changed. If |site| is null,
-   * this element will hide.
-   * @param site The site to display.
-   */
-  private siteChanged_(site: RawSiteException|null) {
-    if (!site) {
-      return;
-    }
-
-    this.updateOsPermissionWarning_();
-
-    if (site.source === SiteSettingSource.DEFAULT) {
-      this.defaultSetting_ = site.setting;
-      this.$.permission.value = ContentSetting.DEFAULT;
-    } else {
-      // The default setting is unknown, so consult the C++ backend for it.
-      this.updateDefaultPermission_();
-      this.$.permission.value = site.setting;
-    }
-
-    if (this.isNonDefaultAsk_(site.setting, site.source)) {
-      assert(
-          this.$.permission.value === ContentSetting.ASK,
-          '\'Ask\' should only show up when it\'s currently selected.');
-    }
   }
 
   /**
    * Updates the default permission setting for this permission category.
    */
   private updateDefaultPermission_() {
+    if (!this.category) {
+      return;
+    }
     this.browserProxy.getDefaultValueForContentType(this.category)
         .then((defaultValue) => {
           this.defaultSetting_ = defaultValue.setting;
@@ -271,292 +274,240 @@ export class SiteDetailsPermissionElement extends
   /**
    * Handles the category permission changing for this origin.
    */
-  private onPermissionSelectionChange_() {
+  protected onPermissionSelectionChange_() {
+    assert(this.site);
+    assert(this.category);
     this.browserProxy.setOriginPermissions(
         this.site.origin, this.category,
         this.$.permission.value as ContentSetting);
   }
 
   /**
-   * @param category The permission type.
-   * @return if we should use the custom labels for the sound type.
-   */
-  private useCustomSoundLabels_(category: ContentSettingsTypes): boolean {
-    return category === ContentSettingsTypes.SOUND;
-  }
-
-  /**
    * Updates the string used for this permission category's default setting.
-   * @param defaultSetting Value of the default setting for this permission
-   *     category.
-   * @param category The permission type.
-   * @param useAutomaticLabel Whether to use the automatic label if the default
-   *     setting value is allow.
    */
-  private defaultSettingString_(
-      defaultSetting: ContentSetting, category: ContentSettingsTypes,
-      useAutomaticLabel: boolean, useBlockIfUnfamiliarLabel: boolean): string {
-    if (defaultSetting === undefined || category === undefined ||
-        useAutomaticLabel === undefined) {
+  protected getDefaultSettingString_(): string {
+    if (!this.defaultSetting_ || !this.category) {
       return '';
     }
 
-    if (useBlockIfUnfamiliarLabel) {
+    if (this.useBlockIfUnfamiliarLabelForDefault) {
       return this.i18n('siteSettingsActionBlockOnUnfamiliarSitesDefaultMenu');
     }
 
-    if (defaultSetting === ContentSetting.ASK) {
+    if (this.defaultSetting_ === ContentSetting.ASK) {
       return this.i18n('siteSettingsActionAskDefault');
-    } else if (defaultSetting === ContentSetting.ALLOW) {
-      if (this.useCustomSoundLabels_(category) && useAutomaticLabel) {
+    } else if (this.defaultSetting_ === ContentSetting.ALLOW) {
+      if (this.category === ContentSettingsTypes.SOUND &&
+          this.useAutomaticLabel) {
         return this.i18n('siteSettingsActionAutomaticDefault');
       }
       return this.i18n('siteSettingsActionAllowDefault');
-    } else if (defaultSetting === ContentSetting.BLOCK) {
-      if (this.useCustomSoundLabels_(category)) {
+    } else if (this.defaultSetting_ === ContentSetting.BLOCK) {
+      if (this.category === ContentSettingsTypes.SOUND) {
         return this.i18n('siteSettingsActionMuteDefault');
       }
       return this.i18n('siteSettingsActionBlockDefault');
     }
     assertNotReached(
-        `No string for ${this.category}'s default of ${defaultSetting}`);
+        `No string for ${this.category}'s default of ${this.defaultSetting_}`);
   }
 
   /**
    * Updates the string used for this permission category's block setting.
-   * @param category The permission type.
-   * @param blockString 'Block' label.
-   * @param muteString 'Mute' label.
    */
-  private blockSettingString_(
-      category: ContentSettingsTypes, blockString: string,
-      muteString: string): string {
-    if (this.useCustomSoundLabels_(category)) {
-      return muteString;
+  protected getBlockSettingString_(): string {
+    if (this.category === ContentSettingsTypes.SOUND) {
+      return this.i18n('siteSettingsActionMute');
     }
-    return blockString;
+    return this.i18n('siteSettingsActionBlock');
   }
 
   /**
    * @return true if |this| should be hidden.
    */
-  private shouldHideCategory_() {
+  protected shouldHideCategory_(): boolean {
     return !this.site;
   }
 
   /**
    * Returns true if there's a string to display that provides more information
-   * about this permission's setting. Currently, this only gets called when
-   * |this.site| is updated.
-   * @param source The source of the permission.
-   * @param category The permission type.
-   * @param setting The permission setting.
-   * @return Whether the permission will have a source string to display.
+   * about this permission's setting.
    */
-  private hasPermissionInfoString_(
-      source: SiteSettingSource, category: ContentSettingsTypes,
-      setting: ContentSetting): boolean {
-    // This method assumes that an empty string will be returned for categories
-    // that have no permission info string.
-    return String(this.permissionInfoString_(
-               source, category, setting,
-               // Set all permission info string arguments as null. This is OK
-               // because there is no need to know what the information string
-               // will be, just whether there is one or not.
-               null, null, null, null, null, null,
-               // <if expr="is_win and _google_chrome">
-               null,
-               // </if>
-               null, null, null, null, null, null)) !== '';
+  protected hasPermissionInfoString_(): boolean {
+    return this.getPermissionInfoString_().toString() !== '';
   }
 
   /**
-   * Checks if there's a additional information to display, and returns the
+   * Checks if there's additional information to display, and returns the
    * class name to apply to permissions if so.
-   * @param source The source of the permission.
-   * @param category The permission type.
-   * @param setting The permission setting.
-   * @return CSS class applied when there is an additional description string.
    */
-  private permissionInfoStringClass_(
-      source: SiteSettingSource, category: ContentSettingsTypes,
-      setting: ContentSetting): string {
-    return (this.hasPermissionInfoString_(source, category, setting) ||
+  protected getPermissionInfoStringClass_(): string {
+    return (this.hasPermissionInfoString_() ||
             this.hasSystemPermissionWarning_()) ?
         'two-line' :
         '';
   }
 
   /**
-   * @param source The source of the permission.
    * @return Whether this permission can be controlled by the user.
    */
-  private isPermissionUserControlled_(source: SiteSettingSource): boolean {
-    return !(source === SiteSettingSource.ALLOWLIST ||
-             source === SiteSettingSource.POLICY ||
-             source === SiteSettingSource.EXTENSION ||
-             source === SiteSettingSource.KILL_SWITCH ||
-             source === SiteSettingSource.INSECURE_ORIGIN) &&
+  protected isPermissionUserControlled_(): boolean {
+    if (!this.site) {
+      return false;
+    }
+    return !(this.site.source === SiteSettingSource.ALLOWLIST ||
+             this.site.source === SiteSettingSource.POLICY ||
+             this.site.source === SiteSettingSource.EXTENSION ||
+             this.site.source === SiteSettingSource.KILL_SWITCH ||
+             this.site.source === SiteSettingSource.INSECURE_ORIGIN) &&
         !this.hasSystemPermissionWarning_();
   }
 
   /**
-   * @param category The permission type.
-   * @return Whether if the 'allow' option should be shown.
+   * @return Whether the 'allow' option should be shown.
    */
-  private showAllowedSetting_(category: ContentSettingsTypes) {
+  protected shouldShowAllowedSetting_(): boolean {
     return !(
-        category === ContentSettingsTypes.SERIAL_PORTS ||
-        category === ContentSettingsTypes.USB_DEVICES ||
-        category === ContentSettingsTypes.BLUETOOTH_SCANNING ||
-        category === ContentSettingsTypes.FILE_SYSTEM_WRITE ||
-        category === ContentSettingsTypes.HID_DEVICES ||
-        category === ContentSettingsTypes.BLUETOOTH_DEVICES
+        this.category === ContentSettingsTypes.SERIAL_PORTS ||
+        this.category === ContentSettingsTypes.USB_DEVICES ||
+        this.category === ContentSettingsTypes.BLUETOOTH_SCANNING ||
+        this.category === ContentSettingsTypes.FILE_SYSTEM_WRITE ||
+        this.category === ContentSettingsTypes.HID_DEVICES ||
+        this.category === ContentSettingsTypes.BLUETOOTH_DEVICES
         // <if expr="enable_smart_card">
-        || category === ContentSettingsTypes.SMART_CARD_READERS
+        || this.category === ContentSettingsTypes.SMART_CARD_READERS
         // </if>
     );
   }
 
   /**
-   * @param category The permission type.
-   * @param setting The setting of the permission.
-   * @param source The source of the permission.
    * @return Whether the 'ask' option should be shown.
    */
-  private showAskSetting_(
-      category: ContentSettingsTypes, setting: ContentSetting,
-      source: SiteSettingSource): boolean {
+  protected shouldShowAskSetting_(): boolean {
     // For chooser-based permissions 'ask' takes the place of 'allow'.
-    if (category === ContentSettingsTypes.SERIAL_PORTS ||
-        category === ContentSettingsTypes.USB_DEVICES ||
-        category === ContentSettingsTypes.HID_DEVICES ||
-        category === ContentSettingsTypes.BLUETOOTH_DEVICES) {
+    if (this.category === ContentSettingsTypes.SERIAL_PORTS ||
+        this.category === ContentSettingsTypes.USB_DEVICES ||
+        this.category === ContentSettingsTypes.HID_DEVICES ||
+        this.category === ContentSettingsTypes.BLUETOOTH_DEVICES) {
       return true;
     }
 
     // For Bluetooth scanning permission, File System write permission
     // and Smart card readers permission 'ask' takes the place of 'allow'.
     if (
-        category === ContentSettingsTypes.BLUETOOTH_SCANNING ||
-        category === ContentSettingsTypes.FILE_SYSTEM_WRITE
+        this.category === ContentSettingsTypes.BLUETOOTH_SCANNING ||
+        this.category === ContentSettingsTypes.FILE_SYSTEM_WRITE
         // <if expr="enable_smart_card">
-        || category === ContentSettingsTypes.SMART_CARD_READERS
+        || this.category === ContentSettingsTypes.SMART_CARD_READERS
         // </if>
     ) {
       return true;
     }
 
-    return this.isNonDefaultAsk_(setting, source);
+    if (!this.site) {
+      return false;
+    }
+
+    return isNonDefaultAsk(this.site.setting, this.site.source);
   }
 
   /**
    * @param messages The message with the blocked permission types.
-   * @return The key to lookup the warning. Null if the warning is not to be
-   * shown.
    */
   private setSystemPermissionWarningKey_(messages: ContentSettingsTypes[]) {
-    this.set(
-        'systemPermissionWarningKey_', ((category: ContentSettingsTypes) => {
-          // We return null as warningKey in case the category is not one of
-          // the listed, as the warning in case of an OS level block is
-          // supported only for camera, microphone and location permissions.
-          if (!messages.includes(category)) {
-            return null;
-          }
-          switch (category) {
-            case ContentSettingsTypes.CAMERA:
-              return 'siteSettingsCameraBlockedByOs';
-            case ContentSettingsTypes.MIC:
-              return 'siteSettingsMicrophoneBlockedByOs';
-            case ContentSettingsTypes.GEOLOCATION:
-              return 'siteSettingsLocationBlockedByOs';
-            case ContentSettingsTypes.ADS:
-            case ContentSettingsTypes.ANTI_ABUSE:
-            case ContentSettingsTypes.AR:
-            case ContentSettingsTypes.AUTO_PICTURE_IN_PICTURE:
-            case ContentSettingsTypes.AUTOMATIC_DOWNLOADS:
-            case ContentSettingsTypes.AUTOMATIC_FULLSCREEN:
-            case ContentSettingsTypes.BACKGROUND_SYNC:
-            case ContentSettingsTypes.BLUETOOTH_DEVICES:
-            case ContentSettingsTypes.BLUETOOTH_SCANNING:
-            case ContentSettingsTypes.CAPTURED_SURFACE_CONTROL:
-            case ContentSettingsTypes.CLIPBOARD:
-            case ContentSettingsTypes.COOKIES:
-            case ContentSettingsTypes.FEDERATED_IDENTITY_API:
-            case ContentSettingsTypes.FILE_SYSTEM_WRITE:
-            case ContentSettingsTypes.HAND_TRACKING:
-            case ContentSettingsTypes.HID_DEVICES:
-            case ContentSettingsTypes.IDLE_DETECTION:
-            case ContentSettingsTypes.IMAGES:
-            case ContentSettingsTypes.INLINE_CUE_MENU:
-            case ContentSettingsTypes.JAVASCRIPT:
-            case ContentSettingsTypes.JAVASCRIPT_OPTIMIZER:
-            case ContentSettingsTypes.KEYBOARD_LOCK:
-            case ContentSettingsTypes.LOCAL_FONTS:
-            case ContentSettingsTypes.LOCAL_NETWORK:
-            case ContentSettingsTypes.LOOPBACK_NETWORK:
-            case ContentSettingsTypes.MIDI_DEVICES:
-            case ContentSettingsTypes.MIXEDSCRIPT:
-            case ContentSettingsTypes.NOTIFICATIONS:
-            case ContentSettingsTypes.OFFER_WRITING_HELP:
-            case ContentSettingsTypes.PAYMENT_HANDLER:
-            case ContentSettingsTypes.PDF_DOCUMENTS:
-            case ContentSettingsTypes.PERFORMANCE:
-            case ContentSettingsTypes.POINTER_LOCK:
-            case ContentSettingsTypes.POPUPS:
-            case ContentSettingsTypes.PROTECTED_CONTENT:
-            case ContentSettingsTypes.PROTOCOL_HANDLERS:
-            case ContentSettingsTypes.SENSORS:
-            case ContentSettingsTypes.SERIAL_PORTS:
-            case ContentSettingsTypes.SITE_DATA:
-            case ContentSettingsTypes.SMART_CARD_READERS:
-            case ContentSettingsTypes.SOUND:
-            case ContentSettingsTypes.STORAGE_ACCESS:
-            case ContentSettingsTypes.USB_DEVICES:
-            case ContentSettingsTypes.VR:
-            case ContentSettingsTypes.WEB_APP_INSTALLATION:
-            case ContentSettingsTypes.WEB_PRINTING:
-            case ContentSettingsTypes.WINDOW_MANAGEMENT:
-            case ContentSettingsTypes.ZOOM_LEVELS:
-              return null;
-            default:
-              assertNotReachedCase(category);
-          }
-        })(this.category));
+    // We assign null as warningKey in case the category is not one of the
+    // listed, as the warning in case of an OS level block is supported only
+    // for camera, microphone and location permissions.
+    if (!this.category || !messages.includes(this.category)) {
+      this.systemPermissionWarningKey_ = null;
+      return;
+    }
+    switch (this.category) {
+      case ContentSettingsTypes.CAMERA:
+        this.systemPermissionWarningKey_ = 'siteSettingsCameraBlockedByOs';
+        break;
+      case ContentSettingsTypes.MIC:
+        this.systemPermissionWarningKey_ = 'siteSettingsMicrophoneBlockedByOs';
+        break;
+      case ContentSettingsTypes.GEOLOCATION:
+        this.systemPermissionWarningKey_ = 'siteSettingsLocationBlockedByOs';
+        break;
+      case ContentSettingsTypes.ADS:
+      case ContentSettingsTypes.ANTI_ABUSE:
+      case ContentSettingsTypes.AR:
+      case ContentSettingsTypes.AUTO_PICTURE_IN_PICTURE:
+      case ContentSettingsTypes.AUTOMATIC_DOWNLOADS:
+      case ContentSettingsTypes.AUTOMATIC_FULLSCREEN:
+      case ContentSettingsTypes.BACKGROUND_SYNC:
+      case ContentSettingsTypes.BLUETOOTH_DEVICES:
+      case ContentSettingsTypes.BLUETOOTH_SCANNING:
+      case ContentSettingsTypes.CAPTURED_SURFACE_CONTROL:
+      case ContentSettingsTypes.CLIPBOARD:
+      case ContentSettingsTypes.COOKIES:
+      case ContentSettingsTypes.FEDERATED_IDENTITY_API:
+      case ContentSettingsTypes.FILE_SYSTEM_WRITE:
+      case ContentSettingsTypes.HAND_TRACKING:
+      case ContentSettingsTypes.HID_DEVICES:
+      case ContentSettingsTypes.IDLE_DETECTION:
+      case ContentSettingsTypes.IMAGES:
+      case ContentSettingsTypes.INLINE_CUE_MENU:
+      case ContentSettingsTypes.JAVASCRIPT:
+      case ContentSettingsTypes.JAVASCRIPT_OPTIMIZER:
+      case ContentSettingsTypes.KEYBOARD_LOCK:
+      case ContentSettingsTypes.LOCAL_FONTS:
+      case ContentSettingsTypes.LOCAL_NETWORK:
+      case ContentSettingsTypes.LOOPBACK_NETWORK:
+      case ContentSettingsTypes.MIDI_DEVICES:
+      case ContentSettingsTypes.MIXEDSCRIPT:
+      case ContentSettingsTypes.NOTIFICATIONS:
+      case ContentSettingsTypes.OFFER_WRITING_HELP:
+      case ContentSettingsTypes.PAYMENT_HANDLER:
+      case ContentSettingsTypes.PDF_DOCUMENTS:
+      case ContentSettingsTypes.PERFORMANCE:
+      case ContentSettingsTypes.POINTER_LOCK:
+      case ContentSettingsTypes.POPUPS:
+      case ContentSettingsTypes.PROTECTED_CONTENT:
+      case ContentSettingsTypes.PROTOCOL_HANDLERS:
+      case ContentSettingsTypes.SENSORS:
+      case ContentSettingsTypes.SERIAL_PORTS:
+      case ContentSettingsTypes.SITE_DATA:
+      case ContentSettingsTypes.SMART_CARD_READERS:
+      case ContentSettingsTypes.SOUND:
+      case ContentSettingsTypes.STORAGE_ACCESS:
+      case ContentSettingsTypes.USB_DEVICES:
+      case ContentSettingsTypes.VR:
+      case ContentSettingsTypes.WEB_APP_INSTALLATION:
+      case ContentSettingsTypes.WEB_PRINTING:
+      case ContentSettingsTypes.WINDOW_MANAGEMENT:
+      case ContentSettingsTypes.ZOOM_LEVELS:
+        this.systemPermissionWarningKey_ = null;
+        break;
+      default:
+        assertNotReachedCase(this.category);
+    }
   }
 
   /** Attempts to open the system permission settings. */
-  private onSystemPermissionSettingsLinkClick_(event: MouseEvent) {
-    // Prevents navigation to href='#'.
-    event.preventDefault();
-    if (this.category !== null) {
-      this.browserProxy.openSystemPermissionSettings(this.category);
+  protected onSystemPermissionWarningClick_(event: MouseEvent) {
+    if ((event.target as HTMLElement).id === 'openSystemSettingsLink') {
+      // Prevents navigation to href='#'.
+      event.preventDefault();
+      if (this.category) {
+        this.browserProxy.openSystemPermissionSettings(this.category);
+      }
     }
   }
 
   /**
-   * @param category The permission type.
-   * @return The text of the warning. Null if the warning is not to be shown.
+   * @return The text of the warning.
    */
-  private getSystemPermissionWarning_(): TrustedHTML {
-    if (this.systemPermissionWarningKey_ !== null) {
-      return this.i18nAdvanced(
-          this.systemPermissionWarningKey_, {tags: ['a'], attrs: ['id']});
+  protected getSystemPermissionWarning_(): TrustedHTML {
+    if (this.systemPermissionWarningKey_ === null) {
+      return window.trustedTypes!.emptyHTML;
     }
-    return sanitizeInnerHtml('');
-  }
-
-  /** Attaches the click action to the anchor element. */
-  private attachSystemPermissionSettingsLinkClick_() {
-    const element: HTMLElement|null|undefined =
-        this.shadowRoot?.querySelector('#openSystemSettingsLink');
-    if (element !== null && element !== undefined) {
-      element.addEventListener('click', (me: MouseEvent) => {
-        this.onSystemPermissionSettingsLinkClick_(me);
-      });
-      // Set the correct aria label describing the link target.
-      let settingsPageName: string|null = null;
+    let rawHtml = loadTimeData.getString(this.systemPermissionWarningKey_);
+    let settingsPageName: string|null = null;
+    if (this.category) {
       switch (this.category) {
         case ContentSettingsTypes.CAMERA:
           settingsPageName = 'Camera';
@@ -619,138 +570,110 @@ export class SiteDetailsPermissionElement extends
         default:
           assertNotReachedCase(this.category);
       }
-      if (settingsPageName) {
-        element.setAttribute(
-            'aria-label', `System Settings: ${settingsPageName}`);
-      }
     }
+    if (settingsPageName) {
+      rawHtml = rawHtml.replace(
+          'id="openSystemSettingsLink"',
+          `id="openSystemSettingsLink" aria-label="System Settings: ${
+              settingsPageName}"`);
+    }
+    return sanitizeInnerHtml(
+        rawHtml, {tags: ['a'], attrs: ['id', 'aria-label']});
   }
 
   /**
-   * @return The text of the warning. Null if the permission is not blocked by
-   *     the OS.
+   * @return Whether the permission is blocked by the OS.
    */
   private hasSystemPermissionWarning_(): boolean {
-    return (this.systemPermissionWarningKey_ !== null);
+    return this.systemPermissionWarningKey_ !== null;
   }
 
   /**
-   * @param category The permission type.
-   * @return The text of the warning. Null if the permission is not to be
-   *     displayed.
+   * @return Whether the system permission warning should be displayed.
    */
-  private showSystemPermissionWarning_(
-      source: SiteSettingSource, category: ContentSettingsTypes,
-      setting: ContentSetting): boolean {
-    if (this.hasPermissionInfoString_(source, category, setting)) {
+  protected shouldShowSystemPermissionWarning_(): boolean {
+    if (this.hasPermissionInfoString_()) {
       return false;
     }
     return this.hasSystemPermissionWarning_();
   }
 
-
-  /**
-   * Returns true if the permission is set to a non-default 'ask'. Currently,
-   * this only gets called when |this.site| is updated.
-   * @param setting The setting of the permission.
-   * @param source The source of the permission.
-   */
-  private isNonDefaultAsk_(setting: ContentSetting, source: SiteSettingSource) {
-    if (setting !== ContentSetting.ASK ||
-        source === SiteSettingSource.DEFAULT) {
-      return false;
-    }
-
-    assert(
-        source === SiteSettingSource.EXTENSION ||
-            source === SiteSettingSource.POLICY ||
-            source === SiteSettingSource.PREFERENCE,
-        'Only extensions, enterprise policy or preferences can change ' +
-            'the setting to ASK.');
-    return true;
-  }
-
   /**
    * Updates the information string for the current permission.
-   * Currently, this only gets called when |this.site| is updated.
-   * @param source The source of the permission.
-   * @param category The permission type.
-   * @param setting The permission setting.
-   * @param  allowlistString The string to show if the permission is
-   *     allowlisted.
-   * @param adsBlocklistString The string to show if the site is
-   *     blocklisted for showing bad ads.
-   * @param adsBlockString The string to show if ads are blocked, but
-   *     the site is not blocklisted.
-   * @return The permission information string to display in the HTML.
    */
-  private permissionInfoString_(
-      source: SiteSettingSource, category: ContentSettingsTypes,
-      setting: ContentSetting,
-      allowlistString: string|null, adsBlocklistString: string|null,
-      adsBlockString: string|null, embargoString: string|null,
-      insecureOriginString: string|null, killSwitchString: string|null,
-      // <if expr="is_win and _google_chrome">
-      protectedContentIdentifierAllowedString: string|null,
-      // </if>
-      extensionAllowString: string|null, extensionBlockString: string|null,
-      extensionAskString: string|null, policyAllowString: string|null,
-      policyBlockString: string|null,
-      policyAskString: string|null): (TrustedHTML|null) {
-    if (source === undefined || category === undefined ||
-        setting === undefined) {
+  protected getPermissionInfoString_(): TrustedHTML {
+    if (!this.site || !this.category || !this.site.setting) {
       return window.trustedTypes!.emptyHTML;
     }
 
-    const extensionStrings: {[key: string]: string|null} = {};
-    extensionStrings[ContentSetting.ALLOW] = extensionAllowString;
-    extensionStrings[ContentSetting.BLOCK] = extensionBlockString;
-    extensionStrings[ContentSetting.ASK] = extensionAskString;
-
-    const policyStrings: {[key: string]: string|null} = {};
-    policyStrings[ContentSetting.ALLOW] = policyAllowString;
-    policyStrings[ContentSetting.BLOCK] = policyBlockString;
-    policyStrings[ContentSetting.ASK] = policyAskString;
-
-    function htmlOrNull(str: string|null): TrustedHTML|null {
-      return str === null ? null : sanitizeInnerHtml(str);
-    }
+    const source = this.site.source;
+    const category = this.category;
+    const setting = this.site.setting;
 
     if (source === SiteSettingSource.ALLOWLIST) {
-      return htmlOrNull(allowlistString);
+      return sanitizeInnerHtml(this.i18n('siteSettingsAllowlisted'));
     } else if (source === SiteSettingSource.ADS_FILTER_BLACKLIST) {
       assert(
           ContentSettingsTypes.ADS === category,
           'The ads filter blocklist only applies to Ads.');
-      return htmlOrNull(adsBlocklistString);
+      return sanitizeInnerHtml(
+          this.i18n('siteSettingsAdsBlockBlocklistedSingular'));
     } else if (
         category === ContentSettingsTypes.ADS &&
         setting === ContentSetting.BLOCK) {
-      return htmlOrNull(adsBlockString);
+      return sanitizeInnerHtml(
+          this.i18n('siteSettingsAdsBlockNotBlocklistedSingular'));
     } else if (source === SiteSettingSource.EMBARGO) {
       assert(
           ContentSetting.BLOCK === setting,
           'Embargo is only used to block permissions.');
-      return htmlOrNull(embargoString);
+      return sanitizeInnerHtml(this.i18n('siteSettingsSourceEmbargo'));
     } else if (source === SiteSettingSource.EXTENSION) {
-      return htmlOrNull(extensionStrings[setting]);
+      switch (setting) {
+        case ContentSetting.ALLOW:
+          return sanitizeInnerHtml(
+              this.i18n('siteSettingsSourceExtensionAllow'));
+        case ContentSetting.BLOCK:
+          return sanitizeInnerHtml(
+              this.i18n('siteSettingsSourceExtensionBlock'));
+        case ContentSetting.ASK:
+          return sanitizeInnerHtml(this.i18n('siteSettingsSourceExtensionAsk'));
+        case ContentSetting.DEFAULT:
+        case ContentSetting.SESSION_ONLY:
+          return window.trustedTypes!.emptyHTML;
+        default:
+          assertNotReachedCase(setting);
+      }
     } else if (source === SiteSettingSource.INSECURE_ORIGIN) {
       assert(
           ContentSetting.BLOCK === setting,
           'Permissions can only be blocked due to insecure origins.');
-      return htmlOrNull(insecureOriginString);
+      return sanitizeInnerHtml(this.i18n('siteSettingsSourceInsecureOrigin'));
     } else if (source === SiteSettingSource.KILL_SWITCH) {
       assert(
           ContentSetting.BLOCK === setting,
           'The permissions kill switch can only be used to block permissions.');
-      return htmlOrNull(killSwitchString);
+      return sanitizeInnerHtml(this.i18n('siteSettingsSourceKillSwitch'));
     } else if (source === SiteSettingSource.POLICY) {
-      return htmlOrNull(policyStrings[setting]);
+      switch (setting) {
+        case ContentSetting.ALLOW:
+          return sanitizeInnerHtml(this.i18n('siteSettingsSourcePolicyAllow'));
+        case ContentSetting.BLOCK:
+          return sanitizeInnerHtml(this.i18n('siteSettingsSourcePolicyBlock'));
+        case ContentSetting.ASK:
+          return sanitizeInnerHtml(this.i18n('siteSettingsSourcePolicyAsk'));
+        case ContentSetting.DEFAULT:
+        case ContentSetting.SESSION_ONLY:
+          return window.trustedTypes!.emptyHTML;
+        default:
+          assertNotReachedCase(setting);
+      }
       // <if expr="is_win and _google_chrome">
     } else if (
         category === ContentSettingsTypes.PROTECTED_CONTENT &&
         setting === ContentSetting.ALLOW) {
-      return htmlOrNull(protectedContentIdentifierAllowedString);
+      return sanitizeInnerHtml(
+          this.i18n('siteSettingsProtectedContentIdentifiersAllowedSubLabel'));
       // </if>
     } else if (
         source === SiteSettingSource.DEFAULT ||

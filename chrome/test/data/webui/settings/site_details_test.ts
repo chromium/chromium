@@ -13,6 +13,7 @@ import {loadTimeData, MetricsBrowserProxyImpl, PrefService, PrefsBrowserProxy, P
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
 import {TestBrowserProxy} from 'chrome://webui-test/test_browser_proxy.js';
+import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {TestMetricsBrowserProxy} from './test_metrics_browser_proxy.js';
 import {TestPrefsBrowserProxy} from './test_prefs_browser_proxy.js';
@@ -351,9 +352,9 @@ suite('SiteDetails', function() {
     const siteDetailsPermissions =
         testElement.shadowRoot!.querySelectorAll('site-details-permission');
     siteDetailsPermissions.forEach((siteDetailsPermission) => {
-      if (!isChromeOS &&
-          siteDetailsPermission.category ===
-              ContentSettingsTypes.PROTECTED_CONTENT) {
+      const category = siteDetailsPermission.category;
+      assert(category);
+      if (!isChromeOS && category === ContentSettingsTypes.PROTECTED_CONTENT) {
         return;
       }
 
@@ -375,16 +376,14 @@ suite('SiteDetails', function() {
         // </if>
       ];
 
-      if (categoriesWithNonUserSetAllow.includes(
-              siteDetailsPermission.category)) {
-        expectedSetting =
-            prefs.exceptions[siteDetailsPermission.category][0]!.setting;
-        expectedSource =
-            prefs.exceptions[siteDetailsPermission.category][0]!.source;
+      if (categoriesWithNonUserSetAllow.includes(category)) {
+        expectedSetting = prefs.exceptions[category][0]!.setting;
+        expectedSource = prefs.exceptions[category][0]!.source;
         expectedMenuValue = expectedSource === SiteSettingSource.DEFAULT ?
             ContentSetting.DEFAULT :
             expectedSetting;
       }
+      assert(siteDetailsPermission.site);
       assertEquals(expectedSetting, siteDetailsPermission.site.setting);
       assertEquals(expectedSource, siteDetailsPermission.site.source);
       assertEquals(expectedMenuValue, siteDetailsPermission.$.permission.value);
@@ -436,6 +435,7 @@ suite('SiteDetails', function() {
 
     await browserProxy.whenCalled('isOriginValid');
     await browserProxy.whenCalled('getOriginPermissions');
+    await microtasksFinished();
 
     testElement.shadowRoot!.querySelectorAll('site-details-permission')
         .forEach((siteDetailsPermission) => {
@@ -506,6 +506,7 @@ suite('SiteDetails', function() {
     await flushTasks();
 
     // Make sure initial state is as expected.
+    assert(notificationPermission.site);
     assertEquals(ContentSetting.ASK, notificationPermission.site.setting);
     assertEquals(SiteSettingSource.POLICY, notificationPermission.site.source);
     assertEquals(ContentSetting.ASK, notificationPermission.$.permission.value);
@@ -528,6 +529,7 @@ suite('SiteDetails', function() {
     assertTrue(args[1].includes(ContentSettingsTypes.NOTIFICATIONS));
 
     // Check |notificationPermission| now shows the new permission value.
+    assert(notificationPermission.site);
     assertEquals(ContentSetting.BLOCK, notificationPermission.site.setting);
     assertEquals(SiteSettingSource.DEFAULT, notificationPermission.site.source);
     assertEquals(

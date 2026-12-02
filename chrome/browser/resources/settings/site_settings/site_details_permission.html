@@ -1,82 +1,50 @@
-    <style include="settings-shared md-select"></style>
-    <div id="details" hidden$="[[shouldHideCategory_(site)]]">
+<!-- #html_wrapper_imports_start
+import {ContentSetting} from './constants.js';
+#html_wrapper_imports_end -->
+    <div id="details" ?hidden="${this.shouldHideCategory_()}">
       <div id="permissionItem"
-          class$="list-item [[permissionInfoStringClass_(site.source,
-                                            category,
-                                            site.setting,
-                                            systemPermissionWarningKey_)]]">
+          class="list-item ${this.getPermissionInfoStringClass_()}">
         <div>
-          <cr-icon icon="[[icon]]" aria-hidden="true" role="presentation">
+          <cr-icon .icon="${this.icon}" aria-hidden="true" role="presentation">
           </cr-icon>
         </div>
         <div class="middle" id="permissionHeader">
-          [[label]]
+          ${this.label}
           <div class="secondary" id="permissionSecondary"
-              hidden$="[[!showSystemPermissionWarning_(site.source,
-                  category,site.setting,systemPermissionWarningKey_)]]"
-              inner-h-t-m-l="[[getSystemPermissionWarning_(
-                  systemPermissionWarningKey_)]]">
+              ?hidden="${!this.shouldShowSystemPermissionWarning_()}"
+              .innerHTML="${this.getSystemPermissionWarning_()}"
+              @click="${this.onSystemPermissionWarningClick_}">
           </div>
           <div class="secondary" id="permissionSecondary"
-              hidden$="[[!hasPermissionInfoString_(site.source,
-                                        category,
-                                        site.setting, 
-                                        systemPermissionWarningKey_)]]"
-              inner-h-t-m-l="[[permissionInfoString_(
-                site.source,
-                category,
-                site.setting,
-                '$i18nPolymer{siteSettingsAllowlisted}',
-                '$i18nPolymer{siteSettingsAdsBlockBlocklistedSingular}',
-                '$i18nPolymer{siteSettingsAdsBlockNotBlocklistedSingular}',
-                '$i18nPolymer{siteSettingsSourceEmbargo}',
-                '$i18nPolymer{siteSettingsSourceInsecureOrigin}',
-                '$i18nPolymer{siteSettingsSourceKillSwitch}',
-<if expr="is_win and _google_chrome">
-                '$i18nPolymer{siteSettingsProtectedContentIdentifiersAllowedSubLabel}',
-</if>
-                '$i18nPolymer{siteSettingsSourceExtensionAllow}',
-                '$i18nPolymer{siteSettingsSourceExtensionBlock}',
-                '$i18nPolymer{siteSettingsSourceExtensionAsk}',
-                '$i18nPolymer{siteSettingsSourcePolicyAllow}',
-                '$i18nPolymer{siteSettingsSourcePolicyBlock}',
-                '$i18nPolymer{siteSettingsSourcePolicyAsk}')]]">
+              ?hidden="${!this.hasPermissionInfoString_()}"
+              .innerHTML="${this.getPermissionInfoString_()}">
           </div>
         </div>
         <select id="permission" class="md-select"
-            aria-label$="[[label]]"
+            aria-label="${this.label}"
             aria-describedby="permissionSecondary"
-            on-change="onPermissionSelectionChange_"
-            disabled$="[[!isPermissionUserControlled_(site.source, category,
-                              site.setting, systemPermissionWarningKey_)]]">
-          <option id="default" value$="[[contentSettingEnum_.DEFAULT]]">
-            [[defaultSettingString_(
-                defaultSetting_,
-                category,
-                useAutomaticLabel,
-                useBlockIfUnfamiliarLabelForDefault)]]
+            @change="${this.onPermissionSelectionChange_}"
+            ?disabled="${!this.isPermissionUserControlled_()}">
+          <option id="default" value="${ContentSetting.DEFAULT}">
+            ${this.getDefaultSettingString_()}
           </option>
-          <option id="allow" value$="[[contentSettingEnum_.ALLOW]]"
-              hidden$="[[!showAllowedSetting_(category)]]">
+          <option id="allow" value="${ContentSetting.ALLOW}"
+              ?hidden="${!this.shouldShowAllowedSetting_()}">
             $i18n{siteSettingsActionAllow}
           </option>
-          <option id="block" value$="[[contentSettingEnum_.BLOCK]]">
-            [[blockSettingString_(
-                category,
-                '$i18n{siteSettingsActionBlock}',
-                '$i18n{siteSettingsActionMute}')]]
+          <option id="block" value="${ContentSetting.BLOCK}">
+            ${this.getBlockSettingString_()}
           </option>
-          <option id="ask" value$="[[contentSettingEnum_.ASK]]"
-              hidden$="[[!showAskSetting_(category, site.setting,
-                                          site.source)]]">
+          <option id="ask" value="${ContentSetting.ASK}"
+              ?hidden="${!this.shouldShowAskSetting_()}">
             $i18n{siteSettingsActionAsk}
           </option>
         </select>
       </div>
       <div class="list-frame" role="table">
-        <template is="dom-repeat" items="[[chooserExceptions_]]">
-          <site-details-permission-device-entry exception="[[item]]">
+        ${this.chooserExceptions_.map(item => html`
+          <site-details-permission-device-entry .exception="${item}">
           </site-details-permission-device-entry>
-        </template>
+        `)}
       </div>
     </div>

@@ -800,7 +800,6 @@ build_webui("build") {
     "site_settings/file_system_site_details.css",
     "site_settings/file_system_site_entry.css",
     "site_settings/file_system_site_entry_item.css",
-    "site_settings/md_select.css",
     "site_settings/media_picker.css",
     "site_settings/protocol_handlers.css",
     "site_settings/recent_site_permissions.css",
