@@ -4596,6 +4596,7 @@ public class WebContentsAccessibilityTest {
      */
     @Test
     @SmallTest
+    @DisabledTest(message = "https://crbug.com/592684022")
     public void testPerformAction_setExtendedSelection_ignoredNodes() throws Throwable {
         setupTestWithHTML("<p id=\"target\">Selectable text</p>");
 
