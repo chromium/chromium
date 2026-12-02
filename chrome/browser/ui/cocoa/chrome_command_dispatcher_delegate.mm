@@ -173,7 +173,9 @@
       bridge->host()->ExecuteCommand(
           result.chrome_command, ui::mojom::WindowOpenDisposition::kCurrentTab,
           /*is_before_first_responder=*/false, &was_executed);
-      CHECK(was_executed, base::NotFatalUntil::M162);
+      // TODO(crbug.com/587618413): CHECK-exclusion: Convert to a CHECK once we are confident it
+      // won't be triggered.
+      DCHECK(was_executed);
       return ui::PerformKeyEquivalentResult::kHandled;
     }
   }
