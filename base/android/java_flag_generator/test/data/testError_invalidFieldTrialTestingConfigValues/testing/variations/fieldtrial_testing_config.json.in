@@ -1,0 +1,23 @@
+{
+    "Study": [
+        {
+            "platforms": [
+                "android"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "params": {
+                        "bool_param": "True",
+                        "double_param": "abc",
+                        "int_param": "4.2",
+                        "string_param": "Any value is a valid string."
+                    },
+                    "enable_features": [
+                        "Feature"
+                    ]
+                }
+            ]
+        }
+    ]
+}

@@ -1,0 +1,80 @@
+{
+    "DisabledStudy": [
+        {
+            "platforms": [
+                "android"
+            ],
+            "experiments": [
+                {
+                    "name": "Disabled",
+                    "params": {
+                        "of_disabled_feature": "false"
+                    },
+                    "disable_features": [
+                        "DisabledByConfig"
+                    ]
+                }
+            ]
+        }
+    ],
+    "EnabledStudy": [
+        {
+            "platforms": [
+                "android"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "params": {
+                        "empty_int": "",
+                        "empty_string": "",
+                        "set_bool": "true",
+                        "set_double": "1e-3",
+                        "set_int": "-42",
+                        "set_string": "quote\" backslash\\ newline\n tab\t control\u0001",
+                        "unknown_default_value": "3"
+                    },
+                    "enable_features": [
+                        "EnabledByConfig"
+                    ]
+                }
+            ]
+        }
+    ],
+    "TwoStudies1": [
+        {
+            "platforms": [
+                "android"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "params": {
+                        "of_feature_in_two_studies": "1"
+                    },
+                    "enable_features": [
+                        "InTwoStudies"
+                    ]
+                }
+            ]
+        }
+    ],
+    "TwoStudies2": [
+        {
+            "platforms": [
+                "android"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "params": {
+                        "of_feature_in_two_studies": "2"
+                    },
+                    "enable_features": [
+                        "InTwoStudies"
+                    ]
+                }
+            ]
+        }
+    ]
+}

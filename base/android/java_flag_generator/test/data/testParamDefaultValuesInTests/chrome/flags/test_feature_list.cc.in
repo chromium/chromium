@@ -1,0 +1,106 @@
+namespace foo {
+
+BASE_FEATURE(kEnabledByConfig, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kDisabledByConfig, base::FEATURE_ENABLED_BY_DEFAULT);
+BASE_FEATURE(kNotInConfig, base::FEATURE_ENABLED_BY_DEFAULT);
+BASE_FEATURE(kInTwoStudies, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kNotExposed, base::FEATURE_DISABLED_BY_DEFAULT);
+
+// The params of a feature that the config enables have the values that the
+// config sets.
+BASE_FEATURE_PARAM(bool, kSetBool, &kEnabledByConfig, "set_bool", false);
+BASE_FEATURE_PARAM(int, kSetInt, &kEnabledByConfig, "set_int", 0);
+BASE_FEATURE_PARAM(double, kSetDouble, &kEnabledByConfig, "set_double", 0.5);
+// The value is escaped in the generated Java string literal.
+BASE_FEATURE_PARAM(std::string,
+                   kSetString,
+                   &kEnabledByConfig,
+                   "set_string",
+                   "");
+// Unlike for other types, an empty string is a value.
+BASE_FEATURE_PARAM(std::string,
+                   kEmptyString,
+                   &kEnabledByConfig,
+                   "empty_string",
+                   "default");
+// The default value doesn't need to be known when the config sets the param.
+BASE_FEATURE_PARAM(int,
+                   kUnknownDefaultValue,
+                   &kEnabledByConfig,
+                   "unknown_default_value",
+                   kSomeValue);
+// Params that the config doesn't set, or sets to an empty value, have their
+// default values.
+BASE_FEATURE_PARAM(int, kUnsetInt, &kEnabledByConfig, "unset_int", 1);
+BASE_FEATURE_PARAM(int, kEmptyInt, &kEnabledByConfig, "empty_int", 2);
+
+// The params of a feature that the config disables have their default values,
+// even if the config sets them.
+BASE_FEATURE_PARAM(bool,
+                   kOfDisabledFeature,
+                   &kDisabledByConfig,
+                   "of_disabled_feature",
+                   true);
+
+// The params of a feature that the config doesn't override have their default
+// values.
+BASE_FEATURE_PARAM(double,
+                   kDefaultDouble,
+                   &kNotInConfig,
+                   "default_double",
+                   0.25);
+// The value is kept as written, escape sequences included.
+BASE_FEATURE_PARAM(std::string,
+                   kEscapedDefault,
+                   &kNotInConfig,
+                   "escaped_default",
+                   "a\"b\\c");
+
+// Set by the first study by name that overrides kInTwoStudies.
+BASE_FEATURE_PARAM(int,
+                   kOfFeatureInTwoStudies,
+                   &kInTwoStudies,
+                   "of_feature_in_two_studies",
+                   0);
+
+// The feature name of a feature that is not exposed to Java is a string.
+BASE_FEATURE_PARAM(int,
+                   kOfNotExposedFeature,
+                   &kNotExposed,
+                   "of_not_exposed_feature",
+                   0);
+
+const base::Feature* const kFeaturesExposedToJava[] = {
+    &kEnabledByConfig,
+    &kDisabledByConfig,
+    &kNotInConfig,
+    &kInTwoStudies,
+};
+
+const base::FeatureParam<bool>* const kBooleanParamsExposedToJava[] = {
+    &kSetBool,
+    &kOfDisabledFeature,
+};
+const base::FeatureParam<int>* const kIntParamsExposedToJava[] = {
+    &kSetInt,
+    &kUnknownDefaultValue,
+    &kUnsetInt,
+    &kEmptyInt,
+    &kOfFeatureInTwoStudies,
+    &kOfNotExposedFeature,
+};
+const base::FeatureParam<double>* const kDoubleParamsExposedToJava[] = {
+    &kSetDouble,
+    &kDefaultDouble,
+};
+const base::FeatureParam<std::string>* const kStringParamsExposedToJava[] = {
+    &kSetString,
+    &kEmptyString,
+    &kEscapedDefault,
+};
+
+static int64_t JNI_SampleFeatureMap_GetNativeMap(JNIEnv* env) {
+  return reinterpret_cast<int64_t>(GetFeatureMap());
+}
+
+}  // namespace foo

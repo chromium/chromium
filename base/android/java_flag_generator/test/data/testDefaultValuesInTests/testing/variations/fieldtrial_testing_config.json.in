@@ -1,0 +1,126 @@
+{
+    "DesktopAndroidStudy": [
+        {
+            "platforms": [
+                "ios",
+                "linux"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "EnabledOnDesktopAndroid",
+                        "EnabledOnWebView"
+                    ]
+                }
+            ]
+        },
+        {
+            "platforms": [
+                "android_desktop"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "EnabledOnDesktopAndroid"
+                    ]
+                }
+            ]
+        }
+    ],
+    "EnabledAndDisabledStudy": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop",
+                "android_webview"
+            ],
+            "experiments": [
+                {
+                    "name": "Group",
+                    "enable_features": [
+                        "EnabledByConfig",
+                        "UnknownDefaultState"
+                    ],
+                    "disable_features": [
+                        "DisabledByConfig"
+                    ]
+                }
+            ]
+        }
+    ],
+    "FormFactorStudy": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop",
+                "android_webview"
+            ],
+            "form_factors": [
+                "desktop"
+            ],
+            "experiments": [
+                {
+                    "name": "Desktop",
+                    "enable_features": [
+                        "EnabledOnDesktopFormFactor"
+                    ]
+                }
+            ]
+        },
+        {
+            "platforms": [
+                "android",
+                "android_desktop",
+                "android_webview"
+            ],
+            "form_factors": [
+                "phone",
+                "tablet"
+            ],
+            "experiments": [
+                {
+                    "name": "Phone",
+                    "enable_features": [
+                        "EnabledOnPhoneFormFactor"
+                    ]
+                }
+            ]
+        }
+    ],
+    "OtherFiltersStudy": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop",
+                "android_webview"
+            ],
+            "is_low_end_device": "true",
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "EnabledDespiteOtherFilters"
+                    ],
+                    "min_os_version": "99.0.0"
+                }
+            ]
+        }
+    ],
+    "WebViewStudy": [
+        {
+            "platforms": [
+                "android_webview"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "EnabledOnWebView"
+                    ]
+                }
+            ]
+        }
+    ]
+}

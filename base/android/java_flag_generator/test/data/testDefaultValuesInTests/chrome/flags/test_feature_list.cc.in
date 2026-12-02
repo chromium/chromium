@@ -1,0 +1,44 @@
+namespace foo {
+
+// Not overridden by the field trial testing config, so their default values in
+// tests are their default states.
+BASE_FEATURE(kEnabledByDefault, base::FEATURE_ENABLED_BY_DEFAULT);
+BASE_FEATURE(kDisabledByDefault, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kEnabledByDefaultOnDesktop,
+             BUILDFLAG(IS_DESKTOP_ANDROID) ? base::FEATURE_ENABLED_BY_DEFAULT
+                                           : base::FEATURE_DISABLED_BY_DEFAULT);
+
+// Overridden on all platforms.
+BASE_FEATURE(kEnabledByConfig, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kDisabledByConfig, base::FEATURE_ENABLED_BY_DEFAULT);
+// The default state doesn't need to be known when the config overrides it.
+BASE_FEATURE(kUnknownDefaultState, kSomeDefaultState);
+
+// Overridden on some platforms or form factors only.
+BASE_FEATURE(kEnabledOnDesktopAndroid, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kEnabledOnWebView, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kEnabledOnDesktopFormFactor, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kEnabledOnPhoneFormFactor, base::FEATURE_DISABLED_BY_DEFAULT);
+
+// Overridden by a study config with filters that are ignored.
+BASE_FEATURE(kEnabledDespiteOtherFilters, base::FEATURE_DISABLED_BY_DEFAULT);
+
+const base::Feature* const kFeaturesExposedToJava[] = {
+    &kEnabledByDefault,
+    &kDisabledByDefault,
+    &kEnabledByDefaultOnDesktop,
+    &kEnabledByConfig,
+    &kDisabledByConfig,
+    &kUnknownDefaultState,
+    &kEnabledOnDesktopAndroid,
+    &kEnabledOnWebView,
+    &kEnabledOnDesktopFormFactor,
+    &kEnabledOnPhoneFormFactor,
+    &kEnabledDespiteOtherFilters,
+};
+
+static int64_t JNI_SampleFeatureMap_GetNativeMap(JNIEnv* env) {
+  return reinterpret_cast<int64_t>(GetFeatureMap());
+}
+
+}  // namespace foo

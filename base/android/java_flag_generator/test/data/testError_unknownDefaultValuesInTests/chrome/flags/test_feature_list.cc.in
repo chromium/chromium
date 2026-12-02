@@ -1,0 +1,15 @@
+namespace foo {
+BASE_FEATURE(kUnknownDefaultState, kSomeDefaultState);
+BASE_FEATURE(kFeature, base::FEATURE_ENABLED_BY_DEFAULT);
+BASE_FEATURE_PARAM(int, kUnknownDefaultValue, &kFeature, "unknown", kSomeValue);
+const base::Feature* const kFeaturesExposedToJava[] = {
+    &kUnknownDefaultState,
+    &kFeature,
+};
+const base::FeatureParam<int>* const kIntParamsExposedToJava[] = {
+    &kUnknownDefaultValue,
+};
+static int64_t JNI_SampleFeatureMap_GetNativeMap(JNIEnv* env) {
+  return reinterpret_cast<int64_t>(GetFeatureMap());
+}
+}  // namespace foo

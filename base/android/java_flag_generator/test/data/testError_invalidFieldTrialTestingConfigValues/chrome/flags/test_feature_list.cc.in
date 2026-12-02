@@ -1,0 +1,25 @@
+namespace foo {
+BASE_FEATURE(kFeature, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE_PARAM(bool, kBoolParam, &kFeature, "bool_param", false);
+BASE_FEATURE_PARAM(int, kIntParam, &kFeature, "int_param", 0);
+BASE_FEATURE_PARAM(double, kDoubleParam, &kFeature, "double_param", 0);
+BASE_FEATURE_PARAM(std::string, kStringParam, &kFeature, "string_param", "");
+const base::Feature* const kFeaturesExposedToJava[] = {
+    &kFeature,
+};
+const base::FeatureParam<bool>* const kBooleanParamsExposedToJava[] = {
+    &kBoolParam,
+};
+const base::FeatureParam<int>* const kIntParamsExposedToJava[] = {
+    &kIntParam,
+};
+const base::FeatureParam<double>* const kDoubleParamsExposedToJava[] = {
+    &kDoubleParam,
+};
+const base::FeatureParam<std::string>* const kStringParamsExposedToJava[] = {
+    &kStringParam,
+};
+static int64_t JNI_SampleFeatureMap_GetNativeMap(JNIEnv* env) {
+  return reinterpret_cast<int64_t>(GetFeatureMap());
+}
+}  // namespace foo

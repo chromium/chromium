@@ -1,0 +1,35 @@
+{
+    "DisabledStudy": [
+        {
+            "platforms": [
+                "android"
+            ],
+            "experiments": [
+                {
+                    "name": "Disabled",
+                    "params": {
+                        "unknown": "1"
+                    },
+                    "disable_features": [
+                        "Feature"
+                    ]
+                }
+            ]
+        }
+    ],
+    "IosStudy": [
+        {
+            "platforms": [
+                "ios"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "UnknownDefaultState"
+                    ]
+                }
+            ]
+        }
+    ]
+}

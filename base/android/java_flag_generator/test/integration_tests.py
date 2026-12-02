@@ -59,6 +59,8 @@ _SOURCE = 'chrome/flags/test_feature_list.cc'
 _SOURCE_PATH = '../../chrome/flags/test_feature_list.cc'
 _OTHER_SOURCE = 'components/other/other_feature_list.cc'
 _OTHER_SOURCE_PATH = '../../components/other/other_feature_list.cc'
+# The field trial testing config, as it appears in error messages.
+_CONFIG = '//testing/variations/fieldtrial_testing_config.json'
 
 _accessed_goldens = set()
 
@@ -92,6 +94,7 @@ class BaseTest(unittest.TestCase):
         class_name,
         feature_map_class_name,
         is_desktop_android=False,
+        is_webview=False,
         data_name=None,
     ):
         """Runs the generator on a copy of the test's data directory, or of
@@ -125,6 +128,8 @@ class BaseTest(unittest.TestCase):
             cmd += ['--feature-map-class-name', feature_map_class_name]
         if is_desktop_android:
             cmd.append('--is-desktop-android')
+        if is_webview:
+            cmd.append('--is-webview')
         cmd += [f'{_SOURCE_ROOT}/{source}' for source in sources]
         result = subprocess.run(
             cmd, cwd=build_dir, capture_output=True, check=False, text=True
@@ -187,6 +192,7 @@ class BaseTest(unittest.TestCase):
         class_name=_CLASS_NAME,
         feature_map_class_name=None,
         is_desktop_android=False,
+        is_webview=False,
         data_name=None,
     ):
         """Checks the generated class against the test's golden file.
@@ -197,6 +203,7 @@ class BaseTest(unittest.TestCase):
             class_name,
             feature_map_class_name,
             is_desktop_android=is_desktop_android,
+            is_webview=is_webview,
             data_name=data_name,
         )
         self.assertEqual(
@@ -341,6 +348,31 @@ class Tests(BaseTest):
             ),
             depfile,
         )
+
+    def testDefaultValuesInTests(self):
+        self._test_generate()
+
+    def testDefaultValuesInTestsOnDesktopAndroid(self):
+        self._test_generate(
+            is_desktop_android=True, data_name='testDefaultValuesInTests'
+        )
+
+    def testDefaultValuesInTestsOnWebView(self):
+        # WebView uses the "android_webview" entries of the field trial testing
+        # config, even on desktop Android.
+        self._test_generate(
+            is_desktop_android=True,
+            is_webview=True,
+            data_name='testDefaultValuesInTests',
+        )
+
+    def testParamDefaultValuesInTests(self):
+        # The first study by name that overrides a feature wins, so TwoStudies1
+        # rather than TwoStudies2 sets the params of kInTwoStudies.
+        self._test_generate()
+
+    def testDefaultValuesInTestsOfEmptyFeatureList(self):
+        self._test_generate()
 
     def testError_invalidClassName(self):
         self._test_error(
@@ -512,14 +544,22 @@ of the java_flag_generator() target.
         stderr = self._test_error()
         self.assertEqual(
             f"""\
-{_SOURCE_PATH}:7: error: Nested class "SampleFeatures" would have the same \
+{_SOURCE_PATH}:11: error: Nested class "SampleFeatures" would have the same \
 name as the generated class.
-{_SOURCE_PATH}:8: error: Nested class "String" would shadow a type used by \
+{_SOURCE_PATH}:12: error: Nested class "String" would shadow a type used by \
 the generated class.
-{_SOURCE_PATH}:9: error: Nested class "NullMarked" would shadow a type used \
+{_SOURCE_PATH}:13: error: Nested class "NullMarked" would shadow a type used \
 by the generated class.
-{_SOURCE_PATH}:10: error: Nested class "SampleFeatureMap" would shadow a type \
+{_SOURCE_PATH}:14: error: Nested class "SampleFeatureMap" would shadow a type \
 used by the generated class.
+{_SOURCE_PATH}:15: error: Nested class "Boolean" would shadow a type used by \
+the generated class.
+{_SOURCE_PATH}:16: error: Nested class "BuildConfig" would shadow a type used \
+by the generated class.
+{_SOURCE_PATH}:17: error: Nested class "Map" would shadow a type used by the \
+generated class.
+{_SOURCE_PATH}:18: error: Nested class "Nullable" would shadow a type used by \
+the generated class.
 """,
             stderr,
         )
@@ -611,6 +651,51 @@ used by the generated class.
 the generated class.
 """,
             stderr,
+        )
+
+    def testError_unknownDefaultValuesInTests(self):
+        # Without a field trial testing config, unknown default values are not
+        # errors. Here, the config only overrides kUnknownDefaultState on iOS
+        # but not on Android, so an unknown default state is an error.
+        # Similarly, since the config disables kFeature, the param of kFeature
+        # which is kUnknownDefaultValue must have a known default value.
+        stderr = self._test_error()
+        self.assertEqual(
+            f"""\
+{_SOURCE_PATH}:6: error: Cannot determine the default value in tests of \
+"kUnknownDefaultState": the default state in its definition \
+({_SOURCE_PATH}:2) is unknown, and {_CONFIG} doesn't override feature \
+"UnknownDefaultState" on platform "android". Please write the default state \
+as base::FEATURE_ENABLED_BY_DEFAULT or base::FEATURE_DISABLED_BY_DEFAULT, or \
+add an entry for this feature in {_CONFIG}.
+{_SOURCE_PATH}:10: error: Cannot determine the default value in tests of \
+"kUnknownDefaultValue": the default value in its definition \
+({_SOURCE_PATH}:4) is unknown, and {_CONFIG} doesn't set param "unknown" of \
+feature "Feature" on platform "android". Please write the default value as a \
+literal, or add an entry for this param in {_CONFIG}.
+""",
+            stderr,
+        )
+
+    def testError_invalidFieldTrialTestingConfigValues(self):
+        stderr = self._test_error()
+        self.assertEqual(
+            f"""\
+{_SOURCE_PATH}:11: error: Study "Study" in {_CONFIG} sets param "bool_param" \
+of feature "Feature" to "True" on platform "android", which is not a valid \
+boolean.
+{_SOURCE_PATH}:14: error: Study "Study" in {_CONFIG} sets param "int_param" \
+of feature "Feature" to "4.2" on platform "android", which is not a valid int.
+{_SOURCE_PATH}:17: error: Study "Study" in {_CONFIG} sets param \
+"double_param" of feature "Feature" to "abc" on platform "android", which is \
+not a valid double.
+""",
+            stderr,
+        )
+
+    def testError_malformedFieldTrialTestingConfig(self):
+        self._test_error(
+            [f'{_CONFIG}: error: Cannot read the field trial testing config: ']
         )
 
     def testEveryDataDirectoryHasATest(self):
