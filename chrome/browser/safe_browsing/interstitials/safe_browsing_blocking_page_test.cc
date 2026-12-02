@@ -3373,6 +3373,17 @@ class SafeBrowsingBlockingPageHashRealTimeCheckTest
     V5SearchHashesCacheFactory::GetForProfile(profile)
         ->CacheArtificialV5SearchHashesLookupVerdict(url.spec(), is_unsafe);
   }
+  // Caches a URL real-time lookup verdict for `url`. This lives here because
+  // the cache setter is private and only this fixture is a friend of
+  // VerdictCacheManager.
+  void SetUpUrlRealTimeVerdict(
+      const GURL& url,
+      Profile* profile,
+      RTLookupResponse::ThreatInfo::VerdictType verdict_type) {
+    VerdictCacheManagerFactory::GetForProfile(profile)
+        ->CacheArtificialRealTimeUrlVerdict(url.spec(), verdict_type,
+                                            /*threat_type=*/std::nullopt);
+  }
   void SetUpAndNavigateToUrlInBrowser(BrowserWindowInterface* target_browser,
                                       bool is_unsafe) {
     GURL url = embedded_test_server()->GetURL("/empty.html");
@@ -3510,6 +3521,114 @@ IN_PROC_BROWSER_TEST_F(SafeBrowsingBlockingPageHashRealTimeCheckFeatureOffTest,
       "interstitial.phishing.decision.from_hash_prefix_real_time_check_v5",
       /*expected_count=*/0);
 }
+
+// Tests the background hash-prefix real-time lookup that Enhanced Protection
+// users send alongside a sample of their URL real-time lookups. Both verdicts
+// are served from local caches, and the sample rate is pinned so the result is
+// deterministic.
+class SafeBrowsingBlockingPageBackgroundHashRealTimeCheckTest
+    : public SafeBrowsingBlockingPageHashRealTimeCheckTest {
+ protected:
+  void InitFeatures() override {
+    scoped_feature_list_.InitWithFeaturesAndParameters(
+        /*enabled_features=*/
+        {{kHashPrefixRealTimeLookups, {}},
+         {kHashPrefixRealTimeLookupsSamplePing,
+          {{"HashPrefixRealTimeLookupsSampleRate", GetSampleRate()}}}},
+        /*disabled_features=*/{});
+  }
+
+  // Percentage of eligible URL real-time lookups that also send a background
+  // hash-prefix real-time lookup.
+  virtual std::string GetSampleRate() { return "100"; }
+
+  // Enables Enhanced Protection and caches a SAFE URL real-time verdict and a
+  // phishing hash-prefix real-time verdict for `url`.
+  void SetUpDiscrepantVerdicts(const GURL& url) {
+    Profile* profile = browser()->GetProfile();
+    SetSafeBrowsingState(profile->GetPrefs(),
+                         SafeBrowsingState::ENHANCED_PROTECTION);
+    SetUpUrlRealTimeVerdict(url, profile, RTLookupResponse::ThreatInfo::SAFE);
+    SetUpVerdict(url, profile, /*is_unsafe=*/true);
+  }
+
+  void NavigateAndWaitForChecks(const GURL& url) {
+    ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+    SafeBrowsingBlockingPageTestHelper::MaybeWaitForAsyncChecksToComplete(
+        browser()->GetTabStripModel()->GetActiveWebContents(),
+        factory_.test_safe_browsing_service()->ui_manager().get(),
+        /*wait_for_load_stop=*/true);
+  }
+};
+
+class SafeBrowsingBlockingPageBackgroundHashRealTimeCheckNotSampledTest
+    : public SafeBrowsingBlockingPageBackgroundHashRealTimeCheckTest {
+ protected:
+  std::string GetSampleRate() override { return "0"; }
+};
+
+IN_PROC_BROWSER_TEST_F(SafeBrowsingBlockingPageBackgroundHashRealTimeCheckTest,
+                       SendsDiscrepancyReportWhenVerdictsDiffer) {
+  base::HistogramTester histogram_tester;
+  GURL url = embedded_test_server()->GetURL("/empty.html");
+  SetUpDiscrepantVerdicts(url);
+
+  base::RunLoop report_sent_loop;
+  SetReportSentCallback(report_sent_loop.QuitClosure());
+  NavigateAndWaitForChecks(url);
+  report_sent_loop.Run();
+
+  // The URL real-time verdict is the one that's enforced. The background
+  // lookup is only used for comparison, so no warning is shown.
+  EXPECT_FALSE(IsShowingInterstitial());
+
+  ClientSafeBrowsingReportRequest report;
+  ASSERT_TRUE(report.ParseFromString(GetReportSent()));
+  EXPECT_EQ(report.type(), ClientSafeBrowsingReportRequest::
+                               URL_REALTIME_AND_HASH_REALTIME_DISCREPANCY);
+  EXPECT_EQ(report.url(), url.spec());
+  EXPECT_EQ(report.url_real_time_and_hash_real_time_discrepancy_info()
+                .url_realtime_threat_type(),
+            ClientSafeBrowsingReportRequest::
+                UrlRealTimeAndHashRealTimeDiscrepancyInfo::SAFE_OR_OTHER);
+  EXPECT_EQ(report.url_real_time_and_hash_real_time_discrepancy_info()
+                .hash_realtime_threat_type(),
+            ClientSafeBrowsingReportRequest::
+                UrlRealTimeAndHashRealTimeDiscrepancyInfo::PHISHING);
+
+  histogram_tester.ExpectUniqueSample(
+      "SafeBrowsing.CheckUrl."
+      "UrlRealTimeWithBackgroundHashRealTimeMechanismTriggered",
+      /*sample=*/true,
+      /*expected_bucket_count=*/1);
+  histogram_tester.ExpectUniqueSample(
+      "SafeBrowsing.URTAndBackgroundHPRT.Result",
+      /*sample=*/3,  // URTAndBackgroundHPRTResult::UrtSafeAndHprtUnsafe
+      /*expected_bucket_count=*/1);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    SafeBrowsingBlockingPageBackgroundHashRealTimeCheckNotSampledTest,
+    NoBackgroundLookupWhenNotSampled) {
+  base::HistogramTester histogram_tester;
+  GURL url = embedded_test_server()->GetURL("/empty.html");
+  SetUpDiscrepantVerdicts(url);
+
+  NavigateAndWaitForChecks(url);
+
+  EXPECT_FALSE(IsShowingInterstitial());
+  // The URL real-time lookup still runs, but without the background lookup,
+  // so nothing gets compared and no discrepancy report is sent.
+  histogram_tester.ExpectUniqueSample(
+      "SafeBrowsing.CheckUrl."
+      "UrlRealTimeWithBackgroundHashRealTimeMechanismTriggered",
+      /*sample=*/false,
+      /*expected_bucket_count=*/1);
+  histogram_tester.ExpectTotalCount("SafeBrowsing.URTAndBackgroundHPRT.Result",
+                                    /*expected_count=*/0);
+  EXPECT_TRUE(GetReportSent().empty());
+}
+
 class SafeBrowsingBlockingPageHashRealTimeCheckIncognitoTest
     : public SafeBrowsingBlockingPageHashRealTimeCheckTest,
       public testing::WithParamInterface<bool> {
