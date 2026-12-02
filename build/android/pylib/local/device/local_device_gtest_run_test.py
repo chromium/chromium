@@ -187,15 +187,22 @@ class LocalDeviceGtestRunTest(unittest.TestCase):
         self._obj._env.devices = [1]
         self._obj._test_instance.test_launcher_batch_limit = 2
         self._obj._crashes = set(
-            ['TestSuite1.CrashedTest1', 'TestSuite1.CrashedTest2']
+            [
+                'TestSuite1.CrashedTest1',
+                'TestSuite1.CrashedTest2',
+                'TestSuite1.CrashedTest3',
+                'TestSuite2.CrashedTest4',
+            ]
         )
         tests = [
             ['TestSuite1.PRE_TestName1', 'TestSuite1.TestName1'],
             'TestSuite1.TestName2',
             'TestSuite1.TestName3',
             'TestSuite1.CrashedTest1',
+            'TestSuite1.DISABLED_CrashedTest3',
             'TestSuite2.TestName1',
             ['TestSuite1.PRE_CrashedTest2', 'TestSuite1.CrashedTest2'],
+            'DISABLED_TestSuite2.CrashedTest4',
             'TestSuite2.TestName2',
             'TestSuite2.TestName3',
         ]
@@ -203,7 +210,9 @@ class LocalDeviceGtestRunTest(unittest.TestCase):
             ['TestSuite1.PRE_TestName1', 'TestSuite1.TestName1'],
             ['TestSuite1.TestName2', 'TestSuite1.TestName3'],
             ['TestSuite1.CrashedTest1'],
+            ['TestSuite1.DISABLED_CrashedTest3'],
             ['TestSuite1.PRE_CrashedTest2', 'TestSuite1.CrashedTest2'],
+            ['DISABLED_TestSuite2.CrashedTest4'],
             ['TestSuite2.TestName1', 'TestSuite2.TestName2'],
             ['TestSuite2.TestName3'],
         ]
@@ -631,6 +640,57 @@ class LocalDeviceGtestRunTest(unittest.TestCase):
 
         mock_register.assert_not_called()
         self.assertEqual(device.ReadFile.call_count, 1)
+
+    def test_GetNotRunTests(self):
+        self._obj._test_instance.extract_test_list_from_filter = False
+        results = [
+            base_test_result.BaseTestResult(
+                'Suite.Test1', base_test_result.ResultType.PASS
+            ),
+            base_test_result.BaseTestResult(
+                'Suite.Crash', base_test_result.ResultType.CRASH
+            ),
+            base_test_result.BaseTestResult(
+                'DISABLED_Suite.XmlOrJsonTest', base_test_result.ResultType.PASS
+            ),
+        ]
+        batch = [
+            'Suite.Test1',
+            'Suite.DISABLED_Crash',
+            'DISABLED_Suite.XmlOrJsonTest',
+            'Suite.DISABLED_Test2',
+            'DISABLED_Suite.Test3',
+            'Suite.Test4',
+        ]
+        self.assertListEqual(
+            self._obj._GetNotRunTests(batch, results),
+            ['Suite.DISABLED_Test2', 'DISABLED_Suite.Test3', 'Suite.Test4'],
+        )
+        self.assertIsNone(self._obj._GetNotRunTests(batch, []))
+        self.assertIsNone(
+            self._obj._GetNotRunTests(
+                ['Suite.DISABLED_Test2'],
+                [
+                    base_test_result.BaseTestResult(
+                        'Suite.Unrelated', base_test_result.ResultType.PASS
+                    )
+                ],
+            )
+        )
+
+    def test_GetNotRunTests_extractTestListFromFilter(self):
+        self._obj._test_instance.extract_test_list_from_filter = True
+        results = [
+            base_test_result.BaseTestResult(
+                'Suite.Foo1', base_test_result.ResultType.PASS
+            ),
+        ]
+        self.assertListEqual(
+            self._obj._GetNotRunTests(
+                ['Suite.DISABLED_Foo*', 'Suite.DISABLED_Bar*'], results
+            ),
+            ['Suite.DISABLED_Bar*'],
+        )
 
 
 if __name__ == '__main__':

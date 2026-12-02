@@ -792,7 +792,7 @@ class LocalDeviceGtestRun(local_device_test_run.LocalDeviceTestRun):
                     )
                     # A test subgroup will run together even if it has a crashed test
                     shards.append(test)
-                elif test in self._crashes:
+                elif self._GetUniqueTestName(test) in self._crashes:
                     # Put a crashed test in its own group.
                     shards.append([test])
                 else:
@@ -1287,7 +1287,7 @@ class LocalDeviceGtestRun(local_device_test_run.LocalDeviceTestRun):
                 r.SetLink('test_artifacts', test_artifacts_url)
 
             if r.GetType() == base_test_result.ResultType.CRASH:
-                self._crashes.add(r.GetName())
+                self._crashes.add(self._GetUniqueTestName(r.GetName()))
                 if self._test_instance.store_tombstones:
                     if not tombstones_url:
                         resolved_tombstones = tombstones.ResolveTombstones(
@@ -1306,28 +1306,36 @@ class LocalDeviceGtestRun(local_device_test_run.LocalDeviceTestRun):
                         )
                     r.SetLink('tombstones', tombstones_url)
 
-        tests_stripped_disabled_prefix = set()
-        for t in test:
-            tests_stripped_disabled_prefix.add(
-                gtest_test_instance.TestNameWithoutDisabledPrefix(t)
+        return results, self._GetNotRunTests(test, results)
+
+    def _GetNotRunTests(self, tests, results):
+        if not results:
+            return None
+
+        result_names = {self._GetUniqueTestName(r.GetName()) for r in results}
+        not_run_tests = []
+        for t in tests:
+            stripped = self._GetUniqueTestName(t)
+            if stripped in result_names:
+                continue
+            # A test string might end with a * in this mode (e.g. foo.*), which
+            # won't match result_names directly. Do not rerun it if any result
+            # matched the pattern.
+            if self._test_instance.extract_test_list_from_filter and any(
+                fnmatch.fnmatch(r, stripped) for r in result_names
+            ):
+                continue
+            not_run_tests.append(t)
+
+        if len(not_run_tests) == len(tests):
+            logging.warning(
+                'None of the %d tests in shard matched parsed results; '
+                'skipping rerun.',
+                len(tests),
             )
-        not_run_tests = tests_stripped_disabled_prefix.difference(
-            set(r.GetName() for r in results)
-        )
+            return None
 
-        if self._test_instance.extract_test_list_from_filter:
-            # A test string might end with a * in this mode, and so may not match any
-            # r.GetName() for the set difference. It's possible a filter like foo.*
-            # can match two tests, ie foo.baz and foo.foo.
-            # When running it's possible Foo.baz is ran, foo.foo is not, but the test
-            # list foo.* will not be reran as at least one result matched it.
-            not_run_tests = {
-                t
-                for t in not_run_tests
-                if not any(fnmatch.fnmatch(r.GetName(), t) for r in results)
-            }
-
-        return results, list(not_run_tests) if results else None
+        return not_run_tests
 
     # override
     def TearDown(self):
