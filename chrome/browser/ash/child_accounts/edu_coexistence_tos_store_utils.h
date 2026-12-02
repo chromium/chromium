@@ -10,7 +10,7 @@
 
 #include "google_apis/gaia/gaia_id.h"
 
-class Profile;
+class PrefService;
 
 namespace ash {
 namespace edu_coexistence {
@@ -41,22 +41,22 @@ bool IsConsentVersionLessThan(const std::string& lhs_version,
 // updated. Otherwise, a new entry will be created.
 // The pref that is used to store the UserConsentInfo is defined in:
 // `prefs::kEduCoexistenceToSAcceptedVersion`
-// Unlike `SetUserConsentInfoListForProfile` this doesn't overwrite the entire
+// Unlike `SetUserConsentInfoList` this doesn't overwrite the entire
 // stored UserConsentInfo list; it instead updates it.
-void UpdateAcceptedToSVersionPref(Profile* profile,
+void UpdateAcceptedToSVersionPref(PrefService& prefs,
                                   const UserConsentInfo& user_consent_info);
 
 // Overwrites the stored UserConsentInfo to be |user_consent_info_list|.
-void SetUserConsentInfoListForProfile(
-    Profile* profile,
+void SetUserConsentInfoList(
+    PrefService& prefs,
     const std::vector<UserConsentInfo>& user_consent_info_list);
 
 // Returns the list of UserConsentInfo stored in
 // `prefs::kEduCoexistenceToSAcceptedVersion`.
-std::vector<UserConsentInfo> GetUserConsentInfoListForProfile(Profile* profile);
+std::vector<UserConsentInfo> GetUserConsentInfoList(const PrefService& prefs);
 
-// |profile| is the Primary user profile which is the family link user.
-std::string GetAcceptedToSVersion(Profile* profile,
+// `prefs` are the prefs of the Primary user, who is the family link user.
+std::string GetAcceptedToSVersion(const PrefService& prefs,
                                   const GaiaId& secondary_edu_gaia_id);
 
 }  // namespace edu_coexistence

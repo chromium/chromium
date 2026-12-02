@@ -117,7 +117,8 @@ void AccountManagerEducoexistenceControllerTest::
     UpdatEduCoexistenceToSAcceptedVersion(const GaiaId& gaia_id,
                                           const std::string& tosVersion) {
   edu_coexistence::UpdateAcceptedToSVersionPref(
-      profile(), edu_coexistence::UserConsentInfo(gaia_id, tosVersion));
+      *profile()->GetPrefs(),
+      edu_coexistence::UserConsentInfo(gaia_id, tosVersion));
 }
 
 void AccountManagerEducoexistenceControllerTest::UpdateEduCoexistenceToSVersion(
@@ -137,13 +138,13 @@ TEST_F(AccountManagerEducoexistenceControllerTest,
        AccountsInPrefWithInvalidTokenShouldBeInvalidated) {
   // Account will be invalidated.
   UpdatEduCoexistenceToSAcceptedVersion(kSecondaryAccount1GaiaId, "0");
-  EXPECT_EQ(edu_coexistence::GetAcceptedToSVersion(profile(),
+  EXPECT_EQ(edu_coexistence::GetAcceptedToSVersion(*profile()->GetPrefs(),
                                                    kSecondaryAccount1GaiaId),
             "0");
 
   // Account will not be invalidated fine.
   UpdatEduCoexistenceToSAcceptedVersion(kSecondaryAccount2GaiaId, "5");
-  EXPECT_EQ(edu_coexistence::GetAcceptedToSVersion(profile(),
+  EXPECT_EQ(edu_coexistence::GetAcceptedToSVersion(*profile()->GetPrefs(),
                                                    kSecondaryAccount2GaiaId),
             "5");
 
@@ -190,7 +191,7 @@ TEST_F(AccountManagerEducoexistenceControllerTest,
   base::RunLoop().RunUntilIdle();
 
   base::RunLoop().RunUntilIdle();
-  EXPECT_EQ(edu_coexistence::GetAcceptedToSVersion(profile(),
+  EXPECT_EQ(edu_coexistence::GetAcceptedToSVersion(*profile()->GetPrefs(),
                                                    kSecondaryAccount4GaiaId),
             edu_coexistence::kMinTOSVersionNumber);
 }
@@ -201,13 +202,13 @@ TEST_F(AccountManagerEducoexistenceControllerTest,
   UpdatEduCoexistenceToSAcceptedVersion(kSecondaryAccount2GaiaId, "6");
   UpdatEduCoexistenceToSAcceptedVersion(kSecondaryAccount3GaiaId, "7");
 
-  EXPECT_EQ(edu_coexistence::GetAcceptedToSVersion(profile(),
+  EXPECT_EQ(edu_coexistence::GetAcceptedToSVersion(*profile()->GetPrefs(),
                                                    kSecondaryAccount1GaiaId),
             "5");
-  EXPECT_EQ(edu_coexistence::GetAcceptedToSVersion(profile(),
+  EXPECT_EQ(edu_coexistence::GetAcceptedToSVersion(*profile()->GetPrefs(),
                                                    kSecondaryAccount2GaiaId),
             "6");
-  EXPECT_EQ(edu_coexistence::GetAcceptedToSVersion(profile(),
+  EXPECT_EQ(edu_coexistence::GetAcceptedToSVersion(*profile()->GetPrefs(),
                                                    kSecondaryAccount3GaiaId),
             "7");
 
@@ -224,14 +225,14 @@ TEST_F(AccountManagerEducoexistenceControllerTest,
   base::RunLoop().RunUntilIdle();
 
   // kSecondaryAccount1 is not present
-  EXPECT_EQ(edu_coexistence::GetAcceptedToSVersion(profile(),
+  EXPECT_EQ(edu_coexistence::GetAcceptedToSVersion(*profile()->GetPrefs(),
                                                    kSecondaryAccount1GaiaId),
             "");
 
-  EXPECT_EQ(edu_coexistence::GetAcceptedToSVersion(profile(),
+  EXPECT_EQ(edu_coexistence::GetAcceptedToSVersion(*profile()->GetPrefs(),
                                                    kSecondaryAccount2GaiaId),
             "6");
-  EXPECT_EQ(edu_coexistence::GetAcceptedToSVersion(profile(),
+  EXPECT_EQ(edu_coexistence::GetAcceptedToSVersion(*profile()->GetPrefs(),
                                                    kSecondaryAccount3GaiaId),
             "7");
 }

@@ -202,8 +202,9 @@ void EduCoexistenceLoginHandler::OnRefreshTokenUpdatedForAccount(
   Profile* profile = Profile::FromWebUI(web_ui());
 
   edu_coexistence::UpdateAcceptedToSVersionPref(
-      profile, edu_coexistence::UserConsentInfo(
-                   account_info.gaia, terms_of_service_version_number_));
+      CHECK_DEREF(profile->GetPrefs()),
+      edu_coexistence::UserConsentInfo(account_info.gaia,
+                                       terms_of_service_version_number_));
 
   EduCoexistenceStateTracker::Get()->OnWebUiStateChanged(
       web_ui(), EduCoexistenceStateTracker::FlowResult::kAccountAdded);

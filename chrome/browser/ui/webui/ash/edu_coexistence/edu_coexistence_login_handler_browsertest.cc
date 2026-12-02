@@ -234,7 +234,7 @@ IN_PROC_BROWSER_TEST_F(EduCoexistenceLoginHandlerBrowserTest,
   handler->OnRefreshTokenUpdatedForAccount(account);
 
   const std::string& accepted_tos = edu_coexistence::GetAcceptedToSVersion(
-      browser()->GetProfile(), FakeGaiaMixin::kFakeUserGaiaId);
+      *browser()->GetProfile()->GetPrefs(), FakeGaiaMixin::kFakeUserGaiaId);
   EXPECT_EQ(accepted_tos, std::string(kToSVersion));
 
   EXPECT_EQ(web_ui()->call_data().size(), 1u);
@@ -261,32 +261,44 @@ IN_PROC_BROWSER_TEST_F(EduCoexistenceLoginHandlerBrowserTest,
   Profile* profile = browser()->GetProfile();
 
   edu_coexistence::UpdateAcceptedToSVersionPref(
-      profile, edu_coexistence::UserConsentInfo(kUser1GaiaId, kVersion1));
-  EXPECT_EQ(edu_coexistence::GetAcceptedToSVersion(profile, kUser1GaiaId),
+      *profile->GetPrefs(),
+      edu_coexistence::UserConsentInfo(kUser1GaiaId, kVersion1));
+  EXPECT_EQ(edu_coexistence::GetAcceptedToSVersion(*profile->GetPrefs(),
+                                                   kUser1GaiaId),
             std::string(kVersion1));
 
   edu_coexistence::UpdateAcceptedToSVersionPref(
-      profile, edu_coexistence::UserConsentInfo(kUser2GaiaId, kVersion1));
-  EXPECT_EQ(edu_coexistence::GetAcceptedToSVersion(profile, kUser2GaiaId),
+      *profile->GetPrefs(),
+      edu_coexistence::UserConsentInfo(kUser2GaiaId, kVersion1));
+  EXPECT_EQ(edu_coexistence::GetAcceptedToSVersion(*profile->GetPrefs(),
+                                                   kUser2GaiaId),
             std::string(kVersion1));
 
   edu_coexistence::UpdateAcceptedToSVersionPref(
-      profile, edu_coexistence::UserConsentInfo(kUser3GaiaId, kVersion1));
-  EXPECT_EQ(edu_coexistence::GetAcceptedToSVersion(profile, kUser3GaiaId),
+      *profile->GetPrefs(),
+      edu_coexistence::UserConsentInfo(kUser3GaiaId, kVersion1));
+  EXPECT_EQ(edu_coexistence::GetAcceptedToSVersion(*profile->GetPrefs(),
+                                                   kUser3GaiaId),
             std::string(kVersion1));
 
   edu_coexistence::UpdateAcceptedToSVersionPref(
-      profile, edu_coexistence::UserConsentInfo(kUser2GaiaId, kVersion2));
-  EXPECT_EQ(edu_coexistence::GetAcceptedToSVersion(profile, kUser2GaiaId),
+      *profile->GetPrefs(),
+      edu_coexistence::UserConsentInfo(kUser2GaiaId, kVersion2));
+  EXPECT_EQ(edu_coexistence::GetAcceptedToSVersion(*profile->GetPrefs(),
+                                                   kUser2GaiaId),
             std::string(kVersion2));
-  EXPECT_EQ(edu_coexistence::GetAcceptedToSVersion(profile, kUser1GaiaId),
+  EXPECT_EQ(edu_coexistence::GetAcceptedToSVersion(*profile->GetPrefs(),
+                                                   kUser1GaiaId),
             std::string(kVersion1));
-  EXPECT_EQ(edu_coexistence::GetAcceptedToSVersion(profile, kUser3GaiaId),
+  EXPECT_EQ(edu_coexistence::GetAcceptedToSVersion(*profile->GetPrefs(),
+                                                   kUser3GaiaId),
             std::string(kVersion1));
 
   edu_coexistence::UpdateAcceptedToSVersionPref(
-      profile, edu_coexistence::UserConsentInfo(kUser1GaiaId, kVersion2));
-  EXPECT_EQ(edu_coexistence::GetAcceptedToSVersion(profile, kUser1GaiaId),
+      *profile->GetPrefs(),
+      edu_coexistence::UserConsentInfo(kUser1GaiaId, kVersion2));
+  EXPECT_EQ(edu_coexistence::GetAcceptedToSVersion(*profile->GetPrefs(),
+                                                   kUser1GaiaId),
             std::string(kVersion2));
 }
 

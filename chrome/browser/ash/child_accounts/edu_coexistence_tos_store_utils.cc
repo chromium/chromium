@@ -8,7 +8,6 @@
 #include "base/logging.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/values.h"
-#include "chrome/browser/profiles/profile.h"
 #include "components/prefs/pref_service.h"
 #include "components/prefs/scoped_user_pref_update.h"
 #include "google_apis/gaia/gaia_id.h"
@@ -42,17 +41,16 @@ bool IsConsentVersionLessThan(const std::string& lhs_version,
   return lhs_version_int < rhs_version_int;
 }
 
-void UpdateAcceptedToSVersionPref(Profile* profile,
+void UpdateAcceptedToSVersionPref(PrefService& prefs,
                                   const UserConsentInfo& user_consent_info) {
-  ScopedDictPrefUpdate update(profile->GetPrefs(),
-                              prefs::kEduCoexistenceToSAcceptedVersion);
+  ScopedDictPrefUpdate update(&prefs, prefs::kEduCoexistenceToSAcceptedVersion);
 
   update->SetByDottedPath(user_consent_info.edu_account_gaia_id.ToString(),
                           user_consent_info.edu_coexistence_tos_version);
 }
 
-void SetUserConsentInfoListForProfile(
-    Profile* profile,
+void SetUserConsentInfoList(
+    PrefService& prefs,
     const std::vector<UserConsentInfo>& user_consent_info_list) {
   base::DictValue user_consent_info_list_value;
   for (const auto& info : user_consent_info_list) {
@@ -60,14 +58,13 @@ void SetUserConsentInfoListForProfile(
         info.edu_account_gaia_id.ToString(), info.edu_coexistence_tos_version);
   }
 
-  profile->GetPrefs()->SetDict(prefs::kEduCoexistenceToSAcceptedVersion,
-                               std::move(user_consent_info_list_value));
+  prefs.SetDict(prefs::kEduCoexistenceToSAcceptedVersion,
+                std::move(user_consent_info_list_value));
 }
 
-std::vector<UserConsentInfo> GetUserConsentInfoListForProfile(
-    Profile* profile) {
+std::vector<UserConsentInfo> GetUserConsentInfoList(const PrefService& prefs) {
   const base::DictValue& user_consent_info_dict =
-      profile->GetPrefs()->GetDict(prefs::kEduCoexistenceToSAcceptedVersion);
+      prefs.GetDict(prefs::kEduCoexistenceToSAcceptedVersion);
 
   std::vector<UserConsentInfo> info_list;
 
@@ -80,10 +77,10 @@ std::vector<UserConsentInfo> GetUserConsentInfoListForProfile(
   return info_list;
 }
 
-std::string GetAcceptedToSVersion(Profile* profile,
+std::string GetAcceptedToSVersion(const PrefService& prefs,
                                   const GaiaId& secondary_edu_gaia_id) {
   const base::DictValue& accepted_dict =
-      profile->GetPrefs()->GetDict(prefs::kEduCoexistenceToSAcceptedVersion);
+      prefs.GetDict(prefs::kEduCoexistenceToSAcceptedVersion);
   const std::string* entry =
       accepted_dict.FindString(secondary_edu_gaia_id.ToString());
   return entry ? *entry : std::string();

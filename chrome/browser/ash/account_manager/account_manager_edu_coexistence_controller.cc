@@ -74,7 +74,7 @@ void EduCoexistenceConsentInvalidationController::
         const std::vector<::account_manager::Account>& accounts) {
   std::vector<edu_coexistence::UserConsentInfo>
       current_edu_account_consent_list =
-          edu_coexistence::GetUserConsentInfoListForProfile(profile_);
+          edu_coexistence::GetUserConsentInfoList(*profile_->GetPrefs());
 
   std::vector<edu_coexistence::UserConsentInfo> new_edu_account_consent_list;
 
@@ -105,8 +105,8 @@ void EduCoexistenceConsentInvalidationController::
     }
   }
 
-  edu_coexistence::SetUserConsentInfoListForProfile(
-      profile_, new_edu_account_consent_list);
+  edu_coexistence::SetUserConsentInfoList(*profile_->GetPrefs(),
+                                          new_edu_account_consent_list);
 
   TermsOfServicePrefChanged();
 }
@@ -116,7 +116,7 @@ void EduCoexistenceConsentInvalidationController::TermsOfServicePrefChanged() {
       profile_->GetPrefs()->GetString(prefs::kEduCoexistenceToSVersion);
 
   std::vector<edu_coexistence::UserConsentInfo> infos =
-      edu_coexistence::GetUserConsentInfoListForProfile(profile_);
+      edu_coexistence::GetUserConsentInfoList(*profile_->GetPrefs());
 
   std::vector<GaiaId> to_invalidate;
   for (const auto& info : infos) {
