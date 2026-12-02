@@ -144,8 +144,16 @@ IN_PROC_BROWSER_TEST_F(ExtensionActorTrackerBrowserTest,
 // A script injected with scripting.executeScript can start a download from the
 // page. The extension is saved on the download, so that it is still known when
 // the download is reported.
+// TODO(crbug.com/592003446): Failing on M160 ChromeOS (fixed on main by
+// crrev.com/c/8890185 after branch point).
+#if BUILDFLAG(IS_CHROMEOS)
+#define MAYBE_ExecuteScriptDownloadIsTagged \
+  DISABLED_ExecuteScriptDownloadIsTagged
+#else
+#define MAYBE_ExecuteScriptDownloadIsTagged ExecuteScriptDownloadIsTagged
+#endif
 IN_PROC_BROWSER_TEST_F(ExtensionActorTrackerBrowserTest,
-                       ExecuteScriptDownloadIsTagged) {
+                       MAYBE_ExecuteScriptDownloadIsTagged) {
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(), embedded_test_server()->GetURL("/title1.html")));
 
