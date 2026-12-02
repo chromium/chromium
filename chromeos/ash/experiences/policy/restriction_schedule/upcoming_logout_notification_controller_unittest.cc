@@ -9,7 +9,6 @@
 
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
-#include "chromeos/ash/components/login/login_state/login_state.h"
 #include "chromeos/ash/components/policy/restriction_schedule/device_restriction_schedule_controller.h"
 #include "chromeos/ash/components/policy/restriction_schedule/device_restriction_schedule_notification_constants.h"
 #include "chromeos/ash/components/policy/weekly_time/test_support.h"
@@ -18,8 +17,8 @@
 #include "chromeos/constants/pref_names.h"
 #include "components/account_id/account_id.h"
 #include "components/prefs/testing_pref_service.h"
+#include "components/session_manager/core/session_manager.h"
 #include "components/session_manager/test/user_session_test_environment.h"
-#include "components/user_manager/user_manager.h"
 #include "google_apis/gaia/gaia_id.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/message_center/fake_message_center.h"
@@ -70,28 +69,22 @@ class UpcomingLogoutNotificationControllerTest : public testing::Test {
     ash::test::UserSessionTestEnvironment::RegisterLocalStatePrefs(
         local_state_.registry());
 
-    // Needed for UpcomingLogoutNotificationController.
-    ash::LoginState::Initialize();
     user_session_test_environment_ =
         std::make_unique<ash::test::UserSessionTestEnvironment>(&local_state_);
-    ash::LoginState::Get()->OnUserManagerCreated(
-        user_manager::UserManager::Get());
     ASSERT_TRUE(
         user_session_test_environment_->AddRegularUser(test_account_id_));
 
     controller_ = DeviceRestrictionScheduleController::Create(local_state_);
     notification_controller_ =
         std::make_unique<UpcomingLogoutNotificationController>(
-            &message_center_, controller_.get());
+            session_manager::SessionManager::Get(), &message_center_,
+            controller_.get());
   }
 
   void TearDown() override {
     notification_controller_.reset();
     controller_.reset();
-    ash::LoginState::Get()->OnUserManagerWillBeDestroyed(
-        user_manager::UserManager::Get());
     user_session_test_environment_.reset();
-    ash::LoginState::Shutdown();
   }
 
   void UpdatePolicyPref(std::string_view policy_json) {

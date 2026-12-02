@@ -17,7 +17,7 @@
 #include "base/location.h"
 #include "chromeos/ash/components/policy/restriction_schedule/device_restriction_schedule_notification_constants.h"
 #include "chromeos/resources/grit/chromeos_strings.h"
-#include "components/user_manager/user_manager.h"
+#include "components/session_manager/core/session_manager.h"
 #include "components/vector_icons/vector_icons.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/ui_base_features.h"
@@ -39,27 +39,37 @@ constexpr char kDeviceRestrictionScheduleNotifierId[] =
 }  // namespace
 
 UpcomingLogoutNotificationController::UpcomingLogoutNotificationController(
+    session_manager::SessionManager* session_manager,
     message_center::MessageCenter* message_center,
     DeviceRestrictionScheduleController* device_restriction_schedule_controller)
     : message_center_(CHECK_DEREF(message_center)) {
+  CHECK(session_manager);
+  session_manager_observation_.Observe(session_manager);
   CHECK(device_restriction_schedule_controller);
   device_restriction_schedule_controller_observation_.Observe(
       device_restriction_schedule_controller);
-  // TODO(crbug.com/587664639): Observe `session_manager::SessionManager`
-  // instead of `ash::LoginState`.
-  login_state_observation_.Observe(ash::LoginState::Get());
   Update();
 }
 
 UpcomingLogoutNotificationController::~UpcomingLogoutNotificationController() =
     default;
 
-void UpcomingLogoutNotificationController::OnRestrictionScheduleStateChanged(
-    bool /*enabled*/) {
+void UpcomingLogoutNotificationController::OnSessionCreated(
+    const AccountId& /*account_id*/) {
+  const auto& sessions =
+      CHECK_DEREF(session_manager_observation_.GetSource()).sessions();
+  CHECK(!sessions.empty());
+  // Only react to the primary user session. Secondary user sign-in or
+  // multi-profile crash recovery must not restart `notification_timer_` or
+  // re-show a dismissed upcoming-logout notification.
+  if (sessions.size() > 1) {
+    return;
+  }
   Update();
 }
 
-void UpcomingLogoutNotificationController::LoggedInStateChanged() {
+void UpcomingLogoutNotificationController::OnRestrictionScheduleStateChanged(
+    bool /*enabled*/) {
   Update();
 }
 
@@ -92,10 +102,9 @@ void UpcomingLogoutNotificationController::StartNotificationTimer(
 
 void UpcomingLogoutNotificationController::MaybeShowUpcomingLogoutNotification(
     base::Time logout_time) {
-  // TODO(crbug.com/587664639): Check `session_manager::SessionManager` instead
-  // of `user_manager::UserManager::IsUserLoggedIn()`.
-  CHECK(user_manager::UserManager::IsInitialized());
-  if (!user_manager::UserManager::Get()->IsUserLoggedIn()) {
+  const bool is_user_logged_in =
+      !CHECK_DEREF(session_manager_observation_.GetSource()).sessions().empty();
+  if (!is_user_logged_in) {
     return;
   }
 

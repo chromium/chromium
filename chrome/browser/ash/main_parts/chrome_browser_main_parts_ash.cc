@@ -1446,6 +1446,7 @@ void ChromeBrowserMainPartsAsh::PostProfileInit(Profile* profile,
     restriction_schedule_upcoming_logout_notification_controller_ =
         std::make_unique<
             policy::restriction_schedule::UpcomingLogoutNotificationController>(
+            session_manager::SessionManager::Get(),
             message_center::MessageCenter::Get(),
             g_browser_process->platform_part()
                 ->device_restriction_schedule_controller());
@@ -1826,9 +1827,9 @@ void ChromeBrowserMainPartsAsh::PostMainMessageLoopRun() {
   g_browser_process->platform_part()->ShutdownDeviceDisablingManager();
 
   // `UpcomingLogoutNotificationController` must be destroyed before
-  // `ShutdownDeviceRestrictionScheduleController()` and before
+  // `ShutdownDeviceRestrictionScheduleController()`, before
   // `ChromeBrowserMainPartsLinux::PostMainMessageLoopRun()` destroys `Shell`
-  // (`MessageCenter`).
+  // (`MessageCenter`), and before `ShutdownSessionManager()`.
   // `ShutdownDeviceRestrictionScheduleController()` must run after
   // `ShutdownDeviceDisablingManager()` and
   // `restriction_schedule_upcoming_logout_notification_controller_.reset()`,

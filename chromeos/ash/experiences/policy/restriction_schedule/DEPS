@@ -1,6 +1,6 @@
 include_rules = [
   "+ash/public/cpp/notification_utils.h",
-  "+components/user_manager",
+  "+components/session_manager/core",
   "+components/vector_icons",
 ]
 

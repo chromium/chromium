@@ -9,26 +9,32 @@
 #include "base/scoped_observation.h"
 #include "base/time/time.h"
 #include "base/timer/wall_clock_timer.h"
-#include "chromeos/ash/components/login/login_state/login_state.h"
 #include "chromeos/ash/components/policy/restriction_schedule/device_restriction_schedule_controller.h"
+#include "components/session_manager/core/session_manager_observer.h"
+
+class AccountId;
 
 namespace message_center {
 class MessageCenter;
 }  // namespace message_center
 
+namespace session_manager {
+class SessionManager;
+}  // namespace session_manager
+
 namespace policy::restriction_schedule {
 
 // Shows upcoming-logout system notifications for the device restriction
 // schedule policy.
-// TODO(crbug.com/587664639): Migrate from `ash::LoginState` and
-// `user_manager::UserManager` to `session_manager::SessionManager`.
 class UpcomingLogoutNotificationController
-    : public DeviceRestrictionScheduleController::Observer,
-      public ash::LoginState::Observer {
+    : public session_manager::SessionManagerObserver,
+      public DeviceRestrictionScheduleController::Observer {
  public:
-  // `message_center` and `device_restriction_schedule_controller` must not
-  // be null and must outlive `this`.
+  // `session_manager`, `message_center`, and
+  // `device_restriction_schedule_controller` must not be null and must outlive
+  // `this`.
   UpcomingLogoutNotificationController(
+      session_manager::SessionManager* session_manager,
       message_center::MessageCenter* message_center,
       DeviceRestrictionScheduleController*
           device_restriction_schedule_controller);
@@ -39,22 +45,23 @@ class UpcomingLogoutNotificationController
   ~UpcomingLogoutNotificationController() override;
 
  private:
+  // session_manager::SessionManagerObserver:
+  void OnSessionCreated(const AccountId& account_id) override;
+
   // DeviceRestrictionScheduleController::Observer:
   void OnRestrictionScheduleStateChanged(bool enabled) override;
-
-  // ash::LoginState::Observer:
-  void LoggedInStateChanged() override;
 
   void Update();
   void StartNotificationTimer(base::Time logout_time);
   void MaybeShowUpcomingLogoutNotification(base::Time logout_time);
 
   const raw_ref<message_center::MessageCenter> message_center_;
+  base::ScopedObservation<session_manager::SessionManager,
+                          session_manager::SessionManagerObserver>
+      session_manager_observation_{this};
   base::ScopedObservation<DeviceRestrictionScheduleController,
                           DeviceRestrictionScheduleController::Observer>
       device_restriction_schedule_controller_observation_{this};
-  base::ScopedObservation<ash::LoginState, ash::LoginState::Observer>
-      login_state_observation_{this};
   base::WallClockTimer notification_timer_;
 };
 

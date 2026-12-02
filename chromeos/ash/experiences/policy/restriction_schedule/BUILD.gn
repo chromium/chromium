@@ -12,7 +12,6 @@ static_library("restriction_schedule") {
 
   public_deps = [
     "//base",
-    "//chromeos/ash/components/login/login_state",
     "//chromeos/ash/components/policy",
   ]
 
@@ -21,7 +20,7 @@ static_library("restriction_schedule") {
     "//ash/public/cpp",
     "//base:i18n",
     "//chromeos/resources:strings",
-    "//components/user_manager",
+    "//components/session_manager/core",
     "//components/vector_icons",
     "//ui/base",
     "//ui/base:features",
@@ -39,15 +38,14 @@ source_set("unit_tests") {
     ":restriction_schedule",
     "//base",
     "//base/test:test_support",
-    "//chromeos/ash/components/login/login_state",
     "//chromeos/ash/components/policy",
     "//chromeos/ash/components/policy/weekly_time",
     "//chromeos/ash/components/policy/weekly_time:test_support",
     "//chromeos/constants",
     "//components/account_id",
     "//components/prefs:test_support",
+    "//components/session_manager/core",
     "//components/session_manager/test:test_support",
-    "//components/user_manager",
     "//google_apis",
     "//testing/gtest",
     "//ui/message_center:test_support",
