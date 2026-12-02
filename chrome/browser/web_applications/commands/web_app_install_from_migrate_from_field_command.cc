@@ -19,6 +19,7 @@
 #include "chrome/browser/web_applications/web_app_registrar.h"
 #include "chrome/browser/web_applications/web_contents/web_app_data_retriever.h"
 #include "chrome/browser/web_applications/web_contents/web_contents_manager.h"
+#include "content/public/browser/page.h"
 #include "content/public/browser/web_contents.h"
 #include "third_party/blink/public/common/manifest/manifest.h"
 
@@ -65,9 +66,10 @@ WebAppInstallFromMigrateFromFieldCommand::
           /*args_for_shutdown=*/
           WebAppInstallFromMigrateFromFieldResult::kSystemShutdown),
       web_contents_(web_contents),
-      manifest_(std::move(manifest)) {
-  Observe(web_contents_.get());
-}
+      initiating_page_((web_contents_ && !web_contents_->IsBeingDestroyed())
+                           ? web_contents_->GetPrimaryPage().GetWeakPtr()
+                           : nullptr),
+      manifest_(std::move(manifest)) {}
 
 WebAppInstallFromMigrateFromFieldCommand::
     ~WebAppInstallFromMigrateFromFieldCommand() = default;
@@ -80,6 +82,13 @@ void WebAppInstallFromMigrateFromFieldCommand::StartWithLock(
     CompleteAndSelfDestruct(
         CommandResult::kFailure,
         WebAppInstallFromMigrateFromFieldResult::kWebContentsWasDestroyed);
+    return;
+  }
+
+  if (!initiating_page_ || !initiating_page_->IsPrimary()) {
+    CompleteAndSelfDestruct(
+        CommandResult::kSuccess,
+        WebAppInstallFromMigrateFromFieldResult::kUserNavigated);
     return;
   }
 
@@ -114,6 +123,11 @@ void WebAppInstallFromMigrateFromFieldCommand::StartWithLock(
 
   data_retriever_ = lock_->web_contents_manager().CreateDataRetriever();
 
+  // `MigrationTargetInstallJob` tracks `initiating_page_` through
+  // `OnManifestToWebAppInstallInfoJobFinished` and `WebAppIconDownloader`
+  // observes `PrimaryPageChanged` during downloads, so this command does not
+  // observe `WebContents` directly and a navigation during `InstallFromInfoJob`
+  // finalization cannot destroy the job while disk writes are in flight.
   job_ = MigrationTargetInstallJob::CreateAndStart(
       std::move(manifest_), web_contents_, profile, data_retriever_.get(),
       &GetMutableDebugValue(), lock_.get(), lock_.get(),
@@ -121,28 +135,8 @@ void WebAppInstallFromMigrateFromFieldCommand::StartWithLock(
                      weak_factory_.GetWeakPtr()));
 }
 
-void WebAppInstallFromMigrateFromFieldCommand::PrimaryPageChanged(
-    content::Page& page) {
-  if (IsStarted()) {
-    Observe(nullptr);
-    CompleteAndSelfDestruct(
-        CommandResult::kFailure,
-        WebAppInstallFromMigrateFromFieldResult::kUserNavigated);
-  }
-}
-
-void WebAppInstallFromMigrateFromFieldCommand::WebContentsDestroyed() {
-  if (IsStarted()) {
-    Observe(nullptr);
-    CompleteAndSelfDestruct(
-        CommandResult::kFailure,
-        WebAppInstallFromMigrateFromFieldResult::kWebContentsWasDestroyed);
-  }
-}
-
 void WebAppInstallFromMigrateFromFieldCommand::OnJobFinished(
     MigrationTargetInstallJobResult result) {
-  Observe(nullptr);
   CompleteAndSelfDestruct(CommandResult::kSuccess, MapJobResult(result));
 }
 

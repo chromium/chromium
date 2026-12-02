@@ -230,6 +230,13 @@ void ManifestSilentUpdateCommand::OnAppLockAcquired(blink::Manifest manifest) {
   options.previous_time_for_silent_icon_update =
       previous_time_for_silent_icon_update_;
 
+  // Hand off primary page observation to `ManifestUpdateJob` (which tracks
+  // `initiating_page_` through `OnIconsFetched`) and `WebAppIconDownloader`
+  // (which observes `PrimaryPageChanged` during downloads), so a navigation
+  // during finalization cannot destroy the job and release `AppLock` while disk
+  // writes and OS integration are in flight.
+  Observe(nullptr);
+
   manifest_update_job_ = ManifestUpdateJob::CreateAndStart(
       *Profile::FromBrowserContext(web_contents_->GetBrowserContext()),
       app_lock_.get(), app_lock_.get(), web_contents_.get(),

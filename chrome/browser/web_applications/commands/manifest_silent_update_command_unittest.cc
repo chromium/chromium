@@ -51,6 +51,7 @@
 #include "components/sync/protocol/web_app_specifics.pb.h"
 #include "components/webapps/common/web_app_id.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/test/navigation_simulator.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
@@ -1848,6 +1849,70 @@ TEST_F(ManifestSilentUpdateCommandTest, UpdateWithIconWriteFailure) {
   EXPECT_FALSE(observed_update_time.is_null());
   EXPECT_EQ(registrar.GetAppById(app_id)->manifest_update_time(),
             observed_update_time);
+}
+
+TEST_F(ManifestSilentUpdateCommandTest,
+       PrimaryPageChangedDuringManifestUpdateJob) {
+  SetupBasicInstallablePageState();
+  webapps::AppId app_id = test::InstallForWebContents(
+      profile(), web_contents(),
+      webapps::WebappInstallSource::OMNIBOX_INSTALL_ICON);
+
+  blink::Manifest::ImageResource second_icon;
+  second_icon.src = GURL("https://example2.com/path/def_icon.png");
+  second_icon.sizes = {{96, 96}};
+  second_icon.purpose = {blink::mojom::ManifestImageResource_Purpose::ANY};
+  UpdatePageManifest([&](blink::Manifest::Builder& builder) {
+    builder.SetIcons({second_icon});
+  });
+
+  base::test::TestFuture<ManifestSilentUpdateCompletionInfo> future;
+  auto& second_icon_state = web_contents_manager().GetOrCreateIconState(
+      GURL("https://example2.com/path/def_icon.png"));
+  second_icon_state.bitmaps = {gfx::test::CreateBitmap(96, SK_ColorYELLOW)};
+  second_icon_state.on_icon_fetched = base::BindLambdaForTesting([&]() {
+    content::NavigationSimulator::NavigateAndCommitFromBrowser(
+        web_contents(), GURL("https://other.example/landing.html"));
+    // Because ManifestSilentUpdateCommand handed off observation via
+    // Observe(nullptr) before starting ManifestUpdateJob, this navigation does
+    // not complete the command synchronously.
+    EXPECT_FALSE(future.IsReady());
+  });
+
+  fake_provider().scheduler().ScheduleManifestSilentUpdate(
+      *web_contents(), /*previous_time_for_silent_icon_update=*/std::nullopt,
+      future.GetCallback());
+
+  ASSERT_TRUE(future.Wait());
+  EXPECT_EQ(future.Take().result,
+            ManifestSilentUpdateCheckResult::kUserNavigated);
+  EXPECT_FALSE(AppHasPendingUpdateInfo(app_id));
+}
+
+TEST_F(ManifestSilentUpdateCommandTest,
+       WebContentsDestroyedDuringManifestUpdateJob) {
+  SetupBasicInstallablePageState();
+  webapps::AppId app_id = test::InstallForWebContents(
+      profile(), web_contents(),
+      webapps::WebappInstallSource::OMNIBOX_INSTALL_ICON);
+
+  blink::Manifest::ImageResource second_icon;
+  second_icon.src = GURL("https://example2.com/path/def_icon.png");
+  second_icon.sizes = {{96, 96}};
+  second_icon.purpose = {blink::mojom::ManifestImageResource_Purpose::ANY};
+  UpdatePageManifest([&](blink::Manifest::Builder& builder) {
+    builder.SetIcons({second_icon});
+  });
+
+  auto& second_icon_state = web_contents_manager().GetOrCreateIconState(
+      GURL("https://example2.com/path/def_icon.png"));
+  second_icon_state.bitmaps = {gfx::test::CreateBitmap(96, SK_ColorYELLOW)};
+  second_icon_state.on_icon_fetched =
+      base::BindLambdaForTesting([&]() { DeleteContents(); });
+
+  EXPECT_EQ(RunManifestUpdateAndGetResult(),
+            ManifestSilentUpdateCheckResult::kWebContentsWasDestroyed);
+  EXPECT_FALSE(AppHasPendingUpdateInfo(app_id));
 }
 
 class ManifestSilentUpdateCommandExternalAppsTest

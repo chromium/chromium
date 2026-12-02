@@ -12,7 +12,6 @@
 #include "chrome/browser/web_applications/jobs/migration_target_install_job_result.h"
 #include "chrome/browser/web_applications/locks/app_lock.h"
 #include "chrome/browser/web_applications/scheduler/web_app_install_from_migrate_from_field_result.h"
-#include "content/public/browser/web_contents_observer.h"
 #include "third_party/blink/public/common/manifest/manifest.h"
 
 namespace content {
@@ -30,8 +29,7 @@ class WebAppDataRetriever;
 // the manifest (the "migration target") with the SUGGESTED_FROM_MIGRATION
 // install source.
 class WebAppInstallFromMigrateFromFieldCommand
-    : public WebAppCommand<AppLock, WebAppInstallFromMigrateFromFieldResult>,
-      public content::WebContentsObserver {
+    : public WebAppCommand<AppLock, WebAppInstallFromMigrateFromFieldResult> {
  public:
   WebAppInstallFromMigrateFromFieldCommand(
       base::WeakPtr<content::WebContents> web_contents,
@@ -43,14 +41,11 @@ class WebAppInstallFromMigrateFromFieldCommand
   // WebAppCommand:
   void StartWithLock(std::unique_ptr<AppLock> lock) override;
 
-  // content::WebContentsObserver:
-  void PrimaryPageChanged(content::Page& page) override;
-  void WebContentsDestroyed() override;
-
  private:
   void OnJobFinished(MigrationTargetInstallJobResult result);
 
   base::WeakPtr<content::WebContents> web_contents_;
+  base::WeakPtr<content::Page> initiating_page_;
   blink::Manifest manifest_;
 
   std::unique_ptr<AppLock> lock_;
