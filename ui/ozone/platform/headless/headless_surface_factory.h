@@ -9,10 +9,17 @@
 #include <vector>
 
 #include "base/files/file_path.h"
+#include "build/build_config.h"
 #include "ui/ozone/public/gl_ozone.h"
 #include "ui/ozone/public/surface_factory_ozone.h"
 
+#if BUILDFLAG(IS_LINUX)
+#include "base/files/scoped_file.h"
+#endif
+
 namespace ui {
+
+class GbmDevice;
 
 class HeadlessSurfaceFactory : public SurfaceFactoryOzone {
  public:
@@ -22,6 +29,13 @@ class HeadlessSurfaceFactory : public SurfaceFactoryOzone {
   HeadlessSurfaceFactory& operator=(const HeadlessSurfaceFactory&) = delete;
 
   ~HeadlessSurfaceFactory() override;
+
+  bool SupportsNativePixmaps() const;
+#if BUILDFLAG(IS_LINUX)
+  bool InitializeGbm();
+  bool IsNativePixmapConfigSupported(viz::SharedImageFormat format,
+                                     gfx::BufferUsage usage) const;
+#endif
 
   // SurfaceFactoryOzone:
   std::vector<gl::GLImplementationParts> GetAllowedGLImplementations() override;
@@ -40,6 +54,13 @@ class HeadlessSurfaceFactory : public SurfaceFactoryOzone {
       viz::SharedImageFormat format,
       gfx::BufferUsage usage,
       std::optional<gfx::Size> framebuffer_size) override;
+#if BUILDFLAG(IS_LINUX)
+  scoped_refptr<gfx::NativePixmap> CreateNativePixmapFromHandle(
+      gfx::AcceleratedWidget widget,
+      gfx::Size size,
+      viz::SharedImageFormat format,
+      gfx::NativePixmapHandle handle) override;
+#endif
 
  private:
   void CheckBasePath() const;
@@ -48,6 +69,13 @@ class HeadlessSurfaceFactory : public SurfaceFactoryOzone {
   base::FilePath base_path_;
 
   std::unique_ptr<GLOzone> swiftshader_implementation_;
+
+#if BUILDFLAG(IS_LINUX)
+  // gbm_create_device borrows the fd, so it must outlive |gbm_device_|.
+  base::ScopedFD drm_fd_;
+  std::unique_ptr<GbmDevice> gbm_device_;
+  std::unique_ptr<GLOzone> gbm_gl_implementation_;
+#endif
 };
 
 }  // namespace ui

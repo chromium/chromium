@@ -42,10 +42,25 @@ source_set("headless") {
     "//ui/events/ozone/layout",
     "//ui/events/platform",
     "//ui/gfx/geometry",
+    "//ui/gl",
     "//ui/ozone:ozone_base",
     "//ui/ozone/common",
     "//ui/platform_window",
   ]
+
+  if (is_linux) {
+    sources += [
+      "headless_gl_egl_utility.cc",
+      "headless_gl_egl_utility.h",
+    ]
+    deps += [
+      "//build/config/linux/libdrm",
+      "//third_party/minigbm",
+      "//ui/gfx:memory_buffer",
+      "//ui/gfx/linux:drm",
+      "//ui/gfx/linux:gbm",
+    ]
+  }
 
   if (is_fuchsia) {
     deps += [ "//ui/base/ime/fuchsia" ]
@@ -64,14 +79,22 @@ source_set("headless") {
 
 source_set("headless_unittests") {
   testonly = true
-  sources = [ "headless_window_unittest.cc" ]
+  sources = [
+    "headless_surface_factory_unittest.cc",
+    "headless_window_unittest.cc",
+  ]
   deps = [
     ":headless",
     "//base",
     "//base/test:test_support",
+    "//components/viz/common/resources:shared_image_format",
     "//testing/gtest",
     "//ui/display:test_support",
     "//ui/events:test_support",
+    "//ui/gfx",
+    "//ui/gfx/geometry",
+    "//ui/gl",
+    "//ui/ozone:ozone_base",
     "//ui/ozone:platform",
     "//ui/ozone:test_support",
   ]
