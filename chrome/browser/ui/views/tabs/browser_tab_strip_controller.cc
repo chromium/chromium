@@ -739,18 +739,8 @@ void BrowserTabStripController::TabGroupedStateChanged(
 
 void BrowserTabStripController::OnSplitTabChanged(
     const SplitTabChange& change) {
-  auto to_handles =
-      [](const std::vector<std::pair<tabs::TabInterface*, int>>& tabs) {
-        std::vector<tabs::TabHandle> handles;
-        handles.reserve(tabs.size());
-        for (const auto& [tab, index] : tabs) {
-          handles.push_back(tab->GetHandle());
-        }
-        return handles;
-      };
-
   if (change.type == SplitTabChange::Type::kAdded) {
-    tabstrip_->OnSplitCreated(to_handles(change.GetAddedChange()->tabs()),
+    tabstrip_->OnSplitCreated(change.GetAddedChange()->tab_handles(),
                               change.split_id);
 
     // Stop animating if we are updating an active split.
@@ -759,7 +749,7 @@ void BrowserTabStripController::OnSplitTabChanged(
       tabstrip_->StopAnimating();
     }
   } else if (change.type == SplitTabChange::Type::kRemoved) {
-    tabstrip_->OnSplitRemoved(to_handles(change.GetRemovedChange()->tabs()));
+    tabstrip_->OnSplitRemoved(change.GetRemovedChange()->tab_handles());
 
     // Stop animating if we are updating an active split.
     if (change.GetRemovedChange()->reason() ==
@@ -768,7 +758,7 @@ void BrowserTabStripController::OnSplitTabChanged(
     }
   } else if (change.type == SplitTabChange::Type::kContentsChanged) {
     tabstrip_->OnSplitContentsChanged(
-        to_handles(change.GetContentsChange()->new_tabs()));
+        change.GetContentsChange()->new_tab_handles());
     tabstrip_->StopAnimating();
   }
 }

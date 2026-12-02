@@ -3433,12 +3433,12 @@ void BrowserView::OnSplitTabChanged(const SplitTabChange& change) {
       content::WebContents* active_web_contents =
           multi_contents_view_->GetActiveContentsView()->web_contents();
 
-      if (std::any_of(change.GetRemovedChange()->tabs().begin(),
-                      change.GetRemovedChange()->tabs().end(),
-                      [active_web_contents](
-                          const std::pair<tabs::TabInterface*, int>& pair) {
-                        return pair.first->GetContents() == active_web_contents;
-                      })) {
+      if (std::ranges::any_of(change.GetRemovedChange()->tab_handles(),
+                              [active_web_contents](tabs::TabHandle handle) {
+                                tabs::TabInterface* tab = handle.Get();
+                                return tab && tab->GetContents() ==
+                                                  active_web_contents;
+                              })) {
         HideSplitView();
       }
       break;
