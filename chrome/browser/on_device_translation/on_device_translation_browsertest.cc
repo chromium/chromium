@@ -64,6 +64,10 @@
 #include "third_party/blink/public/common/features_generated.h"
 #include "third_party/blink/public/mojom/on_device_translation/translation_manager.mojom.h"
 
+#if BUILDFLAG(IS_WIN)
+#include "content/public/common/content_switches.h"
+#endif
+
 using ::blink::mojom::CanCreateTranslatorResult;
 using ::blink::mojom::TranslatorLanguageCode;
 using ::content::JsReplace;
@@ -816,8 +820,28 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationBrowserTest,
   TestSimpleTranslationWorks(browser(), "en", "ja");
 }
 
+// Fixture for tests that intentionally trigger a crash in the translation
+// utility process.
+class OnDeviceTranslationCrashBrowserTest
+    : public OnDeviceTranslationBrowserTest {
+ public:
+  OnDeviceTranslationCrashBrowserTest() = default;
+  ~OnDeviceTranslationCrashBrowserTest() override = default;
+
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    OnDeviceTranslationBrowserTest::SetUpCommandLine(command_line);
+#if BUILDFLAG(IS_WIN)
+    // On Windows, `CreateTranslatorErrorLibraryLoadFailed` intentionally
+    // triggers `NOTREACHED()` in `PreLockdownSandboxHook()` when preloading the
+    // mock empty library fails. Disable in-process stack traces so the utility
+    // process does not time out symbolizing `browser_tests.pdb`.
+    command_line->AppendSwitch(switches::kDisableInProcessStackTraces);
+#endif
+  }
+};
+
 // Tests the behavior of failing to load the library
-IN_PROC_BROWSER_TEST_F(OnDeviceTranslationBrowserTest,
+IN_PROC_BROWSER_TEST_F(OnDeviceTranslationCrashBrowserTest,
                        CreateTranslatorErrorLibraryLoadFailed) {
   MockComponentManager mock_component_manager(GetTempDir());
   EXPECT_CALL(mock_component_manager, RegisterTranslateKitComponentImpl())
