@@ -6,8 +6,11 @@ package org.chromium.chrome.browser.history;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -21,6 +24,8 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
@@ -44,12 +49,14 @@ import org.chromium.chrome.browser.sync.SyncServiceFactory;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.AsyncTabLauncher;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
+import org.chromium.chrome.browser.ui.signin.BottomSheetSigninAndHistorySyncCoordinator;
 import org.chromium.chrome.browser.ui.signin.SigninAndHistorySyncActivityLauncher;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.device_lock.DeviceLockActivityLauncher;
 import org.chromium.components.browser_ui.widget.selectable_list.SelectionDelegate;
 import org.chromium.components.favicon.LargeIconBridgeJni;
 import org.chromium.components.prefs.PrefChangeRegistrarJni;
+import org.chromium.components.prefs.PrefService;
 import org.chromium.components.signin.SigninFeatures;
 import org.chromium.components.signin.identitymanager.IdentityManager;
 import org.chromium.components.signin.test.util.FakeIdentityManager;
@@ -74,6 +81,8 @@ import java.util.function.Supplier;
  */
 @RunWith(ParameterizedRobolectricTestRunner.class)
 public class HistoryContentManagerUnitTest {
+    private static final long FAKE_LARGE_ICON_BRIDGE_NATIVE_PTR = 1L;
+    private static final long FAKE_PREF_CHANGE_REGISTRAR_NATIVE_PTR = 2L;
 
     @Rule(order = Rule.DEFAULT_ORDER - 1)
     public final BaseRobolectricTestRule mBaseRule = new BaseRobolectricTestRule();
@@ -90,6 +99,7 @@ public class HistoryContentManagerUnitTest {
     @Mock private WindowAndroid mWindowAndroid;
     @Mock private HistoryContentManager.Observer mObserver;
     @Mock private Profile mProfile;
+    @Mock private Profile mOtrProfile;
     @Mock private SelectionDelegate<HistoryItem> mSelectionDelegate;
     @Mock private BottomSheetController mBottomSheetController;
     @Mock private SnackbarManager mSnackbarManager;
@@ -99,18 +109,22 @@ public class HistoryContentManagerUnitTest {
     @Mock private Supplier<Tab> mTabSupplier;
     @Mock private HistoryUmaRecorder mUmaRecorder;
     @Mock private HistoryProvider mHistoryProvider;
+    @Mock private HistoryProvider mUnusedHistoryProvider;
     @Mock private AsyncTabLauncher mRegularAsyncTabLauncher;
     @Mock private AsyncTabLauncher mIncognitoAsyncTabLauncher;
     @Mock private HistoryUrlOpener mUrlOpener;
     @Mock private SigninAndHistorySyncActivityLauncher mSigninAndHistorySyncActivityLauncher;
+    @Mock private BottomSheetSigninAndHistorySyncCoordinator mSigninCoordinator;
     @Mock private DeviceLockActivityLauncher mDeviceLockActivityLauncher;
     @Mock private LargeIconBridgeJni mLargeIconBridgeJni;
     @Mock private IdentityServicesProviderJni mIdentityServicesProviderJni;
     @Mock private SigninManager mSigninManager;
     @Mock private SyncService mSyncService;
     @Mock private UserPrefsJni mUserPrefsJni;
+    @Mock private PrefService mPrefService;
     @Mock private PrefChangeRegistrarJni mPrefChangeRegistrarJni;
     @Mock private BrowsingHistoryBridge.Natives mBrowsingHistoryBridgeJni;
+    @Captor private ArgumentCaptor<SyncService.SyncStateChangedListener> mSyncListenerCaptor;
     private final boolean mIsIdentityManagerSourceOfAccounts;
 
     private HistoryContentManager mHistoryContentManager;
@@ -126,13 +140,23 @@ public class HistoryContentManagerUnitTest {
                 mIsIdentityManagerSourceOfAccounts);
         mActivity = Robolectric.buildActivity(TestActivity.class).setup().get();
         LargeIconBridgeJni.setInstanceForTesting(mLargeIconBridgeJni);
+        when(mLargeIconBridgeJni.init()).thenReturn(FAKE_LARGE_ICON_BRIDGE_NATIVE_PTR);
+        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
         when(mIdentityServicesProviderJni.getSigninManager(any())).thenReturn(mSigninManager);
         when(mIdentityServicesProviderJni.getIdentityManager(any())).thenReturn(mIdentityManager);
         SyncServiceFactory.setInstanceForTesting(mSyncService);
         IdentityServicesProviderJni.setInstanceForTesting(mIdentityServicesProviderJni);
         UserPrefsJni.setInstanceForTesting(mUserPrefsJni);
+        when(mUserPrefsJni.get(mProfile)).thenReturn(mPrefService);
         PrefChangeRegistrarJni.setInstanceForTesting(mPrefChangeRegistrarJni);
+        when(mPrefChangeRegistrarJni.init(any(), eq(mPrefService)))
+                .thenReturn(FAKE_PREF_CHANGE_REGISTRAR_NATIVE_PTR);
         BrowsingHistoryBridgeJni.setInstanceForTesting(mBrowsingHistoryBridgeJni);
+        when(mSigninAndHistorySyncActivityLauncher
+                        .createBottomSheetSigninCoordinatorAndObserveAddAccountResult(
+                                any(), any(), any(), any(), any(), any(), any(), any(), any(),
+                                anyInt()))
+                .thenReturn(mSigninCoordinator);
         // The actor filter consults GlicEnabling; keep it off so no native call is made.
         GlicEnabling.setEnabledForTesting(false);
 
@@ -355,5 +379,91 @@ public class HistoryContentManagerUnitTest {
                         .getActorFilterForTesting()
                         .getChipViewForTesting()
                         .getVisibility());
+    }
+
+    @Test
+    public void testCreate_offTheRecordProfile_asserts() {
+        when(mOtrProfile.isOffTheRecord()).thenReturn(true);
+        Supplier<BottomSheetController> bottomSheetController =
+                SupplierUtils.of(mBottomSheetController);
+        Runnable hideSoftKeyboard = () -> {};
+        clearInvocations(mSigninManager, mLargeIconBridgeJni, mPrefChangeRegistrarJni);
+
+        assertThrows(
+                AssertionError.class,
+                () ->
+                        HistoryContentManager.create(
+                                mWindowAndroid,
+                                mActivity,
+                                mObserver,
+                                /* isSeparateActivity= */ false,
+                                mOtrProfile,
+                                /* shouldShowPrivacyDisclaimers= */ false,
+                                /* shouldShowClearDataIfAvailable= */ false,
+                                mSelectionDelegate,
+                                bottomSheetController,
+                                mModalDialogManagerSupplier,
+                                mSnackbarManager,
+                                mActivityResultTracker,
+                                mTabSupplier,
+                                hideSoftKeyboard,
+                                mUmaRecorder,
+                                mUnusedHistoryProvider,
+                                /* appId= */ null,
+                                /* launchedForApp= */ false,
+                                /* showAppFilter= */ false,
+                                /* shouldClusterByDomain= */ false,
+                                /* openHistoryItemCallback= */ null,
+                                mRegularAsyncTabLauncher,
+                                mIncognitoAsyncTabLauncher,
+                                mUrlOpener,
+                                mSigninAndHistorySyncActivityLauncher,
+                                mDeviceLockActivityLauncher));
+
+        verify(mUnusedHistoryProvider, never()).setObserver(any());
+        verify(mSigninManager, never()).addSignInStateObserver(any());
+        verify(mLargeIconBridgeJni, never()).init();
+        verify(mPrefChangeRegistrarJni, never()).init(any(), any());
+    }
+
+    @Test
+    public void testCreateForPageInfo_offTheRecordProfile_asserts() {
+        when(mOtrProfile.isOffTheRecord()).thenReturn(true);
+        clearInvocations(mSigninManager, mLargeIconBridgeJni, mPrefChangeRegistrarJni);
+
+        assertThrows(
+                AssertionError.class,
+                () ->
+                        HistoryContentManager.createForPageInfo(
+                                mActivity,
+                                mObserver,
+                                mOtrProfile,
+                                "www.example.com",
+                                mTabSupplier,
+                                mUmaRecorder,
+                                mUnusedHistoryProvider,
+                                mRegularAsyncTabLauncher,
+                                mIncognitoAsyncTabLauncher));
+
+        verify(mUnusedHistoryProvider, never()).setObserver(any());
+        verify(mSigninManager, never()).addSignInStateObserver(any());
+        verify(mLargeIconBridgeJni, never()).init();
+        verify(mPrefChangeRegistrarJni, never()).init(any(), any());
+    }
+
+    @Test
+    public void testOnDestroyed_cleansUpObserversAndProvider() {
+        verify(mSigninManager).addSignInStateObserver(mHistoryContentManager);
+        verify(mHistoryProvider).setObserver(mHistoryContentManager.getAdapter());
+        verify(mSyncService).addSyncStateChangedListener(mSyncListenerCaptor.capture());
+
+        mHistoryContentManager.onDestroyed();
+
+        verify(mHistoryProvider).destroy();
+        verify(mLargeIconBridgeJni).destroy(FAKE_LARGE_ICON_BRIDGE_NATIVE_PTR);
+        assertNull(mHistoryContentManager.getLargeIconBridge());
+        verify(mSigninManager).removeSignInStateObserver(mHistoryContentManager);
+        verify(mPrefChangeRegistrarJni).destroy(FAKE_PREF_CHANGE_REGISTRAR_NATIVE_PTR);
+        verify(mSyncService).removeSyncStateChangedListener(mSyncListenerCaptor.getValue());
     }
 }

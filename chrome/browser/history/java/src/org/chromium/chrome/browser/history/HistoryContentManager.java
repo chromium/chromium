@@ -144,7 +144,6 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
     private final Activity mActivity;
     private final Observer mObserver;
     private final boolean mIsSeparateActivity;
-    private final boolean mIsIncognito;
     private final Profile mProfile;
     private final boolean mIsScrollToLoadDisabled;
     private final boolean mShouldShowClearDataIfAvailable;
@@ -199,7 +198,7 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
      *
      * @param activity The Activity associated with the HistoryContentManager.
      * @param observer The Observer to receive updates from this manager.
-     * @param profile The Profile associated with this history.
+     * @param profile The non-off-the-record Profile associated with this history.
      * @param hostName The hostName to retrieve history entries for, or null for all hosts.
      * @param tabSupplier Supplies the current tab, null if the history UI will be shown in a
      *     separate activity.
@@ -270,7 +269,7 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
      * @param observer The Observer to receive updates from this manager.
      * @param isSeparateActivity Whether the history UI will be shown in a separate activity than
      *     the main Chrome activity.
-     * @param profile The Profile associated with this history.
+     * @param profile The non-off-the-record Profile associated with this history.
      * @param shouldShowPrivacyDisclaimers Whether the privacy disclaimers should be shown, if
      *     available.
      * @param shouldShowClearDataIfAvailable Whether to show the clear history button if available.
@@ -394,10 +393,10 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
             @Nullable HistoryUrlOpener urlOpener,
             @Nullable SigninAndHistorySyncActivityLauncher signinAndHistorySyncActivityLauncher,
             @Nullable DeviceLockActivityLauncher deviceLockActivityLauncher) {
+        assert !profile.isOffTheRecord();
         mActivity = activity;
         mObserver = observer;
         mIsSeparateActivity = isSeparateActivity;
-        mIsIncognito = profile.isOffTheRecord();
         mProfile = profile;
         mBottomSheetControllerSupplier = bottomSheetControllerSupplier;
         mHideSoftKeyboard = hideSoftKeyboard;
@@ -464,8 +463,6 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
             mHistorySyncPromoCoordinator = null;
         }
 
-        // History service is not keyed for Incognito profiles and {@link HistoryServiceFactory}
-        // explicitly redirects to use regular profile for Incognito case.
         if (sProviderForTests != null && historyProvider != sProviderForTests) {
             historyProvider.destroy();
         }
@@ -984,13 +981,6 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
         if (runCallback && mOpenHistoryItemCallback != null) {
             mOpenHistoryItemCallback.run();
         }
-    }
-
-    /**
-     * @return Whether this class is displaying history for the incognito profile.
-     */
-    public boolean isIncognito() {
-        return mIsIncognito;
     }
 
     /**

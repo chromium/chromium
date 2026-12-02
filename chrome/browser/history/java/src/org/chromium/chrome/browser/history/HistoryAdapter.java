@@ -824,7 +824,7 @@ public class HistoryAdapter extends DateDividedAdapter implements BrowsingHistor
      * @return True if any privacy disclaimer should be visible, false otherwise.
      */
     boolean hasPrivacyDisclaimers() {
-        return !mManager.isIncognito() && mHasOtherFormsOfBrowsingData;
+        return mHasOtherFormsOfBrowsingData;
     }
 
     /**
@@ -840,8 +840,7 @@ public class HistoryAdapter extends DateDividedAdapter implements BrowsingHistor
         boolean shouldShowPrivacyDisclaimers;
         if (HistoryFeatures.isAppSpecificHistoryEnabled()) {
             shouldShowPrivacyDisclaimers =
-                    !mManager.isIncognito()
-                            && (mManager.launchedForApp() || mManager.showAppFilter())
+                    (mManager.launchedForApp() || mManager.showAppFilter())
                             && mManager.getShouldShowPrivacyDisclaimersIfAvailable();
         } else {
             shouldShowPrivacyDisclaimers =
