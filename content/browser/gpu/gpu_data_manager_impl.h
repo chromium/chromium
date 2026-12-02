@@ -230,6 +230,11 @@ class CONTENT_EXPORT GpuDataManagerImpl : public GpuDataManager,
   bool IsGpuMemoryBufferNV12Supported();
 #endif  // BUILDFLAG(IS_LINUX)
 
+#if BUILDFLAG(IS_ANDROID)
+  void SetAndroidIsolated(bool android_isolated);
+  bool IsAndroidIsolated() const;
+#endif  // BUILDFLAG(IS_ANDROID)
+
   // Binds a new Mojo receiver to handle requests from a renderer.
   static void BindReceiver(
       mojo::PendingReceiver<blink::mojom::GpuDataManager> receiver);

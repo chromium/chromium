@@ -1693,4 +1693,14 @@ bool GpuDataManagerImplPrivate::IsGpuMemoryBufferNV12Supported() {
 }
 #endif  // BUILDFLAG(IS_LINUX)
 
+#if BUILDFLAG(IS_ANDROID)
+void GpuDataManagerImplPrivate::SetAndroidIsolated(bool android_isolated) {
+  android_isolated_ = android_isolated;
+}
+
+bool GpuDataManagerImplPrivate::IsAndroidIsolated() const {
+  return android_isolated_;
+}
+#endif  // BUILDFLAG(IS_ANDROID)
+
 }  // namespace content

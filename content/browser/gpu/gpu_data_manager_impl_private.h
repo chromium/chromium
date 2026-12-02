@@ -153,6 +153,11 @@ class CONTENT_EXPORT GpuDataManagerImplPrivate {
   bool IsGpuMemoryBufferNV12Supported();
 #endif  // BUILDFLAG(IS_LINUX)
 
+#if BUILDFLAG(IS_ANDROID)
+  void SetAndroidIsolated(bool android_isolated);
+  bool IsAndroidIsolated() const;
+#endif  // BUILDFLAG(IS_ANDROID)
+
   void DisableDomainBlockingFor3DAPIsForTesting();
   void BlocklistWebGLForTesting();
   void SetSkiaGraphiteEnabledForTesting(bool enabled);
@@ -317,6 +322,10 @@ class CONTENT_EXPORT GpuDataManagerImplPrivate {
 #if BUILDFLAG(IS_LINUX)
   bool is_gpu_memory_buffer_NV12_supported_ = false;
 #endif  // BUILDFLAG(IS_LINUX)
+
+#if BUILDFLAG(IS_ANDROID)
+  bool android_isolated_ = false;
+#endif  // BUILDFLAG(IS_ANDROID)
 
   bool is_gpu_rasterization_for_ui_enabled_ = true;
 };

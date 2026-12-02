@@ -423,6 +423,18 @@ bool GpuDataManagerImpl::IsGpuMemoryBufferNV12Supported() {
 }
 #endif  // BUILDFLAG(IS_LINUX)
 
+#if BUILDFLAG(IS_ANDROID)
+void GpuDataManagerImpl::SetAndroidIsolated(bool android_isolated) {
+  base::AutoLock auto_lock(lock_);
+  private_->SetAndroidIsolated(android_isolated);
+}
+
+bool GpuDataManagerImpl::IsAndroidIsolated() const {
+  base::AutoLock auto_lock(lock_);
+  return private_->IsAndroidIsolated();
+}
+#endif  // BUILDFLAG(IS_ANDROID)
+
 // static
 void GpuDataManagerImpl::BindReceiver(
     mojo::PendingReceiver<blink::mojom::GpuDataManager> receiver) {

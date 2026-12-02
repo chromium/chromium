@@ -132,7 +132,8 @@ base::ListValue GetBasicGpuInfo(const gpu::GPUInfo& gpu_info,
       display::BuildGpuInfoEntry("Sandboxed", base::Value(gpu_info.sandboxed)));
 #if BUILDFLAG(IS_ANDROID)
   basic_info.Append(display::BuildGpuInfoEntry(
-      "Android isolated", base::Value(gpu_info.android_isolated)));
+      "Android isolated",
+      base::Value(GpuDataManagerImpl::GetInstance()->IsAndroidIsolated())));
 #endif
   basic_info.Append(
       display::BuildGpuInfoEntry("GPU0", GPUDeviceToString(gpu_info.gpu)));
