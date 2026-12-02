@@ -225,6 +225,15 @@ public class ActorForegroundServiceControllerImpl implements ActorForegroundServ
 
     @Override
     public boolean isActivityVisibleForTabs(Set<Integer> tabIds) {
+        return isActivityVisibleForTabs(tabIds, /* allowNtp= */ false);
+    }
+
+    @Override
+    public boolean isActivityVisibleForTabsIncludingNtp(Set<Integer> tabIds) {
+        return isActivityVisibleForTabs(tabIds, /* allowNtp= */ true);
+    }
+
+    private boolean isActivityVisibleForTabs(Set<Integer> tabIds, boolean allowNtp) {
         ThreadUtils.assertOnUiThread();
         Activity activity = ApplicationStatus.getLastTrackedFocusedActivity();
 
@@ -239,10 +248,14 @@ public class ActorForegroundServiceControllerImpl implements ActorForegroundServ
                 TabModelSelectorSupplier.getValueOrNullFrom(asyncInitActivity.getWindowAndroid());
         if (selector == null || selector.isIncognitoBrandedModelSelected()) return false;
 
-        // If the user is on the NTP, the user has no visible indicators that there is an active
-        // task. So, this is treated as not visible.
+        // If the user is on the NTP, there are no visible indicators of a background task, so
+        // treat it as not visible unless allowNtp is enabled for this NTP tab (or tabIds is empty).
         Tab currentTab = selector.getCurrentTab();
-        if (currentTab != null && UrlUtilities.isNtpUrl(currentTab.getUrl())) return false;
+        if (currentTab != null && UrlUtilities.isNtpUrl(currentTab.getUrl())) {
+            boolean isNtpAllowed =
+                    allowNtp && (tabIds.isEmpty() || tabIds.contains(currentTab.getId()));
+            if (!isNtpAllowed) return false;
+        }
 
         // TODO(crbug.com/494093802): When the task first starts and ends, getTabs is empty. This
         // check is neccesarry to ensure that we have silent notifications when the user is on the

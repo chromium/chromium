@@ -267,7 +267,10 @@ public class ActorForegroundServiceManager implements ActorKeyedService.Observer
     public boolean isActivityVisibleForTask(int taskId) {
         if (mNotificationService == null) return false;
         ActorTask task = mNotificationService.getTask(taskId);
-        return task != null && getServiceController().isActivityVisibleForTabs(task.getTabs());
+        if (task == null) return false;
+        return task.isExperimentalTriggering()
+                ? getServiceController().isActivityVisibleForTabsIncludingNtp(task.getTabs())
+                : getServiceController().isActivityVisibleForTabs(task.getTabs());
     }
 
     /** Returns true if there are any active tasks currently being tracked. */
@@ -434,11 +437,12 @@ public class ActorForegroundServiceManager implements ActorKeyedService.Observer
                     != ActorNotificationFactory.TASK_STARTS_SOON_NOTIFICATION_ID) {
                 // Pending tasks only occur for external/experimental triggers before an ActorTask
                 // is created.
+                boolean isSilent =
+                        getServiceController().isTabbedActivityVisible()
+                                || ChromeFeatureList.sActorSilenceNotificationsAfterFirstWorking
+                                        .isEnabled();
                 Notification placeholder =
-                        ActorNotificationFactory.buildTaskStartsSoonNotification(
-                                        /* isSilent= */ ChromeFeatureList
-                                                .sActorSilenceNotificationsAfterFirstWorking
-                                                .isEnabled())
+                        ActorNotificationFactory.buildTaskStartsSoonNotification(isSilent)
                                 .getNotification();
                 startOrUpdateForegroundService(
                         ActorNotificationFactory.TASK_STARTS_SOON_NOTIFICATION_ID, placeholder);

@@ -65,6 +65,11 @@ public class NoOpActorForegroundServiceController implements ActorForegroundServ
     }
 
     @Override
+    public boolean isActivityVisibleForTabsIncludingNtp(Set<Integer> tabIds) {
+        return false;
+    }
+
+    @Override
     public boolean isTabbedActivityVisible() {
         return false;
     }

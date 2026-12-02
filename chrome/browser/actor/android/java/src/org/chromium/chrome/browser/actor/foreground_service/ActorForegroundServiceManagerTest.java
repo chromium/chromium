@@ -1496,6 +1496,46 @@ public class ActorForegroundServiceManagerTest {
         verify(mServiceController).unbindService();
     }
 
+    @Test
+    public void testIsActivityVisibleForTask_ExperimentalTriggeringAllowsNtp() {
+        int taskId = 1;
+        when(mNotificationService.getTask(taskId)).thenReturn(mTask);
+        when(mTask.getTabs()).thenReturn(Collections.singleton(42));
+        when(mServiceController.isActivityVisibleForTabsIncludingNtp(Collections.singleton(42)))
+                .thenReturn(true);
+
+        when(mTask.isExperimentalTriggering()).thenReturn(false);
+        assertFalse(mManager.isActivityVisibleForTask(taskId));
+        verify(mServiceController).isActivityVisibleForTabs(Collections.singleton(42));
+
+        when(mTask.isExperimentalTriggering()).thenReturn(true);
+        assertTrue(mManager.isActivityVisibleForTask(taskId));
+        verify(mServiceController).isActivityVisibleForTabsIncludingNtp(Collections.singleton(42));
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.ACTOR_SILENCE_NOTIFICATIONS_AFTER_FIRST_WORKING)
+    public void testOnPendingTaskCountChanged_SilencesPlaceholderWhenTabbedActivityVisible() {
+        mManager.setKeyedServiceForTesting(mKeyedService);
+        when(mKeyedService.getActiveTasksCount()).thenReturn(0);
+        when(mServiceController.isTabbedActivityVisible()).thenReturn(false);
+
+        mManager.onPendingTaskCountChanged(1);
+        ShadowLooper.idleMainLooper();
+
+        assertFalse(isSilent(getPinnedPlaceholderNotification()));
+
+        mManager.onPendingTaskCountChanged(0);
+        ShadowLooper.idleMainLooper();
+        clearInvocations(mServiceController);
+
+        when(mServiceController.isTabbedActivityVisible()).thenReturn(true);
+        mManager.onPendingTaskCountChanged(1);
+        ShadowLooper.idleMainLooper();
+
+        assertTrue(isSilent(getPinnedPlaceholderNotification()));
+    }
+
     private void setTaskTabVisible(boolean visible) {
         when(mNotificationService.getTask(1)).thenReturn(mTask);
         when(mTask.getTabs()).thenReturn(TASK_TAB_IDS);

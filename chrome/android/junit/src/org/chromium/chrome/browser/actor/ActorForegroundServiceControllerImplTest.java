@@ -456,6 +456,50 @@ public class ActorForegroundServiceControllerImplTest {
     }
 
     @Test
+    public void testIsActivityVisibleForTabsIncludingNtp_OnNtp() {
+        int tabId = 123;
+        ApplicationStatus.onStateChangeForTesting(mChromeActivity, ActivityState.CREATED);
+        ApplicationStatus.onStateChangeForTesting(mChromeActivity, ActivityState.RESUMED);
+
+        GURL ntpUrl = new GURL("chrome-native://newtab/");
+        when(mTab.getId()).thenReturn(tabId);
+        when(mTab.getUrl()).thenReturn(ntpUrl);
+        when(mTabModelSelector.getCurrentTab()).thenReturn(mTab);
+        when(mTabModelSelector.getTabById(tabId)).thenReturn(mTab);
+
+        assertFalse(mController.isActivityVisibleForTabs(Collections.emptySet()));
+        assertFalse(mController.isActivityVisibleForTabs(Collections.singleton(tabId)));
+        assertTrue(mController.isActivityVisibleForTabsIncludingNtp(Collections.emptySet()));
+        assertTrue(mController.isActivityVisibleForTabsIncludingNtp(Collections.singleton(tabId)));
+        assertFalse(mController.isActivityVisibleForTabsIncludingNtp(Collections.singleton(999)));
+
+        when(mTabModelSelector.isIncognitoBrandedModelSelected()).thenReturn(true);
+        assertFalse(mController.isActivityVisibleForTabsIncludingNtp(Collections.singleton(tabId)));
+        when(mTabModelSelector.isIncognitoBrandedModelSelected()).thenReturn(false);
+
+        mChromeActivity.enterPictureInPictureMode(new PictureInPictureParams.Builder().build());
+        assertFalse(mController.isActivityVisibleForTabsIncludingNtp(Collections.singleton(tabId)));
+    }
+
+    @Test
+    public void testIsActivityVisibleForTabsIncludingNtp_BackgroundTabWhileOnUnrelatedNtp() {
+        int ntpTabId = 123;
+        int backgroundTabId = 456;
+        Tab backgroundTab = mock(Tab.class);
+        ApplicationStatus.onStateChangeForTesting(mChromeActivity, ActivityState.CREATED);
+        ApplicationStatus.onStateChangeForTesting(mChromeActivity, ActivityState.RESUMED);
+
+        when(mTab.getId()).thenReturn(ntpTabId);
+        when(mTab.getUrl()).thenReturn(new GURL("chrome-native://newtab/"));
+        when(mTabModelSelector.getCurrentTab()).thenReturn(mTab);
+        when(mTabModelSelector.getTabById(backgroundTabId)).thenReturn(backgroundTab);
+
+        assertFalse(
+                mController.isActivityVisibleForTabsIncludingNtp(
+                        Collections.singleton(backgroundTabId)));
+    }
+
+    @Test
     public void testResolveActorIntentTabId() {
         assertEquals(
                 "Null intent should return INVALID_TAB_ID.",

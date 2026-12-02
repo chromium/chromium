@@ -168,6 +168,13 @@ public interface ActorForegroundServiceController {
      */
     boolean isActivityVisibleForTabs(Set<Integer> tabIds);
 
+    /**
+     * Returns true if there is a visible Chrome activity that hosts at least one of the given tabs,
+     * including when the current tab is the New Tab Page if {@code tabIds} is empty or contains the
+     * current NTP tab ID.
+     */
+    boolean isActivityVisibleForTabsIncludingNtp(Set<Integer> tabIds);
+
     /** Returns true if a tabbed activity is currently visible. */
     boolean isTabbedActivityVisible();
 
