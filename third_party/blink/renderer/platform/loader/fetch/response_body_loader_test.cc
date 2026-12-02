@@ -21,6 +21,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "services/network/public/cpp/loading_params.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/platform/web_runtime_features.h"
@@ -48,6 +49,14 @@ class TestBackForwardCacheLoaderHelper : public BackForwardCacheLoaderHelper {
                                             size_t num_bytes) override {}
 
   void Detach() override {}
+};
+
+class MockBytesConsumerClient final
+    : public GarbageCollected<MockBytesConsumerClient>,
+      public BytesConsumer::Client {
+ public:
+  MOCK_METHOD(void, OnStateChange, (), (override));
+  String DebugName() const override { return "MockBytesConsumerClient"; }
 };
 
 class ResponseBodyLoaderTest : public testing::Test {
@@ -793,6 +802,51 @@ TEST_F(ResponseBodyLoaderTest, DrainAsBytesConsumer) {
   EXPECT_TRUE(client->LoadingIsFinished());
   EXPECT_FALSE(client->LoadingIsFailed());
   EXPECT_EQ("hello", client->GetData());
+}
+
+TEST_F(ResponseBodyLoaderTest, QueuedResumeDoesNotReenterDrainedBytesConsumer) {
+  base::test::SingleThreadTaskEnvironment task_environment;
+  auto task_runner = task_environment.GetMainThreadTaskRunner();
+  auto* original_consumer =
+      MakeGarbageCollected<ReplayingBytesConsumer>(task_runner);
+  // Leave the response open without scheduling another readable notification.
+  original_consumer->Add(Command(Command::kData, "hello"));
+  original_consumer->Add(Command(Command::kData, "world"));
+  auto* client = MakeGarbageCollected<TestClient>();
+  auto* body_loader =
+      MakeResponseBodyLoader(*original_consumer, *client, task_runner);
+  BytesConsumer& consumer = body_loader->DrainAsBytesConsumer();
+  auto* reader = MakeGarbageCollected<ReadingClient>(consumer, *client);
+  auto* notifying_client = MakeGarbageCollected<MockBytesConsumerClient>();
+  consumer.SetClient(notifying_client);
+
+  EXPECT_CALL(*notifying_client, OnStateChange())
+      .WillOnce([&] {
+        // Run the already queued resume task inside the notification callback.
+        base::RunLoop nested_loop(base::RunLoop::Type::kNestableTasksAllowed);
+        task_runner->PostTask(FROM_HERE, nested_loop.QuitClosure());
+        nested_loop.Run();
+        EXPECT_FALSE(reader->IsOnStateChangeCalled());
+        EXPECT_EQ("hello", client->GetData());
+      })
+      .WillRepeatedly([&] { reader->OnStateChange(); });
+
+  body_loader->Suspend(LoaderFreezeMode::kStrict);
+  body_loader->Resume();
+  original_consumer->TriggerOnStateChange();
+  EXPECT_FALSE(reader->IsOnStateChangeCalled());
+  EXPECT_FALSE(original_consumer->IsCommandsEmpty());
+
+  const bool consumed_all_commands = base::test::RunUntil(
+      [&] { return original_consumer->IsCommandsEmpty(); });
+  testing::Mock::VerifyAndClearExpectations(notifying_client);
+  ASSERT_TRUE(consumed_all_commands);
+  EXPECT_TRUE(reader->IsOnStateChangeCalled());
+  EXPECT_EQ("helloworld", client->GetData());
+  EXPECT_EQ(PublicState::kReadableOrWaiting, consumer.GetPublicState());
+  EXPECT_FALSE(client->LoadingIsFinished());
+  EXPECT_FALSE(client->LoadingIsFailed());
+  EXPECT_FALSE(client->LoadingIsCancelled());
 }
 
 TEST_F(ResponseBodyLoaderTest, CancelDrainedBytesConsumer) {
