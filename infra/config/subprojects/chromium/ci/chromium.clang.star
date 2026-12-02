@@ -1545,7 +1545,8 @@ ci.builder(
     targets = targets.bundle(
         targets = [
             "clang_tot_gtests",
-            "win_specific_isolated_scripts",
+            # Doesn't run win_specific_isolated_scripts because installer tests
+            # time out flakily and aren't meaningful in debug builds.
         ],
         additional_compile_targets = [
             "all",
