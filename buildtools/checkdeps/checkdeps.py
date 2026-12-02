@@ -12,6 +12,9 @@ Any source file including something not permitted by the DEPS files will fail.
 See README.md for a detailed description of the DEPS format.
 """
 
+import concurrent.futures
+import errno
+import multiprocessing
 import os
 import optparse
 import re
@@ -22,8 +25,79 @@ import cpp_checker
 import java_checker
 import results
 
-from builddeps import DepsBuilder
+from builddeps import DepsBuilder, DepsBuilderError, NormalizePath
 from rules import Rule, Rules  # noqa: F401
+
+# Trees with fewer source files than this are checked in this process:
+# starting worker processes would cost more than it saves. On Linux they pay
+# off from about 1200 files; the higher limit allows for slower process
+# creation on Windows and macOS.
+_PARALLEL_FILE_THRESHOLD = 4000
+# Upper bound on the number of worker processes.
+_MAX_WORKERS = 32
+
+# (DepsChecker, checkers) of a worker process, set by _InitWorker().
+_WORKER_STATE = None
+
+
+def _NumWorkers():
+  """Returns the number of worker processes to use: one per CPU, capped."""
+  return min(_MAX_WORKERS, os.cpu_count() or 1)
+
+
+def _CheckDirFiles(rules_obj, file_paths, checkers, skip_tests):
+  """Checks relevant source files in one directory and yields DependeeStatus."""
+  for full_name in file_paths:
+    if skip_tests and _IsTestFile(os.path.basename(full_name)):
+      continue
+    checker = checkers.get(os.path.splitext(full_name)[1])
+    if checker is None:
+      continue
+    file_status = checker.CheckFile(rules_obj, full_name)
+    if file_status.HasViolations():
+      yield file_status
+
+
+def _InitWorker(checker_kwargs):
+  """Gives a worker process its own DepsChecker and checkers.
+
+  A DepsChecker is cheap to create and derives the rules of each directory on
+  demand.
+  """
+  global _WORKER_STATE
+  deps_checker = DepsChecker(**checker_kwargs)
+  _WORKER_STATE = (deps_checker, deps_checker._CreateCheckers())
+
+
+def _CheckChunkWorker(dir_paths):
+  """Checks the files directly inside each of |dir_paths|, in a worker.
+
+  Returns [(file path, [(include path, violated Rule), ...]), ...] for the
+  files with violations, in walk order. Plain tuples are returned rather than
+  DependeeStatus objects because those reference the directory's Rules, which
+  would drag every inherited rule into the pickled result; the parent process
+  looks the Rules up again.
+  """
+  deps_checker, checkers = _WORKER_STATE
+  violations = []
+  for dir_path in dir_paths:
+    rules_obj = deps_checker.GetDirectoryRules(dir_path)
+    if not rules_obj:
+      continue  # Handle the 'skip_child_includes' case.
+    try:
+      file_paths, _ = deps_checker._ScanDir(dir_path)
+    except (FileNotFoundError, NotADirectoryError):
+      continue  # Tracked by git, but not a directory in the working tree.
+    for file_status in _CheckDirFiles(
+      rules_obj, file_paths, checkers, deps_checker._skip_tests
+    ):
+      violations.append(
+        (
+          file_status.dependee_path,
+          [(v.include_path, v.violated_rule) for v in file_status.violations],
+        )
+      )
+  return violations
 
 
 def _IsTestFile(filename):
@@ -37,6 +111,12 @@ class DepsChecker(DepsBuilder):
   """Parses include_rules from DEPS files and verifies files in the
   source tree against them.
   """
+
+  _SOURCE_EXTENSIONS = tuple(
+    cpp_checker.CppChecker.EXTENSIONS
+    + java_checker.JavaChecker.EXTENSIONS
+    + proto_checker.ProtoChecker.EXTENSIONS
+  )
 
   def __init__(
     self,
@@ -78,6 +158,21 @@ class DepsChecker(DepsBuilder):
     print('\nSUCCESS\n')
     return 0
 
+  def _CreateCheckers(self):
+    """Returns the checker to use for each source file extension."""
+    java = java_checker.JavaChecker(self.base_directory, self.verbose)
+    cpp = cpp_checker.CppChecker(
+      self.verbose, self._resolve_dotdot, self.base_directory
+    )
+    proto = proto_checker.ProtoChecker(
+      self.verbose, self._resolve_dotdot, self.base_directory
+    )
+    return dict(
+      (extension, checker)
+      for checker in [java, cpp, proto]
+      for extension in checker.EXTENSIONS
+    )
+
   def CheckDirectory(self, start_dir):
     """Checks all relevant source files in the specified directory and
     its subdirectories for compliance with DEPS rules throughout the
@@ -87,30 +182,126 @@ class DepsChecker(DepsBuilder):
     On completion, self.results_formatter has the results of
     processing, and calling Report() will print a report of results.
     """
-    java = java_checker.JavaChecker(self.base_directory, self.verbose)
-    cpp = cpp_checker.CppChecker(
-      self.verbose, self._resolve_dotdot, self.base_directory
-    )
-    proto = proto_checker.ProtoChecker(
-      self.verbose, self._resolve_dotdot, self.base_directory
-    )
-    checkers = dict(
-      (extension, checker)
-      for checker in [java, cpp, proto]
-      for extension in checker.EXTENSIONS
-    )
+    start_dir = os.path.normpath(os.path.join(self.base_directory, start_dir))
+    # Fail the same way with and without workers. A worker skips a tracked
+    # directory that is gone from the working tree, as the serial walk never
+    # lists one, but that must not turn a missing start directory into a
+    # successful check of nothing.
+    if not os.path.isdir(start_dir):
+      raise NotADirectoryError(
+        errno.ENOTDIR, 'Directory to check is not a directory', start_dir
+      )
 
-    for rules, file_paths in self.GetAllRulesAndFiles(start_dir):
-      for full_name in file_paths:
-        if self._skip_tests and _IsTestFile(os.path.basename(full_name)):
-          continue
-        file_extension = os.path.splitext(full_name)[1]
-        if file_extension not in checkers:
-          continue
-        checker = checkers[file_extension]
-        file_status = checker.CheckFile(rules, full_name)
-        if file_status.HasViolations():
+    self._EnsureGitSourceDirectories()
+    start_norm = NormalizePath(start_dir)
+
+    # Large trees are checked in worker processes, which need the git
+    # directory list to split up the work. --verbose output would interleave
+    # across processes, so it stays serial, as does a single-CPU machine,
+    # which would only pay for the workers.
+    dirs = []
+    if (
+      not self.verbose
+      and self.is_git
+      and _NumWorkers() > 1
+      and start_norm in self._git_source_directories
+    ):
+      start_local, _ = self._git_source_directories[start_norm]
+      prefix = start_norm.rstrip('/') + '/'
+      # The local paths in the git directory list are below
+      # self.base_directory, which is lower-cased on Windows. Spell the
+      # directories like the serial walk does instead: below |start_dir| as
+      # the caller wrote it.
+      dirs = [
+        (start_dir + dir_local[len(start_local) :], count)
+        for dir_norm, (dir_local, count) in self._git_source_directories.items()
+        if dir_norm == start_norm or dir_norm.startswith(prefix)
+      ]
+
+    if sum(count for _, count in dirs) < _PARALLEL_FILE_THRESHOLD:
+      checkers = self._CreateCheckers()
+      for rules_obj, file_paths in self.GetAllRulesAndFiles(start_dir):
+        for file_status in _CheckDirFiles(
+          rules_obj, file_paths, checkers, self._skip_tests
+        ):
           self.results_formatter.AddError(file_status)
+      return
+
+    self._CheckDirectoriesParallel(dirs)
+
+  def _CheckDirectoriesParallel(self, dirs):
+    """Checks the files directly inside each of |dirs| in worker processes.
+
+    |dirs| are (local path, number of source files) tuples of git-tracked
+    directories. Violations are reported in the order in which the serial
+    walk would find them.
+    """
+    # Comparing path components (rather than whole strings, where '-' sorts
+    # before '/') gives the order of the serial walk: a directory comes before
+    # its subdirectories, and siblings are ordered by name.
+    dirs.sort(key=lambda entry: entry[0].split(os.sep))
+
+    # Split the list into consecutive chunks of about equal weight, roughly
+    # four per worker so that chunks which take longer than their weight
+    # suggests even out. A directory weighs its number of source files, plus
+    # one for listing it.
+    num_workers = _NumWorkers()
+    total_weight = sum(count + 1 for _, count in dirs)
+    chunk_weight = total_weight // (num_workers * 4) + 1
+    chunks = [[]]
+    weight = 0
+    for dir_path, count in dirs:
+      if weight >= chunk_weight:
+        chunks.append([])
+        weight = 0
+      chunks[-1].append(dir_path)
+      weight += count + 1
+
+    # Each worker creates a DepsChecker configured like this one.
+    checker_kwargs = dict(
+      base_directory=self.base_directory,
+      extra_repos=self.extra_repos,
+      being_tested=self._under_test,
+      ignore_temp_rules=self._ignore_temp_rules,
+      skip_tests=self._skip_tests,
+      resolve_dotdot=self._resolve_dotdot,
+    )
+    # Callers such as PRESUBMIT.py import checkdeps by temporarily adding its
+    # directory to sys.path and restoring sys.path right after. Put the
+    # directory back while spawning workers so they can import checkdeps too.
+    checkdeps_dir = os.path.dirname(os.path.abspath(__file__))
+    restore_sys_path = checkdeps_dir not in sys.path
+    if restore_sys_path:
+      sys.path.insert(0, checkdeps_dir)
+    # Workers inherit stdout and stderr. Flush first so that nothing printed
+    # so far is reordered after their output.
+    sys.stdout.flush()
+    sys.stderr.flush()
+    try:
+      with concurrent.futures.ProcessPoolExecutor(
+        max_workers=min(num_workers, len(chunks)),
+        # Spawn rather than fork on every platform: fork does not exist on
+        # Windows and is unsafe on macOS, and on Linux it saves little.
+        mp_context=multiprocessing.get_context('spawn'),
+        initializer=_InitWorker,
+        initargs=(checker_kwargs,),
+      ) as pool:
+        # map() yields the results in chunk order, whichever worker finishes
+        # first, so the output order does not depend on timing.
+        for violations in pool.map(_CheckChunkWorker, chunks):
+          for file_path, file_violations in violations:
+            rules_obj = self.GetDirectoryRules(os.path.dirname(file_path))
+            file_status = results.DependeeStatus(file_path)
+            for include_path, violated_rule in file_violations:
+              file_status.AddViolation(
+                results.DependencyViolation(
+                  include_path, violated_rule, rules_obj
+                )
+              )
+            self.results_formatter.AddError(file_status)
+    finally:
+      if restore_sys_path:
+        sys.path.remove(checkdeps_dir)
 
   def CheckIncludesAndImports(self, added_lines, checker):
     """Check new import/#include statements added in the change
@@ -310,14 +501,19 @@ def main():
 
   options, args = option_parser.parse_args()
 
-  deps_checker = DepsChecker(
-    options.base_directory,
-    extra_repos=options.extra_repos,
-    verbose=options.verbose,
-    ignore_temp_rules=options.ignore_temp_rules,
-    skip_tests=options.skip_tests,
-    resolve_dotdot=options.resolve_dotdot,
-  )
+  try:
+    deps_checker = DepsChecker(
+      options.base_directory,
+      extra_repos=options.extra_repos,
+      verbose=options.verbose,
+      ignore_temp_rules=options.ignore_temp_rules,
+      skip_tests=options.skip_tests,
+      resolve_dotdot=options.resolve_dotdot,
+    )
+  except DepsBuilderError as e:
+    # The root DEPS file is read here, the others in CheckDirectory() below.
+    print('Error:', e)
+    return 1
   base_directory = deps_checker.base_directory  # Default if needed, normalized
 
   # Figure out which directory we have to check.
@@ -338,6 +534,10 @@ def main():
     print('but %s is not a subdirectory of %s' % (start_dir, base_directory))
     return 1
 
+  if not os.path.isdir(start_dir):
+    print('Directory to check does not exist or is not a directory:', start_dir)
+    return 1
+
   print('Using base directory:', base_directory)
   print('Checking:', start_dir)
 
@@ -351,7 +551,12 @@ def main():
       options.json, deps_checker.results_formatter
     )
 
-  deps_checker.CheckDirectory(start_dir)
+  try:
+    deps_checker.CheckDirectory(start_dir)
+  except DepsBuilderError as e:
+    # Raised by whichever process hit the DEPS file; report it once here.
+    print('Error:', e)
+    return 1
   return deps_checker.Report()
 
 

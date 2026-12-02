@@ -5,11 +5,16 @@
 
 """Tests for checkdeps."""
 
+import contextlib
 import gc
+import io
 import os
+import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
+from unittest import mock
 import weakref
 
 
@@ -713,7 +718,7 @@ class CheckDepsTest(unittest.TestCase):
       self.assertEqual(1, len(problems))
       self.assertIn('dir_\u03b1', problems[0])
 
-  def testNestedExtraRepos(self):
+  def _AssertNestedExtraRepos(self):
     # An extra_repos entry under an untracked intermediate directory must still
     # be reached when walking from base_directory or that intermediate dir.
     with tempfile.TemporaryDirectory() as temp_dir:
@@ -745,6 +750,270 @@ class CheckDepsTest(unittest.TestCase):
       )
       checker.CheckDirectory(untracked_dir)
       self.assertEqual([], checker.results_formatter.GetResults())
+
+  def testNestedExtraRepos(self):
+    self._AssertNestedExtraRepos()
+
+  def testNestedExtraReposInParallel(self):
+    with mock.patch.object(checkdeps, '_PARALLEL_FILE_THRESHOLD', 1):
+      self._AssertNestedExtraRepos()
+
+  def testSourceFilesAreCounted(self):
+    # The parallel check splits up the work by source file count. With no
+    # files counted, every tree would silently stay serial.
+    with tempfile.TemporaryDirectory() as temp_dir:
+      subprocess.check_call(['git', 'init', '-q', temp_dir])
+      for name in ('a.cc', 'b.h', 'c.java', 'd.proto', 'e.txt'):
+        _write(os.path.join(temp_dir, name), '')
+      subprocess.check_call(['git', '-C', temp_dir, 'add', '.'])
+      checker = checkdeps.DepsChecker(base_directory=temp_dir)
+      checker._EnsureGitSourceDirectories()
+      base_norm = builddeps.NormalizePath(checker.base_directory)
+      self.assertEqual(4, checker._git_source_directories[base_norm][1])
+
+  def testParallelMatchesSerial(self):
+    # Verify that the parallel path produces identical results and
+    # deterministic ordering compared to the serial path across DEPS features
+    # (general/specific rules, temp rules, review requirements, noparent,
+    # skip_child_includes, #if 0 blocks, relative ../ includes, and .proto).
+    with tempfile.TemporaryDirectory() as temp_dir:
+      subprocess.check_call(['git', 'init', '-q', temp_dir])
+      _write(
+        os.path.join(temp_dir, 'DEPS'),
+        'include_rules = ["+base", "-forbidden", "!temp_ok"]\n'
+        'skip_child_includes = ["skipped_dir"]\n',
+      )
+      os.makedirs(os.path.join(temp_dir, 'base'))
+      os.makedirs(os.path.join(temp_dir, 'forbidden'))
+      os.makedirs(os.path.join(temp_dir, 'temp_ok'))
+      os.makedirs(os.path.join(temp_dir, 'review_req', 'sub'))
+      _write(
+        os.path.join(temp_dir, 'review_req', 'DEPS'),
+        'new_usages_require_review = True\n',
+      )
+      os.makedirs(os.path.join(temp_dir, 'skipped_dir'))
+      _write(
+        os.path.join(temp_dir, 'skipped_dir', 'bad.cc'),
+        '#include "forbidden/x.h"\n',
+      )
+      os.makedirs(os.path.join(temp_dir, 'noparent_dir'))
+      _write(
+        os.path.join(temp_dir, 'noparent_dir', 'DEPS'),
+        'noparent = True\ninclude_rules = ["+temp_ok"]\n',
+      )
+      _write(
+        os.path.join(temp_dir, 'noparent_dir', 'a.cc'),
+        '#include "base/ok.h"\n#include "temp_ok/t.h"\n',
+      )
+      for d in range(8):
+        sub = os.path.join(temp_dir, f'pkg_{d:02d}')
+        os.makedirs(sub)
+        if d % 2 == 0:
+          _write(
+            os.path.join(sub, 'DEPS'),
+            'include_rules = ["+review_req"]\n'
+            'specific_include_rules = {r".*_unittest\\.cc": ["+forbidden"]}\n',
+          )
+        for i in range(6):
+          if i == 0:
+            name = 'f_00_unittest.cc'
+            content = (
+              '#include "base/ok.h"\n'
+              '#if 0\n'
+              '#include "forbidden/ignored.h"\n'
+              '#if 1\n'
+              '#include "forbidden/nested.h"\n'
+              '#endif\n'
+              '#endif\n'
+              '#include "forbidden/bad.h"\n'
+            )
+          elif i == 1:
+            name = 'f_01.proto'
+            content = 'import "base/a.proto";\nimport "forbidden/b.proto";\n'
+          else:
+            name = f'f_{i:02d}.cc'
+            content = (
+              '#include "base/ok.h"\n'
+              '#include "forbidden/bad.h"\n'
+              '#include "temp_ok/t.h"\n'
+              '#include "review_req/sub/r.h"\n'
+              '#include "../forbidden/rel.h"\n'
+            )
+          _write(os.path.join(sub, name), content)
+      subprocess.check_call(['git', '-C', temp_dir, 'add', '.'])
+
+      for ignore_temp in (False, True):
+        serial_res, parallel_res = [], []
+        # Serial, then in worker processes with a trailing separator.
+        for threshold, start, res in (
+          (10**9, temp_dir, serial_res),
+          (1, temp_dir + os.sep, parallel_res),
+        ):
+          with mock.patch.object(
+            checkdeps, '_PARALLEL_FILE_THRESHOLD', threshold
+          ):
+            checker = checkdeps.DepsChecker(
+              base_directory=temp_dir, ignore_temp_rules=ignore_temp
+            )
+            checker.CheckDirectory(start)
+          res.extend(checker.results_formatter.GetResults())
+        self.assertTrue(serial_res)
+        self.assertEqual(serial_res, parallel_res)
+
+  def testWorkersWithRestoredSysPath(self):
+    # PRESUBMIT.py imports checkdeps by temporarily appending its directory to
+    # sys.path and restoring sys.path right after. Spawned workers must still
+    # be able to import checkdeps when CheckDirectory() runs later.
+    checkdeps_dir = os.path.dirname(os.path.abspath(__file__))
+    with tempfile.TemporaryDirectory() as temp_dir:
+      subprocess.check_call(['git', 'init', '-q', temp_dir])
+      _write(os.path.join(temp_dir, 'DEPS'), 'include_rules = ["-bad"]\n')
+      for i in range(4):
+        _write(os.path.join(temp_dir, f'f{i}.cc'), '#include "bad/x.h"\n')
+      subprocess.check_call(['git', '-C', temp_dir, 'add', '.'])
+
+      script = (
+        'import sys\n'
+        'orig = list(sys.path)\n'
+        'try:\n'
+        f'  sys.path.append({checkdeps_dir!r})\n'
+        '  import checkdeps\n'
+        'finally:\n'
+        '  sys.path = orig\n'
+        'checkdeps._PARALLEL_FILE_THRESHOLD = 1\n'
+        f'c = checkdeps.DepsChecker(base_directory={temp_dir!r})\n'
+        f'c.CheckDirectory({temp_dir!r})\n'
+        'assert len(c.results_formatter.GetResults()) == 4\n'
+      )
+      res = subprocess.run(
+        [sys.executable, '-c', script],
+        cwd=temp_dir,
+        capture_output=True,
+        text=True,
+      )
+      self.assertEqual(0, res.returncode, msg=res.stderr)
+
+  _SERIAL_AND_WORKER_THRESHOLDS = (10**9, 1)
+
+  def testMissingStartDirectory(self):
+    # A start directory that git tracks but that is gone from the working
+    # tree, or replaced by a file, must fail the same way with and without
+    # workers rather than workers skipping it and checking nothing.
+    with tempfile.TemporaryDirectory() as temp_dir:
+      subprocess.check_call(['git', 'init', '-q', temp_dir])
+      _write(os.path.join(temp_dir, 'DEPS'), 'include_rules = ["-bad"]\n')
+      for name in ('gone', 'file', 'kept'):
+        os.makedirs(os.path.join(temp_dir, name))
+        _write(os.path.join(temp_dir, name, 'a.cc'), '#include "bad/x.h"\n')
+      subprocess.check_call(['git', '-C', temp_dir, 'add', '.'])
+      shutil.rmtree(os.path.join(temp_dir, 'gone'))
+      shutil.rmtree(os.path.join(temp_dir, 'file'))
+      _write(os.path.join(temp_dir, 'file'), 'not a directory\n')
+
+      for threshold in self._SERIAL_AND_WORKER_THRESHOLDS:
+        with mock.patch.object(
+          checkdeps, '_PARALLEL_FILE_THRESHOLD', threshold
+        ):
+          for name in ('gone', 'file'):
+            checker = checkdeps.DepsChecker(base_directory=temp_dir)
+            with self.assertRaises(NotADirectoryError, msg=name):
+              checker.CheckDirectory(os.path.join(temp_dir, name))
+          # Below the start directory such directories are skipped, as the
+          # serial walk never lists them.
+          checker = checkdeps.DepsChecker(base_directory=temp_dir)
+          checker.CheckDirectory(temp_dir)
+          problems = checker.results_formatter.GetResults()
+          self.assertEqual(1, len(problems), problems)
+          self.assertIn('kept', problems[0])
+
+  def testUnparsableDepsMatchesSerial(self):
+    # A DEPS file that does not parse must raise the same DepsBuilderError
+    # with and without workers. Workers do not print the error themselves:
+    # several may hit the same file, and their output would interleave with
+    # the parent's. main() reports it once.
+    with tempfile.TemporaryDirectory() as temp_dir:
+      subprocess.check_call(['git', 'init', '-q', temp_dir])
+      _write(os.path.join(temp_dir, 'DEPS'), 'include_rules = ["-bad"]\n')
+      for i in range(4):
+        sub = os.path.join(temp_dir, 'dir%d' % i)
+        os.makedirs(sub)
+        _write(os.path.join(sub, 'a.cc'), '#include "bad/x.h"\n')
+      _write(os.path.join(temp_dir, 'dir2', 'DEPS'), 'include_rules = [\n')
+      subprocess.check_call(['git', '-C', temp_dir, 'add', '.'])
+
+      messages = []
+      for threshold in self._SERIAL_AND_WORKER_THRESHOLDS:
+        with mock.patch.object(
+          checkdeps, '_PARALLEL_FILE_THRESHOLD', threshold
+        ):
+          checker = checkdeps.DepsChecker(base_directory=temp_dir)
+          stdout = io.StringIO()
+          with contextlib.redirect_stdout(stdout):
+            with self.assertRaises(builddeps.DepsBuilderError) as cm:
+              checker.CheckDirectory(temp_dir)
+          # The error is reported by the caller, not printed while parsing.
+          self.assertEqual('', stdout.getvalue())
+          messages.append(str(cm.exception))
+      self.assertEqual(1, len(set(messages)), messages)
+      self.assertIn(os.path.join('dir2', 'DEPS'), messages[0])
+
+  def testMainReportsErrorsIdenticallyWithWorkers(self):
+    # On the command line, a missing start directory and a DEPS file that
+    # does not parse (below the start directory or at the root) each print
+    # one line and exit with 1, without a traceback and identically with and
+    # without workers.
+    checkdeps_dir = os.path.dirname(os.path.abspath(__file__))
+    with tempfile.TemporaryDirectory() as temp_dir:
+      subprocess.check_call(['git', 'init', '-q', temp_dir])
+      _write(os.path.join(temp_dir, 'DEPS'), 'include_rules = ["-bad"]\n')
+      for i in range(4):
+        sub = os.path.join(temp_dir, 'dir%d' % i)
+        os.makedirs(sub)
+        _write(os.path.join(sub, 'a.cc'), '#include "bad/x.h"\n')
+      subprocess.check_call(['git', '-C', temp_dir, 'add', '.'])
+      shutil.rmtree(os.path.join(temp_dir, 'dir3'))
+      script = os.path.join(temp_dir, 'run.py')
+      _write(
+        script,
+        'import sys\n'
+        'if __name__ == "__main__":\n'
+        '  sys.path.insert(0, %r)\n'
+        '  import checkdeps\n'
+        '  checkdeps._PARALLEL_FILE_THRESHOLD = int(sys.argv[1])\n'
+        '  sys.argv = ["checkdeps.py", "--root"] + sys.argv[2:]\n'
+        '  sys.exit(checkdeps.main())\n' % checkdeps_dir,
+      )
+
+      def Run(*args):
+        outputs = []
+        for threshold in self._SERIAL_AND_WORKER_THRESHOLDS:
+          proc = subprocess.run(
+            [sys.executable, script, str(threshold), temp_dir] + list(args),
+            capture_output=True,
+          )
+          outputs.append((proc.returncode, proc.stdout, proc.stderr))
+        self.assertEqual(outputs[0], outputs[1])
+        return outputs[0]
+
+      returncode, stdout, stderr = Run('dir3')
+      self.assertEqual(1, returncode, stderr)
+      self.assertEqual(b'', stderr)
+      self.assertIn(b'does not exist or is not a directory', stdout)
+
+      _write(os.path.join(temp_dir, 'dir2', 'DEPS'), 'include_rules = [\n')
+      returncode, stdout, stderr = Run()
+      self.assertEqual(1, returncode, stderr)
+      self.assertEqual(b'', stderr)
+      self.assertEqual(1, stdout.count(b'Error:'), stdout)
+      self.assertIn(b'was never closed', stdout)
+
+      # The root DEPS file is read while creating the DepsChecker.
+      _write(os.path.join(temp_dir, 'DEPS'), 'include_rules = [\n')
+      returncode, stdout, stderr = Run()
+      self.assertEqual(1, returncode, stderr)
+      self.assertEqual(b'', stderr)
+      self.assertEqual(1, stdout.count(b'Error:'), stdout)
+      self.assertIn(b'was never closed', stdout)
 
 
 if __name__ == '__main__':
