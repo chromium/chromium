@@ -68,4 +68,12 @@ public final class FuseboxIconUtils {
         @DrawableRes int iconRes = getResIdForIconId(icon.getIconIdValue());
         return iconRes != Resources.ID_NULL ? iconRes : defaultIconRes;
     }
+
+    /**
+     * Returns whether the bundled drawable for {@code iconId} keeps its own colors and must not be
+     * tinted.
+     */
+    static boolean isMultiColor(@IconResourceIds int iconId) {
+        return iconId == IconResourceIds.BANANA || iconId == IconResourceIds.PTM_TOOL;
+    }
 }

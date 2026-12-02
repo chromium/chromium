@@ -3912,7 +3912,6 @@ public class FuseboxMediatorUnitTest {
                         "Omnibox.MobileFusebox.ToolButtonSelected", ToolMode.TOOL_MODE_GEMINI_PRO);
         PopupButtonData ptmButton =
                 mModel.get(FuseboxProperties.POPUP_PINNED_TOOL_BUTTON_DATA_LIST).get(1);
-        assertTrue(ptmButton.hasColor);
         ptmButton.onClicked.run();
 
         watcher.assertExpected();
@@ -3926,7 +3925,6 @@ public class FuseboxMediatorUnitTest {
                 IconResourceIds.PTM_TOOL,
                 mModel.get(FuseboxProperties.REQUEST_TYPE_BUTTON_ICON_ID));
         assertEquals("PTM Chip", mModel.get(FuseboxProperties.REQUEST_TYPE_BUTTON_TEXT));
-        assertFalse(mModel.get(FuseboxProperties.REQUEST_TYPE_BUTTON_SHOULD_TINT_ICON));
 
         mMediator.onPlusButtonClicked();
         assertTrue(
@@ -3975,7 +3973,6 @@ public class FuseboxMediatorUnitTest {
                 IconResourceIds.TRAVEL_EXPLORE,
                 mModel.get(FuseboxProperties.REQUEST_TYPE_BUTTON_ICON_ID));
         assertEquals("Deep Search Chip", mModel.get(FuseboxProperties.REQUEST_TYPE_BUTTON_TEXT));
-        assertTrue(mModel.get(FuseboxProperties.REQUEST_TYPE_BUTTON_SHOULD_TINT_ICON));
     }
 
     @Test
@@ -4001,7 +3998,6 @@ public class FuseboxMediatorUnitTest {
         assertEquals(
                 IconResourceIds.BANANA, mModel.get(FuseboxProperties.REQUEST_TYPE_BUTTON_ICON_ID));
         assertEquals("Create Image Chip", mModel.get(FuseboxProperties.REQUEST_TYPE_BUTTON_TEXT));
-        assertFalse(mModel.get(FuseboxProperties.REQUEST_TYPE_BUTTON_SHOULD_TINT_ICON));
     }
 
     @Test
@@ -4028,25 +4024,6 @@ public class FuseboxMediatorUnitTest {
                 IconResourceIds.IMAGE_CREATE,
                 mModel.get(FuseboxProperties.REQUEST_TYPE_BUTTON_ICON_ID));
         assertEquals("Create Image Chip", mModel.get(FuseboxProperties.REQUEST_TYPE_BUTTON_TEXT));
-        assertTrue(mModel.get(FuseboxProperties.REQUEST_TYPE_BUTTON_SHOULD_TINT_ICON));
-    }
-
-    @Test
-    @DisableFeatures(OmniboxFeatureList.OMNIBOX_FUSEBOX_POPUP_VARIATIONS)
-    public void testPopupToolButton_hasColor() {
-        setInputState(
-                createDefaultInputStateBuilder()
-                        .withAllowedTools(
-                                ToolMode.TOOL_MODE_IMAGE_GEN, ToolMode.TOOL_MODE_IMAGE_GEN_UPLOAD));
-        mMediator.onPlusButtonClicked();
-
-        List<PopupButtonData> tools = mModel.get(FuseboxProperties.POPUP_TOOL_BUTTON_DATA_LIST);
-        assertEquals(3, tools.size());
-        assertFalse(tools.get(0).hasColor);
-        assertTrue(tools.get(1).hasColor);
-        assertEquals(IconResourceIds.BANANA, tools.get(1).iconId);
-        assertFalse(tools.get(2).hasColor);
-        assertEquals(IconResourceIds.IMAGE_CREATE, tools.get(2).iconId);
     }
 
     @Test
@@ -4064,7 +4041,6 @@ public class FuseboxMediatorUnitTest {
                 IconResourceIds.SEARCH_LOUPE_WITH_SPARKLE,
                 mModel.get(FuseboxProperties.REQUEST_TYPE_BUTTON_ICON_ID));
         assertEquals("AI Mode", mModel.get(FuseboxProperties.REQUEST_TYPE_BUTTON_TEXT));
-        assertTrue(mModel.get(FuseboxProperties.REQUEST_TYPE_BUTTON_SHOULD_TINT_ICON));
     }
 
     @Test
@@ -4095,7 +4071,6 @@ public class FuseboxMediatorUnitTest {
         assertEquals(
                 IconResourceIds.SEARCH_LOUPE_WITH_SPARKLE,
                 mModel.get(FuseboxProperties.REQUEST_TYPE_BUTTON_ICON_ID));
-        assertTrue(mModel.get(FuseboxProperties.REQUEST_TYPE_BUTTON_SHOULD_TINT_ICON));
     }
 
     @Test

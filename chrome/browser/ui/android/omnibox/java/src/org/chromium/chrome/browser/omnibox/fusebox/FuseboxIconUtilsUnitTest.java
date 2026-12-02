@@ -5,6 +5,8 @@
 package org.chromium.chrome.browser.omnibox.fusebox;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import android.content.res.Resources;
 
@@ -154,5 +156,14 @@ public class FuseboxIconUtilsUnitTest {
                 FuseboxIconUtils.resolveIconRes(
                         Icon.newBuilder().setIconIdValue(IconResourceIds.SOCCER).build(),
                         R.drawable.ic_globe_24dp));
+    }
+
+    @Test
+    public void isMultiColor_multiColorIds() {
+        assertTrue(FuseboxIconUtils.isMultiColor(IconResourceIds.BANANA));
+        assertTrue(FuseboxIconUtils.isMultiColor(IconResourceIds.PTM_TOOL));
+        assertFalse(FuseboxIconUtils.isMultiColor(IconResourceIds.IMAGE_CREATE));
+        assertFalse(FuseboxIconUtils.isMultiColor(IconResourceIds.SEARCH_LOUPE_WITH_SPARKLE));
+        assertFalse(FuseboxIconUtils.isMultiColor(IconResourceIds.TRAVEL_EXPLORE));
     }
 }

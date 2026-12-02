@@ -312,10 +312,6 @@ class FuseboxProperties {
     public static final WritableIntDefPropertyKey<IconResourceIds> REQUEST_TYPE_BUTTON_ICON_ID =
             new WritableIntDefPropertyKey<>(IconResourceIds.SEARCH_LOUPE_WITH_SPARKLE);
 
-    /** Whether to tint the start icon of the request type button. */
-    public static final WritableBooleanPropertyKey REQUEST_TYPE_BUTTON_SHOULD_TINT_ICON =
-            new WritableBooleanPropertyKey();
-
     /** The text for the request type button. */
     public static final WritableObjectPropertyKey<String> REQUEST_TYPE_BUTTON_TEXT =
             new WritableObjectPropertyKey<>();
@@ -388,7 +384,6 @@ class FuseboxProperties {
         REQUEST_TYPE,
         REQUEST_TYPE_BUTTON_CLICKED,
         REQUEST_TYPE_BUTTON_ICON_ID,
-        REQUEST_TYPE_BUTTON_SHOULD_TINT_ICON,
         REQUEST_TYPE_BUTTON_TEXT,
         REQUEST_TYPE_BUTTON_VISIBLE
         // go/keep-sorted end

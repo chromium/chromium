@@ -30,14 +30,13 @@ public class PopupButtonData {
     public final Runnable onClicked;
     public final String text;
     public final String subtext;
-    // Either iconId (predefined vector drawable) or customIcon (bitmap favicon) is set.
+    // Either iconId (predefined vector drawable) or favicon (tab bitmap favicon) is set.
     public final @IconResourceIds int iconId;
-    public final @Nullable Bitmap customIcon;
+    public final @Nullable Bitmap favicon;
     public final boolean enabled;
     public final boolean selected;
     public final @PopupButtonType int type;
     public final int protoId;
-    public final boolean hasColor;
     public final boolean highlighted;
     public final String tooltip;
 
@@ -46,12 +45,11 @@ public class PopupButtonData {
         this.text = builder.mText;
         this.subtext = builder.mSubtext;
         this.iconId = builder.mIconId;
-        this.customIcon = builder.mCustomIcon;
+        this.favicon = builder.mFavicon;
         this.enabled = builder.mEnabled;
         this.selected = builder.mSelected;
         this.type = builder.mType;
         this.protoId = builder.mProtoId;
-        this.hasColor = builder.mHasColor;
         this.highlighted = builder.mHighlighted;
         this.tooltip = builder.mTooltip;
     }
@@ -62,12 +60,11 @@ public class PopupButtonData {
         private String mText = "";
         private String mSubtext = "";
         private @IconResourceIds int mIconId;
-        private @Nullable Bitmap mCustomIcon;
+        private @Nullable Bitmap mFavicon;
         private boolean mEnabled;
         private boolean mSelected;
         private @PopupButtonType int mType;
         private int mProtoId;
-        private boolean mHasColor;
         private boolean mHighlighted;
         private String mTooltip = "";
 
@@ -87,14 +84,14 @@ public class PopupButtonData {
         }
 
         public Builder setIconId(@IconResourceIds int iconId) {
-            assert mCustomIcon == null;
+            assert mFavicon == null;
             mIconId = iconId;
             return this;
         }
 
-        public Builder setCustomIcon(@Nullable Bitmap customIcon) {
+        public Builder setFavicon(@Nullable Bitmap favicon) {
             assert mIconId == 0;
-            mCustomIcon = customIcon;
+            mFavicon = favicon;
             return this;
         }
 
@@ -115,11 +112,6 @@ public class PopupButtonData {
 
         public Builder setProtoId(int protoId) {
             mProtoId = protoId;
-            return this;
-        }
-
-        public Builder setHasColor(boolean hasColor) {
-            mHasColor = hasColor;
             return this;
         }
 

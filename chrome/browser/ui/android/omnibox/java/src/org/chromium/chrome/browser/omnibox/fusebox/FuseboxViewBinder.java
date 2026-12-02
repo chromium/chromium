@@ -277,8 +277,7 @@ class FuseboxViewBinder {
         } else if (propertyKey == FuseboxProperties.REQUEST_TYPE_BUTTON_CLICKED) {
             view.requestType.setOnClickListener(
                     v -> model.get(FuseboxProperties.REQUEST_TYPE_BUTTON_CLICKED).run());
-        } else if (propertyKey == FuseboxProperties.REQUEST_TYPE_BUTTON_ICON_ID
-                || propertyKey == FuseboxProperties.REQUEST_TYPE_BUTTON_SHOULD_TINT_ICON) {
+        } else if (propertyKey == FuseboxProperties.REQUEST_TYPE_BUTTON_ICON_ID) {
             updateRequestTypeButtonDrawables(model, view);
         } else if (propertyKey == FuseboxProperties.REQUEST_TYPE_BUTTON_TEXT) {
             String text = model.get(FuseboxProperties.REQUEST_TYPE_BUTTON_TEXT);
@@ -500,18 +499,18 @@ class FuseboxViewBinder {
                 iconBackgroundTint,
                 iconSize);
 
-        holder.mHasColor = data.hasColor;
-
-        if (data.customIcon != null) {
-            var drawable = new BitmapDrawable(res, data.customIcon);
+        if (data.favicon != null) {
+            holder.mHasColor = true;
+            var drawable = new BitmapDrawable(res, data.favicon);
             setCustomButtonDrawables(buttonView, drawable, data.selected);
         } else {
             @IconResourceIds int iconId = data.iconId == 0 ? IconResourceIds.GLOBE : data.iconId;
             @DrawableRes int iconRes = FuseboxIconUtils.getResIdForIconId(iconId);
+            holder.mHasColor = FuseboxIconUtils.isMultiColor(iconId);
             setButtonDrawables(buttonView, iconRes, data.selected);
         }
 
-        if (data.hasColor) {
+        if (holder.mHasColor) {
             ImageView imageView = holder.mActionIcon;
             if (imageView != null) {
                 imageView.setImageTintList(null);
@@ -758,8 +757,7 @@ class FuseboxViewBinder {
         Drawable startDrawable =
                 startIconRes != Resources.ID_NULL ? context.getDrawable(startIconRes) : null;
         Drawable endDrawable = assumeNonNull(context.getDrawable(R.drawable.btn_close)).mutate();
-        if (startDrawable != null
-                && model.get(FuseboxProperties.REQUEST_TYPE_BUTTON_SHOULD_TINT_ICON)) {
+        if (startDrawable != null && !FuseboxIconUtils.isMultiColor(iconId)) {
             startDrawable.mutate().setTint(colorOnSurface);
         }
         endDrawable.setTint(colorOnSurface);

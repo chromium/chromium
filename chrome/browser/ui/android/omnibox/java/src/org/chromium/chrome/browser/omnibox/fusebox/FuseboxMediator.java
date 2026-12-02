@@ -924,9 +924,8 @@ class FuseboxMediator implements BackPressHandler {
                             .setType(PopupButtonType.RECENT_TAB)
                             .setOnClicked((data) -> onAddRecentTab(tab))
                             .setText(tab.getTitle())
-                            .setCustomIcon(favicon)
+                            .setFavicon(favicon)
                             .setEnabled(true)
-                            .setHasColor(favicon != null)
                             .build());
         }
         return buttons;
@@ -1611,9 +1610,6 @@ class FuseboxMediator implements BackPressHandler {
                 getNavigateButtonContentDescription(toolConfig));
         mModel.set(FuseboxProperties.REQUEST_TYPE_BUTTON_ICON_ID, iconId);
         mModel.set(
-                FuseboxProperties.REQUEST_TYPE_BUTTON_SHOULD_TINT_ICON,
-                shouldTintRequestTypeButtonIcon(iconId));
-        mModel.set(
                 FuseboxProperties.REQUEST_TYPE_BUTTON_TEXT,
                 getRequestTypeButtonText(activeTool, toolConfig));
     }
@@ -1688,7 +1684,6 @@ class FuseboxMediator implements BackPressHandler {
                                 && (!disableTabsForCanvas
                                         || !hasAttachedTabs
                                         || toolMode != ToolMode.TOOL_MODE_CANVAS);
-                boolean hasColor = !shouldTintRequestTypeButtonIcon(iconId);
 
                 PopupButtonData buttonData =
                         new PopupButtonData.Builder()
@@ -1700,7 +1695,6 @@ class FuseboxMediator implements BackPressHandler {
                                 .setEnabled(enabled)
                                 .setSelected(selected)
                                 .setProtoId(toolMode)
-                                .setHasColor(hasColor)
                                 .setTooltip(tooltip)
                                 .build();
                 (shouldPinToolButton(toolMode) ? pinnedToolButtonDataList : toolButtonDataList)
@@ -1933,15 +1927,6 @@ class FuseboxMediator implements BackPressHandler {
             return mContext.getString(R.string.ai_mode_entrypoint_label);
         }
         return toolConfig != null ? toolConfig.getChipLabel() : "";
-    }
-
-    /**
-     * Returns whether an icon should be tinted to match the surrounding text color. The banana and
-     * PTM tool icons may be multicolored, so they are left untinted in both the request type button
-     * and popup.
-     */
-    private static boolean shouldTintRequestTypeButtonIcon(@IconResourceIds int iconId) {
-        return iconId != IconResourceIds.BANANA && iconId != IconResourceIds.PTM_TOOL;
     }
 
     private boolean trySetRequestType(@AutocompleteRequestType int requestType) {
