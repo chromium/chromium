@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/functional/bind.h"
@@ -23,6 +24,8 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/test/base/chrome_test_utils.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/search_test_utils.h"
 #include "chrome/test/base/ui_test_utils.h"
@@ -36,6 +39,8 @@
 #include "components/search_engines/template_url_data.h"
 #include "components/search_engines/template_url_service.h"
 #include "content/public/test/browser_test.h"
+#include "net/dns/mock_host_resolver.h"
+#include "net/test/embedded_test_server/embedded_test_server.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/base/window_open_disposition.h"
@@ -66,26 +71,28 @@ class AddSyncedVisitTask : public history::HistoryDBTask {
   const history::VisitRow visit_;
 };
 
-// Marks the visit at `visit_time` as known to sync, as Sync does once it has
+// Marks all visits to `url` as known to sync, as Sync does once it has
 // uploaded a local visit.
-class MarkVisitAsKnownToSyncTask : public history::HistoryDBTask {
+class MarkUrlVisitsAsKnownToSyncTask : public history::HistoryDBTask {
  public:
-  explicit MarkVisitAsKnownToSyncTask(base::Time visit_time)
-      : visit_time_(visit_time) {}
+  explicit MarkUrlVisitsAsKnownToSyncTask(const GURL& url) : url_(url) {}
 
   bool RunOnDBThread(history::HistoryBackend* backend,
                      history::HistoryDatabase* db) override {
-    history::VisitRow visit_row;
-    if (backend->GetLastVisitByTime(visit_time_, &visit_row)) {
+    history::QueryURLAndVisitsResult result =
+        backend->GetMostRecentVisitsForGurl(
+            url_, /*max_visits=*/100,
+            history::VisitQuery404sPolicy::kInclude404s);
+    for (const history::VisitRow& visit : result.visits) {
       static_cast<history::HistoryBackendForSync*>(backend)
-          ->MarkVisitAsKnownToSync(visit_row.visit_id);
+          ->MarkVisitAsKnownToSync(visit.visit_id);
     }
     return true;
   }
   void DoneRunOnMainThread() override {}
 
  private:
-  const base::Time visit_time_;
+  const GURL url_;
 };
 
 class RecentPagesCollectorBrowserTest : public InProcessBrowserTest {
@@ -119,20 +126,22 @@ class RecentPagesCollectorBrowserTest : public InProcessBrowserTest {
         GURL(url), title, /*visit_count=*/1, /*typed_count=*/0, visit_time,
         /*hidden=*/false, history::SOURCE_BROWSED);
     if (is_known_to_sync) {
-      MarkVisitAsKnownToSync(visit_time);
+      MarkUrlVisitsAsKnownToSync(GURL(url));
     }
   }
 
-  void MarkVisitAsKnownToSync(base::Time visit_time) {
+  void MarkUrlVisitsAsKnownToSync(const GURL& url) {
     history_service()->ScheduleDBTask(
-        FROM_HERE, std::make_unique<MarkVisitAsKnownToSyncTask>(visit_time),
+        FROM_HERE, std::make_unique<MarkUrlVisitsAsKnownToSyncTask>(url),
         &task_tracker_);
   }
 
-  Pages Collect(const std::vector<GURL>& page_context_urls = {}) {
+  Pages Collect(const std::vector<GURL>& page_context_urls,
+                const content::WebContents* current_tab) {
     RecentPagesCollector collector(browser()->GetProfile());
     base::test::TestFuture<Pages> future;
-    collector.CollectRecentPages(page_context_urls, future.GetCallback());
+    collector.CollectRecentPages(page_context_urls, current_tab,
+                                 future.GetCallback());
     return future.Take();
   }
 
@@ -169,7 +178,7 @@ IN_PROC_BROWSER_TEST_F(RecentPagesCollectorBrowserTest,
   blocked_args.time = now - base::Minutes(4);
   blocked_args.transition = ui::PAGE_TRANSITION_BLOCKED;
   history_service()->AddPage(blocked_args);
-  MarkVisitAsKnownToSync(blocked_args.time);
+  MarkUrlVisitsAsKnownToSync(blocked_args.url);
   // Visits synced from other devices should be excluded.
   history::VisitRow foreign_visit;
   foreign_visit.visit_time = now - base::Minutes(5);
@@ -193,7 +202,8 @@ IN_PROC_BROWSER_TEST_F(RecentPagesCollectorBrowserTest,
   AddVisit("https://www.history2.com/doc#part2", u"History 2 New",
            now - base::Minutes(10));
 
-  Pages pages = Collect({GURL("https://www.focused.com/page")});
+  Pages pages = Collect({GURL("https://www.focused.com/page")},
+                        /*current_tab=*/nullptr);
 
   ASSERT_EQ(2u, pages.size());
   EXPECT_EQ("https://www.history2.com/doc", pages[0].url());
@@ -221,7 +231,7 @@ IN_PROC_BROWSER_TEST_F(RecentPagesCollectorBrowserTest,
   AddVisit("https://www.history.com/0#ref", u"History 0",
            now - base::Seconds(1));
 
-  Pages pages = Collect();
+  Pages pages = Collect(/*page_context_urls=*/{}, /*current_tab=*/nullptr);
 
   ASSERT_EQ(static_cast<size_t>(max_pages), pages.size());
   EXPECT_EQ("https://www.history.com/0", pages.front().url());
@@ -238,7 +248,7 @@ IN_PROC_BROWSER_TEST_F(RecentPagesCollectorBrowserTest,
   auto collector =
       std::make_unique<RecentPagesCollector>(browser()->GetProfile());
   collector->CollectRecentPages(
-      /*page_context_urls=*/{},
+      /*page_context_urls=*/{}, /*current_tab=*/nullptr,
       base::BindOnce([](bool* called, Pages) { *called = true; }, &called));
   collector.reset();
   // Let the history reply reach the UI thread, then drain the UI thread.
@@ -260,29 +270,75 @@ class RecentPagesCollectorOpenTabsBrowserTest
         {{kRecentPagesSource.name, "open_tabs_only"}});
   }
 
+  void SetUpOnMainThread() override {
+    RecentPagesCollectorBrowserTest::SetUpOnMainThread();
+    // History doesn't record visits for error pages, so tabs need real pages.
+    host_resolver()->AddRule("*", "127.0.0.1");
+    embedded_https_test_server().SetSSLConfig(
+        net::EmbeddedTestServer::CERT_TEST_NAMES);
+    ASSERT_TRUE(embedded_https_test_server().Start());
+  }
+
  protected:
+  GURL PageUrl(std::string_view host) {
+    return embedded_https_test_server().GetURL(host, "/title1.html");
+  }
+
+  // Opens `url` in a new foreground tab of `window`. Sync isn't active in
+  // tests, so `known_to_sync` marks its visits as Sync would.
   void OpenForegroundTab(BrowserWindowInterface* window,
-                         const std::string& url) {
+                         const GURL& url,
+                         bool known_to_sync) {
     ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
-        window, GURL(url), WindowOpenDisposition::kNewForegroundTab,
+        window, url, WindowOpenDisposition::kNewForegroundTab,
         ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
+    if (known_to_sync) {
+      MarkUrlVisitsAsKnownToSync(url);
+    }
   }
 };
 
 IN_PROC_BROWSER_TEST_F(RecentPagesCollectorOpenTabsBrowserTest,
-                       OpenTabsPopulatedAcrossWindows) {
-  OpenForegroundTab(browser(), "https://www.tab1.com/page");
-  OpenForegroundTab(browser(), "https://www.focused.com/page");
+                       OpenTabsOnlyFromCurrentWindow) {
+  OpenForegroundTab(browser(), PageUrl("a.test"), /*known_to_sync=*/true);
+  OpenForegroundTab(browser(), PageUrl("b.test"), /*known_to_sync=*/true);
+  content::WebContents* current_tab =
+      chrome_test_utils::GetActiveWebContents(this);
   BrowserWindowInterface* second_browser =
       CreateBrowser(browser()->GetProfile());
-  OpenForegroundTab(second_browser, "https://www.tab2.com/page");
+  OpenForegroundTab(second_browser, PageUrl("c.test"), /*known_to_sync=*/true);
 
-  // The focused tab is already sent as page context and should be excluded.
-  Pages pages = Collect({GURL("https://www.focused.com/page")});
+  // b.test is page context and c.test is in another window.
+  Pages pages = Collect({PageUrl("b.test")}, current_tab);
 
+  ASSERT_EQ(1u, pages.size());
+  EXPECT_EQ(PageUrl("a.test").spec(), pages[0].url());
+}
+
+IN_PROC_BROWSER_TEST_F(RecentPagesCollectorOpenTabsBrowserTest,
+                       OpenTabsNotKnownToSyncExcluded) {
+  OpenForegroundTab(browser(), PageUrl("a.test"), /*known_to_sync=*/true);
+  OpenForegroundTab(browser(), PageUrl("b.test"), /*known_to_sync=*/false);
+  OpenForegroundTab(browser(), PageUrl("c.test"), /*known_to_sync=*/true);
+  // d.test's only synced visit is from another device.
+  OpenForegroundTab(browser(), PageUrl("d.test"), /*known_to_sync=*/false);
+  history::VisitRow foreign_visit;
+  foreign_visit.visit_time = base::Time::Now();
+  foreign_visit.transition = ui::PAGE_TRANSITION_LINK;
+  foreign_visit.originator_cache_guid = "other_device";
+  foreign_visit.is_known_to_sync = true;
+  history_service()->ScheduleDBTask(
+      FROM_HERE,
+      std::make_unique<AddSyncedVisitTask>(PageUrl("d.test"), foreign_visit),
+      &task_tracker_);
+
+  Pages pages = Collect(/*page_context_urls=*/{},
+                        chrome_test_utils::GetActiveWebContents(this));
+
+  // Most recent first.
   ASSERT_EQ(2u, pages.size());
-  EXPECT_EQ("https://www.tab2.com/page", pages[0].url());
-  EXPECT_EQ("https://www.tab1.com/page", pages[1].url());
+  EXPECT_EQ(PageUrl("c.test").spec(), pages[0].url());
+  EXPECT_EQ(PageUrl("a.test").spec(), pages[1].url());
 }
 
 // Tabs record base::Time::Now() when shown, so advancing the clock ages tabs
@@ -293,17 +349,38 @@ base::Time OneHourFromNow() {
 
 IN_PROC_BROWSER_TEST_F(RecentPagesCollectorOpenTabsBrowserTest,
                        OpenTabsOlderThanMaxRecentDurationExcluded) {
-  OpenForegroundTab(browser(), "https://www.oldtab.com/page");
+  OpenForegroundTab(browser(), PageUrl("a.test"), /*known_to_sync=*/true);
 
   base::subtle::ScopedTimeClockOverrides clock_override(
       &OneHourFromNow, /*time_ticks_override=*/nullptr,
       /*thread_ticks_override=*/nullptr);
-  OpenForegroundTab(browser(), "https://www.newtab.com/page");
+  OpenForegroundTab(browser(), PageUrl("b.test"), /*known_to_sync=*/true);
 
-  Pages pages = Collect();
+  Pages pages = Collect(/*page_context_urls=*/{},
+                        chrome_test_utils::GetActiveWebContents(this));
 
   ASSERT_EQ(1u, pages.size());
-  EXPECT_EQ("https://www.newtab.com/page", pages[0].url());
+  EXPECT_EQ(PageUrl("b.test").spec(), pages[0].url());
+}
+
+// A recently viewed tab qualifies even if its synced visit is older.
+IN_PROC_BROWSER_TEST_F(RecentPagesCollectorOpenTabsBrowserTest,
+                       RecentlyViewedTabWithOlderSyncedVisitIncluded) {
+  OpenForegroundTab(browser(), PageUrl("a.test"), /*known_to_sync=*/true);
+  const int a_test_index = browser()->GetTabStripModel()->active_index();
+  OpenForegroundTab(browser(), PageUrl("b.test"), /*known_to_sync=*/true);
+
+  // An hour later, switch back to a.test without navigating.
+  base::subtle::ScopedTimeClockOverrides clock_override(
+      &OneHourFromNow, /*time_ticks_override=*/nullptr,
+      /*thread_ticks_override=*/nullptr);
+  browser()->GetTabStripModel()->ActivateTabAt(a_test_index);
+
+  Pages pages = Collect(/*page_context_urls=*/{},
+                        chrome_test_utils::GetActiveWebContents(this));
+
+  ASSERT_EQ(1u, pages.size());
+  EXPECT_EQ(PageUrl("a.test").spec(), pages[0].url());
 }
 
 }  // namespace

@@ -465,7 +465,7 @@ void ContextualCueingService::GetZeroStateSuggestionsFromRecentPages(
   }
   pinned_tabs_zero_state_suggestions_request_ = MakeZeroStateSuggestionsRequest(
       /*web_contents_list=*/{}, is_fre, supported_tools,
-      /*focused_tab=*/nullptr, recent_pages_collector_.get());
+      /*focused_tab=*/&web_contents, recent_pages_collector_.get());
   pinned_tabs_zero_state_suggestions_request_->AddCallback(base::BindOnce(
       &ContextualCueingService::OnPinnedTabsSuggestionsReceived,
       weak_ptr_factory_.GetWeakPtr(), is_fre, base::TimeTicks::Now(),

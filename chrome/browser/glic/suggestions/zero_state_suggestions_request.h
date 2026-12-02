@@ -37,7 +37,8 @@ class ZeroStateSuggestionsPageData;
 class ZeroStateSuggestionsRequest {
  public:
   // If `recent_pages_collector` is non-null, suggestions are based on the pages
-  // it collects instead of on `requested_tabs`, which must be empty.
+  // it collects instead of on `requested_tabs`, which must be empty, and
+  // `focused_tab` is the tab the user is on.
   ZeroStateSuggestionsRequest(
       OptimizationGuideKeyedService* optimization_guide_keyed_service,
       const optimization_guide::proto::ZeroStateSuggestionsRequest&

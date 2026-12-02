@@ -43,7 +43,7 @@ ZeroStateSuggestionsRequest::ZeroStateSuggestionsRequest(
   if (recent_pages_collector) {
     CHECK(requested_tabs.empty());
     recent_pages_collector->CollectRecentPages(
-        /*page_context_urls=*/{},
+        /*page_context_urls=*/{}, focused_tab,
         base::BindOnce(&ZeroStateSuggestionsRequest::OnRecentPagesCollected,
                        weak_ptr_factory_.GetWeakPtr()));
     return;

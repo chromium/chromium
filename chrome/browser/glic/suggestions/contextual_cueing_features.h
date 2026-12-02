@@ -127,8 +127,8 @@ enum class RecentPagesSource {
   // Queries the user's local navigation history (including closed tabs and
   // earlier navigations within open tabs) within the configured time window.
   kAllRecentVisits,
-  // Only gathers URLs from tabs currently open in the profile's browser
-  // windows.
+  // Only gathers URLs from tabs currently open in the window of the tab the
+  // user is on.
   kOpenTabsOnly,
 };
 extern const base::FeatureParam<RecentPagesSource> kRecentPagesSource;

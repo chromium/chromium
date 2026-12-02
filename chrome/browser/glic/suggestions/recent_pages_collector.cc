@@ -5,9 +5,12 @@
 #include "chrome/browser/glic/suggestions/recent_pages_collector.h"
 
 #include <algorithm>
+#include <functional>
+#include <optional>
 #include <string>
 #include <utility>
 
+#include "base/barrier_callback.h"
 #include "base/containers/flat_set.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
@@ -20,12 +23,12 @@
 #include "chrome/browser/search/search.h"
 #include "components/history/core/browser/history_service.h"
 #include "components/history/core/browser/history_types.h"
+#include "components/tabs/public/tab_interface.h"
+#include "ui/base/page_transition_types.h"
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
-#include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
-#include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/web_contents.h"
 #endif
 
@@ -34,6 +37,9 @@ namespace glic {
 namespace {
 
 using Pages = std::vector<optimization_guide::proto::Tab>;
+
+// Number of recent visits checked per open tab for one known to sync.
+constexpr int kMaxVisitsToCheckForSync = 10;
 
 struct Candidate {
   GURL url;
@@ -65,33 +71,31 @@ void AddOpenTabIfEligible(content::WebContents* web_contents,
                                    profile)) {
     return;
   }
+  // The title comes from history, see FilterOpenTabKnownToSync().
   candidates.push_back({.url = web_contents->GetLastCommittedURL(),
-                        .title = web_contents->GetTitle(),
                         .last_active_time = web_contents->GetLastActiveTime()});
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 
-std::vector<Candidate> GetOpenTabCandidates(Profile* profile) {
+// Returns eligible open tabs in `window` if it's a normal window of `profile`.
+std::vector<Candidate> GetOpenTabCandidates(Profile* profile,
+                                            BrowserWindowInterface* window) {
   std::vector<Candidate> candidates;
 #if !BUILDFLAG(IS_ANDROID)
+  if (window->GetProfile() != profile ||
+      window->GetType() != BrowserWindowInterface::Type::TYPE_NORMAL) {
+    return candidates;
+  }
+  TabListInterface* tab_list = TabListInterface::From(window);
+  if (!tab_list) {
+    return candidates;
+  }
   const base::Time min_active_time =
       base::Time::Now() - kMaxRecentDuration.Get();
-  ForEachCurrentBrowserWindowInterfaceOrderedByActivation(
-      [&](BrowserWindowInterface* browser) {
-        if (browser->GetProfile() != profile ||
-            browser->GetType() != BrowserWindowInterface::Type::TYPE_NORMAL) {
-          return true;
-        }
-        TabListInterface* tab_list = TabListInterface::From(browser);
-        if (!tab_list) {
-          return true;
-        }
-        for (tabs::TabInterface* tab : tab_list->GetAllTabs()) {
-          AddOpenTabIfEligible(tab ? tab->GetContents() : nullptr,
-                               min_active_time, profile, candidates);
-        }
-        return true;
-      });
+  for (tabs::TabInterface* tab : tab_list->GetAllTabs()) {
+    AddOpenTabIfEligible(tab ? tab->GetContents() : nullptr, min_active_time,
+                         profile, candidates);
+  }
 #endif
   return candidates;
 }
@@ -136,6 +140,40 @@ Pages SelectRecentPages(std::vector<Candidate> candidates,
   return pages;
 }
 
+// Returns `candidate`, with its title from history, if one of its URL's recent
+// visits is a non-blocked visit from this device that is known to sync.
+std::optional<Candidate> FilterOpenTabKnownToSync(
+    Candidate candidate,
+    history::QueryURLAndVisitsResult result) {
+  if (!result.success) {
+    return std::nullopt;
+  }
+  const bool known_to_sync =
+      std::ranges::any_of(result.visits, [](const history::VisitRow& visit) {
+        return visit.is_known_to_sync && visit.originator_cache_guid.empty() &&
+               !(visit.transition & ui::PAGE_TRANSITION_BLOCKED);
+      });
+  if (!known_to_sync) {
+    return std::nullopt;
+  }
+  candidate.title = result.row.title();
+  return candidate;
+}
+
+void SelectKnownToSyncOpenTabs(
+    const std::vector<GURL>& page_context_urls,
+    RecentPagesCollector::Callback callback,
+    std::vector<std::optional<Candidate>> checked_candidates) {
+  std::vector<Candidate> candidates;
+  for (std::optional<Candidate>& candidate : checked_candidates) {
+    if (candidate) {
+      candidates.push_back(std::move(*candidate));
+    }
+  }
+  std::move(callback).Run(
+      SelectRecentPages(std::move(candidates), page_context_urls));
+}
+
 }  // namespace
 
 RecentPagesCollector::RecentPagesCollector(Profile* profile)
@@ -151,16 +189,9 @@ RecentPagesCollector::~RecentPagesCollector() = default;
 
 void RecentPagesCollector::CollectRecentPages(
     const std::vector<GURL>& page_context_urls,
+    const content::WebContents* current_tab,
     Callback callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-
-  if (kRecentPagesSource.Get() == RecentPagesSource::kOpenTabsOnly) {
-    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE, base::BindOnce(&RecentPagesCollector::CollectFromOpenTabs,
-                                  weak_ptr_factory_.GetWeakPtr(),
-                                  page_context_urls, std::move(callback)));
-    return;
-  }
 
   // Return nothing rather than block on the backend loading, so the caller
   // never waits for history. Also return nothing for a non-positive cap, since
@@ -170,6 +201,19 @@ void RecentPagesCollector::CollectRecentPages(
       !history_service_->BackendLoaded()) {
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE, base::BindOnce(std::move(callback), Pages()));
+    return;
+  }
+
+  if (kRecentPagesSource.Get() == RecentPagesSource::kOpenTabsOnly) {
+    const tabs::TabInterface* tab =
+        current_tab ? tabs::TabInterface::MaybeGetFromContents(current_tab)
+                    : nullptr;
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE,
+        base::BindOnce(&RecentPagesCollector::CollectFromOpenTabs,
+                       weak_ptr_factory_.GetWeakPtr(), page_context_urls,
+                       tab ? tab->GetHandle() : tabs::TabHandle(),
+                       std::move(callback)));
     return;
   }
 
@@ -214,10 +258,46 @@ void RecentPagesCollector::OnHistoryQueryDone(
 
 void RecentPagesCollector::CollectFromOpenTabs(
     const std::vector<GURL>& page_context_urls,
+    tabs::TabHandle current_tab,
     Callback callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  std::move(callback).Run(
-      SelectRecentPages(GetOpenTabCandidates(profile_), page_context_urls));
+  tabs::TabInterface* tab = current_tab.Get();
+  BrowserWindowInterface* window =
+      tab ? tab->GetBrowserWindowInterface() : nullptr;
+  if (!window) {
+    std::move(callback).Run(Pages());
+    return;
+  }
+
+  std::vector<Candidate> candidates = GetOpenTabCandidates(profile_, window);
+  // Only look up the most recent tabs, with headroom for ones that get dropped.
+  // Tabs on the same URL share one lookup; history keys visits by the exact
+  // URL, so fragments are only ignored later in SelectRecentPages().
+  std::ranges::stable_sort(candidates, std::ranges::greater(),
+                           &Candidate::last_active_time);
+  base::flat_set<GURL> seen_urls;
+  std::erase_if(candidates, [&seen_urls](const Candidate& candidate) {
+    return !seen_urls.insert(candidate.url).second;
+  });
+  const size_t max_lookups = static_cast<size_t>(kMaxRecentPages.Get()) * 2;
+  if (candidates.size() > max_lookups) {
+    candidates.resize(max_lookups);
+  }
+
+  // `task_tracker_` cancels the lookups if `this` is destroyed.
+  auto barrier = base::BarrierCallback<std::optional<Candidate>>(
+      candidates.size(),
+      base::BindOnce(&SelectKnownToSyncOpenTabs, page_context_urls,
+                     std::move(callback)));
+  for (Candidate& candidate : candidates) {
+    GURL url = candidate.url;
+    history_service_->GetMostRecentVisitsForGurl(
+        std::move(url), kMaxVisitsToCheckForSync,
+        history::VisitQuery404sPolicy::kExclude404s,
+        base::BindOnce(&FilterOpenTabKnownToSync, std::move(candidate))
+            .Then(barrier),
+        &task_tracker_);
+  }
 }
 
 }  // namespace glic

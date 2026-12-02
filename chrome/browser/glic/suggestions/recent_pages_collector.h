@@ -13,9 +13,14 @@
 #include "base/sequence_checker.h"
 #include "base/task/cancelable_task_tracker.h"
 #include "components/optimization_guide/proto/features/common_quality_data.pb.h"
+#include "components/tabs/public/tab_interface.h"
 #include "url/gurl.h"
 
 class Profile;
+
+namespace content {
+class WebContents;
+}  // namespace content
 
 namespace history {
 class HistoryService;
@@ -45,20 +50,27 @@ class RecentPagesCollector {
   // A page is eligible if:
   //  - It was active/visited within `kMaxRecentDuration`.
   //  - It was visited on the local device and is known to sync (visits from
-  //    other devices and visits not known to sync are excluded).
+  //    other devices and visits not known to sync are excluded). For open tabs,
+  //    one of the URL's most recent visits must be a local visit known to sync,
+  //    and the title is taken from history.
   //  - It has an HTTP(S) scheme and is not a New Tab Page (including remote
   //    or third-party search engine NTPs).
   //  - It was not a 404 or a blocked visit.
   //  - It is not in `page_context_urls` (e.g. currently focused or pinned tabs
   //    already included as page context).
+  //  - With `kOpenTabsOnly`, it is open in the same window as `current_tab`,
+  //    the tab the user is on. `current_tab` is unused for other sources and
+  //    may be null.
   //
   // Pages sharing the same URL (ignoring fragments) are deduplicated, keeping
   // the most recent visit.
   //
-  // When reading from history, returns an empty list if HistoryService is
-  // unavailable or its backend is not yet loaded. `callback` is dropped if
+  // Returns an empty list if HistoryService is unavailable or its backend is
+  // not yet loaded, or, with `kOpenTabsOnly`, if `current_tab` is null or not
+  // a tab in a normal browser window of this profile. `callback` is dropped if
   // `this` is destroyed before collection completes.
   void CollectRecentPages(const std::vector<GURL>& page_context_urls,
+                          const content::WebContents* current_tab,
                           Callback callback);
 
  private:
@@ -67,6 +79,7 @@ class RecentPagesCollector {
                           history::QueryResults results);
 
   void CollectFromOpenTabs(const std::vector<GURL>& page_context_urls,
+                           tabs::TabHandle current_tab,
                            Callback callback);
 
   const raw_ptr<Profile> profile_;

@@ -157,7 +157,7 @@ class ContextualCueingService
 
   // Requests zero state suggestions based only on recently visited pages,
   // replacing the outstanding pinned tabs request if there is one.
-  // `web_contents` is used only to get the profile.
+  // `web_contents` is the tab the user is on.
   void GetZeroStateSuggestionsFromRecentPages(
       content::WebContents& web_contents,
       bool is_fre,
