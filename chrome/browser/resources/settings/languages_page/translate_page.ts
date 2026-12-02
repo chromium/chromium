@@ -17,23 +17,22 @@ import '../controls/settings_toggle_button.js';
 import '../icons.html.js';
 import '../settings_page/settings_section.js';
 
-import {getCss as getCrSharedStyleCss} from '//resources/cr_elements/cr_shared_style_lit.css.js';
-import {getCss as getMdSelectLitCss} from '//resources/cr_elements/md_select_lit.css.js';
 import {PrefServiceObserverMixinLit} from '/shared/settings/prefs2/pref_service_observer_mixin_lit.js';
 import {I18nMixinLit} from 'chrome://resources/cr_elements/i18n_mixin_lit.js';
 import {assert} from 'chrome://resources/js/assert.js';
 import {focusWithoutInk} from 'chrome://resources/js/focus_without_ink.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import type {SettingsToggleButtonElement} from '../controls/settings_toggle_button.js';
 import {loadTimeData} from '../i18n_setup.js';
-import {getCss as getSettingsSharedCss} from '../settings_shared_lit.css.js';
 
 import {getLanguageHelperInstance} from './languages.js';
 import type {LanguageSettingsMetricsProxy} from './languages_settings_metrics_proxy.js';
 import {LanguageSettingsActionType, LanguageSettingsMetricsProxyImpl} from './languages_settings_metrics_proxy.js';
 import type {LanguageHelper, LanguagesModel} from './languages_types.js';
 import {convertLanguageCodeForChrome, getFullName, isTranslateBaseLanguage} from './languages_util.js';
+import {getCss} from './translate_page.css.js';
 import {getHtml} from './translate_page.html.js';
 
 const SettingsTranslatePageElementBase =
@@ -46,11 +45,7 @@ export class SettingsTranslatePageElement extends
   }
 
   static override get styles() {
-    return [
-      getCrSharedStyleCss(),
-      getSettingsSharedCss(),
-      getMdSelectLitCss(),
-    ];
+    return getCss();
   }
 
   override render() {
@@ -63,6 +58,8 @@ export class SettingsTranslatePageElement extends
       translateTarget_: {type: String},
       alwaysTranslateLanguages_: {type: Array},
       neverTranslateLanguages_: {type: Array},
+      displayedAlwaysTranslateLanguages_: {type: Array},
+      displayedNeverTranslateLanguages_: {type: Array},
 
       showAddAlwaysTranslateDialog_: {type: Boolean},
       showAddNeverTranslateDialog_: {type: Boolean},
@@ -75,9 +72,13 @@ export class SettingsTranslatePageElement extends
   private accessor supportedLanguages_:
       chrome.languageSettingsPrivate.Language[] = [];
   protected accessor translateTarget_: string = '';
-  protected accessor alwaysTranslateLanguages_:
+  private accessor alwaysTranslateLanguages_:
       chrome.languageSettingsPrivate.Language[] = [];
-  protected accessor neverTranslateLanguages_:
+  private accessor neverTranslateLanguages_:
+      chrome.languageSettingsPrivate.Language[] = [];
+  protected accessor displayedAlwaysTranslateLanguages_:
+      chrome.languageSettingsPrivate.Language[] = [];
+  protected accessor displayedNeverTranslateLanguages_:
       chrome.languageSettingsPrivate.Language[] = [];
   protected accessor translateEnabledPref_:
       chrome.settingsPrivate.PrefObject<boolean>|undefined;
@@ -117,6 +118,25 @@ export class SettingsTranslatePageElement extends
       this.languageHelper_.removeEventListener(
           'languages-changed', this.boundOnLanguagesChanged_);
       this.boundOnLanguagesChanged_ = null;
+    }
+  }
+
+  override willUpdate(changedProperties: PropertyValues<this>) {
+    super.willUpdate(changedProperties);
+
+    const changedPrivateProperties =
+        changedProperties as Map<PropertyKey, unknown>;
+    if (changedPrivateProperties.has('alwaysTranslateLanguages_')) {
+      this.displayedAlwaysTranslateLanguages_ =
+          this.alwaysTranslateLanguages_
+              .filter(lang => this.hasDisplayName_(lang))
+              .sort(this.alphabeticalSort_);
+    }
+    if (changedPrivateProperties.has('neverTranslateLanguages_')) {
+      this.displayedNeverTranslateLanguages_ =
+          this.neverTranslateLanguages_
+              .filter(lang => this.hasDisplayName_(lang))
+              .sort(this.alphabeticalSort_);
     }
   }
 
@@ -290,22 +310,6 @@ export class SettingsTranslatePageElement extends
       chrome.languageSettingsPrivate.Language[] {
     return this.supportedLanguages_.filter(
         language => this.isTranslateSupported_(language));
-  }
-
-  protected getAlwaysTranslateLanguages_():
-      chrome.languageSettingsPrivate.Language[] {
-    return this.alwaysTranslateLanguages_
-        .filter(lang => this.hasDisplayName_(lang))
-        .slice()
-        .sort(this.alphabeticalSort_);
-  }
-
-  protected getNeverTranslateLanguages_():
-      chrome.languageSettingsPrivate.Language[] {
-    return this.neverTranslateLanguages_
-        .filter(lang => this.hasDisplayName_(lang))
-        .slice()
-        .sort(this.alphabeticalSort_);
   }
 
   /**

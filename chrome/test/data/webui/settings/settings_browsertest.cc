@@ -125,7 +125,6 @@ IN_PROC_BROWSER_TEST_F(SettingsTest, ContactInfoAddressValidation) {
           "mocha.run()");
 }
 
-
 IN_PROC_BROWSER_TEST_F(SettingsTest, ContactInfoPage) {
   RunTest("settings/contact_info_page_test.js", "mocha.run()");
 }
@@ -1717,7 +1716,6 @@ IN_PROC_BROWSER_TEST_F(SettingsPrivacyPageTest, PrivacyPage) {
   RunTest("settings/privacy_page_test.js", "runMochaSuite('PrivacyPage')");
 }
 
-
 IN_PROC_BROWSER_TEST_F(SettingsPrivacyPageTest,
                        CookiesSubpageRedesignDisabled) {
   RunTest("settings/privacy_page_test.js",
@@ -1855,8 +1853,7 @@ IN_PROC_BROWSER_TEST_F(SettingsSecurityPageTest, SafeBrowsingDialog) {
           "runMochaSuite('SafeBrowsingDialog')");
 }
 
-IN_PROC_BROWSER_TEST_F(SettingsSecurityPageTest,
-                       SafeBrowsingLabelsAndToggles) {
+IN_PROC_BROWSER_TEST_F(SettingsSecurityPageTest, SafeBrowsingLabelsAndToggles) {
   RunTest("settings/security/security_page_test.js",
           "runMochaSuite('SafeBrowsingLabelsAndToggles')");
 }
@@ -2031,6 +2028,11 @@ IN_PROC_BROWSER_TEST_F(SettingsTranslatePageTest, AlwaysTranslateDialog) {
 IN_PROC_BROWSER_TEST_F(SettingsTranslatePageTest, NeverTranslateDialog) {
   RunTest("settings/translate_page_test.js",
           "runMochaSuite('TranslatePage NeverTranslateDialog')");
+}
+
+IN_PROC_BROWSER_TEST_F(SettingsTranslatePageTest, SettingsRefresh2026) {
+  RunTest("settings/translate_page_test.js",
+          "runMochaSuite('TranslatePage SettingsRefresh2026')");
 }
 
 IN_PROC_BROWSER_TEST_F(SettingsTranslatePageTest, MetricsBrowser) {

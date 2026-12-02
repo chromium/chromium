@@ -4,11 +4,11 @@
 
 // clang-format off
 import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
-import type {CrIconButtonElement, LanguageHelper, SettingsAddLanguagesDialogElement, SettingsTranslatePageElement} from 'chrome://settings/lazy_load.js';
+import type {CrCollapseElement, CrIconButtonElement, LanguageHelper, SettingsAddLanguagesDialogElement, SettingsTranslatePageElement} from 'chrome://settings/lazy_load.js';
 import {LanguageHelperImpl, LanguagesBrowserProxyImpl, getLanguageHelperInstance} from 'chrome://settings/lazy_load.js';
-import {PrefsBrowserProxy, PrefService} from 'chrome://settings/settings.js';
+import {loadTimeData, PrefsBrowserProxy, PrefService} from 'chrome://settings/settings.js';
 import {assertDeepEquals, assertEquals, assertTrue, assertFalse} from 'chrome://webui-test/chai_assert.js';
-import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
+import {eventToPromise, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {getFakeLanguagePrefs} from './fake_language_settings_private.js';
 import {TestLanguagesBrowserProxy} from './test_languages_browser_proxy.js';
@@ -27,6 +27,8 @@ suite('TranslatePage', function() {
   const neverTranslatePref = 'translate_blocked_languages';
 
   setup(async function() {
+    loadTimeData.overrideValues({settingsRefresh2026: ''});
+    document.documentElement.toggleAttribute('settings-refresh-2026', false);
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     const prefsBrowserProxy = new TestPrefsBrowserProxy(getFakeLanguagePrefs());
     PrefsBrowserProxy.setInstance(prefsBrowserProxy);
@@ -243,9 +245,7 @@ suite('TranslatePage', function() {
       // HTMLDialogElement 'close' event fires at an unpredictable time.
       dialogClosedResolver = new PromiseResolver();
       dialogClosedObserver = new MutationObserver(onMutation);
-      dialogClosedObserver.observe(
-          translatePage.shadowRoot.querySelector('settings-section')!,
-          {childList: true});
+      dialogClosedObserver.observe(translatePage.shadowRoot, {childList: true});
 
       await microtasksFinished();
     });
@@ -315,9 +315,7 @@ suite('TranslatePage', function() {
       // HTMLDialogElement 'close' event fires at an unpredictable time.
       dialogClosedResolver = new PromiseResolver();
       dialogClosedObserver = new MutationObserver(onMutation);
-      dialogClosedObserver.observe(
-          translatePage.shadowRoot.querySelector('settings-section')!,
-          {childList: true});
+      dialogClosedObserver.observe(translatePage.shadowRoot, {childList: true});
 
       await microtasksFinished();
     });
@@ -333,6 +331,100 @@ suite('TranslatePage', function() {
       await dialogClosedResolver.promise;
       assertDeepEquals(
           ['en-US', 'sw', 'no'], prefService.getPref(neverTranslatePref).value);
+    });
+  });
+
+  suite('SettingsRefresh2026', function() {
+    setup(async function() {
+      loadTimeData.overrideValues({
+        settingsRefresh2026: 'settings-refresh-2026',
+      });
+      document.documentElement.toggleAttribute('settings-refresh-2026', true);
+      document.body.innerHTML = window.trustedTypes!.emptyHTML;
+      translatePage = document.createElement('settings-translate-page');
+      document.body.appendChild(translatePage);
+      await microtasksFinished();
+    });
+
+    teardown(function() {
+      document.documentElement.removeAttribute('settings-refresh-2026');
+    });
+
+    test(
+        'toggle collapses target language and translate sections',
+        async function() {
+          const settingsToggle =
+              translatePage.shadowRoot.querySelector<HTMLElement>(
+                  '#offerTranslateOtherLanguages');
+          const targetLanguageCollapse =
+              translatePage.shadowRoot.querySelector<CrCollapseElement>(
+                  '#targetLanguageCollapse');
+          const translateSectionsCollapse =
+              translatePage.shadowRoot.querySelector<CrCollapseElement>(
+                  '#translateSectionsCollapse');
+          assertTrue(!!settingsToggle);
+          assertTrue(!!targetLanguageCollapse);
+          assertTrue(!!translateSectionsCollapse);
+          assertTrue(!!translateSectionsCollapse.querySelector(
+              '#alwaysTranslateSection'));
+          assertTrue(!!translateSectionsCollapse.querySelector(
+              '#neverTranslateSection'));
+
+          assertTrue(targetLanguageCollapse.opened);
+          assertTrue(translateSectionsCollapse.opened);
+
+          settingsToggle.click();
+          await microtasksFinished();
+
+          assertFalse(targetLanguageCollapse.opened);
+          assertFalse(translateSectionsCollapse.opened);
+
+          settingsToggle.click();
+          await microtasksFinished();
+
+          assertTrue(targetLanguageCollapse.opened);
+          assertTrue(translateSectionsCollapse.opened);
+        });
+
+    test('hides empty list placeholder when list is empty', async function() {
+      const noAlwaysTranslateLabel =
+          translatePage.shadowRoot.querySelector<HTMLElement>(
+              '#noAlwaysTranslateLabel');
+      const alwaysTranslateListFrame =
+          translatePage.shadowRoot.querySelector<HTMLElement>(
+              '#alwaysTranslateListFrame');
+      const noNeverTranslateLabel =
+          translatePage.shadowRoot.querySelector<HTMLElement>(
+              '#noNeverTranslateLabel');
+      const neverTranslateListFrame =
+          translatePage.shadowRoot.querySelector<HTMLElement>(
+              '#neverTranslateListFrame');
+      assertTrue(!!noAlwaysTranslateLabel);
+      assertTrue(!!alwaysTranslateListFrame);
+      assertTrue(!!noNeverTranslateLabel);
+      assertTrue(!!neverTranslateListFrame);
+
+      // Initially alwaysTranslate is empty; label and list frame are hidden.
+      assertFalse(isVisible(noAlwaysTranslateLabel));
+      assertFalse(isVisible(alwaysTranslateListFrame));
+
+      // Adding a language shows the list frame while keeping the empty label
+      // hidden.
+      languageHelper.setLanguageAlwaysTranslateState('nb', true);
+      await microtasksFinished();
+      assertFalse(isVisible(noAlwaysTranslateLabel));
+      assertTrue(isVisible(alwaysTranslateListFrame));
+
+      // Initially neverTranslate has en-US, so list frame is shown.
+      assertFalse(isVisible(noNeverTranslateLabel));
+      assertTrue(isVisible(neverTranslateListFrame));
+
+      // Clearing neverTranslate hides the list frame and keeps the empty label
+      // hidden.
+      prefService.setPrefValue(neverTranslatePref, []);
+      await microtasksFinished();
+      assertFalse(isVisible(noNeverTranslateLabel));
+      assertFalse(isVisible(neverTranslateListFrame));
     });
   });
 });
