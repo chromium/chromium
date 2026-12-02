@@ -764,6 +764,142 @@ class ExtractHistogramsTest(unittest.TestCase):
     self.assertTrue(errors)
     self.assertNotIn('improvement', histograms_dict[histogram_name])
 
+  def _ExtractTokenHistogram(
+    self,
+    name: str,
+    summary: str,
+    token_key: str,
+    variants: list[tuple[str, str]],
+  ) -> tuple[
+    dict[str, extract_histograms.HistogramDict],
+    extract_histograms.ExtractionErrors,
+  ]:
+    variant_tags = '\n    '.join(
+      f'<variant name="{v_name}" summary="{v_summary}"/>'
+      for v_name, v_summary in variants
+    )
+    tree = ET.fromstring(f"""
+<histogram-configuration>
+<histograms>
+<histogram name="{name}" units="ms" expires_after="M150">
+  <owner>owner@chromium.org</owner>
+  <summary>{summary}</summary>
+  <token key="{token_key}">
+    {variant_tags}
+  </token>
+</histogram>
+</histograms>
+</histogram-configuration>
+""")
+    return extract_histograms.ExtractHistogramsFromXmlET(tree)
+
+  def testTokenSummaryEscapedBraces(self):
+    histograms_dict, errors = self._ExtractTokenHistogram(
+      'Test.{Token}',
+      'Uses {{literal}} braces alongside {Token}.',
+      'Token',
+      [('One', 'first')],
+    )
+    self.assertFalse(errors)
+    self.assertEqual(
+      histograms_dict['Test.One']['description'],
+      'Uses {literal} braces alongside first.',
+    )
+
+  def testTokenSummaryRejectsFormatExpressions(self):
+    for case_name, bad_placeholder in (
+      ('attribute_traversal', '{Tok.__class__}'),
+      ('format_spec_padding', '{Tok:9999999999}'),
+    ):
+      with self.subTest(case=case_name):
+        histograms_dict, errors = self._ExtractTokenHistogram(
+          'Test.{Tok}',
+          f'Unsafe {bad_placeholder} summary.',
+          'Tok',
+          [('One', 'one')],
+        )
+        self.assertTrue(errors)
+        self.assertIn(bad_placeholder[1:-1], errors[0])
+        self.assertNotIn('Test.One', histograms_dict)
+
+  def testAllDigitTokenKeyExpandsCleanly(self):
+    histograms_dict, errors = self._ExtractTokenHistogram(
+      'Foo.{0}', 'Value for {0}.', '0', [('Bar', 'bar')]
+    )
+    self.assertFalse(errors)
+    self.assertIn('Foo.Bar', histograms_dict)
+    self.assertEqual(
+      histograms_dict['Foo.Bar']['description'], 'Value for bar.'
+    )
+
+  def testUnmatchedBracesReportErrorsWithoutRaising(self):
+    cases = [
+      (
+        'histogram_name',
+        'Foo.{Tok}.{Unclosed',
+        'Summary for {Tok}.',
+        'Could not format histogram name',
+      ),
+      (
+        'summary',
+        'Foo.{Tok}',
+        'Unmatched { in {Tok}.',
+        'Could not format summary text',
+      ),
+    ]
+    for location, name, summary, expected_error in cases:
+      with self.subTest(location=location):
+        histograms_dict, errors = self._ExtractTokenHistogram(
+          name, summary, 'Tok', [('A', 'a'), ('B', 'b')]
+        )
+        self.assertEqual(len(errors), 1)
+        self.assertIn(expected_error, errors[0])
+        self.assertIn("Single '{'", errors[0])
+        self.assertEqual(histograms_dict, {})
+
+
+class ExpandTokenPlaceholdersTest(unittest.TestCase):
+  def testValidInputs(self):
+    cases = [
+      ('plain_text', 'No placeholders here.', {}, 'No placeholders here.'),
+      (
+        'escaped_braces',
+        'Uses {{literal}} with {Tok}.',
+        {'Tok': 'val'},
+        'Uses {literal} with val.',
+      ),
+      ('triple_braces', '{{{Tok}}}', {'Tok': 'val'}, '{val}'),
+      ('numeric_key', 'Foo.{0}', {'0': 'bar'}, 'Foo.bar'),
+    ]
+    for case_name, text, pairings, expected in cases:
+      with self.subTest(case=case_name):
+        self.assertEqual(
+          extract_histograms.ExpandTokenPlaceholders(text, pairings), expected
+        )
+
+  def testKeyErrors(self):
+    cases = [
+      ('attribute_traversal', '{Tok.__class__}'),
+      ('width_specifier', '{Tok:9999999999}'),
+      ('unknown_key', '{Unknown}'),
+      ('empty_placeholder', '{}'),
+    ]
+    for case_name, text in cases:
+      with self.subTest(case=case_name):
+        with self.assertRaises(KeyError):
+          extract_histograms.ExpandTokenPlaceholders(text, {'Tok': 'val'})
+
+  def testValueErrors(self):
+    cases = [
+      ('unclosed_brace', '{Tok'),
+      ('unmatched_close_brace', 'Tok}'),
+      ('nested_braces', '{a{b}}'),
+    ]
+    for case_name, text in cases:
+      with self.subTest(case=case_name):
+        with self.assertRaises(ValueError):
+          extract_histograms.ExpandTokenPlaceholders(text, {'Tok': 'val'})
+
 
 if __name__ == '__main__':
   logging.basicConfig(level=logging.ERROR + 1)

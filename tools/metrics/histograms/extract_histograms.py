@@ -9,6 +9,7 @@ tools/metrics/histograms/metadata/uma/histograms.xml
 """
 
 import bisect
+import collections.abc
 import datetime
 import itertools
 import logging
@@ -27,10 +28,12 @@ BASIC_EMAIL_REGEXP = r'^[\w\-\+\%\.]+\@[\w\-\+\%\.]+$'
 
 EXPIRY_DATE_PATTERN = '%Y-%m-%d'
 EXPIRY_MILESTONE_RE = re.compile(r'M[0-9]{2,3}\Z')
+_TOKEN_PLACEHOLDER_RE = re.compile(r'\{\{|\}\}|\{([^{}]*)\}|[{}]')
 
 # Anchored with \A...\Z rather than ^...$ so trailing newlines are rejected.
-# Dots are excluded inside {...} placeholders and <token key> to prevent Python
-# str.format attribute traversal (such as {a.__doc__}) during token expansion.
+# Dots are excluded inside {...} placeholders and <token key> as
+# defense-in-depth against Python str.format attribute traversal (such as
+# {a.__doc__}) in downstream tools.
 _TOKEN_KEY_CHARS = r'[A-Za-z0-9_\-]'
 HISTOGRAM_NAME_RE = rf'\A(?:[A-Za-z0-9_.\-:~+]|\{{{_TOKEN_KEY_CHARS}+\}})+\Z'
 VARIANT_NAME_RE = r'\A[A-Za-z0-9_.\-:~+ ]*\Z'
@@ -744,6 +747,42 @@ def GetTokenAssignments(tokens: list[TokenDict]) -> list[TokenAssignment]:
   ]
 
 
+def ExpandTokenPlaceholders(
+  text: str, pairings: collections.abc.Mapping[str, str]
+) -> str:
+  """Expands `{key}` placeholders literally without Python's str.format().
+
+  Preserves `{{` and `}}` as literal `{` and `}` without evaluating format
+  specs, conversions, indexing, or attribute traversal.
+
+  Args:
+    text: Input string containing `{key}` placeholders or escaped braces.
+    pairings: Mapping from placeholder key names to replacement strings.
+
+  Returns:
+    String with all placeholders replaced and escaped braces unescaped.
+
+  Raises:
+    KeyError: If a `{key}` placeholder is not present in `pairings`.
+    ValueError: If `text` contains an unmatched `{` or `}`.
+  """
+
+  def _Replace(match: re.Match[str]) -> str:
+    token = match.group(0)
+    if token == '{{':
+      return '{'
+    if token == '}}':
+      return '}'
+    key = match.group(1)
+    if key is None:
+      raise ValueError(f'Single {token!r} encountered in format string')
+    if key not in pairings:
+      raise KeyError(key)
+    return pairings[key]
+
+  return _TOKEN_PLACEHOLDER_RE.sub(_Replace, text)
+
+
 def _AddHistogramOrExpandedVariants(
   histogram_name: str,
   histogram_node: HistogramDict,
@@ -778,8 +817,6 @@ def _AddHistogramOrExpandedVariants(
   token_assignments = GetTokenAssignments(tokens)
   summary_text = histogram_node['description']
 
-  summary_errors = set()
-
   # Each |token_assignment| contains one of the cross-product combinations and
   # corresponds to one new generated histogram.
   for token_assignment in token_assignments:
@@ -806,7 +843,16 @@ def _AddHistogramOrExpandedVariants(
         new_obsolete_reason = variant['obsolete']
 
     # Replace token in histogram name with variant name.
-    new_histogram_name = histogram_name.format(**token_name_pairings)
+    try:
+      new_histogram_name = ExpandTokenPlaceholders(
+        histogram_name, token_name_pairings
+      )
+    except (KeyError, ValueError) as e:
+      errors.AppendAndLog(
+        f'Could not format histogram name {histogram_name}: {e}. Please check '
+        'that all token placeholders are valid and balanced.'
+      )
+      return errors
     if new_histogram_name in new_histograms_dict:
       errors.AppendAndLog(
         f'Duplicate histogram name {new_histogram_name} generated. '
@@ -817,17 +863,17 @@ def _AddHistogramOrExpandedVariants(
 
     # Replace token in summary with variant summary.
     try:
-      new_summary_text = summary_text.format(**token_summary_pairings)
+      new_summary_text = ExpandTokenPlaceholders(
+        summary_text, token_summary_pairings
+      )
       new_histogram_node['description'] = new_summary_text
-    except KeyError:
-      if histogram_name not in summary_errors:
-        summary_errors.add(histogram_name)
-        errors.AppendAndLog(
-          'Could not format summary text when expanding histogram %s. Please '
-          "check that it's not using {Token} syntax for unknown tokens."
-          % (histogram_name)
-        )
-      continue
+    except (KeyError, ValueError) as e:
+      errors.AppendAndLog(
+        'Could not format summary text when expanding histogram '
+        f'{histogram_name}: {e}. Please check that all token placeholders are '
+        'valid and balanced (escape literal braces as {{ or }}).'
+      )
+      return errors
 
     if new_owners:
       new_histogram_node['owners'] = new_owners
