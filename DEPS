@@ -3647,7 +3647,7 @@ deps = {
 
   'src/chrome/browser/indigo/resources/internal': {
       'url': Var('chrome_git') + '/chrome/browser/indigo/resources/internal.git' + '@' +
-        '36a8f0df8c0eba79f88cc047cc5270a6e44809ea',
+        'c3fcc587a1d39600456c39e31bb16a32d8ffe69e',
       'condition': 'checkout_src_internal',
   },
 
