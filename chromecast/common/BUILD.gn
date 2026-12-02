@@ -35,6 +35,7 @@ test("cast_common_unittests") {
     ":cors_exempt_headers",
     "//base/test:run_all_unittests",
     "//base/test:test_support",
+    "//components/embedder_support",
     "//components/version_info",
     "//testing/gmock",
     "//testing/gtest",
@@ -81,6 +82,10 @@ cast_source_set("common") {
     "//ui/base",
     "//url",
   ]
+
+  if (is_android) {
+    deps += [ "//third_party/blink/public/common:headers" ]
+  }
 
   if (is_android || is_fuchsia) {
     deps += [ "//components/cdm/common" ]
