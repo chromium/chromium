@@ -58,6 +58,45 @@ namespace {
 using ::base::internal::RuntimeMutabilityResult;
 using ::testing::ElementsAre;
 
+#if defined(__clang__)
+// Compile-time guard rejecting `mutable` subobjects so Feature descriptors stay
+// in read-only memory (`.rdata` / RELRO / `__DATA_CONST`). C++ has no type
+// trait for `mutable`, so we trigger a Clang section-type conflict against a
+// pinned read-only section. Store runtime-mutable state behind `tagged_state`
+// instead.
+#if defined(_MSC_VER)
+#pragma section(".rdata$feature_ro_check", read)
+#define FEATURE_RO_CHECK_SECTION \
+  __attribute__((section(".rdata$feature_ro_check")))
+#elif defined(__ELF__)
+#define FEATURE_RO_CHECK_SECTION \
+  __attribute__((section(".data.rel.ro.cr_feature_ro_check")))
+#elif defined(__APPLE__)
+#define FEATURE_RO_CHECK_SECTION \
+  __attribute__((section("__DATA_CONST,__const")))
+#endif
+
+#if defined(FEATURE_RO_CHECK_SECTION)
+#if !defined(_MSC_VER)
+// Clang infers `FEATURE_RO_CHECK_SECTION` as read-only from this first symbol,
+// so any writable probe below fails with a section-type conflict. It holds a
+// self-pointer to match `Feature`'s pointer fields (RELRO / `__DATA_CONST`).
+[[maybe_unused]] FEATURE_RO_CHECK_SECTION constinit const void* const
+    kFeatureReadOnlyAnchor = &kFeatureReadOnlyAnchor;
+#endif
+[[maybe_unused]] FEATURE_RO_CHECK_SECTION constinit const Feature
+    kFeatureReadOnlyProbe{"", nullptr,
+                          internal::FeatureMacroHandshake::kSecret};
+[[maybe_unused]]
+FEATURE_RO_CHECK_SECTION constinit const FeatureWithCountryRestriction
+    kCountryFeatureReadOnlyProbe{"",
+                                 nullptr,
+                                 {},
+                                 internal::FeatureMacroHandshake::kSecret};
+#undef FEATURE_RO_CHECK_SECTION
+#endif
+#endif  // defined(__clang__)
+
 constexpr char kFeatureOnByDefaultName[] = "OnByDefault";
 BASE_FEATURE(kFeatureOnByDefault,
              kFeatureOnByDefaultName,

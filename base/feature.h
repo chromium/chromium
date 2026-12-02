@@ -7,6 +7,7 @@
 
 #include <cstdint>
 #include <string_view>
+#include <type_traits>
 
 #include "base/base_export.h"
 #include "base/containers/span.h"
@@ -340,6 +341,10 @@ struct BASE_EXPORT FeatureWithCountryRestriction : public Feature {
   // is also necessary to avoid errors due to non-trivial exit-time destructors.
   RAW_PTR_EXCLUSION const base::span<const std::string_view> countries;
 };
+
+// Feature descriptors must stay eligible for read-only static storage.
+static_assert(std::is_trivially_destructible_v<Feature>);
+static_assert(std::is_trivially_destructible_v<FeatureWithCountryRestriction>);
 
 }  // namespace base
 
