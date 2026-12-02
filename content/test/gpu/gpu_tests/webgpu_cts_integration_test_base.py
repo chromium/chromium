@@ -710,7 +710,7 @@ class WebGpuCtsIntegrationTestBase(gpu_integration_test.GpuIntegrationTest):
     # We access the expectations directly instead of using
     # self.GetExpectationsForTest since we need the raw results, but that method
     # only returns the parsed results and whether the test should be retried.
-    expectation = self._GetSlowTests().expectations_for(self._query)
+    expectation = self._GetSlowTests().expectations_for(self.shortName())
     return 'Slow' in expectation.raw_results
 
   @classmethod
