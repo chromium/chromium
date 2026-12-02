@@ -426,7 +426,6 @@ public class SiteSettingsCookiesTest {
     @Test
     @SmallTest
     @Feature({"Preferences"})
-    @DisabledTest(message = "https://crbug.com/40709705")
     public void testClearCookies() throws Exception {
         final String url =
                 mActivityTestRule.getTestServer().getURL("/chrome/test/data/android/cookie.html");
@@ -444,7 +443,10 @@ public class SiteSettingsCookiesTest {
 
         SiteSettingsTestHelper.resetSite(WebsiteAddress.create(url));
 
-        // Load the page again and ensure the cookie is gone.
+        // Load about:blank first so ChromeTabUtils.waitForTabPageLoaded cannot satisfy
+        // PageUrlCondition/PageLoadStoppedCondition against the already-loaded URL on a same-URL
+        // reload and evaluate getCookie() before the new document is ready.
+        mActivityTestRule.loadUrl("about:blank");
         mActivityTestRule.loadUrl(url);
         Assert.assertEquals("\"\"", mActivityTestRule.runJavaScriptCodeInCurrentTab("getCookie()"));
         // Verify DeleteBrowsingDataAction metric is recorded.
