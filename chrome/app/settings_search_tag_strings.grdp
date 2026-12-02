@@ -125,7 +125,7 @@
     camera, data, location, microphone, notifications, permissions, pop-ups
   </message>
   <message name="IDS_SETTINGS_TAG_SITE_SETTINGS_ALL_SITES" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'View permissions and data stored across sites') that users might type in the Settings search bar to find the subpage to inspect and clear cookies, storage, and permissions for individual websites. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
-    storage, quota, cache, localstorage, domain, cookies
+    storage, quota, cache, localstorage, domain, cookies, clear site data, see all site data and permissions
   </message>
   <message name="IDS_SETTINGS_TAG_SITE_SETTINGS_LOCATION" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'Location') that users might type in the Settings search bar to find the site setting that controls whether websites can ask to see your physical geographic location. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
     gps, geolocation, map, coordinates
@@ -147,6 +147,9 @@
   </message>
   <message name="IDS_SETTINGS_TAG_SITE_SETTINGS_JAVASCRIPT" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'JavaScript') that users might type in the Settings search bar to find the site setting to allow or block websites from running JavaScript code in the browser. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
     js, scripts, code, execution, noscript, developer
+  </message>
+  <message name="IDS_SETTINGS_TAG_SITE_SETTINGS_JAVASCRIPT_OPTIMIZER" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'Manage JavaScript optimization &amp; security') that users might type in the Settings search bar to find the site setting that controls whether websites can use V8 JavaScript optimizations that may increase security risk. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
+    v8, jit, exploit, protection, script, vulnerability, unfamiliar, compiler
   </message>
   <message name="IDS_SETTINGS_TAG_SITE_SETTINGS_IMAGES" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'Images') that users might type in the Settings search bar to find the site setting that controls whether websites are allowed to load and display images. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
     pictures, photos, graphics, media, load, display
