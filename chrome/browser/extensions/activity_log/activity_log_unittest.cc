@@ -1105,12 +1105,14 @@ class ScopedFeaturesMixin {
 class ActivityLogTelemetryContextTest : private ScopedFeaturesMixin,
                                         public ActivityLogTestWithoutSwitch {
  protected:
-  explicit ActivityLogTelemetryContextTest(bool milestone2_enabled = true)
+  explicit ActivityLogTelemetryContextTest(
+      bool isolated_mode_telemetry_enabled = true)
       : ScopedFeaturesMixin(
             {{extensions_features::kEnterpriseExtensionDOMActivityTelemetry,
               true},
-             {enterprise_isolated_mode::kEnterpriseIsolatedModeMilestone2,
-              milestone2_enabled}}) {}
+             {enterprise_isolated_mode::
+                  kEnterpriseIsolatedModeExtensionTelemetry,
+              isolated_mode_telemetry_enabled}}) {}
 
   ActivityLog* activity_log() { return ActivityLog::GetInstance(profile()); }
 
@@ -1170,8 +1172,9 @@ TEST_F(ActivityLogTelemetryContextTest,
 class ActivityLogIsolatedModeTelemetryTest
     : public ActivityLogTelemetryContextTest {
  protected:
-  explicit ActivityLogIsolatedModeTelemetryTest(bool milestone2_enabled = true)
-      : ActivityLogTelemetryContextTest(milestone2_enabled) {}
+  explicit ActivityLogIsolatedModeTelemetryTest(
+      bool isolated_mode_telemetry_enabled = true)
+      : ActivityLogTelemetryContextTest(isolated_mode_telemetry_enabled) {}
 
   void SetUp() override {
     ActivityLogTelemetryContextTest::SetUp();
@@ -1388,14 +1391,15 @@ TEST_F(ActivityLogIsolatedModeTelemetryTest,
               testing::IsEmpty());
 }
 
-class ActivityLogIsolatedModeWithoutMilestone2Test
+class ActivityLogIsolatedModeWithoutTelemetryTest
     : public ActivityLogIsolatedModeTelemetryTest {
  protected:
-  ActivityLogIsolatedModeWithoutMilestone2Test()
-      : ActivityLogIsolatedModeTelemetryTest(/*milestone2_enabled=*/false) {}
+  ActivityLogIsolatedModeWithoutTelemetryTest()
+      : ActivityLogIsolatedModeTelemetryTest(
+            /*isolated_mode_telemetry_enabled=*/false) {}
 };
 
-TEST_F(ActivityLogIsolatedModeWithoutMilestone2Test,
+TEST_F(ActivityLogIsolatedModeWithoutTelemetryTest,
        TelemetryRoutesIsolatedModeActionToRegularSubscribers) {
   std::vector<scoped_refptr<Action>> regular_actions;
   base::CallbackListSubscription regular_subscription =
@@ -1408,7 +1412,7 @@ TEST_F(ActivityLogIsolatedModeWithoutMilestone2Test,
   EXPECT_THAT(regular_actions, testing::ElementsAre(action));
 }
 
-TEST_F(ActivityLogIsolatedModeWithoutMilestone2Test,
+TEST_F(ActivityLogIsolatedModeWithoutTelemetryTest,
        TelemetryIsActiveForIsolatedModeContextWithRegularSubscriber) {
   std::vector<scoped_refptr<Action>> regular_actions;
   base::CallbackListSubscription regular_subscription =
@@ -1418,8 +1422,8 @@ TEST_F(ActivityLogIsolatedModeWithoutMilestone2Test,
       activity_log()->IsTelemetryLoggingActiveForContext(isolated_profile()));
 }
 
-TEST_F(ActivityLogIsolatedModeWithoutMilestone2Test,
-       TelemetryDoesNotNotifyIsolatedModeRenderersWithoutMilestone2) {
+TEST_F(ActivityLogIsolatedModeWithoutTelemetryTest,
+       TelemetryDoesNotNotifyIsolatedModeRenderers) {
   content::MockRenderProcessHost isolated_process(isolated_profile());
   isolated_process.Init();
   renderer_startup_helper()->OnRenderProcessHostCreated(&isolated_process);

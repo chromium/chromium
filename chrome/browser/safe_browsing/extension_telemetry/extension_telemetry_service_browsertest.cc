@@ -1430,18 +1430,18 @@ IN_PROC_BROWSER_TEST_F(ExtensionTelemetryServiceBrowserTest,
   EXPECT_TRUE(found_script_injection_signal);
 }
 
-// Enables Milestone 2 so that `GetForSignal()` checks the target's profile
-// type, but without Isolated Mode replacing Incognito.
+// Enables extension telemetry in Isolated Mode so that `GetForSignal()` checks
+// the target's profile type, but without Isolated Mode replacing Incognito.
 class ExtensionTelemetryServiceIncognitoBrowserTest
     : public ExtensionTelemetryServiceBrowserTest {
  public:
   ExtensionTelemetryServiceIncognitoBrowserTest() {
-    milestone2_feature_list_.InitAndEnableFeature(
-        enterprise_isolated_mode::kEnterpriseIsolatedModeMilestone2);
+    isolated_mode_feature_list_.InitAndEnableFeature(
+        enterprise_isolated_mode::kEnterpriseIsolatedModeExtensionTelemetry);
   }
 
  private:
-  base::test::ScopedFeatureList milestone2_feature_list_;
+  base::test::ScopedFeatureList isolated_mode_feature_list_;
 };
 
 IN_PROC_BROWSER_TEST_F(ExtensionTelemetryServiceIncognitoBrowserTest,
@@ -1499,7 +1499,7 @@ class ExtensionTelemetryServiceIsolatedModeBrowserTest
  public:
   ExtensionTelemetryServiceIsolatedModeBrowserTest() {
     isolated_mode_feature_list_.InitWithFeatureState(
-        enterprise_isolated_mode::kEnterpriseIsolatedModeMilestone2,
+        enterprise_isolated_mode::kEnterpriseIsolatedModeExtensionTelemetry,
         IsIsolatedModeTelemetryEnabled());
   }
 
@@ -1774,8 +1774,8 @@ IN_PROC_BROWSER_TEST_P(ExtensionTelemetryServiceIsolatedModeBrowserTest,
   ASSERT_TRUE(result_catcher.GetNextResult());
 
   if (!IsIsolatedModeTelemetryEnabled()) {
-    // With Milestone 2 off, Isolated Mode activity is handled like other
-    // Off-The-Record activity.
+    // With Isolated Mode telemetry off, Isolated Mode activity is handled like
+    // other Off-The-Record activity.
     ASSERT_TRUE(base::test::RunUntil([&] {
       return HasEnterpriseSignals(*telemetry_service(), extension_id);
     }));

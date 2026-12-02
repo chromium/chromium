@@ -15,10 +15,16 @@ BASE_DECLARE_FEATURE(kEnableEnterpriseIsolatedMode);
 // Enables Milestone 2 of Enterprise Isolated Mode.
 BASE_DECLARE_FEATURE(kEnterpriseIsolatedModeMilestone2);
 
+// Kill switch for extension telemetry reporting from Enterprise Isolated Mode
+// profiles. Enabled by default; it has no effect outside Isolated Mode.
+BASE_DECLARE_FEATURE(kEnterpriseIsolatedModeExtensionTelemetry);
+
 // Returns whether CAA is enabled in Isolated Mode.
 bool IsCaaEnabledInIsolatedMode();
 
-// Returns whether extension telemetry reporting is enabled in Isolated Mode.
+// Returns whether extension telemetry reporting is enabled in Isolated Mode,
+// i.e. whether Isolated Mode profiles collect and upload their own extension
+// telemetry. It follows `kEnterpriseIsolatedModeExtensionTelemetry`.
 bool IsExtensionTelemetryEnabledInIsolatedMode();
 
 namespace switches {
