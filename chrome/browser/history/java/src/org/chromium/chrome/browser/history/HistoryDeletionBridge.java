@@ -14,7 +14,6 @@ import org.chromium.base.ObserverList;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.lifetime.Destroyable;
 import org.chromium.build.annotations.NullMarked;
-import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileKeyedMap;
 
@@ -29,15 +28,13 @@ public class HistoryDeletionBridge implements Destroyable {
         void onURLsDeleted(HistoryDeletionInfo historyDeletionInfo);
     }
 
-    private static @Nullable ProfileKeyedMap<HistoryDeletionBridge> sProfileMap;
+    private static final ProfileKeyedMap<HistoryDeletionBridge> sProfileMap =
+            ProfileKeyedMap.createMapOfDestroyables();
 
     /** Return the deletion bridge associated with the given {@link Profile}. */
     public static HistoryDeletionBridge getForProfile(Profile profile) {
         ThreadUtils.assertOnUiThread();
         assert !profile.isOffTheRecord();
-        if (sProfileMap == null) {
-            sProfileMap = ProfileKeyedMap.createMapOfDestroyables();
-        }
         return sProfileMap.getForProfile(profile, HistoryDeletionBridge::new);
     }
 

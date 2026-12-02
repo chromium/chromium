@@ -21,15 +21,13 @@ class UnusedSitePermissionsBridge {
         void revokedPermissionsChanged();
     }
 
-    private static @Nullable ProfileKeyedMap<UnusedSitePermissionsBridge> sProfileMap;
+    private static final ProfileKeyedMap<UnusedSitePermissionsBridge> sProfileMap =
+            new ProfileKeyedMap<>(ProfileKeyedMap.noRequiredCleanupAction());
 
     private final Profile mProfile;
     private final ObserverList<Observer> mObservers = new ObserverList<>();
 
     static UnusedSitePermissionsBridge getForProfile(Profile profile) {
-        if (sProfileMap == null) {
-            sProfileMap = new ProfileKeyedMap<>(ProfileKeyedMap.noRequiredCleanupAction());
-        }
         return sProfileMap.getForProfile(profile, UnusedSitePermissionsBridge::new);
     }
 

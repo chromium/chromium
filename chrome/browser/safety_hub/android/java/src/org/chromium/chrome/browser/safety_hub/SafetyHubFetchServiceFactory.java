@@ -13,7 +13,9 @@ import org.chromium.chrome.browser.profiles.ProfileKeyedMap;
 /** Factory for creating {@link SafetyHubFetchService}. */
 @NullMarked
 public class SafetyHubFetchServiceFactory {
-    private static @Nullable ProfileKeyedMap<SafetyHubFetchService> sProfileMap;
+    private static final ProfileKeyedMap<SafetyHubFetchService> sProfileMap =
+            ProfileKeyedMap.createMapOfDestroyables(
+                    ProfileKeyedMap.ProfileSelection.REDIRECTED_TO_ORIGINAL);
     private static @Nullable SafetyHubFetchService sSafetyHubFetchServiceForTesting;
 
     /** Return the {@link SafetyHubFetchService} associated with the passed in {@link Profile}. */
@@ -22,11 +24,6 @@ public class SafetyHubFetchServiceFactory {
             return sSafetyHubFetchServiceForTesting;
         }
 
-        if (sProfileMap == null) {
-            sProfileMap =
-                    ProfileKeyedMap.createMapOfDestroyables(
-                            ProfileKeyedMap.ProfileSelection.REDIRECTED_TO_ORIGINAL);
-        }
         return sProfileMap.getForProfile(profile, SafetyHubFetchService::new);
     }
 

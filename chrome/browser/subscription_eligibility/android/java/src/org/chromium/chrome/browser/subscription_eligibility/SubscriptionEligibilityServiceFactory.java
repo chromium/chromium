@@ -13,20 +13,16 @@ import org.chromium.chrome.browser.profiles.ProfileKeyedMap;
 /** Factory for creating and returning SubscriptionEligibilityService instances per Profile. */
 @NullMarked
 public class SubscriptionEligibilityServiceFactory {
-    private static @Nullable ProfileKeyedMap<SubscriptionEligibilityService> sProfileMap;
+    private static final ProfileKeyedMap<SubscriptionEligibilityService> sProfileMap =
+            new ProfileKeyedMap<>(
+                    ProfileKeyedMap.ProfileSelection.REDIRECTED_TO_ORIGINAL,
+                    SubscriptionEligibilityService::destroy);
     private static @Nullable SubscriptionEligibilityService sServiceForTesting;
 
     /** Retrieves the SubscriptionEligibilityService for the given profile. */
     public static SubscriptionEligibilityService getForProfile(Profile profile) {
         if (sServiceForTesting != null) {
             return sServiceForTesting;
-        }
-
-        if (sProfileMap == null) {
-            sProfileMap =
-                    new ProfileKeyedMap<>(
-                            ProfileKeyedMap.ProfileSelection.REDIRECTED_TO_ORIGINAL,
-                            SubscriptionEligibilityService::destroy);
         }
 
         return sProfileMap.getForProfile(

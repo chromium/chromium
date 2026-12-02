@@ -48,11 +48,11 @@ import org.chromium.components.user_prefs.UserPrefs;
 @NullMarked
 public class UpdateMenuItemHelper {
     private static final String TAG = "UpdateMenuItemHelper";
+    private static final ProfileKeyedMap<UpdateMenuItemHelper> sProfileMap =
+            new ProfileKeyedMap<>(ProfileKeyedMap.noRequiredCleanupAction());
+    private static final Object sGetInstanceLock = new Object();
 
     private static @Nullable UpdateMenuItemHelper sInstanceForTesting;
-    private static @Nullable ProfileKeyedMap<UpdateMenuItemHelper> sProfileMap;
-
-    private static final Object sGetInstanceLock = new Object();
 
     private final Profile mProfile;
     private final ObserverList<Runnable> mObservers = new ObserverList<>();
@@ -85,9 +85,6 @@ public class UpdateMenuItemHelper {
     public static UpdateMenuItemHelper getInstance(Profile profile) {
         synchronized (UpdateMenuItemHelper.sGetInstanceLock) {
             if (sInstanceForTesting != null) return sInstanceForTesting;
-            if (sProfileMap == null) {
-                sProfileMap = new ProfileKeyedMap<>(ProfileKeyedMap.noRequiredCleanupAction());
-            }
             return sProfileMap.getForProfile(profile, UpdateMenuItemHelper::new);
         }
     }

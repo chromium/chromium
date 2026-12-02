@@ -41,7 +41,8 @@ public class HelpAndFeedbackLauncherImpl implements HelpAndFeedbackLauncher {
     protected static final String FALLBACK_SUPPORT_URL =
             "https://support.google.com/chrome/topic/6069782";
 
-    private static @Nullable ProfileKeyedMap<HelpAndFeedbackLauncher> sProfileToLauncherMap;
+    private static final ProfileKeyedMap<HelpAndFeedbackLauncher> sProfileToLauncherMap =
+            new ProfileKeyedMap<>(ProfileKeyedMap.noRequiredCleanupAction());
     private final HelpAndFeedbackLauncherDelegate mDelegate;
     private final Profile mProfile;
 
@@ -51,10 +52,6 @@ public class HelpAndFeedbackLauncherImpl implements HelpAndFeedbackLauncher {
     public static HelpAndFeedbackLauncher getForProfile(Profile profile) {
         ThreadUtils.assertOnUiThread();
 
-        if (sProfileToLauncherMap == null) {
-            sProfileToLauncherMap =
-                    new ProfileKeyedMap<>(ProfileKeyedMap.noRequiredCleanupAction());
-        }
         return sProfileToLauncherMap.getForProfile(profile, HelpAndFeedbackLauncherImpl::new);
     }
 

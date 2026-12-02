@@ -22,7 +22,8 @@ import org.chromium.components.browsing_data.content.BrowsingDataModel;
  */
 @NullMarked
 public final class BrowsingDataBridge {
-    private static @Nullable ProfileKeyedMap<BrowsingDataBridge> sProfileMap;
+    private static final ProfileKeyedMap<BrowsingDataBridge> sProfileMap =
+            new ProfileKeyedMap<>(ProfileKeyedMap.noRequiredCleanupAction());
 
     private final Profile mProfile;
 
@@ -75,9 +76,6 @@ public final class BrowsingDataBridge {
     /** Return the {@link BrowsingDataBridge} associated with the given {@link Profile}. */
     public static BrowsingDataBridge getForProfile(Profile profile) {
         ThreadUtils.assertOnUiThread();
-        if (sProfileMap == null) {
-            sProfileMap = new ProfileKeyedMap<>(ProfileKeyedMap.noRequiredCleanupAction());
-        }
         return sProfileMap.getForProfile(profile, BrowsingDataBridge::new);
     }
 

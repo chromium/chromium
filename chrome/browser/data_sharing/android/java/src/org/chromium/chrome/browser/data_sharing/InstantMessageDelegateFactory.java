@@ -21,7 +21,8 @@ import org.chromium.components.tab_group_sync.TabGroupSyncService;
 /** Creates/provides {@link InstantMessageDelegateImpl} by {@link Profile}. */
 @NullMarked
 public final class InstantMessageDelegateFactory {
-    private static @Nullable ProfileKeyedMap<InstantMessageDelegateImpl> sProfileMap;
+    private static final ProfileKeyedMap<InstantMessageDelegateImpl> sProfileMap =
+            new ProfileKeyedMap<>(ProfileKeyedMap.noRequiredCleanupAction());
     private static @Nullable InstantMessageDelegateImpl sInstantMessageDelegateImplForTesting;
 
     // No instantiation.
@@ -37,10 +38,6 @@ public final class InstantMessageDelegateFactory {
         ThreadUtils.assertOnUiThread();
         if (sInstantMessageDelegateImplForTesting != null) {
             return sInstantMessageDelegateImplForTesting;
-        }
-
-        if (sProfileMap == null) {
-            sProfileMap = new ProfileKeyedMap<>(ProfileKeyedMap.noRequiredCleanupAction());
         }
 
         return sProfileMap.getForProfile(profile, InstantMessageDelegateFactory::buildForProfile);

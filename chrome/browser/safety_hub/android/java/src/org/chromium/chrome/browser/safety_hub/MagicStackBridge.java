@@ -20,15 +20,13 @@ class MagicStackBridge {
         void activeModuleDismissed();
     }
 
-    private static @Nullable ProfileKeyedMap<MagicStackBridge> sProfileMap;
+    private static final ProfileKeyedMap<MagicStackBridge> sProfileMap =
+            new ProfileKeyedMap<>(ProfileKeyedMap.noRequiredCleanupAction());
 
     private final Profile mProfile;
     private final ObserverList<Observer> mObservers = new ObserverList<>();
 
     static MagicStackBridge getForProfile(Profile profile) {
-        if (sProfileMap == null) {
-            sProfileMap = new ProfileKeyedMap<>(ProfileKeyedMap.noRequiredCleanupAction());
-        }
         return sProfileMap.getForProfile(profile, MagicStackBridge::new);
     }
 

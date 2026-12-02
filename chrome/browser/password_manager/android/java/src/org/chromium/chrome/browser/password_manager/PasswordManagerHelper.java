@@ -87,7 +87,10 @@ public class PasswordManagerHelper {
     // the old activity from showing up before the new one is shown.
     private static final long LOADING_DIALOG_DISMISS_DELAY_MS = 300L;
 
-    private static @Nullable ProfileKeyedMap<PasswordManagerHelper> sProfileMap;
+    private static final ProfileKeyedMap<PasswordManagerHelper> sProfileMap =
+            new ProfileKeyedMap<>(
+                    ProfileKeyedMap.ProfileSelection.REDIRECTED_TO_ORIGINAL,
+                    ProfileKeyedMap.noRequiredCleanupAction());
 
     private final Profile mProfile;
 
@@ -102,12 +105,6 @@ public class PasswordManagerHelper {
      * Profile#getOriginalProfile()}.
      */
     public static PasswordManagerHelper getForProfile(Profile profile) {
-        if (sProfileMap == null) {
-            sProfileMap =
-                    new ProfileKeyedMap<>(
-                            ProfileKeyedMap.ProfileSelection.REDIRECTED_TO_ORIGINAL,
-                            ProfileKeyedMap.noRequiredCleanupAction());
-        }
         return sProfileMap.getForProfile(profile, PasswordManagerHelper::new);
     }
 

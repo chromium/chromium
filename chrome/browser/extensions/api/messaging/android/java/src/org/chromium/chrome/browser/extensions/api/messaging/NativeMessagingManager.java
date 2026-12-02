@@ -35,7 +35,9 @@ public class NativeMessagingManager implements Destroyable, NativeMessagingConne
     @JniType("::extensions::NativeMessagingManager")
     public interface NativeNativeMessagingManager extends JniTypeToken {}
 
-    private static @Nullable ProfileKeyedMap<NativeMessagingManager> sProfileMap;
+    private static final ProfileKeyedMap<NativeMessagingManager> sProfileMap =
+            ProfileKeyedMap.createMapOfDestroyables(
+                    ProfileKeyedMap.ProfileSelection.REDIRECTED_TO_ORIGINAL);
 
     private @Nullable JniUniquePtr<NativeNativeMessagingManager> mNativePtr;
     private final Map<String, NativeMessagingConnection> mConnections = new HashMap<>();
@@ -43,11 +45,6 @@ public class NativeMessagingManager implements Destroyable, NativeMessagingConne
     /** Return the {@link NativeMessagingManager} associated with the passed in {@link Profile}. */
     public static NativeMessagingManager getForProfile(Profile profile) {
         ThreadUtils.assertOnUiThread();
-        if (sProfileMap == null) {
-            sProfileMap =
-                    ProfileKeyedMap.createMapOfDestroyables(
-                            ProfileKeyedMap.ProfileSelection.REDIRECTED_TO_ORIGINAL);
-        }
         return sProfileMap.getForProfile(profile, NativeMessagingManager::new);
     }
 

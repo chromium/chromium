@@ -5,7 +5,6 @@
 package org.chromium.chrome.browser.accessibility.settings;
 
 import org.chromium.build.annotations.NullMarked;
-import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileKeyedMap;
 import org.chromium.components.browser_ui.accessibility.DeviceAccessibilitySettingsHandler;
@@ -14,7 +13,9 @@ import org.chromium.components.user_prefs.UserPrefs;
 /** Factory for creating {@link DeviceAccessibilitySettingsHandler}. */
 @NullMarked
 public class DeviceAccessibilitySettingsHandlerFactory {
-    private static @Nullable ProfileKeyedMap<DeviceAccessibilitySettingsHandler> sProfileMap;
+    private static final ProfileKeyedMap<DeviceAccessibilitySettingsHandler> sProfileMap =
+            ProfileKeyedMap.createMapOfDestroyables(
+                    ProfileKeyedMap.ProfileSelection.REDIRECTED_TO_ORIGINAL);
 
     private DeviceAccessibilitySettingsHandlerFactory() {}
 
@@ -23,11 +24,6 @@ public class DeviceAccessibilitySettingsHandlerFactory {
      * Profile}.
      */
     public static DeviceAccessibilitySettingsHandler getForProfile(Profile profile) {
-        if (sProfileMap == null) {
-            sProfileMap =
-                    ProfileKeyedMap.createMapOfDestroyables(
-                            ProfileKeyedMap.ProfileSelection.REDIRECTED_TO_ORIGINAL);
-        }
         return sProfileMap.getForProfile(
                 profile, p -> new DeviceAccessibilitySettingsHandler(UserPrefs.get(p)));
     }

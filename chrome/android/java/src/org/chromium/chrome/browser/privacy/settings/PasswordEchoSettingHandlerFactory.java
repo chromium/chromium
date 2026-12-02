@@ -5,24 +5,20 @@
 package org.chromium.chrome.browser.privacy.settings;
 
 import org.chromium.build.annotations.NullMarked;
-import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileKeyedMap;
 
 /** Factory for creating {@link PasswordEchoSettingHandler}. */
 @NullMarked
 public class PasswordEchoSettingHandlerFactory {
-    private static @Nullable ProfileKeyedMap<PasswordEchoSettingHandler> sProfileMap;
+    private static final ProfileKeyedMap<PasswordEchoSettingHandler> sProfileMap =
+            ProfileKeyedMap.createMapOfDestroyables(
+                    ProfileKeyedMap.ProfileSelection.REDIRECTED_TO_ORIGINAL);
 
     /**
      * Return the {@link PasswordEchoSettingHandler} associated with the passed in {@link Profile}.
      */
     public static PasswordEchoSettingHandler getForProfile(Profile profile) {
-        if (sProfileMap == null) {
-            sProfileMap =
-                    ProfileKeyedMap.createMapOfDestroyables(
-                            ProfileKeyedMap.ProfileSelection.REDIRECTED_TO_ORIGINAL);
-        }
         return sProfileMap.getForProfile(profile, PasswordEchoSettingHandler::new);
     }
 }

@@ -4,12 +4,9 @@
 
 package org.chromium.chrome.browser.merchant_viewer;
 
-import static org.chromium.build.NullUtil.assumeNonNull;
-
 import androidx.annotation.VisibleForTesting;
 
 import org.chromium.base.supplier.NonNullObservableSupplier;
-import org.chromium.build.annotations.MonotonicNonNull;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -19,15 +16,12 @@ import org.chromium.chrome.browser.profiles.ProfileKeyedMap;
 @NullMarked
 class MerchantTrustSignalsStorageFactory {
     @VisibleForTesting
-    protected static @MonotonicNonNull ProfileKeyedMap<MerchantTrustSignalsEventStorage>
-            sProfileToStorage;
+    protected static final ProfileKeyedMap<MerchantTrustSignalsEventStorage> sProfileToStorage =
+            ProfileKeyedMap.createMapOfDestroyables();
 
     private final NonNullObservableSupplier<Profile> mProfileSupplier;
 
     MerchantTrustSignalsStorageFactory(NonNullObservableSupplier<Profile> profileSupplier) {
-        if (sProfileToStorage == null) {
-            sProfileToStorage = ProfileKeyedMap.createMapOfDestroyables();
-        }
         mProfileSupplier = profileSupplier;
     }
 
@@ -36,7 +30,6 @@ class MerchantTrustSignalsStorageFactory {
      *     {@link Profile} supplier.
      */
     @Nullable MerchantTrustSignalsEventStorage getForLastUsedProfile() {
-        assumeNonNull(sProfileToStorage);
         Profile profile = mProfileSupplier.get();
         if (profile == null || profile.isOffTheRecord()) {
             return null;
@@ -50,6 +43,6 @@ class MerchantTrustSignalsStorageFactory {
      * context {@link Profile} supplier.
      */
     void destroy() {
-        assumeNonNull(sProfileToStorage).destroy();
+        sProfileToStorage.destroy();
     }
 }
