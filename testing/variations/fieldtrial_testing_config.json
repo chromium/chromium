@@ -21295,30 +21295,6 @@
             ]
         }
     ],
-    "VariationsRuntimeMutability": [
-        {
-            "platforms": [
-                "android",
-                "android_desktop",
-                "chromeos",
-                "ios",
-                "linux",
-                "mac",
-                "windows"
-            ],
-            "experiments": [
-                {
-                    "name": "EnabledWithRotate",
-                    "params": {
-                        "rotate_uma_log": "true"
-                    },
-                    "enable_features": [
-                        "VariationsRuntimeMutability"
-                    ]
-                }
-            ]
-        }
-    ],
     "VariationsStickyNoopTest": [
         {
             "platforms": [

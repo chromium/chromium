@@ -1743,9 +1743,6 @@ TEST_F(VariationsServiceTest,
        SimulateAndApplyRuntimeMutableChanges_CalledOnSeedStore) {
   VariationsService::EnableFetchForTesting();
 
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndEnableFeature(kVariationsRuntimeMutability);
-
   // A successful seed store should trigger a runtime mutation simulation.
   {
     TestVariationsService service(
@@ -4175,9 +4172,6 @@ TEST_F(VariationsServiceTest, ApplyRuntimeMutableChanges_RotatesUmaLog) {
 
   base::test::ScopedFeatureList scoped_feature_list;
   auto feature_list = std::make_unique<base::FeatureList>();
-  feature_list->InitFromCommandLine(
-      "VariationsRuntimeMutability:rotate_uma_log/true",
-      base::features::kFeatureParamWithCache.name);
   feature_list->EnableRuntimeMutability(
       kTestRuntimeFeatureA,
       /*pre_mutation_callback=*/
@@ -4276,21 +4270,28 @@ TEST_F(VariationsServiceTest, ApplyRuntimeMutableChanges_RotatesUmaLog) {
   }
 }
 
-// Verifies that when the rotate_uma_log param is false (the default),
+// Verifies that when the rotate_uma_log param is false,
 // RotateUmaLogForRuntimeMutability is not called when applying mutations, and
 // seed processing is not delayed even if ShouldDelayRuntimeMutability() returns
 // true.
-TEST_F(VariationsServiceTest,
-       ApplyRuntimeMutableChanges_RotateUmaLogDisabledByDefault) {
+TEST_F(VariationsServiceTest, ApplyRuntimeMutableChanges_RotateUmaLogDisabled) {
   TestVariationsService service(
       std::make_unique<web_resource::TestRequestAllowedNotifier>(
           &prefs_, network_tracker_),
       &prefs_, GetMetricsStateManager(), true);
   service.client()->set_should_delay_runtime_mutability(true);
 
+  // `kFeatureParamWithCache` must be disabled for the `rotate_uma_log`
+  // override to take effect: BASE_FEATURE_PARAM() caches the param value in a
+  // process-wide static on first Get(), so this test would otherwise read the
+  // default value cached by an earlier test in the same process.
+  // `ScopedFeatureList` does not disable the cache automatically when
+  // InitWithFeatureList() is used.
   base::test::ScopedFeatureList scoped_feature_list;
   auto feature_list = std::make_unique<base::FeatureList>();
-  feature_list->InitFromCommandLine("VariationsRuntimeMutability", "");
+  feature_list->InitFromCommandLine(
+      /*enable_features=*/"VariationsRuntimeMutability:rotate_uma_log/false",
+      /*disable_features=*/base::features::kFeatureParamWithCache.name);
   feature_list->EnableRuntimeMutability(
       kTestRuntimeFeatureA,
       /*pre_mutation_callback=*/base::DoNothing(),
@@ -4324,9 +4325,6 @@ TEST_F(VariationsServiceTest, ApplyRuntimeMutableChanges_RotateUmaLogFails) {
 
   base::test::ScopedFeatureList scoped_feature_list;
   auto feature_list = std::make_unique<base::FeatureList>();
-  feature_list->InitFromCommandLine(
-      "VariationsRuntimeMutability:rotate_uma_log/true",
-      base::features::kFeatureParamWithCache.name);
   feature_list->EnableRuntimeMutability(
       kTestRuntimeFeatureA,
       /*pre_mutation_callback=*/base::DoNothing(),
@@ -4362,9 +4360,6 @@ TEST_F(VariationsServiceTest,
 
   base::test::ScopedFeatureList scoped_feature_list;
   auto feature_list = std::make_unique<base::FeatureList>();
-  feature_list->InitFromCommandLine(
-      "VariationsRuntimeMutability:rotate_uma_log/true",
-      base::features::kFeatureParamWithCache.name);
   feature_list->EnableRuntimeMutability(
       kTestRuntimeFeatureA,
       /*pre_mutation_callback=*/
@@ -4451,9 +4446,6 @@ TEST_F(VariationsServiceTest,
 
   base::test::ScopedFeatureList scoped_feature_list;
   auto feature_list = std::make_unique<base::FeatureList>();
-  feature_list->InitFromCommandLine(
-      "VariationsRuntimeMutability:rotate_uma_log/true",
-      base::features::kFeatureParamWithCache.name);
   feature_list->EnableRuntimeMutability(
       kTestRuntimeFeatureA,
       /*pre_mutation_callback=*/base::DoNothing(),
@@ -4519,9 +4511,6 @@ TEST_F(VariationsServiceTest,
 
   base::test::ScopedFeatureList scoped_feature_list;
   auto feature_list = std::make_unique<base::FeatureList>();
-  feature_list->InitFromCommandLine(
-      "VariationsRuntimeMutability:rotate_uma_log/true",
-      base::features::kFeatureParamWithCache.name);
   auto record_post_mutation = base::BindLambdaForTesting(
       [&applied_features](std::reference_wrapper<const base::Feature> feature,
                           std::string_view study_name,
@@ -4597,9 +4586,6 @@ TEST_F(VariationsServiceTest,
 
   base::test::ScopedFeatureList scoped_feature_list;
   auto feature_list = std::make_unique<base::FeatureList>();
-  feature_list->InitFromCommandLine(
-      "VariationsRuntimeMutability:rotate_uma_log/true",
-      base::features::kFeatureParamWithCache.name);
   feature_list->EnableRuntimeMutability(
       kTestRuntimeFeatureA,
       /*pre_mutation_callback=*/base::DoNothing(),
