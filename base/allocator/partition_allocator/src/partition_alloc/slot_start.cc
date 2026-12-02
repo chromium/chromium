@@ -46,9 +46,8 @@ void SlotStart::Check(const PartitionRoot* root) const {
 #if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
   const PartitionRoot* actual_root =
       root ? root : PartitionRoot::FromSlotSpanMetadata(slot_span_metadata);
-  if (actual_root->IsMemoryTaggingEnabled() &&
-      slot_span_metadata->bucket->slot_size <=
-          internal::kMaxMemoryTaggingSize) {
+  if (actual_root->ShouldTagSlotsOfSize(
+          slot_span_metadata->bucket->slot_size)) {
 #if PA_BUILDFLAG(IS_ANDROID)
     if (PermissiveMte::IsEnabled()) {
       return;

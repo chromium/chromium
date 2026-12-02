@@ -914,14 +914,7 @@ PA_ALWAYS_INLINE void PartitionRoot::RetagSlotIfNeeded(
     UntaggedSlotStart slot_start,
     size_t slot_size) {
   void* slot_start_ptr = slot_start.Tag().ToObject();
-  // This branch is |likely| because HAS_MEMORY_TAGGING build flag is true for
-  // arm64 Android devices and only a small portion of them will have memory
-  // tagging enabled.
-  if (!IsMemoryTaggingEnabled()) [[likely]] {
-    return;
-  }
-
-  if (slot_size <= internal::kMaxMemoryTaggingSize) [[likely]] {
+  if (ShouldTagSlotsOfSize(slot_size)) [[unlikely]] {
     // Exclude the previous tag so that immediate use after free is detected
     // 100% of the time.
     uint8_t previous_tag = internal::ExtractTagFromPtr(slot_start_ptr);
@@ -1184,6 +1177,7 @@ bool PartitionRoot::TryRecommitSystemPagesForDataLocked(
   return TryRecommitSystemPagesForDataInternal<true>(
       address, length, accessibility_disposition, request_tagging);
 }
+
 // Returns the page configuration to use when mapping slot spans for a given
 // partition root. ReadWriteTagged is used on MTE-enabled systems for
 // PartitionRoots supporting it.

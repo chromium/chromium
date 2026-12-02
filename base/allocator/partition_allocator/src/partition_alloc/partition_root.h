@@ -604,8 +604,10 @@ class alignas(internal::kPartitionCachelineSize)
 #endif  // PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SUPPORT)
   PA_NOINLINE size_t GetSlotSizeForTesting(const void* object) const;
 
-  PA_ALWAYS_INLINE bool IsMemoryTaggingEnabled() const;
-  PA_ALWAYS_INLINE TagViolationReportingMode
+  [[nodiscard]] PA_ALWAYS_INLINE bool IsMemoryTaggingEnabled() const;
+  [[nodiscard]] PA_ALWAYS_INLINE bool ShouldTagSlotsOfSize(
+      size_t slot_size) const;
+  [[nodiscard]] PA_ALWAYS_INLINE TagViolationReportingMode
   memory_tagging_reporting_mode() const;
 
   // Frees memory from this partition, if possible, by decommitting pages or
@@ -1008,6 +1010,12 @@ PA_ALWAYS_INLINE bool PartitionRoot::IsMemoryTaggingEnabled() const {
 #else
   return false;
 #endif  // PA_BUILDFLAG(HAS_MEMORY_TAGGING)
+}
+
+PA_ALWAYS_INLINE bool PartitionRoot::ShouldTagSlotsOfSize(
+    size_t slot_size) const {
+  return IsMemoryTaggingEnabled() &&
+         slot_size <= internal::kMaxMemoryTaggingSize;
 }
 
 PA_ALWAYS_INLINE TagViolationReportingMode

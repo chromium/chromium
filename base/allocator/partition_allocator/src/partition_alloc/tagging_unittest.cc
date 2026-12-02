@@ -10,10 +10,12 @@
 #include "partition_alloc/build_config.h"
 #include "partition_alloc/buildflags.h"
 #include "partition_alloc/page_allocator.h"
+#include "partition_alloc/partition_address_space.h"
 #include "partition_alloc/partition_alloc_base/cpu.h"
 #include "partition_alloc/partition_alloc_config.h"
 #include "partition_alloc/partition_alloc_for_testing.h"
 #include "partition_alloc/partition_page.h"
+#include "partition_alloc/partition_root.h"
 #include "partition_alloc/reservation_offset_table.h"
 #include "partition_alloc/slot_address_and_size.h"
 #include "partition_alloc/slot_start.h"
@@ -38,7 +40,6 @@ TEST(PartitionAllocMemoryTaggingTest, TagMemoryRangeRandomlySafe) {
 }
 
 TEST(PartitionAllocMemoryTaggingTest, TagMemoryRangeIncrementSafe) {
-  base::CPU cpu;
   uintptr_t buffer =
       AllocPages(PageAllocationGranularity(), PageAllocationGranularity(),
                  PageAccessibilityConfiguration(
@@ -50,10 +51,33 @@ TEST(PartitionAllocMemoryTaggingTest, TagMemoryRangeIncrementSafe) {
   int* buffer0 = static_cast<int*>(bufferp);
   *buffer0 = 42;
   EXPECT_EQ(42, *buffer0);
-  if (cpu.has_mte()) {
+#if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
+  if (base::CPU::GetInstanceNoAllocation().has_mte()) {
     EXPECT_NE(bufferp, reinterpret_cast<void*>(buffer));
   }
+#endif
   FreePages(buffer, PageAllocationGranularity());
+}
+
+TEST(PartitionAllocMemoryTaggingTest, ShouldTagSlotsOfSizeChecks) {
+#if !PA_BUILDFLAG(MEMORY_TOOL_REPLACES_ALLOCATOR)
+  PartitionOptions opts;
+#if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
+  opts.memory_tagging = {.enabled = PartitionOptions::kEnabled};
+#endif
+  partition_alloc::PartitionAllocatorForTesting allocator(opts);
+  PartitionRoot* root = allocator.root();
+
+#if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
+  const bool expect_tagged = base::CPU::GetInstanceNoAllocation().has_mte();
+#else
+  const bool expect_tagged = false;
+#endif
+  EXPECT_EQ(root->IsMemoryTaggingEnabled(), expect_tagged);
+  EXPECT_EQ(root->ShouldTagSlotsOfSize(32), expect_tagged);
+  EXPECT_EQ(root->ShouldTagSlotsOfSize(kMaxMemoryTaggingSize), expect_tagged);
+  EXPECT_FALSE(root->ShouldTagSlotsOfSize(kMaxMemoryTaggingSize + 16));
+#endif  // !PA_BUILDFLAG(MEMORY_TOOL_REPLACES_ALLOCATOR)
 }
 
 #if PA_BUILDFLAG(PA_ARCH_CPU_64_BITS) && defined(GTEST_HAS_DEATH_TEST) && \
@@ -62,8 +86,7 @@ TEST(PartitionAllocMemoryTaggingTest, TagMemoryRangeIncrementSafe) {
 // on MTE hardware and DCHECK in no-op stubs.
 TEST(PartitionAllocMemoryTaggingDeathTest, TagMemoryRangeBadSz) {
 #if !PA_BUILDFLAG(DCHECKS_ARE_ON)
-  base::CPU cpu;
-  if (!cpu.has_mte()) {
+  if (!base::CPU::GetInstanceNoAllocation().has_mte()) {
     GTEST_SKIP();
   }
 #endif
@@ -80,8 +103,7 @@ TEST(PartitionAllocMemoryTaggingDeathTest, TagMemoryRangeBadSz) {
 
 TEST(PartitionAllocMemoryTaggingDeathTest, TagMemoryRangeRandomlyNoSz) {
 #if !PA_BUILDFLAG(DCHECKS_ARE_ON)
-  base::CPU cpu;
-  if (!cpu.has_mte()) {
+  if (!base::CPU::GetInstanceNoAllocation().has_mte()) {
     GTEST_SKIP();
   }
 #endif
@@ -97,8 +119,7 @@ TEST(PartitionAllocMemoryTaggingDeathTest, TagMemoryRangeRandomlyNoSz) {
 
 TEST(PartitionAllocMemoryTaggingDeathTest, TagMemoryRangeRandomlyBadAlign) {
 #if !PA_BUILDFLAG(DCHECKS_ARE_ON)
-  base::CPU cpu;
-  if (!cpu.has_mte()) {
+  if (!base::CPU::GetInstanceNoAllocation().has_mte()) {
     GTEST_SKIP();
   }
 #endif
@@ -115,8 +136,7 @@ TEST(PartitionAllocMemoryTaggingDeathTest, TagMemoryRangeRandomlyBadAlign) {
 
 TEST(PartitionAllocMemoryTaggingDeathTest, TagMemoryRangeIncrementBadSz) {
 #if !PA_BUILDFLAG(DCHECKS_ARE_ON)
-  base::CPU cpu;
-  if (!cpu.has_mte()) {
+  if (!base::CPU::GetInstanceNoAllocation().has_mte()) {
     GTEST_SKIP();
   }
 #endif
@@ -133,8 +153,7 @@ TEST(PartitionAllocMemoryTaggingDeathTest, TagMemoryRangeIncrementBadSz) {
 
 TEST(PartitionAllocMemoryTaggingDeathTest, TagMemoryRangeIncrementNoSz) {
 #if !PA_BUILDFLAG(DCHECKS_ARE_ON)
-  base::CPU cpu;
-  if (!cpu.has_mte()) {
+  if (!base::CPU::GetInstanceNoAllocation().has_mte()) {
     GTEST_SKIP();
   }
 #endif
@@ -150,8 +169,7 @@ TEST(PartitionAllocMemoryTaggingDeathTest, TagMemoryRangeIncrementNoSz) {
 
 TEST(PartitionAllocMemoryTaggingDeathTest, TagMemoryRangeIncrementBadAlign) {
 #if !PA_BUILDFLAG(DCHECKS_ARE_ON)
-  base::CPU cpu;
-  if (!cpu.has_mte()) {
+  if (!base::CPU::GetInstanceNoAllocation().has_mte()) {
     GTEST_SKIP();
   }
 #endif
@@ -172,10 +190,9 @@ TEST(PartitionAllocMemoryTaggingDeathTest, TagMemoryRangeIncrementBadAlign) {
 #if PA_BUILDFLAG(IS_ANDROID)
 TEST(PartitionAllocMemoryTaggingTest,
      ChangeMemoryTaggingModeForAllThreadsPerProcess) {
-  base::CPU cpu;
   // If the underlying platform does not support MTE, skip this test to avoid
   // hiding failures.
-  if (!cpu.has_mte()) {
+  if (!base::CPU::GetInstanceNoAllocation().has_mte()) {
     GTEST_SKIP();
   }
 
@@ -201,10 +218,9 @@ TEST(PartitionAllocMemoryTaggingTest,
 #endif  // PA_BUILDFLAG(IS_ANDROID)
 
 TEST(PartitionAllocMemoryTaggingTest, ChangeMemoryTaggingModeForCurrentThread) {
-  base::CPU cpu;
   // If the underlying platform does not support MTE, skip this test to avoid
   // hiding failures.
-  if (!cpu.has_mte()) {
+  if (!base::CPU::GetInstanceNoAllocation().has_mte()) {
     GTEST_SKIP();
   }
 

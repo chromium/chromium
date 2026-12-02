@@ -978,9 +978,8 @@ PartitionBucket::ProvisionMoreSlotsAndAllocOne(PartitionRoot* root,
             get_slots_per_span());
 
 #if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
-  const bool use_tagging =
-      root->IsMemoryTaggingEnabled() && slot_size <= kMaxMemoryTaggingSize;
-  if (use_tagging) [[likely]] {
+  const bool use_tagging = root->ShouldTagSlotsOfSize(slot_size);
+  if (use_tagging) [[unlikely]] {
     // Ensure the MTE-tag of the memory pointed by |return_slot| is unguessable.
     TagMemoryRangeRandomly(return_slot, slot_size);
   }

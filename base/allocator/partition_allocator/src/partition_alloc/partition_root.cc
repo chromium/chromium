@@ -24,6 +24,7 @@
 #include "partition_alloc/partition_alloc_base/compiler_specific.h"
 #include "partition_alloc/partition_alloc_base/component_export.h"
 #include "partition_alloc/partition_alloc_base/containers/span.h"
+#include "partition_alloc/partition_alloc_base/cpu.h"
 #include "partition_alloc/partition_alloc_base/thread_annotations.h"
 #include "partition_alloc/partition_alloc_check.h"
 #include "partition_alloc/partition_alloc_config.h"
@@ -1011,18 +1012,21 @@ void PartitionRoot::Init(PartitionOptions opts) {
         opts.scheduler_loop_quarantine_thread_local_config;
 
 #if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
-    settings_.memory_tagging_enabled_ =
-        opts.memory_tagging.enabled == PartitionOptions::kEnabled;
     // Memory tagging is not supported in the configurable pool because MTE
     // stores tagging information in the high bits of the pointer, it causes
     // issues with components like V8's ArrayBuffers which use custom pointer
     // representations. All custom representations encountered so far rely on an
     // "is in configurable pool?" check, so we use that as a proxy.
-    PA_CHECK(!settings_.memory_tagging_enabled_ ||
+    PA_CHECK(opts.memory_tagging.enabled != PartitionOptions::kEnabled ||
              settings_.pool_handle != internal::kConfigurablePoolHandle);
+    settings_.memory_tagging_enabled_ =
+        opts.memory_tagging.enabled == PartitionOptions::kEnabled &&
+        internal::base::CPU::GetInstanceNoAllocation().has_mte();
 
     settings_.memory_tagging_reporting_mode_ =
-        opts.memory_tagging.reporting_mode;
+        settings_.memory_tagging_enabled_
+            ? opts.memory_tagging.reporting_mode
+            : TagViolationReportingMode::kDisabled;
 #endif  // PA_BUILDFLAG(HAS_MEMORY_TAGGING)
 
 #if PA_BUILDFLAG(ENABLE_THREAD_ISOLATION)
