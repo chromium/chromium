@@ -4,19 +4,36 @@
 
 #include "third_party/blink/renderer/core/editing/substring_util.h"
 
+#import <Cocoa/Cocoa.h>
 #include <CoreFoundation/CoreFoundation.h>
 
+#include <optional>
+#include <string>
+
+#include "base/apple/bridging.h"
+#include "base/apple/scoped_cftyperef.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/platform/web_string.h"
+#include "third_party/blink/public/web/web_plugin.h"
+#include "third_party/blink/public/web/web_plugin_params.h"
 #include "third_party/blink/public/web/web_script_source.h"
+#include "third_party/blink/public/web/web_settings.h"
 #include "third_party/blink/public/web/web_view.h"
 #include "third_party/blink/renderer/core/editing/testing/editing_test_base.h"
 #include "third_party/blink/renderer/core/frame/frame_test_helpers.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/web_frame_widget_impl.h"
 #include "third_party/blink/renderer/core/frame/web_local_frame_impl.h"
+#include "third_party/blink/renderer/core/testing/fake_web_plugin.h"
+#include "third_party/blink/renderer/core/testing/scoped_fake_plugin_registry.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/url_test_helpers.h"
+#include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
+#include "ui/gfx/geometry/point.h"
+#include "ui/gfx/geometry/point_f.h"
+#include "ui/gfx/geometry/size.h"
+#include "ui/gfx/geometry/vector2d_f.h"
 
 namespace blink {
 
@@ -162,6 +179,73 @@ TEST_F(SubStringUtilTest, SubstringUtilIframe) {
   ASSERT_TRUE(result);
 
   EXPECT_EQ(y_before_change, baseline_point.y() - 100);
+}
+
+namespace {
+
+// A plugin that has the word "plugin" everywhere but in its left quarter.
+class WordPlugin : public FakeWebPlugin {
+ public:
+  explicit WordPlugin(const WebPluginParams& params) : FakeWebPlugin(params) {}
+
+  std::optional<WordAtPosition> GetWordAtPosition(
+      const gfx::PointF& position) override {
+    if (position.x() < 10) {
+      return std::nullopt;
+    }
+    WordAtPosition word;
+    word.text = WebString::FromUtf8("plugin");
+    word.font_name = WebString::FromUtf8("Helvetica");
+    word.font_size = 20;
+    word.baseline_origin = position + gfx::Vector2dF(-5, 3);
+    return word;
+  }
+};
+
+class WordPluginWebFrameClient : public frame_test_helpers::TestWebFrameClient {
+ public:
+  WebPlugin* CreatePlugin(const WebPluginParams& params) override {
+    return new WordPlugin(params);
+  }
+};
+
+}  // namespace
+
+TEST_F(SubStringUtilTest, AttributedWordAtPointInPlugin) {
+  ScopedFakePluginRegistry fake_plugins;
+  RegisterMockedHttpUrlLoad("plugin_container.html");
+  // Must outlive `web_view_helper`.
+  WordPluginWebFrameClient frame_client;
+  frame_test_helpers::WebViewHelper web_view_helper;
+  WebViewImpl* web_view = web_view_helper.InitializeAndLoad(
+      base_url_ + "plugin_container.html", &frame_client);
+  web_view->GetSettings()->SetPluginsEnabled(true);
+  web_view->MainFrameWidget()->Resize(gfx::Size(300, 300));
+  web_view->MainFrameWidget()->UpdateAllLifecyclePhases(
+      DocumentUpdateReason::kTest);
+  test::RunPendingTasks();
+  WebLocalFrameImpl* frame = web_view->MainFrameImpl();
+
+  // #translated-plugin covers (10, 10) to (50, 50).
+  gfx::Point baseline_point;
+  base::apple::ScopedCFTypeRef<CFAttributedStringRef> result =
+      SubstringUtil::AttributedWordAtPoint(frame->FrameWidgetImpl(),
+                                           gfx::Point(45, 30), baseline_point);
+  ASSERT_TRUE(result);
+  NSAttributedString* string = base::apple::CFToNSPtrCast(result.get());
+  EXPECT_EQ("plugin", String(string.string));
+  NSFont* font = [string attribute:NSFontAttributeName
+                           atIndex:0
+                    effectiveRange:nullptr];
+  ASSERT_TRUE(font);
+  EXPECT_EQ("Helvetica", String(font.fontName));
+  EXPECT_EQ(20, font.pointSize);
+  EXPECT_EQ(gfx::Point(40, 33), baseline_point);
+
+  // The plugin has no word here.
+  result = SubstringUtil::AttributedWordAtPoint(
+      frame->FrameWidgetImpl(), gfx::Point(15, 30), baseline_point);
+  EXPECT_FALSE(result);
 }
 
 }  // namespace blink

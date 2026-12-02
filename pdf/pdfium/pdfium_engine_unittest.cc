@@ -109,6 +109,7 @@ using ::testing::Optional;
 using ::testing::Pair;
 using ::testing::ResultOf;
 using ::testing::Return;
+using ::testing::SizeIs;
 using ::testing::StrictMock;
 
 constexpr char kSelectTextExpectedText[] =
@@ -1566,6 +1567,67 @@ TEST_P(PDFiumEngineSelectionTest, SelectTextWithDoubleClick) {
   constexpr gfx::PointF kPosition(100, 120);
   SimulateMultiClick(*engine, kPosition, 2);
   EXPECT_EQ("Goodbye", engine->GetSelectedText());
+}
+
+TEST_P(PDFiumEngineSelectionTest, GetWordAtPoint) {
+  PDFiumEngine* engine = CreateEngine(FILE_PATH_LITERAL("hello_world2.pdf"));
+  ASSERT_TRUE(engine);
+
+  // The same position as in SelectTextWithDoubleClick.
+  constexpr gfx::PointF kPosition(100, 120);
+  std::optional<PDFiumEngine::WordInfo> word =
+      engine->GetWordAtPoint(kPosition);
+  ASSERT_TRUE(word);
+  EXPECT_EQ(u"Goodbye", word->text);
+  EXPECT_EQ("Helvetica", word->font_name);
+  EXPECT_NEAR(21.3f, word->font_size, 0.1f);
+  EXPECT_EQ(gfx::PointF(32, 136), word->baseline_origin);
+
+  // Getting the word does not select it.
+  EXPECT_THAT(engine->GetSelectedText(), IsEmpty());
+
+  // The second character of the word gives the same result.
+  const std::vector<gfx::Rect> o_rects =
+      engine->GetScreenRectsForCaret({0, 16});
+  ASSERT_THAT(o_rects, SizeIs(1));
+  std::optional<PDFiumEngine::WordInfo> same_word =
+      engine->GetWordAtPoint(gfx::PointF(o_rects[0].CenterPoint()));
+  ASSERT_TRUE(same_word);
+  EXPECT_EQ(u"Goodbye", same_word->text);
+  EXPECT_EQ(word->baseline_origin, same_word->baseline_origin);
+
+  // A double click selects the same word.
+  SimulateMultiClick(*engine, kPosition, 2);
+  EXPECT_EQ(base::UTF16ToUTF8(word->text), engine->GetSelectedText());
+
+  // There is no word at punctuation, or where there is no text.
+  const std::vector<gfx::Rect> exclamation_mark_rects =
+      engine->GetScreenRectsForCaret({0, 12});
+  ASSERT_THAT(exclamation_mark_rects, SizeIs(1));
+  EXPECT_FALSE(engine->GetWordAtPoint(
+      gfx::PointF(exclamation_mark_rects[0].CenterPoint())));
+  EXPECT_FALSE(engine->GetWordAtPoint(gfx::PointF(100, 20)));
+}
+
+TEST_P(PDFiumEngineSelectionTest, GetWordAtPointZoomed) {
+  PDFiumEngine* engine = CreateEngine(FILE_PATH_LITERAL("hello_world2.pdf"));
+  ASSERT_TRUE(engine);
+
+  constexpr gfx::PointF kPosition(100, 120);
+  std::optional<PDFiumEngine::WordInfo> word =
+      engine->GetWordAtPoint(kPosition);
+  ASSERT_TRUE(word);
+
+  engine->ZoomUpdated(2.0);
+  std::optional<PDFiumEngine::WordInfo> zoomed_word =
+      engine->GetWordAtPoint(gfx::ScalePoint(kPosition, 2.0f));
+  ASSERT_TRUE(zoomed_word);
+  EXPECT_EQ(word->text, zoomed_word->text);
+  EXPECT_NEAR(word->font_size * 2, zoomed_word->font_size, 0.1f);
+  EXPECT_NEAR(word->baseline_origin.x() * 2, zoomed_word->baseline_origin.x(),
+              2.0f);
+  EXPECT_NEAR(word->baseline_origin.y() * 2, zoomed_word->baseline_origin.y(),
+              2.0f);
 }
 
 TEST_P(PDFiumEngineSelectionTest, SelectTextWithTripleClick) {

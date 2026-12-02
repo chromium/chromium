@@ -9,6 +9,7 @@
 #include <stdint.h>
 
 #include <algorithm>
+#include <cmath>
 #include <functional>
 #include <limits>
 #include <memory>
@@ -90,6 +91,7 @@
 #include "third_party/pdfium/public/fpdf_javascript.h"
 #include "third_party/pdfium/public/fpdf_ppo.h"
 #include "third_party/pdfium/public/fpdf_searchex.h"
+#include "third_party/pdfium/public/fpdf_text.h"
 #include "third_party/pdfium/public/fpdfview.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkColor.h"
@@ -2106,9 +2108,9 @@ void PDFiumEngine::OnSingleClick(int page_index, int char_index) {
   selection_.push_back(PDFiumRange(pages_[page_index].get(), char_index, 0));
 }
 
-void PDFiumEngine::OnMultipleClick(int click_count,
-                                   int page_index,
-                                   int char_index) {
+PDFiumRange PDFiumEngine::GetMultipleClickRange(int click_count,
+                                                int page_index,
+                                                int char_index) {
   CHECK_GE(click_count, 2);
   const bool is_double_click = click_count == 2;
 
@@ -2136,8 +2138,15 @@ void PDFiumEngine::OnMultipleClick(int click_count,
     }
   }
 
-  selection_.push_back(PDFiumRange(pages_[page_index].get(), start_index,
-                                   end_index - start_index));
+  return PDFiumRange(pages_[page_index].get(), start_index,
+                     end_index - start_index);
+}
+
+void PDFiumEngine::OnMultipleClick(int click_count,
+                                   int page_index,
+                                   int char_index) {
+  selection_.push_back(
+      GetMultipleClickRange(click_count, page_index, char_index));
 
   if (handling_long_press_) {
     client_->NotifyTouchSelectionOccurred();
@@ -3216,6 +3225,100 @@ std::string PDFiumEngine::GetLinkAtPosition(const gfx::PointF& point) {
   PointData point_data = GetPointData(point);
   return point_data.area == PDFiumPage::WEBLINK_AREA ? point_data.target.url
                                                      : std::string();
+}
+
+std::optional<PDFiumEngine::WordInfo> PDFiumEngine::GetWordAtPoint(
+    const gfx::PointF& point) {
+  const PointData point_data = GetPointData(point);
+  if (!IsSelectableArea(point_data.area) ||
+      !PageIndexInBounds(point_data.page_index) || point_data.char_index < 0) {
+    return std::nullopt;
+  }
+
+  PDFiumPage* page = pages_[point_data.page_index].get();
+  const int char_index = point_data.char_index;
+  const int char_count = page->GetCharCount();
+  if (char_index >= char_count) {
+    return std::nullopt;
+  }
+
+  // Use the word that a double click on the character selects, so that the two
+  // agree. Characters between words, such as spaces and punctuation, have no
+  // word.
+  if (IsWordBoundary(page->GetCharUnicode(char_index))) {
+    return std::nullopt;
+  }
+  const PDFiumRange range = GetMultipleClickRange(
+      /*click_count=*/2, point_data.page_index, char_index);
+  const int word_start = range.char_index();
+  CHECK_GT(range.char_count(), 0);
+
+  const gfx::Point visible_origin = GetVisibleRect().origin();
+  const PageOrientation orientation = GetCurrentOrientation();
+  const std::vector<gfx::Rect>& rects =
+      range.GetScreenRects(visible_origin, current_zoom_, orientation);
+  if (rects.empty() || rects[0].IsEmpty()) {
+    return std::nullopt;
+  }
+  const gfx::Rect& word_rect = rects[0];
+
+  WordInfo info;
+  info.text = range.GetText();
+  if (info.text.empty()) {
+    return std::nullopt;
+  }
+
+  // The rect is the font's ascent and descent around the word, so the baseline
+  // is somewhere above the rect's bottom. Use the first character's origin for
+  // it, unless the view is rotated, in which case the text doesn't run
+  // horizontally on screen anyway.
+  FPDF_TEXTPAGE text_page = page->GetTextPage();
+  info.baseline_origin = gfx::PointF(word_rect.bottom_left());
+  double origin_x;
+  double origin_y;
+  if (orientation == PageOrientation::kOriginal &&
+      FPDFText_GetCharOrigin(text_page, word_start, &origin_x, &origin_y)) {
+    const gfx::Rect origin =
+        page->PageToScreen(visible_origin, current_zoom_, origin_x, origin_y,
+                           origin_x, origin_y, orientation);
+    if (origin.y() > word_rect.y() && origin.y() <= word_rect.bottom()) {
+      info.baseline_origin.set_y(origin.y());
+    }
+  }
+
+  // The font size in points, scaled by the character's matrix, since many
+  // documents use a font of size 1 and scale it up with the text matrix. Then
+  // convert it from points to device pixels.
+  double font_size = FPDFText_GetFontSize(text_page, word_start);
+  FS_MATRIX matrix;
+  if (FPDFText_GetMatrix(text_page, word_start, &matrix)) {
+    font_size *= std::hypot(matrix.c, matrix.d);
+  }
+  font_size *=
+      (static_cast<double>(kPixelsPerInch) / kPointsPerInch) * current_zoom_;
+
+  // The size can still be off, for example for Type 3 fonts, which have their
+  // own glyph coordinate system. If it doesn't fit the word's rect, estimate it
+  // from the rect instead.
+  const int line_height = IsTransposedPageOrientation(orientation)
+                              ? word_rect.width()
+                              : word_rect.height();
+  if (!std::isfinite(font_size) || font_size < line_height / 2.0 ||
+      font_size > line_height * 2.0) {
+    font_size = line_height * 0.8;
+  }
+  info.font_size = static_cast<float>(font_size);
+
+  info.font_name = GetBaseFontName(
+      FPDFTextObj_GetFont(FPDFText_GetTextObject(text_page, word_start)));
+  // Embedded font subsets are named "ABCDEF+Name".
+  if (info.font_name.size() > 7 && info.font_name[6] == '+' &&
+      std::ranges::all_of(std::string_view(info.font_name).substr(0, 6),
+                          [](char c) { return base::IsAsciiUpper(c); })) {
+    info.font_name.erase(0, 7);
+  }
+
+  return info;
 }
 
 bool PDFiumEngine::HasPermission(DocumentPermission permission) const {

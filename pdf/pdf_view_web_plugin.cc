@@ -1022,6 +1022,29 @@ blink::WebURL PdfViewWebPlugin::LinkAtPosition(
   return GURL(link_under_cursor_);
 }
 
+std::optional<blink::WebPlugin::WordAtPosition>
+PdfViewWebPlugin::GetWordAtPosition(const gfx::PointF& position) {
+  // `engine_` works in device coordinates. This is the same conversion as for
+  // input events in HandleWebInputEvent().
+  const float viewport_to_device_scale = viewport_to_dip_scale_ * device_scale_;
+  const gfx::Vector2dF available_area_offset(available_area_.x(), 0);
+  const std::optional<PDFiumEngine::WordInfo> word = engine_->GetWordAtPoint(
+      gfx::ScalePoint(position, viewport_to_device_scale) -
+      available_area_offset);
+  if (!word) {
+    return std::nullopt;
+  }
+
+  return WordAtPosition{
+      .text = blink::WebString::FromUtf16(word->text),
+      .font_name = blink::WebString::FromUtf8(word->font_name),
+      .font_size = word->font_size / viewport_to_device_scale,
+      .baseline_origin =
+          gfx::ScalePoint(word->baseline_origin + available_area_offset,
+                          1.0f / viewport_to_device_scale),
+  };
+}
+
 bool PdfViewWebPlugin::StartFind(const blink::WebString& search_text,
                                  bool case_sensitive,
                                  int identifier) {

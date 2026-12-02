@@ -324,6 +324,8 @@ class PdfViewWebPlugin final : public PDFiumEngineClient,
   bool ExecuteEditCommand(const blink::WebString& name,
                           const blink::WebString& value) override;
   blink::WebURL LinkAtPosition(const gfx::Point& /*position*/) const override;
+  std::optional<WordAtPosition> GetWordAtPosition(
+      const gfx::PointF& position) override;
   bool StartFind(const blink::WebString& search_text,
                  bool case_sensitive,
                  int identifier) override;

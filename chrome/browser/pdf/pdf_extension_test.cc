@@ -150,6 +150,15 @@
 #include "chrome/browser/ui/views/location_bar/zoom_bubble_view.h"
 #endif
 
+#if BUILDFLAG(IS_MAC)
+#include "base/test/test_future.h"
+#include "content/public/test/content_browser_test_utils.h"  // nogncheck
+#include "ui/display/display_switches.h"
+#include "ui/gfx/geometry/dip_util.h"
+#include "ui/gfx/geometry/point_conversions.h"
+#include "ui/gfx/geometry/point_f.h"
+#endif
+
 namespace {
 
 using ::content::WebContents;
@@ -1556,6 +1565,103 @@ IN_PROC_BROWSER_TEST_F(PDFExtensionTest, SelectAllShortcut) {
 #endif
   EXPECT_EQ(base::UTF16ToUTF8(view->GetSelectedText()), kExpectedText);
 }
+
+#if BUILDFLAG(IS_MAC)
+// The dictionary lookup on macOS (a force click or a three-finger tap on a
+// word) asks the renderer for the word at a point. That has to work for the
+// text of a PDF too.
+IN_PROC_BROWSER_TEST_F(PDFExtensionTest, GetStringAtPoint) {
+  content::RenderFrameHost* extension_host = LoadPdfGetExtensionHost(
+      embedded_test_server()->GetURL("/pdf/text_large.pdf"));
+  ASSERT_TRUE(extension_host);
+  content::WaitForHitTestData(extension_host);
+
+  content::RenderFrameHost* plugin_frame =
+      pdf_frame_util::FindPdfChildFrame(extension_host);
+  ASSERT_TRUE(plugin_frame);
+  content::WaitForHitTestData(plugin_frame);
+  content::RenderWidgetHostView* plugin_view = plugin_frame->GetView();
+
+  // A point on the text, converted from the extension frame's coordinates to
+  // physical pixels in the plugin frame's widget.
+  const gfx::PointF point_in_root =
+      extension_host->GetView()->TransformPointToRootCoordSpaceF(
+          gfx::PointF(ConvertPageCoordToScreenCoord(extension_host, {12, 12})));
+  const gfx::PointF plugin_origin_in_root =
+      plugin_view->TransformPointToRootCoordSpaceF(gfx::PointF());
+  const gfx::Point point = gfx::ToRoundedPoint(gfx::ConvertPointToPixels(
+      point_in_root - plugin_origin_in_root.OffsetFromOrigin(),
+      plugin_view->GetDeviceScaleFactor()));
+
+  base::test::TestFuture<const std::string&, const gfx::Point&> future;
+  content::GetStringAtPointForRenderWidget(plugin_frame->GetRenderWidgetHost(),
+                                           point, future.GetCallback());
+  EXPECT_EQ("LargeText", future.Get<0>());
+
+  // The baseline starts at the left end of the word, which is left of and
+  // below the point.
+  const gfx::Point baseline_point = future.Get<1>();
+  EXPECT_LT(baseline_point.x(), point.x());
+  EXPECT_GT(baseline_point.y(), point.y());
+}
+
+namespace {
+
+class ShowDefinitionObserver
+    : public content::RenderWidgetHostViewCocoaObserver {
+ public:
+  using content::RenderWidgetHostViewCocoaObserver::
+      RenderWidgetHostViewCocoaObserver;
+
+  const std::string& WaitForWord() { return word_.Get(); }
+
+ private:
+  void OnShowDefinitionForAttributedString(
+      const std::string& for_word) override {
+    word_.SetValue(for_word);
+  }
+
+  base::test::TestFuture<std::string> word_;
+};
+
+}  // namespace
+
+class PDFExtensionHighDpiTest : public PDFExtensionTest {
+ public:
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    PDFExtensionTest::SetUpCommandLine(command_line);
+    command_line->AppendSwitchASCII(switches::kForceDeviceScaleFactor, "2");
+  }
+};
+
+// Like GetStringAtPoint, but starts where the lookup gesture does: at the
+// tab's view, which has to find the plugin frame's widget and the point in it
+// first. The device scale factor matters for that.
+IN_PROC_BROWSER_TEST_F(PDFExtensionHighDpiTest, LookUpDictionaryAtPoint) {
+  // The text of test.pdf is "this is some text" and below it "some more text",
+  // in a small font near the top left of the page.
+  content::RenderFrameHost* extension_host =
+      LoadPdfGetExtensionHost(embedded_test_server()->GetURL("/pdf/test.pdf"));
+  ASSERT_TRUE(extension_host);
+  content::WaitForHitTestData(extension_host);
+  content::RenderFrameHost* plugin_frame =
+      pdf_frame_util::FindPdfChildFrame(extension_host);
+  ASSERT_TRUE(plugin_frame);
+  content::WaitForHitTestData(plugin_frame);
+
+  // A point on the "o" of "more". It is the only "more" in the document, and
+  // it is small, so a point that is off by the plugin frame's offset in the
+  // tab, or by the device scale factor, is not on it.
+  const gfx::PointF point_in_root =
+      extension_host->GetView()->TransformPointToRootCoordSpaceF(gfx::PointF(
+          ConvertPageCoordToScreenCoord(extension_host, {164, 125})));
+
+  ShowDefinitionObserver observer(GetActiveWebContents());
+  content::AskForLookUpDictionaryAtPoint(
+      GetActiveWebContents()->GetRenderWidgetHostView(), point_in_root);
+  EXPECT_EQ("more", observer.WaitForWord());
+}
+#endif  // BUILDFLAG(IS_MAC)
 
 // Test that even if a different tab is selected when a navigation occurs,
 // the correct tab still gets navigated (see crbug.com/40497269).

@@ -2757,9 +2757,9 @@ void RenderWidgetHostViewMac::OnGotStringForDictionaryOverlay(
     ui::mojom::AttributedStringPtr attributed_string,
     const gfx::Point& baseline_point_in_layout_space) {
   if (!attributed_string || attributed_string->string.empty()) {
-    // The PDF plugin does not support getting the attributed string at point.
-    // Until it does, use NSPerformService(), which opens Dictionary.app.
-    // TODO(shuchen): Support GetStringAtPoint() & GetStringFromRange() for PDF.
+    // The PDF plugin does not support getting the attributed string for a
+    // range. Until it does, use NSPerformService(), which opens Dictionary.app.
+    // TODO(shuchen): Support GetStringFromRange() for PDF.
     // https://crbug.com/152438
     // This often just opens a blank dictionary, not the definition of |string|.
     // https://crbug.com/830047

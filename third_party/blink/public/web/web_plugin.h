@@ -47,10 +47,10 @@
 #include "third_party/blink/public/platform/web_url.h"
 #include "third_party/blink/public/web/web_drag_status.h"
 #include "third_party/blink/public/web/web_input_method_controller.h"
+#include "ui/gfx/geometry/point_f.h"
 #include "v8/include/v8.h"
 
 namespace gfx {
-class PointF;
 class Range;
 class Rect;
 }  // namespace gfx
@@ -72,6 +72,20 @@ struct WebURLError;
 
 class WebPlugin {
  public:
+  // A word in the plugin's content and where it is drawn. See
+  // GetWordAtPosition().
+  struct WordAtPosition {
+    WebString text;
+
+    // The name of the font the word is drawn in. Can be empty, and need not
+    // name a font that is available.
+    WebString font_name;
+    float font_size = 0;
+
+    // The left end of the word's baseline.
+    gfx::PointF baseline_origin;
+  };
+
   // Initializes the plugin using |container| to communicate with the renderer
   // code. |container| must own this plugin. |container| must not be nullptr.
   //
@@ -250,6 +264,13 @@ class WebPlugin {
   // Otherwise an empty url is returned.
   virtual WebURL LinkAtPosition(const gfx::Point& position) const {
     return WebURL();
+  }
+  // If the plugin shows text at `position`, returns the word there. `position`
+  // and the returned geometry are in the coordinate space of the input events
+  // the plugin gets. Used for the macOS dictionary lookup.
+  virtual std::optional<WordAtPosition> GetWordAtPosition(
+      const gfx::PointF& position) {
+    return std::nullopt;
   }
 
   // Find interface.

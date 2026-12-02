@@ -255,6 +255,10 @@ if (!is_android) {
         "//ui/accessibility:test_support",
       ]
 
+      if (is_mac) {
+        deps += [ "//content/test:browsertest_support" ]
+      }
+
       if (enable_printing) {
         sources += [ "pdf_extension_printing_test.cc" ]
         deps += [
