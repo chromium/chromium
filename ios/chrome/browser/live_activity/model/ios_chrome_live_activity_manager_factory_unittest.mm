@@ -7,11 +7,15 @@
 #import <memory>
 #import <utility>
 
+#import "base/strings/sys_string_conversions.h"
 #import "base/test/scoped_feature_list.h"
+#import "ios/chrome/browser/live_activity/model/ios_chrome_live_activity_manager.h"
+#import "ios/chrome/browser/live_activity/model/live_activity_swift.h"
 #import "ios/chrome/browser/live_activity/public/features.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/gtest/include/gtest/gtest.h"
+#import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 
 namespace {
@@ -69,8 +73,11 @@ TEST_F(IOSChromeLiveActivityManagerFactoryTest,
   EXPECT_NE(
       IOSChromeLiveActivityManagerFactory::GetForProfileIfExists(*profile),
       nullptr);
-  EXPECT_NE(IOSChromeLiveActivityManagerFactory::GetForProfile(*profile),
-            nullptr);
+  IOSChromeLiveActivityManager* manager =
+      IOSChromeLiveActivityManagerFactory::GetForProfile(*profile);
+  ASSERT_NE(manager, nullptr);
+  EXPECT_NSEQ(manager->GetLiveActivityHandler().profileName,
+              base::SysUTF8ToNSString(profile->GetProfileName()));
 
   TestProfileIOS* otr_profile =
       profile->CreateOffTheRecordProfileWithTestingFactories(

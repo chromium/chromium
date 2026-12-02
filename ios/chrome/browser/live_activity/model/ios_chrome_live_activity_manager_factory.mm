@@ -9,6 +9,7 @@
 #import "base/functional/bind.h"
 #import "ios/chrome/browser/live_activity/model/ios_chrome_live_activity_manager.h"
 #import "ios/chrome/browser/live_activity/public/features.h"
+#import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 
 namespace {
 
@@ -18,7 +19,8 @@ std::unique_ptr<KeyedService> BuildServiceInstance(ProfileIOS& profile) {
   if (!IsIOSLiveActivityManagerEnabled()) {
     return nullptr;
   }
-  return std::make_unique<IOSChromeLiveActivityManager>();
+  return std::make_unique<IOSChromeLiveActivityManager>(
+      profile.GetProfileName());
 }
 
 }  // namespace

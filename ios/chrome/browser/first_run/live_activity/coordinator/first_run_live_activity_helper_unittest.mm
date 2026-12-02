@@ -65,13 +65,14 @@ class FirstRunLiveActivityHelperTest : public PlatformTest {
   void SetUp() override {
     PlatformTest::SetUp();
     local_state_.registry()->RegisterBooleanPref(prefs::kEulaAccepted, false);
-    live_activity_manager_.emplace();
+    live_activity_manager_.emplace("TestProfile");
     live_activity_service_.emplace(&*live_activity_manager_);
   }
 
   void TearDown() override {
     live_activity_service_->Shutdown();
     live_activity_service_.reset();
+    live_activity_manager_->Shutdown();
     live_activity_manager_.reset();
     PlatformTest::TearDown();
   }

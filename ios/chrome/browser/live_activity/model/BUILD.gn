@@ -20,11 +20,18 @@ source_set("model") {
     "ios_chrome_live_activity_manager.mm",
     "ios_chrome_live_activity_manager_factory.h",
     "ios_chrome_live_activity_manager_factory.mm",
+    "live_activity_observer_bridge.h",
+    "live_activity_observer_bridge.mm",
+  ]
+  public_deps = [
+    ":live_activity_swift",
+    "//ios/chrome/browser/live_activity/public",
   ]
   deps = [
     "//base",
     "//components/keyed_service/core",
     "//ios/chrome/browser/live_activity/public:features",
+    "//ios/chrome/browser/shared/model/profile",
     "//ios/chrome/browser/shared/model/profile:profile_keyed_service_factory",
   ]
 }
@@ -33,16 +40,19 @@ source_set("unit_tests") {
   testonly = true
   sources = [
     "ios_chrome_live_activity_manager_factory_unittest.mm",
+    "ios_chrome_live_activity_manager_unittest.mm",
     "live_activity_handler_unittest.mm",
   ]
   deps = [
     ":live_activity_swift",
     ":model",
+    "//base",
     "//base/test:test_support",
     "//ios/chrome/browser/live_activity/public",
     "//ios/chrome/browser/live_activity/public:features",
     "//ios/chrome/browser/shared/model/profile/test",
     "//ios/web/public/test",
+    "//testing/gmock",
     "//testing/gtest",
     "//third_party/ocmock",
   ]
