@@ -12437,6 +12437,7 @@ from previous Chrome versions.
   <int value="-772735473" label="CrossDeviceTaskHandoff:enabled"/>
   <int value="-772679248" label="MojoVideoEncodeAccelerator:enabled"/>
   <int value="-772608284" label="MyFilesVolume:enabled"/>
+  <int value="-772467285" label="GlicActorFileUploadTool:enabled"/>
   <int value="-772040705" label="ChromeWhatsNewInMainMenuNewBadge:disabled"/>
   <int value="-771709651" label="AndroidDesktopWebPrefsLargeDisplays:enabled"/>
   <int value="-771643789" label="SecurePaymentConfirmationFallback:enabled"/>
@@ -20743,6 +20744,7 @@ from previous Chrome versions.
   <int value="1673776797"
       label="ThrottleDisplayNoneAndVisibilityHiddenCrossOriginIframes:disabled"/>
   <int value="1673943701" label="UseSCContentSharingPicker:disabled"/>
+  <int value="1674676996" label="GlicActorFileUploadTool:disabled"/>
   <int value="1674774651" label="AiSubscriptionAvatarRingFollowup:disabled"/>
   <int value="1674803174"
       label="AddEduAccountFromAccountSettingsForSupervisedUsers:disabled"/>

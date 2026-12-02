@@ -5708,6 +5708,14 @@
     "expiry_milestone": 165
   },
   {
+    "name": "glic-actor-file-upload-tool",
+    "owners": [
+      "yuhengh@google.com",
+      "//chrome/browser/actor/OWNERS"
+    ],
+    "expiry_milestone": 170
+  },
+  {
     "name": "glic-actor-incremental-typing",
     "owners": [
       "yuhengh@google.com",

@@ -1850,6 +1850,11 @@ inline constexpr char kGlicActorEnableScriptToolsName[] =
     "Glic actor script tools";
 inline constexpr char kGlicActorEnableScriptToolsDescription[] =
     "Enables script tools for the Glic actor.";
+inline constexpr char kGlicActorFileUploadToolName[] =
+    "Glic actor file upload tool";
+inline constexpr char kGlicActorFileUploadToolDescription[] =
+    "Enables the file upload tool for the Glic actor, allowing it to fulfill "
+    "file chooser requests using files downloaded from model-provided URLs.";
 inline constexpr char kGlicActorIncrementalTypingName[] =
     "Glic actor incremental typing";
 inline constexpr char kGlicActorIncrementalTypingDescription[] =

@@ -10578,6 +10578,11 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kGlicActorIncrementalTypingDescription,
      kOsDesktop | kOsAndroid,
      FEATURE_VALUE_TYPE(features::kGlicActorIncrementalTyping)},
+    {"glic-actor-file-upload-tool",
+     flag_descriptions::kGlicActorFileUploadToolName,
+     flag_descriptions::kGlicActorFileUploadToolDescription,
+     kOsDesktop | kOsAndroid,
+     FEATURE_VALUE_TYPE(actor::kGlicActorFileUploadTool)},
 #if BUILDFLAG(IS_ANDROID)
     {"actor-live-notification", flag_descriptions::kActorLiveNotificationName,
      flag_descriptions::kActorLiveNotificationDescription, kOsAndroid,
