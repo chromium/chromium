@@ -210,8 +210,16 @@ IN_PROC_BROWSER_TEST_P(SpokenFeedbackBrailleTest, TranslateAndPanWebContent) {
   sm()->Replay();
 }
 
+// TODO(crbug.com/592519401): Re-enable on MSan once repeated Liblouis Wasm
+// table compilations no longer time out under MSan.
+#if defined(MEMORY_SANITIZER)
+#define MAYBE_SwitchTablesAndHandleEdgeCases \
+  DISABLED_SwitchTablesAndHandleEdgeCases
+#else
+#define MAYBE_SwitchTablesAndHandleEdgeCases SwitchTablesAndHandleEdgeCases
+#endif
 IN_PROC_BROWSER_TEST_P(SpokenFeedbackBrailleTest,
-                       SwitchTablesAndHandleEdgeCases) {
+                       MAYBE_SwitchTablesAndHandleEdgeCases) {
   EnableChromeVoxAndBraille();
 
   sm()->Call([this]() {
@@ -240,8 +248,17 @@ IN_PROC_BROWSER_TEST_P(SpokenFeedbackBrailleTest,
   sm()->Replay();
 }
 
+// TODO(crbug.com/592519401): Re-enable on MSan once `waitForImeText()` no
+// longer times out and throws on circular JSON under MSan.
+#if defined(MEMORY_SANITIZER)
+#define MAYBE_EditableTextAndBrailleInputBackTranslation \
+  DISABLED_EditableTextAndBrailleInputBackTranslation
+#else
+#define MAYBE_EditableTextAndBrailleInputBackTranslation \
+  EditableTextAndBrailleInputBackTranslation
+#endif
 IN_PROC_BROWSER_TEST_P(SpokenFeedbackBrailleTest,
-                       EditableTextAndBrailleInputBackTranslation) {
+                       MAYBE_EditableTextAndBrailleInputBackTranslation) {
   EnableChromeVoxAndBraille();
 
   sm()->Call([this]() {
