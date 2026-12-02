@@ -552,6 +552,217 @@ suite('TabPickerTest', () => {
     assertEquals(app.$.shareTabsTrigger, app.shadowRoot.activeElement);
   });
 
+  test(
+      'Scrolls tab menu container on keyboard navigation without scrolling ' +
+          'host',
+      async () => {
+        const initialHostScrollTop = 200;
+        const manyTabs = Array.from(
+            {length: 20},
+            (_, i) => createTabInfo(
+                i + 1, `Tab ${i + 1}`, `https://example.com/${i + 1}`,
+                i === 0));
+        testProxy.setRecentTabs(manyTabs);
+
+        // Place `app` inside a scrollable host container shorter than the
+        // 344px flyout dialog. `transform: translate(0)` makes the host
+        // container the containing block for the fixed-positioned unbounded
+        // dialog so `scrollIntoView()` without `container: 'nearest'` bubbles
+        // to and scrolls `hostContainer` when navigating to items past its
+        // bottom edge.
+        const hostContainer = document.createElement('div');
+        hostContainer.style.height = '200px';
+        hostContainer.style.overflowY = 'auto';
+        hostContainer.style.transform = 'translate(0)';
+        const hostContent = document.createElement('div');
+        hostContent.style.height = '2000px';
+        hostContent.style.paddingTop = `${initialHostScrollTop}px`;
+        testProxy.resetResolver('getRecentTabs');
+        hostContent.appendChild(app);
+        hostContainer.appendChild(hostContent);
+        document.body.appendChild(hostContainer);
+        await testProxy.whenCalled('getRecentTabs');
+        await microtasksFinished();
+        hostContainer.scrollTop = initialHostScrollTop;
+
+        function assertItemVisibleInDialog(
+            dialog: HTMLDialogElement, item: HTMLElement) {
+          const dialogRect = dialog.getBoundingClientRect();
+          const itemRect = item.getBoundingClientRect();
+          assertTrue(
+              itemRect.top >= dialogRect.top - 1,
+              `Expected item top (${itemRect.top}) >= dialog top (${
+                  dialogRect.top})`);
+          assertTrue(
+              itemRect.bottom <= dialogRect.bottom + 1,
+              `Expected item bottom (${itemRect.bottom}) <= dialog bottom (${
+                  dialogRect.bottom})`);
+        }
+
+        try {
+          app.$.shareTabsTrigger.focus();
+          app.$.shareTabsTrigger.dispatchEvent(
+              new KeyboardEvent('keydown', {key: 'Enter', bubbles: true}));
+          await microtasksFinished();
+          assertTrue(app.$.tabMenu.open);
+
+          const dialog = app.$.tabMenu.getDialog();
+          const items = app.$.tabMenu.querySelectorAll<HTMLButtonElement>(
+              'button.dropdown-item');
+          assertEquals(20, items.length);
+          assertTrue(dialog.scrollHeight > dialog.clientHeight);
+          assertTrue(
+              dialog.getBoundingClientRect().bottom >
+                  hostContainer.getBoundingClientRect().bottom,
+              'Expected menu dialog to extend past bottom of host container');
+          assertEquals(0, dialog.scrollTop);
+          assertEquals(items[0], app.shadowRoot.activeElement);
+          assertEquals(initialHostScrollTop, hostContainer.scrollTop);
+
+          // ArrowDown through all items scrolls the menu dialog so each
+          // focused item is visible while keeping host scroll position fixed.
+          for (let i = 1; i < items.length; ++i) {
+            items[i - 1]!.dispatchEvent(new KeyboardEvent(
+                'keydown', {key: 'ArrowDown', bubbles: true}));
+            assertEquals(items[i], app.shadowRoot.activeElement);
+            assertItemVisibleInDialog(dialog, items[i]!);
+            assertEquals(initialHostScrollTop, hostContainer.scrollTop);
+          }
+          assertTrue(dialog.scrollTop > 0);
+          assertTrue(
+              Math.abs(
+                  dialog.scrollTop -
+                  (dialog.scrollHeight - dialog.clientHeight)) <= 1);
+
+          // Wrapping from the last item back to the first via Tab scrolls the
+          // menu back to the top.
+          items[items.length - 1]!.dispatchEvent(
+              new KeyboardEvent('keydown', {key: 'Tab', bubbles: true}));
+          assertEquals(items[0], app.shadowRoot.activeElement);
+          assertEquals(0, dialog.scrollTop);
+          assertItemVisibleInDialog(dialog, items[0]!);
+          assertEquals(initialHostScrollTop, hostContainer.scrollTop);
+
+          // Tab forward past the fold scrolls down to keep items visible.
+          for (let i = 1; i <= 15; ++i) {
+            items[i - 1]!.dispatchEvent(
+                new KeyboardEvent('keydown', {key: 'Tab', bubbles: true}));
+            assertEquals(items[i], app.shadowRoot.activeElement);
+            assertItemVisibleInDialog(dialog, items[i]!);
+            assertEquals(initialHostScrollTop, hostContainer.scrollTop);
+          }
+          assertTrue(dialog.scrollTop > 0);
+
+          // Shift+Tab backward scrolls back up to the first item.
+          for (let i = 14; i >= 0; --i) {
+            items[i + 1]!.dispatchEvent(new KeyboardEvent(
+                'keydown', {key: 'Tab', shiftKey: true, bubbles: true}));
+            assertEquals(items[i], app.shadowRoot.activeElement);
+            assertItemVisibleInDialog(dialog, items[i]!);
+            assertEquals(initialHostScrollTop, hostContainer.scrollTop);
+          }
+          assertEquals(0, dialog.scrollTop);
+
+          // ArrowUp from the first item wraps to the last item and scrolls it
+          // into view.
+          items[0]!.dispatchEvent(
+              new KeyboardEvent('keydown', {key: 'ArrowUp', bubbles: true}));
+          assertEquals(items[items.length - 1], app.shadowRoot.activeElement);
+          assertTrue(dialog.scrollTop > 0);
+          assertItemVisibleInDialog(dialog, items[items.length - 1]!);
+          assertEquals(initialHostScrollTop, hostContainer.scrollTop);
+
+          // ArrowUp all the way back to the first item keeps every item visible
+          // and returns scrollTop to 0.
+          for (let i = items.length - 2; i >= 0; --i) {
+            items[i + 1]!.dispatchEvent(
+                new KeyboardEvent('keydown', {key: 'ArrowUp', bubbles: true}));
+            assertEquals(items[i], app.shadowRoot.activeElement);
+            assertItemVisibleInDialog(dialog, items[i]!);
+            assertEquals(initialHostScrollTop, hostContainer.scrollTop);
+          }
+          assertEquals(0, dialog.scrollTop);
+        } finally {
+          if (app.$.tabMenu.open) {
+            app.$.tabMenu.close();
+          }
+          hostContainer.remove();
+        }
+      });
+
+  test(
+      'Resets tab menu scroll to top when focusing first item under Smart ' +
+          'Tab Sharing header',
+      async () => {
+        const manyTabs = Array.from(
+            {length: 20},
+            (_, i) => createTabInfo(
+                i + 1, `Tab ${i + 1}`, `https://example.com/${i + 1}`,
+                i === 0));
+        testProxy.setRecentTabs(manyTabs);
+
+        extensionBrowserProxy.callbackRouterRemote.onTabContextUpdated(
+            [], [], {active: false, visible: true});
+        await extensionBrowserProxy.callbackRouterRemote.$.flushForTesting();
+        await microtasksFinished();
+        assertTrue(app.smartTabSharingVisible);
+
+        try {
+          app.$.shareTabsTrigger.focus();
+          app.$.shareTabsTrigger.dispatchEvent(
+              new KeyboardEvent('keydown', {key: 'Enter', bubbles: true}));
+          await microtasksFinished();
+          assertTrue(app.$.tabMenu.open);
+
+          const dialog = app.$.tabMenu.getDialog();
+          const autoHeader = app.$.tabMenu.querySelector<HTMLElement>(
+              '#automaticallyAddTabsHeader');
+          const items = app.$.tabMenu.querySelectorAll<HTMLButtonElement>(
+              'button.dropdown-item');
+          assert(autoHeader);
+          assertEquals('smartTabSharingItemFlyout', items[0]!.id);
+          assertEquals(manyTabs.length + 1, items.length);
+          assertTrue(dialog.scrollHeight > dialog.clientHeight);
+          assertEquals(items[0], app.shadowRoot.activeElement);
+          assertEquals(0, dialog.scrollTop);
+
+          // Wrap to the last item so the dialog scrolls to the bottom.
+          items[0]!.dispatchEvent(
+              new KeyboardEvent('keydown', {key: 'ArrowUp', bubbles: true}));
+          assertEquals(items[items.length - 1], app.shadowRoot.activeElement);
+          assertTrue(dialog.scrollTop > 0);
+
+          // Wrapping back to `#smartTabSharingItemFlyout` resets `scrollTop`
+          // to 0 so `#automaticallyAddTabsHeader` is completely visible.
+          items[items.length - 1]!.dispatchEvent(
+              new KeyboardEvent('keydown', {key: 'ArrowDown', bubbles: true}));
+          assertEquals(items[0], app.shadowRoot.activeElement);
+          assertEquals(0, dialog.scrollTop);
+          assertTrue(
+              autoHeader.getBoundingClientRect().top >=
+              dialog.getBoundingClientRect().top - 1);
+
+          // Scrolling back up step-by-step to `#smartTabSharingItemFlyout`
+          // also resets `scrollTop` to 0.
+          items[0]!.dispatchEvent(
+              new KeyboardEvent('keydown', {key: 'ArrowUp', bubbles: true}));
+          assertTrue(dialog.scrollTop > 0);
+          for (let i = items.length - 2; i >= 0; --i) {
+            items[i + 1]!.dispatchEvent(
+                new KeyboardEvent('keydown', {key: 'ArrowUp', bubbles: true}));
+          }
+          assertEquals(items[0], app.shadowRoot.activeElement);
+          assertEquals(0, dialog.scrollTop);
+          assertTrue(
+              autoHeader.getBoundingClientRect().top >=
+              dialog.getBoundingClientRect().top - 1);
+        } finally {
+          if (app.$.tabMenu.open) {
+            app.$.tabMenu.close();
+          }
+        }
+      });
+
   test('Selects tabs and updates trigger text and fires event', async () => {
     app.$.shareTabsTrigger.click();
     await microtasksFinished();
