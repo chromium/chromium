@@ -4,10 +4,15 @@
 
 #include "components/variations/seed_reader_writer.h"
 
+#include <stdint.h>
+
 #include <memory>
+#include <optional>
 #include <utility>
+#include <vector>
 
 #include "base/base64.h"
+#include "base/containers/span.h"
 #include "base/files/file.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
@@ -361,15 +366,14 @@ std::string DecodeLocalStateSeedData(std::string_view stored_seed_data) {
       stored_seed_data.empty()) {
     return std::string(stored_seed_data);
   }
-  std::string decoded_data;
+  std::optional<std::vector<uint8_t>> decoded_data =
+      base::Base64Decode(stored_seed_data);
   std::string uncompressed_data;
-  bool decoded_successfully =
-      base::Base64Decode(stored_seed_data, &decoded_data);
   // If the seed is empty, compression::GzipUncompress() will return false.
   // However, we still want to write an empty seed to the file.
-  if (decoded_successfully &&
-      (decoded_data.empty() ||
-       compression::GzipUncompress(decoded_data, &uncompressed_data))) {
+  if (decoded_data.has_value() &&
+      (decoded_data.value().empty() ||
+       compression::GzipUncompress(decoded_data.value(), &uncompressed_data))) {
     return uncompressed_data;
   }
   return "";
@@ -726,11 +730,13 @@ void SeedReaderWriter::StoreBase64EncodedSeedAndSignatureForTesting(
     std::string base64_signature) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   EnsureSeedFileReadSync();
-  std::string decoded_seed_data;
-  CHECK(base::Base64Decode(base64_compressed_data, &decoded_seed_data))
+  std::optional<std::vector<uint8_t>> decoded_seed_data =
+      base::Base64Decode(base64_compressed_data);
+  CHECK(decoded_seed_data.has_value())
       << "Failed to decode base64 compressed data";
   std::string uncompressed_seed_data;
-  CHECK(compression::GzipUncompress(decoded_seed_data, &uncompressed_seed_data))
+  CHECK(compression::GzipUncompress(decoded_seed_data.value(),
+                                    &uncompressed_seed_data))
       << "Failed to uncompress seed data";
   StoreValidatedSeedInfo(
       ValidatedSeedInfo{.seed_data = std::move(uncompressed_seed_data),
@@ -1345,19 +1351,20 @@ LoadSeedResult SeedReaderWriter::ProcessStoredSeedData(
     return LoadSeedResult::kSuccess;
   }
 
-  std::string_view compressed_data;
-  std::string decoded_data;
+  base::span<const uint8_t> compressed_data;
+  std::optional<std::vector<uint8_t>> decoded_data;
   switch (storage_format) {
     case SeedStorageFormat::kCompressed:
-      compressed_data = stored_seed_data;
+      compressed_data = base::as_byte_span(stored_seed_data);
       break;
     // Because clients not using a seed file get seed data from local state
     // instead, they need to decode the base64-encoded seed data first.
     case SeedStorageFormat::kCompressedAndBase64Encoded:
-      if (!base::Base64Decode(stored_seed_data, &decoded_data)) {
+      decoded_data = base::Base64Decode(stored_seed_data);
+      if (!decoded_data.has_value()) {
         return LoadSeedResult::kCorruptBase64;
       }
-      compressed_data = decoded_data;
+      compressed_data = decoded_data.value();
       break;
     case SeedStorageFormat::kRaw:
       break;

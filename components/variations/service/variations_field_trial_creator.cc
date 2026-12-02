@@ -30,6 +30,7 @@
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
+#include "base/strings/string_view_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/system/sys_info.h"
 #include "base/trace_event/trace_event.h"
@@ -858,19 +859,23 @@ void VariationsFieldTrialCreator::LoadSeedFromJsonFile(
   local_state()->SetInteger(prefs::kVariationsFailedToFetchSeedStreak, 0);
 
   // Override Local State seed prefs.
-  std::string decoded_seed;
-  if (!base::Base64Decode(seed_data->GetString(), &decoded_seed)) {
+  std::optional<std::vector<uint8_t>> decoded_seed =
+      base::Base64Decode(seed_data->GetString());
+  if (!decoded_seed.has_value()) {
     client_->ExitWithMessage(
         base::StrCat({"Failed to decode seed data in contents of \"",
                       json_seed_path.AsUTF8Unsafe(), "\""}));
+    return;
   }
-  seed_store_->StoreSeedData(/*done_callback=*/base::DoNothing(), decoded_seed,
-                             seed_signature->GetString(), /*country_code=*/"",
-                             /*geo_level1=*/"",
-                             /*seed_date=*/base::Time(),
-                             /*is_delta_compressed=*/false,
-                             /*is_gzip_compressed=*/true,
-                             /*require_synchronous=*/true);
+  seed_store_->StoreSeedData(
+      /*done_callback=*/base::DoNothing(),
+      std::string(base::as_string_view(decoded_seed.value())),
+      seed_signature->GetString(), /*country_code=*/"",
+      /*geo_level1=*/"",
+      /*seed_date=*/base::Time(),
+      /*is_delta_compressed=*/false,
+      /*is_gzip_compressed=*/true,
+      /*require_synchronous=*/true);
 }
 
 VariationsSeedStore* VariationsFieldTrialCreator::GetSeedStore() {

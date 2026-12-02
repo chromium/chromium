@@ -4,11 +4,15 @@
 
 #include "chrome/browser/first_run/first_run.h"
 
+#include <stdint.h>
+
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <string>
 #include <tuple>
 #include <utility>
+#include <vector>
 
 #include "base/base64.h"
 #include "base/command_line.h"
@@ -19,6 +23,7 @@
 #include "base/no_destructor.h"
 #include "base/path_service.h"
 #include "base/run_loop.h"
+#include "base/strings/string_view_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
@@ -442,14 +447,18 @@ std::unique_ptr<variations::SeedResponse> ExtractVariationsSeedFromInitialPrefs(
   std::string variations_seed_signature =
       initial_prefs.GetVariationsSeedSignature();
 
-  std::string seed_data;
-  if (compressed_variations_seed.empty() ||
-      !base::Base64Decode(compressed_variations_seed, &seed_data)) {
+  if (compressed_variations_seed.empty()) {
+    return nullptr;
+  }
+
+  std::optional<std::vector<uint8_t>> seed_data =
+      base::Base64Decode(compressed_variations_seed);
+  if (!seed_data.has_value()) {
     return nullptr;
   }
 
   auto seed = std::make_unique<variations::SeedResponse>();
-  seed->data = std::move(seed_data);
+  seed->data = std::string(base::as_string_view(seed_data.value()));
   seed->signature = std::move(variations_seed_signature);
   // Set the variation seed date to the current system time. If the user's
   // clock is incorrect, this may cause some field trial expiry checks to

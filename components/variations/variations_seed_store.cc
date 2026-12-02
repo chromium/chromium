@@ -10,12 +10,14 @@
 #include <optional>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "base/base64.h"
 #include "base/build_time.h"
 #include "base/byte_size.h"
 #include "base/check_op.h"
 #include "base/command_line.h"
+#include "base/containers/span.h"
 #include "base/debug/dump_without_crashing.h"
 #include "base/functional/callback_helpers.h"
 #include "base/logging.h"
@@ -566,11 +568,12 @@ VerifySignatureResult VerifyHybridSeedSignature(
           ? *g_pinned_hybrid_key_overrides[key_index]
           : kPinnedHybridKeys[key_index];
 
-  std::string raw_signature;
-  if (!base::Base64Decode(base64_signature, &raw_signature)) {
+  std::optional<std::vector<uint8_t>> raw_signature =
+      base::Base64Decode(base64_signature);
+  if (!raw_signature.has_value()) {
     return VerifySignatureResult::kDecodeFailed;
   }
-  if (raw_signature.size() <= MLDSA44_SIGNATURE_BYTES) {
+  if (raw_signature.value().size() <= MLDSA44_SIGNATURE_BYTES) {
     return VerifySignatureResult::kInvalidSeedSignature;
   }
 
@@ -583,7 +586,7 @@ VerifySignatureResult VerifyHybridSeedSignature(
        std::string_view("\0", 1), base::as_string_view(seed_hash)});
   const base::span<const uint8_t> m_prime_bytes = base::as_byte_span(m_prime);
 
-  auto [mldsa_sig, ecdsa_sig] = base::as_byte_span(raw_signature)
+  auto [mldsa_sig, ecdsa_sig] = base::as_byte_span(raw_signature.value())
                                     .split_at(size_t{MLDSA44_SIGNATURE_BYTES});
 
   // 1. Verify DER-encoded ECDSA P-256 SHA-256 signature over M' first so
@@ -662,8 +665,9 @@ VerifySignatureResult VerifySeedSignature(
     return VerifySignatureResult::kLegacyKeyDistrusted;
   }
 
-  std::string signature;
-  if (!base::Base64Decode(base64_seed_signature, &signature)) {
+  std::optional<std::vector<uint8_t>> signature =
+      base::Base64Decode(base64_seed_signature);
+  if (!signature.has_value()) {
     return VerifySignatureResult::kDecodeFailed;
   }
 
@@ -675,7 +679,7 @@ VerifySignatureResult VerifySeedSignature(
 
   if (!crypto::sign::Verify(crypto::sign::SignatureKind::ECDSA_SHA256,
                             *public_key, base::as_byte_span(seed_bytes),
-                            base::as_byte_span(signature))) {
+                            signature.value())) {
     return VerifySignatureResult::kInvalidSeedSignature;
   }
 

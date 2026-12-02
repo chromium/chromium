@@ -4,6 +4,12 @@
 
 #include "components/variations/net/variations_command_line.h"
 
+#include <stdint.h>
+
+#include <optional>
+#include <string_view>
+#include <vector>
+
 #include "base/base64.h"
 #include "base/base_switches.h"
 #include "base/command_line.h"
@@ -17,6 +23,7 @@
 #include "base/strings/strcat.h"
 #include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
+#include "base/strings/string_view_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/values.h"
@@ -84,16 +91,16 @@ void MaybeUnpackVariationsStateFile() {
          " defined in --", variations::switches::kVariationsStateFile}));
   }
   base::TrimString(file_content, base::kWhitespaceASCII, &file_content);
-  std::string serialized_json;
-  success = base::Base64Decode(file_content, &serialized_json);
-  if (!success) {
+  std::optional<std::vector<uint8_t>> serialized_json =
+      base::Base64Decode(file_content);
+  if (!serialized_json.has_value()) {
     ExitWithMessage(base::StrCat(
         {"Base64 decode failed from file: ", variations_path.AsUTF8Unsafe(),
          " defined in --", variations::switches::kVariationsStateFile}));
   }
 
-  auto optional_variations =
-      variations::VariationsCommandLine::ReadFromString(serialized_json);
+  auto optional_variations = variations::VariationsCommandLine::ReadFromString(
+      base::as_string_view(serialized_json.value()));
   if (!optional_variations.has_value()) {
     ExitWithMessage(
         base::StrCat({"File content may not be in json format: ",
@@ -237,7 +244,7 @@ std::optional<VariationsCommandLine> VariationsCommandLine::ReadFromFile(
 }
 
 std::optional<VariationsCommandLine> VariationsCommandLine::ReadFromString(
-    const std::string& serialized_json) {
+    std::string_view serialized_json) {
   JSONStringValueDeserializer deserializer(serialized_json);
   std::unique_ptr<base::Value> value = deserializer.Deserialize(
       /*error_code=*/nullptr, /*error_message=*/nullptr);

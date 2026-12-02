@@ -7,6 +7,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "build/build_config.h"
 #include "build/buildflag.h"
@@ -86,7 +87,7 @@ struct VariationsCommandLine {
   // Loads the feature state as serialized by `WriteToString`.
   // Returns nullopt if loading failed for some reason.
   static std::optional<VariationsCommandLine> ReadFromString(
-      const std::string& serialized_json);
+      std::string_view serialized_json);
 
   // Serializes the state to `file_path`. The serialized state can be loaded
   // back in with `ReadFromFile`. Returns false if saving failed for some
