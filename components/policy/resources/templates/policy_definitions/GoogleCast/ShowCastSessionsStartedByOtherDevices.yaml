@@ -4,7 +4,9 @@ default_for_enterprise_users: false
 desc: |-
   When this policy is enabled, media playback controls UI is available for <ph name="PRODUCT_NAME">Google Cast</ph> sessions started by other devices on the local network.
 
-        When this policy is unset for enterprise users or is disabled, media playback controls UI is unavailable for <ph name="PRODUCT_NAME">Google Cast</ph> sessions started by other devices on the local network.
+        When this policy is disabled, media playback controls UI is unavailable for <ph name="PRODUCT_NAME">Google Cast</ph> sessions started by other devices on the local network.
+
+        When this policy is unset, media playback controls UI is available by default for <ph name="PRODUCT_NAME">Google Cast</ph> sessions started by other devices on the local network, except for enterprise users on <ph name="PRODUCT_OS_NAME">$2<ex>Google ChromeOS</ex></ph>, where it is disabled by default.
 
         If the policy <ph name="ENABLE_MEDIA_ROUTER_POLICY_NAME">EnableMediaRouter</ph> is disabled, then this policy's value has no effect, as the entire <ph name="PRODUCT_NAME">Google Cast</ph> functionality is disabled.
 example_value: false
