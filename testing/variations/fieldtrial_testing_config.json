@@ -13198,7 +13198,7 @@
             ]
         }
     ],
-    "LongScreenshotsNoMemoryCheck": [
+    "LongScreenshotsLenientMemoryCheck": [
         {
             "platforms": [
                 "android",
@@ -13206,9 +13206,17 @@
             ],
             "experiments": [
                 {
-                    "name": "Enabled",
+                    "name": "NoMemoryCheck_NumViewports",
+                    "params": {
+                        "num_viewports_critical_memory": "5",
+                        "num_viewports_moderate_memory": "7"
+                    },
                     "enable_features": [
-                        "LongScreenshotsNoMemoryCheck"
+                        "LongScreenshotsNoMemoryCheck",
+                        "LongScreenshotsNumViewports"
+                    ],
+                    "disable_features": [
+                        "LongScreenshotsLenientMemoryCheck"
                     ]
                 }
             ]
