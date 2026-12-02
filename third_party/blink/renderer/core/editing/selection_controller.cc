@@ -1097,11 +1097,18 @@ void SelectionController::SetCaretAtHitTestResult(
       CreateVisiblePosition(
           PositionWithAffinityOfHitTestResult(hit_test_result))
           .ToPositionWithAffinity();
+  Node* const fallback_node =
+      RuntimeEnabledFeatures::SelectionSkipPseudoElementEnabled()
+          ? hit_test_result.InnerNode()
+          : inner_node;
   const PositionInFlatTreeWithAffinity visible_pos =
       visible_hit_pos.IsNull()
-          ? CreateVisiblePosition(
-                PositionInFlatTree::FirstPositionInOrBeforeNode(*inner_node))
-                .ToPositionWithAffinity()
+          ? (fallback_node
+                 ? CreateVisiblePosition(
+                       PositionInFlatTree::FirstPositionInOrBeforeNode(
+                           *fallback_node))
+                       .ToPositionWithAffinity()
+                 : PositionInFlatTreeWithAffinity())
           : visible_hit_pos;
 
   if (visible_pos.IsNull()) {

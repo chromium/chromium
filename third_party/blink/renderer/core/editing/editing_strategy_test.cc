@@ -5,6 +5,7 @@
 #include "third_party/blink/renderer/core/editing/editing_strategy.h"
 
 #include "third_party/blink/renderer/core/dom/document.h"
+#include "third_party/blink/renderer/core/dom/pseudo_element.h"
 #include "third_party/blink/renderer/core/editing/testing/editing_test_base.h"
 
 namespace blink {
@@ -47,6 +48,37 @@ TEST_F(EditingStrategyTest, CaretMaxOffsetWithFirstLetter) {
   EXPECT_EQ(1, EditingStrategy::CaretMaxOffset(*a->firstChild()));
   EXPECT_EQ(4, EditingStrategy::CaretMaxOffset(*b->firstChild()));
   EXPECT_EQ(3, EditingStrategy::CaretMaxOffset(*c->firstChild()));
+}
+
+// Regression test for crbug.com/591919003.
+TEST_F(EditingStrategyTest, RootUserSelectAllForPseudoElement) {
+  SetBodyContent(
+      "<style>"
+      "#pseudo-only::before { content: 'x'; user-select: all; }"
+      "#inherited { user-select: all; }"
+      "#inherited::before { content: 'x'; }"
+      "</style>"
+      "<div id='pseudo-only'>text</div>"
+      "<div id='inherited'>text</div>");
+  UpdateAllLifecyclePhasesForTest();
+
+  Element* pseudo_only = GetElementById("pseudo-only");
+  PseudoElement* pseudo_only_before =
+      pseudo_only->GetPseudoElement(kPseudoIdBefore);
+  ASSERT_TRUE(pseudo_only_before);
+  EXPECT_EQ(nullptr,
+            EditingStrategy::RootUserSelectAllForNode(pseudo_only_before));
+  EXPECT_EQ(nullptr, EditingInFlatTreeStrategy::RootUserSelectAllForNode(
+                         pseudo_only_before));
+
+  Element* inherited = GetElementById("inherited");
+  PseudoElement* inherited_before =
+      inherited->GetPseudoElement(kPseudoIdBefore);
+  ASSERT_TRUE(inherited_before);
+  EXPECT_EQ(inherited,
+            EditingStrategy::RootUserSelectAllForNode(inherited_before));
+  EXPECT_EQ(inherited, EditingInFlatTreeStrategy::RootUserSelectAllForNode(
+                           inherited_before));
 }
 
 }  // namespace blink

@@ -6455,6 +6455,11 @@
       settable_from_internals: true,
     },
     {
+      // https://crbug.com/591919003
+      name: "SelectionSkipPseudoElement",
+      status: "stable",
+    },
+    {
       // See https://chromestatus.com/feature/4811835974615040
       name: "SelectivePermissionsIntervention",
       status: "stable",

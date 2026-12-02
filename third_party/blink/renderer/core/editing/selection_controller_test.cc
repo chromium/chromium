@@ -950,4 +950,64 @@ TEST_F(SelectionControllerTest, HandleGestureTwoFingerTapWithDirtyStyle) {
             Selection().GetSelectionInDomTree().Focus());
 }
 
+// Regression test for crbug.com/591919003.
+TEST_F(SelectionControllerTest, SelectClosestWordOnUserSelectAllPseudoElement) {
+  SetBodyContent(
+      "<style>"
+      "#target::before {"
+      "  content: 'before';"
+      "  display: inline-block;"
+      "  width: 100px;"
+      "  height: 50px;"
+      "  user-select: all;"
+      "}"
+      "</style>"
+      "<div id='target'>hello</div>");
+  UpdateAllLifecyclePhasesForTest();
+
+  HitTestResult hit_test_result = HitTestResultAtLocation(10, 10);
+  ASSERT_TRUE(hit_test_result.InnerPossiblyPseudoNode());
+  ASSERT_TRUE(hit_test_result.InnerPossiblyPseudoNode()->IsPseudoElement());
+
+  SelectClosestWordFromHitTestResult(hit_test_result,
+                                     AppendTrailingWhitespace::kDontAppend,
+                                     SelectInputEventType::kMouse);
+
+  const SelectionInDomTree& selection = Selection().GetSelectionInDomTree();
+  ASSERT_FALSE(selection.IsNone());
+  EXPECT_FALSE(selection.Anchor().AnchorNode()->IsPseudoElement());
+  EXPECT_FALSE(selection.Focus().AnchorNode()->IsPseudoElement());
+  EXPECT_EQ("hello", Selection().SelectedText());
+}
+
+// Regression test for crbug.com/591919003.
+TEST_F(SelectionControllerTest, SetCaretAtHitTestResultOnEmptyPseudoElement) {
+  SetBodyContent(
+      "<style>"
+      "#target { user-select: none; }"
+      "#target::before {"
+      "  content: '';"
+      "  display: block;"
+      "  width: 100px;"
+      "  height: 100px;"
+      "  user-select: text;"
+      "}"
+      "</style>"
+      "<div id='target'></div>");
+  UpdateAllLifecyclePhasesForTest();
+
+  HitTestResult hit_test_result = HitTestResultAtLocation(10, 10);
+  ASSERT_TRUE(hit_test_result.InnerPossiblyPseudoNode());
+  ASSERT_TRUE(hit_test_result.InnerPossiblyPseudoNode()->IsPseudoElement());
+
+  // Should not DCHECK or anchor a Position at the pseudo-element when
+  // PositionWithAffinityOfHitTestResult() yields no visible position.
+  SetCaretAtHitTestResult(hit_test_result);
+  const SelectionInDomTree& selection = Selection().GetSelectionInDomTree();
+  if (!selection.IsNone()) {
+    EXPECT_FALSE(selection.Anchor().AnchorNode()->IsPseudoElement());
+    EXPECT_FALSE(selection.Focus().AnchorNode()->IsPseudoElement());
+  }
+}
+
 }  // namespace blink
