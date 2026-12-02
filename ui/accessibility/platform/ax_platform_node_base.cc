@@ -753,12 +753,6 @@ base::span<const std::string> AXPlatformNodeBase::GetStringListAttribute(
   return GetDelegate()->GetStringListAttribute(attribute);
 }
 
-bool AXPlatformNodeBase::GetStringListAttribute(
-    ax::mojom::StringListAttribute attribute,
-    std::vector<std::string>* value) const {
-  return GetDelegate()->GetStringListAttribute(attribute, value);
-}
-
 const base::StringPairs& AXPlatformNodeBase::GetHtmlAttributes() const {
   return GetDelegate()->GetHtmlAttributes();
 }

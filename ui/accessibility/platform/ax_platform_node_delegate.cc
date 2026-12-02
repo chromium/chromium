@@ -859,18 +859,6 @@ base::span<const std::string> AXPlatformNodeDelegate::GetStringListAttribute(
   return GetData().GetStringListAttribute(attribute);
 }
 
-bool AXPlatformNodeDelegate::GetStringListAttribute(
-    ax::mojom::StringListAttribute attribute,
-    std::vector<std::string>* value) const {
-  bool found = HasStringListAttribute(attribute);
-  if (found) {
-    base::span<const std::string> string_list =
-        GetStringListAttribute(attribute);
-    value->assign(string_list.begin(), string_list.end());
-  }
-  return found;
-}
-
 const base::StringPairs& AXPlatformNodeDelegate::GetHtmlAttributes() const {
   if (node_)
     return node_->GetHtmlAttributes();

@@ -198,8 +198,6 @@ class COMPONENT_EXPORT(AX_PLATFORM) AXPlatformNodeBase : public AXPlatformNode {
   bool HasStringListAttribute(ax::mojom::StringListAttribute attribute) const;
   base::span<const std::string> GetStringListAttribute(
       ax::mojom::StringListAttribute attribute) const;
-  bool GetStringListAttribute(ax::mojom::StringListAttribute attribute,
-                              std::vector<std::string>* value) const;
 
   const base::StringPairs& GetHtmlAttributes() const;
 
