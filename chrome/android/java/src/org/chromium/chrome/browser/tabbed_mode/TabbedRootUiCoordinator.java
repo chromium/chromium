@@ -403,6 +403,7 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
     private final OneshotSupplier<HubManager> mHubManagerSupplier;
     private @Nullable NonNullObservableSupplier<Integer> mBottomOverviewColorSupplier;
     private @Nullable TouchEventObserver mDragDropTouchObserver;
+    private @Nullable ChromeTabbedOnDragListener mChromeTabbedOnDragListener;
     private @Nullable ViewGroup mCoordinator;
     private final OneshotSupplierImpl<SystemBarColorHelper> mSystemBarColorHelperSupplier;
 
@@ -1033,6 +1034,7 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
                     .removeTouchEventObserver(mDragDropTouchObserver);
             mDragDropTouchObserver = null;
         }
+        mChromeTabbedOnDragListener = null;
 
         mDataSharingTabManager.destroy();
 
@@ -1451,14 +1453,14 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
         // tablet tab strip.
         if (DeviceFormFactor.isNonMultiDisplayContextOnTablet(mActivity)) {
             assert mMultiInstanceManager != null;
-            ChromeTabbedOnDragListener chromeTabbedOnDragListener =
+            mChromeTabbedOnDragListener =
                     new ChromeTabbedOnDragListener(
                             mMultiInstanceManager,
                             mTabModelSelectorSupplier.asNonNull().get(),
                             mActivity,
                             mLayoutStateProviderOneShotSupplier);
 
-            compositorViewHolder.setOnDragListener(chromeTabbedOnDragListener);
+            compositorViewHolder.setOnDragListener(mChromeTabbedOnDragListener);
 
             // Disable touch event while drag is in progress.
             mDragDropTouchObserver = e -> DragDropGlobalState.hasValue();
@@ -3769,6 +3771,11 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
     /** Returns the {@link TabSearchOverlayCoordinator} for testing. */
     public @Nullable TabSearchOverlayCoordinator getTabSearchOverlayCoordinatorForTesting() {
         return mTabSearchOverlayCoordinator;
+    }
+
+    /** Returns the {@link ChromeTabbedOnDragListener} for testing. */
+    public @Nullable ChromeTabbedOnDragListener getChromeTabbedOnDragListenerForTesting() {
+        return mChromeTabbedOnDragListener;
     }
 
     CharSequence getApplicationLabelForTesting() {

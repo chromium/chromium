@@ -39,6 +39,7 @@ import org.chromium.chrome.browser.multiwindow.MultiWindowTestHelper;
 import org.chromium.chrome.browser.ntp.NewTabPage;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabLaunchType;
+import org.chromium.chrome.browser.tabbed_mode.TabbedRootUiCoordinator;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelUtils;
 import org.chromium.chrome.browser.tasks.tab_management.TabDragHandlerBase;
@@ -94,16 +95,6 @@ public class TabStripToContentDragDropTest extends TabStripDragDropTestBase {
         }
     }
 
-    private static class DropDispatchResult {
-        final ChromeTabbedOnDragListener mListener;
-        final boolean mDropHandled;
-
-        DropDispatchResult(ChromeTabbedOnDragListener listener, boolean dropHandled) {
-            mListener = listener;
-            mDropHandled = dropHandled;
-        }
-    }
-
     // Order places TAB before TAB_GROUP so TAB drags an ungrouped tab before tabs 0 and 1 merge.
     private static final DragType[] REJECTION_DRAG_TYPES = {
         DragType.TAB, DragType.MULTI_TAB, DragType.TAB_GROUP
@@ -140,7 +131,7 @@ public class TabStripToContentDragDropTest extends TabStripDragDropTestBase {
 
             ThreadUtils.runOnUiThreadBlocking(
                     () -> {
-                        ChromeTabbedOnDragListener listener = createOnDragListener(activity);
+                        ChromeTabbedOnDragListener listener = getOnDragListener(activity);
                         View contentView = activity.getCompositorViewHolderForTesting();
 
                         assertTrue(
@@ -204,7 +195,7 @@ public class TabStripToContentDragDropTest extends TabStripDragDropTestBase {
 
             ThreadUtils.runOnUiThreadBlocking(
                     () -> {
-                        ChromeTabbedOnDragListener listener = createOnDragListener(sourceActivity);
+                        ChromeTabbedOnDragListener listener = getOnDragListener(sourceActivity);
                         View contentView = sourceActivity.getCompositorViewHolderForTesting();
 
                         assertTrue(
@@ -361,7 +352,7 @@ public class TabStripToContentDragDropTest extends TabStripDragDropTestBase {
                     assertTrue("NTP 0 fakebox should start enabled", searchBox0.isEnabled());
                     assertTrue("NTP 1 fakebox should start enabled", searchBox1.isEnabled());
 
-                    ChromeTabbedOnDragListener listener = createOnDragListener(destActivity);
+                    ChromeTabbedOnDragListener listener = getOnDragListener(destActivity);
                     View contentView = destActivity.getCompositorViewHolderForTesting();
                     DragEvent dragStartEvent =
                             createMockDragEvent(
@@ -541,7 +532,7 @@ public class TabStripToContentDragDropTest extends TabStripDragDropTestBase {
 
             ThreadUtils.runOnUiThreadBlocking(
                     () -> {
-                        ChromeTabbedOnDragListener listener = createOnDragListener(destActivity);
+                        ChromeTabbedOnDragListener listener = getOnDragListener(destActivity);
                         View contentView = destActivity.getCompositorViewHolderForTesting();
 
                         assertTrue(
@@ -588,12 +579,14 @@ public class TabStripToContentDragDropTest extends TabStripDragDropTestBase {
     // Shared Helpers
     // ============================================================================================
 
-    private ChromeTabbedOnDragListener createOnDragListener(ChromeTabbedActivity activity) {
-        return new ChromeTabbedOnDragListener(
-                activity.getMultiInstanceMangerForTesting(),
-                activity.getTabModelSelector(),
-                activity,
-                activity::getLayoutManager);
+    private ChromeTabbedOnDragListener getOnDragListener(ChromeTabbedActivity activity) {
+        ChromeTabbedOnDragListener listener =
+                ((TabbedRootUiCoordinator) activity.getRootUiCoordinatorForTesting())
+                        .getChromeTabbedOnDragListenerForTesting();
+        assertNotNull(
+                "TabbedRootUiCoordinator should register ChromeTabbedOnDragListener on tablets",
+                listener);
+        return listener;
     }
 
     private void clearSimulatedDragState() {
@@ -685,11 +678,10 @@ public class TabStripToContentDragDropTest extends TabStripDragDropTestBase {
         int initialSourceModelCount = initialCounts[2];
         int initialDestModelCount = initialCounts[3];
 
-        DropDispatchResult dropResult =
+        boolean dropHandled =
                 ThreadUtils.runOnUiThreadBlocking(
                         () -> {
-                            ChromeTabbedOnDragListener listener =
-                                    createOnDragListener(destActivity);
+                            ChromeTabbedOnDragListener listener = getOnDragListener(destActivity);
                             View contentView = destActivity.getCompositorViewHolderForTesting();
 
                             assertTrue(
@@ -701,7 +693,7 @@ public class TabStripToContentDragDropTest extends TabStripDragDropTestBase {
                                                     /* x= */ 10f,
                                                     /* y= */ 10f,
                                                     dragType.mMimeType)));
-                            boolean dropHandled =
+                            boolean handled =
                                     listener.onDrag(
                                             contentView,
                                             createMockDragEvent(
@@ -711,12 +703,12 @@ public class TabStripToContentDragDropTest extends TabStripDragDropTestBase {
                                                     dragType.mMimeType));
                             assertTrue(
                                     "ACTION_DROP on destination content view should succeed",
-                                    dropHandled);
+                                    handled);
                             assertTrue(
                                     "DragDropGlobalState should mark drop as handled after"
                                             + " ACTION_DROP",
                                     DragDropGlobalState.didChromeHandleDrop());
-                            return new DropDispatchResult(listener, dropHandled);
+                            return handled;
                         });
 
         // Wait for reparenting to complete in both windows (tab group reparenting finishes
@@ -742,8 +734,8 @@ public class TabStripToContentDragDropTest extends TabStripDragDropTestBase {
                                     /* x= */ 10f,
                                     /* y= */ 10f,
                                     dragType.mMimeType,
-                                    /* result= */ dropResult.mDropHandled);
-                    dropResult.mListener.onDrag(contentView, dragEndEvent);
+                                    /* result= */ dropHandled);
+                    getOnDragListener(destActivity).onDrag(contentView, dragEndEvent);
                     getTabStripDragHandler(sourceActivity)
                             .onDrag(
                                     sourceActivity.findViewById(R.id.control_container),
