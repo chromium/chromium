@@ -5,6 +5,7 @@
 #include "chromeos/ash/components/boca/session_api/session_client_impl.h"
 
 #include "ash/constants/ash_features.h"
+#include "base/check.h"
 #include "base/task/thread_pool.h"
 #include "chromeos/ash/components/boca/session_api/add_students_request.h"
 #include "chromeos/ash/components/boca/session_api/constants.h"
@@ -70,6 +71,9 @@ void SessionClientImpl::GetSession(std::unique_ptr<GetSessionRequest> request,
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (features::IsBocaSequentialSessionLoadEnabled()) {
     if (has_blocking_get_session_request_) {
+      // When `can_skip_duplicate_request` is true and a request is already
+      // queued, intentionally drop the duplicate request without invoking its
+      // callback (callers that require a response pass false).
       if (!can_skip_duplicate_request ||
           pending_get_session_requests_.size() == 0) {
         pending_get_session_requests_.push(std::move(request));
@@ -104,6 +108,8 @@ void SessionClientImpl::UpdateStudentActivity(
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (features::IsBocaSequentialInsertActivityEnabled()) {
     if (has_blocking_update_activity_request_) {
+      // Intentionally supersede any pending update without invoking its
+      // callback; only the latest student activity state needs to be sent.
       pending_update_student_activity_request_ = std::move(request);
       return;
     }
@@ -144,16 +150,13 @@ void SessionClientImpl::OnInsertStudentActivityCompleted(
     UpdateStudentActivitiesCallback callback,
     base::expected<bool, google_apis::ApiErrorCode> result) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  DCHECK(has_blocking_update_activity_request_);
   has_blocking_update_activity_request_ = false;
-  std::move(callback).Run(std::move(result));
-  if (!pending_update_student_activity_request_) {
-    return;
+  if (pending_update_student_activity_request_) {
+    auto request = std::move(pending_update_student_activity_request_);
+    UpdateStudentActivity(std::move(request));
   }
-  auto request = std::move(pending_update_student_activity_request_);
-  request->set_callback(
-      base::BindOnce(&SessionClientImpl::OnInsertStudentActivityCompleted,
-                     weak_ptr_factory_.GetWeakPtr(), request->callback()));
-  sender_->StartRequestWithAuthRetry(std::move(request));
+  std::move(callback).Run(std::move(result));
 }
 
 void SessionClientImpl::OnGetSessionCompleted(
@@ -161,17 +164,14 @@ void SessionClientImpl::OnGetSessionCompleted(
     base::expected<std::unique_ptr<::boca::Session>, google_apis::ApiErrorCode>
         result) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  DCHECK(has_blocking_get_session_request_);
   has_blocking_get_session_request_ = false;
-  std::move(callback).Run(std::move(result));
-  if (pending_get_session_requests_.empty()) {
-    return;
+  if (!pending_get_session_requests_.empty()) {
+    auto request = std::move(pending_get_session_requests_.front());
+    pending_get_session_requests_.pop();
+    GetSession(std::move(request), /*can_skip_duplicate_request=*/false);
   }
-  auto request = std::move(pending_get_session_requests_.front());
-  pending_get_session_requests_.pop();
-  request->set_callback(
-      base::BindOnce(&SessionClientImpl::OnGetSessionCompleted,
-                     weak_ptr_factory_.GetWeakPtr(), request->callback()));
-  sender_->StartRequestWithAuthRetry(std::move(request));
+  std::move(callback).Run(std::move(result));
 }
 
 }  // namespace ash::boca
