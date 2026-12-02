@@ -193,8 +193,7 @@ void ReplacedPainter::Paint(const PaintInfo& paint_info) {
     if (!layout_replaced_.PhysicalFragments().empty()) {
       const auto& fragment = layout_replaced_.PhysicalFragments().front();
       BoxFragmentPainter::PaintAdHighlightIfNeeded(
-          local_paint_info, paint_offset, fragment, layout_replaced_,
-          local_paint_info.phase);
+          local_paint_info, paint_offset, fragment, layout_replaced_);
     }
   }
 

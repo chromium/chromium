@@ -36,25 +36,15 @@ TextCombinePainter::~TextCombinePainter() = default;
 void TextCombinePainter::Paint(const PaintInfo& paint_info,
                                const PhysicalOffset& paint_offset,
                                const LayoutTextCombine& text_combine) {
-  if (paint_info.phase == PaintPhase::kBlockBackground ||
-      paint_info.phase == PaintPhase::kForcedColorsModeBackplate ||
-      paint_info.phase == PaintPhase::kFloat ||
-      paint_info.phase == PaintPhase::kSelfBlockBackgroundOnly ||
-      paint_info.phase == PaintPhase::kDescendantBlockBackgroundsOnly ||
-      paint_info.phase == PaintPhase::kSelfOutlineOnly) {
-    // Note: We should not paint text decoration and emphasis markr in above
+  if (paint_info.phase != PaintPhase::kForeground &&
+      paint_info.phase != PaintPhase::kSelectionDragImage &&
+      paint_info.phase != PaintPhase::kTextClip) {
+    // Note: We should not paint text decoration and emphasis mark in other
     // paint phases. Otherwise, text decoration and emphasis mark are painted
-    // multiple time and anti-aliasing is broken.
+    // multiple times and anti-aliasing is broken.
     // See virtual/text-antialias/emphasis-combined-text.html
     return;
   }
-
-  // Here |paint_info.phases| is one of following:
-  //    PaintPhase::kSelectionDragImage
-  //    PaintPhase::kTextClip
-  //    PaintPhase::kForeground
-  //    PaintPhase::kOutline
-  // These values come from |BoxFragmentPainter::PaintAllPhasesAtomically()|.
 
   const ComputedStyle& style = text_combine.Parent()->Style();
   const bool has_text_decoration = style.HasAppliedTextDecorations();

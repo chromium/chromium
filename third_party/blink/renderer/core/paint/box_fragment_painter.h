@@ -53,8 +53,7 @@ class CORE_EXPORT BoxFragmentPainter : public BoxPainterBase {
       const PaintInfo& paint_info,
       const PhysicalOffset& paint_offset,
       const PhysicalBoxFragment& fragment,
-      const DisplayItemClient& display_item_client,
-      PaintPhase phase);
+      const DisplayItemClient& display_item_client);
 
   // The kinds of ad an ad highlight can be labeled with. Each type in the set
   // adds a word to the small label painted on top of the highlight; see

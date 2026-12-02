@@ -51,12 +51,6 @@ class ScopedPaintState {
     return adjusted_paint_info_ ? *adjusted_paint_info_ : input_paint_info_;
   }
 
-  PaintInfo& MutablePaintInfo() {
-    if (!adjusted_paint_info_)
-      adjusted_paint_info_.emplace(input_paint_info_);
-    return *adjusted_paint_info_;
-  }
-
   PhysicalOffset PaintOffset() const { return paint_offset_; }
 
   const FragmentData* FragmentToPaint() const { return fragment_to_paint_; }

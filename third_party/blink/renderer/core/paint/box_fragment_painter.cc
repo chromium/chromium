@@ -648,11 +648,10 @@ void BoxFragmentPainter::PaintAdHighlightIfNeeded(
     const PaintInfo& paint_info,
     const PhysicalOffset& paint_offset,
     const PhysicalBoxFragment& fragment,
-    const DisplayItemClient& display_item_client,
-    PaintPhase phase) {
+    const DisplayItemClient& display_item_client) {
   // The highlight is an overlay, so it should only be painted during the
   // foreground phase, after all element content is drawn.
-  if (phase != PaintPhase::kForeground) {
+  if (paint_info.phase != PaintPhase::kForeground) {
     return;
   }
 
@@ -858,9 +857,9 @@ void BoxFragmentPainter::PaintInternal(const PaintInfo& paint_info) {
       !CanPaintMultipleFragments(box_fragment_))
     return;
 
-  PaintInfo& info = paint_state.MutablePaintInfo();
+  const PaintInfo& local_paint_info = paint_state.GetPaintInfo();
   const PhysicalOffset paint_offset = paint_state.PaintOffset();
-  const PaintPhase original_phase = info.phase;
+  const PaintPhase phase = local_paint_info.phase;
   bool painted_overflow_controls = false;
 
   // For text-combine-upright:all, we need to realize canvas here for scaling
@@ -871,8 +870,9 @@ void BoxFragmentPainter::PaintInternal(const PaintInfo& paint_info) {
       DynamicTo<LayoutTextCombine>(box_fragment_.GetLayoutObject());
   if (text_combine) [[unlikely]] {
     if (text_combine->NeedsAffineTransformInPaint()) {
-      if (original_phase == PaintPhase::kForeground)
+      if (phase == PaintPhase::kForeground) {
         PaintCaretsIfNeeded(paint_state, paint_info, paint_offset);
+      }
       if (!paint_info.context.InDrawingRecorder()) {
         if (DrawingRecorder::UseCachedDrawingIfPossible(
                 paint_info.context, GetDisplayItemClient(), paint_info.phase))
@@ -889,17 +889,16 @@ void BoxFragmentPainter::PaintInternal(const PaintInfo& paint_info) {
 
   ScopedPaintTimingDetectorBlockPaintHook
       scoped_paint_timing_detector_block_paint_hook;
-  if (original_phase == PaintPhase::kForeground &&
+  if (phase == PaintPhase::kForeground &&
       box_fragment_.GetLayoutObject()->IsBox()) {
     scoped_paint_timing_detector_block_paint_hook.EmplaceIfNeeded(
         To<LayoutBox>(*box_fragment_.GetLayoutObject()),
         paint_info.context.GetPaintController().CurrentPaintChunkProperties());
   }
 
-  if (original_phase == PaintPhase::kOutline) {
-    info.phase = PaintPhase::kDescendantOutlinesOnly;
-  } else if (ShouldPaintSelfBlockBackground(original_phase)) {
-    info.phase = PaintPhase::kSelfBlockBackgroundOnly;
+  if (ShouldPaintSelfBlockBackground(phase)) {
+    PaintInfo background_paint_info(local_paint_info);
+    background_paint_info.phase = PaintPhase::kSelfBlockBackgroundOnly;
     // We need to call PaintObject twice: one for painting background in the
     // border box space, and the other for painting background in the scrolling
     // contents space.
@@ -908,79 +907,86 @@ void BoxFragmentPainter::PaintInternal(const PaintInfo& paint_info) {
     // `PaintObject`.
     const LayoutBox& box = To<LayoutBox>(*box_fragment_.GetLayoutObject());
     auto paint_location = box.GetBackgroundPaintLocation();
-    if (!(paint_location & kBackgroundPaintInBorderBoxSpace))
-      info.SetSkipsBackground(true);
+    background_paint_info.SetSkipsBackground(
+        !(paint_location & kBackgroundPaintInBorderBoxSpace));
     bool has_overflow = box.ScrollsOverflow();
-    info.SetSkipsGapDecorations(has_overflow);
-    PaintObject(info, paint_offset);
-    info.SetSkipsBackground(false);
-    info.SetSkipsGapDecorations(false);
+    background_paint_info.SetSkipsGapDecorations(has_overflow);
+    PaintObject(background_paint_info, paint_offset);
 
     // We need to record hit test data for the scrolling contents.
     if (box.ScrollsOverflow() ||
         (paint_location & kBackgroundPaintInContentsSpace)) {
-      if (!(paint_location & kBackgroundPaintInContentsSpace)) {
-        info.SetSkipsBackground(true);
-      }
       // If possible, paint overflow controls before scrolling background to
       // make it easier to merge scrolling background and scrolling contents
       // into the same layer. The function checks if it's appropriate to paint
       // overflow controls now.
-      painted_overflow_controls = PaintOverflowControls(info, paint_offset);
-      info.SetSkipsGapDecorations(!has_overflow);
-      info.SetIsPaintingBackgroundInContentsSpace(true);
-      PaintObject(info, paint_offset);
-      info.SetIsPaintingBackgroundInContentsSpace(false);
-      info.SetSkipsBackground(false);
-      info.SetSkipsGapDecorations(false);
+      painted_overflow_controls =
+          PaintOverflowControls(local_paint_info, paint_offset);
+      background_paint_info.SetSkipsBackground(
+          !(paint_location & kBackgroundPaintInContentsSpace));
+      background_paint_info.SetSkipsGapDecorations(!has_overflow);
+      background_paint_info.SetIsPaintingBackgroundInContentsSpace(true);
+      PaintObject(background_paint_info, paint_offset);
     }
-
-    if (ShouldPaintDescendantBlockBackgrounds(original_phase))
-      info.phase = PaintPhase::kDescendantBlockBackgroundsOnly;
   }
 
   LocalFrame* frame = box_fragment_.GetLayoutObject()->GetFrame();
   CaretShape shape = frame->Selection().GetCaretShape();
 
-  if (original_phase != PaintPhase::kSelfBlockBackgroundOnly &&
-      original_phase != PaintPhase::kSelfOutlineOnly &&
+  if (phase != PaintPhase::kSelfBlockBackgroundOnly &&
+      phase != PaintPhase::kSelfOutlineOnly &&
       // kOverlayOverflowControls is for the current object itself, so we don't
       // need to traverse descendants here.
-      original_phase != PaintPhase::kOverlayOverflowControls) {
-    if (original_phase == PaintPhase::kMask ||
-        !box_fragment_.GetLayoutObject()->IsBox()) {
-      PaintObject(info, paint_offset);
-    } else {
+      phase != PaintPhase::kOverlayOverflowControls) {
+    auto paint_contents = [&](const PaintInfo& contents_paint_info) {
+      if (phase == PaintPhase::kMask ||
+          !box_fragment_.GetLayoutObject()->IsBox()) {
+        PaintObject(contents_paint_info, paint_offset);
+        return;
+      }
       // Paint the caret before text when caret-shape is block as text insertion
       // of block caret is a rectangle overlapping the visible text character.
       // If the caret's node's fragment's containing block is this block, and
       // the paint action is PaintPhaseForeground, then paint the caret.
-      if (original_phase == PaintPhase::kForeground &&
-          shape == CaretShape::kBlock) {
+      if (phase == PaintPhase::kForeground && shape == CaretShape::kBlock) {
         if (!recorder) [[likely]] {
           DCHECK(!text_combine || !text_combine->NeedsAffineTransformInPaint());
           PaintCaretsIfNeeded(paint_state, paint_info, paint_offset);
         }
       }
       ScopedBoxContentsPaintState contents_paint_state(
-          paint_state, To<LayoutBox>(*box_fragment_.GetLayoutObject()));
+          contents_paint_info, paint_offset,
+          To<LayoutBox>(*box_fragment_.GetLayoutObject()),
+          paint_state.FragmentToPaint());
       PaintObject(contents_paint_state.GetPaintInfo(),
                   contents_paint_state.PaintOffset());
+    };
+
+    if (phase == PaintPhase::kBlockBackground ||
+        phase == PaintPhase::kOutline) {
+      PaintInfo contents_paint_info(local_paint_info);
+      contents_paint_info.phase =
+          phase == PaintPhase::kBlockBackground
+              ? PaintPhase::kDescendantBlockBackgroundsOnly
+              : PaintPhase::kDescendantOutlinesOnly;
+      paint_contents(contents_paint_info);
+    } else {
+      paint_contents(local_paint_info);
     }
   }
 
   // Paint the caret when the shape is bar or underscore.
-  if (original_phase == PaintPhase::kForeground &&
-      shape != CaretShape::kBlock) {
+  if (phase == PaintPhase::kForeground && shape != CaretShape::kBlock) {
     if (!recorder) [[likely]] {
       DCHECK(!text_combine || !text_combine->NeedsAffineTransformInPaint());
       PaintCaretsIfNeeded(paint_state, paint_info, paint_offset);
     }
   }
 
-  if (ShouldPaintSelfOutline(original_phase)) {
-    info.phase = PaintPhase::kSelfOutlineOnly;
-    PaintObject(info, paint_offset);
+  if (ShouldPaintSelfOutline(phase)) {
+    PaintInfo outline_paint_info(local_paint_info);
+    outline_paint_info.phase = PaintPhase::kSelfOutlineOnly;
+    PaintObject(outline_paint_info, paint_offset);
   }
 
   if (text_combine && TextCombinePainter::ShouldPaint(*text_combine))
@@ -997,19 +1003,18 @@ void BoxFragmentPainter::PaintInternal(const PaintInfo& paint_info) {
                        paint_info.phase,
                        text_combine->VisualRectForPaint(paint_offset));
     }
-    TextCombinePainter::Paint(info, paint_offset, *text_combine);
+    TextCombinePainter::Paint(local_paint_info, paint_offset, *text_combine);
   }
 
   // If we haven't painted overflow controls, paint scrollbars after we painted
   // the other things, so that the scrollbars will sit above them.
   if (!painted_overflow_controls) {
-    info.phase = original_phase;
-    PaintOverflowControls(info, paint_offset);
+    PaintOverflowControls(local_paint_info, paint_offset);
   }
 
   // Paint the ad highlight last.
-  PaintAdHighlightIfNeeded(info, paint_offset, box_fragment_,
-                           GetDisplayItemClient(), original_phase);
+  PaintAdHighlightIfNeeded(local_paint_info, paint_offset, box_fragment_,
+                           GetDisplayItemClient());
 }
 
 bool BoxFragmentPainter::PaintOverflowControls(
