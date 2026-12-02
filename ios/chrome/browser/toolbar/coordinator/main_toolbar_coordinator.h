@@ -46,8 +46,7 @@
 /// The vertical sidebar showing the toolbars' control buttons in the system
 /// vertical bar column (iPhone Duo folded), for the caller to host. Created
 /// when the coordinator starts on iPhone Duo, where it's part of the app for
-/// its whole lifetime, and nil elsewhere. Also nil in the Next IA for now
-/// (crbug.com/585168435).
+/// its whole lifetime, and nil elsewhere.
 @property(nonatomic, readonly) UIViewController* verticalSidebarViewController;
 
 /// Initializes this coordinator with its `browser` and a nil base view
@@ -67,8 +66,7 @@
 - (UIView*)shareButton;
 
 /// Shows the toolbars' control buttons in `verticalSidebarViewController`
-/// instead of the toolbars, or in the toolbars again. Only supported in the
-/// Legacy IA for now (crbug.com/585168435).
+/// instead of the toolbars, or in the toolbars again.
 - (void)setVerticalSidebarActive:(BOOL)active;
 
 /// Sets the edge of the screen that `verticalSidebarViewController`'s column

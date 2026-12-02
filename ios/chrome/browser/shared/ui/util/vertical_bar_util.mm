@@ -74,12 +74,14 @@ bool IsDuoFoldedLayout(UITraitCollection* traits) {
 }
 
 bool IsVerticalBarActive(UITraitCollection* traits) {
+  // `verticalBarEdge` only updates once UIKit re-queries the root after a trait
+  // change, so also check the layout the root asks the bar for.
+  if (!IsDuoFoldedLayout(traits)) {
+    return false;
+  }
 #if defined(__IPHONE_27_1) && __IPHONE_OS_VERSION_MAX_ALLOWED >= __IPHONE_27_1
   if (@available(iOS 27.1, *)) {
-    // `verticalBarEdge` only updates once UIKit re-queries the root after a
-    // trait change, so also check the root's current preference.
-    return traits.verticalBarEdge != UIVerticalBarEdgeUnspecified &&
-           !ShouldDisableVerticalBar(traits);
+    return traits.verticalBarEdge != UIVerticalBarEdgeUnspecified;
   }
 #endif
   return false;

@@ -184,7 +184,16 @@ UIColor* NormalTintColor() {
 }
 
 - (void)setForceHidden:(BOOL)forceHidden {
+  if (_forceHidden == forceHidden) {
+    return;
+  }
   _forceHidden = forceHidden;
+  if (!forceHidden && self.visibilityMask == ToolbarButtonVisibility::kAlways) {
+    // Lifting the force doesn't show a `kAlways` button by itself: for that
+    // mask, `-updateVisibility` leaves `hidden` to the button's owner (it sets
+    // it for every other mask). So show it here, as the force hid it.
+    self.hidden = NO;
+  }
   [self updateAppearance];
 }
 

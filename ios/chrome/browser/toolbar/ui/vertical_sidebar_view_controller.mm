@@ -125,7 +125,8 @@
 }
 
 - (void)setShareEnabled:(BOOL)enabled {
-  // The omnibox has the share button while the sidebar is shown.
+  // The sidebar has no share button: the omnibox has it, or the toolbar in the
+  // five button layout.
 }
 
 - (void)setNewTabEnabled:(BOOL)enabled {
@@ -171,7 +172,8 @@
 }
 
 - (void)setAssistantButtonVisible:(BOOL)visible enabled:(BOOL)enabled {
-  // The sidebar has no assistant button.
+  // TODO(crbug.com/585252907): Show the assistant button, which the five
+  // button layout's App Bar has.
 }
 
 - (void)setActorControlled:(BOOL)actorControlled {

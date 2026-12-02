@@ -50,6 +50,7 @@
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
+#import "ios/chrome/browser/shared/ui/util/vertical_bar_util.h"
 #import "ios/chrome/browser/start_surface/ui_bundled/start_surface_features.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/buttons/legacy_toolbar_button_factory.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/buttons/toolbar_configuration.h"
@@ -189,6 +190,13 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
     return to;
   }
   return from + (to - from) * percent;
+}
+
+// Whether the Tools menu button anchors the feed IPH, instead of the
+// customization menu button.
+bool IsFeedIPHAnchoredToToolsMenuButton() {
+  return IsOverflowMenuHomeCustomizationEntrypointEnabled() &&
+         IsNTPEphemeralThemeEnabled();
 }
 
 }  // namespace
@@ -1220,6 +1228,7 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
 - (void)setToolsMenuButton:(NTPToolsMenuButton*)toolsMenuButton {
   CHECK(IsChromeNextIaEnabled());
   if (!toolsMenuButton) {
+    [self releaseToolsMenuButtonGuides];
     [_toolsMenuButton removeFromSuperview];
     _toolsMenuButton = nil;
     return;
@@ -1250,9 +1259,10 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
 
   _toolsMenuButton = toolsMenuButton;
   _toolsMenuButton.blueDot = _hasToolsMenuBlueDot;
+  [self updateToolsMenuButtonVisibility];
 
-  if (IsOverflowMenuHomeCustomizationEntrypointEnabled() &&
-      IsNTPEphemeralThemeEnabled()) {
+  // A hidden button can't anchor the IPH. It takes the guide once shown.
+  if (IsFeedIPHAnchoredToToolsMenuButton() && !toolsMenuButton.hidden) {
     [self.layoutGuideCenter referenceView:toolsMenuButton
                                 underName:kFeedIPHNamedGuide];
   }
@@ -1442,6 +1452,48 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
 
   [self setCustomizationMenuButton:customizationMenuButton
                       withNewBadge:_useNewBadgeForCustomizationMenu];
+}
+
+// Hides the Tools menu button in the iPhone Duo folded layout, as the toolbar's
+// Tools menu button is then always visible in the vertical sidebar.
+- (void)updateToolsMenuButtonVisibility {
+  NTPToolsMenuButton* toolsMenuButton = self.toolsMenuButton;
+  if (!toolsMenuButton) {
+    return;
+  }
+  BOOL hidden = IsDuoFoldedLayout(self.traitCollection);
+  if (toolsMenuButton.hidden == hidden) {
+    return;
+  }
+  toolsMenuButton.hidden = hidden;
+  if (hidden) {
+    // The vertical sidebar's button takes the Tools menu guide.
+    [self releaseToolsMenuButtonGuides];
+    return;
+  }
+  LayoutGuideCenter* layoutGuideCenter = self.layoutGuideCenter;
+  if (IsFeedIPHAnchoredToToolsMenuButton()) {
+    [layoutGuideCenter referenceView:toolsMenuButton
+                           underName:kFeedIPHNamedGuide];
+  }
+  if (self.scrollProgress == 0.0) {
+    // When the vertical sidebar goes away, the toolbar drops the guide while it
+    // is hidden at the top of the NTP.
+    [layoutGuideCenter referenceView:toolsMenuButton underName:kToolsMenuGuide];
+  }
+}
+
+// Releases the guides that the header's Tools menu button holds, as a hidden or
+// removed button can't anchor the Tools menu or the feed IPH. Leaves each guide
+// to any other view that already took it (e.g. the vertical sidebar's button).
+- (void)releaseToolsMenuButtonGuides {
+  NTPToolsMenuButton* toolsMenuButton = self.toolsMenuButton;
+  LayoutGuideCenter* layoutGuideCenter = self.layoutGuideCenter;
+  for (GuideName* guide in @[ kToolsMenuGuide, kFeedIPHNamedGuide ]) {
+    if ([layoutGuideCenter referencedViewUnderName:guide] == toolsMenuButton) {
+      [layoutGuideCenter referenceView:nil underName:guide];
+    }
+  }
 }
 
 // Creates the Tools menu and adds it to the header view.
@@ -1850,6 +1902,9 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
       [self resetSplitToolbarResizing];
       if (!CanShowTabStrip(self) && !IsRegularXRegularSizeClass(self)) {
         [self addToolsMenu];
+        // The iPhone Duo folded layout only changes with the horizontal size
+        // class, so the Tools menu button's visibility is re-evaluated here.
+        [self updateToolsMenuButtonVisibility];
       } else {
         // If the Tools menu button is always visible in the toolbar (iPad), the
         // Tools menu should not be in the header.
@@ -2218,8 +2273,9 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
     self.scrollProgress = progress;
 
     if (IsChromeNextIaEnabled()) {
-      if (progress == 0.0 && _toolsMenuButton) {
-        [self.layoutGuideCenter referenceView:_toolsMenuButton
+      NTPToolsMenuButton* toolsMenuButton = self.toolsMenuButton;
+      if (progress == 0.0 && toolsMenuButton && !toolsMenuButton.hidden) {
+        [self.layoutGuideCenter referenceView:toolsMenuButton
                                     underName:kToolsMenuGuide];
       }
     }

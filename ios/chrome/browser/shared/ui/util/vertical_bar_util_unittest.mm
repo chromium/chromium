@@ -122,7 +122,7 @@ TEST_F(VerticalBarUtilTest, FoldedLayoutFollowsHorizontalSizeClass) {
 
 // Tests that the bar is inactive when the system reports no bar edge, as for
 // standalone trait collections and non-Duo devices. The active case needs a
-// real Duo window and is covered by EarlGrey tests.
+// window where the system reserved the column, so it isn't covered here.
 TEST_F(VerticalBarUtilTest, InactiveWithoutSystemBarEdge) {
   EXPECT_FALSE(IsVerticalBarActive(
       TraitsWithHorizontalSizeClass(UIUserInterfaceSizeClassCompact)));

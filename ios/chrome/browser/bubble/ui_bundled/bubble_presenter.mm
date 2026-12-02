@@ -851,6 +851,11 @@ constexpr CGFloat kAdditionalBorderMargin = 4;
   }
 
   UIView* anchorView = [_layoutGuideCenter referencedViewUnderName:anchorGuide];
+  if (!anchorView) {
+    // The button can be missing, e.g. the Assistant button on iPhone Duo
+    // folded, which has no App Bar.
+    return;
+  }
   CGRect anchorFrameInWindow = [anchorView convertRect:anchorView.bounds
                                                 toView:nil];
   CGPoint anchorPointInWindow =
@@ -1020,6 +1025,11 @@ constexpr CGFloat kAdditionalBorderMargin = 4;
 
   GuideName* anchorGuide = nextIAEnabled ? kAppBarAssistantButtonGuide
                                          : kPageActionMenuEntrypointGuide;
+  if (![_layoutGuideCenter referencedViewUnderName:anchorGuide]) {
+    // The button can be missing, e.g. the Assistant button on iPhone Duo
+    // folded, which has no App Bar.
+    return;
+  }
 
   CGPoint pageActionMenuEntrypointAnchor =
       [self anchorPointToGuide:anchorGuide direction:arrowDirection];

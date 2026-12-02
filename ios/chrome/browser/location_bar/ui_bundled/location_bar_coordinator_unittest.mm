@@ -536,19 +536,45 @@ TEST_F(LocationBarCoordinatorTest, ShowsShareButtonWhenDuoFolded) {
   ExpectShareButtonWhenDuoFolded(coordinator_);
 }
 
-// Tests that the omnibox keeps voice search in the iPhone Duo folded layout
-// with the Next IA old design toolbar, which keeps its share button as the
-// vertical sidebar isn't shown in the Next IA yet.
-TEST_F(LocationBarCoordinatorTest,
-       ShowsVoiceSearchWhenDuoFoldedNextIaOldDesign) {
+// Tests the omnibox's share button in the iPhone Duo folded layout with the
+// Next IA toolbar, which hides its own share button in that layout.
+TEST_F(LocationBarCoordinatorTest, ShowsShareButtonWhenDuoFoldedNextIa) {
   ScopedDuoVerticalBarSupportedForTesting duo_supported;
   base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures({kChromeNextIa, kNextOldDesign}, {});
+  scoped_feature_list.InitWithFeatures(
+      {kChromeNextIa}, {kNextOldDesign, kFiveButtonAppBarLayout});
+  ExpectShareButtonWhenDuoFolded(coordinator_);
+}
+
+// Tests the omnibox's share button in the iPhone Duo folded layout with the
+// Next IA old design toolbar, which hides its own share button in that layout.
+TEST_F(LocationBarCoordinatorTest,
+       ShowsShareButtonWhenDuoFoldedNextIaOldDesign) {
+  ScopedDuoVerticalBarSupportedForTesting duo_supported;
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures({kChromeNextIa, kNextOldDesign},
+                                       {kFiveButtonAppBarLayout});
+  ExpectShareButtonWhenDuoFolded(coordinator_);
+}
+
+// Tests that the omnibox never shows the share button in the iPhone Duo folded
+// layout with the five button layout, whose toolbar keeps its own, and keeps
+// voice search in folded landscape (compact height).
+TEST_F(LocationBarCoordinatorTest, NoShareButtonWhenDuoFoldedFiveButtonLayout) {
+  ScopedDuoVerticalBarSupportedForTesting duo_supported;
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {kChromeNextIa, kNextOldDesign, kFiveButtonAppBarLayout}, {});
   UIWindow* window = ShowLocationBarInFoldedWindow(coordinator_);
   UIView* view = window.rootViewController.view;
-
   EXPECT_TRUE(chrome_test_util::FindViewById(
       view, kOmniboxVoiceSearchButtonIdentifier));
+  EXPECT_FALSE(
+      chrome_test_util::FindViewById(view, kOmniboxShareButtonIdentifier));
+
+  // Folded portrait.
+  window.traitOverrides.verticalSizeClass = UIUserInterfaceSizeClassRegular;
+  [window layoutIfNeeded];
   EXPECT_FALSE(
       chrome_test_util::FindViewById(view, kOmniboxShareButtonIdentifier));
   window.hidden = YES;

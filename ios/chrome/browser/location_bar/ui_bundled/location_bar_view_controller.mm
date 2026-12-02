@@ -329,7 +329,13 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
   }
 
   if (IsChromeNextIaEnabled() && !IsNextOldDesignEnabled()) {
-    BOOL shouldShowVoiceSearch = IsCompactHeight(self);
+    // In the iPhone Duo folded layout, the share button moves from the toolbar
+    // into the omnibox, also in landscape (compact height). The Next IA toolbar
+    // hides its own in the same layout (see `-[ToolbarViewController
+    // updateTrailingShareButtonForDuoFoldedLayout]`), as only one of them may
+    // claim `kShareButtonGuide`.
+    BOOL shouldShowVoiceSearch =
+        IsCompactHeight(self) && !IsDuoFoldedLayout(self.traitCollection);
 
     self.trailingButtonState =
         shouldShowVoiceSearch ? kVoiceSearchButton : kShareButton;
@@ -337,16 +343,14 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
   }
 
   // In the iPhone Duo folded layout, the share button moves from the toolbar
-  // into the omnibox, also in landscape (compact height). A width that isn't
+  // into the omnibox, also in landscape (compact height); the toolbar hides
+  // its own in the same layout, as only one of them may claim
+  // `kShareButtonGuide`. A width that isn't
   // compact, including the unspecified one before the view is in a window,
   // keeps voice search, so that Share isn't shown (and logged) spuriously.
-  // TODO(crbug.com/585168435): Also in the Next IA old design, once the
-  // vertical sidebar hides its toolbar's share button.
-  BOOL isDuoFoldedWithSidebar =
-      !IsChromeNextIaEnabled() && IsDuoFoldedLayout(self.traitCollection);
   BOOL shouldShowVoiceSearch =
       !IsCompactWidth(self) ||
-      (IsCompactHeight(self) && !isDuoFoldedWithSidebar);
+      (IsCompactHeight(self) && !IsDuoFoldedLayout(self.traitCollection));
 
   self.trailingButtonState =
       shouldShowVoiceSearch ? kVoiceSearchButton : kShareButton;

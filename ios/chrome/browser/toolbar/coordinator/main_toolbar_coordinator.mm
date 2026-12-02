@@ -324,9 +324,20 @@ inline LayoutStateToolbarPassKey PassKey() {
       startDispatchingToTarget:self
                    forProtocol:@protocol(ReaderModeChipCommands)];
   BOOL isToolbarAtBottom = [self isToolbarPositionBottom];
+  const bool duoVerticalBarSupported = IsDuoVerticalBarSupported();
+
+  // The Legacy toolbars have their own pipeline for their buttons, so only the
+  // vertical sidebar needs this one in the Legacy IA.
+  if (nextIAEnabled || duoVerticalBarSupported) {
+    [self createToolbarButtonsMediatorAndActions];
+  }
+  // On iPhone Duo, the vertical sidebar shows the control buttons whenever the
+  // device is folded, so it's part of the app for its whole lifetime.
+  if (duoVerticalBarSupported) {
+    _verticalSidebarViewController = [self createVerticalSidebarViewController];
+  }
 
   if (nextIAEnabled) {
-    [self createToolbarButtonsMediatorAndActions];
     _topLocationBarCoordinator =
         [self createLocationBarCoordinatorActive:!isToolbarAtBottom
                                      topPosition:YES
@@ -414,17 +425,6 @@ inline LayoutStateToolbarPassKey PassKey() {
     [self updateLayoutForToolbarPosition:_browserLayoutState.toolbarPosition];
     self.started = YES;
     return;
-  }
-
-  // On iPhone Duo, the vertical sidebar shows the control buttons whenever the
-  // device is folded, so it's part of the app for its whole lifetime. The
-  // Legacy toolbars have their own pipeline for their buttons, so only the
-  // sidebar needs this one in the Legacy IA.
-  // TODO(crbug.com/585168435): Also create the sidebar in the Next IA, once its
-  // toolbars hide their control buttons for it.
-  if (IsDuoVerticalBarSupported()) {
-    [self createToolbarButtonsMediatorAndActions];
-    _verticalSidebarViewController = [self createVerticalSidebarViewController];
   }
 
   self.locationBarCoordinator =
@@ -563,8 +563,6 @@ inline LayoutStateToolbarPassKey PassKey() {
 }
 
 - (void)setVerticalSidebarActive:(BOOL)active {
-  // TODO(crbug.com/585168435): Hide the Next IA toolbars' control buttons.
-  CHECK(!IsChromeNextIaEnabled());
   VerticalSidebarViewController* sidebar = _verticalSidebarViewController;
   CHECK(sidebar);
   if (sidebar.active == active) {
@@ -575,9 +573,13 @@ inline LayoutStateToolbarPassKey PassKey() {
   // releases them before the toolbars show their buttons again.
   if (active) {
     [self setToolbarControlButtonsHiddenForVerticalSidebar:YES];
-    // The toolbar's hidden share button may have released the share guide,
-    // which the omnibox's share button, shown while folded, takes back.
-    [self.locationBarCoordinator updateShareButtonGuide];
+    if (!IsChromeNextIaEnabled()) {
+      // The Legacy toolbar's hidden share button may have released the share
+      // guide, which the omnibox's share button, shown while folded, takes
+      // back. The Next IA toolbar hides its share button whenever the omnibox
+      // shows one, so the guide is never contested there.
+      [self.locationBarCoordinator updateShareButtonGuide];
+    }
     // Activating the sidebar loads its view, so it must happen before the
     // sidebar is synced as a consumer.
     sidebar.active = YES;
@@ -1640,6 +1642,15 @@ inline LayoutStateToolbarPassKey PassKey() {
 // Hides the toolbars' control buttons while the vertical sidebar shows them, or
 // shows them again.
 - (void)setToolbarControlButtonsHiddenForVerticalSidebar:(BOOL)hidden {
+  if (IsChromeNextIaEnabled()) {
+    // Both toolbars hide their buttons, so the sidebar doesn't depend on which
+    // one has the omnibox, which can change while the sidebar is shown.
+    [_topToolbarViewController
+        setControlButtonsHiddenForVerticalSidebar:hidden];
+    [_bottomToolbarViewController
+        setControlButtonsHiddenForVerticalSidebar:hidden];
+    return;
+  }
   // The sidebar shows the secondary toolbar's buttons, which the primary
   // toolbar also has when the toolbar isn't split (e.g. folded landscape).
   [self.primaryToolbarCoordinator

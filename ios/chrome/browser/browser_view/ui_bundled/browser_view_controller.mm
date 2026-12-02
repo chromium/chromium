@@ -1431,12 +1431,12 @@ bool IsFullscreenNextIAEnabled() {
 // The height of the secondary toolbar with the bottom safe area inset included.
 // Returns 0 if the toolbar should be hidden.
 - (CGFloat)secondaryToolbarHeightWithInset {
-  if (IsChromeNextIaEnabled()) {
-    return self.toolbarCoordinator.expandedSecondaryToolbarHeight;
-  }
   CGFloat height = self.toolbarCoordinator.expandedSecondaryToolbarHeight;
   if (!height) {
     return 0.0;
+  }
+  if (IsChromeNextIaEnabled() && ![self isBottomToolbarAtScreenBottom]) {
+    return height;
   }
 
   // Add the safe area inset to the toolbar height.
@@ -1708,14 +1708,21 @@ bool IsFullscreenNextIAEnabled() {
 // Calls `callback` for each edge that has a safe area inset.
 - (void)getSafeAreaInsets:(void (^)(UIRectEdge edge, CGFloat amount))callback {
   callback(UIRectEdgeTop, [self topInset]);
-  if (self.rootSafeAreaInsets.bottom > 0 &&
-      (IsChromeNextIaEnabled()
-           ? (self.layoutState.appBarPosition == AppBarPosition::kBottom)
-           : IsSplitToolbarMode(self))) {
-    // Report `UIRectEdgeBottom` in portrait (`AppBarPosition::kBottom`) when
-    // Chrome Next IA is enabled (bottom UI elements report only their height
-    // above the bottom safe area) and in `IsSplitToolbarMode` otherwise.
-    callback(UIRectEdgeBottom, self.rootSafeAreaInsets.bottom);
+  CGFloat bottomInset = self.rootSafeAreaInsets.bottom;
+  if (bottomInset <= 0) {
+    return;
+  }
+  // With Chrome Next IA, bottom UI elements report only their height above the
+  // bottom safe area, so report `UIRectEdgeBottom` when the App Bar is at the
+  // bottom (`AppBarPosition::kBottom`) or the bottom toolbar is at the bottom
+  // of the screen. Otherwise, report it in `IsSplitToolbarMode`.
+  BOOL shouldReportBottomInset =
+      IsChromeNextIaEnabled()
+          ? (self.layoutState.appBarPosition == AppBarPosition::kBottom ||
+             [self isBottomToolbarAtScreenBottom])
+          : IsSplitToolbarMode(self);
+  if (shouldReportBottomInset) {
+    callback(UIRectEdgeBottom, bottomInset);
   }
 }
 
@@ -1793,9 +1800,8 @@ bool IsFullscreenNextIAEnabled() {
     // The toolbar coordinator, which owns the sidebar, is gone.
     return;
   }
-  // The sidebar only exists on iPhone Duo, in the Legacy IA for now
-  // (crbug.com/585168435), while other devices may also report a vertical bar
-  // column.
+  // The sidebar only exists on iPhone Duo, while other devices may also report
+  // a vertical bar column.
   MainToolbarCoordinator* toolbarCoordinator = self.toolbarCoordinator;
   UIViewController* sidebarViewController =
       toolbarCoordinator.verticalSidebarViewController;
@@ -2410,12 +2416,24 @@ bool IsFullscreenNextIAEnabled() {
   // the safe area. Include the bottom safe area inset for legacy fullscreen
   // (`!IsChromeNextIaEnabled()`) and for the view-height constraint
   // calculation in `updateNextIASecondaryToolbarForFullscreenProgress:` when
-  // `AppBarPosition::kBottom`.
+  // `AppBarPosition::kBottom`, or when the bottom toolbar is at the bottom of
+  // the screen, with no App Bar below it.
   if (!IsChromeNextIaEnabled() ||
-      self.layoutState.appBarPosition == AppBarPosition::kBottom) {
+      self.layoutState.appBarPosition == AppBarPosition::kBottom ||
+      [self isBottomToolbarAtScreenBottom]) {
     return self.rootSafeAreaInsets.bottom + height;
   }
   return height;
+}
+
+// Whether the Next IA bottom toolbar is shown at the bottom of the screen, with
+// no App Bar below it, so its height includes the bottom safe area inset (e.g.
+// on iPhone Duo, which never shows the App Bar, with the omnibox at the
+// bottom). Only called in the Next IA.
+- (BOOL)isBottomToolbarAtScreenBottom {
+  CHECK(IsChromeNextIaEnabled());
+  return self.layoutState.appBarPosition == AppBarPosition::kNone &&
+         self.toolbarCoordinator.expandedSecondaryToolbarHeight > 0;
 }
 
 // The maximum amount by which the top toolbar overlaps the browser content

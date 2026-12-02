@@ -22,6 +22,7 @@
 #import "ios/chrome/browser/search_engines/model/template_url_service_factory.h"
 #import "ios/chrome/browser/segmentation_platform/model/segmentation_platform_service_factory.h"
 #import "ios/chrome/browser/shared/coordinator/layout_guide/layout_guide_scene_agent.h"
+#import "ios/chrome/browser/shared/coordinator/layout_guide/layout_guide_util.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
 #import "ios/chrome/browser/shared/coordinator/scene/state/browser_layout_state.h"
 #import "ios/chrome/browser/shared/coordinator/scene/state/layout_state_test_passkey_factory.h"
@@ -57,7 +58,9 @@
 #import "ios/chrome/browser/shared/public/commands/tab_picker_commands.h"
 #import "ios/chrome/browser/shared/public/commands/text_zoom_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
+#import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
+#import "ios/chrome/browser/shared/ui/util/util_swift.h"
 #import "ios/chrome/browser/shared/ui/util/vertical_bar_util.h"
 #import "ios/chrome/browser/toolbar/coordinator/buttons/toolbar_buttons_mediator.h"
 #import "ios/chrome/browser/toolbar/coordinator/toolbar_mediator.h"
@@ -66,6 +69,7 @@
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/public/toolbar_type.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/public/toolbar_utils.h"
 #import "ios/chrome/browser/toolbar/ui/buttons/toolbar_button.h"
+#import "ios/chrome/browser/toolbar/ui/buttons/toolbar_tab_grid_badge_button.h"
 #import "ios/chrome/browser/toolbar/ui/toolbar_constants.h"
 #import "ios/chrome/browser/toolbar/ui/vertical_sidebar_view_controller.h"
 #import "ios/chrome/browser/web/model/web_navigation_browser_agent.h"
@@ -117,6 +121,20 @@
 }
 @end
 
+namespace {
+
+// Expects that each view of `views_by_guide` owns its guide in
+// `layout_guide_center`.
+void ExpectViewsOwnGuides(NSDictionary<GuideName*, UIView*>* views_by_guide,
+                          LayoutGuideCenter* layout_guide_center) {
+  for (GuideName* guide in views_by_guide) {
+    EXPECT_EQ(views_by_guide[guide],
+              [layout_guide_center referencedViewUnderName:guide])
+        << guide.UTF8String;
+  }
+}
+
+}  // namespace
 
 // Unittests related to the MainToolbarCoordinator.
 class MainToolbarCoordinatorTest : public PlatformTest {
@@ -298,25 +316,119 @@ class MainToolbarCoordinatorTest : public PlatformTest {
     [browserLayoutState removeObserver:observer];
   }
 
+  // Returns a `FakeWebState` with `url` and the tab helpers that the toolbars
+  // need.
+  std::unique_ptr<web::FakeWebState> CreateWebState(const GURL& url) {
+    auto web_state = std::make_unique<web::FakeWebState>();
+    web_state->SetBrowserState(profile_.get());
+    web_state->SetNavigationManager(
+        std::make_unique<web::FakeNavigationManager>());
+    web_state->SetCurrentURL(url);
+    WebViewProxyTabHelper::CreateForWebState(web_state.get());
+    InfoBarManagerImpl::CreateForWebState(web_state.get());
+    InfobarBadgeTabHelper::CreateForWebState(web_state.get());
+    return web_state;
+  }
+
+  // Inserts a web page's `FakeWebState`, activating it if `activate`.
+  void InsertWebState(bool activate) {
+    browser()->GetWebStateList()->InsertWebState(
+        CreateWebState(GURL("https://chromium.org")),
+        WebStateList::InsertionParams::Automatic().Activate(activate));
+  }
+
   // Inserts and activates a `FakeWebState` at index 0 configured with `url`,
   // `is_loading`, and required tab helpers, returning the inserted `WebState`.
   web::FakeWebState* InsertActiveWebState(const GURL& url, bool is_loading) {
-    auto test_web_state = std::make_unique<web::FakeWebState>();
-    test_web_state->SetBrowserState(profile_.get());
-    test_web_state->SetNavigationManager(
-        std::make_unique<web::FakeNavigationManager>());
-    test_web_state->SetCurrentURL(url);
+    std::unique_ptr<web::FakeWebState> test_web_state = CreateWebState(url);
     test_web_state->SetLoading(is_loading);
     NewTabPageTabHelper::CreateForWebState(test_web_state.get());
-    WebViewProxyTabHelper::CreateForWebState(test_web_state.get());
-    InfoBarManagerImpl::CreateForWebState(test_web_state.get());
-    InfobarBadgeTabHelper::CreateForWebState(test_web_state.get());
 
     web::FakeWebState* web_state = test_web_state.get();
     browser()->GetWebStateList()->InsertWebState(
         std::move(test_web_state),
         WebStateList::InsertionParams::AtIndex(0).Activate());
     return web_state;
+  }
+
+  // Expects that, in the Next IA, the vertical sidebar replaces both toolbars'
+  // control buttons, owns their named layout guides, and stays current when
+  // the omnibox moves between the top and bottom toolbars. The caller sets the
+  // features up.
+  void ExpectVerticalSidebarFollowsOmniboxMoves() {
+    coordinator_ = [[MainToolbarCoordinator alloc] initWithBrowser:browser()];
+    [coordinator_ start];
+    // Only the first web state is activated: on activation changes,
+    // `ContextualPanelEntrypointMediator` expects tab helpers that these fake
+    // web states don't have.
+    InsertWebState(/*activate=*/true);
+
+    LayoutGuideCenter* layout_guide_center =
+        LayoutGuideCenterForBrowser(browser());
+    UIView* toolbar_tools_menu_button = chrome_test_util::FindViewById(
+        coordinator_.primaryToolbarViewController.view,
+        kToolbarToolsMenuButtonIdentifier);
+    ASSERT_EQ(toolbar_tools_menu_button,
+              [layout_guide_center referencedViewUnderName:kToolsMenuGuide]);
+
+    [coordinator_ setVerticalSidebarActive:YES];
+    VerticalSidebarViewController* sidebar =
+        base::apple::ObjCCastStrict<VerticalSidebarViewController>(
+            coordinator_.verticalSidebarViewController);
+    ASSERT_TRUE(sidebar.active);
+    ToolbarTabGridBadgeButton* tab_grid_button =
+        chrome_test_util::FindViewById<ToolbarTabGridBadgeButton>(
+            sidebar.view, kToolbarTabGridButtonIdentifier);
+    UIView* sidebar_tools_menu_button = chrome_test_util::FindViewById(
+        sidebar.view, kToolbarToolsMenuButtonIdentifier);
+    UIView* back_button = chrome_test_util::FindViewById(
+        sidebar.view, kToolbarBackButtonIdentifier);
+    UIView* forward_button = chrome_test_util::FindViewById(
+        sidebar.view, kToolbarForwardButtonIdentifier);
+    ASSERT_TRUE(tab_grid_button);
+    ASSERT_TRUE(sidebar_tools_menu_button);
+    ASSERT_TRUE(back_button);
+    ASSERT_TRUE(forward_button);
+    EXPECT_EQ(1u, tab_grid_button.tabCount);
+    NSDictionary<GuideName*, UIView*>* sidebar_buttons_by_guide = @{
+      kToolsMenuGuide : sidebar_tools_menu_button,
+      kBackButtonGuide : back_button,
+      kForwardButtonGuide : forward_button,
+      kTabSwitcherGuide : tab_grid_button,
+    };
+    ExpectViewsOwnGuides(sidebar_buttons_by_guide, layout_guide_center);
+    for (UIViewController* toolbar in @[
+           coordinator_.primaryToolbarViewController,
+           coordinator_.secondaryToolbarViewController
+         ]) {
+      UIView* tools_menu_button = chrome_test_util::FindViewById(
+          toolbar.view, kToolbarToolsMenuButtonIdentifier);
+      ASSERT_TRUE(tools_menu_button);
+      EXPECT_TRUE(tools_menu_button.hidden);
+    }
+
+    // The sidebar keeps getting updates whichever toolbar has the omnibox.
+    for (bool bottom_omnibox : {true, false}) {
+      GetApplicationContext()->GetLocalState()->SetBoolean(
+          omnibox::kIsOmniboxInBottomPosition, bottom_omnibox);
+      ASSERT_EQ(
+          bottom_omnibox ? ToolbarPosition::kBottom : ToolbarPosition::kTop,
+          browser()->GetBrowserLayoutState().toolbarPosition);
+      InsertWebState(/*activate=*/false);
+      EXPECT_EQ(static_cast<NSUInteger>(browser()->GetWebStateList()->count()),
+                tab_grid_button.tabCount);
+      ExpectViewsOwnGuides(sidebar_buttons_by_guide, layout_guide_center);
+    }
+
+    [coordinator_ setVerticalSidebarActive:NO];
+    EXPECT_FALSE(sidebar.active);
+    // The toolbar with the omnibox takes its guides back.
+    EXPECT_EQ(toolbar_tools_menu_button,
+              [layout_guide_center referencedViewUnderName:kToolsMenuGuide]);
+    // An inactive sidebar gets no updates.
+    const NSUInteger tab_count = tab_grid_button.tabCount;
+    InsertWebState(/*activate=*/false);
+    EXPECT_EQ(tab_count, tab_grid_button.tabCount);
   }
 
   Browser* browser() {
@@ -570,21 +682,18 @@ TEST_F(MainToolbarCoordinatorTest, NoVerticalSidebarWithoutDuoSupport) {
   if (IsDuoVerticalBarSupported()) {
     GTEST_SKIP() << "Requires a non-Duo simulator.";
   }
-  // The Next IA doesn't create the sidebar on any device yet.
-  feature_list_.InitAndDisableFeature(kChromeNextIa);
   coordinator_ = [[MainToolbarCoordinator alloc] initWithBrowser:browser()];
   [coordinator_ start];
   EXPECT_FALSE(coordinator_.verticalSidebarViewController);
 }
 
-// Tests that the Next IA doesn't create the vertical sidebar yet, even on
-// iPhone Duo (crbug.com/585168435).
-TEST_F(MainToolbarCoordinatorTest, NoVerticalSidebarInNextIaYet) {
+// Tests that the Next IA also creates the vertical sidebar on iPhone Duo.
+TEST_F(MainToolbarCoordinatorTest, VerticalSidebarCreatedInNextIa) {
   ScopedDuoVerticalBarSupportedForTesting duo_supported;
   feature_list_.InitAndEnableFeature(kChromeNextIa);
   coordinator_ = [[MainToolbarCoordinator alloc] initWithBrowser:browser()];
   [coordinator_ start];
-  EXPECT_FALSE(coordinator_.verticalSidebarViewController);
+  EXPECT_TRUE(coordinator_.verticalSidebarViewController);
 }
 
 // Tests that on iPhone Duo, the vertical sidebar exists as soon as the
@@ -617,4 +726,29 @@ TEST_F(MainToolbarCoordinatorTest, VerticalSidebarCreatedAtStartOnDuo) {
   [coordinator_ setVerticalSidebarOuterEdge:UIRectEdgeLeft];
   EXPECT_EQ(UIRectEdgeLeft, sidebar.view.outerEdge);
   [coordinator_ setVerticalSidebarActive:NO];
+}
+
+// Tests that, in the Next IA, the vertical sidebar replaces both toolbars'
+// control buttons, owns their named layout guides, and stays current when the
+// omnibox moves between the top and bottom toolbars.
+TEST_F(MainToolbarCoordinatorTest, VerticalSidebarFollowsOmniboxMoves) {
+  if (!IsBottomOmniboxAvailable()) {
+    return;
+  }
+  ScopedDuoVerticalBarSupportedForTesting duo_supported;
+  feature_list_.InitWithFeatures({kChromeNextIa}, {kFiveButtonAppBarLayout});
+  ExpectVerticalSidebarFollowsOmniboxMoves();
+}
+
+// Tests the same as `VerticalSidebarFollowsOmniboxMoves` in the five button
+// layout.
+TEST_F(MainToolbarCoordinatorTest,
+       VerticalSidebarFollowsOmniboxMovesFiveButtonLayout) {
+  if (!IsBottomOmniboxAvailable()) {
+    return;
+  }
+  ScopedDuoVerticalBarSupportedForTesting duo_supported;
+  feature_list_.InitWithFeatures(
+      {kChromeNextIa, kNextOldDesign, kFiveButtonAppBarLayout}, {});
+  ExpectVerticalSidebarFollowsOmniboxMoves();
 }

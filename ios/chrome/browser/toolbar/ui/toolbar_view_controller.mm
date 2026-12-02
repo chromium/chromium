@@ -26,6 +26,7 @@
 #import "ios/chrome/browser/shared/ui/util/rtl_geometry.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
+#import "ios/chrome/browser/shared/ui/util/vertical_bar_util.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/banner_promo_view.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/public/toolbar_constants.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/public/toolbar_utils.h"
@@ -204,6 +205,9 @@ CGFloat ButtonAlphaForProgress(CGFloat progress) {
   UIMenu* _assistantButtonMenu;
   ToolbarTabGridBadgeButton* _tabGridButton;
   ToolbarButton* _toolsMenuButton;
+  // Whether the control buttons are hidden while the vertical sidebar shows
+  // them.
+  BOOL _controlButtonsHiddenForVerticalSidebar;
 
   // Button taking the full size of the toolbar. Exits fullscreen mode to expand
   // the toolbar when tapped.
@@ -465,6 +469,26 @@ CGFloat ButtonAlphaForProgress(CGFloat progress) {
   return locationBarContainerCopy;
 }
 
+- (void)setControlButtonsHiddenForVerticalSidebar:(BOOL)hidden {
+  if (_controlButtonsHiddenForVerticalSidebar == hidden) {
+    return;
+  }
+  _controlButtonsHiddenForVerticalSidebar = hidden;
+  [self loadViewIfNeeded];
+  if (_navigationButtonsContainer) {
+    // The container holds the back and forward buttons.
+    _navigationButtonsContainer.hidden = hidden;
+  } else {
+    _backButton.forceHidden = hidden;
+    _forwardButton.forceHidden = hidden;
+    [self updateOldDesignForwardButtonVisibility];
+  }
+  _tabGridButton.forceHidden = hidden;
+  _toolsMenuButton.forceHidden = hidden;
+  [self updateLoadingButtonsHidden];
+  [self updateLayoutGuides];
+}
+
 #pragma mark - Properties
 
 - (void)setLocationBarViewController:
@@ -684,11 +708,7 @@ CGFloat ButtonAlphaForProgress(CGFloat progress) {
     return;
   } else if (IsNextOldDesignEnabled()) {
     _forwardButton.enabled = canGoForward;
-    if (IsRegularXRegularSizeClass(self)) {
-      _forwardButton.hidden = NO;
-    } else {
-      _forwardButton.hidden = !canGoForward;
-    }
+    [self updateOldDesignForwardButtonVisibility];
     return;
   }
 
@@ -785,8 +805,7 @@ CGFloat ButtonAlphaForProgress(CGFloat progress) {
     // Loading UI should not be shown on the NTP.
     BOOL mustHideLoadingUI = !isLoading || NTPVisible;
     _isLoading = !mustHideLoadingUI;
-    _reloadButton.forceHidden = !mustHideLoadingUI;
-    _stopButton.forceHidden = mustHideLoadingUI;
+    [self updateLoadingButtonsHidden];
 
     if (_hasOmnibox && loadingStateChanged && isLoading) {
       [_progressBar setProgress:0.0 animated:NO];
@@ -1794,6 +1813,7 @@ CGFloat ButtonAlphaForProgress(CGFloat progress) {
   _trailingShareButton = [self.buttonFactory makeShareButton];
   _trailingShareButton.enabled = _shareEnabled;
   [actions configureButton:_trailingShareButton ofType:ToolbarButtonTypeShare];
+  [self updateTrailingShareButtonForDuoFoldedLayout];
   _assistantButton = [self.buttonFactory makeAssistantButton];
   [actions configureButton:_assistantButton ofType:ToolbarButtonTypeAssistant];
   _tabGridButton = [self.buttonFactory makeTabGridButton];
@@ -2152,6 +2172,7 @@ CGFloat ButtonAlphaForProgress(CGFloat progress) {
     [_locationBarContainer.trailingAnchor
         constraintEqualToAnchor:_trailingStackView.leadingAnchor
                        constant:-locationBarMargin],
+    widthConstraint,
   ];
 
   CGFloat regularMargin = IsNextOldDesignEnabled()
@@ -2209,26 +2230,11 @@ CGFloat ButtonAlphaForProgress(CGFloat progress) {
   [NSLayoutConstraint deactivateConstraints:_landscapeOrientationConstraints];
   [NSLayoutConstraint deactivateConstraints:_regularRegularConstraints];
 
-  if (IsFiveButtonAppBarLayoutEnabled()) {
-    if (IsRegularXRegularSizeClass(self)) {
-      [NSLayoutConstraint activateConstraints:_regularRegularConstraints];
-    } else if (IsIPhoneLandscape(self)) {
-      [NSLayoutConstraint activateConstraints:_landscapeOrientationConstraints];
-    } else {
-      [NSLayoutConstraint activateConstraints:_portraitOrientationConstraints];
-    }
-  } else if (IsNextOldDesignEnabled()) {
-    if (IsRegularXRegularSizeClass(self)) {
-      _forwardButton.hidden = NO;
-      [NSLayoutConstraint activateConstraints:_regularRegularConstraints];
-    } else if (IsIPhoneLandscape(self)) {
-      _forwardButton.hidden = !_forwardButton.enabled;
-      [NSLayoutConstraint activateConstraints:_landscapeOrientationConstraints];
-    } else {
-      _forwardButton.hidden = !_forwardButton.enabled;
-      [NSLayoutConstraint activateConstraints:_portraitOrientationConstraints];
-    }
-  } else if (IsRegularXRegularSizeClass(self)) {
+  if (IsNextOldDesignEnabled()) {
+    [self updateOldDesignForwardButtonVisibility];
+  }
+
+  if (IsRegularXRegularSizeClass(self)) {
     [NSLayoutConstraint activateConstraints:_regularRegularConstraints];
   } else if (IsIPhoneLandscape(self)) {
     [NSLayoutConstraint activateConstraints:_landscapeOrientationConstraints];
@@ -2397,6 +2403,7 @@ CGFloat ButtonAlphaForProgress(CGFloat progress) {
 
 // Called when the size class is updated.
 - (void)sizeClassDidChange {
+  [self updateTrailingShareButtonForDuoFoldedLayout];
   if ((!_hasOmnibox || !IsSplitToolbarMode(self)) && _locationIndicatorActive) {
     [self setLocationIndicatorVisible:NO forNotification:nil];
   }
@@ -2412,6 +2419,17 @@ CGFloat ButtonAlphaForProgress(CGFloat progress) {
     _bannerPromoBackgroundHeightConstraint.constant = [self
         bannerPromoBackgroundHeightForFullscreenProgress:_fullscreenProgress];
   }
+}
+
+// Hides the trailing share button in the iPhone Duo folded layout, where the
+// omnibox shows the share button instead (see `-[LocationBarViewController
+// updateTrailingButtonState]`). Only one of them may be visible, as both claim
+// `kShareButtonGuide`. Both follow the size classes, so neither depends on the
+// vertical sidebar, which only shows up after the trait change. The five button
+// layout's omnibox has no share button, so its toolbar keeps its own.
+- (void)updateTrailingShareButtonForDuoFoldedLayout {
+  _trailingShareButton.forceHidden = IsDuoFoldedLayout(self.traitCollection) &&
+                                     !IsFiveButtonAppBarLayoutEnabled();
 }
 
 // Safely updates a layout guide by either referencing `view` or unreferencing
@@ -2434,15 +2452,20 @@ CGFloat ButtonAlphaForProgress(CGFloat progress) {
   }
 
   BOOL hideToolbar = [self shouldHideToolbar];
+  // The vertical sidebar's buttons own these guides while it shows them.
+  BOOL hideControlButtons =
+      hideToolbar || _controlButtonsHiddenForVerticalSidebar;
 
-  [self updateGuide:kToolsMenuGuide withView:_toolsMenuButton hide:hideToolbar];
+  [self updateGuide:kToolsMenuGuide
+           withView:_toolsMenuButton
+               hide:hideControlButtons];
 
   [self updateGuide:kBackButtonGuide
            withView:_backButton
-               hide:hideToolbar || _backButton.isHidden];
+               hide:hideControlButtons || _backButton.isHidden];
   [self updateGuide:kForwardButtonGuide
            withView:_forwardButton
-               hide:hideToolbar || _forwardButton.isHidden];
+               hide:hideControlButtons || _forwardButton.isHidden];
 
   if (IsFiveButtonAppBarLayoutEnabled()) {
     // The leading share button in the toolbar is visible in a window with
@@ -2478,6 +2501,27 @@ CGFloat ButtonAlphaForProgress(CGFloat progress) {
                hide:hideAssistant];
 
   [self updateTabSwitcherGuide];
+}
+
+// Updates the forward button's visibility in the old design, which hides it
+// while disabled, except in Regular-Regular. The five button layout leaves it
+// to its visibility mask.
+- (void)updateOldDesignForwardButtonVisibility {
+  CHECK(IsNextOldDesignEnabled());
+  if (IsFiveButtonAppBarLayoutEnabled() || _forwardButton.forceHidden) {
+    return;
+  }
+  _forwardButton.hidden =
+      !IsRegularXRegularSizeClass(self) && !_forwardButton.enabled;
+}
+
+// Shows the reload or the stop button for the loading state, unless the
+// control buttons are hidden for the vertical sidebar.
+- (void)updateLoadingButtonsHidden {
+  _reloadButton.forceHidden =
+      _controlButtonsHiddenForVerticalSidebar || _isLoading;
+  _stopButton.forceHidden =
+      _controlButtonsHiddenForVerticalSidebar || !_isLoading;
 }
 
 // Conditionally registers the Tab Switcher layout guide.
