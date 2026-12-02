@@ -362,6 +362,7 @@ export class OpenTabsDelegate implements
       hoveredActionButton: {
         icon: 'cr:close',
         ariaLabel: closeAriaLabel,
+        tooltip: loadTimeData.getString('closeTabTooltip'),
       },
       data: item,
     };

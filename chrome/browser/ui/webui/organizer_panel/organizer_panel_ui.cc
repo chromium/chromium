@@ -81,6 +81,7 @@ OrganizerPanelUI::OrganizerPanelUI(content::WebUI* web_ui)
       {"close", IDS_ORGANIZER_PANEL_CLOSE_TAB_SEARCH},
       {"closeSplitView", IDS_ORGANIZER_PANEL_CLOSE_SPLIT_VIEW},
       {"closeTab", IDS_ORGANIZER_PANEL_CLOSE_TAB},
+      {"closeTabTooltip", IDS_ORGANIZER_PANEL_CLOSE_TAB_TOOLTIP},
       {"collapse", IDS_ORGANIZER_PANEL_COLLAPSE},
       {"createTabGroup", IDS_ORGANIZER_PANEL_CREATE_TAB_GROUP},
       {"currentlyPlaying", IDS_ORGANIZER_PANEL_CURRENTLY_PLAYING},

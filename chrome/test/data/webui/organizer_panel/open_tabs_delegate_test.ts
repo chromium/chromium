@@ -164,6 +164,7 @@ suite('OpenTabsDelegateTest', () => {
       audioMuted: 'Audio muted',
       closeSplitView: 'Close split view: $1, $2',
       closeTab: 'Close $1',
+      closeTabTooltip: 'Close tab',
       currentlyPlaying: 'Currently playing',
       isIncognitoMode: false,
       oneTab: '1 tab',
@@ -214,6 +215,7 @@ suite('OpenTabsDelegateTest', () => {
     assertEquals('cr:close', item.hoveredActionButton?.icon);
     assertEquals(
         `Close ${youtubeTab.title}`, item.hoveredActionButton?.ariaLabel);
+    assertEquals('Close tab', item.hoveredActionButton?.tooltip);
     assertDeepEquals({type: OpenTabsItemType.TAB, tab: youtubeTab}, item.data);
   });
 
@@ -922,6 +924,7 @@ suite('OpenTabsDelegateTest', () => {
         assertEquals(
             `Close split view: ${SPLIT_TAB_1_TITLE}, ${SPLIT_TAB_2_TITLE}`,
             items[0]!.hoveredActionButton?.ariaLabel);
+        assertEquals('Close tab', items[0]!.hoveredActionButton?.tooltip);
 
         delegate.onItemActionButtonClicked(items[0]!);
 
