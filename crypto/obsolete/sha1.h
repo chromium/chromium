@@ -49,6 +49,11 @@ namespace autofill {
 uint64_t StrToHash64Bit(std::string_view str);
 }  // namespace autofill
 
+namespace bookmarks_api {
+std::array<uint8_t, crypto::obsolete::kSha1Size> Sha1ForBookmarkApiUuid(
+    std::string_view name);
+}  // namespace bookmarks_api
+
 namespace component_updater {
 std::string HashUsername(std::string_view username);
 }
@@ -152,6 +157,8 @@ class CRYPTO_EXPORT Sha1 {
   friend std::string ash::quick_start::GetHashedAuthToken(
       std::string_view authentication_token);
   friend uint64_t autofill::StrToHash64Bit(std::string_view str);
+  friend std::array<uint8_t, crypto::obsolete::kSha1Size>
+  bookmarks_api::Sha1ForBookmarkApiUuid(std::string_view name);
   friend std::string component_updater::HashUsername(std::string_view username);
   friend std::string crx_file::id_util::HashedIdInHex(std::string_view id);
   friend std::array<uint8_t, crypto::obsolete::kSha1Size>

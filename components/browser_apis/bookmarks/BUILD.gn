@@ -49,6 +49,7 @@ source_set("impl") {
     "//base",
     "//components/bookmarks/browser",
     "//components/bookmarks/managed",
+    "//crypto",
     "//url",
   ]
 }

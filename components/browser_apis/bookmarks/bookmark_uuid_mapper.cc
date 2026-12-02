@@ -12,13 +12,18 @@
 #include "base/check.h"
 #include "base/check_deref.h"
 #include "base/containers/span.h"
-#include "base/hash/sha1.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "components/bookmarks/browser/bookmark_node.h"
+#include "crypto/obsolete/sha1.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 
 namespace bookmarks_api {
+
+std::array<uint8_t, crypto::obsolete::kSha1Size> Sha1ForBookmarkApiUuid(
+    std::string_view name) {
+  return crypto::obsolete::Sha1::Hash(name);
+}
 
 namespace {
 
@@ -79,7 +84,8 @@ base::Uuid DeriveApiUuid(const bookmarks::BookmarkNode* node,
                          BookmarkStorage storage) {
   const std::string name = base::StrCat(
       {GetStoragePrefix(storage), ":", node->uuid().AsLowercaseString()});
-  const base::SHA1Digest digest = base::SHA1Hash(base::as_byte_span(name));
+  const std::array<uint8_t, crypto::obsolete::kSha1Size> digest =
+      Sha1ForBookmarkApiUuid(name);
   return FormatAsV5Uuid(base::span(digest).first<16>());
 }
 

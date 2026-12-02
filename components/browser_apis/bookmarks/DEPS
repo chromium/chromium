@@ -5,6 +5,9 @@ include_rules = [
 ]
 
 specific_include_rules = {
+  "bookmark_uuid_mapper\\.cc": [
+    "+crypto/obsolete/sha1.h",
+  ],
   ".*_unittest\\.cc": [
     "+skia",
   ],
