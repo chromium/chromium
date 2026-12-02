@@ -69,11 +69,11 @@ enum class UserActionBuckets {
   kPreviewStarted = 5,
   // kInitiatorCrashed = 6,  // no longer used
   kInitiatorClosed = 7,
-  kPrintWithCloudPrint = 8,
+  // kPrintWithCloudPrint = 8,  // no longer used
   // kPrintWithPrivet = 9,  // no longer used
   kPrintWithExtension = 10,
   kOpenInMacPreview = 11,
-  kPrintToGoogleDrive = 12,
+  // kPrintToGoogleDrive = 12,  // no longer used
   kPrintToGoogleDriveCros = 13,
   kMaxValue = kPrintToGoogleDriveCros
 };
