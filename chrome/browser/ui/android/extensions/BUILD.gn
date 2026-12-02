@@ -227,6 +227,7 @@ static_library("test_support") {
       "//chrome/browser/ui/android/extensions:test_support_jni_headers",
       "//chrome/browser/ui/extensions",
       "//chrome/browser/ui/toolbar",
+      "//components/sync/model",
       "//extensions:test_support",
       "//extensions/browser",
       "//extensions/common",

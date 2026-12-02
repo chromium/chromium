@@ -118,6 +118,15 @@ public class ExtensionsToolbarBridge implements Destroyable {
         return ExtensionsToolbarBridgeJni.get().onRequestAccessButtonClicked(mNative, webContents);
     }
 
+    public boolean isExtensionEligibleForManageSiteAccessIPH(
+            String extensionId, @Nullable WebContents webContents) {
+        if (webContents == null || webContents.isDestroyed()) {
+            return false;
+        }
+        return ExtensionsToolbarBridgeJni.get()
+                .isExtensionEligibleForManageSiteAccessIPH(mNative, extensionId, webContents);
+    }
+
     public RequestAccessButtonParams getRequestAccessButtonParams(WebContents webContents) {
         RequestAccessButtonParams params =
                 ExtensionsToolbarBridgeJni.get().getRequestAccessButtonParams(mNative, webContents);
@@ -145,6 +154,15 @@ public class ExtensionsToolbarBridge implements Destroyable {
     public void showManageExtensionsIPH() {
         for (Observer observer : mObservers) {
             observer.showManageExtensionsIPH();
+        }
+    }
+
+    @CalledByNative
+    public void showManageSiteAccessIPH(
+            @JniType("std::string") String extensionId,
+            @JniType("std::u16string") String extensionName) {
+        for (Observer observer : mObservers) {
+            observer.showManageSiteAccessIPH(extensionId, extensionName);
         }
     }
 
@@ -296,6 +314,9 @@ public class ExtensionsToolbarBridge implements Destroyable {
         // Called when the manage extensions IPH should be shown.
         default void showManageExtensionsIPH() {}
 
+        // Called when the manage site access IPH should be shown.
+        default void showManageSiteAccessIPH(String extensionId, String extensionName) {}
+
         // Called when the pinned by default IPH should be shown.
         default void showPinnedByDefaultIPH(String extensionId) {}
     }
@@ -371,6 +392,11 @@ public class ExtensionsToolbarBridge implements Destroyable {
 
         boolean onRequestAccessButtonClicked(
                 JniPtr<NativeExtensionsToolbarAndroid> self,
+                @JniType("content::WebContents*") WebContents webContents);
+
+        boolean isExtensionEligibleForManageSiteAccessIPH(
+                JniPtr<NativeExtensionsToolbarAndroid> self,
+                @JniType("std::string") String extensionId,
                 @JniType("content::WebContents*") WebContents webContents);
 
         RequestAccessButtonParams getRequestAccessButtonParams(

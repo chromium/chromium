@@ -11,6 +11,7 @@
 #include "base/android/jni_string.h"
 #include "base/check_deref.h"
 #include "base/containers/span.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/notimplemented.h"
 #include "base/task/single_thread_task_runner.h"
@@ -24,9 +25,15 @@
 #include "chrome/browser/ui/extensions/extensions_toolbar_view_model.h"
 #include "chrome/browser/ui/extensions/settings_api_bubble_helpers.h"
 #include "chrome/browser/ui/toolbar/toolbar_actions_model.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "extensions/browser/extension_registry.h"
+#include "extensions/browser/permissions/site_permissions_helper.h"
 #include "extensions/browser/permissions_manager.h"
+#include "extensions/browser/ui_util.h"
+#include "extensions/common/extension.h"
+#include "extensions/common/extension_features.h"
+#include "extensions/common/permissions/permissions_data.h"
 #include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/base_window.h"
@@ -38,6 +45,8 @@
 #include "ui/gfx/image/canvas_image_source.h"
 #include "ui/gfx/image/image_skia_rep.h"
 #include "ui/gfx/paint_vector_icon.h"
+#include "url/gurl.h"
+#include "url/origin.h"
 
 // Must come after headers that provide symbols used by @JniType.
 #include "chrome/browser/ui/android/extensions/jni_headers/ExtensionAction_jni.h"
@@ -222,7 +231,86 @@ void ExtensionsToolbarAndroid::OnActiveWebContentsChanged(
       AttachCurrentThread(), java_object_, web_contents);
   if (web_contents) {
     extensions::MaybeShowExtensionControlledNewTabPage(browser_, web_contents);
+    MaybeShowManageSiteAccessIPH(*web_contents);
   }
+}
+
+void ExtensionsToolbarAndroid::MaybeShowManageSiteAccessIPH(
+    content::WebContents& web_contents) {
+  if (!base::FeatureList::IsEnabled(
+          extensions_features::kExtensionsMenuAccessControl) ||
+      !base::FeatureList::IsEnabled(
+          extensions_features::kExtensionInstallSiteAccessOptions)) {
+    return;
+  }
+
+  const ui::BaseWindow* const window = browser_->GetWindow();
+  if (!window || !window->IsActive()) {
+    return;
+  }
+
+  const Extension* const eligible_extension =
+      toolbar_view_model_->GetEligibleExtensionForManageSiteAccessIPH(
+          web_contents);
+  if (!eligible_extension) {
+    return;
+  }
+
+  Java_ExtensionsToolbarBridge_showManageSiteAccessIPH(
+      AttachCurrentThread(), java_object_, eligible_extension->id(),
+      ui_util::GetFixupExtensionNameForUIDisplay(eligible_extension->name()));
+}
+
+bool ExtensionsToolbarAndroid::IsExtensionEligibleForManageSiteAccessIPH(
+    const ToolbarActionsModel::ActionId& extension_id,
+    content::WebContents* web_contents) {
+  if (!web_contents) {
+    return false;
+  }
+
+  Profile* const profile = browser_->GetProfile();
+  if (!profile || profile->IsOffTheRecord()) {
+    return false;
+  }
+
+  const GURL& url = web_contents->GetLastCommittedURL();
+  const auto* const actions_model = ToolbarActionsModel::Get(profile);
+  if (!url.is_valid() || !actions_model ||
+      actions_model->IsRestrictedUrl(url)) {
+    return false;
+  }
+
+  auto* const permissions_manager = PermissionsManager::Get(profile);
+  if (!permissions_manager) {
+    return false;
+  }
+
+  const url::Origin origin =
+      web_contents->GetPrimaryMainFrame()->GetLastCommittedOrigin();
+  if (permissions_manager->GetUserSiteSetting(origin) !=
+      PermissionsManager::UserSiteSetting::kCustomizeByExtension) {
+    return false;
+  }
+
+  const auto* const extension_registry = ExtensionRegistry::Get(profile);
+  const Extension* const extension =
+      extension_registry
+          ? extension_registry->enabled_extensions().GetByID(extension_id)
+          : nullptr;
+  if (!extension || extension->permissions_data()->IsPolicyBlockedHost(url)) {
+    return false;
+  }
+
+  const PermissionsManager::ExtensionSiteAccess site_access =
+      permissions_manager->GetSiteAccess(*extension, url);
+  if (site_access.has_site_access || site_access.has_all_sites_access ||
+      !site_access.withheld_site_access) {
+    return false;
+  }
+
+  return SitePermissionsHelper(profile).GetSiteInteraction(*extension,
+                                                           web_contents) ==
+         SitePermissionsHelper::SiteInteraction::kWithheld;
 }
 
 void ExtensionsToolbarAndroid::OnToolbarControlStateUpdated() {

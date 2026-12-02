@@ -19,6 +19,7 @@ import android.view.ViewStub;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import org.chromium.base.Callback;
 import org.chromium.base.CallbackUtils;
 import org.chromium.base.lifetime.LifetimeAssert;
 import org.chromium.base.supplier.NullableObservableSupplier;
@@ -44,6 +45,7 @@ import org.chromium.components.feature_engagement.FeatureConstants;
 import org.chromium.components.prefs.PrefChangeRegistrar;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.user_prefs.UserPrefs;
+import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.browser.selection.SelectionDropdownMenuDelegate;
 import org.chromium.ui.base.ViewUtils;
 import org.chromium.ui.base.WindowAndroid;
@@ -84,11 +86,44 @@ public class ExtensionsToolbarCoordinatorImpl
     private boolean mCanShowMenuIcon = true;
     private boolean mShowExtensionsMenuPending;
     private boolean mIsDestroyed;
+    private @Nullable UserEducationHelper mManageSiteAccessIphHelper;
+    private @Nullable String mManageSiteAccessIphExtensionId;
+    private final Callback<@Nullable Tab> mCurrentTabObserver =
+            (tab) -> maybeDismissManageSiteAccessIph(tab != null ? tab.getWebContents() : null);
     private final ExtensionsToolbarBridge.Observer mExtensionsToolbarBridgeObserver =
             new ExtensionsToolbarBridge.Observer() {
                 @Override
+                public void onActionRemoved(String actionId) {
+                    if (actionId.equals(mManageSiteAccessIphExtensionId)) {
+                        dismissManageSiteAccessIph();
+                    }
+                }
+
+                @Override
+                public void onActionUpdated(String actionId) {
+                    if (actionId.equals(mManageSiteAccessIphExtensionId)) {
+                        maybeDismissManageSiteAccessIphForCurrentTab();
+                    }
+                }
+
+                @Override
+                public void onActiveWebContentsChanged(@Nullable WebContents webContents) {
+                    maybeDismissManageSiteAccessIph(webContents);
+                }
+
+                @Override
+                public void onToolbarControlStateUpdated() {
+                    maybeDismissManageSiteAccessIphForCurrentTab();
+                }
+
+                @Override
                 public void showManageExtensionsIPH() {
                     showIphInternal();
+                }
+
+                @Override
+                public void showManageSiteAccessIPH(String extensionId, String extensionName) {
+                    showManageSiteAccessIphInternal(extensionId, extensionName);
                 }
 
                 @Override
@@ -133,6 +168,7 @@ public class ExtensionsToolbarCoordinatorImpl
         mWindowAndroid = windowAndroid;
         mProfile = profile;
         mCurrentTabSupplier = currentTabSupplier;
+        mCurrentTabSupplier.addSyncObserver(mCurrentTabObserver);
         mOnFeatureRemoved = onFeatureRemoved;
 
         extensionsToolbarStub.setLayoutResource(R.layout.extensions_toolbar_container);
@@ -238,6 +274,8 @@ public class ExtensionsToolbarCoordinatorImpl
         }
         mIsDestroyed = true;
 
+        dismissManageSiteAccessIph();
+
         if (mLayoutChangeListener != null && mContainer != null) {
             View anchorView = mContainer.findViewById(R.id.extensions_menu_button);
             if (anchorView != null) {
@@ -254,6 +292,9 @@ public class ExtensionsToolbarCoordinatorImpl
         }
         if (mContainer != null && mContainer.getContext() != null) {
             mContainer.getContext().unregisterComponentCallbacks(this);
+        }
+        if (mCurrentTabSupplier != null) {
+            mCurrentTabSupplier.removeObserver(mCurrentTabObserver);
         }
 
         mExtensionsToolbarBridge.removeObserver(mExtensionsToolbarBridgeObserver);
@@ -318,6 +359,7 @@ public class ExtensionsToolbarCoordinatorImpl
 
     @Override
     public void showExtensionsMenu() {
+        dismissManageSiteAccessIph();
         mShowExtensionsMenuPending = true;
         updateMenuIconVisibility();
 
@@ -455,6 +497,94 @@ public class ExtensionsToolbarCoordinatorImpl
                         .build());
     }
 
+    private void showManageSiteAccessIphInternal(String extensionId, String extensionName) {
+        if (mIsDestroyed
+                || mProfile.shutdownStarted()
+                || !mWindowAndroid.isTopResumedActivity()
+                || mExtensionsMenuCoordinator.isExtensionsMenuOpen()
+                || mManageSiteAccessIphHelper != null) {
+            return;
+        }
+
+        Activity activity = mWindowAndroid.getActivity().get();
+        if (activity == null) {
+            return;
+        }
+
+        View anchorView = mContainer.findViewById(R.id.extensions_menu_button);
+        if (anchorView == null || !anchorView.isShown()) {
+            return;
+        }
+
+        Object[] stringArgs = new Object[] {extensionName};
+        UserEducationHelper helper =
+                new UserEducationHelper(activity, mProfile, new Handler(Looper.getMainLooper()));
+        mManageSiteAccessIphHelper = helper;
+        mManageSiteAccessIphExtensionId = extensionId;
+        helper.requestShowIph(
+                new IphCommandBuilder(
+                                anchorView.getContext().getResources(),
+                                FeatureConstants.IPH_EXTENSIONS_MANAGE_SITE_ACCESS_TUTORIAL,
+                                R.string.extensions_manage_site_access_iph,
+                                stringArgs,
+                                R.string.extensions_manage_site_access_iph,
+                                stringArgs)
+                        .setAnchorView(anchorView)
+                        .setPreferredHorizontalOrientation(
+                                HorizontalOrientation.MAX_AVAILABLE_SPACE)
+                        .setHorizontalOverlapAnchor(true)
+                        .setInsetRect(new Rect())
+                        .setOnShowCallback(
+                                () -> {
+                                    if (mManageSiteAccessIphHelper != helper || mIsDestroyed) {
+                                        helper.dismissTextBubble();
+                                    }
+                                })
+                        .setOnNotShownCallback(
+                                () -> {
+                                    if (mManageSiteAccessIphHelper == helper) {
+                                        mManageSiteAccessIphHelper = null;
+                                        mManageSiteAccessIphExtensionId = null;
+                                    }
+                                })
+                        .setOnDismissCallback(
+                                () -> {
+                                    if (mManageSiteAccessIphHelper == helper) {
+                                        mManageSiteAccessIphHelper = null;
+                                        mManageSiteAccessIphExtensionId = null;
+                                    }
+                                })
+                        .build());
+    }
+
+    private void maybeDismissManageSiteAccessIph(@Nullable WebContents webContents) {
+        if (mManageSiteAccessIphHelper == null || mManageSiteAccessIphExtensionId == null) {
+            return;
+        }
+        if (!mExtensionsToolbarBridge.isExtensionEligibleForManageSiteAccessIPH(
+                mManageSiteAccessIphExtensionId, webContents)) {
+            dismissManageSiteAccessIph();
+        }
+    }
+
+    private void maybeDismissManageSiteAccessIphForCurrentTab() {
+        if (mManageSiteAccessIphHelper == null) {
+            return;
+        }
+        Tab currentTab = mCurrentTabSupplier != null ? mCurrentTabSupplier.get() : null;
+        maybeDismissManageSiteAccessIph(currentTab != null ? currentTab.getWebContents() : null);
+    }
+
+    private void dismissManageSiteAccessIph() {
+        if (mManageSiteAccessIphHelper == null) {
+            return;
+        }
+        UserEducationHelper helper = mManageSiteAccessIphHelper;
+        mManageSiteAccessIphHelper = null;
+        mManageSiteAccessIphExtensionId = null;
+        helper.dismissTextBubble();
+    }
+
     private void saveMenuButtonPinState(boolean pinned) {
         mPrefService.setBoolean(Pref.PIN_EXTENSIONS_MENU_BUTTON, pinned);
         updateMenuButtonPinState();
@@ -486,6 +616,9 @@ public class ExtensionsToolbarCoordinatorImpl
     private void updateMenuIconVisibility() {
         int visibility = shouldShowMenuIcon() ? View.VISIBLE : View.GONE;
         mContainer.findViewById(R.id.extensions_menu_button).setVisibility(visibility);
+        if (visibility != View.VISIBLE) {
+            dismissManageSiteAccessIph();
+        }
     }
 
     private boolean shouldShowMenuIcon() {

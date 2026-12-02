@@ -32,6 +32,8 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import static org.chromium.base.test.transit.ViewFinder.waitForNoView;
@@ -78,6 +80,7 @@ import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.tabbed_mode.TabbedAppMenuPropertiesDelegate;
+import org.chromium.chrome.browser.tabmodel.TabModelUtils;
 import org.chromium.chrome.browser.ui.desktop_windowing.AppHeaderUtils;
 import org.chromium.chrome.browser.ui.extensions.ExtensionTestMessageListener;
 import org.chromium.chrome.browser.ui.extensions.ExtensionTestUtils;
@@ -85,8 +88,10 @@ import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.chrome.test.transit.page.WebPageStation;
+import org.chromium.components.browser_ui.widget.textbubble.TextBubble;
 import org.chromium.components.embedder_support.util.UrlConstants;
 import org.chromium.components.embedder_support.view.ContentView;
+import org.chromium.components.feature_engagement.FeatureConstants;
 import org.chromium.components.feature_engagement.Tracker;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.content_public.browser.WebContents;
@@ -149,6 +154,7 @@ public class ExtensionsToolbarTest {
     public void tearDown() {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
+                    TextBubble.dismissBubbles();
                     if (mActivityTestRule.getActivity() != null) {
                         mActivityTestRule.getActivity().onTopResumedActivityChanged(true);
                     }
@@ -1241,19 +1247,7 @@ public class ExtensionsToolbarTest {
         "IPH_ExtensionsPinnedByDefault"
     })
     public void testPinnedByDefaultIphShowsOnExtensionInstall() throws IOException {
-        Tracker tracker = mock(Tracker.class);
-        when(tracker.shouldTriggerHelpUi(anyString())).thenReturn(false);
-        when(tracker.shouldTriggerHelpUi(eq("IPH_ExtensionsPinnedByDefault"))).thenReturn(true);
-        when(tracker.wouldTriggerHelpUi(anyString())).thenReturn(false);
-        when(tracker.wouldTriggerHelpUi(eq("IPH_ExtensionsPinnedByDefault"))).thenReturn(true);
-        doAnswer(
-                        invocation -> {
-                            invocation.<Callback<Boolean>>getArgument(0).onResult(true);
-                            return null;
-                        })
-                .when(tracker)
-                .addOnInitializedCallback(any());
-        TrackerFactory.setTrackerForTests(tracker);
+        setUpTestIphTracker(FeatureConstants.IPH_EXTENSIONS_PINNED_BY_DEFAULT_FEATURE);
         // Enable the pinned by default preference so that the IPH appears.
         ThreadUtils.runOnUiThreadBlocking(
                 () -> UserPrefs.get(mProfile).setBoolean("extensions.pinned_by_default", true));
@@ -1453,5 +1447,289 @@ public class ExtensionsToolbarTest {
                                     }
                                 })
                         .build());
+    }
+
+    private Tracker setUpTestIphTracker(String featureName) {
+        Tracker tracker = mock(Tracker.class);
+        when(tracker.shouldTriggerHelpUi(anyString())).thenReturn(false);
+        when(tracker.shouldTriggerHelpUi(eq(featureName))).thenReturn(true);
+        when(tracker.wouldTriggerHelpUi(anyString())).thenReturn(false);
+        when(tracker.wouldTriggerHelpUi(eq(featureName))).thenReturn(true);
+        doAnswer(
+                        invocation -> {
+                            invocation.<Callback<Boolean>>getArgument(0).onResult(true);
+                            return null;
+                        })
+                .when(tracker)
+                .addOnInitializedCallback(any());
+        TrackerFactory.setTrackerForTests(tracker);
+        return tracker;
+    }
+
+    @Test
+    @LargeTest
+    @EnableFeatures({
+        "ExtensionInstallSiteAccessOptions",
+        "ExtensionsMenuAccessControl",
+        "IPH_ExtensionsManageSiteAccessTutorial"
+    })
+    public void testManageSiteAccessIphShowsOnEligibleSite() {
+        Tracker tracker =
+                setUpTestIphTracker(FeatureConstants.IPH_EXTENSIONS_MANAGE_SITE_ACCESS_TUTORIAL);
+
+        // Install a CWS extension with withheld host permissions for a non-matching host first,
+        // and verify navigating to the test server does not trigger the IPH.
+        String nonMatchingId =
+                ExtensionTestUtils.installWebstoreExtensionWithWithheldPermissions(
+                        mProfile, "Other Extension", "*://other.example/*");
+        mInstalledTestExtensions.add(nonMatchingId);
+        mPage =
+                mPage.loadWebPageProgrammatically(
+                        mTestServer.getURL("/chrome/test/data/android/simple.html"));
+        verify(tracker, never())
+                .shouldTriggerHelpUi(
+                        eq(FeatureConstants.IPH_EXTENSIONS_MANAGE_SITE_ACCESS_TUTORIAL));
+
+        // Now install an eligible CWS extension matching the test server host and navigate.
+        String extensionId =
+                ExtensionTestUtils.installWebstoreExtensionWithWithheldPermissions(
+                        mProfile, "Sample Extension", "*://127.0.0.1/*");
+        mInstalledTestExtensions.add(extensionId);
+        mPage =
+                mPage.loadWebPageProgrammatically(
+                        mTestServer.getURL("/chrome/test/data/android/google.html"));
+
+        waitForManageSiteAccessIphShown("Sample Extension");
+    }
+
+    private void waitForManageSiteAccessIphShown(String extensionName) {
+        String expectedText =
+                mActivityTestRule
+                        .getActivity()
+                        .getString(R.string.extensions_manage_site_access_iph, extensionName);
+        CriteriaHelper.pollInstrumentationThread(
+                () -> {
+                    try {
+                        Espresso.onView(withText(expectedText))
+                                .inRoot(
+                                        RootMatchers.withDecorView(
+                                                not(
+                                                        Matchers.is(
+                                                                mActivityTestRule
+                                                                        .getActivity()
+                                                                        .getWindow()
+                                                                        .getDecorView()))))
+                                .check(matches(isDisplayed()));
+                        return true;
+                    } catch (Exception | AssertionError e) {
+                        return false;
+                    }
+                },
+                "Manage Site Access IPH bubble was not displayed with expected text: "
+                        + expectedText);
+    }
+
+    private void waitForManageSiteAccessIphDismissed() {
+        CriteriaHelper.pollUiThread(
+                () -> TextBubble.getTextBubbleSetForTesting().isEmpty(),
+                "Manage Site Access IPH bubble should have been dismissed");
+    }
+
+    @Test
+    @LargeTest
+    @EnableFeatures({
+        "ExtensionInstallSiteAccessOptions",
+        "ExtensionsMenuAccessControl",
+        "IPH_ExtensionsManageSiteAccessTutorial"
+    })
+    public void testManageSiteAccessIphNotShownWhenMenuButtonUnpinned() {
+        Tracker tracker =
+                setUpTestIphTracker(FeatureConstants.IPH_EXTENSIONS_MANAGE_SITE_ACCESS_TUTORIAL);
+
+        // Unpin the extensions menu button so the anchor view is hidden.
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> UserPrefs.get(mProfile).setBoolean(Pref.PIN_EXTENSIONS_MENU_BUTTON, false));
+        waitForNoView(withId(R.id.extensions_menu_button));
+
+        String extensionId =
+                ExtensionTestUtils.installWebstoreExtensionWithWithheldPermissions(
+                        mProfile, "Sample Extension", "*://127.0.0.1/*");
+        mInstalledTestExtensions.add(extensionId);
+        mPage =
+                mPage.loadWebPageProgrammatically(
+                        mTestServer.getURL("/chrome/test/data/android/simple.html"));
+
+        verify(tracker, never())
+                .shouldTriggerHelpUi(
+                        eq(FeatureConstants.IPH_EXTENSIONS_MANAGE_SITE_ACCESS_TUTORIAL));
+    }
+
+    @Test
+    @LargeTest
+    @EnableFeatures({
+        "ExtensionInstallSiteAccessOptions",
+        "ExtensionsMenuAccessControl",
+        "IPH_ExtensionsManageSiteAccessTutorial"
+    })
+    public void testManageSiteAccessIphNotShownWhenMenuOpen() {
+        Tracker tracker =
+                setUpTestIphTracker(FeatureConstants.IPH_EXTENSIONS_MANAGE_SITE_ACCESS_TUTORIAL);
+
+        String extensionId =
+                ExtensionTestUtils.installWebstoreExtensionWithWithheldPermissions(
+                        mProfile, "Sample Extension", "*://127.0.0.1/*");
+        mInstalledTestExtensions.add(extensionId);
+
+        // Open the extensions menu before navigating to an eligible site.
+        waitForView(withId(R.id.extensions_menu_button)).click();
+        waitForView(withId(R.id.extensions_menu_close_button));
+
+        mPage =
+                mPage.loadWebPageProgrammatically(
+                        mTestServer.getURL("/chrome/test/data/android/simple.html"));
+
+        // Confirm the menu remained open during navigation and the IPH was suppressed.
+        waitForView(withId(R.id.extensions_menu_close_button));
+        verify(tracker, never())
+                .shouldTriggerHelpUi(
+                        eq(FeatureConstants.IPH_EXTENSIONS_MANAGE_SITE_ACCESS_TUTORIAL));
+
+        waitForView(withId(R.id.extensions_menu_close_button)).click();
+    }
+
+    @Test
+    @LargeTest
+    @EnableFeatures({
+        "ExtensionInstallSiteAccessOptions",
+        "ExtensionsMenuAccessControl",
+        "IPH_ExtensionsManageSiteAccessTutorial"
+    })
+    public void testManageSiteAccessIphNotShownWhenWindowInactive() {
+        Tracker tracker =
+                setUpTestIphTracker(FeatureConstants.IPH_EXTENSIONS_MANAGE_SITE_ACCESS_TUTORIAL);
+
+        String extensionId =
+                ExtensionTestUtils.installWebstoreExtensionWithWithheldPermissions(
+                        mProfile, "Sample Extension", "*://127.0.0.1/*");
+        mInstalledTestExtensions.add(extensionId);
+
+        // Unfocus the browser window and verify navigating to an eligible site does not trigger
+        // the IPH.
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> mActivityTestRule.getActivity().onTopResumedActivityChanged(false));
+        mPage =
+                mPage.loadWebPageProgrammatically(
+                        mTestServer.getURL("/chrome/test/data/android/simple.html"));
+        verify(tracker, never())
+                .shouldTriggerHelpUi(
+                        eq(FeatureConstants.IPH_EXTENSIONS_MANAGE_SITE_ACCESS_TUTORIAL));
+
+        // Refocus the browser window and verify navigating to an eligible site now shows the IPH.
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> mActivityTestRule.getActivity().onTopResumedActivityChanged(true));
+        mPage =
+                mPage.loadWebPageProgrammatically(
+                        mTestServer.getURL("/chrome/test/data/android/google.html"));
+        waitForManageSiteAccessIphShown("Sample Extension");
+    }
+
+    @Test
+    @LargeTest
+    @EnableFeatures({
+        "ExtensionInstallSiteAccessOptions",
+        "ExtensionsMenuAccessControl",
+        "IPH_ExtensionsManageSiteAccessTutorial"
+    })
+    public void testManageSiteAccessIphDismissedOnNavigationOrTabSwitch() {
+        setUpTestIphTracker(FeatureConstants.IPH_EXTENSIONS_MANAGE_SITE_ACCESS_TUTORIAL);
+
+        String extensionId =
+                ExtensionTestUtils.installWebstoreExtensionWithWithheldPermissions(
+                        mProfile, "Sample Extension", "*://127.0.0.1/*");
+        mInstalledTestExtensions.add(extensionId);
+
+        String matchingUrl = mTestServer.getURL("/chrome/test/data/android/simple.html");
+        String nonMatchingUrl =
+                mTestServer.getURLWithHostName(
+                        "localhost", "/chrome/test/data/android/google.html");
+
+        // Show the IPH on a matching host, then navigate the tab to a non-matching host and verify
+        // the bubble is explicitly dismissed.
+        mPage = mPage.loadWebPageProgrammatically(matchingUrl);
+        waitForManageSiteAccessIphShown("Sample Extension");
+
+        mPage = mPage.loadWebPageProgrammatically(nonMatchingUrl);
+        waitForManageSiteAccessIphDismissed();
+
+        // Open a second tab on a matching host so the IPH shows, then switch back to the first tab
+        // (on a non-matching host) and verify the bubble is explicitly dismissed.
+        mActivityTestRule.loadUrlInNewTab(matchingUrl);
+        waitForManageSiteAccessIphShown("Sample Extension");
+
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        TabModelUtils.setIndex(
+                                mActivityTestRule.getActivity().getCurrentTabModel(), 0));
+        waitForManageSiteAccessIphDismissed();
+    }
+
+    @Test
+    @LargeTest
+    @EnableFeatures({
+        "ExtensionInstallSiteAccessOptions",
+        "ExtensionsMenuAccessControl",
+        "IPH_ExtensionsManageSiteAccessTutorial"
+    })
+    public void testManageSiteAccessIphDismissedOnExtensionRemovalOrCoordinatorDestroy() {
+        setUpTestIphTracker(FeatureConstants.IPH_EXTENSIONS_MANAGE_SITE_ACCESS_TUTORIAL);
+
+        String extension1Id =
+                ExtensionTestUtils.installWebstoreExtensionWithWithheldPermissions(
+                        mProfile, "Sample Extension 1", "*://127.0.0.1/*");
+        mInstalledTestExtensions.add(extension1Id);
+
+        // Show the IPH, then disable the extension and verify the bubble is dismissed.
+        mPage =
+                mPage.loadWebPageProgrammatically(
+                        mTestServer.getURL("/chrome/test/data/android/simple.html"));
+        waitForManageSiteAccessIphShown("Sample Extension 1");
+
+        ExtensionTestUtils.disableExtension(mProfile, extension1Id);
+        waitForManageSiteAccessIphDismissed();
+
+        // Re-enable the extension, show the IPH again, then uninstall the extension and verify the
+        // bubble is dismissed.
+        ExtensionTestUtils.enableExtension(mProfile, extension1Id);
+        mPage =
+                mPage.loadWebPageProgrammatically(
+                        mTestServer.getURL("/chrome/test/data/android/google.html"));
+        waitForManageSiteAccessIphShown("Sample Extension 1");
+
+        uninstallTestExtension(extension1Id);
+        waitForManageSiteAccessIphDismissed();
+
+        // Install a new eligible extension, show the IPH, then destroy
+        // ExtensionsToolbarCoordinatorImpl and verify the bubble is dismissed.
+        String extension2Id =
+                ExtensionTestUtils.installWebstoreExtensionWithWithheldPermissions(
+                        mProfile, "Sample Extension 2", "*://127.0.0.1/*");
+        mInstalledTestExtensions.add(extension2Id);
+        mPage =
+                mPage.loadWebPageProgrammatically(
+                        mTestServer.getURL("/chrome/test/data/android/simple.html"));
+        waitForManageSiteAccessIphShown("Sample Extension 2");
+
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    ExtensionsToolbarCoordinator coordinator =
+                            mActivityTestRule
+                                    .getActivity()
+                                    .getToolbarManager()
+                                    .getExtensionsToolbarCoordinator();
+                    if (coordinator != null) {
+                        coordinator.onFeatureRemoved();
+                    }
+                });
+        waitForManageSiteAccessIphDismissed();
     }
 }

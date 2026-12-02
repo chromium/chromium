@@ -94,6 +94,9 @@ class ExtensionsToolbarAndroid : public ExtensionsToolbarViewModel::Delegate,
   void ExecuteUserAction(const ToolbarActionsModel::ActionId& action_id,
                          ToolbarActionViewModel::InvocationSource source);
   bool OnRequestAccessButtonClicked(content::WebContents* web_contents);
+  bool IsExtensionEligibleForManageSiteAccessIPH(
+      const ToolbarActionsModel::ActionId& extension_id,
+      content::WebContents* web_contents);
   void MovePinnedAction(const ToolbarActionsModel::ActionId& action_id,
                         int target_index);
   void MovePinnedActionBy(const ToolbarActionsModel::ActionId& action_id,
@@ -107,6 +110,7 @@ class ExtensionsToolbarAndroid : public ExtensionsToolbarViewModel::Delegate,
 
   void NotifyActionRemoved(const ToolbarActionsModel::ActionId& action_id);
   void NotifyPinnedActionsChanged();
+  void MaybeShowManageSiteAccessIPH(content::WebContents& web_contents);
 
   const raw_ptr<BrowserWindowInterface> browser_;
 

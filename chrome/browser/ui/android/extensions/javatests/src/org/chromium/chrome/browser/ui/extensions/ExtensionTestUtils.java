@@ -241,6 +241,23 @@ public class ExtensionTestUtils {
     }
 
     /**
+     * Installs an internal Chrome Web Store extension with host permissions withheld on install.
+     *
+     * @param profile The profile to install the extension for.
+     * @param name The display name of the extension.
+     * @param hostPermission A host permission pattern requested by the extension.
+     * @return The installed extension's ID.
+     */
+    public static String installWebstoreExtensionWithWithheldPermissions(
+            Profile profile, String name, String hostPermission) {
+        return ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        ExtensionTestUtilsJni.get()
+                                .installWebstoreExtensionWithWithheldPermissions(
+                                        profile, name, hostPermission));
+    }
+
+    /**
      * Helper to create a {@link ExtensionsMenuTypes.ExtensionSitePermissionsState}. The returned
      * state has the following defaults:
      *
@@ -462,5 +479,11 @@ public class ExtensionTestUtils {
                 @JniType("Profile*") Profile profile,
                 @JniType("std::string") String extensionId,
                 @JniType("std::string") String url);
+
+        @JniType("std::string")
+        String installWebstoreExtensionWithWithheldPermissions(
+                @JniType("Profile*") Profile profile,
+                @JniType("std::string") String name,
+                @JniType("std::string") String hostPermission);
     }
 }

@@ -16,14 +16,19 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/extensions/extension_install_ui.h"
 #include "chrome/browser/ui/toolbar/toolbar_actions_model.h"
+#include "components/sync/model/string_ordinal.h"
 #include "content/public/browser/web_contents.h"
 #include "extensions/browser/disable_reason.h"
 #include "extensions/browser/extension_registrar.h"
 #include "extensions/browser/extension_registry.h"
+#include "extensions/browser/install_flag.h"
 #include "extensions/browser/permissions/scripting_permissions_modifier.h"
 #include "extensions/browser/permissions_manager.h"
 #include "extensions/browser/process_manager.h"
+#include "extensions/common/api/extension_action/action_info.h"
 #include "extensions/common/extension.h"
+#include "extensions/common/extension_builder.h"
+#include "extensions/common/mojom/manifest.mojom-shared.h"
 #include "url/gurl.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -165,6 +170,26 @@ static jboolean JNI_ExtensionTestUtils_HasGrantedHostPermission(
   }
   return extensions::PermissionsManager::Get(profile)->HasGrantedHostPermission(
       *extension, GURL(url));
+}
+
+static std::string
+JNI_ExtensionTestUtils_InstallWebstoreExtensionWithWithheldPermissions(
+    JNIEnv* env,
+    Profile* profile,
+    const std::string& name,
+    const std::string& host_permission) {
+  scoped_refptr<const Extension> extension =
+      ExtensionBuilder(name)
+          .SetManifestVersion(3)
+          .SetAction(ActionInfo::Type::kAction)
+          .AddHostPermission(host_permission)
+          .SetLocation(mojom::ManifestLocation::kInternal)
+          .AddFlags(Extension::FROM_WEBSTORE | Extension::WITHHOLD_PERMISSIONS)
+          .Build();
+  ExtensionRegistrar::Get(profile)->OnExtensionInstalled(
+      extension.get(), syncer::StringOrdinal::CreateInitialOrdinal(),
+      kInstallFlagInstallImmediately);
+  return extension->id();
 }
 
 }  // namespace extensions

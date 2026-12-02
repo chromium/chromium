@@ -6626,6 +6626,11 @@ To change this setting, <ph name="BEGIN_LINK">BEGIN_LINK</ph>delete the Chrome d
       <message name="IDS_EXTENSIONS_MENU_MANAGE_TOOLBAR_IPH" desc="IPH message pointing to the extension puzzle piece shown after a user installs their first extension explaining they can manage their extensions in the toolbar.">
         Manage your extensions in the toolbar
       </message>
+      <if expr="enable_extensions_core">
+        <message name="IDS_EXTENSIONS_MANAGE_SITE_ACCESS_IPH" desc="IPH message pointing to the extensions puzzle piece shown on a site where a newly installed extension has its host permissions withheld on click, explaining how to change site access permissions in the extensions menu.">
+          Select “Only when you click” under <ph name="EXTENSION_NAME">%1$s<ex>Sample Extension</ex></ph> in this menu to change how a site can access your data.
+        </message>
+      </if>
 
       <!-- Search Widget strings -->
       <message name="IDS_SEARCH_WIDGET_DEFAULT" desc="Default text for the search widget">
