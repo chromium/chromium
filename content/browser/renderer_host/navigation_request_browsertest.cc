@@ -4,6 +4,7 @@
 
 #include "content/browser/renderer_host/navigation_request.h"
 
+#include <array>
 #include <memory>
 #include <optional>
 #include <string>
@@ -40,6 +41,7 @@
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/navigation_discard_reason.h"
 #include "content/public/browser/navigation_throttle.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/runtime_feature_state/runtime_feature_state_document_data.h"
 #include "content/public/browser/security_principal.h"
 #include "content/public/browser/site_isolation_policy.h"
@@ -92,6 +94,7 @@
 #include "third_party/blink/public/common/runtime_feature_state/runtime_feature_state_read_context.h"
 #include "third_party/blink/public/mojom/fetch/fetch_api_request.mojom.h"
 #include "third_party/blink/public/mojom/runtime_feature_state/runtime_feature.mojom.h"
+#include "third_party/blink/public/mojom/use_counter/metrics/web_feature.mojom.h"
 #include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
 #include "url/origin.h"
@@ -4943,6 +4946,98 @@ IN_PROC_BROWSER_TEST_P(CSPEmbeddedEnforcementConsoleBrowserTest,
 
 INSTANTIATE_TEST_SUITE_P(All,
                          CSPEmbeddedEnforcementConsoleBrowserTest,
+                         ::testing::Bool());
+
+class CSPEmbeddedEnforcementUseCounterBrowserTest
+    : public CSPEmbeddedEnforcementBrowserTest,
+      public ::testing::WithParamInterface<bool> {
+ public:
+  CSPEmbeddedEnforcementUseCounterBrowserTest() {
+    feature_list_.InitWithFeatureState(
+        network::features::kCSPEmbeddedEnforcementTrustedTypes, GetParam());
+  }
+  CSPEmbeddedEnforcementUseCounterBrowserTest(
+      const CSPEmbeddedEnforcementUseCounterBrowserTest&) = delete;
+  CSPEmbeddedEnforcementUseCounterBrowserTest& operator=(
+      const CSPEmbeddedEnforcementUseCounterBrowserTest&) = delete;
+  ~CSPEmbeddedEnforcementUseCounterBrowserTest() override = default;
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_P(CSPEmbeddedEnforcementUseCounterBrowserTest,
+                       CountsEmbedderRequirements) {
+  class UseCounterBrowserClient
+      : public ContentBrowserTestContentBrowserClient {
+   public:
+    MOCK_METHOD(void,
+                LogWebFeatureForCurrentPage,
+                (RenderFrameHost*, blink::mojom::WebFeature),
+                (override));
+  };
+  testing::NiceMock<UseCounterBrowserClient> client;
+  struct TestCase {
+    const char* required_csp;
+    const char* returned_csp;
+    bool allow_blanket_enforcement;
+    bool has_trusted_types_requirement;
+    bool expect_allow;
+  };
+  constexpr auto cases = std::to_array<TestCase>({
+      {"", "", false, false, true},
+      {"img-src 'none'", "img-src 'none'", false, false, true},
+      {"trusted-types foo", "trusted-types foo", false, true, true},
+      {"require-trusted-types-for 'script'",
+       "require-trusted-types-for 'script'", false, true, true},
+      {"require-trusted-types-for 'script'; trusted-types foo",
+       "require-trusted-types-for 'script'; trusted-types foo", false, true,
+       true},
+      {"trusted-types foo", "trusted-types bar", false, true, false},
+      {"require-trusted-types-for 'script'", "", false, true, false},
+      {"trusted-types foo", "", true, true, true},
+  });
+
+  for (const auto& test : cases) {
+    SCOPED_TRACE(test.required_csp);
+    SCOPED_TRACE(test.returned_csp);
+    SCOPED_TRACE(test.allow_blanket_enforcement);
+    ASSERT_TRUE(NavigateToURL(
+        shell(), embedded_test_server()->GetURL("a.test", "/empty.html")));
+    RenderFrameHost* embedder = shell()->web_contents()->GetPrimaryMainFrame();
+    constexpr auto feature =
+        blink::mojom::WebFeature::kCSPEmbeddedEnforcementTrustedTypes;
+    EXPECT_CALL(client, LogWebFeatureForCurrentPage(testing::_, testing::_))
+        .Times(testing::AnyNumber());
+    EXPECT_CALL(client, LogWebFeatureForCurrentPage(testing::_, feature))
+        .Times(0);
+    if (GetParam() && test.has_trusted_types_requirement) {
+      EXPECT_CALL(client, LogWebFeatureForCurrentPage(embedder, feature))
+          .Times(1);
+    }
+
+    std::string headers = base::StrCat(
+        {"/set-header?Content-Security-Policy: ", test.returned_csp});
+    if (test.allow_blanket_enforcement) {
+      headers += "&Allow-CSP-From: *";
+    }
+    const GURL frame_url = embedded_test_server()->GetURL("b.test", headers);
+    TestNavigationManager observer(shell()->web_contents(), frame_url);
+    ASSERT_TRUE(ExecJs(shell(), JsReplace(R"(
+      const iframe = document.createElement('iframe');
+      iframe.csp = $1;
+      iframe.src = $2;
+      document.body.appendChild(iframe);
+    )",
+                                          test.required_csp, frame_url)));
+    ASSERT_TRUE(observer.WaitForNavigationFinished());
+    EXPECT_EQ(test.expect_allow || !GetParam(), observer.was_successful());
+    ASSERT_TRUE(testing::Mock::VerifyAndClearExpectations(&client));
+  }
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         CSPEmbeddedEnforcementUseCounterBrowserTest,
                          ::testing::Bool());
 
 IN_PROC_BROWSER_TEST_F(CSPEmbeddedEnforcementBrowserTest,

@@ -8893,6 +8893,17 @@ NavigationRequest::CheckCSPEmbeddedEnforcement() {
     return CSPEmbeddedEnforcementResult::ALLOW_RESPONSE;
   }
 
+  if (base::FeatureList::IsEnabled(
+          network::features::kCSPEmbeddedEnforcementTrustedTypes) &&
+      (required_csp_->trusted_types ||
+       required_csp_->require_trusted_types_for ==
+           network::mojom::CSPRequireTrustedTypesFor::Script)) {
+    // Attribute usage to the embedder, even if the frame is later blocked.
+    GetContentClient()->browser()->LogWebFeatureForCurrentPage(
+        GetParentFrame(),
+        blink::mojom::WebFeature::kCSPEmbeddedEnforcementTrustedTypes);
+  }
+
   // The |response()| can be null for navigations that do not require a
   // URLLoader (about:blank, about:srcdoc, ...)
   const network::mojom::OriginOrWildcardHeaderValue* allow_csp_from =
