@@ -1039,7 +1039,6 @@ public class TabStripTransitionCoordinatorUnitTest {
     }
 
     @Test
-    @EnableFeatures(ChromeFeatureList.TAB_STRIP_HEIGHT_TRANSITION_GLITCH_FIX)
     public void appHeaderStateChanged_HeightTransitionPending_TriggeredOnNextStateChanged() {
         // Set the height/width as if the first measure pass hasn't happened yet.
         setControlContainerSize(0, 0);

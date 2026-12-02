@@ -10006,12 +10006,6 @@ const FeatureEntry kFeatureEntries[] = {
                                     kTipsSelfServiceVariations,
                                     "TipsSelfService")},
 
-    {"tab-strip-height-transition-glitch-fix",
-     flag_descriptions::kTabStripHeightTransitionGlitchFixName,
-     flag_descriptions::kTabStripHeightTransitionGlitchFixDescription,
-     kOsAndroid,
-     FEATURE_VALUE_TYPE(chrome::android::kTabStripHeightTransitionGlitchFix)},
-
     {"tab-strip-layout-transition-debounce-fix",
      flag_descriptions::kTabStripLayoutTransitionDebounceFixName,
      flag_descriptions::kTabStripLayoutTransitionDebounceFixDescription,

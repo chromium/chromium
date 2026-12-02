@@ -897,8 +897,6 @@ public abstract class ChromeFeatureList {
     public static final String TAB_STATE_ATTRIBUTES_MARK_DIRTY_EAGERLY =
             "TabStateAttributesMarkDirtyEagerly";
     public static final String TAB_STORAGE_SQLITE_PROTOTYPE = "TabStorageSqlitePrototype";
-    public static final String TAB_STRIP_HEIGHT_TRANSITION_GLITCH_FIX =
-            "TabStripHeightTransitionGlitchFix";
     public static final String TAB_STRIP_LAYOUT_TRANSITION_DEBOUNCE_FIX =
             "TabStripLayoutTransitionDebounceFix";
     public static final String TAB_STRIP_LINK_DRAG_DROP = "TabStripLinkDragDrop";
@@ -1486,8 +1484,6 @@ public abstract class ChromeFeatureList {
                     TAB_STORAGE_SQLITE_PROTOTYPE,
                     /* defaultValue= */ false,
                     /* defaultValueInTests= */ true);
-    public static final CachedFlag sTabStripHeightTransitionGlitchFix =
-            newCachedFlag(TAB_STRIP_HEIGHT_TRANSITION_GLITCH_FIX, /* defaultValue= */ true);
     public static final CachedFlag sTabStripLayoutTransitionDebounceFix =
             newCachedFlag(TAB_STRIP_LAYOUT_TRANSITION_DEBOUNCE_FIX, /* defaultValue= */ true);
     public static final CachedFlag sTabSwitcherMessagesOnDesktopWindowingKillSwitch =
@@ -1746,7 +1742,6 @@ public abstract class ChromeFeatureList {
                     sTabGroupActionsSubmenus,
                     sTabSharingToolbarAndroid,
                     sTabStorageSqlitePrototype,
-                    sTabStripHeightTransitionGlitchFix,
                     sTabStripLayoutTransitionDebounceFix,
                     sTabSwitcherMessagesOnDesktopWindowingKillSwitch,
                     sTabWindowManagerReportIndicesMismatch,

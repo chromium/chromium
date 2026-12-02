@@ -463,9 +463,7 @@ public class TabStripTransitionCoordinator implements ComponentCallbacks, AppHea
             // If appheader height changes but transition did not kick off due to control container
             // not being measured yet, then we need to force trigger the transition in the next
             // invocation of this method. (crbug.com/517186165)
-            if (ChromeFeatureList.sTabStripHeightTransitionGlitchFix.isEnabled()) {
-                mIsHeightTransitionPending = mForceUpdateHeight;
-            }
+            mIsHeightTransitionPending = mForceUpdateHeight;
             return;
         }
 
@@ -495,7 +493,7 @@ public class TabStripTransitionCoordinator implements ComponentCallbacks, AppHea
                     mDesktopWindowingModeChanged,
                     mHeightTransitionHandler,
                     mFadeTransitionHandler);
-            resetHeightTransitionPending();
+            mIsHeightTransitionPending = false;
         } else {
             mLayoutTransitionTask =
                     mCallbackController.makeCancelable(
@@ -509,7 +507,7 @@ public class TabStripTransitionCoordinator implements ComponentCallbacks, AppHea
                                         mDesktopWindowingModeChanged,
                                         mHeightTransitionHandler,
                                         mFadeTransitionHandler);
-                                resetHeightTransitionPending();
+                                mIsHeightTransitionPending = false;
                             });
             mHandler.postDelayed(mLayoutTransitionTask, TRANSITION_DELAY_MS);
             if (ChromeFeatureList.sTabStripLayoutTransitionDebounceFix.isEnabled()) {
@@ -552,13 +550,6 @@ public class TabStripTransitionCoordinator implements ComponentCallbacks, AppHea
         return height == 0
                 ? 0
                 : Math.max(mTabStripReservedTopPadding, height - mTabStripHeightFromResource);
-    }
-
-    private void resetHeightTransitionPending() {
-        if (ChromeFeatureList.sTabStripHeightTransitionGlitchFix.isEnabled()
-                || ChromeFeatureList.sTabStripLayoutTransitionDebounceFix.isEnabled()) {
-            mIsHeightTransitionPending = false;
-        }
     }
 
     private static String getCallsiteName(@Callsite int callsite) {

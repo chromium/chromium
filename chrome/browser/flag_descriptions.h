@@ -6641,11 +6641,6 @@ inline constexpr char kTabSharingToolbarAndroidDescription[] =
     "Enables the tab sharing toolbar for quick shared tab switching and "
     "stopping on Android.";
 
-inline constexpr char kTabStripHeightTransitionGlitchFixName[] =
-    "Tab strip height transition glitch fix";
-inline constexpr char kTabStripHeightTransitionGlitchFixDescription[] =
-    "Flag guard for the tab strip height transition glitch fix.";
-
 inline constexpr char kTabStripLayoutTransitionDebounceFixName[] =
     "Tab strip layout transition debounce fix";
 inline constexpr char kTabStripLayoutTransitionDebounceFixDescription[] =
