@@ -136,4 +136,28 @@ TEST_F(BreadcrumbManagerTest, SetPreviousSessionEventsMaxEvents) {
   EXPECT_EQ("0:00:00 current event", events.back());
 }
 
+// Tests that events containing `\n`, `\r`, or `\0` are ignored.
+TEST_F(BreadcrumbManagerTest, IgnoresEventsWithInvalidCharacters) {
+  const auto& events = BreadcrumbManager::GetInstance().GetEvents();
+
+  AddEvent("line1\nline2");
+  AddEvent("line1\rline2");
+  AddEvent(std::string("part1") + '\0' + "part2");
+  AddEvent("valid event");
+  ASSERT_EQ(1u, events.size());
+  EXPECT_EQ("0:00:00 valid event", events.front());
+
+  SetPreviousSessionEvents({
+      "0:00:00 valid previous event",
+      "0:00:00 newline\n\rcharacters",
+      "0:00:00 carriage\rreturn",
+      std::string("0:00:00 null") + '\0' + "character",
+      "0:00:01 valid previous event 2",
+  });
+  ASSERT_EQ(3u, events.size());
+  EXPECT_EQ("0:00:00 valid previous event", events[0]);
+  EXPECT_EQ("0:00:01 valid previous event 2", events[1]);
+  EXPECT_EQ("0:00:00 valid event", events[2]);
+}
+
 }  // namespace breadcrumbs

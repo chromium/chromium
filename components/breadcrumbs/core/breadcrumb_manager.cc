@@ -4,15 +4,29 @@
 
 #include "components/breadcrumbs/core/breadcrumb_manager.h"
 
+#include <string_view>
+
 #include "base/containers/adapters.h"
 #include "base/containers/circular_deque.h"
 #include "base/format_macros.h"
 #include "base/observer_list.h"
+#include "base/strings/string_view_util.h"
 #include "base/strings/stringprintf.h"
 #include "components/breadcrumbs/core/breadcrumb_manager_observer.h"
 #include "components/breadcrumbs/core/crash_reporter_breadcrumb_constants.h"
 
 namespace breadcrumbs {
+
+namespace {
+
+// Returns true if `event` contains `\n`, `\r`, or `\0`.
+bool ContainsInvalidCharacters(std::string_view event) {
+  constexpr char kInvalidEventChars[] = {'\n', '\r', '\0'};
+  return event.find_first_of(base::as_string_view(kInvalidEventChars)) !=
+         std::string_view::npos;
+}
+
+}  // namespace
 
 const size_t kMaxBreadcrumbs = 30;
 
@@ -27,7 +41,9 @@ const base::circular_deque<std::string>& BreadcrumbManager::GetEvents() {
 }
 
 void BreadcrumbManager::AddEvent(const std::string& event) {
-  DCHECK_EQ(std::string::npos, event.find('\n'));
+  if (ContainsInvalidCharacters(event)) {
+    return;
+  }
   const base::TimeDelta elapsed_time = GetElapsedTime();
 
   // Prepend a timestamp containing elapsed time in H:MM:SS format. This is
@@ -53,14 +69,17 @@ void BreadcrumbManager::AddEvent(const std::string& event) {
 
 void BreadcrumbManager::SetPreviousSessionEvents(
     const std::vector<std::string>& events) {
-  // Insert `events` into the event log, skipping the oldest events (which are
-  // at the front) if needed to keep the event log below `kMaxBreadcrumbs`.
-  const size_t breadcrumbs_capacity = kMaxBreadcrumbs - breadcrumbs_.size();
-  const size_t breadcrumbs_to_insert =
-      std::min(events.size(), breadcrumbs_capacity);
-
-  breadcrumbs_.insert(breadcrumbs_.begin(),
-                      events.end() - breadcrumbs_to_insert, events.end());
+  // Insert `events` before the oldest events in the event log), skipping the
+  // oldest events (which are at the front) if needed to keep the event log
+  // below `kMaxBreadcrumbs`.
+  for (const std::string& event : base::Reversed(events)) {
+    if (breadcrumbs_.size() >= kMaxBreadcrumbs) {
+      break;
+    }
+    if (!ContainsInvalidCharacters(event)) {
+      breadcrumbs_.push_front(event);
+    }
+  }
 
   for (auto& observer : observers_) {
     observer.PreviousSessionEventsAdded();

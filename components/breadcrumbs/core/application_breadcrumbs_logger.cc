@@ -78,7 +78,7 @@ void ApplicationBreadcrumbsLogger::OnUserAction(const std::string& action,
     return;
   }
 
-  AddEvent(action.c_str());
+  AddEvent(action);
 }
 
 void ApplicationBreadcrumbsLogger::OnMemoryPressureLevelUpdated(

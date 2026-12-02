@@ -37,8 +37,9 @@ class BreadcrumbManager {
 
   // Logs a breadcrumb event with message data `event`. Drops the oldest stored
   // event if needed to keep the number of events below `kMaxBreadcrumbs`.
-  // `event` must not include newline characters as newlines are used by
-  // BreadcrumbPersistentStorageManager as a delimiter.
+  // `event` must not include newline characters or NUL, as newlines are used by
+  // `BreadcrumbPersistentStorageManager` as a delimiter; events containing them
+  // are ignored.
   void AddEvent(const std::string& event);
 
   // Adds breadcrumb events associated with the previous application session.
