@@ -4,11 +4,14 @@
 
 #import "ios/chrome/browser/intelligence/bwg/metrics/gemini_metrics.h"
 
+#import <string_view>
+
 #import "base/metrics/histogram_functions.h"
 #import "base/metrics/user_metrics.h"
 #import "base/metrics/user_metrics_action.h"
 #import "components/contextual_cueing/contextual_cueing_enums.h"
 #import "components/optimization_guide/core/hints/optimization_guide_decision.h"
+#import "components/page_content_annotations/core/page_content_annotation_type.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
 #import "ios/public/provider/chrome/browser/bwg/gemini_api.h"
 
@@ -46,6 +49,17 @@ IOSGeminiAspectRatioBucket GetAspectRatioBucket(double aspect_ratio) {
     return IOSGeminiAspectRatioBucket::kWide;
   }
   return IOSGeminiAspectRatioBucket::kVeryWide;
+}
+
+// Returns the category-specific interaction histogram name for `category`.
+std::string_view ContextualCueInteractionCategoryHistogram(
+    page_content_annotations::CategoryType category) {
+  switch (category) {
+    case page_content_annotations::CategoryType::kEducation:
+      return kContextualCueInteractionEducationHistogram;
+    case page_content_annotations::CategoryType::kShopping:
+      return kContextualCueInteractionShoppingHistogram;
+  }
 }
 
 }  // namespace
@@ -256,6 +270,30 @@ const char kContextualCueingDecisionHistogram[] =
 
 const char kGeminiSuggestionsSettingEnabledHistogram[] =
     "IOS.Gemini.Suggestions.Settings.Enabled";
+
+const char kContextualCueFormFactorShownHistogram[] =
+    "IOS.ContextualCueing.CueFormFactor.Shown";
+
+const char kContextualCueShownCategoryHistogram[] =
+    "IOS.ContextualCueing.CueShown.Category";
+
+const char kContextualCueInteractionHistogram[] =
+    "IOS.ContextualCueing.CueInteraction";
+
+const char kContextualCueInteractionInfobarHistogram[] =
+    "IOS.ContextualCueing.CueInteraction.Infobar";
+
+const char kContextualCueInteractionOmniboxChipHistogram[] =
+    "IOS.ContextualCueing.CueInteraction.OmniboxChip";
+
+const char kContextualCueInteractionEducationHistogram[] =
+    "IOS.ContextualCueing.CueInteraction.Category.Education";
+
+const char kContextualCueInteractionShoppingHistogram[] =
+    "IOS.ContextualCueing.CueInteraction.Category.Shopping";
+
+const char kContextualCueShownLatencyHistogram[] =
+    "IOS.ContextualCueing.CueShownLatency";
 
 void RecordFirstRunPromoAction(IOSGeminiFirstRunAction action) {
   switch (action) {
@@ -937,4 +975,59 @@ void RecordGeminiAppSwitcherAccountStatus(
 
 void RecordGeminiSuggestionsSettingEnabled(bool enabled) {
   base::UmaHistogramBoolean(kGeminiSuggestionsSettingEnabledHistogram, enabled);
+}
+
+void RecordContextualCueShown(
+    contextual_cueing::CueFormFactor form_factor,
+    std::optional<page_content_annotations::CategoryType> category,
+    std::optional<base::TimeDelta> latency) {
+  base::UmaHistogramEnumeration(kContextualCueFormFactorShownHistogram,
+                                form_factor);
+
+  IOSContextualCueCategory cue_category = IOSContextualCueCategory::kUnknown;
+  if (category.has_value()) {
+    switch (*category) {
+      case page_content_annotations::CategoryType::kEducation:
+        cue_category = IOSContextualCueCategory::kEducation;
+        break;
+      case page_content_annotations::CategoryType::kShopping:
+        cue_category = IOSContextualCueCategory::kShopping;
+        break;
+    }
+  }
+  base::UmaHistogramEnumeration(kContextualCueShownCategoryHistogram,
+                                cue_category);
+
+  if (latency.has_value()) {
+    base::UmaHistogramMediumTimes(kContextualCueShownLatencyHistogram,
+                                  *latency);
+  }
+}
+
+void RecordContextualCueInteraction(
+    contextual_cueing::ContextualCueingInteraction interaction,
+    contextual_cueing::CueFormFactor form_factor,
+    std::optional<page_content_annotations::CategoryType> category) {
+  base::UmaHistogramEnumeration(kContextualCueInteractionHistogram,
+                                interaction);
+
+  switch (form_factor) {
+    case contextual_cueing::CueFormFactor::kAnchoredMessage:
+      base::UmaHistogramEnumeration(kContextualCueInteractionInfobarHistogram,
+                                    interaction);
+      break;
+    case contextual_cueing::CueFormFactor::kChip:
+      base::UmaHistogramEnumeration(
+          kContextualCueInteractionOmniboxChipHistogram, interaction);
+      break;
+    case contextual_cueing::CueFormFactor::kIcon:
+      // Unused on iOS; intentionally records no form-factor-specific histogram
+      // or user action.
+      break;
+  }
+
+  if (category.has_value()) {
+    base::UmaHistogramEnumeration(
+        ContextualCueInteractionCategoryHistogram(*category), interaction);
+  }
 }

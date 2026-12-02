@@ -226,10 +226,7 @@ bool ContextualCueInfobarDelegate::Accept() {
   return true;
 }
 
-void ContextualCueInfobarDelegate::InfoBarDismissed() {
-  // Ignored if the user already interacted (e.g. accepted the cue), as the
-  // banner animates away after tapping the action button and triggers
-  // InfoBarDismissed(), which would otherwise double-count user interactions.
+void ContextualCueInfobarDelegate::OnBannerDismissedByUser() {
   if (has_user_interacted_) {
     return;
   }
@@ -243,6 +240,27 @@ void ContextualCueInfobarDelegate::InfoBarDismissed() {
       ContextualCueingTabHelper::FromWebState(web_state_);
   if (tab_helper) {
     tab_helper->RecordCueDismissed();
+  }
+}
+
+void ContextualCueInfobarDelegate::InfoBarDismissed() {
+  // Called whenever the banner is hidden. Ignored if the user already
+  // interacted (e.g. accepted the cue or swiped the banner away), as the
+  // interaction was recorded then. Otherwise the banner went away on its own
+  // (e.g. it timed out), which is not a user dismissal.
+  if (has_user_interacted_) {
+    return;
+  }
+  has_user_interacted_ = true;
+
+  if (!web_state_) {
+    return;
+  }
+
+  ContextualCueingTabHelper* tab_helper =
+      ContextualCueingTabHelper::FromWebState(web_state_);
+  if (tab_helper) {
+    tab_helper->RecordCueTimedOut();
   }
 }
 

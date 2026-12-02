@@ -7,6 +7,8 @@
 #import <memory>
 
 #import "base/strings/utf_string_conversions.h"
+#import "base/test/metrics/histogram_tester.h"
+#import "components/contextual_cueing/contextual_cueing_enums.h"
 #import "components/feature_engagement/public/event_constants.h"
 #import "components/feature_engagement/public/feature_constants.h"
 #import "components/feature_engagement/test/mock_tracker.h"
@@ -18,6 +20,7 @@
 #import "ios/chrome/browser/infobars/model/infobar_ios.h"
 #import "ios/chrome/browser/infobars/model/infobar_manager_impl.h"
 #import "ios/chrome/browser/infobars/model/infobar_type.h"
+#import "ios/chrome/browser/intelligence/bwg/metrics/gemini_metrics.h"
 #import "ios/chrome/browser/intelligence/bwg/model/fake_gemini_service.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_service_factory.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
@@ -249,6 +252,43 @@ TEST_F(ContextualCueInfobarDelegateTest, TestDismissRecordsMetric) {
       .Times(1);
 
   delegate->InfoBarDismissed();
+}
+
+// Tests that a banner hidden without user interaction (e.g. a timeout) is not
+// recorded as a dismissal interaction.
+TEST_F(ContextualCueInfobarDelegateTest,
+       TestHiddenBannerDoesNotRecordDismissInteraction) {
+  base::HistogramTester histogram_tester;
+  SetUpCue("Summarize Page", "Summarize", "Summarize this page");
+
+  EXPECT_TRUE(ContextualCueInfobarDelegate::Create(web_state_.get(),
+                                                   mock_gemini_handler_));
+  ContextualCueInfobarDelegate* delegate = GetDelegate();
+  ASSERT_NE(delegate, nullptr);
+
+  delegate->InfoBarDismissed();
+
+  histogram_tester.ExpectTotalCount(kContextualCueInteractionHistogram, 0);
+}
+
+// Tests that a banner dismissed by the user is recorded as a dismissal
+// interaction exactly once, even though the banner is then hidden.
+TEST_F(ContextualCueInfobarDelegateTest,
+       TestUserDismissRecordsDismissInteraction) {
+  base::HistogramTester histogram_tester;
+  SetUpCue("Summarize Page", "Summarize", "Summarize this page");
+
+  EXPECT_TRUE(ContextualCueInfobarDelegate::Create(web_state_.get(),
+                                                   mock_gemini_handler_));
+  ContextualCueInfobarDelegate* delegate = GetDelegate();
+  ASSERT_NE(delegate, nullptr);
+
+  delegate->OnBannerDismissedByUser();
+  delegate->InfoBarDismissed();
+
+  histogram_tester.ExpectUniqueSample(
+      kContextualCueInteractionHistogram,
+      ContextualCueingInteraction::kCueDismissed, 1);
 }
 
 // Test that accepting before dismissal prevents double dismissing tracker.

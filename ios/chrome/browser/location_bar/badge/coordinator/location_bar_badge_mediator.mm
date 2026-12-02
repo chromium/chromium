@@ -406,7 +406,9 @@ constexpr base::TimeDelta kStartCollapseTransitionTime = base::Seconds(5);
                     _activeWebState)
               : nullptr;
       if (tabHelper) {
-        tabHelper->RecordCueDismissed();
+        // The chip collapses on its own (after a delay, or when the location
+        // bar hides it), which is not an explicit dismissal by the user.
+        tabHelper->RecordCueTimedOut();
       }
       [self ensureFETFeatureIsDismissed];
       [self preventContextualPanelEntryPoint:NO];

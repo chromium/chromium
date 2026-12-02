@@ -31,8 +31,10 @@
 
 // Returns the contextual cue delegate attached to the config.
 - (contextual_cueing::ContextualCueInfobarDelegate*)contextualCueDelegate {
-  return static_cast<contextual_cueing::ContextualCueInfobarDelegate*>(
-      self.config->delegate());
+  return self.config
+             ? static_cast<contextual_cueing::ContextualCueInfobarDelegate*>(
+                   self.config->delegate())
+             : nullptr;
 }
 
 #pragma mark - OverlayRequestMediator
@@ -68,6 +70,18 @@
 }
 
 #pragma mark - InfobarBannerDelegate
+
+- (void)dismissInfobarBannerForUserInteraction:(BOOL)userInitiated {
+  if (userInitiated) {
+    if (contextual_cueing::ContextualCueInfobarDelegate* delegate =
+            self.contextualCueDelegate) {
+      // Hiding the banner notifies the delegate regardless of the reason, so
+      // tell it first that this dismissal comes from the user.
+      delegate->OnBannerDismissedByUser();
+    }
+  }
+  [super dismissInfobarBannerForUserInteraction:userInitiated];
+}
 
 - (void)presentInfobarModalFromBanner {
   id<GeminiCommands> geminiHandler = self.geminiHandler;

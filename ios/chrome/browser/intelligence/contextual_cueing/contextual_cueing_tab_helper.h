@@ -19,6 +19,8 @@
 #import "base/observer_list_types.h"
 #import "base/scoped_observation.h"
 #import "base/task/cancelable_task_tracker.h"
+#import "base/time/time.h"
+#import "components/contextual_cueing/contextual_cueing_enums.h"
 #import "components/optimization_guide/proto/features/contextual_cueing.pb.h"
 #import "components/page_content_annotations/core/page_content_annotation_type.h"
 #import "components/prefs/pref_change_registrar.h"
@@ -160,6 +162,12 @@ class ContextualCueingTabHelper
   // Records that a contextual cue was explicitly dismissed by the user.
   void RecordCueDismissed();
 
+  // Records that a contextual cue went away without the user interacting with
+  // it (e.g. its infobar banner timed out, or its omnibox chip collapsed or
+  // was hidden). This counts as a dismissal for frequency capping, but is not
+  // recorded as a dismissal interaction.
+  void RecordCueTimedOut();
+
   // Records that a contextual cue was clicked by the user.
   void RecordCueClicked();
 
@@ -299,6 +307,14 @@ class ContextualCueingTabHelper
   // `fet_dismiss_runner_`. No-op if the promo is not active.
   void DismissFeatureEngagementPromo();
 
+  // Metadata captured when `RecordCueShown()` succeeds so terminal interaction
+  // metrics carry the exact form factor and category of the shown cue even if
+  // `InvalidateCue()` clears `cue_ui_type_` or `active_category_type_` first.
+  struct ShownCueMetricsState {
+    CueFormFactor form_factor;
+    std::optional<page_content_annotations::CategoryType> category;
+  };
+
   // Snapshots `cue_` into `shown_cue_snapshot_` and logs it to Private Insights
   // as SHOWN. No-op without a cue.
   void LogCueShownToPrivateInsights();
@@ -307,6 +323,14 @@ class ContextualCueingTabHelper
   // CLICKED and ends it, so that it logs at most one CLICKED. No-op without a
   // presentation.
   void LogCueClickedToPrivateInsights();
+
+  // Consumes `shown_cue_metrics_state_` and records `interaction` metrics at
+  // most once per presentation. No-op if no cue presentation is active.
+  void RecordTerminalCueInteraction(ContextualCueingInteraction interaction);
+
+  // Ends the active cue presentation as dismissed, notifying the cap tracker.
+  // Records the dismissal interaction only if `record_interaction` is true.
+  void EndCuePresentationAsDismissed(bool record_interaction);
 
   raw_ptr<web::WebState> web_state_ = nullptr;
   raw_ptr<Delegate> delegate_ = nullptr;
@@ -354,6 +378,12 @@ class ContextualCueingTabHelper
   // on dismissal, on the next `RecordCueShown()`, on navigation to a new page,
   // or when the user is no longer eligible for suggestions.
   std::unique_ptr<ContextualCueSnapshot> shown_cue_snapshot_;
+  // Metrics state for the currently active cue presentation, set by
+  // `RecordCueShown()` and consumed on the first terminal interaction.
+  std::optional<ShownCueMetricsState> shown_cue_metrics_state_;
+  // Timestamp when page classification started on a visible tab, used to
+  // compute end-to-end latency to `RecordCueShown()`.
+  base::TimeTicks classification_start_time_;
   // Whether `cue_` has already been presented on a UI surface.
   bool has_presented_cue_ = false;
   bool is_model_execution_in_flight_ = false;

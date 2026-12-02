@@ -1166,6 +1166,64 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="IOS.ContextualCueing.CueFormFactor.Shown" enum="CueFormFactor"
+    expires_after="2027-05-19">
+  <owner>kanouche@google.com</owner>
+  <owner>bling-alchemy-eng@google.com</owner>
+  <summary>
+    Records the UI form factor (infobar banner or omnibox chip) of a Gemini
+    contextual cue when it is shown to the user.
+  </summary>
+</histogram>
+
+<histogram name="IOS.ContextualCueing.CueInteraction{CueInteractionSlice}"
+    enum="ContextualCueingInteraction" expires_after="2027-05-19">
+  <owner>kanouche@google.com</owner>
+  <owner>bling-alchemy-eng@google.com</owner>
+  <summary>
+    Records how a shown Gemini contextual cue presentation ended for
+    {CueInteractionSlice}. Logged at most once per cue presentation. For infobar
+    banners, a dismissal is recorded only when the user swipes the banner away;
+    a banner that times out records nothing here (timeouts are in
+    Mobile.Messages.Banner.Dismiss.InfobarTypeContextualCue). For omnibox chips,
+    no dismissal is recorded: a chip that collapses without being tapped records
+    nothing here. Nothing is recorded either when the cue is removed because of
+    a navigation, a tab switch, or Gemini being opened from another entry point.
+  </summary>
+  <token key="CueInteractionSlice">
+    <variant name="" summary="all contextual cue presentations"/>
+    <variant name=".Category.Education"
+        summary="contextual cues classified as Education"/>
+    <variant name=".Category.Shopping"
+        summary="contextual cues classified as Shopping"/>
+    <variant name=".Infobar"
+        summary="contextual cues shown as an infobar banner"/>
+    <variant name=".OmniboxChip"
+        summary="contextual cues shown as an omnibox chip"/>
+  </token>
+</histogram>
+
+<histogram name="IOS.ContextualCueing.CueShown.Category"
+    enum="IOSContextualCueCategory" expires_after="2027-05-19">
+  <owner>kanouche@google.com</owner>
+  <owner>bling-alchemy-eng@google.com</owner>
+  <summary>
+    Records the vertical page category (or Unknown if unavailable) associated
+    with a Gemini contextual cue when it is shown to the user.
+  </summary>
+</histogram>
+
+<histogram name="IOS.ContextualCueing.CueShownLatency" units="ms"
+    expires_after="2027-05-19">
+  <owner>kanouche@google.com</owner>
+  <owner>bling-alchemy-eng@google.com</owner>
+  <summary>
+    Records the elapsed time from when page classification started on a visible
+    tab until the Gemini contextual cue was shown. Not recorded if the tab was
+    backgrounded before the cue was shown.
+  </summary>
+</histogram>
+
 <histogram name="IOS.ContextualCueing.Decision" enum="ContextualCueingDecision"
     expires_after="2027-05-01">
   <owner>kanouche@google.com</owner>

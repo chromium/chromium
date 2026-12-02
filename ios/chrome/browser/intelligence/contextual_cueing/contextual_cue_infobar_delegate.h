@@ -54,6 +54,11 @@ class ContextualCueInfobarDelegate : public ConfirmInfoBarDelegate {
   ContextualCueInfobarDelegate& operator=(const ContextualCueInfobarDelegate&) =
       delete;
 
+  // Records that the user dismissed the banner (e.g. swiped it away). The
+  // `InfoBarDismissed()` call that follows when the banner is hidden is then
+  // ignored.
+  void OnBannerDismissedByUser();
+
   // ConfirmInfoBarDelegate:
   InfoBarIdentifier GetIdentifier() const override;
   std::u16string GetTitleText() const override;

@@ -6,8 +6,10 @@
 
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/metrics/user_action_tester.h"
+#import "base/time/time.h"
 #import "components/contextual_cueing/contextual_cueing_enums.h"
 #import "components/optimization_guide/core/hints/optimization_guide_decision.h"
+#import "components/page_content_annotations/core/page_content_annotation_type.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
 #import "testing/platform_test.h"
 
@@ -601,4 +603,98 @@ TEST_F(GeminiMetricsTest, RecordGeminiSuggestionsSettingEnabled) {
                                       false, 1);
   histogram_tester_.ExpectTotalCount(kGeminiSuggestionsSettingEnabledHistogram,
                                      2);
+}
+
+// Tests that `RecordContextualCueShown` records form factor, category, and
+// optional latency histograms.
+TEST_F(GeminiMetricsTest, RecordContextualCueShown) {
+  RecordContextualCueShown(contextual_cueing::CueFormFactor::kAnchoredMessage,
+                           page_content_annotations::CategoryType::kEducation,
+                           base::Milliseconds(250));
+  histogram_tester_.ExpectBucketCount(
+      kContextualCueFormFactorShownHistogram,
+      contextual_cueing::CueFormFactor::kAnchoredMessage, 1);
+  histogram_tester_.ExpectBucketCount(kContextualCueShownCategoryHistogram,
+                                      IOSContextualCueCategory::kEducation, 1);
+  histogram_tester_.ExpectUniqueTimeSample(kContextualCueShownLatencyHistogram,
+                                           base::Milliseconds(250), 1);
+
+  RecordContextualCueShown(contextual_cueing::CueFormFactor::kChip,
+                           page_content_annotations::CategoryType::kShopping,
+                           std::nullopt);
+  histogram_tester_.ExpectBucketCount(kContextualCueFormFactorShownHistogram,
+                                      contextual_cueing::CueFormFactor::kChip,
+                                      1);
+  histogram_tester_.ExpectBucketCount(kContextualCueShownCategoryHistogram,
+                                      IOSContextualCueCategory::kShopping, 1);
+  histogram_tester_.ExpectTotalCount(kContextualCueShownLatencyHistogram, 1);
+
+  RecordContextualCueShown(contextual_cueing::CueFormFactor::kAnchoredMessage,
+                           std::nullopt, std::nullopt);
+  histogram_tester_.ExpectBucketCount(
+      kContextualCueFormFactorShownHistogram,
+      contextual_cueing::CueFormFactor::kAnchoredMessage, 2);
+  histogram_tester_.ExpectBucketCount(kContextualCueShownCategoryHistogram,
+                                      IOSContextualCueCategory::kUnknown, 1);
+  histogram_tester_.ExpectTotalCount(kContextualCueFormFactorShownHistogram, 3);
+  histogram_tester_.ExpectTotalCount(kContextualCueShownCategoryHistogram, 3);
+  histogram_tester_.ExpectTotalCount(kContextualCueShownLatencyHistogram, 1);
+}
+
+// Tests that `RecordContextualCueInteraction` records overall, form-factor, and
+// category histograms.
+TEST_F(GeminiMetricsTest, RecordContextualCueInteraction) {
+  RecordContextualCueInteraction(
+      contextual_cueing::ContextualCueingInteraction::kCueClicked,
+      contextual_cueing::CueFormFactor::kAnchoredMessage,
+      page_content_annotations::CategoryType::kEducation);
+  histogram_tester_.ExpectBucketCount(
+      kContextualCueInteractionHistogram,
+      contextual_cueing::ContextualCueingInteraction::kCueClicked, 1);
+  histogram_tester_.ExpectBucketCount(
+      kContextualCueInteractionInfobarHistogram,
+      contextual_cueing::ContextualCueingInteraction::kCueClicked, 1);
+  histogram_tester_.ExpectBucketCount(
+      kContextualCueInteractionEducationHistogram,
+      contextual_cueing::ContextualCueingInteraction::kCueClicked, 1);
+
+  RecordContextualCueInteraction(
+      contextual_cueing::ContextualCueingInteraction::kCueDismissed,
+      contextual_cueing::CueFormFactor::kAnchoredMessage,
+      page_content_annotations::CategoryType::kShopping);
+  histogram_tester_.ExpectBucketCount(
+      kContextualCueInteractionHistogram,
+      contextual_cueing::ContextualCueingInteraction::kCueDismissed, 1);
+  histogram_tester_.ExpectBucketCount(
+      kContextualCueInteractionInfobarHistogram,
+      contextual_cueing::ContextualCueingInteraction::kCueDismissed, 1);
+  histogram_tester_.ExpectBucketCount(
+      kContextualCueInteractionShoppingHistogram,
+      contextual_cueing::ContextualCueingInteraction::kCueDismissed, 1);
+
+  RecordContextualCueInteraction(
+      contextual_cueing::ContextualCueingInteraction::kCueClicked,
+      contextual_cueing::CueFormFactor::kChip, std::nullopt);
+  histogram_tester_.ExpectBucketCount(
+      kContextualCueInteractionHistogram,
+      contextual_cueing::ContextualCueingInteraction::kCueClicked, 2);
+  histogram_tester_.ExpectBucketCount(
+      kContextualCueInteractionOmniboxChipHistogram,
+      contextual_cueing::ContextualCueingInteraction::kCueClicked, 1);
+
+  RecordContextualCueInteraction(
+      contextual_cueing::ContextualCueingInteraction::kCueDismissed,
+      contextual_cueing::CueFormFactor::kIcon, std::nullopt);
+  histogram_tester_.ExpectBucketCount(
+      kContextualCueInteractionHistogram,
+      contextual_cueing::ContextualCueingInteraction::kCueDismissed, 2);
+  histogram_tester_.ExpectTotalCount(kContextualCueInteractionHistogram, 4);
+  histogram_tester_.ExpectTotalCount(kContextualCueInteractionInfobarHistogram,
+                                     2);
+  histogram_tester_.ExpectTotalCount(
+      kContextualCueInteractionOmniboxChipHistogram, 1);
+  histogram_tester_.ExpectTotalCount(
+      kContextualCueInteractionEducationHistogram, 1);
+  histogram_tester_.ExpectTotalCount(kContextualCueInteractionShoppingHistogram,
+                                     1);
 }

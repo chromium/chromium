@@ -7,6 +7,8 @@
 
 #import <Foundation/Foundation.h>
 
+#import <optional>
+
 #import "ios/public/provider/chrome/browser/bwg/gemini_api.h"
 
 namespace base {
@@ -16,11 +18,17 @@ class TimeTicks;
 
 namespace contextual_cueing {
 enum class ContextualCueingDecision;
+enum class ContextualCueingInteraction;
+enum class CueFormFactor;
 }  // namespace contextual_cueing
 
 namespace optimization_guide {
 enum class OptimizationGuideDecision;
 }  // namespace optimization_guide
+
+namespace page_content_annotations {
+enum class CategoryType;
+}  // namespace page_content_annotations
 
 namespace gemini {
 enum class EntryPoint;
@@ -803,5 +811,56 @@ extern const char kGeminiSuggestionsSettingEnabledHistogram[];
 // Records whether the Gemini suggestions preference is `enabled`. Recorded once
 // per profile, when its `GeminiService` is created.
 void RecordGeminiSuggestionsSettingEnabled(bool enabled);
+
+// UMA histogram key for IOS.ContextualCueing.CueFormFactor.Shown.
+extern const char kContextualCueFormFactorShownHistogram[];
+
+// UMA histogram key for IOS.ContextualCueing.CueShown.Category.
+extern const char kContextualCueShownCategoryHistogram[];
+
+// UMA histogram key for IOS.ContextualCueing.CueInteraction.
+extern const char kContextualCueInteractionHistogram[];
+
+// UMA histogram key for IOS.ContextualCueing.CueInteraction.Infobar.
+extern const char kContextualCueInteractionInfobarHistogram[];
+
+// UMA histogram key for IOS.ContextualCueing.CueInteraction.OmniboxChip.
+extern const char kContextualCueInteractionOmniboxChipHistogram[];
+
+// UMA histogram key for IOS.ContextualCueing.CueInteraction.Category.Education.
+extern const char kContextualCueInteractionEducationHistogram[];
+
+// UMA histogram key for IOS.ContextualCueing.CueInteraction.Category.Shopping.
+extern const char kContextualCueInteractionShoppingHistogram[];
+
+// UMA histogram key for IOS.ContextualCueing.CueShownLatency.
+extern const char kContextualCueShownLatencyHistogram[];
+
+// Vertical category associated with a presented contextual cue.
+// Used for the `IOS.ContextualCueing.CueShown.Category` histogram.
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+// LINT.IfChange(IOSContextualCueCategory)
+enum class IOSContextualCueCategory {
+  kUnknown = 0,
+  kEducation = 1,
+  kShopping = 2,
+  kMaxValue = kShopping,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/ios/enums.xml:IOSContextualCueCategory)
+
+// Records that a contextual cue was shown with `form_factor`, optional vertical
+// `category`, and optional end-to-end `latency` since classification started.
+void RecordContextualCueShown(
+    contextual_cueing::CueFormFactor form_factor,
+    std::optional<page_content_annotations::CategoryType> category,
+    std::optional<base::TimeDelta> latency);
+
+// Records `interaction` on a shown contextual cue with `form_factor` and
+// optional vertical `category`.
+void RecordContextualCueInteraction(
+    contextual_cueing::ContextualCueingInteraction interaction,
+    contextual_cueing::CueFormFactor form_factor,
+    std::optional<page_content_annotations::CategoryType> category);
 
 #endif  // IOS_CHROME_BROWSER_INTELLIGENCE_BWG_METRICS_GEMINI_METRICS_H_

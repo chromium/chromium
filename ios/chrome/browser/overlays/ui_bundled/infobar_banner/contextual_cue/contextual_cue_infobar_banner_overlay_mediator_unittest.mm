@@ -7,6 +7,7 @@
 #import "base/memory/raw_ptr.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/strings/utf_string_conversions.h"
+#import "base/test/metrics/histogram_tester.h"
 #import "components/feature_engagement/test/mock_tracker.h"
 #import "components/infobars/core/infobar.h"
 #import "components/sync/test/test_sync_service.h"
@@ -15,9 +16,11 @@
 #import "ios/chrome/browser/infobars/model/infobar_manager_impl.h"
 #import "ios/chrome/browser/infobars/model/infobar_type.h"
 #import "ios/chrome/browser/infobars/ui_bundled/banners/test/fake_infobar_banner_consumer.h"
+#import "ios/chrome/browser/intelligence/bwg/metrics/gemini_metrics.h"
 #import "ios/chrome/browser/intelligence/bwg/model/fake_gemini_service.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_service_factory.h"
 #import "ios/chrome/browser/intelligence/contextual_cueing/contextual_cue_infobar_delegate.h"
+#import "ios/chrome/browser/intelligence/contextual_cueing/contextual_cueing_tab_helper.h"
 #import "ios/chrome/browser/overlays/model/public/default/default_infobar_overlay_request_config.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_request.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
@@ -150,6 +153,26 @@ TEST_F(ContextualCueInfobarBannerOverlayMediatorTest, ActionButtonAccepted) {
   [mediator_ bannerInfobarButtonWasPressed:nil];
 
   EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
+}
+
+// Tests that a user-initiated banner dismissal is recorded as a dismissal
+// interaction, while a dismissal that is not user-initiated is not.
+TEST_F(ContextualCueInfobarBannerOverlayMediatorTest,
+       UserInitiatedDismissalRecordsDismissInteraction) {
+  contextual_cueing::ContextualCueingTabHelper::CreateForWebState(
+      web_state_.get());
+  auto* tab_helper = contextual_cueing::ContextualCueingTabHelper::FromWebState(
+      web_state_.get());
+  tab_helper->SetContextualCueForTesting(
+      optimization_guide::proto::ContextualCue());
+  ASSERT_TRUE(tab_helper->RecordCueShown());
+
+  base::HistogramTester histogram_tester;
+  [mediator_ dismissInfobarBannerForUserInteraction:NO];
+  histogram_tester.ExpectTotalCount(kContextualCueInteractionHistogram, 0);
+
+  [mediator_ dismissInfobarBannerForUserInteraction:YES];
+  histogram_tester.ExpectTotalCount(kContextualCueInteractionHistogram, 1);
 }
 
 // Tests that presenting modal from banner triggers Gemini contextual cue
