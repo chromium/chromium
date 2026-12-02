@@ -2765,7 +2765,9 @@ IN_PROC_BROWSER_TEST_P(TabbedWebAppTabDragTest, IsHomeTabNotDetachable) {
 }
 
 // Detachable tabs are not supported for PWAs on Mac.
-#if !BUILDFLAG(IS_MAC)
+// TODO(crbug.com/40245163): Enable this test for Linux (uses
+// ReleaseMouseAsync(); see crbug.com/582409410 / crrev.com/c/7915696).
+#if !BUILDFLAG(IS_MAC) && !BUILDFLAG(IS_LINUX)
 IN_PROC_BROWSER_TEST_P(TabbedWebAppTabDragTest, CantDragHomeTab) {
   ASSERT_NO_FATAL_FAILURE(SetUpTabbedWebAppWithHomeAndSecondTab());
 
@@ -2785,7 +2787,7 @@ IN_PROC_BROWSER_TEST_P(TabbedWebAppTabDragTest, CantDragHomeTab) {
         EXPECT_EQ(home_tab, browser()->GetTabStripModel()->GetTabAtIndex(0));
       }));
 }
-#endif  // !BUILDFLAG(IS_MAC)
+#endif  // !BUILDFLAG(IS_MAC) && !BUILDFLAG(IS_LINUX)
 
 namespace {
 

@@ -98,3 +98,8 @@
 # active.
 -All/FullWebUIOmniboxInteractiveTest.SwitchToTabFromClosingNtpActivatesOtherWindow/*
 -All/FullWebUIOmniboxInteractiveTest.WindowDeactivationKeepsInlineAutocompletion/*
+
+# TODO(crbug.com/582409410): Tab detach + ReleaseMouseAsync()
+# (crrev.com/c/7915696) stalls Weston and causes downstream test timeouts.
+-All/HorizontalTabDragTest.VerticalDetachMagnetism/*
+-All/HorizontalTabDragTest.DetachCompressedTabPreservesBoundsDuringDrag/*
