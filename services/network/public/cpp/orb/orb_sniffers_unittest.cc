@@ -5,6 +5,7 @@
 #include "services/network/public/cpp/orb/orb_sniffers.h"
 
 #include <array>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -226,42 +227,98 @@ TEST_P(OrbSnifferTest, SniffForFetchOnlyResource) {
       "while (1);",
   });
 
+  // All whitespace characters listed by
+  // https://infra.spec.whatwg.org/#ascii-whitespace.
+  constexpr auto kWhitespaceStrings =
+      std::to_array<std::pair<std::string_view, std::string_view>>({
+          {"", "none"},
+          {"\u0009", "tab"},
+          {"\u000a", "lf"},
+          {"\u000c", "ff"},
+          {"\u000d", "cr"},
+          {"\u0020", "space"},
+          {" \t\r\n\f ", "mixed"},
+      });
+
   for (std::string_view prefix : kPrefixes) {
-    SCOPED_TRACE(prefix);
-    EXPECT_EQ(SniffingResult::kYes, SniffForFetchOnlyResource(prefix));
-    EXPECT_EQ(SniffingResult::kYes,
-              SniffForFetchOnlyResource(base::StrCat({prefix, "\n[1, 2, 3]"})));
-    EXPECT_EQ(
-        SniffingResult::kYes,
-        SniffForFetchOnlyResource(base::StrCat({"\xEF\xBB\xBF", prefix})));
+    for (const auto& [whitespace, name] : kWhitespaceStrings) {
+      SCOPED_TRACE(testing::Message() << "Prefix: `" << prefix
+                                      << "`, whitespace: `" << name << "`");
+      std::string prefix_with_whitespace = base::StrCat({whitespace, prefix});
+      EXPECT_EQ(SniffingResult::kYes,
+                SniffForFetchOnlyResource(prefix_with_whitespace));
+      EXPECT_EQ(SniffingResult::kYes,
+                SniffForFetchOnlyResource(
+                    base::StrCat({prefix_with_whitespace, "\n[1, 2, 3]"})));
+      EXPECT_EQ(SniffingResult::kYes,
+                SniffForFetchOnlyResource(
+                    base::StrCat({"\xEF\xBB\xBF", prefix_with_whitespace})));
+      EXPECT_EQ(SniffingResult::kYes,
+                SniffForFetchOnlyResource(base::StrCat(
+                    {"\xEF\xBB\xBF", prefix_with_whitespace, "\n[1, 2, 3]"})));
 
-    // Strict prefixes of a parser breaker (including "{}" via "{}&&") are
-    // indeterminate.
-    std::string_view partial = prefix;
-    while (!partial.empty()) {
-      partial.remove_suffix(1);
-      EXPECT_EQ(SniffingResult::kMaybe, SniffForFetchOnlyResource(partial))
-          << partial;
+      // All proper prefixes of `whitespace + prefix` (including "{}" via
+      // "{}&&") should return kMaybe.
+      std::string_view partial = prefix_with_whitespace;
+      while (!partial.empty()) {
+        partial.remove_suffix(1);
+        EXPECT_EQ(SniffingResult::kMaybe, SniffForFetchOnlyResource(partial))
+            << partial;
+      }
     }
-
-    // Leading whitespace is not ignored before parser-breaker prefixes.
-    EXPECT_EQ(SniffingResult::kNo,
-              SniffForFetchOnlyResource(base::StrCat({" ", prefix})));
   }
+
+  // Empty, BOM-only, and whitespace-only inputs are indeterminate.
+  EXPECT_EQ(SniffingResult::kMaybe, SniffForFetchOnlyResource(""));
+  EXPECT_EQ(SniffingResult::kMaybe, SniffForFetchOnlyResource("\xEF\xBB\xBF"));
+  EXPECT_EQ(SniffingResult::kMaybe, SniffForFetchOnlyResource(" \t\r\n\f "));
+  EXPECT_EQ(SniffingResult::kMaybe,
+            SniffForFetchOnlyResource("\xEF\xBB\xBF \t\r\n\f "));
+
+  // Falls back to SniffForJSON when no parser-breaker prefix matches, with and
+  // without leading BOM/whitespace.
+  EXPECT_EQ(SniffingResult::kYes,
+            SniffForFetchOnlyResource(R"({"name": "chrome"})"));
+  EXPECT_EQ(SniffingResult::kYes,
+            SniffForFetchOnlyResource("\t\r\n\f { \"name\" : \"chrome\" }"));
+  EXPECT_EQ(SniffingResult::kYes,
+            SniffForFetchOnlyResource(
+                "\xEF\xBB\xBF \t\r\n { \"name\" : \"chrome\" }"));
+  EXPECT_EQ(SniffingResult::kMaybe, SniffForFetchOnlyResource("  { \"name\" "));
+
+  // Valid JS and non-fetch-only inputs should return kNo.
+  EXPECT_EQ(SniffingResult::kNo, SniffForFetchOnlyResource("var x = 1;"));
+  EXPECT_EQ(SniffingResult::kNo,
+            SniffForFetchOnlyResource(" \t\r\n\f var x = 1;"));
+  EXPECT_EQ(SniffingResult::kNo,
+            SniffForFetchOnlyResource("  for (let i = 0; i < 1; ++i);"));
+  EXPECT_EQ(SniffingResult::kNo, SniffForFetchOnlyResource("  while (false);"));
+  EXPECT_EQ(SniffingResult::kNo, SniffForFetchOnlyResource("{}\n"));
+  EXPECT_EQ(SniffingResult::kNo, SniffForFetchOnlyResource(" \t\r\n\f {}\n"));
+  EXPECT_EQ(SniffingResult::kNo, SniffForFetchOnlyResource("  {};"));
+  EXPECT_EQ(SniffingResult::kNo, SniffForFetchOnlyResource("[1, 2, 3]"));
+  EXPECT_EQ(SniffingResult::kNo,
+            SniffForFetchOnlyResource(" \t\r\n\f [1, 2, 3]"));
 
   // Parser-breaker matching is case-sensitive.
   EXPECT_EQ(SniffingResult::kNo, SniffForFetchOnlyResource("FOR(;;);"));
   EXPECT_EQ(SniffingResult::kNo, SniffForFetchOnlyResource("WHILE(1);"));
+  EXPECT_EQ(SniffingResult::kNo, SniffForFetchOnlyResource(" \nWHILE(1);"));
 
-  // UTF-8 BOM alone is indeterminate.
-  EXPECT_EQ(SniffingResult::kMaybe, SniffForFetchOnlyResource("\xEF\xBB\xBF"));
+  // Only ASCII whitespace is skipped before parser-breaker prefixes.
+  EXPECT_EQ(SniffingResult::kNo, SniffForFetchOnlyResource("\u2028)]}'\n"));
+  EXPECT_EQ(SniffingResult::kNo, SniffForFetchOnlyResource("\u2029for(;;);"));
+  EXPECT_EQ(SniffingResult::kNo, SniffForFetchOnlyResource("\v)]}'\n"));
 
-  // Falls back to SniffForJSON when no parser-breaker prefix matches.
-  EXPECT_EQ(SniffingResult::kYes,
-            SniffForFetchOnlyResource("   { \"key\": 1 }"));
-  EXPECT_EQ(SniffingResult::kMaybe, SniffForFetchOnlyResource("   { \"key\""));
-  EXPECT_EQ(SniffingResult::kNo, SniffForFetchOnlyResource("[1, 2, 3]"));
-  EXPECT_EQ(SniffingResult::kNo, SniffForFetchOnlyResource("var x = 1;"));
+  // UTF-8 BOM is only stripped once, and only at the start of the input.
+  EXPECT_EQ(SniffingResult::kNo,
+            SniffForFetchOnlyResource("\xEF\xBB\xBF\xEF\xBB\xBF{\"a\":1}"));
+  EXPECT_EQ(SniffingResult::kNo,
+            SniffForFetchOnlyResource(" \xEF\xBB\xBF{\"a\":1}"));
+  EXPECT_EQ(SniffingResult::kNo,
+            SniffForFetchOnlyResource("\xEF\xBB\xBF \xEF\xBB\xBF{\"a\":1}"));
+  EXPECT_EQ(SniffingResult::kNo,
+            SniffForFetchOnlyResource(" \xEF\xBB\xBF)]}'\n"));
 }
 
 void SniffForHTMLParity(std::string_view data) {

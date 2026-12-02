@@ -234,8 +234,11 @@ pub fn sniff_for_fetch_only_resource(data: &[u8]) -> SniffingResult {
         b"while (1);",
     ];
 
-    let data = strip_utf8_bom(data);
-    match matches_signature(data, SCRIPT_BREAKING_PREFIXES, CompareCase::Sensitive) {
+    match matches_signature(
+        strip_utf8_bom(data).trim_ascii_start(),
+        SCRIPT_BREAKING_PREFIXES,
+        CompareCase::Sensitive,
+    ) {
         // A non-empty JSON object also effectively introduces a JS syntax
         // error.
         SniffingResult::kNo => sniff_for_json(data),

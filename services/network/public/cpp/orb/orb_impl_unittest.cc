@@ -843,6 +843,20 @@ const TestScenario kScenarios[] = {
         1,                // verdict_packet
     },
     {
+        "Blocked: Cross-site JSON with leading whitespace and parser breaker",
+        __LINE__,
+        "http://a.com/resource.html",  // target_url
+        "http://c.com/",               // initiator_origin
+        "HTTP/1.1 200 OK",             // response_headers
+        "application/json",            // response_content_type
+        MimeType::kJson,               // canonical_mime_type
+        {" \t\r\n\f", ")]",
+         "}'\n[true, true, false, \"user@chromium.org\"]"},  // packets
+        false,            // resource_is_sensitive
+        Verdict::kBlock,  // verdict
+        2,                // verdict_packet
+    },
+    {
         "Blocked: Cross-site JSON with parser breaker/nosniff/other mime type",
         __LINE__,
         "http://a.com/resource.html",  // target_url

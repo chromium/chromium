@@ -290,9 +290,9 @@ SniffingResult SniffForFetchOnlyResourceCpp(std::string_view data) {
           "while (1);",
       });
 
-  data = StripUtf8Bom(data);
-  SniffingResult has_parser_breaker = MatchesSignature(
-      data, kScriptBreakingPrefixes, base::CompareCase::SENSITIVE);
+  SniffingResult has_parser_breaker =
+      MatchesSignature(TrimLeadingWhitespace(StripUtf8Bom(data)),
+                       kScriptBreakingPrefixes, base::CompareCase::SENSITIVE);
   if (has_parser_breaker != SniffingResult::kNo) {
     return has_parser_breaker;
   }
