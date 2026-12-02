@@ -34,7 +34,7 @@ export enum LinkStatus {
 }
 
 export enum PageType {
-  PDF = 'PDF',
+  PDF = 'Pdf',
   WEB_PAGE = 'WebPage',
 }
 

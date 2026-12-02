@@ -333,7 +333,7 @@ suite('Logger', () => {
         logger.logSpeechPlaySession(startTime, null);
         args = await metrics.whenCalled('recordSpeechPlaybackLength');
         assertEquals(
-            'Accessibility.ReadAnything.SpeechPlaybackSession.PDFInSidePanel',
+            'Accessibility.ReadAnything.SpeechPlaybackSession.PdfInSidePanel',
             args[0]);
 
         metrics.reset();
@@ -342,7 +342,7 @@ suite('Logger', () => {
         logger.logSpeechPlaySession(startTime, null);
         args = await metrics.whenCalled('recordSpeechPlaybackLength');
         assertEquals(
-            'Accessibility.ReadAnything.SpeechPlaybackSession.PDFInFullPage',
+            'Accessibility.ReadAnything.SpeechPlaybackSession.PdfInFullPage',
             args[0]);
       });
 
