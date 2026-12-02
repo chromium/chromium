@@ -6,9 +6,7 @@ package org.chromium.chrome.browser.payments;
 
 import androidx.test.filters.MediumTest;
 
-import org.junit.AfterClass;
 import org.junit.Before;
-import org.junit.BeforeClass;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.RuleChain;
@@ -22,12 +20,11 @@ import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.autofill.AutofillTestHelper;
-import org.chromium.chrome.browser.night_mode.ChromeNightModeTestUtils;
 import org.chromium.chrome.browser.payments.PaymentRequestTestRule.AppPresence;
 import org.chromium.chrome.browser.payments.PaymentRequestTestRule.FactorySpeed;
 import org.chromium.chrome.test.ChromeJUnit4RunnerDelegate;
+import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
-import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.components.autofill.AutofillProfile;
 import org.chromium.components.payments.Event2;
 import org.chromium.ui.test.util.NightModeTestUtils;
@@ -40,11 +37,8 @@ import java.util.concurrent.TimeoutException;
 @Batch(Batch.PER_CLASS)
 @ParameterAnnotations.UseRunnerDelegate(ChromeJUnit4RunnerDelegate.class)
 public class PaymentRequestFreeShippingTest {
-    // Keep FreshCtaTransitTestRule because testPayWithRender toggles NightMode before activity
-    // launch; toggling NightMode on a live reused ChromeTabbedActivity recreates it and leaks the
-    // old instance via TabImpl (crbug.com/562594074).
-    public final FreshCtaTransitTestRule mCtaTestRule =
-            ChromeTransitTestRules.freshChromeTabbedActivityRule();
+    public final AutoResetCtaTransitTestRule mCtaTestRule =
+            ChromeTransitTestRules.fastAutoResetCtaActivityRule();
 
     public final PaymentRequestTestRule mPaymentRequestTestRule =
             new PaymentRequestTestRule(mCtaTestRule, "payment_request_free_shipping_test.html");
@@ -66,24 +60,12 @@ public class PaymentRequestFreeShippingTest {
                     .setBugComponent(RenderTestRule.Component.BLINK_PAYMENTS)
                     .build();
 
-    @BeforeClass
-    public static void setUpBeforeActivityLaunched() {
-        ChromeNightModeTestUtils.setUpNightModeBeforeChromeActivityLaunched();
-    }
-
     @ParameterAnnotations.UseMethodParameterBefore(NightModeTestUtils.NightModeParams.class)
     public void setupNightMode(boolean nightModeEnabled) {
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> ChromeNightModeTestUtils.setUpNightModeForChromeActivity(nightModeEnabled));
+        mCtaTestRule.setNightModeEnabled(nightModeEnabled);
         mRenderTestRule.setNightModeEnabled(nightModeEnabled);
         // Pin the server port for testPayWithRender so origin strings in goldens don't vary.
         mCtaTestRule.getEmbeddedTestServerRule().setServerPort(RENDER_TEST_PORT);
-    }
-
-    @AfterClass
-    public static void tearDownAfterActivityDestroyed() {
-        ThreadUtils.runOnUiThreadBlocking(
-                ChromeNightModeTestUtils::tearDownNightModeAfterChromeActivityDestroyed);
     }
 
     @Before

@@ -11,9 +11,10 @@ import static org.chromium.base.test.transit.ViewFinder.waitForView;
 import androidx.test.filters.MediumTest;
 
 import org.junit.After;
-import org.junit.BeforeClass;
+import org.junit.AfterClass;
 import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.ExternalResource;
 import org.junit.runner.RunWith;
 
 import org.chromium.base.ThreadUtils;
@@ -26,14 +27,13 @@ import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.R;
-import org.chromium.chrome.browser.night_mode.ChromeNightModeTestUtils;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.sync.FakeSyncServiceImpl;
 import org.chromium.chrome.browser.sync.SyncServiceFactory;
 import org.chromium.chrome.test.ChromeJUnit4RunnerDelegate;
+import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
-import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.chrome.test.util.ChromeRenderTestRule;
 import org.chromium.chrome.test.util.browser.signin.SigninTestRule;
 import org.chromium.components.signin.SigninFeatures;
@@ -49,15 +49,37 @@ import java.io.IOException;
 @UseRunnerDelegate(ChromeJUnit4RunnerDelegate.class)
 @Batch(Batch.PER_CLASS)
 public class SigninButtonRenderTest {
+    private static FakeSyncServiceImpl sFakeSyncServiceImpl;
 
-    // Mock sign-in environment needs to be destroyed after ChromeTabbedActivity in case there are
-    // observers registered in the AccountManagerFacade mock.
+    // Mock sign-in environment needs to be set up before ChromeTabbedActivity launches.
     @Rule(order = 0)
     public final SigninTestRule mSigninTestRule = SigninTestRule.createWithCleanups();
 
+    // Install a shared FakeSyncServiceImpl before ChromeTabbedActivity launches so
+    // SigninButtonMediator binds to it for the whole batch (including across night-mode
+    // relaunches).
     @Rule(order = 1)
-    public final FreshCtaTransitTestRule mActivityTestRule =
-            ChromeTransitTestRules.freshChromeTabbedActivityRule();
+    public final ExternalResource mFakeSyncServiceRule =
+            new ExternalResource() {
+                @Override
+                protected void before() {
+                    if (sFakeSyncServiceImpl == null) {
+                        NativeLibraryTestUtils.loadNativeLibraryAndInitBrowserProcess();
+                        sFakeSyncServiceImpl =
+                                ThreadUtils.runOnUiThreadBlocking(FakeSyncServiceImpl::new);
+                    }
+                    SyncServiceFactory.setInstanceForTesting(sFakeSyncServiceImpl);
+                }
+
+                @Override
+                protected void after() {
+                    sFakeSyncServiceImpl.setRequiresClientUpgrade(false);
+                }
+            };
+
+    @Rule(order = 2)
+    public final AutoResetCtaTransitTestRule mActivityTestRule =
+            ChromeTransitTestRules.fastAutoResetCtaActivityRule();
 
     @Rule
     public final ChromeRenderTestRule mRenderTestRule =
@@ -66,22 +88,14 @@ public class SigninButtonRenderTest {
                     .setBugComponent(ChromeRenderTestRule.Component.SERVICES_SIGN_IN)
                     .build();
 
-    private FakeSyncServiceImpl mFakeSyncServiceImpl;
-
-    @BeforeClass
-    public static void setUpBeforeActivityLaunched() {
-        ChromeNightModeTestUtils.setUpNightModeBeforeChromeActivityLaunched();
-    }
-
     @UseMethodParameterBefore(NightModeParams.class)
     public void setupNightMode(boolean nightModeEnabled) {
-        ChromeNightModeTestUtils.setUpNightModeForChromeActivity(nightModeEnabled);
+        mActivityTestRule.setNightModeEnabled(nightModeEnabled);
         mRenderTestRule.setNightModeEnabled(nightModeEnabled);
     }
 
     @After
     public void tearDown() {
-        mFakeSyncServiceImpl = null;
         if (ProfileManager.isInitialized()) {
             ThreadUtils.runOnUiThreadBlocking(
                     () -> {
@@ -90,6 +104,11 @@ public class SigninButtonRenderTest {
                     });
             setSigninAllowed(true);
         }
+    }
+
+    @AfterClass
+    public static void tearDownClass() {
+        sFakeSyncServiceImpl = null;
     }
 
     @Test
@@ -164,19 +183,12 @@ public class SigninButtonRenderTest {
     @DisableFeatures(SigninFeatures.ENABLE_AI_SUBSCRIPTION_AVATAR_RING)
     @UseMethodParameter(NightModeParams.class)
     public void testSigninButtonWithErrorBadge(boolean nightModeEnabled) throws IOException {
-        NativeLibraryTestUtils.loadNativeLibraryAndInitBrowserProcess();
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    mFakeSyncServiceImpl = new FakeSyncServiceImpl();
-                    SyncServiceFactory.setInstanceForTesting(mFakeSyncServiceImpl);
-                });
-
         startActivityOnNtp();
 
         mSigninTestRule.addAccountThenSignin(TestAccounts.ACCOUNT1);
 
         // Test transition to error.
-        mFakeSyncServiceImpl.setRequiresClientUpgrade(true);
+        sFakeSyncServiceImpl.setRequiresClientUpgrade(true);
 
         waitForView(withId(R.id.signin_button));
 
@@ -192,19 +204,12 @@ public class SigninButtonRenderTest {
     @UseMethodParameter(NightModeParams.class)
     public void testSigninButton_SignedIn_withAiTierRingEnabled_identityErrorExist(
             boolean nightModeEnabled) throws IOException {
-        NativeLibraryTestUtils.loadNativeLibraryAndInitBrowserProcess();
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    mFakeSyncServiceImpl = new FakeSyncServiceImpl();
-                    SyncServiceFactory.setInstanceForTesting(mFakeSyncServiceImpl);
-                });
-
         startActivityOnNtp();
 
         mSigninTestRule.addAccountThenSignin(TestAccounts.ACCOUNT1);
 
         // Test transition to error.
-        mFakeSyncServiceImpl.setRequiresClientUpgrade(true);
+        sFakeSyncServiceImpl.setRequiresClientUpgrade(true);
 
         waitForView(withId(R.id.signin_button));
 

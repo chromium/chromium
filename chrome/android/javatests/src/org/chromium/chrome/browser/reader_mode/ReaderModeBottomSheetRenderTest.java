@@ -15,6 +15,7 @@ import android.widget.FrameLayout;
 import androidx.annotation.ColorInt;
 import androidx.test.filters.MediumTest;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -31,12 +32,11 @@ import org.chromium.base.test.params.ParameterSet;
 import org.chromium.base.test.params.ParameterizedRunner;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.Feature;
-import org.chromium.chrome.browser.night_mode.ChromeNightModeTestUtils;
 import org.chromium.chrome.browser.theme.ThemeColorProvider;
 import org.chromium.chrome.browser.ui.theme.BrandedColorScheme;
 import org.chromium.chrome.test.ChromeJUnit4RunnerDelegate;
+import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
-import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.chrome.test.util.ChromeRenderTestRule;
 import org.chromium.ui.test.util.NightModeTestUtils;
 import org.chromium.ui.test.util.RenderTestRule.Component;
@@ -51,8 +51,8 @@ import java.util.List;
 @Batch(Batch.PER_CLASS)
 public class ReaderModeBottomSheetRenderTest {
     @Rule
-    public FreshCtaTransitTestRule mActivityTestRule =
-            ChromeTransitTestRules.freshChromeTabbedActivityRule();
+    public AutoResetCtaTransitTestRule mActivityTestRule =
+            ChromeTransitTestRules.fastAutoResetCtaActivityRule();
 
     @ParameterAnnotations.ClassParameter
     private static final List<ParameterSet> sClassParams =
@@ -78,7 +78,7 @@ public class ReaderModeBottomSheetRenderTest {
     private View mView;
 
     public ReaderModeBottomSheetRenderTest(boolean nightModeEnabled) {
-        ChromeNightModeTestUtils.setUpNightModeForChromeActivity(nightModeEnabled);
+        mActivityTestRule.setNightModeEnabled(nightModeEnabled);
         mRenderTestRule.setNightModeEnabled(nightModeEnabled);
         mNightModeEnabled = nightModeEnabled;
     }
@@ -119,6 +119,20 @@ public class ReaderModeBottomSheetRenderTest {
                     verify(mThemeColorProvider)
                             .addThemeColorObserver(mThemeColorObserverCaptor.capture());
                     verify(mThemeColorProvider).addTintObserver(mTintObserverCaptor.capture());
+                });
+    }
+
+    @After
+    public void tearDown() {
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    if (mCoordinator != null) {
+                        mCoordinator.destroy();
+                    }
+                    if (mContentView != null
+                            && mContentView.getParent() instanceof ViewGroup parent) {
+                        parent.removeView(mContentView);
+                    }
                 });
     }
 
