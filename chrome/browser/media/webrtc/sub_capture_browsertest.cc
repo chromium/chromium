@@ -1115,15 +1115,13 @@ IN_PROC_BROWSER_TEST_P(
 class SubCaptureSelfAndCrossCaptureBrowserTest
     : public SubCaptureBrowserTestBase,
       public WithParamInterface<
-          std::tuple<SubCaptureTargetType, Frame, bool, bool, Tab, Frame>> {
+          std::tuple<SubCaptureTargetType, Frame, bool, bool>> {
  public:
   SubCaptureSelfAndCrossCaptureBrowserTest()
       : type_(std::get<0>(GetParam())),
         capturing_entity_(std::get<1>(GetParam())),
         self_capture_(std::get<2>(GetParam())),
-        cross_tab_region_capture_allowed_(std::get<3>(GetParam())),
-        target_element_tab_(std::get<4>(GetParam())),
-        target_frame_(std::get<5>(GetParam())) {
+        cross_tab_region_capture_allowed_(std::get<3>(GetParam())) {
     scoped_feature_list_.InitWithFeatureStates(
         {{features::kRegionCaptureOfOtherTabs,
           cross_tab_region_capture_allowed_}});
@@ -1145,8 +1143,8 @@ class SubCaptureSelfAndCrossCaptureBrowserTest
     return self_capture_ || base::FeatureList::IsEnabled(*feature);
   }
 
-  bool TargetBelongsToCapturedTab() const {
-    return target_element_tab_ ==
+  bool TargetBelongsToCapturedTab(Tab target_element_tab) const {
+    return target_element_tab ==
            (self_capture_ ? Tab::kMainTab : Tab::kOtherTab);
   }
 
@@ -1166,13 +1164,6 @@ class SubCaptureSelfAndCrossCaptureBrowserTest
   // sub-capture is only permitted to self-capture, or generally.
   const bool cross_tab_region_capture_allowed_;
 
-  // Determines the the element on whose sub-capture-target we'll call cropTo()
-  // or restrictTo():
-  // * |target_element_tab_| - whether it's in kMainTab or in kOtherTab.
-  // * |target_frame_| - whether it's in the top-level or an embedded frame.
-  const Tab target_element_tab_;
-  const Frame target_frame_;  // Top-level or embedded frame.
-
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
@@ -1187,11 +1178,7 @@ std::string SubCaptureSelfAndCrossCaptureBrowserTestParamsToString(
                                                            : "EmbeddedFrame",
        std::get<2>(info.param) ? "SelfCapturing" : "CapturingOtherTab",
        std::get<3>(info.param) ? "CrossTabRegionCaptureAllowed"
-                               : "CrossTabRegionCaptureDisallowed"
-                                 "AndApplyingToElementIn",
-       std::get<4>(info.param) == kMainTab ? "OwnTabs" : "OtherTabs",
-       std::get<5>(info.param) == Frame::kTopLevelDocument ? "TopLevel"
-                                                           : "EmbeddedFrame"});
+                               : "CrossTabRegionCaptureDisallowed"});
 }
 
 INSTANTIATE_TEST_SUITE_P(
@@ -1201,9 +1188,7 @@ INSTANTIATE_TEST_SUITE_P(
                    SubCaptureTargetType::kRestrictionTarget),
             Values(Frame::kTopLevelDocument, Frame::kEmbeddedFrame),
             Bool(),
-            Bool(),
-            Values(kMainTab, kOtherTab),
-            Values(Frame::kTopLevelDocument, Frame::kEmbeddedFrame)),
+            Bool()),
     SubCaptureSelfAndCrossCaptureBrowserTestParamsToString);
 
 IN_PROC_BROWSER_TEST_P(SubCaptureSelfAndCrossCaptureBrowserTest,
@@ -1229,15 +1214,40 @@ IN_PROC_BROWSER_TEST_P(SubCaptureSelfAndCrossCaptureBrowserTest,
                   type_, Frame::kEmbeddedFrame),
               IsExpectedTarget("3"));
 
-  const std::string target =
-      tabs_[target_element_tab_].SubCaptureTargetFromElement(type_,
-                                                             target_frame_);
-  ASSERT_THAT(target, IsExpectedTarget("4"));
+  struct TargetSpec {
+    Tab tab;
+    Frame frame;
+  };
+  constexpr std::array<TargetSpec, 4> kTargets = {{
+      {kMainTab, Frame::kTopLevelDocument},
+      {kMainTab, Frame::kEmbeddedFrame},
+      {kOtherTab, Frame::kTopLevelDocument},
+      {kOtherTab, Frame::kEmbeddedFrame},
+  }};
 
-  const bool expect_permitted =
-      CaptureTypeAllowed() && TargetBelongsToCapturedTab();
-  EXPECT_EQ(expect_permitted, tabs_[kMainTab].ApplySubCaptureTarget(
-                                  target, type_, capturing_entity_));
+  int next_target_id = 4;
+  for (const TargetSpec& spec : kTargets) {
+    SCOPED_TRACE(testing::Message()
+                 << "target_element_tab="
+                 << (spec.tab == kMainTab ? "OwnTab" : "OtherTab")
+                 << ", target_frame="
+                 << (spec.frame == Frame::kTopLevelDocument ? "TopLevel"
+                                                            : "EmbeddedFrame"));
+    const std::string target =
+        tabs_[spec.tab].SubCaptureTargetFromElement(type_, spec.frame);
+    ASSERT_THAT(target,
+                IsExpectedTarget(base::NumberToString(next_target_id++)));
+
+    const bool expect_permitted =
+        CaptureTypeAllowed() && TargetBelongsToCapturedTab(spec.tab);
+    EXPECT_EQ(expect_permitted, tabs_[kMainTab].ApplySubCaptureTarget(
+                                    target, type_, capturing_entity_));
+    if (expect_permitted) {
+      // Reset the sub-capture state before testing the next target combination.
+      ASSERT_TRUE(tabs_[kMainTab].ApplySubCaptureTarget("undefined", type_,
+                                                        capturing_entity_));
+    }
+  }
 }
 
 class SubCaptureUnapplyBrowserTest
