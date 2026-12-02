@@ -3138,8 +3138,9 @@ chromium-metrics-reviews@google.com.
     that was previously created for the navigation (i.e. when the
     WastedSpeculativeRFHCase metric records kWasted_NowUseCurrentRFH or
     kWasted_NowUseNewSpeculativeRFH), records whether the speculative RFH was
-    wasted because the navigation was excluded from origin isolation due to
-    being tagged as an ad.
+    wasted because the navigation was excluded from origin isolation, either
+    because it was tagged as an ad or because it has a same-site ancestor
+    document that was excluded as an ad.
 
     Recorded on RenderFrameHostManager::GetFrameHostForNavigation(), for
     {InitiatorType} navigations that picked a RenderFrameHost that is different

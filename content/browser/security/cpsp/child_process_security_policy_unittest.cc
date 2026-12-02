@@ -354,6 +354,22 @@ class ChildProcessSecurityPolicyTest_NoOriginKeyedProcessesByDefault
   base::test::ScopedFeatureList okpbd_feature_list_;
 };
 
+// A test class that turns on origin-keyed processes by default and the
+// exclusion of ads from origin isolation.
+class ChildProcessSecurityPolicyTest_ExcludeAdsFromOriginIsolation
+    : public ChildProcessSecurityPolicyTest {
+ public:
+  ChildProcessSecurityPolicyTest_ExcludeAdsFromOriginIsolation() {
+    ads_feature_list_.InitWithFeatures(
+        {features::kOriginKeyedProcessesByDefault,
+         features::kExcludeAdsFromOriginIsolation},
+        {});
+  }
+
+ private:
+  base::test::ScopedFeatureList ads_feature_list_;
+};
+
 TEST_P(ChildProcessSecurityPolicyTest, ChildID) {
   ChildProcessSecurityPolicyImpl* p =
       ChildProcessSecurityPolicyImpl::GetInstance();
@@ -4504,6 +4520,60 @@ TEST_P(ChildProcessSecurityPolicyTest, Shards) {
   // ChildProcessSecurityPolicy when they are destroyed.
 }
 
+// A process locked to a site-keyed ad SiteInstance can commit only the
+// same-site origins that have a recorded site-keyed state in its
+// BrowsingInstance. Other same-site origins need an origin-keyed process.
+// Before https://crbug.com/586169668 was fixed, the kSiteKeyedByDefault status
+// on the ProcessLock let the process commit any same-site origin.
+TEST_P(ChildProcessSecurityPolicyTest_ExcludeAdsFromOriginIsolation,
+       SiteKeyedAdProcessCanCommitOnlyRecordedOrigins) {
+  ChildProcessSecurityPolicyImpl* p =
+      ChildProcessSecurityPolicyImpl::GetInstance();
+  if (!SiteIsolationPolicy::AreOriginKeyedProcessesEnabledByDefault(
+          browser_context())) {
+    GTEST_SKIP() << "Origin-keyed processes are not enabled by default.";
+  }
+  MockRenderProcessHost process(browser_context());
+
+  url::Origin ad_origin = url::Origin::Create(GURL("https://ad.foo.com"));
+  url::Origin recorded_origin =
+      url::Origin::Create(GURL("https://recorded.foo.com"));
+  url::Origin unrecorded_origin =
+      url::Origin::Create(GURL("https://unrecorded.foo.com"));
+  url::Origin cross_site_origin = url::Origin::Create(GURL("https://bar.com"));
+
+  // Lock the process to a site-keyed SiteInstance for an excluded ad.
+  UrlInfo ad_url_info(
+      UrlInfoInit(ad_origin.GetURL()).WithIsAdTaggedForSiteKeying(true));
+  scoped_refptr<SiteInstanceImpl> ad_instance =
+      SiteInstanceImpl::CreateForUrlInfo(browser_context(), ad_url_info,
+                                         /*is_guest=*/false,
+                                         /*is_fenced=*/false,
+                                         /*is_fixed_storage_partition=*/false);
+  ASSERT_FALSE(ad_instance->GetSiteInfo().agent_cluster_key().IsOriginKeyed());
+  ASSERT_EQ(AgentClusterKey::OACStatus::kSiteKeyedByDefault,
+            ad_instance->GetSiteInfo().oac_status());
+  process.SetProcessLock(ProcessLock::FromSiteInfo(ad_instance->GetSiteInfo()));
+  const IsolationContext& isolation_context =
+      ad_instance->GetIsolationContext();
+  p->IncludeIsolationContext(process.GetDeprecatedID(), isolation_context);
+
+  // NavigationRequest::AddOriginAgentClusterStateIfNecessary() records this
+  // state for each navigation that is excluded as an ad.
+  OriginAgentClusterIsolationState excluded_ad_state =
+      OriginAgentClusterIsolationState::CreateForOriginAgentCluster(
+          /*had_oac_request=*/false, /*requires_origin_keyed_process=*/false);
+  p->AddOriginAgentClusterStateForBrowsingInstance(isolation_context, ad_origin,
+                                                   excluded_ad_state);
+  p->AddOriginAgentClusterStateForBrowsingInstance(
+      isolation_context, recorded_origin, excluded_ad_state);
+
+  EXPECT_TRUE(p->CanCommitNewOrigin(process.GetID(), ad_origin));
+  EXPECT_TRUE(p->CanCommitNewOrigin(process.GetID(), recorded_origin));
+  EXPECT_FALSE(p->CanCommitNewOrigin(process.GetID(), unrecorded_origin));
+  EXPECT_FALSE(p->CanCommitNewOrigin(process.GetID(), cross_site_origin));
+}
+
 // This intentionally excludes {kCppOnly, kProcessState} since that behaves
 // the same as {kCppOnly, kMain} and is redundant to test separately.
 const CpspTestParam kCpspTestParams[] = {
@@ -4522,6 +4592,12 @@ INSTANTIATE_TEST_SUITE_P(,
 INSTANTIATE_TEST_SUITE_P(
     ,
     ChildProcessSecurityPolicyTest_NoOriginKeyedProcessesByDefault,
+    ::testing::ValuesIn(kCpspTestParams),
+    &ChildProcessSecurityPolicyTest::DescribeParams);
+
+INSTANTIATE_TEST_SUITE_P(
+    ,
+    ChildProcessSecurityPolicyTest_ExcludeAdsFromOriginIsolation,
     ::testing::ValuesIn(kCpspTestParams),
     &ChildProcessSecurityPolicyTest::DescribeParams);
 

@@ -17266,6 +17266,14 @@ bool RenderFrameHostImpl::DidCommitNavigationInternal(
     document_associated_data_->set_can_use_device_bound_session_js_api(
         navigation_request->commit_params()
             .can_use_device_bound_session_js_api);
+    // Even if the ad navigation resulted in the navigation request asking for a
+    // site-keyed process, the BrowsingInstance might have a prior result for
+    // this origin that puts it in an origin-keyed process. That prior result
+    // needs to be honored here, so this also checks `!IsOriginKeyed()`.
+    document_associated_data_->set_is_ad_excluded_from_origin_keyed_process(
+        navigation_request->ShouldExcludeAdFromOriginKeyedProcess() &&
+        !navigation_request->DidEncounterError() &&
+        !GetSiteInstance()->GetSiteInfo().agent_cluster_key().IsOriginKeyed());
 
     const std::optional<FencedFrameProperties>& fenced_frame_properties =
         navigation_request->ComputeFencedFrameProperties();

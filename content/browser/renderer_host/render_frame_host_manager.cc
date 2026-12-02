@@ -635,7 +635,7 @@ void RecordWastedSpeculativeRFHCase(bool from_ad_click,
 
 void RecordWastedAndReplacementRFHDiff(
     bool from_ad_click,
-    bool is_ad_tagged_by_host_filter,
+    bool should_exclude_ad_from_origin_keyed_process,
     scoped_refptr<SiteInstanceImpl> wasted_rfh_site_instance,
     scoped_refptr<SiteInstanceImpl> new_site_instance) {
   std::string initiator_types[] = {"All",
@@ -676,7 +676,8 @@ void RecordWastedAndReplacementRFHDiff(
         AgentClusterKey::OACStatus::kSiteKeyedByDefault;
 
     bool is_ad_excluded_from_origin_isolation =
-        is_ad_tagged_by_host_filter && wasted_rfh_was_origin_keyed_by_default &&
+        should_exclude_ad_from_origin_keyed_process &&
+        wasted_rfh_was_origin_keyed_by_default &&
         replacement_rfh_is_site_keyed_by_default &&
         wasted_site_info.GetNonOriginKeyedEquivalentForMetrics(
             wasted_rfh_site_instance->GetIsolationContext()) == new_site_info;
@@ -2065,7 +2066,7 @@ RenderFrameHostManager::GetFrameHostForNavigation(
         // TODO(crbug.com/401175298): Figure out how the speculative RFH can be
         // gone at this point.
         RecordWastedAndReplacementRFHDiff(
-            from_ad_click, request->IsAdTaggedByHostFilter(),
+            from_ad_click, request->ShouldExcludeAdFromOriginKeyedProcess(),
             speculative_render_frame_host_->GetSiteInstance(),
             render_frame_host_->GetSiteInstance());
       }
@@ -2087,7 +2088,7 @@ RenderFrameHostManager::GetFrameHostForNavigation(
         // TODO(crbug.com/401175298): Figure out how the speculative RFH can be
         // gone at this point.
         RecordWastedAndReplacementRFHDiff(
-            from_ad_click, request->IsAdTaggedByHostFilter(),
+            from_ad_click, request->ShouldExcludeAdFromOriginKeyedProcess(),
             speculative_render_frame_host_->GetSiteInstance(),
             dest_site_instance);
       }

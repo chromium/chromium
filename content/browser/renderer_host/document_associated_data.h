@@ -261,6 +261,13 @@ class CONTENT_EXPORT DocumentAssociatedData : public base::SupportsUserData {
     service_worker_client_ = std::move(service_worker_client);
   }
 
+  bool is_ad_excluded_from_origin_keyed_process() const {
+    return is_ad_excluded_from_origin_keyed_process_;
+  }
+  void set_is_ad_excluded_from_origin_keyed_process(bool excluded) {
+    is_ad_excluded_from_origin_keyed_process_ = excluded;
+  }
+
  private:
   const blink::DocumentToken token_;
   std::unique_ptr<PageImpl> owned_page_;
@@ -307,6 +314,11 @@ class CONTENT_EXPORT DocumentAssociatedData : public base::SupportsUserData {
   // The ServiceWorkerClient associated with this committed document. Set upon
   // navigation commit in TakeNewDocumentPropertiesFromNavigation().
   base::WeakPtr<ServiceWorkerClient> service_worker_client_;
+
+  // True when this document bypassed origin-keyed process isolation while
+  // SiteIsolationPolicy::AreAdsExcludedFromOriginKeyedProcesses() was true,
+  // because of an ad host filter match or a same-site ad ancestor.
+  bool is_ad_excluded_from_origin_keyed_process_ = false;
 
   base::WeakPtrFactory<RenderFrameHostImpl> weak_factory_;
 };

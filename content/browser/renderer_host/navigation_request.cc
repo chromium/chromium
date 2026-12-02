@@ -86,6 +86,7 @@
 #include "content/browser/renderer_host/concurrent_navigations_commit_deferring_condition.h"
 #include "content/browser/renderer_host/cookie_utils.h"
 #include "content/browser/renderer_host/debug_urls.h"
+#include "content/browser/renderer_host/document_associated_data.h"
 #include "content/browser/renderer_host/frame_navigation_entry.h"
 #include "content/browser/renderer_host/frame_tree.h"
 #include "content/browser/renderer_host/frame_tree_node.h"
@@ -4330,33 +4331,28 @@ bool NavigationRequest::IsAdTaggedByHostFilter() const {
 }
 
 bool NavigationRequest::HasSameSiteAdAncestor() {
+  CHECK_GE(state_, WILL_PROCESS_RESPONSE);
+
   // A main frame has no ad ancestor. Return before GetOriginToCommit(), which
   // CHECKs for a RenderFrameHost that a page activation does not have yet.
   if (!frame_tree_node_->parent()) {
     return false;
   }
 
-  std::optional<url::Origin> target_origin =
-      state_ < WILL_PROCESS_RESPONSE ? GetTentativeOriginAtRequestTime()
-                                     : GetOriginToCommit();
+  std::optional<url::Origin> target_origin = GetOriginToCommit();
   if (!target_origin.has_value()) {
     return false;
   }
 
   for (RenderFrameHostImpl* ancestor_rfh = frame_tree_node_->parent();
        ancestor_rfh; ancestor_rfh = ancestor_rfh->GetParent()) {
-    if (!ancestor_rfh->IsAdFrame()) {
-      continue;
-    }
-
-    // Check if the ancestor was forced site-keyed by default. Under
-    // OriginKeyedProcessesByDefault, kSiteKeyedByDefault is assigned to an ad
-    // frame only when its URL matched the ad host filter list (which excludes
-    // script-tagged ads).
-    const SiteInfo& ancestor_site_info =
-        ancestor_rfh->GetSiteInstance()->GetSiteInfo();
-    if (ancestor_site_info.agent_cluster_key().oac_status() !=
-        AgentClusterKey::OACStatus::kSiteKeyedByDefault) {
+    // Check the per-document ad exclusion bit on `DocumentAssociatedData`. We
+    // explicitly don't want to use `RenderFrameHostImpl::IsAdFrame()` or the
+    // `SiteInstance` `oac_status` for this check, because those values persist
+    // across navigations, so a non-ad document can inherit their values and be
+    // erroneously excluded from origin isolation. See: crbug.com/586169668
+    if (!ancestor_rfh->document_associated_data()
+             .is_ad_excluded_from_origin_keyed_process()) {
       continue;
     }
 
@@ -4368,6 +4364,10 @@ bool NavigationRequest::HasSameSiteAdAncestor() {
   }
 
   return false;
+}
+
+bool NavigationRequest::ShouldExcludeAdFromOriginKeyedProcess() const {
+  return exclude_ad_from_origin_keyed_process_.value_or(false);
 }
 
 void NavigationRequest::ComputeDownloadPolicyForTesting() {
@@ -4524,7 +4524,7 @@ void NavigationRequest::AddOriginAgentClusterStateIfNecessary(
   }
 
   if (!oac_isolation_state.has_value() &&
-      exclude_ad_from_origin_keyed_process_.value_or(false)) {
+      ShouldExcludeAdFromOriginKeyedProcess()) {
     // If it's an ad frame, OAC is on by default, and we know that there isn't
     // an OAC response header, force the eventual process to be site-keyed for
     // process isolation for this BrowsingInstance, bypassing the default
@@ -4968,20 +4968,13 @@ UrlInfo NavigationRequest::GetUrlInfo() {
   // After the final response, use the decision from
   // FreezeExcludeAdFromOriginKeyedProcess(). This makes the process selection
   // and the commit validation use the same decision as the global walk.
-  // Before the final response, use the current inputs, because that result
-  // affects only the speculative RenderFrameHost.
-  bool is_ad_tagged_for_site_keying = false;
-  if (exclude_ad_from_origin_keyed_process_.has_value()) {
-    is_ad_tagged_for_site_keying =
-        exclude_ad_from_origin_keyed_process_.value();
-  } else if (SiteIsolationPolicy::AreAdsExcludedFromOriginKeyedProcesses(
-                 frame_tree_node_->navigator()
-                     .controller()
-                     .GetBrowserContext())) {
-    is_ad_tagged_for_site_keying =
-        (response() && IsAdTaggedByHostFilter()) || HasSameSiteAdAncestor();
-  }
-  url_info_init.WithIsAdTaggedForSiteKeying(is_ad_tagged_for_site_keying);
+  // Before the final response, the navigation is not excluded. The final
+  // origin is not known yet, and the BrowsingInstance has no OAC state for
+  // it, so security checks cannot validate a site-keyed process. A
+  // speculative RenderFrameHost selected here is origin-keyed, and the
+  // navigation can swap to a site-keyed RenderFrameHost at response time.
+  url_info_init.WithIsAdTaggedForSiteKeying(
+      ShouldExcludeAdFromOriginKeyedProcess());
 
   // Compute the CrossOriginIsolationKey for the navigation.
   std::optional<AgentClusterKey::CrossOriginIsolationKey>

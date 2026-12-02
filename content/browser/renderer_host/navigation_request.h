@@ -2011,10 +2011,11 @@ class CONTENT_EXPORT NavigationRequest
     return initiator_state_token_to_commit_;
   }
 
-  // Returns true if this navigation is for a subframe inside an ancestor ad
-  // frame tree that has site-keyed OAC status by default, and this navigation's
-  // origin is same-site to that ancestor ad frame.
-  bool HasSameSiteAdAncestor();
+  // Returns the frozen decision from FreezeExcludeAdFromOriginKeyedProcess().
+  // True when the navigation decided to bypass origin-keyed process isolation
+  // while SiteIsolationPolicy::AreAdsExcludedFromOriginKeyedProcesses() was
+  // true. Returns false before the browser receives the final response.
+  bool ShouldExcludeAdFromOriginKeyedProcess() const;
 
   // Allows tests to regenerate the download policy, which normally is computed
   // in the constructor.
@@ -2143,6 +2144,10 @@ class CONTENT_EXPORT NavigationRequest
   // `exclude_ad_from_origin_keyed_process_`.
   bool CalculateExcludeAdFromOriginKeyedProcess(
       BrowserContext* browser_context);
+
+  // Returns true when an ancestor document skipped origin-keyed process
+  // isolation as an ad, and this navigation targets a same-site origin.
+  bool HasSameSiteAdAncestor();
 
   // Records Navigation.OriginAgentCluster.AdExclusionResult. This function
   // compares `exclude_ad_from_origin_keyed_process_` with the committed

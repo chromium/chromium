@@ -995,13 +995,11 @@ AgentClusterKey SiteInfo::GetAgentClusterKeyForURL(
           isolation_context.default_isolation_state());
 
   // Skip process isolation for an ad URL without an explicit OAC header.
-  // `is_ad_tagged_for_site_keying` is only set after checking
-  // AreAdsExcludedFromOriginKeyedProcesses(), or from an existing site-keyed by
-  // default lock when PerformJailAndCitadelChecks() recomputes the expected
-  // ProcessLock. We explicitly do not re-evaluate
-  // AreAdsExcludedFromOriginKeyedProcesses() here, since its policy inputs can
-  // change mid-session after the decision or lock was established. Check the
-  // feature last, since it activates the field trial.
+  // NavigationRequest sets `is_ad_tagged_for_site_keying` only from its frozen
+  // ad decision, which checks AreAdsExcludedFromOriginKeyedProcesses(). Do not
+  // call AreAdsExcludedFromOriginKeyedProcesses() again here, because its
+  // policy inputs can change mid-session after that decision. Check the feature
+  // last, because it activates the field trial.
   if (url_info.is_ad_tagged_for_site_keying &&
       !url_info.oac_header_request.has_value() &&
       oac_isolation_state.is_origin_agent_cluster() &&

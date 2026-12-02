@@ -28,12 +28,14 @@
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/process_selection_deferring_condition.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/render_process_host.h"
 #include "content/public/browser/site_isolation_policy.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/content_features.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "content/public/test/test_navigation_observer.h"
 #include "content/public/test/test_utils.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
@@ -236,6 +238,20 @@ class OriginAgentClusterBrowserTest : public InProcessBrowserTest {
       response->set_content_type("text/html");
       response->AddCustomHeader("Origin-Agent-Cluster", "?0");
       response->set_content("I like site keys!");
+      return std::move(response);
+    } else if (request.relative_url == "/site_key_me_iframe") {
+      auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+      response->set_code(net::HTTP_OK);
+      response->set_content_type("text/html");
+      response->AddCustomHeader("Origin-Agent-Cluster", "?0");
+      response->set_content("<body><iframe id='test'></iframe></body>");
+      return std::move(response);
+    } else if (request.relative_url == "/xfo_deny") {
+      auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+      response->set_code(net::HTTP_OK);
+      response->set_content_type("text/html");
+      response->AddCustomHeader("X-Frame-Options", "DENY");
+      response->set_content("<body>No frames allowed.</body>");
       return std::move(response);
     }
 
@@ -853,16 +869,26 @@ IN_PROC_BROWSER_TEST_F(OriginKeyedProcessByDefaultBrowserTest,
   EXPECT_FALSE(content::HasOriginKeyedProcess(child));
 
   // Navigate the nested iframe inside the ad frame.
+  base::HistogramTester histogram_tester;
   content::TestNavigationManager nav_manager(web_contents, nested_url);
   EXPECT_TRUE(content::ExecJs(
       child, content::JsReplace("document.getElementById('test').src = $1;",
                                 nested_url)));
   ASSERT_TRUE(nav_manager.WaitForNavigationFinished());
+  EXPECT_TRUE(nav_manager.was_committed());
 
   content::RenderFrameHost* grandchild = ChildFrameAt(child, 0);
 
   // The cross-origin same-site subframe should end up site-keyed as well.
   EXPECT_FALSE(content::HasOriginKeyedProcess(grandchild));
+  EXPECT_EQ(child->GetSiteInstance(), grandchild->GetSiteInstance());
+
+  // Before the response, the navigation is not excluded, so it picks an
+  // origin-keyed speculative RenderFrameHost. At response time, it swaps to
+  // the site-keyed SiteInstance of the ad frame, and the security checks pass.
+  histogram_tester.ExpectUniqueSample(
+      "Navigation.All.WastedSpeculativeRFH.ExcludedAdsFromOriginIsolation",
+      true, 1);
 }
 
 // A nested child frame inside an ad frame that starts navigation to a
@@ -1243,6 +1269,329 @@ IN_PROC_BROWSER_TEST_F(OriginKeyedProcessByDefaultBrowserTest,
       "Navigation.OriginAgentCluster.AdExclusionResult", 2, 1);
   histograms.ExpectTotalCount("Navigation.OriginAgentCluster.AdExclusionResult",
                               2);
+}
+
+// Frame tree: foo.com(ad.bar.com) ->
+// foo.com(attacker.bar.com(victim.bar.com)).
+// A non-ad document with Origin-Agent-Cluster: ?0 commits in a previous ad
+// frame. That document is not an ad ancestor, so victim.bar.com must get an
+// origin-keyed process. This test is a regression test for
+// https://crbug.com/586169668.
+IN_PROC_BROWSER_TEST_F(OriginKeyedProcessByDefaultBrowserTest,
+                       NonAdDocumentInFormerAdFrameDoesNotExcludeChild) {
+  GURL main_frame_url(https_server()->GetURL("foo.com", "/iframe_blank.html"));
+  GURL ad_url(https_server()->GetURL("ad.bar.com", "/title1.html"));
+  GURL opt_out_url(
+      https_server()->GetURL("attacker.bar.com", "/site_key_me_iframe"));
+  GURL victim_url(https_server()->GetURL("victim.bar.com", "/title1.html"));
+
+  content::WebContents* web_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), main_frame_url));
+  content::RenderFrameHost* main_frame = web_contents->GetPrimaryMainFrame();
+
+  // Navigate the iframe to an ad URL first.
+  EXPECT_TRUE(content::NavigateIframeToURL(web_contents, "test", ad_url));
+  content::RenderFrameHost* ad_child = ChildFrameAt(main_frame, 0);
+  ASSERT_TRUE(ad_child);
+  EXPECT_FALSE(content::HasOriginKeyedProcess(ad_child));
+  scoped_refptr<content::SiteInstance> ad_site_instance =
+      ad_child->GetSiteInstance();
+
+  // Navigate the same iframe to a non-ad URL with Origin-Agent-Cluster: ?0.
+  EXPECT_TRUE(content::NavigateIframeToURL(web_contents, "test", opt_out_url));
+  content::RenderFrameHost* attacker_child = ChildFrameAt(main_frame, 0);
+  ASSERT_TRUE(attacker_child);
+  EXPECT_EQ(opt_out_url, attacker_child->GetLastCommittedURL());
+  EXPECT_FALSE(content::HasOriginKeyedProcess(attacker_child));
+
+  // Preconditions for https://crbug.com/586169668. The frame keeps its ad tag
+  // after the navigation, and the opt-out document uses the ad SiteInstance
+  // again. Before the fix, these two facts made attacker_child look like an
+  // excluded ad ancestor.
+  ASSERT_TRUE(attacker_child->IsAdFrame());
+  ASSERT_EQ(ad_site_instance, attacker_child->GetSiteInstance());
+
+  // Navigate the inner iframe to a same-site victim URL.
+  ASSERT_TRUE(content::NavigateToURLFromRenderer(
+      ChildFrameAt(attacker_child, 0), victim_url));
+  content::RenderFrameHost* victim_grandchild = ChildFrameAt(attacker_child, 0);
+  ASSERT_TRUE(victim_grandchild);
+
+  // The parent document is not an ad, so the victim frame must get an
+  // origin-keyed process.
+  EXPECT_TRUE(content::HasOriginKeyedProcess(victim_grandchild));
+  EXPECT_NE(attacker_child->GetSiteInstance(),
+            victim_grandchild->GetSiteInstance());
+  EXPECT_NE(attacker_child->GetProcess(), victim_grandchild->GetProcess());
+}
+
+// Frame tree:
+// foo.com(ad.bar.com(victim.bar.com), evil.bar.com(victim.bar.com)).
+// The ad branch commits first, then the non-ad branch commits second. Both
+// victim.bar.com frames must share one site-keyed process.
+IN_PROC_BROWSER_TEST_F(OriginKeyedProcessByDefaultBrowserTest,
+                       SameOriginUnderAdAndNonAdAncestorsAdFirst) {
+  GURL main_frame_url(
+      https_server()->GetURL("foo.com", "/two_iframes_blank.html"));
+  GURL ad_url(https_server()->GetURL("ad.bar.com", "/iframe_blank.html"));
+  GURL non_ad_url(https_server()->GetURL("evil.bar.com", "/iframe_blank.html"));
+  GURL victim_url_1(https_server()->GetURL("victim.bar.com", "/title1.html"));
+  GURL victim_url_2(https_server()->GetURL("victim.bar.com", "/title2.html"));
+
+  content::WebContents* web_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), main_frame_url));
+  content::RenderFrameHost* main_frame = web_contents->GetPrimaryMainFrame();
+
+  // Commit the victim origin under the ad ancestor first.
+  EXPECT_TRUE(content::NavigateIframeToURL(web_contents, "iframe1", ad_url));
+  content::RenderFrameHost* ad_child = ChildFrameAt(main_frame, 0);
+  ASSERT_TRUE(ad_child);
+  EXPECT_FALSE(content::HasOriginKeyedProcess(ad_child));
+
+  ASSERT_TRUE(content::NavigateToURLFromRenderer(ChildFrameAt(ad_child, 0),
+                                                 victim_url_1));
+  content::RenderFrameHost* victim_under_ad = ChildFrameAt(ad_child, 0);
+  ASSERT_TRUE(victim_under_ad);
+  EXPECT_FALSE(content::HasOriginKeyedProcess(victim_under_ad));
+
+  // Commit the same victim origin under a non-ad same-site frame second.
+  EXPECT_TRUE(
+      content::NavigateIframeToURL(web_contents, "iframe2", non_ad_url));
+  content::RenderFrameHost* non_ad_child = ChildFrameAt(main_frame, 1);
+  ASSERT_TRUE(non_ad_child);
+  EXPECT_TRUE(content::HasOriginKeyedProcess(non_ad_child));
+
+  ASSERT_TRUE(content::NavigateToURLFromRenderer(ChildFrameAt(non_ad_child, 0),
+                                                 victim_url_2));
+  content::RenderFrameHost* victim_under_non_ad = ChildFrameAt(non_ad_child, 0);
+  ASSERT_TRUE(victim_under_non_ad);
+
+  // Both victim frames must share one site-keyed SiteInstance and have script
+  // access to each other.
+  EXPECT_FALSE(content::HasOriginKeyedProcess(victim_under_non_ad));
+  EXPECT_EQ(victim_under_ad->GetSiteInstance(),
+            victim_under_non_ad->GetSiteInstance());
+  EXPECT_EQ(victim_under_ad->GetProcess(), victim_under_non_ad->GetProcess());
+  EXPECT_EQ(true, content::EvalJs(
+                      victim_under_non_ad,
+                      "try { top.frames[0].frames[0].document.title; true; } "
+                      "catch (e) { false; }"));
+}
+
+// Frame tree: foo.com(ad.bar.com) ->
+// foo.com(attacker.bar.com(victim.bar.com [X-Frame-Options: DENY])), then a
+// popup to victim.bar.com.
+// A non-ad document with Origin-Agent-Cluster: ?0 commits in a previous ad
+// frame. It navigates its child frame to victim.bar.com, where
+// X-Frame-Options: DENY blocks the response. A later popup to victim.bar.com in
+// the same BrowsingInstance must get an origin-keyed process. This test is a
+// regression test for https://crbug.com/586169668.
+IN_PROC_BROWSER_TEST_F(
+    OriginKeyedProcessByDefaultBrowserTest,
+    NonAdDocumentInFormerAdFrameBlockedChildDoesNotExcludePopup) {
+  GURL main_frame_url(https_server()->GetURL("foo.com", "/iframe_blank.html"));
+  GURL ad_url(https_server()->GetURL("ad.bar.com", "/title1.html"));
+  GURL opt_out_url(
+      https_server()->GetURL("attacker.bar.com", "/site_key_me_iframe"));
+  GURL victim_url(https_server()->GetURL("victim.bar.com", "/xfo_deny"));
+
+  content::WebContents* web_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), main_frame_url));
+  content::RenderFrameHost* main_frame = web_contents->GetPrimaryMainFrame();
+
+  // Navigate the iframe to an ad URL first.
+  EXPECT_TRUE(content::NavigateIframeToURL(web_contents, "test", ad_url));
+  content::RenderFrameHost* ad_child = ChildFrameAt(main_frame, 0);
+  ASSERT_TRUE(ad_child);
+  EXPECT_FALSE(content::HasOriginKeyedProcess(ad_child));
+  scoped_refptr<content::SiteInstance> ad_site_instance =
+      ad_child->GetSiteInstance();
+
+  // Navigate the same iframe to a non-ad URL with Origin-Agent-Cluster: ?0.
+  EXPECT_TRUE(content::NavigateIframeToURL(web_contents, "test", opt_out_url));
+  content::RenderFrameHost* attacker_child = ChildFrameAt(main_frame, 0);
+  ASSERT_TRUE(attacker_child);
+  EXPECT_EQ(opt_out_url, attacker_child->GetLastCommittedURL());
+  EXPECT_FALSE(content::HasOriginKeyedProcess(attacker_child));
+
+  // Preconditions for https://crbug.com/586169668. See
+  // NonAdDocumentInFormerAdFrameDoesNotExcludeChild.
+  ASSERT_TRUE(attacker_child->IsAdFrame());
+  ASSERT_EQ(ad_site_instance, attacker_child->GetSiteInstance());
+
+  // Navigate the inner iframe to the victim URL. X-Frame-Options: DENY blocks
+  // the response, so an error document commits.
+  EXPECT_FALSE(content::NavigateToURLFromRenderer(
+      ChildFrameAt(attacker_child, 0), victim_url));
+  content::RenderFrameHost* grandchild = ChildFrameAt(attacker_child, 0);
+  ASSERT_TRUE(grandchild);
+  EXPECT_TRUE(grandchild->IsErrorDocument());
+
+  // Open a top-level popup to the victim URL in the same BrowsingInstance.
+  content::TestNavigationObserver popup_observer(victim_url);
+  popup_observer.StartWatchingNewWebContents();
+  EXPECT_TRUE(content::ExecJs(
+      main_frame, content::JsReplace("window.open($1);", victim_url)));
+  popup_observer.Wait();
+  ASSERT_EQ(2, browser()->tab_strip_model()->count());
+
+  content::WebContents* popup_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  ASSERT_NE(web_contents, popup_contents);
+  content::RenderFrameHost* popup_main_frame =
+      popup_contents->GetPrimaryMainFrame();
+  EXPECT_EQ(victim_url, popup_main_frame->GetLastCommittedURL());
+  EXPECT_FALSE(popup_main_frame->IsErrorDocument());
+  EXPECT_EQ(true,
+            content::EvalJs(popup_main_frame, "window.originAgentCluster"));
+
+  // The popup must get its own origin-keyed process, separate from the
+  // site-keyed process of attacker_child.
+  EXPECT_TRUE(content::HasOriginKeyedProcess(popup_main_frame));
+  EXPECT_NE(attacker_child->GetSiteInstance(),
+            popup_main_frame->GetSiteInstance());
+  EXPECT_NE(attacker_child->GetProcess(), popup_main_frame->GetProcess());
+}
+
+// Frame tree: foo.com(oac0.bar.com, ad.bar.com(victim.bar.com)).
+// oac0.bar.com commits first with Origin-Agent-Cluster: ?0 and creates the
+// site-keyed SiteInstance with kSiteKeyedByHeader. ad.bar.com reuses that
+// SiteInstance, and its same-site child victim.bar.com must still get a
+// site-keyed process without a ProcessLock mismatch.
+IN_PROC_BROWSER_TEST_F(OriginKeyedProcessByDefaultBrowserTest,
+                       AdFrameReusingOptOutSiteInstanceStillExcludesChild) {
+  GURL main_frame_url(
+      https_server()->GetURL("foo.com", "/two_iframes_blank.html"));
+  GURL opt_out_url(https_server()->GetURL("oac0.bar.com", "/site_key_me"));
+  GURL ad_url(https_server()->GetURL("ad.bar.com", "/iframe_blank.html"));
+  GURL victim_url(https_server()->GetURL("victim.bar.com", "/title1.html"));
+
+  content::WebContents* web_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), main_frame_url));
+  content::RenderFrameHost* main_frame = web_contents->GetPrimaryMainFrame();
+
+  // Commit oac0.bar.com first so the site-keyed SiteInstance has
+  // kSiteKeyedByHeader.
+  EXPECT_TRUE(
+      content::NavigateIframeToURL(web_contents, "iframe1", opt_out_url));
+  content::RenderFrameHost* opt_out_child = ChildFrameAt(main_frame, 0);
+  ASSERT_TRUE(opt_out_child);
+  EXPECT_FALSE(content::HasOriginKeyedProcess(opt_out_child));
+
+  // Commit ad.bar.com in the second iframe, which reuses that SiteInstance.
+  EXPECT_TRUE(content::NavigateIframeToURL(web_contents, "iframe2", ad_url));
+  content::RenderFrameHost* ad_child = ChildFrameAt(main_frame, 1);
+  ASSERT_TRUE(ad_child);
+  EXPECT_FALSE(content::HasOriginKeyedProcess(ad_child));
+  EXPECT_EQ(opt_out_child->GetSiteInstance(), ad_child->GetSiteInstance());
+
+  // Navigate the nested iframe inside ad.bar.com to victim.bar.com.
+  ASSERT_TRUE(content::NavigateToURLFromRenderer(ChildFrameAt(ad_child, 0),
+                                                 victim_url));
+  content::RenderFrameHost* victim_grandchild = ChildFrameAt(ad_child, 0);
+  ASSERT_TRUE(victim_grandchild);
+  EXPECT_FALSE(content::HasOriginKeyedProcess(victim_grandchild));
+  EXPECT_EQ(ad_child->GetSiteInstance(), victim_grandchild->GetSiteInstance());
+}
+
+// Frame tree: foo.com(query.bar.com(victim.bar.com)).
+// A rule that matches only the query string tags query.bar.com as an ad, so
+// IsAdFrame() is true. The rule does not match the whole host, so
+// query.bar.com keeps its origin-keyed process and is not an excluded ad.
+// victim.bar.com must also get an origin-keyed process.
+IN_PROC_BROWSER_TEST_F(OriginKeyedProcessByDefaultBrowserTest,
+                       NonHostRuleAdAncestorDoesNotExcludeChild) {
+  // Keep the host rule from the fixture, and add a rule that matches only the
+  // query string.
+  auto host_rule =
+      subresource_filter::testing::CreateSubstringRule("ad.bar.com");
+  host_rule.set_anchor_left(url_pattern_index::proto::ANCHOR_TYPE_SUBDOMAIN);
+  auto query_rule =
+      subresource_filter::testing::CreateSubstringRule("ad_param=1");
+  SetRulesetWithRules({host_rule, query_rule});
+
+  GURL main_frame_url(https_server()->GetURL("foo.com", "/iframe_blank.html"));
+  GURL ad_url(
+      https_server()->GetURL("query.bar.com", "/iframe_blank.html?ad_param=1"));
+  GURL victim_url(https_server()->GetURL("victim.bar.com", "/title1.html"));
+
+  content::WebContents* web_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), main_frame_url));
+  content::RenderFrameHost* main_frame = web_contents->GetPrimaryMainFrame();
+
+  EXPECT_TRUE(content::NavigateIframeToURL(web_contents, "test", ad_url));
+  content::RenderFrameHost* ad_child = ChildFrameAt(main_frame, 0);
+  ASSERT_TRUE(ad_child);
+  ASSERT_TRUE(ad_child->IsAdFrame());
+  EXPECT_TRUE(content::HasOriginKeyedProcess(ad_child));
+
+  ASSERT_TRUE(content::NavigateToURLFromRenderer(ChildFrameAt(ad_child, 0),
+                                                 victim_url));
+  content::RenderFrameHost* victim_grandchild = ChildFrameAt(ad_child, 0);
+  ASSERT_TRUE(victim_grandchild);
+  EXPECT_TRUE(content::HasOriginKeyedProcess(victim_grandchild));
+  EXPECT_NE(ad_child->GetSiteInstance(), victim_grandchild->GetSiteInstance());
+}
+
+// Frame tree: foo.com(other.bar.com, other.bar.com(child.bar.com)).
+// The first other.bar.com document is not an ad and gets an origin-keyed
+// process. The second other.bar.com navigation gets the ad host filter tag
+// before its response, so it decides to skip origin isolation. The
+// BrowsingInstance already has an origin-keyed state for other.bar.com, so the
+// second document commits origin-keyed and is not an excluded ad ancestor.
+// child.bar.com must get an origin-keyed process.
+IN_PROC_BROWSER_TEST_F(OriginKeyedProcessByDefaultBrowserTest,
+                       OriginKeyedAdDocumentDoesNotExcludeChild) {
+  base::HistogramTester histograms;
+  GURL main_frame_url(
+      https_server()->GetURL("foo.com", "/two_iframes_blank.html"));
+  GURL non_ad_url(https_server()->GetURL("other.bar.com", "/title1.html"));
+  GURL ad_url(https_server()->GetURL("other.bar.com", "/iframe_blank.html"));
+  GURL child_url(https_server()->GetURL("child.bar.com", "/title1.html"));
+
+  content::WebContents* web_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), main_frame_url));
+  content::RenderFrameHost* main_frame = web_contents->GetPrimaryMainFrame();
+
+  EXPECT_TRUE(
+      content::NavigateIframeToURL(web_contents, "iframe1", non_ad_url));
+  content::RenderFrameHost* non_ad_child = ChildFrameAt(main_frame, 0);
+  ASSERT_TRUE(non_ad_child);
+  EXPECT_TRUE(content::HasOriginKeyedProcess(non_ad_child));
+
+  // Tag the second navigation as a host filter ad before its response, so the
+  // frozen decision is to skip origin isolation.
+  content::TestNavigationManager ad_nav_manager(web_contents, ad_url);
+  EXPECT_TRUE(
+      content::BeginNavigateIframeToURL(web_contents, "iframe2", ad_url));
+  ASSERT_TRUE(ad_nav_manager.WaitForRequestStart());
+  ad_nav_manager.GetNavigationHandle()->SetIsAdTaggedByHostFilter();
+  ASSERT_TRUE(ad_nav_manager.WaitForNavigationFinished());
+  EXPECT_TRUE(ad_nav_manager.was_committed());
+  EXPECT_TRUE(content::WaitForLoadStop(web_contents));
+  content::RenderFrameHost* ad_child = ChildFrameAt(main_frame, 1);
+  ASSERT_TRUE(ad_child);
+  EXPECT_TRUE(content::HasOriginKeyedProcess(ad_child));
+  EXPECT_EQ(non_ad_child->GetSiteInstance(), ad_child->GetSiteInstance());
+
+  // The value is from NavigationRequest::AdExclusionResult. The navigation
+  // decided to skip origin isolation, but it is origin-keyed because of the
+  // existing state (1).
+  histograms.ExpectBucketCount(
+      "Navigation.OriginAgentCluster.AdExclusionResult", 1, 1);
+
+  ASSERT_TRUE(
+      content::NavigateToURLFromRenderer(ChildFrameAt(ad_child, 0), child_url));
+  content::RenderFrameHost* grandchild = ChildFrameAt(ad_child, 0);
+  ASSERT_TRUE(grandchild);
+  EXPECT_TRUE(content::HasOriginKeyedProcess(grandchild));
+  EXPECT_NE(ad_child->GetSiteInstance(), grandchild->GetSiteInstance());
 }
 
 class OriginAgentClusterOacOnlyBrowserTest
