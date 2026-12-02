@@ -64,11 +64,15 @@ if (!is_android) {
   source_set("browser_tests") {
     testonly = true
     defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
-    sources = [ "ttc_debug_pipeline_browsertest.cc" ]
+    sources = [
+      "ttc_debug_pipeline_browsertest.cc",
+      "ttc_internals_browsertest.cc",
+    ]
     deps = [
       ":debug",
       ":webui",
       "//base/test:test_support",
+      "//chrome/browser:browser_process",
       "//chrome/browser/profiles:profile",
       "//chrome/browser/tab_list",
       "//chrome/browser/ttc/app:browser_test_support",
@@ -81,8 +85,11 @@ if (!is_android) {
       "//chrome/test/base:chrome_test_utils",
       "//chrome/test/base:platform_browser_test",
       "//components/optimization_guide/proto:optimization_guide_proto",
+      "//components/prefs",
       "//components/tabs:public",
       "//components/ttc/app/public",
+      "//components/webui/chrome_urls",
+      "//content/public/common",
       "//content/test:test_support",
       "//media",
       "//net:test_support",
