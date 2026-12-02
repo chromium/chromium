@@ -12,6 +12,7 @@ import {PageHandlerRemote as ComposeboxPageHandlerRemote} from 'chrome://resourc
 import type {ComposeboxDropdownElement} from 'chrome://resources/cr_components/composebox/composebox_dropdown.js';
 import {ComposeboxProxyImpl} from 'chrome://resources/cr_components/composebox/composebox_proxy.js';
 import {InputType, ToolMode} from 'chrome://resources/cr_components/composebox/composebox_query.mojom-webui.js';
+import type {InputState} from 'chrome://resources/cr_components/composebox/composebox_query.mojom-webui.js';
 import type {ComposeboxToolChipElement} from 'chrome://resources/cr_components/composebox/composebox_tool_chip.js';
 import {VoiceSearchAction, VoiceSearchQuerySource} from 'chrome://resources/cr_components/composebox/composebox_voice_search.js';
 import {WindowProxy} from 'chrome://resources/cr_components/composebox/window_proxy.js';
@@ -1909,6 +1910,39 @@ suite('ContextualTasksComposeboxForkBasicInputTest', () => {
         new CustomEvent('clear-smart-compose'));
     assertEquals('', innerComposebox.smartComposeInlineHint);
   });
+
+  test('inputState changes fire input-state-changed unless null', async () => {
+    const {wrapper, innerComposebox} = parts;
+    const receivedStates: InputState[] = [];
+    let tooltipVisibilityCount = 0;
+    innerComposebox.addEventListener('input-state-changed', (e: Event) => {
+      receivedStates.push(
+          (e as CustomEvent<{inputState: InputState}>).detail.inputState);
+    });
+    wrapper.addEventListener('update-tooltip-visibility', () => {
+      tooltipVisibilityCount++;
+    });
+
+    const nextState =
+        new MockInputState({allowedInputTypes: [InputType.kBrowserTab]});
+    innerComposebox.inputState = nextState;
+    await innerComposebox.updateComplete;
+
+    assertEquals(1, receivedStates.length);
+    assertEquals(nextState, receivedStates[0]);
+    assertEquals(1, tooltipVisibilityCount);
+
+    // Setting inputState to null must not fire the event.
+    innerComposebox.inputState = null;
+    await innerComposebox.updateComplete;
+    assertEquals(1, receivedStates.length);
+    assertEquals(1, tooltipVisibilityCount);
+
+    // Unrelated property changes must not fire the event.
+    innerComposebox.input = 'hello';
+    await innerComposebox.updateComplete;
+    assertEquals(1, receivedStates.length);
+  });
 });
 
 // =============================================================================
@@ -3280,7 +3314,7 @@ function createVoiceResults(transcripts: string[]): SpeechRecognitionEvent {
             composeboxHintTextLensOverlay: 'Test Lens Hint',
             forcedEmbeddedPageHost: '',
             tabFaviconChipsToCoinsEnabled: false,
-            voiceSearchCoherenceComposeboxesEnabled: coherenceEnabled,
+            voiceSearchCoherenceComposeboxesEnabled: false,
             voiceSearchCoherenceCobrowsingComposeboxEnabled: coherenceEnabled,
             isSystemVoiceSearchEnabled: false,
           });
@@ -3491,6 +3525,36 @@ function createVoiceResults(transcripts: string[]): SpeechRecognitionEvent {
                 assertTrue(getAnimatedGlow().isListening);
                 assertEquals(
                     1,
+                    metrics.count(
+                        'ContextualTasks.VoiceSearch.StateV2',
+                        VoiceSearchState.VOICE_SEARCH_BUTTON_CLICKED));
+              });
+
+          test(
+              'clicking voice button starts platform voice recognition when ' +
+                  'system voice search is enabled',
+              async () => {
+                loadTimeData.overrideValues({isSystemVoiceSearchEnabled: true});
+                const inner = parts.innerComposebox;
+                const voiceSearchButton =
+                    inner.shadowRoot.querySelector<HTMLElement>(
+                        '#voiceSearchButton');
+                assertTrue(!!voiceSearchButton);
+
+                voiceSearchButton.click();
+                await microtasksFinished();
+                await inner.updateComplete;
+
+                assertEquals(
+                    1,
+                    mockComposeboxPageHandler.getCallCount(
+                        'startPlatformVoiceRecognition'));
+                assertFalse(inner.inVoiceSearchMode);
+                assertFalse(
+                    parts.wrapper.hasAttribute('in-voice-search-mode_'));
+                assertFalse(getRecognition().started);
+                assertEquals(
+                    0,
                     metrics.count(
                         'ContextualTasks.VoiceSearch.StateV2',
                         VoiceSearchState.VOICE_SEARCH_BUTTON_CLICKED));
