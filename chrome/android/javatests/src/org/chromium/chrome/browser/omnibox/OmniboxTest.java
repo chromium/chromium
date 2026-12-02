@@ -53,7 +53,7 @@ import org.chromium.chrome.browser.layouts.LayoutType;
 import org.chromium.chrome.browser.omnibox.status.StatusCoordinator;
 import org.chromium.chrome.browser.omnibox.styles.OmniboxResourceProvider;
 import org.chromium.chrome.browser.preferences.Pref;
-import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabObserver;
@@ -188,10 +188,10 @@ public class OmniboxTest {
     @Feature({"Omnibox"})
     public void testTabSelectsFirstSuggestionUpdatesUrlBarText() {
         mActivityTestRule.startOnBlankPage();
+        Profile profile = mActivityTestRule.getProfile(false);
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    UserPrefs.get(ProfileManager.getLastUsedRegularProfile())
-                            .setBoolean(Pref.SHOW_AI_MODE_OMNIBOX_BUTTON, false);
+                    UserPrefs.get(profile).setBoolean(Pref.SHOW_AI_MODE_OMNIBOX_BUTTON, false);
                 });
         OmniboxTestUtils omnibox = new OmniboxTestUtils(mActivityTestRule.getActivity());
         omnibox.requestFocus();
@@ -432,11 +432,10 @@ public class OmniboxTest {
     }
 
     private void setNonDefaultSearchEngine() {
+        Profile profile = mActivityTestRule.getProfile(false);
         TemplateUrlService templateUrlService =
                 ThreadUtils.runOnUiThreadBlocking(
-                        () ->
-                                TemplateUrlServiceFactory.getForProfile(
-                                        ProfileManager.getLastUsedRegularProfile()));
+                        () -> TemplateUrlServiceFactory.getForProfile(profile));
         ThreadUtils.runOnUiThreadBlocking(() -> templateUrlService.load());
         CriteriaHelper.pollUiThread(() -> templateUrlService.isLoaded());
 
@@ -462,10 +461,10 @@ public class OmniboxTest {
     }
 
     private void restoreDefaultSearchEngine() {
+        Profile profile = mActivityTestRule.getProfile(false);
         ThreadUtils.runOnUiThreadBlocking(
                 () ->
-                        TemplateUrlServiceFactory.getForProfile(
-                                        ProfileManager.getLastUsedRegularProfile())
+                        TemplateUrlServiceFactory.getForProfile(profile)
                                 .setSearchEngine(mDefaultSearchEngineKeyword));
     }
 

@@ -31,7 +31,7 @@ import org.chromium.base.test.util.ImportantFormFactors;
 import org.chromium.base.test.util.Restriction;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.preferences.Pref;
-import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
@@ -72,24 +72,19 @@ public class SiteSearchTest {
         mOmniboxUtils = new OmniboxTestUtils(mActivity);
         OmniboxCapabilities.setHasDesktopExperienceForTesting(true);
 
+        Profile profile = mActivityTestRule.getProfile(false);
         // Ensure TemplateUrlService is loaded and the space trigger preference is enabled.
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    TemplateUrlService service =
-                            TemplateUrlServiceFactory.getForProfile(
-                                    ProfileManager.getLastUsedRegularProfile());
+                    TemplateUrlService service = TemplateUrlServiceFactory.getForProfile(profile);
                     service.load();
-                    UserPrefs.get(ProfileManager.getLastUsedRegularProfile())
-                            .setBoolean(KEYWORD_SPACE_TRIGGERING_ENABLED_PREF, true);
-                    UserPrefs.get(ProfileManager.getLastUsedRegularProfile())
-                            .setBoolean(Pref.SHOW_AI_MODE_OMNIBOX_BUTTON, false);
+                    UserPrefs.get(profile).setBoolean(KEYWORD_SPACE_TRIGGERING_ENABLED_PREF, true);
+                    UserPrefs.get(profile).setBoolean(Pref.SHOW_AI_MODE_OMNIBOX_BUTTON, false);
                 });
 
         CriteriaHelper.pollUiThread(
                 () -> {
-                    TemplateUrlService service =
-                            TemplateUrlServiceFactory.getForProfile(
-                                    ProfileManager.getLastUsedRegularProfile());
+                    TemplateUrlService service = TemplateUrlServiceFactory.getForProfile(profile);
                     return service.isLoaded();
                 });
 
@@ -98,11 +93,10 @@ public class SiteSearchTest {
 
     @After
     public void tearDown() {
+        Profile profile = mActivityTestRule.getProfile(false);
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    TemplateUrlService service =
-                            TemplateUrlServiceFactory.getForProfile(
-                                    ProfileManager.getLastUsedRegularProfile());
+                    TemplateUrlService service = TemplateUrlServiceFactory.getForProfile(profile);
                     for (String keyword : mKeywordsAdded) {
                         service.removeSearchEngine(keyword);
                     }
@@ -111,11 +105,10 @@ public class SiteSearchTest {
     }
 
     private void addSearchEngine(String shortName, String keyword, String searchUrl) {
+        Profile profile = mActivityTestRule.getProfile(false);
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    TemplateUrlService service =
-                            TemplateUrlServiceFactory.getForProfile(
-                                    ProfileManager.getLastUsedRegularProfile());
+                    TemplateUrlService service = TemplateUrlServiceFactory.getForProfile(profile);
                     service.addSearchEngine(shortName, keyword, searchUrl);
                 });
         mKeywordsAdded.add(keyword);
