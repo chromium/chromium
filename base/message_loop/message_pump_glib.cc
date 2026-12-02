@@ -659,9 +659,11 @@ gboolean MessagePumpGlib::HandleObserverCheck() {
 
 // Return the timeout we want passed to poll.
 int MessagePumpGlib::HandlePrepare() {
-  // |state_| may be null during tests.
+  // |state_| is null when Run() isn't active. There's no work to report then
+  // (HandleCheck() returns false), so don't limit the poll timeout. Returning 0
+  // would keep any poll on |context_| from blocking.
   if (!state_) {
-    return 0;
+    return -1;
   }
 
   const int next_wakeup_millis =

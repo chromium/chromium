@@ -8,6 +8,7 @@
 #include <math.h>
 
 #include <algorithm>
+#include <array>
 #include <memory>
 #include <string_view>
 #include <vector>
@@ -869,6 +870,50 @@ TEST_F(MessagePumpGLibFdWatchTest, QuitWatcher) {
   // StartWatching can move |watcher| to IO thread. Release on IO thread.
   io_runner()->PostTask(FROM_HERE, BindOnce(&WaitableEventWatcher::StopWatching,
                                             Owned(std::move(watcher))));
+}
+
+namespace {
+
+// Must run on a thread that doesn't use a GLib pump, so that the pump under
+// test creates its own GMainContext with no other sources attached.
+void ExpectNoPollTimeoutWhenNotRunning(WaitableEvent* done) {
+  ScopedClosureRunner signal_done(
+      BindOnce(&WaitableEvent::Signal, Unretained(done)));
+
+  MessagePumpGlib pump;
+  GMainContext* context = g_main_context_get_thread_default();
+  ASSERT_TRUE(context);
+  ASSERT_TRUE(g_main_context_acquire(context));
+
+  gint max_priority = 0;
+  EXPECT_FALSE(g_main_context_prepare(context, &max_priority));
+  std::array<GPollFD, 8> fds = {};
+  const gint max_fds = static_cast<gint>(fds.size());
+  gint timeout_ms = 0;
+  const gint nfds = g_main_context_query(context, max_priority, &timeout_ms,
+                                         fds.data(), max_fds);
+  EXPECT_LE(nfds, max_fds);
+  // -1 lets the poll block until one of the context's file descriptors is
+  // signaled.
+  EXPECT_EQ(-1, timeout_ms);
+  EXPECT_FALSE(g_main_context_check(context, max_priority, fds.data(),
+                                    std::min(nfds, max_fds)));
+  g_main_context_release(context);
+}
+
+}  // namespace
+
+// Tests that a MessagePumpGlib whose Run() isn't active doesn't limit the poll
+// timeout of its GMainContext. It has no work to report in that state, so a
+// timeout of 0 would only keep the poll from blocking.
+TEST(MessagePumpGLibNotRunningTest, DoesNotLimitPollTimeout) {
+  Thread thread("MessagePumpGLibNotRunningTest");
+  ASSERT_TRUE(thread.Start());
+  WaitableEvent done;
+  thread.task_runner()->PostTask(
+      FROM_HERE,
+      BindOnce(&ExpectNoPollTimeoutWhenNotRunning, Unretained(&done)));
+  done.Wait();
 }
 
 }  // namespace base
