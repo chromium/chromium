@@ -200,6 +200,21 @@ class SchedulerLoopQuarantineBranch {
   // forces an update.
   void PublishStatsForTesting() PA_LOCKS_EXCLUDED(lock_);
 
+  // Fast inline predicate matching the early-exit check at the start of
+  // `Quarantine()`. When false, `Quarantine()` delegates immediately to
+  // `RawFreeWithThreadCache()` without touching stats or acquiring locks.
+  PA_EXCLUDE_FROM_EXPLICIT_INSTANTIATION
+  PA_ALWAYS_INLINE bool IsActive() const {
+    return enable_quarantine_ && !pause_quarantine_;
+  }
+
+#if PA_BUILDFLAG(DCHECKS_ARE_ON)
+  PA_EXCLUDE_FROM_EXPLICIT_INSTANTIATION
+  PA_ALWAYS_INLINE bool IsBeingDestructedForDCheck() const {
+    return being_destructed_.load(std::memory_order_relaxed);
+  }
+#endif  // PA_BUILDFLAG(DCHECKS_ARE_ON)
+
   bool IsQuarantineTarget(internal::BucketSizeDetails size_details) const;
 
   size_t GetCapacityInBytes() const {

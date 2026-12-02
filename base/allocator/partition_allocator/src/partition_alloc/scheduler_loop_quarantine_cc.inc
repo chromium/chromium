@@ -176,7 +176,7 @@ template <bool thread_bound,
           typename Traits>
 bool SchedulerLoopQuarantineBranch<thread_bound, quarantine_target, Traits>::
     IsQuarantineTarget(internal::BucketSizeDetails size_details) const {
-  if (!enable_quarantine_ || pause_quarantine_) [[unlikely]] {
+  if (!IsActive()) [[unlikely]] {
     return false;
   }
   if (size_details.slot_size() > BucketIndexLookup::kMaxBucketSize ||
@@ -231,7 +231,7 @@ void SchedulerLoopQuarantineBranch<thread_bound, quarantine_target, Traits>::
 #if PA_BUILDFLAG(DCHECKS_ARE_ON)
   PA_DCHECK(!being_destructed_);
 #endif  // PA_BUILDFLAG(DCHECKS_ARE_ON)
-  if (!enable_quarantine_ || pause_quarantine_) [[unlikely]] {
+  if (!IsActive()) [[unlikely]] {
     return Traits::AllocatorInterface::Free(allocator_root_, unit);
   }
   if (unit.slot_size() > BucketIndexLookup::kMaxBucketSize ||

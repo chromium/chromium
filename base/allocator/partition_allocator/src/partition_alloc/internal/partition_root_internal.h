@@ -929,6 +929,14 @@ PA_ALWAYS_INLINE void PartitionRoot::RawFreeWithThreadCache(
     SlotStart slot_start,
     internal::BucketSizeDetails size_details,
     SlotSpanMetadata* slot_span) {
+  RawFreeWithThreadCache(slot_start, size_details, slot_span, GetThreadCache());
+}
+
+PA_ALWAYS_INLINE void PartitionRoot::RawFreeWithThreadCache(
+    SlotStart slot_start,
+    internal::BucketSizeDetails size_details,
+    SlotSpanMetadata* slot_span,
+    internal::ThreadCache* thread_cache) {
 #if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
   RetagSlotIfNeeded(slot_start.Untag(), size_details.slot_size());
   slot_start = slot_start.Untag().Tag();
@@ -936,7 +944,6 @@ PA_ALWAYS_INLINE void PartitionRoot::RawFreeWithThreadCache(
 
   // `[[likely]]`: performance-sensitive partitions have a thread cache,
   // direct-mapped allocations are uncommon.
-  internal::ThreadCache* thread_cache = GetThreadCache();
   // TODO(crbug.com/467243745): Once
   // `internal::ThreadCache::active_bucket_count_` becomes a per-class
   // variable, remove the initialization check in `IsValid` and reuse the
@@ -1946,14 +1953,30 @@ void PartitionRoot::SchedulerLoopQuarantine(
     internal::BucketSizeDetails size_details) {
   internal::ThreadCache* thread_cache = GetThreadCache();
   if (internal::ThreadCache::IsValid(thread_cache)) [[likely]] {
-    thread_cache->GetSchedulerLoopQuarantineBranch().Quarantine(
-        partition_alloc::internal::PartitionAllocQuarantineTraits::
-            QuarantineUnit(slot_start, slot_span, size_details));
-  } else {
+    auto& branch = thread_cache->GetSchedulerLoopQuarantineBranch();
+#if PA_BUILDFLAG(DCHECKS_ARE_ON)
+    PA_DCHECK(!branch.IsBeingDestructedForDCheck());
+#endif  // PA_BUILDFLAG(DCHECKS_ARE_ON)
+    if (branch.IsActive()) {
+      branch.Quarantine(
+          partition_alloc::internal::PartitionAllocQuarantineTraits::
+              QuarantineUnit(slot_start, slot_span, size_details));
+      return;
+    }
+    RawFreeWithThreadCache(slot_start, size_details, slot_span, thread_cache);
+    return;
+  }
+
+#if PA_BUILDFLAG(DCHECKS_ARE_ON)
+  PA_DCHECK(!scheduler_loop_quarantine_.IsBeingDestructedForDCheck());
+#endif  // PA_BUILDFLAG(DCHECKS_ARE_ON)
+  if (scheduler_loop_quarantine_.IsActive()) {
     scheduler_loop_quarantine_.Quarantine(
         partition_alloc::internal::PartitionAllocQuarantineTraits::
             QuarantineUnit(slot_start, slot_span, size_details));
+    return;
   }
+  RawFreeWithThreadCache(slot_start, size_details, slot_span, thread_cache);
 }
 
 }  // namespace partition_alloc

@@ -628,6 +628,105 @@ TYPED_TEST(ThreadBoundSchedulerLoopQuarantineTest,
             tcache->bucket_count_for_testing(bucket_index));
 }
 
+TYPED_TEST(SchedulerLoopQuarantineTest, IsActiveAndInactiveFreeFastPath) {
+  auto* branch = this->GetQuarantineBranch();
+  auto* root = this->GetQuarantineRoot();
+  PartitionRoot* allocator_root = this->GetPartitionRoot();
+
+  EXPECT_TRUE(branch->IsActive());
+
+  // Disable quarantine and verify `Free<kSchedulerLoopQuarantine>()` takes the
+  // inactive fast path without quarantining or mutating quarantine stats.
+  QuarantineConfig disabled_config = this->GetConfig();
+  disabled_config.enable_quarantine = false;
+  branch->Configure(*root, disabled_config);
+  EXPECT_FALSE(branch->IsActive());
+
+  void* keep_alive = allocator_root->Alloc(32);
+  void* ptr = allocator_root->Alloc(32);
+  allocator_root->Free<FreeFlags::kSchedulerLoopQuarantine>(ptr);
+  EXPECT_FALSE(branch->IsQuarantinedForTesting(ptr));
+  auto stats = this->GetStats();
+  EXPECT_EQ(0u, stats.count);
+  EXPECT_EQ(0u, stats.cumulative_count);
+  EXPECT_EQ(0u, stats.quarantine_miss_count);
+
+  if constexpr (TypeParam::BranchImpl::kThreadBound) {
+    // Inactive fast path should place the freed slot directly into ThreadCache.
+    auto* tcache = allocator_root->thread_cache_for_testing();
+    ASSERT_TRUE(internal::ThreadCache::IsValid(tcache));
+    auto* slot_span = internal::SlotSpanMetadata::FromSlotStart(
+        SlotStart::Unchecked(ptr).Untag(), allocator_root);
+    const size_t bucket_index =
+        allocator_root->SlotSpanToBucketSizeDetails(slot_span).bucket_index();
+    size_t pos = 0;
+    EXPECT_TRUE(tcache->IsInFreelist(SlotStart::Unchecked(ptr).Untag(),
+                                     bucket_index, pos));
+  }
+
+  // Re-enable quarantine and verify `Free<kSchedulerLoopQuarantine>()` resumes
+  // quarantining.
+  branch->Configure(*root, this->GetConfig());
+  EXPECT_TRUE(branch->IsActive());
+
+  void* ptr2 = allocator_root->Alloc(32);
+  allocator_root->Free<FreeFlags::kSchedulerLoopQuarantine>(ptr2);
+  EXPECT_TRUE(branch->IsQuarantinedForTesting(ptr2));
+  EXPECT_EQ(1u, this->GetStats().count);
+
+  allocator_root->Free(keep_alive);
+}
+
+TYPED_TEST(ThreadBoundSchedulerLoopQuarantineTest,
+           IsActiveReflectsPauseAndTaskControl) {
+  auto* branch = this->GetQuarantineBranch();
+  auto* root = this->GetQuarantineRoot();
+  PartitionRoot* allocator_root = this->GetPartitionRoot();
+
+  EXPECT_TRUE(branch->IsActive());
+
+  // `ScopedSchedulerLoopQuarantineExclusion` flips `IsActive()` off and causes
+  // `Free<kSchedulerLoopQuarantine>()` to bypass quarantine via the fast path.
+  {
+    ScopedSchedulerLoopQuarantineExclusion opt_out;
+    EXPECT_FALSE(branch->IsActive());
+    void* ptr = allocator_root->Alloc(32);
+    allocator_root->Free<FreeFlags::kSchedulerLoopQuarantine>(ptr);
+    EXPECT_FALSE(branch->IsQuarantinedForTesting(ptr));
+    EXPECT_EQ(0u, this->GetStats().cumulative_count);
+  }
+  EXPECT_TRUE(branch->IsActive());
+
+  // `pause_in_between_tasks` makes `IsActive()` false between tasks and true
+  // inside tasks.
+  QuarantineConfig config = this->GetConfig();
+  config.pause_in_between_tasks = true;
+  branch->Configure(*root, config);
+  EXPECT_FALSE(branch->IsActive());
+
+  branch->OnTaskStart();
+  EXPECT_TRUE(branch->IsActive());
+  branch->OnTaskFinish();
+  EXPECT_FALSE(branch->IsActive());
+
+  // `exclude_non_ipc_tasks` keeps `IsActive()` false during non-IPC tasks and
+  // true during Mojo IPC tasks.
+  config.pause_in_between_tasks = false;
+  config.exclude_non_ipc_tasks = true;
+  branch->Configure(*root, config);
+  EXPECT_TRUE(branch->IsActive());
+
+  branch->OnTaskStart(QuarantineTaskType::kNormal);
+  EXPECT_FALSE(branch->IsActive());
+  branch->OnTaskFinish(QuarantineTaskType::kNormal);
+  EXPECT_TRUE(branch->IsActive());
+
+  branch->OnTaskStart(QuarantineTaskType::kMojoIPC);
+  EXPECT_TRUE(branch->IsActive());
+  branch->OnTaskFinish(QuarantineTaskType::kMojoIPC);
+  EXPECT_TRUE(branch->IsActive());
+}
+
 }  // namespace
 
 #endif  // !PA_BUILDFLAG(MEMORY_TOOL_REPLACES_ALLOCATOR)

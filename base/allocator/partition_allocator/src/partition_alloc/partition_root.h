@@ -663,6 +663,11 @@ class alignas(internal::kPartitionCachelineSize)
       SlotStart slot_start,
       internal::BucketSizeDetails size_details,
       SlotSpanMetadata* slot_span);
+  PA_ALWAYS_INLINE void RawFreeWithThreadCache(
+      SlotStart slot_start,
+      internal::BucketSizeDetails size_details,
+      SlotSpanMetadata* slot_span,
+      internal::ThreadCache* thread_cache);
 
 #if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
   // Sets a new MTE tag on the slot. This must not be called when an object
