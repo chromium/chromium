@@ -4,10 +4,9 @@
 
 #include "ash/wm/overview/scoped_overview_hide_windows.h"
 
-#include <ranges>
-
 #include "base/check.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "ui/aura/window.h"
 #include "ui/aura/window_tracker.h"
 
@@ -24,17 +23,7 @@ ScopedOverviewHideWindows::ScopedOverviewHideWindows(
 }
 
 ScopedOverviewHideWindows::~ScopedOverviewHideWindows() {
-  for (const auto& element : window_visibility_) {
-    element.first->RemoveObserver(this);
-
-    // While in the middle of the destructor of `aura::Window`,
-    // `OverviewItem::OnWindowDestroying()` might be called before
-    // `ScopedOverviewHideWindows::OnWindowDestroying()`. It eventually invokes
-    // `OverviewGrid::RemoveItem()`, and finally reaches here. Therefore, we
-    // need to check if the hidden window is going to be destroyed.
-    if (!element.first->is_destroying() && element.second)
-      element.first->Show();
-  }
+  RemoveAllWindows();
 }
 
 bool ScopedOverviewHideWindows::HasWindow(aura::Window* window) const {
@@ -53,20 +42,29 @@ void ScopedOverviewHideWindows::AddWindow(aura::Window* window) {
 
 void ScopedOverviewHideWindows::RemoveWindow(aura::Window* window,
                                              bool show_window) {
-  DCHECK(HasWindow(window));
+  auto iter = window_visibility_.find(window);
+  CHECK(iter != window_visibility_.end());
+  const bool was_visible = iter->second;
+  window_visibility_.erase(iter);
   window->RemoveObserver(this);
-  if (!window->is_destroying() && window_visibility_[window] && show_window)
+
+  // While in the middle of the destructor of `aura::Window`,
+  // `OverviewItem::OnWindowDestroying()` might be called before
+  // `ScopedOverviewHideWindows::OnWindowDestroying()`. It eventually invokes
+  // `OverviewGrid::RemoveItem()`, and finally reaches here. Therefore, we
+  // need to check if the hidden window is going to be destroyed.
+  if (!window->is_destroying() && was_visible && show_window) {
     window->Show();
-  window_visibility_.erase(window);
+  }
 }
 
 void ScopedOverviewHideWindows::RemoveAllWindows() {
-  std::vector<aura::Window*> windows_to_remove;
-  windows_to_remove.reserve(window_visibility_.size());
-  for (const auto& element : window_visibility_)
-    windows_to_remove.push_back(element.first);
-  for (auto* window : std::views::reverse(windows_to_remove)) {
-    RemoveWindow(window, /*show_window=*/true);
+  // Showing a window may destroy other hidden windows, which removes them from
+  // `window_visibility_`, or end the overview session and destroy `this`.
+  base::WeakPtr<ScopedOverviewHideWindows> weak_this =
+      weak_ptr_factory_.GetWeakPtr();
+  while (weak_this && !window_visibility_.empty()) {
+    RemoveWindow(window_visibility_.rbegin()->first, /*show_window=*/true);
   }
 }
 

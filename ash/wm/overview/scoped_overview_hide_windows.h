@@ -6,8 +6,11 @@
 #define ASH_WM_OVERVIEW_SCOPED_OVERVIEW_HIDE_WINDOWS_H_
 
 #include <map>
+#include <vector>
 
+#include "ash/ash_export.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "ui/aura/window_observer.h"
 
 namespace aura {
@@ -21,7 +24,7 @@ namespace ash {
 // 2. Stores the original visibility state of windows before they are hidden.
 // 3. Restores hidden windows to their previous visibility state when the
 // conditions for hiding are no longer met.
-class ScopedOverviewHideWindows : public aura::WindowObserver {
+class ASH_EXPORT ScopedOverviewHideWindows : public aura::WindowObserver {
  public:
   // |windows| the list of windows to hide in overview mode. If |force_hidden|
   // is true, the hidden windows may have their visibility altered during
@@ -46,6 +49,8 @@ class ScopedOverviewHideWindows : public aura::WindowObserver {
  private:
   std::map<aura::Window*, bool> window_visibility_;
   const bool force_hidden_;
+
+  base::WeakPtrFactory<ScopedOverviewHideWindows> weak_ptr_factory_{this};
 };
 
 }  // namespace ash

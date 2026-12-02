@@ -4,14 +4,27 @@
 
 #include "ash/wm/overview/scoped_overview_transform_window.h"
 
+#include <memory>
+#include <vector>
+
 #include "ash/public/cpp/window_properties.h"
 #include "ash/test/ash_test_base.h"
 #include "ash/wm/overview/overview_types.h"
 #include "ash/wm/overview/overview_utils.h"
+#include "ash/wm/overview/scoped_overview_hide_windows.h"
+#include "ash/wm/splitview/split_view_test_util.h"
 #include "ash/wm/window_state.h"
 #include "ash/wm/window_util.h"
+#include "ash/wm/wm_metrics.h"
+#include "base/memory/raw_ptr.h"
 #include "base/numerics/safe_conversions.h"
+#include "base/scoped_multi_source_observation.h"
+#include "chromeos/ui/base/app_types.h"
+#include "chromeos/ui/base/window_state_type.h"
+#include "chromeos/ui/frame/caption_buttons/snap_controller.h"
+#include "ui/aura/client/aura_constants.h"
 #include "ui/aura/window.h"
+#include "ui/aura/window_observer.h"
 #include "ui/compositor/layer.h"
 #include "ui/display/display.h"
 #include "ui/display/manager/display_manager.h"
@@ -391,6 +404,94 @@ TEST_F(ScopedOverviewTransformWindowTest, EventTargetingPolicy) {
   EXPECT_EQ(etp::kTargetAndDescendants, window->event_targeting_policy());
   EXPECT_EQ(etp::kTargetAndDescendants, transient->event_targeting_policy());
   EXPECT_EQ(etp::kTargetAndDescendants, transient2->event_targeting_policy());
+}
+
+// Tests clearing `kHideInOverviewKey` on a minimized unsnappable window during
+// clamshell split view overview setup.
+TEST_F(ScopedOverviewTransformWindowTest, UnhideWindow) {
+  auto unsnappable_window =
+      CreateWindowWithAppType(chromeos::AppType::NON_APP, {400, 400});
+  unsnappable_window->SetProperty(aura::client::kResizeBehaviorKey,
+                                  aura::client::kResizeBehaviorCanResize |
+                                      aura::client::kResizeBehaviorCanMinimize);
+  ASSERT_FALSE(WindowState::Get(unsnappable_window.get())->CanSnap());
+
+  auto snapped_window =
+      CreateWindowWithAppType(chromeos::AppType::NON_APP, {400, 400});
+  SnapOneTestWindow(snapped_window.get(),
+                    chromeos::WindowStateType::kPrimarySnapped,
+                    chromeos::kDefaultSnapRatio,
+                    WindowSnapActionSource::kSnapByWindowLayoutMenu);
+  ASSERT_TRUE(IsInOverviewSession());
+
+  unsnappable_window->SetProperty(kHideInOverviewKey, true);
+  EXPECT_FALSE(unsnappable_window->IsVisible());
+
+  WindowState::Get(unsnappable_window.get())->Minimize();
+  ASSERT_TRUE(WindowState::Get(unsnappable_window.get())->IsMinimized());
+  ASSERT_TRUE(IsInOverviewSession());
+
+  unsnappable_window->ClearProperty(kHideInOverviewKey);
+  EXPECT_FALSE(IsInOverviewSession());
+  EXPECT_TRUE(unsnappable_window->IsVisible());
+}
+
+namespace {
+
+class DestroyOnShowObserver : public aura::WindowObserver {
+ public:
+  DestroyOnShowObserver(
+      std::vector<std::unique_ptr<aura::Window>>* windows,
+      std::unique_ptr<ScopedOverviewHideWindows>* hide_windows)
+      : windows_(windows), hide_windows_(hide_windows) {
+    for (const auto& window : *windows_) {
+      window_observations_.AddObservation(window.get());
+    }
+  }
+  DestroyOnShowObserver(const DestroyOnShowObserver&) = delete;
+  DestroyOnShowObserver& operator=(const DestroyOnShowObserver&) = delete;
+  ~DestroyOnShowObserver() override = default;
+
+  // aura::WindowObserver:
+  void OnWindowVisibilityChanged(aura::Window* window, bool visible) override {
+    if (!visible || !window_observations_.IsObservingSource(window)) {
+      return;
+    }
+    window_observations_.RemoveAllObservations();
+    std::erase_if(*windows_, [window](const auto& other_window) {
+      return other_window.get() != window;
+    });
+    hide_windows_->reset();
+  }
+
+ private:
+  const raw_ptr<std::vector<std::unique_ptr<aura::Window>>> windows_;
+  const raw_ptr<std::unique_ptr<ScopedOverviewHideWindows>> hide_windows_;
+  base::ScopedMultiSourceObservation<aura::Window, aura::WindowObserver>
+      window_observations_{this};
+};
+
+}  // namespace
+
+// Tests `ScopedOverviewHideWindows::RemoveAllWindows()` when showing a hidden
+// window destroys the other hidden window and the `ScopedOverviewHideWindows`.
+TEST_F(ScopedOverviewTransformWindowTest, RemoveAllHiddenWindows) {
+  std::vector<std::unique_ptr<aura::Window>> windows;
+  windows.push_back(
+      CreateWindowWithAppType(chromeos::AppType::NON_APP, {400, 400}));
+  windows.push_back(
+      CreateWindowWithAppType(chromeos::AppType::NON_APP, {400, 400}));
+  auto hide_windows = std::make_unique<ScopedOverviewHideWindows>(
+      aura::Window::Windows{windows[0].get(), windows[1].get()},
+      /*force_hidden=*/true);
+  ASSERT_FALSE(windows[0]->IsVisible());
+  ASSERT_FALSE(windows[1]->IsVisible());
+
+  DestroyOnShowObserver observer(&windows, &hide_windows);
+  hide_windows->RemoveAllWindows();
+  EXPECT_FALSE(hide_windows);
+  ASSERT_EQ(windows.size(), 1u);
+  EXPECT_TRUE(windows[0]->IsVisible());
 }
 
 }  // namespace ash
