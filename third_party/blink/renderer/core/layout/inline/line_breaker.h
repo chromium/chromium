@@ -73,6 +73,10 @@ class CORE_EXPORT LineBreaker {
   // `InlineNode::IsScoreLineBreakDisabled()`, but some conditions can change
   // withoiut `CollectInlines`. They are determined by this.
   bool ShouldDisableScoreLineBreak() const { return disable_score_line_break_; }
+  // True if there are leading floats that have not been consumed yet.
+  bool HasUnconsumedLeadingFloats() const {
+    return leading_floats_index_ < leading_floats_.Count();
+  }
   // True if there are items that `ParagraphLineBreaker` doesn't support.
   bool ShouldDisableBisectLineBreak() const {
     return disable_bisect_line_break_;

@@ -46,6 +46,15 @@ class CORE_EXPORT ScoreLineBreakContext {
   // Update states after a line was created.
   void DidCreateLine(bool is_end_paragraph);
 
+  // Reset cached lines, break points, and suspension state when a layout pass
+  // is retried or aborted before `DidCreateLine()`.
+  void Reset() {
+    line_info_list_.Clear();
+    line_break_points_.Shrink(0);
+    line_break_points_index_ = 0;
+    is_suspended_ = false;
+  }
+
  protected:
   explicit ScoreLineBreakContext(LineInfoList& line_info_list)
       : line_info_list_(line_info_list) {}
