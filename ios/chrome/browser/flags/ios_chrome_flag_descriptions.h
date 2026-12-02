@@ -1440,6 +1440,11 @@ inline constexpr char kMVTInBottomSheetDescription[] =
     "Places the Most Visited Tiles inside the bottom sheet card for the NTP "
     "Redesign.";
 
+inline constexpr char kMagicStackGeminiTipIosName[] = "Magic Stack Gemini tip";
+inline constexpr char kMagicStackGeminiTipIosDescription[] =
+    "Enables the Gemini tip in the Magic Stack on iOS with subheader copy "
+    "variations.";
+
 inline constexpr char kMagicStackNTPCustomizationTipIosName[] =
     "Magic Stack NTP Customization tip";
 inline constexpr char kMagicStackNTPCustomizationTipIosDescription[] =

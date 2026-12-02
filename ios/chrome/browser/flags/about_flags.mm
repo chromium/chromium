@@ -1478,6 +1478,25 @@ constexpr FeatureEntry::FeatureVariation
          nullptr},
 };
 
+constexpr FeatureEntry::FeatureParam
+    kMagicStackGeminiTipIosValueInCUJsParams[] = {
+        {segmentation_platform::features::
+             kMagicStackGeminiTipIosSubheaderVariantParam,
+         "0"}};
+constexpr FeatureEntry::FeatureParam kMagicStackGeminiTipIosTabSharingParams[] =
+    {{segmentation_platform::features::
+          kMagicStackGeminiTipIosSubheaderVariantParam,
+      "1"}};
+constexpr FeatureEntry::FeatureParam kMagicStackGeminiTipIosMultiTabParams[] = {
+    {segmentation_platform::features::
+         kMagicStackGeminiTipIosSubheaderVariantParam,
+     "2"}};
+constexpr FeatureEntry::FeatureVariation kMagicStackGeminiTipIosVariations[] = {
+    {"(CUJs)", kMagicStackGeminiTipIosValueInCUJsParams, nullptr},
+    {"(Tab Sharing)", kMagicStackGeminiTipIosTabSharingParams, nullptr},
+    {"(Multi-Tab)", kMagicStackGeminiTipIosMultiTabParams, nullptr},
+};
+
 constexpr FeatureEntry::FeatureParam kLensSearchTipShowArm[] = {
     {segmentation_platform::features::kEphemeralCardRankerForceShowCardParam,
      segmentation_platform::kLensEphemeralModuleSearchVariation},
@@ -3237,6 +3256,13 @@ constexpr auto kFeatureEntries = std::to_array<flags_ui::FeatureEntry>({
      flag_descriptions::kWebBackgroundedSceneRenderingModeDescription,
      flags_ui::kOsIos,
      FEATURE_VALUE_TYPE(web::features::kBackgroundedSceneRenderingMode)},
+    {"magic-stack-gemini-tip-ios",
+     flag_descriptions::kMagicStackGeminiTipIosName,
+     flag_descriptions::kMagicStackGeminiTipIosDescription, flags_ui::kOsIos,
+     FEATURE_WITH_PARAMS_VALUE_TYPE(
+         segmentation_platform::features::kMagicStackGeminiTipIos,
+         kMagicStackGeminiTipIosVariations,
+         "MagicStackGeminiTipIos")},
 });
 
 bool SkipConditionalFeatureEntry(const flags_ui::FeatureEntry& entry) {

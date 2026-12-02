@@ -209,6 +209,28 @@ bool IsMagicStackNTPCustomizationTipIosActionableEnabled();
 // enabled or false for the Non-Actionable variation.
 bool IsMagicStackTipsNotificationTipIosActionableEnabled();
 
+// Feature flag for the Magic Stack Gemini tip on iOS.
+BASE_DECLARE_FEATURE(kMagicStackGeminiTipIos);
+
+// Subheader copy variations for the Magic Stack Gemini tip on iOS.
+enum class MagicStackGeminiTipSubheaderVariant {
+  // "Shop, plan, and ask about anything on your page"
+  kValueInCUJs = 0,
+  // "Ask about anything on your page"
+  kTabSharing = 1,
+  // "Compare and summarize across multiple tabs"
+  kMultiTab = 2,
+};
+
+// Parameter controlling the subheader copy variation for the default
+// `kMagicStackGeminiTipIos` card (0 = CUJs, 1 = Tab Sharing, 2 = Multi-Tab).
+extern const base::FeatureParam<int> kMagicStackGeminiTipIosSubheaderVariant;
+extern const char kMagicStackGeminiTipIosSubheaderVariantParam[];
+
+// Returns the active subheader variation for `kMagicStackGeminiTipIos`,
+// clamping out-of-range values to `kValueInCUJs`.
+MagicStackGeminiTipSubheaderVariant GetMagicStackGeminiTipIosSubheaderVariant();
+
 }  // namespace segmentation_platform::features
 
 #endif  // COMPONENTS_SEGMENTATION_PLATFORM_PUBLIC_FEATURES_H_

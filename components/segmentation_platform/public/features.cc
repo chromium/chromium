@@ -271,4 +271,29 @@ bool IsMagicStackTipsNotificationTipIosActionableEnabled() {
          kMagicStackTipsNotificationTipIosActionable.Get();
 }
 
+BASE_FEATURE(kMagicStackGeminiTipIos, base::FEATURE_DISABLED_BY_DEFAULT);
+
+const char kMagicStackGeminiTipIosSubheaderVariantParam[] = "subheader_variant";
+constexpr base::FeatureParam<int> kMagicStackGeminiTipIosSubheaderVariant{
+    &kMagicStackGeminiTipIos, kMagicStackGeminiTipIosSubheaderVariantParam,
+    /*default_value=*/
+    static_cast<int>(MagicStackGeminiTipSubheaderVariant::kValueInCUJs)};
+
+MagicStackGeminiTipSubheaderVariant
+GetMagicStackGeminiTipIosSubheaderVariant() {
+  if (!base::FeatureList::IsEnabled(kMagicStackGeminiTipIos)) {
+    return MagicStackGeminiTipSubheaderVariant::kValueInCUJs;
+  }
+
+  switch (kMagicStackGeminiTipIosSubheaderVariant.Get()) {
+    case static_cast<int>(MagicStackGeminiTipSubheaderVariant::kTabSharing):
+      return MagicStackGeminiTipSubheaderVariant::kTabSharing;
+    case static_cast<int>(MagicStackGeminiTipSubheaderVariant::kMultiTab):
+      return MagicStackGeminiTipSubheaderVariant::kMultiTab;
+    case static_cast<int>(MagicStackGeminiTipSubheaderVariant::kValueInCUJs):
+    default:
+      return MagicStackGeminiTipSubheaderVariant::kValueInCUJs;
+  }
+}
+
 }  // namespace segmentation_platform::features
