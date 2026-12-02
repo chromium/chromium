@@ -34,3 +34,17 @@ GENDER_NEUTER = 'NEUTER'
 DEFAULT_GENDER = GENDER_OTHER
 TRANSLATED_GENDERS = (GENDER_MASCULINE, GENDER_FEMININE, GENDER_NEUTER)
 ALL_GENDERS = (DEFAULT_GENDER,) + TRANSLATED_GENDERS
+
+# Output types that only inspect resource names, paths, and IDs and never read
+# the contents of <include> files.
+METADATA_ONLY_OUTPUT_TYPES = frozenset(
+  {
+    'rc_header',
+    'resource_map_header',
+    'resource_file_map_source',
+    'resource_map_source',
+  }
+)
+
+# Supported values for --output-mode in grit build and grit_info.py.
+OUTPUT_MODES = frozenset({'metadata', 'data_package'})

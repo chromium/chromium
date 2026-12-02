@@ -526,7 +526,7 @@ class GritNode(base.Node):
   def SetAllowlistSupportEnabled(self, allowlist_support):
     self.allowlist_support = allowlist_support
 
-  def GetInputFiles(self):
+  def GetInputFiles(self, skip_includes=False):
     """Returns the list of files that are read to produce the output."""
 
     # Importing this here avoids a circular dependency in the imports.
@@ -553,11 +553,10 @@ class GritNode(base.Node):
           node,
           (
             node_io.FileNode,
-            include.IncludeNode,
             structure.StructureNode,
             variant.SkeletonNode,
           ),
-        ):
+        ) or (not skip_includes and isinstance(node, include.IncludeNode)):
           input_path = node.GetInputPath()
           if input_path is not None:
             input_files.add(self.ToRealPath(input_path))

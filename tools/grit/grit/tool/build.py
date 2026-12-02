@@ -18,6 +18,7 @@ import sys
 import tempfile
 import traceback
 
+from grit import constants
 from grit import grd_reader
 from grit import shortcuts
 from grit import util
@@ -189,6 +190,16 @@ class RcBuilder(interface.Tool):
                       in
                       GN.
 
+    --output-mode=MODE
+                      Restrict generation to a subset of <output> nodes:
+                        metadata      Only header and resource-map outputs
+                                      (rc_header, resource_map_header,
+                                      resource_map_source,
+                                      resource_file_map_source). <include> files
+                                      are not read or listed in the depfile.
+                        data_package  Only data_package (.pak) outputs.
+                      ID assignment is unaffected.
+
   Conditional inclusion of resources only affects the output of files which
   control which resources get linked into a binary, e.g. it affects .rc files
   meant for compilation but it does not affect resource header files (that
@@ -219,6 +230,7 @@ class RcBuilder(interface.Tool):
     css_minifier = None
     replace_ellipsis = True
     translate_genders = False
+    self.output_mode = None
     (own_opts, args) = getopt.getopt(
       args,
       'a:p:o:D:E:f:w:t:',
@@ -239,6 +251,7 @@ class RcBuilder(interface.Tool):
         'zstd=',
         'translate-genders',
         'android-output-zip=',
+        'output-mode=',
       ),
     )
     for key, val in own_opts:
@@ -291,6 +304,11 @@ class RcBuilder(interface.Tool):
         translate_genders = True
       elif key == '--android-output-zip':
         self.android_output_zip_path = val
+      elif key == '--output-mode':
+        if val not in constants.OUTPUT_MODES:
+          print(f'Invalid --output-mode value: {val}')
+          return 2
+        self.output_mode = val
       elif key == '--help':
         self.ShowUsage()
         sys.exit(0)
@@ -325,6 +343,10 @@ class RcBuilder(interface.Tool):
       target_platform=target_platform,
       translate_genders=translate_genders,
     )
+
+    if self.output_mode is not None and not self._GetSelectedOutputFiles():
+      print(f'No outputs matched --output-mode={self.output_mode}')
+      return 2
 
     # Set an output context so that conditionals can use defines during the
     # gathering stage; we use a dummy language here since we are not outputting
@@ -378,6 +400,20 @@ class RcBuilder(interface.Tool):
     # If not None, this will cause Android xml resources to be zipped in the
     # specified file.
     self.android_output_zip_path = None
+
+    # Optional output mode parsed from --output-mode.
+    self.output_mode = None
+
+  def _GetSelectedOutputFiles(self):
+    return util.FilterOutputsByMode(self.res.GetOutputFiles(), self.output_mode)
+
+  def _ShouldZipAndroidOutputs(self):
+    return self.android_output_zip_path is not None and self.output_mode is None
+
+  def _GetInputFiles(self):
+    if self.output_mode == 'metadata':
+      return self.res.GetInputFiles(skip_includes=True)
+    return self.res.GetInputFiles()
 
   @staticmethod
   def AddAllowlistTags(start_node, allowlist_names):
@@ -440,12 +476,7 @@ class RcBuilder(interface.Tool):
     # Microsoft's RC compiler can only deal with single-byte or double-byte
     # files (no UTF-8), so we make all RC files UTF-16 to support all
     # character sets.
-    if output_type in (
-      'rc_header',
-      'resource_file_map_source',
-      'resource_map_header',
-      'resource_map_source',
-    ):
+    if output_type in constants.METADATA_ONLY_OUTPUT_TYPES:
       return 'cp1252'
     if output_type in (
       'android',
@@ -482,7 +513,7 @@ class RcBuilder(interface.Tool):
     tmp_filename = out_filename + '.tmp'
 
     output_type = output.GetType()
-    if output_type == 'android' and self.android_output_zip_path is not None:
+    if output_type == 'android' and self._ShouldZipAndroidOutputs():
       # if these files are just going to be zipped and then deleted, they
       # shouldn't be in the normal `out/...` directory - we'll just store them
       # in the system tmp dir instead.
@@ -548,7 +579,7 @@ class RcBuilder(interface.Tool):
     if self.allowlist_names:
       self.AddAllowlistTags(self.res, self.allowlist_names)
 
-    if self.android_output_zip_path is not None:
+    if self._ShouldZipAndroidOutputs():
       self.android_output_tmp_dir = tempfile.TemporaryDirectory(
         ignore_cleanup_errors=True
       )
@@ -557,7 +588,7 @@ class RcBuilder(interface.Tool):
     if os.environ.get('GRIT_DISABLE_MULTIPROCESSING') == '1':
       can_fork = False
 
-    outputs = self.res.GetOutputFiles()
+    outputs = self._GetSelectedOutputFiles()
     if can_fork and len(outputs) > 1:
       # WARM UP CACHES: process the first output file synchronously in the
       # parent process. This builds the O(1) attribute caches (e.g.
@@ -635,7 +666,7 @@ class RcBuilder(interface.Tool):
     # anyway.
     #
     # Asserts that each path contains '/values'.
-    if self.android_output_zip_path is not None:
+    if self._ShouldZipAndroidOutputs():
       self.ZipAndroidOutputs(zippable_android_xml_outputs)
       self.android_output_tmp_dir.cleanup()
 
@@ -717,15 +748,16 @@ class RcBuilder(interface.Tool):
   # is specified, then Android output nodes are suppressed in favour of
   # including a single zip file instead.
   def GetFinalOutputFileList(self):
+    zip_android = self._ShouldZipAndroidOutputs()
     files = [
       os.path.abspath(
         os.path.join(self.output_directory, i.GetOutputFilename())
       )
-      for i in self.res.GetOutputFiles()
-      if i.GetType() != 'android' or self.android_output_zip_path is None
+      for i in self._GetSelectedOutputFiles()
+      if i.GetType() != 'android' or not zip_android
     ]
 
-    if self.android_output_zip_path is not None:
+    if zip_android:
       files.append(os.path.abspath(self.android_output_zip_path))
 
     return sorted(files)
@@ -771,7 +803,7 @@ Duplicate actual output files:
     asserted = sorted(
       set(os.path.relpath(os.path.abspath(i), cwd) for i in assert_input_files)
     )
-    actual_files = list(self.res.GetInputFiles())
+    actual_files = list(self._GetInputFiles())
     if self.o is not None and self.o.input:
       actual_files.append(self.o.input)
     actual = sorted(
@@ -826,7 +858,7 @@ Duplicate actual output files:
     '''
     depfile = os.path.abspath(depfile)
     depdir = os.path.abspath(depdir)
-    infiles = self.res.GetInputFiles()
+    infiles = self._GetInputFiles()
 
     # We want to trigger a rebuild if the first ids change.
     if first_ids_file is not None:
@@ -839,7 +871,7 @@ Duplicate actual output files:
         os.utime(output_file, None)
     else:
       # Get the first output file relative to the depdir.
-      outputs = self.res.GetOutputFiles()
+      outputs = self._GetSelectedOutputFiles()
       output_file = os.path.join(
         self.output_directory, outputs[0].GetOutputFilename()
       )

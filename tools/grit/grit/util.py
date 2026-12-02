@@ -717,6 +717,17 @@ class Substituter:
       return msg
 
 
+def FilterOutputsByMode(outputs, output_mode):
+  """Filters <output> nodes according to --output-mode."""
+  if output_mode == 'metadata':
+    return [
+      o for o in outputs if o.GetType() in constants.METADATA_ONLY_OUTPUT_TYPES
+    ]
+  if output_mode == 'data_package':
+    return [o for o in outputs if o.GetType() == 'data_package']
+  return outputs
+
+
 class TempDir:
   '''Creates files with the specified contents in a temporary directory,
   for unit testing.

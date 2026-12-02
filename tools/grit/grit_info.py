@@ -11,6 +11,7 @@ import os
 import posixpath
 import sys
 
+from grit import constants
 from grit import grd_reader
 from grit import util
 
@@ -30,6 +31,7 @@ def Outputs(
   target_platform=None,
   translate_genders=False,
   android_output_zip_path=None,
+  output_mode=None,
 ):
   grd = grd_reader.Parse(
     filename,
@@ -40,13 +42,14 @@ def Outputs(
     translate_genders=translate_genders,
   )
 
+  zip_android = android_output_zip_path is not None and output_mode is None
   target = [
     i.GetFilename()
-    for i in grd.GetOutputFiles()
-    if i.GetType() != 'android' or android_output_zip_path is None
+    for i in util.FilterOutputsByMode(grd.GetOutputFiles(), output_mode)
+    if i.GetType() != 'android' or not zip_android
   ]
 
-  if android_output_zip_path is not None:
+  if zip_android:
     target.append(android_output_zip_path)
 
   return [t.replace('\\', '/') for t in target]
@@ -65,7 +68,7 @@ def GritSourceFiles():
   return sorted(files)
 
 
-def _GetInputFiles(grd, nodes, filename):
+def _GetInputFiles(grd, nodes, filename, skip_includes=False):
   files = set()
   for node in nodes:
     with node:
@@ -91,10 +94,11 @@ def _GetInputFiles(grd, nodes, filename):
         if first_ids_file:
           files.add(first_ids_file)
       elif node.name == 'include':
-        files.add(grd.ToRealPath(node.GetInputPath()))
-        # If it's a flattened node, grab inlined resources too.
-        if node.attrs.get('flattenhtml') == 'true':
-          files.update(node.GetHtmlResourceFilenames())
+        if not skip_includes:
+          files.add(grd.ToRealPath(node.GetInputPath()))
+          # If it's a flattened node, grab inlined resources too.
+          if node.attrs.get('flattenhtml') == 'true':
+            files.update(node.GetHtmlResourceFilenames())
       elif node.name == 'part':
         files.add(
           util.normpath(
@@ -104,7 +108,7 @@ def _GetInputFiles(grd, nodes, filename):
   return files
 
 
-def Inputs(filename, defines, ids_file, target_platform=None):
+def Inputs(filename, defines, ids_file, target_platform=None, output_mode=None):
   grd = grd_reader.Parse(
     filename,
     debug=False,
@@ -113,6 +117,7 @@ def Inputs(filename, defines, ids_file, target_platform=None):
     first_ids_file=ids_file,
     target_platform=target_platform,
   )
+  skip_includes = output_mode == 'metadata'
   files = set()
   for lang, ctx, fallback in grd.GetConfigurations():
     # TODO(tdanderson): Refactor all places which perform the action of setting
@@ -120,7 +125,14 @@ def Inputs(filename, defines, ids_file, target_platform=None):
     grd.SetOutputLanguage(lang or grd.GetSourceLanguage())
     grd.SetOutputContext(ctx)
     grd.SetFallbackToDefaultLayout(fallback)
-    files.update(_GetInputFiles(grd, grd.ActiveDescendants(), filename))
+    files.update(
+      _GetInputFiles(
+        grd,
+        grd.ActiveDescendants(),
+        filename,
+        skip_includes=skip_includes,
+      )
+    )
 
   cwd = os.getcwd()
   return [os.path.relpath(f, cwd) for f in sorted(files)]
@@ -242,8 +254,17 @@ def DoMain(argv):
   parser.add_option(
     "--android-output-zip-path", dest="android_output_zip_path", default=None
   )
+  parser.add_option("--output-mode", dest="output_mode", default=None)
 
   options, args = parser.parse_args(argv)
+
+  if (
+    options.output_mode is not None
+    and options.output_mode not in constants.OUTPUT_MODES
+  ):
+    raise WrongNumberOfArguments(
+      f"Invalid --output-mode value: {options.output_mode}"
+    )
 
   defines = {}
   for define in options.defines:
@@ -262,7 +283,11 @@ def DoMain(argv):
     if len(args) == 1:
       filename = args[0]
       inputs = Inputs(
-        filename, defines, options.ids_file, options.target_platform
+        filename,
+        defines,
+        options.ids_file,
+        options.target_platform,
+        output_mode=options.output_mode,
       )
 
     # Add in the grit source files.  If one of these change, we want to re-run
@@ -338,6 +363,7 @@ def DoMain(argv):
         options.target_platform,
         options.translate_genders,
         options.android_output_zip_path,
+        output_mode=options.output_mode,
       )
     ]
     return '\n'.join(outputs)
