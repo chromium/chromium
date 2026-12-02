@@ -1111,6 +1111,7 @@ void HTMLSelectElement::OptionRemoved(HTMLOptionElement& option,
     CountedElementRemoved(&option, nearest_ancestor_select_child);
     if (active_option_ == &option) {
       active_option_ = nullptr;
+      NotifyAXActiveOptionChanged();
     }
   }
 
@@ -2483,28 +2484,15 @@ bool HTMLSelectElement::ShouldIgnoreDescendantsForElementTraversals(
   return false;
 }
 
-void HTMLSelectElement::StartFiltering() {
+void HTMLSelectElement::ClearActiveOption(HTMLInputElement* filtering_input) {
   CHECK(RuntimeEnabledFeatures::FilterableSelectEnabled());
-  // Call StopFiltering() to clear active_option_ in case a previously focused
-  // input lost its association with this select before blurring (skipping
-  // StopFiltering() on blur).
-  StopFiltering();
-  for (HTMLOptionElement& option : GetOptionList()) {
-    if (option.SupportsActiveOptionPseudo()) {
-      active_option_ = option;
-      active_option_->PseudoStateChanged(CSSSelector::kPseudoActiveOption);
-      break;
-    }
+  if (!active_option_) {
+    return;
   }
-}
-
-void HTMLSelectElement::StopFiltering() {
-  CHECK(RuntimeEnabledFeatures::FilterableSelectEnabled());
-  if (active_option_) {
-    HTMLOptionElement* old_active_option = active_option_;
-    active_option_ = nullptr;
-    old_active_option->PseudoStateChanged(CSSSelector::kPseudoActiveOption);
-  }
+  HTMLOptionElement* old_active_option = active_option_;
+  active_option_ = nullptr;
+  old_active_option->PseudoStateChanged(CSSSelector::kPseudoActiveOption);
+  NotifyAXActiveOptionChanged(filtering_input);
 }
 
 namespace {
@@ -2515,41 +2503,57 @@ bool SupportsActive(HTMLOptionElement& option) {
 
 }  // namespace
 
-void HTMLSelectElement::MoveActiveOptionForwards() {
-  CHECK(RuntimeEnabledFeatures::FilterableSelectEnabled());
-  if (!active_option_) {
-    StartFiltering();
-    if (active_option_) {
-      active_option_->scrollIntoViewIfNeeded(/*center_if_needed=*/false);
-    }
+void HTMLSelectElement::MoveActiveOptionTo(HTMLOptionElement* option) {
+  if (!option || option == active_option_) {
     return;
   }
-  if (HTMLOptionElement* new_option =
-          GetOptionList().FindNextElement(*active_option_, &SupportsActive)) {
-    HTMLOptionElement* old_active_option = active_option_;
-    active_option_ = new_option;
+  HTMLOptionElement* old_active_option = active_option_;
+  active_option_ = option;
+  if (old_active_option) {
     old_active_option->PseudoStateChanged(CSSSelector::kPseudoActiveOption);
-    active_option_->PseudoStateChanged(CSSSelector::kPseudoActiveOption);
-    active_option_->scrollIntoViewIfNeeded(/*center_if_needed=*/false);
+  }
+  active_option_->PseudoStateChanged(CSSSelector::kPseudoActiveOption);
+  active_option_->scrollIntoViewIfNeeded(/*center_if_needed=*/false);
+  NotifyAXActiveOptionChanged();
+}
+
+void HTMLSelectElement::MoveActiveOptionForwards() {
+  CHECK(RuntimeEnabledFeatures::FilterableSelectEnabled());
+  if (active_option_) {
+    MoveActiveOptionTo(
+        GetOptionList().FindNextElement(*active_option_, &SupportsActive));
+    return;
+  }
+  for (HTMLOptionElement& option : GetOptionList()) {
+    if (SupportsActive(option)) {
+      MoveActiveOptionTo(&option);
+      return;
+    }
   }
 }
 
 void HTMLSelectElement::MoveActiveOptionBackwards() {
   CHECK(RuntimeEnabledFeatures::FilterableSelectEnabled());
-  if (!active_option_) {
-    StartFiltering();
-    if (active_option_) {
-      active_option_->scrollIntoViewIfNeeded(/*center_if_needed=*/false);
-    }
+  if (active_option_) {
+    MoveActiveOptionTo(
+        GetOptionList().FindPreviousElement(*active_option_, &SupportsActive));
     return;
   }
-  if (HTMLOptionElement* new_option = GetOptionList().FindPreviousElement(
-          *active_option_, &SupportsActive)) {
-    HTMLOptionElement* old_active_option = active_option_;
-    active_option_ = new_option;
-    old_active_option->PseudoStateChanged(CSSSelector::kPseudoActiveOption);
-    active_option_->PseudoStateChanged(CSSSelector::kPseudoActiveOption);
-    active_option_->scrollIntoViewIfNeeded(/*center_if_needed=*/false);
+  // TODO(crbug.com/453705243): Consider making the last option active instead
+  // when pressing ArrowUp with no active option.
+  MoveActiveOptionForwards();
+}
+
+void HTMLSelectElement::NotifyAXActiveOptionChanged(
+    HTMLInputElement* filtering_input) {
+  if (AXObjectCache* cache = GetDocument().ExistingAXObjectCache()) {
+    if (!filtering_input) {
+      filtering_input =
+          DynamicTo<HTMLInputElement>(GetDocument().FocusedElement());
+    }
+    if (filtering_input && filtering_input->FilterTarget() == this) {
+      cache->MarkElementDirty(filtering_input);
+    }
   }
 }
 

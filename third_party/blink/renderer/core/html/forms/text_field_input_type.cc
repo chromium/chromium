@@ -317,8 +317,26 @@ bool TextFieldInputType::HandleKeydownForFilterableSelect(
                                    WebInputEvent::kMetaKey;
   const int ignore_modifiers = WebInputEvent::kShiftKey | tab_ignore_modifiers;
   const AtomicString key(event.key());
+
+  // Moving the caret or pressing Backspace/Delete is an interaction with the
+  // text field, so clear the :active-option, which is also the active
+  // descendant. The default editing behavior is still performed.
+  // Backspace/Delete are handled here in addition to ForwardEvent() because
+  // they don't fire an input event when there is nothing to delete.
+  if (key == keywords::kArrowLeft || key == keywords::kArrowRight ||
+      key == keywords::kHome || key == keywords::kEnd || key == "Backspace" ||
+      key == "Delete") {
+    select->ClearActiveOption(&GetElement());
+    return false;
+  }
+
   if (!(event.GetModifiers() & ignore_modifiers)) {
     if (key == keywords::kCapitalEnter) {
+      // If no option matches :active-option, let Enter do its default
+      // behavior, e.g. implicit form submission.
+      if (!select->ActiveOption()) {
+        return false;
+      }
       select->ToggleActiveOption(event);
     } else if (key == keywords::kArrowUp) {
       select->MoveActiveOptionBackwards();
@@ -367,6 +385,11 @@ void TextFieldInputType::ForwardEvent(Event& event) {
   }
 
   if (event.type() == event_type_names::kInput) {
+    // Editing the text (typing, Backspace, etc.) returns the user to the text
+    // field, so clear the :active-option, which is also the active descendant.
+    if (HTMLSelectElement* select = GetElement().FilterTarget()) {
+      select->ClearActiveOption(&GetElement());
+    }
     FilterOptions();
   }
 

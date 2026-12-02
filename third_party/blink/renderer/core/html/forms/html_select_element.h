@@ -416,20 +416,24 @@ class CORE_EXPORT HTMLSelectElement final
   // and <datalist> elements.
   bool ShouldIgnoreDescendantsForElementTraversals(Element* element) const;
 
-  HTMLOptionElement* ActiveOption() { return active_option_; }
-  // Called when an input element targeting a select for filtering is focused,
-  // which makes an option start matching :active-option if possible.
-  void StartFiltering();
-  // Called when an input element targeting a select element is blurred, which
-  // makes the options stop matching :active-option.
-  void StopFiltering();
+  HTMLOptionElement* ActiveOption() const { return active_option_.Get(); }
+  // Makes no option match :active-option, which also stops exposing an option
+  // as the active descendant of the filtering input. Called when an input
+  // element targeting this select for filtering is focused or blurred, and
+  // when the user interacts with the text in that input, e.g. by typing or
+  // moving the caret, so that assistive technology returns to the text field.
+  // `filtering_input` is the input whose accessibility node should be updated.
+  // If it is null, the focused element is used.
+  void ClearActiveOption(HTMLInputElement* filtering_input = nullptr);
   // Called when the user presses the down arrow in the input element while
   // filtering a select element to move the :active-option forwards in the list
-  // of options.
+  // of options. If no option matches :active-option, the first option starts
+  // matching it.
   void MoveActiveOptionForwards();
   // Called when the user presses the up arrow in the input element while
   // filtering a select element to move the :active-option backwards in the list
-  // of options.
+  // of options. If no option matches :active-option, the first option starts
+  // matching it.
   void MoveActiveOptionBackwards();
   // Called when the user presses the enter key in the input element while
   // filtering a select element to toggle the selectedness of the active option.
@@ -612,6 +616,11 @@ class CORE_EXPORT HTMLSelectElement final
   // removed, or moved), so that multiple mutations coalesce into a single
   // update of all descendant <selectedcontent> elements.
   bool has_pending_selectedcontent_update_ = false;
+
+  // Makes `option` match :active-option, scrolls it into view, and updates the
+  // active descendant of the filtering input. Does nothing if `option` is null.
+  void MoveActiveOptionTo(HTMLOptionElement* option);
+  void NotifyAXActiveOptionChanged(HTMLInputElement* filtering_input = nullptr);
 
   friend class ListBoxSelectType;
   friend class MenuListSelectType;

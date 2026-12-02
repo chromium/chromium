@@ -851,6 +851,18 @@ AXObject* AXNodeObject::ActiveDescendant() const {
     }
   }
 
+  if (RuntimeEnabledFeatures::FilterableSelectEnabled()) {
+    if (const auto* input = DynamicTo<HTMLInputElement>(element);
+        input && input->IsFocused()) {
+      if (HTMLSelectElement* select = input->FilterTarget()) {
+        if (HTMLOptionElement* active_option = select->ActiveOption()) {
+          AXObject* ax_option = AXObjectCache().Get(active_option);
+          return ax_option && ax_option->IsVisible() ? ax_option : nullptr;
+        }
+      }
+    }
+  }
+
   const Element* descendant = ElementFromAttributeOrInternals(
       element, html_names::kAriaActivedescendantAttr);
   if (!descendant) {

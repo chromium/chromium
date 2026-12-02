@@ -2798,11 +2798,10 @@ void HTMLInputElement::SetFocused(bool is_focused,
       // TODO(crbug.com/453705243): Track the target select element like we are
       // already doing for the list attribute in order to remove the
       // :active-option pseudo.
-      if (is_focused) {
-        select->StartFiltering();
-      } else {
-        select->StopFiltering();
-      }
+      // No option matches :active-option until the user presses ArrowUp or
+      // ArrowDown. This is also done on focus in case a previously focused
+      // input lost its association with this select before blurring.
+      select->ClearActiveOption(this);
     }
   }
 }

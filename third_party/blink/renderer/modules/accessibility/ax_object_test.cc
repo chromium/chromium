@@ -5,6 +5,7 @@
 #include "third_party/blink/renderer/modules/accessibility/ax_object.h"
 
 #include <memory>
+#include <optional>
 #include <ranges>
 #include <string>
 #include <string_view>
@@ -18,18 +19,23 @@
 #include "third_party/blink/renderer/core/css/css_value.h"
 #include "third_party/blink/renderer/core/css/properties/css_property.h"
 #include "third_party/blink/renderer/core/css/resolver/style_resolver.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_keyboard_event_init.h"
 #include "third_party/blink/renderer/core/display_lock/display_lock_utilities.h"
 #include "third_party/blink/renderer/core/dom/dom_node_ids.h"
 #include "third_party/blink/renderer/core/dom/node-inl.h"
 #include "third_party/blink/renderer/core/dom/pseudo_element.h"
+#include "third_party/blink/renderer/core/events/keyboard_event.h"
 #include "third_party/blink/renderer/core/fullscreen/fullscreen.h"
 #include "third_party/blink/renderer/core/html/custom/element_internals.h"
+#include "third_party/blink/renderer/core/html/forms/html_input_element.h"
+#include "third_party/blink/renderer/core/html/forms/html_option_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_select_element.h"
 #include "third_party/blink/renderer/core/html/html_dialog_element.h"
 #include "third_party/blink/renderer/core/html/html_element.h"
 #include "third_party/blink/renderer/core/html/media/html_media_element.h"
 #include "third_party/blink/renderer/core/html_names.h"
 #include "third_party/blink/renderer/core/style/computed_style.h"
+#include "third_party/blink/renderer/core/keywords.h"
 #include "third_party/blink/renderer/modules/accessibility/ax_node_object.h"
 #include "third_party/blink/renderer/modules/accessibility/ax_object-inl.h"
 #include "third_party/blink/renderer/modules/accessibility/ax_object_cache_impl.h"
@@ -4559,6 +4565,191 @@ TEST_F(AccessibilityTest, AriaAttributeLookupsAndElementInternals) {
   AXObject* ax_with_before = GetAXObjectCache().Get(with_before);
   ASSERT_NE(nullptr, ax_with_before);
   EXPECT_TRUE(ax_with_before->IsIncludedInTree());
+}
+
+// The :active-option of a filterable select is exposed as the active
+// descendant of the filtering input. No option matches :active-option until
+// the user presses ArrowUp or ArrowDown.
+// See https://github.com/openui/open-ui/issues/1547
+TEST_F(AccessibilityTest, FilterableSelectActiveDescendant) {
+  ScopedFilterableSelectForTest filterable_select_enabled(true);
+  SetBodyInnerHTML(R"HTML(
+    <input id="input" filter="select">
+    <select id="select" size="4">
+      <option id="opt1">one</option>
+      <option id="opt2">two</option>
+    </select>
+  )HTML");
+
+  AXObjectCacheImpl& cache = GetAXObjectCache();
+  cache.UpdateAXForAllDocuments();
+
+  auto* input = To<HTMLInputElement>(GetElementById("input"));
+  auto* select = To<HTMLSelectElement>(GetElementById("select"));
+  auto* opt1 = To<HTMLOptionElement>(GetElementById("opt1"));
+  auto* opt2 = To<HTMLOptionElement>(GetElementById("opt2"));
+  AXObject* ax_input = GetAXObjectByElementId("input");
+  AXObject* ax_opt1 = GetAXObjectByElementId("opt1");
+  AXObject* ax_opt2 = GetAXObjectByElementId("opt2");
+  ASSERT_NE(nullptr, ax_input);
+  ASSERT_NE(nullptr, ax_opt1);
+  ASSERT_NE(nullptr, ax_opt2);
+
+  auto serialized_active_descendant_id = [&]() -> std::optional<int32_t> {
+    ScopedFreezeAXCache freeze(cache);
+    ui::AXNodeData node_data;
+    ax_input->Serialize(&node_data, ui::kAXModeComplete);
+    if (!node_data.HasIntAttribute(
+            ax::mojom::blink::IntAttribute::kActivedescendantId)) {
+      return std::nullopt;
+    }
+    return node_data.GetIntAttribute(
+        ax::mojom::blink::IntAttribute::kActivedescendantId);
+  };
+
+  // 1. Focusing the input doesn't make any option match :active-option or
+  // become the active descendant.
+  input->Focus();
+  cache.UpdateAXForAllDocuments();
+  EXPECT_EQ(nullptr, select->ActiveOption());
+  EXPECT_EQ(nullptr, ax_input->ActiveDescendant());
+  EXPECT_FALSE(serialized_active_descendant_id().has_value());
+
+  // 2. Pressing ArrowDown makes the first option active, without skipping it.
+  select->MoveActiveOptionForwards();
+  cache.UpdateAXForAllDocuments();
+  EXPECT_EQ(opt1, select->ActiveOption());
+  EXPECT_EQ(ax_opt1, ax_input->ActiveDescendant());
+  EXPECT_EQ(ax_opt1->AXObjectID(), serialized_active_descendant_id());
+
+  // 3. Pressing ArrowDown again moves to opt2.
+  select->MoveActiveOptionForwards();
+  cache.UpdateAXForAllDocuments();
+  EXPECT_EQ(opt2, select->ActiveOption());
+  EXPECT_EQ(ax_opt2, ax_input->ActiveDescendant());
+  EXPECT_EQ(ax_opt2->AXObjectID(), serialized_active_descendant_id());
+
+  // 4. Pressing ArrowUp moves back to opt1.
+  select->MoveActiveOptionBackwards();
+  cache.UpdateAXForAllDocuments();
+  EXPECT_EQ(opt1, select->ActiveOption());
+  EXPECT_EQ(ax_opt1, ax_input->ActiveDescendant());
+  EXPECT_EQ(ax_opt1->AXObjectID(), serialized_active_descendant_id());
+
+  // 5. Blurring the input clears :active-option and active descendant.
+  input->blur();
+  cache.UpdateAXForAllDocuments();
+  EXPECT_EQ(nullptr, select->ActiveOption());
+  EXPECT_EQ(nullptr, ax_input->ActiveDescendant());
+  EXPECT_FALSE(serialized_active_descendant_id().has_value());
+
+  // 6. Re-focusing and pressing ArrowUp makes the first option active.
+  input->Focus();
+  cache.UpdateAXForAllDocuments();
+  EXPECT_EQ(nullptr, select->ActiveOption());
+  EXPECT_EQ(nullptr, ax_input->ActiveDescendant());
+  select->MoveActiveOptionBackwards();
+  cache.UpdateAXForAllDocuments();
+  EXPECT_EQ(opt1, select->ActiveOption());
+  EXPECT_EQ(ax_opt1, ax_input->ActiveDescendant());
+
+  // 7. Removing the active option clears active descendant.
+  opt1->remove();
+  cache.UpdateAXForAllDocuments();
+  EXPECT_EQ(nullptr, select->ActiveOption());
+  EXPECT_EQ(nullptr, ax_input->ActiveDescendant());
+}
+
+// Interacting with the text of the filtering input, e.g. typing or moving the
+// caret, should clear :active-option and active descendant so that AT returns
+// to the text field. See https://github.com/openui/open-ui/issues/1547
+TEST_F(AccessibilityTest, FilterableSelectActiveOptionClearedByTextInput) {
+  ScopedFilterableSelectForTest filterable_select_enabled(true);
+  SetBodyInnerHTML(R"HTML(
+    <input id="input" filter="select">
+    <select id="select" size="4">
+      <option id="opt1">one</option>
+      <option id="opt2">two</option>
+      <option id="opt3">three</option>
+    </select>
+  )HTML");
+
+  AXObjectCacheImpl& cache = GetAXObjectCache();
+  cache.UpdateAXForAllDocuments();
+
+  auto* input = To<HTMLInputElement>(GetElementById("input"));
+  auto* select = To<HTMLSelectElement>(GetElementById("select"));
+  auto* opt1 = To<HTMLOptionElement>(GetElementById("opt1"));
+  auto* opt2 = To<HTMLOptionElement>(GetElementById("opt2"));
+  AXObject* ax_input = GetAXObjectByElementId("input");
+  AXObject* ax_opt1 = GetAXObjectByElementId("opt1");
+  AXObject* ax_opt2 = GetAXObjectByElementId("opt2");
+  ASSERT_NE(nullptr, ax_input);
+  ASSERT_NE(nullptr, ax_opt1);
+  ASSERT_NE(nullptr, ax_opt2);
+
+  auto press_key = [&](const AtomicString& key) {
+    KeyboardEventInit* init = KeyboardEventInit::Create();
+    init->setKey(key);
+    auto* event =
+        MakeGarbageCollected<KeyboardEvent>(event_type_names::kKeydown, init);
+    input->DispatchEvent(*event);
+    cache.UpdateAXForAllDocuments();
+  };
+  auto expect_cleared = [&]() {
+    EXPECT_EQ(nullptr, select->ActiveOption());
+    EXPECT_EQ(nullptr, ax_input->ActiveDescendant());
+  };
+
+  input->Focus();
+  cache.UpdateAXForAllDocuments();
+  expect_cleared();
+
+  // ArrowDown twice makes opt2 the active option and active descendant.
+  press_key(keywords::kArrowDown);
+  press_key(keywords::kArrowDown);
+  EXPECT_EQ(opt2, select->ActiveOption());
+  EXPECT_EQ(ax_opt2, ax_input->ActiveDescendant());
+
+  // Typing clears them. "o" matches both opt1 and opt2.
+  GetDocument().execCommand("insertText", false, "o", ASSERT_NO_EXCEPTION);
+  cache.UpdateAXForAllDocuments();
+  expect_cleared();
+
+  // ArrowUp after typing starts again from the first option.
+  press_key(keywords::kArrowUp);
+  EXPECT_EQ(opt1, select->ActiveOption());
+  EXPECT_EQ(ax_opt1, ax_input->ActiveDescendant());
+
+  // Caret movement keys clear them.
+  for (const AtomicString& key :
+       {keywords::kArrowLeft, keywords::kArrowRight, keywords::kHome,
+        keywords::kEnd}) {
+    SCOPED_TRACE(key);
+    press_key(keywords::kArrowDown);
+    EXPECT_NE(nullptr, ax_input->ActiveDescendant());
+    press_key(key);
+    expect_cleared();
+  }
+
+  // Deleting text clears them.
+  press_key(keywords::kArrowDown);
+  EXPECT_NE(nullptr, ax_input->ActiveDescendant());
+  GetDocument().execCommand("delete", false, "", ASSERT_NO_EXCEPTION);
+  cache.UpdateAXForAllDocuments();
+  expect_cleared();
+
+  // Backspace and Delete clear them even when the text field is empty and
+  // there is nothing to delete.
+  ASSERT_TRUE(input->Value().empty());
+  for (const AtomicString& key :
+       {AtomicString("Backspace"), AtomicString("Delete")}) {
+    SCOPED_TRACE(key);
+    press_key(keywords::kArrowDown);
+    EXPECT_NE(nullptr, ax_input->ActiveDescendant());
+    press_key(key);
+    expect_cleared();
+  }
 }
 
 TEST_F(AccessibilityTest, TextLocalBoundingBoxAndLineBreakingAndDOMNodeIds) {
