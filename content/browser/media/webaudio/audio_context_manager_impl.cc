@@ -18,6 +18,12 @@ namespace content {
 
 namespace {
 
+// Maximum number of AudioContexts tracked per connection. Today each
+// AudioContext binds its own pipe (1 context per pipe), so this cap matches
+// the range of the "WebAudio.AudioContext.ConcurrentAudioContexts" histogram
+// to keep bookkeeping bounded without constraining future per-frame reuse.
+constexpr size_t kMaxTrackedAudioContexts = 100;
+
 // Returns the time in milleseconds following these rules:
 //  - if the time is below 10 seconds, return the raw value;
 //  - otherwise, return the value rounded to the closes second.
@@ -65,7 +71,7 @@ AudioContextManagerImpl::~AudioContextManagerImpl() {
   pending_audible_durations_.clear();
   UMA_HISTOGRAM_EXACT_LINEAR("WebAudio.AudioContext.ConcurrentAudioContexts",
                              max_concurrent_audio_contexts_,
-                             /*exclusive_max=*/101);
+                             kMaxTrackedAudioContexts + 1);
 }
 
 void AudioContextManagerImpl::AudioContextAudiblePlaybackStarted(
@@ -141,6 +147,10 @@ void AudioContextManagerImpl::RecordAudibleTime(base::TimeDelta audible_time) {
 }
 
 void AudioContextManagerImpl::AudioContextCreated(uint32_t audio_context_id) {
+  if (concurrent_audio_context_ids_.size() >= kMaxTrackedAudioContexts) {
+    return;
+  }
+
   concurrent_audio_context_ids_.insert(audio_context_id);
   max_concurrent_audio_contexts_ = std::max(
       max_concurrent_audio_contexts_, concurrent_audio_context_ids_.size());

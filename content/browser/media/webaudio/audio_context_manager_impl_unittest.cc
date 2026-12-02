@@ -188,6 +188,29 @@ TEST_F(AudioContextManagerImplTest, NoContextsCreated) {
       /*expected_bucket_count=*/1);
 }
 
+TEST_F(AudioContextManagerImplTest, IgnoresContextsBeyondLimit) {
+  base::HistogramTester histogram_tester;
+  constexpr size_t kMaxContexts = 100;
+
+  // Create and start one context more than the limit.
+  for (uint32_t id = 0; id <= kMaxContexts; ++id) {
+    audio_context_manager()->AudioContextCreated(id);
+    audio_context_manager()->AudioContextAudiblePlaybackStarted(id);
+  }
+  clock().Advance(base::Seconds(1));
+
+  // Destruction flushes pending audible durations to UKM and records the
+  // histogram. Both must reflect only the tracked contexts.
+  audio_context_manager_ = nullptr;
+  DeleteContents();
+
+  EXPECT_EQ(kMaxContexts,
+            test_ukm_recorder().GetEntriesByName(UkmEntry::kEntryName).size());
+  histogram_tester.ExpectUniqueSample(
+      "WebAudio.AudioContext.ConcurrentAudioContexts", kMaxContexts,
+      /*expected_bucket_count=*/1);
+}
+
 TEST_F(AudioContextManagerImplTest,
        AudioContextAudiblePlaybackStoppedWithoutStartedDoesNotCrash) {
   // Calling stopped for an unstarted context ID should not crash.
