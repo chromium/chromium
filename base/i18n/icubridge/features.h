@@ -10,7 +10,7 @@
 
 namespace base::i18n {
 
-// Feature to enable using ICU4X normalizer. It is turned off by default.
+// Feature to enable using ICU4X normalizer. It is turned on by default.
 BASE_I18N_EXPORT BASE_DECLARE_FEATURE(kUseIcu4xNormalizer);
 
 }  // namespace base::i18n

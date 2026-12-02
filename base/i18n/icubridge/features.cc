@@ -6,6 +6,6 @@
 
 namespace base::i18n {
 
-BASE_FEATURE(kUseIcu4xNormalizer, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kUseIcu4xNormalizer, base::FEATURE_ENABLED_BY_DEFAULT);
 
 }  // namespace base::i18n
