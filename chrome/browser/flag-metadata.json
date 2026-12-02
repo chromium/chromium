@@ -875,11 +875,6 @@
     "expiry_milestone": 145
   },
   {
-    "name": "arc-enable-attestation",
-    "owners": [ "batoon@google.com", "vraheja@google.com" ],
-    "expiry_milestone": 145
-  },
-  {
     "name": "arc-enable-virtio-blk-for-data",
     "owners": [ "niwa@chromium.org" ],
     "expiry_milestone": 140

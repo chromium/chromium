@@ -592,14 +592,6 @@ bool ShouldUseArcKeyMint() {
              ash::switches::kArcBlockKeyMint);
 }
 
-bool ShouldUseArcAttestation() {
-  // Attesation depends on keymint.
-  return ShouldUseArcKeyMint() &&
-         (base::FeatureList::IsEnabled(kEnableArcAttestation) ||
-          base::CommandLine::ForCurrentProcess()->HasSwitch(
-              ash::switches::kArcEnableAttestation));
-}
-
 int GetDaysUntilArcVmDataMigrationDeadline(PrefService* prefs) {
   if (GetArcVmDataMigrationStatus(prefs) ==
       ArcVmDataMigrationStatus::kStarted) {

@@ -89,11 +89,6 @@ BASE_FEATURE_PARAM(int,
                    "history_threshold",
                    3);
 
-// Controls whether attestation will be used on ARCVM.
-BASE_FEATURE(kEnableArcAttestation,
-             "ArcAttestation",
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
 // Controls whether to enable support for s2idle in ARCVM.
 BASE_FEATURE(kEnableArcS2Idle, "ArcS2Idle", base::FEATURE_DISABLED_BY_DEFAULT);
 

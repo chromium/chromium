@@ -2462,13 +2462,11 @@ TEST_F(ArcVmClientAdapterTest, StartMiniArc_EnableArcAttestation_Default) {
   EXPECT_FALSE(request.mini_instance_request().enable_arc_attestation());
 }
 
-TEST_F(ArcVmClientAdapterTest, StartMiniArc_EnableArcAttestation_Enabled) {
+TEST_F(ArcVmClientAdapterTest, StartMiniArc_EnableArcAttestation_EnabledOnT) {
   base::test::ScopedChromeOSVersionInfo version(
       base::StringPrintf("CHROMEOS_ARC_ANDROID_SDK_VERSION=%d",
                          arc::kArcVersionT),
       base::Time::Now());
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatureStates({{arc::kEnableArcAttestation, true}});
   StartMiniArc();
 
   EXPECT_GE(GetTestConciergeClient()->start_arc_vm_call_count(), 1);
@@ -2482,8 +2480,6 @@ TEST_F(ArcVmClientAdapterTest, StartMiniArc_EnableArcAttestation_DisabledOnR) {
       base::StringPrintf("CHROMEOS_ARC_ANDROID_SDK_VERSION=%d",
                          arc::kArcVersionR),
       base::Time::Now());
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatureStates({{arc::kEnableArcAttestation, true}});
   StartMiniArc();
 
   EXPECT_GE(GetTestConciergeClient()->start_arc_vm_call_count(), 1);
@@ -2492,18 +2488,20 @@ TEST_F(ArcVmClientAdapterTest, StartMiniArc_EnableArcAttestation_DisabledOnR) {
   EXPECT_FALSE(request.mini_instance_request().enable_arc_attestation());
 }
 
-TEST_F(ArcVmClientAdapterTest, StartMiniArc_EnableArcAttestation_DisabledOnT) {
+TEST_F(ArcVmClientAdapterTest,
+       StartMiniArc_EnableArcAttestation_DisabledWhenKeyMintBlockedOnT) {
   base::test::ScopedChromeOSVersionInfo version(
       base::StringPrintf("CHROMEOS_ARC_ANDROID_SDK_VERSION=%d",
                          arc::kArcVersionT),
       base::Time::Now());
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatureStates({{arc::kEnableArcAttestation, false}});
+  base::CommandLine::ForCurrentProcess()->InitFromArgv(
+      {"", "--arc-block-keymint"});
   StartMiniArc();
 
   EXPECT_GE(GetTestConciergeClient()->start_arc_vm_call_count(), 1);
   EXPECT_FALSE(is_system_shutdown().has_value());
   const auto& request = GetTestConciergeClient()->start_arc_vm_request();
+  EXPECT_FALSE(request.mini_instance_request().arc_switch_to_keymint());
   EXPECT_FALSE(request.mini_instance_request().enable_arc_attestation());
 }
 

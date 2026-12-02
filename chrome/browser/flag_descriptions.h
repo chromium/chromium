@@ -7360,10 +7360,6 @@ inline constexpr char kAlwaysEnableHdcpDefault[] = "Default";
 inline constexpr char kAlwaysEnableHdcpType0[] = "Type 0";
 inline constexpr char kAlwaysEnableHdcpType1[] = "Type 1";
 
-inline constexpr char kArcEnableAttestationName[] = "Enable ARC attestation";
-inline constexpr char kArcEnableAttestationDescription[] =
-    "Allow key and ID attestation to run for keymint";
-
 inline constexpr char kArcExtendIntentAnrTimeoutName[] =
     "Extend broadcast of intent ANR timeout time";
 inline constexpr char kArcExtendIntentAnrTimeoutDescription[] =

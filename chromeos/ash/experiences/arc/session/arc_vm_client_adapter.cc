@@ -437,9 +437,10 @@ vm_tools::concierge::StartArcVmRequest CreateStartArcVmRequest(
   mini_instance_request->set_enable_privacy_hub_for_chrome(
       base::FeatureList::IsEnabled(ash::features::kCrosPrivacyHub));
   if (GetArcAndroidSdkVersionAsInt() == kArcVersionT) {
-    mini_instance_request->set_arc_switch_to_keymint(ShouldUseArcKeyMint());
-    mini_instance_request->set_enable_arc_attestation(
-        ShouldUseArcAttestation());
+    const bool use_keymint = ShouldUseArcKeyMint();
+    mini_instance_request->set_arc_switch_to_keymint(use_keymint);
+    // Attestation depends on KeyMint.
+    mini_instance_request->set_enable_arc_attestation(use_keymint);
   }
 
   request.set_enable_virtio_blk_data(start_params.use_virtio_blk_data);

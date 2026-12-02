@@ -275,12 +275,6 @@ bool ShouldUseVirtioBlkData(PrefService* prefs);
 // `ScopedChromeOSVersionInfo` to set ARC version in unit test, if needed.
 bool ShouldUseArcKeyMint();
 
-// Returns true if ARC should use key and ID attestation. It is based on the
-// lsb-release value. If missing lsb-release value (e.g. in unit tests), it
-// returns false. Use `ScopedChromeOSVersionInfo` to set ARC version in unit
-// test, if needed.
-bool ShouldUseArcAttestation();
-
 // Returns ARCVM /data migration should be done within how many days. When the
 // migration has not started, the value is calculated from the time when the
 // ARCVM /data migration notification is shown for the first time. When the

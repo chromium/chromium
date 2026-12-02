@@ -28,7 +28,6 @@ BASE_DECLARE_FEATURE_PARAM(bool, kEnableDataBlockIoScheduler);
 BASE_DECLARE_FEATURE(kDeferArcActivationUntilUserSessionStartUpTaskCompletion);
 BASE_DECLARE_FEATURE_PARAM(int, kDeferArcActivationHistoryWindow);
 BASE_DECLARE_FEATURE_PARAM(int, kDeferArcActivationHistoryThreshold);
-BASE_DECLARE_FEATURE(kEnableArcAttestation);
 BASE_DECLARE_FEATURE(kEnableArcS2Idle);
 BASE_DECLARE_FEATURE(kEnableArcVmDataMigration);
 BASE_DECLARE_FEATURE(kEnableFriendlierErrorDialog);
