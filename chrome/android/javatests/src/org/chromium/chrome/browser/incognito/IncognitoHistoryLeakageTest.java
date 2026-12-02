@@ -90,8 +90,9 @@ public class IncognitoHistoryLeakageTest {
     }
 
     /**
-     * Returns browsing history for the profile related to |tab|. If |tab| is null, the regular
-     * profile is used.
+     * Returns browsing history for the regular (original) profile associated with {@code tab} (or
+     * the last used regular profile if {@code tab} is null), used to verify Incognito visits do not
+     * leak into regular history.
      */
     private static List<HistoryItem> getBrowsingHistory(Tab tab) throws TimeoutException {
         final TestBrowsingHistoryObserver historyObserver = new TestBrowsingHistoryObserver();
@@ -101,7 +102,7 @@ public class IncognitoHistoryLeakageTest {
                             Profile profile =
                                     (tab == null)
                                             ? ProfileManager.getLastUsedRegularProfile()
-                                            : tab.getProfile();
+                                            : tab.getProfile().getOriginalProfile();
                             BrowsingHistoryBridge service = new BrowsingHistoryBridge(profile);
                             service.setObserver(historyObserver);
                             String historyQueryFilter = "";

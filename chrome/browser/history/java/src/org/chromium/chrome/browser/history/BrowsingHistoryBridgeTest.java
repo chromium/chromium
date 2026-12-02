@@ -13,6 +13,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -56,6 +57,7 @@ public class BrowsingHistoryBridgeTest {
     @Mock BrowsingHistoryBridge.Natives mNativeMocks;
 
     @Mock private Profile mProfile;
+    @Mock private Profile mOtrProfile;
     @Mock private Tab mTab;
     @Mock private Callback<Integer> mOpenConversationCallback;
 
@@ -495,5 +497,14 @@ public class BrowsingHistoryBridgeTest {
         bridge.destroy();
 
         verify(nativePtr).destroy();
+    }
+
+    @Test
+    public void testConstructor_offTheRecordProfile_asserts() {
+        clearInvocations(mNativeMocks);
+        when(mOtrProfile.isOffTheRecord()).thenReturn(true);
+
+        assertThrows(AssertionError.class, () -> new BrowsingHistoryBridge(mOtrProfile));
+        verify(mNativeMocks, never()).init(any(), any());
     }
 }

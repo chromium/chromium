@@ -9,6 +9,7 @@
 #include "base/android/callback_android.h"
 #include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
+#include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/cancelable_task_tracker.h"
@@ -125,6 +126,8 @@ const int kMaxQueryCount = 150;
 BrowsingHistoryBridge::BrowsingHistoryBridge(JNIEnv* env,
                                              const JavaRef<jobject>& obj,
                                              Profile* profile) {
+  CHECK(profile);
+  CHECK(!profile->IsOffTheRecord());
   profile_ = profile;
 
   history::HistoryService* local_history = HistoryServiceFactory::GetForProfile(

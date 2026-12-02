@@ -46,6 +46,7 @@ public class BrowsingHistoryBridge implements HistoryProvider {
     private boolean mHasPendingRemoveRequest;
 
     public BrowsingHistoryBridge(Profile profile) {
+        assert !profile.isOffTheRecord();
         mNativeHistoryBridge = BrowsingHistoryBridgeJni.get().init(this, profile);
     }
 
