@@ -80,6 +80,7 @@ class OmniboxPopupFullPresenter : public OmniboxPopupPresenterBase,
 
   // Blurs the omnibox and closes the popup unless it holds a draft, i.e. user
   // text or keyword mode, through `OmniboxPopupViewFullWebUI::BlurOmnibox()`.
+  // Also keeps the popup open if `ShouldKeepPopupOpenForInactiveWindow()`.
   // Adds the widget's own steps: drops pending focus work and the permission
   // prompt state, and moves the browser window's focus as `FocusAfterBlur`
   // says.
@@ -213,7 +214,8 @@ class OmniboxPopupFullPresenter : public OmniboxPopupPresenterBase,
 #if BUILDFLAG(IS_MAC)
   // ImmersiveModeController::Observer:
   // Closes an unfocused kFull popup, keeping its draft, when the immersive
-  // toolbar hides. Refocusing the omnibox reopens it.
+  // toolbar hides, unless `ShouldKeepPopupOpenForInactiveWindow()`. Refocusing
+  // the omnibox reopens it.
   void OnImmersiveRevealEnded() override;
   void OnImmersiveModeControllerDestroyed() override;
 
@@ -249,6 +251,16 @@ class OmniboxPopupFullPresenter : public OmniboxPopupPresenterBase,
   // activation, also closes the popup, even if a draft would keep it open, and
   // even if the omnibox was already blurred. See `OnModalDialogShown()`.
   void BlurForWindowDeactivation();
+  // Returns whether blurring the omnibox, or the immersive toolbar hiding,
+  // leaves the popup open, unfocused, even without a draft. True on macOS while
+  // the browser window is fullscreen and activation is outside it, in another
+  // window or app. Ordering the popup's window out then makes AppKit make the
+  // browser window key again, which takes activation back from the window the
+  // user switched to. False while a widget that the browser window owns, such
+  // as a bubble, is active, and while a modal dialog is shown (see
+  // `OnModalDialogShown()`): both close the popup. Always false on other
+  // platforms.
+  bool ShouldKeepPopupOpenForInactiveWindow();
   // Gives the popup focus if the omnibox is still focused with the popup open.
   // Runs after the browser window or popup is activated while
   // `refocus_on_activation_` is set, and when the popup appears on screen.

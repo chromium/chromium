@@ -161,7 +161,9 @@ void OmniboxPopupLocationBarHost::OnViewBlurred(views::View* observed_view) {
   }
   views::Widget* widget = location_bar_view_->GetWidget();
   const bool is_window_active = widget && widget->IsActive();
-  OmniboxPopupViewFullWebUI::BlurOmnibox(*controller_, is_window_active, [] {});
+  OmniboxPopupViewFullWebUI::BlurOmnibox(*controller_, is_window_active,
+                                         /*should_keep_popup_open=*/false,
+                                         [] {});
   if (widget && !is_window_active) {
     // `FocusManager::StoreFocusedView()` stores `content_` after `Blur()`
     // returns. Replace it with `LocationBarView` (the Full WebUI focus proxy),
