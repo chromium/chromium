@@ -59,6 +59,7 @@
 <translation id="1183189057400844278">Google Hesabında parollardan hər zaman istifadə edə bilmək üçün kimliyinizi doğrulayın</translation>
 <translation id="1187810343066461819">Əlfəcin, tarixçə və s. datanı da bu avtomobildən silin</translation>
 <translation id="1191987227666124897">İmtina sorğusu</translation>
+<translation id="119220636935771414">Qeyri-aktiv tablar, digər cihazlardakı qruplar</translation>
 <translation id="1193729455103054076">Güclü paroldan istifadə edilsin?</translation>
 <translation id="11947597112837849">e-poçt ünvanı</translation>
 <translation id="1197267115302279827">Əlfəcinləri köçürün</translation>
@@ -115,6 +116,7 @@
 Chrome təcrübənizi təkmilləşdirmək məqsədilə datadan istifadə edən daha çox ayar üçün <ph name="BEGIN_LINK2" />Google Xidmətlərinə<ph name="END_LINK2" /> keçin.</translation>
 <translation id="1407069428457324124">Tünd tema</translation>
 <translation id="1407135791313364759">Hamısını açın</translation>
+<translation id="1408135466133328510">Defolt miqyas, altyazılar</translation>
 <translation id="1409879593029778104"><ph name="FILE_NAME" /> fayl yüklənilmədi, çünki artıq mövcuddur.</translation>
 <translation id="1413446866325418126">Datanı Google Hesabınızda yadda saxlayın</translation>
 <translation id="1414919006379339073">Cari pəncərəni bağlayın</translation>
@@ -177,6 +179,7 @@ Yalnız parol ifadəsini bilən şəxs şifrələnmiş datanı oxuya bilər. Goo
 <translation id="1672586136351118594">Göstərilməsin</translation>
 <translation id="1683774088349393383">\u0020və <ph name="MONTHS_ARCHIVED" /> ay sonra bağlandı</translation>
 <translation id="1689333818294560261">Ləqəb</translation>
+<translation id="1692712537475336402">Axtarış datası, təhlükəsizlik yoxlanışı</translation>
 <translation id="1696555181932908973"><ph name="SITE_ETLD_PLUS_ONE" /> saytında davam etmək üçün başqa yolları sınaya bilərsiniz.</translation>
 <translation id="1702543251015153180">Tünd tema ayarları dəyişdirilsin?</translation>
 <translation id="1702907158640575240">İdarə edilən brauzer</translation>
@@ -2083,6 +2086,7 @@ Bu ayarı dəyişmək üçün <ph name="BEGIN_LINK" />hesabda Chrome datasını 
 <translation id="8863714995118816041"><ph name="SITE_NAME" /> üçün icazələr yenidən verildi</translation>
 <translation id="8864055848767439877"><ph name="TAB_NAME" /> <ph name="APP_NAME" /> ilə paylaşılır</translation>
 <translation id="8865415417596392024">Hesabdakı Chrome datası</translation>
+<translation id="8866771569205959287">Tərcih edilən dillər, tərcümələr</translation>
 <translation id="886968456388055613">Axtarış edən şəxsə görə filtrləyin</translation>
 <translation id="8872506776304248286">Tətbiqdə açın</translation>
 <translation id="8876112961028111440">Bütün cihazlarınızda əlfəcin, parol, Avtodoldurma məlumatlarınızı və daha çoxunu əldə etmək üçün daxil olun.</translation>
@@ -2157,6 +2161,7 @@ Bu ayarı dəyişmək üçün <ph name="BEGIN_LINK" />hesabda Chrome datasını 
 <translation id="9106148373857059373">Əlfəcin saxlama prosesi bağlanıb</translation>
 <translation id="9108808586816295166">Təhlükəsiz DNS hər zaman əlçatan olmaya bilər</translation>
 <translation id="9112483451228487295">Axtarış datasını sürətlə silin</translation>
+<translation id="9114157328827328761">Tema, əsas səhifə, alətlər paneli qısayolu</translation>
 <translation id="9124978074365039456">Kamera və fotoqalereyadan istifadə edərək gördüklərinizi alın, tərcümə edin və müəyyənləşdirin</translation>
 <translation id="9130135798965366513">Davam etmək üçün <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> <ph name="FIELDS_STRING" /> kimi məlumatlarınızı bu sayt ilə paylaşacaq. Bu saytın <ph name="BEGIN_LINK1" />məxfilik siyasəti<ph name="END_LINK1" /> və <ph name="BEGIN_LINK2" />xidmət şərtlərinə<ph name="END_LINK2" /> baxın.</translation>
 <translation id="9133397713400217035">Oflayn araşdırın</translation>

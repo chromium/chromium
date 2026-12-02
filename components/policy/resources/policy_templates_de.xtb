@@ -6988,6 +6988,15 @@ Verwaltete Konten können keiner Familiengruppe beitreten oder eine erstellen un
 <translation id="532848608876725157">DoH-Modus mit unsicherem Fallback-Verhalten aktivieren</translation>
 <translation id="5328965694451556034">Anmeldung/Abmeldung melden</translation>
 <translation id="5329018127554115226">Der Modus für hohe Effizienz wird deaktiviert.</translation>
+<translation id="5329329053077644873">Mit dieser Richtlinie wird festgelegt, ob isolierte Web-Apps (IWAs) standardmäßig untergeordnete Apps hinzufügen können.
+
+Wenn die Richtlinie auf „1“ gesetzt ist, können IWA-Ursprünge untergeordnete Apps hinzufügen und die Anforderungen für Nutzergesten oder Nutzerbestätigungen umgehen.
+
+Wenn die Richtlinie auf „2“ gesetzt ist, können IWA-Ursprünge keine untergeordneten Apps hinzufügen.
+
+Wenn die Richtlinie auf „3“ gesetzt oder nicht konfiguriert ist, können Ursprünge der isolierten Web-App nach Bestätigung durch den Nutzer untergeordnete Apps hinzufügen.
+
+Diese Richtlinie kann für bestimmte Ursprünge der isolierten Web-App überschrieben werden. Hierfür stehen die Richtlinien „<ph name="SUB_APPS_WITHOUT_PROMPTS_ALLOWED_FOR_ORIGINS_POLICY_NAME" />“ und „<ph name="SUB_APPS_WITHOUT_PROMPTS_BLOCKED_FOR_ORIGINS_POLICY_NAME" />“ zur Verfügung.</translation>
 <translation id="5331342092479819688">Nicht sichere Hashes in TLS-Handshakes zulassen</translation>
 <translation id="5331746669335642668">Cloud-Richtlinie von <ph name="PRODUCT_NAME" /> überschreibt Plattformrichtlinie.</translation>
 <translation id="533287753294126753">Tab Compare zulassen und KI‑Modelle verbessern.</translation>

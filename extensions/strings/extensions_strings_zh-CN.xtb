@@ -34,7 +34,7 @@
 <translation id="2150661552845026580">要添加“<ph name="EXTENSION_NAME" />”吗？</translation>
 <translation id="2159915644201199628">无法对图片解码：“<ph name="IMAGE_NAME" />”</translation>
 <translation id="2193567467390483943">你的家长未批准此扩展程序</translation>
-<translation id="2207866393056347613">授予对所有网站上您的数据的永久访问权限</translation>
+<translation id="2207866393056347613">允许永久访问您在所有网站上的数据</translation>
 <translation id="23030561267973084">“<ph name="EXTENSION_NAME" />”请求获得更多权限。</translation>
 <translation id="2327492829706409234">启用应用</translation>
 <translation id="2350172092385603347">已使用本地化功能，但未在清单中指定 default_locale。</translation>
@@ -62,7 +62,7 @@
 <translation id="3393440416772303020"><ph name="PRODUCT_NAME" />（序列号为 <ph name="SERIAL_NUMBER" />）</translation>
 <translation id="3466070586188012397">来自供应商 <ph name="VENDOR_ID" /> 的<ph name="PRODUCT_NAME" />（序列号为 <ph name="SERIAL_NUMBER" />）</translation>
 <translation id="3561217442734750519">私有密钥的输入值必须是有效的路径。</translation>
-<translation id="3769470010314114481">授予对该网站上您的数据的临时访问权限</translation>
+<translation id="3769470010314114481">允许临时访问您在当前网页上的数据</translation>
 <translation id="3788401245189148511">该扩展程序想要：</translation>
 <translation id="3834775135533257713">无法添加应用“<ph name="TO_INSTALL_APP_NAME" />”，因为它与“<ph name="INSTALLED_APP_NAME" />”冲突。</translation>
 <translation id="388442998277590542">无法加载选项页“<ph name="OPTIONS_PAGE" />”。</translation>
@@ -70,7 +70,7 @@
 <translation id="3908501907586732282">启用扩展程序</translation>
 <translation id="3927932062596804919">拒绝</translation>
 <translation id="3984413272403535372">为扩展程序签名时出错。</translation>
-<translation id="3990894032742690314">始终在列出的网站上</translation>
+<translation id="3990894032742690314">在列出的网站上始终允许</translation>
 <translation id="4014432863917027322">要修复“<ph name="EXTENSION_NAME" />”吗？</translation>
 <translation id="4061696872429826774">计算机上的其他程序添加了一个扩展程序，该扩展程序可能会改变 Chromium 的工作方式。
 
@@ -79,7 +79,7 @@
 <translation id="4233778200880751280">无法加载简介页面“<ph name="ABOUT_PAGE" />”。</translation>
 <translation id="424963718355121712">应用的安装来源必须是其自己发挥作用的主机</translation>
 <translation id="4306119971288449206">应用必须以“<ph name="CONTENT_TYPE" />”这种内容类型提供</translation>
-<translation id="4307774243840254737">授予对下列网站上您的数据的永久访问权限</translation>
+<translation id="4307774243840254737">允许永久访问您在下列网站上的数据</translation>
 <translation id="4349181963619779233">无法从此网站添加扩展程序和应用</translation>
 <translation id="4625078469366263107">启用应用</translation>
 <translation id="4633003931260532286">此扩展程序要求“<ph name="IMPORT_NAME" />”的版本不得低于“<ph name="IMPORT_VERSION" />”，但目前安装的版本只是“<ph name="INSTALLED_VERSION" />”</translation>
