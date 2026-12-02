@@ -56,24 +56,31 @@ void AwWebPerformanceMetricsObserver::OnTimingUpdate(
   // the page. It can be called multiple times over the course of the page load
   // and not just when lcp is updated. Hence we also compare the values to the
   // last lcp reported to determine whether lcp has been updated.
-  page_load_metrics::mojom::LargestContentfulPaintTimingPtr lcp_timing =
-      std::move(timing.paint_timing->largest_contentful_paint);
-  uint64_t lcp_image_size = lcp_timing->largest_image_paint_size;
+  const page_load_metrics::mojom::LargestContentfulPaintTiming& lcp_timing =
+      *timing.paint_timing->largest_contentful_paint;
+  uint64_t lcp_image_size = lcp_timing.largest_image_paint_size;
   std::optional<base::TimeDelta> lcp_image_duration =
-      lcp_timing->largest_image_paint;
-  uint64_t lcp_text_size = lcp_timing->largest_text_paint_size;
+      lcp_timing.largest_image_paint;
+  uint64_t lcp_text_size = lcp_timing.largest_text_paint_size;
   std::optional<base::TimeDelta> lcp_text_duration =
-      lcp_timing->largest_text_paint;
+      lcp_timing.largest_text_paint;
   std::optional<base::TimeDelta> new_lcp;
 
   if (lcp_image_size > lcp_largest_reported_size_ ||
       lcp_text_size > lcp_largest_reported_size_) {
+    // The sizes and times are supplied by the renderer and are not guaranteed
+    // to be consistent with each other, so ignore a size that has no time
+    // rather than crashing.
     if (lcp_image_size > lcp_text_size) {
-      CHECK(lcp_image_duration);
+      if (!lcp_image_duration) {
+        return;
+      }
       new_lcp = lcp_image_duration;
       lcp_largest_reported_size_ = lcp_image_size;
     } else {
-      CHECK(lcp_text_duration);
+      if (!lcp_text_duration) {
+        return;
+      }
       new_lcp = lcp_text_duration;
       lcp_largest_reported_size_ = lcp_text_size;
     }
