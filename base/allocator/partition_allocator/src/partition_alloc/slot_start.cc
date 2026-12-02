@@ -54,7 +54,7 @@ void SlotStart::Check(const PartitionRoot* root) const {
     }
 #endif
     const uint8_t memory_tag =
-        internal::ExtractTagFromPtr(internal::TagPtr(ToObject()));
+        tagging::ExtractTag(internal::TagPtr(ToObject()));
     if (ExtractTag() != memory_tag) [[unlikely]] {
       PA_DCHECK(internal::GetMemoryTaggingModeForCurrentThread() ==
                 TagViolationReportingMode::kDisabled);

@@ -10,6 +10,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <type_traits>
 
 #include "partition_alloc/build_config.h"
 #include "partition_alloc/buildflags.h"
@@ -25,9 +26,9 @@
 
 namespace partition_alloc {
 
-// Enum configures Arm's MTE extension to operate in different modes
+// Enum configures Arm's MTE extension to operate in different modes.
 enum class TagViolationReportingMode {
-  // Default settings
+  // Default settings.
   kUndefined,
   // MTE explicitly disabled.
   kDisabled,
@@ -38,13 +39,138 @@ enum class TagViolationReportingMode {
   kAsynchronous,
 };
 
+namespace tagging {
+
+inline constexpr size_t kMemTagGranuleSize = 16u;
+
+// Bitmask of tags allowed for random generation (`IRG`) in `prctl`
+// `PR_SET_TAGGED_ADDR_CTRL`. Bit `t` == 1 allows tag `t`. Tag 0 is reserved
+// for untagged pointers, leaving tags 1..15 (`0xfffe`).
+inline constexpr unsigned long kPrctlTagAllowList = 0xfffeUL;
+
+// Strongly typed exclusion mask for `IRG` / `ChooseRandomTag()` /
+// `AssignRandomTagToMemoryRange()`, where a set bit `1 << tag` *excludes* `tag`
+// from selection. Kept distinct from raw integers so it cannot be confused with
+// `kPrctlTagAllowList` (which has the opposite polarity).
+//
+// Standard-layout aggregate (no user-declared constructors, public member) so
+// MSVC x64 returns it in `%rax` without hidden `sret` stack indirection.
+struct TagExclusionMask {
+  uint16_t mask_ = 0;
+
+  // Named `Empty()` rather than `None()` because `<X11/X.h>` `#define`s `None`.
+  [[nodiscard]] PA_ALWAYS_INLINE static constexpr TagExclusionMask Empty() {
+    return TagExclusionMask{0};
+  }
+  [[nodiscard]] PA_ALWAYS_INLINE static constexpr TagExclusionMask Excluding(
+      uint8_t tag) {
+    PA_DCHECK((tag & ~kMteTagValueMask) == 0);
+    return TagExclusionMask{static_cast<uint16_t>(uint16_t{1} << tag)};
+  }
+  [[nodiscard]] PA_ALWAYS_INLINE static constexpr TagExclusionMask FromBitmask(
+      uint16_t mask) {
+    return TagExclusionMask{mask};
+  }
+
+  [[nodiscard]] PA_ALWAYS_INLINE constexpr uint16_t value() const {
+    return mask_;
+  }
+  [[nodiscard]] PA_ALWAYS_INLINE constexpr bool Excludes(uint8_t tag) const {
+    PA_DCHECK((tag & ~kMteTagValueMask) == 0);
+    return (mask_ & (uint16_t{1} << tag)) != 0;
+  }
+
+  [[nodiscard]] PA_ALWAYS_INLINE constexpr TagExclusionMask operator|(
+      TagExclusionMask other) const {
+    return TagExclusionMask{static_cast<uint16_t>(mask_ | other.mask_)};
+  }
+  PA_ALWAYS_INLINE constexpr bool operator==(TagExclusionMask other) const {
+    return mask_ == other.mask_;
+  }
+};
+
+static_assert(std::is_trivially_copyable_v<TagExclusionMask>);
+static_assert(std::is_standard_layout_v<TagExclusionMask>);
+static_assert(std::is_aggregate_v<TagExclusionMask>);
+
+namespace internal {
+
+#if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
+PA_COMPONENT_EXPORT(PARTITION_ALLOC)
+uint8_t ChooseRandomTagInternal(uint64_t mask);
+PA_COMPONENT_EXPORT(PARTITION_ALLOC)
+void* AssignTagToMemoryRangeInternal(uintptr_t addr, size_t size, uint8_t tag);
+PA_COMPONENT_EXPORT(PARTITION_ALLOC)
+void* AssignRandomTagToMemoryRangeInternal(uintptr_t addr,
+                                           size_t size,
+                                           uint64_t mask);
+#endif  // PA_BUILDFLAG(HAS_MEMORY_TAGGING)
+
+[[nodiscard]] PA_ALWAYS_INLINE constexpr bool CheckTagRegionParameters(
+    uintptr_t addr,
+    size_t sz) {
+  return (addr % kMemTagGranuleSize == 0) && (sz % kMemTagGranuleSize == 0) &&
+         sz > 0;
+}
+
+}  // namespace internal
+
+// Selects a random non-zero 4-bit MTE tag excluding any tags in `exclusion`
+// (and tag 0, which is reserved for untagged memory) via hardware `IRG` without
+// writing to MTE tag RAM. Returns 0 when MTE is unavailable.
+[[nodiscard]] PA_ALWAYS_INLINE uint8_t
+ChooseRandomTag(TagExclusionMask exclusion = TagExclusionMask::Empty()) {
+#if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
+  return internal::ChooseRandomTagInternal(exclusion.value());
+#else
+  return 0;
+#endif
+}
+
+// Writes `tag` into MTE tag RAM for every 16-byte granule in `[addr, addr +
+// size)` (`STG` on MTE hardware) and returns a pointer carrying `tag` (or
+// untagged when MTE is unavailable).
+[[nodiscard]] PA_ALWAYS_INLINE void* AssignTagToMemoryRange(UntaggedAddr addr,
+                                                            size_t size,
+                                                            uint8_t tag) {
+#if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
+  return internal::AssignTagToMemoryRangeInternal(addr.value(), size, tag);
+#else
+#if PA_BUILDFLAG(PA_ARCH_CPU_64_BITS)
+  PA_DCHECK(internal::CheckTagRegionParameters(addr.value(), size));
+#endif
+  PA_DCHECK((tag & ~kMteTagValueMask) == 0);
+  return addr.WithTag(tag);
+#endif  // PA_BUILDFLAG(HAS_MEMORY_TAGGING)
+}
+
+// Randomly selects a non-zero MTE tag (excluding tag 0 and any tags in
+// `exclusion`), writes it into MTE tag RAM for every 16-byte granule in
+// `[addr, addr + size)` (`IRG` + `STG`), and returns a pointer carrying the
+// newly assigned tag.
+[[nodiscard]] PA_ALWAYS_INLINE void* AssignRandomTagToMemoryRange(
+    UntaggedAddr addr,
+    size_t size,
+    TagExclusionMask exclusion = TagExclusionMask::Empty()) {
+#if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
+  return internal::AssignRandomTagToMemoryRangeInternal(addr.value(), size,
+                                                        exclusion.value());
+#else
+#if PA_BUILDFLAG(PA_ARCH_CPU_64_BITS)
+  PA_DCHECK(internal::CheckTagRegionParameters(addr.value(), size));
+#endif
+  return reinterpret_cast<void*>(addr.value());
+#endif  // PA_BUILDFLAG(HAS_MEMORY_TAGGING)
+}
+}  // namespace tagging
+
 // Changes the memory tagging mode for the calling thread.
 PA_COMPONENT_EXPORT(PARTITION_ALLOC)
 void ChangeMemoryTaggingModeForCurrentThread(TagViolationReportingMode);
 
 namespace internal {
 
-inline constexpr uint64_t kMemTagGranuleSize = 16u;
+using tagging::kMemTagGranuleSize;
 
 #if PA_BUILDFLAG(IS_ANDROID)
 // Changes the memory tagging mode for all threads in the current process.
@@ -64,60 +190,8 @@ TagViolationReportingMode GetMemoryTaggingModeForCurrentThread();
 // resolved by the dynamic linker to MTE-capable versions on the right hardware.
 #if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
 PA_COMPONENT_EXPORT(PARTITION_ALLOC)
-void* TagMemoryRangeIncrementInternal(void* ptr, size_t size);
-PA_COMPONENT_EXPORT(PARTITION_ALLOC)
-void* TagMemoryRangeRandomlyInternal(void* ptr, size_t size, uint64_t mask);
-PA_COMPONENT_EXPORT(PARTITION_ALLOC)
 void* RemaskPointerInternal(void* ptr);
 #endif  // PA_BUILDFLAG(HAS_MEMORY_TAGGING)
-
-PA_ALWAYS_INLINE bool CheckTagRegionParameters(const void* ptr, size_t sz) {
-  // Check that ptr and size are correct for MTE.
-  uintptr_t ptr_as_uint = reinterpret_cast<uintptr_t>(ptr);
-  return (ptr_as_uint % kMemTagGranuleSize == 0) &&
-         (sz % kMemTagGranuleSize == 0) && sz;
-}
-
-// Increments the tag of the memory range ptr. Useful for provable revocations
-// (e.g. free). Returns the pointer with the new tag. Ensures that the entire
-// range is set to the same tag.
-PA_ALWAYS_INLINE void* TagMemoryRangeIncrement(void* ptr, size_t size) {
-#if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
-  return TagMemoryRangeIncrementInternal(ptr, size);
-#else
-#if PA_BUILDFLAG(PA_ARCH_CPU_64_BITS)
-  PA_DCHECK(CheckTagRegionParameters(ptr, size));
-#endif
-  return ptr;
-#endif  // PA_BUILDFLAG(HAS_MEMORY_TAGGING)
-}
-
-PA_ALWAYS_INLINE void* TagMemoryRangeIncrement(uintptr_t address, size_t size) {
-  return TagMemoryRangeIncrement(reinterpret_cast<void*>(address), size);
-}
-
-// Randomly changes the tag of the ptr memory range. Useful for initial random
-// initialization. Returns the pointer with the new tag. Ensures that the entire
-// range is set to the same tag.
-PA_ALWAYS_INLINE void* TagMemoryRangeRandomly(void* ptr,
-                                              size_t size,
-                                              uint64_t mask = 0u) {
-#if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
-  return reinterpret_cast<void*>(
-      TagMemoryRangeRandomlyInternal(ptr, size, mask));
-#else
-#if PA_BUILDFLAG(PA_ARCH_CPU_64_BITS)
-  PA_DCHECK(CheckTagRegionParameters(ptr, size));
-#endif
-  return ptr;
-#endif  // PA_BUILDFLAG(HAS_MEMORY_TAGGING)
-}
-
-PA_ALWAYS_INLINE void* TagMemoryRangeRandomly(uintptr_t address,
-                                              size_t size,
-                                              uint64_t mask = 0u) {
-  return TagMemoryRangeRandomly(reinterpret_cast<void*>(address), size, mask);
-}
 
 // Gets a version of ptr that's safe to dereference.
 template <typename T>
@@ -134,13 +208,6 @@ PA_ALWAYS_INLINE T* TagPtr(T* ptr) {
 PA_ALWAYS_INLINE void* TagAddr(uintptr_t address) {
   return TagPtr(reinterpret_cast<void*>(address));
 }
-
-#if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
-template <typename T>
-inline uint8_t ExtractTagFromPtr(T* ptr) {
-  return (reinterpret_cast<uintptr_t>(ptr) >> kPtrTagShift) & 0xf;
-}
-#endif  // PA_BUILDFLAG(HAS_MEMORY_TAGGING)
 
 }  // namespace internal
 

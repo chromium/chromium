@@ -176,6 +176,17 @@ static_assert(__is_trivially_destructible(UntaggedAddr));
 static_assert(__is_standard_layout(UntaggedAddr));
 static_assert(__is_aggregate(UntaggedAddr));
 
+// Register-only tag extraction (no MTE tag RAM access).
+template <typename Spec = ActiveTagSpec>
+[[nodiscard]] PA_ALWAYS_INLINE constexpr uint8_t ExtractTag(uintptr_t address) {
+  return Spec::Extract(address);
+}
+
+template <typename Spec = ActiveTagSpec, typename T>
+[[nodiscard]] PA_ALWAYS_INLINE uint8_t ExtractTag(T* ptr) {
+  return Spec::Extract(reinterpret_cast<uintptr_t>(ptr));
+}
+
 // Total tag-stripping projection (accepts sentinels like `-1` without DCHECK).
 template <typename Spec = ActiveTagSpec>
 [[nodiscard]] PA_ALWAYS_INLINE constexpr BasicUntaggedAddr<Spec> StripTag(

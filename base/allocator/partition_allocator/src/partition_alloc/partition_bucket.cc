@@ -981,7 +981,8 @@ PartitionBucket::ProvisionMoreSlotsAndAllocOne(PartitionRoot* root,
   const bool use_tagging = root->ShouldTagSlotsOfSize(slot_size);
   if (use_tagging) [[unlikely]] {
     // Ensure the MTE-tag of the memory pointed by |return_slot| is unguessable.
-    TagMemoryRangeRandomly(return_slot, slot_size);
+    std::ignore = tagging::AssignRandomTagToMemoryRange(
+        tagging::UntaggedAddr::FromUntaggedValue(return_slot), slot_size);
   }
 #endif  // PA_BUILDFLAG(HAS_MEMORY_TAGGING)
   // Add all slots that fit within so far committed pages to the free list.
@@ -992,11 +993,12 @@ PartitionBucket::ProvisionMoreSlotsAndAllocOne(PartitionRoot* root,
   while (next_slot_end <= commit_end) {
     void* next_slot_ptr;
 #if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
-    if (use_tagging) [[likely]] {
+    if (use_tagging) [[unlikely]] {
       // Ensure the MTE-tag of the memory pointed by other provisioned slot is
       // unguessable. They will be returned to the app as is, and the MTE-tag
       // will only change upon calling Free().
-      next_slot_ptr = TagMemoryRangeRandomly(next_slot, slot_size);
+      next_slot_ptr = tagging::AssignRandomTagToMemoryRange(
+          tagging::UntaggedAddr::FromUntaggedValue(next_slot), slot_size);
     } else {
       // No MTE-tagging for larger slots, just cast.
       next_slot_ptr = reinterpret_cast<void*>(next_slot);
