@@ -10,7 +10,7 @@ import {ChooserType, ContentSetting, ContentSettingsTypes, JavascriptOptimizerSe
 import {loadTimeData, MetricsBrowserProxyImpl, PrefsBrowserProxy, PrefService, PrivacyElementInteractions, Router, routes} from 'chrome://settings/settings.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {TestBrowserProxy} from 'chrome://webui-test/test_browser_proxy.js';
-import {isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
+import {eventToPromise, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {TestMetricsBrowserProxy} from './test_metrics_browser_proxy.js';
 import {TestPrefsBrowserProxy} from './test_prefs_browser_proxy.js';
@@ -534,13 +534,14 @@ suite('SiteDetails', function() {
 
     Router.getInstance().navigateTo(routes.SITE_SETTINGS);
 
+    const whenPopState = eventToPromise('popstate', window);
     testElement = createSiteDetails(invalidUrl);
     assertEquals(
         routes.SITE_SETTINGS_SITE_DETAILS.path,
         Router.getInstance().getCurrentRoute().path);
 
     const args = await browserProxy.whenCalled('isOriginValid');
-    await microtasksFinished();
+    await whenPopState;
     assertEquals(invalidUrl, args);
     assertEquals(
         routes.SITE_SETTINGS.path, Router.getInstance().getCurrentRoute().path);
@@ -571,13 +572,14 @@ suite('SiteDetails', function() {
         browserProxy.setIsOriginValid(false);
         Router.getInstance().navigateTo(routes.SITE_SETTINGS_ALL);
 
+        const whenPopState = eventToPromise('popstate', window);
         testElement = createSiteDetails(invalidUrl);
         assertEquals(
             routes.SITE_SETTINGS_SITE_DETAILS.path,
             Router.getInstance().getCurrentRoute().path);
 
         const args = await browserProxy.whenCalled('isOriginValid');
-        await microtasksFinished();
+        await whenPopState;
         assertEquals(invalidUrl, args);
         assertEquals(
             routes.SITE_SETTINGS_ALL.path,
