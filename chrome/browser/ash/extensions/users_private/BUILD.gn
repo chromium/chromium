@@ -14,6 +14,8 @@ static_library("users_private") {
     "users_private_delegate_factory.h",
   ]
 
+  public_deps = [ "//chrome/browser/extensions/api/settings_private" ]
+
   deps = [
     "//base",
     "//chrome/browser/ash/ownership",

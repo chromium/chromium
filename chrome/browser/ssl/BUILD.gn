@@ -80,7 +80,10 @@ source_set("ssl") {
       "generated_https_first_mode_pref.h",
       "ssl_client_auth_observer.h",
     ]
-    public_deps += [ "//ui/views" ]
+    public_deps += [
+      "//chrome/browser/extensions/api/settings_private:generated_pref",
+      "//ui/views",
+    ]
   }
 }
 
@@ -170,13 +173,14 @@ source_set("impl") {
     ]
     deps += [
       "//chrome/browser:certificate_viewer",
-      "//chrome/browser/extensions",
+      "//chrome/browser/extensions/api/settings_private:generated_pref",
       "//chrome/browser/ui:browser_commands",
       "//chrome/browser/ui:browser_tabstrip",
       "//chrome/browser/ui:browser_window_header",
       "//chrome/browser/ui/tabs:tab_strip",
       "//chrome/browser/ui/waap:window_creation",
       "//chrome/browser/ui/web_applications",
+      "//chrome/common/extensions/api",
     ]
   }
 
@@ -294,6 +298,10 @@ source_set("unit_tests") {
 
   if (!is_android) {
     sources += [ "generated_https_first_mode_pref_unittest.cc" ]
+    deps += [
+      "//chrome/browser/extensions",
+      "//chrome/browser/extensions:test_support",
+    ]
   }
 
   if (is_android) {

@@ -2,6 +2,7 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//chrome/common/features.gni")
 import("//components/guest_view/buildflags/buildflags.gni")
 import("//content/public/common/features.gni")
 import("//extensions/buildflags/buildflags.gni")
@@ -52,12 +53,11 @@ source_set("content_settings") {
 
     deps += [ "//components/content_settings/browser/ui" ]
 
-    if (enable_extensions) {
-      public_deps += [ "//chrome/browser/extensions" ]
-
-      # _perf* uses extensions and extensions uses pref.
-      allow_circular_includes_from = [ "//chrome/browser/extensions" ]
-    }
+    public_deps += [
+      "//chrome/browser/extensions/api/settings_private:generated_pref",
+      "//components/content_settings/core/browser:cookie_settings",
+      "//components/safe_browsing/core/common:safe_browsing_prefs",
+    ]
   }
 }
 
@@ -117,7 +117,10 @@ source_set("impl") {
       "generated_permission_prompting_behavior_pref.cc",
     ]
 
-    deps += [ "//chrome/browser/ui/tabs" ]
+    deps += [
+      "//chrome/browser/ui/tabs",
+      "//chrome/common/extensions/api",
+    ]
   }
 
   if (enable_guest_view) {
@@ -173,6 +176,14 @@ source_set("content_settings_factory_impl") {
     "//components/supervised_user/core/browser",
     "//ui/webui",
   ]
+
+  if (is_chromeos) {
+    deps += [ "//chrome/browser/chromeos/extensions/component_extension_content_settings" ]
+  }
+
+  if (enable_session_service) {
+    deps += [ "//chrome/browser/sessions" ]
+  }
 
   if (enable_extensions_core) {
     deps += [ "//extensions/browser" ]
@@ -369,7 +380,8 @@ source_set("unit_tests") {
     ]
 
     deps += [
-      "//chrome/browser/extensions",
+      "//chrome/browser/extensions:test_support",
+      "//chrome/browser/extensions/api/settings_private:generated_pref",
       "//chrome/browser/ui/tabs",
       "//chrome/common/extensions",
       "//chrome/common/extensions/api",

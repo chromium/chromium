@@ -37,6 +37,7 @@ source_set("on_device_translation") {
     "//chrome/browser/data_saver",
     "//components/component_updater",
     "//components/content_settings/core/browser",
+    "//components/crx_file",
     "//components/keyed_service/content",
     "//components/on_device_translation",
     "//components/on_device_translation:metrics",

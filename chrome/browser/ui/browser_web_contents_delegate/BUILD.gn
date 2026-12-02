@@ -22,6 +22,7 @@ if (!is_android) {
       "//chrome/browser/custom_handlers",
       "//chrome/browser/devtools",
       "//chrome/browser/headless",
+      "//chrome/browser/media/webrtc",
       "//chrome/browser/picture_in_picture",
       "//chrome/browser/preloading:prefs",
       "//chrome/browser/search",

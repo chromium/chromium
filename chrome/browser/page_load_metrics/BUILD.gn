@@ -182,6 +182,7 @@ source_set("impl") {
     deps += [
       "//chrome/browser/performance_manager/public/user_tuning",
       "//chrome/browser/ui/read_anything",
+      "//chrome/browser/ui/tabs:tab_strip",
       "//chrome/browser/ui/waap",
       "//chrome/browser/ui/waap:waap_utils",
       "//chrome/browser/ui/waap:window_metrics_manager",
@@ -195,7 +196,10 @@ source_set("impl") {
 
   if (is_chromeos) {
     sources += [ "observers/ash_session_restore_page_load_metrics_observer.cc" ]
-    deps += [ "//ash" ]
+    deps += [
+      "//ash",
+      "//chrome/browser/sessions",
+    ]
   }
 
   if (enable_extensions_core) {

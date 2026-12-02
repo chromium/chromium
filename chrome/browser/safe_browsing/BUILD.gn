@@ -151,6 +151,9 @@ static_library("safe_browsing") {
       "generated_security_settings_bundle_pref.cc",
       "settings/generated_safe_browsing_pref.cc",
     ]
+    public_deps +=
+        [ "//chrome/browser/extensions/api/settings_private:generated_pref" ]
+    deps += [ "//chrome/common/extensions/api" ]
   }
 
   if (is_chromeos) {
@@ -1103,6 +1106,7 @@ source_set("unit_tests") {
     }
 
     deps += [
+      "//chrome/browser/extensions:test_support",
       "//chrome/browser/sync",
       "//chrome/browser/ui/browser_window/test:test_support",
       "//chrome/browser/ui/tabs:test_support",

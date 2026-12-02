@@ -1,0 +1,174 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+import("//extensions/buildflags/buildflags.gni")
+
+source_set("generated_pref") {
+  public = [
+    "generated_pref.h",
+    "prefs_util_enums.h",
+  ]
+  public_deps = [
+    "//base",
+    "//components/content_settings/core/common",
+    "//components/prefs",
+  ]
+
+  if (enable_extensions) {
+    sources = [ "generated_pref.cc" ]
+    deps = [ "//chrome/common/extensions/api" ]
+  }
+}
+
+if (enable_extensions) {
+  # ChromeOS consumers such as ARC need PrefsUtil without depending on the
+  # implementation, which in turn depends on ChromeOS services.
+  source_set("settings_private") {
+    public = [
+      "generated_prefs.h",
+      "generated_prefs_factory.h",
+      "prefs_util.h",
+      "settings_private_api.h",
+      "settings_private_delegate.h",
+      "settings_private_delegate_factory.h",
+      "settings_private_event_router.h",
+      "settings_private_event_router_factory.h",
+    ]
+    public_deps = [
+      ":generated_pref",
+      "//base",
+      "//build:chromeos_buildflags",
+      "//chrome/browser/profiles:profile",
+      "//chrome/common/extensions/api",
+      "//components/keyed_service/core",
+      "//components/prefs",
+      "//extensions/browser",
+    ]
+
+    if (is_chromeos) {
+      public_deps += [ "//chromeos/ash/components/settings" ]
+    }
+  }
+
+  source_set("impl") {
+    sources = [
+      "generated_prefs.cc",
+      "generated_prefs_factory.cc",
+      "prefs_util.cc",
+      "settings_private_api.cc",
+      "settings_private_delegate.cc",
+      "settings_private_delegate_factory.cc",
+      "settings_private_event_router.cc",
+      "settings_private_event_router_factory.cc",
+    ]
+    public_deps = [ ":settings_private" ]
+
+    deps = [
+      "//build:branding_buildflags",
+      "//chrome/browser:browser_process",
+      "//chrome/browser:browser_process_platform_part",
+      "//chrome/browser/autofill:generated_find_and_fill_with_gemini_pref",
+      "//chrome/browser/content_settings",
+      "//chrome/browser/extensions:settings_api_helpers",
+      "//chrome/browser/glic",
+      "//chrome/browser/new_tab_page/prefs",
+      "//chrome/browser/password_manager:impl",
+      "//chrome/browser/prefs:util",
+      "//chrome/browser/safe_browsing",
+      "//chrome/browser/signin",
+      "//chrome/browser/ssl",
+      "//chrome/browser/ui/omnibox/omnibox_everywhere:prefs",
+      "//chrome/browser/ui/safety_hub",
+      "//chrome/browser/ui/tabs:tab_strip",
+      "//chrome/browser/ui/toolbar",
+      "//chrome/browser/ui/zoom",
+      "//chrome/common:constants",
+      "//components/autofill/core/common",
+      "//components/bookmarks/common",
+      "//components/browsing_data/core",
+      "//components/commerce/core:pref_names",
+      "//components/component_updater",
+      "//components/compose:buildflags",
+      "//components/content_settings/core/common",
+      "//components/content_settings/core/common:pref_names",
+      "//components/contextual_search:prefs",
+      "//components/contextual_tasks/public",
+      "//components/drive",
+      "//components/embedder_support",
+      "//components/language/core/browser",
+      "//components/live_caption:constants",
+      "//components/media_router/common",
+      "//components/omnibox/browser",
+      "//components/optimization_guide/core:features",
+      "//components/password_manager/core/common",
+      "//components/payments/core",
+      "//components/performance_manager",
+      "//components/permissions",
+      "//components/permissions:permissions_common",
+      "//components/personal_context/core:prefs",
+      "//components/privacy_sandbox:privacy_sandbox_prefs",
+      "//components/proxy_config",
+      "//components/safe_browsing/core/common:safe_browsing_prefs",
+      "//components/saved_tab_groups/public:prefs",
+      "//components/search_engines",
+      "//components/signin/public/base:signin_switches",
+      "//components/skills/public",
+      "//components/spellcheck/browser",
+      "//components/supervised_user/core/common",
+      "//components/themes:prefs",
+      "//components/translate/core/browser",
+      "//components/translate/core/browser:translate_pref_names",
+      "//components/unified_consent",
+      "//components/universal_optout",
+      "//components/url_formatter",
+      "//components/web_distiller/core:prefs",
+      "//content/public/browser",
+      "//content/public/common",
+      "//extensions/common",
+      "//third_party/blink/public/common:headers",
+      "//url",
+    ]
+
+    if (is_chromeos) {
+      sources += [
+        "chromeos_resolve_time_zone_by_geolocation_method_short.cc",
+        "chromeos_resolve_time_zone_by_geolocation_method_short.h",
+        "chromeos_resolve_time_zone_by_geolocation_on_off.cc",
+        "chromeos_resolve_time_zone_by_geolocation_on_off.h",
+        "generated_time_zone_pref_base.cc",
+        "generated_time_zone_pref_base.h",
+      ]
+      deps += [
+        "//ash/constants",
+        "//ash/public/cpp",
+        "//chrome/browser/ash/app_restore",
+        "//chrome/browser/ash/bruschetta",
+        "//chrome/browser/ash/child_accounts/parent_access_code",
+        "//chrome/browser/ash/crostini",
+        "//chrome/browser/ash/guest_os",
+        "//chrome/browser/ash/ownership",
+        "//chrome/browser/ash/policy/core",
+        "//chrome/browser/ash/profiles",
+        "//chrome/browser/ash/settings",
+        "//chrome/browser/ash/system",
+        "//chrome/browser/extensions:profile_util",
+        "//chrome/browser/metrics",
+        "//chrome/browser/nearby_sharing/common",
+        "//chrome/browser/policy",
+        "//chromeos/ash/components/browser_context_helper",
+        "//chromeos/ash/components/tether",
+        "//chromeos/ash/components/timezone:util",
+        "//chromeos/ash/experiences/arc:prefs",
+        "//chromeos/components/quick_answers/public/cpp:prefs",
+        "//components/account_id",
+        "//components/policy/core/common:common_constants",
+        "//components/session_manager/core",
+        "//components/user_manager",
+        "//ui/events/ash",
+      ]
+    } else {
+      deps += [ "//chrome/browser/ui/toasts" ]
+    }
+  }
+}

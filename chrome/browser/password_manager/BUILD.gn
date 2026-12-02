@@ -256,6 +256,8 @@ source_set("impl") {
       "password_change_delegate_impl.h",
       "web_app_profile_switcher.cc",
     ]
+    public_deps +=
+        [ "//chrome/browser/extensions/api/settings_private:generated_pref" ]
     deps += [
       "//chrome/browser/glic/actor",
       "//chrome/browser/password_manager/password_change",
@@ -265,6 +267,7 @@ source_set("impl") {
       "//chrome/browser/ui/user_education",
       "//chrome/browser/ui/web_applications",
       "//chrome/browser/web_applications",
+      "//chrome/common/extensions/api",
     ]
   }
 
@@ -520,6 +523,7 @@ source_set("unit_tests") {
       "password_manager_critical_action_logger_unittest.cc",
     ]
     deps += [
+      "//chrome/browser/extensions",
       "//chrome/browser/extensions:test_support",
       "//chrome/browser/glic/test_support",
       "//chrome/browser/password_manager/password_change",

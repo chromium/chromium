@@ -460,6 +460,7 @@ source_set("unit_tests") {
     ]
     deps += [
       ":generated_find_and_fill_with_gemini_pref",
+      "//chrome/browser/extensions:test_support",
       "//chrome/browser/personal_context",
       "//components/autofill/core/browser",
       "//components/autofill/core/common",
@@ -494,6 +495,8 @@ if (!is_android) {
       "generated_find_and_fill_with_gemini_pref.cc",
       "generated_find_and_fill_with_gemini_pref.h",
     ]
+    public_deps =
+        [ "//chrome/browser/extensions/api/settings_private:generated_pref" ]
     deps = [
       "//base",
       "//chrome/browser/profiles:profile",
