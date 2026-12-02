@@ -1064,6 +1064,7 @@ public class CompositorViewHolderUnitTest {
     // https://crbug.com/565837684.
 
     @Test
+    @EnableFeatures(ChromeFeatureList.VIRTUAL_KEYBOARD_LIVE_HEIGHT_ONCE_SETTLED)
     public void testWebContentResizeForControlsWhileKeyboardShowing() {
         startWithBrowserControls(/* bottomControlsHeight= */ 0);
         startKeyboardAnimation();
@@ -1088,6 +1089,7 @@ public class CompositorViewHolderUnitTest {
     }
 
     @Test
+    @EnableFeatures(ChromeFeatureList.VIRTUAL_KEYBOARD_LIVE_HEIGHT_ONCE_SETTLED)
     public void testWebContentResizeForControlsShowingWhileKeyboardShows() {
         startWithBrowserControls(/* bottomControlsHeight= */ 0);
         setBrowserControlsShown(false);
@@ -1110,6 +1112,7 @@ public class CompositorViewHolderUnitTest {
     }
 
     @Test
+    @EnableFeatures(ChromeFeatureList.VIRTUAL_KEYBOARD_LIVE_HEIGHT_ONCE_SETTLED)
     public void testWebContentResizeAfterKeyboardSettles_edgeToEdge() {
         // The bottom chin covers the navigation bar and scrolls away with the other controls.
         startWithBrowserControls(NAVIGATION_BAR_HEIGHT);
@@ -1134,6 +1137,7 @@ public class CompositorViewHolderUnitTest {
     }
 
     @Test
+    @EnableFeatures(ChromeFeatureList.VIRTUAL_KEYBOARD_LIVE_HEIGHT_ONCE_SETTLED)
     public void testWebContentResizeAfterKeyboardSettles_bottomControlsHiddenByKeyboard() {
         // A bottom toolbar and the chin.
         final int bottomControlsHeight = 60 + NAVIGATION_BAR_HEIGHT;
@@ -1177,6 +1181,7 @@ public class CompositorViewHolderUnitTest {
     }
 
     @Test
+    @EnableFeatures(ChromeFeatureList.VIRTUAL_KEYBOARD_LIVE_HEIGHT_ONCE_SETTLED)
     public void testWebContentResizeAfterKeyboardSettles_insetWithoutViewResizeIsNotApplied() {
         startWithBrowserControls(/* bottomControlsHeight= */ 0);
         clearInvocations(mWebContents);
@@ -1197,6 +1202,7 @@ public class CompositorViewHolderUnitTest {
     }
 
     @Test
+    @EnableFeatures(ChromeFeatureList.VIRTUAL_KEYBOARD_LIVE_HEIGHT_ONCE_SETTLED)
     public void testWebContentResizeAfterKeyboardSettles_insetAfterViewResizeIsApplied() {
         startWithBrowserControls(/* bottomControlsHeight= */ 0);
 
@@ -2710,14 +2716,19 @@ public class CompositorViewHolderUnitTest {
         mCompositorViewHolder.updateWebContentsSize(mTab);
     }
 
-    /** Starts the insets animation that the keyboard shows or hides with. */
+    /**
+     * Starts the insets animation that the keyboard shows or hides with. Does nothing unless
+     * VirtualKeyboardLiveHeightOnceSettled is enabled, as the listener is only registered then.
+     */
     private void startKeyboardAnimation() {
+        if (!ChromeFeatureList.sVirtualKeyboardLiveHeightOnceSettled.isEnabled()) return;
         mKeyboardAnimation =
                 new WindowInsetsAnimationCompat(WindowInsetsCompat.Type.ime(), null, 250);
         getKeyboardAnimationListener().onPrepare(mKeyboardAnimation);
     }
 
     private void endKeyboardAnimation() {
+        if (!ChromeFeatureList.sVirtualKeyboardLiveHeightOnceSettled.isEnabled()) return;
         getKeyboardAnimationListener().onEnd(mKeyboardAnimation);
     }
 
