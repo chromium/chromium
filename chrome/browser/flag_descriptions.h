@@ -7045,14 +7045,6 @@ inline constexpr char kNtpFeatureOptimizationShortcutsRemovalName[] =
 inline constexpr char kNtpFeatureOptimizationShortcutsRemovalDescription[] =
     "Enables auto-removal of stale shortcuts from the NTP.";
 
-inline constexpr char kNtpAnimatedDoodlesName[] = "NTP Animated Doodles";
-inline constexpr char kNtpAnimatedDoodlesDescription[] =
-    "Enables animated Doodles on the NTP.";
-
-inline constexpr char kNtpDoodleMuralsName[] = "NTP Doodle Murals";
-inline constexpr char kNtpDoodleMuralsDescription[] =
-    "Enables Doodle Murals on the NTP.";
-
 inline constexpr char kNtpThreadsRailName[] = "NTP Threads Rail";
 inline constexpr char kNtpThreadsRailDescription[] =
     "Enables the Threads Rail on the NTP. The Hybrid variation renders the "
