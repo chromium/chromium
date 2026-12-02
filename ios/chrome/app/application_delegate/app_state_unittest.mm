@@ -493,26 +493,3 @@ TEST_F(AppStateTest, AppAgentUIBlockerManagerObserver) {
   EXPECT_NSEQ(appState.currentUIBlocker, nil);
   EXPECT_OCMOCK_VERIFY(observer);
 }
-
-// Tests that `-recordProfileSwitch` sets `hasSwitchedProfile` to `YES` and
-// notifies `AppStateObserver` via `-appStateWillSwitchProfile:`.
-TEST_F(AppStateTest, RecordProfileSwitchNotifiesObservers) {
-  AppState* app_state = GetAppStateWithMock();
-  ASSERT_FALSE(app_state.hasSwitchedProfile);
-
-  id<AppStateObserver> observer =
-      OCMStrictProtocolMock(@protocol(AppStateObserver));
-  [app_state addObserver:observer];
-
-  OCMExpect([observer appStateWillSwitchProfile:app_state])
-      .andDo(^(NSInvocation*) {
-        // Verify `hasSwitchedProfile` is already `YES` when observers are
-        // notified.
-        EXPECT_TRUE(app_state.hasSwitchedProfile);
-      });
-
-  [app_state recordProfileSwitch];
-
-  EXPECT_TRUE(app_state.hasSwitchedProfile);
-  EXPECT_OCMOCK_VERIFY(observer);
-}

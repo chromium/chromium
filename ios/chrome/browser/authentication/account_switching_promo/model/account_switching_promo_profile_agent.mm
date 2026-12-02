@@ -32,8 +32,6 @@
 #import "components/supervised_user/core/browser/family_link_user_capabilities.h"
 #import "google_apis/gaia/core_account_id.h"
 #import "google_apis/gaia/gaia_id.h"
-#import "ios/chrome/app/application_delegate/app_state.h"
-#import "ios/chrome/app/application_delegate/app_state_observer.h"
 #import "ios/chrome/app/profile/profile_init_stage.h"
 #import "ios/chrome/app/profile/profile_state.h"
 #import "ios/chrome/app/profile/profile_state_observer.h"
@@ -63,8 +61,7 @@ constexpr base::TimeDelta kMinDaysSinceLastSignin = base::Days(28);
 BOOL gPromoAlreadyEvaluated = NO;
 }  // namespace
 
-@interface AccountSwitchingPromoProfileAgent () <AppStateObserver,
-                                                 IdentityManagerObserving>
+@interface AccountSwitchingPromoProfileAgent () <IdentityManagerObserving>
 @end
 
 @implementation AccountSwitchingPromoProfileAgent {
@@ -142,13 +139,11 @@ BOOL gPromoAlreadyEvaluated = NO;
 #pragma mark - ObservingProfileAgent
 
 - (void)setProfileState:(ProfileState*)profileState {
+  [super setProfileState:profileState];
   if (!profileState) {
-    // The agent is being removed from its profile state. Clear observers before
-    // `[super setProfileState:nil]` clears `self.profileState` so
-    // `self.profileState.appState` is still available.
+    // The agent was removed from its profile state.
     [self profileDestroyed];
   }
-  [super setProfileState:profileState];
 }
 
 #pragma mark - ProfileStateObserver
@@ -171,12 +166,6 @@ BOOL gPromoAlreadyEvaluated = NO;
     [self maybeRecordRetentionMetrics];
   }
   [self maybeEvaluatePromoAtStartup];
-}
-
-#pragma mark - AppStateObserver
-
-- (void)appStateWillSwitchProfile:(AppState*)appState {
-  [self deregisterPromoIfIneligible];
 }
 
 #pragma mark - IdentityManagerObserving
@@ -244,7 +233,6 @@ BOOL gPromoAlreadyEvaluated = NO;
                                  [agent deregisterPromoIfIneligible];
                                },
                                weakSelf));
-  [self.profileState.appState addObserver:self];
   _profileDestroyedSubscription =
       profile->RegisterProfileDestroyedCallback(base::BindOnce(
           [](AccountSwitchingPromoProfileAgent* agent) {
@@ -253,13 +241,12 @@ BOOL gPromoAlreadyEvaluated = NO;
           weakSelf));
 }
 
-// Clears all profile-scoped and app-state observers when the profile is
-// destroyed or when the agent is removed from its profile state.
+// Clears all profile-scoped observers when the profile is destroyed or when the
+// agent is removed from its profile state.
 - (void)profileDestroyed {
   _profileDestroyedSubscription = {};
   _prefChangeRegistrar.RemoveAll();
   _identityManagerObserver.reset();
-  [self.profileState.appState removeObserver:self];
 }
 
 // Returns whether the profile is currently the personal profile (`YES` if
@@ -347,11 +334,6 @@ BOOL gPromoAlreadyEvaluated = NO;
 
 // Returns whether the promo may be offered for the current primary account.
 - (BOOL)isPromoEligible {
-  if (self.profileState.appState.hasSwitchedProfile) {
-    // A profile switch occurred during this Chrome run; do not show the promo
-    // right after the switch, even when the 28-day cooldown is skipped.
-    return NO;
-  }
   id<SystemIdentity> targetIdentity = self.targetIdentity;
   if (!targetIdentity) {
     // The profile or primary account is ineligible, or there is no distinct

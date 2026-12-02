@@ -74,9 +74,6 @@ enum class PostCrashAction {
 // orientation.
 @property(nonatomic, readonly) BOOL portraitOnly;
 
-// YES if a scene switched from one profile to another during this Chrome run.
-@property(nonatomic, readonly) BOOL hasSwitchedProfile;
-
 // All agents that have been attached. Use -addAgent: and -removeAgent: to
 // add and remove agents.
 @property(nonatomic, readonly) NSArray<id<AppStateAgent>>* connectedAgents;
@@ -118,10 +115,6 @@ enum class PostCrashAction {
 // Informs the AppState of the creation/destruction of a ProfileState.
 - (void)profileStateCreated:(ProfileState*)profileState;
 - (void)profileStateDestroyed:(ProfileState*)profileState;
-
-// Records that a scene switched profiles during this Chrome run and notifies
-// observers.
-- (void)recordProfileSwitch;
 
 // Adds a new agent. Agents are owned by the app state.
 // This automatically sets the app state on the `agent`.

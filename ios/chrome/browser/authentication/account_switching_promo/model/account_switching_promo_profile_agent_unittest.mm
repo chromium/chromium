@@ -4,8 +4,6 @@
 
 #import "ios/chrome/browser/authentication/account_switching_promo/model/account_switching_promo_profile_agent.h"
 
-#import <Foundation/Foundation.h>
-
 #import <memory>
 #import <optional>
 #import <string>
@@ -33,8 +31,6 @@
 #import "components/signin/public/identity_manager/identity_test_utils.h"
 #import "components/signin/public/identity_manager/tribool.h"
 #import "google_apis/gaia/gaia_id.h"
-#import "ios/chrome/app/application_delegate/app_state.h"
-#import "ios/chrome/app/application_delegate/app_state_observer.h"
 #import "ios/chrome/app/profile/profile_init_stage.h"
 #import "ios/chrome/app/profile/profile_state.h"
 #import "ios/chrome/app/profile/profile_state_test_utils.h"
@@ -65,43 +61,6 @@
 #import "testing/gmock/include/gmock/gmock.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
-
-// `AppState` subclass that tracks `-addObserver:` and `-removeObserver:` calls
-// so tests can verify observer unregistration directly.
-@interface TrackingAppState : AppState
-
-// Returns whether `observer` is currently registered with this `AppState`.
-- (BOOL)isObserving:(NSObject*)observer;
-
-@end
-
-@implementation TrackingAppState {
-  NSHashTable<id<AppStateObserver>>* _trackedObservers;
-}
-
-#pragma mark - Public
-
-- (BOOL)isObserving:(NSObject*)observer {
-  return [_trackedObservers
-      containsObject:static_cast<id<AppStateObserver>>(observer)];
-}
-
-#pragma mark - AppState
-
-- (void)addObserver:(id<AppStateObserver>)observer {
-  if (!_trackedObservers) {
-    _trackedObservers = [NSHashTable weakObjectsHashTable];
-  }
-  [_trackedObservers addObject:observer];
-  [super addObserver:observer];
-}
-
-- (void)removeObserver:(id<AppStateObserver>)observer {
-  [_trackedObservers removeObject:observer];
-  [super removeObserver:observer];
-}
-
-@end
 
 class AccountSwitchingPromoProfileAgentTest : public PlatformTest {
  public:
@@ -181,8 +140,7 @@ class AccountSwitchingPromoProfileAgentTest : public PlatformTest {
     promos_manager_ = static_cast<MockPromosManager*>(
         PromosManagerFactory::GetForProfile(profile_));
 
-    app_state_ = [[AppState alloc] initWithStartupInformation:nil];
-    profile_state_ = [[ProfileState alloc] initWithAppState:app_state_];
+    profile_state_ = [[ProfileState alloc] initWithAppState:nil];
     SetProfileStateInitStage(profile_state_, ProfileInitStage::kFinal);
     profile_state_.profile = profile_;
     scene_state_.profileState = profile_state_;
@@ -202,7 +160,6 @@ class AccountSwitchingPromoProfileAgentTest : public PlatformTest {
     }
     scene_state_ = nil;
     profile_state_ = nil;
-    app_state_ = nil;
     authentication_service_ = nullptr;
     identity_manager_ = nullptr;
     test_preview_service_ = nullptr;
@@ -220,7 +177,6 @@ class AccountSwitchingPromoProfileAgentTest : public PlatformTest {
   TestProfileManagerIOS profile_manager_;
   raw_ptr<TestProfileIOS> profile_;
   FakeSceneState* scene_state_;
-  AppState* app_state_;
   ProfileState* profile_state_;
   raw_ptr<AuthenticationService> authentication_service_;
   raw_ptr<signin::IdentityManager> identity_manager_;
@@ -983,113 +939,6 @@ TEST_F(AccountSwitchingPromoProfileAgentTest,
   EXPECT_TRUE(profile_->GetPrefs()
                   ->GetDict(signin::kAccountSwitchingPromoStatePref)
                   .empty());
-}
-
-// Tests that the promo is not registered after a profile switch occurred during
-// the current Chrome run, even if the last sign-in occurred at least 28 days
-// ago.
-TEST_F(AccountSwitchingPromoProfileAgentTest,
-       DoesNotRegisterPromoAfterProfileSwitch) {
-  [profile_state_ removeAgent:agent_];
-  SetUpEligibleAccounts([FakeSystemIdentity fakeIdentity1],
-                        [FakeSystemIdentity fakeIdentity2]);
-  task_environment_.FastForwardBy(base::Days(28));
-  [app_state_ recordProfileSwitch];
-  agent_ = [[AccountSwitchingPromoProfileAgent alloc] init];
-  [profile_state_ addAgent:agent_];
-
-  EXPECT_CALL(*promos_manager_, RegisterPromoForSingleDisplay(testing::_))
-      .Times(0);
-  EXPECT_CALL(*promos_manager_,
-              DeregisterPromo(promos_manager::Promo::AccountSwitching))
-      .Times(1);
-  scene_state_.activationLevel = SceneActivationLevelForegroundActive;
-}
-
-// Tests that a profile switch in a previous Chrome run does not delay showing
-// the promo on the next Chrome startup (with a fresh `AppState`).
-TEST_F(AccountSwitchingPromoProfileAgentTest,
-       RegistersPromoOnNextStartupAfterProfileSwitch) {
-  SetUpEligibleAccounts([FakeSystemIdentity fakeIdentity1],
-                        [FakeSystemIdentity fakeIdentity2]);
-  task_environment_.FastForwardBy(base::Days(28));
-
-  EXPECT_CALL(*promos_manager_, RegisterPromoForSingleDisplay(testing::_))
-      .Times(0);
-  EXPECT_CALL(*promos_manager_,
-              DeregisterPromo(promos_manager::Promo::AccountSwitching))
-      .Times(testing::AtLeast(1));
-  [app_state_ recordProfileSwitch];
-  scene_state_.activationLevel = SceneActivationLevelForegroundActive;
-  testing::Mock::VerifyAndClearExpectations(promos_manager_.get());
-
-  // Simulate the next Chrome startup immediately (no cooldown delay) with a
-  // fresh `AppState`.
-  [AccountSwitchingPromoProfileAgent resetPromoAlreadyEvaluatedForTesting];
-  AppState* next_app_state = [[AppState alloc] initWithStartupInformation:nil];
-  ProfileState* next_profile_state =
-      [[ProfileState alloc] initWithAppState:next_app_state];
-  SetProfileStateInitStage(next_profile_state, ProfileInitStage::kFinal);
-  next_profile_state.profile = profile_;
-  FakeSceneState* next_scene_state =
-      [[FakeSceneState alloc] initWithProfile:profile_];
-  next_scene_state.profileState = next_profile_state;
-  next_scene_state.UIEnabled = YES;
-  [next_profile_state sceneStateConnected:next_scene_state];
-  AccountSwitchingPromoProfileAgent* next_agent =
-      [[AccountSwitchingPromoProfileAgent alloc] init];
-  [next_profile_state addAgent:next_agent];
-
-  EXPECT_CALL(*promos_manager_, RegisterPromoForSingleDisplay(
-                                    promos_manager::Promo::AccountSwitching))
-      .Times(1);
-  next_scene_state.activationLevel = SceneActivationLevelForegroundActive;
-
-  next_scene_state.UIEnabled = NO;
-  [next_scene_state shutdown];
-  [next_profile_state removeAgent:next_agent];
-}
-
-// Tests that a registered promo is deregistered when a profile switch occurs in
-// another scene.
-TEST_F(AccountSwitchingPromoProfileAgentTest,
-       DeregistersPromoWhenProfileSwitchOccurs) {
-  SetUpEligibleAccounts([FakeSystemIdentity fakeIdentity1],
-                        [FakeSystemIdentity fakeIdentity2]);
-  task_environment_.FastForwardBy(base::Days(28));
-
-  EXPECT_CALL(*promos_manager_, RegisterPromoForSingleDisplay(
-                                    promos_manager::Promo::AccountSwitching))
-      .Times(1);
-  scene_state_.activationLevel = SceneActivationLevelForegroundActive;
-  testing::Mock::VerifyAndClearExpectations(promos_manager_.get());
-
-  EXPECT_CALL(*promos_manager_,
-              DeregisterPromo(promos_manager::Promo::AccountSwitching))
-      .Times(1);
-  [app_state_ recordProfileSwitch];
-}
-
-// Tests that removing the agent from its profile state unregisters it from
-// `AppState` directly and does not deregister the promo on subsequent switches.
-TEST_F(AccountSwitchingPromoProfileAgentTest,
-       DoesNotReactToProfileSwitchAfterRemovedFromProfileState) {
-  TrackingAppState* tracking_app_state =
-      [[TrackingAppState alloc] initWithStartupInformation:nil];
-  ProfileState* profile_state =
-      [[ProfileState alloc] initWithAppState:tracking_app_state];
-  SetProfileStateInitStage(profile_state, ProfileInitStage::kFinal);
-  profile_state.profile = profile_;
-  AccountSwitchingPromoProfileAgent* agent =
-      [[AccountSwitchingPromoProfileAgent alloc] init];
-  [profile_state addAgent:agent];
-  ASSERT_TRUE([tracking_app_state isObserving:agent]);
-
-  [profile_state removeAgent:agent];
-  EXPECT_FALSE([tracking_app_state isObserving:agent]);
-
-  EXPECT_CALL(*promos_manager_, DeregisterPromo(testing::_)).Times(0);
-  [tracking_app_state recordProfileSwitch];
 }
 
 using AccountSwitchingPromoProfileAgentNoServiceTest = PlatformTest;
