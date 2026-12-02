@@ -314,7 +314,9 @@ void EnrollmentLauncherImpl::DoEnroll(policy::DMAuth auth_data) {
 
   browser_policy_connector_ash_->ScheduleServiceInitialization(0);
 
-  CHECK(!enrollment_handler_, base::NotFatalUntil::M161);
+  // TODO(crbug.com/589239388): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(!enrollment_handler_);
   policy::DeviceCloudPolicyManagerAsh* policy_manager =
       browser_policy_connector_ash_->GetDeviceCloudPolicyManager();
   // DeviceDMToken callback is empty here because for device policies this
