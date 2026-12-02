@@ -582,7 +582,7 @@ constexpr base::FeatureParam<bool>
         /*default_value=*/false};
 
 BASE_FEATURE(kSkipImageClassificationScoringForNonPageLoadTriggers,
-             base::FEATURE_ENABLED_BY_DEFAULT);
+             base::FEATURE_DISABLED_BY_DEFAULT);
 
 BASE_FEATURE(kSuspiciousSiteTriggerQuotaFeature,
              "SafeBrowsingSuspiciousSiteTriggerQuota",
