@@ -39,10 +39,10 @@
 #include "chrome/browser/ash/file_manager/volume_manager_observer.h"
 #include "chrome/browser/ash/policy/skyvault/local_files_migration_manager.h"
 #include "chrome/browser/ash/policy/skyvault/policy_utils.h"
-#include "chrome/browser/ash/profiles/profile_helper.h"
 #include "chrome/browser/ash/smb_client/smb_service.h"
 #include "chrome/browser/ash/smb_client/smb_service_factory.h"
 #include "chrome/browser/media_galleries/fileapi/mtp_device_map_service.h"
+#include "chromeos/ash/components/browser_context_helper/browser_context_types.h"
 #include "chromeos/ash/components/policy/external_storage/device_id.h"
 #include "chromeos/ash/components/policy/external_storage/external_storage_policy_controller.h"
 #include "chromeos/ash/experiences/arc/arc_util.h"
@@ -292,6 +292,7 @@ VolumeManager::VolumeManager(
               arc::ArcFileSystemOperationRunner::GetForBrowserContext(
                   profile_))) {
   CHECK(profile_);
+  CHECK(ash::IsUserBrowserContext(profile_));
   if (!drive_integration_service_) {
     CHECK_IS_TEST();
   }
@@ -309,13 +310,6 @@ VolumeManager* VolumeManager::Get(content::BrowserContext* context) {
 
 void VolumeManager::Initialize() {
   VLOG(1) << *this << "::Initialize";
-
-  // If in the Sign in profile or the lock screen app profile or lock screen
-  // profile, skip mounting and listening for mount events.
-  if (!ash::ProfileHelper::IsUserProfile(profile_)) {
-    VLOG(1) << *this << ": Not a user profile: " << profile_->GetDebugName();
-    return;
-  }
 
   if (!fusebox_daemon_) {
     fusebox_daemon_ = file_manager::FuseBoxDaemon::GetInstance();

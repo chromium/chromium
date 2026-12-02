@@ -18,7 +18,6 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_selections.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
-#include "chromeos/ash/components/browser_context_helper/browser_context_types.h"
 
 namespace drive {
 
@@ -65,9 +64,7 @@ DriveIntegrationServiceFactory::DriveIntegrationServiceFactory()
               // TODO(crbug.com/40257657): Check if this service is needed in
               // Guest mode.
               .WithGuest(ProfileSelection::kRedirectedToOriginal)
-              // TODO(crbug.com/41488885): Check if this service is needed for
-              // Ash Internals.
-              .WithAshInternals(ProfileSelection::kRedirectedToOriginal)
+              .WithAshInternals(ProfileSelection::kNone)
               .Build()) {
   DependsOn(IdentityManagerFactory::GetInstance());
   DependsOn(DownloadCoreServiceFactory::GetInstance());
@@ -78,11 +75,6 @@ DriveIntegrationServiceFactory::~DriveIntegrationServiceFactory() = default;
 std::unique_ptr<KeyedService>
 DriveIntegrationServiceFactory::BuildServiceInstanceForBrowserContext(
     content::BrowserContext* context) const {
-  // Ignore signin and lock screen apps profile.
-  if (!ash::IsUserBrowserContext(context)) {
-    return nullptr;
-  }
-
   Profile* profile = Profile::FromBrowserContext(context);
   if (!factory_for_test_) {
     return std::make_unique<DriveIntegrationService>(

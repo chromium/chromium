@@ -117,7 +117,7 @@ SmbService::SmbService(Profile* profile,
       profile_(profile),
       registry_(CHECK_DEREF(profile->GetPrefs())) {
   user_manager::User* user = ProfileHelper::Get()->GetUserByProfile(profile_);
-  CHECK(user, base::NotFatalUntil::M160);
+  CHECK(user);
 
   SmbProviderClient* client = GetSmbProviderClient();
   if (!client) {

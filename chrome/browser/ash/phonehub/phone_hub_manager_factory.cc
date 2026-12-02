@@ -52,13 +52,7 @@ bool IsProhibitedByPolicy(Profile* profile) {
 }
 
 bool IsLoggedInAsPrimaryUser(Profile* profile) {
-  // Guest/incognito/signin profiles cannot use Phone Hub.
-  if (ash::ProfileHelper::IsSigninProfile(profile) ||
-      profile->IsOffTheRecord()) {
-    return false;
-  }
-
-  // Likewise, kiosk users are ineligible.
+  // Kiosk users are ineligible.
   if (user_manager::UserManager::Get()->IsLoggedInAsAnyKioskApp()) {
     return false;
   }
@@ -89,9 +83,7 @@ PhoneHubManagerFactory::PhoneHubManagerFactory()
               // TODO(crbug.com/40257657): Check if this service is needed in
               // Guest mode.
               .WithGuest(ProfileSelection::kOriginalOnly)
-              // TODO(crbug.com/41488885): Check if this service is needed for
-              // Ash Internals.
-              .WithAshInternals(ProfileSelection::kOriginalOnly)
+              .WithAshInternals(ProfileSelection::kNone)
               .Build()) {
   DependsOn(device_sync::DeviceSyncClientFactory::GetInstance());
   DependsOn(HoldingSpaceKeyedServiceFactory::GetInstance());

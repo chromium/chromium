@@ -12,8 +12,9 @@
 #include "base/time/default_tick_clock.h"
 #include "chrome/browser/ash/file_system_provider/service_factory.h"
 #include "chrome/browser/ash/kerberos/kerberos_credentials_manager_factory.h"
-#include "chrome/browser/ash/profiles/profile_helper.h"
 #include "chrome/browser/ash/smb_client/smb_service.h"
+#include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/profiles/profile_selections.h"
 #include "chromeos/ash/components/browser_context_helper/browser_context_helper.h"
 #include "components/prefs/pref_service.h"
 #include "components/session_manager/core/session.h"
@@ -25,10 +26,6 @@ namespace {
 
 bool IsAllowedByPolicy(const Profile* profile) {
   return profile->GetPrefs()->GetBoolean(ash::prefs::kNetworkFileSharesAllowed);
-}
-
-bool DoesProfileHaveUser(const Profile* profile) {
-  return ProfileHelper::Get()->GetUserByProfile(profile);
 }
 
 }  // namespace
@@ -82,9 +79,7 @@ SmbServiceFactory::SmbServiceFactory()
               // TODO(crbug.com/40257657): Check if this service is needed in
               // Guest mode.
               .WithGuest(ProfileSelection::kRedirectedToOriginal)
-              // TODO(crbug.com/41488885): Check if this service is needed for
-              // Ash Internals.
-              .WithAshInternals(ProfileSelection::kRedirectedToOriginal)
+              .WithAshInternals(ProfileSelection::kNone)
               .Build()) {
   DependsOn(file_system_provider::ServiceFactory::GetInstance());
   DependsOn(KerberosCredentialsManagerFactory::GetInstance());
@@ -100,13 +95,8 @@ bool SmbServiceFactory::ServiceIsCreatedWithBrowserContext() const {
 std::unique_ptr<KeyedService>
 SmbServiceFactory::BuildServiceInstanceForBrowserContext(
     content::BrowserContext* context) const {
-  // Check if service is enabled by feature flag, via policy, and if profile has
-  // a user. Lock screen is the example of a profile that doesn't have a user -
-  // in this case smb service is not needed.
   Profile* const profile = Profile::FromBrowserContext(context);
-  bool service_should_run =
-      IsAllowedByPolicy(profile) && DoesProfileHaveUser(profile);
-  if (!service_should_run) {
+  if (!IsAllowedByPolicy(profile)) {
     return nullptr;
   }
   return std::make_unique<SmbService>(
