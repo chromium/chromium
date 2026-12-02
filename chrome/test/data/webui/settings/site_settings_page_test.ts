@@ -10,7 +10,7 @@ import {ContentSetting, CookieControlsMode, ContentSettingsTypes, defaultSetting
 import type {CrLinkRowElement, Route, SettingsToggleButtonElement} from 'chrome://settings/settings.js';
 import {loadTimeData, PrefService, PrefsBrowserProxy, Router, routes} from 'chrome://settings/settings.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {isChildVisible} from 'chrome://webui-test/test_util.js';
+import {isChildVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
 
 import {TestPrefsBrowserProxy} from './test_prefs_browser_proxy.js';
@@ -411,10 +411,10 @@ suite('SiteSettingsList', function() {
     const listElement = document.createElement('settings-site-settings-list');
     listElement.categoryList = categoryList;
     document.body.appendChild(listElement);
-    await flushTasks();
+    await microtasksFinished();
 
     const sensorsRow =
-        listElement.shadowRoot!.querySelector<CrLinkRowElement>('#sensors');
+        listElement.shadowRoot.querySelector<CrLinkRowElement>('#sensors');
     assertTrue(!!sensorsRow);
 
     const allowPrefs = createSiteSettingsPrefs(
@@ -424,7 +424,7 @@ suite('SiteSettingsList', function() {
             }))],
         [], []);
     browserProxy.setPrefs(allowPrefs);
-    await flushTasks();
+    await microtasksFinished();
     assertEquals('privacy:sensors', sensorsRow.startIcon);
 
     const askPrefs = createSiteSettingsPrefs(
@@ -434,7 +434,7 @@ suite('SiteSettingsList', function() {
             }))],
         [], []);
     browserProxy.setPrefs(askPrefs);
-    await flushTasks();
+    await microtasksFinished();
     assertEquals('privacy:sensors-ask-custom', sensorsRow.startIcon);
 
     const blockPrefs = createSiteSettingsPrefs(
@@ -444,7 +444,7 @@ suite('SiteSettingsList', function() {
             }))],
         [], []);
     browserProxy.setPrefs(blockPrefs);
-    await flushTasks();
+    await microtasksFinished();
     assertEquals('privacy:sensors-off', sensorsRow.startIcon);
   });
 });

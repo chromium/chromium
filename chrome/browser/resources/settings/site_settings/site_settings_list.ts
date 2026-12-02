@@ -5,32 +5,32 @@
 import 'chrome://resources/cr_elements/cr_link_row/cr_link_row.js';
 import 'chrome://resources/cr_elements/icons.html.js';
 import '../icons.html.js';
-import '../settings_shared.css.js';
 
-import {I18nMixin} from 'chrome://resources/cr_elements/i18n_mixin.js';
+import {PrefServiceObserverMixinLit} from '/shared/settings/prefs2/pref_service_observer_mixin_lit.js';
+import {I18nMixinLit} from 'chrome://resources/cr_elements/i18n_mixin_lit.js';
+import {WebUiListenerMixinLit} from 'chrome://resources/cr_elements/web_ui_listener_mixin_lit.js';
 import {assert} from 'chrome://resources/js/assert.js';
 import {focusWithoutInk} from 'chrome://resources/js/focus_without_ink.js';
-import type {DomRepeatEvent} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
-import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
+import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
-import {BaseMixin} from '../base_mixin.js';
 import type {FocusConfig} from '../focus_config.js';
 import {loadTimeData} from '../i18n_setup.js';
-import {PrefServiceObserverMixin} from '../pref_service_observer_mixin.js';
 import type {Route} from '../router.js';
 import {Router} from '../router.js';
-import {ContentSetting, ContentSettingsTypes, CookieControlsMode, SettingsState} from '../site_settings/constants.js';
-import type {SiteSettingsBrowserProxy} from '../site_settings/site_settings_browser_proxy.js';
-import {SiteSettingsBrowserProxyImpl} from '../site_settings/site_settings_browser_proxy.js';
-import {WebUiListenerMixin} from '../web_ui_listener_mixin.js';
 
-import {getTemplate} from './site_settings_list.html.js';
+import {ContentSetting, ContentSettingsTypes, CookieControlsMode, SettingsState} from './constants.js';
+import type {SiteSettingsBrowserProxy} from './site_settings_browser_proxy.js';
+import {SiteSettingsBrowserProxyImpl} from './site_settings_browser_proxy.js';
+import {getCss} from './site_settings_list.css.js';
+import {getHtml} from './site_settings_list.html.js';
 
 export interface CategoryListItem {
   route: Route;
   id: ContentSettingsTypes;
   label: string;
   icon?: string;
+  subLabel?: string;
   enabledLabel?: string;
   disabledLabel?: string;
   askLabel?: string;
@@ -54,59 +54,36 @@ export function defaultSettingLabel(
   return other || enabled;
 }
 
+const SettingsSiteSettingsListElementBase = PrefServiceObserverMixinLit(
+    WebUiListenerMixinLit(I18nMixinLit(CrLitElement)));
 
-const SettingsSiteSettingsListElementBase = PrefServiceObserverMixin(
-    BaseMixin(WebUiListenerMixin(I18nMixin(PolymerElement))));
-
-class SettingsSiteSettingsListElement extends
+export class SettingsSiteSettingsListElement extends
     SettingsSiteSettingsListElementBase {
   static get is() {
     return 'settings-site-settings-list';
   }
 
-  static get template() {
-    return getTemplate();
+  static override get styles() {
+    return getCss();
   }
 
-  static get properties() {
-    return {
-      categoryList: Array,
+  override render() {
+    return getHtml.bind(this)();
+  }
 
-      categoryMap_: {
-        type: Map,
-        computed: 'computeCategoryMap(categoryList)',
-      },
+  static override get properties() {
+    return {
+      categoryList: {type: Array},
     };
   }
 
-  declare categoryList: CategoryListItem[];
-  declare private categoryMap_: Map<ContentSettingsTypes, number>;
+  accessor categoryList: CategoryListItem[] = [];
+
+  private categoryMap_: Map<ContentSettingsTypes, CategoryListItem> = new Map();
   private browserProxy_: SiteSettingsBrowserProxy =
       SiteSettingsBrowserProxyImpl.getInstance();
 
-  getFocusConfig(): FocusConfig {
-    const focusConfig: FocusConfig = new Map();
-    // Populate the |focusConfig| map with entries that correspond to subpage
-    // trigger elements residing in this element's Shadow DOM.
-    for (const item of this.categoryList) {
-      focusConfig.set(item.route.path, () => {
-        const toFocus =
-            this.shadowRoot!.querySelector<HTMLElement>(`#${item.id}`);
-        assert(!!toFocus);
-        focusWithoutInk(toFocus);
-      });
-    }
-    return focusConfig;
-  }
-
-  private computeCategoryMap(categoryList: CategoryListItem[]):
-      Map<ContentSettingsTypes, number> {
-    return new Map(categoryList.map((e, index) => [e.id, index]));
-  }
-
   override connectedCallback() {
-    super.connectedCallback();
-
     this.addPrefObserver<SettingsState>(
         'generated.geolocation',
         pref => this.onGeneratedGeolocationChanged_(pref));
@@ -122,35 +99,70 @@ class SettingsSiteSettingsListElement extends
     this.addPrefObserver<boolean>(
         'compose.proactive_nudge_enabled',
         pref => this.onComposeProactiveNudgeEnabledChanged_(pref));
-  }
-
-  override ready() {
-    super.ready();
-
-    Promise
-        .all(this.categoryList.map(
-            item => this.refreshDefaultValueLabel_(item.id)))
-        .then(() => {
-          this.fire('site-settings-list-labels-updated-for-testing');
-        });
 
     this.addWebUiListener(
         'contentSettingCategoryChanged',
         (category: ContentSettingsTypes) =>
             this.refreshDefaultValueLabel_(category));
 
-    const hasProtocolHandlers =
-        this.categoryMap_.has(ContentSettingsTypes.PROTOCOL_HANDLERS);
+    // The protocol handlers have a separate enabled/disabled notifier.
+    this.addWebUiListener('setHandlersEnabled', (enabled: boolean) => {
+      this.updateDefaultValueLabel_(
+          ContentSettingsTypes.PROTOCOL_HANDLERS,
+          enabled ? ContentSetting.ALLOW : ContentSetting.BLOCK);
+    });
 
-    if (hasProtocolHandlers) {
-      // The protocol handlers have a separate enabled/disabled notifier.
-      this.addWebUiListener('setHandlersEnabled', (enabled: boolean) => {
-        this.updateDefaultValueLabel_(
-            ContentSettingsTypes.PROTOCOL_HANDLERS,
-            enabled ? ContentSetting.ALLOW : ContentSetting.BLOCK);
-      });
-      this.browserProxy_.observeProtocolHandlersEnabledState();
+    super.connectedCallback();
+  }
+
+  override willUpdate(changedProperties: PropertyValues<this>) {
+    super.willUpdate(changedProperties);
+
+    if (changedProperties.has('categoryList')) {
+      this.categoryMap_ =
+          new Map(this.categoryList.map(item => [item.id, item]));
     }
+  }
+
+  override updated(changedProperties: PropertyValues<this>) {
+    super.updated(changedProperties);
+
+    if (changedProperties.has('categoryList') && this.categoryList.length > 0) {
+      Promise
+          .all(this.categoryList.map(
+              item => this.refreshDefaultValueLabel_(item.id)))
+          .then(() => {
+            this.fire('site-settings-list-labels-updated-for-testing');
+          });
+
+      if (this.categoryMap_.has(ContentSettingsTypes.PROTOCOL_HANDLERS)) {
+        this.browserProxy_.observeProtocolHandlersEnabledState();
+      }
+    }
+  }
+
+  getFocusConfig(): FocusConfig {
+    const focusConfig: FocusConfig = new Map();
+    // Populate the |focusConfig| map with entries that correspond to subpage
+    // trigger elements residing in this element's Shadow DOM.
+    for (const item of this.categoryList) {
+      focusConfig.set(item.route.path, () => {
+        const toFocus =
+            this.shadowRoot.querySelector<HTMLElement>(`#${item.id}`);
+        assert(toFocus);
+        focusWithoutInk(toFocus);
+      });
+    }
+    return focusConfig;
+  }
+
+  private setSubLabel_(category: ContentSettingsTypes, subLabel: string) {
+    const dataItem = this.categoryMap_.get(category);
+    if (!dataItem || dataItem.subLabel === subLabel) {
+      return;
+    }
+    dataItem.subLabel = subLabel;
+    this.requestUpdate();
   }
 
   /**
@@ -166,8 +178,7 @@ class SettingsSiteSettingsListElement extends
         category === ContentSettingsTypes.PDF_DOCUMENTS ||
         category === ContentSettingsTypes.SITE_DATA ||
         category === ContentSettingsTypes.OFFER_WRITING_HELP ||
-        // Updates to the cookies label are handled by the
-        // cookieSettingDescriptionChanged event listener.
+        // Updates to the cookies label are handled by a preference observer.
         category === ContentSettingsTypes.COOKIES) {
       return Promise.resolve();
     }
@@ -179,9 +190,8 @@ class SettingsSiteSettingsListElement extends
     }
 
     if (category === ContentSettingsTypes.PERFORMANCE) {
-      const index = this.categoryMap_.get(ContentSettingsTypes.PERFORMANCE);
-      this.set(
-          `categoryList.${index}.subLabel`,
+      this.setSubLabel_(
+          ContentSettingsTypes.PERFORMANCE,
           this.i18n('siteSettingsPerformanceSublabel'));
       return Promise.resolve();
     }
@@ -198,22 +208,19 @@ class SettingsSiteSettingsListElement extends
   }
 
   /**
-   * Updates the DOM for the given |category| to display a label that
+   * Updates the sub-label for the given |category| to display a label that
    * corresponds to the given |setting|.
    */
   private updateDefaultValueLabel_(
       category: ContentSettingsTypes, setting: ContentSetting) {
-    const element = this.$$<HTMLElement>(`#${category}`);
-    if (!element) {
+    const dataItem = this.categoryMap_.get(category);
+    if (!dataItem) {
       // |category| is not part of this list.
       return;
     }
 
-    const index =
-        this.shadowRoot!.querySelector('dom-repeat')!.indexForElement(element);
-    const dataItem = this.categoryList[index!];
-    this.set(
-        `categoryList.${index}.subLabel`,
+    this.setSubLabel_(
+        category,
         defaultSettingLabel(
             setting,
             dataItem.enabledLabel ? this.i18n(dataItem.enabledLabel) : '',
@@ -232,8 +239,8 @@ class SettingsSiteSettingsListElement extends
       return;
     }
 
-    const index = this.categoryList.findIndex(item => item.id === category);
-    if (index === -1) {
+    const dataItem = this.categoryMap_.get(category);
+    if (!dataItem) {
       return;
     }
 
@@ -243,17 +250,8 @@ class SettingsSiteSettingsListElement extends
     } else if (setting === ContentSetting.BLOCK) {
       icon = 'privacy:sensors-off';
     }
-    this.set(`categoryList.${index}.icon`, icon);
-  }
-
-  /**
-   * Update the cookies link row label when the cookies setting description
-   * changes.
-   */
-  private updateCookiesLabel_(label: string) {
-    const index = this.shadowRoot!.querySelector('dom-repeat')!.indexForElement(
-        this.shadowRoot!.querySelector('#cookies')!);
-    this.set(`categoryList.${index}.subLabel`, label);
+    dataItem.icon = icon;
+    this.requestUpdate();
   }
 
   /**
@@ -262,13 +260,6 @@ class SettingsSiteSettingsListElement extends
    */
   private onGeneratedGeolocationChanged_(
       pref: chrome.settingsPrivate.PrefObject<SettingsState>) {
-    const index = this.categoryMap_.get(ContentSettingsTypes.GEOLOCATION);
-    // The location row might not be part of the current site-settings-list
-    // but the class always observes the preference.
-    if (index === undefined || index === -1) {
-      return;
-    }
-
     const state = pref.value;
 
     let label = 'siteSettingsLocationBlocked';
@@ -279,7 +270,7 @@ class SettingsSiteSettingsListElement extends
     } else if (state === SettingsState.CPSS) {
       label = 'siteSettingsLocationAskCPSS';
     }
-    this.set(`categoryList.${index}.subLabel`, this.i18n(label));
+    this.setSubLabel_(ContentSettingsTypes.GEOLOCATION, this.i18n(label));
   }
 
   /**
@@ -288,13 +279,6 @@ class SettingsSiteSettingsListElement extends
    */
   private onGeneratedNotificationChanged_(
       pref: chrome.settingsPrivate.PrefObject<SettingsState>) {
-    const index = this.categoryMap_.get(ContentSettingsTypes.NOTIFICATIONS);
-    // The notification row might not be part of the current site-settings-list
-    // but the class always observes the preference.
-    if (index === undefined || index === -1) {
-      return;
-    }
-
     const state = pref.value;
 
     let label = 'siteSettingsNotificationsBlocked';
@@ -305,7 +289,7 @@ class SettingsSiteSettingsListElement extends
     } else if (state === SettingsState.CPSS) {
       label = 'siteSettingsNotificationsAskCPSS';
     }
-    this.set(`categoryList.${index}.subLabel`, this.i18n(label));
+    this.setSubLabel_(ContentSettingsTypes.NOTIFICATIONS, this.i18n(label));
   }
 
   /**
@@ -314,13 +298,6 @@ class SettingsSiteSettingsListElement extends
    */
   private onGeneratedCookieDefaultContentSettingChanged_(
       pref: chrome.settingsPrivate.PrefObject<ContentSetting>) {
-    const index = this.categoryMap_.get(ContentSettingsTypes.SITE_DATA);
-    // The site data row might not be part of the current site-settings-list
-    // but the class always observes the preference.
-    if (index === undefined || index === -1) {
-      return;
-    }
-
     const state = pref.value;
 
     let label;
@@ -331,8 +308,8 @@ class SettingsSiteSettingsListElement extends
     } else if (state === ContentSetting.BLOCK) {
       label = 'siteSettingsSiteDataBlockedSubLabel';
     }
-    assert(!!label);
-    this.set(`categoryList.${index}.subLabel`, this.i18n(label));
+    assert(label);
+    this.setSubLabel_(ContentSettingsTypes.SITE_DATA, this.i18n(label));
   }
 
   /**
@@ -340,13 +317,6 @@ class SettingsSiteSettingsListElement extends
    */
   private onProfileCookieControlsModeChanged_(
       pref: chrome.settingsPrivate.PrefObject<CookieControlsMode>) {
-    const index = this.categoryMap_.get(ContentSettingsTypes.COOKIES);
-    // The third-party cookies might not be part of the current
-    // site-settings-list but the class always observes the preference.
-    if (index === undefined || index === -1) {
-      return;
-    }
-
     let label;
     const state = pref.value;
     if (state === CookieControlsMode.OFF ||
@@ -355,8 +325,8 @@ class SettingsSiteSettingsListElement extends
     } else if (state === CookieControlsMode.BLOCK_THIRD_PARTY) {
       label = 'thirdPartyCookiesLinkRowSublabelDisabled';
     }
-    assert(!!label);
-    this.set(`categoryList.${index}.subLabel`, this.i18n(label));
+    assert(label);
+    this.setSubLabel_(ContentSettingsTypes.COOKIES, this.i18n(label));
   }
 
   private onComposeProactiveNudgeEnabledChanged_(
@@ -365,25 +335,23 @@ class SettingsSiteSettingsListElement extends
       return;
     }
 
-    const index =
-        this.categoryMap_.get(ContentSettingsTypes.OFFER_WRITING_HELP);
-    // The writing help data row might not be part of the current
-    // site-settings-list but the class always observes the preference.
-    if (index === undefined || index === -1) {
-      return;
-    }
-
     const enabled = pref.value;
 
     const label = enabled ? 'siteSettingsOfferWritingHelpEnabledSublabel' :
                             'siteSettingsOfferWritingHelpDisabledSublabel';
-    this.set(`categoryList.${index}.subLabel`, this.i18n(label));
+    this.setSubLabel_(
+        ContentSettingsTypes.OFFER_WRITING_HELP, this.i18n(label));
   }
 
-  private onClick_(event: DomRepeatEvent<CategoryListItem>) {
-    Router.getInstance().navigateTo(this.categoryList[event.model.index].route);
+  protected onLinkRowClick_(event: Event) {
+    const index = Number((event.currentTarget as HTMLElement).dataset['index']);
+    const item = this.categoryList[index];
+    assert(item);
+    Router.getInstance().navigateTo(item.route);
   }
 }
+
+export type SiteSettingsListElement = SettingsSiteSettingsListElement;
 
 declare global {
   interface HTMLElementTagNameMap {
