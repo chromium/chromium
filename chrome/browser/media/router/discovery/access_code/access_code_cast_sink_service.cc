@@ -149,7 +149,11 @@ AccessCodeCastSinkService::AccessCodeCastSinkService(Profile* profile)
           profile->GetPrefs(),
           /* pref_updater */ nullptr) {}
 
-AccessCodeCastSinkService::~AccessCodeCastSinkService() = default;
+AccessCodeCastSinkService::~AccessCodeCastSinkService() {
+  if (network_monitor_) {
+    network_monitor_->RemoveObserver(this);
+  }
+}
 
 base::WeakPtr<AccessCodeCastSinkService>
 AccessCodeCastSinkService::GetWeakPtr() {
@@ -1063,7 +1067,9 @@ void AccessCodeCastSinkService::OnEnabledPrefChange() {
 }
 
 void AccessCodeCastSinkService::Shutdown() {
-  network_monitor_->RemoveObserver(this);
+  if (network_monitor_) {
+    network_monitor_->RemoveObserver(this);
+  }
   // There's no guarantee that MediaRouter is still in the
   // MediaRoutesObserver. |media_routes_observer_| accesses MediaRouter in its
   // dtor. Since MediaRouter and |this| are both KeyedServices, we must not

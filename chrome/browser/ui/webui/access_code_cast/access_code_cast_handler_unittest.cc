@@ -151,6 +151,7 @@ class AccessCodeCastHandlerTest : public ChromeRenderViewHostTestHarness {
   void CreateHandler(const CastModeSet& cast_modes,
                      std::unique_ptr<StartPresentationContext>
                          start_presentation_context = nullptr) {
+    handler_.reset();
     page_ = std::make_unique<StrictMock<MockPage>>();
 
     access_code_cast_sink_service_ =
