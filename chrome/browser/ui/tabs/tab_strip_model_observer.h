@@ -561,10 +561,6 @@ class TabStripModelObserver {
   // See tab_change_type.h for a description of `change_type`.
   virtual void OnTabChanged(tabs::TabHandle tab, TabChangeType change_type);
 
-  // Deprecated: prefer overriding `OnTabChanged`.
-  virtual void OnTabChangedAt(tabs::TabInterface* tab,
-                              TabChangeType change_type);
-
   // Invoked when the pinned state of a tab changes.
   virtual void OnTabPinnedStateChanged(tabs::TabHandle tab);
 
