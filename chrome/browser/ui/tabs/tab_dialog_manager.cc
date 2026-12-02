@@ -127,8 +127,9 @@ gfx::Rect GetModalDialogBounds(views::Widget* widget,
 
     // The requested dialog bounds should never fall outside the bounds of the
     // transient parent.
-    CHECK(dialog_screen_bounds.Intersects(host_screen_bounds),
-          base::NotFatalUntil::M162);
+    // TODO(crbug.com/591571692): CHECK-exclusion: Convert to a CHECK once we
+    // are confident it won't be triggered.
+    DCHECK(dialog_screen_bounds.Intersects(host_screen_bounds));
 
     // Adjust the dialog bound to ensure it remains visible on the display.
     const gfx::Rect display_work_area =
