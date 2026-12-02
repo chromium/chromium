@@ -112,14 +112,6 @@ class FeatureStateManagerImpl : public FeatureStateManager,
   // Chromebook. Currently, such features include PhoneHub and its subfeatures.
   const bool is_secondary_user_;
 
-  // Map from feature to the pref name which indicates the enabled/disabled
-  // boolean state for the feature.
-  base::flat_map<mojom::Feature, std::string> feature_to_enabled_pref_name_map_;
-
-  // Same as above, except that the pref names represent whether the feature is
-  // allowed by policy or not.
-  base::flat_map<mojom::Feature, std::string> feature_to_allowed_pref_name_map_;
-
   // Map from feature to state, which is updated each time a feature's state
   // changes. This cache is used to determine when a feature's state has changed
   // so that observers can be notified.

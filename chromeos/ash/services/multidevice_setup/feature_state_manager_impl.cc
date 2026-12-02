@@ -8,6 +8,7 @@
 #include <optional>
 
 #include "ash/constants/ash_features.h"
+#include "base/containers/fixed_flat_map.h"
 #include "base/containers/flat_map.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
@@ -34,36 +35,40 @@ constexpr std::array<mojom::Feature, 4> kPhoneHubSubFeatures{
     mojom::Feature::kPhoneHubNotifications, mojom::Feature::kPhoneHubCameraRoll,
     mojom::Feature::kPhoneHubTaskContinuation, mojom::Feature::kEche};
 
-base::flat_map<mojom::Feature, std::string>
-GenerateFeatureToEnabledPrefNameMap() {
-  return base::flat_map<mojom::Feature, std::string>{
-      {mojom::Feature::kBetterTogetherSuite,
-       kBetterTogetherSuiteEnabledPrefName},
-      {mojom::Feature::kInstantTethering, kInstantTetheringEnabledPrefName},
-      {mojom::Feature::kSmartLock, kSmartLockEnabledPrefName},
-      {mojom::Feature::kPhoneHub, kPhoneHubEnabledPrefName},
-      {mojom::Feature::kPhoneHubCameraRoll, kPhoneHubCameraRollEnabledPrefName},
-      {mojom::Feature::kPhoneHubNotifications,
-       kPhoneHubNotificationsEnabledPrefName},
-      {mojom::Feature::kPhoneHubTaskContinuation,
-       kPhoneHubTaskContinuationEnabledPrefName},
-      {mojom::Feature::kEche, kEcheEnabledPrefName}};
-}
+// Map from feature to the pref name which indicates the enabled/disabled
+// boolean state for the feature.
+constexpr auto kFeatureToEnabledPrefNameMap =
+    base::MakeFixedFlatMap<mojom::Feature, const char*>({
+        {mojom::Feature::kBetterTogetherSuite,
+         kBetterTogetherSuiteEnabledPrefName},
+        {mojom::Feature::kInstantTethering, kInstantTetheringEnabledPrefName},
+        {mojom::Feature::kSmartLock, kSmartLockEnabledPrefName},
+        {mojom::Feature::kPhoneHub, kPhoneHubEnabledPrefName},
+        {mojom::Feature::kPhoneHubCameraRoll,
+         kPhoneHubCameraRollEnabledPrefName},
+        {mojom::Feature::kPhoneHubNotifications,
+         kPhoneHubNotificationsEnabledPrefName},
+        {mojom::Feature::kPhoneHubTaskContinuation,
+         kPhoneHubTaskContinuationEnabledPrefName},
+        {mojom::Feature::kEche, kEcheEnabledPrefName},
+    });
 
-base::flat_map<mojom::Feature, std::string>
-GenerateFeatureToAllowedPrefNameMap() {
-  return base::flat_map<mojom::Feature, std::string>{
-      {mojom::Feature::kInstantTethering, kInstantTetheringAllowedPrefName},
-      {mojom::Feature::kSmartLock, kSmartLockAllowedPrefName},
-      {mojom::Feature::kPhoneHub, kPhoneHubAllowedPrefName},
-      {mojom::Feature::kPhoneHubCameraRoll, kPhoneHubCameraRollAllowedPrefName},
-      {mojom::Feature::kPhoneHubNotifications,
-       kPhoneHubNotificationsAllowedPrefName},
-      {mojom::Feature::kPhoneHubTaskContinuation,
-       kPhoneHubTaskContinuationAllowedPrefName},
-      {mojom::Feature::kWifiSync, kWifiSyncAllowedPrefName},
-      {mojom::Feature::kEche, kEcheAllowedPrefName}};
-}
+// Map from feature to the pref name which indicates whether the feature is
+// allowed by policy or not.
+constexpr auto kFeatureToAllowedPrefNameMap =
+    base::MakeFixedFlatMap<mojom::Feature, const char*>({
+        {mojom::Feature::kInstantTethering, kInstantTetheringAllowedPrefName},
+        {mojom::Feature::kSmartLock, kSmartLockAllowedPrefName},
+        {mojom::Feature::kPhoneHub, kPhoneHubAllowedPrefName},
+        {mojom::Feature::kPhoneHubCameraRoll,
+         kPhoneHubCameraRollAllowedPrefName},
+        {mojom::Feature::kPhoneHubNotifications,
+         kPhoneHubNotificationsAllowedPrefName},
+        {mojom::Feature::kPhoneHubTaskContinuation,
+         kPhoneHubTaskContinuationAllowedPrefName},
+        {mojom::Feature::kWifiSync, kWifiSyncAllowedPrefName},
+        {mojom::Feature::kEche, kEcheAllowedPrefName},
+    });
 
 // Each feature's default value is kUnavailableNoVerifiedHost_NoEligibleHosts
 // until proven otherwise.
@@ -230,8 +235,6 @@ FeatureStateManagerImpl::FeatureStateManagerImpl(
       device_sync_client_(device_sync_client),
       global_state_feature_managers_(global_state_feature_managers),
       is_secondary_user_(is_secondary_user),
-      feature_to_enabled_pref_name_map_(GenerateFeatureToEnabledPrefNameMap()),
-      feature_to_allowed_pref_name_map_(GenerateFeatureToAllowedPrefNameMap()),
       cached_feature_state_map_(GenerateInitialDefaultCachedStateMap()) {
   host_status_observation_.Observe(host_status_provider);
   device_sync_observation_.Observe(device_sync_client);
@@ -239,7 +242,7 @@ FeatureStateManagerImpl::FeatureStateManagerImpl(
   registrar_.Init(pref_service_);
 
   // Listen for changes to each of the "enabled" feature names.
-  for (const auto& map_entry : feature_to_enabled_pref_name_map_) {
+  for (const auto& map_entry : kFeatureToEnabledPrefNameMap) {
     registrar_.Add(
         map_entry.second,
         base::BindRepeating(&FeatureStateManagerImpl::OnPrefValueChanged,
@@ -247,7 +250,7 @@ FeatureStateManagerImpl::FeatureStateManagerImpl(
   }
 
   // Also listen for changes to each of the "allowed" feature names.
-  for (const auto& map_entry : feature_to_allowed_pref_name_map_) {
+  for (const auto& map_entry : kFeatureToAllowedPrefNameMap) {
     registrar_.Add(
         map_entry.second,
         base::BindRepeating(&FeatureStateManagerImpl::OnPrefValueChanged,
@@ -293,8 +296,7 @@ void FeatureStateManagerImpl::PerformSetFeatureEnabledState(
   // Note: Since |registrar_| observes changes to all relevant preferences,
   // this call will result in OnPrefValueChanged() being invoked, resulting in
   // observers being notified of the change.
-  pref_service_->SetBoolean(feature_to_enabled_pref_name_map_[feature],
-                            enabled);
+  pref_service_->SetBoolean(kFeatureToEnabledPrefNameMap.at(feature), enabled);
 }
 
 void FeatureStateManagerImpl::OnHostStatusChange(
@@ -372,11 +374,12 @@ mojom::FeatureState FeatureStateManagerImpl::ComputeFeatureState(
 bool FeatureStateManagerImpl::IsAllowedByPolicy(mojom::Feature feature) {
   // If no policy preference exists for this feature, the feature is implicitly
   // allowed.
-  if (!feature_to_allowed_pref_name_map_.contains(feature)) {
+  auto it = kFeatureToAllowedPrefNameMap.find(feature);
+  if (it == kFeatureToAllowedPrefNameMap.end()) {
     return true;
   }
 
-  return pref_service_->GetBoolean(feature_to_allowed_pref_name_map_[feature]);
+  return pref_service_->GetBoolean(it->second);
 }
 
 bool FeatureStateManagerImpl::IsSupportedByChromebook(mojom::Feature feature) {
@@ -539,12 +542,13 @@ mojom::FeatureState FeatureStateManagerImpl::GetEnabledOrDisabledState(
                 : mojom::FeatureState::kDisabledByUser);
   }
 
-  if (!feature_to_enabled_pref_name_map_.contains(feature)) {
+  auto it = kFeatureToEnabledPrefNameMap.find(feature);
+  if (it == kFeatureToEnabledPrefNameMap.end()) {
     NOTREACHED() << "FeatureStateManagerImpl::GetEnabledOrDisabledState(): "
                  << "Feature not present in \"enabled pref\" map: " << feature;
   }
 
-  return pref_service_->GetBoolean(feature_to_enabled_pref_name_map_[feature])
+  return pref_service_->GetBoolean(it->second)
              ? mojom::FeatureState::kEnabledByUser
              : mojom::FeatureState::kDisabledByUser;
 }
