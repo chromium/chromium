@@ -6,6 +6,11 @@ import {AudioLevelsProcessor} from './audio_levels.js';
 import type {Bump} from './audio_simulation_utils.js';
 import {clamp, getAmbientSimulatedMotion, makeSimulatedAudioBump, MS_PER_FRAME, RECORDING_WAVE_AMPLITUDE_DECAY_RATE, RECORDING_WAVE_SPEECH_BUMP_DURATION_MULT, RECORDING_WAVE_SPEECH_BUMP_DURATION_OFFSET, RECORDING_WAVE_SPEECH_BUMP_MAX_VOL_MULT, RECORDING_WAVE_SPEECH_BUMP_MAX_VOL_OFFSET, RECORDING_WAVE_SPEECH_RECEIVED_VOL_SPIKE, RECORDING_WAVE_SYLLABLE_BUMP_DURATION_MULT, RECORDING_WAVE_SYLLABLE_BUMP_DURATION_OFFSET, RECORDING_WAVE_SYLLABLE_BUMP_MAX_VOL_MULT, RECORDING_WAVE_SYLLABLE_BUMP_MAX_VOL_OFFSET, RECORDING_WAVE_TRANSCRIPT_MIN_SPIKE, RECORDING_WAVE_TRANSCRIPT_SPIKE_RANGE, triggerSyllableBumps, updateBumpsAndGetSum} from './audio_simulation_utils.js';
 
+// `<recording-wave>`'s underdamped spring overshoots target bar heights by
+// ~1.37x and was tuned for simulated bumps peaking around ~0.55; scale raw
+// [0, 1] external speech levels so normal speech stays comfortably mid-range.
+const EXTERNAL_RECORDING_WAVE_LEVEL_SCALE: number = 0.65;
+
 export class AudioProcessorService {
   private audioContext: AudioContext|null = null;
   private analyser: AnalyserNode|null = null;
@@ -27,9 +32,40 @@ export class AudioProcessorService {
   private activeSimulatedBumps: Bump[] = [];
   private receivedSpeech: boolean = false;
   private lastSyllableCount: number = 0;
+  private externalLevel: number|null = null;
 
   setSimulate(simulate: boolean): void {
     this.simulate = simulate;
+    if (!simulate) {
+      this.resetExternalLevel();
+    }
+  }
+
+  updateExternalLevel(level: number): void {
+    if (!this.simulate || Number.isNaN(level)) {
+      return;
+    }
+    this.externalLevel = level;
+    this.activeSimulatedBumps = [];
+    if (this.isListening) {
+      this.pendingSpikeAmplitude = Math.max(
+          this.pendingSpikeAmplitude,
+          level * EXTERNAL_RECORDING_WAVE_LEVEL_SCALE);
+    }
+  }
+
+  hasLiveExternalLevel(): boolean {
+    return this.simulate && this.externalLevel !== null;
+  }
+
+  getExternalLevel(): number {
+    return this.simulate && this.externalLevel !== null ? this.externalLevel :
+                                                          0;
+  }
+
+  resetExternalLevel(): void {
+    this.externalLevel = null;
+    this.pendingSpikeAmplitude = 0;
   }
 
   // Returning a boolean lets the UI know if it actually worked
@@ -40,7 +76,9 @@ export class AudioProcessorService {
       this.startTimeMs = performance.now();
       this.lastVolumeTimeMs = this.startTimeMs;
       this.decayingAmplitude = 0;
-      this.pendingSpikeAmplitude = 0;
+      this.pendingSpikeAmplitude = this.externalLevel !== null ?
+          this.externalLevel * EXTERNAL_RECORDING_WAVE_LEVEL_SCALE :
+          0;
       this.activeSimulatedBumps = [];
       this.lastSyllableCount = 0;
       this.receivedSpeech = false;
@@ -134,13 +172,11 @@ export class AudioProcessorService {
       const now = performance.now();
       const currentVirtualFrame = this.getCurrentVirtualFrame();
 
-      const ambientSimulatedMotion =
-          getAmbientSimulatedMotion(currentVirtualFrame);
-
-      const sum =
-          updateBumpsAndGetSum(this.activeSimulatedBumps, currentVirtualFrame);
-
-      const rawInputLevel = ambientSimulatedMotion + sum;
+      const rawInputLevel = this.externalLevel !== null ?
+          this.externalLevel * EXTERNAL_RECORDING_WAVE_LEVEL_SCALE :
+          getAmbientSimulatedMotion(currentVirtualFrame) +
+              updateBumpsAndGetSum(
+                  this.activeSimulatedBumps, currentVirtualFrame);
 
       const elapsedMs = now - this.lastVolumeTimeMs;
       const elapsedFrames = elapsedMs / MS_PER_FRAME;
@@ -160,6 +196,9 @@ export class AudioProcessorService {
           0, 1);
       this.pendingSpikeAmplitude = 0;
 
+      if (this.externalLevel !== null && this.decayingAmplitude < 0.02) {
+        this.decayingAmplitude = 0;
+      }
       return this.decayingAmplitude;
     }
 
@@ -173,7 +212,7 @@ export class AudioProcessorService {
   }
 
   updateTranscript(transcript: string): void {
-    if (!this.simulate || !this.isListening) {
+    if (!this.simulate || !this.isListening || this.externalLevel !== null) {
       return;
     }
     const previousSyllableCount = this.lastSyllableCount;
@@ -194,7 +233,7 @@ export class AudioProcessorService {
   }
 
   updateReceivedSpeech(receivedSpeech: boolean): void {
-    if (!this.simulate || !this.isListening) {
+    if (!this.simulate || !this.isListening || this.externalLevel !== null) {
       return;
     }
     if (receivedSpeech && !this.receivedSpeech) {
@@ -223,9 +262,9 @@ export class AudioProcessorService {
     if (this.simulate) {
       this.activeSimulatedBumps = [];
       this.decayingAmplitude = 0;
-      this.pendingSpikeAmplitude = 0;
       this.lastSyllableCount = 0;
       this.receivedSpeech = false;
+      this.resetExternalLevel();
       return;
     }
     if (this.mediaStream) {

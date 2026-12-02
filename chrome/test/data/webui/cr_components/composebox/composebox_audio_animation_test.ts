@@ -4,6 +4,7 @@
 
 import 'chrome://resources/cr_components/search/audio_wave.js';
 
+import {AudioProcessor} from 'chrome://resources/cr_components/search/audio_processor.service.js';
 import {bezierEasing, makeSimulatedAudioBump} from 'chrome://resources/cr_components/search/audio_simulation_utils.js';
 import type {Bump} from 'chrome://resources/cr_components/search/audio_simulation_utils.js';
 import {weightedAverage} from 'chrome://resources/cr_components/search/audio_wave.js';
@@ -495,4 +496,36 @@ suite('Composebox audio wave animation', () => {
       Math.random = originalRandom;
     }
   });
+
+  test(
+      'live external audio levels drive audio-wave and suppress ' +
+          'simulated transcript bumps',
+      async () => {
+        AudioProcessor.setSimulate(true);
+        try {
+          audioWaveElement.isListening = true;
+          await audioWaveElement.updateComplete;
+          await microtasksFinished();
+
+          AudioProcessor.updateExternalLevel(0.8);
+          audioWaveElement.updateVolume_();
+          assertAlmostEquals(0.28, audioWaveElement.volumeHistory_[0]!, 0.001);
+
+          AudioProcessor.updateExternalLevel(0);
+          audioWaveElement.frame_ = 120;
+          audioWaveElement.updateVolume_();
+          assertEquals(0, audioWaveElement.volumeHistory_[0]!);
+
+          // Delayed receivedSpeech and transcript updates should not add fake
+          // bumps when live external audio levels are active.
+          audioWaveElement.receivedSpeech = true;
+          audioWaveElement.transcript = 'hello world';
+          await audioWaveElement.updateComplete;
+          await microtasksFinished();
+          assertEquals(0, audioWaveElement.activeSimulatedBumps_.length);
+        } finally {
+          AudioProcessor.resetExternalLevel();
+          AudioProcessor.setSimulate(false);
+        }
+      });
 });

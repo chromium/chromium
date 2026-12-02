@@ -5,6 +5,7 @@
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 
+import {AudioProcessor} from './audio_processor.service.js';
 import {AMPLITUDE_DECAY_RATE, applySensitivityEasing, clamp, getAmbientSimulatedMotion, makeSimulatedAudioBump, MS_PER_FRAME, SPEECH_RECEIVED_BUMP_DURATION_MULT, SPEECH_RECEIVED_BUMP_DURATION_OFFSET, SPEECH_RECEIVED_BUMP_MAX_VOL_MULT, SPEECH_RECEIVED_BUMP_MAX_VOL_OFFSET, triggerSyllableBumps, updateBumpsAndGetSum} from './audio_simulation_utils.js';
 import type {Bump} from './audio_simulation_utils.js';
 import {getCss} from './audio_wave.css.js';
@@ -30,6 +31,9 @@ const WAVE_SIDE_MARGIN_PEAK: number = 10;
 
 const STROKE_WIDTH: number = 3;
 const SPEECH_RECEIVED_VOL_SPIKE: number = 0.4;
+// `<audio-wave>`'s Bezier arch (-25px) + vertical shift (-10px) were tuned for
+// simulated bumps in ~[0.08, 0.4]; scale [0, 1] external speech levels to fit.
+const EXTERNAL_AUDIO_LEVEL_SCALE: number = 0.35;
 
 const SMOOTHING_WINDOW_SIZE: number = 3;
 const SMOOTHING_BUFFER_SIZE: number = 5;
@@ -161,7 +165,7 @@ export class AudioWaveElement extends CrLitElement {
        * add a bump so do not have to wait for transcript to come in
        * from speech webkit.
        */
-      if (this.receivedSpeech) {
+      if (this.receivedSpeech && !AudioProcessor.hasLiveExternalLevel()) {
         this.decayingAmplitude_ = SPEECH_RECEIVED_VOL_SPIKE;
 
         for (let i = 0; i < this.volumeHistory_.length; i++) {
@@ -356,11 +360,13 @@ export class AudioWaveElement extends CrLitElement {
     /* 0 to 1 represents how much decimal % of volume can be
      * added in current frame due to mapping in mapToRange.
      */
-
-    // Combine ambient breathing wave + audio bump simulation:
-    this.volumeHistory_.unshift(
+    const volume = AudioProcessor.hasLiveExternalLevel() ?
+        clamp(
+            AudioProcessor.getExternalLevel() * EXTERNAL_AUDIO_LEVEL_SCALE, 0,
+            1) :
         getAmbientSimulatedMotion(this.frame_) +
-        this.getSimulatedAudioBumpsSum_());
+            this.getSimulatedAudioBumpsSum_();
+    this.volumeHistory_.unshift(volume);
 
     // Trim volume history if too long:
     if (this.volumeHistory_.length > SMOOTHING_BUFFER_SIZE) {
@@ -369,6 +375,10 @@ export class AudioWaveElement extends CrLitElement {
   }
 
   private handleNewWords_() {
+    if (AudioProcessor.hasLiveExternalLevel()) {
+      this.activeSimulatedBumps_ = [];
+      return;
+    }
     this.lastSyllableCount_ = triggerSyllableBumps(
         this.activeSimulatedBumps_, this.transcript, this.lastSyllableCount_,
         this.frame_);

@@ -11,6 +11,7 @@ import {ComposeboxProxyImpl} from 'chrome://resources/cr_components/composebox/c
 import type {ComposeboxVoiceSearchElement} from 'chrome://resources/cr_components/composebox/composebox_voice_search.js';
 import {VoiceSearchAction, VoiceSearchError} from 'chrome://resources/cr_components/composebox/composebox_voice_search.js';
 import {WindowProxy} from 'chrome://resources/cr_components/composebox/window_proxy.js';
+import {AudioProcessor} from 'chrome://resources/cr_components/search/audio_processor.service.js';
 import {createAutocompleteMatch} from 'chrome://resources/cr_components/search/autocomplete_match_utils.js';
 import {GlowAnimationState} from 'chrome://resources/cr_components/search/constants.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
@@ -1929,5 +1930,54 @@ suite('ComposeboxVoiceSearch', () => {
         assertTrue(window.getComputedStyle(input).maskImage !== 'none');
         assertEquals('auto', window.getComputedStyle(input).overflowY);
         assertEquals('none', window.getComputedStyle(input).scrollbarWidth);
+      });
+
+  test(
+      'onSpeechAudioLevelChanged updates AudioProcessor on Android only',
+      async () => {
+        const callbackRouterRemote =
+            ComposeboxProxyImpl.getInstance()
+                .searchboxCallbackRouter.$.bindNewPipeAndPassRemote();
+
+        // Non-Android default: external audio level events are ignored.
+        await openVoiceSearchUI();
+        callbackRouterRemote.onSpeechAudioLevelChanged(0.7);
+        await callbackRouterRemote.$.flushForTesting();
+        assertFalse(AudioProcessor.hasLiveExternalLevel());
+
+        // Android speech recognition: Mojo audio level updates feed
+        // AudioProcessor and reset on cleanup.
+        loadTimeData.overrideValues({androidSpeechRecognition: true});
+        await createComposeboxElement();
+        const androidVoiceSearch = await openVoiceSearchUI();
+        callbackRouterRemote.onSpeechAudioLevelChanged(0.7);
+        await callbackRouterRemote.$.flushForTesting();
+        assertTrue(AudioProcessor.hasLiveExternalLevel());
+        assertTrue(Math.abs(AudioProcessor.getExternalLevel() - 0.7) < 1e-4);
+
+        androidVoiceSearch.voiceModeEndCleanupForTesting();
+        assertFalse(AudioProcessor.hasLiveExternalLevel());
+
+        // Late in-flight Mojo updates arriving after stop/cleanup must not
+        // re-enable external levels while idle.
+        callbackRouterRemote.onSpeechAudioLevelChanged(0.6);
+        await callbackRouterRemote.$.flushForTesting();
+        assertFalse(AudioProcessor.hasLiveExternalLevel());
+        assertEquals(0, AudioProcessor.getExternalLevel());
+
+        // Detaching and reattaching without changing `pageCallbackRouter`
+        // re-registers the Mojo listener.
+        const parentNode = androidVoiceSearch.parentNode!;
+        androidVoiceSearch.remove();
+        parentNode.appendChild(androidVoiceSearch);
+        await androidVoiceSearch.updateComplete;
+        androidVoiceSearch.start();
+        callbackRouterRemote.onSpeechAudioLevelChanged(0.5);
+        await callbackRouterRemote.$.flushForTesting();
+        assertTrue(AudioProcessor.hasLiveExternalLevel());
+        assertTrue(Math.abs(AudioProcessor.getExternalLevel() - 0.5) < 1e-4);
+
+        androidVoiceSearch.voiceModeEndCleanupForTesting();
+        AudioProcessor.setSimulate(false);
       });
 });
