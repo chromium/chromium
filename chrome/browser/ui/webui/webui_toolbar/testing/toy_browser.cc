@@ -48,7 +48,10 @@ class ToyBrowserControlsAdapter : public BrowserControlsAdapter {
     toy_browser_->back_button_hovered_ = true;
   }
 
-  void CreateNewSplitTab() override { toy_browser_->is_split_tab_ = true; }
+  void CreateNewSplitTab() override {
+    toy_browser_->is_split_tab_ = true;
+    ++toy_browser_->create_new_split_tab_count_;
+  }
 
   void NavigateHome(ui::mojom::WindowOpenDisposition disposition) override {
     toy_browser_->received_commands_.push_back(

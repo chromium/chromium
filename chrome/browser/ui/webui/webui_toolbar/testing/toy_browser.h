@@ -47,6 +47,7 @@ class ToyBrowser {
   void UnpinButton(toolbar_ui_api::mojom::ToolbarButtonType type);
 
   bool is_split_tab() const { return is_split_tab_; }
+  int create_new_split_tab_count() const { return create_new_split_tab_count_; }
   bool is_back_button_hovered() const { return back_button_hovered_; }
 
  private:
@@ -55,6 +56,8 @@ class ToyBrowser {
   // True when split tab is created. This state currently sticks, with no way
   // to unset it.
   bool is_split_tab_ = false;
+  // Number of times a new split tab was requested.
+  int create_new_split_tab_count_ = 0;
   bool back_button_hovered_ = false;
 };
 

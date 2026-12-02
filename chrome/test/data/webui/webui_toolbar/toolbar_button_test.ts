@@ -889,8 +889,10 @@ suite('SplitTabsButton', function() {
     browserProxy = new TestToolbarBrowserProxy();
     browserControlsHandler = new TestBrowserProxy(['splitActiveTab']);
     browserProxy.browserControlsHandler = {
-      splitActiveTab: () =>
-          browserControlsHandler.methodCalled('splitActiveTab'),
+      splitActiveTab: () => {
+        browserControlsHandler.methodCalled('splitActiveTab');
+        return Promise.resolve({});
+      },
     };
     BrowserProxyImpl.setInstance(browserProxy);
 
