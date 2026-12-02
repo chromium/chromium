@@ -1488,7 +1488,6 @@ public class WebContentsAccessibilityTest {
     @Test
     @SmallTest
     @DisableFeatures(ContentFeatures.ACCESSIBILITY_DEPRECATE_JAVA_NODE_CACHE)
-    @DisabledTest(message = "Flaky, see crbug.com/457725708")
     public void testUMAHistograms_Cache() throws Throwable {
         // Build a simple web page with a few nodes to traverse.
         setupTestWithHTML(
@@ -7308,6 +7307,10 @@ public class WebContentsAccessibilityTest {
         Assert.assertNotNull(NODE_TIMEOUT_ERROR, nodeInfo1);
         Assert.assertNotNull(NODE_TIMEOUT_ERROR, nodeInfo2);
         Assert.assertNotNull(NODE_TIMEOUT_ERROR, nodeInfo3);
+
+        // Flush an atomic update so mMaxNodesInCache records all 4 cached nodes (root + 3
+        // paragraphs) before focusNode() evicts entries from mNodeInfoCache.
+        mActivityTestRule.sendReadyForTestSignal();
 
         // Focus each node in turn to generate events.
         focusNode(vvId1);
