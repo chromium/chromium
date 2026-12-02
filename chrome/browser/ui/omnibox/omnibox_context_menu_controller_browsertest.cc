@@ -47,7 +47,6 @@
 #include "components/omnibox/browser/autocomplete_input.h"
 #include "components/omnibox/common/composebox_features.h"
 #include "components/omnibox/common/omnibox_metrics_utils.h"
-#include "components/prefs/testing_pref_service.h"
 #include "components/strings/grit/components_strings.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/web_contents.h"
@@ -322,7 +321,6 @@ IN_PROC_BROWSER_TEST_F(OmniboxContextMenuControllerBrowserTest,
 #endif
 IN_PROC_BROWSER_TEST_F(OmniboxContextMenuControllerBrowserTest,
                        MAYBE_ExecuteCommand) {
-  TestingPrefServiceSimple pref_service;
   auto owning_window = gfx::NativeWindow();
   TestOmniboxPopupFileSelector file_selector(owning_window);
   OmniboxContextMenuController controller(&file_selector, GetWebContents());
