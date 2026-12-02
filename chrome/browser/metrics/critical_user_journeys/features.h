@@ -19,6 +19,7 @@ BASE_DECLARE_FEATURE(kClearBrowsingHistoryJourney);
 BASE_DECLARE_FEATURE(kViewDownloadedFileJourney);
 BASE_DECLARE_FEATURE(kViewDownloadedFileFromAppMenuJourney);
 BASE_DECLARE_FEATURE(kPinExtensionJourney);
+BASE_DECLARE_FEATURE(kPrintPreviewJourney);
 BASE_DECLARE_FEATURE(kSettingsGlowupJourneys);
 BASE_DECLARE_FEATURE(kSettingsAppearanceThemesJourney);
 BASE_DECLARE_FEATURE(kSettingsClearBrowsingDataJourney);
@@ -40,6 +41,9 @@ extern const char kHatsSurveyTriggerDownloadJourney[];
 
 BASE_DECLARE_FEATURE(kHappinessTrackingSurveysForPinExtensionJourney);
 extern const char kHatsSurveyTriggerPinExtensionJourney[];
+
+BASE_DECLARE_FEATURE(kHappinessTrackingSurveysForPrintPreviewJourney);
+extern const char kHatsSurveyTriggerPrintPreviewJourney[];
 
 BASE_DECLARE_FEATURE(kHappinessTrackingSurveysForClearBrowsingHistory);
 extern const char kHatsSurveyTriggerClearBrowsingHistory[];

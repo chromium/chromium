@@ -27,6 +27,7 @@
 #include "chrome/browser/ui/webui/settings/settings_element_ids.h"
 #include "chrome/test/base/testing_profile.h"
 #include "content/public/test/browser_task_environment.h"
+#include "printing/buildflags/buildflags.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/interaction/element_identifier.h"
@@ -751,5 +752,65 @@ TEST(CriticalUserJourneyShareUrlDisabledTest,
   histograms.ExpectTotalCount("CriticalUserJourney.ShareUrlJourney.StepReached",
                               0);
 }
+
+#if BUILDFLAG(ENABLE_PRINT_PREVIEW)
+TEST_F(CriticalUserJourneyProductionJourneysTest,
+       PrintPreviewJourneyOutcomesAndHatsSurvey) {
+  ASSERT_TRUE(CriticalUserJourneyServiceFactory::GetForProfile(&profile_));
+  auto* mock_hats = static_cast<MockHatsService*>(
+      HatsServiceFactory::GetForProfile(&profile_, true));
+
+  std::vector<SurveyStringData> captured_psds;
+  base::OnceClosure on_survey_launched;
+  EXPECT_CALL(*mock_hats, LaunchSurvey(kHatsSurveyTriggerPrintPreviewJourney,
+                                       testing::_, testing::_, testing::_,
+                                       testing::_, testing::_, testing::_))
+      .Times(2)
+      .WillRepeatedly([&](const std::string&, base::OnceClosure success_cb,
+                          base::OnceClosure, const SurveyBitsData&,
+                          const SurveyStringData& psd,
+                          const std::optional<std::string>&,
+                          const HatsService::SurveyOptions&) {
+        captured_psds.push_back(psd);
+        std::move(success_cb).Run();
+        if (on_survey_launched) {
+          std::move(on_survey_launched).Run();
+        }
+        return HatsService::LaunchError::kNone;
+      });
+
+  base::HistogramTester histograms;
+  ui::test::TestElement browser_view(kBrowserViewElementId, kTestContext);
+  browser_view.Show();
+
+  auto run_journey = [&](ui::CustomElementEventType end_event) {
+    base::RunLoop run_loop;
+    on_survey_launched = run_loop.QuitClosure();
+    ui::ElementTracker::GetFrameworkDelegate()->NotifyCustomEvent(
+        &browser_view, kPrintPreviewOpenedEventId);
+    ui::ElementTracker::GetFrameworkDelegate()->NotifyCustomEvent(&browser_view,
+                                                                  end_event);
+    run_loop.Run();
+  };
+
+  run_journey(kPrintPreviewPrintInitiatedEventId);
+  run_journey(kPrintPreviewFailedEventId);
+
+  ASSERT_EQ(captured_psds.size(), 2u);
+  EXPECT_EQ(captured_psds[0][kCujJourneyOutcomeKey],
+            kCujJourneyOutcomeCompleted);
+  EXPECT_EQ(captured_psds[1][kCujJourneyOutcomeKey],
+            kCujJourneyOutcomeAbandoned);
+
+  histograms.ExpectBucketCount(
+      "CriticalUserJourney.PrintPreviewJourney.Result",
+      CriticalUserJourneySession::JourneyResult::kCompleted, 1);
+  histograms.ExpectBucketCount(
+      "CriticalUserJourney.PrintPreviewJourney.Result",
+      CriticalUserJourneySession::JourneyResult::kAbandoned, 1);
+  histograms.ExpectTotalCount(
+      "CriticalUserJourney.PrintPreviewJourney.OverallDuration", 1);
+}
+#endif  // BUILDFLAG(ENABLE_PRINT_PREVIEW)
 
 }  // namespace metrics

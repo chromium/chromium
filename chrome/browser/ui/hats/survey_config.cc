@@ -738,6 +738,13 @@ std::vector<hats::SurveyConfig> GetAllSurveyConfigs() {
       /*product_specific_string_data_fields=*/cuj_string_psd_fields);
 
   survey_configs.emplace_back(
+      &metrics::kHappinessTrackingSurveysForPrintPreviewJourney,
+      metrics::kHatsSurveyTriggerPrintPreviewJourney,
+      /*presupplied_trigger_id=*/"PfADLutFJ0ugnJ3q1cK0U8SsapjD",
+      /*product_specific_bits_data_fields=*/std::vector<std::string>{},
+      /*product_specific_string_data_fields=*/cuj_string_psd_fields);
+
+  survey_configs.emplace_back(
       &metrics::kHappinessTrackingSurveysForSplitViewJourney,
       metrics::kHatsSurveyTriggerSplitViewJourney,
       /*presupplied_trigger_id=*/"JWstXsEYP0ugnJ3q1cK0V5mWVWfQ",

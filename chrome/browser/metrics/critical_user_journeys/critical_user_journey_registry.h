@@ -34,6 +34,18 @@ enum class PinExtensionJourneySteps {
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/critical_user_journeys/enums.xml:PinExtensionJourneySteps)
 
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+// LINT.IfChange(PrintPreviewJourneySteps)
+enum class PrintPreviewJourneySteps {
+  kOpened = 1,
+  kPrintInitiated = 2,
+  kCancelled = 3,
+  kPreviewFailed = 4,
+  kInitiatorClosed = 5,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/critical_user_journeys/enums.xml:PrintPreviewJourneySteps)
+
 // LINT.IfChange(ClearBrowsingHistoryJourneySteps)
 enum class ClearBrowsingHistoryJourneySteps {
   kOpenClearBrowsingDataDialogViaAccelerator = 1,

@@ -9,6 +9,9 @@
 #include <string_view>
 #include <utility>
 
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
+#include "base/memory/weak_ptr.h"
 #include "base/path_service.h"
 #include "base/strings/strcat.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -65,7 +68,17 @@
 #include "content/public/browser/download_manager.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/download_test_observer.h"
+#include "printing/buildflags/buildflags.h"
 #include "testing/gmock/include/gmock/gmock.h"
+
+#if BUILDFLAG(ENABLE_PRINT_PREVIEW)
+#include "chrome/browser/browser_process.h"
+#include "chrome/browser/printing/background_printing_manager.h"
+#include "chrome/browser/printing/print_error_dialog.h"
+#include "chrome/browser/printing/print_preview_dialog_controller.h"
+#include "chrome/browser/ui/webui/print_preview/print_preview_ui.h"
+#include "content/public/browser/web_ui.h"
+#endif  // BUILDFLAG(ENABLE_PRINT_PREVIEW)
 #include "ui/actions/actions.h"
 #include "ui/base/accelerators/accelerator.h"
 #include "ui/base/interaction/element_identifier.h"
@@ -77,6 +90,7 @@
 #include "ui/views/controls/menu/menu_item_view.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
+#include "url/url_constants.h"
 
 #if !BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/ui/download/download_display.h"
@@ -388,7 +402,7 @@ class RealCriticalUserJourneyServiceInteractiveTest
     feature_list_.InitWithFeatures(
         {kCriticalUserJourneyService, kViewDownloadedFileJourney,
          kViewDownloadedFileFromAppMenuJourney, kClearBrowsingHistoryJourney,
-         kShareUrlJourney, kSplitViewJourney},
+         kPrintPreviewJourney, kShareUrlJourney, kSplitViewJourney},
         {});
   }
   ~RealCriticalUserJourneyServiceInteractiveTest() override = default;
@@ -951,5 +965,133 @@ IN_PROC_BROWSER_TEST_F(RealCriticalUserJourneyServiceInteractiveTest,
   histograms.ExpectUniqueSample(
       result, CriticalUserJourneySession::JourneyResult::kCompleted, 1);
 }
+
+#if BUILDFLAG(ENABLE_PRINT_PREVIEW)
+IN_PROC_BROWSER_TEST_F(RealCriticalUserJourneyServiceInteractiveTest,
+                       PrintPreviewJourneyCompletionAndCancelDwell) {
+  SetShowPrintErrorDialogForTest(base::DoNothing());
+  base::ScopedClosureRunner reset_print_error_dialog(
+      base::BindOnce(&SetShowPrintErrorDialogForTest, base::NullCallback()));
+
+  base::HistogramTester histograms;
+
+  const std::string step_reached = base::StrCat(
+      {GetMetricJourneyPrefix(kPrintPreviewJourney), ".StepReached"});
+  const std::string step_aborted = base::StrCat(
+      {GetMetricJourneyPrefix(kPrintPreviewJourney), ".StepAborted"});
+  const std::string result =
+      base::StrCat({GetMetricJourneyPrefix(kPrintPreviewJourney), ".Result"});
+
+  // Add a second tab so we can test tab-switch resilience.
+  ASSERT_TRUE(
+      AddTabAtIndex(1, GURL(url::kAboutBlankURL), ui::PAGE_TRANSITION_TYPED));
+  browser()->tab_strip_model()->ActivateTabAt(0);
+  content::WebContents* initiator =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  ASSERT_TRUE(initiator);
+
+  auto* dialog_controller =
+      printing::PrintPreviewDialogController::GetInstance();
+  ASSERT_TRUE(dialog_controller);
+
+  int expected_opened_count = 0;
+  auto open_preview = [&]() -> content::WebContents* {
+    chrome::ExecuteCommand(browser(), IDC_PRINT);
+    content::WebContents* dialog = nullptr;
+    EXPECT_TRUE(base::test::RunUntil([&]() {
+      dialog = dialog_controller->GetPrintPreviewForContents(initiator);
+      return dialog && dialog->GetWebUI() &&
+             dialog->GetWebUI()
+                 ->GetController()
+                 ->GetAs<printing::PrintPreviewUI>();
+    }));
+    ++expected_opened_count;
+    EXPECT_TRUE(base::test::RunUntil([&]() {
+      return histograms.GetBucketCount(
+                 step_reached,
+                 static_cast<int>(PrintPreviewJourneySteps::kOpened)) ==
+             expected_opened_count;
+    }));
+    return dialog;
+  };
+
+  // Closing the preview dialog below the 2s dwell routes through
+  // `~PrintPreviewUI()` as `kCancelled` -> `kAbandonedBelowDwell`.
+  content::WebContents* cancel_dialog = open_preview();
+  ASSERT_TRUE(cancel_dialog);
+  auto* cancel_preview_ui = cancel_dialog->GetWebUI()
+                                ->GetController()
+                                ->GetAs<printing::PrintPreviewUI>();
+  ASSERT_TRUE(cancel_preview_ui);
+  cancel_preview_ui->OnClosePrintPreviewDialog();
+
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return histograms.GetBucketCount(result,
+                                     CriticalUserJourneySession::JourneyResult::
+                                         kAbandonedBelowDwell) == 1 &&
+           !dialog_controller->GetPrintPreviewForContents(initiator);
+  }));
+  histograms.ExpectBucketCount(
+      step_aborted, static_cast<int>(PrintPreviewJourneySteps::kCancelled), 1);
+
+  // Re-open Print Preview and verify tab-switch and background-print
+  // resilience before completion.
+  content::WebContents* preview_dialog = open_preview();
+  ASSERT_TRUE(preview_dialog);
+
+  // Switching away and back must NOT abandon or re-open the CUJ session.
+  browser()->tab_strip_model()->ActivateTabAt(1);
+  browser()->tab_strip_model()->ActivateTabAt(0);
+  EXPECT_EQ(
+      histograms.GetBucketCount(
+          step_reached, static_cast<int>(PrintPreviewJourneySteps::kOpened)),
+      2);
+  histograms.ExpectTotalCount(result, 1);
+
+  // Hiding the preview dialog for background printing (`PRINT_PENDING`) moves
+  // `preview_dialog` to BackgroundPrintingManager and closes the widget, but
+  // must NOT abandon the session.
+  auto* print_preview_ui = preview_dialog->GetWebUI()
+                               ->GetController()
+                               ->GetAs<printing::PrintPreviewUI>();
+  ASSERT_TRUE(print_preview_ui);
+  print_preview_ui->OnHidePreviewDialog();
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return g_browser_process->background_printing_manager()
+        ->HasPrintPreviewDialog(preview_dialog);
+  }));
+  histograms.ExpectTotalCount(result, 1);
+
+  // Emitting print completion after backgrounding still completes the journey.
+  print_preview_ui->RecordCujOutcome(
+      printing::PrintPreviewUI::CujOutcome::kPrintInitiated);
+
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return histograms.GetBucketCount(
+               result, CriticalUserJourneySession::JourneyResult::kCompleted) ==
+           1;
+  }));
+  histograms.ExpectBucketCount(
+      step_reached, static_cast<int>(PrintPreviewJourneySteps::kOpened), 2);
+  histograms.ExpectBucketCount(
+      step_reached, static_cast<int>(PrintPreviewJourneySteps::kPrintInitiated),
+      1);
+  histograms.ExpectBucketCount(
+      result, CriticalUserJourneySession::JourneyResult::kAbandonedBelowDwell,
+      1);
+  histograms.ExpectBucketCount(
+      result, CriticalUserJourneySession::JourneyResult::kCompleted, 1);
+  histograms.ExpectTotalCount(result, 2);
+
+  // Clean up the backgrounded preview dialog so browser teardown does not
+  // treat it as an interrupted pending print job.
+  base::WeakPtr<content::WebContents> weak_preview =
+      preview_dialog->GetWeakPtr();
+  dialog_controller->EraseInitiatorInfo(preview_dialog);
+  g_browser_process->background_printing_manager()->OnPrintRequestCancelled(
+      preview_dialog);
+  EXPECT_TRUE(base::test::RunUntil([&]() { return !weak_preview; }));
+}
+#endif  // BUILDFLAG(ENABLE_PRINT_PREVIEW)
 
 }  // namespace metrics

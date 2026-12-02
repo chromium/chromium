@@ -80,6 +80,18 @@ This file defines enums used in Critical User Journey histograms.
 
 <!-- LINT.ThenChange(//chrome/browser/metrics/critical_user_journeys/critical_user_journey_registry.h:PinExtensionJourneySteps) -->
 
+<!-- LINT.IfChange(PrintPreviewJourneySteps) -->
+
+<enum name="PrintPreviewJourneySteps">
+  <int value="1" label="Print preview dialog opened"/>
+  <int value="2" label="Print or Save as PDF initiated"/>
+  <int value="3" label="Print preview cancelled or dismissed"/>
+  <int value="4" label="Print preview failed"/>
+  <int value="5" label="Initiator tab closed or navigated"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/metrics/critical_user_journeys/critical_user_journey_registry.h:PrintPreviewJourneySteps) -->
+
 <!-- LINT.IfChange(ReadAnythingJourneySteps) -->
 
 <enum name="ReadAnythingJourneySteps">

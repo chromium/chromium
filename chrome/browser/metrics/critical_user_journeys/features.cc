@@ -17,6 +17,7 @@ BASE_FEATURE(kViewDownloadedFileJourney, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kViewDownloadedFileFromAppMenuJourney,
              base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kPinExtensionJourney, base::FEATURE_ENABLED_BY_DEFAULT);
+BASE_FEATURE(kPrintPreviewJourney, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kSettingsGlowupJourneys, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kSettingsAppearanceThemesJourney,
              base::FEATURE_ENABLED_BY_DEFAULT);
@@ -65,6 +66,10 @@ const char kHatsSurveyTriggerReadAnythingJourney[] = "read-anything-journey";
 BASE_FEATURE(kHappinessTrackingSurveysForShareUrlJourney,
              base::FEATURE_DISABLED_BY_DEFAULT);
 const char kHatsSurveyTriggerShareUrlJourney[] = "share-url-journey";
+
+BASE_FEATURE(kHappinessTrackingSurveysForPrintPreviewJourney,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+const char kHatsSurveyTriggerPrintPreviewJourney[] = "print-preview-journey";
 
 BASE_FEATURE(kHappinessTrackingSurveysForSplitViewJourney,
              base::FEATURE_DISABLED_BY_DEFAULT);

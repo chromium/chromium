@@ -15,6 +15,7 @@
 #include "chrome/browser/ui/toolbar/app_menu_model.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/webui/settings/settings_element_ids.h"
+#include "printing/buildflags/buildflags.h"
 #include "ui/base/interaction/interaction_sequence.h"
 
 namespace metrics {
@@ -168,6 +169,32 @@ void CriticalUserJourneyRegistry::AddJourneys() {
                    ui::InteractionSequence::ContextMode::kAny)
           .LaunchHatsSurveyOnCompletion(read_anything_hats_params)
           .Build());
+
+#if BUILDFLAG(ENABLE_PRINT_PREVIEW)
+  // Print Preview
+  HatsParams print_preview_hats_params;
+  print_preview_hats_params.trigger =
+      metrics::kHatsSurveyTriggerPrintPreviewJourney;
+  AddJourney(CriticalUserJourney::Builder(&kPrintPreviewJourney)
+                 .AddStep(kPrintPreviewOpenedEventId,
+                          ui::InteractionSequence::StepType::kCustomEvent,
+                          PrintPreviewJourneySteps::kOpened)
+                 .AddAnyOf({
+                     Branch(kPrintPreviewPrintInitiatedEventId,
+                            PrintPreviewJourneySteps::kPrintInitiated),
+                     Branch(kPrintPreviewCancelledEventId,
+                            PrintPreviewJourneySteps::kCancelled)
+                         .SetExitBranch(/*min_dwell=*/base::Seconds(2)),
+                     Branch(kPrintPreviewFailedEventId,
+                            PrintPreviewJourneySteps::kPreviewFailed)
+                         .SetExitBranch(),
+                     Branch(kPrintPreviewInitiatorClosedEventId,
+                            PrintPreviewJourneySteps::kInitiatorClosed)
+                         .SetExitBranch(),
+                 })
+                 .LaunchHatsSurveyOnCompletion(print_preview_hats_params)
+                 .Build());
+#endif  // BUILDFLAG(ENABLE_PRINT_PREVIEW)
 
   // Split View
   AddJourney(
