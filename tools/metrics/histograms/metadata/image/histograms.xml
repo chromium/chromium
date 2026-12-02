@@ -437,7 +437,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram
-    name="ImageAnnotationService.{ImageAnnotationServiceAnnotationType}.AccessibilityV1.Status"
+    name="ImageAnnotationService.{ImageAnnotationServiceEngine}.AccessibilityV1.Status"
     enum="GoogleRpcCode" expires_after="2027-11-23">
   <owner>dtseng@chromium.org</owner>
   <owner>amoylan@chromium.org</owner>
@@ -446,12 +446,17 @@ chromium-metrics-reviews@google.com.
   <owner>chrome-a11y-core@google.com</owner>
   <summary>
     For each annotation backend run by the image annotation server, records the
-    gRPC status reported. {ImageAnnotationServiceAnnotationType}
-
-    This metric was recorded with a broken name before M151.
+    gRPC status reported. {ImageAnnotationServiceEngine}
   </summary>
-  <token key="ImageAnnotationServiceAnnotationType"
-      variants="ImageAnnotationServiceAnnotationType"/>
+  <token key="ImageAnnotationServiceEngine">
+    <variant name="Desc"
+        summary="Description engine. This metric was not registered in
+                 histograms.xml before M160 (and was recorded with a broken
+                 name before M151)."/>
+    <variant name="Ocr"
+        summary="Specialized OCR engine. This metric was recorded with a
+                 broken name before M151."/>
+  </token>
 </histogram>
 
 <histogram name="ImageFetcher.CacheMetadataCount{ImageFetcherCacheStrategy}"
