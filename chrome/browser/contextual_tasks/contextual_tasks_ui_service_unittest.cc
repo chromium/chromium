@@ -4,6 +4,8 @@
 
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service.h"
 
+#include "base/containers/flat_map.h"
+#include "base/functional/callback_helpers.h"
 #include "base/run_loop.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
@@ -3253,6 +3255,69 @@ TEST_F(ContextualTasksUiServiceTest,
   EXPECT_EQ(webui_url, new_url);
 
   contextual_tasks::SetForcedEmbeddedPageHostOverride(std::nullopt);
+}
+
+TEST_F(ContextualTasksUiServiceTest,
+       AddRequiredSidePanelUrlChanges_WithForcedParams) {
+  base::ScopedClosureRunner reset(base::BindOnce(
+      &contextual_tasks::SetForcedEmbeddedPageParamsOverride, std::nullopt));
+
+  auto web_contents = content::WebContentsTester::CreateTestWebContents(
+      profile_.get(), content::SiteInstance::Create(profile_.get()));
+  service_for_nav_->SetIsWebContentsInSidePanelForTesting(true);
+  ON_CALL(*aim_eligibility_service_, IsAimUrl(_, _))
+      .WillByDefault(Return(true));
+
+  base::flat_map<std::string, std::string> forced_params = {{"deb", "0"},
+                                                            {"flag", ""},
+                                                            {"gsc", "1"},
+                                                            {"my param", "1"},
+                                                            {"note", "a'b c"}};
+  contextual_tasks::SetForcedEmbeddedPageParamsOverride(
+      std::move(forced_params));
+
+  GURL url("https://www.google.com/search?udm=50&q=test&deb=1");
+  EXPECT_TRUE(service_for_nav_->ShouldAddRequiredSidePanelUrlChanges(
+      CreateOpenUrlParams(url, /*is_renderer_initiated=*/true),
+      web_contents.get()));
+
+  GURL new_url = ContextualTasksUiService::AddRequiredSidePanelUrlChanges(
+      url, web_contents.get());
+
+  std::string val;
+  EXPECT_TRUE(net::GetValueForKeyInQuery(new_url, "deb", &val));
+  EXPECT_EQ("0", val);
+  EXPECT_TRUE(net::GetValueForKeyInQuery(new_url, "flag", &val));
+  EXPECT_EQ("", val);
+  EXPECT_TRUE(net::GetValueForKeyInQuery(new_url, "gsc", &val));
+  EXPECT_EQ("1", val);
+  EXPECT_TRUE(net::GetValueForKeyInQuery(new_url, "my+param", &val));
+  EXPECT_EQ("1", val);
+  EXPECT_TRUE(net::GetValueForKeyInQuery(new_url, "note", &val));
+  EXPECT_EQ("a'b c", val);
+  EXPECT_TRUE(net::GetValueForKeyInQuery(new_url, "q", &val));
+  EXPECT_EQ("test", val);
+
+  // Already-rewritten URL requires no further changes even when overriding a
+  // common search param like `gsc`.
+  EXPECT_FALSE(service_for_nav_->ShouldAddRequiredSidePanelUrlChanges(
+      CreateOpenUrlParams(new_url, /*is_renderer_initiated=*/true),
+      web_contents.get()));
+  EXPECT_EQ(new_url, ContextualTasksUiService::AddRequiredSidePanelUrlChanges(
+                         new_url, web_contents.get()));
+
+  // Sign-in, CAPTCHA, and non-HTTP/HTTPS URLs are left unmodified.
+  const GURL signin_url("https://login.corp.google.com/signin");
+  EXPECT_EQ(signin_url,
+            ContextualTasksUiService::AddRequiredSidePanelUrlChanges(
+                signin_url, web_contents.get()));
+  const GURL captcha_url("https://www.google.com/sorry/index");
+  EXPECT_EQ(captcha_url,
+            ContextualTasksUiService::AddRequiredSidePanelUrlChanges(
+                captcha_url, web_contents.get()));
+  const GURL webui_url("chrome://contextual-tasks/?chrome_task_id=123");
+  EXPECT_EQ(webui_url, ContextualTasksUiService::AddRequiredSidePanelUrlChanges(
+                           webui_url, web_contents.get()));
 }
 
 TEST_F(ContextualTasksUiServiceTest,

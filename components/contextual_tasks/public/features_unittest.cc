@@ -4,6 +4,8 @@
 
 #include "components/contextual_tasks/public/features.h"
 
+#include "base/containers/flat_map.h"
+#include "base/functional/callback_helpers.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "components/contextual_tasks/public/host_override.h"
@@ -106,6 +108,66 @@ TEST(FeaturesTest, ForcedEmbeddedPageHost_SetOverrideRuntime) {
 
   SetForcedEmbeddedPageHostOverride(std::nullopt);
   EXPECT_EQ(std::nullopt, GetForcedEmbeddedPageHost());
+}
+
+TEST(FeaturesTest, ForcedEmbeddedPageParams_DefaultEmpty) {
+  EXPECT_TRUE(GetForcedEmbeddedPageParams().empty());
+}
+
+TEST(FeaturesTest, ForcedEmbeddedPageParams_FromFeatureParam) {
+  base::test::ScopedFeatureList scoped_features;
+  scoped_features.InitAndEnableFeatureWithParameters(
+      kContextualTasks,
+      {{"contextual-tasks-forced-embedded-page-params",
+        "?=ignored&hl=en&deb=0&flag&empty_val=&hl=ja&note=a%27b+c"}});
+
+  const base::flat_map<std::string, std::string> expected = {{"deb", "0"},
+                                                             {"empty_val", ""},
+                                                             {"flag", ""},
+                                                             {"hl", "ja"},
+                                                             {"note", "a'b c"}};
+  EXPECT_EQ(expected, GetForcedEmbeddedPageParams());
+}
+
+TEST(FeaturesTest, ForcedEmbeddedPageParams_SetOverrideRuntime) {
+  base::ScopedClosureRunner reset(
+      base::BindOnce(&SetForcedEmbeddedPageParamsOverride, std::nullopt));
+
+  base::flat_map<std::string, std::string> runtime_params = {
+      {"", "ignored"}, {"deb", "0"}, {"empty_val", ""}, {"gl", "us"}};
+  SetForcedEmbeddedPageParamsOverride(std::move(runtime_params));
+  const base::flat_map<std::string, std::string> expected = {
+      {"deb", "0"}, {"empty_val", ""}, {"gl", "us"}};
+  EXPECT_EQ(expected, GetForcedEmbeddedPageParams());
+
+  SetForcedEmbeddedPageParamsOverride(
+      base::flat_map<std::string, std::string>{});
+  EXPECT_TRUE(GetForcedEmbeddedPageParams().empty());
+}
+
+TEST(FeaturesTest, ForcedEmbeddedPageParams_RuntimeOverrideTakesPrecedence) {
+  base::ScopedClosureRunner reset(
+      base::BindOnce(&SetForcedEmbeddedPageParamsOverride, std::nullopt));
+  base::test::ScopedFeatureList scoped_features;
+  scoped_features.InitAndEnableFeatureWithParameters(
+      kContextualTasks,
+      {{"contextual-tasks-forced-embedded-page-params", "hl=ja&cs=1"}});
+
+  base::flat_map<std::string, std::string> override_params = {{"deb", "0"}};
+  SetForcedEmbeddedPageParamsOverride(override_params);
+  EXPECT_EQ(override_params, GetForcedEmbeddedPageParams());
+
+  // An explicit empty map clears all forced params without falling back to the
+  // feature param.
+  SetForcedEmbeddedPageParamsOverride(
+      base::flat_map<std::string, std::string>{});
+  EXPECT_TRUE(GetForcedEmbeddedPageParams().empty());
+
+  // Clearing the runtime override restores the feature param fallback.
+  SetForcedEmbeddedPageParamsOverride(std::nullopt);
+  const base::flat_map<std::string, std::string> expected_from_flag = {
+      {"cs", "1"}, {"hl", "ja"}};
+  EXPECT_EQ(expected_from_flag, GetForcedEmbeddedPageParams());
 }
 
 TEST(FeaturesTest, IsContextualTasksUnboundedMenuEnabled_DefaultDisabled) {
