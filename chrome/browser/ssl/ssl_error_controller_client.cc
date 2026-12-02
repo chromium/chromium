@@ -16,11 +16,13 @@
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/certificate_viewer.h"
+#include "chrome/browser/global_features.h"
 #include "chrome/browser/interstitials/enterprise_util.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ssl/stateful_ssl_host_state_delegate_factory.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/common/url_constants.h"
+#include "components/application_locale_storage/application_locale_storage.h"
 #include "components/safe_browsing/core/common/safe_browsing_prefs.h"
 #include "components/security_interstitials/content/content_metrics_helper.h"
 #include "components/security_interstitials/content/settings_page_helper.h"
@@ -65,7 +67,10 @@ SSLErrorControllerClient::SSLErrorControllerClient(
           std::move(metrics_helper),
           Profile::FromBrowserContext(web_contents->GetBrowserContext())
               ->GetPrefs(),
-          g_browser_process->GetApplicationLocale(),
+          std::string(g_browser_process->GetFeatures()
+                          ->application_locale_storage()
+                          ->GetTag()
+                          .tag_string()),
           chrome::ChromeUINewTabURLAsGURL(),
           std::move(settings_page_helper)),
       ssl_info_(ssl_info),

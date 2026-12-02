@@ -4,12 +4,16 @@
 
 #include "chrome/browser/ssl/https_only_mode_controller_client.h"
 
+#include <string>
+
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/global_features.h"
 #include "chrome/browser/interstitials/chrome_settings_page_helper.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ssl/https_only_mode_tab_helper.h"
 #include "chrome/browser/ssl/stateful_ssl_host_state_delegate_factory.h"
 #include "chrome/common/webui_url_constants.h"
+#include "components/application_locale_storage/application_locale_storage.h"
 #include "components/security_interstitials/content/settings_page_helper.h"
 #include "components/security_interstitials/content/stateful_ssl_host_state_delegate.h"
 #include "components/security_interstitials/core/metrics_helper.h"
@@ -35,7 +39,10 @@ HttpsOnlyModeControllerClient::HttpsOnlyModeControllerClient(
           GetMetricsHelper(request_url),
           Profile::FromBrowserContext(web_contents->GetBrowserContext())
               ->GetPrefs(),
-          g_browser_process->GetApplicationLocale(),
+          std::string(g_browser_process->GetFeatures()
+                          ->application_locale_storage()
+                          ->GetTag()
+                          .tag_string()),
           chrome::ChromeUINewTabURLAsGURL(),
           std::move(settings_page_helper)),
       web_contents_(web_contents),
