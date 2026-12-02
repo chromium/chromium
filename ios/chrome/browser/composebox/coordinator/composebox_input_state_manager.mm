@@ -13,6 +13,7 @@
 #import "base/strings/sys_string_conversions.h"
 #import "components/contextual_search/contextual_search_metrics_recorder.h"
 #import "components/contextual_search/contextual_search_session_handle.h"
+#import "components/contextual_search/input_state_model_routing.h"
 #import "components/omnibox/browser/aim_eligibility_service.h"
 #import "components/omnibox/common/omnibox_features.h"
 #import "components/prefs/pref_service.h"
@@ -782,6 +783,9 @@ omnibox::InputType InputTypeForItemType(ComposeboxInputItemType item_type) {
   }
   if ([self isDynamicAIMFulfillmentEnabled]) {
     _inputStateModel->EnableDynamicAimFulfillment();
+    _inputStateModel->SetServerSrpInputMode(
+        contextual_search::ServerSrpInputModeFromResponse(
+            _aimEligibilityService->GetMostRecentResponse()));
   }
 
   [self startInputStateObservation];

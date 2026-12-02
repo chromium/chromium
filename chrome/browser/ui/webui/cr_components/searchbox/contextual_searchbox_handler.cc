@@ -1862,19 +1862,8 @@ void ContextualSearchboxHandler::UpdateServerSrpInputMode() {
   }
   const omnibox::AimEligibilityResponse& response =
       aim_eligibility_service->GetMostRecentResponse();
-  if (response.has_srp_input_mode()) {
-    if (omnibox::AimEligibilityResponse::SrpInputMode_IsValid(
-            response.srp_input_mode())) {
-      input_state_model_->SetServerSrpInputMode(
-          static_cast<contextual_search::SrpInputMode>(
-              response.srp_input_mode()));
-    } else {
-      input_state_model_->SetServerSrpInputMode(
-          contextual_search::SrpInputMode::kAnyCombinationAllTypes);
-    }
-  } else {
-    input_state_model_->SetServerSrpInputMode(std::nullopt);
-  }
+  input_state_model_->SetServerSrpInputMode(
+      contextual_search::ServerSrpInputModeFromResponse(response));
 }
 
 void ContextualSearchboxHandler::InitializeInputStateModel() {

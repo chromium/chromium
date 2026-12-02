@@ -97,6 +97,7 @@
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
+#import "third_party/omnibox_proto/aim_eligibility_response.pb.h"
 #import "third_party/omnibox_proto/searchbox_config.pb.h"
 #import "url/gurl.h"
 
@@ -357,6 +358,8 @@ class ComposeboxInputPlateMediatorTest : public PlatformTest {
           this->aim_eligibility_callback_ = callback;
           return base::CallbackListSubscription();
         });
+    ON_CALL(*aim_eligibility_service_, GetMostRecentResponse())
+        .WillByDefault(testing::ReturnRef(aim_eligibility_response_));
 
     omnibox::RuleSet* rule_set = searchbox_config_.mutable_rule_set();
     rule_set->set_max_total_inputs(kMaxTotalInputs);
@@ -802,6 +805,7 @@ class ComposeboxInputPlateMediatorTest : public PlatformTest {
   std::unique_ptr<FakeVariationsClient> fake_variations_client_;
   search_engines::SearchEnginesTestEnvironment search_engines_test_environment_;
   std::unique_ptr<contextual_search::ContextualSearchService> service_;
+  omnibox::AimEligibilityResponse aim_eligibility_response_;
   std::unique_ptr<testing::NiceMock<MockAimEligibilityService>>
       aim_eligibility_service_;
   std::unique_ptr<FakeWebStateListDelegate> web_state_list_delegate_;
