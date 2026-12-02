@@ -19,7 +19,6 @@
 #include "extensions/browser/extension_registry_observer.h"
 #include "extensions/browser/mime_handler/stream_info.h"
 #include "extensions/common/extension_id.h"
-#include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/system/data_pipe.h"
 #include "services/network/public/mojom/url_response_head.mojom-forward.h"
 #include "url/gurl.h"
@@ -38,9 +37,6 @@ class WebContents;
 
 namespace extensions {
 
-namespace mime_handler {
-class BeforeUnloadControl;
-}
 class MimeHandlerStreamDelegate;
 class StreamContainer;
 
@@ -500,11 +496,6 @@ class MimeHandlerStreamManager
   void SetStreamContentHostFrameTreeNodeId(
       content::NavigationHandle* navigation_handle);
 
-  // Sets up beforeunload API support for full-page PDF viewers.
-  // TODO(crbug.com/40268279): Currently a no-op. Support the beforeunload API.
-  void SetUpBeforeUnloadControl(
-      mojo::PendingRemote<BeforeUnloadControl> before_unload_control_remote);
-
   // Stores stream info by embedder host info.
   StreamInfoMap stream_infos_;
 
@@ -532,7 +523,6 @@ class MimeHandlerStreamManager
   // Number of `ScopedDeferSelfDelete` objects alive.
   size_t self_delete_deferrals_ = 0;
 
-  // Needed to avoid use-after-free when setting up beforeunload API support.
   base::WeakPtrFactory<MimeHandlerStreamManager> weak_factory_{this};
 };
 
