@@ -11,6 +11,7 @@
 #include "base/base_export.h"
 #include "base/files/file.h"
 #include "base/files/file_path.h"
+#include "base/files/platform_file.h"
 #include "base/types/expected.h"
 
 namespace base {
@@ -59,7 +60,7 @@ namespace files_internal {
 struct OpenAndroidFileResult {
   OpenAndroidFileResult(
       FilePath content_uri,
-      int fd,
+      ScopedPlatformFile fd,
       android::ScopedJavaGlobalRef<jobject> java_parcel_file_descriptor,
       bool created);
 
@@ -72,10 +73,9 @@ struct OpenAndroidFileResult {
 
   // The content URI of the file that was opened.
   FilePath content_uri;
-  // The file descriptor. The caller gains ownership of it through the
-  // `java_parcel_file_descriptor` below. When it is closed (in
-  // `File::Close()`), the file descriptor is essentially closed.
-  int fd;
+  // Duplicated file descriptor (with FD_CLOEXEC) independent of
+  // `java_parcel_file_descriptor`. Both must be closed when `File` closes.
+  ScopedPlatformFile fd;
   // The corresponding Java ParcelFileDescriptor object.
   android::ScopedJavaGlobalRef<jobject> java_parcel_file_descriptor;
   // Set to true for `File::FLAG_CREATE_ALWAYS`, matching the POSIX convention

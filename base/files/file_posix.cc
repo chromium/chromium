@@ -593,9 +593,10 @@ void File::DoInitialize(const FilePath& path, uint32_t flags) {
     }
 
     // Save path for any call to GetInfo().
-    path_ = result->content_uri;
-    file_.reset(result->fd);
-    java_parcel_file_descriptor_ = result->java_parcel_file_descriptor;
+    path_ = std::move(result->content_uri);
+    file_ = std::move(result->fd);
+    java_parcel_file_descriptor_ =
+        std::move(result->java_parcel_file_descriptor);
     created_ = result->created;
     async_ = (flags & FLAG_ASYNC);
     error_details_ = FILE_OK;

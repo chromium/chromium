@@ -23,7 +23,7 @@ namespace base {
 namespace {
 
 struct OpenContentUriResult {
-  int fd;
+  ScopedPlatformFile fd;
   android::ScopedJavaGlobalRef<jobject> java_parcel_file_descriptor;
 };
 
@@ -51,12 +51,13 @@ expected<OpenContentUriResult, File::Error> OpenContentUriWithModeAndGetFd(
   ASSIGN_OR_RETURN(android::ScopedJavaLocalRef<jobject> pfd,
                    internal::OpenContentUriWithExplicitMode(path, mode));
 
-  int fd = internal::ContentUriGetFd(pfd);
-  if (fd < 0) {
+  ScopedPlatformFile fd = internal::ContentUriGetFd(pfd);
+  if (!fd.is_valid()) {
     internal::ContentUriClose(pfd);
     return unexpected(File::Error::FILE_ERROR_FAILED);
   }
-  return OpenContentUriResult{fd, android::ScopedJavaGlobalRef<jobject>(pfd)};
+  return OpenContentUriResult{std::move(fd),
+                              android::ScopedJavaGlobalRef<jobject>(pfd)};
 }
 
 std::optional<files_internal::VirtualDocumentPath> ParseVirtualPath(
@@ -118,7 +119,7 @@ File OpenAndroidDocument(const FilePath& content_uri,
     return File(result.error());
   }
 
-  return File(content_uri, ScopedPlatformFile(result->fd),
+  return File(content_uri, std::move(result->fd),
               std::move(result->java_parcel_file_descriptor));
 }
 
@@ -126,11 +127,11 @@ namespace files_internal {
 
 OpenAndroidFileResult::OpenAndroidFileResult(
     FilePath content_uri,
-    int fd,
+    ScopedPlatformFile fd,
     android::ScopedJavaGlobalRef<jobject> java_parcel_file_descriptor,
     bool created)
     : content_uri(std::move(content_uri)),
-      fd(fd),
+      fd(std::move(fd)),
       java_parcel_file_descriptor(std::move(java_parcel_file_descriptor)),
       created(created) {}
 
@@ -172,7 +173,7 @@ expected<OpenAndroidFileResult, File::Error> OpenAndroidFile(
   ASSIGN_OR_RETURN(OpenContentUriResult opened,
                    OpenContentUriWithModeAndGetFd(content_uri, *mode));
   return OpenAndroidFileResult(
-      std::move(content_uri), opened.fd,
+      std::move(content_uri), std::move(opened.fd),
       std::move(opened.java_parcel_file_descriptor),
       /*created=*/(flags & File::FLAG_CREATE_ALWAYS) != 0);
 }

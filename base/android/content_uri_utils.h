@@ -16,6 +16,7 @@
 #include "base/files/file.h"
 #include "base/files/file_enumerator.h"
 #include "base/files/file_path.h"
+#include "base/files/platform_file.h"
 #include "base/types/expected.h"
 
 namespace base {
@@ -66,8 +67,9 @@ base::expected<base::android::ScopedJavaLocalRef<jobject>, File::Error>
 OpenContentUriWithExplicitMode(const FilePath& content_uri,
                                std::string_view mode);
 
-// Returns the platform FD or -1 if `java_parcel_file_descriptor` is invalid.
-int ContentUriGetFd(
+// Duplicates the underlying platform FD with FD_CLOEXEC, or returns an invalid
+// descriptor if `java_parcel_file_descriptor` is invalid.
+ScopedPlatformFile ContentUriGetFd(
     const base::android::JavaRef<jobject>& java_parcel_file_descriptor);
 
 // Closes `java_parcel_file_descriptor`.

@@ -80,16 +80,17 @@ OpenContentUriWithExplicitMode(const FilePath& content_uri,
   return pfd;
 }
 
-int ContentUriGetFd(const JavaRef<jobject>& java_parcel_file_descriptor) {
+ScopedPlatformFile ContentUriGetFd(
+    const JavaRef<jobject>& java_parcel_file_descriptor) {
   if (!java_parcel_file_descriptor) {
-    return -1;
+    return ScopedPlatformFile();
   }
   JNIEnv* env = android::AttachCurrentThread();
   int fd = Java_ContentUriUtils_getFd(env, java_parcel_file_descriptor);
   if (fd < 0) {
-    return -1;
+    return ScopedPlatformFile();
   }
-  return HANDLE_EINTR(fcntl(fd, F_DUPFD_CLOEXEC, 0));
+  return ScopedPlatformFile(HANDLE_EINTR(fcntl(fd, F_DUPFD_CLOEXEC, 0)));
 }
 
 void ContentUriClose(const JavaRef<jobject>& java_parcel_file_descriptor) {
