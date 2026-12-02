@@ -493,7 +493,8 @@ void RealtimeAudioDestinationHandler::StopPlatformDestination() {
 
 void RealtimeAudioDestinationHandler::PrepareTaskRunnerForWorklet() {
   DCHECK(IsMainThread());
-  DCHECK_EQ(Context()->ContextState(), V8AudioContextState::Enum::kSuspended);
+  DCHECK(Context()->ContextState() == V8AudioContextState::Enum::kSuspended ||
+         Context()->ContextState() == V8AudioContextState::Enum::kInterrupted);
   DCHECK(Context()->audioWorklet());
   DCHECK(Context()->audioWorklet()->IsReady());
 
