@@ -23,7 +23,7 @@ public class DebouncedTaskTest {
 
     private DebouncedTask mTask;
     private int mRunCount;
-    private boolean mScheduleDuringRun;
+    private boolean mTriggerDuringRun;
 
     @Before
     public void setUp() {
@@ -32,16 +32,16 @@ public class DebouncedTaskTest {
 
     private void onRun() {
         mRunCount++;
-        if (mScheduleDuringRun) {
-            mScheduleDuringRun = false;
-            mTask.schedule();
+        if (mTriggerDuringRun) {
+            mTriggerDuringRun = false;
+            mTask.trigger();
         }
     }
 
     @Test
-    public void testScheduleIsDelayedAndCoalesced() {
-        mTask.schedule();
-        mTask.schedule();
+    public void testTriggerIsDelayedAndCoalesced() {
+        mTask.trigger();
+        mTask.trigger();
         RobolectricUtil.runAllBackgroundAndUi();
         assertEquals(0, mRunCount);
 
@@ -54,29 +54,29 @@ public class DebouncedTaskTest {
     }
 
     @Test
-    public void testLaterScheduleDoesNotResetTimer() {
-        mTask.schedule();
+    public void testLaterTriggerDoesNotResetTimer() {
+        mTask.trigger();
         advanceTime(DELAY_MS / 2);
         assertEquals(0, mRunCount);
 
-        mTask.schedule();
+        mTask.trigger();
         advanceTime(DELAY_MS / 2);
         assertEquals(1, mRunCount);
     }
 
     @Test
-    public void testScheduleAfterRun() {
-        mTask.schedule();
+    public void testTriggerAfterRun() {
+        mTask.trigger();
         RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
-        mTask.schedule();
+        mTask.trigger();
         RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
         assertEquals(2, mRunCount);
     }
 
     @Test
-    public void testScheduleDuringRun() {
-        mScheduleDuringRun = true;
-        mTask.schedule();
+    public void testTriggerDuringRun() {
+        mTriggerDuringRun = true;
+        mTask.trigger();
         advanceTime(DELAY_MS);
         assertEquals(1, mRunCount);
 
@@ -86,9 +86,9 @@ public class DebouncedTaskTest {
     }
 
     @Test
-    public void testScheduleNowSkipsPendingDelayedRun() {
-        mTask.schedule();
-        mTask.scheduleNow();
+    public void testTriggerWithImmediateDispatchSkipsPendingDelayedRun() {
+        mTask.trigger();
+        mTask.triggerWithImmediateDispatch();
         RobolectricUtil.runAllBackgroundAndUi();
         assertEquals(1, mRunCount);
 
@@ -97,23 +97,23 @@ public class DebouncedTaskTest {
     }
 
     @Test
-    public void testScheduleAfterScheduleNowJoinsPendingTimer() {
-        mTask.schedule();
+    public void testTriggerAfterImmediateDispatchJoinsPendingTimer() {
+        mTask.trigger();
         advanceTime(DELAY_MS / 2);
-        mTask.scheduleNow();
+        mTask.triggerWithImmediateDispatch();
         RobolectricUtil.runAllBackgroundAndUi();
         assertEquals(1, mRunCount);
 
-        // Joins the timer started by the first schedule().
-        mTask.schedule();
+        // Joins the timer started by the first trigger().
+        mTask.trigger();
         advanceTime(DELAY_MS / 2);
         assertEquals(2, mRunCount);
     }
 
     @Test
-    public void testScheduleNowCoalesced() {
-        mTask.scheduleNow();
-        mTask.scheduleNow();
+    public void testTriggerWithImmediateDispatchCoalesced() {
+        mTask.triggerWithImmediateDispatch();
+        mTask.triggerWithImmediateDispatch();
         RobolectricUtil.runAllBackgroundAndUi();
         assertEquals(1, mRunCount);
     }

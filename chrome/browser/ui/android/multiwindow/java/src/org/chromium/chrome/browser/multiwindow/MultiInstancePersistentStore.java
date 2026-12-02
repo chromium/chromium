@@ -59,9 +59,9 @@ public class MultiInstancePersistentStore {
         void save(MultiInstanceData data, boolean lazily) {
             mUnsavedData.set(data);
             if (lazily) {
-                mWriteTask.schedule();
+                mWriteTask.trigger();
             } else {
-                mWriteTask.scheduleNow();
+                mWriteTask.triggerWithImmediateDispatch();
             }
         }
 

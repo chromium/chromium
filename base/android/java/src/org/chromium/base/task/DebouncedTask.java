@@ -12,7 +12,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * Coalesces bursts of requests into a single delayed run of a task.
  *
  * <p>Unlike a classic debounce, the timer is not reset by later requests: the first {@link
- * #schedule()} while no delayed run is pending starts it, so a steady stream of requests cannot
+ * #trigger()} while no delayed run is pending starts it, so a steady stream of requests cannot
  * starve the task. This is the same policy that base::ImportantFileWriter uses for its commit
  * interval. A typical use is persisting state that changes often.
  *
@@ -34,7 +34,7 @@ public final class DebouncedTask {
     /**
      * @param taskTraits The traits to pass to {@link PostTask} for the sequence that runs {@code
      *     task}.
-     * @param delayMs How long {@link #schedule()} waits before running.
+     * @param delayMs How long after {@link #trigger()} the task runs.
      * @param task The task to run.
      */
     public DebouncedTask(@TaskTraits int taskTraits, long delayMs, Runnable task) {
@@ -47,15 +47,15 @@ public final class DebouncedTask {
      * Requests a run within the delay, unless a run is already pending.
      *
      * <p>Before native is loaded, delayed tasks run only for UI thread traits. For other traits,
-     * use {@link #scheduleNow()} for requests that cannot wait for native.
+     * use {@link #triggerWithImmediateDispatch()} for requests that cannot wait for native.
      */
-    public void schedule() {
+    public void trigger() {
         mRunRequested.set(true);
         // An already-posted run will pick up this request.
         if (!mDelayedRunPosted.compareAndSet(false, true)) return;
         mTaskRunner.postDelayedTask(
                 () -> {
-                    // Cleared before running so that schedule() calls made by the task post a new
+                    // Cleared before running so that trigger() calls made by the task post a new
                     // run.
                     mDelayedRunPosted.set(false);
                     runIfRequested();
@@ -64,10 +64,11 @@ public final class DebouncedTask {
     }
 
     /**
-     * Requests a run as soon as possible. A pending delayed run then has nothing to do, so a {@link
-     * #schedule()} call before it fires may run sooner than the delay.
+     * Like {@link #trigger()}, but runs as soon as possible rather than after the delay. A pending
+     * delayed run then has nothing to do, so a {@link #trigger()} call before it fires may run
+     * sooner than the delay.
      */
-    public void scheduleNow() {
+    public void triggerWithImmediateDispatch() {
         mRunRequested.set(true);
         if (!mImmediateRunPosted.compareAndSet(false, true)) return;
         mTaskRunner.execute(

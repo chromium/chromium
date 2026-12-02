@@ -29,6 +29,7 @@ import org.chromium.base.ObserverList;
 import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.base.supplier.OneshotSupplierImpl;
 import org.chromium.base.supplier.SettableNonNullObservableSupplier;
+import org.chromium.base.task.DebouncedTask;
 import org.chromium.base.task.PostTask;
 import org.chromium.base.task.TaskTraits;
 import org.chromium.build.annotations.Initializer;
@@ -146,7 +147,7 @@ class BookmarkManagerMediator
                 @Override
                 public void bookmarkNodeChildrenReordered(BookmarkItem node) {
                     if (!mIsBookmarkModelReorderingInProgress) {
-                        mPendingRefresh.post();
+                        mPendingRefresh.trigger();
                     }
                 }
 
@@ -163,7 +164,7 @@ class BookmarkManagerMediator
                         // We cannot rely on removing the specific list item that corresponds to the
                         // removed node because the node might be a parent with children also shown
                         // in the list.
-                        mPendingRefresh.post();
+                        mPendingRefresh.trigger();
                     } else if (getCurrentUiMode() == BookmarkUiMode.FOLDER) {
                         // If the current folder is removed in folder mode, show the parent folder
                         // or fall back to the default folder view location.
@@ -181,7 +182,7 @@ class BookmarkManagerMediator
                             // If the position couldn't be found, then do a full refresh. Otherwise
                             // be smart and remove only the index of the removed bookmark.
                             if (position == -1) {
-                                mPendingRefresh.post();
+                                mPendingRefresh.trigger();
                             } else {
                                 mModelList.removeAt(position);
                                 updateAllLocations();
@@ -211,7 +212,7 @@ class BookmarkManagerMediator
 
                     if (getCurrentUiMode() == BookmarkUiMode.FOLDER
                             && Objects.equals(id, getCurrentFolderId())) {
-                        mPendingRefresh.post();
+                        mPendingRefresh.trigger();
                     } else {
                         super.bookmarkNodeChanged(item);
                     }
@@ -220,7 +221,7 @@ class BookmarkManagerMediator
                 @Override
                 public void bookmarkModelChanged() {
                     clearHighlight();
-                    mPendingRefresh.post();
+                    mPendingRefresh.trigger();
                 }
             };
 
@@ -340,14 +341,14 @@ class BookmarkManagerMediator
                     // safely check the folder for product items before initiating a full refresh of
                     // the list. The same applies for the unsubscribe event below.
                     if (hasShoppingItems(mModelList)) {
-                        mPendingRefresh.post();
+                        mPendingRefresh.trigger();
                     }
                 }
 
                 @Override
                 public void onUnsubscribe(CommerceSubscription subscription, boolean succeeded) {
                     if (hasShoppingItems(mModelList)) {
-                        mPendingRefresh.post();
+                        mPendingRefresh.trigger();
                     }
                 }
 
@@ -419,9 +420,11 @@ class BookmarkManagerMediator
     private final Set<PowerBookmarkType> mCurrentPowerFilter = new HashSet<>();
     private final CallbackController mCallbackController = new CallbackController();
     private final Callback<Boolean> mBackPressSupplierObserver = (x) -> onBackPressStateChanged();
-    private final PendingRunnable mPendingRefresh =
-            new PendingRunnable(
-                    TaskTraits.UI_DEFAULT, mCallbackController.makeCancelable(this::refresh));
+    private final DebouncedTask mPendingRefresh =
+            new DebouncedTask(
+                    TaskTraits.UI_DEFAULT,
+                    /* delayMs= */ 0,
+                    mCallbackController.makeCancelable(this::refresh));
     private final BookmarkManagerOpener mBookmarkManagerOpener;
     private final PriceDropNotificationManager mPriceDropNotificationManager;
     private final BatchUploadCardCoordinator mBatchUploadCardCoordinator;

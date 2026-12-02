@@ -13,10 +13,10 @@ import android.content.Context;
 import android.content.res.Configuration;
 
 import org.chromium.base.CallbackController;
+import org.chromium.base.task.DebouncedTask;
 import org.chromium.base.task.TaskTraits;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.bookmarks.PendingRunnable;
 import org.chromium.chrome.browser.data_sharing.DataSharingTabManager;
 import org.chromium.chrome.browser.hub.HubUtils;
 import org.chromium.chrome.browser.hub.PaneManager;
@@ -73,9 +73,10 @@ public class TabGroupListMediator {
     private final SyncService mSyncService;
     private final CallbackController mCallbackController = new CallbackController();
     private final MessagingBackendService mMessagingBackendService;
-    private final PendingRunnable mPendingRefresh =
-            new PendingRunnable(
+    private final DebouncedTask mPendingRefresh =
+            new DebouncedTask(
                     TaskTraits.UI_DEFAULT,
+                    /* delayMs= */ 0,
                     mCallbackController.makeCancelable(this::repopulateModelList));
     private final boolean mEnableContainment;
     private final DataSharingTabManager mDataSharingTabManager;
@@ -92,7 +93,7 @@ public class TabGroupListMediator {
                     // date (with the right TabGroupState) if an undo related to a tab group
                     // happens.
                     if (mTabModel.isTabInTabGroup(tab)) {
-                        mPendingRefresh.post();
+                        mPendingRefresh.trigger();
                     }
                 }
             };
@@ -101,33 +102,33 @@ public class TabGroupListMediator {
             new Observer() {
                 @Override
                 public void onInitialized() {
-                    mPendingRefresh.post();
+                    mPendingRefresh.trigger();
                 }
 
                 @Override
                 public void onTabGroupAdded(SavedTabGroup group, @TriggerSource int source) {
-                    mPendingRefresh.post();
+                    mPendingRefresh.trigger();
                 }
 
                 @Override
                 public void onTabGroupUpdated(SavedTabGroup group, @TriggerSource int source) {
-                    mPendingRefresh.post();
+                    mPendingRefresh.trigger();
                 }
 
                 @Override
                 public void onTabGroupRemoved(LocalTabGroupId localId, @TriggerSource int source) {
-                    mPendingRefresh.post();
+                    mPendingRefresh.trigger();
                 }
 
                 @Override
                 public void onTabGroupRemoved(String syncId, @TriggerSource int source) {
-                    mPendingRefresh.post();
+                    mPendingRefresh.trigger();
                 }
 
                 @Override
                 public void onTabGroupLocalIdChanged(
                         String syncTabGroupId, @Nullable LocalTabGroupId localTabGroupId) {
-                    mPendingRefresh.post();
+                    mPendingRefresh.trigger();
                 }
             };
 
@@ -152,17 +153,17 @@ public class TabGroupListMediator {
             new DataSharingService.Observer() {
                 @Override
                 public void onGroupChanged(GroupData groupData) {
-                    mPendingRefresh.post();
+                    mPendingRefresh.trigger();
                 }
 
                 @Override
                 public void onGroupAdded(GroupData groupData) {
-                    mPendingRefresh.post();
+                    mPendingRefresh.trigger();
                 }
 
                 @Override
                 public void onGroupRemoved(String groupId) {
-                    mPendingRefresh.post();
+                    mPendingRefresh.trigger();
                 }
             };
 
@@ -170,20 +171,20 @@ public class TabGroupListMediator {
             new PersistentMessageObserver() {
                 @Override
                 public void onMessagingBackendServiceInitialized() {
-                    mPendingRefresh.post();
+                    mPendingRefresh.trigger();
                 }
 
                 @Override
                 public void displayPersistentMessage(PersistentMessage message) {
                     if (message.collaborationEvent == CollaborationEvent.TAB_GROUP_REMOVED) {
-                        mPendingRefresh.post();
+                        mPendingRefresh.trigger();
                     }
                 }
 
                 @Override
                 public void hidePersistentMessage(PersistentMessage message) {
                     if (message.collaborationEvent == CollaborationEvent.TAB_GROUP_REMOVED) {
-                        mPendingRefresh.post();
+                        mPendingRefresh.trigger();
                     }
                 }
             };

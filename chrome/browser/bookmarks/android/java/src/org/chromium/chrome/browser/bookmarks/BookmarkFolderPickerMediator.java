@@ -13,6 +13,7 @@ import org.chromium.base.CallbackController;
 import org.chromium.base.supplier.NonNullObservableSupplier;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableNonNullObservableSupplier;
+import org.chromium.base.task.DebouncedTask;
 import org.chromium.base.task.TaskTraits;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -36,9 +37,11 @@ import java.util.Objects;
 @NullMarked
 class BookmarkFolderPickerMediator {
     private final CallbackController mCallbackController = new CallbackController();
-    private final PendingRunnable mPendingRefresh =
-            new PendingRunnable(
-                    TaskTraits.UI_DEFAULT, mCallbackController.makeCancelable(this::refresh));
+    private final DebouncedTask mPendingRefresh =
+            new DebouncedTask(
+                    TaskTraits.UI_DEFAULT,
+                    /* delayMs= */ 0,
+                    mCallbackController.makeCancelable(this::refresh));
 
     private final BookmarkModelObserver mBookmarkModelObserver =
             new BookmarkModelObserver() {
@@ -46,7 +49,7 @@ class BookmarkFolderPickerMediator {
                 public void bookmarkModelChanged() {
                     // We often see/cause multiple bookmark changes at once. Route through
                     // mPendingRefresh to group the updates.
-                    mPendingRefresh.post();
+                    mPendingRefresh.trigger();
                 }
             };
 
