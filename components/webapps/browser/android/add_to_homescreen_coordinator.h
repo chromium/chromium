@@ -6,22 +6,26 @@
 #define COMPONENTS_WEBAPPS_BROWSER_ANDROID_ADD_TO_HOMESCREEN_COORDINATOR_H_
 
 #include <memory>
+#include <string>
 
 #include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "components/webapps/browser/android/add_to_homescreen_data_fetcher.h"
 #include "components/webapps/browser/android/add_to_homescreen_installer.h"
 #include "components/webapps/browser/android/add_to_homescreen_mediator.h"
+#include "components/webapps/browser/android/add_to_homescreen_params.h"
 #include "components/webapps/browser/banners/app_banner_settings_helper.h"
+#include "content/public/browser/weak_document_ptr.h"
+#include "url/gurl.h"
 
 namespace webapps {
 
-struct AddToHomescreenParams;
 class AppBannerManager;
 
-// AddToHomescreenCoordinator is the C++ counterpart of org.chromium.chrome.
-// browser.webapps.addtohomescreen.AddToHomescreenCoordinator in Java.
+// AddToHomescreenCoordinator is the C++ counterpart of
+// org.chromium.components.webapps.AddToHomescreenCoordinator in Java.
 class AddToHomescreenCoordinator : public AddToHomescreenDataFetcher::Observer {
  public:
   // Called from startForAppMenu() (JNI method) to start fetching the
@@ -45,7 +49,6 @@ class AddToHomescreenCoordinator : public AddToHomescreenDataFetcher::Observer {
       delete;
 
  private:
-
   // AddToHomescreenDataFetcher::Observer overrides:
   void OnUserTitleAvailable(const std::u16string& user_title,
                             const GURL& url,
@@ -55,7 +58,7 @@ class AddToHomescreenCoordinator : public AddToHomescreenDataFetcher::Observer {
                        AddToHomescreenParams::AppType app_type,
                        InstallableStatusCode status_code) override;
 
-  static void RecordEventForAppMenu(content::WebContents* web_contents,
+  static void RecordEventForAppMenu(content::WeakDocumentPtr document_ptr,
                                     AddToHomescreenEvent event,
                                     const AddToHomescreenParams& a2hs_params);
 

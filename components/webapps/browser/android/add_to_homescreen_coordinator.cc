@@ -8,6 +8,7 @@
 
 #include "base/android/scoped_java_ref.h"
 #include "base/check.h"
+#include "base/functional/bind.h"
 #include "base/memory/weak_ptr.h"
 #include "components/webapps/browser/android/add_to_homescreen_data_fetcher.h"
 #include "components/webapps/browser/android/add_to_homescreen_installer.h"
@@ -17,6 +18,8 @@
 #include "components/webapps/browser/android/twa_installer.h"
 #include "components/webapps/browser/banners/app_banner_manager.h"
 #include "components/webapps/browser/banners/app_banner_settings_helper.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/weak_document_ptr.h"
 #include "content/public/browser/web_contents.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -50,6 +53,18 @@ void AddToHomescreenCoordinator::OnUserTitleAvailable(
     const std::u16string& user_title,
     const GURL& url,
     AddToHomescreenParams::AppType app_type) {
+  CHECK(data_fetcher_->web_contents());
+  CHECK(data_fetcher_->web_contents()->GetPrimaryMainFrame());
+
+  if (app_menu_type_ ==
+      AppBannerSettingsHelper::APP_MENU_OPTION_ADD_TO_HOMESCREEN) {
+    // The user triggered this flow via the Universal Install dialog and
+    // explicitly requested Add a shortcut (not Install). Therefore we must
+    // ask the Java install dialog to treat this as a shortcut and not a
+    // webapp.
+    app_type = AppType::SHORTCUT;
+  }
+
   if (app_type == AddToHomescreenParams::AppType::TWA) {
     // When the auto-minted TWA will be installed, skip creating the mediator
     // and the view, as the install dialog will be presented by the Android
@@ -63,19 +78,12 @@ void AddToHomescreenCoordinator::OnUserTitleAvailable(
           env, java_coordinator_));
   CHECK(mediator_);
 
-  if (app_menu_type_ ==
-      AppBannerSettingsHelper::APP_MENU_OPTION_ADD_TO_HOMESCREEN) {
-    // The user triggered this flow via the Universal Install dialog and
-    // explicitly requested Add a shortcut (not Install). Therefore we must
-    // ask the Java install dialog to treat this as a shortcut and not a
-    // webapp.
-    app_type = AppType::SHORTCUT;
-  }
-
   mediator_->OnAppMetadataAvailable(
       user_title, url, app_type,
       base::BindRepeating(&AddToHomescreenCoordinator::RecordEventForAppMenu,
-                          data_fetcher_->web_contents()));
+                          data_fetcher_->web_contents()
+                              ->GetPrimaryMainFrame()
+                              ->GetWeakDocumentPtr()));
 }
 
 void AddToHomescreenCoordinator::OnDataAvailable(
@@ -83,6 +91,9 @@ void AddToHomescreenCoordinator::OnDataAvailable(
     const SkBitmap& display_icon,
     AddToHomescreenParams::AppType app_type,
     InstallableStatusCode status_code) {
+  CHECK(data_fetcher_->web_contents());
+  CHECK(data_fetcher_->web_contents()->GetPrimaryMainFrame());
+
   if (app_menu_type_ ==
       AppBannerSettingsHelper::APP_MENU_OPTION_ADD_TO_HOMESCREEN) {
     // The user triggered this flow via the Universal Install dialog and
@@ -103,10 +114,16 @@ void AddToHomescreenCoordinator::OnDataAvailable(
     TwaInstaller::Install(
         std::move(params),
         base::BindRepeating(&AddToHomescreenCoordinator::RecordEventForAppMenu,
-                            data_fetcher_->web_contents()));
+                            data_fetcher_->web_contents()
+                                ->GetPrimaryMainFrame()
+                                ->GetWeakDocumentPtr()));
 
+    // Keep |java_coordinator_| alive across onFlowCompleted(), which
+    // synchronously destroys |this|.
+    base::android::ScopedJavaLocalRef<jobject> java_coordinator(
+        java_coordinator_);
     JNIEnv* env = base::android::AttachCurrentThread();
-    Java_AddToHomescreenCoordinator_onFlowCompleted(env, java_coordinator_);
+    Java_AddToHomescreenCoordinator_onFlowCompleted(env, java_coordinator);
     return;
   }
 
@@ -122,6 +139,9 @@ bool AddToHomescreenCoordinator::ShowForAppBanner(
     base::WeakPtr<AppBannerManager> weak_manager,
     std::unique_ptr<AddToHomescreenParams> params,
     AddToHomescreenEventCallback event_callback) {
+  CHECK(weak_manager);
+  CHECK(weak_manager->web_contents());
+
   // Don't start if app info is not available.
   if ((params->app_type == AddToHomescreenParams::AppType::NATIVE &&
        params->native_app_data.is_null()) ||
@@ -138,8 +158,9 @@ bool AddToHomescreenCoordinator::ShowForAppBanner(
   AddToHomescreenMediator* mediator = (AddToHomescreenMediator*)
       Java_AddToHomescreenCoordinator_initMvcAndReturnMediator(
           env, weak_manager->web_contents()->GetJavaWebContents());
-  if (!mediator)
+  if (!mediator) {
     return false;
+  }
 
   mediator->StartForAppBanner(std::move(params), std::move(event_callback));
   return true;
@@ -147,10 +168,18 @@ bool AddToHomescreenCoordinator::ShowForAppBanner(
 
 // static
 void AddToHomescreenCoordinator::RecordEventForAppMenu(
-    content::WebContents* web_contents,
+    content::WeakDocumentPtr document_ptr,
     AddToHomescreenEvent event,
     const AddToHomescreenParams& a2hs_params) {
-  if (!web_contents || a2hs_params.app_type == AppType::NATIVE) {
+  content::RenderFrameHost* rfh = document_ptr.AsRenderFrameHostIfValid();
+  if (!rfh || !rfh->IsActive() ||
+      a2hs_params.app_type == AddToHomescreenParams::AppType::NATIVE) {
+    return;
+  }
+
+  content::WebContents* web_contents =
+      content::WebContents::FromRenderFrameHost(rfh);
+  if (!web_contents) {
     return;
   }
 

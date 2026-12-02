@@ -10,6 +10,7 @@ import android.graphics.Bitmap;
 import android.os.Handler;
 import android.text.TextUtils;
 
+import androidx.test.filters.MediumTest;
 import androidx.test.filters.SmallTest;
 
 import org.hamcrest.Matchers;
@@ -25,11 +26,13 @@ import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.Feature;
+import org.chromium.base.test.util.Features;
 import org.chromium.base.test.util.Restriction;
 import org.chromium.base.test.util.UrlUtils;
 import org.chromium.chrome.browser.ShortcutHelper;
 import org.chromium.chrome.browser.app.ChromeActivity;
 import org.chromium.chrome.browser.banners.AppMenuVerbiage;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
@@ -44,6 +47,7 @@ import org.chromium.components.webapps.AddToHomescreenDialogView;
 import org.chromium.components.webapps.AddToHomescreenProperties;
 import org.chromium.components.webapps.AddToHomescreenViewDelegate;
 import org.chromium.components.webapps.AppType;
+import org.chromium.components.webapps.WebappsUtils;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.common.ContentSwitches;
 import org.chromium.net.test.EmbeddedTestServer;
@@ -335,6 +339,22 @@ public class AddToHomescreenAddShortcutTest {
         // in the page) once the appinstalled event has been fired twice: once to test
         // addEventListener('appinstalled'), once to test onappinstalled attribute.
         new TabTitleObserver(mTab, "Got appinstalled: listener, attr").waitForTitleUpdate(3);
+    }
+
+    /**
+     * Regression test verifying that creating a shortcut via Universal Install does not crash on
+     * {@code CHECK(mediator_)} when Auto-Minted TWA is enabled on a promotable manifest page.
+     */
+    @Test
+    @MediumTest
+    @Feature("{Webapp}")
+    @Features.EnableFeatures({ChromeFeatureList.ANDROID_AUTO_MINTED_TWA})
+    public void testAddShortcutWithAutoMintedTwaEnabledDoesNotCrash() throws Exception {
+        WebappsUtils.setIsWebAppServiceEnabledForTesting(true);
+        loadUrl(WebappTestPage.getTestUrl(mServer), WebappTestPage.PAGE_TITLE);
+        addShortcutToTab(mTab, "", true, /* expectedDialogType= */ AppType.SHORTCUT);
+        Assert.assertFalse(TextUtils.isEmpty(mShortcutHelperDelegate.mRequestedShortcutTitle));
+        Assert.assertNotNull(mShortcutHelperDelegate.mRequestedShortcutIntent);
     }
 
     private void loadUrl(String url, String expectedPageTitle) throws Exception {
