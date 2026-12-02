@@ -19,6 +19,7 @@
 #include "chrome/browser/ui/webui/settings/search/mojom/setting_id.mojom.h"
 #include "chrome/browser/ui/webui/settings/search/settings_search_item.h"
 #include "chrome/browser/ui/webui/settings/search/settings_search_registry.h"
+#include "chrome/browser/ui/webui/settings/search/settings_section.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/search/ntp_features.h"
@@ -47,6 +48,7 @@ using mojom::SettingId;
 using ::testing::AnyOf;
 using ::testing::Contains;
 using ::testing::ElementsAre;
+using ::testing::ElementsAreArray;
 using ::testing::IsEmpty;
 using ::testing::Not;
 using ::testing::UnorderedElementsAreArray;
@@ -156,6 +158,61 @@ TEST_F(AppearanceSectionTest, ItemMetadata) {
   EXPECT_THAT(
       fonts.breadcrumbs(),
       ElementsAre(l10n_util::GetStringUTF16(IDS_SETTINGS_ACCESSIBILITY)));
+}
+
+TEST_F(AppearanceSectionTest, SynonymsMatchTagStrings) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(organizer_panel::kOrganizerPanel);
+  RegisterItems();
+
+  EXPECT_THAT(GetItem(SettingId::kAppearance).GetSynonyms(),
+              ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_APPEARANCE)));
+  EXPECT_THAT(GetItem(SettingId::kThemes).GetSynonyms(),
+              ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_THEME)));
+  EXPECT_THAT(
+      GetItem(SettingId::kCustomizeToolbar).GetSynonyms(),
+      ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_CUSTOMIZE_TOOLBAR)));
+  EXPECT_THAT(
+      GetItem(SettingId::kColorSchemeMode).GetSynonyms(),
+      ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_COLOR_SCHEME_MODE)));
+  EXPECT_THAT(GetItem(SettingId::kShowHomeButton).GetSynonyms(),
+              ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_SHOW_HOME_BUTTON)));
+  EXPECT_THAT(
+      GetItem(SettingId::kShowBookmarksBar).GetSynonyms(),
+      ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_SHOW_BOOKMARKS_BAR)));
+  EXPECT_THAT(
+      GetItem(SettingId::kTabStripPosition).GetSynonyms(),
+      ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_TAB_STRIP_POSITION)));
+  EXPECT_THAT(
+      GetItem(SettingId::kShowTabSearchButton).GetSynonyms(),
+      ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_SHOW_TAB_SEARCH_BUTTON)));
+  EXPECT_THAT(
+      GetItem(SettingId::kShowSavedTabGroups).GetSynonyms(),
+      ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_SHOW_SAVED_TAB_GROUPS)));
+  EXPECT_THAT(
+      GetItem(SettingId::kAutoPinNewTabGroups).GetSynonyms(),
+      ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_AUTO_PIN_NEW_TAB_GROUPS)));
+  EXPECT_THAT(
+      GetItem(SettingId::kSidePanelPosition).GetSynonyms(),
+      ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_SIDE_PANEL_POSITION)));
+  EXPECT_THAT(GetItem(SettingId::kFontSize).GetSynonyms(),
+              ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_FONT_SIZE)));
+  EXPECT_THAT(GetItem(SettingId::kCustomizeFonts).GetSynonyms(),
+              ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_CUSTOMIZE_FONTS)));
+  EXPECT_THAT(GetItem(SettingId::kPageZoom).GetSynonyms(),
+              ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_PAGE_ZOOM)));
+  EXPECT_THAT(
+      GetItem(SettingId::kSplitViewDragAndDrop).GetSynonyms(),
+      ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_SPLIT_VIEW_DRAG_AND_DROP)));
+#if BUILDFLAG(IS_LINUX)
+  if (ui::OzonePlatform::GetInstance()
+          ->GetPlatformRuntimeProperties()
+          .supports_server_side_window_decorations) {
+    EXPECT_THAT(GetItem(SettingId::kShowWindowDecorations).GetSynonyms(),
+                ElementsAreArray(
+                    GetSynonyms(IDS_SETTINGS_TAG_SHOW_WINDOW_DECORATIONS)));
+  }
+#endif
 }
 
 TEST_F(AppearanceSectionTest, OrganizerPanelHidesTabGroupItems) {

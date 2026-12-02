@@ -16,10 +16,10 @@
     palette, design, customizations, page zoom, show, home, button, layout, visual, style, nicer, prettier
   </message>
   <message name="IDS_SETTINGS_TAG_THEME" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'Theme') that users might type in the Settings search bar to find the setting for choosing a browser theme. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
-    backgrounds, wallpaper, colors, dark, mode, style, aesthetic
+    backgrounds, wallpaper, colors, dark mode, style, aesthetic
   </message>
   <message name="IDS_SETTINGS_TAG_COLOR_SCHEME_MODE" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'Mode') that users might type in the Settings search bar to find the setting for choosing a light, dark or system color scheme. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
-    dark, light, night, black, white, dim, system
+    dark, light, night, black, white, dim, system, dark mode, light mode
   </message>
   <message name="IDS_SETTINGS_TAG_CUSTOMIZE_TOOLBAR" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'Customize your toolbar') that users might type in the Settings search bar to find the setting for choosing which buttons are pinned to the toolbar. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
     buttons, icons, pin, unpin, actions, navigation, shortcuts
@@ -28,13 +28,36 @@
     house, icon, toolbar, homepage, start, url, shortcut
   </message>
   <message name="IDS_SETTINGS_TAG_SHOW_BOOKMARKS_BAR" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'Show bookmarks bar') that users might type in the Settings search bar to find the setting for showing the bookmarks bar. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
-    toolbar, favorites, top, display, shortcuts
+    toolbar, favorites bar, top bar, shortcuts, show bookmarks, open bookmarks
   </message>
   <message name="IDS_SETTINGS_TAG_TAB_STRIP_POSITION" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'Tab position') that users might type in the Settings search bar to find the setting for showing tabs at the top or on the side of the window. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
-    layout, side, vertical, screen, space, monitors, organization
+    layout, side tabs, vertical tabs, screen, space, monitors, organization
+  </message>
+  <message name="IDS_SETTINGS_TAG_SHOW_TAB_SEARCH_BUTTON" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'Show tab search button') that users might type in the Settings search bar to find the toggle for showing the tab search button in the tab strip. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
+    find, dropdown, arrow, list, open, switch, toolbar
+  </message>
+  <message name="IDS_SETTINGS_TAG_SHOW_SAVED_TAB_GROUPS" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'Show tab groups in bookmarks bar') that users might type in the Settings search bar to find the toggle for showing saved tab groups in the bookmarks bar. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
+    saved, folders, chips, favorites, sync, bar
+  </message>
+  <message name="IDS_SETTINGS_TAG_AUTO_PIN_NEW_TAB_GROUPS" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'Automatically pin new tab groups created on any device to the bookmarks bar') that users might type in the Settings search bar to find the toggle for automatically pinning newly created tab groups to the bookmarks bar. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
+    sync, saved, auto, folders, chips, favorites
   </message>
   <message name="IDS_SETTINGS_TAG_SIDE_PANEL_POSITION" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'Side panel position') that users might type in the Settings search bar to find the setting for showing the side panel on the left or right of the window. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
     left, right, sidebar, drawer, alignment, dock
+  </message>
+  <message name="IDS_SETTINGS_TAG_SPLIT_VIEW_DRAG_AND_DROP" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'Allow split view drag-and-drop on left, right, or bottom edge of window') that users might type in the Settings search bar to find the toggle for enabling split view drag-and-drop on the window edges. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
+    side-by-side, dual, pane, multitasking, tile, snap, screen
+  </message>
+  <if expr="is_linux">
+    <message name="IDS_SETTINGS_TAG_SHOW_WINDOW_DECORATIONS" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'Use system title bar and borders') that users might type in the Settings search bar to find the setting on Linux for using the system window title bar and borders. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
+      linux, gtk, native, window, header, decoration, frame
+    </message>
+  </if>
+  <message name="IDS_SETTINGS_TAG_FONT_SIZE" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'Font size') that users might type in the Settings search bar to find the setting for choosing the default font size on web pages. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
+    text, bigger, smaller, readable, large, scale, typography, appearance, display, look
+  </message>
+  <message name="IDS_SETTINGS_TAG_CUSTOMIZE_FONTS" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'Customize fonts') that users might type in the Settings search bar to find the subpage for customizing serif, sans-serif, and monospace fonts and minimum font size. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
+    typeface, typography, serif, sans serif, monospace, appearance, display, text, size
   </message>
   <message name="IDS_SETTINGS_TAG_PAGE_ZOOM" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'Page zoom') that users might type in the Settings search bar to find the setting for the default zoom level of web pages. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
     magnification, scale, size, bigger, smaller, percentage, screen
@@ -65,21 +88,30 @@
   <message name="IDS_SETTINGS_TAG_MANAGE_CERTIFICATES" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'Manage certificates') that users might type in the Settings search bar to find the setting for viewing and managing SSL/TLS client certificates and trusted certificate authorities. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
     ssl, tls, ca, root, authority, trust, x509
   </message>
+  <message name="IDS_SETTINGS_TAG_JAVASCRIPT_OPTIMIZATION" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'Manage JavaScript optimization &amp; security') that users might type in the Settings search bar to find the setting for controlling V8 JavaScript optimizer security protections. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
+    v8, jit, exploit, protection, script, vulnerability, unfamiliar, compiler
+  </message>
+  <message name="IDS_SETTINGS_TAG_ADVANCED_PROTECTION_PROGRAM" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'Google Advanced Protection Program') that users might type in the Settings search bar to find the link to Google's Advanced Protection Program for high-risk accounts. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
+    app, high-risk, journalists, phishing, passkey, hardware, enrollment, lockdown
+  </message>
 
   <!-- Privacy and Privacy Guide section. -->
   <message name="IDS_SETTINGS_TAG_PRIVACY" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'Privacy and security') that users might type in the Settings search bar to find the Privacy and security settings page (cookies, tracking protection, site permissions, and browsing safety). Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
-    cookies, block, track, safety, check, clear, history, site, settings, permissions, lock
+    cookies, block, track, safety, check, clear history, history, site, settings, permissions, lock
   </message>
   <message name="IDS_SETTINGS_TAG_PRIVACY_GUIDE" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'Privacy Guide') that users might type in the Settings search bar to find the step-by-step guided tour of key Chrome privacy and security controls. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
     wizard, tour, checkup, walkthrough
   </message>
   <message name="IDS_SETTINGS_TAG_THIRD_PARTY_COOKIES" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'Third-party cookies') that users might type in the Settings search bar to find the setting that controls how websites use third-party cookies to track browsing across sites. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
-    block, data, site, tracking
+    block, data, site, tracking, block cookies
+  </message>
+  <message name="IDS_SETTINGS_TAG_DO_NOT_TRACK" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'Send a &quot;Do Not Track&quot; request with your browsing traffic') that users might type in the Settings search bar to find the toggle for sending a Do Not Track request header with browsing traffic. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
+    dnt, privacy, tracking, trackers, opt out, ad tracking, cookies, header
   </message>
 
   <!-- Safety Hub and Clear browsing data section. -->
   <message name="IDS_SETTINGS_TAG_CLEAR_BROWSING_DATA" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'Delete browsing data') that users might type in the Settings search bar to find the setting to delete browsing history, cookies, cached images, and temporary files. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
-    cache, clear, cookies, history
+    clear cache, clear cookies, clear history
   </message>
   <message name="IDS_SETTINGS_TAG_SAFETY_HUB_PAGE_CARD_SECTION_HEADER" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'Safety at a glance') that users might type in the Settings search bar to find the Safety Check overview section showing proactive safety alerts, compromised password warnings, and security status. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
     check, checkup, status, recommendations, alerts, audit, breach, scan, passwords, permissions, update

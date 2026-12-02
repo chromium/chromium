@@ -73,24 +73,29 @@ void AppearanceSection::RegisterSearchItems() {
   appearance.Add(SettingId::kTabStripPosition, IDS_SETTINGS_TAB_STRIP_POSITION,
                  IDS_SETTINGS_TAG_TAB_STRIP_POSITION);
   appearance.Add(SettingId::kShowTabSearchButton,
-                 IDS_SETTINGS_SHOW_TAB_SEARCH_BUTTON);
+                 IDS_SETTINGS_SHOW_TAB_SEARCH_BUTTON,
+                 IDS_SETTINGS_TAG_SHOW_TAB_SEARCH_BUTTON);
   // Mirrors loadTimeData "showOrganizerPanelEnabled".
   if (!organizer_panel::IsOrganizerPanelFeatureEnabled()) {
     appearance.Add(SettingId::kShowSavedTabGroups,
-                   IDS_SETTINGS_SHOW_TAB_GROUPS_IN_BOOKMARKS_BAR);
+                   IDS_SETTINGS_SHOW_TAB_GROUPS_IN_BOOKMARKS_BAR,
+                   IDS_SETTINGS_TAG_SHOW_SAVED_TAB_GROUPS);
     appearance.Add(SettingId::kAutoPinNewTabGroups,
-                   IDS_SETTINGS_AUTO_PIN_NEW_TAB_GROUPS);
+                   IDS_SETTINGS_AUTO_PIN_NEW_TAB_GROUPS,
+                   IDS_SETTINGS_TAG_AUTO_PIN_NEW_TAB_GROUPS);
   }
   appearance.Add(SettingId::kSidePanelPosition,
                  IDS_SETTINGS_SIDE_PANEL_POSITION,
                  IDS_SETTINGS_TAG_SIDE_PANEL_POSITION);
-  appearance.Add(SettingId::kFontSize, IDS_SETTINGS_FONT_SIZE_LABEL);
+  appearance.Add(SettingId::kFontSize, IDS_SETTINGS_FONT_SIZE_LABEL,
+                 IDS_SETTINGS_TAG_FONT_SIZE);
   // TODO(b/549886348): Move to AccessibilitySection once it is implemented.
   Page(registry(), chrome::kAccessibilitySubPage, kAccessibilityBreadcrumbs)
       .AddLink(SettingId::kCustomizeFonts, chrome::kAccessibilityFontSubPage,
-               IDS_SETTINGS_CUSTOMIZE_FONTS);
+               IDS_SETTINGS_CUSTOMIZE_FONTS, IDS_SETTINGS_TAG_CUSTOMIZE_FONTS);
   appearance.Add(SettingId::kSplitViewDragAndDrop,
-                 IDS_SETTINGS_ALLOW_SPLIT_VIEW_DRAG_AND_DROP);
+                 IDS_SETTINGS_ALLOW_SPLIT_VIEW_DRAG_AND_DROP,
+                 IDS_SETTINGS_TAG_SPLIT_VIEW_DRAG_AND_DROP);
 
   if (!is_guest) {
     appearance.Add(SettingId::kThemes, IDS_SETTINGS_THEMES,
@@ -119,7 +124,8 @@ void AppearanceSection::RegisterSearchItems() {
           ->GetPlatformRuntimeProperties()
           .supports_server_side_window_decorations) {
     appearance.Add(SettingId::kShowWindowDecorations,
-                   IDS_SHOW_WINDOW_DECORATIONS);
+                   IDS_SHOW_WINDOW_DECORATIONS,
+                   IDS_SETTINGS_TAG_SHOW_WINDOW_DECORATIONS);
   }
   pref_change_registrar_.Init(profile_->GetPrefs());
   pref_change_registrar_.Add(

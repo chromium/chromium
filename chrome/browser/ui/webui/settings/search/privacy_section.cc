@@ -77,7 +77,8 @@ void PrivacySection::RegisterSearchItems(Profile* profile) {
       show_universal_opt_out ? base::span(kCookiesAndSiteDataBreadcrumbs)
                              : base::span(kCookiesBreadcrumbs);
   Page cookies(registry(), chrome::kCookieSettingsSubPage, cookies_breadcrumbs);
-  cookies.Add(SettingId::kDoNotTrack, IDS_SETTINGS_ENABLE_DO_NOT_TRACK);
+  cookies.Add(SettingId::kDoNotTrack, IDS_SETTINGS_ENABLE_DO_NOT_TRACK,
+              IDS_SETTINGS_TAG_DO_NOT_TRACK);
   cookies.Add(SettingId::kThirdPartyCookiesAllowedSites,
               IDS_SETTINGS_TRACKING_PROTECTION_SITES_ALLOWED_COOKIES_TITLE);
   if (show_universal_opt_out) {

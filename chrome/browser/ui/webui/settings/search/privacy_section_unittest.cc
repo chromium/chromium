@@ -164,7 +164,8 @@ TEST_F(PrivacySectionTest, CookiesSubpageItemMetadata) {
               ElementsAre(l10n_util::GetStringUTF16(IDS_SETTINGS_PRIVACY),
                           l10n_util::GetStringUTF16(
                               IDS_SETTINGS_THIRD_PARTY_COOKIES_PAGE_TITLE)));
-  EXPECT_THAT(do_not_track.GetSynonyms(), IsEmpty());
+  EXPECT_THAT(do_not_track.GetSynonyms(),
+              ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_DO_NOT_TRACK)));
 
   const SettingsSearchItem& allowed_sites =
       GetItem(SettingId::kThirdPartyCookiesAllowedSites);

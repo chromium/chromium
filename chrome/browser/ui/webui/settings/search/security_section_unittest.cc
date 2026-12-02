@@ -189,8 +189,39 @@ TEST_F(SecuritySectionTest, PageItemUsesSecurityRoute) {
 TEST_F(SecuritySectionTest, ItemWithoutTagStringHasNoSynonyms) {
   RegisterItems();
 
+  EXPECT_THAT(GetItem(SettingId::kSecurityKeysReset).GetSynonyms(), IsEmpty());
+}
+
+TEST_F(SecuritySectionTest, SynonymsMatchTagStrings) {
+  RegisterItems();
+
+  EXPECT_THAT(GetItem(SettingId::kSecurity).GetSynonyms(),
+              ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_SECURITY)));
+  EXPECT_THAT(GetItem(SettingId::kSafeBrowsing).GetSynonyms(),
+              ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_SAFE_BROWSING)));
+  EXPECT_THAT(GetItem(SettingId::kAlwaysUseSecureConnections).GetSynonyms(),
+              ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_HTTPS_ONLY_MODE)));
+  EXPECT_THAT(
+      GetItem(SettingId::kPasswordLeakDetection).GetSynonyms(),
+      ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_PASSWORDS_LEAK_DETECTION)));
+#if BUILDFLAG(IS_CHROMEOS)
+  EXPECT_THAT(GetItem(SettingId::kOpenChromeOsSecureDnsSettings).GetSynonyms(),
+              ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_SECURE_DNS)));
+#else
+  EXPECT_THAT(GetItem(SettingId::kSecureDns).GetSynonyms(),
+              ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_SECURE_DNS)));
+#endif
+  EXPECT_THAT(
+      GetItem(SettingId::kJavascriptOptimization).GetSynonyms(),
+      ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_JAVASCRIPT_OPTIMIZATION)));
+  EXPECT_THAT(GetItem(SettingId::kSecurityKeys).GetSynonyms(),
+              ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_SECURITY_KEYS)));
+  EXPECT_THAT(
+      GetItem(SettingId::kManageCertificates).GetSynonyms(),
+      ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_MANAGE_CERTIFICATES)));
   EXPECT_THAT(GetItem(SettingId::kAdvancedProtectionProgram).GetSynonyms(),
-              IsEmpty());
+              ElementsAreArray(
+                  GetSynonyms(IDS_SETTINGS_TAG_ADVANCED_PROTECTION_PROGRAM)));
 }
 
 TEST_F(SecuritySectionTest, SecurityItemHasSecurityBreadcrumbs) {
