@@ -162,4 +162,8 @@ public class HistoryPane extends PaneBase {
         }
         mRootView.removeAllViews();
     }
+
+    public Supplier<@Nullable Tab> getTabSupplierForTesting() {
+        return mTabSupplier;
+    }
 }

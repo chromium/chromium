@@ -8,6 +8,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -41,8 +42,12 @@ import org.robolectric.annotation.Config;
 
 import org.chromium.base.DeviceInfo;
 import org.chromium.base.UserDataHost;
+import org.chromium.base.supplier.MonotonicObservableSupplier;
+import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.OneshotSupplier;
 import org.chromium.base.supplier.OneshotSupplierImpl;
+import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
+import org.chromium.base.supplier.SettableNullableObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
@@ -51,6 +56,8 @@ import org.chromium.chrome.browser.app.tabmodel.TabModelOrchestrator;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.educational_tip.EducationTipModuleActionDelegate;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.history.HistoryPane;
+import org.chromium.chrome.browser.hub.Pane;
 import org.chromium.chrome.browser.hub.PaneId;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.incognito.IncognitoUtilsJni;
@@ -72,6 +79,10 @@ import org.chromium.chrome.browser.tabmodel.TabModelSelectorBase;
 import org.chromium.chrome.browser.tabmodel.TabModelSelectorObserver;
 import org.chromium.chrome.browser.tabwindow.TabWindowManager;
 import org.chromium.chrome.browser.ui.RootUiCoordinator;
+import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.ui.base.ActivityWindowAndroid;
+import org.chromium.ui.modaldialog.ModalDialogManager;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -89,9 +100,42 @@ public class ChromeTabbedActivityUnitTest {
         private OneshotSupplier<ProfileProvider> mProfileProviderSupplier;
         private final List<Integer> mRequestedWindowFeatures = new ArrayList<>();
         private OnBackInvokedDispatcher mMockOnBackInvokedDispatcher;
+        private ActivityWindowAndroid mWindowAndroid;
+        private SnackbarManager mSnackbarManager;
+        private MonotonicObservableSupplier<ModalDialogManager> mModalDialogManagerSupplier;
 
         public void setMockOnBackInvokedDispatcher(OnBackInvokedDispatcher dispatcher) {
             mMockOnBackInvokedDispatcher = dispatcher;
+        }
+
+        public void setWindowAndroidForTesting(ActivityWindowAndroid windowAndroid) {
+            mWindowAndroid = windowAndroid;
+        }
+
+        public void setSnackbarManagerForTesting(SnackbarManager snackbarManager) {
+            mSnackbarManager = snackbarManager;
+        }
+
+        public void setModalDialogManagerSupplierForTesting(
+                MonotonicObservableSupplier<ModalDialogManager> modalDialogManagerSupplier) {
+            mModalDialogManagerSupplier = modalDialogManagerSupplier;
+        }
+
+        @Override
+        public ActivityWindowAndroid getWindowAndroid() {
+            return mWindowAndroid != null ? mWindowAndroid : super.getWindowAndroid();
+        }
+
+        @Override
+        public SnackbarManager getSnackbarManager() {
+            return mSnackbarManager != null ? mSnackbarManager : super.getSnackbarManager();
+        }
+
+        @Override
+        public MonotonicObservableSupplier<ModalDialogManager> getModalDialogManagerSupplier() {
+            return mModalDialogManagerSupplier != null
+                    ? mModalDialogManagerSupplier
+                    : super.getModalDialogManagerSupplier();
         }
 
         @Override
@@ -1049,6 +1093,58 @@ public class ChromeTabbedActivityUnitTest {
         Shadows.shadowOf(Looper.getMainLooper()).idle();
 
         verify(tabModel, never()).mergeListOfTabsToGroup(any(), any(), anyInt());
+    }
+
+    @Test
+    public void testCreateHistoryPane_usesRegularTabModelSupplierWhenIncognitoSelected() {
+        TestChromeTabbedActivity activity =
+                Robolectric.buildActivity(TestChromeTabbedActivity.class).get();
+        activity.setAreTabModelsInitialized(true);
+        activity.setWindowAndroidForTesting(mock(ActivityWindowAndroid.class));
+        activity.setSnackbarManagerForTesting(mock(SnackbarManager.class));
+        OneshotSupplierImpl<ProfileProvider> profileProviderSupplier = new OneshotSupplierImpl<>();
+        activity.setProfileProviderSupplierForTesting(profileProviderSupplier);
+
+        RootUiCoordinator rootUiCoordinator = mock(RootUiCoordinator.class);
+        SettableMonotonicObservableSupplier<BottomSheetController> bottomSheetControllerSupplier =
+                ObservableSuppliers.createMonotonic();
+        bottomSheetControllerSupplier.set(mock(BottomSheetController.class));
+        when(rootUiCoordinator.getBottomSheetControllerSupplier())
+                .thenReturn(bottomSheetControllerSupplier);
+        activity.setRootUiCoordinatorForTesting(rootUiCoordinator);
+
+        SettableMonotonicObservableSupplier<ModalDialogManager> modalDialogManagerSupplier =
+                ObservableSuppliers.createMonotonic();
+        modalDialogManagerSupplier.set(mock(ModalDialogManager.class));
+        activity.setModalDialogManagerSupplierForTesting(modalDialogManagerSupplier);
+
+        TabModelOrchestrator orchestrator = mock(TabModelOrchestrator.class);
+        TabModelSelectorBase tabModelSelector = mock(TabModelSelectorBase.class);
+        TabModel regularTabModel = mock(TabModel.class);
+        TabModel incognitoTabModel = mock(TabModel.class);
+        SettableNullableObservableSupplier<Tab> regularTabSupplier =
+                ObservableSuppliers.createNullable();
+        SettableNullableObservableSupplier<Tab> incognitoTabSupplier =
+                ObservableSuppliers.createNullable();
+        when(orchestrator.getTabModelSelector()).thenReturn(tabModelSelector);
+        when(tabModelSelector.isIncognitoSelected()).thenReturn(true);
+        when(tabModelSelector.getCurrentModel()).thenReturn(incognitoTabModel);
+        when(tabModelSelector.getModel(/* incognito= */ false)).thenReturn(regularTabModel);
+        when(tabModelSelector.getModel(/* incognito= */ true)).thenReturn(incognitoTabModel);
+        when(regularTabModel.getCurrentTabSupplier()).thenReturn(regularTabSupplier);
+        when(incognitoTabModel.getCurrentTabSupplier()).thenReturn(incognitoTabSupplier);
+        activity.setTabModelOrchestratorForTesting(orchestrator);
+        activity.setTabModelSelectorForTesting(tabModelSelector);
+
+        Pane pane = activity.createHistoryPane();
+
+        assertTrue(pane instanceof HistoryPane);
+        assertEquals(PaneId.HISTORY, pane.getPaneId());
+        assertSame(regularTabSupplier, ((HistoryPane) pane).getTabSupplierForTesting());
+        verify(tabModelSelector).getModel(/* incognito= */ false);
+        verify(regularTabModel).getCurrentTabSupplier();
+        verify(incognitoTabModel, never()).getCurrentTabSupplier();
+        verify(tabModelSelector, never()).getCurrentModel();
     }
 
     private static TestChromeTabbedActivity createTabMergeActivity(

@@ -1436,7 +1436,8 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                 dataSharingTabManager);
     }
 
-    private Pane createHistoryPane() {
+    @VisibleForTesting
+    Pane createHistoryPane() {
         var windowAndroid = assertNonNull(getWindowAndroid());
         return new HistoryPane(
                 getProfileProviderSupplier(),
@@ -1447,7 +1448,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                 mRootUiCoordinator.getBottomSheetControllerSupplier().asNonNull(),
                 getModalDialogManagerSupplier().asNonNull(),
                 getActivityResultTracker(),
-                getCurrentTabModel().getCurrentTabSupplier(),
+                getTabModelSelector().getModel(/* incognito= */ false).getCurrentTabSupplier(),
                 new ChromeAsyncTabLauncher(/* incognito= */ false, this),
                 new ChromeAsyncTabLauncher(/* incognito= */ true, this),
                 new HistoryUrlOpenerImpl(this, /* launchedForApp= */ false),
