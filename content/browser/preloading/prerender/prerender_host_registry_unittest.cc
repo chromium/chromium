@@ -2327,6 +2327,307 @@ TEST_F(PrerenderHostRegistryTest,
 }
 
 TEST_F(PrerenderHostRegistryTest,
+       CompareInitialAndActivationCommonParams_EmbedderTransitions) {
+  const GURL kPrerenderingUrl("https://example.com/next");
+  constexpr char kMatchHistogram[] =
+      "Prerender.Experimental.ActivationNavigationParamsMatch."
+      "Embedder_DirectURLInput";
+
+  auto create_and_commit_embedder_prerender = [&]() {
+    registry().CancelAllHosts(PrerenderFinalStatus::kDestroyed);
+    registry().CreateAndStartHost(GeneratePrerenderAttributes(
+        kPrerenderingUrl, PreloadingTriggerType::kEmbedder, "DirectURLInput",
+        std::nullopt, nullptr));
+    PrerenderHost* prerender_host =
+        registry().FindHostByUrlForTesting(kPrerenderingUrl);
+    ASSERT_NE(prerender_host, nullptr);
+    CommitPrerenderNavigation(*prerender_host);
+  };
+
+  // An embedder prerender started with TYPED | FROM_ADDRESS_BAR rejects
+  // disallowed core transitions and disallowed qualifiers.
+  const ui::PageTransition kRejectedTransitions[] = {
+      ui::PAGE_TRANSITION_FORM_SUBMIT,
+      ui::PAGE_TRANSITION_RELOAD,
+      ui::PAGE_TRANSITION_AUTO_BOOKMARK,
+      ui::PAGE_TRANSITION_KEYWORD_GENERATED,
+      ui::PageTransitionFromInt(ui::PAGE_TRANSITION_TYPED |
+                                ui::PAGE_TRANSITION_FROM_API),
+      ui::PageTransitionFromInt(ui::PAGE_TRANSITION_TYPED |
+                                ui::PAGE_TRANSITION_FROM_ADDRESS_BAR |
+                                ui::PAGE_TRANSITION_FROM_API),
+      ui::PageTransitionFromInt(ui::PAGE_TRANSITION_TYPED |
+                                ui::PAGE_TRANSITION_SERVER_REDIRECT),
+      ui::PageTransitionFromInt(ui::PAGE_TRANSITION_LINK |
+                                ui::PAGE_TRANSITION_FORWARD_BACK),
+      ui::PageTransitionFromInt(ui::PAGE_TRANSITION_LINK |
+                                ui::PAGE_TRANSITION_HOME_PAGE),
+  };
+  for (ui::PageTransition transition : kRejectedTransitions) {
+    SCOPED_TRACE(static_cast<int32_t>(transition));
+    create_and_commit_embedder_prerender();
+    std::unique_ptr<NavigationSimulatorImpl> rejected_nav =
+        NavigationSimulatorImpl::CreateBrowserInitiated(kPrerenderingUrl,
+                                                        contents());
+    rejected_nav->SetTransition(transition);
+    rejected_nav->Start();
+    EXPECT_FALSE(rejected_nav->GetNavigationHandle()
+                     ->is_running_potential_prerender_activation_checks());
+  }
+  histogram_tester().ExpectBucketCount(
+      kMatchHistogram,
+      PrerenderHost::ActivationNavigationParamsMatch::kTransition,
+      std::size(kRejectedTransitions));
+
+  // Compatible user navigation transitions (with or without FROM_ADDRESS_BAR)
+  // are allowed to activate an embedder prerender.
+  const ui::PageTransition kAcceptedTransitions[] = {
+      ui::PAGE_TRANSITION_LINK,
+      ui::PageTransitionFromInt(ui::PAGE_TRANSITION_LINK |
+                                ui::PAGE_TRANSITION_FROM_ADDRESS_BAR),
+      ui::PageTransitionFromInt(ui::PAGE_TRANSITION_LINK |
+                                ui::PAGE_TRANSITION_CLIENT_REDIRECT),
+      ui::PAGE_TRANSITION_TYPED,
+      ui::PAGE_TRANSITION_GENERATED,
+      ui::PAGE_TRANSITION_KEYWORD,
+      ui::PageTransitionFromInt(ui::PAGE_TRANSITION_GENERATED |
+                                ui::PAGE_TRANSITION_FROM_ADDRESS_BAR),
+      ui::PageTransitionFromInt(ui::PAGE_TRANSITION_KEYWORD |
+                                ui::PAGE_TRANSITION_FROM_ADDRESS_BAR),
+      ui::PageTransitionFromInt(ui::PAGE_TRANSITION_TYPED |
+                                ui::PAGE_TRANSITION_FROM_ADDRESS_BAR),
+  };
+  for (ui::PageTransition transition : kAcceptedTransitions) {
+    SCOPED_TRACE(static_cast<int32_t>(transition));
+    create_and_commit_embedder_prerender();
+    std::unique_ptr<NavigationSimulatorImpl> accepted_nav =
+        NavigationSimulatorImpl::CreateBrowserInitiated(kPrerenderingUrl,
+                                                        contents());
+    accepted_nav->SetTransition(transition);
+    accepted_nav->Start();
+    EXPECT_TRUE(accepted_nav->GetNavigationHandle()
+                    ->is_running_potential_prerender_activation_checks());
+  }
+  histogram_tester().ExpectBucketCount(
+      kMatchHistogram, PrerenderHost::ActivationNavigationParamsMatch::kOk,
+      std::size(kAcceptedTransitions));
+
+  // A renderer-initiated LINK navigation must still fail to activate an
+  // embedder prerender even though LINK is in the embedder transition
+  // allowlist.
+  create_and_commit_embedder_prerender();
+  {
+    std::unique_ptr<NavigationSimulatorImpl> renderer_nav =
+        NavigationSimulatorImpl::CreateRendererInitiated(
+            kPrerenderingUrl, contents()->GetPrimaryMainFrame());
+    renderer_nav->SetTransition(ui::PAGE_TRANSITION_LINK);
+    renderer_nav->Start();
+    EXPECT_FALSE(renderer_nav->GetNavigationHandle()
+                     ->is_running_potential_prerender_activation_checks());
+  }
+  histogram_tester().ExpectBucketCount(
+      kMatchHistogram,
+      PrerenderHost::ActivationNavigationParamsMatch::kInitiatorFrameToken, 1);
+
+  // A browser-initiated TYPED | FROM_ADDRESS_BAR navigation must not activate
+  // a Speculation Rules prerender.
+  registry().CancelAllHosts(PrerenderFinalStatus::kDestroyed);
+  {
+    RenderFrameHostImpl* render_frame_host = contents()->GetPrimaryMainFrame();
+    registry().CreateAndStartHost(GeneratePrerenderAttributes(
+        kPrerenderingUrl, PreloadingTriggerType::kSpeculationRule, "",
+        blink::mojom::SpeculationEagerness::kImmediate, render_frame_host));
+    PrerenderHost* prerender_host =
+        registry().FindHostByUrlForTesting(kPrerenderingUrl);
+    ASSERT_NE(prerender_host, nullptr);
+    CommitPrerenderNavigation(*prerender_host);
+
+    std::unique_ptr<NavigationSimulatorImpl> browser_nav =
+        NavigationSimulatorImpl::CreateBrowserInitiated(kPrerenderingUrl,
+                                                        contents());
+    browser_nav->SetTransition(ui::PageTransitionFromInt(
+        ui::PAGE_TRANSITION_TYPED | ui::PAGE_TRANSITION_FROM_ADDRESS_BAR));
+    browser_nav->Start();
+    EXPECT_FALSE(browser_nav->GetNavigationHandle()
+                     ->is_running_potential_prerender_activation_checks());
+    ExpectBucketCountOfActivationNavigationParamsMatch(
+        PrerenderHost::ActivationNavigationParamsMatch::kInitiatorFrameToken,
+        1);
+  }
+
+  // Directly exercise the trigger_type() == PreloadingTriggerType::kEmbedder
+  // guard in AreCommonNavigationParamsCompatibleWithNavigation(): a
+  // Speculation Rules prerender with matching initiator params still rejects
+  // an embedder-allowlisted transition with kTransition.
+  registry().CancelAllHosts(PrerenderFinalStatus::kDestroyed);
+  {
+    RenderFrameHostImpl* render_frame_host = contents()->GetPrimaryMainFrame();
+    registry().CreateAndStartHost(GeneratePrerenderAttributes(
+        kPrerenderingUrl, PreloadingTriggerType::kSpeculationRule, "",
+        blink::mojom::SpeculationEagerness::kImmediate, render_frame_host));
+    PrerenderHost* prerender_host =
+        registry().FindHostByUrlForTesting(kPrerenderingUrl);
+    ASSERT_NE(prerender_host, nullptr);
+    CommitPrerenderNavigation(*prerender_host);
+
+    NavigationController::LoadURLParams load_url_params(kPrerenderingUrl);
+    load_url_params.is_renderer_initiated = true;
+    load_url_params.initiator_origin =
+        render_frame_host->GetLastCommittedOrigin();
+    load_url_params.initiator_frame_token = render_frame_host->GetFrameToken();
+    load_url_params.initiator_process_id =
+        render_frame_host->GetProcess()->GetID();
+    load_url_params.initiator_navigation_state =
+        render_frame_host->GetCurrentInitiatorNavigationState();
+    load_url_params.transition_type = ui::PageTransitionFromInt(
+        ui::PAGE_TRANSITION_TYPED | ui::PAGE_TRANSITION_FROM_ADDRESS_BAR);
+
+    std::unique_ptr<NavigationSimulatorImpl> mismatched_transition_nav =
+        NavigationSimulatorImpl::CreateBrowserInitiated(kPrerenderingUrl,
+                                                        contents());
+    mismatched_transition_nav->SetLoadURLParams(&load_url_params);
+    mismatched_transition_nav->Start();
+    EXPECT_FALSE(mismatched_transition_nav->GetNavigationHandle()
+                     ->is_running_potential_prerender_activation_checks());
+    ExpectBucketCountOfActivationNavigationParamsMatch(
+        PrerenderHost::ActivationNavigationParamsMatch::kTransition, 1);
+  }
+}
+
+TEST_F(PrerenderHostRegistryTest,
+       CompareInitialAndActivationCommonParams_EmbedderWithUrlMatchPredicate) {
+  const GURL kPrerenderingUrl("https://example.com/search?q=cats");
+  const GURL kPredicateMatchedUrl("https://example.com/search?q=cats&tbm=isch");
+  constexpr char kMatchHistogram[] =
+      "Prerender.Experimental.ActivationNavigationParamsMatch."
+      "Embedder_DefaultSearchEngine";
+
+  auto create_and_commit_dse_prerender = [&]() {
+    registry().CancelAllHosts(PrerenderFinalStatus::kDestroyed);
+    PrerenderAttributes attributes = GeneratePrerenderAttributes(
+        kPrerenderingUrl, PreloadingTriggerType::kEmbedder,
+        "DefaultSearchEngine", std::nullopt, nullptr);
+    attributes.transition_type = ui::PageTransitionFromInt(
+        ui::PAGE_TRANSITION_GENERATED | ui::PAGE_TRANSITION_FROM_ADDRESS_BAR);
+    attributes.url_match_predicate = base::BindRepeating(
+        [](const GURL& url, const std::optional<UrlMatchType>&) {
+          return url.path() == "/search";
+        });
+    registry().CreateAndStartHost(std::move(attributes));
+    PrerenderHost* prerender_host =
+        registry().FindHostByUrlForTesting(kPrerenderingUrl);
+    ASSERT_NE(prerender_host, nullptr);
+    CommitPrerenderNavigation(*prerender_host);
+  };
+
+  // Embedder prerenders using a custom url_match_predicate (such as Default
+  // Search Engine prerendering) must require exact transition matching and
+  // reject cross-activation by TYPED | FROM_ADDRESS_BAR, KEYWORD |
+  // FROM_ADDRESS_BAR, or LINK.
+  const ui::PageTransition kRejectedTransitions[] = {
+      ui::PageTransitionFromInt(ui::PAGE_TRANSITION_TYPED |
+                                ui::PAGE_TRANSITION_FROM_ADDRESS_BAR),
+      ui::PageTransitionFromInt(ui::PAGE_TRANSITION_KEYWORD |
+                                ui::PAGE_TRANSITION_FROM_ADDRESS_BAR),
+      ui::PAGE_TRANSITION_LINK,
+  };
+  for (ui::PageTransition transition : kRejectedTransitions) {
+    SCOPED_TRACE(static_cast<int32_t>(transition));
+    create_and_commit_dse_prerender();
+    std::unique_ptr<NavigationSimulatorImpl> rejected_nav =
+        NavigationSimulatorImpl::CreateBrowserInitiated(kPredicateMatchedUrl,
+                                                        contents());
+    rejected_nav->SetTransition(transition);
+    rejected_nav->Start();
+    EXPECT_FALSE(rejected_nav->GetNavigationHandle()
+                     ->is_running_potential_prerender_activation_checks());
+  }
+  histogram_tester().ExpectBucketCount(
+      kMatchHistogram,
+      PrerenderHost::ActivationNavigationParamsMatch::kTransition,
+      std::size(kRejectedTransitions));
+
+  // Exact transition match still succeeds.
+  create_and_commit_dse_prerender();
+  {
+    std::unique_ptr<NavigationSimulatorImpl> accepted_nav =
+        NavigationSimulatorImpl::CreateBrowserInitiated(kPredicateMatchedUrl,
+                                                        contents());
+    accepted_nav->SetTransition(ui::PageTransitionFromInt(
+        ui::PAGE_TRANSITION_GENERATED | ui::PAGE_TRANSITION_FROM_ADDRESS_BAR));
+    accepted_nav->Start();
+    EXPECT_TRUE(accepted_nav->GetNavigationHandle()
+                    ->is_running_potential_prerender_activation_checks());
+  }
+  histogram_tester().ExpectBucketCount(
+      kMatchHistogram, PrerenderHost::ActivationNavigationParamsMatch::kOk, 1);
+}
+
+TEST_F(
+    PrerenderHostRegistryTest,
+    CompareInitialAndActivationCommonParams_EmbedderDisallowedInitialTransition) {
+  const GURL kPrerenderingUrl("https://example.com/next");
+  constexpr char kMatchHistogram[] =
+      "Prerender.Experimental.ActivationNavigationParamsMatch."
+      "Embedder_BookmarkBar";
+
+  auto create_and_commit_embedder_prerender =
+      [&](ui::PageTransition initial_transition) {
+        registry().CancelAllHosts(PrerenderFinalStatus::kDestroyed);
+        PrerenderAttributes attributes = GeneratePrerenderAttributes(
+            kPrerenderingUrl, PreloadingTriggerType::kEmbedder, "BookmarkBar",
+            std::nullopt, nullptr);
+        attributes.transition_type = initial_transition;
+        registry().CreateAndStartHost(std::move(attributes));
+        PrerenderHost* prerender_host =
+            registry().FindHostByUrlForTesting(kPrerenderingUrl);
+        ASSERT_NE(prerender_host, nullptr);
+        CommitPrerenderNavigation(*prerender_host);
+      };
+
+  // Embedder prerenders started with a disallowed core type (AUTO_BOOKMARK) or
+  // disallowed qualifier (TYPED | FROM_API) are outside the embedder transition
+  // allowlist and must reject cross-activation by LINK, while still accepting
+  // exact transition matches.
+  const ui::PageTransition kDisallowedInitialTransitions[] = {
+      ui::PAGE_TRANSITION_AUTO_BOOKMARK,
+      ui::PageTransitionFromInt(ui::PAGE_TRANSITION_TYPED |
+                                ui::PAGE_TRANSITION_FROM_API),
+  };
+  for (ui::PageTransition initial_transition : kDisallowedInitialTransitions) {
+    SCOPED_TRACE(static_cast<int32_t>(initial_transition));
+    create_and_commit_embedder_prerender(initial_transition);
+    {
+      std::unique_ptr<NavigationSimulatorImpl> rejected_nav =
+          NavigationSimulatorImpl::CreateBrowserInitiated(kPrerenderingUrl,
+                                                          contents());
+      rejected_nav->SetTransition(ui::PAGE_TRANSITION_LINK);
+      rejected_nav->Start();
+      EXPECT_FALSE(rejected_nav->GetNavigationHandle()
+                       ->is_running_potential_prerender_activation_checks());
+    }
+
+    create_and_commit_embedder_prerender(initial_transition);
+    {
+      std::unique_ptr<NavigationSimulatorImpl> accepted_nav =
+          NavigationSimulatorImpl::CreateBrowserInitiated(kPrerenderingUrl,
+                                                          contents());
+      accepted_nav->SetTransition(initial_transition);
+      accepted_nav->Start();
+      EXPECT_TRUE(accepted_nav->GetNavigationHandle()
+                      ->is_running_potential_prerender_activation_checks());
+    }
+  }
+  histogram_tester().ExpectBucketCount(
+      kMatchHistogram,
+      PrerenderHost::ActivationNavigationParamsMatch::kTransition,
+      std::size(kDisallowedInitialTransitions));
+  histogram_tester().ExpectBucketCount(
+      kMatchHistogram, PrerenderHost::ActivationNavigationParamsMatch::kOk,
+      std::size(kDisallowedInitialTransitions));
+}
+
+TEST_F(PrerenderHostRegistryTest,
        CompareInitialAndActivationCommonParams_RequestContextType) {
   EXPECT_FALSE(CheckIsActivatedForParams(
       base::BindLambdaForTesting([](NavigationSimulatorImpl* navigation) {

@@ -214,8 +214,8 @@ class CONTENT_EXPORT PrerenderHost {
 
   // Called from PrerenderHostRegistry::DidStartNavigation(). Tracks the
   // expected cross-document main-frame navigation and resets
-  // `is_ready_for_activation_`, or cancels prerendering if main-frame
-  // navigations overlap.
+  // `main_frame_document_state_` to `kNone` (marking the host not ready for
+  // activation), or cancels prerendering if main-frame navigations overlap.
   void DidStartNavigation(NavigationHandle* navigation_handle);
 
   // Called from PrerenderHostRegistry::DidFinishNavigation(). If the navigation
@@ -300,6 +300,14 @@ class CONTENT_EXPORT PrerenderHost {
   void SetInitialNavigation(NavigationRequest* navigation);
   std::optional<int64_t> GetInitialNavigationId() const;
 
+  // Returns true if the prerendered main frame is still on the document
+  // committed by the initial unredirected main-frame navigation (including
+  // after same-document navigations such as `history.replaceState`).
+  bool is_on_initial_unredirected_document() const {
+    return main_frame_document_state_ ==
+           MainFrameDocumentState::kInitialUnredirected;
+  }
+
   // Returns true if the given `url` indicates the same destination to the
   // initial_url.
   std::optional<UrlMatchType> IsUrlMatch(const GURL& url) const;
@@ -362,7 +370,9 @@ class CONTENT_EXPORT PrerenderHost {
 
   int initiator_ukm_id() const { return attributes_.initiator_ukm_id; }
 
-  bool is_ready_for_activation() const { return is_ready_for_activation_; }
+  bool is_ready_for_activation() const {
+    return main_frame_document_state_ != MainFrameDocumentState::kNone;
+  }
 
   // Returns true if prerendering has failed or been cancelled and is awaiting
   // asynchronous destruction.
@@ -548,6 +558,17 @@ class CONTENT_EXPORT PrerenderHost {
         on_wait_loading_finished_;
   };
 
+  // Tracks whether the prerendered main frame is ready for activation and on
+  // its initial document (unredirected or server-redirected) or has moved to a
+  // subsequent cross-document navigation. Reset to kNone while a main-frame
+  // cross-document navigation is in flight or after activation.
+  enum class MainFrameDocumentState {
+    kNone,
+    kInitialUnredirected,
+    kInitialServerRedirected,
+    kSubsequentCrossDocument,
+  };
+
   FrameTree* GetFrameTree() { return frame_tree_delegate_->frame_tree_.get(); }
 
   void RecordFailedFinalStatusImpl(const PrerenderCancellationReason& reason);
@@ -592,9 +613,6 @@ class CONTENT_EXPORT PrerenderHost {
 
   // The unique id of this PrerenderHost.
   const PrerenderHostId prerender_host_id_;
-
-  // Indicates if this PrerenderHost is ready for activation.
-  bool is_ready_for_activation_ = false;
 
   // The ID of the root node of the frame tree for the prerendered page `this`
   // is hosting. Since PrerenderHost has 1:1 correspondence with FrameTree,
@@ -652,6 +670,11 @@ class CONTENT_EXPORT PrerenderHost {
   // prior document on a reused host while queued in `pending_prerenders_`) is
   // unexpected and cancels the host.
   bool has_started_prerendering_ = false;
+
+  // Tracks activation readiness and whether the prerendered main frame is
+  // still on its initial document.
+  MainFrameDocumentState main_frame_document_state_ =
+      MainFrameDocumentState::kNone;
 
   // WebContents where this prerenderer is embedded. Keeping a reference is safe
   // as WebContentsImpl owns PrerenderHostRegistry, which in turn owns

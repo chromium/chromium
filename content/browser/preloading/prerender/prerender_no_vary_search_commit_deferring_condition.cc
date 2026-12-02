@@ -13,6 +13,7 @@
 #include "content/browser/renderer_host/frame_tree.h"
 #include "content/browser/renderer_host/frame_tree_node.h"
 #include "content/browser/renderer_host/navigation_request.h"
+#include "content/public/browser/preloading_trigger_type.h"
 #include "content/public/browser/render_frame_host.h"
 
 namespace content {
@@ -77,26 +78,44 @@ WillCommitDecision GetWillCommitDecision(
   if (!prerender_host.IsUrlMatch(navigation_url)) {
     return WillCommitDecision::kProceedNoUrlMatch;
   }
-  // If the prerender has been redirected or navigated, we do not change URL.
-  // A prerendered page can navigate to another same-site URL during
-  // prerendering. E.g. a prerendered page navigates from
+  // If the prerender has been redirected or navigated to a URL that no longer
+  // matches the prerender's URL (including No-Vary-Search equivalence), we do
+  // not change URL. A prerendered page can navigate to another same-site URL
+  // during prerendering. E.g. a prerendered page navigates from
   // URL-A-with-NoVarySearch to URL-B. The omnibox should reflect URL-B instead
-  // of URL-A-with-NoVarySearch.
-  if (prerender_host.GetInitialUrl() !=
-      prerender_host.GetPrerenderedMainFrameHost()->GetLastCommittedURL()) {
+  // of URL-A-with-NoVarySearch. However, for embedder-initiated prerenders, if
+  // the prerendered page stayed on its initial unredirected document and only
+  // performed a same-document URL update (e.g. via history.replaceState)
+  // changing No-Vary-Search ignored parameters without changing the fragment,
+  // it should still update to the activating navigation URL.
+  const GURL& initial_url = prerender_host.GetInitialUrl();
+  const GURL& last_committed_url =
+      prerender_host.GetPrerenderedMainFrameHost()->GetLastCommittedURL();
+  const bool has_same_fragment =
+      last_committed_url.has_ref() == initial_url.has_ref() &&
+      last_committed_url.ref() == initial_url.ref();
+  const bool is_equivalent_to_initial_url =
+      last_committed_url == initial_url ||
+      (prerender_host.trigger_type() == PreloadingTriggerType::kEmbedder &&
+       prerender_host.is_on_initial_unredirected_document() &&
+       last_committed_url.is_valid() && initial_url.is_valid() &&
+       has_same_fragment && prerender_host.no_vary_search().has_value() &&
+       prerender_host.no_vary_search()->AreEquivalent(last_committed_url,
+                                                      initial_url));
+  if (!is_equivalent_to_initial_url) {
     TRACE_EVENT_INSTANT("navigation",
                         "PrerenderNoVarySearchCommitDeferringCondition::"
                         "AlreadyNavigated",
-                        "initial_url", prerender_host.GetInitialUrl().spec(),
-                        "last_committed_url",
-                        prerender_host.GetPrerenderedMainFrameHost()
-                            ->GetLastCommittedURL()
-                            .spec());
+                        "initial_url", initial_url.spec(), "last_committed_url",
+                        last_committed_url.spec());
     return WillCommitDecision::kProceedAlreadyNavigated;
   }
-  // If the prerender initial URL is the same as the navigation URL there is no
-  // need to change URL.
-  if (prerender_host.GetInitialUrl() == navigation_url) {
+  // If the prerender's initial URL or last committed URL is already the same as
+  // the navigation URL there is no need to change URL. Checking `initial_url ==
+  // navigation_url` also preserves exact-match activations where the
+  // prerendered page intentionally modified ignored query parameters via
+  // history.replaceState.
+  if (initial_url == navigation_url || last_committed_url == navigation_url) {
     return WillCommitDecision::kProceedUrlIdentical;
   }
   return WillCommitDecision::kDeferToUpdatePrerenderURL;

@@ -705,7 +705,7 @@ void PrerenderHost::DidStartNavigation(NavigationHandle* navigation_handle) {
     return;
   }
 
-  is_ready_for_activation_ = false;
+  main_frame_document_state_ = MainFrameDocumentState::kNone;
 
   // When `kPrerender2ReuseHost` transfers a live FrameTree from a reusable
   // host (e.g., DSE prewarm) into a new speculation-rule PrerenderHost that is
@@ -856,9 +856,9 @@ void PrerenderHost::DidFinishNavigation(NavigationHandle* navigation_handle) {
              (!is_expected_main_frame_navigation ||
               GetFrameTree()->root()->HasPendingCrossDocumentNavigation())) {
     // Defense-in-depth: cancel prerendering instead of marking the host ready
-    // for activation (which would either leave `is_ready_for_activation_` true
+    // for activation (which would either leave `is_ready_for_activation()` true
     // while another cross-document navigation is still pending commit, or hit
-    // `CHECK(!is_ready_for_activation_)` if an untracked/duplicate
+    // `CHECK(!is_ready_for_activation())` if an untracked/duplicate
     // `DidFinishNavigation` callback arrives).
     status = PrerenderFinalStatus::kUnexpectedMainFrameNavigation;
   }
@@ -872,8 +872,16 @@ void PrerenderHost::DidFinishNavigation(NavigationHandle* navigation_handle) {
   // has not been canceled yet.
   CHECK(!IsFailed());
   if (is_prerender_main_frame) {
-    CHECK(!is_ready_for_activation_);
-    is_ready_for_activation_ = true;
+    CHECK(!is_ready_for_activation());
+    if (!IsInitialNavigation(*navigation_request)) {
+      main_frame_document_state_ =
+          MainFrameDocumentState::kSubsequentCrossDocument;
+    } else if (navigation_request->WasServerRedirect()) {
+      main_frame_document_state_ =
+          MainFrameDocumentState::kInitialServerRedirected;
+    } else {
+      main_frame_document_state_ = MainFrameDocumentState::kInitialUnredirected;
+    }
 
     // Prerender is ready to activate. Set the status to kReady.
     SetTriggeringOutcome(PreloadingTriggeringOutcome::kReady);
@@ -889,8 +897,19 @@ std::unique_ptr<StoredPage> PrerenderHost::Activate(
   TRACE_EVENT("navigation", "PrerenderHost::Activate", "navigation_request",
               &navigation_request);
 
-  CHECK(is_ready_for_activation_);
-  is_ready_for_activation_ = false;
+  CHECK(is_ready_for_activation());
+  const bool was_on_initial_document = [&] {
+    switch (main_frame_document_state_) {
+      case MainFrameDocumentState::kInitialUnredirected:
+      case MainFrameDocumentState::kInitialServerRedirected:
+        return true;
+      case MainFrameDocumentState::kSubsequentCrossDocument:
+        return false;
+      case MainFrameDocumentState::kNone:
+        NOTREACHED();
+    }
+  }();
+  main_frame_document_state_ = MainFrameDocumentState::kNone;
 
   if (!activation_beacon_url_.is_empty()) {
     auto* manager =
@@ -973,6 +992,17 @@ std::unique_ptr<StoredPage> PrerenderHost::Activate(
       GetNavigationController()
           .GetEntryWithUniqueID(page->render_frame_host()->nav_entry_id())
           ->CloneWithoutSharing(&context);
+  // An embedder-initiated prerender may be activated by a navigation whose
+  // transition differs from the initial prerender navigation (e.g., an
+  // embedder prerender started with LINK and activated by GENERATED |
+  // FROM_ADDRESS_BAR). Propagate the activating navigation's transition only
+  // while the prerender is still on its initial document so subsequent
+  // cross-document navigations (such as `location.replace()` or
+  // `<a href>.click()`) preserve their own transitions.
+  if (trigger_type() == PreloadingTriggerType::kEmbedder &&
+      was_on_initial_document) {
+    nav_entry->SetTransitionType(navigation_request.GetPageTransition());
+  }
 
   navigation_request.SetPrerenderActivationNavigationState(
       std::move(nav_entry), prior_replication_state);
@@ -1313,17 +1343,48 @@ PrerenderHost::AreCommonNavigationParamsCompatibleWithNavigation(
     return ActivationNavigationParamsMatch::kInitiatorOrigin;
   }
 
-  // The transition must match with the exception of the client redirect flag.
+  // The transition must match with the exception of the client redirect flag,
+  // or be a compatible pair of user navigation transitions for embedder
+  // prerenders without a custom `url_match_predicate` (embedders with custom
+  // predicates such as Default Search Engine prerendering rely on exact
+  // transition matching to avoid activating on filtered or paginated URLs).
   // The renderer may add the client redirect flag when it has enough
   // information to be certain that this navigation would replace the current
   // history entry (e.g., a renderer-initiated navigation to the current URL).
-  int32_t potential_activation_transition =
-      potential_activation.transition & ~ui::PAGE_TRANSITION_CLIENT_REDIRECT;
-  if (!allow_partial_mismatch &&
-      (potential_activation_transition != common_params_->transition)) {
-    RecordPrerenderActivationTransition(potential_activation_transition,
-                                        GetHistogramSuffix());
-    return ActivationNavigationParamsMatch::kTransition;
+  if (!allow_partial_mismatch) {
+    int32_t potential_activation_transition =
+        potential_activation.transition & ~ui::PAGE_TRANSITION_CLIENT_REDIRECT;
+    bool is_transition_compatible =
+        potential_activation_transition == common_params_->transition;
+    if (!is_transition_compatible &&
+        trigger_type() == PreloadingTriggerType::kEmbedder &&
+        !attributes_.url_match_predicate) {
+      auto is_allowed_embedder_transition = [](ui::PageTransition transition) {
+        if ((ui::PageTransitionGetQualifier(transition) &
+             ~ui::PAGE_TRANSITION_FROM_ADDRESS_BAR) != 0) {
+          return false;
+        }
+        switch (ui::PageTransitionStripQualifier(transition)) {
+          case ui::PAGE_TRANSITION_LINK:
+          case ui::PAGE_TRANSITION_TYPED:
+          case ui::PAGE_TRANSITION_GENERATED:
+          case ui::PAGE_TRANSITION_KEYWORD:
+            return true;
+          default:
+            return false;
+        }
+      };
+      is_transition_compatible =
+          is_allowed_embedder_transition(
+              ui::PageTransitionFromInt(common_params_->transition)) &&
+          is_allowed_embedder_transition(
+              ui::PageTransitionFromInt(potential_activation_transition));
+    }
+    if (!is_transition_compatible) {
+      RecordPrerenderActivationTransition(potential_activation_transition,
+                                          GetHistogramSuffix());
+      return ActivationNavigationParamsMatch::kTransition;
+    }
   }
 
   CHECK_EQ(common_params_->navigation_type,
