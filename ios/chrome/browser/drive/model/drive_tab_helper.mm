@@ -6,6 +6,7 @@
 
 #import <optional>
 
+#import "base/check.h"
 #import "base/feature_list.h"
 #import "base/files/file_path.h"
 #import "base/files/file_util.h"
@@ -174,16 +175,23 @@ void DriveTabHelper::ProcessCompleteDownloadTask(web::DownloadTask* task) {
       web_state_, task->GetRedirectedUrl(), task->GetResponsePath(),
       enterprise_connectors::TriggerType::kSavePrompt,
       base::BindOnce(&DriveTabHelper::MaybeUploadDownloadToDrive,
-                     weak_ptr_factory_.GetWeakPtr(), task));
+                     weak_ptr_factory_.GetWeakPtr(), task->GetWeakPtr()));
   if (scanning_resources_) {
     // Upload the file for content scanning.
     scanning_resources_->files_request_handler->UploadData();
   }
 }
 
-void DriveTabHelper::MaybeUploadDownloadToDrive(web::DownloadTask* task,
-                                                bool shouldProceed) {
-  if (!shouldProceed) {
+void DriveTabHelper::MaybeUploadDownloadToDrive(
+    base::WeakPtr<web::DownloadTask> task,
+    bool should_proceed) {
+  // Ignore the result if it does not correspond to the observed download.
+  if (!task || task.get() != download_task_observation_.GetSource()) {
+    return;
+  }
+  CHECK(upload_task_);
+
+  if (!should_proceed) {
     task->Cancel();
     ResetSaveToDriveData(nullptr, nil);
     return;

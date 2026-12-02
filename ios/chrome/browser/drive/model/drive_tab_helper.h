@@ -6,6 +6,7 @@
 #define IOS_CHROME_BROWSER_DRIVE_MODEL_DRIVE_TAB_HELPER_H_
 
 #import "base/memory/raw_ptr.h"
+#import "base/memory/weak_ptr.h"
 #import "base/scoped_observation.h"
 #import "ios/chrome/browser/drive/model/upload_task_observer.h"
 #import "ios/web/public/download/download_task.h"
@@ -78,9 +79,11 @@ class DriveTabHelper : public web::WebStateUserData<DriveTabHelper>,
   // Drive.
   void ProcessCompleteDownloadTask(web::DownloadTask* task);
 
-  // Upload the download item to google drive if `should_proceed` is true,
-  // otherwise cancel the task.
-  void MaybeUploadDownloadToDrive(web::DownloadTask* task, bool should_proceed);
+  // Uploads the download item to Google Drive if `should_proceed` is true,
+  // otherwise cancels the task. The result is ignored if `task` no longer
+  // matches the currently observed download task.
+  void MaybeUploadDownloadToDrive(base::WeakPtr<web::DownloadTask> task,
+                                  bool should_proceed);
 
   // Associated WebState.
   raw_ptr<web::WebState> web_state_;
