@@ -1260,28 +1260,6 @@ public class SelectionPopupControllerImpl extends ActionModeCallbackHelper
 
     // End of TextSelectionCapabilitiesDelegate overrides.
 
-    /** Testing use only. Initialize the menu items for processing text, if there is any. */
-    /* package */ void initializeTextProcessingMenuForTesting(ActionMode mode, Menu menu) {
-        if (!isSelectActionModeAllowed(MENU_ITEM_PROCESS_TEXT)) {
-            return;
-        }
-        assert mContext != null;
-
-        PendingSelectionMenu pendingMenu = new PendingSelectionMenu(mContext);
-        SelectActionMenuHelper.addTextProcessingItems(
-                pendingMenu,
-                mContext,
-                MenuType.FLOATING,
-                false,
-                false,
-                "test",
-                true,
-                new SelectActionMenuHelper.ItemBuilder(
-                        mSelectionActionMenuDelegate, MenuType.FLOATING, false, "test"),
-                mSelectionActionMenuDelegate);
-        pendingMenu.getMenuAsActionMode(menu);
-    }
-
     @Override
     public boolean onActionItemClicked(ActionMode mode, MenuItem item) {
         // Actions should only happen when there is a WindowAndroid so mView should not be null.

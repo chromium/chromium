@@ -19,6 +19,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.when;
 
+import static org.chromium.content_public.browser.selection.ActionModeCallbackHelper.MENU_ITEM_PROCESS_TEXT;
 import static org.chromium.ui.listmenu.ListItemType.MENU_ITEM;
 import static org.chromium.ui.listmenu.ListMenuItemProperties.TITLE;
 
@@ -742,7 +743,6 @@ public class SelectionPopupControllerTest {
     public void testProcessTextMenuItemWithActivityInfo() {
         // TODO(ctzsm): Consider a better way to distinguish app context and |mContext|.
         ContextUtils.initApplicationContextForTests(mContext);
-        SelectionPopupControllerImpl spyController = Mockito.spy(mController);
 
         // test activityInfo exported=false
         List<ResolveInfo> list1 = new ArrayList<>();
@@ -752,7 +752,7 @@ public class SelectionPopupControllerTest {
 
         Menu menu1 = new RoboMenu();
         assertEquals(0, menu1.size());
-        spyController.initializeTextProcessingMenuForTesting(mActionMode, menu1);
+        populateMenuWithTextProcessingItems(menu1);
         assertEquals(0, menu1.size());
 
         // test activityInfo exported=true
@@ -763,7 +763,7 @@ public class SelectionPopupControllerTest {
 
         Menu menu2 = new RoboMenu();
         assertEquals(0, menu2.size());
-        spyController.initializeTextProcessingMenuForTesting(mActionMode, menu2);
+        populateMenuWithTextProcessingItems(menu2);
         assertEquals(1, menu2.size());
 
         // test null activityInfo
@@ -775,7 +775,7 @@ public class SelectionPopupControllerTest {
 
         Menu menu3 = new RoboMenu();
         assertEquals(0, menu3.size());
-        spyController.initializeTextProcessingMenuForTesting(mActionMode, menu3);
+        populateMenuWithTextProcessingItems(menu3);
         assertEquals(0, menu3.size());
     }
 
@@ -1859,5 +1859,28 @@ public class SelectionPopupControllerTest {
         mController.onDestroyActionMode();
         mController.onDestroyActionMode();
         Mockito.verify(delegate, times(1)).clearTextSelection(eq(mActionMode));
+    }
+
+    private void populateMenuWithTextProcessingItems(Menu menu) {
+        if (!mController.isSelectActionModeAllowed(MENU_ITEM_PROCESS_TEXT)) {
+            return;
+        }
+
+        PendingSelectionMenu pendingMenu = new PendingSelectionMenu(mContext);
+        SelectActionMenuHelper.addTextProcessingItems(
+                pendingMenu,
+                mContext,
+                MenuType.FLOATING,
+                false,
+                false,
+                "test",
+                true,
+                new SelectActionMenuHelper.ItemBuilder(
+                        mController.getSelectionActionMenuDelegate(),
+                        MenuType.FLOATING,
+                        false,
+                        "test"),
+                mController.getSelectionActionMenuDelegate());
+        pendingMenu.getMenuAsActionMode(menu);
     }
 }
