@@ -13,3 +13,9 @@ include_rules = [
   "+services/network",
   "+mojo/public/cpp",
 ]
+
+specific_include_rules = {
+  "gservices_settings\\.cc": [
+    "+crypto/obsolete/sha1.h",
+  ],
+}

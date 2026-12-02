@@ -6,12 +6,14 @@
 
 #include <stdint.h>
 
+#include <string_view>
+
 #include "base/command_line.h"
-#include "base/hash/sha1.h"
 #include "base/logging.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
+#include "crypto/obsolete/sha1.h"
 #include "google_apis/gcm/engine/gservices_switches.h"
 
 namespace {
@@ -174,6 +176,10 @@ bool VerifySettings(const gcm::GServicesSettings::SettingsMap& settings) {
 
 namespace gcm {
 
+std::string Sha1AsHexForGServicesSettings(std::string_view data) {
+  return base::HexEncodeLower(crypto::obsolete::Sha1::Hash(data));
+}
+
 // static
 base::TimeDelta GServicesSettings::MinimumCheckinIntervalForTesting() {
   return base::Seconds(kMinimumCheckinInterval);
@@ -191,7 +197,7 @@ std::string GServicesSettings::CalculateDigest(const SettingsMap& settings) {
     data += '\0';
   }
   std::string digest = kDigestVersionPrefix;
-  digest += base::HexEncodeLower(base::SHA1Hash(base::as_byte_span(data)));
+  digest += Sha1AsHexForGServicesSettings(data);
   return digest;
 }
 

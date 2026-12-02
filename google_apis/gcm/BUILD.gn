@@ -66,6 +66,7 @@ component("gcm") {
   ]
   deps = [
     "//base",
+    "//crypto",
     "//mojo/public/cpp/system",
     "//net",
     "//services/network/public/cpp",
