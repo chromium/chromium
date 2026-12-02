@@ -31,6 +31,10 @@ class MockMojoMediaStreamDispatcherHost
   mojo::PendingRemote<mojom::blink::MediaStreamDispatcherHost>
   CreatePendingRemoteAndBind();
 
+  // Closes the connection, as the browser does when the document that the
+  // host was bound for goes away.
+  void ResetReceiver() { receiver_.reset(); }
+
   void GenerateStreams(
       int32_t request_id,
       const StreamControls& controls,

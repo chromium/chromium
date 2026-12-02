@@ -25,7 +25,9 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_future.h"
 #include "build/build_config.h"
 #include "media/audio/audio_device_description.h"
 #include "media/base/audio_capturer_source.h"
@@ -50,6 +52,7 @@
 #include "third_party/blink/renderer/bindings/modules/v8/v8_media_stream_track_state.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_media_track_capabilities.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_media_track_settings.h"
+#include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/loader/empty_clients.h"
@@ -77,6 +80,8 @@
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
+#include "third_party/blink/renderer/platform/wtf/shared_buffer.h"
+#include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 #include "ui/display/screen_info.h"
 
@@ -540,6 +545,14 @@ class UserMediaProcessorUnderTest : public UserMediaProcessor {
     source_creation_status_ = status;
   }
 
+  // Makes an audio source that is created successfully stay in the starting
+  // state until SignalHeldAudioSourceReady() is called.
+  void HoldAudioSourceReady() { hold_audio_source_ready_ = true; }
+  void SignalHeldAudioSourceReady() {
+    CHECK(held_audio_source_ready_);
+    std::move(held_audio_source_ready_).Run();
+  }
+
   MediaStreamDescriptor* last_generated_descriptor() {
     return last_generated_descriptor_.Get();
   }
@@ -625,11 +638,16 @@ class UserMediaProcessorUnderTest : public UserMediaProcessor {
     source->SetDevice(modified_device);
 
     if (source_creation_status_ == SourceCreationStatus::kOk) {
-      // RunUntilIdle is required for this task to complete.
-      blink::scheduler::GetSingleThreadTaskRunnerForTesting()->PostTask(
-          FROM_HERE,
+      base::OnceClosure signal_ready =
           blink::BindOnce(&UserMediaProcessorUnderTest::SignalSourceReady,
-                          std::move(source_ready), Unretained(source.get())));
+                          std::move(source_ready), Unretained(source.get()));
+      if (hold_audio_source_ready_) {
+        held_audio_source_ready_ = std::move(signal_ready);
+      } else {
+        // RunUntilIdle is required for this task to complete.
+        blink::scheduler::GetSingleThreadTaskRunnerForTesting()->PostTask(
+            FROM_HERE, std::move(signal_ready));
+      }
     } else if (source_creation_status_ ==
                    SourceCreationStatus::kFailedSystemPermissionError &&
                local_audio_source_) {
@@ -689,6 +707,8 @@ class UserMediaProcessorUnderTest : public UserMediaProcessor {
   raw_ptr<MockLocalMediaStreamAudioSource, DanglingUntriaged>
       local_audio_source_ = nullptr;
   SourceCreationStatus source_creation_status_ = SourceCreationStatus::kOk;
+  bool hold_audio_source_ready_ = false;
+  base::OnceClosure held_audio_source_ready_;
   Member<MediaStreamDescriptor> last_generated_descriptor_;
   blink::mojom::blink::MediaStreamRequestResult result_;
   String constraint_name_;
@@ -797,11 +817,25 @@ class UserMediaClientTest : public ::testing::Test {
         user_media_client_receiver_.BindNewPipeAndPassRemote());
   }
 
+  void FlushIOThread() {
+    base::test::TestFuture<void> io_flushed;
+    testing_platform_->GetIOTaskRunner()->PostTaskAndReply(
+        FROM_HERE, base::DoNothing(), io_flushed.GetCallback());
+    ASSERT_TRUE(io_flushed.Wait());
+  }
+
   void TearDown() override {
     user_media_client_impl_->ContextDestroyed();
     user_media_client_impl_ = nullptr;
+    dummy_page_holder_.reset();
 
+    // Drain pending IO/main-thread tasks so no callbacks keep Oilpan objects
+    // alive past GC, collect them while the IO thread is still running, and
+    // drain any teardown tasks (e.g. VideoTrackAdapter::RemoveTrack) posted
+    // during GC before tearing down the IO thread and TaskEnvironment.
+    FlushIOThread();
     blink::WebHeap::CollectAllGarbageForTesting();
+    FlushIOThread();
   }
 
   void LoadNewDocumentInFrame() {
@@ -1075,9 +1109,12 @@ class UserMediaClientTest : public ::testing::Test {
   }
 
  protected:
+  // `testing_platform_` owns the IO thread used by VideoTrackAdapter, so it
+  // must be destroyed (joining the IO thread) before `task_environment_` tears
+  // down the main-thread task queue.
+  test::TaskEnvironment task_environment_;
   ScopedTestingPlatformSupport<UserMediaTestingPlatformSupport>
       testing_platform_;
-  test::TaskEnvironment task_environment_;
   MockMojoMediaStreamDispatcherHost mock_dispatcher_host_;
   MockMojoMediaStreamDispatcherHost display_mock_dispatcher_host_;
   MockMediaDevicesDispatcherHost media_devices_dispatcher_;
@@ -1303,6 +1340,130 @@ TEST_F(UserMediaClientTest, ReloadFrameWhileGeneratingSources) {
   EXPECT_EQ(1, mock_dispatcher_host_.stop_audio_device_counter());
   EXPECT_EQ(1, mock_dispatcher_host_.stop_video_device_counter());
   EXPECT_EQ(kRequestNotComplete, request_state());
+}
+
+// The browser closes the connection to its MediaStreamDispatcherHost when the
+// document that it was bound for goes away. A request that is waiting for a
+// reply must fail, so that the requests queued behind it can proceed.
+TEST_F(UserMediaClientTest, DispatcherHostDisconnectFailsRequestInFlight) {
+  mock_dispatcher_host_.DoNotRunCallback();
+  user_media_client_impl_->RequestUserMediaForTest();
+  EXPECT_EQ(1, mock_dispatcher_host_.request_stream_counter());
+  EXPECT_EQ(kRequestNotComplete, request_state());
+
+  mock_dispatcher_host_.ResetReceiver();
+  ASSERT_TRUE(
+      base::test::RunUntil([&] { return request_state() == kRequestFailed; }));
+  EXPECT_EQ(blink::mojom::blink::MediaStreamRequestResult::
+                FAILED_DUE_TO_SHUTDOWN_OTHER,
+            user_media_processor_->error_reason());
+
+  // The next request is served over a new connection.
+  MockMojoMediaStreamDispatcherHost new_dispatcher_host;
+  user_media_processor_->set_media_stream_dispatcher_host_for_testing(
+      new_dispatcher_host.CreatePendingRemoteAndBind());
+  EXPECT_TRUE(RequestLocalMediaStream());
+  EXPECT_EQ(1, new_dispatcher_host.request_stream_counter());
+  EXPECT_EQ(1, mock_dispatcher_host_.request_stream_counter());
+}
+
+// If the connection closes after streams have been generated while the video
+// source is still starting, stopping the source prevents OnStartDone() from
+// running track callbacks. The request must still fail so queued requests can
+// proceed.
+TEST_F(UserMediaClientTest,
+       DispatcherHostDisconnectFailsGeneratedRequestWhileStartingSources) {
+  user_media_client_impl_->RequestUserMediaForTest();
+  EXPECT_EQ(1, mock_dispatcher_host_.request_stream_counter());
+  EXPECT_EQ(kRequestNotComplete, request_state());
+
+  mock_dispatcher_host_.ResetReceiver();
+  ASSERT_TRUE(
+      base::test::RunUntil([&] { return request_state() == kRequestFailed; }));
+  EXPECT_EQ(blink::mojom::blink::MediaStreamRequestResult::
+                FAILED_DUE_TO_SHUTDOWN_OTHER,
+            user_media_processor_->error_reason());
+
+  // Calling StartMockedSource() on the already-ended source must not crash or
+  // interfere with subsequent requests.
+  StartMockedVideoSource(user_media_processor_);
+
+  MockMojoMediaStreamDispatcherHost new_dispatcher_host;
+  user_media_processor_->set_media_stream_dispatcher_host_for_testing(
+      new_dispatcher_host.CreatePendingRemoteAndBind());
+  EXPECT_TRUE(RequestLocalMediaStream());
+  EXPECT_EQ(1, new_dispatcher_host.request_stream_counter());
+  EXPECT_EQ(1, mock_dispatcher_host_.request_stream_counter());
+}
+
+// A source that is still starting when the connection closes must be stopped
+// as well. Otherwise it becomes a live source when it reports that it has
+// started, although the request that created it has failed.
+TEST_F(UserMediaClientTest, DispatcherHostDisconnectStopsPendingLocalSources) {
+  user_media_processor_->HoldAudioSourceReady();
+  user_media_client_impl_->RequestUserMediaForTest();
+  EXPECT_EQ(kRequestNotComplete, request_state());
+
+  mock_dispatcher_host_.ResetReceiver();
+  ASSERT_TRUE(
+      base::test::RunUntil([&] { return request_state() == kRequestFailed; }));
+
+  // The audio source reports that it has started only now. The report is
+  // handled by a task, so wait for a task that is posted after it.
+  user_media_processor_->SignalHeldAudioSourceReady();
+  base::RunLoop run_loop;
+  blink::scheduler::GetSingleThreadTaskRunnerForTesting()->PostTask(
+      FROM_HERE, run_loop.QuitClosure());
+  run_loop.Run();
+  EXPECT_FALSE(user_media_processor_->HasActiveSources());
+}
+
+// The browser closes the devices that were opened over a connection when it
+// closes the connection, so the tracks that used those devices must end.
+TEST_F(UserMediaClientTest, DispatcherHostDisconnectStopsLocalSources) {
+  MediaStreamDescriptor* desc = RequestLocalMediaStream();
+  ASSERT_TRUE(desc);
+  MediaStreamComponent* audio_component = desc->AudioComponents()[0];
+  MediaStreamComponent* video_component = desc->VideoComponents()[0];
+  EXPECT_EQ(audio_component->GetReadyState(),
+            MediaStreamSource::kReadyStateLive);
+  EXPECT_EQ(video_component->GetReadyState(),
+            MediaStreamSource::kReadyStateLive);
+
+  mock_dispatcher_host_.ResetReceiver();
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return audio_component->GetReadyState() ==
+               MediaStreamSource::kReadyStateEnded &&
+           video_component->GetReadyState() ==
+               MediaStreamSource::kReadyStateEnded;
+  }));
+}
+
+// A window can be reused for the document that replaces its initial empty
+// document. A request made by the new document must not be sent over the
+// connection that was bound for the initial empty document, even if the browser
+// has not closed that connection yet.
+TEST_F(UserMediaClientTest, RequestAfterDocumentIsReplacedUsesNewConnection) {
+  MediaStreamDescriptor* desc = RequestLocalMediaStream();
+  ASSERT_TRUE(desc);
+  MediaStreamComponent* audio_component = desc->AudioComponents()[0];
+  MediaStreamComponent* video_component = desc->VideoComponents()[0];
+  EXPECT_EQ(1, mock_dispatcher_host_.request_stream_counter());
+
+  LocalFrame& frame = dummy_page_holder_->GetFrame();
+  LocalDOMWindow* const window = frame.DomWindow();
+  Document* const initial_document = frame.GetDocument();
+  frame.ForceSynchronousDocumentInstall(AtomicString("text/html"),
+                                        *SharedBuffer::Create());
+  ASSERT_EQ(frame.DomWindow(), window);
+  ASSERT_NE(frame.GetDocument(), initial_document);
+
+  user_media_client_impl_->RequestUserMediaForTest();
+  EXPECT_EQ(1, mock_dispatcher_host_.request_stream_counter());
+  EXPECT_EQ(audio_component->GetReadyState(),
+            MediaStreamSource::kReadyStateEnded);
+  EXPECT_EQ(video_component->GetReadyState(),
+            MediaStreamSource::kReadyStateEnded);
 }
 
 // This test what happens if stop is called on a track after the frame has

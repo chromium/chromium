@@ -36,6 +36,7 @@
 #include "third_party/blink/public/web/modules/mediastream/web_media_stream_device_observer.h"
 #include "third_party/blink/public/web/web_local_frame.h"
 #include "third_party/blink/public/web/web_local_frame_client.h"
+#include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/frame/dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
@@ -809,6 +810,13 @@ void UserMediaProcessor::ProcessRequest(UserMediaRequest* request,
                                         base::OnceClosure callback) {
   DCHECK(!request_completed_cb_);
   DCHECK(!current_request_info_);
+  // Do not serve a request with a connection that was bound for a previous
+  // document. The browser closes that connection without replying, and the
+  // sources that were created over it no longer have a device behind them.
+  if (dispatcher_host_.is_bound() &&
+      dispatcher_host_document_ != CurrentDocument()) {
+    ResetDispatcherHost();
+  }
   request_completed_cb_ = std::move(callback);
   current_request_info_ = MakeGarbageCollected<RequestInfo>(request);
   SendLogMessage(
@@ -1833,6 +1841,7 @@ void UserMediaProcessor::OnZoomLevelChange(const MediaStreamDevice& device,
 
 void UserMediaProcessor::Trace(Visitor* visitor) const {
   visitor->Trace(dispatcher_host_);
+  visitor->Trace(dispatcher_host_document_);
   visitor->Trace(frame_);
   visitor->Trace(current_request_info_);
   visitor->Trace(local_sources_);
@@ -2258,6 +2267,9 @@ void UserMediaProcessor::OnCreateNativeTracksCompleted(
     MediaStreamRequestResult result,
     const String& constraint_name) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  if (!IsCurrentRequestInfo(request_info->request())) {
+    return;
+  }
   SendLogMessage(base::StringPrintf(
       "OnCreateNativeTracksCompleted({request_id=%d}, {label=%s})",
       request_info->request_id(), label.Utf8().c_str()));
@@ -2511,9 +2523,11 @@ bool UserMediaProcessor::CancelRequest(UserMediaRequest* user_media_request) {
     switch (current_request_info_->state()) {
       case RequestInfo::State::kSentForGeneration:
         // Let the browser process know that the previously sent request must be
-        // canceled.
-        GetMediaStreamDispatcherHost()->CancelRequest(
-            current_request_info_->request_id());
+        // canceled. There is nothing to cancel if the connection the request
+        // was sent over is gone.
+        if (dispatcher_host_.is_bound()) {
+          dispatcher_host_->CancelRequest(current_request_info_->request_id());
+        }
         [[fallthrough]];
 
       case RequestInfo::State::kNotSentForGeneration:
@@ -2554,9 +2568,11 @@ void UserMediaProcessor::StopAllProcessing() {
     switch (current_request_info_->state()) {
       case RequestInfo::State::kSentForGeneration:
         // Let the browser process know that the previously sent request must be
-        // canceled.
-        GetMediaStreamDispatcherHost()->CancelRequest(
-            current_request_info_->request_id());
+        // canceled. There is nothing to cancel if the connection the request
+        // was sent over is gone.
+        if (dispatcher_host_.is_bound()) {
+          dispatcher_host_->CancelRequest(current_request_info_->request_id());
+        }
         [[fallthrough]];
 
       case RequestInfo::State::kNotSentForGeneration:
@@ -2600,9 +2616,13 @@ void UserMediaProcessor::OnLocalSourceStopped(
     media_stream_device_observer->RemoveStreamDevice(source_impl->device());
   }
 
-  String device_id(source_impl->device().id.data());
-  GetMediaStreamDispatcherHost()->StopStreamDevice(
-      device_id, source_impl->device().serializable_session_id());
+  // The browser closes its devices when it closes the connection, so there is
+  // nothing to stop if the connection is gone.
+  if (dispatcher_host_.is_bound()) {
+    String device_id(source_impl->device().id.data());
+    dispatcher_host_->StopStreamDevice(
+        device_id, source_impl->device().serializable_session_id());
+  }
 }
 
 void UserMediaProcessor::StopLocalSource(MediaStreamSource* source,
@@ -2620,9 +2640,13 @@ void UserMediaProcessor::StopLocalSource(MediaStreamSource* source,
       media_stream_device_observer->RemoveStreamDevice(source_impl->device());
     }
 
-    String device_id(source_impl->device().id.data());
-    GetMediaStreamDispatcherHost()->StopStreamDevice(
-        device_id, source_impl->device().serializable_session_id());
+    // The browser closes its devices when it closes the connection, so there
+    // is nothing to stop if the connection is gone.
+    if (dispatcher_host_.is_bound()) {
+      String device_id(source_impl->device().id.data());
+      dispatcher_host_->StopStreamDevice(
+          device_id, source_impl->device().serializable_session_id());
+    }
   }
 
   source_impl->ResetSourceStoppedCallback();
@@ -2646,8 +2670,70 @@ UserMediaProcessor::GetMediaStreamDispatcherHost() {
   if (!dispatcher_host_.is_bound()) {
     frame_->GetBrowserInterfaceBroker().GetInterface(
         dispatcher_host_.BindNewPipeAndPassReceiver(task_runner_));
+    DidBindDispatcherHost();
   }
   return dispatcher_host_.get();
+}
+
+void UserMediaProcessor::set_media_stream_dispatcher_host_for_testing(
+    mojo::PendingRemote<mojom::blink::MediaStreamDispatcherHost>
+        dispatcher_host) {
+  dispatcher_host_.Bind(std::move(dispatcher_host), task_runner_);
+  DidBindDispatcherHost();
+}
+
+void UserMediaProcessor::DidBindDispatcherHost() {
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  dispatcher_host_document_ = CurrentDocument();
+  dispatcher_host_.set_disconnect_handler(BindOnce(
+      &UserMediaProcessor::ResetDispatcherHost, WrapWeakPersistent(this)));
+}
+
+void UserMediaProcessor::ResetDispatcherHost() {
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  SendLogMessage("ResetDispatcherHost()");
+  dispatcher_host_.reset();
+  dispatcher_host_document_ = nullptr;
+
+  // The browser has closed the devices behind the sources. Stopping a source
+  // ends its tracks. A source that is still starting is stopped as well, as it
+  // would otherwise become a live local source when it reports that it has
+  // started. Do this before failing the current request so we do not stop
+  // sources created by a queued request started via `request_completed_cb_`.
+  LocalStreamSources sources;
+  sources.swap(local_sources_);
+  LocalStreamSources pending_sources;
+  pending_sources.swap(pending_local_sources_);
+  for (MediaStreamSource* source : sources) {
+    StopLocalSource(source, /*notify_dispatcher=*/true);
+  }
+  for (MediaStreamSource* source : pending_sources) {
+    StopLocalSource(source, /*notify_dispatcher=*/true);
+  }
+
+  // A request sent over the old connection (or waiting for tracks to start
+  // after streams were generated over it) will not complete normally, because
+  // stopping its video source prevents `MediaStreamVideoSource::OnStartDone()`
+  // from running track callbacks. Fail it so queued requests can proceed. A
+  // request that has not been sent yet binds a new connection when it is.
+  if (current_request_info_) {
+    switch (current_request_info_->state()) {
+      case RequestInfo::State::kSentForGeneration:
+        current_request_info_->EndTrace("GenerateStreams");
+        [[fallthrough]];
+      case RequestInfo::State::kGenerated:
+        OnStreamGenerationFailed(
+            current_request_info_->request_id(),
+            MediaStreamRequestResult::FAILED_DUE_TO_SHUTDOWN_OTHER);
+        break;
+      case RequestInfo::State::kNotSentForGeneration:
+        break;
+    }
+  }
+}
+
+Document* UserMediaProcessor::CurrentDocument() const {
+  return frame_ ? frame_->GetDocument() : nullptr;
 }
 
 mojom::blink::MediaDevicesDispatcherHost*

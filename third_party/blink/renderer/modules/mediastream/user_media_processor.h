@@ -23,6 +23,7 @@
 #include "third_party/blink/renderer/modules/mediastream/user_media_request.h"
 #include "third_party/blink/renderer/modules/modules_export.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
+#include "third_party/blink/renderer/platform/heap/member.h"
 #include "third_party/blink/renderer/platform/heap/prefinalizer.h"
 #include "third_party/blink/renderer/platform/mediastream/media_stream_descriptor.h"
 #include "third_party/blink/renderer/platform/mojo/heap_mojo_remote.h"
@@ -33,6 +34,7 @@
 namespace blink {
 
 class AudioCaptureSettings;
+class Document;
 class LocalFrame;
 class MediaDevices;
 class MediaStreamAudioSource;
@@ -118,9 +120,7 @@ class MODULES_EXPORT UserMediaProcessor
   void OnZoomLevelChange(const MediaStreamDevice& device, int zoom_level);
   void set_media_stream_dispatcher_host_for_testing(
       mojo::PendingRemote<blink::mojom::blink::MediaStreamDispatcherHost>
-          dispatcher_host) {
-    dispatcher_host_.Bind(std::move(dispatcher_host), task_runner_);
-  }
+          dispatcher_host);
 
   void FlushMediaStreamDispatcherHostForTesting() {
     dispatcher_host_.FlushForTesting();
@@ -296,6 +296,23 @@ class MODULES_EXPORT UserMediaProcessor
   GetMediaStreamDispatcherHost();
   blink::mojom::blink::MediaDevicesDispatcherHost* GetMediaDevicesDispatcher();
 
+  // Must be called each time `dispatcher_host_` has been bound.
+  void DidBindDispatcherHost();
+
+  // Drops `dispatcher_host_` together with the state that only makes sense
+  // while the browser end of that connection is alive: a request that is
+  // waiting for a reply fails, and the local sources are stopped, which ends
+  // their tracks. The next request binds a new connection.
+  //
+  // The browser scopes the other end to one document. It closes the connection,
+  // and the devices that were opened over it, when that document goes away.
+  // This object is scoped to a window, which can outlive its initial empty
+  // document.
+  void ResetDispatcherHost();
+
+  // Returns the document that is currently installed in `frame_`.
+  Document* CurrentDocument() const;
+
   void SetupAudioInput();
   void SelectAudioDeviceSettings(
       UserMediaRequest* user_media_request,
@@ -345,6 +362,9 @@ class MODULES_EXPORT UserMediaProcessor
 
   HeapMojoRemote<blink::mojom::blink::MediaStreamDispatcherHost>
       dispatcher_host_;
+  // The document that was installed in `frame_` when `dispatcher_host_` was
+  // bound.
+  WeakMember<Document> dispatcher_host_document_;
 
   // UserMedia requests are processed sequentially. |current_request_info_|
   // contains the request currently being processed.
